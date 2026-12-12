@@ -644,6 +644,26 @@ def test_globe_intervalos_eclipse(panel):
     assert intervals == ((1, 8),)
     assert w._track_step_s == 300.0
 
+def test_globe_proximo_pase_y_subpunto(panel):
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _next_pass_line,
+        _subpoint_label,
+    )
+
+    assert _next_pass_line(((0.0, 418.5, 0.0, 8.9, 2),)) \
+        == "Próximo pase GS: en curso hasta 418 s"
+    assert _next_pass_line(((1200.0, 1500.0, 1350.0, 40.0, 4),)) \
+        == "Próximo pase GS: en 1200 s"
+    assert _next_pass_line(()) == "Próximo pase GS: sin pases"
+    assert _subpoint_label((0.0, 0.0, 1.0)) == "90.0° N, 0.0° E"
+    assert _subpoint_label((1.0, 0.0, 0.0)) == "0.0° N, 0.0° E"
+    assert _subpoint_label((0.0, -1.0, 0.0)) == "0.0° N, 90.0° O"
+    w = _GlobeWidget()
+    assert _next_pass_line(w._visibility_windows).startswith(
+        "Próximo pase GS: en curso hasta ")
+    assert _subpoint_label(w.track_points[0]) == "51.3° N, 14.0° O"
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

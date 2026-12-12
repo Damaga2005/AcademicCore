@@ -1506,6 +1506,25 @@ def _eclipse_intervals(flags):
         intervals.append((start, len(flags)))
     return tuple(intervals)
 
+
+def _next_pass_line(visibility_windows):
+    """Línea de resumen del próximo pase GS sobre la trayectoria."""
+    for t0, t1, _tp, _elev, _n in visibility_windows:
+        if t1 > 0:
+            if t0 <= 0:
+                return f"Próximo pase GS: en curso hasta {t1:.0f} s"
+            return f"Próximo pase GS: en {t0:.0f} s"
+    return "Próximo pase GS: sin pases"
+
+
+def _subpoint_label(u):
+    """Lat/lon del subpunto de una dirección unitaria, formateados."""
+    lat = math.degrees(math.asin(max(-1.0, min(1.0, u[2]))))
+    lon = math.degrees(math.atan2(u[1], u[0]))
+    ns = "N" if lat >= 0 else "S"
+    eo = "E" if lon >= 0 else "O"
+    return f"{abs(lat):.1f}° {ns}, {abs(lon):.1f}° {eo}"
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -1828,7 +1847,9 @@ class _GlobeWidget(QWidget):
             _step_txt = f" ({_intervals[0][0] * self._track_step_s:.0f} s)" if _intervals and getattr(self, "_track_step_s", None) else ""
             _summary = _summary + (
                 f"Decl. solar: {_solar_declination_deg(self._sun_dir):.1f}°",
-                f"Eclipse: {len(_intervals)} intervalo(s){_step_txt}")
+                f"Eclipse: {len(_intervals)} intervalo(s){_step_txt}",
+                _next_pass_line(getattr(self, "_visibility_windows", ())),
+                f"Subpunto: {_subpoint_label(self.track_points[0])}" if self.track_points else "Subpunto: —")
             for _si, _line in enumerate(_summary):
                 p.drawText(8, int(self.height()) - 8 - (len(_summary) - 1 - _si) * 14, _line)
             head = self._rotate(self.track_points[0])
