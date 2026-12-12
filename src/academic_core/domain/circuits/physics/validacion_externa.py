@@ -270,6 +270,41 @@ CASOS_VALIDACION: tuple[CasoValidacion, ...] = (
                  "distancia_sensor_m": 0.05},
         cantidad="skin_depth_delta_m", esperado=75.7e-6, unidad="m",
         tol_rel=2e-2, tol_abs=0.0, nota_tolerancia="oficial (δ ≈ 75.7 µm a 88.4 MHz)"),
+    CasoValidacion(
+        id="V27", fuente="UPC Problemes d'incidència i guies, Problema 4 (guía TE10 4×2 cm, 10 GHz, 2 mW)",
+        tipo="oficial", operacion="calculadora_guia_ones_rectangular_i_slab",
+        entrada={"tipo_guia": "rectangular_metalica", "a_m": 0.04, "b_m": 0.02,
+                 "frecuencia_hz": 10.0e9, "modo_operacion": "TE10", "potencia_W": 2.0e-3,
+                 "c": 300000000.0, "epsilon_r": 1.0, "mu_r": 1.0},
+        cantidad="E0_pico_V_m", esperado=63.77, unidad="V/m",
+        tol_rel=1e-2, tol_abs=0.0, nota_tolerancia="oficial (E0 pico TE10)"),
+    CasoValidacion(
+        id="V28", fuente="UPC Problemes d'incidència i guies, Problema 1 (guía monomodo 2×1 cm)",
+        tipo="oficial", operacion="calculadora_guia_ones_rectangular_i_slab",
+        entrada={"tipo_guia": "rectangular_metalica", "a_m": 0.02, "b_m": 0.01,
+                 "frecuencia_hz": 10.0e9, "c": 300000000.0, "epsilon_r": 1.0,
+                 "mu_r": 1.0, "modo_operacion": "TE10", "potencia_W": 0.001},
+        cantidad="ancho_banda_monomodo_GHz", esperado=7.5, unidad="GHz",
+        tol_rel=1e-3, tol_abs=0.0, nota_tolerancia="oficial (monomodo 7.5–15 GHz)"),
+    CasoValidacion(
+        id="V29", fuente="UPC Reevaluación EAFO Junio 2020 P2 (muro con pérdidas, sensor)",
+        tipo="oficial", operacion="calculadora_medis_amb_perdues_general",
+        entrada={"modo": "general_semiespacio", "frecuencia_hz": 1.0e9,
+                 "epsilon_r": 8.75, "conductividad_S_m": 0.167,
+                 "potencia_incidente_W_m2": 1.92, "distancia_sensor_m": 0.05,
+                 "c": 300000000.0, "tan_delta": 0.0, "mu_r": 1.0, "n1": 1.0,
+                 "E0_incidente_V_m": 10.0, "distancia_evaluacion_m": 0.01},
+        cantidad="alpha_atenuacion_Np_m", esperado=10.47, unidad="Np/m",
+        tol_rel=2e-2, tol_abs=0.0, nota_tolerancia="oficial EAFO (α ≈ 10.47 Np/m)"),
+    CasoValidacion(
+        id="V30", fuente="UPC Reevaluación EAFO Junio 2020 P3 (guía monomodo 2.4–3.7 GHz, a 2.6 GHz)",
+        tipo="oficial", operacion="calculadora_guia_ones_rectangular_i_slab",
+        entrada={"tipo_guia": "rectangular_metalica", "a_m": 0.0625,
+                 "b_m": 0.04054054054054054, "frecuencia_hz": 2.6e9,
+                 "modo_operacion": "TE10", "c": 300000000.0, "epsilon_r": 1.0,
+                 "mu_r": 1.0, "potencia_W": 0.001},
+        cantidad="lambda_g_cm", esperado=30.0, unidad="cm",
+        tol_rel=2e-2, tol_abs=0.0, nota_tolerancia="oficial EAFO (λg = 30 cm a 2.6 GHz)"),
 )
 
 # Casos conocidos que el motor NO resuelve directamente desde el enunciado.

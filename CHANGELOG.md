@@ -6,6 +6,9 @@
 - Óptica: coeficientes de Seidel desde la geometría (§9.70): `seidel_desde_geometria` ejecuta el trazado paraxial propio (refracción y transferencia por superficie) desde radios/índices/espesores suministrados y devuelve S_I/S_II/S_III + Petzval, con el invariante de Lagrange conservado como segundo camino; S_V queda declarado fuera. Registro: 279 operaciones.
 - Verificación: tests nuevos (una superficie reproduce S_I/S_III/Petzval de la operación por trazado suministrado y conserva el invariante de Lagrange; dos superficies contra trazado independiente escrito en el test) + núcleo/enunciado en verde; auditoría 279/279; suite de física completa sobre el árbol final: 56 ficheros, 875 tests, exit 0.
 
+- Matriz de validación externa ampliada a 30 casos (§9.76): 4 oficiales nuevos —Problemes d'incidència i guies P4 (E0 pico TE10 63,77 V/m) y P1 (ancho monomodo 7,5 GHz), y Reevaluaciones EAFO Junio 2020 P2 (α=10,47 Np/m) y P3 (λg=30 cm)—, todos coincidentes a través del motor. Sin operaciones nuevas (279).
+- Verificación: informe del catálogo 30/30 coincidentes (V27–V30 incluidos) y batería de validación + incidencia/guías + reevaluaciones + núcleo en verde; suite de física completa sobre el árbol final: 59 ficheros, 886 tests, exit 0 (sin tests ni operaciones nuevas).
+
 - Matriz de validación externa ampliada a 26 casos (§9.75): 4 oficiales nuevos —Parciales EAFO 13/11/2019 (elíptica AR=3) y 03/11/2020 (k=161,27 rad/m) y Problemes de medis amb pèrdues P1 (túnel, d=4,81 m) y P4 (piel 75,7 µm a 88,4 MHz)—, todos coincidentes a través del motor. Sin operaciones nuevas (279).
 - Verificación: informe del catálogo 26/26 coincidentes (V23–V26 incluidos) y batería de validación + parciales EAFO + medis amb pèrdues + núcleo en verde; suite de física completa sobre el árbol final: 59 ficheros, 886 tests, exit 0 (sin tests ni operaciones nuevas).
 
