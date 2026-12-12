@@ -130,6 +130,8 @@ ALIAS: dict[str, tuple[str, ...]] = {
     "operadores escalera": ("operadores_escalera_armonico",),
     "conmutador": ("operadores_escalera_armonico",),
     "distorsion centrifuga": ("niveles_moleculares_distorsion_centrifuga",),
+    "orden superior molecular": ("niveles_moleculares_orden_superior",),
+    "y_e": ("niveles_moleculares_orden_superior",),
     "dinamica inversa": ("dinamica_inversa_fuerza_variable", "dinamica_inversa_analitica"),
     "inversa analitica": ("dinamica_inversa_analitica",),
     "polinomio de posicion": ("dinamica_inversa_analitica",),

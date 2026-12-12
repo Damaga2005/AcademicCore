@@ -9,6 +9,9 @@
 - Mecánica: dinámica inversa continua (§9.86): `dinamica_inversa_analitica` (PHY-MEC-007) — F(t)=m·x″(t) desde coeficientes polinómicos suministrados, con la segunda derivada numérica centrada (h=10⁻³·escala, error O(h²·x⁗) declarado) como segundo camino—. La fila 9.4.3 pasa a Cubierto. Registro: 283 operaciones.
 - Verificación: tests nuevos (cuadrática y cúbica exactas: F=4 N y 27 N con energías cinéticas a mano) + cierre de huecos/núcleo en verde; la auditoría cazó la cancelación catastrófica de la segunda derivada numérica con h minúsculo (corregido a h=10⁻³·escala con tol. 10⁻⁴ declarada); auditoría 283/283; suite de física completa sobre el árbol final: 61 ficheros, 899 tests, exit 0.
 
+- Molecular: términos de orden superior y_e/H_e (§9.90): `niveles_moleculares_orden_superior` (PHY-ATM-002) — Dunham truncado con +h·ν_e·y_e(v+½)³ y −h·H_e[J(J+1)]³ suministrados sobre la base x_e/α_e/D_e; segundo camino por suma de los siete términos—. Registro: 286 operaciones.
+- Verificación: test nuevo (R(0) con ΔE/h = ν(1−2x_e+3,25y_e)+2B−3α−4D−8H derivado a mano y términos y_e/H_e aislados) + cierre de huecos/núcleo en verde; auditoría 286/286; suite de física completa sobre el árbol final: 62 ficheros, 905 tests, exit 0.
+
 - Cuántica: momento angular orbital (§9.89): `operadores_momento_angular` (PHY-QNT-001) — valores propios L²=ħ²l(l+1) y Lz=ħm con coeficientes de escalera ħ√(l(l+1)−m(m±1)) desde (l,m) suministrados; segundo camino por la identidad L²=Lz²+½(L+L−+L−L+) reconstruida desde los productos de escalera y coef_bajar²−coef_subir²=2mħ². Registro: 285 operaciones.
 - Verificación: test nuevo (l=2,m=1: L²=6ħ², L+ =2ħ, L− =√6ħ con ħ literal independiente; extremo m=l con L+=0 y rechazo |m|>l) + cierre de huecos/núcleo en verde; auditoría 285/285; suite de física completa sobre el árbol final: 62 ficheros, 904 tests, exit 0.
 

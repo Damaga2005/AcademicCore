@@ -1836,3 +1836,81 @@ def operadores_momento_angular(entrada: dict[str, Any], traza: Trace) -> dict[st
         ),
     }
 
+def niveles_moleculares_orden_superior(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Rotovibracional hasta y_e/H_e de orden superior (PHY-ATM-002).
+
+    E(v,J) = h·ν_e(v+1/2)(1−x_e(v+1/2)) + h·ν_e·y_e(v+1/2)³
+             + h·B_e·J(J+1) − h·α_e(v+1/2)J(J+1)
+             − h·D_e[J(J+1)]² − h·H_e[J(J+1)]³,
+    con x_e, α_e, D_e, y_e y H_e suministrados (Dunham truncado, declarado).
+    Segundo camino: ΔE como suma de los siete términos por separado.
+    """
+    nu_e = num(entrada, "frecuencia_vibracion_Hz")
+    x_e = num(entrada, "constante_anarmonicidad_xe")
+    y_e = num(entrada, "constante_y_e")
+    b_e = num(entrada, "constante_rotacional_Hz")
+    alfa_e = num(entrada, "constante_acoplamiento_Hz")
+    d_e = num(entrada, "constante_distorsion_centrifuga_Hz")
+    h_e = num(entrada, "constante_H_e_Hz")
+    rama = req(entrada, "rama")
+    if rama not in ("R", "P"):
+        raise error("BAD_INPUT", f"rama no soportada: {rama!r} (R, P)")
+    def _ent(clave: str, minimo: int) -> int:
+        crudo = req(entrada, clave)
+        if isinstance(crudo, bool) or not isinstance(crudo, (int, float)) or int(crudo) != crudo or int(crudo) < minimo:
+            raise error("BAD_INPUT", f"«{clave}» debe ser un entero ≥ {minimo}, llegó {crudo!r}")
+        return int(crudo)
+    v_ini = _ent("v_inicial", 0)
+    j_ini = _ent("J_inicial", 0)
+    if nu_e <= 0 or b_e < 0 or (rama == "P" and j_ini < 1):
+        raise error("BAD_INPUT", "frecuencia_vibracion_Hz > 0, constante_rotacional_Hz ≥ 0 y J_inicial ≥ 1 en rama P")
+    hpl = _cte("h")
+    c_luz = _cte("c")
+    j_fin = j_ini + 1 if rama == "R" else j_ini - 1
+    def energia(v: int, j: int) -> float:
+        jj = j * (j + 1)
+        vv = v + 0.5
+        return hpl * (nu_e * vv * (1.0 - x_e * vv) + nu_e * y_e * vv ** 3
+                      + b_e * jj - alfa_e * vv * jj - d_e * jj * jj - h_e * jj ** 3)
+    delta_e = energia(v_ini + 1, j_fin) - energia(v_ini, j_ini)
+    vv_i, vv_f = v_ini + 0.5, v_ini + 1.5
+    jj_i, jj_f = j_ini * (j_ini + 1), j_fin * (j_fin + 1)
+    term_vib = hpl * nu_e * (vv_f - vv_i)
+    term_xe = -hpl * nu_e * x_e * (vv_f ** 2 - vv_i ** 2)
+    term_ye = hpl * nu_e * y_e * (vv_f ** 3 - vv_i ** 3)
+    term_rot = hpl * b_e * (jj_f - jj_i)
+    term_acopl = -hpl * alfa_e * (vv_f * jj_f - vv_i * jj_i)
+    term_d = -hpl * d_e * (jj_f ** 2 - jj_i ** 2)
+    term_h = -hpl * h_e * (jj_f ** 3 - jj_i ** 3)
+    verificado = math.isclose(
+        delta_e, term_vib + term_xe + term_ye + term_rot + term_acopl + term_d + term_h,
+        rel_tol=1e-12)
+    lam = hpl * c_luz / delta_e if delta_e > 0 else float("inf")
+    traza.add(
+        kind="metodo", rule="atomicos.rotovibracional_orden_superior",
+        label=f"Rotovibracional con y_e/H_e rama {rama}",
+        before=f"x_e={x_e:g}, y_e={y_e:g}, H_e={h_e:g} Hz, v={v_ini}, J={j_ini}→{j_fin}",
+        after=f"ΔE={delta_e:.6g} J (término y_e {term_ye:.6g} J, H_e {term_h:.6g} J)",
+        why="Dunham truncado hasta y_e/H_e suministrados; segundo camino: suma de los siete terminos.",
+    )
+    return {
+        "valores": {
+            "delta_E_J": delta_e, "delta_E_eV": delta_e / _cte("e"),
+            "lambda_m": lam,
+            "termino_y_e_J": term_ye,
+            "termino_H_e_J": term_h,
+            "J_final": float(j_fin), "rama": rama,
+        },
+        "unidades": {
+            "delta_E_J": "J", "delta_E_eV": "eV",
+            "lambda_m": "m", "termino_y_e_J": "J",
+            "termino_H_e_J": "J", "J_final": "1", "rama": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "descomposicion_siete_terminos",
+                     f"ΔE={delta_e:.6g}, suma={term_vib + term_xe + term_ye + term_rot + term_acopl + term_d + term_h:.6g}"),
+        "hipotesis": (
+            ("dunham_truncado_hasta_ye_he", "asumida"),
+            ("constantes_suministradas", "cumplida"),
+        ),
+    }
+

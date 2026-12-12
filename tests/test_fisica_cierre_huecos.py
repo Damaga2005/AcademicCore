@@ -503,3 +503,14 @@ def test_momento_angular_l2_m1():
     assert r_top.valores["coeficiente_Lmas"] == pytest.approx(0.0, abs=1e-40)
     with pytest.raises(Exception):
         _calc("operadores_momento_angular", {"l": 1, "m": 2})
+
+def test_niveles_orden_superior_rama_r():
+    r = _calc("niveles_moleculares_orden_superior")
+    assert r.ok
+    # R(0): dE/h = nu*(1 - 2xe + 3.25*ye) + 2B - 3alpha - 4D - 8H (a mano)
+    delta_esp = _cte("h") * (6e13 * (1.0 - 2 * 0.005 + 3.25 * (-0.0002))
+                              + 2 * 3e9 - 3 * 3e7 - 4 * 3e4 - 8 * 0.5)
+    assert r.valores["delta_E_J"] == pytest.approx(delta_esp, rel=1e-12)
+    assert r.valores["termino_y_e_J"] == pytest.approx(
+        _cte("h") * 6e13 * (-0.0002) * (1.5 ** 3 - 0.5 ** 3))
+    assert r.valores["termino_H_e_J"] == pytest.approx(-_cte("h") * 0.5 * 8.0)
