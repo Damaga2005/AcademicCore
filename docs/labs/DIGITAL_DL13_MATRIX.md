@@ -123,7 +123,7 @@ estado vale para los casos nombrados, no para «cualquier» entrada.
 | Punto | Estado |
 |---|---|
 | Documentación de usuario del laboratorio digital | **hecho** (corte 8): `docs/labs/DIGITAL_GUIA_USUARIO.md` (pestañas, funciones, editor y teclado, en vivo, descripción textual, álgebra, Karnaugh, desde imagen, región, límites, lo que falta). `tests/test_dl13_guia_usuario.py`: cada control citado existe, cada límite es la constante del código y las teclas son las del editor. No prueba que la guía sea clara ni completa |
-| Certificación final | **pendiente**: requiere cerrar lo anterior, DL-11 esquemas (cortes 5 y 6: IEC y ANSI medidos con PNG sintéticos de la app; oficiales ANSI: MIT 1 de 2 coincide, 1 discrepa en un nombre; UW CSE 369 18 de 18 coinciden, con ajuste sobre ellos; reservado 2 de fuentes nuevas: 0 de 2, fallan cerrados; sin fotos ni manuscritos) y alcanzar el umbral de §13.5, fijado por el usuario en **80 %** el 2026-12-12: hoy DL-11 **no** lo alcanza (mapas 62,5 %, esquemas a mano 0 %; `DIGITAL_DL11_MATRIX.md` §3.7) |
+| Certificación final | **pendiente**: requiere cerrar lo anterior, DL-11 esquemas (cortes 5 y 6: IEC y ANSI medidos con PNG sintéticos de la app; oficiales ANSI: MIT 1 de 2 coincide, 1 discrepa en un nombre; UW CSE 369 18 de 18 coinciden, con ajuste sobre ellos; reservado 2 de fuentes nuevas: 0 de 2, fallan cerrados; sin fotos ni manuscritos) y alcanzar el umbral de §13.5, fijado por el usuario en **80 %** el 2026-12-12: hoy DL-11 **no** lo alcanza (mapas 75 % (6/8, desde el 2026-12-12), esquemas a mano 0 %; `DIGITAL_DL11_MATRIX.md` §3.7) |
 
 ## 2. Recuento
 

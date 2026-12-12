@@ -186,6 +186,26 @@ class BorradorKarnaugh:
 _VALOR_MAPA = re.compile(r"[01Xx-]|[01]{2}")
 
 
+def _con_esquina(rejilla):
+    """La esquina de un mapa (la celda «AB\\C») a menudo no está cerrada por arriba ni por la
+    izquierda: si es la **única** que falta, se toma la caja que le dejan su fila y su columna
+    (ahí se lee después la esquina con ``V.esquina``)."""
+    if (len(rejilla) >= 2 and rejilla[0] and rejilla[0][0] is None
+            and all(c is not None for r, f in enumerate(rejilla) for k, c in enumerate(f)
+                    if (r, k) != (0, 0))
+            and len({len(f) for f in rejilla}) == 1):
+        col = [f[0] for f in rejilla[1:]]
+        fila = rejilla[0][1:]
+        caja = V.Caja(min(c.x0 for c in col), min(c.y0 for c in fila),
+                      max(c.x1 for c in col), max(c.y1 for c in fila))
+        rejilla = [[caja] + list(rejilla[0][1:])] + [list(f) for f in rejilla[1:]]
+    return rejilla
+
+
+def _rejilla_completa(rejilla) -> bool:
+    return len(rejilla) >= 2 and len(rejilla[0]) >= 2 and not any(c is None for f in rejilla for c in f)
+
+
 def leer_karnaugh(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
                   umbral: int = L.UMBRAL_CONFIANZA) -> BorradorKarnaugh:
     """Imagen de un mapa de Karnaugh **con sus celdas recuadradas** (rejilla) y rotulado con
@@ -195,11 +215,33 @@ def leer_karnaugh(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
     rejilla = V.celdas(gris)
     if cancelacion is not None:
         cancelacion.comprobar()
-    if len(rejilla) < 2 or len(rejilla[0]) < 2 or any(c is None for f in rejilla for c in f):
+    # lazos (o flechas) de colores dibujados encima: la rejilla y los valores (0, 1, X, en
+    # negro) se leen sin lo coloreado; los códigos y rótulos, que pueden ir en color, en la
+    # imagen original
+    negro = V.solo_negro(datos)
+    if negro is not None:
+        sin_color = _con_esquina(V.celdas(negro))
+        if _rejilla_completa(sin_color) or not _rejilla_completa(rejilla):
+            rejilla = sin_color
+    if not _rejilla_completa(rejilla):
         lec = L.LecturaKarnaugh(None, (), (), (), (), _m("app.lectura_imagen.no_ve_rejilla_mapa"), (), (), 0)
         return BorradorKarnaugh(lec, (), (), _sha(datos))
+    if negro is not None:
+        # los códigos y rótulos de color, oscuros (en gris normal un naranja sale claro)
+        gris = V.oscuro(datos)
     _tramo(cancelacion, 10, 35)
     textos = V.texto_de_celdas(gris, rejilla, cancelacion=cancelacion)
+    if negro is not None:
+        # de cada celda, la lectura que es un valor o un código: primero sin lo coloreado
+        # (valores en negro con un lazo encima), si no, en la oscurecida (códigos de color)
+        valores = V.texto_de_celdas(negro, rejilla, cancelacion=cancelacion)
+        for r, fila in enumerate(rejilla):
+            for k in range(len(fila)):
+                if (r, k) == (0, 0):
+                    continue
+                sn, so = valores[r][k][0].strip(), textos[r][k][0].strip()
+                if _VALOR_MAPA.fullmatch(sn) or not (_VALOR_MAPA.fullmatch(so) or not sn):
+                    textos[r][k] = valores[r][k]
     _tramo(cancelacion, 35, 70)
     ps = V.rotulos(gris, rejilla, cancelacion=cancelacion)
     _tramo(cancelacion, 70, 75)
@@ -210,6 +252,15 @@ def leer_karnaugh(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
                     cancelacion=cancelacion)
     if esq is not None:
         textos[0][0] = esq
+    if not re.fullmatch(r"\s*[A-Za-z]+\s+[A-Za-z]+\s*", textos[0][0][0]):
+        # la diagonal suelta, con los nombres por fuera de la rejilla
+        libre = V.esquina_libre(negro if negro is not None else gris, cols[1][0], fils[1][0],
+                                fils[1][1] - fils[1][0], cancelacion=cancelacion)
+        if libre is None or not libre[0]:
+            libre = V.esquina_libre(gris, cols[1][0], fils[1][0], fils[1][1] - fils[1][0],
+                                    cancelacion=cancelacion)
+        if libre is not None and libre[0]:
+            textos[0][0] = libre
     _tramo(cancelacion, 75, 95)
     # en un mapa, fuera de la esquina, solo hay 0, 1, X y códigos: lo que no lo es se relee
     # con esa lista (medido: «1» leído «4» en letra con remates); lo releído, **con
@@ -219,11 +270,23 @@ def leer_karnaugh(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
             cancelacion.parte(r, len(rejilla))
         for k, caja in enumerate(fila):
             t = textos[r][k][0].strip()
-            if (r, k) == (0, 0) or caja is None or not t or _VALOR_MAPA.fullmatch(t):
+            valor = negro is not None and r > 0 and k > 0
+            # vacía: solo se relee una celda de valores con lazos quitados (el lazo pudo
+            # borrar casi todo el valor; en un mapa limpio, vacía es vacía)
+            if (r, k) == (0, 0) or caja is None or (not t and not valor) or _VALOR_MAPA.fullmatch(t):
                 continue
-            nuevo, _c = V.releer_celda(gris, caja, "01X", cancelacion=cancelacion)
-            if _VALOR_MAPA.fullmatch(nuevo):
-                textos[r][k] = (nuevo, 0.0)
+            # con lazos de color: primero sin ellos y después en la imagen oscurecida
+            intentos = [(img, sg) for img in ((negro, gris) if valor else (gris, negro)
+                                              if negro is not None else (gris,))
+                        for sg in ((False, True) if negro is not None else (False,))]
+            if negro is not None:
+                intentos.append((negro, "cerrar"))
+            for img, sg in intentos:
+                nuevo, _c = V.releer_celda(img, caja, "01X", cancelacion=cancelacion,
+                                           solo_grandes=bool(sg), cerrar=5 if sg == "cerrar" else 0)
+                if _VALOR_MAPA.fullmatch(nuevo):
+                    textos[r][k] = (nuevo, 0.0)
+                    break
     # cabecera dentro: si casi todos los códigos de la primera fila (o columna) tienen dos
     # cifras, el que tiene una se relee con «01» (medido: «11» leído «1»), con confianza 0
     for linea in ([(0, k) for k in range(1, len(rejilla[0]))],
@@ -237,9 +300,19 @@ def leer_karnaugh(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
                     if len(nuevo) == 2:
                         textos[r][k] = (nuevo, 0.0)
     _tramo(cancelacion, 95, 100)
-    lec = L.leer_karnaugh([[L.Celda(t, _pct(c)) for t, c in fila] for fila in textos], cols,
-                          fils, [L.Etiqueta(p.texto, p.caja.x0, p.caja.y0, p.caja.x1, p.caja.y1,
-                                            _pct(p.confianza)) for p in ps], umbral=umbral)
+    def interpretar(ps):
+        return L.leer_karnaugh([[L.Celda(t, _pct(c)) for t, c in fila] for fila in textos],
+                               cols, fils, [L.Etiqueta(p.texto, p.caja.x0, p.caja.y0, p.caja.x1,
+                                                       p.caja.y1, _pct(p.confianza)) for p in ps],
+                               umbral=umbral)
+    lec = interpretar(ps)
+    if lec.tabla is None and negro is not None:
+        # rótulos de fuera leídos sin lo coloreado (un lazo que se sale de la rejilla, en la
+        # imagen oscurecida, parece tinta); si así se entiende el mapa, se queda esa lectura
+        ps2 = V.rotulos(negro, rejilla, cancelacion=cancelacion)
+        lec2 = interpretar(ps2)
+        if lec2.tabla is not None:
+            lec, ps = lec2, ps2
     marcadas = set(lec.marcadas)
     elems = tuple(L.Elemento(t, caja.x0, caja.y0, caja.x1, caja.y1, _pct(c),
                              (r, k) in marcadas or (bool(t.strip()) and _pct(c) < umbral))

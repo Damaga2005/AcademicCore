@@ -254,6 +254,45 @@ def cargar(datos: bytes):
     return img
 
 
+def solo_negro(datos: bytes, *, saturacion: int = 60, largo: int = 25):
+    """Imagen en color con trazos de colores encima (los lazos de un mapa de Karnaugh, las
+    flechas de una explicación): gris con lo **coloreado** en blanco y las rayas negras
+    largas que esos trazos cortaban, recosidas. ``None`` si la imagen no tiene color (no hay
+    nada que quitar). Lo impreso en color (códigos, rótulos) también desaparece: quien la use
+    lee eso en la imagen original."""
+    cv2, np = _cv()
+    img = cv2.imdecode(np.frombuffer(bytes(datos), np.uint8), cv2.IMREAD_COLOR)
+    if img is None:
+        return None
+    hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
+    color = (hsv[:, :, 1] > saturacion) & (hsv[:, :, 2] > 60)
+    if int(color.sum()) < 20:
+        return None
+    gris = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    gris[color] = 255
+    # el borde suavizado de un trazo de color queda gris claro y sin color: fuera también
+    # (cortaría una celda en dos al buscar la rejilla, que mira el gradiente)
+    cerca = cv2.dilate(color.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+    gris[cerca & (gris > 110)] = 255
+    m = (gris < 128).astype(np.uint8)
+    # una raya de la rejilla cortada por un trazo de color: se cierra a lo largo y se queda
+    # solo lo que es raya larga (el texto no llega a ``2·largo``)
+    h = cv2.morphologyEx(cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((1, largo), np.uint8)),
+                         cv2.MORPH_OPEN, np.ones((1, 2 * largo), np.uint8))
+    v = cv2.morphologyEx(cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((largo, 1), np.uint8)),
+                         cv2.MORPH_OPEN, np.ones((2 * largo, 1), np.uint8))
+    gris[((h | v) > 0) & color] = 0
+    # y las motas oscuras que deja un punteado de color (su centro, sin saturación), salvo
+    # las que son parte de una raya
+    raya = (h | v) > 0
+    _n, lab, st, _c = cv2.connectedComponentsWithStats((gris < 200).astype(np.uint8), connectivity=8)
+    for i in range(1, _n):
+        x, y, cw, ch, area = (int(v) for v in st[i])
+        if area <= 12 and cerca[y:y + ch, x:x + cw].any() and not raya[y:y + ch, x:x + cw].any():
+            gris[lab == i] = 255
+    return gris
+
+
 def tinta(gris):
     """1 donde hay tinta, 0 en el fondo (umbral adaptativo respecto al entorno)."""
     cv2, np = _cv()
@@ -914,13 +953,108 @@ def esquina(gris, caja: Caja, *, cancelacion: Cancelacion | None = None,
     return " ".join(textos), min(confs)
 
 
+def esquina_libre(gris, x: int, y: int, celda: int, *,
+                  cancelacion: Cancelacion | None = None) -> tuple[str, float] | None:
+    """Esquina de un mapa dibujada como una **diagonal suelta** que acaba en ``(x, y)`` (la
+    esquina de arriba a la izquierda de la primera celda de valores), con los nombres por
+    fuera de la rejilla: los de las columnas encima de la diagonal y los de las filas debajo
+    («AB» arriba, «C» o «CD» a la izquierda). ``("AB C", confianza)`` o ``None`` si no hay
+    una diagonal que llegue a ese punto. Se busca en ``2·celda`` hacia arriba y a la
+    izquierda."""
+    cv2, np = _cv()
+    x0, y0 = max(0, x - 2 * celda), max(0, y - 2 * celda)
+    if x - x0 < 8 or y - y0 < 8:
+        return None
+    tin = (tinta(gris)[y0:y + 2, x0:x + 2] > 0).astype(np.uint8)
+    n, lab, st, _c = cv2.connectedComponentsWithStats(tin, connectivity=8)
+    h, w = tin.shape
+    diag = None
+    for i in range(1, n):
+        cx, cy, cw, ch, _a = (int(v) for v in st[i])
+        # llega a la esquina, ocupa más de un tercio en x y en y y baja hacia la derecha
+        if cx + cw >= w - 6 and cy + ch >= h - 6 and 3 * cw >= celda and 3 * ch >= celda:
+            ys, xs = np.nonzero(lab == i)
+            izq = ys[xs <= cx + cw // 4]
+            if izq.size and int(izq.mean()) < cy + ch // 2:
+                diag = (i, cx, cy, cx + cw, cy + ch)
+                break
+    if diag is None:
+        return None
+    i, dx0, dy0, dx1, dy1 = diag
+    # solo los píxeles **de la recta** (una letra que la toca, como la «C» pegada a la
+    # diagonal, es del mismo componente y tiene que quedar)
+    ys, xs = np.nonzero(lab == i)
+    largo = max(1.0, float(np.hypot(dx1 - dx0, dy1 - dy0)))
+    dist = np.abs((dx1 - dx0) * (ys - dy0) - (dy1 - dy0) * (xs - dx0)) / largo
+    grosor = max(2.0, float(np.median(dist)) * 2 + 1.5)
+    recta = dist <= grosor
+    tin[ys[recta], xs[recta]] = 0
+    arriba: list[Caja] = []
+    abajo: list[Caja] = []
+    for c in componentes(tin):
+        if not (celda // 8 <= c.alto <= celda) or c.ancho > celda or c.x1 >= w - 2 or c.y1 >= h - 2:
+            continue
+        if (4 * c.ancho <= c.alto or 4 * c.alto <= c.ancho) and 2 * max(c.ancho, c.alto) > celda:
+            continue                          # un trozo de raya de la rejilla, no una letra
+        mx, my = c.centro
+        # lado de la recta de (dx0, dy0) a (dx1, dy1): producto vectorial
+        lado = (dx1 - dx0) * (my - dy0) - (dy1 - dy0) * (mx - dx0)
+        (abajo if lado > 0 else arriba).append(c)
+    textos, confs = [], []
+    for g in (arriba, abajo):
+        if not g:
+            return ("", 0.0)
+        gx0, gy0 = min(k.x0 for k in g), min(k.y0 for k in g)
+        gx1, gy1 = max(k.x1 for k in g), max(k.y1 for k in g)
+        rec = np.full((gy1 - gy0, gx1 - gx0), 255, np.uint8)
+        trozo = gris[y0 + gy0:y0 + gy1, x0 + gx0:x0 + gx1]
+        sel = np.zeros_like(rec, dtype=bool)
+        for k in g:
+            sel[k.y0 - gy0:k.y1 - gy0, k.x0 - gx0:k.x1 - gx0] |= tin[k.y0:k.y1, k.x0:k.x1] > 0
+        rec[sel] = trozo[sel]
+        rec, _f = escalar_para_ocr(np.pad(rec, 20, constant_values=255))
+        ps = [p for p in palabras(rec, psm=7, lista_blanca=_ROTULO[10:], cancelacion=cancelacion)
+              if p.texto.strip()]
+        if not ps:
+            return ("", 0.0)
+        textos.append("".join(p.texto for p in ps))
+        confs.append(min(p.confianza for p in ps))
+    return " ".join(textos), min(confs)
+
+
+def oscuro(datos: bytes):
+    """Gris en el que el texto de **color** queda oscuro (el canal más bajo de cada píxel):
+    un código naranja o un nombre rosa, que en gris normal salen claros. ``None`` si la
+    imagen no es en color."""
+    cv2, np = _cv()
+    img = cv2.imdecode(np.frombuffer(bytes(datos), np.uint8), cv2.IMREAD_COLOR)
+    if img is None:
+        return None
+    return img.min(axis=2).astype(np.uint8)
+
+
 def releer_celda(gris, caja: Caja, lista_blanca: str, *, margen: int = 3,
-                 cancelacion: Cancelacion | None = None) -> tuple[str, float]:
-    """Una celda leída sola (una línea) con solo los signos de ``lista_blanca``."""
+                 cancelacion: Cancelacion | None = None,
+                 solo_grandes: bool = False, cerrar: int = 0) -> tuple[str, float]:
+    """Una celda leída sola (una línea) con solo los signos de ``lista_blanca``. Con
+    ``solo_grandes``, antes se borra la tinta de menos de la mitad de alto que el signo más
+    alto (restos de un lazo punteado, una esquina de la rejilla)."""
     _cv2, np = _cv()
     rec = gris[caja.y0 + margen:caja.y1 - margen, caja.x0 + margen:caja.x1 - margen]
     if rec.size == 0:
         return "", 0.0
+    if solo_grandes:
+        cs = componentes(tinta(rec), area_min=1)
+        if cs:
+            alto = max(c.alto for c in cs)
+            rec = rec.copy()
+            for c in cs:
+                if 2 * c.alto < alto:
+                    rec[c.y0:c.y1, c.x0:c.x1] = 255
+    if cerrar:
+        # un trazo cortado por algo que se quitó (un lazo de color encima): se cierra el hueco
+        rec = _cv2.erode(rec, np.ones((cerrar, cerrar), np.uint8))   # tinta oscura: crece
+        rec = _cv2.dilate(rec, np.ones((cerrar, cerrar), np.uint8))
     rec, _f = escalar_para_ocr(np.pad(rec, 20, constant_values=255))
     ps = [p for p in palabras(rec, psm=7, lista_blanca=lista_blanca, cancelacion=cancelacion)
           if p.texto.strip()]

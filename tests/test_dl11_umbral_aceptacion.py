@@ -38,14 +38,15 @@ WELLESLEY_SIN_SOPORTE = ("problema 1", "práctica extra 1", "problema 2", "prác
 def _tipos() -> dict[str, tuple[int, int]]:
     """tipo → (coinciden, en el alcance)."""
     exp = len(MIT.EXPRESIONES) + len(MIT.TABLAS)
-    mapas = len(MIT.MAPAS) + len(MIT.MAPAS_SIN_SOPORTE)
+    mapas = len(MIT.MAPAS) + len(MIT.MAPAS_TABLA) + len(MIT.MAPAS_SIN_SOPORTE)
+    bien_mapas = len(MIT.MAPAS) + len(MIT.MAPAS_TABLA) - len(MIT.MAPAS_DISCREPAN)
     impresos = (len(MIT.ESQUEMAS) + len(UW.ESQUEMAS) + len(R2.CASOS))
     bien_impresos = (len(MIT.ESQUEMAS) - len(MIT.ESQUEMAS_DISCREPAN) - len(MIT.ESQUEMAS_SIN_SOPORTE)
                      + len(UW.ESQUEMAS) - len(UW.DISCREPAN) - len(UW.SIN_SOPORTE)
                      + sum(v == "coincide" for v in R2.ESTADO.values()))
     return {
         "expresiones y tablas impresas": (exp - len(MIT.DISCREPAN), exp),
-        "mapas de Karnaugh impresos": (len(MIT.MAPAS), mapas),
+        "mapas de Karnaugh impresos": (bien_mapas, mapas),
         "esquemas de puertas impresos": (bien_impresos, impresos),
         "esquemas a mano fotografiados": (0, len(WELLESLEY_SIN_SOPORTE)),
     }

@@ -140,3 +140,94 @@ def test_mapa_sin_rejilla_falla_cerrado():
                             fill=0)
     b = leer_karnaugh(_png(im))
     assert b.lectura.tabla is None and "rejilla" in b.lectura.error
+
+
+def _con_lazos(png: bytes, rnd: random.Random) -> bytes:
+    """El mismo mapa en color con lazos punteados de colores encima (elipses que cruzan las
+    rayas de la rejilla y pasan por encima de los valores), como en las guías de clase."""
+    from PIL import Image, ImageDraw
+    im = Image.open(io.BytesIO(png)).convert("RGB")
+    d = ImageDraw.Draw(im)
+    w, h = im.size
+    for _ in range(rnd.choice((1, 2, 3))):
+        color = rnd.choice([(230, 60, 30), (40, 200, 220), (40, 180, 40), (90, 90, 230)])
+        cx, cy = rnd.randint(170, w - 140), rnd.randint(150, h - 120)
+        rx, ry = rnd.randint(30, 120), rnd.randint(25, 80)
+        import math
+        for k in range(48):
+            a = 2 * math.pi * k / 48
+            x, y = cx + rx * math.cos(a), cy + ry * math.sin(a)
+            d.ellipse([x - 2, y - 2, x + 2, y + 2], fill=color)
+    return _png(im)
+
+
+@pytest.mark.parametrize("estilo", ["fuera", "dentro"])
+def test_mapas_con_lazos_de_color_sin_errores_silenciosos(estilo):
+    _hace_falta(FUENTES["serif"])
+    from academic_core.application.digital_lectura_imagen import leer_karnaugh
+    rnd = random.Random(f"dl11-kmap-lazos-{estilo}")
+    exactos = marcados = bien_marcados = 0
+    silenciosos = []
+    for _ in range(N):
+        letras, valores = _funcion(rnd.choice((2, 3, 4)), rnd)
+        letras = sorted(letras)
+        lec = leer_karnaugh(_con_lazos(_mapa(letras, valores, estilo, FUENTES["serif"], rnd),
+                                       rnd)).lectura
+        bien = _ok(lec.tabla, letras, valores)
+        if bien and not lec.revisar:
+            exactos += 1
+        elif lec.revisar:
+            marcados += 1
+            bien_marcados += bien
+        else:
+            silenciosos.append((letras, lec.error))
+    print(f"\nDL-11 Karnaugh con lazos {estilo}: {exactos}/{N} exactos sin marca, "
+          f"{marcados} marcados ({bien_marcados} con la tabla bien), "
+          f"{len(silenciosos)} silenciosos")
+    assert not silenciosos, silenciosos
+
+
+def test_solo_negro_y_oscuro():
+    _hace_falta(FUENTES["sans"])
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    from academic_core.infrastructure import vision as V
+    gris = Image.new("L", (120, 80), 255)
+    ImageDraw.Draw(gris).line([(0, 40), (120, 40)], fill=0, width=3)
+    assert V.solo_negro(_png(gris)) is None                    # sin color: nada que quitar
+    im = gris.convert("RGB")
+    d = ImageDraw.Draw(im)
+    d.line([(60, 0), (60, 80)], fill=(230, 60, 30), width=6)   # trazo de color que corta la raya
+    d.text((10, 5), "1", fill=(230, 60, 30))
+    n = V.solo_negro(_png(im))
+    assert n is not None
+    assert (n[:, 55:66] < 128).sum() >= 3 * 6                  # la raya negra, recosida
+    assert (n[0:30, 55:66] < 128).sum() == 0                   # el trazo de color, fuera
+    o = V.oscuro(_png(im))
+    assert int(o[0:20, 8:20].min()) < 100                      # el «1» naranja, oscuro
+    assert int(np.asarray(im.convert("L"))[0:20, 8:20].min()) > 100
+
+
+def test_esquina_libre():
+    _hace_falta(FUENTES["serif"])
+    from PIL import Image, ImageDraw, ImageFont
+
+    from academic_core.infrastructure import vision as V
+    f = ImageFont.truetype(FUENTES["serif"], 26)
+    im = Image.new("L", (240, 220), 255)
+    d = ImageDraw.Draw(im)
+    x, y, c = 150, 140, 60                     # esquina de la primera celda de valores
+    d.line([(x - c, y - c), (x, y)], fill=0, width=3)
+    d.line([(x, y - c), (x + 80, y - c)], fill=0, width=3)
+    d.line([(x - c, y), (x + 80, y)], fill=0, width=3)
+    d.text((x - c + 22, y - c - 34), "AB", font=f, fill=0)
+    d.text((x - c - 28, y - c + 22), "CD", font=f, fill=0)
+    import cv2
+    import numpy as np
+    gris = cv2.imdecode(np.frombuffer(_png(im), np.uint8), 0)
+    t = V.esquina_libre(gris, x, y, c)
+    assert t is not None and t[0] == "AB CD", t
+    # sin diagonal que llegue a la esquina: None
+    blanco = np.full_like(gris, 255)
+    assert V.esquina_libre(blanco, x, y, c) is None

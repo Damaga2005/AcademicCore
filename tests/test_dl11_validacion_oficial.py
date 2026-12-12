@@ -277,17 +277,35 @@ MAPAS = [
      ["1011", "1000", "1000", "1101"], "F = B'*D' + A'*B' + A'*C*D' + A*C'*D'"),
 ]
 
-# En el alcance pero el motor **no los lee** (cuentan como sin soporte; la prueba exige que
-# fallen cerrado): guía de estudio de lógica digital de 6.004 (2009), p. 17.
-MAPAS_SIN_SOPORTE = [
-    ("guia-p17-km-1", "guia", 17, (760, 520, 1130, 780),
-     "Z = tabla 000→1, 001→0, 010→X, 011→0, 100→1, 101→X, 110→X, 111→X",
-     "la solución dibuja los lazos sobre las celdas"),
-    ("guia-p17-km-2", "guia", 17, (430, 1170, 770, 1460), "OUT = C' + B + A",
-     "lazos dibujados sobre las celdas"),
-    ("guia-p17-km-3", "guia", 17, (1020, 1150, 1400, 1540), "OUT = B'*D' + B*D",
-     "lazos dibujados; esquina sin recuadrar"),
+# Guía de estudio de lógica digital de 6.004 (2009), p. 17: mapas con **lazos de colores**
+# dibujados encima, la esquina como diagonal suelta con los nombres por fuera y los códigos en
+# color. Sin soporte hasta el 2026-12-12; desde entonces se leen (``V.solo_negro``,
+# ``V.oscuro``, ``V.esquina_libre``). Medidos y arreglados **sobre estos tres** recortes: no
+# son evidencia independiente del ajuste.
+MAPAS += [
+    ("guia-p17-km-2", "guia", 17, (430, 1170, 770, 1460), "AB", "C",
+     ["1XX1", "01XX"], "OUT = C' + B + A"),
+    ("guia-p17-km-3", "guia", 17, (1020, 1150, 1400, 1540), "AB", "CD",
+     ["1001", "0110", "0110", "1001"], "OUT = B'*D' + B*D"),
 ]
+
+# Respuesta oficial como **tabla** (la de la izquierda del mapa, en la misma figura):
+# (id, pdf, página, zona, columnas, filas, celdas impresas en el mapa, tabla oficial ABC→Z)
+MAPAS_TABLA = [
+    ("guia-p17-km-1", "guia", 17, (760, 520, 1130, 780), "AB", "C", ["1XX1", "01XX"],
+     {"000": "1", "001": "0", "010": "X", "011": "0", "100": "1", "101": "X", "110": "X",
+      "111": "X"}),
+]
+#: la propia fuente se contradice: el mapa dibujado tiene 1 en ABC = 011 y la tabla oficial
+#: de al lado, 0. El motor lee el mapa como está dibujado; contra la tabla oficial, discrepa
+MAPAS_DISCREPAN = {
+    "guia-p17-km-2": "el mapa se lee como está impreso, pero la respuesta oficial C' + B + A "
+                     "no es mínima (la A sobra: sus celdas son X); el motor da B + C'. Misma "
+                     "función en las celdas que importan, pero no es la respuesta oficial",
+    "guia-p17-km-1": "la fuente se contradice: el mapa dibujado pone 1 en ABC = 011 y la "
+                     "tabla oficial, 0; el motor lee lo dibujado",
+}
+MAPAS_SIN_SOPORTE: list = []
 
 # Fuera del alcance de este corte (manuscrito); se exige que no dé lectura.
 MAPAS_FUERA = [
@@ -312,7 +330,9 @@ def _terminos(e) -> frozenset:
     return frozenset(termino(t) for t in (e.args if isinstance(e, Or) else (e,)))
 
 
-@pytest.mark.parametrize("caso", MAPAS, ids=[c[0] for c in MAPAS])
+@pytest.mark.parametrize("caso", [
+    pytest.param(c, id=c[0], marks=[pytest.mark.xfail(strict=True, reason=MAPAS_DISCREPAN[c[0]])]
+                 if c[0] in MAPAS_DISCREPAN else []) for c in MAPAS])
 def test_mapa_oficial(caso, paginas):
     from academic_core.application import digital_lab
     from academic_core.application.digital_lectura_imagen import (
@@ -331,9 +351,28 @@ def test_mapa_oficial(caso, paginas):
     # el motor resuelve: sumas de productos mínimas del mapa leído
     soluciones = digital_lab.karnaugh(texto_karnaugh(lec.tabla)).soluciones
     nombre, (respuesta,) = _impreso(oficial)
-    assert nombre == "F"
+    assert nombre in ("F", "OUT")
     assert _terminos(respuesta) in {_terminos(parse_expr(s)) for s in soluciones}, (
         id_, soluciones)
+
+
+@pytest.mark.parametrize("caso", [
+    pytest.param(c, id=c[0], marks=[pytest.mark.xfail(strict=True, reason=MAPAS_DISCREPAN[c[0]])]
+                 if c[0] in MAPAS_DISCREPAN else []) for c in MAPAS_TABLA])
+def test_mapa_oficial_tabla(caso, paginas):
+    from academic_core.application.digital_lectura_imagen import leer_karnaugh, rejilla_karnaugh
+    id_, pdf, pag, zona, cols, fils, celdas, oficial = caso
+    lec = leer_karnaugh(_recorte(paginas(pdf, pag), zona)).lectura
+    assert lec.tabla is not None, (id_, lec.error)
+    assert "".join(lec.columnas) == cols and "".join(lec.filas) == fils
+    cuerpo = ["".join(f[1:]) for f in rejilla_karnaugh(lec)[1:]]
+    assert cuerpo == celdas, (id_, cuerpo)            # lo leído, igual que lo dibujado
+    t = lec.tabla
+    for fila in range(2 ** t.n):
+        asig = dict(zip(t.variables, t.bits(fila)))
+        bits = "".join(str(asig[x]) for x in "ABC")
+        v = t.value(fila)
+        assert {None: "X", 0: "0", 1: "1"}[v] == oficial[bits], (bits, v)
 
 
 @pytest.mark.parametrize("caso", MAPAS_SIN_SOPORTE + MAPAS_FUERA,
@@ -348,19 +387,22 @@ def test_mapa_sin_soporte_no_da_lectura(caso, paginas):
 def test_recuento_mapas():
     """El catálogo de mapas (``DIGITAL_DL11_MATRIX.md`` §3.2) dice lo mismo que esta prueba."""
     import pathlib
-    ids = [c[0] for c in MAPAS] + [c[0] for c in MAPAS_SIN_SOPORTE]
+    ids = [c[0] for c in MAPAS + MAPAS_TABLA] + [c[0] for c in MAPAS_SIN_SOPORTE]
     assert len(ids) == len(set(ids)) == 8
     doc = (pathlib.Path(__file__).resolve().parents[1] / "docs" / "labs"
            / "DIGITAL_DL11_MATRIX.md").read_text(encoding="utf-8")
     sec = doc.split("\n## 3.2 ", 1)[1].split("\n## ", 1)[0]
     filas = dict(re.findall(r"^\| ([a-z0-9-]+) \|.*\| \**(coincide|discrepa|sin soporte|fuera)"
                             r"\**[^|]*\|$", sec, re.MULTILINE))
-    assert {k for k, v in filas.items() if v == "coincide"} == {c[0] for c in MAPAS}
+    bien = {c[0] for c in MAPAS + MAPAS_TABLA} - set(MAPAS_DISCREPAN)
+    assert {k for k, v in filas.items() if v == "coincide"} == bien
+    assert {k for k, v in filas.items() if v == "discrepa"} == set(MAPAS_DISCREPAN)
     assert {k for k, v in filas.items() if v == "sin soporte"} == {
         c[0] for c in MAPAS_SIN_SOPORTE}
     assert {k for k, v in filas.items() if v == "fuera"} == {c[0] for c in MAPAS_FUERA}
-    assert (f"mapas en el alcance {len(ids)}; coinciden {len(MAPAS)}; discrepan 0; sin "
-            f"soporte {len(MAPAS_SIN_SOPORTE)}; fuera del alcance {len(MAPAS_FUERA)}") in sec
+    assert (f"mapas en el alcance {len(ids)}; coinciden {len(bien)}; discrepan "
+            f"{len(MAPAS_DISCREPAN)}; sin soporte {len(MAPAS_SIN_SOPORTE)}; fuera del "
+            f"alcance {len(MAPAS_FUERA)}") in sec
 
 
 # -- esquemas de puertas (DL-11 cortes 5 y 6) -------------------------------------------------

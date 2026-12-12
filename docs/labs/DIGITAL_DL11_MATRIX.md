@@ -16,7 +16,8 @@ perspectiva con cuatro esquinas o propuestas, enderezado) y la superposición de
 sobre ella, con lo dudoso en ámbar (§13.4 pasos 2 y 3), y mide «fotos» **sintéticas** (§1.2).
 El corte 4 (2026-12-08) lee **mapas de Karnaugh impresos con las celdas recuadradas** (§13.6,
 «Mapa de Karnaugh desde foto → celdas»): códigos Gray fuera con los nombres, cabecera dentro
-(esquina con o sin diagonal) o corchetes; **no** lee las agrupaciones (lazos) dibujadas
+(esquina con o sin diagonal) o corchetes; **no** interpreta las agrupaciones (lazos)
+dibujadas, pero desde el 2026-12-12 lee el mapa aunque tenga **lazos de colores encima**
 (§1.3, §3.2).
 El corte 5 (2026-12-11) lee **esquemas de puertas** dibujados con símbolos IEC 60617 en
 rectángulos («&», «≥1», «=1», «1», burbuja de negación a la salida) y terminales con su
@@ -371,13 +372,25 @@ oficial sea, término a término, una de las soluciones mínimas del motor. Tole
 | t05-p5-km-b | T5 p. 5 (b; corchetes, con X) | `F = CD' + AD' + A'B'C'` | `A'B'C' + AD' + CD'` (para revisar) | coincide |
 | t05-p5-km-c | T5 p. 5 (c; corchetes) | `F = AC' + A'B'` | `A'B' + AC'` (para revisar) | coincide |
 | t05-p5-km-d | T5 p. 5 (d; corchetes) | `F = B'D' + A'B' + A'CD' + AC'D'` | `A'B' + A'CD' + AC'D' + B'D'` (para revisar) | coincide |
-| guia-p17-km-1 | Guía de estudio de lógica digital, p. 17 | tabla `Z` (000→1, 001→0, 010→X, 011→0, 100→1, 101→X, 110→X, 111→X) | no lee: la solución tiene los lazos dibujados sobre las celdas | sin soporte |
-| guia-p17-km-2 | Guía, p. 17 | `OUT = C' + B + A` | no lee (lazos sobre las celdas) | sin soporte |
-| guia-p17-km-3 | Guía, p. 17 | `OUT = B'D' + BD` | no lee (lazos; esquina sin recuadrar) | sin soporte |
+| guia-p17-km-1 | Guía de estudio de lógica digital, p. 17 (lazos de colores, esquina suelta, códigos en color) | tabla `Z` (000→1, 001→0, 010→X, 011→0, 100→1, 101→X, 110→X, 111→X) | lee el mapa **como está dibujado** (`1XX1 / 01XX`, para revisar): 1 en ABC = 011, donde la tabla oficial de al lado dice 0 (la fuente se contradice) | **discrepa** (`xfail` estricto) |
+| guia-p17-km-2 | Guía, p. 17 (lazos de colores) | `OUT = C' + B + A` | lee el mapa como está impreso (`1XX1 / 01XX`, para revisar) y da `B + C'`: la respuesta oficial no es mínima (la A sobra, sus celdas son X); misma función en las celdas que importan, pero no la respuesta oficial | **discrepa** (`xfail` estricto) |
+| guia-p17-km-3 | Guía, p. 17 (lazos de colores; diagonal suelta con «AB» y «CD» por fuera) | `OUT = B'D' + BD` | `B'D' + BD` (para revisar) | coincide |
 | t05-p2-km | T5 p. 2 | `F = B'C' + AB' + BC` | no lee (mapa **manuscrito**) | fuera del alcance de este corte |
 
-Recuento de mapas: **mapas en el alcance 8; coinciden 5; discrepan 0; sin soporte 3; fuera del alcance 1**. Los sin soporte y el de fuera **fallan cerrado** (la prueba lo exige); los
-sin soporte cuentan como no resueltos por el motor. `test_recuento_mapas` comprueba estas
+Recuento de mapas: **mapas en el alcance 8; coinciden 6; discrepan 2; sin soporte 0; fuera del alcance 1**. El de fuera **falla cerrado** (la prueba lo exige).
+
+**2026-12-12 («mejora el motor»): los tres mapas de la guía, antes sin soporte, se leen.**
+Capacidades nuevas, genéricas pero medidas y ajustadas **sobre estos tres recortes** (no son
+evidencia independiente del ajuste): (1) `V.solo_negro`: en una imagen en color se quita lo
+coloreado (con su borde suavizado y sus motas), se recosen las rayas negras de la rejilla que
+cortaba y con eso se busca la rejilla y se leen los valores; (2) `V.oscuro`: el canal más bajo
+de cada píxel, para leer códigos y nombres de color; (3) la esquina sin cerrar se toma de su
+fila y su columna; (4) `V.esquina_libre`: la diagonal suelta, con los nombres de las columnas
+encima y los de las filas debajo, aunque estén fuera de la rejilla y una letra la toque; (5) un
+valor que no es 0/1/X o una celda de valores vacía se relee sin los lazos y en la imagen
+oscurecida, quitando la tinta pequeña (`solo_grandes`), **con confianza 0** (sale para
+revisar). En guia-p17-km-1 el motor da la tabla del mapa dibujado; la tabla oficial de la misma
+figura dice otra cosa en una celda: se cuenta como discrepancia, no se maquilla. `test_recuento_mapas` comprueba estas
 cifras contra las listas de la prueba. Valida solo estos recortes, a 200 ppp; en los cuatro
 con corchetes la lectura sale **para revisar** (lo exige el diseño), no limpia.
 
@@ -575,7 +588,7 @@ la prueba falla para cambiarlo a mano.
 | Tipo | En el alcance | Coinciden | % | Veredicto |
 |---|---|---|---|---|
 | expresiones y tablas impresas | 22 | 20 | 90,9 % | llega |
-| mapas de Karnaugh impresos | 8 | 5 | 62,5 % | no llega |
+| mapas de Karnaugh impresos | 8 | 6 | 75,0 % | no llega |
 | esquemas de puertas impresos | 22 | 19 | 86,4 % | llega |
 | esquemas a mano fotografiados | 4 | 0 | 0,0 % | no llega |
 | esquemas impresos sin ajustar (informativo) | 8 | 6 | 75,0 % |
@@ -614,8 +627,10 @@ cerrado o sale marcado.
   Diagramas de estados y cronogramas (§13.6): **sin empezar**.
 - **Mapas de Karnaugh** (corte 4): solo impresos, con las celdas recuadradas, 2–4 variables
   de una letra y rotulados de una de las tres formas de §2. **No** se leen las agrupaciones
-  (lazos) dibujadas, ni mapas con lazos encima de las celdas (3 oficiales sin soporte, §3.2),
-  ni manuscritos, ni de 5–6 variables, ni sin rejilla. Los corchetes asignan cada letra a la
+  (lazos) dibujadas como respuesta. Lazos **de colores** encima de las celdas: se quitan
+  (§3.2; 3 oficiales, medidos y ajustados sobre ellos: 1 coincide y 2 discrepan con la
+  respuesta oficial; sintético con lazos punteados, 12 × 2 estilos → §1.3); lazos **negros**
+  encima: no se distinguen de la rejilla ni de los valores (no medidos). Ni manuscritos, ni de 5–6 variables, ni sin rejilla. Los corchetes asignan cada letra a la
   celda o par de celdas **seguidas** más cercano: un corchete partido entre los dos bordes no
   se entiende (falla cerrado). Mapas fotografiados: **no medidos**. Las variables «O», «I» y
   «L» se confunden con códigos (salen con confianza 0). En el sintético, el estilo
@@ -633,7 +648,7 @@ cerrado o sale marcado.
 - Inclinación: medida en giros de ±14° de tres imágenes; con más de 15° o texto de una sola
   letra no se garantiza nada.
 - **Umbral de aceptación** del §13.5: 80 %, fijado por el usuario el 2026-12-12 (§3.7). Con
-  él, DL-11 **no se acepta**: mapas 62,5 % y esquemas a mano 0 %. Lo que sí llega (expresiones
+  él, DL-11 **no se acepta**: mapas 75 % (6/8) y esquemas a mano 0 %. Lo que sí llega (expresiones
   y tablas, esquemas impresos) llega con ejercicios usados en parte para ajustar.
 - **0 silenciosas** se ha medido en 120 + 60 expresiones sintéticas, 22 recortes oficiales y
   las «fotos» sintéticas de §1.2 (después de añadir las reglas que salieron de ellas); no
