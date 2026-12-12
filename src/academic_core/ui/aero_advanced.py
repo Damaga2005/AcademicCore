@@ -2004,6 +2004,21 @@ def _head_radial_transverse_km_s(track_units, radii_m, sample_step_s):
     return (dot / sample_step_s / 1000.0,
             math.sqrt(vt2) / sample_step_s / 1000.0)
 
+
+
+def _station_range_rate_km_s(station_unit, track_units, radii_m,
+                             sample_step_s):
+    """Velocidad radial GS media (km/s) del primer intervalo por
+    muestras: (alcance1−alcance0)/Δt con alcances inclinados de las
+    dos primeras muestras. None sin dos muestras/radios alineados
+    o sin paso válido."""
+    if (sample_step_s is None or sample_step_s <= 0
+            or len(track_units) < 2 or len(radii_m) < 2):
+        return None
+    r0 = _station_range_km(station_unit, track_units[0], radii_m[0])
+    r1 = _station_range_km(station_unit, track_units[1], radii_m[1])
+    return (r1 - r0) / sample_step_s
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -2446,6 +2461,12 @@ class _GlobeWidget(QWidget):
             _rvt = _head_radial_transverse_km_s(self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
             if _rvt is not None:
                 _summary = _summary + (f"Vr/Vt cuerda: {_rvt[0]:+.2f}/{_rvt[1]:.2f} km/s",)
+            if self.track_points and self._track_radii:
+                _el_head = _elevation_deg(self._station_unit, self.track_points[0], self._track_radii[0])
+                _summary = _summary + (f"Elev. GS: {_el_head:+.1f}°",)
+            _rr = _station_range_rate_km_s(self._station_unit, self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
+            if _rr is not None:
+                _summary = _summary + (f"Vel. radial GS: {_rr:+.2f} km/s",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
