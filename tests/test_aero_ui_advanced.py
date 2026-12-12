@@ -599,6 +599,34 @@ def test_panel_ins_observability(panel):
     assert r is not None and r.updates == 60
     assert r.final_std_theta_rad[0] < r.initial_std_theta_rad
 
+def test_globe_plano_orbital_y_declinacion(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _orbit_plane_points,
+        _solar_declination_deg,
+    )
+
+    inc = math.radians(51.6)
+    e1 = (1.0, 0.0, 0.0)
+    e2 = (0.0, math.cos(inc), math.sin(inc))
+    track = [tuple(math.cos(math.radians(a)) * e1[i]
+                   + math.sin(math.radians(a)) * e2[i] for i in range(3))
+             for a in range(0, 360, 30)]
+    normal = (0.0, -math.sin(inc), math.cos(inc))
+    pts = _orbit_plane_points(track)
+    assert len(pts) == 37
+    for p in pts:
+        assert abs(sum(p[i] * normal[i] for i in range(3))) < 1e-12
+        assert abs(math.sqrt(sum(v * v for v in p)) - 1.0) < 1e-12
+    assert _orbit_plane_points([(1.0, 0.0, 0.0)]) == []
+    assert _solar_declination_deg((0.0, 0.0, 1.0)) == pytest.approx(90.0)
+    assert _solar_declination_deg((1.0, 0.0, 0.0)) == pytest.approx(0.0)
+    w = _GlobeWidget()
+    assert -24.0 < _solar_declination_deg(w._sun_dir) < -23.0
+    assert len(_orbit_plane_points(w.track_points)) == 37
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
