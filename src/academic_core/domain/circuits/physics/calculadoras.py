@@ -428,6 +428,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "dinamica_inversa_fuerza_variable": huecos_fisica.dinamica_inversa_fuerza_variable,
     "seidel_desde_traza_paraxial": huecos_fisica.seidel_desde_traza_paraxial,
     "seidel_desde_geometria": huecos_fisica.seidel_desde_geometria,
+    "seidel_con_stop_desplazado": huecos_fisica.seidel_con_stop_desplazado,
     "colision_relativista_creacion": huecos_fisica.colision_relativista_creacion,
     "colision_relativista_multicuerpo": huecos_fisica.colision_relativista_multicuerpo,
     "histeresis_play_preisach_elemental": huecos_fisica.histeresis_play_preisach_elemental,

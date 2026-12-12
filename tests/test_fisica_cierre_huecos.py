@@ -364,3 +364,39 @@ def test_multicuerpo_tres_protones_lab():
     entrada_mala["momentos_cm_kg_m_s"] = [[mp * _cte("c"), 0.0, 0.0]] * 3
     with pytest.raises(Exception):
         _calc("colision_relativista_multicuerpo", entrada_mala)
+
+def test_seidel_stop_eps_cero_reproduce_sv_cruda():
+    base = {"radios_m": [0.1], "indices_antes": [1.0], "indices_despues": [1.5],
+            "espesores_siguientes_m": [],
+            "altura_marginal_inicial_m": 0.01, "altura_principal_inicial_m": 0.005,
+            "angulo_marginal_inicial_rad": 0.01, "angulo_principal_inicial_rad": 0.002}
+    r0 = _calc("seidel_con_stop_desplazado",
+               dict(base, desplazamiento_stop_relativo=0.0))
+    assert r0.ok
+    r_cruda = _calc("seidel_desde_geometria", base)
+    assert r_cruda.ok
+    # Limite eps=0: S_V (y el resto de sumas) coinciden con la version sin stop
+    assert r0.valores["S_V_distorsion_m"] == pytest.approx(
+        r_cruda.valores["S_V_distorsion_m"], rel=1e-12)
+    assert r0.valores["S_I_esferica_m"] == pytest.approx(
+        r_cruda.valores["S_I_esferica_m"], rel=1e-12)
+    assert r0.valores["S_IV_petzval_1_m"] == pytest.approx(
+        r_cruda.valores["S_IV_petzval_1_m"], rel=1e-12)
+
+
+def test_seidel_stop_eps_mitad_superficie_unica():
+    # Una superficie: ȳ' = 0.005+0.5*0.01=0.01, ū' = 0.002+0.5*0.01=0.007
+    entrada = {"radios_m": [0.1], "indices_antes": [1.0], "indices_despues": [1.5],
+               "espesores_siguientes_m": [],
+               "altura_marginal_inicial_m": 0.01, "altura_principal_inicial_m": 0.005,
+               "angulo_marginal_inicial_rad": 0.01, "angulo_principal_inicial_rad": 0.002,
+               "desplazamiento_stop_relativo": 0.5}
+    r = _calc("seidel_con_stop_desplazado", entrada)
+    assert r.ok
+    phi = (1.5 - 1.0) / 0.1
+    ub2 = (0.007 - 0.01 * phi) / 1.5
+    delta_p = ub2 / 1.5 - 0.007
+    esperado_sv = -(0.007 ** 2) * 0.01 * delta_p
+    assert r.valores["S_V_distorsion_m"] == pytest.approx(esperado_sv, rel=1e-12)
+    assert r.valores["invariante_lagrange_salida"] == pytest.approx(
+        r.valores["invariante_lagrange_entrada"], rel=1e-12)

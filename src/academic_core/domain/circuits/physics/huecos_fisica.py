@@ -1301,3 +1301,99 @@ def colision_relativista_multicuerpo(entrada: dict[str, Any], traza: Trace) -> d
         ),
     }
 
+def seidel_con_stop_desplazado(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Seidel con el stop desplazado (corrección de la S_V, PHY-OPT-001).
+
+    Mismo trazado paraxial que `seidel_desde_geometria`, pero el rayo
+    principal se desplaza según el parámetro ε suministrado:
+    ȳ_j' = ȳ_j + ε·y_j y ū_j' = ū_j + ε·u_j en cada superficie (la
+    combinación lineal de dos rayos paraxiales es otro rayo paraxial).
+    S_V se calcula con el rayo desplazado; con ε=0 reproduce exactamente
+    la S_V cruda de `seidel_desde_geometria` salvo corrección de stop.
+    Segundo camino: el invariante de Lagrange del rayo desplazado se
+    conserva entrada-salida (H' = H porque ε(y·u − y·u) = 0).
+    """
+    def _lista(clave: str, minimo: int = 1) -> list[float]:
+        crudo = req(entrada, clave)
+        if not isinstance(crudo, (list, tuple)) or len(crudo) < minimo:
+            raise error("BAD_INPUT", f"«{clave}» debe ser una lista de longitud ≥ {minimo}")
+        try:
+            return [float(v) for v in crudo]
+        except (TypeError, ValueError):
+            raise error("BAD_INPUT", f"«{clave}» debe ser numérica") from None
+    radios = _lista("radios_m")
+    n_antes = _lista("indices_antes")
+    n_despues = _lista("indices_despues")
+    espesores = _lista("espesores_siguientes_m", minimo=0)
+    if len({len(radios), len(n_antes), len(n_despues)}) != 1 or len(espesores) != len(radios) - 1:
+        raise error("BAD_INPUT", "radios/índices de igual longitud y espesores_siguientes_m de longitud n_superficies−1")
+    y_marg = num(entrada, "altura_marginal_inicial_m")
+    y_prin = num(entrada, "altura_principal_inicial_m")
+    u_marg = num(entrada, "angulo_marginal_inicial_rad")
+    u_prin = num(entrada, "angulo_principal_inicial_rad")
+    epsilon = num(entrada, "desplazamiento_stop_relativo")
+    if any(r == 0 for r in radios) or any(n == 0 for n in n_antes + n_despues):
+        raise error("BAD_INPUT", "radios e índices no nulos requeridos en cada superficie")
+    # Rayo principal desplazado: ȳ' = ȳ + ε·y, ū' = ū + ε·u (linealidad paraxial)
+    y_prin_d = y_prin + epsilon * y_marg
+    u_prin_d = u_prin + epsilon * u_marg
+    h_entrada = n_antes[0] * (y_prin_d * u_marg - y_marg * u_prin_d)
+    s_i = s_ii = s_iii = s_v = 0.0
+    petzval = 0.0
+    for j in range(len(radios)):
+        phi = (n_despues[j] - n_antes[j]) / radios[j]
+        u_m2 = (n_antes[j] * u_marg - y_marg * phi) / n_despues[j]
+        u_p2 = (n_antes[j] * u_prin_d - y_prin_d * phi) / n_despues[j]
+        delta_m = u_m2 / n_despues[j] - u_marg / n_antes[j]
+        delta_p = u_p2 / n_despues[j] - u_prin_d / n_antes[j]
+        a_marg = n_antes[j] * u_marg
+        a_prin = n_antes[j] * u_prin_d
+        s_i -= a_marg * a_marg * y_marg * delta_m
+        s_ii -= a_marg * a_prin * y_marg * 0.5 * (delta_m + delta_p)
+        s_iii -= a_prin * a_prin * y_marg * delta_p
+        s_v -= a_prin * a_prin * y_prin_d * delta_p
+        petzval += phi / n_despues[j]
+        u_marg, u_prin_d = u_m2, u_p2
+        if j < len(espesores):
+            y_marg += espesores[j] * u_marg
+            y_prin_d += espesores[j] * u_prin_d
+    h_salida = n_despues[-1] * (y_prin_d * u_marg - y_marg * u_prin_d)
+    verificado = math.isclose(h_entrada, h_salida, rel_tol=1e-12, abs_tol=1e-18)
+    traza.add(
+        kind="metodo", rule="optica.seidel_stop_desplazado",
+        label="Seidel con stop desplazado (corrección de S_V)",
+        before=f"ε_stop={epsilon:g}, {len(radios)} superficies",
+        after=f"S_V={s_v:.6g} m (ε=0: S_V cruda), S_III={s_iii:.6g} m",
+        why="Rayo principal desplazado ȳ+εy/ū+εu por linealidad paraxial; segundo camino: invariante de Lagrange del rayo desplazado.",
+    )
+    return {
+        "valores": {
+            "S_I_esferica_m": s_i,
+            "S_II_coma_m": s_ii,
+            "S_III_astigmatismo_m": s_iii,
+            "S_V_distorsion_m": s_v,
+            "S_IV_petzval_1_m": petzval,
+            "desplazamiento_stop_relativo": epsilon,
+            "invariante_lagrange_entrada": h_entrada,
+            "invariante_lagrange_salida": h_salida,
+            "numero_superficies": float(len(radios)),
+        },
+        "unidades": {
+            "S_I_esferica_m": "m",
+            "S_II_coma_m": "m",
+            "S_III_astigmatismo_m": "m",
+            "S_V_distorsion_m": "m",
+            "S_IV_petzval_1_m": "1/m",
+            "desplazamiento_stop_relativo": "1",
+            "invariante_lagrange_entrada": "1",
+            "invariante_lagrange_salida": "1",
+            "numero_superficies": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "lagrange_rayo_desplazado", f"H_in={h_entrada:.6g}, H_out={h_salida:.6g}"),
+        "hipotesis": (
+            ("aproximacion_paraxial", "asumida"),
+            ("desplazamiento_stop_suministrado", "cumplida"),
+            ("sv_cruda_sin_correccion_stop_en_eps0", "cumplida"),
+        ),
+    }
+
