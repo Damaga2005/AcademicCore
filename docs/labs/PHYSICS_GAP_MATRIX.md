@@ -14,7 +14,7 @@ validación oficial completa del subcampo (regla 11).
 | Sección | Cobertura principal actual | Veredicto | Hueco / acción |
 |---|---|---|---|
 | 9.4.1 Cinemática | MRU/MRUA/parabólico, intrínsecas, polar, relativo, MCU (PHY-MEC-001, 9 ops) | Cubierto | Hodógrafa y vínculos cinemáticos generales: hueco menor (visualización, oleada 3) |
-| 9.4.2 Estática | Escalera, viga biapoyada, equilibrio_general_2d y equilibrio_general_3d (PHY-MEC-002, 4 ops) | Cubierto | DCL editable: oleada 3 (visualización) |
+| 9.4.2 Estática | Escalera, viga biapoyada, equilibrio_general_2d y equilibrio_general_3d (PHY-MEC-002, 4 ops) | Cubierto | DCL editable con fuerzas y elementos (apoyos/restricción/polea): §9.52 y §9.57 |
 | 9.4.3 Dinámica | Newton, cuña, fricción viscosa (vel. terminal), marcos no inerciales (PHY-MEC-003) | Cubierto-Parcial | Problema inverso con fuerza variable solo vía integración de a(t)/a(v) existente |
 | 9.4.4 Trabajo/energía | Trabajo/potencia, pozo 1D, péndulo, cúpula, Lennard-Jones (PHY-MEC-004) | Cubierto | Periodo de oscilaciones no armónicas por cuadratura: hueco menor |
 | 9.4.5 Partículas/colisiones | CM, König, masa reducida, restitución, slingshot (PHY-MEC-005, 14 ops) | Cubierto | Masa variable solo en el caso de radio variable |

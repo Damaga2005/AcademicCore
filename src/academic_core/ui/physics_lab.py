@@ -310,6 +310,11 @@ class VisorTrazaFisica(QWidget):
         self.btn_ant.setEnabled(hay and i > 0)
         self.btn_sig.setEnabled(hay and i < len(self.pasos) - 1)
         self.btn_reprod.setEnabled(len(self.pasos) > 1)
+TIPOS_ELEMENTO_DCL: tuple[str, ...] = (
+    "apoyo_simple", "apoyo_fijo", "polea_fija", "restriccion_lisa",
+)
+
+
 class LienzoDCL(QWidget):
     """Lienzo vectorial del diagrama de cuerpo libre (PHY-VIS-002).
 
@@ -323,6 +328,9 @@ class LienzoDCL(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.fuerzas: list[tuple[str, float, float]] = []
+        # Elementos de apoyo/restricción/polea (§9.15.3): símbolos geométricos;
+        # sus reacciones se introducen como fuerzas en la tabla (no se inventan).
+        self.elementos: list[str] = []
         self.setMinimumSize(320, 220)
         self.setAccessibleName("Diagrama de cuerpo libre editable")
 
@@ -335,6 +343,33 @@ class LienzoDCL(QWidget):
         pintor.drawLine(int(cx), 0, int(cx), alto)
         pintor.setPen(QPen(Qt.GlobalColor.black))
         pintor.drawRect(int(cx - 14), int(cy - 10), 28, 20)
+        for tipo in self.elementos:
+            if tipo == "apoyo_simple":
+                pintor.drawLine(int(cx - 18), int(cy + 28), int(cx + 18), int(cy + 28))
+                pintor.drawLine(int(cx - 18), int(cy + 28), int(cx), int(cy + 10))
+                pintor.drawLine(int(cx + 18), int(cy + 28), int(cx), int(cy + 10))
+                for dx in range(-18, 19, 9):
+                    pintor.drawLine(int(cx + dx), int(cy + 28), int(cx + dx - 5), int(cy + 35))
+                pintor.drawText(int(cx + 22), int(cy + 30), "apoyo simple")
+            elif tipo == "apoyo_fijo":
+                pintor.drawRect(int(cx - 30), int(cy + 12), 60, 9)
+                for dx in range(-30, 31, 10):
+                    pintor.drawLine(int(cx + dx), int(cy + 21), int(cx + dx - 6), int(cy + 29))
+                pintor.drawText(int(cx + 34), int(cy + 22), "apoyo fijo")
+            elif tipo == "polea_fija":
+                py = cy - 74
+                pintor.drawEllipse(int(cx - 16), int(py - 16), 32, 32)
+                pintor.drawLine(int(cx), int(py - 16), int(cx), int(py - 30))
+                pintor.drawLine(int(cx - 16), int(py), int(cx - 14), int(cy - 10))
+                pintor.drawLine(int(cx + 16), int(py), int(cx + 14), int(cy - 10))
+                pintor.drawText(int(cx + 20), int(py), "polea fija")
+            elif tipo == "restriccion_lisa":
+                pluma = QPen(Qt.GlobalColor.black)
+                pluma.setDashPattern([6.0, 4.0])
+                pintor.setPen(pluma)
+                pintor.drawLine(int(cx - 70), int(cy + 34), int(cx + 70), int(cy + 34))
+                pintor.setPen(QPen(Qt.GlobalColor.black))
+                pintor.drawText(int(cx + 74), int(cy + 38), "restricción lisa")
         mag_max = max((math.hypot(fx, fy) for _, fx, fy in self.fuerzas), default=0.0)
         if mag_max > 0:
             escala = 0.42 * min(ancho, alto) / mag_max
@@ -348,6 +383,18 @@ class LienzoDCL(QWidget):
                     pintor.drawLine(int(ex), int(ey), int(hx), int(hy))
                 pintor.drawText(int(ex) + 4, int(ey) - 4, nombre)
         pintor.end()
+
+    def anadir_elemento(self, tipo: str) -> None:
+        if tipo not in TIPOS_ELEMENTO_DCL:
+            raise ValueError(
+                f"tipo de elemento DCL no soportado: {tipo!r} "
+                f"(válidos: {', '.join(TIPOS_ELEMENTO_DCL)})")
+        self.elementos.append(tipo)
+        self.update()
+
+    def eliminar_elemento(self, indice: int) -> None:
+        del self.elementos[indice]
+        self.update()
 
 
 class PhysicsLabPanel(QWidget):
@@ -476,8 +523,23 @@ class PhysicsLabPanel(QWidget):
         self.btn_eliminar_fuerza.clicked.connect(self._eliminar_fuerza_dcl)
         fila_dcl.addWidget(self.btn_anadir_fuerza)
         fila_dcl.addWidget(self.btn_eliminar_fuerza)
+        fila_elem = QHBoxLayout()
+        fila_elem.addWidget(QLabel("Elemento:"))
+        self.combo_elemento = QComboBox()
+        self.combo_elemento.addItems(TIPOS_ELEMENTO_DCL)
+        self.btn_anadir_elemento = QPushButton("Añadir elemento")
+        self.btn_anadir_elemento.clicked.connect(self._anadir_elemento_dcl)
+        self.btn_eliminar_elemento = QPushButton("Eliminar elemento")
+        self.btn_eliminar_elemento.clicked.connect(self._eliminar_elemento_dcl)
+        fila_elem.addWidget(self.combo_elemento)
+        fila_elem.addWidget(self.btn_anadir_elemento)
+        fila_elem.addWidget(self.btn_eliminar_elemento)
+        self.lista_elementos = QListWidget()
+        self.lista_elementos.setMaximumHeight(84)
         lay_dcl.addWidget(self.tabla_dcl, 1)
         lay_dcl.addLayout(fila_dcl)
+        lay_dcl.addLayout(fila_elem)
+        lay_dcl.addWidget(self.lista_elementos)
         lay_dcl.addWidget(self.lienzo_dcl, 1)
         lay_dcl.addWidget(self.lbl_resultante_dcl)
         self.pestañas_resultados.addTab(widget_dcl, "DCL (editable)")
@@ -829,3 +891,15 @@ class PhysicsLabPanel(QWidget):
             self.lbl_grafica_desc.setText(f"Gráfica exportada a {ruta}")
         else:
             self.lbl_grafica_desc.setText("No hay gráfica exportable para este resultado")
+    # -- PHY-VIS-002: elementos avanzados del DCL (apoyos/restricciones/poleas) --
+    def _anadir_elemento_dcl(self) -> None:
+        tipo = self.combo_elemento.currentText()
+        self.lienzo_dcl.anadir_elemento(tipo)
+        self.lista_elementos.addItem(tipo)
+
+    def _eliminar_elemento_dcl(self) -> None:
+        fila = self.lista_elementos.currentRow()
+        if fila < 0:
+            return
+        self.lista_elementos.takeItem(fila)
+        self.lienzo_dcl.eliminar_elemento(fila)

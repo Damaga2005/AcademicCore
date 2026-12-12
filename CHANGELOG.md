@@ -1,5 +1,8 @@
 # Changelog
 
+- Elementos DCL avanzados (§9.15.3, §9.57): `LienzoDCL` dibuja y valida apoyos simple/fijo, polea fija y restricción lisa añadibles/eliminables desde la pestaña DCL; son símbolos geométricos que no alteran ΣF (las reacciones se introducen como fuerzas). §9.57 de `PHYSICS_LAB.md`.
+- Verificación: `test_fisica_dcl_avanzado.py` (3 tests: validación y dibujo de los 4 tipos con render, alta/baja desde la UI y resultante inalterada por los elementos) + visualización 2 y núcleo en verde; suite de física completa sobre el árbol final: 52 ficheros, 840 tests, exit 0.
+
 - Mallas equipotenciales 3D (§9.56): `graficas.malla_esfera_equipotencial` y `graficas.mallas_equipotenciales_carga` parametrizan las esferas V=cte de la carga puntual en el formato `mallas` de `PlotView3D`; la pestaña «Campo 3D» las dibuja junto a las líneas de campo (Q=0 → escena vacía) declarando V=kQ/r. §9.56 de `PHYSICS_LAB.md`.
 - Verificación: `test_fisica_campo3d_mallas.py` (3 tests: geometría exacta por radio y costura, radios/Q=0 en dominio y escena UI con render no vacío) + visualización 2 y núcleo en verde; suite de física completa sobre el árbol final: 51 ficheros, 837 tests, exit 0.
 
