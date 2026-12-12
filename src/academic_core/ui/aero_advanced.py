@@ -1077,6 +1077,40 @@ _TAB_LABELS = {
 
 
 
+def _horizon_cos_psi(radius_m, earth_radius_m=6371000.0):
+    """cos(ψ) del radio angular del horizonte desde radio `radius_m`."""
+    return min(1.0, earth_radius_m / radius_m)
+
+
+def _cap_boundary(u, cos_psi, segments=36):
+    """Puntos unidad a distancia angular arccos(cos_psi) del subpunto u."""
+    sin_psi = math.sqrt(max(0.0, 1.0 - cos_psi ** 2))
+    seed = (0.0, 0.0, 1.0) if abs(u[2]) < 0.9 else (1.0, 0.0, 0.0)
+    dot = sum(seed[i] * u[i] for i in range(3))
+    e1 = tuple(seed[i] - dot * u[i] for i in range(3))
+    n1 = math.sqrt(sum(v * v for v in e1)) or 1.0
+    e1 = tuple(v / n1 for v in e1)
+    e2 = (u[1] * e1[2] - u[2] * e1[1], u[2] * e1[0] - u[0] * e1[2],
+          u[0] * e1[1] - u[1] * e1[0])
+    pts = []
+    for k in range(segments + 1):
+        t = math.radians(360.0 * k / segments)
+        pts.append(tuple(cos_psi * u[i]
+                         + sin_psi * (math.cos(t) * e1[i] + math.sin(t) * e2[i])
+                         for i in range(3)))
+    return pts
+
+
+def _latlon_to_unit(lat_deg, lon_deg):
+    lat = math.radians(lat_deg)
+    lon = math.radians(lon_deg)
+    return (math.cos(lat) * math.cos(lon), math.cos(lat) * math.sin(lon),
+            math.sin(lat))
+
+
+def _angular_cos(a, b):
+    return sum(a[i] * b[i] for i in range(3))
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -1091,6 +1125,8 @@ class _GlobeWidget(QWidget):
         self._tilt = 0.41
         self._last_pos = None
         self._track_radii = []
+        self._station_latlon = (40.4168, -3.7038)  # Madrid (preset declarado)
+        self._station_unit = _latlon_to_unit(*self._station_latlon)
         try:
             from academic_core.domain.circuits.orbital.ground import sun_position
             sun = sun_position(Decimal("2460300.5"))
@@ -1150,26 +1186,34 @@ class _GlobeWidget(QWidget):
             self._track_radii = radii
             self.update()
 
-    def _footprint_points(self):
+    def _footprint_points(self, index=0):
         if not self.track_points:
             return []
-        u = self.track_points[0]
+        u = self.track_points[index]
+        r_head = self._track_radii[index] if self._track_radii else 7000000.0
+        return _cap_boundary(u, _horizon_cos_psi(r_head))
+
+    def set_station(self, lat_deg, lon_deg):
+        self._station_latlon = (float(lat_deg), float(lon_deg))
+        self._station_unit = _latlon_to_unit(lat_deg, lon_deg)
+        self.update()
+
+    def _station_visible(self):
+        if not self.track_points:
+            return False
         r_head = self._track_radii[0] if self._track_radii else 7000000.0
-        cos_psi = min(1.0, 6371000.0 / r_head)
-        sin_psi = math.sqrt(max(0.0, 1.0 - cos_psi ** 2))
-        seed = (0.0, 0.0, 1.0) if abs(u[2]) < 0.9 else (1.0, 0.0, 0.0)
-        dot = sum(seed[i] * u[i] for i in range(3))
-        e1 = tuple(seed[i] - dot * u[i] for i in range(3))
-        n1 = math.sqrt(sum(v * v for v in e1)) or 1.0
-        e1 = tuple(v / n1 for v in e1)
-        e2 = (u[1] * e1[2] - u[2] * e1[1], u[2] * e1[0] - u[0] * e1[2],
-              u[0] * e1[1] - u[1] * e1[0])
-        pts = []
-        for k in range(37):
-            t = math.radians(10 * k)
-            pts.append(tuple(cos_psi * u[i] + sin_psi * (math.cos(t) * e1[i] + math.sin(t) * e2[i])
-                             for i in range(3)))
-        return pts
+        return _angular_cos(self._station_unit, self.track_points[0]) \
+            >= _horizon_cos_psi(r_head)
+
+    def _station_segment(self, cx, cy, radius):
+        if not self.track_points or not self._station_visible():
+            return None
+        s = self._rotate(self._station_unit)
+        h = self._rotate(self.track_points[0])
+        if s[2] <= 0 or h[2] <= 0:
+            return None
+        return ((cx + radius * s[0], cy - radius * s[1]),
+                (cx + radius * h[0], cy - radius * h[1]))
 
     def _terminator_points(self):
         s = self._sun_dir
@@ -1279,7 +1323,20 @@ class _GlobeWidget(QWidget):
         color = getattr(tokens, "accent", None) or QColor(220, 60, 60)
         p.setPen(QPen(QColor(color), 2))
         p.setPen(QPen(QColor(tokens.secondary), 1))
-        self._draw_front(p, self._footprint_points(), cx, cy, radius)
+        if self.track_points:
+            _n = len(self.track_points)
+            for _idx in sorted({0, _n // 4, _n // 2, (3 * _n) // 4, _n - 1}):
+                self._draw_front(p, self._footprint_points(_idx), cx, cy, radius)
+        _seg = self._station_segment(cx, cy, radius)
+        if _seg is not None:
+            p.setPen(QPen(QColor(color), 2))
+            p.drawLine(QPointF(*_seg[0]), QPointF(*_seg[1]))
+            p.setPen(QPen(QColor(tokens.secondary), 1))
+        _st = self._rotate(self._station_unit)
+        if _st[2] > 0:
+            _sx, _sy = cx + radius * _st[0], cy - radius * _st[1]
+            p.drawEllipse(QPointF(_sx, _sy), 3, 3)
+            p.drawText(int(_sx) + 5, int(_sy), "GS")
         _term_pen = QPen(QColor(tokens.secondary), 1)
         _term_pen.setStyle(Qt.PenStyle.DashLine)
         p.setPen(_term_pen)
