@@ -8,6 +8,8 @@
 
 > Sincronización documental 2026-12-11 (capa 70): sin cambios de estado por requisito (conteos vigentes: básico 23, implementado 5, ORÁCULO 3, PARCIAL 4, ausente 0); la matriz se regenera tras este anexo.
 
+> **Página única de estado:** la tabla consolidada «implementado y cubierto / parcial con hueco concreto / excluido sin fuente» está al principio de `AEROSPACE_LAB.md` (§ «Estado actual», capa 71); se genera desde esta reconciliación y no cambia ningún estado.
+
 ## Requisitos §9.30
 
 | ID | Estado | Evidencia |

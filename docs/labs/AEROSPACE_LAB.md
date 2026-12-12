@@ -4,6 +4,63 @@ Documento de **especificación**: no describe código escrito, describe lo que s
 
 Fecha de la inspección de código y guías de origen: **2026-10-01** (histórica; no equivale a verificación del estado actual). Esta ficha sigue siendo una **especificación de diseño**, no una certificación global de AerospaceLab. Cualquier módulo o demostración aeroespacial individual que exista debe documentarse y validarse por separado, sin inferir de ello que todo el laboratorio está implementado. Revisión documental: 2026-10-18.
 
+## Estado actual — página única consolidada (2026-12-11, capa 71)
+
+> Una sola tabla para saber qué está implementado, qué está parcial y qué quedó fuera sin fuente, sin abrir el código. Fuente de cada fila: `AEROSPACE_SPEC_RECONCILIACION.md` (si esta página discrepara de ella, manda la reconciliación). Ojo con los dos ejes: este estado es el del requisito del *spec maestro* (¿existe el motor y con qué límites?); la certificación por ítem (OFICIAL/PUBLICADA/ORÁCULO/PARCIAL/HUECO/NA) vive en los inventarios y sigue en **NO CERTIFICADO (A-04…A-07: 14/64; A-01…A-03: 51/151)**. «IMPLEMENTADO (básico)» = motor integrado con los límites escritos en su fila; «ORÁCULO» = validado con un oráculo independiente, sin caso oficial.
+> Oleadas: 0 cerrada; 1–3 integradas; 4 parcial (optimizadores sí; halo retirado, abajo); 5 parcial (`AE-SIM-001`); 6 parcial (sin datos experimentales reales, abajo).
+
+**Requisitos del spec maestro (35): Implementado y cubierto: 28; Implementado y cubierto (oráculo, sin caso oficial): 3; Parcial con hueco concreto: 4.** Detalle y evidencia completos por fila en la reconciliación.
+
+| Requisito AE | Grupo | Estado literal | Evidencia / hueco concreto |
+|---|---|---|---|
+| AE-SYS-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `src/academic_core/domain/circuits/orbital/system_model.py` (`MissionModel` versionado, capa 41) y `mission.py`; el Workbench de UI es AE-UI-001 |
+| AE-SYS-002 | Implementado y cubierto | IMPLEMENTADO | `docs/labs/AEROSPACE_SPEC_MATRIX.json` generada por `tools/aero_spec_matrix.py` desde este anexo, con test de reproducibilidad en `tests/test_aero_system_model.py` (capa 41) |
+| AE-SYS-003 | Implementado y cubierto | IMPLEMENTADO (básico) | `mission_rollup` en `system_model.py` (masa/potencia/datos/térmico/Δv integrados y margen de enlace como dato; capa 41); presupuestos finos por subsistema en sus módulos |
+| AE-SYS-004 | Implementado y cubierto | IMPLEMENTADO (básico) | `ProvenanceEntry` en `system_model.py` y registro SHA256 de artefactos en `docs/labs/AEROSPACE_SPEC_MATRIX.json` (capa 41); SHA de papers GATE en sus docs de validación |
+| AE-ORB-001 | Implementado y cubierto | IMPLEMENTADO | `earth_attitude` (IAU 1980), `calendar_dates`, astrometría A-02; IAU 2000A/2006 ausentes (sin coeficientes en el entorno) |
+| AE-ORB-002 | Implementado y cubierto (oráculo, sin caso oficial) | IMPLEMENTADO (ORACULO) | Pila de fuerzas + RK4 general y SGP4 completo validados contra referencia y optimizador bielíptico `bielliptic_optimize_apogee` (capa 61) y porkchop lambertiano `lambert_porkchop_search` (capa 62) (fu… |
+| AE-ORB-003 | Implementado y cubierto (oráculo, sin caso oficial) | IMPLEMENTADO (ORACULO) | `cr3bp_collinear_points`/`cr3bp_propagate` (capa 39) con invariante de Jacobi |
+| AE-ORB-004 | Implementado y cubierto (oráculo, sin caso oficial) | IMPLEMENTADO (ORACULO) | EKF secuencial escalar de rangos (capa 40) + OD batch por rangos/multimedida (capas 2–3); filtro secuencial multimedida: no |
+| AE-ORB-005 | Implementado y cubierto | IMPLEMENTADO (básico) | Pc 2D + encuentro con STM (capa 2); `collision_avoidance_maneuver` desplazamiento B-plane + Δv norma mínima con verificación no lineal (capa 59) |
+| AE-LCH-001 | Parcial con hueco concreto | PARCIAL | Etapas Tsiolkovsky secuenciales (`rocket.py`); eventos de staging/guiado: no |
+| AE-LCH-002 | Implementado y cubierto | IMPLEMENTADO (básico) | Pérdidas gravitatorias y ascenso vertical (`problems.ascent`/`ascenso_giro_gravitatorio`)Max-Q/Mach/cargas con atmósfera exponencial como datos `launch_ascent_maxq` (capa 60); dispersión Monte Carlo: … |
+| AE-PRO-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Equilibrio con coeficientes NASA-7 como dato, toberas, inyectores y etapas (capas 1–42); tablas oficiales embebidas: no (AS-14b/AS-15 siguen en el inventario A-01) |
+| AE-PRO-002 | Implementado y cubierto | IMPLEMENTADO (básico) | Edelbaum + espiral RK4 tangencial (capa 2); optimización de trayectorias: no |
+| AE-GNC-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Dinámica de cuerpo rígido con momentos principales y cinemática de cuaternión en `src/academic_core/domain/circuits/orbital/spacecraft_systems.py` (float declarado, capa 42) + sizing de rueda (capa 3) |
+| AE-GNC-002 | Implementado y cubierto | IMPLEMENTADO (básico) | `attitude_closed_loop_simulation`: PD con par/momento de rueda saturados y gyro con sesgo/ruido (capa 42) y MEKF de actitud+sesgo `attitude_ekf_closed_loop_simulation` (capa 43) |
+| AE-STR-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `fem_beam_modal_frequencies` (modos propios FEM de viga, capa 42; <0,03 % vs analítico en tests), pandeo FEM por autovalores (capa 26) y cargas FEM |
+| AE-STR-002 | Implementado y cubierto | IMPLEMENTADO (básico) | Uniones (capas 12/15/18/23/36), materiales como datos E/ν y bisagra de despliegue con latch `hinge_deployment_simulation` (capa 42) |
+| AE-EPS-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Perfil de SOC por órbita `eps_orbit_power_profile` (capa 42) sobre el dimensionado de panel/batería (capa 3); red de distribución `eps_distribution_network` con arnés I²R (capa 45) |
+| AE-THM-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Red térmica nodal transitoria/estacionaria `thermal_node_network_*` (capa 42) + FEM térmica 1D (capa 8) |
+| AE-ENV-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `radiation_dose_gy` desde espectro y factores dados + `solar_wind_pressure_pa` (capa 42) e interfaz `trapped_dose_from_spectrum_table` para tablas AP8/AE8 suministradas (capa 48; coeficientes externos… |
+| AE-TEL-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `forward_budget` + ACM + FSOC; cadena fuente→red y cadena regenerativa end-to-end `regenerative_transponder_budget` con ACM en ambos enlaces y cuello declarado (capa 57) |
+| AE-TEL-002 | Implementado y cubierto | IMPLEMENTADO | Antenas (ganancia/patrones S.465 del inventario), TWTA Saleh con memoria, ruido Friis en cascada |
+| AE-TEL-003 | Implementado y cubierto | IMPLEMENTADO (básico) | ACM DVB-S2X con tabla ETSI TR 102 376-2 embebida (capa 3); perfil versionado `acm_select_with_profile` con histéresis/margen (capa 58); resto de estándares: no |
+| AE-TEL-004 | Parcial con hueco concreto | PARCIAL | C/I adyacente (EN-20), disponibilidad por lluvia UIT (A-03, ORACULO) |
+| AE-OPT-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Presupuesto FSOC (capa 3); `optical_pat_budget` pérdida + adquisición por barrido (capa 58); lazo PAT fino: no |
+| AE-GNSS-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Solver de pseudodistancias y DOP (satcom); `gnss_ins_fusion` Kalman 1D [pos,vel,sesgo] vs INS-only (capa 58); INS 3D completo: no |
+| AE-NET-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `dtn_route_bundles` store-and-forward con TTL y serialización por contacto (capa 57); QoS/prioridades: no |
+| AE-GND-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Visibilidad/huella/contactos geométricos (`ground.py`); planificador greedy `contact_schedule` sin solapes de estación/satélite (capa 57) |
+| AE-OPS-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `mission_operations_simulation` timeline con telemetría, telecomandos, fallos inyectados y safe-mode (capa 63, básico) |
+| AE-REL-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `mission_reliability` serie/paralelo y árbol de fallos con cortes mínimos y probabilidad exacta (capa 42) y FMEA tabular RPN `fmea_table` (capa 45) |
+| AE-SIM-001 | Parcial con hueco concreto | PARCIAL | Acoplamientos puntuales (quemado acoplado, OD batch) y simulación de operaciones integrada con telemetría/fallos (capas 57–63); Monte Carlo de misión sobre la ops-sim y expediente replayable con digest (capa 64); co-simulación general con solvers sectoriales externos: no |
+| AE-SIM-002 | Implementado y cubierto | IMPLEMENTADO | Monte Carlo orbital determinista (capa 39) + replay de trazas E0 existente |
+| AE-VV-001 | Implementado y cubierto | IMPLEMENTADO | Puertas A-01…A-07 (NO CERTIFICADO: 14+51) + reclasificación formal de pendientes en `docs/labs/AEROSPACE_PENDIENTES_RECLASIFICACION.md` (capa 43); benchmark de fidelidad Kepler vs RK4-fuerzas con orác… |
+| AE-UI-001 | Parcial con hueco concreto | PARCIAL | Panel por familias (capas 30–38) + pestaña «Misión y sistemas» con Workbench inicial operable (capa 42) e historial persistente JSONL (capa 43) + globo wireframe ortográfico giratorio interactivo con arrastre y trayectoria del resultado (capa 48) con huella de cobertura y terminador solar (capa 49) con sombreado día/noche por muestreo y flecha solar (capa 52); workbench 3D comp… |
+| AE-REP-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `mission_report_markdown`/`mission_report_from_budgets` en `system_model.py` (informe reproducible por modelo, capa 42) + docs con SHA256 de la capa 41 |
+
+### Excluido o sin fuente (no «implementado»: falta la pieza o la fuente, y se dice cuál)
+
+| Pieza | Situación | Qué falta exactamente |
+|---|---|---|
+| Halo CR3BP en L1 (Oleada 4) | Retirado, sin cerrar | Guess Richardson de tercer orden verificado por residuo de propagación; la bifurcación planar quedó localizada (Ax≈0,0133) pero el tiro cae a la rama trivial (BÚSQUEDA ronda 30) |
+| Coeficientes AP8/AE8 (AE-ENV-001) | Excluidos: datos externos | Interfaz por tablas suministradas (capa 48); no se localizaron coeficientes oficiales descargables para embeber (capa 49) — no se inventan |
+| Datos experimentales/observacionales reales (Oleada 6) | Sin fuente incorporada | La calibración de la capa 67 es sintética (crimen inverso parcial declarado); falta un conjunto de datos de vuelo/observación real con el que comparar |
+| PH-15 (certificación A-06) | Excluido motivado | Único HUECO del inventario A-04…A-07: conjunto exclusivamente de preguntas NPTEL, sin par oficial (ver `AEROSPACE_PENDIENTES_RECLASIFICACION.md`) |
+| Pares oficiales para los 65 pendientes de certificación | Sin fuente de alcance exacto | Ningún par enunciado+clave oficial cubre hoy un pendiente entero (36 SIN_CASO_OFICIAL, 13 solo PUBLICADA, 9 alcance parcial, 4 errata/modelo, 2 datos ausentes, 1 excluido); siguiente fuente fechada: GATE 2027 (feb-2027) o una aportada |
+| Workbench 3D completo con texturas (AE-UI-001) | Parcial (ya en la tabla superior) | Existe globo wireframe ortográfico giratorio con huella/terminador; el 3D completo texturizado no está construido |
+
+Para el detalle por capa (qué se construyó, con qué oráculo o caso y qué límites quedaron), ver §10 de `AEROSPACE_ESTADO_Y_LIMITACIONES.md` y el CHANGELOG; para los ítems de certificación uno a uno, los inventarios enlazados desde `AEROSPACE_CERTIFICACION_A01_A03.md` y `_A04_A07.md`.
 > **Actualización documental 2026-12-11 — sincronización con el estado capa 69 (PR #95).** Este fichero sigue siendo la especificación de diseño; el estado vigente ya no se lee de los bloques de diciembre siguientes sino de `AEROSPACE_ESTADO_Y_LIMITACIONES.md` §10 y de `AEROSPACE_SPEC_RECONCILIACION.md`. Resumen verificado en la capa 69: Oleada 0 cerrada (matriz `AEROSPACE_SPEC_MATRIX.json`: 35 requisitos — IMPLEMENTADO (básico) 23, IMPLEMENTADO 5, ORÁCULO 3, PARCIAL 4); Oleadas 1–2 integradas en la UI por familias; Oleada 3 integrada; Oleada 4 parcial (halo CR3BP retirado: bifurcación planar localizada en Ax≈0,0133 pero el tiro cae a la rama trivial, ronda 30 de BÚSQUEDA); Oleada 5 parcial (AE-SIM-001 PARCIAL: falta co-simulación general con solvers sectoriales externos); Oleada 6 parcial (fidelidad, sensibilidad Monte Carlo, calibración balística sintética, benchmarks de rendimiento y comparación SGP4-vs-numérico construidos; datos experimentales reales, pendientes). Puertas: **NO CERTIFICADO** en ambas (A-01…A-03: 51 pendientes de 151; A-04…A-07: 14 de 64), sin promociones en las rondas 17–30; la CI de GitHub no arranca jobs por billing de la cuenta. La capa 70 (esta sincronización) no cambia motor, inventarios ni conteos.
 >> **Actualización 2026-12-06 — primer corte de motor: «AE transfers».** Transferencia de Hohmann
 > alrededor de un cuerpo, Hohmann interplanetaria con cónicas acopladas, periodo sinódico, épocas de salida
