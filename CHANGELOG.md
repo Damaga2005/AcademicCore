@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-12 - Diseño Digital, DL-11: mapas de Karnaugh con lazos de colores encima
+
+- `leer_karnaugh` lee mapas con **lazos de colores** dibujados encima: `V.solo_negro` quita lo coloreado (con su borde y sus motas) y recose las rayas de la rejilla; `V.oscuro` lee códigos y nombres de color; la esquina sin cerrar se toma de su fila y su columna; `V.esquina_libre` lee la diagonal suelta con los nombres por fuera de la rejilla; un valor roto por un lazo se relee sin él (confianza 0, para revisar).
+- Validación oficial (guía de 6.004, p. 17; ajustado sobre estos 3 recortes): los 3 mapas antes sin soporte se leen como están impresos; frente a la respuesta oficial, **1 coincide y 2 discrepan** (en uno la propia fuente se contradice entre mapa y tabla; en otro la respuesta oficial no es mínima y el motor da una más corta). Mapas: 6/8 (75 %), **sigue sin llegar al umbral del 80 %**.
+- Sintético con lazos punteados (24 mapas): 0 silenciosos, pero solo 7 con la tabla bien (todos marcados). Mapas sin color: mismas cifras que antes.
+- No hecho: esquemas dibujados a mano y fotografiados (siguen 0/4); lazos negros encima de las celdas.
+
 ## 2026-12-12 - Diseño Digital, DL-11: umbral de aceptación del 80 %
 
 - El usuario fija el umbral del §13.5 en **80 %**. Se aplica por tipo de lectura sobre los ejercicios oficiales en el alcance (coinciden / en el alcance; discrepar o no tener soporte cuenta como no resuelto). Nueva prueba `test_dl11_umbral_aceptacion.py`, que lo calcula de los catálogos de validación y comprueba la tabla de `DIGITAL_DL11_MATRIX.md` §3.7.

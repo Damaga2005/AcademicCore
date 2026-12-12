@@ -102,6 +102,14 @@ no hay umbral de acierto.
 En letra con remates casi todo sale marcado: lo releído con la lista 0/1/X (un «1» que el
 OCR lee «4») sale con confianza 0 a propósito. Son dibujos limpios, no fotos ni manuscrito.
 
+**Con lazos de colores encima** (2026-12-12, `test_mapas_con_lazos_de_color_sin_errores_silenciosos`):
+los mismos mapas (Liberation Serif) en color, con 1–3 elipses punteadas de colores que cruzan
+rayas y valores. 12 por estilo: códigos fuera, 0 exactos y 12 marcados (2 con la tabla bien);
+cabecera dentro, 1 exacto y 11 marcados (5 con la tabla bien); **0 silenciosos** en los dos.
+Es decir: no se equivoca sin avisar, pero con lazos encima casi nunca da el mapa entero bien
+(un punto de color sobre un «0» lo rompe, o el lazo que sale de la rejilla tapa un código). Un
+mapa sin color se lee igual que antes (las cifras de la tabla de arriba no cambian).
+
 Mutación (`tools/dl11_mutacion.py`, 44 mutantes, 13 de mapas): en la primera pasada
 sobrevivieron 3 de mapas (código con signos sin dudoso, esquina con tres trozos, rótulo con
 letras de más como nombre); se añadieron las pruebas que los distinguen (§2). Resultado

@@ -252,15 +252,6 @@ def leer_karnaugh(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
                     cancelacion=cancelacion)
     if esq is not None:
         textos[0][0] = esq
-    if not re.fullmatch(r"\s*[A-Za-z]+\s+[A-Za-z]+\s*", textos[0][0][0]):
-        # la diagonal suelta, con los nombres por fuera de la rejilla
-        libre = V.esquina_libre(negro if negro is not None else gris, cols[1][0], fils[1][0],
-                                fils[1][1] - fils[1][0], cancelacion=cancelacion)
-        if libre is None or not libre[0]:
-            libre = V.esquina_libre(gris, cols[1][0], fils[1][0], fils[1][1] - fils[1][0],
-                                    cancelacion=cancelacion)
-        if libre is not None and libre[0]:
-            textos[0][0] = libre
     _tramo(cancelacion, 75, 95)
     # en un mapa, fuera de la esquina, solo hay 0, 1, X y códigos: lo que no lo es se relee
     # con esa lista (medido: «1» leído «4» en letra con remates); lo releído, **con
@@ -299,6 +290,18 @@ def leer_karnaugh(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
                                                cancelacion=cancelacion)
                     if len(nuevo) == 2:
                         textos[r][k] = (nuevo, 0.0)
+    # (después de las relecturas: un código mal leído ya se ha corregido)
+    cabecera = (all(re.fullmatch(r"[01]{1,2}", textos[0][k][0].strip()) for k in range(1, len(textos[0])))
+                and all(re.fullmatch(r"[01]{1,2}", f[0][0].strip()) for f in textos[1:]))
+    if cabecera and not re.fullmatch(r"\s*[A-Za-z]+\s+[A-Za-z]+\s*", textos[0][0][0]):
+        # la diagonal suelta, con los nombres por fuera de la rejilla
+        libre = V.esquina_libre(negro if negro is not None else gris, cols[1][0], fils[1][0],
+                                fils[1][1] - fils[1][0], cancelacion=cancelacion)
+        if libre is None or not libre[0]:
+            libre = V.esquina_libre(gris, cols[1][0], fils[1][0], fils[1][1] - fils[1][0],
+                                    cancelacion=cancelacion)
+        if libre is not None and libre[0]:
+            textos[0][0] = libre
     _tramo(cancelacion, 95, 100)
     def interpretar(ps):
         return L.leer_karnaugh([[L.Celda(t, _pct(c)) for t, c in fila] for fila in textos],
