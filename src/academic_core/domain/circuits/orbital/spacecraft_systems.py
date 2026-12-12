@@ -1439,6 +1439,57 @@ def dtn_route_bundles(*, contacts: tuple, bundles: tuple,
                  if contact_free[cid] > 0)
     return DtnResult(tuple(deliveries), busy, tuple(undelivered))
 
+def dtn_route_bundles_prioritized(*, contacts: tuple, bundles: tuple,
+                                  max_hops: int = 8) -> DtnResult:
+    """DTN store-and-forward con QoS por prioridad estática (capa 73).
+
+    Los bundles traen un séptimo campo `priority` (entero >= 0; mayor =
+    más urgente) y se planifican en ese orden —los bundles se conocen
+    todos al planificar (offline)— en vez de en el orden dado, que es lo
+    que hace `dtn_route_bundles`. Desempate dentro de la misma prioridad:
+    plazo más temprano primero (ready+TTL; sin TTL = infinito), luego
+    instante listo y luego id. Cada contacto sigue serializándose sin
+    preempción y cada salto transmite el bundle completo, como en la
+    base; un bundle prioritario que no cabe antes de su TTL no reserva
+    nada y no bloquea a los demás. La salida (`deliveries`/`undelivered`)
+    se devuelve en el orden de entrada. QoS dinámico/preemptivo y clases
+    con garantía de tasa: no (declarado)."""
+    ctx = make_context()
+    parsed = []
+    seen_b = set()
+    for raw in bundles:
+        try:
+            bid, src, dst, size, ready, ttl, priority = raw
+        except (TypeError, ValueError):
+            raise _fail(ControlStatus.INVALID,
+                        "bundle: tupla (id, origen, destino, tamaño, "
+                        "listo, ttl, prioridad)")
+        for label, txt in (("bundle", bid), ("origen", src),
+                           ("destino", dst)):
+            if not isinstance(txt, str) or not txt.strip():
+                raise _fail(ControlStatus.INVALID, f"{label}: texto no vacío")
+        if bid in seen_b:
+            raise _fail(ControlStatus.INVALID, f"bundle duplicado: {bid}")
+        seen_b.add(bid)
+        if isinstance(priority, bool) or not isinstance(priority, int) \
+                or priority < 0:
+            raise _fail(ControlStatus.INVALID,
+                        "prioridad: entero >= 0")
+        rd = _nonneg(ready, "instante listo del bundle")
+        deadline = None if ttl is None else ctx.add(rd, _pos(ttl, "TTL"))
+        parsed.append(((-priority, deadline is None,
+                        deadline if deadline is not None else rd, rd, bid),
+                       (bid, src, dst, size, ready, ttl)))
+    ordered = tuple(item for _key, item in sorted(parsed, key=lambda p: p[0]))
+    result = dtn_route_bundles(contacts=contacts, bundles=ordered,
+                                max_hops=max_hops)
+    by_id = {d.bundle_id: d for d in result.deliveries}
+    input_ids = [item[0] for _key, item in parsed]
+    deliveries = tuple(by_id[bid] for bid in input_ids)
+    undelivered = tuple(bid for bid in input_ids
+                         if bid in set(result.undelivered))
+    return DtnResult(deliveries, result.contact_busy_until, undelivered)
+
 # --- PAT óptico y fusión GNSS/INS (Oleada 3, segunda parte) ----------------------
 
 @dataclass(frozen=True)

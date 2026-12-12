@@ -280,6 +280,13 @@ def test_panel_sgp4_benchmark(panel):
     r = panel.last_result
     assert r is not None and float(r.final_div_num_sgp4_km) < 100.0
 
+def test_panel_dtn_priority(panel):
+    panel.select_solver("dtn_priority")
+    panel.calculate()
+    r = panel.last_result
+    by = {d.bundle_id: d for d in r.deliveries}
+    assert by["HIGH"].delivered and not by["LOW"].delivered
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

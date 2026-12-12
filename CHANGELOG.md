@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-11 — AerospaceLab: QoS por prioridad DTN (73ª capa)
+
+- `dtn_route_bundles_prioritized`: prioridad estática offline con desempate por plazo/TTL sobre el DTN existente (oráculo manual: ventana 10 s, HIGH prioridad 10 entregado en t=6, LOW fuera; FIFO al revés). Cierra el «QoS/prioridades: no» de AE-NET-001 en su alcance estático; dinámico/preemptivo: no. Solver dtn_priority en la UI. Puertas sin cambios (14 + 51).
+
 ## 2026-12-11 — AerospaceLab: huecos de los «básico» hasta completo (72ª capa)
 
 - `AEROSPACE_LAB.md` («Estado actual») añade la tabla de los 23 IMPLEMENTADO (básico): qué falta en cada uno para completo/profesional, contra la cláusula de alcance de la reconciliación, más los transversales (caso oficial, Decimal, datos con procedencia, CI verde). Sin cambios de estado. Puertas sin cambios (14 + 51).

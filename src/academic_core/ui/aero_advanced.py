@@ -608,6 +608,11 @@ _SOLVERS = (
         _p("contacts", "Contactos (id,A,B,t0,t1,rate)", "(('c1','A','B',0,100,1000),('c2','B','C',50,200,1000),('c3','A','C',0,10,1000))", "", "mesh"),
         _p("bundles", "Bundles (id,src,dst,bits,listo,ttl)", "(('B1','A','C',50000,0,1000),('B2','A','C',10000,0,1000))", "", "mesh"),
         _p("max_hops", "Saltos máximos", "8", "", "int"))),
+    _Solver("dtn_priority", "DTN con prioridad (QoS)", SC,
+            "dtn_route_bundles_prioritized", (
+        _p("contacts", "Contactos (id,A,B,t0,t1,rate)", "(('c1','A','B',0,10,1),)", "", "mesh"),
+        _p("bundles", "Bundles (id,src,dst,bits,listo,ttl,prio)", "(('LOW','A','B',6,0,None,1),('HIGH','A','B',6,0,None,10))", "", "mesh"),
+        _p("max_hops", "Saltos máximos", "8", "", "int"))),
     _Solver("optical_pat", "PAT óptico (pérdida + adquisición)", SC,
             "optical_pat_budget", (
         _p("beamwidth_3db_rad", "Anchura 3dB del haz", "0.002", "rad"),
@@ -1528,7 +1533,7 @@ _GROUPS = (
     ("Misión y sistemas", ("gnc_loop", "eps_profile", "thermal_transient", "thermal_steady",
                      "fem_modal", "rel_series", "fault_cuts", "fault_prob",
                      "radiation_dose", "solar_wind", "hinge", "mission_rollup_ui",
-                     "mission_report_ui", "gnc_ekf", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "dtn_route", "optical_pat", "gnss_ins", "acm_profile_select", "mission_ops", "mission_mc", "monte_carlo_sensitivity")),
+                     "mission_report_ui", "gnc_ekf", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "dtn_route", "dtn_priority", "optical_pat", "gnss_ins", "acm_profile_select", "mission_ops", "mission_mc", "monte_carlo_sensitivity")),
     ("FEM (mallas)", ("frame3d", "truss3d", "tet4", "tet10", "hex20", "axisym", "buckling")),
 )
 
