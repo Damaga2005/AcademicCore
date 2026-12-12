@@ -430,6 +430,16 @@ def test_panel_thermal_plate2d_bc(panel):
     center = float(r.temperatures_k[1][2])
     assert 300.0 < center < 400.0
 
+def test_panel_attitude_decimal(panel):
+    import math
+
+    panel.select_solver("attitude_decimal")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and r.steps == 200
+    l0 = math.sqrt((10 * 0.3) ** 2 + (12 * 0.2) ** 2 + (20 * 0.1) ** 2)
+    assert abs(float(r.angular_momentum_magnitude_kg_m2_s) - l0) < 1e-6 * l0
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

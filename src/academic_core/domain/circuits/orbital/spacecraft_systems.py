@@ -875,6 +875,151 @@ class AttitudeEkfResult:
     steps: int
 
 
+
+
+@dataclass(frozen=True)
+class RigidBodyDecimalResult:
+    final_quaternion_wxyz: tuple
+    final_angular_velocity_rad_s: tuple
+    angular_momentum_magnitude_kg_m2_s: Decimal
+    kinetic_energy_j: Decimal
+    steps: int
+    hypotheses: tuple
+
+
+def attitude_propagate_decimal(*, initial_quaternion_wxyz: tuple,
+                               initial_angular_velocity_rad_s: tuple,
+                               principal_moments_kg_m2: tuple,
+                               torque_n_m: tuple = (0, 0, 0),
+                               duration_s: object, step_s: object
+                               ) -> RigidBodyDecimalResult:
+    """Propagación Decimal del sólido rígido (AE-GNC-001, capa 90):
+    cinemática de cuaternión q̇ = ½·q⊗ω y dinámica de Euler
+    I·ω̇ = τ − ω×(Iω) con momentos principales y par constante en
+    ejes cuerpo como datos; RK4 clásico con paso ajustado a
+    duration/n y renormalización del cuaternión en cada paso.
+    Camino Decimal frente al float del lazo cerrado existente:
+    en torques libres conserva momento angular y energía (verificado
+    en tests contra un RK4 float independiente)."""
+    ctx = make_context()
+
+    def _d3(value, label):
+        try:
+            items = tuple(value)
+        except TypeError:
+            raise _fail(ControlStatus.INVALID, f"{label}: tupla de 3")
+        if len(items) != 3:
+            raise _fail(ControlStatus.INVALID, f"{label}: tupla de 3")
+        out = []
+        for v in items:
+            if isinstance(v, bool):
+                raise _fail(ControlStatus.INVALID, f"{label}: valor no válido")
+            if isinstance(v, Decimal):
+                out.append(v)
+            elif isinstance(v, int):
+                out.append(Decimal(v))
+            elif isinstance(v, float):
+                out.append(Decimal(str(v)))
+            else:
+                raise _fail(ControlStatus.INVALID, f"{label}: valor no válido")
+        return tuple(out)
+
+    def _d4(value, label):
+        try:
+            items = tuple(value)
+        except TypeError:
+            raise _fail(ControlStatus.INVALID, f"{label}: tupla de 4")
+        if len(items) != 4:
+            raise _fail(ControlStatus.INVALID, f"{label}: tupla de 4")
+        out = []
+        for v in items:
+            if isinstance(v, bool):
+                raise _fail(ControlStatus.INVALID, f"{label}: valor no válido")
+            if isinstance(v, Decimal):
+                out.append(v)
+            elif isinstance(v, int):
+                out.append(Decimal(v))
+            elif isinstance(v, float):
+                out.append(Decimal(str(v)))
+            else:
+                raise _fail(ControlStatus.INVALID, f"{label}: valor no válido")
+        return tuple(out)
+
+    q0 = _d4(initial_quaternion_wxyz, "cuaternión inicial")
+    w0 = _d3(initial_angular_velocity_rad_s, "ω inicial")
+    moments = _d3(principal_moments_kg_m2, "momentos principales")
+    torque = _d3(torque_n_m, "par")
+    if any(m <= 0 for m in moments):
+        raise _fail(ControlStatus.INVALID, "momentos principales > 0")
+    try:
+
+        dur = duration_s if isinstance(duration_s, Decimal) \
+            else Decimal(str(duration_s))
+        stp = step_s if isinstance(step_s, Decimal) else Decimal(str(step_s))
+    except Exception:
+        raise _fail(ControlStatus.INVALID, "duración/paso no válidos")
+    if isinstance(duration_s, bool) or isinstance(step_s, bool) \
+            or dur <= 0 or stp <= 0:
+        raise _fail(ControlStatus.INVALID, "duración y paso > 0")
+    norm0 = decimal_sqrt(sum((ctx.multiply(v, v) for v in q0), Decimal(0)))
+    if norm0 <= 0:
+        raise _fail(ControlStatus.INVALID, "cuaternión inicial nulo")
+    q = [ctx.divide(v, norm0) for v in q0]
+    w = list(w0)
+    n_steps = max(1, math.ceil(float(dur) / float(stp)))
+    dt = ctx.divide(dur, Decimal(n_steps))
+    half = Decimal("0.5")
+
+    def deriv(state):
+        qq, ww = state[:4], state[4:]
+        qd = [
+            ctx.multiply(half, ctx.subtract(ctx.subtract(ctx.minus(ctx.multiply(qq[1], ww[0])), ctx.multiply(qq[2], ww[1])), ctx.multiply(qq[3], ww[2]))),
+            ctx.multiply(half, ctx.add(ctx.subtract(ctx.add(ctx.multiply(qq[0], ww[0]), ctx.multiply(qq[2], ww[2])), ctx.multiply(qq[3], ww[1])), Decimal(0))),
+            ctx.multiply(half, ctx.add(ctx.subtract(ctx.add(ctx.multiply(qq[0], ww[1]), ctx.multiply(qq[3], ww[0])), ctx.multiply(qq[1], ww[2])), Decimal(0))),
+            ctx.multiply(half, ctx.subtract(ctx.add(ctx.multiply(qq[0], ww[2]), ctx.multiply(qq[1], ww[1])), ctx.multiply(qq[2], ww[0]))),
+        ]
+        iw = [ctx.multiply(moments[i], ww[i]) for i in range(3)]
+        cross = [
+            ctx.subtract(ctx.multiply(ww[1], iw[2]), ctx.multiply(ww[2], iw[1])),
+            ctx.subtract(ctx.multiply(ww[2], iw[0]), ctx.multiply(ww[0], iw[2])),
+            ctx.subtract(ctx.multiply(ww[0], iw[1]), ctx.multiply(ww[1], iw[0])),
+        ]
+        wd = [ctx.divide(ctx.subtract(torque[i], cross[i]), moments[i])
+              for i in range(3)]
+        return qd + wd
+
+    state = q + w
+    for _step in range(n_steps):
+        k1 = deriv(state)
+        s2 = [ctx.add(state[i], ctx.multiply(ctx.multiply(half, dt), k1[i]))
+              for i in range(7)]
+        k2 = deriv(s2)
+        s3 = [ctx.add(state[i], ctx.multiply(ctx.multiply(half, dt), k2[i]))
+              for i in range(7)]
+        k3 = deriv(s3)
+        s4 = [ctx.add(state[i], ctx.multiply(dt, k3[i])) for i in range(7)]
+        k4 = deriv(s4)
+        state = [ctx.add(state[i], ctx.multiply(dt, ctx.divide(
+            ctx.add(ctx.add(k1[i], k4[i]),
+                    ctx.multiply(2, ctx.add(k2[i], k3[i]))), 6)))
+            for i in range(7)]
+        qn = decimal_sqrt(sum((ctx.multiply(v, v) for v in state[:4]),
+                              Decimal(0)))
+        if qn <= 0:
+            raise _fail(ControlStatus.UNSUPPORTED,
+                        "cuaternión degenerado en la propagación")
+        state[:4] = [ctx.divide(v, qn) for v in state[:4]]
+    iw_f = [ctx.multiply(moments[i], state[4 + i]) for i in range(3)]
+    l_mag = decimal_sqrt(sum((ctx.multiply(v, v) for v in iw_f), Decimal(0)))
+    energy = ctx.multiply(half, sum(
+        (ctx.multiply(moments[i], ctx.multiply(state[4 + i], state[4 + i]))
+         for i in range(3)), Decimal(0)))
+    return RigidBodyDecimalResult(
+        tuple(state[:4]), tuple(state[4:]), l_mag, energy, n_steps,
+        ("par constante en ejes cuerpo; RK4 Decimal con renormalización "
+         "del cuaternión por paso; sin rueda de reacción ni control "
+         "(eso es el lazo float existente)",))
+
 def attitude_ekf_closed_loop_simulation(*, initial_quaternion_wxyz: tuple,
                                         initial_angular_velocity_rad_s: tuple,
                                         target_quaternion_wxyz: tuple,
