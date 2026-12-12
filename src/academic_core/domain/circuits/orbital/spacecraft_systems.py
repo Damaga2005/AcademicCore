@@ -3129,6 +3129,202 @@ def coupled_cosimulation(*, initial, sectors, tol: object = 1e-9,
                               tuple(history),
                               tuple(n for n, _s in sector_list))
 
+@dataclass(frozen=True)
+class DtnPreemptiveResult:
+    segments: tuple
+    deliveries: tuple
+    undelivered: tuple
+    contact_busy_until: tuple
+
+
+def dtn_preemptive_schedule(*, contacts: tuple, bundles: tuple) -> DtnPreemptiveResult:
+    """QoS dinámico preemptivo por eventos (AE-NET-001, capa 97): los
+    bundles (id, origen, destino, tamaño, listo, ttl, prioridad) llegan
+    a su instante `listo` y transmiten por contactos dirigidos datos
+    (id, estación, satélite, t0, t1, tasa) con serialización por
+    estación y satélite. Un bundle de prioridad estrictamente mayor
+    que se vuelve listo (o queda pendiente) preempta la transmisión en
+    curso de su mismo contacto: el segmento en curso se cierra en ese
+    instante (fragmento) y se reanuda después (mismo u otro contacto
+    directo origen→destino, de ahí el modelo: un solo salto directo
+    por bundle; el ruteo multi-salto sigue en las capas 57/73). Al
+    expirar el TTL el segmento en curso se trunca y el resto queda sin
+    entregar. Sin clases con garantía de tasa (declarado)."""
+    ctx = make_context()
+    parsed_c = []
+    seen_c = set()
+    for cid, station, sat, t0, t1, rate in contacts:
+        for label, txt in (("contacto", cid), ("estación", station),
+                           ("satélite", sat)):
+            if not isinstance(txt, str) or not txt.strip():
+                raise _fail(ControlStatus.INVALID, f"{label}: texto no vacío")
+        if cid in seen_c:
+            raise _fail(ControlStatus.INVALID, f"contacto duplicado: {cid}")
+        seen_c.add(cid)
+        start_v = _dec(t0, "inicio de contacto")
+        end_v = _dec(t1, "fin de contacto")
+        if end_v <= start_v:
+            raise _fail(ControlStatus.INVALID, "contacto con fin <= inicio")
+        parsed_c.append((cid, station, sat, start_v, end_v,
+                         _pos(rate, "tasa de contacto")))
+    parsed_c.sort(key=lambda c: (c[3], c[1], c[2], c[0]))
+    bundles_state = {}
+    input_order = []
+    for bid, src, dst, size, ready, ttl, priority in bundles:
+        for label, txt in (("bundle", bid), ("origen", src), ("destino", dst)):
+            if not isinstance(txt, str) or not txt.strip():
+                raise _fail(ControlStatus.INVALID, f"{label}: texto no vacío")
+        if bid in bundles_state:
+            raise _fail(ControlStatus.INVALID, f"bundle duplicado: {bid}")
+        if isinstance(priority, bool) or not isinstance(priority, int) \
+                or priority < 0:
+            raise _fail(ControlStatus.INVALID, "prioridad: entero >= 0")
+        rd = _nonneg(ready, "instante listo del bundle")
+        sz = _nonneg(size, "tamaño del bundle")
+        deadline = None if ttl is None else ctx.add(rd, _pos(ttl, "TTL"))
+        bundles_state[bid] = {
+            "src": src, "dst": dst, "size": sz, "ready": rd,
+            "deadline": deadline, "priority": priority,
+            "remaining": sz, "done": False, "finish": None,
+            "expired": False, "segments": []}
+        input_order.append(bid)
+    if src_dst_zero := [b for b in input_order
+                        if bundles_state[b]["size"] == 0]:
+        for bid in src_dst_zero:
+            bundles_state[bid]["done"] = True
+            bundles_state[bid]["finish"] = bundles_state[bid]["ready"]
+    segments = []
+    active = {}  # cid -> [bid, seg_start, rate, station, sat, t1]
+    busy_until = {}
+
+    def _close_segment(cid, t):
+        bid, seg_start, rate, station, sat, _t1 = active.pop(cid)
+        bits = ctx.multiply(rate, ctx.subtract(t, seg_start))
+        if bits > 0:
+            segments.append(ContactSegment(bid, cid, station, sat,
+                                           seg_start, t, bits))
+            bundles_state[bid]["segments"].append(cid)
+            bundles_state[bid]["remaining"] = ctx.subtract(
+                bundles_state[bid]["remaining"], bits)
+            busy_until[cid] = t
+        return bid
+
+
+    def _best_pending(contact):
+        _cid, station, sat, t0, t1, rate = contact
+        cands = []
+        for bid in input_order:
+            st = bundles_state[bid]
+            if st["done"] or st["expired"] or st["remaining"] <= 0:
+                continue
+            if st["ready"] > now[0] or st["src"] != station:
+                continue
+            if any(a[0] == bid for a in active.values()):
+                continue
+            if st["dst"] != sat:
+                continue
+            cands.append(bid)
+        if not cands:
+            return None
+        return min(cands, key=lambda b: (-bundles_state[b]["priority"],
+                                         bundles_state[b]["deadline"]
+                                         is None,
+                                         bundles_state[b]["deadline"]
+                                         or bundles_state[b]["ready"],
+                                         bundles_state[b]["ready"], b))
+
+    now = [Decimal(0)]
+
+    event_times = sorted(
+        {c[3] for c in parsed_c}
+        | {bundles_state[b]["ready"] for b in input_order}
+        | {bundles_state[b]["deadline"] for b in input_order
+           if bundles_state[b]["deadline"] is not None})
+    idx = 0
+    guard = 0
+    while idx < len(event_times) or active:
+        guard += 1
+        if guard > 1000000:
+            raise _fail(ControlStatus.UNSUPPORTED,
+                        "simulación preemptiva sin convergencia de eventos")
+        if idx < len(event_times):
+            now[0] = event_times[idx]
+            idx += 1
+        t = now[0]
+        # 1) Cerrar segmentos que acaban en t (fin de contacto, deadline
+        #    o transmisión completa calculada en el paso 5 anterior).
+        for cid in list(active.keys()):
+            bid, seg_start, rate, station, sat, t1 = active[cid]
+            st = bundles_state[bid]
+            seg_end = min(t1, st["deadline"] if st["deadline"] is not None
+                          else t1)
+            complete_at = ctx.add(seg_start,
+                                  ctx.divide(st["remaining"], rate))
+            if complete_at <= seg_end:
+                seg_end = complete_at
+            if seg_end <= t:
+                _close_segment(cid, seg_end)
+                if st["remaining"] == 0 and not st["done"]:
+                    st["done"] = True
+                    st["finish"] = seg_end
+        # 2) Expirar bundles con deadline en t (los ya cerrados arriba
+        #    con remaining>0 quedan expirados; los completos no).
+        for bid in input_order:
+            st = bundles_state[bid]
+            if st["deadline"] is not None and st["deadline"] <= t \
+                    and not st["done"] and not st["expired"] \
+                    and st["remaining"] > 0:
+                st["expired"] = True
+        # 3) Preempción: bundle pendiente de mayor prioridad estricta
+        #    en un contacto activo lo preempta.
+        for cid in list(active.keys()):
+            contact = next(c for c in parsed_c if c[0] == cid)
+            cand = _best_pending(contact)
+            if cand is not None and bundles_state[cand]["priority"] \
+                    > bundles_state[active[cid][0]]["priority"]:
+                _close_segment(cid, t)
+        # 4) Asignar contactos libres en orden.
+        for contact in parsed_c:
+            cid, station, sat, t0, t1, rate = contact
+            if cid in active or t < t0 or t >= t1:
+                continue
+            if any(a[3] == station or a[4] == sat for a in active.values()):
+                continue
+            cand = _best_pending(contact)
+            if cand is not None:
+                active[cid] = [cand, t, rate, station, sat, t1]
+        # 5) Siguientes eventos estrictamente futuros.
+        future = [et for et in event_times if et > t]
+        for cid, (bid, seg_start, rate, station, sat, t1) in active.items():
+            st = bundles_state[bid]
+            complete_at = ctx.add(seg_start,
+                                  ctx.divide(st["remaining"], rate))
+            ends = [t1, complete_at]
+            if st["deadline"] is not None:
+                ends.append(st["deadline"])
+            future.extend(e for e in ends if e > t)
+        if not future:
+            break
+        event_times = sorted(set(event_times[idx:]) | set(future))
+        idx = 0
+    deliveries = []
+    undelivered = []
+    for bid in input_order:
+        st = bundles_state[bid]
+        if st["done"]:
+            hops = []
+            for cid in st["segments"]:
+                if cid not in hops:
+                    hops.append(cid)
+            deliveries.append(DtnDelivery(bid, True, st["finish"],
+                                          tuple(hops)))
+        else:
+            deliveries.append(DtnDelivery(bid, False, None, ()))
+            undelivered.append(bid)
+    busy = tuple((cid, busy_until[cid]) for cid in sorted(busy_until))
+    return DtnPreemptiveResult(tuple(segments), tuple(deliveries),
+                               tuple(undelivered), busy)
+
 
 def ops_power_thermal_cosimulation(*, initial_payload_power_w: object,
                                    payload_power_floor_w: object,

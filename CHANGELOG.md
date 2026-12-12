@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: QoS dinámico preemptivo DTN (97ª capa)
+
+- `dtn_preemptive_schedule`: simulación por eventos con preempción estricta, fragmentos y expiración (oráculos temporales manuales verificados). Cierra el QoS dinámico/preemptivo de AE-NET-001 en alcance de un salto directo; garantía de tasa: no. Solver dtn_preemptive en la UI. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: fading atmosférico Rytov (96ª capa)
 
 - `optical_atmospheric_fading`: extinción + turbulencia Rytov de onda plana declarada con promediado de apertura y margen por disponibilidad (oráculos manuales exactos; cero y régimen fuerte verificados). Cierra el fading de AE-OPT-001 en alcance modelo declarado. Puertas sin cambios (14 + 51).

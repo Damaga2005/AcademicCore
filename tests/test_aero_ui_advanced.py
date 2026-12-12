@@ -511,6 +511,13 @@ def test_panel_pat_fading(panel):
     assert r is not None and r.weak_regime
     assert abs(float(r.total_attenuation_db) - 2.4708) < 0.01
 
+def test_panel_dtn_preemptive(panel):
+    panel.select_solver("dtn_preemptive")
+    panel.calculate()
+    r = panel.last_result
+    fin = {d.bundle_id: d for d in r.deliveries}
+    assert fin["HIGH"].arrival_s == 20 and fin["LOW"].arrival_s == 60
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

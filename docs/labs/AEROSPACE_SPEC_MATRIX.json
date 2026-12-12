@@ -1,31 +1,31 @@
 {
   "provenance": [
     {
-      "bytes": 165108,
+      "bytes": 165058,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "63bbb60b1c305fd28505026f0e35eb03fdd3003fba3018d3e6cfed8a1752e8e6",
+      "sha256": "701f2db2a176ceabe64df583901eeb2dcaf116c2b8aeb8f016161f33b329d0e0",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 15514,
+      "bytes": 15561,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "cf7bd6edaebd09c20b6c7ed8097163dea8c35ff4f005562b2a4b7575dc778bf7",
+      "sha256": "12ae13fdaf778f5cf1ca54b7526f5f61ba4dd1ae056ce920120e42695d9a73c1",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 95906,
+      "bytes": 96803,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "e2ee1064d11ff001520550a44e152b8125737e63e8175b20060b3ebc9f09a725",
+      "sha256": "3342e3f87f4e54bffa77af85e0cd4ed85003a4a769968f3e7edcc9e00c9b7f50",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114857,
+      "bytes": 114858,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "cfac7e933b1a8afa9c5e4d8735ba7da8cd83a4fc8fb4831e4433289f7cc66d16",
+      "sha256": "288a77f7b52a84f794557bb89061240df3860133f04aec3fd4d07fafa2d7c02d",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -415,11 +415,12 @@
       "status_code": "basic"
     },
     {
-      "evidence": "`dtn_route_bundles` store-and-forward con TTL y serialización por contacto (capa 57) y `dtn_route_bundles_prioritized` con prioridad estática offline (desempate por plazo, capa 73); QoS dinámico/preemptivo y clases con garantía de tasa: no",
+      "evidence": "`dtn_route_bundles` store-and-forward con TTL y serialización por contacto (capa 57) y `dtn_route_bundles_prioritized` con prioridad estática offline (desempate por plazo, capa 73); QoS dinámico preemptivo `dtn_preemptive_schedule` por eventos (capa 97); clases con garantía de tasa: no",
       "evidence_paths": [],
       "evidence_refs": [
         "dtn_route_bundles",
-        "dtn_route_bundles_prioritized"
+        "dtn_route_bundles_prioritized",
+        "dtn_preemptive_schedule"
       ],
       "req_id": "AE-NET-001",
       "status": "IMPLEMENTADO (básico)",
