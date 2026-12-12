@@ -1875,6 +1875,15 @@ def _head_angular_momentum_km2s(track_units, radii_m, sample_step_s):
 
 
 
+def _mean_anomaly_from_nu_deg(nu_deg, ecc):
+    """M (grados [0, 360)) desde ν y e: E=atan2(√(1−e²)·sinν, e+cosν)
+    y M=E−e·sinE."""
+    nu = math.radians(nu_deg)
+    e_anom = math.atan2(math.sqrt(max(0.0, 1.0 - ecc * ecc)) * math.sin(nu),
+                        ecc + math.cos(nu))
+    return math.degrees(e_anom - ecc * math.sin(e_anom)) % 360.0
+
+
 def _mean_anomaly_deg(track_units, radii_m):
     """Anomalía media de la cabeza (grados [0, 360)) desde ν por
     muestras y e por extremos: E=atan2(√(1−e²)·sinν, e+cosν) y
@@ -1883,11 +1892,36 @@ def _mean_anomaly_deg(track_units, radii_m):
     ext = _altitude_extremes(radii_m)
     if pa is None or ext is None:
         return None
-    ecc = ext[2]
-    nu = math.radians(pa[1])
-    e_anom = math.atan2(math.sqrt(max(0.0, 1.0 - ecc * ecc)) * math.sin(nu),
-                        ecc + math.cos(nu))
-    return math.degrees(e_anom - ecc * math.sin(e_anom)) % 360.0
+    return _mean_anomaly_from_nu_deg(pa[1], ext[2])
+
+
+def _mean_anomaly_rate_deg_s(track_units, radii_m, sample_step_s):
+    """Tasa de anomalía media (°/s) por diferencia finita entre las
+    dos primeras muestras, con el perigeo por muestras, la normal y
+    e por extremos fijos (wrap a [−180, 180) en la diferencia de M).
+    None sin dos muestras alineadas, sin normal/extremos o sin
+    paso válido."""
+    if (sample_step_s is None or sample_step_s <= 0
+            or len(track_units) < 2 or len(radii_m) < 2):
+        return None
+    normal = _orbit_normal(track_units)
+    ext = _altitude_extremes(radii_m)
+    if normal is None or ext is None:
+        return None
+    n = min(len(track_units), len(radii_m))
+    p = track_units[min(range(n), key=lambda k: radii_m[k])]
+    q = (normal[1] * p[2] - normal[2] * p[1],
+         normal[2] * p[0] - normal[0] * p[2],
+         normal[0] * p[1] - normal[1] * p[0])
+
+    def nu(u):
+        return math.degrees(math.atan2(_angular_cos(u, q),
+                                       _angular_cos(u, p))) % 360.0
+
+    m0 = _mean_anomaly_from_nu_deg(nu(track_units[0]), ext[2])
+    m1 = _mean_anomaly_from_nu_deg(nu(track_units[1]), ext[2])
+    d = (m1 - m0 + 540.0) % 360.0 - 180.0
+    return d / sample_step_s
 
 
 
@@ -2657,6 +2691,10 @@ class _GlobeWidget(QWidget):
                 _nur = _true_anomaly_rate_deg_s(self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
                 if _nur is not None:
                     _summary = _summary + (f"Tasa ν: {_nur:.4f} °/s",)
+            if _ext is not None and _ext[2] >= 0.01:
+                _mr = _mean_anomaly_rate_deg_s(self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
+                if _mr is not None:
+                    _summary = _summary + (f"Tasa M: {_mr:.4f} °/s",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
