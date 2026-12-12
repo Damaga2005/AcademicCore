@@ -391,6 +391,14 @@ def test_un_trazo_que_no_es_una_prima_no_se_convierte():
     assert "'" not in lec.texto
 
 
+def test_una_mota_arriba_no_es_una_prima():
+    # regresión (GT ECE 2020 Sp14): una mota de 3 px en el borde de arriba, sobre la «B»
+    gs = [L.Glifo("A", 26, 17, 54, 49, 98, 0), L.Glifo("B", 60, 13, 100, 49, 99, 0)]
+    comps = _comps([(26, 17, 54, 50), (60, 17, 84, 50), (86, 0, 90, 3)])
+    lec = L.leer_expresion(gs, comps)
+    assert "'" not in lec.texto
+
+
 def test_nombres_fuera_de_una_rejilla_con_la_cabecera_dentro():
     cc = cf = GRAY4
     rej = [[L.Celda("")] + [L.Celda(c) for c in cc]]

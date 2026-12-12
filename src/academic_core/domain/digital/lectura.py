@@ -432,7 +432,10 @@ def _alinear(gs: Sequence[Glifo], columnas: Sequence[tuple[int, int, int, int]],
 
     def es_prima(a: int, b: int, c: int, d: int) -> bool:
         return (5 * (d - b) <= 3 * alto_med and 5 * (c - a) <= 3 * alto_med
-                and d <= medio_med and d - b >= 2 * (c - a) // 3)
+                and d <= medio_med and d - b >= 2 * (c - a) // 3
+                # (una mota de 3 px en el borde de arriba no es una prima: medido, GT ECE 2020
+                # Sp14, el resto de una barra recortada encima de «Out»)
+                and 5 * (d - b) >= alto_med)
     duenos: list[int | str | None] = []
     for k, (a, _b, c, _d) in enumerate(columnas):
         if k in forzados:

@@ -1482,9 +1482,13 @@ def filas_de_texto(gris, *, lista_blanca_cuerpo: str | None = None,
         # Logisim en KTH IE1204, el trozo de la cabecera leído «i» o tomado por el símbolo más
         # alto, que hacía pasar los nombres por subíndices): mucho más alto que ancho y que
         # los demás símbolos de la fila
+        # (una «|» escrita como signo, medido en MIT 6.004, va a la altura de las letras; el
+        # trozo de raya empieza muy por encima de ellas)
         if len(simb) > 2:
             med = sorted(c.alto for c in simb)[len(simb) // 2]
-            simb = [c for c in simb if not (6 * c.ancho < c.alto and 5 * c.alto > 6 * med)]
+            arriba = sorted(c.y0 for c in simb)[len(simb) // 2]
+            simb = [c for c in simb if not (6 * c.ancho < c.alto and 5 * c.alto > 6 * med
+                                             and 10 * (arriba - c.y0) > 3 * med)]
         if n == 0 and simb:
             # el subíndice de un nombre de la cabecera («F(A,B,C)» con «(A,B,C)» pequeño y
             # abajo): no es parte del nombre de la columna
