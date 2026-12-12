@@ -698,8 +698,9 @@ Tablas de 3 entradas (`PS`, `In₁`, `In₀`; en Au16 `PS₁`, `PS₀`, `In`) y 
 cerradas, ninguna en silencio** (los nombres de varias letras no valen como variable y el
 subíndice se leía «i», «j», «o», «;» o «,»). Cambios que siguieron, **hechos mirando estas
 tablas** (lo que coincide ahora no es evidencia independiente): (1) dominio, `leer_tabla`: un
-nombre de columna que no vale como variable (`PS`, `In1`, `Out`) se cambia por la primera
-letra libre, con aviso (sale para revisar) y la lista `renombres`; (2) visión,
+nombre de **entrada** que no vale como variable (`PS`, `In1`) se cambia por la primera letra
+libre, con aviso (sale para revisar) y la lista `renombres` (las salidas ya admitían cualquier
+nombre: `NS`, `Out`); (2) visión,
 `V.subindice`: un nombre con subíndice se lee aparte (el subíndice, solo con cifras), si el
 último trozo de tinta es más bajo que las mayúsculas y baja de la línea base; (3) aplicación:
 una celda de la tabla sin cerrar se toma de su fila y su columna (Wi22: la cabecera «Out» sin

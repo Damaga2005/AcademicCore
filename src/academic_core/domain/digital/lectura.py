@@ -258,8 +258,8 @@ class LecturaTabla:
     #: (fila, columna) de lo dudoso en la rejilla de entrada (fila 0: cabecera); en una
     #: tabla de texto, (fila, ficha) de la lista de fichas de entrada
     marcadas: tuple[tuple[int, int], ...] = ()
-    #: (nombre impreso, letra con que se llama en la tabla) de las columnas cuyo nombre no
-    #: vale como variable (``PS``, ``In1``, ``Out``)
+    #: (nombre impreso, letra con que se llama en la tabla) de las entradas cuyo nombre no
+    #: vale como variable (``PS``, ``In1``); las salidas admiten cualquier nombre
     renombres: tuple[tuple[str, str], ...] = ()
 
     @property
@@ -660,21 +660,6 @@ def leer_tabla(celdas: Sequence[Sequence[Celda]], *,
                          conf=conf, donde=(0, k))
     if len(set(cab)) != len(cab):
         return falla(_m("dd.lectura.cabecera_repite_nombre"), dudosos=dudosos, conf=conf)
-    # un nombre de varias letras (``PS``, ``In1``, ``Out``, frecuentes en las tablas de una
-    # máquina de estados) no vale como variable: se cambia por la primera letra libre, en
-    # orden, con aviso (sale para revisar); los nombres válidos se quedan como están
-    renombres: list[tuple[str, str]] = []
-    libres = (x for x in "ABCDEFGHJKLMNPQRSTUVWYZ" if x not in cab)
-    for k, nombre in enumerate(cab):
-        if not VAR_RE.fullmatch(nombre):
-            letra = next(libres, None)
-            if letra is None:
-                return falla(_m("dd.lectura.cabecera_no_nombre_senal", nombre=_v(nombre)),
-                             dudosos=dudosos, conf=conf, donde=(0, k))
-            renombres.append((nombre, letra))
-            dudosos.append(_m("dd.lectura.nombre_cambiado", nombre=_v(nombre), letra=_v(letra)))
-            marcadas.append((0, k))
-            cab[k] = letra
     cuerpo = filas[1:]
     valores: list[list[str | None]] = []
     cambios: list[str] = []
@@ -719,6 +704,22 @@ def leer_tabla(celdas: Sequence[Sequence[Celda]], *,
     if len(set(indices)) != n:
         return falla(_m("dd.lectura.hay_combinaciones_entrada_repetidas"), cab[:k], cab[k:], cambios,
                      dudosos, conf)
+    # un nombre de entrada de varias letras (``PS``, ``In1``, frecuentes en las tablas de una
+    # máquina de estados) no vale como variable: se cambia por la primera letra libre, en
+    # orden, con aviso (sale para revisar); los válidos se quedan como están y las salidas
+    # admiten cualquier nombre (``OUT``, ``NS``)
+    renombres: list[tuple[str, str]] = []
+    libres = (x for x in "ABCDEFGHJKLMNPQRSTUVWYZ" if x not in cab)
+    for j, nombre in enumerate(cab[:k]):
+        if not VAR_RE.fullmatch(nombre):
+            letra = next(libres, None)
+            if letra is None:
+                return falla(_m("dd.lectura.cabecera_no_nombre_senal", nombre=_v(nombre)),
+                             dudosos=dudosos, conf=conf, donde=(0, j))
+            renombres.append((nombre, letra))
+            dudosos.append(_m("dd.lectura.nombre_cambiado", nombre=_v(nombre), letra=_v(letra)))
+            marcadas.append((0, j))
+            cab[j] = letra
     unos, indif = [], []
     for j in range(k, ncol):
         o = d = 0

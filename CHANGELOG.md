@@ -3,7 +3,7 @@
 ## 2026-12-12 - Diseño Digital, DL-11: 17 tablas de verdad oficiales de UW CSE 369 (Quiz 2)
 
 - Más casos buscados: la pregunta 2.B del **Quiz 2** de UW CSE 369 (tabla de verdad impresa de una máquina de estados; la solución oficial da las expresiones mínimas de `NS` y `Out`). Nueva prueba `test_dl11_validacion_oficial_uw_tablas.py` (lee la tabla con `leer_tabla`, resuelve cada salida con `digital_lab.karnaugh` y exige la respuesta oficial entre las mínimas). Primera pasada sin tocar nada: **0 de 17, todas fallaban cerradas** (nombres `PS`, `In₁`).
-- Cambios, hechos **mirando estas tablas** (no son evidencia independiente): un nombre de columna que no vale como variable se cambia por una letra libre, con aviso y la lista `renombres` (dominio); `V.subindice` lee aparte el subíndice de un nombre (`In₁` → `In1`); una celda de tabla sin cerrar se toma de su fila y su columna. Ahora coinciden las 17. `digital.yml` descarga los 17 PDF y exige `uw369q2`.
+- Cambios, hechos **mirando estas tablas** (no son evidencia independiente): un nombre de entrada que no vale como variable se cambia por una letra libre, con aviso y la lista `renombres` (dominio); `V.subindice` lee aparte el subíndice de un nombre (`In₁` → `In1`); una celda de tabla sin cerrar se toma de su fila y su columna. Ahora coinciden las 17. `digital.yml` descarga los 17 PDF y exige `uw369q2`.
 - Umbral: expresiones y tablas 37/39 (94,9 %). DL-11 sigue sin aceptarse (esquemas a mano 0/4).
 
 ## 2026-12-12 - Diseño Digital, DL-11: 18 mapas de Karnaugh oficiales de UW CSE 369

@@ -24,11 +24,12 @@ def _tabla(cab):
 def test_nombres_de_varias_letras_se_cambian_por_letras_con_aviso():
     lec = L.leer_tabla(_tabla(["PS", "In1", "Out"]))
     assert lec.error is None and lec.tabla is not None
-    assert lec.renombres == (("PS", "A"), ("In1", "B"), ("Out", "C"))
-    assert lec.entradas == ("A", "B") and lec.salidas == ("C",)
-    assert lec.revisar and len(lec.dudosos) == 3
-    assert {(0, 0), (0, 1), (0, 2)} <= set(lec.marcadas)
-    assert lec.tabla.minterms("C") == (0, 3) and lec.tabla.dont_cares("C") == (2,)
+    # solo las entradas: una salida admite cualquier nombre (``Out`` se queda)
+    assert lec.renombres == (("PS", "A"), ("In1", "B"))
+    assert lec.entradas == ("A", "B") and lec.salidas == ("Out",)
+    assert lec.revisar and len(lec.dudosos) == 2
+    assert {(0, 0), (0, 1)} <= set(lec.marcadas) and (0, 2) not in lec.marcadas
+    assert lec.tabla.minterms("Out") == (0, 3) and lec.tabla.dont_cares("Out") == (2,)
 
 
 def test_la_letra_nueva_no_choca_con_un_nombre_que_ya_vale():
@@ -43,8 +44,9 @@ def test_nombres_validos_no_se_tocan_ni_avisan():
 
 
 def test_sin_letras_libres_falla_cerrado():
-    cab = list("ABCDEFGHJKLMNPQRSTUVWYZ") + ["PS"]
-    filas = [cab] + [["0"] * len(cab)] * 2
+    # 23 letras ocupadas por las salidas: a la entrada «PS» no le queda ninguna
+    cab = ["PS", *"ABCDEFGHJKLMNPQRSTUVWYZ"]
+    filas = [cab, ["0"] + ["0"] * 23, ["1"] + ["1"] * 23]
     lec = L.leer_tabla(_rejilla(filas))
     assert lec.tabla is None and lec.error is not None
 
