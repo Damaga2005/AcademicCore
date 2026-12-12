@@ -1567,19 +1567,7 @@ def _head_tangent(track_units):
 def _ascending_node_unit(track_units):
     """Primer nodo ascendente (z: − → ≥0) de la trayectoria unitaria,
     refinado por bisección sobre slerp; None si no hay cruce."""
-    for i in range(len(track_units) - 1):
-        z0, z1 = track_units[i][2], track_units[i + 1][2]
-        if z0 < 0.0 <= z1:
-            lo_f, hi_f = 0.0, 1.0
-            for _ in range(80):
-                mid = 0.5 * (lo_f + hi_f)
-                if _slerp_unit(track_units[i], track_units[i + 1], mid)[2] < 0:
-                    lo_f = mid
-                else:
-                    hi_f = mid
-            return _slerp_unit(track_units[i], track_units[i + 1],
-                               0.5 * (lo_f + hi_f))
-    return None
+    return _equator_crossing_unit(track_units, True)
 
 
 def _head_altitude_speed(track_units, radii_m, step_s,
@@ -1596,6 +1584,73 @@ def _head_altitude_speed(track_units, radii_m, step_s,
     p1 = [track_units[1][i] * radii_m[1] for i in range(3)]
     chord = math.sqrt(sum((p1[i] - p0[i]) ** 2 for i in range(3)))
     return (alt_km, chord / step_s / 1000.0)
+
+
+def _equator_crossing_unit(track_units, ascending=True):
+    """Primer cruce ecuatorial ascendente (z: −→≥0) o descendente
+    (z: +→≤0), refinado por bisección sobre slerp; None si no hay."""
+    for i in range(len(track_units) - 1):
+        z0, z1 = track_units[i][2], track_units[i + 1][2]
+        crosses = (z0 < 0.0 <= z1) if ascending else (z0 > 0.0 >= z1)
+        if not crosses:
+            continue
+        lo_f, hi_f = 0.0, 1.0
+        for _ in range(80):
+            mid = 0.5 * (lo_f + hi_f)
+            zm = _slerp_unit(track_units[i], track_units[i + 1], mid)[2]
+            if ascending:
+                if zm < 0:
+                    lo_f = mid
+                else:
+                    hi_f = mid
+            else:
+                if zm > 0:
+                    lo_f = mid
+                else:
+                    hi_f = mid
+        return _slerp_unit(track_units[i], track_units[i + 1],
+                           0.5 * (lo_f + hi_f))
+    return None
+
+
+def _vertex_latitude(track_units):
+    """Latitud extrema (vértice) de la trayectoria: muestra de máximo
+    |z| refinada por búsqueda ternaria sobre slerp entre sus vecinos.
+    Devuelve (punto, latitud_grados) o None sin muestras."""
+    if not track_units:
+        return None
+    m = max(range(len(track_units)), key=lambda i: abs(track_units[i][2]))
+    if m == 0 or m == len(track_units) - 1:
+        pt = track_units[m]
+        return pt, math.degrees(math.asin(max(-1.0, min(1.0, pt[2]))))
+    sign = 1.0 if track_units[m][2] >= 0 else -1.0
+    lo_f, hi_f = 0.0, 1.0
+    for _ in range(80):
+        f1 = lo_f + (hi_f - lo_f) / 3.0
+        f2 = hi_f - (hi_f - lo_f) / 3.0
+        z1 = _slerp_unit(track_units[m - 1], track_units[m + 1], f1)[2] * sign
+        z2 = _slerp_unit(track_units[m - 1], track_units[m + 1], f2)[2] * sign
+        if z1 < z2:
+            lo_f = f1
+        else:
+            hi_f = f2
+    pt = _slerp_unit(track_units[m - 1], track_units[m + 1],
+                     0.5 * (lo_f + hi_f))
+    return pt, math.degrees(math.asin(max(-1.0, min(1.0, pt[2]))))
+
+
+def _orbit_period_s(track_units, sample_step_s):
+    """Periodo estimado desde el paso angular medio entre muestras
+    consecutivas (None sin paso o con <2 muestras)."""
+    if sample_step_s is None or len(track_units) < 2:
+        return None
+    angles = []
+    for a, b in zip(track_units, track_units[1:]):
+        angles.append(math.acos(max(-1.0, min(1.0, _angular_cos(a, b)))))
+    mean_angle = sum(angles) / len(angles)
+    if mean_angle <= 0:
+        return None
+    return 2.0 * math.pi * sample_step_s / mean_angle
 
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
@@ -1865,6 +1920,18 @@ class _GlobeWidget(QWidget):
             _n = len(self.track_points)
             for _idx in sorted({0, _n // 4, _n // 2, (3 * _n) // 4, _n - 1}):
                 self._draw_front(p, self._footprint_points(_idx), cx, cy, radius)
+        for _node_u, _mk in ((_ascending_node_unit(self.track_points), "x"),
+                             (_equator_crossing_unit(self.track_points, False), "o")):
+            if _node_u is not None:
+                _nr2 = self._rotate(_node_u)
+                if _nr2[2] > 0:
+                    _nx2, _ny2 = cx + radius * _nr2[0], cy - radius * _nr2[1]
+                    p.setPen(QPen(QColor(color), 2))
+                    if _mk == "x":
+                        p.drawLine(QPointF(_nx2 - 5, _ny2 - 5), QPointF(_nx2 + 5, _ny2 + 5))
+                        p.drawLine(QPointF(_nx2 - 5, _ny2 + 5), QPointF(_nx2 + 5, _ny2 - 5))
+                    else:
+                        p.drawEllipse(QPointF(_nx2, _ny2), 4, 4)
         _seg = self._station_segment(cx, cy, radius)
         if _seg is not None:
             p.setPen(QPen(QColor(color), 2))
@@ -1927,6 +1994,16 @@ class _GlobeWidget(QWidget):
             _node_unit = _ascending_node_unit(self.track_points)
             _summary = _summary + (
                 f"Nodo asc.: {_subpoint_label(_node_unit)}" if _node_unit is not None else "Nodo asc.: —",)
+            _dnode = _equator_crossing_unit(self.track_points, False)
+            _summary = _summary + (
+                f"Nodo desc.: {_subpoint_label(_dnode)}" if _dnode is not None else "Nodo desc.: —",)
+            _vert = _vertex_latitude(self.track_points)
+            if _vert is not None:
+                _summary = _summary + (f"Lat. máx: {_vert[1]:.1f}°",)
+            _period = _orbit_period_s(self.track_points,
+                                      getattr(self, "_track_step_s", None))
+            if _period is not None:
+                _summary = _summary + (f"Periodo ≈ {_period / 60.0:.0f} min",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:

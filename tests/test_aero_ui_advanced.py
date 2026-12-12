@@ -728,6 +728,41 @@ def test_globe_nodo_ascendente_y_altvel(panel):
     assert w_node is not None and abs(w_node[2]) < 1e-9
     assert abs(math.sqrt(sum(v * v for v in w_node)) - 1.0) < 1e-12
 
+def test_globe_nodo_descendente_vertice_periodo(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _equator_crossing_unit,
+        _orbit_period_s,
+        _vertex_latitude,
+    )
+
+    inc = math.radians(51.6)
+
+    def u(th):
+        return (math.cos(th), math.sin(th) * math.cos(inc),
+                math.sin(th) * math.sin(inc))
+
+    desc = [u(math.radians(a)) for a in range(170, 271, 10)]
+    node = _equator_crossing_unit(desc, False)
+    assert abs(node[2]) < 1e-12 and abs(node[0] + 1.0) < 1e-12
+    assert _equator_crossing_unit(desc, True) is None
+    full = [u(math.radians(a)) for a in range(0, 361, 10)]
+    _pt, lat = _vertex_latitude(full)
+    assert lat == pytest.approx(51.6, abs=1e-6)
+    circ = [(math.cos(math.radians(a)), math.sin(math.radians(a)), 0.0)
+            for a in (0, 10, 20)]
+    assert _orbit_period_s(circ, 300.0) == pytest.approx(10800.0, rel=1e-9)
+    assert _orbit_period_s(circ, None) is None
+    w = _GlobeWidget()
+    dnode = _equator_crossing_unit(w.track_points, False)
+    assert dnode is not None and abs(dnode[2]) < 1e-9
+    _vpt, vlat = _vertex_latitude(w.track_points)
+    assert 51.0 < abs(vlat) < 52.0
+    period = _orbit_period_s(w.track_points, w._track_step_s)
+    assert 5400.0 < period < 5700.0
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
