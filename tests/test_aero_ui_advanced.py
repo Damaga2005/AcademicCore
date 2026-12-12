@@ -318,6 +318,15 @@ def test_panel_traj_opt(panel):
     ed = {c.name: c for c in r.candidates}["edelbaum_low_thrust"]
     assert float(r.best_dv_m_s) < float(ed.dv_m_s)
 
+def test_panel_ascent_events(panel):
+    panel.select_solver("ascent_events")
+    panel.calculate()
+    r = panel.last_result
+    kinds = [e.kind for e in r.events]
+    assert "pitch_kick" in kinds and "staging_jettison" in kinds
+    assert kinds[-1] == "final"
+    assert float(r.final_mass_kg) == 5000.0
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

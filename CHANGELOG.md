@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: eventos de staging/guiado (78ª capa)
+
+- `ascent_event_sequence`: ignición, kick de pitch, cambio a tangente lineal, burnout, jettison y final sobre la secuencia de masas del integrador multietapa (oráculo Tsiolkovsky manual + Δv ideal idéntico a `multistage_ascent`). AE-LCH-001 sigue PARCIAL (eventos en enunciados: no). Solver ascent_events en la UI. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: optimización de estrategia de transferencia (77ª capa)
 
 - `trajectory_transfer_optimize`: mínimo Δv/propelente entre Hohmann con split óptimo de plano, bielíptica con plano en apoapsis optimizado y Edelbaum (oráculos: mínimo de la tupla, coplanar contra kernels, Δi grande gana bielíptica, igual radio = plano puro a mano). Cierra «optimización de trayectorias: no» de AE-PRO-002 en alcance impulsivo sin pérdidas; pérdidas/ToF: no. Solver traj_opt en la UI. Puertas sin cambios (14 + 51).

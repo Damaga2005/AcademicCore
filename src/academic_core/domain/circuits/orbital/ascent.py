@@ -334,6 +334,143 @@ def multistage_ascent(stages, payload_kg: Decimal, cd: Decimal, area_m2: Decimal
     return GravityTurn(vf, gamma, ctx.subtract(r, rb), downrange, ideal, s[4], s[5], s[6],
                        final_mass, steps, checks, v0, vrel, len(st), kick_jump)
 
+@dataclass(frozen=True)
+class AscentEvent:
+    kind: str
+    time_s: Decimal
+    stage_index: int
+    mass_after_kg: Decimal
+    cumulative_ideal_dv_m_s: Decimal
+
+
+@dataclass(frozen=True)
+class AscentEventSequence:
+    events: tuple
+    stage_burn_times_s: tuple
+    stage_ideal_dv_m_s: tuple
+    total_ideal_dv_m_s: Decimal
+    final_mass_kg: Decimal
+    hypotheses: tuple
+
+
+def ascent_event_sequence(stages, payload_kg: Decimal,
+                          pitch_time_s: Decimal,
+                          guidance: LinearTangentGuidance | None = None,
+                          g0: Decimal = G0) -> AscentEventSequence:
+    """Secuencia de eventos de staging/guiado (AE-LCH-001, capa 78):
+    igniciones, kick de pitch (instante del giro de `_prepare`),
+    cambio a tangente lineal (`guidance.from_stage`), burnouts y
+    jettison de la masa seca de cada etapa salvo la última, con la
+    misma secuencia de masas/tiempos del integrador multietapa
+    (ṁ = T/(Isp·g0) constante por etapa) y Δv ideal de Tsiolkovsky por
+    etapa. Sin trayectoria: las pérdidas de gravedad/arrastre/guiado
+    las calcula `multistage_ascent`, cuyo Δv ideal total reproduce
+    esta secuencia (verificado en tests)."""
+    ctx = make_context()
+    if not isinstance(stages, (tuple, list)) or not stages:
+        raise ControlError(ControlStatus.INVALID, "hace falta al menos una etapa")
+    st = []
+    for k, sg in enumerate(stages, start=1):
+        if isinstance(sg, AscentStage):
+            raw = (sg.thrust_n, sg.isp_s, sg.propellant_kg, sg.dry_kg)
+        else:
+            try:
+                raw = tuple(sg)
+            except TypeError:
+                raise ControlError(ControlStatus.INVALID,
+                                   f"etapa {k}: AscentStage o tupla de 4")
+            if len(raw) != 4:
+                raise ControlError(ControlStatus.INVALID,
+                                   f"etapa {k}: AscentStage o tupla de 4")
+            # Tuplas mesh/UI: normalizar numéricos a Decimal
+            norm = []
+            for v in raw:
+                if isinstance(v, Decimal):
+                    norm.append(v)
+                else:
+                    try:
+                        norm.append(Decimal(str(v)))
+                    except Exception:
+                        raise ControlError(ControlStatus.INVALID,
+                                           f"etapa {k}: valor no numérico")
+            raw = tuple(norm)
+        thrust = _pos(raw[0], f"empuje etapa {k}")
+        isp = _pos(raw[1], f"Isp etapa {k}")
+        prop = _pos(raw[2], f"propulsante etapa {k}")
+        dry = _dec(raw[3], f"masa seca etapa {k}")
+        if dry < 0:
+            raise ControlError(ControlStatus.INVALID, f"masa seca etapa {k} >= 0")
+        st.append((thrust, isp, prop, dry))
+    payload = _dec(payload_kg, "carga útil")
+    if payload < 0:
+        raise ControlError(ControlStatus.INVALID, "carga útil >= 0")
+    g0v = _pos(g0, "g0")
+    t_pitch = _dec(pitch_time_s, "instante del giro")
+    half_pi = ctx.divide(decimal_pi(), Decimal(2))
+    if guidance is not None:
+        if not isinstance(guidance, LinearTangentGuidance):
+            raise ControlError(ControlStatus.INVALID,
+                               "guiado: se esperaba LinearTangentGuidance")
+        if isinstance(guidance.from_stage, bool) \
+                or not isinstance(guidance.from_stage, int) \
+                or not 2 <= guidance.from_stage <= len(st):
+            raise ControlError(ControlStatus.INVALID,
+                               "guiado: from_stage entre 2 y el número de etapas")
+        for lab, ang in (("φ₀", guidance.pitch_start_rad),
+                         ("φ₁", guidance.pitch_end_rad)):
+            a_ = _dec(ang, f"guiado {lab}")
+            if not -half_pi < a_ < half_pi:
+                raise ControlError(ControlStatus.INVALID, f"guiado: |{lab}| < 90°")
+    m = ctx.add(payload, sum((ctx.add(a[2], a[3]) for a in st), Decimal(0)))
+    mdots = [ctx.divide(a[0], ctx.multiply(a[1], g0v)) for a in st]
+    burns = [ctx.divide(a[2], mdots[k]) for k, a in enumerate(st)]
+    if not 0 < t_pitch < burns[0]:
+        raise ControlError(ControlStatus.INVALID,
+                           "0 < instante del giro < fin de la 1.ª etapa")
+    raw_events = []  # (tiempo, prioridad, evento)
+    stage_dvs = []
+    t = Decimal(0)
+    cumulative = Decimal(0)
+    for k, (thrust, isp, prop, dry) in enumerate(st):
+        stage_no = k + 1
+        m_before = m
+        if guidance is not None and guidance.from_stage == stage_no:
+            raw_events.append((t, 2, AscentEvent(
+                "guidance_switch", t, stage_no, m_before, cumulative)))
+        raw_events.append((t, 3, AscentEvent(
+            "ignition", t, stage_no, m_before, cumulative)))
+        if k == 0:
+            m_pitch = ctx.subtract(m_before, ctx.multiply(mdots[0], t_pitch))
+            dv_pitch = ctx.multiply(ctx.multiply(isp, g0v),
+                                    ctx.ln(ctx.divide(m_before, m_pitch)))
+            raw_events.append((t_pitch, 1, AscentEvent(
+                "pitch_kick", t_pitch, stage_no, m_pitch, dv_pitch)))
+        t_end = ctx.add(t, burns[k])
+        mf = ctx.subtract(m_before, prop)
+        dv_stage = ctx.multiply(ctx.multiply(isp, g0v),
+                                ctx.ln(ctx.divide(m_before, mf)))
+        stage_dvs.append(dv_stage)
+        cumulative = ctx.add(cumulative, dv_stage)
+        raw_events.append((t_end, 0, AscentEvent(
+            "burnout", t_end, stage_no, mf, cumulative)))
+        if stage_no < len(st):
+            m_after = ctx.subtract(mf, dry)
+            raw_events.append((t_end, 1, AscentEvent(
+                "staging_jettison", t_end, stage_no, m_after, cumulative)))
+            m = m_after
+        else:
+            raw_events.append((t_end, 4, AscentEvent(
+                "final", t_end, stage_no, mf, cumulative)))
+            m = mf
+        t = t_end
+    events = tuple(ev for _t, _p, ev in sorted(raw_events, key=lambda e: (e[0], e[1])))
+    return AscentEventSequence(events, tuple(burns), tuple(stage_dvs),
+                               cumulative, m,
+                               ("misma secuencia de masas/tiempos que _prepare "
+                                "(ṁ constante por etapa); Δv ideal sin pérdidas; "
+                                "kick y cambio de guiado en los instantes de los "
+                                "segmentos del integrador",))
+
 
 def gravity_turn(m0_kg: Decimal, thrust_n: Decimal, isp_s: Decimal, burn_time_s: Decimal,
                  cd: Decimal, area_m2: Decimal, pitch_time_s: Decimal, kick_rad: Decimal,

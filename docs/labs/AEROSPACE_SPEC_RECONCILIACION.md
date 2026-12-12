@@ -23,7 +23,7 @@
 | AE-ORB-003 | IMPLEMENTADO (ORACULO) | `cr3bp_collinear_points`/`cr3bp_propagate` (capa 39) con invariante de Jacobi |
 | AE-ORB-004 | IMPLEMENTADO (ORACULO) | EKF secuencial escalar de rangos (capa 40) + OD batch por rangos/multimedida (capas 2–3); filtro secuencial multimedida: no |
 | AE-ORB-005 | IMPLEMENTADO (básico) | Pc 2D + encuentro con STM (capa 2); `collision_avoidance_maneuver` desplazamiento B-plane + Δv norma mínima con verificación no lineal (capa 59) |
-| AE-LCH-001 | PARCIAL | Etapas Tsiolkovsky secuenciales (`rocket.py`); eventos de staging/guiado: no |
+| AE-LCH-001 | PARCIAL | Etapas Tsiolkovsky secuenciales (`rocket.py`), ascenso multietapa con pérdidas (`multistage_ascent`) y eventos de staging/guiado `ascent_event_sequence` (capa 78); eventos integrados en problemas de enunciado: no |
 | AE-LCH-002 | IMPLEMENTADO (básico) | Pérdidas gravitatorias y ascenso vertical (`problems.ascent`/`ascenso_giro_gravitatorio`)Max-Q/Mach/cargas con atmósfera exponencial como datos `launch_ascent_maxq` (capa 60) y dispersión Monte Carlo `launch_ascent_monte_carlo` (factores gauss sobre empuje/ρ0/Cd·A, semilla fija; capa 74); viento/guiado: no (AE-LCH-001) |
 | AE-PRO-001 | IMPLEMENTADO (básico) | Equilibrio con coeficientes NASA-7 como dato, toberas, inyectores y etapas (capas 1–42); tablas oficiales embebidas: no (AS-14b/AS-15 siguen en el inventario A-01) |
 | AE-PRO-002 | IMPLEMENTADO (básico) | Edelbaum + espiral RK4 tangencial (capa 2) y `trajectory_transfer_optimize` (Hohmann con split óptimo de plano vs bielíptica con plano en apoapsis optimizado vs Edelbaum; propelente a igual Isp; capa 77); pérdidas y tiempo de vuelo: no |
