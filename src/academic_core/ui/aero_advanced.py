@@ -1820,6 +1820,31 @@ def _eclipse_margin_deg(u, radius_m, sun_dir,
                                               earth_radius_m / radius_m))))
     return rho - alpha
 
+
+
+def _track_arc_length_km(track_units, radii_m):
+    """Longitud (km) de la trayectoria por muestras: suma de las
+    cuerdas |r_{i+1}u_{i+1} − r_i u_i| entre muestras consecutivas.
+    None sin muestras o con radios desalineados; 0,0 con una."""
+    if not track_units or len(radii_m) < len(track_units):
+        return None
+    total = 0.0
+    for i in range(len(track_units) - 1):
+        total += math.sqrt(sum(
+            (track_units[i + 1][k] * radii_m[i + 1]
+             - track_units[i][k] * radii_m[i]) ** 2
+            for k in range(3)))
+    return total / 1000.0
+
+
+def _semimajor_axis_km(radii_m):
+    """Semieje aproximado (km) desde los radios extremos por muestras:
+    (rmin+rmax)/2; None sin muestras. Exacto si el perigeo y el
+    apogeo están entre las muestras."""
+    if not radii_m:
+        return None
+    return (min(radii_m) + max(radii_m)) / 2.0 / 1000.0
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -2215,6 +2240,12 @@ class _GlobeWidget(QWidget):
                                             self._sun_dir)
                 if _marg is not None:
                     _summary = _summary + (f"Margen sombra: {_marg:+.1f}°",)
+            _arc = _track_arc_length_km(self.track_points, self._track_radii)
+            if _arc is not None:
+                _summary = _summary + (f"Trayectoria: {_arc:.0f} km",)
+            _sma = _semimajor_axis_km(self._track_radii)
+            if _sma is not None:
+                _summary = _summary + (f"Semieje ≈ {_sma:.0f} km",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
