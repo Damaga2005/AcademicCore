@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: dispersión Monte Carlo del ascenso (74ª capa)
+
+- `launch_ascent_monte_carlo`: semilla fija, factores gaussianos sobre empuje/ρ0/Cd·A reutilizando `launch_ascent_maxq`; estadística de apogeo y Max-Q. Oráculo σ=0 idéntico al determinista (media/min/max/p05/p95 bit a bit, σ=0). Cierra el «dispersión Monte Carlo: no» de AE-LCH-002; viento/guiado sigue en AE-LCH-001. Solver launch_mc en la UI. Puertas sin cambios (14 + 51).
+
 ## 2026-12-11 — AerospaceLab: QoS por prioridad DTN (73ª capa)
 
 - `dtn_route_bundles_prioritized`: prioridad estática offline con desempate por plazo/TTL sobre el DTN existente (oráculo manual: ventana 10 s, HIGH prioridad 10 entregado en t=6, LOW fuera; FIFO al revés). Cierra el «QoS/prioridades: no» de AE-NET-001 en su alcance estático; dinámico/preemptivo: no. Solver dtn_priority en la UI. Puertas sin cambios (14 + 51).

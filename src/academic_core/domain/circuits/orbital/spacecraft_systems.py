@@ -2218,3 +2218,128 @@ def launch_ascent_maxq(*, initial_mass_kg: object, propellant_mass_kg: object,
     return LaunchAscentResult(True, burn_time, burnout[2], burnout[1],
                               apogee[1], apogee[0], q_max, t_q, h_q,
                               max_mach, max_load, steps)
+
+def _percentile_linear(sorted_vals, p):
+    if not sorted_vals:
+        raise _fail(ControlStatus.INVALID, "percentil sin muestras")
+    if len(sorted_vals) == 1:
+        return sorted_vals[0]
+    pos = p * (len(sorted_vals) - 1)
+    lo = int(math.floor(pos))
+    hi = min(lo + 1, len(sorted_vals) - 1)
+    frac = pos - lo
+    return sorted_vals[lo] * (1.0 - frac) + sorted_vals[hi] * frac
+
+
+@dataclass(frozen=True)
+class LaunchAscentMonteCarloResult:
+    num_samples: int
+    seed: int
+    liftoff_count: int
+    deterministic: object
+    apogee_mean_m: float
+    apogee_min_m: float
+    apogee_max_m: float
+    apogee_std_m: float
+    apogee_p05_m: float
+    apogee_p95_m: float
+    max_q_mean_pa: float
+    max_q_min_pa: float
+    max_q_max_pa: float
+    max_q_std_pa: float
+    max_q_p05_pa: float
+    max_q_p95_pa: float
+    burnout_speed_mean_m_s: float
+    samples: tuple
+
+
+def launch_ascent_monte_carlo(*, initial_mass_kg: object,
+                              propellant_mass_kg: object,
+                              thrust_n: object, mass_flow_kg_s: object,
+                              cd_area_m2: object, step_s: object = 1.0,
+                              initial_altitude_m: object = 0,
+                              rho0_kg_m3: object = 1.225,
+                              scale_height_m: object = 8500,
+                              earth_radius_m: object = 6371000,
+                              mu_m3_s2: object = 398600441800000,
+                              temperature_k: object = 288.15,
+                              gamma_atm: object = 1.4,
+                              r_gas_j_kg_k: object = 287.05,
+                              max_duration_s: object = 3600,
+                              num_samples: int = 200, seed: int = 7,
+                              thrust_sigma_rel: object = 0.02,
+                              rho0_sigma_rel: object = 0.10,
+                              cd_area_sigma_rel: object = 0.05
+                              ) -> LaunchAscentMonteCarloResult:
+    """Dispersión Monte Carlo del ascenso vertical (AE-LCH-002, capa 74):
+    reutiliza `launch_ascent_maxq` muestreando factores gaussianos
+    multiplicativos (media 1, sigmas relativas como datos) sobre empuje,
+    ρ0 y Cd·A con semilla fija; el gasto másico queda nominal (declarado:
+    el tiempo de quemado no se dispersa aquí) y no hay viento ni guiado
+    (AE-LCH-001). Con sigmas 0 cada muestra es idéntica al determinista.
+    Percentiles por interpolación lineal sobre la muestra ordenada."""
+    if isinstance(num_samples, bool) or not isinstance(num_samples, int) \
+            or not 1 <= num_samples <= 10000:
+        raise _fail(ControlStatus.INVALID, "num_samples: entero en [1, 10000]")
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise _fail(ControlStatus.INVALID, "seed: entero")
+    sig_t = _f(thrust_sigma_rel, "sigma de empuje")
+    sig_r = _f(rho0_sigma_rel, "sigma de rho0")
+    sig_c = _f(cd_area_sigma_rel, "sigma de CdA")
+    if not (0.0 <= sig_t < 0.5 and 0.0 <= sig_r < 0.5
+            and 0.0 <= sig_c < 0.5):
+        raise _fail(ControlStatus.INVALID, "sigmas relativas en [0, 0.5)")
+    base = dict(initial_mass_kg=_f(initial_mass_kg, "masa inicial"),
+                propellant_mass_kg=_f(propellant_mass_kg, "propelente"),
+                thrust_n=_f(thrust_n, "empuje"),
+                mass_flow_kg_s=_f(mass_flow_kg_s, "gasto másico"),
+                cd_area_m2=_f(cd_area_m2, "Cd·A"), step_s=_f(step_s, "paso"),
+                initial_altitude_m=_f(initial_altitude_m, "altitud inicial"),
+                rho0_kg_m3=_f(rho0_kg_m3, "rho0"),
+                scale_height_m=_f(scale_height_m, "altura de escala"),
+                earth_radius_m=_f(earth_radius_m, "radio del cuerpo"),
+                mu_m3_s2=_f(mu_m3_s2, "mu"),
+                temperature_k=_f(temperature_k, "temperatura"),
+                gamma_atm=_f(gamma_atm, "gamma atmosférico"),
+                r_gas_j_kg_k=_f(r_gas_j_kg_k, "R gas"),
+                max_duration_s=_f(max_duration_s, "duración máxima"))
+    deterministic = launch_ascent_maxq(**base)
+    rng = random.Random(seed)
+
+    def draw(sigma):
+        for _try in range(1000):
+            factor = rng.gauss(1.0, sigma)
+            if factor > 0.05:
+                return factor
+        raise _fail(ControlStatus.INVALID, "factor de dispersión no válido")
+
+    samples = []
+    liftoffs = 0
+    for _i in range(num_samples):
+        f_t, f_r, f_c = draw(sig_t), draw(sig_r), draw(sig_c)
+        kw = dict(base)
+        kw["thrust_n"] = base["thrust_n"] * f_t
+        kw["rho0_kg_m3"] = base["rho0_kg_m3"] * f_r
+        kw["cd_area_m2"] = base["cd_area_m2"] * f_c
+        r = launch_ascent_maxq(**kw)
+        liftoffs += 1 if r.liftoff else 0
+        samples.append((f_t, f_r, f_c, r.apogee_m, r.max_q_pa,
+                        r.burnout_speed_m_s, r.max_axial_load_g,
+                        r.max_mach, r.liftoff))
+
+    def stats(idx):
+        vals = sorted(s[idx] for s in samples)
+        mean = sum(vals) / len(vals)
+        var = sum((v - mean) ** 2 for v in vals) / len(vals)
+        return (mean, vals[0], vals[-1], math.sqrt(var),
+                _percentile_linear(vals, 0.05),
+                _percentile_linear(vals, 0.95))
+
+    a_mean, a_min, a_max, a_std, a_p05, a_p95 = stats(3)
+    q_mean, q_min, q_max, q_std, q_p05, q_p95 = stats(4)
+    v_mean = sum(s[5] for s in samples) / len(samples)
+    return LaunchAscentMonteCarloResult(
+        num_samples, seed, liftoffs, deterministic,
+        a_mean, a_min, a_max, a_std, a_p05, a_p95,
+        q_mean, q_min, q_max, q_std, q_p05, q_p95,
+        v_mean, tuple(samples))

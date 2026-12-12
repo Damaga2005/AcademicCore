@@ -1,31 +1,31 @@
 {
   "provenance": [
     {
-      "bytes": 164492,
+      "bytes": 164605,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "f265c99990a680c1660e2e912ca598946df38038ef4b8122d1a92c0f27790100",
+      "sha256": "7b412a11fa66b8d9275addf29a8346bec94b569d07dc77a21b336d1a56f6c883",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 13408,
+      "bytes": 13528,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "59aa6e2752601e8616ad390ddb6a0dfbbeeb8c69a6a2adcec6e3db456ddb5b84",
+      "sha256": "d107cd5b6f24cadb5f6ea496f052285b435035efaac0d178e834f14caffa74ad",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 75377,
+      "bytes": 76360,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "9a4250dfac58fe19ed0ed39ffc2f980ef10021e5c6eff2cbc61a45e59ca080ef",
+      "sha256": "ba60f5ba8387e049102bde5a443154cd9d4298320ee473f8ec452d7c25cb5b4d",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114851,
+      "bytes": 114857,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "0c9504de9f56ebb7450dfeefac6f5012972bd545c26ad3aadac74ca10d210c44",
+      "sha256": "69fc42c704a92ba5cdbe830dbc59914c59fb285bbaa6b42e80e51530d23986e6",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -231,12 +231,13 @@
       "status_code": "partial"
     },
     {
-      "evidence": "Pérdidas gravitatorias y ascenso vertical (`problems.ascent`/`ascenso_giro_gravitatorio`)Max-Q/Mach/cargas con atmósfera exponencial como datos `launch_ascent_maxq` (capa 60); dispersión Monte Carlo: no",
+      "evidence": "Pérdidas gravitatorias y ascenso vertical (`problems.ascent`/`ascenso_giro_gravitatorio`)Max-Q/Mach/cargas con atmósfera exponencial como datos `launch_ascent_maxq` (capa 60) y dispersión Monte Carlo `launch_ascent_monte_carlo` (factores gauss sobre empuje/ρ0/Cd·A, semilla fija; capa 74); viento/guiado: no (AE-LCH-001)",
       "evidence_paths": [],
       "evidence_refs": [
         "problems.ascent",
         "ascenso_giro_gravitatorio",
-        "launch_ascent_maxq"
+        "launch_ascent_maxq",
+        "launch_ascent_monte_carlo"
       ],
       "req_id": "AE-LCH-002",
       "status": "IMPLEMENTADO (básico)",

@@ -23,7 +23,7 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 | AE-ORB-004 | Implementado y cubierto (oráculo, sin caso oficial) | IMPLEMENTADO (ORACULO) | EKF secuencial escalar de rangos (capa 40) + OD batch por rangos/multimedida (capas 2–3); filtro secuencial multimedida: no |
 | AE-ORB-005 | Implementado y cubierto | IMPLEMENTADO (básico) | Pc 2D + encuentro con STM (capa 2); `collision_avoidance_maneuver` desplazamiento B-plane + Δv norma mínima con verificación no lineal (capa 59) |
 | AE-LCH-001 | Parcial con hueco concreto | PARCIAL | Etapas Tsiolkovsky secuenciales (`rocket.py`); eventos de staging/guiado: no |
-| AE-LCH-002 | Implementado y cubierto | IMPLEMENTADO (básico) | Pérdidas gravitatorias y ascenso vertical (`problems.ascent`/`ascenso_giro_gravitatorio`)Max-Q/Mach/cargas con atmósfera exponencial como datos `launch_ascent_maxq` (capa 60); dispersión Monte Carlo: … |
+| AE-LCH-002 | Implementado y cubierto | IMPLEMENTADO (básico) | Pérdidas gravitatorias y ascenso vertical (`problems.ascent`/`ascenso_giro_gravitatorio`)Max-Q/Mach/cargas con atmósfera exponencial como datos `launch_ascent_maxq` (capa 60); dispersión Monte Carlo (capa 74) |
 | AE-PRO-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Equilibrio con coeficientes NASA-7 como dato, toberas, inyectores y etapas (capas 1–42); tablas oficiales embebidas: no (AS-14b/AS-15 siguen en el inventario A-01) |
 | AE-PRO-002 | Implementado y cubierto | IMPLEMENTADO (básico) | Edelbaum + espiral RK4 tangencial (capa 2); optimización de trayectorias: no |
 | AE-GNC-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Dinámica de cuerpo rígido con momentos principales y cinemática de cuaternión en `src/academic_core/domain/circuits/orbital/spacecraft_systems.py` (float declarado, capa 42) + sizing de rueda (capa 3) |
@@ -59,7 +59,7 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 | AE-SYS-003 | Presupuestos finos integrados en el rollup (hoy viven en los módulos por subsistema) | «presupuestos finos por subsistema en sus módulos» |
 | AE-SYS-004 | Procedencia en un único registro (hoy: matriz SHA256 + SHA de papers GATE en sus docs) | fila AE-SYS-004 |
 | AE-ORB-005 | Sin hueco «: no» nombrado; alcance actual: desplazamiento B-plane de un encuentro, Δv de norma mínima con verificación no lineal | fila AE-ORB-005 (capa 59) |
-| AE-LCH-002 | Dispersión Monte Carlo del ascenso | «dispersión Monte Carlo: no» |
+| AE-LCH-002 | Viento y guiado en el ascenso (es AE-LCH-001) y atmósfera realista más allá de la exponencial como datos; la dispersión MC ya está (capa 74) | «viento/guiado: no» (AE-LCH-001) |
 | AE-PRO-001 | Tablas oficiales embebidas con procedencia (hoy NASA-7 como dato); cerrar AS-14b/AS-15 desde el enunciado | «tablas oficiales embebidas: no» |
 | AE-PRO-002 | Optimización de trayectorias (hoy Edelbaum + espiral tangencial RK4) | «optimización de trayectorias: no» |
 | AE-GNC-001 | Camino Decimal y segunda vía validada (hoy float declarado) | «(float declarado, capa 42)» |
