@@ -526,6 +526,33 @@ def test_panel_dtn_guaranteed(panel):
     assert fin["G1"] == 10 and fin["BE1"] == 11
     assert r.overcommitted is False
 
+def test_globe_eclipse_oraculo(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _eclipse_flags,
+        _eclipse_fraction,
+    )
+
+    radius = 6771000.0
+    sun = (1.0, 0.0, 0.0)
+    assert _eclipse_flags([(-1.0, 0.0, 0.0)], [radius], sun) == (True,)
+    assert _eclipse_flags([(1.0, 0.0, 0.0)], [radius], sun) == (False,)
+    assert _eclipse_flags([(0.0, 1.0, 0.0)], [radius], sun) == (False,)
+    assert _eclipse_flags([(1.0, 0.0, 0.0)], [6371000.0], sun) == (True,)
+    alpha = math.asin(6371000.0 / radius)
+    for delta, expected in ((-0.001, True), (0.001, False)):
+        theta = math.pi - (alpha + delta)
+        u = (math.cos(theta), math.sin(theta), 0.0)
+        assert _eclipse_flags([u], [radius], sun) == (expected,)
+    w = _GlobeWidget()
+    assert len(w._eclipse_flags) == len(w.track_points)
+    frac = _eclipse_fraction(w._eclipse_flags)
+    assert frac == pytest.approx(
+        sum(w._eclipse_flags) / len(w._eclipse_flags))
+    assert 0.0 < frac < 1.0
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: sombra de eclipse en el globo (100ª capa)
+
+- Sombra cilíndrica dibujada sobre la trayectoria con fracción en pantalla (helper puro verificado: bordes ±0,001 rad y preset ISS 7/19). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: B&B de contactos hasta 20 tareas (99ª capa)
 
 - Poda por capacidad de ventana y desempate en el B&B con deadlines: de 14 a 20 tareas exactas (estructurado de 16 en 137 nodos; aleatorio de 12 autoconsistente). Puertas sin cambios (14 + 51).

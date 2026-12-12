@@ -1352,6 +1352,26 @@ def _visibility_windows(track_units, radii_m, station_unit,
         i += 1
     return tuple(windows)
 
+
+def _eclipse_flags(track_units, radii_m, sun_dir, earth_radius_m=6371000.0):
+    """Sombra cilíndrica de la Tierra por muestra: el satélite está en
+    sombra si su dirección forma un ángulo ≤ asin(R/r) con la dirección
+    anti-solar (dot(u, −sol) ≥ √(1−(R/r)²)); r ≤ R cuenta como sombra."""
+    anti_sun = tuple(-v for v in sun_dir)
+    flags = []
+    for u, r in zip(track_units, radii_m):
+        if r <= earth_radius_m:
+            flags.append(True)
+            continue
+        ratio = earth_radius_m / r
+        cos_lim = math.sqrt(max(0.0, 1.0 - ratio * ratio))
+        flags.append(_angular_cos(u, anti_sun) >= cos_lim)
+    return tuple(flags)
+
+
+def _eclipse_fraction(flags):
+    return sum(1 for f in flags if f) / len(flags) if flags else 0.0
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -1392,6 +1412,7 @@ class _GlobeWidget(QWidget):
         except Exception:
             self.track_points = []
         self._refresh_visibility(sample_step_s=300.0)
+        self._refresh_eclipse()
         self._timer = QTimer(self)
         self._timer.setInterval(50)
         self._timer.timeout.connect(self._advance)
@@ -1427,6 +1448,7 @@ class _GlobeWidget(QWidget):
             self.track_points = pts
             self._track_radii = radii
             self._refresh_visibility()
+            self._refresh_eclipse()
             self.update()
 
     def _footprint_points(self, index=0):
@@ -1441,6 +1463,30 @@ class _GlobeWidget(QWidget):
         self._station_unit = _latlon_to_unit(lat_deg, lon_deg)
         self._refresh_visibility(sample_step_s=300.0)
         self.update()
+
+    def _refresh_eclipse(self):
+        if not self.track_points:
+            self._eclipse_flags = ()
+            return
+        radii = self._track_radii or [7000000.0] * len(self.track_points)
+        self._eclipse_flags = _eclipse_flags(
+            self.track_points, radii, self._sun_dir)
+
+    def _draw_shadow_runs(self, painter, cx, cy, radius):
+        painter.setPen(QPen(QColor(130, 130, 130), 3))
+        run = []
+        flags = getattr(self, "_eclipse_flags", ())
+        for idx, u in enumerate(self.track_points):
+            r = self._rotate(u)
+            shaded = idx < len(flags) and flags[idx] and r[2] > 0
+            if shaded:
+                run.append((cx + radius * r[0], cy - radius * r[1]))
+            else:
+                if len(run) >= 2:
+                    self._stroke(painter, run, cx, cy, radius)
+                run = []
+        if len(run) >= 2:
+            self._stroke(painter, run, cx, cy, radius)
 
     def _refresh_visibility(self, sample_step_s=None):
         if not self.track_points:
@@ -1621,6 +1667,10 @@ class _GlobeWidget(QWidget):
         if self.track_points:
             self._draw_front(p, self.track_points, cx, cy, radius)
             self._draw_visible_runs(p, cx, cy, radius, color)
+            self._draw_shadow_runs(p, cx, cy, radius)
+            p.setPen(QPen(QColor(tokens.secondary), 1))
+            p.drawText(8, int(self.height()) - 8,
+                       f"Sombra: {_eclipse_fraction(getattr(self, '_eclipse_flags', ())):.2f}")
             head = self._rotate(self.track_points[0])
             if head[2] > 0:
                 p.drawEllipse(QPointF(cx + radius * head[0], cy - radius * head[1]), 3, 3)
