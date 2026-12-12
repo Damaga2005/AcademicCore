@@ -429,6 +429,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "seidel_desde_traza_paraxial": huecos_fisica.seidel_desde_traza_paraxial,
     "seidel_desde_geometria": huecos_fisica.seidel_desde_geometria,
     "colision_relativista_creacion": huecos_fisica.colision_relativista_creacion,
+    "colision_relativista_multicuerpo": huecos_fisica.colision_relativista_multicuerpo,
     "histeresis_play_preisach_elemental": huecos_fisica.histeresis_play_preisach_elemental,
     "niveles_moleculares_acoplados": huecos_fisica.niveles_moleculares_acoplados,
     "secciones_eficaces_reaccion": huecos_fisica.secciones_eficaces_reaccion,

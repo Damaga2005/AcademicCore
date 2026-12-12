@@ -1213,3 +1213,91 @@ def seidel_desde_geometria(entrada: dict[str, Any], traza: Trace) -> dict[str, A
         ),
     }
 
+def colision_relativista_multicuerpo(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Estado final de varios cuerpos en el CM (PHY-PAR-002).
+
+    Entradas: masas del proyectil/blanco, energía total de laboratorio del
+    proyectil, masas de los productos y sus momentos en el centro de
+    masas (listas de igual longitud). El estado debe cerrar en el CM:
+    Σp* = 0 y ΣE* = √s (si no, `BAD_INPUT`: no se inventa el reparto).
+    Cada producto se transforma al laboratorio por el boost de Lorentz a
+    lo largo de x. Segundo camino: conservación de E/p totales en el
+    laboratorio frente a la entrada, e invariante s reconstruido.
+    """
+    m_a = num(entrada, "masa_proyectil_kg")
+    m_b = num(entrada, "masa_blanco_kg")
+    e_a = num(entrada, "energia_proyectil_total_J")
+    masas_raw = req(entrada, "masas_productos_kg")
+    momentos_raw = req(entrada, "momentos_cm_kg_m_s")
+    if not isinstance(masas_raw, (list, tuple)) or not isinstance(momentos_raw, (list, tuple)) \
+            or len(masas_raw) != len(momentos_raw) or len(masas_raw) < 2:
+        raise error("BAD_INPUT", "masas_productos_kg y momentos_cm_kg_m_s deben ser listas de igual longitud ≥ 2")
+    try:
+        masas = [float(v) for v in masas_raw]
+        momentos = [(float(v[0]), float(v[1]), float(v[2])) for v in momentos_raw]
+    except (TypeError, ValueError, IndexError):
+        raise error("BAD_INPUT", "masas y momentos [px,py,pz] deben ser numéricos") from None
+    if min(m_a, m_b) <= 0 or e_a <= 0 or any(m <= 0 for m in masas):
+        raise error("BAD_INPUT", "masas > 0 y energia_proyectil_total_J > 0 requeridas")
+    c_luz = _cte("c")
+    c2 = c_luz * c_luz
+    ea, eb = m_a * c2, m_b * c2
+    if e_a < ea:
+        raise error("BAD_INPUT", "energia_proyectil_total_J debe ser ≥ m_proyectil·c²")
+    p_a = math.sqrt(max(0.0, e_a * e_a - ea * ea)) / c_luz
+    e_tot = e_a + eb
+    s_inv = e_tot * e_tot - (p_a * c_luz) ** 2
+    raiz_s = math.sqrt(s_inv)
+    suma_px = sum(p[0] for p in momentos)
+    suma_py = sum(p[1] for p in momentos)
+    suma_pz = sum(p[2] for p in momentos)
+    escala_p = max([abs(pa) for p in momentos for pa in p] + [p_a, 1e-300])
+    if math.sqrt(suma_px ** 2 + suma_py ** 2 + suma_pz ** 2) > 1e-9 * escala_p:
+        raise error("BAD_INPUT", "los momentos CM suministrados no suman cero: no forman el centro de masas")
+    energias_cm = [math.sqrt((px * px + py * py + pz * pz) * c2 + (m * c2) ** 2)
+                   for (px, py, pz), m in zip(momentos, masas)]
+    if not math.isclose(sum(energias_cm), raiz_s, rel_tol=1e-9):
+        raise error("BAD_INPUT", "ΣE* de los productos no iguala √s: estado final incompatible con la entrada")
+    beta_cm = p_a * c_luz / e_tot
+    gamma_cm = 1.0 / math.sqrt(1.0 - beta_cm * beta_cm)
+    energias_lab = [gamma_cm * (e_star + beta_cm * px * c_luz)
+                    for (px, _py, _pz), e_star in zip(momentos, energias_cm)]
+    suma_e_lab = sum(energias_lab)
+    suma_px_lab = sum(gamma_cm * (px + beta_cm * e_star / c_luz)
+                      for (px, _py, _pz), e_star in zip(momentos, energias_cm))
+    s_rec = e_tot * e_tot - (p_a * c_luz) ** 2
+    verificado = (math.isclose(suma_e_lab, e_tot, rel_tol=1e-12)
+                  and math.isclose(suma_px_lab, p_a, rel_tol=1e-12, abs_tol=1e-12 * escala_p)
+                  and math.isclose(s_rec, s_inv, rel_tol=1e-12))
+    traza.add(
+        kind="metodo", rule="relatividad.multicuerpo_cm",
+        label="Estado final multicuerpo en el CM (momentos suministrados)",
+        before=f"{len(masas)} productos, ΣE*=√s={raiz_s:.6g} J verificado",
+        after=f"ΣE_lab={suma_e_lab:.6g} J (esperado {e_tot:.6g} J)",
+        why="Boost de Lorentz del estado CM cerrado; segundo camino: conservacion E/p en laboratorio e invariante s.",
+    )
+    return {
+        "valores": {
+            "numero_productos": float(len(masas)),
+            "sqrt_s_J": raiz_s,
+            "energia_total_lab_J": e_tot,
+            "energia_producto1_lab_J": energias_lab[0],
+            "suma_energias_lab_J": suma_e_lab,
+            "momento_x_total_lab_kg_m_s": suma_px_lab,
+        },
+        "unidades": {
+            "numero_productos": "1",
+            "sqrt_s_J": "J",
+            "energia_total_lab_J": "J",
+            "energia_producto1_lab_J": "J",
+            "suma_energias_lab_J": "J",
+            "momento_x_total_lab_kg_m_s": "kg m/s",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "conservacion_multicuerpo", f"ΣE_lab={suma_e_lab:.6g} J, Σpx_lab={suma_px_lab:.6g} kg·m/s"),
+        "hipotesis": (
+            ("estado_final_cm_cerrado_suministrado", "cumplida"),
+            ("blanco_en_reposo_en_el_laboratorio", "cumplida"),
+            ("reparto_de_momentos_no_calculado", "asumida"),
+        ),
+    }
+

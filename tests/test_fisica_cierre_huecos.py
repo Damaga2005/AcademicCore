@@ -346,3 +346,21 @@ def test_seidel_sv_superficie_unica():
     esperado = -(0.002 ** 2) * 0.005 * du_p
     assert r.valores["S_V_distorsion_m"] == pytest.approx(esperado, rel=1e-12)
     assert r.valores["S_V_distorsion_m"] > 0  # du_p < 0 en esta superficie convexa
+
+def test_multicuerpo_tres_protones_lab():
+    r = _calc("colision_relativista_multicuerpo")
+    assert r.ok
+    mp = 1.67262192369e-27
+    mc2 = mp * _cte("c") ** 2
+    # sqrt(s) = 3*sqrt(2)*mc^2 por construccion de la muestra (p*=mp*c)
+    assert r.valores["sqrt_s_J"] == pytest.approx(3.0 * math.sqrt(2.0) * mc2)
+    assert r.valores["numero_productos"] == 3.0
+    # Conservacion en laboratorio: suma de energias = E_proyectil + m_p c^2
+    assert r.valores["suma_energias_lab_J"] == pytest.approx(
+        r.valores["energia_total_lab_J"], rel=1e-12)
+    # Estado incompatible (momentos que no cierran en el CM): error declarado
+    entrada_mala = dict(muestras.MUESTRAS["colision_relativista_multicuerpo"])
+    entrada_mala = dict(entrada_mala)
+    entrada_mala["momentos_cm_kg_m_s"] = [[mp * _cte("c"), 0.0, 0.0]] * 3
+    with pytest.raises(Exception):
+        _calc("colision_relativista_multicuerpo", entrada_mala)

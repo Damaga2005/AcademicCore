@@ -117,6 +117,8 @@ ALIAS: dict[str, tuple[str, ...]] = {
     "oscilador cuantico armonico": ("oscilador_cuantico_armonico",),
     "creacion de particulas": ("colision_relativista_creacion",),
     "colision inelastica relativista": ("colision_relativista_creacion",),
+    "multicuerpo": ("colision_relativista_multicuerpo",),
+    "varios cuerpos": ("colision_relativista_multicuerpo",),
     "preisach": ("histeresis_play_preisach_elemental",),
     "histeresis microscopica": ("histeresis_play_preisach_elemental",),
     "acoplamiento vibrot": ("niveles_moleculares_acoplados",),

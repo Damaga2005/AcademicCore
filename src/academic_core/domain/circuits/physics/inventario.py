@@ -164,6 +164,7 @@ _EXCEPCIONES: dict[str, str] = {
     "seidel_desde_traza_paraxial": "PHY-OPT-001",
     "seidel_desde_geometria": "PHY-OPT-001",
     "colision_relativista_creacion": "PHY-PAR-002",
+    "colision_relativista_multicuerpo": "PHY-PAR-002",
     "histeresis_play_preisach_elemental": "PHY-MAT-004",
     "niveles_moleculares_acoplados": "PHY-ATM-002",
     "secciones_eficaces_reaccion": "PHY-NUC-001",

@@ -188,6 +188,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "niveles_atomicos_hidrogenoides", "colision_relativista_conservacion",
         "niveles_moleculares_rotovibracionales", "niveles_moleculares_acoplados", "niveles_moleculares_anarmonicos", "niveles_moleculares_distorsion_centrifuga", "umbral_produccion_relativista",
         "oscilador_cuantico_armonico", "operadores_escalera_armonico", "colision_relativista_creacion",
+        "colision_relativista_multicuerpo",
     )),
     ("19 · Problemas Canónicos de Exámenes UPC", (
         "esferes_conductores_closca_connexio_terra", "densitat_volum_no_uniforme_esfera_cilindre", "distribucio_lineal_no_uniforme_arc_varetes",
