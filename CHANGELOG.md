@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: B&B de contactos hasta 20 tareas (99ª capa)
+
+- Poda por capacidad de ventana y desempate en el B&B con deadlines: de 14 a 20 tareas exactas (estructurado de 16 en 137 nodos; aleatorio de 12 autoconsistente). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: tasas garantizadas GPS DTN (98ª capa)
 
 - `dtn_guaranteed_rate_schedule`: GPS fluido con tasas garantizadas como pesos, FIFO por clase y bandera de sobrecompromiso (oráculos manuales exactos). Cierra las clases con garantía de tasa de AE-NET-001 en alcance de cuello único directo. Solver dtn_guaranteed en la UI. Puertas sin cambios (14 + 51).
