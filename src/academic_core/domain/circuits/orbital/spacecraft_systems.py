@@ -1956,6 +1956,158 @@ def mission_operations_simulation(*, duration_s: object, step_s: object,
                             min_soc, temp_min_seen, temp_max_seen,
                             e_wh / cap_wh, mode)
 
+@dataclass(frozen=True)
+class CosimulationResult:
+    variables: tuple
+    iterations: int
+    converged: bool
+    max_change_history: tuple
+    sector_names: tuple
+
+
+def coupled_cosimulation(*, initial, sectors, tol: object = 1e-9,
+                         max_iterations: int = 100,
+                         damping: object = 1.0) -> CosimulationResult:
+    """Co-simulación general por iteración (AE-SIM-001, capa 80): los
+    solvers sectoriales son externos —callables que reciben una copia
+    del estado compartido (dict nombre->float) y devuelven los valores
+    actualizados de las variables que poseen—. Barridos Gauss-Seidel
+    en el orden dado con amortiguación `damping` en (0, 1]; convergencia
+    cuando el cambio máximo de un barrido completo baja de `tol`
+    (absoluto). Sin convergencia en `max_iterations` se devuelve
+    `converged=False` con el histórico de cambios (nunca se declara
+    convergido lo que no lo está). Claves desconocidas, salidas no
+    finitas o solvers inválidos: INVALID."""
+    try:
+        items = list(initial.items())
+    except AttributeError:
+        raise _fail(ControlStatus.INVALID, "initial: mapping nombre->valor")
+    if not items:
+        raise _fail(ControlStatus.INVALID, "initial: hace falta alguna variable")
+    shared = {}
+    for name, value in items:
+        if not isinstance(name, str) or not name.strip():
+            raise _fail(ControlStatus.INVALID, "variable: nombre no vacío")
+        v = _f(value, f"valor de {name}")
+        if not math.isfinite(v):
+            raise _fail(ControlStatus.INVALID, f"valor de {name} no finito")
+        shared[name] = v
+    if not sectors:
+        raise _fail(ControlStatus.INVALID, "hace falta al menos un sector")
+    sector_list = []
+    seen_names = set()
+    for entry in sectors:
+        try:
+            sname, solver = entry
+        except (TypeError, ValueError):
+            raise _fail(ControlStatus.INVALID, "sector: tupla (nombre, callable)")
+        if not isinstance(sname, str) or not sname.strip() or sname in seen_names:
+            raise _fail(ControlStatus.INVALID, "sector: nombre único no vacío")
+        if not callable(solver):
+            raise _fail(ControlStatus.INVALID, f"sector {sname}: no callable")
+        seen_names.add(sname)
+        sector_list.append((sname, solver))
+    tol_v = _f(tol, "tol")
+    damp = _f(damping, "amortiguación")
+    if tol_v <= 0 or not math.isfinite(tol_v):
+        raise _fail(ControlStatus.INVALID, "tol > 0")
+    if not 0.0 < damp <= 1.0:
+        raise _fail(ControlStatus.INVALID, "amortiguación en (0, 1]")
+    if isinstance(max_iterations, bool) or not isinstance(max_iterations, int) \
+            or max_iterations < 1:
+        raise _fail(ControlStatus.INVALID, "max_iterations: entero >= 1")
+    history = []
+    converged = False
+    iterations = 0
+    for iterations in range(1, max_iterations + 1):
+        max_change = 0.0
+        for sname, solver in sector_list:
+            out = solver(dict(shared))
+            try:
+                out_items = list(out.items())
+            except AttributeError:
+                raise _fail(ControlStatus.INVALID,
+                            f"sector {sname}: debe devolver un mapping")
+            for key, value in out_items:
+                if key not in shared:
+                    raise _fail(ControlStatus.INVALID,
+                                f"sector {sname}: variable desconocida {key!r}")
+                target = _f(value, f"salida de {sname}")
+                if not math.isfinite(target):
+                    raise _fail(ControlStatus.INVALID,
+                                f"sector {sname}: salida no finita")
+                new_val = shared[key] + damp * (target - shared[key])
+                max_change = max(max_change, abs(new_val - shared[key]))
+                shared[key] = new_val
+        history.append(max_change)
+        if max_change < tol_v:
+            converged = True
+            break
+    return CosimulationResult(tuple(shared.items()), iterations, converged,
+                              tuple(history),
+                              tuple(n for n, _s in sector_list))
+
+
+def ops_power_thermal_cosimulation(*, initial_payload_power_w: object,
+                                   payload_power_floor_w: object,
+                                   derate_per_k: object, temp_ref_k: object,
+                                   duration_s: object, step_s: object,
+                                   orbital_period_s: object,
+                                   eclipse_duration_s: object,
+                                   array_power_w: object,
+                                   battery_capacity_wh: object,
+                                   initial_soc: object,
+                                   thermal_capacity_j_k: object,
+                                   thermal_sink_k: object,
+                                   thermal_k_w_k: object,
+                                   safe_load_fraction: object = 0.5,
+                                   tol: object = 1e-7,
+                                   damping: object = 0.7,
+                                   max_iterations: int = 60
+                                   ) -> CosimulationResult:
+    """Preset construido sobre sectores existentes (capa 80): el sector
+    EPS/optera ejecuta `mission_operations_simulation` con la carga
+    (nominal = potencia compartida, safe = fracción de ella) y publica
+    SOC mínimo y T máxima; el sector térmico reduce la potencia de
+    carga sobre la nominal cuando Tmax supera la referencia (derating
+    por K como dato, con suelo de potencia). Itera hasta convergencia
+    o agota `max_iterations` con `converged=False`."""
+    nominal = _f(initial_payload_power_w, "potencia nominal de carga")
+    floor_w = _f(payload_power_floor_w, "suelo de potencia")
+    derate = float(_nonneg(derate_per_k, "derating por K"))
+    t_ref = _f(temp_ref_k, "T de referencia")
+    if floor_w < 0 or floor_w > nominal:
+        raise _fail(ControlStatus.INVALID,
+                    "suelo de potencia en [0, nominal]")
+    frac_safe = _f(safe_load_fraction, "fracción de carga safe")
+    if not 0.0 < frac_safe < 1.0:
+        raise _fail(ControlStatus.INVALID, "fracción safe en (0, 1)")
+
+    def ops_sector(shared):
+        load = shared["payload_power_w"]
+        r = mission_operations_simulation(
+            duration_s=duration_s, step_s=step_s,
+            orbital_period_s=orbital_period_s,
+            eclipse_duration_s=eclipse_duration_s,
+            array_power_w=array_power_w, load_nominal_w=load,
+            load_safe_w=load * frac_safe,
+            battery_capacity_wh=battery_capacity_wh,
+            initial_soc=initial_soc,
+            thermal_capacity_j_k=thermal_capacity_j_k,
+            thermal_sink_k=thermal_sink_k, thermal_k_w_k=thermal_k_w_k)
+        return {"min_soc": float(r.min_soc), "temp_max_k": float(r.temp_max_k)}
+
+    def derate_sector(shared):
+        excess = max(0.0, shared["temp_max_k"] - t_ref)
+        factor = max(0.0, 1.0 - derate * excess)
+        return {"payload_power_w": max(floor_w, nominal * factor)}
+
+    return coupled_cosimulation(
+        initial={"payload_power_w": nominal, "min_soc": float(initial_soc),
+                 "temp_max_k": t_ref},
+        sectors=(("ops", ops_sector), ("derate", derate_sector)),
+        tol=tol, max_iterations=max_iterations, damping=damping)
+
 # --- Monte Carlo de misión sobre la ops-sim y expediente replayable (Oleada 5) ---
 
 @dataclass(frozen=True)

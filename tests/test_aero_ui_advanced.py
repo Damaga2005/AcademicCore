@@ -334,6 +334,13 @@ def test_panel_ci_budget(panel):
     assert r is not None and r.meets_required is True
     assert 16.9 < float(r.ci_db) < 16.95
 
+def test_panel_cosim_ops(panel):
+    panel.select_solver("cosim_ops")
+    panel.calculate()
+    r = panel.last_result
+    vals = dict(r.variables)
+    assert r.converged and vals["payload_power_w"] < 1000.0
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

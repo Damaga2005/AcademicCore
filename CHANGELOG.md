@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: co-simulación general sectorial (80ª capa)
+
+- `coupled_cosimulation` (Gauss-Seidel amortiguado, fail-closed sin convergencia falsa) + preset `ops_power_thermal_cosimulation` EPS-térmico sobre la ops-sim (oráculo analítico 4/3, divergencia y amortiguación verificadas; preset 834 W/308,3 K consistente). AE-SIM-001 sigue PARCIAL (multi-dominio completo: no). Solver cosim_ops en la UI. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: presupuesto C/I agregado (79ª capa)
 
 - `carrier_interference_budget`: C/I multiinterferente S.465 con C/(N+I), lluvia como dato y veredicto C/N0 (oráculo manual exacto: C/I 16,9177 dB, C/N0eff 75,1807 dBHz). AE-TEL-004 sigue PARCIAL (sin caso oficial compuesto). Solver ci_budget en la UI. Puertas sin cambios (14 + 51).
