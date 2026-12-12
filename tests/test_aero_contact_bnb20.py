@@ -122,9 +122,23 @@ def test_aleatorio_24_falla_cerrado_por_presupuesto():
                                            node_budget=20000)
     assert exc.value.status == ControlStatus.UNSUPPORTED
 
-def test_cota_40_tareas():
+def test_estructurado_56_tareas():
+    windows = (("W1", "STA", "SAT", D(0), D(10), D(1)),
+               ("W2", "STA", "SAT", D(10), D(20), D(1)))
+    tasks = (("BIG", "SAT", D(15), D(0), D(20)),
+             ("S1", "SAT", D(10), D(0), D(10)),
+             ("S2", "SAT", D(10), D(0), D(20))) \
+        + tuple((f"F{i}", "SAT", D(30), D(0), D(20)) for i in range(1, 54))
+    r = contact_schedule_deadlines_optimal(windows=windows, tasks=tasks)
+    fin = dict(r.schedule.completion_times)
+    assert fin["S1"] == D(10) and fin["S2"] == D(20)
+    assert r.schedule.total_bits_transferred == D(20)
+    assert r.order[:3] == ("S1", "S2", "BIG")
+    assert r.nodes_explored < 20000
+
+def test_cota_60_tareas():
     windows = (("W1", "STA", "SAT", D(0), D(10), D(1)),)
-    tasks = tuple((f"T{i}", "SAT", D(1), D(0), D(10)) for i in range(41))
+    tasks = tuple((f"T{i}", "SAT", D(1), D(0), D(10)) for i in range(61))
     with pytest.raises(ControlError) as exc:
         contact_schedule_deadlines_optimal(windows=windows, tasks=tasks)
     assert exc.value.status == ControlStatus.UNSUPPORTED
