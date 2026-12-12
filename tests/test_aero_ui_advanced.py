@@ -1653,6 +1653,48 @@ def test_globe_anomalia_excentrica(panel):
     w = _GlobeWidget()
     assert _eccentric_anomaly_deg(w.track_points, w._track_radii) is not None
 
+def test_globe_tasa_anomalia_excentrica(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _eccentric_anomaly_rate_deg_s,
+    )
+
+    def e_de(nu_deg, e=0.2):
+        nu = math.radians(nu_deg)
+        return math.degrees(math.atan2(
+            math.sqrt(1 - e * e) * math.sin(nu), e + math.cos(nu))) % 360.0
+
+    inc = math.radians(51.6)
+    e1 = (1.0, 0.0, 0.0)
+    e2 = (0.0, math.cos(inc), math.sin(inc))
+
+    def dirang(phi_deg):
+        phi = math.radians(phi_deg)
+        return tuple(math.cos(phi) * e1[i] + math.sin(phi) * e2[i]
+                     for i in range(3))
+
+    def build(thetas):
+        tr = [dirang(30.0 + t) for t in thetas]
+        ra = [9000000.0 * (1 - 0.2 ** 2)
+              / (1 + 0.2 * math.cos(math.radians(t))) for t in thetas]
+        return tr, ra
+
+    tr80, ra80 = build(list(range(80, 361, 10)) + list(range(0, 71, 10)))
+    assert _eccentric_anomaly_rate_deg_s(tr80, ra80, 300.0) == pytest.approx(
+        (e_de(90.0) - e_de(80.0)) / 300.0, rel=1e-12)
+    trw, raw = build([350, 360] + list(range(10, 341, 10)))
+    espw = (((e_de(0.0) - e_de(350.0) + 540.0) % 360.0) - 180.0) / 300.0
+    assert _eccentric_anomaly_rate_deg_s(trw, raw, 300.0) == pytest.approx(
+        espw, rel=1e-12)
+    assert _eccentric_anomaly_rate_deg_s(tr80, ra80, None) is None
+    assert _eccentric_anomaly_rate_deg_s(tr80[:1], ra80[:1], 300.0) is None
+    w = _GlobeWidget()
+    rate = _eccentric_anomaly_rate_deg_s(w.track_points, w._track_radii,
+                                         w._track_step_s)
+    assert rate is not None and 0.0 < rate < 1.0
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
