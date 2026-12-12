@@ -38,7 +38,7 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 | AE-TEL-003 | Implementado y cubierto | IMPLEMENTADO (básico) | ACM DVB-S2X con tabla ETSI TR 102 376-2 embebida (capa 3); perfil versionado `acm_select_with_profile` con histéresis/margen (capa 58); resto de estándares: no |
 | AE-TEL-004 | Parcial con hueco concreto | PARCIAL | C/I agregado (capa 79) + lluvia UIT (ORACULO); oficial compuesto: no |
 | AE-OPT-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Presupuesto FSOC (capa 3); `optical_pat_budget` pérdida + adquisición por barrido (capa 58); lazo fino RSS (capa 75) y dinámica temporal (capa 95); fading modelado (capa 96); validado con datos: no |
-| AE-GNSS-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Solver de pseudodistancias y DOP (satcom); `gnss_ins_fusion` Kalman 1D [pos,vel,sesgo] vs INS-only (capa 58); INS 3D traslacional (capa 76); strapdown (capa 102); fusión EKF (capa 103); actitud EKF (capa 104) |
+| AE-GNSS-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Solver de pseudodistancias y DOP (satcom); `gnss_ins_fusion` Kalman 1D [pos,vel,sesgo] vs INS-only (capa 58); INS 3D traslacional (capa 76); strapdown (capa 102); fusión EKF (capa 103); actitud+observabilidad EKF (capas 104/105) |
 | AE-NET-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `dtn_route_bundles` store-and-forward con TTL y serialización por contacto (capa 57) y `dtn_route_bundles_prioritized` con prioridad estática offline (desempate por plazo, capa 73); QoS dinámico preemptivo (capa 97); garantía GPS (capa 98); simultánea: no |
 | AE-GND-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Visibilidad/huella/contactos geométricos (`ground.py`); greedy (capa 57) y óptimo ≤8 (capa 82) y B&B deadlines ≤20 (capa 99) |
 | AE-OPS-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `mission_operations_simulation` timeline con telemetría, telecomandos, fallos inyectados y safe-mode (capa 63, básico) |
@@ -72,7 +72,7 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 | AE-TEL-001 | Sin hueco funcional «: no» nombrado (incluye cadena regenerativa E2E); falta evidencia oficial E2E (EN-05 sigue pendiente) | fila AE-TEL-001 |
 | AE-TEL-003 | Resto de estándares ACM más allá de DVB-S2X (ETSI TR 102 376-2) | «resto de estándares: no» |
 | AE-OPT-001 | Fading validado con datos de campaña (hoy modelo Rytov declarado con Cn²/τ como datos, capa 96) | «datos de campaña: no» |
-| AE-GNSS-001 | Observabilidad de actitud/sesgo de gyro en tramos sin excitación (hoy EKF 15D capa 104) | «observabilidad: no» |
+| AE-GNSS-001 | Garantía de observabilidad sin excitación (hoy diagnóstico por covarianza con criterio declarado, capa 105) | «garantía sin excitación: no» |
 | AE-NET-001 | Garantía simultánea cuando Σ garantizada > capacidad (hoy GPS por pesos con bandera de sobrecompromiso, capa 98) | «sobrecompromiso: no» |
 | AE-GND-001 | Óptimo exacto para >20 tareas (hoy B&B ≤20 con cotas de capacidad y nodos, capa 99) | «óptimo acotado: ≤20» |
 | AE-OPS-001 | Sin hueco «: no» nombrado; su límite sistémico es AE-SIM-001 (co-simulación general externa, PARCIAL) | filas AE-OPS-001/AE-SIM-001 |
