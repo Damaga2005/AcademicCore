@@ -66,6 +66,13 @@ estilo de dibujo), ejecutado una vez sin ajustar (§3.15): **5 coinciden**, 9 di
 marcar**), 16 fallan cerrados y **1 excepción**; después se ajustó con ellos: 22 coinciden, 9
 sin soporte. Con ellos, los **esquemas impresos** quedan en 29/42 (69,0 %) y no llegan al
 umbral del 80 %.
+Desde el 2026-12-12 el lector de esquemas reconoce además **latches** (lazos de puertas
+cortados en un punto, con el latch SR de NOR/NAND nombrado), **biestables** D, T, JK, SR y el
+latch D en caja (también la caja «de libro» con el triángulo del reloj) y **multiplexores 4:1 y
+8:1** con «MUX», y da las ecuaciones de estado siguiente (§3.16). Medido con geometría
+sintética e imágenes propias; un **reservado 8** de 6 esquemas secuenciales oficiales (UCSD CSE
+140 y UCI EECS 31), pasado una vez sin ajustar, dio **0 coinciden** y 6 fallan cerrados (cables
+en diagonal, NOT girado, trazo de 1 px), y sigue igual después de ajustar.
 
 ## 1. Comprobaciones (local, Linux, Python 3.13, Tesseract 5.3.4, OpenCV 5.1.0, poppler 24.02)
 
@@ -634,6 +641,7 @@ la prueba falla para cambiarlo a mano.
 | mapas de Karnaugh impresos | 59 | 57 | 96,6 % | llega |
 | esquemas de puertas impresos | 42 | 29 | 69,0 % | no llega |
 | esquemas a mano fotografiados | 4 | 0 | 0,0 % | no llega |
+| esquemas secuenciales impresos | 6 | 0 | 0,0 % | no llega |
 | esquemas impresos sin ajustar (informativo) | 8 | 6 | 75,0 % |
 | mapas UW CSE 369, primera pasada sin ajustar (informativo) | 18 | 16 | 88,9 % |
 | tablas UW CSE 369 (Quiz 2), primera pasada sin ajustar (informativo) | 17 | 0 | 0,0 % |
@@ -643,9 +651,11 @@ la prueba falla para cambiarlo a mano.
 | reservado 5 (KFUPM COE 202, LSU EE 2720), primera pasada sin ajustar (informativo) | 12 | 2 | 16,7 % |
 | reservado 6 (KTH IE1204), primera pasada sin ajustar (informativo) | 19 | 2 | 10,5 % |
 | reservado 7 (Bristol COMSM1302, LSU EE 2720 deberes, KTH IE1204 2021-2022), primera pasada sin ajustar (informativo) | 31 | 5 | 16,1 % |
+| reservado 8 (UCSD CSE 140 y UCI EECS 31, secuenciales), primera pasada sin ajustar (informativo) | 6 | 0 | 0,0 % |
 
-Resultado: DL-11: **no aceptado** con el umbral del 80 %: faltan el manuscrito y los
-**esquemas impresos** (69,0 %: con el multiplexor 2:1 leído llegaron a 23/29 = 79,3 %; de los
+Resultado: DL-11: **no aceptado** con el umbral del 80 %: faltan el manuscrito, los
+**esquemas secuenciales** (latches y biestables, reservado 8, §3.16: 0 de 6, un tipo aparte
+que no se mezcla con los combinacionales) y los **esquemas impresos** (69,0 %: con el multiplexor 2:1 leído llegaron a 23/29 = 79,3 %; de los
 13 del reservado 7, 6 coinciden y 7 siguen sin soporte). Expresiones y tablas = MIT
 (22, §3) + tablas del Quiz 2 de UW CSE 369 (17, §3.9) + Georgia Tech ECE 2020 (25 expresiones
 y 11 tablas, §3.10) + reservado 3 (1 expresión, §3.11) + reservado 4 (8 expresiones, §3.12: 6
@@ -1139,7 +1149,76 @@ Ninguno de estos esquemas es una captura de Logisim: **los pines de Logisim sigu
 en KTH** (reservado 6); de las tres universidades, dos ya estaban en reservados anteriores.
 No queda ninguna medida sin ajustar posterior a este ajuste.
 
+## 3.16 Latches, biestables y multiplexores 2ⁿ:1 en el lector; reservado 8 (secuenciales)
+
+Petición del usuario (2026-12-12): «Multiplexores Latches Biestables que los reconozca». Hasta
+aquí el lector era solo combinacional: un lazo fallaba cerrado («hay realimentación…») y una
+caja de biestable no era ni puerta ni terminal.
+
+Qué lee ahora (`lectura_esquema.py`, `vision_esquema.py`), siempre como borrador marcado:
+
+| Elemento | Cómo se reconoce | Qué da | Falla cerrado si |
+|---|---|---|---|
+| Latch de puertas (lazo) | componente fuerte del grafo de puertas (Tarjan); se corta en **un solo punto** (mejor en la salida «Q», si no en la primera salida) | variable de estado y `Q⁺ = f(entradas, Q)` (lectura asíncrona, como Huffman) | el lazo no se corta en un punto; para alguna combinación no hay estado estable (oscila); depende de más de 12 variables |
+| Latch SR de NOR / S'R' de NAND | el lazo son dos NOR (o dos NAND) de 2 entradas cruzadas | lo de arriba y un aviso con S, R y Q (o S', R') y la combinación prohibida | — |
+| Biestable por flanco D, T, JK, SR y latch D (G) | caja con el nombre del editor (`DFF`…) o con los nombres de sus pines (`D Q CLK Q`, IEC `1D C1`); caja de libro: letras leídas una a una y el triángulo del reloj pegado al lado izquierdo; un reloj con burbuja = NOT del reloj (flanco de bajada) | `Q⁺` por la ecuación característica (las de `seq.biestables`), el reloj de cada uno, `Q'` = NOT(Q) en la salida de abajo; el estado toma el nombre de su terminal o del rótulo escrito junto a Q | sin Q, con reloj y habilitación a la vez, D o SR sin reloj ni habilitación (latch o biestable no se distingue), pines o salidas que no cuadran |
+| Multiplexor 2:1, 4:1, 8:1 | trapecio con «MUX»; 2ⁿ datos a la izquierda (0 arriba) y n selecciones, todas por abajo o todas por arriba (de izquierda a derecha, de más a menos peso) | puertas NOT/AND/OR y un aviso con el orden supuesto | otro número de datos o de selecciones, selecciones por los dos lados |
+
+Con memoria, la expresión de una salida depende de los estados: la pestaña **no** la manda al
+álgebra, al mapa ni a «Comparar» (lo impide `exigir_combinacional` con las ecuaciones a la
+vista); sí se abre en el editor (sus biestables D/T/JK/SR; el latch D por nivel no existe en el
+editor y falla cerrado).
+
+Evidencia (`tests/test_dl11_esquema_secuencial.py`, 76 pruebas): ecuaciones de estado de la
+lista frente al dominio DL-8 (`caracteristica`, `latch_sr_nor`, `latch_sr_nand`, `latch_d`),
+que no comparte código con el lector, en todas las combinaciones; latch D de cuatro NAND y de
+MUX con lazo; anillo de tres NOT y AND con NOT en lazo (oscilan) y lazo sin corte único (fallan
+cerrados); geometría sintética (caja con Q y Q', reloj con burbuja, JK con el reloj en medio,
+MUX 4:1 y 8:1 con su tabla completa); **imágenes con OCR real**: biestables D/T/JK/SR, latches
+de NOR y de NAND y un divisor por dos exportados por el editor de esta app en IEC y ANSI (14), y
+biestables de libro D/T/JK con y sin Q' y con y sin burbuja dibujados con PIL (12). Dos pruebas
+anteriores esperaban `realimentacion` para lazos que ahora tienen motivo propio: una oscila
+(`lazo_oscila`) y la otra era un latch válido (`G1 = AND(A, G2)`, `G2 = OR(G1, B)`), que se
+cambió por uno que oscila. Mutaciones: 14 del código nuevo, 13 detectadas de entrada; la
+superviviente (un pin por extremo de cable) se detecta desde la prueba `_por_pin` añadida.
+
+**Reservado 8** (`tests/test_dl11_validacion_oficial_reservado8.py`): 6 esquemas secuenciales con
+solución oficial de dos cursos, buscados **después** de escribir el lector y pasados una vez sin
+tocarlo: UCSD CSE 140 primavera 2018, deberes 3 (latch de dos NAND con `U(t+1) = A' + B·U` y
+el circuito de dos biestables D con `D1 = x·Q1 + Q0'`, `D0 = Q1·Q0`) y UCI EECS 31, deberes 5
+(anillo de cuatro biestables D de la figura P6.9 y el latch SR con reloj de NOR, NAND y
+AND-OR-NOT). URL y SHA-256 en la prueba; `digital.yml` los descarga y exige `reservado8`, pero
+**ningún CI se ha ejecutado** (facturación de la cuenta).
+
+| Id | Respuesta oficial | Primera pasada (sin ajustar) | Después de ajustar |
+|---|---|---|---|
+| ucsd-cse140-sp18-hw3-p1-latch-nand | `U(t+1) = A' + B·U` (sin AB = 00) | sin soporte: cables cruzados **en diagonal** | igual |
+| ucsd-cse140-sp18-hw3-p4-dff | `Q1⁺ = X·Q1 + Q0'`, `Q0⁺ = Q1·Q0` | sin soporte: un **NOT dibujado hacia arriba**; cajas de libro sin leer | igual (las cajas ya se leen; el NOT girado no) |
+| uci-eecs31-hw5-p4-fig6.9 | `Q0⁺ = Q1`, `Q1⁺ = Q2`, `Q2⁺ = Q3`, `Q3⁺ = Q0'` | sin soporte: trazo de **1 px** | igual |
+| uci-eecs31-hw5-p2a-nor | `Q⁺ = (RC + (SC + Q)')'` (las dos ecuaciones oficiales compuestas) | sin soporte: trazo de 1 px | igual |
+| uci-eecs31-hw5-p2b-nand | ídem | sin soporte: trazo de 1 px | igual |
+| uci-eecs31-hw5-p2c-aoi | ídem | sin soporte: trazo de 1 px | igual |
+
+Recuento (`test_recuento_reservado8`): en el alcance 6; coinciden 0; discrepan 0; sin soporte 6;
+excluidos 0. Primera pasada: 0 coinciden, 0 silenciosos, 0 excepciones. Se ajustó con el estilo
+de estos dibujos (caja de libro leída letra a letra y triángulo del reloj, nombre del estado
+junto a Q, lectura sin terminal de salida si hay biestables), así que cuentan como
+**ajustados**; ni así coincide ninguno.
+
+Lo que esto **no** demuestra: el lector secuencial **no ha leído bien ningún ejercicio
+oficial**; solo está medido con geometría sintética, con imágenes de esta app y con biestables de
+libro dibujados en las propias pruebas. No lee: cables en diagonal (el «aspa» típica de los
+latches), puertas giradas, trazo de 1 px, entradas asíncronas (PRE', CLR', Reset) en la caja,
+cajas de biestable con más pines, MUX sin «MUX» o con constantes en las entradas, decodificadores
+ni ningún otro bloque MSI. La lectura asíncrona de un lazo no comprueba carreras, azares ni
+tiempos; el orden de los pines de un multiplexor o de una caja con el nombre del editor es una
+convención (se avisa).
+
 ## 4. Lo que NO está demostrado (ni hecho)
+
+- **Latches, biestables y multiplexores 2ⁿ:1 en esquemas** (§3.16): 0 de 6 ejercicios
+  oficiales secuenciales (reservado 8, todos sin soporte y ajustados); medidos solo con
+  geometría sintética, imágenes de esta app y biestables de libro dibujados en las pruebas.
 
 - **Esquemas** desde imagen (cortes 5 y 6): símbolos IEC 60617 en rectángulos con el texto
   dentro y terminales recuadrados, o puertas ANSI de forma distintiva con nombres sueltos;

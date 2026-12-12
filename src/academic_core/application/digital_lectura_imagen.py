@@ -69,6 +69,7 @@ TEXTOS = {
     # esquemas de puertas (DL-11 corte 5)
     "app.lectura_imagen.esquema_no_leido": "el esquema no se ha leído",
     "app.lectura_imagen.salida_no_esta": "el esquema no tiene la salida {s}",
+    "app.lectura_imagen.esquema_secuencial": "el esquema tiene memoria ({e}): sus salidas dependen del estado y no son una función de las entradas; ábrelo en el editor",
 }
 registrar(TEXTOS)
 
@@ -736,10 +737,30 @@ def confirmar_esquema(texto: str) -> LE.LecturaEsquema:
     return lec
 
 
+def estados_esquema(lec: LE.LecturaEsquema) -> str:
+    """Las ecuaciones de estado siguiente de un esquema con memoria (``Q⁺ = …``, con el
+    reloj de cada biestable por flanco), separadas por «; »."""
+    partes = []
+    for e in lec.estados:
+        t = f"{e.nombre}⁺ = {to_text(e.siguiente)}"
+        if e.reloj is not None:
+            t += f" (↑ {to_text(e.reloj)})"
+        partes.append(t)
+    return "; ".join(partes)
+
+
+def exigir_combinacional(lec: LE.LecturaEsquema) -> None:
+    """Un esquema con biestables o latches no es una función de sus entradas: tomar ``Q``
+    como una entrada más daría una comparación o un mapa falsos. Falla con las ecuaciones."""
+    if lec.secuencial:
+        raise ValueError(_m("app.lectura_imagen.esquema_secuencial", e=estados_esquema(lec)))
+
+
 def expresion_esquema(lec: LE.LecturaEsquema, salida: str | None = None) -> str:
     """``Y = …`` de una salida del esquema confirmado (la primera si no se dice)."""
     if not lec.expresiones:
         raise ValueError(_m("app.lectura_imagen.esquema_no_leido"))
+    exigir_combinacional(lec)
     if salida is None:
         t, e = lec.expresiones[0]
     else:
@@ -763,30 +784,37 @@ def esquema_a_diseno(lec: LE.LecturaEsquema, nombre: str = "desde_esquema"):
         eid = d.add_input()
         d.rename(eid, e)
         ref[e] = e
-    pendientes = list(lec.puertas)
-    while pendientes:                       # en orden de dependencias (no hay lazos)
-        resto = []
-        for p in pendientes:
-            if not all(f in ref for f in p.entradas):
-                resto.append(p)
-                continue
-            if p.tipo == "BUF":
-                ref[p.nombre] = ref[p.entradas[0]]
-                continue
-            gid = d.add_gate(p.tipo)
-            d.rename(gid, p.nombre)
-            if p.tipo != "NOT":
-                d.set_arity(p.nombre, len(p.entradas))
-            for k, f in enumerate(p.entradas):
-                d.connect(ref[f], p.nombre, k)
-            ref[p.nombre] = p.nombre
-        if len(resto) == len(pendientes):
+    por_nombre = {p.nombre: p for p in lec.puertas}
+    for p in lec.puertas:
+        if p.tipo == "DLATCH":
+            raise ValueError(_m("dd.esquema.latch_d_sin_editor", g=p.nombre))
+
+    def origen(n: str, vistos: tuple[str, ...] = ()) -> str:
+        p = por_nombre.get(n)
+        if p is None or p.tipo != "BUF":
+            return n
+        if n in vistos:                     # un lazo solo de BUF: no tiene sentido
             raise ValueError(_m("dd.esquema.realimentacion"))
-        pendientes = resto
+        return origen(p.entradas[0], (*vistos, n))
+    # primero todos los elementos y después los cables: con biestables o un latch de
+    # puertas hay lazos, y no hay un orden de dependencias
+    for p in lec.puertas:
+        if p.tipo == "BUF":
+            continue
+        gid = d.add_gate(p.tipo)
+        d.rename(gid, p.nombre)
+        if p.tipo != "NOT" and p.tipo not in LE.BIESTABLES:
+            d.set_arity(p.nombre, len(p.entradas))
+        ref[p.nombre] = p.nombre
+    for p in lec.puertas:
+        if p.tipo == "BUF":
+            continue
+        for k, f in enumerate(p.entradas):
+            d.connect(ref[origen(f)], p.nombre, k)
     for t, o in lec.salidas:
         oid = d.add_output()
         d.rename(oid, t)
-        d.connect(ref[o], t, 0)
+        d.connect(ref[origen(o)], t, 0)
     _colocar(d)
     return d
 

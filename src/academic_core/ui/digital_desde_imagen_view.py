@@ -692,6 +692,7 @@ class DigitalDesdeImagenView(QWidget):
             spec = _funcion(texto)
             enun = spec.expr if spec.expr is not None else spec.table()
             if isinstance(leido, LI.LecturaEsquema):
+                LI.exigir_combinacional(leido)
                 lado = dict(leido.expresiones)[self._salida(leido)]
             else:
                 lado = leido.expr if isinstance(leido, LI.ExpresionConfirmada) else leido

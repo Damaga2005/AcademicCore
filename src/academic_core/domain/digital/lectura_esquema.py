@@ -22,8 +22,12 @@ y verticales, puntos de unión y anillos (burbujas). Aquí se **interpreta**:
    extremo libre de un cable es un terminal; con una raya encima (``Ā``) la entrada llega
    negada y se lee como ``NOT(A)``; un mismo nombre de entrada puede repetirse.
 3. **Comprobaciones** (falla cerrado: sin expresión y con el motivo): cada red con un solo
-   origen, cada puerta con el número de entradas que admite, sin realimentación (solo
-   combinacional), y ningún marco sin entender.
+   origen, cada puerta con el número de entradas que admite y ningún marco sin entender.
+4. **Memoria** (2026-12-12): biestables D, T, JK, SR y latch D en caja, y lazos de puertas
+   cortados en un solo punto (latches; el SR de dos NOR o dos NAND cruzadas se nombra). Cada
+   uno es una variable de estado con su ecuación ``Q⁺`` (:class:`EstadoLeido`); un lazo que
+   oscila o que no se corta en un punto falla cerrado. Multiplexores 2:1, 4:1 y 8:1 con «MUX»
+   se expanden a puertas.
 
 Lo leído es siempre un **borrador** que la persona revisa (§13.5): se da como texto
 editable (``G1 = NAND(A, B)`` …) y lo que se confirma es ese texto (:func:`leer_lista`).
@@ -34,6 +38,7 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import product
 
 from academic_core.domain.digital.boolean import BoolExpr
 from academic_core.domain.digital.boolean.expr import (
@@ -43,7 +48,10 @@ from academic_core.domain.digital.boolean.expr import (
     Var,
     Xnor,
     and_,
+    evaluate,
     or_,
+    to_text,
+    variables,
     xor_,
 )
 from academic_core.domain.digital.mensajes import m as _m
@@ -55,7 +63,8 @@ TEXTOS = {
     "dd.esquema.sin_marcos": "no se ha encontrado ninguna puerta (ni en rectángulo ni de forma distintiva) ni terminal",
     "dd.esquema.cuerpo_sin_entender": "no se entiende la forma de ({x}, {y}): no es una puerta AND, OR, XOR ni NOT",
     "dd.esquema.pin_sin_nombre": "el pin de ({x}, {y}) no tiene un único nombre encima",
-    "dd.esquema.mux_pines": "el multiplexor de ({x}, {y}) tiene {n} entradas de datos con cable; se esperaban 2 y la selección",
+    "dd.esquema.mux_pines": "el multiplexor de ({x}, {y}) tiene {n} entradas de datos con cable; se esperaban 2, 4 u 8 y una selección por bit",
+    "dd.esquema.mux_leido_n": "{g} es un multiplexor {n}:1 leído como puertas: las entradas de datos, de arriba abajo (de 0 a {u}), son {d}; las selecciones, de izquierda a derecha y de más a menos peso, son {s}; comprueba el orden en el dibujo",
     "dd.esquema.mux_leido": "{g} es un multiplexor 2:1 leído como puertas: la entrada 0 (arriba) es {d0}, la 1 (abajo) es {d1} y la selección es {s}; comprueba el orden en el dibujo",
     "dd.esquema.bloque_msi": "hay un bloque «{t}» en ({x}, {y}): el lector de esquemas solo entiende puertas, no bloques MSI",
     "dd.esquema.rotulo_sin_entender": "no se entiende el nombre «{t}» de ({x}, {y})",
@@ -69,7 +78,19 @@ TEXTOS = {
     "dd.esquema.dos_origenes": "una red tiene {n} salidas que la mueven: {v}",
     "dd.esquema.sin_origen": "la entrada {pin} de {g} no está conectada a nada que la mueva",
     "dd.esquema.entradas_puerta": "{g} ({tipo}) tiene {n} entradas conectadas",
-    "dd.esquema.realimentacion": "hay realimentación (un lazo entre puertas): solo se leen circuitos combinacionales",
+    "dd.esquema.realimentacion": "hay realimentación (un lazo entre puertas) que no se puede leer",
+    "dd.esquema.lazo_sin_corte": "hay un lazo entre puertas ({v}) que no se corta en un solo punto: no se lee como latch",
+    "dd.esquema.lazo_oscila": "el lazo de {g} no tiene ningún estado estable con {asig}: oscila, no es un latch",
+    "dd.esquema.lazo_grande": "el lazo de {g} depende de {n} variables: solo se comprueba con {max} o menos",
+    "dd.esquema.lazo_leido": "{g} cierra un lazo ({v}): su salida es la variable de estado {q}; lectura asíncrona (no se comprueban carreras ni azares)",
+    "dd.esquema.latch_sr_nor": "{a} y {b} son dos NOR cruzadas: un latch SR con S = {s}, R = {r} y Q = {q} (S = R = 1 está prohibido)",
+    "dd.esquema.latch_sr_nand": "{a} y {b} son dos NAND cruzadas: un latch S'R' (activo a 0) con S' = {s}, R' = {r} y Q = {q} (S' = R' = 0 está prohibido)",
+    "dd.esquema.biestable_leido": "{g} es un biestable {t}: sus entradas, de arriba abajo, se leen como {pines}; comprueba el orden en el dibujo",
+    "dd.esquema.biestable_pines": "el biestable {g} ({t}) tiene {n} entradas con cable; se esperaban {m}",
+    "dd.esquema.biestable_salidas": "el biestable {g} tiene {n} salidas con cable; se esperaban Q y, si acaso, Q' debajo",
+    "dd.esquema.sr_prohibido": "{g} es un biestable SR: S = R = 1 está prohibido y la ecuación Q⁺ = S + R'·Q no lo dice",
+    "dd.esquema.ecuaciones_estado": "tiene memoria; ecuaciones de estado siguiente: {e}",
+    "dd.esquema.latch_d_sin_editor": "{g} es un latch D: el editor no tiene latches por nivel; no se abre en el editor",
     "dd.esquema.trazo_cruzado": "hay un trazo en ({x}, {y}) que cruza un cable y no va a ninguna puerta ni terminal: puede ser una puerta pequeña que no se ha reconocido",
     "dd.esquema.burbuja_entrada": "hay una burbuja de negación en una entrada, en ({x}, {y}), a la que no llega ningún cable",
     "dd.esquema.sin_salidas": "no hay ningún terminal de salida conectado",
@@ -91,6 +112,13 @@ registrar(TEXTOS)
 TIPOS = {("&", False): "AND", ("&", True): "NAND", ("≥1", False): "OR", ("≥1", True): "NOR",
          ("=1", False): "XOR", ("=1", True): "XNOR", ("1", False): "BUF", ("1", True): "NOT"}
 UNA_ENTRADA = ("BUF", "NOT")
+#: elementos con memoria: pines de datos en orden y, después, el reloj (biestables por
+#: flanco ascendente, como los del editor, DL-8) o la habilitación G (latch D, por nivel).
+#: Un reloj con burbuja (flanco descendente) se lee como NOT del reloj: el flanco de bajada
+#: de CLK es el de subida de CLK'
+BIESTABLES = {"DFF": ("D",), "TFF": ("T",), "JKFF": ("J", "K"), "SRFF": ("S", "R"), "DLATCH": ("D",)}
+#: variables que se recorren para ver que un lazo tiene estado estable (2^n asignaciones)
+MAX_VARIABLES_LAZO = 12
 #: trazo mínimo (px) con el que se lee: por debajo, las burbujas no se distinguen
 GROSOR_MINIMO = 2
 
@@ -171,6 +199,17 @@ class PuertaLeida:
 
 
 @dataclass(frozen=True)
+class EstadoLeido:
+    """Una variable de estado: la salida Q de un biestable o el punto donde se corta un lazo
+    entre puertas. ``siguiente`` es Q⁺ en función de las entradas y de los estados."""
+    nombre: str
+    clase: str                   # DFF, TFF, JKFF, SRFF, DLATCH, LATCH_SR_NOR, LATCH_SR_NAND, LAZO
+    siguiente: BoolExpr
+    reloj: BoolExpr | None = None      # biestable por flanco: la señal cuyo flanco de subida cuenta
+    elemento: str = ""                 # la puerta o el biestable de la lista
+
+
+@dataclass(frozen=True)
 class LecturaEsquema:
     puertas: tuple[PuertaLeida, ...] = ()
     entradas: tuple[str, ...] = ()
@@ -179,6 +218,12 @@ class LecturaEsquema:
     error: str | None = None
     avisos: tuple[str, ...] = ()
     dudosas: tuple[str, ...] = ()
+    #: con memoria (biestables o lazos): las expresiones de salida dependen de estos estados
+    estados: tuple[EstadoLeido, ...] = ()
+
+    @property
+    def secuencial(self) -> bool:
+        return bool(self.estados)
 
     @property
     def revisar(self) -> bool:
@@ -270,6 +315,48 @@ def simbolo_por_perfil(f: FormaE, arco: bool = False) -> str | None:
     if 50 <= f.fondo <= 400 and min(p[2:6]) >= 750 and p[-1] <= 450 and _decrece(p, 3) \
             and p[-2] <= p[-4] - 100:
         return "=1" if arco else "≥1"     # fondo cóncavo y punta
+    return None
+
+
+#: lo que puede decir dentro de la caja de un biestable: el nombre del editor (DL-8) o los
+#: nombres de los pines (también los IEC 60617: «1D», «C1»)
+_BIESTABLE_EDITOR = {"DFF": "DFF", "TFF": "TFF", "JKFF": "JKFF", "SRFF": "SRFF"}
+_PIN_DATO = {"D": "D", "1D": "D", "T": "T", "1T": "T", "J": "J", "1J": "J", "K": "K", "1K": "K",
+             "S": "S", "1S": "S", "R": "R", "1R": "R"}
+_PIN_RELOJ = frozenset({"CLK", "CK", "CP", "C", "C1", ">", "CLOCK"})
+_PIN_HABILITA = frozenset({"G", "EN", "E"})
+_PIN_Q = frozenset({"Q", "Q'", "QN", "/Q", "~Q", "NQ", "Q̄"})
+
+
+def biestable_por_texto(texto: str) -> tuple[str, tuple[str, ...]] | None:
+    """(tipo, nombres de las entradas de arriba abajo) si el texto de una caja es el de un
+    biestable; ``None`` si no lo es o si alguna palabra no se entiende. Con los nombres de
+    los pines hace falta una salida Q y, para D y SR, el reloj o la habilitación (si no, un
+    latch y un biestable por flanco no se distinguen). El orden de las entradas es el de los
+    libros (J, reloj, K) y el del editor de esta app con su nombre (J, K, reloj)."""
+    t = texto.upper().replace("|", " ").strip()
+    if t in _BIESTABLE_EDITOR:
+        tipo = _BIESTABLE_EDITOR[t]
+        return tipo, (*BIESTABLES[tipo], "CLK")
+    palabras = t.split()
+    if not palabras or not all(w in _PIN_DATO or w in _PIN_RELOJ or w in _PIN_HABILITA or w in _PIN_Q
+                               for w in palabras):
+        return None
+    datos = {_PIN_DATO[w] for w in palabras if w in _PIN_DATO}
+    reloj = any(w in _PIN_RELOJ for w in palabras)
+    habilita = any(w in _PIN_HABILITA for w in palabras)
+    if not any(w in _PIN_Q for w in palabras) or reloj and habilita:
+        return None
+    if datos == {"J", "K"} and not habilita:
+        return "JKFF", ("J", "CLK", "K")
+    if datos == {"T"} and not habilita:
+        return "TFF", ("T", "CLK")
+    if datos == {"S", "R"} and reloj:
+        return "SRFF", ("S", "CLK", "R")
+    if datos == {"D"} and reloj:
+        return "DFF", ("D", "CLK")
+    if datos == {"D"} and habilita:
+        return "DLATCH", ("D", "G")
     return None
 
 
@@ -456,13 +543,15 @@ class _Elem:
     tipo: str                    # "marco", "cuerpo" o "rotulo"
     negado: bool = False         # rótulo con raya encima
     dudoso: bool = False
+    pines: tuple[str, ...] = ()  # biestable: los nombres de sus entradas, de arriba abajo
 
 
 def _mux_dibujado(ro: RotuloE, segmentos: Sequence[SegmentoE], g: int):
-    """``(caja, contorno, selección, selección_por_arriba)`` de un multiplexor 2:1 dibujado
-    como trapecio alrededor del rótulo «MUX»: lado izquierdo vertical más largo que el
-    derecho, dos cables que llegan al izquierdo, uno que sale del derecho y uno vertical que
-    llega al borde de arriba o de abajo. None si algo de eso no está o es ambiguo."""
+    """``(caja, contorno, selecciones, selección_por_arriba)`` de un multiplexor 2:1, 4:1 u
+    8:1 dibujado como trapecio alrededor del rótulo «MUX»: lado izquierdo vertical más largo
+    que el derecho, 2ⁿ cables que llegan al izquierdo, uno que sale del derecho y n
+    verticales que llegan al borde de arriba o (todos) al de abajo, de izquierda a derecha.
+    None si algo de eso no está o es ambiguo."""
     t = 3 * g
     h = max(1, ro.y1 - ro.y0)
     cy = (ro.y0 + ro.y1) // 2
@@ -483,13 +572,15 @@ def _mux_dibujado(ro: RotuloE, segmentos: Sequence[SegmentoE], g: int):
              and cy <= sg.y0 <= y1 + t and sg.y1 > y1]
     arriba = [sg for sg in segmentos if not _horizontal(sg) and x0 + g < sg.x0 < x1 - g
               and y0 - t <= sg.y1 <= cy and sg.y0 < y0]
-    if len(datos) != 2 or len(salida) != 1 or len(abajo) + len(arriba) != 1:
+    # 2, 4 u 8 entradas de datos y tantas selecciones como bits, todas por el mismo lado
+    bits = {2: 1, 4: 2, 8: 3}.get(len(datos))
+    if bits is None or len(salida) != 1 or (abajo and arriba) or len(abajo) + len(arriba) != bits:
         return None
-    sel = (abajo + arriba)[0]
+    sels = sorted(abajo + arriba, key=lambda sg: sg.x0)
     # los bordes inclinados salen a veces como trazos sueltos que asoman un poco
     dentro = [sg for sg in segmentos if x0 - g <= sg.x0 and sg.x1 <= x1 + g and y0 - g <= sg.y0
-              and sg.y1 <= y1 + g and sg is not li and sg is not ld and sg is not sel]
-    return (x0, y0, x1, y1), [li, ld, *dentro], sel, bool(arriba)
+              and sg.y1 <= y1 + g and sg is not li and sg is not ld and sg not in sels]
+    return (x0, y0, x1, y1), [li, ld, *dentro], sels, bool(arriba)
 
 
 _BLOQUES_MSI = frozenset({"MUX", "DEMUX", "DMUX", "DEC", "DECODER", "ENC", "ENCODER"})
@@ -523,18 +614,29 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
     # IE1204): se lee por sus dos lados verticales y sus cables y se expande a puertas; con
     # otra forma, otro bloque o algo que no cuadre, falla cerrado con su motivo
     segmentos = list(segmentos)
-    muxes: list[tuple[tuple[int, int, int, int], SegmentoE, bool]] = []
+    muxes: list[tuple[tuple[int, int, int, int], list[SegmentoE], bool]] = []
     for ro in list(rotulos):
         if ro.texto.upper() not in _BLOQUES_MSI:
             continue
         mux = _mux_dibujado(ro, segmentos, g) if ro.texto.upper() == "MUX" else None
         if mux is None:
             return LecturaEsquema(error=_m("dd.esquema.bloque_msi", t=ro.texto, x=ro.x0, y=ro.y0))
-        caja, contorno, sel, arriba = mux
+        caja, contorno, sels, arriba = mux
         segmentos = [sg for sg in segmentos if sg not in contorno]
         rotulos = [o for o in rotulos if not (caja[0] <= (o.x0 + o.x1) // 2 <= caja[2]
                                               and caja[1] <= (o.y0 + o.y1) // 2 <= caja[3])]
-        muxes.append((caja, sel, arriba))
+        muxes.append((caja, sels, arriba))
+    # biestables dibujados con trazos: una caja (el triángulo del reloj puede cortar su lado
+    # izquierdo) con los nombres de sus pines dentro; se quitan la caja, sus nombres y el
+    # triángulo (que tiene la forma de un NOT) antes de buscar puertas
+    cuerpos = list(cuerpos)
+    bies_trazo: list[_Elem] = []
+    for caja, quitar_s, quitar_r, quitar_c, tipo, pines in _biestables_trazados(segmentos, rotulos,
+                                                                                 cuerpos, g):
+        segmentos = [sg for sg in segmentos if sg not in quitar_s]
+        rotulos = [ro for ro in rotulos if ro not in quitar_r]
+        cuerpos = [cu for cu in cuerpos if cu not in quitar_c]
+        bies_trazo.append(_Elem(*caja, "puerta", tipo, "biestable", pines=pines))
     nombre_pin: dict[int, RotuloE] = {}
     for n, mc in enumerate(marcos):
         if not _PIN_LEIDO.fullmatch(mc.texto.strip()):
@@ -586,6 +688,10 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
             if ro.confianza < umbral:
                 dudosas.append(_m("dd.esquema.nombre_dudoso", t=ro.texto, p=ro.confianza))
             continue
+        bi = biestable_por_texto(mc.texto)
+        if bi is not None:
+            elems.append(_Elem(mc.x0, mc.y0, mc.x1, mc.y1, "puerta", bi[0], "biestable", pines=bi[1]))
+            continue
         forma = simbolo_por_forma(mc.simbolos)
         ocr = _simbolo_ocr(mc.texto)
         # una letra con agujeros (A, B, D…) tiene la forma de «&»: si el OCR lee un nombre,
@@ -607,6 +713,10 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
         else:
             return LecturaEsquema(error=_m("dd.esquema.marco_sin_entender", x=mc.x0, y=mc.y0),
                                   dudosas=tuple(dudosas))
+    # el triángulo del reloj dentro de la caja de un biestable no es una puerta
+    cajas_b = [el for el in elems if el.tipo == "biestable"]
+    cuerpos = [cu for cu in cuerpos if not any(b.x0 - g <= cu.x0 and cu.x1 <= b.x1 + g and b.y0 - g <= cu.y0
+                                               and cu.y1 <= b.y1 + g for b in cajas_b)]
     for cu in cuerpos:
         sim = simbolo_por_perfil(cu.forma, cu.arco)
         if sim is None:
@@ -619,6 +729,7 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
         elems.append(_Elem(cu.x0, cu.y0, cu.x1, cu.y1, "puerta", sim, "cuerpo"))
     for caja, _sel, _arriba in muxes:
         elems.append(_Elem(*caja, "puerta", "MUX", "mux"))
+    elems += bies_trazo
     elems.sort(key=lambda e: (e.x0, e.y0))
     # rótulos: solo los que están junto al extremo **libre** (que no toca otro cable) de un
     # cable horizontal; un codo o una «T» cerca de un nombre no es su cable (medido: la
@@ -666,6 +777,7 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
     pin_negado: set[tuple[int, int]] = set()                 # (elemento, y) con burbuja
     usadas_in: set = set()
     salida_de: dict[int, set[int]] = {}
+    salida_y: dict[int, list[tuple[int, int]]] = {}         # biestable → [(y, red)]
     for i, s in enumerate(segmentos):
         horizontal = s.y0 == s.y1
         for lado, (x, y) in enumerate(_extremos(s)):
@@ -694,10 +806,13 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                 elif el.x0 - t <= x <= el.x0 + g:
                     entradas_de.setdefault(k, []).append((y, u.raiz(i)))
                 elif el.x1 - g <= x <= derecha + t and (
-                        el.clase != "puerta" or abs(2 * y - el.y0 - el.y1) <= (el.y1 - el.y0) // 2):
+                        el.clase != "puerta" or el.tipo == "biestable"
+                        or abs(2 * y - el.y0 - el.y1) <= (el.y1 - el.y0) // 2):
                     # la salida de una puerta sale a media altura (medido: un cable que pasa
-                    # por debajo de una NOR, en UW CSE 369, se tomaba por su salida)
+                    # por debajo de una NOR, en UW CSE 369, se tomaba por su salida); la de un
+                    # biestable, Q arriba y Q' abajo
                     salida_de.setdefault(k, set()).add(u.raiz(i))
+                    salida_y.setdefault(k, []).append((y, u.raiz(i)))
     # un punto de unión pegado a la entrada de una puerta, en un cable vertical, sin ningún
     # tramo horizontal: el ramal hacia la puerta es más corto que un trazo y no se ha visto
     # (medido: el fondo cóncavo de una OR ANSI a escala 2,5). Es un pin de esa puerta.
@@ -714,11 +829,14 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                     and el.x0 - t <= px + pr
                     and not any(_cerca(y, py, 2 * g) for y, _r in entradas_de.get(k, ()))):
                 entradas_de.setdefault(k, []).append((py, u.raiz(vert)))
-    for caja, sel, arriba in muxes:
+    selecciones: dict[int, list[int]] = {}       # multiplexor → redes de selección (izq. a der.)
+    for caja, sels, arriba in muxes:
         k = next(k for k, el in enumerate(elems) if el.tipo == "mux" and (el.x0, el.y0, el.x1, el.y1) == caja)
-        i = next(i for i, sg in enumerate(segmentos) if sg is sel)
-        # la selección, aparte de las entradas de datos: (y fuera de la caja, red)
-        entradas_de.setdefault(k, []).append((caja[1] - 1 if arriba else caja[3] + 1, u.raiz(i)))
+        for sel in sels:
+            i = next(i for i, sg in enumerate(segmentos) if sg is sel)
+            selecciones.setdefault(k, []).append(u.raiz(i))
+            # la selección, aparte de las entradas de datos: (y fuera de la caja, red)
+            entradas_de.setdefault(k, []).append((caja[1] - 1 if arriba else caja[3] + 1, u.raiz(i)))
     for k, bs in burbujas_in.items():
         for b in bs:
             if (k, b) not in usadas_in:      # una burbuja de entrada sin cable: no se adivina
@@ -812,38 +930,84 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
             return LecturaEsquema(error=_m("dd.esquema.dos_origenes", n=len(ks),
                                            v=", ".join(nombres[k] for k in ks)))
 
+    # la salida Q' de un biestable (la de abajo, si tiene dos) es NOT(Q)
+    fuente_fija: dict[int, str] = {}
+    puertas: list[PuertaLeida] = [PuertaLeida(gn, "NOT", (v,)) for v, gn in negadas.items()]
+    for k, el in enumerate(elems):
+        if el.tipo != "biestable":
+            continue
+        sal = _por_pin(salida_y.get(k, []), t)
+        if len(sal) > 2:
+            return LecturaEsquema(error=_m("dd.esquema.biestable_salidas", g=nombres[k], n=len(sal)))
+        if len(sal) == 2:
+            n_puerta += 1
+            fuente_fija[sal[1][1]] = f"G{n_puerta}"
+            puertas.append(PuertaLeida(f"G{n_puerta}", "NOT", (nombres[k],), (el.x0, el.y0, el.x1, el.y1)))
+
     def fuente(red: int) -> str | None:
+        if red in fuente_fija:
+            return fuente_fija[red]
         ks = origen.get(red)
         return nombres[ks[0]] if ks else None
 
-    puertas: list[PuertaLeida] = [PuertaLeida(gn, "NOT", (v,)) for v, gn in negadas.items()]
     inversas: dict[str, str] = {}             # fuente → NOT de una burbuja de entrada
     for k, el in enumerate(elems):
         if el.clase != "puerta":
             continue
         if el.tipo == "mux":
-            # entradas: 0 arriba, 1 abajo (como Logisim); selección por arriba o por abajo
-            pines = sorted(entradas_de.get(k, []))
-            if el.y0 > pines[0][0]:
-                pines = pines[1:] + pines[:1]          # la selección, al final
-            redes = [red for _y, red in pines]
-            if negada[k] or len(redes) != 3:
-                return LecturaEsquema(error=_m("dd.esquema.mux_pines", x=el.x0, y=el.y0, n=len(redes) - 1))
-            fs = [fuente(red) for red in redes]
+            # entradas de datos: 0 arriba (como Logisim); selecciones de izquierda a derecha,
+            # de más a menos peso
+            redes = [red for _y, red in _por_pin([(y, r) for y, r in entradas_de.get(k, [])
+                                                  if el.y0 <= y <= el.y1], t)]
+            sels_r = selecciones.get(k, [])
+            if negada[k] or len(redes) != 2 ** len(sels_r):
+                return LecturaEsquema(error=_m("dd.esquema.mux_pines", x=el.x0, y=el.y0, n=len(redes)))
+            fs = [fuente(red) for red in [*redes, *sels_r]]
             if any(f is None for f in fs):
                 p = fs.index(None) + 1
                 return LecturaEsquema(error=_m("dd.esquema.sin_origen", pin=p, g=nombres[k]))
-            d0, d1, sel = fs
-            nuevos = []
-            for _j in range(3):
-                n_puerta += 1
-                nuevos.append(f"G{n_puerta}")
-            no_s, y0_, y1_ = nuevos
+            ds, ss = fs[:len(redes)], fs[len(redes):]
             caja = (el.x0, el.y0, el.x1, el.y1)
-            puertas += [PuertaLeida(no_s, "NOT", (sel,), caja), PuertaLeida(y0_, "AND", (d0, no_s), caja),
-                        PuertaLeida(y1_, "AND", (d1, sel), caja),
-                        PuertaLeida(nombres[k], "OR", (y0_, y1_), caja, dudosa=True)]
-            avisos.append(_m("dd.esquema.mux_leido", g=nombres[k], d0=d0, d1=d1, s=sel))
+            negs = []
+            for s_ in ss:
+                n_puerta += 1
+                negs.append(f"G{n_puerta}")
+                puertas.append(PuertaLeida(negs[-1], "NOT", (s_,), caja))
+            ands = []
+            for v, d_ in enumerate(ds):
+                lits = [ss[b] if (v >> (len(ss) - 1 - b)) & 1 else negs[b] for b in range(len(ss))]
+                n_puerta += 1
+                ands.append(f"G{n_puerta}")
+                puertas.append(PuertaLeida(ands[-1], "AND", (d_, *lits), caja))
+            puertas.append(PuertaLeida(nombres[k], "OR", tuple(ands), caja, dudosa=True))
+            if len(ss) == 1:
+                avisos.append(_m("dd.esquema.mux_leido", g=nombres[k], d0=ds[0], d1=ds[1], s=ss[0]))
+            else:
+                avisos.append(_m("dd.esquema.mux_leido_n", g=nombres[k], n=len(ds), u=len(ds) - 1,
+                                 d=", ".join(ds), s=", ".join(ss)))
+            continue
+        if el.tipo == "biestable":
+            pines_b = _por_pin(entradas_de.get(k, []), t)
+            if len(pines_b) != len(el.pines):
+                return LecturaEsquema(error=_m("dd.esquema.biestable_pines", g=nombres[k], t=el.valor,
+                                               n=len(pines_b), m=len(el.pines)))
+            leidas: dict[str, str] = {}
+            for nombre_pin_b, (y, red) in zip(el.pines, pines_b):
+                f = fuente(red)
+                if f is None:
+                    return LecturaEsquema(error=_m("dd.esquema.sin_origen", pin=nombre_pin_b, g=nombres[k]))
+                if (k, y) in pin_negado:       # burbuja: el reloj por flanco de bajada, o un pin negado
+                    if f not in inversas:
+                        n_puerta += 1
+                        inversas[f] = f"G{n_puerta}"
+                        puertas.append(PuertaLeida(inversas[f], "NOT", (f,)))
+                    f = inversas[f]
+                leidas[nombre_pin_b] = f
+            orden = (*BIESTABLES[el.valor], *(x for x in el.pines if x not in BIESTABLES[el.valor]))
+            puertas.append(PuertaLeida(nombres[k], el.valor, tuple(leidas[x] for x in orden),
+                                       (el.x0, el.y0, el.x1, el.y1), dudosa=True))
+            avisos.append(_m("dd.esquema.biestable_leido", g=nombres[k], t=el.valor,
+                             pines=", ".join(f"{x} = {leidas[x]}" for x in el.pines)))
             continue
         tipo = TIPOS[(el.valor, negada[k])]
         pines = sorted(entradas_de.get(k, []))
@@ -869,13 +1033,30 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
         puertas.append(PuertaLeida(nombres[k], tipo, tuple(fuentes), (el.x0, el.y0, el.x1, el.y1),
                                    dudosa=el.dudoso))
     salidas = []
+    # el nombre escrito junto a la salida Q de un biestable (encima del cable, pegado a la
+    # caja: «Q1»), si no lleva a un terminal: es el nombre de su variable de estado
+    rot_usados = {(el.x0, el.y0) for el in elems if el.tipo == "rotulo"}
+    for k, el in enumerate(elems):
+        if el.tipo != "biestable" or any(nombres[k] == fuente(entradas_de[j][0][1])
+                                         for _n, j in salidas_term):
+            continue
+        sal = _por_pin(salida_y.get(k, []), t)
+        if not sal:
+            continue
+        yq = sal[0][0]
+        cerca = [ro for ro in rotulos if (ro.x0, ro.y0) not in rot_usados and _NOMBRE.match(ro.texto)
+                 and ro.texto.upper() not in _PIN_Q and yq - 3 * max(1, ro.y1 - ro.y0) <= ro.y1 <= yq + g
+                 and el.x1 - g <= ro.x0 <= el.x1 + 3 * max(1, ro.y1 - ro.y0)]
+        if len(cerca) == 1 and cerca[0].texto not in vistos and cerca[0].texto not in nombres:
+            salidas.append((cerca[0].texto, nombres[k]))
+            vistos.add(cerca[0].texto)
     for nombre, k in salidas_term:
         red = entradas_de[k][0][1]
         f = fuente(red)
         if f is None:
             return LecturaEsquema(error=_m("dd.esquema.sin_origen", pin=1, g=nombre))
         salidas.append((nombre, f))
-    if not salidas:
+    if not salidas and not any(el.tipo == "biestable" for el in elems):
         # sin terminal de salida (medido: los diagramas de LSU EE 2720 no la nombran): la única
         # puerta cuya salida no entra en otra, con un cable que sigue a la derecha sin llegar a
         # nada, es la salida; se le da un nombre libre y se avisa. Con dos o más, falla cerrado
@@ -901,6 +1082,66 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                             tuple(dudosas))
 
 
+def _biestables_trazados(segmentos: Sequence[SegmentoE], rotulos: Sequence[RotuloE],
+                         cuerpos: Sequence[CuerpoE], g: int):
+    """Cajas de biestable hechas de trazos: dos horizontales (arriba y abajo) con los mismos
+    extremos, sus dos lados verticales (al menos media altura cada uno) y, dentro, nombres de
+    pines que :func:`biestable_por_texto` entiende; un cuerpo pegado al lado izquierdo es el
+    triángulo del reloj. El orden de las entradas sale de la altura de cada nombre (y del
+    triángulo), no de una convención. Devuelve (caja, trazos, rótulos y cuerpos que quitar,
+    tipo, pines de arriba abajo)."""
+    t = 3 * g
+    hs = [sg for sg in segmentos if _horizontal(sg)]
+    usados: set[int] = set()
+    salen = []
+    for arriba in hs:
+        for abajo in hs:
+            x0, x1, y0, y1 = arriba.x0, arriba.x1, arriba.y0, abajo.y0
+            if (id(arriba) in usados or y1 - y0 < 4 * t or x1 - x0 < 4 * t
+                    or abs(abajo.x0 - x0) > t or abs(abajo.x1 - x1) > t):
+                continue
+            lados = [sg for sg in segmentos if not _horizontal(sg) and y0 - t <= sg.y0
+                     and sg.y1 <= y1 + t and (abs(sg.x0 - x0) <= t or abs(sg.x0 - x1) <= t)]
+            if any(2 * sum(sg.y1 - sg.y0 for sg in lados if abs(sg.x0 - x) <= t) < y1 - y0
+                   for x in (x0, x1)):
+                continue
+            dentro = sorted((ro for ro in rotulos if x0 < (ro.x0 + ro.x1) // 2 < x1
+                             and y0 < (ro.y0 + ro.y1) // 2 < y1), key=lambda ro: (ro.y0, ro.x0))
+            relojes = [cu for cu in cuerpos if abs(cu.x0 - x0) <= t and y0 <= cu.y0 and cu.y1 <= y1]
+            if len(relojes) > 1:
+                continue
+            bi = biestable_por_texto(" ".join([*(ro.texto for ro in dentro), *(">" for _c in relojes)]))
+            if bi is None or bi[0] not in ("DFF", "TFF", "JKFF", "SRFF", "DLATCH"):
+                continue
+            # pines de entrada por su altura: los nombres de la mitad izquierda y el triángulo
+            alturas = []
+            for ro in dentro:
+                w = ro.texto.upper()
+                if (ro.x0 + ro.x1) // 2 > (x0 + x1) // 2 or w in _PIN_Q:
+                    continue
+                nombre = _PIN_DATO.get(w) or ("CLK" if w in _PIN_RELOJ else "G" if w in _PIN_HABILITA else None)
+                if nombre is not None:
+                    alturas.append(((ro.y0 + ro.y1) // 2, nombre))
+            alturas += [((cu.y0 + cu.y1) // 2, "CLK") for cu in relojes]
+            pines = tuple(n for _y, n in sorted(alturas))
+            if sorted(pines) != sorted(bi[1]):
+                continue
+            usados |= {id(arriba), id(abajo)}
+            salen.append(((x0, y0, x1, y1), [arriba, abajo, *lados], dentro, relojes, bi[0], pines))
+    return salen
+
+
+def _por_pin(pines: Sequence[tuple[int, int]], t: int) -> list[tuple[int, int]]:
+    """Los extremos de cable de un lado de una caja, uno por pin (de arriba abajo): dos
+    extremos de la misma red a menos de ``t`` en vertical son el mismo pin."""
+    salen: list[tuple[int, int]] = []
+    for y, red in sorted(pines):
+        if salen and salen[-1][1] == red and y - salen[-1][0] <= t:
+            continue
+        salen.append((y, red))
+    return salen
+
+
 def _variables(entradas: Sequence[str]) -> tuple[dict[str, str], list[str]]:
     """Nombre de variable de cada entrada: el suyo si vale como variable (``A``, ``x1``);
     si no (``in1``), la primera letra libre, con aviso."""
@@ -922,40 +1163,206 @@ def _variables(entradas: Sequence[str]) -> tuple[dict[str, str], list[str]]:
     return mapa, avisos
 
 
-def _con_expresiones(puertas, entradas, salidas, avisos, dudosas) -> LecturaEsquema:
-    por_nombre = {p.nombre: p for p in puertas}
-    hechas: dict[str, BoolExpr] = {}
-    var, renombres = _variables(entradas)
-    avisos = tuple(avisos) + tuple(renombres)
+def _aplica(tipo: str, hijos: list[BoolExpr]) -> BoolExpr:
+    return {"AND": lambda: and_(*hijos), "OR": lambda: or_(*hijos), "XOR": lambda: xor_(*hijos),
+            "NAND": lambda: Nand(*hijos), "NOR": lambda: Nor(*hijos), "XNOR": lambda: Xnor(*hijos),
+            "NOT": lambda: Not(hijos[0]), "BUF": lambda: hijos[0]}[tipo]()
 
-    def expr(n: str, pila: tuple[str, ...]) -> BoolExpr | None:
+
+def _caracteristica(tipo: str, datos: list[BoolExpr], ck: BoolExpr, q: BoolExpr) -> BoolExpr:
+    """Q⁺ de un biestable (las de ``seq.biestables``, §8.1) o de un latch D por nivel."""
+    if tipo == "DFF":
+        return datos[0]
+    if tipo == "TFF":
+        return xor_(datos[0], q)
+    if tipo == "JKFF":
+        return or_(and_(datos[0], Not(q)), and_(Not(datos[1]), q))
+    if tipo == "SRFF":
+        return or_(datos[0], and_(Not(datos[1]), q))
+    return or_(and_(ck, datos[0]), and_(Not(ck), q))          # DLATCH
+
+
+def _fuertes(grafo: dict[str, list[str]]) -> list[list[str]]:
+    """Componentes fuertemente conexas con lazo (de dos o más nodos, o un nodo que se
+    alimenta a sí mismo), en el orden de ``grafo`` (Tarjan iterativo)."""
+    indice: dict[str, int] = {}
+    bajo: dict[str, int] = {}
+    pila: list[str] = []
+    en_pila: set[str] = set()
+    salen: list[list[str]] = []
+    n = 0
+    for raiz in grafo:
+        if raiz in indice:
+            continue
+        trabajo = [(raiz, 0)]
+        while trabajo:
+            v, k = trabajo.pop()
+            if k == 0:
+                indice[v] = bajo[v] = n
+                n += 1
+                pila.append(v)
+                en_pila.add(v)
+            hijos = grafo[v]
+            if k < len(hijos):
+                trabajo.append((v, k + 1))
+                w = hijos[k]
+                if w not in indice:
+                    trabajo.append((w, 0))
+                elif w in en_pila:
+                    bajo[v] = min(bajo[v], indice[w])
+                continue
+            for w in hijos:
+                if w in en_pila:
+                    bajo[v] = min(bajo[v], bajo[w])
+            if bajo[v] == indice[v]:
+                comp = []
+                while True:
+                    w = pila.pop()
+                    en_pila.discard(w)
+                    comp.append(w)
+                    if w == v:
+                        break
+                if len(comp) > 1 or v in grafo[v]:
+                    salen.append(sorted(comp, key=list(grafo).index))
+    return salen
+
+
+def _aciclico(nodos: set[str], grafo: dict[str, list[str]]) -> bool:
+    grado = {v: sum(1 for w in grafo[v] if w in nodos) for v in nodos}
+    listos = [v for v, g in grado.items() if g == 0]
+    vistos = 0
+    usa = {v: [w for w in nodos if v in grafo[w]] for v in nodos}
+    while listos:
+        v = listos.pop()
+        vistos += 1
+        for w in usa[v]:
+            grado[w] -= grafo[w].count(v)
+            if grado[w] == 0:
+                listos.append(w)
+    return vistos == len(nodos)
+
+
+def _con_expresiones(puertas, entradas, salidas, avisos, dudosas) -> LecturaEsquema:
+    """Expresión de cada salida. Con memoria, primero se cortan los lazos: cada biestable es
+    una variable de estado, y cada lazo entre puertas se corta en **un solo punto** (si no se
+    puede, falla cerrado); el corte es un latch si el lazo tiene un estado estable para cada
+    combinación de las demás variables (si no, oscila y falla cerrado)."""
+    por_nombre = {p.nombre: p for p in puertas}
+    var, renombres = _variables(entradas)
+    avisos = list(avisos) + list(renombres)
+
+    def falla(clave: str, **kw) -> LecturaEsquema:
+        return LecturaEsquema(puertas, entradas, salidas, error=_m(clave, **kw),
+                              avisos=tuple(avisos), dudosas=dudosas)
+
+    cortes: dict[str, str] = {}               # elemento → nombre de su variable de estado
+
+    def nombre_estado(n: str) -> str:
+        ts = [t for t, o in salidas if o == n]
+        return ts[0] if ts else n
+    for p in puertas:
+        if p.tipo in BIESTABLES:
+            cortes[p.nombre] = nombre_estado(p.nombre)
+    grafo = {p.nombre: [f for f in p.entradas if f in por_nombre and f not in cortes]
+             for p in puertas if p.nombre not in cortes}
+    lazos: list[tuple[list[str], str]] = []
+    # el corte, mejor en la salida que se llama Q (y si no, en la primera salida)
+    preferidas = [o for _t, o in sorted(salidas, key=lambda to: to[0].upper() != "Q")]
+    for comp in _fuertes(grafo):
+        orden = sorted(comp, key=lambda v: (preferidas.index(v) if v in preferidas else len(preferidas),
+                                            comp.index(v)))
+        corte = next((v for v in orden if _aciclico(set(comp) - {v}, grafo)), None)
+        if corte is None:
+            return falla("dd.esquema.lazo_sin_corte", v=", ".join(comp))
+        cortes[corte] = nombre_estado(corte)
+        lazos.append((comp, corte))
+    usados = set(var.values())
+    for n, q in cortes.items():
+        if q in usados or q in var:
+            return falla("dd.esquema.nombre_repetido", t=q)
+        usados.add(q)
+    hechas: dict[str, BoolExpr] = {}
+
+    def expr(n: str, pila: tuple[str, ...] = ()) -> BoolExpr | None:
+        if n in cortes and pila:
+            return Var(cortes[n])
         if n in hechas:
             return hechas[n]
         if n in pila:
-            return None
+            return None                       # no pasa: los lazos se han cortado
         p = por_nombre.get(n)
         if p is None:
             return Var(var.get(n, n))
+        if p.tipo in BIESTABLES:
+            return Var(cortes[n])
         hijos = []
         for f in p.entradas:
             e = expr(f, (*pila, n))
             if e is None:
                 return None
             hijos.append(e)
-        e = {"AND": lambda: and_(*hijos), "OR": lambda: or_(*hijos), "XOR": lambda: xor_(*hijos),
-             "NAND": lambda: Nand(*hijos), "NOR": lambda: Nor(*hijos), "XNOR": lambda: Xnor(*hijos),
-             "NOT": lambda: Not(hijos[0]), "BUF": lambda: hijos[0]}[p.tipo]()
-        hechas[n] = e
+        e = _aplica(p.tipo, hijos)
+        if n not in cortes:
+            hechas[n] = e
         return e
 
+    estados: list[EstadoLeido] = []
+    for n, q in cortes.items():
+        p = por_nombre[n]
+        if p.tipo in BIESTABLES:
+            pines = [expr(f, (n,)) for f in p.entradas]
+            if any(e is None for e in pines):
+                return falla("dd.esquema.realimentacion")
+            yq = Var(q)
+            datos, ck = pines[:-1], pines[-1]
+            sig = _caracteristica(p.tipo, datos, ck, yq)
+            estados.append(EstadoLeido(q, p.tipo, sig, None if p.tipo == "DLATCH" else ck, n))
+            if p.tipo == "SRFF":
+                avisos.append(_m("dd.esquema.sr_prohibido", g=n))
+            continue
+        sig = expr(n, ())
+        if sig is None:
+            return falla("dd.esquema.realimentacion")
+        comp = next(c for c, v in lazos if v == n)
+        otras = [v for v in variables(sig) if v != q]
+        if len(otras) > MAX_VARIABLES_LAZO:
+            return falla("dd.esquema.lazo_grande", g=n, n=len(otras), max=MAX_VARIABLES_LAZO)
+        for bits in product((0, 1), repeat=len(otras)):
+            asig = dict(zip(otras, bits))
+            if not any(evaluate(sig, {**asig, q: y}) == y for y in (0, 1)):
+                return falla("dd.esquema.lazo_oscila", g=n,
+                             asig=", ".join(f"{v} = {b}" for v, b in asig.items()) or q)
+        clase = "LAZO"
+        if len(comp) == 2:
+            a, b = (por_nombre[v] for v in comp)
+            if a.tipo == b.tipo and a.tipo in ("NOR", "NAND") and len(a.entradas) == 2 \
+                    and len(b.entradas) == 2 and b.nombre in a.entradas and a.nombre in b.entradas:
+                clase = "LATCH_SR_" + a.tipo
+                pq = por_nombre[n]
+                otra = b if pq is a else a
+                x_q = next(f for f in pq.entradas if f != otra.nombre)
+                x_o = next(f for f in otra.entradas if f != pq.nombre)
+                # NOR: Q = NOR(R, Q'); NAND: Q = NAND(S', Q')
+                s_, r_ = (x_o, x_q) if a.tipo == "NOR" else (x_q, x_o)
+                avisos.append(_m("dd.esquema.latch_sr_nor" if a.tipo == "NOR" else "dd.esquema.latch_sr_nand", a=a.nombre, b=b.nombre,
+                                 s=s_, r=r_, q=q))
+        if clase == "LAZO":
+            avisos.append(_m("dd.esquema.lazo_leido", g=n, v=", ".join(comp), q=q))
+        estados.append(EstadoLeido(q, clase, sig, None, n))
     exprs = []
     for t, o in salidas:
         e = expr(o, ())
         if e is None:
-            return LecturaEsquema(puertas, entradas, salidas, error=_m("dd.esquema.realimentacion"),
-                                  avisos=avisos, dudosas=dudosas)
+            return falla("dd.esquema.realimentacion")
+        if o in cortes:
+            e = Var(cortes[o])
         exprs.append((t, e))
-    return LecturaEsquema(puertas, entradas, salidas, tuple(exprs), None, avisos, dudosas)
+    if estados:
+        avisos.append(_m("dd.esquema.ecuaciones_estado", e="; ".join(
+            f"{x.nombre}⁺ = {to_text(x.siguiente)}" + (f" (↑ {to_text(x.reloj)})" if x.reloj is not None else "")
+            for x in estados)))
+    return LecturaEsquema(puertas, entradas, salidas, tuple(exprs), None, tuple(avisos), dudosas,
+                          tuple(estados))
 
 
 # -- 4. lo que se confirma: la lista escrita --------------------------------------------------
@@ -981,9 +1388,11 @@ def leer_lista(texto: str) -> LecturaEsquema:
         if mp:
             nombre, tipo, args = mp.group(1), mp.group(2).upper(), mp.group(3)
             fs = tuple(a.strip() for a in args.split(",") if a.strip())
-            if tipo not in {*TIPOS.values()} or not all(_NOMBRE.match(f) for f in fs):
+            if tipo not in {*TIPOS.values(), *BIESTABLES} or not all(_NOMBRE.match(f) for f in fs):
                 return LecturaEsquema(error=_m("dd.esquema.linea_mal", n=n, t=ln.strip()))
-            if (tipo in UNA_ENTRADA and len(fs) != 1) or (tipo not in UNA_ENTRADA and len(fs) < 2):
+            if tipo in BIESTABLES and len(fs) != len(BIESTABLES[tipo]) + 1:
+                return LecturaEsquema(error=_m("dd.esquema.entradas_puerta", g=nombre, tipo=tipo, n=len(fs)))
+            if tipo not in BIESTABLES and (tipo in UNA_ENTRADA and len(fs) != 1) or (tipo not in UNA_ENTRADA and tipo not in BIESTABLES and len(fs) < 2):
                 return LecturaEsquema(error=_m("dd.esquema.entradas_puerta", g=nombre, tipo=tipo, n=len(fs)))
             for f in fs:
                 if f not in definidas and f not in entradas:
@@ -1002,7 +1411,7 @@ def leer_lista(texto: str) -> LecturaEsquema:
             salidas.append((ms.group(1), o))
         else:
             return LecturaEsquema(error=_m("dd.esquema.linea_mal", n=n, t=ln.strip()))
-    if not salidas:
+    if not salidas and not any(p.tipo in BIESTABLES for p in puertas):
         return LecturaEsquema(error=_m("dd.esquema.sin_salidas"))
     entradas = [e for e in entradas if e not in definidas]
     for t, _o in salidas:

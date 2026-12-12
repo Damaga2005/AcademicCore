@@ -248,8 +248,16 @@ nombre leído con poca seguridad sale en ámbar; un nombre que no vale como vari
   (§3.14). Las expresiones escritas con `∧ ∨ ¬` se leen por la forma de esos signos y siempre
   salen marcadas; un esquema sin nombre en la salida la llama `Y` y lo avisa. Con 31 casos más
   de otros tres cursos, sin ajustar, salían bien 5, **3 expresiones salieron mal sin marcar**
-  y una imagen hizo fallar la lectura; tras ajustar con ellos salen bien 22 (§3.15). Cuenta con
-  revisar lo leído;
+  y una imagen hizo fallar la lectura; tras ajustar con ellos salen bien 22 (§3.15). Desde el
+  2026-12-12 un esquema también puede tener **latches** (puertas en lazo, por ejemplo dos NOR
+  cruzadas), **biestables** D, T, JK o SR (una caja con `D`, `Q` y el triángulo del reloj, o con
+  el nombre `DFF` como los exporta el editor) y **multiplexores de 4 u 8 entradas** con `MUX`:
+  la lectura da las ecuaciones de estado siguiente (`Q⁺ = …`) y sale siempre marcada. Con
+  memoria, la salida no es una función de las entradas: «Comparar», «Al Álgebra» y
+  «A Karnaugh» te lo dicen con las ecuaciones; «Al editor» sí funciona (salvo el latch D por nivel,
+  que el editor no tiene). Ojo: de 6 esquemas secuenciales resueltos de otros cursos **no se
+  leyó ninguno** (cables cruzados en diagonal, una puerta girada, trazo muy fino; fallan con el
+  motivo) (§3.16). Cuenta con revisar lo leído;
 - esquemas: en 30 esquemas exportados por la aplicación (sin el diseño incrustado), a su
   tamaño normal se leen bien los 30; a otros tamaños, entre un tercio y dos tercios, y los
   demás fallan o salen marcados. Con símbolos ANSI, a los distintos tamaños se leen bien
@@ -364,6 +372,8 @@ mínimo da un resultado verificado pero **sin certificado de mínimo** (§5).
   sigue diciendo «Lógica digital».
 - La coma decimal vale en los campos de un número y en las listas según las reglas de §7.
 - La lectura desde imagen es un borrador: no está certificada. Los esquemas, con símbolos IEC
-  o ANSI dibujados de izquierda a derecha; ni a mano, ni fotos, ni girados.
+  o ANSI dibujados de izquierda a derecha; ni a mano, ni fotos, ni girados, ni con cables en
+  diagonal. Latches y biestables solo se han leído bien en dibujos de prueba, no en ejercicios
+  de otros.
 - El álgebra con muchas variables no garantiza el mínimo (§4). Karnaugh con 10 variables puede
   quedarse sin certificado si no tienes `scipy` (§5).

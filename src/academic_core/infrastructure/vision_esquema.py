@@ -243,6 +243,58 @@ def _texto(limpio, simbolos, cancelacion, limpia=_LIMPIA) -> tuple[str, float]:
     return texto, 0.0
 
 
+_LETRA_PIN = re.compile(r"[A-Za-z0-9]")
+
+
+def _texto_por_piezas(gris, caja: V.Caja, g: int, cancelacion) -> tuple[str, float] | None:
+    """Texto de un marco con letras sueltas en **dos o más filas**, letra a letra (``psm``
+    10), de arriba abajo y de izquierda a derecha, separadas por espacios; una pieza pegada
+    al lado izquierdo, más ancha y más alta que dos trazos y que no llega de arriba abajo, es
+    el triángulo del reloj (``>``). Una raya plana (la de ``Q̄``) no cuenta como letra.
+    ``None`` si hay una sola fila sin triángulo o alguna letra no se lee."""
+    cv2, np = V._cv()
+    rec = gris[caja.y0 + g:caja.y1 - g, caja.x0 + g:caja.x1 - g]
+    if rec.size == 0:
+        return None
+    b = (rec < 128).astype(np.uint8)
+    n, lab, st, _c = cv2.connectedComponentsWithStats(b, connectivity=8)
+    alto, ancho = rec.shape
+    letras, reloj = [], False
+    for k in range(1, n):
+        x, y, w, h, a = (int(v) for v in st[k])
+        if x == 0 and w >= 2 * g and h >= 2 * g and h < alto - 2 * g and y > 0 and y + h < alto:
+            reloj = True
+            continue
+        if x == 0 or y == 0 or x + w >= ancho or y + h >= alto or a < 3 or 3 * h <= w:
+            continue
+        letras.append((y, x, w, h, k))
+    if not letras or (len(letras) < 2 and not reloj):
+        return None
+    filas: list[list[tuple]] = []
+    for le in sorted(letras):
+        if filas and le[0] < max(f[0] + f[3] for f in filas[-1]):
+            filas[-1].append(le)
+        else:
+            filas.append([le])
+    if len(filas) < 2 and not reloj:
+        return None
+    palabras_, confs = [], []
+    for fila in filas:
+        for y, x, w, h, k in sorted(fila, key=lambda le: le[1]):
+            pieza = np.where(lab[y:y + h, x:x + w] == k, 0, 255).astype(np.uint8)
+            pieza = cv2.copyMakeBorder(pieza, 12, 12, 12, 12, cv2.BORDER_CONSTANT, value=255)
+            pieza = cv2.resize(pieza, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
+            ps = V.palabras(pieza, psm=10, cancelacion=cancelacion)
+            t = "".join(_LETRA_PIN.findall("".join(p.texto for p in ps)))
+            if len(t) != 1:
+                return None
+            palabras_.append(t)
+            confs.append(min((p.confianza for p in ps), default=0.0))
+    if reloj:
+        palabras_.append(">")
+    return " ".join(palabras_), min(confs)
+
+
 def _segmentos(b, g: int, largo: int, largo_v: int | None = None) -> list[Segmento]:
     """Tramos horizontales (de ``largo`` o más) y verticales (de ``largo_v``). El grosor de un tramo es la **mediana** de su
     grosor a lo largo (no el de su caja): un punto de unión que lo cruza lo engorda solo en
@@ -797,6 +849,12 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
         if not simbolos:
             continue                      # un hueco entre cables, sin nada dentro
         texto, conf = _texto(limpio, simbolos, cancelacion)
+        # una caja con letras en varias filas o con el triángulo del reloj pegado al lado
+        # izquierdo (un biestable de libro: «D» y «Q» arriba, «Q» abajo): letra a letra, por
+        # filas; si no es nada de eso, se queda como estaba
+        por_piezas = _texto_por_piezas(gris, c, g, cancelacion)
+        if por_piezas is not None:
+            texto, conf = por_piezas
         marcos.append(Marco(V.Caja(c.x0 - g, c.y0 - g, c.x1 + g, c.y1 + g), texto, conf, simbolos))
         # fuera el marco y su interior (los cables llegan hasta el borde)
         sin_marcos[c.y0 - g:c.y1 + g, c.x0 - g:c.x1 + g] = 0

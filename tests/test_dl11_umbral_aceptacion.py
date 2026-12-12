@@ -32,6 +32,7 @@ import test_dl11_validacion_oficial_reservado4 as R4
 import test_dl11_validacion_oficial_reservado5 as R5
 import test_dl11_validacion_oficial_reservado6 as R6
 import test_dl11_validacion_oficial_reservado7 as R7
+import test_dl11_validacion_oficial_reservado8 as R8
 import test_dl11_validacion_oficial_uw as UW
 import test_dl11_validacion_oficial_uw_karnaugh as UWK
 import test_dl11_validacion_oficial_uw_tablas as UWT
@@ -93,6 +94,8 @@ def _tipos() -> dict[str, tuple[int, int]]:
         "mapas de Karnaugh impresos": (bien_mapas, mapas),
         "esquemas de puertas impresos": (bien_impresos, impresos),
         "esquemas a mano fotografiados": (0, len(WELLESLEY_SIN_SOPORTE)),
+        # latches y biestables (reservado 8): un tipo aparte, no se mezcla con los combinacionales
+        "esquemas secuenciales impresos": (sum(v == "coincide" for v in R8.ESTADO.values()), len(R8.CASOS)),
     }
 
 
@@ -111,6 +114,7 @@ def _sin_ajustar() -> tuple[int, int]:
     assert all(c[0] in R5.AJUSTADOS for c in R5.CASOS)   # reservado 5: todo ajustado
     assert all(c[0] in R6.AJUSTADOS for c in R6.CASOS)   # reservado 6: todo ajustado
     assert all(c[0] in R7.AJUSTADOS for c in R7.CASOS)   # reservado 7: todo ajustado
+    assert all(c[0] in R8.AJUSTADOS for c in R8.CASOS)   # reservado 8: todo ajustado
     return bien, len(res) + len(R2.CASOS)
 
 
@@ -128,7 +132,9 @@ def _pct(bien: int, total: int) -> str:
 #: entraron los 18 de UW CSE 369). Los esquemas impresos dejaron de llegar al entrar los 4
 #: del reservado 6 (KTH IE1204); con el multiplexor 2:1 leído quedaban en 23/29 (79,3 %) y con
 #: los 13 del reservado 7 (LSU deberes 3 y KTH 2021-10-27/2022-01-17) en 29/42 (69,0 %)
-NO_LLEGAN = {"esquemas de puertas impresos", "esquemas a mano fotografiados"}
+#: los secuenciales (reservado 8, latches y biestables de UCSD CSE 140 y UCI EECS 31): 0/6
+NO_LLEGAN = {"esquemas de puertas impresos", "esquemas a mano fotografiados",
+             "esquemas secuenciales impresos"}
 
 
 @pytest.mark.parametrize("tipo", [
@@ -179,4 +185,7 @@ def test_matriz_dice_lo_mismo():
     t, b = len(R7.CASOS), R7.PRIMERA_PASADA_COINCIDEN
     assert (f"| reservado 7 (Bristol COMSM1302, LSU EE 2720 deberes, KTH IE1204 2021-2022), "
             f"primera pasada sin ajustar (informativo) | {t} | {b} | {_pct(b, t)} % |") in sec
+    t, b = len(R8.CASOS), R8.PRIMERA_PASADA_COINCIDEN
+    assert (f"| reservado 8 (UCSD CSE 140 y UCI EECS 31, secuenciales), primera pasada sin "
+            f"ajustar (informativo) | {t} | {b} | {_pct(b, t)} % |") in sec
     assert "DL-11: **no aceptado**" in sec

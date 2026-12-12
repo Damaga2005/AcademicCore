@@ -436,7 +436,8 @@ def test_realimentacion():
     d.segmentos += [LE.SegmentoE(xs, ys, 600, ys), LE.SegmentoE(600, 90, 600, ys),
                     LE.SegmentoE(150, 90, 600, 90), LE.SegmentoE(150, 90, 150, yp),
                     LE.SegmentoE(150, yp, xp, yp)]
-    _falla(d.leer(), "dd.esquema.realimentacion")
+    # Y = NOT(A·Y): con A = 1 no hay estado estable (oscila); no es un latch
+    _falla(d.leer(), "dd.esquema.lazo_oscila")
 
 
 def test_terminal_con_cables_a_los_dos_lados():
@@ -553,7 +554,7 @@ def test_lista_correcta():
     ("G1 = AND(A, B)\nG1 = OR(A, B)\nY = G1", "dd.esquema.nombre_repetido"),
     ("G1 = AND(A, B)\nY = G1\nY = A", "dd.esquema.nombre_repetido"),
     ("G1 = AND(A, B)\nA = G1", "dd.esquema.nombre_repetido"),
-    ("G1 = AND(A, G2)\nG2 = OR(G1, B)\nY = G2", "dd.esquema.realimentacion"),
+    ("G1 = AND(A, G2)\nG2 = NOT(G1)\nY = G2", "dd.esquema.lazo_oscila"),
     ("G1 = AND(A, B) + 1\nY = G1", "dd.esquema.linea_mal"),
 ])
 def test_lista_mal_falla_cerrado(texto, clave):
