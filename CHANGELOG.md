@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: B&B de contactos hasta 30 tareas (112ª capa)
+
+- El óptimo exacto con deadlines sube de 20 a 30 tareas con las cotas de capacidad vigentes (estructurado de 26 en 352 nodos con óptimo conocido; aleatorio de 24 falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: intervalos de eclipse en el globo (111ª capa)
 
 - Intervalos de sombra marcados (cruces entrada/salida) y resumidos en pantalla desde las banderas por muestra (helper puro verificado; preset ISS un intervalo 1–7). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
