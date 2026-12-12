@@ -1762,6 +1762,41 @@ def test_globe_tasa_acimut_gs(panel):
                                        w._track_radii, w._track_step_s)
     assert rate is not None
 
+def test_globe_tasa_elevacion_gs(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _station_elevation_rate_deg_s,
+    )
+
+    def el_esp(lat_deg, r=6771000.0, R=6371000.0):
+        c = math.cos(math.radians(lat_deg))
+        rng = math.sqrt(r * r + R * R - 2 * r * R * c)
+        return math.degrees(math.asin((r * c - R) / rng))
+
+    def u_latlon(lat_deg, lon_deg):
+        la, lo = math.radians(lat_deg), math.radians(lon_deg)
+        return (math.cos(la) * math.cos(lo), math.cos(la) * math.sin(lo),
+                math.sin(la))
+
+    s = (1.0, 0.0, 0.0)
+    tr = [u_latlon(30.0, 0.0), u_latlon(60.0, 0.0)]
+    assert _station_elevation_rate_deg_s(
+        s, tr, [6771000.0] * 2, 300.0) == pytest.approx(
+            (el_esp(60.0) - el_esp(30.0)) / 300.0, rel=1e-12)
+    tr2 = [s, u_latlon(0.0, 10.0)]
+    assert _station_elevation_rate_deg_s(
+        s, tr2, [6771000.0] * 2, 300.0) == pytest.approx(
+            (el_esp(10.0) - 90.0) / 300.0, rel=1e-12)
+    assert _station_elevation_rate_deg_s(s, tr, [6771000.0] * 2, None) is None
+    assert _station_elevation_rate_deg_s(
+        s, tr[:1], [6771000.0], 300.0) is None
+    w = _GlobeWidget()
+    rate = _station_elevation_rate_deg_s(w._station_unit, w.track_points,
+                                         w._track_radii, w._track_step_s)
+    assert rate is not None
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
