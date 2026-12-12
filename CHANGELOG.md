@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: tasas garantizadas GPS DTN (98ª capa)
+
+- `dtn_guaranteed_rate_schedule`: GPS fluido con tasas garantizadas como pesos, FIFO por clase y bandera de sobrecompromiso (oráculos manuales exactos). Cierra las clases con garantía de tasa de AE-NET-001 en alcance de cuello único directo. Solver dtn_guaranteed en la UI. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: QoS dinámico preemptivo DTN (97ª capa)
 
 - `dtn_preemptive_schedule`: simulación por eventos con preempción estricta, fragmentos y expiración (oráculos temporales manuales verificados). Cierra el QoS dinámico/preemptivo de AE-NET-001 en alcance de un salto directo; garantía de tasa: no. Solver dtn_preemptive en la UI. Puertas sin cambios (14 + 51).

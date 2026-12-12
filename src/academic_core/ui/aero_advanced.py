@@ -692,6 +692,11 @@ _SOLVERS = (
             "dtn_preemptive_schedule", (
         _p("contacts", "Contactos (id,A,B,t0,t1,rate)", "(('C1','A','B',0,100,1),)", "", "mesh"),
         _p("bundles", "Bundles (id,src,dst,bits,listo,ttl,prio)", "(('LOW','A','B',50,0,None,1),('HIGH','A','B',10,10,None,10))", "", "mesh"))),
+    _Solver("dtn_guaranteed", "DTN: tasas garantizadas GPS", SC,
+            "dtn_guaranteed_rate_schedule", (
+        _p("contacts", "Ventanas (id,t0,t1,rate)", "(('C1',0,100,100),)", "", "mesh"),
+        _p("bundles", "Bundles (id,clase,bits,listo)", "(('G1','gold',100,0),('BE1','best',1000,0))", "", "mesh"),
+        _p("guaranteed_rates", "Tasas garantizadas (clase,bps)", "(('gold',10),('best',90))", "", "mesh"))),
     _Solver("dtn_route", "DTN store-and-forward", SC, "dtn_route_bundles", (
         _p("contacts", "Contactos (id,A,B,t0,t1,rate)", "(('c1','A','B',0,100,1000),('c2','B','C',50,200,1000),('c3','A','C',0,10,1000))", "", "mesh"),
         _p("bundles", "Bundles (id,src,dst,bits,listo,ttl)", "(('B1','A','C',50000,0,1000),('B2','A','C',10000,0,1000))", "", "mesh"),
@@ -1939,7 +1944,7 @@ _GROUPS = (
     ("Misión y sistemas", ("gnc_loop", "eps_profile", "thermal_transient", "thermal_steady",
                      "fem_modal", "rel_series", "fault_cuts", "fault_prob",
                      "radiation_dose", "solar_wind", "hinge", "mission_rollup_ui",
-                     "mission_report_ui", "mission_full_report", "fine_rollup", "gnc_ekf", "attitude_decimal", "attitude_pd_decimal", "attitude_mekf_decimal", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "contact_opt", "contact_deadline_opt", "dtn_route", "dtn_priority", "dtn_preemptive", "optical_pat", "pat_fine", "pat_dynamics", "pat_fading", "gnss_ins", "gnss_ins_3d", "ci_budget", "acm_profile_select", "mission_ops", "cosim_ops", "mission_mc", "monte_carlo_sensitivity")),
+                     "mission_report_ui", "mission_full_report", "fine_rollup", "gnc_ekf", "attitude_decimal", "attitude_pd_decimal", "attitude_mekf_decimal", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "contact_opt", "contact_deadline_opt", "dtn_route", "dtn_priority", "dtn_preemptive", "dtn_guaranteed", "optical_pat", "pat_fine", "pat_dynamics", "pat_fading", "gnss_ins", "gnss_ins_3d", "ci_budget", "acm_profile_select", "mission_ops", "cosim_ops", "mission_mc", "monte_carlo_sensitivity")),
     ("FEM (mallas)", ("frame3d", "truss3d", "tet4", "tet10", "hex20", "axisym", "buckling")),
 )
 

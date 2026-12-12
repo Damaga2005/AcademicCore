@@ -3325,6 +3325,162 @@ def dtn_preemptive_schedule(*, contacts: tuple, bundles: tuple) -> DtnPreemptive
     return DtnPreemptiveResult(tuple(segments), tuple(deliveries),
                                tuple(undelivered), busy)
 
+@dataclass(frozen=True)
+class GuaranteedClassService:
+    class_name: str
+    served_bits: Decimal
+    busy_s: Decimal
+    achieved_rate_bps: Decimal
+    guaranteed_rate_bps: Decimal
+
+
+@dataclass(frozen=True)
+class GuaranteedRateResult:
+    completions: tuple
+    class_stats: tuple
+    makespan_s: Decimal
+    overcommitted: bool
+
+
+def dtn_guaranteed_rate_schedule(*, contacts: tuple, bundles: tuple,
+                                 guaranteed_rates: tuple
+                                 ) -> GuaranteedRateResult:
+    """QoS con tasas garantizadas GPS fluido (AE-NET-001, capa 98):
+    un solo cuello de botella directo (ventanas (id,t0,t1,tasa) no
+    solapadas que serializan el enlace); cada clase tiene una tasa
+    garantizada en bps como peso y, mientras varias clases están
+    pendientes, el servicio se reparte proporcional a los pesos
+    (generalized processor sharing fluido, trabajo-conservante: si la
+    suma de pesos activos ≤ tasa, cada clase recibe al menos su
+    garantizada; si la suma supera la tasa de la ventana hay
+    sobrecompromiso y se marca `overcommitted`). Bundles
+    (id, clase, bits, listo) con FIFO dentro de la clase; fuera de
+    ventana el servidor está ocioso. Devuelve completions por bundle,
+    servicio/tasa lograda por clase y makespan."""
+    ctx = make_context()
+    weights = {}
+    for entry in guaranteed_rates:
+        try:
+            cname, rate_raw = entry
+        except (TypeError, ValueError):
+            raise _fail(ControlStatus.INVALID,
+                        "tasa garantizada: tupla (clase, bps)")
+        if not isinstance(cname, str) or not cname.strip() \
+                or cname in weights:
+            raise _fail(ControlStatus.INVALID, f"clase duplicada o sin nombre: {entry!r}")
+        weights[cname] = _pos(rate_raw, f"tasa garantizada de {cname}")
+    if not weights:
+        raise _fail(ControlStatus.INVALID, "hace falta al menos una clase")
+    parsed_c = []
+    seen_c = set()
+    for cid, t0, t1, rate in contacts:
+        if not isinstance(cid, str) or not cid.strip() or cid in seen_c:
+            raise _fail(ControlStatus.INVALID, f"contacto duplicado o sin id: {cid!r}")
+        seen_c.add(cid)
+        start_v = _dec(t0, "inicio de ventana")
+        end_v = _dec(t1, "fin de ventana")
+        if end_v <= start_v:
+            raise _fail(ControlStatus.INVALID, "ventana con fin <= inicio")
+        parsed_c.append((cid, start_v, end_v, _pos(rate, "tasa de ventana")))
+    parsed_c.sort(key=lambda c: (c[1], c[0]))
+    for prev, cur in zip(parsed_c, parsed_c[1:]):
+        if cur[1] < prev[2]:
+            raise _fail(ControlStatus.INVALID,
+                        "ventanas solapadas en el cuello de botella único")
+    state = {}
+    input_order = []
+    for bid, cls, bits, ready in bundles:
+        if not isinstance(bid, str) or not bid.strip() or bid in state:
+            raise _fail(ControlStatus.INVALID, f"bundle duplicado o sin id: {bid!r}")
+        if cls not in weights:
+            raise _fail(ControlStatus.INVALID, f"clase sin tasa garantizada: {cls!r}")
+        state[bid] = {
+            "cls": cls, "remaining": _nonneg(bits, "bits del bundle"),
+            "ready": _nonneg(ready, "instante listo del bundle"),
+            "finish": None}
+        input_order.append(bid)
+    for bid in input_order:
+        if state[bid]["remaining"] == 0:
+            state[bid]["finish"] = state[bid]["ready"]
+    pending = {cls: [] for cls in weights}
+    served = {cls: Decimal(0) for cls in weights}
+    busy = {cls: Decimal(0) for cls in weights}
+    t = min([c[1] for c in parsed_c]
+            + [state[b]["ready"] for b in input_order] or [Decimal(0)])
+    arrival_idx = sorted(input_order, key=lambda b: state[b]["ready"])
+    arr_pos = 0
+    overcommitted = False
+    guard = 0
+    while True:
+        guard += 1
+        if guard > 1000000:
+            raise _fail(ControlStatus.UNSUPPORTED,
+                        "simulación GPS sin convergencia de eventos")
+        while arr_pos < len(arrival_idx) \
+                and state[arrival_idx[arr_pos]]["ready"] <= t:
+            pending[state[arrival_idx[arr_pos]]["cls"]].append(
+                arrival_idx[arr_pos])
+            arr_pos += 1
+        for cls in list(pending):
+            pending[cls] = [b for b in pending[cls]
+                            if state[b]["remaining"] > 0]
+        window = next((c for c in parsed_c if c[1] <= t < c[2]), None)
+        active = [cls for cls, q in pending.items() if q]
+        if window is None or not active:
+            future = [c[1] for c in parsed_c if c[1] > t]
+            if arr_pos < len(arrival_idx):
+                future.append(state[arrival_idx[arr_pos]]["ready"])
+            if not future:
+                break
+            t = min(future)
+            continue
+        _cid, t0, t1, rate = window
+        total_w = sum((weights[cls] for cls in active), Decimal(0))
+        if total_w > rate:
+            overcommitted = True
+        alloc = {cls: ctx.divide(ctx.multiply(rate, weights[cls]), total_w)
+                 for cls in active}
+        # siguiente evento: fin de ventana, próxima llegada o fin del
+        # bundle cabeza de cada clase activa
+        candidates = [t1]
+        if arr_pos < len(arrival_idx):
+            candidates.append(state[arrival_idx[arr_pos]]["ready"])
+        for cls in active:
+            head = pending[cls][0]
+            candidates.append(ctx.add(
+                t, ctx.divide(state[head]["remaining"], alloc[cls])))
+        nxt = min(c for c in candidates if c > t)
+        dt = ctx.subtract(nxt, t)
+        for cls in active:
+            bits = ctx.multiply(alloc[cls], dt)
+            served[cls] = ctx.add(served[cls], bits)
+            busy[cls] = ctx.add(busy[cls], dt)
+            remaining_bits = bits
+            while remaining_bits > 0 and pending[cls]:
+                head = pending[cls][0]
+                take = min(state[head]["remaining"], remaining_bits)
+                state[head]["remaining"] = ctx.subtract(
+                    state[head]["remaining"], take)
+                remaining_bits = ctx.subtract(remaining_bits, take)
+                if state[head]["remaining"] == 0:
+                    state[head]["finish"] = nxt
+                    pending[cls].pop(0)
+        t = nxt
+        if all(state[b]["finish"] is not None for b in input_order):
+            break
+    completions = tuple((bid, state[bid]["finish"]) for bid in input_order)
+    finishes = [state[b]["finish"] for b in input_order
+                if state[b]["finish"] is not None]
+    makespan = max(finishes) if finishes else Decimal(0)
+    stats = []
+    for cls in sorted(weights):
+        achieved = ctx.divide(served[cls], busy[cls]) if busy[cls] > 0 \
+            else Decimal(0)
+        stats.append(GuaranteedClassService(cls, served[cls], busy[cls],
+                                            achieved, weights[cls]))
+    return GuaranteedRateResult(completions, tuple(stats), makespan,
+                                overcommitted)
+
 
 def ops_power_thermal_cosimulation(*, initial_payload_power_w: object,
                                    payload_power_floor_w: object,
