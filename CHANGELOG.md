@@ -1,5 +1,8 @@
 # Changelog
 
+- Oleada 13 — dinámica inversa y Seidel desde trazado (§9.66): `dinamica_inversa_fuerza_variable` (PHY-MEC-007; F(t) desde posiciones muestreadas con paso uniforme, diferencias centradas y teorema trabajo-energía discreto) y `seidel_desde_traza_paraxial` (PHY-OPT-001; S_I/S_II/S_III + Petzval desde radios/índices/alturas/ángulos suministrados, residuo del invariante paraxial como segundo camino; S_V declarado fuera). Registro: 276 operaciones.
+- Verificación: tests nuevos (parábola x=t² exacta para diferencias centradas con W=ΔEc; superficie única de Seidel calculada a mano S_I/S_III/Petzval) + núcleo/enunciado/sin-defaults en verde; auditoría 276/276; suite de física completa sobre el árbol final: 54 ficheros, 863 tests, exit 0.
+
 - Oleada 12 — secciones eficaces y anarmonicidad (§9.65): `secciones_eficaces_reaccion` (PHY-NUC-001; σ(E) por interpolación lineal declarada entre nodos suministrados, sin extrapolación; camino libre medio, probabilidad en el blanco y tasa n·σ·v; Lagrange de dos puntos como segundo camino) y `niveles_moleculares_anarmonicos` (PHY-ATM-002; factor (1−x_e(v+½)) y acoplamiento α_e suministrados, ΔE por suma de términos). Registro: 274 operaciones. 9.12.3 queda acotada a evaluaciones globales con fuente y 9.12.2 a términos de orden superior.
 - Verificación: tests nuevos (interp. exacta 1,5 barn, λ=2/3 m y P=1−e⁻¹ para d=λ, rechazo fuera de rango; R(0) anarmónico ΔE=h[ν(1−2x_e)+2B−3α]) + núcleo/enunciado/sin-defaults en verde; auditoría 274/274; suite de física completa sobre el árbol final: 54 ficheros, 861 tests, exit 0.
 

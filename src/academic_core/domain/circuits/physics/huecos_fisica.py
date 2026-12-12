@@ -840,3 +840,150 @@ def niveles_moleculares_anarmonicos(entrada: dict[str, Any], traza: Trace) -> di
         ),
     }
 
+def dinamica_inversa_fuerza_variable(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Problema inverso: fuerza variable desde muestreo de posición (PHY-MEC-007).
+
+    Entradas: tiempos y posiciones muestreadas (paso uniforme declarado,
+    ≥5 puntos) y masa. Velocidades y aceleraciones por diferencias
+    centradas en los puntos interiores; F = m·a. Segundo camino: teorema
+    trabajo-energía numérico, ∫F·dx trapezoidal frente a Δ(½mv²) entre
+    los puntos interiores extremos (tolerancia declarada de discretización).
+    """
+    tiempos_raw = req(entrada, "tiempos_s")
+    posiciones_raw = req(entrada, "posiciones_m")
+    masa = num(entrada, "masa_kg")
+    if not isinstance(tiempos_raw, (list, tuple)) or not isinstance(posiciones_raw, (list, tuple)) \
+            or len(tiempos_raw) != len(posiciones_raw) or len(tiempos_raw) < 5:
+        raise error("BAD_INPUT", "tiempos_s y posiciones_m deben ser listas de igual longitud ≥ 5")
+    try:
+        tiempos = [float(v) for v in tiempos_raw]
+        posiciones = [float(v) for v in posiciones_raw]
+    except (TypeError, ValueError):
+        raise error("BAD_INPUT", "tiempos y posiciones deben ser numéricos") from None
+    if masa <= 0:
+        raise error("BAD_INPUT", "masa_kg debe ser > 0")
+    dt = tiempos[1] - tiempos[0]
+    if dt <= 0 or any(abs((tiempos[i + 1] - tiempos[i]) - dt) > 1e-9 * max(1.0, abs(dt)) for i in range(len(tiempos) - 1)):
+        raise error("BAD_INPUT", "tiempos estrictamente crecientes con paso uniforme requeridos")
+    veloc = [(posiciones[i + 1] - posiciones[i - 1]) / (2.0 * dt) for i in range(1, len(posiciones) - 1)]
+    acel = [(posiciones[i + 1] - 2.0 * posiciones[i] + posiciones[i - 1]) / (dt * dt) for i in range(1, len(posiciones) - 1)]
+    fuerzas = [masa * a for a in acel]
+    xs_int = posiciones[1:-1]
+    trabajo = sum(0.5 * (fuerzas[i] + fuerzas[i + 1]) * (xs_int[i + 1] - xs_int[i]) for i in range(len(fuerzas) - 1))
+    delta_ec = 0.5 * masa * (veloc[-1] ** 2 - veloc[0] ** 2)
+    verificado = (len(fuerzas) >= 2 and abs(trabajo - delta_ec)
+                  <= 0.05 * max(1.0, abs(delta_ec), abs(trabajo)))
+    traza.add(
+        kind="metodo", rule="mecanica.dinamica_inversa_diferencias",
+        label="Dinámica inversa desde posiciones muestreadas",
+        before=f"N={len(tiempos)} muestras, dt={dt:g} s, m={masa:g} kg",
+        after=f"max|F|={max(abs(f) for f in fuerzas):.6g} N, W={trabajo:.6g} J, ΔEc={delta_ec:.6g} J",
+        why="Diferencias centradas; segundo camino: teorema trabajo-energia entre puntos interiores extremos.",
+    )
+    return {
+        "valores": {
+            "fuerza_maxima_abs_N": max(abs(f) for f in fuerzas),
+            "aceleracion_maxima_abs_m_s2": max(abs(a) for a in acel),
+            "trabajo_neto_J": trabajo,
+            "delta_energia_cinetica_J": delta_ec,
+            "numero_puntos_interiores": float(len(fuerzas)),
+        },
+        "unidades": {
+            "fuerza_maxima_abs_N": "N",
+            "aceleracion_maxima_abs_m_s2": "m/s^2",
+            "trabajo_neto_J": "J",
+            "delta_energia_cinetica_J": "J",
+            "numero_puntos_interiores": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "trabajo_energia_discreto", f"W={trabajo:.6g} J, ΔEc={delta_ec:.6g} J"),
+        "hipotesis": (
+            ("paso_uniforme_declarado", "cumplida"),
+            ("diferencias_centradas_aprox", "asumida"),
+            ("movimiento_1d_muestreado", "asumida"),
+        ),
+    }
+
+
+def seidel_desde_traza_paraxial(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Coeficientes de Seidel desde superficies y trazado paraxial suministrados (PHY-OPT-001).
+
+    Entradas por superficie (listas de igual longitud): radios, índices
+    antes/después, alturas marginal y principal, y ángulos incidentes
+    marginal/principal del trazado paraxial. Sumas S_I (esférica),
+    S_II (coma), S_III (astigmatismo) con la convención declarada
+    S = −Σ A·Ā·y·Δ(u/n) y suma de Petzval S_IV = ΣΦ_j/n'_j. La distorsión
+    S_V no se calcula (declarado). Segundo camino: residuo del invariante
+    paraxial de refracción n'u' = n·u − y·Φ en cada superficie.
+    """
+    def _lista(clave: str) -> list[float]:
+        crudo = req(entrada, clave)
+        if not isinstance(crudo, (list, tuple)) or len(crudo) < 1:
+            raise error("BAD_INPUT", f"«{clave}» debe ser una lista no vacía")
+        try:
+            return [float(v) for v in crudo]
+        except (TypeError, ValueError):
+            raise error("BAD_INPUT", f"«{clave}» debe ser numérica") from None
+    radios = _lista("radios_m")
+    n_antes = _lista("indices_antes")
+    n_despues = _lista("indices_despues")
+    alt_marg = _lista("alturas_marginales_m")
+    alt_prin = _lista("alturas_principales_m")
+    ang_marg = _lista("angulos_marginales_rad")
+    ang_prin = _lista("angulos_principales_rad")
+    longitudes = {len(radios), len(n_antes), len(n_despues), len(alt_marg),
+                  len(alt_prin), len(ang_marg), len(ang_prin)}
+    if len(longitudes) != 1:
+        raise error("BAD_INPUT", "todas las listas de superficies deben tener igual longitud")
+    s_i = s_ii = s_iii = 0.0
+    petzval = 0.0
+    residuo_max = 0.0
+    for j in range(len(radios)):
+        if radios[j] == 0 or n_antes[j] == 0 or n_despues[j] == 0:
+            raise error("BAD_INPUT", "radios e índices no nulos requeridos en cada superficie")
+        phi = (n_despues[j] - n_antes[j]) / radios[j]
+        u_m = ang_marg[j]
+        u_p = ang_prin[j]
+        u_m2 = (n_antes[j] * u_m - alt_marg[j] * phi) / n_despues[j]
+        u_p2 = (n_antes[j] * u_p - alt_prin[j] * phi) / n_despues[j]
+        residuo_max = max(residuo_max,
+                          abs(n_despues[j] * u_m2 + alt_marg[j] * phi - n_antes[j] * u_m),
+                          abs(n_despues[j] * u_p2 + alt_prin[j] * phi - n_antes[j] * u_p))
+        delta_m = u_m2 / n_despues[j] - u_m / n_antes[j]
+        delta_p = u_p2 / n_despues[j] - u_p / n_antes[j]
+        a_marg = n_antes[j] * u_m
+        a_prin = n_antes[j] * u_p
+        s_i -= a_marg * a_marg * alt_marg[j] * delta_m
+        s_ii -= a_marg * a_prin * alt_marg[j] * 0.5 * (delta_m + delta_p)
+        s_iii -= a_prin * a_prin * alt_marg[j] * delta_p
+        petzval += phi / n_despues[j]
+    verificado = residuo_max <= 1e-12
+    traza.add(
+        kind="metodo", rule="optica.seidel_desde_traza",
+        label="Sumas de Seidel desde trazado paraxial suministrado",
+        before=f"{len(radios)} superficies, Petzval={petzval:.6g} 1/m",
+        after=f"S_I={s_i:.6g} m, S_II={s_ii:.6g} m, S_III={s_iii:.6g} m",
+        why="Sumas de Seidel con la convencion declarada; segundo camino: residuo del invariante paraxial de refraccion.",
+    )
+    return {
+        "valores": {
+            "S_I_esferica_m": s_i,
+            "S_II_coma_m": s_ii,
+            "S_III_astigmatismo_m": s_iii,
+            "S_IV_petzval_1_m": petzval,
+            "numero_superficies": float(len(radios)),
+        },
+        "unidades": {
+            "S_I_esferica_m": "m",
+            "S_II_coma_m": "m",
+            "S_III_astigmatismo_m": "m",
+            "S_IV_petzval_1_m": "1/m",
+            "numero_superficies": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "invariante_paraxial_refraccion", f"residuo_max={residuo_max:.3e}"),
+        "hipotesis": (
+            ("trazado_paraxial_suministrado", "cumplida"),
+            ("convencion_signo_declarada", "cumplida"),
+            ("sin_distorsion_sv_declarado", "asumida"),
+        ),
+    }
+

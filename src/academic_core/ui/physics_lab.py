@@ -52,7 +52,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "calculadora_fisica_relativista_especial",
     )),
     ("02 · Dinámica de Newton y Rozamiento", (
-        "leyes_newton", "gravedad_efectiva", "cuna_sin_rozamiento",
+        "leyes_newton", "dinamica_inversa_fuerza_variable", "gravedad_efectiva", "cuna_sin_rozamiento",
         "friccion_viscosa_1d", "impulso_y_momento_lineal", "calculadora_dinamica_newton_general",
         "curva_peraltada_rozamiento", "escalera_apoyada_estatica",
         "viga_biapoyada_cargas",
@@ -168,7 +168,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("16 · Óptica Geométrica y Matricial ABCD", (
         "calculadora_snell_reflexio_total", "calculadora_lents_primes_i_dioptres", "calculadora_optica_matricial_abcd",
         "instrumentos_opticos_aumentos", "aberracion_esferica_lente",
-        "aberracion_cromatica_lente", "aberraciones_seidel_aplicacion",
+        "aberracion_cromatica_lente", "aberraciones_seidel_aplicacion", "seidel_desde_traza_paraxial",
     )),
     ("17 · Óptica Ondulatoria y Polarización", (
         "calculadora_interferencia_young_films", "calculadora_difraccio_fraunhofer_i_xarxes", "calculadora_polaritzacio_malus_brewster",

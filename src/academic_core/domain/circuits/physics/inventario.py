@@ -15,7 +15,7 @@ from academic_core.domain.circuits.physics.calculadoras import OPERACIONES
 # Requisitos PHY estables de §9.26 y §9.36 (especificacion, no afirmacion de cobertura).
 PHY_VALIDOS: frozenset[str] = frozenset({
     "PHY-CORE-001", "PHY-CORE-002", "PHY-CORE-003", "PHY-CORE-004",
-    "PHY-MEC-001", "PHY-MEC-002", "PHY-MEC-003", "PHY-MEC-004", "PHY-MEC-005", "PHY-MEC-006",
+    "PHY-MEC-001", "PHY-MEC-002", "PHY-MEC-003", "PHY-MEC-004", "PHY-MEC-005", "PHY-MEC-006", "PHY-MEC-007",
     "PHY-GRA-001", "PHY-FLU-001", "PHY-FLU-002",
     "PHY-ELC-001", "PHY-ELC-002", "PHY-ELC-003", "PHY-COR-001",
     "PHY-MAG-001", "PHY-IND-001", "PHY-MAX-001", "PHY-MAX-002",
@@ -160,6 +160,8 @@ _EXCEPCIONES: dict[str, str] = {
     "tensor_tensiones_3d_principales": "PHY-FLU-001",
     "aberraciones_seidel_aplicacion": "PHY-OPT-001",
     "oscilador_cuantico_armonico": "PHY-QNT-001",
+    "dinamica_inversa_fuerza_variable": "PHY-MEC-007",
+    "seidel_desde_traza_paraxial": "PHY-OPT-001",
     "colision_relativista_creacion": "PHY-PAR-002",
     "histeresis_play_preisach_elemental": "PHY-MAT-004",
     "niveles_moleculares_acoplados": "PHY-ATM-002",

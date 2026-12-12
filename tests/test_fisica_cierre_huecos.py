@@ -238,3 +238,30 @@ def test_niveles_anarmonicos_rama_r():
     assert r.valores["delta_E_J"] == pytest.approx(delta_esp, rel=1e-12)
     assert r.valores["termino_vibracional_J"] == pytest.approx(
         _cte("h") * 6e13 * (1.0 - 2 * 0.005))
+
+def test_dinamica_inversa_parabola_exacta():
+    # x = t^2 -> a = 2 constante; diferencias centradas exactas en parabolas
+    r = _calc("dinamica_inversa_fuerza_variable")
+    assert r.ok
+    assert r.valores["aceleracion_maxima_abs_m_s2"] == pytest.approx(2.0, rel=1e-9)
+    assert r.valores["fuerza_maxima_abs_N"] == pytest.approx(4.0, rel=1e-9)
+    # Trabajo = F * dx total entre interiores = 4*(x(0.9)-x(0.1)) = 4*(0.81-0.01)
+    assert r.valores["trabajo_neto_J"] == pytest.approx(4.0 * 0.8, rel=1e-9)
+    assert r.valores["trabajo_neto_J"] == pytest.approx(
+        r.valores["delta_energia_cinetica_J"], rel=1e-9)
+
+
+def test_seidel_una_superficie_a_mano():
+    r = _calc("seidel_desde_traza_paraxial")
+    assert r.ok
+    # n=1->1.5, R=0.1 (Phi=5/m), y=0.01, ybar=0.005, u=0.01, ubar=0.002
+    # u' = (0.01 - 0.01*5)/1.5 = -0.0266667; du/n = u'/1.5 - u = -0.0277778
+    du_n = (0.01 - 0.05) / 1.5 / 1.5 - 0.01
+    a_marg, a_prin, y = 0.01, 0.002, 0.01
+    # ubar' con la misma refraccion: du_p/n usa ubar: (0.002-0.005*5)/1.5/1.5 - 0.002
+    du_p = (0.002 - 0.005 * 5) / 1.5 / 1.5 - 0.002
+    assert du_n == pytest.approx(-0.027777777777777776)
+    assert r.valores["S_I_esferica_m"] == pytest.approx(-a_marg * a_marg * y * du_n)
+    assert r.valores["S_III_astigmatismo_m"] == pytest.approx(
+        -a_prin * a_prin * y * du_p)
+    assert r.valores["S_IV_petzval_1_m"] == pytest.approx(5.0 / 1.5)

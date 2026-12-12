@@ -1494,6 +1494,9 @@ MUESTRAS: dict[str, dict[str, Any]] = {
     "secciones_eficaces_reaccion": {"energias_MeV": [0.1, 1.0, 10.0], "secciones_barn": [1.0, 2.0, 1.0], "energia_incidente_MeV": 0.55, "numero_densidad_m3": 10000000000000000000000000000.0, "grosor_blanco_m": 0.6666666666666666, "masa_proyectil_kg": 1.67262192369e-27},
     "niveles_moleculares_anarmonicos": {"frecuencia_vibracion_Hz": 6e13, "constante_anarmonicidad_xe": 0.005, "constante_rotacional_Hz": 3e9, "constante_acoplamiento_Hz": 3e7, "rama": "R", "v_inicial": 0, "J_inicial": 0},
 
+    "dinamica_inversa_fuerza_variable": {"tiempos_s": [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0], "posiciones_m": [0.0, 0.01, 0.04, 0.09, 0.16, 0.25, 0.36, 0.49, 0.64, 0.81, 1.0], "masa_kg": 2.0},
+    "seidel_desde_traza_paraxial": {"radios_m": [0.1], "indices_antes": [1.0], "indices_despues": [1.5], "alturas_marginales_m": [0.01], "alturas_principales_m": [0.005], "angulos_marginales_rad": [0.01], "angulos_principales_rad": [0.002]},
+
 }
 
 
