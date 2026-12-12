@@ -73,6 +73,14 @@ latch D en caja (también la caja «de libro» con el triángulo del reloj) y **
 sintética e imágenes propias; un **reservado 8** de 6 esquemas secuenciales oficiales (UCSD CSE
 140 y UCI EECS 31), pasado una vez sin ajustar, dio **0 coinciden** y 6 fallan cerrados (cables
 en diagonal, NOT girado, trazo de 1 px), y sigue igual después de ajustar.
+Desde la misma fecha lee también **entradas asíncronas** PRE'/CLR' de los biestables,
+**constantes** 0/1 en las entradas, **multiplexores sin «MUX»** (por los números de sus
+entradas, dentro o fuera del trapecio), **decodificadores** 1:2, 2:4 y 3:8, el **orden de los
+pines** desde sus nombres cuando el dibujo los trae (y avisa cuando es convención) y analiza
+**carreras, oscilaciones y azares** de los lazos para cualquier retardo de puerta (§3.17). Un
+**reservado 9** de 6 esquemas con bloques MSI (LSU EE 2720 y Toronto ECE 241), pasado una vez
+sin ajustar, dio **0 coinciden**, 1 discrepa (marcada) y 5 fallan cerrados; tras ajustar,
+coincide 1 (los esquemas impresos bajan a 30/48 = 62,5 %).
 
 ## 1. Comprobaciones (local, Linux, Python 3.13, Tesseract 5.3.4, OpenCV 5.1.0, poppler 24.02)
 
@@ -639,7 +647,7 @@ la prueba falla para cambiarlo a mano.
 |---|---|---|---|---|
 | expresiones y tablas impresas | 106 | 94 | 88,7 % | llega |
 | mapas de Karnaugh impresos | 59 | 57 | 96,6 % | llega |
-| esquemas de puertas impresos | 42 | 29 | 69,0 % | no llega |
+| esquemas de puertas impresos | 48 | 30 | 62,5 % | no llega |
 | esquemas a mano fotografiados | 4 | 0 | 0,0 % | no llega |
 | esquemas secuenciales impresos | 6 | 0 | 0,0 % | no llega |
 | esquemas impresos sin ajustar (informativo) | 8 | 6 | 75,0 % |
@@ -652,11 +660,13 @@ la prueba falla para cambiarlo a mano.
 | reservado 6 (KTH IE1204), primera pasada sin ajustar (informativo) | 19 | 2 | 10,5 % |
 | reservado 7 (Bristol COMSM1302, LSU EE 2720 deberes, KTH IE1204 2021-2022), primera pasada sin ajustar (informativo) | 31 | 5 | 16,1 % |
 | reservado 8 (UCSD CSE 140 y UCI EECS 31, secuenciales), primera pasada sin ajustar (informativo) | 6 | 0 | 0,0 % |
+| reservado 9 (LSU EE 2720 y Toronto ECE 241, bloques MSI), primera pasada sin ajustar (informativo) | 6 | 0 | 0,0 % |
 
 Resultado: DL-11: **no aceptado** con el umbral del 80 %: faltan el manuscrito, los
 **esquemas secuenciales** (latches y biestables, reservado 8, §3.16: 0 de 6, un tipo aparte
-que no se mezcla con los combinacionales) y los **esquemas impresos** (69,0 %: con el multiplexor 2:1 leído llegaron a 23/29 = 79,3 %; de los
-13 del reservado 7, 6 coinciden y 7 siguen sin soporte). Expresiones y tablas = MIT
+que no se mezcla con los combinacionales) y los **esquemas impresos** (62,5 %: con el multiplexor 2:1 leído llegaron a 23/29 = 79,3 %; de los
+13 del reservado 7, 6 coinciden y 7 siguen sin soporte; de los 6 del reservado 9, con bloques
+MSI, coincide 1 y 5 siguen sin soporte, §3.17). Expresiones y tablas = MIT
 (22, §3) + tablas del Quiz 2 de UW CSE 369 (17, §3.9) + Georgia Tech ECE 2020 (25 expresiones
 y 11 tablas, §3.10) + reservado 3 (1 expresión, §3.11) + reservado 4 (8 expresiones, §3.12: 6
 coinciden) + reservado 5 (6 expresiones, §3.13: 4 coinciden) + reservado 6 (4 tablas, §3.14:
@@ -669,7 +679,8 @@ la guía de 6.004 coinciden por el criterio del usuario «misma función en las 
 cuentan» (§3.2); la fila informativa de mapas es la única pasada de los 18 de UW antes de
 ajustar nada. Esquemas impresos = MIT (2) + UW CSE 369 (18) + reservado 2 (2) + reservado 3
 (1) + reservado 4 (1, sin soporte) + reservado 5 (1, sin soporte) + reservado 6 (4: coinciden
-3, 1 sin soporte) + reservado 7 (13: 6 coinciden, 7 sin soporte); esquemas a mano = Wellesley (§3.5). La fila «sin ajustar» no es un tipo:
+3, 1 sin soporte) + reservado 7 (13: 6 coinciden, 7 sin soporte) + reservado 9 (6: 1 coincide,
+5 sin soporte); esquemas a mano = Wellesley (§3.5). La fila «sin ajustar» no es un tipo:
 son los esquemas impresos que **no** se usaron para ajustar el lector (reservado de UW salvo
 Sp24 y el reservado 2; los de los reservados 3 a 7 ya no, porque se ajustó con ellos); con
 ellos solos, los esquemas impresos **tampoco** llegarían (75,0 %). Las expresiones y tablas
@@ -1208,17 +1219,80 @@ junto a Q, lectura sin terminal de salida si hay biestables), así que cuentan c
 Lo que esto **no** demuestra: el lector secuencial **no ha leído bien ningún ejercicio
 oficial**; solo está medido con geometría sintética, con imágenes de esta app y con biestables de
 libro dibujados en las propias pruebas. No lee: cables en diagonal (el «aspa» típica de los
-latches), puertas giradas, trazo de 1 px, entradas asíncronas (PRE', CLR', Reset) en la caja,
-cajas de biestable con más pines, MUX sin «MUX» o con constantes en las entradas, decodificadores
-ni ningún otro bloque MSI. La lectura asíncrona de un lazo no comprueba carreras, azares ni
-tiempos; el orden de los pines de un multiplexor o de una caja con el nombre del editor es una
-convención (se avisa).
+latches), puertas giradas, trazo de 1 px. Las entradas asíncronas, las constantes, el MUX sin
+«MUX», los decodificadores, el orden de pines leído y las carreras de los lazos llegaron
+después (§3.17).
+
+## 3.17 Asíncronas, constantes, MUX sin «MUX», decodificadores, orden de pines y carreras; reservado 9
+
+Petición del usuario (2026-12-12), los cuatro puntos que §3.16 dejaba sin hacer: biestables con
+entradas asíncronas o más pines; multiplexores sin «MUX» o con constantes, decodificadores y
+otros bloques MSI; carreras, azares y tiempos de un lazo; el orden de pines como convención.
+
+| Alcance | Implementación | Qué da | Falla cerrado / se avisa | Evidencia |
+|---|---|---|---|---|
+| PRE'/CLR' (también PR, SET, SD / CLR, CL, RST, RESET, RD; con «'», «/» o «~» activas a 0) | `pin_asincrono`, `biestable_por_texto`; cables verticales al borde de arriba o de abajo de la caja, con o sin burbuja; caja del editor con 4 o 5 pines a la izquierda (su orden: datos, CLK, PRE', CLR') | lista `DFF(D, CLK, PRE', CLR')` (las del editor y del 7474, activas a 0); activas a 1 → NOT; una sola dibujada → la otra a 1; `EstadoLeido.pre/clr`; al editor con `asincronas` | cables sin nombre o que no cuadran (`asincronas_dos`), latch con asíncronas | lista frente a `seq.biestables.paso_asincrono` (DL-8); geometría sintética; imágenes de libro D/JK/T con burbuja, prima o ninguna; editor IEC/ANSI DFF/JKFF |
+| Constantes 0/1 | rótulo «0»/«1» en el extremo libre de un cable de entrada; `CONSTANTES` en la lista | `Const` en la expresión; al editor con `add_const` | «0»/«1» como salida; «O» se lee como letra y se avisa (`letra_o`: el OCR no distingue O de 0) | sintético; imagen (MUX 4:1 con «1» en dos entradas) |
+| MUX sin «MUX» | `_mux_por_codigos`: 2, 4 u 8 rótulos que son los códigos 0…2ⁿ−1 (binarios o decimales; O→0, I/L→1) junto al lado izquierdo, dentro o justo fuera | las mismas puertas que el MUX con «MUX» | códigos que no cuadran con los cables (`mux_codigos`) | sintético (permutados, binario/decimal, fuera); imágenes 2:1 y 4:1 |
+| Orden de pines leído | MUX: el número escrito a la altura de cada dato, «S0»/«S1» junto a cada selección; biestable de libro: las filas del texto («D Q \| > \| CLR'», `pines_por_filas`); decodificador: los nombres por filas | `orden_leido` | si no se lee, `orden_convencion` (editor, MUX sin números) u `orden_libro` (nombres sin su altura) | sintético; imagen con el reloj **encima** del dato (se lee así, no por convención) |
+| Decodificadores 1:2, 2:4, 3:8 | `decodificador_por_texto`: «DEC», «DECODER», «2:4», «3x8», «24»; entradas A/S/I/X + índice; salidas 0…7 o D/Y/O + índice | una AND (BUF/NOT con 1 entrada) por salida con su minitérmino | otro número de pines (`decodificador_pines`), burbujas en las salidas (`decodificador_negado`); EN no se admite | tablas; sintético; imágenes 1:2, 2:4 (con nombres en orden inverso), 3:8 |
+| Carreras, oscilaciones y azares de un lazo | `_riesgos_lazos` con `digital2.carreras` (modelo binario GMW, retardos de puerta arbitrarios, cables ideales): desde cada estado estable total, cambiando 1 entrada y, con 4 entradas o menos, 2 a la vez | `LecturaEsquema.riesgos` y avisos (los 3 primeros y cuántos más) | con biestables o más de 6 entradas / 24 puertas: «no se han analizado» con el motivo; los tiempos no se leen (el análisis vale para cualquier retardo) | latch SR de NOR (S y R bajando a la vez desde 1: oscila); latch D de MUX sin consenso (G baja con D = Q = 1: pierde el dato) y con consenso (sin problemas con una entrada) — hechos de los libros, no del motor |
+
+Un solo número (Logisim escribe el «0» junto a la entrada 0): se usa si cuadra con el orden de
+arriba abajo o con el de abajo arriba; si no, `mux_codigos`. Una letra tomada por cifra (O, I, L)
+leída con menos confianza que el umbral no cuenta: al pasar la batería DL-11 completa, el
+reservado 6 (KTH 2025-04-25 P17, ajustado antes) dio la función con las entradas cambiadas
+porque el «0» gris de Logisim se leyó «i» (54 %) y se tomó por «1»; con la regla vuelve a
+coincidir (por convención, como antes). Es un ajuste hecho sobre ese caso.
+
+Evidencia (`tests/test_dl11_esquema_msi.py`, 113 pruebas, todas con OCR real donde hay imagen):
+ver la tabla. Mutaciones del código nuevo (23, a mano, con `test_dl11_esquema_msi.py` y
+`test_dl11_esquema_secuencial.py`): 21 detectadas de entrada; 1 equivalente (comprobación de
+números repetidos, redundante con la de 0…2ⁿ−1: quitada) y 1 detectada después con una prueba
+añadida (trozo del borde inclinado del trapecio); las 3 de la regla de un solo número (no
+mirar la confianza, no invertir, no fallar cerrado), detectadas. Los oráculos de las carreras son hechos de
+libro sobre circuitos concretos, no una prueba de que el análisis sea correcto en general.
+
+**Reservado 9** (`tests/test_dl11_validacion_oficial_reservado9.py`), buscado **después** de
+escribir lo anterior y pasado una vez sin tocarlo: LSU EE 2720, solución del Midterm 2 de 2011
+(el mismo fichero del reservado 5, problema 3: `ab' + b'c + a'bc'` con decodificador 3×8 y OR,
+con MUX de 8 con constantes y con MUX 2:1 + XOR + NOT) y Toronto ECE 241, soluciones del final
+de 2007 (Q6: `Σm(2, 4, 6, 7)` con MUX 2:1 + AND + OR y solo con multiplexores, dos dibujos).
+URL y SHA-256 en la prueba; `digital.yml` los descarga y exige `reservado9`, pero **ningún CI se
+ha ejecutado** (facturación de la cuenta), y desde este entorno el servidor de Toronto no
+respondió (se usó la copia ya descargada antes, con la huella comprobada).
+
+| Id | Respuesta oficial | Primera pasada (sin ajustar) | Después de ajustar |
+|---|---|---|---|
+| lsu-ee2720-11-mt2-P3a-dec | `ab' + b'c + a'bc'` | sin soporte: trazo de **1 px** | igual (a 300 ppp tampoco: «3 x 8», msb/lsb, EN y las rayas entre salidas) |
+| lsu-ee2720-11-mt2-P3b-mux8 | ídem | sin soporte: trazo de 1 px | igual |
+| lsu-ee2720-11-mt2-P3c-mux-xor | ídem | **discrepa (marcada)**: salida «O» = `b''` | **coincide** |
+| tor-ece241-07f-Q6i | `Σm(2, 4, 6, 7)` | sin soporte: un cable **salta** sobre otro con un arco | igual |
+| tor-ece241-07f-Q6ii-a | ídem | sin soporte: VDD y masa como **flecha y tierra** | igual |
+| tor-ece241-07f-Q6ii-b | ídem | sin soporte: cables **en diagonal** | igual |
+
+Recuento (`test_recuento_reservado9`): en el alcance 6; coinciden 1; discrepan 0; sin soporte 5;
+excluidos 0. Primera pasada: 0 coinciden, 1 discrepa marcada, 0 silenciosas, 0 excepciones. Lo
+ajustado (números de entrada fuera del trapecio, nombre de una selección encima de su cable,
+trozos del borde inclinado que no son datos) hace que **todos** cuenten como ajustados.
+Notación: las letras se comparan en mayúscula (como el reservado 4).
+
+Lo que esto **no** demuestra: ningún decodificador oficial se ha leído (solo los dibujados en
+las pruebas); un único MUX oficial coincide, ajustado sobre él; las asíncronas y las constantes
+no tienen ningún caso oficial. Las carreras se analizan en un modelo (binario, retardos de puerta
+arbitrarios, cables ideales, 1 o 2 entradas cambiando): no hay retardos de cable ni
+metaestabilidad, y no se mide ningún tiempo. No lee: VDD/masa dibujados como símbolos, cables
+que saltan con un arco, decodificadores con EN o salidas activas a 0, demultiplexores,
+codificadores, sumadores ni ningún otro bloque.
 
 ## 4. Lo que NO está demostrado (ni hecho)
 
 - **Latches, biestables y multiplexores 2ⁿ:1 en esquemas** (§3.16): 0 de 6 ejercicios
   oficiales secuenciales (reservado 8, todos sin soporte y ajustados); medidos solo con
   geometría sintética, imágenes de esta app y biestables de libro dibujados en las pruebas.
+- **Asíncronas, constantes, MUX sin «MUX», decodificadores, carreras de lazos** (§3.17): 1 de
+  6 ejercicios oficiales con bloques MSI coincide (reservado 9, ajustado); ningún decodificador
+  ni ninguna entrada asíncrona oficial leída; las carreras, en un modelo de retardos de puerta.
 
 - **Esquemas** desde imagen (cortes 5 y 6): símbolos IEC 60617 en rectángulos con el texto
   dentro y terminales recuadrados, o puertas ANSI de forma distintiva con nombres sueltos;

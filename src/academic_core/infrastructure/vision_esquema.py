@@ -244,6 +244,10 @@ def _texto(limpio, simbolos, cancelacion, limpia=_LIMPIA) -> tuple[str, float]:
 
 
 _LETRA_PIN = re.compile(r"[A-Za-z0-9]")
+_BLANCA_PIN = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+#: nombres de pin que se esperan dentro de una caja (biestable, multiplexor, decodificador)
+_NOMBRE_PIN = re.compile(r"^(?:PRE|PR|SET|SD|CLR|CL|CLEAR|RST|RESET|RD|CLK|CK|CP|EN|DEC|MUX|"
+                         r"[ASIXDYOQJKTRGE][0-7]?|[0-7]|[01]{2,3})$")
 
 
 def _texto_por_piezas(gris, caja: V.Caja, g: int, cancelacion) -> tuple[str, float] | None:
@@ -259,11 +263,11 @@ def _texto_por_piezas(gris, caja: V.Caja, g: int, cancelacion) -> tuple[str, flo
     b = (rec < 128).astype(np.uint8)
     n, lab, st, _c = cv2.connectedComponentsWithStats(b, connectivity=8)
     alto, ancho = rec.shape
-    letras, reloj = [], False
+    letras, reloj, y_reloj = [], False, 0
     for k in range(1, n):
         x, y, w, h, a = (int(v) for v in st[k])
         if x == 0 and w >= 2 * g and h >= 2 * g and h < alto - 2 * g and y > 0 and y + h < alto:
-            reloj = True
+            reloj, y_reloj = True, y + h // 2
             continue
         if x == 0 or y == 0 or x + w >= ancho or y + h >= alto or a < 3 or 3 * h <= w:
             continue
@@ -279,19 +283,79 @@ def _texto_por_piezas(gris, caja: V.Caja, g: int, cancelacion) -> tuple[str, flo
     if len(filas) < 2 and not reloj:
         return None
     palabras_, confs = [], []
-    for fila in filas:
-        for y, x, w, h, k in sorted(fila, key=lambda le: le[1]):
-            pieza = np.where(lab[y:y + h, x:x + w] == k, 0, 255).astype(np.uint8)
-            pieza = cv2.copyMakeBorder(pieza, 12, 12, 12, 12, cv2.BORDER_CONSTANT, value=255)
-            pieza = cv2.resize(pieza, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
-            ps = V.palabras(pieza, psm=10, cancelacion=cancelacion)
-            t = "".join(_LETRA_PIN.findall("".join(p.texto for p in ps)))
-            if len(t) != 1:
+    hm = sorted(le[3] for le in letras)[len(letras) // 2]
+    # el triángulo del reloj, en su fila (o en una fila suya, por su altura)
+    fila_reloj = next((i for i, f in enumerate(filas)
+                       if min(le[0] for le in f) <= y_reloj <= max(le[0] + le[3] for le in f)), None)
+    if reloj and fila_reloj is None:
+        fila_reloj = sum(1 for f in filas if min(le[0] for le in f) < y_reloj) - 0.5
+    for i_fila, fila in enumerate(filas):
+        if palabras_:
+            palabras_.append("|")         # las filas, separadas: el orden de arriba abajo
+        if reloj and fila_reloj == i_fila - 0.5:
+            palabras_ += [">", "|"]
+        if reloj and fila_reloj == i_fila:
+            palabras_.append(">")
+        # letras pegadas (hueco menor que media letra) forman una palabra («CLR», «PRE»); una
+        # pieza pequeña arriba, justo detrás, es la prima («CLR'»)
+        grupos: list[list[tuple]] = []
+        for le in sorted(fila, key=lambda le: le[1]):
+            y, x, w, h, _k = le
+            prima = 2 * h < hm and 2 * w < hm
+            if grupos and x - (grupos[-1][-1][1] + grupos[-1][-1][2]) < max(2 * g, hm // 2) or (grupos and prima):
+                grupos[-1].append(le)
+            else:
+                grupos.append([le])
+        for grupo in grupos:
+            primas = [le for le in grupo if 2 * le[3] < hm and 2 * le[2] < hm]
+            cuerpo = [le for le in grupo if le not in primas]
+            if not cuerpo:
                 return None
-            palabras_.append(t)
-            confs.append(min((p.confianza for p in ps), default=0.0))
-    if reloj:
-        palabras_.append(">")
+            def letra(y, x, w, h, k):
+                pieza = np.where(lab[y:y + h, x:x + w] == k, 0, 255).astype(np.uint8)
+                pieza = cv2.copyMakeBorder(pieza, 12, 12, 12, 12, cv2.BORDER_CONSTANT, value=255)
+                pieza = cv2.resize(pieza, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
+                for blanca in (None, _BLANCA_PIN):    # «7» sale «/» sin lista blanca
+                    ps = V.palabras(pieza, psm=10, lista_blanca=blanca, cancelacion=cancelacion)
+                    c = "".join(_LETRA_PIN.findall("".join(p.texto for p in ps)))
+                    if len(c) == 1:
+                        return c, min((p.confianza for p in ps), default=0.0)
+                return None, 0.0
+            por_letras, conf_l = "", []
+            for le in cuerpo:
+                c, cf = letra(*le)
+                if c is None:
+                    por_letras = None
+                    break
+                por_letras += c
+                conf_l.append(cf)
+            t, conf_t = None, []
+            if len(cuerpo) > 1:            # la palabra entera (psm 8): lee mejor «PRE» que letra a letra
+                y0 = min(le[0] for le in cuerpo)
+                x0 = min(le[1] for le in cuerpo)
+                y1 = max(le[0] + le[3] for le in cuerpo)
+                x1 = max(le[1] + le[2] for le in cuerpo)
+                trozo = np.where(np.isin(lab[y0:y1, x0:x1], [le[4] for le in cuerpo]), 0, 255).astype(np.uint8)
+                trozo = cv2.copyMakeBorder(trozo, 12, 12, 12, 12, cv2.BORDER_CONSTANT, value=255)
+                trozo = cv2.resize(trozo, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
+                ps = V.palabras(trozo, psm=8, cancelacion=cancelacion)
+                t = "".join(_LETRA_PIN.findall("".join(p.texto for p in ps)))
+                conf_t = [min((p.confianza for p in ps), default=0.0)]
+                if len(t) != len(cuerpo):
+                    t = None
+            # si las dos lecturas no coinciden, la que es un nombre de pin conocido
+            # («A2» letra a letra frente a «AQ»; «PRE» entera frente a «DRE»)
+            if (t is not None and por_letras is not None and t != por_letras
+                    and _NOMBRE_PIN.match(por_letras.upper()) and not _NOMBRE_PIN.match(t.upper())):
+                t = None
+            if t is None:
+                if por_letras is None:
+                    return None
+                t, conf_t = por_letras, conf_l
+            confs += conf_t
+            palabras_.append(t + "'" * bool(primas))
+    if reloj and fila_reloj == len(filas) - 0.5:
+        palabras_ += ["|", ">"]
     return " ".join(palabras_), min(confs)
 
 

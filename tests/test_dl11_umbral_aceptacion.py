@@ -33,6 +33,7 @@ import test_dl11_validacion_oficial_reservado5 as R5
 import test_dl11_validacion_oficial_reservado6 as R6
 import test_dl11_validacion_oficial_reservado7 as R7
 import test_dl11_validacion_oficial_reservado8 as R8
+import test_dl11_validacion_oficial_reservado9 as R9
 import test_dl11_validacion_oficial_uw as UW
 import test_dl11_validacion_oficial_uw_karnaugh as UWK
 import test_dl11_validacion_oficial_uw_tablas as UWT
@@ -84,11 +85,13 @@ def _tipos() -> dict[str, tuple[int, int]]:
                   + r3_bien("k") + r4_bien("k") + r5_bien("k") + r6_bien("k")
                   + r7_bien("k"))
     impresos = (len(MIT.ESQUEMAS) + len(UW.ESQUEMAS) + len(R2.CASOS) + len(r3["s"]) + len(r4["s"])
-                + len(r5["s"]) + len(r6["s"]) + len(r7["s"]))
+                + len(r5["s"]) + len(r6["s"]) + len(r7["s"]) + len(R9.CASOS))
     bien_impresos = (len(MIT.ESQUEMAS) - len(MIT.ESQUEMAS_DISCREPAN) - len(MIT.ESQUEMAS_SIN_SOPORTE)
                      + len(UW.ESQUEMAS) - len(UW.DISCREPAN) - len(UW.SIN_SOPORTE)
                      + sum(v == "coincide" for v in R2.ESTADO.values()) + r3_bien("s")
-                     + r4_bien("s") + r5_bien("s") + r6_bien("s") + r7_bien("s"))
+                     + r4_bien("s") + r5_bien("s") + r6_bien("s") + r7_bien("s")
+                     # reservado 9: esquemas combinacionales con bloques MSI (decodificador, MUX)
+                     + sum(v == "coincide" for v in R9.ESTADO.values()))
     return {
         "expresiones y tablas impresas": (bien_exp, exp),
         "mapas de Karnaugh impresos": (bien_mapas, mapas),
@@ -115,6 +118,7 @@ def _sin_ajustar() -> tuple[int, int]:
     assert all(c[0] in R6.AJUSTADOS for c in R6.CASOS)   # reservado 6: todo ajustado
     assert all(c[0] in R7.AJUSTADOS for c in R7.CASOS)   # reservado 7: todo ajustado
     assert all(c[0] in R8.AJUSTADOS for c in R8.CASOS)   # reservado 8: todo ajustado
+    assert all(c[0] in R9.AJUSTADOS for c in R9.CASOS)   # reservado 9: todo ajustado
     return bien, len(res) + len(R2.CASOS)
 
 
@@ -187,5 +191,8 @@ def test_matriz_dice_lo_mismo():
             f"primera pasada sin ajustar (informativo) | {t} | {b} | {_pct(b, t)} % |") in sec
     t, b = len(R8.CASOS), R8.PRIMERA_PASADA_COINCIDEN
     assert (f"| reservado 8 (UCSD CSE 140 y UCI EECS 31, secuenciales), primera pasada sin "
+            f"ajustar (informativo) | {t} | {b} | {_pct(b, t)} % |") in sec
+    t, b = len(R9.CASOS), R9.PRIMERA_PASADA_COINCIDEN
+    assert (f"| reservado 9 (LSU EE 2720 y Toronto ECE 241, bloques MSI), primera pasada sin "
             f"ajustar (informativo) | {t} | {b} | {_pct(b, t)} % |") in sec
     assert "DL-11: **no aceptado**" in sec

@@ -257,7 +257,16 @@ nombre leído con poca seguridad sale en ámbar; un nombre que no vale como vari
   «A Karnaugh» te lo dicen con las ecuaciones; «Al editor» sí funciona (salvo el latch D por nivel,
   que el editor no tiene). Ojo: de 6 esquemas secuenciales resueltos de otros cursos **no se
   leyó ninguno** (cables cruzados en diagonal, una puerta girada, trazo muy fino; fallan con el
-  motivo) (§3.16). Cuenta con revisar lo leído;
+  motivo) (§3.16). Desde el mismo día el lector entiende también: entradas asíncronas de un
+  biestable (PRE' y CLR', o SET y RESET, como cables que llegan a la caja por arriba o por
+  abajo, con o sin burbuja), entradas fijas a «0» o «1», multiplexores sin la palabra `MUX`
+  si llevan escritos los números de sus entradas, y decodificadores 1:2, 2:4 y 3:8 (sin
+  habilitación). Cuando el dibujo dice el orden de los pines (números del multiplexor, `S0`/`S1`,
+  la posición de cada nombre en la caja) lo usa y lo dice; si no, avisa de que supone el orden
+  habitual. Si el esquema tiene un lazo de puertas, la lectura avisa además de carreras,
+  oscilaciones y azares al cambiar una o dos entradas, suponiendo cualquier retardo en las
+  puertas (no mide tiempos). De 6 ejercicios resueltos con estos bloques, buscados después, se
+  lee bien 1, y solo tras ajustar el lector con él (§3.17). Cuenta con revisar lo leído;
 - esquemas: en 30 esquemas exportados por la aplicación (sin el diseño incrustado), a su
   tamaño normal se leen bien los 30; a otros tamaños, entre un tercio y dos tercios, y los
   demás fallan o salen marcados. Con símbolos ANSI, a los distintos tamaños se leen bien

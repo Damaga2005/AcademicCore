@@ -805,7 +805,13 @@ def esquema_a_diseno(lec: LE.LecturaEsquema, nombre: str = "desde_esquema"):
         d.rename(gid, p.nombre)
         if p.tipo != "NOT" and p.tipo not in LE.BIESTABLES:
             d.set_arity(p.nombre, len(p.entradas))
+        elif p.tipo in LE.BIESTABLES and len(p.entradas) == len(LE.BIESTABLES[p.tipo]) + 3:
+            d.set_flipflop(p.nombre, asincronas=True)       # PRE' y CLR' detrás del reloj
         ref[p.nombre] = p.nombre
+    # una constante 0/1 en una entrada: un elemento constante por valor
+    for k in sorted({f for p in lec.puertas for f in p.entradas if f in LE.CONSTANTES}
+                    | {o for _t, o in lec.salidas if o in LE.CONSTANTES}):
+        ref[k] = d.add_const(int(k))
     for p in lec.puertas:
         if p.tipo == "BUF":
             continue
