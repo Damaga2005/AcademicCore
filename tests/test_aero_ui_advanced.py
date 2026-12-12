@@ -518,6 +518,14 @@ def test_panel_dtn_preemptive(panel):
     fin = {d.bundle_id: d for d in r.deliveries}
     assert fin["HIGH"].arrival_s == 20 and fin["LOW"].arrival_s == 60
 
+def test_panel_dtn_guaranteed(panel):
+    panel.select_solver("dtn_guaranteed")
+    panel.calculate()
+    r = panel.last_result
+    fin = dict(r.completions)
+    assert fin["G1"] == 10 and fin["BE1"] == 11
+    assert r.overcommitted is False
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

@@ -39,7 +39,7 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 | AE-TEL-004 | Parcial con hueco concreto | PARCIAL | C/I agregado (capa 79) + lluvia UIT (ORACULO); oficial compuesto: no |
 | AE-OPT-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Presupuesto FSOC (capa 3); `optical_pat_budget` pérdida + adquisición por barrido (capa 58); lazo fino RSS (capa 75) y dinámica temporal (capa 95); fading modelado (capa 96); validado con datos: no |
 | AE-GNSS-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Solver de pseudodistancias y DOP (satcom); `gnss_ins_fusion` Kalman 1D [pos,vel,sesgo] vs INS-only (capa 58); INS 3D traslacional (capa 76) |
-| AE-NET-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `dtn_route_bundles` store-and-forward con TTL y serialización por contacto (capa 57) y `dtn_route_bundles_prioritized` con prioridad estática offline (desempate por plazo, capa 73); QoS dinámico preemptivo (capa 97); garantía de tasa: no |
+| AE-NET-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `dtn_route_bundles` store-and-forward con TTL y serialización por contacto (capa 57) y `dtn_route_bundles_prioritized` con prioridad estática offline (desempate por plazo, capa 73); QoS dinámico preemptivo (capa 97); garantía GPS (capa 98); simultánea: no |
 | AE-GND-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Visibilidad/huella/contactos geométricos (`ground.py`); greedy (capa 57) y óptimo ≤8 (capa 82) y B&B deadlines ≤14 (capa 83) |
 | AE-OPS-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `mission_operations_simulation` timeline con telemetría, telecomandos, fallos inyectados y safe-mode (capa 63, básico) |
 | AE-REL-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `mission_reliability` serie/paralelo y árbol de fallos con cortes mínimos y probabilidad exacta (capa 42) y FMEA tabular RPN `fmea_table` (capa 45) |
@@ -73,7 +73,7 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 | AE-TEL-003 | Resto de estándares ACM más allá de DVB-S2X (ETSI TR 102 376-2) | «resto de estándares: no» |
 | AE-OPT-001 | Fading validado con datos de campaña (hoy modelo Rytov declarado con Cn²/τ como datos, capa 96) | «datos de campaña: no» |
 | AE-GNSS-001 | Actitud, giroscopios e INS strapdown completo (hoy traslación 3D por ejes, capa 76) | «actitud/giroscopios: no» |
-| AE-NET-001 | Clases de servicio con garantía de tasa (hoy QoS dinámico preemptivo por eventos, capa 97) | «garantía de tasa: no» |
+| AE-NET-001 | Garantía simultánea cuando Σ garantizada > capacidad (hoy GPS por pesos con bandera de sobrecompromiso, capa 98) | «sobrecompromiso: no» |
 | AE-GND-001 | Óptimo exacto para >14 tareas (hoy B&B ≤14 con deadlines y presupuesto de nodos, capa 83) | «óptimo acotado: ≤14» |
 | AE-OPS-001 | Sin hueco «: no» nombrado; su límite sistémico es AE-SIM-001 (co-simulación general externa, PARCIAL) | filas AE-OPS-001/AE-SIM-001 |
 | AE-REL-001 | Sin hueco «: no» nombrado; alcance: serie/paralelo, árbol de fallos con cortes mínimos y FMEA tabular RPN | fila AE-REL-001 |
