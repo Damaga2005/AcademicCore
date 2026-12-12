@@ -2093,7 +2093,7 @@ def contact_schedule_deadlines_optimal(*, windows: tuple, tasks: tuple,
     puede transferirse en segmentos que acaban ≤ deadline (None = sin
     deadline); el relleno por tarea en una ordenación dada es el mismo
     de `contact_schedule` con ese tope. Búsqueda branch-and-bound sobre
-    el orden de atención (≤ 14 tareas; `node_budget` acota los nodos:
+    el orden de atención (≤ 20 tareas; `node_budget` acota los nodos:
     si se excede, UNSUPPORTED —nunca se devuelve un subóptimo como
     óptimo—) con objetivo lexicográfico (completadas antes de deadline,
     bits totales) y desempate por tupla de ids."""
@@ -2129,9 +2129,9 @@ def contact_schedule_deadlines_optimal(*, windows: tuple, tasks: tuple,
         if dl is not None and dl < rdy:
             raise _fail(ControlStatus.INVALID, "deadline < instante listo")
         parsed_t.append((tid, sat, vol, rdy, dl))
-    if len(parsed_t) > 14:
+    if len(parsed_t) > 20:
         raise _fail(ControlStatus.UNSUPPORTED,
-                    "óptimo exacto acotado a <= 14 tareas")
+                    "óptimo exacto acotado a <= 20 tareas")
     if isinstance(node_budget, bool) or not isinstance(node_budget, int) \
             or node_budget < 1:
         raise _fail(ControlStatus.INVALID, "node_budget: entero >= 1")
@@ -2190,7 +2190,10 @@ def contact_schedule_deadlines_optimal(*, windows: tuple, tasks: tuple,
     by_deadline = tuple(t[0] for t in sorted(
         parsed_t, key=lambda t: (t[4] is None,
                                  t[4] if t[4] is not None else t[3], t[0])))
-    for heuristic in (by_deadline,):
+    by_volume = tuple(t[0] for t in sorted(
+        parsed_t, key=lambda t: (t[2], t[4] is None,
+                                 t[4] if t[4] is not None else t[3], t[0])))
+    for heuristic in (by_deadline, by_volume):
         key_h, sched_h = evaluate(heuristic)
         if key_h > best_key or (key_h == best_key and heuristic < best_order):
             best_key, best_sched, best_order = key_h, sched_h, heuristic
@@ -2204,11 +2207,30 @@ def contact_schedule_deadlines_optimal(*, windows: tuple, tasks: tuple,
             raise _fail(ControlStatus.UNSUPPORTED,
                         "presupuesto de nodos B&B excedido")
         nonlocal best_key, best_sched, best_order
-        comp_ub = completed + len(remaining)
-        bits_ub = total + sum((vol_of[tid] for tid in remaining), Decimal(0))
+        cap_ub = Decimal(0)
+        for _cid, _stu, _sau, _t0u, _t1u, _rateu in parsed_w:
+            _startu = max(_t0u, station_free.get(_stu, Decimal(0)),
+                          sat_free.get(_sau, Decimal(0)))
+            if _t1u > _startu:
+                cap_ub = ctx.add(cap_ub, ctx.multiply(_rateu,
+                                                      ctx.subtract(_t1u, _startu)))
+        vols_sorted = sorted(vol_of[tid] for tid in remaining)
+        cum_vol = Decimal(0)
+        extra_comp = 0
+        for _v in vols_sorted:
+            cum_vol = ctx.add(cum_vol, _v)
+            if cum_vol <= cap_ub:
+                extra_comp += 1
+            else:
+                break
+        comp_ub = completed + extra_comp
+        bits_ub = total + min(sum(vols_sorted, Decimal(0)), cap_ub)
         if comp_ub < best_key[0] or (comp_ub == best_key[0]
                                      and bits_ub < best_key[1]):
             return
+        if comp_ub == best_key[0] and bits_ub == best_key[1] \
+                and prefix > best_order[:len(prefix)]:
+            return  # empate solo podría ganar con orden lexicográfico menor
         if not remaining:
             key = (completed, total)
             if key > best_key or (key == best_key and prefix < best_order):

@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: MIT
+"""B&B con cotas de capacidad hasta 20 tareas (capa 99, AE-GND-001).
+
+Oráculos: la instancia estructurada de 16 tareas tiene óptimo
+conocido por construcción (solo S1/S2 pueden completar; BIG y los
+rellenos quedan fuera) y la aleatoria de 12 se verifica por
+autoconsistencia (bits = suma de segmentos, deadlines respetados en
+todo segmento, nodos dentro del presupuesto). La corrección frente a
+fuerza bruta en instancias pequeñas la cubre la suite de la capa 83.
+"""
+
+from __future__ import annotations
+
+import pytest
+from decimal import Decimal as D
+
+from academic_core.domain.circuits.control.errors import (
+    ControlError,
+    ControlStatus,
+)
+from academic_core.domain.circuits.orbital.spacecraft_systems import (
+    contact_schedule_deadlines_optimal,
+)
+
+
+def test_estructurado_16_tareas():
+    windows = (("W1", "STA", "SAT", D(0), D(10), D(1)),
+               ("W2", "STA", "SAT", D(10), D(20), D(1)))
+    tasks = (("BIG", "SAT", D(15), D(0), D(20)),
+             ("S1", "SAT", D(10), D(0), D(10)),
+             ("S2", "SAT", D(10), D(0), D(20))) \
+        + tuple((f"F{i}", "SAT", D(30), D(0), D(20)) for i in range(1, 14))
+    r = contact_schedule_deadlines_optimal(windows=windows, tasks=tasks)
+    fin = dict(r.schedule.completion_times)
+    assert fin["S1"] == D(10) and fin["S2"] == D(20)
+    assert fin["BIG"] is None
+    assert r.schedule.total_bits_transferred == D(20)
+    assert r.order[:3] == ("S1", "S2", "BIG")
+    assert r.nodes_explored < 5000
+
+
+def test_aleatorio_12_autoconsistente():
+    import random
+
+    rng = random.Random(3)
+    windows = tuple((f"W{i}", "STA", "SAT", D(i * 20), D(i * 20 + 15),
+                     D(rng.randint(1, 3))) for i in range(4))
+    tasks = tuple((f"T{i}", "SAT", D(rng.randint(5, 30)),
+                   D(rng.randint(0, 30)), D(rng.randint(40, 90)))
+                  for i in range(12))
+    r = contact_schedule_deadlines_optimal(windows=windows, tasks=tasks)
+    assert r.nodes_explored <= 200000
+    by_id = {t[0]: t for t in tasks}
+    total = D(0)
+    last_end = {}
+    for seg in r.schedule.segments:
+        total += seg.bits_transferred
+        last_end[seg.task_id] = seg.end_s
+        deadline = by_id[seg.task_id][4]
+        assert deadline is None or seg.end_s <= deadline
+    assert total == r.schedule.total_bits_transferred
+    for tid, finish in r.schedule.completion_times:
+        if finish is not None:
+            assert last_end[tid] == finish
+
+
+def test_cota_20_tareas():
+    windows = (("W1", "STA", "SAT", D(0), D(10), D(1)),)
+    tasks = tuple((f"T{i}", "SAT", D(1), D(0), D(10)) for i in range(21))
+    with pytest.raises(ControlError) as exc:
+        contact_schedule_deadlines_optimal(windows=windows, tasks=tasks)
+    assert exc.value.status == ControlStatus.UNSUPPORTED
