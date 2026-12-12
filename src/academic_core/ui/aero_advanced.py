@@ -1678,6 +1678,38 @@ def _argument_of_latitude(track_units):
     return math.degrees(math.atan2(_angular_cos(head, e2),
                                    _angular_cos(head, node))) % 360.0
 
+
+def _orbit_normal(track_units):
+    """Normal del plano orbital (primer par no colineal, orientada al
+    movimiento), o None sin par válido."""
+    for i in range(len(track_units) - 1):
+        a, b = track_units[i], track_units[i + 1]
+        c = (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2],
+             a[0] * b[1] - a[1] * b[0])
+        norm = math.sqrt(sum(v * v for v in c))
+        if norm > 1e-12:
+            return tuple(v / norm for v in c)
+    return None
+
+
+def _inclination_deg(track_units):
+    """Inclinación del plano orbital en grados [0, 180], o None."""
+    normal = _orbit_normal(track_units)
+    if normal is None:
+        return None
+    return math.degrees(math.acos(max(-1.0, min(1.0, normal[2]))))
+
+
+def _altitude_extremes(radii_m, earth_radius_m=6371000.0):
+    """(perigeo_km, apogeo_km, excentricidad) desde los radios de la
+    trayectoria: e = (rmax−rmin)/(rmax+rmin); None sin muestras."""
+    if not radii_m:
+        return None
+    rmin, rmax = min(radii_m), max(radii_m)
+    ecc = (rmax - rmin) / (rmax + rmin) if (rmax + rmin) > 0 else 0.0
+    return ((rmin - earth_radius_m) / 1000.0,
+            (rmax - earth_radius_m) / 1000.0, ecc)
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -2044,6 +2076,13 @@ class _GlobeWidget(QWidget):
             _arg_lat = _argument_of_latitude(self.track_points)
             if _arg_lat is not None:
                 _summary = _summary + (f"Arg. lat.: {_arg_lat:.0f}°",)
+            _inc_deg = _inclination_deg(self.track_points)
+            if _inc_deg is not None:
+                _summary = _summary + (f"Inclinación: {_inc_deg:.1f}°",)
+            _ext = _altitude_extremes(self._track_radii)
+            if _ext is not None:
+                _summary = _summary + (
+                    f"Perigeo/Apogeo: {_ext[0]:.0f}/{_ext[1]:.0f} km (e={_ext[2]:.3f})",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
@@ -2056,6 +2095,13 @@ class _GlobeWidget(QWidget):
             head = self._rotate(self.track_points[0])
             if head[2] > 0:
                 p.drawEllipse(QPointF(cx + radius * head[0], cy - radius * head[1]), 3, 3)
+            if self._track_radii:
+                for _ext_i, _ext_c in ((min(range(len(self._track_radii)), key=lambda k: self._track_radii[k]), tokens.secondary),
+                                     (max(range(len(self._track_radii)), key=lambda k: self._track_radii[k]), color)):
+                    _er = self._rotate(self.track_points[_ext_i])
+                    if _er[2] > 0:
+                        p.setPen(QPen(QColor(_ext_c), 2))
+                        p.drawEllipse(QPointF(cx + radius * _er[0], cy - radius * _er[1]), 5, 5)
             _tang = _head_tangent(self.track_points)
             _head_r = self._rotate(self.track_points[0])
             if _tang is not None and _head_r[2] > 0:

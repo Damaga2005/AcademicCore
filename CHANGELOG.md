@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: inclinación y extremos orbitales en el globo (120ª capa)
+
+- Inclinación y perigeo/apogeo/excentricidad en el resumen con marcadores sobre la trayectoria (helpers puros verificados: sintéticos exactos y preset ISS realista). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: cobertura de estación y argumento de latitud (119ª capa)
 
 - Círculo de cobertura GS dibujado y argumento de latitud de la cabeza en el resumen (helpers puros verificados: 310° sintético exacto, cap con dot=cosψ a 1e-16). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).

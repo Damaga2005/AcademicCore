@@ -791,6 +791,35 @@ def test_globe_arg_latitud_y_cap_estacion(panel):
         assert abs(sum(p[i] * w._station_unit[i] for i in range(3))
                    - cos_psi) < 1e-12
 
+def test_globe_inclinacion_y_extremos(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _altitude_extremes,
+        _inclination_deg,
+    )
+
+    inc = math.radians(51.6)
+
+    def u(th):
+        return (math.cos(th), math.sin(th) * math.cos(inc),
+                math.sin(th) * math.sin(inc))
+
+    track = [u(math.radians(a)) for a in range(0, 121, 10)]
+    assert _inclination_deg(track) == pytest.approx(51.6, abs=1e-9)
+    retro = [u(math.radians(a)) for a in range(120, -1, -10)]
+    assert _inclination_deg(retro) == pytest.approx(128.4, abs=1e-9)
+    assert _inclination_deg([(1.0, 0.0, 0.0)]) is None
+    lo, hi, ecc = _altitude_extremes([6771000.0, 6900000.0, 6771000.0])
+    assert (lo, hi) == (pytest.approx(400.0), pytest.approx(529.0))
+    assert ecc == pytest.approx(129000.0 / 13671000.0, rel=1e-12)
+    assert _altitude_extremes([]) is None
+    w = _GlobeWidget()
+    assert _inclination_deg(w.track_points) == pytest.approx(51.62, abs=0.05)
+    wlo, whi, wecc = _altitude_extremes(w._track_radii)
+    assert 400.0 < wlo < 430.0 and 420.0 < whi < 450.0 and wecc < 0.01
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
