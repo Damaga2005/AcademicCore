@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: semilato recto en el globo (145ª capa)
+
+- Semilato recto estimado p=h²/μ desde el momento angular por cuerda (sesgo (sinΔ/Δ)² declarado) en el resumen del Workbench (helper puro verificado sobre circular consistente con Kepler cerrado exacto y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 220 tareas (144ª capa)
 
 - El óptimo exacto con deadlines sube de 200 a 220 tareas con las cotas/memoización vigentes (estructurado de 220 en 24311 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
