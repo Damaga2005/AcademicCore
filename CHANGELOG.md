@@ -1,5 +1,8 @@
 # Changelog
 
+- Oleada 11 — histéresis microscópica y acoplamiento vib-rot (§9.64): `histeresis_play_preisach_elemental` (hysterones con anchos/pesos suministrados sobre historia de campo suministrada, conmutación estricta y último-cruce inverso como segundo camino) y `niveles_moleculares_acoplados` (término −h·α_e(v+½)J(J+1) con α_e suministrado, ΔE por suma de términos como segundo camino). Registro: 272 operaciones. 9.10.2 y 9.12.2 quedan acotadas a interacción entre hysterones/GaN y anarmonicidad.
+- Verificación: tests nuevos (historia triangular con borde estricto H=c sin conmutar y caso corto contado a mano con 5 conmutaciones; R(0) acoplado ΔE=h(ν+2B−3α)) + núcleo/enunciado/sin-defaults en verde; auditoría 272/272; suite de física completa sobre el árbol final: 54 ficheros, 859 tests, exit 0.
+
 - Oleada 10 — colisión relativista con creación (§9.63): `colision_relativista_creacion` (PHY-PAR-002), inelástica en blanco fijo con estado final declarado de dos cuerpos y masas suministradas; en el CM el momento p* lo fija el invariante s y el laboratorio se obtiene por boost, con conservación E/p y reconstrucción de s como segundo camino; por debajo del umbral falla declarada. Registro: 270 operaciones. Las filas 9.12.4/9.12.5 quedan acotadas a estados finales de varios cuerpos.
 - Verificación: test nuevo (Q_CM=√18−4 en unidades m·c², conservación de energía total en laboratorio y rechazo bajo umbral) + núcleo/enunciado en verde; auditoría 270/270; suite de física completa sobre el árbol final: 54 ficheros, 857 tests, exit 0.
 

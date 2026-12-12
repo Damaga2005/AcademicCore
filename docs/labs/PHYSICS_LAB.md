@@ -14,7 +14,7 @@ Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D5)*
 
 | Bloque | Estado | Evidencia (resumen) | Hueco / límite declarado |
 |---|---|---|---|
-| Registro y núcleo común (contrato, constantes, unidades, materiales canónicos Si/Ge/GaAs, inventario PHY) | **Cubierto** | 270 operaciones registradas; `audita_laboratorio_fisica()` 270/270; suite de física 54 ficheros / 857 tests, exit 0 en local (sin CI) | — |
+| Registro y núcleo común (contrato, constantes, unidades, materiales canónicos Si/Ge/GaAs, inventario PHY) | **Cubierto** | 272 operaciones registradas; `audita_laboratorio_fisica()` 272/272; suite de física 54 ficheros / 859 tests, exit 0 en local (sin CI) | — |
 | Cobertura fundamental por áreas (§9.4–§9.12): mecánica, electromagnetismo, termodinámica, ondas, óptica, fluidos… | **Cubierto o Parcial** (matriz re-auditada el 2026-12-11 contra el registro: 25 Cubierto, 2 Cubierto-Parcial, 1 Parcial-Cubierto, 8 Parcial de 36 filas) | Operaciones con doble camino y sello por familia; detalle fila a fila en la matriz | Ver filas parciales siguientes |
 | Materiales y semiconductores (§9.10.2/§9.30–§9.31): cristalografía, difusión, vacantes, palanca, bandas/DOS, transporte, uniones | **Parcial** | Catálogo canónico Si/Ge/GaAs + oleada 5 (`materiales_avanzados.py`) | Magnetismo de sólidos/histéresis microscópica: hueco. GaN: **excluido** (sin conjunto Nc/Nv/ni/Varshni con fuente) |
 | Cuántica, átomos, nuclear y partículas (§9.12.1–§9.12.4) | **Parcial** | Pozo/túnel, niveles hidrogenoides (Rydberg), conservación relativista | Operadores/degeneración formales y oscilador cuántico: hueco. Espectros moleculares: hueco |
@@ -2461,7 +2461,7 @@ La oleada 2 de §9.24 (cerrar lagunas de cobertura fundamental reutilizando el n
 | `semiconductor_canonico` | PHY-MAT-001 | Eg Varshni, Nc/Nv/ni y portadores desde el catálogo canónico de materiales | Ley de acción de masas n·p = ni² (+ contraste con ni de libro) |
 | `banda_parabolica_dos` | PHY-SEM-001 | E(k), velocidad de grupo y DOS de banda parabólica isótropa | v_g por derivada centrada de E(k) |
 
-Límites declarados: la estática nueva cubre la viga biapoyada con cargas verticales (no hay aún solver general de equilibrio ni DCL editable — oleada 3 de visualización); la elasticidad es lineal y de tres modos cerrados; la fibra usa la aproximación escalonada de modos (V²/2); el semiconductor canónico es Boltzmann no degenerado (fuera de ahí el sello degrada a DISCREPANT con la hipótesis incumplida explícita); la banda es isótropa de banda única. El asistente de enunciado recomienda también estas operaciones (alias nuevos en `physics/enunciado.py`). Suite de física: 54 ficheros, 857 tests recogidos; `audita_laboratorio_fisica()` 270/270.
+Límites declarados: la estática nueva cubre la viga biapoyada con cargas verticales (no hay aún solver general de equilibrio ni DCL editable — oleada 3 de visualización); la elasticidad es lineal y de tres modos cerrados; la fibra usa la aproximación escalonada de modos (V²/2); el semiconductor canónico es Boltzmann no degenerado (fuera de ahí el sello degrada a DISCREPANT con la hipótesis incumplida explícita); la banda es isótropa de banda única. El asistente de enunciado recomienda también estas operaciones (alias nuevos en `physics/enunciado.py`). Suite de física: 54 ficheros, 859 tests recogidos; `audita_laboratorio_fisica()` 272/272.
 
 **Ampliación misma oleada (estado sólido y fotónica EAFO):** 7 operaciones más en `physics/estado_solido.py` y `physics/fotonica.py` (registro: 211) — `transporte_semiconductor_canonico` (PHY-SEM-004), `union_pn_canonica` (PHY-DEV-001), `heterounion_bandas` (PHY-SEM-005), `recombinacion_srh` (PHY-SEM-004), `contacto_metal_semiconductor` (PHY-SEM-005), `fibra_dispersion_modal` (PHY-PHO-002) y `enlace_optico_modulado` (PHY-PHO-001) — reutilizando portadores canónicos y el catálogo de materiales. La matriz de huecos §9.4–§9.12 contra `MAPA_PHY` vive en `docs/labs/PHYSICS_GAP_MATRIX.md`: las filas de mecánica/EM/ondas/óptica que siguen Parcial/Hueco (equilibrio general, tensor/precesión, hidrostática de superficies, Darcy, Poisson, destrucción de exergía, ciclos Diesel/Brayton, NTU, dispersión en viga, potencia acústica, instrumentos ópticos, superconductor) quedan planificadas con nombre de operación y se cierran en la siguiente tanda; no se dan por cerradas en esta oleada.
 
@@ -2650,4 +2650,13 @@ Registro: 268 operaciones. Matriz: 9.6.3 pasa a Cubierto (tensor general 3D impl
 # 9.63 Oleada 10 — colisión relativista con creación de partículas (rama `física`, 2026-12-11)
 
 `colision_relativista_creacion` (PHY-PAR-002): colisión inelástica en blanco fijo con estado final declarado de dos cuerpos (masas de productos suministradas, cuya suma puede superar las masas iniciales: la masa creada procede de la energía cinética). En el CM, momento p* y energías fijados por el invariante s; energías y velocidades en el laboratorio por transformación de Lorentz. Segundo camino: conservación de E/p totales y reconstrucción de s desde el estado final. Por debajo del umbral del canal la operación falla declarada (`BAD_INPUT`), no inventa resultado. Registro: 270 operaciones. Las filas 9.12.4/9.12.5 siguen no cubiertas solo por los estados finales de varios cuerpos (hueco restante).
+
+# 9.64 Oleada 11 — histéresis microscópica (Preisach/play) y acoplamiento vib-rot (rama `física`, 2026-12-11)
+
+| Operación | PHY | Contenido y segundo camino |
+|---|---|---|
+| `histeresis_play_preisach_elemental` | PHY-MAT-004 | Hysterones independientes con semi-anchos y pesos suministrados sobre una historia de campo suministrada; conmutación estricta H>±c_i, inicio en saturación negativa declarado, trabajo neto ∮H·dM trapezoidal. Segundo camino: último cruce recorriendo la historia al revés |
+| `niveles_moleculares_acoplados` | PHY-ATM-002 | E(v,J) con término −h·α_e(v+1/2)J(J+1) suministrado (sin anarmonicidad, declarado); segundo camino: ΔE como suma vibración + rotación − acoplamiento |
+
+Registro: 272 operaciones. Matriz: 9.10.2 sigue Parcial (queda la interacción entre hysterones y GaN) y 9.12.2 Parcial-Cubierto (queda la anarmonicidad). Nota de borde verificada en test: en H exactamente igual a c_i el histerón no conmuta (desigualdad estricta).
 

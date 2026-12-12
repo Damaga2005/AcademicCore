@@ -552,3 +552,151 @@ def colision_relativista_creacion(entrada: dict[str, Any], traza: Trace) -> dict
         ),
     }
 
+def histeresis_play_preisach_elemental(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Histéresis microscópica: modelo play/Preisach elemental discreto (PHY-MAT-004).
+
+    Colección de hysterones con semi-anchos coercitivos y pesos suministrados;
+    cada histerón conmuta arriba cuando H>+c_i y abajo cuando H<−c_i. La
+    historia de campo H(t) se suministra como lista (datos del enunciado) y
+    el estado inicial es saturación negativa declarada (todos abajo).
+    Segundo camino: estado final por último cruce de umbral recorriendo la
+    historia al revés, formulación independiente de la máquina hacia adelante.
+    Trabajo neto: integral trapezoidal ∮H·dM sobre la historia suministrada.
+    """
+    historia_raw = req(entrada, "historia_campo_T")
+    anchos_raw = req(entrada, "anchos_coercitivos_T")
+    pesos_raw = req(entrada, "pesos_hysterones")
+    ms = num(entrada, "magnetizacion_saturacion_A_m")
+    if not isinstance(historia_raw, (list, tuple)) or len(historia_raw) < 1 \
+            or not isinstance(anchos_raw, (list, tuple)) or not isinstance(pesos_raw, (list, tuple)) \
+            or len(anchos_raw) != len(pesos_raw) or len(anchos_raw) < 1:
+        raise error("BAD_INPUT", "historia_campo_T no vacía y anchos/pesos de igual longitud ≥ 1 requeridos")
+    try:
+        historia = [float(v) for v in historia_raw]
+        anchos = [float(v) for v in anchos_raw]
+        pesos = [float(v) for v in pesos_raw]
+    except (TypeError, ValueError):
+        raise error("BAD_INPUT", "historia, anchos y pesos deben ser numéricos") from None
+    if ms <= 0 or any(w < 0 for w in anchos) or any(peso < 0 for peso in pesos) or sum(pesos) <= 0:
+        raise error("BAD_INPUT", "anchos/pesos ≥ 0 con suma de pesos > 0 y Ms > 0 requeridos")
+    peso_total = sum(pesos)
+    estados = [-1.0] * len(anchos)
+    conmutaciones = 0
+    magnetizacion_previa = -ms
+    trabajo_neto = 0.0
+    for campo in historia:
+        for i, c_i in enumerate(anchos):
+            if campo > c_i and estados[i] < 0:
+                estados[i] = 1.0
+                conmutaciones += 1
+            elif campo < -c_i and estados[i] > 0:
+                estados[i] = -1.0
+                conmutaciones += 1
+        magnetizacion = ms * sum(peso * s for peso, s in zip(pesos, estados)) / peso_total
+        trabajo_neto += campo * (magnetizacion - magnetizacion_previa)
+        magnetizacion_previa = magnetizacion
+    # Segundo camino: último cruce al recorrer la historia al revés
+    estados_alt = []
+    for c_i in anchos:
+        estado = -1.0
+        for campo in reversed(historia):
+            if campo > c_i:
+                estado = 1.0
+                break
+            if campo < -c_i:
+                estado = -1.0
+                break
+        estados_alt.append(estado)
+    m_alt = ms * sum(peso * s for peso, s in zip(pesos, estados_alt)) / peso_total
+    verificado = math.isclose(magnetizacion_previa, m_alt, rel_tol=1e-12, abs_tol=1e-12)
+    traza.add(
+        kind="metodo", rule="materiales.preisach_play_discreto",
+        label="Histéresis play/Preisach elemental discreta",
+        before=f"N={len(historia)} pasos de historia, {len(anchos)} hysterones",
+        after=f"M_final={magnetizacion_previa:.6g} A/m, conmutaciones={conmutaciones}",
+        why="Hysterones independientes sin interacción (declarado); segundo camino: último cruce en orden inverso.",
+    )
+    return {
+        "valores": {
+            "magnetizacion_final_A_m": magnetizacion_previa,
+            "magnetizacion_relativa_final": magnetizacion_previa / ms,
+            "trabajo_neto_historia_J_m3": trabajo_neto,
+            "numero_conmutaciones": float(conmutaciones),
+            "numero_hysterones": float(len(anchos)),
+        },
+        "unidades": {
+            "magnetizacion_final_A_m": "A/m",
+            "magnetizacion_relativa_final": "1",
+            "trabajo_neto_historia_J_m3": "J/m^3",
+            "numero_conmutaciones": "1",
+            "numero_hysterones": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "ultimo_cruce_inverso", f"adelante={magnetizacion_previa:.6g}, inverso={m_alt:.6g}"),
+        "hipotesis": (
+            ("hysterones_sin_interaccion", "asumida"),
+            ("inicio_en_saturacion_negativa", "asumida"),
+            ("historia_suministrada", "cumplida"),
+        ),
+    }
+
+
+def niveles_moleculares_acoplados(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Transición rotovibracional con acoplamiento vib-rot (PHY-ATM-002).
+
+    E(v,J) = h·ν_e(v+1/2) + h·B_e·J(J+1) − h·α_e(v+1/2)·J(J+1), con α_e
+    suministrado (sin anarmonicidad: declarado). Absorción IR v→v+1, rama
+    R/P. Segundo camino: ΔE descompuesto en vibración + rotación pura −
+    acoplamiento, reconstruido por suma de los tres términos.
+    """
+    nu_e = num(entrada, "frecuencia_vibracion_Hz")
+    b_e = num(entrada, "constante_rotacional_Hz")
+    alfa_e = num(entrada, "constante_acoplamiento_Hz")
+    rama = req(entrada, "rama")
+    if rama not in ("R", "P"):
+        raise error("BAD_INPUT", f"rama no soportada: {rama!r} (R, P)")
+    def _ent(clave: str, minimo: int) -> int:
+        crudo = req(entrada, clave)
+        if isinstance(crudo, bool) or not isinstance(crudo, (int, float)) or int(crudo) != crudo or int(crudo) < minimo:
+            raise error("BAD_INPUT", f"«{clave}» debe ser un entero ≥ {minimo}, llegó {crudo!r}")
+        return int(crudo)
+    v_ini = _ent("v_inicial", 0)
+    j_ini = _ent("J_inicial", 0)
+    if nu_e <= 0 or b_e < 0 or (rama == "P" and j_ini < 1):
+        raise error("BAD_INPUT", "frecuencia_vibracion_Hz > 0, constante_rotacional_Hz ≥ 0 y J_inicial ≥ 1 en rama P")
+    hpl = _cte("h")
+    c_luz = _cte("c")
+    j_fin = j_ini + 1 if rama == "R" else j_ini - 1
+    def energia(v: int, j: int) -> float:
+        return hpl * (nu_e * (v + 0.5) + b_e * j * (j + 1) - alfa_e * (v + 0.5) * j * (j + 1))
+    delta_e = energia(v_ini + 1, j_fin) - energia(v_ini, j_ini)
+    term_vib = hpl * nu_e
+    term_rot = hpl * b_e * (j_fin * (j_fin + 1) - j_ini * (j_ini + 1))
+    term_acopl = -hpl * alfa_e * ((v_ini + 1.5) * j_fin * (j_fin + 1) - (v_ini + 0.5) * j_ini * (j_ini + 1))
+    verificado = math.isclose(delta_e, term_vib + term_rot + term_acopl, rel_tol=1e-12)
+    lam = hpl * c_luz / delta_e if delta_e > 0 else float("inf")
+    traza.add(
+        kind="metodo", rule="atomicos.rotovibracional_acoplado",
+        label=f"Transición rotovibracional acoplada rama {rama}",
+        before=f"ν_e={nu_e:g} Hz, α_e={alfa_e:g} Hz, v={v_ini}, J={j_ini}→{j_fin}",
+        after=f"ΔE={delta_e:.6g} J (λ={lam:.6g} m)",
+        why="Armónico/rígido + término de acoplamiento α_e suministrado; segundo camino: ΔE por suma de términos.",
+    )
+    return {
+        "valores": {
+            "delta_E_J": delta_e, "delta_E_eV": delta_e / _cte("e"),
+            "lambda_m": lam,
+            "termino_acoplamiento_J": term_acopl,
+            "J_final": float(j_fin), "rama": rama,
+        },
+        "unidades": {
+            "delta_E_J": "J", "delta_E_eV": "eV",
+            "lambda_m": "m", "termino_acoplamiento_J": "J",
+            "J_final": "1", "rama": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "descomposicion_terminos", f"ΔE={delta_e:.6g}, suma={term_vib + term_rot + term_acopl:.6g}"),
+        "hipotesis": (
+            ("sin_anarmonicidad_declarado", "asumida"),
+            ("acoplamiento_alpha_e_suministrado", "cumplida"),
+        ),
+    }
+

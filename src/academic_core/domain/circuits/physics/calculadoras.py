@@ -426,6 +426,8 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "aberraciones_seidel_aplicacion": huecos_fisica.aberraciones_seidel_aplicacion,
     "oscilador_cuantico_armonico": huecos_fisica.oscilador_cuantico_armonico,
     "colision_relativista_creacion": huecos_fisica.colision_relativista_creacion,
+    "histeresis_play_preisach_elemental": huecos_fisica.histeresis_play_preisach_elemental,
+    "niveles_moleculares_acoplados": huecos_fisica.niveles_moleculares_acoplados,
 }
 
 

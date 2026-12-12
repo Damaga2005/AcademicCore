@@ -185,3 +185,32 @@ def test_colision_con_creacion_conserva_e_p():
             "masa_proyectil_kg": mp, "masa_blanco_kg": mp,
             "masa_producto1_kg": mp, "masa_producto2_kg": 3 * mp,
             "energia_proyectil_total_J": 2.0 * mc2})
+
+def test_preisach_historia_conocida():
+    # Historia triangular -0.05 -> +0.05 -> -0.05 -> +0.02 con 3 hysterones
+    r = _calc("histeresis_play_preisach_elemental")
+    assert r.ok
+    # Al final H=0.02: conmutan los de c=0.001/0.005 (0.4+0.35) pero el de
+    # c=0.02 no (hace falta H > c estricto) -> M/Ms = 0.75 - 0.25 = 0.5
+    assert r.valores["magnetizacion_relativa_final"] == pytest.approx(0.5)
+    # Historia corta calculable a mano
+    r2 = _calc("histeresis_play_preisach_elemental", {
+        "historia_campo_T": [0.006, -0.006, 0.003],
+        "anchos_coercitivos_T": [0.005, 0.002],
+        "pesos_hysterones": [0.5, 0.5],
+        "magnetizacion_saturacion_A_m": 100.0})
+    assert r2.ok
+    # 0.006: ambos arriba (+1); -0.006: ambos abajo (-1); 0.003: solo el de
+    # c=0.002 conmuta arriba -> M/Ms = 0.5*(+1) + 0.5*(-1) = 0
+    assert r2.valores["magnetizacion_relativa_final"] == pytest.approx(0.0, abs=1e-15)
+    assert r2.valores["numero_conmutaciones"] == 5.0
+
+
+def test_niveles_acoplados_rama_r():
+    r = _calc("niveles_moleculares_acoplados")
+    assert r.ok
+    # R(0): dE = h*(nu + 2B - 3*alpha)  [acopl: -alfa*(1.5*2 - 0.5*0) = -3 alfa]
+    delta_esp = _cte("h") * (6e13 + 2 * 3e9 - 3 * 3e7)
+    assert r.valores["delta_E_J"] == pytest.approx(delta_esp)
+    assert r.valores["termino_acoplamiento_J"] == pytest.approx(
+        -_cte("h") * 3 * 3e7)

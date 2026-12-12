@@ -161,6 +161,8 @@ _EXCEPCIONES: dict[str, str] = {
     "aberraciones_seidel_aplicacion": "PHY-OPT-001",
     "oscilador_cuantico_armonico": "PHY-QNT-001",
     "colision_relativista_creacion": "PHY-PAR-002",
+    "histeresis_play_preisach_elemental": "PHY-MAT-004",
+    "niveles_moleculares_acoplados": "PHY-ATM-002",
     "regresion_experimental": "PHY-EXP-002",
     "calibracion_instrumento": "PHY-EXP-001",
     "integrador_edo_convergencia": "PHY-CMP-001",
