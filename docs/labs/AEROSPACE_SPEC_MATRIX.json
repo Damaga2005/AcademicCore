@@ -1,24 +1,24 @@
 {
   "provenance": [
     {
-      "bytes": 164846,
+      "bytes": 164895,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "16246d0d1ef5231107ceaa631df9494bee412e6a7c62fd05948bbaaf1517b205",
+      "sha256": "b7f61ec810014b7d9bfbf534c442ddb6f9ac357c1a4a0db31710bbbb82391321",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 14655,
+      "bytes": 14755,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "90f715edf00452d9039399583066ee6a13bf39c135f28464cad3072756ca8bc5",
+      "sha256": "a43344df655248c7e3b9bc7873af2a356bbe2b77380e3ff90bedecdd717a220d",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 86496,
+      "bytes": 87360,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "5c876d7c276500a88c0d71d36bd3ededc07835ed2ccc9086c07ff94add7cc6e1",
+      "sha256": "090bb1683618c71b07dd2dc8e0bee713a50e5fc53d321ac2c7842e69e03398f1",
       "source_id": "estado-limitaciones"
     },
     {
@@ -157,14 +157,17 @@
       "status_code": "basic"
     },
     {
-      "evidence": "`ProvenanceEntry` en `system_model.py` y registro SHA256 de artefactos en `docs/labs/AEROSPACE_SPEC_MATRIX.json` (capa 41); SHA de papers GATE en sus docs de validación",
+      "evidence": "`ProvenanceEntry` en `system_model.py` y registro SHA256 de artefactos en `docs/labs/AEROSPACE_SPEC_MATRIX.json` (capa 41), unificados con los SHA citados en validación/búsqueda en `tools/aero_provenance_registry.py` → `AEROSPACE_PROVENANCE_REGISTRY.json` (capa 86)",
       "evidence_paths": [
-        "docs/labs/AEROSPACE_SPEC_MATRIX.json"
+        "docs/labs/AEROSPACE_SPEC_MATRIX.json",
+        "tools/aero_provenance_registry.py"
       ],
       "evidence_refs": [
         "ProvenanceEntry",
         "system_model.py",
-        "docs/labs/AEROSPACE_SPEC_MATRIX.json"
+        "docs/labs/AEROSPACE_SPEC_MATRIX.json",
+        "tools/aero_provenance_registry.py",
+        "AEROSPACE_PROVENANCE_REGISTRY.json"
       ],
       "req_id": "AE-SYS-004",
       "status": "IMPLEMENTADO (básico)",

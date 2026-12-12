@@ -17,7 +17,7 @@
 | AE-SYS-001 | IMPLEMENTADO (básico) | `src/academic_core/domain/circuits/orbital/system_model.py` (`MissionModel` versionado, capa 41) y `mission.py`; el Workbench de UI es AE-UI-001 |
 | AE-SYS-002 | IMPLEMENTADO | `docs/labs/AEROSPACE_SPEC_MATRIX.json` generada por `tools/aero_spec_matrix.py` desde este anexo, con test de reproducibilidad en `tests/test_aero_system_model.py` (capa 41) |
 | AE-SYS-003 | IMPLEMENTADO (básico) | `mission_rollup` en `system_model.py` (masa/potencia/datos/térmico/Δv integrados y margen de enlace como dato; capa 41); presupuestos finos integrados desde sectores `mission_rollup_from_fine_budgets` (EPS/térmica/propulsión/enlace calculados; capa 85) |
-| AE-SYS-004 | IMPLEMENTADO (básico) | `ProvenanceEntry` en `system_model.py` y registro SHA256 de artefactos en `docs/labs/AEROSPACE_SPEC_MATRIX.json` (capa 41); SHA de papers GATE en sus docs de validación |
+| AE-SYS-004 | IMPLEMENTADO (básico) | `ProvenanceEntry` en `system_model.py` y registro SHA256 de artefactos en `docs/labs/AEROSPACE_SPEC_MATRIX.json` (capa 41), unificados con los SHA citados en validación/búsqueda en `tools/aero_provenance_registry.py` → `AEROSPACE_PROVENANCE_REGISTRY.json` (capa 86) |
 | AE-ORB-001 | IMPLEMENTADO | `earth_attitude` (IAU 1980), `calendar_dates`, astrometría A-02; IAU 2000A/2006 ausentes (sin coeficientes en el entorno) |
 | AE-ORB-002 | IMPLEMENTADO (ORACULO) | Pila de fuerzas + RK4 general y SGP4 completo validados contra referencia y optimizador bielíptico `bielliptic_optimize_apogee` (capa 61) y porkchop lambertiano `lambert_porkchop_search` (capa 62) (fuera de inventario certificado) |
 | AE-ORB-003 | IMPLEMENTADO (ORACULO) | `cr3bp_collinear_points`/`cr3bp_propagate` (capa 39) con invariante de Jacobi |
