@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: óptimo de contactos con deadlines B&B (83ª capa)
+
+- `contact_schedule_deadlines_optimal`: branch-and-bound ≤14 tareas con deadlines por tarea, poda lexicográfica y UNSUPPORTED si excede nodos (contraejemplo y fuerza bruta aleatoria verificados). Cierra deadlines/>8 de AE-GND-001 en ese alcance acotado. Solver contact_deadline_opt en la UI. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: planificación óptima de contactos (82ª capa)
 
 - `contact_schedule_optimal`: exacto por permutaciones ≤8 tareas sobre el relleno greedy (objetivo completadas/bits; contraejemplo BIG vs S1+S2 y fuerza bruta en instancias pequeñas verificados). Cierra el «más allá del greedy» de AE-GND-001 en ese alcance; >8/deadlines: no. Solver contact_opt en la UI. Puertas sin cambios (14 + 51).

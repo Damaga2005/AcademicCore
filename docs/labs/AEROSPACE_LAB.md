@@ -40,7 +40,7 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 | AE-OPT-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Presupuesto FSOC (capa 3); `optical_pat_budget` pérdida + adquisición por barrido (capa 58); lazo fino RSS (capa 75) |
 | AE-GNSS-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Solver de pseudodistancias y DOP (satcom); `gnss_ins_fusion` Kalman 1D [pos,vel,sesgo] vs INS-only (capa 58); INS 3D traslacional (capa 76) |
 | AE-NET-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `dtn_route_bundles` store-and-forward con TTL y serialización por contacto (capa 57) y `dtn_route_bundles_prioritized` con prioridad estática offline (desempate por plazo, capa 73); QoS dinámico/preemptivo: no |
-| AE-GND-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Visibilidad/huella/contactos geométricos (`ground.py`); greedy (capa 57) y óptimo exacto ≤8 tareas (capa 82) |
+| AE-GND-001 | Implementado y cubierto | IMPLEMENTADO (básico) | Visibilidad/huella/contactos geométricos (`ground.py`); greedy (capa 57) y óptimo ≤8 (capa 82) y B&B deadlines ≤14 (capa 83) |
 | AE-OPS-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `mission_operations_simulation` timeline con telemetría, telecomandos, fallos inyectados y safe-mode (capa 63, básico) |
 | AE-REL-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `mission_reliability` serie/paralelo y árbol de fallos con cortes mínimos y probabilidad exacta (capa 42) y FMEA tabular RPN `fmea_table` (capa 45) |
 | AE-SIM-001 | Parcial con hueco concreto | PARCIAL | Acoplamientos puntuales (quemado acoplado, OD batch) y simulación de operaciones integrada con telemetría/fallos (capas 57–63); Monte Carlo de misión sobre la ops-sim y expediente replayable con digest (capa 64); co-simulación general (capa 80); multi-dominio completo: no |
@@ -74,7 +74,7 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 | AE-OPT-001 | Dinámica temporal del lazo de tracking y fading atmosférico (hoy ganancia RSS estática como dato, capa 75) | «dinámica temporal: no» |
 | AE-GNSS-001 | Actitud, giroscopios e INS strapdown completo (hoy traslación 3D por ejes, capa 76) | «actitud/giroscopios: no» |
 | AE-NET-001 | QoS dinámico/preemptivo y clases de servicio con garantía de tasa (hoy prioridad estática offline con desempate por plazo) | «QoS dinámico/preemptivo: no» (capa 73) |
-| AE-GND-001 | Óptimo exacto para >8 tareas y objetivos con deadlines (hoy exacto ≤8 por permutaciones, capa 82) | «óptimo acotado: ≤8» |
+| AE-GND-001 | Óptimo exacto para >14 tareas (hoy B&B ≤14 con deadlines y presupuesto de nodos, capa 83) | «óptimo acotado: ≤14» |
 | AE-OPS-001 | Sin hueco «: no» nombrado; su límite sistémico es AE-SIM-001 (co-simulación general externa, PARCIAL) | filas AE-OPS-001/AE-SIM-001 |
 | AE-REL-001 | Sin hueco «: no» nombrado; alcance: serie/paralelo, árbol de fallos con cortes mínimos y FMEA tabular RPN | fila AE-REL-001 |
 | AE-REP-001 | Informe desde la misión completa (hoy informe reproducible por MissionModel) | «informe reproducible por modelo» |
