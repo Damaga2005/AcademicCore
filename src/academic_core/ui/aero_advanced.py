@@ -2328,6 +2328,33 @@ def _horizon_margin_deg(station_unit, u, radius_m,
                                                   earth_radius_m / radius_m))))
     return psi_hor - _central_angle_deg(station_unit, u)
 
+
+
+def _central_angle_rate_deg_s(station_unit, track_units, sample_step_s):
+    """Tasa del ángulo central GS (°/s) por diferencia finita entre
+    las dos primeras muestras; None sin dos muestras o sin paso
+    válido."""
+    if sample_step_s is None or sample_step_s <= 0 or len(track_units) < 2:
+        return None
+    d = (_central_angle_deg(station_unit, track_units[1])
+         - _central_angle_deg(station_unit, track_units[0]))
+    return d / sample_step_s
+
+
+def _horizon_margin_rate_deg_s(station_unit, track_units, radii_m,
+                               sample_step_s):
+    """Tasa del margen al horizonte (°/s) por diferencia finita
+    entre las dos primeras muestras (cada una con su radio); None
+    sin dos muestras/radios alineados o sin paso válido."""
+    if (sample_step_s is None or sample_step_s <= 0
+            or len(track_units) < 2 or len(radii_m) < 2):
+        return None
+    m0 = _horizon_margin_deg(station_unit, track_units[0], radii_m[0])
+    m1 = _horizon_margin_deg(station_unit, track_units[1], radii_m[1])
+    if m0 is None or m1 is None:
+        return None
+    return (m1 - m0) / sample_step_s
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -2837,6 +2864,12 @@ class _GlobeWidget(QWidget):
                 _psi = _central_angle_deg(self._station_unit, self.track_points[0])
                 _hmarg = _horizon_margin_deg(self._station_unit, self.track_points[0], self._track_radii[0])
                 _summary = _summary + (f"Ángulo central GS: {_psi:.1f}°", f"Margen horizonte: {_hmarg:+.1f}°")
+            _psir = _central_angle_rate_deg_s(self._station_unit, self.track_points, getattr(self, "_track_step_s", None))
+            if _psir is not None:
+                _summary = _summary + (f"Tasa ψ GS: {_psir:+.4f} °/s",)
+            _hmr = _horizon_margin_rate_deg_s(self._station_unit, self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
+            if _hmr is not None:
+                _summary = _summary + (f"Tasa margen hor.: {_hmr:+.4f} °/s",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
