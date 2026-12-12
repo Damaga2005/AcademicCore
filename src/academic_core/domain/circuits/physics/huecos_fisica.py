@@ -987,3 +987,134 @@ def seidel_desde_traza_paraxial(entrada: dict[str, Any], traza: Trace) -> dict[s
         ),
     }
 
+def operadores_escalera_armonico(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Álgebra de operadores escalera del oscilador armónico (PHY-QNT-001).
+
+    Desde masa, frecuencia y n suministrados: coeficientes de
+    a|n⟩=√n|n−1⟩ y a†|n⟩=√(n+1)|n+1⟩, ⟨x²⟩ y ⟨p²⟩ en el autoestado |n⟩, y
+    el conmutador [a,a†]=1 evaluado por su acción sobre |n⟩.
+    Segundo camino: ⟨x²⟩/⟨p²⟩ recomputados sumando las rutas de escalera
+    que vuelven a |n⟩ (a·a† y a†·a por separado), sin las fórmulas cerradas.
+    """
+    masa = num(entrada, "masa_kg")
+    frecu = num(entrada, "frecuencia_Hz")
+    n_crudo = req(entrada, "n")
+    if isinstance(n_crudo, bool) or not isinstance(n_crudo, (int, float)) \
+            or int(n_crudo) != n_crudo or int(n_crudo) < 0:
+        raise error("BAD_INPUT", f"«n» debe ser un entero ≥ 0, llegó {n_crudo!r}")
+    n_nivel = int(n_crudo)
+    if masa <= 0 or frecu <= 0:
+        raise error("BAD_INPUT", "masa_kg y frecuencia_Hz deben ser > 0")
+    hbar = _cte("hbar")
+    omega = 2.0 * math.pi * frecu
+    coef_bajar = math.sqrt(n_nivel)
+    coef_subir = math.sqrt(n_nivel + 1)
+    factor_x = math.sqrt(hbar / (2.0 * masa * omega))
+    factor_p = math.sqrt(masa * hbar * omega / 2.0)
+    x2 = factor_x ** 2 * (2.0 * n_nivel + 1.0)
+    p2 = factor_p ** 2 * (2.0 * n_nivel + 1.0)
+    # Segundo camino: rutas de escalera que regresan a |n> (a*a† y a†*a)
+    ruta_aa_daga = coef_subir * math.sqrt(n_nivel + 1)  # a(a†|n>) = √(n+1)·√(n+1)|n>
+    ruta_ada = coef_bajar * math.sqrt(n_nivel) if n_nivel > 0 else 0.0
+    conmutador = ruta_aa_daga - ruta_ada
+    x2_alt = factor_x ** 2 * (ruta_aa_daga + ruta_ada)
+    p2_alt = factor_p ** 2 * (ruta_aa_daga + ruta_ada)
+    verificado = (math.isclose(conmutador, 1.0, rel_tol=1e-12)
+                  and math.isclose(x2, x2_alt, rel_tol=1e-12)
+                  and math.isclose(p2, p2_alt, rel_tol=1e-12))
+    traza.add(
+        kind="metodo", rule="cuantica.operadores_escalera",
+        label="Álgebra de operadores escalera (oscilador armónico)",
+        before=f"n={n_nivel}, m={masa:g} kg, ν={frecu:g} Hz",
+        after=f"a|n>={coef_bajar:.6g}|n-1>, a†|n>={coef_subir:.6g}|n+1>, [a,a†]={conmutador:.6g}",
+        why="Accion de escalera sobre |n>; segundo camino: rutas que regresan a |n> y conmutador desde coeficientes.",
+    )
+    return {
+        "valores": {
+            "coeficiente_bajar": coef_bajar,
+            "coeficiente_subir": coef_subir,
+            "x2_esperado_m2": x2,
+            "p2_esperado_kg2_m2_s2": p2,
+            "conmutador_a_ada": conmutador,
+            "numero_cuantico_n": float(n_nivel),
+        },
+        "unidades": {
+            "coeficiente_bajar": "1",
+            "coeficiente_subir": "1",
+            "x2_esperado_m2": "m^2",
+            "p2_esperado_kg2_m2_s2": "kg^2 m^2/s^2",
+            "conmutador_a_ada": "1",
+            "numero_cuantico_n": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "rutas_escalera_y_conmutador", f"[a,a†]={conmutador:.6g}, x2_alt={x2_alt:.6g}"),
+        "hipotesis": (
+            ("oscilador_armonico_1d", "cumplida"),
+            ("autoestado_de_energia_n", "asumida"),
+        ),
+    }
+
+
+def niveles_moleculares_distorsion_centrifuga(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Rotovibracional con anarmonicidad, acoplamiento y distorsión centrífuga (PHY-ATM-002).
+
+    E(v,J) = h·ν_e(v+1/2)(1−x_e(v+1/2)) + h·B_e·J(J+1) − h·α_e(v+1/2)J(J+1)
+             − h·D_e·[J(J+1)]², con x_e, α_e y D_e suministrados.
+    Segundo camino: ΔE como suma de los cinco términos por separado.
+    """
+    nu_e = num(entrada, "frecuencia_vibracion_Hz")
+    x_e = num(entrada, "constante_anarmonicidad_xe")
+    b_e = num(entrada, "constante_rotacional_Hz")
+    alfa_e = num(entrada, "constante_acoplamiento_Hz")
+    d_e = num(entrada, "constante_distorsion_centrifuga_Hz")
+    rama = req(entrada, "rama")
+    if rama not in ("R", "P"):
+        raise error("BAD_INPUT", f"rama no soportada: {rama!r} (R, P)")
+    def _ent(clave: str, minimo: int) -> int:
+        crudo = req(entrada, clave)
+        if isinstance(crudo, bool) or not isinstance(crudo, (int, float)) or int(crudo) != crudo or int(crudo) < minimo:
+            raise error("BAD_INPUT", f"«{clave}» debe ser un entero ≥ {minimo}, llegó {crudo!r}")
+        return int(crudo)
+    v_ini = _ent("v_inicial", 0)
+    j_ini = _ent("J_inicial", 0)
+    if nu_e <= 0 or b_e < 0 or (rama == "P" and j_ini < 1):
+        raise error("BAD_INPUT", "frecuencia_vibracion_Hz > 0, constante_rotacional_Hz ≥ 0 y J_inicial ≥ 1 en rama P")
+    hpl = _cte("h")
+    c_luz = _cte("c")
+    j_fin = j_ini + 1 if rama == "R" else j_ini - 1
+    def energia(v: int, j: int) -> float:
+        jj = j * (j + 1)
+        return hpl * (nu_e * (v + 0.5) * (1.0 - x_e * (v + 0.5))
+                      + b_e * jj - alfa_e * (v + 0.5) * jj - d_e * jj * jj)
+    delta_e = energia(v_ini + 1, j_fin) - energia(v_ini, j_ini)
+    term_vib = hpl * nu_e * ((v_ini + 1.5) * (1.0 - x_e * (v_ini + 1.5)) - (v_ini + 0.5) * (1.0 - x_e * (v_ini + 0.5)))
+    term_rot = hpl * b_e * (j_fin * (j_fin + 1) - j_ini * (j_ini + 1))
+    term_acopl = -hpl * alfa_e * ((v_ini + 1.5) * j_fin * (j_fin + 1) - (v_ini + 0.5) * j_ini * (j_ini + 1))
+    term_centr = -hpl * d_e * ((j_fin * (j_fin + 1)) ** 2 - (j_ini * (j_ini + 1)) ** 2)
+    verificado = math.isclose(delta_e, term_vib + term_rot + term_acopl + term_centr, rel_tol=1e-12)
+    lam = hpl * c_luz / delta_e if delta_e > 0 else float("inf")
+    traza.add(
+        kind="metodo", rule="atomicos.rotovibracional_distorsion",
+        label=f"Rotovibracional con distorsión centrífuga rama {rama}",
+        before=f"D_e={d_e:g} Hz, v={v_ini}, J={j_ini}→{j_fin}",
+        after=f"ΔE={delta_e:.6g} J (término centrífugo {term_centr:.6g} J)",
+        why="Termino de distorsion -h*D_e*[J(J+1)]^2 suministrado; segundo camino: suma de los cinco terminos.",
+    )
+    return {
+        "valores": {
+            "delta_E_J": delta_e, "delta_E_eV": delta_e / _cte("e"),
+            "lambda_m": lam,
+            "termino_distorsion_centrifuga_J": term_centr,
+            "J_final": float(j_fin), "rama": rama,
+        },
+        "unidades": {
+            "delta_E_J": "J", "delta_E_eV": "eV",
+            "lambda_m": "m", "termino_distorsion_centrifuga_J": "J",
+            "J_final": "1", "rama": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "descomposicion_cinco_terminos", f"ΔE={delta_e:.6g}, suma={term_vib + term_rot + term_acopl + term_centr:.6g}"),
+        "hipotesis": (
+            ("terminos_hasta_distorsion_centrifuga", "asumida"),
+            ("constantes_suministradas", "cumplida"),
+        ),
+    }
+

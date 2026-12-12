@@ -167,6 +167,8 @@ _EXCEPCIONES: dict[str, str] = {
     "niveles_moleculares_acoplados": "PHY-ATM-002",
     "secciones_eficaces_reaccion": "PHY-NUC-001",
     "niveles_moleculares_anarmonicos": "PHY-ATM-002",
+    "operadores_escalera_armonico": "PHY-QNT-001",
+    "niveles_moleculares_distorsion_centrifuga": "PHY-ATM-002",
     "regresion_experimental": "PHY-EXP-002",
     "calibracion_instrumento": "PHY-EXP-001",
     "integrador_edo_convergencia": "PHY-CMP-001",

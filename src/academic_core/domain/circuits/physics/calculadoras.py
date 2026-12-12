@@ -432,6 +432,8 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "niveles_moleculares_acoplados": huecos_fisica.niveles_moleculares_acoplados,
     "secciones_eficaces_reaccion": huecos_fisica.secciones_eficaces_reaccion,
     "niveles_moleculares_anarmonicos": huecos_fisica.niveles_moleculares_anarmonicos,
+    "operadores_escalera_armonico": huecos_fisica.operadores_escalera_armonico,
+    "niveles_moleculares_distorsion_centrifuga": huecos_fisica.niveles_moleculares_distorsion_centrifuga,
 }
 
 

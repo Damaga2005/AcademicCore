@@ -1,5 +1,8 @@
 # Changelog
 
+- Oleada 14 — operadores escalera y distorsión centrífuga (§9.67): `operadores_escalera_armonico` (PHY-QNT-001; coeficientes √n/√(n+1), ⟨x²⟩/⟨p²⟩ y [a,a†] por rutas de escalera que regresan a |n⟩) y `niveles_moleculares_distorsion_centrifuga` (PHY-ATM-002; término −h·D_e[J(J+1)]² suministrado, ΔE por suma de cinco términos). Registro: 278 operaciones.
+- Verificación: tests nuevos (conmutador [a,a†]=1 también para n=0 con a|0⟩=0, ⟨x²⟩ con ħ literal independiente; R(0) con término centrífugo −4hD_e) + núcleo/enunciado en verde; auditoría 278/278; suite de física completa sobre el árbol final: 54 ficheros, 865 tests, exit 0.
+
 - Oleada 13 — dinámica inversa y Seidel desde trazado (§9.66): `dinamica_inversa_fuerza_variable` (PHY-MEC-007; F(t) desde posiciones muestreadas con paso uniforme, diferencias centradas y teorema trabajo-energía discreto) y `seidel_desde_traza_paraxial` (PHY-OPT-001; S_I/S_II/S_III + Petzval desde radios/índices/alturas/ángulos suministrados, residuo del invariante paraxial como segundo camino; S_V declarado fuera). Registro: 276 operaciones.
 - Verificación: tests nuevos (parábola x=t² exacta para diferencias centradas con W=ΔEc; superficie única de Seidel calculada a mano S_I/S_III/Petzval) + núcleo/enunciado/sin-defaults en verde; auditoría 276/276; suite de física completa sobre el árbol final: 54 ficheros, 863 tests, exit 0.
 

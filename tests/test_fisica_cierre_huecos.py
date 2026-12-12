@@ -265,3 +265,28 @@ def test_seidel_una_superficie_a_mano():
     assert r.valores["S_III_astigmatismo_m"] == pytest.approx(
         -a_prin * a_prin * y * du_p)
     assert r.valores["S_IV_petzval_1_m"] == pytest.approx(5.0 / 1.5)
+
+def test_operadores_escalera_conmutador_y_x2():
+    r = _calc("operadores_escalera_armonico")
+    assert r.ok
+    assert r.valores["coeficiente_bajar"] == pytest.approx(math.sqrt(2.0))
+    assert r.valores["coeficiente_subir"] == pytest.approx(math.sqrt(3.0))
+    assert r.valores["conmutador_a_ada"] == pytest.approx(1.0, rel=1e-12)
+    hbar_lit = 1.054571817e-34
+    omega = 2.0 * math.pi * 1e12
+    assert r.valores["x2_esperado_m2"] == pytest.approx(
+        hbar_lit / (2.0 * 1e-25 * omega) * 5.0, rel=1e-9)
+    r0 = _calc("operadores_escalera_armonico",
+               {"masa_kg": 1e-25, "frecuencia_Hz": 1e12, "n": 0})
+    assert r0.valores["coeficiente_bajar"] == 0.0
+    assert r0.valores["conmutador_a_ada"] == pytest.approx(1.0, rel=1e-12)
+
+
+def test_distorsion_centrifuga_rama_r():
+    r = _calc("niveles_moleculares_distorsion_centrifuga")
+    assert r.ok
+    # R(0): dE/h = nu(1-2xe) + 2B - 3alpha - 4D
+    delta_esp = _cte("h") * (6e13 * (1.0 - 2 * 0.005) + 2 * 3e9 - 3 * 3e7 - 4 * 3e4)
+    assert r.valores["delta_E_J"] == pytest.approx(delta_esp, rel=1e-12)
+    assert r.valores["termino_distorsion_centrifuga_J"] == pytest.approx(
+        -_cte("h") * 4 * 3e4)

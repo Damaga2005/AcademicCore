@@ -1497,6 +1497,9 @@ MUESTRAS: dict[str, dict[str, Any]] = {
     "dinamica_inversa_fuerza_variable": {"tiempos_s": [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0], "posiciones_m": [0.0, 0.01, 0.04, 0.09, 0.16, 0.25, 0.36, 0.49, 0.64, 0.81, 1.0], "masa_kg": 2.0},
     "seidel_desde_traza_paraxial": {"radios_m": [0.1], "indices_antes": [1.0], "indices_despues": [1.5], "alturas_marginales_m": [0.01], "alturas_principales_m": [0.005], "angulos_marginales_rad": [0.01], "angulos_principales_rad": [0.002]},
 
+    "operadores_escalera_armonico": {"masa_kg": 1e-25, "frecuencia_Hz": 1000000000000.0, "n": 2},
+    "niveles_moleculares_distorsion_centrifuga": {"frecuencia_vibracion_Hz": 6e13, "constante_anarmonicidad_xe": 0.005, "constante_rotacional_Hz": 3e9, "constante_acoplamiento_Hz": 3e7, "constante_distorsion_centrifuga_Hz": 3e4, "rama": "R", "v_inicial": 0, "J_inicial": 0},
+
 }
 
 

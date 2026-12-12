@@ -14,7 +14,7 @@ Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D5)*
 
 | Bloque | Estado | Evidencia (resumen) | Hueco / límite declarado |
 |---|---|---|---|
-| Registro y núcleo común (contrato, constantes, unidades, materiales canónicos Si/Ge/GaAs, inventario PHY) | **Cubierto** | 276 operaciones registradas; `audita_laboratorio_fisica()` 276/276; suite de física 54 ficheros / 863 tests, exit 0 en local (sin CI) | — |
+| Registro y núcleo común (contrato, constantes, unidades, materiales canónicos Si/Ge/GaAs, inventario PHY) | **Cubierto** | 278 operaciones registradas; `audita_laboratorio_fisica()` 278/278; suite de física 54 ficheros / 865 tests, exit 0 en local (sin CI) | — |
 | Cobertura fundamental por áreas (§9.4–§9.12): mecánica, electromagnetismo, termodinámica, ondas, óptica, fluidos… | **Cubierto o Parcial** (matriz re-auditada el 2026-12-11 contra el registro: 25 Cubierto, 2 Cubierto-Parcial, 1 Parcial-Cubierto, 8 Parcial de 36 filas) | Operaciones con doble camino y sello por familia; detalle fila a fila en la matriz | Ver filas parciales siguientes |
 | Materiales y semiconductores (§9.10.2/§9.30–§9.31): cristalografía, difusión, vacantes, palanca, bandas/DOS, transporte, uniones | **Parcial** | Catálogo canónico Si/Ge/GaAs + oleada 5 (`materiales_avanzados.py`) | Magnetismo de sólidos/histéresis microscópica: hueco. GaN: **excluido** (sin conjunto Nc/Nv/ni/Varshni con fuente) |
 | Cuántica, átomos, nuclear y partículas (§9.12.1–§9.12.4) | **Parcial** | Pozo/túnel, niveles hidrogenoides (Rydberg), conservación relativista | Operadores/degeneración formales y oscilador cuántico: hueco. Espectros moleculares: hueco |
@@ -2461,7 +2461,7 @@ La oleada 2 de §9.24 (cerrar lagunas de cobertura fundamental reutilizando el n
 | `semiconductor_canonico` | PHY-MAT-001 | Eg Varshni, Nc/Nv/ni y portadores desde el catálogo canónico de materiales | Ley de acción de masas n·p = ni² (+ contraste con ni de libro) |
 | `banda_parabolica_dos` | PHY-SEM-001 | E(k), velocidad de grupo y DOS de banda parabólica isótropa | v_g por derivada centrada de E(k) |
 
-Límites declarados: la estática nueva cubre la viga biapoyada con cargas verticales (no hay aún solver general de equilibrio ni DCL editable — oleada 3 de visualización); la elasticidad es lineal y de tres modos cerrados; la fibra usa la aproximación escalonada de modos (V²/2); el semiconductor canónico es Boltzmann no degenerado (fuera de ahí el sello degrada a DISCREPANT con la hipótesis incumplida explícita); la banda es isótropa de banda única. El asistente de enunciado recomienda también estas operaciones (alias nuevos en `physics/enunciado.py`). Suite de física: 54 ficheros, 863 tests recogidos; `audita_laboratorio_fisica()` 276/276.
+Límites declarados: la estática nueva cubre la viga biapoyada con cargas verticales (no hay aún solver general de equilibrio ni DCL editable — oleada 3 de visualización); la elasticidad es lineal y de tres modos cerrados; la fibra usa la aproximación escalonada de modos (V²/2); el semiconductor canónico es Boltzmann no degenerado (fuera de ahí el sello degrada a DISCREPANT con la hipótesis incumplida explícita); la banda es isótropa de banda única. El asistente de enunciado recomienda también estas operaciones (alias nuevos en `physics/enunciado.py`). Suite de física: 54 ficheros, 865 tests recogidos; `audita_laboratorio_fisica()` 278/278.
 
 **Ampliación misma oleada (estado sólido y fotónica EAFO):** 7 operaciones más en `physics/estado_solido.py` y `physics/fotonica.py` (registro: 211) — `transporte_semiconductor_canonico` (PHY-SEM-004), `union_pn_canonica` (PHY-DEV-001), `heterounion_bandas` (PHY-SEM-005), `recombinacion_srh` (PHY-SEM-004), `contacto_metal_semiconductor` (PHY-SEM-005), `fibra_dispersion_modal` (PHY-PHO-002) y `enlace_optico_modulado` (PHY-PHO-001) — reutilizando portadores canónicos y el catálogo de materiales. La matriz de huecos §9.4–§9.12 contra `MAPA_PHY` vive en `docs/labs/PHYSICS_GAP_MATRIX.md`: las filas de mecánica/EM/ondas/óptica que siguen Parcial/Hueco (equilibrio general, tensor/precesión, hidrostática de superficies, Darcy, Poisson, destrucción de exergía, ciclos Diesel/Brayton, NTU, dispersión en viga, potencia acústica, instrumentos ópticos, superconductor) quedan planificadas con nombre de operación y se cierran en la siguiente tanda; no se dan por cerradas en esta oleada.
 
@@ -2677,4 +2677,13 @@ Registro: 274 operaciones. Matriz: 9.12.3 sigue Parcial acotada a datos tabulado
 | `seidel_desde_traza_paraxial` | PHY-OPT-001 | Sumas S_I/S_II/S_III y suma de Petzval S_IV desde radios, índices, alturas y ángulos incidentes suministrados por superficie, con la convención de signo declarada en el código (S_II con Δ(u/n) promediado marginal/principal). Segundo camino: residuo del invariante paraxial de refracción. S_V (distorsión) no se calcula: declarado |
 
 Registro: 276 operaciones. Matriz: 9.4.3 sigue Cubierto-Parcial (inversa discreta implementada; el modelo continuo analítico sigue siendo la vía de integración existente) y 9.11.1 sigue Parcial (coeficientes desde trazado suministrado sí; desde geometría completa y S_V, no). Oráculos: parábola x=t² exacta para diferencias centradas (a=2, W=ΔEc exactos) y superficie única calculada a mano (S_I, S_III, Petzval=Φ/n′).
+
+# 9.67 Oleada 14 — operadores escalera formales y distorsión centrífuga (rama `física`, 2026-12-11)
+
+| Operación | PHY | Contenido y segundo camino |
+|---|---|---|
+| `operadores_escalera_armonico` | PHY-QNT-001 | Coeficientes √n y √(n+1) de a/a†, ⟨x²⟩ y ⟨p²⟩ en |n⟩ y [a,a†] evaluado por su acción. Segundo camino: rutas de escalera que regresan a |n⟩ (a·a† y a†·a por separado) para ⟨x²⟩/⟨p²⟩ y el conmutador |
+| `niveles_moleculares_distorsion_centrifuga` | PHY-ATM-002 | Rotovibracional completo hasta −h·D_e[J(J+1)]² con D_e suministrado; segundo camino: ΔE como suma de los cinco términos |
+
+Registro: 278 operaciones. Matriz: 9.12.1 sigue Parcial acotada al formalismo general (degeneración, otros sistemas) — la escalera del oscilador está implementada — y 9.12.2 sigue Parcial-Cubierto acotada a datos espectroscópicos con fuente y términos aún superiores. Oráculos: conmutador exacto 1 también para n=0 (a|0⟩=0), ⟨x²⟩ con ħ literal independiente, y R(0) con término centrífugo −4·h·D_e.
 
