@@ -305,6 +305,42 @@ CASOS_VALIDACION: tuple[CasoValidacion, ...] = (
                  "mu_r": 1.0, "potencia_W": 0.001},
         cantidad="lambda_g_cm", esperado=30.0, unidad="cm",
         tol_rel=2e-2, tol_abs=0.0, nota_tolerancia="oficial EAFO (λg = 30 cm a 2.6 GHz)"),
+    CasoValidacion(
+        id="V31", fuente="UPC Reevaluación EAFO Julio 2021 P3 (nieve, n=2.2, tanδ=0.08)",
+        tipo="oficial", operacion="calculadora_medis_amb_perdues_general",
+        entrada={"modo": "general_semiespacio", "frecuencia_hz": 100e6,
+                 "epsilon_r": 4.84, "tan_delta": 0.08, "potencia_incidente_W_m2": 21.75,
+                 "c": 300000000.0, "conductividad_S_m": 0.0, "mu_r": 1.0, "n1": 1.0,
+                 "E0_incidente_V_m": 10.0, "distancia_evaluacion_m": 0.01,
+                 "distancia_sensor_m": 0.05},
+        cantidad="n_r", esperado=2.2, unidad="1",
+        tol_rel=1e-2, tol_abs=0.0, nota_tolerancia="oficial EAFO (n_tilde=2.2-j·)"),
+    CasoValidacion(
+        id="V32", fuente="UPC Reevaluación EAFO Junio 2023 P2 (guía 5×2 cm, 5 GHz, 11 mW)",
+        tipo="oficial", operacion="calculadora_guia_ones_rectangular_i_slab",
+        entrada={"tipo_guia": "rectangular_metalica", "a_m": 0.05, "b_m": 0.02,
+                 "frecuencia_hz": 5.0e9, "modo_operacion": "TE10", "potencia_W": 11.0e-3,
+                 "c": 300000000.0, "epsilon_r": 1.0, "mu_r": 1.0},
+        cantidad="E0_pico_V_m", esperado=144.0, unidad="V/m",
+        tol_rel=2e-2, tol_abs=0.0, nota_tolerancia="oficial EAFO (E0 pico TE10)"),
+    CasoValidacion(
+        id="V33", fuente="UPC Reevaluación EAFO Junio 2023 P3 (suelo aislante, sigma=186 S/m, 125 MHz)",
+        tipo="oficial", operacion="calculadora_medis_amb_perdues_general",
+        entrada={"modo": "general_semiespacio", "frecuencia_hz": 125e6,
+                 "epsilon_r": 1.0, "conductividad_S_m": 186.0, "c": 300000000.0,
+                 "tan_delta": 0.0, "mu_r": 1.0, "n1": 1.0,
+                 "E0_incidente_V_m": 10.0, "distancia_evaluacion_m": 0.01,
+                 "distancia_sensor_m": 0.05},
+        cantidad="alpha_atenuacion_Np_m", esperado=303.0, unidad="Np/m",
+        tol_rel=2e-2, tol_abs=0.0, nota_tolerancia="oficial EAFO (α ≈ 303 Np/m)"),
+    CasoValidacion(
+        id="V34", fuente="UPC Reevaluación EAFO Julio 2021 P2 (guía dos modos 5×3 cm a 5.5 GHz, TE10)",
+        tipo="oficial", operacion="calculadora_guia_ones_rectangular_i_slab",
+        entrada={"tipo_guia": "rectangular_metalica", "a_m": 0.05, "b_m": 0.03,
+                 "frecuencia_hz": 5.5e9, "c": 300000000.0, "epsilon_r": 1.0,
+                 "mu_r": 1.0, "modo_operacion": "TE10", "potencia_W": 0.001},
+        cantidad="lambda_g_cm", esperado=6.51, unidad="cm",
+        tol_rel=2e-2, tol_abs=0.0, nota_tolerancia="oficial EAFO (λg TE10 ≈ 6.51 cm)"),
 )
 
 # Casos conocidos que el motor NO resuelve directamente desde el enunciado.
