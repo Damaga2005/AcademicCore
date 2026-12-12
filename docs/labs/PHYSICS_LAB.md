@@ -2588,3 +2588,16 @@ Edición desde la pestaña DCL: selector de tipo + añadir/eliminar con lista si
 
 Declarado: los snapshots son a nivel de datos, no de píxeles (fuentes y render varían entre máquinas); fijan estabilidad de representación, no corrección física — eso lo cubre la matriz de validación externa (§9.51–§9.55). Con esto, PHY-VIS-006 queda cerrada en el alcance anterior; los informes de proyecto con escenarios guardados reproducibles (§9.15.6) siguen fuera.
 
+# 9.59 Matriz de validación externa ampliada a 22 casos (rama `física`, 2026-12-11)
+
+Cuatro casos oficiales adicionales, transcritos desde los tests de exámenes del repo con entrada directa del enunciado:
+
+| Caso | Fuente | Cantidad validada |
+|---|---|---|
+| V19 | UPC Parcial EAFO 20/12/2019 (onda plana 3D, n=2) | frecuencia = 183,71 MHz |
+| V20 | UPC Parcial EAFO 05/12/2019 (elíptica a derechas, n=1,5) | relación axial AR = 3 |
+| V21 | UPC Problemes de medis amb pèrdues P2 (muro de piedra, 2,45 GHz) | Pr/Pi = 6,76 % |
+| V22 | UPC Problemes de medis amb pèrdues P3 (semiespacio, tanδ=0,3) | n_r = 1,5186 |
+
+Matriz resultante: **22 en alcance (16 oficiales, 2 analíticos, 4 experimentales), 22 coincidentes, 0 difieren**; no soportados restantes NO02 (Rankine vapor real), NO03 (GaN) y NO04 (Navier-Stokes). Sigue siendo una muestra finita, ahora con cobertura de parciales EAFO y problemas de clase además de finales.
+

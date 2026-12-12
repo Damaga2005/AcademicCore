@@ -1,5 +1,8 @@
 # Changelog
 
+- Matriz de validación externa ampliada a 22 casos (§9.59): 4 oficiales nuevos —Parciales EAFO 20/12/2019 (onda plana 3D) y 05/12/2019 (elíptica AR=3), y Problemes de medis amb pèrdues P2 (muro de piedra) y P3 (semiespacio)—, todos coincidentes a través del motor. No soportados restantes: NO02, NO03, NO04.
+- Verificación: informe del catálogo 22/22 coincidentes (V19–V22 incluidos) y batería de validación + parciales EAFO + medis amb pèrdues + núcleo en verde; suite de física completa sobre el árbol final: 53 ficheros, 845 tests, exit 0 (sin funciones de test nuevas).
+
 - VIS-006 cerrada en su alcance declarado (§9.58): informe completo exportable en HTML con figura embebida, método, unidades, hipótesis, fuente y versión (`graficas.informe_grafica_texto`); arnés de snapshots de regresión visual por huella sha256 de datos (`graficas.huella_grafica`) con dos golden masters; y humo de rendimiento de muestreo/auditoría con cotas generosas.
 - Verificación: `test_fisica_vis006.py` (5 tests: huella estable/sensible, dos golden masters, informe de texto, informe HTML real con figura embebida y humo de rendimiento) + visualización 3 y núcleo en verde; la primera corrida completa cazó un `.get` con defecto en el helper (puerta anti-defaults), corregido; suite final sobre el árbol: 53 ficheros, 845 tests, exit 0.
 
