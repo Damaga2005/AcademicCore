@@ -1,31 +1,31 @@
 {
   "provenance": [
     {
-      "bytes": 165152,
+      "bytes": 165207,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "d0b0054b3683aba160f589508446e7c65480150c19ec4261688e59c22f89dd18",
+      "sha256": "cd74f2745bf1eb8248e196f0b63d290cc4a5b54b622c4cbd334f01892fb89f1e",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 15757,
+      "bytes": 15841,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "76c8a4aa7422e4280be5f96a5fc090bc57000f42570c2917749c97a021e7aedb",
+      "sha256": "55e9e33f1bf80f1aef248d34c4fad1f4d0eb72411dd19ef0c0a554d0643e6499",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 99979,
+      "bytes": 100797,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "0918ae2bc0d700d58d4596ff0b8a873cd685e5478405ccb602a8b22d15bac74d",
+      "sha256": "969d1a89d37286c3d4b28a95e96a5fa1b0e67c8473b7038f9ecde110690e4714",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114859,
+      "bytes": 114858,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "59ec3971bc1a19811f20847050b1359edc9e00965b1d2159b00149269f25a987",
+      "sha256": "5cf4cb4281d086c1912fd27f3c942a0a16278f4dd55c4e17493333d1b720c7fd",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -404,11 +404,12 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Solver de pseudodistancias y DOP (satcom); `gnss_ins_fusion` Kalman 1D [pos,vel,sesgo] vs INS-only (capa 58) y `gnss_ins_fusion_3d` traslacional por ejes con streams separados (capa 76); actitud/giroscopios: no",
+      "evidence": "Solver de pseudodistancias y DOP (satcom); `gnss_ins_fusion` Kalman 1D [pos,vel,sesgo] vs INS-only (capa 58) y `gnss_ins_fusion_3d` traslacional por ejes con streams separados (capa 76); `strapdown_ins_propagate` mecanización strapdown de tasas constantes (capa 102); fusión EKF strapdown: no",
       "evidence_paths": [],
       "evidence_refs": [
         "gnss_ins_fusion",
-        "gnss_ins_fusion_3d"
+        "gnss_ins_fusion_3d",
+        "strapdown_ins_propagate"
       ],
       "req_id": "AE-GNSS-001",
       "status": "IMPLEMENTADO (básico)",
