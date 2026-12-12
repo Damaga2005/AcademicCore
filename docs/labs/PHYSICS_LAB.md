@@ -20,7 +20,7 @@ Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D5)*
 | Cuántica, átomos, nuclear y partículas (§9.12.1–§9.12.4) | **Parcial** | Pozo/túnel, niveles hidrogenoides (Rydberg), conservación relativista | Operadores/degeneración formales y oscilador cuántico: hueco. Espectros moleculares: hueco |
 | Experimentación y simulación (§9.13–§9.14, oleada 4) | **Cubierto en su alcance** | Regresión con residuos/incertidumbre, calibración, integrador EDO Euler/RK4 con convergencia, calor 1D FTCS | Navier-Stokes numérico: **fuera de alcance** (NO04). Sin CFD |
 | Visualización científica (§9.15, oleadas 3 + VIS-002…007) | **Cubierto en su alcance declarado** | Gráficas en 21 operaciones, pestaña Gráfica con animación coordinada, DCL editable con apoyos/polea/restricción, campo 3D con líneas y mallas equipotenciales, banda ±1σ/residuos, exportación SVG/PDF/PNG/CSV e informe HTML, snapshots por huella | Isosuperficies generales por ray-casting, niveles por capas y selección por clic implementados (§9.69, §9.72). Diagramas §9.15.3 implementados: DCL, secciones, niveles, red cristalina y rayos (§9.52–§9.74) |
-| Validación externa (regla 11, oleada 6) | **22 casos coincidentes** | Matriz ejecutable `physics/validacion_externa.py`: 16 oficiales UPC/EAFO, 2 oráculos analíticos, 4 referencias experimentales (PAU) — 22 coinciden, 0 difieren | Muestra finita: predominan electromagnetismo y secundaria técnica. NO01 resuelto (§9.54) |
+| Validación externa (regla 11, oleada 6) | **26 casos coincidentes** | Matriz ejecutable `physics/validacion_externa.py`: 20 oficiales UPC/EAFO, 2 oráculos analíticos, 4 referencias experimentales (PAU) — 26 coinciden, 0 difieren (§9.75) | Muestra finita: predominan electromagnetismo y secundaria técnica. NO01 resuelto (§9.54) |
 | Rankine con vapor real | **Excluido** (NO02) | El motor de ciclos acepta entalpías suministradas (parcial) | Sin tablas de vapor con fuente en el repo; no se inventan propiedades |
 
 **Cómo leer el resto del documento.** §9.1–§9.45 son la especificación (qué debe existir), §9.46–§9.59 el registro fechado de entregas (qué se hizo en cada oleada y sus límites de entonces, con notas de superación donde aplica). Ante cualquier conflicto, prevalecen esta tabla, la matriz de huecos y el inventario.
@@ -2739,4 +2739,17 @@ Sin operaciones nuevas (279). Quedan de §9.15.3 los diagramas de rayos y redes 
 | `LienzoRayosOptica` | «Rayos» | Lente delgada desde s, f (signo) y altura suministrados: imagen por 1/s+1/s′=1/f, rayos paralelo→foco, central y focal→paralelo dibujados; si s=f se declara «sin imagen» en vez de dibujar el infinito |
 
 Sin operaciones nuevas (279). Oráculos: conteos atómicos por celda convencional, imagen convergente (s=30 cm, f=10 cm → s′=15 cm, aumento −0,5), divergente virtual y caso s=f sin imagen. Con esto quedan implementados los tipos de diagrama de §9.15.3 trabajados en esta serie (DCL, secciones, niveles, cristal, rayos); fuera quedan otros tipos del apartado (circuitos con enlace a CircuitsLab, esquemas de experimentos/instrumentos, redes cristalinas periódicas extendidas más allá de la celda).
+
+# 9.75 Matriz de validación externa ampliada a 26 casos (rama `física`, 2026-12-11)
+
+Cuatro casos oficiales adicionales transcritos desde los tests de exámenes del repo (entrada directa, sin derivar datos):
+
+| Caso | Fuente | Cantidad validada |
+|---|---|---|
+| V23 | UPC Parcial EAFO 13/11/2019 (elíptica a izquierdas, RA=3) | relación axial = 3 |
+| V24 | UPC Evaluación continua EAFO 03/11/2020 (onda −z, n=1,54, 5 GHz) | k = 161,27 rad/m |
+| V25 | UPC Problemes de medis amb pèrdues P1 (túnel en roca, 600 MHz) | grosor máximo = 4,81 m |
+| V26 | UPC Problemes de medis amb pèrdues P4 (conductor, 88,4 MHz) | δ piel = 75,7 µm |
+
+Matriz resultante: **26 en alcance (20 oficiales, 2 analíticos, 4 experimentales), 26 coincidentes, 0 difieren**; no soportados restantes NO02 (Rankine vapor real), NO03 (GaN) y NO04 (Navier-Stokes). Sin operaciones nuevas (279) ni tests nuevos (886): solo cambia el catálogo ejecutado por la batería de validación.
 
