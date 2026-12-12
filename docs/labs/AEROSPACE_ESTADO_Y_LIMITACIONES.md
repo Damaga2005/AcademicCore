@@ -438,6 +438,9 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 152 (2026-12-12): Oleada 3 — B&B exacto hasta 300 tareas (AE-GND-001)
+
+- El límite de tareas del óptimo exacto con deadlines sube de 280 a 300 conservando cotas de capacidad, memoización por dominancia de estados, poda de empates y la guarda de presupuesto de nodos (UNSUPPORTED fail-closed si se excede, nunca un subóptimo presentado como óptimo). Oráculo verificado: instancia estructurada de 300 tareas (BIG+S1+S2+297 rellenos imposibles) resuelta en 45151 nodos con el óptimo conocido (S1=10, S2=20, 20 bits); las instancias aleatorias duras siguen declaradas UNSUPPORTED por presupuesto cuando no se pueden explotar. AE-GND-001 sigue IMPLEMENTADO (básico). Puertas sin cambios: NO CERTIFICADO (14 + 51).
 ### Ampliación 151 (2026-12-12): Oleada 0/Workbench — tasa de anomalía verdadera (AE-UI-001)
 
 - Helper puro `_true_anomaly_rate_deg_s` (diferencia finita de ν entre las dos primeras muestras con el perigeo por muestras y la normal fijos, wrap a [−180,180)); el resumen del globo la muestra solo con e≥0,01. Oráculos verificados: 10/300 °/s exactos en el sintético excéntrico (ν=80°→90°) y cruzando el perigeo (350°→0°), None sin paso válido o sin dos muestras, y preset ISS realista (0,0647 °/s, oculta en pantalla por e=0,0015<0,01). AE-UI-001 sigue PARCIAL: texturas/3D completo no. Puertas sin cambios: NO CERTIFICADO (14 + 51).
