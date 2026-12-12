@@ -1357,6 +1357,42 @@ def test_globe_radio_angular_y_elevacion_solar(panel):
     selev = _satellite_sun_elevation_deg(w.track_points[0], w._sun_dir)
     assert selev is not None and -90.0 <= selev <= 90.0
 
+def test_globe_tasas_subpunto(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _subpoint_rates_deg_s,
+    )
+
+    inc = math.radians(51.6)
+
+    def u(th):
+        return (math.cos(th), math.sin(th) * math.cos(inc),
+                math.sin(th) * math.sin(inc))
+
+    tr = [u(0.0), u(math.radians(10.0))]
+    dlat, dlon = _subpoint_rates_deg_s(tr, 300.0)
+    lat1_esp = math.degrees(math.asin(
+        math.sin(math.radians(10.0)) * math.sin(inc)))
+    assert dlat == pytest.approx(lat1_esp / 300.0, rel=1e-12)
+    eq = [(math.cos(math.radians(a)), math.sin(math.radians(a)), 0.0)
+          for a in (0, 10)]
+    dlat2, dlon2 = _subpoint_rates_deg_s(eq, 300.0)
+    assert dlat2 == pytest.approx(0.0, abs=1e-15)
+    assert dlon2 == pytest.approx(10.0 / 300.0, rel=1e-12)
+    wrap = [(math.cos(math.radians(a)), math.sin(math.radians(a)), 0.0)
+            for a in (179, -179)]
+    dlat3, dlon3 = _subpoint_rates_deg_s(wrap, 300.0)
+    assert dlat3 == pytest.approx(0.0, abs=1e-15)
+    assert dlon3 == pytest.approx(2.0 / 300.0, rel=1e-12)
+    assert _subpoint_rates_deg_s(eq, None) is None
+    assert _subpoint_rates_deg_s(eq, 0.0) is None
+    assert _subpoint_rates_deg_s(eq[:1], 300.0) is None
+    w = _GlobeWidget()
+    rates = _subpoint_rates_deg_s(w.track_points, w._track_step_s)
+    assert rates is not None
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
