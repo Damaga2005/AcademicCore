@@ -717,6 +717,9 @@ _SOLVERS = (
         _p("density_reference_altitude_m", "Alt. referencia", "400000", "m"),
         _p("density_scale_height_m", "Altura de escala", "50000", "m"),
         _p("step_s", "Paso RK4", "10", "s"))),
+    _Solver("performance_benchmark", "Benchmarks de rendimiento", ADV,
+            "engine_performance_benchmark", (
+        _p("repeats", "Repeticiones (mínimo)", "2", "", "int"),)),
     _Solver("frame3d", "Pórtico espacial 3D (malla)", ADV, "fem_frame3d_analysis", (
         _p("nodes", "Nodos (x,y,z)", "", "", "mesh"),
         _p("elements", "Elementos (ni,nj,E,G,A,Iy,Iz,J)", "", "", "mesh"),
@@ -1514,7 +1517,7 @@ _GROUPS = (
                     "delta_v_burnout", "injector", "conical_cf", "launch_ascent")),
     ("Órbita avanzada", ("sgp4_tle", "edelbaum", "low_thrust", "cw_state", "mc_orbit",
                      "cr3bp_points", "cr3bp_prop", "seq_od",
-                     "cw_rendezvous", "walker_const", "lvdt", "avoidance", "bielliptic_opt", "porkchop", "fidelity_benchmark", "fit_ballistic")),
+                     "cw_rendezvous", "walker_const", "lvdt", "avoidance", "bielliptic_opt", "porkchop", "fidelity_benchmark", "fit_ballistic", "performance_benchmark")),
     ("Misión y sistemas", ("gnc_loop", "eps_profile", "thermal_transient", "thermal_steady",
                      "fem_modal", "rel_series", "fault_cuts", "fault_prob",
                      "radiation_dose", "solar_wind", "hinge", "mission_rollup_ui",

@@ -8,24 +8,24 @@
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 12695,
+      "bytes": 12747,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "7d0b5ae58d48f221b49c74228079b893779633b7fafb9e1b5588af2a5951b646",
+      "sha256": "3dfdda355148d0d3b5f8e917a518ccffcdeef1cfb79ae1f72f5bb1f9963ba0c4",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 69753,
+      "bytes": 70398,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "6b841e2c665bba3b3c21876f7d5aa7990293da4c9ff8db2cdeb205fa579666d4",
+      "sha256": "4562065731610c37ca19ccc11f46a2d5d7dfcb6bfa53534f1186295a31196f67",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114763,
+      "bytes": 114762,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "419450e1e2c61dd8db09d293d977c841591ec8cf26bd9227d61caf84582021cb",
+      "sha256": "41835b1a7f10eb99911fb5f7e84e488bd116fc924aeb169d306622d3c37d9b0d",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -36,10 +36,10 @@
       "source_id": "modelo-sistema"
     },
     {
-      "bytes": 257197,
+      "bytes": 260566,
       "kind": "code",
       "path": "src/academic_core/domain/circuits/orbital/advanced_orbit.py",
-      "sha256": "76d5ddd7d61d520f69d542f163baf480d682ca233d0fc03461c14ffdfe012068",
+      "sha256": "f124062ed4bb232489f6223d29f7ae7acbd32eec7973c1b88114ce2af7b67ec2",
       "source_id": "motor-orbital-avanzado"
     },
     {
@@ -450,7 +450,7 @@
       "status_code": "implemented"
     },
     {
-      "evidence": "Puertas A-01…A-07 (NO CERTIFICADO: 14+51) + reclasificación formal de pendientes en `docs/labs/AEROSPACE_PENDIENTES_RECLASIFICACION.md` (capa 43); benchmark de fidelidad Kepler vs RK4-fuerzas con oráculo scipy (capa 65) y sensibilidad Monte Carlo (capa 66) y calibración balística por mínimos cuadrados (capa 67); sin CI disponible en la cuenta",
+      "evidence": "Puertas A-01…A-07 (NO CERTIFICADO: 14+51) + reclasificación formal de pendientes en `docs/labs/AEROSPACE_PENDIENTES_RECLASIFICACION.md` (capa 43); benchmark de fidelidad Kepler vs RK4-fuerzas con oráculo scipy (capa 65) y sensibilidad Monte Carlo (capa 66) y calibración balística por mínimos cuadrados (capa 67) y benchmarks de rendimiento/escalabilidad (capa 68); sin CI disponible en la cuenta",
       "evidence_paths": [
         "docs/labs/AEROSPACE_PENDIENTES_RECLASIFICACION.md"
       ],

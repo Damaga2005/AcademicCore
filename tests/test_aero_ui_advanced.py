@@ -267,6 +267,13 @@ def test_panel_fit_ballistic(panel):
     r = panel.last_result
     assert r is not None and 35.0 < float(r.ballistic_coefficient_kg_m2) < 65.0
 
+def test_panel_performance(panel):
+    panel.select_solver("performance_benchmark")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and len(r.rows) == 7
+    assert r.rk4_scaling > 1.0
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
