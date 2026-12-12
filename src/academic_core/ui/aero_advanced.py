@@ -1934,6 +1934,29 @@ def _time_to_perigee_s(track_units, radii_m, sample_step_s):
         return None
     return (period - since) % period
 
+
+
+def _time_to_apogee_s(track_units, radii_m, sample_step_s):
+    """Segundos estimados hasta el próximo apogeo con tasa angular
+    media uniforme: ((180−M) mod 360)/360 · periodo. Estimación por
+    muestras; None sin anomalía media o sin periodo."""
+    mean_anom = _mean_anomaly_deg(track_units, radii_m)
+    period = _orbit_period_s(track_units, sample_step_s)
+    if mean_anom is None or period is None:
+        return None
+    return ((180.0 - mean_anom) % 360.0) / 360.0 * period
+
+
+def _time_since_apogee_s(track_units, radii_m, sample_step_s):
+    """Segundos estimados desde el último apogeo con tasa angular
+    media uniforme: ((M−180) mod 360)/360 · periodo. Estimación por
+    muestras; None sin anomalía media o sin periodo."""
+    mean_anom = _mean_anomaly_deg(track_units, radii_m)
+    period = _orbit_period_s(track_units, sample_step_s)
+    if mean_anom is None or period is None:
+        return None
+    return ((mean_anom - 180.0) % 360.0) / 360.0 * period
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -2360,6 +2383,13 @@ class _GlobeWidget(QWidget):
                 _tper2 = _time_to_perigee_s(self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
                 if _tper2 is not None:
                     _summary = _summary + (f"Perigeo en: {_tper2:.0f} s",)
+            if _ext is not None and _ext[2] >= 0.01:
+                _tap = _time_to_apogee_s(self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
+                if _tap is not None:
+                    _summary = _summary + (f"Apogeo en: {_tap:.0f} s",)
+                _tsap = _time_since_apogee_s(self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
+                if _tsap is not None:
+                    _summary = _summary + (f"Desde apogeo: {_tsap:.0f} s",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
