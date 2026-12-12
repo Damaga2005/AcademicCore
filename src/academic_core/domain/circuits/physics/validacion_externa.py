@@ -376,6 +376,41 @@ CASOS_VALIDACION: tuple[CasoValidacion, ...] = (
                  "epsilon_r": 1.0, "mu_r": 1.0, "potencia_W": 0.001},
         cantidad="lambda_g_cm", esperado=6.88, unidad="cm",
         tol_rel=2e-2, tol_abs=0.0, nota_tolerancia="oficial EAFO (λg TM11 ≈ 6.88 cm)"),
+    CasoValidacion(
+        id="V39", fuente="UPC Reevaluación EAFO Junio 2022 P1b (continuo 625 MHz, dieléctrico n=4)",
+        tipo="oficial", operacion="calculadora_medis_amb_perdues_general",
+        entrada={"modo": "general_semiespacio", "frecuencia_hz": 625e6,
+                 "epsilon_r": 16.0, "tan_delta": 0.18, "c": 300000000.0,
+                 "conductividad_S_m": 0.0, "mu_r": 1.0, "n1": 1.0,
+                 "E0_incidente_V_m": 10.0, "distancia_evaluacion_m": 0.01,
+                 "distancia_sensor_m": 0.05},
+        cantidad="n_i", esperado=0.36, unidad="1",
+        tol_rel=2e-2, tol_abs=0.0, nota_tolerancia="oficial EAFO (n_tilde=4-j0.36)"),
+    CasoValidacion(
+        id="V40", fuente="UPC Reevaluación EAFO Junio 2023 P1 (láser 680 nm, polarizador a 30°)",
+        tipo="oficial", operacion="calculadora_polaritzacio_i_cascada_retardadors",
+        entrada={"k_vec": [0.0, 0.0, 1.0], "impedancia_intrinseca_ohm": 376.99111843077515,
+                 "E_proyecciones_base": {"E1": {"re": 1.0, "im": 0.0}, "E2": {"re": 0.0, "im": 0.0}},
+                 "elementos_opticos": [{"tipo": "polarizador", "angulo_deg": 30.0}],
+                 "potencia_media_W_m2": 16.0, "escalar_por_potencia": True},
+        cantidad="potencia_final_W_m2", esperado=12.0, unidad="W/m2",
+        tol_rel=1e-3, tol_abs=0.0, nota_tolerancia="oficial EAFO (16·cos²30° = 12 mW)"),
+    CasoValidacion(
+        id="V41", fuente="UPC Reevaluación EAFO Junio 2024 P1 (láser 680 nm 45°, rho_perp=-0.71)",
+        tipo="oficial", operacion="calculadora_incidencia_oblicua_i_conductors",
+        entrada={"frecuencia_hz": 441176470.5882353, "n1": 1.0, "n2": 4.23,
+                 "angulo_incidencia_deg": 45.0, "alpha_i_deg": 0.0, "c": 300000000.0,
+                 "tipo_medio_2": "dielectrico", "potencia_incidente_W_m2": 1.0},
+        cantidad="rho_TE.modulo", esperado=0.71, unidad="1",
+        tol_rel=2e-2, tol_abs=0.0, nota_tolerancia="oficial EAFO (|rho_perp| = 0.71)"),
+    CasoValidacion(
+        id="V42", fuente="UPC Reevaluación EAFO Julio 2026 P3 (guía TE10, λg=3.75 cm a 10 GHz)",
+        tipo="oficial", operacion="calculadora_guia_ones_rectangular_i_slab",
+        entrada={"tipo_guia": "rectangular_metalica", "a_m": 0.025, "b_m": 0.0125,
+                 "frecuencia_hz": 10.0e9, "modo_operacion": "TE10", "c": 300000000.0,
+                 "epsilon_r": 1.0, "mu_r": 1.0, "potencia_W": 0.001},
+        cantidad="lambda_g_cm", esperado=3.75, unidad="cm",
+        tol_rel=1e-2, tol_abs=0.0, nota_tolerancia="oficial EAFO (λg TE10 = 3.75 cm)"),
 )
 
 # Casos conocidos que el motor NO resuelve directamente desde el enunciado.
@@ -420,7 +455,12 @@ def ejecutar_validacion_externa() -> dict[str, Any]:
             fila["detalle_error"] = "resultado no ok del motor"
             detalle.append(fila)
             continue
-        motor = res.valores.get(caso.cantidad)
+        # `cantidad` admite rutas punteadas (p. ej. "rho_TE.modulo") sobre dicts anidados
+        motor = res.valores
+        for parte in caso.cantidad.split("."):
+            motor = motor.get(parte) if isinstance(motor, dict) else None
+            if motor is None:
+                break
         if not isinstance(motor, (int, float)) or isinstance(motor, bool):
             fila["estado"] = "sin_valor"
             detalle.append(fila)
