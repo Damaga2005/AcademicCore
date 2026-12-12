@@ -214,3 +214,27 @@ def test_niveles_acoplados_rama_r():
     assert r.valores["delta_E_J"] == pytest.approx(delta_esp)
     assert r.valores["termino_acoplamiento_J"] == pytest.approx(
         -_cte("h") * 3 * 3e7)
+
+def test_seccion_eficaz_interp_y_probabilidad():
+    r = _calc("secciones_eficaces_reaccion")
+    assert r.ok
+    # E=0.55 entre (0.1,1) y (1,2) barn: interpolacion lineal -> 1.5 barn
+    assert r.valores["seccion_eficaz_barn"] == pytest.approx(1.5, rel=1e-12)
+    # n=1e28, sigma=1.5e-28 m2 -> lambda = 2/3 m; grosor = lambda -> P = 1-e^-1
+    assert r.valores["camino_libre_medio_m"] == pytest.approx(2.0 / 3.0, rel=1e-9)
+    assert r.valores["probabilidad_reaccion"] == pytest.approx(1.0 - math.exp(-1.0), rel=1e-9)
+    with pytest.raises(Exception):  # fuera de rango: sin extrapolacion inventada
+        _calc("secciones_eficaces_reaccion", {
+            "energias_MeV": [0.1, 1.0], "secciones_barn": [1.0, 2.0],
+            "energia_incidente_MeV": 5.0, "numero_densidad_m3": 1e28,
+            "grosor_blanco_m": 0.1, "masa_proyectil_kg": 1.67e-27})
+
+
+def test_niveles_anarmonicos_rama_r():
+    r = _calc("niveles_moleculares_anarmonicos")
+    assert r.ok
+    # R(0): dE/h = nu*(1 - 2*x_e) + 2*B - 3*alpha (derivacion a mano)
+    delta_esp = _cte("h") * (6e13 * (1.0 - 2 * 0.005) + 2 * 3e9 - 3 * 3e7)
+    assert r.valores["delta_E_J"] == pytest.approx(delta_esp, rel=1e-12)
+    assert r.valores["termino_vibracional_J"] == pytest.approx(
+        _cte("h") * 6e13 * (1.0 - 2 * 0.005))

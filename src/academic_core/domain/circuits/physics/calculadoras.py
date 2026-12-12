@@ -428,6 +428,8 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "colision_relativista_creacion": huecos_fisica.colision_relativista_creacion,
     "histeresis_play_preisach_elemental": huecos_fisica.histeresis_play_preisach_elemental,
     "niveles_moleculares_acoplados": huecos_fisica.niveles_moleculares_acoplados,
+    "secciones_eficaces_reaccion": huecos_fisica.secciones_eficaces_reaccion,
+    "niveles_moleculares_anarmonicos": huecos_fisica.niveles_moleculares_anarmonicos,
 }
 
 

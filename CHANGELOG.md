@@ -1,5 +1,8 @@
 # Changelog
 
+- Oleada 12 — secciones eficaces y anarmonicidad (§9.65): `secciones_eficaces_reaccion` (PHY-NUC-001; σ(E) por interpolación lineal declarada entre nodos suministrados, sin extrapolación; camino libre medio, probabilidad en el blanco y tasa n·σ·v; Lagrange de dos puntos como segundo camino) y `niveles_moleculares_anarmonicos` (PHY-ATM-002; factor (1−x_e(v+½)) y acoplamiento α_e suministrados, ΔE por suma de términos). Registro: 274 operaciones. 9.12.3 queda acotada a evaluaciones globales con fuente y 9.12.2 a términos de orden superior.
+- Verificación: tests nuevos (interp. exacta 1,5 barn, λ=2/3 m y P=1−e⁻¹ para d=λ, rechazo fuera de rango; R(0) anarmónico ΔE=h[ν(1−2x_e)+2B−3α]) + núcleo/enunciado/sin-defaults en verde; auditoría 274/274; suite de física completa sobre el árbol final: 54 ficheros, 861 tests, exit 0.
+
 - Oleada 11 — histéresis microscópica y acoplamiento vib-rot (§9.64): `histeresis_play_preisach_elemental` (hysterones con anchos/pesos suministrados sobre historia de campo suministrada, conmutación estricta y último-cruce inverso como segundo camino) y `niveles_moleculares_acoplados` (término −h·α_e(v+½)J(J+1) con α_e suministrado, ΔE por suma de términos como segundo camino). Registro: 272 operaciones. 9.10.2 y 9.12.2 quedan acotadas a interacción entre hysterones/GaN y anarmonicidad.
 - Verificación: tests nuevos (historia triangular con borde estricto H=c sin conmutar y caso corto contado a mano con 5 conmutaciones; R(0) acoplado ΔE=h(ν+2B−3α)) + núcleo/enunciado/sin-defaults en verde; auditoría 272/272; suite de física completa sobre el árbol final: 54 ficheros, 859 tests, exit 0.
 

@@ -176,7 +176,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
     )),
     ("18 · Física Cuántica y Semiconductores", (
         "calculadora_radiacio_cos_negre_planck", "calculadora_efecte_fotoelectric_compton", "calculadora_schrodinger_pou_i_tunel",
-        "calculadora_semiconductors_fermi_i_dopatge", "calculadora_fisica_nuclear_i_particules",
+        "calculadora_semiconductors_fermi_i_dopatge", "calculadora_fisica_nuclear_i_particules", "secciones_eficaces_reaccion",
         "semiconductor_canonico", "banda_parabolica_dos",
         "transporte_semiconductor_canonico", "union_pn_canonica", "heterounion_bandas",
         "recombinacion_srh", "contacto_metal_semiconductor",
@@ -185,7 +185,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "magnetizacion_langevin_brillouin", "viscoelasticidad_kelvin_voigt", "histeresis_play_preisach_elemental",
         "fracciones_fase_palanca", "masas_efectivas_dos", "cuasi_fermi_no_equilibrio",
         "niveles_atomicos_hidrogenoides", "colision_relativista_conservacion",
-        "niveles_moleculares_rotovibracionales", "niveles_moleculares_acoplados", "umbral_produccion_relativista",
+        "niveles_moleculares_rotovibracionales", "niveles_moleculares_acoplados", "niveles_moleculares_anarmonicos", "umbral_produccion_relativista",
         "oscilador_cuantico_armonico", "colision_relativista_creacion",
     )),
     ("19 · Problemas Canónicos de Exámenes UPC", (

@@ -700,3 +700,143 @@ def niveles_moleculares_acoplados(entrada: dict[str, Any], traza: Trace) -> dict
         ),
     }
 
+def secciones_eficaces_reaccion(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Sección eficaz nuclear desde datos suministrados (PHY-NUC-001).
+
+    Desc: par (E_i, σ_i) en MeV/barn y energía incidente dentro del rango;
+    interpolación lineal declarada entre nodos (sin extrapolación). Con la
+    densidad numérica del blanco: camino libre medio 1/(nσ), probabilidad
+    de reacción en el grosor 1−exp(−d/λ) y tasa por partícula n·σ·v con
+    v relativista desde la energía cinética y la masa del proyectil.
+    Segundo camino: σ por pesos de Lagrange de dos puntos (álgebra distinta).
+    """
+    energias_raw = req(entrada, "energias_MeV")
+    secciones_raw = req(entrada, "secciones_barn")
+    e_inc = num(entrada, "energia_incidente_MeV")
+    densidad = num(entrada, "numero_densidad_m3")
+    grosor = num(entrada, "grosor_blanco_m")
+    m_proy = num(entrada, "masa_proyectil_kg")
+    if not isinstance(energias_raw, (list, tuple)) or not isinstance(secciones_raw, (list, tuple)) \
+            or len(energias_raw) != len(secciones_raw) or len(energias_raw) < 2:
+        raise error("BAD_INPUT", "energias_MeV y secciones_barn deben ser listas de igual longitud ≥ 2")
+    try:
+        energias = [float(v) for v in energias_raw]
+        secciones = [float(v) for v in secciones_raw]
+    except (TypeError, ValueError):
+        raise error("BAD_INPUT", "energías y secciones deben ser numéricas") from None
+    if any(energias[i] >= energias[i + 1] for i in range(len(energias) - 1)) \
+            or any(s < 0 for s in secciones) or e_inc < energias[0] or e_inc > energias[-1] \
+            or min(densidad, grosor, m_proy) <= 0 or e_inc <= 0:
+        raise error("BAD_INPUT", "energías estrictamente crecientes, σ ≥ 0, E incidente dentro del rango y densidad/grosor/masa > 0 requeridos")
+    barn_m2 = 1.0e-28
+    idx = next(i for i in range(len(energias) - 1) if energias[i] <= e_inc <= energias[i + 1])
+    e1, e2 = energias[idx], energias[idx + 1]
+    s1, s2 = secciones[idx], secciones[idx + 1]
+    sigma_barn = s1 + (s2 - s1) * (e_inc - e1) / (e2 - e1)
+    # Segundo camino: pesos de Lagrange (forma algebraica distinta)
+    sigma_alt = s1 * (e_inc - e2) / (e1 - e2) + s2 * (e_inc - e1) / (e2 - e1)
+    verificado = math.isclose(sigma_barn, sigma_alt, rel_tol=1e-12, abs_tol=1e-300)
+    sigma_m2 = sigma_barn * barn_m2
+    if sigma_m2 <= 0:
+        raise error("BAD_INPUT", "sección eficaz interpolada nula: probabilidad no definida")
+    camino_libre = 1.0 / (densidad * sigma_m2)
+    probabilidad = 1.0 - math.exp(-grosor / camino_libre)
+    e_kin_j = e_inc * 1e6 * _cte("e")
+    e_tot = e_kin_j + m_proy * _cte("c") ** 2
+    velocidad = _cte("c") * math.sqrt(max(0.0, 1.0 - (m_proy * _cte("c") ** 2 / e_tot) ** 2))
+    tasa = densidad * sigma_m2 * velocidad
+    traza.add(
+        kind="metodo", rule="nuclear.seccion_eficaz_datos",
+        label="Sección eficaz interpolada y atenuación en blanco",
+        before=f"E={e_inc:g} MeV entre {e1:g} y {e2:g} MeV, n={densidad:g} m^-3",
+        after=f"σ={sigma_barn:.6g} barn, λ={camino_libre:.6g} m, P={probabilidad:.6g}",
+        why="Interpolacion lineal declarada entre nodos suministrados; segundo camino: pesos de Lagrange.",
+    )
+    return {
+        "valores": {
+            "seccion_eficaz_barn": sigma_barn,
+            "seccion_eficaz_m2": sigma_m2,
+            "camino_libre_medio_m": camino_libre,
+            "probabilidad_reaccion": probabilidad,
+            "tasa_reaccion_por_particula_1_s": tasa,
+            "velocidad_proyectil_m_s": velocidad,
+        },
+        "unidades": {
+            "seccion_eficaz_barn": "barn",
+            "seccion_eficaz_m2": "m^2",
+            "camino_libre_medio_m": "m",
+            "probabilidad_reaccion": "1",
+            "tasa_reaccion_por_particula_1_s": "1/s",
+            "velocidad_proyectil_m_s": "m/s",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "lagrange_dos_puntos", f"lineal={sigma_barn:.6g}, lagrange={sigma_alt:.6g} barn"),
+        "hipotesis": (
+            ("interp_lineal_sin_extrapolacion", "cumplida"),
+            ("blanco_homogeneo_delgado", "asumida"),
+            ("datos_suministrados_no_tabla_inventada", "cumplida"),
+        ),
+    }
+
+
+def niveles_moleculares_anarmonicos(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Transición rotovibracional con anarmonicidad x_e (PHY-ATM-002).
+
+    E(v,J) = h·ν_e(v+1/2)·(1−x_e(v+1/2)) + h·B_e·J(J+1) − h·α_e(v+1/2)J(J+1),
+    con x_e y α_e suministrados (sin términos de orden superior: declarado).
+    Segundo camino: ΔE como suma de los cuatro términos por separado.
+    """
+    nu_e = num(entrada, "frecuencia_vibracion_Hz")
+    x_e = num(entrada, "constante_anarmonicidad_xe")
+    b_e = num(entrada, "constante_rotacional_Hz")
+    alfa_e = num(entrada, "constante_acoplamiento_Hz")
+    rama = req(entrada, "rama")
+    if rama not in ("R", "P"):
+        raise error("BAD_INPUT", f"rama no soportada: {rama!r} (R, P)")
+    def _ent(clave: str, minimo: int) -> int:
+        crudo = req(entrada, clave)
+        if isinstance(crudo, bool) or not isinstance(crudo, (int, float)) or int(crudo) != crudo or int(crudo) < minimo:
+            raise error("BAD_INPUT", f"«{clave}» debe ser un entero ≥ {minimo}, llegó {crudo!r}")
+        return int(crudo)
+    v_ini = _ent("v_inicial", 0)
+    j_ini = _ent("J_inicial", 0)
+    if nu_e <= 0 or b_e < 0 or (rama == "P" and j_ini < 1):
+        raise error("BAD_INPUT", "frecuencia_vibracion_Hz > 0, constante_rotacional_Hz ≥ 0 y J_inicial ≥ 1 en rama P")
+    hpl = _cte("h")
+    c_luz = _cte("c")
+    j_fin = j_ini + 1 if rama == "R" else j_ini - 1
+    def energia(v: int, j: int) -> float:
+        return hpl * (nu_e * (v + 0.5) * (1.0 - x_e * (v + 0.5))
+                      + b_e * j * (j + 1) - alfa_e * (v + 0.5) * j * (j + 1))
+    delta_e = energia(v_ini + 1, j_fin) - energia(v_ini, j_ini)
+    term_vib = hpl * nu_e * ((v_ini + 1.5) * (1.0 - x_e * (v_ini + 1.5)) - (v_ini + 0.5) * (1.0 - x_e * (v_ini + 0.5)))
+    term_rot = hpl * b_e * (j_fin * (j_fin + 1) - j_ini * (j_ini + 1))
+    term_acopl = -hpl * alfa_e * ((v_ini + 1.5) * j_fin * (j_fin + 1) - (v_ini + 0.5) * j_ini * (j_ini + 1))
+    verificado = math.isclose(delta_e, term_vib + term_rot + term_acopl, rel_tol=1e-12)
+    lam = hpl * c_luz / delta_e if delta_e > 0 else float("inf")
+    traza.add(
+        kind="metodo", rule="atomicos.rotovibracional_anarmonico",
+        label=f"Transición rotovibracional anarmónica rama {rama}",
+        before=f"ν_e={nu_e:g} Hz, x_e={x_e:g}, v={v_ini}, J={j_ini}→{j_fin}",
+        after=f"ΔE={delta_e:.6g} J, λ={lam:.6g} m",
+        why="Oscilador anarmonico de primer orden + rotor rigido acoplado; segundo camino: suma de terminos.",
+    )
+    return {
+        "valores": {
+            "delta_E_J": delta_e, "delta_E_eV": delta_e / _cte("e"),
+            "lambda_m": lam,
+            "termino_vibracional_J": term_vib,
+            "termino_acoplamiento_J": term_acopl,
+            "J_final": float(j_fin), "rama": rama,
+        },
+        "unidades": {
+            "delta_E_J": "J", "delta_E_eV": "eV",
+            "lambda_m": "m", "termino_vibracional_J": "J",
+            "termino_acoplamiento_J": "J", "J_final": "1", "rama": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "descomposicion_cuatro_terminos", f"ΔE={delta_e:.6g}, suma={term_vib + term_rot + term_acopl:.6g}"),
+        "hipotesis": (
+            ("anaarmonicidad_primer_orden_suministrada", "cumplida"),
+            ("sin_terminos_superiores", "asumida"),
+        ),
+    }
+

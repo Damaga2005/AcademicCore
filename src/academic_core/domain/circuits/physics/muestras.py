@@ -1491,6 +1491,9 @@ MUESTRAS: dict[str, dict[str, Any]] = {
     "histeresis_play_preisach_elemental": {"historia_campo_T": [-0.05, -0.045, -0.04, -0.035, -0.03, -0.025, -0.02, -0.015, -0.01, -0.005, 0.0, 0.005, 0.01, 0.015, 0.02, 0.025, 0.03, 0.035, 0.04, 0.045, 0.05, 0.045, 0.04, 0.035, 0.03, 0.025, 0.02, 0.015, 0.01, 0.005, 0.0, -0.005, -0.01, -0.015, -0.02, -0.025, -0.03, -0.035, -0.04, -0.045, -0.05, -0.045, -0.04, -0.035, -0.03, -0.025, -0.02, -0.015, -0.01, -0.005, 0.0, 0.005, 0.01, 0.015, 0.02], "anchos_coercitivos_T": [0.001, 0.005, 0.02], "pesos_hysterones": [0.4, 0.35, 0.25], "magnetizacion_saturacion_A_m": 400000.0},
     "niveles_moleculares_acoplados": {"frecuencia_vibracion_Hz": 6e13, "constante_rotacional_Hz": 3e9, "constante_acoplamiento_Hz": 3e7, "rama": "R", "v_inicial": 0, "J_inicial": 0},
 
+    "secciones_eficaces_reaccion": {"energias_MeV": [0.1, 1.0, 10.0], "secciones_barn": [1.0, 2.0, 1.0], "energia_incidente_MeV": 0.55, "numero_densidad_m3": 10000000000000000000000000000.0, "grosor_blanco_m": 0.6666666666666666, "masa_proyectil_kg": 1.67262192369e-27},
+    "niveles_moleculares_anarmonicos": {"frecuencia_vibracion_Hz": 6e13, "constante_anarmonicidad_xe": 0.005, "constante_rotacional_Hz": 3e9, "constante_acoplamiento_Hz": 3e7, "rama": "R", "v_inicial": 0, "J_inicial": 0},
+
 }
 
 
