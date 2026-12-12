@@ -400,3 +400,50 @@ def test_seidel_stop_eps_mitad_superficie_unica():
     assert r.valores["S_V_distorsion_m"] == pytest.approx(esperado_sv, rel=1e-12)
     assert r.valores["invariante_lagrange_salida"] == pytest.approx(
         r.valores["invariante_lagrange_entrada"], rel=1e-12)
+
+def test_stop_desde_posicion_eps_cruzado():
+    # Una superficie; stop 1 cm tras ella. Trazado a mano en el test.
+    entrada = {"radios_m": [0.1], "indices_antes": [1.0], "indices_despues": [1.5],
+               "espesores_siguientes_m": [],
+               "altura_marginal_inicial_m": 0.01, "altura_principal_inicial_m": 0.005,
+               "angulo_marginal_inicial_rad": 0.01, "angulo_principal_inicial_rad": 0.002,
+               "superficies_antes_del_stop": 1, "distancia_stop_m": 0.01}
+    r = _calc("seidel_stop_desde_posicion", entrada)
+    assert r.ok
+    phi = 5.0
+    u_m2 = (0.01 - 0.01 * phi) / 1.5
+    u_p2 = (0.002 - 0.005 * phi) / 1.5
+    y_stop_m = 0.01 + 0.01 * u_m2
+    y_stop_p = 0.005 + 0.01 * u_p2
+    eps_esp = -y_stop_p / y_stop_m
+    assert r.valores["epsilon_stop"] == pytest.approx(eps_esp, rel=1e-12)
+    # Coherencia cruzada: misma S_V que la op. con epsilon suministrado igual
+    r_eps = _calc("seidel_con_stop_desplazado",
+                  dict(entrada, desplazamiento_stop_relativo=eps_esp,
+                       superficies_antes_del_stop=1, distancia_stop_m=0.01) | {
+                       k: v for k, v in entrada.items()
+                       if k not in ("superficies_antes_del_stop", "distancia_stop_m")})
+    # (la entrada de la op. con epsilon no lleva claves de posicion: se quitan arriba)
+    assert r_eps.ok
+    assert r.valores["S_V_distorsion_m"] == pytest.approx(
+        r_eps.valores["S_V_distorsion_m"], rel=1e-12)
+
+
+def test_stop_en_eje_eps_cero_limit():
+    # Rayo principal que ya cruza el eje en el stop (altura inicial 0 con
+    # angulo 0 tras la superficie si ybar=0 y ubar=0): epsilon = 0 y S_V cruda
+    entrada = {"radios_m": [0.1], "indices_antes": [1.0], "indices_despues": [1.5],
+               "espesores_siguientes_m": [],
+               "altura_marginal_inicial_m": 0.01, "altura_principal_inicial_m": 0.0,
+               "angulo_marginal_inicial_rad": 0.01, "angulo_principal_inicial_rad": 0.0,
+               "superficies_antes_del_stop": 0, "distancia_stop_m": 0.0}
+    r = _calc("seidel_stop_desde_posicion", entrada)
+    assert r.ok
+    assert r.valores["epsilon_stop"] == pytest.approx(0.0, abs=1e-18)
+    r_cruda = _calc("seidel_desde_geometria", {
+        "radios_m": [0.1], "indices_antes": [1.0], "indices_despues": [1.5],
+        "espesores_siguientes_m": [],
+        "altura_marginal_inicial_m": 0.01, "altura_principal_inicial_m": 0.0,
+        "angulo_marginal_inicial_rad": 0.01, "angulo_principal_inicial_rad": 0.0})
+    assert r.valores["S_V_distorsion_m"] == pytest.approx(
+        r_cruda.valores["S_V_distorsion_m"], rel=1e-12, abs=1e-30)

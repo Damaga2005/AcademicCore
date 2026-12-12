@@ -1397,3 +1397,127 @@ def seidel_con_stop_desplazado(entrada: dict[str, Any], traza: Trace) -> dict[st
         ),
     }
 
+def seidel_stop_desde_posicion(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """ε de desplazamiento del stop derivado de su posición (PHY-OPT-001).
+
+    El stop (centrado en el eje) está tras la superficie
+    `superficies_antes_del_stop` (0 = antes de la primera), a
+    `distancia_stop_m` de esa superficie. Se traza el rayo principal
+    original hasta el plano del stop y se elige ε tal que el rayo
+    desplazado ȳ' = ȳ + ε·y cruce el eje en el stop:
+    ε = −ȳ_stop / y_stop. Después se recalculan las sumas de Seidel con
+    el rayo desplazado (misma convención que `seidel_con_stop_desplazado`).
+    Segundo camino: la altura del rayo desplazado en el plano del stop
+    reconstruida en el segundo trazado es cero, y el invariante de
+    Lagrange del rayo desplazado se conserva.
+    """
+    def _lista(clave: str, minimo: int = 1) -> list[float]:
+        crudo = req(entrada, clave)
+        if not isinstance(crudo, (list, tuple)) or len(crudo) < minimo:
+            raise error("BAD_INPUT", f"«{clave}» debe ser una lista de longitud ≥ {minimo}")
+        try:
+            return [float(v) for v in crudo]
+        except (TypeError, ValueError):
+            raise error("BAD_INPUT", f"«{clave}» debe ser numérica") from None
+    radios = _lista("radios_m")
+    n_antes = _lista("indices_antes")
+    n_despues = _lista("indices_despues")
+    espesores = _lista("espesores_siguientes_m", minimo=0)
+    if len({len(radios), len(n_antes), len(n_despues)}) != 1 or len(espesores) != len(radios) - 1:
+        raise error("BAD_INPUT", "radios/índices de igual longitud y espesores_siguientes_m de longitud n_superficies−1")
+    y_marg0 = num(entrada, "altura_marginal_inicial_m")
+    y_prin0 = num(entrada, "altura_principal_inicial_m")
+    u_marg0 = num(entrada, "angulo_marginal_inicial_rad")
+    u_prin0 = num(entrada, "angulo_principal_inicial_rad")
+    dist_stop = num(entrada, "distancia_stop_m")
+    k_crudo = req(entrada, "superficies_antes_del_stop")
+    if isinstance(k_crudo, bool) or not isinstance(k_crudo, (int, float)) \
+            or int(k_crudo) != k_crudo or not (0 <= int(k_crudo) <= len(radios)):
+        raise error("BAD_INPUT", f"«superficies_antes_del_stop» debe ser un entero en [0, {len(radios)}], llegó {k_crudo!r}")
+    k_stop = int(k_crudo)
+    if any(r == 0 for r in radios) or any(n == 0 for n in n_antes + n_despues) or dist_stop < 0:
+        raise error("BAD_INPUT", "radios/índices no nulos y distancia_stop_m ≥ 0 requeridos")
+
+    def trazar(y_prin_ini: float, u_prin_ini: float, hasta_stop: bool):
+        y_m, y_p = y_marg0, y_prin_ini
+        u_m, u_p = u_marg0, u_prin_ini
+        s_i = s_ii = s_iii = s_v = 0.0
+        petzval = 0.0
+        altura_stop = None
+        for j in range(len(radios)):
+            if hasta_stop and j == k_stop:
+                altura_stop = (y_m + dist_stop * u_m, y_p + dist_stop * u_p)
+            phi = (n_despues[j] - n_antes[j]) / radios[j]
+            u_m2 = (n_antes[j] * u_m - y_m * phi) / n_despues[j]
+            u_p2 = (n_antes[j] * u_p - y_p * phi) / n_despues[j]
+            delta_m = u_m2 / n_despues[j] - u_m / n_antes[j]
+            delta_p = u_p2 / n_despues[j] - u_p / n_antes[j]
+            a_marg = n_antes[j] * u_m
+            a_prin = n_antes[j] * u_p
+            s_i -= a_marg * a_marg * y_m * delta_m
+            s_ii -= a_marg * a_prin * y_m * 0.5 * (delta_m + delta_p)
+            s_iii -= a_prin * a_prin * y_m * delta_p
+            s_v -= a_prin * a_prin * y_p * delta_p
+            petzval += phi / n_despues[j]
+            u_m, u_p = u_m2, u_p2
+            if j < len(espesores):
+                y_m += espesores[j] * u_m
+                y_p += espesores[j] * u_p
+        if hasta_stop and k_stop == len(radios):
+            altura_stop = (y_m + dist_stop * u_m, y_p + dist_stop * u_p)
+        return (s_i, s_ii, s_iii, s_v, petzval, altura_stop, y_m, y_p, u_m, u_p)
+
+    _si, _sii, _siii, _sv, _petz, altura_stop, *_resto = trazar(y_prin0, u_prin0, True)
+    if altura_stop is None:
+        raise error("BAD_INPUT", "no se alcanzó el plano del stop en el trazado")
+    y_stop_marg, y_stop_prin = altura_stop
+    if y_stop_marg == 0:
+        raise error("BAD_INPUT", "altura marginal nula en el stop: ε no definido")
+    epsilon = -y_stop_prin / y_stop_marg
+    y_prin_d0 = y_prin0 + epsilon * y_marg0
+    u_prin_d0 = u_prin0 + epsilon * u_marg0
+    h_entrada = n_antes[0] * (y_prin_d0 * u_marg0 - y_marg0 * u_prin_d0)
+    s_i, s_ii, s_iii, s_v, petzval, altura_stop2, y_m_fin, y_p_fin, u_m_fin, u_p_fin =         trazar(y_prin_d0, u_prin_d0, True)
+    h_salida = n_despues[-1] * (y_p_fin * u_m_fin - y_m_fin * u_p_fin)
+    cruza_eje = altura_stop2 is not None and abs(altura_stop2[1]) <= 1e-12 * max(1.0, abs(y_stop_prin))
+    verificado = cruza_eje and math.isclose(h_entrada, h_salida, rel_tol=1e-12, abs_tol=1e-18)
+    traza.add(
+        kind="metodo", rule="optica.epsilon_desde_posicion_stop",
+        label="ε del stop desde su posición (rayo desplazado por el eje)",
+        before=f"stop tras {k_stop} superficies a {dist_stop:g} m",
+        after=f"ε={epsilon:.6g}, S_V={s_v:.6g} m, altura_stop_desplazada={altura_stop2[1] if altura_stop2 else 0:.3e} m",
+        why="ε=-ȳ_stop/y_stop para que el rayo desplazado cruce el eje en el stop; segundo camino: altura reconstruida cero y Lagrange conservado.",
+    )
+    return {
+        "valores": {
+            "epsilon_stop": epsilon,
+            "S_I_esferica_m": s_i,
+            "S_II_coma_m": s_ii,
+            "S_III_astigmatismo_m": s_iii,
+            "S_V_distorsion_m": s_v,
+            "S_IV_petzval_1_m": petzval,
+            "altura_principal_en_stop_m": y_stop_prin,
+            "invariante_lagrange_entrada": h_entrada,
+            "invariante_lagrange_salida": h_salida,
+            "numero_superficies": float(len(radios)),
+        },
+        "unidades": {
+            "epsilon_stop": "1",
+            "S_I_esferica_m": "m",
+            "S_II_coma_m": "m",
+            "S_III_astigmatismo_m": "m",
+            "S_V_distorsion_m": "m",
+            "S_IV_petzval_1_m": "1/m",
+            "altura_principal_en_stop_m": "m",
+            "invariante_lagrange_entrada": "1",
+            "invariante_lagrange_salida": "1",
+            "numero_superficies": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "cruce_eje_en_stop", f"altura_stop'={altura_stop2[1] if altura_stop2 else 0:.3e} m, H_in={h_entrada:.6g}"),
+        "hipotesis": (
+            ("stop_centrado_en_el_eje", "cumplida"),
+            ("aproximacion_paraxial", "asumida"),
+            ("epsilon_desde_posicion_declarada", "cumplida"),
+        ),
+    }
+
