@@ -1875,13 +1875,31 @@ def _head_angular_momentum_km2s(track_units, radii_m, sample_step_s):
 
 
 
+def _eccentric_anomaly_from_nu_deg(nu_deg, ecc):
+    """E (grados [0, 360)) desde ν y e:
+    E=atan2(√(1−e²)·sinν, e+cosν)."""
+    nu = math.radians(nu_deg)
+    return math.degrees(math.atan2(
+        math.sqrt(max(0.0, 1.0 - ecc * ecc)) * math.sin(nu),
+        ecc + math.cos(nu))) % 360.0
+
+
 def _mean_anomaly_from_nu_deg(nu_deg, ecc):
     """M (grados [0, 360)) desde ν y e: E=atan2(√(1−e²)·sinν, e+cosν)
     y M=E−e·sinE."""
-    nu = math.radians(nu_deg)
-    e_anom = math.atan2(math.sqrt(max(0.0, 1.0 - ecc * ecc)) * math.sin(nu),
-                        ecc + math.cos(nu))
+    e_anom = math.radians(_eccentric_anomaly_from_nu_deg(nu_deg, ecc))
     return math.degrees(e_anom - ecc * math.sin(e_anom)) % 360.0
+
+
+def _eccentric_anomaly_deg(track_units, radii_m):
+    """Anomalía excéntrica de la cabeza (grados [0, 360)) desde ν por
+    muestras y e por extremos; None si faltan los ángulos de
+    perigeo o los radios."""
+    pa = _perigee_angles_deg(track_units, radii_m)
+    ext = _altitude_extremes(radii_m)
+    if pa is None or ext is None:
+        return None
+    return _eccentric_anomaly_from_nu_deg(pa[1], ext[2])
 
 
 def _mean_anomaly_deg(track_units, radii_m):
@@ -2695,6 +2713,10 @@ class _GlobeWidget(QWidget):
                 _mr = _mean_anomaly_rate_deg_s(self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
                 if _mr is not None:
                     _summary = _summary + (f"Tasa M: {_mr:.4f} °/s",)
+            if _ext is not None and _ext[2] >= 0.01:
+                _eanom = _eccentric_anomaly_deg(self.track_points, self._track_radii)
+                if _eanom is not None:
+                    _summary = _summary + (f"Anomalía excéntrica: {_eanom:.0f}°",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
