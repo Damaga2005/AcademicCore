@@ -152,6 +152,7 @@ _EXCEPCIONES: dict[str, str] = {
     "guia_canal_efectivo": "PHY-PHO-003",
     "niveles_atomicos_hidrogenoides": "PHY-ATM-001",
     "colision_relativista_conservacion": "PHY-PAR-001",
+    "colision_relativista_dinamica": "PHY-PAR-001",
     "simulacion_calor_2d_explicita": "PHY-CMP-002",
     "magnetizacion_langevin_brillouin": "PHY-MAT-004",
     "viscoelasticidad_kelvin_voigt": "PHY-MAT-005",

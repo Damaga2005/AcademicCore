@@ -998,3 +998,55 @@ def test_trazado_skew_3d_reduccion_meridional_y_simetria():
         _calc("trazado_optico_skew_3d",
               {**base, "desplazamiento_objeto_x_m": 0.02, "desplazamiento_objeto_y_m": 0.0,
                "posicion_stop_m": -0.5, "angulo_marginal_stop_rad": 0.0})
+
+def test_colision_relativista_dinamica():
+    c_luz = 299792458.0
+    m_p = 1.67262192369e-27
+    e_lit = 1.602176634e-19
+    e_a = m_p * c_luz ** 2 + 1e9 * e_lit  # proton con 1 GeV de energia cinetica
+    p_a = math.sqrt(e_a ** 2 - (m_p * c_luz ** 2) ** 2) / c_luz
+    base = {"masa_proyectil_kg": m_p, "masa_blanco_kg": m_p,
+            "energia_proyectil_total_J": e_a}
+    # Backscatter CM con masas iguales: el proyectil se para y el blanco
+    # se queda con toda la energia/momento del proyectil.
+    r_pi = _calc("colision_relativista_dinamica", {**base, "angulo_cm_rad": math.pi})
+    assert r_pi.ok
+    assert abs(r_pi.valores["momento_producto1_x_kg_m_s"]) <= 1e-6 * p_a
+    assert r_pi.valores["energia_producto1_lab_J"] == pytest.approx(m_p * c_luz ** 2, rel=1e-9)
+    assert r_pi.valores["energia_producto2_lab_J"] == pytest.approx(e_a, rel=1e-9)
+    assert r_pi.valores["momento_producto2_x_kg_m_s"] == pytest.approx(p_a, rel=1e-9)
+    # Angulo cero: estado inicial intacto
+    r0 = _calc("colision_relativista_dinamica", {**base, "angulo_cm_rad": 0.0})
+    assert r0.valores["momento_producto1_x_kg_m_s"] == pytest.approx(p_a, rel=1e-12)
+    assert r0.valores["momento_producto2_x_kg_m_s"] == pytest.approx(0.0, abs=1e-30)
+    assert r0.valores["energia_producto2_lab_J"] == pytest.approx(m_p * c_luz ** 2, rel=1e-12)
+    # Caso general (blanco doble de pesado, theta=pi/2): conservacion,
+    # invariante s y angulo CM reconstruidos desde la salida en laboratorio
+    # con el boost inverso escrito en el test.
+    base2 = {**base, "masa_blanco_kg": 2 * m_p}
+    r = _calc("colision_relativista_dinamica", {**base2, "angulo_cm_rad": math.pi / 2})
+    assert r.ok
+    e_tot = e_a + 2 * m_p * c_luz ** 2
+    assert (r.valores["energia_producto1_lab_J"]
+            + r.valores["energia_producto2_lab_J"]) == pytest.approx(e_tot, rel=1e-12)
+    assert (r.valores["momento_producto1_x_kg_m_s"]
+            + r.valores["momento_producto2_x_kg_m_s"]) == pytest.approx(p_a, rel=1e-12, abs=1e-30)
+    s_esp = e_tot ** 2 - (p_a * c_luz) ** 2
+    s_sal = e_tot ** 2 - c_luz ** 2 * (
+        (r.valores["momento_producto1_x_kg_m_s"] + r.valores["momento_producto2_x_kg_m_s"]) ** 2
+        + (r.valores["momento_producto1_z_kg_m_s"] + r.valores["momento_producto2_z_kg_m_s"]) ** 2)
+    assert s_sal == pytest.approx(s_esp, rel=1e-12)
+    beta = p_a * c_luz / e_tot
+    gamma = 1.0 / math.sqrt(1 - beta * beta)
+    px1_lab = r.valores["momento_producto1_x_kg_m_s"]
+    pz1_lab = r.valores["momento_producto1_z_kg_m_s"]
+    e1_lab = r.valores["energia_producto1_lab_J"]
+    px_cm = gamma * (px1_lab - beta * e1_lab / c_luz)
+    assert px_cm == pytest.approx(0.0, abs=1e-24)
+    assert pz1_lab == pytest.approx(r.valores["momento_cm_magnitud_kg_m_s"], rel=1e-12)
+    with pytest.raises(Exception):
+        _calc("colision_relativista_dinamica", {**base, "angulo_cm_rad": 3.5})
+    with pytest.raises(Exception):
+        _calc("colision_relativista_dinamica",
+              {**base, "energia_proyectil_total_J": 0.5 * m_p * c_luz ** 2,
+               "angulo_cm_rad": 1.0})
