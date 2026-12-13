@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: componentes N/E del alcance en el globo (173ª capa)
+
+- Componentes norte/este del alcance GS extraídos como helper compartido (acimut y distancia horizontal se refactorizan sin cambio) en el resumen del Workbench (helpers puros verificados sobre cerrados exactos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 500 tareas (172ª capa)
 
 - El óptimo exacto con deadlines sube de 480 a 500 tareas con las cotas/memoización vigentes (estructurado de 500 en 125251 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
