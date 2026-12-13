@@ -896,3 +896,57 @@ def test_epsilon_stop_trazado_exacto():
     assert r0.valores["epsilon_stop_exacto"] == pytest.approx(0.0, abs=1e-18)
     with pytest.raises(Exception):
         _calc("epsilon_stop_trazado_exacto", {**entrada, "posicion_stop_m": -0.01})
+
+def _altura_primera_asferica_test(y_objeto_stop):
+    # Oraculo independiente: recta objeto->stop y(z)=0.05*(z+0.5) contra la
+    # sagita asferica explicita por biseccion en z (sin Newton de la op).
+    R, a4, a6 = 0.1, 200.0, -500.0
+    def sag(y):
+        return y * y / (2 * R) + a4 * y ** 4 + a6 * y ** 6  # k=-1: base = c*y^2/2
+    def g(z):
+        return z - sag(0.05 * (z + 0.5))
+    lo, hi = 0.0, 0.02
+    glo, ghi = g(lo), g(hi)
+    assert glo * ghi < 0
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if glo * g(mid) <= 0:
+            hi, ghi = mid, g(mid)
+        else:
+            lo, glo = mid, g(mid)
+    return 0.05 * (0.5 * (lo + hi) + 0.5)
+
+
+def test_trazado_asferico_limite_conico_y_oraculo():
+    base = {"radios_m": [0.1], "indices_antes": [1.0], "indices_despues": [1.5],
+            "espesores_siguientes_m": [], "distancia_objeto_m": 0.5,
+            "posicion_stop_m": -0.1, "radio_stop_m": 0.02,
+            "constantes_conicas_k": [-1.0]}
+    # Coeficientes cero: reproduce el trazado conico (operacion existente)
+    r0 = _calc("trazado_optico_asferico", {**base, "coeficientes_asfericos_m": [[0.0, 0.0]]})
+    assert r0.ok
+    r_con = _calc("trazado_optico_conico", base)
+    assert r0.valores["altura_marginal_primera_superficie_m"] == pytest.approx(
+        r_con.valores["altura_marginal_primera_superficie_m"], rel=1e-9)
+    assert r0.valores["altura_marginal_salida_m"] == pytest.approx(
+        r_con.valores["altura_marginal_salida_m"], rel=1e-9)
+    # Con terminos asfericos: altura contra la biseccion independiente y
+    # efecto medible frente a la cuadrica pura
+    r = _calc("trazado_optico_asferico",
+              {**base, "coeficientes_asfericos_m": [[200.0, -500.0]]})
+    assert r.ok
+    assert r.valores["altura_marginal_primera_superficie_m"] == pytest.approx(
+        _altura_primera_asferica_test(None), rel=1e-9)
+    dif = abs(r.valores["altura_marginal_primera_superficie_m"]
+              - r_con.valores["altura_marginal_primera_superficie_m"])
+    assert dif > 1e-7
+    # Limite paraxial: stop diminuto -> asferico y conico coinciden
+    peq = {**base, "radio_stop_m": 0.0002}
+    rp_a = _calc("trazado_optico_asferico",
+                 {**peq, "coeficientes_asfericos_m": [[200.0, -500.0]]})
+    rp_c = _calc("trazado_optico_conico", peq)
+    assert rp_a.valores["altura_marginal_salida_m"] == pytest.approx(
+        rp_c.valores["altura_marginal_salida_m"], rel=1e-3)
+    with pytest.raises(Exception):
+        _calc("trazado_optico_asferico",
+              {**base, "coeficientes_asfericos_m": []})

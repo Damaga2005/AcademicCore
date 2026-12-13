@@ -139,6 +139,8 @@ ALIAS: dict[str, tuple[str, ...]] = {
     "tolerancias correlacionadas": ("presupuesto_tolerancias_correlacionado",),
     "epsilon del stop exacto": ("epsilon_stop_trazado_exacto",),
     "stop exacto": ("epsilon_stop_trazado_exacto",),
+    "asferica polinomica": ("trazado_optico_asferico",),
+    "coeficientes asfericos": ("trazado_optico_asferico",),
     "creacion de particulas": ("colision_relativista_creacion",),
     "colision inelastica relativista": ("colision_relativista_creacion",),
     "multicuerpo": ("colision_relativista_multicuerpo",),

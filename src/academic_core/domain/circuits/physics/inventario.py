@@ -172,6 +172,7 @@ _EXCEPCIONES: dict[str, str] = {
     "presupuesto_tolerancias_optica": "PHY-OPT-001",
     "presupuesto_tolerancias_correlacionado": "PHY-OPT-001",
     "epsilon_stop_trazado_exacto": "PHY-OPT-001",
+    "trazado_optico_asferico": "PHY-OPT-001",
     "colision_relativista_creacion": "PHY-PAR-002",
     "colision_relativista_multicuerpo": "PHY-PAR-002",
     "histeresis_play_preisach_elemental": "PHY-MAT-004",

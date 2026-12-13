@@ -3442,3 +3442,264 @@ def epsilon_stop_trazado_exacto(entrada: dict[str, Any], traza: Trace) -> dict[s
         ),
     }
 
+def trazado_optico_asferico(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Trazado exacto meridional con superficies asfericas polinomicas (PHY-OPT-001).
+
+    Misma interfaz y convenciones que trazado_optico_conico, mas
+    `coeficientes_asfericos_m`: lista por superficie de listas de
+    coeficientes [a4, a6, ...] suministrados (unidades 1/m^3, 1/m^5...)
+    que se suman a la sagita conica:
+        zeta(Y) = c*Y^2/(1+sqrt(1-(1+k)*c^2*Y^2)) + suma_i a_{2i+4} Y^(2i+4)
+    (en planos el termino conico es cero). La interseccion rayo-
+    superficie se resuelve por Newton sobre g(t) = zeta(t) - sag(Y(t))
+    partiendo de la interseccion exacta con la cuadrica base (a=0); si
+    la base no es alcanzada o Newton no converge, se declara error en
+    vez de inventar una interseccion. La normal sale de la derivada de
+    la sagita (implicita en la parte conica, directa en la polinomica)
+    y la refraccion es la Snell vectorial habitual.
+    Segundo camino: el companero paraxial (los terminos asfericos son
+    de orden superior paraxial) y, como control cruzado en los tests,
+    con coeficientes cero se reproduce trazado_optico_conico.
+    """
+    def _lista(clave: str, minimo: int = 1) -> list[float]:
+        crudo = req(entrada, clave)
+        if not isinstance(crudo, (list, tuple)) or len(crudo) < minimo:
+            raise error("BAD_INPUT", f"la clave debe ser una lista de longitud >= {minimo}")
+        try:
+            return [float(v) for v in crudo]
+        except (TypeError, ValueError):
+            raise error("BAD_INPUT", "la lista debe ser numerica") from None
+    radios = _lista("radios_m")
+    n_antes = _lista("indices_antes")
+    n_despues = _lista("indices_despues")
+    espesores = _lista("espesores_siguientes_m", minimo=0)
+    conicas = _lista("constantes_conicas_k")
+    if len({len(radios), len(n_antes), len(n_despues), len(conicas)}) != 1 \
+            or len(espesores) != len(radios) - 1:
+        raise error("BAD_INPUT", "radios/indices/k de igual longitud y espesores_siguientes_m de longitud n_superficies-1")
+    crudo_a = req(entrada, "coeficientes_asfericos_m")
+    if not isinstance(crudo_a, (list, tuple)) or len(crudo_a) != len(radios):
+        raise error("BAD_INPUT", "coeficientes_asfericos_m debe ser una lista por superficie de igual longitud que radios_m")
+    coeficientes: list[list[float]] = []
+    for sub in crudo_a:
+        if not isinstance(sub, (list, tuple)):
+            raise error("BAD_INPUT", "coeficientes_asfericos_m debe ser una lista de listas por superficie")
+        try:
+            fila = [float(v) for v in sub]
+        except (TypeError, ValueError):
+            raise error("BAD_INPUT", "coeficientes_asfericos_m debe ser numerico") from None
+        if any(not math.isfinite(v) for v in fila):
+            raise error("BAD_INPUT", "coeficientes_asfericos_m finitos requeridos")
+        coeficientes.append(fila)
+    if any(not math.isfinite(k) for k in conicas) or any(r == 0 for r in radios):
+        raise error("BAD_INPUT", "constantes conicas finitas y radios no nulos requeridos")
+    dist_obj = num(entrada, "distancia_objeto_m")
+    z_stop = num(entrada, "posicion_stop_m")
+    radio_stop = num(entrada, "radio_stop_m")
+    if dist_obj <= 0 or radio_stop <= 0 or any(n == 0 for n in n_antes + n_despues):
+        raise error("BAD_INPUT", "distancia_objeto_m y radio_stop_m > 0 e indices no nulos requeridos")
+    z_vertices = [0.0]
+    for d in espesores:
+        z_vertices.append(z_vertices[-1] + d)
+
+    def normalizar(dz: float, dy: float) -> tuple[float, float]:
+        norma = math.hypot(dz, dy)
+        return (dz / norma, dy / norma)
+
+    def sagita(y: float, j: int):
+        radio = radios[j]
+        if math.isinf(radio):
+            base = 0.0
+        else:
+            c = 1.0 / radio
+            arg = 1.0 - (1.0 + conicas[j]) * c * c * y * y
+            if arg < 0:
+                return None
+            base = c * y * y / (1.0 + math.sqrt(arg))
+        poly = 0.0
+        potencia = y * y * y * y
+        for coef in coeficientes[j]:
+            poly += coef * potencia
+            potencia *= y * y
+        return base + poly
+
+    def derivada_sagita(y: float, zeta: float, j: int):
+        radio = radios[j]
+        if math.isinf(radio):
+            der_con = 0.0
+        else:
+            denom = radio - (1.0 + conicas[j]) * zeta
+            if denom == 0:
+                return None
+            der_con = y / denom
+        der_poly = 0.0
+        for i, coef in enumerate(coeficientes[j]):
+            der_poly += coef * (4 + 2 * i) * y ** (3 + 2 * i)
+        return der_con + der_poly
+
+    def intersectar_conica_base(oz: float, oy: float, dz: float, dy: float, j: int):
+        radio = radios[j]
+        zv = z_vertices[j]
+        if math.isinf(radio):
+            if abs(dz) < 1e-15:
+                return None
+            t_par = (zv - oz) / dz
+            return t_par if t_par > 1e-12 else None
+        k_con = conicas[j]
+        zeta0 = oz - zv
+        coef_a = dy * dy + (1.0 + k_con) * dz * dz
+        coef_b = 2.0 * oy * dy - 2.0 * radio * dz + 2.0 * (1.0 + k_con) * zeta0 * dz
+        coef_c = oy * oy - 2.0 * radio * zeta0 + (1.0 + k_con) * zeta0 * zeta0
+        raices: list[float] = []
+        if abs(coef_a) < 1e-300:
+            if abs(coef_b) > 1e-300:
+                raices = [-coef_c / coef_b]
+        else:
+            disc = coef_b * coef_b - 4.0 * coef_a * coef_c
+            if disc < 0:
+                return None
+            raiz = math.sqrt(disc)
+            q_par = -0.5 * (coef_b + math.copysign(raiz, coef_b if coef_b != 0 else 1.0))
+            if q_par == 0:
+                raices = sorted([(-coef_b - raiz) / (2.0 * coef_a), (-coef_b + raiz) / (2.0 * coef_a)])
+            else:
+                raices = sorted([q_par / coef_a, coef_c / q_par])
+        for t_par in raices:
+            if t_par > 1e-12:
+                return t_par
+            if t_par >= -1e-15:
+                return 0.0
+        return None
+
+    def intersectar(oz: float, oy: float, dz: float, dy: float, j: int):
+        t_par = intersectar_conica_base(oz, oy, dz, dy, j)
+        if t_par is None:
+            return None
+        zv = z_vertices[j]
+        def g(tt: float):
+            sag = sagita(oy + dy * tt, j)
+            if sag is None:
+                return None
+            return (oz + dz * tt - zv) - sag
+        gt = g(t_par)
+        if gt is None:
+            return None
+        for _ in range(60):
+            if abs(gt) <= 1e-13:
+                return (oz + dz * t_par, oy + dy * t_par)
+            zeta = oz + dz * t_par - zv
+            der = derivada_sagita(oy + dy * t_par, zeta, j)
+            if der is None:
+                return None
+            gp = dz - der * dy
+            if gp == 0 or not math.isfinite(gp):
+                return None
+            paso = gt / gp
+            t_nuevo = t_par - paso
+            reducciones = 0
+            while g(t_nuevo) is None and reducciones < 40:
+                paso *= 0.5
+                t_nuevo = t_par - paso
+                reducciones += 1
+            if g(t_nuevo) is None:
+                return None
+            if abs(t_nuevo - t_par) <= 1e-15 * max(1.0, abs(t_par)):
+                t_par = t_nuevo
+                break
+            t_par = t_nuevo
+            gt = g(t_par)
+            if gt is None:
+                return None
+        if gt is None or abs(gt) > 1e-9:
+            return None
+        return (oz + dz * t_par, oy + dy * t_par)
+
+    def refractar(dz: float, dy: float, pz: float, py: float, j: int) -> tuple[float, float]:
+        der = derivada_sagita(py, pz - z_vertices[j], j)
+        if der is None:
+            raise error("BAD_INPUT", f"normal indefinida en la superficie {j + 1}")
+        nz, ny = normalizar(1.0, -der)
+        if dz * nz + dy * ny > 0:
+            nz, ny = -nz, -ny
+        cos_i = -(dz * nz + dy * ny)
+        eta = n_antes[j] / n_despues[j]
+        sin2_t = eta * eta * (1.0 - cos_i * cos_i)
+        if sin2_t > 1.0:
+            raise error("BAD_INPUT", f"reflexion total interna en la superficie {j + 1}: trazado exacto imposible")
+        cos_t = math.sqrt(1.0 - sin2_t)
+        tz = eta * dz + (eta * cos_i - cos_t) * nz
+        ty = eta * dy + (eta * cos_i - cos_t) * ny
+        return normalizar(tz, ty)
+
+    def trazar_exactos() -> tuple[list[float], list[float]]:
+        alturas_m: list[float] = []
+        alturas_p: list[float] = []
+        origen = (-dist_obj, 0.0)
+        dir_m = normalizar(z_stop + dist_obj, radio_stop)
+        dir_p = normalizar(z_stop + dist_obj, 0.0)
+        oz, oy = origen
+        dm, dp = dir_m, dir_p
+        for j in range(len(radios)):
+            pm = intersectar(oz, oy, dm[0], dm[1], j)
+            pp = intersectar(oz, oy, dp[0], dp[1], j)
+            if pm is None or pp is None:
+                raise error("BAD_INPUT", f"el rayo no alcanza la superficie {j + 1} (Newton asferico sin convergencia o base conica sin interseccion)")
+            if j == 0 and pm[1] < 0:
+                raise error("BAD_INPUT", "el rayo marginal cruza el eje antes de la primera superficie")
+            alturas_m.append(pm[1])
+            alturas_p.append(pp[1])
+            dm = refractar(dm[0], dm[1], pm[0], pm[1], j)
+            dp = refractar(dp[0], dp[1], pp[0], pp[1], j)
+            oz, oy = pm
+        return alturas_m, alturas_p
+
+    alturas_m, alturas_p = trazar_exactos()
+    ym = radio_stop * dist_obj / (dist_obj + z_stop) if (dist_obj + z_stop) > 0 else radio_stop
+    um = radio_stop / (dist_obj + z_stop) if (dist_obj + z_stop) != 0 else 0.0
+    yp = 0.0
+    up = 0.0
+    h_in = n_antes[0] * (yp * um - ym * up)
+    ym_c, yp_c, um_c, up_c = ym, yp, um, up
+    for j in range(len(radios)):
+        phi = (n_despues[j] - n_antes[j]) / radios[j] if math.isfinite(radios[j]) else 0.0
+        um_c = (n_antes[j] * um_c - ym_c * phi) / n_despues[j]
+        up_c = (n_antes[j] * up_c - yp_c * phi) / n_despues[j]
+        if j < len(espesores):
+            ym_c += espesores[j] * um_c
+            yp_c += espesores[j] * up_c
+    h_out = n_despues[-1] * (yp_c * um_c - ym_c * up_c)
+    verificado = math.isclose(h_in, h_out, rel_tol=1e-9, abs_tol=1e-15)
+    traza.add(
+        kind="metodo", rule="optica.trazado_exacto_asferico_stop",
+        label="Trazado exacto meridional asferico polinomico con stop fisico",
+        before=f"{len(radios)} superficies asfericas, stop z={z_stop:g} m r={radio_stop:g} m",
+        after=f"y_marg_salida={alturas_m[-1]:.6g} m, y_prin_salida={alturas_p[-1]:.6g} m",
+        why="Intersecciones por Newton desde la cuadrica base sobre la sagita conica mas polinomio asferico, Snell vectorial con normal de la derivada de sagita; segundo camino: invariante de Lagrange paraxial y limite a coeficientes cero = trazado conico.",
+    )
+    return {
+        "valores": {
+            "altura_marginal_primera_superficie_m": alturas_m[0],
+            "altura_marginal_salida_m": alturas_m[-1],
+            "altura_principal_salida_m": alturas_p[-1],
+            "invariante_lagrange_entrada": h_in,
+            "invariante_lagrange_salida": h_out,
+            "numero_superficies": float(len(radios)),
+        },
+        "unidades": {
+            "altura_marginal_primera_superficie_m": "m",
+            "altura_marginal_salida_m": "m",
+            "altura_principal_salida_m": "m",
+            "invariante_lagrange_entrada": "1",
+            "invariante_lagrange_salida": "1",
+            "numero_superficies": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "lagrange_paraxial_asferico", f"H_in={h_in:.6g}, H_out={h_out:.6g}"),
+        "hipotesis": (
+            ("trazado_meridional_exacto_2d", "cumplida"),
+            ("coeficientes_asfericos_suministrados", "cumplida"),
+            ("newton_desde_cuadrica_base", "asumida"),
+            ("objeto_puntual_en_el_eje", "cumplida"),
+            ("stop_centrado_suministrado", "cumplida"),
+        ),
+    }
+

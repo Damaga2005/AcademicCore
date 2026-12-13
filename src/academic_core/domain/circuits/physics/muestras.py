@@ -1536,6 +1536,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
 
     "epsilon_stop_trazado_exacto": {"radios_m": [0.1, -0.08], "indices_antes": [1.0, 1.5], "indices_despues": [1.5, 1.0], "espesores_siguientes_m": [0.01], "distancia_objeto_m": 0.5, "posicion_stop_m": 0.005, "radio_stop_m": 0.02, "constantes_conicas_k": [-1.0, -1.0], "altura_marginal_inicial_m": 0.01, "altura_principal_inicial_m": 0.005, "angulo_marginal_inicial_rad": 0.01, "angulo_principal_inicial_rad": 0.002},
 
+    "trazado_optico_asferico": {"radios_m": [0.1], "indices_antes": [1.0], "indices_despues": [1.5], "espesores_siguientes_m": [], "distancia_objeto_m": 0.5, "posicion_stop_m": -0.1, "radio_stop_m": 0.02, "constantes_conicas_k": [-1.0], "coeficientes_asfericos_m": [[200.0, -500.0]]},
+
 }
 
 
