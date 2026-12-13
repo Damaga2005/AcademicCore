@@ -34,3 +34,10 @@ These rules apply to every change in AcademicCore, across all Labs, modules, tes
 - Finish with a concise evidence-based report: changes, exact checks and outcomes, remaining gaps, and what is **not** proven.
 
 **Default rule:** no evidence, no claim. Passing tests prove only what they actually exercise.
+
+## Module organization (all Labs)
+
+- Name new engine/UI modules after the topic they implement (e.g. `contact_scheduling.py`, `aero_orbit_geometry.py`), never after waves/layers ("oleadas") or implementation order. Wave/layer provenance goes only in comments/docstrings inside the file and in docs/commits, never in filenames.
+- One coherent topic per file. When a file mixes unrelated subsystems, split it into topic modules instead of growing a catch-all mega-file.
+- When splitting an existing file, leave a compatibility shim in the original module re-exporting the names other code and tests import, update internal imports in the same change, and verify with the affected test suites and both gates.
+- This applies to every Lab/subject, not only AerospaceLab.
