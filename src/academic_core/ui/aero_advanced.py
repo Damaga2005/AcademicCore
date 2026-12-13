@@ -2520,6 +2520,21 @@ def _subpoint_total_arc_km(track_units, earth_radius_m=6371000.0):
         return None
     return math.radians(total_deg) * earth_radius_m / 1000.0
 
+
+
+def _orbit_normal_ra_dec_deg(track_units):
+    """(RA, Dec) en grados de la normal del plano orbital (momento
+    angular unitario): RA=atan2(ny,nx) en [0,360) o None en los
+    polos (|nz|≈1), Dec=asin(nz); None sin normal."""
+    normal = _orbit_normal(track_units)
+    if normal is None:
+        return None
+    dec = math.degrees(math.asin(max(-1.0, min(1.0, normal[2]))))
+    if abs(normal[2]) >= 1.0 - 1e-12:
+        return (None, dec)
+    ra = math.degrees(math.atan2(normal[1], normal[0])) % 360.0
+    return (ra, dec)
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -3069,6 +3084,10 @@ class _GlobeWidget(QWidget):
             _totarc = _subpoint_total_arc_km(self.track_points)
             if _totang is not None and _totarc is not None:
                 _summary = _summary + (f"Recorrido subp.: {_totang:.1f}°", f"Arco total subp.: {_totarc:.0f} km")
+            _radec = _orbit_normal_ra_dec_deg(self.track_points)
+            if _radec is not None:
+                _ra_txt = f"{_radec[0]:.0f}° " if _radec[0] is not None else ""
+                _summary = _summary + (f"Momento ang.: {_ra_txt}Dec {_radec[1]:+.1f}°",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
