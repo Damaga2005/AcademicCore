@@ -9108,3 +9108,276 @@ def test_niveles_sexagesimoprimer_orden_rama_r():
     with pytest.raises(Exception):
         _calc("niveles_moleculares_sexagesimoprimer_orden", {**base, "constante_bk_e_vib": float("inf"),
                                                              "constante_BR_e_Hz": 5e-60})
+
+
+def test_niveles_sexagesimosegundos_orden_rama_r():
+    r = _calc("niveles_moleculares_sexagesimosegundos_orden")
+    assert r.ok
+    # R(0) a mano: dE/h = nu*(1 - 2xe + 3.25*ye + 5*ze + 7.5625*fe + 11.375*ge
+    #                     + 17.078125*he + 25.625*ie + 38.44140625*je
+    #                     + 57.6640625*ke + 86.4970703125*le + 129.74609375*me
+    #                     + 194.6190185546875*ne + 291.92919921875*oe
+    #                     + 437.89385986328125*pe + 656.8408203125*qe
+    #                     + 985.2612457275391*re + 1477.8918762207031*se
+    #                     + 2216.837818145752*te + 3325.2567291259766*ue
+    #                     + 4987.885094642639*ve + 7481.827642440796*we
+    #                     + 11222.741463899612*xe + 16834.112195968627*ye
+    #                     + 25251.168294012545*ze25 + 37876.75244104862*aae + 56815.128661587834*abe + 85222.6929923892*ace + 127834.03948858753*ade + 191751.05923288316*aee + 287626.58884932566*afe + 431439.88327398896*age + 647159.8249109837*ahe + 970739.7373664756*aie + 1456109.6060497134*aje + 2184164.4090745705*ake + 3276246.6136118555*ale + 4914369.920417783*ame + 7371554.880626675*ane + 11057332.320940012*aoe + 16585998.48141002*ape + 24878997.72211503*aqe + 37318496.58317254*are + 55977744.87475881*ase + 83966617.31213821*ate + 125949925.96820733*aue + 188924888.95231098*ave + 283387333.4284665*awe + 425081000.1426997*axe + 637621500.2140496*aye + 956432250.3210744*aze + 1434648375.4816115*bae + 2151972563.2224174*bbe + 3227958844.8336263*bce + 4841938267.250439*bde + 7262907400.875659*bee + 10894361101.313488*bfe + 16341541651.970232*bge + 24512312477.95535*bhe + 36768468716.93302*bie + 55152703075.39953*bje + 82729054613.0993*bke + 124093581919.64894*ble)
+    #                     + 2B - 3alpha - 4D - 8H - 16L - 32M - 64N - 128O - 256P
+    #                     - 512Q - 1024R - 2048S - 4096T - 8192U - 16384V - 32768W
+    #                     - 65536X - 131072Y - 262144Z - 524288AA - 1048576AB
+    #                     - 2097152AC - 4194304AD - 8388608AE - 16777216AF
+    #                     - 33554432AG - 67108864AH - 134217728AI - 268435456AJ - 536870912AK - 1073741824AL - 2147483648AM - 4294967296AN - 8589934592AO - 17179869184AP - 34359738368AQ - 68719476736AR - 137438953472AS - 274877906944AT - 549755813888AU - 1099511627776AV - 2199023255552AW - 4398046511104AX - 8796093022208AY - 17592186044416AZ - 35184372088832BA - 70368744177664BB - 140737488355328BC - 281474976710656BD - 562949953421312BE - 1125899906842624BF - 2251799813685248BG - 4503599627370496BH - 9007199254740992BI - 18014398509481984BJ - 36028797018963968BK - 72057594037927936BL - 144115188075855872BM - 288230376151711744BN - 576460752303423488BO - 1152921504606846976BP - 2305843009213693952BQ - 4611686018427387904BR - 9223372036854775808BS
+    delta_esp = _cte("h") * (6e13 * (1.0 - 2 * 0.005 + 3.25 * (-0.0002) + 5 * 1e-5
+                                     + 7.5625 * 1e-7 + 11.375 * 1e-9
+                                     + 17.078125 * 1e-11 + 25.625 * 1e-13
+                                     + 38.44140625 * 1e-15 + 57.6640625 * 1e-17
+                                     + 86.4970703125 * 1e-19 + 129.74609375 * 1e-21
+                                     + 194.6190185546875 * 1e-23
+                                     + 291.92919921875 * 1e-25
+                                     + 437.89385986328125 * 1e-27
+                                     + 656.8408203125 * 1e-29
+                                     + 985.2612457275391 * 1e-31
+                                     + 1477.8918762207031 * 1e-33
+                                     + 2216.837818145752 * 1e-35
+                                     + 3325.2567291259766 * 1e-37
+                                     + 4987.885094642639 * 1e-39
+                                     + 7481.827642440796 * 1e-41
+                                     + 11222.741463899612 * 1e-43
+                                     + 16834.112195968627 * 1e-45
+                                     + 25251.168294012545 * 1e-47
+                                     + 37876.75244104862 * 1e-49
+                                     + 56815.128661587834 * 1e-51
+                                     + 85222.6929923892 * 1e-53
+                                     + 127834.03948858753 * 1e-55
+                                     + 191751.05923288316 * 1e-57
+                                     + 287626.58884932566 * 1e-59
+                                     + 431439.88327398896 * 1e-61
+                                     + 647159.8249109837 * 1e-63
+                                     + 970739.7373664756 * 1e-65
+                                     + 1456109.6060497134 * 1e-67
+                                     + 2184164.4090745705 * 1e-69
+                                     + 3276246.6136118555 * 1e-71
+                                     + 4914369.920417783 * 1e-73
+                                     + 7371554.880626675 * 1e-75
+                                     + 11057332.320940012 * 1e-77
+                                     + 16585998.48141002 * 1e-79
+                                     + 24878997.72211503 * 1e-81
+                                     + 37318496.58317254 * 1e-83
+                                     + 55977744.87475881 * 1e-85
+                                     + 83966617.31213821 * 1e-87
+                                     + 125949925.96820733 * 1e-89
+                                     + 188924888.95231098 * 1e-91
+                                     + 283387333.4284665 * 1e-93
+                                     + 425081000.1426997 * 1e-95
+                                     + 637621500.2140496 * 1e-97
+                                     + 956432250.3210744 * 1e-99
+                                     + 1434648375.4816115 * 1e-101
+                                     + 2151972563.2224174 * 1e-103
+                                     + 3227958844.8336263 * 1e-105
+                                     + 4841938267.250439 * 1e-107
+                                     + 7262907400.875659 * 1e-109
+                                     + 10894361101.313488 * 1e-111
+                                     + 16341541651.970232 * 1e-113
+                                     + 24512312477.95535 * 1e-115
+                                     + 36768468716.93302 * 1e-117
+                                     + 55152703075.39953 * 1e-119
+                                     + 82729054613.0993 * 1e-121
+                                     + 124093581919.64894 * 1e-123)
+                             + 2 * 3e9 - 3 * 3e7 - 4 * 3e4 - 8 * 0.5 - 16 * 0.05
+                             - 32 * 0.005 - 64 * 0.0005 - 128 * 5e-5 - 256 * 5e-6
+                             - 512 * 5e-7 - 1024 * 5e-8 - 2048 * 5e-9 - 4096 * 5e-10
+                             - 8192 * 5e-11 - 16384 * 5e-12 - 32768 * 5e-13
+                             - 65536 * 5e-14 - 131072 * 5e-15 - 262144 * 5e-16
+                             - 524288 * 5e-17 - 1048576 * 5e-18 - 2097152 * 5e-19
+                             - 4194304 * 5e-20 - 8388608 * 5e-21 - 16777216 * 5e-22
+                             - 33554432 * 5e-23 - 67108864 * 5e-24
+                             - 134217728 * 5e-25
+                             - 268435456 * 5e-26
+                             - 536870912 * 5e-27
+                             - 1073741824 * 5e-28
+                             - 2147483648 * 5e-29
+                             - 4294967296 * 5e-30
+                             - 8589934592 * 5e-31
+                             - 17179869184 * 5e-32
+                             - 34359738368 * 5e-33
+                             - 68719476736 * 5e-34
+                             - 137438953472 * 5e-35
+                             - 274877906944 * 5e-36
+                             - 549755813888 * 5e-37
+                             - 1099511627776 * 5e-38
+                             - 2199023255552 * 5e-39
+                             - 4398046511104 * 5e-40
+                             - 8796093022208 * 5e-41
+                             - 17592186044416 * 5e-42
+                             - 35184372088832 * 5e-43
+                             - 70368744177664 * 5e-44
+                             - 140737488355328 * 5e-45
+                             - 281474976710656 * 5e-46
+                             - 562949953421312 * 5e-47
+                             - 1125899906842624 * 5e-48
+                             - 2251799813685248 * 5e-49
+                             - 4503599627370496 * 5e-50
+                             - 9007199254740992 * 5e-51
+                             - 18014398509481984 * 5e-52
+                             - 36028797018963968 * 5e-53
+                             - 72057594037927936 * 5e-54
+                             - 144115188075855872 * 5e-55
+                             - 288230376151711744 * 5e-56
+                             - 576460752303423488 * 5e-57
+                             - 1152921504606846976 * 5e-58
+                             - 2305843009213693952 * 5e-59
+                             - 4611686018427387904 * 5e-60
+                             - 9223372036854775808 * 5e-61)
+    assert r.valores["delta_E_J"] == pytest.approx(delta_esp, rel=1e-12)
+    assert r.valores["termino_bl_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-123 * (1.5 ** 63 - 0.5 ** 63), rel=1e-12)
+    assert r.valores["termino_bk_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-121 * (1.5 ** 62 - 0.5 ** 62), rel=1e-12)
+    assert r.valores["termino_bj_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-119 * (1.5 ** 61 - 0.5 ** 61), rel=1e-12)
+    assert r.valores["termino_bi_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-117 * (1.5 ** 60 - 0.5 ** 60), rel=1e-12)
+    assert r.valores["termino_bh_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-115 * (1.5 ** 59 - 0.5 ** 59), rel=1e-12)
+    assert r.valores["termino_bg_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-113 * (1.5 ** 58 - 0.5 ** 58), rel=1e-12)
+    assert r.valores["termino_bf_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-111 * (1.5 ** 57 - 0.5 ** 57), rel=1e-12)
+    assert r.valores["termino_be_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-109 * (1.5 ** 56 - 0.5 ** 56), rel=1e-12)
+    assert r.valores["termino_bd_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-107 * (1.5 ** 55 - 0.5 ** 55), rel=1e-12)
+    assert r.valores["termino_bc_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-105 * (1.5 ** 54 - 0.5 ** 54), rel=1e-12)
+    assert r.valores["termino_bb_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-103 * (1.5 ** 53 - 0.5 ** 53), rel=1e-12)
+    assert r.valores["termino_ba_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-101 * (1.5 ** 52 - 0.5 ** 52), rel=1e-12)
+    assert r.valores["termino_az_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-99 * (1.5 ** 51 - 0.5 ** 51), rel=1e-12)
+    assert r.valores["termino_ay_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-97 * (1.5 ** 50 - 0.5 ** 50), rel=1e-12)
+    assert r.valores["termino_ax_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-95 * (1.5 ** 49 - 0.5 ** 49), rel=1e-12)
+    assert r.valores["termino_aw_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-93 * (1.5 ** 48 - 0.5 ** 48), rel=1e-12)
+    assert r.valores["termino_av_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-91 * (1.5 ** 47 - 0.5 ** 47), rel=1e-12)
+    assert r.valores["termino_au_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-89 * (1.5 ** 46 - 0.5 ** 46), rel=1e-12)
+    assert r.valores["termino_at_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-87 * (1.5 ** 45 - 0.5 ** 45), rel=1e-12)
+    assert r.valores["termino_as_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-85 * (1.5 ** 44 - 0.5 ** 44), rel=1e-12)
+    assert r.valores["termino_ar_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-83 * (1.5 ** 43 - 0.5 ** 43), rel=1e-12)
+    assert r.valores["termino_aq_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-81 * (1.5 ** 42 - 0.5 ** 42), rel=1e-12)
+    assert r.valores["termino_ap_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-79 * (1.5 ** 41 - 0.5 ** 41), rel=1e-12)
+    assert r.valores["termino_ao_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-77 * (1.5 ** 40 - 0.5 ** 40), rel=1e-12)
+    assert r.valores["termino_an_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-75 * (1.5 ** 39 - 0.5 ** 39), rel=1e-12)
+    assert r.valores["termino_am_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-73 * (1.5 ** 38 - 0.5 ** 38), rel=1e-12)
+    assert r.valores["termino_al_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-71 * (1.5 ** 37 - 0.5 ** 37), rel=1e-12)
+    assert r.valores["termino_ak_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-69 * (1.5 ** 36 - 0.5 ** 36), rel=1e-12)
+    assert r.valores["termino_aj_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-67 * (1.5 ** 35 - 0.5 ** 35), rel=1e-12)
+    assert r.valores["termino_ai_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-65 * (1.5 ** 34 - 0.5 ** 34), rel=1e-12)
+    assert r.valores["termino_ah_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-63 * (1.5 ** 33 - 0.5 ** 33), rel=1e-12)
+    assert r.valores["termino_ag_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-61 * (1.5 ** 32 - 0.5 ** 32), rel=1e-12)
+    assert r.valores["termino_af_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-59 * (1.5 ** 31 - 0.5 ** 31), rel=1e-12)
+    assert r.valores["termino_ae_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-57 * (1.5 ** 30 - 0.5 ** 30), rel=1e-12)
+    assert r.valores["termino_ad_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-55 * (1.5 ** 29 - 0.5 ** 29), rel=1e-12)
+    assert r.valores["termino_ac_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-53 * (1.5 ** 28 - 0.5 ** 28), rel=1e-12)
+    assert r.valores["termino_ab_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-51 * (1.5 ** 27 - 0.5 ** 27), rel=1e-12)
+    assert r.valores["termino_aa_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-49 * (1.5 ** 26 - 0.5 ** 26), rel=1e-12)
+    assert r.valores["termino_AI_e_J"] == pytest.approx(-_cte("h") * 5e-25 * 134217728.0, rel=1e-12)
+    assert r.valores["termino_BS_e_J"] == pytest.approx(-_cte("h") * 5e-61 * 9223372036854775808.0, rel=1e-12)
+    assert r.valores["termino_BR_e_J"] == pytest.approx(-_cte("h") * 5e-60 * 4611686018427387904.0, rel=1e-12)
+    assert r.valores["termino_BQ_e_J"] == pytest.approx(-_cte("h") * 5e-59 * 2305843009213693952.0, rel=1e-12)
+    assert r.valores["termino_BP_e_J"] == pytest.approx(-_cte("h") * 5e-58 * 1152921504606846976.0, rel=1e-12)
+    assert r.valores["termino_BO_e_J"] == pytest.approx(-_cte("h") * 5e-57 * 576460752303423488.0, rel=1e-12)
+    assert r.valores["termino_BN_e_J"] == pytest.approx(-_cte("h") * 5e-56 * 288230376151711744.0, rel=1e-12)
+    assert r.valores["termino_BM_e_J"] == pytest.approx(-_cte("h") * 5e-55 * 144115188075855872.0, rel=1e-12)
+    assert r.valores["termino_BL_e_J"] == pytest.approx(-_cte("h") * 5e-54 * 72057594037927936.0, rel=1e-12)
+    assert r.valores["termino_BK_e_J"] == pytest.approx(-_cte("h") * 5e-53 * 36028797018963968.0, rel=1e-12)
+    assert r.valores["termino_BJ_e_J"] == pytest.approx(-_cte("h") * 5e-52 * 18014398509481984.0, rel=1e-12)
+    assert r.valores["termino_BI_e_J"] == pytest.approx(-_cte("h") * 5e-51 * 9007199254740992.0, rel=1e-12)
+    assert r.valores["termino_BH_e_J"] == pytest.approx(-_cte("h") * 5e-50 * 4503599627370496.0, rel=1e-12)
+    assert r.valores["termino_BG_e_J"] == pytest.approx(-_cte("h") * 5e-49 * 2251799813685248.0, rel=1e-12)
+    assert r.valores["termino_BF_e_J"] == pytest.approx(-_cte("h") * 5e-48 * 1125899906842624.0, rel=1e-12)
+    assert r.valores["termino_BE_e_J"] == pytest.approx(-_cte("h") * 5e-47 * 562949953421312.0, rel=1e-12)
+    assert r.valores["termino_BD_e_J"] == pytest.approx(-_cte("h") * 5e-46 * 281474976710656.0, rel=1e-12)
+    assert r.valores["termino_BC_e_J"] == pytest.approx(-_cte("h") * 5e-45 * 140737488355328.0, rel=1e-12)
+    assert r.valores["termino_BB_e_J"] == pytest.approx(-_cte("h") * 5e-44 * 70368744177664.0, rel=1e-12)
+    assert r.valores["termino_BA_e_J"] == pytest.approx(-_cte("h") * 5e-43 * 35184372088832.0, rel=1e-12)
+    assert r.valores["termino_AZ_e_J"] == pytest.approx(-_cte("h") * 5e-42 * 17592186044416.0, rel=1e-12)
+    assert r.valores["termino_AY_e_J"] == pytest.approx(-_cte("h") * 5e-41 * 8796093022208.0, rel=1e-12)
+    assert r.valores["termino_AX_e_J"] == pytest.approx(-_cte("h") * 5e-40 * 4398046511104.0, rel=1e-12)
+    assert r.valores["termino_AW_e_J"] == pytest.approx(-_cte("h") * 5e-39 * 2199023255552.0, rel=1e-12)
+    assert r.valores["termino_AV_e_J"] == pytest.approx(-_cte("h") * 5e-38 * 1099511627776.0, rel=1e-12)
+    assert r.valores["termino_AU_e_J"] == pytest.approx(-_cte("h") * 5e-37 * 549755813888.0, rel=1e-12)
+    assert r.valores["termino_AT_e_J"] == pytest.approx(-_cte("h") * 5e-36 * 274877906944.0, rel=1e-12)
+    assert r.valores["termino_AS_e_J"] == pytest.approx(-_cte("h") * 5e-35 * 137438953472.0, rel=1e-12)
+    assert r.valores["termino_AR_e_J"] == pytest.approx(-_cte("h") * 5e-34 * 68719476736.0, rel=1e-12)
+    assert r.valores["termino_AQ_e_J"] == pytest.approx(-_cte("h") * 5e-33 * 34359738368.0, rel=1e-12)
+    assert r.valores["termino_AP_e_J"] == pytest.approx(-_cte("h") * 5e-32 * 17179869184.0, rel=1e-12)
+    assert r.valores["termino_AO_e_J"] == pytest.approx(-_cte("h") * 5e-31 * 8589934592.0, rel=1e-12)
+    assert r.valores["termino_AN_e_J"] == pytest.approx(-_cte("h") * 5e-30 * 4294967296.0, rel=1e-12)
+    assert r.valores["termino_AM_e_J"] == pytest.approx(-_cte("h") * 5e-29 * 2147483648.0, rel=1e-12)
+    assert r.valores["termino_AL_e_J"] == pytest.approx(-_cte("h") * 5e-28 * 1073741824.0, rel=1e-12)
+    assert r.valores["termino_AK_e_J"] == pytest.approx(-_cte("h") * 5e-27 * 536870912.0, rel=1e-12)
+    assert r.valores["termino_AJ_e_J"] == pytest.approx(-_cte("h") * 5e-26 * 268435456.0, rel=1e-12)
+    assert r.valores["termino_AH_e_J"] == pytest.approx(-_cte("h") * 5e-24 * 67108864.0, rel=1e-12)
+    assert r.valores["termino_z_e_vib25_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-47 * (1.5 ** 25 - 0.5 ** 25), rel=1e-12)
+    # Con ble = BSE = 0 se reduce a la op. de sexagesimoprimer orden (misma entrada)
+    base = {"frecuencia_vibracion_Hz": 6e13, "constante_anarmonicidad_xe": 0.005,
+            "constante_y_e": -0.0002, "constante_z_e": 1e-05,
+            "constante_f_e": 1e-07, "constante_g_e": 1e-09,
+            "constante_h_e_vib": 1e-11, "constante_i_e": 1e-13,
+            "constante_j_e": 1e-15, "constante_k_e": 1e-17,
+            "constante_l_e": 1e-19, "constante_m_e_vib": 1e-21,
+            "constante_n_e_vib": 1e-23, "constante_o_e_vib": 1e-25,
+            "constante_p_e_vib": 1e-27, "constante_q_e_vib": 1e-29,
+            "constante_r_e_vib": 1e-31, "constante_s_e_vib": 1e-33,
+            "constante_t_e_vib": 1e-35, "constante_u_e_vib": 1e-37,
+            "constante_v_e_vib": 1e-39, "constante_w_e_vib": 1e-41,
+            "constante_x_e_vib": 1e-43, "constante_y_e_vib": 1e-45,
+            "constante_z_e_vib25": 1e-47, "constante_aa_e_vib": 1e-49, "constante_ab_e_vib": 1e-51, "constante_ac_e_vib": 1e-53, "constante_ad_e_vib": 1e-55, "constante_ae_e_vib": 1e-57, "constante_af_e_vib": 1e-59, "constante_ag_e_vib": 1e-61, "constante_ah_e_vib": 1e-63, "constante_ai_e_vib": 1e-65, "constante_aj_e_vib": 1e-67, "constante_ak_e_vib": 1e-69, "constante_al_e_vib": 1e-71, "constante_am_e_vib": 1e-73, "constante_an_e_vib": 1e-75, "constante_ao_e_vib": 1e-77, "constante_ap_e_vib": 1e-79, "constante_aq_e_vib": 1e-81, "constante_ar_e_vib": 1e-83, "constante_as_e_vib": 1e-85, "constante_at_e_vib": 1e-87, "constante_au_e_vib": 1e-89, "constante_av_e_vib": 1e-91, "constante_aw_e_vib": 1e-93, "constante_ax_e_vib": 1e-95, "constante_ay_e_vib": 1e-97, "constante_az_e_vib": 1e-99, "constante_ba_e_vib": 1e-101, "constante_bb_e_vib": 1e-103, "constante_bc_e_vib": 1e-105, "constante_bd_e_vib": 1e-107, "constante_be_e_vib": 1e-109, "constante_bf_e_vib": 1e-111, "constante_bg_e_vib": 1e-113, "constante_bh_e_vib": 1e-115, "constante_bi_e_vib": 1e-117, "constante_bj_e_vib": 1e-119, "constante_bk_e_vib": 1e-121, "constante_bl_e_vib": 1e-123,
+            "constante_rotacional_Hz": 3e9, "constante_acoplamiento_Hz": 3e7,
+            "constante_distorsion_centrifuga_Hz": 3e4, "constante_H_e_Hz": 0.5,
+            "constante_L_e_Hz": 0.05, "constante_M_e_Hz": 0.005,
+            "constante_N_e_Hz": 0.0005, "constante_O_e_Hz": 5e-05,
+            "constante_P_e_Hz": 5e-06, "constante_Q_e_Hz": 5e-07,
+            "constante_R_e_Hz": 5e-08, "constante_S_e_Hz": 5e-09,
+            "constante_T_e_Hz": 5e-10, "constante_U_e_Hz": 5e-11,
+            "constante_V_e_Hz": 5e-12, "constante_W_e_Hz": 5e-13,
+            "constante_X_e_Hz": 5e-14, "constante_Y_e_Hz": 5e-15,
+            "constante_Z_e_Hz": 5e-16, "constante_AA_e_Hz": 5e-17,
+            "constante_AB_e_Hz": 5e-18, "constante_AC_e_Hz": 5e-19,
+            "constante_AD_e_Hz": 5e-20, "constante_AE_e_Hz": 5e-21,
+            "constante_AF_e_Hz": 5e-22, "constante_AG_e_Hz": 5e-23, "constante_AH_e_Hz": 5e-24, "constante_AI_e_Hz": 5e-25, "constante_AJ_e_Hz": 5e-26, "constante_AK_e_Hz": 5e-27, "constante_AL_e_Hz": 5e-28, "constante_AM_e_Hz": 5e-29, "constante_AN_e_Hz": 5e-30, "constante_AO_e_Hz": 5e-31, "constante_AP_e_Hz": 5e-32, "constante_AQ_e_Hz": 5e-33, "constante_AR_e_Hz": 5e-34, "constante_AS_e_Hz": 5e-35, "constante_AT_e_Hz": 5e-36, "constante_AU_e_Hz": 5e-37, "constante_AV_e_Hz": 5e-38, "constante_AW_e_Hz": 5e-39, "constante_AX_e_Hz": 5e-40, "constante_AY_e_Hz": 5e-41, "constante_AZ_e_Hz": 5e-42, "constante_BA_e_Hz": 5e-43, "constante_BB_e_Hz": 5e-44, "constante_BC_e_Hz": 5e-45, "constante_BD_e_Hz": 5e-46, "constante_BE_e_Hz": 5e-47, "constante_BF_e_Hz": 5e-48, "constante_BG_e_Hz": 5e-49, "constante_BH_e_Hz": 5e-50, "constante_BI_e_Hz": 5e-51, "constante_BJ_e_Hz": 5e-52, "constante_BK_e_Hz": 5e-53, "constante_BL_e_Hz": 5e-54, "constante_BM_e_Hz": 5e-55, "constante_BN_e_Hz": 5e-56, "constante_BO_e_Hz": 5e-57, "constante_BP_e_Hz": 5e-58, "constante_BQ_e_Hz": 5e-59, "constante_BR_e_Hz": 5e-60, "constante_BS_e_Hz": 5e-61,
+            "rama": "R", "v_inicial": 0, "J_inicial": 0}
+    r_red = _calc("niveles_moleculares_sexagesimosegundos_orden",
+                  {**base, "constante_bl_e_vib": 0.0, "constante_BS_e_Hz": 0.0})
+    r_vc = _calc("niveles_moleculares_sexagesimoprimer_orden", base)
+    assert r_red.valores["delta_E_J"] == pytest.approx(r_vc.valores["delta_E_J"], rel=1e-12)
+    with pytest.raises(Exception):
+        _calc("niveles_moleculares_sexagesimosegundos_orden", {**base, "constante_bl_e_vib": float("inf"),
+                                                             "constante_BS_e_Hz": 5e-61})
