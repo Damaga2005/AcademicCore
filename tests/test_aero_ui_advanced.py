@@ -2315,6 +2315,32 @@ def test_globe_energias_especificas(panel):
     assert ke > 0.0 and pe < 0.0 and eps < 0.0
     assert abs(ke + pe - eps) / abs(eps) < 0.05
 
+def test_globe_energia_total_especifica(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _specific_orbital_energy_km2s2,
+        _total_specific_energy_km2s2,
+    )
+
+    mu = 398600.4418
+    eq = [(math.cos(math.radians(a)), math.sin(math.radians(a)), 0.0)
+          for a in (0, 10)]
+    ke_esp = (2 * 6771.0 * math.sin(math.radians(5.0)) / 300.0) ** 2 / 2.0
+    assert _total_specific_energy_km2s2(
+        eq, [6771000.0] * 2, 300.0) == pytest.approx(
+            ke_esp - mu / 6771.0, rel=1e-12)
+    assert _total_specific_energy_km2s2(eq, [6771000.0] * 2, None) is None
+    assert _total_specific_energy_km2s2([], [], 300.0) is None
+    w = _GlobeWidget()
+    etot = _total_specific_energy_km2s2(w.track_points, w._track_radii,
+                                        w._track_step_s)
+    eps = _specific_orbital_energy_km2s2(w._track_radii)
+    assert etot is not None and eps is not None
+    assert etot < 0.0 and eps < 0.0
+    assert abs(etot - eps) / abs(eps) < 0.05
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
