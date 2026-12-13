@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: B&B exacto hasta 780 tareas (200ª capa)
+
+- El óptimo exacto con deadlines sube de 760 a 780 tareas y el presupuesto por defecto a 350000 nodos (estructurado de 780 en 304591 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: salida de sombra en el globo (199ª capa)
 
 - Tiempo estimado de salida de sombra por extrapolación lineal del margen (solo en pantalla si está en sombra y saliendo) en el resumen del Workbench (helper puro verificado sobre cerrados exactos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
