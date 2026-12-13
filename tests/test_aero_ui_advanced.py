@@ -2424,6 +2424,30 @@ def test_globe_tiempo_salida_sombra(panel):
         assert rate is not None and rate < 0
         assert t_exit == pytest.approx(-m0 / rate, rel=1e-12)
 
+def test_globe_movimiento_medio_kepler(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _mean_motion_deg_s_kepler,
+        _mean_motion_rad_s_kepler,
+        _subpoint_angular_speed_deg_s,
+    )
+
+    mu = 398600.4418
+    assert _mean_motion_rad_s_kepler([6771000.0] * 3) == pytest.approx(
+        math.sqrt(mu / 6771.0 ** 3), rel=1e-12)
+    assert _mean_motion_deg_s_kepler([6771000.0] * 3) == pytest.approx(
+        math.degrees(math.sqrt(mu / 6771.0 ** 3)), rel=1e-12)
+    assert _mean_motion_rad_s_kepler([]) is None
+    assert _mean_motion_deg_s_kepler([6771000.0], 0.0) is None
+    w = _GlobeWidget()
+    n_kep = _mean_motion_deg_s_kepler(w._track_radii)
+    n_samp = _subpoint_angular_speed_deg_s(w.track_points,
+                                           w._track_step_s)
+    assert n_kep is not None and n_samp is not None
+    assert abs(n_kep - n_samp) / n_samp < 0.01
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
