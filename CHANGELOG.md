@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: salida de sombra en el globo (199ª capa)
+
+- Tiempo estimado de salida de sombra por extrapolación lineal del margen (solo en pantalla si está en sombra y saliendo) en el resumen del Workbench (helper puro verificado sobre cerrados exactos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 760 tareas (198ª capa)
 
 - El óptimo exacto con deadlines sube de 740 a 760 tareas con las cotas/memoización vigentes (estructurado de 760 en 289181 nodos, dentro del presupuesto por defecto; duro aleatorio falla cerrado). Puertas sin cambios (14 + 51).
