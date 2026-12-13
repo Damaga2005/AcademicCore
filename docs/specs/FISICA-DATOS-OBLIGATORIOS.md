@@ -1,6 +1,6 @@
 # Física: datos obligatorios, sin valores por defecto
 
-Fecha de creación: 2026-11-18 (tanda D1). Última actualización: 2026-11-18 (tanda D7, física moderna y errores; la matriz de §2 cubre D1 a D7). Reverificado el 2026-12-13 (§6): la puerta global anti-defaults cubre también los módulos posteriores a D7, incluido `huecos_fisica.py`, y el registro vigente es de 363 operaciones / 990 tests en 66 ficheros (auditoría 363/363). El §5 conserva la fotografía del 2026-12-11.
+Fecha de creación: 2026-11-18 (tanda D1). Última actualización: 2026-11-18 (tanda D7, física moderna y errores; la matriz de §2 cubre D1 a D7). Reverificado el 2026-12-13 (§6): la puerta global anti-defaults cubre también los módulos posteriores a D7, incluido `huecos_fisica.py`, y el registro vigente es de 364 operaciones / 991 tests en 66 ficheros (auditoría 364/364). El §5 conserva la fotografía del 2026-12-11.
 
 ## 1. Política
 
@@ -273,4 +273,4 @@ La política de §1 sigue vigente y la puerta global (`test_puerta_global_ningun
 
 ## 6. Reverificación del 2026-12-13 (documentos de física)
 
-La política de §1 y la puerta global siguen vigentes; la puerta recorre todos los ficheros de `physics/` salvo el sobre en `calculadoras.py`, incluidos los módulos posteriores a D7 y `huecos_fisica.py` (oleadas 7 en adelante). Registro re-auditado el 2026-12-13 contra el registro: **363 operaciones**, `audita_laboratorio_fisica()` **363/363**. La suite de física del último commit de código (§9.170) recogió **66 ficheros / 990 tests** con exit 0 en local (sin CI). Las secciones §2–§5 son el histórico D1–D7 y la reverificación del 2026-12-11 (53 ficheros / 845 tests / 261 operaciones en su fecha) y no se reescriben.
+La política de §1 y la puerta global siguen vigentes; la puerta recorre todos los ficheros de `physics/` salvo el sobre en `calculadoras.py`, incluidos los módulos posteriores a D7 y `huecos_fisica.py` (oleadas 7 en adelante). Registro re-auditado el 2026-12-13 contra el registro: **364 operaciones**, `audita_laboratorio_fisica()` **364/364**. La suite de física del último commit de código (§9.171) recogió **66 ficheros / 991 tests** con exit 0 en local (sin CI). Las secciones §2–§5 son el histórico D1–D7 y la reverificación del 2026-12-11 (53 ficheros / 845 tests / 261 operaciones en su fecha) y no se reescriben.
