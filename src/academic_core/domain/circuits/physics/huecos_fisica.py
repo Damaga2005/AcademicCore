@@ -4214,3 +4214,181 @@ def sistema_dos_estados_cuantico(entrada: dict[str, Any], traza: Trace) -> dict[
         ),
     }
 
+def decaimiento_cascada_tres_cuerpos(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Reparto dinamico a tres cuerpos por cascada de decaimientos (PHY-PAR-002).
+
+    Padre de masa m_P y momento de laboratorio suministrado que decae
+    P -> producto1 + X (masa intermedia m_X) y X -> producto2 +
+    producto3. En cada vertice, la direccion de emision en el reposo de
+    la particula madre la fijan el angulo polar y el azimut suministrados
+    en un frame determinista: eje z a lo largo del momento de laboratorio
+    de la madre (boost hacia su reposo; si es nulo, el eje z), eje x la
+    componente del eje cartesiano menos alineado con z, e_y = e_z x e_x.
+    Cada vertice es un decaimiento de dos cuerpos (E*/p* desde la masa
+    invariante de la madre, umbral obligatorio por vertice) seguido del
+    boost al laboratorio; el segundo vertice usa el 4-momento de
+    laboratorio de X del primero. Asi el reparto final de momentos se
+    calcula desde la interaccion declarada (angulos por vertice), no se
+    suministra ya repartido.
+    Segundo camino: conservacion de E/p totales en laboratorio frente
+    al padre, e invariantes (p1+X) = (m_P c^2)^2 y (p2+p3) = (m_X c^2)^2
+    reconstruidos desde las salidas.
+    """
+    m_padre = num(entrada, "masa_padre_kg")
+    m1 = num(entrada, "masa_producto1_kg")
+    m_x = num(entrada, "masa_intermedia_kg")
+    m2 = num(entrada, "masa_producto2_kg")
+    m3 = num(entrada, "masa_producto3_kg")
+    theta1 = num(entrada, "angulo1_cm_rad")
+    phi1 = num(entrada, "azimut1_rad")
+    theta2 = num(entrada, "angulo2_cm_rad")
+    phi2 = num(entrada, "azimut2_rad")
+    crudo_p = req(entrada, "momento_padre_kg_m_s")
+    try:
+        p_padre = (float(crudo_p[0]), float(crudo_p[1]), float(crudo_p[2]))
+    except (TypeError, ValueError, IndexError):
+        raise error("BAD_INPUT", "momento_padre_kg_m_s debe ser [px, py, pz] numerico") from None
+    if min(m_padre, m1, m_x, m2, m3) <= 0:
+        raise error("BAD_INPUT", "todas las masas deben ser > 0")
+    if not (0.0 <= theta1 <= math.pi) or not (0.0 <= theta2 <= math.pi):
+        raise error("BAD_INPUT", "angulo1_cm_rad y angulo2_cm_rad deben estar en [0, pi]")
+    if any(not math.isfinite(v) for v in p_padre):
+        raise error("BAD_INPUT", "momento_padre_kg_m_s debe ser finito")
+    c_luz = _cte("c")
+    c2 = c_luz * c_luz
+
+    def _norma(v) -> float:
+        return math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+
+    def _unitario(v, defecto):
+        n = _norma(v)
+        if n == 0:
+            return defecto
+        return (v[0] / n, v[1] / n, v[2] / n)
+
+    def _base(e_z):
+        ejes = [(1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)]
+        a = min(ejes, key=lambda e: abs(e[0] * e_z[0] + e[1] * e_z[1] + e[2] * e_z[2]))
+        proy = tuple(a[m] - (a[0] * e_z[0] + a[1] * e_z[1] + a[2] * e_z[2]) * e_z[m] for m in range(3))
+        e_x = _unitario(proy, (1.0, 0.0, 0.0))
+        e_y = (e_z[1] * e_x[2] - e_z[2] * e_x[1],
+               e_z[2] * e_x[0] - e_z[0] * e_x[2],
+               e_z[0] * e_x[1] - e_z[1] * e_x[0])
+        return e_x, e_y, e_z
+
+    def _direccion(theta: float, phi: float, eje_z_momento, defecto_z) -> tuple[float, float, float]:
+        e_z = _unitario(eje_z_momento, defecto_z)
+        e_x, e_y, _ = _base(e_z)
+        st = math.sin(theta)
+        return tuple(st * math.cos(phi) * e_x[m] + st * math.sin(phi) * e_y[m]
+                     + math.cos(theta) * e_z[m] for m in range(3))
+
+    def _boost(e_reposo: float, p_reposo, beta_vec, gamma: float):
+        b2 = beta_vec[0] ** 2 + beta_vec[1] ** 2 + beta_vec[2] ** 2
+        if b2 == 0:
+            return e_reposo, p_reposo
+        b = math.sqrt(b2)
+        bhat = (beta_vec[0] / b, beta_vec[1] / b, beta_vec[2] / b)
+        p_par = p_reposo[0] * bhat[0] + p_reposo[1] * bhat[1] + p_reposo[2] * bhat[2]
+        e_lab = gamma * (e_reposo + b * p_par * c_luz)
+        p_par_lab = gamma * (p_par + b * e_reposo / c_luz)
+        p_lab = tuple(p_reposo[m] + (p_par_lab - p_par) * bhat[m] for m in range(3))
+        return e_lab, p_lab
+
+    def _dos_cuerpos(m_madre: float, m_a: float, m_b: float, vertice: str):
+        e_madre = m_madre * c2
+        ea, eb = m_a * c2, m_b * c2
+        if e_madre < ea + eb:
+            raise error("BAD_INPUT", f"bajo el umbral del vertice {vertice}: m_madre < m_a + m_b")
+        ea_star = (e_madre * e_madre + ea * ea - eb * eb) / (2.0 * e_madre)
+        eb_star = e_madre - ea_star
+        p_star = math.sqrt(max(0.0, ea_star * ea_star - ea * ea)) / c_luz
+        return ea_star, eb_star, p_star
+
+    e_padre = math.sqrt((m_padre * c2) ** 2 + sum(p_padre[m] ** 2 for m in range(3)) * c2)
+    beta_padre = tuple(p_padre[m] * c_luz / e_padre for m in range(3))
+    gamma_padre = e_padre / (m_padre * c2)
+    e1_star, ex_star, p1_star = _dos_cuerpos(m_padre, m1, m_x, "1 (P -> p1 + X)")
+    dir1 = _direccion(theta1, phi1, p_padre, (0.0, 0.0, 1.0))
+    p1_rest = tuple(p1_star * dir1[m] for m in range(3))
+    px_rest = tuple(-p1_rest[m] for m in range(3))
+    e1_lab, p1_lab = _boost(e1_star, p1_rest, beta_padre, gamma_padre)
+    ex_lab, px_lab = _boost(ex_star, px_rest, beta_padre, gamma_padre)
+    e2_star, e3_star, p2_star = _dos_cuerpos(m_x, m2, m3, "2 (X -> p2 + p3)")
+    beta_x = tuple(px_lab[m] * c_luz / ex_lab for m in range(3))
+    gamma_x = ex_lab / (m_x * c2)
+    dir2 = _direccion(theta2, phi2, px_lab, (0.0, 0.0, 1.0))
+    p2_rest = tuple(p2_star * dir2[m] for m in range(3))
+    p3_rest = tuple(-p2_rest[m] for m in range(3))
+    e2_lab, p2_lab = _boost(e2_star, p2_rest, beta_x, gamma_x)
+    e3_lab, p3_lab = _boost(e3_star, p3_rest, beta_x, gamma_x)
+    def _invariante(ea_: float, pa, eb_: float, pb) -> float:
+        et = ea_ + eb_
+        px = pa[0] + pb[0]
+        py = pa[1] + pb[1]
+        pz = pa[2] + pb[2]
+        return et * et - c2 * (px * px + py * py + pz * pz)
+    suma_e = e1_lab + e2_lab + e3_lab
+    suma_p = tuple(p1_lab[m] + p2_lab[m] + p3_lab[m] for m in range(3))
+    s_1x = _invariante(e1_lab, p1_lab, ex_lab, px_lab)
+    s_23 = _invariante(e2_lab, p2_lab, e3_lab, p3_lab)
+    escala_e = max(1.0, abs(e_padre))
+    verificado = (math.isclose(suma_e, e_padre, rel_tol=1e-12)
+                  and all(math.isclose(suma_p[m], p_padre[m], rel_tol=1e-12, abs_tol=1e-27)
+                          for m in range(3))
+                  and math.isclose(s_1x, (m_padre * c2) ** 2, rel_tol=1e-12)
+                  and math.isclose(s_23, (m_x * c2) ** 2, rel_tol=1e-12))
+    traza.add(
+        kind="metodo", rule="relatividad.decaimiento_cascada",
+        label="Decaimiento en cascada a tres cuerpos (vertices de dos cuerpos)",
+        before=f"P(m={m_padre:g} kg) -> p1 + X -> p2 + p3, angulos=({theta1:g},{phi1:g},{theta2:g},{phi2:g})",
+        after=f"E1_lab={e1_lab:.6g} J, E2_lab={e2_lab:.6g} J, E3_lab={e3_lab:.6g} J",
+        why="Cascada de decaimientos de dos cuerpos con boost encadenados; segundo camino: conservacion E/p totales e invariantes de los pares (p1+X) y (p2+p3).",
+    )
+    return {
+        "valores": {
+            "energia_producto1_lab_J": e1_lab,
+            "energia_producto2_lab_J": e2_lab,
+            "energia_producto3_lab_J": e3_lab,
+            "momento_producto1_x_kg_m_s": p1_lab[0],
+            "momento_producto1_y_kg_m_s": p1_lab[1],
+            "momento_producto1_z_kg_m_s": p1_lab[2],
+            "momento_producto2_x_kg_m_s": p2_lab[0],
+            "momento_producto2_y_kg_m_s": p2_lab[1],
+            "momento_producto2_z_kg_m_s": p2_lab[2],
+            "momento_producto3_x_kg_m_s": p3_lab[0],
+            "momento_producto3_y_kg_m_s": p3_lab[1],
+            "momento_producto3_z_kg_m_s": p3_lab[2],
+            "momento_intermedio_x_kg_m_s": px_lab[0],
+            "momento_intermedio_y_kg_m_s": px_lab[1],
+            "momento_intermedio_z_kg_m_s": px_lab[2],
+            "energia_intermedia_lab_J": ex_lab,
+            "invariante_p2p3_J2": s_23,
+        },
+        "unidades": {
+            "energia_producto1_lab_J": "J",
+            "energia_producto2_lab_J": "J",
+            "energia_producto3_lab_J": "J",
+            "momento_producto1_x_kg_m_s": "kg m/s",
+            "momento_producto1_y_kg_m_s": "kg m/s",
+            "momento_producto1_z_kg_m_s": "kg m/s",
+            "momento_producto2_x_kg_m_s": "kg m/s",
+            "momento_producto2_y_kg_m_s": "kg m/s",
+            "momento_producto2_z_kg_m_s": "kg m/s",
+            "momento_producto3_x_kg_m_s": "kg m/s",
+            "momento_producto3_y_kg_m_s": "kg m/s",
+            "momento_producto3_z_kg_m_s": "kg m/s",
+            "momento_intermedio_x_kg_m_s": "kg m/s",
+            "momento_intermedio_y_kg_m_s": "kg m/s",
+            "momento_intermedio_z_kg_m_s": "kg m/s",
+            "energia_intermedia_lab_J": "J",
+            "invariante_p2p3_J2": "J^2",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "conservacion_e_p_invariantes_cascada", f"sumaE={suma_e:.6g} J"),
+        "hipotesis": (
+            ("cascada_dos_vertices_dos_cuerpos", "cumplida"),
+            ("angulos_por_vertice_suministrados", "cumplida"),
+            ("frames_deterministas_declarados", "asumida"),
+        ),
+    }
+

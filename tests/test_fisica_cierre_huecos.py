@@ -1164,3 +1164,65 @@ def test_sistema_dos_estados_cuantico():
               {**base, "amplitud1_inicial": 0.5, "amplitud2_inicial": 0.5})
     with pytest.raises(Exception):
         _calc("sistema_dos_estados_cuantico", {**base, "tiempo_s": -1e-15})
+
+def test_decaimiento_cascada_tres_cuerpos():
+    c_luz = 299792458.0
+    c2 = c_luz ** 2
+    m_p = 1.67262192369e-27
+    base = {"masa_padre_kg": 5 * m_p, "momento_padre_kg_m_s": [3e-18, 0.0, 0.0],
+            "masa_producto1_kg": m_p, "masa_intermedia_kg": 3 * m_p,
+            "masa_producto2_kg": m_p, "masa_producto3_kg": m_p,
+            "angulo1_cm_rad": 1.0, "azimut1_rad": 0.5,
+            "angulo2_cm_rad": 0.7, "azimut2_rad": 2.0}
+    r = _calc("decaimiento_cascada_tres_cuerpos", base)
+    assert r.ok
+    def energia(masa, px, py, pz):
+        return math.sqrt((masa * c2) ** 2 + (px ** 2 + py ** 2 + pz ** 2) * c2)
+    def mom(ref):
+        return (r.valores[f"momento_{ref}_x_kg_m_s"],
+                r.valores[f"momento_{ref}_y_kg_m_s"],
+                r.valores[f"momento_{ref}_z_kg_m_s"])
+    p1, p2, p3 = mom("producto1"), mom("producto2"), mom("producto3")
+    px_ = mom("intermedio")
+    e1, e2, e3 = (r.valores["energia_producto1_lab_J"],
+                  r.valores["energia_producto2_lab_J"],
+                  r.valores["energia_producto3_lab_J"])
+    ex = r.valores["energia_intermedia_lab_J"]
+    e_padre = energia(5 * m_p, 3e-18, 0.0, 0.0)
+    # Conservacion total en laboratorio frente al padre
+    assert e1 + e2 + e3 == pytest.approx(e_padre, rel=1e-12)
+    for m in range(3):
+        assert p1[m] + p2[m] + p3[m] == pytest.approx(base["momento_padre_kg_m_s"][m],
+                                                      rel=1e-12, abs=1e-30)
+    # Invariantes de los pares reconstruidos desde las salidas
+    def invariante(ea, pa, eb, pb):
+        s_e = ea + eb
+        return s_e ** 2 - c2 * sum((pa[m] + pb[m]) ** 2 for m in range(3))
+    assert invariante(e1, p1, ex, px_) == pytest.approx((5 * m_p * c2) ** 2, rel=1e-12)
+    assert invariante(e2, p2, e3, p3) == pytest.approx((3 * m_p * c2) ** 2, rel=1e-12)
+    assert r.valores["invariante_p2p3_J2"] == pytest.approx((3 * m_p * c2) ** 2, rel=1e-12)
+    # Padre en reposo: |p1| es el p* escalar del primer vertice (formula del test)
+    r0 = _calc("decaimiento_cascada_tres_cuerpos", {**base, "momento_padre_kg_m_s": [0.0, 0.0, 0.0]})
+    assert r0.ok
+    e1s = ((5 * m_p * c2) ** 2 + (m_p * c2) ** 2 - (3 * m_p * c2) ** 2) / (2 * 5 * m_p * c2)
+    p1s = math.sqrt(e1s ** 2 - (m_p * c2) ** 2) / c_luz
+    mod1 = math.sqrt(sum(r0.valores[f"momento_producto1_{a}_kg_m_s"] ** 2 for a in "xyz"))
+    assert mod1 == pytest.approx(p1s, rel=1e-12)
+    # Angulo del primer vertice reconstruido con el boost inverso del test
+    # (padre a lo largo de +x: frame e_z=x_lab, e_x=y_lab, e_y=z_lab)
+    beta = 3e-18 * c_luz / e_padre
+    gamma = e_padre / (5 * m_p * c2)
+    px_star = gamma * (r.valores["momento_producto1_x_kg_m_s"] - beta * e1 / c_luz)
+    py_star = r.valores["momento_producto1_y_kg_m_s"]
+    pz_star = r.valores["momento_producto1_z_kg_m_s"]
+    theta_rec = math.degrees(math.acos(max(-1.0, min(1.0, px_star / p1s)))) if False else None
+    # p* del primer vertice para el angulo: modulo del momento reconstruido
+    mod_star = math.sqrt(px_star ** 2 + py_star ** 2 + pz_star ** 2)
+    assert mod_star == pytest.approx(p1s, rel=1e-9)
+    cos_theta = px_star / mod_star
+    assert cos_theta == pytest.approx(math.cos(1.0), rel=1e-9, abs=1e-12)
+    assert math.atan2(pz_star, py_star) == pytest.approx(math.atan2(math.sin(0.5), math.cos(0.5)), abs=1e-9)
+    with pytest.raises(Exception):
+        _calc("decaimiento_cascada_tres_cuerpos", {**base, "masa_intermedia_kg": m_p})
+    with pytest.raises(Exception):
+        _calc("decaimiento_cascada_tres_cuerpos", {**base, "angulo1_cm_rad": 3.5})

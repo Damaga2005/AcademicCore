@@ -1546,6 +1546,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
 
     "sistema_dos_estados_cuantico": {"h11_J": -2e-19, "h22_J": 1e-19, "h12_J": 5e-20, "amplitud1_inicial": 0.6, "amplitud2_inicial": 0.8, "tiempo_s": 1e-14},
 
+    "decaimiento_cascada_tres_cuerpos": {"masa_padre_kg": 8.36310961845e-27, "momento_padre_kg_m_s": [3e-18, 0.0, 0.0], "masa_producto1_kg": 1.67262192369e-27, "masa_intermedia_kg": 5.01786577107e-27, "masa_producto2_kg": 1.67262192369e-27, "masa_producto3_kg": 1.67262192369e-27, "angulo1_cm_rad": 1.0, "azimut1_rad": 0.5, "angulo2_cm_rad": 0.7, "azimut2_rad": 2.0},
+
 }
 
 

@@ -147,6 +147,8 @@ ALIAS: dict[str, tuple[str, ...]] = {
     "reparto de momentos dinamico": ("colision_relativista_dinamica",),
     "colision inelastica dinamica": ("colision_relativista_dinamica_inelastica",),
     "reparto inelastico": ("colision_relativista_dinamica_inelastica",),
+    "cascada de decaimientos": ("decaimiento_cascada_tres_cuerpos",),
+    "tres cuerpos dinamico": ("decaimiento_cascada_tres_cuerpos",),
     "dos niveles": ("sistema_dos_estados_cuantico",),
     "sistema de dos estados": ("sistema_dos_estados_cuantico",),
     "rabi": ("sistema_dos_estados_cuantico",),

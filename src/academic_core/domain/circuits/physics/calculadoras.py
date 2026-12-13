@@ -438,6 +438,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "presupuesto_tolerancias_correlacionado": huecos_fisica.presupuesto_tolerancias_correlacionado,
     "colision_relativista_dinamica": huecos_fisica.colision_relativista_dinamica,
     "colision_relativista_dinamica_inelastica": huecos_fisica.colision_relativista_dinamica_inelastica,
+    "decaimiento_cascada_tres_cuerpos": huecos_fisica.decaimiento_cascada_tres_cuerpos,
     "sistema_dos_estados_cuantico": huecos_fisica.sistema_dos_estados_cuantico,
     "epsilon_stop_trazado_exacto": huecos_fisica.epsilon_stop_trazado_exacto,
     "trazado_optico_asferico": huecos_fisica.trazado_optico_asferico,
