@@ -778,9 +778,11 @@ def leer_expresion(glifos: Sequence[Glifo], componentes: Sequence[Componente] | 
     texto = "".join(partes)
     trozos = [t.strip() for t in _IGUAL.split(texto)]
     nombre = None
-    if len(trozos) >= 2 and _NOMBRE.fullmatch(re.sub(r"\s+", "", trozos[0])):
+    _cabecera = re.sub(r"\s+", "", trozos[0]) if trozos else ""
+    _cabecera = re.sub(r"^\([A-Za-z0-9]\)", "", _cabecera)   # enumeración («(a) F(A,B) = …»)
+    if len(trozos) >= 2 and _NOMBRE.fullmatch(_cabecera):
         # (los espacios del nombre no cuentan: «F(A, B,C)», un hueco tras la coma)
-        nombre, trozos = re.sub(r"\s+", "", trozos[0]), trozos[1:]
+        nombre, trozos = _cabecera, trozos[1:]
     if any(not t for t in trozos):
         return falla(_m("dd.lectura.a.hay_sin_nada_lado"), texto, len(tramos), cambios, dudosos,
                      conf)

@@ -201,7 +201,7 @@ def disponibilidad() -> dict:
                      "«eng») o fija su ruta en ACADEMICCORE_TESSERACT")
     else:
         try:
-            p = subprocess.run([t, "--list-langs"], capture_output=True, text=True,
+            p = subprocess.run([t, "--list-langs"], capture_output=True, text=True, encoding="utf-8", errors="replace",
                                timeout=15, check=False)
             idiomas = sorted(x.strip() for x in p.stdout.splitlines()[1:] if x.strip())
         except (OSError, subprocess.TimeoutExpired):
@@ -744,7 +744,7 @@ def _tesseract(gris, args: list[str], cancelacion: Cancelacion | None,
         if not cv2.imwrite(ruta, gris):
             raise InfrastructureError("IMAGEN: no se pudo preparar para el OCR")
         p = subprocess.Popen([t, ruta, "stdout", *args], stdout=subprocess.PIPE,
-                             stderr=subprocess.PIPE, text=True)
+                             stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
         # La salida se lee en hilos mientras corre: sin hacerlo, una salida
         # grande (el hOCR con cajas por carácter) llena el buffer del pipe,
         # Tesseract se bloquea escribiendo y nunca termina (medido: una línea

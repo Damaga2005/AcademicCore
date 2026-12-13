@@ -645,7 +645,7 @@ la prueba falla para cambiarlo a mano.
 
 | Tipo | En el alcance | Coinciden | % | Veredicto |
 |---|---|---|---|---|
-| expresiones y tablas impresas | 119 | 105 | 88,2 % | llega |
+| expresiones y tablas impresas | 125 | 107 | 85,6 % | llega |
 | mapas de Karnaugh impresos | 62 | 57 | 91,9 % | llega |
 | esquemas de puertas impresos | 50 | 32 | 64,0 % | no llega |
 | esquemas a mano fotografiados | 4 | 0 | 0,0 % | no llega |
@@ -664,6 +664,7 @@ la prueba falla para cambiarlo a mano.
 | reservado 10 (ETH Zürich 2017-2021 y Berkeley CS61C 2026), primera pasada sin ajustar (informativo) | 11 | 2 | 18,2 % |
 | reservado 11 (UPC ETSETB, DD ExF 23ps), primera pasada sin ajustar (informativo) | 1 | 0 | 0,0 % |
 | reservado 12 (Toronto ECE241 2004/2006), primera pasada sin ajustar (informativo) | 6 | 0 | 0,0 % |
+| reservado 13 (IIT Bombay EE206), primera pasada sin ajustar (informativo) | 6 | 1 | 16,7 % |
 
 Resultado: DL-11: **no aceptado** con el umbral del 80 %: faltan el manuscrito, los
 **esquemas secuenciales** (latches y biestables, reservado 8, §3.16: 0 de 6, un tipo aparte
@@ -1478,6 +1479,44 @@ exámenes pasados por biblioteca con acceso universitario y sin soluciones
 (como CS2100). Sin PDF oficiales aportados no hay reservado asiático.
 Límites: medido en Windows con pdftoppm; la fuente es local y la prueba no
 entra en CI como exigida (sin la carpeta se salta, igual que el reservado 11).
+## 3.21 Reservado 13: IIT Bombay EE206 (Asia); UTF-8 en la salida de Tesseract y enumeración ante cabecera
+
+Fuente nueva (Asia), hallada en la oleada del 2026-12-13 buscando directamente en las páginas oficiales: EE206 Digital Circuits (IIT Bombay), Tutorial Sheet I
+del profesor Sumantra Dutta Roy (EE, IITB), alojada en el espejo de su página
+de curso. Solo se versiona la huella; la prueba es local
+(`ACADEMICCORE_DL11_RESERVADO13_DIR`) y no entra en CI como exigida. Son 6
+casos de expresión impresa (Mano 2-6 y 2-13) con la respuesta oficial en la
+misma hoja: yuxtaposición como AND y prima U+2032 como negación.
+
+**Primera pasada sin ajustar** (motor anterior a los cambios de abajo, zonas
+finales, medido en esta máquina: Windows, Tesseract 5.4, Poppler 26.09,
+200 ppp): **1 de 6 coincide** (Q3b) y 5 salen sin soporte. Cuatro de ellos por
+un solo motivo: la prima llegaba como mojibake («â€™») porque la salida de
+Tesseract se decodificaba con la codificación local (cp1252 en Windows).
+
+Ajustes que esta oleada dejó en el lector:
+
+- **UTF-8 explícito al capturar Tesseract** (`vision._tesseract` y
+  `--list-langs`): `encoding="utf-8", errors="replace"` en vez del default de
+  la locale. Sin esto, todo signo no ASCII (′, π, Σ…) se corrompe en Windows
+  es-ES aunque en Linux (UTF-8 por defecto) funcionara.
+- **Enumeración ante cabecera** (`lectura.leer_expresion`): «(a) F(A, B, C, D) =
+  …» se acepta como nombre con lista de variables tras quitar espacios y la
+  enumeración inicial de un carácter entre paréntesis.
+
+**Resultado**: 2 de 6 coinciden (Q3b y Q5a). Quedan sin soporte, documentados:
+Q3a (el «+» se lee «4» en dos términos y ni el respaldo por símbolo lo rescata;
+a 300 ppp el resultado es peor: una prima duplicada produce una expresión
+distinta en silencio, por eso las zonas quedan a 200 ppp), Q3c (el corchete
+«[» no se reconoce), Q5b (la itálica minúscula con primas no se lee en ningún
+modo) y Q5d (la prima se lee «!»). El recuento del umbral (§3.7) queda:
+expresiones y tablas impresas 107/125 (85,6 %), mapas 57/62 (91,9 %),
+esquemas de puertas impresos 32/50 (64,0 %). El reservado 13 entra como caso
+**ajustado** (primera pasada informativa aparte).
+
+Rutas asiáticas restantes sin resultado (detalladas en §3.20): HKUST ELEC 3310
+sin página pública de exámenes, NUS por biblioteca con acceso universitario y
+sin soluciones, Tsinghua con el GET bloqueado desde esta red.
 ## 4. Lo que NO está demostrado (ni hecho)
 
 - **Latches, biestables y multiplexores 2ⁿ:1 en esquemas** (§3.16): 0 de 6 ejercicios
