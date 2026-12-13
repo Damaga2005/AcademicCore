@@ -438,6 +438,9 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 172 (2026-12-12): Oleada 3 — B&B exacto hasta 500 tareas (AE-GND-001)
+
+- El límite de tareas del óptimo exacto con deadlines sube de 480 a 500 conservando cotas de capacidad, memoización por dominancia de estados, poda de empates y la guarda de presupuesto de nodos (UNSUPPORTED fail-closed si se excede, nunca un subóptimo presentado como óptimo). Oráculo verificado: instancia estructurada de 500 tareas (BIG+S1+S2+497 rellenos imposibles) resuelta en 125251 nodos con el óptimo conocido (S1=10, S2=20, 20 bits); las instancias aleatorias duras siguen declaradas UNSUPPORTED por presupuesto cuando no se pueden explotar. AE-GND-001 sigue IMPLEMENTADO (básico). Puertas sin cambios: NO CERTIFICADO (14 + 51).
 ### Ampliación 171 (2026-12-12): Oleada 0/Workbench — altura vertical GS (AE-UI-001)
 
 - Helper puro `_station_vertical_range_km` (componente del alcance a lo largo de la vertical local: (r·(u·s)−R)/1000, con signo); el resumen del globo añade la altura vertical GS de la cabeza. Oráculos verificados: 400 km exactos en el cenit, −507,14 km cerrados a lat=30° y −13142 km en el antipodal, e identidad vertical²+horizontal²=alcance² exacta (0,0) en el preset ISS (239,57/1528,41/1547,07 km). AE-UI-001 sigue PARCIAL: texturas/3D completo no. Puertas sin cambios: NO CERTIFICADO (14 + 51).
