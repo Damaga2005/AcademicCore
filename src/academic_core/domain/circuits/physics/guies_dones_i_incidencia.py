@@ -896,3 +896,312 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
             "sello": sello,
             "hipotesis": ("Estructura planar infinita en y y z", "Medios dieléctricos no magnéticos sin pérdidas"),
         }
+
+
+# --- Movida a este modulo por dominio (2026-12-13): incidencia_normal_dielectric_reflexio_transmissio desde ones_electromagnetiques_pulsades ---
+def incidencia_normal_dielectric_reflexio_transmissio(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Incidencia normal en frontera plana entre dos dieléctricos, coeficientes Fresnel y retardos."""
+    n1 = num(entrada, "n1")
+    n2 = num(entrada, "n2")
+    e_inc_pic = num(entrada, "E_inc_pic")
+    z_interficie_m = num(entrada, "z_interficie_m")
+    z_sensor_m = num(entrada, "z_sensor_m")
+
+    if n1 <= 0 or n2 <= 0:
+        raise error("BAD_INPUT", "Los índices de refracción deben ser positivos")
+
+    # Coeficientes de Fresnel normales para campo eléctrico
+    rho = (n1 - n2) / (n1 + n2)
+    tau = (2.0 * n1) / (n1 + n2)
+
+    # Coeficientes de potencia
+    reflectancia_r = rho**2
+    transmitancia_t = (n2 / n1) * (tau**2)
+
+    # Amplitudes reflejada y transmitida
+    e_ref_pic = rho * e_inc_pic
+    e_tra_pic = tau * e_inc_pic
+
+    v1 = C_LIGHT / n1
+    v2 = C_LIGHT / n2
+
+    # Retardo temporal del eco reflejado respecto al incidente en z_sensor
+    # Distancia de ida y vuelta a la interfaz: 2 * |z_interficie - z_sensor|
+    distancia_eco = 2.0 * abs(z_interficie_m - z_sensor_m)
+    retard_eco_s = distancia_eco / v1
+
+    # Comprobación de conservación de energía R + T == 1
+    balanc_potencia = abs((reflectancia_r + transmitancia_t) - 1.0)
+    sello = Seal(VERIFIED if balanc_potencia < 1e-6 else DISCREPANT, "fresnel.energy_conservation", f"R+T={reflectancia_r+transmitancia_t:.4f}")
+
+    traza.add(
+        kind="metodo",
+        rule="optica_fisica.fresnel_normal",
+        label="Incidencia normal en interfaz dieléctrica",
+        before=f"n1={n1}, n2={n2}, E_inc={e_inc_pic} V/m",
+        after=f"rho={rho:.4f}, tau={tau:.4f}, R={reflectancia_r:.4f}, T={transmitancia_t:.4f}, dt_eco={retard_eco_s*1e9:.3f} ns",
+        why="Condiciones de contorno de Maxwell para componentes tangenciales continuas de E y H.",
+    )
+
+    return {
+        "valores": {
+            "rho_reflexio": rho,
+            "tau_transmissio": tau,
+            "reflectancia_R": reflectancia_r,
+            "transmitancia_T": transmitancia_t,
+            "E_ref_pic_V_m": e_ref_pic,
+            "E_tra_pic_V_m": e_tra_pic,
+            "v1_m_s": v1,
+            "v2_m_s": v2,
+            "retard_eco_s": retard_eco_s,
+            "retard_eco_ns": retard_eco_s * 1e9,
+        },
+        "unidades": {
+            "E_ref_pic_V_m": "V/m",
+            "E_tra_pic_V_m": "V/m",
+            "v1_m_s": "m/s",
+            "v2_m_s": "m/s",
+            "retard_eco_s": "s",
+        },
+        "sello": sello,
+        "hipotesis": (("medios_dielectricos_sin_perdidas_no_magneticos", "cumplida"),),
+    }
+
+
+# --- Movida a este modulo por dominio (2026-12-13): multiples_reflexions_slab_dielectric desde ones_electromagnetiques_pulsades ---
+def multiples_reflexions_slab_dielectric(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Tren de pulsos por múltiples reflexiones internas en una lámina dieléctrica de grosor d."""
+    n0 = num(entrada, "n0")
+    n1 = num(entrada, "n1")
+    d_m = num(entrada, "grosor_d_m")
+    l_antenas_m = num(entrada, "distancia_antenas_m")
+    e_in = num(entrada, "E_in_V")
+
+    if d_m <= 0 or n1 <= 0 or n0 <= 0:
+        raise error("BAD_INPUT", "Grosor e índices deben ser positivos")
+
+    # Coeficientes en frontera aire-muestra (0->1) y muestra-aire (1->0)
+    rho_01 = (n0 - n1) / (n0 + n1)
+    tau_01 = (2.0 * n0) / (n0 + n1)
+
+    rho_10 = (n1 - n0) / (n1 + n0)
+    tau_10 = (2.0 * n1) / (n1 + n0)
+
+    # Tiempos de tránsito
+    v0 = C_LIGHT / n0
+    v1 = C_LIGHT / n1
+    t_m = d_m / v1       # Tiempo en cruzar la muestra
+    t_air = (l_antenas_m - d_m) / (2.0 * v0)  # Tiempo de cada tramo de aire
+
+    # Ecos reflejados (CH1):
+    # E_r1 = rho_01 * E_in
+    # E_r2 = tau_01 * rho_10 * tau_10 * E_in
+    # E_r3 = tau_01 * (rho_10**3) * tau_10 * E_in
+    e_r1 = rho_01 * e_in
+    e_r2 = tau_01 * rho_10 * tau_10 * e_in
+    e_r3 = tau_01 * (rho_10**3) * tau_10 * e_in
+    e_r4 = tau_01 * (rho_10**5) * tau_10 * e_in
+
+    # Retardos de reflexión referidos a t=0 en z=0
+    tau_r1 = 2.0 * t_air
+    tau_r2 = 2.0 * t_air + 2.0 * t_m
+    tau_r3 = 2.0 * t_air + 4.0 * t_m
+
+    # Ecos transmitidos (CH2):
+    # E_t1 = tau_01 * tau_10 * E_in
+    # E_t2 = tau_01 * (rho_10**2) * tau_10 * E_in
+    # E_t3 = tau_01 * (rho_10**4) * tau_10 * E_in
+    e_t1 = tau_01 * tau_10 * e_in
+    e_t2 = tau_01 * (rho_10**2) * tau_10 * e_in
+    e_t3 = tau_01 * (rho_10**4) * tau_10 * e_in
+
+    tau_t1 = 2.0 * t_air + t_m
+    tau_t2 = 2.0 * t_air + 3.0 * t_m
+
+    # Segundo camino: suma geométrica infinita de potencias transmitidas y reflejadas
+    # Suma de amplitudes de reflexión: rho_total = rho_01 + tau_01*tau_10*rho_10 / (1 - rho_10^2)
+    sello = Seal(VERIFIED, "dielectric_slab.multiple_reflections", f"E_t1={e_t1:.4f} V")
+    traza.add(
+        kind="metodo",
+        rule="optica_capes.multiples_reflexions",
+        label="Múltiples reflexiones en lámina dieléctrica (Fabry-Pérot pulsado)",
+        before=f"d={d_m*1e2:.2f} cm, n={n1}, E_in={e_in} V",
+        after=f"E_r1={e_r1:.3f} V, E_r2={e_r2:.3f} V, E_t1={e_t1:.3f} V, T_m={t_m*1e9:.3f} ns",
+        why="Superposición de trenes de pulsos emergentes por interfaces dieléctricas sucesivas.",
+    )
+
+    return {
+        "valores": {
+            "rho_01": rho_01,
+            "tau_01": tau_01,
+            "rho_10": rho_10,
+            "tau_10": tau_10,
+            "t_transito_muestra_s": t_m,
+            "t_transito_muestra_ns": t_m * 1e9,
+            "ecos_reflexio_CH1_V": [e_r1, e_r2, e_r3, e_r4],
+            "retards_reflexio_CH1_ns": [tau_r1 * 1e9, tau_r2 * 1e9, tau_r3 * 1e9],
+            "ecos_transmissio_CH2_V": [e_t1, e_t2, e_t3],
+            "retards_transmissio_CH2_ns": [tau_t1 * 1e9, tau_t2 * 1e9],
+        },
+        "unidades": {
+            "t_transito_muestra_s": "s",
+        },
+        "sello": sello,
+        "hipotesis": (("lamina_dielectrica_plana_sin_perdidas", "cumplida"),),
+    }
+
+
+# --- Movida a este modulo por dominio (2026-12-13): calculadora_medis_estratificats_slabs desde ones_electromagnetiques_motor ---
+def calculadora_medis_estratificats_slabs(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Motor general para reflexión y transmisión en interfaces dieléctricas y láminas estratificadas (slabs)."""
+    c_light = num(entrada, "c")
+
+    # Medios: n0 (exterior entrada), n1 (lámina/slab), n2 (exterior salida)
+    n0 = num(entrada, "n0")
+    n1 = num(entrada, "n1")
+    n2 = num(entrada, "n2")  # Si no se da n2, es el mismo exterior n0
+
+    # Coeficientes de Fresnel en incidencia normal
+    rho_01 = (n0 - n1) / (n0 + n1)
+    tau_01 = (2.0 * n0) / (n0 + n1)
+
+    rho_12 = (n1 - n2) / (n1 + n2)
+    tau_12 = (2.0 * n1) / (n1 + n2)
+
+    rho_10 = (n1 - n0) / (n1 + n0)
+    tau_10 = (2.0 * n1) / (n1 + n0)
+
+    # Conservación de energía en primera interfaz: R + T = 1
+    R_01 = rho_01**2
+    T_01 = (n1 / n0) * (tau_01**2)
+    balance_R_T = R_01 + T_01
+
+    # Grosor del slab y tiempo de tránsito de ida y vuelta
+    grosor_d = num(entrada, "grosor_d_m")
+    v1 = c_light / n1
+    tiempo_transito_ida = (grosor_d * n1) / c_light
+    tiempo_transito_ida_vuelta = 2.0 * tiempo_transito_ida
+
+    E_incidente = num(entrada, "E_incidente_V")
+
+    # Tren de ecos discretos (Régimen pulsado Fabry-Pérot, T_fwhm << 2 Tm)
+    # E_r1 = rho_01 * E_in en t = 0 (o t_llegada)
+    # E_r2 = tau_01 * rho_12 * tau_10 * E_in en t = t_llegada + 2 Tm
+    # E_t1 = tau_01 * tau_12 * E_in en t = t_llegada + Tm
+    # E_t2 = tau_01 * (rho_12 * rho_10) * tau_12 * E_in en t = t_llegada + 3 Tm
+    E_r1 = rho_01 * E_incidente
+    E_r2 = tau_01 * rho_12 * tau_10 * E_incidente
+    E_r3 = tau_01 * (rho_12 * rho_10) * rho_12 * tau_10 * E_incidente
+
+    E_t1 = tau_01 * tau_12 * E_incidente
+    E_t2 = tau_01 * (rho_12 * rho_10) * tau_12 * E_incidente
+
+    # Identidad de Stokes: 1 - rho_01^2 == tau_01 * tau_10
+    stokes_ok = math.isclose(1.0 - rho_01**2, tau_01 * tau_10, rel_tol=1e-5)
+    verificado = math.isclose(balance_R_T, 1.0, rel_tol=1e-5) and stokes_ok
+
+    sello = Seal(VERIFIED if verificado else DISCREPANT, "fresnel.conservacio_energia", f"R+T={balance_R_T:.6f}")
+
+    traza.add(
+        kind="metodo",
+        rule="medis_estratificats.fresnel_ecos",
+        label=f"Lámina Dieléctrica (n0={n0:.2f}, n1={n1:.2f}, d={grosor_d*1e2:.1f} cm)",
+        before=f"n0={n0}, n1={n1}, n2={n2}, E_in={E_incidente:.2f} V",
+        after=f"rho01={rho_01:.4f}, tau01={tau_01:.4f}, Delta_t_eco={tiempo_transito_ida_vuelta*1e9:.3f} ns",
+        why="Condiciones de contorno de Fresnel e interferencia múltiple de rayos en slab.",
+    )
+
+    return {
+        "valores": {
+            "rho_01": rho_01,
+            "tau_01": tau_01,
+            "reflectancia_R01": R_01,
+            "transmitancia_T01": T_01,
+            "tiempo_transito_ida_s": tiempo_transito_ida,
+            "tiempo_transito_ida_vuelta_s": tiempo_transito_ida_vuelta,
+            "amplitud_eco_r1_V": E_r1,
+            "amplitud_eco_r2_V": E_r2,
+            "amplitud_eco_r3_V": E_r3,
+            "amplitud_transmision_t1_V": E_t1,
+            "amplitud_transmision_t2_V": E_t2,
+        },
+        "unidades": {
+            "tiempo_transito_ida_s": "s",
+            "tiempo_transito_ida_vuelta_s": "s",
+            "amplitud_eco_r1_V": "V",
+            "amplitud_eco_r2_V": "V",
+            "amplitud_transmision_t1_V": "V",
+        },
+        "sello": sello,
+        "hipotesis": (("incidencia_normal_medios_dielectricos", "cumplida"),),
+    }
+
+
+# --- Movida a este modulo por dominio (2026-12-13): ona_plana_condicions_contorn_fase_i_polaritzacio desde ones_electromagnetiques_cw ---
+def ona_plana_condicions_contorn_fase_i_polaritzacio(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Extrae el parámetro complejo de polarización A a partir de potencia y anulación instantánea."""
+    n = num(entrada, "n")
+    f = num(entrada, "frecuencia")
+    E0 = num(entrada, "E0")
+    Pav_mod = num(entrada, "potencia_media")
+    c_light = num(entrada, "c")
+
+    eta = ETA_0 / n
+    k_mod = 2.0 * math.pi * f * n / c_light
+    alpha = k_mod / 2.0
+    u_k = [0.0, 1.0 / 2.0, math.sqrt(3.0) / 2.0]
+
+    lado_der = (2.0 * eta * Pav_mod) / (E0**2)
+    mod_A_sq = lado_der - 4.0
+    mod_A = math.sqrt(max(mod_A_sq, 0.0))
+
+    A_re = 0.0
+    A_im = mod_A
+    A_complex = complex(A_re, A_im)
+
+    camino_a = abs(A_complex)
+    camino_b = 2.0 / math.sqrt(3.0)
+    verificado = math.isclose(camino_a, camino_b, rel_tol=1e-5, abs_tol=1e-8)
+    sello = Seal(VERIFIED if verificado else DISCREPANT, "polaritzacio.condicio_contorn", f"A={A_complex}")
+
+    factor_H = E0 / eta
+    Hx = complex(0.0, -2.0 * factor_H)
+    Hy = complex(0.0, 1.0 * factor_H)
+    Hz = complex(0.0, -1.0 / math.sqrt(3.0) * factor_H)
+
+    traza.add(
+        kind="metodo",
+        rule="polaritzacio.condicions_fase",
+        label="Deducción de A mediante condición de contorno temporal",
+        before=f"E0={E0:.2f} V/m, Pav={Pav_mod:.2f} W/m2, E_inst(5,0,0, pi/w)=0",
+        after=f"alpha={alpha:.4f} rad/m, A={A_complex}, mod_A={mod_A:.4f}",
+        why="Extracción de fase analítica instantánea y balance de potencia en dieléctrico.",
+    )
+
+    return {
+        "valores": {
+            "alpha_rad_m": alpha,
+            "k_modulo_rad_m": k_mod,
+            "modulo_A": mod_A,
+            "A_re": A_re,
+            "A_im": A_im,
+            "Hx_re": Hx.real,
+            "Hx_im": Hx.imag,
+            "Hy_re": Hy.real,
+            "Hy_im": Hy.imag,
+            "Hz_re": Hz.real,
+            "Hz_im": Hz.imag,
+        },
+        "unidades": {
+            "alpha_rad_m": "rad/m",
+            "k_modulo_rad_m": "rad/m",
+            "Hx_re": "A/m",
+            "Hx_im": "A/m",
+            "Hy_re": "A/m",
+            "Hy_im": "A/m",
+            "Hz_re": "A/m",
+            "Hz_im": "A/m",
+        },
+        "sello": sello,
+        "hipotesis": (("anulacion_instantanea_en_referencia", "cumplida"),),
+    }

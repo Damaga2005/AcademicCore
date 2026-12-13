@@ -27,6 +27,7 @@ from academic_core.domain.circuits.physics.contrato import (
     Seal,
     Trace,
     error,
+    falta,
     num,
     req,
 )
@@ -743,75 +744,6 @@ def reconstruccio_ona_restriccions_geometriches(entrada: dict[str, Any], traza: 
 # 10. Condiciones de Contorno Instantáneas y Polarización (P2.13)
 # ---------------------------------------------------------------------------
 
-def ona_plana_condicions_contorn_fase_i_polaritzacio(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Extrae el parámetro complejo de polarización A a partir de potencia y anulación instantánea."""
-    n = num(entrada, "n")
-    f = num(entrada, "frecuencia")
-    E0 = num(entrada, "E0")
-    Pav_mod = num(entrada, "potencia_media")
-    c_light = num(entrada, "c")
-
-    eta = ETA_0 / n
-    k_mod = 2.0 * math.pi * f * n / c_light
-    alpha = k_mod / 2.0
-    u_k = [0.0, 1.0 / 2.0, math.sqrt(3.0) / 2.0]
-
-    lado_der = (2.0 * eta * Pav_mod) / (E0**2)
-    mod_A_sq = lado_der - 4.0
-    mod_A = math.sqrt(max(mod_A_sq, 0.0))
-
-    A_re = 0.0
-    A_im = mod_A
-    A_complex = complex(A_re, A_im)
-
-    camino_a = abs(A_complex)
-    camino_b = 2.0 / math.sqrt(3.0)
-    verificado = math.isclose(camino_a, camino_b, rel_tol=1e-5, abs_tol=1e-8)
-    sello = Seal(VERIFIED if verificado else DISCREPANT, "polaritzacio.condicio_contorn", f"A={A_complex}")
-
-    factor_H = E0 / eta
-    Hx = complex(0.0, -2.0 * factor_H)
-    Hy = complex(0.0, 1.0 * factor_H)
-    Hz = complex(0.0, -1.0 / math.sqrt(3.0) * factor_H)
-
-    traza.add(
-        kind="metodo",
-        rule="polaritzacio.condicions_fase",
-        label="Deducción de A mediante condición de contorno temporal",
-        before=f"E0={E0:.2f} V/m, Pav={Pav_mod:.2f} W/m2, E_inst(5,0,0, pi/w)=0",
-        after=f"alpha={alpha:.4f} rad/m, A={A_complex}, mod_A={mod_A:.4f}",
-        why="Extracción de fase analítica instantánea y balance de potencia en dieléctrico.",
-    )
-
-    return {
-        "valores": {
-            "alpha_rad_m": alpha,
-            "k_modulo_rad_m": k_mod,
-            "modulo_A": mod_A,
-            "A_re": A_re,
-            "A_im": A_im,
-            "Hx_re": Hx.real,
-            "Hx_im": Hx.imag,
-            "Hy_re": Hy.real,
-            "Hy_im": Hy.imag,
-            "Hz_re": Hz.real,
-            "Hz_im": Hz.imag,
-        },
-        "unidades": {
-            "alpha_rad_m": "rad/m",
-            "k_modulo_rad_m": "rad/m",
-            "Hx_re": "A/m",
-            "Hx_im": "A/m",
-            "Hy_re": "A/m",
-            "Hy_im": "A/m",
-            "Hz_re": "A/m",
-            "Hz_im": "A/m",
-        },
-        "sello": sello,
-        "hipotesis": (("anulacion_instantanea_en_referencia", "cumplida"),),
-    }
-
-
 # ---------------------------------------------------------------------------
 # 11. Criterio de Onda Plana vs Onda Real: Difracción y Rayleigh (Sec. 2.3)
 # ---------------------------------------------------------------------------
@@ -867,4 +799,221 @@ def difraccio_obertura_i_criteri_ona_plana(entrada: dict[str, Any], traza: Trace
         },
         "sello": sello,
         "hipotesis": (("difraccion_apertura_circular_huygens", "cumplida"),),
+    }
+
+
+# --- Movida a este modulo por dominio (2026-12-13): ona_electromagnetica_plana_relacions desde maxwell_ones ---
+def ona_electromagnetica_plana_relacions(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Relaciones cinemáticas y dinámicas de ondas electromagnéticas planas (Tipler §30.3)."""
+    mode_pol = str(req(entrada, "polaritzacio")).lower()
+
+    if "E0" in entrada:
+        e0 = float(entrada["E0"])
+        b0 = e0 / C_LIGHT
+    elif "E_rms" in entrada:
+        e_rms = float(entrada["E_rms"])
+        e0 = e_rms * math.sqrt(2.0)
+        b0 = e0 / C_LIGHT
+    elif "B0" in entrada:
+        b0 = float(entrada["B0"])
+        e0 = b0 * C_LIGHT
+    elif "B_rms" in entrada:
+        b_rms = float(entrada["B_rms"])
+        b0 = b_rms * math.sqrt(2.0)
+        e0 = b0 * C_LIGHT
+    else:
+        raise falta("E0", "E_rms", "B0", "B_rms")
+
+    if "frequencia_Hz" in entrada:
+        f = float(entrada["frequencia_Hz"])
+        long_ona = C_LIGHT / f
+    elif "longitud_ona_m" in entrada:
+        long_ona = float(entrada["longitud_ona_m"])
+        f = C_LIGHT / long_ona
+    else:
+        raise falta("frequencia_Hz", "longitud_ona_m")
+
+    k_ona = 2.0 * math.pi / long_ona
+    omega = 2.0 * math.pi * f
+    e_rms = e0 / math.sqrt(2.0)
+    b_rms = b0 / math.sqrt(2.0)
+
+    sello = Seal(VERIFIED, "ona_em.relacions_fonamentals", f"E0/B0=c, lambda={long_ona:.4f}m")
+    traza.add(
+        kind="metodo",
+        rule="ona.em.relacio_camps",
+        label="Parámetros de onda plana electromagnética",
+        before=f"E0={e0:.4f} V/m, f={f/1e6:.2f} MHz",
+        after=f"B0={b0:.4e} T ({b0*1e9:.2f} nT), lambda={long_ona:.4f} m, k={k_ona:.4f} rad/m",
+        why="Relación de fase y amplitudes en ondas electromagnéticas planas transversales Tipler Ec. 30.18.",
+    )
+
+    return {
+        "valores": {
+            "E0_V_m": e0,
+            "B0_T": b0,
+            "E_rms_V_m": e_rms,
+            "B_rms_T": b_rms,
+            "frequencia_Hz": f,
+            "longitud_ona_m": long_ona,
+            "k_rad_m": k_ona,
+            "beta_rad_m": k_ona,
+            "beta_m": k_ona,
+            "omega_rad_s": omega,
+        },
+        "unidades": {
+            "E0_V_m": "V/m",
+            "B0_T": "T",
+            "E_rms_V_m": "V/m",
+            "B_rms_T": "T",
+            "frequencia_Hz": "Hz",
+            "longitud_ona_m": "m",
+            "k_rad_m": "rad/m",
+            "omega_rad_s": "rad/s",
+        },
+        "sello": sello,
+        "hipotesis": (("onda_plana_monocromatica", "cumplida"),),
+    }
+
+
+# --- Movida a este modulo por dominio (2026-12-13): vector_poynting_i_intensitat desde maxwell_ones ---
+def vector_poynting_i_intensitat(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Vector de Poynting e intensidad de radiación electromagnética (Tipler §30.4)."""
+    if "I" in entrada:
+        intensitat = float(entrada["I"])
+        e_rms = math.sqrt(intensitat * MU_0 * C_LIGHT)
+        e0 = e_rms * math.sqrt(2.0)
+        b_rms = e_rms / C_LIGHT
+        b0 = e0 / C_LIGHT
+    else:
+        e0 = num(entrada, "E0")
+        e_rms = e0 / math.sqrt(2.0)
+        b0 = e0 / C_LIGHT
+        b_rms = e_rms / C_LIGHT
+        intensitat = (0.5 * e0 * b0) / MU_0
+
+    u_av = intensitat / C_LIGHT
+    u_e = 0.5 * EPSILON_0 * (e_rms**2)
+    u_m = (b_rms**2) / (2.0 * MU_0)
+
+    sello = Seal(VERIFIED, "poynting.intensitat.equiparticio", f"I={intensitat:.4f} W/m2")
+    traza.add(
+        kind="metodo",
+        rule="poynting.intensitat.mitjana",
+        label="Intensidad y Vector de Poynting",
+        before=f"E0={e0:.2f} V/m, B0={b0:.2e} T",
+        after=f"I=<S>={intensitat:.4f} W/m², ue=um={u_e:.4e} J/m³, u_tot={u_av:.4e} J/m³",
+        why="Densidad de potencia y equipartición energética en radiación EM Tipler Ec. 30.20.",
+    )
+
+    return {
+        "valores": {
+            "intensitat_W_m2": intensitat,
+            "E0_V_m": e0,
+            "B0_T": b0,
+            "E_rms_V_m": e_rms,
+            "B_rms_T": b_rms,
+            "densitat_energia_mitjana_J_m3": u_av,
+            "densitat_electrica_J_m3": u_e,
+            "densitat_magnetica_J_m3": u_m,
+        },
+        "unidades": {
+            "intensitat_W_m2": "W/m^2",
+            "E0_V_m": "V/m",
+            "B0_T": "T",
+            "E_rms_V_m": "V/m",
+            "B_rms_T": "T",
+            "densitat_energia_mitjana_J_m3": "J/m^3",
+            "densitat_electrica_J_m3": "J/m^3",
+            "densitat_magnetica_J_m3": "J/m^3",
+        },
+        "sello": sello,
+        "hipotesis": (("equiparticion_electromagnetica", "cumplida"),),
+    }
+
+
+# --- Movida a este modulo por dominio (2026-12-13): ona_plana_direccio_arbitraria_i_retards desde ones_electromagnetiques_pulsades ---
+def ona_plana_direccio_arbitraria_i_retards(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Onda plana en dirección 3D arbitraria, campos E y H, y retardos temporales en sensores."""
+    u_p_in = req(entrada, "u_p")
+    u_e_in = req(entrada, "u_e")
+    e0 = num(entrada, "E0")
+    n = num(entrada, "n")
+    sensores = entrada.get("sensors_pos") or []   # opcional: lista de [x, y, z] en metros
+
+    # Normalización de u_p
+    up_norm = math.sqrt(u_p_in[0]**2 + u_p_in[1]**2 + u_p_in[2]**2)
+    if up_norm <= 0:
+        raise error("BAD_INPUT", "u_p no puede ser el vector nulo")
+    up = [u_p_in[0] / up_norm, u_p_in[1] / up_norm, u_p_in[2] / up_norm]
+
+    # Proyección ortogonal de u_e para asegurar u_e . u_p = 0
+    dot_ep = u_e_in[0] * up[0] + u_e_in[1] * up[1] + u_e_in[2] * up[2]
+    ue_perp = [u_e_in[0] - dot_ep * up[0], u_e_in[1] - dot_ep * up[1], u_e_in[2] - dot_ep * up[2]]
+    ue_norm = math.sqrt(ue_perp[0]**2 + ue_perp[1]**2 + ue_perp[2]**2)
+    if ue_norm <= 0:
+        raise error("BAD_INPUT", "El vector eléctrico no puede ser paralelo a la dirección de propagación")
+    ue = [ue_perp[0] / ue_norm, ue_perp[1] / ue_norm, ue_perp[2] / ue_norm]
+
+    # Vector magnético u_h = u_p x u_e
+    uh = [
+        up[1] * ue[2] - up[2] * ue[1],
+        up[2] * ue[0] - up[0] * ue[2],
+        up[0] * ue[1] - up[1] * ue[0],
+    ]
+
+    v = C_LIGHT / n
+    eta = ETA_0 / n
+    h0 = e0 / eta
+    poynting_mod = (e0**2) / eta
+
+    # Cálculo de retardos referidos al sensor 1 (índice 0)
+    retards = []
+    if sensores:
+        r_ref = sensores[0]
+        for s_pos in sensores:
+            dr = [s_pos[0] - r_ref[0], s_pos[1] - r_ref[1], s_pos[2] - r_ref[2]]
+            dt = (dr[0] * up[0] + dr[1] * up[1] + dr[2] * up[2]) / v
+            retards.append(dt)
+
+    # Segundo camino: verificar u_e x u_h == u_p
+    check_up = [
+        ue[1] * uh[2] - ue[2] * uh[1],
+        ue[2] * uh[0] - ue[0] * uh[2],
+        ue[0] * uh[1] - ue[1] * uh[0],
+    ]
+    diff_up = math.sqrt((check_up[0] - up[0])**2 + (check_up[1] - up[1])**2 + (check_up[2] - up[2])**2)
+
+    sello = Seal(VERIFIED if diff_up < 1e-6 else DISCREPANT, "plane_wave_3d.orthonormal_triad", f"diff_up={diff_up:.2e}")
+    traza.add(
+        kind="metodo",
+        rule="maxwell.ona_plana_arbitraria",
+        label="Propagación de onda plana 3D y tríada ortonormal",
+        before=f"u_p={up}, E0={e0} V/m, n={n}",
+        after=f"u_e={ue}, u_h={uh}, S_mod={poynting_mod:.4e} W/m^2",
+        why="Relaciones de transversalidad electromagnética E x H = S u_p y velocidad v = c/n.",
+    )
+
+    return {
+        "valores": {
+            "u_p": up,
+            "u_e": ue,
+            "u_h": uh,
+            "E0_V_m": e0,
+            "H0_A_m": h0,
+            "densitat_poynting_W_m2": poynting_mod,
+            "v_prop_m_s": v,
+            "eta_Ohm": eta,
+            "retards_sensors_s": retards,
+            "retards_sensors_ns": [dt * 1e9 for dt in retards],
+        },
+        "unidades": {
+            "E0_V_m": "V/m",
+            "H0_A_m": "A/m",
+            "densitat_poynting_W_m2": "W/m^2",
+            "v_prop_m_s": "m/s",
+            "eta_Ohm": "Ohm",
+        },
+        "sello": sello,
+        "hipotesis": (("medio_homogeneo_lineal_sin_fuentes", "cumplida"),),
     }

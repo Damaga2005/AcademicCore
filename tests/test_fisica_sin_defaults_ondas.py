@@ -30,7 +30,7 @@ from academic_core.errors import UnsupportedError, ValidationError
 
 RAIZ = Path(__file__).resolve().parents[1] / "src/academic_core/domain/circuits/physics"
 ONDAS = ("ones_electromagnetiques_motor", "ones_electromagnetiques_pulsades", "ones_electromagnetiques_cw",
-         "guies_dones_i_incidencia", "medis_amb_perdues")
+         "guies_dones_i_incidencia", "medis_amb_perdues", "optica_ondulatoria")
 
 #: claves que pueden faltar sin que el motor invente nada (motivo de cada una)
 OPCIONALES = {
@@ -41,6 +41,8 @@ OPCIONALES = {
     ("calculadora_polaritzacio_i_cascada_retardadors", "elementos_opticos"): "sin elementos no hay cascada",
     ("ona_plana_direccio_arbitraria_i_retards", "sensors_pos"): "solo añade retardos de sensores",
     ("ona_pulsada_parametres_i_fwhm", "diametre_mm"): "sin área no se devuelven fluencia ni campos (antes, 0)",
+    ("calculadora_interferencia_young_films", "posicion_y_m"): "sin posicion en pantalla no se evalua ningun punto (alias posicion_y_pantalla_m)",
+    ("calculadora_difraccio_fraunhofer_i_xarxes", "numero_lineas_iluminadas"): "solo anade el poder de resolucion; sin el se omite",
 }
 
 
@@ -76,7 +78,7 @@ def test_ondas_no_tienen_get_con_valor_por_defecto():
 
 def test_toda_operacion_de_ondas_tiene_muestra_completa():
     ops = _ops()
-    assert len(ops) == 31
+    assert len(ops) == 36
     for op in ops:
         _calc(op, M.MUESTRAS[op])
 
