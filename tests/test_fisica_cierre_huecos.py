@@ -1406,3 +1406,34 @@ def test_niveles_cuarto_orden_rama_r():
     with pytest.raises(Exception):
         _calc("niveles_moleculares_cuarto_orden", {**base, "constante_f_e": float("inf"),
                                                     "constante_M_e_Hz": 0.005})
+
+def test_niveles_quinto_orden_rama_r():
+    r = _calc("niveles_moleculares_quinto_orden")
+    assert r.ok
+    # R(0) a mano: dE/h = nu*(1 - 2xe + 3.25*ye + 5*ze + 7.5625*fe + 11.375*ge)
+    #                     + 2B - 3alpha - 4D - 8H - 16L - 32M - 64N
+    delta_esp = _cte("h") * (6e13 * (1.0 - 2 * 0.005 + 3.25 * (-0.0002) + 5 * 1e-5
+                                     + 7.5625 * 1e-7 + 11.375 * 1e-9)
+                             + 2 * 3e9 - 3 * 3e7 - 4 * 3e4 - 8 * 0.5 - 16 * 0.05
+                             - 32 * 0.005 - 64 * 0.0005)
+    assert r.valores["delta_E_J"] == pytest.approx(delta_esp, rel=1e-12)
+    assert r.valores["termino_g_e_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-9 * (1.5 ** 6 - 0.5 ** 6), rel=1e-12)
+    assert r.valores["termino_N_e_J"] == pytest.approx(-_cte("h") * 0.0005 * 64.0, rel=1e-12)
+    assert r.valores["termino_f_e_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-7 * (1.5 ** 5 - 0.5 ** 5), rel=1e-12)
+    # Con ge = Ne = 0 se reduce a la op. de cuarto orden (misma entrada)
+    base = {"frecuencia_vibracion_Hz": 6e13, "constante_anarmonicidad_xe": 0.005,
+            "constante_y_e": -0.0002, "constante_z_e": 1e-05,
+            "constante_f_e": 1e-07,
+            "constante_rotacional_Hz": 3e9, "constante_acoplamiento_Hz": 3e7,
+            "constante_distorsion_centrifuga_Hz": 3e4, "constante_H_e_Hz": 0.5,
+            "constante_L_e_Hz": 0.05, "constante_M_e_Hz": 0.005,
+            "rama": "R", "v_inicial": 0, "J_inicial": 0}
+    r_red = _calc("niveles_moleculares_quinto_orden",
+                  {**base, "constante_g_e": 0.0, "constante_N_e_Hz": 0.0})
+    r_cua = _calc("niveles_moleculares_cuarto_orden", base)
+    assert r_red.valores["delta_E_J"] == pytest.approx(r_cua.valores["delta_E_J"], rel=1e-12)
+    with pytest.raises(Exception):
+        _calc("niveles_moleculares_quinto_orden", {**base, "constante_g_e": float("inf"),
+                                                    "constante_N_e_Hz": 0.0005})
