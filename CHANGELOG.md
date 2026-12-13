@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-12-13 - Diseño Digital, DL-14 corte 2: contadores con secuencia arbitraria y autoarranque
+
+- **`seq/contadores.py`** (parte D de §22.3, solo dominio):
+  - `fsm_secuencia`: la FSM sin entradas que recorre los códigos dados;
+  - `disenar_contador`: síntesis con D, T, JK o SR, con la asignación «estado = su código»;
+  - análisis de **todos** los códigos: a dónde va cada no usado, su camino hasta la secuencia, los ciclos de no usados y si el contador arranca solo (un SR con S = R = 1 no se da por bueno);
+  - modos `indiferente`, `inicial` y `autoarranque` (este último voraz, hasta 5 bits);
+  - `analizar_contador`: el mismo análisis para un contador dado por sus ecuaciones.
+- **Validación oficial** (`tests/test_dl14_validacion_contadores.py`), con J. Wunderlich (Elizabethtown) y B. E. Gaede (EE 202, UAH, 2010–2017):
+  - desarrollo: 8 casos, 5 coinciden y 3 discrepan;
+  - **reservado 3**, pasado una vez sin tocar el motor: 14 casos, 11 coinciden y 3 discrepan;
+  - 2 excluidos (la solución no contesta la pregunta).
+  - Las 6 discrepancias vienen de la fuente: dos ecuaciones impresas no realizan la secuencia (erratas en 10fSF-11 y 10fF-11) y dos son cubiertas no mínimas. En 10fSF-11, con las ecuaciones mínimas (un Johnson), el contador no arranca solo, aunque la solución diga «correcting».
+- **Pruebas** (`tests/test_dl14_contadores.py`):
+  - 144 diseños al azar contra una simulación propia (características escritas en la prueba) y un recorrido por fuerza bruta de los no usados;
+  - Johnson y anillo;
+  - errores que fallan cerrado.
+- **No demostrado**:
+  - modelo síncrono ideal;
+  - el siguiente de un no usado depende de la cubierta elegida;
+  - el modo autoarranque no garantiza el mínimo global;
+  - faltan división de frecuencia, contadores de rizado, registros y la interfaz.
+- Añadido a `digital.yml`; CI **no ejecutada** (facturación de GitHub).
+
 ## 2026-12-13 - Diseño Digital, DL-14: verificación con retardos de puertas y Unger sin decidir
 
 - **`verificar_con_retardos`** (§22.3-A, «simulación con retardos en ambos órdenes»):

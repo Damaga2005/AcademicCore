@@ -1,4 +1,4 @@
-# Diseño Digital, fase DL-14 corte 1 (asíncronos en modo fundamental): matriz de trazabilidad
+# Diseño Digital, fase DL-14 cortes 1 (asíncronos en modo fundamental) y 2 (contadores): matriz de trazabilidad
 
 Fecha: 2026-12-13. Rama: `claude/peaceful-shannon-ge2ab1`.
 
@@ -14,6 +14,12 @@ y 4 discrepan (1 excluido). Las 4 discrepancias se deben a la fuente: 3 son inco
 fuente y 1 es una elección entre varias soluciones válidas. Eso valida **solo esos
 ejemplos** (§4). La CI de GitHub no se ha ejecutado (facturación de la cuenta).
 
+**Corte 2 (parte D, contadores con secuencia arbitraria; solo dominio, sin interfaz):**
+`src/academic_core/domain/digital/seq/contadores.py`, catálogo en §2.3. 22 ejemplos
+oficiales: 16 coinciden y 6 discrepan (2 excluidos); las 6 discrepancias son erratas de las
+soluciones o ecuaciones no mínimas de la fuente. El reservado 3 (14 casos) se pasó una vez
+sin tocar el motor: 11 coinciden y 3 discrepan.
+
 ## 1. Comprobaciones (local, Linux, Python 3.13)
 
 | Orden | Resultado |
@@ -22,6 +28,8 @@ ejemplos** (§4). La CI de GitHub no se ha ejecutado (facturación de la cuenta)
 | Tras añadir el reservado 2: `QT_QPA_PLATFORM=offscreen python -m pytest -n 3 -o addopts="" -p no:cacheprovider -q tests/test_dl14_*.py tests/test_dl_pipeline_lista.py` | **287 passed, 4 xfailed**, 0 failed |
 | Tras añadir la verificación con retardos: `QT_QPA_PLATFORM=offscreen python -m pytest -n 3 -o addopts="" -p no:cacheprovider -q tests/test_dl14_*.py` | **335 passed, 19 skipped, 4 xfailed**, 0 failed (los 19 *skips* son semillas de la relación Unger-retardos con estados de paso o sin asignación) |
 | Mutaciones del código de la verificación con retardos y de `unger_inconclusos` (7) | 5 detectadas de entrada; las 2 vivas (no informar las oscilaciones; no mirar el tercer cambio) las detectan 2 pruebas añadidas: 7/7 |
+| Corte 2: `QT_QPA_PLATFORM=offscreen OMP_THREAD_LIMIT=1 python -m pytest -n 3 -o addopts="" -p no:cacheprovider -q tests/test_dl14_*.py` + mensajes DL-13 + `test_dl_pipeline_lista.py`, `test_architecture.py`, `test_dl8_secuencial.py`, `test_dl8_validacion_oficial.py`, `test_dl8b_secuencial.py` | **1107 passed, 19 skipped, 14 xfailed**, 0 failed (los xfail: 4 del corte 1, 6 de contadores y 4 de DL-8) |
+| Mutaciones de `seq/contadores.py` (12) | 9 detectadas. 3 vivas: no preferir en la búsqueda voraz los candidatos que dejan menos no usados sin entrar (el resultado sigue arrancando solo: es una preferencia, no una propiedad comprobable), y quitar las comprobaciones de código repetido y de nombres raros (los errores los da igual otra capa, `fsm` o el analizador de expresiones, como `ValidationError`) |
 | `ruff check src/academic_core/domain/digital/seq/fundamental.py tests/test_dl14_*.py` | sin avisos |
 | Mutaciones a mano (19 escritas; 17 aplicables) sobre `fundamental.py`, con las tres pruebas DL-14 | 13 detectadas. De las 4 vivas, 3 son equivalentes: un estado final de una sola casilla nunca tiene sucesores; el requisito de una casilla estable es trivial; `puede_fijar` solo poda, porque una ruta errónea la rechaza después el requisito de su propia fila. La cuarta (quitar la guarda de ciclos al seguir una ruta ya fijada) no se ha podido provocar con una tabla. En la primera tanda sobrevivieron 3 más (verificación que nunca falla, búsqueda que se queda con la primera asignación y rutas por casillas «-» de otra fila); las detectan 3 pruebas añadidas |
 
@@ -157,6 +165,93 @@ Las discrepancias son `xfail(strict=True)`: si dejaran de discrepar, la prueba f
 `test_recuento` y `test_catalogo_sincronizado` comprueban que esta tabla y las pruebas
 dicen lo mismo.
 
+### 2.3 Parte D: contadores con secuencia arbitraria (corte 2)
+
+`tests/test_dl14_validacion_contadores.py`. El test transcribe la secuencia del enunciado,
+el biestable, los nombres de los bits (A, B, C, D, como en las tablas de la solución) y la
+respuesta impresa. El motor diseña con `disenar_contador` (no usados como indiferencias,
+como en las soluciones) o analiza con `analizar_contador`. Las ecuaciones se comparan como
+funciones sobre los 2^n códigos, los no usados incluidos, porque de ellos depende el
+autoarranque; no se comparan como texto. Los casos `*-circuito` toman como **dato** el
+circuito de la propia solución oficial y comparan lo que la solución dice que hace: validan
+el análisis, no el diseño.
+
+Fuentes:
+
+| Prefijo | Fuente | URL | SHA-256 |
+|---|---|---|---|
+| `WUN-` | J. Wunderlich, «DESIGN of Counters», Elizabethtown College (rev. 11/19/21), ejemplos 1 y 2 | https://users.etown.edu/w/wunderjt/COUNTERS8.pdf | `5fa4cb390c5ed156c068dadb2da4e3293e2097ca9412f45fb862639e60e270e3` |
+| `UAH-10fT3-` | B. E. Gaede, EE 202, Univ. of Alabama in Huntsville, Fall 2010, Test 3 Solution | https://ece.uah.edu/~gaede/ee202/Fall_2010/10f_ee202_test3_solution.pdf | `053a6667358c4572747635aaa5ff37392b094f3cb2459f9736012b80428cae5d` |
+| `UAH-10fSF-` | id., Fall 2010, Sample Final Exam Solution | https://ece.uah.edu/~gaede/ee202/Fall_2010/10f_ee202_sample_final_solution.pdf | `60cc023f9c2d5b4e8fe7c8e07aa87711c885b9bf132f92d75dab84e32fe08500` |
+| `UAH-10fF-` | id., Fall 2010, Final Exam Solution | https://ece.uah.edu/~gaede/ee202/Fall_2010/10f_ee202_final_solution.pdf | `e05777f94afd74af4ec4a7b646b96b10d803d15570c762cdff059f08f520a60b` |
+| `UAH-10fST3-` | id., Fall 2010, Sample Test 3 Solution | https://ece.uah.edu/~gaede/ee202/Fall_2010/10f_ee202_sample_test3_solution.pdf | `efb9833ca5cc6ca755b0043c078a3c0b8b0c0706bf2a51333117f6a213a2a1eb` |
+| `UAH-13fF-` | id., Fall 2013, Final Exam Solution | https://ece.uah.edu/~gaede/ee202/Fall_2013/13f_ee202_final_solution.pdf | `6fa5753535066cbe0393c6bb73b23fa2e49301b4696e573444234feab44d5cc2` |
+| `UAH-13fT3-` | id., Fall 2013, Test 3 Solution | https://ece.uah.edu/~gaede/ee202/Fall_2013/13f_ee202_test3_solution.pdf | `d620e155a3e51a520ab31595cfe6ef4d51717a964eac8225e18ce395554fca8a` |
+| `UAH-14sF-` | id., Spring 2014, Final Exam Solution | https://ece.uah.edu/~gaede/ee202/Spring_2014/14s_ee202_final_solution.pdf | `03403f8e481d1a724e2cc186e762b7a5f03fb9c7e1dd85667d16a2fd11b4aee3` |
+| `UAH-14sT2-` | id., Spring 2014, Test 2 Solution | https://ece.uah.edu/~gaede/ee202/Spring_2014/14s_ee202_test2_solution.pdf | `846b451b4f6e3f0b62a2b55467694a031891411c620cec778e3d200566be13fc` |
+| `UAH-16fT2-` | id., Fall 2016, Test 2 Solution | https://ece.uah.edu/~gaede/ee202/Fall_2016/16f_ee202_test2_solution.pdf | `a511d84d7d242f286b74e26af7837838a4672d0fd98e535e2d99e60c87c33ad6` |
+| `UAH-17sT2-` | id., Spring 2017, Test 2 Solution | https://ece.uah.edu/~gaede/ee202/Spring_2017/17s_ee202_test2_solution.pdf | `5d0628c06d287be84c655890bbdbdba07d8ccd04de392997783b034b4760cd27` |
+
+**Conjunto de desarrollo** (vistos mientras se escribía `seq.contadores`):
+
+| Caso | Pregunta | Entrada del motor | Respuesta oficial | Estado |
+|---|---|---|---|---|
+| `WUN-1-ecuaciones` | contador BCD con T | `disenar_contador` | Ta = AD + BCD, Tb = CD, Tc = A'D, Td = 1 | coincide |
+| `WUN-1-no-usados` | a dónde van 1010–1111 | `disenar_contador` | 1010→1011, 1011→0110, 1100→1101, 1101→0100, 1110→1111, 1111→0010 | coincide |
+| `WUN-2-ecuaciones` | 000, 001, 010, 100, 101, 110 con JK | `disenar_contador` | Ja = Ka = B, Jb = C, Kb = 1, Jc = B', Kc = 1 | coincide |
+| `WUN-2-no-usados` | a dónde van 011 y 111 | `disenar_contador` | 011→100, 111→000 | coincide |
+| `UAH-10fT3-9-ecuaciones` | 001, 011, 010, 110, 100, 000 con T | `disenar_contador` | TA = AB' + A'BC', TB = AB + B'C, TC = BC + A'B'C' | coincide |
+| `UAH-10fSF-11-ecuaciones` | 0000, 0001, 0011, 0111, 1111, 1110, 1100, 1000 con D | `disenar_contador` | DA = AB + BC, DB = C, DC = BD + A'C, DD = A'B' + A'C | discrepa |
+| `UAH-10fSF-11-autoarranque` | «Is the counter self-correcting…?» | `disenar_contador` | sí («correcting») | discrepa |
+| `UAH-10fSF-11-circuito` | el circuito de la solución recorre la secuencia | `analizar_contador` | (se da por hecho) | discrepa |
+| `UAH-10fT3-9-desde-111` | «What will happen if … started in state 111?» | — | la solución no lo contesta | excluido |
+
+**Reservado 3** (transcrito después de escribir el motor y pasado **una vez** sin tocarlo;
+la primera pasada es el estado actual). De `UAH-10fST3-9` se vio la última línea de la
+solución («For 000 … 011 … self-corrected») en un listado de búsqueda antes de
+transcribirlo.
+
+| Caso | Pregunta | Entrada del motor | Respuesta oficial | Estado |
+|---|---|---|---|---|
+| `UAH-10fF-11-ecuaciones` | 12 códigos con D | `disenar_contador` | DA = AC + CD, DB = C'D' + BD + A'CD, DC = B + A'C + CD', DD = AB' + B'C + A'CD | discrepa |
+| `UAH-10fF-11-no-usados` | a dónde van 0101, 1000, 1100, 1101 | `disenar_contador` | 1110; 0101, 1110; 0110; 1110 | coincide |
+| `UAH-10fF-11-autoarranque` | «self-correcting?» | `disenar_contador` | sí | coincide |
+| `UAH-10fF-11-circuito` | lo mismo con el circuito impreso | `analizar_contador` | recorre la secuencia y los caminos de arriba | discrepa |
+| `UAH-10fST3-9-ecuaciones` | 001, 011, 010, 110, 101, 100 con D | `disenar_contador` | DA = BC' + AC, DB = A', DC = AC' + A'B' | coincide |
+| `UAH-10fST3-9-desde-000` | «started in state 000?» | `disenar_contador` | va a 011 y se corrige | coincide |
+| `UAH-13fF-12-ecuaciones` | 000, 010, 011, 111, 110, 100 con D | `disenar_contador` | DA = AB + BC (impreso «AB + Bx»; el lazo del mapa es B·C), DB = A' + C, DC = A'B | discrepa |
+| `UAH-13fF-12-autoarranque` | «self-correcting?» | — | la solución no lo contesta | excluido |
+| `UAH-13fT3-7-ecuaciones` | 000, 010, 100, 110 con JK | `disenar_contador` | JA = KA = B, JB = KB = 1, JC = KC = 0 | coincide |
+| `UAH-13fT3-7-desde-101` | «started in state 101?» | `disenar_contador` | 111 | coincide |
+| `UAH-14sF-13-ecuaciones` | 000…101 con D | `disenar_contador` | DA = AC' + BC, DB = A'B'C + BC', DC = C' | coincide |
+| `UAH-14sF-13-no-usados` | 110 y 111 | `disenar_contador` | 110→111→100, 111→100; se corrige | coincide |
+| `UAH-14sT2-7-ecuaciones` | 000, 101, 010, 111, 100, 001, 110, 011 con JK | `disenar_contador` | JA = KA = B' + C', JB = KB = C, JC = KC = 1 | coincide |
+| `UAH-16fT2-7-ecuaciones` | 000, 001, 011, 010, 110, 111, 101, 100 con JK | `disenar_contador` | JA = BC', KA = B'C', JB = A'C, KB = AC, JC = A'B' + AB, KC = AB' + A'B | coincide |
+| `UAH-17sT2-7-ecuaciones` | 000, 111, 001, 110, 010, 101, 011, 100 con JK | `disenar_contador` | JA = KA = 1, JB = KB = A' + C, JC = KC = A' | coincide |
+
+Motivo de cada discrepancia (todas `xfail(strict=True)`):
+
+- `UAH-10fSF-11-*`: la DC impresa (BD + A'C) da 0 en 0001, que tiene que ir a 0011, de modo
+  que el circuito de la solución no recorre la secuencia. Además, DA y DD no son mínimas.
+  El motor da DA = B, DB = C, DC = D, DD = A' (un contador Johnson), que realiza la
+  secuencia y tiene menos literales. Con esas ecuaciones los 8 códigos no usados forman un
+  ciclo propio, así que no arranca solo; el «correcting» oficial se refiere a su circuito.
+- `UAH-10fF-11-ecuaciones` y `-circuito`: la DA impresa (AC + CD) da 1 en 0011, que va a
+  0111. La tabla de no usados de la misma solución pone DA = 1 en 0101, lo que cuadra con
+  AC + BD, la ecuación del motor (errata C/B). Por eso los caminos de los no usados
+  coinciden con el diseño del motor y no con el circuito impreso.
+- `UAH-13fF-12-ecuaciones`: la DA oficial, AB + BC (4 literales), no aprovecha las
+  indiferencias 001 y 101. El motor da AB + C (3 literales), que también es correcta.
+
+| Conjunto | En el alcance | Coinciden | Discrepan | Sin soporte | Excluidos |
+|---|---|---|---|---|---|
+| desarrollo (contadores) | 8 | 5 | 3 | 0 | 1 |
+| reservado 3 (primera pasada = actual) | 14 | 11 | 3 | 0 | 1 |
+| **total parte D** | **22** | **16** | **6** | **0** | **2** |
+
+Total DL-14 (cortes 1 y 2): 73 ejemplos oficiales en el alcance, 63 coinciden, 10 discrepan
+y 3 excluidos.
+
 ## 3. Matriz: alcance → implementación → pruebas → estado
 
 | §22.3-A | Implementación | Pruebas oficiales | Evidencia independiente (`tests/test_dl14_fundamental.py`) | Estado |
@@ -175,6 +270,12 @@ dicen lo mismo.
 | Realización con latches SR | `excitacion_sr`, `desde_latches` | WAT-229, WAT-230, KTH-F12 | S·R = 0 en el contador de paridad | hecho |
 | Mensajes | `fund.e.*` registrados; inglés en `ui/textos_digital_en.py`; módulo en `TX.MODULOS_CON_PLANTILLAS` | — | pruebas DL-13 de mensajes, idioma y vocabulario | hecho |
 | Interfaz | — | — | — | **no hecho** (solo dominio) |
+| Contador con secuencia arbitraria (parte D) | `contadores.fsm_secuencia`, `disenar_contador` (D, T, JK, SR con `seq.sintesis`; la asignación es «estado = su código») | WUN-1/2, UAH (10 ejercicios) | 144 diseños al azar (12 semillas × 4 biestables × 3 modos): una simulación propia de las ecuaciones (características escritas en la prueba) recorre la secuencia | hecho (corte 2) |
+| Códigos no usados y autoarranque | `AnalisisContador` (`siguiente`, `no_usados` con camino y `entra_en`, `ciclos_ilegales`, `autoarranque`; SR prohibido = `None` y no arranca) | WUN-1/2-no-usados, UAH-10fF-11, UAH-10fST3-9, UAH-13fT3-7, UAH-14sF-13 | siguientes, destinos y ciclos frente a un recorrido por fuerza bruta; Johnson de 3 bits (ciclo 010/101) y anillo de 4, hechos a mano | hecho |
+| Forzar el autoarranque | `disenar_contador(no_usados="inicial" \| "autoarranque")`; el segundo fija, de forma voraz, el siguiente de un no usado cada vez, hasta que todos entran | — (las soluciones oficiales no lo piden) | en los 48 diseños «autoarranque» arranca solo y recorre la secuencia; si ya arrancaba, las ecuaciones no cambian (40 secuencias) | hecho; no se garantiza el mínimo global (§4) |
+| Análisis de un contador dado | `analizar_contador`, `funciones_excitacion` | UAH-10fSF-11-circuito, UAH-10fF-11-circuito (los dos discrepan por erratas de la fuente) | SR con S = R = 1 en un no usado; un contador que no recorre la secuencia se detecta | hecho |
+| División de frecuencia, contadores asíncronos (de rizado), registros, carga/borrado | — | — | — | **no hecho** en este corte |
+
 
 ## 4. Lo que no está demostrado
 
@@ -211,5 +312,15 @@ dicen lo mismo.
   no se ha intentado sortear el bloqueo. No hay exámenes con soluciones de
   más cursos ni ejercicios de Roth, Mano o B&V con su manual de soluciones (no se han usado
   copias no autorizadas).
+- **Contadores (corte 2).** Modelo síncrono ideal: un flanco por paso, biestables con su
+  característica, sin entradas asíncronas, sin retardos ni temporización. Con no usados
+  indiferentes, el siguiente de un no usado depende de la cubierta mínima que elige
+  Quine-McCluskey cuando hay varias; una solución oficial con otra cubierta puede dar otros
+  caminos sin que ninguna esté mal (pasa con `UAH-13fF-12`). El modo «autoarranque» es
+  voraz y tiene un tope de 5 bits: arranca solo (comprobado), pero puede no ser el diseño
+  autoarrancable con menos literales. Solo hay secuencias sin entradas (no hay contadores
+  arriba/abajo ni con habilitación con secuencia arbitraria). La validación oficial son 22
+  casos de dos fuentes (Wunderlich y UAH, un mismo profesor en varios años); no se han
+  encontrado soluciones oficiales del modo autoarranque ni de divisores de frecuencia.
 - **Plataformas y CI.** Solo se ha probado en Linux. La CI está en `digital.yml`, pero no se
   ha ejecutado (facturación de GitHub).
