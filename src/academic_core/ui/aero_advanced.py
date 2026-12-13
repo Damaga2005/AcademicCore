@@ -2726,6 +2726,20 @@ def _solar_zenith_angle_deg(u, sun_dir):
     d = sum(u[i] * sun_dir[i] for i in range(3)) / ns
     return math.degrees(math.acos(max(-1.0, min(1.0, d))))
 
+
+
+def _position_vector_km(u, radius_m):
+    """Vector posición (km) de una muestra: r·u/1000."""
+    return tuple(u[i] * radius_m / 1000.0 for i in range(3))
+
+
+def _range_vector_km(station_unit, u, radius_m,
+                     earth_radius_m=6371000.0):
+    """Vector alcance (km) estación→muestra:
+    r·u − R·s (todo en km)."""
+    return tuple((u[i] * radius_m - station_unit[i] * earth_radius_m)
+                 / 1000.0 for i in range(3))
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -3319,6 +3333,10 @@ class _GlobeWidget(QWidget):
                 _szen = _solar_zenith_angle_deg(self.track_points[0], self._sun_dir)
                 if _szen is not None:
                     _summary = _summary + (f"Cenit solar: {_szen:.1f}°",)
+            if self.track_points and self._track_radii:
+                _posv = _position_vector_km(self.track_points[0], self._track_radii[0])
+                _rngv = _range_vector_km(self._station_unit, self.track_points[0], self._track_radii[0])
+                _summary = _summary + (f"Posición cabeza: {_posv[0]:.0f}/{_posv[1]:.0f}/{_posv[2]:.0f} km", f"Alcance vec.: {_rngv[0]:+.0f}/{_rngv[1]:+.0f}/{_rngv[2]:+.0f} km")
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
