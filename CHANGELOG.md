@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: B&B exacto hasta 980 tareas (220ª capa)
+
+- El óptimo exacto con deadlines sube de 960 a 980 tareas con las cotas/memoización vigentes (estructurado de 980 en 480691 nodos, dentro del presupuesto por defecto; duro aleatorio falla cerrado). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: ángulos normal/plano-Sol en el globo (219ª capa)
 
 - Ángulos Sol-normal y Sol-plano orbital en el resumen del Workbench (helpers puros verificados sobre cerrados exactos y identidad |ángulo-plano|=|β| en el preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).

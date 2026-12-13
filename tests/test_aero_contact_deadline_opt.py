@@ -123,7 +123,7 @@ def test_fuerza_bruta_aleatoria():
 
 def test_dominio_bnb():
     windows = (("W1", "STA", "SAT", D(0), D(10), D(1)),)
-    tasks = tuple((f"T{i}", "SAT", D(5), D(0), D(10)) for i in range(961))
+    tasks = tuple((f"T{i}", "SAT", D(5), D(0), D(10)) for i in range(981))
     with pytest.raises(ControlError) as exc:
         contact_schedule_deadlines_optimal(windows=windows, tasks=tasks)
     assert exc.value.status == ControlStatus.UNSUPPORTED
