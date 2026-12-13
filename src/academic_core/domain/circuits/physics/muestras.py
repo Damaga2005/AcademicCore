@@ -1550,6 +1550,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
 
     "sistema_tres_niveles_cuantico": {"h11_J": -2e-19, "h22_J": 0.0, "h33_J": 1e-19, "h12_J": 5e-20, "h13_J": 2e-20, "h23_J": -3e-20, "amplitud1_inicial": 0.6, "amplitud2_inicial": 0.48, "amplitud3_inicial": 0.64, "tiempo_s": 1e-14},
 
+    "sistema_n_niveles_cuantico": {"hamiltoniano_J": [[-2e-19, 5e-20, 2e-20, 0.0], [5e-20, 0.0, -3e-20, 1e-20], [2e-20, -3e-20, 1e-19, 4e-20], [0.0, 1e-20, 4e-20, 5e-20]], "amplitudes_iniciales": [0.5, 0.5, 0.5, 0.5], "tiempo_s": 1e-14},
+
 }
 
 

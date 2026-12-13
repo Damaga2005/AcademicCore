@@ -4538,3 +4538,174 @@ def sistema_tres_niveles_cuantico(entrada: dict[str, Any], traza: Trace) -> dict
         ),
     }
 
+def sistema_n_niveles_cuantico(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Sistema cuantico de N niveles: Jacobi generalizado y evolucion espectral (PHY-QNT-001).
+
+    Hamiltoniano real simetrico NxN suministrado como lista de listas
+    `hamiltoniano_J` (N>=2, validada simetria) y estado inicial real
+    normalizado `amplitudes_iniciales` (longitud N) a un `tiempo_s` >= 0.
+    Autovalores/autovectores por rotaciones de Jacobi ciclicas
+    generalizadas (barridos sobre todos los pares hasta norma fuera de
+    la diagonal despreciable frente a la escala; error declarado si no
+    converge), ordenados ascendentemente; evolucion exacta espectral
+    c(t) = V exp(-iEt/hbar) V^T c(0), valida tambien con degeneracion.
+    Generaliza sistema_dos_estados_cuantico y sistema_tres_niveles_cuantico.
+    Segundo camino: traza y determinante (via LU) de los autovalores
+    frente al Hamiltoniano, norma conservada y energia esperada
+    conservada entre 0 y t; en los tests, reducciones N=2/N=3 contra
+    las ops dedicadas y serie de Taylor 4x4 independiente.
+    """
+    crudo_h = req(entrada, "hamiltoniano_J")
+    if not isinstance(crudo_h, (list, tuple)) or len(crudo_h) < 2:
+        raise error("BAD_INPUT", "hamiltoniano_J debe ser una lista de listas NxN con N >= 2")
+    n_niv = len(crudo_h)
+    try:
+        H = [[float(v) for v in fila] for fila in crudo_h]
+    except (TypeError, ValueError):
+        raise error("BAD_INPUT", "hamiltoniano_J debe ser numerico") from None
+    if any(not isinstance(fila, (list, tuple)) or len(fila) != n_niv for fila in crudo_h):
+        raise error("BAD_INPUT", "hamiltoniano_J debe ser cuadrado (NxN)")
+    if any(not math.isfinite(H[i][j]) for i in range(n_niv) for j in range(n_niv)):
+        raise error("BAD_INPUT", "hamiltoniano_J debe ser finito")
+    escala = max(abs(H[i][j]) for i in range(n_niv) for j in range(n_niv))
+    for i in range(n_niv):
+        for j in range(i + 1, n_niv):
+            if abs(H[i][j] - H[j][i]) > 1e-12 * max(escala, abs(H[i][j]), abs(H[j][i]), 1e-300):
+                raise error("BAD_INPUT", "hamiltoniano_J debe ser simetrico")
+    crudo_a = req(entrada, "amplitudes_iniciales")
+    if not isinstance(crudo_a, (list, tuple)) or len(crudo_a) != n_niv:
+        raise error("BAD_INPUT", "amplitudes_iniciales debe tener longitud N")
+    try:
+        amps = [float(v) for v in crudo_a]
+    except (TypeError, ValueError):
+        raise error("BAD_INPUT", "amplitudes_iniciales debe ser numerica") from None
+    if any(not math.isfinite(a) for a in amps):
+        raise error("BAD_INPUT", "amplitudes_iniciales debe ser finita")
+    tiempo = num(entrada, "tiempo_s")
+    if tiempo < 0:
+        raise error("BAD_INPUT", "tiempo_s debe ser >= 0")
+    norma2 = sum(a * a for a in amps)
+    if not math.isclose(norma2, 1.0, rel_tol=0.0, abs_tol=1e-9):
+        raise error("BAD_INPUT",
+                    f"el estado inicial debe estar normalizado (suma |ai|^2=1), llego suma={norma2:.6g}")
+    hbar = _cte("hbar")
+
+    def _matmul(A, B):
+        return [[sum(A[i][k] * B[k][j] for k in range(n_niv)) for j in range(n_niv)] for i in range(n_niv)]
+
+    def _traspuesta(A):
+        return [[A[j][i] for j in range(n_niv)] for i in range(n_niv)]
+
+    A = [fila[:] for fila in H]
+    V = [[1.0 if i == j else 0.0 for j in range(n_niv)] for i in range(n_niv)]
+    if escala > 0:
+        convergido = False
+        for _barrido in range(100):
+            fuera = math.sqrt(sum(A[i][j] ** 2 for i in range(n_niv) for j in range(i + 1, n_niv)))
+            if fuera <= 1e-15 * escala:
+                convergido = True
+                break
+            for pp in range(n_niv):
+                for qq in range(pp + 1, n_niv):
+                    apq = A[pp][qq]
+                    if apq == 0.0:
+                        continue
+                    app, aqq = A[pp][pp], A[qq][qq]
+                    tau = (aqq - app) / (2.0 * apq)
+                    if tau >= 0:
+                        tt = 1.0 / (tau + math.sqrt(1.0 + tau * tau))
+                    else:
+                        tt = -1.0 / (-tau + math.sqrt(1.0 + tau * tau))
+                    cos_r = 1.0 / math.sqrt(1.0 + tt * tt)
+                    sin_r = tt * cos_r
+                    J = [[1.0 if i == j else 0.0 for j in range(n_niv)] for i in range(n_niv)]
+                    J[pp][pp] = cos_r
+                    J[qq][qq] = cos_r
+                    J[pp][qq] = sin_r
+                    J[qq][pp] = -sin_r
+                    A = _matmul(_traspuesta(J), _matmul(A, J))
+                    V = _matmul(V, J)
+        fuera_fin = math.sqrt(sum(A[i][j] ** 2 for i in range(n_niv) for j in range(i + 1, n_niv)))
+        if not convergido and fuera_fin > 1e-12 * escala:
+            raise error("BAD_INPUT", "las rotaciones de Jacobi no convergieron para este Hamiltoniano")
+    autovalores = [A[i][i] for i in range(n_niv)]
+    orden = sorted(range(n_niv), key=lambda k: autovalores[k])
+    evals = [autovalores[k] for k in orden]
+    vecs = [[V[i][k] for k in orden] for i in range(n_niv)]
+    d = [sum(vecs[i][n] * amps[i] for i in range(n_niv)) for n in range(n_niv)]
+    coeffs = []
+    for n in range(n_niv):
+        fase = evals[n] * tiempo / hbar
+        coeffs.append(d[n] * complex(math.cos(fase), -math.sin(fase)))
+    c_t = [sum(vecs[i][n] * coeffs[n] for n in range(n_niv)) for i in range(n_niv)]
+
+    def _energia_esperada(vals) -> float:
+        total = 0.0
+        for i in range(n_niv):
+            for j in range(n_niv):
+                total += H[i][j] * (vals[i].conjugate() * vals[j]).real
+        return total
+
+    energia0 = _energia_esperada([complex(a, 0.0) for a in amps])
+    energia_t = _energia_esperada(c_t)
+    probs = [z.real * z.real + z.imag * z.imag for z in c_t]
+
+    def _determinante(mat) -> float:
+        Mx = [fila[:] for fila in mat]
+        det = 1.0
+        for col in range(n_niv):
+            piv = max(range(col, n_niv), key=lambda r: abs(Mx[r][col]))
+            if Mx[piv][col] == 0.0:
+                return 0.0
+            if piv != col:
+                Mx[col], Mx[piv] = Mx[piv], Mx[col]
+                det = -det
+            det *= Mx[col][col]
+            for r in range(col + 1, n_niv):
+                factor = Mx[r][col] / Mx[col][col]
+                for cc in range(col, n_niv):
+                    Mx[r][cc] -= factor * Mx[col][cc]
+        return det
+
+    det_h = _determinante(H)
+    prod_e = 1.0
+    for e in evals:
+        prod_e *= e
+    traza_h = sum(H[i][i] for i in range(n_niv))
+    verificado = (abs(sum(evals) - traza_h) <= 1e-12 * max(escala, abs(traza_h), 1e-300)
+                  and abs(prod_e - det_h) <= 1e-9 * max(escala ** n_niv, abs(det_h), 1e-300)
+                  and abs(sum(probs) - 1.0) <= 1e-12
+                  and abs(energia_t - energia0) <= 1e-9 * max(escala, abs(energia0), 1e-300))
+    traza.add(
+        kind="metodo", rule="cuantica.sistema_n_niveles",
+        label="Sistema de N niveles: Jacobi generalizado y evolucion espectral",
+        before=f"N={n_niv}, t={tiempo:g} s",
+        after=f"E1={evals[0]:.6g} J, EN={evals[-1]:.6g} J, P1(t)={probs[0]:.6g}",
+        why="Diagonalizacion de Jacobi generalizada y exponencial espectral exacta; segundo camino: traza/determinante (LU), norma y energia esperada conservadas.",
+    )
+    valores: dict[str, float] = {}
+    unidades: dict[str, str] = {}
+    for i in range(n_niv):
+        valores[f"energia_nivel{i + 1}_J"] = evals[i]
+        unidades[f"energia_nivel{i + 1}_J"] = "J"
+        valores[f"amplitud{i + 1}_real_tiempo"] = c_t[i].real
+        unidades[f"amplitud{i + 1}_real_tiempo"] = "1"
+        valores[f"amplitud{i + 1}_imaginaria_tiempo"] = c_t[i].imag
+        unidades[f"amplitud{i + 1}_imaginaria_tiempo"] = "1"
+        valores[f"probabilidad{i + 1}_tiempo"] = probs[i]
+        unidades[f"probabilidad{i + 1}_tiempo"] = "1"
+    valores["energia_esperada_tiempo_J"] = energia_t
+    unidades["energia_esperada_tiempo_J"] = "J"
+    valores["numero_niveles"] = float(n_niv)
+    unidades["numero_niveles"] = "1"
+    return {
+        "valores": valores,
+        "unidades": unidades,
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "traza_det_energia_n_niveles", f"<H>(0)={energia0:.6g} J, <H>(t)={energia_t:.6g} J"),
+        "hipotesis": (
+            ("hamiltoniano_real_simetrico_suministrado", "cumplida"),
+            ("estado_inicial_real_normalizado", "cumplida"),
+            ("sistema_cerrado_sin_decoherencia", "asumida"),
+        ),
+    }
+

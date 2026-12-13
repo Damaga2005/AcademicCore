@@ -1279,3 +1279,74 @@ def test_sistema_tres_niveles_cuantico():
         _calc("sistema_tres_niveles_cuantico", {**base, "amplitud1_inicial": 0.5})
     with pytest.raises(Exception):
         _calc("sistema_tres_niveles_cuantico", {**base, "tiempo_s": -1e-15})
+
+def test_sistema_n_niveles_cuantico():
+    hbar = 1.054571817e-34
+    # Reduccion N=2 contra la op. dedicada de dos estados
+    base2 = {"h11_J": -2e-19, "h22_J": 1e-19, "h12_J": 5e-20,
+             "amplitud1_inicial": 0.6, "amplitud2_inicial": 0.8, "tiempo_s": 1e-15}
+    r2 = _calc("sistema_n_niveles_cuantico",
+               {"hamiltoniano_J": [[-2e-19, 5e-20], [5e-20, 1e-19]],
+                "amplitudes_iniciales": [0.6, 0.8], "tiempo_s": 1e-15})
+    r2_ref = _calc("sistema_dos_estados_cuantico", base2)
+    assert r2.ok and r2_ref.ok
+    assert r2.valores["energia_nivel1_J"] == pytest.approx(
+        r2_ref.valores["energia_nivel_menos_J"], rel=1e-12, abs=1e-31)
+    assert r2.valores["energia_nivel2_J"] == pytest.approx(
+        r2_ref.valores["energia_nivel_mas_J"], rel=1e-12, abs=1e-31)
+    assert r2.valores["probabilidad1_tiempo"] == pytest.approx(
+        r2_ref.valores["probabilidad1_tiempo"], rel=1e-9, abs=1e-12)
+    # Reduccion N=3 contra la op. dedicada de tres niveles
+    base3 = {"h11_J": -2e-19, "h22_J": 0.0, "h33_J": 1e-19,
+             "h12_J": 5e-20, "h13_J": 2e-20, "h23_J": -3e-20,
+             "amplitud1_inicial": 0.6, "amplitud2_inicial": 0.48,
+             "amplitud3_inicial": 0.64, "tiempo_s": 2e-15}
+    r3 = _calc("sistema_n_niveles_cuantico",
+               {"hamiltoniano_J": [[-2e-19, 5e-20, 2e-20], [5e-20, 0.0, -3e-20], [2e-20, -3e-20, 1e-19]],
+                "amplitudes_iniciales": [0.6, 0.48, 0.64], "tiempo_s": 2e-15})
+    r3_ref = _calc("sistema_tres_niveles_cuantico", base3)
+    assert r3.ok and r3_ref.ok
+    for i in (1, 2, 3):
+        assert r3.valores[f"energia_nivel{i}_J"] == pytest.approx(
+            r3_ref.valores[f"energia_nivel{i}_J"], rel=1e-12, abs=1e-31)
+        assert r3.valores[f"probabilidad{i}_tiempo"] == pytest.approx(
+            r3_ref.valores[f"probabilidad{i}_tiempo"], rel=1e-9, abs=1e-12)
+    # N=4: amplitudes contra la serie de Taylor de exp(-iHt/hbar) en el test
+    H4 = [[-2e-19, 5e-20, 2e-20, 0.0], [5e-20, 0.0, -3e-20, 1e-20],
+          [2e-20, -3e-20, 1e-19, 4e-20], [0.0, 1e-20, 4e-20, 5e-20]]
+    amps0 = [0.5, 0.5, 0.5, 0.5]
+    t4 = 2e-15
+    r4 = _calc("sistema_n_niveles_cuantico",
+               {"hamiltoniano_J": H4, "amplitudes_iniciales": amps0, "tiempo_s": t4})
+    assert r4.ok
+    M = [[-1j * H4[i][j] * t4 / hbar for j in range(4)] for i in range(4)]
+    E = [[1.0 + 0j if i == j else 0j for j in range(4)] for i in range(4)]
+    term = [[1.0 + 0j if i == j else 0j for j in range(4)] for i in range(4)]
+    for k in range(1, 80):
+        term = [[sum(term[i][mm] * M[mm][j] for mm in range(4)) / k
+                 for j in range(4)] for i in range(4)]
+        for i in range(4):
+            for j in range(4):
+                E[i][j] += term[i][j]
+    for i in range(4):
+        c_esp = sum(E[i][j] * amps0[j] for j in range(4))
+        assert r4.valores[f"amplitud{i + 1}_real_tiempo"] == pytest.approx(
+            c_esp.real, rel=1e-9, abs=1e-12)
+        assert r4.valores[f"amplitud{i + 1}_imaginaria_tiempo"] == pytest.approx(
+            c_esp.imag, rel=1e-9, abs=1e-12)
+    evals4 = [r4.valores[f"energia_nivel{i}_J"] for i in (1, 2, 3, 4)]
+    assert evals4 == sorted(evals4)
+    assert sum(evals4) == pytest.approx(-2e-19 + 0.0 + 1e-19 + 5e-20, rel=1e-12, abs=1e-31)
+    assert sum(r4.valores[f"probabilidad{i}_tiempo"] for i in (1, 2, 3, 4)) == pytest.approx(1.0, abs=1e-12)
+    with pytest.raises(Exception):
+        _calc("sistema_n_niveles_cuantico",
+              {"hamiltoniano_J": [[0.0, 1e-19], [0.0, 0.0]],
+               "amplitudes_iniciales": [0.6, 0.8], "tiempo_s": 1e-15})
+    with pytest.raises(Exception):
+        _calc("sistema_n_niveles_cuantico",
+              {"hamiltoniano_J": [[0.0, 0.0]], "amplitudes_iniciales": [1.0],
+               "tiempo_s": 1e-15})
+    with pytest.raises(Exception):
+        _calc("sistema_n_niveles_cuantico",
+              {"hamiltoniano_J": H4, "amplitudes_iniciales": [0.5, 0.5, 0.5],
+               "tiempo_s": 1e-15})

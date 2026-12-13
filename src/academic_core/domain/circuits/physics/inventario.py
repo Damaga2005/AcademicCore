@@ -180,6 +180,7 @@ _EXCEPCIONES: dict[str, str] = {
     "decaimiento_cascada_tres_cuerpos": "PHY-PAR-002",
     "sistema_dos_estados_cuantico": "PHY-QNT-001",
     "sistema_tres_niveles_cuantico": "PHY-QNT-001",
+    "sistema_n_niveles_cuantico": "PHY-QNT-001",
     "colision_relativista_multicuerpo": "PHY-PAR-002",
     "histeresis_play_preisach_elemental": "PHY-MAT-004",
     "niveles_moleculares_acoplados": "PHY-ATM-002",

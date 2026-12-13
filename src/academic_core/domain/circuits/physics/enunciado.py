@@ -154,6 +154,8 @@ ALIAS: dict[str, tuple[str, ...]] = {
     "rabi": ("sistema_dos_estados_cuantico",),
     "tres niveles": ("sistema_tres_niveles_cuantico",),
     "sistema de tres estados": ("sistema_tres_niveles_cuantico",),
+    "n niveles": ("sistema_n_niveles_cuantico",),
+    "sistema de n niveles": ("sistema_n_niveles_cuantico",),
     "creacion de particulas": ("colision_relativista_creacion",),
     "colision inelastica relativista": ("colision_relativista_creacion",),
     "multicuerpo": ("colision_relativista_multicuerpo",),
