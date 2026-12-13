@@ -2086,14 +2086,14 @@ class ContactDeadlineOptimalResult:
 
 
 def contact_schedule_deadlines_optimal(*, windows: tuple, tasks: tuple,
-                                       node_budget: int = 450000
+                                       node_budget: int = 500000
                                        ) -> ContactDeadlineOptimalResult:
     """Planificación exacta con deadlines por tarea (AE-GND-001,
     capa 83): cada tarea (id, satélite, bits, listo, deadline) solo
     puede transferirse en segmentos que acaban ≤ deadline (None = sin
     deadline); el relleno por tarea en una ordenación dada es el mismo
     de `contact_schedule` con ese tope. Búsqueda branch-and-bound sobre
-    el orden de atención (≤ 940 tareas; `node_budget` acota los nodos:
+    el orden de atención (≤ 960 tareas; `node_budget` acota los nodos:
     si se excede, UNSUPPORTED —nunca se devuelve un subóptimo como
     óptimo—) con objetivo lexicográfico (completadas antes de deadline,
     bits totales) y desempate por tupla de ids."""
@@ -2129,9 +2129,9 @@ def contact_schedule_deadlines_optimal(*, windows: tuple, tasks: tuple,
         if dl is not None and dl < rdy:
             raise _fail(ControlStatus.INVALID, "deadline < instante listo")
         parsed_t.append((tid, sat, vol, rdy, dl))
-    if len(parsed_t) > 940:
+    if len(parsed_t) > 960:
         raise _fail(ControlStatus.UNSUPPORTED,
-                    "óptimo exacto acotado a <= 940 tareas")
+                    "óptimo exacto acotado a <= 960 tareas")
     if isinstance(node_budget, bool) or not isinstance(node_budget, int) \
             or node_budget < 1:
         raise _fail(ControlStatus.INVALID, "node_budget: entero >= 1")

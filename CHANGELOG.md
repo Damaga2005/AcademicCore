@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: B&B exacto hasta 960 tareas (218ª capa)
+
+- El óptimo exacto con deadlines sube de 940 a 960 tareas y el presupuesto por defecto a 500000 nodos (estructurado de 960 en 461281 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: estación desde la cabeza (217ª capa)
 
 - Acimut y elevación de la estación vistos desde la cabeza en el resumen del Workbench (helpers puros verificados sobre cerrados exactos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).

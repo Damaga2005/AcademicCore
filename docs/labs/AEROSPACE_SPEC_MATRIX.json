@@ -4,28 +4,28 @@
       "bytes": 165584,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "600b4a5c61ef5c11d58c240d056dd903b03c2caef6972001b02193abaa1a046b",
+      "sha256": "da44c08ee9bb9c6fb06dc7683dc8f40db47ea93194fdf818560a45320aa0d076",
       "source_id": "spec-maestra"
     },
     {
       "bytes": 20080,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "1d3cbeec671626777ab46a47e9d42ca51e4eea3615cdc2fc7a4766acd8454b22",
+      "sha256": "7f24ff1c19eb0ec6f301befe36d8f18e0076e3104af7c1b16ec845966261838c",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 186271,
+      "bytes": 187134,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "f57845cb2a0fb31ae81245e7eb0b7f2b49da7e9020aac0fea416f23d0f6c6d12",
+      "sha256": "a73932c9bd8fb712e4446ad642efa1a61d59bbcddfcdb5ac1907e84f2770fd05",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114859,
+      "bytes": 114860,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "a2e156fab195b66df0c3cea8b480a4b4dd12d6192b23006f6a1c8993a972471e",
+      "sha256": "5cd2f2a1367abd14915b90e16814879cfd071c7d1d8fce6513be49e4b85a0972",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -432,7 +432,7 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Visibilidad/huella/contactos geométricos (`ground.py`); planificador greedy `contact_schedule` sin solapes de estación/satélite (capa 57) y `contact_schedule_optimal` exacto por permutaciones ≤8 tareas (capa 82); `contact_schedule_deadlines_optimal` B&B con deadlines, cotas de capacidad y memoización por dominancia ≤940 tareas (capas 83/99/112); >940 tareas: no",
+      "evidence": "Visibilidad/huella/contactos geométricos (`ground.py`); planificador greedy `contact_schedule` sin solapes de estación/satélite (capa 57) y `contact_schedule_optimal` exacto por permutaciones ≤8 tareas (capa 82); `contact_schedule_deadlines_optimal` B&B con deadlines, cotas de capacidad y memoización por dominancia ≤960 tareas (capas 83/99/112); >960 tareas: no",
       "evidence_paths": [],
       "evidence_refs": [
         "ground.py",
