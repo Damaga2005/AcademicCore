@@ -2873,6 +2873,45 @@ def _sun_to_orbit_plane_angle_deg(track_units, sun_dir):
     d = abs(sum(normal[i] * sun_dir[i] for i in range(3))) / ns
     return math.degrees(math.asin(max(0.0, min(1.0, d))))
 
+
+
+def _station_direction_from_head_azimuth_rate_deg_s(station_unit,
+                                                    track_units, radii_m,
+                                                    sample_step_s):
+    """Tasa del acimut de la estación desde la cabeza (°/s) por
+    diferencia finita entre las dos primeras muestras (wrap a
+    [−180, 180)); None sin dos muestras/radios, sin paso válido
+    o con acimut indefinido en alguna de las dos."""
+    if (sample_step_s is None or sample_step_s <= 0
+            or len(track_units) < 2 or len(radii_m) < 2):
+        return None
+    a0 = _station_direction_from_head_azimuth_deg(
+        station_unit, track_units[0], radii_m[0])
+    a1 = _station_direction_from_head_azimuth_deg(
+        station_unit, track_units[1], radii_m[1])
+    if a0 is None or a1 is None:
+        return None
+    return ((a1 - a0 + 540.0) % 360.0 - 180.0) / sample_step_s
+
+
+def _station_direction_from_head_elevation_rate_deg_s(station_unit,
+                                                      track_units,
+                                                      radii_m,
+                                                      sample_step_s):
+    """Tasa de la elevación de la estación desde la cabeza (°/s)
+    por diferencia finita entre las dos primeras muestras; None
+    sin dos muestras/radios alineados o sin paso válido."""
+    if (sample_step_s is None or sample_step_s <= 0
+            or len(track_units) < 2 or len(radii_m) < 2):
+        return None
+    e0 = _station_direction_from_head_elevation_deg(
+        station_unit, track_units[0], radii_m[0])
+    e1 = _station_direction_from_head_elevation_deg(
+        station_unit, track_units[1], radii_m[1])
+    if e0 is None or e1 is None:
+        return None
+    return (e1 - e0) / sample_step_s
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -3498,6 +3537,12 @@ class _GlobeWidget(QWidget):
             _psang = _sun_to_orbit_plane_angle_deg(self.track_points, self._sun_dir)
             if _nsang is not None and _psang is not None:
                 _summary = _summary + (f"Áng. normal/plano-Sol: {_nsang:.1f}/{_psang:.1f}°",)
+            _azr2 = _station_direction_from_head_azimuth_rate_deg_s(self._station_unit, self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
+            if _azr2 is not None:
+                _summary = _summary + (f"Tasa az. estación (cabeza): {_azr2:+.4f} °/s",)
+            _elr2 = _station_direction_from_head_elevation_rate_deg_s(self._station_unit, self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
+            if _elr2 is not None:
+                _summary = _summary + (f"Tasa elev. estación (cabeza): {_elr2:+.4f} °/s",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
