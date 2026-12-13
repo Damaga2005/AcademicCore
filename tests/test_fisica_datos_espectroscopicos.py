@@ -56,3 +56,25 @@ def test_co_rama_r0_con_rotacion_a_mano():
                 + 2.0 * ds.CO["B_e_cm1"] - 3.0 * ds.CO["alpha_e_cm1"])
     n_onda = 1.0 / (r.valores["lambda_m"] * 100.0)
     assert n_onda == pytest.approx(esperado, rel=1e-9)
+
+
+def test_dataset_diatomicas_consistencia_y_fundamentales():
+    # Cobertura: todas las neutras completas de la tabla CCCBDB (125 al
+    # transcribir; se exige >=120 para no acoplar el test a la fecha de acceso).
+    assert len(ds.DIATOMICAS) >= 120
+    assert ds.PROCEDENCIA_TABLA["url"].startswith("https://cccbdb.nist.gov/")
+    for formula, datos in ds.DIATOMICAS.items():
+        # Consistencia interna motor vs formula a mano desde las constantes
+        # del dataset (intervalo vibracional puro, rotacion anulada).
+        r = _calc("niveles_moleculares_orden_superior", ds.entrada_diatomica_orden_superior(formula, incluir_rotacion=False))
+        assert r.ok, formula
+        ye_cm = datos["omega_e_y_e_cm1"] or 0.0
+        esperado = datos["omega_e_cm1"] - 2.0 * datos["omega_e_x_e_cm1"] + 3.25 * ye_cm
+        n_onda = 1.0 / (r.valores["lambda_m"] * 100.0)
+        assert n_onda == pytest.approx(esperado, rel=1e-9), formula
+        # Oraculo independiente donde hay ficha individual CCCBDB: el ZPE
+        # "from fundamental vibrations" de la ficha es fundamental/2; se
+        # exige acuerdo a 1.0 cm-1 (redondeo a 0.1 del ZPE publicado x2).
+        zpe_fund = datos.get("zpe_from_fundamentals_cm1")
+        if zpe_fund is not None:
+            assert abs(n_onda - 2.0 * zpe_fund) <= 1.0, formula
