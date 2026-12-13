@@ -4,17 +4,17 @@ Generado el 2026-12-11 desde `src/academic_core/domain/circuits/physics/inventar
 (`MAPA_PHY`, `SIMBOLOS_PHY`, `UI_PHY`, `GATES_PHY`), en cumplimiento de la
 oleada 1 / reconciliación inmediata (§9.24, §9.37 paso 1, §9.45.1). Puertas
 automáticas en `tests/test_fisica_nucleo_comun.py`: el mapa de operaciones cubre
-exactamente el registro `OPERACIONES` (291), todo símbolo público no-operación
+exactamente el registro `OPERACIONES` (292), todo símbolo público no-operación
 contrastado por AST está enlazado, y todo fichero citado (símbolo/UI/gate) existe.
 
 **Lectura honesta del estado:** `EXISTENTE-CÓDIGO` significa que la operación está
 registrada y contrastada con su muestra canónica (`audita_laboratorio_fisica()`
-291/291). No implica validación contra soluciones oficiales (regla 11 de
+292/292). No implica validación contra soluciones oficiales (regla 11 de
 `AGENTS.md`) ni cobertura completa del requisito PHY asignado. Los símbolos de la
 sección B son los públicos no-operación (las propias operaciones están en A); las
 funciones privadas y los helpers internos de cada motor quedan fuera del inventario.
 
-## A. Operaciones registradas (291)
+## A. Operaciones registradas (292)
 
 | Operación | Módulo | PHY-ID primario | Estado |
 |---|---|---|---|
@@ -310,6 +310,7 @@ funciones privadas y los helpers internos de cada motor quedan fuera del inventa
 | `esperanzas_hidrogenoides` | `huecos_fisica.py` | PHY-QNT-001 | EXISTENTE-CÓDIGO |
 | `pozo_finito_1d_enlazados` | `huecos_fisica.py` | PHY-QNT-001 | EXISTENTE-CÓDIGO |
 | `oscilador_3d_isotropo` | `huecos_fisica.py` | PHY-QNT-001 | EXISTENTE-CÓDIGO |
+| `acoplamiento_momento_angular` | `huecos_fisica.py` | PHY-QNT-001 | EXISTENTE-CÓDIGO |
 ## B. Símbolos públicos no-operación (contrato, catálogos, corrector, enunciado, inventario)
 
 | Símbolo | Fichero | PHY-ID |

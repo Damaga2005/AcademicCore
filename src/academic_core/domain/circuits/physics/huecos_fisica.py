@@ -2270,3 +2270,69 @@ def oscilador_3d_isotropo(entrada: dict[str, Any], traza: Trace) -> dict[str, An
         ),
     }
 
+def acoplamiento_momento_angular(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Acoplamiento de dos momentos angulares: espectro J (PHY-QNT-001).
+
+    Para j1 y j2 (enteros o semienteros >= 0) suministrados, el momento
+    angular total puede tomar J = |j1-j2|, |j1-j2|+1, ..., j1+j2.
+    Sin una interaccion suministrada no hay energias: esta operacion da
+    solo el espectro de valores permitidos y sus dimensiones.
+    Segundo camino: la identidad de dimensiones sum_J (2J+1) enumerada
+    sobre los valores permitidos frente al producto (2j1+1)(2j2+1), y el
+    numero de valores min(j1,j2)+1 con Jmax-Jmin = 2*min(j1,j2).
+    """
+    def _doble(clave: str) -> int:
+        crudo = req(entrada, clave)
+        if isinstance(crudo, bool) or not isinstance(crudo, (int, float))                 or not math.isfinite(float(crudo)) or float(crudo) < 0:
+            raise error("BAD_INPUT", f"{clave} debe ser un entero o semientero >= 0, llego {crudo!r}")
+        doble = 2.0 * float(crudo)
+        if int(doble) != doble:
+            raise error("BAD_INPUT", f"{clave} debe ser un entero o semientero >= 0, llego {crudo!r}")
+        return int(doble)
+    d1 = _doble("j1")
+    d2 = _doble("j2")
+    jmin_d = abs(d1 - d2)
+    jmax_d = d1 + d2
+    valores_d = list(range(jmin_d, jmax_d + 1, 2))
+    numero = len(valores_d)
+    dim_suma = sum(v + 1 for v in valores_d)
+    dim_producto = (d1 + 1) * (d2 + 1)
+    verificado = (dim_suma == dim_producto and numero == min(d1, d2) + 1
+                  and (jmax_d - jmin_d) == 2 * min(d1, d2))
+    traza.add(
+        kind="metodo", rule="cuantica.acoplamiento_momento_angular",
+        label="Acoplamiento j1 x j2: valores J permitidos y dimensiones",
+        before=f"j1={d1 / 2:g}, j2={d2 / 2:g}",
+        after=f"J de {jmin_d / 2:g} a {jmax_d / 2:g} ({numero} valores), dimension {dim_producto}",
+        why="Regla de suma de momentos angulares sin interaccion (sin energias); segundo camino: identidad de dimensiones enumerada frente al producto.",
+    )
+    return {
+        "valores": {
+            "j1": d1 / 2.0,
+            "j2": d2 / 2.0,
+            "J_minimo": jmin_d / 2.0,
+            "J_maximo": jmax_d / 2.0,
+            "numero_valores_J": float(numero),
+            "dimension_total_producto": float(dim_producto),
+            "dimension_suma_comprobada": float(dim_suma),
+            "degeneracion_j_maximo": float(jmax_d + 1),
+            "paso_J": 1.0,
+        },
+        "unidades": {
+            "j1": "1",
+            "j2": "1",
+            "J_minimo": "1",
+            "J_maximo": "1",
+            "numero_valores_J": "1",
+            "dimension_total_producto": "1",
+            "dimension_suma_comprobada": "1",
+            "degeneracion_j_maximo": "1",
+            "paso_J": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "suma_dimensiones_2Jmas1", f"suma={dim_suma}, producto={dim_producto}"),
+        "hipotesis": (
+            ("acoplamiento_sin_interaccion_sin_energias", "asumida"),
+            ("j1_j2_enteros_o_semienteros", "cumplida"),
+        ),
+    }
+

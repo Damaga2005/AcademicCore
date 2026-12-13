@@ -1524,6 +1524,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
     "pozo_finito_1d_enlazados": {"masa_kg": 9.1093837015e-31, "semi_ancho_a_m": 5e-10, "profundidad_v0_J": 3.204353268e-19, "indice_estado_s": 0},
     "oscilador_3d_isotropo": {"masa_kg": 9.1093837015e-31, "frecuencia_angular_rad_s": 1e14, "nr": 1, "l": 1},
 
+    "acoplamiento_momento_angular": {"j1": 0.5, "j2": 0.5},
+
 }
 
 

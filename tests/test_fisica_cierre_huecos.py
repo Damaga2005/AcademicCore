@@ -609,3 +609,25 @@ def test_oscilador_3d_isotropo_niveles_y_degeneracion():
     assert r0.valores["energia_J"] == pytest.approx(hbar * omega * 1.5, rel=1e-9)
     assert r0.valores["degeneracion_total_enumerada"] == 1.0
     assert r0.valores["r2_medio_m2"] == pytest.approx(b_esp**2 * 1.5, rel=1e-9)
+
+def test_acoplamiento_momento_angular_espectro_y_dimensiones():
+    r = _calc("acoplamiento_momento_angular")  # muestra: 1/2 x 1/2 (singlete + triplete)
+    assert r.ok
+    assert r.valores["J_minimo"] == 0.0
+    assert r.valores["J_maximo"] == 1.0
+    assert r.valores["numero_valores_J"] == 2.0
+    assert r.valores["dimension_total_producto"] == 4.0
+    assert r.valores["dimension_suma_comprobada"] == 4.0  # 1 + 3
+    assert r.valores["degeneracion_j_maximo"] == 3.0
+    r11 = _calc("acoplamiento_momento_angular", {"j1": 1, "j2": 1})
+    assert (r11.valores["J_minimo"], r11.valores["J_maximo"],
+            r11.valores["numero_valores_J"]) == (0.0, 2.0, 3.0)
+    assert r11.valores["dimension_suma_comprobada"] == 9.0  # 1 + 3 + 5
+    r32 = _calc("acoplamiento_momento_angular", {"j1": 1.5, "j2": 1})
+    assert r32.valores["J_minimo"] == 0.5
+    assert r32.valores["J_maximo"] == 2.5
+    assert r32.valores["numero_valores_J"] == 3.0
+    assert r32.valores["dimension_total_producto"] == 12.0
+    assert r32.valores["dimension_suma_comprobada"] == 12.0  # 2 + 4 + 6
+    with pytest.raises(Exception):
+        _calc("acoplamiento_momento_angular", {"j1": 0.3, "j2": 0.5})

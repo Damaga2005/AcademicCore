@@ -180,6 +180,7 @@ _EXCEPCIONES: dict[str, str] = {
     "esperanzas_hidrogenoides": "PHY-QNT-001",
     "pozo_finito_1d_enlazados": "PHY-QNT-001",
     "oscilador_3d_isotropo": "PHY-QNT-001",
+    "acoplamiento_momento_angular": "PHY-QNT-001",
     "niveles_moleculares_distorsion_centrifuga": "PHY-ATM-002",
     "niveles_moleculares_orden_superior": "PHY-ATM-002",
     "regresion_experimental": "PHY-EXP-002",
