@@ -2850,6 +2850,29 @@ def _station_direction_from_head_elevation_deg(station_unit, u, radius_m,
     d = sum(direction[i] * u[i] for i in range(3))
     return math.degrees(math.asin(max(-1.0, min(1.0, d))))
 
+
+
+def _orbit_normal_sun_angle_deg(track_units, sun_dir):
+    """Ángulo (grados) entre la normal del plano orbital y el Sol:
+    acos(n·ŝ); None sin normal o con Sol nulo."""
+    normal = _orbit_normal(track_units)
+    ns = math.sqrt(sum(v * v for v in sun_dir))
+    if normal is None or ns <= 0:
+        return None
+    d = sum(normal[i] * sun_dir[i] for i in range(3)) / ns
+    return math.degrees(math.acos(max(-1.0, min(1.0, d))))
+
+
+def _sun_to_orbit_plane_angle_deg(track_units, sun_dir):
+    """Ángulo (grados) entre el Sol y el plano orbital:
+    asin(|n·ŝ|) en [0, 90]; None sin normal o con Sol nulo."""
+    normal = _orbit_normal(track_units)
+    ns = math.sqrt(sum(v * v for v in sun_dir))
+    if normal is None or ns <= 0:
+        return None
+    d = abs(sum(normal[i] * sun_dir[i] for i in range(3))) / ns
+    return math.degrees(math.asin(max(0.0, min(1.0, d))))
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -3471,6 +3494,10 @@ class _GlobeWidget(QWidget):
                 _sel = _station_direction_from_head_elevation_deg(self._station_unit, self.track_points[0], self._track_radii[0])
                 if _sel is not None:
                     _summary = _summary + (f"Elev. estación (cabeza): {_sel:+.1f}°",)
+            _nsang = _orbit_normal_sun_angle_deg(self.track_points, self._sun_dir)
+            _psang = _sun_to_orbit_plane_angle_deg(self.track_points, self._sun_dir)
+            if _nsang is not None and _psang is not None:
+                _summary = _summary + (f"Áng. normal/plano-Sol: {_nsang:.1f}/{_psang:.1f}°",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
