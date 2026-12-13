@@ -2500,6 +2500,26 @@ def _subpoint_arc_length_km(track_units, earth_radius_m=6371000.0):
                                            track_units[1])) \
         * earth_radius_m / 1000.0
 
+
+
+def _subpoint_total_angle_deg(track_units):
+    """Recorrido angular total del subpunto (grados): suma de los
+    ángulos centrales entre muestras consecutivas; None sin dos
+    muestras."""
+    if len(track_units) < 2:
+        return None
+    return sum(_central_angle_deg(track_units[i], track_units[i + 1])
+               for i in range(len(track_units) - 1))
+
+
+def _subpoint_total_arc_km(track_units, earth_radius_m=6371000.0):
+    """Arco total del subpunto (km): R × recorrido angular total
+    en radianes; None sin dos muestras."""
+    total_deg = _subpoint_total_angle_deg(track_units)
+    if total_deg is None:
+        return None
+    return math.radians(total_deg) * earth_radius_m / 1000.0
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -3045,6 +3065,10 @@ class _GlobeWidget(QWidget):
             _arc1 = _subpoint_arc_length_km(self.track_points)
             if _arc1 is not None:
                 _summary = _summary + (f"Arco 1er intervalo: {_arc1:.0f} km",)
+            _totang = _subpoint_total_angle_deg(self.track_points)
+            _totarc = _subpoint_total_arc_km(self.track_points)
+            if _totang is not None and _totarc is not None:
+                _summary = _summary + (f"Recorrido subp.: {_totang:.1f}°", f"Arco total subp.: {_totarc:.0f} km")
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
