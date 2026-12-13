@@ -1527,6 +1527,33 @@ esquemas de puertas impresos 32/50 (64,0 %). El reservado 13 entra como caso
 Rutas asiáticas restantes sin resultado (detalladas en §3.20): HKUST ELEC 3310
 sin página pública de exámenes, NUS por biblioteca con acceso universitario y
 sin soluciones, Tsinghua con el GET bloqueado desde esta red.
+## 3.22 Contraste no oficial (Scribd/GitHub): Japón y repos de estudiantes
+
+A petición del autor se contrastó el motor contra documentos de Scribd y
+GitHub hallados con el navegador del PC. **No son fuentes oficiales** (la
+regla 11 exige orígenes oficiales): no cuentan en el umbral (§3.7) ni como
+reservado; solo miden el OCR contra ejercicios reales de terceros. Sus
+soluciones se verificaron de forma independiente antes de medir (en UTokyo,
+el patrón de la tabla n=2 cumple M3=K1·K0, M2=K1, M1=K0∨K1, M0=1 en las
+cuatro filas).
+
+- **UTokyo-CS (GitHub, soluciones de estudiantes a exámenes de ingreso, con
+  disclaimer «I do not guarantee correctness»)**: el problema de circuito
+  lógico de Winter 2019 trae tablas de verdad **sin rejilla** (solo tres
+  reglas horizontales) de 2 y 3 entradas con 4 y 8 salidas. Medido sin
+  ajustar a 200 ppp: **sin soporte** en ambas («línea 2: «» no cae bajo
+  ninguna columna»), fallo cerrado correcto: el lector de tablas exige
+  rejilla.
+- **Scribd «EE 241 Digital Circuits Exam Solutions»**: es un manual de
+  soluciones en Verilog (divisor de frecuencia, BCD, detector de unos):
+  diseño HDL, no lectura de expresiones/tablas/esquemas. Fuera de alcance
+  DL-11; no se midió.
+- **GitHub EE204 (KTU) y ZJU-Courses**: sin ruta cruda válida (404) o
+  soluciones de deberes de estudiantes; no oficiales.
+
+Conclusión del contraste: el motor falla cerrado ante tablas sin rejilla
+(no inventa valores), que es el comportamiento buscado; no se tocó el motor
+con cargo a estos casos.
 ## 4. Lo que NO está demostrado (ni hecho)
 
 - **Latches, biestables y multiplexores 2ⁿ:1 en esquemas** (§3.16): 0 de 6 ejercicios
