@@ -645,9 +645,9 @@ la prueba falla para cambiarlo a mano.
 
 | Tipo | En el alcance | Coinciden | % | Veredicto |
 |---|---|---|---|---|
-| expresiones y tablas impresas | 106 | 94 | 88,7 % | llega |
+| expresiones y tablas impresas | 116 | 104 | 89,7 % | llega |
 | mapas de Karnaugh impresos | 59 | 57 | 96,6 % | llega |
-| esquemas de puertas impresos | 48 | 30 | 62,5 % | no llega |
+| esquemas de puertas impresos | 49 | 30 | 61,2 % | no llega |
 | esquemas a mano fotografiados | 4 | 0 | 0,0 % | no llega |
 | esquemas secuenciales impresos | 6 | 0 | 0,0 % | no llega |
 | esquemas impresos sin ajustar (informativo) | 8 | 6 | 75,0 % |
@@ -661,6 +661,7 @@ la prueba falla para cambiarlo a mano.
 | reservado 7 (Bristol COMSM1302, LSU EE 2720 deberes, KTH IE1204 2021-2022), primera pasada sin ajustar (informativo) | 31 | 5 | 16,1 % |
 | reservado 8 (UCSD CSE 140 y UCI EECS 31, secuenciales), primera pasada sin ajustar (informativo) | 6 | 0 | 0,0 % |
 | reservado 9 (LSU EE 2720 y Toronto ECE 241, bloques MSI), primera pasada sin ajustar (informativo) | 6 | 0 | 0,0 % |
+| reservado 10 (ETH Zürich 2017-2021 y Berkeley CS61C 2026), primera pasada sin ajustar (informativo) | 11 | 2 | 18,2 % |
 
 Resultado: DL-11: **no aceptado** con el umbral del 80 %: faltan el manuscrito, los
 **esquemas secuenciales** (latches y biestables, reservado 8, §3.16: 0 de 6, un tipo aparte
@@ -1285,6 +1286,61 @@ metaestabilidad, y no se mide ningún tiempo. No lee: VDD/masa dibujados como s�
 que saltan con un arco, decodificadores con EN o salidas activas a 0, demultiplexores,
 codificadores, sumadores ni ningún otro bloque.
 
+## 3.18 Reservado 10: ETH Zürich y Berkeley CS61C; punto bajo, formas Σ, cabecera de grupo y deadlock de Tesseract
+
+Fuentes nuevas (no usadas en los reservados 1-9 para estos tipos), buscadas en la oleada
+del 2026-12-13: ETH Zürich, *Design of Digital Circuits* (exámenes y soluciones
+2017-2021 en la página del SAFARI Research Group) y UC Berkeley CS61C Summer 2026
+(midterm y final con soluciones, `cs61c.org`). Los PDF no se versionan; huellas y
+descarga en `tests/test_dl11_validacion_oficial_reservado10.py` y en el pipeline
+`digital.yml`. Son 11 casos: 8 expresiones impresas de ETH (2018 a/b/c, 2019 a/b,
+2020 a/b, 2021 a), 2 tablas (la de ETH 2017 ya cumplimentada en su solución y la
+Q3.2 de Berkeley) y 1 esquema de puertas ANSI (Berkeley, final Q1).
+
+**Primera pasada sin ajustar** (motor anterior a los cambios de abajo, zonas
+finales, medido en esta máquina: Windows, Tesseract 5.4, Poppler 26.09, 200 ppp):
+**2 de 11 coinciden** (`eth20a` y `berkmq32`) y 9 salen sin soporte; dos de ellos
+(`eth20b`, `eth21a`) solo por agotar el timeout de 60 s de una llamada OCR.
+
+Ajustes que esta oleada dejó en el lector, cada uno con su prueba sintética:
+
+- **Punto medio bajo entre operandos** (`lectura._puntos_medios(..., entre_operandos=True)`):
+  el «·» de ETH tiene el centro al ~91 % del alto de las letras y la cota estricta
+  del 80 % lo descartaba (medido en ETH 2019: columnas del punto en y 62-68 con
+  alto 33). Se acepta bajo solo entre dos operandos, con el fondo apoyado en la
+  base y siendo pequeño; una coma (baja de la base) y un punto final (sin operando
+  detrás) siguen fuera, como fija el mutante de `test_dl11_lectura_gt.py`.
+- **Formas Σ sin «m»** (`lectura.leer_terminos`): «Σ(3,5,...)» decimal a secas,
+  «Σ(0000,0100,...)» binaria y «A=Σ(W,X,Y,Z)=(...)+d(...)». En la forma a secas las
+  variables se suponen (A, B, C… según el largo o el mayor término) y sale marcada
+  para revisar. Transcripción por geometría de tinta: en ETH 2019b/2020a la barra
+  sobre «A·C»/«A·B» es **una sola continua** (negación del producto), no dos letras
+  negadas; una primera transcripción mía los confundía y el lector agrupaba bien.
+- **Tabla con cabecera de grupo**: la banda «Inputs/Outputs» fusionada se ignora
+  marcada (dominio) y la aplicación la descarta por cajas antes del OCR, junto con
+  las columnas fantasma que crea un separador vertical doble, para que
+  `subindice()` se aplique a la fila de nombres (ETH 2017: `A3 A2 A1 A0 | X Y`).
+- **Deadlock de pipes en `vision._tesseract`**: se lanzaba Tesseract y se hacía
+  polling sin leer stdout/stderr; con una salida hOCR grande el buffer del pipe se
+  llena, Tesseract se bloquea escribiendo y nunca termina (medido: 60 s por llamada
+  en Windows frente a 0,4 s por CLI). Ahora la salida se lee en hilos, y la
+  aplicación degrada un timeout por modo o por símbolo a «sin leer» (falla cerrado)
+  en vez de abortar la lectura entera.
+
+**Resultado**: 10 de 11 coinciden (las 8 expresiones y las 2 tablas) y 1 sale sin
+soporte: el esquema de Berkeley usa terminales **túnel** pentagonales, que no son
+marcos y el lector no entiende («la entrada 1 de G1 no está conectada»). El
+recuento del umbral (§3.7) queda: expresiones y tablas impresas 104/116 (89,7 %),
+esquemas de puertas impresos 30/49 (61,2 %, sigue sin llegar al 80 %).
+
+Examinados y **no incluidos**, con motivo: Michigan EECS 270 (EEUU; su
+«A=Σ(W,X,Y,Z)=(1,...)+d(9,14)» se lee «A=Yw,x,y,2=(...)» a 200-400 ppp —la Z del
+subíndice sale «2»— y su «!(A+!C)+(A*C)» entre texto funde «!(» en un glifo a
+300 ppp); Berkeley midterm Q3.1 (expresión en monoespaciada con «!»: el OCR la
+parte y la lectura falla cerrada marcada); NUS CS2100 (Asia; publica enunciados
+pero el *answer book* está en blanco: sin soluciones oficiales no hay casos de la
+regla 11). Límites: medido en Windows; en CI (Linux) las lecturas al límite pueden
+diferir y la prueba fallará para recontar. Nada sobre fotos ni manuscritos.
 ## 4. Lo que NO está demostrado (ni hecho)
 
 - **Latches, biestables y multiplexores 2ⁿ:1 en esquemas** (§3.16): 0 de 6 ejercicios

@@ -495,3 +495,58 @@ def test_apostrofo_a_media_altura_es_un_punto_dudoso():
         g[1] = L.Glifo("'", g[1].x0, TECHO + centro - 2, g[1].x1, TECHO + centro + 2, 88)
         c[1] = L.Componente(g[1].x0, g[1].y0, g[1].x1, g[1].y1)
         assert L.leer_expresion(g, c).elementos[1].dudoso is dudoso, centro
+
+
+def _glifos_de(texto):
+    return [L.Glifo(ch, 9 * i, 0, 9 * i + 8, 10, 95, 0) for i, ch in enumerate(texto)]
+
+
+def _mascara(e, variables_):
+    from academic_core.domain.digital.boolean.expr import evaluate
+    n = len(variables_)
+    return {m for m in range(1 << n)
+            if evaluate(e, {v: (m >> (n - 1 - i)) & 1 for i, v in enumerate(variables_)})}
+
+
+def test_terminos_sin_m():
+    # medido: ETH 2018/2020/2021 y Michigan 2023 (reservado 10)
+    casos = [
+        ("Σ(3,5,7,11,13,15)", ["A", "B", "C", "D"], {3, 5, 7, 11, 13, 15}),
+        ("E(3,5,7,11,13,15)", ["A", "B", "C", "D"], {3, 5, 7, 11, 13, 15}),
+        ("Σ(0000,0100,0101,1000,1100,1101)", ["A", "B", "C", "D"], {0, 4, 5, 8, 12, 13}),
+        ("A=Σ(W,X,Y,Z)=(1,3,4,6,7,8,12,13)+d(9,14)",
+         ["W", "X", "Y", "Z"], {1, 3, 4, 6, 7, 8, 12, 13}),
+    ]
+    for texto, variables_, unos in casos:
+        lec = L.leer_terminos(_glifos_de(texto))
+        assert lec is not None and lec.expr is not None and lec.error is None, (texto, lec)
+        assert _mascara(lec.expr, variables_) == unos, (texto, lec.expr)
+    # la forma a secas supone las variables: sale para revisar
+    assert L.leer_terminos(_glifos_de("Σ(3,5,7,11,13,15)")).revisar
+    # no secuestra expresiones normales ni la forma con «m» existente
+    assert L.leer_terminos(_glifos_de("(A+B)*C")) is None
+    assert L.leer_terminos(_glifos_de("F=A+B")) is None
+    lec = L.leer_terminos(_glifos_de("F(A,B,C) = Σm(0,2,5)"))
+    assert lec is not None and _mascara(lec.expr, ["A", "B", "C"]) == {0, 2, 5}
+
+
+def test_tabla_con_cabecera_de_grupo():
+    # medido: ETH 2017, banda «Inputs/Outputs» sobre las columnas (reservado 10)
+    def C(t):
+        return L.Celda(t, 95)
+    filas = [
+        [C("Inputs"), C("Outputs")],
+        [C("A"), C("B"), C("F")],
+        [C("0"), C("0"), C("0")],
+        [C("0"), C("1"), C("1")],
+        [C("1"), C("0"), C("1")],
+        [C("1"), C("1"), C("0")],
+    ]
+    lec = L.leer_tabla(filas)
+    assert lec.error is None and lec.tabla is not None, lec
+    assert lec.entradas == ("A", "B") and lec.salidas == ("F",)
+    assert lec.tabla.ones == (0b0110,)
+    assert lec.revisar                       # la banda se ignora, pero se dice
+    # una cabecera con un nombre en blanco de verdad sigue fallando cerrado
+    filas2 = [[C("A"), C(""), C("F")], *filas[2:]]
+    assert L.leer_tabla(filas2).tabla is None

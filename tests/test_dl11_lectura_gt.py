@@ -339,3 +339,16 @@ def test_letra_de_22_px_es_pequena_y_un_inversor_de_28_no(np):
     _lab, peq = VE._pequenas(b, 2)
     altos = sorted(c.y1 - c.y0 for _k, c in peq)
     assert altos == [22], altos
+
+
+def test_punto_bajo_entre_operandos():
+    # medido: ETH 2019, el «·» entre paréntesis tiene el centro al ~91 % del alto
+    # (la cota estricta del 80 % lo descarta) y el fondo apoyado en la base
+    letras = [(0, T, 14, T + H), (40, T, 54, T + H)]
+    bajo = (22, T + 22, 28, T + 28)
+    assert L._puntos_medios([letras[0], bajo, letras[1]]) == set()
+    assert L._puntos_medios([letras[0], bajo, letras[1]], entre_operandos=True) == {1}
+    # contraejemplos: por debajo de la base (una coma) y sin operando detrás (un punto final)
+    for otro, cols in [((22, T + 25, 28, T + 31), [letras[0], (22, T + 25, 28, T + 31), letras[1]]),
+                       ((22, T + 22, 28, T + 28), [letras[0], letras[1], (22, T + 22, 28, T + 28)])]:
+        assert L._puntos_medios(cols, entre_operandos=True) == set(), otro

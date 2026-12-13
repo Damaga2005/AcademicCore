@@ -34,6 +34,7 @@ import test_dl11_validacion_oficial_reservado6 as R6
 import test_dl11_validacion_oficial_reservado7 as R7
 import test_dl11_validacion_oficial_reservado8 as R8
 import test_dl11_validacion_oficial_reservado9 as R9
+import test_dl11_validacion_oficial_reservado10 as R10
 import test_dl11_validacion_oficial_uw as UW
 import test_dl11_validacion_oficial_uw_karnaugh as UWK
 import test_dl11_validacion_oficial_uw_tablas as UWT
@@ -73,10 +74,12 @@ def _tipos() -> dict[str, tuple[int, int]]:
     def r7_bien(t):
         return sum(1 for c in r7[t] if R7.ESTADO[c] == "coincide")
     exp = (len(MIT.EXPRESIONES) + len(MIT.TABLAS) + len(UWT.TABLAS) + len(gt["et"])
-           + len(r3["e"]) + len(r4["e"]) + len(r5["e"]) + len(r6["et"]) + len(r7["e"]))
+           + len(r3["e"]) + len(r4["e"]) + len(r5["e"]) + len(r6["et"]) + len(r7["e"])
+           + len(R10.EXPRESIONES) + len(R10.TABLAS))
     bien_exp = (len(MIT.EXPRESIONES) + len(MIT.TABLAS) + len(UWT.TABLAS) - len(MIT.DISCREPAN)
                 - len(UWT.DISCREPAN) - len(UWT.SIN_SOPORTE) + gt_bien("et") + r3_bien("e")
-                + r4_bien("e") + r5_bien("e") + r6_bien("et") + r7_bien("e"))
+                + r4_bien("e") + r5_bien("e") + r6_bien("et") + r7_bien("e")
+                + sum(1 for c in R10.EXPRESIONES + R10.TABLAS if R10.ESTADO[c[0]] == "coincide"))
     mapas = (len(MIT.MAPAS) + len(MIT.MAPAS_TABLA) + len(MIT.MAPAS_SIN_SOPORTE)
              + len(UWK.MAPAS) + len(gt["k"]) + len(r3["k"]) + len(r4["k"]) + len(r5["k"])
              + len(r6["k"]) + len(r7["k"]))
@@ -85,13 +88,14 @@ def _tipos() -> dict[str, tuple[int, int]]:
                   + r3_bien("k") + r4_bien("k") + r5_bien("k") + r6_bien("k")
                   + r7_bien("k"))
     impresos = (len(MIT.ESQUEMAS) + len(UW.ESQUEMAS) + len(R2.CASOS) + len(r3["s"]) + len(r4["s"])
-                + len(r5["s"]) + len(r6["s"]) + len(r7["s"]) + len(R9.CASOS))
+                + len(r5["s"]) + len(r6["s"]) + len(r7["s"]) + len(R9.CASOS) + len(R10.ESQUEMAS))
     bien_impresos = (len(MIT.ESQUEMAS) - len(MIT.ESQUEMAS_DISCREPAN) - len(MIT.ESQUEMAS_SIN_SOPORTE)
                      + len(UW.ESQUEMAS) - len(UW.DISCREPAN) - len(UW.SIN_SOPORTE)
                      + sum(v == "coincide" for v in R2.ESTADO.values()) + r3_bien("s")
                      + r4_bien("s") + r5_bien("s") + r6_bien("s") + r7_bien("s")
                      # reservado 9: esquemas combinacionales con bloques MSI (decodificador, MUX)
-                     + sum(v == "coincide" for v in R9.ESTADO.values()))
+                     + sum(v == "coincide" for v in R9.ESTADO.values())
+                     + sum(1 for c in R10.ESQUEMAS if R10.ESTADO[c[0]] == "coincide"))
     return {
         "expresiones y tablas impresas": (bien_exp, exp),
         "mapas de Karnaugh impresos": (bien_mapas, mapas),
@@ -118,7 +122,8 @@ def _sin_ajustar() -> tuple[int, int]:
     assert all(c[0] in R6.AJUSTADOS for c in R6.CASOS)   # reservado 6: todo ajustado
     assert all(c[0] in R7.AJUSTADOS for c in R7.CASOS)   # reservado 7: todo ajustado
     assert all(c[0] in R8.AJUSTADOS for c in R8.CASOS)   # reservado 8: todo ajustado
-    assert all(c[0] in R9.AJUSTADOS for c in R9.CASOS)   # reservado 9: todo ajustado
+    assert all(c[0] in R9.AJUSTADOS for c in R9.CASOS)
+    assert all(c[0] in R10.AJUSTADOS for c in R10.EXPRESIONES + R10.TABLAS + R10.ESQUEMAS)   # reservado 9: todo ajustado
     return bien, len(res) + len(R2.CASOS)
 
 
@@ -194,5 +199,8 @@ def test_matriz_dice_lo_mismo():
             f"ajustar (informativo) | {t} | {b} | {_pct(b, t)} % |") in sec
     t, b = len(R9.CASOS), R9.PRIMERA_PASADA_COINCIDEN
     assert (f"| reservado 9 (LSU EE 2720 y Toronto ECE 241, bloques MSI), primera pasada sin "
+            f"ajustar (informativo) | {t} | {b} | {_pct(b, t)} % |") in sec
+    t, b = len(R10.EXPRESIONES) + len(R10.TABLAS) + len(R10.ESQUEMAS), R10.PRIMERA_PASADA_COINCIDEN
+    assert (f"| reservado 10 (ETH Zürich 2017-2021 y Berkeley CS61C 2026), primera pasada sin "
             f"ajustar (informativo) | {t} | {b} | {_pct(b, t)} % |") in sec
     assert "DL-11: **no aceptado**" in sec

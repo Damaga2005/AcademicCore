@@ -745,6 +745,24 @@ def _tesseract(gris, args: list[str], cancelacion: Cancelacion | None,
             raise InfrastructureError("IMAGEN: no se pudo preparar para el OCR")
         p = subprocess.Popen([t, ruta, "stdout", *args], stdout=subprocess.PIPE,
                              stderr=subprocess.PIPE, text=True)
+        # La salida se lee en hilos mientras corre: sin hacerlo, una salida
+        # grande (el hOCR con cajas por carácter) llena el buffer del pipe,
+        # Tesseract se bloquea escribiendo y nunca termina (medido: una línea
+        # de Michigan EECS 270 agotaba los 60 s en Windows; por CLI, 0,4 s).
+        salida: list[str] = []
+        errores: list[str] = []
+
+        def _leer(stream, destino):
+            try:
+                for linea in stream:
+                    destino.append(linea)
+            except (OSError, ValueError):
+                pass
+
+        hilos = [threading.Thread(target=_leer, args=(p.stdout, salida), daemon=True),
+                 threading.Thread(target=_leer, args=(p.stderr, errores), daemon=True)]
+        for hilo in hilos:
+            hilo.start()
         inicio = time.monotonic()
         limite = inicio + tiempo
         while p.poll() is None:
@@ -759,7 +777,9 @@ def _tesseract(gris, args: list[str], cancelacion: Cancelacion | None,
                 p.wait()
                 raise InfrastructureError(f"OCR: Tesseract tardó más de {tiempo:.0f} s")
             time.sleep(0.01)
-        out, err = p.communicate()
+        for hilo in hilos:
+            hilo.join(timeout=5)
+        out, err = "".join(salida), "".join(errores)
     if p.returncode != 0:
         raise InfrastructureError(f"OCR: Tesseract falló ({err.strip()[:200]})")
     return out

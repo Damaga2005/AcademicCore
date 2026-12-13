@@ -106,6 +106,7 @@ TEXTOS = {
     "dd.lectura.cabecera_signo_letra": "la cabecera «{signo}» se toma por la letra «{letra}» (el OCR confunde los dos signos)",
     "dd.lectura.cabecera_no_nombre_senal": "la cabecera «{nombre}» no es un nombre de señal",
     "dd.lectura.cabecera_repite_nombre": "la cabecera repite un nombre",
+    "dd.lectura.cabecera_grupo": "cabecera de grupo «{t}» sobre varias columnas: se lee la fila de nombres siguiente",
     "dd.lectura.notacion_terminos": "«{t}» leído como «{n}» (lista de términos: los números entre paréntesis "
                                     "solo pueden ser una lista de mintérminos o maxtérminos)",
     "dd.lectura.variable_suelta": "«{v}» sale una sola vez y se parece a «{w}», que también sale: ¿letra mal leída?",
@@ -349,10 +350,12 @@ def _columnas(componentes: Sequence[Componente]) -> list[tuple[int, int, int, in
     return [(a, b, c, d) for a, b, c, d in out]
 
 
-def _puntos_medios(columnas: Sequence[tuple[int, int, int, int]]) -> set[int]:
+def _puntos_medios(columnas: Sequence[tuple[int, int, int, int]],
+                   entre_operandos: bool = False) -> set[int]:
     """Índices de los símbolos que son un punto pequeño a media altura de las letras
     (el «·» del AND): más o menos cuadrado, de menos de un tercio del alto de las letras
-    y con el centro entre el 25 % y el 80 % de ese alto."""
+    y con el centro entre el 25 % y el 80 % de ese alto (o bajo, entre dos
+    operandos, si `entre_operandos`)."""
     if len(columnas) < 3:
         return set()
     alto_max = max(d - b for _a, b, _c, d in columnas)
@@ -370,6 +373,17 @@ def _puntos_medios(columnas: Sequence[tuple[int, int, int, int]]) -> set[int]:
         centro = Fraction(b + d, 2) - techo
         if alto / 4 <= centro <= 4 * alto / 5:
             out.add(i)
+        elif (entre_operandos and 4 * alto / 5 < centro <= alto and 4 * h <= alto
+              and d <= base
+              and 0 < i < len(columnas) - 1
+              and 2 * (columnas[i - 1][3] - columnas[i - 1][1]) >= alto
+              and 2 * (columnas[i + 1][3] - columnas[i + 1][1]) >= alto):
+            # Punto bajo entre operandos (medido: ETH 2019, el «·» de
+            # «(A+B+C).(A+...» tiene el centro al 91 % del alto y la cota del 80 %
+            # lo descarta). Ahí una coma no cabe (baja de la base y es más alta)
+            # ni un punto final (no tiene operando detrás) ni una coma (su
+            # fondo baja de la base); se marca al citarlo.
+            out.add(i)
     return out
 
 
@@ -382,7 +396,7 @@ def simbolos_de_linea(componentes: Sequence[Componente]) -> list[tuple[tuple[int
     bs = set(_barras(componentes)[0])
     resto = [c for c in componentes if c not in bs]
     cols = _columnas(resto)
-    puntos = _puntos_medios(cols)
+    puntos = _puntos_medios(cols, entre_operandos=True)
     out: list[tuple[tuple[int, int, int, int], str | None]] = []
     for k, (a, b, c, d) in enumerate(cols):
         if k in puntos:
@@ -607,7 +621,7 @@ def leer_expresion(glifos: Sequence[Glifo], componentes: Sequence[Componente] | 
     barras, _techo = _barras(componentes)
     avisos: list[str] = []
     columnas = _columnas([c for c in componentes if c not in barras]) if componentes else []
-    puntos = _puntos_medios(columnas)
+    puntos = _puntos_medios(columnas, entre_operandos=True)
     if componentes and len(columnas) != len(gs):
         # el OCR se come los «·» pequeños y una letra cursiva puede ser dos trozos que se
         # tocan (medido: ECE 2020 de Georgia Tech, «A·B» leído «AB», la «u» de «Out»)
@@ -615,7 +629,7 @@ def leer_expresion(glifos: Sequence[Glifo], componentes: Sequence[Componente] | 
         if alineados is not None:
             n_antes = len(gs)
             gs, textos, columnas = alineados
-            puntos = _puntos_medios(columnas)
+            puntos = _puntos_medios(columnas, entre_operandos=True)
             primas = sum(1 for g in gs if g.texto == "'" and g.confianza == 0)
             if primas:
                 cambios.append(_m("dd.lectura.primas_por_forma", n=_v(primas)))
@@ -880,6 +894,75 @@ def _subindices_seguidos(nombres: list[str]) -> tuple[list[str], bool]:
     return nombres, True
 
 
+_TERMINOS_SUB = re.compile(
+    r"\s*(?P<n>[A-Za-z][A-Za-z0-9_]{0,15})\s*=\s*"
+    r"(?P<prefijo>[^\s(]{0,2}?)\((?P<vars>[^()]*)\)\s*=\s*"
+    r"\((?P<lista>[^()]*)\)"
+    r"(?:\s*\+\s*[^\s(]{0,2}?[dD]\s*\((?P<dc>[^()]*)\))?(?:\s*\.)?\s*\Z")
+_TERMINOS_BARE = re.compile(
+    r"\s*(?P<prefijo>[^\s(]{0,2}?)\((?P<lista>[^()]*)\)"
+    r"(?:\s*\+\s*[^\s(]{0,2}?[dD]\s*\((?P<dc>[^()]*)\))?(?:\s*\.)?\s*\Z")
+
+
+def _items_a_enteros(texto_lista: str, nvars: int | None = None):
+    """Números de una lista de términos: decimales o cadenas binarias.
+
+    Devuelve (enteros, hubo_cambio_OCR, nº de variables) o None. Las cadenas
+    binarias se reconocen si todas tienen el largo de las variables (o, sin
+    variables conocidas, si todas tienen el mismo largo >= 2 y alguna empieza
+    por 0: «0000, 0100» no puede ser decimal). Sin variables conocidas, el
+    número de variables es el del mayor término decimal (supuesto que quien
+    llama marca para revisar)."""
+    t = texto_lista.translate(_CIFRAS_OCR).replace(" ", "")
+    if not t or not re.fullmatch(r"\d+(,\d+)*", t):
+        return None
+    items = t.split(",")
+    cambiado = t != texto_lista.replace(" ", "").replace(".", ",")
+
+    def _es_binaria(it: str) -> bool:
+        return bool(it) and set(it) <= {"0", "1"}
+
+    if nvars is not None:
+        if all(len(it) == nvars and _es_binaria(it) for it in items):
+            return [int(it, 2) for it in items], cambiado, nvars
+        return [int(x) for x in items], cambiado, nvars
+    if (len(items[0]) >= 2 and len({len(it) for it in items}) == 1
+            and all(_es_binaria(it) for it in items)
+            and any(it.startswith("0") for it in items)):
+        return [int(it, 2) for it in items], cambiado, len(items[0])
+    valores = [int(x) for x in items]
+    return valores, cambiado, max(1, max(valores).bit_length())
+
+
+def _lectura_desde_lista(glifos, nombres, lista, dc, nombre, signo, prefijo,
+                         umbral, dudoso_extra=()):
+    """LecturaExpresion de una función dada como lista de términos ya validada
+    (nombres, unos e indiferentes), compartida por las formas Σ de
+    `leer_terminos`."""
+    from academic_core.domain.digital.boolean.canonical import minterm
+    from academic_core.domain.digital.boolean.expr import Const, Or
+    from academic_core.domain.digital.boolean.parse import BoolParseError, parse_function
+
+    funcion = f"{nombre} = {signo}({', '.join(map(str, lista))})"
+    if dc:
+        funcion += f" + d({', '.join(map(str, dc))})"
+    cambios = [_m("dd.lectura.notacion_terminos", t=_v(prefijo), n=_v(signo))]
+    conf = min((g.confianza for g in glifos if g.texto.strip()), default=0)
+    dudosos = tuple(g.texto for g in glifos
+                    if g.texto.strip().isalnum() and g.confianza < umbral) + tuple(dudoso_extra)
+    elems = tuple(Elemento(g.texto, g.x0, g.y0, g.x1, g.y1, g.confianza, g.confianza < umbral)
+                  for g in glifos if g.texto.strip())
+    try:
+        spec = parse_function(funcion)
+    except BoolParseError as e:
+        return LecturaExpresion(funcion, nombre, None, str(e), 0, tuple(cambios), dudosos, conf,
+                                elementos=elems)
+    unos = [minterm(i, spec.variables) for i in spec.unos]
+    expr = Const(0) if not unos else unos[0] if len(unos) == 1 else Or(tuple(unos))
+    return LecturaExpresion(funcion, nombre, expr, None, 0, tuple(cambios), dudosos, conf,
+                            elementos=elems, funcion=funcion)
+
+
 def leer_terminos(glifos: Sequence[Glifo], *, umbral: int = UMBRAL_CONFIANZA) -> LecturaExpresion | None:
     """Una línea «f(a,b,c) = Σm(0,2,5) + Σd(3,6)» o «F(A,B,C) = ΠM(1,4)»: la función como
     **lista de términos**. El OCR casi nunca lee el Σ o el Π (sale «E», «©», «U», «2»…), pero
@@ -895,6 +978,37 @@ def leer_terminos(glifos: Sequence[Glifo], *, umbral: int = UMBRAL_CONFIANZA) ->
     )
 
     texto = "".join(g.texto for g in glifos)
+    # Formas sin «m» (medido: ETH 2018/2020/2021, Michigan 2023): «Σ(3,5,...)»
+    # o «Σ(0000,0100,...)» a secas, y «A=Σ(W,X,Y,Z)=(1,...)+d(9,14)».
+    msub = _TERMINOS_SUB.fullmatch(texto)
+    if msub is not None:
+        nombres = [v.strip().upper() for v in re.split(r"[,.]", msub.group("vars"))]
+        if (nombres and len(set(nombres)) == len(nombres)
+                and all(VAR_RE.fullmatch(v) for v in nombres)):
+            li = _items_a_enteros(msub.group("lista"), len(nombres))
+            dc = (_items_a_enteros(msub.group("dc"), len(nombres))
+                  if msub.group("dc") is not None else ([], False, len(nombres)))
+            if li is not None and dc is not None:
+                extra = (msub.group("lista"),) if li[1] or dc[1] else ()
+                return _lectura_desde_lista(
+                    glifos, nombres, li[0], dc[0],
+                    f"{msub.group('n').upper()}({','.join(nombres)})", "Σm",
+                    msub.group("prefijo") or "Σ", umbral, extra)
+    if "=" not in texto:
+        mbare = _TERMINOS_BARE.fullmatch(texto)
+        if mbare is not None:
+            li = _items_a_enteros(mbare.group("lista"))
+            if li is not None and li[2] <= 26:
+                nombres = [chr(ord("A") + i) for i in range(li[2])]
+                dc = (_items_a_enteros(mbare.group("dc"), li[2])
+                      if mbare.group("dc") is not None else ([], False, li[2]))
+                if dc is not None:
+                    extra = [f"({','.join(nombres)})"]    # variables supuestas
+                    if li[1] or dc[1]:
+                        extra.append(mbare.group("lista"))
+                    return _lectura_desde_lista(
+                        glifos, nombres, li[0], dc[0], f"F({','.join(nombres)})", "Σm",
+                        mbare.group("prefijo") or "Σ", umbral, tuple(extra))
     partes = _IGUAL.split(texto)
     if len(partes) != 2:
         return None
@@ -1061,14 +1175,39 @@ def leer_tabla(celdas: Sequence[Sequence[Celda]], *,
                umbral: int = UMBRAL_CONFIANZA) -> LecturaTabla:
     """Tabla de verdad desde la rejilla leída (primera fila: cabecera)."""
     marcadas: list[tuple[int, int]] = []
+    despl = 0
+    grupo = ""
+    grupo_f0: list = []
 
     def falla(motivo: str, ent=(), sal=(), cambios=(), dudosos=(), conf=0,
               donde: tuple[int, int] | None = None) -> LecturaTabla:
+        if donde is not None:
+            donde = (donde[0] + despl, donde[1])
         m = [*marcadas, donde] if donde is not None and donde not in marcadas else marcadas
         return LecturaTabla(None, tuple(ent), tuple(sal), motivo, tuple(cambios),
                             tuple(dudosos), conf, marcadas=tuple(dict.fromkeys(m)))
 
     filas = [list(f) for f in celdas]
+    # Fila superior de grupo («Inputs»/«Outputs» fusionadas, medido: ETH 2017): si la
+    # primera fila trae huecos (o menos celdas) y la segunda ya son nombres de señal
+    # con todas las demás filas de su largo, aquella se ignora (marcada) y se lee la
+    # segunda como cabecera. Una cabecera con un nombre en blanco de verdad no entra:
+    # la fila siguiente serían cifras, no nombres.
+    if len(filas) >= 4:
+        f0, f1 = filas[0], filas[1]
+
+        def _es_nombre(t: str) -> bool:
+            t = t.strip()
+            return bool(t) and t[0].isalpha() and t.replace("_", "").isalnum()
+
+        if (len(f1) >= 3 and all(len(f) == len(f1) for f in filas[1:])
+                and all(_es_nombre(c.texto) for c in f1)
+                and any(c.texto.strip() for c in f0)
+                and (len(f0) < len(f1) or any(not c.texto.strip() for c in f0))):
+            grupo = " ".join(c.texto.strip() for c in f0 if c.texto.strip())
+            grupo_f0 = list(f0)
+            filas = filas[1:]
+            despl = 1
     if len(filas) < 3:
         return falla(_m("dd.lectura.hacen_falta_cabecera_menos_2"))
     ncol = len(filas[0])
@@ -1079,7 +1218,7 @@ def leer_tabla(celdas: Sequence[Sequence[Celda]], *,
     cab = [c.texto.strip() for c in filas[0]]
     dudosos = [_m("dd.lectura.b.cabecera", texto=_v(c.texto), confianza=_fijo(c.confianza, '.0f')) for c in filas[0]
                if c.confianza < umbral]
-    marcadas += [(0, k) for k, c in enumerate(filas[0]) if c.confianza < umbral]
+    marcadas += [(despl, k) for k, c in enumerate(filas[0]) if c.confianza < umbral]
     for k, nombre in enumerate(cab):
         # un signo que el OCR da por una letra de la cabecera (medido: «Y» leída «¥» en una
         # tabla de Logisim, KTH IE1204): se toma por la letra, marcado
@@ -1096,6 +1235,11 @@ def leer_tabla(celdas: Sequence[Sequence[Celda]], *,
     cuerpo = filas[1:]
     valores: list[list[str | None]] = []
     cambios: list[str] = []
+    if grupo:
+        mg = _m("dd.lectura.cabecera_grupo", t=_v(grupo))
+        cambios.append(mg)
+        dudosos.append(mg)
+        marcadas += [(0, k) for k, c in enumerate(grupo_f0) if c.texto.strip()]
     for r, fila in enumerate(cuerpo, start=1):
         vf = []
         for k, c in enumerate(fila):
@@ -1108,15 +1252,15 @@ def leer_tabla(celdas: Sequence[Sequence[Celda]], *,
             if forma is not None and c.agujeros is not None and c.agujeros != forma:
                 dudosos.append(_m("dd.lectura.fila_ocr_lee_forma", r=_v(r), v=_v(cab[k]), v2=_v(v), v3=_v(v),
                                   v4=_v(c.agujeros[0] if c.agujeros else 0)))
-                marcadas.append((r, k))
+                marcadas.append((r + despl, k))
             if cambio:
                 cambios.append(_m("dd.lectura.b.fila", r=_v(r), v=_v(cab[k]), cambio=_v(cambio)))
                 dudosos.append(_m("dd.lectura.b.fila", r=_v(r), v=_v(cab[k]), cambio=_v(cambio)))
-                marcadas.append((r, k))
+                marcadas.append((r + despl, k))
             elif c.texto.strip() and c.confianza < umbral:
                 dudosos.append(_m("dd.lectura.b.fila_2", r=_v(r), v=_v(cab[k]), v2=_v(c.texto.strip()),
                                   confianza=_fijo(c.confianza, '.0f')))
-                marcadas.append((r, k))
+                marcadas.append((r + despl, k))
             if v is None and c.texto.strip():
                 return falla(_m("dd.lectura.a.fila_columna_no_0", r=_v(r), v=_v(cab[k]), v2=_v(c.texto.strip())),
                              cambios=cambios, dudosos=dudosos, conf=conf, donde=(r, k))
@@ -1151,7 +1295,7 @@ def leer_tabla(celdas: Sequence[Sequence[Celda]], *,
                              dudosos=dudosos, conf=conf, donde=(0, j))
             renombres.append((nombre, letra))
             dudosos.append(_m("dd.lectura.nombre_cambiado", nombre=_v(nombre), letra=_v(letra)))
-            marcadas.append((0, j))
+            marcadas.append((despl, j))
             cab[j] = letra
     unos, indif = [], []
     for j in range(k, ncol):

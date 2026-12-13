@@ -150,7 +150,12 @@ def leer_expresion(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
     terminos_leidos: list[L.LecturaExpresion] = []
     for i, psm in enumerate(_PSM):
         _tramo(cancelacion, 10 + 80 * i // len(_PSM), 10 + 80 * (i + 1) // len(_PSM))
-        gl = V.glifos(limpia, psm=psm, cancelacion=cancelacion)
+        try:
+            gl = V.glifos(limpia, psm=psm, cancelacion=cancelacion)
+        except V.VisionNoDisponible:
+            raise
+        except InfrastructureError:
+            continue          # este modo se agotó: se prueba el siguiente o el respaldo
         glifos = [L.Glifo(g.texto, g.caja.x0, g.caja.y0, g.caja.x1, g.caja.y1, _pct(g.confianza),
                           g.palabra) for g in gl]
         if xors_y_logicos:
@@ -201,7 +206,12 @@ def leer_expresion(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
                 # el nombre, antes del único «=»: letras (y cifras tras la primera)
                 lista = (_LETRAS if k == 0 else _LETRAS + "0123456789") if k < nombre_hasta \
                     else _SIMBOLOS
-                t, conf = V.simbolo(limpia, caja, lista, cancelacion=cancelacion)
+                try:
+                    t, conf = V.simbolo(limpia, caja, lista, cancelacion=cancelacion)
+                except V.VisionNoDisponible:
+                    raise
+                except InfrastructureError:
+                    t, conf = "?", 0.0      # sin leer: la lectura falla cerrado
                 if len(t) > 1 and len(set(t.upper())) == 1:
                     t = t[0].upper()        # «Cc», «XxX»: la misma letra repetida
                 if t.isalnum() and base is not None and 4 * (base - y1) > alto:
@@ -222,6 +232,8 @@ def leer_expresion(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
                 continue
             gl.append(L.Glifo(t or "?", x0, y0, x1, y1, _pct(conf), 0))
         lecturas.append(L.leer_expresion(gl, comps2, umbral=umbral))
+    if not lecturas:
+        lecturas.append(L.leer_expresion([], comps, umbral=umbral))
     _tramo(cancelacion, 90, 100)
     lec = L.elegir_lectura(lecturas)
     if logicos:
@@ -239,7 +251,8 @@ def leer_tabla(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
     """Imagen de una tabla de verdad (cabecera + filas)."""
     V.exigir()
     gris = V.cargar(datos)
-    rejilla = _huecos_de_tabla(V.celdas(gris))
+    rejilla = _sin_columnas_vacias(_sin_fila_de_grupo(V.celdas(gris)))
+    rejilla = _huecos_de_tabla(rejilla)
     if cancelacion is not None:
         cancelacion.comprobar()
     if len(rejilla) < 3 or len(rejilla[0]) < 2:
@@ -313,6 +326,32 @@ def _con_esquina(rejilla):
                       max(c.x1 for c in col), max(c.y1 for c in fila))
         rejilla = [[caja] + list(rejilla[0][1:])] + [list(f) for f in rejilla[1:]]
     return rejilla
+
+
+def _sin_columnas_vacias(rejilla):
+    """Columnas sin ninguna celda en la rejilla cruda: el hueco entre las dos
+    reglas de un separador doble (medido: ETH 2017, «Inputs | Outputs» con doble
+    raya vertical crea una columna fantasma). Se descartan antes de rellenar
+    huecos, para que el relleno no invente cajas sobre el separador."""
+    if not rejilla:
+        return rejilla
+    ncol = len(rejilla[0])
+    keep = [k for k in range(ncol) if any(k < len(f) and f[k] is not None for f in rejilla)]
+    if not keep or len(keep) == ncol:
+        return rejilla
+    return [[f[k] if k < len(f) else None for k in keep] for f in rejilla]
+
+
+def _sin_fila_de_grupo(rejilla):
+    """Banda superior de grupo («Inputs»/«Outputs» fusionadas sobre varias
+    columnas, medido: ETH 2017): si la primera fila trae menos cajas que la
+    segunda, es esa banda y se descarta para leer la tabla; la fila de nombres
+    pasa a ser la primera y recibe el tratamiento de subíndices."""
+    if len(rejilla) < 4:
+        return rejilla
+    n0 = sum(c is not None for c in rejilla[0])
+    n1 = sum(c is not None for c in rejilla[1])
+    return rejilla[1:] if 0 < n0 < n1 else rejilla
 
 
 def _huecos_de_tabla(rejilla):
