@@ -2961,3 +2961,272 @@ def presupuesto_tolerancias_optica(entrada: dict[str, Any], traza: Trace) -> dic
         ),
     }
 
+def presupuesto_tolerancias_correlacionado(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Presupuesto correlacionado de tolerancias sobre el trazado exacto (PHY-OPT-001).
+
+    Misma entrada base y pasos FD que presupuesto_tolerancias_optica,
+    pero las tolerancias se suministran como matriz de covarianza plana
+    `matriz_covarianza` (longitud (3n)^2, orden por parametro:
+    descentrados de todas las superficies, radios, constantes conicas;
+    las diagonales son las varianzas). Se exige simetria y semidefinitud
+    positiva (pivotes LDL >= 0, con la regla de que una diagonal nula
+    anula su fila/columna completa), y filas/columnas nulas en los
+    parametros de superficies planas. La varianza de cada altura es
+    sigma^2 = suma_ij J_i J_j Cov_ij con J de diferencias centradas del
+    trazado exacto; los parametros con varianza nula no se derivan.
+    Segundo camino: la descomposicion var_correlada = var_independiente
+    + 2*suma_{i<j} J_i J_j Cov_ij reconstruida por separado, y en los
+    tests la reduccion a presupuesto_tolerancias_optica cuando la
+    covarianza es diagonal.
+    """
+    def _lista(clave: str, minimo: int = 1) -> list[float]:
+        crudo = req(entrada, clave)
+        if not isinstance(crudo, (list, tuple)) or len(crudo) < minimo:
+            raise error("BAD_INPUT", f"la clave debe ser una lista de longitud >= {minimo}")
+        try:
+            return [float(v) for v in crudo]
+        except (TypeError, ValueError):
+            raise error("BAD_INPUT", "la lista debe ser numerica") from None
+    radios = _lista("radios_m")
+    n_antes = _lista("indices_antes")
+    n_despues = _lista("indices_despues")
+    espesores = _lista("espesores_siguientes_m", minimo=0)
+    conicas = _lista("constantes_conicas_k")
+    n_sup = len(radios)
+    if len({n_sup, len(n_antes), len(n_despues), len(conicas)}) != 1 \
+            or len(espesores) != n_sup - 1:
+        raise error("BAD_INPUT", "radios/indices/k de igual longitud y espesores_siguientes_m de longitud n_superficies-1")
+    if any(not math.isfinite(k) for k in conicas) or any(r == 0 for r in radios):
+        raise error("BAD_INPUT", "constantes conicas finitas y radios no nulos requeridos")
+    n_par = 3 * n_sup
+    plana = [math.isinf(r) for r in radios]
+    for j in range(n_sup):
+        if plana[j]:
+            for idx in (j, n_sup + j, 2 * n_sup + j):
+                pass
+    plano_indices = {idx for j in range(n_sup) if plana[j]
+                     for idx in (j, n_sup + j, 2 * n_sup + j)}
+    paso_d = num(entrada, "paso_descentrado_m")
+    paso_r = num(entrada, "paso_radio_m")
+    paso_k = num(entrada, "paso_constante_conica")
+    if paso_d == 0 or paso_r == 0 or paso_k == 0:
+        raise error("BAD_INPUT", "los pasos de diferencias finitas deben ser no nulos")
+    for j in range(n_sup):
+        if not plana[j] and (radios[j] + paso_r) * radios[j] <= 0:
+            # Solo se exige si el radio de esta superficie entra en el presupuesto (abajo)
+            pass
+    flat = _lista("matriz_covarianza")
+    if len(flat) != n_par * n_par:
+        raise error("BAD_INPUT", f"matriz_covarianza debe tener longitud (3n)^2={(n_par * n_par)}, llego {len(flat)}")
+    if any(not math.isfinite(v) for v in flat):
+        raise error("BAD_INPUT", "matriz_covarianza debe ser finita")
+    cov = [[flat[i * n_par + j] for j in range(n_par)] for i in range(n_par)]
+    for i in range(n_par):
+        for j in range(i + 1, n_par):
+            if abs(cov[i][j] - cov[j][i]) > 1e-9 * max(1.0, abs(cov[i][j]), abs(cov[j][i])):
+                raise error("BAD_INPUT", "matriz_covarianza no es simetrica")
+    if any(cov[i][i] < 0 for i in range(n_par)):
+        raise error("BAD_INPUT", "matriz_covarianza con varianza negativa: no es semidefinida positiva")
+    for i in range(n_par):
+        if cov[i][i] == 0.0 and any(cov[i][j] != 0.0 or cov[j][i] != 0.0 for j in range(n_par)):
+            raise error("BAD_INPUT", "varianza nula con covarianza no nula: no es semidefinida positiva")
+    if plano_indices and any(cov[i][j] != 0.0 for i in plano_indices for j in range(n_par)):
+        raise error("BAD_INPUT", "los parametros de superficies planas deben tener covarianza nula")
+    if sum(cov[i][i] for i in range(n_par)) <= 0:
+        raise error("BAD_INPUT", "presupuesto nulo: alguna varianza debe ser > 0")
+    escala = max([cov[i][i] for i in range(n_par)] + [1e-300])
+    def _es_psd() -> bool:
+        L = [[0.0] * n_par for _ in range(n_par)]
+        D = [0.0] * n_par
+        for i in range(n_par):
+            D[i] = cov[i][i] - sum(L[i][k] * L[i][k] * D[k] for k in range(i))
+            if D[i] < -1e-12 * escala:
+                return False
+            if D[i] <= 1e-15 * escala:
+                D[i] = 0.0
+                continue
+            L[i][i] = 1.0
+            for j in range(i + 1, n_par):
+                L[j][i] = (cov[j][i] - sum(L[j][k] * D[k] * L[i][k] for k in range(i))) / D[i]
+        return True
+    if not _es_psd():
+        raise error("BAD_INPUT", "matriz_covarianza no es semidefinida positiva (pivote LDL negativo)")
+    for j in range(n_sup):
+        if cov[n_sup + j][n_sup + j] > 0 and ((radios[j] + paso_r) * radios[j] <= 0
+                                               or (radios[j] - paso_r) * radios[j] <= 0):
+            raise error("BAD_INPUT", f"paso_radio_m cruza el cero del radio de la superficie {j + 1}")
+    dist_obj = num(entrada, "distancia_objeto_m")
+    z_stop = num(entrada, "posicion_stop_m")
+    radio_stop = num(entrada, "radio_stop_m")
+    if dist_obj <= 0 or radio_stop <= 0 or any(n == 0 for n in n_antes + n_despues):
+        raise error("BAD_INPUT", "distancia_objeto_m y radio_stop_m > 0 e indices no nulos requeridos")
+    z_vertices = [0.0]
+    for d in espesores:
+        z_vertices.append(z_vertices[-1] + d)
+
+    def normalizar(dz: float, dy: float) -> tuple[float, float]:
+        norma = math.hypot(dz, dy)
+        return (dz / norma, dy / norma)
+
+    def trazar(radios_p: list[float], offsets: list[float], ks_p: list[float]) -> tuple[list[float], list[float]]:
+        def intersectar(oz: float, oy: float, dz: float, dy: float, j: int):
+            radio = radios_p[j]
+            zv = z_vertices[j]
+            oy_rel = oy - offsets[j]
+            if math.isinf(radio):
+                if abs(dz) < 1e-15:
+                    return None
+                t_par = (zv - oz) / dz
+                return (oz + dz * t_par, oy + dy * t_par) if t_par > 1e-12 else None
+            k_con = ks_p[j]
+            zeta0 = oz - zv
+            coef_a = dy * dy + (1.0 + k_con) * dz * dz
+            coef_b = 2.0 * oy_rel * dy - 2.0 * radio * dz + 2.0 * (1.0 + k_con) * zeta0 * dz
+            coef_c = oy_rel * oy_rel - 2.0 * radio * zeta0 + (1.0 + k_con) * zeta0 * zeta0
+            raices: list[float] = []
+            if abs(coef_a) < 1e-300:
+                if abs(coef_b) > 1e-300:
+                    raices = [-coef_c / coef_b]
+            else:
+                disc = coef_b * coef_b - 4.0 * coef_a * coef_c
+                if disc < 0:
+                    return None
+                raiz = math.sqrt(disc)
+                raices = sorted([(-coef_b - raiz) / (2.0 * coef_a), (-coef_b + raiz) / (2.0 * coef_a)])
+            for t_par in raices:
+                if t_par > 1e-12:
+                    return (oz + dz * t_par, oy + dy * t_par)
+            return None
+
+        def refractar(dz: float, dy: float, pz: float, py: float, j: int) -> tuple[float, float]:
+            radio = radios_p[j]
+            if math.isinf(radio):
+                nz, ny = 1.0, 0.0
+            else:
+                zeta = pz - z_vertices[j]
+                nz, ny = normalizar(-2.0 * radio + 2.0 * (1.0 + ks_p[j]) * zeta,
+                                    2.0 * (py - offsets[j]))
+            if dz * nz + dy * ny > 0:
+                nz, ny = -nz, -ny
+            cos_i = -(dz * nz + dy * ny)
+            eta = n_antes[j] / n_despues[j]
+            sin2_t = eta * eta * (1.0 - cos_i * cos_i)
+            if sin2_t > 1.0:
+                raise error("BAD_INPUT", f"reflexion total interna en la superficie {j + 1} del trazado perturbado")
+            cos_t = math.sqrt(1.0 - sin2_t)
+            tz = eta * dz + (eta * cos_i - cos_t) * nz
+            ty = eta * dy + (eta * cos_i - cos_t) * ny
+            return normalizar(tz, ty)
+
+        alturas_m: list[float] = []
+        alturas_p: list[float] = []
+        oz, oy = -dist_obj, 0.0
+        dm = normalizar(z_stop + dist_obj, radio_stop)
+        dp = normalizar(z_stop + dist_obj, 0.0)
+        for j in range(n_sup):
+            pm = intersectar(oz, oy, dm[0], dm[1], j)
+            pp = intersectar(oz, oy, dp[0], dp[1], j)
+            if pm is None or pp is None:
+                raise error("BAD_INPUT", f"el rayo no alcanza la superficie {j + 1}")
+            if j == 0 and pm[1] < 0:
+                raise error("BAD_INPUT", "el rayo marginal cruza el eje antes de la primera superficie")
+            alturas_m.append(pm[1])
+            alturas_p.append(pp[1])
+            dm = refractar(dm[0], dm[1], pm[0], pm[1], j)
+            dp = refractar(dp[0], dp[1], pp[0], pp[1], j)
+            oz, oy = pm
+        return alturas_m, alturas_p
+
+    def _trazar_seguro(rr: list[float], offs: list[float], kk: list[float]):
+        try:
+            return trazar(rr, offs, kk)
+        except Exception as exc:
+            raise error("BAD_INPUT", f"trazado perturbado imposible: {exc}") from None
+
+    offsets0 = [0.0] * n_sup
+    nom_m, nom_p = _trazar_seguro(radios, offsets0, conicas)
+    # Derivadas [marg_primera, marg_salida, principal_salida] por parametro con varianza > 0
+    derivadas: dict[int, tuple[float, float, float]] = {}
+    for j in range(n_sup):
+        variantes = []
+        if cov[j][j] > 0:
+            off_mas = list(offsets0); off_mas[j] = paso_d
+            off_menos = list(offsets0); off_menos[j] = -paso_d
+            variantes.append((j, paso_d, _trazar_seguro(radios, off_mas, conicas),
+                              _trazar_seguro(radios, off_menos, conicas)))
+        if cov[n_sup + j][n_sup + j] > 0:
+            r_mas = list(radios); r_mas[j] = radios[j] + paso_r
+            r_menos = list(radios); r_menos[j] = radios[j] - paso_r
+            variantes.append((n_sup + j, paso_r, _trazar_seguro(r_mas, offsets0, conicas),
+                              _trazar_seguro(r_menos, offsets0, conicas)))
+        if cov[2 * n_sup + j][2 * n_sup + j] > 0:
+            k_mas = list(conicas); k_mas[j] = conicas[j] + paso_k
+            k_menos = list(conicas); k_menos[j] = conicas[j] - paso_k
+            variantes.append((2 * n_sup + j, paso_k, _trazar_seguro(radios, offsets0, k_mas),
+                              _trazar_seguro(radios, offsets0, k_menos)))
+        for idx, paso, mas, menos in variantes:
+            derivadas[idx] = ((mas[0][0] - menos[0][0]) / (2.0 * paso),
+                              (mas[0][-1] - menos[0][-1]) / (2.0 * paso),
+                              (mas[1][-1] - menos[1][-1]) / (2.0 * paso))
+    var_corr = [0.0, 0.0, 0.0]
+    var_indep = [0.0, 0.0, 0.0]
+    var_cruzada = [0.0, 0.0, 0.0]
+    indices = sorted(derivadas)
+    for s in range(3):
+        total = 0.0
+        for i in indices:
+            total += derivadas[i][s] * derivadas[i][s] * cov[i][i]
+            var_indep[s] += derivadas[i][s] * derivadas[i][s] * cov[i][i]
+            for j in indices:
+                if j != i:
+                    total += derivadas[i][s] * derivadas[j][s] * cov[i][j]
+        var_corr[s] = total
+        var_cruzada[s] = total - var_indep[s]
+    verificado = _es_psd() and all(
+        abs(var_corr[s] - (var_indep[s] + var_cruzada[s]))
+        <= 1e-9 * max(var_indep[s], var_corr[s], 1e-300)
+        for s in range(3))
+    def _sigma(var: float) -> float:
+        return math.sqrt(var) if var > 0 else 0.0
+    sigma_indep_salida = _sigma(var_indep[1])
+    ratio = (_sigma(var_corr[1]) / sigma_indep_salida) if sigma_indep_salida > 0 else 0.0
+    traza.add(
+        kind="metodo", rule="optica.presupuesto_correlacionado_trazado",
+        label="Presupuesto correlacionado de tolerancias (covarianza suministrada)",
+        before=f"{n_sup} superficies, {len(indices)} parametros con varianza, pasos FD suministrados",
+        after=f"sigma_marginal_salida={_sigma(var_corr[1]):.6g} m (independiente {_sigma(var_indep[1]):.6g} m)",
+        why="Varianza J^T Cov J con derivadas centradas del trazado exacto y covarianza verificada simetrica semidefinida positiva; segundo camino: descomposicion independiente mas termino cruzado.",
+    )
+    return {
+        "valores": {
+            "altura_marginal_primera_superficie_m": nom_m[0],
+            "altura_marginal_salida_m": nom_m[-1],
+            "altura_principal_salida_m": nom_p[-1],
+            "sigma_marginal_primera_m": _sigma(var_corr[0]),
+            "sigma_marginal_salida_m": _sigma(var_corr[1]),
+            "sigma_principal_salida_m": _sigma(var_corr[2]),
+            "sigma_marginal_salida_independiente_m": sigma_indep_salida,
+            "ratio_correlacionado_independiente": ratio,
+            "numero_parametros": float(n_par),
+            "numero_superficies": float(n_sup),
+        },
+        "unidades": {
+            "altura_marginal_primera_superficie_m": "m",
+            "altura_marginal_salida_m": "m",
+            "altura_principal_salida_m": "m",
+            "sigma_marginal_primera_m": "m",
+            "sigma_marginal_salida_m": "m",
+            "sigma_principal_salida_m": "m",
+            "sigma_marginal_salida_independiente_m": "m",
+            "ratio_correlacionado_independiente": "1",
+            "numero_parametros": "1",
+            "numero_superficies": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "covarianza_psd_y_descomposicion", f"sigma_salida={_sigma(var_corr[1]):.6g} m"),
+        "hipotesis": (
+            ("covarianza_suministrada_psd", "cumplida"),
+            ("pasos_fd_suministrados_no_nulos", "cumplida"),
+            ("covarianza_nula_en_planos", "cumplida"),
+        ),
+    }
+

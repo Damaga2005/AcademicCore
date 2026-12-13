@@ -761,3 +761,72 @@ def test_presupuesto_tolerancias_optica_rss():
               {**base, "radios_m": [0.1, float("inf")],
                "sigmas_descentrado_m": [0.0, 1e-5],
                "sigmas_radio_m": [0.0, 0.0], "sigmas_constante_conica": [0.0, 0.0]})
+
+def _cov_plana(diag, pares):
+    # Orden declarado: descentrados (sup 0..n-1), radios, constantes.
+    n = len(diag)
+    m = [0.0] * (n * n)
+    for i, v in enumerate(diag):
+        m[i * n + i] = v
+    for (i, j), v in pares.items():
+        m[i * n + j] = v
+        m[j * n + i] = v
+    return m
+
+
+def test_presupuesto_tolerancias_correlacionado():
+    base = {"radios_m": [0.1, -0.08], "indices_antes": [1.0, 1.5],
+            "indices_despues": [1.5, 1.0], "espesores_siguientes_m": [0.01],
+            "distancia_objeto_m": 0.5, "posicion_stop_m": -0.1, "radio_stop_m": 0.02,
+            "constantes_conicas_k": [-1.0, -1.0],
+            "paso_descentrado_m": 1e-5, "paso_radio_m": 1e-5, "paso_constante_conica": 0.01}
+    diag = [(1e-5) ** 2, (5e-6) ** 2, (1e-4) ** 2, (5e-5) ** 2, 0.05 ** 2, 0.02 ** 2]
+    # Diagonal: debe reproducir el presupuesto RSS independiente
+    r_diag = _calc("presupuesto_tolerancias_correlacionado",
+                   {**base, "matriz_covarianza": _cov_plana(diag, {})})
+    assert r_diag.ok
+    r_rss = _calc("presupuesto_tolerancias_optica",
+                  {**base, "sigmas_descentrado_m": [1e-5, 5e-6],
+                   "sigmas_radio_m": [1e-4, 5e-5],
+                   "sigmas_constante_conica": [0.05, 0.02]})
+    assert r_diag.valores["sigma_marginal_salida_m"] == pytest.approx(
+        r_rss.valores["sigma_marginal_salida_m"], rel=1e-6)
+    assert r_diag.valores["ratio_correlacionado_independiente"] == pytest.approx(1.0, rel=1e-9)
+    # Solo descentrados de ambas superficies, correlacion rho=0.5
+    sd0, sd1 = 1e-5, 2e-5
+    cov01 = 0.5 * sd0 * sd1
+    diag_d = [sd0 ** 2, sd1 ** 2, 0.0, 0.0, 0.0, 0.0]
+    r_corr = _calc("presupuesto_tolerancias_correlacionado",
+                   {**base, "matriz_covarianza": _cov_plana(diag_d, {(0, 1): cov01})})
+    assert r_corr.ok
+    derivs = []
+    for j in (0, 1):
+        sens = _calc("sensibilidad_tolerancias_optica",
+                     {**base, "superficie_afectada_j": j,
+                      "paso_descentrado_m": 1e-5, "paso_radio_m": 1e-5})
+        derivs.append(sens.valores["sensibilidad_marginal_salida_descentrado"])
+    var_esp = ((derivs[0] * sd0) ** 2 + (derivs[1] * sd1) ** 2
+               + 2 * cov01 * derivs[0] * derivs[1])
+    assert r_corr.valores["sigma_marginal_salida_m"] ** 2 == pytest.approx(var_esp, rel=1e-6)
+    # Cancelacion rho=-1 con sigmas proporcionales a las inversas de las derivadas
+    sd1_canc = abs(derivs[0] / derivs[1]) * sd0
+    diag_c = [sd0 ** 2, sd1_canc ** 2, 0.0, 0.0, 0.0, 0.0]
+    r_canc = _calc("presupuesto_tolerancias_correlacionado",
+                   {**base, "matriz_covarianza": _cov_plana(diag_c, {(0, 1): -sd0 * sd1_canc})})
+    assert r_canc.ok
+    assert (r_canc.valores["sigma_marginal_salida_m"]
+            <= 1e-3 * r_canc.valores["sigma_marginal_salida_independiente_m"])
+    # No semidefinida positiva (rho = 3 imposible) y presupuesto nulo
+    with pytest.raises(Exception):
+        _calc("presupuesto_tolerancias_correlacionado",
+              {**base, "matriz_covarianza": _cov_plana([1e-10, 1e-10, 0.0, 0.0, 0.0, 0.0],
+                                                       {(0, 1): 3e-10})})
+    with pytest.raises(Exception):
+        _calc("presupuesto_tolerancias_correlacionado",
+              {**base, "matriz_covarianza": [0.0] * 36})
+    # Sigma en superficie plana (la segunda superficie pasa a infinita)
+    diag_plana = [0.0, 1e-10, 0.0, 0.0, 0.0, 0.0]
+    with pytest.raises(Exception):
+        _calc("presupuesto_tolerancias_correlacionado",
+              {**base, "radios_m": [0.1, float("inf")],
+               "matriz_covarianza": _cov_plana(diag_plana, {})})
