@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: fracción orbital y span en el globo (187ª capa)
+
+- Fracción orbital cubierta por las muestras y span temporal de la trayectoria en el resumen del Workbench (helpers puros verificados sobre cerrados exactos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 640 tareas (186ª capa)
 
 - El óptimo exacto con deadlines sube de 620 a 640 tareas y el presupuesto por defecto a 250000 nodos (estructurado de 640 en 205121 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).

@@ -2535,6 +2535,25 @@ def _orbit_normal_ra_dec_deg(track_units):
     ra = math.degrees(math.atan2(normal[1], normal[0])) % 360.0
     return (ra, dec)
 
+
+
+def _orbit_fraction_completed(track_units):
+    """Fracción orbital cubierta por las muestras: recorrido
+    angular total/360; None sin dos muestras."""
+    total = _subpoint_total_angle_deg(track_units)
+    if total is None:
+        return None
+    return total / 360.0
+
+
+def _track_time_span_s(track_units, sample_step_s):
+    """Span temporal (s) de la trayectoria de muestras:
+    (n−1)·paso; None sin dos muestras o sin paso válido."""
+    if (sample_step_s is None or sample_step_s <= 0
+            or len(track_units) < 2):
+        return None
+    return (len(track_units) - 1) * sample_step_s
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -3088,6 +3107,10 @@ class _GlobeWidget(QWidget):
             if _radec is not None:
                 _ra_txt = f"{_radec[0]:.0f}° " if _radec[0] is not None else ""
                 _summary = _summary + (f"Momento ang.: {_ra_txt}Dec {_radec[1]:+.1f}°",)
+            _ofrac = _orbit_fraction_completed(self.track_points)
+            _span = _track_time_span_s(self.track_points, getattr(self, "_track_step_s", None))
+            if _ofrac is not None and _span is not None:
+                _summary = _summary + (f"Fracción orbital: {_ofrac:.3f}", f"Span muestras: {_span:.0f} s")
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:

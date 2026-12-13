@@ -2179,6 +2179,36 @@ def test_globe_direccion_momento_angular(panel):
     radec = _orbit_normal_ra_dec_deg(w.track_points)
     assert radec is not None and -90.0 <= radec[1] <= 90.0
 
+def test_globe_fraccion_orbital_y_span(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _orbit_fraction_completed,
+        _subpoint_total_angle_deg,
+        _track_time_span_s,
+    )
+
+    def u_eq(lon_deg):
+        lo = math.radians(lon_deg)
+        return (math.cos(lo), math.sin(lo), 0.0)
+
+    tr = [u_eq(a) for a in (0, 10, 20, 30)]
+    assert _orbit_fraction_completed(tr) == pytest.approx(
+        30.0 / 360.0, rel=1e-12)
+    assert _track_time_span_s(tr, 300.0) == pytest.approx(900.0, abs=1e-12)
+    assert _orbit_fraction_completed(tr[:1]) is None
+    assert _track_time_span_s(tr, None) is None
+    assert _track_time_span_s(tr[:1], 300.0) is None
+    w = _GlobeWidget()
+    frac = _orbit_fraction_completed(w.track_points)
+    span = _track_time_span_s(w.track_points, w._track_step_s)
+    assert frac is not None and span is not None
+    assert frac * 360.0 == pytest.approx(
+        _subpoint_total_angle_deg(w.track_points), rel=1e-12)
+    assert span == pytest.approx(
+        (len(w.track_points) - 1) * w._track_step_s, rel=1e-12)
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
