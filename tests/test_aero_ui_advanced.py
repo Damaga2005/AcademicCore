@@ -2017,6 +2017,52 @@ def test_globe_tasas_norte_este_gs(panel):
         w._station_unit, w.track_points, w._track_radii,
         w._track_step_s) is not None
 
+def test_globe_tasa_vertical_gs(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _station_east_rate_km_s,
+        _station_north_rate_km_s,
+        _station_vertical_rate_km_s,
+    )
+
+    def u_latlon(lat_deg, lon_deg):
+        la, lo = math.radians(lat_deg), math.radians(lon_deg)
+        return (math.cos(la) * math.cos(lo), math.cos(la) * math.sin(lo),
+                math.sin(la))
+
+    s = (1.0, 0.0, 0.0)
+    tr = [s, u_latlon(30.0, 0.0)]
+    esp = ((6771000.0 * math.cos(math.radians(30.0)) - 6371000.0)
+           - 400000.0) / 1000.0 / 300.0
+    assert _station_vertical_rate_km_s(
+        s, tr, [6771000.0] * 2, 300.0) == pytest.approx(esp, rel=1e-12)
+    tr2 = [u_latlon(30.0, 0.0), u_latlon(60.0, 0.0)]
+    esp2 = (6771000.0 * (math.cos(math.radians(60.0))
+                         - math.cos(math.radians(30.0))) / 1000.0 / 300.0)
+    assert _station_vertical_rate_km_s(
+        s, tr2, [6771000.0] * 2, 300.0) == pytest.approx(esp2, rel=1e-12)
+    assert _station_vertical_rate_km_s(s, tr, [6771000.0] * 2, None) is None
+    assert _station_vertical_rate_km_s(
+        s, tr[:1], [6771000.0], 300.0) is None
+    w = _GlobeWidget()
+    nr = _station_north_rate_km_s(w._station_unit, w.track_points,
+                                  w._track_radii, w._track_step_s)
+    er = _station_east_rate_km_s(w._station_unit, w.track_points,
+                                 w._track_radii, w._track_step_s)
+    vr = _station_vertical_rate_km_s(w._station_unit, w.track_points,
+                                     w._track_radii, w._track_step_s)
+    assert vr is not None and nr is not None and er is not None
+    p0 = [w.track_points[0][i] * w._track_radii[0]
+          - w._station_unit[i] * 6371000.0 for i in range(3)]
+    p1 = [w.track_points[1][i] * w._track_radii[1]
+          - w._station_unit[i] * 6371000.0 for i in range(3)]
+    mag = math.sqrt(sum((p1[i] - p0[i]) ** 2
+                        for i in range(3))) / w._track_step_s / 1000.0
+    assert math.sqrt(nr * nr + er * er + vr * vr) == pytest.approx(
+        mag, rel=1e-12)
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

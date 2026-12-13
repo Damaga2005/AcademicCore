@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: tasa vertical GS en el globo (177ª capa)
+
+- Tasa de la componente vertical del alcance GS en el resumen del Workbench (helper puro verificado sobre cerrados exactos e identidad de la terna N/E/U en el preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 540 tareas (176ª capa)
 
 - El óptimo exacto con deadlines sube de 520 a 540 tareas con las cotas/memoización vigentes (estructurado de 540 en 146071 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).

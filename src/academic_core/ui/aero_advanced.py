@@ -2450,6 +2450,22 @@ def _station_east_rate_km_s(station_unit, track_units, radii_m,
         return None
     return (c1[1] - c0[1]) / sample_step_s
 
+
+
+def _station_vertical_rate_km_s(station_unit, track_units, radii_m,
+                                sample_step_s):
+    """Tasa de la componente vertical del alcance (km/s) por
+    diferencia finita entre las dos primeras muestras; None sin
+    dos muestras/radios alineados o sin paso válido."""
+    if (sample_step_s is None or sample_step_s <= 0
+            or len(track_units) < 2 or len(radii_m) < 2):
+        return None
+    v0 = _station_vertical_range_km(station_unit, track_units[0],
+                                    radii_m[0])
+    v1 = _station_vertical_range_km(station_unit, track_units[1],
+                                    radii_m[1])
+    return (v1 - v0) / sample_step_s
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -2983,6 +2999,9 @@ class _GlobeWidget(QWidget):
             _er = _station_east_rate_km_s(self._station_unit, self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
             if _nr is not None and _er is not None:
                 _summary = _summary + (f"Tasa N/E GS: {_nr:+.2f}/{_er:+.2f} km/s",)
+            _vr = _station_vertical_rate_km_s(self._station_unit, self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
+            if _vr is not None:
+                _summary = _summary + (f"Tasa vert. GS: {_vr:+.2f} km/s",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
