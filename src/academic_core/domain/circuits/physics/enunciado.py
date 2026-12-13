@@ -145,6 +145,8 @@ ALIAS: dict[str, tuple[str, ...]] = {
     "trazado 3d": ("trazado_optico_skew_3d",),
     "choque elastico dinamico": ("colision_relativista_dinamica",),
     "reparto de momentos dinamico": ("colision_relativista_dinamica",),
+    "colision inelastica dinamica": ("colision_relativista_dinamica_inelastica",),
+    "reparto inelastico": ("colision_relativista_dinamica_inelastica",),
     "creacion de particulas": ("colision_relativista_creacion",),
     "colision inelastica relativista": ("colision_relativista_creacion",),
     "multicuerpo": ("colision_relativista_multicuerpo",),

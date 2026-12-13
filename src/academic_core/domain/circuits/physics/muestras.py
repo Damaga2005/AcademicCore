@@ -1542,6 +1542,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
 
     "colision_relativista_dinamica": {"masa_proyectil_kg": 1.67262192369e-27, "masa_blanco_kg": 1.67262192369e-27, "energia_proyectil_total_J": 3.10545425e-10, "angulo_cm_rad": 1.5707963267948966},
 
+    "colision_relativista_dinamica_inelastica": {"masa_proyectil_kg": 1.67262192369e-27, "masa_blanco_kg": 1.67262192369e-27, "energia_proyectil_total_J": 3.10545425e-10, "masa_producto1_kg": 1.67262192369e-27, "masa_producto2_kg": 1.67262192369e-27, "angulo_cm_rad": 1.0},
+
 }
 
 

@@ -1050,3 +1050,65 @@ def test_colision_relativista_dinamica():
         _calc("colision_relativista_dinamica",
               {**base, "energia_proyectil_total_J": 0.5 * m_p * c_luz ** 2,
                "angulo_cm_rad": 1.0})
+
+def test_colision_relativista_dinamica_inelastica():
+    c_luz = 299792458.0
+    m_p = 1.67262192369e-27
+    e_lit = 1.602176634e-19
+    e_a = m_p * c_luz ** 2 + 1e9 * e_lit  # proton con 1 GeV cinetica
+    base = {"masa_proyectil_kg": m_p, "masa_blanco_kg": m_p,
+            "energia_proyectil_total_J": e_a}
+    # Reduccion elastica: masas finales = iniciales -> misma salida que
+    # la op. dinamica elastica para el mismo angulo CM.
+    r_inel = _calc("colision_relativista_dinamica_inelastica",
+                   {**base, "masa_producto1_kg": m_p, "masa_producto2_kg": m_p,
+                    "angulo_cm_rad": 1.0})
+    assert r_inel.ok
+    r_el = _calc("colision_relativista_dinamica", {**base, "angulo_cm_rad": 1.0})
+    for clave in ("energia_producto1_lab_J", "energia_producto2_lab_J",
+                  "momento_producto1_x_kg_m_s", "momento_producto1_z_kg_m_s",
+                  "momento_producto2_x_kg_m_s", "momento_producto2_z_kg_m_s"):
+        assert r_inel.valores[clave] == pytest.approx(r_el.valores[clave], rel=1e-9)
+    # Limite hacia adelante contra la op. de creacion (energias lab):
+    # proyectil con 4 GeV cinetica, productos p + 2p sobre el umbral.
+    e_a4 = m_p * c_luz ** 2 + 4e9 * e_lit
+    entrada_c = {"masa_proyectil_kg": m_p, "masa_blanco_kg": m_p,
+                 "energia_proyectil_total_J": e_a4,
+                 "masa_producto1_kg": m_p, "masa_producto2_kg": 2 * m_p}
+    r_fwd = _calc("colision_relativista_dinamica_inelastica",
+                  {**entrada_c, "angulo_cm_rad": 0.0})
+    r_cre = _calc("colision_relativista_creacion", entrada_c)
+    assert r_fwd.ok and r_cre.ok
+    assert r_fwd.valores["energia_producto1_lab_J"] == pytest.approx(
+        r_cre.valores["energia_producto1_lab_J"], rel=1e-12)
+    assert r_fwd.valores["energia_producto2_lab_J"] == pytest.approx(
+        r_cre.valores["energia_producto2_lab_J"], rel=1e-12)
+    assert r_fwd.valores["momento_cm_magnitud_kg_m_s"] == pytest.approx(
+        r_cre.valores["momento_cm_producto_kg_m_s"], rel=1e-12)
+    # Conservacion e invariante s desde la salida (theta=pi/2, productos pesados)
+    r = _calc("colision_relativista_dinamica_inelastica",
+              {**entrada_c, "angulo_cm_rad": math.pi / 2})
+    assert r.ok
+    e_tot = e_a4 + m_p * c_luz ** 2
+    p_a = math.sqrt(e_a4 ** 2 - (m_p * c_luz ** 2) ** 2) / c_luz
+    assert (r.valores["energia_producto1_lab_J"]
+            + r.valores["energia_producto2_lab_J"]) == pytest.approx(e_tot, rel=1e-12)
+    suma_px = (r.valores["momento_producto1_x_kg_m_s"]
+               + r.valores["momento_producto2_x_kg_m_s"])
+    suma_pz = (r.valores["momento_producto1_z_kg_m_s"]
+               + r.valores["momento_producto2_z_kg_m_s"])
+    assert suma_px == pytest.approx(p_a, rel=1e-12, abs=1e-30)
+    assert suma_pz == pytest.approx(0.0, abs=1e-30)
+    s_esp = e_tot ** 2 - (p_a * c_luz) ** 2
+    s_sal = e_tot ** 2 - c_luz ** 2 * (suma_px ** 2 + suma_pz ** 2)
+    assert s_sal == pytest.approx(s_esp, rel=1e-12)
+    assert r.valores["energia_disponible_cm_J"] > 0
+    # Rechazos: angulo fuera de [0, pi] y bajo el umbral del canal
+    with pytest.raises(Exception):
+        _calc("colision_relativista_dinamica_inelastica",
+              {**base, "masa_producto1_kg": m_p, "masa_producto2_kg": m_p,
+               "angulo_cm_rad": 3.5})
+    with pytest.raises(Exception):
+        _calc("colision_relativista_dinamica_inelastica",
+              {**base, "masa_producto1_kg": 5 * m_p, "masa_producto2_kg": 5 * m_p,
+               "angulo_cm_rad": 1.0})

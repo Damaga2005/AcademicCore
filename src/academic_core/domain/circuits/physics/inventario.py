@@ -176,6 +176,7 @@ _EXCEPCIONES: dict[str, str] = {
     "trazado_optico_asferico": "PHY-OPT-001",
     "trazado_optico_skew_3d": "PHY-OPT-001",
     "colision_relativista_creacion": "PHY-PAR-002",
+    "colision_relativista_dinamica_inelastica": "PHY-PAR-002",
     "colision_relativista_multicuerpo": "PHY-PAR-002",
     "histeresis_play_preisach_elemental": "PHY-MAT-004",
     "niveles_moleculares_acoplados": "PHY-ATM-002",

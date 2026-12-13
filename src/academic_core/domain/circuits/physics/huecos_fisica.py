@@ -3994,3 +3994,108 @@ def colision_relativista_dinamica(entrada: dict[str, Any], traza: Trace) -> dict
         ),
     }
 
+def colision_relativista_dinamica_inelastica(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Colision relativista inelastica dinamica de dos cuerpos (PHY-PAR-002).
+
+    Generaliza colision_relativista_dinamica (elastica) a productos de
+    masas suministradas m1/m2, que pueden diferir de las iniciales
+    (creacion o aniquilacion de masa en el canal de dos cuerpos): blanco
+    en reposo, proyectil a lo largo de +x y angulo de scattering en el
+    CM del producto 1 suministrados (plano x-z declarado). En el CM,
+    E1* sale del invariante s y p* de E1*; el reparto final en
+    laboratorio se obtiene rotando al angulo dado y aplicando el boost.
+    Umbral obligatorio: sqrt(s) >= (m1+m2)c^2. Con m1/m2 iguales a las
+    iniciales se reduce a la dinamica elastica; hacia adelante
+    (angulo 0) las energias de laboratorio coinciden con las de
+    colision_relativista_creacion.
+    Segundo camino: conservacion de E/p totales en el laboratorio y
+    reconstruccion de s desde el estado final en el laboratorio.
+    """
+    m_a = num(entrada, "masa_proyectil_kg")
+    m_b = num(entrada, "masa_blanco_kg")
+    m1 = num(entrada, "masa_producto1_kg")
+    m2 = num(entrada, "masa_producto2_kg")
+    e_a = num(entrada, "energia_proyectil_total_J")
+    theta = num(entrada, "angulo_cm_rad")
+    if min(m_a, m_b, m1, m2) <= 0 or e_a <= 0:
+        raise error("BAD_INPUT", "masas > 0 y energia_proyectil_total_J > 0 requeridas")
+    if not (0.0 <= theta <= math.pi):
+        raise error("BAD_INPUT", "angulo_cm_rad debe estar en [0, pi] (plano de scattering x-z declarado)")
+    c_luz = _cte("c")
+    c2 = c_luz * c_luz
+    ea, eb, e1m, e2m = m_a * c2, m_b * c2, m1 * c2, m2 * c2
+    if e_a < ea:
+        raise error("BAD_INPUT", "energia_proyectil_total_J debe ser >= m_proyectil*c^2")
+    p_a = math.sqrt(max(0.0, e_a * e_a - ea * ea)) / c_luz
+    e_tot = e_a + eb
+    s_inv = e_tot * e_tot - (p_a * c_luz) ** 2
+    raiz_s = math.sqrt(s_inv)
+    if raiz_s < e1m + e2m:
+        raise error("BAD_INPUT", "bajo el umbral del canal: sqrt(s) < (m1+m2)c^2 (sin creacion posible)")
+    e1_cm = (s_inv + e1m * e1m - e2m * e2m) / (2.0 * raiz_s)
+    e2_cm = raiz_s - e1_cm
+    p_cm = math.sqrt(max(0.0, e1_cm * e1_cm - e1m * e1m)) / c_luz
+    beta_cm = p_a * c_luz / e_tot
+    gamma_cm = 1.0 / math.sqrt(1.0 - beta_cm * beta_cm)
+    cos_t, sin_t = math.cos(theta), math.sin(theta)
+    p1x_cm, p1z_cm = p_cm * cos_t, p_cm * sin_t
+    p2x_cm, p2z_cm = -p1x_cm, -p1z_cm
+    e1_lab = gamma_cm * (e1_cm + beta_cm * p1x_cm * c_luz)
+    p1x_lab = gamma_cm * (p1x_cm + beta_cm * e1_cm / c_luz)
+    p1z_lab = p1z_cm
+    e2_lab = gamma_cm * (e2_cm + beta_cm * p2x_cm * c_luz)
+    p2x_lab = gamma_cm * (p2x_cm + beta_cm * e2_cm / c_luz)
+    p2z_lab = p2z_cm
+    suma_e = e1_lab + e2_lab
+    suma_px = p1x_lab + p2x_lab
+    suma_pz = p1z_lab + p2z_lab
+    s_final = suma_e * suma_e - c2 * (suma_px * suma_px + suma_pz * suma_pz)
+    verificado = (math.isclose(suma_e, e_tot, rel_tol=1e-12)
+                  and math.isclose(suma_px, p_a, rel_tol=1e-12, abs_tol=1e-30)
+                  and math.isclose(suma_pz, 0.0, abs_tol=1e-27)
+                  and math.isclose(s_final, s_inv, rel_tol=1e-12))
+    traza.add(
+        kind="metodo", rule="relatividad.colision_inelastica_dinamica",
+        label="Colision inelastica dinamica (reparto desde masas finales y angulo CM)",
+        before=f"E_proyectil={e_a:.6g} J, m1+m2={(m1 + m2):g} kg, angulo_CM={theta:.6g} rad",
+        after=f"p*={p_cm:.6g} kg·m/s, E1_lab={e1_lab:.6g} J, E2_lab={e2_lab:.6g} J",
+        why="Reparto inelastico calculado desde las masas finales y el angulo de scattering en el CM con boost al laboratorio; segundo camino: conservacion E/p y reconstruccion de s.",
+    )
+    return {
+        "valores": {
+            "energia_disponible_cm_J": raiz_s - (e1m + e2m),
+            "momento_cm_magnitud_kg_m_s": p_cm,
+            "sqrt_s_J": raiz_s,
+            "angulo_cm_rad": theta,
+            "energia_producto1_lab_J": e1_lab,
+            "energia_producto2_lab_J": e2_lab,
+            "momento_producto1_x_kg_m_s": p1x_lab,
+            "momento_producto1_y_kg_m_s": 0.0,
+            "momento_producto1_z_kg_m_s": p1z_lab,
+            "momento_producto2_x_kg_m_s": p2x_lab,
+            "momento_producto2_y_kg_m_s": 0.0,
+            "momento_producto2_z_kg_m_s": p2z_lab,
+        },
+        "unidades": {
+            "energia_disponible_cm_J": "J",
+            "momento_cm_magnitud_kg_m_s": "kg m/s",
+            "sqrt_s_J": "J",
+            "angulo_cm_rad": "rad",
+            "energia_producto1_lab_J": "J",
+            "energia_producto2_lab_J": "J",
+            "momento_producto1_x_kg_m_s": "kg m/s",
+            "momento_producto1_y_kg_m_s": "kg m/s",
+            "momento_producto1_z_kg_m_s": "kg m/s",
+            "momento_producto2_x_kg_m_s": "kg m/s",
+            "momento_producto2_y_kg_m_s": "kg m/s",
+            "momento_producto2_z_kg_m_s": "kg m/s",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "conservacion_e_p_s_inelastica", f"sumaE={suma_e:.6g} J, sumaPx={suma_px:.6g} kg·m/s"),
+        "hipotesis": (
+            ("canal_dos_cuerpos_masas_finales_suministradas", "asumida"),
+            ("blanco_en_reposo_en_el_laboratorio", "cumplida"),
+            ("plano_scattering_xz_declarado", "asumida"),
+            ("angulo_cm_suministrado", "cumplida"),
+        ),
+    }
+
