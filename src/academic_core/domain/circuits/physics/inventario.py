@@ -178,6 +178,8 @@ _EXCEPCIONES: dict[str, str] = {
     "rotor_rigido_energetico": "PHY-QNT-001",
     "particula_caja_3d": "PHY-QNT-001",
     "esperanzas_hidrogenoides": "PHY-QNT-001",
+    "pozo_finito_1d_enlazados": "PHY-QNT-001",
+    "oscilador_3d_isotropo": "PHY-QNT-001",
     "niveles_moleculares_distorsion_centrifuga": "PHY-ATM-002",
     "niveles_moleculares_orden_superior": "PHY-ATM-002",
     "regresion_experimental": "PHY-EXP-002",

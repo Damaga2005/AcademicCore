@@ -555,3 +555,57 @@ def test_esperanzas_hidrogenoides_1s():
         -r.valores["energia_nivel_eV"] * _cte("e"), rel=1e-12)
     with pytest.raises(Exception):
         _calc("esperanzas_hidrogenoides", {"Z": 1, "n": 1, "l": 1})
+
+def test_pozo_finito_ligados_residuos_y_limite_infinito():
+    hbar = 1.054571817e-34
+    m_e = 9.1093837015e-31
+    e_lit = 1.602176634e-19
+    a = 5e-10
+    v0 = 2.0 * e_lit
+    base = {"masa_kg": m_e, "semi_ancho_a_m": a, "profundidad_v0_J": v0}
+    r = _calc("pozo_finito_1d_enlazados", {**base, "indice_estado_s": 0})
+    assert r.ok
+    # R ~ 3.62: umbrales pi/2 y pi por debajo de R -> 3 estados ligados
+    assert r.valores["numero_estados_ligados"] == 3.0
+    assert r.valores["es_par"] == 1.0
+    xi, eta = r.valores["xi"], r.valores["eta"]
+    assert xi * math.tan(xi) == pytest.approx(eta, rel=1e-6)  # ecuacion par, independiente
+    assert r.valores["energia_J"] == pytest.approx(hbar**2 * xi**2 / (2 * m_e * a**2) - v0, rel=1e-9)
+    assert r.valores["energia_J"] == pytest.approx(-hbar**2 * eta**2 / (2 * m_e * a**2), rel=1e-6)
+    assert -v0 < r.valores["energia_J"] < 0.0
+    r1 = _calc("pozo_finito_1d_enlazados", {**base, "indice_estado_s": 1})
+    assert r1.valores["es_par"] == 0.0
+    xi1, eta1 = r1.valores["xi"], r1.valores["eta"]
+    assert -xi1 / math.tan(xi1) == pytest.approx(eta1, rel=1e-6)  # ecuacion impar
+    assert r1.valores["energia_J"] > r.valores["energia_J"]
+    with pytest.raises(Exception):
+        _calc("pozo_finito_1d_enlazados", {**base, "indice_estado_s": 3})
+    # Limite de pozo profundo (R=40): (E+V0) se acerca al pozo infinito desde abajo
+    a2 = 1e-9
+    v0_prof = 1600.0 * hbar**2 / (2 * m_e * a2**2)
+    rp = _calc("pozo_finito_1d_enlazados", {"masa_kg": m_e, "semi_ancho_a_m": a2,
+                    "profundidad_v0_J": v0_prof, "indice_estado_s": 0})
+    e_inf = hbar**2 * math.pi**2 / (8 * m_e * a2**2)
+    ratio = rp.valores["energia_desde_fondo_J"] / e_inf
+    assert 0.90 < ratio < 1.0
+
+
+def test_oscilador_3d_isotropo_niveles_y_degeneracion():
+    r = _calc("oscilador_3d_isotropo")
+    assert r.ok
+    hbar = 1.054571817e-34
+    m_e = 9.1093837015e-31
+    omega = 1e14
+    # nr=1, l=1 -> N=3: E = 4.5 hbar omega, degeneracion total 10, a l fijo 3
+    assert r.valores["numero_total_N"] == 3.0
+    assert r.valores["energia_J"] == pytest.approx(hbar * omega * 4.5, rel=1e-9)
+    assert r.valores["degeneracion_total_enumerada"] == 10.0
+    assert r.valores["degeneracion_l_fijo_enumerada"] == 3.0
+    b_esp = math.sqrt(hbar / (m_e * omega))
+    assert r.valores["longitud_oscilador_b_m"] == pytest.approx(b_esp, rel=1e-9)
+    assert r.valores["r2_medio_m2"] == pytest.approx(b_esp**2 * 4.5, rel=1e-9)
+    r0 = _calc("oscilador_3d_isotropo", {"masa_kg": m_e, "frecuencia_angular_rad_s": omega,
+                 "nr": 0, "l": 0})
+    assert r0.valores["energia_J"] == pytest.approx(hbar * omega * 1.5, rel=1e-9)
+    assert r0.valores["degeneracion_total_enumerada"] == 1.0
+    assert r0.valores["r2_medio_m2"] == pytest.approx(b_esp**2 * 1.5, rel=1e-9)

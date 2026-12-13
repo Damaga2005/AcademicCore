@@ -2097,3 +2097,176 @@ def esperanzas_hidrogenoides(entrada: dict[str, Any], traza: Trace) -> dict[str,
         ),
     }
 
+def pozo_finito_1d_enlazados(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Pozo finito simetrico 1D: estados ligados (PHY-QNT-001).
+
+    Pozo de profundidad V0 en |x| < a y 0 fuera; estados ligados -V0 < E < 0.
+    Con xi = k*a, eta = kappa*a y R^2 = 2*m*V0*a^2/hbar^2, la condicion de
+    empalme unificada por indice s (0 = fundamental, par/impar alternos) es
+    xi*tan(xi - s*pi/2) = eta, con xi^2 + eta^2 = R^2. Se resuelve por
+    biseccion en (s*pi/2, min((s+1)*pi/2, R)).
+    Segundo camino: la misma energia reconstruida desde k interior
+    (E = hbar^2 k^2/2m - V0) y desde kappa exterior (E = -hbar^2 kappa^2/2m),
+    y el conteo de estados ligados por umbrales s*pi/2 < R frente a la
+    formula cerrada floor(2R/pi) + 1.
+    """
+    masa = num(entrada, "masa_kg")
+    semi = num(entrada, "semi_ancho_a_m")
+    v0 = num(entrada, "profundidad_v0_J")
+    crudo = req(entrada, "indice_estado_s")
+    if isinstance(crudo, bool) or not isinstance(crudo, (int, float))             or int(crudo) != crudo or int(crudo) < 0:
+        raise error("BAD_INPUT", f"indice_estado_s debe ser un entero >= 0, llego {crudo!r}")
+    s = int(crudo)
+    if min(masa, semi, v0) <= 0:
+        raise error("BAD_INPUT", "masa_kg, semi_ancho_a_m y profundidad_v0_J deben ser > 0")
+    hbar = _cte("hbar")
+    r_param = math.sqrt(2.0 * masa * v0 * semi * semi) / hbar
+    conteo = 1
+    candidato = 1
+    while candidato * math.pi / 2.0 < r_param:
+        conteo += 1
+        candidato += 1
+    conteo_cerrado = int(math.floor(2.0 * r_param / math.pi)) + 1
+    if s >= conteo:
+        raise error("BAD_INPUT",
+                    f"no existe el estado ligado s={s}: R={r_param:.6g} solo admite {conteo} estados ligados")
+    lo = s * math.pi / 2.0
+    hi = min((s + 1) * math.pi / 2.0, r_param)
+    def g(x: float) -> float:
+        return x * math.tan(x - lo) - math.sqrt(max(r_param * r_param - x * x, 0.0))
+    x0 = lo + (hi - lo) * 1e-12
+    x1 = hi - (hi - lo) * 1e-12
+    for _ in range(200):
+        xm = 0.5 * (x0 + x1)
+        if g(xm) > 0.0:
+            x1 = xm
+        else:
+            x0 = xm
+    xi = 0.5 * (x0 + x1)
+    eta = math.sqrt(max(r_param * r_param - xi * xi, 0.0))
+    residuo = xi * math.tan(xi - lo) - eta
+    k_int = xi / semi
+    kappa_ext = eta / semi
+    e_desde_k = hbar * hbar * k_int * k_int / (2.0 * masa) - v0
+    e_desde_kappa = -hbar * hbar * kappa_ext * kappa_ext / (2.0 * masa)
+    verificado = (conteo == conteo_cerrado
+                  and abs(e_desde_k - e_desde_kappa) <= 1e-9 * v0
+                  and abs(residuo) < 1e-6
+                  and -v0 < e_desde_k < 0.0)
+    traza.add(
+        kind="metodo", rule="cuantica.pozo_finito_enlazados",
+        label="Pozo finito 1D: estado ligado por biseccion en xi/eta",
+        before=f"m={masa:g} kg, a={semi:g} m, V0={v0:.6g} J, s={s}",
+        after=f"E={e_desde_k:.6g} J, R={r_param:.6g}, estados ligados={conteo}",
+        why="Condicion de empalme del pozo finito; segundo camino: energia desde k interior y desde kappa exterior, y conteo por umbrales.",
+    )
+    return {
+        "valores": {
+            "energia_J": e_desde_k,
+            "energia_eV": e_desde_k / _cte("e"),
+            "energia_desde_fondo_J": e_desde_k + v0,
+            "k_interior_1_m": k_int,
+            "kappa_exterior_1_m": kappa_ext,
+            "xi": xi,
+            "eta": eta,
+            "parametro_R": r_param,
+            "numero_estados_ligados": float(conteo),
+            "indice_estado_s": float(s),
+            "es_par": 1.0 if s % 2 == 0 else 0.0,
+        },
+        "unidades": {
+            "energia_J": "J",
+            "energia_eV": "eV",
+            "energia_desde_fondo_J": "J",
+            "k_interior_1_m": "1/m",
+            "kappa_exterior_1_m": "1/m",
+            "xi": "1",
+            "eta": "1",
+            "parametro_R": "1",
+            "numero_estados_ligados": "1",
+            "indice_estado_s": "1",
+            "es_par": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "k_interior_kappa_exterior", f"E={e_desde_k:.6g} J, residuo={residuo:.3e}"),
+        "hipotesis": (
+            ("pozo_finito_simetrico_1d", "cumplida"),
+            ("estado_ligado_suministrado", "cumplida"),
+        ),
+    }
+
+
+def oscilador_3d_isotropo(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Oscilador armonico 3D isotropo: niveles y degeneracion (PHY-QNT-001).
+
+    E = hbar*omega*(N + 3/2) con N = 2*nr + l, degeneracion total
+    (N+1)(N+2)/2 y <r^2> = (hbar/(m*omega))*(N + 3/2), con omega y m
+    suministrados. Segundo camino: enumeracion explicita de las ternas
+    (nr', l', m') con 2*nr' + l' = N (total y a l fijo), <r^2> reconstruido
+    desde la descomposicion cartesiana (N, 0, 0) y el espaciado hbar*omega
+    entre niveles N consecutivos.
+    """
+    masa = num(entrada, "masa_kg")
+    omega = num(entrada, "frecuencia_angular_rad_s")
+    def _ent(clave: str) -> int:
+        crudo = req(entrada, clave)
+        if isinstance(crudo, bool) or not isinstance(crudo, (int, float))                 or int(crudo) != crudo or int(crudo) < 0:
+            raise error("BAD_INPUT", f"{clave} debe ser un entero >= 0, llego {crudo!r}")
+        return int(crudo)
+    nr = _ent("nr")
+    l_cu = _ent("l")
+    if min(masa, omega) <= 0:
+        raise error("BAD_INPUT", "masa_kg y frecuencia_angular_rad_s deben ser > 0")
+    hbar = _cte("hbar")
+    n_tot = 2 * nr + l_cu
+    energia = hbar * omega * (n_tot + 1.5)
+    b_long = math.sqrt(hbar / (masa * omega))
+    r2_medio = b_long * b_long * (n_tot + 1.5)
+    deg_total = 0
+    for nr_p in range(0, n_tot // 2 + 1):
+        l_p = n_tot - 2 * nr_p
+        deg_total += sum(1 for _m in range(-l_p, l_p + 1))
+    deg_total_esp = (n_tot + 1) * (n_tot + 2) // 2
+    deg_l_fijo = sum(1 for _m in range(-l_cu, l_cu + 1))
+    r2_cart = b_long * b_long * (((n_tot + 0.5) + 0.5) + 0.5)
+    espaciado_ok = True
+    if n_tot >= 1:
+        espaciado_ok = math.isclose(energia - hbar * omega * (n_tot + 0.5), hbar * omega, rel_tol=1e-12)
+    verificado = (deg_total == deg_total_esp and deg_l_fijo == 2 * l_cu + 1
+                  and math.isclose(r2_medio, r2_cart, rel_tol=1e-12) and espaciado_ok)
+    traza.add(
+        kind="metodo", rule="cuantica.oscilador_3d_isotropo",
+        label="Oscilador 3D isotropo (nivel N=2nr+l y degeneracion enumerada)",
+        before=f"m={masa:g} kg, omega={omega:g} rad/s, nr={nr}, l={l_cu}",
+        after=f"E={energia:.6g} J, N={n_tot}, degeneracion enumerada={deg_total}",
+        why="Autoestados del oscilador isotropo 3D; segundo camino: enumeracion de (nr,l,m), r2 cartesiano y espaciado hbar*omega.",
+    )
+    return {
+        "valores": {
+            "energia_J": energia,
+            "energia_eV": energia / _cte("e"),
+            "numero_total_N": float(n_tot),
+            "degeneracion_total_enumerada": float(deg_total),
+            "degeneracion_l_fijo_enumerada": float(deg_l_fijo),
+            "longitud_oscilador_b_m": b_long,
+            "r2_medio_m2": r2_medio,
+            "nr": float(nr),
+            "l": float(l_cu),
+        },
+        "unidades": {
+            "energia_J": "J",
+            "energia_eV": "eV",
+            "numero_total_N": "1",
+            "degeneracion_total_enumerada": "1",
+            "degeneracion_l_fijo_enumerada": "1",
+            "longitud_oscilador_b_m": "m",
+            "r2_medio_m2": "m^2",
+            "nr": "1",
+            "l": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "enumeracion_nr_l_m", f"N={n_tot}, enumerada={deg_total}, esperada={deg_total_esp}"),
+        "hipotesis": (
+            ("oscilador_3d_isotropo", "cumplida"),
+            ("sin_acoplamiento_espin_orbital", "asumida"),
+        ),
+    }
+

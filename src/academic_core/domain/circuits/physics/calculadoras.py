@@ -443,6 +443,8 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "rotor_rigido_energetico": huecos_fisica.rotor_rigido_energetico,
     "particula_caja_3d": huecos_fisica.particula_caja_3d,
     "esperanzas_hidrogenoides": huecos_fisica.esperanzas_hidrogenoides,
+    "pozo_finito_1d_enlazados": huecos_fisica.pozo_finito_1d_enlazados,
+    "oscilador_3d_isotropo": huecos_fisica.oscilador_3d_isotropo,
     "niveles_moleculares_distorsion_centrifuga": huecos_fisica.niveles_moleculares_distorsion_centrifuga,
     "niveles_moleculares_orden_superior": huecos_fisica.niveles_moleculares_orden_superior,
 }
