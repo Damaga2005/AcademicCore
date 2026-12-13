@@ -2659,6 +2659,43 @@ def test_globe_angulos_sol(panel):
                                      w._track_radii[0], w._sun_dir)
     assert hs is not None and 0.0 <= hs <= 180.0
 
+def test_globe_azimut_elevacion_estacion_desde_cabeza(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _station_direction_from_head_azimuth_deg,
+        _station_direction_from_head_elevation_deg,
+    )
+
+    s = (1.0, 0.0, 0.0)
+    assert _station_direction_from_head_azimuth_deg(s, s, 6771000.0) is None
+    assert _station_direction_from_head_elevation_deg(
+        s, s, 6771000.0) == pytest.approx(-90.0, abs=1e-12)
+    u30 = (math.cos(math.radians(30.0)), 0.0, math.sin(math.radians(30.0)))
+    rng = math.sqrt(6771000.0 ** 2 + 6371000.0 ** 2
+                    - 2 * 6771000.0 * 6371000.0
+                    * math.cos(math.radians(30.0)))
+    d1 = ((6371000.0 - 6771000.0 * math.cos(math.radians(30.0))) / rng,
+          0.0,
+          (-6771000.0 * math.sin(math.radians(30.0))) / rng)
+    el_esp = math.degrees(math.asin(d1[0] * u30[0] + d1[2] * u30[2]))
+    assert _station_direction_from_head_azimuth_deg(
+        s, u30, 6771000.0) == pytest.approx(180.0, abs=1e-9)
+    assert _station_direction_from_head_elevation_deg(
+        s, u30, 6771000.0) == pytest.approx(el_esp, rel=1e-12)
+    assert _station_direction_from_head_azimuth_deg(
+        s, (0.0, 0.0, 1.0), 6771000.0) is None
+    assert _station_direction_from_head_elevation_deg(
+        s, s, 6371000.0) is None
+    w = _GlobeWidget()
+    saz = _station_direction_from_head_azimuth_deg(
+        w._station_unit, w.track_points[0], w._track_radii[0])
+    sel = _station_direction_from_head_elevation_deg(
+        w._station_unit, w.track_points[0], w._track_radii[0])
+    assert sel is not None and -90.0 <= sel <= 90.0
+    assert saz is None or 0.0 <= saz < 360.0
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

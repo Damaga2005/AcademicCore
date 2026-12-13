@@ -2812,6 +2812,44 @@ def _head_station_sun_angle_deg(station_unit, u, radius_m, sun_dir,
     d = sum(direction[i] * sun_dir[i] for i in range(3)) / ns
     return math.degrees(math.acos(max(-1.0, min(1.0, d))))
 
+
+
+def _station_direction_from_head_azimuth_deg(station_unit, u, radius_m,
+                                             earth_radius_m=6371000.0):
+    """Acimut (grados [0, 360), desde el norte horario en la
+    cabeza) de la estación vista desde la muestra; None sin
+    dirección a la estación, en el polo de la muestra o nadir/
+    cenit (componente horizontal nula)."""
+    direction = _station_direction_from_head(station_unit, u, radius_m,
+                                             earth_radius_m)
+    if direction is None:
+        return None
+    nz = tuple((1.0 if i == 2 else 0.0) - u[2] * u[i] for i in range(3))
+    nn = math.sqrt(sum(v * v for v in nz))
+    if nn <= 1e-12:
+        return None
+    north = tuple(v / nn for v in nz)
+    east = (north[1] * u[2] - north[2] * u[1],
+            north[2] * u[0] - north[0] * u[2],
+            north[0] * u[1] - north[1] * u[0])
+    hn = sum(direction[i] * north[i] for i in range(3))
+    he = sum(direction[i] * east[i] for i in range(3))
+    if math.hypot(hn, he) <= 1e-12:
+        return None
+    return math.degrees(math.atan2(he, hn)) % 360.0
+
+
+def _station_direction_from_head_elevation_deg(station_unit, u, radius_m,
+                                               earth_radius_m=6371000.0):
+    """Elevación (grados) de la estación sobre el horizonte local
+    de la muestra: asin(dir·u); None sin dirección a la estación."""
+    direction = _station_direction_from_head(station_unit, u, radius_m,
+                                             earth_radius_m)
+    if direction is None:
+        return None
+    d = sum(direction[i] * u[i] for i in range(3))
+    return math.degrees(math.asin(max(-1.0, min(1.0, d))))
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -3426,6 +3464,13 @@ class _GlobeWidget(QWidget):
                 _hsang = _head_station_sun_angle_deg(self._station_unit, self.track_points[0], self._track_radii[0], self._sun_dir)
                 if _hsang is not None:
                     _summary = _summary + (f"Ángulo cab.-Sol: {_hsang:.1f}°",)
+            if self.track_points and self._track_radii:
+                _saz = _station_direction_from_head_azimuth_deg(self._station_unit, self.track_points[0], self._track_radii[0])
+                if _saz is not None:
+                    _summary = _summary + (f"Az. estación (cabeza): {_saz:.0f}°",)
+                _sel = _station_direction_from_head_elevation_deg(self._station_unit, self.track_points[0], self._track_radii[0])
+                if _sel is not None:
+                    _summary = _summary + (f"Elev. estación (cabeza): {_sel:+.1f}°",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
