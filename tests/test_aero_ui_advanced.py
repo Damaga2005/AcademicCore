@@ -2092,6 +2092,35 @@ def test_globe_velocidad_superficie(panel):
     gs = _subpoint_ground_speed_km_s(w.track_points, w._track_step_s)
     assert gs is not None and 0.0 < gs < 10.0
 
+def test_globe_velocidad_angular_y_arco_subpunto(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _subpoint_angular_speed_deg_s,
+        _subpoint_arc_length_km,
+    )
+
+    def u_eq(lon_deg):
+        lo = math.radians(lon_deg)
+        return (math.cos(lo), math.sin(lo), 0.0)
+
+    tr = [u_eq(0.0), u_eq(10.0)]
+    assert _subpoint_angular_speed_deg_s(tr, 300.0) == pytest.approx(
+        10.0 / 300.0, rel=1e-12)
+    assert _subpoint_arc_length_km(tr) == pytest.approx(
+        6371.0 * math.radians(10.0), rel=1e-12)
+    assert _subpoint_angular_speed_deg_s(
+        [u_eq(0.0), u_eq(0.0)], 300.0) == pytest.approx(0.0, abs=1e-15)
+    assert _subpoint_arc_length_km([u_eq(0.0), u_eq(0.0)]) == pytest.approx(
+        0.0, abs=1e-12)
+    assert _subpoint_angular_speed_deg_s(tr, None) is None
+    assert _subpoint_arc_length_km(tr[:1]) is None
+    w = _GlobeWidget()
+    assert _subpoint_angular_speed_deg_s(
+        w.track_points, w._track_step_s) is not None
+    assert _subpoint_arc_length_km(w.track_points) is not None
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
