@@ -2696,6 +2696,45 @@ def test_globe_azimut_elevacion_estacion_desde_cabeza(panel):
     assert sel is not None and -90.0 <= sel <= 90.0
     assert saz is None or 0.0 <= saz < 360.0
 
+def test_globe_angulos_normal_plano_sol(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _beta_angle_deg,
+        _orbit_normal_sun_angle_deg,
+        _sun_to_orbit_plane_angle_deg,
+    )
+
+    inc = math.radians(51.6)
+
+    def u(th):
+        return (math.cos(th), math.sin(th) * math.cos(inc),
+                math.sin(th) * math.sin(inc))
+
+    tr = [u(math.radians(a)) for a in range(0, 121, 10)]
+    assert _orbit_normal_sun_angle_deg(
+        tr, (0.0, 0.0, 1.0)) == pytest.approx(51.6, abs=1e-9)
+    assert _sun_to_orbit_plane_angle_deg(
+        tr, (0.0, 0.0, 1.0)) == pytest.approx(38.4, abs=1e-9)
+    assert _orbit_normal_sun_angle_deg(
+        tr, (1.0, 0.0, 0.0)) == pytest.approx(90.0, abs=1e-12)
+    assert _sun_to_orbit_plane_angle_deg(
+        tr, (1.0, 0.0, 0.0)) == pytest.approx(0.0, abs=1e-12)
+    n = (0.0, -math.sin(inc), math.cos(inc))
+    assert _orbit_normal_sun_angle_deg(tr, n) == pytest.approx(0.0, abs=1e-5)
+    assert _sun_to_orbit_plane_angle_deg(tr, n) == pytest.approx(
+        90.0, abs=1e-5)
+    assert _orbit_normal_sun_angle_deg(tr, (0.0, 0.0, 0.0)) is None
+    assert _sun_to_orbit_plane_angle_deg(
+        [(1.0, 0.0, 0.0)], (1.0, 0.0, 0.0)) is None
+    w = _GlobeWidget()
+    ns_ang = _orbit_normal_sun_angle_deg(w.track_points, w._sun_dir)
+    ps_ang = _sun_to_orbit_plane_angle_deg(w.track_points, w._sun_dir)
+    beta = _beta_angle_deg(w._sun_dir, w.track_points)
+    assert ns_ang is not None and ps_ang is not None and beta is not None
+    assert ps_ang == pytest.approx(abs(beta), abs=1e-9)
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
