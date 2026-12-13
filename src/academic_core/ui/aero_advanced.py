@@ -2466,6 +2466,19 @@ def _station_vertical_rate_km_s(station_unit, track_units, radii_m,
                                     radii_m[1])
     return (v1 - v0) / sample_step_s
 
+
+
+def _subpoint_ground_speed_km_s(track_units, sample_step_s,
+                                earth_radius_m=6371000.0):
+    """Velocidad superficial del subpunto (km/s) por cuerda
+    esférica entre las dos primeras muestras: |u1−u0|·R/Δt.
+    None sin dos muestras o sin paso válido."""
+    if sample_step_s is None or sample_step_s <= 0 or len(track_units) < 2:
+        return None
+    chord = math.sqrt(sum((track_units[1][i] - track_units[0][i]) ** 2
+                          for i in range(3)))
+    return chord * earth_radius_m / sample_step_s / 1000.0
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -3002,6 +3015,9 @@ class _GlobeWidget(QWidget):
             _vr = _station_vertical_rate_km_s(self._station_unit, self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
             if _vr is not None:
                 _summary = _summary + (f"Tasa vert. GS: {_vr:+.2f} km/s",)
+            _gspeed = _subpoint_ground_speed_km_s(self.track_points, getattr(self, "_track_step_s", None))
+            if _gspeed is not None:
+                _summary = _summary + (f"Vel. superficie: {_gspeed:.2f} km/s",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
