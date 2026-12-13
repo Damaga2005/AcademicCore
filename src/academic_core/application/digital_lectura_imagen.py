@@ -148,8 +148,9 @@ def leer_expresion(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
     xors_y_logicos = [(c, "⊕") for c in xors] + logicos
     lecturas = []
     terminos_leidos: list[L.LecturaExpresion] = []
-    for i, psm in enumerate(_PSM):
-        _tramo(cancelacion, 10 + 80 * i // len(_PSM), 10 + 80 * (i + 1) // len(_PSM))
+    modos = (*_PSM, 6)   # psm 6 rescata tipografías donde 7/13 no leen nada (medido: Toronto ECE241)
+    for i, psm in enumerate(modos):
+        _tramo(cancelacion, 10 + 80 * i // len(modos), 10 + 80 * (i + 1) // len(modos))
         try:
             gl = V.glifos(limpia, psm=psm, cancelacion=cancelacion)
         except V.VisionNoDisponible:
@@ -172,6 +173,20 @@ def leer_expresion(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
         lecturas.append(L.leer_expresion(glifos, comps, umbral=umbral))
         if lecturas[0].expr is not None:
             break               # el modo principal se pudo interpretar: no hace falta respaldo
+    if not any(t.expr is not None for t in terminos_leidos):
+        # la lista de términos a tamaño natural: al ampliar para el OCR, algunas
+        # cifras se parten («8» en dos glifos) y la lista no cuadra (medido: Σ de
+        # Toronto ECE241, psm 6 sin escalar lee la línea entera)
+        try:
+            gl6 = V.glifos(gris, psm=6, cancelacion=cancelacion)
+        except (V.VisionNoDisponible, InfrastructureError):
+            gl6 = []
+        if gl6:
+            t6 = L.leer_terminos(
+                [L.Glifo(g.texto, g.caja.x0, g.caja.y0, g.caja.x1, g.caja.y1, _pct(g.confianza), g.palabra)
+                 for g in gl6], umbral=umbral)
+            if t6 is not None:
+                terminos_leidos.append(t6)
     if terminos_leidos:
         _tramo(cancelacion, 90, 100)
         lec = L.elegir_lectura(terminos_leidos)

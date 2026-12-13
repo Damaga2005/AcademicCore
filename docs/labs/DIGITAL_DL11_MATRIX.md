@@ -645,8 +645,8 @@ la prueba falla para cambiarlo a mano.
 
 | Tipo | En el alcance | Coinciden | % | Veredicto |
 |---|---|---|---|---|
-| expresiones y tablas impresas | 116 | 104 | 89,7 % | llega |
-| mapas de Karnaugh impresos | 59 | 57 | 96,6 % | llega |
+| expresiones y tablas impresas | 119 | 105 | 88,2 % | llega |
+| mapas de Karnaugh impresos | 62 | 57 | 91,9 % | llega |
 | esquemas de puertas impresos | 50 | 32 | 64,0 % | no llega |
 | esquemas a mano fotografiados | 4 | 0 | 0,0 % | no llega |
 | esquemas secuenciales impresos | 6 | 0 | 0,0 % | no llega |
@@ -663,6 +663,7 @@ la prueba falla para cambiarlo a mano.
 | reservado 9 (LSU EE 2720 y Toronto ECE 241, bloques MSI), primera pasada sin ajustar (informativo) | 6 | 0 | 0,0 % |
 | reservado 10 (ETH Zürich 2017-2021 y Berkeley CS61C 2026), primera pasada sin ajustar (informativo) | 11 | 2 | 18,2 % |
 | reservado 11 (UPC ETSETB, DD ExF 23ps), primera pasada sin ajustar (informativo) | 1 | 0 | 0,0 % |
+| reservado 12 (Toronto ECE241 2004/2006), primera pasada sin ajustar (informativo) | 6 | 0 | 0,0 % |
 
 Resultado: DL-11: **no aceptado** con el umbral del 80 %: faltan el manuscrito, los
 **esquemas secuenciales** (latches y biestables, reservado 8, §3.16: 0 de 6, un tipo aparte
@@ -1418,6 +1419,58 @@ figuras de QT25/23ts/24ps/25ps (hojas de cronograma en blanco); los CtrlP
 soluciones accesible (Toronto ECE241 no responde desde esta red; UBC sirve
 verificación de navegador; NUS CS2100 no publica soluciones). Límites: medido
 en Windows con pdftoppm; la fuente es local y la prueba no entra en CI.
+## 3.20 Reservado 12: Toronto ECE241 (Canadá); psm 6 y lista sin escalar para la Σ
+
+Fuentes nuevas (Canadá), buscadas en la oleada del 2026-12-13: ECE241F Digital
+Systems (University of Toronto), exámenes finales 2004 y 2006 con soluciones en
+la misma página del curso (`eecg.utoronto.ca/~jayar`). Desde esta red el
+servidor solo responde a `curl` (el TLS de urllib agota el handshake); los PDF
+se guardaron en local al auditarlos, con huellas en la prueba. Son 6 casos:
+la Σ de Q3/2004, las dos expresiones de Q6/2004 (productos de seis variables
+con subíndice y puntos; la segunda, con barras sobre cada variable) y tres
+mapas de Q1/2006 (el de cinco variables en dos planos y los dos de Q1(ii) con
+indiferentes), todos con la esquina partida en diagonal «X1X2 / X3X4».
+
+**Primera pasada sin ajustar** (motor anterior a los cambios de abajo, zonas
+finales, medido en esta máquina: Windows, Tesseract 5.4, Poppler 26.09,
+200 ppp): **0 de 6 coinciden** y los 6 salen sin soporte (la Σ ni se reconocía;
+las expresiones en itálica, tampoco; los mapas, sin reconocer la esquina
+diagonal).
+
+Ajustes que esta oleada dejó en el lector:
+
+- **Tercer modo psm 6** en `leer_expresion` (aplicación): los modos 7/13 no
+  leen nada de la serif de Toronto y el 6 sí la línea de la Σ casi entera. Solo
+  se alcanza si 7/13 no parsean; si los modos discrepan, `elegir_lectura` ya
+  marca para revisar.
+- **Intento de términos sin escalar**: cuando ningún modo escalado parsea la
+  lista, se reintenta `leer_terminos` con glifos de psm 6 sobre la imagen a
+  tamaño natural (al ampliar ×3,2 el «8» se partía en dos glifos y la lista
+  quedaba fuera de rango). La Σ de Q3/2004 lee así («f(x3,x2,x1,x0) = Σm(…)
+sin tocar el motor de dominio»).
+
+**Resultado**: 1 de 6 coincide (la Σ). Quedan sin soporte, documentados: las
+dos expresiones en itálica con puntos y subíndices (`x1·x2·…`, con barras en la
+segunda), que ningún modo ni el respaldo por símbolos reconocen; y los tres
+mapas, cuya esquina diagonal con las etiquetas dentro de su celda
+(«X1X2» arriba a la derecha, «X3X4» abajo a la izquierda, códigos fuera de la
+rejilla) no se lee: hacen falta rejilla con cabecera dentro o la esquina libre
+con ambas etiquetas, y ninguna de las dos rutas las captura aquí. El recuento
+del umbral (§3.7) queda: expresiones y tablas impresas 105/119 (88,2 %), mapas
+de Karnaugh impresos 57/62 (91,9 %), esquemas de puertas impresos 32/50
+(64,0 %). El reservado 12 entra como caso **ajustado** (primera pasada
+informativa aparte).
+
+Examinados y **no incluidos**: ECE252 de Waterloo (en realidad Sistemas
+Operativos: concurrencia y C, sin artefactos de dominio); ECE204 de Waterloo
+(métodos numéricos); el banco de exámenes de Waterloo (exige SSO
+universitario); el espejo de Skule de Toronto (enlace muerto, 404); UBC
+(verificación de navegador); McGill (ECSE 200 es circuitos eléctricos y no se
+hallaron soluciones oficiales de ECSE 222). En Asia solo aparecen agregadores
+no oficiales (Studocu/Scribd/CourseHero) o cursos que no son de lógica
+digital (NTU EE2006 es matemáticas; HKUST COMP3511, sistemas operativos).
+Límites: medido en Windows con pdftoppm; la fuente es local y la prueba no
+entra en CI como exigida (sin la carpeta se salta, igual que el reservado 11).
 ## 4. Lo que NO está demostrado (ni hecho)
 
 - **Latches, biestables y multiplexores 2ⁿ:1 en esquemas** (§3.16): 0 de 6 ejercicios
