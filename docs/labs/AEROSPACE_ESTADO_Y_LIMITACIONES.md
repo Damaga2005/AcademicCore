@@ -438,6 +438,9 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 188 (2026-12-12): Oleada 3 — B&B exacto hasta 660 tareas (AE-GND-001)
+
+- El límite de tareas del óptimo exacto con deadlines sube de 640 a 660 conservando cotas de capacidad, memoización por dominancia de estados, poda de empates y la guarda de presupuesto de nodos (UNSUPPORTED fail-closed si se excede, nunca un subóptimo presentado como óptimo). Oráculo verificado: instancia estructurada de 660 tareas (BIG+S1+S2+657 rellenos imposibles) resuelta en 218131 nodos con el óptimo conocido (S1=10, S2=20, 20 bits); las instancias aleatorias duras siguen declaradas UNSUPPORTED por presupuesto cuando no se pueden explotar. AE-GND-001 sigue IMPLEMENTADO (básico). Puertas sin cambios: NO CERTIFICADO (14 + 51).
 ### Ampliación 187 (2026-12-12): Oleada 0/Workbench — fracción orbital y span (AE-UI-001)
 
 - Helpers puros `_orbit_fraction_completed` (recorrido angular total/360) y `_track_time_span_s` ((n−1)·paso); el resumen del globo añade la fracción orbital cubierta por las muestras y su span temporal. Oráculos verificados: 30/360 y 900 s cerrados exactos en tres pasos ecuatoriales de 10° a 300 s, None sin dos muestras o sin paso válido, e identidades fracción×360=recorrido y span=(n−1)·paso en el preset ISS (0,9685 órbitas, 5400 s). AE-UI-001 sigue PARCIAL: texturas/3D completo no. Puertas sin cambios: NO CERTIFICADO (14 + 51).

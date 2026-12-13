@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: B&B exacto hasta 660 tareas (188ª capa)
+
+- El óptimo exacto con deadlines sube de 640 a 660 tareas con las cotas/memoización vigentes (estructurado de 660 en 218131 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: fracción orbital y span en el globo (187ª capa)
 
 - Fracción orbital cubierta por las muestras y span temporal de la trayectoria en el resumen del Workbench (helpers puros verificados sobre cerrados exactos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
