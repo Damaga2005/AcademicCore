@@ -1,4 +1,4 @@
-# Diseño Digital, fase DL-14 cortes 1 (asíncronos en modo fundamental) y 2 (contadores): matriz de trazabilidad
+# Diseño Digital, fase DL-14 cortes 1 (asíncronos en modo fundamental), 2 y 3 (contadores): matriz de trazabilidad
 
 Fecha: 2026-12-13. Rama: `claude/peaceful-shannon-ge2ab1`.
 
@@ -20,6 +20,18 @@ oficiales: 16 coinciden y 6 discrepan (2 excluidos); las 6 discrepancias son err
 soluciones o ecuaciones no mínimas de la fuente. El reservado 3 (14 casos) se pasó una vez
 sin tocar el motor: 11 coinciden y 3 discrepan.
 
+**Corte 3 (huecos de los contadores; solo dominio, sin interfaz):** mismo módulo, reescrito.
+Añade contadores con entradas (arriba/abajo, habilitación o una acción por combinación,
+incluida la carga síncrona), tipos de biestable distintos por bit, salidas de Moore, todos
+los no usados a un código, el modo `autoarranque_exacto` (mínimo coste entre los diseños que
+arrancan solos, sin tope de 5 bits pero con tope de filas no usadas), las alternativas entre
+coberturas mínimas (`alternativas_minimas`), la temporización (periodo mínimo y hold con
+`seq.temporizacion`) y el borrado o la carga asíncronos por decodificación (`con_asincrona`).
+Catálogo en §2.4: el reservado 4 (12 casos de 4 universidades) se pasó una vez sin tocar el
+motor; tras corregir una transcripción mía (§2.4), 11 coinciden y 1 discrepa (hay más de un
+Johnson autocorrector mínimo). La temporización y el borrado asíncrono **no** tienen caso
+oficial (§4).
+
 ## 1. Comprobaciones (local, Linux, Python 3.13)
 
 | Orden | Resultado |
@@ -30,6 +42,8 @@ sin tocar el motor: 11 coinciden y 3 discrepan.
 | Mutaciones del código de la verificación con retardos y de `unger_inconclusos` (7) | 5 detectadas de entrada; las 2 vivas (no informar las oscilaciones; no mirar el tercer cambio) las detectan 2 pruebas añadidas: 7/7 |
 | Corte 2: `QT_QPA_PLATFORM=offscreen OMP_THREAD_LIMIT=1 python -m pytest -n 3 -o addopts="" -p no:cacheprovider -q tests/test_dl14_*.py` + mensajes DL-13 + `test_dl_pipeline_lista.py`, `test_architecture.py`, `test_dl8_secuencial.py`, `test_dl8_validacion_oficial.py`, `test_dl8b_secuencial.py` | **1107 passed, 19 skipped, 14 xfailed**, 0 failed (los xfail: 4 del corte 1, 6 de contadores y 4 de DL-8) |
 | Mutaciones de `seq/contadores.py` (12) | 9 detectadas. 3 vivas: no preferir en la búsqueda voraz los candidatos que dejan menos no usados sin entrar (el resultado sigue arrancando solo: es una preferencia, no una propiedad comprobable), y quitar las comprobaciones de código repetido y de nombres raros (los errores los da igual otra capa, `fsm` o el analizador de expresiones, como `ValidationError`) |
+| Corte 3: `QT_QPA_PLATFORM=offscreen python -m pytest -n 3 -o addopts="" -p no:cacheprovider -q tests/test_dl14_*.py` + `test_architecture.py`, `test_dl13_idioma_ajustes.py`, `test_dl13_idioma_en.py`, `test_dl13_mensajes.py`, `test_dl13_plantillas_corte23.py`, `test_dl13_vocabulario_es.py`, `test_dl8_secuencial.py`, `test_dl8_validacion_oficial.py`, `test_dl8b_secuencial.py`, `test_dl8b_sta.py`, `test_dl8b_sta_periodos.py`, `test_dl_pipeline_lista.py` | **1190 passed, 19 skipped, 15 xfailed**, 0 failed (el xfail nuevo: `PUR-LHW10-2-ecuaciones`) |
+| Mutaciones de lo nuevo de `seq/contadores.py` (14: exacto, alternativas, entradas, retención, temporización, asíncrona, salidas, `preferir_autoarranque`) | 12 detectadas de entrada; las 2 vivas (retención vacía; salidas sin indiferencias) las detectan 2 pruebas añadidas: 14/14 |
 | `ruff check src/academic_core/domain/digital/seq/fundamental.py tests/test_dl14_*.py` | sin avisos |
 | Mutaciones a mano (19 escritas; 17 aplicables) sobre `fundamental.py`, con las tres pruebas DL-14 | 13 detectadas. De las 4 vivas, 3 son equivalentes: un estado final de una sola casilla nunca tiene sucesores; el requisito de una casilla estable es trivial; `puede_fijar` solo poda, porque una ruta errónea la rechaza después el requisito de su propia fila. La cuarta (quitar la guarda de ciclos al seguir una ruta ya fijada) no se ha podido provocar con una tabla. En la primera tanda sobrevivieron 3 más (verificación que nunca falla, búsqueda que se queda con la primera asignación y rutas por casillas «-» de otra fila); las detectan 3 pruebas añadidas |
 
@@ -252,6 +266,61 @@ Motivo de cada discrepancia (todas `xfail(strict=True)`):
 Total DL-14 (cortes 1 y 2): 73 ejemplos oficiales en el alcance, 63 coinciden, 10 discrepan
 y 3 excluidos.
 
+### 2.4 Parte D: contadores con entradas, autoarranque exacto y coberturas alternativas (corte 3)
+
+`tests/test_dl14_validacion_contadores_reservado4.py`. El test transcribe la secuencia, qué
+hace cada combinación de entradas según el enunciado (`sentido`, `habilitacion`), el tipo de
+biestable de cada bit, los nombres de los bits, el requisito «self-correcting» como modo
+`autoarranque_exacto` y la respuesta impresa. El motor diseña (`disenar_contador`), analiza
+(`analizar_contador`) o enumera las alternativas mínimas (`alternativas_minimas`). Las
+ecuaciones se comparan como funciones sobre todas las combinaciones de bits y entradas.
+
+| Prefijo | Fuente | URL | SHA-256 |
+|---|---|---|---|
+| `KFUPM-EE151-` | A. S. Hasan Mahmoud, EE 151/200, KFUPM, «Sequential Circuit Design Examples», diap. 45-47 | https://faculty.kfupm.edu.sa/coe/ashraf/RichFilesTeaching/EE151_200/EE_151_200_SequentialCircuitDesign_Examples.pdf | `9454e3e9d08e192d1c5b454b0afec2108e0dde2d72b943c447aea926fac8cfde` |
+| `KFUPM-L54-` | COE, KFUPM, «Lesson 5.4» (contador con secuencia arbitraria, fig. 3-4) | https://faculty.kfupm.edu.sa/coe/abouh/Lesson5_4.pdf | `8a8917f68d5f2aeec85d77b1b11e449da2f2205e08029a45d112349932cb3d92` |
+| `PUR-LHW10-` | ECE 270, Purdue, Spring 2019, LHW10 solution, problemas 2 y 3 | https://engineering.purdue.edu/~meyer/DDU270/Homework/PDF/LHW10_soln.pdf | `62aa91b6b7bead965ae79171c4832faceb28fd7b8b118aa3d459d1b8677c523d` |
+| `ODU-` | R. L. Jones, EET 310, Old Dominion Univ., «State Machine Design Example» (22 nov. 2005) | https://www.lions.odu.edu/~rljones/310/state_example_rev2.pdf | `7e2b1e1ab5a8c38ce086a6184b1d8fd3d80769c04961315c355dfda23863dc3a` |
+| `OAK-HW4-2-` | D. Llamocca, ECE 2700, Oakland Univ., Fall 2024, Homework 4 solution, problema 2 | https://www.secs.oakland.edu/%7Ellamocca/Courses/ECE2700/F24/Solutions%20-%20Homework%204.pdf | `3afb25192eee59a7b70503edd6475dfdcd13dca9c8413cea5228e46e71e5e07f` |
+
+**Reservado 4** (transcrito después de reescribir el motor para el corte 3 y pasado **una
+vez** sin tocarlo). Primera pasada: 10 coinciden y 2 fallan. Uno de los fallos
+(`ODU-corto-ecuaciones`) era una transcripción mía: copié «DA = B» y «DB = A o C» del texto
+que extrae `pdftotext`, que pierde las barras de negación; en la imagen de las páginas 12-15
+pone DA = B̄ y DB = A o C̄. Corregida la transcripción (no el motor), coincide. El otro fallo
+es la discrepancia de abajo. En `KFUPM-L54` y `ODU-largo-DA` se comprobaron las barras en
+la imagen antes de la primera pasada.
+
+| Caso | Pregunta | Entrada del motor | Respuesta oficial | Estado |
+|---|---|---|---|---|
+| `KFUPM-EE151-ecuaciones` | arriba/abajo de 2 bits con habilitación E y sentido X, JK | `disenar_contador(sentido="X", habilitacion="E")` | JA = KA = BEX + B'EX', JB = KB = E | coincide |
+| `KFUPM-L54-ecuaciones` | 0, 1, 2, 4, 5, 6 con JK | `disenar_contador` | JA = B, KA = B, JB = C, KB = 1, JC = B', KC = 1 | coincide |
+| `PUR-LHW10-2-ecuaciones` | Johnson de 3 bits autocorrector | `disenar_contador(no_usados="autoarranque_exacto")` | next_Q2 = Q1(Q2 + Q0), next_Q1 = Q0, next_Q0 = Q2' | discrepa |
+| `PUR-LHW10-2-autoarranque` | «self-correcting» | `disenar_contador(no_usados="autoarranque_exacto")` | sí | coincide |
+| `PUR-LHW10-2-circuito` | el circuito oficial recorre la secuencia y se corrige | `analizar_contador` | 010 → 001, 101 → 010 | coincide |
+| `PUR-LHW10-3-ecuaciones` | anillo de 3 bits autocorrector | `disenar_contador(no_usados="autoarranque_exacto")` | next_Q2 = Q1, next_Q1 = Q0, next_Q0 = (Q1 + Q0)' | coincide |
+| `PUR-LHW10-3-no-usados` | tabla de siguientes | `disenar_contador(no_usados="autoarranque_exacto")` | 000 → 001, 011 → 110, 101 → 010, 110 → 100, 111 → 110 | coincide |
+| `ODU-largo-DA` | 6-3-1-4, los ilegales a 011 (tabla 3) | `disenar_contador(no_usados="011")` | DA = AB'C' + A'B'C | coincide |
+| `ODU-corto-ecuaciones` | 6-3-1-4 con D, D, JK e indiferencias | `disenar_contador(("D", "D", "JK"))` | DA = B', JC = B, KC = B'; DB = A o C' (dos soluciones igual de simples) | coincide |
+| `ODU-corto-no-usados` | con DB = A: 0 → 4, 2 → 1, 5 → 6, 7 → 3 | `alternativas_minimas` (cada uno entre los siguientes posibles) | eso | coincide |
+| `ODU-corto-autoarranque` | «ends up in a legal state within 2 clock cycles» | `alternativas_minimas` | sí con cualquiera de las dos | coincide |
+| `OAK-HW4-2-ecuaciones` | 8 códigos con habilitación E (E = 0 retiene) y z = 1 en 110 | `disenar_contador(habilitacion="E", salidas=…)` | Q2+ = E'Q2 + Q2Q1' + EQ2'Q1, Q1+ = E'Q1 + EQ2Q1' + Q2Q1Q0 + EQ1'Q0, Q0+ = Q1'Q0 + E'Q0 + Q2'Q0 + EQ2'Q1', z = Q2Q1Q0' | coincide |
+
+Motivo de la discrepancia (`xfail(strict=True)`):
+
+- `PUR-LHW10-2-ecuaciones`: la solución da next_Q2 = Q1(Q2 + Q0), 6 literales en total. El
+  mínimo exacto del motor entre los diseños que arrancan solos es D2 = Q1, D1 = Q0,
+  D0 = Q2' + Q0Q1' (5 literales; la prueba de fuerza bruta de `test_dl14_contadores_corte3.py`
+  confirma que 5 es el mínimo), y también se corrige (010 → 101 → 011). Las dos son
+  válidas; el circuito oficial lo analiza bien el motor (`PUR-LHW10-2-circuito`).
+
+| Conjunto | En el alcance | Coinciden | Discrepan | Sin soporte | Excluidos |
+|---|---|---|---|---|---|
+| reservado 4 (primera pasada; 1 transcripción corregida) | 12 | 11 | 1 | 0 | 0 |
+
+Total DL-14 (cortes 1 a 3): 85 ejemplos oficiales en el alcance, 74 coinciden, 11 discrepan
+y 3 excluidos.
+
 ## 3. Matriz: alcance → implementación → pruebas → estado
 
 | §22.3-A | Implementación | Pruebas oficiales | Evidencia independiente (`tests/test_dl14_fundamental.py`) | Estado |
@@ -272,9 +341,15 @@ y 3 excluidos.
 | Interfaz | — | — | — | **no hecho** (solo dominio) |
 | Contador con secuencia arbitraria (parte D) | `contadores.fsm_secuencia`, `disenar_contador` (D, T, JK, SR con `seq.sintesis`; la asignación es «estado = su código») | WUN-1/2, UAH (10 ejercicios) | 144 diseños al azar (12 semillas × 4 biestables × 3 modos): una simulación propia de las ecuaciones (características escritas en la prueba) recorre la secuencia | hecho (corte 2) |
 | Códigos no usados y autoarranque | `AnalisisContador` (`siguiente`, `no_usados` con camino y `entra_en`, `ciclos_ilegales`, `autoarranque`; SR prohibido = `None` y no arranca) | WUN-1/2-no-usados, UAH-10fF-11, UAH-10fST3-9, UAH-13fT3-7, UAH-14sF-13 | siguientes, destinos y ciclos frente a un recorrido por fuerza bruta; Johnson de 3 bits (ciclo 010/101) y anillo de 4, hechos a mano | hecho |
-| Forzar el autoarranque | `disenar_contador(no_usados="inicial" \| "autoarranque")`; el segundo fija, de forma voraz, el siguiente de un no usado cada vez, hasta que todos entran | — (las soluciones oficiales no lo piden) | en los 48 diseños «autoarranque» arranca solo y recorre la secuencia; si ya arrancaba, las ecuaciones no cambian (40 secuencias) | hecho; no se garantiza el mínimo global (§4) |
+| Forzar el autoarranque | `disenar_contador(no_usados="inicial" \| "autoarranque" \| código)`; «autoarranque» prueba primero las alternativas mínimas y luego fija, de forma voraz, el siguiente de un no usado cada vez | ODU-largo-DA (todos a 011) | en los 48 diseños «autoarranque» arranca solo y recorre la secuencia; si ya arrancaba, las ecuaciones no cambian (40 secuencias); el exacto nunca cuesta más que el voraz (12 secuencias de 3 y 4 bits) | hecho; el voraz no garantiza el mínimo (para eso, el exacto) |
+| Autoarranque de coste mínimo (corte 3) | `no_usados="autoarranque_exacto"`: el coste es separable por bit; se recorren las combinaciones de patrones por bit en orden de coste con una cola de prioridad y la primera que arranca sola es mínima (razonamiento en el código). Topes: 10 filas no usadas y 200 000 combinaciones; más allá falla cerrado | PUR-LHW10-2 (discrepa: otra solución igual de válida y más cara), PUR-LHW10-3 | 30 secuencias de 3 bits (D, T, JK): el coste es el de una fuerza bruta sobre todas las asignaciones de los no usados (autoarranque con un recorrido propio); Johnson de 3 bits (5, 4); 6 bits con 62 usados | hecho (mínimo en literales y términos de SOP por función, no en puertas compartidas) |
+| Coberturas mínimas alternativas (corte 3) | `alternativas_minimas`: producto de las soluciones mínimas distintas de cada función (tope 4096): siguientes posibles de cada no usado y si arranca solo «siempre», «a_veces», «nunca» o «sin_decidir»; `preferir_autoarranque=True` elige una que arranca | ODU-corto (3 casos) | 15 secuencias con D: igual que una caracterización independiente (g es realizable por una cobertura mínima si y solo si su mínimo coincide con el de la especificación), enumerando todas las formas de fijar las indiferencias | hecho para cualquier biestable; probado contra el oráculo solo con D |
+| Entradas: arriba/abajo, habilitación, acciones (corte 3) | `especificacion(sentido, habilitacion, adelante_con, activa_con, orden_entradas)` o `entradas` + `acciones` («adelante», «atras», «quieto» o un código: carga síncrona); combinación sin acción = indiferente; autoarranque con entradas: ningún ciclo de no usados con las combinaciones que no retienen | KFUPM-EE151, OAK-HW4-2 | 12 diseños al azar (D, T, JK, SR; niveles activos al azar): simulación propia en cada código y combinación; acciones con carga síncrona; exacto con entradas | hecho |
+| Tipos distintos por bit y salidas de Moore (corte 3) | `biestable=("D", "T", "JK")`; `salidas={"z": [códigos]}` (no usados indiferentes) | ODU-corto, OAK-HW4-2 (z) | 12 diseños con tipos al azar por bit: simulación propia; salidas evaluadas en cada código | hecho |
+| Temporización (corte 3) | `red_temporal` (AND-OR; negados de Q' o por un NOT), `temporizacion_contador` → periodo mínimo, frecuencia máxima, hold, camino crítico (con `seq.temporizacion`, DL-8b) | — (no se ha encontrado ninguna solución oficial; §4) | mod-4 con D: periodo = tpd_FF + tpd_AND + tpd_OR + ts y hold, calculados a mano; con el NOT en vez de Q' | hecho; **sin validación oficial** |
+| Borrado o carga asíncronos por decodificación (corte 3) | `con_asincrona`: siguiente efectivo, secuencia y estados transitorios | — (sin solución oficial; §4) | mod-6 (borrado en 110) y década (borrado en 1010, el ejemplo de libro): secuencia y transitorio | hecho en el modelo «el borrado es mucho más rápido que el periodo»; **sin validación oficial** |
 | Análisis de un contador dado | `analizar_contador`, `funciones_excitacion` | UAH-10fSF-11-circuito, UAH-10fF-11-circuito (los dos discrepan por erratas de la fuente) | SR con S = R = 1 en un no usado; un contador que no recorre la secuencia se detecta | hecho |
-| División de frecuencia, contadores asíncronos (de rizado), registros, carga/borrado | — | — | — | **no hecho** en este corte |
+| División de frecuencia, contadores asíncronos (de rizado), registros | — | — | — | **no hecho** |
 
 
 ## 4. Lo que no está demostrado
@@ -312,15 +387,35 @@ y 3 excluidos.
   no se ha intentado sortear el bloqueo. No hay exámenes con soluciones de
   más cursos ni ejercicios de Roth, Mano o B&V con su manual de soluciones (no se han usado
   copias no autorizadas).
-- **Contadores (corte 2).** Modelo síncrono ideal: un flanco por paso, biestables con su
-  característica, sin entradas asíncronas, sin retardos ni temporización. Con no usados
-  indiferentes, el siguiente de un no usado depende de la cubierta mínima que elige
-  Quine-McCluskey cuando hay varias; una solución oficial con otra cubierta puede dar otros
-  caminos sin que ninguna esté mal (pasa con `UAH-13fF-12`). El modo «autoarranque» es
-  voraz y tiene un tope de 5 bits: arranca solo (comprobado), pero puede no ser el diseño
-  autoarrancable con menos literales. Solo hay secuencias sin entradas (no hay contadores
-  arriba/abajo ni con habilitación con secuencia arbitraria). La validación oficial son 22
-  casos de dos fuentes (Wunderlich y UAH, un mismo profesor en varios años); no se han
-  encontrado soluciones oficiales del modo autoarranque ni de divisores de frecuencia.
+- **Contadores (cortes 2 y 3).**
+  - *Temporización.* `temporizacion_contador` usa la realización AND-OR de dos niveles que
+    sale de las ecuaciones mínimas, con un retardo (tcd, tpd) por tipo de puerta y sin
+    cables. Otra realización (NAND, factorizada, puertas compartidas, retardo según el
+    número de entradas) tiene otro periodo. Solo se ha comprobado con circuitos de dos bits
+    calculados a mano; **no hay ningún caso oficial** (se buscó: las soluciones con retardos
+    que se encontraron son de contadores de rizado o de un circuito dado, y la de Iowa
+    State devolvió 403 y no se sorteó).
+  - *Entradas asíncronas.* `con_asincrona` supone que el borrado o la carga actúa mucho más
+    rápido que el periodo y que la condición se decodifica de los bits: da la secuencia
+    efectiva y los estados transitorios, no la anchura del pulso ni si el borrado llega a
+    todos los biestables (la carrera del borrado de los contadores de rizado). Sin caso
+    oficial; las dos pruebas son ejemplos de libro.
+  - *Coberturas alternativas.* `alternativas_minimas` dice todos los siguientes posibles y
+    si arranca solo con todas, algunas o ninguna; con más de 4096 combinaciones se recorre
+    una parte y, si no ha visto los dos casos, dice «sin_decidir». El diseño por defecto
+    sigue tomando la primera cobertura de Quine-McCluskey (salvo `preferir_autoarranque`).
+    El oráculo independiente solo se ha pasado con biestables D.
+  - *Autoarranque exacto.* Mínimo de (literales, términos) sumados por función de excitación
+    en SOP, cada función minimizada por separado: no comparte términos entre funciones ni
+    cuenta puertas. Con más de 10 filas no usadas (código × combinación de entradas) o más
+    de 200 000 combinaciones probadas falla cerrado; el modo voraz sigue disponible (sin
+    mínimo garantizado, con tope de 5 bits). La fuerza bruta solo se ha pasado con 3 bits
+    y sin entradas.
+  - *Entradas.* Las entradas son síncronas y se suponen estables alrededor del flanco. Con
+    una combinación sin acción, sus filas quedan indiferentes, y el autoarranque se decide
+    sin ella (la combinación no se usaría).
+  - *Validación oficial.* 34 casos de seis fuentes (Wunderlich, UAH, KFUPM ×2, Purdue, ODU
+    y Oakland). No se han encontrado soluciones oficiales de temporización de contadores
+    síncronos, de borrado asíncrono ni de divisores de frecuencia.
 - **Plataformas y CI.** Solo se ha probado en Linux. La CI está en `digital.yml`, pero no se
   ha ejecutado (facturación de GitHub).

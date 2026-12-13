@@ -1,5 +1,32 @@
 # Changelog
 
+## 2026-12-13 - Diseño Digital, DL-14 corte 3: contadores con entradas, autoarranque exacto, coberturas alternativas y temporización
+
+- **`seq/contadores.py`** reescrito (solo dominio, sin interfaz):
+  - **entradas**: `sentido` (arriba/abajo) y `habilitacion` con su nivel activo, o `entradas` + `acciones` por combinación («adelante», «atras», «quieto» o un código: carga síncrona); una combinación sin acción queda indiferente;
+  - un **tipo de biestable por bit** (p. ej. D, D, JK), **salidas de Moore** (`salidas={"z": [...]}`) y **todos los no usados a un código** (`no_usados="011"`);
+  - **`autoarranque_exacto`**: el diseño que arranca solo con menos (literales, términos), con una búsqueda ordenada por coste sobre los patrones de cada bit; sin el tope de 5 bits, con tope de 10 filas no usadas y 200 000 combinaciones (falla cerrado);
+  - **`alternativas_minimas`**: todas las combinaciones de coberturas mínimas, los siguientes posibles de cada no usado y si arranca solo siempre, a veces o nunca; `preferir_autoarranque` elige una que arranca;
+  - **temporización** (`red_temporal`, `temporizacion_contador`): periodo mínimo, frecuencia máxima, hold y camino crítico de la realización AND-OR con `seq.temporizacion`;
+  - **borrado o carga asíncronos** por decodificación (`con_asincrona`): secuencia efectiva y estados transitorios.
+- **Validación oficial, reservado 4** (`tests/test_dl14_validacion_contadores_reservado4.py`), con KFUPM (EE 151 y Lesson 5.4), Purdue ECE 270, ODU EET 310 y Oakland ECE 2700. Se pasó una vez sin tocar el motor:
+  - 12 casos; 11 coinciden y 1 discrepa: el Johnson autocorrector de Purdue tiene otra solución, 1 literal más cara;
+  - en la primera pasada falló también `ODU-corto-ecuaciones` por una transcripción mía (el texto extraído pierde las barras de negación). Se corrigió contra la imagen de la página, sin tocar el motor.
+- **Pruebas** (`tests/test_dl14_contadores_corte3.py`, 104):
+  - autoarranque exacto igual a una fuerza bruta sobre todas las asignaciones de los no usados (30 secuencias) y nunca más caro que el voraz;
+  - alternativas iguales a una caracterización independiente (15 secuencias);
+  - entradas, tipos mezclados y salidas contra una simulación propia;
+  - periodo y hold calculados a mano;
+  - mod-6 y década con borrado asíncrono;
+  - errores.
+- **No demostrado**:
+  - temporización y borrado asíncrono **sin caso oficial**;
+  - temporización solo de la realización AND-OR de dos niveles;
+  - el exacto minimiza por función (sin compartir términos);
+  - oráculo de alternativas solo con D;
+  - faltan división de frecuencia, rizado, registros y la interfaz.
+- Añadido a `digital.yml`; CI **no ejecutada** (facturación de GitHub).
+
 ## 2026-12-13 - Diseño Digital, DL-14 corte 2: contadores con secuencia arbitraria y autoarranque
 
 - **`seq/contadores.py`** (parte D de §22.3, solo dominio):
