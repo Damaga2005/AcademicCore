@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: vectores posición y alcance en el globo (207ª capa)
+
+- Vector posición de la cabeza y vector alcance estación-cabeza por componentes en el resumen del Workbench (helpers puros verificados sobre cerrados exactos e identidades de magnitud en el preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 840 tareas (206ª capa)
 
 - El óptimo exacto con deadlines sube de 820 a 840 tareas y el presupuesto por defecto a 400000 nodos (estructurado de 840 en 353221 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).

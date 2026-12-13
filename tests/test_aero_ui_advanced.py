@@ -2502,6 +2502,39 @@ def test_globe_movimiento_medio_muestras_y_cenit_solar(panel):
     szen = _solar_zenith_angle_deg(w.track_points[0], w._sun_dir)
     assert szen is not None and 0.0 <= szen <= 180.0
 
+def test_globe_vectores_posicion_y_alcance(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _position_vector_km,
+        _range_vector_km,
+        _station_range_km,
+    )
+
+    s = (1.0, 0.0, 0.0)
+    assert _position_vector_km(s, 6771000.0) == pytest.approx(
+        (6771.0, 0.0, 0.0), rel=1e-12)
+    u30 = (math.cos(math.radians(30.0)), 0.0, math.sin(math.radians(30.0)))
+    rv = _range_vector_km(s, u30, 6771000.0)
+    assert rv[0] == pytest.approx(
+        (6771000.0 * math.cos(math.radians(30.0)) - 6371000.0) / 1000.0,
+        rel=1e-12)
+    assert rv[1] == pytest.approx(0.0, abs=1e-12)
+    assert rv[2] == pytest.approx(6771.0 * 0.5, rel=1e-12)
+    assert _range_vector_km(s, s, 6771000.0) == pytest.approx(
+        (400.0, 0.0, 0.0), abs=1e-12)
+    w = _GlobeWidget()
+    rv_w = _range_vector_km(w._station_unit, w.track_points[0],
+                            w._track_radii[0])
+    mag = math.sqrt(sum(x * x for x in rv_w))
+    esc = _station_range_km(w._station_unit, w.track_points[0],
+                            w._track_radii[0])
+    assert mag == pytest.approx(esc, rel=1e-12)
+    pv = _position_vector_km(w.track_points[0], w._track_radii[0])
+    assert math.sqrt(sum(x * x for x in pv)) == pytest.approx(
+        w._track_radii[0] / 1000.0, rel=1e-12)
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
