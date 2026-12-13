@@ -1092,6 +1092,110 @@ class LienzoEsquemasEM(QWidget):
         pintor.end()
 
 
+class LienzoVolumenControl(QWidget):
+    """Volumen de control y balance de energia (§9.15.3).
+
+    Convencion de signos declarada: los flujos de entrada y salida son
+    magnitudes >= 0 con su sentido en la etiqueta; Qdot > 0 entra en el
+    volumen de control y Wdot > 0 sale de el (trabajo realizado por el
+    sistema). El balance etiquetado es
+        dE/dt = suma(entradas) - suma(salidas) + Qdot - Wdot
+    y el regimen es estacionario si el balance es cero. El dibujo es un
+    esquema declarativo: las posiciones de las flechas no estan a escala.
+    """
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.entradas: list[tuple[str, float]] = []
+        self.salidas: list[tuple[str, float]] = []
+        self.calor_W = 0.0
+        self.trabajo_W = 0.0
+        self.setMinimumSize(360, 240)
+        self.setAccessibleName("Diagrama de volumen de control y balance")
+
+    @staticmethod
+    def _limpiar(flujos, nombre: str) -> list[tuple[str, float]]:
+        limpios: list[tuple[str, float]] = []
+        for etiqueta, valor in flujos:
+            etiqueta = str(etiqueta).strip()
+            valor = float(valor)
+            if not etiqueta:
+                raise ValueError(f"flujo de {nombre} sin etiqueta")
+            if not math.isfinite(valor) or valor < 0:
+                raise ValueError(f"flujo {etiqueta!r} debe ser finito y >= 0, llego {valor!r}")
+            limpios.append((etiqueta, valor))
+        return limpios
+
+    def fijar(self, entradas, salidas, calor_W: float, trabajo_W: float) -> None:
+        limpias_in = self._limpiar(list(entradas), "entrada")
+        limpias_out = self._limpiar(list(salidas), "salida")
+        if not limpias_in and not limpias_out:
+            raise ValueError("el volumen de control necesita al menos un flujo")
+        calor_W = float(calor_W)
+        trabajo_W = float(trabajo_W)
+        if not math.isfinite(calor_W) or not math.isfinite(trabajo_W):
+            raise ValueError("Qdot y Wdot deben ser finitos")
+        self.entradas = limpias_in
+        self.salidas = limpias_out
+        self.calor_W = calor_W
+        self.trabajo_W = trabajo_W
+        self.update()
+
+    def magnitudes(self) -> dict[str, float]:
+        suma_in = sum(v for _e, v in self.entradas)
+        suma_out = sum(v for _e, v in self.salidas)
+        return {"entradas_W": suma_in, "salidas_W": suma_out,
+                "balance_dEdt_W": suma_in - suma_out + self.calor_W - self.trabajo_W}
+
+    @staticmethod
+    def _flecha(pintor, x1: float, y1: float, x2: float, y2: float) -> None:
+        pintor.drawLine(int(x1), int(y1), int(x2), int(y2))
+        if math.hypot(x2 - x1, y2 - y1) < 1.0:
+            return
+        ang = math.atan2(y2 - y1, x2 - x1)
+        for desv in (2.6, -2.6):
+            pintor.drawLine(int(x2), int(y2),
+                            int(x2 + 9.0 * math.cos(ang + desv)), int(y2 + 9.0 * math.sin(ang + desv)))
+
+    def paintEvent(self, _event) -> None:  # noqa: N802 - Qt override
+        pintor = QPainter(self)
+        ancho, alto = self.width(), self.height()
+        pintor.setPen(QPen(Qt.GlobalColor.black))
+        pintor.drawText(8, 18, "Volumen de control y balance (Q > 0 entra; W > 0 sale)")
+        balance = self.magnitudes()["balance_dEdt_W"]
+        pintor.drawText(8, 36, f"dE/dt = entradas - salidas + Q - W = {balance:.6g} W"
+                        + (" (estacionario)" if balance == 0.0 else ""))
+        cx, cy = ancho / 2.0, alto / 2.0 + 10.0
+        mitad_x = min(130.0, ancho * 0.22)
+        mitad_y = 75.0
+        x0, x1, y0, y1 = cx - mitad_x, cx + mitad_x, cy - mitad_y, cy + mitad_y
+        def _filas(flujos):
+            if not flujos:
+                return []
+            paso = (y1 - y0) / (len(flujos) + 1)
+            return [(y0 + paso * (i + 1), etq, val) for i, (etq, val) in enumerate(flujos)]
+        for yy, etq, val in _filas(self.entradas):
+            self._flecha(pintor, x0 - 64, yy, x0, yy)
+            pintor.drawText(max(4, int(x0 - 190)), int(yy) - 6, f"{etq} {val:g} W")
+        for yy, etq, val in _filas(self.salidas):
+            self._flecha(pintor, x1, yy, x1 + 64, yy)
+            pintor.drawText(int(x1 + 70), int(yy) - 6, f"{etq} {val:g} W")
+        pintor.drawRect(int(x0), int(y0), int(x1 - x0), int(y1 - y0))
+        pintor.drawText(int(cx - 42), int(y0) + 20, "Volumen de control")
+        if self.calor_W >= 0:
+            self._flecha(pintor, cx, y0 - 34, cx, y0)
+        else:
+            self._flecha(pintor, cx, y0, cx, y0 - 34)
+        pintor.drawText(int(cx) + 8, int(y0) - 14, f"Q = {self.calor_W:g} W")
+        if self.trabajo_W >= 0:
+            self._flecha(pintor, cx, y1, cx, y1 + 34)
+        else:
+            self._flecha(pintor, cx, y1 + 34, cx, y1)
+        pintor.drawText(int(cx) + 8, int(y1) + 30, f"W = {self.trabajo_W:g} W")
+        pintor.drawText(int(cx - 70), int(y1) - 10, f"dE/dt = {balance:.6g} W")
+        pintor.end()
+
+
 class VistaCampo3DConClic(PlotView3D):
     """PlotView3D con selección por clic (PHY-VIS-003, §9.72).
 
@@ -1656,6 +1760,57 @@ class PhysicsLabPanel(QWidget):
         lay_esq.addWidget(self.lbl_esquema_em)
         self.pestañas_resultados.addTab(widget_esq, "Esquemas E/M")
         self._actualizar_esquema_em()
+        widget_vc = QWidget()
+        lay_vc = QVBoxLayout(widget_vc)
+        self.tabla_flujos_vc = QTableWidget(0, 3)
+        self.tabla_flujos_vc.setHorizontalHeaderLabels(["Tipo", "Flujo", "Valor (W)"])
+        fila_vc = QHBoxLayout()
+        self.combo_tipo_flujo_vc = QComboBox()
+        self.combo_tipo_flujo_vc.addItems(["entrada", "salida"])
+        fila_vc.addWidget(self.combo_tipo_flujo_vc)
+        self.line_etiqueta_flujo_vc = QLineEdit("flujo")
+        fila_vc.addWidget(self.line_etiqueta_flujo_vc)
+        fila_vc.addWidget(QLabel("Valor (W):"))
+        self.spin_valor_flujo_vc = QDoubleSpinBox()
+        self.spin_valor_flujo_vc.setRange(0.0, 10000000.0)
+        self.spin_valor_flujo_vc.setDecimals(1)
+        self.spin_valor_flujo_vc.setValue(1000.0)
+        fila_vc.addWidget(self.spin_valor_flujo_vc)
+        self.btn_anadir_flujo_vc = QPushButton("Añadir flujo")
+        fila_vc.addWidget(self.btn_anadir_flujo_vc)
+        self.btn_eliminar_flujo_vc = QPushButton("Eliminar flujo")
+        fila_vc.addWidget(self.btn_eliminar_flujo_vc)
+        fila_vc.addWidget(QLabel("Qdot (W, + entra):"))
+        self.spin_q_vc = QDoubleSpinBox()
+        self.spin_q_vc.setRange(-10000000.0, 10000000.0)
+        self.spin_q_vc.setDecimals(1)
+        self.spin_q_vc.setValue(-500.0)
+        fila_vc.addWidget(self.spin_q_vc)
+        fila_vc.addWidget(QLabel("Wdot (W, + sale):"))
+        self.spin_w_vc = QDoubleSpinBox()
+        self.spin_w_vc.setRange(-10000000.0, 10000000.0)
+        self.spin_w_vc.setDecimals(1)
+        self.spin_w_vc.setValue(1000.0)
+        fila_vc.addWidget(self.spin_w_vc)
+        self.lienzo_volumen_control = LienzoVolumenControl()
+        self.lbl_balance_vc = QLabel("—")
+        self.tabla_flujos_vc.itemChanged.connect(self._actualizar_volumen_control)
+        self.btn_anadir_flujo_vc.clicked.connect(self._anadir_flujo_vc_ui)
+        self.btn_eliminar_flujo_vc.clicked.connect(self._eliminar_flujo_vc_ui)
+        self.spin_q_vc.valueChanged.connect(self._actualizar_volumen_control)
+        self.spin_w_vc.valueChanged.connect(self._actualizar_volumen_control)
+        lay_vc.addWidget(self.tabla_flujos_vc, 1)
+        lay_vc.addLayout(fila_vc)
+        lay_vc.addWidget(self.lienzo_volumen_control, 1)
+        lay_vc.addWidget(self.lbl_balance_vc)
+        self.pestañas_resultados.addTab(widget_vc, "Volumen de control")
+        for _tipo, _etq, _val in (("entrada", "corriente de entrada", 5000.0), ("salida", "corriente de salida", 3000.0)):
+            _fila = self.tabla_flujos_vc.rowCount()
+            self.tabla_flujos_vc.insertRow(_fila)
+            self.tabla_flujos_vc.setItem(_fila, 0, QTableWidgetItem(_tipo))
+            self.tabla_flujos_vc.setItem(_fila, 1, QTableWidgetItem(_etq))
+            self.tabla_flujos_vc.setItem(_fila, 2, QTableWidgetItem(f"{_val:g}"))
+        self._actualizar_volumen_control()
         self.lienzo_experimento.anadir_elemento("fuente", "Láser")
         self.lienzo_experimento.anadir_elemento("muestra", "Muestra")
         self.lienzo_experimento.anadir_elemento("detector", "Detector")
@@ -2278,6 +2433,44 @@ class PhysicsLabPanel(QWidget):
         self.lista_experimento.takeItem(fila)
         self.lienzo_experimento.eliminar_elemento(fila)
     # -- Diagrama de ciclo p-V (§9.15.3) --
+    def _actualizar_volumen_control(self, *_args) -> None:
+        try:
+            entradas: list[tuple[str, float]] = []
+            salidas: list[tuple[str, float]] = []
+            for fila in range(self.tabla_flujos_vc.rowCount()):
+                tipo = self.tabla_flujos_vc.item(fila, 0).text().strip().lower()
+                etiqueta = self.tabla_flujos_vc.item(fila, 1).text()
+                valor = float(self.tabla_flujos_vc.item(fila, 2).text())
+                if tipo == "entrada":
+                    entradas.append((etiqueta, valor))
+                elif tipo == "salida":
+                    salidas.append((etiqueta, valor))
+                else:
+                    raise ValueError(f"tipo de flujo no valido: {tipo!r} (entrada/salida)")
+            self.lienzo_volumen_control.fijar(entradas, salidas,
+                                              self.spin_q_vc.value(), self.spin_w_vc.value())
+        except (ValueError, AttributeError) as exc:
+            self.lbl_balance_vc.setText(str(exc))
+            return
+        mags = self.lienzo_volumen_control.magnitudes()
+        self.lbl_balance_vc.setText("; ".join(f"{k} = {v:.6g}" for k, v in mags.items()))
+
+    def _anadir_flujo_vc_ui(self) -> None:
+        fila = self.tabla_flujos_vc.rowCount()
+        self.tabla_flujos_vc.insertRow(fila)
+        self.tabla_flujos_vc.setItem(fila, 0, QTableWidgetItem(self.combo_tipo_flujo_vc.currentText()))
+        self.tabla_flujos_vc.setItem(fila, 1, QTableWidgetItem(self.line_etiqueta_flujo_vc.text() or "flujo"))
+        self.tabla_flujos_vc.setItem(fila, 2, QTableWidgetItem(f"{self.spin_valor_flujo_vc.value():g}"))
+        self._actualizar_volumen_control()
+
+    def _eliminar_flujo_vc_ui(self) -> None:
+        seleccion = self.tabla_flujos_vc.selectedIndexes()
+        if seleccion:
+            self.tabla_flujos_vc.removeRow(seleccion[0].row())
+        elif self.tabla_flujos_vc.rowCount() > 0:
+            self.tabla_flujos_vc.removeRow(self.tabla_flujos_vc.rowCount() - 1)
+        self._actualizar_volumen_control()
+
     def _actualizar_esquema_em(self, *_args) -> None:
         try:
             self.lienzo_esquemas_em.fijar(
