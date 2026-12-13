@@ -1559,6 +1559,13 @@ ninguna expresión, tabla ni esquema de lógica digital para leer (son preguntas
 conceptuales de CPU/caché/segmentación y las tablas impresas son de
 resultados, no de verdad). El PDF oficial de ELEC503 de Zhejiang es solo el
 programa de la asignatura. Sin artefactos medibles, no hay contraste útil ahí.
+Ampliación Corea (navegador del autor): el EE205 de KAIST es «Data Structure
+and Algorithm for Electrical Engineering», no lógica digital, y su página
+«Digital System Design» no enlaza materiales; el OCW de la SNU no resuelve
+DNS desde esta red y su Logic Design aparece solo en Studocu (Cloudflare) y en
+repos de estudiantes con informes de laboratorio Verilog (ryul99,
+parkchaehyun, chaeypar), sin exámenes con soluciones contrastables. Los
+resultados «ELEC 205» de Scribd/CliffsNotes son de KTU (India), no de KAIST.
 Conclusión del contraste: el motor falla cerrado ante tablas sin rejilla
 (no inventa valores), que es el comportamiento buscado; no se tocó el motor
 con cargo a estos casos.
