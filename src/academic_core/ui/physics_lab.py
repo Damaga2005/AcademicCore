@@ -187,7 +187,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "magnetizacion_langevin_brillouin", "viscoelasticidad_kelvin_voigt", "histeresis_play_preisach_elemental",
         "fracciones_fase_palanca", "masas_efectivas_dos", "cuasi_fermi_no_equilibrio",
         "niveles_atomicos_hidrogenoides", "colision_relativista_conservacion",
-        "niveles_moleculares_rotovibracionales", "niveles_moleculares_acoplados", "niveles_moleculares_anarmonicos", "niveles_moleculares_distorsion_centrifuga", "niveles_moleculares_orden_superior", "niveles_moleculares_tercer_orden", "niveles_moleculares_cuarto_orden", "niveles_moleculares_quinto_orden", "niveles_moleculares_sexto_orden", "niveles_moleculares_septimo_orden", "niveles_moleculares_octavo_orden", "niveles_moleculares_noveno_orden", "niveles_moleculares_decimo_orden", "niveles_moleculares_undecimo_orden", "niveles_moleculares_duodecimo_orden", "niveles_moleculares_decimotercero_orden", "niveles_moleculares_vigesimocuarto_orden", "niveles_moleculares_vigesimoquinto_orden", "niveles_moleculares_vigesimosexto_orden", "niveles_moleculares_vigesimoseptimo_orden", "niveles_moleculares_vigesimoctavo_orden", "niveles_moleculares_vigesimonoveno_orden", "niveles_moleculares_trigesimo_orden", "niveles_moleculares_trigesimoprimer_orden", "niveles_moleculares_trigesimosegundo_orden", "niveles_moleculares_trigesimotercer_orden", "niveles_moleculares_trigesimocuartos_orden", "niveles_moleculares_trigesimoquintos_orden", "niveles_moleculares_trigesimosextos_orden", "niveles_moleculares_trigesimoseptimos_orden", "niveles_moleculares_trigesimoctavos_orden", "niveles_moleculares_trigesimonovenos_orden", "niveles_moleculares_cuadragesimos_orden", "niveles_moleculares_cuadragesimoprimer_orden", "niveles_moleculares_cuadragesimosegundos_orden", "niveles_moleculares_cuadragesimotercer_orden", "niveles_moleculares_cuadragesimocuartos_orden", "niveles_moleculares_cuadragesimoquintos_orden", "niveles_moleculares_cuadragesimosextos_orden", "niveles_moleculares_cuadragesimoseptimos_orden", "niveles_moleculares_cuadragesimoctavos_orden", "niveles_moleculares_cuadragesimonovenos_orden", "niveles_moleculares_quincuagesimos_orden", "niveles_moleculares_quincuagesimoprimer_orden", "niveles_moleculares_quincuagesimosegundos_orden", "niveles_moleculares_quincuagesimotercer_orden", "niveles_moleculares_quincuagesimocuartos_orden", "niveles_moleculares_quincuagesimoquintos_orden", "niveles_moleculares_quincuagesimosextos_orden", "niveles_moleculares_quincuagesimoseptimos_orden", "niveles_moleculares_quincuagesimoctavos_orden", "niveles_moleculares_quincuagesimonovenos_orden", "niveles_moleculares_sexagesimos_orden", "niveles_moleculares_sexagesimoprimer_orden", "niveles_moleculares_sexagesimosegundos_orden", "niveles_moleculares_decimocuarto_orden", "niveles_moleculares_decimoquinto_orden", "niveles_moleculares_decimosexto_orden", "niveles_moleculares_decimoseptimo_orden", "niveles_moleculares_decimoctavo_orden", "niveles_moleculares_decimonoveno_orden", "niveles_moleculares_vigesimo_orden", "niveles_moleculares_vigesimoprimer_orden", "niveles_moleculares_vigesimosegundo_orden", "niveles_moleculares_vigesimotercer_orden", "umbral_produccion_relativista",
+        "niveles_moleculares_rotovibracionales", "niveles_moleculares_acoplados", "niveles_moleculares_anarmonicos", "niveles_moleculares_distorsion_centrifuga", "niveles_moleculares_orden_superior", "niveles_moleculares_tercer_orden", "niveles_moleculares_cuarto_orden", "niveles_moleculares_quinto_orden", "niveles_moleculares_sexto_orden", "umbral_produccion_relativista",
         "oscilador_cuantico_armonico", "operadores_escalera_armonico", "operadores_momento_angular", "rotor_rigido_energetico", "particula_caja_3d", "esperanzas_hidrogenoides", "pozo_finito_1d_enlazados", "oscilador_3d_isotropo", "acoplamiento_momento_angular", "colision_relativista_creacion",
         "colision_relativista_multicuerpo", "colision_relativista_dinamica", "colision_relativista_dinamica_inelastica", "decaimiento_cascada_tres_cuerpos", "sistema_dos_estados_cuantico", "sistema_tres_niveles_cuantico", "sistema_n_niveles_cuantico",
     )),
@@ -215,8 +215,7 @@ def paso_html(paso) -> str:
     t = theme.current_tokens()
     filas = [
         f"<h4 style='margin:4px 0;'>{html.escape(paso.label)}</h4>",
-        f"<p style='color:{t.secondary}; font-size:11px; margin:2px 0;'>Regla: <code>{html.escape(paso.rule)}</code></p>",
-    ]
+        f"<p style='color:{t.secondary}; font-size:11px; margin:2px 0;'>Regla: <code>{html.escape(paso.rule)}</code></p>"]
     if paso.before:
         filas.append(f"<p style='margin:4px 0;'><b>Condición inicial / Antes:</b> {html.escape(paso.before)}</p>")
     if paso.after:
@@ -722,8 +721,7 @@ def circuito_a_netlist_spice(componentes) -> str:
     lineas = [
         "* Exportado desde PhysicsLab (esquema sencillo en lazo) para CircuitsLab: Importar SPICE.",
         "* Valores en SI segun el tipo: resistencia ohm, fuente V DC, condensador F, bobina H.",
-        "* Serie en el orden de la tabla; el ultimo nodo es la masa (0).",
-    ]
+        "* Serie en el orden de la tabla; el ultimo nodo es la masa (0)."]
     usados: set[str] = set()
     total = len(componentes)
     for i, (tipo, etiqueta, valor) in enumerate(componentes):
@@ -2258,8 +2256,7 @@ class PhysicsLabPanel(QWidget):
         filas_html = [
             f"<h3>Resultados Físicos Calculados: <code>{html.escape(res.operacion)}</code></h3>",
             f"<table border='1' cellpadding='6' cellspacing='0' style='border-collapse:collapse; width:100%; border:1px solid {t.hairline};'>",
-            f"<tr style='background:{t.field};'><th>Magnitud</th><th>Valor</th><th>Unidades</th></tr>",
-        ]
+            f"<tr style='background:{t.field};'><th>Magnitud</th><th>Valor</th><th>Unidades</th></tr>"]
         for k, v in res.valores.items():
             u = res.unidades.get(k, "—")
             v_str = f"{v:.6g}" if isinstance(v, float) else str(v)

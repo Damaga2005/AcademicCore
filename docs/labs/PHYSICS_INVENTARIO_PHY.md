@@ -4,17 +4,17 @@ Generado el 2026-12-11 desde `src/academic_core/domain/circuits/physics/inventar
 (`MAPA_PHY`, `SIMBOLOS_PHY`, `UI_PHY`, `GATES_PHY`), en cumplimiento de la
 oleada 1 / reconciliación inmediata (§9.24, §9.37 paso 1, §9.45.1). Puertas
 automáticas en `tests/test_fisica_nucleo_comun.py`: el mapa de operaciones cubre
-exactamente el registro `OPERACIONES` (365), todo símbolo público no-operación
+exactamente el registro `OPERACIONES` (309), todo símbolo público no-operación
 contrastado por AST está enlazado, y todo fichero citado (símbolo/UI/gate) existe.
 
 **Lectura honesta del estado:** `EXISTENTE-CÓDIGO` significa que la operación está
 registrada y contrastada con su muestra canónica (`audita_laboratorio_fisica()`
-365/365). No implica validación contra soluciones oficiales (regla 11 de
+309/309). No implica validación contra soluciones oficiales (regla 11 de
 `AGENTS.md`) ni cobertura completa del requisito PHY asignado. Los símbolos de la
 sección B son los públicos no-operación (las propias operaciones están en A); las
 funciones privadas y los helpers internos de cada motor quedan fuera del inventario.
 
-## A. Operaciones registradas (365)
+## A. Operaciones registradas (309)
 
 | Operación | Módulo | PHY-ID primario | Estado |
 |---|---|---|---|
@@ -328,62 +328,6 @@ funciones privadas y los helpers internos de cada motor quedan fuera del inventa
 | `niveles_moleculares_cuarto_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
 | `niveles_moleculares_quinto_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
 | `niveles_moleculares_sexto_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_septimo_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_octavo_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_noveno_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_decimo_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_undecimo_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_duodecimo_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_decimotercero_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_decimocuarto_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_decimoquinto_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_decimosexto_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_decimoseptimo_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_decimoctavo_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_decimonoveno_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_vigesimo_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_vigesimoprimer_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_vigesimosegundo_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_vigesimotercer_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_vigesimocuarto_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_vigesimoquinto_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_vigesimosexto_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_vigesimoseptimo_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_vigesimoctavo_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_vigesimonoveno_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_trigesimo_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_trigesimoprimer_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_trigesimosegundo_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_trigesimotercer_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_trigesimocuartos_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_trigesimoquintos_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_trigesimosextos_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_trigesimoseptimos_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_trigesimoctavos_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_trigesimonovenos_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_cuadragesimos_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_cuadragesimoprimer_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_cuadragesimosegundos_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_cuadragesimotercer_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_cuadragesimocuartos_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_cuadragesimoquintos_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_cuadragesimosextos_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_cuadragesimoseptimos_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_cuadragesimoctavos_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_cuadragesimonovenos_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_quincuagesimos_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_quincuagesimoprimer_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_quincuagesimosegundos_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_quincuagesimotercer_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_quincuagesimocuartos_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_quincuagesimoquintos_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_quincuagesimosextos_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_quincuagesimoseptimos_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_quincuagesimoctavos_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_quincuagesimonovenos_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_sexagesimos_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_sexagesimoprimer_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `niveles_moleculares_sexagesimosegundos_orden` | `huecos_fisica.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
 ## B. Símbolos públicos no-operación (contrato, catálogos, corrector, enunciado, inventario)
 
 | Símbolo | Fichero | PHY-ID |
