@@ -2773,6 +2773,21 @@ def _station_direction_rate(station_unit, track_units, radii_m,
         return None
     return tuple((d1[i] - d0[i]) / sample_step_s for i in range(3))
 
+
+
+def _range_vector_rate_km_s(station_unit, track_units, radii_m,
+                            sample_step_s):
+    """Tasa del vector alcance (km/s) por diferencia finita entre
+    las dos primeras muestras; None sin dos muestras/radios
+    alineados o sin paso válido. Con la estación fija en el marco
+    coincide con el vector velocidad por cuerda."""
+    if (sample_step_s is None or sample_step_s <= 0
+            or len(track_units) < 2 or len(radii_m) < 2):
+        return None
+    r0 = _range_vector_km(station_unit, track_units[0], radii_m[0])
+    r1 = _range_vector_km(station_unit, track_units[1], radii_m[1])
+    return tuple((r1[i] - r0[i]) / sample_step_s for i in range(3))
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -3377,6 +3392,9 @@ class _GlobeWidget(QWidget):
             _sdr = _station_direction_rate(self._station_unit, self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
             if _sdr is not None:
                 _summary = _summary + (f"Tasa dir. estación: {_sdr[0]:+.4f}/{_sdr[1]:+.4f}/{_sdr[2]:+.4f} /s",)
+            _rvr = _range_vector_rate_km_s(self._station_unit, self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
+            if _rvr is not None:
+                _summary = _summary + (f"Tasa alcance vec.: {_rvr[0]:+.2f}/{_rvr[1]:+.2f}/{_rvr[2]:+.2f} km/s",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
