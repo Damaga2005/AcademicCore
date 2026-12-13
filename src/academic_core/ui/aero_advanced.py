@@ -2384,6 +2384,16 @@ def _station_zenith_angle_deg(station_unit, u, radius_m,
     return 90.0 - _elevation_deg(station_unit, u, radius_m,
                                  earth_radius_m)
 
+
+
+def _station_vertical_range_km(station_unit, u, radius_m,
+                               earth_radius_m=6371000.0):
+    """Componente vertical del alcance (km) a lo largo de la
+    vertical local de la estación: (r·(u·s) − R)/1000. Cero a la
+    altura de la estación; negativa bajo su plano tangente."""
+    d = sum(u[i] * station_unit[i] for i in range(3))
+    return (radius_m * d - earth_radius_m) / 1000.0
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -2905,6 +2915,9 @@ class _GlobeWidget(QWidget):
                     _summary = _summary + (f"Dist. horiz. GS: {_hdist:.0f} km",)
                 _zang = _station_zenith_angle_deg(self._station_unit, self.track_points[0], self._track_radii[0])
                 _summary = _summary + (f"Áng. cenital GS: {_zang:.1f}°",)
+            if self.track_points and self._track_radii:
+                _vrange = _station_vertical_range_km(self._station_unit, self.track_points[0], self._track_radii[0])
+                _summary = _summary + (f"Altura vert. GS: {_vrange:+.0f} km",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:

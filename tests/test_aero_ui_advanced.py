@@ -1901,6 +1901,35 @@ def test_globe_distancia_horizontal_y_cenital(panel):
                                      w._track_radii[0])
     assert 0.0 <= zang <= 180.0
 
+def test_globe_altura_vertical_gs(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _station_horizontal_distance_km,
+        _station_range_km,
+        _station_vertical_range_km,
+    )
+
+    s = (1.0, 0.0, 0.0)
+    assert _station_vertical_range_km(s, s, 6771000.0) == pytest.approx(
+        400.0, abs=1e-12)
+    u30 = (math.cos(math.radians(30.0)), math.sin(math.radians(30.0)), 0.0)
+    assert _station_vertical_range_km(
+        s, u30, 6771000.0) == pytest.approx(
+            (6771000.0 * math.cos(math.radians(30.0)) - 6371000.0) / 1000.0,
+            rel=1e-12)
+    assert _station_vertical_range_km(
+        s, (-1.0, 0.0, 0.0), 6771000.0) == pytest.approx(-13142.0, abs=1e-12)
+    w = _GlobeWidget()
+    v = _station_vertical_range_km(w._station_unit, w.track_points[0],
+                                   w._track_radii[0])
+    h = _station_horizontal_distance_km(w._station_unit, w.track_points[0],
+                                        w._track_radii[0])
+    rng = _station_range_km(w._station_unit, w.track_points[0],
+                            w._track_radii[0])
+    assert v * v + h * h == pytest.approx(rng * rng, rel=1e-12)
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
