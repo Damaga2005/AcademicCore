@@ -1226,3 +1226,56 @@ def test_decaimiento_cascada_tres_cuerpos():
         _calc("decaimiento_cascada_tres_cuerpos", {**base, "masa_intermedia_kg": m_p})
     with pytest.raises(Exception):
         _calc("decaimiento_cascada_tres_cuerpos", {**base, "angulo1_cm_rad": 3.5})
+
+def test_sistema_tres_niveles_cuantico():
+    hbar = 1.054571817e-34
+    base = {"h11_J": -2e-19, "h22_J": 0.0, "h33_J": 1e-19,
+            "h12_J": 5e-20, "h13_J": 2e-20, "h23_J": -3e-20,
+            "amplitud1_inicial": 0.6, "amplitud2_inicial": 0.48,
+            "amplitud3_inicial": 0.64, "tiempo_s": 2e-15}
+    r = _calc("sistema_tres_niveles_cuantico", base)
+    assert r.ok
+    evals = [r.valores[f"energia_nivel{i}_J"] for i in (1, 2, 3)]
+    assert evals[0] <= evals[1] <= evals[2]
+    # Invariantes del Hamiltoniano desde los autovalores devueltos
+    H = [[base["h11_J"], base["h12_J"], base["h13_J"]],
+         [base["h12_J"], base["h22_J"], base["h23_J"]],
+         [base["h13_J"], base["h23_J"], base["h33_J"]]]
+    traza_esp = H[0][0] + H[1][1] + H[2][2]
+    det_esp = (H[0][0] * (H[1][1] * H[2][2] - H[1][2] ** 2)
+               - H[0][1] * (H[0][1] * H[2][2] - H[1][2] * H[0][2])
+               + H[0][2] * (H[0][1] * H[1][2] - H[1][1] * H[0][2]))
+    assert sum(evals) == pytest.approx(traza_esp, rel=1e-12, abs=1e-31)
+    assert evals[0] * evals[1] * evals[2] == pytest.approx(det_esp, rel=1e-9, abs=1e-58)
+    # Oraculo independiente: serie de Taylor de exp(-iHt/hbar) 3x3 en complejo
+    t = base["tiempo_s"]
+    M = [[-1j * H[i][j] * t / hbar for j in range(3)] for i in range(3)]
+    E = [[1.0 + 0j if i == j else 0j for j in range(3)] for i in range(3)]
+    term = [[1.0 + 0j if i == j else 0j for j in range(3)] for i in range(3)]
+    for k in range(1, 80):
+        term = [[sum(term[i][m] * M[m][j] for m in range(3)) / k
+                 for j in range(3)] for i in range(3)]
+        for i in range(3):
+            for j in range(3):
+                E[i][j] += term[i][j]
+    amps0 = [0.6, 0.48, 0.64]
+    for idx, nombre in enumerate(("1", "2", "3")):
+        c_esp = sum(E[idx][j] * amps0[j] for j in range(3))
+        assert r.valores[f"amplitud{nombre}_real_tiempo"] == pytest.approx(
+            c_esp.real, rel=1e-9, abs=1e-12)
+        assert r.valores[f"amplitud{nombre}_imaginaria_tiempo"] == pytest.approx(
+            c_esp.imag, rel=1e-9, abs=1e-12)
+    assert (r.valores["probabilidad1_tiempo"] + r.valores["probabilidad2_tiempo"]
+            + r.valores["probabilidad3_tiempo"]) == pytest.approx(1.0, abs=1e-12)
+    # Diagonal: autovalores = diagonales ordenados y probabilidades constantes
+    rd = _calc("sistema_tres_niveles_cuantico",
+               {**base, "h12_J": 0.0, "h13_J": 0.0, "h23_J": 0.0, "tiempo_s": 5e-15})
+    assert [rd.valores[f"energia_nivel{i}_J"] for i in (1, 2, 3)] == pytest.approx(
+        [-2e-19, 0.0, 1e-19], rel=1e-12, abs=1e-31)
+    assert rd.valores["probabilidad1_tiempo"] == pytest.approx(0.36, rel=1e-12)
+    assert rd.valores["probabilidad2_tiempo"] == pytest.approx(0.2304, rel=1e-12)
+    assert rd.valores["probabilidad3_tiempo"] == pytest.approx(0.4096, rel=1e-12)
+    with pytest.raises(Exception):
+        _calc("sistema_tres_niveles_cuantico", {**base, "amplitud1_inicial": 0.5})
+    with pytest.raises(Exception):
+        _calc("sistema_tres_niveles_cuantico", {**base, "tiempo_s": -1e-15})

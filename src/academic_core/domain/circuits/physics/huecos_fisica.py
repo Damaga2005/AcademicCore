@@ -4392,3 +4392,149 @@ def decaimiento_cascada_tres_cuerpos(entrada: dict[str, Any], traza: Trace) -> d
         ),
     }
 
+def sistema_tres_niveles_cuantico(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Sistema cuantico de tres niveles: autovalores Jacobi y evolucion (PHY-QNT-001).
+
+    Hamiltoniano real simetrico 3x3 suministrado (h11,h22,h33,h12,h13,h23
+    en J) y estado inicial real normalizado (a1,a2,a3). Los autovalores y
+    autovectores se calculan por rotaciones de Jacobi ciclicas (barridos
+    sobre los pares (1,2),(1,3),(2,3) hasta que la norma fuera de la
+    diagonal es despreciable frente a la escala del Hamiltoniano),
+    ordenados ascendentemente; la evolucion exacta es la descomposicion
+    espectral c(t) = V exp(-iEt/hbar) V^T c(0) (valida tambien con
+    autovalores degenerados: cualquier base ortonormal del autoespacio
+    da el mismo proyector espectral).
+    Segundo camino: traza y determinante de los autovalores frente al
+    Hamiltoniano, norma conservada y energia esperada <H> conservada
+    entre t=0 y t. En los tests, las amplitudes se contrastan contra la
+    serie de Taylor de exp(-iHt/hbar) escrita en el propio test.
+    """
+    h11 = num(entrada, "h11_J")
+    h22 = num(entrada, "h22_J")
+    h33 = num(entrada, "h33_J")
+    h12 = num(entrada, "h12_J")
+    h13 = num(entrada, "h13_J")
+    h23 = num(entrada, "h23_J")
+    amps = [num(entrada, f"amplitud{i}_inicial") for i in (1, 2, 3)]
+    tiempo = num(entrada, "tiempo_s")
+    if tiempo < 0:
+        raise error("BAD_INPUT", "tiempo_s debe ser >= 0")
+    norma2 = sum(a * a for a in amps)
+    if not math.isclose(norma2, 1.0, rel_tol=0.0, abs_tol=1e-9):
+        raise error("BAD_INPUT",
+                    f"el estado inicial debe estar normalizado (suma |ai|^2=1), llego suma={norma2:.6g}")
+    hbar = _cte("hbar")
+    H = [[h11, h12, h13], [h12, h22, h23], [h13, h23, h33]]
+    escala = max([abs(H[i][j]) for i in range(3) for j in range(3)] + [0.0])
+
+    def _matmul(A, B):
+        return [[sum(A[i][k] * B[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+
+    def _traspuesta(A):
+        return [[A[j][i] for j in range(3)] for i in range(3)]
+
+    A = [fila[:] for fila in H]
+    V = [[1.0 if i == j else 0.0 for j in range(3)] for i in range(3)]
+    if escala > 0:
+        convergido = False
+        for _barrido in range(100):
+            fuera = math.sqrt(A[0][1] ** 2 + A[0][2] ** 2 + A[1][2] ** 2)
+            if fuera <= 1e-15 * escala:
+                convergido = True
+                break
+            for pp, qq in ((0, 1), (0, 2), (1, 2)):
+                apq = A[pp][qq]
+                if apq == 0.0:
+                    continue
+                app, aqq = A[pp][pp], A[qq][qq]
+                tau = (aqq - app) / (2.0 * apq)
+                if tau >= 0:
+                    tt = 1.0 / (tau + math.sqrt(1.0 + tau * tau))
+                else:
+                    tt = -1.0 / (-tau + math.sqrt(1.0 + tau * tau))
+                cos_r = 1.0 / math.sqrt(1.0 + tt * tt)
+                sin_r = tt * cos_r
+                J = [[1.0 if i == j else 0.0 for j in range(3)] for i in range(3)]
+                J[pp][pp] = cos_r
+                J[qq][qq] = cos_r
+                J[pp][qq] = sin_r
+                J[qq][pp] = -sin_r
+                A = _matmul(_traspuesta(J), _matmul(A, J))
+                V = _matmul(V, J)
+        if not convergido and math.sqrt(A[0][1] ** 2 + A[0][2] ** 2 + A[1][2] ** 2) > 1e-12 * escala:
+            raise error("BAD_INPUT", "las rotaciones de Jacobi no convergieron para este Hamiltoniano")
+    autovalores = [A[i][i] for i in range(3)]
+    orden = sorted(range(3), key=lambda k: autovalores[k])
+    evals = [autovalores[k] for k in orden]
+    # Columnas de V reordenadas como autovectores de los autovalores ordenados
+    vecs = [[V[i][k] for k in orden] for i in range(3)]
+    d = [sum(vecs[i][n] * amps[i] for i in range(3)) for n in range(3)]
+    coeffs = []
+    for n in range(3):
+        fase = evals[n] * tiempo / hbar
+        coeffs.append(d[n] * complex(math.cos(fase), -math.sin(fase)))
+    c_t = [sum(vecs[i][n] * coeffs[n] for n in range(3)) for i in range(3)]
+    def _energia_esperada(vals):
+        # vals: lista de complejos; <H> real simetrico
+        total = 0.0
+        for i in range(3):
+            for j in range(3):
+                total += H[i][j] * (vals[i].conjugate() * vals[j]).real
+        return total
+    energia0 = _energia_esperada([complex(a, 0.0) for a in amps])
+    energia_t = _energia_esperada(c_t)
+    probs = [z.real * z.real + z.imag * z.imag for z in c_t]
+    det_h = (h11 * (h22 * h33 - h23 * h23) - h12 * (h12 * h33 - h23 * h13)
+             + h13 * (h12 * h23 - h22 * h13))
+    prod_e = evals[0] * evals[1] * evals[2]
+    tol_e = 1e-12 * max(escala, 1e-300)
+    verificado = (abs(sum(evals) - (h11 + h22 + h33)) <= 1e-12 * max(escala, abs(sum(evals)), 1e-300)
+                  and abs(prod_e - det_h) <= 1e-9 * max(escala ** 3, abs(det_h), 1e-300)
+                  and abs(sum(probs) - 1.0) <= 1e-12
+                  and abs(energia_t - energia0) <= 1e-9 * max(escala, abs(energia0), 1e-300))
+    traza.add(
+        kind="metodo", rule="cuantica.sistema_tres_niveles",
+        label="Sistema de tres niveles: Jacobi y evolucion espectral",
+        before=f"t={tiempo:g} s, h diag=({h11:g},{h22:g},{h33:g}) J",
+        after=f"E=({evals[0]:.6g},{evals[1]:.6g},{evals[2]:.6g}) J, P1(t)={probs[0]:.6g}",
+        why="Diagonalizacion de Jacobi y exponencial espectral exacta; segundo camino: traza/determinante, norma y energia esperada conservadas.",
+    )
+    return {
+        "valores": {
+            "energia_nivel1_J": evals[0],
+            "energia_nivel2_J": evals[1],
+            "energia_nivel3_J": evals[2],
+            "amplitud1_real_tiempo": c_t[0].real,
+            "amplitud1_imaginaria_tiempo": c_t[0].imag,
+            "amplitud2_real_tiempo": c_t[1].real,
+            "amplitud2_imaginaria_tiempo": c_t[1].imag,
+            "amplitud3_real_tiempo": c_t[2].real,
+            "amplitud3_imaginaria_tiempo": c_t[2].imag,
+            "probabilidad1_tiempo": probs[0],
+            "probabilidad2_tiempo": probs[1],
+            "probabilidad3_tiempo": probs[2],
+            "energia_esperada_tiempo_J": energia_t,
+        },
+        "unidades": {
+            "energia_nivel1_J": "J",
+            "energia_nivel2_J": "J",
+            "energia_nivel3_J": "J",
+            "amplitud1_real_tiempo": "1",
+            "amplitud1_imaginaria_tiempo": "1",
+            "amplitud2_real_tiempo": "1",
+            "amplitud2_imaginaria_tiempo": "1",
+            "amplitud3_real_tiempo": "1",
+            "amplitud3_imaginaria_tiempo": "1",
+            "probabilidad1_tiempo": "1",
+            "probabilidad2_tiempo": "1",
+            "probabilidad3_tiempo": "1",
+            "energia_esperada_tiempo_J": "J",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "traza_det_energia_tres_niveles", f"<H>(0)={energia0:.6g} J, <H>(t)={energia_t:.6g} J"),
+        "hipotesis": (
+            ("hamiltoniano_real_simetrico_suministrado", "cumplida"),
+            ("estado_inicial_real_normalizado", "cumplida"),
+            ("sistema_cerrado_sin_decoherencia", "asumida"),
+        ),
+    }
+
