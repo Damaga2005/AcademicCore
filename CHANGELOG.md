@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: ángulos Sol en el globo (215ª capa)
+
+- Ángulos Sol-estación y Sol-dirección-a-estación en la cabeza en el resumen del Workbench (helpers puros verificados sobre cerrados exactos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 920 tareas (214ª capa)
 
 - El óptimo exacto con deadlines sube de 900 a 920 tareas con las cotas/memoización vigentes (estructurado de 920 en 423661 nodos, dentro del presupuesto por defecto; duro aleatorio falla cerrado). Puertas sin cambios (14 + 51).

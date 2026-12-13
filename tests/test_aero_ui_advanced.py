@@ -2625,6 +2625,40 @@ def test_globe_tasa_vector_alcance(panel):
     for i in range(3):
         assert rv[i] == pytest.approx(vv[i], rel=1e-12, abs=1e-12)
 
+def test_globe_angulos_sol(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _head_station_sun_angle_deg,
+        _station_sun_angle_deg,
+    )
+
+    s = (1.0, 0.0, 0.0)
+    assert _station_sun_angle_deg(s, s) == pytest.approx(0.0, abs=1e-12)
+    assert _station_sun_angle_deg(s, (0.0, 1.0, 0.0)) == pytest.approx(
+        90.0, abs=1e-12)
+    assert _station_sun_angle_deg(s, (-1.0, 0.0, 0.0)) == pytest.approx(
+        180.0, abs=1e-12)
+    assert _station_sun_angle_deg(s, (0.0, 0.0, 0.0)) is None
+    assert _head_station_sun_angle_deg(
+        s, s, 6771000.0, s) == pytest.approx(180.0, abs=1e-12)
+    u30 = (math.cos(math.radians(30.0)), 0.0, math.sin(math.radians(30.0)))
+    rng = math.sqrt(6771000.0 ** 2 + 6371000.0 ** 2
+                    - 2 * 6771000.0 * 6371000.0
+                    * math.cos(math.radians(30.0)))
+    dx = (6371000.0 - 6771000.0 * math.cos(math.radians(30.0))) / rng
+    assert _head_station_sun_angle_deg(
+        s, u30, 6771000.0, s) == pytest.approx(
+            math.degrees(math.acos(dx)), rel=1e-12)
+    assert _head_station_sun_angle_deg(
+        s, s, 6371000.0, s) is None
+    w = _GlobeWidget()
+    assert _station_sun_angle_deg(w._station_unit, w._sun_dir) is not None
+    hs = _head_station_sun_angle_deg(w._station_unit, w.track_points[0],
+                                     w._track_radii[0], w._sun_dir)
+    assert hs is not None and 0.0 <= hs <= 180.0
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

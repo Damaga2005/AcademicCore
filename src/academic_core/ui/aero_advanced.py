@@ -2788,6 +2788,30 @@ def _range_vector_rate_km_s(station_unit, track_units, radii_m,
     r1 = _range_vector_km(station_unit, track_units[1], radii_m[1])
     return tuple((r1[i] - r0[i]) / sample_step_s for i in range(3))
 
+
+
+def _station_sun_angle_deg(station_unit, sun_dir):
+    """Ángulo (grados) estación-Sol: acos(s·ŝ); None con Sol nulo."""
+    ns = math.sqrt(sum(v * v for v in sun_dir))
+    if ns <= 0:
+        return None
+    d = sum(station_unit[i] * sun_dir[i] for i in range(3)) / ns
+    return math.degrees(math.acos(max(-1.0, min(1.0, d))))
+
+
+def _head_station_sun_angle_deg(station_unit, u, radius_m, sun_dir,
+                                earth_radius_m=6371000.0):
+    """Ángulo (grados) en la cabeza entre la dirección a la
+    estación y el Sol; None sin dirección a la estación o con
+    Sol nulo."""
+    direction = _station_direction_from_head(station_unit, u, radius_m,
+                                             earth_radius_m)
+    ns = math.sqrt(sum(v * v for v in sun_dir))
+    if direction is None or ns <= 0:
+        return None
+    d = sum(direction[i] * sun_dir[i] for i in range(3)) / ns
+    return math.degrees(math.acos(max(-1.0, min(1.0, d))))
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -3395,6 +3419,13 @@ class _GlobeWidget(QWidget):
             _rvr = _range_vector_rate_km_s(self._station_unit, self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
             if _rvr is not None:
                 _summary = _summary + (f"Tasa alcance vec.: {_rvr[0]:+.2f}/{_rvr[1]:+.2f}/{_rvr[2]:+.2f} km/s",)
+            _ssang = _station_sun_angle_deg(self._station_unit, self._sun_dir)
+            if _ssang is not None:
+                _summary = _summary + (f"Ángulo est.-Sol: {_ssang:.1f}°",)
+            if self.track_points and self._track_radii:
+                _hsang = _head_station_sun_angle_deg(self._station_unit, self.track_points[0], self._track_radii[0], self._sun_dir)
+                if _hsang is not None:
+                    _summary = _summary + (f"Ángulo cab.-Sol: {_hsang:.1f}°",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
