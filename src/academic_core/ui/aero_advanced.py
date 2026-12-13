@@ -2695,6 +2695,17 @@ def _mean_motion_deg_s_kepler(radii_m, mu_km3_s2=398600.4418):
         return None
     return math.degrees(rad_s)
 
+
+
+def _kepler_to_sample_period_ratio(track_units, radii_m, sample_step_s):
+    """Razón periodo Kepler/periodo por muestras (adimensional):
+    1,0 si ambas vías concuerdan; None si falta alguna."""
+    t_kep = _kepler_period_s(radii_m)
+    t_samp = _orbit_period_s(track_units, sample_step_s)
+    if t_kep is None or t_samp is None or t_samp <= 0:
+        return None
+    return t_kep / t_samp
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -3278,6 +3289,9 @@ class _GlobeWidget(QWidget):
             _nmean = _mean_motion_deg_s_kepler(self._track_radii)
             if _nmean is not None:
                 _summary = _summary + (f"Mov. medio Kepler: {_nmean:.4f} °/s",)
+            _pratio = _kepler_to_sample_period_ratio(self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
+            if _pratio is not None:
+                _summary = _summary + (f"T. Kepler/muestras: {_pratio:.3f}",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
