@@ -2582,6 +2582,24 @@ def _velocity_vector_km_s(track_units, radii_m, sample_step_s):
     p1 = [track_units[1][i] * radii_m[1] / 1000.0 for i in range(3)]
     return tuple((p1[i] - p0[i]) / sample_step_s for i in range(3))
 
+
+
+def _specific_kinetic_energy_km2s2(track_units, radii_m, sample_step_s):
+    """Energía cinética específica (km²/s²) por cuerda: |v|²/2 con
+    v el vector velocidad del primer intervalo; None sin v."""
+    v = _velocity_vector_km_s(track_units, radii_m, sample_step_s)
+    if v is None:
+        return None
+    return sum(x * x for x in v) / 2.0
+
+
+def _specific_potential_energy_km2s2(radius_m, mu_km3_s2=398600.4418):
+    """Energía potencial específica (km²/s²): −μ/r con μ por
+    defecto el de los presets del panel; None con r≤0 o μ≤0."""
+    if radius_m <= 0 or mu_km3_s2 <= 0:
+        return None
+    return -mu_km3_s2 / (radius_m / 1000.0)
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -3145,6 +3163,11 @@ class _GlobeWidget(QWidget):
             _vvec = _velocity_vector_km_s(self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
             if _vvec is not None:
                 _summary = _summary + (f"v vec.: {_vvec[0]:+.2f}/{_vvec[1]:+.2f}/{_vvec[2]:+.2f} km/s",)
+            _ke = _specific_kinetic_energy_km2s2(self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
+            if _ke is not None and self._track_radii:
+                _pe = _specific_potential_energy_km2s2(self._track_radii[0])
+                if _pe is not None:
+                    _summary = _summary + (f"Energías eC/eP: {_ke:.1f}/{_pe:.1f} km²/s²",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
