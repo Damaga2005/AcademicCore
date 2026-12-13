@@ -830,3 +830,69 @@ def test_presupuesto_tolerancias_correlacionado():
         _calc("presupuesto_tolerancias_correlacionado",
               {**base, "radios_m": [0.1, float("inf")],
                "matriz_covarianza": _cov_plana(diag_plana, {})})
+
+def _altura_stop_implicita_test(y0, u0, z_stop):
+    # Oraculo independiente: recta y=y0+u0*z contra paraboloide k=-1
+    # (y^2 - 2*R*z = 0, R=0.1), Snell vectorial en el punto, y propagacion.
+    R = 0.1
+    a = u0 * u0
+    b = 2 * y0 * u0 - 2 * R
+    c = y0 * y0
+    z1 = (-b - math.sqrt(b * b - 4 * a * c)) / (2 * a)
+    y1 = y0 + u0 * z1
+    # Normal del gradiente en orden (z, y): (-2R, 2y1), unitaria contra el rayo
+    nz, ny = -2 * R, 2 * y1
+    norma = math.hypot(nz, ny)
+    nz, ny = nz / norma, ny / norma
+    dz, dy = 1.0, u0
+    nd = math.hypot(dz, dy)
+    dz, dy = dz / nd, dy / nd
+    if dz * nz + dy * ny > 0:
+        nz, ny = -nz, -ny
+    cos_i = -(dz * nz + dy * ny)
+    eta = 1.0 / 1.5
+    cos_t = math.sqrt(1 - eta * eta * (1 - cos_i * cos_i))
+    tz = eta * dz + (eta * cos_i - cos_t) * nz
+    ty = eta * dy + (eta * cos_i - cos_t) * ny
+    nt = math.hypot(tz, ty)
+    return y1 + (ty / nt) / (tz / nt) * (z_stop - z1)
+
+
+def test_epsilon_stop_trazado_exacto():
+    entrada = {"radios_m": [0.1], "indices_antes": [1.0], "indices_despues": [1.5],
+               "espesores_siguientes_m": [], "constantes_conicas_k": [-1.0],
+               "altura_marginal_inicial_m": 0.01, "altura_principal_inicial_m": 0.005,
+               "angulo_marginal_inicial_rad": 0.01, "angulo_principal_inicial_rad": 0.002,
+               "posicion_stop_m": 0.02}
+    r = _calc("epsilon_stop_trazado_exacto", entrada)
+    assert r.ok
+    ym_esp = _altura_stop_implicita_test(0.01, 0.01, 0.02)
+    yp_esp = _altura_stop_implicita_test(0.005, 0.002, 0.02)
+    assert r.valores["altura_marginal_en_stop_m"] == pytest.approx(ym_esp, rel=1e-9)
+    assert r.valores["altura_principal_en_stop_m"] == pytest.approx(yp_esp, rel=1e-9)
+    assert r.valores["epsilon_stop_exacto"] == pytest.approx(-yp_esp / ym_esp, rel=1e-9)
+    # Limite paraxial: condiciones iniciales diminutas -> epsilon exacto
+    # coincide con el companero paraxial y con la op paraxial existente.
+    peq = {**entrada, "altura_marginal_inicial_m": 1e-5,
+           "altura_principal_inicial_m": 5e-6,
+           "angulo_marginal_inicial_rad": 1e-5, "angulo_principal_inicial_rad": 2e-6}
+    rp = _calc("epsilon_stop_trazado_exacto", peq)
+    assert rp.ok
+    assert rp.valores["epsilon_stop_exacto"] == pytest.approx(
+        rp.valores["epsilon_stop_paraxial"], rel=1e-4)
+    r_par_op = _calc("seidel_stop_desde_posicion", {
+        "radios_m": [0.1], "indices_antes": [1.0], "indices_despues": [1.5],
+        "espesores_siguientes_m": [],
+        "altura_marginal_inicial_m": 1e-5, "altura_principal_inicial_m": 5e-6,
+        "angulo_marginal_inicial_rad": 1e-5, "angulo_principal_inicial_rad": 2e-6,
+        "superficies_antes_del_stop": 1, "distancia_stop_m": 0.02})
+    assert rp.valores["epsilon_stop_exacto"] == pytest.approx(
+        r_par_op.valores["epsilon_stop"], rel=1e-4)
+    # Rayo principal axial: epsilon cero exacto
+    r0 = _calc("epsilon_stop_trazado_exacto",
+               {**entrada, "altura_principal_inicial_m": 0.0,
+                "angulo_principal_inicial_rad": 0.0})
+    assert r0.ok
+    assert r0.valores["epsilon_stop_exacto"] == pytest.approx(0.0, abs=1e-18)
+    with pytest.raises(Exception):
+        _calc("epsilon_stop_trazado_exacto", {**entrada, "posicion_stop_m": -0.01})

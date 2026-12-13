@@ -3230,3 +3230,215 @@ def presupuesto_tolerancias_correlacionado(entrada: dict[str, Any], traza: Trace
         ),
     }
 
+def epsilon_stop_trazado_exacto(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Epsilon del stop desde el sistema completo con trazado exacto (PHY-OPT-001).
+
+    Generaliza seidel_stop_desde_posicion (paraxial) al trazado exacto
+    meridional conico: rayos marginal y principal con las mismas
+    condiciones iniciales que las ops de Seidel (altura y angulo en el
+    plano del primer vertice), interseccion exacta rayo-cuadrica y
+    Snell vectorial en cada superficie, y alturas de ambos rayos
+    evaluadas sobre su polilinea exacta en el plano del stop
+    `posicion_stop_m` (z absoluta desde el primer vertice; el plano
+    debe ser cruzado por ambos rayos, prolongacion final incluida).
+    epsilon = -y_principal(z_stop) / y_marginal(z_stop), la misma
+    convencion que seidel_con_stop_desplazado (el rayo principal
+    desplazado por epsilon cruza el eje en el stop, en el limite
+    paraxial). Segundo camino: las alturas en el stop reconstruidas
+    por interpolacion sobre los puntos de interseccion almacenados,
+    frente a la evaluacion directa origen+direccion por segmento; y
+    el companero paraxial, que debe coincidir con epsilon en el limite
+    de alturas/angulos diminutos (lo contrastan los tests, junto con
+    la op paraxial existente y una resolucion implicita independiente).
+    """
+    def _lista(clave: str, minimo: int = 1) -> list[float]:
+        crudo = req(entrada, clave)
+        if not isinstance(crudo, (list, tuple)) or len(crudo) < minimo:
+            raise error("BAD_INPUT", f"la clave debe ser una lista de longitud >= {minimo}")
+        try:
+            return [float(v) for v in crudo]
+        except (TypeError, ValueError):
+            raise error("BAD_INPUT", "la lista debe ser numerica") from None
+    radios = _lista("radios_m")
+    n_antes = _lista("indices_antes")
+    n_despues = _lista("indices_despues")
+    espesores = _lista("espesores_siguientes_m", minimo=0)
+    conicas = _lista("constantes_conicas_k")
+    if len({len(radios), len(n_antes), len(n_despues), len(conicas)}) != 1 \
+            or len(espesores) != len(radios) - 1:
+        raise error("BAD_INPUT", "radios/indices/k de igual longitud y espesores_siguientes_m de longitud n_superficies-1")
+    if any(not math.isfinite(k) for k in conicas) or any(r == 0 for r in radios) \
+            or any(n == 0 for n in n_antes + n_despues):
+        raise error("BAD_INPUT", "constantes conicas finitas, radios e indices no nulos requeridos")
+    y_m0 = num(entrada, "altura_marginal_inicial_m")
+    y_p0 = num(entrada, "altura_principal_inicial_m")
+    u_m0 = num(entrada, "angulo_marginal_inicial_rad")
+    u_p0 = num(entrada, "angulo_principal_inicial_rad")
+    z_stop = num(entrada, "posicion_stop_m")
+    if z_stop < 0:
+        raise error("BAD_INPUT", "posicion_stop_m debe ser >= 0 (z desde el primer vertice)")
+    z_vertices = [0.0]
+    for d in espesores:
+        z_vertices.append(z_vertices[-1] + d)
+
+    def normalizar(dz: float, dy: float) -> tuple[float, float]:
+        norma = math.hypot(dz, dy)
+        return (dz / norma, dy / norma)
+
+    def intersectar(oz: float, oy: float, dz: float, dy: float, j: int):
+        radio = radios[j]
+        zv = z_vertices[j]
+        if math.isinf(radio):
+            if abs(dz) < 1e-15:
+                return None
+            t_par = (zv - oz) / dz
+            return (oz + dz * t_par, oy + dy * t_par) if t_par > 1e-12 else None
+        k_con = conicas[j]
+        zeta0 = oz - zv
+        coef_a = dy * dy + (1.0 + k_con) * dz * dz
+        coef_b = 2.0 * oy * dy - 2.0 * radio * dz + 2.0 * (1.0 + k_con) * zeta0 * dz
+        coef_c = oy * oy - 2.0 * radio * zeta0 + (1.0 + k_con) * zeta0 * zeta0
+        raices: list[float] = []
+        if abs(coef_a) < 1e-300:
+            if abs(coef_b) > 1e-300:
+                raices = [-coef_c / coef_b]
+        else:
+            disc = coef_b * coef_b - 4.0 * coef_a * coef_c
+            if disc < 0:
+                return None
+            raiz = math.sqrt(disc)
+            q_par = -0.5 * (coef_b + math.copysign(raiz, coef_b if coef_b != 0 else 1.0))
+            if q_par == 0:
+                raices = sorted([(-coef_b - raiz) / (2.0 * coef_a), (-coef_b + raiz) / (2.0 * coef_a)])
+            else:
+                raices = sorted([q_par / coef_a, coef_c / q_par])
+        for t_par in raices:
+            if t_par > 1e-12:
+                return (oz + dz * t_par, oy + dy * t_par)
+            if t_par >= -1e-15:
+                return (oz, oy)
+        return None
+
+    def refractar(dz: float, dy: float, pz: float, py: float, j: int) -> tuple[float, float]:
+        radio = radios[j]
+        if math.isinf(radio):
+            nz, ny = 1.0, 0.0
+        else:
+            zeta = pz - z_vertices[j]
+            nz, ny = normalizar(-2.0 * radio + 2.0 * (1.0 + conicas[j]) * zeta, 2.0 * py)
+        if dz * nz + dy * ny > 0:
+            nz, ny = -nz, -ny
+        cos_i = -(dz * nz + dy * ny)
+        eta = n_antes[j] / n_despues[j]
+        sin2_t = eta * eta * (1.0 - cos_i * cos_i)
+        if sin2_t > 1.0:
+            raise error("BAD_INPUT", f"reflexion total interna en la superficie {j + 1}: trazado exacto imposible")
+        cos_t = math.sqrt(1.0 - sin2_t)
+        tz = eta * dz + (eta * cos_i - cos_t) * nz
+        ty = eta * dy + (eta * cos_i - cos_t) * ny
+        return normalizar(tz, ty)
+
+    def trazar(y0: float, u0: float):
+        # Segmentos: (origen, direccion, punto_final o None para la prolongacion)
+        oz, oy = 0.0, y0
+        direccion = normalizar(1.0, u0)
+        segmentos: list[tuple[tuple[float, float], tuple[float, float], tuple[float, float] | None]] = []
+        puntos: list[tuple[float, float]] = [(oz, oy)]
+        for j in range(len(radios)):
+            inter = intersectar(oz, oy, direccion[0], direccion[1], j)
+            if inter is None:
+                raise error("BAD_INPUT", f"el rayo no alcanza la superficie {j + 1}")
+            segmentos.append(((oz, oy), direccion, inter))
+            puntos.append(inter)
+            direccion = refractar(direccion[0], direccion[1], inter[0], inter[1], j)
+            oz, oy = inter
+        segmentos.append(((oz, oy), direccion, None))
+        return puntos, segmentos
+
+    def altura_directa(segmentos, z_objetivo: float):
+        for (oz, oy), (dz, dy), fin in segmentos:
+            if fin is None:
+                if dz <= 1e-15 or z_objetivo < oz:
+                    return None
+                return oy + dy * (z_objetivo - oz) / dz
+            if (oz - z_objetivo) * (fin[0] - z_objetivo) <= 0 and fin[0] != oz:
+                return oy + dy * (z_objetivo - oz) / dz
+        return None
+
+    def altura_reconstruida(puntos, dir_final, z_objetivo: float):
+        for i in range(len(puntos) - 1):
+            za, ya = puntos[i]
+            zb, yb = puntos[i + 1]
+            if (za - z_objetivo) * (zb - z_objetivo) <= 0 and zb != za:
+                return ya + (yb - ya) * (z_objetivo - za) / (zb - za)
+        zl, yl = puntos[-1]
+        if dir_final[0] <= 1e-15 or z_objetivo < zl:
+            return None
+        return yl + dir_final[1] * (z_objetivo - zl) / dir_final[0]
+
+    puntos_m, segs_m = trazar(y_m0, u_m0)
+    puntos_p, segs_p = trazar(y_p0, u_p0)
+    ym_stop = altura_directa(segs_m, z_stop)
+    yp_stop = altura_directa(segs_p, z_stop)
+    if ym_stop is None or yp_stop is None:
+        raise error("BAD_INPUT", "el plano del stop no es cruzado por ambos rayos en su recorrido exacto")
+    if ym_stop == 0:
+        raise error("BAD_INPUT", "altura marginal nula en el stop: epsilon no definido")
+    ym_rec = altura_reconstruida(puntos_m, segs_m[-1][1], z_stop)
+    yp_rec = altura_reconstruida(puntos_p, segs_p[-1][1], z_stop)
+    epsilon = -yp_stop / ym_stop
+    def _cerca(a, b) -> bool:
+        return a is not None and b is not None and abs(a - b) <= 1e-9 * max(1e-30, abs(a), abs(b)) + 1e-15
+    verificado = _cerca(ym_stop, ym_rec) and _cerca(yp_stop, yp_rec)
+    # Companero paraxial: alturas en el mismo plano con optica de primer orden
+    def trazar_paraxial(y0: float, u0: float) -> float:
+        y, u = y0, u0
+        puntos_par: list[tuple[float, float]] = [(0.0, y)]
+        for j in range(len(radios)):
+            phi = (n_despues[j] - n_antes[j]) / radios[j] if math.isfinite(radios[j]) else 0.0
+            u = (n_antes[j] * u - y * phi) / n_despues[j]
+            if j < len(espesores):
+                y = y + espesores[j] * u
+                puntos_par.append((z_vertices[j + 1], y))
+        return altura_reconstruida(puntos_par, normalizar(1.0, u), z_stop)
+    ym_par = trazar_paraxial(y_m0, u_m0)
+    yp_par = trazar_paraxial(y_p0, u_p0)
+    epsilon_par = (-yp_par / ym_par) if (ym_par is not None and ym_par != 0
+                                         and yp_par is not None) else None
+    traza.add(
+        kind="metodo", rule="optica.epsilon_stop_exacto",
+        label="Epsilon del stop desde el sistema completo (trazado exacto)",
+        before=f"{len(radios)} superficies conicas, stop en z={z_stop:g} m",
+        after=f"epsilon={epsilon:.6g}, y_marg_stop={ym_stop:.6g} m, y_prin_stop={yp_stop:.6g} m",
+        why="Alturas exactas en el plano del stop sobre la polilinea conica y epsilon=-y_prin/y_marg; segundo camino: reconstruccion por interpolacion de puntos y companero paraxial.",
+    )
+    valores = {
+        "epsilon_stop_exacto": epsilon,
+        "altura_marginal_en_stop_m": ym_stop,
+        "altura_principal_en_stop_m": yp_stop,
+        "altura_marginal_en_stop_paraxial_m": ym_par if ym_par is not None else 0.0,
+        "altura_principal_en_stop_paraxial_m": yp_par if yp_par is not None else 0.0,
+        "numero_superficies": float(len(radios)),
+    }
+    unidades = {
+        "epsilon_stop_exacto": "1",
+        "altura_marginal_en_stop_m": "m",
+        "altura_principal_en_stop_m": "m",
+        "altura_marginal_en_stop_paraxial_m": "m",
+        "altura_principal_en_stop_paraxial_m": "m",
+        "numero_superficies": "1",
+    }
+    if epsilon_par is not None:
+        valores["epsilon_stop_paraxial"] = epsilon_par
+        unidades["epsilon_stop_paraxial"] = "1"
+    return {
+        "valores": valores,
+        "unidades": unidades,
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "reconstruccion_polinea_stop", f"epsilon={epsilon:.6g}, residuo_recon={abs(ym_stop - (ym_rec or 0.0)):.3e} m"),
+        "hipotesis": (
+            ("trazado_meridional_exacto_conico", "cumplida"),
+            ("convencion_epsilon_stop_declarada", "cumplida"),
+            ("plano_stop_cruzado_por_ambos_rayos", "cumplida"),
+        ),
+    }
+

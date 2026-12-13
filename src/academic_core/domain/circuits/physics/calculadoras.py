@@ -436,6 +436,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "sensibilidad_tolerancias_optica": huecos_fisica.sensibilidad_tolerancias_optica,
     "presupuesto_tolerancias_optica": huecos_fisica.presupuesto_tolerancias_optica,
     "presupuesto_tolerancias_correlacionado": huecos_fisica.presupuesto_tolerancias_correlacionado,
+    "epsilon_stop_trazado_exacto": huecos_fisica.epsilon_stop_trazado_exacto,
     "colision_relativista_creacion": huecos_fisica.colision_relativista_creacion,
     "colision_relativista_multicuerpo": huecos_fisica.colision_relativista_multicuerpo,
     "histeresis_play_preisach_elemental": huecos_fisica.histeresis_play_preisach_elemental,
