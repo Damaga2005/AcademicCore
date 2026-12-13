@@ -2735,6 +2735,73 @@ def test_globe_angulos_normal_plano_sol(panel):
     assert ns_ang is not None and ps_ang is not None and beta is not None
     assert ps_ang == pytest.approx(abs(beta), abs=1e-9)
 
+def test_globe_tasas_estacion_desde_cabeza(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _station_direction_from_head_azimuth_deg,
+        _station_direction_from_head_azimuth_rate_deg_s,
+        _station_direction_from_head_elevation_deg,
+        _station_direction_from_head_elevation_rate_deg_s,
+    )
+
+    def u_latlon(lat_deg, lon_deg):
+        la, lo = math.radians(lat_deg), math.radians(lon_deg)
+        return (math.cos(la) * math.cos(lo), math.cos(la) * math.sin(lo),
+                math.sin(la))
+
+    def az_ind(lat_deg, lon_deg, r=6771000.0, R=6371000.0):
+        u = u_latlon(lat_deg, lon_deg)
+        s = (1.0, 0.0, 0.0)
+        v = [R * s[i] - r * u[i] for i in range(3)]
+        nv = math.sqrt(sum(x * x for x in v))
+        d = [x / nv for x in v]
+        nz = [(1.0 if i == 2 else 0.0) - u[2] * u[i] for i in range(3)]
+        nn = math.sqrt(sum(x * x for x in nz))
+        north = [x / nn for x in nz]
+        east = [north[1] * u[2] - north[2] * u[1],
+                north[2] * u[0] - north[0] * u[2],
+                north[0] * u[1] - north[1] * u[0]]
+        return math.degrees(math.atan2(
+            sum(d[i] * east[i] for i in range(3)),
+            sum(d[i] * north[i] for i in range(3)))) % 360.0
+
+    s = (1.0, 0.0, 0.0)
+    tr = [u_latlon(30.0, -10.0), u_latlon(30.0, 10.0)]
+    esp_az = (((az_ind(30.0, 10.0) - az_ind(30.0, -10.0) + 540.0) % 360.0)
+              - 180.0) / 300.0
+    assert _station_direction_from_head_azimuth_rate_deg_s(
+        s, tr, [6771000.0] * 2, 300.0) == pytest.approx(esp_az, rel=1e-12)
+    u30 = u_latlon(30.0, 0.0)
+    rng = math.sqrt(6771000.0 ** 2 + 6371000.0 ** 2
+                    - 2 * 6771000.0 * 6371000.0
+                    * math.cos(math.radians(30.0)))
+    d1 = ((6371000.0 - 6771000.0 * math.cos(math.radians(30.0))) / rng,
+          0.0,
+          (-6771000.0 * math.sin(math.radians(30.0))) / rng)
+    el30 = math.degrees(math.asin(d1[0] * u30[0] + d1[2] * u30[2]))
+    assert _station_direction_from_head_elevation_rate_deg_s(
+        s, [s, u30], [6771000.0] * 2,
+        300.0) == pytest.approx((el30 + 90.0) / 300.0, rel=1e-12)
+    assert _station_direction_from_head_azimuth_rate_deg_s(
+        s, tr, [6771000.0] * 2, None) is None
+    assert _station_direction_from_head_elevation_rate_deg_s(
+        s, [s], [6771000.0], 300.0) is None
+    w = _GlobeWidget()
+    assert _station_direction_from_head_azimuth_rate_deg_s(
+        w._station_unit, w.track_points, w._track_radii,
+        w._track_step_s) is not None
+    assert _station_direction_from_head_elevation_rate_deg_s(
+        w._station_unit, w.track_points, w._track_radii,
+        w._track_step_s) is not None
+    assert _station_direction_from_head_azimuth_deg(
+        w._station_unit, w.track_points[0],
+        w._track_radii[0]) is not None
+    assert _station_direction_from_head_elevation_deg(
+        w._station_unit, w.track_points[0],
+        w._track_radii[0]) is not None
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
