@@ -4798,3 +4798,100 @@ def niveles_moleculares_tercer_orden(entrada: dict[str, Any], traza: Trace) -> d
         ),
     }
 
+def niveles_moleculares_cuarto_orden(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Rotovibracional hasta f_e/M_e de cuarto orden (PHY-ATM-002).
+
+    Extiende niveles_moleculares_tercer_orden con los terminos de
+    cuarto orden suministrados, con la misma convencion declarada:
+    E(v,J) = h·nu_e[(v+1/2)(1-xe(v+1/2)) + ye(v+1/2)^3 + ze(v+1/2)^4
+                    + fe(v+1/2)^5]
+             + h·Be·J(J+1) - h·alfa_e(v+1/2)J(J+1)
+             - h·De[J(J+1)]^2 - h·He[J(J+1)]^3 - h·Le[J(J+1)]^4
+             - h·Me[J(J+1)]^5,
+    con fe (constante_f_e, adimensional) y Me (constante_M_e_Hz)
+    suministrados (Dunham truncado en cuarto orden, declarado; con
+    fe = Me = 0 se reduce a la op. de tercer orden).
+    Segundo camino: deltaE como suma de los once terminos por separado.
+    """
+    nu_e = num(entrada, "frecuencia_vibracion_Hz")
+    x_e = num(entrada, "constante_anarmonicidad_xe")
+    y_e = num(entrada, "constante_y_e")
+    z_e = num(entrada, "constante_z_e")
+    f_e = num(entrada, "constante_f_e")
+    b_e = num(entrada, "constante_rotacional_Hz")
+    alfa_e = num(entrada, "constante_acoplamiento_Hz")
+    d_e = num(entrada, "constante_distorsion_centrifuga_Hz")
+    h_e = num(entrada, "constante_H_e_Hz")
+    l_e = num(entrada, "constante_L_e_Hz")
+    m_e = num(entrada, "constante_M_e_Hz")
+    rama = req(entrada, "rama")
+    if rama not in ("R", "P"):
+        raise error("BAD_INPUT", f"rama no soportada: {rama!r} (R, P)")
+    def _ent(clave: str, minimo: int) -> int:
+        crudo = req(entrada, clave)
+        if isinstance(crudo, bool) or not isinstance(crudo, (int, float)) or int(crudo) != crudo or int(crudo) < minimo:
+            raise error("BAD_INPUT", f"la clave debe ser un entero >= {minimo}")
+        return int(crudo)
+    v_ini = _ent("v_inicial", 0)
+    j_ini = _ent("J_inicial", 0)
+    if nu_e <= 0 or b_e < 0 or (rama == "P" and j_ini < 1):
+        raise error("BAD_INPUT", "frecuencia_vibracion_Hz > 0, constante_rotacional_Hz >= 0 y J_inicial >= 1 en rama P")
+    hpl = _cte("h")
+    c_luz = _cte("c")
+    j_fin = j_ini + 1 if rama == "R" else j_ini - 1
+    def energia(v: int, j: int) -> float:
+        jj = j * (j + 1)
+        vv = v + 0.5
+        return hpl * (nu_e * vv * (1.0 - x_e * vv) + nu_e * y_e * vv ** 3 + nu_e * z_e * vv ** 4
+                      + nu_e * f_e * vv ** 5
+                      + b_e * jj - alfa_e * vv * jj - d_e * jj * jj - h_e * jj ** 3
+                      - l_e * jj ** 4 - m_e * jj ** 5)
+    delta_e = energia(v_ini + 1, j_fin) - energia(v_ini, j_ini)
+    vv_i, vv_f = v_ini + 0.5, v_ini + 1.5
+    jj_i, jj_f = j_ini * (j_ini + 1), j_fin * (j_fin + 1)
+    term_vib = hpl * nu_e * (vv_f - vv_i)
+    term_xe = -hpl * nu_e * x_e * (vv_f ** 2 - vv_i ** 2)
+    term_ye = hpl * nu_e * y_e * (vv_f ** 3 - vv_i ** 3)
+    term_ze = hpl * nu_e * z_e * (vv_f ** 4 - vv_i ** 4)
+    term_fe = hpl * nu_e * f_e * (vv_f ** 5 - vv_i ** 5)
+    term_rot = hpl * b_e * (jj_f - jj_i)
+    term_acopl = -hpl * alfa_e * (vv_f * jj_f - vv_i * jj_i)
+    term_d = -hpl * d_e * (jj_f ** 2 - jj_i ** 2)
+    term_h = -hpl * h_e * (jj_f ** 3 - jj_i ** 3)
+    term_l = -hpl * l_e * (jj_f ** 4 - jj_i ** 4)
+    term_m = -hpl * m_e * (jj_f ** 5 - jj_i ** 5)
+    suma_terminos = (term_vib + term_xe + term_ye + term_ze + term_fe + term_rot
+                     + term_acopl + term_d + term_h + term_l + term_m)
+    verificado = math.isclose(delta_e, suma_terminos, rel_tol=1e-12)
+    lam = hpl * c_luz / delta_e if delta_e > 0 else float("inf")
+    traza.add(
+        kind="metodo", rule="atomicos.rotovibracional_cuarto_orden",
+        label=f"Rotovibracional con f_e/M_e rama {rama}",
+        before=f"x_e={x_e:g}, y_e={y_e:g}, z_e={z_e:g}, f_e={f_e:g}, M_e={m_e:g} Hz, v={v_ini}, J={j_ini}->{j_fin}",
+        after=f"deltaE={delta_e:.6g} J (termino f_e {term_fe:.6g} J, M_e {term_m:.6g} J)",
+        why="Dunham truncado hasta f_e/M_e suministrados; segundo camino: suma de los once terminos.",
+    )
+    return {
+        "valores": {
+            "delta_E_J": delta_e, "delta_E_eV": delta_e / _cte("e"),
+            "lambda_m": lam,
+            "termino_z_e_J": term_ze,
+            "termino_f_e_J": term_fe,
+            "termino_L_e_J": term_l,
+            "termino_M_e_J": term_m,
+            "J_final": float(j_fin), "rama": rama,
+        },
+        "unidades": {
+            "delta_E_J": "J", "delta_E_eV": "eV",
+            "lambda_m": "m", "termino_z_e_J": "J",
+            "termino_f_e_J": "J", "termino_L_e_J": "J",
+            "termino_M_e_J": "J", "J_final": "1", "rama": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "descomposicion_once_terminos",
+                     f"deltaE={delta_e:.6g}, suma={suma_terminos:.6g}"),
+        "hipotesis": (
+            ("dunham_truncado_hasta_fe_me", "asumida"),
+            ("constantes_suministradas", "cumplida"),
+        ),
+    }
+

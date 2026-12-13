@@ -1376,3 +1376,33 @@ def test_niveles_tercer_orden_rama_r():
     with pytest.raises(Exception):
         _calc("niveles_moleculares_tercer_orden", {**base, "constante_z_e": float("inf"),
                                                     "constante_L_e_Hz": 0.05})
+
+def test_niveles_cuarto_orden_rama_r():
+    r = _calc("niveles_moleculares_cuarto_orden")
+    assert r.ok
+    # R(0) a mano: dE/h = nu*(1 - 2xe + 3.25*ye + 5*ze + 7.5625*fe)
+    #                     + 2B - 3alpha - 4D - 8H - 16L - 32M
+    delta_esp = _cte("h") * (6e13 * (1.0 - 2 * 0.005 + 3.25 * (-0.0002) + 5 * 1e-5
+                                     + 7.5625 * 1e-7)
+                             + 2 * 3e9 - 3 * 3e7 - 4 * 3e4 - 8 * 0.5 - 16 * 0.05
+                             - 32 * 0.005)
+    assert r.valores["delta_E_J"] == pytest.approx(delta_esp, rel=1e-12)
+    assert r.valores["termino_f_e_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-7 * (1.5 ** 5 - 0.5 ** 5), rel=1e-12)
+    assert r.valores["termino_M_e_J"] == pytest.approx(-_cte("h") * 0.005 * 32.0, rel=1e-12)
+    assert r.valores["termino_z_e_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-5 * (1.5 ** 4 - 0.5 ** 4), rel=1e-12)
+    # Con fe = Me = 0 se reduce a la op. de tercer orden (misma entrada)
+    base = {"frecuencia_vibracion_Hz": 6e13, "constante_anarmonicidad_xe": 0.005,
+            "constante_y_e": -0.0002, "constante_z_e": 1e-05,
+            "constante_rotacional_Hz": 3e9, "constante_acoplamiento_Hz": 3e7,
+            "constante_distorsion_centrifuga_Hz": 3e4, "constante_H_e_Hz": 0.5,
+            "constante_L_e_Hz": 0.05,
+            "rama": "R", "v_inicial": 0, "J_inicial": 0}
+    r_red = _calc("niveles_moleculares_cuarto_orden",
+                  {**base, "constante_f_e": 0.0, "constante_M_e_Hz": 0.0})
+    r_ter = _calc("niveles_moleculares_tercer_orden", base)
+    assert r_red.valores["delta_E_J"] == pytest.approx(r_ter.valores["delta_E_J"], rel=1e-12)
+    with pytest.raises(Exception):
+        _calc("niveles_moleculares_cuarto_orden", {**base, "constante_f_e": float("inf"),
+                                                    "constante_M_e_Hz": 0.005})
