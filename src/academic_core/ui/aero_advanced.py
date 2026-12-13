@@ -2706,6 +2706,26 @@ def _kepler_to_sample_period_ratio(track_units, radii_m, sample_step_s):
         return None
     return t_kep / t_samp
 
+
+
+def _mean_motion_deg_s_sample(track_units, sample_step_s):
+    """Movimiento medio por muestras (°/s): 360/periodo muestral;
+    None sin periodo por muestras."""
+    period = _orbit_period_s(track_units, sample_step_s)
+    if period is None:
+        return None
+    return 360.0 / period
+
+
+def _solar_zenith_angle_deg(u, sun_dir):
+    """Cenit solar en la muestra (grados): ángulo entre la
+    dirección de la muestra y el Sol; None con Sol nulo."""
+    ns = math.sqrt(sum(v * v for v in sun_dir))
+    if ns <= 0:
+        return None
+    d = sum(u[i] * sun_dir[i] for i in range(3)) / ns
+    return math.degrees(math.acos(max(-1.0, min(1.0, d))))
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -3292,6 +3312,13 @@ class _GlobeWidget(QWidget):
             _pratio = _kepler_to_sample_period_ratio(self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
             if _pratio is not None:
                 _summary = _summary + (f"T. Kepler/muestras: {_pratio:.3f}",)
+            _nsamp = _mean_motion_deg_s_sample(self.track_points, getattr(self, "_track_step_s", None))
+            if _nsamp is not None:
+                _summary = _summary + (f"Mov. medio muestras: {_nsamp:.4f} °/s",)
+            if self.track_points:
+                _szen = _solar_zenith_angle_deg(self.track_points[0], self._sun_dir)
+                if _szen is not None:
+                    _summary = _summary + (f"Cenit solar: {_szen:.1f}°",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
