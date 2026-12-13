@@ -2063,6 +2063,35 @@ def test_globe_tasa_vertical_gs(panel):
     assert math.sqrt(nr * nr + er * er + vr * vr) == pytest.approx(
         mag, rel=1e-12)
 
+def test_globe_velocidad_superficie(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _subpoint_ground_speed_km_s,
+    )
+
+    def u_eq(lon_deg):
+        lo = math.radians(lon_deg)
+        return (math.cos(lo), math.sin(lo), 0.0)
+
+    def u_mer(lat_deg):
+        la = math.radians(lat_deg)
+        return (math.cos(la), 0.0, math.sin(la))
+
+    esp = 2 * 6371000.0 * math.sin(math.radians(5.0)) / 300.0 / 1000.0
+    assert _subpoint_ground_speed_km_s(
+        [u_eq(0.0), u_eq(10.0)], 300.0) == pytest.approx(esp, rel=1e-12)
+    assert _subpoint_ground_speed_km_s(
+        [u_mer(0.0), u_mer(10.0)], 300.0) == pytest.approx(esp, rel=1e-12)
+    assert _subpoint_ground_speed_km_s(
+        [u_eq(0.0), u_eq(0.0)], 300.0) == pytest.approx(0.0, abs=1e-15)
+    assert _subpoint_ground_speed_km_s([u_eq(0.0), u_eq(10.0)], None) is None
+    assert _subpoint_ground_speed_km_s([u_eq(0.0)], 300.0) is None
+    w = _GlobeWidget()
+    gs = _subpoint_ground_speed_km_s(w.track_points, w._track_step_s)
+    assert gs is not None and 0.0 < gs < 10.0
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

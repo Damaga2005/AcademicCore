@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: velocidad superficial del subpunto (179ª capa)
+
+- Velocidad superficial del subpunto por cuerda esférica entre muestras en el resumen del Workbench (helper puro verificado sobre cerrados exactos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 560 tareas (178ª capa)
 
 - El óptimo exacto con deadlines sube de 540 a 560 tareas con las cotas/memoización vigentes (estructurado de 560 en 157081 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
