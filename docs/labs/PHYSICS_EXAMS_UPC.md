@@ -1,6 +1,6 @@
 # Catálogo de Exámenes Oficiales de Física (UPC 2018–2026): Mecánica, Termodinámica y Electromagnetismo
 
-Estado: **catálogo de fuentes; NO certifica el laboratorio** (revisado el 2026-12-08 y reverificado el 2026-12-11 en local: `audita_laboratorio_fisica()` comprueba 330/330 operaciones con sus muestras canónicas, sin comparar respuestas oficiales (esa comparación vive en la matriz de validación externa: 46 casos coincidentes, §9.80 de `PHYSICS_LAB.md`); véase §5) · Ámbito: **Física General, Electromagnetismo y Sistemas Fotónicos (GREELEC / ETSETB - UPC)** · Fecha: **Octubre 2026** · Repositorio: `AcademicCore` (`src/academic_core/domain/circuits/physics`).
+Estado: **catálogo de fuentes; NO certifica el laboratorio** (revisado el 2026-12-08 y reverificado el 2026-12-11 en local: `audita_laboratorio_fisica()` comprueba 331/331 operaciones con sus muestras canónicas, sin comparar respuestas oficiales (esa comparación vive en la matriz de validación externa: 46 casos coincidentes, §9.80 de `PHYSICS_LAB.md`); véase §5) · Ámbito: **Física General, Electromagnetismo y Sistemas Fotónicos (GREELEC / ETSETB - UPC)** · Fecha: **Octubre 2026** · Repositorio: `AcademicCore` (`src/academic_core/domain/circuits/physics`).
 
 ---
 
@@ -578,7 +578,7 @@ La UI de AcademicCore y los generadores de artefactos visuales deben cumplir los
 
 ## 5. Auditoría de muestras de las calculadoras (no es certificación)
 
-> **Revisión del 2026-12-11 (vigente).** `audita_laboratorio_fisica()` devuelve 330/330 operaciones y la suite de física recogida es de 66 ficheros / 957 tests (exit 0 en local el 2026-12-11). La validación de regla 11 ya existe como matriz ejecutable (`physics/validacion_externa.py`, 46 casos: 40 oficiales, 2 analíticos, 4 experimentales; §9.51–§9.80 de `PHYSICS_LAB.md`). Las cifras 198 / 420 / 24 ficheros de la revisión siguiente son históricas del 2026-12-08.
+> **Revisión del 2026-12-11 (vigente).** `audita_laboratorio_fisica()` devuelve 331/331 operaciones y la suite de física recogida es de 66 ficheros / 958 tests (exit 0 en local el 2026-12-11). La validación de regla 11 ya existe como matriz ejecutable (`physics/validacion_externa.py`, 46 casos: 40 oficiales, 2 analíticos, 4 experimentales; §9.51–§9.80 de `PHYSICS_LAB.md`). Las cifras 198 / 420 / 24 ficheros de la revisión siguiente son históricas del 2026-12-08.
 >
 > **Revisión del 2026-12-08.** Este apartado se titulaba «Auditoría y Certificación de las 149 Calculadoras». Comprobado en el código y ejecutado hoy en local:
 >
@@ -602,7 +602,7 @@ La UI de AcademicCore y los generadores de artefactos visuales deben cumplir los
     'certifica': True
 }
 ```
-La suite de física actual —`tests/test_physics_*.py` y `tests/test_fisica_*.py` (66 ficheros, 957 tests recogidos)— se ejecutó el 2026-12-11 en local con resultado verde (código de salida 0, con 4 tests omitidos). Esta auditoría documental no ejecutó la suite completa del repositorio ni la CI; los tests contrastan los casos catalogados y no prueban la corrección general del motor.
+La suite de física actual —`tests/test_physics_*.py` y `tests/test_fisica_*.py` (66 ficheros, 958 tests recogidos)— se ejecutó el 2026-12-11 en local con resultado verde (código de salida 0, con 4 tests omitidos). Esta auditoría documental no ejecutó la suite completa del repositorio ni la CI; los tests contrastan los casos catalogados y no prueban la corrección general del motor.
 
 ---
 
