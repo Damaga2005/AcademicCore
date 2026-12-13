@@ -407,3 +407,81 @@ def test_asignar_da_el_minimo_de_ciclos(semilla):
         if b is not None:
             costes.append(b.ciclos)
     assert a.ciclos == min(costes)
+
+
+# -- verificación con retardos de puertas (digital2.carreras, otro modelo y otro código) ---
+
+def _latch_d_reducido():
+    t = F.tabla_flujo(["D", "G"], {"a": ["c,-", "a,0", "b,-", "-,-"], "b": ["-,-", "a,-", "b,1", "e,-"],
+                                  "c": ["c,0", "a,-", "-,-", "d,-"], "d": ["c,-", "-,-", "b,-", "d,0"],
+                                  "e": ["f,-", "-,-", "b,-", "e,1"], "f": ["f,1", "a,-", "-,-", "e,-"]},
+                      GRAY2, ["Q"])
+    return F.asignar(F.reducir(t).tabla)
+
+
+def test_latch_d_sin_termino_de_consenso_falla_con_retardos():
+    """Hecho de libro: Y = DG + G'y tiene un riesgo estático al bajar G con D = 1 (y = 1) y el
+    latch puede perder el 1; con el término Dy no."""
+    a = _latch_d_reducido()
+    f = F.verificar_con_retardos(a, F.ecuaciones(a, ["y"]))
+    assert [(x.comb, x.nueva, x.finales) for x in f] == [(0b11, 0b10, {"y": ("0", "1")})]
+    assert F.verificar_con_retardos(a, F.ecuaciones(a, ["y"], sin_riesgos=True)) == ()
+    dada = F.ecuaciones_dadas(a, {"y": "DG + G'y + Dy"})
+    assert F.verificar_con_retardos(a, dada) == ()
+
+
+@pytest.mark.parametrize("semilla", range(60))
+def test_fallos_con_retardos_solo_donde_unger_avisa_o_no_decide(semilla):
+    """Sin estados de paso y con la cubierta sin riesgos, lo que falla con retardos de puertas
+    está entre los riesgos esenciales de Unger o sus casos sin decidir (casillas «-»). Es
+    una relación observada en estas tablas, no un teorema demostrado aquí."""
+    rng = random.Random(9000 + semilla)
+    t = _flujo_normal(rng, rng.choice([2, 3, 4]), rng.choice([1, 2]))
+    a = F.asignar(t)
+    if a is None or a.ciclos:
+        pytest.skip("con estados de paso o sin asignación")
+    f = F.verificar_con_retardos(a, F.ecuaciones(a, sin_riesgos=True))
+    ne = len(t.entradas)
+
+    def otra(c, x):
+        return c ^ (1 << (ne - 1 - t.entradas.index(x)))
+
+    avisos = {(r.estado, r.comb, otra(r.comb, r.entrada)) for r in F.riesgos_esenciales(t)}
+    avisos |= {(e, c, otra(c, x)) for e, c, x in F.unger_inconclusos(t)}
+    assert {(x.estado, x.comb, x.nueva) for x in f if not x.solo_oscila} <= avisos
+
+
+def test_unger_inconcluso_con_casilla_sin_especificar():
+    # B no dice adónde va con x = 0: desde A, x 0 → 1 → 0 no se puede seguir
+    t = F.tabla_flujo(["x"], {"A": ["A", "B"], "B": ["-", "B"]}, ["0", "1"])
+    assert F.riesgos_esenciales(t) == ()
+    assert ("A", 0, "x") in F.unger_inconclusos(t)
+    # el tercer cambio cae en «-»: A → B → C y C no dice adónde va con x = 1
+    t = F.tabla_flujo(["x"], {"A": ["A", "B"], "B": ["C", "B"], "C": ["C", "-"]}, ["0", "1"])
+    assert ("A", 0, "x") in F.unger_inconclusos(t)
+    assert all((r.estado, r.comb) != ("A", 0) for r in F.riesgos_esenciales(t))
+
+
+def test_oscilacion_sin_otro_final_se_informa_aparte():
+    """Una tabla al azar (semilla fija) con estados de paso: una transición solo puede
+    oscilar con retardos adversos; se informa con ``solo_oscila``."""
+    rng = random.Random(7024)
+    t = _flujo_normal(rng, rng.choice([2, 3, 4]), rng.choice([1, 2]))
+    a = F.asignar(t)
+    f = F.verificar_con_retardos(a, F.ecuaciones(a, sin_riesgos=True))
+    osc = [x for x in f if x.solo_oscila]
+    assert osc and all(set(x.tipos.values()) == {"oscilación"} for x in osc)
+
+
+def test_ecuaciones_dadas_fallan_cerrado():
+    a = _latch_d_reducido()
+    with pytest.raises(ValidationError, match="INVALID_ASYNC"):
+        F.ecuaciones_dadas(a, {"y": "DG + q"})
+    with pytest.raises(ValidationError, match="INVALID_ASYNC"):
+        F.ecuaciones_dadas(a, {"y": "DG", "w": "G"})
+
+
+def test_realizar_no_admite_excitacion_constante():
+    t = F.tabla_flujo(["x"], {"A": ["B", "B"], "B": ["B", "B"]}, ["0", "1"])
+    a = F.asignacion_dada(t, {"A": "0", "B": "1"})
+    assert F.verificar_con_retardos(a, F.ecuaciones(a)) is None

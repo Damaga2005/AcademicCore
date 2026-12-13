@@ -9,7 +9,7 @@ realización con latches SR. Las partes B (análisis de circuitos secuenciales),
 MSI) y D (contadores) de DL-14 **no** están en este corte.
 
 **Estado: corte 1 implementado en el dominio** (`src/academic_core/domain/digital/seq/fundamental.py`)
-**y probado en local en Linux; sin interfaz**. 48 ejemplos oficiales en total: 44 coinciden
+**y probado en local en Linux; sin interfaz**. 51 ejemplos oficiales en total: 47 coinciden
 y 4 discrepan (1 excluido). Las 4 discrepancias se deben a la fuente: 3 son incoherencias de la propia
 fuente y 1 es una elección entre varias soluciones válidas. Eso valida **solo esos
 ejemplos** (§4). La CI de GitHub no se ha ejecutado (facturación de la cuenta).
@@ -20,6 +20,8 @@ ejemplos** (§4). La CI de GitHub no se ha ejecutado (facturación de la cuenta)
 |---|---|
 | `QT_QPA_PLATFORM=offscreen OMP_THREAD_LIMIT=1 python -m pytest -n 3 -o addopts="" -p no:cacheprovider -q tests/test_dl14_*.py tests/test_dl13_mensajes.py tests/test_dl13_idioma_en.py tests/test_dl13_vocabulario_es.py tests/test_dl13_todas_las_plantillas.py tests/test_dl13_auditoria_plantillas.py tests/test_dl13_glosario_en.py tests/test_dl13_textos_regional.py tests/test_dl13_errores_e0_y_citas.py tests/test_dl13_plantillas_corte23.py tests/test_dl_pipeline_lista.py tests/test_architecture.py` | **481 passed, 4 xfailed** (las 4 discrepancias marcadas), 0 failed. Las pruebas DL-14 son 236 unitarias, 24 + 2 de desarrollo y 13 + 2 del reservado 1 |
 | Tras añadir el reservado 2: `QT_QPA_PLATFORM=offscreen python -m pytest -n 3 -o addopts="" -p no:cacheprovider -q tests/test_dl14_*.py tests/test_dl_pipeline_lista.py` | **287 passed, 4 xfailed**, 0 failed |
+| Tras añadir la verificación con retardos: `QT_QPA_PLATFORM=offscreen python -m pytest -n 3 -o addopts="" -p no:cacheprovider -q tests/test_dl14_*.py` | **335 passed, 19 skipped, 4 xfailed**, 0 failed (los 19 *skips* son semillas de la relación Unger-retardos con estados de paso o sin asignación) |
+| Mutaciones del código de la verificación con retardos y de `unger_inconclusos` (7) | 5 detectadas de entrada; las 2 vivas (no informar las oscilaciones; no mirar el tercer cambio) las detectan 2 pruebas añadidas: 7/7 |
 | `ruff check src/academic_core/domain/digital/seq/fundamental.py tests/test_dl14_*.py` | sin avisos |
 | Mutaciones a mano (19 escritas; 17 aplicables) sobre `fundamental.py`, con las tres pruebas DL-14 | 13 detectadas. De las 4 vivas, 3 son equivalentes: un estado final de una sola casilla nunca tiene sucesores; el requisito de una casilla estable es trivial; `puede_fijar` solo poda, porque una ruta errónea la rechaza después el requisito de su propia fila. La cuarta (quitar la guarda de ciclos al seguir una ruta ya fijada) no se ha podido provocar con una tabla. En la primera tanda sobrevivieron 3 más (verificación que nunca falla, búsqueda que se queda con la primera asignación y rutas por casillas «-» de otra fila); las detectan 3 pruebas añadidas |
 
@@ -69,6 +71,12 @@ miraron mientras se escribía el motor, así que **no** son una primera pasada s
 | `KTH-F12-ilustrativo-clases` | particiones P1, P2 | `equivalencias` | P1 y P2 de la p. 45 | discrepa |
 | `KTH-F12-ilustrativo-estados` | número de estados finales | `reducir` | 4 | coincide |
 | `KTH-F12-ilustrativo-tabla` | tabla final | `reducir` | tabla de la p. 47 | discrepa |
+| `KTH-F13-idiotsaker` | ¿el circuito Y2 = S'y2 + S'Ry1' + Ry2y1', Y1 = Ry1 + SR es «idiotsäker»? | `ecuaciones_dadas`, `verificar_con_retardos` | sí (transp. 50) | coincide |
+| `KTH-F13-idiotsaker-kompakt` | ídem con Y2 = S'y2 + Ry1' | `ecuaciones_dadas`, `verificar_con_retardos` | sí, «Idiotsäker och kompakt» (transp. 54) | coincide |
+| `UNIVR-18-circuito` | ¿el circuito del ejemplo, sin los retardos δ0, δ1, puede acabar mal? | `ecuaciones_dadas`, `verificar_con_retardos` | sí: es el «Essential Hazard Example» y lleva retardos en los lazos | coincide |
+
+Los tres últimos casos se añadieron con `verificar_con_retardos`, después de los reservados
+1 y 2. Las fuentes ya se habían visto, así que no cuentan como pasada sin ajustar.
 
 Las dos discrepancias del conjunto de desarrollo vienen de la misma casilla. La tabla
 primitiva impresa (pág. 45) tiene la fila C con «G - C -», mientras que la tabla reducida
@@ -140,10 +148,10 @@ términos de consenso, una elección de la fuente.
 
 | Conjunto | En el alcance | Coinciden | Discrepan | Sin soporte | Excluidos |
 |---|---|---|---|---|---|
-| desarrollo | 24 | 22 | 2 | 0 | 0 |
+| desarrollo | 27 | 25 | 2 | 0 | 0 |
 | reservado 1 (primera pasada = actual) | 13 | 11 | 2 | 0 | 0 |
 | reservado 2 (primera pasada = actual) | 11 | 11 | 0 | 0 | 1 |
-| **total** | **48** | **44** | **4** | **0** | **1** |
+| **total** | **51** | **47** | **4** | **0** | **1** |
 
 Las discrepancias son `xfail(strict=True)`: si dejaran de discrepar, la prueba fallaría.
 `test_recuento` y `test_catalogo_sincronizado` comprueban que esta tabla y las pruebas
@@ -162,6 +170,8 @@ dicen lo mismo.
 | Asignación sin carreras | `asignar`, `asignacion_dada`, `verificar_asignacion` | KTH-F12-paridad, estado de paso, KTH-F13-sr-bits, transición, UCSD-38 | 30 tablas normales: `verificar_asignacion` vacía y caminos aleatorios llegan al destino; 25: el mínimo de ciclos frente a todas las asignaciones; ruta por la casilla «-» de otra fila; la verificación señala un doble cambio hecho a mano | hecho, con los límites de §4 |
 | Riesgos esenciales | `riesgos_esenciales` (Unger) | UNIVR-18-riesgo-esencial (solo existencia) | contador de paridad (4 riesgos) y latch de 2 estados (ninguno), hechos a mano | hecho; validación oficial débil (la fuente no dice qué casilla) |
 | Ecuaciones de excitación (y sin riesgos) | `ecuaciones` | WAT-235, KTH-F12-paridad-ecuaciones, KTH-F13 ×2 | 20 tablas: cada función cubre sus unos y ningún cero; sin riesgos, ninguno entre unos adyacentes según `boolean.hazards` | hecho |
+| Verificación con retardos de puertas (§22.3-A: «simulación con retardos en ambos órdenes») | `realizar` (NOT, AND, OR/BUF con el lazo en la salida de la OR), `ecuaciones_dadas`, `verificar_con_retardos` (`digital2.carreras`: **todos** los órdenes de retardo de las puertas, modelo GMW de DL-5), `FalloRetardos.solo_oscila` | KTH-F13-idiotsaker ×2, UNIVR-18-circuito | latch D: DG + G'y falla al bajar G con D = 1 y con Dy no (hecho de libro); 60 tablas al azar sin estados de paso (41 se ejecutan; 19 se saltan por tener estados de paso o no tener asignación): lo que falla está entre los avisos de Unger o sus casos sin decidir (relación observada, no demostrada) | hecho para un cambio de entrada cada vez y el modelo «puertas»; con «puertas_y_cables» el espacio de estados pasa del tope y falla cerrado |
+| Unger sin decidir | `unger_inconclusos`: casos en que la segunda o la tercera casilla no está especificada | — | una tabla hecha a mano; la relación anterior (sin ellos fallaba en 7 de 241 tablas: el valor que la realización da a la «-» crea el riesgo) | hecho |
 | Realización con latches SR | `excitacion_sr`, `desde_latches` | WAT-229, WAT-230, KTH-F12 | S·R = 0 en el contador de paridad | hecho |
 | Mensajes | `fund.e.*` registrados; inglés en `ui/textos_digital_en.py`; módulo en `TX.MODULOS_CON_PLANTILLAS` | — | pruebas DL-13 de mensajes, idioma y vocabulario | hecho |
 | Interfaz | — | — | — | **no hecho** (solo dominio) |
@@ -176,6 +186,13 @@ dicen lo mismo.
   circuito con retardos medidos. El único caso oficial (UNIVR-18) solo afirma que existe
   un riesgo, no dónde; las casillas que señala el motor solo se comprueban con tablas hechas
   a mano.
+- **Verificación con retardos.** Modelo «puertas» de DL-5: los cables son ideales y la red
+  es la de `realizar` (otra realización con NAND o con otra factorización puede comportarse
+  distinto). Solo se comprueban cambios de una entrada cada vez. Con estados de paso, la
+  cubierta sin riesgos no cubre los riesgos de varios cambios de variable: allí
+  `verificar_con_retardos` puede señalar fallos que la prueba de Unger no explica (visto en
+  5 de 60 tablas). Una oscilación sin otro final (`solo_oscila`) solo ocurre con retardos
+  adversos repetidos; se informa aparte, no se toma por un fallo del destino.
 - **Asignación.** Usa solo pasos de un bit (no aprovecha a propósito carreras no críticas ni
   divide estados), un máximo de 4 bits y 200 000 permutaciones por número de bits
   (`busqueda_completa` lo dice). Una tabla sin asignación en este modelo da `None`, aunque un

@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-12-13 - Diseño Digital, DL-14: verificación con retardos de puertas y Unger sin decidir
+
+- **`verificar_con_retardos`** (§22.3-A, «simulación con retardos en ambos órdenes»):
+  - `realizar` construye las ecuaciones como red NOT/AND/OR con el lazo en la salida de la OR;
+  - cada transición de un cambio de entrada se explora con `digital2.carreras` (DL-5) en **todos** los órdenes de retardo de las puertas;
+  - falla si una variable puede acabar en otro valor; `solo_oscila` separa los ciclos con retardos adversos que acaban bien;
+  - `ecuaciones_dadas` toma las ecuaciones de un circuito del enunciado tal cual.
+- **`unger_inconclusos`**: los casos en que la prueba de Unger no se puede decidir porque cae en una casilla «-». Antes se omitían en silencio. En 7 de 241 tablas al azar, el valor que la realización da a esa casilla creaba un riesgo esencial real.
+- **Casos oficiales** (desarrollo, añadidos después de los reservados; fuentes ya vistas): KTH F13, transp. 50 y 54, los dos circuitos del latch SR «idiotsäker» (sin fallos, coincide); Verona L4, transp. 18, el circuito del ejemplo de riesgo esencial puede acabar mal (coincide). Total DL-14: 51 en alcance, 47 coinciden, 4 discrepan por la fuente, 1 excluido.
+- **Pruebas**:
+  - el latch D con Y = DG + G'y falla al bajar G con D = 1, y con Dy no;
+  - en 41 tablas al azar sin estados de paso, todo fallo con retardos está entre los avisos de Unger o sus casos sin decidir (relación observada, no un teorema);
+  - mutaciones 7/7.
+- **No demostrado**:
+  - el modelo es «puertas», con cables ideales y esta realización;
+  - con «puertas_y_cables» se supera el tope de estados y falla cerrado;
+  - con estados de paso hay fallos que Unger no explica (riesgos de varios cambios).
+
 ## 2026-12-13 - Diseño Digital, DL-14: reservado 2 (KTH ejercicios 7, Verona)
 
 - **Reservado 2** (`tests/test_dl14_validacion_oficial_reservado2.py`), buscado sobre todo para los riesgos esenciales, que no tenían caso oficial. Se pasó **una sola vez sin tocar el motor**: 11 casos, 11 coinciden; 1 excluido.

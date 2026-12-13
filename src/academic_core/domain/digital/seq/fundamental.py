@@ -1005,6 +1005,29 @@ def riesgos_esenciales(t: TablaFlujo) -> tuple[RiesgoEsencial, ...]:
     return tuple(out)
 
 
+def unger_inconclusos(t: TablaFlujo) -> tuple[tuple[str, int, str], ...]:
+    """Los ``(estado, comb, entrada)`` en que la prueba de Unger **no se puede decidir**: un
+    cambio de la entrada lleva a un estado, pero el segundo o el tercer cambio caen en una
+    casilla sin especificar. :func:`riesgos_esenciales` no los cuenta; la realización da un
+    valor a esa casilla y puede tener ahí un riesgo esencial (ver
+    :func:`verificar_con_retardos`)."""
+    n = len(t.entradas)
+    out = []
+    for e in t.estados:
+        for c in t.columnas:
+            if not t.estable(e, c):
+                continue
+            for i, x in enumerate(t.entradas):
+                c2 = c ^ (1 << (n - 1 - i))
+                d1 = t.asentar(e, c2)
+                if d1 is None:
+                    continue
+                d2 = t.asentar(d1, c)
+                if d2 is None or t.asentar(d2, c2) is None:
+                    out.append((e, c, x))
+    return tuple(out)
+
+
 # -- 7. ecuaciones ----------------------------------------------------------------------------
 
 @dataclass(frozen=True)
@@ -1187,6 +1210,155 @@ def excitacion_de_tabla(entradas: Sequence[str], variables_: Sequence[str],
     return Asignacion(tf, k, cod, trans, sal, 0, True)
 
 
+# -- 9. verificación con retardos de puertas (§22.3-A) ----------------------------------------
+
+@dataclass(frozen=True)
+class FalloRetardos:
+    """Una transición que, realizada con puertas de retardo arbitrario, puede no acabar en su
+    destino (``finales``: los valores a los que puede llegar cada variable que falla)."""
+
+    estado: str
+    comb: int
+    nueva: int
+    esperado: str
+    finales: dict                    # variable → valores finales posibles («0», «1»)
+    tipos: dict                      # variable → veredicto de ``digital2.carreras``
+    bits: dict                       # variable → bit del código del destino
+
+    @property
+    def solo_oscila(self) -> bool:
+        """Todas las variables acaban bien si acaban: solo un ciclo con retardos adversos."""
+        return all(f == (self.bits[y],) for y, f in self.finales.items())
+
+
+def realizar(ec: Ecuaciones, k: int, ne: int):
+    """Las ecuaciones como red de puertas: un NOT por variable complementada, una AND por
+    término de dos o más literales y una OR (o un BUF) por variable; la salida de cada OR es
+    la propia variable de estado (lazo sin retardo explícito: lo ponen las puertas). Devuelve
+    ``(puertas, entradas)`` con ``puertas`` como tuplas ``(id, tipo, entradas, salida)``;
+    ``None`` si alguna excitación es constante (no se realiza)."""
+    nombres = ec.nombres
+    puertas, negadas = [], set()
+    for i, f in enumerate(ec.excitacion):
+        y = nombres[ne + i]
+        if not f.implicantes or any(p.guiones == (1 << len(nombres)) - 1 for p in f.implicantes):
+            return None
+        fuentes = []
+        for j, imp in enumerate(f.implicantes):
+            lits = []
+            for v, neg in imp.literales_de(nombres):
+                if neg:
+                    negadas.add(v)
+                    lits.append(f"n_{v}")
+                else:
+                    lits.append(v)
+            if len(lits) == 1:
+                fuentes.append(lits[0])
+            else:
+                red = f"t_{y}_{j}"
+                puertas.append((f"g_{red}", "AND", tuple(lits), red))
+                fuentes.append(red)
+        puertas.append((f"g_{y}", "OR" if len(fuentes) > 1 else "BUF", tuple(fuentes), y))
+    for v in sorted(negadas, key=nombres.index):
+        puertas.append((f"g_n_{v}", "NOT", (v,), f"n_{v}"))
+    return tuple(puertas), tuple(nombres[:ne])
+
+
+def verificar_con_retardos(a: Asignacion, ec: Ecuaciones, modelo: str = "puertas",
+                           solo_un_cambio: bool = True) -> tuple[FalloRetardos, ...] | None:
+    """Cada transición de la tabla de flujo (desde cada estado estable, cada columna
+    especificada; con ``solo_un_cambio``, las que cambian una sola entrada, el modo
+    fundamental de los libros) en la red de :func:`realizar`, con ``digital2.carreras``: **todos** los
+    órdenes de retardo de las puertas (y de los cables con ``"puertas_y_cables"``). Una
+    transición falla si alguna variable de estado puede acabar en un valor distinto del
+    código del destino. Si solo puede **oscilar** (un ciclo con retardos adversos, sin otro
+    final), se anota en ``tipos`` como ``oscilación`` con ``finales`` correctos. ``None`` si no se puede realizar. Es otro
+    modelo que el de :func:`destinos` (allí solo las variables tienen retardo): aquí aparecen
+    también los riesgos de la lógica y los **riesgos esenciales**."""
+    from academic_core.domain.digital.digital2 import valores as V
+    from academic_core.domain.digital.digital2.carreras import carreras
+    from academic_core.domain.digital.digital2.motor import Circuito, Puerta
+
+    t = a.tabla_flujo
+    k, ne = a.bits, len(t.entradas)
+    real = realizar(ec, k, ne)
+    if real is None:
+        return None
+    puertas, entradas = real
+    variables_ = ec.nombres[ne:]
+
+    def bits_de(comb, codigo):
+        env = {x: str((comb >> (ne - 1 - i)) & 1) for i, x in enumerate(entradas)}
+        env.update({y: str((codigo >> (k - 1 - i)) & 1) for i, y in enumerate(variables_)})
+        return env
+
+    def asentar(env):
+        # valores de las redes internas con las variables fijas (lógica sin lazos aparte de y)
+        v = dict(env)
+        for _ in range(len(puertas) + 1):
+            for _id, tipo, ins, sal in puertas:
+                if sal not in variables_ and all(x in v for x in ins):
+                    v[sal] = V.puerta(tipo, [v[x] for x in ins])
+        return v
+
+    fallos = []
+    for e in t.estados:
+        for c in t.columnas:
+            if not t.estable(e, c):
+                continue
+            for c2 in t.columnas:
+                if c2 == c or t.siguiente[(e, c2)] is None or (solo_un_cambio and _pop(c ^ c2) != 1):
+                    continue
+                fin = t.asentar(e, c2)
+                if fin is None:
+                    continue
+                v0 = asentar(bits_de(c, a.codigos[e]))
+                circ = Circuito()
+                for r, x in v0.items():
+                    circ.red(r, x)
+                for pid, tipo, ins, sal in puertas:
+                    circ.puerta(Puerta(pid, tipo, ins, sal))
+                desde = {x: v0[x] for x in entradas}
+                hasta = {x: bits_de(c2, 0)[x] for x in entradas}
+                inf = carreras(circ, desde, hasta, modelo, redes=variables_)
+                meta = bits_de(c2, a.codigos[fin])
+                malas = {y: vd for y, vd in inf.veredictos.items()
+                         if vd.finales != (meta[y],) or vd.tipo == "oscilación"}
+                if malas:
+                    fallos.append(FalloRetardos(e, c, c2, fin, {y: vd.finales for y, vd in malas.items()},
+                                                {y: vd.tipo for y, vd in malas.items()},
+                                                {y: meta[y] for y in malas}))
+    return tuple(fallos)
+
+
+def ecuaciones_dadas(a: Asignacion, ecs: Mapping[str, object]) -> Ecuaciones:
+    """Ecuaciones **dadas** (las de un circuito del enunciado, suma de productos) para las
+    variables de ``a`` en su orden: ``{y: "expresión"}``, con las entradas de la tabla y las
+    variables como nombres. Sirve para :func:`verificar_con_retardos` sobre el circuito tal
+    como está dibujado, sin que el motor elija la cubierta."""
+    from academic_core.domain.digital.boolean.hazards import cubierta
+
+    t = a.tabla_flujo
+    var = tuple(_nombre(y) for y in ecs)
+    if len(var) != a.bits or len(set(var)) != len(var):
+        raise _bad(_m("fund.e.asignacion", k=a.bits))
+    nombres = (*t.entradas, *var)
+    if len(set(nombres)) != len(nombres):
+        raise _bad(_m("fund.e.repetidos"))
+    n = len(nombres)
+    funcs = []
+    for y in var:
+        e = _expr(ecs[y], y)
+        raras = sorted(set(variables(e)) - set(nombres))
+        if raras:
+            raise _bad(_m("fund.e.raras", y=y, lista=", ".join(raras)))
+        unos = tuple(i for i in range(1 << n)
+                     if evaluate(e, {x: (i >> (n - 1 - j)) & 1 for j, x in enumerate(nombres)}))
+        imps = tuple(cubierta(e, nombres)[1]) if unos and len(unos) < (1 << n) else ()
+        funcs.append(Funcion(y.upper(), unos, (), e, imps))
+    return Ecuaciones(nombres, tuple(funcs), ())
+
+
 __all__ = [
     "LATCHES",
     "MAX_BITS",
@@ -1199,6 +1371,7 @@ __all__ = [
     "Ecuaciones",
     "Excitacion",
     "Fallo",
+    "FalloRetardos",
     "Funcion",
     "LatchSR",
     "Prohibida",
@@ -1214,15 +1387,19 @@ __all__ = [
     "desde_latches",
     "destinos",
     "ecuaciones",
+    "ecuaciones_dadas",
     "equivalencias",
     "excitacion",
     "excitacion_de_tabla",
     "excitacion_sr",
     "flujo_de_excitacion",
     "imposibles",
+    "realizar",
     "reducir",
     "riesgos_esenciales",
     "sin_imposibles",
     "tabla_flujo",
+    "unger_inconclusos",
     "verificar_asignacion",
+    "verificar_con_retardos",
 ]

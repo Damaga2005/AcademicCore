@@ -331,6 +331,43 @@ def kth_f12_ilustrativo_tabla():
                  "C": (["C", "B", "C", "D"], "0"), "D": (["C", "A", "D", "D"], "1")}
 
 
+# -- añadidos con ``verificar_con_retardos`` (después de los reservados 1 y 2) ------------
+
+def _sr_f13():
+    """KTH F13 transp. 47–48: tabla reducida y codificación a = 00, e = 01, c = 10 (y2y1)."""
+    t = F.tabla_flujo(["S", "R"], {"a": ["a", "c", "e", "a"], "c": ["c", "c", "e", "a"],
+                                   "e": ["a", "e", "e", "a"]}, GRAY2, ["Q", "Qn"],
+                      moore={"a": "10", "c": "01", "e": "10"})
+    return F.asignacion_dada(t, {"a": "00", "e": "01", "c": "10"})
+
+
+def kth_f13_idiotsaker():
+    """KTH F13 transp. 50: el circuito Y2 = S'y2 + S'Ry1' + Ry2y1', Y1 = Ry1 + SR es
+    «idiotsäker» (a prueba de tontos): con un cambio de entrada cada vez, ninguna transición
+    falla, sean cuales sean los retardos de las puertas."""
+    a = _sr_f13()
+    ec = F.ecuaciones_dadas(a, {"y2": "S'y2 + S'Ry1' + Ry2y1'", "y1": "Ry1 + SR"})
+    return F.verificar_con_retardos(a, ec), ()
+
+
+def kth_f13_idiotsaker_kompakt():
+    """KTH F13 transp. 54, «Idiotsäker och kompakt»: Y2 = S'y2 + Ry1', Y1 = Ry1 + SR."""
+    a = _sr_f13()
+    ec = F.ecuaciones_dadas(a, {"y2": "S'y2 + Ry1'", "y1": "Ry1 + SR"})
+    return F.verificar_con_retardos(a, ec), ()
+
+
+def univr_18_circuito():
+    """Verona L4 transp. 18: el circuito Y0 = xy1' + x'y0, Y1 = xy1 + x'y0 es el «Essential
+    Hazard Example» y lleva retardos δ0, δ1 en los lazos: sin ellos, con algún orden de
+    retardos alguna transición acaba mal (no solo oscila)."""
+    t = F.tabla_flujo(["x"], {"S1": ["S1,0", "S2,0"], "S2": ["S3,0", "S2,0"], "S3": ["S3,0", "S4,0"],
+                             "S4": ["S1,1", "S4,1"]}, ["0", "1"], ["z"])
+    a = F.asignacion_dada(t, {"S1": "00", "S2": "01", "S3": "11", "S4": "10"})
+    f = F.verificar_con_retardos(a, F.ecuaciones_dadas(a, {"y1": "xy1 + x'y0", "y0": "xy1' + x'y0"}))
+    return any(not x.solo_oscila for x in f), True
+
+
 CASOS = {
     "WAT-220-tabla": wat_220_tabla,
     "WAT-224-no-critica": wat_224_no_critica,
@@ -356,6 +393,9 @@ CASOS = {
     "KTH-F12-ilustrativo-clases": kth_f12_ilustrativo_clases,
     "KTH-F12-ilustrativo-estados": kth_f12_ilustrativo_estados,
     "KTH-F12-ilustrativo-tabla": kth_f12_ilustrativo_tabla,
+    "KTH-F13-idiotsaker": kth_f13_idiotsaker,
+    "KTH-F13-idiotsaker-kompakt": kth_f13_idiotsaker_kompakt,
+    "UNIVR-18-circuito": univr_18_circuito,
 }
 
 #: discrepancias con su motivo (xfail estricto: si dejan de discrepar, la prueba falla)
@@ -378,7 +418,7 @@ def test_caso_oficial(cid):
 def test_recuento():
     """En el alcance, coinciden, discrepan, sin soporte y excluidos (la matriz dice lo mismo)."""
     n = len(CASOS)
-    assert (n, n - len(DISCREPAN), len(DISCREPAN), 0, 0) == (24, 22, 2, 0, 0)
+    assert (n, n - len(DISCREPAN), len(DISCREPAN), 0, 0) == (27, 25, 2, 0, 0)
 
 
 def test_catalogo_sincronizado():
