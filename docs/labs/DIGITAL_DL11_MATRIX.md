@@ -1551,6 +1551,14 @@ cuatro filas).
 - **GitHub EE204 (KTU) y ZJU-Courses**: sin ruta cruda válida (404) o
   soluciones de deberes de estudiantes; no oficiales.
 
+Ampliación (mismo browning del autor): los repositorios 408 de GitHub
+(`CodePanda66/CSPostgraduate-408` y similares) traen el examen completo
+2009-2026 con respuestas de preparación comercial (王道): la sección de
+Organización de Computadores 2009-2012 y el examen 2019 revisados no contienen
+ninguna expresión, tabla ni esquema de lógica digital para leer (son preguntas
+conceptuales de CPU/caché/segmentación y las tablas impresas son de
+resultados, no de verdad). El PDF oficial de ELEC503 de Zhejiang es solo el
+programa de la asignatura. Sin artefactos medibles, no hay contraste útil ahí.
 Conclusión del contraste: el motor falla cerrado ante tablas sin rejilla
 (no inventa valores), que es el comportamiento buscado; no se tocó el motor
 con cargo a estos casos.
