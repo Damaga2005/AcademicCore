@@ -1112,3 +1112,55 @@ def test_colision_relativista_dinamica_inelastica():
         _calc("colision_relativista_dinamica_inelastica",
               {**base, "masa_producto1_kg": 5 * m_p, "masa_producto2_kg": 5 * m_p,
                "angulo_cm_rad": 1.0})
+
+def test_sistema_dos_estados_cuantico():
+    hbar = 1.054571817e-34
+    base = {"h11_J": -2e-19, "h22_J": 1e-19, "h12_J": 5e-20,
+            "amplitud1_inicial": 0.6, "amplitud2_inicial": 0.8, "tiempo_s": 1e-15}
+    r = _calc("sistema_dos_estados_cuantico", base)
+    assert r.ok
+    # Autovalores contra la formula cuadratica escrita en el test
+    media = 0.5 * (base["h11_J"] + base["h22_J"])
+    radio = math.sqrt(((base["h11_J"] - base["h22_J"]) / 2) ** 2 + base["h12_J"] ** 2)
+    assert r.valores["energia_nivel_menos_J"] == pytest.approx(media - radio, rel=1e-12)
+    assert r.valores["energia_nivel_mas_J"] == pytest.approx(media + radio, rel=1e-12)
+    # Oraculo independiente: serie de Taylor de exp(-iHt/hbar) en complejo
+    H = [[complex(base["h11_J"], 0), complex(base["h12_J"], 0)],
+         [complex(base["h12_J"], 0), complex(base["h22_J"], 0)]]
+    t = base["tiempo_s"]
+    # exp(M) con M = -i H t/hbar por serie (phi ~ 1.6 rad en norma: 60 terminos)
+    M = [[-1j * H[i][j] * t / hbar for j in range(2)] for i in range(2)]
+    E = [[1.0 + 0j, 0j], [0j, 1.0 + 0j]]
+    term = [[1.0 + 0j, 0j], [0j, 1.0 + 0j]]
+    for k in range(1, 60):
+        term = [[(term[i][0] * M[0][j] + term[i][1] * M[1][j]) / k
+                 for j in range(2)] for i in range(2)]
+        for i in range(2):
+            for j in range(2):
+                E[i][j] += term[i][j]
+    c1_esp = E[0][0] * 0.6 + E[0][1] * 0.8
+    c2_esp = E[1][0] * 0.6 + E[1][1] * 0.8
+    assert r.valores["amplitud1_real_tiempo"] == pytest.approx(c1_esp.real, rel=1e-9, abs=1e-12)
+    assert r.valores["amplitud1_imaginaria_tiempo"] == pytest.approx(c1_esp.imag, rel=1e-9, abs=1e-12)
+    assert r.valores["amplitud2_real_tiempo"] == pytest.approx(c2_esp.real, rel=1e-9, abs=1e-12)
+    assert r.valores["amplitud2_imaginaria_tiempo"] == pytest.approx(c2_esp.imag, rel=1e-9, abs=1e-12)
+    assert r.valores["probabilidad1_tiempo"] + r.valores["probabilidad2_tiempo"] == pytest.approx(1.0)
+    # Diagonal (sin acoplo): las probabilidades son las iniciales a todo t
+    rd = _calc("sistema_dos_estados_cuantico",
+               {**base, "h12_J": 0.0, "tiempo_s": 3e-14})
+    assert rd.valores["probabilidad1_tiempo"] == pytest.approx(0.36, rel=1e-12)
+    assert rd.valores["probabilidad2_tiempo"] == pytest.approx(0.64, rel=1e-12)
+    # Oscilacion completa Rabi en el caso degenerado: P1 = cos^2(H12 t/hbar)
+    h12d = -2e-20
+    t_full = math.pi * hbar / (2 * abs(h12d))
+    rr = _calc("sistema_dos_estados_cuantico",
+               {"h11_J": 1e-19, "h22_J": 1e-19, "h12_J": h12d,
+                "amplitud1_inicial": 1.0, "amplitud2_inicial": 0.0,
+                "tiempo_s": t_full})
+    assert rr.valores["probabilidad1_tiempo"] == pytest.approx(0.0, abs=1e-12)
+    assert rr.valores["probabilidad2_tiempo"] == pytest.approx(1.0, rel=1e-12)
+    with pytest.raises(Exception):
+        _calc("sistema_dos_estados_cuantico",
+              {**base, "amplitud1_inicial": 0.5, "amplitud2_inicial": 0.5})
+    with pytest.raises(Exception):
+        _calc("sistema_dos_estados_cuantico", {**base, "tiempo_s": -1e-15})

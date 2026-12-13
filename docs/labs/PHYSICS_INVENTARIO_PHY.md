@@ -4,17 +4,17 @@ Generado el 2026-12-11 desde `src/academic_core/domain/circuits/physics/inventar
 (`MAPA_PHY`, `SIMBOLOS_PHY`, `UI_PHY`, `GATES_PHY`), en cumplimiento de la
 oleada 1 / reconciliación inmediata (§9.24, §9.37 paso 1, §9.45.1). Puertas
 automáticas en `tests/test_fisica_nucleo_comun.py`: el mapa de operaciones cubre
-exactamente el registro `OPERACIONES` (301), todo símbolo público no-operación
+exactamente el registro `OPERACIONES` (302), todo símbolo público no-operación
 contrastado por AST está enlazado, y todo fichero citado (símbolo/UI/gate) existe.
 
 **Lectura honesta del estado:** `EXISTENTE-CÓDIGO` significa que la operación está
 registrada y contrastada con su muestra canónica (`audita_laboratorio_fisica()`
-301/301). No implica validación contra soluciones oficiales (regla 11 de
+302/302). No implica validación contra soluciones oficiales (regla 11 de
 `AGENTS.md`) ni cobertura completa del requisito PHY asignado. Los símbolos de la
 sección B son los públicos no-operación (las propias operaciones están en A); las
 funciones privadas y los helpers internos de cada motor quedan fuera del inventario.
 
-## A. Operaciones registradas (301)
+## A. Operaciones registradas (302)
 
 | Operación | Módulo | PHY-ID primario | Estado |
 |---|---|---|---|
@@ -320,6 +320,7 @@ funciones privadas y los helpers internos de cada motor quedan fuera del inventa
 | `trazado_optico_skew_3d` | `huecos_fisica.py` | PHY-OPT-001 | EXISTENTE-CÓDIGO |
 | `colision_relativista_dinamica` | `huecos_fisica.py` | PHY-PAR-001 | EXISTENTE-CÓDIGO |
 | `colision_relativista_dinamica_inelastica` | `huecos_fisica.py` | PHY-PAR-002 | EXISTENTE-CÓDIGO |
+| `sistema_dos_estados_cuantico` | `huecos_fisica.py` | PHY-QNT-001 | EXISTENTE-CÓDIGO |
 ## B. Símbolos públicos no-operación (contrato, catálogos, corrector, enunciado, inventario)
 
 | Símbolo | Fichero | PHY-ID |

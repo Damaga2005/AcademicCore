@@ -4099,3 +4099,118 @@ def colision_relativista_dinamica_inelastica(entrada: dict[str, Any], traza: Tra
         ),
     }
 
+def sistema_dos_estados_cuantico(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Sistema cuantico de dos estados: autovalores y evolucion (PHY-QNT-001).
+
+    Hamiltoniano real simetrico 2x2 suministrado (h11, h22, h12 en J) y
+    estado inicial real normalizado (c1, c2) en la misma base. Con
+    media = (h11+h22)/2, delta = (h11-h22)/2 y R = sqrt(delta^2+h12^2),
+    los autovalores son media +/- R y la evolucion exacta (serie
+    espectral, M^2 = R^2 I para M = H - media*I) es
+        c(t) = exp(-i*media*t/hbar) * [cos(Rt/hbar) I - i sin(Rt/hbar) M/R] c(0)
+    (si R = 0, H es proporcional a la identidad y solo cambia la fase
+    global). Las probabilities de Rabi se leen de |c_i(t)|^2.
+    Segundo camino: la energia esperada <H> calculada desde las
+    amplitudes en t=0 coincide con la calculada en t (la evolucion es
+    unitaria y conserva <H>), y los autovalores satisfacen traza y
+    determinante del Hamiltoniano.
+    """
+    h11 = num(entrada, "h11_J")
+    h22 = num(entrada, "h22_J")
+    h12 = num(entrada, "h12_J")
+    c1_0 = num(entrada, "amplitud1_inicial")
+    c2_0 = num(entrada, "amplitud2_inicial")
+    tiempo = num(entrada, "tiempo_s")
+    if tiempo < 0:
+        raise error("BAD_INPUT", "tiempo_s debe ser >= 0")
+    norma2 = c1_0 * c1_0 + c2_0 * c2_0
+    if not math.isclose(norma2, 1.0, rel_tol=0.0, abs_tol=1e-9):
+        raise error("BAD_INPUT",
+                    f"el estado inicial debe estar normalizado (|c1|^2+|c2|^2=1), llego suma={norma2:.6g}")
+    hbar = _cte("hbar")
+    media = 0.5 * (h11 + h22)
+    delta = 0.5 * (h11 - h22)
+    radio = math.sqrt(delta * delta + h12 * h12)
+    e_menos = media - radio
+    e_mas = media + radio
+    frec_rabi = (e_mas - e_menos) / hbar
+    if radio == 0.0:
+        # H = media * I: solo fase global
+        fase = media * tiempo / hbar
+        cos_f, sin_f = math.cos(fase), math.sin(fase)
+        r1_real = c1_0 * cos_f
+        r1_imag = -c1_0 * sin_f
+        r2_real = c2_0 * cos_f
+        r2_imag = -c2_0 * sin_f
+    else:
+        fase = media * tiempo / hbar
+        phi = radio * tiempo / hbar
+        cos_p, sin_p = math.cos(phi), math.sin(phi)
+        a11 = cos_p - 1j * (delta / radio) * sin_p
+        a12 = -1j * (h12 / radio) * sin_p
+        a21 = a12
+        a22 = cos_p + 1j * (delta / radio) * sin_p
+        b1 = a11 * c1_0 + a12 * c2_0
+        b2 = a21 * c1_0 + a22 * c2_0
+        cos_f, sin_f = math.cos(fase), math.sin(fase)
+        fase_c = complex(cos_f, -sin_f)
+        z1 = fase_c * b1
+        z2 = fase_c * b2
+        r1_real, r1_imag = z1.real, z1.imag
+        r2_real, r2_imag = z2.real, z2.imag
+    def energia_esperada(r1: float, i1: float, r2: float, i2: float) -> float:
+        # <H> = h11|c1|^2 + h22|c2|^2 + 2 h12 Re(c1* conj(c2))
+        return (h11 * (r1 * r1 + i1 * i1) + h22 * (r2 * r2 + i2 * i2)
+                + 2.0 * h12 * (r1 * r2 + i1 * i2))
+    energia0 = energia_esperada(c1_0, 0.0, c2_0, 0.0)
+    energia_t = energia_esperada(r1_real, r1_imag, r2_real, r2_imag)
+    prob1 = r1_real * r1_real + r1_imag * r1_imag
+    prob2 = r2_real * r2_real + r2_imag * r2_imag
+    verificado = (math.isclose(e_menos + e_mas, h11 + h22, rel_tol=1e-12, abs_tol=1e-30)
+                  and math.isclose(e_menos * e_mas, h11 * h22 - h12 * h12,
+                                   rel_tol=1e-12, abs_tol=1e-30)
+                  and math.isclose(prob1 + prob2, 1.0, rel_tol=0.0, abs_tol=1e-12)
+                  and math.isclose(energia_t, energia0, rel_tol=1e-12, abs_tol=1e-30))
+    angulo_mezcla = 0.5 * math.atan2(2.0 * h12, h11 - h22) if (h11 != h22 or h12 != 0) else 0.0
+    traza.add(
+        kind="metodo", rule="cuantica.sistema_dos_estados",
+        label="Sistema de dos estados: autovalores y evolucion exacta",
+        before=f"H=[[{h11:g},{h12:g}],[{h12:g},{h22:g}]] J, t={tiempo:g} s",
+        after=f"E-= {e_menos:.6g} J, E+={e_mas:.6g} J, P1(t)={prob1:.6g}",
+        why="Diagonalizacion analitica 2x2 y exponencial espectral exacta; segundo camino: traza/determinante y conservacion de la energia esperada con norma unitaria.",
+    )
+    return {
+        "valores": {
+            "energia_nivel_menos_J": e_menos,
+            "energia_nivel_mas_J": e_mas,
+            "angulo_mezcla_rad": angulo_mezcla,
+            "frecuencia_rabi_rad_s": frec_rabi,
+            "amplitud1_real_tiempo": r1_real,
+            "amplitud1_imaginaria_tiempo": r1_imag,
+            "amplitud2_real_tiempo": r2_real,
+            "amplitud2_imaginaria_tiempo": r2_imag,
+            "probabilidad1_tiempo": prob1,
+            "probabilidad2_tiempo": prob2,
+            "energia_esperada_tiempo_J": energia_t,
+        },
+        "unidades": {
+            "energia_nivel_menos_J": "J",
+            "energia_nivel_mas_J": "J",
+            "angulo_mezcla_rad": "rad",
+            "frecuencia_rabi_rad_s": "rad/s",
+            "amplitud1_real_tiempo": "1",
+            "amplitud1_imaginaria_tiempo": "1",
+            "amplitud2_real_tiempo": "1",
+            "amplitud2_imaginaria_tiempo": "1",
+            "probabilidad1_tiempo": "1",
+            "probabilidad2_tiempo": "1",
+            "energia_esperada_tiempo_J": "J",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "energia_esperada_conservada", f"<H>(0)={energia0:.6g} J, <H>(t)={energia_t:.6g} J"),
+        "hipotesis": (
+            ("hamiltoniano_real_simetrico_suministrado", "cumplida"),
+            ("estado_inicial_real_normalizado", "cumplida"),
+            ("sistema_cerrado_sin_decoherencia", "asumida"),
+        ),
+    }
+
