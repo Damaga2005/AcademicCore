@@ -2248,6 +2248,43 @@ def test_globe_vector_momento_angular(panel):
                                       w._track_step_s)
     assert mag == pytest.approx(esc, rel=1e-12)
 
+def test_globe_vector_velocidad(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _head_altitude_speed,
+        _velocity_vector_km_s,
+    )
+
+    eq = [(math.cos(math.radians(a)), math.sin(math.radians(a)), 0.0)
+          for a in (0, 10)]
+    vx_esp = 6771.0 * (math.cos(math.radians(10.0)) - 1.0) / 300.0
+    vy_esp = 6771.0 * math.sin(math.radians(10.0)) / 300.0
+    vx, vy, vz = _velocity_vector_km_s(eq, [6771000.0] * 2, 300.0)
+    assert vx == pytest.approx(vx_esp, rel=1e-12)
+    assert vy == pytest.approx(vy_esp, rel=1e-12)
+    assert vz == pytest.approx(0.0, abs=1e-15)
+    inc = math.radians(51.6)
+
+    def u(th):
+        return (math.cos(th), math.sin(th) * math.cos(inc),
+                math.sin(th) * math.sin(inc))
+
+    tr = [u(0.0), u(math.radians(10.0))]
+    _vx2, _vy2, vz2 = _velocity_vector_km_s(tr, [6771000.0] * 2, 300.0)
+    assert vz2 == pytest.approx(vy_esp * math.sin(inc), rel=1e-12)
+    assert _velocity_vector_km_s(eq, [6771000.0] * 2, None) is None
+    assert _velocity_vector_km_s(eq[:1], [6771000.0], 300.0) is None
+    w = _GlobeWidget()
+    vw = _velocity_vector_km_s(w.track_points, w._track_radii,
+                               w._track_step_s)
+    assert vw is not None
+    _alt, vel = _head_altitude_speed(w.track_points, w._track_radii,
+                                     w._track_step_s)
+    mag = math.sqrt(sum(x * x for x in vw))
+    assert mag == pytest.approx(vel, rel=1e-12)
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
