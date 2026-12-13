@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: B&B exacto hasta 720 tareas (194ª capa)
+
+- El óptimo exacto con deadlines sube de 700 a 720 tareas y el presupuesto por defecto a 300000 nodos (estructurado de 720 en 259561 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: energías específicas en el globo (193ª capa)
 
 - Energías cinética (por cuerda) y potencial (−μ/r) específicas de la cabeza en el resumen del Workbench (helpers puros verificados sobre cerrados exactos y consistencia con la energía orbital por semieje en el preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
