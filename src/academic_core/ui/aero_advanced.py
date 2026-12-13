@@ -2616,6 +2616,43 @@ def _total_specific_energy_km2s2(track_units, radii_m, sample_step_s,
         return None
     return ke + pe
 
+
+
+def _eclipse_margin_rate_deg_s(track_units, radii_m, sun_dir,
+                              sample_step_s):
+    """Tasa del margen de eclipse (°/s) por diferencia finita
+    entre las dos primeras muestras; None sin dos muestras/radios
+    alineados o sin paso válido."""
+    if (sample_step_s is None or sample_step_s <= 0
+            or len(track_units) < 2 or len(radii_m) < 2):
+        return None
+    m0 = _eclipse_margin_deg(track_units[0], radii_m[0], sun_dir)
+    m1 = _eclipse_margin_deg(track_units[1], radii_m[1], sun_dir)
+    if m0 is None or m1 is None:
+        return None
+    return (m1 - m0) / sample_step_s
+
+
+def _time_to_eclipse_entry_s(track_units, radii_m, sun_dir,
+                             sample_step_s):
+    """Segundos estimados hasta entrar en sombra por extrapolación
+    lineal del margen (aproximación declarada): 0,0 si ya está en
+    sombra; None si no se acerca (tasa ≤0 fuera de sombra) o sin
+    datos válidos."""
+    if (sample_step_s is None or sample_step_s <= 0
+            or len(track_units) < 2 or len(radii_m) < 2):
+        return None
+    m0 = _eclipse_margin_deg(track_units[0], radii_m[0], sun_dir)
+    rate = _eclipse_margin_rate_deg_s(track_units, radii_m, sun_dir,
+                                      sample_step_s)
+    if m0 is None or rate is None:
+        return None
+    if m0 >= 0:
+        return 0.0
+    if rate <= 0:
+        return None
+    return -m0 / rate
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -3187,6 +3224,12 @@ class _GlobeWidget(QWidget):
             _etot = _total_specific_energy_km2s2(self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
             if _etot is not None:
                 _summary = _summary + (f"Energía total: {_etot:.1f} km²/s²",)
+            _emr = _eclipse_margin_rate_deg_s(self.track_points, self._track_radii, self._sun_dir, getattr(self, "_track_step_s", None))
+            if _emr is not None:
+                _summary = _summary + (f"Tasa margen eclipse: {_emr:+.4f} °/s",)
+            _tentry = _time_to_eclipse_entry_s(self.track_points, self._track_radii, self._sun_dir, getattr(self, "_track_step_s", None))
+            if _tentry is not None and _tentry > 0:
+                _summary = _summary + (f"Sombra en: {_tentry:.0f} s",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
