@@ -2554,6 +2554,21 @@ def _track_time_span_s(track_units, sample_step_s):
         return None
     return (len(track_units) - 1) * sample_step_s
 
+
+
+def _angular_momentum_vector_km2s(track_units, radii_m, sample_step_s):
+    """Vector momento angular específico (km²/s) de la primera
+    cuerda: (p0×p1)/Δt con p_i = r_i·u_i en km; None sin dos
+    muestras/radios alineados o sin paso válido."""
+    if (sample_step_s is None or sample_step_s <= 0
+            or len(track_units) < 2 or len(radii_m) < 2):
+        return None
+    p0 = [track_units[0][i] * radii_m[0] / 1000.0 for i in range(3)]
+    p1 = [track_units[1][i] * radii_m[1] / 1000.0 for i in range(3)]
+    return ((p0[1] * p1[2] - p0[2] * p1[1]) / sample_step_s,
+            (p0[2] * p1[0] - p0[0] * p1[2]) / sample_step_s,
+            (p0[0] * p1[1] - p0[1] * p1[0]) / sample_step_s)
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -3111,6 +3126,9 @@ class _GlobeWidget(QWidget):
             _span = _track_time_span_s(self.track_points, getattr(self, "_track_step_s", None))
             if _ofrac is not None and _span is not None:
                 _summary = _summary + (f"Fracción orbital: {_ofrac:.3f}", f"Span muestras: {_span:.0f} s")
+            _hvec = _angular_momentum_vector_km2s(self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
+            if _hvec is not None:
+                _summary = _summary + (f"h vec.: {_hvec[0]:.0f}/{_hvec[1]:.0f}/{_hvec[2]:.0f} km²/s",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:

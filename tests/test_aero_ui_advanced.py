@@ -2209,6 +2209,45 @@ def test_globe_fraccion_orbital_y_span(panel):
     assert span == pytest.approx(
         (len(w.track_points) - 1) * w._track_step_s, rel=1e-12)
 
+def test_globe_vector_momento_angular(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _angular_momentum_vector_km2s,
+        _head_angular_momentum_km2s,
+    )
+
+    eq = [(math.cos(math.radians(a)), math.sin(math.radians(a)), 0.0)
+          for a in (0, 10)]
+    hz_esp = 6771.0 ** 2 * math.sin(math.radians(10.0)) / 300.0
+    hx, hy, hz = _angular_momentum_vector_km2s(eq, [6771000.0] * 2, 300.0)
+    assert hx == pytest.approx(0.0, abs=1e-9)
+    assert hy == pytest.approx(0.0, abs=1e-9)
+    assert hz == pytest.approx(hz_esp, rel=1e-12)
+    inc = math.radians(51.6)
+
+    def u(th):
+        return (math.cos(th), math.sin(th) * math.cos(inc),
+                math.sin(th) * math.sin(inc))
+
+    tr = [u(0.0), u(math.radians(10.0))]
+    hx2, hy2, hz2 = _angular_momentum_vector_km2s(tr, [6771000.0] * 2, 300.0)
+    assert hx2 == pytest.approx(0.0, abs=1e-9)
+    assert hy2 == pytest.approx(-hz_esp * math.sin(inc), rel=1e-12)
+    assert hz2 == pytest.approx(hz_esp * math.cos(inc), rel=1e-12)
+    assert _angular_momentum_vector_km2s(eq, [6771000.0] * 2, None) is None
+    assert _angular_momentum_vector_km2s(
+        eq[:1], [6771000.0], 300.0) is None
+    w = _GlobeWidget()
+    hv = _angular_momentum_vector_km2s(w.track_points, w._track_radii,
+                                       w._track_step_s)
+    assert hv is not None
+    mag = math.sqrt(sum(v * v for v in hv))
+    esc = _head_angular_momentum_km2s(w.track_points, w._track_radii,
+                                      w._track_step_s)
+    assert mag == pytest.approx(esc, rel=1e-12)
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
