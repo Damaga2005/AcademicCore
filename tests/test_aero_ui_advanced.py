@@ -1978,6 +1978,45 @@ def test_globe_componentes_norte_este(panel):
     assert n_ is not None and e_ is not None
     assert math.hypot(n_, e_) == pytest.approx(h_, rel=1e-12)
 
+def test_globe_tasas_norte_este_gs(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _station_east_rate_km_s,
+        _station_north_rate_km_s,
+    )
+
+    def u_latlon(lat_deg, lon_deg):
+        la, lo = math.radians(lat_deg), math.radians(lon_deg)
+        return (math.cos(la) * math.cos(lo), math.cos(la) * math.sin(lo),
+                math.sin(la))
+
+    s = (1.0, 0.0, 0.0)
+    tr = [u_latlon(30.0, -10.0), u_latlon(30.0, 10.0)]
+    assert _station_north_rate_km_s(
+        s, tr, [6771000.0] * 2, 300.0) == pytest.approx(0.0, abs=1e-15)
+    assert _station_east_rate_km_s(
+        s, tr, [6771000.0] * 2, 300.0) == pytest.approx(
+            2 * 6771000.0 * math.cos(math.radians(30.0))
+            * math.sin(math.radians(10.0)) / 1000.0 / 300.0, rel=1e-12)
+    tr2 = [u_latlon(30.0, 0.0), u_latlon(60.0, 0.0)]
+    assert _station_north_rate_km_s(
+        s, tr2, [6771000.0] * 2, 300.0) == pytest.approx(
+            6771000.0 * (math.sin(math.radians(60.0))
+                         - math.sin(math.radians(30.0))) / 1000.0 / 300.0,
+            rel=1e-12)
+    assert _station_north_rate_km_s(s, tr, [6771000.0] * 2, None) is None
+    assert _station_east_rate_km_s(
+        (0.0, 0.0, 1.0), tr, [6771000.0] * 2, 300.0) is None
+    w = _GlobeWidget()
+    assert _station_north_rate_km_s(
+        w._station_unit, w.track_points, w._track_radii,
+        w._track_step_s) is not None
+    assert _station_east_rate_km_s(
+        w._station_unit, w.track_points, w._track_radii,
+        w._track_step_s) is not None
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
