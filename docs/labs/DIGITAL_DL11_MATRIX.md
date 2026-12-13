@@ -1,6 +1,6 @@
 # Diseño Digital, fase DL-11 (imagen → circuito), cortes 1 a 6: matriz de trazabilidad
 
-Fecha: 2026-12-08 (UW CSE 369 y reservado 2: 2026-12-11; mapas de UW CSE 369, Georgia Tech ECE 2020 y reservados 3 a 6: 2026-12-12). Rama: `claude/peaceful-shannon-ge2ab1`.
+Fecha: 2026-12-08 (UW CSE 369 y reservado 2: 2026-12-11; mapas de UW CSE 369, Georgia Tech ECE 2020 y reservados 3 a 6: 2026-12-12; reservados 7 a 13: 2026-12-13). Rama: `claude/peaceful-shannon-ge2ab1`.
 
 Alcance de DL-11 según `DIGITAL_DESIGN_LAB.md` §13 y §19: expresiones y tablas por OCR
 (opción D), después esquemas con el pipeline híbrido local (opción C, decisión D1),
@@ -80,7 +80,17 @@ pines** desde sus nombres cuando el dibujo los trae (y avisa cuando es convenci�
 **carreras, oscilaciones y azares** de los lazos para cualquier retardo de puerta (§3.17). Un
 **reservado 9** de 6 esquemas con bloques MSI (LSU EE 2720 y Toronto ECE 241), pasado una vez
 sin ajustar, dio **0 coinciden**, 1 discrepa (marcada) y 5 fallan cerrados; tras ajustar,
-coincide 1 (los esquemas impresos bajan a 30/48 = 62,5 %).
+coincide 1 (los esquemas impresos bajan a 30/48 = 62,5 %). Desde el 2026-12-13, además:
+**reservado 10** (ETH Zürich y Berkeley CS61C: punto bajo «·», formas Σ sin «m», cabecera
+de grupo en tablas, deadlock de pipes de Tesseract en Windows y terminales túnel
+pentagonales; §3.18, 11/11 tras ajustar), **reservado 11** (UPC ETSETB: mux trapecio
+con burbujas en los datos, subíndices y cables partidos por burbujas; §3.19, 1/1),
+**reservado 12** (Toronto ECE241: psm 6 y lista Σ sin escalar; §3.20, 1/6, quedan la
+itálica y la esquina diagonal de los mapas) y **reservado 13** (IIT Bombay EE206:
+salida de Tesseract en UTF-8 y enumeración ante cabecera; §3.21, 2/6). Con ellos los
+recuentos del §3.7 quedan: expresiones y tablas impresas **107/125 (85,6 %)**, mapas de
+Karnaugh impresos **57/62 (91,9 %)** y esquemas de puertas impresos **33/50 (66,0 %)**:
+DL-11 sigue **no aceptado** (los secuenciales y el manuscrito tampoco llegan).
 
 ## 1. Comprobaciones (local, Linux, Python 3.13, Tesseract 5.3.4, OpenCV 5.1.0, poppler 24.02)
 
@@ -104,6 +114,7 @@ coincide 1 (los esquemas impresos bajan a 30/48 = 62,5 %).
 | Corte 4, mapas dibujados (`pytest -s tests/test_dl11_karnaugh_imagen.py`) | §1.3: 72 mapas, **0 silenciosos**; 18 exactos sin marca y los 54 restantes marcados, todos con la tabla bien |
 | Corte 4, mutación (`python tools/dl11_mutacion.py`, 44 mutantes) | **43/44** detectados; vive el mismo equivalente de siempre («no seguidos permitidos») |
 | CI local del corte 4 (`python tools/ci_local.py --ca /root/.ccr/ca-bundle.crt --commit 7f97dca`) | **código 0; 4249 passed, 0 skipped, 12 xfailed** (60 min): las 4215 del corte 3 más 34 nuevas |
+| Oleadas R10–R13 (2026-12-13, Windows local, Tesseract 5.4, Poppler 26.09) | **768 passed, 41 skipped, 3 xfailed, 13 failed** (los 13 preexistentes de plataforma Windows: tesseract falso `.sh` y fuentes Linux); reservados 10 (11/11), 11 (1/1), 12 (1/6) y 13 (2/6) verificados en local con sus fuentes descargadas y comprobadas por SHA-256 |
 | CI de GitHub | **no ejecutada** (facturación de la cuenta, como en DL-12) |
 
 ### 1.1 Estado final
@@ -647,7 +658,7 @@ la prueba falla para cambiarlo a mano.
 |---|---|---|---|---|
 | expresiones y tablas impresas | 125 | 107 | 85,6 % | llega |
 | mapas de Karnaugh impresos | 62 | 57 | 91,9 % | llega |
-| esquemas de puertas impresos | 50 | 32 | 64,0 % | no llega |
+| esquemas de puertas impresos | 50 | 33 | 66,0 % | no llega |
 | esquemas a mano fotografiados | 4 | 0 | 0,0 % | no llega |
 | esquemas secuenciales impresos | 6 | 0 | 0,0 % | no llega |
 | esquemas impresos sin ajustar (informativo) | 8 | 6 | 75,0 % |
@@ -668,32 +679,33 @@ la prueba falla para cambiarlo a mano.
 
 Resultado: DL-11: **no aceptado** con el umbral del 80 %: faltan el manuscrito, los
 **esquemas secuenciales** (latches y biestables, reservado 8, §3.16: 0 de 6, un tipo aparte
-que no se mezcla con los combinacionales) y los **esquemas impresos** (62,5 %: con el multiplexor 2:1 leído llegaron a 23/29 = 79,3 %; de los
+que no se mezcla con los combinacionales) y los **esquemas impresos** (66,0 %: con el multiplexor 2:1 leído llegaron a 23/29 = 79,3 %; de los
 13 del reservado 7, 6 coinciden y 7 siguen sin soporte; de los 6 del reservado 9, con bloques
-MSI, coincide 1 y 5 siguen sin soporte, §3.17). Expresiones y tablas = MIT
+MSI, coinciden 2 y 4 siguen sin soporte, §3.17/§3.23; el del reservado 10 (Berkeley, con
+terminales túnel) y el del 11 (UPC) coinciden). Expresiones y tablas = MIT
 (22, §3) + tablas del Quiz 2 de UW CSE 369 (17, §3.9) + Georgia Tech ECE 2020 (25 expresiones
 y 11 tablas, §3.10) + reservado 3 (1 expresión, §3.11) + reservado 4 (8 expresiones, §3.12: 6
 coinciden) + reservado 5 (6 expresiones, §3.13: 4 coinciden) + reservado 6 (4 tablas, §3.14:
-coinciden las 4) + reservado 7 (12 expresiones con `∧ ∨ ¬`, §3.15: coinciden las 12); las de
+coinciden las 4) + reservado 7 (12 expresiones con `∧ ∨ ¬`, §3.15: coinciden las 12) + reservado 10 (8 expresiones y 2 tablas, §3.18: coinciden las 10) + reservado 12 (3 expresiones, §3.20: coincide 1) + reservado 13 (6 expresiones, §3.21: coinciden 2); las de
 UW, GT y los reservados 3 a 7 coinciden **solo después de ajustar
 sobre ellas** (filas informativas: su primera pasada). Mapas = MIT y guía (8, §3.2) + UW CSE
 369 (18, §3.8) + GT (6, §3.10) + reservado 3 (2, §3.11) + reservado 4 (3, §3.12) + reservado 5
-(5, §3.13) + reservado 6 (11, §3.14) + reservado 7 (6, §3.15: 4 coinciden), todos los de GT y los reservados **ajustados**; los 2 de
+(5, §3.13) + reservado 6 (11, §3.14) + reservado 7 (6, §3.15: 4 coinciden) + reservado 12 (3, §3.20: 0 coinciden, esquina diagonal sin leer), todos los de GT y los reservados **ajustados**; los 2 de
 la guía de 6.004 coinciden por el criterio del usuario «misma función en las celdas que
 cuentan» (§3.2); la fila informativa de mapas es la única pasada de los 18 de UW antes de
 ajustar nada. Esquemas impresos = MIT (2) + UW CSE 369 (18) + reservado 2 (2) + reservado 3
 (1) + reservado 4 (1, sin soporte) + reservado 5 (1, sin soporte) + reservado 6 (4: coinciden
-3, 1 sin soporte) + reservado 7 (13: 6 coinciden, 7 sin soporte) + reservado 9 (6: 1 coincide,
-5 sin soporte); esquemas a mano = Wellesley (§3.5). La fila «sin ajustar» no es un tipo:
+3, 1 sin soporte) + reservado 7 (13: 6 coinciden, 7 sin soporte) + reservado 9 (6: coinciden 2,
+4 sin soporte) + reservado 10 (1: coincide) + reservado 11 (1: coincide); esquemas a mano = Wellesley (§3.5). La fila «sin ajustar» no es un tipo:
 son los esquemas impresos que **no** se usaron para ajustar el lector (reservado de UW salvo
 Sp24 y el reservado 2; los de los reservados 3 a 7 ya no, porque se ajustó con ellos); con
 ellos solos, los esquemas impresos **tampoco** llegarían (75,0 %). Las expresiones y tablas
 de MIT también se usaron para ajustar reglas. El único **error silencioso** medido en los
 ejercicios oficiales (LSU EE 2720 P1, reservado 5: una «c» cursiva leída «E») sigue
 equivocado, pero desde el ajuste con el reservado 5 sale **marcado**. Las filas de los
-reservados 3 a 7 son las únicas medidas con casos de fuera antes de ajustar: **10 de 78**
-coincidieron en su primera pasada (el reservado 7 dio además 3 lecturas equivocadas **sin
-marcar** y una excepción, ya corregidas); ahora no queda ninguna medida sin ajustar posterior al
+reservados 3 a 13 (excepto el 8, secuenciales) son las únicas medidas con casos de fuera antes de ajustar: **13 de 114**
+coincidieron en su primera pasada (los reservados 10 y 13 aportan 2 y 1; el 7 dio además 3 lecturas equivocadas **sin
+marcar** y una excepción, ya corregidas); cada reservado nuevo se midió sin ajustar antes de tocar el motor por él, y no queda ninguna medida sin ajustar posterior al
 último ajuste.
 
 ## 3.8 Validación oficial de mapas de Karnaugh: UW CSE 369 (reservado)
@@ -1271,11 +1283,11 @@ respondió (se usó la copia ya descargada antes, con la huella comprobada).
 | lsu-ee2720-11-mt2-P3a-dec | `ab' + b'c + a'bc'` | sin soporte: trazo de **1 px** | igual (a 300 ppp tampoco: «3 x 8», msb/lsb, EN y las rayas entre salidas) |
 | lsu-ee2720-11-mt2-P3b-mux8 | ídem | sin soporte: trazo de 1 px | igual |
 | lsu-ee2720-11-mt2-P3c-mux-xor | ídem | **discrepa (marcada)**: salida «O» = `b''` | **coincide** |
-| tor-ece241-07f-Q6i | `Σm(2, 4, 6, 7)` | sin soporte: un cable **salta** sobre otro con un arco | igual |
+| tor-ece241-07f-Q6i | `Σm(2, 4, 6, 7)` | sin soporte: un cable **salta** sobre otro con un arco | **coincide** (§3.23) |
 | tor-ece241-07f-Q6ii-a | ídem | sin soporte: VDD y masa como **flecha y tierra** | igual |
 | tor-ece241-07f-Q6ii-b | ídem | sin soporte: cables **en diagonal** | igual |
 
-Recuento (`test_recuento_reservado9`): en el alcance 6; coinciden 1; discrepan 0; sin soporte 5;
+Recuento (`test_recuento_reservado9`): en el alcance 6; coinciden 2; discrepan 0; sin soporte 4;
 excluidos 0. Primera pasada: 0 coinciden, 1 discrepa marcada, 0 silenciosas, 0 excepciones. Lo
 ajustado (números de entrada fuera del trapecio, nombre de una selección encima de su cable,
 trozos del borde inclinado que no son datos) hace que **todos** cuenten como ajustados.
@@ -1569,13 +1581,35 @@ resultados «ELEC 205» de Scribd/CliffsNotes son de KTU (India), no de KAIST.
 Conclusión del contraste: el motor falla cerrado ante tablas sin rejilla
 (no inventa valores), que es el comportamiento buscado; no se tocó el motor
 con cargo a estos casos.
+## 3.23 Arcos premarcados en `_redes` y contención en el filtro de rótulos; Q6(i) de Toronto lee
+
+Dos ajustes del lector, medidos contra el reservado 9 actualizado:
+
+- **Arcos de salto premarcados** (`lectura_esquema._redes`): los trozos del semicírculo
+  que salva un cruce se marcan antes de unir redes (geometría de `puente` sin exigir
+  extremos libres, y sin marcar si hay punto de unión en el cruce). Un arco nunca une
+  con la perpendicular que salta, y los extremos que solo tocan arcos o esa
+  perpendicular cuentan como libres para completar el puente. Antes, el trozo superior
+  del arco (a 3 px del cable que salta) unía las dos redes por el extremo libre aunque
+  el cruce sin punto no unía (Toronto 2007 Q6(i): «una red tiene dos nombres de entrada
+  distintos: a, b»). Ahora lee «f = C′·(a + b) + C·ab» = Σm(2, 4, 6, 7).
+- **Contención en el filtro de rótulos** (`vision_esquema.dibujo`): una componente solo
+  se excluye de los rótulos si está **contenida** en la caja ampliada de un anillo, no
+  por su centro. El anillo espurio de la esquina de la selección del MUX de LSU P3c
+  excluía la etiqueta «a» entera y la selección quedaba sin driver.
+
+Recuento del umbral (§3.7): esquemas de puertas impresos 33/50 (66,0 %). Quedan en el
+R9: las dos de LSU de 1 px, Q6(ii) con VDD/masa como símbolos y la de cables en
+diagonal. La regresión de LSU P3c se cazó al pasar el R9 con el arco nuevo: su
+selección perdía el rótulo «a» por el filtro anterior, y la comparación con el commit
+`af441477` en un worktree temporal aisló el cambio.
 ## 4. Lo que NO está demostrado (ni hecho)
 
 - **Latches, biestables y multiplexores 2ⁿ:1 en esquemas** (§3.16): 0 de 6 ejercicios
   oficiales secuenciales (reservado 8, todos sin soporte y ajustados); medidos solo con
   geometría sintética, imágenes de esta app y biestables de libro dibujados en las pruebas.
-- **Asíncronas, constantes, MUX sin «MUX», decodificadores, carreras de lazos** (§3.17): 1 de
-  6 ejercicios oficiales con bloques MSI coincide (reservado 9, ajustado); ningún decodificador
+- **Asíncronas, constantes, MUX sin «MUX», decodificadores, carreras de lazos** (§3.17): 2 de
+  6 ejercicios oficiales con bloques MSI coinciden (reservado 9, ajustado; §3.23); ningún decodificador
   ni ninguna entrada asíncrona oficial leída; las carreras, en un modelo de retardos de puerta.
 
 - **Esquemas** desde imagen (cortes 5 y 6): símbolos IEC 60617 en rectángulos con el texto
@@ -1593,10 +1627,10 @@ con cargo a estos casos.
   (§3.6), dos fuentes nuevas no vistas: 0 de 2 coinciden, las 2 fallan cerradas (Wellington,
   ANSI de otro programa; Berkeley, captura de Logisim). Burbujas en las entradas: medidas solo
   en esos exámenes y en geometría sintética. Inversores de ~16 px: uno (Sp24), ajustado sobre
-  él. **No**: puertas de 3+
-  entradas dibujadas por otros salvo la OR del recorte oficial, buses, biestables o MSI,
-  cables en diagonal, nombres de más de una palabra o con barras, manuscrito, fotos, otros
-  programas de dibujo. «0 silenciosos» es lo medido en 150 lecturas, no una garantía: un nombre mal leído
+  él. **No**: buses, cables en diagonal (Toronto Q6(ii)-b), VDD/masa como símbolos
+  (Q6(ii)-a), nombres de más de una palabra o con barras, manuscrito, fotos, otros
+  programas de dibujo. Puertas de 3+ entradas ajenas: medidas en los esquemas de los
+  reservados 9 a 11 (AND/OR de 2–3 entradas leídas, §3.17–§3.19). «0 silenciosos» es lo medido en 150 lecturas, no una garantía: un nombre mal leído
   con confianza alta (p. ej. «out1» → «outl») sale sin marca; el nombre lo revisa la
   persona. La burbuja por tamaño supone el estilo de esta app (punto de pin a la salida).
   Diagramas de estados y cronogramas (§13.6): **sin empezar**.
@@ -1628,12 +1662,12 @@ con cargo a estos casos.
 - Inclinación: medida en giros de ±14° de tres imágenes; con más de 15° o texto de una sola
   letra no se garantiza nada.
 - **Umbral de aceptación** del §13.5: 80 %, fijado por el usuario el 2026-12-12 (§3.7). Con
-  él, DL-11 **no se acepta**: esquemas a mano 0 % y esquemas impresos 69,0 % (29/42; de los
+  él, DL-11 **no se acepta**: esquemas a mano 0 % y esquemas impresos 66,0 % (33/50; de los
   13 del reservado 7, 7 sin soporte). Lo que sí llega (expresiones y tablas
-  88,7 %, mapas 96,6 %) llega con ejercicios usados en buena parte para ajustar (los mapas
+  85,6 %, mapas 91,9 %) llega con ejercicios usados en buena parte para ajustar (los mapas
   incluyen los 2 de la guía con el criterio del usuario y los 27 de GT y los reservados,
-  todos ajustados). Con casos de fuera **sin ajustar** (reservados 3 a 7, §3.11–§3.15) el
-  lector acertó **10 de 78** en la primera pasada: esa es la estimación honesta para exámenes
+  todos ajustados). Con casos de fuera **sin ajustar** (reservados 3 a 13, §3.11–§3.21) el
+  lector acertó **13 de 114** en la primera pasada: esa es la estimación honesta para exámenes
   nuevos, no las filas del umbral. Después del último ajuste no hay ninguna medida sin
   ajustar.
 - **Formas añadidas con el reservado 4** (§3.12; ajustadas sobre esos 12 casos y probadas con

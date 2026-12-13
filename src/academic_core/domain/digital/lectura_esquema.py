@@ -592,36 +592,63 @@ def _redes(segmentos: Sequence[SegmentoE], puntos, t: int, hueco: int | None = N
             return libre[i][1] and libre[j][0] and b0 - a1 <= hueco
         return libre[j][1] and libre[i][0] and a0 - b1 <= hueco
 
-    def puente(i: int, j: int) -> bool:
-        # un cable que salta sobre otro con un semicírculo (medido: UW CSE 369, Wi26):
-        # dos tramos en línea, de extremos libres, con un hueco de hasta 5 veces el normal que
-        # cruza un tramo perpendicular; el semicírculo no es horizontal ni vertical
+    def _piezas_arco(i: int, j: int):
+        # trozos del semicírculo de un salto entre los tramos i y j, o None: mismo
+        # hueco y mismo cruce que en puente(), sin exigir extremos libres (esos se
+        # miran luego, cuando los arcos ya no cuentan como «toca»); con punto de
+        # unión en el cruce no es un salto, es una T
         a, b = segmentos[i], segmentos[j]
         if _horizontal(a):
             if not _cerca(a.y0, b.y0, t // 2):
-                return False
+                return None
             (p, q), (lp, lq) = ((a, b), (i, j)) if a.x1 <= b.x0 else ((b, a), (j, i))
             gap0, gap1, fijo = p.x1, q.x0, a.y0
         else:
             if not _cerca(a.x0, b.x0, t // 2):
-                return False
+                return None
             (p, q), (lp, lq) = ((a, b), (i, j)) if a.y1 <= b.y0 else ((b, a), (j, i))
             gap0, gap1, fijo = p.y1, q.y0, a.x0
-        if not (hueco < gap1 - gap0 <= 5 * hueco and libre[lp][1] and libre[lq][0]):
-            return False
+        if not (hueco < gap1 - gap0 <= 5 * hueco):
+            return None
+        piezas = []
         for o in segmentos:
             if _horizontal(o) != _horizontal(a):
                 cruce = o.y0 if _horizontal(o) else o.x0
                 desde, hasta = (o.x0, o.x1) if _horizontal(o) else (o.y0, o.y1)
                 if gap0 < cruce < gap1 and desde < fijo < hasta:
-                    # los trozos rectos del semicírculo, paralelos y dentro del hueco
+                    px, py = (o.x0, fijo) if _horizontal(a) else (fijo, o.y0)
+                    if _hay_punto(puntos, px, py):
+                        return None
                     for k, w in enumerate(segmentos):
                         p0, p1, q = ((w.x0, w.x1, w.y0) if _horizontal(w) else (w.y0, w.y1, w.x0))
                         if _horizontal(w) == _horizontal(a) and gap0 - t <= p0 and p1 <= gap1 + t \
                                 and abs(q - fijo) <= gap1 - gap0:
-                            u.arcos.add(k)
-                    return True
-        return False
+                            piezas.append(k)
+                    return (piezas, segmentos.index(o))
+        return None
+
+    def puente(i: int, j: int) -> bool:
+        # un cable que salta sobre otro con un semicírculo (medido: UW CSE 369, Wi26):
+        # dos tramos en línea, de extremos libres, con un hueco de hasta 5 veces el normal que
+        # cruza un tramo perpendicular; el semicírculo no es horizontal ni vertical
+        arco = _piezas_arco(i, j)
+        if arco is None:
+            return False
+        piezas, cruce_k = arco
+        a, b = segmentos[i], segmentos[j]
+        (lp, lq) = (i, j) if (_horizontal(a) and a.x1 <= b.x0) or (not _horizontal(a) and a.y1 <= b.y0) else (j, i)
+        def _libre_para(k: int, lado: int) -> bool:
+            # libre salvo que toque algo que no sea un arco ni la perpendicular del salto
+            if libre[k][lado]:
+                return True
+            x, y = _extremos(segmentos[k])[lado]
+            return all(j in piezas or j == cruce_k or j == k
+                       for j, o in enumerate(segmentos)
+                       if o.x0 - t <= x <= o.x1 + t and o.y0 - t <= y <= o.y1 + t)
+        if not (_libre_para(lp, 1) and _libre_para(lq, 0)):
+            return False
+        u.arcos.update(piezas)
+        return True
 
     def cubre(horizontal: bool, fijo: int, pos: int) -> bool:
         return any(_horizontal(o) == horizontal and _cerca(o.y0 if horizontal else o.x0, fijo, t // 2)
@@ -638,14 +665,31 @@ def _redes(segmentos: Sequence[SegmentoE], puntos, t: int, hueco: int | None = N
                 and cubre(False, x, y - 2 * t) and cubre(False, x, y + 2 * t)
                 and not _hay_punto(puntos, x, y))
 
+    # los arcos se marcan antes de unir (medido: Toronto ECE241 2007 Q6(i): el trozo
+    # superior del semicírculo, a 3 px del cable que salta, unía las dos redes por el
+    # extremo libre aunque el cruce sin punto no unía): un arco nunca une con la
+    # perpendicular, y los extremos que solo tocan arcos son libres para el puente
+    for i in range(len(segmentos)):
+        for j in range(i + 1, len(segmentos)):
+            if _horizontal(segmentos[i]) == _horizontal(segmentos[j]):
+                arco = _piezas_arco(i, j)
+                if arco:
+                    u.arcos.update(arco[0])
+    if u.arcos:
+        libre = [tuple(not any(
+            j != i and j not in u.arcos and o.x0 - t <= x <= o.x1 + t and o.y0 - t <= y <= o.y1 + t
+            for j, o in enumerate(segmentos)) and not any(
+            x0 - 2 * t <= x <= x1 + 2 * t and y0 - t <= y <= y1 + t for x0, y0, x1, y1 in cajas)
+            for x, y in _extremos(a)) for i, a in enumerate(segmentos)]
+        reb = [tuple(rebasa if li else 0 for li in lib) for lib in libre]
     for i, a in enumerate(segmentos):
         for j in range(i + 1, len(segmentos)):
             b = segmentos[j]
             ha, hb = _horizontal(a), _horizontal(b)
             if ha and not hb:
-                ok = _unidos(a, b, puntos, t, (*reb[i], *reb[j])) and not cruce(a, b)
+                ok = i not in u.arcos and j not in u.arcos and _unidos(a, b, puntos, t, (*reb[i], *reb[j])) and not cruce(a, b)
             elif hb and not ha:
-                ok = _unidos(b, a, puntos, t, (*reb[j], *reb[i])) and not cruce(b, a)
+                ok = i not in u.arcos and j not in u.arcos and _unidos(b, a, puntos, t, (*reb[j], *reb[i])) and not cruce(b, a)
             elif ha:     # dos horizontales en la misma línea, o una partida a lo largo
                 ok = (_cerca(a.y0, b.y0, t // 2) and en_linea(a.x0, a.x1, b.x0, b.x1, i, j)) \
                     or (_cerca(a.y0, b.y0, t) and a.x0 <= b.x1 and b.x0 <= a.x1)

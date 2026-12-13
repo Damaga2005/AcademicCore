@@ -1129,8 +1129,9 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
         fuera = [(k, c) for k, c in pequenas
                  if not any(_dentro((c.x0 + c.x1) // 2, (c.y0 + c.y1) // 2, m.caja) for m in marcos)
                  and not any(_dentro((c.x0 + c.x1) // 2, (c.y0 + c.y1) // 2, cu.caja) for cu in cuerpos)
-                 and not any(_dentro((c.x0 + c.x1) // 2, (c.y0 + c.y1) // 2,
-                                     V.Caja(x - r - g, y - r - g, x + r + g, y + r + g)) for x, y, r in anillos)]
+                 and not any(x - r - g <= c.x0 and c.x1 <= x + r + g
+                             and y - r - g <= c.y0 and c.y1 <= y + r + g
+                             for x, y, r in anillos)]
         rotulos = _rotulos(gris, g, lab, fuera, cancelacion)
         for k, _c in fuera:
             sin_marcos[lab == k] = 0
