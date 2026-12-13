@@ -1469,6 +1469,13 @@ universitario); el espejo de Skule de Toronto (enlace muerto, 404); UBC
 hallaron soluciones oficiales de ECSE 222). En Asia solo aparecen agregadores
 no oficiales (Studocu/Scribd/CourseHero) o cursos que no son de lógica
 digital (NTU EE2006 es matemáticas; HKUST COMP3511, sistemas operativos).
+Rutas asiáticas agotadas sin resultado (oleada siguiente): IIT Bombay EE206
+«Digital Circuits» solo tiene página de catálogo (materiales en Moodle);
+HKUST ELEC 3310 «Digital Fundamentals and System Design» no tiene página
+pública de exámenes (intranet/LMS); el laboratorio de lógica digital de
+Tsinghua responde al HEAD pero no al GET desde esta red; NUS publica los
+exámenes pasados por biblioteca con acceso universitario y sin soluciones
+(como CS2100). Sin PDF oficiales aportados no hay reservado asiático.
 Límites: medido en Windows con pdftoppm; la fuente es local y la prueba no
 entra en CI como exigida (sin la carpeta se salta, igual que el reservado 11).
 ## 4. Lo que NO está demostrado (ni hecho)
