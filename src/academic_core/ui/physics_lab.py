@@ -170,7 +170,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("16 · Óptica Geométrica y Matricial ABCD", (
         "calculadora_snell_reflexio_total", "calculadora_lents_primes_i_dioptres", "calculadora_optica_matricial_abcd",
         "instrumentos_opticos_aumentos", "aberracion_esferica_lente",
-        "aberracion_cromatica_lente", "aberraciones_seidel_aplicacion", "seidel_desde_traza_paraxial", "seidel_desde_geometria", "seidel_con_stop_desplazado", "seidel_stop_desde_posicion", "trazado_optico_completo",
+        "aberracion_cromatica_lente", "aberraciones_seidel_aplicacion", "seidel_desde_traza_paraxial", "seidel_desde_geometria", "seidel_con_stop_desplazado", "seidel_stop_desde_posicion", "trazado_optico_completo", "trazado_optico_conico",
     )),
     ("17 · Óptica Ondulatoria y Polarización", (
         "calculadora_interferencia_young_films", "calculadora_difraccio_fraunhofer_i_xarxes", "calculadora_polaritzacio_malus_brewster",

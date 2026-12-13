@@ -1526,6 +1526,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
 
     "acoplamiento_momento_angular": {"j1": 0.5, "j2": 0.5},
 
+    "trazado_optico_conico": {"radios_m": [0.1], "indices_antes": [1.0], "indices_despues": [1.5], "espesores_siguientes_m": [], "distancia_objeto_m": 0.5, "posicion_stop_m": -0.1, "radio_stop_m": 0.02, "constantes_conicas_k": [-1.0]},
+
 }
 
 

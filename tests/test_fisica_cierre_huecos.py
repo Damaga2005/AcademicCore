@@ -631,3 +631,30 @@ def test_acoplamiento_momento_angular_espectro_y_dimensiones():
     assert r32.valores["dimension_suma_comprobada"] == 12.0  # 2 + 4 + 6
     with pytest.raises(Exception):
         _calc("acoplamiento_momento_angular", {"j1": 0.3, "j2": 0.5})
+
+def test_trazado_conico_limite_esferico_y_paraxial():
+    base = {"radios_m": [0.1, -0.08], "indices_antes": [1.0, 1.5],
+            "indices_despues": [1.5, 1.0], "espesores_siguientes_m": [0.01],
+            "distancia_objeto_m": 0.5, "posicion_stop_m": -0.1, "radio_stop_m": 0.02}
+    r_esf = _calc("trazado_optico_completo", base)
+    assert r_esf.ok
+    # Limite k=0: la cuadrica degenera en la esfera y debe reproducir el
+    # trazado esferico existente (oraculo cruzado entre operaciones).
+    r_con0 = _calc("trazado_optico_conico", {**base, "constantes_conicas_k": [0.0, 0.0]})
+    assert r_con0.ok
+    for clave in ("altura_marginal_primera_superficie_m", "altura_marginal_salida_m",
+                  "altura_principal_salida_m"):
+        assert r_con0.valores[clave] == pytest.approx(r_esf.valores[clave], rel=1e-9)
+    # Paraboloides (k=-1): efecto asferico medible a stop grande...
+    r_par = _calc("trazado_optico_conico", {**base, "constantes_conicas_k": [-1.0, -1.0]})
+    assert r_par.ok
+    assert abs(r_par.valores["altura_marginal_salida_m"]
+               - r_esf.valores["altura_marginal_salida_m"]) > 0
+    # ...y coincidencia paraxial con la esfera a stop diminuto.
+    base_peq = {**base, "radio_stop_m": 0.0002}
+    r_esf_p = _calc("trazado_optico_completo", base_peq)
+    r_par_p = _calc("trazado_optico_conico", {**base_peq, "constantes_conicas_k": [-1.0, -1.0]})
+    assert r_par_p.valores["altura_marginal_salida_m"] == pytest.approx(
+        r_esf_p.valores["altura_marginal_salida_m"], rel=1e-3)
+    with pytest.raises(Exception):
+        _calc("trazado_optico_conico", {**base, "constantes_conicas_k": [-1.0]})

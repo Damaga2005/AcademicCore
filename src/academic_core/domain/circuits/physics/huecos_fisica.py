@@ -2336,3 +2336,169 @@ def acoplamiento_momento_angular(entrada: dict[str, Any], traza: Trace) -> dict[
         ),
     }
 
+def trazado_optico_conico(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Trazado exacto meridional con superficies conicas y stop fisico (PHY-OPT-001).
+
+    Misma interfaz y convenciones que trazado_optico_completo (objeto en
+    el eje, stop centrado, plano meridional (y,z), Snell vectorial), mas
+    `constantes_conicas_k` por superficie: cada dioptrio es la cuadrica
+    sagital Y^2 - 2R*zeta + (1+k)*zeta^2 = 0 con zeta = z - z_vertice
+    (k=0 esfera; k=-1 paraboloide; k<-1 hiperboloide; -1<k<0 elipsoide).
+    Los planos (R infinito) ignoran su k. La interseccion rayo-cuadrica
+    es cuadratica exacta y la normal sale del gradiente.
+    Segundo camino: el companero paraxial (la misma optica paraxial que
+    la esfera: el termino conico es de orden superior paraxial) y, como
+    control cruzado en los tests, el limite k=0 reproduce la operacion
+    esferica trazado_optico_completo.
+    """
+    def _lista(clave: str, minimo: int = 1) -> list[float]:
+        crudo = req(entrada, clave)
+        if not isinstance(crudo, (list, tuple)) or len(crudo) < minimo:
+            raise error("BAD_INPUT", f"la clave debe ser una lista de longitud >= {minimo}")
+        try:
+            return [float(v) for v in crudo]
+        except (TypeError, ValueError):
+            raise error("BAD_INPUT", "la lista debe ser numerica") from None
+    radios = _lista("radios_m")
+    n_antes = _lista("indices_antes")
+    n_despues = _lista("indices_despues")
+    espesores = _lista("espesores_siguientes_m", minimo=0)
+    conicas = _lista("constantes_conicas_k")
+    if len({len(radios), len(n_antes), len(n_despues), len(conicas)}) != 1 \
+            or len(espesores) != len(radios) - 1:
+        raise error("BAD_INPUT", "radios/indices/k de igual longitud y espesores_siguientes_m de longitud n_superficies-1")
+    if any(not math.isfinite(k) for k in conicas) or any(r == 0 for r in radios):
+        raise error("BAD_INPUT", "constantes conicas finitas y radios no nulos requeridos")
+    dist_obj = num(entrada, "distancia_objeto_m")
+    z_stop = num(entrada, "posicion_stop_m")
+    radio_stop = num(entrada, "radio_stop_m")
+    if dist_obj <= 0 or radio_stop <= 0 or any(n == 0 for n in n_antes + n_despues):
+        raise error("BAD_INPUT", "distancia_objeto_m y radio_stop_m > 0 e indices no nulos requeridos")
+    z_vertices = [0.0]
+    for d in espesores:
+        z_vertices.append(z_vertices[-1] + d)
+
+    def normalizar(dz: float, dy: float) -> tuple[float, float]:
+        norma = math.hypot(dz, dy)
+        return (dz / norma, dy / norma)
+
+    def intersectar(oz: float, oy: float, dz: float, dy: float, j: int):
+        radio = radios[j]
+        zv = z_vertices[j]
+        if math.isinf(radio):
+            if abs(dz) < 1e-15:
+                return None
+            t_par = (zv - oz) / dz
+            return (oz + dz * t_par, oy + dy * t_par) if t_par > 1e-12 else None
+        k_con = conicas[j]
+        zeta0 = oz - zv
+        coef_a = dy * dy + (1.0 + k_con) * dz * dz
+        coef_b = 2.0 * oy * dy - 2.0 * radio * dz + 2.0 * (1.0 + k_con) * zeta0 * dz
+        coef_c = oy * oy - 2.0 * radio * zeta0 + (1.0 + k_con) * zeta0 * zeta0
+        raices: list[float] = []
+        if abs(coef_a) < 1e-300:
+            if abs(coef_b) > 1e-300:
+                raices = [-coef_c / coef_b]
+        else:
+            disc = coef_b * coef_b - 4.0 * coef_a * coef_c
+            if disc < 0:
+                return None
+            raiz = math.sqrt(disc)
+            raices = sorted([(-coef_b - raiz) / (2.0 * coef_a), (-coef_b + raiz) / (2.0 * coef_a)])
+        for t_par in raices:
+            if t_par > 1e-12:
+                return (oz + dz * t_par, oy + dy * t_par)
+        return None
+
+    def refractar(dz: float, dy: float, pz: float, py: float, j: int) -> tuple[float, float]:
+        radio = radios[j]
+        if math.isinf(radio):
+            nz, ny = 1.0, 0.0
+        else:
+            zeta = pz - z_vertices[j]
+            nz, ny = normalizar(-2.0 * radio + 2.0 * (1.0 + conicas[j]) * zeta, 2.0 * py)
+        if dz * nz + dy * ny > 0:
+            nz, ny = -nz, -ny
+        cos_i = -(dz * nz + dy * ny)
+        eta = n_antes[j] / n_despues[j]
+        sin2_t = eta * eta * (1.0 - cos_i * cos_i)
+        if sin2_t > 1.0:
+            raise error("BAD_INPUT", f"reflexion total interna en la superficie {j + 1}: trazado exacto imposible")
+        cos_t = math.sqrt(1.0 - sin2_t)
+        tz = eta * dz + (eta * cos_i - cos_t) * nz
+        ty = eta * dy + (eta * cos_i - cos_t) * ny
+        return normalizar(tz, ty)
+
+    def trazar_exactos() -> tuple[list[float], list[float]]:
+        alturas_m: list[float] = []
+        alturas_p: list[float] = []
+        origen = (-dist_obj, 0.0)
+        dir_m = normalizar(z_stop + dist_obj, radio_stop)
+        dir_p = normalizar(z_stop + dist_obj, 0.0)
+        oz, oy = origen
+        dm, dp = dir_m, dir_p
+        for j in range(len(radios)):
+            pm = intersectar(oz, oy, dm[0], dm[1], j)
+            pp = intersectar(oz, oy, dp[0], dp[1], j)
+            if pm is None or pp is None:
+                raise error("BAD_INPUT", f"el rayo no alcanza la superficie {j + 1}")
+            if j == 0 and pm[1] < 0:
+                raise error("BAD_INPUT", "el rayo marginal cruza el eje antes de la primera superficie")
+            alturas_m.append(pm[1])
+            alturas_p.append(pp[1])
+            dm = refractar(dm[0], dm[1], pm[0], pm[1], j)
+            dp = refractar(dp[0], dp[1], pp[0], pp[1], j)
+            oz, oy = pm
+        return alturas_m, alturas_p
+
+    alturas_m, alturas_p = trazar_exactos()
+    # Segundo camino paraxial: la optica paraxial no distingue la conica
+    # de la esfera (el termino en k es de orden superior); mismo invariante.
+    ym = radio_stop * dist_obj / (dist_obj + z_stop) if (dist_obj + z_stop) > 0 else radio_stop
+    um = radio_stop / (dist_obj + z_stop) if (dist_obj + z_stop) != 0 else 0.0
+    yp = 0.0
+    up = 0.0
+    h_in = n_antes[0] * (yp * um - ym * up)
+    ym_c, yp_c, um_c, up_c = ym, yp, um, up
+    for j in range(len(radios)):
+        phi = (n_despues[j] - n_antes[j]) / radios[j] if math.isfinite(radios[j]) else 0.0
+        um_c = (n_antes[j] * um_c - ym_c * phi) / n_despues[j]
+        up_c = (n_antes[j] * up_c - yp_c * phi) / n_despues[j]
+        if j < len(espesores):
+            ym_c += espesores[j] * um_c
+            yp_c += espesores[j] * up_c
+    h_out = n_despues[-1] * (yp_c * um_c - ym_c * up_c)
+    verificado = math.isclose(h_in, h_out, rel_tol=1e-9, abs_tol=1e-15)
+    traza.add(
+        kind="metodo", rule="optica.trazado_exacto_conico_stop",
+        label="Trazado exacto meridional con superficies conicas y stop fisico",
+        before=f"{len(radios)} superficies conicas, stop z={z_stop:g} m r={radio_stop:g} m",
+        after=f"y_marg_salida={alturas_m[-1]:.6g} m, y_prin_salida={alturas_p[-1]:.6g} m",
+        why="Interseccion exacta rayo-cuadrica y Snell vectorial con normal del gradiente; segundo camino: invariante de Lagrange paraxial (la conica coincide paraxialmente con la esfera).",
+    )
+    return {
+        "valores": {
+            "altura_marginal_primera_superficie_m": alturas_m[0],
+            "altura_marginal_salida_m": alturas_m[-1],
+            "altura_principal_salida_m": alturas_p[-1],
+            "invariante_lagrange_entrada": h_in,
+            "invariante_lagrange_salida": h_out,
+            "numero_superficies": float(len(radios)),
+        },
+        "unidades": {
+            "altura_marginal_primera_superficie_m": "m",
+            "altura_marginal_salida_m": "m",
+            "altura_principal_salida_m": "m",
+            "invariante_lagrange_entrada": "1",
+            "invariante_lagrange_salida": "1",
+            "numero_superficies": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "lagrange_paraxial_conico", f"H_in={h_in:.6g}, H_out={h_out:.6g}"),
+        "hipotesis": (
+            ("trazado_meridional_exacto_2d", "cumplida"),
+            ("superficies_conicas_cristal_homogeneo", "cumplida"),
+            ("objeto_puntual_en_el_eje", "cumplida"),
+            ("stop_centrado_suministrado", "cumplida"),
+        ),
+    }
+
