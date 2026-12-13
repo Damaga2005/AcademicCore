@@ -2415,6 +2415,41 @@ def _station_vertical_range_km(station_unit, u, radius_m,
     d = sum(u[i] * station_unit[i] for i in range(3))
     return (radius_m * d - earth_radius_m) / 1000.0
 
+
+
+def _station_north_rate_km_s(station_unit, track_units, radii_m,
+                             sample_step_s):
+    """Tasa de la componente norte del alcance (km/s) por
+    diferencia finita entre las dos primeras muestras; None sin
+    dos muestras/radios, sin paso válido o en un polo."""
+    if (sample_step_s is None or sample_step_s <= 0
+            or len(track_units) < 2 or len(radii_m) < 2):
+        return None
+    c0 = _station_range_components_km(station_unit, track_units[0],
+                                      radii_m[0])
+    c1 = _station_range_components_km(station_unit, track_units[1],
+                                      radii_m[1])
+    if c0 is None or c1 is None:
+        return None
+    return (c1[0] - c0[0]) / sample_step_s
+
+
+def _station_east_rate_km_s(station_unit, track_units, radii_m,
+                            sample_step_s):
+    """Tasa de la componente este del alcance (km/s) por
+    diferencia finita entre las dos primeras muestras; None sin
+    dos muestras/radios, sin paso válido o en un polo."""
+    if (sample_step_s is None or sample_step_s <= 0
+            or len(track_units) < 2 or len(radii_m) < 2):
+        return None
+    c0 = _station_range_components_km(station_unit, track_units[0],
+                                      radii_m[0])
+    c1 = _station_range_components_km(station_unit, track_units[1],
+                                      radii_m[1])
+    if c0 is None or c1 is None:
+        return None
+    return (c1[1] - c0[1]) / sample_step_s
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -2944,6 +2979,10 @@ class _GlobeWidget(QWidget):
                 _erange = _station_east_range_km(self._station_unit, self.track_points[0], self._track_radii[0])
                 if _nrange is not None and _erange is not None:
                     _summary = _summary + (f"Alcance N/E: {_nrange:+.0f}/{_erange:+.0f} km",)
+            _nr = _station_north_rate_km_s(self._station_unit, self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
+            _er = _station_east_rate_km_s(self._station_unit, self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
+            if _nr is not None and _er is not None:
+                _summary = _summary + (f"Tasa N/E GS: {_nr:+.2f}/{_er:+.2f} km/s",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
