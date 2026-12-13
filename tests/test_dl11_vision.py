@@ -308,3 +308,51 @@ def test_comparar():
     assert comparar("A*B'", "(A'+B)'").equivalentes
     with pytest.raises(ValueError, match="no están en la tabla"):
         comparar(parse_expr("A*C"), t)
+
+
+def test_tuneles_pentagonales():
+    # medido: Berkeley CS61C (reservado 10), terminales tunel con la letra dentro;
+    # un pentagon vacio (un cuerpo de puerta) no es un terminal
+    import numpy as np
+    from PIL import Image, ImageDraw
+    from academic_core.infrastructure import vision_esquema as VE
+
+    def dibuja(con_letra):
+        im = Image.new("L", (300, 160), 255)
+        d = ImageDraw.Draw(im)
+        lado = [(20, 40), (70, 40), (95, 80), (70, 120), (20, 120)]
+        for a, b in zip(lado, lado[1:] + lado[:1]):
+            d.line([a, b], fill=0, width=3)
+        if con_letra:
+            from PIL import ImageFont
+            try:
+                fnt = ImageFont.load_default(size=40)
+            except TypeError:
+                fnt = ImageFont.load_default()
+            d.text((35, 62), "A", fill=0, font=fnt)
+        return (np.array(im) < 128).astype(np.uint8)
+
+    b = dibuja(True)
+    cajas = VE._tuneles(b, VE._grosor(b))
+    assert len(cajas) == 1, cajas
+    b2 = dibuja(False)
+    assert VE._tuneles(b2, VE._grosor(b2)) == []
+
+
+def test_anillo_grande():
+    # medido: ETSETB DD_ExF_23ps (reservado 11), burbujas de radio ~4 trazos en
+    # vez de ~2: Hough subestima el radio y fuera de la puerta es casi todo tinta
+    import numpy as np
+    from PIL import Image, ImageDraw
+    from academic_core.infrastructure import vision_esquema as VE
+
+    im = Image.new("L", (200, 200), 255)
+    d = ImageDraw.Draw(im)
+    d.ellipse([86, 86, 114, 114], outline=0, width=3)
+    d.line([40, 100, 86, 100], fill=0, width=3)     # cable hasta la burbuja
+    d.line([114, 100, 114, 60], fill=0, width=3)    # y desde la burbuja hacia arriba
+    gris = np.array(im)
+    b = (gris < 128).astype(np.uint8)
+    g = VE._grosor(b)
+    anillos = VE._anillos(gris, b, g)
+    assert any(abs(x - 100) <= 4 and abs(y - 100) <= 4 and r >= 10 for x, y, r in anillos), anillos

@@ -143,7 +143,7 @@ ESTADO = {
     "eth21a": "coincide",
     "eth17tabla": "coincide",
     "berkmq32": "coincide",
-    "berkfinQ1": "sin_soporte",      # terminales túnel, no marcos: ver §3.18 de la matriz
+    "berkfinQ1": "coincide",          # terminales túnel pentagonales (oleada reservado 10)
 }
 AJUSTADOS = frozenset(ESTADO)
 DISCREPAN = frozenset(k for k, v in ESTADO.items() if v.startswith("discrepa"))
@@ -320,6 +320,6 @@ def test_recuento_reservado10():
     discrepan = sum(1 for v in estados if v.startswith("discrepa"))
     sin_soporte = estados.count("sin_soporte")
     assert set(ESTADO) == {c[0] for c in EXPRESIONES + TABLAS + ESQUEMAS} == set(SIN_AJUSTAR)
-    assert (en_alcance, coinciden, discrepan, sin_soporte, 0) == (11, 10, 0, 1, 0)
+    assert (en_alcance, coinciden, discrepan, sin_soporte, 0) == (11, 11, 0, 0, 0)
     assert list(SIN_AJUSTAR.values()).count("coincide") == PRIMERA_PASADA_COINCIDEN
     assert AJUSTADOS == frozenset(ESTADO)

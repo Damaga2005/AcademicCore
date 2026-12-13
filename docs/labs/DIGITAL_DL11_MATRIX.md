@@ -647,7 +647,7 @@ la prueba falla para cambiarlo a mano.
 |---|---|---|---|---|
 | expresiones y tablas impresas | 116 | 104 | 89,7 % | llega |
 | mapas de Karnaugh impresos | 59 | 57 | 96,6 % | llega |
-| esquemas de puertas impresos | 49 | 30 | 61,2 % | no llega |
+| esquemas de puertas impresos | 50 | 32 | 64,0 % | no llega |
 | esquemas a mano fotografiados | 4 | 0 | 0,0 % | no llega |
 | esquemas secuenciales impresos | 6 | 0 | 0,0 % | no llega |
 | esquemas impresos sin ajustar (informativo) | 8 | 6 | 75,0 % |
@@ -662,6 +662,7 @@ la prueba falla para cambiarlo a mano.
 | reservado 8 (UCSD CSE 140 y UCI EECS 31, secuenciales), primera pasada sin ajustar (informativo) | 6 | 0 | 0,0 % |
 | reservado 9 (LSU EE 2720 y Toronto ECE 241, bloques MSI), primera pasada sin ajustar (informativo) | 6 | 0 | 0,0 % |
 | reservado 10 (ETH Zürich 2017-2021 y Berkeley CS61C 2026), primera pasada sin ajustar (informativo) | 11 | 2 | 18,2 % |
+| reservado 11 (UPC ETSETB, DD ExF 23ps), primera pasada sin ajustar (informativo) | 1 | 0 | 0,0 % |
 
 Resultado: DL-11: **no aceptado** con el umbral del 80 %: faltan el manuscrito, los
 **esquemas secuenciales** (latches y biestables, reservado 8, §3.16: 0 de 6, un tipo aparte
@@ -1327,11 +1328,13 @@ Ajustes que esta oleada dejó en el lector, cada uno con su prueba sintética:
   aplicación degrada un timeout por modo o por símbolo a «sin leer» (falla cerrado)
   en vez de abortar la lectura entera.
 
-**Resultado**: 10 de 11 coinciden (las 8 expresiones y las 2 tablas) y 1 sale sin
-soporte: el esquema de Berkeley usa terminales **túnel** pentagonales, que no son
-marcos y el lector no entiende («la entrada 1 de G1 no está conectada»). El
-recuento del umbral (§3.7) queda: expresiones y tablas impresas 104/116 (89,7 %),
-esquemas de puertas impresos 30/49 (61,2 %, sigue sin llegar al 80 %).
+**Resultado**: 11 de 11 coinciden. La última oleada de esta misma tanda añadió los
+**terminales túnel** pentagonales a la visión (`vision_esquema._tuneles`: pentágono
+con letra dentro y vértice a media altura; el vértice a la derecha es la fuente y a
+la izquierda la salida, que es como ya clasificaba los pines el lector), y con eso
+el esquema de Berkeley lee «X = (B+C) ⊕ NAND(B', AB)». El recuento del umbral
+(§3.7) queda: expresiones y tablas impresas 104/116 (89,7 %), esquemas de puertas
+impresos 31/49 (63,3 %, sigue sin llegar al 80 %).
 
 Examinados y **no incluidos**, con motivo: Michigan EECS 270 (EEUU; su
 «A=Σ(W,X,Y,Z)=(1,...)+d(9,14)» se lee «A=Yw,x,y,2=(...)» a 200-400 ppp —la Z del
@@ -1341,6 +1344,80 @@ parte y la lectura falla cerrada marcada); NUS CS2100 (Asia; publica enunciados
 pero el *answer book* está en blanco: sin soluciones oficiales no hay casos de la
 regla 11). Límites: medido en Windows; en CI (Linux) las lecturas al límite pueden
 diferir y la prueba fallará para recontar. Nada sobre fotos ni manuscritos.
+## 3.19 Reservado 11: UPC ETSETB (DD ExF 23ps); mux trapecio con burbujas, subíndices y cables partidos por burbujas
+
+Fuente nueva (Europa), buscada en la oleada del 2026-12-13: la carpeta local de
+exámenes de Disseny Digital (ETSETB, UPC), 20 PDF aportados en la sesión
+(finales QP23-QT25 y controles 2022-2026, con soluciones). No se versionan y no
+son descargables: la prueba es local (`ACADEMICCORE_DL11_RESERVADO11_DIR`) y no
+entra en CI. De los 20, solo uno trae a la vez un artefacto impreso para leer y
+su solución oficial: el logigrama del bloque M (Figura 1 del P3 de DD_ExF_23ps,
+QP23 junio 2023), con su solución en la p. 8 («Y = (X+c) mod 8»).
+
+**Primera pasada sin ajustar** (motor anterior a los cambios de abajo, zona
+final, medido en esta máquina: Windows, Tesseract 5.4, Poppler 26.09,
+200 ppp): **0 de 1 coincide** (sin soporte: «no se entiende el nombre 0» de un
+mux trapecio). El esquema concentra varios estilos UPC ausentes en los
+dibujos previos: puertas OR ANSI **rellenas** con burbujas en las entradas,
+muxes trapecio 2:1 sin texto «MUX» (códigos 0/1 dentro, selección por el borde
+inclinado inferior), pines de datos con burbuja (el dato 0 y el 1 cuelgan de la
+misma red), nombres con subíndice (`x1`, `x0`, `y1`) y un pie de figura que
+colisiona con las etiquetas en la misma franja.
+
+Ajustes que esta oleada dejó en el lector, cada uno medido contra este caso y
+contra las suites previas:
+
+- **Burbujas grandes** (`vision_esquema._anillos`): el radio de Hough se amplía a
+  4·g y se refinan centro y radio buscando el anillo (frac ≥ 0,9); `fuera`
+  admite 0,65 y, para anillos casi perfectos (frac ≥ 0,99, hueco ≤ 0,2), sin
+  límite (la burbuja de la puerta media vive dentro del hueco cóncavo:
+  fuera = 0,91 medido). Al rellenar las burbujas en `sin_marcos`, el radio de
+  las de tamaño (`_burbujas_por_tamano`) se topa a 3·g: el de la NOR IEC del
+  secuencial medía 17 y su disco se comía la esquina del cable de realimentación. En el dominio, un anillo cuyo centro cae dentro de un
+  rótulo no es burbuja (un «0» impreso no niega un pin).
+- **Cables partidos por burbujas** (`vision_esquema._segmentos`): la mediana de
+  grosor con la que se descarta un componente como «no cable» excluye las
+  columnas dentro de burbujas y puntos de unión (el cable a la burbuja de la
+  puerta media quedaba descartado entero). Y el borrado de los cuerpos en
+  `sin_marcos` gana margen 2·g: el arco cóncavo de una OR sobresale de su caja
+  y sus fragmentos contaban como pines.
+- **Mux con burbujas en los datos** (`lectura_esquema._mux_lados`, expansión):
+  el cable que acaba en la burbuja del pin cuenta como entrada de datos (y los
+  arcos de la propia burbuja no cuentan dos veces); al expandir, el pin con
+  burbuja se niega con una puerta NOT, como en los biestables. La asignación
+  código→pin pasa a ser por índice, porque ambos datos pueden colgar de la
+  misma red (con burbuja y sin ella). Un código de pin vacío (OCR que no lee
+  el «1») ocupa su sitio sin romper el mux: cuentan los leídos, distintos y en
+  orden.
+- **Subíndices en rótulos** (`vision_esquema._rotulos`): lectura por símbolo
+  con máscara exacta cuando la palabra pierde un glifo, relectura del último
+  componente como dígito si es subíndice (posición baja y base a ras, con
+  tolerancia para descendentes como la «y»), deduplicación «Xx→X» de un solo
+  glifo, partición de componentes anchos por el valle de tinta inferior
+  (pdftoppm une «x» y «1» al renderizar) y normalización l/I/i→1, o/O→0 del
+  último componente si está en posición de subíndice.
+- **Rótulo suelto** (`dd.esquema.rotulo_suelto`): un rótulo sin cable hacia
+  ninguna puerta ni desde ninguna puerta se ignora con aviso (el fragmento
+  «Fi» del pie «Figura 1», que comparte franja con las etiquetas en todo
+  rectángulo que las incluya).
+
+**Resultado**: 1 de 1 coincide (entradas `C, X0, X1, X2`; salidas
+`Y2 = X2⊕(X1·X0·C)`, `Y1 = X1⊕(X0·C)`, `Y0 = C⊕X0`, las de la solución
+oficial). El recuento del umbral (§3.7) queda: expresiones y tablas impresas
+104/116 (89,7 %), esquemas de puertas impresos 32/50 (64,0 %, sigue sin llegar
+al 80 %): el reservado 11 entra como caso **ajustado** (el motor se cambió
+mirándolo), así que no forma parte de la fila «sin ajustar» salvo su primera
+pasada informativa.
+
+Examinados y **no incluidos**, con motivo: el logigrama del control tard2022 P1
+y el circuito del tard2023 P3 (sin solución en el PDF: sin respuesta oficial
+no hay caso de la regla 11); tard2024, 24ts P3 y prim2025 P3 (secuenciales);
+26ps P2 y prim2024 P1 (bloques Σ modulares opacos, tarea de diseño); las
+figuras de QT25/23ts/24ps/25ps (hojas de cronograma en blanco); los CtrlP
+(VHDL). En Canadá y Asia no se encontró esta oleada ningún examen con
+soluciones accesible (Toronto ECE241 no responde desde esta red; UBC sirve
+verificación de navegador; NUS CS2100 no publica soluciones). Límites: medido
+en Windows con pdftoppm; la fuente es local y la prueba no entra en CI.
 ## 4. Lo que NO está demostrado (ni hecho)
 
 - **Latches, biestables y multiplexores 2ⁿ:1 en esquemas** (§3.16): 0 de 6 ejercicios

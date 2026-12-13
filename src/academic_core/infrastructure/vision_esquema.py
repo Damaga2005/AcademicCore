@@ -175,6 +175,64 @@ def _redondos(b, g: int) -> list:
     return buenos
 
 
+def _tuneles(b, g: int) -> list:
+    """Terminales túnel («▷A» / «◁X»): el hueco interior es un pentágono con un
+    vértice a media altura y la letra dentro (medido: Berkeley CS61C, final de
+    2026, terminales de los lados izquierdo y derecho). Un cuerpo de puerta OR
+    también apunta a la derecha, pero su interior está vacío: se exige tinta de
+    letra dentro (compuerta del 1 % al 40 % del área)."""
+    cv2, _np = V._cv()
+    cont, jer = cv2.findContours(b, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
+    out = []
+    if jer is None:
+        return out
+    for c, h in zip(cont, jer[0]):
+        if h[3] < 0:
+            continue                      # solo huecos, como en _marcos
+        x, y, w, hh = cv2.boundingRect(c)
+        if w < 4 * g or hh < 4 * g or not (0.6 <= w / hh <= 2.0):
+            continue
+        area = cv2.contourArea(c)
+        if not (0.60 * w * hh <= area <= 0.93 * w * hh):
+            continue                      # ni rectángulo (eso es _marcos) ni otra cosa
+        peri = cv2.arcLength(c, True)
+        aprox = cv2.approxPolyDP(c, 0.02 * peri, True)
+        if len(aprox) != 5:
+            continue
+        pts = [tuple(p[0]) for p in aprox]
+        xs = [q[0] for q in pts]
+        xmin, xmax = min(xs), max(xs)
+        tol = max(2, g // 3)
+        izq = [q for q in pts if q[0] <= xmin + tol]
+        der = [q for q in pts if q[0] >= xmax - tol]
+        cy = y + hh / 2
+        apunta_der = len(izq) == 2 and len(der) == 1 and abs(der[0][1] - cy) <= hh / 5
+        apunta_izq = len(der) == 2 and len(izq) == 1 and abs(izq[0][1] - cy) <= hh / 5
+        if not (apunta_der or apunta_izq):
+            continue
+        # el borde tiene tinta pegada en casi todo el contorno (base de muestreo)
+        paso = max(1, len(c) // 40)
+        muestra = c[::paso]
+        con_tinta = 0
+        for px, py in muestra[:, 0]:
+            trozo = b[max(0, py - 2):py + 3, max(0, px - 2):px + 3]
+            if trozo.size and trozo.max() > 0:
+                con_tinta += 1
+        if con_tinta < 0.85 * len(muestra):
+            continue
+        # y dentro hay una letra (no es el cuerpo vacío de una puerta OR): se
+        # mide la tinta en el interior erosionado del pentágono, no en el
+        # rectángulo inscrito (los lados inclinados cruzarían sus esquinas)
+        mascara = _np.zeros_like(b)
+        cv2.drawContours(mascara, [c], -1, 1, -1)
+        dentro = cv2.erode(mascara, _np.ones((2 * g + 1, 2 * g + 1), _np.uint8))
+        tinta = int((b & dentro).sum())
+        if not (0.01 * w * hh <= tinta <= 0.40 * w * hh):
+            continue
+        out.append(V.Caja(x, y, x + w, y + hh))
+    return out
+
+
 def _limpio(gris, caja: V.Caja, g: int):
     """El interior del marco sin lo que toca su borde (pines, burbujas). Se recorta un trazo;
     si así no queda nada, un tercio: en un terminal pequeño (34 px con trazo de 6, UW CSE
@@ -359,7 +417,7 @@ def _texto_por_piezas(gris, caja: V.Caja, g: int, cancelacion) -> tuple[str, flo
     return " ".join(palabras_), min(confs)
 
 
-def _segmentos(b, g: int, largo: int, largo_v: int | None = None) -> list[Segmento]:
+def _segmentos(b, g: int, largo: int, largo_v: int | None = None, anillos=(), puntos=()) -> list[Segmento]:
     """Tramos horizontales (de ``largo`` o más) y verticales (de ``largo_v``). El grosor de un tramo es la **mediana** de su
     grosor a lo largo (no el de su caja): un punto de unión que lo cruza lo engorda solo en
     unos píxeles (medido a escala 3, donde el punto mide más de 3 trazos). Un componente
@@ -376,7 +434,23 @@ def _segmentos(b, g: int, largo: int, largo_v: int | None = None) -> list[Segmen
             if not horizontal:
                 sub = sub.T
             gruesos = sub.sum(axis=0)
-            if float(np.median(gruesos)) > 2 * g:
+            if anillos or puntos:
+                # columnas dentro de una burbuja rellena no miden el cable (medido:
+                # ETSETB DD_ExF_23ps: el cable a la burbuja de la puerta media)
+                if horizontal:
+                    pts = [(x + j, y + h // 2) for j in range(w)]
+                else:
+                    pts = [(x + w // 2, y + j) for j in range(h)]
+                libres = [j for j, (px, py) in enumerate(pts)
+                          if not any(ax - ar - g <= px <= ax + ar + g
+                                     and ay - ar - g <= py <= ay + ar + g
+                                     for ax, ay, ar in (*anillos, *puntos))]
+                if not libres:
+                    continue
+                medidos = gruesos[libres]
+            else:
+                medidos = gruesos
+            if float(np.median(medidos)) > 2 * g:
                 continue
             filas = np.arange(sub.shape[0])[:, None]
             centros = (sub * filas).sum(axis=0) / np.maximum(gruesos, 1)
@@ -419,26 +493,38 @@ def _fraccion(b, cx: float, cy: float, r: float) -> float:
 def _anillos(gris, b, g: int) -> list[tuple[int, int, int]]:
     cv2, _np = V._cv()
     suave = cv2.GaussianBlur(gris, (5, 5), 1)
-    cs = cv2.HoughCircles(suave, cv2.HOUGH_GRADIENT, dp=1, minDist=3 * g, param1=100,
-                          param2=12, minRadius=max(3, int(1.75 * g)), maxRadius=int(2.5 * g))
-    out = []
+    cs = cv2.HoughCircles(suave, cv2.HOUGH_GRADIENT, dp=1, minDist=2 * g, param1=100,
+                          param2=12, minRadius=max(3, int(1.75 * g)), maxRadius=int(4 * g) + 2)
     if cs is None:
-        return out
+        return []
+    candidatos = []
     for cx, cy, r in cs[0]:
-        mejor = None
-        for dr in (-1, 0, 1):
-            rr = r + dr * g / 2
-            if _fraccion(b, cx, cy, rr) >= 0.85:
-                mejor = rr
-                break
-        if mejor is None or mejor > 2.5 * g + 1:
+        cx, cy, r = round(float(cx)), round(float(cy)), round(float(r))
+        _pre = max(_fraccion(b, cx, cy, rr) for rr in (r - g, r, r + g))
+        if _pre < 0.55:
             continue
-        fuera = _fraccion(b, cx, cy, mejor + 1.5 * g)
+        mejor = None
+        rr = max(3.0, r - 2 * g)
+        while rr <= r + 3 * g:
+            for dx in range(-g, g + 1):
+                for dy in range(-g, g + 1):
+                    f = _fraccion(b, cx + dx, cy + dy, rr)
+                    if mejor is None or f > mejor[0]:
+                        mejor = (f, cx + dx, cy + dy, rr)
+            rr += g / 2
+        if mejor is None or mejor[0] < 0.9 or mejor[3] > 4.5 * g + 1:
+            continue
+        _f, mx, my, mr = mejor
+        fuera = _fraccion(b, mx, my, mr + 1.5 * g)
         # un anillo es hueco entre el borde y el centro (donde puede haber un punto más
         # pequeño): un punto relleno del tamaño del anillo no lo es (medido a escala 2,5–3)
-        hueco = _fraccion(b, cx, cy, 0.75 * mejor)
-        if fuera <= 0.4 and hueco <= 0.5:
-            out.append((round(cx), round(cy), round(mejor)))
+        hueco = _fraccion(b, mx, my, 0.5 * mr)
+        if hueco <= 0.4 and (fuera <= 0.65 or (mejor[0] >= 0.99 and hueco <= 0.2)):
+            candidatos.append((mejor[0], round(mx), round(my), round(mr)))
+    out = []
+    for _f, x, y, r in sorted(candidatos, reverse=True):
+        if not any(abs(x - o[0]) <= max(2, g) and abs(y - o[1]) <= max(2, g) for o in out):
+            out.append((x, y, r))
     return out
 
 
@@ -757,6 +843,41 @@ def _rotulos(gris, g: int, lab, pequenas, cancelacion) -> list[Rotulo]:
     cajas = sorted((c for _k, c in pequenas), key=lambda c: c.x0)
     rayas = [c for c in cajas if c.y1 - c.y0 <= 2 * g + 1 and c.x1 - c.x0 >= 3 * g]
     letras = [c for c in cajas if c not in rayas]
+    ks = {c: k for k, c in pequenas}
+    # un subindice pegado a su letra (medido: «x1»/«x2» renderizados con pdftoppm en
+    # ETSETB DD_ExF_23ps, donde el antialiasing une los glifos) es una componente
+    # ancha con un valle de tinta en la parte baja: se parte en dos por el valle
+    partidas: dict[int, object] = {}
+    nuevas = []
+    for c in letras:
+        m0 = lab[c.y0:c.y1, c.x0:c.x1] == ks[c]
+        trozos = None
+        h, w = m0.shape
+        if w > h and h >= 4 * g:
+            baja = m0[int(h * 0.35):].sum(axis=0)
+            if len(baja):
+                mx = int(baja.max())
+                ini, fin = int(w * 0.3), max(int(w * 0.3) + 1, int(w * 0.78))
+                valle = ini + int(np.argmin(baja[ini:fin]))
+                if mx and int(baja[valle]) <= max(1, int(0.15 * mx)):
+                    def _trozo(sub, dx):
+                        ys, xs = np.nonzero(sub)
+                        if not len(xs):
+                            return None
+                        return (V.Caja(c.x0 + dx + int(xs.min()), c.y0 + int(ys.min()),
+                                       c.x0 + dx + int(xs.max()) + 1, c.y0 + int(ys.max()) + 1),
+                                sub[int(ys.min()):int(ys.max()) + 1, int(xs.min()):int(xs.max()) + 1])
+                    a = _trozo(m0[:, :valle + 1], 0)
+                    bch = _trozo(m0[:, valle + 1:], valle + 1)
+                    if a and bch and a[0].x1 - a[0].x0 >= 2 * g and bch[0].x1 - bch[0].x0 >= 2 * g:
+                        trozos = [a, bch]
+        if trozos:
+            for cc, mm in trozos:
+                nuevas.append(cc)
+                partidas[id(cc)] = mm
+        else:
+            nuevas.append(c)
+    letras = nuevas
     palabras: list[list] = []
     for c in letras:
         alto = c.y1 - c.y0
@@ -769,7 +890,6 @@ def _rotulos(gris, g: int, lab, pequenas, cancelacion) -> list[Rotulo]:
                 break
         else:
             palabras.append([c])
-    ks = {c: k for k, c in pequenas}
     altos = sorted(c.y1 - c.y0 for c in letras)
     alto_letra = altos[len(altos) // 2] if altos else 0
     out = []
@@ -786,8 +906,11 @@ def _rotulos(gris, g: int, lab, pequenas, cancelacion) -> list[Rotulo]:
                    for r in rayas)
         limpio = np.full((y1 - y0, x1 - x0), 255, np.uint8)
         simbolos = []
+        mascaras: list = []
         for q in p:
-            m = lab[q.y0:q.y1, q.x0:q.x1] == ks[q]
+            m = partidas.get(id(q))
+            if m is None:
+                m = lab[q.y0:q.y1, q.x0:q.x1] == ks[q]
             arriba = _raya_pegada(m, g, alto_letra)
             if arriba:
                 raya = True                 # la raya toca la letra (medido: «C̄» en MIT)
@@ -796,7 +919,44 @@ def _rotulos(gris, g: int, lab, pequenas, cancelacion) -> list[Rotulo]:
             sub = limpio[q.y0 - y0:q.y1 - y0, q.x0 - x0:q.x1 - x0]
             sub[m] = np.minimum(sub[m], gris[q.y0:q.y1, q.x0:q.x1][m])
             simbolos.append(Simbolo(V.Caja(q.x0 - x0, q.y0 - y0, q.x1 - x0, q.y1 - y0), 0))
+            mascaras.append(m)
         texto, conf = _texto(limpio, simbolos, cancelacion, limpia=_LIMPIA_ROTULO)
+        subindice = (len(p) >= 2 and len(texto) == len(p) and texto
+                     and not texto[-1].isdigit()
+                     and p[-1].y0 > p[0].y0 and p[-1].y1 >= p[0].y1 - max(2, (p[0].y1 - p[0].y0) // 4))
+        if len(texto) < len(p) or subindice:
+            piezas = []
+            for q, m in zip(p, mascaras):
+                img = np.full(m.shape, 255, np.uint8)
+                img[m] = gris[q.y0:q.y1, q.x0:q.x1][m]
+                borde = cv2.copyMakeBorder(img, 10, 10, 10, 10, cv2.BORDER_CONSTANT, value=255)
+                ps = V.palabras(cv2.resize(borde, None, fx=5, fy=5, interpolation=cv2.INTER_CUBIC), psm=10, cancelacion=cancelacion, lista_blanca=_LETRAS + '0123456789')
+                t1 = ''.join(x.texto for x in ps).strip()
+                if len(t1) == 2 and t1[0].lower() == t1[1].lower():
+                    t1 = t1[0]          # «Xx» de un solo glifo (como en _texto)
+                if len(t1) != 1:
+                    piezas = None
+                    break
+                piezas.append((t1, min((x.confianza for x in ps), default=0.0)))
+            if piezas and len(p) >= 2 and not piezas[-1][0].isdigit():
+                q, m = p[-1], mascaras[-1]
+                if q.y0 > p[0].y0 and q.y1 >= p[0].y1 - max(2, (p[0].y1 - p[0].y0) // 4):
+                    img = np.full(m.shape, 255, np.uint8)
+                    img[m] = gris[q.y0:q.y1, q.x0:q.x1][m]
+                    borde = cv2.copyMakeBorder(img, 10, 10, 10, 10, cv2.BORDER_CONSTANT, value=255)
+                    ps8 = V.palabras(cv2.resize(borde, None, fx=5, fy=5, interpolation=cv2.INTER_CUBIC), psm=8, cancelacion=cancelacion, lista_blanca='0123456789')
+                    t8 = ''.join(x.texto for x in ps8).strip()
+                    c8 = min((x.confianza for x in ps8), default=0.0)
+                    if len(t8) == 1 and t8.isdigit() and c8 >= 25:
+                        piezas[-1] = (t8, c8)
+            if piezas:
+                unido = ''.join(t for t, _c in piezas)
+                conf_piezas = min(c for _t, c in piezas)
+                prefijo = unido[:len(texto)].lower() == texto.lower() and unido[len(texto):].isdigit()
+                sufijo = (subindice and unido[-1].isdigit() and not texto[-1].isdigit()
+                          and unido[:-1].lower() == texto[:-1].lower())
+                if unido != texto and (prefijo or sufijo) and conf_piezas >= 25:
+                    texto, conf = unido, conf_piezas
         if conf == 0:
             # las letras de un dibujo de baja resolución se rompen o tocan el cable (medido:
             # «H(A,B)» en MIT 6.004): se lee también el recorte entero, sin separar letras;
@@ -821,6 +981,10 @@ def _rotulos(gris, g: int, lab, pequenas, cancelacion) -> list[Rotulo]:
             otro = _LIMPIA_ROTULO.sub("", "".join(q.texto for q in ps))
             if otro[:1].isalpha():
                 texto, conf = otro, 0.0
+        if (len(p) >= 2 and texto and texto[-1] in 'lIioO'
+                and p[-1].y0 > p[0].y0 and p[-1].y1 >= p[0].y1 - max(2, (p[0].y1 - p[0].y0) // 4)):
+            # subíndice leído como letra: el «1» fino es «l»/«i» y el «0» es «o»
+            texto = texto[:-1] + {'l': '1', 'I': '1', 'i': '1', 'o': '0', 'O': '0'}[texto[-1]]
         out.append(Rotulo(V.Caja(x0, y0, x1, y1), texto, conf, raya))
     return out
 
@@ -875,6 +1039,8 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
     cuerpos: list[Cuerpo] = []
     marcos_c += [c for c in _redondos((gris < UMBRAL_FORMAS).astype(np.uint8), g)
                  if not any(o.x0 <= c.x0 and c.x1 <= o.x1 and o.y0 <= c.y0 and c.y1 <= o.y1 for o in marcos_c)]
+    marcos_c += [c for c in _tuneles(b, g)
+                 if not any(o.x0 <= c.x0 and c.x1 <= o.x1 and o.y0 <= c.y0 and c.y1 <= o.y1 for o in marcos_c)]
     lab, pequenas = (None, [])
     # las curvas finas de un dibujo de baja resolución (un PDF escaneado) se rompen con el
     # umbral de 128 (medido en MIT 6.004, tutorial 4): las formas se buscan con uno más alto
@@ -924,7 +1090,7 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
         sin_marcos[c.y0 - g:c.y1 + g, c.x0 - g:c.x1 + g] = 0
     for cu in cuerpos:
         k = cu.caja
-        sin_marcos[max(0, k.y0):k.y1 + 1, max(0, k.x0):k.x1 + 1] = 0
+        sin_marcos[max(0, k.y0 - 2 * g):k.y1 + 2 * g + 1, max(0, k.x0 - 2 * g):k.x1 + 2 * g + 1] = 0
     # un anillo que se mete en un marco más de dos trazos no es una burbuja (medido: Hough
     # da un círculo de radio 24 alrededor del terminal «B» y del punto de unión de al lado
     # en UW CSE 369, y al borrarlo se borraba el punto)
@@ -952,10 +1118,12 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
             if not any(abs(bb[0] - a[0]) <= bb[2] + a[2] and abs(bb[1] - a[1]) <= bb[2] + a[2] for a in anillos):
                 anillos.append(bb)
     puntos = _puntos(b, g)
+    de_hough = set(anillos)
     anillos += [a for a in _burbujas_por_tamano(b, g, marcos)
                 if not any(abs(a[0] - o[0]) <= 2 * g and abs(a[1] - o[1]) <= o[2] + a[2] for o in anillos)]
     for x, y, r in anillos:
-        cv2.circle(sin_marcos, (x, y), r + g // 2 + 1, 0, -1)
+        rr = r if (x, y, r) in de_hough else min(r, 3 * g)   # el radio de tamaño puede pasarse
+        cv2.circle(sin_marcos, (x, y), rr + g // 2 + 1, 0, -1)
     rotulos: list[Rotulo] = []
     if es_cuerpo is not None:
         fuera = [(k, c) for k, c in pequenas
@@ -968,7 +1136,7 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
             sin_marcos[lab == k] = 0
     # un cable horizontal corto tras una burbuja (medido en UW CSE 369: g + 3) sí cuenta; un
     # tramo vertical tan corto es el arco trasero de una XOR ANSI (medido: escala 2,5)
-    segs = _segmentos(sin_marcos, g, largo=max(g + 3, 6), largo_v=max(2 * g + 2, 6))
+    segs = _segmentos(sin_marcos, g, largo=max(g + 3, 6), largo_v=max(2 * g + 2, 6), anillos=anillos, puntos=puntos)
     return Dibujo(int(gris.shape[1]), int(gris.shape[0]), int(g), tuple(marcos), tuple(segs),
                   tuple(puntos), tuple(anillos), tuple(cuerpos), tuple(rotulos))
 
