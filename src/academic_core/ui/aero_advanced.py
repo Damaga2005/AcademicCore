@@ -1781,11 +1781,12 @@ def _station_range_km(station_unit, u, radius_m,
 
 
 
-def _station_azimuth_deg(station_unit, u, radius_m,
-                         earth_radius_m=6371000.0):
-    """Acimut (grados [0, 360), desde el norte en sentido horario) del
-    satélite visto desde la estación; None en el cenit (componente
-    horizontal nula) o con la estación en un polo (norte indefinido)."""
+
+
+def _station_range_components_km(station_unit, u, radius_m,
+                                 earth_radius_m=6371000.0):
+    """(norte, este) del vector alcance en km (base norte/east de la
+    estación); None con la estación en un polo (norte indefinido)."""
     s = station_unit
     nz = tuple((1.0 if i == 2 else 0.0) - s[2] * s[i] for i in range(3))
     nn = math.sqrt(sum(v * v for v in nz))
@@ -1798,7 +1799,35 @@ def _station_azimuth_deg(station_unit, u, radius_m,
     rng = tuple(u[i] * radius_m - s[i] * earth_radius_m for i in range(3))
     rn = sum(rng[i] * north[i] for i in range(3))
     re_ = sum(rng[i] * east[i] for i in range(3))
-    norm = math.sqrt(sum(v * v for v in rng))
+    return (rn / 1000.0, re_ / 1000.0)
+
+
+def _station_north_range_km(station_unit, u, radius_m,
+                            earth_radius_m=6371000.0):
+    """Componente norte del alcance (km, con signo); None en un polo."""
+    comp = _station_range_components_km(station_unit, u, radius_m,
+                                        earth_radius_m)
+    return None if comp is None else comp[0]
+
+
+def _station_east_range_km(station_unit, u, radius_m,
+                           earth_radius_m=6371000.0):
+    """Componente este del alcance (km, con signo); None en un polo."""
+    comp = _station_range_components_km(station_unit, u, radius_m,
+                                        earth_radius_m)
+    return None if comp is None else comp[1]
+def _station_azimuth_deg(station_unit, u, radius_m,
+                         earth_radius_m=6371000.0):
+    """Acimut (grados [0, 360), desde el norte en sentido horario) del
+    satélite visto desde la estación; None en el cenit (componente
+    horizontal nula) o con la estación en un polo (norte indefinido)."""
+    comp = _station_range_components_km(station_unit, u, radius_m,
+                                        earth_radius_m)
+    if comp is None:
+        return None
+    rn, re_ = comp[0] * 1000.0, comp[1] * 1000.0
+    norm = _station_range_km(station_unit, u, radius_m,
+                             earth_radius_m) * 1000.0
     if norm <= 0 or math.hypot(rn, re_) <= 1e-12 * norm:
         return None
     return math.degrees(math.atan2(re_, rn)) % 360.0
@@ -2362,19 +2391,11 @@ def _station_horizontal_distance_km(station_unit, u, radius_m,
     """Distancia horizontal (km) estación-cabeza: norma de las
     componentes norte/este del vector alcance (0 en el cenit);
     None con la estación en un polo (norte indefinido)."""
-    s = station_unit
-    nz = tuple((1.0 if i == 2 else 0.0) - s[2] * s[i] for i in range(3))
-    nn = math.sqrt(sum(v * v for v in nz))
-    if nn <= 1e-12:
+    comp = _station_range_components_km(station_unit, u, radius_m,
+                                        earth_radius_m)
+    if comp is None:
         return None
-    north = tuple(v / nn for v in nz)
-    east = (north[1] * s[2] - north[2] * s[1],
-            north[2] * s[0] - north[0] * s[2],
-            north[0] * s[1] - north[1] * s[0])
-    rng = tuple(u[i] * radius_m - s[i] * earth_radius_m for i in range(3))
-    rn = sum(rng[i] * north[i] for i in range(3))
-    re_ = sum(rng[i] * east[i] for i in range(3))
-    return math.hypot(rn, re_) / 1000.0
+    return math.hypot(comp[0], comp[1])
 
 
 def _station_zenith_angle_deg(station_unit, u, radius_m,
@@ -2918,6 +2939,11 @@ class _GlobeWidget(QWidget):
             if self.track_points and self._track_radii:
                 _vrange = _station_vertical_range_km(self._station_unit, self.track_points[0], self._track_radii[0])
                 _summary = _summary + (f"Altura vert. GS: {_vrange:+.0f} km",)
+            if self.track_points and self._track_radii:
+                _nrange = _station_north_range_km(self._station_unit, self.track_points[0], self._track_radii[0])
+                _erange = _station_east_range_km(self._station_unit, self.track_points[0], self._track_radii[0])
+                if _nrange is not None and _erange is not None:
+                    _summary = _summary + (f"Alcance N/E: {_nrange:+.0f}/{_erange:+.0f} km",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:

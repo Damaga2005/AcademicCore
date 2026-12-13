@@ -1930,6 +1930,54 @@ def test_globe_altura_vertical_gs(panel):
                             w._track_radii[0])
     assert v * v + h * h == pytest.approx(rng * rng, rel=1e-12)
 
+def test_globe_componentes_norte_este(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _station_azimuth_deg,
+        _station_east_range_km,
+        _station_horizontal_distance_km,
+        _station_north_range_km,
+    )
+
+    def u_latlon(lat_deg, lon_deg):
+        la, lo = math.radians(lat_deg), math.radians(lon_deg)
+        return (math.cos(la) * math.cos(lo), math.cos(la) * math.sin(lo),
+                math.sin(la))
+
+    s = (1.0, 0.0, 0.0)
+    assert _station_north_range_km(
+        s, u_latlon(30.0, 0.0),
+        6771000.0) == pytest.approx(6771000.0 * 0.5 / 1000.0, rel=1e-12)
+    assert _station_east_range_km(
+        s, u_latlon(30.0, 0.0), 6771000.0) == pytest.approx(0.0, abs=1e-12)
+    assert _station_east_range_km(
+        s, u_latlon(30.0, 10.0), 6771000.0) == pytest.approx(
+            6771000.0 * math.cos(math.radians(30.0))
+            * math.sin(math.radians(10.0)) / 1000.0, rel=1e-12)
+    assert _station_north_range_km(
+        s, u_latlon(-30.0, 0.0),
+        6771000.0) == pytest.approx(-6771000.0 * 0.5 / 1000.0, rel=1e-12)
+    assert _station_north_range_km(
+        (0.0, 0.0, 1.0), u_latlon(30.0, 0.0), 6771000.0) is None
+    assert _station_east_range_km(
+        (0.0, 0.0, 1.0), u_latlon(30.0, 0.0), 6771000.0) is None
+    assert _station_azimuth_deg(
+        s, u_latlon(30.0, 0.0), 6771000.0) == pytest.approx(0.0, abs=1e-12)
+    assert _station_horizontal_distance_km(
+        s, u_latlon(30.0, 0.0),
+        6771000.0) == pytest.approx(6771000.0 * 0.5 / 1000.0, rel=1e-12)
+    w = _GlobeWidget()
+    n_ = _station_north_range_km(w._station_unit, w.track_points[0],
+                                 w._track_radii[0])
+    e_ = _station_east_range_km(w._station_unit, w.track_points[0],
+                                w._track_radii[0])
+    h_ = _station_horizontal_distance_km(w._station_unit, w.track_points[0],
+                                         w._track_radii[0])
+    assert n_ is not None and e_ is not None
+    assert math.hypot(n_, e_) == pytest.approx(h_, rel=1e-12)
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
