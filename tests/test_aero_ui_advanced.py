@@ -2384,6 +2384,46 @@ def test_globe_tasa_margen_eclipse_y_entrada(panel):
     elif rate > 0:
         assert t_entry == pytest.approx(-m0 / rate, rel=1e-12)
 
+def test_globe_tiempo_salida_sombra(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _eclipse_margin_deg,
+        _eclipse_margin_rate_deg_s,
+        _time_to_eclipse_exit_s,
+    )
+
+    def u_eq(lon_deg):
+        lo = math.radians(lon_deg)
+        return (math.cos(lo), math.sin(lo), 0.0)
+
+    sun = (1.0, 0.0, 0.0)
+    rho = math.degrees(math.asin(6371.0 / 6771.0))
+    tr = [u_eq(180.0), u_eq(190.0)]
+    assert _time_to_eclipse_exit_s(
+        tr, [6771000.0] * 2, sun, 300.0) == pytest.approx(
+            300.0 * rho / 10.0, rel=1e-12)
+    assert _time_to_eclipse_exit_s(
+        [u_eq(90.0), u_eq(100.0)], [6771000.0] * 2, sun,
+        300.0) == pytest.approx(0.0, abs=1e-12)
+    assert _time_to_eclipse_exit_s(
+        [u_eq(170.0), u_eq(180.0)], [6771000.0] * 2, sun, 300.0) is None
+    assert _time_to_eclipse_exit_s(tr, [6771000.0] * 2, sun, None) is None
+    w = _GlobeWidget()
+    m0 = _eclipse_margin_deg(w.track_points[0], w._track_radii[0],
+                             w._sun_dir)
+    t_exit = _time_to_eclipse_exit_s(w.track_points, w._track_radii,
+                                     w._sun_dir, w._track_step_s)
+    assert t_exit is not None
+    if m0 < 0:
+        assert t_exit == pytest.approx(0.0, abs=1e-12)
+    else:
+        rate = _eclipse_margin_rate_deg_s(w.track_points, w._track_radii,
+                                          w._sun_dir, w._track_step_s)
+        assert rate is not None and rate < 0
+        assert t_exit == pytest.approx(-m0 / rate, rel=1e-12)
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

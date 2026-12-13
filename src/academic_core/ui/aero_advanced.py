@@ -2653,6 +2653,28 @@ def _time_to_eclipse_entry_s(track_units, radii_m, sun_dir,
         return None
     return -m0 / rate
 
+
+
+def _time_to_eclipse_exit_s(track_units, radii_m, sun_dir,
+                            sample_step_s):
+    """Segundos estimados hasta salir de sombra por extrapolación
+    lineal del margen (aproximación declarada): 0,0 si ya está
+    fuera de sombra; None si no se aleja (tasa ≥0 en sombra) o sin
+    datos válidos."""
+    if (sample_step_s is None or sample_step_s <= 0
+            or len(track_units) < 2 or len(radii_m) < 2):
+        return None
+    m0 = _eclipse_margin_deg(track_units[0], radii_m[0], sun_dir)
+    rate = _eclipse_margin_rate_deg_s(track_units, radii_m, sun_dir,
+                                      sample_step_s)
+    if m0 is None or rate is None:
+        return None
+    if m0 < 0:
+        return 0.0
+    if rate >= 0:
+        return None
+    return -m0 / rate
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -3230,6 +3252,9 @@ class _GlobeWidget(QWidget):
             _tentry = _time_to_eclipse_entry_s(self.track_points, self._track_radii, self._sun_dir, getattr(self, "_track_step_s", None))
             if _tentry is not None and _tentry > 0:
                 _summary = _summary + (f"Sombra en: {_tentry:.0f} s",)
+            _texit = _time_to_eclipse_exit_s(self.track_points, self._track_radii, self._sun_dir, getattr(self, "_track_step_s", None))
+            if _texit is not None and _texit > 0:
+                _summary = _summary + (f"Sombra sale en: {_texit:.0f} s",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
