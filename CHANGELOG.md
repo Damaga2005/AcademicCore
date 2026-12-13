@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: B&B exacto hasta 820 tareas (204ª capa)
+
+- El óptimo exacto con deadlines sube de 800 a 820 tareas con las cotas/memoización vigentes (estructurado de 820 en 336611 nodos, dentro del presupuesto por defecto; duro aleatorio falla cerrado). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: razón Kepler/muestras en el globo (203ª capa)
 
 - Razón periodo Kepler/periodo por muestras como indicador de consistencia en el resumen del Workbench (helper puro verificado sobre cerrado exacto inconsistente y concordancia 0,99975 en el preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
