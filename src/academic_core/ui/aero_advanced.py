@@ -2600,6 +2600,22 @@ def _specific_potential_energy_km2s2(radius_m, mu_km3_s2=398600.4418):
         return None
     return -mu_km3_s2 / (radius_m / 1000.0)
 
+
+
+def _total_specific_energy_km2s2(track_units, radii_m, sample_step_s,
+                                 mu_km3_s2=398600.4418):
+    """Energía específica total (km²/s²) de la cabeza: cinética por
+    cuerda del primer intervalo + potencial −μ/r en la cabeza;
+    None si falta alguna de las dos."""
+    ke = _specific_kinetic_energy_km2s2(track_units, radii_m,
+                                        sample_step_s)
+    if ke is None or not radii_m:
+        return None
+    pe = _specific_potential_energy_km2s2(radii_m[0], mu_km3_s2)
+    if pe is None:
+        return None
+    return ke + pe
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -3168,6 +3184,9 @@ class _GlobeWidget(QWidget):
                 _pe = _specific_potential_energy_km2s2(self._track_radii[0])
                 if _pe is not None:
                     _summary = _summary + (f"Energías eC/eP: {_ke:.1f}/{_pe:.1f} km²/s²",)
+            _etot = _total_specific_energy_km2s2(self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
+            if _etot is not None:
+                _summary = _summary + (f"Energía total: {_etot:.1f} km²/s²",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
