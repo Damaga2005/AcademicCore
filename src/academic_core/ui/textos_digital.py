@@ -1459,6 +1459,7 @@ MODULOS_CON_PLANTILLAS = (
     "academic_core.domain.digital.seq.bloques",
     "academic_core.domain.digital.seq.circuito",
     "academic_core.domain.digital.seq.fsm",
+    "academic_core.domain.digital.seq.fundamental",
     "academic_core.domain.digital.seq.maestro_esclavo",
     "academic_core.domain.digital.seq.memorias",
     "academic_core.domain.digital.seq.metaestabilidad",

@@ -1189,7 +1189,7 @@ Orden pensado para que **Diseño Digital vaya primero** y encaje después de DL-
 
 | Fase | Contenido | Depende de | Esfuerzo |
 |---|---|---|---|
-| **DL-14** Secuencial avanzado | Asíncronos (A), análisis de circuitos secuenciales (B), ejercicios MSI (C), contadores (D) | DL-8, DL-9 | L |
+| **DL-14** Secuencial avanzado | Asíncronos (A), análisis de circuitos secuenciales (B), ejercicios MSI (C), contadores (D). **Corte 1 (A, solo dominio) hecho el 2026-12-13**, sin interfaz y sin CI: `seq/fundamental.py`; 37 ejemplos oficiales, 33 coinciden y 4 discrepan por la fuente; riesgos esenciales sin caso oficial (`DIGITAL_DL14_MATRIX.md`). B, C y D pendientes | DL-8, DL-9 | L |
 | **DL-15** Eléctrico y temporización | CMOS (E), temporización (F), familias lógicas y colector abierto | DL-5; consume `mna/mosfet.py` por interfaz pública (sin depender de una fase CI concreta: si falta, VTC con el modelo analítico propio) | L |
 | **DL-16** ASM y camino de datos | Cartas ASM (G), microprogramación, máquinas concurrentes (22.4) | DL-8 | L |
 | **DL-17** Memorias y lógica programable | Memorias y decodificación (I), lógica programable (J) | DL-9 | M |

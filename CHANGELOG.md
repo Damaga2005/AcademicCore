@@ -1,5 +1,37 @@
 # Changelog
 
+## 2026-12-13 - Diseño Digital, DL-14 corte 1: asíncronos en modo fundamental (dominio)
+
+- **Motor nuevo** `domain/digital/seq/fundamental.py` (§22.3-A), solo de dominio y sin interfaz:
+  - tablas de flujo y de transición: desde ecuaciones, desde latches SR de NOR o NAND (avisa de S·R = 1) o dadas;
+  - estados estables e inestables;
+  - **carreras** con todas las órdenes de cambio, también simultáneas: estable, directa, ciclo, no crítica, crítica u oscila, con un camino testigo a cada final;
+  - estados imposibles;
+  - equivalencias al estilo de Brown y Vranesic;
+  - **reducción** por compatibles con indiferencias y cubierta cerrada mínima exacta (da todas las mínimas);
+  - **asignación sin carreras**: mínimo de bits y luego mínimo de ciclos, con rutas por códigos libres o por casillas «-»; `verificar_asignacion` la comprueba;
+  - prueba de Unger para los riesgos esenciales;
+  - ecuaciones de excitación y de salida, también sin riesgos estáticos de 1;
+  - excitación con latches SR.
+- Falla cerrado (`INVALID_ASYNC`) con nombres, filas, casillas, columnas, latches, bits o asignaciones no válidos. Mensajes `fund.e.*` con su traducción al inglés; el módulo está en `TX.MODULOS_CON_PLANTILLAS`.
+- **Validación oficial** (regla 11):
+  - Conjunto de desarrollo (`test_dl14_validacion_oficial.py`; Waterloo E&CE 223, NCU DSD06, KTH IE1204 F12): 24 casos, 22 coinciden y 2 discrepan. Las 2 vienen de una casilla incoherente entre las págs. 45 y 46 de la fuente.
+  - **Reservado 1** (`..._reservado1.py`; KTH F13, el latch SR con SET dominante; UCSD CSE142, el reconocedor 00-01-11), pasado **una sola vez sin tocar el motor**: 13 casos, 11 coinciden y 2 discrepan. Una es una elección entre tres cubiertas mínimas válidas: la fuente dice «Många valmöjligheter» y la oficial está entre las del motor. La otra es una casilla de la tabla Y1Y0 de UCSD que contradice su propia tabla de estados. Después no se ajustó nada.
+- **Pruebas unitarias** con oráculos propios (`test_dl14_fundamental.py`, 236):
+  - búsqueda en anchura y componentes terminales frente a `destinos`, caminos aleatorios y caminos testigo reproducidos;
+  - reducción frente a una fuerza bruta desde la definición y frente a `seq.fsm.minimizar`, y la tabla reducida cubre la original;
+  - asignaciones recorridas al azar y mínimo de ciclos frente a todas las permutaciones;
+  - ecuaciones que cubren sus unos y ningún cero, y sin riesgos según `boolean.hazards`;
+  - casos de Unger hechos a mano;
+  - 13 entradas que fallan cerrado.
+- **Mutaciones** a mano: de 17 aplicables, 10 detectadas al principio; 3 más con pruebas añadidas; 3 equivalentes y 1 guarda que no se ha podido provocar.
+- No demostrado:
+  - el modelo es de retardo concentrado, sin retardos de puertas;
+  - la asignación solo usa pasos de un bit, hasta 4 bits;
+  - los riesgos esenciales no tienen caso oficial;
+  - las semillas aleatorias son fijas.
+  Matriz: `docs/labs/DIGITAL_DL14_MATRIX.md`. CI: añadida a `digital.yml`; **no ejecutada** (facturación de GitHub).
+
 ## 2026-12-12 - Diseño Digital, DL-11: asíncronas, constantes, MUX sin «MUX», decodificadores, orden de pines leído y carreras de lazos; reservado 9
 
 - **Entradas asíncronas** PRE'/CLR' (y PR, SET, SD / CLR, CL, RST, RESET, RD; «'», «/» o «~» = activa a 0): cables verticales al borde de arriba o de abajo de la caja, con o sin burbuja, o la caja del editor con 4–5 pines a la izquierda. Lista `DFF(D, CLK, PRE', CLR')`; activa a 1 → NOT; una sola dibujada → la otra a 1 (aviso); `EstadoLeido.pre/clr`; al editor con `set_flipflop(asincronas=True)`. Falla cerrado con cables sin nombre que no cuadran (`dd.esquema.asincronas_dos`) y en el latch D (`asincrona_latch`).
