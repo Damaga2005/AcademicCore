@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: estación desde la cabeza (217ª capa)
+
+- Acimut y elevación de la estación vistos desde la cabeza en el resumen del Workbench (helpers puros verificados sobre cerrados exactos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 940 tareas (216ª capa)
 
 - El óptimo exacto con deadlines sube de 920 a 940 tareas con las cotas/memoización vigentes (estructurado de 940 en 442271 nodos, dentro del presupuesto por defecto; duro aleatorio falla cerrado). Puertas sin cambios (14 + 51).
