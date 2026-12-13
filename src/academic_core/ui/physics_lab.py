@@ -950,6 +950,148 @@ class LienzoCicloPV(QWidget):
         pintor.end()
 
 
+class LienzoEsquemasEM(QWidget):
+    """Esquemas de componentes E/M (§9.15.3): condensador, conductor, espira, solenoide y fuente.
+
+    Dibujo vectorial de esquemas de campo, no simbolos de circuito (esos
+    viven en LienzoCircuitoSimple y su calculo en CircuitsLab): el
+    condensador plano muestra cargas, un dielectrico suministrado y las
+    flechas de E; el conductor recto y la espira muestran las lineas de B;
+    el solenoide, el campo interior; la fuente, el simbolo de fem simple.
+    Las magnitudes etiquetadas en el dibujo se calculan de los parametros
+    suministrados (ver magnitudes()); las longitudes del dibujo son
+    declaracion visual, no estan a escala.
+    """
+
+    TIPOS = ("condensador", "conductor", "espira", "solenoide", "fuente")
+    _EPS0 = 8.8541878128e-12
+    _MU0 = 4.0 * math.pi * 1e-7
+    _CLAVES = ("tension_V", "separacion_m", "epsilon_r", "corriente_A",
+               "distancia_m", "radio_m", "vueltas_por_metro")
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.tipo = "condensador"
+        self.parametros = {
+            "tension_V": 12.0,
+            "separacion_m": 0.001,
+            "epsilon_r": 4.0,
+            "corriente_A": 2.0,
+            "distancia_m": 0.01,
+            "radio_m": 0.05,
+            "vueltas_por_metro": 1000.0,
+        }
+        self.setMinimumSize(360, 240)
+        self.setAccessibleName("Esquemas de condensador, conductor, espira, bobina y fuente")
+
+    def fijar(self, tipo: str, **params: float) -> None:
+        if tipo not in self.TIPOS:
+            raise ValueError(f"esquema no soportado: {tipo!r} (validos: {', '.join(self.TIPOS)})")
+        for clave, valor in params.items():
+            if clave not in self._CLAVES:
+                raise ValueError(f"parametro no soportado: {clave!r} (validos: {', '.join(self._CLAVES)})")
+            valor = float(valor)
+            if not math.isfinite(valor) or valor <= 0:
+                raise ValueError(f"{clave} debe ser finito y > 0, llego {valor!r}")
+            if clave == "epsilon_r" and valor < 1.0:
+                raise ValueError(f"epsilon_r debe ser >= 1, llego {valor!r}")
+            self.parametros[clave] = valor
+        self.tipo = tipo
+        self.update()
+
+    def magnitudes(self) -> dict[str, float]:
+        p = self.parametros
+        if self.tipo == "condensador":
+            campo_e = p["tension_V"] / p["separacion_m"]
+            return {"campo_E_V_m": campo_e,
+                    "desplazamiento_D_C_m2": self._EPS0 * p["epsilon_r"] * campo_e}
+        if self.tipo == "conductor":
+            return {"campo_B_T": self._MU0 * p["corriente_A"] / (2.0 * math.pi * p["distancia_m"])}
+        if self.tipo == "espira":
+            return {"campo_B_centro_T": self._MU0 * p["corriente_A"] / (2.0 * p["radio_m"])}
+        if self.tipo == "solenoide":
+            return {"campo_B_interior_T": self._MU0 * p["vueltas_por_metro"] * p["corriente_A"]}
+        return {"fem_V": p["tension_V"]}
+
+    @staticmethod
+    def _flecha(pintor, x1: float, y1: float, x2: float, y2: float) -> None:
+        pintor.drawLine(int(x1), int(y1), int(x2), int(y2))
+        if math.hypot(x2 - x1, y2 - y1) < 1.0:
+            return
+        ang = math.atan2(y2 - y1, x2 - x1)
+        for desv in (2.6, -2.6):
+            pintor.drawLine(int(x2), int(y2),
+                            int(x2 + 9.0 * math.cos(ang + desv)), int(y2 + 9.0 * math.sin(ang + desv)))
+
+    def paintEvent(self, _event) -> None:  # noqa: N802 - Qt override
+        pintor = QPainter(self)
+        ancho, alto = self.width(), self.height()
+        pintor.setPen(QPen(Qt.GlobalColor.black))
+        titulos = {"condensador": "Condensador plano con dielectrico",
+                   "conductor": "Conductor recto con corriente",
+                   "espira": "Espira circular con corriente",
+                   "solenoide": "Solenoide (bobina larga)",
+                   "fuente": "Fuente de fem"}
+        pintor.drawText(8, 18, titulos[self.tipo] + " (longitudes declarativas, no a escala)")
+        pintor.drawText(8, 36, "; ".join(f"{k} = {v:.6g}" for k, v in self.magnitudes().items()))
+        cx, cy = ancho / 2.0, alto / 2.0 + 14.0
+        p = self.parametros
+        if self.tipo == "condensador":
+            for x, signo in ((cx - 70.0, "+"), (cx + 70.0, "-")):
+                pintor.drawRect(int(x) - 5, int(cy - 70), 10, 140)
+                pintor.drawText(int(x) - 4, int(cy - 80), signo)
+            pintor.setPen(QPen(Qt.GlobalColor.gray))
+            hx = int(cx - 56)
+            while hx < int(cx + 58):
+                pintor.drawLine(hx, int(cy - 56), hx, int(cy + 56))
+                hx += 18
+            pintor.setPen(QPen(Qt.GlobalColor.black))
+            for yy in (cy - 45.0, cy, cy + 45.0):
+                self._flecha(pintor, cx - 56, yy, cx + 56, yy)
+            pintor.drawText(int(cx - 120), int(cy + 92),
+                            f"dielectrico eps_r={p['epsilon_r']:g}; d={p['separacion_m'] * 1000:g} mm; E de + a -")
+        elif self.tipo == "conductor":
+            pintor.drawLine(int(cx), 48, int(cx), int(alto - 24))
+            self._flecha(pintor, cx, alto - 64.0, cx, 64.0)
+            pintor.drawText(int(cx) + 8, int(alto - 70), f"I = {p['corriente_A']:g} A")
+            for r in (34.0, 58.0, 82.0):
+                pintor.drawEllipse(int(cx - r), int(cy - r), int(2 * r), int(2 * r))
+                self._flecha(pintor, cx + r, cy + 9, cx + r, cy - 9)
+            pintor.drawEllipse(int(cx + 82) - 3, int(cy) - 3, 6, 6)
+            pintor.drawText(int(cx + 94), int(cy) - 6, f"r = {p['distancia_m'] * 1000:g} mm")
+        elif self.tipo == "espira":
+            r_px = min(ancho, alto) * 0.26
+            pintor.drawEllipse(int(cx - r_px), int(cy - r_px), int(2 * r_px), int(2 * r_px))
+            self._flecha(pintor, cx - 16, cy - r_px, cx + 16, cy - r_px)
+            pintor.drawText(int(cx + 22), int(cy - r_px) - 6, f"I = {p['corriente_A']:g} A")
+            self._flecha(pintor, cx, cy - 26, cx, cy + 30)
+            pintor.drawText(int(cx) - 3, int(cy) + 4, "x")
+            pintor.drawText(int(cx + 8), int(cy + 52), "B en el centro (hacia dentro)")
+            pintor.drawText(int(cx - r_px), int(cy + r_px) + 22, f"R = {p['radio_m'] * 1000:g} mm")
+        elif self.tipo == "solenoide":
+            x0, x1, y0, y1 = cx - 150.0, cx + 150.0, cy - 55.0, cy + 55.0
+            pintor.drawLine(int(x0 - 24), int(y0), int(x1 + 24), int(y0))
+            self._flecha(pintor, x0 - 20, y0, x0 + 30, y0)
+            pintor.drawText(int(x0 - 20), int(y0) - 8,
+                            f"I = {p['corriente_A']:g} A; n = {p['vueltas_por_metro']:g} 1/m")
+            for i in range(7):
+                x = x0 + i * (x1 - x0) / 6.0
+                pintor.drawEllipse(int(x) - 14, int(y0), 28, int(y1 - y0))
+            for yy in (cy - 24.0, cy, cy + 24.0):
+                self._flecha(pintor, x0 + 12, yy, x1 - 12, yy)
+            pintor.drawText(int(cx - 60), int(y1) + 24, "B interior uniforme (ideal)")
+        else:
+            pintor.drawLine(int(cx - 150), int(cy), int(cx + 150), int(cy))
+            for bx, mitad, signo in ((cx - 60, 38.0, "+"), (cx - 44, 20.0, "-"),
+                                     (cx + 10, 38.0, "+"), (cx + 26, 20.0, "-")):
+                pintor.drawLine(int(bx), int(cy - mitad), int(bx), int(cy + mitad))
+                pintor.drawText(int(bx) - 3, int(cy - mitad - 8), signo)
+            pintor.drawEllipse(int(cx - 150) - 3, int(cy) - 3, 6, 6)
+            pintor.drawEllipse(int(cx + 150) - 3, int(cy) - 3, 6, 6)
+            pintor.drawText(int(cx - 70), int(cy - 66), f"FEM = {p['tension_V']:g} V (fuente ideal, sin carga)")
+        pintor.end()
+
+
 class VistaCampo3DConClic(PlotView3D):
     """PlotView3D con selección por clic (PHY-VIS-003, §9.72).
 
@@ -1460,6 +1602,60 @@ class PhysicsLabPanel(QWidget):
             self.tabla_estados.setItem(_fila, 2, QTableWidgetItem(f"{_vol:g}"))
         self.chk_cerrar_ciclo.setChecked(True)
         self._actualizar_ciclo()
+        widget_esq = QWidget()
+        lay_esq = QVBoxLayout(widget_esq)
+        fila_esq = QHBoxLayout()
+        fila_esq.addWidget(QLabel("Esquema:"))
+        self.combo_esquema_em = QComboBox()
+        self.combo_esquema_em.addItems(list(LienzoEsquemasEM.TIPOS))
+        fila_esq.addWidget(self.combo_esquema_em)
+        fila_esq.addWidget(QLabel("V (V):"))
+        self.spin_tension_esq = QDoubleSpinBox()
+        self.spin_tension_esq.setRange(0.01, 1000.0)
+        self.spin_tension_esq.setDecimals(2)
+        self.spin_tension_esq.setValue(12.0)
+        fila_esq.addWidget(self.spin_tension_esq)
+        fila_esq.addWidget(QLabel("d (mm):"))
+        self.spin_sep_mm_esq = QDoubleSpinBox()
+        self.spin_sep_mm_esq.setRange(0.01, 1000.0)
+        self.spin_sep_mm_esq.setDecimals(2)
+        self.spin_sep_mm_esq.setValue(1.0)
+        fila_esq.addWidget(self.spin_sep_mm_esq)
+        fila_esq.addWidget(QLabel("eps_r:"))
+        self.spin_epsilon_esq = QDoubleSpinBox()
+        self.spin_epsilon_esq.setRange(1.0, 80.0)
+        self.spin_epsilon_esq.setDecimals(2)
+        self.spin_epsilon_esq.setValue(4.0)
+        fila_esq.addWidget(self.spin_epsilon_esq)
+        fila_esq.addWidget(QLabel("I (A):"))
+        self.spin_corriente_esq = QDoubleSpinBox()
+        self.spin_corriente_esq.setRange(0.001, 1000.0)
+        self.spin_corriente_esq.setDecimals(3)
+        self.spin_corriente_esq.setValue(2.0)
+        fila_esq.addWidget(self.spin_corriente_esq)
+        fila_esq.addWidget(QLabel("r/R (mm):"))
+        self.spin_radio_mm_esq = QDoubleSpinBox()
+        self.spin_radio_mm_esq.setRange(0.1, 10000.0)
+        self.spin_radio_mm_esq.setDecimals(2)
+        self.spin_radio_mm_esq.setValue(50.0)
+        fila_esq.addWidget(self.spin_radio_mm_esq)
+        fila_esq.addWidget(QLabel("n (1/m):"))
+        self.spin_vueltas_esq = QDoubleSpinBox()
+        self.spin_vueltas_esq.setRange(1.0, 1000000.0)
+        self.spin_vueltas_esq.setDecimals(0)
+        self.spin_vueltas_esq.setValue(1000.0)
+        fila_esq.addWidget(self.spin_vueltas_esq)
+        self.lienzo_esquemas_em = LienzoEsquemasEM()
+        self.lbl_esquema_em = QLabel("—")
+        self.combo_esquema_em.currentTextChanged.connect(self._actualizar_esquema_em)
+        for _spin in (self.spin_tension_esq, self.spin_sep_mm_esq, self.spin_epsilon_esq,
+                      self.spin_corriente_esq, self.spin_radio_mm_esq, self.spin_vueltas_esq):
+            _spin.valueChanged.connect(self._actualizar_esquema_em)
+        lay_esq.addLayout(fila_esq)
+        lay_esq.addWidget(self.lienzo_esquemas_em, 1)
+        lay_esq.addWidget(self.lbl_esquema_em)
+        self.pestañas_resultados.addTab(widget_esq, "Esquemas E/M")
+        self._actualizar_esquema_em()
         self.lienzo_experimento.anadir_elemento("fuente", "Láser")
         self.lienzo_experimento.anadir_elemento("muestra", "Muestra")
         self.lienzo_experimento.anadir_elemento("detector", "Detector")
@@ -2082,6 +2278,24 @@ class PhysicsLabPanel(QWidget):
         self.lista_experimento.takeItem(fila)
         self.lienzo_experimento.eliminar_elemento(fila)
     # -- Diagrama de ciclo p-V (§9.15.3) --
+    def _actualizar_esquema_em(self, *_args) -> None:
+        try:
+            self.lienzo_esquemas_em.fijar(
+                self.combo_esquema_em.currentText(),
+                tension_V=self.spin_tension_esq.value(),
+                separacion_m=self.spin_sep_mm_esq.value() / 1000.0,
+                epsilon_r=self.spin_epsilon_esq.value(),
+                corriente_A=self.spin_corriente_esq.value(),
+                distancia_m=self.spin_radio_mm_esq.value() / 1000.0,
+                radio_m=self.spin_radio_mm_esq.value() / 1000.0,
+                vueltas_por_metro=self.spin_vueltas_esq.value(),
+            )
+        except ValueError as exc:
+            self.lbl_esquema_em.setText(str(exc))
+            return
+        mags = self.lienzo_esquemas_em.magnitudes()
+        self.lbl_esquema_em.setText("; ".join(f"{k} = {v:.6g}" for k, v in mags.items()))
+
     def _actualizar_ciclo(self, *_args) -> None:
         estados: list[tuple[str, float, float]] = []
         for fila in range(self.tabla_estados.rowCount()):
