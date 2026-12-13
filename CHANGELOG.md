@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: dirección a la estación en el globo (209ª capa)
+
+- Dirección unitaria cabeza→estación por componentes en el resumen del Workbench (helper puro verificado sobre cerrados exactos y oposición al vector alcance en el preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 860 tareas (208ª capa)
 
 - El óptimo exacto con deadlines sube de 840 a 860 tareas con las cotas/memoización vigentes (estructurado de 860 en 370231 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).

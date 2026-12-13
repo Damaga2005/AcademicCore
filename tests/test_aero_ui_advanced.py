@@ -2535,6 +2535,39 @@ def test_globe_vectores_posicion_y_alcance(panel):
     assert math.sqrt(sum(x * x for x in pv)) == pytest.approx(
         w._track_radii[0] / 1000.0, rel=1e-12)
 
+def test_globe_direccion_a_estacion(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _range_vector_km,
+        _station_direction_from_head,
+    )
+
+    s = (1.0, 0.0, 0.0)
+    assert _station_direction_from_head(
+        s, s, 6771000.0) == pytest.approx((-1.0, 0.0, 0.0), abs=1e-12)
+    u30 = (math.cos(math.radians(30.0)), 0.0, math.sin(math.radians(30.0)))
+    rng = math.sqrt(6771000.0 ** 2 + 6371000.0 ** 2
+                    - 2 * 6771000.0 * 6371000.0
+                    * math.cos(math.radians(30.0)))
+    esp = ((6371000.0 - 6771000.0 * math.cos(math.radians(30.0))) / rng,
+           0.0,
+           (-6771000.0 * math.sin(math.radians(30.0))) / rng)
+    got = _station_direction_from_head(s, u30, 6771000.0)
+    assert got == pytest.approx(esp, rel=1e-12)
+    assert _station_direction_from_head(s, s, 6371000.0) is None
+    w = _GlobeWidget()
+    d = _station_direction_from_head(w._station_unit, w.track_points[0],
+                                     w._track_radii[0])
+    assert d is not None
+    assert math.sqrt(sum(x * x for x in d)) == pytest.approx(1.0, rel=1e-12)
+    rv = _range_vector_km(w._station_unit, w.track_points[0],
+                          w._track_radii[0])
+    rn = math.sqrt(sum(x * x for x in rv))
+    dot = sum(d[i] * rv[i] / rn for i in range(3))
+    assert dot == pytest.approx(-1.0, abs=1e-12)
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
