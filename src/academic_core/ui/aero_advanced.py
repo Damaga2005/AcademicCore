@@ -2479,6 +2479,27 @@ def _subpoint_ground_speed_km_s(track_units, sample_step_s,
                           for i in range(3)))
     return chord * earth_radius_m / sample_step_s / 1000.0
 
+
+
+def _subpoint_angular_speed_deg_s(track_units, sample_step_s):
+    """Velocidad angular del subpunto (°/s) entre las dos primeras
+    muestras: ángulo central/Δt; None sin dos muestras o sin
+    paso válido."""
+    if sample_step_s is None or sample_step_s <= 0 or len(track_units) < 2:
+        return None
+    return _central_angle_deg(track_units[0],
+                              track_units[1]) / sample_step_s
+
+
+def _subpoint_arc_length_km(track_units, earth_radius_m=6371000.0):
+    """Longitud de arco (km) del subpunto entre las dos primeras
+    muestras: R·ángulo central en radianes; None sin dos muestras."""
+    if len(track_units) < 2:
+        return None
+    return math.radians(_central_angle_deg(track_units[0],
+                                           track_units[1])) \
+        * earth_radius_m / 1000.0
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -3018,6 +3039,12 @@ class _GlobeWidget(QWidget):
             _gspeed = _subpoint_ground_speed_km_s(self.track_points, getattr(self, "_track_step_s", None))
             if _gspeed is not None:
                 _summary = _summary + (f"Vel. superficie: {_gspeed:.2f} km/s",)
+            _angsp = _subpoint_angular_speed_deg_s(self.track_points, getattr(self, "_track_step_s", None))
+            if _angsp is not None:
+                _summary = _summary + (f"Vel. angular subp.: {_angsp:.4f} °/s",)
+            _arc1 = _subpoint_arc_length_km(self.track_points)
+            if _arc1 is not None:
+                _summary = _summary + (f"Arco 1er intervalo: {_arc1:.0f} km",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
