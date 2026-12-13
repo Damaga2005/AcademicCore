@@ -1552,6 +1552,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
 
     "sistema_n_niveles_cuantico": {"hamiltoniano_J": [[-2e-19, 5e-20, 2e-20, 0.0], [5e-20, 0.0, -3e-20, 1e-20], [2e-20, -3e-20, 1e-19, 4e-20], [0.0, 1e-20, 4e-20, 5e-20]], "amplitudes_iniciales": [0.5, 0.5, 0.5, 0.5], "tiempo_s": 1e-14},
 
+    "niveles_moleculares_tercer_orden": {"frecuencia_vibracion_Hz": 6e13, "constante_anarmonicidad_xe": 0.005, "constante_y_e": -0.0002, "constante_z_e": 1e-05, "constante_rotacional_Hz": 3e9, "constante_acoplamiento_Hz": 3e7, "constante_distorsion_centrifuga_Hz": 3e4, "constante_H_e_Hz": 0.5, "constante_L_e_Hz": 0.05, "rama": "R", "v_inicial": 0, "J_inicial": 0},
+
 }
 
 

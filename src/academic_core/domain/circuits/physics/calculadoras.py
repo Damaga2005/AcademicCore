@@ -461,6 +461,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "acoplamiento_momento_angular": huecos_fisica.acoplamiento_momento_angular,
     "niveles_moleculares_distorsion_centrifuga": huecos_fisica.niveles_moleculares_distorsion_centrifuga,
     "niveles_moleculares_orden_superior": huecos_fisica.niveles_moleculares_orden_superior,
+    "niveles_moleculares_tercer_orden": huecos_fisica.niveles_moleculares_tercer_orden,
 }
 
 

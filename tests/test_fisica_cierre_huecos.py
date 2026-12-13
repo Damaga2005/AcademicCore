@@ -1350,3 +1350,29 @@ def test_sistema_n_niveles_cuantico():
         _calc("sistema_n_niveles_cuantico",
               {"hamiltoniano_J": H4, "amplitudes_iniciales": [0.5, 0.5, 0.5],
                "tiempo_s": 1e-15})
+
+def test_niveles_tercer_orden_rama_r():
+    r = _calc("niveles_moleculares_tercer_orden")
+    assert r.ok
+    # R(0) a mano: dE/h = nu*(1 - 2xe + 3.25*ye + 5*ze) + 2B - 3alpha - 4D - 8H - 16L
+    delta_esp = _cte("h") * (6e13 * (1.0 - 2 * 0.005 + 3.25 * (-0.0002) + 5 * 1e-5)
+                             + 2 * 3e9 - 3 * 3e7 - 4 * 3e4 - 8 * 0.5 - 16 * 0.05)
+    assert r.valores["delta_E_J"] == pytest.approx(delta_esp, rel=1e-12)
+    assert r.valores["termino_z_e_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-5 * (1.5 ** 4 - 0.5 ** 4), rel=1e-12)
+    assert r.valores["termino_L_e_J"] == pytest.approx(-_cte("h") * 0.05 * 16.0, rel=1e-12)
+    assert r.valores["termino_y_e_J"] == pytest.approx(
+        _cte("h") * 6e13 * (-0.0002) * (1.5 ** 3 - 0.5 ** 3), rel=1e-12)
+    # Con ze = Le = 0 se reduce a la op. de segundo orden (misma entrada)
+    base = {"frecuencia_vibracion_Hz": 6e13, "constante_anarmonicidad_xe": 0.005,
+            "constante_y_e": -0.0002, "constante_rotacional_Hz": 3e9,
+            "constante_acoplamiento_Hz": 3e7,
+            "constante_distorsion_centrifuga_Hz": 3e4, "constante_H_e_Hz": 0.5,
+            "rama": "R", "v_inicial": 0, "J_inicial": 0}
+    r_red = _calc("niveles_moleculares_tercer_orden",
+                  {**base, "constante_z_e": 0.0, "constante_L_e_Hz": 0.0})
+    r_seg = _calc("niveles_moleculares_orden_superior", base)
+    assert r_red.valores["delta_E_J"] == pytest.approx(r_seg.valores["delta_E_J"], rel=1e-12)
+    with pytest.raises(Exception):
+        _calc("niveles_moleculares_tercer_orden", {**base, "constante_z_e": float("inf"),
+                                                    "constante_L_e_Hz": 0.05})
