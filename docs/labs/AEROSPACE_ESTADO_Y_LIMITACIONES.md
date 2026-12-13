@@ -438,6 +438,9 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 189 (2026-12-12): Oleada 0/Workbench — vector momento angular (AE-UI-001)
+
+- Helper puro `_angular_momentum_vector_km2s` ((p0×p1)/Δt de la primera cuerda en km); el resumen del globo añade el vector momento angular por componentes junto al módulo escalar existente. Oráculos verificados: hz cerrado exacto en la ecuatorial (26537,17 km²/s), componentes inclinadas cerradas exactas (0, −20797,01, +16483,50), None sin paso válido o sin dos muestras, e identidad |h vector|=|h| escalar a 7e-12 en el preset ISS. AE-UI-001 sigue PARCIAL: texturas/3D completo no. Puertas sin cambios: NO CERTIFICADO (14 + 51).
 ### Ampliación 188 (2026-12-12): Oleada 3 — B&B exacto hasta 660 tareas (AE-GND-001)
 
 - El límite de tareas del óptimo exacto con deadlines sube de 640 a 660 conservando cotas de capacidad, memoización por dominancia de estados, poda de empates y la guarda de presupuesto de nodos (UNSUPPORTED fail-closed si se excede, nunca un subóptimo presentado como óptimo). Oráculo verificado: instancia estructurada de 660 tareas (BIG+S1+S2+657 rellenos imposibles) resuelta en 218131 nodos con el óptimo conocido (S1=10, S2=20, 20 bits); las instancias aleatorias duras siguen declaradas UNSUPPORTED por presupuesto cuando no se pueden explotar. AE-GND-001 sigue IMPLEMENTADO (básico). Puertas sin cambios: NO CERTIFICADO (14 + 51).
