@@ -122,6 +122,19 @@
       "in_repo": true,
       "matrix": [
         {
+          "bytes": 157586,
+          "kind": "spec",
+          "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
+          "source_id": "estado-limitaciones"
+        }
+      ],
+      "sha256": "1c7b71eef4c326f0013e278755386dfec5256477bb3f13b9c30193eb44284f31"
+    },
+    {
+      "doc_occurrences": [],
+      "in_repo": true,
+      "matrix": [
+        {
           "bytes": 5355,
           "kind": "code",
           "path": "src/academic_core/domain/circuits/orbital/calendar_dates.py",
@@ -222,19 +235,6 @@
       "sha256": "3b38d85d1df2bbfb7de8c85696340edb605cbcf42b37eb3aaf354ed2a7d6abac"
     },
     {
-      "doc_occurrences": [],
-      "in_repo": true,
-      "matrix": [
-        {
-          "bytes": 165500,
-          "kind": "spec",
-          "path": "docs/labs/AEROSPACE_LAB.md",
-          "source_id": "spec-maestra"
-        }
-      ],
-      "sha256": "3b5d6dad8eab3be8b796ca927473d502927307c8c96327bf54a5c48f37ffaad3"
-    },
-    {
       "doc_occurrences": [
         {
           "file": "docs/labs/AEROSPACE_VALIDACION_OFICIAL_ITU.md",
@@ -246,6 +246,19 @@
       "in_repo": false,
       "matrix": [],
       "sha256": "3c56f0e09e4beaf45a3a6db8035682ee122315c6f7344693a4e82aedd82af39f"
+    },
+    {
+      "doc_occurrences": [],
+      "in_repo": true,
+      "matrix": [
+        {
+          "bytes": 18926,
+          "kind": "spec",
+          "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
+          "source_id": "reconciliacion"
+        }
+      ],
+      "sha256": "3f7f24064c39b43222fd25a903c06e3f3176145bacacd053bbb824e3bfa741e5"
     },
     {
       "doc_occurrences": [
@@ -404,6 +417,19 @@
       "sha256": "57f8ee7eceb147195f67c780e3b1e0b30e07cf7a081e4133afb1536866f1c6fe"
     },
     {
+      "doc_occurrences": [],
+      "in_repo": true,
+      "matrix": [
+        {
+          "bytes": 114864,
+          "kind": "spec",
+          "path": "docs/labs/COVERAGE_CATALOG.md",
+          "source_id": "catalogo-cobertura"
+        }
+      ],
+      "sha256": "5bb4f9c3ee9444c7a25d9c53a53c99b8059f872c122df795ddb7d019f6b44f79"
+    },
+    {
       "doc_occurrences": [
         {
           "file": "docs/labs/AEROSPACE_VALIDACION_OFICIAL_ITU.md",
@@ -428,19 +454,6 @@
       "in_repo": false,
       "matrix": [],
       "sha256": "5d8625a30ba6b9f6b135ec90dcf7de1da2d85df3d038448144f11d042bc98ddb"
-    },
-    {
-      "doc_occurrences": [],
-      "in_repo": true,
-      "matrix": [
-        {
-          "bytes": 18885,
-          "kind": "spec",
-          "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-          "source_id": "reconciliacion"
-        }
-      ],
-      "sha256": "6200ea5008266abdb8c3dc590c7f6fe0417e713fee7064b77ecbd4da4d72c3b2"
     },
     {
       "doc_occurrences": [
@@ -576,19 +589,6 @@
       "in_repo": true,
       "matrix": [
         {
-          "bytes": 156903,
-          "kind": "spec",
-          "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-          "source_id": "estado-limitaciones"
-        }
-      ],
-      "sha256": "7c3193989e33c2ac198623ca40206df7d417c1069e5c704155b0cfa552de9e1d"
-    },
-    {
-      "doc_occurrences": [],
-      "in_repo": true,
-      "matrix": [
-        {
           "bytes": 303352,
           "kind": "code",
           "path": "src/academic_core/domain/circuits/orbital/advanced_orbit.py",
@@ -674,6 +674,19 @@
       "in_repo": false,
       "matrix": [],
       "sha256": "98d62aa3da6af260974102f8d4b5090fa451e35f0350210f77bac20e872c7d85"
+    },
+    {
+      "doc_occurrences": [],
+      "in_repo": true,
+      "matrix": [
+        {
+          "bytes": 165504,
+          "kind": "spec",
+          "path": "docs/labs/AEROSPACE_LAB.md",
+          "source_id": "spec-maestra"
+        }
+      ],
+      "sha256": "9a1148a29f46e57c30f65bb3217bf5d19e0d56317ff43abda98de4b6ff379421"
     },
     {
       "doc_occurrences": [
@@ -1076,19 +1089,6 @@
       "in_repo": false,
       "matrix": [],
       "sha256": "e4df9613d4fa9e8843f5cf16b661f0e5505478ac6c5ad2cf9acc5b613df91f0a"
-    },
-    {
-      "doc_occurrences": [],
-      "in_repo": true,
-      "matrix": [
-        {
-          "bytes": 114864,
-          "kind": "spec",
-          "path": "docs/labs/COVERAGE_CATALOG.md",
-          "source_id": "catalogo-cobertura"
-        }
-      ],
-      "sha256": "e509e45019458a0beed06df26cb286cefeead2428c293f33165175617f57c3cb"
     },
     {
       "doc_occurrences": [
