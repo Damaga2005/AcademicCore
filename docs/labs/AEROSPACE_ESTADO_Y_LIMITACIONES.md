@@ -438,6 +438,9 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 214 (2026-12-12): Oleada 3 — B&B exacto hasta 920 tareas (AE-GND-001)
+
+- El límite de tareas del óptimo exacto con deadlines sube de 900 a 920 conservando cotas de capacidad, memoización por dominancia de estados, poda de empates y la guarda de presupuesto de nodos (UNSUPPORTED fail-closed si se excede, nunca un subóptimo presentado como óptimo). Oráculo verificado: instancia estructurada de 920 tareas (BIG+S1+S2+917 rellenos imposibles) resuelta en 423661 nodos (dentro del presupuesto por defecto de 450000) con el óptimo conocido (S1=10, S2=20, 20 bits); las instancias aleatorias duras siguen declaradas UNSUPPORTED por presupuesto cuando no se pueden explotar. AE-GND-001 sigue IMPLEMENTADO (básico). Puertas sin cambios: NO CERTIFICADO (14 + 51).
 ### Ampliación 213 (2026-12-12): Oleada 0/Workbench — tasa del vector alcance (AE-UI-001)
 
 - Helper puro `_range_vector_rate_km_s` (diferencia finita del vector alcance entre las dos primeras muestras); el resumen del globo añade su tasa por componentes. Oráculos verificados: componentes cerradas exactas en cenit→lat30° (−3,0238/0/+11,285 km/s), None sin paso válido o sin dos muestras, e identidad con el vector velocidad por cuerda (estación fija en el marco) a 2e-15 en el preset ISS. AE-UI-001 sigue PARCIAL: texturas/3D completo no. Puertas sin cambios: NO CERTIFICADO (14 + 51).
