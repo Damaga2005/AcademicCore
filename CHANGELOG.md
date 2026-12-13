@@ -9,6 +9,9 @@
 - Mecánica: dinámica inversa continua (§9.86): `dinamica_inversa_analitica` (PHY-MEC-007) — F(t)=m·x″(t) desde coeficientes polinómicos suministrados, con la segunda derivada numérica centrada (h=10⁻³·escala, error O(h²·x⁗) declarado) como segundo camino—. La fila 9.4.3 pasa a Cubierto. Registro: 283 operaciones.
 - Verificación: tests nuevos (cuadrática y cúbica exactas: F=4 N y 27 N con energías cinéticas a mano) + cierre de huecos/núcleo en verde; la auditoría cazó la cancelación catastrófica de la segunda derivada numérica con h minúsculo (corregido a h=10⁻³·escala con tol. 10⁻⁴ declarada); auditoría 283/283; suite de física completa sobre el árbol final: 61 ficheros, 899 tests, exit 0.
 
+- Unidades: prefijos SI completos y magnitudes ausentes (§9.177): el adaptador de unidades incorpora los 24 prefijos SI (con da deca ≠ Da dalton y T tesla ≠ t tonelada), tesla/weber, candela/lumen/lux, °F afine, día, tonelada/libra/onza/dalton, torr/mmHg/psi, erg/kWh/BTU, hp/CV, Ah/mAh/carga elemental, grad, ha/L/gal e imperiales de longitud, con factores exactos por definición y tests de conversión en test_fisica_unidades.py. Sin cambio de operaciones (309); suite a 75 ficheros / 947 tests.
+- Verificación: batería empírica previa sobre parse_unidad (faltas reales) + tests nuevos y focalizados en verde; auditoría 309/309.
+
 - Docs: sincronización documental completa tras dataset/troceo/EM (§9.176): sección del dataset CCCBDB en PHYSICS_LAB, puerta anti-defaults de FISICA-DATOS actualizada a los seis módulos de dominio (antes huecos_fisica.py), apuntes «hoy …» en el histórico D5/D6 y rango de oleadas alargado a §9.176. Sin cambio de conteos (309 ops, 74 ficheros, 941 tests verificados por collect-only).
 - Verificación: suite de física completa sobre el árbol de este bloque: 74 ficheros, 941 tests, exit 0.
 
