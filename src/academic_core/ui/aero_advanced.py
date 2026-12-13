@@ -2754,6 +2754,25 @@ def _station_direction_from_head(station_unit, u, radius_m,
         return None
     return tuple(x / norm for x in v)
 
+
+
+def _station_direction_rate(station_unit, track_units, radii_m,
+                            sample_step_s):
+    """Tasa de la dirección a la estación (1/s) por diferencia
+    finita entre las dos primeras muestras; None sin dos
+    muestras/radios, sin paso válido o con dirección indefinida
+    en alguna de las dos."""
+    if (sample_step_s is None or sample_step_s <= 0
+            or len(track_units) < 2 or len(radii_m) < 2):
+        return None
+    d0 = _station_direction_from_head(station_unit, track_units[0],
+                                      radii_m[0])
+    d1 = _station_direction_from_head(station_unit, track_units[1],
+                                      radii_m[1])
+    if d0 is None or d1 is None:
+        return None
+    return tuple((d1[i] - d0[i]) / sample_step_s for i in range(3))
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -3355,6 +3374,9 @@ class _GlobeWidget(QWidget):
                 _sdir = _station_direction_from_head(self._station_unit, self.track_points[0], self._track_radii[0])
                 if _sdir is not None:
                     _summary = _summary + (f"Dir. a estación: {_sdir[0]:+.2f}/{_sdir[1]:+.2f}/{_sdir[2]:+.2f}",)
+            _sdr = _station_direction_rate(self._station_unit, self.track_points, self._track_radii, getattr(self, "_track_step_s", None))
+            if _sdr is not None:
+                _summary = _summary + (f"Tasa dir. estación: {_sdr[0]:+.4f}/{_sdr[1]:+.4f}/{_sdr[2]:+.4f} /s",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:

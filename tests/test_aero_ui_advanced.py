@@ -2568,6 +2568,34 @@ def test_globe_direccion_a_estacion(panel):
     dot = sum(d[i] * rv[i] / rn for i in range(3))
     assert dot == pytest.approx(-1.0, abs=1e-12)
 
+def test_globe_tasa_direccion_estacion(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _station_direction_rate,
+    )
+
+    s = (1.0, 0.0, 0.0)
+    u30 = (math.cos(math.radians(30.0)), 0.0, math.sin(math.radians(30.0)))
+    rng = math.sqrt(6771000.0 ** 2 + 6371000.0 ** 2
+                    - 2 * 6771000.0 * 6371000.0
+                    * math.cos(math.radians(30.0)))
+    d1x = (6371000.0 - 6771000.0 * math.cos(math.radians(30.0))) / rng
+    d1z = (-6771000.0 * math.sin(math.radians(30.0))) / rng
+    got = _station_direction_rate(s, [s, u30], [6771000.0] * 2, 300.0)
+    assert got[0] == pytest.approx((d1x + 1.0) / 300.0, rel=1e-12)
+    assert got[1] == pytest.approx(0.0, abs=1e-15)
+    assert got[2] == pytest.approx(d1z / 300.0, rel=1e-12)
+    assert _station_direction_rate(s, [s, u30], [6771000.0] * 2, None) is None
+    assert _station_direction_rate(s, [s], [6771000.0], 300.0) is None
+    assert _station_direction_rate(
+        s, [s, u30], [6371000.0, 6771000.0], 300.0) is None
+    w = _GlobeWidget()
+    rate = _station_direction_rate(w._station_unit, w.track_points,
+                                   w._track_radii, w._track_step_s)
+    assert rate is not None
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
