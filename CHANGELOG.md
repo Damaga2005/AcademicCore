@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: B&B exacto hasta 680 tareas (190ª capa)
+
+- El óptimo exacto con deadlines sube de 660 a 680 tareas con las cotas/memoización vigentes (estructurado de 680 en 231541 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: vector momento angular en el globo (189ª capa)
 
 - Vector momento angular específico por componentes desde la primera cuerda en el resumen del Workbench (helper puro verificado sobre cerrados exactos ecuatorial/inclinada e identidad de magnitud en el preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
