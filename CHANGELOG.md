@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: B&B exacto hasta 520 tareas (174ª capa)
+
+- El óptimo exacto con deadlines sube de 500 a 520 tareas con las cotas/memoización vigentes (estructurado de 520 en 135461 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: componentes N/E del alcance en el globo (173ª capa)
 
 - Componentes norte/este del alcance GS extraídos como helper compartido (acimut y distancia horizontal se refactorizan sin cambio) en el resumen del Workbench (helpers puros verificados sobre cerrados exactos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
