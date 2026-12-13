@@ -1568,6 +1568,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
 
     "niveles_moleculares_decimo_orden": {"frecuencia_vibracion_Hz": 6e13, "constante_anarmonicidad_xe": 0.005, "constante_y_e": -0.0002, "constante_z_e": 1e-05, "constante_f_e": 1e-07, "constante_g_e": 1e-09, "constante_h_e_vib": 1e-11, "constante_i_e": 1e-13, "constante_j_e": 1e-15, "constante_k_e": 1e-17, "constante_l_e": 1e-19, "constante_rotacional_Hz": 3e9, "constante_acoplamiento_Hz": 3e7, "constante_distorsion_centrifuga_Hz": 3e4, "constante_H_e_Hz": 0.5, "constante_L_e_Hz": 0.05, "constante_M_e_Hz": 0.005, "constante_N_e_Hz": 0.0005, "constante_O_e_Hz": 5e-05, "constante_P_e_Hz": 5e-06, "constante_Q_e_Hz": 5e-07, "constante_R_e_Hz": 5e-08, "constante_S_e_Hz": 5e-09, "rama": "R", "v_inicial": 0, "J_inicial": 0},
 
+    "niveles_moleculares_undecimo_orden": {"frecuencia_vibracion_Hz": 6e13, "constante_anarmonicidad_xe": 0.005, "constante_y_e": -0.0002, "constante_z_e": 1e-05, "constante_f_e": 1e-07, "constante_g_e": 1e-09, "constante_h_e_vib": 1e-11, "constante_i_e": 1e-13, "constante_j_e": 1e-15, "constante_k_e": 1e-17, "constante_l_e": 1e-19, "constante_m_e_vib": 1e-21, "constante_rotacional_Hz": 3e9, "constante_acoplamiento_Hz": 3e7, "constante_distorsion_centrifuga_Hz": 3e4, "constante_H_e_Hz": 0.5, "constante_L_e_Hz": 0.05, "constante_M_e_Hz": 0.005, "constante_N_e_Hz": 0.0005, "constante_O_e_Hz": 5e-05, "constante_P_e_Hz": 5e-06, "constante_Q_e_Hz": 5e-07, "constante_R_e_Hz": 5e-08, "constante_S_e_Hz": 5e-09, "constante_T_e_Hz": 5e-10, "rama": "R", "v_inicial": 0, "J_inicial": 0},
+
 }
 
 
