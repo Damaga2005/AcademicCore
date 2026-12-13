@@ -1530,6 +1530,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
 
     "sensibilidad_tolerancias_optica": {"radios_m": [0.1, -0.08], "indices_antes": [1.0, 1.5], "indices_despues": [1.5, 1.0], "espesores_siguientes_m": [0.01], "distancia_objeto_m": 0.5, "posicion_stop_m": -0.1, "radio_stop_m": 0.02, "constantes_conicas_k": [-1.0, -1.0], "superficie_afectada_j": 0, "paso_descentrado_m": 1e-05, "paso_radio_m": 1e-05},
 
+    "presupuesto_tolerancias_optica": {"radios_m": [0.1, -0.08], "indices_antes": [1.0, 1.5], "indices_despues": [1.5, 1.0], "espesores_siguientes_m": [0.01], "distancia_objeto_m": 0.5, "posicion_stop_m": -0.1, "radio_stop_m": 0.02, "constantes_conicas_k": [-1.0, -1.0], "paso_descentrado_m": 1e-05, "paso_radio_m": 1e-05, "paso_constante_conica": 0.01, "sigmas_descentrado_m": [1e-05, 5e-06], "sigmas_radio_m": [0.0001, 5e-05], "sigmas_constante_conica": [0.05, 0.02]},
+
 }
 
 

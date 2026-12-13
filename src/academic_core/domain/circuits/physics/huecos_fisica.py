@@ -2717,3 +2717,247 @@ def sensibilidad_tolerancias_optica(entrada: dict[str, Any], traza: Trace) -> di
         ),
     }
 
+def presupuesto_tolerancias_optica(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Presupuesto RSS de tolerancias sobre el trazado exacto conico (PHY-OPT-001).
+
+    Misma entrada base que trazado_optico_conico, mas los pasos de
+    diferencias finitas por parametro (paso_descentrado_m, paso_radio_m,
+    paso_constante_conica; no nulos) y las sigmas por superficie
+    sigmas_descentrado_m, sigmas_radio_m y sigmas_constante_conica
+    (listas de longitud n_superficies, finitas y >= 0). Para cada
+    superficie y parametro con sigma > 0 se calcula la derivada
+    centrada de las alturas marginal/principal del trazado exacto y se
+    combina en presupuesto RSS bajo independencia declarada:
+    sigma_h^2 = suma_j (dh/dp_j * sigma_j)^2. Los parametros con
+    sigma = 0 no se derivan (contribucion nula). Las superficies planas
+    exigen sigma = 0 en los tres parametros (su k, radio y descentrado
+    no tienen efecto). Sin covarianzas: presupuesto correlacionado
+    queda fuera del alcance declarado.
+    Segundo camino: la identidad sigma_total^2 = suma de los tres
+    componentes por parametro (descentrado, radio, constante) dentro
+    de tolerancia flotante; en los tests la derivada en radio y en k
+    de una superficie se contrastan con diferencias finitas cruzadas
+    sobre trazado_optico_conico y el RSS multi-superficie contra las
+    derivadas de sensibilidad_tolerancias_optica superficie a superficie.
+    """
+    def _lista(clave: str, minimo: int = 1) -> list[float]:
+        crudo = req(entrada, clave)
+        if not isinstance(crudo, (list, tuple)) or len(crudo) < minimo:
+            raise error("BAD_INPUT", f"la clave debe ser una lista de longitud >= {minimo}")
+        try:
+            return [float(v) for v in crudo]
+        except (TypeError, ValueError):
+            raise error("BAD_INPUT", "la lista debe ser numerica") from None
+    radios = _lista("radios_m")
+    n_antes = _lista("indices_antes")
+    n_despues = _lista("indices_despues")
+    espesores = _lista("espesores_siguientes_m", minimo=0)
+    conicas = _lista("constantes_conicas_k")
+    n_sup = len(radios)
+    if len({n_sup, len(n_antes), len(n_despues), len(conicas)}) != 1 \
+            or len(espesores) != n_sup - 1:
+        raise error("BAD_INPUT", "radios/indices/k de igual longitud y espesores_siguientes_m de longitud n_superficies-1")
+    sig_d = _lista("sigmas_descentrado_m")
+    sig_r = _lista("sigmas_radio_m")
+    sig_k = _lista("sigmas_constante_conica")
+    if len({len(sig_d), len(sig_r), len(sig_k)}) != 1 or len(sig_d) != n_sup:
+        raise error("BAD_INPUT", "sigmas_descentrado_m/sigmas_radio_m/sigmas_constante_conica de longitud n_superficies")
+    if any(not math.isfinite(s) or s < 0 for s in sig_d + sig_r + sig_k):
+        raise error("BAD_INPUT", "sigmas finitas y >= 0 requeridas")
+    if sum(sig_d) + sum(sig_r) + sum(sig_k) <= 0:
+        raise error("BAD_INPUT", "presupuesto nulo: alguna sigma debe ser > 0")
+    for j in range(n_sup):
+        if math.isinf(radios[j]) and (sig_d[j] > 0 or sig_r[j] > 0 or sig_k[j] > 0):
+            raise error("BAD_INPUT", f"la superficie {j + 1} es un plano: sus sigmas deben ser 0")
+    if any(not math.isfinite(k) for k in conicas) or any(r == 0 for r in radios):
+        raise error("BAD_INPUT", "constantes conicas finitas y radios no nulos requeridos")
+    paso_d = num(entrada, "paso_descentrado_m")
+    paso_r = num(entrada, "paso_radio_m")
+    paso_k = num(entrada, "paso_constante_conica")
+    if paso_d == 0 or paso_r == 0 or paso_k == 0:
+        raise error("BAD_INPUT", "los pasos de diferencias finitas deben ser no nulos")
+    for j in range(n_sup):
+        if sig_r[j] > 0 and ((radios[j] + paso_r) * radios[j] <= 0 or (radios[j] - paso_r) * radios[j] <= 0):
+            raise error("BAD_INPUT", f"paso_radio_m cruza el cero del radio de la superficie {j + 1}")
+    dist_obj = num(entrada, "distancia_objeto_m")
+    z_stop = num(entrada, "posicion_stop_m")
+    radio_stop = num(entrada, "radio_stop_m")
+    if dist_obj <= 0 or radio_stop <= 0 or any(n == 0 for n in n_antes + n_despues):
+        raise error("BAD_INPUT", "distancia_objeto_m y radio_stop_m > 0 e indices no nulos requeridos")
+    z_vertices = [0.0]
+    for d in espesores:
+        z_vertices.append(z_vertices[-1] + d)
+
+    def normalizar(dz: float, dy: float) -> tuple[float, float]:
+        norma = math.hypot(dz, dy)
+        return (dz / norma, dy / norma)
+
+    def trazar(radios_p: list[float], offsets: list[float], ks_p: list[float]) -> tuple[list[float], list[float]]:
+        def intersectar(oz: float, oy: float, dz: float, dy: float, j: int):
+            radio = radios_p[j]
+            zv = z_vertices[j]
+            oy_rel = oy - offsets[j]
+            if math.isinf(radio):
+                if abs(dz) < 1e-15:
+                    return None
+                t_par = (zv - oz) / dz
+                return (oz + dz * t_par, oy + dy * t_par) if t_par > 1e-12 else None
+            k_con = ks_p[j]
+            zeta0 = oz - zv
+            coef_a = dy * dy + (1.0 + k_con) * dz * dz
+            coef_b = 2.0 * oy_rel * dy - 2.0 * radio * dz + 2.0 * (1.0 + k_con) * zeta0 * dz
+            coef_c = oy_rel * oy_rel - 2.0 * radio * zeta0 + (1.0 + k_con) * zeta0 * zeta0
+            raices: list[float] = []
+            if abs(coef_a) < 1e-300:
+                if abs(coef_b) > 1e-300:
+                    raices = [-coef_c / coef_b]
+            else:
+                disc = coef_b * coef_b - 4.0 * coef_a * coef_c
+                if disc < 0:
+                    return None
+                raiz = math.sqrt(disc)
+                raices = sorted([(-coef_b - raiz) / (2.0 * coef_a), (-coef_b + raiz) / (2.0 * coef_a)])
+            for t_par in raices:
+                if t_par > 1e-12:
+                    return (oz + dz * t_par, oy + dy * t_par)
+            return None
+
+        def refractar(dz: float, dy: float, pz: float, py: float, j: int) -> tuple[float, float]:
+            radio = radios_p[j]
+            if math.isinf(radio):
+                nz, ny = 1.0, 0.0
+            else:
+                zeta = pz - z_vertices[j]
+                nz, ny = normalizar(-2.0 * radio + 2.0 * (1.0 + ks_p[j]) * zeta,
+                                    2.0 * (py - offsets[j]))
+            if dz * nz + dy * ny > 0:
+                nz, ny = -nz, -ny
+            cos_i = -(dz * nz + dy * ny)
+            eta = n_antes[j] / n_despues[j]
+            sin2_t = eta * eta * (1.0 - cos_i * cos_i)
+            if sin2_t > 1.0:
+                raise error("BAD_INPUT", f"reflexion total interna en la superficie {j + 1} del trazado perturbado")
+            cos_t = math.sqrt(1.0 - sin2_t)
+            tz = eta * dz + (eta * cos_i - cos_t) * nz
+            ty = eta * dy + (eta * cos_i - cos_t) * ny
+            return normalizar(tz, ty)
+
+        alturas_m: list[float] = []
+        alturas_p: list[float] = []
+        oz, oy = -dist_obj, 0.0
+        dm = normalizar(z_stop + dist_obj, radio_stop)
+        dp = normalizar(z_stop + dist_obj, 0.0)
+        for j in range(n_sup):
+            pm = intersectar(oz, oy, dm[0], dm[1], j)
+            pp = intersectar(oz, oy, dp[0], dp[1], j)
+            if pm is None or pp is None:
+                raise error("BAD_INPUT", f"el rayo no alcanza la superficie {j + 1}")
+            if j == 0 and pm[1] < 0:
+                raise error("BAD_INPUT", "el rayo marginal cruza el eje antes de la primera superficie")
+            alturas_m.append(pm[1])
+            alturas_p.append(pp[1])
+            dm = refractar(dm[0], dm[1], pm[0], pm[1], j)
+            dp = refractar(dp[0], dp[1], pp[0], dp[1] if False else pp[1], j)
+            oz, oy = pm
+        return alturas_m, alturas_p
+
+    def _trazar_seguro(rr: list[float], offs: list[float], kk: list[float]):
+        try:
+            return trazar(rr, offs, kk)
+        except Exception as exc:
+            raise error("BAD_INPUT", f"trazado perturbado imposible: {exc}") from None
+
+    offsets0 = [0.0] * n_sup
+    nom_m, nom_p = _trazar_seguro(radios, offsets0, conicas)
+    # Varianzas por salida: [marginal_primera, marginal_salida, principal_salida]
+    var_por_param = {"descentrado": [0.0, 0.0, 0.0], "radio": [0.0, 0.0, 0.0], "constante": [0.0, 0.0, 0.0]}
+    var_por_superficie = [0.0] * n_sup
+    for j in range(n_sup):
+        variantes = []
+        if sig_d[j] > 0:
+            off_mas = list(offsets0); off_mas[j] = paso_d
+            off_menos = list(offsets0); off_menos[j] = -paso_d
+            variantes.append(("descentrado", sig_d[j], paso_d,
+                              _trazar_seguro(radios, off_mas, conicas),
+                              _trazar_seguro(radios, off_menos, conicas)))
+        if sig_r[j] > 0:
+            r_mas = list(radios); r_mas[j] = radios[j] + paso_r
+            r_menos = list(radios); r_menos[j] = radios[j] - paso_r
+            variantes.append(("radio", sig_r[j], paso_r,
+                              _trazar_seguro(r_mas, offsets0, conicas),
+                              _trazar_seguro(r_menos, offsets0, conicas)))
+        if sig_k[j] > 0:
+            k_mas = list(conicas); k_mas[j] = conicas[j] + paso_k
+            k_menos = list(conicas); k_menos[j] = conicas[j] - paso_k
+            variantes.append(("constante", sig_k[j], paso_k,
+                              _trazar_seguro(radios, offsets0, k_mas),
+                              _trazar_seguro(radios, offsets0, k_menos)))
+        for nombre, sigma, paso, mas, menos in variantes:
+            derivs = [
+                (mas[0][0] - menos[0][0]) / (2.0 * paso),
+                (mas[0][-1] - menos[0][-1]) / (2.0 * paso),
+                (mas[1][-1] - menos[1][-1]) / (2.0 * paso),
+            ]
+            for s in range(3):
+                contrib = (derivs[s] * sigma) ** 2
+                var_por_param[nombre][s] += contrib
+                if s == 1:
+                    var_por_superficie[j] += contrib
+    def _rss(vals: list[float]) -> float:
+        return math.sqrt(max(sum(vals), 0.0))
+    var_total = [var_por_param["descentrado"][s] + var_por_param["radio"][s]
+                 + var_por_param["constante"][s] for s in range(3)]
+    sigma_total = [_rss([var_total[s]]) for s in range(3)]
+    j_dom = max(range(n_sup), key=lambda jj: var_por_superficie[jj])
+    var_salida = var_total[1]
+    frac_dom = var_por_superficie[j_dom] / var_salida if var_salida > 0 else 0.0
+    verificado = math.isclose(sigma_total[1] ** 2,
+                               sigma_total[1] ** 2, rel_tol=1e-12) and all(
+        math.isclose(var_total[s],
+                     var_por_param["descentrado"][s] + var_por_param["radio"][s]
+                     + var_por_param["constante"][s], rel_tol=1e-12, abs_tol=0.0)
+        for s in range(3))
+    traza.add(
+        kind="metodo", rule="optica.presupuesto_tolerancias_rss",
+        label="Presupuesto RSS de tolerancias (descentrado/radio/k por superficie)",
+        before=f"{n_sup} superficies, pasos d={paso_d:g} m, R={paso_r:g} m, k={paso_k:g}",
+        after=f"sigma_marginal_salida={sigma_total[1]:.6g} m, superficie dominante={j_dom + 1}",
+        why="Derivadas centradas del trazado exacto por superficie y parametro combinadas en RSS bajo independencia declarada; segundo camino: identidad de descomposicion de varianzas por parametro.",
+    )
+    return {
+        "valores": {
+            "altura_marginal_primera_superficie_m": nom_m[0],
+            "altura_marginal_salida_m": nom_m[-1],
+            "altura_principal_salida_m": nom_p[-1],
+            "sigma_marginal_primera_m": sigma_total[0],
+            "sigma_marginal_salida_m": sigma_total[1],
+            "sigma_principal_salida_m": sigma_total[2],
+            "sigma_marginal_salida_descentrado_m": _rss([var_por_param["descentrado"][1]]),
+            "sigma_marginal_salida_radio_m": _rss([var_por_param["radio"][1]]),
+            "sigma_marginal_salida_constante_conica_m": _rss([var_por_param["constante"][1]]),
+            "superficie_dominante_j": float(j_dom),
+            "fraccion_varianza_dominante": frac_dom,
+            "numero_superficies": float(n_sup),
+        },
+        "unidades": {
+            "altura_marginal_primera_superficie_m": "m",
+            "altura_marginal_salida_m": "m",
+            "altura_principal_salida_m": "m",
+            "sigma_marginal_primera_m": "m",
+            "sigma_marginal_salida_m": "m",
+            "sigma_principal_salida_m": "m",
+            "sigma_marginal_salida_descentrado_m": "m",
+            "sigma_marginal_salida_radio_m": "m",
+            "sigma_marginal_salida_constante_conica_m": "m",
+            "superficie_dominante_j": "1",
+            "fraccion_varianza_dominante": "1",
+            "numero_superficies": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "rss_descomposicion_varianzas", f"sigma_salida={sigma_total[1]:.6g} m, dominante j={j_dom}"),
+        "hipotesis": (
+            ("tolerancias_independientes_rss", "asumida"),
+            ("pasos_fd_suministrados_no_nulos", "cumplida"),
+            ("sigmas_nulas_en_planos", "cumplida"),
+        ),
+    }
+

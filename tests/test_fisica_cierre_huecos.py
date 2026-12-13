@@ -706,3 +706,58 @@ def test_sensibilidad_tolerancias_optica():
         _calc("sensibilidad_tolerancias_optica",
               {**base, "superficie_afectada_j": 5,
                "paso_descentrado_m": paso, "paso_radio_m": paso})
+
+def test_presupuesto_tolerancias_optica_rss():
+    base = {"radios_m": [0.1, -0.08], "indices_antes": [1.0, 1.5],
+            "indices_despues": [1.5, 1.0], "espesores_siguientes_m": [0.01],
+            "distancia_objeto_m": 0.5, "posicion_stop_m": -0.1, "radio_stop_m": 0.02,
+            "constantes_conicas_k": [-1.0, -1.0],
+            "paso_descentrado_m": 1e-5, "paso_radio_m": 1e-5, "paso_constante_conica": 0.01}
+    paso_r = 1e-5
+    # Solo sigma de radio en la superficie 0: sigma = |d(altura)/dR| * sigma_R
+    # con la derivada por FD cruzada sobre trazado_optico_conico.
+    r1 = _calc("presupuesto_tolerancias_optica",
+               {**base, "sigmas_descentrado_m": [0.0, 0.0],
+                "sigmas_radio_m": [1e-4, 0.0], "sigmas_constante_conica": [0.0, 0.0]})
+    assert r1.ok
+    rp = _calc("trazado_optico_conico", {**base, "radios_m": [0.1 + paso_r, -0.08]})
+    rm = _calc("trazado_optico_conico", {**base, "radios_m": [0.1 - paso_r, -0.08]})
+    deriv_r = ((rp.valores["altura_marginal_salida_m"]
+                - rm.valores["altura_marginal_salida_m"]) / (2 * paso_r))
+    assert r1.valores["sigma_marginal_salida_m"] == pytest.approx(abs(deriv_r) * 1e-4, rel=1e-6)
+    assert r1.valores["superficie_dominante_j"] == 0.0
+    assert r1.valores["fraccion_varianza_dominante"] == pytest.approx(1.0)
+    # Solo sigma de constante conica en la superficie 0 (FD cruzada en k)
+    rk = _calc("presupuesto_tolerancias_optica",
+               {**base, "sigmas_descentrado_m": [0.0, 0.0],
+                "sigmas_radio_m": [0.0, 0.0], "sigmas_constante_conica": [0.05, 0.0]})
+    kp = _calc("trazado_optico_conico",
+               {**base, "constantes_conicas_k": [-1.0 + 0.01, -1.0]})
+    km = _calc("trazado_optico_conico",
+               {**base, "constantes_conicas_k": [-1.0 - 0.01, -1.0]})
+    deriv_k = ((kp.valores["altura_marginal_salida_m"]
+                - km.valores["altura_marginal_salida_m"]) / 0.02)
+    assert rk.valores["sigma_marginal_salida_m"] == pytest.approx(abs(deriv_k) * 0.05, rel=1e-6)
+    assert rk.valores["sigma_marginal_salida_constante_conica_m"] == pytest.approx(
+        rk.valores["sigma_marginal_salida_m"], rel=1e-12)
+    # RSS multi-superficie en descentrado contra las derivadas de la op de sensibilidad
+    sig_d = [1e-5, 2e-5]
+    rmulti = _calc("presupuesto_tolerancias_optica",
+                   {**base, "sigmas_descentrado_m": sig_d,
+                    "sigmas_radio_m": [0.0, 0.0], "sigmas_constante_conica": [0.0, 0.0]})
+    var_esp = 0.0
+    for j in (0, 1):
+        sens = _calc("sensibilidad_tolerancias_optica",
+                     {**base, "superficie_afectada_j": j,
+                      "paso_descentrado_m": 1e-5, "paso_radio_m": 1e-5})
+        var_esp += (sens.valores["sensibilidad_marginal_salida_descentrado"] * sig_d[j]) ** 2
+    assert rmulti.valores["sigma_marginal_salida_m"] == pytest.approx(math.sqrt(var_esp), rel=1e-6)
+    with pytest.raises(Exception):
+        _calc("presupuesto_tolerancias_optica",
+              {**base, "sigmas_descentrado_m": [0.0, 0.0],
+               "sigmas_radio_m": [0.0, 0.0], "sigmas_constante_conica": [0.0, 0.0]})
+    with pytest.raises(Exception):
+        _calc("presupuesto_tolerancias_optica",
+              {**base, "radios_m": [0.1, float("inf")],
+               "sigmas_descentrado_m": [0.0, 1e-5],
+               "sigmas_radio_m": [0.0, 0.0], "sigmas_constante_conica": [0.0, 0.0]})
