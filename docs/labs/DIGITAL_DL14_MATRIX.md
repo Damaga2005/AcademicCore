@@ -9,8 +9,8 @@ realización con latches SR. Las partes B (análisis de circuitos secuenciales),
 MSI) y D (contadores) de DL-14 **no** están en este corte.
 
 **Estado: corte 1 implementado en el dominio** (`src/academic_core/domain/digital/seq/fundamental.py`)
-**y probado en local en Linux; sin interfaz**. 37 ejemplos oficiales en total: 33 coinciden
-y 4 discrepan. Las 4 discrepancias se deben a la fuente: 3 son incoherencias de la propia
+**y probado en local en Linux; sin interfaz**. 48 ejemplos oficiales en total: 44 coinciden
+y 4 discrepan (1 excluido). Las 4 discrepancias se deben a la fuente: 3 son incoherencias de la propia
 fuente y 1 es una elección entre varias soluciones válidas. Eso valida **solo esos
 ejemplos** (§4). La CI de GitHub no se ha ejecutado (facturación de la cuenta).
 
@@ -19,6 +19,7 @@ ejemplos** (§4). La CI de GitHub no se ha ejecutado (facturación de la cuenta)
 | Orden | Resultado |
 |---|---|
 | `QT_QPA_PLATFORM=offscreen OMP_THREAD_LIMIT=1 python -m pytest -n 3 -o addopts="" -p no:cacheprovider -q tests/test_dl14_*.py tests/test_dl13_mensajes.py tests/test_dl13_idioma_en.py tests/test_dl13_vocabulario_es.py tests/test_dl13_todas_las_plantillas.py tests/test_dl13_auditoria_plantillas.py tests/test_dl13_glosario_en.py tests/test_dl13_textos_regional.py tests/test_dl13_errores_e0_y_citas.py tests/test_dl13_plantillas_corte23.py tests/test_dl_pipeline_lista.py tests/test_architecture.py` | **481 passed, 4 xfailed** (las 4 discrepancias marcadas), 0 failed. Las pruebas DL-14 son 236 unitarias, 24 + 2 de desarrollo y 13 + 2 del reservado 1 |
+| Tras añadir el reservado 2: `QT_QPA_PLATFORM=offscreen python -m pytest -n 3 -o addopts="" -p no:cacheprovider -q tests/test_dl14_*.py tests/test_dl_pipeline_lista.py` | **287 passed, 4 xfailed**, 0 failed |
 | `ruff check src/academic_core/domain/digital/seq/fundamental.py tests/test_dl14_*.py` | sin avisos |
 | Mutaciones a mano (19 escritas; 17 aplicables) sobre `fundamental.py`, con las tres pruebas DL-14 | 13 detectadas. De las 4 vivas, 3 son equivalentes: un estado final de una sola casilla nunca tiene sucesores; el requisito de una casilla estable es trivial; `puede_fijar` solo poda, porque una ruta errónea la rechaza después el requisito de su propia fila. La cuarta (quitar la guarda de ciclos al seguir una ruta ya fijada) no se ha podido provocar con una tabla. En la primera tanda sobrevivieron 3 más (verificación que nunca falla, búsqueda que se queda con la primera asignación y rutas por casillas «-» de otra fila); las detectan 3 pruebas añadidas |
 
@@ -30,6 +31,8 @@ ejemplos** (§4). La CI de GitHub no se ha ejecutado (facturación de la cuenta)
 | `NCU-` | «Chapter 9 Asynchronous Sequential Logic», DSD06, National Central University | https://staff.ee.ncu.edu.tw/jimmy/public_html/courses/DSD06/02_async.pdf | `1b18b8a68028b9a5649801e9f878f4f97fa9a59effb385fdd6b6df487ded945b` |
 | `KTH-F12-` | IE1204 *Digital Design*, KTH, «F12: Asynchronous Sequential Machines» (ejemplos de Brown y Vranesic, cap. 9) | https://www.kth.se/social/files/5614f276f276540f414f32ae/F12en.pdf | `7e6c48b3930a4252a0e71d324ffd96d817b5463a19ee705bae94c2d777e7001d` |
 | `KTH-F13-` | IE1205, KTH, «F13: Asynkron FSM 2», transp. 42–54 (latch SR con SET dominante) | https://kth.se/social/files/5450bda1f276546195d3c4b3/ie1205-f13-asynkron-fsm-2.pdf | `22eedff4f4d5d7fd7c091260ec5cec54942e24571f04196da471ac866ab03a36` |
+| `KTH-O7-` | W. Sandqvist, IE1204, KTH, ejercicios resueltos 7, ej. 11.5 (DETFF) y 11.6 (análisis) | https://www.kth.se/social/files/544bee5ff276542be7e12b8f/DigDesO7_eng.pdf | `bd27754896eff3e63d1fd9fcabd6276e0a26f5b1d1fb7d03e365b13082187efc` |
+| `UNIVR-` | «Asynchronous Control Circuit Design - L4», Univ. de Verona (2016), transp. 17–18 | https://docs.univr.it/documenti/OccorrenzaIns/matdid/matdid916151.pdf | `bbbdf79000731d67221de4733a7ada66fefb2f91338ea8e45a6ed450c284222f` |
 | `UCSD-` | A. Benso, CSE142, UC San Diego (verano de 2003), «1.2 Synthesis», transp. 17–38 | https://cseweb.ucsd.edu/classes/su03/cse142/slide/1/1.2%20-%20Synthesis.pdf | `5fc41af511eb33feaa5cf28a3eb7638d27887f38af24fc93c69b575d5749903b` |
 
 ### 2.1 Catálogo (regla 11)
@@ -103,13 +106,44 @@ sin soporte**. Después no se ha cambiado nada.
 - `UCSD-38-transicion`: la fuente se contradice. Su tabla Y1Y0 pone 10 en la fila 00 (C) con
   ab = 01, pero su tabla de estados dice que C es estable allí (C: D C C E). El motor da 00.
 
+**Reservado 2** (`tests/test_dl14_validacion_oficial_reservado2.py`). Buscado después del
+reservado 1, para cubrir sobre todo los riesgos esenciales, que no tenían ningún caso. Se
+pasó **una sola vez sin tocar el motor**.
+
+| Caso | Qué se pide | Entrada del motor | Respuesta oficial (resumen) | Estado |
+|---|---|---|---|---|
+| `KTH-O7-115-equivalencias` | ¿estados equivalentes? (DETFF, 8 estados) | `equivalencias` | ninguno | coincide |
+| `KTH-O7-115-reduccion` | minimizar | `reducir` | 4 estados: (AC)(EG)(BD)(FH) entre las cubiertas mínimas | coincide |
+| `KTH-O7-115-tabla` | tabla nueva | `reducir` | A: A A F E /0; B: B B F E /1; E: A B E E /0; F: A B F F /1 | coincide |
+| `KTH-O7-115-codificacion` | codificación sin carreras | `asignar` | 2 variables en un cuadrado de Gray, sin estados de paso | coincide |
+| `KTH-O7-115-excitacion` | tabla de excitación con A 10, F 11, B 01, E 00 | `asignacion_dada` | tabla de la transp. «11.5 Exitation table» | coincide |
+| `KTH-O7-115-salida` | ecuación de la salida | `ecuaciones` | Q = q0 | coincide |
+| `KTH-O7-116-excitacion` | tabla de excitación de Y1⁺, Y0⁺ | `excitacion`, `analizar` | tabla de «11.6 Exitation table» | coincide |
+| `KTH-O7-116-imposibles` | casillas tachadas | `flujo_de_excitacion`, `imposibles` | fila 01 e IC = 01; fila 10 e IC = 01 | coincide |
+| `KTH-O7-116-flujo` | tabla de flujo A…D | `flujo_de_excitacion`, `sin_imposibles` | A: A A A D /0; B: C - A B /1; C: C C C B /1; D: A - C D /0 | coincide |
+| `UNIVR-18-ecuaciones` | ecuaciones con 1 = 00, 2 = 01, 3 = 11, 4 = 10 | `asignacion_dada`, `ecuaciones` | Y0 = xy1' + x'y0, Y1 = xy1 + x'y0 | coincide |
+| `UNIVR-18-riesgo-esencial` | la tabla es un ejemplo de riesgo esencial | `riesgos_esenciales` | tiene alguno | coincide |
+
+Primera pasada del reservado 2, sin tocar el motor: **11 coinciden, 0 discrepan y ninguno
+sin soporte**. Hay 1 excluido: la conclusión de 11.6 (es un biestable T disparado por
+flanco de subida). Es una interpretación en palabras y el motor no identifica tipos de
+biestable.
+
+Para los riesgos esenciales, la fuente solo dice que el ejemplo tiene uno, no desde qué
+estado ni con qué cambio. Es una evidencia débil: el motor podría señalar las casillas
+equivocadas y el caso pasaría igual. Las ecuaciones de q1⁺ y q0⁺ de 11.5 no se comparan:
+con todas las casillas especificadas, la función ya está fijada por la tabla de excitación
+(caso `KTH-O7-115-excitacion`). Las expresiones impresas son cubiertas «sin islas» con
+términos de consenso, una elección de la fuente.
+
 ### 2.2 Recuento
 
 | Conjunto | En el alcance | Coinciden | Discrepan | Sin soporte | Excluidos |
 |---|---|---|---|---|---|
 | desarrollo | 24 | 22 | 2 | 0 | 0 |
 | reservado 1 (primera pasada = actual) | 13 | 11 | 2 | 0 | 0 |
-| **total** | **37** | **33** | **4** | **0** | **0** |
+| reservado 2 (primera pasada = actual) | 11 | 11 | 0 | 0 | 1 |
+| **total** | **48** | **44** | **4** | **0** | **1** |
 
 Las discrepancias son `xfail(strict=True)`: si dejaran de discrepar, la prueba fallaría.
 `test_recuento` y `test_catalogo_sincronizado` comprueban que esta tabla y las pruebas
@@ -126,7 +160,7 @@ dicen lo mismo.
 | Equivalencias (B&V) | `equivalencias` | KTH-F12-golosinas, ilustrativo (discrepa por la fuente), KTH-F13, UCSD-27 | refina las clases de `seq.fsm.minimizar` en 40 tablas completas | hecho |
 | Reducción de tablas primitivas | `compatibles`, `reducir` (cubierta cerrada mínima exacta) | WAT-234, WAT-241, NCU-934, KTH-F12, KTH-F13, UCSD-27 | 60 tablas incompletas: el mínimo coincide con una fuerza bruta sobre familias de subconjuntos (desde la definición); 40 completas: mismo número de estados que `fsm.minimizar`; la tabla reducida cubre la original casilla a casilla | hecho; con la tabla de elección propia (KTH-F13-sr-tabla) |
 | Asignación sin carreras | `asignar`, `asignacion_dada`, `verificar_asignacion` | KTH-F12-paridad, estado de paso, KTH-F13-sr-bits, transición, UCSD-38 | 30 tablas normales: `verificar_asignacion` vacía y caminos aleatorios llegan al destino; 25: el mínimo de ciclos frente a todas las asignaciones; ruta por la casilla «-» de otra fila; la verificación señala un doble cambio hecho a mano | hecho, con los límites de §4 |
-| Riesgos esenciales | `riesgos_esenciales` (Unger) | — (sin caso oficial) | contador de paridad (4 riesgos) y latch de 2 estados (ninguno), hechos a mano | **sin validación oficial** |
+| Riesgos esenciales | `riesgos_esenciales` (Unger) | UNIVR-18-riesgo-esencial (solo existencia) | contador de paridad (4 riesgos) y latch de 2 estados (ninguno), hechos a mano | hecho; validación oficial débil (la fuente no dice qué casilla) |
 | Ecuaciones de excitación (y sin riesgos) | `ecuaciones` | WAT-235, KTH-F12-paridad-ecuaciones, KTH-F13 ×2 | 20 tablas: cada función cubre sus unos y ningún cero; sin riesgos, ninguno entre unos adyacentes según `boolean.hazards` | hecho |
 | Realización con latches SR | `excitacion_sr`, `desde_latches` | WAT-229, WAT-230, KTH-F12 | S·R = 0 en el contador de paridad | hecho |
 | Mensajes | `fund.e.*` registrados; inglés en `ui/textos_digital_en.py`; módulo en `TX.MODULOS_CON_PLANTILLAS` | — | pruebas DL-13 de mensajes, idioma y vocabulario | hecho |
@@ -139,7 +173,9 @@ dicen lo mismo.
   dinámicos) no entran en el análisis de carreras. Para eso están `ecuaciones(sin_riesgos=True)`
   (solo riesgos estáticos de 1 en SOP) y `digital2.carreras`.
 - **Riesgos esenciales.** La prueba de Unger se aplica sobre la tabla de flujo, no sobre un
-  circuito con retardos medidos. No hay ningún caso oficial.
+  circuito con retardos medidos. El único caso oficial (UNIVR-18) solo afirma que existe
+  un riesgo, no dónde; las casillas que señala el motor solo se comprueban con tablas hechas
+  a mano.
 - **Asignación.** Usa solo pasos de un bit (no aprovecha a propósito carreras no críticas ni
   divide estados), un máximo de 4 bits y 200 000 permutaciones por número de bits
   (`busqueda_completa` lo dice). Una tabla sin asignación en este modelo da `None`, aunque un
@@ -151,8 +187,11 @@ dicen lo mismo.
   entradas): son ejemplos, no una demostración general. En las comprobaciones de asignación
   y ecuaciones, la fuerza bruta usa `asignacion_dada`, que comparte el código de rutas con
   `asignar`.
-- **Validación oficial.** 37 ejemplos de 5 cursos. 24 de ellos se vieron al escribir el
-  motor; los 13 del reservado 1 se pasaron sin ajustar. No hay exámenes con soluciones de
+- **Validación oficial.** 48 ejemplos de 6 cursos (Waterloo, NCU, KTH, UCSD, Verona). 24
+  de ellos se vieron al escribir el motor; los 13 del reservado 1 y los 11 del reservado 2
+  se pasaron sin ajustar. No se pudo leer el artículo de Unger («Hazards, Critical Races,
+  and Metastability») ni el boletín L7 de Tesalia: los servidores respondieron 403 y 503, y
+  no se ha intentado sortear el bloqueo. No hay exámenes con soluciones de
   más cursos ni ejercicios de Roth, Mano o B&V con su manual de soluciones (no se han usado
   copias no autorizadas).
 - **Plataformas y CI.** Solo se ha probado en Linux. La CI está en `digital.yml`, pero no se

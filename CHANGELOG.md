@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-13 - Diseño Digital, DL-14: reservado 2 (KTH ejercicios 7, Verona)
+
+- **Reservado 2** (`tests/test_dl14_validacion_oficial_reservado2.py`), buscado sobre todo para los riesgos esenciales, que no tenían caso oficial. Se pasó **una sola vez sin tocar el motor**: 11 casos, 11 coinciden; 1 excluido.
+  - KTH IE1204, ejercicios resueltos 7: 11.5 (biestable D de doble flanco: equivalencias, minimización a (AC)(EG)(BD)(FH), tabla nueva, codificación de Gray, tabla de excitación, Q = q0) y 11.6 (tabla de excitación desde las ecuaciones, casillas imposibles, tabla de flujo).
+  - Verona, «Asynchronous Control Circuit Design» L4, transp. 18: ecuaciones y existencia de un riesgo esencial.
+  - Excluido: la conclusión en palabras de 11.6 (es un biestable T por flanco de subida), porque el motor no identifica tipos de biestable.
+- El caso de riesgo esencial es débil: la fuente no dice qué casilla tiene el riesgo.
+- No se pudo leer el artículo de Unger (403) ni el boletín L7 de Tesalia (503); no se ha sorteado el bloqueo.
+- Total DL-14: 48 ejemplos oficiales, 44 coinciden, 4 discrepan por la fuente y 1 excluido (`DIGITAL_DL14_MATRIX.md`). Añadido a `digital.yml`; CI **no ejecutada** (facturación de GitHub).
+
 ## 2026-12-13 - Diseño Digital, DL-14 corte 1: asíncronos en modo fundamental (dominio)
 
 - **Motor nuevo** `domain/digital/seq/fundamental.py` (§22.3-A), solo de dominio y sin interfaz:
