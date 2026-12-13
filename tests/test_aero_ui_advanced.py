@@ -2121,6 +2121,33 @@ def test_globe_velocidad_angular_y_arco_subpunto(panel):
         w.track_points, w._track_step_s) is not None
     assert _subpoint_arc_length_km(w.track_points) is not None
 
+def test_globe_recorrido_total_subpunto(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _subpoint_total_angle_deg,
+        _subpoint_total_arc_km,
+    )
+
+    def u_eq(lon_deg):
+        lo = math.radians(lon_deg)
+        return (math.cos(lo), math.sin(lo), 0.0)
+
+    tr = [u_eq(a) for a in (0, 10, 20, 30)]
+    assert _subpoint_total_angle_deg(tr) == pytest.approx(30.0, abs=1e-12)
+    assert _subpoint_total_arc_km(tr) == pytest.approx(
+        3 * 6371.0 * math.radians(10.0), rel=1e-12)
+    assert _subpoint_total_angle_deg([u_eq(0.0)] * 3) == pytest.approx(
+        0.0, abs=1e-12)
+    assert _subpoint_total_arc_km([u_eq(0.0)]) is None
+    assert _subpoint_total_angle_deg([u_eq(0.0)]) is None
+    w = _GlobeWidget()
+    tot = _subpoint_total_angle_deg(w.track_points)
+    arc = _subpoint_total_arc_km(w.track_points)
+    assert tot is not None and arc is not None
+    assert arc == pytest.approx(math.radians(tot) * 6371.0, rel=1e-12)
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
