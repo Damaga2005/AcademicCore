@@ -1471,3 +1471,38 @@ def test_niveles_sexto_orden_rama_r():
     with pytest.raises(Exception):
         _calc("niveles_moleculares_sexto_orden", {**base, "constante_h_e_vib": float("inf"),
                                                    "constante_O_e_Hz": 5e-5})
+
+def test_niveles_septimo_orden_rama_r():
+    r = _calc("niveles_moleculares_septimo_orden")
+    assert r.ok
+    # R(0) a mano: dE/h = nu*(1 - 2xe + 3.25*ye + 5*ze + 7.5625*fe + 11.375*ge
+    #                     + 17.078125*he + 25.625*ie)
+    #                     + 2B - 3alpha - 4D - 8H - 16L - 32M - 64N - 128O - 256P
+    delta_esp = _cte("h") * (6e13 * (1.0 - 2 * 0.005 + 3.25 * (-0.0002) + 5 * 1e-5
+                                     + 7.5625 * 1e-7 + 11.375 * 1e-9
+                                     + 17.078125 * 1e-11 + 25.625 * 1e-13)
+                             + 2 * 3e9 - 3 * 3e7 - 4 * 3e4 - 8 * 0.5 - 16 * 0.05
+                             - 32 * 0.005 - 64 * 0.0005 - 128 * 5e-5 - 256 * 5e-6)
+    assert r.valores["delta_E_J"] == pytest.approx(delta_esp, rel=1e-12)
+    assert r.valores["termino_i_e_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-13 * (1.5 ** 8 - 0.5 ** 8), rel=1e-12)
+    assert r.valores["termino_P_e_J"] == pytest.approx(-_cte("h") * 5e-6 * 256.0, rel=1e-12)
+    assert r.valores["termino_h_e_vib_J"] == pytest.approx(
+        _cte("h") * 6e13 * 1e-11 * (1.5 ** 7 - 0.5 ** 7), rel=1e-12)
+    # Con ie = Pe = 0 se reduce a la op. de sexto orden (misma entrada)
+    base = {"frecuencia_vibracion_Hz": 6e13, "constante_anarmonicidad_xe": 0.005,
+            "constante_y_e": -0.0002, "constante_z_e": 1e-05,
+            "constante_f_e": 1e-07, "constante_g_e": 1e-09,
+            "constante_h_e_vib": 1e-11,
+            "constante_rotacional_Hz": 3e9, "constante_acoplamiento_Hz": 3e7,
+            "constante_distorsion_centrifuga_Hz": 3e4, "constante_H_e_Hz": 0.5,
+            "constante_L_e_Hz": 0.05, "constante_M_e_Hz": 0.005,
+            "constante_N_e_Hz": 0.0005, "constante_O_e_Hz": 5e-05,
+            "rama": "R", "v_inicial": 0, "J_inicial": 0}
+    r_red = _calc("niveles_moleculares_septimo_orden",
+                  {**base, "constante_i_e": 0.0, "constante_P_e_Hz": 0.0})
+    r_sex = _calc("niveles_moleculares_sexto_orden", base)
+    assert r_red.valores["delta_E_J"] == pytest.approx(r_sex.valores["delta_E_J"], rel=1e-12)
+    with pytest.raises(Exception):
+        _calc("niveles_moleculares_septimo_orden", {**base, "constante_i_e": float("inf"),
+                                                     "constante_P_e_Hz": 5e-6})
