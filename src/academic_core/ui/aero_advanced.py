@@ -2740,6 +2740,20 @@ def _range_vector_km(station_unit, u, radius_m,
     return tuple((u[i] * radius_m - station_unit[i] * earth_radius_m)
                  / 1000.0 for i in range(3))
 
+
+
+def _station_direction_from_head(station_unit, u, radius_m,
+                                 earth_radius_m=6371000.0):
+    """Dirección unitaria cabeza→estación: (R·s−r·u)/|R·s−r·u|;
+    None si el vector es nulo (satélite en el punto de la
+    estación)."""
+    v = [station_unit[i] * earth_radius_m - u[i] * radius_m
+         for i in range(3)]
+    norm = math.sqrt(sum(x * x for x in v))
+    if norm <= 0:
+        return None
+    return tuple(x / norm for x in v)
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -3337,6 +3351,10 @@ class _GlobeWidget(QWidget):
                 _posv = _position_vector_km(self.track_points[0], self._track_radii[0])
                 _rngv = _range_vector_km(self._station_unit, self.track_points[0], self._track_radii[0])
                 _summary = _summary + (f"Posición cabeza: {_posv[0]:.0f}/{_posv[1]:.0f}/{_posv[2]:.0f} km", f"Alcance vec.: {_rngv[0]:+.0f}/{_rngv[1]:+.0f}/{_rngv[2]:+.0f} km")
+            if self.track_points and self._track_radii:
+                _sdir = _station_direction_from_head(self._station_unit, self.track_points[0], self._track_radii[0])
+                if _sdir is not None:
+                    _summary = _summary + (f"Dir. a estación: {_sdir[0]:+.2f}/{_sdir[1]:+.2f}/{_sdir[2]:+.2f}",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
