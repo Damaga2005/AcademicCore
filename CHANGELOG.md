@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: dirección del momento angular (185ª capa)
+
+- RA/Dec de la normal del plano orbital (RA indefinida en polos) en el resumen del Workbench (helper puro verificado sobre sintéticos exactos prograda/retrógrada/ecuatorial y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 620 tareas (184ª capa)
 
 - El óptimo exacto con deadlines sube de 600 a 620 tareas con las cotas/memoización vigentes (estructurado de 620 en 192511 nodos, dentro del presupuesto por defecto; duro aleatorio falla cerrado). Puertas sin cambios (14 + 51).
