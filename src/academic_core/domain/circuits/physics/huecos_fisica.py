@@ -15311,3 +15311,365 @@ def niveles_moleculares_quincuagesimoprimer_orden(entrada: dict[str, Any], traza
             ("constantes_suministradas", "cumplida"),
         ),
     }
+
+
+def niveles_moleculares_quincuagesimosegundos_orden(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Rotovibracional hasta bb_e/BI_e de quincuagesimosegundos orden (PHY-ATM-002).
+
+    Extiende niveles_moleculares_quincuagesimoprimer_orden con los terminos de
+    quincuagesimosegundos orden suministrados, con la misma convencion declarada:
+    E(v,J) suma ademas +h\u00b7nu_e\u00b7bb_e(v+1/2)^53 (vibracional, constante
+    `constante_bb_e_vib` adimensional para distinguirla de la constante
+    rotacional BB_e) y -h\u00b7BI_e[J(J+1)]^53 (rotacional), con
+    `constante_BI_e_Hz` suministrada (Dunham truncado en quincuagesimosegundos
+    orden, declarado; con bb_e = BI_e = 0 se reduce a la op. de
+    quincuagesimoprimer orden).
+    Segundo camino: deltaE como suma de los ciento siete terminos por separado.
+    """
+    nu_e = num(entrada, "frecuencia_vibracion_Hz")
+    x_e = num(entrada, "constante_anarmonicidad_xe")
+    y_e = num(entrada, "constante_y_e")
+    z_e = num(entrada, "constante_z_e")
+    f_e = num(entrada, "constante_f_e")
+    g_e = num(entrada, "constante_g_e")
+    h_e_vib = num(entrada, "constante_h_e_vib")
+    i_e = num(entrada, "constante_i_e")
+    j_e = num(entrada, "constante_j_e")
+    k_e = num(entrada, "constante_k_e")
+    l_e_vib = num(entrada, "constante_l_e")
+    m_e_vib = num(entrada, "constante_m_e_vib")
+    n_e_vib = num(entrada, "constante_n_e_vib")
+    o_e_vib = num(entrada, "constante_o_e_vib")
+    p_e_vib = num(entrada, "constante_p_e_vib")
+    q_e_vib = num(entrada, "constante_q_e_vib")
+    r_e_vib = num(entrada, "constante_r_e_vib")
+    s_e_vib = num(entrada, "constante_s_e_vib")
+    t_e_vib = num(entrada, "constante_t_e_vib")
+    u_e_vib = num(entrada, "constante_u_e_vib")
+    v_e_vib = num(entrada, "constante_v_e_vib")
+    w_e_vib = num(entrada, "constante_w_e_vib")
+    x_e_vib = num(entrada, "constante_x_e_vib")
+    y_e_vib = num(entrada, "constante_y_e_vib")
+    z_e_vib25 = num(entrada, "constante_z_e_vib25")
+    aa_e_vib = num(entrada, "constante_aa_e_vib")
+    ab_e_vib = num(entrada, "constante_ab_e_vib")
+    ac_e_vib = num(entrada, "constante_ac_e_vib")
+    ad_e_vib = num(entrada, "constante_ad_e_vib")
+    ae_e_vib = num(entrada, "constante_ae_e_vib")
+    af_e_vib = num(entrada, "constante_af_e_vib")
+    ag_e_vib = num(entrada, "constante_ag_e_vib")
+    ah_e_vib = num(entrada, "constante_ah_e_vib")
+    ai_e_vib = num(entrada, "constante_ai_e_vib")
+    aj_e_vib = num(entrada, "constante_aj_e_vib")
+    ak_e_vib = num(entrada, "constante_ak_e_vib")
+    al_e_vib = num(entrada, "constante_al_e_vib")
+    am_e_vib = num(entrada, "constante_am_e_vib")
+    an_e_vib = num(entrada, "constante_an_e_vib")
+    ao_e_vib = num(entrada, "constante_ao_e_vib")
+    ap_e_vib = num(entrada, "constante_ap_e_vib")
+    aq_e_vib = num(entrada, "constante_aq_e_vib")
+    ar_e_vib = num(entrada, "constante_ar_e_vib")
+    as_e_vib = num(entrada, "constante_as_e_vib")
+    at_e_vib = num(entrada, "constante_at_e_vib")
+    au_e_vib = num(entrada, "constante_au_e_vib")
+    av_e_vib = num(entrada, "constante_av_e_vib")
+    aw_e_vib = num(entrada, "constante_aw_e_vib")
+    ax_e_vib = num(entrada, "constante_ax_e_vib")
+    ay_e_vib = num(entrada, "constante_ay_e_vib")
+    az_e_vib = num(entrada, "constante_az_e_vib")
+    ba_e_vib = num(entrada, "constante_ba_e_vib")
+    bb_e_vib = num(entrada, "constante_bb_e_vib")
+    b_e = num(entrada, "constante_rotacional_Hz")
+    alfa_e = num(entrada, "constante_acoplamiento_Hz")
+    d_e = num(entrada, "constante_distorsion_centrifuga_Hz")
+    h_e = num(entrada, "constante_H_e_Hz")
+    l_e = num(entrada, "constante_L_e_Hz")
+    m_e = num(entrada, "constante_M_e_Hz")
+    n_e = num(entrada, "constante_N_e_Hz")
+    o_e = num(entrada, "constante_O_e_Hz")
+    p_e = num(entrada, "constante_P_e_Hz")
+    q_e = num(entrada, "constante_Q_e_Hz")
+    r_e = num(entrada, "constante_R_e_Hz")
+    s_e = num(entrada, "constante_S_e_Hz")
+    t_e = num(entrada, "constante_T_e_Hz")
+    u_e = num(entrada, "constante_U_e_Hz")
+    v_e = num(entrada, "constante_V_e_Hz")
+    w_e = num(entrada, "constante_W_e_Hz")
+    x_e_rot = num(entrada, "constante_X_e_Hz")
+    y_e_rot = num(entrada, "constante_Y_e_Hz")
+    z_e_rot = num(entrada, "constante_Z_e_Hz")
+    aa_e = num(entrada, "constante_AA_e_Hz")
+    ab_e = num(entrada, "constante_AB_e_Hz")
+    ac_e = num(entrada, "constante_AC_e_Hz")
+    ad_e = num(entrada, "constante_AD_e_Hz")
+    ae_e = num(entrada, "constante_AE_e_Hz")
+    af_e = num(entrada, "constante_AF_e_Hz")
+    ag_e = num(entrada, "constante_AG_e_Hz")
+    ah_e = num(entrada, "constante_AH_e_Hz")
+    ai_e = num(entrada, "constante_AI_e_Hz")
+    aj_e = num(entrada, "constante_AJ_e_Hz")
+    ak_e = num(entrada, "constante_AK_e_Hz")
+    al_e = num(entrada, "constante_AL_e_Hz")
+    am_e = num(entrada, "constante_AM_e_Hz")
+    an_e = num(entrada, "constante_AN_e_Hz")
+    ao_e = num(entrada, "constante_AO_e_Hz")
+    ap_e = num(entrada, "constante_AP_e_Hz")
+    aq_e = num(entrada, "constante_AQ_e_Hz")
+    ar_e = num(entrada, "constante_AR_e_Hz")
+    as_e = num(entrada, "constante_AS_e_Hz")
+    at_e = num(entrada, "constante_AT_e_Hz")
+    au_e = num(entrada, "constante_AU_e_Hz")
+    av_e = num(entrada, "constante_AV_e_Hz")
+    aw_e = num(entrada, "constante_AW_e_Hz")
+    ax_e = num(entrada, "constante_AX_e_Hz")
+    ay_e = num(entrada, "constante_AY_e_Hz")
+    az_e = num(entrada, "constante_AZ_e_Hz")
+    ba_e = num(entrada, "constante_BA_e_Hz")
+    bb_e = num(entrada, "constante_BB_e_Hz")
+    bc_e = num(entrada, "constante_BC_e_Hz")
+    bd_e = num(entrada, "constante_BD_e_Hz")
+    be_e = num(entrada, "constante_BE_e_Hz")
+    bf_e = num(entrada, "constante_BF_e_Hz")
+    bg_e = num(entrada, "constante_BG_e_Hz")
+    bh_e = num(entrada, "constante_BH_e_Hz")
+    bi_e = num(entrada, "constante_BI_e_Hz")
+    rama = req(entrada, "rama")
+    if rama not in ("R", "P"):
+        raise error("BAD_INPUT", f"rama no soportada: {rama!r} (R, P)")
+    def _ent(clave: str, minimo: int) -> int:
+        crudo = req(entrada, clave)
+        if isinstance(crudo, bool) or not isinstance(crudo, (int, float)) or int(crudo) != crudo or int(crudo) < minimo:
+            raise error("BAD_INPUT", f"la clave debe ser un entero >= {minimo}")
+        return int(crudo)
+    v_ini = _ent("v_inicial", 0)
+    j_ini = _ent("J_inicial", 0)
+    if nu_e <= 0 or b_e < 0 or (rama == "P" and j_ini < 1):
+        raise error("BAD_INPUT", "frecuencia_vibracion_Hz > 0, constante_rotacional_Hz >= 0 y J_inicial >= 1 en rama P")
+    hpl = _cte("h")
+    c_luz = _cte("c")
+    j_fin = j_ini + 1 if rama == "R" else j_ini - 1
+    def energia(v: int, j: int) -> float:
+        jj = j * (j + 1)
+        vv = v + 0.5
+        return hpl * (nu_e * vv * (1.0 - x_e * vv) + nu_e * y_e * vv ** 3 + nu_e * z_e * vv ** 4
+                      + nu_e * f_e * vv ** 5 + nu_e * g_e * vv ** 6 + nu_e * h_e_vib * vv ** 7
+                      + nu_e * i_e * vv ** 8 + nu_e * j_e * vv ** 9 + nu_e * k_e * vv ** 10
+                      + nu_e * l_e_vib * vv ** 11 + nu_e * m_e_vib * vv ** 12
+                      + nu_e * n_e_vib * vv ** 13 + nu_e * o_e_vib * vv ** 14
+                      + nu_e * p_e_vib * vv ** 15 + nu_e * q_e_vib * vv ** 16
+                      + nu_e * r_e_vib * vv ** 17 + nu_e * s_e_vib * vv ** 18
+                      + nu_e * t_e_vib * vv ** 19 + nu_e * u_e_vib * vv ** 20
+                      + nu_e * v_e_vib * vv ** 21 + nu_e * w_e_vib * vv ** 22
+                      + nu_e * x_e_vib * vv ** 23 + nu_e * y_e_vib * vv ** 24
+                      + nu_e * z_e_vib25 * vv ** 25 + nu_e * aa_e_vib * vv ** 26 + nu_e * ab_e_vib * vv ** 27 + nu_e * ac_e_vib * vv ** 28 + nu_e * ad_e_vib * vv ** 29 + nu_e * ae_e_vib * vv ** 30 + nu_e * af_e_vib * vv ** 31 + nu_e * ag_e_vib * vv ** 32 + nu_e * ah_e_vib * vv ** 33 + nu_e * ai_e_vib * vv ** 34 + nu_e * aj_e_vib * vv ** 35 + nu_e * ak_e_vib * vv ** 36 + nu_e * al_e_vib * vv ** 37 + nu_e * am_e_vib * vv ** 38 + nu_e * an_e_vib * vv ** 39 + nu_e * ao_e_vib * vv ** 40 + nu_e * ap_e_vib * vv ** 41 + nu_e * aq_e_vib * vv ** 42 + nu_e * ar_e_vib * vv ** 43 + nu_e * as_e_vib * vv ** 44 + nu_e * at_e_vib * vv ** 45 + nu_e * au_e_vib * vv ** 46 + nu_e * av_e_vib * vv ** 47 + nu_e * aw_e_vib * vv ** 48 + nu_e * ax_e_vib * vv ** 49 + nu_e * ay_e_vib * vv ** 50 + nu_e * az_e_vib * vv ** 51 + nu_e * ba_e_vib * vv ** 52 + nu_e * bb_e_vib * vv ** 53
+                      + b_e * jj - alfa_e * vv * jj - d_e * jj * jj - h_e * jj ** 3
+                      - l_e * jj ** 4 - m_e * jj ** 5 - n_e * jj ** 6 - o_e * jj ** 7
+                      - p_e * jj ** 8 - q_e * jj ** 9 - r_e * jj ** 10 - s_e * jj ** 11
+                      - t_e * jj ** 12 - u_e * jj ** 13 - v_e * jj ** 14 - w_e * jj ** 15
+                      - x_e_rot * jj ** 16 - y_e_rot * jj ** 17 - z_e_rot * jj ** 18
+                      - aa_e * jj ** 19 - ab_e * jj ** 20 - ac_e * jj ** 21 - ad_e * jj ** 22
+                      - ae_e * jj ** 23 - af_e * jj ** 24 - ag_e * jj ** 25 - ah_e * jj ** 26 - ai_e * jj ** 27 - aj_e * jj ** 28 - ak_e * jj ** 29 - al_e * jj ** 30 - am_e * jj ** 31 - an_e * jj ** 32 - ao_e * jj ** 33 - ap_e * jj ** 34 - aq_e * jj ** 35 - ar_e * jj ** 36 - as_e * jj ** 37 - at_e * jj ** 38 - au_e * jj ** 39 - av_e * jj ** 40 - aw_e * jj ** 41 - ax_e * jj ** 42 - ay_e * jj ** 43 - az_e * jj ** 44 - ba_e * jj ** 45 - bb_e * jj ** 46 - bc_e * jj ** 47 - bd_e * jj ** 48 - be_e * jj ** 49 - bf_e * jj ** 50 - bg_e * jj ** 51 - bh_e * jj ** 52 - bi_e * jj ** 53)
+    delta_e = energia(v_ini + 1, j_fin) - energia(v_ini, j_ini)
+    vv_i, vv_f = v_ini + 0.5, v_ini + 1.5
+    jj_i, jj_f = j_ini * (j_ini + 1), j_fin * (j_fin + 1)
+    term_vib = hpl * nu_e * (vv_f - vv_i)
+    term_xe = -hpl * nu_e * x_e * (vv_f ** 2 - vv_i ** 2)
+    term_ye = hpl * nu_e * y_e * (vv_f ** 3 - vv_i ** 3)
+    term_ze = hpl * nu_e * z_e * (vv_f ** 4 - vv_i ** 4)
+    term_fe = hpl * nu_e * f_e * (vv_f ** 5 - vv_i ** 5)
+    term_ge = hpl * nu_e * g_e * (vv_f ** 6 - vv_i ** 6)
+    term_he = hpl * nu_e * h_e_vib * (vv_f ** 7 - vv_i ** 7)
+    term_ie = hpl * nu_e * i_e * (vv_f ** 8 - vv_i ** 8)
+    term_je = hpl * nu_e * j_e * (vv_f ** 9 - vv_i ** 9)
+    term_ke = hpl * nu_e * k_e * (vv_f ** 10 - vv_i ** 10)
+    term_le = hpl * nu_e * l_e_vib * (vv_f ** 11 - vv_i ** 11)
+    term_me_vib = hpl * nu_e * m_e_vib * (vv_f ** 12 - vv_i ** 12)
+    term_ne_vib = hpl * nu_e * n_e_vib * (vv_f ** 13 - vv_i ** 13)
+    term_oe_vib = hpl * nu_e * o_e_vib * (vv_f ** 14 - vv_i ** 14)
+    term_pe_vib = hpl * nu_e * p_e_vib * (vv_f ** 15 - vv_i ** 15)
+    term_qe_vib = hpl * nu_e * q_e_vib * (vv_f ** 16 - vv_i ** 16)
+    term_re_vib = hpl * nu_e * r_e_vib * (vv_f ** 17 - vv_i ** 17)
+    term_se_vib = hpl * nu_e * s_e_vib * (vv_f ** 18 - vv_i ** 18)
+    term_te_vib = hpl * nu_e * t_e_vib * (vv_f ** 19 - vv_i ** 19)
+    term_ue_vib = hpl * nu_e * u_e_vib * (vv_f ** 20 - vv_i ** 20)
+    term_ve_vib = hpl * nu_e * v_e_vib * (vv_f ** 21 - vv_i ** 21)
+    term_we_vib = hpl * nu_e * w_e_vib * (vv_f ** 22 - vv_i ** 22)
+    term_xe_vib = hpl * nu_e * x_e_vib * (vv_f ** 23 - vv_i ** 23)
+    term_ye_vib = hpl * nu_e * y_e_vib * (vv_f ** 24 - vv_i ** 24)
+    term_ze_vib25 = hpl * nu_e * z_e_vib25 * (vv_f ** 25 - vv_i ** 25)
+    term_aa_vib = hpl * nu_e * aa_e_vib * (vv_f ** 26 - vv_i ** 26)
+    term_ab_vib = hpl * nu_e * ab_e_vib * (vv_f ** 27 - vv_i ** 27)
+    term_ac_vib = hpl * nu_e * ac_e_vib * (vv_f ** 28 - vv_i ** 28)
+    term_ad_vib = hpl * nu_e * ad_e_vib * (vv_f ** 29 - vv_i ** 29)
+    term_ae_vib = hpl * nu_e * ae_e_vib * (vv_f ** 30 - vv_i ** 30)
+    term_af_vib = hpl * nu_e * af_e_vib * (vv_f ** 31 - vv_i ** 31)
+    term_ag_vib = hpl * nu_e * ag_e_vib * (vv_f ** 32 - vv_i ** 32)
+    term_ah_vib = hpl * nu_e * ah_e_vib * (vv_f ** 33 - vv_i ** 33)
+    term_ai_vib = hpl * nu_e * ai_e_vib * (vv_f ** 34 - vv_i ** 34)
+    term_aj_vib = hpl * nu_e * aj_e_vib * (vv_f ** 35 - vv_i ** 35)
+    term_ak_vib = hpl * nu_e * ak_e_vib * (vv_f ** 36 - vv_i ** 36)
+    term_al_vib = hpl * nu_e * al_e_vib * (vv_f ** 37 - vv_i ** 37)
+    term_am_vib = hpl * nu_e * am_e_vib * (vv_f ** 38 - vv_i ** 38)
+    term_an_vib = hpl * nu_e * an_e_vib * (vv_f ** 39 - vv_i ** 39)
+    term_ao_vib = hpl * nu_e * ao_e_vib * (vv_f ** 40 - vv_i ** 40)
+    term_ap_vib = hpl * nu_e * ap_e_vib * (vv_f ** 41 - vv_i ** 41)
+    term_aq_vib = hpl * nu_e * aq_e_vib * (vv_f ** 42 - vv_i ** 42)
+    term_ar_vib = hpl * nu_e * ar_e_vib * (vv_f ** 43 - vv_i ** 43)
+    term_as_vib = hpl * nu_e * as_e_vib * (vv_f ** 44 - vv_i ** 44)
+    term_at_vib = hpl * nu_e * at_e_vib * (vv_f ** 45 - vv_i ** 45)
+    term_au_vib = hpl * nu_e * au_e_vib * (vv_f ** 46 - vv_i ** 46)
+    term_av_vib = hpl * nu_e * av_e_vib * (vv_f ** 47 - vv_i ** 47)
+    term_aw_vib = hpl * nu_e * aw_e_vib * (vv_f ** 48 - vv_i ** 48)
+    term_ax_vib = hpl * nu_e * ax_e_vib * (vv_f ** 49 - vv_i ** 49)
+    term_ay_vib = hpl * nu_e * ay_e_vib * (vv_f ** 50 - vv_i ** 50)
+    term_az_vib = hpl * nu_e * az_e_vib * (vv_f ** 51 - vv_i ** 51)
+    term_ba_vib = hpl * nu_e * ba_e_vib * (vv_f ** 52 - vv_i ** 52)
+    term_bb_vib = hpl * nu_e * bb_e_vib * (vv_f ** 53 - vv_i ** 53)
+    term_rot = hpl * b_e * (jj_f - jj_i)
+    term_acopl = -hpl * alfa_e * (vv_f * jj_f - vv_i * jj_i)
+    term_d = -hpl * d_e * (jj_f ** 2 - jj_i ** 2)
+    term_h = -hpl * h_e * (jj_f ** 3 - jj_i ** 3)
+    term_l = -hpl * l_e * (jj_f ** 4 - jj_i ** 4)
+    term_m = -hpl * m_e * (jj_f ** 5 - jj_i ** 5)
+    term_n = -hpl * n_e * (jj_f ** 6 - jj_i ** 6)
+    term_o = -hpl * o_e * (jj_f ** 7 - jj_i ** 7)
+    term_p = -hpl * p_e * (jj_f ** 8 - jj_i ** 8)
+    term_q = -hpl * q_e * (jj_f ** 9 - jj_i ** 9)
+    term_r = -hpl * r_e * (jj_f ** 10 - jj_i ** 10)
+    term_s = -hpl * s_e * (jj_f ** 11 - jj_i ** 11)
+    term_t = -hpl * t_e * (jj_f ** 12 - jj_i ** 12)
+    term_u = -hpl * u_e * (jj_f ** 13 - jj_i ** 13)
+    term_v = -hpl * v_e * (jj_f ** 14 - jj_i ** 14)
+    term_w = -hpl * w_e * (jj_f ** 15 - jj_i ** 15)
+    term_x = -hpl * x_e_rot * (jj_f ** 16 - jj_i ** 16)
+    term_y = -hpl * y_e_rot * (jj_f ** 17 - jj_i ** 17)
+    term_z = -hpl * z_e_rot * (jj_f ** 18 - jj_i ** 18)
+    term_aa = -hpl * aa_e * (jj_f ** 19 - jj_i ** 19)
+    term_ab = -hpl * ab_e * (jj_f ** 20 - jj_i ** 20)
+    term_ac = -hpl * ac_e * (jj_f ** 21 - jj_i ** 21)
+    term_ad = -hpl * ad_e * (jj_f ** 22 - jj_i ** 22)
+    term_ae = -hpl * ae_e * (jj_f ** 23 - jj_i ** 23)
+    term_af = -hpl * af_e * (jj_f ** 24 - jj_i ** 24)
+    term_ag = -hpl * ag_e * (jj_f ** 25 - jj_i ** 25)
+    term_ah = -hpl * ah_e * (jj_f ** 26 - jj_i ** 26)
+    term_ai = -hpl * ai_e * (jj_f ** 27 - jj_i ** 27)
+    term_aj = -hpl * aj_e * (jj_f ** 28 - jj_i ** 28)
+    term_ak = -hpl * ak_e * (jj_f ** 29 - jj_i ** 29)
+    term_al = -hpl * al_e * (jj_f ** 30 - jj_i ** 30)
+    term_am = -hpl * am_e * (jj_f ** 31 - jj_i ** 31)
+    term_an = -hpl * an_e * (jj_f ** 32 - jj_i ** 32)
+    term_ao = -hpl * ao_e * (jj_f ** 33 - jj_i ** 33)
+    term_ap = -hpl * ap_e * (jj_f ** 34 - jj_i ** 34)
+    term_aq = -hpl * aq_e * (jj_f ** 35 - jj_i ** 35)
+    term_ar = -hpl * ar_e * (jj_f ** 36 - jj_i ** 36)
+    term_as = -hpl * as_e * (jj_f ** 37 - jj_i ** 37)
+    term_at = -hpl * at_e * (jj_f ** 38 - jj_i ** 38)
+    term_au = -hpl * au_e * (jj_f ** 39 - jj_i ** 39)
+    term_av = -hpl * av_e * (jj_f ** 40 - jj_i ** 40)
+    term_aw = -hpl * aw_e * (jj_f ** 41 - jj_i ** 41)
+    term_ax = -hpl * ax_e * (jj_f ** 42 - jj_i ** 42)
+    term_ay = -hpl * ay_e * (jj_f ** 43 - jj_i ** 43)
+    term_az = -hpl * az_e * (jj_f ** 44 - jj_i ** 44)
+    term_ba = -hpl * ba_e * (jj_f ** 45 - jj_i ** 45)
+    term_bb = -hpl * bb_e * (jj_f ** 46 - jj_i ** 46)
+    term_bc = -hpl * bc_e * (jj_f ** 47 - jj_i ** 47)
+    term_bd = -hpl * bd_e * (jj_f ** 48 - jj_i ** 48)
+    term_be = -hpl * be_e * (jj_f ** 49 - jj_i ** 49)
+    term_bf = -hpl * bf_e * (jj_f ** 50 - jj_i ** 50)
+    term_bg = -hpl * bg_e * (jj_f ** 51 - jj_i ** 51)
+    term_bh = -hpl * bh_e * (jj_f ** 52 - jj_i ** 52)
+    term_bi = -hpl * bi_e * (jj_f ** 53 - jj_i ** 53)
+    suma_terminos = (term_vib + term_xe + term_ye + term_ze + term_fe + term_ge + term_he
+                     + term_ie + term_je + term_ke + term_le + term_me_vib + term_ne_vib
+                     + term_oe_vib + term_pe_vib + term_qe_vib + term_re_vib + term_se_vib
+                     + term_te_vib + term_ue_vib + term_ve_vib + term_we_vib + term_xe_vib
+                     + term_ye_vib + term_ze_vib25 + term_aa_vib + term_ab_vib + term_ac_vib + term_ad_vib + term_ae_vib + term_af_vib + term_ag_vib + term_ah_vib + term_ai_vib + term_aj_vib + term_ak_vib + term_al_vib + term_am_vib + term_an_vib + term_ao_vib + term_ap_vib + term_aq_vib + term_ar_vib + term_as_vib + term_at_vib + term_au_vib + term_av_vib + term_aw_vib + term_ax_vib + term_ay_vib + term_az_vib + term_ba_vib + term_bb_vib + term_rot + term_acopl + term_d
+                     + term_h + term_l + term_m + term_n + term_o + term_p + term_q + term_r
+                     + term_s + term_t + term_u + term_v + term_w + term_x + term_y + term_z
+                     + term_aa + term_ab + term_ac + term_ad + term_ae + term_af + term_ag + term_ah + term_ai + term_aj + term_ak + term_al + term_am + term_an + term_ao + term_ap + term_aq + term_ar + term_as + term_at + term_au + term_av + term_aw + term_ax + term_ay + term_az + term_ba + term_bb + term_bc + term_bd + term_be + term_bf + term_bg + term_bh + term_bi)
+    verificado = math.isclose(delta_e, suma_terminos, rel_tol=1e-12)
+    lam = hpl * c_luz / delta_e if delta_e > 0 else float("inf")
+    traza.add(
+        kind="metodo", rule="atomicos.rotovibracional_quincuagesimosegundos_orden",
+        label=f"Rotovibracional con bb_e/BI_e rama {rama}",
+        before=f"x_e={x_e:g}, y_e={y_e:g}, z_e={z_e:g}, f_e={f_e:g}, g_e={g_e:g}, h_e={h_e_vib:g}, i_e={i_e:g}, j_e={j_e:g}, k_e={k_e:g}, l_e={l_e_vib:g}, m_e={m_e_vib:g}, n_e={n_e_vib:g}, o_e={o_e_vib:g}, p_e={p_e_vib:g}, q_e={q_e_vib:g}, r_e={r_e_vib:g}, s_e={s_e_vib:g}, t_e={t_e_vib:g}, u_e={u_e_vib:g}, v_e={v_e_vib:g}, w_e={w_e_vib:g}, x_e={x_e_vib:g}, y_e={y_e_vib:g}, z_e25={z_e_vib25:g}, aa_e={aa_e_vib:g}, ab_e={ab_e_vib:g}, ac_e={ac_e_vib:g}, ad_e={ad_e_vib:g}, ae_e={ae_e_vib:g}, af_e={af_e_vib:g}, ag_e={ag_e_vib:g}, ah_e={ah_e_vib:g}, ai_e={ai_e_vib:g}, aj_e={aj_e_vib:g}, ak_e={ak_e_vib:g}, al_e={al_e_vib:g}, am_e={am_e_vib:g}, an_e={an_e_vib:g}, ao_e={ao_e_vib:g}, ap_e={ap_e_vib:g}, aq_e={aq_e_vib:g}, ar_e={ar_e_vib:g}, as_e={as_e_vib:g}, at_e={at_e_vib:g}, au_e={au_e_vib:g}, av_e={av_e_vib:g}, aw_e={aw_e_vib:g}, ax_e={ax_e_vib:g}, ay_e={ay_e_vib:g}, az_e={az_e_vib:g}, ba_e={ba_e_vib:g}, bb_e={bb_e_vib:g}, AH_e={ah_e:g}, AI_e={ai_e:g}, AJ_e={aj_e:g}, AK_e={ak_e:g}, AL_e={al_e:g}, AM_e={am_e:g}, AN_e={an_e:g}, AO_e={ao_e:g}, AP_e={ap_e:g}, AQ_e={aq_e:g}, AR_e={ar_e:g}, AS_e={as_e:g}, AT_e={at_e:g}, AU_e={au_e:g}, AV_e={av_e:g}, AW_e={aw_e:g}, AX_e={ax_e:g}, AY_e={ay_e:g}, AZ_e={az_e:g}, BA_e={ba_e:g}, BB_e={bb_e:g}, BC_e={bc_e:g}, BD_e={bd_e:g}, BE_e={be_e:g}, BF_e={bf_e:g}, BG_e={bg_e:g}, BH_e={bh_e:g}, BI_e={bi_e:g} Hz, v={v_ini}, J={j_ini}->{j_fin}",
+        after=f"deltaE={delta_e:.6g} J (termino bb_e {term_bb_vib:.6g} J, BI_e {term_bi:.6g} J)",
+        why="Dunham truncado hasta bb_e/BI_e suministrados; segundo camino: suma de los ciento siete terminos.",
+    )
+    return {
+        "valores": {
+            "delta_E_J": delta_e, "delta_E_eV": delta_e / _cte("e"),
+            "lambda_m": lam,
+            "termino_z_e_vib25_J": term_ze_vib25,
+            "termino_aa_e_vib_J": term_aa_vib,
+            "termino_ab_e_vib_J": term_ab_vib,
+            "termino_ac_e_vib_J": term_ac_vib,
+            "termino_ad_e_vib_J": term_ad_vib,
+            "termino_ae_e_vib_J": term_ae_vib,
+            "termino_af_e_vib_J": term_af_vib,
+            "termino_ag_e_vib_J": term_ag_vib,
+            "termino_ah_e_vib_J": term_ah_vib,
+            "termino_ai_e_vib_J": term_ai_vib,
+            "termino_aj_e_vib_J": term_aj_vib,
+            "termino_ak_e_vib_J": term_ak_vib,
+            "termino_al_e_vib_J": term_al_vib,
+            "termino_am_e_vib_J": term_am_vib,
+            "termino_an_e_vib_J": term_an_vib,
+            "termino_ao_e_vib_J": term_ao_vib,
+            "termino_ap_e_vib_J": term_ap_vib,
+            "termino_aq_e_vib_J": term_aq_vib,
+            "termino_ar_e_vib_J": term_ar_vib,
+            "termino_as_e_vib_J": term_as_vib,
+            "termino_at_e_vib_J": term_at_vib,
+            "termino_au_e_vib_J": term_au_vib,
+            "termino_av_e_vib_J": term_av_vib,
+            "termino_aw_e_vib_J": term_aw_vib,
+            "termino_ax_e_vib_J": term_ax_vib,
+            "termino_ay_e_vib_J": term_ay_vib,
+            "termino_az_e_vib_J": term_az_vib,
+            "termino_ba_e_vib_J": term_ba_vib,
+            "termino_bb_e_vib_J": term_bb_vib,
+            "termino_AG_e_J": term_ag,
+            "termino_AH_e_J": term_ah,
+            "termino_AI_e_J": term_ai,
+            "termino_AJ_e_J": term_aj,
+            "termino_AK_e_J": term_ak,
+            "termino_AL_e_J": term_al,
+            "termino_AM_e_J": term_am,
+            "termino_AN_e_J": term_an,
+            "termino_AO_e_J": term_ao,
+            "termino_AP_e_J": term_ap,
+            "termino_AQ_e_J": term_aq,
+            "termino_AR_e_J": term_ar,
+            "termino_AS_e_J": term_as,
+            "termino_AT_e_J": term_at,
+            "termino_AU_e_J": term_au,
+            "termino_AV_e_J": term_av,
+            "termino_AW_e_J": term_aw,
+            "termino_AX_e_J": term_ax,
+            "termino_AY_e_J": term_ay,
+            "termino_AZ_e_J": term_az,
+            "termino_BA_e_J": term_ba,
+            "termino_BB_e_J": term_bb,
+            "termino_BC_e_J": term_bc,
+            "termino_BD_e_J": term_bd,
+            "termino_BE_e_J": term_be,
+            "termino_BF_e_J": term_bf,
+            "termino_BG_e_J": term_bg,
+            "termino_BH_e_J": term_bh,
+            "termino_BI_e_J": term_bi,
+            "J_final": float(j_fin), "rama": rama,
+        },
+        "unidades": {
+            "delta_E_J": "J", "delta_E_eV": "eV",
+            "lambda_m": "m", "termino_z_e_vib25_J": "J",
+            "termino_aa_e_vib_J": "J", "termino_ab_e_vib_J": "J", "termino_ac_e_vib_J": "J", "termino_ad_e_vib_J": "J", "termino_ae_e_vib_J": "J", "termino_af_e_vib_J": "J", "termino_ag_e_vib_J": "J", "termino_ah_e_vib_J": "J", "termino_ai_e_vib_J": "J", "termino_aj_e_vib_J": "J", "termino_ak_e_vib_J": "J", "termino_al_e_vib_J": "J", "termino_am_e_vib_J": "J", "termino_an_e_vib_J": "J", "termino_ao_e_vib_J": "J", "termino_ap_e_vib_J": "J", "termino_aq_e_vib_J": "J", "termino_ar_e_vib_J": "J", "termino_as_e_vib_J": "J", "termino_at_e_vib_J": "J", "termino_au_e_vib_J": "J", "termino_av_e_vib_J": "J", "termino_aw_e_vib_J": "J", "termino_ax_e_vib_J": "J", "termino_ay_e_vib_J": "J", "termino_az_e_vib_J": "J", "termino_ba_e_vib_J": "J", "termino_bb_e_vib_J": "J", "termino_AG_e_J": "J",
+            "termino_AH_e_J": "J", "termino_AI_e_J": "J", "termino_AJ_e_J": "J", "termino_AK_e_J": "J", "termino_AL_e_J": "J", "termino_AM_e_J": "J", "termino_AN_e_J": "J", "termino_AO_e_J": "J", "termino_AP_e_J": "J", "termino_AQ_e_J": "J", "termino_AR_e_J": "J", "termino_AS_e_J": "J", "termino_AT_e_J": "J", "termino_AU_e_J": "J", "termino_AV_e_J": "J", "termino_AW_e_J": "J", "termino_AX_e_J": "J", "termino_AY_e_J": "J", "termino_AZ_e_J": "J", "termino_BA_e_J": "J", "termino_BB_e_J": "J", "termino_BC_e_J": "J", "termino_BD_e_J": "J", "termino_BE_e_J": "J", "termino_BF_e_J": "J", "termino_BG_e_J": "J", "termino_BH_e_J": "J", "termino_BI_e_J": "J", "J_final": "1", "rama": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "descomposicion_ciento_siete_terminos",
+                     f"deltaE={delta_e:.6g}, suma={suma_terminos:.6g}"),
+        "hipotesis": (
+            ("dunham_truncado_hasta_bbe_bie", "asumida"),
+            ("constantes_suministradas", "cumplida"),
+        ),
+    }
