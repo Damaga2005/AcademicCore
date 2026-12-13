@@ -658,3 +658,51 @@ def test_trazado_conico_limite_esferico_y_paraxial():
         r_esf_p.valores["altura_marginal_salida_m"], rel=1e-3)
     with pytest.raises(Exception):
         _calc("trazado_optico_conico", {**base, "constantes_conicas_k": [-1.0]})
+
+def test_sensibilidad_tolerancias_optica():
+    base = {"radios_m": [0.1, -0.08], "indices_antes": [1.0, 1.5],
+            "indices_despues": [1.5, 1.0], "espesores_siguientes_m": [0.01],
+            "distancia_objeto_m": 0.5, "posicion_stop_m": -0.1, "radio_stop_m": 0.02,
+            "constantes_conicas_k": [-1.0, -1.0]}
+    paso = 1e-5
+    r = _calc("sensibilidad_tolerancias_optica",
+              {**base, "superficie_afectada_j": 0,
+               "paso_descentrado_m": paso, "paso_radio_m": paso})
+    assert r.ok
+    # La nominal reproduce el trazado conico sin perturbar
+    r_nom = _calc("trazado_optico_conico", base)
+    assert r.valores["altura_marginal_salida_m"] == pytest.approx(
+        r_nom.valores["altura_marginal_salida_m"], rel=1e-9)
+    assert r.valores["altura_marginal_primera_superficie_m"] == pytest.approx(
+        r_nom.valores["altura_marginal_primera_superficie_m"], rel=1e-9)
+    # Derivada en radio: diferencias centradas cruzadas con la operacion conica
+    r_mas = _calc("trazado_optico_conico",
+                  {**base, "radios_m": [0.1 + paso, -0.08]})
+    r_menos = _calc("trazado_optico_conico",
+                    {**base, "radios_m": [0.1 - paso, -0.08]})
+    deriv_esp = ((r_mas.valores["altura_marginal_salida_m"]
+                  - r_menos.valores["altura_marginal_salida_m"]) / (2 * paso))
+    assert r.valores["sensibilidad_marginal_salida_radio"] == pytest.approx(deriv_esp, rel=1e-6)
+    # Descentrado en la primera superficie: oraculo implicito independiente.
+    # Rayo marginal recta objeto(-0.5,0)->stop(-0.1,0.02): y = 0.05*(z+0.5).
+    # Paraboloide k=-1 descentrado: (y-off)^2 - 2*R*z = 0 (zeta=z, vertice 0).
+    def altura_primera(off: float) -> float:
+        m = 0.05
+        # (m*(z+0.5)-off)^2 - 0.2*z = 0  ->  a z^2 + b z + c = 0
+        a = m * m
+        b = 2 * m * (0.5 * m - off) - 0.2
+        c = (0.5 * m - off) ** 2
+        disc = b * b - 4 * a * c
+        z = (-b - math.sqrt(disc)) / (2 * a)
+        return m * (z + 0.5)
+    deriv_d_esp = (altura_primera(paso) - altura_primera(-paso)) / (2 * paso)
+    assert r.valores["sensibilidad_marginal_primera_descentrado"] == pytest.approx(
+        deriv_d_esp, rel=1e-6, abs=1e-9)
+    with pytest.raises(Exception):
+        _calc("sensibilidad_tolerancias_optica",
+              {**base, "superficie_afectada_j": 0,
+               "paso_descentrado_m": 0.0, "paso_radio_m": paso})
+    with pytest.raises(Exception):
+        _calc("sensibilidad_tolerancias_optica",
+              {**base, "superficie_afectada_j": 5,
+               "paso_descentrado_m": paso, "paso_radio_m": paso})

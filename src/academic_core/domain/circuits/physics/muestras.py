@@ -1528,6 +1528,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
 
     "trazado_optico_conico": {"radios_m": [0.1], "indices_antes": [1.0], "indices_despues": [1.5], "espesores_siguientes_m": [], "distancia_objeto_m": 0.5, "posicion_stop_m": -0.1, "radio_stop_m": 0.02, "constantes_conicas_k": [-1.0]},
 
+    "sensibilidad_tolerancias_optica": {"radios_m": [0.1, -0.08], "indices_antes": [1.0, 1.5], "indices_despues": [1.5, 1.0], "espesores_siguientes_m": [0.01], "distancia_objeto_m": 0.5, "posicion_stop_m": -0.1, "radio_stop_m": 0.02, "constantes_conicas_k": [-1.0, -1.0], "superficie_afectada_j": 0, "paso_descentrado_m": 1e-05, "paso_radio_m": 1e-05},
+
 }
 
 

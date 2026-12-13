@@ -131,6 +131,8 @@ ALIAS: dict[str, tuple[str, ...]] = {
     "superficie conica": ("trazado_optico_conico",),
     "paraboloide": ("trazado_optico_conico",),
     "asferica": ("trazado_optico_conico",),
+    "tolerancia optica": ("sensibilidad_tolerancias_optica",),
+    "descentrado": ("sensibilidad_tolerancias_optica",),
     "creacion de particulas": ("colision_relativista_creacion",),
     "colision inelastica relativista": ("colision_relativista_creacion",),
     "multicuerpo": ("colision_relativista_multicuerpo",),

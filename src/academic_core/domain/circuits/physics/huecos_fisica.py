@@ -2502,3 +2502,218 @@ def trazado_optico_conico(entrada: dict[str, Any], traza: Trace) -> dict[str, An
         ),
     }
 
+def sensibilidad_tolerancias_optica(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Sensibilidad a tolerancias de una superficie via el trazado exacto (PHY-OPT-001).
+
+    Misma entrada que trazado_optico_conico, mas la superficie afectada
+    `superficie_afectada_j` y los pasos de diferencias finitas
+    `paso_descentrado_m` y `paso_radio_m` (no nulos, suministrados). Se
+    traza el sistema nominal y cuatro realizaciones perturbadas
+    (descentrado +/- paso en el vertice de la superficie y radio
+    +/paso) con la misma interseccion exacta rayo-cuadrica y Snell
+    vectorial del trazado conico, descentrando la cuadrica en Y.
+    Las sensibilidades son las derivadas centradas (h(+d)-h(-d))/(2d)
+    de las alturas marginal (primera superficie y salida) y principal
+    (salida). Segundo camino: cada derivada centrada se contrasta con
+    la unilateral (h(+d)-h_nominal)/d dentro de una tolerancia de
+    truncamiento declarada; en los tests, la nominal y la derivada en
+    radio se contrastan ademas contra la operacion trazado_optico_conico.
+    Tolerancias de una sola superficie sin correlaciones ni presupuesto
+    estadistico: eso queda fuera del alcance declarado.
+    """
+    def _lista(clave: str, minimo: int = 1) -> list[float]:
+        crudo = req(entrada, clave)
+        if not isinstance(crudo, (list, tuple)) or len(crudo) < minimo:
+            raise error("BAD_INPUT", f"la clave debe ser una lista de longitud >= {minimo}")
+        try:
+            return [float(v) for v in crudo]
+        except (TypeError, ValueError):
+            raise error("BAD_INPUT", "la lista debe ser numerica") from None
+    radios = _lista("radios_m")
+    n_antes = _lista("indices_antes")
+    n_despues = _lista("indices_despues")
+    espesores = _lista("espesores_siguientes_m", minimo=0)
+    conicas = _lista("constantes_conicas_k")
+    if len({len(radios), len(n_antes), len(n_despues), len(conicas)}) != 1 \
+            or len(espesores) != len(radios) - 1:
+        raise error("BAD_INPUT", "radios/indices/k de igual longitud y espesores_siguientes_m de longitud n_superficies-1")
+    if any(not math.isfinite(k) for k in conicas) or any(r == 0 for r in radios):
+        raise error("BAD_INPUT", "constantes conicas finitas y radios no nulos requeridos")
+    crudo_j = req(entrada, "superficie_afectada_j")
+    if isinstance(crudo_j, bool) or not isinstance(crudo_j, (int, float)) \
+            or int(crudo_j) != crudo_j or not (0 <= int(crudo_j) < len(radios)):
+        raise error("BAD_INPUT", f"superficie_afectada_j debe ser un indice valido en [0, {len(radios) - 1}], llego {crudo_j!r}")
+    j_af = int(crudo_j)
+    if math.isinf(radios[j_af]):
+        raise error("BAD_INPUT", "la superficie afectada es un plano: descentrado y error de radio no le aplican")
+    paso_d = num(entrada, "paso_descentrado_m")
+    paso_r = num(entrada, "paso_radio_m")
+    if paso_d == 0 or paso_r == 0:
+        raise error("BAD_INPUT", "paso_descentrado_m y paso_radio_m deben ser no nulos (pasos de diferencias finitas)")
+    radio_af = radios[j_af]
+    if (radio_af + paso_r) * radio_af <= 0 or (radio_af - paso_r) * radio_af <= 0:
+        raise error("BAD_INPUT", "paso_radio_m cruza el cero del radio afectado: tolerancia no fisica declarada")
+    dist_obj = num(entrada, "distancia_objeto_m")
+    z_stop = num(entrada, "posicion_stop_m")
+    radio_stop = num(entrada, "radio_stop_m")
+    if dist_obj <= 0 or radio_stop <= 0 or any(n == 0 for n in n_antes + n_despues):
+        raise error("BAD_INPUT", "distancia_objeto_m y radio_stop_m > 0 e indices no nulos requeridos")
+    z_vertices = [0.0]
+    for d in espesores:
+        z_vertices.append(z_vertices[-1] + d)
+
+    def normalizar(dz: float, dy: float) -> tuple[float, float]:
+        norma = math.hypot(dz, dy)
+        return (dz / norma, dy / norma)
+
+    def trazar(radios_p: list[float], offsets: list[float]) -> tuple[list[float], list[float]]:
+        def intersectar(oz: float, oy: float, dz: float, dy: float, j: int):
+            radio = radios_p[j]
+            zv = z_vertices[j]
+            oy_rel = oy - offsets[j]
+            if math.isinf(radio):
+                if abs(dz) < 1e-15:
+                    return None
+                t_par = (zv - oz) / dz
+                return (oz + dz * t_par, oy + dy * t_par) if t_par > 1e-12 else None
+            k_con = conicas[j]
+            zeta0 = oz - zv
+            coef_a = dy * dy + (1.0 + k_con) * dz * dz
+            coef_b = 2.0 * oy_rel * dy - 2.0 * radio * dz + 2.0 * (1.0 + k_con) * zeta0 * dz
+            coef_c = oy_rel * oy_rel - 2.0 * radio * zeta0 + (1.0 + k_con) * zeta0 * zeta0
+            raices: list[float] = []
+            if abs(coef_a) < 1e-300:
+                if abs(coef_b) > 1e-300:
+                    raices = [-coef_c / coef_b]
+            else:
+                disc = coef_b * coef_b - 4.0 * coef_a * coef_c
+                if disc < 0:
+                    return None
+                raiz = math.sqrt(disc)
+                raices = sorted([(-coef_b - raiz) / (2.0 * coef_a), (-coef_b + raiz) / (2.0 * coef_a)])
+            for t_par in raices:
+                if t_par > 1e-12:
+                    return (oz + dz * t_par, oy + dy * t_par)
+            return None
+
+        def refractar(dz: float, dy: float, pz: float, py: float, j: int) -> tuple[float, float]:
+            radio = radios_p[j]
+            if math.isinf(radio):
+                nz, ny = 1.0, 0.0
+            else:
+                zeta = pz - z_vertices[j]
+                nz, ny = normalizar(-2.0 * radio + 2.0 * (1.0 + conicas[j]) * zeta,
+                                    2.0 * (py - offsets[j]))
+            if dz * nz + dy * ny > 0:
+                nz, ny = -nz, -ny
+            cos_i = -(dz * nz + dy * ny)
+            eta = n_antes[j] / n_despues[j]
+            sin2_t = eta * eta * (1.0 - cos_i * cos_i)
+            if sin2_t > 1.0:
+                raise error("BAD_INPUT", f"reflexion total interna en la superficie {j + 1} del trazado perturbado")
+            cos_t = math.sqrt(1.0 - sin2_t)
+            tz = eta * dz + (eta * cos_i - cos_t) * nz
+            ty = eta * dy + (eta * cos_i - cos_t) * ny
+            return normalizar(tz, ty)
+
+        alturas_m: list[float] = []
+        alturas_p: list[float] = []
+        oz, oy = -dist_obj, 0.0
+        dm = normalizar(z_stop + dist_obj, radio_stop)
+        dp = normalizar(z_stop + dist_obj, 0.0)
+        for j in range(len(radios_p)):
+            pm = intersectar(oz, oy, dm[0], dm[1], j)
+            pp = intersectar(oz, oy, dp[0], dp[1], j)
+            if pm is None or pp is None:
+                raise error("BAD_INPUT", f"el rayo no alcanza la superficie {j + 1}")
+            if j == 0 and pm[1] < 0:
+                raise error("BAD_INPUT", "el rayo marginal cruza el eje antes de la primera superficie")
+            alturas_m.append(pm[1])
+            alturas_p.append(pp[1])
+            dm = refractar(dm[0], dm[1], pm[0], pm[1], j)
+            dp = refractar(dp[0], dp[1], pp[0], pp[1], j)
+            oz, oy = pm
+        return alturas_m, alturas_p
+
+    offsets0 = [0.0] * len(radios)
+    def _con_offsets(delta: float) -> list[float]:
+        offs = list(offsets0)
+        offs[j_af] = delta
+        return offs
+    def _con_radio(delta: float) -> list[float]:
+        rr = list(radios)
+        rr[j_af] = radios[j_af] + delta
+        return rr
+    realizaciones: dict[str, tuple[list[float], list[float]]] = {}
+    for nombre, rr, offs in (
+        ("nominal", radios, offsets0),
+        ("descentrado_mas", radios, _con_offsets(paso_d)),
+        ("descentrado_menos", radios, _con_offsets(-paso_d)),
+        ("radio_mas", _con_radio(paso_r), offsets0),
+        ("radio_menos", _con_radio(-paso_r), offsets0),
+    ):
+        try:
+            realizaciones[nombre] = trazar(rr, offs)
+        except Exception as exc:
+            raise error("BAD_INPUT", f"trazado perturbado ({nombre}) imposible: {exc}") from None
+    nom_m, nom_p = realizaciones["nominal"]
+    def _derivada(nombre_mas: str, nombre_menos: str, paso: float, salida: int, principal: bool = False) -> float:
+        mas = realizaciones[nombre_mas][1 if principal else 0][salida]
+        menos = realizaciones[nombre_menos][1 if principal else 0][salida]
+        return (mas - menos) / (2.0 * paso)
+    sens_d_pri = _derivada("descentrado_mas", "descentrado_menos", paso_d, 0)
+    sens_r_pri = _derivada("radio_mas", "radio_menos", paso_r, 0)
+    sens_d_sal = _derivada("descentrado_mas", "descentrado_menos", paso_d, -1)
+    sens_r_sal = _derivada("radio_mas", "radio_menos", paso_r, -1)
+    sens_d_prin = _derivada("descentrado_mas", "descentrado_menos", paso_d, -1, principal=True)
+    sens_r_prin = _derivada("radio_mas", "radio_menos", paso_r, -1, principal=True)
+    delta_d_sal = realizaciones["descentrado_mas"][0][-1] - nom_m[-1]
+    delta_r_sal = realizaciones["radio_mas"][0][-1] - nom_m[-1]
+    def _acuerda(central: float, unilateral: float) -> bool:
+        return abs(central - unilateral) <= 0.1 * max(1.0, abs(central))
+    verificado = (_acuerda(sens_d_sal, delta_d_sal / paso_d)
+                  and _acuerda(sens_r_sal, delta_r_sal / paso_r))
+    traza.add(
+        kind="metodo", rule="optica.sensibilidad_tolerancias_trazado",
+        label="Sensibilidad a tolerancias por diferencias centradas del trazado exacto",
+        before=f"superficie {j_af + 1}, pasos descentrado={paso_d:g} m, radio={paso_r:g} m",
+        after=f"d(alt_marg_salida)/d(descentrado)={sens_d_sal:.6g}, /d(radio)={sens_r_sal:.6g}",
+        why="Derivadas centradas del trazado exacto conico descentrado/perturbado; segundo camino: acuerdo con la derivada unilateral dentro de la tolerancia de truncamiento declarada.",
+    )
+    return {
+        "valores": {
+            "altura_marginal_primera_superficie_m": nom_m[0],
+            "altura_marginal_salida_m": nom_m[-1],
+            "altura_principal_salida_m": nom_p[-1],
+            "delta_marginal_salida_descentrado_m": delta_d_sal,
+            "delta_marginal_salida_radio_m": delta_r_sal,
+            "sensibilidad_marginal_primera_descentrado": sens_d_pri,
+            "sensibilidad_marginal_primera_radio": sens_r_pri,
+            "sensibilidad_marginal_salida_descentrado": sens_d_sal,
+            "sensibilidad_marginal_salida_radio": sens_r_sal,
+            "sensibilidad_principal_salida_descentrado": sens_d_prin,
+            "sensibilidad_principal_salida_radio": sens_r_prin,
+            "superficie_afectada_j": float(j_af),
+        },
+        "unidades": {
+            "altura_marginal_primera_superficie_m": "m",
+            "altura_marginal_salida_m": "m",
+            "altura_principal_salida_m": "m",
+            "delta_marginal_salida_descentrado_m": "m",
+            "delta_marginal_salida_radio_m": "m",
+            "sensibilidad_marginal_primera_descentrado": "1",
+            "sensibilidad_marginal_primera_radio": "1",
+            "sensibilidad_marginal_salida_descentrado": "1",
+            "sensibilidad_marginal_salida_radio": "1",
+            "sensibilidad_principal_salida_descentrado": "1",
+            "sensibilidad_principal_salida_radio": "1",
+            "superficie_afectada_j": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "fd_centrada_vs_unilateral", f"d_descentrado={sens_d_sal:.6g}, d_radio={sens_r_sal:.6g}"),
+        "hipotesis": (
+            ("tolerancia_una_superficie_sin_correlaciones", "asumida"),
+            ("pasos_fd_suministrados_no_nulos", "cumplida"),
+            ("superficie_afectada_no_plana", "cumplida"),
+        ),
+    }
+
