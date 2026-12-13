@@ -1,4 +1,4 @@
-# Diseño Digital, fase DL-14 cortes 1 (asíncronos en modo fundamental), 2 y 3 (contadores): matriz de trazabilidad
+# Diseño Digital, fase DL-14 cortes 1 (asíncronos en modo fundamental), 2, 3 y 4 (contadores): matriz de trazabilidad
 
 Fecha: 2026-12-13. Rama: `claude/peaceful-shannon-ge2ab1`.
 
@@ -32,6 +32,21 @@ motor; tras corregir una transcripción mía (§2.4), 11 coinciden y 1 discrepa 
 Johnson autocorrector mínimo). La temporización y el borrado asíncrono **no** tienen caso
 oficial (§4).
 
+**Corte 4 (división de frecuencia, contadores de rizado, registros e interfaz de
+contadores):** módulos nuevos `seq/division.py` (recorrido y cronograma de un contador dado,
+división de cada salida, diseño de divisores por N con un ciclo de trabajo, cadenas de
+divisores y módulo por decodificación con borrado asíncrono o síncrono), `seq/rizado.py`
+(contadores asíncronos de rizado con T, JK o D, por flanco de subida o de bajada, hacia
+arriba o hacia abajo, módulo N por borrado; análisis con retardos: secuencia asentada,
+estados transitorios, retardo de cada salida y periodo mínimo) y `seq/registros_diseno.py`
+(registro universal de n bits sintetizado con una operación por combinación de controles y
+simulación de sus ecuaciones). Servicio `application/digital_contadores.py` y pestaña
+«Contadores» de la vista secuencial (`ui/digital_contadores_view.py`): diseño con diagrama
+de estados (los no usados y los ilegales con otro borde, no solo con color) y cronograma,
+divisores, rizado y registros. Catálogo en §2.5: el reservado 5 (21 casos de 3 fuentes) se
+pasó una vez sin tocar el motor: 21 coinciden. La frecuencia máxima de un contador de
+rizado **no** tiene caso oficial (§4).
+
 ## 1. Comprobaciones (local, Linux, Python 3.13)
 
 | Orden | Resultado |
@@ -44,6 +59,11 @@ oficial (§4).
 | Mutaciones de `seq/contadores.py` (12) | 9 detectadas. 3 vivas: no preferir en la búsqueda voraz los candidatos que dejan menos no usados sin entrar (el resultado sigue arrancando solo: es una preferencia, no una propiedad comprobable), y quitar las comprobaciones de código repetido y de nombres raros (los errores los da igual otra capa, `fsm` o el analizador de expresiones, como `ValidationError`) |
 | Corte 3: `QT_QPA_PLATFORM=offscreen python -m pytest -n 3 -o addopts="" -p no:cacheprovider -q tests/test_dl14_*.py` + `test_architecture.py`, `test_dl13_idioma_ajustes.py`, `test_dl13_idioma_en.py`, `test_dl13_mensajes.py`, `test_dl13_plantillas_corte23.py`, `test_dl13_vocabulario_es.py`, `test_dl8_secuencial.py`, `test_dl8_validacion_oficial.py`, `test_dl8b_secuencial.py`, `test_dl8b_sta.py`, `test_dl8b_sta_periodos.py`, `test_dl_pipeline_lista.py` | **1190 passed, 19 skipped, 15 xfailed**, 0 failed (el xfail nuevo: `PUR-LHW10-2-ecuaciones`) |
 | Mutaciones de lo nuevo de `seq/contadores.py` (14: exacto, alternativas, entradas, retención, temporización, asíncrona, salidas, `preferir_autoarranque`) | 12 detectadas de entrada; las 2 vivas (retención vacía; salidas sin indiferencias) las detectan 2 pruebas añadidas: 14/14 |
+| Corte 4, reservado 5, primera y única pasada sin tocar el motor: `python -m pytest -q -p no:cacheprovider -o addopts= tests/test_dl14_validacion_contadores_reservado5.py -k caso_oficial` | **21 passed** |
+| Corte 4: `QT_QPA_PLATFORM=offscreen OMP_THREAD_LIMIT=1 python -m pytest -n 3 -o addopts="" -p no:cacheprovider -q tests/test_dl14_*.py` + `test_dl13_mensajes.py`, `idioma_en`, `idioma_ajustes`, `vocabulario_es`, `todas_las_plantillas`, `auditoria_plantillas`, `glosario_en`, `textos_regional`, `errores_e0_y_citas`, `plantillas_corte23`, `accesibilidad_idioma`, `test_architecture.py`, `test_dl8_secuencial.py`, `test_dl8_validacion_oficial.py`, `test_dl8b_secuencial.py`, `test_dl8b_sta.py`, `test_dl8b_sta_periodos.py`, `test_dl8b_ui_secuencial.py`, `test_dl_pipeline_lista.py` | **1664 passed, 19 skipped, 15 xfailed**, 0 failed (`test_dl14_contadores_corte4.py`: 342 pruebas; reservado 5: 23) |
+| Corte 4: `QT_QPA_PLATFORM=offscreen OMP_THREAD_LIMIT=1 python -m pytest -n 3 -o addopts="" -p no:cacheprovider -q tests/test_dl13_*.py tests/test_dl12_ui_ejercicios.py tests/test_dl9_bloques.py`; después, solo, `tests/test_dl13_rendimiento.py::test_r5_reconocimiento_de_imagen` | **1010 passed**, 0 failed; **1 passed**. En una primera pasada con más pruebas en paralelo, `test_r5_reconocimiento_de_imagen` falló por tiempo (23,7 s frente al tope de 10 s del OCR); en estas dos pasadas pasa. No se ha medido más: la relación con la carga es una hipótesis |
+| Mutaciones de `seq/division.py`, `seq/rizado.py` y `seq/registros_diseno.py` (16, con las dos pruebas del corte 4; copia de seguridad y `cmp` tras cada una) | 10 detectadas de entrada. De las 6 vivas, 3 las detectan 3 pruebas añadidas (⌊n/2⌋ por defecto en un divisor impar; carga síncrona que ya activa el decodificador; transitorio decodificado por PRE): 13/16. Las otras 3 son equivalentes: el ancho interno de una década (4 o 5 bits) no cambia qué bits decodifican; los eventos de una etapa están ordenados en el tiempo, así que el último retardo es el máximo; la variable Qk se añade siempre a las de cada bit del registro |
+| `ruff check` de los módulos, el servicio, las vistas y las pruebas nuevas del corte 4 | sin avisos (tras `--fix`: orden de importaciones, `removesuffix`, literales `Decimal`) |
 | `ruff check src/academic_core/domain/digital/seq/fundamental.py tests/test_dl14_*.py` | sin avisos |
 | Mutaciones a mano (19 escritas; 17 aplicables) sobre `fundamental.py`, con las tres pruebas DL-14 | 13 detectadas. De las 4 vivas, 3 son equivalentes: un estado final de una sola casilla nunca tiene sucesores; el requisito de una casilla estable es trivial; `puede_fijar` solo poda, porque una ruta errónea la rechaza después el requisito de su propia fila. La cuarta (quitar la guarda de ciclos al seguir una ruta ya fijada) no se ha podido provocar con una tabla. En la primera tanda sobrevivieron 3 más (verificación que nunca falla, búsqueda que se queda con la primera asignación y rutas por casillas «-» de otra fila); las detectan 3 pruebas añadidas |
 
@@ -321,6 +341,69 @@ Motivo de la discrepancia (`xfail(strict=True)`):
 Total DL-14 (cortes 1 a 3): 85 ejemplos oficiales en el alcance, 74 coinciden, 11 discrepan
 y 3 excluidos.
 
+### 2.5 Parte D: división de frecuencia, contadores de rizado y registros (corte 4)
+
+`tests/test_dl14_validacion_contadores_reservado5.py`. El test transcribe el circuito como
+se dibuja (tipo de biestable, flanco, de qué salida toma el reloj cada etapa, ecuaciones de
+las entradas), los datos con sus unidades, las ondas de entrada leídas de la figura en cada
+flanco y la respuesta impresa. El motor simula (`recorrido`, `analizar_rizado`,
+`simular_registro`), calcula (`frecuencias`, `modulo_por_decodificacion`) o diseña
+(`disenar_registro`).
+
+| Prefijo | Fuente | URL | SHA-256 |
+|---|---|---|---|
+| `KUPH-CNT-` | T. R. Kuphaldt, «Counters» (worksheet), All About Circuits, CC BY 1.0; extracto literal en `docs/labs/fuentes/kuphaldt/counters.md` | https://www.allaboutcircuits.com/worksheets/counters/ (páginas 1 a 12: `…/counters/2/` … `…/counters/12/`); figuras `https://sub.allaboutcircuits.com/images/quiz/<id>.png` con `<id>` = 01374x01, 04050x01, 04051x01, 04052x01, 01398x01, 01398x03, 01397x02, 01427x01, 01427x03, 01475x01, 02956x01, 03073x01 | página HTML (cambia); no se versionan las figuras |
+| `MUD-` | M. Mudawar, COE 202, KFUPM, «Modular Sequential Circuits», diap. 16-22 | https://faculty.kfupm.edu.sa/coe/mudawar/coe202/lectures/16-ModularSequentialCircuits.pdf | `eb32205ec9ba4df0e500c84162a60895da8a7666f42c2535217d1fe811c8788f` |
+| `ASH-` | A. S. Hasan Mahmoud, EE 151/200, KFUPM, «Unit 5», diap. 28 | https://faculty.kfupm.edu.sa/COE/ashraf/RichFilesTeaching/EE151_200/Unit_5_Ashraf.pdf | `45305bff1e2e9a608c0e6f1334f3230c22ea1f1628643fe1009992de4ea87223` |
+| `OAK-F24-` | D. Llamocca, ECE 2700, Oakland Univ., Fall 2024, Homework 3 solution, problema 4 | https://www.secs.oakland.edu/~llamocca/Courses/ECE2700/F24/Solutions%20-%20Homework%203.pdf | `e07e8327107f17e67a2ddc497579453385230f215bdb54f2206c8d72aa0d194a` |
+| `OAK-W21-` | D. Llamocca, ECE 2700, Oakland Univ., Winter 2021, Homework 3 solution, problema 4 | https://www.secs.oakland.edu/~llamocca/Courses/ECE2700/W21/Solutions%20-%20Homework%203.pdf | `490df5e419b17e8dfb83480dc6b5c6ec216e3e8c7f0f176c869645f4808a7ef4` |
+
+**Reservado 5** (transcrito después de escribir los tres módulos y pasado **una vez** sin
+tocar el motor): 21 de 21 coinciden en la primera pasada. **Aviso de independencia:**
+durante el desarrollo, antes de escribir el test, pasé el motor como prueba de humo por
+circuitos parecidos a OAK-F24 (la secuencia del registro), Q6 y Q7 (recorridos), la onda
+del Johnson de Q12, las cadenas de Q21 y Q34 y los módulos 60 y 61 de Q20. Esos casos no
+son ciegos del todo; el motor no se cambió por ellos (ya daban la respuesta impresa). Tras
+la primera pasada solo cambié la forma de escribir el valor esperado de Q21 y Q34 (literales
+`Decimal` en hercios en vez de leer el texto de la respuesta con `frecuencia` del propio
+motor); el resultado no cambió.
+
+Renombres (solo nombres, porque el motor exige variables como `S1` o `Q0`): en Oakland
+`s_l` → `S` y `din` → `L` (la entrada serie que entra por Q0); en Mudawar `τ` → `tpd = 1`.
+En Oakland la habilitación E se modela como un control más (E = 0 conserva con cualquier
+`S`) y `resetn = 0` en el primer flanco como `borrado`.
+
+| Caso | Pregunta | Entrada del motor | Respuesta oficial | Estado |
+|---|---|---|---|---|
+| `KUPH-CNT-Q3` | sentido de un rizado de 2 JK (J = K = 1) por flanco de subida, reloj = Q | `analizar_rizado(contador_rizado(2, "JK", "asc", "Q"))` | «counts in the down direction» | coincide |
+| `KUPH-CNT-Q31` | sentido de un síncrono de 2 JK (J1 = K1 = Q0) | `recorrido("JK", …)` | «synchronous up counter» | coincide |
+| `KUPH-CNT-Q32` | rizado de 2 JK por flanco de bajada, reloj = Q | `analizar_rizado` | «asynchronous up counter» | coincide |
+| `KUPH-CNT-Q33` | rizado de 3 JK por flanco de subida, reloj = Q | `analizar_rizado` | «asynchronous down counter» | coincide |
+| `KUPH-CNT-Q7-sentido` | síncrono de 2 JK con J1 = K1 = Q0' | `recorrido` | «counts down» | coincide |
+| `KUPH-CNT-Q7-cronograma` | cronograma de 8 pulsos | `recorrido(ciclos=8).cronograma` | Q0 = 010101010, Q1 = 011001100 | coincide |
+| `KUPH-CNT-Q6` | 4 JK síncronos con Jk = Kk = Q(k−1) | `recorrido` | 0000, 0001, 0010, 0111, 1000, 1001, 1010, 1111 | coincide |
+| `KUPH-CNT-Q12` | onda de un Johnson de 4 D (8 pulsos) | `recorrido(ciclos=8).cronograma` | Qk sube en el flanco k+1 y baja en el k+5 | coincide |
+| `KUPH-CNT-Q13` | división del Johnson de 4 D | `division_bits(recorrido(…))` | «divide-by-2n» (n = 4) | coincide |
+| `KUPH-CNT-Q20-asincrono` | dos décadas con borrado asíncrono al decodificar 60 | `modulo_por_decodificacion(60, (10, 10), "asincrono")` | divide por 60 | coincide |
+| `KUPH-CNT-Q20-sincrono` | lo mismo con borrado síncrono (notas) | `modulo_por_decodificacion(…, "sincrono")` | «divide-by-61» | coincide |
+| `KUPH-CNT-Q21` | MOD-10, 6, 2, 5 con 1.5 kHz | `frecuencias("1.5 kHz", …)` | 150 Hz, 25 Hz, 12.5 Hz, 2.5 Hz | coincide |
+| `KUPH-CNT-Q34` | MOD-5, 8, 2, 10 con 25 kHz | `frecuencias("25 kHz", …)` | 5 kHz, 625 Hz, 312.5 Hz, 31.25 Hz | coincide |
+| `MUD-17` | rizado de 4 D (D = Q') por flanco de subida, reloj = Q' | `analizar_rizado` | cuenta hacia arriba de 0 a 15 | coincide |
+| `MUD-18` | el mismo con reloj = Q | `analizar_rizado` | cuenta hacia abajo | coincide |
+| `MUD-19` | retardo de cada salida con τ | `analizar_rizado(…).retardos` | τ, 2τ, 3τ, 4τ | coincide |
+| `MUD-22` | frecuencia de cada salida | `analizar_rizado(…).divisiones` | F/2, F/4, F/8, F/16 | coincide |
+| `ASH-28-asincrono` | binario de 4 bits con borrado directo en 1010 | `modulo_por_decodificacion(10, (16,), "asincrono")` | 0 … 9; 10 se borra al instante | coincide |
+| `ASH-28-sincrono` | carga síncrona de 0000 en 1001 | `modulo_por_decodificacion(9, (16,), "sincrono")` | 0 … 9, sin transitorios | coincide |
+| `OAK-F24-HW3-P4` | registro de 4 bits con habilitación, desplazamiento y carga paralela; 17 flancos | `disenar_registro` + `simular_registro` | fila Q impresa | coincide |
+| `OAK-W21-HW3-P4` | el mismo con otras ondas | `disenar_registro` + `simular_registro` | fila Q impresa | coincide |
+
+| Conjunto | En el alcance | Coinciden | Discrepan | Sin soporte | Excluidos |
+|---|---|---|---|---|---|
+| reservado 5 (primera pasada) | 21 | 21 | 0 | 0 | 0 |
+
+Total DL-14 (cortes 1 a 4): 106 ejemplos oficiales en el alcance, 95 coinciden, 11 discrepan
+y 3 excluidos.
+
 ## 3. Matriz: alcance → implementación → pruebas → estado
 
 | §22.3-A | Implementación | Pruebas oficiales | Evidencia independiente (`tests/test_dl14_fundamental.py`) | Estado |
@@ -338,7 +421,7 @@ y 3 excluidos.
 | Unger sin decidir | `unger_inconclusos`: casos en que la segunda o la tercera casilla no está especificada | — | una tabla hecha a mano; la relación anterior (sin ellos fallaba en 7 de 241 tablas: el valor que la realización da a la «-» crea el riesgo) | hecho |
 | Realización con latches SR | `excitacion_sr`, `desde_latches` | WAT-229, WAT-230, KTH-F12 | S·R = 0 en el contador de paridad | hecho |
 | Mensajes | `fund.e.*` registrados; inglés en `ui/textos_digital_en.py`; módulo en `TX.MODULOS_CON_PLANTILLAS` | — | pruebas DL-13 de mensajes, idioma y vocabulario | hecho |
-| Interfaz | — | — | — | **no hecho** (solo dominio) |
+| Interfaz de la parte A (modo fundamental) | — | — | — | **no hecho** (solo dominio) |
 | Contador con secuencia arbitraria (parte D) | `contadores.fsm_secuencia`, `disenar_contador` (D, T, JK, SR con `seq.sintesis`; la asignación es «estado = su código») | WUN-1/2, UAH (10 ejercicios) | 144 diseños al azar (12 semillas × 4 biestables × 3 modos): una simulación propia de las ecuaciones (características escritas en la prueba) recorre la secuencia | hecho (corte 2) |
 | Códigos no usados y autoarranque | `AnalisisContador` (`siguiente`, `no_usados` con camino y `entra_en`, `ciclos_ilegales`, `autoarranque`; SR prohibido = `None` y no arranca) | WUN-1/2-no-usados, UAH-10fF-11, UAH-10fST3-9, UAH-13fT3-7, UAH-14sF-13 | siguientes, destinos y ciclos frente a un recorrido por fuerza bruta; Johnson de 3 bits (ciclo 010/101) y anillo de 4, hechos a mano | hecho |
 | Forzar el autoarranque | `disenar_contador(no_usados="inicial" \| "autoarranque" \| código)`; «autoarranque» prueba primero las alternativas mínimas y luego fija, de forma voraz, el siguiente de un no usado cada vez | ODU-largo-DA (todos a 011) | en los 48 diseños «autoarranque» arranca solo y recorre la secuencia; si ya arrancaba, las ecuaciones no cambian (40 secuencias); el exacto nunca cuesta más que el voraz (12 secuencias de 3 y 4 bits) | hecho; el voraz no garantiza el mínimo (para eso, el exacto) |
@@ -349,7 +432,12 @@ y 3 excluidos.
 | Temporización (corte 3) | `red_temporal` (AND-OR; negados de Q' o por un NOT), `temporizacion_contador` → periodo mínimo, frecuencia máxima, hold, camino crítico (con `seq.temporizacion`, DL-8b) | — (no se ha encontrado ninguna solución oficial; §4) | mod-4 con D: periodo = tpd_FF + tpd_AND + tpd_OR + ts y hold, calculados a mano; con el NOT en vez de Q' | hecho; **sin validación oficial** |
 | Borrado o carga asíncronos por decodificación (corte 3) | `con_asincrona`: siguiente efectivo, secuencia y estados transitorios | — (sin solución oficial; §4) | mod-6 (borrado en 110) y década (borrado en 1010, el ejemplo de libro): secuencia y transitorio | hecho en el modelo «el borrado es mucho más rápido que el periodo»; **sin validación oficial** |
 | Análisis de un contador dado | `analizar_contador`, `funciones_excitacion` | UAH-10fSF-11-circuito, UAH-10fF-11-circuito (los dos discrepan por erratas de la fuente) | SR con S = R = 1 en un no usado; un contador que no recorre la secuencia se detecta | hecho |
-| División de frecuencia, contadores asíncronos (de rizado), registros | — | — | — | **no hecho** |
+| Recorrido y cronograma de un contador dado (corte 4) | `division.recorrido` (ecuaciones de las entradas de los biestables → estados, ciclo, sentido, módulo, cronograma), `division.cronograma(diseño)` con las salidas de Moore | KUPH-CNT-Q31, Q7 ×2, Q6, Q12 | un simulador propio con las características de libro escrito en la prueba da los mismos estados en circuitos al azar | hecho (modelo síncrono ideal) |
+| División de frecuencia y divisores por N (corte 4) | `division.division`/`division_bits` (periodo más corto y ciclo de trabajo de cada salida), `disenar_divisor(n, altos o ciclo_trabajo, biestable, codificacion = binario, johnson o anillo)`, `frecuencia`/`frecuencias` (texto con prefijos k, M, G y coma decimal → `Decimal` en Hz) | KUPH-CNT-Q13, Q21, Q34, MUD-22 | periodo por fuerza bruta; frecuencias frente a `Fraction`; cada divisor (3 codificaciones × D, T, JK, SR) medido con el simulador propio: periodo n y número de unos pedidos | hecho; Johnson solo con n par y 50 %, anillo hasta 8 bits |
+| Módulo por decodificación (corte 4) | `modulo_por_decodificacion(decodifica, etapas = décadas o 2^k, carga, borrado = asincrono o sincrono)`: secuencia, transitorios, módulo | KUPH-CNT-Q20 ×2, ASH-28 ×2 | oráculo propio que cuenta pulso a pulso | hecho en el modelo «el borrado actúa al instante» |
+| Contadores de rizado: diseño y análisis (corte 4) | `rizado.contador_rizado`, `disenar_rizado` (sentido, flanco, módulo N por borrado o carga asíncrona), `analizar_rizado` (simulación con retardos `seq.asincrono`: secuencia asentada, transitorios, falsos decodificados, retardo de cada salida, periodo mínimo y frecuencia máxima) | KUPH-CNT-Q3, Q32, Q33, MUD-17, 18, 19, 22 | regla del sentido (fuente × flanco) en todas las combinaciones; retardos (k+1)·tpd; el límite de asentamiento P/2 = n·tpd; el borrado mod N igual que `A.contador`; módulo N hacia abajo correcto si y solo si N ≤ 2^(n−1) (comprobado n ≤ 4) | hecho; frecuencia máxima **sin caso oficial** (§4) |
+| Registros con biestables (corte 4) | `registros_diseno.disenar_registro` (n ≤ 8, hasta 3 controles, una operación por combinación: conservar, desplazar, cargar, borrar, poner, rotar, complementar; síntesis por bit con D, T, JK o SR), `simular_registro` (evalúa las ecuaciones sintetizadas; entradas no dadas solo si el resultado no depende de ellas) | OAK-F24-HW3-P4, OAK-W21-HW3-P4 | 60 semillas frente a listas de Python; igual que `registros.universal`; con SR nunca S = R = 1 | hecho |
+| Interfaz de contadores (corte 4) | `application/digital_contadores.py` (informes y lectura de textos), pestaña «Contadores» en `ui/digital_contadores_view.py` (diseño con diagrama de estados y cronograma, división, rizado, registros); textos en `textos_digital.py` y en inglés | — | pruebas con `qtbot` en modo *offscreen* (español e inglés); pruebas DL-13 de textos, idioma y vocabulario | hecho; probado solo *offscreen* (§4) |
 
 
 ## 4. Lo que no está demostrado
@@ -417,5 +505,22 @@ y 3 excluidos.
   - *Validación oficial.* 34 casos de seis fuentes (Wunderlich, UAH, KFUPM ×2, Purdue, ODU
     y Oakland). No se han encontrado soluciones oficiales de temporización de contadores
     síncronos, de borrado asíncrono ni de divisores de frecuencia.
+- **Contadores (corte 4).**
+  - *Frecuencia máxima del rizado.* `periodo_minimo` toma la convención n·tpd (más el
+    tiempo extra que se pase) para que la última etapa se asiente antes del flanco
+    siguiente. Hay otras convenciones (medio periodo, contar el decodificador). **No hay
+    caso oficial**; MUD-19 solo valida los retardos τ, 2τ, 3τ, 4τ.
+  - *Rizado hacia abajo con módulo N.* La carga asíncrona de N−1 al llegar a todo unos
+    solo funciona si N ≤ 2^(n−1): con N mayor el transitorio pasa por códigos que vuelven a
+    disparar la carga. El motor lo detecta (`cumple` falso), no lo arregla.
+  - *Registros.* La habilitación de Oakland se modela como un control más; no hay modelo
+    de reloj con puerta (*clock gating*). Modelo síncrono ideal: sin tiempos de
+    preparación ni retardos dentro del registro.
+  - *Recorrido, divisores y decodificación.* Modelo síncrono ideal; el borrado asíncrono
+    actúa al instante (no se calcula la anchura del pulso).
+  - *Interfaz.* Probada solo con Qt *offscreen* en Linux, sin usuarios reales ni lector de
+    pantalla. Sigue sin interfaz la parte A (modo fundamental).
+  - *Validación oficial.* 21 casos de tres fuentes (Kuphaldt, KFUPM ×2, Oakland); varios
+    se vieron como prueba de humo (§2.5).
 - **Plataformas y CI.** Solo se ha probado en Linux. La CI está en `digital.yml`, pero no se
   ha ejecutado (facturación de GitHub).

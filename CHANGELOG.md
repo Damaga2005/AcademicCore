@@ -1,5 +1,40 @@
 # Changelog
 
+## 2026-12-13 - Diseño Digital, DL-14 corte 4: división de frecuencia, contadores de rizado, registros e interfaz de contadores
+
+- **`seq/division.py`**:
+  - `recorrido` (estados, ciclo, sentido, módulo y cronograma de un contador dado por las ecuaciones de sus biestables) y `cronograma` de un diseño, con las salidas de Moore;
+  - `division`/`division_bits` (periodo y ciclo de trabajo de cada salida);
+  - `disenar_divisor` (divisor por N con un número de ciclos a 1 o un ciclo de trabajo; binario, Johnson o anillo; medido con el cronograma);
+  - `frecuencia`/`frecuencias` (texto con prefijos y coma decimal, resultado exacto en Hz);
+  - `modulo_por_decodificacion` (etapas en cascada con borrado asíncrono o síncrono: secuencia, transitorios, módulo).
+- **`seq/rizado.py`**:
+  - `contador_rizado` y `disenar_rizado` (T, JK o D; flanco de subida o de bajada; arriba o abajo; módulo N por borrado o carga asíncrona);
+  - `analizar_rizado` (simulación con retardos: secuencia asentada, transitorios, falsos decodificados, retardo de cada salida, periodo mínimo y frecuencia máxima).
+- **`seq/registros_diseno.py`**: registro universal de hasta 8 bits sintetizado por bit con D, T, JK o SR (conservar, desplazar, cargar, borrar, poner, rotar, complementar por combinación de controles) y `simular_registro` de sus ecuaciones.
+- **Interfaz**: servicio `application/digital_contadores.py` y pestaña «Contadores» de la vista secuencial (`ui/digital_contadores_view.py`). Tiene diseño con diagrama de estados (no usados e ilegales marcados también por el borde) y cronograma, divisores, rizado y registros. Textos en español e inglés.
+- **Validación oficial, reservado 5** (`tests/test_dl14_validacion_contadores_reservado5.py`), con Kuphaldt «Counters», KFUPM (Mudawar y EE 151/200) y Oakland ECE 2700:
+  - 21 casos, pasados una vez sin tocar el motor: **21 coinciden**;
+  - varios circuitos parecidos se habían visto como prueba de humo (declarado en la matriz §2.5);
+  - extractos de Kuphaldt añadidos a `docs/labs/fuentes/kuphaldt/counters.md`.
+- **Pruebas** (`tests/test_dl14_contadores_corte4.py`, 342):
+  - simulador propio con las características de libro;
+  - división por fuerza bruta;
+  - divisores medidos con 3 codificaciones y 4 biestables;
+  - oráculo de decodificación;
+  - regla del sentido y retardos del rizado;
+  - módulo N hacia abajo correcto si y solo si N ≤ 2^(n−1);
+  - registros frente a listas de Python y a `registros.universal`;
+  - informes y panel en los dos idiomas.
+- **Mutaciones**: de 16, 13 detectadas (3 con pruebas añadidas); las otras 3 son equivalentes.
+- **No demostrado**:
+  - la frecuencia máxima del rizado no tiene caso oficial;
+  - modelo síncrono ideal y borrado instantáneo;
+  - el rizado hacia abajo con módulo N > 2^(n−1) no funciona (se detecta, no se arregla);
+  - la interfaz solo se ha probado *offscreen*;
+  - sigue sin interfaz la parte A.
+- Añadido a `digital.yml`; CI **no ejecutada** (facturación de GitHub).
+
 ## 2026-12-13 - Diseño Digital, DL-14 corte 3: contadores con entradas, autoarranque exacto, coberturas alternativas y temporización
 
 - **`seq/contadores.py`** reescrito (solo dominio, sin interfaz):

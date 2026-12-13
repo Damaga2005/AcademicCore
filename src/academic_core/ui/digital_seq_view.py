@@ -12,7 +12,8 @@ Vista pura sobre ``application.digital_seq``:
 - **Minimización**, **Síntesis** (con «Abrir circuito en el editor» y «Muéstrame por
   qué»), **Simulación** (paso a paso sobre el diagrama y cronograma), **Equivalencia** y
   **Bloques** (contador asíncrono con cronograma, biestables y maestro-esclavo, FIFO,
-  metaestabilidad).
+  metaestabilidad) y **Contadores** (DL-14: diseño, división, rizado y registros;
+  ``digital_contadores_view``).
 """
 
 from __future__ import annotations
@@ -417,6 +418,7 @@ class DigitalSeqView(QWidget):
         self._tab_simulacion()
         self._tab_equivalencia()
         self._tab_bloques()
+        self._tab_contadores()
         self.cargar_plantilla()
 
     # -- pestañas --------------------------------------------------------------------------
@@ -725,6 +727,13 @@ class DigitalSeqView(QWidget):
         self.tabs.addTab(w, TX.t("seq.bloques"))
 
     # -- acciones ----------------------------------------------------------------------------
+    def _tab_contadores(self) -> None:
+        # importación aquí para evitar la importación circular
+        from academic_core.ui.digital_contadores_view import ContadoresPanel
+
+        self.contadores = ContadoresPanel()
+        self.tabs.addTab(self.contadores, TX.t("seq.cnt.contadores"))
+
     def set_herramienta(self, clave: str) -> None:
         self.diagrama.herramienta = clave
         self.diagrama._origen = None
