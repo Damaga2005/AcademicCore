@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: movimiento medio kepleriano (201ª capa)
+
+- Movimiento medio kepleriano desde el semieje por muestras en el resumen del Workbench (helpers puros verificados sobre cerrados exactos y consistencia con la velocidad angular por muestras en el preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 780 tareas (200ª capa)
 
 - El óptimo exacto con deadlines sube de 760 a 780 tareas y el presupuesto por defecto a 350000 nodos (estructurado de 780 en 304591 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).

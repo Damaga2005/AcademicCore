@@ -2675,6 +2675,26 @@ def _time_to_eclipse_exit_s(track_units, radii_m, sun_dir,
         return None
     return -m0 / rate
 
+
+
+def _mean_motion_rad_s_kepler(radii_m, mu_km3_s2=398600.4418):
+    """Movimiento medio kepleriano (rad/s): √(μ/a³) con a el
+    semieje por muestras y μ por defecto el de los presets del
+    panel; None sin semieje positivo o con μ≤0."""
+    sma_km = _semimajor_axis_km(radii_m)
+    if sma_km is None or sma_km <= 0 or mu_km3_s2 <= 0:
+        return None
+    return math.sqrt(mu_km3_s2 / sma_km ** 3)
+
+
+def _mean_motion_deg_s_kepler(radii_m, mu_km3_s2=398600.4418):
+    """Movimiento medio kepleriano en °/s; None sin movimiento
+    medio en rad/s."""
+    rad_s = _mean_motion_rad_s_kepler(radii_m, mu_km3_s2)
+    if rad_s is None:
+        return None
+    return math.degrees(rad_s)
+
 class _GlobeWidget(QWidget):
     """Globo mínimo del workbench: esfera wireframe con retícula lat/lon y la
     trayectoria SGP4 de ejemplo (TLE ISS de los presets), en proyección
@@ -3255,6 +3275,9 @@ class _GlobeWidget(QWidget):
             _texit = _time_to_eclipse_exit_s(self.track_points, self._track_radii, self._sun_dir, getattr(self, "_track_step_s", None))
             if _texit is not None and _texit > 0:
                 _summary = _summary + (f"Sombra sale en: {_texit:.0f} s",)
+            _nmean = _mean_motion_deg_s_kepler(self._track_radii)
+            if _nmean is not None:
+                _summary = _summary + (f"Mov. medio Kepler: {_nmean:.4f} °/s",)
             _hv = _head_altitude_speed(self.track_points, self._track_radii,
                                        getattr(self, "_track_step_s", None))
             if _hv is not None:
