@@ -2596,6 +2596,35 @@ def test_globe_tasa_direccion_estacion(panel):
                                    w._track_radii, w._track_step_s)
     assert rate is not None
 
+def test_globe_tasa_vector_alcance(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _range_vector_rate_km_s,
+        _velocity_vector_km_s,
+    )
+
+    s = (1.0, 0.0, 0.0)
+    u30 = (math.cos(math.radians(30.0)), 0.0, math.sin(math.radians(30.0)))
+    got = _range_vector_rate_km_s(s, [s, u30], [6771000.0] * 2, 300.0)
+    esp_x = (((6771000.0 * math.cos(math.radians(30.0)) - 6371000.0)
+              - 400000.0) / 1000.0 / 300.0)
+    esp_z = 6771000.0 * math.sin(math.radians(30.0)) / 1000.0 / 300.0
+    assert got[0] == pytest.approx(esp_x, rel=1e-12)
+    assert got[1] == pytest.approx(0.0, abs=1e-15)
+    assert got[2] == pytest.approx(esp_z, rel=1e-12)
+    assert _range_vector_rate_km_s(s, [s, u30], [6771000.0] * 2, None) is None
+    assert _range_vector_rate_km_s(s, [s], [6771000.0], 300.0) is None
+    w = _GlobeWidget()
+    rv = _range_vector_rate_km_s(w._station_unit, w.track_points,
+                                 w._track_radii, w._track_step_s)
+    vv = _velocity_vector_km_s(w.track_points, w._track_radii,
+                               w._track_step_s)
+    assert rv is not None and vv is not None
+    for i in range(3):
+        assert rv[i] == pytest.approx(vv[i], rel=1e-12, abs=1e-12)
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
