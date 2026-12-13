@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: energías específicas en el globo (193ª capa)
+
+- Energías cinética (por cuerda) y potencial (−μ/r) específicas de la cabeza en el resumen del Workbench (helpers puros verificados sobre cerrados exactos y consistencia con la energía orbital por semieje en el preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 700 tareas (192ª capa)
 
 - El óptimo exacto con deadlines sube de 680 a 700 tareas con las cotas/memoización vigentes (estructurado de 700 en 245351 nodos, dentro del presupuesto por defecto; duro aleatorio falla cerrado). Puertas sin cambios (14 + 51).
