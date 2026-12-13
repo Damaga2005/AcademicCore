@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: tasa de dirección a la estación (211ª capa)
+
+- Tasa de la dirección unitaria cabeza→estación por componentes en el resumen del Workbench (helper puro verificado sobre cerrado exacto y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 880 tareas (210ª capa)
 
 - El óptimo exacto con deadlines sube de 860 a 880 tareas con las cotas/memoización vigentes (estructurado de 880 en 387641 nodos, dentro del presupuesto por defecto; duro aleatorio falla cerrado). Puertas sin cambios (14 + 51).
