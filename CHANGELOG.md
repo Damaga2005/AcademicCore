@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: razón Kepler/muestras en el globo (203ª capa)
+
+- Razón periodo Kepler/periodo por muestras como indicador de consistencia en el resumen del Workbench (helper puro verificado sobre cerrado exacto inconsistente y concordancia 0,99975 en el preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 800 tareas (202ª capa)
 
 - El óptimo exacto con deadlines sube de 780 a 800 tareas con las cotas/memoización vigentes (estructurado de 800 en 320401 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).

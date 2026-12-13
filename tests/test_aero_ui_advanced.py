@@ -2448,6 +2448,33 @@ def test_globe_movimiento_medio_kepler(panel):
     assert n_kep is not None and n_samp is not None
     assert abs(n_kep - n_samp) / n_samp < 0.01
 
+def test_globe_razon_periodo_kepler_muestras(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _kepler_period_s,
+        _kepler_to_sample_period_ratio,
+        _orbit_period_s,
+    )
+
+    circ = [(math.cos(math.radians(a)), math.sin(math.radians(a)), 0.0)
+            for a in range(0, 181, 10)]
+    esp = (2 * math.pi * math.sqrt(6771.0 ** 3 / 398600.4418)) / 10800.0
+    assert _kepler_to_sample_period_ratio(
+        circ, [6771000.0] * len(circ), 300.0) == pytest.approx(esp, rel=1e-12)
+    assert _kepler_to_sample_period_ratio(
+        circ, [6771000.0] * len(circ), None) is None
+    assert _kepler_to_sample_period_ratio(
+        circ[:1], [6771000.0], 300.0) is None
+    w = _GlobeWidget()
+    ratio = _kepler_to_sample_period_ratio(w.track_points, w._track_radii,
+                                           w._track_step_s)
+    assert ratio is not None and 0.95 < ratio < 1.05
+    assert ratio == pytest.approx(
+        _kepler_period_s(w._track_radii)
+        / _orbit_period_s(w.track_points, w._track_step_s), rel=1e-12)
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
