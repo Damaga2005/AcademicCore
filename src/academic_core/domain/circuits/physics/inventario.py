@@ -208,6 +208,7 @@ _EXCEPCIONES: dict[str, str] = {
     "niveles_moleculares_duodecimo_orden": "PHY-ATM-002",
     "niveles_moleculares_decimotercero_orden": "PHY-ATM-002",
     "niveles_moleculares_decimocuarto_orden": "PHY-ATM-002",
+    "niveles_moleculares_decimoquinto_orden": "PHY-ATM-002",
     "regresion_experimental": "PHY-EXP-002",
     "calibracion_instrumento": "PHY-EXP-001",
     "integrador_edo_convergencia": "PHY-CMP-001",
