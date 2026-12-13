@@ -2475,6 +2475,33 @@ def test_globe_razon_periodo_kepler_muestras(panel):
         _kepler_period_s(w._track_radii)
         / _orbit_period_s(w.track_points, w._track_step_s), rel=1e-12)
 
+def test_globe_movimiento_medio_muestras_y_cenit_solar(panel):
+    import math
+
+    from academic_core.ui.aero_advanced import (
+        _GlobeWidget,
+        _mean_motion_deg_s_sample,
+        _solar_zenith_angle_deg,
+    )
+
+    circ = [(math.cos(math.radians(a)), math.sin(math.radians(a)), 0.0)
+            for a in range(0, 181, 10)]
+    assert _mean_motion_deg_s_sample(circ, 300.0) == pytest.approx(
+        360.0 / 10800.0, rel=1e-12)
+    assert _mean_motion_deg_s_sample(circ, None) is None
+    u = (1.0, 0.0, 0.0)
+    assert _solar_zenith_angle_deg(u, u) == pytest.approx(0.0, abs=1e-12)
+    assert _solar_zenith_angle_deg(u, (0.0, 1.0, 0.0)) == pytest.approx(
+        90.0, abs=1e-12)
+    assert _solar_zenith_angle_deg(u, (-1.0, 0.0, 0.0)) == pytest.approx(
+        180.0, abs=1e-12)
+    assert _solar_zenith_angle_deg(u, (0.0, 0.0, 0.0)) is None
+    w = _GlobeWidget()
+    assert _mean_motion_deg_s_sample(
+        w.track_points, w._track_step_s) is not None
+    szen = _solar_zenith_angle_deg(w.track_points[0], w._sun_dir)
+    assert szen is not None and 0.0 <= szen <= 180.0
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
