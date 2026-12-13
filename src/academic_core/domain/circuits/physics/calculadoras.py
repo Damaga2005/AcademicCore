@@ -478,6 +478,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "niveles_moleculares_decimoseptimo_orden": huecos_fisica.niveles_moleculares_decimoseptimo_orden,
     "niveles_moleculares_decimoctavo_orden": huecos_fisica.niveles_moleculares_decimoctavo_orden,
     "niveles_moleculares_decimonoveno_orden": huecos_fisica.niveles_moleculares_decimonoveno_orden,
+    "niveles_moleculares_vigesimo_orden": huecos_fisica.niveles_moleculares_vigesimo_orden,
 }
 
 
