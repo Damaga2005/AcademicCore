@@ -1196,6 +1196,167 @@ class LienzoVolumenControl(QWidget):
         pintor.end()
 
 
+class LienzoInstrumentos(QWidget):
+    """Instrumentos y sensores detallados (§9.15.3): multimetro, osciloscopio y termopar.
+
+    Esquemas de frente de equipo con manecillas/sondas y la lectura
+    calculada de los parametros suministrados, no glifos de banco (eso es
+    LienzoExperimento): el multimetro lee V, I o V/I segun el modo; el
+    osciloscopio dibuja la senoide suministrada con tiempo autoescalado
+    declarado (2 periodos en pantalla) y da pico, pico-pico, rms y
+    periodo; el termopar da la tension de Seebeck S*(Tm - Tr). Las
+    longitudes del dibujo son declarativas, no estan a escala.
+    """
+
+    TIPOS = ("multimetro", "osciloscopio", "termopar")
+    MODOS = ("V", "A", "Ω")
+    _CLAVES = ("tension_V", "corriente_A", "amplitud_V", "frecuencia_Hz",
+               "offset_V", "seebeck_uV_K", "temp_medida_C", "temp_ref_C")
+    _POSITIVOS = {"tension_V", "corriente_A", "amplitud_V", "frecuencia_Hz", "seebeck_uV_K"}
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.tipo = "multimetro"
+        self.modo = "V"
+        self.parametros = {
+            "tension_V": 12.0,
+            "corriente_A": 2.0,
+            "amplitud_V": 3.0,
+            "frecuencia_Hz": 1000.0,
+            "offset_V": 0.5,
+            "seebeck_uV_K": 41.0,
+            "temp_medida_C": 100.0,
+            "temp_ref_C": 25.0,
+        }
+        self.setMinimumSize(360, 260)
+        self.setAccessibleName("Esquemas de instrumentos y sensores")
+
+    def fijar(self, tipo: str, modo: str = "V", **params: float) -> None:
+        if tipo not in self.TIPOS:
+            raise ValueError(f"instrumento no soportado: {tipo!r} (validos: {', '.join(self.TIPOS)})")
+        if modo not in self.MODOS:
+            raise ValueError(f"modo de multimetro no soportado: {modo!r} (validos: V, A, Ω)")
+        for clave, valor in params.items():
+            if clave not in self._CLAVES:
+                raise ValueError(f"parametro no soportado: {clave!r} (validos: {', '.join(self._CLAVES)})")
+            valor = float(valor)
+            if not math.isfinite(valor):
+                raise ValueError(f"{clave} debe ser finito, llego {valor!r}")
+            if clave in self._POSITIVOS and valor <= 0:
+                raise ValueError(f"{clave} debe ser > 0, llego {valor!r}")
+            self.parametros[clave] = valor
+        self.tipo = tipo
+        self.modo = modo
+        self.update()
+
+    def magnitudes(self) -> dict[str, float]:
+        p = self.parametros
+        if self.tipo == "multimetro":
+            if self.modo == "V":
+                return {"lectura_V": p["tension_V"]}
+            if self.modo == "A":
+                return {"lectura_A": p["corriente_A"]}
+            return {"lectura_ohm": p["tension_V"] / p["corriente_A"]}
+        if self.tipo == "osciloscopio":
+            return {"tension_pico_V": p["amplitud_V"],
+                    "tension_pico_pico_V": 2.0 * p["amplitud_V"],
+                    "tension_rms_V": p["amplitud_V"] / math.sqrt(2.0),
+                    "periodo_s": 1.0 / p["frecuencia_Hz"],
+                    "offset_V": p["offset_V"]}
+        salto = p["temp_medida_C"] - p["temp_ref_C"]
+        return {"salto_temperatura_C": salto,
+                "tension_uV": p["seebeck_uV_K"] * salto}
+
+    def paintEvent(self, _event) -> None:  # noqa: N802 - Qt override
+        pintor = QPainter(self)
+        ancho, alto = self.width(), self.height()
+        pintor.setPen(QPen(Qt.GlobalColor.black))
+        titulos = {"multimetro": f"Multimetro (modo {self.modo})",
+                   "osciloscopio": "Osciloscopio (senoide; 2 periodos en pantalla, escala declarada)",
+                   "termopar": "Termopar (sensor de temperatura)"}
+        pintor.drawText(8, 18, titulos[self.tipo] + " (longitudes declarativas, no a escala)")
+        pintor.drawText(8, 36, "; ".join(f"{k} = {v:.6g}" for k, v in self.magnitudes().items()))
+        cx, cy = ancho / 2.0, alto / 2.0 + 12.0
+        p = self.parametros
+        if self.tipo == "multimetro":
+            bw, bh = max(130.0, ancho * 0.36), max(150.0, alto * 0.60)
+            bx, by = cx - bw * 0.72, cy - bh / 2.0
+            pintor.drawRect(int(bx), int(by), int(bw), int(bh))
+            pintor.drawRect(int(bx) + 14, int(by) + 14, int(bw) - 28, 42)
+            lectura = next(iter(self.magnitudes().values()))
+            unidad = {"V": "V", "A": "A", "Ω": "ohm"}[self.modo]
+            pintor.drawText(int(bx) + 22, int(by) + 40, f"{lectura:.6g} {unidad}")
+            dcx, dcy = bx + bw / 2.0, by + bh - 62
+            pintor.drawEllipse(int(dcx - 26), int(dcy - 26), 52, 52)
+            ang = math.radians({"V": -50.0, "A": 0.0, "Ω": 50.0}[self.modo])
+            pintor.drawLine(int(dcx), int(dcy), int(dcx + 20 * math.sin(ang)), int(dcy - 20 * math.cos(ang)))
+            for etq, grados in (("V", -50.0), ("A", 0.0), ("Ω", 50.0)):
+                rad = math.radians(grados)
+                pintor.drawText(int(dcx + 32 * math.sin(rad)) - 3, int(dcy - 32 * math.cos(rad)) + 4, etq)
+            for jx, etq in ((bx + bw * 0.28, "COM"), (bx + bw * 0.72, self.modo)):
+                pintor.drawEllipse(int(jx) - 7, int(by + bh - 18), 14, 14)
+                pintor.drawText(int(jx) - 12, int(by + bh) + 14, etq)
+            rx0, rx1 = cx + 56, cx + 150
+            pintor.drawLine(int(bx + bw), int(by + bh - 11), int(rx0), int(cy))
+            pintor.drawLine(int(bx + bw), int(by + bh - 11), int(rx1), int(cy))
+            puntos = [(rx0 + (rx1 - rx0) * k / 6.0,
+                       cy + (-7.0 if k % 2 == 1 else 7.0) * (0 if k in (0, 6) else 1))
+                      for k in range(7)]
+            for k in range(6):
+                pintor.drawLine(int(puntos[k][0]), int(puntos[k][1]), int(puntos[k + 1][0]), int(puntos[k + 1][1]))
+            pintor.drawText(int(rx0 - 10), int(cy) - 16,
+                            f"carga: V={p['tension_V']:g} V, I={p['corriente_A']:g} A")
+        elif self.tipo == "osciloscopio":
+            bx, by = cx - ancho * 0.37, cy - alto * 0.33
+            bw, bh = ancho * 0.74, alto * 0.66
+            pintor.drawRect(int(bx), int(by), int(bw), int(bh))
+            sx, sy, sw, sh = bx + 18, by + 16, bw * 0.62, bh - 32
+            pintor.setPen(QPen(Qt.GlobalColor.gray))
+            for i in range(11):
+                pintor.drawLine(int(sx + sw * i / 10.0), int(sy), int(sx + sw * i / 10.0), int(sy + sh))
+            for i in range(9):
+                pintor.drawLine(int(sx), int(sy + sh * i / 8.0), int(sx + sw), int(sy + sh * i / 8.0))
+            pintor.setPen(QPen(Qt.GlobalColor.black))
+            pintor.drawRect(int(sx), int(sy), int(sw), int(sh))
+            escala = (sh / 2.0 - 8.0) / (p["amplitud_V"] + abs(p["offset_V"]) + 1e-30)
+            n_puntos = 90
+            anterior = None
+            for i in range(n_puntos + 1):
+                frac = i / n_puntos
+                px = sx + frac * sw
+                py = sy + sh / 2.0 - p["offset_V"] * escala \
+                    - p["amplitud_V"] * escala * math.sin(2.0 * math.pi * 2.0 * frac)
+                if anterior is not None:
+                    pintor.drawLine(int(anterior[0]), int(anterior[1]), int(px), int(py))
+                anterior = (px, py)
+            for ky, etq in ((by + 52, "TIME"), (by + 96, "VOLTS")):
+                pintor.drawEllipse(int(sx + sw + 26), int(ky) - 13, 26, 26)
+                pintor.drawText(int(sx + sw + 18), int(ky) + 30, etq)
+            pintor.drawRect(int(sx + 26), int(by + bh - 16), 22, 12)
+            pintor.drawText(int(sx + 54), int(by + bh) - 4,
+                            f"entrada: senoide A={p['amplitud_V']:g} V, f={p['frecuencia_Hz']:g} Hz")
+        else:
+            mx, my = cx, cy + 8
+            pintor.drawEllipse(int(mx - 46), int(my - 46), 92, 92)
+            pintor.drawText(int(mx - 30), int(my) + 4, f"{self.magnitudes()['tension_uV']:.6g} uV")
+            pintor.drawText(int(mx - 34), int(my) - 58, "voltimetro")
+            hx, hy = cx + 168, cy + 8
+            rx, ry = cx - 168, cy + 8
+            pintor.drawEllipse(int(hx) - 5, int(hy) - 5, 10, 10)
+            pintor.drawEllipse(int(rx) - 5, int(ry) - 5, 10, 10)
+            pintor.drawText(int(hx) - 44, int(hy) - 14, f"medida {p['temp_medida_C']:g} C")
+            pintor.drawText(int(rx) - 44, int(ry) - 14, f"referencia {p['temp_ref_C']:g} C")
+            pintor.drawLine(int(hx), int(hy), int(hx), int(hy - 54))
+            pintor.drawLine(int(hx), int(hy - 54), int(mx + 22), int(hy - 54))
+            pintor.drawLine(int(mx + 22), int(hy - 54), int(mx + 22), int(my - 30))
+            pintor.drawLine(int(rx), int(ry), int(rx), int(ry + 54))
+            pintor.drawLine(int(rx), int(ry + 54), int(mx - 22), int(ry + 54))
+            pintor.drawLine(int(mx - 22), int(ry + 54), int(mx - 22), int(my + 30))
+            pintor.drawText(int(mx - 120), int(my + 86),
+                            f"S = {p['seebeck_uV_K']:g} uV/K (suministrado)")
+        pintor.end()
+
+
 class VistaCampo3DConClic(PlotView3D):
     """PlotView3D con selección por clic (PHY-VIS-003, §9.72).
 
@@ -1811,6 +1972,82 @@ class PhysicsLabPanel(QWidget):
             self.tabla_flujos_vc.setItem(_fila, 1, QTableWidgetItem(_etq))
             self.tabla_flujos_vc.setItem(_fila, 2, QTableWidgetItem(f"{_val:g}"))
         self._actualizar_volumen_control()
+        widget_inst = QWidget()
+        lay_inst = QVBoxLayout(widget_inst)
+        fila_inst1 = QHBoxLayout()
+        fila_inst1.addWidget(QLabel("Instrumento:"))
+        self.combo_instrumento = QComboBox()
+        self.combo_instrumento.addItems(list(LienzoInstrumentos.TIPOS))
+        fila_inst1.addWidget(self.combo_instrumento)
+        fila_inst1.addWidget(QLabel("Modo (multimetro):"))
+        self.combo_modo_inst = QComboBox()
+        self.combo_modo_inst.addItems(list(LienzoInstrumentos.MODOS))
+        fila_inst1.addWidget(self.combo_modo_inst)
+        fila_inst2 = QHBoxLayout()
+        fila_inst2.addWidget(QLabel("V (V):"))
+        self.spin_tension_inst = QDoubleSpinBox()
+        self.spin_tension_inst.setRange(0.01, 1000.0)
+        self.spin_tension_inst.setDecimals(2)
+        self.spin_tension_inst.setValue(12.0)
+        fila_inst2.addWidget(self.spin_tension_inst)
+        fila_inst2.addWidget(QLabel("I (A):"))
+        self.spin_corriente_inst = QDoubleSpinBox()
+        self.spin_corriente_inst.setRange(0.001, 1000.0)
+        self.spin_corriente_inst.setDecimals(3)
+        self.spin_corriente_inst.setValue(2.0)
+        fila_inst2.addWidget(self.spin_corriente_inst)
+        fila_inst2.addWidget(QLabel("Amplitud (V):"))
+        self.spin_amplitud_inst = QDoubleSpinBox()
+        self.spin_amplitud_inst.setRange(0.001, 1000.0)
+        self.spin_amplitud_inst.setDecimals(3)
+        self.spin_amplitud_inst.setValue(3.0)
+        fila_inst2.addWidget(self.spin_amplitud_inst)
+        fila_inst2.addWidget(QLabel("Frecuencia (Hz):"))
+        self.spin_frecuencia_inst = QDoubleSpinBox()
+        self.spin_frecuencia_inst.setRange(0.01, 10000000.0)
+        self.spin_frecuencia_inst.setDecimals(1)
+        self.spin_frecuencia_inst.setValue(1000.0)
+        fila_inst2.addWidget(self.spin_frecuencia_inst)
+        fila_inst3 = QHBoxLayout()
+        fila_inst3.addWidget(QLabel("Offset (V):"))
+        self.spin_offset_inst = QDoubleSpinBox()
+        self.spin_offset_inst.setRange(-100.0, 100.0)
+        self.spin_offset_inst.setDecimals(2)
+        self.spin_offset_inst.setValue(0.5)
+        fila_inst3.addWidget(self.spin_offset_inst)
+        fila_inst3.addWidget(QLabel("Seebeck (uV/K):"))
+        self.spin_seebeck_inst = QDoubleSpinBox()
+        self.spin_seebeck_inst.setRange(0.01, 1000.0)
+        self.spin_seebeck_inst.setDecimals(2)
+        self.spin_seebeck_inst.setValue(41.0)
+        fila_inst3.addWidget(self.spin_seebeck_inst)
+        fila_inst3.addWidget(QLabel("T medida (C):"))
+        self.spin_tmed_inst = QDoubleSpinBox()
+        self.spin_tmed_inst.setRange(-200.0, 2000.0)
+        self.spin_tmed_inst.setDecimals(1)
+        self.spin_tmed_inst.setValue(100.0)
+        fila_inst3.addWidget(self.spin_tmed_inst)
+        fila_inst3.addWidget(QLabel("T referencia (C):"))
+        self.spin_tref_inst = QDoubleSpinBox()
+        self.spin_tref_inst.setRange(-200.0, 2000.0)
+        self.spin_tref_inst.setDecimals(1)
+        self.spin_tref_inst.setValue(25.0)
+        fila_inst3.addWidget(self.spin_tref_inst)
+        self.lienzo_instrumentos = LienzoInstrumentos()
+        self.lbl_instrumento = QLabel("—")
+        self.combo_instrumento.currentTextChanged.connect(self._actualizar_instrumento)
+        self.combo_modo_inst.currentTextChanged.connect(self._actualizar_instrumento)
+        for _spin in (self.spin_tension_inst, self.spin_corriente_inst, self.spin_amplitud_inst,
+                      self.spin_frecuencia_inst, self.spin_offset_inst, self.spin_seebeck_inst,
+                      self.spin_tmed_inst, self.spin_tref_inst):
+            _spin.valueChanged.connect(self._actualizar_instrumento)
+        lay_inst.addLayout(fila_inst1)
+        lay_inst.addLayout(fila_inst2)
+        lay_inst.addLayout(fila_inst3)
+        lay_inst.addWidget(self.lienzo_instrumentos, 1)
+        lay_inst.addWidget(self.lbl_instrumento)
+        self.pestañas_resultados.addTab(widget_inst, "Instrumentos")
+        self._actualizar_instrumento()
         self.lienzo_experimento.anadir_elemento("fuente", "Láser")
         self.lienzo_experimento.anadir_elemento("muestra", "Muestra")
         self.lienzo_experimento.anadir_elemento("detector", "Detector")
@@ -2433,6 +2670,26 @@ class PhysicsLabPanel(QWidget):
         self.lista_experimento.takeItem(fila)
         self.lienzo_experimento.eliminar_elemento(fila)
     # -- Diagrama de ciclo p-V (§9.15.3) --
+    def _actualizar_instrumento(self, *_args) -> None:
+        try:
+            self.lienzo_instrumentos.fijar(
+                self.combo_instrumento.currentText(),
+                modo=self.combo_modo_inst.currentText(),
+                tension_V=self.spin_tension_inst.value(),
+                corriente_A=self.spin_corriente_inst.value(),
+                amplitud_V=self.spin_amplitud_inst.value(),
+                frecuencia_Hz=self.spin_frecuencia_inst.value(),
+                offset_V=self.spin_offset_inst.value(),
+                seebeck_uV_K=self.spin_seebeck_inst.value(),
+                temp_medida_C=self.spin_tmed_inst.value(),
+                temp_ref_C=self.spin_tref_inst.value(),
+            )
+        except ValueError as exc:
+            self.lbl_instrumento.setText(str(exc))
+            return
+        mags = self.lienzo_instrumentos.magnitudes()
+        self.lbl_instrumento.setText("; ".join(f"{k} = {v:.6g}" for k, v in mags.items()))
+
     def _actualizar_volumen_control(self, *_args) -> None:
         try:
             entradas: list[tuple[str, float]] = []
