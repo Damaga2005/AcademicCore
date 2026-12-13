@@ -14,6 +14,7 @@ import base64
 import html
 import json
 import math
+import re
 from typing import Any
 from PySide6.QtCore import QBuffer, QPoint, Qt, QTimer
 from PySide6.QtGui import QFontDatabase, QKeySequence, QPainter, QPdfWriter, QPen, QShortcut
@@ -699,6 +700,54 @@ class LienzoRayosOptica(QWidget):
 TIPOS_COMPONENTE_CIRCUITO: tuple[str, ...] = (
     "resistencia", "fuente", "condensador", "bobina",
 )
+
+
+def circuito_a_netlist_spice(componentes) -> str:
+    """Exporta el esquema sencillo en lazo a un netlist SPICE para CircuitsLab (§9.15.3).
+
+    Los componentes se conectan en serie en el orden de la tabla (el
+    mismo orden del dibujo en lazo): el primero sale del nodo 0 (masa) y
+    el ultimo vuelve a el, con los nodos intermedios n1, n2... Los
+    valores se interpretan en SI segun el tipo (resistencia en ohm,
+    fuente en V DC, condensador en F, bobina en H) y asi se declara en
+    la cabecera de comentarios del netlist. Las referencias se sanean a
+    letra+digitos y se hacen unicas. Sin ramas en paralelo: el esquema
+    de partida es un unico lazo.
+    """
+    letras = {"resistencia": "R", "fuente": "V", "condensador": "C", "bobina": "L"}
+    if not componentes:
+        raise ValueError("sin componentes: anade al menos dos al esquema para exportar")
+    if len(componentes) < 2:
+        raise ValueError("el lazo SPICE necesita al menos 2 componentes (con uno, ambos extremos serian la masa)")
+    lineas = [
+        "* Exportado desde PhysicsLab (esquema sencillo en lazo) para CircuitsLab: Importar SPICE.",
+        "* Valores en SI segun el tipo: resistencia ohm, fuente V DC, condensador F, bobina H.",
+        "* Serie en el orden de la tabla; el ultimo nodo es la masa (0).",
+    ]
+    usados: set[str] = set()
+    total = len(componentes)
+    for i, (tipo, etiqueta, valor) in enumerate(componentes):
+        if tipo not in letras:
+            raise ValueError(f"tipo de componente no exportable: {tipo!r}")
+        valor = float(valor)
+        if not math.isfinite(valor):
+            raise ValueError(f"valor no finito en {etiqueta!r}: {valor!r}")
+        letra = letras[tipo]
+        limpio = re.sub(r"[^A-Za-z0-9]", "", str(etiqueta))
+        digitos = re.sub(r"\D", "", limpio)
+        numero = int(digitos) if digitos else i + 1
+        ref = f"{letra}{numero}"
+        while ref.upper() in usados:
+            numero += 1
+            ref = f"{letra}{numero}"
+        usados.add(ref.upper())
+        nodo_a = "0" if i == 0 else f"n{i}"
+        nodo_b = "0" if i == total - 1 else f"n{i + 1}"
+        if tipo == "fuente":
+            lineas.append(f"{ref} {nodo_a} {nodo_b} DC {valor:.12g}")
+        else:
+            lineas.append(f"{ref} {nodo_a} {nodo_b} {valor:.12g}")
+    return "\n".join(lineas) + "\n"
 
 
 class LienzoCircuitoSimple(QWidget):
@@ -1784,6 +1833,15 @@ class PhysicsLabPanel(QWidget):
         self.btn_eliminar_componente.clicked.connect(self._eliminar_componente_ui)
         fila_circuito.addWidget(self.btn_anadir_componente)
         fila_circuito.addWidget(self.btn_eliminar_componente)
+        self.btn_exportar_circuitslab = QPushButton("Exportar a CircuitsLab (.cir)")
+        self.btn_exportar_circuitslab.clicked.connect(self._exportar_circuito_circuitslab)
+        self.btn_copiar_circuitslab = QPushButton("Copiar netlist SPICE")
+        self.btn_copiar_circuitslab.clicked.connect(self._copiar_circuito_circuitslab)
+        self.lbl_circuito_enlace = QLabel(
+            "Sin exportar: guarda un .cir o copia el netlist y pegalo en CircuitsLab (Importar SPICE).")
+        fila_enlace_circuito = QHBoxLayout()
+        fila_enlace_circuito.addWidget(self.btn_exportar_circuitslab)
+        fila_enlace_circuito.addWidget(self.btn_copiar_circuitslab)
         self.lienzo_circuito = LienzoCircuitoSimple()
         self.lbl_circuito_desc = QLabel(
             "Esquema en lazo (profundidad de detalle de dibujo, no de cálculo): "
@@ -1792,6 +1850,8 @@ class PhysicsLabPanel(QWidget):
         lay_circuito.addLayout(fila_circuito)
         lay_circuito.addWidget(self.lienzo_circuito, 1)
         lay_circuito.addWidget(self.lbl_circuito_desc)
+        lay_circuito.addLayout(fila_enlace_circuito)
+        lay_circuito.addWidget(self.lbl_circuito_enlace)
         self.pestañas_resultados.addTab(widget_circuito, "Circuito")
         # Esquema de experimento (§9.15.3): banco lineal de elementos.
         widget_exp = QWidget()
@@ -2622,6 +2682,36 @@ class PhysicsLabPanel(QWidget):
                 f"aumento = {img['aumento']:.6g}, "
                 f"altura imagen = {img['altura_imagen_m'] * 100:g} cm")
     # -- Esquema de circuito sencillo (§9.15.3) --
+    def _netlist_circuito_actual(self) -> str:
+        return circuito_a_netlist_spice(self.lienzo_circuito.componentes)
+
+    def _exportar_circuito_circuitslab(self) -> None:
+        try:
+            texto = self._netlist_circuito_actual()
+        except ValueError as exc:
+            self.lbl_circuito_enlace.setText(str(exc))
+            return
+        ruta, _ = QFileDialog.getSaveFileName(
+            self, "Exportar netlist para CircuitsLab", "circuito.cir", "Netlist SPICE (*.cir)")
+        if not ruta:
+            self.lbl_circuito_enlace.setText("Exportacion cancelada; el esquema no se ha guardado.")
+            return
+        with open(ruta, "w", encoding="utf-8") as fh:
+            fh.write(texto)
+        self.lbl_circuito_enlace.setText(
+            f"Netlist guardado en {ruta}: cargalo en CircuitsLab con Importar SPICE.")
+
+    def _copiar_circuito_circuitslab(self) -> None:
+        try:
+            texto = self._netlist_circuito_actual()
+        except ValueError as exc:
+            self.lbl_circuito_enlace.setText(str(exc))
+            return
+        from PySide6.QtGui import QGuiApplication
+        QGuiApplication.clipboard().setText(texto)
+        self.lbl_circuito_enlace.setText(
+            "Netlist copiado: pegalo en CircuitsLab (Importar SPICE).")
+
     def _actualizar_circuito(self, *_args) -> None:
         componentes: list[tuple[str, str, float]] = []
         for fila in range(self.tabla_circuito.rowCount()):
