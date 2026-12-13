@@ -438,6 +438,9 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 210 (2026-12-12): Oleada 3 — B&B exacto hasta 880 tareas (AE-GND-001)
+
+- El límite de tareas del óptimo exacto con deadlines sube de 860 a 880 conservando cotas de capacidad, memoización por dominancia de estados, poda de empates y la guarda de presupuesto de nodos (UNSUPPORTED fail-closed si se excede, nunca un subóptimo presentado como óptimo). Oráculo verificado: instancia estructurada de 880 tareas (BIG+S1+S2+877 rellenos imposibles) resuelta en 387641 nodos (dentro del presupuesto por defecto de 400000) con el óptimo conocido (S1=10, S2=20, 20 bits); las instancias aleatorias duras siguen declaradas UNSUPPORTED por presupuesto cuando no se pueden explotar. AE-GND-001 sigue IMPLEMENTADO (básico). Puertas sin cambios: NO CERTIFICADO (14 + 51).
 ### Ampliación 209 (2026-12-12): Oleada 0/Workbench — dirección a la estación (AE-UI-001)
 
 - Helper puro `_station_direction_from_head` ((R·s−r·u)/|R·s−r·u|, dirección unitaria cabeza→estación; None si el vector es nulo); el resumen del globo añade la dirección a la estación por componentes. Oráculos verificados: (−1,0,0) exacto en el cenit, componentes cerradas exactas a lat=30°, None en el punto coincidente, e identidad dirección = −alcance unitario (dot −1) en el preset ISS. AE-UI-001 sigue PARCIAL: texturas/3D completo no. Puertas sin cambios: NO CERTIFICADO (14 + 51).

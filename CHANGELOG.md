@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: B&B exacto hasta 880 tareas (210ª capa)
+
+- El óptimo exacto con deadlines sube de 860 a 880 tareas con las cotas/memoización vigentes (estructurado de 880 en 387641 nodos, dentro del presupuesto por defecto; duro aleatorio falla cerrado). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: dirección a la estación en el globo (209ª capa)
 
 - Dirección unitaria cabeza→estación por componentes en el resumen del Workbench (helper puro verificado sobre cerrados exactos y oposición al vector alcance en el preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
