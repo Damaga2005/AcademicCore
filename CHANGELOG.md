@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: B&B exacto hasta 760 tareas (198ª capa)
+
+- El óptimo exacto con deadlines sube de 740 a 760 tareas con las cotas/memoización vigentes (estructurado de 760 en 289181 nodos, dentro del presupuesto por defecto; duro aleatorio falla cerrado). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: tasa de margen de eclipse (197ª capa)
 
 - Tasa del margen de eclipse por diferencia finita y tiempo estimado de entrada en sombra (extrapolación lineal declarada) en el resumen del Workbench (helpers puros verificados sobre cerrados exactos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
