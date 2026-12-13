@@ -167,6 +167,8 @@ ALIAS: dict[str, tuple[str, ...]] = {
     "j_e dunham": ("niveles_moleculares_octavo_orden",),
     "noveno orden molecular": ("niveles_moleculares_noveno_orden",),
     "k_e dunham": ("niveles_moleculares_noveno_orden",),
+    "decimo orden molecular": ("niveles_moleculares_decimo_orden",),
+    "l_e dunham": ("niveles_moleculares_decimo_orden",),
     "sistema de tres estados": ("sistema_tres_niveles_cuantico",),
     "n niveles": ("sistema_n_niveles_cuantico",),
     "sistema de n niveles": ("sistema_n_niveles_cuantico",),
