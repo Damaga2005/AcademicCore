@@ -1679,11 +1679,12 @@ def trazado_optico_completo(entrada: dict[str, Any], traza: Trace) -> dict[str, 
         origen = (-dist_obj, 0.0)
         dir_m = normalizar(z_stop + dist_obj, radio_stop)
         dir_p = normalizar(z_stop + dist_obj, 0.0)
-        oz, oy = origen
+        oz_m, oy_m = origen
+        oz_p, oy_p = origen
         dm, dp = dir_m, dir_p
         for j in range(len(radios)):
-            pm = intersectar(oz, oy, dm[0], dm[1], j)
-            pp = intersectar(oz, oy, dp[0], dp[1], j)
+            pm = intersectar(oz_m, oy_m, dm[0], dm[1], j)
+            pp = intersectar(oz_p, oy_p, dp[0], dp[1], j)
             if pm is None or pp is None:
                 raise error("BAD_INPUT", f"el rayo no alcanza la superficie {j + 1}")
             if j == 0 and pm[1] < 0:
@@ -1692,7 +1693,8 @@ def trazado_optico_completo(entrada: dict[str, Any], traza: Trace) -> dict[str, 
             alturas_p.append(pp[1])
             dm = refractar(dm[0], dm[1], pm[0], pm[1], j)
             dp = refractar(dp[0], dp[1], pp[0], pp[1], j)
-            oz, oy = pm
+            oz_m, oy_m = pm
+            oz_p, oy_p = pp
         return alturas_m, alturas_p
 
     alturas_m, alturas_p = trazar_exactos()
@@ -2435,11 +2437,12 @@ def trazado_optico_conico(entrada: dict[str, Any], traza: Trace) -> dict[str, An
         origen = (-dist_obj, 0.0)
         dir_m = normalizar(z_stop + dist_obj, radio_stop)
         dir_p = normalizar(z_stop + dist_obj, 0.0)
-        oz, oy = origen
+        oz_m, oy_m = origen
+        oz_p, oy_p = origen
         dm, dp = dir_m, dir_p
         for j in range(len(radios)):
-            pm = intersectar(oz, oy, dm[0], dm[1], j)
-            pp = intersectar(oz, oy, dp[0], dp[1], j)
+            pm = intersectar(oz_m, oy_m, dm[0], dm[1], j)
+            pp = intersectar(oz_p, oy_p, dp[0], dp[1], j)
             if pm is None or pp is None:
                 raise error("BAD_INPUT", f"el rayo no alcanza la superficie {j + 1}")
             if j == 0 and pm[1] < 0:
@@ -2448,7 +2451,8 @@ def trazado_optico_conico(entrada: dict[str, Any], traza: Trace) -> dict[str, An
             alturas_p.append(pp[1])
             dm = refractar(dm[0], dm[1], pm[0], pm[1], j)
             dp = refractar(dp[0], dp[1], pp[0], pp[1], j)
-            oz, oy = pm
+            oz_m, oy_m = pm
+            oz_p, oy_p = pp
         return alturas_m, alturas_p
 
     alturas_m, alturas_p = trazar_exactos()
@@ -2618,12 +2622,13 @@ def sensibilidad_tolerancias_optica(entrada: dict[str, Any], traza: Trace) -> di
 
         alturas_m: list[float] = []
         alturas_p: list[float] = []
-        oz, oy = -dist_obj, 0.0
+        oz_m, oy_m = -dist_obj, 0.0
+        oz_p, oy_p = -dist_obj, 0.0
         dm = normalizar(z_stop + dist_obj, radio_stop)
         dp = normalizar(z_stop + dist_obj, 0.0)
         for j in range(len(radios_p)):
-            pm = intersectar(oz, oy, dm[0], dm[1], j)
-            pp = intersectar(oz, oy, dp[0], dp[1], j)
+            pm = intersectar(oz_m, oy_m, dm[0], dm[1], j)
+            pp = intersectar(oz_p, oy_p, dp[0], dp[1], j)
             if pm is None or pp is None:
                 raise error("BAD_INPUT", f"el rayo no alcanza la superficie {j + 1}")
             if j == 0 and pm[1] < 0:
@@ -2632,7 +2637,8 @@ def sensibilidad_tolerancias_optica(entrada: dict[str, Any], traza: Trace) -> di
             alturas_p.append(pp[1])
             dm = refractar(dm[0], dm[1], pm[0], pm[1], j)
             dp = refractar(dp[0], dp[1], pp[0], pp[1], j)
-            oz, oy = pm
+            oz_m, oy_m = pm
+            oz_p, oy_p = pp
         return alturas_m, alturas_p
 
     offsets0 = [0.0] * len(radios)
@@ -2844,12 +2850,13 @@ def presupuesto_tolerancias_optica(entrada: dict[str, Any], traza: Trace) -> dic
 
         alturas_m: list[float] = []
         alturas_p: list[float] = []
-        oz, oy = -dist_obj, 0.0
+        oz_m, oy_m = -dist_obj, 0.0
+        oz_p, oy_p = -dist_obj, 0.0
         dm = normalizar(z_stop + dist_obj, radio_stop)
         dp = normalizar(z_stop + dist_obj, 0.0)
         for j in range(n_sup):
-            pm = intersectar(oz, oy, dm[0], dm[1], j)
-            pp = intersectar(oz, oy, dp[0], dp[1], j)
+            pm = intersectar(oz_m, oy_m, dm[0], dm[1], j)
+            pp = intersectar(oz_p, oy_p, dp[0], dp[1], j)
             if pm is None or pp is None:
                 raise error("BAD_INPUT", f"el rayo no alcanza la superficie {j + 1}")
             if j == 0 and pm[1] < 0:
@@ -2858,7 +2865,8 @@ def presupuesto_tolerancias_optica(entrada: dict[str, Any], traza: Trace) -> dic
             alturas_p.append(pp[1])
             dm = refractar(dm[0], dm[1], pm[0], pm[1], j)
             dp = refractar(dp[0], dp[1], pp[0], dp[1] if False else pp[1], j)
-            oz, oy = pm
+            oz_m, oy_m = pm
+            oz_p, oy_p = pp
         return alturas_m, alturas_p
 
     def _trazar_seguro(rr: list[float], offs: list[float], kk: list[float]):
@@ -3120,12 +3128,13 @@ def presupuesto_tolerancias_correlacionado(entrada: dict[str, Any], traza: Trace
 
         alturas_m: list[float] = []
         alturas_p: list[float] = []
-        oz, oy = -dist_obj, 0.0
+        oz_m, oy_m = -dist_obj, 0.0
+        oz_p, oy_p = -dist_obj, 0.0
         dm = normalizar(z_stop + dist_obj, radio_stop)
         dp = normalizar(z_stop + dist_obj, 0.0)
         for j in range(n_sup):
-            pm = intersectar(oz, oy, dm[0], dm[1], j)
-            pp = intersectar(oz, oy, dp[0], dp[1], j)
+            pm = intersectar(oz_m, oy_m, dm[0], dm[1], j)
+            pp = intersectar(oz_p, oy_p, dp[0], dp[1], j)
             if pm is None or pp is None:
                 raise error("BAD_INPUT", f"el rayo no alcanza la superficie {j + 1}")
             if j == 0 and pm[1] < 0:
@@ -3134,7 +3143,8 @@ def presupuesto_tolerancias_correlacionado(entrada: dict[str, Any], traza: Trace
             alturas_p.append(pp[1])
             dm = refractar(dm[0], dm[1], pm[0], pm[1], j)
             dp = refractar(dp[0], dp[1], pp[0], pp[1], j)
-            oz, oy = pm
+            oz_m, oy_m = pm
+            oz_p, oy_p = pp
         return alturas_m, alturas_p
 
     def _trazar_seguro(rr: list[float], offs: list[float], kk: list[float]):
@@ -3637,11 +3647,12 @@ def trazado_optico_asferico(entrada: dict[str, Any], traza: Trace) -> dict[str, 
         origen = (-dist_obj, 0.0)
         dir_m = normalizar(z_stop + dist_obj, radio_stop)
         dir_p = normalizar(z_stop + dist_obj, 0.0)
-        oz, oy = origen
+        oz_m, oy_m = origen
+        oz_p, oy_p = origen
         dm, dp = dir_m, dir_p
         for j in range(len(radios)):
-            pm = intersectar(oz, oy, dm[0], dm[1], j)
-            pp = intersectar(oz, oy, dp[0], dp[1], j)
+            pm = intersectar(oz_m, oy_m, dm[0], dm[1], j)
+            pp = intersectar(oz_p, oy_p, dp[0], dp[1], j)
             if pm is None or pp is None:
                 raise error("BAD_INPUT", f"el rayo no alcanza la superficie {j + 1} (Newton asferico sin convergencia o base conica sin interseccion)")
             if j == 0 and pm[1] < 0:
@@ -3650,7 +3661,8 @@ def trazado_optico_asferico(entrada: dict[str, Any], traza: Trace) -> dict[str, 
             alturas_p.append(pp[1])
             dm = refractar(dm[0], dm[1], pm[0], pm[1], j)
             dp = refractar(dp[0], dp[1], pp[0], pp[1], j)
-            oz, oy = pm
+            oz_m, oy_m = pm
+            oz_p, oy_p = pp
         return alturas_m, alturas_p
 
     alturas_m, alturas_p = trazar_exactos()
@@ -3700,6 +3712,189 @@ def trazado_optico_asferico(entrada: dict[str, Any], traza: Trace) -> dict[str, 
             ("newton_desde_cuadrica_base", "asumida"),
             ("objeto_puntual_en_el_eje", "cumplida"),
             ("stop_centrado_suministrado", "cumplida"),
+        ),
+    }
+
+def trazado_optico_skew_3d(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Trazado exacto de rayos skew 3D en sistemas conicos centrados (PHY-OPT-001).
+
+    Generalizacion 3D de trazado_optico_conico: superficies de revolucion
+    centradas en el eje z (sin descentrados en esta operacion), objeto
+    puntual en (desplazamiento_objeto_x_m, desplazamiento_objeto_y_m, -distancia_objeto_m) y stop
+    circular centrado en z=posicion_stop_m de radio radio_stop_m. Rayo
+    marginal: del objeto al punto del borde del stop con azimut
+    `angulo_marginal_stop_rad` (no necesariamente en el plano del objeto:
+    rayo skew fuera del meridiano); rayo principal: del objeto al centro
+    del stop. Interseccion exacta con la cuadrica
+    x^2+y^2-2R*zeta+(1+k)*zeta^2=0 por raices estables, normal del
+    gradiente 3D y Snell vectorial. Con desplazamiento nulo y azimut
+    pi/2 se reduce al trazado meridional de trazado_optico_conico.
+    Segundo camino: el residuo de Snell n1*sin(i) - n2*sin(t) recalculado
+    desde los productos vectoriales direccion/normal en cada refraccion;
+    los tests contrastan ademas la reduccion meridional y la simetria
+    rotacional completa del sistema.
+    """
+    def _lista(clave: str, minimo: int = 1) -> list[float]:
+        crudo = req(entrada, clave)
+        if not isinstance(crudo, (list, tuple)) or len(crudo) < minimo:
+            raise error("BAD_INPUT", f"la clave debe ser una lista de longitud >= {minimo}")
+        try:
+            return [float(v) for v in crudo]
+        except (TypeError, ValueError):
+            raise error("BAD_INPUT", "la lista debe ser numerica") from None
+    radios = _lista("radios_m")
+    n_antes = _lista("indices_antes")
+    n_despues = _lista("indices_despues")
+    espesores = _lista("espesores_siguientes_m", minimo=0)
+    conicas = _lista("constantes_conicas_k")
+    if len({len(radios), len(n_antes), len(n_despues), len(conicas)}) != 1 \
+            or len(espesores) != len(radios) - 1:
+        raise error("BAD_INPUT", "radios/indices/k de igual longitud y espesores_siguientes_m de longitud n_superficies-1")
+    if any(not math.isfinite(k) for k in conicas) or any(r == 0 for r in radios):
+        raise error("BAD_INPUT", "constantes conicas finitas y radios no nulos requeridos")
+    dist_obj = num(entrada, "distancia_objeto_m")
+    x_obj = num(entrada, "desplazamiento_objeto_x_m")
+    y_obj = num(entrada, "desplazamiento_objeto_y_m")
+    z_stop = num(entrada, "posicion_stop_m")
+    radio_stop = num(entrada, "radio_stop_m")
+    phi_stop = num(entrada, "angulo_marginal_stop_rad")
+    if dist_obj <= 0 or radio_stop <= 0 or any(n == 0 for n in n_antes + n_despues):
+        raise error("BAD_INPUT", "distancia_objeto_m y radio_stop_m > 0 e indices no nulos requeridos")
+    z_vertices = [0.0]
+    for d in espesores:
+        z_vertices.append(z_vertices[-1] + d)
+
+    def normalizar(v) -> tuple[float, float, float]:
+        norma = math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+        if norma == 0:
+            raise error("BAD_INPUT", "direccion nula: objeto y punto del stop coinciden")
+        return (v[0] / norma, v[1] / norma, v[2] / norma)
+
+    def intersectar(p0, dvec, j: int):
+        radio = radios[j]
+        zv = z_vertices[j]
+        if math.isinf(radio):
+            if abs(dvec[2]) < 1e-15:
+                return None
+            t_par = (zv - p0[2]) / dvec[2]
+            if t_par <= 1e-12:
+                return None
+            return (p0[0] + dvec[0] * t_par, p0[1] + dvec[1] * t_par, p0[2] + dvec[2] * t_par)
+        k_con = conicas[j]
+        zeta0 = p0[2] - zv
+        coef_a = dvec[0] * dvec[0] + dvec[1] * dvec[1] + (1.0 + k_con) * dvec[2] * dvec[2]
+        coef_b = (2.0 * (p0[0] * dvec[0] + p0[1] * dvec[1]) - 2.0 * radio * dvec[2]
+                  + 2.0 * (1.0 + k_con) * zeta0 * dvec[2])
+        coef_c = p0[0] * p0[0] + p0[1] * p0[1] - 2.0 * radio * zeta0 + (1.0 + k_con) * zeta0 * zeta0
+        raices: list[float] = []
+        if abs(coef_a) < 1e-300:
+            if abs(coef_b) > 1e-300:
+                raices = [-coef_c / coef_b]
+        else:
+            disc = coef_b * coef_b - 4.0 * coef_a * coef_c
+            if disc < 0:
+                return None
+            raiz = math.sqrt(disc)
+            q_par = -0.5 * (coef_b + math.copysign(raiz, coef_b if coef_b != 0 else 1.0))
+            if q_par == 0:
+                raices = sorted([(-coef_b - raiz) / (2.0 * coef_a), (-coef_b + raiz) / (2.0 * coef_a)])
+            else:
+                raices = sorted([q_par / coef_a, coef_c / q_par])
+        for t_par in raices:
+            if t_par > 1e-12:
+                return (p0[0] + dvec[0] * t_par, p0[1] + dvec[1] * t_par, p0[2] + dvec[2] * t_par)
+            if t_par >= -1e-15:
+                return p0
+        return None
+
+    residuo_max = 0.0
+    def refractar(dvec, punto, j: int):
+        nonlocal residuo_max
+        radio = radios[j]
+        if math.isinf(radio):
+            normal = (0.0, 0.0, 1.0)
+        else:
+            zeta = punto[2] - z_vertices[j]
+            normal = normalizar((2.0 * punto[0], 2.0 * punto[1],
+                                 -2.0 * radio + 2.0 * (1.0 + conicas[j]) * zeta))
+        if (dvec[0] * normal[0] + dvec[1] * normal[1] + dvec[2] * normal[2]) > 0:
+            normal = (-normal[0], -normal[1], -normal[2])
+        cos_i = -(dvec[0] * normal[0] + dvec[1] * normal[1] + dvec[2] * normal[2])
+        eta = n_antes[j] / n_despues[j]
+        sin2_t = eta * eta * (1.0 - cos_i * cos_i)
+        if sin2_t > 1.0:
+            raise error("BAD_INPUT", f"reflexion total interna en la superficie {j + 1}: trazado exacto imposible")
+        cos_t = math.sqrt(1.0 - sin2_t)
+        sal = normalizar(tuple(eta * dvec[m] + (eta * cos_i - cos_t) * normal[m] for m in range(3)))
+        cruz_i = (dvec[1] * normal[2] - dvec[2] * normal[1],
+                  dvec[2] * normal[0] - dvec[0] * normal[2],
+                  dvec[0] * normal[1] - dvec[1] * normal[0])
+        cruz_t = (sal[1] * normal[2] - sal[2] * normal[1],
+                  sal[2] * normal[0] - sal[0] * normal[2],
+                  sal[0] * normal[1] - sal[1] * normal[0])
+        sin_i = math.sqrt(sum(v * v for v in cruz_i))
+        sin_t = math.sqrt(sum(v * v for v in cruz_t))
+        residuo = abs(n_antes[j] * sin_i - n_despues[j] * sin_t) / max(1.0, abs(n_antes[j]), abs(n_despues[j]))
+        residuo_max = max(residuo_max, residuo)
+        return sal
+
+    objeto = (x_obj, y_obj, -dist_obj)
+    borde = (radio_stop * math.cos(phi_stop), radio_stop * math.sin(phi_stop), z_stop)
+    centro = (0.0, 0.0, z_stop)
+    dir_m = normalizar(tuple(borde[m] - objeto[m] for m in range(3)))
+    dir_p = normalizar(tuple(centro[m] - objeto[m] for m in range(3)))
+    def trazar(dvec0):
+        punto = objeto
+        direccion = dvec0
+        puntos: list[tuple[float, float, float]] = []
+        for j in range(len(radios)):
+            inter = intersectar(punto, direccion, j)
+            if inter is None:
+                raise error("BAD_INPUT", f"el rayo no alcanza la superficie {j + 1}")
+            puntos.append(inter)
+            direccion = refractar(direccion, inter, j)
+            punto = inter
+        return puntos, direccion
+    puntos_m, _dir_m = trazar(dir_m)
+    puntos_p, _dir_p = trazar(dir_p)
+    def radial(punto) -> float:
+        return math.hypot(punto[0], punto[1])
+    verificado = residuo_max <= 1e-12
+    traza.add(
+        kind="metodo", rule="optica.trazado_skew_3d_stop",
+        label="Trazado exacto skew 3D con stop fisico",
+        before=f"{len(radios)} superficies conicas, objeto x={x_obj:g} m, stop z={z_stop:g} m",
+        after=f"r_marg_salida={radial(puntos_m[-1]):.6g} m, (x,y)_marg_salida=({puntos_m[-1][0]:.6g},{puntos_m[-1][1]:.6g}) m",
+        why="Interseccion exacta rayo-cuadrica 3D y Snell vectorial; segundo camino: residuo n1*sin(i)-n2*sin(t) recalculado por productos vectoriales en cada superficie.",
+    )
+    return {
+        "valores": {
+            "altura_radial_marginal_primera_superficie_m": radial(puntos_m[0]),
+            "altura_radial_marginal_salida_m": radial(puntos_m[-1]),
+            "altura_radial_principal_salida_m": radial(puntos_p[-1]),
+            "x_marginal_salida_m": puntos_m[-1][0],
+            "y_marginal_salida_m": puntos_m[-1][1],
+            "x_principal_salida_m": puntos_p[-1][0],
+            "y_principal_salida_m": puntos_p[-1][1],
+            "residuo_snell_maximo": residuo_max,
+            "numero_superficies": float(len(radios)),
+        },
+        "unidades": {
+            "altura_radial_marginal_primera_superficie_m": "m",
+            "altura_radial_marginal_salida_m": "m",
+            "altura_radial_principal_salida_m": "m",
+            "x_marginal_salida_m": "m",
+            "y_marginal_salida_m": "m",
+            "x_principal_salida_m": "m",
+            "y_principal_salida_m": "m",
+            "residuo_snell_maximo": "1",
+            "numero_superficies": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "residuo_snell_3d", f"residuo_max={residuo_max:.3e}"),
+        "hipotesis": (
+            ("trazado_meridional_y_skew_3d_centrado", "cumplida"),
+            ("superficies_conicas_de_revolucion", "cumplida"),
+            ("objeto_y_stop_suministrados", "cumplida"),
         ),
     }
 

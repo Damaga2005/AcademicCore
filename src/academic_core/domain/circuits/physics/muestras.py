@@ -1538,6 +1538,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
 
     "trazado_optico_asferico": {"radios_m": [0.1], "indices_antes": [1.0], "indices_despues": [1.5], "espesores_siguientes_m": [], "distancia_objeto_m": 0.5, "posicion_stop_m": -0.1, "radio_stop_m": 0.02, "constantes_conicas_k": [-1.0], "coeficientes_asfericos_m": [[200.0, -500.0]]},
 
+    "trazado_optico_skew_3d": {"radios_m": [0.1], "indices_antes": [1.0], "indices_despues": [1.5], "espesores_siguientes_m": [], "distancia_objeto_m": 0.5, "posicion_stop_m": -0.1, "radio_stop_m": 0.02, "constantes_conicas_k": [-1.0], "desplazamiento_objeto_x_m": 0.01, "desplazamiento_objeto_y_m": 0.0, "angulo_marginal_stop_rad": 1.5707963267948966},
+
 }
 
 

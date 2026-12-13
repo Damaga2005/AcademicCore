@@ -950,3 +950,51 @@ def test_trazado_asferico_limite_conico_y_oraculo():
     with pytest.raises(Exception):
         _calc("trazado_optico_asferico",
               {**base, "coeficientes_asfericos_m": []})
+
+def test_trazado_skew_3d_reduccion_meridional_y_simetria():
+    base = {"radios_m": [0.1, -0.08], "indices_antes": [1.0, 1.5],
+            "indices_despues": [1.5, 1.0], "espesores_siguientes_m": [0.01],
+            "distancia_objeto_m": 0.5, "posicion_stop_m": -0.1,
+            "radio_stop_m": 0.02, "constantes_conicas_k": [-1.0, -1.0]}
+    # (a) Reduccion meridional: objeto en el eje y azimut pi/2 reproduce
+    # las alturas radiales de la operacion conica meridional existente.
+    r_mer = _calc("trazado_optico_skew_3d",
+                  {**base, "desplazamiento_objeto_x_m": 0.0, "desplazamiento_objeto_y_m": 0.0,
+                   "angulo_marginal_stop_rad": math.pi / 2})
+    assert r_mer.ok
+    r_con = _calc("trazado_optico_conico", base)
+    assert r_mer.valores["altura_radial_marginal_primera_superficie_m"] == pytest.approx(
+        r_con.valores["altura_marginal_primera_superficie_m"], rel=1e-9)
+    assert r_mer.valores["altura_radial_marginal_salida_m"] == pytest.approx(
+        r_con.valores["altura_marginal_salida_m"], rel=1e-9)
+    assert r_mer.valores["altura_radial_principal_salida_m"] == pytest.approx(
+        r_con.valores["altura_principal_salida_m"], rel=1e-9, abs=1e-15)
+    # (b) Skew genuino: objeto en x y borde en +y -> y de salida no nula
+    r_skew = _calc("trazado_optico_skew_3d",
+                   {**base, "desplazamiento_objeto_x_m": 0.01, "desplazamiento_objeto_y_m": 0.0,
+                    "angulo_marginal_stop_rad": math.pi / 2})
+    assert r_skew.ok
+    assert abs(r_skew.valores["y_marginal_salida_m"]) > 1e-6
+    assert r_skew.valores["residuo_snell_maximo"] <= 1e-12
+    # (c) Simetria rotacional: girar objeto+borde por theta conserva las
+    # alturas radiales y rota las coordenadas de salida.
+    theta = 0.7
+    r_rot = _calc("trazado_optico_skew_3d",
+                  {**base, "desplazamiento_objeto_x_m": 0.01 * math.cos(theta),
+                   "desplazamiento_objeto_y_m": 0.01 * math.sin(theta),
+                   "angulo_marginal_stop_rad": math.pi / 2 + theta})
+    assert r_rot.ok
+    assert r_rot.valores["altura_radial_marginal_salida_m"] == pytest.approx(
+        r_skew.valores["altura_radial_marginal_salida_m"], rel=1e-9)
+    assert r_rot.valores["altura_radial_principal_salida_m"] == pytest.approx(
+        r_skew.valores["altura_radial_principal_salida_m"], rel=1e-9)
+    x0, y0 = r_skew.valores["x_marginal_salida_m"], r_skew.valores["y_marginal_salida_m"]
+    assert r_rot.valores["x_marginal_salida_m"] == pytest.approx(
+        x0 * math.cos(theta) - y0 * math.sin(theta), rel=1e-9, abs=1e-12)
+    assert r_rot.valores["y_marginal_salida_m"] == pytest.approx(
+        x0 * math.sin(theta) + y0 * math.cos(theta), rel=1e-9, abs=1e-12)
+    # (d) Objeto coincidente con el borde del stop: direccion nula
+    with pytest.raises(Exception):
+        _calc("trazado_optico_skew_3d",
+              {**base, "desplazamiento_objeto_x_m": 0.02, "desplazamiento_objeto_y_m": 0.0,
+               "posicion_stop_m": -0.5, "angulo_marginal_stop_rad": 0.0})

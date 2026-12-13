@@ -141,6 +141,8 @@ ALIAS: dict[str, tuple[str, ...]] = {
     "stop exacto": ("epsilon_stop_trazado_exacto",),
     "asferica polinomica": ("trazado_optico_asferico",),
     "coeficientes asfericos": ("trazado_optico_asferico",),
+    "rayo skew": ("trazado_optico_skew_3d",),
+    "trazado 3d": ("trazado_optico_skew_3d",),
     "creacion de particulas": ("colision_relativista_creacion",),
     "colision inelastica relativista": ("colision_relativista_creacion",),
     "multicuerpo": ("colision_relativista_multicuerpo",),
