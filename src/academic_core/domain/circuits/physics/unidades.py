@@ -73,6 +73,10 @@ _ESPECIALES: dict[str, tuple[tuple[int, ...], float]] = {
     "grad": (_ADIM, math.pi / 200.0), "gon": (_ADIM, math.pi / 200.0),
     "ha": (_AREA, 1e4), "l": (_VOL, 1e-3), "gal": (_VOL, 0.003785411784),
     "celsius": (_TEMP, 1.0), "fahrenheit": (_TEMP, 1.0), "°f": (_TEMP, 1.0),
+    "sr": (_ADIM, 1.0), "bq": (_FREQ, 1.0),
+    "gy": ((0, 2, -2, 0, 0, 0, 0), 1.0), "sv": ((0, 2, -2, 0, 0, 0, 0), 1.0),
+    "kat": ((0, 0, -1, 0, 0, 1, 0), 1.0),
+    "arcmin": (_ADIM, math.pi / 10800.0), "arcsec": (_ADIM, math.pi / 648000.0),
 }
 _PREFIJOS = {"k": 1e3, "M": 1e6, "m": 1e-3, "c": 0.01, "n": 1e-9, "µ": 1e-6, "u": 1e-6, "G": 1e9,
              "h": 1e2, "d": 1e-1, "a": 1e-18, "z": 1e-21, "y": 1e-24, "r": 1e-27, "q": 1e-30,

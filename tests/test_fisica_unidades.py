@@ -11,6 +11,8 @@ Origen: auditoria de cobertura SI sobre el adaptador (seccion 9.177).
 
 from __future__ import annotations
 
+import math
+
 import pytest
 
 from academic_core.domain.circuits.physics.unidades import a_si, convertir, parse_unidad
@@ -90,3 +92,13 @@ def test_sin_inventar_unidades_inexistentes():
     assert parse_unidad("yr") is None
     assert parse_unidad("blorp") is None
     assert convertir(1, "m", "s") is None
+
+
+def test_unidades_derivadas_con_nombre_si():
+    assert parse_unidad("sr") == ((0, 0, 0, 0, 0, 0, 0), 1.0)
+    assert parse_unidad("Bq") == ((0, 0, -1, 0, 0, 0, 0), 1.0)
+    assert parse_unidad("Gy") == ((0, 2, -2, 0, 0, 0, 0), 1.0)
+    assert parse_unidad("Sv") == parse_unidad("Gy")
+    assert parse_unidad("kat") == ((0, 0, -1, 0, 0, 1, 0), 1.0)
+    assert parse_unidad("arcmin") == ((0, 0, 0, 0, 0, 0, 0), pytest.approx(math.pi / 10800.0))
+    assert parse_unidad("arcsec") == ((0, 0, 0, 0, 0, 0, 0), pytest.approx(math.pi / 648000.0))

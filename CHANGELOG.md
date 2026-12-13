@@ -9,6 +9,8 @@
 - Mecánica: dinámica inversa continua (§9.86): `dinamica_inversa_analitica` (PHY-MEC-007) — F(t)=m·x″(t) desde coeficientes polinómicos suministrados, con la segunda derivada numérica centrada (h=10⁻³·escala, error O(h²·x⁗) declarado) como segundo camino—. La fila 9.4.3 pasa a Cubierto. Registro: 283 operaciones.
 - Verificación: tests nuevos (cuadrática y cúbica exactas: F=4 N y 27 N con energías cinéticas a mano) + cierre de huecos/núcleo en verde; la auditoría cazó la cancelación catastrófica de la segunda derivada numérica con h minúsculo (corregido a h=10⁻³·escala con tol. 10⁻⁴ declarada); auditoría 283/283; suite de física completa sobre el árbol final: 61 ficheros, 899 tests, exit 0.
 
+- Unidades: SI completo de derivadas con nombre (§9.178): añadidos sr/Bq/Gy/Sv/kat y arcmin/arcsec (antes None o mal parseados por prefijos recursivos), con test en test_fisica_unidades.py. Quedan fuera, deliberadamente, las logarítmicas dB/bel/Np (conversión no multiplicativa) y los símbolos ′/″ sin tokenizar. Suite a 75 ficheros / 948 tests.
+
 - Unidades: prefijos SI completos y magnitudes ausentes (§9.177): el adaptador de unidades incorpora los 24 prefijos SI (con da deca ≠ Da dalton y T tesla ≠ t tonelada), tesla/weber, candela/lumen/lux, °F afine, día, tonelada/libra/onza/dalton, torr/mmHg/psi, erg/kWh/BTU, hp/CV, Ah/mAh/carga elemental, grad, ha/L/gal e imperiales de longitud, con factores exactos por definición y tests de conversión en test_fisica_unidades.py. Sin cambio de operaciones (309); suite a 75 ficheros / 947 tests.
 - Verificación: batería empírica previa sobre parse_unidad (faltas reales) + tests nuevos y focalizados en verde; auditoría 309/309.
 
