@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: B&B exacto hasta 600 tareas (182ª capa)
+
+- El óptimo exacto con deadlines sube de 580 a 600 tareas con las cotas/memoización vigentes (estructurado de 600 en 180301 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: velocidad angular y arco del subpunto (181ª capa)
 
 - Velocidad angular y arco del subpunto entre las dos primeras muestras en el resumen del Workbench (helpers puros verificados sobre cerrados exactos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
