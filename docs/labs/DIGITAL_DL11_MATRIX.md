@@ -1477,6 +1477,16 @@ pública de exámenes (intranet/LMS); el laboratorio de lógica digital de
 Tsinghua responde al HEAD pero no al GET desde esta red; NUS publica los
 exámenes pasados por biblioteca con acceso universitario y sin soluciones
 (como CS2100). Sin PDF oficiales aportados no hay reservado asiático.
+Búsqueda posterior en el navegador del autor (Bing) para Japón, China y Corea:
+Japón solo devuelve agregadores (Scribd), repos de estudiantes con soluciones
+no oficiales de exámenes de ingreso de la Universidad de Tokio y el archivo
+oficial de esos exámenes de ingreso (sin soluciones); China, el sitio del
+laboratorio de Tsinghua no resuelve DNS desde esta red ni en el navegador, y
+los PDF de ELEC503 de Zhejiang son el programa de la asignatura, sin exámenes;
+Corea, las soluciones de la SNU aparecen solo en Studocu/CliffsNotes (no
+official) y los resultados de «KAIST EE204» son en realidad de KTU (India).
+Si el autor adjunta PDF oficiales de cualquiera de los tres países, se miden
+como reservado nuevo sin ajustar primero, igual que el 11 y el 13.
 Límites: medido en Windows con pdftoppm; la fuente es local y la prueba no
 entra en CI como exigida (sin la carpeta se salta, igual que el reservado 11).
 ## 3.21 Reservado 13: IIT Bombay EE206 (Asia); UTF-8 en la salida de Tesseract y enumeración ante cabecera
