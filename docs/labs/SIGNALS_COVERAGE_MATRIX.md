@@ -2,7 +2,7 @@
 
 **Fecha de verificacion:** ejecucion local de la suite de señales sobre esta rama
 (`python -m pytest tests -k "test_signals or test_circuits_trs2" -q`, QT offscreen para UI):
-**373 tests, 0 fallos, 0 errores, 2 skipped** (conteo JUnit), salida limpia en ~43 s tras la auditoria de rendimiento (correccion de la tolerancia de la fraccion continua en comms.metrics, cache de pulsos/taps del ojo y gram de Wiener por prefijos de retardo; la suite SIGUE pasando sin SciPy por los importorskip).
+**389 tests, 0 fallos, 0 errores, 2 skipped** (conteo JUnit), salida limpia en ~43 s tras la auditoria de rendimiento (correccion de la tolerancia de la fraccion continua en comms.metrics, cache de pulsos/taps del ojo y gram de Wiener por prefijos de retardo; la suite SIGUE pasando sin SciPy por los importorskip).
 Esta matriz distingue *implementado y contrastado en tests nombrados* de
 *oraculo analitico independiente* (formula cerrada, fuerza bruta, SciPy/NumPy si estan
 disponibles) y de *validacion con ejercicios oficiales* (regla 11, casos ES-01..ES-40

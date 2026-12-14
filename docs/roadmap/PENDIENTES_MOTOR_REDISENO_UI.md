@@ -265,7 +265,7 @@ Pantallas del rediseño:
 
 | Id | Tipo | Punto | Estado |
 |---|---|---|---|
-| SS-1 | Falta | Expresiones de señal | parcial: motor de biblioteca sí (library.py + transformaciones de Signal); parser de expresiones libre no |
+| SS-1 | Falta | Expresiones de señal | hecho: parser/evaluador de expresiones de señal (signal_expressions.py) sobre la biblioteca library.py |
 | SS-2 | Falta | Sistema desde texto o diagrama | hecho (texto): parser de ecuación en diferencias → TFZ; diagrama desde foto no (fuera de alcance sin visión) |
 | SS-3 | Fallo del motor | Propiedades razonadas, no por muestreo | hecho: propiedades razonadas desde la TF (analyze_system_properties_from_tf); el verificador por muestreo queda como contraste empírico advertido |
 | SS-4 | Falta | Ceros y polos con multiplicidad | hecho: pole_zero_multiplicity + ReverberatorIIR.zeros() |
@@ -273,11 +273,11 @@ Pantallas del rediseño:
 | SS-6 | Falta | h[n] en forma cerrada y sistema inverso general | hecho: residuez + inverse_system_report con causalidad/estabilidad razonadas |
 | SS-7 | Falta | Extremos de |H(F)| | hecho: frequency_response_extrema exacto via derivada en cos(w) |
 | SS-8 | Falta | Salida a sinusoides y a pulsos, con pasos | hecho: régimen permanente por componentes (frequency_response) y salida a pulsos por convolución (filter/impulse_response) |
-| SS-9 | Falta | Señales periódicas en forma cerrada | pendiente: FourierSeriesAnalyzer integra numéricamente; coeficientes exactos desde señal base sin implementar |
-| SS-10 | Falta | Convolución y correlación: forma cerrada y N mínima | parcial: soporte y N mínima DFT (linear_conv_bounds) y regímenes discretos sí; convolución continua por tramos no |
+| SS-9 | Falta | Señales periódicas en forma cerrada | hecho: fourier_coeffs_closed_form (rect_pulse/triangular/sawtooth/exponential) verificado contra integración numérica |
+| SS-10 | Falta | Convolución y correlación: forma cerrada y N mínima | hecho: convolución continua exacta de pulsos rectangulares + autocorrelación periódica cerrada; soporte y N mínima DFT ya existían (linear_conv_bounds) |
 | SS-11 | Falta | FDM y modulación general | hecho: FDM con fm mínima/márgenes (FDMReport) y recuperación por demodulación coherente; TDM añadido |
 | SS-12 | Falta | Filtro ideal ↔ respuesta impulsional | hecho: par ideal Π↔sinc en library/sampling/frequency-sampling con dibujo |
-| SS-13 | Falta | Leer una DFT con el modelo del sistema | parcial: lectura inversa de tonos/ventana sí (spectral_read); constantes de sistema eco completas no |
+| SS-13 | Falta | Leer una DFT con el modelo del sistema | hecho: infer_echo_parameters/infer_echo_from_dft_magnitudes (a y L del eco con intervalo) sobre spectral_read |
 | SS-14 | Fallo del motor | L de la DFT sin margen de error | hecho: InverseReadingResult con L_interval y delta_k |
 | SS-15 | Existe · falta conectarlo | Audio en vivo | hecho: audio en vivo conectado (pestaña 11: síntesis, filtros, DTMF, reproducción) |
 | SS-16 | Existe · falta conectarlo | Pantallas para el resto del motor | hecho: pantallas para todo el motor (17 pestañas, 13–17 nuevas) |
@@ -289,7 +289,7 @@ Pantallas del rediseño:
 - **Tipo:** Falta
 - **Qué hay que hacer:** Leer y evaluar δ, u, p_L, Π, Λ, sinc, exp, cos con desplazamientos, escalados y productos, en continuo y discreto. Base de todo lo demás.
 - **Evidencia / dónde:** Hoy las señales se construyen con funciones sueltas de library.py.
-- **Estado:** parcial: motor de biblioteca sí (library.py + transformaciones de Signal); parser de expresiones libre no
+- **Estado:** hecho: parser/evaluador de expresiones de señal (signal_expressions.py) sobre la biblioteca library.py
 
 #### SS-2 · Sistema desde texto o diagrama
 
@@ -345,14 +345,14 @@ Pantallas del rediseño:
 - **Tipo:** Falta
 - **Qué hay que hacer:** Desde la señal base: X_b(f) por tablas y propiedades, a_k = X_b(k/T)/T exactos, densidad espectral, r_x(τ) como suma de triángulos, potencia exacta, periodo de una señal. FourierSeriesAnalyzer solo integra numéricamente.
 - **Evidencia / dónde:** 2º parcial 2025 ej. 2; final 2025 ej. 2.
-- **Estado:** pendiente: FourierSeriesAnalyzer integra numéricamente; coeficientes exactos desde señal base sin implementar
+- **Estado:** hecho: fourier_coeffs_closed_form (rect_pulse/triangular/sawtooth/exponential) verificado contra integración numérica
 
 #### SS-10 · Convolución y correlación: forma cerrada y N mínima
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** Soporte, expresión por tramos, convolución continua, y la N mínima de la DFT para obtener r_y sin aliasing.
 - **Evidencia / dónde:** 2º parcial 2025 ej. 3.5–3.6 (N ≥ 29).
-- **Estado:** parcial: soporte y N mínima DFT (linear_conv_bounds) y regímenes discretos sí; convolución continua por tramos no
+- **Estado:** hecho: convolución continua exacta de pulsos rectangulares + autocorrelación periódica cerrada; soporte y N mínima DFT ya existían (linear_conv_bounds)
 
 #### SS-11 · FDM y modulación general
 
@@ -373,7 +373,7 @@ Pantallas del rediseño:
 - **Tipo:** Falta
 - **Qué hay que hacer:** De picos y ceros leídos a las constantes del sistema (F₁, A, B, C…), no solo tonos sueltos; leer L del soporte de y_L[n] si no hay ceros.
 - **Evidencia / dónde:** Final 2025 ej. 3.8–3.10; 2º parcial 2025 ej. 1.6.
-- **Estado:** parcial: lectura inversa de tonos/ventana sí (spectral_read); constantes de sistema eco completas no
+- **Estado:** hecho: infer_echo_parameters/infer_echo_from_dft_magnitudes (a y L del eco con intervalo) sobre spectral_read
 
 #### SS-14 · L de la DFT sin margen de error
 

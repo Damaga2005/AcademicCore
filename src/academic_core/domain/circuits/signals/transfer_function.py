@@ -952,3 +952,53 @@ def residuez(
         is_stable=is_stable,
     )
 
+
+def fourier_coeffs_closed_form(
+    kind: str,
+    period: float,
+    num_harmonics: int,
+    amplitude: float = 1.0,
+    tau: Optional[float] = None,
+) -> dict:
+    """Coeficientes exponenciales c_k (k=-K..K) en forma cerrada (SS-9).
+
+    Definiciones por periodo (w0 = 2pi/T):
+    - ``rect_pulse``: x=A en |t|<tau (mod T), 0 fuera.
+      c_k = A*(2*tau/T)*sinc(2*k*tau/T), sinc(x)=sin(pi*x)/(pi*x).
+    - ``triangular``: onda triangular par de pico A en t=0 y -A en t=T/2.
+      c_k = 0 si k par; c_k = 4A/(pi^2 k^2) (real, positivo) si k impar.
+    - ``sawtooth``: rampa 0..A en [0,T). c_0=A/2; c_k = j*A/(2*pi*k) (k!=0).
+    - ``exponential``: exp(-t/tau_decay) en [0,T) con tau_decay=tau (s).
+      c_k = (1/T)*(1-exp(-T/tau_tau))/(1/tau_tau + j*k*w0).
+    Devuelve dict {k: c_k} para k=-K..K. Verificado por integracion
+    numerica independiente en los tests.
+    """
+    if period <= 0 or num_harmonics < 0:
+        raise SignalsError(SignalsStatus.INVALID, "period > 0 y num_harmonics >= 0 requeridos")
+    kind_u = kind.lower().strip()
+    w0 = 2.0 * math.pi / period
+    out: dict = {}
+    for k in range(-num_harmonics, num_harmonics + 1):
+        if kind_u == "rect_pulse":
+            if tau is None or not (0.0 < tau < period / 2.0):
+                raise SignalsError(SignalsStatus.INVALID, "rect_pulse requiere 0 < tau < T/2")
+            arg = 2.0 * k * tau / period
+            sinc_v = 1.0 if arg == 0.0 else math.sin(math.pi * arg) / (math.pi * arg)
+            out[k] = complex(amplitude * (2.0 * tau / period) * sinc_v, 0.0)
+        elif kind_u == "triangular":
+            if k == 0 or k % 2 == 0:
+                out[k] = 0.0j
+            else:
+                out[k] = complex(4.0 * amplitude / (math.pi ** 2 * k * k), 0.0)
+        elif kind_u == "sawtooth":
+            if k == 0:
+                out[k] = complex(amplitude / 2.0, 0.0)
+            else:
+                out[k] = complex(0.0, amplitude / (2.0 * math.pi * k))
+        elif kind_u == "exponential":
+            if tau is None or tau <= 0:
+                raise SignalsError(SignalsStatus.INVALID, "exponential requiere tau > 0 (constante de decaimiento)")
+            out[k] = (1.0 / period) * (1.0 - math.exp(-period / tau)) / (1.0 / tau + complex(0.0, k * w0))
+        else:
+            raise SignalsError(SignalsStatus.INVALID, f"Tipo de señal base desconocido: {kind!r} (rect_pulse, triangular, sawtooth, exponential)")
+    return out

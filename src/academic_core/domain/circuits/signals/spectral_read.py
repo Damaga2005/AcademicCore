@@ -218,3 +218,63 @@ def solve_inverse_spectrum(
         average_power=total_power,
         steps=steps,
     )
+
+
+@dataclass(frozen=True)
+class EchoInferenceResult:
+    """Parámetros del sistema eco inferidos de lecturas DFT (SS-13).
+
+    Sistema: y[n] = x[n] + a*x[n-L] (EchoFIR), |H(F)| = |1 + a e^{-j2πFL}|.
+    De los picos de |Y| se lee el espaciado Δk (→ L = N/Δk, con intervalo
+    por cuantización del bin) y de max/min el |a| = (r-1)/(r+1),
+    r = mag_max/mag_min. El signo de a no es identificable solo con
+    magnitudes: se devuelve |a|.
+    """
+
+    a_abs: float
+    L_est: int
+    L_interval: Tuple[int, int]
+    delta_k: float
+    fundamental_F: float
+    mag_ratio: float
+
+
+def infer_echo_parameters(N: int, delta_k: float, mag_max: float, mag_min: float) -> EchoInferenceResult:
+    """Infiere (a, L) del eco desde Δk entre picos y ratio max/min."""
+    if N <= 0 or delta_k <= 0 or mag_max <= 0 or mag_min <= 0 or mag_max < mag_min:
+        raise SignalsError(SignalsStatus.INVALID, "Lecturas DFT invalidas para inferir el eco")
+    ratio = mag_max / mag_min
+    a_abs = (ratio - 1.0) / (ratio + 1.0)
+    L_est = int(round(N / delta_k))
+    lo = int(math.ceil(N / (delta_k + 0.5)))
+    hi = int(math.floor(N / (delta_k - 0.5))) if delta_k > 0.5 else N
+    return EchoInferenceResult(
+        a_abs=a_abs,
+        L_est=L_est,
+        L_interval=(max(1, lo), max(lo, hi)),
+        delta_k=float(delta_k),
+        fundamental_F=(1.0 / L_est if L_est else 0.0),
+        mag_ratio=ratio,
+    )
+
+
+def infer_echo_from_dft_magnitudes(magnitudes: Sequence[float], N: int) -> EchoInferenceResult:
+    """Infiere el eco desde la lista de magnitudes DFT |Y[k]| (k=0..N-1).
+
+    Detecta picos locales (k>=1) sobre el 50% del máximo y estima Δk
+    como (ultimo-primero)/(n_picos-1); mag_max/mag_min de la envolvente
+    (|H|max=1+|a|, |H|min=|1-|a|| escalados por |X| constante solo si la
+    entrada es impulsiva/plana: se asume esa lectura de examen).
+    """
+    mags = [float(m) for m in magnitudes]
+    if len(mags) < 8 or N <= 0:
+        raise SignalsError(SignalsStatus.INVALID, "Se necesitan magnitudes suficientes y N > 0")
+    gmax = max(mags)
+    if gmax <= 0:
+        raise SignalsError(SignalsStatus.INVALID, "Magnitudes nulas")
+    peaks = [k for k in range(1, len(mags) - 1) if mags[k] >= mags[k - 1] and mags[k] >= mags[k + 1] and mags[k] > 0.5 * gmax]
+    if len(peaks) < 2:
+        raise SignalsError(SignalsStatus.INVALID, "No se detectan al menos 2 picos: no se puede leer el espaciado del eco")
+    delta_k = (peaks[-1] - peaks[0]) / (len(peaks) - 1)
+    mag_min = min(mags[1:])
+    return infer_echo_parameters(N, delta_k, gmax, mag_min)

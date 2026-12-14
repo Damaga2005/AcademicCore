@@ -176,7 +176,10 @@ from academic_core.domain.circuits.signals.spectral_model import (
 )
 from academic_core.domain.circuits.signals.spectral_read import (
     InverseReadingResult,
+    EchoInferenceResult,
     ToneReading,
+    infer_echo_from_dft_magnitudes,
+    infer_echo_parameters,
     solve_inverse_spectrum,
 )
 from academic_core.domain.circuits.signals.spectrum import (
@@ -453,6 +456,7 @@ from academic_core.domain.circuits.signals.template import (
 from academic_core.domain.circuits.signals.transfer_function import (
     BodePlotData,
     FourierSeriesAnalyzer,
+    fourier_coeffs_closed_form,
     FourierSeriesReport,
     PoleZeroPlotData,
     ResidueZResult,
@@ -574,6 +578,17 @@ from academic_core.domain.circuits.signals.trs_noise_link import (
     compute_free_space_path_loss,
     compute_friis_cascade,
     compute_link_budget,
+)
+
+from academic_core.domain.circuits.signals.conv_view import (
+    continuous_convolution_rect_pulses,
+    periodic_rect_autocorrelation,
+)
+from academic_core.domain.circuits.signals.signal_expressions import (
+    SignalExpressionResult,
+    compile_signal_expression,
+    evaluate_continuous_expression,
+    evaluate_signal_expression,
 )
 
 __all__ = [
@@ -1095,6 +1110,16 @@ __all__ = [
     "PoleZeroMultiplicityEntry",
     "PoleZeroMultiplicityReport",
     "analyze_system_properties_from_tf",
+    "EchoInferenceResult",
+    "infer_echo_parameters",
+    "infer_echo_from_dft_magnitudes",
+    "fourier_coeffs_closed_form",
+    "continuous_convolution_rect_pulses",
+    "periodic_rect_autocorrelation",
+    "SignalExpressionResult",
+    "compile_signal_expression",
+    "evaluate_signal_expression",
+    "evaluate_continuous_expression",
 ]
 
 

@@ -215,3 +215,55 @@ def circular_convolve_discrete(
         has_aliasing=has_aliasing,
         aliased_samples_count=aliased_count,
     )
+
+
+def continuous_convolution_rect_pulses(
+    t_points: Sequence[float],
+    pulse1: Tuple[float, float, float],
+    pulse2: Tuple[float, float, float],
+) -> List[float]:
+    """Convolución continua exacta de dos pulsos rectangulares (SS-10).
+
+    Cada pulso es (amplitud, inicio, fin). El resultado en t es
+    A1*A2 * longitud del solape entre [a1,b1] y [t-b2, t-a2]: forma
+    trapezoidal/triangular por tramos, exacta en cada t (sin integración
+    numérica). Soporte: [a1+a2, b1+b2].
+    """
+    a1_amp, a1, b1 = (float(pulse1[0]), float(pulse1[1]), float(pulse1[2]))
+    a2_amp, a2, b2 = (float(pulse2[0]), float(pulse2[1]), float(pulse2[2]))
+    if not (a1 < b1 and a2 < b2):
+        raise SignalsError(SignalsStatus.INVALID, "Cada pulso requiere inicio < fin")
+    out: List[float] = []
+    for t in t_points:
+        lo = max(a1, float(t) - b2)
+        hi = min(b1, float(t) - a2)
+        overlap = max(0.0, hi - lo)
+        out.append(a1_amp * a2_amp * overlap)
+    return out
+
+
+def periodic_rect_autocorrelation(
+    tau_points: Sequence[float],
+    period: float,
+    width: float,
+    amplitude: float = 1.0,
+) -> List[float]:
+    """Autocorrelación periódica de un tren de pulsos rectangulares (SS-10).
+
+    x(t) = A en |t| < width/2 (mod T), 0 fuera. R(τ) = (A²/T) * longitud
+    de solape circular del pulso consigo desplazado τ: triangular en
+    τ∈[-width, width] (módulo T), con copias en τ±T.
+    """
+    if period <= 0 or not (0.0 < width <= period):
+        raise SignalsError(SignalsStatus.INVALID, "Se requiere 0 < width <= period")
+    out: List[float] = []
+    for tau in tau_points:
+        total_overlap = 0.0
+        for shift in (-period, 0.0, period):
+            # Pulso en [-width/2, width/2]; desplazado: [shift-width/2, shift+width/2].
+            # Solape con tau + [-width/2, width/2] -> intervalo [tau-width/2, tau+width/2].
+            lo = max(-width / 2.0, float(tau) - width / 2.0 + shift)
+            hi = min(width / 2.0, float(tau) + width / 2.0 + shift)
+            total_overlap += max(0.0, hi - lo)
+        out.append(amplitude * amplitude * total_overlap / period)
+    return out

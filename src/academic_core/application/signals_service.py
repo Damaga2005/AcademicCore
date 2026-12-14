@@ -24,6 +24,10 @@ from academic_core.domain.circuits.signals.calculators import (
     spectral_resolution_calculator,
 )
 from academic_core.domain.circuits.signals.conv_view import (
+    continuous_convolution_rect_pulses,
+    periodic_rect_autocorrelation,
+)
+from academic_core.domain.circuits.signals.conv_view import (
     CircularConvResult,
     DiscreteConvResult,
     circular_convolve_discrete,
@@ -90,6 +94,7 @@ from academic_core.domain.circuits.signals.sampling import (
 )
 from academic_core.domain.circuits.signals.spectral_read import (
     InverseReadingResult,
+    infer_echo_parameters,
     solve_inverse_spectrum,
 )
 from academic_core.domain.circuits.signals.spectrum import SpectrumResult, compute_spectrum
@@ -102,6 +107,7 @@ from academic_core.domain.circuits.signals.stft import (
 from academic_core.domain.circuits.signals.template import FilterTemplate, FilterType
 from academic_core.domain.circuits.signals.transfer_function import (
     FourierSeriesAnalyzer,
+    fourier_coeffs_closed_form,
     FourierSeriesReport,
     ResidueZResult,
     TransferFunctionS,
@@ -332,6 +338,11 @@ from academic_core.domain.circuits.signals.wiener_filtering import (
     design_wiener_predictor,
     wiener_denoise_spectral,
     wiener_noise_cancellation,
+)
+from academic_core.domain.circuits.signals.signal_expressions import (
+    compile_signal_expression,
+    evaluate_continuous_expression,
+    evaluate_signal_expression,
 )
 from academic_core.logging_config import get_logger
 
@@ -1649,3 +1660,23 @@ class SignalsService:
     def tf_inverse_system(tf):
         """Informe del sistema inverso 1/H(z) (causalidad/estabilidad)."""
         return tf.inverse_system_report()
+
+    @staticmethod
+    def evaluate_signal_expression(text: str, n_start: int = -20, n_end: int = 20):
+        """Evalua una expresion de señal discreta (SS-1) sobre una rejilla n."""
+        return evaluate_signal_expression(text, n_start=n_start, n_end=n_end)
+
+    @staticmethod
+    def fourier_coeffs_closed_form(kind: str, period: float, num_harmonics: int, amplitude: float = 1.0, tau: float | None = None):
+        """Coeficientes de Fourier exponenciales en forma cerrada desde la señal base (SS-9)."""
+        return fourier_coeffs_closed_form(kind, period, num_harmonics, amplitude, tau)
+
+    @staticmethod
+    def continuous_rect_convolution(t_points, pulse1, pulse2):
+        """Convolucion continua exacta de dos pulsos rectangulares (SS-10)."""
+        return continuous_convolution_rect_pulses(t_points, pulse1, pulse2)
+
+    @staticmethod
+    def infer_echo_from_dft(N: int, delta_k: float, mag_max: float, mag_min: float):
+        """Infiere (a, L) del sistema eco desde lecturas DFT (SS-13)."""
+        return infer_echo_parameters(N, delta_k, mag_max, mag_min)
