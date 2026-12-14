@@ -556,3 +556,124 @@ def nivel_cs_sexto_cm1(v: int, J: int) -> float:
     vib -= sum(c[f"A{l}"] * 0.5 ** l for l in range(1, 8))
     rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3 + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5 + c["RC6"] * jj ** 6 + c["RC7"] * jj ** 7)
     return vib + rot
+
+# SiO cuarto orden (ajuste por etapas sobre EBJT; ver procedencia)
+SIO_CRUDOS_CM1 = {
+    "A1": 1241.5490919995423,
+    "A2": -5.976519424709183,
+    "A3": 0.006362976725090225,
+    "A4": -2.611894974811692e-05,
+    "A5": 3.06184014145034e-07,
+    "BR1": 0.7267128065336662,
+    "BR2": -0.005014391492016406,
+    "RC2": -9.985199541984484e-07,
+    "RC3": -4.003727710758784e-13,
+    "RC4": 2.1567530802030186e-16,
+    "RC5": -4.487772535704244e-20,
+}
+
+PROCEDENCIA_SIO_EXOMOL = {
+    "fuente": "ExoMol EBJT, fichero de estados 28Si-16O__EBJT.states (Zenodo 5716744; Tennyson et al. 2020 release)",
+    "url": "https://zenodo.org/api/records/5716744/files/28Si-16O__EBJT.states.bz2/content",
+    "acceso": "2026-12-14",
+    "metodo": "ajuste por etapas declarado (vibracional Chebyshev; rotacional por v con c1 lineal en (v+1/2) y constantes en v)",
+    "residuo_max_cm1_dominio": 0.05240982967529817,
+    "dominio": "vibracional v<=12 a J=0; rotacional y validacion del modelo v<=9, J<=40",
+}
+
+
+def entrada_sio_cuarto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_cuarto_orden (SiO EBJT derivado)."""
+    c = SIO_CRUDOS_CM1
+    nu_e_cm = c["A1"]
+    factor = 100.0 * C_CM_S
+    nombres_vib = ["constante_anarmonicidad_xe", "constante_y_e", "constante_z_e", "constante_f_e", "constante_g_e", "constante_h_e_vib"]
+    signos_vib = [-1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    salida = {"frecuencia_vibracion_Hz": nu_e_cm * factor}
+    for idx, (clave, signo) in enumerate(zip(nombres_vib, signos_vib), start=2):
+        if 5 >= idx:
+            salida[clave] = signo * c[f"A{idx}"] / nu_e_cm
+    salida["constante_rotacional_Hz"] = c["BR1"] * factor
+    salida["constante_acoplamiento_Hz"] = -c["BR2"] * factor
+    nombres_rot = ["constante_distorsion_centrifuga_Hz", "constante_H_e_Hz", "constante_L_e_Hz", "constante_M_e_Hz", "constante_N_e_Hz", "constante_O_e_Hz"]
+    for idx, clave in enumerate(nombres_rot, start=2):
+        if 5 >= idx:
+            salida[clave] = -c[f"RC{idx}"] * factor
+    salida["v_inicial"] = v_inicial
+    salida["J_inicial"] = J_inicial
+    salida["rama"] = rama
+    return salida
+
+
+def nivel_sio_cm1(v: int, J: int) -> float:
+    """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo ajustado."""
+    c = SIO_CRUDOS_CM1
+    vv = v + 0.5
+    jj = J * (J + 1)
+    vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 6))
+    vib -= sum(c[f"A{l}"] * 0.5 ** l for l in range(1, 6))
+    rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3 + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5)
+    return vib + rot
+
+
+# SiO sexto orden (ajuste por etapas sobre EBJT; ver procedencia)
+SIO_SEXTO_CRUDOS_CM1 = {
+    "A1": 1241.5491229550482,
+    "A2": -5.976570153290835,
+    "A3": 0.006391744262669972,
+    "A4": -3.3534117383615084e-05,
+    "A5": 1.2595260288876788e-06,
+    "A6": -5.96126031596572e-08,
+    "A7": 1.4441748432045908e-09,
+    "BR1": 0.7267130939827575,
+    "BR2": -0.005014437950407512,
+    "RC2": -9.99173816822247e-07,
+    "RC3": 2.194048967913723e-12,
+    "RC4": -4.525499367790497e-15,
+    "RC5": 4.337309687095372e-18,
+    "RC6": -1.991996964811649e-21,
+    "RC7": 3.5386063751226286e-25,
+}
+
+PROCEDENCIA_SIO_SEXTO = {
+    "fuente": "ExoMol EBJT, fichero de estados 28Si-16O__EBJT.states (Zenodo 5716744; Tennyson et al. 2020 release)",
+    "url": "https://zenodo.org/api/records/5716744/files/28Si-16O__EBJT.states.bz2/content",
+    "acceso": "2026-12-14",
+    "metodo": "ajuste por etapas declarado (vibracional Chebyshev; rotacional por v con c1 lineal en (v+1/2) y constantes en v)",
+    "residuo_max_cm1_dominio": 0.05206582068876742,
+    "dominio": "vibracional v<=12 a J=0; rotacional y validacion del modelo v<=9, J<=40",
+}
+
+
+def entrada_sio_sexto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_sexto_orden (SiO EBJT derivado)."""
+    c = SIO_SEXTO_CRUDOS_CM1
+    nu_e_cm = c["A1"]
+    factor = 100.0 * C_CM_S
+    nombres_vib = ["constante_anarmonicidad_xe", "constante_y_e", "constante_z_e", "constante_f_e", "constante_g_e", "constante_h_e_vib"]
+    signos_vib = [-1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    salida = {"frecuencia_vibracion_Hz": nu_e_cm * factor}
+    for idx, (clave, signo) in enumerate(zip(nombres_vib, signos_vib), start=2):
+        if 7 >= idx:
+            salida[clave] = signo * c[f"A{idx}"] / nu_e_cm
+    salida["constante_rotacional_Hz"] = c["BR1"] * factor
+    salida["constante_acoplamiento_Hz"] = -c["BR2"] * factor
+    nombres_rot = ["constante_distorsion_centrifuga_Hz", "constante_H_e_Hz", "constante_L_e_Hz", "constante_M_e_Hz", "constante_N_e_Hz", "constante_O_e_Hz"]
+    for idx, clave in enumerate(nombres_rot, start=2):
+        if 7 >= idx:
+            salida[clave] = -c[f"RC{idx}"] * factor
+    salida["v_inicial"] = v_inicial
+    salida["J_inicial"] = J_inicial
+    salida["rama"] = rama
+    return salida
+
+
+def nivel_sio_sexto_cm1(v: int, J: int) -> float:
+    """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo ajustado."""
+    c = SIO_SEXTO_CRUDOS_CM1
+    vv = v + 0.5
+    jj = J * (J + 1)
+    vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 8))
+    vib -= sum(c[f"A{l}"] * 0.5 ** l for l in range(1, 8))
+    rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3 + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5 + c["RC6"] * jj ** 6 + c["RC7"] * jj ** 7)
+    return vib + rot
