@@ -27,8 +27,11 @@ from academic_core.ui.quantization_tab import QuantizationTabMixin
 from academic_core.ui.fdm_tab import FdmTabMixin
 from academic_core.ui.trs_constellation_tab import TrsConstellationTabMixin
 from academic_core.ui.trs_eye_tab import TrsEyeTabMixin
-from academic_core.ui.trs_noise_link_tab import TrsNoiseLinkTabMixin
-from academic_core.ui.audio_lab_tab import AudioLabTabMixin
+from academic_core.ui.trs_link_budget_tab import TrsLinkBudgetTabMixin
+from academic_core.ui.trs_stub_matching_tab import TrsStubMatchingTabMixin
+from academic_core.ui.audio_synthesis_tab import AudioSynthesisTabMixin
+from academic_core.ui.dtmf_sequence_tab import DtmfSequenceTabMixin
+from academic_core.ui.audio_effects_tab import AudioEffectsTabMixin
 from academic_core.ui.fourier_synth_tab import FourierSynthTabMixin
 from academic_core.ui.stochastic_tab import StochasticTabMixin
 from academic_core.ui.wiener_tab import WienerTabMixin
@@ -37,7 +40,7 @@ from academic_core.ui.ofdm_tab import OfdmTabMixin
 from academic_core.ui.sync_sensors_tab import SyncSensorsTabMixin
 
 
-class SignalsLabPanel(SamplingTabMixin, LtiZplaneTabMixin, ConvolutionTabMixin, FilterDesignTabMixin, RadarTabMixin, QuantizationTabMixin, FdmTabMixin, TrsConstellationTabMixin, TrsEyeTabMixin, TrsNoiseLinkTabMixin, AudioLabTabMixin, FourierSynthTabMixin, StochasticTabMixin, WienerTabMixin, TransformsTabMixin, OfdmTabMixin, SyncSensorsTabMixin, QWidget):
+class SignalsLabPanel(SamplingTabMixin, LtiZplaneTabMixin, ConvolutionTabMixin, FilterDesignTabMixin, RadarTabMixin, QuantizationTabMixin, FdmTabMixin, TrsConstellationTabMixin, TrsEyeTabMixin, TrsLinkBudgetTabMixin, TrsStubMatchingTabMixin, AudioSynthesisTabMixin, DtmfSequenceTabMixin, AudioEffectsTabMixin, FourierSynthTabMixin, StochasticTabMixin, WienerTabMixin, TransformsTabMixin, OfdmTabMixin, SyncSensorsTabMixin, QWidget):
     """Panel interactivo de Señales y Sistemas para AcademicCore."""
 
     def __init__(self, svc: Optional[SignalsService] = None, parent: Optional[QWidget] = None):
