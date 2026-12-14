@@ -14,6 +14,7 @@ from typing import Any
 
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, NUMERIC_ONLY, VERIFIED, Seal
+from academic_core.domain.circuits.physics import datos_vapor as _vapor_sat
 from academic_core.domain.circuits.physics.constantes import valor as _cte
 from academic_core.domain.circuits.physics.contrato import error, num, req
 
@@ -800,5 +801,64 @@ def cambio_fase_energia(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
         "hipotesis": (
             ("presion_constante_declarada", "cumplida"),
             ("cp_constantes_por_tramo", "asumida"),
+        ),
+    }
+
+def propiedades_saturacion_agua(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Propiedades de saturación agua/vapor desde la tabla IAPWS-IF97 (PHY-TER-001).
+
+    Rejilla transcrita en datos_vapor (21 temperaturas, 0.01 a 350 C, sin
+    punto crítico); entre filas, interpolación lineal en T declarada; fuera
+    de la rejilla, BAD_INPUT. Segundo camino: cierre hfg = hg - hf y
+    sfg = sg - sf sobre los valores devueltos (grilla o interpolados).
+    Sobrecalentado: sin tabla en el alcance declarado.
+    """
+    t_c = num(entrada, "T_C", "temperatura_C")
+    try:
+        props = _vapor_sat.propiedades_saturacion(t_c)
+    except ValueError as exc:
+        raise error("BAD_INPUT", str(exc)) from None
+    dif_h = abs(props["hfg_kJ_kg"] - (props["hg_kJ_kg"] - props["hf_kJ_kg"]))
+    dif_s = abs(props["sfg_kJ_kgK"] - (props["sg_kJ_kgK"] - props["sf_kJ_kgK"]))
+    verificado = (dif_h <= 1e-9 * max(1.0, abs(props["hg_kJ_kg"]))
+                  and dif_s <= 1e-9 * max(1.0, abs(props["sg_kJ_kgK"])))
+    traza.add(
+        kind="metodo", rule="termodinamica.saturacion_iapws",
+        label="Propiedades de saturación agua/vapor (IAPWS-IF97)",
+        before=f"T={t_c:g} C, interpolado={props['interpolado']:g}",
+        after=f"P={props['P_MPa']:.6g} MPa, hg={props['hg_kJ_kg']:.6g} kJ/kg",
+        why="Tabla de saturación IAPWS-IF97 con interpolación lineal declarada; segundo camino: cierre hfg/sfg.",
+    )
+    return {
+        "valores": {
+            "T_C": props["T_C"],
+            "interpolado": props["interpolado"],
+            "presion_MPa": props["P_MPa"],
+            "volumen_liquido_m3_kg": props["vf_m3_kg"],
+            "volumen_vapor_m3_kg": props["vg_m3_kg"],
+            "entalpia_liquida_kJ_kg": props["hf_kJ_kg"],
+            "entalpia_vaporizacion_kJ_kg": props["hfg_kJ_kg"],
+            "entalpia_vapor_kJ_kg": props["hg_kJ_kg"],
+            "entropia_liquida_kJ_kgK": props["sf_kJ_kgK"],
+            "entropia_vaporizacion_kJ_kgK": props["sfg_kJ_kgK"],
+            "entropia_vapor_kJ_kgK": props["sg_kJ_kgK"],
+        },
+        "unidades": {
+            "T_C": "degC",
+            "interpolado": "1",
+            "presion_MPa": "MPa",
+            "volumen_liquido_m3_kg": "m^3/kg",
+            "volumen_vapor_m3_kg": "m^3/kg",
+            "entalpia_liquida_kJ_kg": "kJ/kg",
+            "entalpia_vaporizacion_kJ_kg": "kJ/kg",
+            "entalpia_vapor_kJ_kg": "kJ/kg",
+            "entropia_liquida_kJ_kgK": "kJ/kgK",
+            "entropia_vaporizacion_kJ_kgK": "kJ/kgK",
+            "entropia_vapor_kJ_kgK": "kJ/kgK",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "cierre_h_s_saturacion", f"dif_h={dif_h:.3e} kJ/kg, dif_s={dif_s:.3e} kJ/kgK"),
+        "hipotesis": (
+            ("tabla_saturacion_iapws_if97", "cumplida"),
+            ("interpolacion_lineal_entre_filas", "cumplida"),
         ),
     }

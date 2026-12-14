@@ -1416,6 +1416,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
     "perdida_carga_darcy": {"modo": "laminar", "diametro_m": 0.1, "longitud_m": 50.0, "velocidad_m_s": 0.01, "densidad_kg_m3": 1000.0, "viscosidad_dinamica_pa_s": 0.001, "g_m_s2": 9.81},
     "elasticidad_poisson_corte": {"E_Pa": 200000000000.0, "coeficiente_poisson": 0.3, "tension_axial_Pa": 100000000.0, "tension_cortante_Pa": 50000000.0},
     "destruccion_exergia_proceso": {"T0_K": 300.0, "generacion_entropia_JK": 2.0, "exergia_entrada_J": 10000.0, "exergia_salida_J": 9000.0, "trabajo_util_J": 400.0},
+    "propiedades_saturacion_agua": {"T_C": 100.0},
     "ciclos_termicos_avanzados": {"modo": "diesel", "T1_K": 300.0, "relacion_compresion": 18.0, "relacion_corte": 2.0, "gamma": 1.4, "R_J_kgK": 287.0},
     "cambio_fase_energia": {"m_kg": 1.0, "cp_liquido_J_kgK": 4186.0, "T_inicial_K": 293.0, "T_fusion_K": 373.0, "calor_latente_J_kg": 2257000.0, "cp_vapor_J_kgK": 1996.0, "T_final_K": 393.0},
     "intercambiador_calor_ntu": {"tipo_flujo": "contracorriente", "m_caliente_kg_s": 1.0, "cp_caliente_J_kgK": 4180.0, "m_frio_kg_s": 1.5, "cp_frio_J_kgK": 4180.0, "UA_WK": 5000.0, "T_caliente_in_K": 350.0, "T_frio_in_K": 300.0},

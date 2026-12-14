@@ -182,3 +182,78 @@ def test_mareas_y_cambio_de_fase():
 ])
 def test_enunciado_recomienda_cierre_clasico(texto, esperado):
     assert proponer_borrador(texto).operacion == esperado
+
+def test_saturacion_puntos_y_contraste_cengel():
+    # Esperados de la tabla estandar de saturacion (Cengel A-4, via el CSV
+    # de contraste de la procedencia): a 100 C, P=0.101325 MPa,
+    # hf=419.17, hg=2676.1 kJ/kg, sg=7.3554 kJ/kgK. Tolerancias: la
+    # concordancia IF97-Cengel medida en la generacion (P 0.26 % max,
+    # hg 0.17 % max en la rejilla), redondeadas al alza.
+    from academic_core.domain.circuits.mathlab.verify import VERIFIED
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    def _c(entrada):
+        return calcular({"operacion": "propiedades_saturacion_agua", "entrada": entrada})
+    r100 = _c({"T_C": 100.0})
+    assert r100.ok and r100.sello.verdict == VERIFIED
+    assert r100.valores["interpolado"] == 0.0
+    assert r100.valores["presion_MPa"] == pytest.approx(0.101325, abs=2e-4)
+    assert r100.valores["entalpia_liquida_kJ_kg"] == pytest.approx(419.17, abs=0.5)
+    assert r100.valores["entalpia_vapor_kJ_kg"] == pytest.approx(2676.1, abs=1.0)
+    assert r100.valores["entropia_vapor_kJ_kgK"] == pytest.approx(7.3554, abs=0.01)
+    r25 = _c({"T_C": 25.0})
+    assert r25.ok
+    assert r25.valores["presion_MPa"] == pytest.approx(0.00317, abs=2e-5)
+    assert r25.valores["entalpia_liquida_kJ_kg"] == pytest.approx(104.89, abs=0.5)
+
+
+def test_saturacion_interpolacion_y_fuera_de_rango():
+    from academic_core.domain.circuits.physics import datos_vapor as dv
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    def _c(entrada):
+        return calcular({"operacion": "propiedades_saturacion_agua", "entrada": entrada})
+    r = _c({"T_C": 27.5})
+    assert r.ok
+    assert r.valores["interpolado"] == 1.0
+    esperado = dv.propiedades_saturacion(27.5)
+    assert r.valores["entalpia_vapor_kJ_kg"] == pytest.approx(esperado["hg_kJ_kg"], rel=1e-12)
+    assert dv.propiedades_saturacion(25.0)["hg_kJ_kg"] < r.valores["entalpia_vapor_kJ_kg"] < dv.propiedades_saturacion(30.0)["hg_kJ_kg"]
+    with pytest.raises(Exception):
+        _c({"T_C": 400.0})
+    with pytest.raises(Exception):
+        _c({"T_C": -1.0})
+
+
+def test_rankine_saturado_desde_la_tabla():
+    # Ciclo Rankine saturado 200 C / 25 C transcrito: estados desde la
+    # tabla (hg y sg a 200 C; hf, sfg y vf a 25 C) y trabajo de bomba
+    # vf*(P200-P25) como modelo declarado del enunciado. El motor de
+    # ciclos resuelve el rendimiento; esperado a mano: 0.3269.
+    from academic_core.domain.circuits.physics import datos_vapor as dv
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    cald = dv.propiedades_saturacion(200.0)
+    cond = dv.propiedades_saturacion(25.0)
+    x2 = (cald["sg_kJ_kgK"] - cond["sf_kJ_kgK"]) / cond["sfg_kJ_kgK"]
+    h2 = cond["hf_kJ_kg"] + x2 * cond["hfg_kJ_kg"]
+    w_bomba = cond["vf_m3_kg"] * (cald["P_MPa"] - cond["P_MPa"]) * 1000.0
+    h4 = cond["hf_kJ_kg"] + w_bomba
+    eta_esperado = (cald["hg_kJ_kg"] - h2 - w_bomba) / (cald["hg_kJ_kg"] - h4)
+    r = calcular({"operacion": "ciclos_termicos_avanzados", "entrada": {
+        "modo": "rankine", "gamma": 1.3,
+        "h1_turbina_entrada_J_kg": cald["hg_kJ_kg"] * 1000.0,
+        "h2_turbina_salida_J_kg": h2 * 1000.0,
+        "h3_bomba_entrada_J_kg": cond["hf_kJ_kg"] * 1000.0,
+        "h4_bomba_salida_J_kg": h4 * 1000.0}})
+    assert r.ok
+    assert r.valores["rendimiento"] == pytest.approx(eta_esperado, rel=1e-12)
+    assert r.valores["rendimiento"] == pytest.approx(0.3269, abs=0.001)
+
+
+def test_dataset_vapor_integridad():
+    from academic_core.domain.circuits.physics import datos_vapor as dv
+    assert len(dv.SATURACION) == 21
+    assert "IAPWS-IF97" in dv.PROCEDENCIA_TABLA["fuente"]
+    temps = sorted(dv.SATURACION)
+    for t0, t1 in zip(temps, temps[1:]):
+        assert dv.SATURACION[t1][0] > dv.SATURACION[t0][0]
+    for fila in dv.SATURACION.values():
+        assert fila[4] > 0.0  # hfg > 0 en toda la rejilla (sin punto critico)

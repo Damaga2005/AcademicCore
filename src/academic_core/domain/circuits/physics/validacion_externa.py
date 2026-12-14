@@ -452,8 +452,6 @@ CASOS_VALIDACION: tuple[CasoValidacion, ...] = (
 # Casos conocidos que el motor NO resuelve directamente desde el enunciado.
 # Se cuentan aparte y nunca como resueltos (regla 11).
 CASOS_NO_SOPORTADOS: tuple[dict[str, str], ...] = (
-    {"id": "NO02", "fuente": "Ciclo Rankine con vapor real (tablas de vapor)",
-     "motivo": "SIN SOPORTE DECLARADO: no hay tablas de propiedades con fuente en el repo; el motor solo acepta entalpías suministradas"},
     {"id": "NO04", "fuente": "Navier-Stokes numérico / CFD",
      "motivo": "FUERA DE ALCANCE: la simulación declarada cubre EDO clásicas y calor 1D; no hay solver de Navier-Stokes"},
 )

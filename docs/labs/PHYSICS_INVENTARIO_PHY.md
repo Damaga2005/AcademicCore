@@ -4,17 +4,17 @@ Generado el 2026-12-11 desde `src/academic_core/domain/circuits/physics/inventar
 (`MAPA_PHY`, `SIMBOLOS_PHY`, `UI_PHY`, `GATES_PHY`), en cumplimiento de la
 oleada 1 / reconciliación inmediata (§9.24, §9.37 paso 1, §9.45.1). Puertas
 automáticas en `tests/test_fisica_nucleo_comun.py`: el mapa de operaciones cubre
-exactamente el registro `OPERACIONES` (315), todo símbolo público no-operación
+exactamente el registro `OPERACIONES` (316), todo símbolo público no-operación
 contrastado por AST está enlazado, y todo fichero citado (símbolo/UI/gate) existe.
 
 **Lectura honesta del estado:** `EXISTENTE-CÓDIGO` significa que la operación está
 registrada y contrastada con su muestra canónica (`audita_laboratorio_fisica()`
-315/315). No implica validación contra soluciones oficiales (regla 11 de
+316/316). No implica validación contra soluciones oficiales (regla 11 de
 `AGENTS.md`) ni cobertura completa del requisito PHY asignado. Los símbolos de la
 sección B son los públicos no-operación (las propias operaciones están en A); las
 funciones privadas y los helpers internos de cada motor quedan fuera del inventario.
 
-## A. Operaciones registradas (315)
+## A. Operaciones registradas (316)
 
 | Operación | Módulo | PHY-ID primario | Estado |
 |---|---|---|---|
@@ -52,6 +52,7 @@ funciones privadas y los helpers internos de cada motor quedan fuera del inventa
 | `calculadora_termodinamica_processos_cicles_general` | `clasica_motor.py` | PHY-TER-001 | EXISTENTE-CÓDIGO |
 | `acustica_potencia_directividad` | `cobertura_clasica.py` | PHY-ACU-001 | EXISTENTE-CÓDIGO |
 | `cambio_fase_energia` | `cobertura_clasica.py` | PHY-TER-001 | EXISTENTE-CÓDIGO |
+| `propiedades_saturacion_agua` | `cobertura_clasica.py` | PHY-TER-001 | EXISTENTE-CÓDIGO |
 | `ciclos_termicos_avanzados` | `cobertura_clasica.py` | PHY-TER-002 | EXISTENTE-CÓDIGO |
 | `destruccion_exergia_proceso` | `cobertura_clasica.py` | PHY-TER-002 | EXISTENTE-CÓDIGO |
 | `elasticidad_poisson_corte` | `cobertura_clasica.py` | PHY-FLU-001 | EXISTENTE-CÓDIGO |
