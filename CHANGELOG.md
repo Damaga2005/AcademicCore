@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: altitud kepleriana en E (247ª capa)
+
+- Nuevo `_altitude_from_eccentric_km` en el módulo por tema de órbita y línea «Alt. Kepler» en el widget (helper puro verificado sobre cerrados exactos y concordancia ISS con la altitud por muestras <1 km). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 1140 tareas (246ª capa)
 
 - El óptimo exacto con deadlines sube de 1120 a 1140 tareas y el presupuesto por defecto a 700000 nodos (estructurado de 1140 en 650371 nodos; con 650000 fallaba cerrado UNSUPPORTED por 371 nodos). Puertas sin cambios (14 + 51).
