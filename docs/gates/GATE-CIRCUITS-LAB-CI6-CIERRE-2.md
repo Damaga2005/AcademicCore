@@ -94,3 +94,34 @@ en esta máquina.
   sesión: la evidencia es la del 2026-12-02 (CI6-7 §3).
 - La UI se prueba sin pantalla (Qt `offscreen`).
 - Que nada de §8 sea correcto fuera de los circuitos y casos nombrados.
+
+
+## 6. Adenda 2026-12-14 (posterior al cierre, misma sesion)
+
+Lo que quedaba como limite declarado en §4 se implemento despues, en la
+rama `gp-cargas` (commits encadenados sobre este gate):
+
+- **§4.3 (GP con cargas) CERRADO**: cargas de union del BJT (CJE/CJC/TF/TR)
+  y del diodo (TT/CJO) en el transitorio exacto y el rapido, y en la AC de
+  ambos caminos. Formulas contra integracion mpmath; transitorio contra
+  ngspice 47 real (`external`: GP y diodo en match; rapido-vs-exacto a
+  3e-6 V de nivel motor, 0,0028 V por corre a h=2 ns en el flanco).
+- **MOS2 DC (subconjunto ngspice) CERRADO en lo implementado**: puerto de
+  `mos2load.c` (movilidad UEXP/UCRIT, VMAX de Baum por la cuartica, gamma
+  de canal corto XJ, NSUB->Phi/Gamma/Xd, eta de DELTA) validado contra
+  ngspice en barridos (peor error relativo 3e-5). Puerto flotante propio
+  en el rapido (sin puente Decimal). Siguen **rehusados** (fallo cerrado,
+  no en silencio): NFS > 0, diodos de sustrato IS/JS > 0 y capacidades
+  de Meyer en el transitorio MOS (este motor es estatico en MOS, como L1).
+- **§4.2 (§8.15 no lineal) implementado y medido**: MC 1000/50 = 4,8 s
+  (cumple <5), TRAN 10^4/50 por corre = 7,1 s (no cumple <2), AC 200/100
+  = 0,86 s (no cumple <0,3) en esta maquina; las tres como puertas `perf`
+  con los umbrales del spec, sin relajar. La decision de §4.2 queda
+  superada por la implementacion; lo que queda abierto es el tiempo.
+- **Suite completa por bloques** (solo queda el bloque a-h en curso al
+  escribir esto): i-p, 7494 passed y 1 fallo ajeno a circuits
+  (`test_product_windows::test_go_menu_complete`); q-z, 1203 passed y
+  1 fallo ajeno (`test_theme_no_hex` en aero_advanced.py). Sin fallos en
+  el alcance de circuits en esos bloques. La matriz trazable se regenero
+  (§4.5 cerrado: el test pasa). ngspice 47 quedo alineado en la region
+  inversa ISR (la 42 saltaba a la cola sin el termino).
