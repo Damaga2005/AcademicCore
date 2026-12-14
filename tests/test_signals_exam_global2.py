@@ -369,3 +369,74 @@ def test_es156_purdue_f19_p2a_dirichlet_muestreo():
         w = 2.0 * math.pi * k / 1024.0
         expv = 17.0 if abs(math.sin(w / 2.0)) < 1e-12 else abs(math.sin(17.0 * w / 2.0) / math.sin(w / 2.0))
         assert sp.magnitudes[k] == pytest.approx(expv, abs=1e-9)
+
+
+# --------------------------------------------------------------- TU Berlin (Freitagsrunde)
+
+def test_es157_tuberlin_2013_dft_102():
+    """TU Berlin Signale und Systeme Klausur 15-7-2013, Aufgabe 3.3 (examen
+    via Freitagsrunde; Musterlosung escaneada OCR): u={1,0,2}, DFT con la
+    definicion del examen U(k)=sum_n u[n] e^{-j2pi kn/3}:
+    U=[3, -j*sqrt(3), +j*sqrt(3)], magnitudes [3, sqrt(3), sqrt(3)].
+    OJO convencion: el motor usa el signo conjugado (valores [3,+j√3,-j√3]);
+    se asertan magnitudes y los valores conjugados del motor (ver catalogo).
+    """
+    sp = compute_spectrum(_sig([1.0, 0.0, 2.0]), N=3)
+    assert list(sp.magnitudes) == pytest.approx([3.0, math.sqrt(3.0), math.sqrt(3.0)], abs=1e-12)
+    assert list(sp.values) == pytest.approx(
+        [complex(3.0, 0.0), complex(0.0, math.sqrt(3.0)), complex(0.0, -math.sqrt(3.0))], abs=1e-12)
+
+
+# --------------------------------------------------------------- KIT (espejo pasta.place)
+
+def test_es158_kit_ws1920_a1_periodo_fundamental():
+    """KIT Signale und Systeme Klausur WS19-20 (Musterlosung oficial via espejo
+    pasta.place) Aufgabe 1b-d: y1(t)=|cos(2pi t)|, periodo T=1/2; Grundfrequenz-
+    anteil (k=+-1): c1=c-1=2/(3pi), yG(t)=(4/(3pi))cos(4pi t).
+    """
+    c = _coeffs(0.5, lambda t: abs(math.cos(2.0 * math.pi * t)), 3)
+    assert c[1] == pytest.approx(complex(2.0 / (3.0 * math.pi), 0.0), abs=6e-3)
+    assert c[-1] == pytest.approx(complex(2.0 / (3.0 * math.pi), 0.0), abs=6e-3)
+    assert c[0] == pytest.approx(complex(2.0 / math.pi, 0.0), abs=6e-3)
+    # Periodo 1/2: un periodo mas senala la misma funcion (muestreo de control)
+    assert abs(math.cos(2.0 * math.pi * 0.13)) == pytest.approx(abs(math.cos(2.0 * math.pi * 0.63)), abs=1e-12)
+
+
+def test_es159_kit_ws1920_a1g_y2_0():
+    """KIT WS19-20 Aufgabe 1f/g: y2(t)=cos^2(t) en |t|<=pi/2 (0 fuera).
+    Musterlosung: Y2(f) = (pi/2)[sinc(pi f) + 0.5(sinc(pi f-1)+sinc(pi f+1))];
+    Gleichanteil Y2(0)=pi/2 (= integral de cos^2 en [-pi/2,pi/2]).
+    Valor via DFT[0]*dt del motor sobre el muestreo.
+    """
+    dt = 0.001
+    xs = _sig([(math.cos(-math.pi / 2.0 + i * dt) ** 2 if abs(-math.pi / 2.0 + i * dt) <= math.pi / 2.0 else 0.0)
+               for i in range(4000)], origin=-math.pi / 2.0, step=dt, kind=SignalKind.ANALOG_MODEL)
+    assert compute_spectrum(xs, N=4000).magnitudes[0] * dt == pytest.approx(math.pi / 2.0, abs=1e-4)
+
+
+def test_es160_kit_ws1920_a2_g1_polos():
+    """KIT WS19-20 Aufgabe 2a-d: G1(s)=3/(s^2+3s+7) (del espacio de estados dado;
+    sin ceros), polos -3/2 +- j sqrt(19)/2, G1(0)=3/7, Tiefpass, estable,
+    g(0+)=0 (denominador de orden 2 mayor). Se asertan polos y G1(0) del motor.
+    """
+    tf = TransferFunctionS(num=[3.0], den=[1.0, 3.0, 7.0])
+    assert tf.zeros() == []
+    poles = sorted(tf.poles(), key=lambda p: p.imag)
+    assert poles[0] == pytest.approx(complex(-1.5, -math.sqrt(19.0) / 2.0), abs=1e-9)
+    assert poles[1] == pytest.approx(complex(-1.5, math.sqrt(19.0) / 2.0), abs=1e-9)
+    assert tf.evaluate_s(0j) == pytest.approx(complex(3.0 / 7.0, 0.0))
+    assert tf.is_stable is True
+
+
+def test_es161_kit_ws1920_a2_g2_polos_ceros():
+    """KIT WS19-20 Aufgabe 2f/g: S2 con G2(s)=(-4s^2-4.5s+1)/(s^2+2s);
+    Musterlosung: polos 0 y -2; ceros (-4.5+-sqrt(36.25))/8 = 0.1901 y -1.3151.
+    (La salida temporal (1-2e^{-2t}-3e^{-t/2})sigma(t) queda en el catalogo:
+    el motor no tiene antitransformada de Laplace directa.)
+    """
+    tf = TransferFunctionS(num=[-4.0, -4.5, 1.0], den=[1.0, 2.0, 0.0])
+    poles = sorted(p.real for p in tf.poles())
+    assert poles == pytest.approx([-2.0, 0.0], abs=1e-9)
+    zeros = sorted(z.real for z in tf.zeros())
+    expz = sorted([(-4.5 + math.sqrt(36.25)) / 8.0, (-4.5 - math.sqrt(36.25)) / 8.0])
+    assert zeros == pytest.approx(expz, abs=1e-9)

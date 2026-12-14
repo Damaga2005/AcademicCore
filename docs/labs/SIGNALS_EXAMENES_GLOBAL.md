@@ -177,3 +177,24 @@ Conteo: la clase «enunciado oficial + oráculo independiente» (ES-153..ES-156)
 se contabiliza aparte de la regla 11 estricta contra respuesta oficial
 legible (ES-110..ES-146, ES-149/ES-150) y de los derivados sin soluciones
 (ES-136, ES-147, ES-148, ES-151, ES-152).
+
+
+## Sexta pasada (2026-12-14): TU Berlin OCR + KIT
+
+Tests nuevos en `tests/test_signals_exam_global2.py`: **ES-157..ES-161**.
+
+| Fuente | Examen | Clase | Cobertura |
+|---|---|---|---|
+| TU Berlin (DE), Freitagsrunde | Klausur Signale und Systeme 15-7-2013 + Musterlösung escaneada (OCR PyMuPDF+RapidOCR) | Enunciado oficial (texto) + valores forzados; Musterlösung manuscrita OCR parcial | ES-157 (3.3 DFT de {1,0,2}: magnitudes [3,√3,√3]; **convención de signo DFT del motor conjugada** respecto a la del examen — se asertan magnitudes y valores conjugados documentados) |
+| KIT (DE), vía espejo pasta.place del documento oficial IIIT | Klausur WS19-20 (11-2-2020) con Musterlösung | Espejo de documento oficial (como NTNU) | ES-158 (A1: |cos| T=1/2, c±1=2/(3π)), ES-159 (A1g: Y2(0)=π/2), ES-160 (A2: G1(s)=3/(s²+3s+7), polos −3/2±j√19/2), ES-161 (A2: G2 polos 0,−2 y ceros) |
+
+Notas:
+
+- TU Berlin 2013: del resto de la prueba (1.1b potencia periódica, 1.2
+  convolución por tramos, 2.1 red RC, 2.2 muestreo, 2.3 álgebra de bloques,
+  3.2 filtro discreto) los enunciados dependen de figuras y la OCR de la
+  Musterlösung manuscrita es demasiado ambigua para transcribir valores con
+  fiabilidad → catalogados como parciales sin tests.
+- Búsquedas negativas de la pasada: Tohoku (solo materiales de curso sin
+  exámenes localizados), SJT/USTC/ZJU en dominio oficial (sin examen+solución
+  público; ZJU solo espejo estudiantil ya registrado).
