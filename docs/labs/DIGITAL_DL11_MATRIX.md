@@ -85,11 +85,11 @@ coincide 1 (los esquemas impresos bajan a 30/48 = 62,5 %). Desde el 2026-12-13, 
 de grupo en tablas, deadlock de pipes de Tesseract en Windows y terminales túnel
 pentagonales; §3.18, 11/11 tras ajustar), **reservado 11** (UPC ETSETB: mux trapecio
 con burbujas en los datos, subíndices y cables partidos por burbujas; §3.19, 1/1),
-**reservado 12** (Toronto ECE241: psm 6 y lista Σ sin escalar; §3.20, 1/6, quedan la
-itálica y la esquina diagonal de los mapas) y **reservado 13** (IIT Bombay EE206:
+**reservado 12** (Toronto ECE241: psm 6 y lista Σ sin escalar; §3.20, 2/6 tras ampliar la zona del mapa g, quedan la
+itálica, el mapa f (subíndices pegados a la diagonal) y el de 5 variables) y **reservado 13** (IIT Bombay EE206:
 salida de Tesseract en UTF-8 y enumeración ante cabecera; §3.21, 2/6). Con ellos los
 recuentos del §3.7 quedan: expresiones y tablas impresas **107/125 (85,6 %)**, mapas de
-Karnaugh impresos **57/62 (91,9 %)** y esquemas de puertas impresos **42/50 (84,0 %)**:
+Karnaugh impresos **58/62 (93,5 %)** y esquemas de puertas impresos **42/50 (84,0 %)**:
 DL-11 sigue **no aceptado** (los secuenciales y el manuscrito tampoco llegan).
 
 ## 1. Comprobaciones (local, Linux, Python 3.13, Tesseract 5.3.4, OpenCV 5.1.0, poppler 24.02)
@@ -663,7 +663,7 @@ la prueba falla para cambiarlo a mano.
 | Tipo | En el alcance | Coinciden | % | Veredicto |
 |---|---|---|---|---|
 | expresiones y tablas impresas | 125 | 107 | 85,6 % | llega |
-| mapas de Karnaugh impresos | 62 | 57 | 91,9 % | llega |
+| mapas de Karnaugh impresos | 62 | 58 | 93,5 % | llega |
 | esquemas de puertas impresos | 50 | 42 | 84,0 % | llega |
 | esquemas a mano fotografiados | 4 | 0 | 0,0 % | no llega |
 | esquemas secuenciales impresos | 6 | 2 | 33,3 % | no llega |
@@ -1750,7 +1750,7 @@ Sin cambio en ningún recuento (§3.27 sigue: UCI sin soporte, ahora por OCR de 
 - **Umbral de aceptación** del §13.5: 80 %, fijado por el usuario el 2026-12-12 (§3.7). Con
   él, DL-11 **no se acepta**: esquemas a mano 0 % y esquemas impresos 84,0 %, por encima del umbral en ese tipo (42/50; del reservado 7 solo queda sin soporte el mux KTH22 y discrepa el 4d)
   13 del reservado 7, 7 sin soporte). Lo que sí llega (expresiones y tablas
-  85,6 %, mapas 91,9 %) llega con ejercicios usados en buena parte para ajustar (los mapas
+  85,6 %, mapas 93,5 %) llega con ejercicios usados en buena parte para ajustar (los mapas
   incluyen los 2 de la guía con el criterio del usuario y los 27 de GT y los reservados,
   todos ajustados). Con casos de fuera **sin ajustar** (reservados 3 a 13, §3.11–§3.21) el
   lector acertó **13 de 114** en la primera pasada: esa es la estimación honesta para exámenes

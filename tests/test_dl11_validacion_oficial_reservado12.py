@@ -36,8 +36,10 @@ estas páginas: un tercer modo de OCR (psm 6) en ``leer_expresion`` y un intento
 de lista de términos sin escalar cuando ningún modo escalado parsea la lista
 (el «8» se partía en dos glifos al ampliar): ver la matriz, sección 3.20.
 Con eso la Σ lee; quedan sin soporte las dos expresiones en itálica (los
-productos con puntos y subíndices no se reconocen en ningún modo) y los tres
-mapas (la esquina diagonal con las etiquetas dentro de su celda no se lee).
+productos con puntos y subíndices no se reconocen en ningún modo), el mapa de
+cinco variables y el mapa f de Q1(ii) (los subíndices de «X1X2» quedan pegados
+a la diagonal y se leen «XX»). El mapa g de Q1(ii) lee desde que su zona incluye
+enteras la diagonal y el código 10 de la última columna.
 
 Lo que esto NO demuestra: que el lector funcione con otras fuentes, fotos o
 escritura a mano; valida solo estas líneas y mapas, renderizados así y medidos
@@ -88,7 +90,7 @@ MAPAS = [
      (0, 1, 2, 7, 12, 13, 14, 15, 16, 17, 18, 23, 28, 29, 30), ()),
     ("tor06Q1ii_f", TOR06, 3, (400, 380, 830, 790), ("X1", "X2", "X3", "X4"),
      (0, 1, 2, 5, 8, 9, 10, 11, 13), (6, 14)),
-    ("tor06Q1ii_g", TOR06, 3, (850, 380, 1280, 790), ("X1", "X2", "X3", "X4"),
+    ("tor06Q1ii_g", TOR06, 3, (850, 300, 1360, 790), ("X1", "X2", "X3", "X4"),
      (0, 4, 5, 6, 8, 10, 11, 12, 14), (1, 2)),
 ]
 
@@ -109,7 +111,7 @@ ESTADO = {
     "tor04Q6g": "sin_soporte",      # id., con barras sobre cada variable
     "tor06Q1i": "sin_soporte",      # esquina diagonal «X1X2/X3X4»: no se lee
     "tor06Q1ii_f": "sin_soporte",   # id.
-    "tor06Q1ii_g": "sin_soporte",   # id.
+    "tor06Q1ii_g": "coincide",      # con la zona ampliada (la diagonal y el codigo 10 salian cortados)
 }
 AJUSTADOS = frozenset(ESTADO)
 DISCREPAN = frozenset(k for k, v in ESTADO.items() if v.startswith("discrepa"))
@@ -242,5 +244,5 @@ def test_conteo_reservado12():
     discrepan = sum(1 for c in casos if ESTADO[c[0]].startswith("discrepa"))
     sin_soporte = sum(1 for c in casos if ESTADO[c[0]] == "sin_soporte")
     errores = sum(1 for c in casos if ESTADO[c[0]] == "error")
-    assert (en_alcance, coinciden, discrepan, sin_soporte, errores) == (6, 1, 0, 5, 0)
+    assert (en_alcance, coinciden, discrepan, sin_soporte, errores) == (6, 2, 0, 4, 0)
     assert all(c[0] in AJUSTADOS for c in casos)
