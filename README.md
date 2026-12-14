@@ -59,7 +59,7 @@
   - Full Shockley diode companion models with geometric voltage clamping.
   - Coupled $3 \times 3$ analytical Jacobians for Bipolar Junction Transistors (NPN and PNP) under Ebers-Moll formulation.
   - Provable matrix conservation invariants: $\sum_i J_{ij} = 0$ (KCL conservation) and $\sum_j J_{ij} = 0$ (reference voltage shift invariance).
-- **Simulation (Circuits Lab CI-6, closed 2026-12-14 with declared deviations; GitHub CI not run by express user instruction)**: OP, DC, AC, transient, noise, Monte Carlo, worst case and parametric analyses through `corre`, each with a second path. It also offers:
+- **Simulation (Circuits Lab CI-6, closed 2026-12-14 with declared deviations; GitHub CI not run by express user instruction; GP/diode charges and MOS2 DC subset added the same day)**: OP, DC, AC, transient, noise, Monte Carlo, worst case and parametric analyses through `corre`, each with a second path. It also offers:
   - a float fast engine for large linear circuits;
   - a job queue with cancel and resume;
   - an ideal/lossy transmission line in both engines;

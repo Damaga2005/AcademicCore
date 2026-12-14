@@ -259,6 +259,14 @@
 ## 2026-12-12 — AerospaceLab: módulos por tema de spacecraft_systems (223ª capa)
 
 - Partición del archivo monolítico de sistemas de nave en módulos por tema (`spacecraft_*`, `contact_scheduling`, `optical_pat`, `gnss_ins_navigation`, `mission_operations`, `launch_ascent`) con `spacecraft_systems.py` como fachada re-exportadora; sin cambio de comportamiento. Puertas sin cambios (14 + 51).
+## 2026-12-14 — Circuitos: cargas GP y de diodo, MOS2 DC y motor rápido no lineal (§8.15)
+
+- **Cargas de unión (GP y diodo)** en el transitorio exacto y en el rápido en flotante, y en la AC de ambos caminos: `CJE/CJC/TF/TR` del BJT y `TT/CJO` del diodo (deplexión con la fórmula SPICE de `dioload.c`/`bjtload.c`). La historia de cargas (`dyn_q`/`dyn_qd`) cruza los quiebros de fuente sin perder el ΔQ del flanco (continuación en el exacto; siembra desde el estado anterior en el rápido). Oráculos: fórmulas contra integración mpmath; transitorio contra ngspice 47 (`external`); rápido contra exacto a 3e-6 V de nivel motor.
+- **Región inversa del diodo alineada con ngspice 47** (suma constante del término ISR evaluado en −3·n·Vt; la 42 saltaba a la cola sin él).
+- **MOSFET nivel 2** (`mna/mosfet_nivel2.py`): puerto DC del núcleo de ngspice (movilidad UEXP/UCRIT, saturación de Baum VMAX por la cuártica, gamma de canal corto XJ, NSUB→Phi/Gamma/Xd, eta de DELTA), validado contra ngspice en barridos (peor error relativo 3e-5). Fuera y rehusado: NFS, diodos de sustrato IS/JS y capacidades de Meyer. Mapeo SPICE `LEVEL=2` en importación/exportación; el rápido lo corre por puente Decimal a 17 cifras.
+- **§8.15 no lineal medido** a escala del spec en esta máquina (puertas `perf` con los umbrales sin relajar): MC 1000/50 = 4,8 s (cumple <5), TRAN 10⁴/50 por `corre` = 7,1 s (no cumple <2), AC 200/100 = 0,86 s (no cumple <0,3).
+- Correcciones colaterales: el evaluador de expresiones ya no confunde `1e16` con sufijo infijo; la matriz trazable regenerada (4 líneas).
+
 ## 2026-12-14 — Circuitos CI-6: cierre formal sin CI de GitHub
 
 Gate: `docs/gates/GATE-CIRCUITS-LAB-CI6-CIERRE-2.md`. **CI-6 cerrada con desviaciones**, por instrucción expresa («haz ci-6 sin ci»); la CI de GitHub no se ha ejecutado y queda como desviación declarada, no como «cumple».
