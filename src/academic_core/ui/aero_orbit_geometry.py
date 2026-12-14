@@ -808,6 +808,15 @@ def _mean_motion_deg_s_sample(track_units, sample_step_s):
         return None
     return 360.0 / period
 
+
+def _mean_motion_rad_s_sample(track_units, sample_step_s):
+    """Movimiento medio por muestras (rad/s): 2\u03c0/periodo muestral;
+    None sin periodo por muestras."""
+    period = _orbit_period_s(track_units, sample_step_s)
+    if period is None:
+        return None
+    return 2.0 * math.pi / period
+
 def _orbit_normal_sun_angle_deg(track_units, sun_dir):
     """Ángulo (grados) entre la normal del plano orbital y el Sol:
     acos(n·ŝ); None sin normal o con Sol nulo."""

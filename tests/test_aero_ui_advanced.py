@@ -2930,6 +2930,39 @@ def test_globe_conversiones_media_excentrica(panel):
     assert shim_m is _mean_anomaly_from_eccentric_deg
     assert shim_e is _eccentric_anomaly_from_mean_deg
 
+def test_globe_movimiento_medio_rad_s(panel):
+    import math
+
+    from academic_core.ui.aero_orbit_geometry import (
+        _kepler_period_s,
+        _mean_motion_deg_s_sample,
+        _mean_motion_rad_s_kepler,
+        _mean_motion_rad_s_sample,
+        _orbit_period_s,
+    )
+
+    radii = [6778000.0] * 8
+    esp = math.sqrt(398600.4418 / 6778.0 ** 3)
+    assert _mean_motion_rad_s_kepler(radii) == pytest.approx(esp, rel=1e-12)
+    assert _mean_motion_rad_s_kepler(radii, 0.0) is None
+    assert _mean_motion_rad_s_kepler(None) is None
+    t_kep = _kepler_period_s(radii)
+    assert _mean_motion_rad_s_kepler(radii) * t_kep == pytest.approx(
+        2.0 * math.pi, rel=1e-12)
+    from academic_core.ui.aero_globe_widget import _GlobeWidget
+
+    w = _GlobeWidget()
+    ns_rad = _mean_motion_rad_s_sample(w.track_points, w._track_step_s)
+    t_samp = _orbit_period_s(w.track_points, w._track_step_s)
+    assert ns_rad * t_samp == pytest.approx(2.0 * math.pi, rel=1e-12)
+    assert math.degrees(ns_rad) == pytest.approx(
+        _mean_motion_deg_s_sample(w.track_points, w._track_step_s), rel=1e-12)
+    from academic_core.ui.aero_advanced import (
+        _mean_motion_rad_s_sample as shim_fn,
+    )
+
+    assert shim_fn is _mean_motion_rad_s_sample
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

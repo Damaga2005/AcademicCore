@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: movimiento medio en rad/s (230ª capa)
+
+- Nuevo `_mean_motion_rad_s_sample` en el módulo por tema y ambas vías (Kepler/muestras) mostradas en rad/s en el widget (helpers puros verificados sobre cerrado circular exacto e identidades n·T=2π). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 1040 tareas (229ª capa)
 
 - El óptimo exacto con deadlines sube de 1020 a 1040 tareas con las cotas/memoización vigentes (estructurado de 1040 en 541321 nodos, dentro del presupuesto por defecto; duro aleatorio falla cerrado). Puertas sin cambios (14 + 51).
