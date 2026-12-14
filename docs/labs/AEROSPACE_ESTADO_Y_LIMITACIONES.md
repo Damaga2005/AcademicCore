@@ -438,6 +438,10 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 246 (2026-12-12): Oleada 3 — B&B exacto hasta 1140 tareas (AE-GND-001)
+
+- El límite de tareas del óptimo exacto con deadlines sube de 1120 a 1140 y el presupuesto de nodos por defecto de 650000 a 700000 (la estructurada de 1140 lo excedía por 371 nodos y fallaba cerrado, como debe ser), conservando cotas de capacidad, memoización por dominancia, poda de empates y la guarda fail-closed. Oráculo verificado: instancia estructurada de 1140 tareas (BIG+S1+S2+1137 rellenos imposibles) resuelta en 650371 nodos con el óptimo conocido (S1=10, S2=20, 20 bits); las aleatorias duras siguen UNSUPPORTED por presupuesto. AE-GND-001 sigue IMPLEMENTADO (básico). Puertas sin cambios: NO CERTIFICADO (14 + 51).
+
 ### Ampliación 245 (2026-12-12): Oleada 0/Workbench — duración total de pases GS (AE-UI-001)
 
 - Helper puro nuevo `_visibility_total_duration_s` (∑(t1−t0) de las ventanas de `_visibility_windows`, que ya traen bordes refinados en segundos; 0,0 sin ventanas) en `aero_visibility_geometry` (módulo por tema); el widget muestra «Pases GS total ≈ X s» cuando hay ventanas y el *shim* lo re-exporta con identidad verificada por test. Oráculos verificados: 240,0 s cerrado exacto en sintético de dos ventanas, 0,0 sin ventanas, 15,0 s con una, y en el preset ISS una ventana de 418,50389214178085 s reproducida exactamente. AE-UI-001 sigue PARCIAL: texturas/3D completo no. Puertas sin cambios: NO CERTIFICADO (14 + 51).
