@@ -1175,3 +1175,25 @@ def test_nacl_completo_procedencia():
     assert dx.PROCEDENCIA_NACL_CABEZAS["residuo_max_cm1_vs_lineas_cabezas"] == pytest.approx(0.0006745958118585804, rel=1e-9)
     assert dx.NACL_Y_COMPLETO_CM1["Y10"] == pytest.approx(364.68430671475016, rel=1e-12)
     assert len(dx.entrada_nacl_completo(0, 0, "R")) == 47
+
+
+def test_lif_cuarto_desde_exomol():
+    # Niveles X transcritos MoLLIST (7Li19F), dominio v<=4/J<=20:
+    # (1,1)=896.97, (0,1)=2.67, (1,0)=894.34 cm-1. R(0) contra E(1,1).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_lif_cm1(1, 1) == pytest.approx(896.97, abs=0.02)
+    assert dx.nivel_lif_cm1(0, 1) == pytest.approx(2.67, abs=0.005)
+    assert dx.nivel_lif_cm1(1, 0) == pytest.approx(894.34, abs=0.02)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_lif_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(896.97, abs=0.02)
+
+
+def test_lif_dominio_declarado():
+    # Dominio v<=4/J<=20 declarado: fuera de el, residuo medido
+    # 24.37 cm-1 en v<=9/J<=40 (el ajuste no representa MoLLIST ahi).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_LIF_EXOMOL["residuo_max_cm1_dominio_v4_J20"] == pytest.approx(0.1646311772478839, rel=1e-9)
+    assert "v<=4" in dx.PROCEDENCIA_LIF_EXOMOL["dominio"]
+    assert "MoLLIST" in dx.PROCEDENCIA_LIF_EXOMOL["fuente"]
+    assert dx.LIF_CRUDOS_CM1["A1"] == pytest.approx(910.5714, abs=0.01)
