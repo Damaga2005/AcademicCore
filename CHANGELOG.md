@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: momento angular kepleriano (249ª capa)
+
+- Nuevo `_angular_momentum_kepler_km2s` en el módulo por tema de órbita y línea «h Kepler» en el widget (helper puro verificado sobre cerrados exactos e identidad h=v_t·r frente a las capas 238/243). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 1160 tareas (248ª capa)
 
 - El óptimo exacto con deadlines sube de 1140 a 1160 tareas con el presupuesto de 700000 nodos vigente (estructurado de 1160 en 673381 nodos). Puertas sin cambios (14 + 51).

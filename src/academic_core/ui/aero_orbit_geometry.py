@@ -1024,3 +1024,17 @@ def _altitude_from_eccentric_km(eccentric_deg, ecc, radii_m,
     if r_km is None:
         return None
     return r_km - earth_radius_km
+
+
+def _angular_momentum_kepler_km2s(ecc, radii_m,
+                                 mu_km3_s2=398600.4418):
+    """Momento angular específico kepleriano h (km²/s):
+    n·a²·√(1−e²); constante de la órbita (sin E).
+    None sin n/a o con e fuera de [0,1)."""
+    if ecc is None or ecc < 0 or ecc >= 1:
+        return None
+    sma_km = _semimajor_axis_km(radii_m)
+    n_rad = _mean_motion_rad_s_kepler(radii_m, mu_km3_s2)
+    if sma_km is None or sma_km <= 0 or n_rad is None:
+        return None
+    return n_rad * sma_km ** 2 * math.sqrt(1.0 - ecc * ecc)
