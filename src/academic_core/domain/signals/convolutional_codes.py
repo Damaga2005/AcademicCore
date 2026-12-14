@@ -1,7 +1,7 @@
 from __future__ import annotations
 from dataclasses import dataclass
 from typing import List, Sequence
-from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 
 def _check_bits(bits: Sequence[int], name: str = "bits") -> List[int]:
     out: List[int] = []

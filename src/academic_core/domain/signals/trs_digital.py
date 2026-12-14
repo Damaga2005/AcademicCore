@@ -43,7 +43,7 @@ from academic_core.domain.circuits.comms.metrics import (
 )
 from academic_core.domain.circuits.comms.pulse import raised_cosine as _comms_raised_cosine
 from academic_core.domain.circuits.comms.pulse import root_raised_cosine as _comms_root_raised_cosine
-from academic_core.domain.circuits.signals.conv import sinc
+from academic_core.domain.signals.conv import sinc
 
 
 # ---------------------------------------------------------------------------

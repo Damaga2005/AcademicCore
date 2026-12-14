@@ -29,7 +29,7 @@ from academic_core.domain.circuits.math import DecimalComplex
 from academic_core.domain.circuits.rf.networks import cascade_abcd as canon_cascade_abcd
 from academic_core.domain.circuits.rf.networks import make_abcd
 from academic_core.domain.circuits.rf.sparams import SParameters, s_to_abcd as canon_s_to_abcd
-from academic_core.domain.circuits.signals.rf_lines import (
+from academic_core.domain.signals.rf_lines import (
     SMatrix,
     SParameterSweep,
     abcd_to_s,
@@ -42,7 +42,7 @@ from academic_core.domain.circuits.signals.rf_lines import (
     y_to_s,
     z_to_s,
 )
-from academic_core.domain.circuits.signals.trs_digital import (
+from academic_core.domain.signals.trs_digital import (
     ModulationKind,
     compute_ber,
     get_constellation_ideal_points,
@@ -125,7 +125,7 @@ def _sample_s() -> SMatrix:
 
 
 def test_s_to_abcd_matches_canonical_decimal_engine():
-    from academic_core.domain.circuits.signals.rf_lines import s_to_abcd
+    from academic_core.domain.signals.rf_lines import s_to_abcd
 
     s = _sample_s()
     ours = s_to_abcd(s)
@@ -157,7 +157,7 @@ def test_z_y_conversions_roundtrip_via_canonical_abcd():
 
 
 def test_cascade_matches_canonical_networks():
-    from academic_core.domain.circuits.signals.rf_lines import cascade_abcd, s_to_abcd
+    from academic_core.domain.signals.rf_lines import cascade_abcd, s_to_abcd
 
     s1 = _sample_s()
     s2 = SMatrix(s11=0.05 + 0j, s21=0.99 + 0j, s12=0.05 + 0j, s22=0.05 + 0j, z0=50.0)

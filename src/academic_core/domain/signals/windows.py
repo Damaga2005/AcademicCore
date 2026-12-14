@@ -12,8 +12,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import List, Optional
 
-from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.model import Axis, Signal, SignalKind
 
 
 class WindowKind(str, Enum):

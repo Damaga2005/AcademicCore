@@ -16,15 +16,15 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import List, Sequence
 
-from academic_core.domain.circuits.signals.discrete_transforms import (
+from academic_core.domain.signals.discrete_transforms import (
     dct_ii,
     dct_ii_2d,
     idct_ii,
     idct_ii_2d,
 )
-from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.circuits.signals.parameter_estimation import levinson_durbin
-from academic_core.domain.circuits.signals.stochastic_processes import estimate_autocorrelation
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.parameter_estimation import levinson_durbin
+from academic_core.domain.signals.stochastic_processes import estimate_autocorrelation
 
 
 JPEG_LUMINANCE_TABLE = [

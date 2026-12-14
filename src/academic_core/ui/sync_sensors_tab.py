@@ -79,7 +79,7 @@ class SyncSensorsTabMixin:
             sensor_sigs = [delayed(p) for p in positions]
             y = self.svc.delay_and_sum_beamform(sensor_sigs, positions, ang, wave_speed, dt)
             self.plot_sync.set_discrete_series("DAS", list(range(256)), y[:256])
-            from academic_core.domain.circuits.signals.fixed_point_dsp import FixedPointFormat
+            from academic_core.domain.signals.fixed_point_dsp import FixedPointFormat
 
             fmt = FixedPointFormat(16, 14)
             fir = self.svc.fixed_point_fir(sig, [0.25, -0.5, 0.75], fmt, fmt, fmt)

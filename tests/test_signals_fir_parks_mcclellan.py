@@ -10,15 +10,15 @@ import math
 
 import pytest
 
-from academic_core.domain.circuits.signals.fir_design import design_fir_window
-from academic_core.domain.circuits.signals.fir_parks_mcclellan import (
+from academic_core.domain.signals.fir_design import design_fir_window
+from academic_core.domain.signals.fir_parks_mcclellan import (
     design_fir_parks_mcclellan,
     design_fir_parks_mcclellan_bands,
     find_minimal_parks_mcclellan_length,
     fir_magnitude_response,
 )
-from academic_core.domain.circuits.signals.template import FilterTemplate, FilterType
-from academic_core.domain.circuits.signals.windows import WindowKind
+from academic_core.domain.signals.template import FilterTemplate, FilterType
+from academic_core.domain.signals.windows import WindowKind
 
 
 def _lp_template():

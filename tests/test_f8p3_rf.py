@@ -814,7 +814,7 @@ def test_p3043_bench_cascade_and_matching():
 
 def test_p3044_pins():
     from academic_core.domain.circuits.control import ENGINE_VERSION as CTRL_V  # noqa: F401
-    from academic_core.domain.circuits.dsp import ENGINE_VERSION as DSP_V
+    from academic_core.domain.signals.dsp import ENGINE_VERSION as DSP_V
     from academic_core.domain.circuits.rf import ENGINE_VERSION as RF_V
 
     assert RF_V == "f8p3-rf/1"

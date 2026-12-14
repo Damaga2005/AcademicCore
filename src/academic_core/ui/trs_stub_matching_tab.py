@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
 )
 from academic_core.ui.theme import live as _C
-from academic_core.domain.circuits.signals.rf_lines import (
+from academic_core.domain.signals.rf_lines import (
     calculate_return_loss_db,
     export_touchstone_s2p,
     parse_touchstone_s2p,

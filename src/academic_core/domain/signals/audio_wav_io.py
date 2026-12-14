@@ -4,7 +4,7 @@ import io
 import struct
 import wave
 from typing import List, Sequence, Tuple
-from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 
 # ---------------------------------------------------------------------------
 # 1. Pure-Python WAV File I/O Engine

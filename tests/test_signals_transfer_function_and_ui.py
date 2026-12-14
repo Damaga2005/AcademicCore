@@ -9,7 +9,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest
 
 from academic_core.application.signals_service import SignalsService
-from academic_core.domain.circuits.signals.transfer_function import (
+from academic_core.domain.signals.transfer_function import (
     FourierSeriesAnalyzer,
     TransferFunctionS,
     TransferFunctionZ,

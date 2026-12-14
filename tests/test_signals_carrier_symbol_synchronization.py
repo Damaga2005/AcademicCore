@@ -11,7 +11,7 @@ import random
 
 import pytest
 
-from academic_core.domain.circuits.signals.carrier_symbol_synchronization import (
+from academic_core.domain.signals.carrier_symbol_synchronization import (
     estimate_cfo_kay,
     estimate_timing_offset_ml,
     extract_symbols_at_timing,

@@ -1,4 +1,4 @@
-# Motor de Dominio: Señales y Sistemas (`academic_core.domain.circuits.signals`)
+# Motor de Dominio: Señales y Sistemas (`academic_core.domain.signals`)
 
 > **Referencia completa y detallada**: Consulte la documentación maestra en [`docs/labs/SIGNALS_LAB_README.md`](../../../../docs/labs/SIGNALS_LAB_README.md) y la especificación de diseño en [`docs/labs/SIGNALS_LAB.md`](../../../../docs/labs/SIGNALS_LAB.md).
 
@@ -63,7 +63,7 @@ Este paquete implementa el motor matemático puro de Señales y Sistemas para Ac
 ## 3. Ejemplo de Uso Rápido en Python
 
 ```python
-from academic_core.domain.circuits.signals import (
+from academic_core.domain.signals import (
     cosine_n,
     linear_convolve_discrete,
     TransferFunctionZ,

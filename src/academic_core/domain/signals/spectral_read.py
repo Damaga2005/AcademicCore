@@ -16,9 +16,9 @@ from functools import reduce
 from typing import List, Optional, Tuple
 
 from academic_core.domain.circuits.mathlab.senales import periodo_comun
-from academic_core.domain.circuits.signals.conv import F_to_f
-from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.circuits.signals.windows import WindowKind
+from academic_core.domain.signals.conv import F_to_f
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.windows import WindowKind
 
 
 @dataclass(frozen=True)

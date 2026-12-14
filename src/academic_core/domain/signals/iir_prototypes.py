@@ -19,8 +19,8 @@ import math
 from dataclasses import dataclass
 from typing import List, Sequence, Tuple
 
-from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.circuits.signals.iir_design import (
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.iir_design import (
     IIRDesignResult,
     IIRFamily,
     SOSSection,
@@ -29,7 +29,7 @@ from academic_core.domain.circuits.signals.iir_design import (
     estimate_cauer_order,
     estimate_chebyshev1_order,
 )
-from academic_core.domain.circuits.signals.template import FilterTemplate, FilterType
+from academic_core.domain.signals.template import FilterTemplate, FilterType
 
 
 @dataclass(frozen=True)

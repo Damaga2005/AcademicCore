@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
 )
 from academic_core.ui.theme import live as _C
 from academic_core.ui.workspace import Tabs
-from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.ui.signals_plots import (
     ConvolutionRegimesPlotWidget,
     StemPlotWidget,

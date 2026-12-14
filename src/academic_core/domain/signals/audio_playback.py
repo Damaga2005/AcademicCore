@@ -1,7 +1,7 @@
 """Reproduccion de audio del laboratorio."""
 from __future__ import annotations
 from typing import Sequence
-from academic_core.domain.circuits.signals.audio_wav_io import write_wav_bytes
+from academic_core.domain.signals.audio_wav_io import write_wav_bytes
 
 # ---------------------------------------------------------------------------
 # 7. Audio Playback Service

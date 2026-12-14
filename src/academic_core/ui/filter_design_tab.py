@@ -18,11 +18,11 @@ from PySide6.QtWidgets import (
 )
 from academic_core.ui.theme import live as _C
 from academic_core.ui.workspace import Tabs
-from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.circuits.signals.errors import SignalsError
-from academic_core.domain.circuits.signals.spectrum import compute_spectrum
-from academic_core.domain.circuits.signals.template import FilterTemplate, FilterType
-from academic_core.domain.circuits.signals.windows import WindowKind, get_window_samples
+from academic_core.domain.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.signals.errors import SignalsError
+from academic_core.domain.signals.spectrum import compute_spectrum
+from academic_core.domain.signals.template import FilterTemplate, FilterType
+from academic_core.domain.signals.windows import WindowKind, get_window_samples
 from academic_core.ui.signals_plots import (
     FrequencyResponsePlotWidget,
     WindowedSpectrumPlotWidget,

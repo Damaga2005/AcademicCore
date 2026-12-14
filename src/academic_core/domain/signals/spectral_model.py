@@ -11,7 +11,7 @@ import math
 from dataclasses import dataclass
 from typing import List
 
-from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 
 
 def dirichlet_kernel(F: float, L: int, causal: bool = True) -> complex:

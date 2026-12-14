@@ -4,7 +4,7 @@ import math
 import random
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Sequence, Tuple
-from academic_core.domain.circuits.signals.dtmf import (
+from academic_core.domain.signals.dtmf import (
     DTMF_HIGH_FREQS,
     DTMF_KEYPAD,
     DTMF_LOW_FREQS,

@@ -15,8 +15,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
-from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.circuits.signals.stochastic_processes import symmetric_eigen_decomposition
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.stochastic_processes import symmetric_eigen_decomposition
 
 
 @dataclass(frozen=True)

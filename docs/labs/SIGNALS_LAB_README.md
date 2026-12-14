@@ -25,7 +25,7 @@ Para auditar y revisar este laboratorio de forma rigurosa, se deben considerar l
 
 2. **Cero dependencias externas obligatorias (Pure Python con Numerical Backend Adapter):**
    - El entorno base no requiere NumPy ni SciPy para funcionar.
-   - Toda la algoritmia matemática pesada (FFT Cooley-Tukey radix-2, IDFT, algoritmo de Durand-Kerner para raíces complejas en plano Z/S, convolución polinómica, ventanas con función Bessel modificada $I_0$, transformación bilineal con predistorsión $\Omega = \tan(\pi F)$, Media Aritmético-Geométrica (AGM) para integrales elípticas de filtros Cauer, algoritmo de Goertzel y promediado de Welch) está implementada en Python estándar puro en `domain/circuits/signals/`.
+   - Toda la algoritmia matemática pesada (FFT Cooley-Tukey radix-2, IDFT, algoritmo de Durand-Kerner para raíces complejas en plano Z/S, convolución polinómica, ventanas con función Bessel modificada $I_0$, transformación bilineal con predistorsión $\Omega = \tan(\pi F)$, Media Aritmético-Geométrica (AGM) para integrales elípticas de filtros Cauer, algoritmo de Goertzel y promediado de Welch) está implementada en Python estándar puro en `domain/signals/`.
    - Si NumPy está instalado en el entorno, `BackendAdapter` lo detecta de forma transparente para aceleración vectorial, pero las pruebas registradas en `SIGNALS_LAB.md` pasan en pure-Python en la medición local de 2026-10-23 (186 pruebas; el "100% de 91" es un snapshot de 2026-10-16, no un recuento vigente).
 
 3. **Aislamiento absoluto de ramas (`git worktree`):**
@@ -39,9 +39,9 @@ Para auditar y revisar este laboratorio de forma rigurosa, se deben considerar l
 
 ---
 
-## 2. Inventario Exhaustivo Módulo por Módulo (`domain/circuits/signals/`)
+## 2. Inventario Exhaustivo Módulo por Módulo (`domain/signals/`)
 
-A continuación se detalla cada uno de los **25 apartados de módulos de dominio** en `src/academic_core/domain/circuits/signals/`, sin omitir ninguna función ni clase:
+A continuación se detalla cada uno de los **25 apartados de módulos de dominio** en `src/academic_core/domain/signals/`, sin omitir ninguna función ni clase:
 
 ### 2.1 `model.py` — Estructuras Fundamentales de Señal y Eje
 - **`SignalKind(str, Enum)`**: Tipos canónicos de señal:

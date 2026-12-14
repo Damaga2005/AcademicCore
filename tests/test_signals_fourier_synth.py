@@ -6,8 +6,8 @@ import math
 import pytest
 from PySide6.QtCore import Qt
 
-from academic_core.domain.circuits.signals.audio_lab import AudioPlaybackService
-from academic_core.domain.circuits.signals.fourier_synth import (
+from academic_core.domain.signals.audio_lab import AudioPlaybackService
+from academic_core.domain.signals.fourier_synth import (
     GIBBS_CONSTANT,
     GIBBS_OVERSHOOT_PERCENT,
     FourierSeriesSynthesizer,

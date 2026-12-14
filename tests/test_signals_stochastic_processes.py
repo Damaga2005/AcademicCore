@@ -10,7 +10,7 @@ import math
 
 import pytest
 
-from academic_core.domain.circuits.signals.stochastic_processes import (
+from academic_core.domain.signals.stochastic_processes import (
     covariance_properties,
     ergodicity_report,
     estimate_autocorrelation,

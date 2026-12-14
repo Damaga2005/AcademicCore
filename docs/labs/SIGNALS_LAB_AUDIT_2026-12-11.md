@@ -33,7 +33,7 @@ La auditoría confirma una base considerable; no procede empezar el laboratorio 
 
 ### 2.1 Núcleo de Señales y Sistemas
 
-En `src/academic_core/domain/circuits/signals/` existen, entre otros:
+En `src/academic_core/domain/signals/` existen, entre otros:
 
 - Modelo de señal y ejes con origen arbitrario; biblioteca de señales.
 - Convolución lineal/circular, correlación, propiedades LTI, ecos y funciones de transferencia en planos (z) y (s).
@@ -110,7 +110,7 @@ Esto no autoriza a marcar automáticamente esas familias como completas. La reco
 - La tabla de fases SG-0…SG-17 no presenta un estado verificable por fase.
 - El manual enumera 10 pestañas/16 motores gráficos, pero el panel crea 12 pestañas e importa 22 widgets.
 - Hay nomenclatura incorrecta de TRS y un código de asignatura incorrecto.
-- `src/academic_core/domain/circuits/signals/README.md` conserva también cifras históricas de pruebas.
+- `src/academic_core/domain/signals/README.md` conserva también cifras históricas de pruebas.
 
 ### 3.3 Fachada de aplicación incompleta para el bloque TRS
 

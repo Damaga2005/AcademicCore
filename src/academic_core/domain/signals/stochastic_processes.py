@@ -19,10 +19,10 @@ import random
 from dataclasses import dataclass
 from typing import List, Sequence, Tuple, Union
 
-from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.circuits.signals.welch import estimate_psd_welch
-from academic_core.domain.circuits.signals.windows import WindowKind
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.signals.welch import estimate_psd_welch
+from academic_core.domain.signals.windows import WindowKind
 
 Number = Union[float, complex]
 

@@ -6,7 +6,7 @@ import random
 
 import pytest
 
-from academic_core.domain.circuits.signals.media_compression import (
+from academic_core.domain.signals.media_compression import (
     compress_audio_dct,
     compress_image_grayscale,
     compress_video_dct,
@@ -15,7 +15,7 @@ from academic_core.domain.circuits.signals.media_compression import (
     lpc_synthesis,
     psnr_db,
 )
-from academic_core.domain.circuits.signals.stochastic_processes import generate_ar1_process
+from academic_core.domain.signals.stochastic_processes import generate_ar1_process
 
 
 def _image():

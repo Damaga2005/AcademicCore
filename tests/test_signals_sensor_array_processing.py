@@ -10,7 +10,7 @@ import random
 
 import pytest
 
-from academic_core.domain.circuits.signals.sensor_array_processing import (
+from academic_core.domain.signals.sensor_array_processing import (
     apply_array_delays,
     array_response,
     delay_and_sum_beamform,

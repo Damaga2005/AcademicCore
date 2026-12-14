@@ -20,8 +20,8 @@ import statistics
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
-from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.circuits.signals.trs_digital import q_func
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.trs_digital import q_func
 
 _NORM = statistics.NormalDist()
 

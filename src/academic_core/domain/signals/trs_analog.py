@@ -297,7 +297,7 @@ def snr_post_detection_fm(snr_base: float, beta: float) -> float:
 
 def _analytic_signal_fft(x: Sequence[float]) -> List[complex]:
     """Senal analitica via FFT (Hilbert): doble frecuencias positivas, anula negativas."""
-    from academic_core.domain.circuits.signals.backend import backend as _be
+    from academic_core.domain.signals.backend import backend as _be
 
     n = len(x)
     if n == 0:

@@ -18,14 +18,14 @@ import math
 
 import pytest
 
-from academic_core.domain.circuits.signals.conv_view import (
+from academic_core.domain.signals.conv_view import (
     continuous_convolution_rect_pulses,
     linear_convolve_discrete,
 )
-from academic_core.domain.circuits.signals.library import exponential_t, pulse_pL
-from academic_core.domain.circuits.signals.lti import EchoFIR, ReverberatorIIR
-from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.circuits.signals.transfer_function import (
+from academic_core.domain.signals.library import exponential_t, pulse_pL
+from academic_core.domain.signals.lti import EchoFIR, ReverberatorIIR
+from academic_core.domain.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.signals.transfer_function import (
     FourierSeriesAnalyzer,
     TransferFunctionS,
     TransferFunctionZ,

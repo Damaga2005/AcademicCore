@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
-from academic_core.domain.circuits.dsp.sequences import Sequence, to_sample_value
+from academic_core.domain.signals.dsp.sequences import Sequence, to_sample_value
 from academic_core.domain.circuits.math import (
     DecimalComplex,
     decimal_pi,

@@ -10,8 +10,8 @@ import math
 
 import pytest
 
-from academic_core.domain.circuits.signals.iir_design import IIRFamily
-from academic_core.domain.circuits.signals.iir_prototypes import (
+from academic_core.domain.signals.iir_design import IIRFamily
+from academic_core.domain.signals.iir_prototypes import (
     analog_iir_prototype,
     design_iir,
     design_iir_digital,
@@ -20,7 +20,7 @@ from academic_core.domain.circuits.signals.iir_prototypes import (
     iir_magnitude_response,
     jacobi_sncndn,
 )
-from academic_core.domain.circuits.signals.template import FilterTemplate, FilterType
+from academic_core.domain.signals.template import FilterTemplate, FilterType
 
 
 def test_jacobi_sn_identities():

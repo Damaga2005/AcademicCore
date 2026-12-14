@@ -7,26 +7,26 @@ El motor vive en `advanced_constellations`, `channel_impairments`,
 
 from __future__ import annotations
 
-from academic_core.domain.circuits.signals.advanced_constellations import (
+from academic_core.domain.signals.advanced_constellations import (
     MappingScheme,
     AdvancedConstellationPoint,
     get_gray_code_table,
     generate_qam256_points,
     generate_apsk16_points,
 )
-from academic_core.domain.circuits.signals.channel_impairments import (
+from academic_core.domain.signals.channel_impairments import (
     ChannelImpairments,
     apply_channel_impairments,
     EVMReport,
     calculate_evm_mer,
 )
-from academic_core.domain.circuits.signals.eye_diagram_persistence import (
+from academic_core.domain.signals.eye_diagram_persistence import (
     EyeMaskRegion,
     get_standard_eye_mask,
     EyePersistenceData,
     generate_eye_persistence,
 )
-from academic_core.domain.circuits.signals.monte_carlo_ber import (
+from academic_core.domain.signals.monte_carlo_ber import (
     MonteCarloResult,
     wilson_score_interval,
     simulate_monte_carlo_ber,

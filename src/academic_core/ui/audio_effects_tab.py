@@ -5,7 +5,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
 )
 from academic_core.ui.theme import live as _C
-from academic_core.domain.circuits.signals.audio_lab import (
+from academic_core.domain.signals.audio_lab import (
     AudioDitherQuantizer,
     AudioFilterEngine,
     AudioPlaybackService,

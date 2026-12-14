@@ -4,7 +4,7 @@ Estado: **nucleo SST y bloque TRS 230918 implementados y verificados en la rama 
 
 **Informe de auditoría complementario (2026-12-11):** [`SIGNALS_LAB_AUDIT_2026-12-11.md`](SIGNALS_LAB_AUDIT_2026-12-11.md), con hallazgos estáticos de código, fachada, UI, cobertura y continuidad UPC. No constituye certificación ni sustituye la validación ejecutable.
 Ámbito: todo lo de señales que **no** es matemática pura de señales: lectura de espectros (también en sentido inverso), ventanas y resolución, muestreo y reconstrucción, modulación, sistemas LTI visualizados en tiempo y frecuencia, diseño y análisis de filtros FIR e IIR, filtro adaptado, análisis espectral, STFT, multirate, generador de señales, calculadoras, ejercicios y simulaciones software P0 a P11 de Señales y Sistemas (sin exigir prácticas físicas), visores de Tratamiento de la Señal, ejercicios de examen reales como casos de prueba.
-Fuentes: guías docentes de GREELEC (UPC) `230913 Senyals i Sistemes` y `230918 Tractament del Senyal (TRS)` en `guias_upc/`; material del usuario de SST (Grupo 12) en OneDrive (exámenes 2020 a 2025, teoría, formularios, prácticas P0 a P11), **solo lectura**; el informe `math_catalog/extra_senales.md` (bloques SS-0 a SS-18 y TRS-1 a TRS-8) y los otros cuatro catálogos de `math_catalog/`; `MATH_LAB.md` (motor matemático) y `DIGITAL_DESIGN_LAB.md` (plantilla de estructura); el código real de `domain/circuits/dsp`, `comms`, `symbolic`, `math`, `lab` y `ui/waveform.py`, `ui/logic_analyzer.py`.
+Fuentes: guías docentes de GREELEC (UPC) `230913 Senyals i Sistemes` y `230918 Tractament del Senyal (TRS)` en `guias_upc/`; material del usuario de SST (Grupo 12) en OneDrive (exámenes 2020 a 2025, teoría, formularios, prácticas P0 a P11), **solo lectura**; el informe `math_catalog/extra_senales.md` (bloques SS-0 a SS-18 y TRS-1 a TRS-8) y los otros cuatro catálogos de `math_catalog/`; `MATH_LAB.md` (motor matemático) y `DIGITAL_DESIGN_LAB.md` (plantilla de estructura); el código real de `domain/signals/dsp`, `comms`, `symbolic`, `math`, `lab` y `ui/waveform.py`, `ui/logic_analyzer.py`.
 Decisión del usuario sobre el reparto (fijada): la **matemática pura de señales** (TF de secuencias, DFT teórica, series de Fourier, convolución por tramos, transformada z, correlación y densidad espectral deterministas, detección y estimación MAP, Neyman-Pearson, Cramér-Rao, Wiener, LMS) vive en `MATH_LAB.md`. **Este documento cubre todo lo demás de señales** y se apoya en el motor de aquel (§23).
 
 ---
@@ -143,7 +143,7 @@ Verificado leyendo el código del repositorio (lecturas de módulos, no solo de 
 
 ### 2.1 Qué existe hoy
 
-**Motor de procesado discreto certificado (F8-P2)** — `src/academic_core/domain/circuits/dsp/`:
+**Motor de procesado discreto certificado (F8-P2)** — `src/academic_core/domain/signals/dsp/`:
 
 | Módulo | Aporta | Límites relevantes |
 |---|---|---|
@@ -230,7 +230,7 @@ Respeta la arquitectura del proyecto (dominio puro → aplicación → UI; sin Q
 Leyenda: [NUEVO] = módulo planificado; aún no existe en el repositorio.
 
 ```
-domain/circuits/signals/               NUEVO (al lado de dsp/, no lo sustituye)
+domain/signals/               NUEVO (al lado de dsp/, no lo sustituye)
   model.py          Signal, Axis, Window, Spectrum, FilterSpec, FilterDesign, Figure
   conv.py           convenciones (f/F/k, dB declarado, ventanas simétricas o periódicas)
   backend.py        adaptador numérico: NumPy opcional o Python puro (D2, §24.3)
@@ -2411,7 +2411,7 @@ No se debe trasladar estos contenidos a las escenas de procesos, detección, est
 - Hay tres rutas de Friis/ruido y presupuesto de enlace: signals/trs_noise_link.py, circuits/rf_sistemas.py y motores satcom de Aerospace. El pendiente AE-12 de PENDIENTES_MOTOR_REDISENO_UI.md ya reconoce la duplicidad. Debe elegirse contrato canónico y contrastar resultados.
 - signals/rf_lines.py implementa un subconjunto RF y Touchstone v1.1 de dos puertos, mientras Circuits dispone de RF, S-parámetros, n-puertos y Touchstone v1/v2 más amplios. Signals debe delegar.
 - domain/circuits/comms/ y signals/trs_digital.py se solapan en modulación, detección, canal y BER. Deben converger en un motor único.
-- La separación de paquetes de domain/circuits/signals hacia un dominio independiente sigue pendiente en el plan de migración S-3; no realizarla sin resolver dependencias y compatibilidad.
+- La separación de paquetes de domain/signals hacia un dominio independiente sigue pendiente en el plan de migración S-3; no realizarla sin resolver dependencias y compatibilidad.
 
 ## 39. Auditoría de UI y visualización
 

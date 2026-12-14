@@ -14,9 +14,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import List, Sequence, Tuple
 
-from academic_core.domain.circuits.signals.backend import backend
-from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.circuits.signals.parameter_estimation import solve_linear_system
+from academic_core.domain.signals.backend import backend
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.parameter_estimation import solve_linear_system
 
 
 @dataclass(frozen=True)

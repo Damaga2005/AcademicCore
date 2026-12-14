@@ -2,7 +2,7 @@
 from __future__ import annotations
 import math
 from typing import List, Sequence
-from academic_core.domain.circuits.signals.biquad_sos import BiquadCascade, BiquadSection
+from academic_core.domain.signals.biquad_sos import BiquadCascade, BiquadSection
 
 # ---------------------------------------------------------------------------
 # 5. Real-Time Audio Biquad Filtering Engine

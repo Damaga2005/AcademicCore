@@ -9,10 +9,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import List, Tuple
 
-from academic_core.domain.circuits.signals.backend import backend
-from academic_core.domain.circuits.signals.conv import linear_conv_bounds
-from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.circuits.signals.model import Signal, SignalKind
+from academic_core.domain.signals.backend import backend
+from academic_core.domain.signals.conv import linear_conv_bounds
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.model import Signal, SignalKind
 
 
 @dataclass(frozen=True)

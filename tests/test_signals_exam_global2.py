@@ -19,19 +19,19 @@ import math
 
 import pytest
 
-from academic_core.domain.circuits.signals.conv_view import (
+from academic_core.domain.signals.conv_view import (
     circular_convolve_discrete,
     continuous_convolution_rect_pulses,
     linear_convolve_discrete,
 )
-from academic_core.domain.circuits.signals.lti import (
+from academic_core.domain.signals.lti import (
     EchoFIR,
     verify_discrete_system_properties,
 )
-from academic_core.domain.circuits.signals.matched import auto_correlation
-from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.circuits.signals.spectrum import compute_spectrum
-from academic_core.domain.circuits.signals.transfer_function import (
+from academic_core.domain.signals.matched import auto_correlation
+from academic_core.domain.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.signals.spectrum import compute_spectrum
+from academic_core.domain.signals.transfer_function import (
     FourierSeriesAnalyzer,
     TransferFunctionS,
     TransferFunctionZ,
@@ -569,7 +569,7 @@ def test_es169_columbia_f04_p1_cos_menos_sin():
     Problema I.3: f(t)=cos(5t)-sin(5t) = sqrt(2) cos(5t+pi/4) en forma
     C cos(w0 t+theta). Verificado contra la senal del motor cosine_t.
     """
-    from academic_core.domain.circuits.signals.library import cosine_t
+    from academic_core.domain.signals.library import cosine_t
 
     eng = cosine_t(A=math.sqrt(2.0), f=5.0 / (2.0 * math.pi), phase=math.pi / 4.0, dt=0.01, duration=2.0)
     man = [math.cos(5.0 * (i * 0.01)) - math.sin(5.0 * (i * 0.01)) for i in range(len(eng.values))]
@@ -581,7 +581,7 @@ def test_es170_columbia_f03_p2_menos_cos_menos_sin():
     f(t)=-cos(w0 t)-sin(w0 t) = sqrt(2) cos(w0 t+3pi/4), en forma
     C cos(w0 t+theta). Instancia w0=1 contra cosine_t del motor.
     """
-    from academic_core.domain.circuits.signals.library import cosine_t
+    from academic_core.domain.signals.library import cosine_t
 
     eng = cosine_t(A=math.sqrt(2.0), f=1.0 / (2.0 * math.pi), phase=3.0 * math.pi / 4.0, dt=0.01, duration=2.0)
     man = [-math.cos(i * 0.01) - math.sin(i * 0.01) for i in range(len(eng.values))]

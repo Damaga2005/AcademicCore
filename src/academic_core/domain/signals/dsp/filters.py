@@ -22,7 +22,7 @@ from academic_core.domain.circuits.control.poly import (
 )
 from academic_core.domain.circuits.control.stability import routh_of_poly
 from academic_core.domain.circuits.control.tf import TransferFunctionTF, make_tf
-from academic_core.domain.circuits.dsp.ztrans import (
+from academic_core.domain.signals.dsp.ztrans import (
     TransferFunctionZ,
     _as_ascending,
     _as_decimal,

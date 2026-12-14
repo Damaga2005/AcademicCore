@@ -20,11 +20,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from academic_core.ui.workspace import Tabs, button_icon
-from academic_core.domain.circuits.signals.audio_lab import (
+from academic_core.domain.signals.audio_lab import (
     AudioPlaybackService,
     AudioSynthesizer,
 )
-from academic_core.domain.circuits.signals.dtmf import (
+from academic_core.domain.signals.dtmf import (
     detect_dtmf_key,
     generate_dtmf_tone,
 )

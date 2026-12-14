@@ -12,18 +12,18 @@ import math
 import pytest
 
 from academic_core.domain.circuits.circuits.rf_sistemas import calc_ruido_rf
-from academic_core.domain.circuits.signals.backend import backend
-from academic_core.domain.circuits.signals.conv_view import (
+from academic_core.domain.signals.backend import backend
+from academic_core.domain.signals.conv_view import (
     continuous_convolution_rect_pulses,
     periodic_rect_autocorrelation,
 )
-from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.circuits.signals.signal_expressions import (
+from academic_core.domain.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.signals.signal_expressions import (
     evaluate_continuous_expression,
     evaluate_signal_expression,
 )
-from academic_core.domain.circuits.signals.spectral_read import infer_echo_from_dft_magnitudes
-from academic_core.domain.circuits.signals.transfer_function import fourier_coeffs_closed_form
+from academic_core.domain.signals.spectral_read import infer_echo_from_dft_magnitudes
+from academic_core.domain.signals.transfer_function import fourier_coeffs_closed_form
 
 
 # ---------------------------------------------------------------- SS-1 parser

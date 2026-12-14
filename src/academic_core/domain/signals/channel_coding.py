@@ -8,21 +8,21 @@ API historica completa para no romper imports existentes.
 
 from __future__ import annotations
 
-from academic_core.domain.circuits.signals.convolutional_codes import (
+from academic_core.domain.signals.convolutional_codes import (
     _check_bits,
     _parity,
     convolutional_encode,
     ViterbiResult,
     viterbi_decode,
 )
-from academic_core.domain.circuits.signals.block_codes import (
+from academic_core.domain.signals.block_codes import (
     HammingCode,
     hamming_encode,
     hamming_decode,
     block_interleave,
     block_deinterleave,
 )
-from academic_core.domain.circuits.signals.ldpc_codes import (
+from academic_core.domain.signals.ldpc_codes import (
     LdpcCode,
     _gf2_solve_system,
     _gf2_rref,
@@ -32,7 +32,7 @@ from academic_core.domain.circuits.signals.ldpc_codes import (
     _boxplus,
     ldpc_decode_bp,
 )
-from academic_core.domain.circuits.signals.polar_codes import (
+from academic_core.domain.signals.polar_codes import (
     _polar_z_parameters,
     polar_frozen_set,
     _polar_encode_recursive,
@@ -42,7 +42,7 @@ from academic_core.domain.circuits.signals.polar_codes import (
     _sc_decode,
     polar_sc_decode,
 )
-from academic_core.domain.circuits.signals.turbo_codes import (
+from academic_core.domain.signals.turbo_codes import (
     _TURBO_FB,
     _TURBO_FF,
     _rsc_step,

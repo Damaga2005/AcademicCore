@@ -6,8 +6,8 @@ import random
 
 import pytest
 
-from academic_core.domain.circuits.signals.stochastic_processes import generate_ar1_process
-from academic_core.domain.circuits.signals.wiener_filtering import (
+from academic_core.domain.signals.stochastic_processes import generate_ar1_process
+from academic_core.domain.signals.wiener_filtering import (
     design_wiener_filter,
     design_wiener_from_correlations,
     design_wiener_noncausal,

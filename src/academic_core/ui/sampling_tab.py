@@ -16,12 +16,12 @@ from PySide6.QtWidgets import (
 )
 from academic_core.ui.theme import live as _C
 from academic_core.ui.workspace import Tabs, button_icon
-from academic_core.domain.circuits.signals.audio_lab import (
+from academic_core.domain.signals.audio_lab import (
     AcousticAliasingEngine,
     AudioPlaybackService,
 )
-from academic_core.domain.circuits.signals.conv import f_to_F
-from academic_core.domain.circuits.signals.sampling import evaluate_sampling_nyquist
+from academic_core.domain.signals.conv import f_to_F
+from academic_core.domain.signals.sampling import evaluate_sampling_nyquist
 from academic_core.ui.signals_plots import (
     SamplingSpectrumPlotWidget,
     StemPlotWidget,
@@ -117,7 +117,7 @@ class SamplingTabMixin:
             "<ul>",
         ]
 
-        from academic_core.domain.circuits.signals.conv import apparent_frequency
+        from academic_core.domain.signals.conv import apparent_frequency
         for f_orig in freqs:
             f_app = apparent_frequency(f_orig, fs)
             F_norm = f_to_F(f_app, fs)

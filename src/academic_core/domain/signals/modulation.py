@@ -12,10 +12,10 @@ import math
 from dataclasses import dataclass
 from typing import List, Tuple
 
-from academic_core.domain.circuits.signals.conv import f_to_F
-from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.circuits.signals.library import sinc_t
-from academic_core.domain.circuits.signals.model import Signal, SignalKind
+from academic_core.domain.signals.conv import f_to_F
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.library import sinc_t
+from academic_core.domain.signals.model import Signal, SignalKind
 
 
 def modulate_am(signal: Signal, f0_hz: float) -> Signal:

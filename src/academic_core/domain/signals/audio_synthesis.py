@@ -4,7 +4,7 @@ import math
 import random
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
-from academic_core.domain.circuits.signals.conv import apparent_frequency
+from academic_core.domain.signals.conv import apparent_frequency
 
 # ---------------------------------------------------------------------------
 # 2. Audio Synthesizer Engine

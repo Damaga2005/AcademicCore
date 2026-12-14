@@ -10,26 +10,26 @@ import math
 
 import pytest
 
-from academic_core.domain.circuits.signals.library import cosine_n
-from academic_core.domain.circuits.signals.stft import (
+from academic_core.domain.signals.library import cosine_n
+from academic_core.domain.signals.stft import (
     cola_report,
     compute_istft,
     compute_stft,
     stft_roundtrip,
 )
-from academic_core.domain.circuits.signals.trs_analog import generate_ssb
-from academic_core.domain.circuits.signals.trs_digital import (
+from academic_core.domain.signals.trs_analog import generate_ssb
+from academic_core.domain.signals.trs_digital import (
     LineCodeType,
     compute_line_code_psd_result,
     generate_line_code_waveform,
 )
-from academic_core.domain.circuits.signals.trs_noise_link import (
+from academic_core.domain.signals.trs_noise_link import (
     LinkBudgetParameters,
     StageNoise,
     compute_friis_cascade,
     compute_link_budget,
 )
-from academic_core.domain.circuits.signals.windows import WindowKind
+from academic_core.domain.signals.windows import WindowKind
 
 
 # ---------------------------------------------------------------- Friis (t0)

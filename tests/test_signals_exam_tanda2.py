@@ -16,21 +16,21 @@ import math
 import pytest
 
 from academic_core.application.signals_service import SignalsService as Svc
-from academic_core.domain.circuits.signals.conv import linear_conv_bounds
-from academic_core.domain.circuits.signals.library import cosine_n
-from academic_core.domain.circuits.signals.lti import EchoFIR, ReverberatorIIR
-from academic_core.domain.circuits.signals.matched import (
+from academic_core.domain.signals.conv import linear_conv_bounds
+from academic_core.domain.signals.library import cosine_n
+from academic_core.domain.signals.lti import EchoFIR, ReverberatorIIR
+from academic_core.domain.signals.matched import (
     auto_correlation,
     cross_correlation,
     estimate_channel_delay,
 )
-from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.circuits.signals.spectral_read import solve_inverse_spectrum
-from academic_core.domain.circuits.signals.spectrum import compute_spectrum
-from academic_core.domain.circuits.signals.transfer_function import (
+from academic_core.domain.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.signals.spectral_read import solve_inverse_spectrum
+from academic_core.domain.signals.spectrum import compute_spectrum
+from academic_core.domain.signals.transfer_function import (
     FourierSeriesAnalyzer,
 )
-from academic_core.domain.circuits.signals.windows import WindowKind
+from academic_core.domain.signals.windows import WindowKind
 
 
 def _sig(values, origin=0.0, step=1.0, kind=SignalKind.DIGITAL):

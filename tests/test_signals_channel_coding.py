@@ -12,7 +12,7 @@ import random
 
 import pytest
 
-from academic_core.domain.circuits.signals.channel_coding import (
+from academic_core.domain.signals.channel_coding import (
     llr_bpsk,
     turbo_decode,
     turbo_encode,

@@ -10,11 +10,11 @@ import math
 
 import pytest
 
-from academic_core.domain.circuits.signals.backend import backend
-from academic_core.domain.circuits.signals.fir_design import design_fir_window
-from academic_core.domain.circuits.signals.library import cosine_n
-from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.circuits.signals.polyphase_multirate import (
+from academic_core.domain.signals.backend import backend
+from academic_core.domain.signals.fir_design import design_fir_window
+from academic_core.domain.signals.library import cosine_n
+from academic_core.domain.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.signals.polyphase_multirate import (
     characterize_multirate,
     downsample_polyphase,
     downsample_polyphase_signal,
@@ -24,8 +24,8 @@ from academic_core.domain.circuits.signals.polyphase_multirate import (
     upsample_polyphase,
     upsample_polyphase_signal,
 )
-from academic_core.domain.circuits.signals.template import FilterType
-from academic_core.domain.circuits.signals.windows import WindowKind
+from academic_core.domain.signals.template import FilterType
+from academic_core.domain.signals.windows import WindowKind
 
 
 def _signal(n=60):

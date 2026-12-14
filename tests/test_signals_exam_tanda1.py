@@ -21,29 +21,29 @@ import math
 import pytest
 
 from academic_core.application.signals_service import SignalsService as Svc
-from academic_core.domain.circuits.signals.conv import fold_frequency
-from academic_core.domain.circuits.signals.conv_view import (
+from academic_core.domain.signals.conv import fold_frequency
+from academic_core.domain.signals.conv_view import (
     continuous_convolution_rect_pulses,
     linear_convolve_discrete,
 )
-from academic_core.domain.circuits.signals.library import cosine_n, pulse_pL
-from academic_core.domain.circuits.signals.lti import (
+from academic_core.domain.signals.library import cosine_n, pulse_pL
+from academic_core.domain.signals.lti import (
     EchoFIR,
     ReverberatorIIR,
     make_inverse_canceler,
 )
-from academic_core.domain.circuits.signals.matched import (
+from academic_core.domain.signals.matched import (
     auto_correlation,
     cross_correlation,
 )
-from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.circuits.signals.modulation import (
+from academic_core.domain.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.signals.modulation import (
     FDMChannel,
     check_fdm_spectral_overlap,
 )
-from academic_core.domain.circuits.signals.spectral_read import solve_inverse_spectrum
-from academic_core.domain.circuits.signals.spectrum import compute_spectrum
-from academic_core.domain.circuits.signals.transfer_function import (
+from academic_core.domain.signals.spectral_read import solve_inverse_spectrum
+from academic_core.domain.signals.spectrum import compute_spectrum
+from academic_core.domain.signals.transfer_function import (
     FourierSeriesAnalyzer,
     TransferFunctionS,
     TransferFunctionZ,
@@ -183,7 +183,7 @@ def test_es45_final_2023q2_pulso_rectangular_h_y_salida():
     ysig = _sig(yfine, origin=fine[0], step=0.0001, kind=SignalKind.ANALOG_MODEL)
     assert ysig.energy() == pytest.approx(1.0 / 24.0, abs=3e-3)
     # H(f) oficial por DTFT del pulso h muestreado por el motor
-    from academic_core.domain.circuits.signals import dtft_evaluate
+    from academic_core.domain.signals import dtft_evaluate
 
     dt = T / 1000.0
     hsamp = [2.0] * 1001
@@ -283,7 +283,7 @@ def test_es50_final_2021_06_exponencial_menos40db_y_muestreo():
     assert ratio == pytest.approx(1.001e-3, rel=2e-3)  # -59.99 dB
     assert Svc.calculate_db(ratio).db_amplitude == pytest.approx(-60.0, abs=0.05)
     # Version muestreada en Tm=1/50kHz: h(Tm)=e^{-Tm/T}=0.9980 (oficial alpha)
-    from academic_core.domain.circuits.signals.library import exponential_t
+    from academic_core.domain.signals.library import exponential_t
 
     hs = exponential_t(A=1.0, tau=0.01, dt=1.0 / 50000.0, t_start=0.0, t_end=2.0 / 50000.0)
     assert float(hs.values[1]) == pytest.approx(0.9980, abs=5e-5)

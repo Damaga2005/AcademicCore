@@ -7,13 +7,13 @@ import pytest
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor
 
-from academic_core.domain.circuits.signals.biquad_sos import (
+from academic_core.domain.signals.biquad_sos import (
     BiquadCascade,
     BiquadSection,
     CodeGenerator,
     FixedPointQuantizer,
 )
-from academic_core.domain.circuits.signals.transfer_function import TransferFunctionZ
+from academic_core.domain.signals.transfer_function import TransferFunctionZ
 from academic_core.ui.signals_plots import BodePlotWidget, PoleZeroPlotWidget
 from academic_core.ui.signals_lab import SignalsLabPanel
 

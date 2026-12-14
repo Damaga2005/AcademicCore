@@ -16,8 +16,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from academic_core.ui.workspace import Tabs
-from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.circuits.signals.stft import compute_spectrogram
+from academic_core.domain.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.signals.stft import compute_spectrogram
 from academic_core.ui.signals_plots import (
     CorrelationRadarPlotWidget,
     SpectrogramPlotWidget,

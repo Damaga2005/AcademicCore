@@ -17,7 +17,7 @@ import math
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
-from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 
 ROUNDING_MODES = ("nearest_even", "nearest_away", "truncation", "floor")
 OVERFLOW_MODES = ("saturate", "wrap")

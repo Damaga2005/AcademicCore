@@ -18,10 +18,10 @@ import math
 from dataclasses import dataclass
 from typing import List, Sequence, Tuple
 
-from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.circuits.signals.fir_design import estimate_firpm_order
-from academic_core.domain.circuits.signals.parameter_estimation import solve_linear_system as _solve_linear
-from academic_core.domain.circuits.signals.template import FilterTemplate, FilterType
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.fir_design import estimate_firpm_order
+from academic_core.domain.signals.parameter_estimation import solve_linear_system as _solve_linear
+from academic_core.domain.signals.template import FilterTemplate, FilterType
 
 Band = Tuple[float, float, float, float]  # (F_lo, F_hi, desired, weight)
 

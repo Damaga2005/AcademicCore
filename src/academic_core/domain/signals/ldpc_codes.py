@@ -3,8 +3,8 @@ import math
 import random
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
-from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.circuits.signals.convolutional_codes import _check_bits
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.convolutional_codes import _check_bits
 
 # ---------------------------------------------------------------------------
 # LDPC regular + belief propagation

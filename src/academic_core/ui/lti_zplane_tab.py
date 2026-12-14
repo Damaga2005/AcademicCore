@@ -20,12 +20,12 @@ from PySide6.QtWidgets import (
 )
 from academic_core.ui.theme import live as _C
 from academic_core.ui.workspace import Tabs
-from academic_core.domain.circuits.signals.biquad_sos import (
+from academic_core.domain.signals.biquad_sos import (
     BiquadCascade,
     CodeGenerator,
     FixedPointQuantizer,
 )
-from academic_core.domain.circuits.signals.transfer_function import TransferFunctionZ
+from academic_core.domain.signals.transfer_function import TransferFunctionZ
 from academic_core.ui.signals_plots import (
     BodePlotWidget,
     PoleZeroPlotWidget,

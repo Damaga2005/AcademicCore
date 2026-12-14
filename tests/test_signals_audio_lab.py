@@ -11,7 +11,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage, QPainter
 from PySide6.QtWidgets import QApplication
 
-from academic_core.domain.circuits.signals.audio_lab import (
+from academic_core.domain.signals.audio_lab import (
     AcousticAliasingEngine,
     AudioDitherQuantizer,
     AudioFilterEngine,
@@ -25,7 +25,7 @@ from academic_core.domain.circuits.signals.audio_lab import (
     save_wav_file,
     write_wav_bytes,
 )
-from academic_core.domain.circuits.signals.dtmf import (
+from academic_core.domain.signals.dtmf import (
     DTMF_KEYPAD,
     detect_dtmf_key,
     generate_dtmf_tone,

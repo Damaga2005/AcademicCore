@@ -18,7 +18,7 @@ from academic_core.domain.circuits.rf.networks import (
 from academic_core.domain.circuits.rf.sparams import SParameters as _CanonSParameters
 from academic_core.domain.circuits.rf.sparams import abcd_to_s as _canon_abcd_to_s
 from academic_core.domain.circuits.rf.sparams import s_to_abcd as _canon_s_to_abcd
-from academic_core.domain.circuits.signals.transmission_lines import LIGHT_SPEED, calculate_return_loss_db
+from academic_core.domain.signals.transmission_lines import LIGHT_SPEED, calculate_return_loss_db
 
 # ---------------------------------------------------------------------------
 # 3. Two-Port S-Parameters & Matrix Conversions

@@ -7,7 +7,7 @@ import random
 
 import pytest
 
-from academic_core.domain.circuits.signals.discrete_transforms import (
+from academic_core.domain.signals.discrete_transforms import (
     WAVELET_FILTERS,
     dct_ii,
     dct_ii_2d,

@@ -10,12 +10,12 @@ from academic_core.domain.circuits.circuits.touchstone import (
     escribe_touchstone,
     lee_touchstone,
 )
-from academic_core.domain.circuits.signals.s_parameters import (
+from academic_core.domain.signals.s_parameters import (
     SMatrix,
     _cx,
     _dc,
 )
-from academic_core.domain.circuits.signals.transmission_lines import (
+from academic_core.domain.signals.transmission_lines import (
     StubSolution,
     calculate_propagation_constant,
     input_impedance_line,

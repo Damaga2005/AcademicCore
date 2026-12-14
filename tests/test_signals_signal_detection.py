@@ -10,7 +10,7 @@ import math
 
 import pytest
 
-from academic_core.domain.circuits.signals.signal_detection import (
+from academic_core.domain.signals.signal_detection import (
     binary_known_signal_detector,
     binary_performance_analytic,
     binary_performance_colored,
@@ -23,7 +23,7 @@ from academic_core.domain.circuits.signals.signal_detection import (
     union_bound_error_mary,
     whiten_colored_signal,
 )
-from academic_core.domain.circuits.signals.trs_digital import q_func
+from academic_core.domain.signals.trs_digital import q_func
 
 
 def test_binary_detector_exact_on_noiseless_and_statistic():

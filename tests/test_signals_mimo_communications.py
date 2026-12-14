@@ -7,7 +7,7 @@ import random
 
 import pytest
 
-from academic_core.domain.circuits.signals.mimo_communications import (
+from academic_core.domain.signals.mimo_communications import (
     alamouti_decode,
     alamouti_decode_2x2,
     alamouti_encode,

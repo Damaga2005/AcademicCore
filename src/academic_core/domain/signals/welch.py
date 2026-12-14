@@ -14,10 +14,10 @@ import math
 from dataclasses import dataclass
 from typing import List, Optional
 
-from academic_core.domain.circuits.signals.backend import backend
-from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.circuits.signals.model import Signal
-from academic_core.domain.circuits.signals.windows import WindowKind, get_window_samples
+from academic_core.domain.signals.backend import backend
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.model import Signal
+from academic_core.domain.signals.windows import WindowKind, get_window_samples
 
 
 @dataclass(frozen=True)

@@ -17,9 +17,9 @@ import random
 from dataclasses import dataclass
 from typing import List, Sequence, Tuple
 
-from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.circuits.signals.ofdm_modulation import constellation_points
-from academic_core.domain.circuits.signals.stochastic_processes import symmetric_eigen_decomposition
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.ofdm_modulation import constellation_points
+from academic_core.domain.signals.stochastic_processes import symmetric_eigen_decomposition
 
 Matrix = List[List[complex]]
 Vector = List[complex]

@@ -7,7 +7,7 @@ import random
 
 import pytest
 
-from academic_core.domain.circuits.signals.fixed_point_dsp import (
+from academic_core.domain.signals.fixed_point_dsp import (
     FixedPointFormat,
     accumulator_format,
     estimate_dsp_cost,

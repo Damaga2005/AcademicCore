@@ -11,7 +11,7 @@ import random
 
 import pytest
 
-from academic_core.domain.circuits.signals.parameter_estimation import (
+from academic_core.domain.signals.parameter_estimation import (
     amplitude_estimation_mc,
     crlb_amplitude,
     crlb_frequency,
@@ -28,7 +28,7 @@ from academic_core.domain.circuits.signals.parameter_estimation import (
     estimate_quadrature_ls,
     levinson_durbin,
 )
-from academic_core.domain.circuits.signals.stochastic_processes import (
+from academic_core.domain.signals.stochastic_processes import (
     generate_ar1_process,
     generate_arma_process,
     theoretical_autocorrelation_ar1,

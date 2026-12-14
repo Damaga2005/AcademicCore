@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Optional
 
-from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 
 
 class FilterType(str, Enum):

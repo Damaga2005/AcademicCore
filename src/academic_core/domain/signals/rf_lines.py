@@ -8,7 +8,7 @@ de Circuits (`rf.sparams`, `rf.networks`, `circuits.touchstone`).
 
 from __future__ import annotations
 
-from academic_core.domain.circuits.signals.transmission_lines import (
+from academic_core.domain.signals.transmission_lines import (
     LIGHT_SPEED,
     calculate_wavelength,
     calculate_propagation_constant,
@@ -25,7 +25,7 @@ from academic_core.domain.circuits.signals.transmission_lines import (
     DoubleStubReport,
     solve_double_stub_matching,
 )
-from academic_core.domain.circuits.signals.s_parameters import (
+from academic_core.domain.signals.s_parameters import (
     SMatrix,
     _dc,
     _cx,
@@ -50,7 +50,7 @@ from academic_core.domain.circuits.signals.s_parameters import (
     design_pi_attenuator,
     s_matrix_stub,
 )
-from academic_core.domain.circuits.signals.touchstone_io import (
+from academic_core.domain.signals.touchstone_io import (
     SParameterSweep,
     simulate_stub_matched_network,
     parse_touchstone_s2p,

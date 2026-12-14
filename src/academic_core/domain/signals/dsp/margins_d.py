@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
-from academic_core.domain.circuits.dsp.ztrans import TransferFunctionZ
+from academic_core.domain.signals.dsp.ztrans import TransferFunctionZ
 from academic_core.domain.circuits.math import (
     DecimalComplex,
     decimal_atan2,

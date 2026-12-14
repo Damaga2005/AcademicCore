@@ -754,7 +754,7 @@ class _FFTObserver:
 
 
 def explain_fft(samples: str) -> ExecutionTrace:
-    from academic_core.domain.circuits.dsp.dft import dft, fft
+    from academic_core.domain.signals.dsp.dft import dft, fft
 
     rec = TraceRecorder(FFT)
     det._text_inputs(rec, (("samples", samples),), "Secuencia")
@@ -799,7 +799,7 @@ def explain_fft(samples: str) -> ExecutionTrace:
 
 
 def explain_sampling(signal_hz: str, rate_hz: str) -> ExecutionTrace:
-    from academic_core.domain.circuits.dsp.sampling import alias_of, nyquist_frequency, nyquist_rate, nyquist_verdict
+    from academic_core.domain.signals.dsp.sampling import alias_of, nyquist_frequency, nyquist_rate, nyquist_verdict
 
     rec = TraceRecorder(SAMPLING)
     det._text_inputs(rec, (("signal_hz", signal_hz), ("rate_hz", rate_hz)), "Muestreo")

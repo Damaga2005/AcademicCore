@@ -20,14 +20,14 @@ from PySide6.QtWidgets import (
 from academic_core.ui.theme import live as _C
 from academic_core.ui.signals_plots import _tok
 from academic_core.ui.workspace import Tabs
-from academic_core.domain.circuits.signals.trs_digital import (
+from academic_core.domain.signals.trs_digital import (
     ModulationKind,
     compute_ber,
     compute_ber_curve,
     get_constellation_ideal_points,
     shannon_spectral_efficiency,
 )
-from academic_core.domain.circuits.signals.trs_advanced import (
+from academic_core.domain.signals.trs_advanced import (
     ChannelImpairments,
     MappingScheme,
     apply_channel_impairments,

@@ -22,11 +22,11 @@ import math
 import pytest
 
 from academic_core.application.signals_service import SignalsService as Svc
-from academic_core.domain.circuits.signals.lti import verify_discrete_system_properties
-from academic_core.domain.circuits.signals.matched import auto_correlation
-from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.circuits.signals.spectrum import compute_spectrum
-from academic_core.domain.circuits.signals.transfer_function import (
+from academic_core.domain.signals.lti import verify_discrete_system_properties
+from academic_core.domain.signals.matched import auto_correlation
+from academic_core.domain.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.signals.spectrum import compute_spectrum
+from academic_core.domain.signals.transfer_function import (
     FourierSeriesAnalyzer,
     TransferFunctionS,
     TransferFunctionZ,

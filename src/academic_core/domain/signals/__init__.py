@@ -5,8 +5,8 @@ Complies with SIGNALS_LAB specification and UPC ETSETB 230913 curriculum.
 
 from __future__ import annotations
 
-from academic_core.domain.circuits.signals.backend import BackendAdapter, backend
-from academic_core.domain.circuits.signals.calculators import (
+from academic_core.domain.signals.backend import BackendAdapter, backend
+from academic_core.domain.signals.calculators import (
     DACorrectionInfo,
     DecibelReport,
     FilterTolerances,
@@ -19,7 +19,7 @@ from academic_core.domain.circuits.signals.calculators import (
     effective_impulse_duration,
     spectral_resolution_calculator,
 )
-from academic_core.domain.circuits.signals.conv import (
+from academic_core.domain.signals.conv import (
     analog_conv_bounds,
     apparent_frequency,
     db_to_mag,
@@ -34,7 +34,7 @@ from academic_core.domain.circuits.signals.conv import (
     mag_to_db,
     power_to_db,
 )
-from academic_core.domain.circuits.signals.conv_view import (
+from academic_core.domain.signals.conv_view import (
     CircularConvResult,
     ConvolutionRegime,
     DiscreteConvResult,
@@ -42,7 +42,7 @@ from academic_core.domain.circuits.signals.conv_view import (
     exponential_step_regimes,
     linear_convolve_discrete,
 )
-from academic_core.domain.circuits.signals.dtmf import (
+from academic_core.domain.signals.dtmf import (
     DTMF_HIGH_FREQS,
     DTMF_KEYPAD,
     DTMF_LOW_FREQS,
@@ -50,7 +50,7 @@ from academic_core.domain.circuits.signals.dtmf import (
     detect_dtmf_key,
     generate_dtmf_tone,
 )
-from academic_core.domain.circuits.signals.biquad_sos import (
+from academic_core.domain.signals.biquad_sos import (
     BiquadCascade,
     BiquadSection,
     CodeGenerator,
@@ -58,7 +58,7 @@ from academic_core.domain.circuits.signals.biquad_sos import (
     QuantizationReport,
     group_delay,
 )
-from academic_core.domain.circuits.signals.audio_lab import (
+from academic_core.domain.signals.audio_lab import (
     AcousticAliasingEngine,
     AliasingResult,
     AudioDitherQuantizer,
@@ -75,7 +75,7 @@ from academic_core.domain.circuits.signals.audio_lab import (
     save_wav_file,
     write_wav_bytes,
 )
-from academic_core.domain.circuits.signals.fourier_synth import (
+from academic_core.domain.signals.fourier_synth import (
     GIBBS_CONSTANT,
     GIBBS_OVERSHOOT_PERCENT,
     FourierSeriesSynthesizer,
@@ -86,8 +86,8 @@ from academic_core.domain.circuits.signals.fourier_synth import (
     SmoothingWindow,
     WaveformPreset,
 )
-from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.circuits.signals.fir_design import (
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.fir_design import (
     FIRDesignResult,
     FIRLinearPhaseReport,
     FIRLinearPhaseType,
@@ -96,7 +96,7 @@ from academic_core.domain.circuits.signals.fir_design import (
     design_fir_window,
     estimate_firpm_order,
 )
-from academic_core.domain.circuits.signals.iir_design import (
+from academic_core.domain.signals.iir_design import (
     IIRDesignResult,
     IIRFamily,
     SOSSection,
@@ -107,7 +107,7 @@ from academic_core.domain.circuits.signals.iir_design import (
     iir_filter_direct_form_ii,
     sv_iir_d2,
 )
-from academic_core.domain.circuits.signals.library import (
+from academic_core.domain.signals.library import (
     cosine_n,
     cosine_t,
     delta_n,
@@ -125,7 +125,7 @@ from academic_core.domain.circuits.signals.library import (
     unit_step_n,
     unit_step_t,
 )
-from academic_core.domain.circuits.signals.lti import (
+from academic_core.domain.signals.lti import (
     EchoFIR,
     ReverberatorIIR,
     SystemPropertiesReport,
@@ -133,7 +133,7 @@ from academic_core.domain.circuits.signals.lti import (
     analyze_system_properties_from_tf,
     verify_discrete_system_properties,
 )
-from academic_core.domain.circuits.signals.matched import (
+from academic_core.domain.signals.matched import (
     DelayEstimationResult,
     MatchedFilterDecision,
     auto_correlation,
@@ -141,8 +141,8 @@ from academic_core.domain.circuits.signals.matched import (
     estimate_channel_delay,
     matched_filter_detect,
 )
-from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.circuits.signals.modulation import (
+from academic_core.domain.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.signals.modulation import (
     FDMChannel,
     FDMReport,
     TdmReport,
@@ -152,29 +152,29 @@ from academic_core.domain.circuits.signals.modulation import (
     demodulate_am,
     modulate_am,
 )
-from academic_core.domain.circuits.signals.multirate import (
+from academic_core.domain.signals.multirate import (
     MultirateReport,
     downsample,
     resample_rational,
     upsample,
 )
-from academic_core.domain.circuits.signals.quantize import (
+from academic_core.domain.signals.quantize import (
     QuantizationResult,
     uniform_quantize,
 )
-from academic_core.domain.circuits.signals.sampling import (
+from academic_core.domain.signals.sampling import (
     ReconstructorKind,
     SamplingVerdict,
     evaluate_sampling_nyquist,
     reconstruct_continuous,
 )
-from academic_core.domain.circuits.signals.spectral_model import (
+from academic_core.domain.signals.spectral_model import (
     SinusoidComponent,
     dirichlet_kernel,
     evaluate_windowed_sinusoids_dft,
     evaluate_windowed_sinusoids_dtft,
 )
-from academic_core.domain.circuits.signals.spectral_read import (
+from academic_core.domain.signals.spectral_read import (
     InverseReadingResult,
     EchoInferenceResult,
     ToneReading,
@@ -182,14 +182,14 @@ from academic_core.domain.circuits.signals.spectral_read import (
     infer_echo_parameters,
     solve_inverse_spectrum,
 )
-from academic_core.domain.circuits.signals.spectrum import (
+from academic_core.domain.signals.spectrum import (
     SpectrumResult,
     compute_spectrum,
     dft_matrix,
     dtft_evaluate,
     sv_trf,
 )
-from academic_core.domain.circuits.signals.stft import (
+from academic_core.domain.signals.stft import (
     COLAReport,
     ISTFTResult,
     STFTReconstructionReport,
@@ -201,7 +201,7 @@ from academic_core.domain.circuits.signals.stft import (
     compute_stft,
     stft_roundtrip,
 )
-from academic_core.domain.circuits.signals.fir_parks_mcclellan import (
+from academic_core.domain.signals.fir_parks_mcclellan import (
     BandErrorReport,
     ParksMcClellanResult,
     design_fir_parks_mcclellan,
@@ -209,7 +209,7 @@ from academic_core.domain.circuits.signals.fir_parks_mcclellan import (
     find_minimal_parks_mcclellan_length,
     fir_magnitude_response,
 )
-from academic_core.domain.circuits.signals.iir_prototypes import (
+from academic_core.domain.signals.iir_prototypes import (
     AnalogPrototypeResult,
     analog_iir_prototype,
     design_iir,
@@ -220,7 +220,7 @@ from academic_core.domain.circuits.signals.iir_prototypes import (
     iir_magnitude_response,
     jacobi_sncndn,
 )
-from academic_core.domain.circuits.signals.polyphase_multirate import (
+from academic_core.domain.signals.polyphase_multirate import (
     MultirateCharacterizationReport,
     characterize_multirate,
     downsample_polyphase,
@@ -231,7 +231,7 @@ from academic_core.domain.circuits.signals.polyphase_multirate import (
     upsample_polyphase,
     upsample_polyphase_signal,
 )
-from academic_core.domain.circuits.signals.stochastic_processes import (
+from academic_core.domain.signals.stochastic_processes import (
     AutocorrelationEstimate,
     CovariancePropertiesReport,
     CrossCorrelationEstimate,
@@ -253,7 +253,7 @@ from academic_core.domain.circuits.signals.stochastic_processes import (
     theoretical_psd_ma,
     toeplitz_covariance_matrix,
 )
-from academic_core.domain.circuits.signals.signal_detection import (
+from academic_core.domain.signals.signal_detection import (
     BinaryDetectionResult,
     BinaryPerformanceReport,
     EnergyDetectorReport,
@@ -273,7 +273,7 @@ from academic_core.domain.circuits.signals.signal_detection import (
     union_bound_error_mary,
     whiten_colored_signal,
 )
-from academic_core.domain.circuits.signals.parameter_estimation import (
+from academic_core.domain.signals.parameter_estimation import (
     AmplitudeEstimate,
     ArModelEstimate,
     ChannelEstimate,
@@ -300,7 +300,7 @@ from academic_core.domain.circuits.signals.parameter_estimation import (
     matrix_inverse,
     solve_linear_system,
 )
-from academic_core.domain.circuits.signals.adaptive_filtering import (
+from academic_core.domain.signals.adaptive_filtering import (
     AdaptiveFilterResult,
     adaptive_noise_cancellation,
     adaptive_system_identification,
@@ -313,7 +313,7 @@ from academic_core.domain.circuits.signals.adaptive_filtering import (
     nlms_misadjustment,
     rls_filter,
 )
-from academic_core.domain.circuits.signals.wiener_filtering import (
+from academic_core.domain.signals.wiener_filtering import (
     WienerFilterResult,
     WienerTheoryResult,
     design_wiener_filter,
@@ -325,7 +325,7 @@ from academic_core.domain.circuits.signals.wiener_filtering import (
     wiener_noise_cancellation,
     wiener_spectral_gain,
 )
-from academic_core.domain.circuits.signals.discrete_transforms import (
+from academic_core.domain.signals.discrete_transforms import (
     KltResult,
     WAVELET_FILTERS,
     dct_ii,
@@ -339,7 +339,7 @@ from academic_core.domain.circuits.signals.discrete_transforms import (
     wavelet_dwt,
     wavelet_idwt,
 )
-from academic_core.domain.circuits.signals.media_compression import (
+from academic_core.domain.signals.media_compression import (
     AudioCompressionResult,
     ImageCompressionResult,
     JPEG_LUMINANCE_TABLE,
@@ -353,7 +353,7 @@ from academic_core.domain.circuits.signals.media_compression import (
     lpc_synthesis,
     psnr_db,
 )
-from academic_core.domain.circuits.signals.fixed_point_dsp import (
+from academic_core.domain.signals.fixed_point_dsp import (
     DspCostReport,
     FixedPointBiquadReport,
     FixedPointFirReport,
@@ -367,7 +367,7 @@ from academic_core.domain.circuits.signals.fixed_point_dsp import (
     quantization_noise_power,
     quantize_fixed_point,
 )
-from academic_core.domain.circuits.signals.channel_coding import (
+from academic_core.domain.signals.channel_coding import (
     HammingCode,
     LdpcCode,
     ViterbiResult,
@@ -389,7 +389,7 @@ from academic_core.domain.circuits.signals.channel_coding import (
     turbo_interleaver,
     viterbi_decode,
 )
-from academic_core.domain.circuits.signals.carrier_symbol_synchronization import (
+from academic_core.domain.signals.carrier_symbol_synchronization import (
     PllResult,
     estimate_cfo_kay,
     estimate_timing_offset_ml,
@@ -399,7 +399,7 @@ from academic_core.domain.circuits.signals.carrier_symbol_synchronization import
     rrc_pulse_train,
     simulate_pll,
 )
-from academic_core.domain.circuits.signals.ofdm_modulation import (
+from academic_core.domain.signals.ofdm_modulation import (
     OfdmBerResult,
     apply_cfo,
     apply_multipath_channel,
@@ -415,7 +415,7 @@ from academic_core.domain.circuits.signals.ofdm_modulation import (
     papr_db,
     simulate_ofdm_ber,
 )
-from academic_core.domain.circuits.signals.mimo_communications import (
+from academic_core.domain.signals.mimo_communications import (
     DiversityBerResult,
     alamouti_decode,
     alamouti_decode_2x2,
@@ -434,7 +434,7 @@ from academic_core.domain.circuits.signals.mimo_communications import (
     simulate_diversity_ber,
     singular_values_squared,
 )
-from academic_core.domain.circuits.signals.sensor_array_processing import (
+from academic_core.domain.signals.sensor_array_processing import (
     KalmanTrackResult,
     MvdrResult,
     apply_array_delays,
@@ -449,11 +449,11 @@ from academic_core.domain.circuits.signals.sensor_array_processing import (
     range_from_roundtrip_delay,
     steering_vector,
 )
-from academic_core.domain.circuits.signals.template import (
+from academic_core.domain.signals.template import (
     FilterTemplate,
     FilterType,
 )
-from academic_core.domain.circuits.signals.transfer_function import (
+from academic_core.domain.signals.transfer_function import (
     BodePlotData,
     FourierSeriesAnalyzer,
     fourier_coeffs_closed_form,
@@ -470,7 +470,7 @@ from academic_core.domain.circuits.signals.transfer_function import (
     find_polynomial_roots,
     residuez,
 )
-from academic_core.domain.circuits.signals.trs_advanced import (
+from academic_core.domain.signals.trs_advanced import (
     AdvancedConstellationPoint,
     ChannelImpairments,
     EVMReport,
@@ -488,7 +488,7 @@ from academic_core.domain.circuits.signals.trs_advanced import (
     simulate_monte_carlo_ber,
     wilson_score_interval,
 )
-from academic_core.domain.circuits.signals.rf_lines import (
+from academic_core.domain.signals.rf_lines import (
     DoubleStubReport,
     SMatrix,
     SParameterSweep,
@@ -523,11 +523,11 @@ from academic_core.domain.circuits.signals.rf_lines import (
     y_to_s,
     z_to_s,
 )
-from academic_core.domain.circuits.signals.welch import (
+from academic_core.domain.signals.welch import (
     WelchPSDResult,
     estimate_psd_welch,
 )
-from academic_core.domain.circuits.signals.windows import (
+from academic_core.domain.signals.windows import (
     WindowKind,
     WindowSpec,
     analyze_window,
@@ -536,7 +536,7 @@ from academic_core.domain.circuits.signals.windows import (
     make_window_signal,
 )
 
-from academic_core.domain.circuits.signals.trs_analog import (
+from academic_core.domain.signals.trs_analog import (
     AMReport,
     FMReport,
     analyze_am_modulation,
@@ -550,7 +550,7 @@ from academic_core.domain.circuits.signals.trs_analog import (
     snr_post_detection_am,
     snr_post_detection_fm,
 )
-from academic_core.domain.circuits.signals.trs_digital import (
+from academic_core.domain.signals.trs_digital import (
     ConstellationPoint,
     EyeDiagramData,
     LineCodePSDResult,
@@ -569,7 +569,7 @@ from academic_core.domain.circuits.signals.trs_digital import (
     shannon_spectral_efficiency,
     simulate_noisy_constellation,
 )
-from academic_core.domain.circuits.signals.trs_noise_link import (
+from academic_core.domain.signals.trs_noise_link import (
     BOLTZMANN_K,
     FriisCascadeReport,
     LinkBudgetParameters,
@@ -580,11 +580,11 @@ from academic_core.domain.circuits.signals.trs_noise_link import (
     compute_link_budget,
 )
 
-from academic_core.domain.circuits.signals.conv_view import (
+from academic_core.domain.signals.conv_view import (
     continuous_convolution_rect_pulses,
     periodic_rect_autocorrelation,
 )
-from academic_core.domain.circuits.signals.signal_expressions import (
+from academic_core.domain.signals.signal_expressions import (
     SignalExpressionResult,
     compile_signal_expression,
     evaluate_continuous_expression,

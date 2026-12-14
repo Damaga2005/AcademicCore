@@ -16,13 +16,13 @@ from PySide6.QtWidgets import (
 )
 from academic_core.ui.theme import live as _C
 from academic_core.ui.workspace import Tabs
-from academic_core.domain.circuits.signals.trs_noise_link import (
+from academic_core.domain.signals.trs_noise_link import (
     LinkBudgetParameters,
     StageNoise,
     compute_friis_cascade,
     compute_link_budget,
 )
-from academic_core.domain.circuits.signals.rf_lines import (
+from academic_core.domain.signals.rf_lines import (
     SParameterSweep,
     SingleStubReport,
     StubSolution,

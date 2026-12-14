@@ -103,7 +103,7 @@ def check_service_and_exports() -> list:
     sys.path.insert(0, str(ROOT / "src"))
     try:
         from academic_core.application.signals_service import SignalsService
-        import academic_core.domain.circuits.signals as dom
+        import academic_core.domain.signals as dom
     except Exception as exc:  # pragma: no cover - entorno sin paquete instalado
         return [f"import de la fachada fallo: {exc}"]
     for name in SERVICE_METHODS:
@@ -126,8 +126,8 @@ def check_delegation() -> list:
         from decimal import Decimal
 
         from academic_core.domain.circuits.comms.metrics import q_function as canon_q
-        from academic_core.domain.circuits.signals.rf_lines import SMatrix, s_to_abcd
-        from academic_core.domain.circuits.signals.trs_digital import q_func
+        from academic_core.domain.signals.rf_lines import SMatrix, s_to_abcd
+        from academic_core.domain.signals.trs_digital import q_func
     except Exception as exc:
         return [f"import para chequeo de delegacion fallo: {exc}"]
     if abs(q_func(1.0) - float(canon_q(Decimal(1)))) > 1e-12:

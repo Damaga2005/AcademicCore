@@ -6,7 +6,7 @@ import random
 
 import pytest
 
-from academic_core.domain.circuits.signals.adaptive_filtering import (
+from academic_core.domain.signals.adaptive_filtering import (
     adaptive_noise_cancellation,
     adaptive_system_identification,
     coefficient_misalignment,
@@ -18,11 +18,11 @@ from academic_core.domain.circuits.signals.adaptive_filtering import (
     nlms_misadjustment,
     rls_filter,
 )
-from academic_core.domain.circuits.signals.stochastic_processes import (
+from academic_core.domain.signals.stochastic_processes import (
     generate_ar1_process,
     symmetric_eigen_decomposition,
 )
-from academic_core.domain.circuits.signals.wiener_filtering import design_wiener_filter
+from academic_core.domain.signals.wiener_filtering import design_wiener_filter
 
 
 def _identification_setup():

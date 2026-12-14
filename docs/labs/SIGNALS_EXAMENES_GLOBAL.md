@@ -321,3 +321,13 @@ Notas:
   no solo por shell.
 - **UIUC directo**: la pestaña del navegador quedó en «401 - Unauthorized»
   sobre `ECE210_FA24_EXAM1_sol.pdf` (sign-in HTTP real de Illinois).
+
+## Cierre de SS-17 (2026-12-14)
+
+Por decisión del usuario, SS-17 se cierra con el corpus certificado hasta
+ES-171 (520 tests de señales en verde, gate exit 0 en el momento del cierre).
+Las fuentes inaccesibles (UIUC ECE210 HTTP 401 sin cuenta del usuario,
+Imperial intranet inalcanzable, Stanford EE102A tras SUNet SSO, China sin
+examen+solución en dominio oficial) quedan inventariadas como **fuera del
+alcance certificado**, no como resueltas. Reapertura solo con nuevas fuentes
+oficiales aportadas (p. ej. ficheros UIUC descargados por el usuario).

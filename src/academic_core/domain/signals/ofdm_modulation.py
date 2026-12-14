@@ -17,8 +17,8 @@ import random
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
-from academic_core.domain.circuits.signals.backend import backend
-from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.backend import backend
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 
 
 def _ifft_ortho(x: Sequence[complex]) -> List[complex]:

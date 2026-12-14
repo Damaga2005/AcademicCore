@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 )
 from academic_core.ui.theme import live as _C
 from academic_core.ui.workspace import button_icon
-from academic_core.domain.circuits.signals.audio_lab import (
+from academic_core.domain.signals.audio_lab import (
     AudioDitherQuantizer,
     AudioPlaybackService,
     AudioSynthesizer,

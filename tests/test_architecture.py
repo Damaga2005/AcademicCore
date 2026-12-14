@@ -143,7 +143,8 @@ def test_dsp_layer_direction():
     imports count."""
     import ast as _ast
     eng = pathlib.Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "circuits"
-    dsp_files = list((eng / "dsp").glob("*.py")) if (eng / "dsp").exists() else []
+    sig = pathlib.Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "signals"
+    dsp_files = list((sig / "dsp").glob("*.py")) if (sig / "dsp").exists() else []
     assert dsp_files, "dsp package missing"
     violations = []
     for f in dsp_files:
@@ -169,7 +170,8 @@ def test_dsp_layer_direction():
                 mods = ([a.name for a in node.names] if isinstance(node, _ast.Import)
                         else [node.module or ""])
                 for mod in mods:
-                    if "circuits.dsp" in mod.split(".") or mod == "dsp":
+                    segs_c = mod.split(".")
+                    if ("signals" in segs_c and "dsp" in segs_c) or mod == "dsp":
                         violations.append(f"control/{f.name}: control -> dsp")
     for sub in ("mna", "ac", "lab"):
         for f in (eng / sub).glob("*.py"):
@@ -286,8 +288,9 @@ def test_comms_layer_direction():
                         violations.append(f"{f.name}: comms -> rf")
                     if tail[:1] == ["ac"]:
                         violations.append(f"{f.name}: comms -> ac")
-    for sub in ("control", "math", "dsp"):
-        for f in (eng / sub).glob("*.py"):
+    sig = pathlib.Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "signals"
+    for sub, subdir in (("control", eng / "control"), ("math", eng / "math"), ("dsp", sig / "dsp")):
+        for f in subdir.glob("*.py"):
             tree = _ast.parse(f.read_text(encoding="utf-8"))
             for node in _ast.walk(tree):
                 if isinstance(node, (_ast.Import, _ast.ImportFrom)):
@@ -350,7 +353,7 @@ def test_satcom_layer_direction():
                     violations.append(f"{f.name}: satcom -> app")
                 if "mna" in segs:
                     violations.append(f"{f.name}: satcom -> mna")
-                if "dsp" in segs and "circuits" in segs:
+                if "dsp" in segs and "signals" in segs:
                     violations.append(f"{f.name}: satcom -> dsp")
                 if "circuits" in segs:
                     tail = segs[segs.index("circuits") + 1:]
@@ -360,8 +363,10 @@ def test_satcom_layer_direction():
                         violations.append(f"{f.name}: satcom -> ac")
                     if tail[:1] == ["comms"] and len(tail) > 1 and tail[1] not in ("metrics", "bits"):
                         violations.append(f"{f.name}: satcom -> comms beyond metrics/bits")
-    for sub in ("control", "math", "dsp", "rf", "comms"):
-        for f in (eng / sub).glob("*.py"):
+    sig = pathlib.Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "signals"
+    for sub, subdir in (("control", eng / "control"), ("math", eng / "math"), ("dsp", sig / "dsp"),
+                        ("rf", eng / "rf"), ("comms", eng / "comms")):
+        for f in subdir.glob("*.py"):
             tree = _ast.parse(f.read_text(encoding="utf-8"))
             for node in _ast.walk(tree):
                 if isinstance(node, (_ast.Import, _ast.ImportFrom)):

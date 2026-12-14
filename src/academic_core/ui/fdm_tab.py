@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from academic_core.ui.theme import live as _C
-from academic_core.domain.circuits.signals.modulation import FDMChannel, check_fdm_spectral_overlap
+from academic_core.domain.signals.modulation import FDMChannel, check_fdm_spectral_overlap
 from academic_core.ui.signals_plots import (
     FDMSpectrumPlotWidget,
 )

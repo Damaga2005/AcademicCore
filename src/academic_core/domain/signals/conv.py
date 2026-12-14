@@ -14,7 +14,7 @@ import math
 from typing import Tuple
 
 from academic_core.domain.circuits.mathlab.senales import sinc
-from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 
 
 __all__ = [

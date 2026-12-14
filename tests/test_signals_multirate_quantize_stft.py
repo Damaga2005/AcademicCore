@@ -5,21 +5,21 @@ import math
 import pytest
 
 from academic_core.application.signals_service import SignalsService
-from academic_core.domain.circuits.signals.fir_design import (
+from academic_core.domain.signals.fir_design import (
     FIRLinearPhaseType,
     classify_fir_linear_phase,
 )
-from academic_core.domain.circuits.signals.library import cosine_n, sine_t
-from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.circuits.signals.multirate import (
+from academic_core.domain.signals.library import cosine_n, sine_t
+from academic_core.domain.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.signals.multirate import (
     downsample,
     resample_rational,
     upsample,
 )
-from academic_core.domain.circuits.signals.quantize import uniform_quantize
-from academic_core.domain.circuits.signals.stft import compute_spectrogram, compute_stft
-from academic_core.domain.circuits.signals.transfer_function import residuez
-from academic_core.domain.circuits.signals.windows import WindowKind
+from academic_core.domain.signals.quantize import uniform_quantize
+from academic_core.domain.signals.stft import compute_spectrogram, compute_stft
+from academic_core.domain.signals.transfer_function import residuez
+from academic_core.domain.signals.windows import WindowKind
 from academic_core.ui import routes
 from academic_core.ui.modules import module_index
 

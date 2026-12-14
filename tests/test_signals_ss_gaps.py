@@ -10,13 +10,13 @@ import math
 import pytest
 
 from academic_core.application.signals_service import SignalsService
-from academic_core.domain.circuits.signals.lti import (
+from academic_core.domain.signals.lti import (
     ReverberatorIIR,
     analyze_system_properties_from_tf,
 )
-from academic_core.domain.circuits.signals.spectral_read import solve_inverse_spectrum
-from academic_core.domain.circuits.signals.transfer_function import TransferFunctionZ
-from academic_core.domain.circuits.signals.windows import WindowKind
+from academic_core.domain.signals.spectral_read import solve_inverse_spectrum
+from academic_core.domain.signals.transfer_function import TransferFunctionZ
+from academic_core.domain.signals.windows import WindowKind
 
 
 def test_ss2_difference_equation_parser():

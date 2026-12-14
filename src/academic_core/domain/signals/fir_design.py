@@ -15,11 +15,11 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import List, Optional, Sequence, Tuple
 
-from academic_core.domain.circuits.signals.backend import backend
-from academic_core.domain.circuits.signals.conv import sinc
-from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.circuits.signals.template import FilterTemplate, FilterType
-from academic_core.domain.circuits.signals.windows import WindowKind, get_window_samples
+from academic_core.domain.signals.backend import backend
+from academic_core.domain.signals.conv import sinc
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.template import FilterTemplate, FilterType
+from academic_core.domain.signals.windows import WindowKind, get_window_samples
 
 
 class FIRLinearPhaseType(str, Enum):

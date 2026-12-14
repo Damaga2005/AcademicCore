@@ -1,8 +1,8 @@
 from __future__ import annotations
 import math
 from typing import List, Sequence, Tuple
-from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.circuits.signals.convolutional_codes import _check_bits
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.convolutional_codes import _check_bits
 
 # ---------------------------------------------------------------------------
 # Codigo polar + decodificacion SC

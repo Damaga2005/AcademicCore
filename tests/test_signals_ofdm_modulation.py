@@ -7,7 +7,7 @@ import random
 
 import pytest
 
-from academic_core.domain.circuits.signals.ofdm_modulation import (
+from academic_core.domain.signals.ofdm_modulation import (
     apply_cfo,
     apply_multipath_channel,
     channel_frequency_response,

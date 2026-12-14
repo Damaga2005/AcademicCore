@@ -2,18 +2,18 @@
 
 from __future__ import annotations
 from academic_core.ui.theme import live as _C
-from academic_core.domain.circuits.signals.audio_lab import (
+from academic_core.domain.signals.audio_lab import (
     AcousticAliasingEngine,
     AudioPlaybackService,
     DTMFSequenceDialer,
     DTMFStreamDecoder,
 )
-from academic_core.domain.circuits.signals.dtmf import (
+from academic_core.domain.signals.dtmf import (
     DTMF_KEYPAD,
     detect_dtmf_key,
     generate_dtmf_tone,
 )
-from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.signals.model import Axis, Signal, SignalKind
 
 
 class DtmfSequenceTabMixin:

@@ -18,12 +18,12 @@ from PySide6.QtWidgets import (
 from academic_core.ui.theme import live as _C
 from academic_core.ui.signals_plots import _tok
 from academic_core.ui.workspace import Tabs
-from academic_core.domain.circuits.signals.trs_digital import (
+from academic_core.domain.signals.trs_digital import (
     LineCodeType,
     generate_eye_diagram_traces,
     generate_line_code_waveform,
 )
-from academic_core.domain.circuits.signals.trs_advanced import (
+from academic_core.domain.signals.trs_advanced import (
     generate_eye_persistence,
     get_standard_eye_mask,
 )

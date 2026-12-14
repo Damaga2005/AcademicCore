@@ -5,14 +5,14 @@ from statistics import NormalDist
 import random
 from dataclasses import dataclass
 from typing import Optional, Tuple
-from academic_core.domain.circuits.signals.advanced_constellations import (
+from academic_core.domain.signals.advanced_constellations import (
     AdvancedConstellationPoint,
     MappingScheme,
     generate_apsk16_points,
     generate_qam256_points,
     get_gray_code_table,
 )
-from academic_core.domain.circuits.signals.channel_impairments import ChannelImpairments, apply_channel_impairments
+from academic_core.domain.signals.channel_impairments import ChannelImpairments, apply_channel_impairments
 
 # ---------------------------------------------------------------------------
 # 5. Simulación de Monte Carlo de BER e Intervalo de Confianza de Wilson

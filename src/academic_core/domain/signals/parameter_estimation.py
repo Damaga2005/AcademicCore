@@ -15,8 +15,8 @@ import random
 from dataclasses import dataclass
 from typing import Callable, List, Optional, Sequence, Tuple
 
-from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.circuits.signals.stochastic_processes import estimate_autocorrelation
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.stochastic_processes import estimate_autocorrelation
 
 
 # ---------------------------------------------------------------------------
