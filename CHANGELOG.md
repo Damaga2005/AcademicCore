@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: B&B exacto hasta 1080 tareas (240ª capa)
+
+- El óptimo exacto con deadlines sube de 1060 a 1080 tareas con el presupuesto de 600000 nodos vigente (estructurado de 1080 en 583741 nodos). Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-12 — AerospaceLab: velocidad kepleriana por vis-viva (239ª capa)
 
 - Nuevo `_speed_km_s_kepler` en el módulo por tema de órbita y línea «Velocidad Kepler» en el widget (helper puro verificado sobre cerrados exactos, identidad √(vr²+vt²)=v y concordancia ISS con vis-viva por track <0,1 %). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
