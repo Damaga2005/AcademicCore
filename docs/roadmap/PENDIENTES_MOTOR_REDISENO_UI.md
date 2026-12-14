@@ -281,7 +281,7 @@ Pantallas del rediseño:
 | SS-14 | Fallo del motor | L de la DFT sin margen de error | hecho: InverseReadingResult con L_interval y delta_k |
 | SS-15 | Existe · falta conectarlo | Audio en vivo | hecho: audio en vivo conectado (pestaña 11: síntesis, filtros, DTMF, reproducción) |
 | SS-16 | Existe · falta conectarlo | Pantallas para el resto del motor | hecho: pantallas para todo el motor (17 pestañas, 13–17 nuevas) |
-| SS-17 | Validar | Validar con los 13 exámenes restantes | pendiente: validación con exámenes no presentes en el repo (material local del usuario); ES-01..ES-40 sí validados |
+| SS-17 | Validar | Validar con los 13 exámenes restantes | primera tanda procesada (12 PDF, 11 unicos): ES-41..ES-62 en verde con 4 erratas oficiales documentadas; catalogo en docs/labs/SIGNALS_EXAMENES_TANDA1.md; quedan siguientes tandas y parciales por figura/manuscrito |
 | SS-18 | Validar | Catálogo ES de los tests | hecho: catálogo ES en tests (ES-01..ES-40) y §22 de SIGNALS_LAB.md |
 
 #### SS-1 · Expresiones de señal
@@ -398,7 +398,7 @@ Pantallas del rediseño:
 
 - **Tipo:** Validar
 - **Qué hay que hacer:** Validados 2 de 16 PDF (uno de los 16 es copia del final 2025; quedan 13). 30 apartados: 16 cuadran, 2 no, 5 parciales, 7 no soportados). Repetir tras cada ampliación.
-- **Estado:** pendiente: validación con exámenes no presentes en el repo (material local del usuario); ES-01..ES-40 sí validados
+- **Estado:** en curso: primera tanda procesada (2026-12-14) — ES-41..ES-62 (22 tests) en `tests/test_signals_exam_tanda1.py`, 411 tests de señales en verde, gate en verde; catálogo y parciales en `docs/labs/SIGNALS_EXAMENES_TANDA1.md`. Quedan: siguientes tandas del usuario y los parciales inventariados (figuras/manuscritos no legibles en capa de texto). No cerrar SS-17 hasta completar el corpus.
 
 #### SS-18 · Catálogo ES de los tests
 
