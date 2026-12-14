@@ -70,5 +70,5 @@ No se renumera ES-01..ES-86. Los PDF no se commitean; el repo guarda transcripci
 - Ambigüedades registradas sin forzar: Ej2.6 de 2024 (dos variantes en la solución).
 - Parciales/no asertados: dibujos H(f)/formas de onda, TF en deltas de DTMF,
   intervalo B_h de QT-2025 Ej2.7, código MATLAB de 2014 Ej10, α simbólico de 2022.
-- SS-17 sigue **en curso**: pendiente lo que aporten siguientes tandas y los
+- SS-17 seguía **en curso** en esa fecha (cerrado el 2026-12-14 por decisión del usuario; ver nota de cierre en `SIGNALS_EXAMENES_GLOBAL.md`): pendiente lo que aporten siguientes tandas y los
   parciales inventariados en los catálogos de las tres tandas.

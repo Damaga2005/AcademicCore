@@ -3,7 +3,7 @@
 > Ver matriz de cobertura: [`SIGNALS_COVERAGE_MATRIX.md`](SIGNALS_COVERAGE_MATRIX.md).
 > **Estado**: núcleo SST y bloque TRS 230918 implementados y verificados en la rama `signals/lab-complete` (matriz trazable en `SIGNALS_COVERAGE_MATRIX.md`, gate global en CI).
 > **Rama oficial**: `main` (el desarrollo histórico ocurrió en `claude/signals-lab`; `docs/testing/CI.md` fija `main` como única línea canónica).  
-> **Suite de pruebas**: 373 pruebas (`tests/test_signals*.py` + `test_circuits_trs2*`) en verde en la ejecución de cierre de la rama (0 fallos, 2 skipped); las cifras 186 (2026-10-23) y 127 (2026-10-16) citadas más abajo son snapshots históricos fechados.
+> **Suite de pruebas**: 520 pruebas (`tests/test_signals*.py` + `test_circuits_trs2*`) en verde en la última ejecución completa de la rama (0 fallos, 2 skipped; cifra exacta y comando en `SIGNALS_COVERAGE_MATRIX.md`); las cifras 186 (2026-10-23) y 127 (2026-10-16) citadas más abajo son snapshots históricos fechados.
 > **Referencia académica**: Asignaturas *Senyals i Sistemes* (230913), *Tractament del Senyal* (230918), Grado en Ingeniería Electrónica / Telecomunicaciones, Universitat Politècnica de Catalunya (UPC - ETSETB / EEBE).  
 > **Especificación maestra**: [`docs/labs/SIGNALS_LAB.md`](SIGNALS_LAB.md) (Decisiones D1 a D24 aprobadas).
 > **Auditoría técnica completa**: [`docs/labs/SIGNALS_LAB_AUDIT_2026-12-11.md`](SIGNALS_LAB_AUDIT_2026-12-11.md).

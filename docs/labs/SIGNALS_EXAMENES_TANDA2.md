@@ -81,5 +81,5 @@ Fecha de proceso: 2026-12-14. Fuente: 11 PDF de controles/parciales aportados po
 - Parciales/no soportados: Ej1a-c de 2019 (sin enunciado), X(f) en deltas de
   2018 Ej2a/b y 2021-12-21 Ej1.3, recuperaciones FDM cualitativas (2024 Ej1.7,
   2025 Ej1.7 en parte), símbolos α/td (2022 Ej2.3-6), Sp(f)/rx(f) dibujados.
-- SS-17 sigue **en curso**: pendiente lo que aporten siguientes tandas y los
+- SS-17 seguía **en curso** en esa fecha (cerrado el 2026-12-14 por decisión del usuario; ver nota de cierre en `SIGNALS_EXAMENES_GLOBAL.md`): pendiente lo que aporten siguientes tandas y los
   parciales anteriores de la primera tanda.

@@ -1,6 +1,6 @@
 # Laboratorio de Señales y Sistemas — Especificación de diseño
 
-Estado: **nucleo SST y bloque TRS 230918 implementados y verificados en la rama signals/lab-complete** (matriz trazable en `SIGNALS_COVERAGE_MATRIX.md`: modulo -> servicio -> UI -> tests -> oraculo). La suite de señales se ejecuto en verde sobre esta rama (cifra exacta en la matriz); los casos oficiales ES-01..ES-40 (examenes UPC) siguen siendo la validacion de regla 11 del nucleo SST. Esto no es una certificacion universal: cada familia declara su evidencia concreta y sus limites en la matriz.
+Estado: **nucleo SST y bloque TRS 230918 implementados y verificados en la rama signals/lab-complete** (matriz trazable en `SIGNALS_COVERAGE_MATRIX.md`: modulo -> servicio -> UI -> tests -> oraculo). La suite de señales se ejecuto en verde sobre esta rama (cifra exacta en la matriz); la validacion de regla 11 cubre ES-01..ES-171 (UPC + corpus global, catalogos `SIGNALS_EXAMENES_TANDA{1,2,3}.md` y `SIGNALS_EXAMENES_GLOBAL.md`; SS-17 cerrado el 2026-12-14 con ese alcance). El paquete vive en `domain/signals/` desde S-3 (2026-12-14, ver `docs/gates/GATE-SEPARACION-S3.md`). Esto no es una certificacion universal: cada familia declara su evidencia concreta y sus limites en la matriz.
 
 **Informe de auditoría complementario (2026-12-11):** [`SIGNALS_LAB_AUDIT_2026-12-11.md`](SIGNALS_LAB_AUDIT_2026-12-11.md), con hallazgos estáticos de código, fachada, UI, cobertura y continuidad UPC. No constituye certificación ni sustituye la validación ejecutable.
 Ámbito: todo lo de señales que **no** es matemática pura de señales: lectura de espectros (también en sentido inverso), ventanas y resolución, muestreo y reconstrucción, modulación, sistemas LTI visualizados en tiempo y frecuencia, diseño y análisis de filtros FIR e IIR, filtro adaptado, análisis espectral, STFT, multirate, generador de señales, calculadoras, ejercicios y simulaciones software P0 a P11 de Señales y Sistemas (sin exigir prácticas físicas), visores de Tratamiento de la Señal, ejercicios de examen reales como casos de prueba.
@@ -230,7 +230,7 @@ Respeta la arquitectura del proyecto (dominio puro → aplicación → UI; sin Q
 Leyenda: [NUEVO] = módulo planificado; aún no existe en el repositorio.
 
 ```
-domain/signals/               NUEVO (al lado de dsp/, no lo sustituye)
+domain/signals/               paquete del laboratorio (S-3 hecho 2026-12-14; dsp/ dentro como subpaquete)
   model.py          Signal, Axis, Window, Spectrum, FilterSpec, FilterDesign, Figure
   conv.py           convenciones (f/F/k, dB declarado, ventanas simétricas o periódicas)
   backend.py        adaptador numérico: NumPy opcional o Python puro (D2, §24.3)
@@ -2411,7 +2411,7 @@ No se debe trasladar estos contenidos a las escenas de procesos, detección, est
 - Hay tres rutas de Friis/ruido y presupuesto de enlace: signals/trs_noise_link.py, circuits/rf_sistemas.py y motores satcom de Aerospace. El pendiente AE-12 de PENDIENTES_MOTOR_REDISENO_UI.md ya reconoce la duplicidad. Debe elegirse contrato canónico y contrastar resultados.
 - signals/rf_lines.py implementa un subconjunto RF y Touchstone v1.1 de dos puertos, mientras Circuits dispone de RF, S-parámetros, n-puertos y Touchstone v1/v2 más amplios. Signals debe delegar.
 - domain/circuits/comms/ y signals/trs_digital.py se solapan en modulación, detección, canal y BER. Deben converger en un motor único.
-- La separación de paquetes de domain/signals hacia un dominio independiente sigue pendiente en el plan de migración S-3; no realizarla sin resolver dependencias y compatibilidad.
+- La separación de paquetes a `domain/signals/` (con `dsp/` dentro) se ejecutó el 2026-12-14 como S-3 (opción A de D-S3 aceptada explícitamente; ciclo de paquete Signals↔Circuitos.control/dsp.fft documentado en `docs/gates/GATE-SEPARACION-S3.md`).
 
 ## 39. Auditoría de UI y visualización
 

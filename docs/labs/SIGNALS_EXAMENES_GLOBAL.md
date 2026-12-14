@@ -63,7 +63,7 @@ Tests nuevos: `tests/test_signals_exam_global.py` (casos **ES-110..ES-136**, 27 
   (ROC bilaterales), Q5/Q7 (figuras/bilineal gráfico), GATE Q22/Q36 (fuera del núcleo
   S&S o de comunicaciones), Berkeley/UIUC/Imperial/GeorgiaTech/KTH (ver arriba).
 - Esto NO certifica «todas las universidades»: certifica los ejercicios nombrados
-  contra su respuesta oficial. SS-17 sigue **en curso**.
+  contra su respuesta oficial. SS-17 seguía **en curso** en esa pasada (cerrado el 2026-12-14; ver «Cierre de SS-17» al final).
 
 
 ## Segunda pasada (2026-12-14): Berkeley, UT Austin, Tsinghua
