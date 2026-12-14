@@ -440,3 +440,38 @@ def test_es161_kit_ws1920_a2_g2_polos_ceros():
     zeros = sorted(z.real for z in tf.zeros())
     expz = sorted([(-4.5 + math.sqrt(36.25)) / 8.0, (-4.5 - math.sqrt(36.25)) / 8.0])
     assert zeros == pytest.approx(expz, abs=1e-9)
+
+
+# --------------------------------------------------------------- TU Ilmenau (OCR)
+
+def test_es162_ilmenau_a4_potencias_parseval():
+    """TU Ilmenau "Signale und Systeme" Uebungsaufgaben (Prof. Kress 2008,
+    PDF oficial tu-ilmenau.de; enunciados mecanografiados, soluciones
+    manuscritas escaneadas con OCR parcial): Aufgabe 4: C(0)=2V,
+    C(+-1)=2V, C(+-2)=1V, f0=10MHz. Seguro oficial: mittlere Leistung
+    P=|C0|^2+2|C1|^2+2|C2|^2=14 (OCR legible: raiz(14)=3.74V RMS);
+    Gleichleistung |C0|^2=4; Wechselleistung=10; Spitzenleistung (max u)^2=64
+    con u(t)=2+4cos(2pi f0 t)+2cos(4pi f0 t) (max 8V en t=0).
+    Clase: enunciado oficial Ilmenau + oraculo Parseval (ver catalogo).
+    """
+    dt = 0.001
+    vals = [2.0 + 4.0 * math.cos(2.0 * math.pi * i * dt) + 2.0 * math.cos(4.0 * math.pi * i * dt)
+            for i in range(50000)]
+    s = _sig(vals, step=dt, kind=SignalKind.ANALOG_MODEL)
+    assert s.average_power == pytest.approx(14.0, abs=1e-6)
+    assert s.mean() == pytest.approx(2.0, abs=1e-6)
+    assert s.rms() == pytest.approx(math.sqrt(14.0), abs=1e-6)
+    assert max(vals) ** 2 == pytest.approx(64.0)
+
+
+def test_es163_ilmenau_a6_periodicidad_gcd():
+    """TU Ilmenau Aufgabe 6 (misma hoja oficial): signal con lineas espectrales
+    solo en +-4 kHz y +-2.5 kHz. Seguro oficial: periodica con f0=gcd=500 Hz,
+    T=2 ms (las lineas son multiplos 8 y 5 de 500 Hz, coprimos). Verificacion
+    muestreada escalada (dt=1/80 del periodo fundamental): periodo 80 muestras
+    si, 40 y 16 no.
+    """
+    seq = [math.cos(2.0 * math.pi * 8 * n / 80.0) + math.cos(2.0 * math.pi * 5 * n / 80.0) for n in range(400)]
+    assert all(abs(seq[n + 80] - seq[n]) < 1e-9 for n in range(240))
+    assert not all(abs(seq[n + 40] - seq[n]) < 1e-9 for n in range(240))
+    assert not all(abs(seq[n + 16] - seq[n]) < 1e-9 for n in range(240))

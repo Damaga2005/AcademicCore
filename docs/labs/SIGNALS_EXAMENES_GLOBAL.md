@@ -224,3 +224,18 @@ se mantiene en 510):
 - **ZJU (China)**: en `ic.zju.edu.cn` hay un .doc oficial descargado (35 KB,
   OLE) sin relación de examen verificable; el resto son avisos de ISEE.
   Sin examen+solución en dominio oficial localizado.
+
+
+## Octava pasada (2026-12-14): TU Ilmenau, NTU Taiwán, Keio
+
+| Fuente | Examen | Clase | Cobertura |
+|---|---|---|---|
+| TU Ilmenau (DE, tu-ilmenau.de oficial) | Übungsaufgaben «Signale und Systeme» (Prof. Kreß, 2008) + Lösungen manuscritas escaneadas (OCR) | Enunciado oficial + oráculo independiente (Parseval/gcd); solución manuscrita OCR parcial | ES-162 (A4: C(0)=2,C(±1)=2,C(±2)=1 → P=14, DC=4, RMS=√14 legible en OCR), ES-163 (A6: líneas 4 kHz/2,5 kHz → f0=gcd=500 Hz) |
+| NTU Taiwán (exam.lib.ntu.edu.tw, biblioteca oficial) | Examen de ingreso de posgrado 104 (2015) 通信原理 (Principios de Comunicaciones), escaneado | OCR parcial: el P5 (H(s) de dos polos) tiene signos ambiguos en OCR → sin tests | — |
+| Keio (JP), Nagoya (JP) | Slides de curso (Takamichi lab, github.io) / lectures Mizutani | Negativo: ejercicios tras K-LMS / sin materiales enlazados | — |
+| Stanford EE102A (EE. UU.) | Página oficial de soluciones | Negativo en esta pasada: HTTP 403 vía shell (sin reintento por fetch del runtime aún) | — |
+
+Nota: los valores de Ilmenau (P=14, √14≈3,74 V, pico 64) son forzados por
+las definiciones (Parseval) a partir de los coeficientes del enunciado; la
+solución manuscrita oficial es coherente con ellos donde el OCR alcanza a
+leerla (p. ej. «√14=3,74V»).
