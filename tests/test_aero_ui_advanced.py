@@ -3453,6 +3453,48 @@ def test_globe_altitud_kepleriana(panel):
 
     assert shim_fn is _altitude_from_eccentric_km
 
+def test_globe_momento_angular_kepleriano(panel):
+    import math
+
+    from academic_core.ui.aero_orbit_geometry import (
+        _altitude_extremes,
+        _angular_momentum_kepler_km2s,
+        _eccentric_anomaly_deg,
+        _radius_from_eccentric_km,
+        _transverse_velocity_km_s_kepler,
+    )
+
+    radii = [6778000.0] * 8
+    h_circ = math.sqrt(398600.4418 * 6778.0)
+    assert _angular_momentum_kepler_km2s(
+        0.0, radii) == pytest.approx(h_circ, rel=1e-12)
+    assert _angular_momentum_kepler_km2s(
+        0.2, radii) == pytest.approx(h_circ * math.sqrt(0.96), rel=1e-12)
+    for e_deg in (30.0, 200.0, 320.0):
+        vt = _transverse_velocity_km_s_kepler(e_deg, 0.2, radii)
+        r_km = _radius_from_eccentric_km(e_deg, 0.2, radii)
+        assert vt * r_km == pytest.approx(
+            _angular_momentum_kepler_km2s(0.2, radii), rel=1e-12)
+    assert _angular_momentum_kepler_km2s(1.0, radii) is None
+    assert _angular_momentum_kepler_km2s(-0.1, radii) is None
+    assert _angular_momentum_kepler_km2s(None, radii) is None
+    assert _angular_momentum_kepler_km2s(0.2, None) is None
+    assert _angular_momentum_kepler_km2s(0.2, radii, 0.0) is None
+    from academic_core.ui.aero_globe_widget import _GlobeWidget
+
+    w = _GlobeWidget()
+    e_anom = _eccentric_anomaly_deg(w.track_points, w._track_radii)
+    e_h = _altitude_extremes(w._track_radii)[2]
+    h_k = _angular_momentum_kepler_km2s(e_h, w._track_radii)
+    vt_w = _transverse_velocity_km_s_kepler(e_anom, e_h, w._track_radii)
+    r_w = _radius_from_eccentric_km(e_anom, e_h, w._track_radii)
+    assert h_k == pytest.approx(vt_w * r_w, rel=1e-12)
+    from academic_core.ui.aero_advanced import (
+        _angular_momentum_kepler_km2s as shim_fn,
+    )
+
+    assert shim_fn is _angular_momentum_kepler_km2s
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

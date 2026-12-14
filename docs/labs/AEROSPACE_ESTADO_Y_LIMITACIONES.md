@@ -438,6 +438,10 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 249 (2026-12-12): Oleada 0/Workbench — momento angular kepleriano (AE-UI-001)
+
+- Helper puro nuevo `_angular_momentum_kepler_km2s` (n·a²·√(1−e²) en km²/s, constante sin E; None sin n/a o con e fuera de [0,1)) en `aero_orbit_geometry` (módulo por tema); el widget muestra «h Kepler» junto a Vr/Vt/V/γ/Radio/Alt. Kepler (solo con e≥0,01) y el *shim* lo re-exporta con identidad verificada por test. Oráculos verificados: circular → √(μ·a)=51978,01260648968 km²/s exacto, e=0,2 → ×√0,96 exacto, identidad h=v_t·r exacta a 0,0 frente a las capas 238/243 en sintéticos e ISS, None en inválidos (la h de cuerda ISS difiere ~2 %: otra cantidad, no comparable). AE-UI-001 sigue PARCIAL: texturas/3D completo no. Puertas sin cambios: NO CERTIFICADO (14 + 51).
+
 ### Ampliación 248 (2026-12-12): Oleada 3 — B&B exacto hasta 1160 tareas (AE-GND-001)
 
 - El límite de tareas del óptimo exacto con deadlines sube de 1140 a 1160 conservando el presupuesto por defecto de 700000 nodos y las cotas/memoización vigentes (guarda fail-closed). Oráculo verificado: instancia estructurada de 1160 tareas (BIG+S1+S2+1157 rellenos imposibles) resuelta en 673381 nodos con el óptimo conocido (S1=10, S2=20, 20 bits); las aleatorias duras siguen UNSUPPORTED por presupuesto. AE-GND-001 sigue IMPLEMENTADO (básico). Puertas sin cambios: NO CERTIFICADO (14 + 51).
