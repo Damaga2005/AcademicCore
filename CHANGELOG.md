@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: B&B exacto hasta 1100 tareas (242ª capa)
+
+- El óptimo exacto con deadlines sube de 1080 a 1100 tareas y el presupuesto por defecto a 650000 nodos (estructurado de 1100 en 605551 nodos; con 600000 fallaba cerrado UNSUPPORTED). Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-12 — AerospaceLab: ángulo de vuelo kepleriano (241ª capa)
 
 - Nuevo `_flight_path_angle_deg_kepler` en el módulo por tema de órbita y línea «Ángulo de vuelo Kepler» en el widget (helper puro verificado sobre cerrados exactos, independencia de radios e identidad atan2(vr,vt) frente a las capas 237/238). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
