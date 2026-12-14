@@ -612,3 +612,25 @@ def test_he3d_dominio_declarado():
     assert "v<=2" in dx.PROCEDENCIA_HE3D_EXOMOL["dominio"]
     assert "3He2H+" in dx.PROCEDENCIA_HE3D_EXOMOL["isotopologo"]
     assert dx.HE3D_CRUDOS_CM1["A1"] == pytest.approx(2628.7713, abs=0.01)
+
+
+def test_c2_13_cuarto_desde_exomol():
+    # Niveles transcritos 8states (13C2), dominio v<=2/J<=10:
+    # (1,1)=1759.938404, (0,1)=3.343343, (2,2)=3497.036542 cm-1. R(0) vs E(1,1).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_c2_13_cm1(1, 1) == pytest.approx(1759.938404, abs=0.02)
+    assert dx.nivel_c2_13_cm1(0, 1) == pytest.approx(3.343343, abs=0.005)
+    assert dx.nivel_c2_13_cm1(2, 2) == pytest.approx(3497.036542, abs=0.02)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_c2_13_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(1759.938404, abs=0.02)
+
+
+def test_c2_13_dominio_declarado():
+    # Isotopologo 13C2 del C2 de la seccion 9.200; dominio bajo declarado
+    # v<=2/J<=10 (9.92 cm-1 medidos con el ajuste estandar).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_C2_13_EXOMOL["residuo_max_cm1_dominio_v2_J10"] == pytest.approx(0.1521545702264291, rel=1e-9)
+    assert "v<=2" in dx.PROCEDENCIA_C2_13_EXOMOL["dominio"]
+    assert "13C2" in dx.PROCEDENCIA_C2_13_EXOMOL["isotopologo"]
+    assert dx.C2_13_CRUDOS_CM1["A1"] == pytest.approx(1782.0441, abs=0.01)
