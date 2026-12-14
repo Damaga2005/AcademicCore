@@ -371,7 +371,7 @@ _PIN_DATO = {"D": "D", "1D": "D", "T": "T", "1T": "T", "J": "J", "1J": "J", "K":
 _PIN_RELOJ = frozenset({"CLK", "CK", "CP", "C", "C1", ">", "CLOCK"})
 _PIN_HABILITA = frozenset({"G", "EN", "E"})
 _PIN_Q = frozenset({"Q", "Q'", "QN", "/Q", "~Q", "NQ", "Q̄"})
-_PIN_Q_NUM = re.compile(r"^Q\d*" + "'?$")
+_PIN_Q_NUM=re.compile("^Q[0-9A-Z]*'?$")
 #: entradas asíncronas (7474, 74112…): puesta a 1 y puesta a 0; con «'», «/» o «~» van
 #: activas a 0
 _PIN_PRE = frozenset({"PRE", "PR", "SET", "SD", "PRESET"})
@@ -1821,12 +1821,27 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                     unicos.append(c_)
                 elif c_[3]:
                     unicos = [(o[0], o[1], o[2], True) if o[0] == c_[0] and o[2] == c_[2] else o for o in unicos]
+            # un arco de la burbuja del pin puede quedar como cable corto junto al cable
+            # (medido: UCI 6.9 a x4, a 9 px del Reset): mismo lado y a <=3 trazos, es el mismo
+            fusionados: list[tuple[int, int, int, bool]] = []
+            for u_ in sorted(unicos):
+                if fusionados and u_[0] == fusionados[-1][0] and u_[1] - fusionados[-1][1] <= 3 * g:
+                    o = fusionados[-1]
+                    fusionados[-1] = (o[0], o[1], o[2], o[3] or u_[3])
+                else:
+                    fusionados.append(u_)
+            unicos = fusionados
             asin: list[tuple[str, int, bool]] = []
             if el.editor and len(pines_b) == len(sincronas) + 2 and not unicos:
                 # el editor dibuja PRE' y CLR' a la izquierda, debajo del reloj
                 asin = [("PRE", pines_b[-2][1], True), ("CLR", pines_b[-1][1], True)]
                 pines_b = pines_b[:-2]
             elif unicos or asin_n:
+                if not asin_n and len(unicos) == 1 and unicos[0][0] == 1:
+                    # sin nombres de asíncronas en la caja, un solo cable abajo es el CLR
+                    # (medido: el Reset de UCI 6.9, cuya burbuja ni se segmenta a x4);
+                    # con dos cables sin nombre no se infiere nada y falla como hasta ahora
+                    asin_n = ["CLR"]
                 if not asin_n or len(unicos) != len(asin_n):
                     return LecturaEsquema(error=_m("dd.esquema.asincronas_dos", g=nombres[k], n=len(unicos),
                                                    t=", ".join(asin_n) or "PRE/CLR"))
