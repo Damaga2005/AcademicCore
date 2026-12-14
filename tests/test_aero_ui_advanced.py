@@ -2884,6 +2884,52 @@ def test_globe_true_anomaly_desde_media(panel):
 
     assert shim_fn is _true_anomaly_from_mean_deg
 
+def test_globe_conversiones_media_excentrica(panel):
+    import math
+
+    from academic_core.ui.aero_orbit_geometry import (
+        _eccentric_anomaly_deg,
+        _eccentric_anomaly_from_mean_deg,
+        _mean_anomaly_deg,
+        _mean_anomaly_from_eccentric_deg,
+    )
+
+    m90 = 90.0 - math.degrees(0.2)
+    assert _mean_anomaly_from_eccentric_deg(
+        90.0, 0.2) == pytest.approx(m90, rel=1e-12)
+    assert _eccentric_anomaly_from_mean_deg(m90, 0.2) == pytest.approx(
+        90.0, abs=1e-9)
+    assert _eccentric_anomaly_from_mean_deg(0.0, 0.2) == pytest.approx(
+        0.0, abs=1e-12)
+    assert _eccentric_anomaly_from_mean_deg(180.0, 0.2) == pytest.approx(
+        180.0, abs=1e-9)
+    assert _eccentric_anomaly_from_mean_deg(90.0, 1.0) is None
+    assert _eccentric_anomaly_from_mean_deg(90.0, -0.1) is None
+    assert _eccentric_anomaly_from_mean_deg(90.0, None) is None
+    for e_deg in (30.0, 90.0, 170.0, 200.0, 320.0):
+        m_deg = _mean_anomaly_from_eccentric_deg(e_deg, 0.2)
+        back = _eccentric_anomaly_from_mean_deg(m_deg, 0.2)
+        d = (back - e_deg + 540.0) % 360.0 - 180.0
+        assert abs(d) < 1e-9
+    from academic_core.ui.aero_globe_widget import _GlobeWidget
+    from academic_core.ui.aero_orbit_geometry import _altitude_extremes
+
+    w = _GlobeWidget()
+    e_h = _eccentric_anomaly_deg(w.track_points, w._track_radii)
+    m_h = _mean_anomaly_deg(w.track_points, w._track_radii)
+    ecc_h = _altitude_extremes(w._track_radii)[2]
+    assert abs(_mean_anomaly_from_eccentric_deg(e_h, ecc_h) - m_h) < 1e-9
+    e_rt = _eccentric_anomaly_from_mean_deg(m_h, ecc_h)
+    d = (e_rt - e_h + 540.0) % 360.0 - 180.0
+    assert abs(d) < 1e-9
+    from academic_core.ui.aero_advanced import (
+        _eccentric_anomaly_from_mean_deg as shim_e,
+        _mean_anomaly_from_eccentric_deg as shim_m,
+    )
+
+    assert shim_m is _mean_anomaly_from_eccentric_deg
+    assert shim_e is _eccentric_anomaly_from_mean_deg
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

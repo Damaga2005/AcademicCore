@@ -862,3 +862,29 @@ def _true_anomaly_from_mean_deg(mean_anom_deg, ecc):
             break
     return _true_anomaly_from_eccentric_deg(math.degrees(e_anom) % 360.0,
                                             ecc)
+
+
+def _mean_anomaly_from_eccentric_deg(eccentric_deg, ecc):
+    """M (grados [0, 360)) desde E y e: M=E\u2212e\u00b7sinE."""
+    e_rad = math.radians(eccentric_deg)
+    return math.degrees(e_rad - ecc * math.sin(e_rad)) % 360.0
+
+
+def _eccentric_anomaly_from_mean_deg(mean_anom_deg, ecc):
+    """E (grados [0, 360)) desde M y e: resuelve E\u2212e\u00b7sinE=M por
+    Newton (60 iteraciones, tolerancia 1e-12 rad). Solo el\u00edptico
+    (0\u2264e<1); None en caso contrario."""
+    if ecc is None or ecc < 0 or ecc >= 1:
+        return None
+    m_rad = math.radians(mean_anom_deg % 360.0)
+    e_anom = m_rad + ecc * math.sin(m_rad)
+    for _ in range(60):
+        f_val = e_anom - ecc * math.sin(e_anom) - m_rad
+        f_der = 1.0 - ecc * math.cos(e_anom)
+        if f_der == 0:
+            return None
+        step = f_val / f_der
+        e_anom -= step
+        if abs(step) < 1e-12:
+            break
+    return math.degrees(e_anom) % 360.0
