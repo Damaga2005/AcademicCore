@@ -547,3 +547,25 @@ def test_heh3_dominio_declarado():
     assert "v<=1" in dx.PROCEDENCIA_HEH3_EXOMOL["dominio"]
     assert "3He1H+" in dx.PROCEDENCIA_HEH3_EXOMOL["isotopologo"]
     assert dx.HEH3_CRUDOS_CM1["A1"] == pytest.approx(3323.2893, abs=0.01)
+
+
+def test_hehd_cuarto_desde_exomol():
+    # Niveles ligados transcritos ADJSAAM (4He2H+, HeD+), dominio v<=2/J<=6:
+    # (1,1)=2348.667146, (0,1)=40.677227, (2,2)=4543.425257 cm-1. R(0) vs E(1,1).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_hehd_cm1(1, 1) == pytest.approx(2348.667146, abs=0.02)
+    assert dx.nivel_hehd_cm1(0, 1) == pytest.approx(40.677227, abs=0.005)
+    assert dx.nivel_hehd_cm1(2, 2) == pytest.approx(4543.425257, abs=0.02)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_hehd_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(2348.667146, abs=0.02)
+
+
+def test_hehd_dominio_declarado():
+    # Isotopologo deuterado 4He2H+ (del 4He1H+ de la seccion 9.215);
+    # dominio v<=2/J<=6 (17.13 cm-1 medidos en v<=4/J<=20).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_HEHD_EXOMOL["residuo_max_cm1_dominio_v2_J6"] == pytest.approx(0.19984318319131944, rel=1e-9)
+    assert "v<=2" in dx.PROCEDENCIA_HEHD_EXOMOL["dominio"]
+    assert "4He2H+" in dx.PROCEDENCIA_HEHD_EXOMOL["isotopologo"]
+    assert dx.HEHD_CRUDOS_CM1["A1"] == pytest.approx(2495.5818, abs=0.01)
