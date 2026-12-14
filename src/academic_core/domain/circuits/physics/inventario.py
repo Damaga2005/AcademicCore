@@ -191,6 +191,7 @@ _EXCEPCIONES: dict[str, str] = {
     "operadores_momento_angular": "PHY-QNT-001",
     "rotor_rigido_energetico": "PHY-QNT-001",
     "particula_caja_3d": "PHY-QNT-001",
+    "degeneracion_sistema_cuantico": "PHY-QNT-001",
     "esperanzas_hidrogenoides": "PHY-QNT-001",
     "pozo_finito_1d_enlazados": "PHY-QNT-001",
     "oscilador_3d_isotropo": "PHY-QNT-001",

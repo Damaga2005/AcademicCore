@@ -461,6 +461,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "operadores_momento_angular": cuantica_estados.operadores_momento_angular,
     "rotor_rigido_energetico": cuantica_estados.rotor_rigido_energetico,
     "particula_caja_3d": cuantica_estados.particula_caja_3d,
+    "degeneracion_sistema_cuantico": cuantica_estados.degeneracion_sistema_cuantico,
     "esperanzas_hidrogenoides": cuantica_estados.esperanzas_hidrogenoides,
     "pozo_finito_1d_enlazados": cuantica_estados.pozo_finito_1d_enlazados,
     "oscilador_3d_isotropo": cuantica_estados.oscilador_3d_isotropo,

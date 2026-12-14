@@ -1078,3 +1078,89 @@ def sistema_n_niveles_cuantico(entrada: dict[str, Any], traza: Trace) -> dict[st
             ("sistema_cerrado_sin_decoherencia", "asumida"),
         ),
     }
+
+
+def degeneracion_sistema_cuantico(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Degeneracion de los sistemas canonicos demostrada por enumeracion (PHY-QNT-001).
+
+    Sistemas y formulas cerradas (sin campo magnetico ni interacciones que
+    rompan la simetria): hidrogenoide n^2 (pares (l,m) con l<n), hidrogenoide
+    con espin 2n^2, oscilador 3D isotropo (N+1)(N+2)/2 con N=nx+ny+nz, rotor
+    rigido 2l+1 (m=-l..l) y caja 3D cubica (permutaciones de (nx,ny,nz);
+    caja no cubica declarada fuera de alcance). Segundo camino: enumeracion
+    explicita de los estados del nivel, contada sin usar la formula cerrada.
+    """
+    sistema = req(entrada, "sistema")
+    if not isinstance(sistema, str):
+        raise error("BAD_INPUT", f"'sistema' debe ser texto, llego {sistema!r}")
+
+    def _entero(clave: str, minimo: int) -> int:
+        crudo = req(entrada, clave)
+        if isinstance(crudo, bool) or not isinstance(crudo, (int, float)) \
+                or int(crudo) != crudo or int(crudo) < minimo:
+            raise error("BAD_INPUT", f"'{clave}' debe ser un entero >= {minimo}, llego {crudo!r}")
+        return int(crudo)
+
+    params: dict[str, float] = {}
+    if sistema in ("hidrogenoide", "hidrogenoide_con_espin"):
+        n_cu = _entero("n_principal", 1)
+        factor_espin = 2 if sistema == "hidrogenoide_con_espin" else 1
+        formula = factor_espin * n_cu * n_cu
+        enumerada = factor_espin * sum(2 * l_nivel + 1 for l_nivel in range(n_cu))
+        desc_formula = "2n^2" if factor_espin == 2 else "n^2"
+        params = {"n_principal": float(n_cu)}
+        detalle = f"n={n_cu}, {'con espin' if factor_espin == 2 else 'sin espin'}"
+    elif sistema == "oscilador_3d_isotropo":
+        orden_n = _entero("orden_total_N", 0)
+        formula = (orden_n + 1) * (orden_n + 2) // 2
+        enumerada = sum(1 for nx_osc in range(orden_n + 1) for _ny in range(orden_n + 1 - nx_osc))
+        desc_formula = "(N+1)(N+2)/2"
+        params = {"orden_total_N": float(orden_n)}
+        detalle = f"N={orden_n}"
+    elif sistema == "rotor_rigido":
+        l_cu = _entero("l", 0)
+        formula = 2 * l_cu + 1
+        enumerada = sum(1 for _m in range(-l_cu, l_cu + 1))
+        desc_formula = "2l+1"
+        params = {"l": float(l_cu)}
+        detalle = f"l={l_cu}"
+    elif sistema == "caja_3d_cubica":
+        import itertools
+        nx_c = _entero("nx", 1)
+        ny_c = _entero("ny", 1)
+        nz_c = _entero("nz", 1)
+        if nx_c == ny_c == nz_c:
+            formula = 1
+        elif nx_c == ny_c or nx_c == nz_c or ny_c == nz_c:
+            formula = 3
+        else:
+            formula = 6
+        enumerada = len(set(itertools.permutations((nx_c, ny_c, nz_c))))
+        desc_formula = "permutaciones de (nx,ny,nz)"
+        params = {"nx": float(nx_c), "ny": float(ny_c), "nz": float(nz_c)}
+        detalle = f"(nx,ny,nz)=({nx_c},{ny_c},{nz_c})"
+    else:
+        raise error("BAD_INPUT", f"sistema desconocido: {sistema!r}; validos: hidrogenoide, hidrogenoide_con_espin, oscilador_3d_isotropo, rotor_rigido, caja_3d_cubica")
+    verificado = formula == enumerada
+    traza.add(
+        kind="metodo", rule="cuantica.degeneracion_unificada",
+        label=f"Degeneracion unificada ({sistema})",
+        before=f"sistema={sistema}, {detalle}",
+        after=f"degeneracion={formula} ({desc_formula}), enumerada={enumerada}",
+        why="Formula cerrada del nivel; segundo camino: enumeracion explicita de los estados del nivel sin usar la formula.",
+    )
+    valores: dict[str, Any] = {
+        "degeneracion": float(formula),
+        "degeneracion_enumerada": float(enumerada),
+        "sistema": sistema,
+        "formula": desc_formula,
+    }
+    valores.update(params)
+    return {
+        "valores": valores,
+        "unidades": {k: "1" for k in valores if k not in ("sistema", "formula")},
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "formula_vs_enumeracion_explicita", f"formula={formula}, enumerada={enumerada}"),
+        "hipotesis": (
+            ("sin_campo_ni_interacciones_que_rompan_la_simetria", "asumida"),
+        ),
+    }

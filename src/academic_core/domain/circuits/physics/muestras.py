@@ -1517,6 +1517,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
 
     "niveles_moleculares_orden_superior": {"frecuencia_vibracion_Hz": 6e13, "constante_anarmonicidad_xe": 0.005, "constante_y_e": -0.0002, "constante_rotacional_Hz": 3e9, "constante_acoplamiento_Hz": 3e7, "constante_distorsion_centrifuga_Hz": 3e4, "constante_H_e_Hz": 0.5, "rama": "R", "v_inicial": 0, "J_inicial": 0},
 
+    "degeneracion_sistema_cuantico": {"sistema": "hidrogenoide", "n_principal": 3},
     "rotor_rigido_energetico": {"momento_inercia_kg_m2": 1e-46, "l": 1},
     "particula_caja_3d": {"masa_kg": 9.1093837015e-31, "longitud_x_m": 1e-09, "longitud_y_m": 1e-09, "longitud_z_m": 1e-09, "nx": 2, "ny": 1, "nz": 1},
 

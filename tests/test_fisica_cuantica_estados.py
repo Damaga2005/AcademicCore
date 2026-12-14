@@ -370,3 +370,72 @@ def test_sistema_n_niveles_cuantico():
         _calc("sistema_n_niveles_cuantico",
               {"hamiltoniano_J": H4, "amplitudes_iniciales": [0.5, 0.5, 0.5],
                "tiempo_s": 1e-15})
+
+
+def test_degeneracion_hidrogenoide_con_y_sin_espin():
+    from academic_core.domain.circuits.mathlab.verify import VERIFIED
+    for n_cu, sin_espin, con_espin in [(1, 1, 2), (2, 4, 8), (3, 9, 18), (5, 25, 50)]:
+        r = _calc("degeneracion_sistema_cuantico",
+                  {"sistema": "hidrogenoide", "n_principal": n_cu})
+        assert r.ok and r.sello.verdict == VERIFIED
+        assert r.valores["degeneracion"] == float(sin_espin)
+        assert r.valores["degeneracion_enumerada"] == float(sin_espin)
+        r2 = _calc("degeneracion_sistema_cuantico",
+                   {"sistema": "hidrogenoide_con_espin", "n_principal": n_cu})
+        assert r2.ok and r2.sello.verdict == VERIFIED
+        assert r2.valores["degeneracion"] == float(con_espin)
+        assert r2.valores["degeneracion_enumerada"] == float(con_espin)
+
+
+def test_degeneracion_oscilador_rotor_caja():
+    for orden_n, esperada in [(0, 1), (1, 3), (2, 6), (4, 15), (5, 21)]:
+        r = _calc("degeneracion_sistema_cuantico",
+                  {"sistema": "oscilador_3d_isotropo", "orden_total_N": orden_n})
+        assert r.ok
+        assert r.valores["degeneracion"] == float(esperada)
+        assert r.valores["degeneracion_enumerada"] == float(esperada)
+    for l_cu, esperada in [(0, 1), (1, 3), (2, 5), (4, 9)]:
+        r = _calc("degeneracion_sistema_cuantico",
+                  {"sistema": "rotor_rigido", "l": l_cu})
+        assert r.ok
+        assert r.valores["degeneracion"] == float(esperada)
+        assert r.valores["degeneracion_enumerada"] == float(esperada)
+    for (nx_c, ny_c, nz_c), esperada in [((1, 1, 1), 1), ((2, 2, 1), 3),
+                                        ((1, 2, 3), 6), ((3, 3, 3), 1)]:
+        r = _calc("degeneracion_sistema_cuantico",
+                  {"sistema": "caja_3d_cubica", "nx": nx_c, "ny": ny_c, "nz": nz_c})
+        assert r.ok
+        assert r.valores["degeneracion"] == float(esperada)
+        assert r.valores["degeneracion_enumerada"] == float(esperada)
+
+
+def test_degeneracion_cruzada_con_la_op_del_rotor():
+    # Oraculo cruzado entre operaciones: la op del rotor (con su momento de
+    # inercia) y la unificada coinciden en la degeneracion del nivel l=3.
+    r_rotor = _calc("rotor_rigido_energetico",
+                    {"momento_inercia_kg_m2": 1e-47, "l": 3})
+    r_deg = _calc("degeneracion_sistema_cuantico",
+                  {"sistema": "rotor_rigido", "l": 3})
+    assert r_rotor.ok and r_deg.ok
+    assert r_deg.valores["degeneracion"] == r_rotor.valores["degeneracion"] == 7.0
+
+
+def test_degeneracion_entradas_invalidas():
+    with pytest.raises(Exception):
+        _calc("degeneracion_sistema_cuantico", {"sistema": "anillo"})
+    with pytest.raises(Exception):
+        _calc("degeneracion_sistema_cuantico",
+              {"sistema": "hidrogenoide", "n_principal": 0})
+    with pytest.raises(Exception):
+        _calc("degeneracion_sistema_cuantico",
+              {"sistema": "hidrogenoide", "n_principal": 2.5})
+    with pytest.raises(Exception):
+        _calc("degeneracion_sistema_cuantico",
+              {"sistema": "oscilador_3d_isotropo", "orden_total_N": -1})
+    with pytest.raises(Exception):
+        _calc("degeneracion_sistema_cuantico", {"sistema": "rotor_rigido", "l": -1})
+    with pytest.raises(Exception):
+        _calc("degeneracion_sistema_cuantico",
+              {"sistema": "caja_3d_cubica", "nx": 0, "ny": 1, "nz": 1})
+    with pytest.raises(Exception):
+        _calc("degeneracion_sistema_cuantico", {"n_principal": 3})
