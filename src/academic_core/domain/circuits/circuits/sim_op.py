@@ -559,6 +559,30 @@ def _semillas(circuito: Circuit, nodesets: list) -> list:
     return out
 
 
+def _arranque_flotante(circuito: Circuit):
+    """Arranque en `Decimal` desde el OP flotante rápido, o None si no aplica.
+
+    Solo para circuitos no lineales grandes (≥ UMBRAL_NUDOS del motor rápido):
+    el Newton exacto desde cero a ese tamaño tarda segundos (escalera de 50
+    diodos: 1,29 s medidos el 2026-12-14) y desde la raíz flotante converge en
+    una o dos iteraciones, con el mismo certificado exacto. Es solo un
+    arranque: cualquier fallo aquí devuelve None y manda el flujo habitual
+    (desde cero, pnjlim, .nodeset, GMIN, source stepping)."""
+    try:
+        from academic_core.domain.circuits.mna import rapido as R
+        if len(circuito.nets) - 1 < R.UMBRAL_NUDOS:
+            return None
+        sis = R.ensambla(circuito)
+        if not sis.dispositivos:
+            return None
+        x = R.op(sis)
+    except Exception:
+        return None
+    tensiones = {net: Decimal(repr(x[i])) for net, i in sis.nudos.items()}
+    corrientes = {ref.upper(): Decimal(repr(x[k])) for ref, k in sis.aux.items()}
+    return _x_desde(circuito, tensiones, corrientes)
+
+
 def op_no_lineal(circuito: Circuit, params: dict, traza: Traza) -> list:
     """Devuelve la lista de soluciones (la primera es la principal).
 
@@ -588,20 +612,31 @@ def _op_no_lineal(circuito: Circuit, params: dict, traza: Traza) -> list:
                 return
         halladas.append(SolucionOP(v, i, rescate=como))
 
-    ok, res = _newton(circuito, max_iter=max_iter)
-    if ok is not None:
-        guarda(ok, "Newton desde cero")
-        traza.anade("SOLVE", "OP", "Newton amortiguado desde cero", despues="converge")
-    else:
-        traza.anade("BACKTRACK", "OP", "Newton desde cero no converge",
-                    despues=res.status.value, motivo="se prueban los rescates de §8.3")
-        ok, _r = _newton(circuito, max_iter=max_iter, limitar=True)
+    ok, res = None, None
+    _xf = _arranque_flotante(circuito)
+    if _xf is not None:
+        ok, res = _newton(circuito, _xf, max_iter=max_iter)
         if ok is not None:
-            guarda(ok, "Newton con pnjlim")
-            traza.anade("SOLVE", "OP", "Newton desde cero con limitación pnjlim en las uniones",
-                        despues="converge",
-                        motivo="paso acotado por el logaritmo de SPICE en diodos y BJT; "
-                               "mismo certificado de convergencia")
+            guarda(ok, "Newton exacto desde el arranque flotante")
+            traza.anade("SOLVE", "OP", "Newton flotante rápido como arranque; "
+                        "Newton exacto desde ahí", despues="converge",
+                        motivo="mismo sistema y mismo certificado exacto; el flotante "
+                               "solo ahorra iteraciones en circuitos grandes")
+    if ok is None:
+        ok, res = _newton(circuito, max_iter=max_iter)
+        if ok is not None:
+            guarda(ok, "Newton desde cero")
+            traza.anade("SOLVE", "OP", "Newton amortiguado desde cero", despues="converge")
+        else:
+            traza.anade("BACKTRACK", "OP", "Newton desde cero no converge",
+                        despues=res.status.value, motivo="se prueban los rescates de §8.3")
+            ok, _r = _newton(circuito, max_iter=max_iter, limitar=True)
+            if ok is not None:
+                guarda(ok, "Newton con pnjlim")
+                traza.anade("SOLVE", "OP", "Newton desde cero con limitación pnjlim en las uniones",
+                            despues="converge",
+                            motivo="paso acotado por el logaritmo de SPICE en diodos y BJT; "
+                                   "mismo certificado de convergencia")
     if not halladas:
         for i, ns in enumerate(nodesets):
             ok, _r = _newton(circuito, _x_desde(circuito, ns), max_iter=max_iter)

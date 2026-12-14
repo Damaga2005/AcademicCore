@@ -524,7 +524,12 @@ def evalua(x, dispositivos):
         if d.tipo == "D":
             ia, ik = d.idx
             vd = _v(x, ia) - _v(x, ik)
-            i, g = _diodo_f(vd, p)
+            if p.Ikf is None and p.Isr is None and p.RevTail is None \
+                    and p.kind in ("SHOCKLEY", "RECT", "LED", "SCHOTTKY"):
+                e = _exp(vd / (p.n * p.Vt))
+                i, g = p.Is * (e - 1.0), p.Is / (p.n * p.Vt) * e
+            else:
+                i, g = _diodo_f(vd, p)
             if not (math.isfinite(i) and math.isfinite(g)):
                 return None
             suma(ia, i)
@@ -559,7 +564,7 @@ def evalua(x, dispositivos):
 
 
 def newton(g_filas, b, dispositivos, x0=None, max_iter=100, extra=None,
-           congelar=False):
+           congelar=False, lu_previa=None, devolver_lu=False):
     """Resuelve ``G·x − b + dev(x) (+ extra) = 0`` en flotante.
 
     `extra`: callable opcional `x -> (aportes, bloques)` con la misma forma
@@ -577,15 +582,17 @@ def newton(g_filas, b, dispositivos, x0=None, max_iter=100, extra=None,
     x = [0.0] * n if x0 is None else list(x0)
     uniones = _uniones(dispositivos)
 
+    filas_t = [tuple(fila.items()) for fila in g_filas]
+
     def residuo(xx):
         ev = evalua(xx, dispositivos)
         if ev is None:
             return None, None
         corrientes, bloques = ev
         f = [0.0] * n
-        for i, fila in enumerate(g_filas):
+        for i, fila in enumerate(filas_t):
             acc = -b[i]
-            for j, v in fila.items():
+            for j, v in fila:
                 acc += v * xx[j]
             f[i] = acc
         for idx, i in corrientes.items():
@@ -600,7 +607,7 @@ def newton(g_filas, b, dispositivos, x0=None, max_iter=100, extra=None,
         return f, bloques
 
     def norma(f):
-        return max((abs(v) for v in f), default=0.0)
+        return max(map(abs, f), default=0.0)
 
     def _lu_de(filas_j):
         # GMIN solo en el jacobiano (preacondicionador tipo SPICE): el residuo
@@ -632,27 +639,33 @@ def newton(g_filas, b, dispositivos, x0=None, max_iter=100, extra=None,
     if f is None:
         raise SinConvergencia("evaluación inicial no finita")
     nf = norma(f)
-    lu_fija = None
+    lu_fija = lu_previa if congelar else None
     refactor = 0
     desde_factor = 0
+    iteraciones = 0
     gmax = max((abs(v) for fila in g_filas for v in fila.values()), default=0.0)
     bmax = max((abs(v) for v in b), default=0.0)
-    for _ in range(max_iter):
-        filas = [dict(fila) for fila in g_filas]
-        for rows_i, cols_i, mat in bloques:
-            for r_i, ri in enumerate(rows_i):
-                if ri is None:
-                    continue
-                fila = filas[ri]
-                for c_i, ci in enumerate(cols_i):
-                    if ci is None:
+    for _it in range(max_iter):
+        iteraciones = _it + 1
+        if congelar and lu_fija is not None:
+            dx = lu_fija.resuelve([-v for v in f])
+        else:
+            filas = [dict(fila) for fila in g_filas]
+            for rows_i, cols_i, mat in bloques:
+                for r_i, ri in enumerate(rows_i):
+                    if ri is None:
                         continue
-                    v = mat[r_i][c_i]
-                    if v:
-                        fila[ci] = fila.get(ci, 0.0) + v
-        if congelar and lu_fija is None:
-            lu_fija = _lu_de(filas)
-        dx = (lu_fija or _lu_de(filas)).resuelve([-v for v in f])
+                    fila = filas[ri]
+                    for c_i, ci in enumerate(cols_i):
+                        if ci is None:
+                            continue
+                        v = mat[r_i][c_i]
+                        if v:
+                            fila[ci] = fila.get(ci, 0.0) + v
+            lu_nueva = _lu_de(filas)
+            if congelar:
+                lu_fija = lu_nueva
+            dx = lu_nueva.resuelve([-v for v in f])
         paso = _factor_pnjlim(x, dx, uniones) if uniones else 1.0
         aceptado = False
         for _bt in range(30):
@@ -682,8 +695,8 @@ def newton(g_filas, b, dispositivos, x0=None, max_iter=100, extra=None,
         desde_factor += 1
         # residuo relativo a la escala de filas (con gc=2C/h grande, un
         # residuo absoluto de 1e-8 sería pedir más que el propio flotante)
-        if delta <= 1e-11 * escala and nf <= 1e-9 * max(1.0, gmax * escala + bmax):
-            return x
+        if delta <= 1e-9 * escala and nf <= 1e-9 * max(1.0, gmax * escala + bmax):
+            return (x, lu_fija, iteraciones) if devolver_lu else x
         if congelar and lu_fija is not None and desde_factor >= 15:
             lu_fija = None
             desde_factor = 0

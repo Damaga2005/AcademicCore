@@ -218,3 +218,14 @@ def test_mc_diodo_rapido_contra_exacto():
     r = corre(_serie_diodo(), Analisis("MC", {"vars": vars_, "n": 20, "semilla": 3,
                                               "mira": ["b"], "motor": "rapido"}))
     assert r.medidas["motor"] == "rapido"
+
+def test_op_corre_arranca_desde_el_flotante_en_grandes():
+    # el sello sigue siendo el exacto; el flotante solo es el arranque
+    c = _escalera_diodos(50)
+    r = corre(c, Analisis("OP"))
+    reglas = [getattr(p, "regla", "") for p in r.traza.pasos]
+    assert any("flotante" in x for x in reglas), reglas
+    sis, x = _op_rapido(c)
+    for red in ("n25", "n50"):
+        esperado = float(dict(r.puntos)[red])
+        assert abs(sis.tension(x, red) - esperado) <= 1e-6 * max(1.0, abs(esperado))

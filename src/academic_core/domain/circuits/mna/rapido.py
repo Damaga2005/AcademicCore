@@ -689,6 +689,7 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
     resuelve = lu.resuelve
     newton_nl = None
     SinConvNL = None
+    lu_nl = None
     if sis.dispositivos:
         from academic_core.domain.circuits.mna.rapido_no_lineal import SinConvergencia as _SC
         from academic_core.domain.circuits.mna.rapido_no_lineal import newton as _newton_nl
@@ -708,8 +709,10 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
             b[linea[1]], b[linea[2]] = k_at * e1, k_at * e2
         if newton_nl is not None:
             try:
-                x = newton_nl(filas, b[:n], sis.dispositivos, x[:n],
-                              congelar=True) + [0.0]
+                xn, lu_nl, _its = newton_nl(filas, b[:n], sis.dispositivos, x[:n],
+                                            congelar=True, lu_previa=lu_nl,
+                                            devolver_lu=True)
+                x = xn + [0.0]
             except SinConvNL as exc:
                 raise SingularRapido(
                     f"paso {paso} del transitorio rápido sin convergencia: {exc}") from None
