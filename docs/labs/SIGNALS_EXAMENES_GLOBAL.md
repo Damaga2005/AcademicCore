@@ -1,0 +1,66 @@
+# SIGNALS_LAB — Validación oficial regla 11: corpus global (EE. UU., Europa, India, Corea) (SS-17)
+
+Fecha de proceso: 2026-12-14. Método: búsqueda web (DuckDuckGo Lite vía fetch; el buscador
+integrado devolvía HTTP 402) + descarga directa desde dominios oficiales (verificado %PDF y
+HTTP 200 por fichero). Los PDF no se commitean; quedan fuera del repo.
+Tests nuevos: `tests/test_signals_exam_global.py` (casos **ES-110..ES-136**, 27 tests).
+
+| Fuente oficial | Examen | Cobertura ES |
+|---|---|---|
+| TU Delft (NL), sps.ewi.tudelft.nl | Resit EE2S11 Signals and Systems 8-7-2024 + soluciones | ES-110 (Q1), ES-111 (Q3), ES-112 (Q2 polos), ES-113 (Q4a/d), ES-114 (Q6) |
+| MIT 6.003 (EE. UU.), ocw.mit.edu | Finales Fall 2011 / Spring 2010 / Fall 2009 + soluciones | ES-115..ES-118 (F11), ES-119..ES-122 (S10), ES-123 (F09) |
+| Stanford EE261 (EE. UU.), see.stanford.edu | Midterms Fall 2006 / Fall 2007 (soluciones) | ES-124 (2006 Q1), ES-125 (2006 Q2); 2007 y resto de 2006: parciales (ver abajo) |
+| ETH Zurich (CH), ethz.ch | Signals & Systems final 31-1-2014 + soluciones | ES-126 (P1), ES-127 (P2), ES-128 (P5), ES-129 (P6.1) |
+| GATE EC 2026 (India, IIT Guwahati) | Papel EC + answer key oficial (gate2026.iitg.ac.in) | ES-130 (Q13), ES-131 (Q15), ES-132 (Q16), ES-133 (Q37/Q43), ES-134 (Q46), ES-135 (Q58) |
+| Chungnam National Univ. (Corea), remilab.cnu.ac.kr | Signals & Systems final 16-12-2025, **solo enunciado** | ES-136 (**derivado**, no regla 11 oficial) |
+
+## Erratas oficiales detectadas (valor correcto asertado)
+
+- **TU Delft Q6**: la solución imprime polos −1,5±j√15/2; las raíces reales de
+  z²+3z−6=0 son (−3±√33)/2 = (1,372; −4,372). Conclusión oficial (inestable) correcta;
+  valores, no. (ES-114.)
+- **TU Delft Q3c**: la identidad correcta es Σ_{k∈ℤ} 1/(1+k²) = π·coth(π) = 3,1533;
+  la solución escribe al final «π·tanh(π)» (=3,1299), inversión coth/tanh. (ES-111.)
+
+## Fronteras y convenciones registradas
+
+- **ETH P2A**: la oficial exige Ts<3/8 estricto; el motor acepta la frontera
+  fm=2f_max como «sin aliasing» (convención ya usada en ES-66). ES-127 aserta
+  Ts=1/4 sin aliasing y fm=2,5 Hz con aliasing, sin depender de la frontera.
+- **GATE**: la «respuesta oficial» es la answer key (opción/rango por pregunta),
+  no una solución desarrollada; cada test transcribe enunciado + opción oficial
+  y deja que el motor produzca el valor (p. ej. ES-134: la fracción DFT cruza
+  0,99 exactamente entre 63/π y 64/π, como exige la opción B).
+
+## Búsquedas sin fuente oficial utilizable (honesto)
+
+- **Berkeley EE120** (HKN): PDF de soluciones descargado, pero escaneado sin capa
+  de texto legible para las ecuaciones → parcial, sin tests.
+- **UIUC ECE210**: la página oficial `old_exams.html` (2007–2024, examen+solución)
+  enlaza PDF con HTTP 401 (tras login) en ambos hosts → inventariado, no descargable.
+- **Imperial College**: servidor histórico (ee.imperial.ac.uk/pcheung) no responde.
+- **Georgia Tech ECE2026** (barry.ece.gatech.edu): final Fall13 descargado, solo
+  enunciado → derivado potencial, no convertido (sin solución oficial).
+- **KTH** (Suecia): «Old exam exercises» de Signal Theory son problemas estocásticos
+  sugeridos **sin soluciones** → fuera de regla 11.
+- **China** (Tsinghua/SJT): no se encontró examen+solución en dominio universitario
+  público (solo mirrors de terceros: wenku/book118/CSDN, excluidos por proveniencia;
+  existe un archivo GitHub de estudiantes de Tsinghua, no oficial).
+- **Japón** (Tokyo/Kyoto): solo slides de cursos y páginas de acceso, sin
+  examen+solución público en dominio oficial localizado en esta pasada.
+- **Corea (SNU/KAIST)**: sin PDF público en dominio oficial localizado; se cubre
+  Corea con el final CNU 2025 (solo enunciado → derivados ES-136).
+
+## Conteo honesto de la tanda global
+
+- 6 fuentes institucionales descargadas y verificadas (TU Delft, MIT, Stanford, ETH,
+  GATE-IIT Guwahati, CNU-Corea); 14 PDF oficiales en temp (fuera del repo).
+- Contra solución/respuesta oficial: ES-110..ES-135 (26 tests).
+- Derivados sin solución oficial (contabilizados aparte): ES-136.
+- Parciales registrados: MIT Q3/Q5/Q7 (figuras/Bode), Stanford 2006 Q3 (figura F(s)),
+  Q5 (Cauchy/probabilidad, sin entrada en el motor), 2007 Q2d (OCR de la solución
+  degradado), ETH P3/P4/P6.2/P7 (MATLAB/state-space/identificación), TU Delft Q4b/c
+  (ROC bilaterales), Q5/Q7 (figuras/bilineal gráfico), GATE Q22/Q36 (fuera del núcleo
+  S&S o de comunicaciones), Berkeley/UIUC/Imperial/GeorgiaTech/KTH (ver arriba).
+- Esto NO certifica «todas las universidades»: certifica los ejercicios nombrados
+  contra su respuesta oficial. SS-17 sigue **en curso**.
