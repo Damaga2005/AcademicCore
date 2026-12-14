@@ -2963,6 +2963,36 @@ def test_globe_movimiento_medio_rad_s(panel):
 
     assert shim_fn is _mean_motion_rad_s_sample
 
+def test_globe_eclipse_duration(panel):
+    from academic_core.ui.aero_visibility_geometry import (
+        _eclipse_duration_s,
+        _eclipse_fraction,
+    )
+
+    flags = (True, False, True, True, False)
+    assert _eclipse_duration_s(flags, 10.0) == 30.0
+    assert _eclipse_duration_s((), 10.0) == 0.0
+    assert _eclipse_duration_s((False, False), 10.0) == 0.0
+    assert _eclipse_duration_s(flags, None) is None
+    assert _eclipse_duration_s(flags, 0.0) is None
+    assert _eclipse_duration_s(flags, -5.0) is None
+    assert _eclipse_duration_s(flags, 10.0) == pytest.approx(
+        _eclipse_fraction(flags) * len(flags) * 10.0, rel=1e-12)
+    from academic_core.ui.aero_globe_widget import _GlobeWidget
+
+    w = _GlobeWidget()
+    wflags = w._eclipse_flags
+    esp = sum(wflags) * w._track_step_s
+    assert _eclipse_duration_s(wflags, w._track_step_s) == esp
+    assert _eclipse_duration_s(wflags, w._track_step_s) == pytest.approx(
+        _eclipse_fraction(wflags) * len(wflags) * w._track_step_s,
+        rel=1e-12)
+    from academic_core.ui.aero_advanced import (
+        _eclipse_duration_s as shim_fn,
+    )
+
+    assert shim_fn is _eclipse_duration_s
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

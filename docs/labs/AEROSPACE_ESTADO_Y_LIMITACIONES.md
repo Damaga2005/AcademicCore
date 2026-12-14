@@ -438,6 +438,10 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 231 (2026-12-12): Oleada 0/Workbench — duración en sombra (AE-UI-001)
+
+- Helper puro nuevo `_eclipse_duration_s` (muestras en sombra × paso muestral; None sin paso positivo, 0,0 sin banderas) en `aero_visibility_geometry` (módulo por tema); el widget muestra «Sombra total ≈ X s» y el *shim* lo re-exporta con identidad verificada por test. Oráculos verificados: 30,0 s cerrado exacto en sintético (3/5 muestras × 10 s), 0,0 sin banderas o sin sombra, None con paso nulo/negativo/ausente, identidad fracción×n×paso, y en el preset ISS 7/19 muestras × 300 s = 2100 s exactos. AE-UI-001 sigue PARCIAL: texturas/3D completo no. Puertas sin cambios: NO CERTIFICADO (14 + 51).
+
 ### Ampliación 230 (2026-12-12): Oleada 0/Workbench — movimiento medio en rad/s (AE-UI-001)
 
 - Helper puro nuevo `_mean_motion_rad_s_sample` (2π/periodo muestral) en `aero_orbit_geometry` (módulo por tema) y exposición en el widget de ambas vías en rad/s (`_mean_motion_rad_s_kepler`, hasta ahora solo usada vía °/s, y la nueva por muestras); el *shim* re-exporta la nueva con identidad verificada por test. Oráculos verificados: n=√(μ/a³) cerrado exacto para circular de 6778 km (0,0011314009553257084 rad/s, con radios en metros), None con μ≤0 o sin radios, n·T=2π en la vía Kepler y en la muestral del preset ISS, e identidad grados(rad/s) = °/s. AE-UI-001 sigue PARCIAL: texturas/3D completo no. Puertas sin cambios: NO CERTIFICADO (14 + 51).
