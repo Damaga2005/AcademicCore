@@ -135,6 +135,137 @@ class BodePlotData:
 # Discrete Transfer Function H(z) = B(z) / A(z)
 # ---------------------------------------------------------------------------
 
+
+@dataclass(frozen=True)
+class PoleZeroMultiplicityEntry:
+    """Polo/cero agrupado por valor con su multiplicidad y forma polar."""
+
+    value: complex
+    multiplicity: int
+    magnitude: float
+    angle_deg: float
+
+
+@dataclass(frozen=True)
+class PoleZeroMultiplicityReport:
+    """Polos y ceros agrupados con multiplicidad (SS-4)."""
+
+    poles: List[PoleZeroMultiplicityEntry]
+    zeros: List[PoleZeroMultiplicityEntry]
+
+
+@dataclass(frozen=True)
+class AbsImpulseSumReport:
+    """Suma absoluta de h[n] con cola acotada geometricamente (SS-5)."""
+
+    sum_value: float
+    lower_bound: float
+    upper_bound: float
+    tail_bound: float
+    n_terms: int
+    is_stable: bool
+
+
+@dataclass(frozen=True)
+class FrequencyExtremaReport:
+    """Extremos exactos de |H(F)| (SS-7) via raices de la derivada."""
+
+    max_magnitude: float
+    max_F: float
+    min_magnitude: float
+    min_F: float
+    num_candidates: int
+
+
+@dataclass(frozen=True)
+class InverseSystemReport:
+    """Sistema inverso 1/H(z): causalidad y estabilidad razonadas (SS-6)."""
+
+    inverse_b: Tuple[float, ...]
+    inverse_a: Tuple[float, ...]
+    is_proper_causal: bool
+    is_causal_stable: bool
+    zeros_inside: int
+    zeros_on_unit_circle: int
+    zeros_outside: int
+    description: str
+
+
+def _group_roots_with_multiplicity(roots: List[complex], tol: float = 1e-4) -> List[PoleZeroMultiplicityEntry]:
+    # tol=1e-4: las raices multiples calculadas por Durand-Kerner se
+    # dispersan ~eps^(1/m) (p. ej. ~6e-6 para multiplicidad triple); el
+    # valor representativo es el centroide del grupo, mucho mas preciso
+    # que cualquier raiz individual. Agrupacion por encadenamiento.
+    entries: List[PoleZeroMultiplicityEntry] = []
+    sums: List[complex] = []
+    last_root = None
+    for r in sorted(roots, key=lambda z: (round(z.real, 6), round(z.imag, 6))):
+        if entries and last_root is not None and abs(r - last_root) <= tol * max(1.0, abs(r)):
+            sums[-1] += r
+            e = entries[-1]
+            mean = sums[-1] / (e.multiplicity + 1)
+            entries[-1] = PoleZeroMultiplicityEntry(
+                value=mean, multiplicity=e.multiplicity + 1,
+                magnitude=abs(mean), angle_deg=math.degrees(cmath.phase(mean)) if abs(mean) > 0 else 0.0,
+            )
+        else:
+            sums.append(r)
+            entries.append(PoleZeroMultiplicityEntry(
+                value=r, multiplicity=1, magnitude=abs(r),
+                angle_deg=math.degrees(cmath.phase(r)) if abs(r) > 0 else 0.0,
+            ))
+        last_root = r
+    return entries
+
+
+def _mag2_cos_polynomial(coeffs: Sequence[complex]) -> List[float]:
+    """|C(e^jw)|^2 como polinomio algebraico en x=cos(w) (coeficientes reales).
+
+    Devuelve coeficientes ascendentes en x. Requiere coeficientes reales.
+    """
+    c = [complex(v) for v in coeffs]
+    if any(abs(v.imag) > 1e-12 for v in c):
+        raise SignalsError(SignalsStatus.INVALID, "Extremos exactos solo para coeficientes reales")
+    cr = [v.real for v in c]
+    # |C|^2 = r0 + sum_{k>=1} r_k cos(k w), r_k = 2*sum_i c_i c_{i+k}
+    r = [sum(v * v for v in cr)]
+    for k in range(1, len(cr)):
+        r.append(2.0 * sum(cr[i] * cr[i + k] for i in range(len(cr) - k)))
+    # cos(k w) = T_k(x); acumular en base monomial x^m.
+    poly = [0.0] * len(r)
+    # Chebyshev T_k como polinomios ascendentes.
+    t_prev = [1.0]
+    polys = [t_prev]
+    if len(r) > 1:
+        t_cur = [0.0, 1.0]
+        polys.append(t_cur)
+        for _k in range(2, len(r)):
+            t_next = [0.0] * (len(t_cur) + 1)
+            for i, coef in enumerate(t_cur):
+                t_next[i + 1] += 2.0 * coef
+            for i, coef in enumerate(t_prev):
+                t_next[i] -= coef
+            polys.append(t_next)
+            t_prev, t_cur = t_cur, t_next
+    for k, rk in enumerate(r):
+        for i, coef in enumerate(polys[k]):
+            poly[i] += rk * coef
+    return poly
+
+
+def _poly_mul_asc(p: Sequence[float], q: Sequence[float]) -> List[float]:
+    out = [0.0] * (len(p) + len(q) - 1)
+    for i, a in enumerate(p):
+        for j, b in enumerate(q):
+            out[i + j] += a * b
+    return out
+
+
+def _poly_derivative_asc(p: Sequence[float]) -> List[float]:
+    if len(p) <= 1:
+        return [0.0]
+    return [i * p[i] for i in range(1, len(p))]
+
 class TransferFunctionZ:
     """Discrete-time LTI transfer function H(z) = sum(b_k * z^-k) / sum(a_k * z^-k).
 
@@ -323,6 +454,178 @@ class TransferFunctionZ:
         return residuez(b=self.b, a=self.a)
 
 
+
+
+    def pole_zero_multiplicity(self) -> PoleZeroMultiplicityReport:
+        """Polos/ceros agrupados con multiplicidad y forma polar r·e^{jθ} (SS-4)."""
+        return PoleZeroMultiplicityReport(
+            poles=_group_roots_with_multiplicity(self.poles()),
+            zeros=_group_roots_with_multiplicity(self.zeros()),
+        )
+
+    def sum_abs_impulse_response_certified(self, tol: float = 1e-9, max_terms: int = 200000) -> AbsImpulseSumReport:
+        """Σ|h[n]| con cota de cola geométrica certificada (SS-5).
+
+        Suma exacta por bloques hasta que la cola estimada (razón
+        geométrica entre bloques sucesivos) baja de `tol`. Si algún polo
+        está en/sobre el círculo unidad, la suma diverge: se devuelve
+        is_stable=False con cotas infinitas.
+        """
+        if tol <= 0:
+            raise SignalsError(SignalsStatus.INVALID, "tol debe ser > 0")
+        poles = self.poles()
+        if any(abs(p) >= 1.0 - 1e-12 for p in poles):
+            return AbsImpulseSumReport(sum_value=float("inf"), lower_bound=float("inf"), upper_bound=float("inf"), tail_bound=float("inf"), n_terms=0, is_stable=False)
+        total = 0
+        block = 256
+        prev_block_sum = None
+        partial = 0.0
+        while total < max_terms:
+            h = self.impulse_response(total + block)
+            block_sum = sum(abs(v) for v in h[total:])
+            partial += block_sum
+            total += block
+            if prev_block_sum is not None and prev_block_sum > 0:
+                ratio = block_sum / prev_block_sum
+                if ratio < 1.0:
+                    tail = block_sum * ratio / (1.0 - ratio)
+                    if tail < tol * max(1.0, partial):
+                        return AbsImpulseSumReport(sum_value=partial + tail, lower_bound=partial, upper_bound=partial + tail, tail_bound=tail, n_terms=total, is_stable=True)
+            prev_block_sum = block_sum
+            block *= 2
+        # Sin convergencia en el presupuesto: cota superior honesta infinita.
+        return AbsImpulseSumReport(sum_value=partial, lower_bound=partial, upper_bound=float("inf"), tail_bound=float("inf"), n_terms=total, is_stable=True)
+
+    def frequency_response_extrema(self) -> FrequencyExtremaReport:
+        """Máximo/mínimo exactos de |H(F)| en F∈[0, 0.5] (SS-7).
+
+        |H|² es un cociente de polinomios trigonométricos en cos(ω);
+        los extremos interiores son raíces de la derivada (polinomio en
+        x=cosω) más los extremos ω=0, π. Solo coeficientes reales.
+        """
+        # Polinomios algebraicos en x = cos(w): P(x)=|B|², Q(x)=|A|².
+        P = _mag2_cos_polynomial(self.b)
+        Q = _mag2_cos_polynomial(self.a)
+        dP = _poly_derivative_asc(P)
+        dQ = _poly_derivative_asc(Q)
+        num = _poly_mul_asc(dP, Q)
+        den = _poly_mul_asc(P, dQ)
+        size = max(len(num), len(den))
+        num += [0.0] * (size - len(num))
+        den += [0.0] * (size - len(den))
+        deriv = [a - b for a, b in zip(num, den)]
+        # Quitar ceros iniciales (constante) y finales (grado).
+        candidates_F: List[float] = [0.0, 0.5]
+        if len(deriv) > 1:
+            desc = list(reversed(deriv))
+            while desc and abs(desc[0]) < 1e-15:
+                desc = desc[1:]
+            if len(desc) > 1:
+                for root in find_polynomial_roots(desc):
+                    if abs(root.imag) < 1e-6 and -1.0 - 1e-9 <= root.real <= 1.0 + 1e-9:
+                        x = max(-1.0, min(1.0, root.real))
+                        candidates_F.append(math.acos(x) / (2.0 * math.pi))
+        best_max = (-1.0, 0.0)
+        best_min = (float("inf"), 0.0)
+        for F in candidates_F:
+            mag = abs(self.evaluate_z(cmath.exp(complex(0.0, 2.0 * math.pi * F))))
+            if mag > best_max[0]:
+                best_max = (mag, F)
+            if mag < best_min[0]:
+                best_min = (mag, F)
+        return FrequencyExtremaReport(
+            max_magnitude=best_max[0], max_F=best_max[1],
+            min_magnitude=best_min[0], min_F=best_min[1],
+            num_candidates=len(candidates_F),
+        )
+
+    def inverse_system_report(self) -> InverseSystemReport:
+        """Sistema inverso 1/H(z) con causalidad/estabilidad razonadas (SS-6)."""
+        zeros = self.zeros()
+        inside = sum(1 for z in zeros if abs(z) < 1.0 - 1e-9)
+        on_circle = sum(1 for z in zeros if abs(abs(z) - 1.0) <= 1e-9)
+        outside = sum(1 for z in zeros if abs(z) > 1.0 + 1e-9)
+        proper_causal = self.order_M <= self.order_N and abs(self.b[0]) > 1e-15
+        causal_stable = proper_causal and on_circle == 0 and outside == 0
+        if causal_stable:
+            desc = "Inverso causal y estable: H es de fase minima (ceros estrictamente dentro del circulo unidad)."
+        elif not proper_causal:
+            desc = "Causal pero no propio (o b0=0): 1/H necesita adelantos/anticipacion; no es causal."
+        elif on_circle > 0:
+            desc = "Inverso causal marginalmente inestable: hay ceros sobre el circulo unidad."
+        else:
+            desc = "Inverso causal inestable: hay ceros fuera del circulo unidad (inverso anticausal estable en su ROC)."
+        return InverseSystemReport(
+            inverse_b=tuple(float(v.real) if abs(v.imag) < 1e-15 else v for v in self.a),
+            inverse_a=tuple(float(v.real) if abs(v.imag) < 1e-15 else v for v in self.b),
+            is_proper_causal=proper_causal,
+            is_causal_stable=causal_stable,
+            zeros_inside=inside,
+            zeros_on_unit_circle=on_circle,
+            zeros_outside=outside,
+            description=desc,
+        )
+
+    @classmethod
+    def from_difference_equation(cls, text: str, fm_hz: Optional[float] = None) -> "TransferFunctionZ":
+        """Construye H(z) desde una ecuación en diferencias en texto (SS-2).
+
+        Acepta formas como ``y[n] = x[n] + 0.8*y[n-50]`` o
+        ``y[n] = 2*x[n] - 0.5*x[n-1] + 0.25*y[n-1]`` (coeficientes
+        decimales/científicos, signo y *)*. Los términos avanzados
+        (retardo negativo) se rechazan. Devuelve TransferFunctionZ con
+        b[k] de x[n-k] y a[k] = -coef_y[k] (a[0]=1).
+        """
+        if not isinstance(text, str) or "=" not in text:
+            raise SignalsError(SignalsStatus.INVALID, "Se espera una ecuacion 'y[n] = ...'")
+        lhs, rhs = text.split("=", 1)
+        if lhs.replace(" ", "") != "y[n]":
+            raise SignalsError(SignalsStatus.INVALID, "El lado izquierdo debe ser y[n]")
+        compact = rhs.replace(" ", "").replace("\t", "")
+        if not compact:
+            raise SignalsError(SignalsStatus.INVALID, "Lado derecho vacio")
+        # Escaneo de terminos con signo.
+        import re as _re
+
+        term_re = _re.compile(r"([+-]?)(?:(\d+(?:\.\d*)?|\.\d+)(?:[eE]([+-]?\d+))?\*?)?([xy])\[n(?:([+-])(\d+))?\]")
+        pos = 0
+        b_map: dict[int, float] = {}
+        y_map: dict[int, float] = {}
+        n_terms = 0
+        while pos < len(compact):
+            m = term_re.match(compact, pos)
+            if not m:
+                raise SignalsError(SignalsStatus.INVALID, f"Termino no reconocido en la ecuacion: {compact[pos:pos+24]!r}")
+            sign_s, coef_s, exp_s, var, delay_sign, delay_s = m.groups()
+            coef = float(coef_s) if coef_s else 1.0
+            if exp_s:
+                coef *= 10.0 ** int(exp_s)
+            if sign_s == "-":
+                coef = -coef
+            delay = 0
+            if delay_s is not None:
+                delay = int(delay_s) * (1 if delay_sign == "-" else -1)
+                # [n-k] -> retardo k (signo '-' en el corchete); [n+k] -> adelanto -k.
+                # La regex captura el signo dentro del corchete: '-' = retardo.
+                if delay_sign == "+":
+                    delay = -int(delay_s)
+            if delay < 0:
+                raise SignalsError(SignalsStatus.INVALID, "Terminos avanzados (adelantos) no soportados en TF causal")
+            if var == "x":
+                b_map[delay] = b_map.get(delay, 0.0) + coef
+            else:
+                if delay == 0:
+                    raise SignalsError(SignalsStatus.INVALID, "y[n] en el lado derecho sin retardo")
+                y_map[delay] = y_map.get(delay, 0.0) + coef
+            n_terms += 1
+            pos = m.end()
+        if n_terms == 0 or not b_map:
+            raise SignalsError(SignalsStatus.INVALID, "La ecuacion no contiene terminos de entrada x")
+        max_b = max(b_map)
+        b = [b_map.get(k, 0.0) for k in range(max_b + 1)]
+        max_a = max(y_map) if y_map else 0
+        a = [1.0] + [-y_map.get(k, 0.0) for k in range(1, max_a + 1)]
+        return cls(b=b, a=a, fm_hz=fm_hz)
 
 # ---------------------------------------------------------------------------
 # Continuous Transfer Function H(s) = N(s) / D(s)

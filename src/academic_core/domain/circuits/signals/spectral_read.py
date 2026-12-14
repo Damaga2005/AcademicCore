@@ -43,6 +43,8 @@ class InverseReadingResult:
     fundamental_hz: Optional[float]
     average_power: float
     steps: List[str]
+    L_interval: Tuple[int, int] = (0, 0)
+    delta_k: Optional[int] = None
 
 
 def solve_inverse_spectrum(
@@ -112,6 +114,26 @@ def solve_inverse_spectrum(
             elif window_kind in (WindowKind.HANN, WindowKind.HAMMING):
                 L = int(round(2.0 * float(N) / delta_k))
                 steps.append(f"   Para {window_kind.value}, Delta_F = 2/L -> L = 2*N / Delta_k = {L} muestras")
+    # Intervalo de L permitido por la cuantizacion del bin (SS-14):
+    # el cero leido esta a +-0.5 bin del verdadero.
+    L_interval = (L, L)
+    delta_k_used = None
+    if nulls:
+        delta_k_used = min(abs(n - p[0]) for n in nulls for p in peaks)
+        if delta_k_used and delta_k_used > 0:
+            dk = float(delta_k_used)
+            if window_kind == WindowKind.RECTANGULAR:
+                lo_f, hi_f = N / (dk + 0.5), (N / (dk - 0.5) if dk > 0.5 else float(N))
+            elif window_kind == WindowKind.TRIANGULAR:
+                lo_f = 2 * (N / (dk + 0.5)) + 1
+                hi_f = 2 * (N / (dk - 0.5) if dk > 0.5 else float(N)) + 1
+            elif window_kind in (WindowKind.HANN, WindowKind.HAMMING):
+                lo_f, hi_f = 2.0 * N / (dk + 0.5), (2.0 * N / (dk - 0.5) if dk > 0.5 else 2.0 * float(N))
+            else:
+                lo_f, hi_f = float(L), float(L)
+            import math as _math
+            L_interval = (max(1, int(_math.ceil(lo_f))), int(_math.floor(hi_f)))
+            steps.append(f"   Intervalo de L por cuantizacion del bin (+-0.5): [{L_interval[0]}, {L_interval[1]}] (estimacion {L})")
     else:
         steps.append(f"3. Longitud de ventana L = {L}")
 
@@ -188,6 +210,8 @@ def solve_inverse_spectrum(
     return InverseReadingResult(
         window_kind=window_kind,
         L=L,
+        L_interval=L_interval,
+        delta_k=delta_k_used,
         tones=tones,
         fundamental_F=fund_F,
         fundamental_hz=fund_hz,

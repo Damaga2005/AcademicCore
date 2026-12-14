@@ -130,6 +130,7 @@ from academic_core.domain.circuits.signals.lti import (
     ReverberatorIIR,
     SystemPropertiesReport,
     make_inverse_canceler,
+    analyze_system_properties_from_tf,
     verify_discrete_system_properties,
 )
 from academic_core.domain.circuits.signals.matched import (
@@ -457,6 +458,11 @@ from academic_core.domain.circuits.signals.transfer_function import (
     ResidueZResult,
     TransferFunctionS,
     TransferFunctionZ,
+    AbsImpulseSumReport,
+    FrequencyExtremaReport,
+    InverseSystemReport,
+    PoleZeroMultiplicityEntry,
+    PoleZeroMultiplicityReport,
     find_polynomial_roots,
     residuez,
 )
@@ -1083,6 +1089,12 @@ __all__ = [
     "compute_free_space_path_loss",
     "compute_friis_cascade",
     "compute_link_budget",
+    "AbsImpulseSumReport",
+    "FrequencyExtremaReport",
+    "InverseSystemReport",
+    "PoleZeroMultiplicityEntry",
+    "PoleZeroMultiplicityReport",
+    "analyze_system_properties_from_tf",
 ]
 
 

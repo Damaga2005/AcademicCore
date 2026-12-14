@@ -54,6 +54,7 @@ from academic_core.domain.circuits.signals.iir_design import (
 )
 from academic_core.domain.circuits.signals.lti import (
     SystemPropertiesReport,
+    analyze_system_properties_from_tf,
     verify_discrete_system_properties,
 )
 from academic_core.domain.circuits.signals.matched import (
@@ -1618,3 +1619,33 @@ class SignalsService:
     def tdm_demultiplex(mux, n_channels: int, samples_per_channel: int):
         """Demultiplexa una secuencia TDM round-robin."""
         return tdm_demultiplex(mux, n_channels, samples_per_channel)
+
+    @staticmethod
+    def system_properties_from_tf(tf):
+        """Propiedades razonadas desde la TF (lineal/TI/causal/estable) sin muestreo."""
+        return analyze_system_properties_from_tf(tf)
+
+    @staticmethod
+    def transfer_function_from_equation(text: str, fm_hz: float | None = None):
+        """Construye una TransferFunctionZ desde una ecuacion en diferencias en texto."""
+        return TransferFunctionZ.from_difference_equation(text, fm_hz=fm_hz)
+
+    @staticmethod
+    def tf_pole_zero_multiplicity(tf):
+        """Polos/ceros agrupados con multiplicidad y forma polar."""
+        return tf.pole_zero_multiplicity()
+
+    @staticmethod
+    def tf_sum_abs_impulse(tf, tol: float = 1e-9):
+        """Suma |h[n]| certificada con cota de cola geometrica."""
+        return tf.sum_abs_impulse_response_certified(tol=tol)
+
+    @staticmethod
+    def tf_frequency_extrema(tf):
+        """Extremos exactos de |H(F)| via derivada del cociente en cos(w)."""
+        return tf.frequency_response_extrema()
+
+    @staticmethod
+    def tf_inverse_system(tf):
+        """Informe del sistema inverso 1/H(z) (causalidad/estabilidad)."""
+        return tf.inverse_system_report()

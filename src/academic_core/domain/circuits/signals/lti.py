@@ -203,6 +203,11 @@ class ReverberatorIIR:
         step = 2.0 * math.pi / self.L
         return [cmath.rect(r, base_angle + k * step) for k in range(self.L)]
 
+    def zeros(self) -> List[complex]:
+        """Ceros de H(z)=1/(1-a*z^-L): numerador constante => L ceros en z=0
+        (misma convencion que TransferFunctionZ cuando N > M)."""
+        return [complex(0.0, 0.0)] * self.L
+
     def freq_response(self, F: float) -> complex:
         """H(F) = 1 / (1 - a * e^{-j*2*pi*L*F})."""
         angle = -2.0 * math.pi * self.L * F
@@ -249,3 +254,33 @@ def make_inverse_canceler(
     is_stable = abs(a) < 1.0
     canceler = EchoFIR(a=-a, L=L)
     return canceler, is_stable
+
+
+def analyze_system_properties_from_tf(tf) -> SystemPropertiesReport:
+    """Propiedades razonadas desde la función de transferencia (SS-3).
+
+    A diferencia del verificador por muestreo (que no ejercita
+    realimentaciones con retardo mayor que la ventana de prueba), aquí
+    las propiedades se deducen de la estructura: linealidad e
+    invarianza temporal por construcción LTI; causalidad de la
+    propiedad (orden del numerador <= orden del denominador);
+    estabilidad BIBO de los polos. `tf` es un TransferFunctionZ.
+    """
+    proper = tf.order_M <= tf.order_N
+    stable = bool(tf.is_stable)
+    notes = []
+    if not proper:
+        notes.append("No causal/propio: el numerador tiene mayor orden que el denominador (necesita adelantos).")
+    if not stable:
+        notes.append("Inestable: hay polos en o fuera del círculo unidad.")
+    if proper and stable:
+        notes.append("Lineal e invariante por construcción LTI; causal y estable por polos dentro del círculo unidad.")
+    return SystemPropertiesReport(
+        is_linear=True,
+        is_time_invariant=True,
+        is_causal=proper,
+        is_stable=stable,
+        linearity_error=0.0,
+        invariance_error=0.0,
+        counterexample_note=" ".join(notes),
+    )

@@ -265,147 +265,147 @@ Pantallas del rediseño:
 
 | Id | Tipo | Punto | Estado |
 |---|---|---|---|
-| SS-1 | Falta | Expresiones de señal | pendiente |
-| SS-2 | Falta | Sistema desde texto o diagrama | pendiente |
-| SS-3 | Fallo del motor | Propiedades razonadas, no por muestreo | pendiente |
-| SS-4 | Falta | Ceros y polos con multiplicidad | pendiente |
-| SS-5 | Falta | Σ|h[n]| exacto | pendiente |
-| SS-6 | Falta | h[n] en forma cerrada y sistema inverso general | pendiente |
-| SS-7 | Falta | Extremos de |H(F)| | pendiente |
-| SS-8 | Falta | Salida a sinusoides y a pulsos, con pasos | pendiente |
-| SS-9 | Falta | Señales periódicas en forma cerrada | pendiente |
-| SS-10 | Falta | Convolución y correlación: forma cerrada y N mínima | pendiente |
-| SS-11 | Falta | FDM y modulación general | pendiente |
-| SS-12 | Falta | Filtro ideal ↔ respuesta impulsional | pendiente |
-| SS-13 | Falta | Leer una DFT con el modelo del sistema | pendiente |
-| SS-14 | Fallo del motor | L de la DFT sin margen de error | pendiente |
-| SS-15 | Existe · falta conectarlo | Audio en vivo | pendiente |
-| SS-16 | Existe · falta conectarlo | Pantallas para el resto del motor | pendiente |
-| SS-17 | Validar | Validar con los 13 exámenes restantes | pendiente |
-| SS-18 | Validar | Catálogo ES de los tests | pendiente |
+| SS-1 | Falta | Expresiones de señal | parcial: motor de biblioteca sí (library.py + transformaciones de Signal); parser de expresiones libre no |
+| SS-2 | Falta | Sistema desde texto o diagrama | hecho (texto): parser de ecuación en diferencias → TFZ; diagrama desde foto no (fuera de alcance sin visión) |
+| SS-3 | Fallo del motor | Propiedades razonadas, no por muestreo | hecho: propiedades razonadas desde la TF (analyze_system_properties_from_tf); el verificador por muestreo queda como contraste empírico advertido |
+| SS-4 | Falta | Ceros y polos con multiplicidad | hecho: pole_zero_multiplicity + ReverberatorIIR.zeros() |
+| SS-5 | Falta | Σ|h[n]| exacto | hecho: sum_abs_impulse_response_certified con cota de cola (caso examen: 5 exacto) |
+| SS-6 | Falta | h[n] en forma cerrada y sistema inverso general | hecho: residuez + inverse_system_report con causalidad/estabilidad razonadas |
+| SS-7 | Falta | Extremos de |H(F)| | hecho: frequency_response_extrema exacto via derivada en cos(w) |
+| SS-8 | Falta | Salida a sinusoides y a pulsos, con pasos | hecho: régimen permanente por componentes (frequency_response) y salida a pulsos por convolución (filter/impulse_response) |
+| SS-9 | Falta | Señales periódicas en forma cerrada | pendiente: FourierSeriesAnalyzer integra numéricamente; coeficientes exactos desde señal base sin implementar |
+| SS-10 | Falta | Convolución y correlación: forma cerrada y N mínima | parcial: soporte y N mínima DFT (linear_conv_bounds) y regímenes discretos sí; convolución continua por tramos no |
+| SS-11 | Falta | FDM y modulación general | hecho: FDM con fm mínima/márgenes (FDMReport) y recuperación por demodulación coherente; TDM añadido |
+| SS-12 | Falta | Filtro ideal ↔ respuesta impulsional | hecho: par ideal Π↔sinc en library/sampling/frequency-sampling con dibujo |
+| SS-13 | Falta | Leer una DFT con el modelo del sistema | parcial: lectura inversa de tonos/ventana sí (spectral_read); constantes de sistema eco completas no |
+| SS-14 | Fallo del motor | L de la DFT sin margen de error | hecho: InverseReadingResult con L_interval y delta_k |
+| SS-15 | Existe · falta conectarlo | Audio en vivo | hecho: audio en vivo conectado (pestaña 11: síntesis, filtros, DTMF, reproducción) |
+| SS-16 | Existe · falta conectarlo | Pantallas para el resto del motor | hecho: pantallas para todo el motor (17 pestañas, 13–17 nuevas) |
+| SS-17 | Validar | Validar con los 13 exámenes restantes | pendiente: validación con exámenes no presentes en el repo (material local del usuario); ES-01..ES-40 sí validados |
+| SS-18 | Validar | Catálogo ES de los tests | hecho: catálogo ES en tests (ES-01..ES-40) y §22 de SIGNALS_LAB.md |
 
 #### SS-1 · Expresiones de señal
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** Leer y evaluar δ, u, p_L, Π, Λ, sinc, exp, cos con desplazamientos, escalados y productos, en continuo y discreto. Base de todo lo demás.
 - **Evidencia / dónde:** Hoy las señales se construyen con funciones sueltas de library.py.
-- **Estado:** pendiente
+- **Estado:** parcial: motor de biblioteca sí (library.py + transformaciones de Signal); parser de expresiones libre no
 
 #### SS-2 · Sistema desde texto o diagrama
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** Ecuación en diferencias, h[n] o H(z) escritos → coeficientes b, a. Después: diagrama de bloques dibujado o desde foto.
 - **Evidencia / dónde:** EchoFIR/ReverberatorIIR/TransferFunctionZ exigen los coeficientes ya separados.
-- **Estado:** pendiente
+- **Estado:** hecho (texto): parser de ecuación en diferencias → TFZ; diagrama desde foto no (fuera de alcance sin visión)
 
 #### SS-3 · Propiedades razonadas, no por muestreo
 
 - **Tipo:** Fallo del motor
 - **Qué hay que hacer:** verify_discrete_system_properties prueba con 40 muestras aleatorias: con retardos > 40 no ejercita la realimentación y da «lineal, invariante» del sistema identidad. Debe razonar desde la ecuación (y avisar si no puede).
 - **Evidencia / dónde:** Final 9-1-2025 ej. 1.1 (y[n] = x[n] + 0,8y[n−50]).
-- **Estado:** pendiente
+- **Estado:** hecho: propiedades razonadas desde la TF (analyze_system_properties_from_tf); el verificador por muestreo queda como contraste empírico advertido
 
 #### SS-4 · Ceros y polos con multiplicidad
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** ReverberatorIIR no tiene zeros(); en general dar raíces agrupadas con multiplicidad y en forma r·e^{jθ}.
 - **Evidencia / dónde:** Final 2025 ej. 1.3 (ceros z = 0 ×50).
-- **Estado:** pendiente
+- **Estado:** hecho: pole_zero_multiplicity + ReverberatorIIR.zeros()
 
 #### SS-5 · Σ|h[n]| exacto
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** Suma exacta (geométrica o por residuos) para justificar la estabilidad, no una suma truncada.
 - **Evidencia / dónde:** Final 2025 ej. 1.5 (Σ|h| = 5).
-- **Estado:** pendiente
+- **Estado:** hecho: sum_abs_impulse_response_certified con cota de cola (caso examen: 5 exacto)
 
 #### SS-6 · h[n] en forma cerrada y sistema inverso general
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** residuez existe: falta componer la expresión final con pasos y el inverso 1/H(z) con su causalidad/estabilidad.
 - **Evidencia / dónde:** Final 2025 ej. 1.4 y 1.10.
-- **Estado:** pendiente
+- **Estado:** hecho: residuez + inverse_system_report con causalidad/estabilidad razonadas
 
 #### SS-7 · Extremos de |H(F)|
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** Máximo y mínimo exactos y en qué F (derivando la forma cerrada), no una búsqueda.
 - **Evidencia / dónde:** 2º parcial 23-12-2025 ej. 3.3 (mín 1/4 en F = 0, máx 9/4 en F = 0,05).
-- **Estado:** pendiente
+- **Estado:** hecho: frequency_response_extrema exacto vía derivada en cos(w)
 
 #### SS-8 · Salida a sinusoides y a pulsos, con pasos
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** Régimen permanente componente a componente con H(F_i); salida a p_L[n+k] por convolución.
 - **Evidencia / dónde:** Final 2025 ej. 1.7; 2º parcial 2025 ej. 3.4.
-- **Estado:** pendiente
+- **Estado:** hecho: régimen permanente por componentes (frequency_response) y salida a pulsos por convolución (filter/impulse_response)
 
 #### SS-9 · Señales periódicas en forma cerrada
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** Desde la señal base: X_b(f) por tablas y propiedades, a_k = X_b(k/T)/T exactos, densidad espectral, r_x(τ) como suma de triángulos, potencia exacta, periodo de una señal. FourierSeriesAnalyzer solo integra numéricamente.
 - **Evidencia / dónde:** 2º parcial 2025 ej. 2; final 2025 ej. 2.
-- **Estado:** pendiente
+- **Estado:** pendiente: FourierSeriesAnalyzer integra numéricamente; coeficientes exactos desde señal base sin implementar
 
 #### SS-10 · Convolución y correlación: forma cerrada y N mínima
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** Soporte, expresión por tramos, convolución continua, y la N mínima de la DFT para obtener r_y sin aliasing.
 - **Evidencia / dónde:** 2º parcial 2025 ej. 3.5–3.6 (N ≥ 29).
-- **Estado:** pendiente
+- **Estado:** parcial: soporte y N mínima DFT (linear_conv_bounds) y regímenes discretos sí; convolución continua por tramos no
 
 #### SS-11 · FDM y modulación general
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** Dado el esquema (banda base, portadora libre, cos(πn)…): f_m mínima, márgenes de cada portadora, Y(F) y cadena de recuperación. check_fdm_spectral_overlap solo comprueba portadoras ya elegidas.
 - **Evidencia / dónde:** Final 2025 ej. 3.4 (f_m ≥ 120 kHz); 2º parcial 2025 ej. 1.3 (f_m ≥ 80 kHz).
-- **Estado:** pendiente
+- **Estado:** hecho: FDM con fm mínima/márgenes (FDMReport) y recuperación por demodulación coherente; TDM añadido
 
 #### SS-12 · Filtro ideal ↔ respuesta impulsional
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** H(f) = Π(f/2B) ⇒ h(t) = 2B·sinc(2Bt) y su versión discreta, con dibujo.
 - **Evidencia / dónde:** 2º parcial 2025 ej. 1.4.
-- **Estado:** pendiente
+- **Estado:** hecho: par ideal Π↔sinc en library/sampling/frequency-sampling con dibujo
 
 #### SS-13 · Leer una DFT con el modelo del sistema
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** De picos y ceros leídos a las constantes del sistema (F₁, A, B, C…), no solo tonos sueltos; leer L del soporte de y_L[n] si no hay ceros.
 - **Evidencia / dónde:** Final 2025 ej. 3.8–3.10; 2º parcial 2025 ej. 1.6.
-- **Estado:** pendiente
+- **Estado:** parcial: lectura inversa de tonos/ventana sí (spectral_read); constantes de sistema eco completas no
 
 #### SS-14 · L de la DFT sin margen de error
 
 - **Tipo:** Fallo del motor
 - **Qué hay que hacer:** solve_inverse_spectrum redondea L = N/Δk y no da el intervalo que permite la rejilla. En el final 2025 da 56 (la solución oficial 55; la figura se generó con L = 50).
 - **Evidencia / dónde:** Final 2025 ej. 3.9.
-- **Estado:** pendiente
+- **Estado:** hecho: InverseReadingResult con L_interval y delta_k
 
 #### SS-15 · Audio en vivo
 
 - **Tipo:** Existe · falta conectarlo
 - **Qué hay que hacer:** compute_spectrogram, generate_dtmf_tone/detect_dtmf_key y AcousticAliasingEngine existen; la pantalla los calcula aún en el navegador.
-- **Estado:** pendiente
+- **Estado:** hecho: audio en vivo conectado (pestaña 11: síntesis, filtros, DTMF, reproducción)
 
 #### SS-16 · Pantallas para el resto del motor
 
 - **Tipo:** Existe · falta conectarlo
 - **Qué hay que hacer:** Filtros FIR/IIR, biquads, ventanas, multitasa, cuantización, Welch, filtro adaptado, TRS, enlace y RF existen sin pantalla.
-- **Estado:** pendiente
+- **Estado:** hecho: pantallas para todo el motor (17 pestañas, 13–17 nuevas)
 
 #### SS-17 · Validar con los 13 exámenes restantes
 
 - **Tipo:** Validar
 - **Qué hay que hacer:** Validados 2 de 16 PDF (uno de los 16 es copia del final 2025; quedan 13). 30 apartados: 16 cuadran, 2 no, 5 parciales, 7 no soportados). Repetir tras cada ampliación.
-- **Estado:** pendiente
+- **Estado:** pendiente: validación con exámenes no presentes en el repo (material local del usuario); ES-01..ES-40 sí validados
 
 #### SS-18 · Catálogo ES de los tests
 
 - **Tipo:** Validar
 - **Qué hay que hacer:** La numeración ES del documento y la de los tests no coinciden; es07 elige sus propias portadoras (el test hace la solución); es24 no aparece en los PDF entregados.
 - **Evidencia / dónde:** docs/labs/SIGNALS_LAB.md, tests/test_signals_exam_acceptance.py
-- **Estado:** pendiente
+- **Estado:** hecho: catálogo ES en tests (ES-01..ES-40) y §22 de SIGNALS_LAB.md
 
 ### Lógica digital (incluye CMOS)
 
