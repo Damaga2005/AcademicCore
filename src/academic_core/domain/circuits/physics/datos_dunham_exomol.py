@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl), §9.208 (LiH), §9.209 (KCl), §9.210 (NaH), §9.211 (ScH).
+# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl), §9.208 (LiH), §9.209 (KCl), §9.210 (NaH), §9.211 (ScH), §9.213 (NaD).
 """Coeficientes Dunham de CO derivados de ExoMol Li2015 (conjunto derivado declarado).
 
 Ajuste por minimos cuadrados (declarado, no transcripcion directa) de los
@@ -1270,6 +1270,66 @@ def entrada_sch_cuarto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict:
 def nivel_sch_cm1(v: int, J: int) -> float:
     """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo ScH a cuarto orden."""
     c = SCH_CRUDOS_CM1
+    vv = v + 0.5
+    jj = J * (J + 1)
+    vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 6))
+    vib -= sum(c[f"A{l}"] * 0.5 ** l for l in range(1, 6))
+    rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3
+           + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5)
+    return vib + rot
+
+# NaD a cuarto orden (ajuste por etapas sobre Rivlin; dominio bajo declarado)
+NAD_CRUDOS_CM1 = {
+    "A1": 846.4287867221419,
+    "A2": -10.316739787409976,
+    "A3": 0.06336779640262404,
+    "A4": -0.0017212168561522787,
+    "A5": 2.598750000129985e-05,
+    "BR1": 2.556641411641337,
+    "BR2": -0.05085334326898663,
+    "RC2": -9.202366892195424e-05,
+    "RC3": 2.930741030273115e-09,
+    "RC4": 9.456445013579902e-13,
+    "RC5": -4.502268878114693e-15,
+}
+
+PROCEDENCIA_NAD_EXOMOL = {
+    "fuente": "ExoMol Rivlin, fichero de estados 23Na-2H__Rivlin.states (Zenodo 5363271; Rivlin et al.)",
+    "url": "https://zenodo.org/api/records/5363271/files/23Na-2H__Rivlin.states.bz2/content",
+    "acceso": "2026-12-14",
+    "metodo": "ajuste por etapas declarado (vibracional Chebyshev grado 5 sobre v<=6 a J=0; rotacional por v<=2/J<=10 con c1 lineal en (v+1/2) y constantes en v)",
+    "residuo_max_cm1_dominio_v2_J10": 0.020498617385328544,
+    "isotopologo": "23Na2H (NaD), distinto del 23Na1H integrado en la seccion 9.210",
+    "dominio": "v<=2, J<=10 declarado: fuera de ese dominio la expansion no representa los niveles Rivlin (residuo maximo medido 11.37 cm-1 en v<=9/J<=40 con el ajuste estandar)",
+}
+
+
+def entrada_nad_cuarto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_cuarto_orden (NaD Rivlin derivado)."""
+    c = NAD_CRUDOS_CM1
+    nu_e_cm = c["A1"]
+    factor = 100.0 * C_CM_S
+    return {
+        "frecuencia_vibracion_Hz": nu_e_cm * factor,
+        "constante_anarmonicidad_xe": -c["A2"] / nu_e_cm,
+        "constante_y_e": c["A3"] / nu_e_cm,
+        "constante_z_e": c["A4"] / nu_e_cm,
+        "constante_f_e": c["A5"] / nu_e_cm,
+        "constante_rotacional_Hz": c["BR1"] * factor,
+        "constante_acoplamiento_Hz": -c["BR2"] * factor,
+        "constante_distorsion_centrifuga_Hz": -c["RC2"] * factor,
+        "constante_H_e_Hz": -c["RC3"] * factor,
+        "constante_L_e_Hz": -c["RC4"] * factor,
+        "constante_M_e_Hz": -c["RC5"] * factor,
+        "v_inicial": v_inicial,
+        "J_inicial": J_inicial,
+        "rama": rama,
+    }
+
+
+def nivel_nad_cm1(v: int, J: int) -> float:
+    """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo NaD a cuarto orden."""
+    c = NAD_CRUDOS_CM1
     vv = v + 0.5
     jj = J * (J + 1)
     vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 6))
