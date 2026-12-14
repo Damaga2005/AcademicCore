@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl), §9.208 (LiH), §9.209 (KCl), §9.210 (NaH), §9.211 (ScH), §9.213 (NaD), §9.214 (CaO), §9.215 (HeH+).
+# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl), §9.208 (LiH), §9.209 (KCl), §9.210 (NaH), §9.211 (ScH), §9.213 (NaD), §9.214 (CaO), §9.215 (HeH+), §9.216 (3HeH+).
 """Coeficientes Dunham de CO derivados de ExoMol Li2015 (conjunto derivado declarado).
 
 Ajuste por minimos cuadrados (declarado, no transcripcion directa) de los
@@ -1511,6 +1511,66 @@ def entrada_heh_cuarto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict:
 def nivel_heh_cm1(v: int, J: int) -> float:
     """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo HeH+ a cuarto orden."""
     c = HEH_CRUDOS_CM1
+    vv = v + 0.5
+    jj = J * (J + 1)
+    vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 6))
+    vib -= sum(c[f"A{l}"] * 0.5 ** l for l in range(1, 6))
+    rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3
+           + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5)
+    return vib + rot
+
+# 3HeH+ a cuarto orden (ajuste por etapas sobre ADJSAAM; dominio minimo declarado)
+HEH3_CRUDOS_CM1 = {
+    "A1": 3323.289274307314,
+    "A2": -165.08074979168978,
+    "A3": 0.8276545416771919,
+    "A4": -0.14654958333548584,
+    "A5": -0.0003510833331733634,
+    "BR1": 37.217545507365536,
+    "BR2": -2.9918432609226158,
+    "RC2": -0.01819925440197519,
+    "RC3": 6.9155755926907874e-06,
+    "RC4": -4.868884778664454e-09,
+    "RC5": 2.5651186200005142e-12,
+}
+
+PROCEDENCIA_HEH3_EXOMOL = {
+    "fuente": "ExoMol ADJSAAM, fichero de estados 3He-1H_p__ADJSAAM.states (Zenodo 5716910; Tennyson et al. 2020 release)",
+    "url": "https://zenodo.org/api/records/5716910/files/3He-1H_p__ADJSAAM.states.bz2/content",
+    "acceso": "2026-12-14",
+    "isotopologo": "3He1H+ (cation molecular HeH+, isotopologo distinto del 4He1H+ de la seccion 9.215)",
+    "metodo": "ajuste por etapas declarado (vibracional Chebyshev grado 5 sobre v<=5 a J=0; rotacional por v<=1/J<=6 con c1 lineal en (v+1/2) y constantes en v; solo niveles ligados b)",
+    "residuo_max_cm1_dominio_v1_J6": 0.3512569801223435,
+    "dominio": "v<=1, J<=6 declarado: la expansion no representa ADJSAAM fuera de ahi (residuos medidos en la generacion: 3.89 cm-1 en v<=2/J<=10 y 225.53 cm-1 en v<=4/J<=20, solo niveles b); ajuste vibracional = interpolacion local a v<=5, no constantes Dunham globales",
+}
+
+
+def entrada_heh3_cuarto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_cuarto_orden (3HeH+ ADJSAAM derivado)."""
+    c = HEH3_CRUDOS_CM1
+    nu_e_cm = c["A1"]
+    factor = 100.0 * C_CM_S
+    return {
+        "frecuencia_vibracion_Hz": nu_e_cm * factor,
+        "constante_anarmonicidad_xe": -c["A2"] / nu_e_cm,
+        "constante_y_e": c["A3"] / nu_e_cm,
+        "constante_z_e": c["A4"] / nu_e_cm,
+        "constante_f_e": c["A5"] / nu_e_cm,
+        "constante_rotacional_Hz": c["BR1"] * factor,
+        "constante_acoplamiento_Hz": -c["BR2"] * factor,
+        "constante_distorsion_centrifuga_Hz": -c["RC2"] * factor,
+        "constante_H_e_Hz": -c["RC3"] * factor,
+        "constante_L_e_Hz": -c["RC4"] * factor,
+        "constante_M_e_Hz": -c["RC5"] * factor,
+        "v_inicial": v_inicial,
+        "J_inicial": J_inicial,
+        "rama": rama,
+    }
+
+
+def nivel_heh3_cm1(v: int, J: int) -> float:
+    """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo 3HeH+ a cuarto orden."""
+    c = HEH3_CRUDOS_CM1
     vv = v + 0.5
     jj = J * (J + 1)
     vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 6))
