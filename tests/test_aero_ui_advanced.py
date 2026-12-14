@@ -3389,6 +3389,28 @@ def test_globe_radio_kepleriano(panel):
 
     assert shim_fn is _radius_from_eccentric_km
 
+def test_globe_visibility_total_duration(panel):
+    from academic_core.ui.aero_visibility_geometry import (
+        _visibility_total_duration_s,
+    )
+
+    wins = ((0.0, 120.0, 60.0, 30.0, 5), (300.0, 420.0, 360.0, 10.0, 3))
+    assert _visibility_total_duration_s(wins) == 240.0
+    assert _visibility_total_duration_s(()) == 0.0
+    assert _visibility_total_duration_s(
+        ((10.0, 25.0, 15.0, 5.0, 2),)) == 15.0
+    from academic_core.ui.aero_globe_widget import _GlobeWidget
+
+    w = _GlobeWidget()
+    vw = getattr(w, "_visibility_windows", ())
+    esp = float(sum(x[1] - x[0] for x in vw))
+    assert _visibility_total_duration_s(vw) == pytest.approx(esp, rel=1e-12)
+    from academic_core.ui.aero_advanced import (
+        _visibility_total_duration_s as shim_fn,
+    )
+
+    assert shim_fn is _visibility_total_duration_s
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

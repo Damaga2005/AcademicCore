@@ -128,6 +128,13 @@ def _eclipse_max_duration_s(flags, sample_step_s):
         return 0.0
     return max(b - a for a, b in intervals) * sample_step_s
 
+
+def _visibility_total_duration_s(windows):
+    """Duración total visible (s): suma de (t1−t0) de las
+    ventanas (t0, t1, t_peak, elev_max_deg, n_muestras).
+    Sin ventanas, 0,0."""
+    return float(sum(w[1] - w[0] for w in windows))
+
 def _pass_eclipse_summary(visibility_windows, eclipse_flags):
     """Líneas de resumen en pantalla: pases sobre la estación (con la
     elevación máxima entre ventanas) y sombra de eclipse de la

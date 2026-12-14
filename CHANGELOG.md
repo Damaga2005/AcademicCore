@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: duración total de pases GS (245ª capa)
+
+- Nuevo `_visibility_total_duration_s` en el módulo por tema de visibilidad y línea «Pases GS total» en el widget (helper puro verificado sobre sintéticos cerrados e ISS: 418,5 s). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 1120 tareas (244ª capa)
 
 - El óptimo exacto con deadlines sube de 1100 a 1120 tareas con el presupuesto de 650000 nodos vigente (estructurado de 1120 en 627761 nodos). Puertas sin cambios (14 + 51).
