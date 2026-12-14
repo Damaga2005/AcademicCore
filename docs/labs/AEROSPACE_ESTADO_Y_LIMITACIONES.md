@@ -438,6 +438,10 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 237 (2026-12-12): Oleada 0/Workbench — velocidad radial kepleriana (AE-UI-001)
+
+- Helper puro nuevo `_radial_velocity_km_s_kepler` (n·a·e·sinE/(1−e·cosE) en km/s; None sin n/a o con e fuera de [0,1)) en `aero_orbit_geometry` (módulo por tema); el widget muestra «Vr Kepler» junto a la Vr/Vt por cuerda (solo con e≥0,01; son cantidades distintas: la de cuerda incluye el artefacto geométrico del intervalo y no es comparable) y el *shim* lo re-exporta con identidad verificada por test. Oráculos verificados: e=0 → 0 exacto, E=90°/e=0,2 → 1,5337271350395305 km/s cerrado exacto en circular de 6778 km y E=270° su negativo exacto, E=0/180 → 0, None en inválidos, e ISS consistencia entre helpers (a y n por sus vías). AE-UI-001 sigue PARCIAL: texturas/3D completo no. Puertas sin cambios: NO CERTIFICADO (14 + 51).
+
 ### Ampliación 236 (2026-12-12): Oleada 3 — B&B exacto hasta 1060 tareas (AE-GND-001)
 
 - El límite de tareas del óptimo exacto con deadlines sube de 1040 a 1060 y el presupuesto de nodos por defecto de 550000 a 600000 (la estructurada de 1060 lo excedía y fallaba cerrado, como debe ser), conservando cotas de capacidad, memoización por dominancia, poda de empates y la guarda fail-closed. Oráculo verificado: instancia estructurada de 1060 tareas (BIG+S1+S2+1057 rellenos imposibles) resuelta en 562331 nodos con el óptimo conocido (S1=10, S2=20, 20 bits); las aleatorias duras siguen UNSUPPORTED por presupuesto. AE-GND-001 sigue IMPLEMENTADO (básico). Puertas sin cambios: NO CERTIFICADO (14 + 51).
