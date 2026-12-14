@@ -53,7 +53,8 @@ class _F:
                  "Kp", "Vto", "Lambda", "Phi", "Gamma", "model", "N", "Ut",
                  "Idss", "Vp", "B", "Pb", "Is_g", "N_g", "Vt_g", "Rbm", "Irb",
                  "Cje", "Vje", "Mje", "Cjc", "Vjc", "Mjc", "Tf", "Tr", "Fc",
-                 "Tt", "Cjo", "p2")
+                 "Tt", "Cjo", "W", "Le", "Tox", "Uexp", "Ucrit", "Vmax",
+                 "Delta", "Xj", "Xd", "Neff", "U0")
 
     def __init__(self, **kw):
         for k in self.__slots__:
@@ -118,9 +119,13 @@ def _params_mos(comp):
     from academic_core.domain.circuits.mna.mosfet import extract_mosfet_params
     p = extract_mosfet_params(comp)
     if getattr(p, "model", "L1") == "L2":
-        # puente: el puerto Decimal a 17 cifras (sin puerto flotante propio
-        # todavia; correcto y suficiente para OP/MC, lento en TRAN grande)
-        return _F(polarity=p.polarity, p2=p)
+        return _F(polarity=p.polarity, model="L2", Kp=float(p.Kp),
+                  Vto=float(p.Vto), Lambda=float(p.Lambda), Phi=float(p.Phi),
+                  Gamma=float(p.Gamma), W=float(p.W), Le=float(p.Le),
+                  Tox=float(p.Tox), Uexp=float(p.Uexp), Ucrit=float(p.Ucrit),
+                  Vmax=float(p.Vmax), Delta=float(p.Delta), Xj=float(p.Xj),
+                  Xd=(float(p.Xd) if p.Xd is not None else None),
+                  Neff=float(p.Neff), U0=float(p.U0))
     return _F(polarity=p.polarity, Kp=float(p.Kp), Vto=float(p.Vto),
               Lambda=float(p.Lambda), Phi=float(p.Phi), Gamma=float(p.Gamma),
               model=p.model, N=float(p.N), Ut=float(p.Ut))
@@ -519,22 +524,8 @@ def _ekv_punto(vgs, vds, vsb, p):
 
 
 def _mos_punto(vd, vg, vs, vb, p):
-    if getattr(p, "p2", None) is not None:
-        from decimal import Decimal as _Dec
-        from decimal import localcontext as _lc
-
-        from academic_core.domain.circuits.mna.mosfet_nivel2 import (
-            mos2_operating_point,
-        )
-        with _lc() as _ctx:
-            _ctx.prec = 17
-            _op = mos2_operating_point(
-                _Dec(repr(vd)), _Dec(repr(vg)), _Dec(repr(vs)), _Dec(repr(vb)),
-                p.p2, _ctx)
-            if _op is None:
-                return None
-            return (float(_op[1]), float(_op[2]), float(_op[3]), float(_op[4]))
-    """(IDM, gm, gds, gmb_num) en marco de polaridad, como `mos_operating_point`."""
+    if getattr(p, "model", "L1") == "L2":
+        return _mos2_punto_f(vd, vg, vs, vb, p)
     s = _sign_mos(p.polarity)
     vgs, vds, vsb = s * (vg - vs), s * (vd - vs), s * (vs - vb)
     if p.model == "EKV":
@@ -646,6 +637,309 @@ def _jfet_f(vd, vg, vs, p):
     j_g = (-ggd, ggs + ggd, -ggs) if p.Is_g is not None else (0.0, 0.0, 0.0)
     j_s = (-gds, -(gm + ggs), gm + gds + ggs)
     return cur, (j_d, j_g, j_s)
+
+
+
+# ------------------------------------------------- MOS nivel 2 flotante ----
+# Traduccion float de mna/mosfet_nivel2.py (mismo subconjunto: NFS=0, sin
+# diodos de sustrato; Xd presente = NSUB>0). Devuelve (IDM, gm, gds, gmb_num)
+# en el marco normalizado, como _mos_punto.
+
+def _mos2_punto_f(vd, vg, vs, vb, p):
+    s = 1.0 if p.polarity == "NMOS" else -1.0
+    vds0 = s * (vd - vs)
+    if vds0 < 0:
+        inv = _mos2_punto_f(vs, vg, vd, vb, p)
+        if inv is None:
+            return None
+        idm_i, gm_i, gds_i, gmb_i = inv
+        return (-idm_i, -gm_i, gm_i + gds_i - gmb_i, -gmb_i)
+    lvgs = s * (vg - vs)
+    lvds = vds0
+    lvbs = s * (vb - vs)
+    phi = p.Phi
+    phi_min_vbs = phi - lvbs
+    if phi_min_vbs <= 0 and lvbs <= 0:
+        return None
+
+    def _sq(x):
+        return math.sqrt(x) if x > 0 else 0.0
+
+    if lvbs <= 0:
+        if phi_min_vbs <= 0:
+            return None
+        sarg1 = _sq(phi_min_vbs)
+        if sarg1 == 0:
+            return None
+        dsrgdb = -0.5 / sarg1
+        d2sdb2 = 0.5 * dsrgdb / phi_min_vbs
+    else:
+        sphi = _sq(phi)
+        sarg1 = sphi / (1.0 + 0.5 * lvbs / phi)
+        tmp = sarg1 / (phi * sphi)
+        dsrgdb = -0.5 * sarg1 * tmp
+        d2sdb2 = -dsrgdb * tmp
+    if lvbs - lvds <= 0:
+        barg = _sq(phi_min_vbs + lvds)
+        if barg == 0:
+            return None
+        dbrgdb = -0.5 / barg
+        d2bdb2 = 0.5 * dbrgdb / (phi_min_vbs + lvds)
+    else:
+        sphi = _sq(phi)
+        sphi3 = phi * sphi
+        barg = sphi / (1.0 + 0.5 * (lvbs - lvds) / phi)
+        tmp = barg / sphi3
+        dbrgdb = -0.5 * barg * tmp
+        d2bdb2 = -dbrgdb * tmp
+    cox = 3.9 * 8.854214871e-12 / p.Tox
+    if p.Delta:
+        factor = (0.125 * p.Delta * 2.0 * math.pi * 11.7 * 8.854214871e-12
+                  / (cox * p.Le * p.W))
+    else:
+        factor = 0.0
+    eta = 1.0 + factor
+    vbi = p.Vto - p.Gamma * _sq(phi)
+    vbin = vbi + factor * phi_min_vbs
+    xd = p.Xd if p.Xd is not None else 0.0
+    dgdvbs = dgdvds = dgddb2 = 0.0
+    args = argd = argxs = argxd = None
+    if p.Gamma > 0 or p.Xd is not None:
+        xwd = xd * barg
+        xws = xd * sarg1
+        argss = argsd = 0.0
+        dbargs = dbargd = 0.0
+        if p.Xj and p.Xj > 0:
+            tmp = 2.0 / p.Xj
+            argxs = 1.0 + xws * tmp
+            argxd = 1.0 + xwd * tmp
+            args = _sq(argxs)
+            argd = _sq(argxd)
+            tmp2 = 0.5 * p.Xj / p.Le
+            argss = tmp2 * (args - 1.0)
+            argsd = tmp2 * (argd - 1.0)
+        gamasd = p.Gamma * (1.0 - argss - argsd)
+        dbxwd = xd * dbrgdb
+        dbxws = xd * dsrgdb
+        if p.Xj and p.Xj > 0:
+            tmp = 0.5 / p.Le
+            dbargs = tmp * dbxws / args
+            dbargd = tmp * dbxwd / argd
+            dasdb2 = -xd * (d2sdb2 + dsrgdb * dsrgdb * xd / (p.Xj * argxs)) / (p.Le * args)
+            daddb2 = -xd * (d2bdb2 + dbrgdb * dbrgdb * xd / (p.Xj * argxd)) / (p.Le * argd)
+            dgddb2 = -0.5 * p.Gamma * (dasdb2 + daddb2)
+            ddxwd = -dbxwd
+            dgdvds = -p.Gamma * 0.5 * ddxwd / (p.Le * argd)
+        dgdvbs = -p.Gamma * (dbargs + dbargd)
+    else:
+        gamasd = p.Gamma
+    von = vbin + gamasd * sarg1
+    if lvgs <= vbin:
+        return (0.0, 0.0, 0.0, 0.0)
+    sarg3 = sarg1 ** 3
+    sbiarg = _sq(phi)
+    body = barg ** 3 - sarg3
+    gdbdv = 2.0 * gamasd * (barg * barg * dbrgdb - sarg1 * sarg1 * dsrgdb)
+    dodvbs = dgdvbs * sarg1 + gamasd * dsrgdb - factor
+    ufact = 1.0
+    dudvgs = dudvds = dudvbs = 0.0
+    ueff = p.U0 * 1e-4
+    vgst = lvgs - von
+    if p.Uexp and cox != 0:
+        tmp_crit = p.Ucrit * 11.7 * 8.854214871e-12 / cox
+        if vgst > tmp_crit and vgst != 0:
+            ufact = _exp(p.Uexp * math.log(tmp_crit / vgst)) if tmp_crit > 0 else 1.0
+            if not math.isfinite(ufact):
+                return None
+            ueff = p.U0 * 1e-4 * ufact
+            dudvgs = -ufact * p.Uexp / vgst
+            dudvbs = p.Uexp * ufact * dodvbs / vgst
+    vgsx = lvgs
+    gammad = gamasd / eta
+    if gammad > 0:
+        gammd2 = gammad * gammad
+        argv = (vgsx - vbin) / eta + phi_min_vbs
+        if argv <= 0:
+            vdsat = dsdvgs = dsdvbs = 0.0
+        else:
+            arg1 = _sq(1.0 + 4.0 * argv / gammd2)
+            vdsat = (vgsx - vbin) / eta + gammd2 * (1.0 - arg1) / 2.0
+            vdsat = max(vdsat, 0.0)
+            dsdvgs = (1.0 - 1.0 / arg1) / eta
+            dsdvbs = (gammad * (1.0 - arg1) + 2.0 * argv / (gammad * arg1)) / eta * dgdvbs \
+                + 1.0 / arg1 + factor * dsdvgs
+    else:
+        vdsat = max((vgsx - vbin) / eta, 0.0)
+        dsdvgs, dsdvbs = 1.0, 0.0
+    if p.Vmax and p.Vmax > 0:
+        vb_ = _vdsat_baum_f(vgsx, vbin, phi_min_vbs, gammad, sarg3, p, ueff, eta)
+        if vb_ is not None:
+            vdsat = vb_
+    xlamda = p.Lambda
+    dldvgs = dldvds = dldvbs = 0.0
+    bodys = body
+    gdbdvs = gdbdv
+    bsarg = barg
+    if lvds != 0:
+        gammad2 = gamasd
+        if lvbs - vdsat <= 0:
+            bsarg = _sq(vdsat + phi_min_vbs)
+            dbsrdb = -0.5 / bsarg if bsarg != 0 else 0.0
+        else:
+            sphi = _sq(phi)
+            sphi3 = phi * sphi
+            bsarg = sphi / (1.0 + 0.5 * (lvbs - vdsat) / phi)
+            dbsrdb = -0.5 * bsarg * bsarg / sphi3
+        bodys = bsarg ** 3 - sarg3
+        gdbdvs = 2.0 * gammad2 * (bsarg * bsarg * dbsrdb - sarg1 * sarg1 * dsrgdb)
+        if p.Xd is not None:
+            if not (p.Vmax and p.Vmax > 0):
+                if p.Lambda == 0:
+                    argv = (lvds - vdsat) / 4.0
+                    sargv = _sq(1.0 + argv * argv)
+                    arg1 = _sq(argv + sargv)
+                    xlfact = xd / (p.Le * lvds)
+                    xlamda = xlfact * arg1
+                    dldsat = lvds * xlamda / (8.0 * sargv)
+                else:
+                    dldsat = 0.0
+            else:
+                argv = (vgsx - vbin) / eta - vdsat
+                xlamda, dldsat, dsdvgs, dsdvbs = _baum_xlamda_f(
+                    p, ueff, lvds, vdsat, argv, gammad2, bsarg, sarg1, sarg3,
+                    dbsrdb, dsrgdb, gdbdvs, dgdvbs, bodys, factor, eta)
+            dldvgs = dldsat * dsdvgs
+            dldvds = -xlamda + dldsat
+            dldvbs = dldsat * dsdvbs
+    xwb = xd * sbiarg
+    xld = p.Le - xwb
+    clfact = 1.0 - xlamda * lvds
+    dldvds = -xlamda + dldvds
+    xleff = p.Le * clfact
+    deltal = xlamda * lvds * p.Le
+    if p.Xd is None:
+        xwb = 0.25e-6
+    if xleff < xwb:
+        xleff = xwb / (1.0 + (deltal - xld) / xwb)
+        clfact = xleff / p.Le
+        dfact = (xleff * xleff) / (xwb * xwb)
+        dldvgs *= dfact
+        dldvds *= dfact
+        dldvbs *= dfact
+    if clfact == 0:
+        return None
+    beta = p.Kp * p.W / p.Le
+    beta1 = beta * ufact / clfact
+    gammad = gamasd
+    if lvds <= 1e-10:
+        if lvgs <= von:
+            return (0.0, 0.0, 0.0, 0.0)
+        return (0.0, 0.0, beta1 * (lvgs - vbin - gammad * sarg1), 0.0)
+    if lvds <= vdsat:
+        core = ((lvgs - vbin - eta * lvds / 2.0) * lvds
+                - gammad * body / 1.5)
+        cdrain = beta1 * core
+        gm = cdrain * (dudvgs / ufact - dldvgs / clfact) + beta1 * lvds
+        gds = (cdrain * (dudvds / ufact - dldvds / clfact)
+               + beta1 * (lvgs - vbin - eta * lvds - gammad * barg))
+        gmbs = (cdrain * (dudvbs / ufact - dldvbs / clfact)
+                - beta1 * (gdbdv + dgdvbs * body / 1.5 - factor * lvds))
+    else:
+        cdrain = beta1 * ((lvgs - vbin - eta * vdsat / 2.0) * vdsat
+                          - gammad * bodys / 1.5)
+        gm = (cdrain * (dudvgs / ufact - dldvgs / clfact) + beta1 * vdsat
+              + beta1 * (lvgs - vbin - eta * vdsat - gammad * bsarg) * dsdvgs)
+        gds = (-cdrain * dldvds / clfact
+               - beta1 * dgdvds * bodys / 1.5)
+        gmbs = (cdrain * (dudvbs / ufact - dldvbs / clfact)
+                - beta1 * (gdbdvs + dgdvbs * bodys / 1.5 - factor * vdsat)
+                + beta1 * (lvgs - vbin - eta * vdsat - gammad * bsarg) * dsdvbs)
+    vals = (cdrain, gm, gds, gmbs)
+    if not all(math.isfinite(v) for v in vals):
+        return None
+    return vals
+
+
+def _baum_xlamda_f(p, ueff, lvds, vdsat, argv, gammad, bsarg, sarg1, sarg3,
+                   dbsrdb, dsrgdb, gdbdvs, dgdvbs, bodys, factor, eta):
+    xdv = p.Xd / math.sqrt(p.Neff) if p.Neff and p.Neff > 0 else 0.0
+    xlv = p.Vmax * xdv / (2.0 * ueff) if ueff else 0.0
+    vqchan = argv - gammad * bsarg
+    dqdsat = -1.0 + gammad * dbsrdb
+    vl = p.Vmax * p.Le
+    dfunds = vl * dqdsat - ueff * vqchan
+    dfundg = (vl - ueff * vdsat) / eta
+    dfundb = (-vl * (1.0 + dqdsat - factor / eta)
+              + ueff * (gdbdvs - dgdvbs * bodys / 1.5) / eta)
+    if dfunds == 0:
+        return p.Lambda, 0.0, 0.0, 0.0
+    dsdvgs = -dfundg / dfunds
+    dsdvbs = -dfundb / dfunds
+    argv2 = max(lvds - vdsat, 0.0)
+    xls = math.sqrt(xlv * xlv + argv2)
+    dldsat = xdv / (2.0 * xls) if xls else 0.0
+    xlfact = xdv / (p.Le * lvds) if lvds != 0 else 0.0
+    xlamda = xlfact * (xls - xlv)
+    dldsat = dldsat / p.Le
+    return xlamda, dldsat, dsdvgs, dsdvbs
+
+
+def _vdsat_baum_f(vgsx, vbin, phi_min_vbs, gammad, sarg3, p, ueff, eta):
+    gammd2 = gammad * gammad
+    v1 = (vgsx - vbin) / eta + phi_min_vbs
+    v2 = phi_min_vbs
+    xv = p.Vmax * p.Le / ueff if ueff else 0.0
+    a1 = gammad / 0.75
+    b1 = -2.0 * (v1 + xv)
+    c1 = -2.0 * gammad * xv
+    d1 = 2.0 * v1 * (v2 + xv) - v2 * v2 - 4.0 / 3.0 * gammad * sarg3
+    a = -b1
+    b = a1 * c1 - 4.0 * d1
+    c = -d1 * (a1 * a1 - 4.0 * b1) - c1 * c1
+    r = -a * a / 3.0 + b
+    s = 2.0 * a ** 3 / 27.0 - a * b / 3.0 + c
+    pv = s * s / 4.0 + r ** 3 / 27.0
+    p0 = abs(pv)
+    p2 = math.sqrt(p0)
+    if pv < 0:
+        ro = math.sqrt(s * s / 4.0 + p0)
+        ro = math.exp(math.log(ro) / 3.0) if ro > 0 else 0.0
+        fi = math.atan(-2.0 * p2 / s) if s != 0 else 0.0
+        y3 = 2.0 * ro * math.cos(fi / 3.0) - a / 3.0
+    else:
+        p3v = -s / 2.0 + p2
+        p3 = math.exp(math.log(abs(p3v)) / 3.0) if p3v != 0 else 0.0
+        p4v = -s / 2.0 - p2
+        p4 = math.exp(math.log(abs(p4v)) / 3.0) if p4v != 0 else 0.0
+        y3 = p3 + p4 - a / 3.0
+    a3sq = a1 * a1 / 4.0 - b1 + y3
+    b3sq = y3 * y3 / 4.0 - d1
+    if a3sq < 0 or b3sq < 0:
+        return None
+    a3 = math.sqrt(a3sq)
+    b3 = math.sqrt(b3sq)
+    xvalid = None
+    sig1 = (1.0, -1.0, 1.0, -1.0)
+    sig2 = (1.0, 1.0, -1.0, -1.0)
+    for i in range(4):
+        a4 = a1 / 2.0 + sig1[i] * a3
+        b4 = y3 / 2.0 + sig2[i] * b3
+        delta4 = a4 * a4 / 4.0 - b4
+        if delta4 < 0:
+            continue
+        tmp = math.sqrt(delta4)
+        for cand in (-a4 / 2.0 + tmp, -a4 / 2.0 - tmp):
+            if cand <= 0:
+                continue
+            poly = cand ** 4 + a1 * cand ** 3 + b1 * cand ** 2 + c1 * cand + d1
+            if abs(poly) > 1e-6:
+                continue
+            if xvalid is None or cand < xvalid:
+                xvalid = cand
+    if xvalid is None:
+        return None
+    vdsat = xvalid * xvalid - phi_min_vbs
+    return vdsat if vdsat > 0 else 0.0
 
 
 # --------------------------------------------------------------- Newton -----
