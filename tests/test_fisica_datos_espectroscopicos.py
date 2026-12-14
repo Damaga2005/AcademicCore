@@ -1156,3 +1156,22 @@ def test_df_completo_procedencia():
     assert dx.PROCEDENCIA_DF_HORIAI["desviacion_g1_g0_vs_tabla5_cm1"] == pytest.approx(1.7626871340326034e-06, rel=1e-9)
     assert dx.DF_Y_COMPLETO_CM1["Y10"] == pytest.approx(3000.081232, rel=1e-12)
     assert len(dx.entrada_df_completo(0, 0, "R")) == 47
+
+
+def test_nacl_completo_desde_cabezas():
+    # Op Dunham completo con los Yij convertidos (Watson) de la Tabla 5
+    # de Cabezas et al. 2016. R(0) contra la linea observada 1-0 J=1-0
+    # de la Tabla 12 del articulo: 361.5828 cm-1.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    r = _calc("niveles_moleculares_dunham_completo", dx.entrada_nacl_completo(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(361.5828, abs=0.01)
+
+
+def test_nacl_completo_procedencia():
+    # Conversion Uij->Yij (Watson, articulo) sin ajuste propio; residuo
+    # maximo contra las lineas calculadas de las Tablas 7/12 (medido).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_NACL_CABEZAS["residuo_max_cm1_vs_lineas_cabezas"] == pytest.approx(0.0006745958118585804, rel=1e-9)
+    assert dx.NACL_Y_COMPLETO_CM1["Y10"] == pytest.approx(364.68430671475016, rel=1e-12)
+    assert len(dx.entrada_nacl_completo(0, 0, "R")) == 47

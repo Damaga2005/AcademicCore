@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl), §9.208 (LiH), §9.209 (KCl), §9.210 (NaH), §9.211 (ScH), §9.213 (NaD), §9.214 (CaO), §9.215 (HeH+), §9.216 (3HeH+), §9.218 (HeD+), §9.219 (HD+), §9.220 (3He2H+), §9.222 (13C2), §9.223 (41K35Cl), §9.224 (23Na37Cl), §9.225 (39K37Cl), §9.226 (41K37Cl), §9.227 (26AlH), §9.228 (AlD), §9.233 (HCl), §9.234 (H37Cl), §9.235 (DCl), §9.236 (D37Cl), §9.237 (T35Cl), §9.238 (T37Cl), §9.240 (HCl completo), §9.241 (isotopologos HCl completo), §9.242 (N2), §9.243 (15N2/14N-15N TRINITY), §9.247 (CO completo), §9.248 (HF/DF completo).
+# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl), §9.208 (LiH), §9.209 (KCl), §9.210 (NaH), §9.211 (ScH), §9.213 (NaD), §9.214 (CaO), §9.215 (HeH+), §9.216 (3HeH+), §9.218 (HeD+), §9.219 (HD+), §9.220 (3He2H+), §9.222 (13C2), §9.223 (41K35Cl), §9.224 (23Na37Cl), §9.225 (39K37Cl), §9.226 (41K37Cl), §9.227 (26AlH), §9.228 (AlD), §9.233 (HCl), §9.234 (H37Cl), §9.235 (DCl), §9.236 (D37Cl), §9.237 (T35Cl), §9.238 (T37Cl), §9.240 (HCl completo), §9.241 (isotopologos HCl completo), §9.242 (N2), §9.243 (15N2/14N-15N TRINITY), §9.247 (CO completo), §9.248 (HF/DF completo), §9.250 (NaCl completo).
 """Coeficientes Dunham de CO derivados de ExoMol Li2015 (conjunto derivado declarado).
 
 Ajuste por minimos cuadrados (declarado, no transcripcion directa) de los
@@ -3582,6 +3582,59 @@ PROCEDENCIA_DF_HORIAI = {
 def entrada_df_completo(v_inicial: int, J_inicial: int, rama: str) -> dict:
     """Entrada lista para niveles_moleculares_dunham_completo (DF Tabla 4 Horiai-Uehara)."""
     c = DF_Y_COMPLETO_CM1
+    factor = 100.0 * C_CM_S
+    salida = {}
+    for l in range(9):
+        for j in range(9):
+            if 1 <= l + j <= 8:
+                clave = f"Y{l}{j}"
+                salida[clave + "_Hz"] = (c[clave] if clave in c else 0.0) * factor
+    salida["v_inicial"] = v_inicial
+    salida["J_inicial"] = J_inicial
+    salida["rama"] = rama
+    return salida
+
+# NaCl 23Na35Cl Dunham completo (Uij de Cabezas et al. 2016 convertidos con la formula de Watson del articulo)
+NACL_Y_COMPLETO_CM1 = {
+    "Y01": 0.2180650608200331,
+    "Y02": -6.017103118978448e-07,
+    "Y03": -3.423298309564753e-14,
+    "Y04": -1.3118804128306477e-19,
+    "Y05": 1.8111464262058117e-25,
+    "Y06": 6.394173467932582e-31,
+    "Y07": 2.093986759734902e-36,
+    "Y10": 364.68430671475016,
+    "Y11": -0.001624776043456446,
+    "Y12": 6.735868508628567e-10,
+    "Y13": 2.6367755850062736e-15,
+    "Y14": 4.398783979663846e-21,
+    "Y15": 5.285370635652049e-27,
+    "Y16": -3.6626186514864916e-32,
+    "Y20": -1.776140684422127,
+    "Y21": 5.152026746807946e-06,
+    "Y22": 1.017289419742037e-11,
+    "Y23": -9.541057624399e-18,
+    "Y24": -1.2835103097850622e-22,
+    "Y30": 0.005962936668870491,
+    "Y31": -6.056822776675105e-10,
+    "Y32": -1.1563617598979896e-13,
+    "Y40": -1.454292684896087e-05,
+}
+
+PROCEDENCIA_NACL_CABEZAS = {
+    "fuente": "Cabezas et al., High-resolution rotational spectrum, Dunham coefficients, and potential energy function of NaCl, Astrophys. J. 825:150 (2016), DOI 10.3847/0004-637X/825/2/150 (PDF abierto en IOP); Tabla 5 (Uij masa-independientes This Work y BOB Delta01(Cl)/Delta02(Cl)), Tabla 9 (masas) y Tablas 7/12 (lineas calculadas, validacion)",
+    "url": "https://iopscience.iop.org/article/10.3847/0004-637X/825/2/150/pdf",
+    "acceso": "2026-12-14",
+    "isotopologo": "23Na35Cl (isotopologo principal)",
+    "metodo": "conversion Watson del articulo: Y_kl = [U_kl + (m_e/M_Cl) Delta_kl(Cl)] mu^-(k+2l)/2 con mu de la Tabla 9, m_e=5.485799094e-4 amu; solo Delta01/Delta02(Cl) ajustados (resto 0). Los terminos Ylj no publicados en la Tabla 5 se suministran como 0.0 (truncamiento declarado de la fuente). Sin ajuste propio",
+    "residuo_max_cm1_vs_lineas_cabezas": 0.0006745958118585804,
+    "dominio": "validado contra las lineas calculadas de las Tablas 7 (J=1-0, v<=8) y 12 (banda 1-0) del articulo; uso declarado v<=8, J<=40",
+}
+
+
+def entrada_nacl_completo(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_dunham_completo (NaCl Cabezas 2016 convertido)."""
+    c = NACL_Y_COMPLETO_CM1
     factor = 100.0 * C_CM_S
     salida = {}
     for l in range(9):
