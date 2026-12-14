@@ -188,6 +188,18 @@ class TransientConfig:
     # sonda). Lo usa `sim_transitorio.integra` en los cortes de punto de control,
     # para que el resultado no dependa de dónde caen. None: como siempre.
     continuation: "TransientContinuation | None" = field(default=None, compare=False)
+    # Cargas de union (GP/diodo) al final del tramo anterior, para sembrar
+    # dyn_q/dyn_qd cuando el tramo arranca sin continuacion (quiebro real):
+    # sin esto, la siembra desde el OP del tramo nuevo pierde la carga que
+    # el flanco transfiere (medido: 0,03 V en el diodo con TT/CJO). Forma:
+    # {"dyn_q": {ref: ((Qbe, Qbc, Ibe, Ibc, VF, VR, Cbe, Cbc), ...)},
+    #  "dyn_qd": {ref: ((Q, I, VD, C), ...)}} (tuplas, mas reciente primero).
+    cargas_previas: dict | None = field(default=None, compare=False)
+    # Con continuacion cruzando un quiebro real de fuente: el estado (x y las
+    # historias dyn) continua, pero el predictor y BDF2 no usan pasos previos
+    # (h_hist/x_prev vacios: BDF2 arranca en BE como en SPICE en sus
+    # breakpoints; TR sigue con sus corrientes fisicas previas).
+    reiniciar_orden: bool = False
 
     def __post_init__(self):
         if not isinstance(self.method, str) or \
@@ -1737,6 +1749,18 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
                 _prov(TransientStatus.INVALID, 0), stats)
         dyn_qd[ref] = [(chd0[0], Decimal(0), vd0, chd0[1])]
 
+    _x_previa = None
+    if config.cargas_previas:
+        _cp = config.cargas_previas
+        for ref, hist_q in (_cp.get("dyn_q") or {}).items():
+            if ref in dyn_q:
+                dyn_q[ref] = [tuple(h) for h in hist_q]
+        for ref, hist_qd in (_cp.get("dyn_qd") or {}).items():
+            if ref in dyn_qd:
+                dyn_qd[ref] = [tuple(h) for h in hist_qd]
+        if _cp.get("x") is not None and len(_cp["x"]) == n:
+            _x_previa = list(_cp["x"])
+
     # Full unknown vector at t=0 (aux values seed Newton only).
     x0 = [Decimal(0)] * n
     for net, i in problem.node_index.items():
@@ -1750,6 +1774,12 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
     for c in system.ind_list:
         ref = c.ref.upper()
         x0[system.lk_index[ref]] = dyn_l[ref][0][0]
+
+    if _x_previa is not None:
+        # quiebro real con cargas: las tensiones iniciales son las del final
+        # del trozo anterior (continuas), no las del OP del trozo nuevo --
+        # si no, la primera corriente de carga ve un salto ficticio en vd
+        x0 = list(_x_previa)
 
     # TR carries i_C / v_L from step to step and never damps an error in
     # them. The t=0 solve gives i_C = 0 for a C without IC and the DC
@@ -1889,6 +1919,9 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
     # with a continuation the previous step sizes seed BDF2 and the predictors
     h_hist: list[Decimal] = list(cont.h_hist) if cont is not None else []
     x_prev_cont = cont.x_prev if cont is not None else None
+    if cont is not None and config.reiniciar_orden:
+        h_hist = []
+        x_prev_cont = None
     if observer is not None:
         from academic_core.domain.circuits.mna.problem import unknown_labels
         observer.transient_start(
