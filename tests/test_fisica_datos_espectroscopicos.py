@@ -843,3 +843,26 @@ def test_hcl37_dominio_declarado():
     assert "v<=2" in dx.PROCEDENCIA_HCL37_IAO["dominio"]
     assert "H37Cl" in dx.PROCEDENCIA_HCL37_IAO["isotopologo"]
     assert dx.HCL37_CRUDOS_CM1["A1"] == pytest.approx(2988.6301, abs=0.01)
+
+
+def test_dcl_cuarto_desde_iao():
+    # Niveles relativos transcritos del Anexo 4 (D35Cl, Tvj-T00), dominio
+    # v<=2/J<=10: (1,1)=2101.6178701, (0,1)=10.7839841,
+    # (2,2)=4159.434444 cm-1. R(0) contra E(1,1).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_dcl_cm1(1, 1) == pytest.approx(2101.6178701, abs=0.02)
+    assert dx.nivel_dcl_cm1(0, 1) == pytest.approx(10.7839841, abs=0.005)
+    assert dx.nivel_dcl_cm1(2, 2) == pytest.approx(4159.434444, abs=0.02)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_dcl_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(2101.6178701, abs=0.02)
+
+
+def test_dcl_dominio_declarado():
+    # Isotopologo D35Cl del HCl de la seccion 9.233 (misma fuente IAO);
+    # dominio v<=2/J<=10 (7.89 cm-1 medidos en v<=8/J<=40).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_DCL_IAO["residuo_max_cm1_dominio_v2_J10"] == pytest.approx(0.0278520472411401, rel=1e-9)
+    assert "v<=2" in dx.PROCEDENCIA_DCL_IAO["dominio"]
+    assert "D35Cl" in dx.PROCEDENCIA_DCL_IAO["isotopologo"]
+    assert dx.DCL_CRUDOS_CM1["A1"] == pytest.approx(2145.1185, abs=0.01)
