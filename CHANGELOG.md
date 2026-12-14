@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: tiempo entre anomalías medias (233ª capa)
+
+- Nuevo `_time_between_mean_anomalies_s` en el módulo por tema de órbita y línea «T. a perigeo Kepler» en el widget (helper puro verificado sobre cerrados circulares exactos e identidad ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-12 — AerospaceLab: sombra máxima por intervalo (232ª capa)
 
 - Nuevo `_eclipse_max_duration_s` en el módulo por tema de visibilidad y línea «Sombra máx.» en el widget (helper puro verificado sobre sintéticos cerrados e ISS: intervalo único de 2100 s). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).

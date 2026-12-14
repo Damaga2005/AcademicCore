@@ -897,3 +897,16 @@ def _eccentric_anomaly_from_mean_deg(mean_anom_deg, ecc):
         if abs(step) < 1e-12:
             break
     return math.degrees(e_anom) % 360.0
+
+
+def _time_between_mean_anomalies_s(from_deg, to_deg, radii_m,
+                                   mu_km3_s2=398600.4418):
+    """Tiempo (s) para avanzar en anomalía media de `from_deg`
+    a `to_deg` en sentido directo (grados, módulo 360) en la
+    vía Kepler: ΔM/n con n=_mean_motion_rad_s_kepler.
+    None sin movimiento medio."""
+    n_rad = _mean_motion_rad_s_kepler(radii_m, mu_km3_s2)
+    if n_rad is None:
+        return None
+    delta_rad = math.radians((to_deg - from_deg) % 360.0)
+    return delta_rad / n_rad

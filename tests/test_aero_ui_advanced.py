@@ -3026,6 +3026,44 @@ def test_globe_eclipse_max_duration(panel):
 
     assert shim_fn is _eclipse_max_duration_s
 
+def test_globe_tiempo_entre_anomalias_medias(panel):
+    import math
+
+    from academic_core.ui.aero_orbit_geometry import (
+        _kepler_period_s,
+        _mean_anomaly_deg,
+        _mean_motion_rad_s_kepler,
+        _time_between_mean_anomalies_s,
+    )
+
+    radii = [6778000.0] * 8
+    n_rad = math.sqrt(398600.4418 / 6778.0 ** 3)
+    assert _time_between_mean_anomalies_s(
+        350.0, 10.0, radii) == pytest.approx(
+        math.radians(20.0) / n_rad, rel=1e-12)
+    assert _time_between_mean_anomalies_s(
+        10.0, 350.0, radii) == pytest.approx(
+        math.radians(340.0) / n_rad, rel=1e-12)
+    assert _time_between_mean_anomalies_s(45.0, 45.0, radii) == 0.0
+    assert _time_between_mean_anomalies_s(
+        0.0, 90.0, radii) == pytest.approx(
+        _kepler_period_s(radii) / 4.0, rel=1e-12)
+    assert _time_between_mean_anomalies_s(0.0, 90.0, None) is None
+    assert _time_between_mean_anomalies_s(0.0, 90.0, radii, 0.0) is None
+    from academic_core.ui.aero_globe_widget import _GlobeWidget
+
+    w = _GlobeWidget()
+    m_head = _mean_anomaly_deg(w.track_points, w._track_radii)
+    dt = _time_between_mean_anomalies_s(m_head, 0.0, w._track_radii)
+    esp = math.radians((360.0 - m_head) % 360.0) / _mean_motion_rad_s_kepler(
+        w._track_radii)
+    assert dt == pytest.approx(esp, rel=1e-12)
+    from academic_core.ui.aero_advanced import (
+        _time_between_mean_anomalies_s as shim_fn,
+    )
+
+    assert shim_fn is _time_between_mean_anomalies_s
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

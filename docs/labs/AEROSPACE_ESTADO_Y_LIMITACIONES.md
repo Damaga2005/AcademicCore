@@ -438,6 +438,10 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 233 (2026-12-12): Oleada 0/Workbench — tiempo entre anomalías medias (AE-UI-001)
+
+- Helper puro nuevo `_time_between_mean_anomalies_s` (ΔM directo en ° → rad / n kepleriano; None sin movimiento medio) en `aero_orbit_geometry` (módulo por tema); el widget muestra «T. a perigeo Kepler» desde la anomalía media de la cabeza y el *shim* lo re-exporta con identidad verificada por test. Oráculos verificados: 308,5253276088817 s cerrados exactos de 350°→10° (y 5244,93 s de 10°→350°) en circular de 6778 km, 0,0 sin avance, cuarto de periodo exacto para 90°, None sin radios o con μ=0, y en ISS identidad exacta con (360−M)/n. AE-UI-001 sigue PARCIAL: texturas/3D completo no. Puertas sin cambios: NO CERTIFICADO (14 + 51).
+
 ### Ampliación 232 (2026-12-12): Oleada 0/Workbench — sombra máxima por intervalo (AE-UI-001)
 
 - Helper puro nuevo `_eclipse_max_duration_s` (intervalo de sombra más largo × paso muestral, vía `_eclipse_intervals`; None sin paso positivo, 0,0 sin sombra) en `aero_visibility_geometry` (módulo por tema); el widget muestra «Sombra máx. ≈ X s» junto a la total de la capa 231 y el *shim* lo re-exporta con identidad verificada por test. Oráculos verificados: 30,0 s cerrado exacto en sintético (intervalos de 1/3/1 muestras × 10 s), 0,0 sin banderas o sin sombra, 10,0 s con intervalo final de 2×5 s, None con paso nulo/negativo/ausente, máx ≤ total, y en el preset ISS intervalo único (1,8) → 2100 s = total. AE-UI-001 sigue PARCIAL: texturas/3D completo no. Puertas sin cambios: NO CERTIFICADO (14 + 51).
