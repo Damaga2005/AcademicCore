@@ -1036,3 +1036,25 @@ def test_tcl37_completo_procedencia():
     assert dx.PROCEDENCIA_TCL37_COMPLETO_IAO["residuo_max_cm1_vs_anexo4"] == pytest.approx(5.496985977515578e-08, rel=1e-9)
     assert dx.TCL37_Y_COMPLETO_CM1["Y10"] == pytest.approx(1772.74657336, rel=1e-12)
     assert dx.TCL37_Y_COMPLETO_CM1["Y01"] > 0
+
+
+def test_n2_cuarto_desde_exomol():
+    # Niveles X transcritos TRINITY (14N2), dominio v<=4/J<=20:
+    # (1,1)=2333.855986, (0,1)=3.979161, (0,2)=11.937345 cm-1. R(0) vs E(1,1).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_n2_cm1(1, 1) == pytest.approx(2333.855986, abs=0.02)
+    assert dx.nivel_n2_cm1(0, 1) == pytest.approx(3.979161, abs=0.005)
+    assert dx.nivel_n2_cm1(0, 2) == pytest.approx(11.937345, abs=0.005)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_n2_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(2333.855986, abs=0.02)
+
+
+def test_n2_dominio_declarado():
+    # Fuente TRINITY provisional (manuscript under review, declarado);
+    # homonuclear sin filtro de espin nuclear en el fichero.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_N2_EXOMOL["residuo_max_cm1_dominio_v4_J20"] == pytest.approx(0.02668203153189097, rel=1e-9)
+    assert "v<=4" in dx.PROCEDENCIA_N2_EXOMOL["dominio"]
+    assert "TRINITY" in dx.PROCEDENCIA_N2_EXOMOL["fuente"]
+    assert dx.N2_CRUDOS_CM1["A1"] == pytest.approx(2358.5297, abs=0.01)

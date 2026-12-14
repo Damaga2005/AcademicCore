@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl), §9.208 (LiH), §9.209 (KCl), §9.210 (NaH), §9.211 (ScH), §9.213 (NaD), §9.214 (CaO), §9.215 (HeH+), §9.216 (3HeH+), §9.218 (HeD+), §9.219 (HD+), §9.220 (3He2H+), §9.222 (13C2), §9.223 (41K35Cl), §9.224 (23Na37Cl), §9.225 (39K37Cl), §9.226 (41K37Cl), §9.227 (26AlH), §9.228 (AlD), §9.233 (HCl), §9.234 (H37Cl), §9.235 (DCl), §9.236 (D37Cl), §9.237 (T35Cl), §9.238 (T37Cl), §9.240 (HCl completo), §9.241 (isotopologos HCl completo).
+# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl), §9.208 (LiH), §9.209 (KCl), §9.210 (NaH), §9.211 (ScH), §9.213 (NaD), §9.214 (CaO), §9.215 (HeH+), §9.216 (3HeH+), §9.218 (HeD+), §9.219 (HD+), §9.220 (3He2H+), §9.222 (13C2), §9.223 (41K35Cl), §9.224 (23Na37Cl), §9.225 (39K37Cl), §9.226 (41K37Cl), §9.227 (26AlH), §9.228 (AlD), §9.233 (HCl), §9.234 (H37Cl), §9.235 (DCl), §9.236 (D37Cl), §9.237 (T35Cl), §9.238 (T37Cl), §9.240 (HCl completo), §9.241 (isotopologos HCl completo), §9.242 (N2).
 """Coeficientes Dunham de CO derivados de ExoMol Li2015 (conjunto derivado declarado).
 
 Ajuste por minimos cuadrados (declarado, no transcripcion directa) de los
@@ -3208,3 +3208,63 @@ def entrada_tcl37_completo(v_inicial: int, J_inicial: int, rama: str) -> dict:
     salida["J_inicial"] = J_inicial
     salida["rama"] = rama
     return salida
+
+# N2 (14N2) a cuarto orden (ajuste por etapas sobre TRINITY de ExoMol; estado X fundamental)
+N2_CRUDOS_CM1 = {
+    "A1": 2358.529670829706,
+    "A2": -14.296940028747347,
+    "A3": -0.007661940707815592,
+    "A4": 0.0002121047493544321,
+    "A5": -1.4464743573902538e-05,
+    "BR1": 1.998370849632175,
+    "BR2": -0.01745159810611441,
+    "RC2": -5.762274374665269e-06,
+    "RC3": 3.1941675455580786e-12,
+    "RC4": 3.1042275186130835e-15,
+    "RC5": -3.0190215520946834e-18,
+}
+
+PROCEDENCIA_N2_EXOMOL = {
+    "fuente": "ExoMol TRINITY, fichero de estados 14N2__TRINITY.states (https://exomol.com/db/N2/14N2/TRINITY/; Clark-Brown, Yurchenko y Tennyson, MNRAS sometido 2021; line list provisional: el propio portal advierte manuscript under review)",
+    "url": "https://exomol.com/db/N2/14N2/TRINITY/14N2__TRINITY.states.bz2",
+    "acceso": "2026-12-14",
+    "isotopologo": "14N2 (isotopologo principal); homonuclear: el fichero enumera todos los J para cada v (sin filtrar por estadistica de espin nuclear), el ajuste se declara sobre los niveles listados",
+    "metodo": "ajuste por etapas declarado sobre los niveles X1Sig_g+ del fichero TRINITY (vibracional Chebyshev grado 5; rotacional por v con c1 lineal en (v+1/2) y constantes en v)",
+    "residuo_max_cm1_dominio_v4_J20": 0.02668203153189097,
+    "dominio": "v<=4, J<=20 declarado: fuera de ahi la expansion no representa TRINITY (residuo medido en la generacion: 0.79 cm-1 en v<=9/J<=40)",
+}
+
+
+def entrada_n2_cuarto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_cuarto_orden (N2 TRINITY derivado)."""
+    c = N2_CRUDOS_CM1
+    nu_e_cm = c["A1"]
+    factor = 100.0 * C_CM_S
+    return {
+        "frecuencia_vibracion_Hz": nu_e_cm * factor,
+        "constante_anarmonicidad_xe": -c["A2"] / nu_e_cm,
+        "constante_y_e": c["A3"] / nu_e_cm,
+        "constante_z_e": c["A4"] / nu_e_cm,
+        "constante_f_e": c["A5"] / nu_e_cm,
+        "constante_rotacional_Hz": c["BR1"] * factor,
+        "constante_acoplamiento_Hz": -c["BR2"] * factor,
+        "constante_distorsion_centrifuga_Hz": -c["RC2"] * factor,
+        "constante_H_e_Hz": -c["RC3"] * factor,
+        "constante_L_e_Hz": -c["RC4"] * factor,
+        "constante_M_e_Hz": -c["RC5"] * factor,
+        "v_inicial": v_inicial,
+        "J_inicial": J_inicial,
+        "rama": rama,
+    }
+
+
+def nivel_n2_cm1(v: int, J: int) -> float:
+    """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo N2 a cuarto orden."""
+    c = N2_CRUDOS_CM1
+    vv = v + 0.5
+    jj = J * (J + 1)
+    vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 6))
+    vib -= sum(c[f"A{l}"] * 0.5 ** l for l in range(1, 6))
+    rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3
+           + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5)
+    return vib + rot
