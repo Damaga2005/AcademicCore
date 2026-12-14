@@ -519,3 +519,43 @@ def test_es165_meiji2024_q1g_coeficientes_gibbs():
     fm = 0.5 * (-math.pi + eps) * abs(-math.pi + eps)
     assert fp == pytest.approx(math.pi ** 2 / 2.0, abs=1e-3)
     assert fp - fm == pytest.approx(math.pi ** 2, abs=2e-3)
+
+
+# --------------------------------------------------------------- Linkoping TSRT12
+
+def test_es166_liu2026_p1a_primera_orden():
+    """Linkoping Univ. (Suecia) TSRT12 Reglerteknik tentamen 21-8-2026,
+    soluciones cortas oficiales (isy.gitlab-pages.liu.se, dominio oficial):
+    P1a: G(s)=b/(s+a) con escalon de amplitud 2; valor final 0.25 y 63% en
+    t~=0.5 s => a=2, b=0.25. Luego G(s)=0.25/(s+2), ganancia DC b/a=0.125.
+    """
+    tf = TransferFunctionS(num=[0.25], den=[1.0, 2.0])
+    assert tf.poles()[0] == pytest.approx(complex(-2.0, 0.0))
+    assert tf.evaluate_s(0j) == pytest.approx(complex(0.125, 0.0))
+    assert 2.0 * tf.evaluate_s(0j).real == pytest.approx(0.25)
+
+
+def test_es167_liu2025_p1a_ganancia_tau():
+    """Linkoping TSRT12 tentamen 22-8-2025 P1a (soluciones oficiales):
+    ganancia estatica 2, constante de tiempo 2, entrada escalon de valor 2
+    => salida estacionaria 4 (63% en t=2). G(s)=2/(2s+1)=1/(s+0.5).
+    """
+    tf = TransferFunctionS(num=[1.0], den=[1.0, 0.5])
+    assert tf.poles()[0] == pytest.approx(complex(-0.5, 0.0))
+    assert tf.evaluate_s(0j) == pytest.approx(complex(2.0, 0.0))
+    assert 2.0 * tf.evaluate_s(0j).real == pytest.approx(4.0)
+
+
+def test_es168_liu2025_p5_sensibilidad():
+    """Linkoping TSRT12 22-8-2025 P5: G(s)=1/(s+1), S(s)=(s+1)/(s+1+K),
+    T(s)=K/(s+1+K). Oficial: |S(iw)|=sqrt(1+w^2)/sqrt((1+K)^2+w^2) < 1
+    para todo w, K>0. Instancia K=2: |S(0)|=1/3, |T(0)|=2/3, S+T=1 en s=0.
+    """
+    S = TransferFunctionS(num=[1.0, 1.0], den=[1.0, 3.0])
+    T = TransferFunctionS(num=[2.0], den=[1.0, 3.0])
+    for w in (0.0, 1.0, 10.0):
+        assert abs(S.evaluate_s(complex(0.0, w))) == pytest.approx(
+            math.sqrt(1.0 + w * w) / math.sqrt(9.0 + w * w), rel=1e-9)
+        assert abs(T.evaluate_s(complex(0.0, w))) == pytest.approx(2.0 / math.sqrt(9.0 + w * w), rel=1e-9)
+        assert abs(S.evaluate_s(complex(0.0, w))) < 1.0
+    assert S.evaluate_s(0j) + T.evaluate_s(0j) == pytest.approx(complex(1.0, 0.0))

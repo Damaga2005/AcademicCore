@@ -269,3 +269,12 @@ Notas:
 - **NTU Taiwán (cc.ee.ntu.edu.tw/~fengli)**: slides oficiales de introducción
   a Señales y Sistemas descargadas (con imágenes); sin ejercicios/exámenes
   resueltos localizables en esta pasada.
+
+
+## Undécima pasada (2026-12-14): Linköping TSRT12, Columbia
+
+| Fuente | Examen | Clase | Cobertura |
+|---|---|---|---|
+| Linköping Univ. (Suecia), isy.gitlab-pages.liu.se (oficial) | TSRT12 Reglerteknik, tentámenes 22-8-2025 y 21-8-2026 (soluciones cortas oficiales) | Oficial (dominio) | ES-166 (2026 P1a: G(s)=0.25/(s+2), a=2, b=0.25), ES-167 (2025 P1a: ganancia 2, τ=2), ES-168 (2025 P5: S/T con K=2, \|S(iω)\|<1) |
+| Columbia EE (EE. UU.), ee.columbia.edu/~barryr | Página de exámenes ELEN3801 | Negativo: Cloudflare 403 («Just a moment...») tanto vía shell como vía fetch del runtime | — |
+| TU Wien (Austria), VOWI (FS Informatik) | Beispielsammlung WS2021 | Negativo: el enlace devuelve HTML (protección), no PDF | — |
