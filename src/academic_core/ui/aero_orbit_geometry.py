@@ -910,3 +910,18 @@ def _time_between_mean_anomalies_s(from_deg, to_deg, radii_m,
         return None
     delta_rad = math.radians((to_deg - from_deg) % 360.0)
     return delta_rad / n_rad
+
+
+def _true_anomaly_rate_deg_s_kepler(nu_deg, ecc, radii_m,
+                                   mu_km3_s2=398600.4418):
+    """Taxa analítica kepleriana de ν (°/s): n(1+e·cosν)²/
+    (1−e²)^(3/2) con n en rad/s. None sin n o con e fuera
+    de [0,1)."""
+    if ecc is None or ecc < 0 or ecc >= 1:
+        return None
+    n_rad = _mean_motion_rad_s_kepler(radii_m, mu_km3_s2)
+    if n_rad is None:
+        return None
+    nu = math.radians(nu_deg)
+    factor = (1.0 + ecc * math.cos(nu)) ** 2 / (1.0 - ecc * ecc) ** 1.5
+    return math.degrees(n_rad * factor)
