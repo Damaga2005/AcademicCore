@@ -45,6 +45,7 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation, Overflow
 
 from academic_core.domain.circuits.circuit import Component
+from academic_core.domain.circuits.mna.diode import depletion_charge  # noqa: F401  (re-export)
 from academic_core.domain.circuits.mna.errors import InvalidCircuitError
 from academic_core.domain.circuits.math.trig import make_context
 from academic_core.domain.circuits.units import (
@@ -612,45 +613,6 @@ def bjt_companion(
 _IRB_A = Decimal("14.59025")
 _IRB_B = Decimal("2.4317")
 _IRB_XMIN = Decimal("1e-9")
-
-
-def depletion_charge(v, cjo, vj, m, fc, ctx) -> tuple[Decimal, Decimal]:
-    """(Q, C) of a junction depletion capacitance at voltage `v` (forward sign).
-
-    SPICE form: C = CJO·(1−v/VJ)^(−M) for v < FC·VJ, linear in v beyond
-    (C and Q both continuous at FC·VJ). Q(0) = 0. `m` in (0, 1), `fc` in (0, 1).
-    """
-    if cjo == 0:
-        return Decimal(0), Decimal(0)
-    fcv = ctx.multiply(fc, vj)
-    if v < fcv:
-        u = ctx.subtract(Decimal(1), ctx.divide(v, vj))
-        c = ctx.multiply(cjo, ctx.power(u, ctx.minus(m)))
-        if m == 1:
-            q = ctx.minus(ctx.multiply(ctx.multiply(cjo, vj), ctx.ln(u)))
-        else:
-            q = ctx.multiply(ctx.divide(ctx.multiply(cjo, vj),
-                                        ctx.subtract(Decimal(1), m)),
-                             ctx.subtract(Decimal(1), ctx.power(u, ctx.subtract(Decimal(1), m))))
-        return q, c
-    denom = ctx.power(ctx.subtract(Decimal(1), fc), ctx.add(Decimal(1), m))
-    alfa = ctx.divide(ctx.multiply(cjo, ctx.subtract(Decimal(1),
-                        ctx.multiply(fc, ctx.add(Decimal(1), m)))), denom)
-    beta = ctx.divide(ctx.multiply(cjo, m), ctx.multiply(vj, denom))
-    c = ctx.add(alfa, ctx.multiply(beta, v))
-    u_fc = ctx.subtract(Decimal(1), fc)
-    if m == 1:
-        q_fc = ctx.minus(ctx.multiply(ctx.multiply(cjo, vj), ctx.ln(u_fc)))
-    else:
-        q_fc = ctx.multiply(ctx.divide(ctx.multiply(cjo, vj),
-                                       ctx.subtract(Decimal(1), m)),
-                            ctx.subtract(Decimal(1),
-                                         ctx.power(u_fc, ctx.subtract(Decimal(1), m))))
-    q = ctx.add(q_fc, ctx.add(ctx.multiply(alfa, ctx.subtract(v, fcv)),
-                              ctx.multiply(beta, ctx.divide(
-                                  ctx.subtract(ctx.multiply(v, v),
-                                               ctx.multiply(fcv, fcv)), Decimal(2)))))
-    return q, c
 
 
 def bjt_charges(vc, vb, ve, p: BJTParams, ctx):

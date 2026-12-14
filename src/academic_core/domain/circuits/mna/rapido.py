@@ -371,6 +371,17 @@ def matriz_ac(sis: SistemaRapido, f_hz: float, x_op: list | None = None,
                 raise SingularRapido("linealización en el OP no finita para la CA rápida")
             bloques = ev[1]
         _sella_bloques(filas, bloques)
+        # diodo: capacidad linealizada (deplexion + Tt*g) entre A-K en el OP
+        from academic_core.domain.circuits.mna.rapido_no_lineal import _diodo_cargas_f
+        for d in sis.dispositivos:
+            if d.tipo == "D" and (d.p.Tt is not None or d.p.Cjo is not None):
+                from academic_core.domain.circuits.mna.rapido_no_lineal import _v as _vv2
+                _vd_op = _vv2(_xo, d.idx[0]) - _vv2(_xo, d.idx[1])
+                _chd = _diodo_cargas_f(_vd_op, d.p)
+                if _chd is None:
+                    raise SingularRapido("capacidad del diodo no finita en el OP")
+                if _chd[1]:
+                    _sella_c(filas, d.idx[0], d.idx[1], 1j * w * _chd[1])
         # capacidades de union del BJT linealizadas en el OP (deplexion +
         # difusion Tf*gf / Tr*gr), como condensadores entre B-E y B-C
         from academic_core.domain.circuits.mna.rapido_no_lineal import _bjt_cargas_f, _v as _vv
@@ -725,7 +736,8 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
             _v as _vvf,
         )
         _idx_cargas = [i for i, d in enumerate(sis.dispositivos)
-                       if d.tipo == "Q" and d.p.con_cargas]
+                       if (d.tipo == "Q" and d.p.con_cargas)
+                       or (d.tipo == "D" and (d.p.Tt is not None or d.p.Cjo is not None))]
         if _idx_cargas:
             _a0c = (2.0 if metodo == "TR" else 1.0) / h
 
@@ -733,16 +745,31 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
                 out = {}
                 for i in _idx_cargas:
                     d = sis.dispositivos[i]
+                    prev = dyn_qf.get(i)
+                    if d.tipo == "D":
+                        from academic_core.domain.circuits.mna.rapido_no_lineal import (
+                            _diodo_cargas_f,
+                        )
+                        vd_ = _vvf(xx, d.idx[0]) - _vvf(xx, d.idx[1])
+                        ch = _diodo_cargas_f(vd_, d.p)
+                        if ch is None:
+                            return None
+                        q_, c_ = ch
+                        if prev is None:
+                            hist_q = 0.0
+                        elif metodo == "TR":
+                            hist_q = -_a0c * prev[0] - prev[1]
+                        else:
+                            hist_q = -prev[0] / h
+                        out[i] = (q_, _a0c * q_ + hist_q, c_)
+                        continue
                     ch = _bjt_cargas_f(_vvf(xx, d.idx[0]), _vvf(xx, d.idx[1]),
                                        _vvf(xx, d.idx[2]), d.p)
                     if ch is None:
                         return None
                     (qbe_, qbc_), _c = ch
-                    prev = dyn_qf.get(i)
                     if prev is None:
                         hist_be = hist_bc = 0.0
-                        if metodo == "TR":
-                            hist_be = hist_bc = 0.0
                     elif metodo == "TR":
                         hist_be = -_a0c * prev[0] - prev[2]
                         hist_bc = -_a0c * prev[1] - prev[3]
@@ -765,8 +792,19 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
                     if idx is not None:
                         aportes[idx] = aportes.get(idx, 0.0) + val
 
-                for i, (qbe_, qbc_, ibe_, ibc_, _c) in estados.items():
+                for i, est in estados.items():
                     d = sis.dispositivos[i]
+                    if d.tipo == "D":
+                        _q_, iq_, c_ = est
+                        _sum(d.idx[0], iq_)
+                        _sum(d.idx[1], -iq_)
+                        g_ = _a0c * c_
+                        if g_:
+                            bloques_c.append(((d.idx[0], d.idx[1]),
+                                              (d.idx[0], d.idx[1]),
+                                              ((g_, -g_), (-g_, g_))))
+                        continue
+                    (qbe_, qbc_, ibe_, ibc_, _c) = est
                     sgn = 1.0 if d.p.polarity == "NPN" else -1.0
                     _sum(d.idx[1], sgn * (ibe_ + ibc_))
                     _sum(d.idx[2], -sgn * ibe_)
@@ -783,7 +821,33 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
             for i in _idx_cargas:
                 d = sis.dispositivos[i]
                 if dyn_qf_in and d.ref in dyn_qf_in:
-                    dyn_qf[i] = tuple(dyn_qf_in[d.ref])
+                    # la historia guardada solo vale si casa con el estado
+                    # inicial de este trozo: en un quiebro real el
+                    # estado_inicial salta (como el OP del exacto) y la
+                    # carga debe resembrarse de x0, no venir del trozo previo
+                    _prev_q = tuple(dyn_qf_in[d.ref])
+                    if d.tipo == "D":
+                        from academic_core.domain.circuits.mna.rapido_no_lineal import (
+                            _diodo_cargas_f,
+                        )
+                        _ch0 = _diodo_cargas_f(_vvf(x, d.idx[0]) - _vvf(x, d.idx[1]), d.p)
+                        if _ch0 is not None and abs(_ch0[0] - _prev_q[0]) <= 1e-9 * max(1e-30, abs(_ch0[0])):
+                            dyn_qf[i] = _prev_q
+                            continue
+                    else:
+                        # BJT: la continuación manda (como en el exacto con
+                        # cargas GP): la historia guardada es la física y el
+                        # primer paso la reconcilia con x0 por el Newton
+                        dyn_qf[i] = _prev_q
+                        continue
+                if d.tipo == "D":
+                    from academic_core.domain.circuits.mna.rapido_no_lineal import (
+                        _diodo_cargas_f,
+                    )
+                    ch0 = _diodo_cargas_f(_vvf(x, d.idx[0]) - _vvf(x, d.idx[1]), d.p)
+                    if ch0 is None:
+                        raise SingularRapido("cargas de unión no finitas en el estado inicial")
+                    dyn_qf[i] = (ch0[0], 0.0)
                     continue
                 ch0 = _bjt_cargas_f(_vvf(x, d.idx[0]), _vvf(x, d.idx[1]),
                                     _vvf(x, d.idx[2]), d.p)
@@ -819,8 +883,8 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
                 if extra_cargas is not None:
                     _est = _en(x)
                     if _est is not None:
-                        for i, (qbe_, qbc_, ibe_, ibc_, _c) in _est.items():
-                            dyn_qf[i] = (qbe_, qbc_, ibe_, ibc_)
+                        for i, _e in _est.items():
+                            dyn_qf[i] = _e[:-1]
             except SinConvNL as exc:
                 raise SingularRapido(
                     f"paso {paso} del transitorio rápido sin convergencia: {exc}") from None

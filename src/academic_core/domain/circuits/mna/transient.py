@@ -66,6 +66,8 @@ from academic_core.domain.circuits.mna.diode import (
     extract_diode_params,
     extract_diode_variant_params,
     variant_companion,
+    diode_charges,
+    variant_charges,
 )
 from academic_core.domain.circuits.mna.errors import (
     CircularControlError,
@@ -246,6 +248,7 @@ class TransientContinuation:
     dyn_c: dict
     dyn_l: dict
     dyn_q: dict = field(default_factory=dict)
+    dyn_qd: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -757,6 +760,11 @@ class _TransientSystem:
         )
         self.variant_models = {c.ref.upper(): variants[c.ref.upper()]
                                for c in self.variant_list}
+        # diodes (plain and variants) with junction charges (Tt/Cjo)
+        self.diode_charge_models = {ref: pp for ref, pp in self.models.items()
+                                    if pp.con_cargas}
+        self.variant_charge_models = {ref: pp for ref, pp in self.variant_models.items()
+                                      if pp.con_cargas}
         self.va_index = {c.ref.upper(): problem.node_index.get(c.pins["A"])
                          for c in self.variant_list}
         self.vk_index = {c.ref.upper(): problem.node_index.get(c.pins["K"])
@@ -909,8 +917,27 @@ class _TransientSystem:
                 ctx.add(ctx.multiply(a1, hist(0, 1)), ctx.multiply(a2, hist(1, 1))),
                 "BDF2")
 
+    def _chg_comp_diode(self, ref: str, h: Decimal, method: str,
+                        h_prev: Decimal | None, dyn_qd, ctx):
+        """(a0, hist, metodo) del diodo: IQ = a0*Q(x) + hist; slots (Q, I, VD, C)."""
+
+        def hist(level, slot):
+            seq = dyn_qd.get(ref, ())
+            return seq[level][slot] if level < len(seq) else Decimal(0)
+
+        if method == "BE" or (method == "BDF2" and h_prev is None):
+            return (ctx.divide(Decimal(1), h),
+                    ctx.minus(ctx.divide(hist(0, 0), h)), "BE")
+        if method == "TR":
+            a0 = ctx.divide(Decimal(2), h)
+            return (a0, ctx.subtract(ctx.minus(ctx.multiply(a0, hist(0, 0))),
+                                     hist(0, 1)), "TR")
+        a0, a1, a2, _ = _bdf2_alphas(h, h_prev, ctx)
+        return (a0, ctx.add(ctx.multiply(a1, hist(0, 0)),
+                            ctx.multiply(a2, hist(1, 0))), "BDF2")
+
     def _comps(self, h: Decimal, method: str, h_prev: Decimal | None,
-               dyn_c, dyn_l, ctx, dyn_q=None):
+               dyn_c, dyn_l, ctx, dyn_q=None, dyn_qd=None):
         """All companion coefficients + effective method per L/C/Q."""
         cap, used = {}, set()
         for c in self.cap_list:
@@ -930,12 +957,18 @@ class _TransientSystem:
                                              dyn_q or {}, ctx)
             chg[ref] = (a0, hbe, hbc)
             used.add(m)
-        return cap, ind, used, chg
+        chg_d = {}
+        for ref in (*self.diode_charge_models, *self.variant_charge_models):
+            a0, hist_d, m = self._chg_comp_diode(ref, h, method, h_prev,
+                                                 dyn_qd or {}, ctx)
+            chg_d[ref] = (a0, hist_d)
+            used.add(m)
+        return cap, ind, used, chg, chg_d
 
     # -- residual ----------------------------------------------------------
     def residual(self, x: tuple[Decimal, ...], t: Decimal,
                  comps, ctx) -> tuple[Decimal, ...] | None:
-        cap, ind, chg = comps
+        cap, ind, chg, chg_d = comps
         try:
             acc = []
             for i in range(self.n):
@@ -1013,6 +1046,32 @@ class _TransientSystem:
                     acc[ia] = ctx.add(acc[ia], ival)
                 if ik is not None:
                     acc[ik] = ctx.subtract(acc[ik], ival)
+            for ref, dp in self.diode_charge_models.items():
+                vd = ctx.subtract(self._x_of(x, self.a_index[ref]),
+                                  self._x_of(x, self.k_index[ref]))
+                ch = diode_charges(vd, dp, ctx)
+                if ch is None:
+                    return None
+                a0q, hist_q = chg_d[ref]
+                iq = ctx.add(ctx.multiply(a0q, ch[0]), hist_q)
+                ia, ik = self.a_index[ref], self.k_index[ref]
+                if ia is not None:
+                    acc[ia] = ctx.add(acc[ia], iq)
+                if ik is not None:
+                    acc[ik] = ctx.subtract(acc[ik], iq)
+            for ref, vp in self.variant_charge_models.items():
+                vd = ctx.subtract(self._x_of(x, self.va_index[ref]),
+                                  self._x_of(x, self.vk_index[ref]))
+                ch = variant_charges(vd, vp, ctx)
+                if ch is None:
+                    return None
+                a0q, hist_q = chg_d[ref]
+                iq = ctx.add(ctx.multiply(a0q, ch[0]), hist_q)
+                ia, ik = self.va_index[ref], self.vk_index[ref]
+                if ia is not None:
+                    acc[ia] = ctx.add(acc[ia], iq)
+                if ik is not None:
+                    acc[ik] = ctx.subtract(acc[ik], iq)
             for ref in self.bjt_models:
                 bp = self.bjt_models[ref]
                 vc = self._x_of(x, self.c_index[ref])
@@ -1091,7 +1150,7 @@ class _TransientSystem:
     # -- jacobian ----------------------------------------------------------
     def jacobian(self, x: tuple[Decimal, ...], comps, ctx,
                  ) -> list[list[Decimal]] | None:
-        cap, ind, chg = comps
+        cap, ind, chg, chg_d = comps
         try:
             rows = [list(r) for r in self.a0]
             for c in self.cap_list:
@@ -1146,6 +1205,36 @@ class _TransientSystem:
                 if ia is not None and ik is not None:
                     rows[ia][ik] = ctx.subtract(rows[ia][ik], gval)
                     rows[ik][ia] = ctx.subtract(rows[ik][ia], gval)
+            for ref, dp in self.diode_charge_models.items():
+                vd = ctx.subtract(self._x_of(x, self.a_index[ref]),
+                                  self._x_of(x, self.k_index[ref]))
+                ch = diode_charges(vd, dp, ctx)
+                if ch is None:
+                    return None
+                geq = ctx.multiply(chg_d[ref][0], ch[1])
+                ia, ik = self.a_index[ref], self.k_index[ref]
+                if ia is not None:
+                    rows[ia][ia] = ctx.add(rows[ia][ia], geq)
+                if ik is not None:
+                    rows[ik][ik] = ctx.add(rows[ik][ik], geq)
+                if ia is not None and ik is not None:
+                    rows[ia][ik] = ctx.subtract(rows[ia][ik], geq)
+                    rows[ik][ia] = ctx.subtract(rows[ik][ia], geq)
+            for ref, vp in self.variant_charge_models.items():
+                vd = ctx.subtract(self._x_of(x, self.va_index[ref]),
+                                  self._x_of(x, self.vk_index[ref]))
+                ch = variant_charges(vd, vp, ctx)
+                if ch is None:
+                    return None
+                geq = ctx.multiply(chg_d[ref][0], ch[1])
+                ia, ik = self.va_index[ref], self.vk_index[ref]
+                if ia is not None:
+                    rows[ia][ia] = ctx.add(rows[ia][ia], geq)
+                if ik is not None:
+                    rows[ik][ik] = ctx.add(rows[ik][ik], geq)
+                if ia is not None and ik is not None:
+                    rows[ia][ik] = ctx.subtract(rows[ia][ik], geq)
+                    rows[ik][ia] = ctx.subtract(rows[ik][ia], geq)
             for ref in self.bjt_models:
                 bp = self.bjt_models[ref]
                 vc = self._x_of(x, self.c_index[ref])
@@ -1627,6 +1716,26 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
         else:
             vf0, vr0 = ctx.subtract(ve0, vb0), ctx.subtract(vc0, vb0)
         dyn_q[ref] = [(qbe0, qbc0, Decimal(0), Decimal(0), vf0, vr0, cbe0, cbc0)]
+    # diode charge history at t=0: (Q, I, VD, C), currents 0 (steady DC)
+    dyn_qd: dict[str, list[tuple[Decimal, ...]]] = {}
+    for ref, dp in system.diode_charge_models.items():
+        vd0 = ctx.subtract(_node(system.by_ref[ref].pins["A"]),
+                           _node(system.by_ref[ref].pins["K"]))
+        chd0 = diode_charges(vd0, dp, ctx)
+        if chd0 is None:
+            return _fail(TransientStatus.INVALID, tuple(diagnostics) + (
+                f"{ref}: diode charge non-finite at t=0",),
+                _prov(TransientStatus.INVALID, 0), stats)
+        dyn_qd[ref] = [(chd0[0], Decimal(0), vd0, chd0[1])]
+    for ref, vp in system.variant_charge_models.items():
+        vd0 = ctx.subtract(_node(system.by_ref[ref].pins["A"]),
+                           _node(system.by_ref[ref].pins["K"]))
+        chd0 = variant_charges(vd0, vp, ctx)
+        if chd0 is None:
+            return _fail(TransientStatus.INVALID, tuple(diagnostics) + (
+                f"{ref}: diode charge non-finite at t=0",),
+                _prov(TransientStatus.INVALID, 0), stats)
+        dyn_qd[ref] = [(chd0[0], Decimal(0), vd0, chd0[1])]
 
     # Full unknown vector at t=0 (aux values seed Newton only).
     x0 = [Decimal(0)] * n
@@ -1701,6 +1810,31 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
                                       ctx.subtract(vc_c, vb_c))
                     dyn_q[ref] = [(qbe_c, qbc_c, Decimal(0), Decimal(0),
                                    vf_c, vr_c, cbe_c, cbc_c)]
+        if system.diode_charge_models or system.variant_charge_models:
+            if cont.dyn_qd and set(cont.dyn_qd) == set(dyn_qd):
+                dyn_qd = {k: list(v) for k, v in cont.dyn_qd.items()}
+            else:
+                def _cxd(net):
+                    i = problem.node_index.get(net)
+                    return Decimal(0) if i is None else cont.x[i]
+                for ref, dp in system.diode_charge_models.items():
+                    pins_d = system.by_ref[ref].pins
+                    vd_c = ctx.subtract(_cxd(pins_d["A"]), _cxd(pins_d["K"]))
+                    ch_c = diode_charges(vd_c, dp, ctx)
+                    if ch_c is None:
+                        return _fail(TransientStatus.INVALID, tuple(diagnostics) + (
+                            f"{ref}: diode charge non-finite at continuation",),
+                            _prov(TransientStatus.INVALID, 0), stats)
+                    dyn_qd[ref] = [(ch_c[0], Decimal(0), vd_c, ch_c[1])]
+                for ref, vp in system.variant_charge_models.items():
+                    pins_d = system.by_ref[ref].pins
+                    vd_c = ctx.subtract(_cxd(pins_d["A"]), _cxd(pins_d["K"]))
+                    ch_c = variant_charges(vd_c, vp, ctx)
+                    if ch_c is None:
+                        return _fail(TransientStatus.INVALID, tuple(diagnostics) + (
+                            f"{ref}: diode charge non-finite at continuation",),
+                            _prov(TransientStatus.INVALID, 0), stats)
+                    dyn_qd[ref] = [(ch_c[0], Decimal(0), vd_c, ch_c[1])]
         diagnostics.append("continues the integrator history of the previous run")
     elif not _probe and (tr_probe or nonunique):
         delta = ctx.multiply(config.h_init, Decimal("1E-6"))
@@ -1878,15 +2012,15 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
         try:
             step_method = "BE" if tr_be_start and not h_hist \
                 else config.method
-            cap_c, ind_c, used, chg_c = system._comps(h, step_method, hpm,
-                                                      dyn_c, dyn_l, ctx, dyn_q)
+            cap_c, ind_c, used, chg_c, chg_d_c = system._comps(
+                h, step_method, hpm, dyn_c, dyn_l, ctx, dyn_q, dyn_qd)
         except (Overflow, InvalidOperation):
             return _fail(TransientStatus.DIVERGED,
                          tuple(diagnostics) + (
                              "companion evaluation non-finite",),
                          _prov(TransientStatus.DIVERGED, len(t_hist) - 1),
                          stats)
-        comps = (cap_c, ind_c, chg_c)
+        comps = (cap_c, ind_c, chg_c, chg_d_c)
         if "BE" in used:
             pass  # startup/method fallback recorded below
         t_next = ctx.add(t_n, h)
@@ -2162,6 +2296,25 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
                     e_max = None
                     break
                 e_max = max(e_max, e)
+        for ref in (*system.diode_charge_models, *system.variant_charge_models):
+            if e_max is None:
+                break
+            if ref in system.diode_charge_models:
+                ia_d, ik_d = system.a_index[ref], system.k_index[ref]
+            else:
+                ia_d, ik_d = system.va_index[ref], system.vk_index[ref]
+            y_new = ctx.subtract(system._x_of(x, ia_d), system._x_of(x, ik_d))
+            y_old = dyn_qd[ref][0][2]
+            c_old = dyn_qd[ref][0][3]
+            d0 = ctx.divide(dyn_qd[ref][0][1], c_old) if c_old != 0 else None
+            y_pred = _y_predict(dyn_qd, ref, 2, h, h1, h2, ctx, quad, d0)
+            e = _ltep(y_new, y_pred, y_old, c_m, ctx)
+            if lte_log is not None:
+                lte_log.append((ref, "QD", y_old, y_pred, y_new, e))
+            if e is None:
+                e_max = None
+                break
+            e_max = max(e_max, e)
         if e_max is None:
             if fixed:
                 diagnostics.append(
@@ -2228,6 +2381,21 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
                                   ctx.subtract(vc_a, vb_a))
                 new_dyn_q[ref] = (qbe_a, qbc_a, ibe_a, ibc_a,
                                   vf_a, vr_a, cbe_a, cbc_a)
+            new_dyn_qd: dict[str, tuple[Decimal, ...]] = {}
+            for ref, dp in system.diode_charge_models.items():
+                vd_a = ctx.subtract(system._x_of(x, system.a_index[ref]),
+                                    system._x_of(x, system.k_index[ref]))
+                ch_a = diode_charges(vd_a, dp, ctx)
+                a0q, hist_q = chg_d_c[ref]
+                iq_a = ctx.add(ctx.multiply(a0q, ch_a[0]), hist_q)
+                new_dyn_qd[ref] = (ch_a[0], iq_a, vd_a, ch_a[1])
+            for ref, vp in system.variant_charge_models.items():
+                vd_a = ctx.subtract(system._x_of(x, system.va_index[ref]),
+                                    system._x_of(x, system.vk_index[ref]))
+                ch_a = variant_charges(vd_a, vp, ctx)
+                a0q, hist_q = chg_d_c[ref]
+                iq_a = ctx.add(ctx.multiply(a0q, ch_a[0]), hist_q)
+                new_dyn_qd[ref] = (ch_a[0], iq_a, vd_a, ch_a[1])
             t_hist.append(t_next)
             x_hist.append(x)
             h_hist.append(h)
@@ -2237,6 +2405,8 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
                 dyn_l[ref].insert(0, pair)
             for ref, pair in new_dyn_q.items():
                 dyn_q[ref].insert(0, pair)
+            for ref, pair in new_dyn_qd.items():
+                dyn_qd[ref].insert(0, pair)
             stats["accepted"] += 1
             if used == {"BE"} and config.method in ("TR", "BDF2"):
                 stats["be_startup_steps"] += 1
@@ -2319,6 +2489,7 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
             h_hist=tuple(h_hist[-2:]),
             dyn_c={k: tuple(v[:3]) for k, v in dyn_c.items()},
             dyn_l={k: tuple(v[:3]) for k, v in dyn_l.items()},
-            dyn_q={k: tuple(v[:3]) for k, v in dyn_q.items()}),
+            dyn_q={k: tuple(v[:3]) for k, v in dyn_q.items()},
+            dyn_qd={k: tuple(v[:3]) for k, v in dyn_qd.items()}),
     )
     return result

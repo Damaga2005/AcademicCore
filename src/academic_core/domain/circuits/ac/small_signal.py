@@ -730,6 +730,12 @@ def solve_small_signal_ac(
             ))
             if din:
                 add_caps(c, capacidades.de_diodo(din, vd0, gd))
+            elif (vp if is_variant else dp).con_cargas:
+                _pp = vp if is_variant else dp
+                din_d = {"CJ0": str(_pp.Cjo or 0), "VJ": str(_pp.Vj or 1),
+                         "M": str(_pp.M or "0.5"), "FC": str(_pp.Fc or "0.5"),
+                         "TT": str(_pp.Tt or 0)}
+                add_caps(c, capacidades.de_diodo(din_d, vd0, gd))
         elif t == "Q":
             try:
                 bp = extract_bjt_params(c)
