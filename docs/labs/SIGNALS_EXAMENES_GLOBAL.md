@@ -64,3 +64,38 @@ Tests nuevos: `tests/test_signals_exam_global.py` (casos **ES-110..ES-136**, 27 
   S&S o de comunicaciones), Berkeley/UIUC/Imperial/GeorgiaTech/KTH (ver arriba).
 - Esto NO certifica «todas las universidades»: certifica los ejercicios nombrados
   contra su respuesta oficial. SS-17 sigue **en curso**.
+
+
+## Segunda pasada (2026-12-14): Berkeley, UT Austin, Tsinghua
+
+Tests nuevos: `tests/test_signals_exam_global2.py` (**ES-137..ES-148**, 12 tests).
+
+| Fuente | Examen | Cobertura |
+|---|---|---|
+| UC Berkeley EE120 Spring 2021 (vía TBP, tbp.studentorg.berkeley.edu) | Midterm 1 + soluciones mecanografiadas | ES-137 (P1 periodos), ES-138 (P2 clasificacion), ES-139 (P4.3 DSF), ES-140 (P4.6a pesos), ES-141 (P4.2 eco), ES-142 (P5 RL) |
+| UT Austin EE313 (Bevans, users.ece.utexas.edu oficial) | Finales Fall 2024 y Fall 2023 + soluciones | ES-143 (F24 P2 convoluciones), ES-144 (F23 P4 polo-cero), ES-145 (F24 P1 clasificacion), ES-146 (F24 P6b cubo) |
+| Tsinghua (China) vía espejo GitHub de estudiantes | Finales 2019 y 2006 (solo enunciados, sin soluciones) | ES-147 (2019 Q2 circular/lineal), ES-148 (2019 Q3 Z bilateral) — **derivados, no oficiales** |
+
+Notas de la segunda pasada:
+
+- **Berkeley resuelto**: el PDF de HKN Fall 97 sigue ilegible (escaneado), pero TBP
+  (Tau Beta Pi, organización oficial de estudiantes de Berkeley) publica el
+  Midterm 1 Spring 2021 con soluciones en texto mecanografiado, del que salen
+  ES-137..ES-142. El verificador de sistemas del motor confirma la tabla oficial
+  P2 para #8 (no lineal, invariante, causal, estable); en #5 la invarianza
+  oficial (invariante) no se aserta por artefacto de truncamiento finito.
+- **UIUC**: las páginas de Physics enlazan al mismo `/secure/` con HTTP 401;
+  sigue bloqueado sin credenciales institucionales (no se solicitan).
+- **Imperial**: `site:imperial.ac.uk` solo devuelve el catálogo del módulo; el
+  servidor histórico delprofesor sigue sin responder. Sin cambios.
+- **China**: en dominio `tsinghua.edu.cn` no se localizó examen+solución público;
+  lo que existe es un archivo GitHub mantenido por estudiantes
+  (Ngsanchong0801/Tsinghua-Department-of-Electrical-Engineering) con exámenes
+  2006/2019 legibles pero **sin soluciones**. ES-147/ES-148 son derivados de la
+  definición, contabilizados aparte, igual que ES-136 (Corea).
+- **Japón**: el PDF oficial UTokyo `2025system-je.pdf` (15 pp.) es imagen
+  escaneada sin capa de texto y no hay OCR (tesseract) disponible en el entorno;
+  el espejo wiki de estudiantes (atwiki/eeic09) se excluye por proveniencia.
+  Sigue sin cobertura japonesa certificada.
+- Conteo actualizado: contra respuesta oficial ES-110..ES-146 (37 tests);
+  derivados aparte: ES-136 (Corea) y ES-147/ES-148 (China).
