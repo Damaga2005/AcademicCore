@@ -7,60 +7,60 @@ Validates mathematical exactness against official exam solutions (2018-2025).
 import math
 import pytest
 
-from academic_core.domain.circuits.signals.conv import (
+from academic_core.domain.signals.conv import (
     apparent_frequency,
     f_to_F,
     fold_frequency,
     linear_conv_bounds,
 )
-from academic_core.domain.circuits.signals.conv_view import (
+from academic_core.domain.signals.conv_view import (
     circular_convolve_discrete,
     exponential_step_regimes,
     linear_convolve_discrete,
 )
-from academic_core.domain.circuits.signals.fir_design import (
+from academic_core.domain.signals.fir_design import (
     design_fir_window,
     estimate_firpm_order,
 )
-from academic_core.domain.circuits.signals.iir_design import (
+from academic_core.domain.signals.iir_design import (
     IIRFamily,
     design_butterworth_iir,
     estimate_butterworth_order,
     estimate_cauer_order,
     estimate_chebyshev1_order,
 )
-from academic_core.domain.circuits.signals.library import (
+from academic_core.domain.signals.library import (
     cosine_n,
     delta_n,
     exponential_n,
     pulse_pL,
     rect_pulse_t,
 )
-from academic_core.domain.circuits.signals.lti import (
+from academic_core.domain.signals.lti import (
     EchoFIR,
     ReverberatorIIR,
     make_inverse_canceler,
 )
-from academic_core.domain.circuits.signals.matched import (
+from academic_core.domain.signals.matched import (
     auto_correlation,
     cross_correlation,
     estimate_channel_delay,
     matched_filter_detect,
 )
-from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.circuits.signals.modulation import (
+from academic_core.domain.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.signals.modulation import (
     FDMChannel,
     check_fdm_spectral_overlap,
 )
-from academic_core.domain.circuits.signals.sampling import (
+from academic_core.domain.signals.sampling import (
     ReconstructorKind,
     evaluate_sampling_nyquist,
     reconstruct_continuous,
 )
-from academic_core.domain.circuits.signals.spectral_read import solve_inverse_spectrum
-from academic_core.domain.circuits.signals.spectrum import compute_spectrum
-from academic_core.domain.circuits.signals.template import FilterTemplate, FilterType
-from academic_core.domain.circuits.signals.windows import WindowKind
+from academic_core.domain.signals.spectral_read import solve_inverse_spectrum
+from academic_core.domain.signals.spectrum import compute_spectrum
+from academic_core.domain.signals.template import FilterTemplate, FilterType
+from academic_core.domain.signals.windows import WindowKind
 
 
 # ---------------------------------------------------------------------------

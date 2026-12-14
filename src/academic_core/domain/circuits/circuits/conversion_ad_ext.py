@@ -65,7 +65,7 @@ def _cuantiza(v: Fraction, niveles: int) -> Fraction:
 def sigma_delta_general(amplitud="0.5", osr=32, n_muestras=4096, ciclos=3, *,
                         orden: int = 2, bits: int = 1, cota: str = "20") -> dict:
     """Σ-Δ de orden 1 o 2 con cuantizador de `bits` bits; la identidad exacta."""
-    from academic_core.domain.circuits.dsp.dft import fft
+    from academic_core.domain.signals.dsp.dft import fft
     A = Decimal(str(amplitud))
     if orden not in (1, 2):
         raise EntradaInvalida("orden 1 o 2")

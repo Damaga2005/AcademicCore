@@ -628,7 +628,7 @@ Este es el **índice maestro**. Las partes 2–5 detallan cada bloque (ejemplos,
 | BL-RF-9 | Pasivos de microondas: atenuadores, divisores resistivos y Wilkinson, híbridos, acopladores direccionales, filtros | **falta** |
 | BL-RF-10 | Guías de onda conductoras como línea equivalente: modos, `fc`, `Zg`, `λg`, atenuación | **falta** |
 | BL-RF-11 | Amplificadores de RF: ganancias `GT/GP/GA`, estabilidad (Rollett, `μ`, círculos), adaptación simultánea | `rf.margins` (`transducer_gain`, `rollett_stability`) |
-| BL-RF-12 | Ruido de RF: figura de ruido, fórmula de Friis, temperatura equivalente; osciladores y diagramas de flujo de señal | **falta** |
+| BL-RF-12 | Ruido de RF: figura de ruido, fórmula de Friis, temperatura equivalente; osciladores y diagramas de flujo de señal | `rf_sistemas.calc_ruido_rf` (NF de cascada, Te, sensibilidad; tests en `test_circuits_ci44_rf.py`); osciladores en `calc_oscilador_rf` |
 | BL-RF-13 | Antena y fibra como modelo circuital: impedancia de antena, ecuación de transmisión, ruido de recepción; fibra (modos, dispersión, velocidad máxima) | `satcom.antennas` (sale), parcial |
 
 **Área PW** (Procesado de la Energía y Tecnología Electrónica, 6.º)

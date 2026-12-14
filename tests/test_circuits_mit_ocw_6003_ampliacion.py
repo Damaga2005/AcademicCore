@@ -34,7 +34,7 @@ import pytest
 import sympy as sp
 
 from academic_core.domain.circuits.control.tf import feedback, make_tf, tf_to_zpk
-from academic_core.domain.circuits.dsp.ztrans import feedback_z, make_hz
+from academic_core.domain.signals.dsp.ztrans import feedback_z, make_hz
 
 
 t, n, s, z = sp.symbols("t n s z")

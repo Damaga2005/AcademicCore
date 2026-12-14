@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: MIT
+"""RF y lineas (shim de compatibilidad).
+
+El motor vive en `transmission_lines`, `s_parameters` y `touchstone_io`;
+las conversiones y Touchstone delegan en los motores canonicos Decimal
+de Circuits (`rf.sparams`, `rf.networks`, `circuits.touchstone`).
+"""
+
+from __future__ import annotations
+
+from academic_core.domain.signals.transmission_lines import (
+    LIGHT_SPEED,
+    calculate_wavelength,
+    calculate_propagation_constant,
+    load_reflection_coefficient,
+    reflection_at_distance,
+    input_impedance_line,
+    calculate_vswr,
+    calculate_return_loss_db,
+    calculate_mismatch_loss_db,
+    StubSolution,
+    SingleStubReport,
+    solve_single_stub_matching,
+    _generate_matching_trajectory,
+    DoubleStubReport,
+    solve_double_stub_matching,
+)
+from academic_core.domain.signals.s_parameters import (
+    SMatrix,
+    _dc,
+    _cx,
+    _canon_s,
+    _from_canon_s,
+    _abcd_tp,
+    _tp_tuple,
+    _canon_call,
+    s_to_abcd,
+    abcd_to_s,
+    s_to_z,
+    z_to_s,
+    s_to_y,
+    y_to_s,
+    cascade_abcd,
+    cascade_s_matrices,
+    s_matrix_transmission_line,
+    s_matrix_series_z,
+    s_matrix_shunt_y,
+    s_matrix_attenuator,
+    design_t_attenuator,
+    design_pi_attenuator,
+    s_matrix_stub,
+)
+from academic_core.domain.signals.touchstone_io import (
+    SParameterSweep,
+    simulate_stub_matched_network,
+    parse_touchstone_s2p,
+    export_touchstone_s2p,
+)
+
+__all__ = [
+    "LIGHT_SPEED",
+    "calculate_wavelength",
+    "calculate_propagation_constant",
+    "load_reflection_coefficient",
+    "reflection_at_distance",
+    "input_impedance_line",
+    "calculate_vswr",
+    "calculate_return_loss_db",
+    "calculate_mismatch_loss_db",
+    "StubSolution",
+    "SingleStubReport",
+    "solve_single_stub_matching",
+    "_generate_matching_trajectory",
+    "DoubleStubReport",
+    "solve_double_stub_matching",
+    "SMatrix",
+    "_dc",
+    "_cx",
+    "_canon_s",
+    "_from_canon_s",
+    "_abcd_tp",
+    "_tp_tuple",
+    "_canon_call",
+    "s_to_abcd",
+    "abcd_to_s",
+    "s_to_z",
+    "z_to_s",
+    "s_to_y",
+    "y_to_s",
+    "cascade_abcd",
+    "cascade_s_matrices",
+    "s_matrix_transmission_line",
+    "s_matrix_series_z",
+    "s_matrix_shunt_y",
+    "s_matrix_attenuator",
+    "design_t_attenuator",
+    "design_pi_attenuator",
+    "s_matrix_stub",
+    "SParameterSweep",
+    "simulate_stub_matched_network",
+    "parse_touchstone_s2p",
+    "export_touchstone_s2p",
+]

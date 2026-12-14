@@ -9,17 +9,10 @@ and matched filter / radar echo estimation.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
-from academic_core.domain.circuits.signals.conv import (
-    apparent_frequency,
-    f_to_F,
-    fold_frequency,
-    linear_conv_bounds,
-)
-from academic_core.domain.circuits.signals.calculators import (
+from academic_core.domain.signals.calculators import (
     DACorrectionInfo,
     DecibelReport,
     FilterTolerances,
@@ -27,34 +20,35 @@ from academic_core.domain.circuits.signals.calculators import (
     alpha_to_delta,
     da_reconstruction_compensation,
     db_calculator,
-    db_to_ratio,
-    delta_to_alpha,
     effective_impulse_duration,
     spectral_resolution_calculator,
 )
-from academic_core.domain.circuits.signals.conv_view import (
+from academic_core.domain.signals.conv_view import (
+    continuous_convolution_rect_pulses,
+    periodic_rect_autocorrelation,
+)
+from academic_core.domain.signals.conv_view import (
     CircularConvResult,
     DiscreteConvResult,
     circular_convolve_discrete,
     exponential_step_regimes,
     linear_convolve_discrete,
 )
-from academic_core.domain.circuits.signals.dtmf import (
+from academic_core.domain.signals.dtmf import (
     DTMFDetectionResult,
     detect_dtmf_key,
     generate_dtmf_tone,
 )
-from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.circuits.signals.fir_design import (
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.fir_design import (
     FIRDesignResult,
     FIRLinearPhaseReport,
-    FIRLinearPhaseType,
     classify_fir_linear_phase,
     design_fir_frequency_sampling,
     design_fir_window,
     estimate_firpm_order,
 )
-from academic_core.domain.circuits.signals.iir_design import (
+from academic_core.domain.signals.iir_design import (
     IIRDesignResult,
     IIRFamily,
     design_butterworth_iir,
@@ -62,87 +56,85 @@ from academic_core.domain.circuits.signals.iir_design import (
     estimate_cauer_order,
     estimate_chebyshev1_order,
 )
-from academic_core.domain.circuits.signals.lti import (
-    EchoFIR,
-    ReverberatorIIR,
+from academic_core.domain.signals.lti import (
     SystemPropertiesReport,
-    make_inverse_canceler,
+    analyze_system_properties_from_tf,
     verify_discrete_system_properties,
 )
-from academic_core.domain.circuits.signals.matched import (
+from academic_core.domain.signals.matched import (
     DelayEstimationResult,
     MatchedFilterDecision,
     estimate_channel_delay,
     matched_filter_detect,
 )
-from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.circuits.signals.modulation import (
+from academic_core.domain.signals.model import Signal
+from academic_core.domain.signals.modulation import (
     FDMChannel,
     FDMReport,
     check_fdm_spectral_overlap,
     demodulate_am,
     modulate_am,
+    tdm_demultiplex,
+    tdm_multiplex,
 )
-from academic_core.domain.circuits.signals.multirate import (
-    MultirateReport,
+from academic_core.domain.signals.multirate import (
     downsample,
     resample_rational,
     upsample,
 )
-from academic_core.domain.circuits.signals.quantize import (
+from academic_core.domain.signals.quantize import (
     QuantizationResult,
     uniform_quantize,
 )
-from academic_core.domain.circuits.signals.sampling import (
+from academic_core.domain.signals.sampling import (
     ReconstructorKind,
     SamplingVerdict,
     evaluate_sampling_nyquist,
     reconstruct_continuous,
 )
-from academic_core.domain.circuits.signals.spectral_read import (
+from academic_core.domain.signals.spectral_read import (
     InverseReadingResult,
-    ToneReading,
+    infer_echo_parameters,
     solve_inverse_spectrum,
 )
-from academic_core.domain.circuits.signals.spectrum import SpectrumResult, compute_spectrum
-from academic_core.domain.circuits.signals.stft import (
+from academic_core.domain.signals.spectrum import SpectrumResult, compute_spectrum
+from academic_core.domain.signals.stft import (
     STFTResult,
     SpectrogramData,
     compute_spectrogram,
     compute_stft,
 )
-from academic_core.domain.circuits.signals.template import FilterTemplate, FilterType
-from academic_core.domain.circuits.signals.transfer_function import (
-    BodePlotData,
+from academic_core.domain.signals.template import FilterTemplate, FilterType
+from academic_core.domain.signals.transfer_function import (
     FourierSeriesAnalyzer,
+    fourier_coeffs_closed_form,
     FourierSeriesReport,
-    PoleZeroPlotData,
     ResidueZResult,
     TransferFunctionS,
     TransferFunctionZ,
     residuez,
 )
-from academic_core.domain.circuits.signals.welch import (
+from academic_core.domain.signals.welch import (
     WelchPSDResult,
     estimate_psd_welch,
 )
-from academic_core.domain.circuits.signals.windows import WindowKind
-from academic_core.domain.circuits.signals.trs_analog import (
+from academic_core.domain.signals.windows import WindowKind
+from academic_core.domain.signals.trs_analog import (
     AMReport,
     FMReport,
     analyze_am_modulation,
     analyze_fm_modulation,
+    demodulate_fm_signal,
 )
-from academic_core.domain.circuits.signals.trs_noise_link import (
+from academic_core.domain.signals.trs_noise_link import (
     FriisCascadeReport,
     LinkBudgetParameters,
     LinkBudgetReport,
     StageNoise,
-    compute_free_space_path_loss,
     compute_friis_cascade,
     compute_link_budget,
 )
-from academic_core.domain.circuits.signals.trs_digital import (
+from academic_core.domain.signals.trs_digital import (
     ConstellationPoint,
     EyeDiagramData,
     LineCodeType,
@@ -155,9 +147,8 @@ from academic_core.domain.circuits.signals.trs_digital import (
     get_constellation_ideal_points,
     simulate_noisy_constellation,
 )
-from academic_core.domain.circuits.signals.rf_lines import (
+from academic_core.domain.signals.rf_lines import (
     DoubleStubReport,
-    SMatrix,
     SParameterSweep,
     SingleStubReport,
     StubSolution,
@@ -165,15 +156,193 @@ from academic_core.domain.circuits.signals.rf_lines import (
     calculate_return_loss_db,
     calculate_vswr,
     calculate_wavelength,
-    cascade_s_matrices,
     export_touchstone_s2p,
     input_impedance_line,
     load_reflection_coefficient,
     parse_touchstone_s2p,
-    reflection_at_distance,
     simulate_stub_matched_network,
     solve_double_stub_matching,
     solve_single_stub_matching,
+)
+from academic_core.domain.signals.adaptive_filtering import (
+    AdaptiveFilterResult,
+    adaptive_noise_cancellation as _adaptive_noise_cancellation,
+    lms_filter,
+    rls_filter,
+)
+from academic_core.domain.signals.audio_lab import (
+    AcousticAliasingEngine,
+    AudioFilterEngine,
+    AudioSynthesizer,
+)
+from academic_core.domain.signals.biquad_sos import BiquadCascade, CodeGenerator
+from academic_core.domain.signals.carrier_symbol_synchronization import (
+    PllResult,
+    estimate_cfo_kay,
+    estimate_timing_offset_ml,
+    gardner_timing_recovery,
+    simulate_pll,
+)
+from academic_core.domain.signals.channel_coding import (
+    HammingCode,
+    LdpcCode,
+    construct_ldpc_code,
+    convolutional_encode,
+    hamming_decode,
+    hamming_encode,
+    ldpc_decode_bp,
+    ldpc_encode,
+    polar_encode,
+    polar_sc_decode,
+    turbo_decode,
+    turbo_encode,
+    turbo_interleaver,
+    viterbi_decode,
+)
+from academic_core.domain.signals.discrete_transforms import (
+    KltResult,
+    dct_ii,
+    idct_ii,
+    klt_transform,
+    qmf_analysis,
+    qmf_synthesis,
+    wavelet_dwt,
+    wavelet_idwt,
+)
+from academic_core.domain.signals.fir_parks_mcclellan import (
+    ParksMcClellanResult,
+    design_fir_parks_mcclellan,
+    design_fir_parks_mcclellan_bands,
+    find_minimal_parks_mcclellan_length,
+)
+from academic_core.domain.signals.fixed_point_dsp import (
+    DspCostReport,
+    FixedPointBiquadReport,
+    FixedPointFirReport,
+    FixedPointFormat,
+    estimate_dsp_cost,
+    fixed_point_biquad_df1,
+    fixed_point_fir_filter,
+    quantize_fixed_point,
+)
+from academic_core.domain.signals.fourier_synth import (
+    FourierSeriesSynthesizer,
+    GaborUncertaintyEngine,
+    GibbsAnalysisReport,
+    SmoothingWindow,
+    WaveformPreset,
+)
+from academic_core.domain.signals.iir_prototypes import (
+    AnalogPrototypeResult,
+    analog_iir_prototype,
+    design_iir,
+    design_iir_digital,
+    estimate_chebyshev2_order,
+)
+from academic_core.domain.signals.media_compression import (
+    AudioCompressionResult,
+    ImageCompressionResult,
+    LpcResult,
+    compress_audio_dct,
+    compress_image_grayscale,
+    compress_video_dct,
+    lpc_encode,
+    lpc_synthesis,
+)
+from academic_core.domain.signals.mimo_communications import (
+    DiversityBerResult,
+    alamouti_decode_2x2,
+    alamouti_encode,
+    mimo_capacity,
+    mimo_capacity_waterfilling,
+    precoder_mmse,
+    precoder_zf,
+    simulate_diversity_ber,
+)
+from academic_core.domain.signals.ofdm_modulation import (
+    OfdmBerResult,
+    estimate_ofdm_cfo_cp,
+    ofdm_demodulate,
+    ofdm_modulate,
+    simulate_ofdm_ber,
+)
+from academic_core.domain.signals.parameter_estimation import (
+    AmplitudeEstimate,
+    ArModelEstimate,
+    ChannelEstimate,
+    DelayEstimate,
+    FrequencyEstimate,
+    QuadratureEstimate,
+    estimate_amplitude_map,
+    estimate_amplitude_ml,
+    estimate_ar_burg,
+    estimate_ar_covariance,
+    estimate_ar_yule_walker,
+    estimate_channel_ls,
+    estimate_channel_mmse,
+    estimate_delay_ml,
+    estimate_frequency_ml,
+    estimate_quadrature_ls,
+)
+from academic_core.domain.signals.polyphase_multirate import (
+    MultirateCharacterizationReport,
+    characterize_multirate,
+    downsample_polyphase_signal,
+    upsample_polyphase_signal,
+)
+from academic_core.domain.signals.sensor_array_processing import (
+    KalmanTrackResult,
+    MvdrResult,
+    delay_and_sum_beamform,
+    estimate_direction_of_arrival,
+    kalman_track,
+    localize_source_tdoa,
+    mvdr_beamformer,
+)
+from academic_core.domain.signals.signal_detection import (
+    BinaryDetectionResult,
+    BinaryPerformanceReport,
+    MaryDetectionResult,
+    MonteCarloDetectionReport,
+    binary_known_signal_detector,
+    binary_performance_analytic,
+    energy_detector_performance,
+    mary_detector,
+    roc_binary,
+    simulate_detection_mc,
+)
+from academic_core.domain.signals.stft import compute_istft, stft_roundtrip
+from academic_core.domain.signals.stochastic_processes import (
+    AutocorrelationEstimate,
+    ErgodicityReport,
+    StochasticSceneReport,
+    ergodicity_report,
+    estimate_autocorrelation,
+    generate_ar1_process,
+    generate_arma_process,
+    generate_ma_process,
+    stochastic_scene_ar1,
+)
+from academic_core.domain.signals.trs_advanced import (
+    ChannelImpairments,
+    EVMReport,
+    apply_channel_impairments,
+    calculate_evm_mer,
+    generate_apsk16_points,
+    generate_qam256_points,
+    simulate_monte_carlo_ber,
+)
+from academic_core.domain.signals.wiener_filtering import (
+    WienerFilterResult,
+    design_wiener_filter,
+    design_wiener_predictor,
+    wiener_denoise_spectral,
+    wiener_noise_cancellation,
+)
+from academic_core.domain.signals.signal_expressions import (
+    compile_signal_expression,
+    evaluate_continuous_expression,
+    evaluate_signal_expression,
 )
 from academic_core.logging_config import get_logger
 
@@ -923,3 +1092,591 @@ class SignalsService:
 
 
 
+
+    # -- STFT reconstruccion / filtros optimos / IIR completo --
+    @staticmethod
+    def stft_roundtrip(signal: Signal, window_length: int = 64, hop_size: int = 16, window_kind: WindowKind = WindowKind.HANN):
+        """STFT + ISTFT (WOLA) con informe de error y COLA."""
+        return stft_roundtrip(signal, window_length=window_length, hop_size=hop_size, window_kind=window_kind)
+
+    @staticmethod
+    def istft(stft_result, window_kind: WindowKind = WindowKind.HANN, signal_length: int | None = None):
+        """Inversion ISTFT desde un STFTResult."""
+        return compute_istft(stft_result, window_kind=window_kind, signal_length=signal_length)
+
+    @staticmethod
+    def design_fir_parks_mcclellan(template: FilterTemplate, num_taps: int | None = None) -> ParksMcClellanResult:
+        """Diseno FIR Parks-McClellan (Remez) desde plantilla LP/HP."""
+        return design_fir_parks_mcclellan(template, num_taps)
+
+    @staticmethod
+    def design_fir_parks_mcclellan_bands(bands, num_taps: int) -> ParksMcClellanResult:
+        """Diseno Parks-McClellan sobre bandas arbitrarias."""
+        return design_fir_parks_mcclellan_bands(bands, num_taps)
+
+    @staticmethod
+    def find_minimal_parks_mcclellan(template: FilterTemplate, max_taps: int = 401) -> ParksMcClellanResult:
+        """Menor longitud impar que cumple la plantilla (Remez)."""
+        return find_minimal_parks_mcclellan_length(template, max_taps=max_taps)
+
+    @staticmethod
+    def design_iir_family(family: IIRFamily, template: FilterTemplate, order: int | None = None):
+        """Diseno IIR completo (Butterworth/Cheby I/II/eliptico) desde plantilla."""
+        return design_iir(family, template, order)
+
+    @staticmethod
+    def design_iir_digital(family: IIRFamily, order: int, kind: str, pass_edge_norm, ripple_pass_db: float = 1.0, attenuation_stop_db: float = 40.0):
+        """Diseno IIR digital con bordes explicitos (incluye BP/BS)."""
+        return design_iir_digital(family, order, kind, pass_edge_norm, ripple_pass_db, attenuation_stop_db)
+
+    @staticmethod
+    def analog_iir_prototype(family: IIRFamily, order: int, ripple_pass_db: float = 1.0, attenuation_stop_db: float = 40.0) -> AnalogPrototypeResult:
+        """Prototipo analogico normalizado de la familia indicada."""
+        return analog_iir_prototype(family, order, ripple_pass_db, attenuation_stop_db)
+
+    @staticmethod
+    def estimate_chebyshev2_order(template: FilterTemplate) -> int:
+        """Orden minimo Chebyshev II por busqueda sobre el prototipo."""
+        return estimate_chebyshev2_order(template)
+
+    # -- Multirrate polifasico --
+    @staticmethod
+    def downsample_polyphase(signal: Signal, h, factor_M: int, phase: int = 0) -> Signal:
+        """Diezmado polifasico de una senal con filtro dado."""
+        return downsample_polyphase_signal(signal, h, factor_M, phase=phase)
+
+    @staticmethod
+    def upsample_polyphase(signal: Signal, h, factor_L: int) -> Signal:
+        """Interpolacion polifasica de una senal con filtro dado."""
+        return upsample_polyphase_signal(signal, h, factor_L)
+
+    @staticmethod
+    def characterize_multirate(operation: str, factor: int, h, tone_freq_norm: float, direct_output, polyphase_output, input_rms: float) -> MultirateCharacterizationReport:
+        """Informa equivalencia directo/polifasico y atenuacion medida."""
+        return characterize_multirate(operation, factor, h, tone_freq_norm, direct_output, polyphase_output, input_rms)
+
+    # -- Procesos estocasticos / deteccion / estimacion --
+    @staticmethod
+    def generate_ar1(a: float, sigma: float, n_samples: int, seed: int):
+        """Genera un proceso AR(1) estacionario sembrado."""
+        return generate_ar1_process(a, sigma, n_samples, seed)
+
+    @staticmethod
+    def generate_ma(b, sigma: float, n_samples: int, seed: int):
+        """Genera un proceso MA(q) sembrado."""
+        return generate_ma_process(b, sigma, n_samples, seed)
+
+    @staticmethod
+    def generate_arma(a, b, sigma: float, n_samples: int, seed: int):
+        """Genera un proceso ARMA sembrado."""
+        return generate_arma_process(a, b, sigma, n_samples, seed)
+
+    @staticmethod
+    def estimate_autocorrelation(values, max_lag: int, remove_mean: bool = True) -> AutocorrelationEstimate:
+        """Autocorrelacion estimada sesgada/no sesgada."""
+        return estimate_autocorrelation(values, max_lag, remove_mean=remove_mean)
+
+    @staticmethod
+    def stochastic_scene_ar1(a: float = 0.7, sigma: float = 1.0, n_samples: int = 8192, seed: int = 12345, max_lag: int = 10, fm_hz: float = 1000.0) -> StochasticSceneReport:
+        """Escena TRS-1: AR(1) con estimadores, teoria, Welch y covarianza."""
+        return stochastic_scene_ar1(a, sigma, n_samples, seed, max_lag, fm_hz)
+
+    @staticmethod
+    def ergodicity_report(a: float, sigma: float, n_samples: int, n_realizations: int, seed: int) -> ErgodicityReport:
+        """Comparacion conjunto/temporal de ergodicidad AR(1)."""
+        return ergodicity_report(a, sigma, n_samples, n_realizations, seed)
+
+    @staticmethod
+    def binary_detector(x, s0, s1, sigma: float, prior1: float = 0.5) -> BinaryDetectionResult:
+        """Detector optimo binario de senales conocidas en AWGN."""
+        return binary_known_signal_detector(x, s0, s1, sigma, prior1=prior1)
+
+    @staticmethod
+    def binary_performance(s0, s1, sigma: float, prior1: float = 0.5) -> BinaryPerformanceReport:
+        """Pd/Pfa/Pm/Pe analiticas del detector binario optimo."""
+        return binary_performance_analytic(s0, s1, sigma, prior1=prior1)
+
+    @staticmethod
+    def roc_binary(s0, s1, sigma: float, pfa_values) -> list:
+        """Curva ROC analitica binaria."""
+        return roc_binary(s0, s1, sigma, pfa_values)
+
+    @staticmethod
+    def mary_detector(x, signals, sigma: float, priors=None) -> MaryDetectionResult:
+        """Detector M-ario MAP/ML."""
+        return mary_detector(x, signals, sigma, priors=priors)
+
+    @staticmethod
+    def simulate_detection_mc(signals, sigma: float, n_trials: int, seed: int, priors=None) -> MonteCarloDetectionReport:
+        """Monte Carlo sembrado del detector M-ario."""
+        return simulate_detection_mc(signals, sigma, n_trials, seed, priors=priors)
+
+    @staticmethod
+    def energy_detector(signal_energy: float, sigma: float, n_samples: int, target_pfa: float):
+        """Detector de energia no coherente (Pe analitica chi-cuadrado)."""
+        return energy_detector_performance(signal_energy, sigma, n_samples, target_pfa=target_pfa)
+
+    @staticmethod
+    def estimate_amplitude_ml(x, template, sigma: float) -> AmplitudeEstimate:
+        """Estimador ML de amplitud con plantilla conocida."""
+        return estimate_amplitude_ml(x, template, sigma)
+
+    @staticmethod
+    def estimate_amplitude_map(x, template, sigma: float, prior_mean: float, prior_var: float) -> AmplitudeEstimate:
+        """Estimador MAP de amplitud con priori gaussiana."""
+        return estimate_amplitude_map(x, template, sigma, prior_mean, prior_var)
+
+    @staticmethod
+    def estimate_quadrature_ls(x, freq_norm: float, sigma: float) -> QuadratureEstimate:
+        """LS en cuadratura (amplitud/fase) con CRB."""
+        return estimate_quadrature_ls(x, freq_norm, sigma)
+
+    @staticmethod
+    def estimate_frequency_ml(x, sigma: float) -> FrequencyEstimate:
+        """Estimacion ML de frecuencia sinusoidal."""
+        return estimate_frequency_ml(x, sigma)
+
+    @staticmethod
+    def estimate_delay_ml(x, template, sigma: float) -> DelayEstimate:
+        """Estimacion ML de retardo (entero + fraccionario)."""
+        return estimate_delay_ml(x, template, sigma)
+
+    @staticmethod
+    def estimate_ar_model(values, order: int, method: str = "burg") -> ArModelEstimate:
+        """Estimacion AR por Burg, Yule-Walker o covarianza."""
+        m = method.lower()
+        if m == "burg":
+            return estimate_ar_burg(values, order)
+        if m in ("yule_walker", "yw"):
+            return estimate_ar_yule_walker(values, order)
+        if m == "covariance":
+            return estimate_ar_covariance(values, order)
+        raise ValueError(f"Metodo AR desconocido: {method!r}")
+
+    @staticmethod
+    def estimate_channel_ls(received, symbols, channel_len: int) -> ChannelEstimate:
+        """Estimacion LS de canal FIR."""
+        return estimate_channel_ls(received, symbols, channel_len)
+
+    @staticmethod
+    def estimate_channel_mmse(received, symbols, channel_len: int, sigma: float) -> ChannelEstimate:
+        """Estimacion MMSE de canal FIR."""
+        return estimate_channel_mmse(received, symbols, channel_len, sigma)
+
+    # -- Wiener / adaptativo --
+    @staticmethod
+    def design_wiener(x, d, filter_len: int) -> WienerFilterResult:
+        """Filtro de Wiener empirico causal."""
+        return design_wiener_filter(x, d, filter_len)
+
+    @staticmethod
+    def design_wiener_predictor(x, filter_len: int, prediction_horizon: int = 1) -> WienerFilterResult:
+        """Predictor lineal optimo de Wiener."""
+        return design_wiener_predictor(x, filter_len, prediction_horizon)
+
+    @staticmethod
+    def wiener_noise_cancellation(primary, reference, filter_len: int):
+        """Cancelacion Wiener del ruido del primario con referencia."""
+        return wiener_noise_cancellation(primary, reference, filter_len)
+
+    @staticmethod
+    def wiener_denoise_spectral(x, signal_psd_bins, noise_psd_bins):
+        """Filtrado espectral de Wiener por DFT."""
+        return wiener_denoise_spectral(x, signal_psd_bins, noise_psd_bins)
+
+    @staticmethod
+    def adaptive_lms(x, d, filter_len: int, step_size: float, algorithm: str = "nlms") -> AdaptiveFilterResult:
+        """Filtro adaptativo LMS/NLMS muestra a muestra."""
+        return lms_filter(x, d, filter_len, step_size, algorithm=algorithm)
+
+    @staticmethod
+    def adaptive_rls(x, d, filter_len: int, forgetting_factor: float = 0.995) -> AdaptiveFilterResult:
+        """Filtro adaptativo RLS."""
+        return rls_filter(x, d, filter_len, forgetting_factor=forgetting_factor)
+
+    @staticmethod
+    def adaptive_noise_cancellation(primary, reference, filter_len: int, step_size: float = 0.2, algorithm: str = "nlms") -> AdaptiveFilterResult:
+        """Cancelacion adaptativa de ruido con referencia."""
+        return _adaptive_noise_cancellation(primary, reference, filter_len, step_size, algorithm=algorithm)
+
+    # -- Transformadas / multimedia / punto fijo --
+    @staticmethod
+    def dct_transform(values):
+        """DCT-II ortonormal."""
+        return dct_ii(values)
+
+    @staticmethod
+    def idct_transform(coeffs):
+        """Inversa DCT-II ortonormal."""
+        return idct_ii(coeffs)
+
+    @staticmethod
+    def klt_transform(data) -> KltResult:
+        """Transformada KLT/PCA de un conjunto de muestras."""
+        return klt_transform(data)
+
+    @staticmethod
+    def wavelet_dwt(values, wavelet: str = "haar", levels: int = 1):
+        """DWT multinivel periodica (haar/db2)."""
+        return wavelet_dwt(values, wavelet, levels)
+
+    @staticmethod
+    def wavelet_idwt(coeffs, wavelet: str = "haar", levels: int = 1, original_length: int | None = None):
+        """Inversa DWT multinivel."""
+        return wavelet_idwt(coeffs, wavelet, levels, original_length)
+
+    @staticmethod
+    def qmf_analysis(values, lowpass):
+        """Analisis QMF periodico (aproximacion/detalle)."""
+        return qmf_analysis(values, lowpass)
+
+    @staticmethod
+    def qmf_synthesis(approx, detail, lowpass):
+        """Sintesis QMF periodica."""
+        return qmf_synthesis(approx, detail, lowpass)
+
+    @staticmethod
+    def compress_image_grayscale(image, quality: int = 75) -> ImageCompressionResult:
+        """Codec DCT 8x8 de imagen con PSNR y tasa estimada."""
+        return compress_image_grayscale(image, quality)
+
+    @staticmethod
+    def compress_video_dct(frames, quality: int = 75):
+        """Codec de video DCT/DPCM con PSNR y tasa estimadas."""
+        return compress_video_dct(frames, quality)
+
+    @staticmethod
+    def lpc_encode(signal, order: int) -> LpcResult:
+        """Analisis LPC (Levinson) de una senal de voz."""
+        return lpc_encode(signal, order)
+
+    @staticmethod
+    def lpc_synthesis(coeffs, residual):
+        """Sintesis LPC desde el residuo."""
+        return lpc_synthesis(coeffs, residual)
+
+    @staticmethod
+    def compress_audio_dct(signal, frame_len: int = 256, keep_fraction: float = 0.25) -> AudioCompressionResult:
+        """Compresion DCT de audio por tramas con SNR."""
+        return compress_audio_dct(signal, frame_len, keep_fraction)
+
+    @staticmethod
+    def quantize_fixed_point(value: float, fmt: FixedPointFormat, rounding: str = "nearest_even", overflow: str = "saturate"):
+        """Cuantiza un escalar a formato Q."""
+        return quantize_fixed_point(value, fmt, rounding, overflow)
+
+    @staticmethod
+    def fixed_point_fir(x, coeffs, coeff_fmt: FixedPointFormat, input_fmt: FixedPointFormat, output_fmt: FixedPointFormat, rounding: str = "nearest_even", overflow: str = "saturate") -> FixedPointFirReport:
+        """FIR en punto fijo con MAC entero exacto."""
+        return fixed_point_fir_filter(x, coeffs, coeff_fmt, input_fmt, output_fmt, rounding, overflow)
+
+    @staticmethod
+    def fixed_point_biquad(x, b, a, fmt: FixedPointFormat, rounding: str = "nearest_even", overflow: str = "saturate") -> FixedPointBiquadReport:
+        """Biquad DF1 en punto fijo con deteccion de ciclo limite."""
+        return fixed_point_biquad_df1(x, b, a, fmt, rounding=rounding, overflow=overflow)
+
+    @staticmethod
+    def estimate_dsp_cost(kind: str, order_or_sections: int, sample_rate_hz: float, clock_hz: float, word_bits: int = 16, pipeline_stages: int = 0) -> DspCostReport:
+        """Modelo de coste DSP (multiplicadores/memoria/latencia/reloj)."""
+        return estimate_dsp_cost(kind, order_or_sections, sample_rate_hz, clock_hz, word_bits, pipeline_stages)
+
+    # -- Codificacion de canal --
+    @staticmethod
+    def convolutional_encode(bits, generators, terminate: bool = True):
+        """Codificador convolucional (tasa 1/len(generators))."""
+        return convolutional_encode(bits, generators, terminate)
+
+    @staticmethod
+    def viterbi_decode(received, generators, soft: bool = False, terminated: bool = True):
+        """Decodificacion Viterbi dura/blanda."""
+        return viterbi_decode(received, generators, soft=soft, terminated=terminated)
+
+    @staticmethod
+    def hamming_encode(code: HammingCode, data_bits):
+        """Codifica Hamming sistematico."""
+        return hamming_encode(code, data_bits)
+
+    @staticmethod
+    def hamming_decode(code: HammingCode, word):
+        """Decodifica Hamming corrigiendo un error."""
+        return hamming_decode(code, word)
+
+    @staticmethod
+    def construct_ldpc(n: int, dv: int, seed: int = 12345) -> LdpcCode:
+        """Construccion LDPC regular por PEG."""
+        return construct_ldpc_code(n, dv, seed)
+
+    @staticmethod
+    def ldpc_encode(code: LdpcCode, info_bits):
+        """Codifica LDPC (sistematico en posiciones libres)."""
+        return ldpc_encode(code, info_bits)
+
+    @staticmethod
+    def ldpc_decode(code: LdpcCode, llrs, max_iterations: int = 50):
+        """Decodifica LDPC por belief propagation."""
+        return ldpc_decode_bp(code, llrs, max_iterations)
+
+    @staticmethod
+    def polar_encode(info_bits, n: int, frozen):
+        """Codifica polar (congelados conocidos)."""
+        return polar_encode(info_bits, n, frozen)
+
+    @staticmethod
+    def polar_decode(llrs, frozen):
+        """Decodifica polar SC."""
+        return polar_sc_decode(llrs, frozen)
+
+    @staticmethod
+    def turbo_encode(info_bits, interleaver):
+        """Codifica turbo tasa 1/3 (RSC + interleaver)."""
+        return turbo_encode(info_bits, interleaver)
+
+    @staticmethod
+    def turbo_decode(sys_llr, par1_llr, par2_llr, interleaver, n_iterations: int = 6):
+        """Decodifica turbo BCJR log-MAP iterativo."""
+        return turbo_decode(sys_llr, par1_llr, par2_llr, interleaver, n_iterations)
+
+    @staticmethod
+    def turbo_interleaver(n: int, seed: int = 4242):
+        """Permutacion turbo sembrada."""
+        return turbo_interleaver(n, seed)
+
+    # -- Sincronizacion / OFDM / MIMO / sensores --
+    @staticmethod
+    def estimate_cfo_kay(samples) -> float:
+        """Estima el CFO de un tono complejo (Kay)."""
+        return estimate_cfo_kay(samples)
+
+    @staticmethod
+    def simulate_pll(samples, initial_freq_norm: float = 0.0, kp: float = 0.08, ki: float = 0.002) -> PllResult:
+        """PLL digital de segundo orden sobre un tono con CFO."""
+        return simulate_pll(samples, initial_freq_norm, kp, ki)
+
+    @staticmethod
+    def estimate_timing_offset(samples, sps: int, step: float = 0.05):
+        """Estima la fase de muestreo de simbolo (ML rejilla)."""
+        return estimate_timing_offset_ml(samples, sps, step)
+
+    @staticmethod
+    def gardner_recovery(samples, sps: int, initial_offset: float = 0.0, gain: float = 0.05):
+        """Recuperacion de timing por el lazo de Gardner."""
+        return gardner_timing_recovery(samples, sps, initial_offset, gain)
+
+    @staticmethod
+    def ofdm_modulate(symbols, cp_len: int):
+        """Modulador OFDM (IFFT + CP)."""
+        return ofdm_modulate(symbols, cp_len)
+
+    @staticmethod
+    def ofdm_demodulate(samples, n_sub: int, cp_len: int):
+        """Demodulador OFDM (quita CP + FFT)."""
+        return ofdm_demodulate(samples, n_sub, cp_len)
+
+    @staticmethod
+    def simulate_ofdm_ber(kind: str = "qpsk", n_sub: int = 64, cp_len: int = 16, channel_taps=None, snr_db: float = 10.0, n_symbols: int = 40, seed: int = 1234, csi: str = "perfect", pilot_spacing: int = 8, cfo_norm: float = 0.0) -> OfdmBerResult:
+        """Simulacion OFDM completa con BER/PAPR/CSI."""
+        return simulate_ofdm_ber(kind, n_sub, cp_len, channel_taps, snr_db, n_symbols, seed, csi, pilot_spacing, cfo_norm)
+
+    @staticmethod
+    def estimate_ofdm_cfo(samples, n_sub: int, cp_len: int) -> float:
+        """Estima el CFO OFDM por correlacion del CP."""
+        return estimate_ofdm_cfo_cp(samples, n_sub, cp_len)
+
+    @staticmethod
+    def mimo_capacity(H, snr_db: float, total_power: float = 1.0) -> float:
+        """Capacidad MIMO instantanea (reparto igual de potencia)."""
+        return mimo_capacity(H, snr_db, total_power)
+
+    @staticmethod
+    def mimo_capacity_waterfilling(H, snr_db: float, total_power: float = 1.0) -> float:
+        """Capacidad MIMO con waterfilling."""
+        return mimo_capacity_waterfilling(H, snr_db, total_power)
+
+    @staticmethod
+    def alamouti_encode(s1, s2):
+        """Codifica un bloque de Alamouti 2x2."""
+        return alamouti_encode(s1, s2)
+
+    @staticmethod
+    def alamouti_decode_2x2(received, H):
+        """Decodifica Alamouti 2x2 con MRC."""
+        return alamouti_decode_2x2(received, H)
+
+    @staticmethod
+    def precoder_zf(H, total_power: float = 1.0):
+        """Precoder ZF normalizado a la potencia total."""
+        return precoder_zf(H, total_power)
+
+    @staticmethod
+    def precoder_mmse(H, snr_db: float, total_power: float = 1.0):
+        """Precoder MMSE normalizado a la potencia total."""
+        return precoder_mmse(H, snr_db, total_power)
+
+    @staticmethod
+    def simulate_diversity_ber(scheme: str, snr_db: float, kind: str = "qpsk", n_symbols: int = 4000, seed: int = 99) -> DiversityBerResult:
+        """BER sembrada de esquemas de diversidad sobre Rayleigh."""
+        return simulate_diversity_ber(scheme, snr_db, kind, n_symbols, seed)
+
+    @staticmethod
+    def delay_and_sum_beamform(signals, positions, angle_rad: float, wave_speed: float, dt: float):
+        """Beamforming delay-and-sum en tiempo."""
+        return delay_and_sum_beamform(signals, positions, angle_rad, wave_speed, dt)
+
+    @staticmethod
+    def mvdr_beamformer(signals, positions, angle_rad: float, wavelength: float) -> MvdrResult:
+        """Beamformer MVDR con covarianza muestral."""
+        return mvdr_beamformer(signals, positions, angle_rad, wavelength)
+
+    @staticmethod
+    def estimate_doa(signals, positions, wave_speed: float, dt: float):
+        """DoA por barrido DAS (angulo, rejilla, potencias)."""
+        return estimate_direction_of_arrival(signals, positions, wave_speed, dt)
+
+    @staticmethod
+    def localize_tdoa(positions, tdoa_seconds_relative_to_first, wave_speed: float, search_region=(-50.0, 50.0, -50.0, 50.0), grid_step: float = 0.25):
+        """Localiza una fuente 2D por TDOA en rejilla."""
+        return localize_source_tdoa(positions, tdoa_seconds_relative_to_first, wave_speed, search_region, grid_step)
+
+    @staticmethod
+    def kalman_track(measurements, dt: float, measurement_variance: float, process_accel_variance: float = 0.01) -> KalmanTrackResult:
+        """Filtro de Kalman CV para fusion de sensores de posicion."""
+        return kalman_track(measurements, dt, measurement_variance, process_accel_variance)
+
+    # -- Bloques avanzados de comunicaciones / audio / biquad / Fourier --
+    @staticmethod
+    def advanced_qam256_points():
+        """Constelacion 256-QAM avanzada."""
+        return generate_qam256_points()
+
+    @staticmethod
+    def advanced_apsk16_points(radius_ratio_gamma: float = 2.0):
+        """Constelacion APSK-16 avanzada."""
+        return generate_apsk16_points(radius_ratio_gamma)
+
+    @staticmethod
+    def advanced_apply_impairments(tx_iq, impairments: ChannelImpairments, bits_per_symbol: int, seed: int = 0):
+        """Aplica la cadena de deterioros avanzada a simbolos IQ."""
+        return apply_channel_impairments(tx_iq, impairments, bits_per_symbol, seed)
+
+    @staticmethod
+    def advanced_evm_mer(ideal_symbols, impaired_symbols) -> EVMReport:
+        """Calcula EVM/MER de una constelacion deteriorada."""
+        return calculate_evm_mer(ideal_symbols, impaired_symbols)
+
+    @staticmethod
+    def advanced_monte_carlo_ber(kind_str: str, impairments: ChannelImpairments, mapping, num_symbols: int, seed: int = 0):
+        """Monte Carlo BER avanzado con deterioros de canal."""
+        return simulate_monte_carlo_ber(kind_str, impairments, mapping, num_symbols, seed)
+
+    @staticmethod
+    def audio_sine(freq: float = 440.0, duration_s: float = 1.0, sample_rate: int = 44100, amplitude: float = 0.8):
+        """Sintetiza un seno de audio."""
+        return AudioSynthesizer.generate_sine(freq, duration_s, sample_rate, amplitude)
+
+    @staticmethod
+    def audio_filter(samples, filter_kind: str = "lowpass", fc: float = 1000.0, sample_rate: float = 44100.0, q: float = 0.7071):
+        """Filtra audio con un biquad de diseno directo."""
+        return AudioFilterEngine.filter_audio(samples, filter_kind, fc, sample_rate, q)
+
+    @staticmethod
+    def acoustic_aliases(f0: float, fs: float, max_order: int = 3):
+        """Alias acusticos de un tono al submuestrear."""
+        return AcousticAliasingEngine.calculate_aliases(f0, fs, max_order)
+
+    @staticmethod
+    def fourier_preset_harmonics(preset: WaveformPreset, f0: float = 440.0, max_harmonics_K: int = 15, amplitude: float = 1.0):
+        """Harmonicos de una forma de onda predefinida (Fourier)."""
+        return FourierSeriesSynthesizer.get_preset_harmonics(preset, f0, max_harmonics_K, amplitude)
+
+    @staticmethod
+    def fourier_analyze_gibbs(preset: WaveformPreset = WaveformPreset.SQUARE, f0: float = 440.0, num_harmonics_K: int = 15, amplitude: float = 1.0, smoothing: SmoothingWindow = SmoothingWindow.NONE) -> GibbsAnalysisReport:
+        """Analiza el fenomeno de Gibbs de una serie de Fourier."""
+        return FourierSeriesSynthesizer.analyze_gibbs(preset, f0, num_harmonics_K, amplitude, smoothing)
+
+    @staticmethod
+    def gabor_uncertainty(window_samples, sample_rate: float):
+        """Incertidumbre tiempo-frecuencia de Gabor de una ventana."""
+        return GaborUncertaintyEngine.calculate_uncertainty(window_samples, sample_rate)
+
+    @staticmethod
+    def biquad_cascade_from_tf(b, a, fm_hz: float | None = None) -> BiquadCascade:
+        """Cascada SOS desde una funcion de transferencia digital."""
+        return BiquadCascade.from_tf(b, a, fm_hz)
+
+    @staticmethod
+    def biquad_generate_code(cascade: BiquadCascade, target: str = "c_standalone") -> str:
+        """Genera codigo para una cascada biquad (C/MATLAB/Python)."""
+        t = target.lower()
+        if t == "c_standalone":
+            return CodeGenerator.generate_c_standalone(cascade)
+        if t == "c_cmsis":
+            return CodeGenerator.generate_c_cmsis_dsp(cascade)
+        if t == "matlab":
+            return CodeGenerator.generate_matlab(cascade)
+        if t == "python":
+            return CodeGenerator.generate_python_scipy(cascade)
+        raise ValueError(f"Destino de codigo desconocido: {target!r}")
+    @staticmethod
+    def trs_demodulate_fm(samples, sample_rate_hz: float, carrier_hz: float, freq_deviation_hz: float):
+        """Demodula una senal FM de tono puro (frecuencia instantanea)."""
+        return demodulate_fm_signal(samples, sample_rate_hz, carrier_hz, freq_deviation_hz)
+
+    @staticmethod
+    def tdm_multiplex(channels, channel_rate_hz: float):
+        """Multiplexa canales en division de tiempo (round-robin)."""
+        return tdm_multiplex(channels, channel_rate_hz)
+
+    @staticmethod
+    def tdm_demultiplex(mux, n_channels: int, samples_per_channel: int):
+        """Demultiplexa una secuencia TDM round-robin."""
+        return tdm_demultiplex(mux, n_channels, samples_per_channel)
+
+    @staticmethod
+    def system_properties_from_tf(tf):
+        """Propiedades razonadas desde la TF (lineal/TI/causal/estable) sin muestreo."""
+        return analyze_system_properties_from_tf(tf)
+
+    @staticmethod
+    def transfer_function_from_equation(text: str, fm_hz: float | None = None):
+        """Construye una TransferFunctionZ desde una ecuacion en diferencias en texto."""
+        return TransferFunctionZ.from_difference_equation(text, fm_hz=fm_hz)
+
+    @staticmethod
+    def tf_pole_zero_multiplicity(tf):
+        """Polos/ceros agrupados con multiplicidad y forma polar."""
+        return tf.pole_zero_multiplicity()
+
+    @staticmethod
+    def tf_sum_abs_impulse(tf, tol: float = 1e-9):
+        """Suma |h[n]| certificada con cota de cola geometrica."""
+        return tf.sum_abs_impulse_response_certified(tol=tol)
+
+    @staticmethod
+    def tf_frequency_extrema(tf):
+        """Extremos exactos de |H(F)| via derivada del cociente en cos(w)."""
+        return tf.frequency_response_extrema()
+
+    @staticmethod
+    def tf_inverse_system(tf):
+        """Informe del sistema inverso 1/H(z) (causalidad/estabilidad)."""
+        return tf.inverse_system_report()
+
+    @staticmethod
+    def evaluate_signal_expression(text: str, n_start: int = -20, n_end: int = 20):
+        """Evalua una expresion de señal discreta (SS-1) sobre una rejilla n."""
+        return evaluate_signal_expression(text, n_start=n_start, n_end=n_end)
+
+    @staticmethod
+    def fourier_coeffs_closed_form(kind: str, period: float, num_harmonics: int, amplitude: float = 1.0, tau: float | None = None):
+        """Coeficientes de Fourier exponenciales en forma cerrada desde la señal base (SS-9)."""
+        return fourier_coeffs_closed_form(kind, period, num_harmonics, amplitude, tau)
+
+    @staticmethod
+    def continuous_rect_convolution(t_points, pulse1, pulse2):
+        """Convolucion continua exacta de dos pulsos rectangulares (SS-10)."""
+        return continuous_convolution_rect_pulses(t_points, pulse1, pulse2)
+
+    @staticmethod
+    def infer_echo_from_dft(N: int, delta_k: float, mag_max: float, mag_min: float):
+        """Infiere (a, L) del sistema eco desde lecturas DFT (SS-13)."""
+        return infer_echo_parameters(N, delta_k, mag_max, mag_min)

@@ -216,7 +216,7 @@ def test_p4012_ask_ook_fsk_ideal():
 
 def test_p4013_energy_sampling_rates():
     """P4-013: sps/oversample/budgets + P2 Nyquist reuse (P4-I009)."""
-    from academic_core.domain.circuits.dsp.sampling import alias_of, nyquist_verdict
+    from academic_core.domain.signals.dsp.sampling import alias_of, nyquist_verdict
     assert MO.check_samples_per_symbol(8, 80) == 8
     with pytest.raises(ControlError):
         MO.check_samples_per_symbol(0, 8)

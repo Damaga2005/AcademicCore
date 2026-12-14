@@ -5,7 +5,8 @@ import math
 import pytest
 
 from academic_core.application.signals_service import SignalsService
-from academic_core.domain.circuits.signals.trs_analog import (
+from academic_core.domain.signals.modulation import tdm_demultiplex, tdm_multiplex
+from academic_core.domain.signals.trs_analog import (
     AMReport,
     FMReport,
     analyze_am_modulation,
@@ -14,11 +15,12 @@ from academic_core.domain.circuits.signals.trs_analog import (
     generate_am_dsb_lc,
     generate_am_dsb_sc,
     generate_fm_signal,
+    demodulate_fm_signal,
     generate_ssb,
     snr_post_detection_am,
     snr_post_detection_fm,
 )
-from academic_core.domain.circuits.signals.trs_digital import (
+from academic_core.domain.signals.trs_digital import (
     ConstellationPoint,
     EyeDiagramData,
     LineCodeType,
@@ -35,7 +37,7 @@ from academic_core.domain.circuits.signals.trs_digital import (
     shannon_spectral_efficiency,
     simulate_noisy_constellation,
 )
-from academic_core.domain.circuits.signals.trs_noise_link import (
+from academic_core.domain.signals.trs_noise_link import (
     FriisCascadeReport,
     LinkBudgetParameters,
     LinkBudgetReport,
@@ -374,8 +376,8 @@ def test_signals_lab_panel_has_all_10_tabs(qtbot):
     qtbot.addWidget(panel)
     panel.show()
 
-    assert panel.tabs.count() == 12
-    tab_names = [panel.tabs.tabText(i) for i in range(12)]
+    assert panel.tabs.count() == 17
+    tab_names = [panel.tabs.tabText(i) for i in range(17)]
     assert "1. Muestreo y Aliasing" in tab_names[0]
     assert "2. Sistemas LTI y Plano Z" in tab_names[1]
     assert "3. Convolución" in tab_names[2]
@@ -400,3 +402,30 @@ def test_signals_lab_panel_has_all_10_tabs(qtbot):
         pm = QPixmap(panel.size())
         panel.render(pm)
         assert not pm.isNull()
+
+
+def test_fm_demodulate_recovers_tone():
+    import math as _m
+    fs = 8000.0
+    fc, fm_hz, delta_f = 1000.0, 100.0, 300.0
+    t_vals = [n / fs for n in range(800)]
+    sig = generate_fm_signal(1.5, fc, delta_f, fm_hz, t_vals)
+    m_hat = demodulate_fm_signal(sig, fs, fc, delta_f)
+    # Comparar en el interior (bordes de la Hilbert FFT circular).
+    ref = [_m.cos(2 * _m.pi * fm_hz * t) for t in t_vals]
+    interior = list(range(100, 700))
+    mse = sum((m_hat[i] - ref[i]) ** 2 for i in interior) / len(interior)
+    assert mse < 0.02  # tono recuperado con error pequeno
+
+
+def test_tdm_multiplex_roundtrip_and_rates():
+    ch1 = [1.0, 2.0, 3.0, 4.0]
+    ch2 = [10.0, 20.0, 30.0, 40.0]
+    ch3 = [100.0, 200.0, 300.0, 400.0]
+    mux, report = tdm_multiplex([ch1, ch2, ch3], 1000.0)
+    assert mux == [1.0, 10.0, 100.0, 2.0, 20.0, 200.0, 3.0, 30.0, 300.0, 4.0, 40.0, 400.0]
+    assert report.slot_rate_hz == 3000.0
+    assert report.frame_count == 4
+    assert tdm_demultiplex(mux, 3, 4) == [ch1, ch2, ch3]
+    with pytest.raises(Exception):
+        tdm_multiplex([ch1, [1.0]], 1000.0)

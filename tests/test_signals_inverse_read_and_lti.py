@@ -11,27 +11,27 @@ Verifies exact theoretical results from UPC 230913 slides and exam papers:
 import math
 import pytest
 
-from academic_core.domain.circuits.signals.conv_view import (
+from academic_core.domain.signals.conv_view import (
     circular_convolve_discrete,
     exponential_step_regimes,
     linear_convolve_discrete,
 )
-from academic_core.domain.circuits.signals.errors import SignalsError
-from academic_core.domain.circuits.signals.library import (
+from academic_core.domain.signals.errors import SignalsError
+from academic_core.domain.signals.library import (
     delta_n,
     exponential_n,
     pulse_pL,
 )
-from academic_core.domain.circuits.signals.lti import (
+from academic_core.domain.signals.lti import (
     EchoFIR,
     ReverberatorIIR,
     make_inverse_canceler,
     verify_discrete_system_properties,
 )
-from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.circuits.signals.spectral_model import dirichlet_kernel
-from academic_core.domain.circuits.signals.spectral_read import solve_inverse_spectrum
-from academic_core.domain.circuits.signals.windows import WindowKind, analyze_window
+from academic_core.domain.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.signals.spectral_model import dirichlet_kernel
+from academic_core.domain.signals.spectral_read import solve_inverse_spectrum
+from academic_core.domain.signals.windows import WindowKind, analyze_window
 
 
 # ---------------------------------------------------------------------------

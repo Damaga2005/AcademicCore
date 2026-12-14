@@ -70,6 +70,9 @@ jobs:
       - name: Pytest (suite válida sin las slow, que corren en el job slow)
         run: python -m pytest -m "not external and not slow" -q
 
+      - name: SignalsLab certification gate (SG-25)
+        run: python tools/signals_cert_gate.py
+
   slow:
     name: slow (ubuntu-24.04, py 3.13)
     runs-on: ubuntu-24.04

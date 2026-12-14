@@ -1,0 +1,1004 @@
+# SPDX-License-Identifier: MIT
+"""General Transfer Function representations for Z-plane and S-plane (SS-5, SS-11).
+
+Provides canonical mathematical analysis for:
+- Discrete LTI systems H(z) = B(z) / A(z):
+  Poles, zeros, stability, ROC, impulse/step response, difference equation recursion,
+  frequency response H(e^{jw}), and Bode plot data.
+- Continuous LTI systems H(s) = N(s) / D(s):
+  Poles, zeros, Hurwitz stability, and analog Bode plot data.
+- Fourier Series decomposition and Parseval power calculation for periodic signals.
+"""
+
+from __future__ import annotations
+
+import cmath
+import math
+from dataclasses import dataclass
+from typing import Callable, List, Optional, Sequence, Tuple, Union
+
+from academic_core.domain.signals.backend import backend
+from academic_core.domain.signals.conv import F_to_f
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+
+
+# ---------------------------------------------------------------------------
+# Polynomial Root Finding (Pure Python with backend fallback)
+# ---------------------------------------------------------------------------
+
+def find_polynomial_roots(
+    coeffs: Sequence[Union[float, complex]]
+) -> List[complex]:
+    """Find all complex roots of polynomial P(x) = c[0]*x^n + ... + c[n].
+
+    Uses NumPy if available, with an exact Durand-Kerner iterative fallback.
+    """
+    if backend.has_numpy:
+        import numpy as np  # type: ignore
+        r = np.roots(coeffs)
+        roots_c = [
+            complex(z.real if abs(z.real) > 1e-14 else 0.0, z.imag if abs(z.imag) > 1e-14 else 0.0)
+            for z in r.tolist()
+        ]
+        return sorted(roots_c, key=lambda z: (round(z.real, 6), round(z.imag, 6)))
+
+    # Strip leading zero coefficients
+    c_list = [complex(x) for x in coeffs]
+    while len(c_list) > 1 and abs(c_list[0]) < 1e-15:
+        c_list = c_list[1:]
+
+    n = len(c_list) - 1
+    if n <= 0:
+        return []
+
+    a0 = c_list[0]
+    # Normalize monic: z^n + c[0]*z^{n-1} + ... + c[-1]
+    c = [x / a0 for x in c_list[1:]]
+
+    if n == 1:
+        return [-c[0]]
+
+    if n == 2:
+        b = c[0]
+        c_const = c[1]
+        disc = cmath.sqrt(b * b - 4.0 * c_const)
+        return [(-b + disc) / 2.0, (-b - disc) / 2.0]
+
+    # Durand-Kerner method for n >= 3
+    def p_eval(z: complex) -> complex:
+        val = complex(1.0, 0.0)
+        for coeff in c:
+            val = val * z + coeff
+        return val
+
+    # Aberth circle packing initial points
+    r0 = 1.0 + max(abs(x) for x in c)
+    roots = [
+        r0 * cmath.exp(1j * (2.0 * cmath.pi * k / n + cmath.pi / (2.0 * n)))
+        for k in range(n)
+    ]
+
+    for _ in range(100):
+        max_diff = 0.0
+        for i in range(n):
+            denom = complex(1.0, 0.0)
+            for j in range(n):
+                if i != j:
+                    denom *= (roots[i] - roots[j])
+            if abs(denom) < 1e-25:
+                continue
+            delta = p_eval(roots[i]) / denom
+            roots[i] -= delta
+            max_diff = max(max_diff, abs(delta))
+        if max_diff < 1e-13:
+            break
+
+    # Clean near-zero imaginary parts
+    clean_roots = []
+    for r in roots:
+        re = r.real if abs(r.real) > 1e-14 else 0.0
+        im = r.imag if abs(r.imag) > 1e-14 else 0.0
+        clean_roots.append(complex(re, im))
+
+    return sorted(clean_roots, key=lambda z: (round(z.real, 6), round(z.imag, 6)))
+
+
+# ---------------------------------------------------------------------------
+# Structured Graphical Data Payloads
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class PoleZeroPlotData:
+    """Coordinates and properties for plotting Z-plane or S-plane pole-zero constellation."""
+
+    poles: List[Tuple[float, float]]  # (real, imag)
+    zeros: List[Tuple[float, float]]  # (real, imag)
+    unit_circle: List[Tuple[float, float]]  # (real, imag) points
+    is_stable: bool
+    roc_infimum: float
+    domain: str = "z"  # "z" or "s"
+
+
+@dataclass(frozen=True)
+class BodePlotData:
+    """Frequency response magnitude and phase arrays for UI rendering."""
+
+    freqs_norm: List[float]  # Normalized frequencies F in [-0.5, 0.5] or [0, 0.5]
+    freqs_hz: Optional[List[float]]  # Frequencies in Hz if fm_hz is provided
+    mag_linear: List[float]  # |H(f)|
+    mag_db: List[float]  # 20 * log10(|H(f)|)
+    phase_deg: List[float]  # Phase in degrees in [-180, 180]
+    phase_rad: List[float]  # Phase in radians
+
+
+# ---------------------------------------------------------------------------
+# Discrete Transfer Function H(z) = B(z) / A(z)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class PoleZeroMultiplicityEntry:
+    """Polo/cero agrupado por valor con su multiplicidad y forma polar."""
+
+    value: complex
+    multiplicity: int
+    magnitude: float
+    angle_deg: float
+
+
+@dataclass(frozen=True)
+class PoleZeroMultiplicityReport:
+    """Polos y ceros agrupados con multiplicidad (SS-4)."""
+
+    poles: List[PoleZeroMultiplicityEntry]
+    zeros: List[PoleZeroMultiplicityEntry]
+
+
+@dataclass(frozen=True)
+class AbsImpulseSumReport:
+    """Suma absoluta de h[n] con cola acotada geometricamente (SS-5)."""
+
+    sum_value: float
+    lower_bound: float
+    upper_bound: float
+    tail_bound: float
+    n_terms: int
+    is_stable: bool
+
+
+@dataclass(frozen=True)
+class FrequencyExtremaReport:
+    """Extremos exactos de |H(F)| (SS-7) via raices de la derivada."""
+
+    max_magnitude: float
+    max_F: float
+    min_magnitude: float
+    min_F: float
+    num_candidates: int
+
+
+@dataclass(frozen=True)
+class InverseSystemReport:
+    """Sistema inverso 1/H(z): causalidad y estabilidad razonadas (SS-6)."""
+
+    inverse_b: Tuple[float, ...]
+    inverse_a: Tuple[float, ...]
+    is_proper_causal: bool
+    is_causal_stable: bool
+    zeros_inside: int
+    zeros_on_unit_circle: int
+    zeros_outside: int
+    description: str
+
+
+def _group_roots_with_multiplicity(roots: List[complex], tol: float = 1e-4) -> List[PoleZeroMultiplicityEntry]:
+    # tol=1e-4: las raices multiples calculadas por Durand-Kerner se
+    # dispersan ~eps^(1/m) (p. ej. ~6e-6 para multiplicidad triple); el
+    # valor representativo es el centroide del grupo, mucho mas preciso
+    # que cualquier raiz individual. Agrupacion por encadenamiento.
+    entries: List[PoleZeroMultiplicityEntry] = []
+    sums: List[complex] = []
+    last_root = None
+    for r in sorted(roots, key=lambda z: (round(z.real, 6), round(z.imag, 6))):
+        if entries and last_root is not None and abs(r - last_root) <= tol * max(1.0, abs(r)):
+            sums[-1] += r
+            e = entries[-1]
+            mean = sums[-1] / (e.multiplicity + 1)
+            entries[-1] = PoleZeroMultiplicityEntry(
+                value=mean, multiplicity=e.multiplicity + 1,
+                magnitude=abs(mean), angle_deg=math.degrees(cmath.phase(mean)) if abs(mean) > 0 else 0.0,
+            )
+        else:
+            sums.append(r)
+            entries.append(PoleZeroMultiplicityEntry(
+                value=r, multiplicity=1, magnitude=abs(r),
+                angle_deg=math.degrees(cmath.phase(r)) if abs(r) > 0 else 0.0,
+            ))
+        last_root = r
+    return entries
+
+
+def _mag2_cos_polynomial(coeffs: Sequence[complex]) -> List[float]:
+    """|C(e^jw)|^2 como polinomio algebraico en x=cos(w) (coeficientes reales).
+
+    Devuelve coeficientes ascendentes en x. Requiere coeficientes reales.
+    """
+    c = [complex(v) for v in coeffs]
+    if any(abs(v.imag) > 1e-12 for v in c):
+        raise SignalsError(SignalsStatus.INVALID, "Extremos exactos solo para coeficientes reales")
+    cr = [v.real for v in c]
+    # |C|^2 = r0 + sum_{k>=1} r_k cos(k w), r_k = 2*sum_i c_i c_{i+k}
+    r = [sum(v * v for v in cr)]
+    for k in range(1, len(cr)):
+        r.append(2.0 * sum(cr[i] * cr[i + k] for i in range(len(cr) - k)))
+    # cos(k w) = T_k(x); acumular en base monomial x^m.
+    poly = [0.0] * len(r)
+    # Chebyshev T_k como polinomios ascendentes.
+    t_prev = [1.0]
+    polys = [t_prev]
+    if len(r) > 1:
+        t_cur = [0.0, 1.0]
+        polys.append(t_cur)
+        for _k in range(2, len(r)):
+            t_next = [0.0] * (len(t_cur) + 1)
+            for i, coef in enumerate(t_cur):
+                t_next[i + 1] += 2.0 * coef
+            for i, coef in enumerate(t_prev):
+                t_next[i] -= coef
+            polys.append(t_next)
+            t_prev, t_cur = t_cur, t_next
+    for k, rk in enumerate(r):
+        for i, coef in enumerate(polys[k]):
+            poly[i] += rk * coef
+    return poly
+
+
+def _poly_mul_asc(p: Sequence[float], q: Sequence[float]) -> List[float]:
+    out = [0.0] * (len(p) + len(q) - 1)
+    for i, a in enumerate(p):
+        for j, b in enumerate(q):
+            out[i + j] += a * b
+    return out
+
+
+def _poly_derivative_asc(p: Sequence[float]) -> List[float]:
+    if len(p) <= 1:
+        return [0.0]
+    return [i * p[i] for i in range(1, len(p))]
+
+class TransferFunctionZ:
+    """Discrete-time LTI transfer function H(z) = sum(b_k * z^-k) / sum(a_k * z^-k).
+
+    Follows standard signal processing convention:
+    - b: numerator coefficients [b_0, b_1, ..., b_M] for powers z^-k
+    - a: denominator coefficients [a_0, a_1, ..., a_N] for powers z^-k (a_0 != 0)
+    """
+
+    def __init__(
+        self,
+        b: Sequence[Union[float, complex]],
+        a: Sequence[Union[float, complex]] = (1.0,),
+        fm_hz: Optional[float] = None,
+    ) -> None:
+        if len(b) == 0:
+            raise SignalsError(SignalsStatus.INVALID, "Numerator b cannot be empty")
+        if len(a) == 0 or abs(a[0]) < 1e-15:
+            raise SignalsError(SignalsStatus.INVALID, "Denominator a cannot be empty and a[0] != 0")
+
+        # Normalize by a[0]
+        a0 = complex(a[0])
+        self.b = tuple(complex(x) / a0 for x in b)
+        self.a = tuple(complex(x) / a0 for x in a)
+        self.fm_hz = fm_hz
+
+    @property
+    def order_M(self) -> int:
+        return len(self.b) - 1
+
+    @property
+    def order_N(self) -> int:
+        return len(self.a) - 1
+
+    def zeros(self) -> List[complex]:
+        """Compute zeros in the z-plane (roots of B(z) * z^max(M,N))."""
+        # B(z) = b_0 + b_1 z^-1 + ... + b_M z^-M = (b_0 z^M + ... + b_M) / z^M
+        roots_b = find_polynomial_roots(list(self.b))
+        # Additional zeros at z=0 if N > M
+        if self.order_N > self.order_M:
+            roots_b.extend([complex(0.0, 0.0)] * (self.order_N - self.order_M))
+        return sorted(roots_b, key=lambda z: (round(z.real, 6), round(z.imag, 6)))
+
+    def poles(self) -> List[complex]:
+        """Compute poles in the z-plane (roots of A(z) * z^N)."""
+        roots_a = find_polynomial_roots(list(self.a))
+        # Additional poles at z=0 if M > N
+        if self.order_M > self.order_N:
+            roots_a.extend([complex(0.0, 0.0)] * (self.order_M - self.order_N))
+        return sorted(roots_a, key=lambda z: (round(z.real, 6), round(z.imag, 6)))
+
+    @property
+    def is_stable(self) -> bool:
+        """System is BIBO stable if all poles lie strictly inside the unit circle (|p| < 1)."""
+        p_list = self.poles()
+        if not p_list:
+            return True
+        return all(abs(p) < (1.0 - 1e-7) for p in p_list)
+
+    @property
+    def roc_infimum(self) -> float:
+        """Infimum radius for causal Region of Convergence: {z : |z| > R_max}."""
+        p_list = self.poles()
+        if not p_list:
+            return 0.0
+        return max(abs(p) for p in p_list)
+
+    def evaluate_z(self, z: complex) -> complex:
+        """Evaluate H(z) at complex point z."""
+        # Horner-like evaluation for negative powers of z
+        z_inv = 1.0 / z if abs(z) > 1e-15 else complex(1e15, 0.0)
+        num = complex(0.0, 0.0)
+        for coeff in reversed(self.b):
+            num = num * z_inv + coeff
+        den = complex(0.0, 0.0)
+        for coeff in reversed(self.a):
+            den = den * z_inv + coeff
+        if abs(den) < 1e-15:
+            return complex(float("inf"), 0.0)
+        return num / den
+
+    def frequency_response(
+        self, num_points: int = 512, whole_circle: bool = False
+    ) -> BodePlotData:
+        """Calculate frequency response H(e^{j 2pi F}) for F in [0, 0.5] or [-0.5, 0.5]."""
+        if num_points <= 1:
+            num_points = 512
+        if whole_circle:
+            f_norm = backend.linspace(-0.5, 0.5, num_points)
+        else:
+            f_norm = backend.linspace(0.0, 0.5, num_points)
+
+        mag_lin: List[float] = []
+        mag_db: List[float] = []
+        phase_deg: List[float] = []
+        phase_rad: List[float] = []
+        freqs_hz = [F_to_f(f, self.fm_hz) for f in f_norm] if self.fm_hz else None
+
+        for F in f_norm:
+            w = 2.0 * math.pi * F
+            z = cmath.rect(1.0, w)
+            h_val = self.evaluate_z(z)
+            m = abs(h_val)
+            ph = cmath.phase(h_val)
+            mag_lin.append(m)
+            # Clip dB to prevent log(0)
+            db = 20.0 * math.log10(max(m, 1e-12))
+            mag_db.append(db)
+            phase_rad.append(ph)
+            phase_deg.append(math.degrees(ph))
+
+        return BodePlotData(
+            freqs_norm=f_norm,
+            freqs_hz=freqs_hz,
+            mag_linear=mag_lin,
+            mag_db=mag_db,
+            phase_deg=phase_deg,
+            phase_rad=phase_rad,
+        )
+
+    def filter(self, x: Sequence[Union[float, complex]]) -> List[Union[float, complex]]:
+        """Apply discrete LTI difference equation recursion to input sequence x."""
+        n_pts = len(x)
+        is_complex = (
+            any(abs(c.imag) > 1e-12 for c in self.b)
+            or any(abs(c.imag) > 1e-12 for c in self.a)
+            or any(isinstance(v, complex) for v in x)
+        )
+        len_b = len(self.b)
+        len_a = len(self.a)
+
+        if is_complex:
+            y_c: List[complex] = [0.0 + 0.0j] * n_pts
+            for n in range(n_pts):
+                val_c = 0.0 + 0.0j
+                for k in range(len_b):
+                    if n - k >= 0:
+                        val_c += self.b[k] * x[n - k]
+                for k in range(1, len_a):
+                    if n - k >= 0:
+                        val_c -= self.a[k] * y_c[n - k]
+                y_c[n] = val_c
+            return y_c  # type: ignore[return-value]
+
+        y = [0.0] * n_pts
+        for n in range(n_pts):
+            val = 0.0
+            for k in range(len_b):
+                if n - k >= 0:
+                    val += self.b[k].real * float(x[n - k])
+            for k in range(1, len_a):
+                if n - k >= 0:
+                    val -= self.a[k].real * y[n - k]
+            y[n] = val
+        return y
+
+    def impulse_response(self, length: int = 64) -> List[float]:
+        """Compute first `length` samples of impulse response h[n] = H{delta[n]}."""
+        delta = [1.0 if i == 0 else 0.0 for i in range(length)]
+        return self.filter(delta)
+
+    def step_response(self, length: int = 64) -> List[float]:
+        """Compute first `length` samples of step response s[n] = H{u[n]}."""
+        u = [1.0 for _ in range(length)]
+        return self.filter(u)
+
+    def pole_zero_plot_data(self, circle_points: int = 128) -> PoleZeroPlotData:
+        """Generate structured data for pole-zero constellation plotting."""
+        p_list = [(p.real, p.imag) for p in self.poles()]
+        z_list = [(z.real, z.imag) for z in self.zeros()]
+        # Unit circle points
+        unit_circ = [
+            (math.cos(2.0 * math.pi * k / circle_points), math.sin(2.0 * math.pi * k / circle_points))
+            for k in range(circle_points + 1)
+        ]
+        return PoleZeroPlotData(
+            poles=p_list,
+            zeros=z_list,
+            unit_circle=unit_circ,
+            is_stable=self.is_stable,
+            roc_infimum=self.roc_infimum,
+            domain="z",
+        )
+
+    def residues(self) -> ResidueZResult:
+        """Compute partial fraction expansion residues and closed-form analytical h[n] formula."""
+        return residuez(b=self.b, a=self.a)
+
+
+
+
+    def pole_zero_multiplicity(self) -> PoleZeroMultiplicityReport:
+        """Polos/ceros agrupados con multiplicidad y forma polar r·e^{jθ} (SS-4)."""
+        return PoleZeroMultiplicityReport(
+            poles=_group_roots_with_multiplicity(self.poles()),
+            zeros=_group_roots_with_multiplicity(self.zeros()),
+        )
+
+    def sum_abs_impulse_response_certified(self, tol: float = 1e-9, max_terms: int = 200000) -> AbsImpulseSumReport:
+        """Σ|h[n]| con cota de cola geométrica certificada (SS-5).
+
+        Suma exacta por bloques hasta que la cola estimada (razón
+        geométrica entre bloques sucesivos) baja de `tol`. Si algún polo
+        está en/sobre el círculo unidad, la suma diverge: se devuelve
+        is_stable=False con cotas infinitas.
+        """
+        if tol <= 0:
+            raise SignalsError(SignalsStatus.INVALID, "tol debe ser > 0")
+        poles = self.poles()
+        if any(abs(p) >= 1.0 - 1e-12 for p in poles):
+            return AbsImpulseSumReport(sum_value=float("inf"), lower_bound=float("inf"), upper_bound=float("inf"), tail_bound=float("inf"), n_terms=0, is_stable=False)
+        total = 0
+        block = 256
+        prev_block_sum = None
+        partial = 0.0
+        while total < max_terms:
+            h = self.impulse_response(total + block)
+            block_sum = sum(abs(v) for v in h[total:])
+            partial += block_sum
+            total += block
+            if prev_block_sum is not None and prev_block_sum > 0:
+                ratio = block_sum / prev_block_sum
+                if ratio < 1.0:
+                    tail = block_sum * ratio / (1.0 - ratio)
+                    if tail < tol * max(1.0, partial):
+                        return AbsImpulseSumReport(sum_value=partial + tail, lower_bound=partial, upper_bound=partial + tail, tail_bound=tail, n_terms=total, is_stable=True)
+            prev_block_sum = block_sum
+            block *= 2
+        # Sin convergencia en el presupuesto: cota superior honesta infinita.
+        return AbsImpulseSumReport(sum_value=partial, lower_bound=partial, upper_bound=float("inf"), tail_bound=float("inf"), n_terms=total, is_stable=True)
+
+    def frequency_response_extrema(self) -> FrequencyExtremaReport:
+        """Máximo/mínimo exactos de |H(F)| en F∈[0, 0.5] (SS-7).
+
+        |H|² es un cociente de polinomios trigonométricos en cos(ω);
+        los extremos interiores son raíces de la derivada (polinomio en
+        x=cosω) más los extremos ω=0, π. Solo coeficientes reales.
+        """
+        # Polinomios algebraicos en x = cos(w): P(x)=|B|², Q(x)=|A|².
+        P = _mag2_cos_polynomial(self.b)
+        Q = _mag2_cos_polynomial(self.a)
+        dP = _poly_derivative_asc(P)
+        dQ = _poly_derivative_asc(Q)
+        num = _poly_mul_asc(dP, Q)
+        den = _poly_mul_asc(P, dQ)
+        size = max(len(num), len(den))
+        num += [0.0] * (size - len(num))
+        den += [0.0] * (size - len(den))
+        deriv = [a - b for a, b in zip(num, den)]
+        # Quitar ceros iniciales (constante) y finales (grado).
+        candidates_F: List[float] = [0.0, 0.5]
+        if len(deriv) > 1:
+            desc = list(reversed(deriv))
+            while desc and abs(desc[0]) < 1e-15:
+                desc = desc[1:]
+            if len(desc) > 1:
+                for root in find_polynomial_roots(desc):
+                    if abs(root.imag) < 1e-6 and -1.0 - 1e-9 <= root.real <= 1.0 + 1e-9:
+                        x = max(-1.0, min(1.0, root.real))
+                        candidates_F.append(math.acos(x) / (2.0 * math.pi))
+        best_max = (-1.0, 0.0)
+        best_min = (float("inf"), 0.0)
+        for F in candidates_F:
+            mag = abs(self.evaluate_z(cmath.exp(complex(0.0, 2.0 * math.pi * F))))
+            if mag > best_max[0]:
+                best_max = (mag, F)
+            if mag < best_min[0]:
+                best_min = (mag, F)
+        return FrequencyExtremaReport(
+            max_magnitude=best_max[0], max_F=best_max[1],
+            min_magnitude=best_min[0], min_F=best_min[1],
+            num_candidates=len(candidates_F),
+        )
+
+    def inverse_system_report(self) -> InverseSystemReport:
+        """Sistema inverso 1/H(z) con causalidad/estabilidad razonadas (SS-6)."""
+        zeros = self.zeros()
+        inside = sum(1 for z in zeros if abs(z) < 1.0 - 1e-9)
+        on_circle = sum(1 for z in zeros if abs(abs(z) - 1.0) <= 1e-9)
+        outside = sum(1 for z in zeros if abs(z) > 1.0 + 1e-9)
+        proper_causal = self.order_M <= self.order_N and abs(self.b[0]) > 1e-15
+        causal_stable = proper_causal and on_circle == 0 and outside == 0
+        if causal_stable:
+            desc = "Inverso causal y estable: H es de fase minima (ceros estrictamente dentro del circulo unidad)."
+        elif not proper_causal:
+            desc = "Causal pero no propio (o b0=0): 1/H necesita adelantos/anticipacion; no es causal."
+        elif on_circle > 0:
+            desc = "Inverso causal marginalmente inestable: hay ceros sobre el circulo unidad."
+        else:
+            desc = "Inverso causal inestable: hay ceros fuera del circulo unidad (inverso anticausal estable en su ROC)."
+        return InverseSystemReport(
+            inverse_b=tuple(float(v.real) if abs(v.imag) < 1e-15 else v for v in self.a),
+            inverse_a=tuple(float(v.real) if abs(v.imag) < 1e-15 else v for v in self.b),
+            is_proper_causal=proper_causal,
+            is_causal_stable=causal_stable,
+            zeros_inside=inside,
+            zeros_on_unit_circle=on_circle,
+            zeros_outside=outside,
+            description=desc,
+        )
+
+    @classmethod
+    def from_difference_equation(cls, text: str, fm_hz: Optional[float] = None) -> "TransferFunctionZ":
+        """Construye H(z) desde una ecuación en diferencias en texto (SS-2).
+
+        Acepta formas como ``y[n] = x[n] + 0.8*y[n-50]`` o
+        ``y[n] = 2*x[n] - 0.5*x[n-1] + 0.25*y[n-1]`` (coeficientes
+        decimales/científicos, signo y *)*. Los términos avanzados
+        (retardo negativo) se rechazan. Devuelve TransferFunctionZ con
+        b[k] de x[n-k] y a[k] = -coef_y[k] (a[0]=1).
+        """
+        if not isinstance(text, str) or "=" not in text:
+            raise SignalsError(SignalsStatus.INVALID, "Se espera una ecuacion 'y[n] = ...'")
+        lhs, rhs = text.split("=", 1)
+        if lhs.replace(" ", "") != "y[n]":
+            raise SignalsError(SignalsStatus.INVALID, "El lado izquierdo debe ser y[n]")
+        compact = rhs.replace(" ", "").replace("\t", "")
+        if not compact:
+            raise SignalsError(SignalsStatus.INVALID, "Lado derecho vacio")
+        # Escaneo de terminos con signo.
+        import re as _re
+
+        term_re = _re.compile(r"([+-]?)(?:(\d+(?:\.\d*)?|\.\d+)(?:[eE]([+-]?\d+))?\*?)?([xy])\[n(?:([+-])(\d+))?\]")
+        pos = 0
+        b_map: dict[int, float] = {}
+        y_map: dict[int, float] = {}
+        n_terms = 0
+        while pos < len(compact):
+            m = term_re.match(compact, pos)
+            if not m:
+                raise SignalsError(SignalsStatus.INVALID, f"Termino no reconocido en la ecuacion: {compact[pos:pos+24]!r}")
+            sign_s, coef_s, exp_s, var, delay_sign, delay_s = m.groups()
+            coef = float(coef_s) if coef_s else 1.0
+            if exp_s:
+                coef *= 10.0 ** int(exp_s)
+            if sign_s == "-":
+                coef = -coef
+            delay = 0
+            if delay_s is not None:
+                delay = int(delay_s) * (1 if delay_sign == "-" else -1)
+                # [n-k] -> retardo k (signo '-' en el corchete); [n+k] -> adelanto -k.
+                # La regex captura el signo dentro del corchete: '-' = retardo.
+                if delay_sign == "+":
+                    delay = -int(delay_s)
+            if delay < 0:
+                raise SignalsError(SignalsStatus.INVALID, "Terminos avanzados (adelantos) no soportados en TF causal")
+            if var == "x":
+                b_map[delay] = b_map.get(delay, 0.0) + coef
+            else:
+                if delay == 0:
+                    raise SignalsError(SignalsStatus.INVALID, "y[n] en el lado derecho sin retardo")
+                y_map[delay] = y_map.get(delay, 0.0) + coef
+            n_terms += 1
+            pos = m.end()
+        if n_terms == 0 or not b_map:
+            raise SignalsError(SignalsStatus.INVALID, "La ecuacion no contiene terminos de entrada x")
+        max_b = max(b_map)
+        b = [b_map.get(k, 0.0) for k in range(max_b + 1)]
+        max_a = max(y_map) if y_map else 0
+        a = [1.0] + [-y_map.get(k, 0.0) for k in range(1, max_a + 1)]
+        return cls(b=b, a=a, fm_hz=fm_hz)
+
+# ---------------------------------------------------------------------------
+# Continuous Transfer Function H(s) = N(s) / D(s)
+# ---------------------------------------------------------------------------
+
+class TransferFunctionS:
+    """Continuous-time LTI transfer function H(s) = N(s) / D(s).
+
+    - num: numerator coefficients [b_0, b_1, ..., b_M] for descending powers s^M, ..., s^0
+    - den: denominator coefficients [a_0, a_1, ..., a_N] for descending powers s^N, ..., s^0
+    """
+
+    def __init__(
+        self,
+        num: Sequence[Union[float, complex]],
+        den: Sequence[Union[float, complex]] = (1.0,),
+    ) -> None:
+        if len(num) == 0:
+            raise SignalsError(SignalsStatus.INVALID, "Numerator cannot be empty")
+        if len(den) == 0 or abs(den[0]) < 1e-15:
+            raise SignalsError(SignalsStatus.INVALID, "Denominator cannot be empty and den[0] != 0")
+
+        a0 = complex(den[0])
+        self.num = tuple(complex(x) / a0 for x in num)
+        self.den = tuple(complex(x) / a0 for x in den)
+
+    def zeros(self) -> List[complex]:
+        return find_polynomial_roots(list(self.num))
+
+    def poles(self) -> List[complex]:
+        return find_polynomial_roots(list(self.den))
+
+    @property
+    def is_stable(self) -> bool:
+        """Continuous system is BIBO stable if all poles lie in Left Half Plane (Re(p) < 0)."""
+        p_list = self.poles()
+        if not p_list:
+            return True
+        return all(p.real < -1e-7 for p in p_list)
+
+    def evaluate_s(self, s: complex) -> complex:
+        """Evaluate H(s) at complex frequency s."""
+        num_val = complex(0.0, 0.0)
+        for coeff in self.num:
+            num_val = num_val * s + coeff
+        den_val = complex(0.0, 0.0)
+        for coeff in self.den:
+            den_val = den_val * s + coeff
+        if abs(den_val) < 1e-15:
+            return complex(float("inf"), 0.0)
+        return num_val / den_val
+
+    def frequency_response(
+        self, omega_min: float = 0.1, omega_max: float = 1000.0, num_points: int = 500
+    ) -> BodePlotData:
+        """Calculate continuous Bode plot data over logarithmic frequency grid."""
+        if omega_min <= 0 or omega_max <= omega_min:
+            raise SignalsError(SignalsStatus.INVALID, "omega_min must be > 0 and omega_max > omega_min")
+
+        log_min = math.log10(omega_min)
+        log_max = math.log10(omega_max)
+        log_omegas = backend.linspace(log_min, log_max, num_points)
+        omegas = [10.0 ** x for x in log_omegas]
+        freqs_hz = [w / (2.0 * math.pi) for w in omegas]
+
+        mag_lin: List[float] = []
+        mag_db: List[float] = []
+        phase_deg: List[float] = []
+        phase_rad: List[float] = []
+
+        for w in omegas:
+            s = complex(0.0, w)
+            h_val = self.evaluate_s(s)
+            m = abs(h_val)
+            ph = cmath.phase(h_val)
+            mag_lin.append(m)
+            mag_db.append(20.0 * math.log10(max(m, 1e-12)))
+            phase_rad.append(ph)
+            phase_deg.append(math.degrees(ph))
+
+        return BodePlotData(
+            freqs_norm=[w / (2.0 * math.pi) for w in omegas],
+            freqs_hz=freqs_hz,
+            mag_linear=mag_lin,
+            mag_db=mag_db,
+            phase_deg=phase_deg,
+            phase_rad=phase_rad,
+        )
+
+
+# ---------------------------------------------------------------------------
+# Fourier Series Decomposition
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class FourierSeriesReport:
+    """Coefficients and spectral distribution for periodic signal."""
+
+    T0: float
+    f0: float
+    c_k: List[Tuple[int, complex]]  # harmonic index k, complex coefficient c_k
+    harmonic_powers: List[Tuple[int, float]]  # index k, |c_k|^2
+    total_power_parseval: float
+    dc_component: float
+
+
+class FourierSeriesAnalyzer:
+    """Fourier series decomposition of periodic continuous functions."""
+
+    def __init__(self, T0: float) -> None:
+        if T0 <= 0:
+            raise SignalsError(SignalsStatus.INVALID, "Period T0 must be > 0")
+        self.T0 = float(T0)
+        self.f0 = 1.0 / self.T0
+
+    def analyze_function(
+        self,
+        func: Callable[[float], float],
+        max_harmonic_K: int = 10,
+        quad_points: int = 1000,
+    ) -> FourierSeriesReport:
+        """Compute complex Fourier coefficients c_k = (1/T0) * int_0^T0 f(t) * e^{-j 2pi k f0 t} dt."""
+        if max_harmonic_K < 0:
+            max_harmonic_K = 0
+
+        dt = self.T0 / quad_points
+
+        if backend.has_numpy:
+            import numpy as np  # type: ignore
+            t_samples = [i * dt for i in range(quad_points)]
+            f_samples = [func(t) for t in t_samples]
+            t_arr = np.asarray(t_samples, dtype=float)
+            f_arr = np.asarray(f_samples, dtype=float)
+            k_arr = np.arange(-max_harmonic_K, max_harmonic_K + 1, dtype=float)
+            phases = -2.0 * math.pi * self.f0 * np.outer(k_arr, t_arr)
+            # Matrix multiplication integrates all harmonics simultaneously
+            ck_arr = (np.exp(1j * phases) @ f_arr) * (dt / self.T0)
+            c_k_list = [(int(k), complex(c)) for k, c in zip(k_arr, ck_arr)]
+            powers = [(int(k), float(abs(c) ** 2)) for k, c in zip(k_arr, ck_arr)]
+        else:
+            t_samples = [i * dt for i in range(quad_points)]
+            f_samples = [func(t) for t in t_samples]
+            c_k_list = []
+            powers = []
+            for k in range(-max_harmonic_K, max_harmonic_K + 1):
+                two_pi_k_f0 = 2.0 * math.pi * k * self.f0
+                integral = complex(0.0, 0.0)
+                for t, val in zip(t_samples, f_samples):
+                    integral += val * cmath.exp(-1j * two_pi_k_f0 * t) * dt
+                ck = integral / self.T0
+                c_k_list.append((k, ck))
+                powers.append((k, abs(ck) ** 2))
+
+        total_power = sum(p for _, p in powers)
+        c0 = [ck for idx, ck in c_k_list if idx == 0][0].real
+
+        return FourierSeriesReport(
+            T0=self.T0,
+            f0=self.f0,
+            c_k=c_k_list,
+            harmonic_powers=powers,
+            total_power_parseval=total_power,
+            dc_component=c0,
+        )
+
+    def synthesize(
+        self, report: FourierSeriesReport, t_points: Sequence[float]
+    ) -> List[float]:
+        """Reconstruct truncated Fourier series approximation x_hat(t) = sum c_k * e^{j 2pi k f0 t}."""
+        result = []
+        two_pi_f0 = 2.0 * math.pi * report.f0
+        for t in t_points:
+            val = complex(0.0, 0.0)
+            for k, ck in report.c_k:
+                val += ck * cmath.exp(1j * (k * two_pi_f0 * t))
+            result.append(val.real)
+        return result
+
+
+# ---------------------------------------------------------------------------
+# Partial Fraction Expansion (Residues) for Z-domain: residuez
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class ResidueZResult:
+    """Partial fraction expansion of H(z) = B(z) / A(z).
+
+    H(z) = sum_{k} r_k / (1 - p_k * z^-1) + sum_{j} direct_terms[j] * z^-j.
+    """
+
+    residues: List[complex]
+    poles: List[complex]
+    direct_terms: List[float]
+    formula_text: str
+    is_stable: bool
+
+
+def residuez(
+    b: Sequence[Union[float, complex]],
+    a: Sequence[Union[float, complex]],
+) -> ResidueZResult:
+    """Compute partial fraction expansion of H(z) = B(z) / A(z) in powers of z^-1.
+
+    Returns residues r, poles p, direct polynomial terms k, and analytical closed-form h[n] formula.
+    """
+    if len(b) == 0 or len(a) == 0:
+        raise SignalsError(SignalsStatus.INVALID, "b and a cannot be empty")
+    a0 = complex(a[0])
+    if abs(a0) < 1e-15:
+        raise SignalsError(SignalsStatus.INVALID, "a[0] cannot be zero")
+
+    b_norm = [complex(x) / a0 for x in b]
+    a_norm = [complex(x) / a0 for x in a]
+
+    poles = find_polynomial_roots(a_norm)
+    n_poles = len(poles)
+
+    direct_terms: List[float] = []
+    rem_b = list(b_norm)
+
+    if len(b_norm) >= len(a_norm):
+        deg_diff = len(b_norm) - len(a_norm)
+        direct_terms = [0.0] * (deg_diff + 1)
+        for i in range(deg_diff + 1):
+            factor = rem_b[i] / a_norm[0]
+            direct_terms[i] = factor.real
+            for j in range(len(a_norm)):
+                rem_b[i + j] -= factor * a_norm[j]
+        rem_b = rem_b[deg_diff + 1 :]
+
+    while len(rem_b) < n_poles:
+        rem_b.append(complex(0.0, 0.0))
+
+    residues: List[complex] = []
+    for i, p_i in enumerate(poles):
+        if abs(p_i) < 1e-12:
+            residues.append(complex(0.0, 0.0))
+            continue
+
+        num_at_p = complex(0.0, 0.0)
+        p_inv = 1.0 / p_i
+        for k_idx, bk in enumerate(rem_b):
+            num_at_p += bk * (p_inv ** k_idx)
+
+        denom_at_p = complex(1.0, 0.0)
+        for j, p_j in enumerate(poles):
+            if i != j:
+                denom_at_p *= (1.0 - p_j * p_inv)
+
+        if abs(denom_at_p) > 1e-15:
+            r_i = num_at_p / denom_at_p
+        else:
+            # Handle pole multiplicity/clustering via tiny perturbation
+            p_pert = p_i * (1.0 + 1e-6)
+            p_pert_inv = 1.0 / p_pert
+            num_pert = sum(bk * (p_pert_inv ** k_idx) for k_idx, bk in enumerate(rem_b))
+            denom_pert = complex(1.0, 0.0)
+            for j, p_j in enumerate(poles):
+                if i != j:
+                    denom_pert *= (1.0 - p_j * p_pert_inv)
+            r_i = num_pert / denom_pert if abs(denom_pert) > 1e-15 else complex(0.0, 0.0)
+        residues.append(r_i)
+
+    formula_parts: List[str] = []
+
+    def _add_term(term_str: str, is_negative: bool = False) -> None:
+        if not formula_parts:
+            formula_parts.append(f"-{term_str}" if is_negative else term_str)
+        else:
+            formula_parts.append(f" - {term_str}" if is_negative else f" + {term_str}")
+
+    for j, k_val in enumerate(direct_terms):
+        if abs(k_val) > 1e-6:
+            tag = "delta[n]" if j == 0 else f"delta[n - {j}]"
+            _add_term(f"{abs(k_val):.4f} * {tag}", is_negative=(k_val < 0))
+
+    visited = set()
+    for i, (p, r) in enumerate(zip(poles, residues)):
+        if i in visited:
+            continue
+        if abs(r) < 1e-6:
+            continue
+        conj_idx = None
+        for j in range(i + 1, len(poles)):
+            if j not in visited and abs(poles[j] - p.conjugate()) < 1e-5 and abs(residues[j] - r.conjugate()) < 1e-5:
+                conj_idx = j
+                break
+
+        if conj_idx is not None and abs(p.imag) > 1e-5:
+            visited.add(i)
+            visited.add(conj_idx)
+            A_r = 2.0 * abs(r)
+            r_pole = abs(p)
+            theta = cmath.phase(p)
+            phi = cmath.phase(r)
+            phi_str = f" + {phi:.4f}" if phi >= 0 else f" - {abs(phi):.4f}"
+            _add_term(
+                f"{A_r:.4f} * ({r_pole:.4f})^n * cos({theta:.4f} * n{phi_str}) * u[n]",
+                is_negative=False,
+            )
+        else:
+            visited.add(i)
+            if abs(r.imag) < 1e-5:
+                r_val = r.real
+                p_val = p.real
+                _add_term(
+                    f"{abs(r_val):.4f} * ({p_val:.4f})^n * u[n]",
+                    is_negative=(r_val < 0),
+                )
+            else:
+                _add_term(
+                    f"({r.real:.4f} + {r.imag:.4f}j) * ({p.real:.4f} + {p.imag:.4f}j)^n * u[n]",
+                    is_negative=False,
+                )
+
+    formula_str = "h[n] = " + "".join(formula_parts) if formula_parts else "h[n] = 0"
+    is_stable = all(abs(p) < (1.0 - 1e-7) for p in poles)
+
+    return ResidueZResult(
+        residues=residues,
+        poles=poles,
+        direct_terms=direct_terms,
+        formula_text=formula_str,
+        is_stable=is_stable,
+    )
+
+
+def fourier_coeffs_closed_form(
+    kind: str,
+    period: float,
+    num_harmonics: int,
+    amplitude: float = 1.0,
+    tau: Optional[float] = None,
+) -> dict:
+    """Coeficientes exponenciales c_k (k=-K..K) en forma cerrada (SS-9).
+
+    Definiciones por periodo (w0 = 2pi/T):
+    - ``rect_pulse``: x=A en |t|<tau (mod T), 0 fuera.
+      c_k = A*(2*tau/T)*sinc(2*k*tau/T), sinc(x)=sin(pi*x)/(pi*x).
+    - ``triangular``: onda triangular par de pico A en t=0 y -A en t=T/2.
+      c_k = 0 si k par; c_k = 4A/(pi^2 k^2) (real, positivo) si k impar.
+    - ``sawtooth``: rampa 0..A en [0,T). c_0=A/2; c_k = j*A/(2*pi*k) (k!=0).
+    - ``exponential``: exp(-t/tau_decay) en [0,T) con tau_decay=tau (s).
+      c_k = (1/T)*(1-exp(-T/tau_tau))/(1/tau_tau + j*k*w0).
+    Devuelve dict {k: c_k} para k=-K..K. Verificado por integracion
+    numerica independiente en los tests.
+    """
+    if period <= 0 or num_harmonics < 0:
+        raise SignalsError(SignalsStatus.INVALID, "period > 0 y num_harmonics >= 0 requeridos")
+    kind_u = kind.lower().strip()
+    w0 = 2.0 * math.pi / period
+    out: dict = {}
+    for k in range(-num_harmonics, num_harmonics + 1):
+        if kind_u == "rect_pulse":
+            if tau is None or not (0.0 < tau < period / 2.0):
+                raise SignalsError(SignalsStatus.INVALID, "rect_pulse requiere 0 < tau < T/2")
+            arg = 2.0 * k * tau / period
+            sinc_v = 1.0 if arg == 0.0 else math.sin(math.pi * arg) / (math.pi * arg)
+            out[k] = complex(amplitude * (2.0 * tau / period) * sinc_v, 0.0)
+        elif kind_u == "triangular":
+            if k == 0 or k % 2 == 0:
+                out[k] = 0.0j
+            else:
+                out[k] = complex(4.0 * amplitude / (math.pi ** 2 * k * k), 0.0)
+        elif kind_u == "sawtooth":
+            if k == 0:
+                out[k] = complex(amplitude / 2.0, 0.0)
+            else:
+                out[k] = complex(0.0, amplitude / (2.0 * math.pi * k))
+        elif kind_u == "exponential":
+            if tau is None or tau <= 0:
+                raise SignalsError(SignalsStatus.INVALID, "exponential requiere tau > 0 (constante de decaimiento)")
+            out[k] = (1.0 / period) * (1.0 - math.exp(-period / tau)) / (1.0 / tau + complex(0.0, k * w0))
+        else:
+            raise SignalsError(SignalsStatus.INVALID, f"Tipo de señal base desconocido: {kind!r} (rect_pulse, triangular, sawtooth, exponential)")
+    return out

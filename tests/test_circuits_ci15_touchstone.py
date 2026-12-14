@@ -157,7 +157,7 @@ def test_skrf_lee_mi_v2_de_dos_puertas(tmp_path):
 # Diferencial con el lector de Señales
 # --------------------------------------------------------------------------------------
 def test_coincide_con_el_lector_de_senales_en_dos_puertas():
-    from academic_core.domain.circuits.signals import parse_touchstone_s2p
+    from academic_core.domain.signals import parse_touchstone_s2p
     red = _red(2, seed=9)
     for formato in ("RI", "MA", "DB"):
         txt = T.escribe_touchstone(red, formato=formato)

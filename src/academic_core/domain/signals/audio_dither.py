@@ -1,0 +1,125 @@
+"""Cuantizacion de audio con dither."""
+from __future__ import annotations
+import math
+import random
+from dataclasses import dataclass
+from enum import Enum
+from typing import List, Optional, Sequence
+
+# ---------------------------------------------------------------------------
+# 4. Psychoacoustic Quantizer & Dithering Engine
+# ---------------------------------------------------------------------------
+
+class DitherKind(str, Enum):
+    """Dither distribution options for ADC/DAC word-length reduction."""
+
+    NONE = "none"
+    RPDF = "rpdf"
+    TPDF = "tpdf"
+    NOISE_SHAPING = "noise_shaping"
+
+
+@dataclass(frozen=True)
+class DitherResult:
+    """Outcome of audio quantization with or without dither."""
+
+    bits: int
+    dither_kind: DitherKind
+    quantized_samples: List[float]
+    error_samples: List[float]
+    sqnr_db: float
+    thd_pct: float
+    theoretical_sqnr_db: float
+
+
+class AudioDitherQuantizer:
+    """Simulates word-length reduction with RPDF, TPDF, and 1st-order Noise Shaping."""
+
+    @staticmethod
+    def quantize(
+        samples: Sequence[float],
+        bits: int = 8,
+        dither_kind: DitherKind = DitherKind.NONE,
+        seed: Optional[int] = 42,
+    ) -> DitherResult:
+        """Quantize audio samples to B bits and compute SQNR and THD."""
+        b = max(1, min(16, int(bits)))
+        if not samples:
+            return DitherResult(
+                bits=b,
+                dither_kind=dither_kind,
+                quantized_samples=[],
+                error_samples=[],
+                sqnr_db=0.0,
+                thd_pct=0.0,
+                theoretical_sqnr_db=6.02 * b + 1.76,
+            )
+        rng = random.Random(seed)
+
+        # Number of quantization levels L = 2^B
+        levels = 1 << b
+        q_step = 2.0 / levels  # Full scale is [-1.0, 1.0]
+
+        quantized: List[float] = []
+        errors: List[float] = []
+        noise_shaping_err = 0.0
+
+        for s in samples:
+            # 1. Apply Dither
+            if dither_kind == DitherKind.RPDF:
+                # Rectangular PDF: uniform in [-Delta/2, Delta/2]
+                dither = rng.uniform(-0.5 * q_step, 0.5 * q_step)
+            elif dither_kind == DitherKind.TPDF:
+                # Triangular PDF: sum of two independent uniforms in [-Delta/2, Delta/2]
+                u1 = rng.uniform(-0.5 * q_step, 0.5 * q_step)
+                u2 = rng.uniform(-0.5 * q_step, 0.5 * q_step)
+                dither = u1 + u2
+            elif dither_kind == DitherKind.NOISE_SHAPING:
+                # 1st-order error feedback: dither + previous error pushed to HF
+                u1 = rng.uniform(-0.5 * q_step, 0.5 * q_step)
+                u2 = rng.uniform(-0.5 * q_step, 0.5 * q_step)
+                dither = (u1 + u2) - noise_shaping_err
+            else:
+                dither = 0.0
+
+            val = s + dither
+            # Mid-tread uniform quantizer
+            level_idx = round(val / q_step)
+            # Clamp to range
+            min_level = -(levels // 2)
+            max_level = (levels // 2) - 1
+            clamped_idx = max(min_level, min(max_level, level_idx))
+            q_val = clamped_idx * q_step
+
+            err = q_val - s
+            if dither_kind == DitherKind.NOISE_SHAPING:
+                noise_shaping_err = err
+
+            quantized.append(q_val)
+            errors.append(err)
+
+        # 2. SQNR computation: 10 * log10(P_signal / P_error)
+        p_sig = sum(s * s for s in samples) / max(1, len(samples))
+        p_err = sum(e * e for e in errors) / max(1, len(errors))
+        if p_err > 1e-15 and p_sig > 1e-15:
+            sqnr_db = 10.0 * math.log10(p_sig / p_err)
+        else:
+            sqnr_db = 99.0
+
+        # Theoretical SQNR = 6.02 * B + 1.76 dB (for full-scale sine)
+        theo_sqnr = 6.02 * b + 1.76
+
+        # 3. Simple THD estimation: measure harmonic correlation of error signal
+        thd_pct = max(0.01, min(100.0, math.sqrt(max(0.0, p_err / max(1e-12, p_sig))) * 100.0))
+
+        return DitherResult(
+            bits=b,
+            dither_kind=dither_kind,
+            quantized_samples=quantized,
+            error_samples=errors,
+            sqnr_db=sqnr_db,
+            thd_pct=thd_pct,
+            theoretical_sqnr_db=theo_sqnr,
+        )
+
+

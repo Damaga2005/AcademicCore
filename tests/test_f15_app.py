@@ -352,7 +352,7 @@ def test_f15_014_ruta_insegura_explica_el_rechazo():
 
 
 def test_f15_014_signals_error_segun_estado():
-    from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
+    from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 
     invalido = to_ui_error(SignalsError(SignalsStatus.INVALID, "muestra"))
     assert invalido.error_code == "AC-VAL-001"

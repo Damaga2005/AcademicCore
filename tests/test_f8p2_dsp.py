@@ -18,13 +18,13 @@ import pytest
 
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
 from academic_core.domain.circuits.control.tf import make_tf as make_tf_s
-from academic_core.domain.circuits.dsp import dft as DFT
-from academic_core.domain.circuits.dsp import filters as FIL
-from academic_core.domain.circuits.dsp import margins_d as MD
-from academic_core.domain.circuits.dsp import report as REP
-from academic_core.domain.circuits.dsp import sampling as SMP
-from academic_core.domain.circuits.dsp import sequences as SEQ
-from academic_core.domain.circuits.dsp import ztrans as ZT
+from academic_core.domain.signals.dsp import dft as DFT
+from academic_core.domain.signals.dsp import filters as FIL
+from academic_core.domain.signals.dsp import margins_d as MD
+from academic_core.domain.signals.dsp import report as REP
+from academic_core.domain.signals.dsp import sampling as SMP
+from academic_core.domain.signals.dsp import sequences as SEQ
+from academic_core.domain.signals.dsp import ztrans as ZT
 from academic_core.domain.circuits.math import (
     DecimalComplex,
     decimal_pi,
@@ -686,7 +686,7 @@ class TestSecurityArchitecture:
 
     def test_p2032_pins(self):
         from academic_core.domain.circuits.control import ENGINE_VERSION as P1V
-        from academic_core.domain.circuits.dsp import ENGINE_VERSION as P2V
+        from academic_core.domain.signals.dsp import ENGINE_VERSION as P2V
         from academic_core.domain.circuits.metrology import report as OM
 
         assert P1V == "f8p1-control/1" and P2V == "f8p2-dsp/1"
