@@ -255,3 +255,62 @@ def nivel_alh_cm1(v: int, J: int) -> float:
     rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3
            + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5)
     return vib + rot
+
+# C2 a cuarto orden (ajuste por etapas sobre 8states; ver procedencia)
+C2_CRUDOS_CM1 = {
+    "A1": 1854.7133610931128,
+    "A2": -13.315785995530122,
+    "A3": -0.20850278890225718,
+    "A4": 0.014231663024569456,
+    "A5": -0.0016641814102480153,
+    "BR1": 1.8208291501056388,
+    "BR2": -0.01877748156753521,
+    "RC2": -6.8673669786231045e-06,
+    "RC3": -8.355746699185167e-10,
+    "RC4": 1.772603606207142e-12,
+    "RC5": -1.939949927848801e-15,
+}
+
+PROCEDENCIA_C2_EXOMOL = {
+    "fuente": "ExoMol 8states, fichero de estados 12C2__8states.states (Zenodo 5716930; Tennyson et al. 2020 release)",
+    "url": "https://zenodo.org/api/records/5716930/files/12C2__8states.states.bz2/content",
+    "acceso": "2026-12-14",
+    "metodo": "ajuste por etapas declarado (vibracional Chebyshev grado 5 v<=8 a J=0; rotacional por v<=4/J<=20 con c1 lineal en (v+1/2) y constantes en v)",
+    "residuo_max_cm1_dominio_v4_J20": 0.20504964601059328,
+    "dominio": "v<=4, J<=20 declarado (homonuclear: en la fuente solo existen niveles con J par; el modelo es continuo en (v,J))",
+}
+
+
+def entrada_c2_cuarto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_cuarto_orden (C2 8states derivado)."""
+    c = C2_CRUDOS_CM1
+    nu_e_cm = c["A1"]
+    factor = 100.0 * C_CM_S
+    return {
+        "frecuencia_vibracion_Hz": nu_e_cm * factor,
+        "constante_anarmonicidad_xe": -c["A2"] / nu_e_cm,
+        "constante_y_e": c["A3"] / nu_e_cm,
+        "constante_z_e": c["A4"] / nu_e_cm,
+        "constante_f_e": c["A5"] / nu_e_cm,
+        "constante_rotacional_Hz": c["BR1"] * factor,
+        "constante_acoplamiento_Hz": -c["BR2"] * factor,
+        "constante_distorsion_centrifuga_Hz": -c["RC2"] * factor,
+        "constante_H_e_Hz": -c["RC3"] * factor,
+        "constante_L_e_Hz": -c["RC4"] * factor,
+        "constante_M_e_Hz": -c["RC5"] * factor,
+        "v_inicial": v_inicial,
+        "J_inicial": J_inicial,
+        "rama": rama,
+    }
+
+
+def nivel_c2_cm1(v: int, J: int) -> float:
+    """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo C2 a cuarto orden."""
+    c = C2_CRUDOS_CM1
+    vv = v + 0.5
+    jj = J * (J + 1)
+    vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 6))
+    vib -= sum(c[f"A{l}"] * 0.5 ** l for l in range(1, 6))
+    rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3
+           + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5)
+    return vib + rot
