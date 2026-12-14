@@ -925,3 +925,16 @@ def _true_anomaly_rate_deg_s_kepler(nu_deg, ecc, radii_m,
     nu = math.radians(nu_deg)
     factor = (1.0 + ecc * math.cos(nu)) ** 2 / (1.0 - ecc * ecc) ** 1.5
     return math.degrees(n_rad * factor)
+
+
+def _eccentric_anomaly_rate_deg_s_kepler(eccentric_deg, ecc, radii_m,
+                                       mu_km3_s2=398600.4418):
+    """Tasa analítica kepleriana de E (°/s): n/(1−e·cosE)
+    con n en rad/s. None sin n o con e fuera de [0,1)."""
+    if ecc is None or ecc < 0 or ecc >= 1:
+        return None
+    n_rad = _mean_motion_rad_s_kepler(radii_m, mu_km3_s2)
+    if n_rad is None:
+        return None
+    e_rad = math.radians(eccentric_deg)
+    return math.degrees(n_rad / (1.0 - ecc * math.cos(e_rad)))

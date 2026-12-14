@@ -438,6 +438,10 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 235 (2026-12-12): Oleada 0/Workbench — tasa de E kepleriana analítica (AE-UI-001)
+
+- Helper puro nuevo `_eccentric_anomaly_rate_deg_s_kepler` (n/(1−e·cosE) en °/s; None sin n o con e fuera de [0,1)) en `aero_orbit_geometry` (módulo por tema); el widget muestra «Tasa E Kepler» junto a la tasa por muestras (solo con e≥0,01) y el *shim* lo re-exporta con identidad verificada por test. Oráculos verificados: e=0 → Ħ=n exacto para cualquier E, E=0/180 con e=0,2 cerrados exactos (n/0,8 y n/1,2) con razón 1,5 exacta, E=90° → n exacto, None en los casos inválidos, y en ISS concordancia con la diferencia finita a dif. relativa 0,00042. AE-UI-001 sigue PARCIAL: texturas/3D completo no. Puertas sin cambios: NO CERTIFICADO (14 + 51).
+
 ### Ampliación 234 (2026-12-12): Oleada 0/Workbench — tasa de ν kepleriana analítica (AE-UI-001)
 
 - Helper puro nuevo `_true_anomaly_rate_deg_s_kepler` (n(1+e·cosν)²/(1−e²)^(3/2) en °/s; None sin n o con e fuera de [0,1)) en `aero_orbit_geometry` (módulo por tema); el widget muestra «Tasa ν Kepler» junto a la tasa por muestras (solo con e≥0,01) y el *shim* lo re-exporta con identidad verificada por test. Oráculos verificados: circular e=0 → ν̇=n exacto, perigeo/apogeo e=0,2 cerrados exactos (0,09924184190027027 y 0,04410748528900903 °/s) con razón 2,25 exacta, None en los casos inválidos, y en ISS concordancia con la tasa por diferencia finita a dif. relativa 0,00049 (<0,1 %). AE-UI-001 sigue PARCIAL: texturas/3D completo no. Puertas sin cambios: NO CERTIFICADO (14 + 51).
