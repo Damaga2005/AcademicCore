@@ -128,3 +128,36 @@ Notas:
 - Conteo: contra respuesta oficial (dominio o espejo de documento oficial)
   ES-110..ES-146 y ES-149/ES-150; derivados aparte: ES-136, ES-147, ES-148,
   ES-151, ES-152.
+
+
+## Cuarta pasada (2026-12-14): SJTU, Kyoto, Polimi, ZJU — sin tests nuevos
+
+Búsquedas dirigidas adicionales (China/Japón/UE) con resultado negativo
+documentado; **ningún test nuevo** (la suite se mantiene en 501):
+
+- **SJTU (China), min.sjtu.edu.cn (dominio oficial)**: descargados los PDF
+  oficiales de curso `MIN_SS_chap1/2/3.pdf` (Hongkai Xiong, 2018-19; texto
+  legible, HTTP 200, %PDF). Los ejemplos resueltos (convolución gráfica cap.2,
+  onda cuadrada cap.3) son figuras sin valores numéricos en la capa de texto:
+  no transcribibles con fiabilidad → sin tests. (La búsqueda `site:` posterior
+  devolvió captcha 202.)
+- **Kyoto Univ. (Japón), Ohta lab** (`bode.amp.i.kyoto-u.ac.jp/.../signals/`):
+  índice y página de lecturas (2018) solo con bibliografía; sin materiales,
+  ejercicios ni exámenes enlazados → negativo.
+- **Politecnico di Milano (Italia), colaneri.faculty.polimi.it (oficial)**:
+  descargados `SS/Dispensa/esercizio.PDF` (ejercicios resueltos) y el examen
+  `SS-04-05-04.PDF` con soluciones. El curso SS de Colaneri es teoría de
+  control (normas H2/H∞, factorización espectral, LMI): fuera del alcance del
+  motor de Señales y Sistemas → catalogado, sin tests.
+- **ZJU (China), QSCTech/zju-icicles (espejo de organización estudiantil)**:
+  descargado `信号与系统课后习题答案.pdf` (176 págs., respuestas del libro
+  de texto de 于慧敏, capa de texto legible). Los ejercicios numéricos
+  aprovechables (p. ej. 2.5 convolución triangular) dependen de figuras del
+  enunciado no transcribibles con fiabilidad → sin tests en esta pasada.
+- **Corea** (búsqueda nativa `신호및시스템 기말고사 풀이`): solo mirrors
+  (Scribd/CourseHero) y el mismo CNU de la primera pasada; SNU/KAIST sin PDF
+  público en dominio oficial localizado.
+
+Bloqueos que persisten (requieren al usuario o infraestructura externa):
+UIUC (HTTP 401, credenciales institucionales), Imperial (servidor caído),
+China en dominio oficial con examen+solución (SJT/USTC/ZJU no localizados).

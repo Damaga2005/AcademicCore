@@ -398,7 +398,7 @@ Pantallas del rediseño:
 
 - **Tipo:** Validar
 - **Qué hay que hacer:** Validados 2 de 16 PDF (uno de los 16 es copia del final 2025; quedan 13). 30 apartados: 16 cuadran, 2 no, 5 parciales, 7 no soportados). Repetir tras cada ampliación.
-- **Estado:** en curso: tres tandas UPC + corpus global (3 pasadas) procesados (2026-12-14) — ES-41..ES-152 en los ficheros exam de tests/ (contra respuesta oficial: ES-110..ES-146 y ES-149/ES-150 NTNU-espejo; derivados aparte: ES-136 Corea, ES-147/ES-148 China, ES-151/ES-152 Japon OCR); 501 tests de señales en verde y gate global en verde; catálogos en `docs/labs/SIGNALS_EXAMENES_TANDA1.md`, `SIGNALS_EXAMENES_TANDA2.md`, `SIGNALS_EXAMENES_TANDA3.md` y `SIGNALS_EXAMENES_GLOBAL.md`. Quedan: UIUC (401 sin credenciales), Imperial (servidor caído), SJT/USTC en dominio oficial y parciales inventariados. No cerrar SS-17 hasta completar el corpus.
+- **Estado:** en curso: tres tandas UPC + corpus global (4 pasadas) procesados (2026-12-14) — ES-41..ES-152 en los ficheros exam de tests/ (contra respuesta oficial: ES-110..ES-146 y ES-149/ES-150 NTNU-espejo; derivados aparte: ES-136 Corea, ES-147/ES-148 China, ES-151/ES-152 Japon OCR; cuarta pasada sin tests nuevos); 501 tests de señales en verde y gate global en verde; catálogos en `docs/labs/SIGNALS_EXAMENES_TANDA1.md`, `SIGNALS_EXAMENES_TANDA2.md`, `SIGNALS_EXAMENES_TANDA3.md` y `SIGNALS_EXAMENES_GLOBAL.md`. Quedan: UIUC (401 sin credenciales del usuario), Imperial (servidor caído), China en dominio oficial (SJT/USTC/ZJU) y parciales inventariados. No cerrar SS-17 hasta completar el corpus.
 
 #### SS-18 · Catálogo ES de los tests
 
