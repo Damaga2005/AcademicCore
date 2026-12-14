@@ -434,3 +434,23 @@ def test_nah_dominio_declarado():
     assert "v<=2" in dx.PROCEDENCIA_NAH_EXOMOL["dominio"]
     assert "23Na2H" in dx.PROCEDENCIA_NAH_EXOMOL["dominio"]
     assert dx.NAH_CRUDOS_CM1["A1"] == pytest.approx(1171.7452, abs=0.01)
+
+
+def test_sch_cuarto_desde_exomol():
+    # Niveles transcritos LYT (45Sc1H), solo dentro del dominio declarado
+    # v<=1/J<=10: (1,1)=1557.540746, (0,1)=10.725894 cm-1. R(0) vs E(1,1).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_sch_cm1(1, 1) == pytest.approx(1557.540746, abs=0.02)
+    assert dx.nivel_sch_cm1(0, 1) == pytest.approx(10.725894, abs=0.005)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_sch_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(1557.540746, abs=0.02)
+
+
+def test_sch_dominio_declarado():
+    # Dominio minimo declarado v<=1/J<=10: el estado X de LYT esta
+    # perturbado (residuo estandar medido 4452.56 cm-1 en v<=9/J<=40).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_SCH_EXOMOL["residuo_max_cm1_dominio_v1_J10"] == pytest.approx(0.1391145911120475, rel=1e-9)
+    assert "v<=1" in dx.PROCEDENCIA_SCH_EXOMOL["dominio"]
+    assert dx.SCH_CRUDOS_CM1["A1"] == pytest.approx(1641.0383, abs=0.01)
