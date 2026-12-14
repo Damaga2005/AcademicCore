@@ -51,7 +51,7 @@ class _F:
                  "RevTail", "Vz", "nz", "Iz", "Iph", "Bf", "Br", "Nf", "Nr_b",
                  "alphaF", "alphaR", "Vaf", "Var", "Ikr", "Ise", "Ne", "Isc", "Nc",
                  "Kp", "Vto", "Lambda", "Phi", "Gamma", "model", "N", "Ut",
-                 "Idss", "Vp", "B", "Pb", "Is_g", "N_g", "Vt_g")
+                 "Idss", "Vp", "B", "Pb", "Is_g", "N_g", "Vt_g", "Rbm", "Irb")
 
     def __init__(self, **kw):
         for k in self.__slots__:
@@ -66,12 +66,13 @@ class _F:
 class Dispositivo:
     """Un dispositivo no lineal ya indexado sobre el sistema MNA."""
 
-    __slots__ = ("tipo", "idx", "p")
+    __slots__ = ("tipo", "idx", "p", "rbb")
 
-    def __init__(self, tipo, idx, p):
+    def __init__(self, tipo, idx, p, rbb=None):
         self.tipo = tipo          # "D" | "Q" | "M" | "J"
         self.idx = tuple(idx)     # índices de nodo (None = referencia)
         self.p = p                # _F
+        self.rbb = rbb            # BJT con Rbm: (índice del nodo externo X, Rb)
 
 
 def _params_diodo(comp):
@@ -94,16 +95,12 @@ def _params_diodo(comp):
 def _params_bjt(comp):
     from academic_core.domain.circuits.mna.bjt import extract_bjt_params
     p = extract_bjt_params(comp, allow_rbb=True)
-    if p.rb_modulated:
-        from academic_core.domain.circuits.mna.rapido import NoSoportado
-        raise NoSoportado(
-            f"{comp.ref}: BJT con Rbm en el motor rápido (aún sin el enlace "
-            "de resistencia de base modulada; cae al motor exacto)")
     return _F(polarity=p.polarity, Is=float(p.Is), Bf=float(p.Bf), Br=float(p.Br),
               Nf=float(p.Nf), Nr_b=float(p.Nr), Vt=float(p.Vt),
               alphaF=float(p.alphaF), alphaR=float(p.alphaR),
               Vaf=_f(p.Vaf), Var=_f(p.Var), Ikf=_f(p.Ikf), Ikr=_f(p.Ikr),
-              Ise=_f(p.Ise), Ne=_f(p.Ne), Isc=_f(p.Isc), Nc=_f(p.Nc))
+              Ise=_f(p.Ise), Ne=_f(p.Ne), Isc=_f(p.Isc), Nc=_f(p.Nc),
+              Rbm=_f(p.Rbm), Irb=_f(p.Irb))
 
 
 def _params_mos(comp):
@@ -134,8 +131,14 @@ def extrae_dispositivos(circuito, prob):
             out.append(Dispositivo("D", (ni(c.pins["A"]), ni(c.pins["K"])),
                                    _params_diodo(c)))
         elif t == "Q":
+            pb = _params_bjt(c)
+            rbb = None
+            if pb.Rbm is not None:
+                from academic_core.domain.circuits.mna.bjt import base_resistor
+                _r, ext, rb = base_resistor(circuito, c)
+                rbb = (ni(ext), float(rb))
             out.append(Dispositivo("Q", (ni(c.pins["C"]), ni(c.pins["B"]),
-                                        ni(c.pins["E"])), _params_bjt(c)))
+                                        ni(c.pins["E"])), pb, rbb))
         elif t == "M":
             out.append(Dispositivo("M", (ni(c.pins["D"]), ni(c.pins["G"]),
                                         ni(c.pins["S"]), ni(c.pins["B"])),
@@ -300,6 +303,93 @@ def _bjt_punto(vc, vb, ve, p):
            (-gr / p.Br, gf / p.Bf + gr / p.Br, -gf / p.Bf),
            (-gr, -gf / p.alphaF + gr, gf / p.alphaF))
     return cur, jac
+
+
+_IRB_A = 14.59025
+_IRB_B = 2.4317
+_IRB_XMIN = 1e-9
+
+
+def _irb_factor_f(x):
+    """(f, df/dx) de ngspice `IRB`, como `mna.bjt._irb_factor`."""
+    sx = math.sqrt(x)
+    s = math.sqrt(1.0 + _IRB_A * x)
+    z = (s - 1.0) / (_IRB_B * sx)
+    t = math.tan(z)
+    t2 = t * t
+    f = (t - z) / (z * t2)
+    num = z * t2 * t2 - (t - z) * (t2 + 2.0 * z * t * (1.0 + t2))
+    df_dz = num / (z * z * t2 * t2)
+    dz_dx = (_IRB_A * sx / (2.0 * s) - (s - 1.0) / (2.0 * sx)) / (_IRB_B * x)
+    return f, df_dz * dz_dx
+
+
+def _inversa_qb_f(vf, vr, if_v, ir_v, gf, gr, p):
+    """(1/qb, d/dVF, d/dVR) en signo NPN, como `mna.bjt._inverse_qb`."""
+    u, du_f, du_r = 1.0, 0.0, 0.0
+    if p.Vaf is not None:
+        u -= vr / p.Vaf
+        du_r = -1.0 / p.Vaf
+    if p.Var is not None:
+        u -= vf / p.Var
+        du_f = -1.0 / p.Var
+    rr, dr_f, dr_r = 1.0, 0.0, 0.0
+    if p.Ikf is not None or p.Ikr is not None:
+        q2, dq2_f, dq2_r = 0.0, 0.0, 0.0
+        if p.Ikf is not None:
+            q2 += if_v / p.Ikf
+            dq2_f = gf / p.Ikf
+        if p.Ikr is not None:
+            q2 += ir_v / p.Ikr
+            dq2_r = gr / p.Ikr
+        rad = 1.0 + 4.0 * q2
+        if rad <= 0:
+            return None
+        sq = math.sqrt(rad)
+        rr = 2.0 / (1.0 + sq)
+        k = -4.0 / ((1.0 + sq) ** 2 * sq)
+        dr_f, dr_r = k * dq2_f, k * dq2_r
+    w = u * rr
+    return w, du_f * rr + u * dr_f, du_r * rr + u * dr_r
+
+
+def _bjt_rbb_f(vc, vb, ve, p, rb, cur, jac):
+    """(rbb, gradiente sobre (VC, VB, VE)) flotante, o None si no es válido."""
+    span = rb - p.Rbm
+    if p.Irb is not None:
+        sign = 1.0 if p.polarity == "NPN" else -1.0
+        x = sign * cur[1] / p.Irb
+        if x < _IRB_XMIN:
+            f, _df = _irb_factor_f(_IRB_XMIN)
+            grad = (0.0, 0.0, 0.0)
+        else:
+            f, df = _irb_factor_f(x)
+            k = 3.0 * span * df / p.Irb
+            grad = tuple(k * sign * jac[1][j] for j in range(3))
+        rbb = p.Rbm + 3.0 * span * f
+    else:
+        if p.polarity == "NPN":
+            vf, vr = vb - ve, vb - vc
+        else:
+            vf, vr = ve - vb, vc - vb
+        ef, er = _exp(vf / (p.Nf * p.Vt)), _exp(vr / (p.Nr_b * p.Vt))
+        if not (math.isfinite(ef) and math.isfinite(er)):
+            return None
+        if_v, ir_v = p.Is * (ef - 1.0), p.Is * (er - 1.0)
+        gf, gr = p.Is / (p.Nf * p.Vt) * ef, p.Is / (p.Nr_b * p.Vt) * er
+        inv = _inversa_qb_f(vf, vr, if_v, ir_v, gf, gr, p)
+        if inv is None:
+            return None
+        w, dw_f, dw_r = inv
+        rbb = p.Rbm + span * w
+        d_f, d_r = span * dw_f, span * dw_r
+        if p.polarity == "NPN":
+            grad = (-d_r, d_f + d_r, -d_f)
+        else:
+            grad = (d_r, -(d_f + d_r), d_f)
+    if not (math.isfinite(rbb) and all(math.isfinite(g) for g in grad)) or rbb <= 0:
+        return None
+    return rbb, grad
 
 
 # ------------------------------------------------------------- MOS float ----
@@ -537,13 +627,38 @@ def evalua(x, dispositivos):
             bloques.append(((ia, ik), (ia, ik), ((g, -g), (-g, g))))
         elif d.tipo == "Q":
             ic_, ib_, ie_ = d.idx
-            r = _bjt_punto(_v(x, ic_), _v(x, ib_), _v(x, ie_), p)
+            vc_, vb_, ve_ = _v(x, ic_), _v(x, ib_), _v(x, ie_)
+            r = _bjt_punto(vc_, vb_, ve_, p)
             if r is None:
                 return None
             cur, jac = r
             for idx, i in zip(d.idx, cur):
                 suma(idx, i)
             bloques.append((d.idx, d.idx, jac))
+            if d.rbb is not None:
+                x_idx, rb = d.rbb
+                ev = _bjt_rbb_f(vc_, vb_, ve_, p, rb, cur, jac)
+                if ev is None:
+                    return None
+                rbb_v, grad = ev
+                corr = (_v(x, x_idx) - vb_) * (1.0 / rbb_v - 1.0 / rb)
+                suma(x_idx, corr)
+                suma(ib_, -corr)
+                g_ = 1.0 / rbb_v - 1.0 / rb
+                dvx = _v(x, x_idx) - vb_
+                k_ = -dvx / (rbb_v * rbb_v)
+                dmap: dict = {}
+                for node, gk in zip(d.idx, grad):
+                    if node is not None:
+                        dmap[node] = dmap.get(node, 0.0) + k_ * gk
+                if x_idx is not None:
+                    dmap[x_idx] = dmap.get(x_idx, 0.0) + g_
+                if ib_ is not None:
+                    dmap[ib_] = dmap.get(ib_, 0.0) - g_
+                cols = tuple(dmap)
+                mat = (tuple(dmap.get(c, 0.0) for c in cols),
+                       tuple(-dmap.get(c, 0.0) for c in cols))
+                bloques.append(((x_idx, ib_), cols, mat))
         elif d.tipo == "M":
             r = _mos_f(*(_v(x, i) for i in d.idx), p)
             if r is None:

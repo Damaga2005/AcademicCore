@@ -540,6 +540,39 @@ def _txt_tj(sol: dict) -> str:
     return ", ".join(f"Tj({r}) = {t:.6g} °C" for r, t in sol["tj"].items())
 
 
+def _dc_puntos_rapidos(circuito: Circuit, params: dict, grid) -> list:
+    """Barrido DC en flotante por punto, con arranque en caliente entre puntos.
+
+    Mismo contrato de reanudación que el exacto (`recorre` con huella): cada
+    punto es independiente y se puede cortar y reanudar. Los extremos los
+    contrasta después `_extremos_contra_op` como en la ruta exacta."""
+    from academic_core.domain.circuits.mna import rapido as R
+    from academic_core.domain.circuits.mna.analysis import (
+        circuit_digest,
+        expand_grid,
+    )
+    from academic_core.domain.circuits.circuits.sim_control import recorre
+    valores = expand_grid(grid)
+    mira = params.get("mira", ["out"])
+    previo: dict = {"x": None}
+
+    def en_k(k):
+        twin = _con_valor(circuito, params["barre"], valores[k])
+        sis = R.ensambla(twin)
+        try:
+            x = R.op(sis, x0=previo["x"])
+        except R.SingularRapido as exc:
+            raise InvarianteRota(f"barrido DC rápido en {params['barre']} = "
+                                 f"{valores[k]}: {exc}") from None
+        previo["x"] = x
+        return tuple(Decimal(repr(sis.tension(x, net))) for net in mira)
+
+    hechos = recorre("DC", (circuit_digest(circuito), "rapido", params["barre"],
+                            repr(valores), tuple(mira)),
+                     len(valores), en_k, "DC rápido: punto")
+    return [(valores[k], hechos[k][0]) for k in range(len(valores))]
+
+
 def _dc(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     from academic_core.domain.circuits.mna.analysis import (
         ObservableSpec, ParamAddress, SweepConfig, solve_dc_sweep,
@@ -548,20 +581,28 @@ def _dc(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     obs = tuple(ObservableSpec("node_voltage", n)
                 for n in params.get("mira", ["out"]))
     cfg = SweepConfig(ParamAddress(params["barre"], "value"), grid, obs)
-    from academic_core.domain.circuits.circuits.sim_control import memoria
-    from academic_core.domain.circuits.mna.analysis import circuit_digest
-    with memoria("DC", circuit_digest(circuito), repr(sorted(params.items()))):
-        res = solve_dc_sweep(circuito, cfg, solve=_resolutor_reanudable("DC"))
-    if str(res.status) != "SweepStatus.COMPLETED":
-        raise InvarianteRota(f"barrido DC: {res.status} ({res.diagnostics})")
-    traza.anade("SOLVE", "DC", f"barrido {params['barre']}",
-                despues=f"{len(res.points)} puntos",
-                motivo="MNA exacto por punto (warm start)")
-    puntos = []
-    for p in res.points:
-        x = dict(p.parameters)[f"{params['barre']}.value"]
-        y = p.observables[f"node_voltage:{params.get('mira', ['out'])[0]}"]
-        puntos.append((x, y))
+    from academic_core.domain.circuits.circuits.sim_transitorio import elige_motor
+    motor_dc, _motivo_dc = elige_motor(circuito, params.get("motor", "auto"))
+    if motor_dc == "rapido":
+        puntos = _dc_puntos_rapidos(circuito, params, grid)
+        traza.anade("SOLVE", "DC", f"barrido {params['barre']} ({len(puntos)} puntos)",
+                    motivo="motor rápido flotante por punto (Newton con arranque "
+                           "en caliente entre puntos de la rejilla)")
+    else:
+        from academic_core.domain.circuits.circuits.sim_control import memoria
+        from academic_core.domain.circuits.mna.analysis import circuit_digest
+        with memoria("DC", circuit_digest(circuito), repr(sorted(params.items()))):
+            res = solve_dc_sweep(circuito, cfg, solve=_resolutor_reanudable("DC"))
+        if str(res.status) != "SweepStatus.COMPLETED":
+            raise InvarianteRota(f"barrido DC: {res.status} ({res.diagnostics})")
+        traza.anade("SOLVE", "DC", f"barrido {params['barre']}",
+                    despues=f"{len(res.points)} puntos",
+                    motivo="MNA exacto por punto (warm start)")
+        puntos = []
+        for p in res.points:
+            x = dict(p.parameters)[f"{params['barre']}.value"]
+            y = p.observables[f"node_voltage:{params.get('mira', ['out'])[0]}"]
+            puntos.append((x, y))
     lineal = _extremos_contra_op(circuito, params, puntos, "barrido DC")
     traza.anade("VERIFY", "DC", "extremos contra OP" if lineal else
                 "extremos contra el OP no lineal en frío (KCL con ensamblado propio)",

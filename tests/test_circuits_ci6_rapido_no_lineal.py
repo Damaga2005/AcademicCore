@@ -229,3 +229,37 @@ def test_op_corre_arranca_desde_el_flotante_en_grandes():
     for red in ("n25", "n50"):
         esperado = float(dict(r.puntos)[red])
         assert abs(sis.tension(x, red) - esperado) <= 1e-6 * max(1.0, abs(esperado))
+
+def _bjt_rbm(extra=None):
+    c = Circuit("bjt-rbm")
+    c.add(Component("V1", "V", q("10 V"), {"+": "vcc", "-": "0"}))
+    c.add(Component("R1", "R", q("2 kohm"), {"1": "vcc", "2": "c"}))
+    c.add(Component("R2", "R", q("200 kohm"), {"1": "vcc", "2": "x"}))
+    c.add(Component("R3", "R", q("10 kohm"), {"1": "x", "2": "b"}))
+    c.add(Component("R4", "R", q("1 kohm"), {"1": "e", "2": "0"}))
+    params = {"Is": q("1e-16 A"), "Bf": q("100"), "Br": q("1"), "Nf": q("1"),
+              "Nr": q("1"), "Vt": q(VT), "polarity": "NPN", "Rbm": q("100 ohm")}
+    if extra:
+        params.update(extra)
+    c.add(Component("Q1", "Q", None, {"C": "c", "B": "b", "E": "e"}, params))
+    return c
+
+
+def test_op_bjt_rbm_rapido_contra_exacto():
+    _compara(_bjt_rbm(), ["c", "b", "e", "x"])
+
+
+def test_op_bjt_irb_rapido_contra_exacto():
+    _compara(_bjt_rbm({"Irb": q("1e-5 A")}), ["c", "b", "e", "x"])
+
+
+def test_dc_diodo_rapido_contra_exacto():
+    c = _serie_diodo()
+    params = {"barre": "V1", "desde": "0", "hasta": "5", "paso": "0.5",
+              "mira": ["b"]}
+    rap = corre(c, Analisis("DC", dict(params, motor="rapido")))
+    ex = corre(c, Analisis("DC", dict(params, motor="exacto")))
+    assert len(rap.puntos) == len(ex.puntos)
+    for (xr, yr), (_xe, ye) in zip(rap.puntos, ex.puntos):
+        assert abs(float(yr) - float(ye)) <= 1e-6 * max(1.0, abs(float(ye))), (
+            f"DC rápido {yr} frente a exacto {ye} en {xr}")

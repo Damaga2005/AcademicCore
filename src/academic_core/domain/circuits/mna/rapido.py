@@ -29,8 +29,8 @@ F, O, T; C abierto; L como incógnita de corriente en corto). Encima añade:
 **Dominio** (lo de fuera se rehúsa con `NoSoportado`, nunca se aproxima):
 elementos lineales de arriba (y la línea `Z`); fuentes con onda (`wave`) en V e I;
 dispositivos no lineales D/Q/M/J (Newton en flotante de
-`mna.rapido_no_lineal`, mismas fórmulas que el motor exacto) salvo el BJT con
-resistencia de base modulada (`Rbm`), que se rehúsa aquí y cae al exacto;
+`mna.rapido_no_lineal`, mismas fórmulas que el motor exacto, incluido el BJT
+con resistencia de base modulada `Rbm`);
 sin H/F controladas por una fuente de corriente (su término constante no se
 separa de la excitación).
 
@@ -355,13 +355,14 @@ def _abcd_con_perdidas(z0: float, td: float, r: float, g: float, w: float) -> tu
     return cmath.cosh(gl), zc * cmath.sinh(gl), cmath.sinh(gl) / zc
 
 
-def matriz_ac(sis: SistemaRapido, f_hz: float) -> list:
+def matriz_ac(sis: SistemaRapido, f_hz: float, x_op: list | None = None) -> list:
     w = 2 * math.pi * f_hz
     filas = [dict(fila) for fila in sis.g]
     if sis.dispositivos:
-        # pequeña señal: bloques linealizados en el OP (continua)
+        # pequeña señal: bloques linealizados en el OP (continua); quien barre
+        # pasa el OP ya resuelto (un Newton por barrido, no por frecuencia)
         from academic_core.domain.circuits.mna.rapido_no_lineal import evalua
-        ev = evalua(op(sis), sis.dispositivos)
+        ev = evalua(op(sis) if x_op is None else x_op, sis.dispositivos)
         if ev is None:
             raise SingularRapido("linealización en el OP no finita para la CA rápida")
         _sella_bloques(filas, ev[1])
@@ -394,9 +395,10 @@ def barrido_ac(sis: SistemaRapido, frecuencias, fuente: str,
     """H(f) = V(salida)/V(entrada) (o V(salida) por unidad de la fuente si
     `entrada` es None) con solo `fuente` activa. Devuelve [(f, H complejo)]."""
     b = excitacion_unitaria(sis, fuente)
+    x_op = op(sis) if sis.dispositivos else None
     out = []
     for f in frecuencias:
-        x = factoriza(matriz_ac(sis, float(f))).resuelve(b)
+        x = factoriza(matriz_ac(sis, float(f), x_op)).resuelve(b)
         num = sis.tension(x, salida)
         if entrada is None:
             out.append((f, complex(num)))
