@@ -1058,3 +1058,45 @@ def test_n2_dominio_declarado():
     assert "v<=4" in dx.PROCEDENCIA_N2_EXOMOL["dominio"]
     assert "TRINITY" in dx.PROCEDENCIA_N2_EXOMOL["fuente"]
     assert dx.N2_CRUDOS_CM1["A1"] == pytest.approx(2358.5297, abs=0.01)
+
+
+def test_n2_15_cuarto_desde_exomol():
+    # Niveles X transcritos TRINITY (15N2), dominio v<=4/J<=20:
+    # (1,1)=2255.762436, (0,1)=3.715192, (0,2)=11.145455 cm-1. R(0) contra E(1,1).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_n2_15_cm1(1, 1) == pytest.approx(2255.762436, abs=0.02)
+    assert dx.nivel_n2_15_cm1(0, 1) == pytest.approx(3.715192, abs=0.005)
+    assert dx.nivel_n2_15_cm1(0, 2) == pytest.approx(11.145455, abs=0.005)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_n2_15_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(2255.762436, abs=0.02)
+
+
+def test_n2_15_dominio_declarado():
+    # Fuente TRINITY provisional (declarado en la procedencia).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_N2_15_EXOMOL["residuo_max_cm1_dominio_v4_J20"] == pytest.approx(0.023078194044501288, rel=1e-9)
+    assert "v<=4" in dx.PROCEDENCIA_N2_15_EXOMOL["dominio"]
+    assert "15N2" in dx.PROCEDENCIA_N2_15_EXOMOL["isotopologo"]
+    assert dx.N2_15_CRUDOS_CM1["A1"] == pytest.approx(2278.7922, abs=0.01)
+
+
+def test_n2_1415_cuarto_desde_exomol():
+    # Niveles X transcritos TRINITY (14N-15N), dominio v<=4/J<=20:
+    # (1,1)=2295.151902, (0,1)=3.847183, (0,2)=11.54142 cm-1. R(0) contra E(1,1).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_n2_1415_cm1(1, 1) == pytest.approx(2295.151902, abs=0.02)
+    assert dx.nivel_n2_1415_cm1(0, 1) == pytest.approx(3.847183, abs=0.005)
+    assert dx.nivel_n2_1415_cm1(0, 2) == pytest.approx(11.54142, abs=0.005)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_n2_1415_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(2295.151902, abs=0.02)
+
+
+def test_n2_1415_dominio_declarado():
+    # Fuente TRINITY provisional (declarado en la procedencia).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_N2_1415_EXOMOL["residuo_max_cm1_dominio_v4_J20"] == pytest.approx(0.024851128955560853, rel=1e-9)
+    assert "v<=4" in dx.PROCEDENCIA_N2_1415_EXOMOL["dominio"]
+    assert "14N-15N" in dx.PROCEDENCIA_N2_1415_EXOMOL["isotopologo"]
+    assert dx.N2_1415_CRUDOS_CM1["A1"] == pytest.approx(2319.0036, abs=0.01)

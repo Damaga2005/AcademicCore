@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl), §9.208 (LiH), §9.209 (KCl), §9.210 (NaH), §9.211 (ScH), §9.213 (NaD), §9.214 (CaO), §9.215 (HeH+), §9.216 (3HeH+), §9.218 (HeD+), §9.219 (HD+), §9.220 (3He2H+), §9.222 (13C2), §9.223 (41K35Cl), §9.224 (23Na37Cl), §9.225 (39K37Cl), §9.226 (41K37Cl), §9.227 (26AlH), §9.228 (AlD), §9.233 (HCl), §9.234 (H37Cl), §9.235 (DCl), §9.236 (D37Cl), §9.237 (T35Cl), §9.238 (T37Cl), §9.240 (HCl completo), §9.241 (isotopologos HCl completo), §9.242 (N2).
+# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl), §9.208 (LiH), §9.209 (KCl), §9.210 (NaH), §9.211 (ScH), §9.213 (NaD), §9.214 (CaO), §9.215 (HeH+), §9.216 (3HeH+), §9.218 (HeD+), §9.219 (HD+), §9.220 (3He2H+), §9.222 (13C2), §9.223 (41K35Cl), §9.224 (23Na37Cl), §9.225 (39K37Cl), §9.226 (41K37Cl), §9.227 (26AlH), §9.228 (AlD), §9.233 (HCl), §9.234 (H37Cl), §9.235 (DCl), §9.236 (D37Cl), §9.237 (T35Cl), §9.238 (T37Cl), §9.240 (HCl completo), §9.241 (isotopologos HCl completo), §9.242 (N2), §9.243 (15N2/14N-15N TRINITY).
 """Coeficientes Dunham de CO derivados de ExoMol Li2015 (conjunto derivado declarado).
 
 Ajuste por minimos cuadrados (declarado, no transcripcion directa) de los
@@ -3261,6 +3261,127 @@ def entrada_n2_cuarto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict:
 def nivel_n2_cm1(v: int, J: int) -> float:
     """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo N2 a cuarto orden."""
     c = N2_CRUDOS_CM1
+    vv = v + 0.5
+    jj = J * (J + 1)
+    vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 6))
+    vib -= sum(c[f"A{l}"] * 0.5 ** l for l in range(1, 6))
+    rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3
+           + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5)
+    return vib + rot
+
+# 15N2 a cuarto orden (ajuste por etapas sobre TRINITY de ExoMol; estado X fundamental)
+N2_15_CRUDOS_CM1 = {
+    "A1": 2278.7921798256302,
+    "A2": -13.345554970489108,
+    "A3": -0.007145622749351998,
+    "A4": 0.00021465639613513828,
+    "A5": -1.3592628208775872e-05,
+    "BR1": 1.865520233317117,
+    "BR2": -0.015736213283452562,
+    "RC2": -5.020827075542698e-06,
+    "RC3": 2.573503181635546e-12,
+    "RC4": 3.1551387868837025e-15,
+    "RC5": -3.3811819862260654e-18,
+}
+
+PROCEDENCIA_N2_15_EXOMOL = {
+    "fuente": "ExoMol TRINITY, fichero de estados de 15N2 (https://exomol.com/data/molecules/N2/15N2/TRINITY/; Clark-Brown, Yurchenko y Tennyson, MNRAS sometido 2021; line list provisional: el propio portal advierte manuscript under review)",
+    "url": "https://exomol.com/db/N2/15N2/TRINITY/15N2__TRINITY.states.bz2",
+    "acceso": "2026-12-14",
+    "isotopologo": "15N2",
+    "metodo": "ajuste por etapas declarado sobre los niveles X1Sig_g+ del fichero TRINITY (vibracional Chebyshev grado 5; rotacional por v con c1 lineal en (v+1/2) y constantes en v)",
+    "residuo_max_cm1_dominio_v4_J20": 0.023078194044501288,
+    "dominio": "v<=4, J<=20 declarado: fuera de ahi la expansion no representa TRINITY (residuo medido en la generacion: 0.67 cm-1 en v<=9/J<=40)",
+}
+
+
+def entrada_n2_15_cuarto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_cuarto_orden (15N2 TRINITY derivado)."""
+    c = N2_15_CRUDOS_CM1
+    nu_e_cm = c["A1"]
+    factor = 100.0 * C_CM_S
+    return {
+        "frecuencia_vibracion_Hz": nu_e_cm * factor,
+        "constante_anarmonicidad_xe": -c["A2"] / nu_e_cm,
+        "constante_y_e": c["A3"] / nu_e_cm,
+        "constante_z_e": c["A4"] / nu_e_cm,
+        "constante_f_e": c["A5"] / nu_e_cm,
+        "constante_rotacional_Hz": c["BR1"] * factor,
+        "constante_acoplamiento_Hz": -c["BR2"] * factor,
+        "constante_distorsion_centrifuga_Hz": -c["RC2"] * factor,
+        "constante_H_e_Hz": -c["RC3"] * factor,
+        "constante_L_e_Hz": -c["RC4"] * factor,
+        "constante_M_e_Hz": -c["RC5"] * factor,
+        "v_inicial": v_inicial,
+        "J_inicial": J_inicial,
+        "rama": rama,
+    }
+
+
+def nivel_n2_15_cm1(v: int, J: int) -> float:
+    """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo 15N2 a cuarto orden."""
+    c = N2_15_CRUDOS_CM1
+    vv = v + 0.5
+    jj = J * (J + 1)
+    vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 6))
+    vib -= sum(c[f"A{l}"] * 0.5 ** l for l in range(1, 6))
+    rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3
+           + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5)
+    return vib + rot
+
+
+# 14N-15N a cuarto orden (ajuste por etapas sobre TRINITY de ExoMol; estado X fundamental)
+N2_1415_CRUDOS_CM1 = {
+    "A1": 2319.0035669405597,
+    "A2": -13.821234179208767,
+    "A3": -0.007403935243487942,
+    "A4": 0.00021369558542359693,
+    "A5": -1.4031730743333833e-05,
+    "BR1": 1.9319451362527464,
+    "BR2": -0.016586436962808586,
+    "RC2": -5.3852887634834855e-06,
+    "RC3": 3.774816369587796e-12,
+    "RC4": 5.267620293843561e-16,
+    "RC5": -5.791676543120462e-19,
+}
+
+PROCEDENCIA_N2_1415_EXOMOL = {
+    "fuente": "ExoMol TRINITY, fichero de estados de 14N-15N (https://exomol.com/data/molecules/N2/14N-15N/TRINITY/; Clark-Brown, Yurchenko y Tennyson, MNRAS sometido 2021; line list provisional: el propio portal advierte manuscript under review)",
+    "url": "https://exomol.com/db/N2/14N-15N/TRINITY/14N-15N__TRINITY.states.bz2",
+    "acceso": "2026-12-14",
+    "isotopologo": "14N-15N",
+    "metodo": "ajuste por etapas declarado sobre los niveles X1Sig_g+ del fichero TRINITY (vibracional Chebyshev grado 5; rotacional por v con c1 lineal en (v+1/2) y constantes en v)",
+    "residuo_max_cm1_dominio_v4_J20": 0.024851128955560853,
+    "dominio": "v<=4, J<=20 declarado: fuera de ahi la expansion no representa TRINITY (residuo medido en la generacion: 0.73 cm-1 en v<=9/J<=40)",
+}
+
+
+def entrada_n2_1415_cuarto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_cuarto_orden (14N-15N TRINITY derivado)."""
+    c = N2_1415_CRUDOS_CM1
+    nu_e_cm = c["A1"]
+    factor = 100.0 * C_CM_S
+    return {
+        "frecuencia_vibracion_Hz": nu_e_cm * factor,
+        "constante_anarmonicidad_xe": -c["A2"] / nu_e_cm,
+        "constante_y_e": c["A3"] / nu_e_cm,
+        "constante_z_e": c["A4"] / nu_e_cm,
+        "constante_f_e": c["A5"] / nu_e_cm,
+        "constante_rotacional_Hz": c["BR1"] * factor,
+        "constante_acoplamiento_Hz": -c["BR2"] * factor,
+        "constante_distorsion_centrifuga_Hz": -c["RC2"] * factor,
+        "constante_H_e_Hz": -c["RC3"] * factor,
+        "constante_L_e_Hz": -c["RC4"] * factor,
+        "constante_M_e_Hz": -c["RC5"] * factor,
+        "v_inicial": v_inicial,
+        "J_inicial": J_inicial,
+        "rama": rama,
+    }
+
+
+def nivel_n2_1415_cm1(v: int, J: int) -> float:
+    """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo 14N-15N a cuarto orden."""
+    c = N2_1415_CRUDOS_CM1
     vv = v + 0.5
     jj = J * (J + 1)
     vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 6))
