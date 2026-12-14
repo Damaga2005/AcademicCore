@@ -282,3 +282,32 @@ def test_sio_procedencia_residuos():
     assert "EBJT" in dx.PROCEDENCIA_SIO_EXOMOL["fuente"]
     assert dx.PROCEDENCIA_SIO_EXOMOL["residuo_max_cm1_dominio"] == pytest.approx(0.05240982967529817, rel=1e-9)
     assert dx.SIO_CRUDOS_CM1["A1"] == pytest.approx(1241.5491, abs=0.01)
+
+
+def test_pn_cuarto_desde_exomol():
+    # Niveles transcritos YYLT (31P14N): (1,1)=1324.70497,
+    # (0,1)=1.567437, (2,2)=2637.074165 cm-1. R(0) contra E(1,1).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_pn_cm1(1, 1) == pytest.approx(1324.70497, abs=0.02)
+    assert dx.nivel_pn_cm1(0, 1) == pytest.approx(1.567437, abs=0.005)
+    assert dx.nivel_pn_cm1(2, 2) == pytest.approx(2637.074165, abs=0.02)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_pn_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(1324.70497, abs=0.02)
+
+
+def test_pn_sexto_desde_exomol():
+    # Mismo ajuste a sexto orden: spot (2,2) y R(0) contra el nivel YYLT.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_pn_sexto_cm1(2, 2) == pytest.approx(2637.074165, abs=0.02)
+    assert dx.PROCEDENCIA_PN_SEXTO["residuo_max_cm1_dominio"] == pytest.approx(0.3140059566449054, rel=1e-9)
+    r = _calc("niveles_moleculares_sexto_orden", dx.entrada_pn_sexto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(1324.70497, abs=0.02)
+
+
+def test_pn_procedencia_residuos():
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert "YYLT" in dx.PROCEDENCIA_PN_EXOMOL["fuente"]
+    assert dx.PROCEDENCIA_PN_EXOMOL["residuo_max_cm1_dominio"] == pytest.approx(0.31401153274055105, rel=1e-9)
+    assert dx.PN_CRUDOS_CM1["A1"] == pytest.approx(1336.9871, abs=0.01)
