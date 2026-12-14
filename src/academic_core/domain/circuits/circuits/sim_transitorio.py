@@ -617,11 +617,17 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
             if branin is not None:
                 for ref in branin.lineas:
                     branin.hist[ref] = [list(col) for col in ics[ref]]
+    hay_cargas_gp = any(
+        c.type.upper() == "Q" and bool({"Cje", "Cjc", "Tf", "Tr"} & set(c.parameters or {}))
+        for c in circuito.components)
     for k, (a, b) in enumerate(zip(limites, limites[1:])):
         if desde is not None and k < desde:
             continue
         punto("TRAN: trozo", k, len(limites) - 1)
-        sigue = continuacion if (k > 0 and a not in reales) else None
+        # con cargas GP la continuación NO se descarta en los quiebros reales:
+        # la carga es estado interno (no va en `ics` como la tensión de un C) y
+        # resembrarla desde el OP del trozo nuevo la haría saltar con la fuente
+        sigue = continuacion if (k > 0 and (a not in reales or hay_cargas_gp)) else None
         if motor == "rapido":
             res = _tramo_rapido(_fuentes_del_trozo(circuito, a, b), ics, metodo, h, a, b)
         else:
@@ -713,9 +719,13 @@ def _tramo_rapido(tramo: Circuit, ics: dict, metodo: str, h: Decimal, a: Decimal
     # líneas ideales (§8.13): su historia de los últimos TD pasa de un trozo al siguiente
     hist = {r: tuple(tuple(float(x) for x in col) for col in v)
             for r, v in ics.items() if tipos.get(r) == "Z"}
+    # cargas GP entre trozos: estado interno que no va en vc/il (como la
+    # historia de las líneas, viaja en `ics` con clave propia)
+    dyn_qf = {r[len("__dyn_qf__"):]: tuple(float(x) for x in v)
+              for r, v in ics.items() if r.startswith("__dyn_qf__")}
     try:
         inicio = R.estado_inicial(sis, "estado" if ics else "dc", vc, il, float(a), hist)
-        inicio = inicio + (hist,)
+        inicio = inicio + (hist, dyn_qf or None)
         dur = b - a
         hh = min(h, dur)
         n = int(dur // hh)
@@ -737,6 +747,9 @@ def _tramo_rapido(tramo: Circuit, ics: dict, metodo: str, h: Decimal, a: Decimal
     for ref, k, _l in sis.bobs:
         final[ref.upper()] = Decimal(repr(x[k]))
     final.update(tr.final[2])
+    if len(tr.final) > 3 and tr.final[3]:
+        for ref_q, vals_q in tr.final[3].items():
+            final[f"__dyn_qf__{ref_q}"] = tuple(Decimal(repr(v)) for v in vals_q)
     return SimpleNamespace(status=TransientStatus.COMPLETED, times=tiempos,
                            node_trajectories=nudos, inductor_currents=corrientes,
                            diagnostics=(), estado_final=final)

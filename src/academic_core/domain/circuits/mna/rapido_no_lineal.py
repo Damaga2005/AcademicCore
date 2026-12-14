@@ -71,13 +71,14 @@ class _F:
 class Dispositivo:
     """Un dispositivo no lineal ya indexado sobre el sistema MNA."""
 
-    __slots__ = ("tipo", "idx", "p", "rbb")
+    __slots__ = ("tipo", "idx", "p", "rbb", "ref")
 
-    def __init__(self, tipo, idx, p, rbb=None):
+    def __init__(self, tipo, idx, p, rbb=None, ref=""):
         self.tipo = tipo          # "D" | "Q" | "M" | "J"
         self.idx = tuple(idx)     # índices de nodo (None = referencia)
         self.p = p                # _F
         self.rbb = rbb            # BJT con Rbm: (índice del nodo externo X, Rb)
+        self.ref = ref.upper()    # referencia del componente (para el estado)
 
 
 def _params_diodo(comp):
@@ -145,7 +146,7 @@ def extrae_dispositivos(circuito, prob):
                 _r, ext, rb = base_resistor(circuito, c)
                 rbb = (ni(ext), float(rb))
             out.append(Dispositivo("Q", (ni(c.pins["C"]), ni(c.pins["B"]),
-                                        ni(c.pins["E"])), pb, rbb))
+                                        ni(c.pins["E"])), pb, rbb, c.ref))
         elif t == "M":
             out.append(Dispositivo("M", (ni(c.pins["D"]), ni(c.pins["G"]),
                                         ni(c.pins["S"]), ni(c.pins["B"])),

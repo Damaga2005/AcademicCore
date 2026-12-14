@@ -36,7 +36,7 @@ def _params_cargas():
 def _ec_cargas():
     c = Circuit("ecgp")
     c.add(Component("V1", "V", q("10 V"), {"+": "vcc", "-": "0"}))
-    c.add(Component("V2", "V", q("0 V"), {"+": "in", "-": "0"},
+    c.add(Component("V2", "V", q("0 V"), {"+": "bin", "-": "0"},
                     {"wave": {"type": "pulse", "v1": q("0 V"), "v2": q("0.8 V"),
                               "td": D("1e-6"), "tr": D("1e-9"), "tf": D("1e-9"),
                               "width": D("5e-6"), "period": D("1e-5")}}))
@@ -44,6 +44,7 @@ def _ec_cargas():
     c.add(Component("R2", "R", q("50 kohm"), {"1": "b", "2": "0"}))
     c.add(Component("R3", "R", q("2 kohm"), {"1": "vcc", "2": "c"}))
     c.add(Component("R4", "R", q("1 kohm"), {"1": "e", "2": "0"}))
+    c.add(Component("R5", "R", q("10 kohm"), {"1": "bin", "2": "b"}))
     c.add(Component("Q1", "Q", None, {"C": "c", "B": "b", "E": "e"},
                     _params_cargas()))
     return c

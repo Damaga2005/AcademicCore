@@ -639,8 +639,9 @@ def transitorio(sis: SistemaRapido, h: float, pasos: int, metodo: str = "TR",
     if h_final is None:
         return traza
     x = traza.estados[-1]
-    ic, vl, hist = traza.final
-    cola = _integra(sis, h_final, 1, metodo, (x, ic, vl, hist), traza.tiempos[-1])
+    ic, vl, hist = traza.final[:3]
+    dyn_qf = traza.final[3] if len(traza.final) > 3 else None
+    cola = _integra(sis, h_final, 1, metodo, (x, ic, vl, hist, dyn_qf), traza.tiempos[-1])
     return TrazaRapida(traza.tiempos + cola.tiempos[1:], traza.estados + cola.estados[1:],
                        sis, cola.final)
 
@@ -657,6 +658,7 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
     inicio = inicio if inicio is not None else estado_inicial(sis, "dc", t0=t0)
     x, ic, vl = inicio[:3]
     hist0 = {k.upper(): v for k, v in (inicio[3] if len(inicio) > 3 else {}).items()}
+    dyn_qf_in = inicio[4] if len(inicio) > 4 else None
     k_c = (2.0 if metodo == "TR" else 1.0) / h
     filas = [dict(f) for f in sis.g]
     caps = [(ref.upper(), i1, i2, k_c * c) for ref, i1, i2, c in sis.caps]
@@ -780,6 +782,9 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
 
             for i in _idx_cargas:
                 d = sis.dispositivos[i]
+                if dyn_qf_in and d.ref in dyn_qf_in:
+                    dyn_qf[i] = tuple(dyn_qf_in[d.ref])
+                    continue
                 ch0 = _bjt_cargas_f(_vvf(x, d.idx[0]), _vvf(x, d.idx[1]),
                                     _vvf(x, d.idx[2]), d.p)
                 if ch0 is None:
@@ -845,7 +850,9 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
         while j < len(hl[0]) - 1 and hl[0][j + 1] <= corte:
             j += 1
         hist[linea[0].upper()] = tuple(tuple(c[j:]) for c in hl)
-    return TrazaRapida(tiempos, estados, sis, (dict(icap), dict(vlv), hist))
+    return TrazaRapida(tiempos, estados, sis,
+                       (dict(icap), dict(vlv), hist,
+                        {sis.dispositivos[i].ref: dyn_qf[i] for i in dyn_qf}))
 
 
 # ------------------------------------------------- OP repetido (Monte Carlo) --

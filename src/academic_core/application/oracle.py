@@ -97,13 +97,27 @@ def to_spice(circuit: Circuit, dc_overrides: dict | None = None):
             lines.append(f"{ref} {p['+']} {p['-']} {str(params['control_ref']).upper()} {_spice_num(t, value)}")
         elif t == "D":
             temps.add(params["Vt"].to_base())
-            models.append(f".model DM_{ref} D(IS={_num(params['Is'])} N={_num(params['n'])})")
+            _extra_d = "".join(
+                f" {clave}={_num(params[motor])}"
+                for motor, clave in (("Ikf", "IKF"), ("Isr", "ISR"), ("Nr", "NR"),
+                                     ("Vj", "VJ"), ("M", "M"))
+                if motor in params)
+            models.append(f".model DM_{ref} D(IS={_num(params['Is'])} N={_num(params['n'])}{_extra_d})")
             lines.append(f"{ref} {p['A']} {p['K']} DM_{ref}")
         elif t == "Q":
             temps.add(params["Vt"].to_base())
             pol = str(params["polarity"]).upper()
+            _extra_q = "".join(
+                f" {clave}={_num(params[motor])}"
+                for motor, clave in (("Vaf", "VAF"), ("Var", "VAR"), ("Ikf", "IKF"),
+                                     ("Ikr", "IKR"), ("Ise", "ISE"), ("Ne", "NE"),
+                                     ("Isc", "ISC"), ("Nc", "NC"), ("Cje", "CJE"),
+                                     ("Vje", "VJE"), ("Mje", "MJE"), ("Cjc", "CJC"),
+                                     ("Vjc", "VJC"), ("Mjc", "MJC"), ("Tf", "TF"),
+                                     ("Tr", "TR"), ("Fc", "FC"))
+                if motor in params)
             models.append(f".model QM_{ref} {pol}(IS={_num(params['Is'])} BF={_num(params['Bf'])} "
-                          f"BR={_num(params['Br'])} NF={_num(params['Nf'])} NR={_num(params['Nr'])})")
+                          f"BR={_num(params['Br'])} NF={_num(params['Nf'])} NR={_num(params['Nr'])}{_extra_q})")
             lines.append(f"{ref} {p['C']} {p['B']} {p['E']} QM_{ref}")
         elif t == "Z":
             # CI-6 (2026-12-02): la línea sin pérdidas es el elemento T de SPICE y la
