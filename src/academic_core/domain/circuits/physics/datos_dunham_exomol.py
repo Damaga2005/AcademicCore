@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl), §9.208 (LiH), §9.209 (KCl), §9.210 (NaH), §9.211 (ScH), §9.213 (NaD), §9.214 (CaO), §9.215 (HeH+), §9.216 (3HeH+), §9.218 (HeD+), §9.219 (HD+), §9.220 (3He2H+), §9.222 (13C2), §9.223 (41K35Cl), §9.224 (23Na37Cl), §9.225 (39K37Cl).
+# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl), §9.208 (LiH), §9.209 (KCl), §9.210 (NaH), §9.211 (ScH), §9.213 (NaD), §9.214 (CaO), §9.215 (HeH+), §9.216 (3HeH+), §9.218 (HeD+), §9.219 (HD+), §9.220 (3He2H+), §9.222 (13C2), §9.223 (41K35Cl), §9.224 (23Na37Cl), §9.225 (39K37Cl), §9.226 (41K37Cl).
 """Coeficientes Dunham de CO derivados de ExoMol Li2015 (conjunto derivado declarado).
 
 Ajuste por minimos cuadrados (declarado, no transcripcion directa) de los
@@ -2181,6 +2181,129 @@ def entrada_kcl37_sexto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict
 def nivel_kcl37_sexto_cm1(v: int, J: int) -> float:
     """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo ajustado."""
     c = KCL37_SEXTO_CRUDOS_CM1
+    vv = v + 0.5
+    jj = J * (J + 1)
+    vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 8))
+    vib -= sum(c[f"A{l}"] * 0.5 ** l for l in range(1, 8))
+    rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3 + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5 + c["RC6"] * jj ** 6 + c["RC7"] * jj ** 7)
+    return vib + rot
+
+# 41K37Cl cuarto orden (ajuste por etapas sobre Barton; ver procedencia)
+KCL4137_CRUDOS_CM1 = {
+    "A1": 272.5837775642894,
+    "A2": -1.1375175667958366,
+    "A3": 0.003078637087834824,
+    "A4": -6.954318357290993e-06,
+    "A5": 6.7307693551630555e-09,
+    "BR1": 0.121971538188868,
+    "BR2": -0.0007146414544769476,
+    "RC2": -9.75624558236316e-08,
+    "RC3": -3.051293992494874e-14,
+    "RC4": 9.155120479510134e-18,
+    "RC5": -2.2322955466261808e-21,
+}
+
+PROCEDENCIA_KCL4137_EXOMOL = {
+    "fuente": "ExoMol Barton, fichero de estados 41K-37Cl__Barton.states (Zenodo 5716983; Tennyson et al. 2020 release)",
+    "url": "https://zenodo.org/api/records/5716983/files/41K-37Cl__Barton.states.bz2/content",
+    "acceso": "2026-12-14",
+    "isotopologo": "41K37Cl (isotopologo del KCl de la seccion 9.209)",
+    "metodo": "ajuste por etapas declarado (vibracional Chebyshev; rotacional por v con c1 lineal en (v+1/2) y constantes en v)",
+    "residuo_max_cm1_dominio": 0.03110945722391989,
+    "dominio": "vibracional v<=12 a J=0; rotacional y validacion del modelo v<=9, J<=40",
+}
+
+
+def entrada_kcl4137_cuarto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_cuarto_orden (41K37Cl Barton derivado)."""
+    c = KCL4137_CRUDOS_CM1
+    nu_e_cm = c["A1"]
+    factor = 100.0 * C_CM_S
+    nombres_vib = ["constante_anarmonicidad_xe", "constante_y_e", "constante_z_e", "constante_f_e", "constante_g_e", "constante_h_e_vib"]
+    signos_vib = [-1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    salida = {"frecuencia_vibracion_Hz": nu_e_cm * factor}
+    for idx, (clave, signo) in enumerate(zip(nombres_vib, signos_vib), start=2):
+        if 5 >= idx:
+            salida[clave] = signo * c[f"A{idx}"] / nu_e_cm
+    salida["constante_rotacional_Hz"] = c["BR1"] * factor
+    salida["constante_acoplamiento_Hz"] = -c["BR2"] * factor
+    nombres_rot = ["constante_distorsion_centrifuga_Hz", "constante_H_e_Hz", "constante_L_e_Hz", "constante_M_e_Hz", "constante_N_e_Hz", "constante_O_e_Hz"]
+    for idx, clave in enumerate(nombres_rot, start=2):
+        if 5 >= idx:
+            salida[clave] = -c[f"RC{idx}"] * factor
+    salida["v_inicial"] = v_inicial
+    salida["J_inicial"] = J_inicial
+    salida["rama"] = rama
+    return salida
+
+
+def nivel_kcl4137_cm1(v: int, J: int) -> float:
+    """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo ajustado."""
+    c = KCL4137_CRUDOS_CM1
+    vv = v + 0.5
+    jj = J * (J + 1)
+    vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 6))
+    vib -= sum(c[f"A{l}"] * 0.5 ** l for l in range(1, 6))
+    rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3 + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5)
+    return vib + rot
+
+
+# 41K37Cl sexto orden (ajuste por etapas sobre Barton; ver procedencia)
+KCL4137_SEXTO_CRUDOS_CM1 = {
+    "A1": 272.58377867934166,
+    "A2": -1.1375191839254464,
+    "A3": 0.0030795107062624063,
+    "A4": -7.173979241027488e-06,
+    "A5": 3.4557402948659986e-08,
+    "A6": -1.7232211545541662e-09,
+    "A7": 4.146416159110257e-11,
+    "BR1": 0.12197154055432231,
+    "BR2": -0.0007146415404612046,
+    "RC2": -9.758705636199448e-08,
+    "RC3": 7.258966198971168e-14,
+    "RC4": -1.8776363626546725e-16,
+    "RC5": 1.8651412099163793e-19,
+    "RC6": -8.844940845336126e-23,
+    "RC7": 1.6123549781152684e-26,
+}
+
+PROCEDENCIA_KCL4137_SEXTO = {
+    "fuente": "ExoMol Barton, fichero de estados 41K-37Cl__Barton.states (Zenodo 5716983; Tennyson et al. 2020 release)",
+    "url": "https://zenodo.org/api/records/5716983/files/41K-37Cl__Barton.states.bz2/content",
+    "acceso": "2026-12-14",
+    "isotopologo": "41K37Cl (isotopologo del KCl de la seccion 9.209)",
+    "metodo": "ajuste por etapas declarado (vibracional Chebyshev; rotacional por v con c1 lineal en (v+1/2) y constantes en v)",
+    "residuo_max_cm1_dominio": 0.03110973764296432,
+    "dominio": "vibracional v<=12 a J=0; rotacional y validacion del modelo v<=9, J<=40",
+}
+
+
+def entrada_kcl4137_sexto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_sexto_orden (41K37Cl Barton derivado)."""
+    c = KCL4137_SEXTO_CRUDOS_CM1
+    nu_e_cm = c["A1"]
+    factor = 100.0 * C_CM_S
+    nombres_vib = ["constante_anarmonicidad_xe", "constante_y_e", "constante_z_e", "constante_f_e", "constante_g_e", "constante_h_e_vib"]
+    signos_vib = [-1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    salida = {"frecuencia_vibracion_Hz": nu_e_cm * factor}
+    for idx, (clave, signo) in enumerate(zip(nombres_vib, signos_vib), start=2):
+        if 7 >= idx:
+            salida[clave] = signo * c[f"A{idx}"] / nu_e_cm
+    salida["constante_rotacional_Hz"] = c["BR1"] * factor
+    salida["constante_acoplamiento_Hz"] = -c["BR2"] * factor
+    nombres_rot = ["constante_distorsion_centrifuga_Hz", "constante_H_e_Hz", "constante_L_e_Hz", "constante_M_e_Hz", "constante_N_e_Hz", "constante_O_e_Hz"]
+    for idx, clave in enumerate(nombres_rot, start=2):
+        if 7 >= idx:
+            salida[clave] = -c[f"RC{idx}"] * factor
+    salida["v_inicial"] = v_inicial
+    salida["J_inicial"] = J_inicial
+    salida["rama"] = rama
+    return salida
+
+
+def nivel_kcl4137_sexto_cm1(v: int, J: int) -> float:
+    """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo ajustado."""
+    c = KCL4137_SEXTO_CRUDOS_CM1
     vv = v + 0.5
     jj = J * (J + 1)
     vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 8))

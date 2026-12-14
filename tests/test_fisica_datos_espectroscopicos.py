@@ -724,3 +724,33 @@ def test_kcl37_procedencia_residuos():
     assert "39K37Cl" in dx.PROCEDENCIA_KCL37_EXOMOL["isotopologo"]
     assert dx.PROCEDENCIA_KCL37_EXOMOL["residuo_max_cm1_dominio"] == pytest.approx(0.03264977677326897, rel=1e-9)
     assert dx.KCL37_CRUDOS_CM1["A1"] == pytest.approx(275.8793, abs=0.01)
+
+
+def test_kcl4137_cuarto_desde_exomol():
+    # Niveles transcritos Barton (41K37Cl): (1,1)=270.560524,
+    # (0,1)=0.243266, (2,2)=539.110985 cm-1. R(0) contra E(1,1).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_kcl4137_cm1(1, 1) == pytest.approx(270.560524, abs=0.02)
+    assert dx.nivel_kcl4137_cm1(0, 1) == pytest.approx(0.243266, abs=0.005)
+    assert dx.nivel_kcl4137_cm1(2, 2) == pytest.approx(539.110985, abs=0.02)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_kcl4137_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(270.560524, abs=0.02)
+
+
+def test_kcl4137_sexto_desde_exomol():
+    # Mismo ajuste a sexto orden: spot (2,2) y R(0) contra el nivel Barton.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_kcl4137_sexto_cm1(2, 2) == pytest.approx(539.110985, abs=0.02)
+    assert dx.PROCEDENCIA_KCL4137_SEXTO["residuo_max_cm1_dominio"] == pytest.approx(0.03110973764296432, rel=1e-9)
+    r = _calc("niveles_moleculares_sexto_orden", dx.entrada_kcl4137_sexto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(270.560524, abs=0.02)
+
+
+def test_kcl4137_procedencia_residuos():
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert "Barton" in dx.PROCEDENCIA_KCL4137_EXOMOL["fuente"]
+    assert "41K37Cl" in dx.PROCEDENCIA_KCL4137_EXOMOL["isotopologo"]
+    assert dx.PROCEDENCIA_KCL4137_EXOMOL["residuo_max_cm1_dominio"] == pytest.approx(0.03110945722391989, rel=1e-9)
+    assert dx.KCL4137_CRUDOS_CM1["A1"] == pytest.approx(272.5838, abs=0.01)
