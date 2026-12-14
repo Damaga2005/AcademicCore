@@ -94,3 +94,14 @@ def test_tran_bjt_cargas_rapido_contra_exacto():
     assert len(rap.puntos) == len(ex.puntos)
     peor = max(abs(float(a[1]) - float(b[1])) for a, b in zip(rap.puntos, ex.puntos))
     assert peor <= 1e-3, f"difieren hasta {peor} V"
+
+def test_ac_bjt_cargas_rapido_contra_exacto():
+    c = _ec_cargas()
+    params = {"f1": "1e3", "f2": "1e8", "n": 6, "fuente": "V2",
+              "entrada": "b", "salida": "c"}
+    rap = corre(c, Analisis("AC", dict(params, motor="rapido")))
+    ex = corre(c, Analisis("AC", dict(params, motor="exacto")))
+    assert len(rap.puntos) == len(ex.puntos)
+    for (fr, mr), (_fe, me) in zip(rap.puntos, ex.puntos):
+        assert abs(float(mr) - float(me)) <= 0.05, (
+            f"a {fr} Hz: rápido {mr} dB frente a exacto {me} dB")

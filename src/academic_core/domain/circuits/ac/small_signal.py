@@ -786,6 +786,18 @@ def solve_small_signal_ac(
                     pin_s, v_s = "C", -s * get_dc_v(c.pins["C"])
                 add_caps(c, capacidades.de_bjt(din, s * vbe0, s * (vb0 - vc0), v_s, gf, gr,
                                                pin_s))
+            elif bp.con_cargas:
+                # cargas GP nativas (parametros Cje/Tf/...): las mismas
+                # capacidades lineales que la via importada, sin sustrato (CJS=0)
+                s = 1 if bp.polarity == "NPN" else -1
+                din_q = {"CJE": str(bp.Cje or 0), "VJE": str(bp.Vje or "0.75"),
+                         "MJE": str(bp.Mje or "0.33"), "CJC": str(bp.Cjc or 0),
+                         "VJC": str(bp.Vjc or "0.75"), "MJC": str(bp.Mjc or "0.33"),
+                         "TF": str(bp.Tf or 0), "TR": str(bp.Tr or 0),
+                         "FC": str(bp.Fc or "0.5"), "CJS": "0", "VJS": "0.75",
+                         "MJS": "0"}
+                add_caps(c, capacidades.de_bjt(din_q, s * vbe0, s * (vb0 - vc0),
+                                               Decimal(0), gf, gr))
         elif t == "M":
             try:
                 mp = extract_mosfet_params(c)
