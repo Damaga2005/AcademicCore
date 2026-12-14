@@ -162,8 +162,9 @@ def _params_mos2(ref, polaridad, signo, val, crudos, entorno, instancia, w, leff
 
     Defaults de ngspice (mos2temp.c): TOX 1e-7, UEXP 0, UCRIT 1e4 V/cm,
     VMAX 0, DELTA 0, XJ 0, NEFF 1; con NSUB: PHI/GAMMA/VTO derivados y
-    Xd = sqrt(2*epsSi/(q*NSUB)). NSS > 0 e IS/JS > 0 se rehusan (fuera del
-    subconjunto: estados superficiales rapidos y diodos de sustrato)."""
+    Xd = sqrt(2*epsSi/(q*NSUB)). NSS > 0 se rehusa (fuera del subconjunto:
+    estados superficiales). Diodos de sustrato: JS*Ad/JS*As si JS > 0 y hay
+    superficies; si no, IS (defecto de ngspice 1e-14 A)."""
     from academic_core.domain.circuits.units import Quantity as _Qty
     from academic_core.domain.circuits.units import Unit as _Unit
     if _num(crudos.get("NSS", "0"), entorno, f"{ref}.NSS") > 0:
@@ -171,10 +172,8 @@ def _params_mos2(ref, polaridad, signo, val, crudos, entorno, instancia, w, leff
             f"{ref}: NSS > 0 (estados superficiales rapidos) no esta en el "
             "subconjunto MOS2 del motor")
     for _k in ("IS", "JS"):
-        if _k in crudos and _num(crudos[_k], entorno, f"{ref}.{_k}") > 0:
-            raise EntradaInvalida(
-                f"{ref}: {_k} > 0 (diodos de sustrato) no esta en el subconjunto "
-                "MOS2 del motor")
+        if _k in crudos and _num(crudos[_k], entorno, f"{ref}.{_k}") < 0:
+            raise EntradaInvalida(f"{ref}: {_k} < 0")
     tox = _num(crudos.get("TOX", "1e-7"), entorno, f"{ref}.TOX")
     if tox <= 0:
         raise EntradaInvalida(f"{ref}: TOX tiene que ser > 0")
@@ -230,13 +229,13 @@ def _params_mos2(ref, polaridad, signo, val, crudos, entorno, instancia, w, leff
         _uc = _num(crudos["UCRIT"], entorno, f"{ref}.UCRIT")
         if _uc <= 0:
             raise EntradaInvalida(f"{ref}: UCRIT tiene que ser > 0")
-        params["Ucrit"] = _Qty(_uc * 100, _Unit("V/m", (1, 1, -3, -1, 0, 0, 0), Decimal(1)))
+        params["Ucrit"] = _Qty(_uc * 100, _Unit("V/m", "V", "", (1, 1, -3, -1, 0, 0, 0), Decimal(1)))
     if "VMAX" in crudos:
         _vm = _num(crudos["VMAX"], entorno, f"{ref}.VMAX")
         if _vm < 0:
             raise EntradaInvalida(f"{ref}: VMAX < 0")
         if _vm > 0:
-            params["Vmax"] = _Qty(_vm, _Unit("m/s", (0, 1, -1, 0, 0, 0, 0), Decimal(1)))
+            params["Vmax"] = _Qty(_vm, _Unit("m/s", "m", "", (0, 1, -1, 0, 0, 0, 0), Decimal(1)))
     _fld("Delta", "DELTA", "1")
     _fld("Xj", "XJ", "m")
     _fld("Neff", "NEFF", "1")
@@ -246,12 +245,12 @@ def _params_mos2(ref, polaridad, signo, val, crudos, entorno, instancia, w, leff
                                  ("Cbs", "CBS", "F/m^2")):
         if _clave in crudos and _num(crudos[_clave], entorno, f"{ref}.{_clave}") > 0:
             params[_campo] = _Qty(_num(crudos[_clave], entorno, f"{ref}.{_clave}"),
-                                  _Unit(_uni, _dims_cap[_uni], Decimal(1)))
+                                  _Unit(_uni, "F", "", _dims_cap[_uni], Decimal(1)))
     for _campo, _clave in (("Ad", "AD"), ("As", "AS")):
         if _clave in instancia:
             _av = _num(instancia[_clave], entorno, f"{ref}.{_clave}")
             if _av > 0:
-                params[_campo] = _Qty(_av, _Unit("m^2", (0, 2, 0, 0, 0, 0, 0), Decimal(1)))
+                params[_campo] = _Qty(_av, _Unit("m^2", "m", "", (0, 2, 0, 0, 0, 0, 0), Decimal(1)))
     if ("Cbd" in params or "Cbs" in params):
         if "PB" in crudos:
             params["Pb"] = _q(_num(crudos["PB"], entorno, f"{ref}.PB"), "V")
@@ -264,7 +263,21 @@ def _params_mos2(ref, polaridad, signo, val, crudos, entorno, instancia, w, leff
         _u0 = _num(crudos[_u0k], entorno, f"{ref}.{_u0k}")
         if _u0 <= 0:
             raise EntradaInvalida(f"{ref}: {_u0k} tiene que ser > 0")
-        params["U0"] = _Qty(_u0, _Unit("cm2/Vs", (-1, 0, 4, 1, 0, 0, 0), Decimal(1)))
+        params["U0"] = _Qty(_u0, _Unit("cm2/Vs", "m", "", (-1, 0, 4, 1, 0, 0, 0), Decimal(1)))
+    # diodos de sustrato (ngspice mos2load: JS por superficie si JS>0 y hay
+    # Ad/As; en otro caso IS, con defecto 1e-14 como la tarjeta MOS2)
+    _ad = _num(instancia["AD"], entorno, f"{ref}.AD") if "AD" in instancia else Decimal(0)
+    _as = _num(instancia["AS"], entorno, f"{ref}.AS") if "AS" in instancia else Decimal(0)
+    _js = _num(crudos.get("JS", "0"), entorno, f"{ref}.JS")
+    _is = _num(crudos.get("IS", "1e-14"), entorno, f"{ref}.IS")
+    if _js > 0 and _ad > 0 and _as > 0:
+        _isbd, _isbs = _js * _ad, _js * _as
+    else:
+        _isbd = _isbs = _is
+    if _isbd > 0 or _isbs > 0:
+        params["Isbd"] = _q(_isbd, "A")
+        params["Isbs"] = _q(_isbs, "A")
+        params["Vt"] = _q(VT_TNOM, "V")
     if xd is not None:
         params["Xd"] = _q(xd, "m")
     return params

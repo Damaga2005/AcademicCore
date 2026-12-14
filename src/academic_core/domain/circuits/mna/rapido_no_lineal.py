@@ -55,7 +55,7 @@ class _F:
                  "Cje", "Vje", "Mje", "Cjc", "Vjc", "Mjc", "Tf", "Tr", "Fc",
                  "Tt", "Cjo", "W", "Le", "Tox", "Uexp", "Ucrit", "Vmax",
                  "Delta", "Xj", "Xd", "Neff", "U0", "Cgso", "Cgdo", "Cgbo",
-                 "Cbd", "Cbs", "Ad", "As", "Pb", "Mj")
+                 "Cbd", "Cbs", "Ad", "As", "Pb", "Mj", "Isbd", "Isbs", "Vtsub")
 
     def __init__(self, **kw):
         for k in self.__slots__:
@@ -130,7 +130,8 @@ def _params_mos(comp):
                   Cgso=float(p.Cgso), Cgdo=float(p.Cgdo), Cgbo=float(p.Cgbo),
                   Cbd=float(p.Cbd), Cbs=float(p.Cbs), Ad=float(p.Ad),
                   As=float(p.As), Pb=float(p.Pb), Mj=float(p.Mj),
-                  Fc=float(p.Fc))
+                  Fc=float(p.Fc), Isbd=float(p.Isbd), Isbs=float(p.Isbs),
+                  Vtsub=float(p.Vtsub))
     return _F(polarity=p.polarity, Kp=float(p.Kp), Vto=float(p.Vto),
               Lambda=float(p.Lambda), Phi=float(p.Phi), Gamma=float(p.Gamma),
               model=p.model, N=float(p.N), Ut=float(p.Ut))
@@ -555,17 +556,58 @@ def _mos_punto(vd, vg, vs, vb, p):
     return idm, gm, gds, -gm * dth
 
 
+def _l2_diodos_f(vd, vs, vb, p):
+    """(cbd_n, cbs_n, gbd, gbs) flotante, marco normalizado (como el
+    Decimal de mosfet.py); None si no finito."""
+
+
+    s = _sign_mos(p.polarity)
+    vt = p.Vtsub
+
+    def _diode(vn, isat):
+        if not isat:
+            return 0.0, 0.0
+        if vn <= -3.0 * vt:
+            return -isat, 0.0
+        arg = min(vn / vt, 80.0)
+        e = _exp(arg)
+        return isat * (e - 1.0), isat * e / vt
+
+    cbd, gbd = _diode(s * (vb - vd), p.Isbd or 0.0)
+    cbs, gbs = _diode(s * (vb - vs), p.Isbs or 0.0)
+    vals = (cbd, cbs, gbd, gbs)
+    if not all(math.isfinite(v) for v in vals):
+        return None
+    return vals
+
+
 def _mos_f(vd, vg, vs, vb, p):
     """(corrientes (ID,IG,IS,IB), jacobiano 4x4) o None si no es finito."""
+
+
     idm, gm, gds, gmb_n = _mos_punto(vd, vg, vs, vb, p)
     if not all(math.isfinite(v) for v in (idm, gm, gds, gmb_n)):
         return None
     s = _sign_mos(p.polarity)
     idc = s * idm
+    isc = -idc
+    ibc = 0.0
     d_idm_dvs = ((-gm - gds) + gmb_n) * s
     j_d = (gds, gm, s * d_idm_dvs, -gmb_n)
-    return (idc, 0.0, -idc, 0.0), (j_d, (0.0,) * 4,
-                                   tuple(-v for v in j_d), (0.0,) * 4)
+    j_s = tuple(-v for v in j_d)
+    j_b = (0.0,) * 4
+    if getattr(p, "model", "L1") == "L2" and (p.Isbd or p.Isbs):
+        sub = _l2_diodos_f(vd, vs, vb, p)
+        if sub is None:
+            return None
+        cbd_n, cbs_n, gbd, gbs = sub
+        idc -= s * cbd_n
+        isc += -s * cbs_n
+        ibc = s * (cbs_n + cbd_n)
+        j_d = (j_d[0] + gbd, j_d[1], j_d[2], j_d[3] - gbd)
+        j_s = (j_s[0], j_s[1], j_s[2] + gbs, j_s[3] - gbs)
+        j_b = (-gbd, 0.0, -gbs, gbd + gbs)
+    return (idc, 0.0, isc, ibc), (j_d, (0.0,) * 4, j_s, j_b)
 
 
 # ------------------------------------------------------------ JFET float ----
@@ -646,8 +688,8 @@ def _jfet_f(vd, vg, vs, p):
 
 
 # ------------------------------------------------- MOS nivel 2 flotante ----
-# Traduccion float de mna/mosfet_nivel2.py (mismo subconjunto: NFS=0, sin
-# diodos de sustrato; Xd presente = NSUB>0). Devuelve (IDM, gm, gds, gmb_num)
+# Traduccion float de mna/mosfet_nivel2.py (mismo subconjunto: NFS=0; los
+# diodos de sustrato van en _mos_f). Devuelve (IDM, gm, gds, gmb_num)
 # en el marco normalizado, como _mos_punto.
 
 def _mos2_punto_f(vd, vg, vs, vb, p):
@@ -859,7 +901,7 @@ def _mos2_punto_f(vd, vg, vs, vb, p):
         gmbs = (cdrain * (dudvbs / ufact - dldvbs / clfact)
                 - beta1 * (gdbdvs + dgdvbs * bodys / 1.5 - factor * vdsat)
                 + beta1 * (lvgs - vbin - eta * vdsat - gammad * bsarg) * dsdvbs)
-    vals = (cdrain, gm, gds, gmbs)
+    vals = (cdrain, gm, gds, -gmbs)  # gmb_num en marco VSB (como el Decimal)
     if not all(math.isfinite(v) for v in vals):
         return None
     return vals

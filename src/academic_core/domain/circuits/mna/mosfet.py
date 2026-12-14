@@ -73,6 +73,7 @@ from decimal import Decimal, InvalidOperation, Overflow
 from academic_core.domain.circuits.circuit import Component
 from academic_core.domain.circuits.mna.errors import InvalidCircuitError
 from academic_core.domain.circuits.units import (
+    CURRENT,
     DIMENSIONLESS,
     VOLTAGE,
     Quantity,
@@ -114,6 +115,15 @@ PARAM_AS = "As"
 PARAM_PB = "Pb"
 PARAM_MJ = "Mj"
 PARAM_FC = "Fc"
+# substrate junction diodes (L2): saturation currents per junction (A;
+# drain/source may differ, as JS*Ad / JS*As in ngspice) and thermal voltage
+PARAM_ISBD = "Isbd"
+PARAM_ISBS = "Isbs"
+PARAM_VT = "Vt"
+# k(300.15 K)/q with ngspice-42 CODATA constants (VT_TNOM in spice_modelos;
+# the substrate diodes see the circuit temperature, which for a native
+# component is the parameter set's own Vt when given)
+VT_SUB_DEFAULT = Decimal("0.025864917007157467067690718359032991826315382469473")
 CAP_PER_WIDTH_DIM = (-1, -3, 4, 2, 0, 0, 0)
 CAP_PER_AREA_DIM = (-1, -4, 4, 2, 0, 0, 0)
 AREA_DIM = (0, 2, 0, 0, 0, 0, 0)
@@ -150,7 +160,7 @@ L2_OPTIONAL = frozenset({PARAM_UEXP, PARAM_UCRIT, PARAM_VMAX, PARAM_DELTA,
                          PARAM_XJ, PARAM_XD, PARAM_NEFF, PARAM_U0,
                          PARAM_CGSO, PARAM_CGDO, PARAM_CGBO, PARAM_CBD,
                          PARAM_CBS, PARAM_AD, PARAM_AS, PARAM_PB, PARAM_MJ,
-                         PARAM_FC})
+                         PARAM_FC, PARAM_ISBD, PARAM_ISBS, PARAM_VT})
 
 
 @dataclass(frozen=True)
@@ -191,6 +201,10 @@ class MOSParams:
     Pb: Decimal = Decimal("0.8")     # V (ngspice default when junctions present)
     Mj: Decimal = Decimal("0.5")
     Fc: Decimal = Decimal("0.5")
+    # substrate junction saturation currents (L2; A each, 0 = off) and Vt
+    Isbd: Decimal = Decimal(0)
+    Isbs: Decimal = Decimal(0)
+    Vtsub: Decimal = VT_SUB_DEFAULT
 
 
 def _sign(polarity: str) -> Decimal:
@@ -311,7 +325,8 @@ def _extract_l2(comp: Component, params: dict) -> MOSParams:
             PARAM_CGBO: CAP_PER_WIDTH_DIM, PARAM_CBD: CAP_PER_AREA_DIM,
             PARAM_CBS: CAP_PER_AREA_DIM, PARAM_AD: AREA_DIM,
             PARAM_AS: AREA_DIM, PARAM_PB: VOLTAGE, PARAM_MJ: DIMENSIONLESS,
-            PARAM_FC: DIMENSIONLESS}
+            PARAM_FC: DIMENSIONLESS, PARAM_ISBD: CURRENT,
+            PARAM_ISBS: CURRENT, PARAM_VT: VOLTAGE}
     base: dict[str, Decimal] = {}
     for key, dim in dims.items():
         if key not in params:
@@ -344,6 +359,10 @@ def _extract_l2(comp: Component, params: dict) -> MOSParams:
         raise InvalidCircuitError(f"{comp.ref}: L2 parameter 'Xd' must be > 0")
     if PARAM_NEFF in base and base[PARAM_NEFF] <= 0:
         raise InvalidCircuitError(f"{comp.ref}: L2 parameter 'Neff' must be > 0")
+    if base.get(PARAM_ISBD, Decimal(0)) < 0 or base.get(PARAM_ISBS, Decimal(0)) < 0:
+        raise InvalidCircuitError("L2 substrate currents Isbd/Isbs must be >= 0")
+    if PARAM_VT in base and base[PARAM_VT] <= 0:
+        raise InvalidCircuitError("L2 parameter 'Vt' must be > 0")
     if PARAM_U0 in base and base[PARAM_U0] <= 0:
         raise InvalidCircuitError(f"{comp.ref}: L2 parameter 'U0' must be > 0")
     # ngspice: U0 por defecto 600 cm^2/(V s) aunque KP venga dado (mos2temp.c)
@@ -370,7 +389,10 @@ def _extract_l2(comp: Component, params: dict) -> MOSParams:
         As=base.get(PARAM_AS, Decimal(0)),
         Pb=base.get(PARAM_PB, Decimal("0.8")),
         Mj=base.get(PARAM_MJ, Decimal("0.5")),
-        Fc=base.get(PARAM_FC, Decimal("0.5")))
+        Fc=base.get(PARAM_FC, Decimal("0.5")),
+        Isbd=base.get(PARAM_ISBD, Decimal(0)),
+        Isbs=base.get(PARAM_ISBS, Decimal(0)),
+        Vtsub=base.get(PARAM_VT, VT_SUB_DEFAULT))
 
 
 def _extract_ekv(comp: Component, params: dict) -> MOSParams:
@@ -572,15 +594,56 @@ def mos_operating_point(
         return None
 
 
+def _l2_substrate_diodes(vd, vg, vs, vb, p, ctx):
+    """Corrientes/conductancias de los diodos de sustrato (L2) en el marco
+    normalizado: ``(cbd_n, cbs_n, gbd, gbs)`` con ``cbd_n`` la corriente
+    B->D (hacia el terminal en el sentido de la polaridad) evaluada en
+    ``VBD_n = s*(VB-VD)``. Puerto de `mos2load.c` (next1): rama
+    ``v <= -3*Vt`` -> ``-Isat`` (sin gmin, como el resto del motor), si no
+    ``Isat*(exp(v/Vt)-1)`` con el argumento acotado a 80 como ngspice.
+    ``None`` si no finito."""
+
+
+    s = _sign(p.polarity)
+    vt = p.Vtsub
+
+    def _diode(vn, isat):
+        if isat <= 0:
+            return Decimal(0), Decimal(0)
+        if vn <= ctx.multiply(Decimal(-3), vt):
+            return ctx.minus(isat), Decimal(0)
+        arg = ctx.divide(vn, vt)
+        if arg > 80:
+            arg = Decimal(80)
+        e = ctx.exp(arg)
+        return (ctx.multiply(isat, ctx.subtract(e, Decimal(1))),
+
+                ctx.multiply(isat, ctx.divide(e, vt)))
+
+    try:
+        cbd, gbd = _diode(ctx.multiply(s, ctx.subtract(vb, vd)), p.Isbd)
+        cbs, gbs = _diode(ctx.multiply(s, ctx.subtract(vb, vs)), p.Isbs)
+        vals = (cbd, cbs, gbd, gbs)
+        if not all(v.is_finite() for v in vals):
+            return None
+        return vals
+    except (Overflow, InvalidOperation, ZeroDivisionError):
+        return None
+
+
 def mos_terminal_currents(
     vd: Decimal, vg: Decimal, vs: Decimal, vb: Decimal,
     p: MOSParams, ctx, trace: list | None = None,
 ) -> tuple[Decimal, Decimal, Decimal, Decimal]:
     """Terminal currents entering the device ``(ID, IG, IS, IB)``.
 
-    Gate and bulk draw no DC current. Non-finite evaluation yields
-    ``Decimal('Infinity')`` entries (caller MUST check finiteness).
+    The gate draws no DC current. The bulk draws current only through the
+    Level 2 substrate junction diodes (``Isbd``/``Isbs`` > 0). Non-finite
+    evaluation yields ``Decimal('Infinity')`` entries (caller MUST check
+    finiteness).
     """
+
+
     op = mos_operating_point(vd, vg, vs, vb, p, ctx, trace)
     if op is None:
         inf = Decimal("Infinity")
@@ -589,7 +652,18 @@ def mos_terminal_currents(
     s = _sign(p.polarity)
     try:
         idc = ctx.multiply(s, idm)
-        return idc, Decimal(0), ctx.minus(idc), Decimal(0)
+        isc = ctx.minus(idc)
+        ibc = Decimal(0)
+        if p.model == MODEL_L2 and (p.Isbd > 0 or p.Isbs > 0):
+            sub = _l2_substrate_diodes(vd, vg, vs, vb, p, ctx)
+            if sub is None:
+                inf = Decimal("Infinity")
+                return inf, inf, inf, inf
+            cbd_n, cbs_n, _gbd, _gbs = sub
+            idc = ctx.subtract(idc, ctx.multiply(s, cbd_n))
+            isc = ctx.add(isc, ctx.minus(ctx.multiply(s, cbs_n)))
+            ibc = ctx.multiply(s, ctx.add(cbs_n, cbd_n))
+        return idc, Decimal(0), isc, ibc
     except (Overflow, InvalidOperation):
         inf = Decimal("Infinity")
         return inf, inf, inf, inf
@@ -611,6 +685,13 @@ def mos_conductances(
     # s^2 = 1 folds the polarity out of gm/gds; gmb = -gmb_num.
     try:
         gmb = ctx.minus(gmb_n)
+        if p.model == MODEL_L2 and (p.Isbd > 0 or p.Isbs > 0):
+            sub = _l2_substrate_diodes(vd, vg, vs, vb, p, ctx)
+            if sub is None:
+                return None
+            _cbd_n, _cbs_n, gbd, _gbs = sub
+            gds_m = ctx.add(gds_m, gbd)
+            gmb = ctx.subtract(gmb, gbd)
         if not all(v.is_finite() for v in (gm_m, gds_m, gmb)):
             return None
         return gm_m, gds_m, gmb
@@ -624,8 +705,8 @@ def mos_jacobian(
 ) -> tuple[tuple[Decimal, Decimal, Decimal, Decimal], ...] | None:
     """Analytic 4x4 Jacobian for ``(ID, IG, IS, IB)`` w.r.t. ``(VD, VG, VS, VB)``.
 
-    Row order (D, G, S, B); gate/bulk rows are identically zero (no DC
-    gate/bulk current). Source row = -(drain row) by KCL. ``None`` when
+    Row order (D, G, S, B); the gate row is identically zero. The bulk row
+    is zero except for the Level 2 substrate junction diodes. ``None`` when
     non-finite.
     """
     op = mos_operating_point(vd, vg, vs, vb, p, ctx, trace)
@@ -643,11 +724,23 @@ def mos_jacobian(
                ctx.minus(gmb_n))
         j_s = tuple(ctx.minus(v) for v in j_d)
         zero4 = (Decimal(0), Decimal(0), Decimal(0), Decimal(0))
-        for row in (j_d, j_s):
+        j_b = zero4
+        if p.model == MODEL_L2 and (p.Isbd > 0 or p.Isbs > 0):
+            sub = _l2_substrate_diodes(vd, vg, vs, vb, p, ctx)
+            if sub is None:
+                return None
+            _cbd_n, _cbs_n, gbd, gbs = sub
+            j_d = (ctx.add(j_d[0], gbd), j_d[1], j_d[2],
+                   ctx.subtract(j_d[3], gbd))
+            j_s = (j_s[0], j_s[1], ctx.add(j_s[2], gbs),
+                   ctx.subtract(j_s[3], gbs))
+            j_b = (ctx.minus(gbd), Decimal(0), ctx.minus(gbs),
+                   ctx.add(gbd, gbs))
+        for row in (j_d, j_s, j_b):
             for val in row:
                 if not val.is_finite():
                     return None
-        return (j_d, zero4, j_s, zero4)
+        return (j_d, zero4, j_s, j_b)
     except (Overflow, InvalidOperation):
         return None
 

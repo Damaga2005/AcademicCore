@@ -1490,7 +1490,7 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
             # nivel 2 (ngspice MOS2): KP por cuadro; W/Le van en la instancia
             # (la linea del elemento) y Xd se escribe como NSUB (inversa de
             # mos2temp: NSUB[cm^-3] = 2*epsSi/(q*Xd^2)/1e6)
-            vt = None
+            vt = b("Vt")
             signo = 1 if str(pr.get("polarity", "NMOS")).upper() == "NMOS" else -1
             texto = (f"LEVEL=2 KP={b('Kp')} VTO={signo * b('Vto')} "
                      f"LAMBDA={b('Lambda') or 0} PHI={b('Phi')} GAMMA={b('Gamma')} "
@@ -1504,6 +1504,18 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
                                          ("Mj", "MJ", 1), ("Fc", "FC", 1)):
                 if b(motor):
                     texto += f" {clave}={b(motor) * escala}"
+            _isbd, _isbs = b("Isbd"), b("Isbs")
+            if _isbd is None and _isbs is None:
+                texto += " IS=0"
+            elif _isbd is not None and _isbd == _isbs:
+                texto += f" IS={_isbd}"
+            elif (_isbd and _isbs and b("Ad") and b("As")
+                    and _isbd / b("Ad") == _isbs / b("As")):
+                texto += f" JS={_isbs / b('As')}"
+            elif _isbd or _isbs:
+                aviso = (f"{comp.ref}: diodos de sustrato con corrientes "
+                          "distintas por union no representables en una "
+                          "tarjeta MOS2 (IS o JSxarea); la tarjeta no los lleva")
             if b("Xd") is not None:
                 _eps = Decimal("11.7") * Decimal("8.854214871e-12")
                 _nsub = (2 * _eps) / (Decimal("1.602176634e-19") * b("Xd") * b("Xd")) / Decimal("1e6")

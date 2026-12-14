@@ -4,11 +4,12 @@
 Subset port of ngspice's mos2load.c DC core: Grove-Frohman vdsat, Baum
 velocity saturation (quartic), field-dependent mobility (UEXP/UCRIT),
 narrow-factor eta, short-channel gamma variations (XJ) and substrate
-doping channel-length modulation (XD from NSUB). Outside the subset
-(refused at extraction): fast surface states (NFS, subthreshold), bulk
-junction diodes (IS/JS) and Meyer capacitances (the MOS transient here
-is static, as for Level 1). Temperature scaling matches the rest of the
-engine (parameters already at the simulation temperature).
+doping channel-length modulation (XD from NSUB). The substrate junction
+diodes (IS/JS) live in mosfet.py (added to the terminal currents, not
+here). Outside the subset (refused at extraction): fast surface states
+(NFS) and Meyer capacitances (the MOS transient here is static, as for
+Level 1). Temperature scaling matches the rest of the engine (parameters
+already at the simulation temperature).
 
 Returns the same tuple as `mosfet.mos_operating_point`:
 (region, IDM, gm, gds, gmb_num, Vth, Vov), polarity-normalised, with
@@ -326,7 +327,10 @@ def _mos2(vd, vg, vs, vb, p, ctx):
     vals = (cdrain, gm, gds, gmbs, vth, vov)
     if not all(v.is_finite() for v in vals):
         return None
-    return (region, cdrain, gm, gds, gmbs, vth, vov)
+    # el tuple compartido lleva gmb_num = dIDM/dVSB (marco VSB, como L1:
+    # dID/dVB = -gmb_num); el gmbs de arriba es dIDM/dLVBS (marco de C,
+    # LVBS = -VSB), asi que se devuelve negado (verificado por FD)
+    return (region, cdrain, gm, gds, ctx.minus(gmbs), vth, vov)
 
 
 def _baum_xlamda(p, ueff, lvds, vdsat, argv, gammad, bsarg, sarg1, sarg3,

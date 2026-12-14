@@ -252,7 +252,7 @@ def dispositivos(circuito: Circuit, v: dict) -> dict:
         _jfet_operating_point, extract_jfet_params,
     )
     from academic_core.domain.circuits.mna.mosfet import (
-        extract_mosfet_params, mos_operating_point,
+        extract_mosfet_params, mos_operating_point, mos_terminal_currents,
     )
     ctx = Context(prec=50)
 
@@ -311,9 +311,16 @@ def dispositivos(circuito: Circuit, v: dict) -> dict:
                 raise InvarianteRota(f"{c.ref}: OP del MOSFET no finito")
             region, idm, gm, gds, _gmb, vth, vov = op
             s = 1 if p.polarity == "NMOS" else -1
-            out[c.ref] = {"tipo": "M", "Id": s * idm, "Vgs": vg - vs, "Vds": vd - vs,
+            # corrientes terminales totales (con los diodos de sustrato L2
+            # presentes difieren de la de canal: Id incluye la union B-D)
+            _idc, _igc, _isc, _ibc = mos_terminal_currents(vd, vg, vs, vb, p, ctx)
+            if not all(v.is_finite() for v in (_idc, _igc, _isc, _ibc)):
+                raise InvarianteRota(f"{c.ref}: corrientes terminales no finitas")
+            out[c.ref] = {"tipo": "M", "Id": _idc, "Ig": _igc, "Is": _isc,
+                          "Ib": _ibc, "Vgs": vg - vs, "Vds": vd - vs,
                           "Vth": vth, "Vov": vov, "gm": gm, "gds": gds,
-                          "ro": 1 / gds if gds else None, "P": (vd - vs) * s * idm,
+                          "ro": 1 / gds if gds else None,
+                          "P": vd * _idc + vg * _igc + vs * _isc + vb * _ibc,
                           "region": region}
         elif t == "J":
             p = extract_jfet_params(c)
@@ -491,7 +498,13 @@ def _corrientes_entrantes(circuito: Circuit, v: dict, ibr: dict, disp: dict) -> 
             add(c.pins["C"], d["Ic"])
             add(c.pins["B"], d["Ib"])
             add(c.pins["E"], d["Ie"])
-        elif t in ("M", "J"):
+        elif t == "M":
+            d = disp[c.ref]
+            add(c.pins["D"], d["Id"])
+            add(c.pins["G"], d.get("Ig", Decimal(0)))
+            add(c.pins["S"], d.get("Is", -d["Id"]))
+            add(c.pins["B"], d.get("Ib", Decimal(0)))
+        elif t == "J":
             i = disp[c.ref]["Id"]
             add(c.pins["D"], i)
             add(c.pins["S"], -i)
