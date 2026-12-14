@@ -4,17 +4,17 @@ Generado el 2026-12-11 desde `src/academic_core/domain/circuits/physics/inventar
 (`MAPA_PHY`, `SIMBOLOS_PHY`, `UI_PHY`, `GATES_PHY`), en cumplimiento de la
 oleada 1 / reconciliación inmediata (§9.24, §9.37 paso 1, §9.45.1). Puertas
 automáticas en `tests/test_fisica_nucleo_comun.py`: el mapa de operaciones cubre
-exactamente el registro `OPERACIONES` (325), todo símbolo público no-operación
+exactamente el registro `OPERACIONES` (327), todo símbolo público no-operación
 contrastado por AST está enlazado, y todo fichero citado (símbolo/UI/gate) existe.
 
 **Lectura honesta del estado:** `EXISTENTE-CÓDIGO` significa que la operación está
 registrada y contrastada con su muestra canónica (`audita_laboratorio_fisica()`
-325/325). No implica validación contra soluciones oficiales (regla 11 de
+327/327). No implica validación contra soluciones oficiales (regla 11 de
 `AGENTS.md`) ni cobertura completa del requisito PHY asignado. Los símbolos de la
 sección B son los públicos no-operación (las propias operaciones están en A); las
 funciones privadas y los helpers internos de cada motor quedan fuera del inventario.
 
-## A. Operaciones registradas (325)
+## A. Operaciones registradas (327)
 
 | Operación | Módulo | PHY-ID primario | Estado |
 |---|---|---|---|
@@ -61,6 +61,7 @@ funciones privadas y los helpers internos de cada motor quedan fuera del inventa
 | `elasticidad_poisson_corte` | `cobertura_clasica.py` | PHY-FLU-001 | EXISTENTE-CÓDIGO |
 | `equilibrio_general_2d` | `cobertura_clasica.py` | PHY-MEC-002 | EXISTENTE-CÓDIGO |
 | `fuerza_hidrostatica_plana` | `cobertura_clasica.py` | PHY-FLU-001 | EXISTENTE-CÓDIGO |
+| `vasos_comunicantes_estratificados` | `cobertura_clasica.py` | PHY-FLU-001 | EXISTENTE-CÓDIGO |
 | `instrumentos_opticos_aumentos` | `cobertura_clasica.py` | PHY-OPT-001 | EXISTENTE-CÓDIGO |
 | `intercambiador_calor_ntu` | `cobertura_clasica.py` | PHY-CAL-001 | EXISTENTE-CÓDIGO |
 | `mareas_potencial_efectivo` | `cobertura_clasica.py` | PHY-GRA-001 | EXISTENTE-CÓDIGO |
@@ -182,6 +183,7 @@ funciones privadas y los helpers internos de cada motor quedan fuera del inventa
 | `corrent_desplacament_camp_induit_condensador` | `maxwell_ones.py` | PHY-MAX-001 | EXISTENTE-CÓDIGO |
 | `equacions_maxwell_sistema_integral` | `maxwell_ones.py` | PHY-MAX-001 | EXISTENTE-CÓDIGO |
 | `ona_electromagnetica_plana_relacions` | `ones_electromagnetiques_cw.py` | PHY-MAX-002 | EXISTENTE-CÓDIGO |
+| `profundidad_penetracion_em` | `ones_electromagnetiques_cw.py` | PHY-MAX-002 | EXISTENTE-CÓDIGO |
 | `operadors_diferencials_maxwell` | `maxwell_ones.py` | PHY-MAX-001 | EXISTENTE-CÓDIGO |
 | `pressio_radiacio_i_propulsio_fotonica` | `maxwell_ones.py` | PHY-MAX-002 | EXISTENTE-CÓDIGO |
 | `vector_poynting_i_intensitat` | `ones_electromagnetiques_cw.py` | PHY-MAX-002 | EXISTENTE-CÓDIGO |

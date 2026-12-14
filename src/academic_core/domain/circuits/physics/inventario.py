@@ -228,6 +228,7 @@ _EXCEPCIONES: dict[str, str] = {
     "tensor_inercia_rotacion_3d": "PHY-MEC-006",
     "precesion_y_rotacion_libre": "PHY-MEC-006",
     "fuerza_hidrostatica_plana": "PHY-FLU-001",
+    "vasos_comunicantes_estratificados": "PHY-FLU-001",
     "perdida_carga_darcy": "PHY-FLU-002",
     "elasticidad_poisson_corte": "PHY-FLU-001",
     "destruccion_exergia_proceso": "PHY-TER-002",

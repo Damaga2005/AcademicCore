@@ -1017,3 +1017,73 @@ def ona_plana_direccio_arbitraria_i_retards(entrada: dict[str, Any], traza: Trac
         "sello": sello,
         "hipotesis": (("medio_homogeneo_lineal_sin_fuentes", "cumplida"),),
     }
+
+def profundidad_penetracion_em(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Profundidad de penetración de una onda plana en un medio con pérdidas (PHY-MAX-002).
+
+    delta = 1/alfa con alfa = omega*sqrt(mu*eps/2)*sqrt(sqrt(1+tan^2)-1),
+    tan = sigma/(omega*eps). Régimen según la tangente de pérdidas:
+    buen conductor (tan > 100, vale la aproximación sqrt(2/(omega*mu*sigma))),
+    buen dieléctrico (tan < 0.01) o intermedio. Sin conductividad la
+    penetración es infinita: sigma = 0 se rechaza (BAD_INPUT). Segundo
+    camino: constante de propagación compleja gamma = sqrt(j*omega*mu*(sigma + j*omega*eps))
+    y delta = 1/Re(gamma) por aritmética compleja.
+    """
+    from academic_core.domain.circuits.physics.constantes import valor as _cte_local
+    frecuencia = num(entrada, "frecuencia_Hz")
+    sigma = num(entrada, "conductividad_S_m")
+    eps_r = num(entrada, "permitividad_relativa")
+    mu_r = num(entrada, "permeabilidad_relativa")
+    if frecuencia <= 0 or sigma <= 0 or eps_r <= 0 or mu_r <= 0:
+        raise error("BAD_INPUT", "frecuencia_Hz, conductividad_S_m (> 0: sin perdidas la penetracion es infinita), permitividad_relativa y permeabilidad_relativa > 0 requeridos")
+    omega = 2.0 * math.pi * frecuencia
+    eps = eps_r * _cte_local("eps0")
+    mu = mu_r * _cte_local("mu0")
+    tan_delta = sigma / (omega * eps)
+    alfa = omega * math.sqrt(mu * eps / 2.0) * math.sqrt(math.sqrt(1.0 + tan_delta ** 2) - 1.0)
+    gamma_c = cmath.sqrt(1j * omega * mu * (sigma + 1j * omega * eps))
+    alfa_alt = gamma_c.real
+    beta_val = gamma_c.imag
+    profundidad = 1.0 / alfa
+    profundidad_alt = 1.0 / alfa_alt if alfa_alt > 0 else float("inf")
+    verificado = math.isclose(profundidad, profundidad_alt, rel_tol=1e-10)
+    profundidad_aprox = math.sqrt(2.0 / (omega * mu * sigma))
+    if tan_delta > 100.0:
+        regimen = "buen_conductor"
+    elif tan_delta < 0.01:
+        regimen = "buen_dielectrico"
+    else:
+        regimen = "intermedio"
+    traza.add(
+        kind="metodo", rule="ondas.penetracion_em",
+        label="Profundidad de penetracion EM (medio con perdidas)",
+        before=f"f={frecuencia:g} Hz, sigma={sigma:g} S/m, eps_r={eps_r:g}, mu_r={mu_r:g}",
+        after=f"delta={profundidad:.6g} m (tan delta={tan_delta:.6g}, {regimen})",
+        why="delta = 1/alfa del medio con perdidas; segundo camino: Re(gamma) por constante de propagacion compleja.",
+    )
+    return {
+        "valores": {
+            "profundidad_penetracion_m": profundidad,
+            "constante_atenuacion_1_m": alfa,
+            "constante_fase_rad_m": beta_val,
+            "tangente_perdidas": tan_delta,
+            "profundidad_aprox_conductor_m": profundidad_aprox,
+            "error_relativo_aprox": (profundidad_aprox - profundidad) / profundidad,
+            "regimen": regimen,
+            "frecuencia_Hz": frecuencia,
+        },
+        "unidades": {
+            "profundidad_penetracion_m": "m",
+            "constante_atenuacion_1_m": "1/m",
+            "constante_fase_rad_m": "rad/m",
+            "tangente_perdidas": "1",
+            "profundidad_aprox_conductor_m": "m",
+            "error_relativo_aprox": "1",
+            "frecuencia_Hz": "Hz",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "alfa_formula_vs_gamma_compleja", f"delta={profundidad:.12g} m, por_gamma={profundidad_alt:.12g} m"),
+        "hipotesis": (
+            ("medio_lineal_isotropo_homogeneo", "asumida"),
+            ("onda_plana_excitacion_armonica", "asumida"),
+        ),
+    }

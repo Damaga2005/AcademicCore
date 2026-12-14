@@ -1023,3 +1023,66 @@ def rankine_sobrecalentado(entrada: dict[str, Any], traza: Trace) -> dict[str, A
             ("turbina_isentropica_salida_mezcla_saturada", "asumida"),
         ),
     }
+
+def vasos_comunicantes_estratificados(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Vasos comunicantes con líquidos inmiscibles estratificados (PHY-FLU-001).
+
+    Tubo en U de dos ramas (secciones A1, A2) conectado por el fondo: el
+    líquido denso (rho_d) ocupa el fondo y la rama 1 hasta la interfaz
+    h1; el ligero (rho_l < rho_d) flota solo sobre la rama 2 con columna
+    h2. Equilibrio hidrostático en el plano de la interfaz de la rama 2:
+    rho_l*h2 = rho_d*delta, con delta = h1 - h_interfaz2 el desnivel en
+    la rama densa. Conservación de volúmenes: Vd = A1*h1 + A2*(h1-delta)
+    y Vl = A2*h2. Segundo camino: presión manométrica en ese plano
+    recomputada desde ambas ramas (profundidad delta en la densa frente
+    a la columna ligera en la outra). Si h1 < delta (sin denso suficiente
+    para sostener la columna ligera), BAD_INPUT declarado.
+    """
+    rho_d = num(entrada, "densidad_liquido_denso_kg_m3")
+    rho_l = num(entrada, "densidad_liquido_ligero_kg_m3")
+    a1 = num(entrada, "seccion_rama1_m2")
+    a2 = num(entrada, "seccion_rama2_m2")
+    v_denso = num(entrada, "volumen_total_denso_m3")
+    v_ligero = num(entrada, "volumen_total_ligero_m3")
+    if min(rho_d, rho_l, a1, a2, v_denso, v_ligero) <= 0 or rho_l >= rho_d:
+        raise error("BAD_INPUT", "densidades > 0 con rho_ligero < rho_denso, secciones > 0 y volumenes > 0 requeridos")
+    h2 = v_ligero / a2
+    delta = rho_l * h2 / rho_d
+    h1 = (v_denso + a2 * delta) / (a1 + a2)
+    h_interfaz2 = h1 - delta
+    if h_interfaz2 < 0:
+        raise error("BAD_INPUT", "sin liquido denso suficiente para sostener la columna ligera (h1 < delta): modelo de dos ramas no valido")
+    g_val = _cte("g_std")
+    p_plano_izq = rho_d * g_val * delta
+    p_plano_der = rho_l * g_val * h2
+    verificado = math.isclose(p_plano_izq, p_plano_der, rel_tol=1e-12, abs_tol=1e-15)
+    traza.add(
+        kind="metodo", rule="fluidos.vasos_estratificados",
+        label="Vasos comunicantes estratificados (equilibrio hidrostatico)",
+        before=f"rho_d={rho_d:g}, rho_l={rho_l:g} kg/m3, Vd={v_denso:g}, Vl={v_ligero:g} m3",
+        after=f"h1={h1:.6g} m, h2 ligera={h2:.6g} m, desnivel delta={delta:.6g} m",
+        why="Igualdad de presiones en el plano de la interfaz y conservacion de volumenes; segundo camino: presion del plano recomputada desde ambas ramas.",
+    )
+    return {
+        "valores": {
+            "altura_interfaz_rama1_m": h1,
+            "altura_interfaz_rama2_m": h_interfaz2,
+            "altura_columna_ligera_m": h2,
+            "diferencia_niveles_m": delta,
+            "presion_manometrica_plano_interfaz_Pa": p_plano_der,
+            "presion_manometrica_fondo_Pa": rho_d * g_val * h1,
+        },
+        "unidades": {
+            "altura_interfaz_rama1_m": "m",
+            "altura_interfaz_rama2_m": "m",
+            "altura_columna_ligera_m": "m",
+            "diferencia_niveles_m": "m",
+            "presion_manometrica_plano_interfaz_Pa": "Pa",
+            "presion_manometrica_fondo_Pa": "Pa",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "balance_presiones_interfaz", f"izquierda={p_plano_izq:.12g} Pa, derecha={p_plano_der:.12g} Pa"),
+        "hipotesis": (
+            ("fluidos_inmiscibles_en_equilibrio", "asumida"),
+            ("ramas_de_seccion_constante", "asumida"),
+        ),
+    }

@@ -717,6 +717,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "r": 0.02,
     },
     "equacions_maxwell_sistema_integral": {},
+    "profundidad_penetracion_em": {"frecuencia_Hz": 1000000.0, "conductividad_S_m": 59600000.0, "permitividad_relativa": 1.0, "permeabilidad_relativa": 1.0},
     "ona_electromagnetica_plana_relacions": {
         "polaritzacio": 'lineal',
         "E0": 18.0,
@@ -1417,6 +1418,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
     # Cierre oleada 2: cobertura clasica (mecanica/fluidos/termo/ondas/optica/superconductor)
     "equilibrio_general_2d": {"fuerzas_conocidas_N": [[0.0, -500.0]], "direcciones": [[-0.8, 0.6], [0.8, 0.6]]},
     "tensor_inercia_rotacion_3d": {"masa_kg": 10.0, "a_m": 2.0, "b_m": 1.0, "c_m": 0.5, "omega_rad_s": [1.0, 2.0, 3.0]},
+    "vasos_comunicantes_estratificados": {"densidad_liquido_denso_kg_m3": 1000.0, "densidad_liquido_ligero_kg_m3": 800.0, "seccion_rama1_m2": 0.0001, "seccion_rama2_m2": 0.0001, "volumen_total_denso_m3": 0.0002, "volumen_total_ligero_m3": 0.000025},
     "fuerza_hidrostatica_plana": {"densidad_kg_m3": 1000.0, "g_m_s2": 9.81, "ancho_m": 2.0, "longitud_m": 3.0, "profundidad_centroide_m": 2.0, "angulo_inclinacion_grados": 60.0},
     "perdida_carga_darcy": {"modo": "laminar", "diametro_m": 0.1, "longitud_m": 50.0, "velocidad_m_s": 0.01, "densidad_kg_m3": 1000.0, "viscosidad_dinamica_pa_s": 0.001, "g_m_s2": 9.81},
     "elasticidad_poisson_corte": {"E_Pa": 200000000000.0, "coeficiente_poisson": 0.3, "tension_axial_Pa": 100000000.0, "tension_cortante_Pa": 50000000.0},

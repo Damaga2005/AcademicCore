@@ -330,3 +330,42 @@ def test_rankine_sobrecalentado_fuera_de_alcance():
         calcular({"operacion": "rankine_sobrecalentado", "entrada": {
             "presion_caldera_MPa": 10.0, "temperatura_sobrecalentada_C": 500.0,
             "temperatura_condensador_C": 400.0}})
+
+
+def test_vasos_comunicantes_estratificados():
+    # A mano: A1=A2=1e-4 m2, rho_d=1000, rho_l=800, Vd=2e-4, Vl=2.5e-5:
+    # h2 = 0.25 m, delta = 0.8*0.25 = 0.2 m, h1 = (2e-4 + 1e-4*0.2)/2e-4 = 1.1 m.
+    from academic_core.domain.circuits.mathlab.verify import VERIFIED
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    from academic_core.domain.circuits.physics.constantes import valor as _cte
+    def _c(entrada):
+        return calcular({"operacion": "vasos_comunicantes_estratificados", "entrada": entrada})
+    r = _c({"densidad_liquido_denso_kg_m3": 1000.0, "densidad_liquido_ligero_kg_m3": 800.0,
+            "seccion_rama1_m2": 1e-4, "seccion_rama2_m2": 1e-4,
+            "volumen_total_denso_m3": 2e-4, "volumen_total_ligero_m3": 2.5e-5})
+    assert r.ok and r.sello.verdict == VERIFIED
+    assert r.valores["altura_columna_ligera_m"] == pytest.approx(0.25, rel=1e-12)
+    assert r.valores["diferencia_niveles_m"] == pytest.approx(0.2, rel=1e-12)
+    assert r.valores["altura_interfaz_rama1_m"] == pytest.approx(1.1, rel=1e-12)
+    assert r.valores["altura_interfaz_rama2_m"] == pytest.approx(0.9, rel=1e-12)
+    assert r.valores["presion_manometrica_plano_interfaz_Pa"] == pytest.approx(800.0 * _cte("g_std") * 0.25, rel=1e-12)
+    r2 = _c({"densidad_liquido_denso_kg_m3": 1000.0, "densidad_liquido_ligero_kg_m3": 800.0,
+             "seccion_rama1_m2": 2e-4, "seccion_rama2_m2": 1e-4,
+             "volumen_total_denso_m3": 3e-4, "volumen_total_ligero_m3": 2.5e-5})
+    assert r2.ok
+    assert r2.valores["altura_interfaz_rama1_m"] == pytest.approx(3.2e-4 / 3e-4, rel=1e-12)
+
+
+def test_vasos_comunicantes_errores():
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    def _c(entrada):
+        return calcular({"operacion": "vasos_comunicantes_estratificados", "entrada": entrada})
+    base = {"densidad_liquido_denso_kg_m3": 1000.0, "densidad_liquido_ligero_kg_m3": 800.0,
+            "seccion_rama1_m2": 1e-4, "seccion_rama2_m2": 1e-4,
+            "volumen_total_denso_m3": 2e-4, "volumen_total_ligero_m3": 2.5e-5}
+    with pytest.raises(Exception):
+        _c(dict(base, densidad_liquido_ligero_kg_m3=1200.0))
+    with pytest.raises(Exception):
+        _c(dict(base, volumen_total_denso_m3=1e-6))
+    with pytest.raises(Exception):
+        _c(dict(base, seccion_rama1_m2=0.0))
