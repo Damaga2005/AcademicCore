@@ -1001,3 +1001,16 @@ def _flight_path_angle_deg_kepler(eccentric_deg, ecc, radii_m,
     e_rad = math.radians(eccentric_deg)
     return math.degrees(math.atan2(ecc * math.sin(e_rad),
                                   math.sqrt(1.0 - ecc * ecc)))
+
+
+def _radius_from_eccentric_km(eccentric_deg, ecc, radii_m):
+    """Radio kepleriano (km) en E: a(1−e·cosE) con a el
+    semieje por muestras. None sin semieje válido o con e
+    fuera de [0,1)."""
+    if ecc is None or ecc < 0 or ecc >= 1:
+        return None
+    sma_km = _semimajor_axis_km(radii_m)
+    if sma_km is None or sma_km <= 0:
+        return None
+    e_rad = math.radians(eccentric_deg)
+    return sma_km * (1.0 - ecc * math.cos(e_rad))
