@@ -69,8 +69,6 @@ class BiquadSection:
         mag = abs(p1)
         if mag >= 0.99999 or mag < 1e-4:
             return 0.5
-        # Pole angle theta in [0, pi]
-        theta = abs(cmath.phase(p1))
         # Continuous equivalent mapping or discrete approximation
         # Q ~ 1 / (2 * (1 - r))
         return 1.0 / max(1e-4, 2.0 * (1.0 - mag))

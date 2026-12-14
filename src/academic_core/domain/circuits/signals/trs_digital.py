@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
 from decimal import Decimal
+from functools import lru_cache
 
 from academic_core.domain.circuits.comms.constellation import (
     bpsk_constellation,
@@ -49,6 +50,11 @@ from academic_core.domain.circuits.signals.conv import sinc
 # Q-Function & Statistical Utilities
 # ---------------------------------------------------------------------------
 
+@lru_cache(maxsize=8192)
+def _q_func_cached(x: float) -> float:
+    return float(_comms_q_function(Decimal(str(x))))
+
+
 def q_func(x: float) -> float:
     """Función Q gaussiana delegada al motor canónico comms (Decimal).
 
@@ -58,7 +64,7 @@ def q_func(x: float) -> float:
     """
     if x < 0:
         return 1.0 - q_func(-x)
-    return float(_comms_q_function(Decimal(str(x))))
+    return _q_func_cached(float(x))
 
 
 # ---------------------------------------------------------------------------

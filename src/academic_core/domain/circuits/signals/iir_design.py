@@ -258,3 +258,7 @@ def sv_iir_d2(
         v = ([z] + v[: Q - 1]) if Q > 0 else []
 
     return y, v
+
+
+# Alias con nombre descriptivo (sv_iir_d2 es el nombre del curso de S. Vallverdu).
+iir_filter_direct_form_ii = sv_iir_d2

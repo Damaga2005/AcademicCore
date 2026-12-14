@@ -12,7 +12,6 @@ entrada que genera quien llama (semilla en origen).
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 

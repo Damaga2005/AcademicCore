@@ -191,3 +191,7 @@ def compute_spectrum(
         unwrapped_phases=unwrapped,
     )
 
+
+
+# Alias con nombre descriptivo (sv_trf es el nombre del curso de S. Vallverdu).
+dtft_evaluate = sv_trf

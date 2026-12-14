@@ -236,7 +236,6 @@ def design_fir_window(
     w = get_window_samples(kind=window_kind, L=L, symmetric=False, beta=beta)
 
     b: List[float] = []
-    pi = math.pi
     two_B = 2.0 * cutoff_F
 
     for n in range(L):

@@ -93,12 +93,11 @@ def viterbi_decode(received: Sequence[float], generators: Sequence[Sequence[int]
     if steps == 0:
         return ViterbiResult(decoded_bits=[], path_metric=0.0, terminated=terminated)
     if not soft:
-        rec = _check_bits(list(received), "received")
+        _check_bits(list(received), "received")  # validacion de bits 0/1
 
         def branch_cost(expected: Sequence[int], segment: Sequence[float]) -> float:
             return float(sum(1 for e, s in zip(expected, segment) if int(e) != int(s)))
     else:
-        rec_f = [float(v) for v in received]
 
         def branch_cost_soft(expected: Sequence[int], segment: Sequence[float]) -> float:
             return float(sum((float(s) - (1.0 if e else -1.0)) ** 2 for e, s in zip(expected, segment)))

@@ -9,16 +9,9 @@ and matched filter / radar echo estimation.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
-from academic_core.domain.circuits.signals.conv import (
-    apparent_frequency,
-    f_to_F,
-    fold_frequency,
-    linear_conv_bounds,
-)
 from academic_core.domain.circuits.signals.calculators import (
     DACorrectionInfo,
     DecibelReport,
@@ -27,8 +20,6 @@ from academic_core.domain.circuits.signals.calculators import (
     alpha_to_delta,
     da_reconstruction_compensation,
     db_calculator,
-    db_to_ratio,
-    delta_to_alpha,
     effective_impulse_duration,
     spectral_resolution_calculator,
 )
@@ -48,7 +39,6 @@ from academic_core.domain.circuits.signals.errors import SignalsError, SignalsSt
 from academic_core.domain.circuits.signals.fir_design import (
     FIRDesignResult,
     FIRLinearPhaseReport,
-    FIRLinearPhaseType,
     classify_fir_linear_phase,
     design_fir_frequency_sampling,
     design_fir_window,
@@ -63,10 +53,7 @@ from academic_core.domain.circuits.signals.iir_design import (
     estimate_chebyshev1_order,
 )
 from academic_core.domain.circuits.signals.lti import (
-    EchoFIR,
-    ReverberatorIIR,
     SystemPropertiesReport,
-    make_inverse_canceler,
     verify_discrete_system_properties,
 )
 from academic_core.domain.circuits.signals.matched import (
@@ -75,7 +62,7 @@ from academic_core.domain.circuits.signals.matched import (
     estimate_channel_delay,
     matched_filter_detect,
 )
-from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.circuits.signals.model import Signal
 from academic_core.domain.circuits.signals.modulation import (
     FDMChannel,
     FDMReport,
@@ -86,7 +73,6 @@ from academic_core.domain.circuits.signals.modulation import (
     tdm_multiplex,
 )
 from academic_core.domain.circuits.signals.multirate import (
-    MultirateReport,
     downsample,
     resample_rational,
     upsample,
@@ -103,7 +89,6 @@ from academic_core.domain.circuits.signals.sampling import (
 )
 from academic_core.domain.circuits.signals.spectral_read import (
     InverseReadingResult,
-    ToneReading,
     solve_inverse_spectrum,
 )
 from academic_core.domain.circuits.signals.spectrum import SpectrumResult, compute_spectrum
@@ -115,10 +100,8 @@ from academic_core.domain.circuits.signals.stft import (
 )
 from academic_core.domain.circuits.signals.template import FilterTemplate, FilterType
 from academic_core.domain.circuits.signals.transfer_function import (
-    BodePlotData,
     FourierSeriesAnalyzer,
     FourierSeriesReport,
-    PoleZeroPlotData,
     ResidueZResult,
     TransferFunctionS,
     TransferFunctionZ,
@@ -141,7 +124,6 @@ from academic_core.domain.circuits.signals.trs_noise_link import (
     LinkBudgetParameters,
     LinkBudgetReport,
     StageNoise,
-    compute_free_space_path_loss,
     compute_friis_cascade,
     compute_link_budget,
 )
@@ -160,7 +142,6 @@ from academic_core.domain.circuits.signals.trs_digital import (
 )
 from academic_core.domain.circuits.signals.rf_lines import (
     DoubleStubReport,
-    SMatrix,
     SParameterSweep,
     SingleStubReport,
     StubSolution,
@@ -168,12 +149,10 @@ from academic_core.domain.circuits.signals.rf_lines import (
     calculate_return_loss_db,
     calculate_vswr,
     calculate_wavelength,
-    cascade_s_matrices,
     export_touchstone_s2p,
     input_impedance_line,
     load_reflection_coefficient,
     parse_touchstone_s2p,
-    reflection_at_distance,
     simulate_stub_matched_network,
     solve_double_stub_matching,
     solve_single_stub_matching,
@@ -181,7 +160,6 @@ from academic_core.domain.circuits.signals.rf_lines import (
 from academic_core.domain.circuits.signals.adaptive_filtering import (
     AdaptiveFilterResult,
     adaptive_noise_cancellation as _adaptive_noise_cancellation,
-    adaptive_system_identification,
     lms_filter,
     rls_filter,
 )
@@ -207,9 +185,7 @@ from academic_core.domain.circuits.signals.channel_coding import (
     hamming_encode,
     ldpc_decode_bp,
     ldpc_encode,
-    llr_bpsk,
     polar_encode,
-    polar_frozen_set,
     polar_sc_decode,
     turbo_decode,
     turbo_encode,
@@ -220,7 +196,6 @@ from academic_core.domain.circuits.signals.discrete_transforms import (
     KltResult,
     dct_ii,
     idct_ii,
-    klt_reconstruct,
     klt_transform,
     qmf_analysis,
     qmf_synthesis,
@@ -247,11 +222,9 @@ from academic_core.domain.circuits.signals.fourier_synth import (
     FourierSeriesSynthesizer,
     GaborUncertaintyEngine,
     GibbsAnalysisReport,
-    HarmonicComponent,
     SmoothingWindow,
     WaveformPreset,
 )
-from academic_core.domain.circuits.signals.iir_design import IIRFamily
 from academic_core.domain.circuits.signals.iir_prototypes import (
     AnalogPrototypeResult,
     analog_iir_prototype,
@@ -322,10 +295,8 @@ from academic_core.domain.circuits.signals.sensor_array_processing import (
 from academic_core.domain.circuits.signals.signal_detection import (
     BinaryDetectionResult,
     BinaryPerformanceReport,
-    EnergyDetectorReport,
     MaryDetectionResult,
     MonteCarloDetectionReport,
-    RocPoint,
     binary_known_signal_detector,
     binary_performance_analytic,
     energy_detector_performance,
@@ -333,7 +304,7 @@ from academic_core.domain.circuits.signals.signal_detection import (
     roc_binary,
     simulate_detection_mc,
 )
-from academic_core.domain.circuits.signals.stft import cola_report, compute_istft, stft_roundtrip
+from academic_core.domain.circuits.signals.stft import compute_istft, stft_roundtrip
 from academic_core.domain.circuits.signals.stochastic_processes import (
     AutocorrelationEstimate,
     ErgodicityReport,
@@ -346,7 +317,6 @@ from academic_core.domain.circuits.signals.stochastic_processes import (
     stochastic_scene_ar1,
 )
 from academic_core.domain.circuits.signals.trs_advanced import (
-    AdvancedConstellationPoint,
     ChannelImpairments,
     EVMReport,
     apply_channel_impairments,
@@ -357,9 +327,7 @@ from academic_core.domain.circuits.signals.trs_advanced import (
 )
 from academic_core.domain.circuits.signals.wiener_filtering import (
     WienerFilterResult,
-    WienerTheoryResult,
     design_wiener_filter,
-    design_wiener_noncausal,
     design_wiener_predictor,
     wiener_denoise_spectral,
     wiener_noise_cancellation,

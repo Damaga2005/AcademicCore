@@ -5,7 +5,7 @@ Complies with SIGNALS_LAB specification and UPC ETSETB 230913 curriculum.
 
 from __future__ import annotations
 
-from academic_core.domain.circuits.signals.backend import backend
+from academic_core.domain.circuits.signals.backend import BackendAdapter, backend
 from academic_core.domain.circuits.signals.calculators import (
     DACorrectionInfo,
     DecibelReport,
@@ -104,6 +104,7 @@ from academic_core.domain.circuits.signals.iir_design import (
     estimate_butterworth_order,
     estimate_cauer_order,
     estimate_chebyshev1_order,
+    iir_filter_direct_form_ii,
     sv_iir_d2,
 )
 from academic_core.domain.circuits.signals.library import (
@@ -143,7 +144,10 @@ from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.circuits.signals.modulation import (
     FDMChannel,
     FDMReport,
+    TdmReport,
     check_fdm_spectral_overlap,
+    tdm_demultiplex,
+    tdm_multiplex,
     demodulate_am,
     modulate_am,
 )
@@ -178,6 +182,7 @@ from academic_core.domain.circuits.signals.spectrum import (
     SpectrumResult,
     compute_spectrum,
     dft_matrix,
+    dtft_evaluate,
     sv_trf,
 )
 from academic_core.domain.circuits.signals.stft import (
@@ -252,6 +257,7 @@ from academic_core.domain.circuits.signals.signal_detection import (
     MonteCarloDetectionReport,
     RocPoint,
     binary_known_signal_detector,
+    cholesky_decomposition,
     binary_performance_analytic,
     binary_performance_colored,
     chi2_survival,
@@ -413,6 +419,7 @@ from academic_core.domain.circuits.signals.mimo_communications import (
     complex_matrix_inverse,
     generate_rayleigh_channel,
     gram_matrix,
+    hermitian,
     matmul,
     mimo_capacity,
     mimo_capacity_waterfilling,
@@ -514,8 +521,53 @@ from academic_core.domain.circuits.signals.windows import (
     WindowKind,
     WindowSpec,
     analyze_window,
+    bessel_i0,
     get_window_samples,
     make_window_signal,
+)
+
+from academic_core.domain.circuits.signals.trs_analog import (
+    AMReport,
+    FMReport,
+    analyze_am_modulation,
+    analyze_fm_modulation,
+    bessel_j,
+    demodulate_fm_signal,
+    generate_am_dsb_lc,
+    generate_am_dsb_sc,
+    generate_fm_signal,
+    generate_ssb,
+    snr_post_detection_am,
+    snr_post_detection_fm,
+)
+from academic_core.domain.circuits.signals.trs_digital import (
+    ConstellationPoint,
+    EyeDiagramData,
+    LineCodePSDResult,
+    LineCodeType,
+    ModulationKind,
+    compute_ber,
+    compute_ber_curve,
+    compute_line_code_psd,
+    compute_line_code_psd_result,
+    generate_eye_diagram_traces,
+    generate_line_code_waveform,
+    get_constellation_ideal_points,
+    q_func,
+    raised_cosine_pulse,
+    root_raised_cosine_pulse,
+    shannon_spectral_efficiency,
+    simulate_noisy_constellation,
+)
+from academic_core.domain.circuits.signals.trs_noise_link import (
+    BOLTZMANN_K,
+    FriisCascadeReport,
+    LinkBudgetParameters,
+    LinkBudgetReport,
+    StageNoise,
+    compute_free_space_path_loss,
+    compute_friis_cascade,
+    compute_link_budget,
 )
 
 __all__ = [
@@ -584,6 +636,7 @@ __all__ = [
     "make_window_signal",
     "analyze_window",
     # Spectrum & DTFT
+    "dtft_evaluate",
     "sv_trf",
     "dft_matrix",
     "SpectrumResult",
@@ -630,6 +683,7 @@ __all__ = [
     "estimate_chebyshev1_order",
     "estimate_cauer_order",
     "design_butterworth_iir",
+    "iir_filter_direct_form_ii",
     "sv_iir_d2",
     "AnalogPrototypeResult",
     "analog_iir_prototype",
@@ -897,6 +951,8 @@ __all__ = [
     "spectral_resolution_calculator",
     "FilterTolerances",
     "alpha_to_delta",
+    "da_reconstruction_compensation",
+    "effective_impulse_duration",
     "delta_to_alpha",
     "DACorrectionInfo",
     # Biquad SOS & Fixed-Point
@@ -983,6 +1039,50 @@ __all__ = [
     "simulate_stub_matched_network",
     "parse_touchstone_s2p",
     "export_touchstone_s2p",
+    "BackendAdapter",
+    "TdmReport",
+    "tdm_multiplex",
+    "tdm_demultiplex",
+    "hermitian",
+    "cholesky_decomposition",
+    "bessel_i0",
+    "AMReport",
+    "FMReport",
+    "analyze_am_modulation",
+    "analyze_fm_modulation",
+    "bessel_j",
+    "demodulate_fm_signal",
+    "generate_am_dsb_lc",
+    "generate_am_dsb_sc",
+    "generate_fm_signal",
+    "generate_ssb",
+    "snr_post_detection_am",
+    "snr_post_detection_fm",
+    "ConstellationPoint",
+    "EyeDiagramData",
+    "LineCodePSDResult",
+    "LineCodeType",
+    "ModulationKind",
+    "compute_ber",
+    "compute_ber_curve",
+    "compute_line_code_psd",
+    "compute_line_code_psd_result",
+    "generate_eye_diagram_traces",
+    "generate_line_code_waveform",
+    "get_constellation_ideal_points",
+    "q_func",
+    "raised_cosine_pulse",
+    "root_raised_cosine_pulse",
+    "shannon_spectral_efficiency",
+    "simulate_noisy_constellation",
+    "BOLTZMANN_K",
+    "FriisCascadeReport",
+    "LinkBudgetParameters",
+    "LinkBudgetReport",
+    "StageNoise",
+    "compute_free_space_path_loss",
+    "compute_friis_cascade",
+    "compute_link_budget",
 ]
 
 

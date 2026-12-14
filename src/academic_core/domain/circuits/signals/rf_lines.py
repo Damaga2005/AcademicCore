@@ -230,7 +230,6 @@ def solve_single_stub_matching(
         raise ValueError(f"Unknown stub_type '{stub_type}', must be 'short' or 'open'.")
 
     lam = calculate_wavelength(f_hz, vp)
-    beta = 2.0 * math.pi / lam
     gamma_l = load_reflection_coefficient(z_load, z0)
     mag_gamma = abs(gamma_l)
     vswr_unmatched = calculate_vswr(gamma_l)
@@ -419,7 +418,6 @@ def _generate_matching_trajectory(
         path.append(g)
 
     # 2. Stub addition: from y(d) to 1 + j0 (or z(d) to 1 + j0)
-    g_d = path[-1] if path else gamma_l
     if topology == "shunt":
         y_d = sol.transformed_admittance
         b_init = y_d.imag

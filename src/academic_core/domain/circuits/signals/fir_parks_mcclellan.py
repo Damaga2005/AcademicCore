@@ -20,6 +20,7 @@ from typing import List, Sequence, Tuple
 
 from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.circuits.signals.fir_design import estimate_firpm_order
+from academic_core.domain.circuits.signals.parameter_estimation import solve_linear_system as _solve_linear
 from academic_core.domain.circuits.signals.template import FilterTemplate, FilterType
 
 Band = Tuple[float, float, float, float]  # (F_lo, F_hi, desired, weight)
@@ -52,24 +53,6 @@ class ParksMcClellanResult:
     @property
     def h(self) -> List[float]:
         return self.b_coefficients
-
-
-def _solve_linear(matrix: List[List[float]], rhs: List[float]) -> List[float]:
-    """Eliminacion gaussiana con pivote parcial (sistema denso pequeno)."""
-    n = len(rhs)
-    aug = [row[:] + [rhs[i]] for i, row in enumerate(matrix)]
-    for col in range(n):
-        piv = max(range(col, n), key=lambda r: abs(aug[r][col]))
-        if abs(aug[piv][col]) < 1e-14:
-            raise SignalsError(SignalsStatus.NUMERICAL_ERROR, "Sistema de Remez singular en los extremos")
-        aug[col], aug[piv] = aug[piv], aug[col]
-        pivot_val = aug[col][col]
-        for r in range(n):
-            if r != col and aug[r][col] != 0.0:
-                factor = aug[r][col] / pivot_val
-                for c in range(col, n + 1):
-                    aug[r][c] -= factor * aug[col][c]
-    return [aug[i][n] / aug[i][i] for i in range(n)]
 
 
 def _basis(K: int, type_ii: bool, omega: float) -> List[float]:

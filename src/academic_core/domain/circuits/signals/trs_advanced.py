@@ -172,7 +172,6 @@ def apply_channel_impairments(
         return []
 
     rng = random.Random(seed)
-    n_syms = len(tx_iq)
 
     # 1. Ruido Gaussiano AWGN según Eb/N0
     eb_n0_lin = 10.0 ** (impairments.eb_n0_db / 10.0)
@@ -579,14 +578,10 @@ def simulate_monte_carlo_ber(
     if kind_str == "256-QAM":
         const_pts = generate_qam256_points()
         bits_per_sym = 8
-        is_qam = True
-        grid_m = 16
         norm = 1.0 / math.sqrt(170.0)
     elif kind_str == "16-APSK":
         const_pts = generate_apsk16_points()
         bits_per_sym = 4
-        is_qam = False
-        grid_m = 0
         norm = 1.0
     elif kind_str == "64-QAM":
         # Generar 64-QAM rápido
@@ -609,8 +604,6 @@ def simulate_monte_carlo_ber(
                 )
                 s_idx += 1
         bits_per_sym = 6
-        is_qam = True
-        grid_m = 8
     elif kind_str == "16-QAM":
         norm = 1.0 / math.sqrt(10.0)
         levels = [(-3.0 + 2.0 * k) * norm for k in range(4)]
@@ -631,8 +624,6 @@ def simulate_monte_carlo_ber(
                 )
                 s_idx += 1
         bits_per_sym = 4
-        is_qam = True
-        grid_m = 4
     else:
         # Default QPSK
         c = 1.0 / math.sqrt(2.0)
@@ -644,8 +635,6 @@ def simulate_monte_carlo_ber(
             for idx in range(4)
         ]
         bits_per_sym = 2
-        is_qam = False
-        grid_m = 2
         norm = c
 
     # Generar secuencia aleatoria de símbolos

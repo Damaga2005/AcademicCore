@@ -108,7 +108,6 @@ def reconstruct_continuous(
     fine_times = axis_fine.points()
 
     out_vals = [0.0] * count_t
-    pi = math.pi
 
     if reconstructor == ReconstructorKind.IDEAL_SINC and backend.has_numpy:
         import numpy as np  # type: ignore

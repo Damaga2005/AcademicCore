@@ -21,7 +21,6 @@ import random
 from typing import Dict, List, Optional
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -37,7 +36,6 @@ from PySide6.QtWidgets import (
     QSpinBox,
     QSplitter,
     QStackedWidget,
-    QTabWidget,
     QTextBrowser,
     QVBoxLayout,
     QWidget,
@@ -1306,7 +1304,6 @@ class SignalsLabPanel(QWidget):
 
         mod_str = self.combo_trs_mod.currentText()
         use_gray = ("Gray" in self.combo_trs_mapping.currentText()) if hasattr(self, "combo_trs_mapping") else True
-        mapping_enum = MappingScheme.GRAY if use_gray else MappingScheme.NATURAL
 
         ebn0_db = self.spin_trs_ebn0.value()
         jitter_deg = self.spin_trs_jitter.value()
@@ -1334,7 +1331,6 @@ class SignalsLabPanel(QWidget):
             ]
             k_bits = 8
             # Exact BER calculation for 256-QAM
-            norm256 = 1.0 / math.sqrt(170.0)
             eb_n0_lin = 10.0 ** (ebn0_db / 10.0)
             p_sqrt = 1.875 * 0.5 * math.erfc(math.sqrt((24.0 / 255.0) * eb_n0_lin) / math.sqrt(2.0))
             pb = min(0.5, (2.0 * p_sqrt - p_sqrt**2) / 8.0)

@@ -17,7 +17,7 @@ import cmath
 import math
 import random
 from dataclasses import dataclass
-from typing import List, Optional, Sequence, Tuple, Union
+from typing import List, Sequence, Tuple, Union
 
 from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind

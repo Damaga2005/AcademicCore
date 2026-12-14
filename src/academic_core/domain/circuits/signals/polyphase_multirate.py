@@ -104,8 +104,6 @@ def upsample_polyphase(values: Sequence[float], h: Sequence[float], factor_L: in
     if not h:
         raise SignalsError(SignalsStatus.EMPTY, "El filtro no puede estar vacio")
     branches = polyphase_decomposition(h, factor_L)
-    total = (len(values) + len(h)) * factor_L
-    out = [0.0] * 0
     result: List[float] = []
     # Longitud de salida del camino directo: len(zeros) + len(h) - 1.
     total_direct = (len(values) * factor_L) + len(h) - 1 if values else 0

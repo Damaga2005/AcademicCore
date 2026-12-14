@@ -11,13 +11,12 @@ Jmin = r_dd - p^T R^-1 p.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
-from typing import List, Optional, Sequence, Tuple
+from typing import List, Sequence, Tuple
 
 from academic_core.domain.circuits.signals.backend import backend
 from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.circuits.signals.parameter_estimation import matrix_inverse, solve_linear_system
+from academic_core.domain.circuits.signals.parameter_estimation import solve_linear_system
 
 
 @dataclass(frozen=True)
