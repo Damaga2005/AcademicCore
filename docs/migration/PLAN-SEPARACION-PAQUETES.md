@@ -1,6 +1,6 @@
 # Plan: sacar de `domain/circuits` lo que no es de Circuitos
 
-Fecha: 2026-10-31. Estado: **plan aprobado en sus destinos; ningún paso ejecutado.**
+Fecha: 2026-10-31. Estado: **plan aprobado en sus destinos; S-3 ejecutado el 2026-12-14 (opción A de D-S3, ver `docs/gates/GATE-SEPARACION-S3.md`). Resto de pasos sin ejecutar.**
 
 ## 1. Por qué
 
@@ -71,7 +71,7 @@ De menos a más riesgo. Cada paso es **independiente** y deja la suite como esta
 | **S-5** `math`, `symbolic` → `domain/math_core` | Lo que D25 dejó para cuando Math Lab cree el paquete común. Los 13+1 imports de `mathlab` y los de `dsp`/`orbital`/`satcom` pasan a `math_core` | Medio–alto (lo usa todo) | Acuerdo de Math Lab (D25) |
 | **S-6** `mathlab` → `domain/mathlab` | Con S-5 hecho, `mathlab` ya no importa Circuitos: el ciclo se rompe solo y queda Circuitos → `mathlab` | Alto (95 k líneas, 114 tests) | S-5 |
 
-### Decisión D-S3 (pendiente): el ciclo Circuitos ↔ `dsp`
+### Decisión D-S3 (resuelta 2026-12-14: opción A explícita): el ciclo Circuitos ↔ `dsp`
 
 `test_architecture.py::test_dsp_layer_direction` permite que `dsp` use `control`
 hacia abajo y prohíbe que `control`, `mna`, `ac` y `lab` usen `dsp`; pero
