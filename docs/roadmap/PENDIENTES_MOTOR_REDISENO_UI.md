@@ -281,7 +281,7 @@ Pantallas del rediseño:
 | SS-14 | Fallo del motor | L de la DFT sin margen de error | hecho: InverseReadingResult con L_interval y delta_k |
 | SS-15 | Existe · falta conectarlo | Audio en vivo | hecho: audio en vivo conectado (pestaña 11: síntesis, filtros, DTMF, reproducción) |
 | SS-16 | Existe · falta conectarlo | Pantallas para el resto del motor | hecho: pantallas para todo el motor (17 pestañas, 13–17 nuevas) |
-| SS-17 | Validar | Validar con los 13 exámenes restantes | primera tanda procesada (12 PDF, 11 unicos): ES-41..ES-62 en verde con 4 erratas oficiales documentadas; catalogo en docs/labs/SIGNALS_EXAMENES_TANDA1.md; quedan siguientes tandas y parciales por figura/manuscrito |
+| SS-17 | Validar | Validar con los exámenes restantes | tres tandas procesadas: ES-41..ES-109 en verde (con erratas oficiales y derivados sin solución contabilizados aparte); catálogos en docs/labs/SIGNALS_EXAMENES_TANDA1.md, SIGNALS_EXAMENES_TANDA2.md y SIGNALS_EXAMENES_TANDA3.md; quedan siguientes tandas y parciales por figura/manuscrito |
 | SS-18 | Validar | Catálogo ES de los tests | hecho: catálogo ES en tests (ES-01..ES-40) y §22 de SIGNALS_LAB.md |
 
 #### SS-1 · Expresiones de señal
@@ -398,7 +398,7 @@ Pantallas del rediseño:
 
 - **Tipo:** Validar
 - **Qué hay que hacer:** Validados 2 de 16 PDF (uno de los 16 es copia del final 2025; quedan 13). 30 apartados: 16 cuadran, 2 no, 5 parciales, 7 no soportados). Repetir tras cada ampliación.
-- **Estado:** en curso: primera y segunda tandas procesadas (2026-12-14) — ES-41..ES-86 (46 tests nuevos) en `tests/test_signals_exam_tanda1.py` y `tests/test_signals_exam_tanda2.py`; 435 tests de señales en verde y gate global en verde; catálogos en `docs/labs/SIGNALS_EXAMENES_TANDA1.md` y `SIGNALS_EXAMENES_TANDA2.md`. Quedan: siguientes tandas del usuario y los parciales inventariados. No cerrar SS-17 hasta completar el corpus.
+- **Estado:** en curso: primera, segunda y tercera tandas procesadas (2026-12-14) — ES-41..ES-109 en `tests/test_signals_exam_tanda1.py`, `tests/test_signals_exam_tanda2.py` y `tests/test_signals_exam_tanda3.py` (de la tercera: 21 contra solucion oficial + ES-100/ES-101 derivados sin solucion en el PDF, contabilizados aparte); 458 tests de señales en verde y gate global en verde; catálogos en `docs/labs/SIGNALS_EXAMENES_TANDA1.md`, `SIGNALS_EXAMENES_TANDA2.md` y `SIGNALS_EXAMENES_TANDA3.md`. Quedan: siguientes tandas del usuario y los parciales inventariados. No cerrar SS-17 hasta completar el corpus.
 
 #### SS-18 · Catálogo ES de los tests
 

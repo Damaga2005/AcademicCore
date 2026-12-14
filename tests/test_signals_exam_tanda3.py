@@ -1,0 +1,522 @@
+# SPDX-License-Identifier: MIT
+"""Validacion regla 11 - Tercera tanda de controles/parciales UPC Senyals i Sistemes.
+
+Fuentes (PDFs aportados por el usuario, "tercera tanda"; 10 PDF = 8 examenes unicos,
+porque el parcial 30-10-2024 viene partido en enunciado EE + soluciones P3 + Ej1/Ej2):
+Primer Parcial 28-10-2022 Ej1 (solo Ej1), 1er control 24-03-2023, 1er control G10
+28-10-2021, 1er control G20 2-11-2021, 1er control G10 26-10-2022 (SOLO enunciado),
+Parcial 30-10-2024 (230913 EE), 1er control G30 22-10-2014, Examen Parcial 3-11-2025 QT.
+
+Regla: el test transcribe enunciado + respuesta oficial; resuelve el motor.
+Los dos ejercicios del control de 2022 sin solucion en el PDF se marcan como
+derivados de la definicion (oraculo cerrado independiente), NO como respuesta
+oficial. Catalogo trazable: docs/labs/SIGNALS_EXAMENES_TANDA3.md.
+"""
+
+import cmath
+import math
+
+import pytest
+
+from academic_core.domain.circuits.signals.conv_view import (
+    continuous_convolution_rect_pulses,
+    linear_convolve_discrete,
+)
+from academic_core.domain.circuits.signals.library import exponential_t, pulse_pL
+from academic_core.domain.circuits.signals.lti import EchoFIR, ReverberatorIIR
+from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.circuits.signals.transfer_function import (
+    FourierSeriesAnalyzer,
+    TransferFunctionS,
+    TransferFunctionZ,
+)
+
+
+def _sig(values, origin=0.0, step=1.0, kind=SignalKind.DIGITAL):
+    return Signal(kind=kind, axis=Axis(origin, step, len(values)), values=tuple(values))
+
+
+def _coeffs(T0, fn, K):
+    rep = FourierSeriesAnalyzer(T0).analyze_function(fn, max_harmonic_K=K)
+    return dict(rep.c_k)
+
+
+def _at(sig, x):
+    vals = [float(v) for v in sig.values]
+    lags = [sig.axis.origin + i * sig.axis.step for i in range(len(vals))]
+    i = min(range(len(lags)), key=lambda j: abs(lags[j] - x))
+    return vals[i]
+
+
+def _lam(u):
+    return max(0.0, 1.0 - abs(u))
+
+
+# --------------------------------------------------------------- 2022-10-28 Ej1
+
+def test_es87_parcial2022_cascada_h1_delta5_h1():
+    """Primer Parcial 28-10-2022 Ej1 (solo viene el Ej1): h=h1*delta[n-5]*h1,
+    h1[n]=e^{-alpha n}u[n]. Oficial e/f: h2=h1*h1, h2[n]=e^{-alpha n}(n+1)u[n];
+    h[n]=e^{-alpha(n-5)}(n-4)u[n-5] (primer no nulo en n=2n0+5=5 si n0=0);
+    x[n]=-delta[n-4] => y[n]=-h[n-4]=-e^{-alpha(n-9)}(n-8)u[n-9].
+    Instancia alpha=0.5 (oficial simbolico en alpha).
+    """
+    alpha = 0.5
+    h1 = _sig([math.exp(-alpha * n) for n in range(60)])
+    d5 = _sig([0.0] * 5 + [1.0])
+    h = linear_convolve_discrete(linear_convolve_discrete(h1, d5).signal, h1).signal
+    for n in range(5, 16):
+        assert _at(h, float(n)) == pytest.approx(math.exp(-alpha * (n - 5)) * (n - 4), abs=1e-9)
+    assert _at(h, 4.0) == pytest.approx(0.0, abs=1e-12)  # causal: onset en n=5
+
+
+# --------------------------------------------------------------- 2023-03-24
+
+def test_es88_control2023_media_movil_tonos_y_trapecio():
+    """1er control 24-03-2023 Ej1 (T=20 ms): h(t)=(1/T)Pi(t/T), H(f)=sinc(Tf),
+    ceros en k*50 Hz (k!=0), H(0)=1, H(25)=0.6366, H(150)=0. Oficial Ej1.5:
+    x=-2+4cos(2pi150t)+2sin(2pi25t) => y=-2+1.2732sin(2pi25t). Ej1.6:
+    x=5Pi((t-T)/(2T)) => trapecio 0/2.5/5/5/2.5/0 y energia Ey=0.833, Py=0.
+    Convolucion muestreada dt=1e-4 (error <=0.01, tolerancia 0.02).
+    """
+    T = 0.02
+    dt = 0.0001
+
+    def xtone(t):
+        return -2.0 + 4.0 * math.cos(2.0 * math.pi * 150.0 * t) + 2.0 * math.sin(2.0 * math.pi * 25.0 * t)
+
+    x = _sig([xtone(i * dt) for i in range(4000)], step=dt, kind=SignalKind.ANALOG_MODEL)
+    h = _sig([1.0 / T] * 200, origin=-T / 2.0, step=dt, kind=SignalKind.ANALOG_MODEL)
+    y = x.convolve(h)
+    for t in (0.1, 0.1234, 0.2, 0.31):
+        exp = -2.0 + (4.0 / math.pi) * math.sin(2.0 * math.pi * 25.0 * t)
+        assert _at(y, t) == pytest.approx(exp, abs=0.02)
+    ts = [-0.02, 0.0, 0.01, 0.02, 0.03, 0.04, 0.05]
+    trap = continuous_convolution_rect_pulses(ts, (5.0, 0.0, 2 * T), (1.0 / T, -T / 2.0, T / 2.0))
+    assert trap == pytest.approx([0.0, 2.5, 5.0, 5.0, 5.0, 2.5, 0.0], abs=1e-9)
+    dense = [-0.02 + i * dt for i in range(801)]
+    yv = continuous_convolution_rect_pulses(dense, (5.0, 0.0, 2 * T), (1.0 / T, -T / 2.0, T / 2.0))
+    esig = _sig(yv, origin=-0.02, step=dt, kind=SignalKind.ANALOG_MODEL)
+    assert esig.energy() == pytest.approx(0.8333, abs=2e-3)
+
+
+def test_es89_control2023_recursivo_menos_medio():
+    """1er control 24-03-2023 Ej2.1-3 (a=-1/2): y[n]=x[n]-(1/2)y[n-1];
+    h[n]=suma (-1/2)^k delta[n-k]; H(F)=2/(2+e^{-j2piF}),
+    |H|^2=4/(5+4cos2piF): |H(0)|^2=4/9, |H(0.25)|^2=4/5, H(0.5)=2 (paso-altes).
+    x[n]=6-2sin(pi n)=6 => y=4 en regimen permanente.
+    """
+    tf = TransferFunctionZ(b=[1.0], a=[1.0, 0.5])
+    assert tf.evaluate_z(1.0 + 0j) == pytest.approx(complex(2.0 / 3.0, 0.0))
+    assert tf.evaluate_z(-1.0 + 0j) == pytest.approx(complex(2.0, 0.0))
+    h25 = tf.evaluate_z(complex(0.0, 1.0))
+    assert abs(h25) ** 2 == pytest.approx(0.8)
+    assert list(tf.impulse_response(4)) == pytest.approx([1.0, -0.5, 0.25, -0.125])
+    y = tf.filter([6.0 - 2.0 * math.sin(math.pi * n) for n in range(50)])
+    assert y[-1] == pytest.approx(4.0, abs=1e-6)
+
+
+def test_es90_control2023_filtro_modulado_paso_bajas():
+    """1er control 24-03-2023 Ej2.4-6: h1[n]=h[n]cos(pi n)=h[n](-1)^n;
+    H1(F)=2/(2-e^{-j2piF}), |H1|^2=4/(5-4cos2piF): H1(0)=2, H1(0.5)=2/3
+    (paso-bajas). Sin modulador: h1[n]=suma (1/2)^k delta[n-k].
+    x[n]=2+6cos(pi n) => y[n]=4+4cos(pi n) (8 en n par, 0 en n impar).
+    ERRATA oficial (p.7): escribe y[n]=x[n]+b*x[n-1]; la recurrencia
+    correcta es y[n]=x[n]+b*y[n-1] (la que valida el motor).
+    """
+    tf = TransferFunctionZ(b=[1.0], a=[1.0, -0.5])
+    assert tf.evaluate_z(1.0 + 0j) == pytest.approx(complex(2.0, 0.0))
+    assert tf.evaluate_z(-1.0 + 0j) == pytest.approx(complex(2.0 / 3.0, 0.0))
+    assert abs(tf.evaluate_z(complex(0.0, 1.0))) ** 2 == pytest.approx(0.8)
+    assert list(tf.impulse_response(4)) == pytest.approx([1.0, 0.5, 0.25, 0.125])
+    y = tf.filter([2.0 + 6.0 * math.cos(math.pi * n) for n in range(50)])
+    assert y[44:50] == pytest.approx([8.0, 0.0, 8.0, 0.0, 8.0, 0.0], abs=1e-6)
+
+
+def test_es91_control2023_tren_triangular_dsf_y_constante():
+    """1er control 24-03-2023 Ej3: x(t)=suma 2Lambda((t-3kT)/(2T)), T=5/3 ms,
+    periodo Tp=3T=5 ms, fp=200 Hz. Oficial: Ck=(4/3)sinc^2(2k/3): C0=4/3,
+    C1=0.2280, C2=0.0570, C3=0, C4=0.0142, C5=0.0091 (nulos si 3|k).
+    Filtro h=600Pi(200(t-1/400)): H(f)=3sinc(f/200)e^{-jpi f/200}; H(k*200)=0
+    para k!=0 y H(0)=3 => y(t)=4 constante (convolucion muestreada).
+    """
+    def xfun(t):
+        tt = t % 3.0
+        return 2.0 * (_lam(tt / 2.0) + _lam((tt - 3.0) / 2.0))
+
+    c = _coeffs(3.0, xfun, 10)
+    tabla = {0: 1.3333, 1: 0.2280, 2: 0.0570, 3: 0.0, 4: 0.0142, 5: 0.0091, 6: 0.0}
+    for k, exp in tabla.items():
+        assert abs(c[k]) == pytest.approx(exp, abs=6e-3)
+    T = (5.0 / 3.0) * 1e-3
+    Tp = 3.0 * T
+    dt = 5e-6
+
+    def xt(t):
+        tt = t % Tp
+        return 2.0 * (_lam(tt / (2.0 * T)) + _lam((tt - Tp) / (2.0 * T)))
+
+    xs = _sig([xt(i * dt) for i in range(3000)], step=dt, kind=SignalKind.ANALOG_MODEL)
+    hs = _sig([600.0] * 1000, step=dt, kind=SignalKind.ANALOG_MODEL)
+    y = xs.convolve(hs)
+    for t in (0.0075, 0.01, 0.0125):
+        assert _at(y, t) == pytest.approx(4.0, abs=0.02)
+
+
+# --------------------------------------------------------------- G10 2021-10-28
+
+def test_es92_g10_2021_exponencial_h_y_f3db():
+    """1er control G10 28-10-2021 Ej1.1/2/4: h(t)=e^{-t/2}u(t). Oficial:
+    causal, estable (integral |h|=H(0)=2), 1/100 del maximo en t1=9.2103 s;
+    H(f)=2/(1+j4pif), |H|^2=4/(1+(4pif)^2); max/1000 en f1=79.58 Hz.
+    ERRATA oficial: f3dB impresa 0.796 Hz; 1/(4pi)=0.0796 Hz (el motor da
+    |H(f3dB)|^2=2, mitad de 4: se aserta el correcto).
+    """
+    tf = TransferFunctionS(num=[1.0], den=[1.0, 0.5])
+    assert tf.poles()[0] == pytest.approx(complex(-0.5, 0.0))
+    assert tf.evaluate_s(0j) == pytest.approx(complex(2.0, 0.0))
+    assert abs(tf.evaluate_s(complex(0.0, 2.0 * math.pi * 79.58))) == pytest.approx(0.002, abs=1e-6)
+    f3 = 1.0 / (4.0 * math.pi)
+    assert abs(tf.evaluate_s(complex(0.0, 2.0 * math.pi * f3))) ** 2 == pytest.approx(2.0)
+    hs = exponential_t(A=1.0, tau=2.0, dt=0.001, t_start=0.0, t_end=12.0)
+    mx = max(hs.values)
+    tc = next(hs.axis.origin + i * hs.axis.step for i, v in enumerate(hs.values) if float(v) <= mx / 100.0)
+    assert tc == pytest.approx(9.2103, abs=0.01)
+
+
+def test_es93_g10_2021_exp_por_rectangulo():
+    """1er control G10 28-10-2021 Ej1.3: fo=0, x(t)=Pi(t/10) (rect [-5,5]).
+    Oficial: y(t)=2(1-e^{-(t+5)/2})Pi(t/10)+24.2e^{-t/2}u(t-5)
+    (24.2 = 2(e^{5/2}-e^{-5/2})). Convolucion muestreada dt=0.01.
+    """
+    dt = 0.01
+    xs = _sig([1.0 if -5.0 <= -15.0 + i * dt < 5.0 else 0.0 for i in range(4000)],
+              origin=-15.0, step=dt, kind=SignalKind.ANALOG_MODEL)
+    hs = _sig([math.exp(-(i * dt) / 2.0) for i in range(3000)], step=dt, kind=SignalKind.ANALOG_MODEL)
+    y = xs.convolve(hs)
+
+    def yexp(t):
+        if t < -5.0:
+            return 0.0
+        if t <= 5.0:
+            return 2.0 * (1.0 - math.exp(-(t + 5.0) / 2.0))
+        return 2.0 * math.exp(-t / 2.0) * (math.exp(2.5) - math.exp(-2.5))
+
+    for t in (-6.0, 0.0, 2.5, 5.0, 8.0, 12.0):
+        assert _at(y, t) == pytest.approx(yexp(t), abs=0.02)
+
+
+def test_es94_g10_2021_modulador_filtrado_aprox6():
+    """1er control G10 28-10-2021 Ej1.6/7: x=6cos(2pi50t)+4sin(2pi200t),
+    fo=50 Hz. Tras modular: tonos en 0 (amp. 3), 100, 150, 250 Hz; H(0)=2 y
+    |H(100)|=0.0016, |H(150)|=0.0011, |H(250)|=0.0006 (oficial).
+    Oficial aproxima y(t)=6 constante; se asertan los |H| y el termino DC 6.
+    """
+    tf = TransferFunctionS(num=[1.0], den=[1.0, 0.5])
+    for f, exp in ((100.0, 0.0016), (150.0, 0.0011), (250.0, 0.0006)):
+        assert abs(tf.evaluate_s(complex(0.0, 2.0 * math.pi * f))) == pytest.approx(exp, abs=6e-5)
+    assert abs(tf.evaluate_s(0j)) * 3.0 == pytest.approx(6.0)
+
+
+def test_es95_g10_2021_ecualizador_dos_bandas():
+    """1er control G10 28-10-2021 Ej2 (A=0.8, B=0.2): y1=A(x[n]+x[n-1])
+    (paso-bajas), y2=B(x[n]-x[n-1]) (paso-altes). Con x[n]=2+sin(pi n/2)
+    +4cos(pi n): oficial y1=3.2+1.1314sin(pi n/2-pi/4);
+    y2=0.2828sin(pi n/2+pi/4)+1.6cos(pi n);
+    y=3.2+1.1662sin(pi n/2-0.5404)+1.6cos(pi n).
+    """
+    x = [2.0 + math.sin(math.pi * n / 2.0) + 4.0 * math.cos(math.pi * n) for n in range(40)]
+    y1 = TransferFunctionZ(b=[0.8, 0.8], a=[1.0]).filter(x)
+    y2 = TransferFunctionZ(b=[0.2, -0.2], a=[1.0]).filter(x)
+
+    def e1(n):
+        return 3.2 + 1.1314 * math.sin(math.pi * n / 2.0 - math.pi / 4.0)
+
+    def e2(n):
+        return 0.2828 * math.sin(math.pi * n / 2.0 + math.pi / 4.0) + 1.6 * math.cos(math.pi * n)
+
+    def ey(n):
+        return 3.2 + 1.1662 * math.sin(math.pi * n / 2.0 - 0.5404) + 1.6 * math.cos(math.pi * n)
+
+    for n in range(5, 40):
+        assert y1[n] == pytest.approx(e1(n), abs=2e-3)
+        assert y2[n] == pytest.approx(e2(n), abs=2e-3)
+        assert y1[n] + y2[n] == pytest.approx(ey(n), abs=2e-3)
+
+
+# --------------------------------------------------------------- G20 2021-11-02
+
+def test_es96_g20_2021_exponencial_h_y_f3db():
+    """1er control G20 2-11-2021 Ej1.1/2/4: h(t)=100e^{-200t}u(t). Oficial:
+    causal, estable (integral |h|=H(0)=0.5), 1/100 del maximo en t1=23 ms;
+    H(f)=100/(200+j2pif); f1 (max/1000) =31.831 kHz; f3dB=100/pi=31.83 Hz.
+    """
+    tf = TransferFunctionS(num=[100.0], den=[1.0, 200.0])
+    assert tf.poles()[0] == pytest.approx(complex(-200.0, 0.0))
+    assert tf.evaluate_s(0j) == pytest.approx(complex(0.5, 0.0))
+    assert abs(tf.evaluate_s(complex(0.0, 2.0 * math.pi * 31831.0))) == pytest.approx(0.0005, abs=2e-7)
+    f3 = 100.0 / math.pi
+    assert abs(tf.evaluate_s(complex(0.0, 2.0 * math.pi * f3))) ** 2 == pytest.approx(0.125)
+    hs = exponential_t(A=100.0, tau=0.005, dt=0.005 / 2000.0, t_start=0.0, t_end=0.03)
+    mx = max(hs.values)
+    tc = next(hs.axis.origin + i * hs.axis.step for i, v in enumerate(hs.values) if float(v) <= mx / 100.0)
+    assert tc == pytest.approx(0.023, abs=2e-4)
+
+
+def test_es97_g20_2021_exp_por_rectangulo():
+    """1er control G20 2-11-2021 Ej1.3: fo=0, x(t)=Pi(25t) (rect [-0.02,0.02]).
+    Oficial: y=0.5(1-e^{-200(t+0.02)})Pi(25t)+27.3e^{-200t}u(t-0.02)
+    (27.3 = 0.5(e^4-e^{-4})). Convolucion muestreada dt=2e-5.
+    """
+    dt = 2e-5
+    xs = _sig([1.0 if abs(-0.1 + i * dt) < 0.02 else 0.0 for i in range(12500)],
+              origin=-0.1, step=dt, kind=SignalKind.ANALOG_MODEL)
+    hs = _sig([100.0 * math.exp(-200.0 * i * dt) for i in range(5000)], step=dt, kind=SignalKind.ANALOG_MODEL)
+    y = xs.convolve(hs)
+
+    def yexp(t):
+        if t < -0.02:
+            return 0.0
+        if t <= 0.02:
+            return 0.5 * (1.0 - math.exp(-200.0 * (t + 0.02)))
+        return 0.5 * (math.exp(4.0) - math.exp(-4.0)) * math.exp(-200.0 * t)
+
+    for t in (-0.03, 0.0, 0.01, 0.02, 0.03, 0.05):
+        assert _at(y, t) == pytest.approx(yexp(t), abs=0.01)
+
+
+def test_es98_g20_2021_modulador_filtrado_casi_nulo():
+    """1er control G20 2-11-2021 Ej1.6/7: x=4sin(2pi16k t)+3cos(2pi50k t),
+    fo=16 kHz. Tras modular: tonos en 32k, 34k, 66k Hz. Oficial: Y(f)~0
+    (|H|<1/2000) con |H(32000)|=0.4973e-3, |H(34000)|=0.4681e-3,
+    |H(66000)|=0.2411e-3 (se asertan los tres).
+    """
+    tf = TransferFunctionS(num=[100.0], den=[1.0, 200.0])
+    for f, exp in ((32000.0, 0.4973e-3), (34000.0, 0.4681e-3), (66000.0, 0.2411e-3)):
+        hv = tf.evaluate_s(complex(0.0, 2.0 * math.pi * f))
+        assert abs(hv) == pytest.approx(exp, abs=6e-7)
+        assert abs(hv) < 5e-4
+
+
+def test_es99_g20_2021_ecualizador_bandas_intercambiadas():
+    """1er control G20 2-11-2021 Ej2 (A=0.8, B=0.2, signos contrarios a G10):
+    y1=A(x[n]-x[n-1]) (paso-altes), y2=B(x[n]+x[n-1]) (paso-bajas).
+    Con x[n]=1+2sin(pi n/2)+cos(pi n): oficial
+    y1=2.27sin(pi n/2+pi/4)+1.6cos(pi n); y2=0.4+0.57sin(pi n/2-pi/4);
+    y=0.4+2.3324sin(pi n/2+0.5404)+1.6cos(pi n). (2.27/0.57 son el
+    redondeo oficial de 1.6sqrt2=2.2627 y 0.4sqrt2=0.5657.)
+    """
+    x = [1.0 + 2.0 * math.sin(math.pi * n / 2.0) + math.cos(math.pi * n) for n in range(40)]
+    y1 = TransferFunctionZ(b=[0.8, -0.8], a=[1.0]).filter(x)
+    y2 = TransferFunctionZ(b=[0.2, 0.2], a=[1.0]).filter(x)
+
+    def e1(n):
+        return 2.2627 * math.sin(math.pi * n / 2.0 + math.pi / 4.0) + 1.6 * math.cos(math.pi * n)
+
+    def e2(n):
+        return 0.4 + 0.5657 * math.sin(math.pi * n / 2.0 - math.pi / 4.0)
+
+    def ey(n):
+        return 0.4 + 2.3324 * math.sin(math.pi * n / 2.0 + 0.5404) + 1.6 * math.cos(math.pi * n)
+
+    for n in range(5, 40):
+        assert y1[n] == pytest.approx(e1(n), abs=2e-3)
+        assert y2[n] == pytest.approx(e2(n), abs=2e-3)
+        assert y1[n] + y2[n] == pytest.approx(ey(n), abs=2e-3)
+
+
+# --------------------------------------------------------------- 2022 G10 (solo enunciado)
+
+def test_es100_g10_2022_media_movil_5_derivado():
+    """1er control G10 26-10-2022 Ej1: SOLO enunciado en el PDF (sin solucion
+    oficial). y[n]=(1/5)sum_{m=n-4..n} x[m]: h[n]=(1/5)p5[n] (causal,
+    estable, suma|h|=1), H(0)=1, H(F)=0 en F=k/5 (k=1..4), respuesta al
+    escalon en rampa 0.2,0.4,...,1. Valores derivados de la definicion
+    (oraculo cerrado), no respuesta oficial: ver catalogo.
+    """
+    tf = TransferFunctionZ(b=[0.2] * 5, a=[1.0])
+    assert list(tf.impulse_response(6)) == pytest.approx([0.2] * 5 + [0.0])
+    assert tf.evaluate_z(1.0 + 0j) == pytest.approx(complex(1.0, 0.0))
+    assert abs(tf.evaluate_z(cmath.exp(2j * math.pi * 0.2))) < 1e-12
+    assert tf.filter([1.0] * 8) == pytest.approx([0.2, 0.4, 0.6, 0.8, 1.0, 1.0, 1.0, 1.0])
+
+
+def test_es101_g10_2022_inversion_banda_digital_derivado():
+    """1er control G10 26-10-2022 Ej2: SOLO enunciado (sin solucion oficial).
+    Inversion de banda B=8 kHz: f -> B-f (2 kHz->6 kHz, 3 kHz->5 kHz).
+    Implementacion digital con fs=2B=16 kHz: multiplicar por (-1)^n
+    desplaza el espectro F=0.5 (10/11 kHz se pliegan a -6/-5 kHz).
+    Se aserta la igualdad de secuencias muestreadas, derivada de la
+    definicion, no oficial.
+    """
+    ns = list(range(64))
+    xb = [2.0 * math.cos(2.0 * math.pi * 2.0 * n / 16.0) + math.cos(2.0 * math.pi * 3.0 * n / 16.0) for n in ns]
+    yb = [((-1) ** n) * v for n, v in enumerate(xb)]
+    ye = [2.0 * math.cos(2.0 * math.pi * 6.0 * n / 16.0) + math.cos(2.0 * math.pi * 5.0 * n / 16.0) for n in ns]
+    assert yb == pytest.approx(ye, abs=1e-9)
+
+
+# --------------------------------------------------------------- 2024-10-30 (EE/P3)
+
+def test_es102_parcial2024_suma_11_terminos():
+    """Parcial 30-10-2024 Ej1 (230913 EE; solucion SST 2024-10-30):
+    y[n]=sum_{m=n-10..n} x[m], h[n]=p11[n] (0<=n<=10), causal y estable
+    (suma|h|=11<inf). |H(0)|=11, ceros en F=k/11.
+    x[n]=0.5^n u[n]: transitorio 2(1-0.5^{n+1}) (0<=n<=10) y permanente
+    2047*0.5^n (n>10). ERRATA oficial: imprime 2.47e3 en vez de 2047
+    (se aserta el correcto).
+    Ap.6: x[n]=5(-1)^n (fm=4 kHz, fx=2 kHz) => y[n]=x[n] (ventana impar).
+    """
+    tf = TransferFunctionZ(b=[1.0] * 11, a=[1.0])
+    assert list(tf.impulse_response(12)) == pytest.approx([1.0] * 11 + [0.0])
+    assert tf.evaluate_z(1.0 + 0j) == pytest.approx(complex(11.0, 0.0))
+    assert abs(tf.evaluate_z(cmath.exp(2j * math.pi / 11.0))) < 1e-9
+    y = tf.filter([0.5 ** n for n in range(60)])
+    assert y[0] == pytest.approx(1.0)
+    assert y[10] == pytest.approx(2.0 * (1.0 - 0.5 ** 11))
+    assert y[20] == pytest.approx(2047.0 * 0.5 ** 20)
+    ya = tf.filter([5.0 * ((-1) ** n) for n in range(30)])
+    assert ya[10:16] == pytest.approx([5.0, -5.0, 5.0, -5.0, 5.0, -5.0])
+
+
+def test_es103_parcial2024_signo_y_filtro_rect_modulado():
+    """Parcial 30-10-2024 Ej2 (solucion SST Ej2): z=sign(x),
+    x(t)=10cos(2pi*2k t) => z(t) cuadrada +-1 de periodo 0.5 ms.
+    h(t)=2Pi((t-T/2)/T)cos(2pi(2/T)t), T=1 ms: causal (soporte [0,T]) y
+    estable. Cadena completa (entrada x del ap.2): H(2kHz)=1e-3 y el
+    resto de armonicos impares cae en ceros de H =>
+    y(t)=(4/pi)1e-3 cos(2pi2000t). La solucion muestra tambien la
+    variante con entrada directa x al filtro: y=10e-3 cos(2pi2000t)
+    (se aserta). Convolucion muestreada dt=1us.
+    """
+    dt = 1e-6
+    T = 0.001
+    zv = [1.0 if math.cos(2.0 * math.pi * 2000.0 * i * dt) >= 0 else -1.0 for i in range(3000)]
+    assert zv[100] == 1.0 and zv[300] == -1.0  # mesetas + en 0.1 ms, - en 0.3 ms
+    hv = [2.0 * math.cos(2.0 * math.pi * (2.0 / T) * (i * dt)) for i in range(1000)]
+    hs = _sig(hv, step=dt, kind=SignalKind.ANALOG_MODEL)
+    yz = _sig(zv, step=dt, kind=SignalKind.ANALOG_MODEL).convolve(hs)
+    ampz = (4.0 / math.pi) * 1e-3
+    for t in (0.0012, 0.0015, 0.00175, 0.0019, 0.00225):
+        assert _at(yz, t) == pytest.approx(ampz * math.cos(2.0 * math.pi * 2000.0 * t), abs=5e-5)
+    xv = [10.0 * math.cos(2.0 * math.pi * 2000.0 * i * dt) for i in range(3000)]
+    yx = _sig(xv, step=dt, kind=SignalKind.ANALOG_MODEL).convolve(hs)
+    for t in (0.0015, 0.002, 0.00225):
+        assert _at(yx, t) == pytest.approx(0.01 * math.cos(2.0 * math.pi * 2000.0 * t), abs=5e-4)
+
+
+def test_es104_parcial2024_dtmf_digital_pulsos():
+    """Parcial 30-10-2024 Ej3 (soluciones P3): digito 6 continuo, fi=1477 Hz.
+    Analogico: yi(t)=1/2 constante tras el paso-bajos (Bh<707 Hz), Pyi=1/4.
+    Digital (definicion del enunciado yi[n]=pLy[n], Ly=1000; h2[n]=pL2[n],
+    L2=100): z=p1000*p100 con rampa 1+n (0<=n<100), meseta 100
+    (100<=n<1000), bajada 1100-(n+1); maximo 100 en 99<=n<=999.
+    NOTA: el factor analogico 1/2 no se arrastra a la parte digital
+    (el enunciado define yi[n]=pLy de altura 1): ver catalogo.
+    """
+    yi = _sig([0.5] * 1000, step=0.001, kind=SignalKind.ANALOG_MODEL)
+    assert yi.average_power == pytest.approx(0.25)
+    r = linear_convolve_discrete(pulse_pL(1000), pulse_pL(100))
+    z = r.signal
+    assert _at(z, 0.0) == pytest.approx(1.0)
+    assert _at(z, 50.0) == pytest.approx(51.0)
+    assert _at(z, 100.0) == pytest.approx(100.0)
+    assert _at(z, 999.0) == pytest.approx(100.0)
+    assert _at(z, 1000.0) == pytest.approx(99.0)
+    assert _at(z, 1098.0) == pytest.approx(1.0)
+    assert r.n_fin == 1098
+
+
+def test_es105_parcial2024_dtmf_recursivo_maximo10():
+    """Parcial 30-10-2024 Ej3.2c: filtro alternativo z[n]=yi[n]+0.9z[n-1]
+    con yi[n]=p1000[n]: z[n]=10(1-0.9^{n+1}) en el pulso; maximo 10 en
+    nmax=999 (valor y posicion oficiales).
+    """
+    rev = ReverberatorIIR(a=0.9, L=1)
+    assert rev.is_stable is True
+    z = rev.process([1.0] * 1000)
+    assert z[999] == pytest.approx(10.0, abs=1e-9)
+    assert z[0] == pytest.approx(1.0)
+
+
+# --------------------------------------------------------------- 2014 G30 y 2025 QT (eco)
+
+def test_es106_g30_2014_eco_triangular_energias():
+    """1er control G30 22-10-2014 Ej3/4: y=x(t)+a x(t-To), a=1/2,
+    x(t)=2Lambda(2t/To). Oficial (To=1 unidad aqui): Ex=4To/3, Ey=5To/3,
+    Px=Py=0 (soporte finito). Muestreo dt=0.002, retardo 500 muestras.
+    """
+    dt = 0.002
+    origin = -1.0
+    xv = [2.0 * _lam(2.0 * (origin + i * dt)) for i in range(1500)]
+    xs = _sig(xv, origin=origin, step=dt, kind=SignalKind.ANALOG_MODEL)
+    assert xs.energy() == pytest.approx(4.0 / 3.0, abs=2e-3)
+    yv = EchoFIR(a=0.5, L=500).process(xv)
+    ys = _sig(yv, origin=origin, step=dt, kind=SignalKind.ANALOG_MODEL)
+    assert ys.energy() == pytest.approx(5.0 / 3.0, abs=2e-3)
+
+
+def test_es107_g30_2014_cancelador_digital_y_a_menos2():
+    """1er control G30 22-10-2014 Ej6/8/9: inverso b=-a=-1/2, T1=To;
+    digital fm=200 Hz, To=1/2 s => D=100, hd[n]=suma (-1/2)^k delta[n-100k];
+    hd[1000]=1/1024<0.001. Con a=-2 (b=2) el cancelador es inestable.
+    Recuperacion exacta de la secuencia del Ej3 (instancia escalada
+    To=1, D=500) a traves del motor.
+    """
+    rev = ReverberatorIIR(a=-0.5, L=100)
+    assert rev.is_stable is True
+    hd = rev.impulse_response(1001).values
+    assert hd[0] == pytest.approx(1.0)
+    assert hd[100] == pytest.approx(-0.5)
+    assert hd[1000] == pytest.approx(1.0 / 1024.0)
+    assert ReverberatorIIR(a=2.0, L=100).is_stable is False
+    dt = 0.002
+    origin = -1.0
+    xv = [2.0 * _lam(2.0 * (origin + i * dt)) for i in range(1500)]
+    yv = EchoFIR(a=0.5, L=500).process(xv)
+    zv = ReverberatorIIR(a=-0.5, L=500).process(yv)
+    assert max(abs(a - b) for a, b in zip(zv, xv)) < 1e-9
+
+
+def test_es108_qt2025_eco_rectangular_y_H():
+    """Examen Parcial QT 3-11-2025 Ej1.3/4/5: y=x+ax(t-To), a=1/2,
+    x(t)=2Pi(t/To). Oficial: Ex=4To, Ey=5To, Px=Py=0;
+    H1(f)=1+(1/2)e^{-j2piTo f}, |H1|^2=5/4+cos(2piTo f); con To=1 ms:
+    max 1.5 en f=1000M Hz, min 0.5 en f=500+1000M Hz.
+    Energias con To=1 (unidad) muestreado; H via EchoFIR escalado
+    F=f*To (F=0.5 <=> f=1/(2To)).
+    """
+    dt = 0.002
+    origin = -1.0
+    xv = [2.0 if abs(origin + i * dt) < 0.5 else 0.0 for i in range(1500)]
+    xs = _sig(xv, origin=origin, step=dt, kind=SignalKind.ANALOG_MODEL)
+    assert xs.energy() == pytest.approx(4.0, abs=0.02)
+    yv = EchoFIR(a=0.5, L=500).process(xv)
+    ys = _sig(yv, origin=origin, step=dt, kind=SignalKind.ANALOG_MODEL)
+    assert ys.energy() == pytest.approx(5.0, abs=0.02)
+    eco = EchoFIR(a=0.5, L=1)
+    assert eco.freq_response(0.0) == pytest.approx(complex(1.5, 0.0))
+    assert eco.freq_response(0.5) == pytest.approx(complex(0.5, 0.0), abs=1e-12)
+    assert eco.freq_response(1.0) == pytest.approx(complex(1.5, 0.0))
+    assert eco.mag_squared(0.25) == pytest.approx(1.25)
+
+
+def test_es109_qt2025_cuadrada_dsf_y_fundamental():
+    """Examen Parcial QT 3-11-2025 Ej2: x(t) cuadrada +-2 (A=2), T=5 ms,
+    periodo Tp=4T=20 ms, fp=50 Hz. Oficial: Ck=0 si k par (incl. C0);
+    |C1|=1.2732, |C3|=0.4244, |C5|=0.2546, |C7|=0.1819 (Px=4 exacto);
+    paso-bajos con 50<Bh<150 Hz aisla el fundamental:
+    y(t)=2.5465cos(2pi50t), Py=2C1^2=3.2423.
+    """
+    def xfun(t):
+        tt = t % 4.0
+        return 2.0 if (tt < 1.0 or tt >= 3.0) else -2.0
+
+    c = _coeffs(4.0, xfun, 8)
+    tabla = {0: 0.0, 1: 1.2732, 2: 0.0, 3: 0.4244, 4: 0.0, 5: 0.2546, 6: 0.0, 7: 0.1819, 8: 0.0}
+    for k, exp in tabla.items():
+        assert abs(c[k]) == pytest.approx(exp, abs=6e-3)
+    dt = 0.002
+    xs = _sig([xfun(i * dt) for i in range(2000)], step=dt, kind=SignalKind.ANALOG_MODEL)
+    assert xs.average_power == pytest.approx(4.0, abs=2e-3)
+    assert 2.0 * abs(c[1]) ** 2 == pytest.approx(3.2423, abs=6e-3)
