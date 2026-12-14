@@ -136,13 +136,14 @@ def test_materiales_canonicos_y_eg_varshni():
     with pytest.raises(ValueError):
         eg_ev("Si", 300.0, x=0.2)
     with pytest.raises(KeyError):
-        obtener_material("GaN")  # pendiente de fuente unica completa (§9.38.3)
+        obtener_material("InP")  # sin conjunto completo con fuente (GaN ya incorporado, §9.181)
 
 
 def test_circuits_materiales_se_derivan_del_catalogo():
     from academic_core.domain.circuits.circuits.fisica_semiconductores import MATERIALES
-    assert set(MATERIALES) == set(obtener_material("Si").id for _ in [0]) | {"Si", "Ge", "GaAs"}
+    assert set(MATERIALES) == set(obtener_material("Si").id for _ in [0]) | {"Si", "Ge", "GaAs", "GaN"}
     assert MATERIALES["Si"].eg == Decimal("1.12")
+    assert MATERIALES["GaN"].eg == Decimal("3.39")
     assert MATERIALES["GaAs"].nc == Decimal("4.7e17")
     assert MATERIALES["Ge"].varshni[1] == Decimal("0.0004774")
 
@@ -301,3 +302,40 @@ def test_circuits_simbolos_enlazan_phy_cidev_tests_y_ficheros():
             assert tests, clave
         for t in tests.split(",") if tests else ():
             assert (root / "tests" / t).exists(), (clave, t)
+
+def test_gan_catalogo_con_fuente_ioffe():
+    """GaN (wurtzita) en el catalogo canonico con conjunto completo de una
+    unica fuente: Ioffe NSM Archive (bandstr/basic, acceso 2026-12-14)."""
+    from academic_core.domain.circuits.physics.materiales import obtener_material
+    gan = obtener_material("GaN")
+    assert gan.fase == "cristalino (wurtzita)"
+    assert gan.eg_300_ev == pytest.approx(3.39)
+    assert gan.varshni == pytest.approx((3.47, 7.7e-4, 600.0))
+    assert gan.nc_cm3_300 == pytest.approx(2.3e18)
+    assert gan.nv_cm3_300 == pytest.approx(4.6e19)
+    assert gan.eps_r == pytest.approx(8.9)
+    assert "Ioffe" in gan.fuente and "Bougrov" in gan.fuente
+
+
+def test_gan_varshni_reproduce_eg300_tabulado():
+    # Bougrov: Eg(300) Varshni = 3.47 - 7.7e-4*90000/900 = 3.393 eV; el valor
+    # tabulado en la misma fuente (Chow & Ghezzo) es 3.39 eV (2 decimales):
+    # tolerancia declarada 0.01 eV por el redondeo de la fuente.
+    from academic_core.domain.circuits.physics.materiales import eg_ev
+    assert eg_ev("GaN", 300.0) == pytest.approx(3.393, abs=1e-9)
+    assert abs(eg_ev("GaN", 300.0) - 3.39) <= 0.01
+
+
+def test_gan_ni_desde_la_formula_de_la_fuente():
+    # ni(300) no esta tabulado en Ioffe: el catalogo lo calcula con la
+    # formula de la misma pagina, ni = sqrt(Nc*Nv)*exp(-Eg/2kT) con Eg el
+    # de Varshni a 300 K. Segundo camino: recomputo aqui desde Nc/Nv del
+    # catalogo y las constantes del catalogo de constantes.
+    import math as _math
+    from academic_core.domain.circuits.physics.constantes import valor as _valor
+    from academic_core.domain.circuits.physics.materiales import eg_ev, obtener_material
+    gan = obtener_material("GaN")
+    kt_ev = _valor("k_B") / _valor("e") * 300.0
+    esperado = _math.sqrt(gan.nc_cm3_300 * gan.nv_cm3_300) * _math.exp(
+        -eg_ev("GaN", 300.0) / (2.0 * kt_ev))
+    assert gan.ni_cm3_300 == pytest.approx(esperado, rel=1e-9)

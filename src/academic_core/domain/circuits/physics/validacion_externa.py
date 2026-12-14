@@ -454,8 +454,6 @@ CASOS_VALIDACION: tuple[CasoValidacion, ...] = (
 CASOS_NO_SOPORTADOS: tuple[dict[str, str], ...] = (
     {"id": "NO02", "fuente": "Ciclo Rankine con vapor real (tablas de vapor)",
      "motivo": "SIN SOPORTE DECLARADO: no hay tablas de propiedades con fuente en el repo; el motor solo acepta entalpías suministradas"},
-    {"id": "NO03", "fuente": "Semiconductor GaN canónico (PHY-MAT-001)",
-     "motivo": "SIN DATOS CON FUENTE: no existe conjunto completo Nc/Nv/ni/Varshni con procedencia en el repo (solo Eg sueltos en tests)"},
     {"id": "NO04", "fuente": "Navier-Stokes numérico / CFD",
      "motivo": "FUERA DE ALCANCE: la simulación declarada cubre EDO clásicas y calor 1D; no hay solver de Navier-Stokes"},
 )

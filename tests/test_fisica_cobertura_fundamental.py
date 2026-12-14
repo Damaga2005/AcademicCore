@@ -117,3 +117,24 @@ def test_banda_parabolica_dos_y_derivada():
 ])
 def test_enunciado_recomienda_operaciones_oleada2(texto, esperado):
     assert proponer_borrador(texto).operacion == esperado
+
+def test_semiconductor_canonico_con_gan():
+    # El enunciado transcrito es solo el id de catalogo y el dopaje; el
+    # motor resuelve Eg/ni/portadores desde el catalogo canonico (GaN).
+    import math as _math
+    from academic_core.domain.circuits.mathlab.verify import VERIFIED
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    from academic_core.domain.circuits.physics.constantes import valor as _valor
+    from academic_core.domain.circuits.physics.materiales import obtener_material
+    r = calcular({"operacion": "semiconductor_canonico",
+                  "entrada": {"material_id": "GaN", "T_K": 300.0,
+                              "Nd_m3": 1e22, "Na_m3": 0.0}})
+    assert r.ok
+    assert r.sello.verdict == VERIFIED
+    assert r.valores["Eg_eV"] == pytest.approx(3.393, abs=1e-9)
+    gan = obtener_material("GaN")
+    kt_ev = _valor("k_B") / _valor("e") * 300.0
+    ni_esperado = _math.sqrt(gan.nc_cm3_300 * 1e6 * gan.nv_cm3_300 * 1e6) * _math.exp(
+        -3.393 / (2.0 * kt_ev))
+    assert r.valores["ni_m3"] == pytest.approx(ni_esperado, rel=1e-9)
+    assert r.valores["n_m3"] == pytest.approx(1e22, rel=1e-9)
