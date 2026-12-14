@@ -116,6 +116,18 @@ def _eclipse_duration_s(flags, sample_step_s):
         return None
     return sum(1 for f in flags if f) * sample_step_s
 
+
+def _eclipse_max_duration_s(flags, sample_step_s):
+    """Duración del intervalo de sombra más largo (s): muestras
+    del intervalo más largo × paso muestral; None sin paso
+    positivo. Sin sombra, 0,0."""
+    if sample_step_s is None or sample_step_s <= 0:
+        return None
+    intervals = _eclipse_intervals(flags)
+    if not intervals:
+        return 0.0
+    return max(b - a for a, b in intervals) * sample_step_s
+
 def _pass_eclipse_summary(visibility_windows, eclipse_flags):
     """Líneas de resumen en pantalla: pases sobre la estación (con la
     elevación máxima entre ventanas) y sombra de eclipse de la
