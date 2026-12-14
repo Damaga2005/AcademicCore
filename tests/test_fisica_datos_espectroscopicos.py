@@ -1100,3 +1100,22 @@ def test_n2_1415_dominio_declarado():
     assert "v<=4" in dx.PROCEDENCIA_N2_1415_EXOMOL["dominio"]
     assert "14N-15N" in dx.PROCEDENCIA_N2_1415_EXOMOL["isotopologo"]
     assert dx.N2_1415_CRUDOS_CM1["A1"] == pytest.approx(2319.0036, abs=0.01)
+
+
+def test_co_completo_desde_pastorek():
+    # Op Dunham completo con los 31 Ylj transcritos de la Tabla 1 de
+    # Pastorek et al. 2021 (JQSRT). R(0) contra E(1,1)=2147.0811 cm-1
+    # transcrito de los estados Li2015 de ExoMol (validacion cruzada).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    r = _calc("niveles_moleculares_dunham_completo", dx.entrada_co_completo(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(2147.0811, abs=0.01)
+
+
+def test_co_completo_procedencia():
+    # Transcripcion literal (sin ajuste); residuo medido contra Li2015
+    # en v<=9/J<=40 y terminos no publicados suministrados como 0.0.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_CO_PASTOREK["residuo_max_cm1_vs_li2015"] == pytest.approx(0.016876015404704958, rel=1e-9)
+    assert dx.CO_Y_COMPLETO_CM1["Y10"] == pytest.approx(2169.81435058, rel=1e-12)
+    assert len(dx.entrada_co_completo(0, 0, "R")) == 47

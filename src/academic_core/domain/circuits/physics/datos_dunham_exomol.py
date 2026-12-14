@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl), §9.208 (LiH), §9.209 (KCl), §9.210 (NaH), §9.211 (ScH), §9.213 (NaD), §9.214 (CaO), §9.215 (HeH+), §9.216 (3HeH+), §9.218 (HeD+), §9.219 (HD+), §9.220 (3He2H+), §9.222 (13C2), §9.223 (41K35Cl), §9.224 (23Na37Cl), §9.225 (39K37Cl), §9.226 (41K37Cl), §9.227 (26AlH), §9.228 (AlD), §9.233 (HCl), §9.234 (H37Cl), §9.235 (DCl), §9.236 (D37Cl), §9.237 (T35Cl), §9.238 (T37Cl), §9.240 (HCl completo), §9.241 (isotopologos HCl completo), §9.242 (N2), §9.243 (15N2/14N-15N TRINITY).
+# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl), §9.208 (LiH), §9.209 (KCl), §9.210 (NaH), §9.211 (ScH), §9.213 (NaD), §9.214 (CaO), §9.215 (HeH+), §9.216 (3HeH+), §9.218 (HeD+), §9.219 (HD+), §9.220 (3He2H+), §9.222 (13C2), §9.223 (41K35Cl), §9.224 (23Na37Cl), §9.225 (39K37Cl), §9.226 (41K37Cl), §9.227 (26AlH), §9.228 (AlD), §9.233 (HCl), §9.234 (H37Cl), §9.235 (DCl), §9.236 (D37Cl), §9.237 (T35Cl), §9.238 (T37Cl), §9.240 (HCl completo), §9.241 (isotopologos HCl completo), §9.242 (N2), §9.243 (15N2/14N-15N TRINITY), §9.247 (CO completo).
 """Coeficientes Dunham de CO derivados de ExoMol Li2015 (conjunto derivado declarado).
 
 Ajuste por minimos cuadrados (declarado, no transcripcion directa) de los
@@ -3389,3 +3389,64 @@ def nivel_n2_1415_cm1(v: int, J: int) -> float:
     rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3
            + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5)
     return vib + rot
+
+# CO 12C16O Dunham completo (terminos Ylj de la Tabla 1 de Pastorek et al. 2021, JQSRT 2021)
+CO_Y_COMPLETO_CM1 = {
+    "Y01": 1.93128382294,
+    "Y02": -6.12311794934e-06,
+    "Y03": 5.884905e-12,
+    "Y04": -3.6157857e-17,
+    "Y05": -4.5552985e-23,
+    "Y06": -1.5196415e-27,
+    "Y10": 2169.81435058,
+    "Y11": -0.0175043277315,
+    "Y12": 1.034923e-09,
+    "Y13": -1.4286533e-13,
+    "Y14": -7.4058013e-19,
+    "Y15": -5.9222575e-24,
+    "Y20": -13.2880451734,
+    "Y21": 7.41356432756e-07,
+    "Y22": -1.849767e-10,
+    "Y23": -1.2253285e-15,
+    "Y24": -5.0543766e-21,
+    "Y30": 0.0104196903414,
+    "Y31": -2.26621471569e-08,
+    "Y32": 2.4311109e-12,
+    "Y40": 6.92027520078e-05,
+    "Y41": 4.4354039e-09,
+    "Y42": -1.0434886e-13,
+    "Y50": 1.68790806557e-07,
+    "Y51": -1.3610695e-10,
+    "Y60": 2.0592516e-09,
+    "Y61": 1.2457857e-12,
+    "Y70": -8.48735465211e-10,
+    "Y71": -2.1251234e-14,
+    "Y80": 1.239772e-11,
+    "Y90": -8.2337373e-14,
+}
+
+PROCEDENCIA_CO_PASTOREK = {
+    "fuente": "Pastorek et al., Time-resolved Fourier transform infrared emission spectroscopy of CO (J. Quant. Spectrosc. Radiat. Transf. 2021, DOI 10.1016/j.jqsrt.2021.107521), Tabla 1: parametros Dunham obtenidos por ajuste (columna Our value), PDF abierto en UCL Discovery (discovery.ucl.ac.uk/10121469)",
+    "url": "https://discovery.ucl.ac.uk/10121469/1/Dunham%20CO_Pastorek%202020.pdf",
+    "acceso": "2026-12-14",
+    "isotopologo": "12C16O (isotopologo principal)",
+    "metodo": "transcripcion literal de los 31 Ylj publicados en la Tabla 1 (columna Our value) alimentando la op Dunham completa (sin ajuste); los 13 terminos Ylj de orden total<=8 no publicados en la tabla se suministran como 0.0 (truncamiento declarado de la fuente). Validacion: la suma completa reproduce los niveles Li2015 de ExoMol (Zenodo 5716770) en el dominio declarado (medido en la generacion)",
+    "residuo_max_cm1_vs_li2015": 0.016876015404704958,
+    "dominio": "v<=9, J<=40 (residuo medido contra Li2015); la fuente ajusta lineas hasta v=41/J=133 en su propio modelo, pero la op se declara solo en el dominio validado aqui",
+}
+
+
+def entrada_co_completo(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_dunham_completo (CO Tabla 1 Pastorek)."""
+    c = CO_Y_COMPLETO_CM1
+    factor = 100.0 * C_CM_S
+    salida = {}
+    for l in range(9):
+        for j in range(9):
+            if 1 <= l + j <= 8:
+                clave = f"Y{l}{j}"
+                salida[clave + "_Hz"] = (c[clave] if clave in c else 0.0) * factor
+    salida["v_inicial"] = v_inicial
+    salida["J_inicial"] = J_inicial
+    salida["rama"] = rama
+    return salida
