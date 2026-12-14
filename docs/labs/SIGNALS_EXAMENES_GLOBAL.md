@@ -239,3 +239,19 @@ Nota: los valores de Ilmenau (P=14, √14≈3,74 V, pico 64) son forzados por
 las definiciones (Parseval) a partir de los coeficientes del enunciado; la
 solución manuscrita oficial es coherente con ellos donde el OCR alcanza a
 leerla (p. ej. «√14=3,74V»).
+
+
+## Novena pasada (2026-12-14): Stanford EE102A (SSO), Meiji, Tohoku
+
+| Fuente | Examen | Clase | Cobertura |
+|---|---|---|---|
+| Stanford EE102A (EE. UU., web.stanford.edu oficial) | Página Solutions/Midterm/Final públicas; PDF bajo `restricted/` | Negativo: los PDF devuelven la página de login SUNet (200 text/html, no %PDF) vía fetch del runtime — mismo patrón SSO que UIUC/Imperial | — |
+| Meiji Univ. (Japón), lab oficial nalab.mind.meiji.ac.jp | Examen final Fourier 2024 (28-1-2025) + soluciones (OCR de las 5 págs.) | Solución oficial vía OCR (tipografía clara) | ES-164 (Q1 f(x)=½x‖x‖: c0=0, ‖c1‖=(π²−4)/(2π), ‖c2‖=π/4), ES-165 (Q1 g(x)=‖x‖: c0=π/2, ‖c1‖=2/π, c2=0, salto de f en ±π para Gibbs) |
+| Tohoku Univ. (Japón), ecei.tohoku.ac.jp (oficial, cert. autofirmado) | Exámenes pasados de ingreso de posgrado (2019–2026) enlazados y descargado 202508_kisosenmon (escaneado, 3 chars de texto) | Inventariado sin tests: escaneado sin soluciones (clase libro de ingreso, como UTokyo) | — |
+
+Notas:
+
+- Meiji Q2 (Fourier de la gaussiana, convención unitaria), Q3 (teorema de
+  convolución cíclica —demostración—), Q4 (Nyquist/44,1 kHz cualitativo) y
+  Q5 (definiciones) quedan catalogados como parciales sin tests.
+- SJTU `course.sjtu.edu.cn`: sin resultados de búsqueda útiles en esta pasada.

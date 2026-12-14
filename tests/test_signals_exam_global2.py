@@ -475,3 +475,47 @@ def test_es163_ilmenau_a6_periodicidad_gcd():
     assert all(abs(seq[n + 80] - seq[n]) < 1e-9 for n in range(240))
     assert not all(abs(seq[n + 40] - seq[n]) < 1e-9 for n in range(240))
     assert not all(abs(seq[n + 16] - seq[n]) < 1e-9 for n in range(240))
+
+
+# --------------------------------------------------------------- Meiji Univ. (Japon, OCR)
+
+def test_es164_meiji2024_q1f_coeficientes():
+    """Meiji Univ. (Japon) examen final Fourier 2024 (28-1-2025, lab. oficial
+    nalab.mind.meiji.ac.jp; soluciones OCR): Q1 con f(x)=(1/2)x|x| en
+    [-pi,pi), periodo 2pi (impar). Solucion oficial: a0=0, an=0,
+    bn=[2((-1)^n-1)+(-1)^{n-1} pi^2 n^2]/(pi n^3); en particular
+    |c1|=bn/2=(pi^2-4)/(2pi) y |c2|=pi/4. El analizador del motor integra en
+    [0,2pi): se mapea t->x=t-pi (las magnitudes no cambian).
+    """
+    def f_meiji(t):
+        x = t - math.pi
+        return 0.5 * x * abs(x)
+
+    c = _coeffs(2.0 * math.pi, f_meiji, 3)
+    assert abs(c[0]) < 6e-3
+    assert abs(c[1]) == pytest.approx((math.pi ** 2 - 4.0) / (2.0 * math.pi), abs=6e-3)
+    assert abs(c[2]) == pytest.approx(math.pi / 4.0, abs=6e-3)
+
+
+def test_es165_meiji2024_q1g_coeficientes_gibbs():
+    """Meiji 2024 Q1: g(x)=|x| en [-pi,pi), periodo 2pi (par). Solucion
+    oficial: a0=pi/2, an=0 para n par, an=-4/(pi n^2) para n impar (seno:
+    bn=0). Gibbs (solucion): ocurre para f (salto en +-pi de magnitud pi^2),
+    no para g (continua al periodificar). Se asertan c0=pi/2, |c1|=2/pi,
+    c2=0, |c3|=2/(9pi) y el salto de f en el borde.
+    """
+    def g_meiji(t):
+        x = t - math.pi
+        return abs(x)
+
+    c = _coeffs(2.0 * math.pi, g_meiji, 3)
+    assert c[0] == pytest.approx(complex(math.pi / 2.0, 0.0), abs=6e-3)
+    assert abs(c[1]) == pytest.approx(2.0 / math.pi, abs=6e-3)
+    assert abs(c[2]) < 6e-3
+    assert abs(c[3]) == pytest.approx(2.0 / (9.0 * math.pi), abs=6e-3)
+    # Salto de f=(1/2)x|x| al periodificar: f(pi-)=pi^2/2, f(-pi+)=-pi^2/2
+    eps = 1e-4
+    fp = 0.5 * (math.pi - eps) * abs(math.pi - eps)
+    fm = 0.5 * (-math.pi + eps) * abs(-math.pi + eps)
+    assert fp == pytest.approx(math.pi ** 2 / 2.0, abs=1e-3)
+    assert fp - fm == pytest.approx(math.pi ** 2, abs=2e-3)
