@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: duración en sombra (231ª capa)
+
+- Nuevo `_eclipse_duration_s` en el módulo por tema de visibilidad y línea «Sombra total» en el widget (helper puro verificado sobre sintético cerrado e ISS: 2100 s). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-12 — AerospaceLab: movimiento medio en rad/s (230ª capa)
 
 - Nuevo `_mean_motion_rad_s_sample` en el módulo por tema y ambas vías (Kepler/muestras) mostradas en rad/s en el widget (helpers puros verificados sobre cerrado circular exacto e identidades n·T=2π). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).

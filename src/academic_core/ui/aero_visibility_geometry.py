@@ -108,6 +108,14 @@ def _eclipse_flags(track_units, radii_m, sun_dir, earth_radius_m=6371000.0):
 def _eclipse_fraction(flags):
     return sum(1 for f in flags if f) / len(flags) if flags else 0.0
 
+
+def _eclipse_duration_s(flags, sample_step_s):
+    """Duración total en sombra (s): muestras en sombra × paso
+    muestral; None sin paso muestral positivo. Sin banderas, 0,0."""
+    if sample_step_s is None or sample_step_s <= 0:
+        return None
+    return sum(1 for f in flags if f) * sample_step_s
+
 def _pass_eclipse_summary(visibility_windows, eclipse_flags):
     """Líneas de resumen en pantalla: pases sobre la estación (con la
     elevación máxima entre ventanas) y sombra de eclipse de la
