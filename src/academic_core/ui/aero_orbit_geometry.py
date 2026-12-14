@@ -953,3 +953,19 @@ def _radial_velocity_km_s_kepler(eccentric_deg, ecc, radii_m,
         return None
     e_rad = math.radians(eccentric_deg)
     return n_rad * sma_km * ecc * math.sin(e_rad) / (1.0 - ecc * math.cos(e_rad))
+
+
+def _transverse_velocity_km_s_kepler(eccentric_deg, ecc, radii_m,
+                                     mu_km3_s2=398600.4418):
+    """Velocidad transversa analítica kepleriana (km/s):
+    n·a·√(1−e²)/(1−e·cosE). None sin n/a o con
+    e fuera de [0,1)."""
+    if ecc is None or ecc < 0 or ecc >= 1:
+        return None
+    sma_km = _semimajor_axis_km(radii_m)
+    n_rad = _mean_motion_rad_s_kepler(radii_m, mu_km3_s2)
+    if sma_km is None or sma_km <= 0 or n_rad is None:
+        return None
+    e_rad = math.radians(eccentric_deg)
+    return (n_rad * sma_km * math.sqrt(1.0 - ecc * ecc)
+            / (1.0 - ecc * math.cos(e_rad)))
