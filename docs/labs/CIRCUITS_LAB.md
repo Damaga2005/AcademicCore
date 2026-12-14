@@ -2702,7 +2702,7 @@ Los esquemas se guardan **en el proyecto de ingeniería** (`EngineeringProject`)
 - la línea `Z` en los dos motores y en todos los análisis (CA exacta por su ABCD, continua por su
   equivalente en ω = 0, transitorio exacto por Branin, también con pérdidas y con cargas no lineales).
 
-El Gummel-Poon **estático** entró el 2026-12-10 (`mna/bjt.py`); siguen pendientes las cargas del GP en transitorio/pequeña señal y el **nivel 2** de MOSFET (hoy Ebers-Moll/GP estático y nivel 1), como ampliación D10 de CI-9 (ver el cierre de CI-6 en `GATE-CIRCUITS-LAB-CI6-CIERRE-2.md`). Detalle en `GATE-CIRCUITS-LAB-CI6-5.md`, `GATE-CIRCUITS-LAB-CI6-6.md` y
+El Gummel-Poon **estático** entró el 2026-12-10 (`mna/bjt.py`) y sus **cargas** (deplexión CJE/CJC + difusión TF/TR) el 2026-12-14 en el transitorio exacto y el rápido y en la AC —igual que las del diodo (`TT`+`CJO`)—; el **MOSFET nivel 2** entró también el 2026-12-14 como subconjunto DC de ngspice (`mna/mosfet_nivel2.py`: movilidad UEXP/UCRIT, VMAX de Baum, NSUB/XJ; fuera: NFS, diodos de sustrato IS/JS y capacidades de Meyer, que se rehúsan). Ver el cierre de CI-6 y su adenda en `GATE-CIRCUITS-LAB-CI6-CIERRE-2.md`. Detalle en `GATE-CIRCUITS-LAB-CI6-5.md`, `GATE-CIRCUITS-LAB-CI6-6.md` y
 `GATE-CIRCUITS-LAB-CI6-7.md`.
 
 **Decisión D6.** Simulación **dual**: el **backend nativo** es el predeterminado (explicable, determinista, sin dependencias externas) y **ngspice** (si está instalado) actúa como **oráculo** (verificación cruzada) o ejecutor para circuitos grandes/modelos de fabricante. No se distribuye ngspice empaquetado en la primera fase (D6).
