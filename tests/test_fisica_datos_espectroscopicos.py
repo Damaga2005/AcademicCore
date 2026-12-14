@@ -476,3 +476,32 @@ def test_nad_dominio_declarado():
     assert "v<=2" in dx.PROCEDENCIA_NAD_EXOMOL["dominio"]
     assert "23Na2H" in dx.PROCEDENCIA_NAD_EXOMOL["isotopologo"]
     assert dx.NAD_CRUDOS_CM1["A1"] == pytest.approx(846.4288, abs=0.01)
+
+
+def test_cao_cuarto_desde_exomol():
+    # Niveles transcritos VBATHY (40Ca16O): (1,1)=723.331221,
+    # (0,1)=0.885622, (2,2)=1437.8171 cm-1. R(0) contra E(1,1) (tol 0.05).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_cao_cm1(1, 1) == pytest.approx(723.331221, abs=0.05)
+    assert dx.nivel_cao_cm1(0, 1) == pytest.approx(0.885622, abs=0.005)
+    assert dx.nivel_cao_cm1(2, 2) == pytest.approx(1437.8171, abs=0.05)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_cao_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(723.331221, abs=0.05)
+
+
+def test_cao_sexto_desde_exomol():
+    # Mismo ajuste a sexto orden: spot (2,2) y R(0) contra el nivel VBATHY.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_cao_sexto_cm1(2, 2) == pytest.approx(1437.8171, abs=0.05)
+    assert dx.PROCEDENCIA_CAO_SEXTO["residuo_max_cm1_dominio"] == pytest.approx(0.24354158854202979, rel=1e-9)
+    r = _calc("niveles_moleculares_sexto_orden", dx.entrada_cao_sexto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(723.331221, abs=0.05)
+
+
+def test_cao_procedencia_residuos():
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert "VBATHY" in dx.PROCEDENCIA_CAO_EXOMOL["fuente"]
+    assert dx.PROCEDENCIA_CAO_EXOMOL["residuo_max_cm1_dominio"] == pytest.approx(0.19261861863742524, rel=1e-9)
+    assert dx.CAO_CRUDOS_CM1["A1"] == pytest.approx(732.0852, abs=0.01)

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl), §9.208 (LiH), §9.209 (KCl), §9.210 (NaH), §9.211 (ScH), §9.213 (NaD).
+# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl), §9.208 (LiH), §9.209 (KCl), §9.210 (NaH), §9.211 (ScH), §9.213 (NaD), §9.214 (CaO).
 """Coeficientes Dunham de CO derivados de ExoMol Li2015 (conjunto derivado declarado).
 
 Ajuste por minimos cuadrados (declarado, no transcripcion directa) de los
@@ -1336,4 +1336,125 @@ def nivel_nad_cm1(v: int, J: int) -> float:
     vib -= sum(c[f"A{l}"] * 0.5 ** l for l in range(1, 6))
     rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3
            + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5)
+    return vib + rot
+
+# CaO cuarto orden (ajuste por etapas sobre VBATHY; ver procedencia)
+CAO_CRUDOS_CM1 = {
+    "A1": 732.0851882830426,
+    "A2": -4.846764059442892,
+    "A3": 0.0058086553397460675,
+    "A4": 0.0009660607881425957,
+    "A5": -2.0369259048898337e-05,
+    "BR1": 0.4444410564177847,
+    "BR2": -0.003383068003556043,
+    "RC2": -1.5405732166667614e-07,
+    "RC3": -7.834769655618452e-10,
+    "RC4": 4.800313992150813e-13,
+    "RC5": -1.0531728793446422e-16,
+}
+
+PROCEDENCIA_CAO_EXOMOL = {
+    "fuente": "ExoMol VBATHY, fichero de estados 40Ca-16O__VBATHY.states (Zenodo 5716731; Tennyson et al. 2020 release)",
+    "url": "https://zenodo.org/api/records/5716731/files/40Ca-16O__VBATHY.states.bz2/content",
+    "acceso": "2026-12-14",
+    "metodo": "ajuste por etapas declarado (vibracional Chebyshev; rotacional por v con c1 lineal en (v+1/2) y constantes en v)",
+    "residuo_max_cm1_dominio": 0.19261861863742524,
+    "dominio": "vibracional v<=12 a J=0; rotacional y validacion del modelo v<=9, J<=40",
+}
+
+
+def entrada_cao_cuarto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_cuarto_orden (CaO VBATHY derivado)."""
+    c = CAO_CRUDOS_CM1
+    nu_e_cm = c["A1"]
+    factor = 100.0 * C_CM_S
+    nombres_vib = ["constante_anarmonicidad_xe", "constante_y_e", "constante_z_e", "constante_f_e", "constante_g_e", "constante_h_e_vib"]
+    signos_vib = [-1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    salida = {"frecuencia_vibracion_Hz": nu_e_cm * factor}
+    for idx, (clave, signo) in enumerate(zip(nombres_vib, signos_vib), start=2):
+        if 5 >= idx:
+            salida[clave] = signo * c[f"A{idx}"] / nu_e_cm
+    salida["constante_rotacional_Hz"] = c["BR1"] * factor
+    salida["constante_acoplamiento_Hz"] = -c["BR2"] * factor
+    nombres_rot = ["constante_distorsion_centrifuga_Hz", "constante_H_e_Hz", "constante_L_e_Hz", "constante_M_e_Hz", "constante_N_e_Hz", "constante_O_e_Hz"]
+    for idx, clave in enumerate(nombres_rot, start=2):
+        if 5 >= idx:
+            salida[clave] = -c[f"RC{idx}"] * factor
+    salida["v_inicial"] = v_inicial
+    salida["J_inicial"] = J_inicial
+    salida["rama"] = rama
+    return salida
+
+
+def nivel_cao_cm1(v: int, J: int) -> float:
+    """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo ajustado."""
+    c = CAO_CRUDOS_CM1
+    vv = v + 0.5
+    jj = J * (J + 1)
+    vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 6))
+    vib -= sum(c[f"A{l}"] * 0.5 ** l for l in range(1, 6))
+    rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3 + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5)
+    return vib + rot
+
+
+# CaO sexto orden (ajuste por etapas sobre VBATHY; ver procedencia)
+CAO_SEXTO_CRUDOS_CM1 = {
+    "A1": 732.4074593476995,
+    "A2": -5.126817008604465,
+    "A3": 0.11335449173875395,
+    "A4": -0.02023433638668683,
+    "A5": 0.0022161563228254083,
+    "A6": -0.00012004133020839565,
+    "A7": 2.574556796704207e-06,
+    "BR1": 0.4444913941840608,
+    "BR2": -0.0033690809703412075,
+    "RC2": -1.321698417609169e-06,
+    "RC3": 2.9933280397264013e-09,
+    "RC4": -5.096023730262042e-12,
+    "RC5": 3.998043726054945e-15,
+    "RC6": -1.4518443325303022e-18,
+    "RC7": 1.9378169339401704e-22,
+}
+
+PROCEDENCIA_CAO_SEXTO = {
+    "fuente": "ExoMol VBATHY, fichero de estados 40Ca-16O__VBATHY.states (Zenodo 5716731; Tennyson et al. 2020 release)",
+    "url": "https://zenodo.org/api/records/5716731/files/40Ca-16O__VBATHY.states.bz2/content",
+    "acceso": "2026-12-14",
+    "metodo": "ajuste por etapas declarado (vibracional Chebyshev; rotacional por v con c1 lineal en (v+1/2) y constantes en v)",
+    "residuo_max_cm1_dominio": 0.24354158854202979,
+    "dominio": "vibracional v<=12 a J=0; rotacional y validacion del modelo v<=9, J<=40",
+}
+
+
+def entrada_cao_sexto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_sexto_orden (CaO VBATHY derivado)."""
+    c = CAO_SEXTO_CRUDOS_CM1
+    nu_e_cm = c["A1"]
+    factor = 100.0 * C_CM_S
+    nombres_vib = ["constante_anarmonicidad_xe", "constante_y_e", "constante_z_e", "constante_f_e", "constante_g_e", "constante_h_e_vib"]
+    signos_vib = [-1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    salida = {"frecuencia_vibracion_Hz": nu_e_cm * factor}
+    for idx, (clave, signo) in enumerate(zip(nombres_vib, signos_vib), start=2):
+        if 7 >= idx:
+            salida[clave] = signo * c[f"A{idx}"] / nu_e_cm
+    salida["constante_rotacional_Hz"] = c["BR1"] * factor
+    salida["constante_acoplamiento_Hz"] = -c["BR2"] * factor
+    nombres_rot = ["constante_distorsion_centrifuga_Hz", "constante_H_e_Hz", "constante_L_e_Hz", "constante_M_e_Hz", "constante_N_e_Hz", "constante_O_e_Hz"]
+    for idx, clave in enumerate(nombres_rot, start=2):
+        if 7 >= idx:
+            salida[clave] = -c[f"RC{idx}"] * factor
+    salida["v_inicial"] = v_inicial
+    salida["J_inicial"] = J_inicial
+    salida["rama"] = rama
+    return salida
+
+
+def nivel_cao_sexto_cm1(v: int, J: int) -> float:
+    """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo ajustado."""
+    c = CAO_SEXTO_CRUDOS_CM1
+    vv = v + 0.5
+    jj = J * (J + 1)
+    vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 8))
+    vib -= sum(c[f"A{l}"] * 0.5 ** l for l in range(1, 8))
+    rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3 + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5 + c["RC6"] * jj ** 6 + c["RC7"] * jj ** 7)
     return vib + rot
