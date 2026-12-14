@@ -810,7 +810,7 @@ def newton(g_filas, b, dispositivos, x0=None, max_iter=100, extra=None,
         desde_factor += 1
         # residuo relativo a la escala de filas (con gc=2C/h grande, un
         # residuo absoluto de 1e-8 sería pedir más que el propio flotante)
-        if delta <= 1e-9 * escala and nf <= 1e-9 * max(1.0, gmax * escala + bmax):
+        if delta <= 1e-7 * escala and nf <= 1e-8 * max(1.0, gmax * escala + bmax):
             return (x, lu_fija, iteraciones) if devolver_lu else x
         if congelar and lu_fija is not None and desde_factor >= 15:
             lu_fija = None
