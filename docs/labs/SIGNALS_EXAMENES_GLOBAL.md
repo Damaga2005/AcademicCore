@@ -278,3 +278,27 @@ Notas:
 | Linköping Univ. (Suecia), isy.gitlab-pages.liu.se (oficial) | TSRT12 Reglerteknik, tentámenes 22-8-2025 y 21-8-2026 (soluciones cortas oficiales) | Oficial (dominio) | ES-166 (2026 P1a: G(s)=0.25/(s+2), a=2, b=0.25), ES-167 (2025 P1a: ganancia 2, τ=2), ES-168 (2025 P5: S/T con K=2, \|S(iω)\|<1) |
 | Columbia EE (EE. UU.), ee.columbia.edu/~barryr | Página de exámenes ELEN3801 | Negativo: Cloudflare 403 («Just a moment...») tanto vía shell como vía fetch del runtime | — |
 | TU Wien (Austria), VOWI (FS Informatik) | Beispielsammlung WS2021 | Negativo: el enlace devuelve HTML (protección), no PDF | — |
+
+
+## Duodécima pasada (2026-12-14): Columbia vía navegador del usuario
+
+| Fuente | Examen | Clase | Cobertura |
+|---|---|---|---|
+| Columbia ELEN E3801 (EE. UU., ee.columbia.edu/~barryr) | Midterm 1 Fall 2004 + Midterm 2 Fall 2004 + Midterm 1 Fall 2003 con soluciones (PDF escaneados) | Oficial (dominio) vía navegador real del usuario (fetch same-origin en pestaña; Cloudflare no bloqueó al navegador) | ES-169 (F04 I.3: cos5t−sin5t=√2cos(5t+π/4)), ES-170 (F03 II.2: −cos−sin=√2cos(ω0t+3π/4)), ES-171 (F04 IV/V: cos(x+2n) no lineal; cos(n−2)x[n−6] lineal variante) |
+
+Notas:
+
+- La descarga por fetch/shell devolvía 403 (Cloudflare); con el navegador
+  in-app del usuario la página cargó y los PDF se descargaron por trozos
+  base64 dentro de la pestaña (el primer intento con el plugin antiguo
+  Rune/CDP se interrumpió por límite de 1 MiB y apagó el plugin; el nuevo
+  namespace `tools.browser` funcionó). Soluciones manuscritas: OCR
+  RapidOCR de las primeras 6 páginas de cada Midterm 1.
+- **UIUC ECE210**: la pestaña del navegador quedó en «401 - Unauthorized»
+  tras pulsar Solutions (sign-in HTTP real). Sigue pendiente de que el
+  usuario inicie sesión con credenciales UIUC en esa pestaña (visible en
+  su app) o facilite los PDF descargados. No se han pedido contraseñas
+  por el chat.
+- La instalación del Chromium de gstack `browse` quedó cancelada por un
+  reinicio del servidor a mitad de descarga (build 1208 incompleto);
+  quedó sustituida por el namespace `tools.browser` del harness.

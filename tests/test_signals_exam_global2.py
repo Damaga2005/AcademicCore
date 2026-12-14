@@ -559,3 +559,49 @@ def test_es168_liu2025_p5_sensibilidad():
         assert abs(T.evaluate_s(complex(0.0, w))) == pytest.approx(2.0 / math.sqrt(9.0 + w * w), rel=1e-9)
         assert abs(S.evaluate_s(complex(0.0, w))) < 1.0
     assert S.evaluate_s(0j) + T.evaluate_s(0j) == pytest.approx(complex(1.0, 0.0))
+
+
+# --------------------------------------------------------------- Columbia (navegador)
+
+def test_es169_columbia_f04_p1_cos_menos_sin():
+    """Columbia ELEN E3801 Fall 2004 Midterm 1 (descargado con el navegador
+    del usuario via fetch same-origin; soluciones manuscritas por OCR),
+    Problema I.3: f(t)=cos(5t)-sin(5t) = sqrt(2) cos(5t+pi/4) en forma
+    C cos(w0 t+theta). Verificado contra la senal del motor cosine_t.
+    """
+    from academic_core.domain.circuits.signals.library import cosine_t
+
+    eng = cosine_t(A=math.sqrt(2.0), f=5.0 / (2.0 * math.pi), phase=math.pi / 4.0, dt=0.01, duration=2.0)
+    man = [math.cos(5.0 * (i * 0.01)) - math.sin(5.0 * (i * 0.01)) for i in range(len(eng.values))]
+    assert list(eng.values) == pytest.approx(man, abs=1e-9)
+
+
+def test_es170_columbia_f03_p2_menos_cos_menos_sin():
+    """Columbia ELEN E3801 Fall 2003 Midterm 1 (navegador+OCR), Problema II.2:
+    f(t)=-cos(w0 t)-sin(w0 t) = sqrt(2) cos(w0 t+3pi/4), en forma
+    C cos(w0 t+theta). Instancia w0=1 contra cosine_t del motor.
+    """
+    from academic_core.domain.circuits.signals.library import cosine_t
+
+    eng = cosine_t(A=math.sqrt(2.0), f=1.0 / (2.0 * math.pi), phase=3.0 * math.pi / 4.0, dt=0.01, duration=2.0)
+    man = [-math.cos(i * 0.01) - math.sin(i * 0.01) for i in range(len(eng.values))]
+    assert list(eng.values) == pytest.approx(man, abs=1e-9)
+
+
+def test_es171_columbia_f04_p4_p5_clasificacion():
+    """Columbia E3801 Fall 2004 Midterm 1 P-IV.1 y P-V.2 (gemelos discretos
+    fieles de los sistemas CT; soluciones manuscritas via OCR):
+    y[n]=cos(x[n]+2n): oficial NO lineal (verificador: False);
+    y[n]=cos(n-2)x[n-6]: oficial lineal y variante temporal
+    (verificador: linear=True, TI=False).
+    """
+    def s_cos2t(x):
+        return [math.cos(v + 2.0 * n) for n, v in enumerate(x)]
+
+    def s_cosshift(x):
+        return [math.cos(n - 2.0) * (x[n - 6] if n >= 6 else 0.0) for n in range(len(x))]
+
+    r1 = verify_discrete_system_properties(s_cos2t, test_len=40)
+    assert r1.is_linear is False
+    r2 = verify_discrete_system_properties(s_cosshift, test_len=40)
+    assert (r2.is_linear, r2.is_time_invariant) == (True, False)
