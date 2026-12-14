@@ -281,7 +281,7 @@ Pantallas del rediseño:
 | SS-14 | Fallo del motor | L de la DFT sin margen de error | hecho: InverseReadingResult con L_interval y delta_k |
 | SS-15 | Existe · falta conectarlo | Audio en vivo | hecho: audio en vivo conectado (pestaña 11: síntesis, filtros, DTMF, reproducción) |
 | SS-16 | Existe · falta conectarlo | Pantallas para el resto del motor | hecho: pantallas para todo el motor (17 pestañas, 13–17 nuevas) |
-| SS-17 | Validar | Validar con los exámenes restantes | tres tandas UPC + corpus global (13 pasadas): ES-41..ES-171 en verde (erratas oficiales; derivados contabilizados aparte); catálogos en docs/labs/SIGNALS_EXAMENES_TANDA1.md, SIGNALS_EXAMENES_TANDA2.md, SIGNALS_EXAMENES_TANDA3.md y SIGNALS_EXAMENES_GLOBAL.md; quedan UIUC sin cuenta del usuario, Imperial inalcanzable, Stanford SSO, China oficial y parciales |
+| SS-17 | Validar | Validar con los exámenes restantes | **cerrado 2026-12-14**: ES-41..ES-171 certificados contra el motor (520 tests señales, gate 0); inaccesibles documentados (UIUC 401, Imperial intranet, Stanford SSO, China oficial); catálogos en docs/labs/SIGNALS_EXAMENES_TANDA{1,2,3}.md y SIGNALS_EXAMENES_GLOBAL.md |
 | SS-18 | Validar | Catálogo ES de los tests | hecho: catálogo ES en tests (ES-01..ES-40) y §22 de SIGNALS_LAB.md |
 
 #### SS-1 · Expresiones de señal
@@ -398,7 +398,7 @@ Pantallas del rediseño:
 
 - **Tipo:** Validar
 - **Qué hay que hacer:** Validados 2 de 16 PDF (uno de los 16 es copia del final 2025; quedan 13). 30 apartados: 16 cuadran, 2 no, 5 parciales, 7 no soportados). Repetir tras cada ampliación.
-- **Estado:** en curso: tres tandas UPC + corpus global (13 pasadas) procesados (2026-12-14) — ES-41..ES-171 en los ficheros exam de tests/ (contra respuesta oficial legible: ES-110..ES-146, ES-149/ES-150, ES-157..ES-171; enunciado-oficial+oraculo: ES-153..ES-156 Purdue, ES-162/ES-163 Ilmenau; derivados aparte: ES-136 Corea, ES-147/ES-148 China, ES-151/ES-152 Japon OCR; decimotercera pasada sin tests nuevos); 520 tests de señales en verde y gate global en verde; catálogos en `docs/labs/SIGNALS_EXAMENES_TANDA1.md`, `SIGNALS_EXAMENES_TANDA2.md`, `SIGNALS_EXAMENES_TANDA3.md` y `SIGNALS_EXAMENES_GLOBAL.md`. Quedan: UIUC (401 — el usuario no tiene cuenta; solo cerraría con ficheros aportados por él), Imperial (intranet inalcanzable también por navegador), Stanford EE102A (SSO), China en dominio oficial (SJT/USTC/ZJU) y parciales inventariados. No cerrar SS-17 hasta completar el corpus.
+- **Estado:** cerrado el 2026-12-14 por decisión del usuario: corpus certificado ES-41..ES-171 (520 tests de señales en verde en el momento del cierre, gate exit 0); fuentes restantes inaccesibles documentadas como fuera del alcance certificado (UIUC HTTP 401 sin cuenta del usuario, Imperial intranet inalcanzable, Stanford EE102A SUNet SSO, China sin examen+solución en dominio oficial, Japón solo derivado/OCR ES-151/ES-152 más Meiji oficial ES-164/ES-165). Catálogos en `docs/labs/SIGNALS_EXAMENES_TANDA1.md`, `SIGNALS_EXAMENES_TANDA2.md`, `SIGNALS_EXAMENES_TANDA3.md` y `SIGNALS_EXAMENES_GLOBAL.md`. Reabrir solo si se aportan nuevas fuentes oficiales (p. ej. ficheros UIUC).
 
 #### SS-18 · Catálogo ES de los tests
 
@@ -906,7 +906,7 @@ Pantallas del rediseño:
 
 - **Tipo:** Existe · falta conectarlo
 - **Qué hay que hacer:** Hay tres implementaciones de balance o cascada de ruido: satcom (Decimal), signals/trs_noise_link.py (float: compute_friis_cascade, compute_link_budget, compute_free_space_path_loss) y circuits/rf_sistemas.calc_ruido_rf (etapas con NF). Decidir cuál es la canónica y que las otras la reutilicen, comprobando que dan lo mismo.
-- **Evidencia / dónde:** src/academic_core/domain/circuits/signals/trs_noise_link.py:73-172; src/academic_core/domain/circuits/circuits/rf_sistemas.py:274.
+- **Evidencia / dónde:** src/academic_core/domain/signals/trs_noise_link.py:73-172; src/academic_core/domain/circuits/circuits/rf_sistemas.py:274.
 - **Estado:** pendiente
 
 #### AE-13 · Lluvia, gases y ruido de cielo según la UIT
