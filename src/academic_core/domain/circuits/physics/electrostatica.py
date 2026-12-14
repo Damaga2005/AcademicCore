@@ -857,3 +857,96 @@ def ruptura_dielectrica_van_der_graaff(entrada: dict[str, Any], traza: Trace) ->
             ("ausencia_de_puntas_superficiales", "cumplida"),
         ),
     }
+
+def multipolos_cargas_puntuales(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Multipolos de orden superior de cargas puntuales (PHY-ELC-001).
+
+    Potencial en un punto de campo desde cargas puntuales suministradas,
+    descompuesto en terminos de monopolo (l=0), dipolo (l=1),
+    cuadrupolo (l=2) y octupolo (l=3) de la expansion de Legendre
+    alrededor del origen, junto al potencial exacto por suma directa.
+    Dominio declarado: el punto de campo debe estar fuera de la esfera
+    de las cargas (|r| > max|r_i|); dentro, BAD_INPUT. Segundo camino:
+    la aproximacion hasta el octupolo mejora monotonicamente a la exacta
+    frente a cortar en el dipolo o en el cuadrupolo (cola de la serie).
+    """
+    cargas_raw = req(entrada, "cargas_C")
+    posiciones_raw = req(entrada, "posiciones_m")
+    punto_raw = req(entrada, "punto_campo_m")
+    if not isinstance(cargas_raw, (list, tuple)) or not isinstance(posiciones_raw, (list, tuple)) \
+            or len(cargas_raw) != len(posiciones_raw) or len(cargas_raw) < 1 \
+            or not isinstance(punto_raw, (list, tuple)) or len(punto_raw) != 3:
+        raise error("BAD_INPUT", "cargas_C y posiciones_m de igual longitud >= 1 y punto_campo_m [x,y,z] requeridos")
+    try:
+        cargas = [float(v) for v in cargas_raw]
+        posiciones = [(float(v[0]), float(v[1]), float(v[2])) for v in posiciones_raw]
+        punto = (float(punto_raw[0]), float(punto_raw[1]), float(punto_raw[2]))
+    except (TypeError, ValueError, IndexError):
+        raise error("BAD_INPUT", "cargas, posiciones y punto deben ser numericos") from None
+    if any(not math.isfinite(c) for c in cargas) \
+            or any(not math.isfinite(c) for p in posiciones for c in p) \
+            or any(not math.isfinite(c) for c in punto):
+        raise error("BAD_INPUT", "cargas, posiciones y punto finitos requeridos")
+    r_norma = math.sqrt(punto[0] ** 2 + punto[1] ** 2 + punto[2] ** 2)
+    radio_max = max(math.sqrt(p[0] ** 2 + p[1] ** 2 + p[2] ** 2) for p in posiciones)
+    if r_norma <= radio_max:
+        raise error("BAD_INPUT", f"punto de campo dentro de la esfera de cargas (|r|={r_norma:g} <= {radio_max:g} m): la expansion multipolar alrededor del origen no converge")
+    k_e = _cte("ke_coulomb")
+    v0 = v1 = v2 = v3 = v_exacto = 0.0
+    suma_directa = 0.0
+    r2 = r_norma ** 2
+    for q_i, r_i in zip(cargas, posiciones):
+        dist2 = sum((punto[k] - r_i[k]) ** 2 for k in range(3))
+        suma_directa += q_i / math.sqrt(dist2)
+        v_exacto += k_e * q_i / math.sqrt(dist2)
+        pr = sum(punto[k] * r_i[k] for k in range(3))
+        rp2 = sum(c * c for c in r_i)
+        v0 += k_e * q_i / r_norma
+        v1 += k_e * q_i * pr / (r2 * r_norma)
+        v2 += k_e * q_i * (3.0 * pr * pr - r2 * rp2) / (2.0 * r2 * r2 * r_norma)
+        v3 += k_e * q_i * (5.0 * pr ** 3 - 3.0 * pr * r2 * rp2) / (2.0 * r2 * r2 * r2 * r_norma)
+    v_aprox8 = v0 + v1 + v2 + v3
+    err8 = abs(v_exacto - v_aprox8)
+    err_dip = abs(v_exacto - (v0 + v1))
+    err_cuad = abs(v_exacto - (v0 + v1 + v2))
+    verificado = err8 <= err_dip and err8 <= err_cuad
+    escala = abs(v0) + abs(v1) + abs(v2) + abs(v3)
+    traza.add(
+        kind="metodo", rule="electrostatica.multipolos",
+        label="Multipolos de cargas puntuales hasta octupolo",
+        before=f"{len(cargas)} cargas, |r|={r_norma:.6g} m",
+        after=f"V={v_exacto:.6g} V (aprox. octupolo {v_aprox8:.6g} V)",
+        why="Serie de Legendre hasta l=3 frente al potencial exacto; segundo camino: mejora monotona de la cola al anadir cuadrupolo y octupolo.",
+        latex=LF.ec("V", r"«ke»\cdot«suma»", {"ke": ("k_e", k_e), "suma": (r"\sum_i q_i/d_i", suma_directa)}, v_exacto, "V"),
+    )
+    return {
+        "valores": {
+            "potencial_exacto_V": v_exacto,
+            "potencial_monopolo_V": v0,
+            "potencial_dipolo_V": v1,
+            "potencial_cuadrupolo_V": v2,
+            "potencial_octupolo_V": v3,
+            "potencial_hasta_octupolo_V": v_aprox8,
+            "error_absoluto_V": err8,
+            "error_relativo_escala": err8 / escala if escala > 0 else 0.0,
+            "distancia_campo_m": r_norma,
+            "radio_cargas_max_m": radio_max,
+        },
+        "unidades": {
+            "potencial_exacto_V": "V",
+            "potencial_monopolo_V": "V",
+            "potencial_dipolo_V": "V",
+            "potencial_cuadrupolo_V": "V",
+            "potencial_octupolo_V": "V",
+            "potencial_hasta_octupolo_V": "V",
+            "error_absoluto_V": "V",
+            "error_relativo_escala": "1",
+            "distancia_campo_m": "m",
+            "radio_cargas_max_m": "m",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "mejora_monotona_multipolar", f"err8={err8:.6g} V <= err_cuad={err_cuad:.6g} V <= err_dip={err_dip:.6g} V"),
+        "hipotesis": (
+            ("expansion_alrededor_del_origen", "asumida"),
+            ("punto_fuera_de_la_esfera_de_cargas", "cumplida"),
+        ),
+    }

@@ -63,7 +63,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
     )),
     ("03 · Trabajo, Energía y Conservación", (
         "calculadora_energia_pozo_potencial_general", "trabajo_y_potencia", "trabajo_circulacion_poligonal",
-        "analisis_pozo_potencial_1d", "pendulo_vertical_huygens", "despegue_cupula_esferica",
+        "analisis_pozo_potencial_1d", "pendulo_vertical_huygens", "periodo_oscilacion_cuadratura", "despegue_cupula_esferica",
         "potencial_lennard_jones", "talud_cilindrico_despegue",
     )),
     ("04 · Sistemas de Partículas y Colisiones", (
@@ -123,7 +123,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
     )),
     ("10 · Electrostática y Potencial", (
         "calculadora_electrostatica_continua_simetries", "calculadora_potencial_camp_3d_poisson", "canvi_base_cilindriques_esferiques",
-        "dipol_electric_eixos", "potencial_sistema_carregues_puntuals", "energia_electrostica_sistema_puntual",
+        "dipol_electric_eixos", "potencial_sistema_carregues_puntuals", "multipolos_cargas_puntuales", "energia_electrostica_sistema_puntual",
         "potencial_distribucions_continues_canoniques", "calculadora_distribucio_lineal_general", "calculadora_electromagnetisme_canonico_pau",
     )),
     ("11 · Conductores, Capacidad y Dieléctricos", (

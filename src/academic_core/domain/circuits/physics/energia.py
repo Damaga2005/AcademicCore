@@ -828,3 +828,97 @@ def talud_cilindrico_despegue(entrada: dict[str, Any], traza: Trace) -> dict[str
     }
 
 
+
+def periodo_oscilacion_cuadratura(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Período de oscilación no armónica por cuadratura de la energía (PHY-MEC-004).
+
+    Movimiento 1D conservativo en un potencial U(x) suministrado por
+    muestras (x, U) crecientes, interpolado linealmente entre muestras.
+    Los dos puntos de retorno son los únicos dos cruces de U(x) = E.
+    T = 2·integral_{x1}^{x2} sqrt(m/2) dx/sqrt(E-U(x)), evaluada con la
+    sustitución x = punto_medio + semianchura·sin(theta), que elimina la
+    singularidad integrable de los extremos; en los extremos el
+    integrando vale el límite sqrt(2·semianchura/|U'(cruce)|). Segundo
+    camino: Simpson con la mitad de nodos (4000 frente a 2000).
+    """
+    import bisect
+    masa = num(entrada, "masa_kg")
+    energia = num(entrada, "energia_J")
+    muestras_raw = req(entrada, "muestras_potencial")
+    if not isinstance(muestras_raw, (list, tuple)) or len(muestras_raw) < 3:
+        raise error("BAD_INPUT", "muestras_potencial debe ser una lista de al menos 3 parejas [x_m, U_J]")
+    try:
+        pares = [(float(v[0]), float(v[1])) for v in muestras_raw]
+    except (TypeError, ValueError, IndexError):
+        raise error("BAD_INPUT", "muestras_potencial debe contener parejas numericas [x_m, U_J]") from None
+    if masa <= 0 or any(xs[i] >= xs[i + 1] for i in range(len(pares) - 1) for xs in ([p[0] for p in pares],)):
+        raise error("BAD_INPUT", "masa_kg > 0 y muestras con x estrictamente creciente requeridas")
+    xs = [p[0] for p in pares]
+    us = [p[1] for p in pares]
+    cruces: list[tuple[float, float]] = []
+    for i in range(len(xs) - 1):
+        u0 = us[i] - energia
+        u1 = us[i + 1] - energia
+        pendiente = (us[i + 1] - us[i]) / (xs[i + 1] - xs[i])
+        if u0 == 0.0:
+            cruces.append((xs[i], pendiente))
+        elif u0 * u1 < 0:
+            cruces.append((xs[i] - u0 * (xs[i + 1] - xs[i]) / (u1 - u0), pendiente))
+    if len(cruces) != 2:
+        raise error("BAD_INPUT", f"se esperaban exactamente 2 puntos de retorno (U=E), llegaron {len(cruces)}")
+    (x1, pend1), (x2, pend2) = cruces
+    if pend1 == 0.0 or pend2 == 0.0:
+        raise error("BAD_INPUT", "pendiente nula en un punto de retorno: la cuadratura no es integrable en la forma declarada")
+    def _u(x: float) -> float:
+        i = bisect.bisect_right(xs, x) - 1
+        i = min(max(i, 0), len(xs) - 2)
+        f = (x - xs[i]) / (xs[i + 1] - xs[i])
+        return us[i] + f * (us[i + 1] - us[i])
+    punto_medio = 0.5 * (x1 + x2)
+    semianchura = 0.5 * (x2 - x1)
+    lim1 = math.sqrt(2.0 * semianchura / abs(pend1))
+    lim2 = math.sqrt(2.0 * semianchura / abs(pend2))
+    def _integral(n_nodos: int) -> float:
+        def _integrando(theta: float) -> float:
+            x_val = punto_medio + semianchura * math.sin(theta)
+            return semianchura * math.cos(theta) / math.sqrt(energia - _u(x_val))
+        paso = math.pi / n_nodos
+        suma = lim1 + lim2
+        for i in range(1, n_nodos):
+            suma += (4.0 if i % 2 else 2.0) * _integrando(-math.pi / 2.0 + i * paso)
+        return suma * paso / 3.0
+    integral_nodo = _integral(4000)
+    periodo = 2.0 * math.sqrt(masa / 2.0) * integral_nodo
+    periodo_alt = 2.0 * math.sqrt(masa / 2.0) * _integral(2000)
+    verificado = math.isclose(periodo, periodo_alt, rel_tol=1e-3)
+    traza.add(
+        kind="metodo", rule="mecanica.periodo_cuadratura",
+        label="Periodo no armonico por cuadratura de la energia",
+        before=f"m={masa:g} kg, E={energia:g} J, {len(xs)} muestras de potencial",
+        after=f"T={periodo:.6g} s entre x={x1:.6g} y x={x2:.6g} m",
+        why="Cuadratura de la energia con sustitucion senoidal (limites analiticos en los cruces); segundo camino: Simpson a mitad de resolucion.",
+        latex=LF.ec("T", r"2\sqrt{\frac{«m»}{2}}\cdot{«I»}", {"m": ("m", masa), "I": ("I", integral_nodo)}, periodo, "s"),
+    )
+    return {
+        "valores": {
+            "periodo_s": periodo,
+            "x_retorno_izquierdo_m": x1,
+            "x_retorno_derecho_m": x2,
+            "energia_J": energia,
+            "masa_kg": masa,
+            "numero_muestras": float(len(xs)),
+        },
+        "unidades": {
+            "periodo_s": "s",
+            "x_retorno_izquierdo_m": "m",
+            "x_retorno_derecho_m": "m",
+            "energia_J": "J",
+            "masa_kg": "kg",
+            "numero_muestras": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "simpson_4000_vs_2000", f"T4000={periodo:.12g} s, T2000={periodo_alt:.12g} s"),
+        "hipotesis": (
+            ("potencial_muestreado_interp_lineal", "asumida"),
+            ("movimiento_1d_conservativo", "asumida"),
+        ),
+    }

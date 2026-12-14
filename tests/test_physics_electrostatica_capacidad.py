@@ -313,3 +313,49 @@ def test_indicador_capacitiu_combustible():
     # C0 = 75 / 1.5 = 50 pF => h/H = (60/50 - 1) / (2 - 1) = 0.20 (20% de combustible)
     assert math.isclose(v["capacidad_vacio_C0_pF"], 50.0, rel_tol=1e-4)
     assert math.isclose(v["porcentaje_combustible"], 20.0, rel_tol=1e-4)
+
+
+def test_multipolos_carga_en_eje():
+    import pytest
+    # q = 1e-6 C en (0,0,0.1), campo en (0,0,1): terminos geometricos
+    # k*q*d^l/r^(l+1) con k_e de catalogo; exacta k*q/(r-d).
+    from academic_core.domain.circuits.mathlab.verify import VERIFIED
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    from academic_core.domain.circuits.physics.constantes import valor as _cte
+    r = calcular({"operacion": "multipolos_cargas_puntuales", "entrada": {
+        "cargas_C": [1e-6], "posiciones_m": [[0.0, 0.0, 0.1]], "punto_campo_m": [0.0, 0.0, 1.0]}})
+    assert r.ok and r.sello.verdict == VERIFIED
+    ke = _cte("ke_coulomb")
+    assert r.valores["potencial_exacto_V"] == pytest.approx(ke * 1e-6 / 0.9, rel=1e-12)
+    assert r.valores["potencial_monopolo_V"] == pytest.approx(ke * 1e-6, rel=1e-12)
+    assert r.valores["potencial_dipolo_V"] == pytest.approx(ke * 1e-6 * 0.1, rel=1e-12)
+    assert r.valores["error_relativo_escala"] == pytest.approx(1e-4, abs=2e-5)
+
+
+def test_multipolos_dipolo_axial():
+    import pytest
+    # Par +-q en (0,0,+-0.1): monopolo nulo y termino dipolo ke*p/r^2 con
+    # p = q*0.2; la exacta a mano es la suma directa de los dos terminos.
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    from academic_core.domain.circuits.physics.constantes import valor as _cte
+    r = calcular({"operacion": "multipolos_cargas_puntuales", "entrada": {
+        "cargas_C": [1e-6, -1e-6], "posiciones_m": [[0.0, 0.0, 0.1], [0.0, 0.0, -0.1]],
+        "punto_campo_m": [0.0, 0.0, 1.0]}})
+    assert r.ok
+    ke = _cte("ke_coulomb")
+    assert r.valores["potencial_monopolo_V"] == pytest.approx(0.0, abs=1e-6)
+    assert r.valores["potencial_dipolo_V"] == pytest.approx(ke * 1e-6 * 0.2, rel=1e-9)
+    assert r.valores["potencial_exacto_V"] == pytest.approx(ke * 1e-6 * (1 / 0.9 - 1 / 1.1), rel=1e-12)
+
+
+def test_multipolos_errores():
+    import pytest
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    def _c(entrada):
+        return calcular({"operacion": "multipolos_cargas_puntuales", "entrada": entrada})
+    with pytest.raises(Exception):
+        _c({"cargas_C": [1e-6], "posiciones_m": [[0.0, 0.0, 0.1]], "punto_campo_m": [0.0, 0.0, 0.05]})
+    with pytest.raises(Exception):
+        _c({"cargas_C": [1e-6, 1e-6], "posiciones_m": [[0.0, 0.0, 0.1]], "punto_campo_m": [0.0, 0.0, 1.0]})
+    with pytest.raises(Exception):
+        _c({"cargas_C": [1e-6], "posiciones_m": [[0.0, 0.0, 0.0]], "punto_campo_m": [0.0, 0.0, 0.0]})

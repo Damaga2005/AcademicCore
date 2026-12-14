@@ -100,7 +100,7 @@ def _corpus():
 
 def test_toda_operacion_em_tiene_muestra_completa():
     ops, _ = _corpus()
-    assert len(ops) == 70  # 72 antes de mover ops a cw/guies/optica (§9.175)
+    assert len(ops) == 71  # 72 antes de mover ops a cw/guies/optica (§9.175); + multipolos_cargas_puntuales (§9.190)
     for op in ops:
         _calc(op, M.MUESTRAS[op])
 

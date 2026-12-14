@@ -26,7 +26,7 @@ from tests.fisica_latex_comun import corpus, oraculo, reglas_de_fuente
 from tests.test_mathlab_latex_expr import katex_errores
 
 FICHEROS = ("electrostatica.py", "capacitat.py", "corrent_continu.py")
-N_REGLAS = 29
+N_REGLAS = 30  # + multipolos_cargas_puntuales (§9.190)
 
 OPERACIONES = tuple(op for op, fn in C.OPERACIONES.items()
                     if fn.__module__.rsplit(".", 1)[-1] in {f[:-3] for f in FICHEROS})

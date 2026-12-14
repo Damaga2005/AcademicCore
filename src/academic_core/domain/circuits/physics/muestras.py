@@ -323,6 +323,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "theta_grados": 20.0,
         "mu_e": 0.30,
     },
+    "periodo_oscilacion_cuadratura": {"masa_kg": 2.0, "energia_J": 4.5, "muestras_potencial": [[-0.39, 7.605], [-0.3, 4.5], [-0.15, 1.125], [0.0, 0.0], [0.15, 1.125], [0.3, 4.5], [0.39, 7.605]]},
     "pendulo_vertical_huygens": {
         "g": 9.81,
         "m": 1.0,
@@ -436,6 +437,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "a": 0.05,
         "punto": [0.0, 0.0, 0.50],
     },
+    "multipolos_cargas_puntuales": {"cargas_C": [1e-06], "posiciones_m": [[0.0, 0.0, 0.1]], "punto_campo_m": [0.0, 0.0, 1.0]},
     "potencial_sistema_carregues_puntuals": {
         "cargas": [
             {"q": 5.0e-9, "pos": [0.0, 0.0, 0.0]},
