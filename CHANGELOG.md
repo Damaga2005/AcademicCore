@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: velocidad transversa kepleriana (238ª capa)
+
+- Nuevo `_transverse_velocity_km_s_kepler` en el módulo por tema de órbita y línea «Vt Kepler» en el widget (helper puro verificado sobre cerrados exactos e identidad h=v_t·r constante). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-12 — AerospaceLab: velocidad radial kepleriana (237ª capa)
 
 - Nuevo `_radial_velocity_km_s_kepler` en el módulo por tema de órbita y línea «Vr Kepler» en el widget (helper puro verificado sobre cerrados exactos; distinto de la Vr por cuerda, no comparable). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
