@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: MIT
-"""TRS: Transmissió de Senyals - Ruido, Cascada de Friis i Balanç d'Enllaç.
+"""Ruido de receptor y balance de enlace (nombre heredado trs_noise_link.py).
+
+El prefijo heredado "trs_" no corresponde a Tractament del Senyal (230918): este módulo es de ruido de receptor / comunicaciones.
 
 Cobreix el temari de soroll i enllaços de ràdio de TRS (ETSETB / UPC):
 - Model de soroll tèrmic AWGN: N0 = k * T, N = k * T * B.
@@ -26,6 +28,14 @@ BOLTZMANN_K: float = 1.380649e-23  # J/K
 T0_STANDARD: float = 290.0          # K (temperatura de referència estàndard IEEE)
 LIGHT_SPEED: float = 299792458.0    # m/s
 
+LINK_BUDGET_ASSUMPTIONS: Tuple[str, ...] = (
+    "Propagacion en espacio libre (Friis); sin obstruccion ni reflexiones del terreno.",
+    "Temperatura de antena Ta dada por el usuario; Te del receptor desde la NF a 290 K.",
+    "Perdidas de Rx/Tx y misc_losses_db son terminos agregados dados por el usuario.",
+    "No modela por separado: perdidas feeder previas al LNA, desajuste de polarizacion, gases/lluvia, clutter, fading multitrayecto ni disponibilidad estadistica.",
+    "El margen es determinista: fade_margin >= 0 dB equivale a enlace viable.",
+)
+
 
 # ---------------------------------------------------------------------------
 # Ruido i Cascada de Friis
@@ -44,18 +54,31 @@ class StageNoise:
     def gain_linear(self) -> float:
         return 10.0 ** (self.gain_db / 10.0)
 
-    @property
-    def noise_factor(self) -> float:
-        # Per a un atenuador passiu a temperatura Tp: F = 1 + (L - 1) * (Tp / T0)
-        # on L = 1 / G >= 1 (gain_db <= 0)
+    def noise_factor_at(self, t0: float = T0_STANDARD) -> float:
+        """Factor de ruido referido a la temperatura de referencia ``t0``.
+
+        Para un atenuador pasivo a temperatura fisica Tp: F = 1 + (L - 1) * (Tp / t0),
+        con L = 1/G >= 1 (gain_db <= 0). Para el resto de etapas, F se deriva de
+        la NF declarada (entendida como medida a ``t0``): F = 10^(NF/10).
+        """
+        if t0 <= 0:
+            raise ValueError("La temperatura de referencia t0 debe ser estrictamente positiva.")
         if self.gain_db < 0 and abs(self.noise_figure_db - abs(self.gain_db)) < 1e-3:
             loss_lin = 10.0 ** (abs(self.gain_db) / 10.0)
-            return 1.0 + (loss_lin - 1.0) * (self.physical_temp_k / T0_STANDARD)
+            return 1.0 + (loss_lin - 1.0) * (self.physical_temp_k / t0)
         return 10.0 ** (self.noise_figure_db / 10.0)
+
+    def equivalent_temp_at(self, t0: float = T0_STANDARD) -> float:
+        """Temperatura equivalente de ruido referida a ``t0``: Te = t0 * (F(t0) - 1)."""
+        return t0 * (self.noise_factor_at(t0) - 1.0)
+
+    @property
+    def noise_factor(self) -> float:
+        return self.noise_factor_at(T0_STANDARD)
 
     @property
     def equivalent_temp_k(self) -> float:
-        return T0_STANDARD * (self.noise_factor - 1.0)
+        return self.equivalent_temp_at(T0_STANDARD)
 
 
 @dataclass(frozen=True)
@@ -68,6 +91,7 @@ class FriisCascadeReport:
     cascade_noise_figure_db: float
     cascade_equivalent_temp_k: float
     stage_contributions_db: List[float]
+    reference_temp_k: float = T0_STANDARD
 
 
 def compute_friis_cascade(
@@ -81,6 +105,8 @@ def compute_friis_cascade(
     """
     if not stages:
         raise ValueError("Cal especificar com a mínim una etapa per a la cascada de Friis.")
+    if t0 <= 0:
+        raise ValueError("La temperatura de referencia t0 debe ser estrictamente positiva.")
 
     total_gain_lin = 1.0
     total_gain_db = 0.0
@@ -90,8 +116,8 @@ def compute_friis_cascade(
     stage_contribs: List[float] = []
 
     for i, st in enumerate(stages):
-        f_i = st.noise_factor
-        te_i = st.equivalent_temp_k
+        f_i = st.noise_factor_at(t0)
+        te_i = st.equivalent_temp_at(t0)
 
         if i == 0:
             contrib_f = f_i
@@ -117,6 +143,7 @@ def compute_friis_cascade(
         cascade_noise_figure_db=nf_casc_db,
         cascade_equivalent_temp_k=te_casc,
         stage_contributions_db=stage_contribs,
+        reference_temp_k=t0,
     )
 
 
@@ -157,6 +184,7 @@ class LinkBudgetReport:
     fade_margin_db: float
     link_viable: bool
     level_waterfall: List[Tuple[str, float]]
+    assumptions: Tuple[str, ...] = ()
 
 
 def compute_free_space_path_loss(distance_km: float, frequency_mhz: float) -> float:
@@ -173,6 +201,10 @@ def compute_link_budget(params: LinkBudgetParameters) -> LinkBudgetReport:
     """Calcula el balanç d'enllaç complet amb cascada de potències i marge de desvaniment."""
     if params.bandwidth_hz <= 0:
         raise ValueError("L'amplada de banda (bandwidth_hz) ha de ser estrictament positiva.")
+    if params.antenna_temp_k < 0:
+        raise ValueError("antenna_temp_k debe ser >= 0 K.")
+    if params.rx_noise_figure_db < 0:
+        raise ValueError("rx_noise_figure_db debe ser >= 0 dB (F >= 1).")
 
     # Longitud d'ona lambda = c / f
     f_hz = params.frequency_mhz * 1e6
@@ -232,4 +264,5 @@ def compute_link_budget(params: LinkBudgetParameters) -> LinkBudgetReport:
         fade_margin_db=fade_margin,
         link_viable=viable,
         level_waterfall=waterfall,
+        assumptions=LINK_BUDGET_ASSUMPTIONS,
     )

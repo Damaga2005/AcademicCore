@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: MIT
-"""TRS: Transmissió de Senyals - Transmissió Digital Banda Base i Pas Banda.
+"""Comunicaciones digitales en banda base y paso banda (nombre heredado trs_digital.py).
+
+El prefijo heredado "trs_" no corresponde a Tractament del Senyal (230918).
 
 Cobreix el temari digital complet de TRS (ETSETB / UPC):
 - Códigos de línia (NRZ-Unipolar, NRZ-Polar, RZ, Manchester, AMI) i llurs DEP S(f).
@@ -62,7 +64,14 @@ def generate_line_code_waveform(
     if not bits:
         return [], []
     if samples_per_bit < 2:
-        samples_per_bit = 2
+        raise ValueError("samples_per_bit debe ser >= 2 para representar los codigos de linea.")
+    for _bit in bits:
+        try:
+            _bi = int(_bit)
+        except (TypeError, ValueError):
+            raise ValueError(f"Cada bit debe ser 0 o 1; recibido: {_bit!r}")
+        if _bi != _bit or _bi not in (0, 1):
+            raise ValueError(f"Cada bit debe ser 0 o 1; recibido: {_bit!r}")
 
     t_vals: List[float] = []
     v_vals: List[float] = []
@@ -120,6 +129,8 @@ def compute_line_code_psd(
         rb: Taxa de bit (bit/s), Tb = 1 / Rb.
         amplitude: Amplitud de pols A (V).
     """
+    if rb <= 0:
+        raise ValueError("rb debe ser estrictamente positiva.")
     tb = 1.0 / rb
     a2_tb = (amplitude**2) * tb
     res: List[float] = []
@@ -131,16 +142,12 @@ def compute_line_code_psd(
         if code == LineCodeType.NRZ_UNIPOLAR:
             # S(f) = (A^2 * Tb / 4) * sinc^2(f*Tb) + delta a f=0 (representat amb pic gran)
             s_val = (a2_tb / 4.0) * (sinc(ft) ** 2)
-            if abs(f) < (rb * 0.02):
-                s_val += (amplitude**2 / 4.0)
         elif code == LineCodeType.NRZ_POLAR:
             # S(f) = A^2 * Tb * sinc^2(f*Tb)
             s_val = a2_tb * (sinc(ft) ** 2)
         elif code == LineCodeType.RZ_UNIPOLAR:
             # S(f) = (A^2 * Tb / 16) * sinc^2(f*Tb/2)
             s_val = (a2_tb / 16.0) * (sinc(ft / 2.0) ** 2)
-            if abs(f) < (rb * 0.02):
-                s_val += (amplitude**2 / 16.0)
         elif code == LineCodeType.MANCHESTER:
             # S(f) = A^2 * Tb * sinc^2(f*Tb/2) * sin^2(pi*f*Tb/2)
             sin_term = math.sin(math.pi * ft / 2.0)
@@ -154,6 +161,51 @@ def compute_line_code_psd(
 
     return res
 
+
+
+
+@dataclass(frozen=True)
+class LineCodePSDResult:
+    """PSD de codigo de linea separando parte continua y lineas espectrales.
+
+    Las lineas delta de Dirac (codigos con media no nula) se representan por
+    su peso (potencia de la linea, en V^2) en ``spectral_lines`` como pares
+    (frecuencia_hz, peso), nunca como un pico finito dependiente de la malla.
+    """
+
+    continuous_psd: List[float]
+    spectral_lines: List[Tuple[float, float]]  # (frecuencia Hz, peso V^2)
+    code: LineCodeType
+    rb_hz: float
+    amplitude: float
+
+
+def compute_line_code_psd_result(
+    code: LineCodeType,
+    f_vals: Sequence[float],
+    rb: float = 1000.0,
+    amplitude: float = 1.0,
+) -> LineCodePSDResult:
+    """PSD continua de ``compute_line_code_psd`` mas las lineas espectrales.
+
+    Con bits equiprobables e independientes:
+    - NRZ unipolar (0/A): media A/2 -> linea en f=0 de peso A^2/4.
+    - RZ unipolar (pulso A de Tb/2): media A/4 -> linea en f=0 de peso A^2/16.
+    - Codigos bipolares (media cero): sin lineas espectrales.
+    """
+    continuous = compute_line_code_psd(code, f_vals, rb=rb, amplitude=amplitude)
+    lines: List[Tuple[float, float]] = []
+    if code == LineCodeType.NRZ_UNIPOLAR:
+        lines.append((0.0, amplitude ** 2 / 4.0))
+    elif code == LineCodeType.RZ_UNIPOLAR:
+        lines.append((0.0, amplitude ** 2 / 16.0))
+    return LineCodePSDResult(
+        continuous_psd=continuous,
+        spectral_lines=lines,
+        code=code,
+        rb_hz=rb,
+        amplitude=amplitude,
+    )
 
 # ---------------------------------------------------------------------------
 # Nyquist ISI & Polsos en Coseno Alzado

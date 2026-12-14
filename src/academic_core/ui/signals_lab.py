@@ -188,6 +188,11 @@ class SignalsLabPanel(QWidget):
         self.tabs.addTab(self._create_trs_noise_link_tab(), "10. TRS: Ruido y Enlace RF")
         self.tabs.addTab(self._create_audio_lab_tab(), "11. Laboratorio Acústico y Audio Real")
         self.tabs.addTab(self._create_fourier_synth_tab(), "12. Síntesis de Fourier y Fenómeno de Gibbs")
+        self.tabs.addTab(self._create_stochastic_tab(), "13. Procesos, Deteccion y Estimacion")
+        self.tabs.addTab(self._create_wiener_tab(), "14. Wiener y Filtrado Adaptativo")
+        self.tabs.addTab(self._create_transforms_tab(), "15. Transformadas y Compresion")
+        self.tabs.addTab(self._create_ofdm_tab(), "16. OFDM, FEC y MIMO")
+        self.tabs.addTab(self._create_sync_sensors_tab(), "17. Sincronizacion, Sensores y Punto Fijo")
 
         practicas = Panel("Prácticas")
         practicas.add(self.lista_practicas, 1)
@@ -214,6 +219,11 @@ class SignalsLabPanel(QWidget):
         self._run_trs_noise_link()
         self._run_audio_lab_analysis()
         self._run_fourier_synth_analysis()
+        self._run_stochastic()
+        self._run_wiener()
+        self._run_transforms()
+        self._run_ofdm()
+        self._run_sync_sensors()
 
     # ---------------------------------------------------------------------------
     # Tab 1: Muestreo y Aliasing (Stem + Replicated Spectrum Xs(f))
@@ -2889,3 +2899,294 @@ class SignalsLabPanel(QWidget):
         AudioPlaybackService.play_samples(audio, sample_rate=44100)
 
 
+
+    # ---------------------------------------------------------------------------
+    # Tab 13: Procesos estocasticos, deteccion y estimacion (TRS-1/2/3)
+    # ---------------------------------------------------------------------------
+    def _create_stochastic_tab(self) -> QWidget:
+        w = QWidget()
+        lay = QHBoxLayout(w)
+        ctrl_box = QGroupBox("Parametros AR(1) y deteccion")
+        ctrl_lay = QVBoxLayout(ctrl_box)
+        ctrl_lay.addWidget(QLabel("Coeficiente AR(1) a:"))
+        self.spin_stoch_a = QDoubleSpinBox()
+        self.spin_stoch_a.setRange(-0.95, 0.95)
+        self.spin_stoch_a.setValue(0.7)
+        ctrl_lay.addWidget(self.spin_stoch_a)
+        ctrl_lay.addWidget(QLabel("Sigma del ruido (deteccion):"))
+        self.spin_stoch_sigma = QDoubleSpinBox()
+        self.spin_stoch_sigma.setRange(0.05, 3.0)
+        self.spin_stoch_sigma.setValue(0.7)
+        ctrl_lay.addWidget(self.spin_stoch_sigma)
+        btn = QPushButton("Ejecutar escena TRS")
+        btn.setProperty("class", "primary")
+        btn.clicked.connect(self._run_stochastic)
+        ctrl_lay.addWidget(btn)
+        ctrl_lay.addStretch(1)
+        right = QSplitter(Qt.Orientation.Vertical)
+        self.plot_stochastic = StemPlotWidget("Proceso AR(1) y autocorrelacion (teoria vs estimada)")
+        self.txt_stochastic_res = QTextBrowser()
+        right.addWidget(self.plot_stochastic)
+        right.addWidget(self.txt_stochastic_res)
+        right.setStretchFactor(0, 1)
+        right.setStretchFactor(1, 1)
+        lay.addWidget(ctrl_box, 1)
+        lay.addWidget(right, 2)
+        return w
+
+    def _run_stochastic(self) -> None:
+        try:
+            a = self.spin_stoch_a.value()
+            sigma = self.spin_stoch_sigma.value()
+            scene = self.svc.stochastic_scene_ar1(a=a, sigma=1.0, n_samples=8192, seed=12345, max_lag=10)
+            series = self.svc.generate_ar1(a, 1.0, 200, seed=12345)
+            perf = self.svc.binary_performance([0.0] * 8, [1.0] * 8, sigma)
+            self.plot_stochastic.set_discrete_series("AR(1)", list(range(len(series))), series)
+            self.plot_stochastic.add_series("r teoria", scene.autocorr_lags, scene.autocorr_theory)
+            self.plot_stochastic.add_series("r sesgada", scene.autocorr_lags, scene.autocorr_biased)
+            self.txt_stochastic_res.setHtml(
+                "<b>Escena AR(1)</b> a=" + html.escape(str(a)) + "<br/>"
+                + "r[1] teoria=" + html.escape(f"{scene.autocorr_theory[1]:.4f}") + " estimada (sesgada)=" + html.escape(f"{scene.autocorr_biased[1]:.4f}") + "<br/>"
+                + "Covarianza definida positiva: " + html.escape(str(scene.covariance.is_positive_semidefinite)) + "<br/>"
+                + "<b>Deteccion binaria</b> (8 muestras, sigma=" + html.escape(str(sigma)) + "): Pd=" + html.escape(f"{perf.pd:.4f}") + ", Pfa=" + html.escape(f"{perf.pfa:.4f}") + ", Pe=" + html.escape(f"{perf.pe:.4f}")
+            )
+        except Exception as exc:
+            self.txt_stochastic_res.setHtml("<b>Error:</b> " + html.escape(str(exc)))
+
+    # ---------------------------------------------------------------------------
+    # Tab 14: Wiener y filtrado adaptativo (TRS-4/5)
+    # ---------------------------------------------------------------------------
+    def _create_wiener_tab(self) -> QWidget:
+        w = QWidget()
+        lay = QHBoxLayout(w)
+        ctrl_box = QGroupBox("Parametros Wiener / adaptativo")
+        ctrl_lay = QVBoxLayout(ctrl_box)
+        ctrl_lay.addWidget(QLabel("Longitud del filtro L:"))
+        self.spin_wiener_len = QSpinBox()
+        self.spin_wiener_len.setRange(2, 64)
+        self.spin_wiener_len.setValue(16)
+        ctrl_lay.addWidget(self.spin_wiener_len)
+        ctrl_lay.addWidget(QLabel("Paso NLMS mu:"))
+        self.spin_wiener_mu = QDoubleSpinBox()
+        self.spin_wiener_mu.setRange(0.01, 1.5)
+        self.spin_wiener_mu.setValue(0.3)
+        ctrl_lay.addWidget(self.spin_wiener_mu)
+        btn = QPushButton("Disenar Wiener y adaptar (NLMS)")
+        btn.setProperty("class", "primary")
+        btn.clicked.connect(self._run_wiener)
+        ctrl_lay.addWidget(btn)
+        ctrl_lay.addStretch(1)
+        right = QSplitter(Qt.Orientation.Vertical)
+        self.plot_wiener = StemPlotWidget("Salida Wiener vs senal deseada (denoising)")
+        self.txt_wiener_res = QTextBrowser()
+        right.addWidget(self.plot_wiener)
+        right.addWidget(self.txt_wiener_res)
+        right.setStretchFactor(0, 1)
+        right.setStretchFactor(1, 1)
+        lay.addWidget(ctrl_box, 1)
+        lay.addWidget(right, 2)
+        return w
+
+    def _run_wiener(self) -> None:
+        try:
+            L = self.spin_wiener_len.value()
+            mu = self.spin_wiener_mu.value()
+            rng = random.Random(11)
+            s = self.svc.generate_ar1(0.7, 1.0, 4096, seed=8)
+            x = [v + rng.gauss(0, 0.5) for v in s]
+            wien = self.svc.design_wiener(x, s, L)
+            nlms = self.svc.adaptive_lms(x, s, L, mu, algorithm="nlms")
+            tail_mse = sum(e * e for e in nlms.error[-1000:]) / 1000
+            self.plot_wiener.set_discrete_series("Wiener", list(range(min(128, len(wien.output)))), wien.output[:128])
+            self.plot_wiener.add_series("deseada", list(range(min(128, len(wien.output)))), s[L - 1:L - 1 + 128])
+            self.txt_wiener_res.setHtml(
+                "<b>Wiener</b> MMSE=" + html.escape(f"{wien.mmse_empirical:.4f}") + " (ruido de entrada 0.25)<br/>"
+                + "Coeficientes: " + html.escape(", ".join(f"{c:.3f}" for c in wien.coeffs[:6])) + "<br/>"
+                + "<b>NLMS</b> (mu=" + html.escape(str(mu)) + ") MSE en cola=" + html.escape(f"{tail_mse:.4f}")
+                + ", coeficientes finales: " + html.escape(", ".join(f"{c:.3f}" for c in nlms.coeffs_final[:6]))
+            )
+        except Exception as exc:
+            self.txt_wiener_res.setHtml("<b>Error:</b> " + html.escape(str(exc)))
+
+    # ---------------------------------------------------------------------------
+    # Tab 15: Transformadas y compresion (DCT/KLT/wavelet/imagen/LPC)
+    # ---------------------------------------------------------------------------
+    def _create_transforms_tab(self) -> QWidget:
+        w = QWidget()
+        lay = QHBoxLayout(w)
+        ctrl_box = QGroupBox("Parametros de transformadas")
+        ctrl_lay = QVBoxLayout(ctrl_box)
+        ctrl_lay.addWidget(QLabel("Wavelet:"))
+        self.combo_wavelet = QComboBox()
+        self.combo_wavelet.addItems(["haar", "db2"])
+        ctrl_lay.addWidget(self.combo_wavelet)
+        ctrl_lay.addWidget(QLabel("Niveles:"))
+        self.spin_wave_levels = QSpinBox()
+        self.spin_wave_levels.setRange(1, 4)
+        self.spin_wave_levels.setValue(2)
+        ctrl_lay.addWidget(self.spin_wave_levels)
+        btn = QPushButton("Analizar transformadas y compresion")
+        btn.setProperty("class", "primary")
+        btn.clicked.connect(self._run_transforms)
+        ctrl_lay.addWidget(btn)
+        ctrl_lay.addStretch(1)
+        right = QSplitter(Qt.Orientation.Vertical)
+        self.plot_transforms = StemPlotWidget("Coeficientes wavelet (DWT multinivel)")
+        self.txt_transforms_res = QTextBrowser()
+        right.addWidget(self.plot_transforms)
+        right.addWidget(self.txt_transforms_res)
+        right.setStretchFactor(0, 1)
+        right.setStretchFactor(1, 1)
+        lay.addWidget(ctrl_box, 1)
+        lay.addWidget(right, 2)
+        return w
+
+    def _run_transforms(self) -> None:
+        try:
+            wavelet = self.combo_wavelet.currentText()
+            levels = self.spin_wave_levels.value()
+            sig = [math.sin(2 * math.pi * 440 * n / 8000.0) + 0.5 * math.sin(2 * math.pi * 880 * n / 8000.0) for n in range(512)]
+            coeffs = self.svc.wavelet_dwt(sig, wavelet, levels)
+            rec = self.svc.wavelet_idwt(coeffs, wavelet, levels, original_length=len(sig))
+            err_max = max(abs(a - b) for a, b in zip(sig, rec))
+            img = [[float((r * 4 + c * 2 + (30 if (r // 8 + c // 8) % 2 else 0)) % 256) for c in range(32)] for r in range(24)]
+            comp = self.svc.compress_image_grayscale(img, 75)
+            dct_sig = self.svc.dct_transform(sig[:64])
+            lpc = self.svc.lpc_encode(sig, 4)
+            self.plot_transforms.set_discrete_series("DWT", list(range(len(coeffs))), coeffs)
+            self.txt_transforms_res.setHtml(
+                "<b>Wavelet " + html.escape(wavelet) + "</b> niveles=" + html.escape(str(levels)) + ", error max de reconstruccion=" + html.escape(f"{err_max:.2e}") + "<br/>"
+                + "<b>Imagen DCT</b>: PSNR=" + html.escape(f"{comp.psnr_db:.2f}") + " dB, ratio=" + html.escape(f"{comp.compression_ratio:.1f}") + "x, bytes estimados=" + html.escape(str(comp.estimated_bytes)) + "<br/>"
+                + "<b>LPC(4)</b> coeficientes: " + html.escape(", ".join(f"{c:.3f}" for c in lpc.predictor_coeffs)) + ", estable=" + html.escape(str(lpc.is_stable)) + "<br/>"
+                + "DCT-II: primer coeficiente=" + html.escape(f"{dct_sig[0]:.3f}")
+            )
+        except Exception as exc:
+            self.txt_transforms_res.setHtml("<b>Error:</b> " + html.escape(str(exc)))
+
+    # ---------------------------------------------------------------------------
+    # Tab 16: OFDM, codificacion de canal y MIMO
+    # ---------------------------------------------------------------------------
+    def _create_ofdm_tab(self) -> QWidget:
+        w = QWidget()
+        lay = QHBoxLayout(w)
+        ctrl_box = QGroupBox("Parametros OFDM / FEC / MIMO")
+        ctrl_lay = QVBoxLayout(ctrl_box)
+        ctrl_lay.addWidget(QLabel("Modulacion:"))
+        self.combo_ofdm_kind = QComboBox()
+        self.combo_ofdm_kind.addItems(["bpsk", "qpsk", "16qam"])
+        self.combo_ofdm_kind.setCurrentText("qpsk")
+        ctrl_lay.addWidget(self.combo_ofdm_kind)
+        ctrl_lay.addWidget(QLabel("SNR (dB):"))
+        self.spin_ofdm_snr = QDoubleSpinBox()
+        self.spin_ofdm_snr.setRange(-5.0, 40.0)
+        self.spin_ofdm_snr.setValue(15.0)
+        ctrl_lay.addWidget(self.spin_ofdm_snr)
+        ctrl_lay.addWidget(QLabel("CSI:"))
+        self.combo_ofdm_csi = QComboBox()
+        self.combo_ofdm_csi.addItems(["perfect", "pilot_ls", "none"])
+        ctrl_lay.addWidget(self.combo_ofdm_csi)
+        btn = QPushButton("Simular OFDM y capacidad MIMO")
+        btn.setProperty("class", "primary")
+        btn.clicked.connect(self._run_ofdm)
+        ctrl_lay.addWidget(btn)
+        ctrl_lay.addStretch(1)
+        right = QSplitter(Qt.Orientation.Vertical)
+        self.plot_ofdm = StemPlotWidget("|Forma de onda OFDM| (primeros simbolos)")
+        self.txt_ofdm_res = QTextBrowser()
+        right.addWidget(self.plot_ofdm)
+        right.addWidget(self.txt_ofdm_res)
+        right.setStretchFactor(0, 1)
+        right.setStretchFactor(1, 1)
+        lay.addWidget(ctrl_box, 1)
+        lay.addWidget(right, 2)
+        return w
+
+    def _run_ofdm(self) -> None:
+        try:
+            kind = self.combo_ofdm_kind.currentText()
+            snr = self.spin_ofdm_snr.value()
+            csi = self.combo_ofdm_csi.currentText()
+            result = self.svc.simulate_ofdm_ber(kind=kind, n_sub=64, cp_len=16, channel_taps=[1.0, 0.4j, 0.2], snr_db=snr, n_symbols=40, seed=5, csi=csi)
+            rng = random.Random(2)
+            H = [[complex(rng.gauss(0, 1), rng.gauss(0, 1)) for _ in range(4)] for _ in range(2)]
+            cap = self.svc.mimo_capacity(H, snr)
+            cap_wf = self.svc.mimo_capacity_waterfilling(H, snr)
+            syms = [[complex(rng.choice([-1.0, 1.0]), rng.choice([-1.0, 1.0])) for _ in range(16)] for _ in range(4)]
+            wave = self.svc.ofdm_modulate(syms, 4)
+            mags = [abs(v) for v in wave[:256]]
+            self.plot_ofdm.set_discrete_series("|wave|", list(range(len(mags))), mags)
+            self.txt_ofdm_res.setHtml(
+                "<b>OFDM " + html.escape(kind) + "</b> SNR=" + html.escape(str(snr)) + " dB, CSI=" + html.escape(csi) + "<br/>"
+                + "BER=" + html.escape(f"{result.ber:.5f}") + ", SER=" + html.escape(f"{result.ser:.5f}") + ", PAPR medio=" + html.escape(f"{result.papr_mean_db:.2f}") + " dB<br/>"
+                + "<b>MIMO 2x4</b> (canal sembrado): capacidad=" + html.escape(f"{cap:.3f}") + " bit/s/Hz, con waterfilling=" + html.escape(f"{cap_wf:.3f}")
+            )
+        except Exception as exc:
+            self.txt_ofdm_res.setHtml("<b>Error:</b> " + html.escape(str(exc)))
+
+    # ---------------------------------------------------------------------------
+    # Tab 17: Sincronizacion, sensores y punto fijo
+    # ---------------------------------------------------------------------------
+    def _create_sync_sensors_tab(self) -> QWidget:
+        w = QWidget()
+        lay = QHBoxLayout(w)
+        ctrl_box = QGroupBox("Parametros de sincronizacion y sensores")
+        ctrl_lay = QVBoxLayout(ctrl_box)
+        ctrl_lay.addWidget(QLabel("CFO (ciclos/muestra):"))
+        self.spin_sync_cfo = QDoubleSpinBox()
+        self.spin_sync_cfo.setRange(-0.05, 0.05)
+        self.spin_sync_cfo.setSingleStep(0.001)
+        self.spin_sync_cfo.setValue(0.01)
+        ctrl_lay.addWidget(self.spin_sync_cfo)
+        ctrl_lay.addWidget(QLabel("Angulo de llegada (grados):"))
+        self.spin_sensor_angle = QDoubleSpinBox()
+        self.spin_sensor_angle.setRange(-180.0, 180.0)
+        self.spin_sensor_angle.setValue(35.0)
+        ctrl_lay.addWidget(self.spin_sensor_angle)
+        btn = QPushButton("Sincronizar, conformar haz y cuantizar")
+        btn.setProperty("class", "primary")
+        btn.clicked.connect(self._run_sync_sensors)
+        ctrl_lay.addWidget(btn)
+        ctrl_lay.addStretch(1)
+        right = QSplitter(Qt.Orientation.Vertical)
+        self.plot_sync = StemPlotWidget("Salida DAS del array (seno reconstruido)")
+        self.txt_sync_res = QTextBrowser()
+        right.addWidget(self.plot_sync)
+        right.addWidget(self.txt_sync_res)
+        right.setStretchFactor(0, 1)
+        right.setStretchFactor(1, 1)
+        lay.addWidget(ctrl_box, 1)
+        lay.addWidget(right, 2)
+        return w
+
+    def _run_sync_sensors(self) -> None:
+        try:
+            cfo_true = self.spin_sync_cfo.value()
+            angle_deg = self.spin_sensor_angle.value()
+            rng = random.Random(6)
+            tone = [cmath.exp(complex(0, 2 * math.pi * cfo_true * n + 0.5)) + complex(rng.gauss(0, 0.03), rng.gauss(0, 0.03)) for n in range(1024)]
+            cfo_est = self.svc.estimate_cfo_kay(tone)
+            pll = self.svc.simulate_pll(tone, initial_freq_norm=0.0, kp=0.08, ki=0.002)
+            dt = 1.0 / 8000.0
+            wave_speed = 343.0
+            positions = [(0.0, 0.0), (0.5, 0.0), (0.0, 0.5), (0.5, 0.5)]
+            ang = math.radians(angle_deg)
+            sig = [math.sin(2 * math.pi * 440 * n * dt) for n in range(512)]
+
+            def delayed(p):
+                advance = (p[0] * math.cos(ang) + p[1] * math.sin(ang)) / (wave_speed * dt)
+                return [sig[min(len(sig) - 1, max(0, int(round(n + advance))))] for n in range(len(sig))]
+
+            sensor_sigs = [delayed(p) for p in positions]
+            y = self.svc.delay_and_sum_beamform(sensor_sigs, positions, ang, wave_speed, dt)
+            self.plot_sync.set_discrete_series("DAS", list(range(256)), y[:256])
+            from academic_core.domain.circuits.signals.fixed_point_dsp import FixedPointFormat
+
+            fmt = FixedPointFormat(16, 14)
+            fir = self.svc.fixed_point_fir(sig, [0.25, -0.5, 0.75], fmt, fmt, fmt)
+            self.txt_sync_res.setHtml(
+                "<b>CFO</b> verdadero=" + html.escape(str(cfo_true)) + ", Kay=" + html.escape(f"{cfo_est:.5f}") + ", PLL final=" + html.escape(f"{pll.estimated_freq_norm[-1]:.5f}") + " (convergido=" + html.escape(str(pll.converged)) + ")<br/>"
+                + "<b>Array</b> DAS a " + html.escape(str(angle_deg)) + " grados: salida en fase en la direccion del control.<br/>"
+                + "<b>Punto fijo FIR 16 bits</b>: error maximo frente a flotante=" + html.escape(f"{fir.max_abs_error_vs_float:.2e}") + ", desbordamientos=" + html.escape(str(fir.overflow_count))
+            )
+        except Exception as exc:
+            self.txt_sync_res.setHtml("<b>Error:</b> " + html.escape(str(exc)))

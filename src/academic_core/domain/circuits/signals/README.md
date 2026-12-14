@@ -35,6 +35,22 @@ Este paquete implementa el motor matemático puro de Señales y Sistemas para Ac
 | [`modulation.py`](modulation.py) | Modulación/demodulación AM comercial y DSB-SC, multiplexación FDM y comprobador de solape modular. |
 | [`multirate.py`](multirate.py) | Diezmado ($M$) con filtro anti-aliasing sinc-Hamming, interpolación ($L$) con filtro anti-imaging y remuestreo racional ($L/M$). |
 | [`quantize.py`](quantize.py) | Cuantizador uniforme de $B$ bits (mid-tread/mid-rise), paso $\Delta$, potencia teórica $\Delta^2/12$, SQNR real vs teórica ($6.02 B + 1.76\text{ dB}$) y ENOB. |
+| [`fir_parks_mcclellan.py`](fir_parks_mcclellan.py) | Diseno FIR Parks-McClellan (Remez minimax, tipos I/II, busqueda de longitud minima). |
+| [`iir_prototypes.py`](iir_prototypes.py) | Prototipos analogicos completos (Butterworth, Chebyshev I/II, eliptico con funciones elipticas propias) y diseno digital LP/HP/BP/BS a SOS. |
+| [`polyphase_multirate.py`](polyphase_multirate.py) | Multirrate polifasico (ramas nobles) y caracterizacion de aliasing/imagenes. |
+| [`stochastic_processes.py`](stochastic_processes.py) | Procesos discretos TRS-1: AR/MA/ARMA sembrados, autocorrelacion, Toeplitz, PSD teorica, ergodicidad. |
+| [`signal_detection.py`](signal_detection.py) | Deteccion TRS-2: binaria/M-aria MAP/ML, ROC, coloreado por blanqueo, energia no coherente, Monte Carlo. |
+| [`parameter_estimation.py`](parameter_estimation.py) | Estimacion TRS-3: amplitud/fase/frecuencia/retardo ML-MAP-LS, CRB, AR Yule-Walker/Burg/covarianza, canal LS/MMSE. |
+| [`wiener_filtering.py`](wiener_filtering.py) | Filtrado de Wiener TRS-4: Hopf causal/no causal, prediccion, cancelacion y espectral. |
+| [`adaptive_filtering.py`](adaptive_filtering.py) | Filtrado adaptativo TRS-5: LMS/NLMS/RLS, misadjustment, identificacion y cancelacion. |
+| [`discrete_transforms.py`](discrete_transforms.py) | DCT-II ortonormal, KLT/PCA, wavelets Haar/db2 y banco QMF con reconstruccion perfecta. |
+| [`media_compression.py`](media_compression.py) | Compresion de imagen DCT (JPEG), video DCT/DPCM, audio DCT y LPC de voz. |
+| [`fixed_point_dsp.py`](fixed_point_dsp.py) | Punto fijo DSP: formatos Q, redondeo/overflow, FIR/biquad enteros, ciclos limite y coste. |
+| [`channel_coding.py`](channel_coding.py) | FEC: convolucional+Viterbi, Hamming, LDPC (PEG+BP), polar SC y turbo BCJR. |
+| [`carrier_symbol_synchronization.py`](carrier_symbol_synchronization.py) | Sincronizacion: Kay CFO, PLL, Gardner y busqueda ML de timing. |
+| [`ofdm_modulation.py`](ofdm_modulation.py) | OFDM: IFFT/CP, multipath, pilotos LS/MMSE, CFO por CP, PAPR/clipping y BER. |
+| [`mimo_communications.py`](mimo_communications.py) | MIMO: capacidad/waterfilling, precodificacion MRT/ZF/MMSE, Alamouti y diversidad MRC. |
+| [`sensor_array_processing.py`](sensor_array_processing.py) | Arrays: DAS/MVDR, DoA, TDOA y Kalman de fusion. |
 | [`stft.py`](stft.py) | Transformada de Fourier de Tiempo Reducido (STFT) 2D y espectrograma de potencia en decibelios. |
 | [`dtmf.py`](dtmf.py) | Señalización dual ITU-T Q.23 (16 teclas) y detector de tonos por algoritmo de Goertzel con validación de *twist*. |
 | [`welch.py`](welch.py) | Estimador de densidad espectral de potencia (PSD) promediando periodogramas sobre tramas solapadas con verificación de Parseval. |
@@ -87,4 +103,4 @@ print(f"Ventana identificada: {inv.window_kind.value}, L estimado: {inv.estimate
 ```powershell
 python -m pytest tests/test_signals_*.py -v
 ```
-Verifica las 91 pruebas automatizadas del motor.
+Verifica la suite de señales vigente sobre este commit (ver `SIGNALS_COVERAGE_MATRIX.md` en docs/labs para la cifra ejecutada).

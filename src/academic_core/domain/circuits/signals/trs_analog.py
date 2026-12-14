@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: MIT
-"""TRS: Transmissió de Senyals - Modulacions Analògiques Avançades.
+"""Comunicaciones analogicas (nombre heredado trs_analog.py).
+
+El prefijo heredado "trs_" no corresponde a Tractament del Senyal (230918).
+Cubre modulacion analogica: AM/DSB/SSB/FM.
 
 Cobreix el temari complet de modulació analògica de TRS (ETSETB / UPC):
 - Modulació Lineal AM:
@@ -162,6 +165,10 @@ def generate_ssb(
     omega_m = 2.0 * math.pi * fm
     omega_c = 2.0 * math.pi * fc
     sb = sideband.lower().strip()
+    if sb not in ("usb", "lsb"):
+        raise ValueError(f"sideband debe ser 'usb' o 'lsb', recibido: {sideband!r}")
+    if fm <= 0 or fc <= 0:
+        raise ValueError("fm y fc deben ser estrictamente positivas.")
     sign = -1.0 if sb == "usb" else 1.0
 
     # Per a to pur m(t) = cos(wm*t), m_hat(t) = sin(wm*t)
@@ -286,3 +293,61 @@ def snr_post_detection_fm(snr_base: float, beta: float) -> float:
     SNR_out = 3 * beta^2 * (beta + 1) * SNR_b = 3 * beta^2 * (BT / 2W) * SNR_b
     """
     return 3.0 * (beta**2) * (beta + 1.0) * snr_base
+
+
+def _analytic_signal_fft(x: Sequence[float]) -> List[complex]:
+    """Senal analitica via FFT (Hilbert): doble frecuencias positivas, anula negativas."""
+    from academic_core.domain.circuits.signals.backend import backend as _be
+
+    n = len(x)
+    if n == 0:
+        return []
+    spectrum = _be.fft([complex(v) for v in x], n=n)
+    h = [0.0] * n
+    if n % 2 == 0:
+        h[0] = 1.0
+        h[n // 2] = 1.0
+        for k in range(1, n // 2):
+            h[k] = 2.0
+    else:
+        h[0] = 1.0
+        for k in range(1, (n + 1) // 2):
+            h[k] = 2.0
+    filtered = [spectrum[k] * h[k] for k in range(n)]
+    return _be.ifft(filtered, n=n)
+
+
+def demodulate_fm_signal(samples: Sequence[float], sample_rate_hz: float, carrier_hz: float, freq_deviation_hz: float) -> List[float]:
+    """Demodula FM de tono puro por frecuencia instantanea (cuadratura Hilbert).
+
+    Para s(t) = Ac cos(2pi fc t + beta sin(2pi fm t)) con beta = delta_f/fm,
+    la frecuencia instantanea es fc + delta_f*cos(2pi fm t), luego
+    m_hat = (f_inst - fc)/delta_f recupera el tono modulador normalizado.
+    """
+    if sample_rate_hz <= 0 or carrier_hz < 0 or freq_deviation_hz <= 0:
+        raise ValueError("sample_rate > 0, carrier >= 0 y desviacion > 0 requeridos.")
+    x = [float(v) for v in samples]
+    if len(x) < 4:
+        raise ValueError("Se necesitan al menos 4 muestras para demodular FM.")
+    analytic = _analytic_signal_fft(x)
+    phases = [math.atan2(z.imag, z.real) for z in analytic]
+    # Desenvoltura de fase
+    unwrapped = [phases[0]]
+    offset = 0.0
+    for k in range(1, len(phases)):
+        d = phases[k] - phases[k - 1]
+        if d > math.pi:
+            offset -= 2.0 * math.pi
+        elif d < -math.pi:
+            offset += 2.0 * math.pi
+        unwrapped.append(phases[k] + offset)
+    out: List[float] = []
+    dt = 1.0 / sample_rate_hz
+    for k in range(len(x)):
+        if k == 0:
+            dphi = unwrapped[1] - unwrapped[0]
+        else:
+            dphi = unwrapped[k] - unwrapped[k - 1]
+        f_inst = dphi / (2.0 * math.pi * dt)
+        out.append((f_inst - carrier_hz) / freq_deviation_hz)
+    return out

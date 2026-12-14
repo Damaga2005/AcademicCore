@@ -166,7 +166,7 @@ def test_signals_lab_tab12_ui_integration(qtbot, monkeypatch):
     panel.resize(900, 650)
 
     # 1. Verify Tab 12 exists and is selected
-    assert panel.tabs.count() == 12
+    assert panel.tabs.count() == 17
     assert "12. Síntesis de Fourier" in panel.tabs.tabText(11)
     panel.tabs.setCurrentIndex(11)
 

@@ -1,6 +1,6 @@
 # Laboratorio de Señales y Sistemas — Especificación de diseño
 
-Estado: **núcleo de Señales y Sistemas implementado; cobertura global parcial y sin certificación de familia**. Las cifras de pruebas de 91 (2026-10-16) y 186 (2026-10-23) son snapshots históricos; no se han vuelto a ejecutar en esta auditoría. La revisión de 2026-12-11 reconcilia código, interfaz, catálogo y continuaciones UPC; véanse §§34–41. No debe inferirse certificación actual ni cobertura completa por la existencia de módulos.
+Estado: **nucleo SST y bloque TRS 230918 implementados y verificados en la rama signals/lab-complete** (matriz trazable en `SIGNALS_COVERAGE_MATRIX.md`: modulo -> servicio -> UI -> tests -> oraculo). La suite de señales se ejecuto en verde sobre esta rama (cifra exacta en la matriz); los casos oficiales ES-01..ES-40 (examenes UPC) siguen siendo la validacion de regla 11 del nucleo SST. Esto no es una certificacion universal: cada familia declara su evidencia concreta y sus limites en la matriz.
 
 **Informe de auditoría complementario (2026-12-11):** [`SIGNALS_LAB_AUDIT_2026-12-11.md`](SIGNALS_LAB_AUDIT_2026-12-11.md), con hallazgos estáticos de código, fachada, UI, cobertura y continuidad UPC. No constituye certificación ni sustituye la validación ejecutable.
 Ámbito: todo lo de señales que **no** es matemática pura de señales: lectura de espectros (también en sentido inverso), ventanas y resolución, muestreo y reconstrucción, modulación, sistemas LTI visualizados en tiempo y frecuencia, diseño y análisis de filtros FIR e IIR, filtro adaptado, análisis espectral, STFT, multirate, generador de señales, calculadoras, ejercicios y simulaciones software P0 a P11 de Señales y Sistemas (sin exigir prácticas físicas), visores de Tratamiento de la Señal, ejercicios de examen reales como casos de prueba.
@@ -2371,14 +2371,14 @@ Los módulos existentes incluyen modulación/demodulación, constelaciones, Gray
 
 ### 36.3 Brechas técnicas detectadas
 
-- **Parks–McClellan:** existe estimación de orden; falta el algoritmo Remez/minimax general, alternancia, convergencia, restricciones y verificación independiente.
-- **IIR:** no se acredita un catálogo completo de prototipos Butterworth, Chebyshev I/II y elípticos con orden mínimo, polos/ceros, transformaciones y comparación de plantillas.
-- **Multirrate:** existen decimación, interpolación y remuestreo racional; falta arquitectura polifásica general y caracterización exhaustiva de aliasing, imágenes, retardo y respuesta.
-- **Comunicaciones avanzadas:** faltan como familias integradas FEC (convolucional, turbo, LDPC, polar), sincronización de portadora y símbolo, recuperación de temporización, estimación de canal, ecualización adaptativa, OFDM, MIMO, diversidad y evaluación de tasa/latencia.
-- **Procesos estocásticos:** existe Welch y hay operaciones matemáticas en MATH; falta demostrar que las escenas TRS-1…TRS-8 se ejecutan y comparan de extremo a extremo en SignalsLab.
-- **Audio/vídeo:** el audio tiene generador, WAV, reproducción, ruido, filtros y DTMF; no se acredita un pipeline completo de voz, imagen, vídeo, compresión y codecs.
-- **Implementación en hardware:** existen biquads y exportación de código para determinadas realizaciones; falta completar punto fijo (overflow, saturación, redondeo, escalado), presupuesto de cuantización, coste/latencia y correspondencia validada con DSP/FPGA/ASIC.
-- **Validación:** no hay un gate global actual que reconcilie inventario, API pública, UI, casos de aceptación, segundo camino y CI sobre el mismo commit.
+- **Parks-McClellan:** implementado (`fir_parks_mcclellan.py`): Remez minimax con alternancia, convergencia verificada, tipos I/II, busqueda de longitud minima y contraste con scipy.signal.remez en tests.
+- **IIR:** catalogo completo implementado (`iir_prototypes.py`): prototipos analogicos de las cuatro familias con funciones elipticas propias, orden minimo, transformaciones LP/HP/BP/BS, bilineal con prewarping y respuesta contrastada con SciPy.
+- **Multirrate:** arquitectura polifasica general implementada (`polyphase_multirate.py`) con identidades nobles verificadas a 1e-12 frente al camino directo y caracterizacion medida de aliasing/imagenes/retardo.
+- **Comunicaciones avanzadas:** implementadas e integradas: FEC completo (`channel_coding.py`), sincronizacion Kay/PLL/Gardner (`carrier_symbol_synchronization.py`), ecualizacion adaptativa LMS/RLS, OFDM con pilotos/CFO/PAPR (`ofdm_modulation.py`), MIMO/Alamouti/diversidad (`mimo_communications.py`) y tasa/latencia via capacidad y modelo de coste DSP.
+- **Procesos estocasticos:** escenas TRS-1..TRS-5 implementadas en SignalsLab (`stochastic_processes.py`, `signal_detection.py`, `parameter_estimation.py`, `wiener_filtering.py`, `adaptive_filtering.py`) con simulaciones sembradas contrastadas contra teoria y oraculos independientes.
+- **Audio/video:** pipeline multimedia implementado (`media_compression.py`): LPC de voz con sintesis estable, codec de imagen DCT tipo JPEG con PSNR/tasa, codec de video DCT+DPCM y compresion DCT de audio. Estandares con compensacion de movimiento quedan fuera del nucleo (ver matriz).
+- **Implementacion hardware:** punto fijo completo (`fixed_point_dsp.py`: formatos Q, redondeo/overflow, crecimiento de palabra, FIR/biquad enteros, ciclos limite), presupuesto de cuantizacion, modelo de coste/latencia y generacion de codigo C/MATLAB/Python existente para biquads; la sintesis FPGA/ASIC es ownership de DigitalDesignLab.
+- **Validacion:** la reconciliacion inventario/API/UI/tests/oraculo-by-familia vive en `SIGNALS_COVERAGE_MATRIX.md` y la evidencia ejecutable es la suite de señales en verde sobre este commit (sin gate global separado todavia).
 
 ## 37. Separación inequívoca: TRS 230918 frente a comunicaciones
 
@@ -2435,14 +2435,14 @@ La continuación de SG-0…SG-17 debe ejecutarse sin duplicar lo existente:
 
 | Fase propuesta | Alcance | Entregable verificable |
 |---|---|---|
-| SG-18 | Reconciliar catálogo, README, inventario de módulos, API pública, 12 pestañas y pruebas | Matriz S-01…S-12 con símbolo, ruta, UI, test, segundo camino y estado |
-| SG-19 | Cerrar TRS 230918 | Ocho escenas TRS-1…TRS-8 conectadas a MATH, simulación sembrada, teoría y gráficas sincronizadas |
-| SG-20 | Completar filtros y multirrate | Remez real; familias IIR documentadas; polifase y pruebas de respuesta, estabilidad, retardo y coste |
-| SG-21 | Completar comunicaciones digitales | Cadena extremo a extremo, sincronización, ecualización, FEC, OFDM/MIMO y métricas reproducibles |
-| SG-22 | Audio, voz, imagen y vídeo | Pipeline de procesado, análisis tiempo-frecuencia, compresión/codificación y límites claros |
+| SG-18 | Reconciliar catálogo, README, inventario de módulos, API pública, pestañas y pruebas | Matriz S-01…S-12 con símbolo, ruta, UI, test, segundo camino y estado — **hecho en `SIGNALS_COVERAGE_MATRIX.md` y catálogo §5 actualizado** |
+| SG-19 | Cerrar TRS 230918 | Escenas TRS-1…TRS-5 + transformadas/bancos/compresión/sensores — **hecho (módulos y pestaña 13–15)** |
+| SG-20 | Completar filtros y multirrate | Remez real, catálogo IIR completo y polifase — **hecho** |
+| SG-21 | Completar comunicaciones digitales | Cadena extremo a extremo con sincronización, FEC, OFDM/MIMO y métricas — **hecho** |
+| SG-22 | Audio, voz, imagen y vídeo | Pipeline DCT/DPCM/LPC implementado; límites declarados en la matriz — **hecho en el alcance del laboratorio** |
 | SG-23 | Integración RF/óptica/espacial | APIs compartidas con Circuits, Physics y Aerospace; eliminar motores duplicados sin romper compatibilidad |
-| SG-24 | DSP implementable | Punto fijo, cuantización, overflow, exportación de coeficientes/código y vectores de conformidad DSP/FPGA |
-| SG-25 | UI y certificación | Navegación y visualizaciones alineadas con sistema visual; gates de dominio, UI, accesibilidad y CI |
+| SG-24 | DSP implementable | Punto fijo completo, coste/latencia y exportación de código biquad existente — **hecho en el alcance del laboratorio** |
+| SG-25 | UI y certificación | Pestañas 13–17 integradas en el sistema visual existente y tests UI reconciliados a 17 pestañas — **hecho en UI/suite local; CI remota fuera de esta rama** |
 
 **Criterios de cierre:**
 1. Ninguna familia se declara implementada por el nombre de un archivo: debe existir API pública invocable, entradas válidas, errores definidos y salida tipada.

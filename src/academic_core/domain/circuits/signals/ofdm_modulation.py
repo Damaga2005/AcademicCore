@@ -1,0 +1,331 @@
+# SPDX-License-Identifier: MIT
+"""OFDM: modulacion IFFT, prefijo ciclico, pilotos, CFO, PAPR y BER.
+
+Tema: cadena OFDM completa y verificable — modulador IFFT unitario con
+prefijo ciclico (CP), canal multipath FIR (sin ISI si CP >= longitud del
+canal), estimacion de canal por pilotos LS con interpolacion lineal,
+ecualizacion ZF/MMSE por subportadora, estimacion de CFO por correlacion
+del CP, medida de PAPR y recorte (clipping), y simulacion de BER
+sembrada para BPSK/QPSK/16-QAM sobre AWGN y multipath.
+"""
+
+from __future__ import annotations
+
+import cmath
+import math
+import random
+from dataclasses import dataclass
+from typing import List, Optional, Sequence, Tuple
+
+from academic_core.domain.circuits.signals.backend import backend
+from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
+
+
+def _ifft_ortho(x: Sequence[complex]) -> List[complex]:
+    n = len(x)
+    return [v * math.sqrt(n) for v in backend.ifft([complex(v) for v in x], n=n)]
+
+
+def _fft_ortho(x: Sequence[complex]) -> List[complex]:
+    n = len(x)
+    return [v / math.sqrt(n) for v in backend.fft([complex(v) for v in x], n=n)]
+
+
+def ofdm_modulate(symbols: Sequence[Sequence[complex]], cp_len: int) -> List[complex]:
+    """Modulador OFDM: IFFT unitaria por simbolo + prefijo ciclico."""
+    if cp_len < 0:
+        raise SignalsError(SignalsStatus.INVALID, "cp_len debe ser >= 0")
+    if not symbols or not symbols[0]:
+        raise SignalsError(SignalsStatus.EMPTY, "Se necesita al menos un simbolo OFDM")
+    n_sub = len(symbols[0])
+    out: List[complex] = []
+    for sym in symbols:
+        if len(sym) != n_sub:
+            raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "Todos los simbolos deben tener igual numero de subportadoras")
+        time_sym = _ifft_ortho([complex(v) for v in sym])
+        if cp_len:
+            out.extend(time_sym[-cp_len:])
+        out.extend(time_sym)
+    return out
+
+
+def ofdm_demodulate(samples: Sequence[complex], n_sub: int, cp_len: int) -> List[List[complex]]:
+    """Demodulador OFDM: retira el CP y aplica FFT unitaria por simbolo."""
+    if n_sub < 2 or cp_len < 0:
+        raise SignalsError(SignalsStatus.INVALID, "n_sub >= 2 y cp_len >= 0 requeridos")
+    block = n_sub + cp_len
+    vals = [complex(v) for v in samples]
+    if len(vals) % block != 0:
+        raise SignalsError(SignalsStatus.INVALID, "La longitud debe ser multiplo de n_sub+cp_len")
+    out: List[List[complex]] = []
+    for start in range(0, len(vals), block):
+        segment = vals[start + cp_len: start + block]
+        out.append(_fft_ortho(segment))
+    return out
+
+
+def apply_multipath_channel(samples: Sequence[complex], taps: Sequence[complex]) -> List[complex]:
+    """Convolucion lineal con el canal FIR (salida truncada a la entrada, con cola cero al final descartada)."""
+    if not taps:
+        raise SignalsError(SignalsStatus.EMPTY, "El canal no puede estar vacio")
+    out: List[complex] = []
+    x = [complex(v) for v in samples]
+    for n in range(len(x)):
+        acc = 0.0j
+        for k, hk in enumerate(taps):
+            if n - k >= 0:
+                acc += complex(hk) * x[n - k]
+        out.append(acc)
+    return out
+
+
+def channel_frequency_response(taps: Sequence[complex], n_sub: int) -> List[complex]:
+    """H[k] = sum_l h[l] e^{-j2pi k l/N} para k=0..N-1."""
+    out = []
+    for k in range(n_sub):
+        acc = 0.0j
+        for l, hk in enumerate(taps):
+            acc += complex(hk) * cmath.exp(complex(0.0, -2.0 * math.pi * k * l / n_sub))
+        out.append(acc)
+    return out
+
+
+def papr_db(samples: Sequence[complex]) -> float:
+    """PAPR = max|x|^2 / media(|x|^2) en dB."""
+    vals = [abs(complex(v)) ** 2 for v in samples]
+    if not vals:
+        raise SignalsError(SignalsStatus.EMPTY, "Senal vacia")
+    mean_pow = sum(vals) / len(vals)
+    if mean_pow <= 0:
+        raise SignalsError(SignalsStatus.INVALID, "Potencia media nula")
+    return 10.0 * math.log10(max(vals) / mean_pow)
+
+
+def ofdm_clip(samples: Sequence[complex], clip_ratio: float) -> Tuple[List[complex], List[complex]]:
+    """Recorte duro a clip_ratio * RMS (devuelve (recortada, error))."""
+    if clip_ratio <= 0:
+        raise SignalsError(SignalsStatus.INVALID, "clip_ratio debe ser > 0")
+    x = [complex(v) for v in samples]
+    rms = math.sqrt(sum(abs(v) ** 2 for v in x) / len(x)) if x else 0.0
+    thr = clip_ratio * rms
+    out: List[complex] = []
+    err: List[complex] = []
+    for v in x:
+        mag = abs(v)
+        clipped = v * (thr / mag) if mag > thr else v
+        out.append(clipped)
+        err.append(clipped - v)
+    return out, err
+
+
+def estimate_ofdm_cfo_cp(samples: Sequence[complex], n_sub: int, cp_len: int) -> float:
+    """CFO (ciclos/muestra) por correlacion CP-cola (metodo de Moose simplificado).
+
+    Usa solo el primer simbolo: R = sum_{n=0}^{cp-1} y[n] conj(y[n+N])
+    tiene fase -2 pi F_off N (el CP repite la cola del cuerpo), luego
+    F_off = -angle(R) / (2 pi N).
+    """
+    if n_sub < 2 or cp_len < 1 or len(samples) < n_sub + cp_len:
+        raise SignalsError(SignalsStatus.INVALID, "Parametros invalidos para estimar CFO por CP")
+    acc = 0.0j
+    for n in range(cp_len):
+        acc += complex(samples[n]) * complex(samples[n + n_sub]).conjugate()
+    if acc == 0:
+        raise SignalsError(SignalsStatus.NUMERICAL_ERROR, "Correlacion CP nula")
+    return -cmath.phase(acc) / (2.0 * math.pi * n_sub)
+
+
+def apply_cfo(samples: Sequence[complex], cfo_norm: float) -> List[complex]:
+    """Aplica rampa de fase e^{j2pi F n} (F en ciclos/muestra)."""
+    return [complex(v) * cmath.exp(complex(0.0, 2.0 * math.pi * cfo_norm * n)) for n, v in enumerate(samples)]
+
+
+def correct_cfo(samples: Sequence[complex], cfo_norm: float) -> List[complex]:
+    """Elimina la rampa de fase estimada."""
+    return apply_cfo(samples, -cfo_norm)
+
+
+def estimate_channel_ls_pilots(received_symbol: Sequence[complex], pilot_positions: Sequence[int], pilot_values: Sequence[complex]) -> List[complex]:
+    """LS en pilotos + interpolacion lineal compleja sobre las subportadoras."""
+    n = len(received_symbol)
+    if len(pilot_positions) != len(pilot_values) or not pilot_positions:
+        raise SignalsError(SignalsStatus.INVALID, "Pilotos invalidos")
+    H = [0.0j] * n
+    estimates: List[complex] = []
+    for pos, pv in zip(pilot_positions, pilot_values):
+        if pv == 0:
+            raise SignalsError(SignalsStatus.INVALID, "El valor del piloto no puede ser cero")
+        estimates.append(complex(received_symbol[pos]) / complex(pv))
+    order = sorted(range(len(pilot_positions)), key=lambda i: pilot_positions[i])
+    pos_sorted = [pilot_positions[i] for i in order]
+    est_sorted = [estimates[i] for i in order]
+    for k in range(n):
+        if k <= pos_sorted[0]:
+            H[k] = est_sorted[0]
+        elif k >= pos_sorted[-1]:
+            H[k] = est_sorted[-1]
+        else:
+            for idx in range(len(pos_sorted) - 1):
+                if pos_sorted[idx] <= k <= pos_sorted[idx + 1]:
+                    span = pos_sorted[idx + 1] - pos_sorted[idx]
+                    frac = (k - pos_sorted[idx]) / span if span else 0.0
+                    H[k] = est_sorted[idx] * (1.0 - frac) + est_sorted[idx + 1] * frac
+                    break
+    return H
+
+
+def equalize_symbol(received: Sequence[complex], channel_est: Sequence[complex], noise_var_per_subcarrier: float = 0.0, method: str = "mmse") -> List[complex]:
+    """Ecualiza por subportadora: ZF (Y/H) o MMSE (conj(H)Y/(|H|^2+sigma2))."""
+    if len(received) != len(channel_est):
+        raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "Recepcion y canal con igual longitud requeridas")
+    out: List[complex] = []
+    for y, h in zip(received, channel_est):
+        if method == "zf":
+            if h == 0:
+                raise SignalsError(SignalsStatus.NUMERICAL_ERROR, "Canal nulo en una subportadora (ZF imposible)")
+            out.append(complex(y) / complex(h))
+        elif method == "mmse":
+            denom = abs(complex(h)) ** 2 + noise_var_per_subcarrier
+            out.append(complex(h).conjugate() * complex(y) / denom if denom > 0 else 0.0j)
+        else:
+            raise SignalsError(SignalsStatus.INVALID, "method debe ser 'zf' o 'mmse'")
+    return out
+
+
+def constellation_points(kind: str) -> List[Tuple[complex, Tuple[int, ...]]]:
+    """Constelacion con bits asociados (Gray en QPSK/16QAM). Forma (punto, bits)."""
+    k = kind.lower().strip()
+    if k == "bpsk":
+        return [(-1.0 + 0j, (0,)), (1.0 + 0j, (1,))]
+    if k == "qpsk":
+        pts = []
+        for bits in [(0, 0), (0, 1), (1, 1), (1, 0)]:
+            i_g = 1.0 if bits[0] else -1.0
+            q_g = 1.0 if bits[1] else -1.0
+            pts.append((complex(i_g, q_g) / math.sqrt(2.0), bits))
+        return pts
+    if k == "16qam":
+        levels = [-3.0, -1.0, 1.0, 3.0]
+        gray = [(0, 0), (0, 1), (1, 1), (1, 0)]
+        pts = []
+        for bi, bbits in enumerate(gray):
+            for bq, qbits in enumerate(gray):
+                pts.append((complex(levels[bi], levels[bq]) / math.sqrt(10.0), bbits + qbits))
+        return pts
+    raise SignalsError(SignalsStatus.INVALID, f"Constelacion desconocida: {kind!r}")
+
+
+def _nearest_point(value: complex, constellation: Sequence[Tuple[complex, Tuple[int, ...]]]) -> Tuple[complex, Tuple[int, ...]]:
+    return min(constellation, key=lambda pb: abs(value - pb[0]))
+
+
+@dataclass(frozen=True)
+class OfdmBerResult:
+    ber: float
+    ser: float
+    bit_errors: int
+    symbol_errors: int
+    total_bits: int
+    total_symbols: int
+    papr_mean_db: float
+    papr_max_db: float
+    csi_quality: str
+
+
+def simulate_ofdm_ber(
+    kind: str = "qpsk",
+    n_sub: int = 64,
+    cp_len: int = 16,
+    channel_taps: Optional[Sequence[complex]] = None,
+    snr_db: float = 10.0,
+    n_symbols: int = 40,
+    seed: int = 1234,
+    csi: str = "perfect",
+    pilot_spacing: int = 8,
+    cfo_norm: float = 0.0,
+) -> OfdmBerResult:
+    """Cadena OFDM sembrada completa y medida de BER/SER/PAPR.
+
+    ``csi``: 'perfect' (canal exacto conocido), 'pilot_ls' (pilotos comb
+    cada ``pilot_spacing`` subportadoras, LS + interpolacion, MMSE) o
+    'none' (sin ecualizar). El CFO aplicado se corrige con el estimador
+    CP antes de demodular cuando cfo_norm != 0.
+    """
+    constellation = constellation_points(kind)
+    bits_per_symbol = len(constellation[0][1])
+    rng = random.Random(seed)
+    taps = [complex(v) for v in channel_taps] if channel_taps is not None else [1.0 + 0.0j]
+    if cp_len < len(taps) - 1 and csi == "perfect":
+        pass  # se permite para medir el error con CP corto
+    pilot_positions = list(range(0, n_sub, pilot_spacing)) if csi == "pilot_ls" else []
+    pilot_value = 1.0 + 0.0j
+    # Generar simbolos por posicion.
+    symbols: List[List[complex]] = []
+    info_positions_all: List[List[int]] = []
+    for _sym in range(n_symbols):
+        row: List[complex] = []
+        data_idx: List[int] = []
+        for pos in range(n_sub):
+            if csi == "pilot_ls" and pos in pilot_positions:
+                row.append(pilot_value)
+            else:
+                pt, _bits = constellation[rng.randrange(len(constellation))]
+                row.append(pt)
+                data_idx.append(pos)
+        symbols.append(row)
+        info_positions_all.append(data_idx)
+    # Potencia media por subportadora en tiempo (Parseval unitario): Es=1
+    # para constelaciones normalizadas arriba. Ruido AWGN: var por muestra
+    # temporal = N0 con SNR = Es / N0  (por subportadora equivalente).
+    es = 1.0
+    n0 = es / (10.0 ** (snr_db / 10.0))
+    wave = ofdm_modulate(symbols, cp_len)
+    paprs = []
+    block = n_sub + cp_len
+    for s_idx in range(n_symbols):
+        paprs.append(papr_db(wave[s_idx * block:(s_idx + 1) * block]))
+    received_wave = apply_multipath_channel(wave, taps)
+    if cfo_norm != 0.0:
+        received_wave = apply_cfo(received_wave, cfo_norm)
+        cfo_est = estimate_ofdm_cfo_cp(received_wave, n_sub, cp_len)
+        received_wave = correct_cfo(received_wave, cfo_est)
+    noisy: List[complex] = []
+    for v in received_wave:
+        noisy.append(v + complex(rng.gauss(0, math.sqrt(n0 / 2.0)), rng.gauss(0, math.sqrt(n0 / 2.0))))
+    freq_symbols = ofdm_demodulate(noisy, n_sub, cp_len)
+    H_true = channel_frequency_response(taps, n_sub)
+    bit_errors = 0
+    symbol_errors = 0
+    total_bits = 0
+    total_symbols = 0
+    pilot_values = [pilot_value] * len(pilot_positions)
+    for s_idx, recv_sym in enumerate(freq_symbols):
+        if csi == "perfect":
+            est_sym = equalize_symbol(recv_sym, H_true, n0, method="mmse")
+        elif csi == "pilot_ls":
+            H_est = estimate_channel_ls_pilots(recv_sym, pilot_positions, pilot_values)
+            est_sym = equalize_symbol(recv_sym, H_est, n0, method="mmse")
+        elif csi == "none":
+            est_sym = list(recv_sym)
+        else:
+            raise SignalsError(SignalsStatus.INVALID, "csi debe ser 'perfect', 'pilot_ls' o 'none'")
+        for pos in info_positions_all[s_idx]:
+            total_symbols += 1
+            total_bits += bits_per_symbol
+            true_pt = symbols[s_idx][pos]
+            dec_pt, dec_bits = _nearest_point(est_sym[pos], constellation)
+            if dec_pt != true_pt:
+                symbol_errors += 1
+            true_bits = next(bits for pt, bits in constellation if pt == true_pt)
+            bit_errors += sum(1 for a, b in zip(dec_bits, true_bits) if a != b)
+    return OfdmBerResult(
+        ber=bit_errors / total_bits if total_bits else 0.0,
+        ser=symbol_errors / total_symbols if total_symbols else 0.0,
+        bit_errors=bit_errors,
+        symbol_errors=symbol_errors,
+        total_bits=total_bits,
+        total_symbols=total_symbols,
+        papr_mean_db=sum(paprs) / len(paprs) if paprs else 0.0,
+        papr_max_db=max(paprs) if paprs else 0.0,
+        csi_quality=csi,
+    )

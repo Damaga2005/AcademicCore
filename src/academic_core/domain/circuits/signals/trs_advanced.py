@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: MIT
-"""TRS Avanzado: Transmisión Digital con Deterioros Reales de Canal e Instrumentación DSO.
+"""Comunicaciones digitales avanzadas (nombre heredado trs_advanced.py).
 
-Ampliaciones avanzadas para Telecomunicaciones y TRS (ETSETB / UPC):
+El prefijo heredado "trs_" no corresponde a Tractament del Senyal (230918):
+este modulo es de comunicaciones digitales con deterioros de canal.
+
+Contenido:
 - Modelado de Constelaciones M-arias de Alta Densidad (64-QAM, 256-QAM, 16-APSK, 32-APSK).
 - Codificación y Detección con Mapeo de Gray vs Mapeo Natural (Binary).
 - Simulador de Canal con Deterioros Físicos de Hardware:

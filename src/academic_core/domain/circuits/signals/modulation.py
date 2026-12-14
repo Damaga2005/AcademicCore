@@ -155,3 +155,57 @@ def check_fdm_spectral_overlap(
         min_required_fm=min_fm,
         overlaps=overlaps,
     )
+
+
+@dataclass(frozen=True)
+class TdmReport:
+    """Informe de una trama TDM (multiplexacion por division de tiempo)."""
+
+    n_channels: int
+    samples_per_channel: int
+    frame_count: int
+    channel_rate_hz: float
+    slot_rate_hz: float
+    aggregate_rate_hz: float
+
+
+def tdm_multiplex(channels: List[Sequence[float]], channel_rate_hz: float) -> Tuple[List[float], TdmReport]:
+    """Multiplexa canales en tiempo: round-robin muestra a muestra por frame.
+
+    Todos los canales deben tener igual numero de muestras. La tasa de
+    ranura (slot) es n_canales * tasa_por_canal.
+    """
+    if not channels or any(len(ch) == 0 for ch in channels):
+        raise SignalsError(SignalsStatus.EMPTY, "Se necesita al menos un canal con muestras")
+    lengths = {len(ch) for ch in channels}
+    if len(lengths) != 1:
+        raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "Todos los canales deben tener igual longitud")
+    if channel_rate_hz <= 0:
+        raise SignalsError(SignalsStatus.INVALID, "channel_rate_hz debe ser > 0")
+    n_per = lengths.pop()
+    mux: List[float] = []
+    for idx in range(n_per):
+        for ch in channels:
+            mux.append(float(ch[idx]))
+    report = TdmReport(
+        n_channels=len(channels),
+        samples_per_channel=n_per,
+        frame_count=n_per,
+        channel_rate_hz=channel_rate_hz,
+        slot_rate_hz=channel_rate_hz * len(channels),
+        aggregate_rate_hz=channel_rate_hz * len(channels),
+    )
+    return mux, report
+
+
+def tdm_demultiplex(mux: Sequence[float], n_channels: int, samples_per_channel: int) -> List[List[float]]:
+    """Inversa de ``tdm_multiplex`` (round-robin por ranura)."""
+    if n_channels < 1 or samples_per_channel < 1:
+        raise SignalsError(SignalsStatus.INVALID, "n_channels y samples_per_channel >= 1 requeridos")
+    if len(mux) != n_channels * samples_per_channel:
+        raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "La senal multiplexada tiene longitud incorrecta")
+    channels: List[List[float]] = [[] for _ in range(n_channels)]
+    for frame in range(samples_per_channel):
+        for ch in range(n_channels):
+            channels[ch].append(float(mux[frame * n_channels + ch]))
+    return channels
