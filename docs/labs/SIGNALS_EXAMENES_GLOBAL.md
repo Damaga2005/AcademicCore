@@ -302,3 +302,22 @@ Notas:
 - La instalación del Chromium de gstack `browse` quedó cancelada por un
   reinicio del servidor a mitad de descarga (build 1208 incompleto);
   quedó sustituida por el namespace `tools.browser` del harness.
+
+
+## Decimotercera pasada (2026-12-14): UIUC-mirror ZJUI, Imperial por navegador — sin tests nuevos
+
+- **UIUC ECE210 vía espejo ZJUI** (instituto conjunto Zhejiang–Illinois,
+  repo GitHub de estudiante `jiadong5/ECE210_SP22_ZJUI`): descargado
+  `ECE210_Midterm_2022.pdf` (2,7 MB) y OCR de 8 páginas. El documento es la
+  **copia entregada por un estudiante** (nombre/ID en portada, respuestas
+  manuscritas del alumno a los Ques. 1–6 de circuitos/phasors), no la
+  solución oficial → no utilizable como respuesta oficial regla 11.
+  El usuario confirma que **no tiene cuenta UIUC**: la vía de credenciales
+  queda cerrada salvo aportación propia de ficheros.
+- **Imperial College vía navegador real**: la página EEE enlaza «Past
+  papers» a `intranet.ee.ic.ac.uk/.../listpp.aspx`; la navegación en el
+  navegador del usuario termina en `ERR_CONNECTION_TIMED_OUT` (host de
+  intranet inalcanzable desde fuera). Confirmado también por navegador,
+  no solo por shell.
+- **UIUC directo**: la pestaña del navegador quedó en «401 - Unauthorized»
+  sobre `ECE210_FA24_EXAM1_sol.pdf` (sign-in HTTP real de Illinois).

@@ -281,7 +281,7 @@ Pantallas del rediseño:
 | SS-14 | Fallo del motor | L de la DFT sin margen de error | hecho: InverseReadingResult con L_interval y delta_k |
 | SS-15 | Existe · falta conectarlo | Audio en vivo | hecho: audio en vivo conectado (pestaña 11: síntesis, filtros, DTMF, reproducción) |
 | SS-16 | Existe · falta conectarlo | Pantallas para el resto del motor | hecho: pantallas para todo el motor (17 pestañas, 13–17 nuevas) |
-| SS-17 | Validar | Validar con los exámenes restantes | tres tandas UPC + corpus global (12 pasadas): ES-41..ES-171 en verde (erratas oficiales; derivados contabilizados aparte); catálogos en docs/labs/SIGNALS_EXAMENES_TANDA1.md, SIGNALS_EXAMENES_TANDA2.md, SIGNALS_EXAMENES_TANDA3.md y SIGNALS_EXAMENES_GLOBAL.md; quedan UIUC tras login (pestaña abierta en el navegador del usuario), Imperial/Stanford tras SSO, China oficial |
+| SS-17 | Validar | Validar con los exámenes restantes | tres tandas UPC + corpus global (13 pasadas): ES-41..ES-171 en verde (erratas oficiales; derivados contabilizados aparte); catálogos en docs/labs/SIGNALS_EXAMENES_TANDA1.md, SIGNALS_EXAMENES_TANDA2.md, SIGNALS_EXAMENES_TANDA3.md y SIGNALS_EXAMENES_GLOBAL.md; quedan UIUC sin cuenta del usuario, Imperial inalcanzable, Stanford SSO, China oficial y parciales |
 | SS-18 | Validar | Catálogo ES de los tests | hecho: catálogo ES en tests (ES-01..ES-40) y §22 de SIGNALS_LAB.md |
 
 #### SS-1 · Expresiones de señal
@@ -398,7 +398,7 @@ Pantallas del rediseño:
 
 - **Tipo:** Validar
 - **Qué hay que hacer:** Validados 2 de 16 PDF (uno de los 16 es copia del final 2025; quedan 13). 30 apartados: 16 cuadran, 2 no, 5 parciales, 7 no soportados). Repetir tras cada ampliación.
-- **Estado:** en curso: tres tandas UPC + corpus global (12 pasadas) procesados (2026-12-14) — ES-41..ES-171 en los ficheros exam de tests/ (contra respuesta oficial legible: ES-110..ES-146, ES-149/ES-150, ES-157..ES-171; enunciado-oficial+oraculo: ES-153..ES-156 Purdue, ES-162/ES-163 Ilmenau; derivados aparte: ES-136 Corea, ES-147/ES-148 China, ES-151/ES-152 Japon OCR); 520 tests de señales en verde y gate global en verde; catálogos en `docs/labs/SIGNALS_EXAMENES_TANDA1.md`, `SIGNALS_EXAMENES_TANDA2.md`, `SIGNALS_EXAMENES_TANDA3.md` y `SIGNALS_EXAMENES_GLOBAL.md`. Quedan: UIUC (401 — el usuario puede iniciar sesión en la pestaña del navegador in-app), Imperial/Stanford EE102A (SSO), China en dominio oficial (SJT/USTC/ZJU) y parciales inventariados. No cerrar SS-17 hasta completar el corpus.
+- **Estado:** en curso: tres tandas UPC + corpus global (13 pasadas) procesados (2026-12-14) — ES-41..ES-171 en los ficheros exam de tests/ (contra respuesta oficial legible: ES-110..ES-146, ES-149/ES-150, ES-157..ES-171; enunciado-oficial+oraculo: ES-153..ES-156 Purdue, ES-162/ES-163 Ilmenau; derivados aparte: ES-136 Corea, ES-147/ES-148 China, ES-151/ES-152 Japon OCR; decimotercera pasada sin tests nuevos); 520 tests de señales en verde y gate global en verde; catálogos en `docs/labs/SIGNALS_EXAMENES_TANDA1.md`, `SIGNALS_EXAMENES_TANDA2.md`, `SIGNALS_EXAMENES_TANDA3.md` y `SIGNALS_EXAMENES_GLOBAL.md`. Quedan: UIUC (401 — el usuario no tiene cuenta; solo cerraría con ficheros aportados por él), Imperial (intranet inalcanzable también por navegador), Stanford EE102A (SSO), China en dominio oficial (SJT/USTC/ZJU) y parciales inventariados. No cerrar SS-17 hasta completar el corpus.
 
 #### SS-18 · Catálogo ES de los tests
 
