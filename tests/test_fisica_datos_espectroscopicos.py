@@ -1307,3 +1307,26 @@ def test_alcl_dominio_declarado():
     assert "v<=9" in dx.PROCEDENCIA_ALCL_EXOMOL["dominio"]
     assert "MoLLIST" in dx.PROCEDENCIA_ALCL_EXOMOL["fuente"]
     assert dx.ALCL_CRUDOS_CM1["A1"] == pytest.approx(481.7761, abs=0.01)
+
+
+def test_kf41_cuarto_desde_exomol():
+    # Niveles X transcritos MoLLIST (41K19F), dominio v<=9/J<=40:
+    # (1,1)=418.592989, (0,1)=0.5486, (1,0)=418.048855 cm-1. R(0) contra E(1,1).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_kf41_cm1(1, 1) == pytest.approx(418.592989, abs=0.02)
+    assert dx.nivel_kf41_cm1(0, 1) == pytest.approx(0.5486, abs=0.005)
+    assert dx.nivel_kf41_cm1(1, 0) == pytest.approx(418.048855, abs=0.02)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_kf41_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(418.592989, abs=0.02)
+
+
+def test_kf41_dominio_declarado():
+    # Isotopologo 41K19F, distinto del 39K19F de la seccion 9.267.
+    # Dominio estandar v<=9/J<=40: fuera de el, residuo medido
+    # 27.00 cm-1 en todo el fichero (v<=10/J<=109).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_KF41_EXOMOL["residuo_max_cm1_dominio_v9_J40"] == pytest.approx(0.14536904378473992, rel=1e-9)
+    assert "v<=9" in dx.PROCEDENCIA_KF41_EXOMOL["dominio"]
+    assert "41K19F" in dx.PROCEDENCIA_KF41_EXOMOL["isotopologo"]
+    assert dx.KF41_CRUDOS_CM1["A1"] == pytest.approx(422.84, abs=0.01)
