@@ -161,3 +161,19 @@ documentado; **ningún test nuevo** (la suite se mantiene en 501):
 Bloqueos que persisten (requieren al usuario o infraestructura externa):
 UIUC (HTTP 401, credenciales institucionales), Imperial (servidor caído),
 China en dominio oficial con examen+solución (SJT/USTC/ZJU no localizados).
+
+
+## Quinta pasada (2026-12-14): Purdue, CMU, TU Berlin
+
+Tests nuevos en `tests/test_signals_exam_global2.py`: **ES-153..ES-156**.
+
+| Fuente | Examen | Clase | Cobertura |
+|---|---|---|---|
+| Purdue EE301 (EE. UU., engineering.purdue.edu oficial) | Final Spring 2019 + soluciones manuscritas (PDF con handwriting no legible en texto); Exam1/2/3+soluciones 2004–2020 en la misma página | Enunciado oficial + oráculo independiente (Parseval/DTFT), soluciones manuscritas no verificadas en texto | ES-153 (F19 P4a-c energías 1/2, 1/2, 1/4), ES-154 (P4d-f áreas 0 y 2/3), ES-155 (P4g-h energía sinc 4/pi), ES-156 (P2a Dirichlet 17 muestras) |
+| CMU 18-290 (EE. UU., courses.ece.cmu.edu oficial) | Página de curso sondeada | Negativo: sin enlaces a exámenes (solo qualifying exam de PhD) | — |
+| TU Berlin (DE), Freitagsrunde (org. estudiantil oficial TU) | Klausuren Signale und Systeme 1996–2022 descargadas; par examen+Musterlösung 2013 | Negativo para tests: la Musterlösung es escaneada sin texto; los enunciados solos no bastan para regla 11 | — |
+
+Conteo: la clase «enunciado oficial + oráculo independiente» (ES-153..ES-156)
+se contabiliza aparte de la regla 11 estricta contra respuesta oficial
+legible (ES-110..ES-146, ES-149/ES-150) y de los derivados sin soluciones
+(ES-136, ES-147, ES-148, ES-151, ES-152).

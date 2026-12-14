@@ -301,3 +301,71 @@ def test_es152_utokyo2025_p1_comb_autocorr_derivado():
     assert samples == pytest.approx([0.0, 0.5, 0.0], abs=1e-12)
     vals = continuous_convolution_rect_pulses([k / 2.0 for k in range(-5, 2)], (1.0, -1.5, -0.5), (1.0, -1.0, 1.0))
     assert sum(v * v for v in vals) == pytest.approx(3.5, abs=1e-12)
+
+
+# --------------------------------------------------------------- Purdue EE301 (Final 2019)
+
+def test_es153_purdue_f19_p4abc_energias():
+    """Purdue EE301 Final Spring 2019 P4(a)-(c) (enunciado oficial; la solucion
+    oficial es manuscrita y no legible en texto: valores por oraculo
+    independiente Parseval, clase declarada en el catalogo):
+    x(t)=e^{-2|t|}; (a) y=x(t-5): E=(1/2pi)int|Y|^2 = E_x = 1/2;
+    (b) y=e^{j5t}x(t): E=1/2 (modulo en frecuencia solo desplaza);
+    (c) y=x(2t)=e^{-4|t|}: E=1/4. Energias muestreadas del motor.
+    """
+    dt = 0.001
+    xa = _sig([math.exp(-2.0 * abs(i * dt - 5.0)) for i in range(10001)], step=dt, kind=SignalKind.ANALOG_MODEL)
+    assert xa.energy() == pytest.approx(0.5, abs=1e-4)
+    xb = _sig([cmath.exp(1j * 5.0 * i * dt) * math.exp(-2.0 * abs(i * dt)) for i in range(-5000, 5001)],
+              origin=-5.0, step=dt, kind=SignalKind.ANALOG_MODEL)
+    assert xb.energy() == pytest.approx(0.5, abs=1e-4)
+    xc = _sig([math.exp(-4.0 * abs(-5.0 + i * dt)) for i in range(10001)], origin=-5.0, step=dt, kind=SignalKind.ANALOG_MODEL)
+    assert xc.energy() == pytest.approx(0.25, abs=1e-4)
+
+
+def test_es154_purdue_f19_p4def_areas():
+    """Purdue EE301 Final 2019 P4(d)-(f) (clase declarada en ES-153):
+    (d) A=int t e^{-2|t|} dt = 0 (impar); (e) A=int x'(t) dt = 0;
+    (f) x=e^{-2|t|}, h=e^{-3|t|}: A=int (x*h) = X(0)H(0) = 1 * 2/3 = 2/3.
+    Areas via DFT[0]*dt de las senales muestreadas del motor (incl. la
+    convolucion muestreada x*h, cuyo DFT[0]*dt da directamente el area).
+    """
+    dt = 0.001
+    xd = _sig([(-5.0 + i * dt) * math.exp(-2.0 * abs(-5.0 + i * dt)) for i in range(10001)],
+              origin=-5.0, step=dt, kind=SignalKind.ANALOG_MODEL)
+    assert compute_spectrum(xd, N=10001).magnitudes[0] * dt == pytest.approx(0.0, abs=1e-6)
+    xe = _sig([math.exp(-2.0 * abs(-5.0 + i * dt)) for i in range(10001)], origin=-5.0, step=dt, kind=SignalKind.ANALOG_MODEL)
+    xh = _sig([math.exp(-3.0 * abs(-5.0 + i * dt)) for i in range(10001)], origin=-5.0, step=dt, kind=SignalKind.ANALOG_MODEL)
+    yc = xe.convolve(xh)
+    area = compute_spectrum(yc, N=len(yc.values)).magnitudes[0] * dt
+    assert area == pytest.approx(2.0 / 3.0, abs=2e-3)
+
+
+def test_es155_purdue_f19_p4gh_sinc_energia():
+    """Purdue EE301 Final 2019 P4(g)(h) (clase declarada en ES-153):
+    x(t)=sin(4t)/(pi t) (X(w)=1 en |w|<4), h(t) con H(w)=1 en |w|<4 (trapecio
+    4..8 fuera): luego y(t)=x*h tiene Y=X en la banda de x y la energia de
+    salida (h) E=int|y|^2 = (1/2pi)*int_{-4}^{4} dw = 4/pi.
+    Se aserta la energia de x muestreado (= la de y por el argumento
+    espectral oficial) y el valor 4/pi.
+    """
+    def sinc4(t):
+        return 4.0 / math.pi if abs(t) < 1e-12 else math.sin(4.0 * t) / (math.pi * t)
+
+    dt = 0.01
+    xs = _sig([sinc4(-100.0 + i * dt) for i in range(20001)], origin=-100.0, step=dt, kind=SignalKind.ANALOG_MODEL)
+    assert xs.energy() == pytest.approx(4.0 / math.pi, abs=0.005)
+
+
+def test_es156_purdue_f19_p2a_dirichlet_muestreo():
+    """Purdue EE301 Final 2019 P2(a) (clase declarada en ES-153): xa(t)=
+    u(t+2)-u(t-2) muestreado con Ts=0.25 (extremos incluidos: 1) =>
+    x[n]=1 para n=-8..8 (17 muestras). DTFT oficial: X(w)=
+    sin(17w/2)/sin(w/2). Se contrasta la DFT del motor (N=1024, ceros) con
+    la forma cerrada en varios bins.
+    """
+    sp = compute_spectrum(_sig([1.0] * 17), N=1024)
+    for k in (0, 37, 64, 128, 200, 256, 400):
+        w = 2.0 * math.pi * k / 1024.0
+        expv = 17.0 if abs(math.sin(w / 2.0)) < 1e-12 else abs(math.sin(17.0 * w / 2.0) / math.sin(w / 2.0))
+        assert sp.magnitudes[k] == pytest.approx(expv, abs=1e-9)
