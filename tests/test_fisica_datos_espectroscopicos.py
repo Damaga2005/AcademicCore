@@ -1376,3 +1376,26 @@ def test_alcl37_dominio_declarado():
     assert "v<=9" in dx.PROCEDENCIA_ALCL37_EXOMOL["dominio"]
     assert "27Al37Cl" in dx.PROCEDENCIA_ALCL37_EXOMOL["isotopologo"]
     assert dx.ALCL37_CRUDOS_CM1["A1"] == pytest.approx(476.0764, abs=0.01)
+
+
+def test_lif6_cuarto_desde_exomol():
+    # Niveles X transcritos MoLLIST (6Li19F), dominio v<=4/J<=20:
+    # (1,1)=949.066, (0,1)=2.993, (1,0)=946.12 cm-1. R(0) contra E(1,1).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_lif6_cm1(1, 1) == pytest.approx(949.066, abs=0.02)
+    assert dx.nivel_lif6_cm1(0, 1) == pytest.approx(2.993, abs=0.005)
+    assert dx.nivel_lif6_cm1(1, 0) == pytest.approx(946.12, abs=0.02)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_lif6_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(949.066, abs=0.02)
+
+
+def test_lif6_dominio_declarado():
+    # Isotopologo 6Li19F, distinto del 7Li19F de la seccion 9.265.
+    # Dominio v<=4/J<=20 declarado: fuera de el, residuo medido
+    # 11.86 cm-1 en v<=9/J<=40 (el ajuste no representa MoLLIST ahi).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_LIF6_EXOMOL["residuo_max_cm1_dominio_v4_J20"] == pytest.approx(0.2198633945781694, rel=1e-9)
+    assert "v<=4" in dx.PROCEDENCIA_LIF6_EXOMOL["dominio"]
+    assert "6Li19F" in dx.PROCEDENCIA_LIF6_EXOMOL["isotopologo"]
+    assert dx.LIF6_CRUDOS_CM1["A1"] == pytest.approx(964.3138, abs=0.01)
