@@ -1,0 +1,188 @@
+"""Monte Carlo de BER con intervalos de Wilson."""
+from __future__ import annotations
+import math
+from statistics import NormalDist
+import random
+from dataclasses import dataclass
+from typing import Optional, Tuple
+from academic_core.domain.circuits.signals.advanced_constellations import (
+    AdvancedConstellationPoint,
+    MappingScheme,
+    generate_apsk16_points,
+    generate_qam256_points,
+    get_gray_code_table,
+)
+from academic_core.domain.circuits.signals.channel_impairments import ChannelImpairments, apply_channel_impairments
+
+# ---------------------------------------------------------------------------
+# 5. Simulación de Monte Carlo de BER e Intervalo de Confianza de Wilson
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class MonteCarloResult:
+    """Resultado empírico de Monte Carlo con fita de confianza de Wilson al 95%."""
+    num_symbols: int
+    num_bits: int
+    symbol_errors: int
+    bit_errors: int
+    ser_emp: float
+    ber_emp: float
+    ber_ci_lower_95: float
+    ber_ci_upper_95: float
+    mapping: MappingScheme
+
+
+def wilson_score_interval(errors: int, total_trials: int, confidence: float = 0.95) -> Tuple[float, float]:
+    """Calcula el intervalo asintótico de confianza binomial de Wilson (Edwin B. Wilson, 1927)."""
+    if total_trials <= 0:
+        return 0.0, 1.0
+    if not 0.0 < confidence < 1.0:
+        raise ValueError("confidence debe estar en (0, 1)")
+    z = NormalDist().inv_cdf(0.5 + confidence / 2.0)  # bilateral: 1.95996… para 95 %
+    p = float(errors) / float(total_trials)
+    n = float(total_trials)
+
+    denominator = 1.0 + (z * z) / n
+    center = (p + (z * z) / (2.0 * n)) / denominator
+    margin = (z * math.sqrt((p * (1.0 - p) / n) + (z * z) / (4.0 * n * n))) / denominator
+
+    # en los extremos la cota es exacta (0 errores → 0, todos → 1), sin residuo de redondeo
+    low = 0.0 if errors <= 0 else max(0.0, center - margin)
+    high = 1.0 if errors >= total_trials else min(1.0, center + margin)
+    return low, high
+
+
+def simulate_monte_carlo_ber(
+    kind_str: str,
+    impairments: ChannelImpairments,
+    mapping: MappingScheme = MappingScheme.GRAY,
+    num_symbols: int = 5000,
+    seed: Optional[int] = 42,
+) -> MonteCarloResult:
+    """Ejecuta una simulación de Monte Carlo completa de transmisión y demodulación."""
+    rng = random.Random(seed)
+
+    # Identificar constelación
+    if kind_str == "256-QAM":
+        const_pts = generate_qam256_points()
+        bits_per_sym = 8
+        norm = 1.0 / math.sqrt(170.0)
+    elif kind_str == "16-APSK":
+        const_pts = generate_apsk16_points()
+        bits_per_sym = 4
+        norm = 1.0
+    elif kind_str == "64-QAM":
+        # Generar 64-QAM rápido
+        norm = 1.0 / math.sqrt(42.0)
+        levels = [(-7.0 + 2.0 * k) * norm for k in range(8)]
+        gray_3 = get_gray_code_table(3)
+        nat_3 = [f"{k:03b}" for k in range(8)]
+        const_pts = []
+        s_idx = 0
+        for r_idx, q_val in enumerate(levels):
+            for c_idx, i_val in enumerate(levels):
+                const_pts.append(
+                    AdvancedConstellationPoint(
+                        symbol_index=s_idx,
+                        gray_bits=gray_3[c_idx] + gray_3[r_idx],
+                        natural_bits=nat_3[c_idx] + nat_3[r_idx],
+                        i=i_val,
+                        q=q_val,
+                    )
+                )
+                s_idx += 1
+        bits_per_sym = 6
+    elif kind_str == "16-QAM":
+        norm = 1.0 / math.sqrt(10.0)
+        levels = [(-3.0 + 2.0 * k) * norm for k in range(4)]
+        gray_2 = get_gray_code_table(2)
+        nat_2 = [f"{k:02b}" for k in range(4)]
+        const_pts = []
+        s_idx = 0
+        for r_idx, q_val in enumerate(levels):
+            for c_idx, i_val in enumerate(levels):
+                const_pts.append(
+                    AdvancedConstellationPoint(
+                        symbol_index=s_idx,
+                        gray_bits=gray_2[c_idx] + gray_2[r_idx],
+                        natural_bits=nat_2[c_idx] + nat_2[r_idx],
+                        i=i_val,
+                        q=q_val,
+                    )
+                )
+                s_idx += 1
+        bits_per_sym = 4
+    else:
+        # Default QPSK
+        c = 1.0 / math.sqrt(2.0)
+        gray_2 = ["00", "01", "11", "10"]
+        nat_2 = ["00", "01", "10", "11"]
+        coords = [(c, c), (-c, c), (-c, -c), (c, -c)]
+        const_pts = [
+            AdvancedConstellationPoint(symbol_index=idx, gray_bits=gray_2[idx], natural_bits=nat_2[idx], i=coords[idx][0], q=coords[idx][1])
+            for idx in range(4)
+        ]
+        bits_per_sym = 2
+        norm = c
+
+    # Generar secuencia aleatoria de símbolos
+    num_symbols = max(500, min(100000, num_symbols))
+    tx_indices = [rng.randrange(len(const_pts)) for _ in range(num_symbols)]
+    tx_coords = [(const_pts[idx].i, const_pts[idx].q) for idx in tx_indices]
+
+    # Transmitir a través del canal deteriorado
+    rx_coords = apply_channel_impairments(
+        tx_coords,
+        impairments,
+        bits_per_symbol=bits_per_sym,
+        seed=seed,
+    )
+
+    # Demodulación por Máxima Verosimilitud (Minimum Euclidean Distance Detector)
+    sym_errors = 0
+    bit_errors = 0
+
+    use_gray = (mapping == MappingScheme.GRAY)
+
+    for true_idx, (rx_i, rx_q) in zip(tx_indices, rx_coords):
+        # Encontrar punto de constelación más cercano
+        best_idx = 0
+        min_dist_sq = 1e12
+
+        # Búsqueda euclídea exacta
+        for cand_idx, cand_pt in enumerate(const_pts):
+            di = rx_i - cand_pt.i
+            dq = rx_q - cand_pt.q
+            dist_sq = di * di + dq * dq
+            if dist_sq < min_dist_sq:
+                min_dist_sq = dist_sq
+                best_idx = cand_idx
+
+        if best_idx != true_idx:
+            sym_errors += 1
+            # Contar diferencias de bits
+            tx_bits_str = const_pts[true_idx].gray_bits if use_gray else const_pts[true_idx].natural_bits
+            rx_bits_str = const_pts[best_idx].gray_bits if use_gray else const_pts[best_idx].natural_bits
+            for b1, b2 in zip(tx_bits_str, rx_bits_str):
+                if b1 != b2:
+                    bit_errors += 1
+
+    total_bits = num_symbols * bits_per_sym
+    ser_emp = float(sym_errors) / float(num_symbols)
+    ber_emp = float(bit_errors) / float(total_bits)
+
+    ci_low, ci_high = wilson_score_interval(bit_errors, total_bits, confidence=0.95)
+
+    return MonteCarloResult(
+        num_symbols=num_symbols,
+        num_bits=total_bits,
+        symbol_errors=sym_errors,
+        bit_errors=bit_errors,
+        ser_emp=ser_emp,
+        ber_emp=ber_emp,
+        ber_ci_lower_95=ci_low,
+        ber_ci_upper_95=ci_high,
+        mapping=mapping,
+    )
+
+

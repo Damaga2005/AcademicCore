@@ -14,6 +14,8 @@ exacto que implementa su motor (p. ej. `fir_parks_mcclellan.py` contiene
 compatibilidad de imports y sus cabeceras aclaran que son comunicaciones, no
 Tractament del Senyal 230918.
 
+Division por temas (con el modulo original como shim reexportador): `channel_coding` -> convolutional/block/ldpc/polar/turbo; `rf_lines` -> transmission_lines/s_parameters/touchstone_io; `trs_advanced` -> advanced_constellations/channel_impairments/eye_diagram_persistence/monte_carlo_ber; `audio_lab` -> audio_wav_io/audio_synthesis/audio_dither/audio_filtering/dtmf_sequences/audio_playback; `ui/signals_plots` -> signals_plot_common/pole_zero_plots/time_plots/spectrum_plots/constellation_plots/rf_plots.
+
 ## Familias del nucleo SST (230913)
 
 | Familia | Modulo(s) del motor | Servicio | UI | Tests / oraculo |
