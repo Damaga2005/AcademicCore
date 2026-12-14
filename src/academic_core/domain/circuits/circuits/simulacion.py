@@ -799,6 +799,112 @@ BLOQUE_AC = 8
 
 #: residuo relativo máximo de la solución rápida en el sistema del motor de CA
 RESIDUO_AC_RAPIDO = 1e-9
+def _op_dc_con_arranque(circuito):
+    """OP exacto de continua, con arranque flotante si el circuito es grande.
+
+    El certificado sigue siendo el del Newton en Decimal; el flotante solo
+    acua las iteraciones (a 100 diodos, desde cero son ~44 s medidos)."""
+    from academic_core.domain.circuits.circuits.sim_op import _arranque_flotante
+    from academic_core.domain.circuits.mna.analysis import dc_equivalent
+    from academic_core.domain.circuits.mna.nonlinear import (
+        NonlinearStatus,
+        solve_nonlinear_dc,
+    )
+    dc_circ = dc_equivalent(circuito)
+    x0 = _arranque_flotante(dc_circ)
+    res = solve_nonlinear_dc(dc_circ, x_init=x0) if x0 is not None else solve_nonlinear_dc(dc_circ)
+    if res.status != NonlinearStatus.CONVERGED:
+        raise InvarianteRota(f"pequeña señal: OP de continua {res.status.value} ({res.diagnostics})")
+    return res
+
+
+def _bloques_decimales(circuito, sis, x_op):
+    """Bloques jacobianos en Decimal (modelos certificados) en el OP flotante.
+
+    Devuelve los bloques en `float` con la forma de `rapido_no_lineal.evalua`,
+    o None si hay un BJT con Rbm (su contraste sigue yendo por la pequeña
+    señal exacta completa). Las tensiones del OP son las flotantes pasadas a
+    Decimal por `repr`: suficientes para un contraste al 1e-6, sin pagar el
+    OP exacto denso a 100 nodos (~44 s desde cero)."""
+    from academic_core.domain.circuits.mna.diode import (
+        extract_diode_params,
+        extract_diode_variant_params,
+        shockley_conductance,
+        variant_conductance,
+    )
+    from academic_core.domain.circuits.mna.bjt import (
+        bjt_jacobian,
+        extract_bjt_params,
+    )
+    from academic_core.domain.circuits.mna.jfet import (
+        extract_jfet_params,
+        jfet_jacobian,
+    )
+    from academic_core.domain.circuits.mna.mosfet import (
+        extract_mosfet_params,
+        mos_jacobian,
+    )
+    from academic_core.domain.circuits.math.trig import make_context
+    ctx = make_context()
+    volt = {net: Decimal(repr(x_op[i])) for net, i in sis.nudos.items()}
+
+    def vf(net):
+        return volt.get(net, Decimal(0))
+
+    bloques = []
+    for d in sis.dispositivos:
+        # el componente de cada dispositivo: mismo tipo y mismos pines indexados
+        comp = None
+        for c in circuito.components:
+            if c.type.upper() != d.tipo:
+                continue
+            pins = []
+            orden = {"D": ("A", "K"), "Q": ("C", "B", "E"),
+                     "M": ("D", "G", "S", "B"), "J": ("D", "G", "S")}[d.tipo]
+            if tuple(sis.nudos.get(c.pins[k]) for k in orden) == d.idx:
+                comp = c
+                break
+        if comp is None:
+            return None
+        if d.tipo == "D":
+            vd = vf(comp.pins["A"]) - vf(comp.pins["K"])
+            if "kind" in (comp.parameters or {}):
+                g = variant_conductance(vd, extract_diode_variant_params(comp), ctx)
+            else:
+                g = shockley_conductance(vd, extract_diode_params(comp), ctx)
+            if not g.is_finite():
+                return None
+            gf = float(g)
+            bloques.append((d.idx, d.idx, ((gf, -gf), (-gf, gf))))
+        elif d.tipo == "Q":
+            p = extract_bjt_params(comp, allow_rbb=True)
+            if p.rb_modulated:
+                return None
+            jac = bjt_jacobian(vf(comp.pins["C"]), vf(comp.pins["B"]),
+                               vf(comp.pins["E"]), p, ctx)
+            if jac is None:
+                return None
+            bloques.append((d.idx, d.idx,
+                            tuple(tuple(float(x) for x in fila) for fila in jac)))
+        elif d.tipo == "M":
+            p = extract_mosfet_params(comp)
+            jac = mos_jacobian(vf(comp.pins["D"]), vf(comp.pins["G"]),
+                               vf(comp.pins["S"]), vf(comp.pins["B"]), p, ctx)
+            if jac is None:
+                return None
+            bloques.append((d.idx, d.idx,
+                            tuple(tuple(float(x) for x in fila) for fila in jac)))
+        elif d.tipo == "J":
+            p = extract_jfet_params(comp)
+            jac = jfet_jacobian(vf(comp.pins["D"]), vf(comp.pins["G"]),
+                                vf(comp.pins["S"]), p, ctx)
+            if jac is None:
+                return None
+            bloques.append((d.idx, d.idx,
+                            tuple(tuple(float(x) for x in fila) for fila in jac)))
+    return bloques
+
+
 def _h_pequena_senal(circuito, src, ent, sal, f_hz, dc_res=None):
     """H(f) = V(sal)/V(ent) por la pequeña señal exacta (`ac.small_signal`).
 
@@ -826,10 +932,7 @@ def _h_pequena_senal(circuito, src, ent, sal, f_hz, dc_res=None):
                           dict(c.metadata or {}))
         fresco.add(c)
     if dc_res is None:
-        dc_res = solve_nonlinear_dc(dc_equivalent(circuito))
-        if dc_res.status != NonlinearStatus.CONVERGED:
-            raise InvarianteRota(
-                f"pequeña señal: OP de continua {dc_res.status.value} ({dc_res.diagnostics})")
+        dc_res = _op_dc_con_arranque(circuito)
     ss = solve_small_signal_ac(fresco, _Q(f_hz, _pu("Hz")), dc_result=dc_res)
     if ss.status != ACStatus.SOLVED:
         raise InvarianteRota(f"pequeña señal exacta: {ss.status} {ss.diagnostics}")
@@ -865,9 +968,7 @@ def _ac_pequena_senal(circuito: Circuit, params: dict, freqs: list,
     src, ent, sal = params["fuente"], params["entrada"], params["salida"]
     if params.get("comun", "0") not in ("0", "GND", "gnd"):
         raise EntradaInvalida("AC con dispositivos: referido a masa (comun = 0)")
-    dc_res = solve_nonlinear_dc(dc_equivalent(circuito))
-    if dc_res.status != NonlinearStatus.CONVERGED:
-        raise InvarianteRota(f"AC con dispositivos: OP de continua {dc_res.status.value}")
+    dc_res = _op_dc_con_arranque(circuito)
     fs = [f.to_base() for f in freqs]
     cache: dict = {}
 
@@ -981,7 +1082,16 @@ def _ac_rapido_comprueba_y_mide(circuito, params, sis, fs, hs, puntos, traza):
     # tiene la línea con su ABCD exacta (`mna.linea`), otro código que el rápido
     if sis.dispositivos:
         (_fr, _mr, _pr), = [p for p in puntos if p[0] == fmid]
-        _he_directo = _h_pequena_senal(circuito, src, ent, sal, fmid)
+        _he_directo = None
+        _bloques_c = _bloques_decimales(circuito, sis, R.op(sis))
+        if _bloques_c is not None:
+            _x_c = R.factoriza(R.matriz_ac(sis, float(fmid), None, _bloques_c)).resuelve(
+                R.excitacion_unitaria(sis, src))
+            _den_c = sis.tension(_x_c, ent) if ent not in ("0", "GND", "gnd") else 1.0
+            if _den_c != 0:
+                _he_directo = complex(sis.tension(_x_c, sal) / _den_c)
+        if _he_directo is None:
+            _he_directo = _h_pequena_senal(circuito, src, ent, sal, fmid)
 
         import cmath as _cm
         import math as _m

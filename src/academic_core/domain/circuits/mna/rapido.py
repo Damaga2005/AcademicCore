@@ -355,17 +355,21 @@ def _abcd_con_perdidas(z0: float, td: float, r: float, g: float, w: float) -> tu
     return cmath.cosh(gl), zc * cmath.sinh(gl), cmath.sinh(gl) / zc
 
 
-def matriz_ac(sis: SistemaRapido, f_hz: float, x_op: list | None = None) -> list:
+def matriz_ac(sis: SistemaRapido, f_hz: float, x_op: list | None = None,
+              bloques=None) -> list:
     w = 2 * math.pi * f_hz
     filas = [dict(fila) for fila in sis.g]
     if sis.dispositivos:
         # pequeña señal: bloques linealizados en el OP (continua); quien barre
-        # pasa el OP ya resuelto (un Newton por barrido, no por frecuencia)
-        from academic_core.domain.circuits.mna.rapido_no_lineal import evalua
-        ev = evalua(op(sis) if x_op is None else x_op, sis.dispositivos)
-        if ev is None:
-            raise SingularRapido("linealización en el OP no finita para la CA rápida")
-        _sella_bloques(filas, ev[1])
+        # pasa el OP ya resuelto (un Newton por barrido, no por frecuencia).
+        # `bloques` permite sellar otros (p. ej. los del contraste en Decimal).
+        if bloques is None:
+            from academic_core.domain.circuits.mna.rapido_no_lineal import evalua
+            ev = evalua(op(sis) if x_op is None else x_op, sis.dispositivos)
+            if ev is None:
+                raise SingularRapido("linealización en el OP no finita para la CA rápida")
+            bloques = ev[1]
+        _sella_bloques(filas, bloques)
     for _ref, i1, i2, c in sis.caps:
         _sella_c(filas, i1, i2, 1j * w * c)
     for _ref, k, ind in sis.bobs:
@@ -689,6 +693,7 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
     b_fijo = list(sis.b) + [0.0]
     tiempos = [t0]
     estados = [x]
+    x_ant = None
     resuelve = lu.resuelve
     newton_nl = None
     SinConvNL = None
@@ -712,10 +717,13 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
             b[linea[1]], b[linea[2]] = k_at * e1, k_at * e2
         if newton_nl is not None:
             try:
-                xn, lu_nl, _its = newton_nl(filas, b[:n], sis.dispositivos, x[:n],
+                # predictor: extrapola el paso anterior (arranque casi en la raíz)
+                x0_nl = x[:n] if x_ant is None else [
+                    2.0 * a - b_ for a, b_ in zip(x[:n], x_ant[:n])]
+                xn, lu_nl, _its = newton_nl(filas, b[:n], sis.dispositivos, x0_nl,
                                             congelar=True, lu_previa=lu_nl,
                                             devolver_lu=True)
-                x = xn + [0.0]
+                x_ant, x = x, xn + [0.0]
             except SinConvNL as exc:
                 raise SingularRapido(
                     f"paso {paso} del transitorio rápido sin convergencia: {exc}") from None
@@ -818,11 +826,14 @@ class OpRepetido:
         if sis.dispositivos:
             from academic_core.domain.circuits.mna.rapido_no_lineal import SinConvergencia, newton
             try:
-                x = newton(g, b, sis.dispositivos,
-                           getattr(self, "_x_previa", None))
+                x, lu_previa, _its = newton(
+                    g, b, sis.dispositivos, getattr(self, "_x_previa", None),
+                    congelar=True, lu_previa=getattr(self, "_lu_previa", None),
+                    devolver_lu=True)
             except SinConvergencia as exc:
                 raise SingularRapido(f"OP no lineal en flotante (Monte Carlo): {exc}") from exc
             self._x_previa = x
+            self._lu_previa = lu_previa
             return sis.tension(x, self.nudo)
         return sis.tension(factoriza(g).resuelve(b), self.nudo)
 
