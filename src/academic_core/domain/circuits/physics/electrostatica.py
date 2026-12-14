@@ -950,3 +950,118 @@ def multipolos_cargas_puntuales(entrada: dict[str, Any], traza: Trace) -> dict[s
             ("punto_fuera_de_la_esfera_de_cargas", "cumplida"),
         ),
     }
+
+def singularidades_campos_electrostaticos(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Singularidades y límites geométricos electrostáticos (PHY-ELC-001).
+
+    Tipo "punto": carga puntual q; V = k*q/r y E = k*q/r^2 divergen en
+    r = 0 (factores exactos por década: x10 en V y x100 en E al dividir
+    r entre 10). Tipo "esfera": esfera conductora de carga Q y radio a;
+    en el interior E = 0 y V = k*Q/a constante; fuera, el campo de una
+    carga puntual; en la superficie el salto de E es sigma/eps0 (se
+    reporta el límite exterior declarado). Segundo camino: en el modo
+    punto, E por diferencias centradas de V en r (h = r*1e-6, tol. rel.
+    1e-8); en esfera, E exterior por la forma de Gauss Q/(4*pi*eps0*r^2).
+    """
+    tipo = req(entrada, "tipo")
+    if tipo not in ("punto", "esfera"):
+        raise error("BAD_INPUT", f"tipo no soportado: {tipo!r} (validos: punto, esfera)")
+    k_e = _cte("ke_coulomb")
+    if tipo == "punto":
+        q_carga = num(entrada, "carga_C")
+        r_en = num(entrada, "radio_m")
+        if r_en <= 0:
+            raise error("BAD_INPUT", "radio_m > 0 requerido (en r = 0 el campo puntual diverge)")
+        potencial = k_e * q_carga / r_en
+        campo = k_e * q_carga / r_en ** 2
+        h_paso = r_en * 1e-6
+        campo_alt = -((k_e * q_carga / (r_en + h_paso)) - (k_e * q_carga / (r_en - h_paso))) / (2.0 * h_paso)
+        verificado = math.isclose(campo, campo_alt, rel_tol=1e-8, abs_tol=1e-15 * max(1.0, abs(campo)))
+        traza.add(
+            kind="metodo", rule="electrostatica.singularidades_limites",
+            label="Singularidad de carga puntual (limite r -> 0)",
+            before=f"q={q_carga:g} C, r={r_en:g} m",
+            after=f"V={potencial:.6g} V, E={campo:.6g} V/m",
+            why="Divergencia 1/r y 1/r^2 en el origen; segundo camino: E por diferencias centradas de V.",
+            latex=LF.ec("V", r"«ke»\frac{«q»}{«r»}", {"ke": ("k_e", k_e), "q": ("q", q_carga), "r": ("r", r_en)}, potencial, "V"),
+        )
+        return {
+            "valores": {
+                "potencial_V": potencial,
+                "campo_electrico_V_m": campo,
+                "potencial_a_radio_menos_1_decada_V": k_e * q_carga / (r_en / 10.0),
+                "campo_a_radio_menos_1_decada_V_m": k_e * q_carga / (r_en / 10.0) ** 2,
+                "campo_a_radio_menos_2_decadas_V_m": k_e * q_carga / (r_en / 100.0) ** 2,
+                "factor_escala_campo_decada": 100.0,
+                "factor_escala_potencial_decada": 10.0,
+                "regimen": "divergencia_r_menos_2",
+            },
+            "unidades": {
+                "potencial_V": "V",
+                "campo_electrico_V_m": "V/m",
+                "potencial_a_radio_menos_1_decada_V": "V",
+                "campo_a_radio_menos_1_decada_V_m": "V/m",
+                "campo_a_radio_menos_2_decadas_V_m": "V/m",
+                "factor_escala_campo_decada": "1",
+                "factor_escala_potencial_decada": "1",
+            },
+            "sello": Seal(VERIFIED if verificado else DISCREPANT, "campo_por_diferencias_de_V", f"directo={campo:.12g} V/m, diferencias={campo_alt:.12g} V/m"),
+            "hipotesis": (
+                ("fuente_puntual_ideal_declarada", "asumida"),
+            ),
+        }
+    q_total = num(entrada, "carga_total_C")
+    radio_esf = num(entrada, "radio_esfera_m")
+    radio_campo = num(entrada, "radio_campo_m")
+    if radio_esf <= 0 or radio_campo <= 0:
+        raise error("BAD_INPUT", "radio_esfera_m > 0 y radio_campo_m > 0 requeridos")
+    potencial_sup = k_e * q_total / radio_esf
+    campo_limite_ext = k_e * q_total / radio_esf ** 2
+    if radio_campo < radio_esf:
+        campo = 0.0
+        potencial = potencial_sup
+        regimen = "interior"
+        denominador_latex = radio_esf
+    elif radio_campo > radio_esf:
+        campo = k_e * q_total / radio_campo ** 2
+        potencial = k_e * q_total / radio_campo
+        regimen = "exterior"
+        denominador_latex = radio_campo
+    else:
+        campo = campo_limite_ext
+        potencial = potencial_sup
+        regimen = "en_superficie_limite_exterior"
+        denominador_latex = radio_esf
+    from academic_core.domain.circuits.physics.constantes import valor as _cte_local
+    campo_alt = q_total / (4.0 * math.pi * _cte_local("eps0") * radio_campo ** 2) if radio_campo >= radio_esf else 0.0
+    verificado = math.isclose(campo, campo_alt, rel_tol=1e-8, abs_tol=1e-15 * max(1.0, abs(campo)))
+    traza.add(
+        kind="metodo", rule="electrostatica.singularidades_limites",
+        label="Limites geometricos en esfera conductora (salto sigma/eps0)",
+        before=f"Q={q_total:g} C, a={radio_esf:g} m, r={radio_campo:g} m ({regimen})",
+        after=f"V={potencial:.6g} V, E={campo:.6g} V/m",
+        why="Interior nulo, exterior de carga puntual y salto sigma/eps0 en la superficie; segundo camino: forma de Gauss con eps0.",
+        latex=LF.ec("V", r"«ke»\frac{«q»}{«r»}", {"ke": ("k_e", k_e), "q": ("Q", q_total), "r": ("r", denominador_latex)}, potencial, "V"),
+    )
+    return {
+        "valores": {
+            "potencial_V": potencial,
+            "campo_electrico_V_m": campo,
+            "campo_exterior_limite_V_m": campo_limite_ext,
+            "salto_campo_V_m": campo_limite_ext,
+            "densidad_superficial_C_m2": q_total / (4.0 * math.pi * radio_esf ** 2),
+            "regimen": regimen,
+        },
+        "unidades": {
+            "potencial_V": "V",
+            "campo_electrico_V_m": "V/m",
+            "campo_exterior_limite_V_m": "V/m",
+            "salto_campo_V_m": "V/m",
+            "densidad_superficial_C_m2": "C/m2",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "gauss_eps0_vs_ke", f"campo={campo:.12g} V/m, gauss={campo_alt:.12g} V/m"),
+        "hipotesis": (
+            ("esfera_conductora_en_equilibrio", "asumida"),
+            ("en_superficie_se_reporta_limite_exterior", "asumida"),
+        ),
+    }

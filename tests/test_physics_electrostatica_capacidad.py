@@ -359,3 +359,47 @@ def test_multipolos_errores():
         _c({"cargas_C": [1e-6, 1e-6], "posiciones_m": [[0.0, 0.0, 0.1]], "punto_campo_m": [0.0, 0.0, 1.0]})
     with pytest.raises(Exception):
         _c({"cargas_C": [1e-6], "posiciones_m": [[0.0, 0.0, 0.0]], "punto_campo_m": [0.0, 0.0, 0.0]})
+
+
+def test_singularidad_punto_y_esfera():
+    # Oraculos a mano con k_e de catalogo: q=1e-6 a r=0.1 (V=kq/r,
+    # E=kq/r^2, escalas por decada x10 y x100) y esfera Q=1e-6, a=0.1
+    # (interior E=0 y V constante; exterior puntual; salto sigma/eps0).
+    import math as _math
+    import pytest
+    from academic_core.domain.circuits.mathlab.verify import VERIFIED
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    from academic_core.domain.circuits.physics.constantes import valor as _cte
+    def _c(entrada):
+        return calcular({"operacion": "singularidades_campos_electrostaticos", "entrada": entrada})
+    ke = _cte("ke_coulomb")
+    r = _c({"tipo": "punto", "carga_C": 1e-6, "radio_m": 0.1})
+    assert r.ok and r.sello.verdict == VERIFIED
+    assert r.valores["potencial_V"] == pytest.approx(ke * 1e-6 / 0.1, rel=1e-12)
+    assert r.valores["campo_electrico_V_m"] == pytest.approx(ke * 1e-6 / 0.01, rel=1e-12)
+    assert r.valores["campo_a_radio_menos_1_decada_V_m"] == pytest.approx(100 * ke * 1e-6 / 0.01, rel=1e-12)
+    assert r.valores["factor_escala_campo_decada"] == 100.0
+    r_int = _c({"tipo": "esfera", "carga_total_C": 1e-6, "radio_esfera_m": 0.1, "radio_campo_m": 0.05})
+    assert r_int.ok and r_int.sello.verdict == VERIFIED
+    assert r_int.valores["campo_electrico_V_m"] == 0.0
+    assert r_int.valores["potencial_V"] == pytest.approx(ke * 1e-6 / 0.1, rel=1e-12)
+    r_ext = _c({"tipo": "esfera", "carga_total_C": 1e-6, "radio_esfera_m": 0.1, "radio_campo_m": 0.2})
+    assert r_ext.valores["campo_electrico_V_m"] == pytest.approx(ke * 1e-6 / 0.04, rel=1e-12)
+    assert r_ext.valores["salto_campo_V_m"] == pytest.approx(ke * 1e-6 / 0.01, rel=1e-12)
+    assert r_ext.valores["densidad_superficial_C_m2"] == pytest.approx(1e-6 / (4 * _math.pi * 0.01), rel=1e-12)
+    r_sup = _c({"tipo": "esfera", "carga_total_C": 1e-6, "radio_esfera_m": 0.1, "radio_campo_m": 0.1})
+    assert r_sup.valores["regimen"] == "en_superficie_limite_exterior"
+    assert r_sup.valores["campo_electrico_V_m"] == pytest.approx(ke * 1e-6 / 0.01, rel=1e-12)
+
+
+def test_singularidades_errores():
+    import pytest
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    def _c(entrada):
+        return calcular({"operacion": "singularidades_campos_electrostaticos", "entrada": entrada})
+    with pytest.raises(Exception):
+        _c({"tipo": "anillo", "carga_C": 1e-6, "radio_m": 0.1})
+    with pytest.raises(Exception):
+        _c({"tipo": "punto", "carga_C": 1e-6, "radio_m": 0.0})
+    with pytest.raises(Exception):
+        _c({"tipo": "esfera", "carga_total_C": 1e-6, "radio_esfera_m": -0.1, "radio_campo_m": 0.2})

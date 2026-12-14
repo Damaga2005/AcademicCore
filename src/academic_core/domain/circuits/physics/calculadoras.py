@@ -198,6 +198,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "dipol_electric_eixos": electrostatica.dipol_electric_eixos,
     "potencial_sistema_carregues_puntuals": electrostatica.potencial_sistema_carregues_puntuals,
     "multipolos_cargas_puntuales": electrostatica.multipolos_cargas_puntuales,
+    "singularidades_campos_electrostaticos": electrostatica.singularidades_campos_electrostaticos,
     "energia_electrostica_sistema_puntual": electrostatica.energia_electrostica_sistema_puntual,
     "potencial_distribucions_continues_canoniques": electrostatica.potencial_distribucions_continues_canoniques,
     "equilibri_conductors_esferics_connectats": electrostatica.equilibri_conductors_esferics_connectats,

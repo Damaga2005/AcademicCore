@@ -439,6 +439,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "a": 0.05,
         "punto": [0.0, 0.0, 0.50],
     },
+    "singularidades_campos_electrostaticos": {"tipo": "punto", "carga_C": 1e-06, "radio_m": 0.1},
     "multipolos_cargas_puntuales": {"cargas_C": [1e-06], "posiciones_m": [[0.0, 0.0, 0.1]], "punto_campo_m": [0.0, 0.0, 1.0]},
     "potencial_sistema_carregues_puntuals": {
         "cargas": [

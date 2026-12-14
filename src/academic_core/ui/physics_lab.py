@@ -123,7 +123,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
     )),
     ("10 · Electrostática y Potencial", (
         "calculadora_electrostatica_continua_simetries", "calculadora_potencial_camp_3d_poisson", "canvi_base_cilindriques_esferiques",
-        "dipol_electric_eixos", "potencial_sistema_carregues_puntuals", "multipolos_cargas_puntuales", "energia_electrostica_sistema_puntual",
+        "dipol_electric_eixos", "potencial_sistema_carregues_puntuals", "multipolos_cargas_puntuales", "singularidades_campos_electrostaticos", "energia_electrostica_sistema_puntual",
         "potencial_distribucions_continues_canoniques", "calculadora_distribucio_lineal_general", "calculadora_electromagnetisme_canonico_pau",
     )),
     ("11 · Conductores, Capacidad y Dieléctricos", (
