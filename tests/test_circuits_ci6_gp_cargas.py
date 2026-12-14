@@ -65,7 +65,7 @@ def test_carga_deplexion_contra_integracion_mpmath():
         v = D(vs)
         q_dec, c_dec = depletion_charge(v, D("10e-12"), D("0.75"), D("0.33"),
                                         D("0.5"), ctx)
-        esperado = mp.quad(cap, [0, mp.mpf(vs)])
+        esperado = mp.quad(cap, [0, fc * vj, mp.mpf(vs)]) if mp.mpf(vs) > fc * vj else mp.quad(cap, [0, mp.mpf(vs)])
         assert abs(mp.mpf(str(q_dec)) - esperado) <= mp.mpf("1e-30") + abs(
             esperado) * mp.mpf("1e-12"), (vs, q_dec, esperado)
         c_esp = cap(mp.mpf(vs))

@@ -48,9 +48,11 @@ from academic_core.domain.circuits.circuit import Component
 from academic_core.domain.circuits.mna.errors import InvalidCircuitError
 from academic_core.domain.circuits.math.trig import make_context
 from academic_core.domain.circuits.units import (
+    CAPACITANCE,
     CURRENT,
     DIMENSIONLESS,
     RESISTANCE,
+    TIME,
     VOLTAGE,
     Quantity,
 )
@@ -72,6 +74,18 @@ PARAM_ISC = "Isc"
 PARAM_NC = "Nc"
 PARAM_RBM = "Rbm"
 PARAM_IRB = "Irb"
+#: optional junction charges (ngspice Gummel-Poon transient): depletion
+#: (Cje/Vje/Mje and Cjc/Vjc/Mjc, each group complete) plus diffusion
+#: (Tf/Tr) and the forward-bias fit parameter Fc (default 0.5, ngspice)
+PARAM_CJE = "Cje"
+PARAM_VJE = "Vje"
+PARAM_MJE = "Mje"
+PARAM_CJC = "Cjc"
+PARAM_VJC = "Vjc"
+PARAM_MJC = "Mjc"
+PARAM_TF = "Tf"
+PARAM_TR = "Tr"
+PARAM_FC = "Fc"
 
 REQUIRED_PARAMS = frozenset({
     PARAM_POLARITY,
@@ -85,13 +99,20 @@ REQUIRED_PARAMS = frozenset({
 #: optional modulated base resistance (ngspice RBM, IRB); only the nonlinear DC
 #: operating point models it (see the module docstring)
 RBB_PARAMS = frozenset({PARAM_RBM, PARAM_IRB})
+#: optional junction charges for transient (and small-signal capacitance);
+#: the depletion groups go complete or not at all
+CHARGE_PARAMS = frozenset({PARAM_CJE, PARAM_VJE, PARAM_MJE, PARAM_CJC,
+                           PARAM_VJC, PARAM_MJC, PARAM_TF, PARAM_TR, PARAM_FC})
 #: optional Gummel-Poon DC parameters; none = plain Ebers-Moll
 OPTIONAL_PARAMS = frozenset({PARAM_VAF, PARAM_VAR, PARAM_IKF, PARAM_IKR,
-                             PARAM_ISE, PARAM_NE, PARAM_ISC, PARAM_NC}) | RBB_PARAMS
+                             PARAM_ISE, PARAM_NE, PARAM_ISC, PARAM_NC}) | RBB_PARAMS | CHARGE_PARAMS
 _OPTIONAL_DIMS = {PARAM_VAF: VOLTAGE, PARAM_VAR: VOLTAGE, PARAM_IKF: CURRENT,
                   PARAM_IKR: CURRENT, PARAM_ISE: CURRENT, PARAM_NE: DIMENSIONLESS,
                   PARAM_ISC: CURRENT, PARAM_NC: DIMENSIONLESS,
-                  PARAM_RBM: RESISTANCE, PARAM_IRB: CURRENT}
+                  PARAM_RBM: RESISTANCE, PARAM_IRB: CURRENT,
+                  PARAM_CJE: CAPACITANCE, PARAM_VJE: VOLTAGE, PARAM_MJE: DIMENSIONLESS,
+                  PARAM_CJC: CAPACITANCE, PARAM_VJC: VOLTAGE, PARAM_MJC: DIMENSIONLESS,
+                  PARAM_TF: TIME, PARAM_TR: TIME, PARAM_FC: DIMENSIONLESS}
 
 
 @dataclass(frozen=True)
@@ -117,11 +138,27 @@ class BJTParams:
     Nc: Decimal | None = None
     Rbm: Decimal | None = None  # ohm, >= 0; None = no base-resistance modulation
     Irb: Decimal | None = None  # ampere, > 0 (only with Rbm)
+    # junction charges (transient; ngspice defaults CJE=0, VJE=0.75, MJE=0.33,
+    # TF=0, CJC=0, VJC=0.75, MJC=0.33, TR=0, FC=0.5 -- here None = absent)
+    Cje: Decimal | None = None  # farad, > 0 (with Vje, Mje)
+    Vje: Decimal | None = None  # volt, > 0
+    Mje: Decimal | None = None  # dimensionless, in (0, 1)
+    Cjc: Decimal | None = None  # farad, > 0 (with Vjc, Mjc)
+    Vjc: Decimal | None = None  # volt, > 0
+    Mjc: Decimal | None = None  # dimensionless, in (0, 1)
+    Tf: Decimal | None = None   # second, > 0 (forward transit time)
+    Tr: Decimal | None = None   # second, > 0 (reverse transit time)
+    Fc: Decimal | None = None   # dimensionless, in (0, 1); None = 0.5 (ngspice)
 
     @property
     def rb_modulated(self) -> bool:
         """True when the base resistance is modulated (Rbm given)."""
         return self.Rbm is not None
+
+    @property
+    def con_cargas(self) -> bool:
+        """True when the model carries junction charges (depletion and/or diffusion)."""
+        return any(x is not None for x in (self.Cje, self.Cjc, self.Tf, self.Tr))
 
     @property
     def gummel_poon(self) -> bool:
@@ -206,6 +243,22 @@ def extract_bjt_params(comp: Component, *, allow_rbb: bool = False) -> BJTParams
                 f"{' (>= 0 for Rbm)' if key == PARAM_RBM else ''}, got {raw.format()}")
         base[key] = val
 
+    for grupo in ((PARAM_CJE, PARAM_VJE, PARAM_MJE), (PARAM_CJC, PARAM_VJC, PARAM_MJC)):
+        if bool({k in params for k in grupo} & {True}) and not all(k in params for k in grupo):
+            raise InvalidCircuitError(
+                f"{comp.ref}: BJT junction-charge parameters {grupo[0]!r}, {grupo[1]!r} "
+                f"and {grupo[2]!r} go together")
+    if PARAM_FC in params and not (PARAM_CJE in params or PARAM_CJC in params):
+        raise InvalidCircuitError(
+            f"{comp.ref}: BJT parameter 'Fc' needs a depletion group (Cje or Cjc)")
+    for k in (PARAM_MJE, PARAM_MJC):
+        if k in base and not base[k] < 1:
+            raise InvalidCircuitError(
+                f"{comp.ref}: BJT parameter {k!r} must be < 1, got {base[k]}")
+    if PARAM_FC in base and not base[PARAM_FC] < 1:
+        raise InvalidCircuitError(
+            f"{comp.ref}: BJT parameter 'Fc' must be < 1, got {base[PARAM_FC]}")
+
     ctx = make_context()
     bf = base[PARAM_BF]
     br = base[PARAM_BR]
@@ -232,6 +285,15 @@ def extract_bjt_params(comp: Component, *, allow_rbb: bool = False) -> BJTParams
         Nc=base.get(PARAM_NC),
         Rbm=base.get(PARAM_RBM),
         Irb=base.get(PARAM_IRB),
+        Cje=base.get(PARAM_CJE),
+        Vje=base.get(PARAM_VJE),
+        Mje=base.get(PARAM_MJE),
+        Cjc=base.get(PARAM_CJC),
+        Vjc=base.get(PARAM_VJC),
+        Mjc=base.get(PARAM_MJC),
+        Tf=base.get(PARAM_TF),
+        Tr=base.get(PARAM_TR),
+        Fc=base.get(PARAM_FC),
     )
 
 
@@ -550,6 +612,76 @@ def bjt_companion(
 _IRB_A = Decimal("14.59025")
 _IRB_B = Decimal("2.4317")
 _IRB_XMIN = Decimal("1e-9")
+
+
+def depletion_charge(v, cjo, vj, m, fc, ctx) -> tuple[Decimal, Decimal]:
+    """(Q, C) of a junction depletion capacitance at voltage `v` (forward sign).
+
+    SPICE form: C = CJO·(1−v/VJ)^(−M) for v < FC·VJ, linear in v beyond
+    (C and Q both continuous at FC·VJ). Q(0) = 0. `m` in (0, 1), `fc` in (0, 1).
+    """
+    if cjo == 0:
+        return Decimal(0), Decimal(0)
+    fcv = ctx.multiply(fc, vj)
+    if v < fcv:
+        u = ctx.subtract(Decimal(1), ctx.divide(v, vj))
+        c = ctx.multiply(cjo, ctx.power(u, ctx.minus(m)))
+        if m == 1:
+            q = ctx.minus(ctx.multiply(ctx.multiply(cjo, vj), ctx.ln(u)))
+        else:
+            q = ctx.multiply(ctx.divide(ctx.multiply(cjo, vj),
+                                        ctx.subtract(Decimal(1), m)),
+                             ctx.subtract(Decimal(1), ctx.power(u, ctx.subtract(Decimal(1), m))))
+        return q, c
+    denom = ctx.power(ctx.subtract(Decimal(1), fc), ctx.add(Decimal(1), m))
+    alfa = ctx.divide(ctx.multiply(cjo, ctx.subtract(Decimal(1),
+                        ctx.multiply(fc, ctx.add(Decimal(1), m)))), denom)
+    beta = ctx.divide(ctx.multiply(cjo, m), ctx.multiply(vj, denom))
+    c = ctx.add(alfa, ctx.multiply(beta, v))
+    u_fc = ctx.subtract(Decimal(1), fc)
+    if m == 1:
+        q_fc = ctx.minus(ctx.multiply(ctx.multiply(cjo, vj), ctx.ln(u_fc)))
+    else:
+        q_fc = ctx.multiply(ctx.divide(ctx.multiply(cjo, vj),
+                                       ctx.subtract(Decimal(1), m)),
+                            ctx.subtract(Decimal(1),
+                                         ctx.power(u_fc, ctx.subtract(Decimal(1), m))))
+    q = ctx.add(q_fc, ctx.add(ctx.multiply(alfa, ctx.subtract(v, fcv)),
+                              ctx.multiply(beta, ctx.divide(
+                                  ctx.subtract(ctx.multiply(v, v),
+                                               ctx.multiply(fcv, fcv)), Decimal(2)))))
+    return q, c
+
+
+def bjt_charges(vc, vb, ve, p: BJTParams, ctx):
+    """((Qbe, Qbc), (Cbe, Cbc)) in forward (NPN) sign, or None if non-finite.
+
+    Depletion charges of both junctions plus diffusion charges
+    `Tf·IF` / `Tr·IR` (without ngspice's XTF/VTF/ITF bias dependence of Tf,
+    which the importer refuses). Only meaningful when `p.con_cargas`."""
+    zero = Decimal(0)
+    if not p.con_cargas:
+        return (zero, zero), (zero, zero)
+    try:
+        vf, vr = _junction_voltages(vc, vb, ve, p, ctx)
+        if_val, ir_val = bjt_injection_currents(vc, vb, ve, p, ctx)
+        gf, gr = bjt_conductances(vc, vb, ve, p, ctx)
+        if not all(v.is_finite() for v in (if_val, ir_val, gf, gr)):
+            return None
+        fc = p.Fc if p.Fc is not None else Decimal("0.5")
+        qje, cje = (depletion_charge(vf, p.Cje, p.Vje, p.Mje, fc, ctx)
+                    if p.Cje is not None else (zero, zero))
+        qjc, cjc = (depletion_charge(vr, p.Cjc, p.Vjc, p.Mjc, fc, ctx)
+                    if p.Cjc is not None else (zero, zero))
+        qbe = ctx.add(qje, ctx.multiply(p.Tf, if_val)) if p.Tf is not None else qje
+        qbc = ctx.add(qjc, ctx.multiply(p.Tr, ir_val)) if p.Tr is not None else qjc
+        cbe = ctx.add(cje, ctx.multiply(p.Tf, gf)) if p.Tf is not None else cje
+        cbc = ctx.add(cjc, ctx.multiply(p.Tr, gr)) if p.Tr is not None else cjc
+        if not all(v.is_finite() for v in (qbe, qbc, cbe, cbc)):
+            return None
+        return (qbe, qbc), (cbe, cbc)
+    except (Overflow, InvalidOperation):
+        return None
 
 
 def base_resistor(circuit, comp: Component) -> tuple[Component, str, Decimal]:
