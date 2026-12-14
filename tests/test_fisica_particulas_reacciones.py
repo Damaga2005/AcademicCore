@@ -419,3 +419,63 @@ def test_ame_errores_cerrados():
         _calc("valor_q_ame", {"iniciales": [[238, 92]], "finales": [[4, 2]]})
     with pytest.raises(Exception):
         _calc("valor_q_ame", {"iniciales": [[999, 92]], "finales": [[995, 90], [4, 2]]})
+
+
+def test_secciones_235u_puntos_contraste():
+    # Nodos transcritos de ENDF/B-VII.1 (NNDC SigmaCalc, material 92-U-235):
+    # sigma_f(2 MeV)=1.286722 b, sigma_t(14 MeV)=5.83069 b,
+    # sigma_f(14 MeV)=2.0799 b, sigma_gamma(1 MeV)=0.10816 b.
+    from academic_core.domain.circuits.mathlab.verify import VERIFIED
+    casos = [("fision", 2.0, 1.286722, 1e-4), ("total", 14.0, 5.83069, 0.01),
+             ("fision", 14.0, 2.0799, 0.005), ("captura", 1.0, 0.10816, 0.001)]
+    for reaccion, energia, esperado, tol in casos:
+        r = _calc("secciones_eficaces_235u_evaluadas",
+                  {"reaccion": reaccion, "energia_MeV": energia})
+        assert r.ok and r.sello.verdict == VERIFIED, (reaccion, energia)
+        assert r.valores["seccion_barn"] == pytest.approx(esperado, abs=tol)
+        assert r.valores["interpolado"] == 0.0
+
+
+def test_secciones_235u_interpolacion_y_errores():
+    from academic_core.domain.circuits.physics import datos_secciones as ds
+    r = _calc("secciones_eficaces_235u_evaluadas",
+              {"reaccion": "fision", "energia_MeV": 3.7})
+    assert r.ok
+    assert r.valores["interpolado"] == 1.0
+    assert r.valores["seccion_barn"] == pytest.approx(ds.seccion_eficaz_235u("fision", 3.7), rel=1e-12)
+    with pytest.raises(Exception):
+        _calc("secciones_eficaces_235u_evaluadas", {"reaccion": "fision", "energia_MeV": 0.05})
+    with pytest.raises(Exception):
+        _calc("secciones_eficaces_235u_evaluadas", {"reaccion": "fision", "energia_MeV": 25.0})
+    with pytest.raises(Exception):
+        _calc("secciones_eficaces_235u_evaluadas", {"reaccion": "dispersion", "energia_MeV": 2.0})
+
+
+def test_secciones_235u_integracion_motor_secciones():
+    # La rejilla evaluada alimenta el motor de secciones (atenuacion en
+    # blanco): a E=2 MeV (nodo) la sigma interpolada linealmente coincide
+    # con el nodo evaluado; camino libre y probabilidad se recomputan.
+    from academic_core.domain.circuits.physics import datos_secciones as ds
+    energies, sigmas = ds.rejilla_235u("fision")
+    densidad = 1e28
+    r = _calc("secciones_eficaces_reaccion", {
+        "energias_MeV": energies, "secciones_barn": sigmas,
+        "energia_incidente_MeV": 2.0, "numero_densidad_m3": densidad,
+        "grosor_blanco_m": 0.01, "masa_proyectil_kg": 1.67492749804e-27})
+    assert r.ok
+    sigma_nodo = ds.seccion_eficaz_235u("fision", 2.0)
+    assert r.valores["seccion_eficaz_barn"] == pytest.approx(sigma_nodo, rel=1e-12)
+    assert r.valores["camino_libre_medio_m"] == pytest.approx(1.0 / (densidad * sigma_nodo * 1e-28), rel=1e-12)
+    assert 0.0 < r.valores["probabilidad_reaccion"] < 1.0
+
+
+def test_dataset_secciones_integridad():
+    from academic_core.domain.circuits.physics import datos_secciones as ds
+    assert "ENDF/B-VII.1" in ds.PROCEDENCIA_TABLA["fuente"]
+    assert len(ds.SIGMA_TOTAL_235U) == 175
+    assert len(ds.SIGMA_FISION_235U) == 132
+    assert len(ds.SIGMA_CAPTURA_235U) == 134
+    for serie in (ds.SIGMA_TOTAL_235U, ds.SIGMA_FISION_235U, ds.SIGMA_CAPTURA_235U):
+        energias = [e for e, _s in serie]
+        assert energias == sorted(energias) and energias[0] >= 0.1
+        assert all(s > 0.0 for _e, s in serie)

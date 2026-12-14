@@ -189,7 +189,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "niveles_atomicos_hidrogenoides", "colision_relativista_conservacion",
         "niveles_moleculares_rotovibracionales", "niveles_moleculares_acoplados", "niveles_moleculares_anarmonicos", "niveles_moleculares_distorsion_centrifuga", "niveles_moleculares_orden_superior", "niveles_moleculares_tercer_orden", "niveles_moleculares_cuarto_orden", "niveles_moleculares_quinto_orden", "niveles_moleculares_sexto_orden", "umbral_produccion_relativista",
         "oscilador_cuantico_armonico", "operadores_escalera_armonico", "operadores_momento_angular", "rotor_rigido_energetico", "particula_caja_3d", "degeneracion_sistema_cuantico", "esperanzas_hidrogenoides", "pozo_finito_1d_enlazados", "oscilador_3d_isotropo", "acoplamiento_momento_angular", "colision_relativista_creacion",
-        "colision_relativista_multicuerpo", "colision_relativista_multicuerpo_laboratorio", "energia_enlace_desde_ame", "valor_q_ame", "colision_relativista_dinamica", "colision_relativista_dinamica_inelastica", "decaimiento_cascada_tres_cuerpos", "sistema_dos_estados_cuantico", "sistema_tres_niveles_cuantico", "sistema_n_niveles_cuantico",
+        "colision_relativista_multicuerpo", "colision_relativista_multicuerpo_laboratorio", "energia_enlace_desde_ame", "valor_q_ame", "secciones_eficaces_235u_evaluadas", "colision_relativista_dinamica", "colision_relativista_dinamica_inelastica", "decaimiento_cascada_tres_cuerpos", "sistema_dos_estados_cuantico", "sistema_tres_niveles_cuantico", "sistema_n_niveles_cuantico",
     )),
     ("19 · Problemas Canónicos de Exámenes UPC", (
         "esferes_conductores_closca_connexio_terra", "densitat_volum_no_uniforme_esfera_cilindre", "distribucio_lineal_no_uniforme_arc_varetes",

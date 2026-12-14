@@ -9,6 +9,7 @@ from typing import Any
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED, Seal
 from academic_core.domain.circuits.physics import datos_nucleares as _ame
+from academic_core.domain.circuits.physics import datos_secciones as _dsec
 from academic_core.domain.circuits.physics.constantes import valor as _cte
 from academic_core.domain.circuits.physics.contrato import error, num, req
 
@@ -951,5 +952,62 @@ def valor_q_ame(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
         "hipotesis": (
             ("evaluacion_ame2020_transcrita", "cumplida"),
             ("conservacion_a_z_obligatoria", "cumplida"),
+        ),
+    }
+
+
+def secciones_eficaces_235u_evaluadas(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Seccion eficaz evaluada n+235U desde ENDF/B-VII.1 (PHY-NUC-001).
+
+    Reaccion total/fision/captura a energia incidente en la rejilla
+    rapida transcrita en datos_secciones (E >= 0.1 MeV, sin termica ni
+    resonancias). Interpolacion log-log declarada entre nodos; fuera de
+    rejilla, BAD_INPUT. Segundo camino: misma interpolacion log-log por
+    pesos de Lagrange sobre ln(E, sigma) (algebra flotante distinta).
+    """
+    reaccion = req(entrada, "reaccion")
+    if not isinstance(reaccion, str):
+        raise error("BAD_INPUT", f"'reaccion' debe ser texto, llego {reaccion!r}")
+    e_inc = num(entrada, "energia_MeV")
+    try:
+        sigma_barn = _dsec.seccion_eficaz_235u(reaccion, e_inc)
+        energies, sigmas = _dsec.rejilla_235u(reaccion)
+    except ValueError as exc:
+        raise error("BAD_INPUT", str(exc)) from None
+    idx = next((i for i, e_val in enumerate(energies) if e_val == e_inc), None)
+    if idx is not None:
+        interpolado = 0.0
+        sigma_alt = sigmas[idx]
+    else:
+        interpolado = 1.0
+        j = next(i for i in range(len(energies) - 1) if energies[i] < e_inc < energies[i + 1])
+        ln_e1, ln_e2, ln_e = math.log(energies[j]), math.log(energies[j + 1]), math.log(e_inc)
+        w1 = (ln_e2 - ln_e) / (ln_e2 - ln_e1)
+        sigma_alt = math.exp(w1 * math.log(sigmas[j]) + (1.0 - w1) * math.log(sigmas[j + 1]))
+    verificado = math.isclose(sigma_barn, sigma_alt, rel_tol=1e-12)
+    traza.add(
+        kind="metodo", rule="nuclear.seccion_eficaz_evaluada",
+        label=f"Seccion eficaz evaluada 235U ({reaccion}) ENDF/B-VII.1",
+        before=f"reaccion={reaccion}, E={e_inc:g} MeV",
+        after=f"sigma={sigma_barn:.6g} barn, interpolado={interpolado:g}",
+        why="Rejilla rapida evaluada ENDF/B-VII.1 (NNDC) con interpolacion log-log declarada; segundo camino: Lagrange sobre ln(E, sigma).",
+    )
+    return {
+        "valores": {
+            "seccion_barn": sigma_barn,
+            "energia_MeV": e_inc,
+            "interpolado": interpolado,
+            "reaccion": reaccion,
+        },
+        "unidades": {
+            "seccion_barn": "barn",
+            "energia_MeV": "MeV",
+            "interpolado": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "log_log_vs_lagrange_ln", f"loglog={sigma_barn:.12g}, lagrange={sigma_alt:.12g} barn"),
+        "hipotesis": (
+            ("evaluacion_endfb7_1_nndc_transcrita", "cumplida"),
+            ("interp_log_log_declarada", "cumplida"),
+            ("rango_rapido_sin_termica_ni_resonancias", "asumida"),
         ),
     }
