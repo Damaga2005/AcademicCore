@@ -29,6 +29,9 @@ registradas con una entrada canónica y comprueba los nueve criterios de
 aceptación uno a uno, y devuelve la lista de lo que falla. Las operaciones sin
 entrada canónica se listan como **sin muestra**: no se cuentan como buenas, y
 tampoco como malas, porque no hay nada que comprobar.
+
+Spec: MATH_LAB ML-11 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: InformeAccesibilidad, audita_accesibilidad, describe, Medida, mide, Auditoria, audita, certifica, audita_robustez, audita_pasos.
 """
 
 from __future__ import annotations
@@ -36,7 +39,7 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass, field
 
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.errors import UnsupportedError, ValidationError
 

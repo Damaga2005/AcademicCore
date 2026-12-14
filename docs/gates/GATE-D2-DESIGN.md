@@ -56,7 +56,7 @@ Verified by inspection at baseline (paths under `src/academic_core/`).
 | `SecurityError` | `application/ingest.py:30` | `ValueError` | plain message |
 | `PDFError` / `StirlingError` | `pdf/engine.py:17`, `pdf/stirling.py:46` | `ValueError` | adapter errors |
 | `TooLarge` / `BlobNotFound` | `infrastructure/cas.py` | (typed) | infrastructure errors |
-| Chaining precedent | `control/statespace.py:51`, `poly.py:63`, `margins.py:38` | — | `raise ControlError(STATUS, msg) from exc` |
+| Chaining precedent | `control/statespace.py:51`, `polinomios_multivariables.py:63`, `margins.py:38` | — | `raise ControlError(STATUS, msg) from exc` |
 
 Replay/serialization constants (certified, shared idiom across
 `control/report.py`, `dsp/report.py`, `comms/report.py`,

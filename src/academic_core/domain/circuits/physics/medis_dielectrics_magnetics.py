@@ -16,7 +16,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from academic_core.domain.circuits.mathlab.contract import Graph, Serie
+from academic_core.domain.circuits.mathlab.contrato import Graph, Serie
 from academic_core.domain.circuits.physics import latex_fisica as LF
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,

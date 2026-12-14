@@ -16,6 +16,9 @@ Graph algorithms of the course, each with its table of steps and a second path:
 
 Trees come out as :class:`Dibujo`: nodes with coordinates and labelled edges,
 data that any lab draws its own way (§5.9: never an image).
+
+Spec: MATH_LAB ML-12 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: Grafo, grafo, bfs, dfs, componentes, Caminos, dijkstra, bellman_ford, kruskal, prim, topologico, Nodo, Dibujo, Huffman, huffman, dibujar_arbol.
 """
 
 from __future__ import annotations

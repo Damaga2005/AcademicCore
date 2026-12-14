@@ -25,7 +25,6 @@ from academic_core.domain.signals.calculators import (
 )
 from academic_core.domain.signals.conv_view import (
     continuous_convolution_rect_pulses,
-    periodic_rect_autocorrelation,
 )
 from academic_core.domain.signals.conv_view import (
     CircularConvResult,
@@ -340,8 +339,6 @@ from academic_core.domain.signals.wiener_filtering import (
     wiener_noise_cancellation,
 )
 from academic_core.domain.signals.signal_expressions import (
-    compile_signal_expression,
-    evaluate_continuous_expression,
     evaluate_signal_expression,
 )
 from academic_core.logging_config import get_logger

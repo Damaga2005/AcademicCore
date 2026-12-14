@@ -26,7 +26,7 @@ from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida, Traza, con_precision,
 )
 from academic_core.domain.circuits.math.trig import (
-    decimal_atan2, decimal_pi, decimal_sin, decimal_sqrt, make_context,
+    decimal_atan2, decimal_pi, decimal_sin, decimal_sqrt,
 )
 from academic_core.domain.circuits.units import Quantity, parse_unit
 

@@ -41,8 +41,7 @@ from academic_core.domain.circuits.math import (
     make_context,
 )
 from academic_core.domain.circuits.orbital.orbit_state import j2_rates
-from academic_core.domain.circuits.orbital.state_vector import propagate_state, state_from_elements
-from academic_core.domain.circuits.orbital.transfers import acos as _acos
+from academic_core.domain.circuits.orbital.state_vector import propagate_state
 
 ADVANCED_ORBIT_VERSION = "ae-advanced-orbit/1"
 

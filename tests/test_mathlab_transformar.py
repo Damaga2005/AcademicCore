@@ -6,7 +6,7 @@ import pytest
 
 import academic_core.domain.circuits.mathlab as ML
 from academic_core.domain.circuits.mathlab import mvexpr as mx
-from academic_core.domain.circuits.mathlab import trig as T
+from academic_core.domain.circuits.mathlab import trig_motor_reglas
 from academic_core.domain.circuits.mathlab import verify as V
 
 
@@ -25,7 +25,7 @@ def test_la_forma_es_la_de_los_libros(expr, objetivo, esperado):
     assert _t(expr, objetivo).exacto == esperado
 
 
-@pytest.mark.parametrize("objetivo", [n for n, o in T.OBJETIVOS.items() if o.es_reescritura])
+@pytest.mark.parametrize("objetivo", [n for n, o in trig_motor_reglas.OBJETIVOS.items() if o.es_reescritura])
 def test_todo_objetivo_de_reescritura_tiene_operacion_y_conserva_el_valor(objetivo):
     for expr in ("sin(x)^2*cos(3*x)", "sinh(2*x)", "cos(x)+cos(2*x)", "tan(x)"):
         r = _t(expr, objetivo)

@@ -10,7 +10,6 @@
 
 from __future__ import annotations
 
-import math
 from decimal import Decimal
 from fractions import Fraction
 
@@ -21,7 +20,7 @@ from academic_core.domain.circuits.circuits.calculadoras import CALC, Calculador
 from academic_core.domain.circuits.circuits.canonicos import gauss
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, Traza, con_precision
 from academic_core.domain.circuits.circuits.etapas import _cerca, _dec
-from academic_core.domain.circuits.math.trig import decimal_atan2, decimal_pi, decimal_sin, decimal_sqrt
+from academic_core.domain.circuits.math.trig import decimal_pi, decimal_sin, decimal_sqrt
 
 D0 = Decimal(0)
 

@@ -37,7 +37,7 @@ import pytest
 
 import re
 
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import contrato as C
 from tests.test_mathlab_latex_expr import _normaliza, katex_errores
 
 INDEFINIDAS = [
@@ -275,7 +275,7 @@ PLANTILLAS = [
 
 @pytest.mark.parametrize("texto,esperado", PLANTILLAS)
 def test_plantillas_de_e01(texto, esperado):
-    from academic_core.domain.circuits.mathlab import latex_e01
+    from academic_core.domain.circuits.mathlab import latex_pasos_symbolic as latex_e01
 
     assert latex_e01.lado(texto) == esperado
 

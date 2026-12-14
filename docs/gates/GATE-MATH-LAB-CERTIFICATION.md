@@ -308,7 +308,7 @@ y lo que lo estaba: `guias_upc/` (53 PDF de material de la UPC) no estaba en
 El bloque de primitivas racionales tenía cuatro huecos declarados. Tres están
 cerrados y **uno no**, y conviene decir cuál es porque los cuatro se parecían:
 
-- **x⁴+2, x⁴+3, x⁴+5, x⁴+6.** `mathlab/algebraico.py`: torres de generadores
+- **x⁴+2, x⁴+3, x⁴+5, x⁴+6.** `mathlab/numeros_algebraicos.py`: torres de generadores
   cuadráticos con aritmética exacta. Lo que se hizo al principio y se tuvo que
   rehacer: escribir la multiplicación a mano. Se dejó **recursiva**, porque la
   primera versión a mano se comía un término cruzando `e₂·e₃` y el resultado —que

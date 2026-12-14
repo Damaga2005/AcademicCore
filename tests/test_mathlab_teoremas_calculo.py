@@ -18,20 +18,15 @@ import math
 import pytest
 
 from academic_core.domain.circuits.mathlab import mvexpr as mx
-from academic_core.domain.circuits.mathlab.matrices_avanzadas import PasoMatricial
-from academic_core.domain.circuits.mathlab.teoremas_lineales import (
-    HipotesisTeorema,
-    ResultadoTeorema,
-)
-from academic_core.domain.circuits.mathlab.teoremas_calculo import (
-    matriz_hessiana,
-    teorema_cauchy,
-    teorema_funcion_implicita,
-    teorema_funcion_inversa,
-    teorema_schwarz,
-    teorema_valor_medio_rn,
-    teorema_weierstrass,
-)
+from academic_core.domain.circuits.mathlab.matrices_avanzadas_base import PasoMatricial
+from academic_core.domain.circuits.mathlab.teoremas_lineales_base import HipotesisTeorema, ResultadoTeorema
+from academic_core.domain.circuits.mathlab.matriz_hessiana import matriz_hessiana
+from academic_core.domain.circuits.mathlab.teorema_cauchy import teorema_cauchy
+from academic_core.domain.circuits.mathlab.teorema_funcion_implicita import teorema_funcion_implicita
+from academic_core.domain.circuits.mathlab.teorema_funcion_inversa import teorema_funcion_inversa
+from academic_core.domain.circuits.mathlab.teorema_schwarz import teorema_schwarz
+from academic_core.domain.circuits.mathlab.teorema_valor_medio_rn import teorema_valor_medio_rn
+from academic_core.domain.circuits.mathlab.teorema_weierstrass import teorema_weierstrass
 
 
 # ============================================================================
@@ -498,7 +493,7 @@ def test_schwarz_error_interno_es_invalido():
 # ============================================================================
 
 def test_demostraciones_capitol_9_seis_teoremas():
-    from academic_core.domain.circuits.mathlab.teoremas_calculo import demostracion_teorema
+    from academic_core.domain.circuits.mathlab.demostraciones_axiomaticas import demostracion_teorema
     teoremas = [
         "prop_3_15",
         "schwarz",
@@ -519,7 +514,7 @@ def test_demostraciones_capitol_9_seis_teoremas():
 
 
 def test_calculador_demostracion():
-    from academic_core.domain.circuits.mathlab import contract as C
+    from academic_core.domain.circuits.mathlab import contrato as C
     from academic_core.domain.circuits.mathlab import verify as V
     peticion = C.Peticion(operacion="teorema", entrada={"calculo": "demostracion", "teorema": "lagrange"})
     res = C.calcular(peticion)

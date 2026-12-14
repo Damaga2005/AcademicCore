@@ -8,6 +8,9 @@ modulus of the Chinese remainder theorem. And every result is checked by a path
 that shares nothing with the one that produced it (§5.3): ``a·a⁻¹ mod n = 1``,
 Python's own ``pow``, substitution into the congruence, brute force when ``n`` is
 small.
+
+Spec: MATH_LAB ML-12 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: Bezout, euclides_extendido, inverso_modular, potencia_modular, Congruencia, congruencia_lineal, Chino, teorema_chino, factorizacion, phi, orden, raiz_primitiva, es_cuerpo.
 """
 
 from __future__ import annotations

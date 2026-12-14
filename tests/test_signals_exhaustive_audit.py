@@ -121,12 +121,9 @@ from academic_core.domain.signals.audio_lab import (
     DitherKind,
     AcousticAliasingEngine,
 )
-from academic_core.domain.circuits.mathlab.senales import (
-    ceros_eco,
-    modulo_eco,
-    sinc as mathlab_sinc,
-    periodo_comun,
-)
+from academic_core.domain.circuits.mathlab.senales_eco import ceros_eco, modulo_eco
+from academic_core.domain.circuits.mathlab.senales_base import sinc as mathlab_sinc
+from academic_core.domain.circuits.mathlab.senales_energia_correlacion import periodo_comun
 from academic_core.ui.signals_plots import (
     export_stem_svg,
     export_pole_zero_svg,

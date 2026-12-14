@@ -8,9 +8,9 @@ from math import comb
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import calculadoras_ml25  # noqa: F401
-from academic_core.domain.circuits.mathlab import contract as C
-from academic_core.domain.circuits.mathlab import probabilidad as P
+from academic_core.domain.circuits.mathlab import calculadoras_euler_grandes_numeros  # noqa: F401
+from academic_core.domain.circuits.mathlab import contrato as C
+from academic_core.domain.circuits.mathlab import probabilidad_distribuciones
 from academic_core.domain.circuits.mathlab import verify as V
 
 
@@ -219,7 +219,7 @@ def _cola_por_convolucion(ley, params, desde, n, mu, eps, K=40):
     de K altera el suceso a lo sumo en esa masa, así que la cola exacta está
     entre ``cola_truncada`` y ``cola_truncada + n·(1 − F(K))``.
     """
-    d = P.distribucion(ley, params)
+    d = probabilidad_distribuciones.distribucion(ley, params)
     dist = {0: F(1)}
     for _ in range(n):
         nuevo = {}
@@ -292,7 +292,7 @@ def test_suceso_complementario_dentro_2026_12_07() -> None:
     from fractions import Fraction
     from math import comb
 
-    from academic_core.domain.circuits.mathlab import contract as C
+    from academic_core.domain.circuits.mathlab import contrato as C
     r = C.calcular(C.Peticion("grandes_numeros",
                               {"ley": "bernoulli", "p": "1/2", "n": 4, "eps": "1/10"})).exacto
     assert Fraction(r["cota"]) > 1

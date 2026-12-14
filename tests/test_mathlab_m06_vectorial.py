@@ -16,13 +16,18 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import contract as C
-from academic_core.domain.circuits.mathlab import diferencial as DF
-from academic_core.domain.circuits.mathlab import multiple as MI
+from academic_core.domain.circuits.mathlab import contrato as C
+from academic_core.domain.circuits.mathlab import geometria_local_rn as DF
+from academic_core.domain.circuits.mathlab import multiple_aplicaciones
+from academic_core.domain.circuits.mathlab import multiple_cambio_variables
+from academic_core.domain.circuits.mathlab import multiple_iterada_coordenadas
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import rn as RN
 from academic_core.domain.circuits.mathlab import varias as MV
-from academic_core.domain.circuits.mathlab import vectorial as VE
+from academic_core.domain.circuits.mathlab import vectorial_curvas
+from academic_core.domain.circuits.mathlab import vectorial_potencial
+from academic_core.domain.circuits.mathlab import vectorial_superficies
+from academic_core.domain.circuits.mathlab import vectorial_teoremas
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
@@ -46,7 +51,7 @@ def _calc(op, entrada):
 def test_green_con_singularidad_dentro_no_se_aplica():
     # antes devolvía ∬(Q_x − P_y) = 0 VERIFICADO; la circulación real es 2π
     with pytest.raises(ValidationError, match="HYPOTHESIS"):
-        VE.green(VORTICE, DISCO, "polares")
+        vectorial_teoremas.green(VORTICE, DISCO, "polares")
     r = _calc("vectorial", {"calculo": "circulacion", "campo": VORTICE, "curva": CIRCULO})
     assert abs(r.aproximado - 2 * math.pi) < 1e-9
 
@@ -54,39 +59,39 @@ def test_green_con_singularidad_dentro_no_se_aplica():
 def test_gauss_con_carga_puntual_dentro_no_se_aplica():
     # antes: ∭ ∇·F = 0 VERIFICADO; el flujo por la esfera es 4π
     with pytest.raises(ValidationError, match="HYPOTHESIS"):
-        VE.gauss(COULOMB, BOLA, "esfericas")
+        vectorial_teoremas.gauss(COULOMB, BOLA, "esfericas")
     esfera = {"r": ["sin(u)*cos(v)", "sin(u)*sin(v)", "cos(u)"], "u": "u", "v": "v",
               "limites": [["u", 0, "pi"], ["v", 0, "2*pi"]]}
-    assert abs(VE.flujo(COULOMB, esfera).numerico - 4 * math.pi) < 1e-8
+    assert abs(vectorial_superficies.flujo(COULOMB, esfera).numerico - 4 * math.pi) < 1e-8
 
 
 def test_green_en_un_anillo_si_se_aplica():
     # la singularidad queda fuera de 1 ≤ r ≤ 2: no hay falso positivo
-    T = VE.green(VORTICE, [["r", 1, 2], ["t", 0, "2*pi"]], "polares")
+    T = vectorial_teoremas.green(VORTICE, [["r", 1, 2], ["t", 0, "2*pi"]], "polares")
     assert T.lado_a[1].exacto == mx.Num(Fraction(0))
 
 
 def test_singularidad_aislada_fuera_de_la_rejilla_se_encuentra():
     campo = ["-(y-0.17)/((x-0.3)^2+(y-0.17)^2)", "(x-0.3)/((x-0.3)^2+(y-0.17)^2)"]
     with pytest.raises(ValidationError, match=r"x ≈ 0\.3, y ≈ 0\.17"):
-        VE.green(campo, [["y", 0, 1], ["x", 0, 1]])
+        vectorial_teoremas.green(campo, [["y", 0, 1], ["x", 0, 1]])
 
 
 def test_singularidad_en_la_frontera_cuenta():
     # ln x no es C¹ en la cara x = 0 del cubo cerrado
     with pytest.raises(ValidationError, match="HYPOTHESIS"):
-        VE.gauss(["ln(x)", "0", "0"], [["x", 0, 1], ["y", 0, 1], ["z", 0, 1]])
+        vectorial_teoremas.gauss(["ln(x)", "0", "0"], [["x", 0, 1], ["y", 0, 1], ["z", 0, 1]])
 
 
 def test_stokes_sobre_superficie_singular_no_se_aplica():
     S = {"r": ["u*cos(v)", "u*sin(v)", "0"], "u": "u", "v": "v",
          "limites": [["u", 0, 1], ["v", 0, "2*pi"]]}
     with pytest.raises(ValidationError, match="HYPOTHESIS"):
-        VE.stokes(["-y/(x^2+y^2)", "x/(x^2+y^2)", "0"], S)
+        vectorial_teoremas.stokes(["-y/(x^2+y^2)", "x/(x^2+y^2)", "0"], S)
 
 
 def test_green_los_dos_lados_coinciden_si_hay_hipotesis():
-    T = VE.green(["-y", "x"], DISCO, "polares", CIRCULO)
+    T = vectorial_teoremas.green(["-y", "x"], DISCO, "polares", CIRCULO)
     assert T.coinciden and abs(T.lado_a[1].numerico - 2 * math.pi) < 1e-12
 
 
@@ -102,7 +107,7 @@ def test_gauss_los_dos_lados_coinciden_en_el_cubo():
         {"r": ["u", "v", "1"], "limites": [["u", 0, 1], ["v", 0, 1]], "orientacion": 1},
         {"r": ["u", "v", "0"], "limites": [["u", 0, 1], ["v", 0, 1]], "orientacion": -1},
     ]
-    T = VE.gauss(F, cubo, "cartesianas", caras)
+    T = vectorial_teoremas.gauss(F, cubo, "cartesianas", caras)
     assert T.coinciden
     # ∇·F = 2x + z + 1: ∭ = 1 + 1/2 + 1 = 5/2
     assert abs(T.lado_a[1].numerico - 2.5) < 1e-12
@@ -112,16 +117,16 @@ def test_metamorfico_invertir_orientacion_cambia_el_signo():
     F = ["y^2", "x*y", "z"]
     S = {"r": ["u", "v", "u^2+v^2"], "limites": [["u", 0, 1], ["v", 0, 1]], "orientacion": 1}
     S2 = dict(S, orientacion=-1)
-    assert abs(VE.flujo(F, S).numerico + VE.flujo(F, S2).numerico) < 1e-12
+    assert abs(vectorial_superficies.flujo(F, S).numerico + vectorial_superficies.flujo(F, S2).numerico) < 1e-12
     c = {"r": ["cos(t)", "sin(t)"], "t": "t", "a": 0, "b": "pi"}
     c_inv = {"r": ["cos(pi-t)", "sin(pi-t)"], "t": "t", "a": 0, "b": "pi"}
     G = ["x*y", "x^2"]
-    assert abs(VE.circulacion(G, c).numerico + VE.circulacion(G, c_inv).numerico) < 1e-12
+    assert abs(vectorial_curvas.circulacion(G, c).numerico + vectorial_curvas.circulacion(G, c_inv).numerico) < 1e-12
 
 
 def test_metamorfico_reparametrizar_no_cambia_la_longitud():
-    a = VE.linea_escalar("1", {"r": ["cos(t)", "sin(t)", "t"], "t": "t", "a": 0, "b": "2*pi"})
-    b = VE.linea_escalar("1", {"r": ["cos(2*s)", "sin(2*s)", "2*s"], "t": "s", "a": 0, "b": "pi"})
+    a = vectorial_curvas.linea_escalar("1", {"r": ["cos(t)", "sin(t)", "t"], "t": "t", "a": 0, "b": "2*pi"})
+    b = vectorial_curvas.linea_escalar("1", {"r": ["cos(2*s)", "sin(2*s)", "2*s"], "t": "s", "a": 0, "b": "pi"})
     assert abs(a.numerico - b.numerico) < 1e-12
     assert abs(a.numerico - 2 * math.pi * math.sqrt(2)) < 1e-12
 
@@ -144,7 +149,7 @@ def test_potencial_de_campo_singular_es_local_y_se_dice():
 
 def test_vortice_rot_cero_no_se_declara_conservativo():
     with pytest.raises(UnsupportedError, match="singular"):
-        VE.potencial(VORTICE)
+        vectorial_potencial.potencial(VORTICE)
 
 
 def test_potencial_global_sin_singularidades():
@@ -154,7 +159,7 @@ def test_potencial_global_sin_singularidades():
 
 def test_no_conservativo_por_rotacional():
     with pytest.raises(ValidationError, match="NOT_CONSERVATIVE"):
-        VE.potencial(["y", "-x"])
+        vectorial_potencial.potencial(["y", "-x"])
 
 
 # ---------------------------------------------------------------------------
@@ -170,13 +175,13 @@ def test_no_conservativo_por_rotacional():
 ])
 def test_divergentes_se_demuestran(f, limites):
     with pytest.raises(ValidationError, match="DIVERGES"):
-        MI.iterada(f, limites)
+        multiple_iterada_coordenadas.iterada(f, limites)
 
 
 def test_polar_divergente_se_demuestra():
     # ∬_{disco} 1/(x² + y²): en polares ∫ 1/r dr diverge (antes «≈ 248»)
     with pytest.raises(ValidationError, match="DIVERGES"):
-        MI.en_coordenadas("1/r^2", "polares", DISCO)
+        multiple_iterada_coordenadas.en_coordenadas("1/r^2", "polares", DISCO)
 
 
 @pytest.mark.parametrize("f, limites, esperado", [
@@ -189,25 +194,25 @@ def test_polar_divergente_se_demuestra():
     ("1/x^2", [["x", 1, "∞"]], 1.0),
 ])
 def test_impropias_convergentes_exactas(f, limites, esperado):
-    r = MI.iterada(f, limites)
+    r = multiple_iterada_coordenadas.iterada(f, limites)
     assert r.exacto is not None
     assert abs(r.numerico - esperado) < 1e-12
 
 
 def test_gaussiana_en_polares_exacta():
-    r = MI.en_coordenadas("exp(-x^2-y^2)", "polares", [["r", 0, "oo"], ["t", 0, "2*pi"]])
+    r = multiple_iterada_coordenadas.en_coordenadas("exp(-x^2-y^2)", "polares", [["r", 0, "oo"], ["t", 0, "2*pi"]])
     assert r.exacto is not None and abs(r.numerico - math.pi) < 1e-12
 
 
 def test_sin_decidir_no_se_publica_un_numero():
     # 1/(x² + y²) en [0,1]² diverge; si el camino exacto no lo decide, NO se da número
     with pytest.raises((ValidationError, UnsupportedError)):
-        MI.iterada("1/(x^2+y^2)", [["x", 0, 1], ["y", 0, 1]])
+        multiple_iterada_coordenadas.iterada("1/(x^2+y^2)", [["x", 0, 1], ["y", 0, 1]])
 
 
 def test_impropia_convergente_numerica_contra_scipy():
     scipy = pytest.importorskip("scipy.integrate")
-    r = MI.iterada("1/sqrt(x^2+y^2)", [["x", 0, 1], ["y", 0, 1]])
+    r = multiple_iterada_coordenadas.iterada("1/sqrt(x^2+y^2)", [["x", 0, 1], ["y", 0, 1]])
     ref, _ = scipy.dblquad(lambda y, x: 1 / math.hypot(x, y), 0, 1, 0, 1)
     assert abs(r.numerico - ref) < 1e-7
     # sin primitiva exacta: el valor es numérico y lleva su error estimado, y el
@@ -222,12 +227,12 @@ def test_divergencia_contra_sympy():
     x = sp.symbols("x", positive=True)
     assert sp.integrate(1 / x, (x, 0, 1)) == sp.oo
     with pytest.raises(ValidationError, match="DIVERGES"):
-        MI.iterada("1/x", [["x", 0, 1]])
+        multiple_iterada_coordenadas.iterada("1/x", [["x", 0, 1]])
 
 
 def test_propias_no_cambian_regresion():
-    assert MI.iterada("x*y", [["y", 0, "x"], ["x", 0, 1]]).exacto == mx.Num(Fraction(1, 8))
-    assert MI.iterada("x*y", [["x", 0, 1], ["y", 0, 2]]).numerico == 1.0
+    assert multiple_iterada_coordenadas.iterada("x*y", [["y", 0, "x"], ["x", 0, 1]]).exacto == mx.Num(Fraction(1, 8))
+    assert multiple_iterada_coordenadas.iterada("x*y", [["x", 0, 1], ["y", 0, 2]]).numerico == 1.0
 
 
 # ---------------------------------------------------------------------------
@@ -236,32 +241,32 @@ def test_propias_no_cambian_regresion():
 
 
 def test_leibniz_con_limites_variables_verificado():
-    r = MI.leibniz("x^2*t", "x", "t", 0, "t", 2)
+    r = multiple_aplicaciones.leibniz("x^2*t", "x", "t", 0, "t", 2)
     assert r.verificado and mx.text(r.derivada) == "4/3*t^3"
     assert abs(r.valor - 32 / 3) < 1e-12
 
 
 def test_leibniz_sin_primitiva_de_f_contra_mpmath():
     mpmath = pytest.importorskip("mpmath")
-    r = MI.leibniz("exp(-x^2*t)", "x", "t", 0, 1, 1)
+    r = multiple_aplicaciones.leibniz("exp(-x^2*t)", "x", "t", 0, 1, 1)
     ref = mpmath.diff(lambda t: mpmath.quad(lambda x: mpmath.exp(-x ** 2 * t), [0, 1]), 1)
     assert abs(r.valor - float(ref)) < 1e-9
 
 
 def test_leibniz_hipotesis_falla_con_singularidad():
     with pytest.raises(ValidationError, match="HYPOTHESIS"):
-        MI.leibniz("1/(x-t)", "x", "t", 0, 2, 1)
+        multiple_aplicaciones.leibniz("1/(x-t)", "x", "t", 0, 2, 1)
 
 
 def test_cambio_de_variables_lineal():
     # x = u + v, y = u − v: |J| = 2, área de la imagen del cuadrado unidad = 2
-    assert MI.cambio_variables("1", {"x": "u+v", "y": "u-v"},
+    assert multiple_cambio_variables.cambio_variables("1", {"x": "u+v", "y": "u-v"},
                                [["u", 0, 1], ["v", 0, 1]]).numerico == 2.0
 
 
 def test_cambio_de_variables_coincide_con_polares():
-    a = MI.cambio_variables("x^2+y^2", {"x": "r*cos(t)", "y": "r*sin(t)"}, DISCO)
-    b = MI.en_coordenadas("x^2+y^2", "polares", DISCO)
+    a = multiple_cambio_variables.cambio_variables("x^2+y^2", {"x": "r*cos(t)", "y": "r*sin(t)"}, DISCO)
+    b = multiple_iterada_coordenadas.en_coordenadas("x^2+y^2", "polares", DISCO)
     assert abs(a.numerico - b.numerico) < 1e-12 and abs(a.numerico - math.pi / 2) < 1e-12
 
 
@@ -272,7 +277,7 @@ def test_cambio_de_variables_coincide_con_polares():
 ])
 def test_cambio_de_variables_no_aplicable(T, L, motivo):
     with pytest.raises(ValidationError, match=motivo):
-        MI.cambio_variables("1", T, L)
+        multiple_cambio_variables.cambio_variables("1", T, L)
 
 
 # ---------------------------------------------------------------------------
@@ -579,7 +584,7 @@ def test_pau_martin_p67_exemple_5_4_extremos_absolutos():
 def test_pau_martin_p81_exemple_7_2_integral_linea_escalar():
     """Exemple 7.2 (p. 81): Integral de f(x,y)=x sobre el arco x²+y²=1 de (0,-1) a (0,1) da 2."""
     c = {"r": ["cos(t)", "sin(t)"], "t": "t", "a": "-pi/2", "b": "pi/2"}
-    res = VE.linea_escalar("x", c)
+    res = vectorial_curvas.linea_escalar("x", c)
     assert abs(res.numerico - 2.0) < 1e-12
 
 
@@ -588,15 +593,15 @@ def test_pau_martin_p83_exemple_7_4_dependencia_del_camino():
     c1 = {"r": ["-cos(t)", "sin(t)"], "t": "t", "a": "0", "b": "pi"}
     c2 = {"r": ["t", "0"], "t": "t", "a": "-1", "b": "1"}
     f = ["y", "-x"]
-    assert abs(VE.circulacion(f, c1).numerico - math.pi) < 1e-12
-    assert abs(VE.circulacion(f, c2).numerico - 0.0) < 1e-12
+    assert abs(vectorial_curvas.circulacion(f, c1).numerico - math.pi) < 1e-12
+    assert abs(vectorial_curvas.circulacion(f, c2).numerico - 0.0) < 1e-12
 
 
 def test_pau_martin_p89_exemple_7_9_flujo_esfera():
     """Exemple 7.9 (p. 89): Flujo de (x,y,z) sobre la esfera unidad da 4*pi."""
     esfera = {"r": ["sin(u)*cos(v)", "sin(u)*sin(v)", "cos(u)"], "u": "u", "v": "v",
               "limites": [["u", 0, "pi"], ["v", 0, "2*pi"]], "orientacion": 1}
-    res = VE.flujo(["x", "y", "z"], esfera)
+    res = vectorial_superficies.flujo(["x", "y", "z"], esfera)
     assert abs(res.numerico - 4 * math.pi) < 1e-12
 
 
@@ -625,7 +630,7 @@ def test_pau_martin_p27_preimagen_cerrado():
 
 
 def test_pau_martin_p26_calculador_preimagen():
-    from academic_core.domain.circuits.mathlab import contract as C
+    from academic_core.domain.circuits.mathlab import contrato as C
     peticion = C.Peticion(operacion="rn", entrada={"calculo": "preimagen", "expr": "x*exp(y) - y*exp(x)", "condicion": "> 1"})
     res = C.calcular(peticion)
     assert res.ok
@@ -644,7 +649,7 @@ def test_pau_martin_p65_lagrange_multiples_ligaduras_perdida_rango():
 
 def test_pau_martin_diferenciable_r3_suave():
     """Diferenciabilidad en R^3: f(x,y,z) = x^2+y^2+z^2 es C^1 => diferenciable en (0,0,0)."""
-    from academic_core.domain.circuits.mathlab import diferencial as DF
+    from academic_core.domain.circuits.mathlab import geometria_local_rn as DF
     res = DF.diferenciable("x^2+y^2+z^2", ["x", "y", "z"], {"x": 0, "y": 0, "z": 0})
     assert res.diferenciable is True
     assert res.parciales == ("0", "0", "0")
@@ -652,14 +657,14 @@ def test_pau_martin_diferenciable_r3_suave():
 
 def test_pau_martin_diferenciable_r3_no_diferenciable():
     """Definicio 3.2 (p. 29): f(x,y,z) = xyz/(x^2+y^2+z^2) extendida con 0 en (0,0,0) no es dif."""
-    from academic_core.domain.circuits.mathlab import diferencial as DF
+    from academic_core.domain.circuits.mathlab import geometria_local_rn as DF
     res = DF.diferenciable("x*y*z/(x^2+y^2+z^2)", ["x", "y", "z"], {"x": 0, "y": 0, "z": 0}, valor="0")
     assert res.diferenciable is False
 
 
 def test_pau_martin_diferenciable_r3_resto_acotado():
     """Proposicio 3.9 (p. 32): f(x,y,z) = (x^2+y^2+z^2)*sin(1/sqrt(x^2+y^2+z^2)) con f(0)=0 es dif."""
-    from academic_core.domain.circuits.mathlab import diferencial as DF
+    from academic_core.domain.circuits.mathlab import geometria_local_rn as DF
     res = DF.diferenciable("(x^2+y^2+z^2)*sin(1/sqrt(x^2+y^2+z^2))", ["x", "y", "z"], {"x": 0, "y": 0, "z": 0}, valor="0")
     assert res.diferenciable is True
 
@@ -670,7 +675,7 @@ def test_pau_martin_p96_green_dominio_anular_dos_curvas():
     c_int = {"r": ["cos(t)", "-sin(t)"], "t": "t", "a": "0", "b": "2*pi"}
     region = [["r", 1, 2], ["theta", 0, "2*pi"]]
     campo = ["-y^3", "x^3"]
-    res = VE.green(campo, region, sistema="polares", borde=[c_ext, c_int])
+    res = vectorial_teoremas.green(campo, region, sistema="polares", borde=[c_ext, c_int])
     assert res.coinciden is True
     assert abs(res.lado_b[1].numerico - 45 * math.pi / 2) < 1e-9
 
@@ -681,7 +686,7 @@ def test_pau_martin_p96_green_vortice_anillo():
     c_int = {"r": ["cos(t)", "-sin(t)"], "t": "t", "a": "0", "b": "2*pi"}
     region = [["r", 1, 2], ["theta", 0, "2*pi"]]
     campo = ["-y/(x^2+y^2)", "x/(x^2+y^2)"]
-    res = VE.green(campo, region, sistema="polares", borde=[c_ext, c_int])
+    res = vectorial_teoremas.green(campo, region, sistema="polares", borde=[c_ext, c_int])
     assert res.coinciden is True
     assert abs(res.lado_b[1].numerico - 0.0) < 1e-9
 

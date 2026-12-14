@@ -10,6 +10,8 @@ KCL/KVL propios de la solución. Sin no lineales (van a CI-9).
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from dataclasses import dataclass, field
 
 from academic_core.domain.circuits.circuit import Circuit
@@ -27,7 +29,6 @@ from academic_core.domain.circuits.ac.power import analyze_power
 from academic_core.domain.circuits.ac.solver import solve_ac
 from academic_core.domain.circuits.ac.solution import ACStatus
 from academic_core.domain.circuits.math.linsolve.problem import NumericMode
-from academic_core.domain.circuits.mna.errors import UnsupportedElementError
 from academic_core.domain.circuits.units import parse_quantity
 
 
@@ -489,7 +490,6 @@ def _pequena_senal(circuito: Circuit, frecuencia: str, amplitud: str, traza: Tra
     Segundo camino: la red incremental se monta aquí aparte (el diodo como su
     `r_d`; cada transistor como fuentes G de su jacobiano de terminales) y se
     resuelve con `solve_ac`; tienen que coincidir. Es **numérico** (Q por Newton)."""
-    from decimal import Decimal
     from academic_core.domain.circuits.ac.small_signal import solve_small_signal_ac
     conv = declara(valor_efectivo="V_ef" if amplitud in ("eficaz", "rms")
                    else "pico", exponencial="e^{+jwt}")

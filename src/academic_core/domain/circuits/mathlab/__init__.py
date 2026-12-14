@@ -45,35 +45,38 @@ The E0.1 engine (``domain/circuits/symbolic``) is **reused, not rewritten**
 (§12): ``mvexpr.to_symbolic`` hands a single-variable expression to it and
 ``derive_mv`` copies its step log into the ML-0 format, so the certified rules
 and their explanations remain the source of the steps.
+
+Spec: MATH_LAB ML-0 (`docs/labs/MATH_LAB.md`).
+Incluye: Exporta: "CONTRACT_VERSION", "DETALLADO", "Expr", "FASE", "FASE_NOMBRE", "Graph", "Limites", "PASO", "Peticion", "RESUMEN", "Resultado", "Seal", "Serie", "Trace", "calcular", "comprobar_version", "derive_mv", "mvexpr", "operaciones", "parse", "parse_calculus", "poly", "preview", "registrar", "registrar_verificador", "trace", "verificadores", "verify", "withdraw_verificador",.
 """
 
 from __future__ import annotations
 
 from academic_core.domain.circuits.mathlab import calculators  # noqa: F401  registers the operations
-from academic_core.domain.circuits.mathlab import calculadoras_ml9  # noqa: F401  ML-9
-from academic_core.domain.circuits.mathlab import calculadoras_ml14  # noqa: F401  ML-14
-from academic_core.domain.circuits.mathlab import calculadoras_ml15  # noqa: F401  ML-15
-from academic_core.domain.circuits.mathlab import calculadoras_ml16  # noqa: F401  ML-16
-from academic_core.domain.circuits.mathlab import calculadoras_ml22  # noqa: F401  ML-22
-from academic_core.domain.circuits.mathlab import calculadoras_dem  # noqa: F401  demostraciones
-from academic_core.domain.circuits.mathlab import calculadoras_ml17  # noqa: F401  ML-17
-from academic_core.domain.circuits.mathlab import calculadoras_ml18  # noqa: F401  ML-18
-from academic_core.domain.circuits.mathlab import calculadoras_ml19  # noqa: F401  ML-19
-from academic_core.domain.circuits.mathlab import calculadoras_ml20  # noqa: F401  ML-20
-from academic_core.domain.circuits.mathlab import calculadoras_ml21  # noqa: F401  ML-21
-from academic_core.domain.circuits.mathlab import calculadoras_ml23  # noqa: F401  auditoría 2026-10-17
-from academic_core.domain.circuits.mathlab import calculadoras_ml10  # noqa: F401  ML-10
-from academic_core.domain.circuits.mathlab import calculadoras_ml11  # noqa: F401  ML-11
-from academic_core.domain.circuits.mathlab import calculadoras_ml24  # noqa: F401  ML-24
-from academic_core.domain.circuits.mathlab import calculadoras_ml25  # noqa: F401  ML-25
-from academic_core.domain.circuits.mathlab import calculadoras_ml28  # noqa: F401  ML-28  grupos
-from academic_core.domain.circuits.mathlab import calculadoras_ml29  # noqa: F401  ML-29  pruebas
+from academic_core.domain.circuits.mathlab import calculadoras_probabilidad  # noqa: F401  ML-9
+from academic_core.domain.circuits.mathlab import calculadoras_senales  # noqa: F401  ML-14
+from academic_core.domain.circuits.mathlab import calculadoras_polarizacion  # noqa: F401  ML-15
+from academic_core.domain.circuits.mathlab import calculadoras_campos  # noqa: F401  ML-16
+from academic_core.domain.circuits.mathlab import calculadoras_fisica  # noqa: F401  ML-22
+from academic_core.domain.circuits.mathlab import calculadoras_demostraciones as calculadoras_dem  # noqa: F401  demostraciones
+from academic_core.domain.circuits.mathlab import calculadoras_discreta_codigos_informacion  # noqa: F401  ML-17
+from academic_core.domain.circuits.mathlab import calculadoras_deteccion  # noqa: F401  ML-18
+from academic_core.domain.circuits.mathlab import calculadoras_aprende  # noqa: F401  ML-19
+from academic_core.domain.circuits.mathlab import calculadoras_refuerzo  # noqa: F401  ML-20
+from academic_core.domain.circuits.mathlab import calculadoras_finanzas  # noqa: F401  ML-21
+from academic_core.domain.circuits.mathlab import calculadoras_elemental  # noqa: F401  auditoría 2026-10-17
+from academic_core.domain.circuits.mathlab import calculadoras_ejercicios  # noqa: F401  ML-10
+from academic_core.domain.circuits.mathlab import calculadoras_pulido  # noqa: F401  ML-11
+from academic_core.domain.circuits.mathlab import calculadoras_cotas_sup_inf  # noqa: F401  ML-24
+from academic_core.domain.circuits.mathlab import calculadoras_euler_grandes_numeros  # noqa: F401  ML-25
+from academic_core.domain.circuits.mathlab import calculadoras_grupos  # noqa: F401  ML-28  grupos
+from academic_core.domain.circuits.mathlab import calculadoras_demostracion  # noqa: F401  ML-29  pruebas
 from academic_core.domain.circuits.mathlab import derive_mv
 from academic_core.domain.circuits.mathlab import mvexpr
-from academic_core.domain.circuits.mathlab import poly
+from academic_core.domain.circuits.mathlab import polinomios_multivariables as poly
 from academic_core.domain.circuits.mathlab import trace
 from academic_core.domain.circuits.mathlab import verify
-from academic_core.domain.circuits.mathlab.contract import (
+from academic_core.domain.circuits.mathlab.contrato import (
     CONTRACT_VERSION,
     ConvencionConjunto,
     Graph,
@@ -101,7 +104,7 @@ FASE_NOMBRE = "Cimientos"
 CONTRACT_VERSION = CONTRACT_VERSION
 
 __all__ = [
-    "CONTRACT_VERSION", "DETALLADO", "Expr", "FASE", "FASE_NOMBRE", "Graph",
+    "CONTRACT_VERSION", "ConvencionConjunto", "DETALLADO", "Expr", "FASE", "FASE_NOMBRE", "Graph",
     "Limites", "PASO", "Peticion", "RESUMEN", "Resultado", "Seal", "Serie", "Trace",
     "calcular", "comprobar_version", "derive_mv", "mvexpr", "operaciones", "parse",
     "parse_calculus", "poly", "preview", "registrar", "registrar_verificador", "trace",

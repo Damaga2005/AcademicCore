@@ -13,7 +13,7 @@ from __future__ import annotations
 import math
 from typing import Tuple
 
-from academic_core.domain.circuits.mathlab.senales import sinc
+from academic_core.domain.circuits.mathlab.senales_base import sinc
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 
 

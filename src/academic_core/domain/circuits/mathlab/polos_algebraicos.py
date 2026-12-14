@@ -15,6 +15,9 @@ cualquiera de s»:
   es numérico y se declara así.
 
 Los polinomios son listas de ``Fraction`` de grado 0 en adelante.
+
+Spec: MATH_LAB, residuos exactos en polos algebraicos (auditoría 2026-12-07) (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: norm, es_cero, suma, escala, resta, mul, divmod_, mod, deriva, monico, mcd, inverso_mod, evalua, taylor, yun, sumas_potencias, traza, raices, factor_de, Polo, coeficientes_laurent, residuo_en_anillo, polos_de, gaussiano, cerca.
 """
 
 from __future__ import annotations
@@ -174,12 +177,12 @@ def traza(a: Pol, g: Pol) -> Fraction:
 
 def raices(s: Pol) -> list[complex]:
     """Raíces de s (libre de cuadrados), Durand-Kerner pulido con Newton."""
-    from academic_core.domain.circuits.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import autovalores_exactos
 
     s = monico(s)
     if len(s) == 2:
         return [complex(-s[0])]
-    r = AL.raices_complejas(s)
+    r = autovalores_exactos.raices_complejas(s)
     ds = deriva(s)
     pulidas = []
     for z in r:

@@ -29,9 +29,8 @@ from fractions import Fraction
 from typing import Any
 
 from academic_core.domain.circuits.circuits.grafo_simbolico import (
-    ElementoSimbolico, GrafoSimbolico, construye_laplace,
+    construye_laplace,
 )
-from academic_core.domain.circuits.circuits import simbolico as S
 
 
 VERSION = "block-view/1"

@@ -34,10 +34,10 @@ import sys
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import derive_mv as D
 from academic_core.domain.circuits.mathlab import mvexpr as mx
-from academic_core.domain.circuits.mathlab import poly as P
+from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
 from academic_core.domain.circuits.mathlab import trace as TR
 from academic_core.domain.circuits.mathlab import verify as V
 

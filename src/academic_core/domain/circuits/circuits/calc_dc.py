@@ -13,12 +13,11 @@ from fractions import Fraction
 
 from academic_core.domain.circuits.circuit import Circuit, Component
 from academic_core.domain.circuits.circuits.calculadoras import (
-    CALC, Calculadora, _base, _mag, _q, _res, busca, registra,
+    CALC, Calculadora, _base, _mag, _res, busca, registra,
 )
 from academic_core.domain.circuits.circuits.contrato import (
-    Traza, con_precision, declara,
+    Traza, con_precision,
 )
-from academic_core.domain.circuits.units import Quantity
 
 E12 = (10, 12, 15, 18, 22, 27, 33, 39, 47, 56, 68, 82)
 E24 = (10, 11, 12, 13, 15, 16, 18, 20, 22, 24, 27, 30, 33, 36, 39, 43,
@@ -504,7 +503,6 @@ def calc_millman(ramas: str):
 
 def _millman_por_mna(ramas: str):
     from academic_core.domain.circuits.circuits.solver import resolver_dc
-    from academic_core.domain.circuits.units import Quantity, parse_unit
     c = Circuit("millman-mna")
     n = [0]
     for br in ramas.split(";"):

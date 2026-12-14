@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import complejos as K
+from academic_core.domain.circuits.mathlab import numeros_complejos_base
 from academic_core.domain.circuits.mathlab import mvexpr as mx
-from academic_core.domain.circuits.mathlab import trig
+from academic_core.domain.circuits.mathlab import trig_motor_reglas
 from academic_core.domain.circuits.mathlab import verify as V
 
 #: the four that used to be scattered, and where each one now lives
@@ -39,7 +39,7 @@ REESCRITURA = ("simplificar", "expandir", "producto_a_suma", "suma_a_producto",
 
 
 def test_los_catorce_objetivos_estan_declarados_en_el_motor():
-    assert set(trig.OBJETIVOS) == (set(REESCRITURA) | set(TRANSFORMACION)
+    assert set(trig_motor_reglas.OBJETIVOS) == (set(REESCRITURA) | set(TRANSFORMACION)
                                    | set(ESPECIFICACION))
 
 
@@ -47,7 +47,7 @@ def test_los_catorce_objetivos_estan_declarados_en_el_motor():
 def test_cada_objetivo_de_transformacion_dice_de_donde_viene(nombre):
     """«the engine can do it» and «the engine knows how it does it» are the same
     claim, so the module is written down next to the method."""
-    objetivo = trig.objetivo(nombre)
+    objetivo = trig_motor_reglas.objetivo(nombre)
     assert objetivo.procede_de.endswith(TRANSFORMACION[nombre]), objetivo.procede_de
     assert callable(objetivo.metodo)
 
@@ -61,7 +61,7 @@ def test_todo_objetivo_declara_su_metodo_y_su_segundo_camino(nombre):
     owes instead is these two. Without them the four would be objectives in name
     only.
     """
-    objetivo = trig.objetivo(nombre)
+    objetivo = trig_motor_reglas.objetivo(nombre)
     assert objetivo.porque.strip(), nombre
     assert len(objetivo.porque) > 40, (nombre, objetivo.porque)
     assert objetivo.verifica.strip(), nombre
@@ -73,22 +73,22 @@ def test_un_objetivo_de_transformacion_no_declara_familias_que_no_tiene(nombre):
 
     The reverse is the real guard: the eight rewrite objectives MUST have one.
     """
-    assert trig.objetivo(nombre).familias == ()
-    assert trig.objetivo(nombre).es_reescritura is False
+    assert trig_motor_reglas.objetivo(nombre).familias == ()
+    assert trig_motor_reglas.objetivo(nombre).es_reescritura is False
 
 
 @pytest.mark.parametrize("nombre", sorted(REESCRITURA))
 def test_un_objetivo_de_reescritura_tiene_al_menos_una_regla(nombre):
-    assert trig.familias(nombre), nombre
-    for familia in trig.familias(nombre):
-        assert familia in trig.identities(), (nombre, familia)
+    assert trig_motor_reglas.familias(nombre), nombre
+    for familia in trig_motor_reglas.familias(nombre):
+        assert familia in trig_motor_reglas.identities(), (nombre, familia)
 
 
 def test_el_inventario_no_promete_una_familia_sin_regla():
     """Every advertised family has a callable behind it, in one sweep."""
-    for nombre in trig.identities():
-        assert callable(trig.regla(nombre)), nombre
-        assert trig.descripcion(nombre).strip(), nombre
+    for nombre in trig_motor_reglas.identities():
+        assert callable(trig_motor_reglas.regla(nombre)), nombre
+        assert trig_motor_reglas.descripcion(nombre).strip(), nombre
 
 
 # ---------------------------------------------------------------------------
@@ -97,7 +97,7 @@ def test_el_inventario_no_promete_una_familia_sin_regla():
 
 
 def test_derivar_como_objetivo_del_motor():
-    metodo = trig.objetivo("derivar").metodo
+    metodo = trig_motor_reglas.objetivo("derivar").metodo
     assert mx.text(metodo(mx.parse("sin(2*x)"))) == "cos(2*x)*2*1"
     # 2*x^1 is the same derivative as 2*x and reads worse; compared numerically so
     # the test is about the derivative and not about a printing choice
@@ -112,7 +112,7 @@ def test_integrar_como_objetivo_del_motor_atraviesa_los_dos_arboles():
     The conversion is here and not inside the integrator, because a conversion
     hidden in the middle of a module is one nobody looks at twice.
     """
-    metodo = trig.objetivo("integrar").metodo
+    metodo = trig_motor_reglas.objetivo("integrar").metodo
     assert mx.text(metodo(mx.parse("x^2"))) == "x^3/3"
     assert mx.text(metodo(mx.parse("sin(x)"))) == "-cos(x)"
 
@@ -121,7 +121,7 @@ def test_la_primitiva_devuelta_se_deriva_para_comprobarla():
     """The verification the objective declares, run here by hand."""
     from academic_core.domain.circuits.mathlab import derive_mv
 
-    metodo = trig.objetivo("integrar").metodo
+    metodo = trig_motor_reglas.objetivo("integrar").metodo
     for integrando in ("x^2", "sin(x)", "cos(2*x)", "exp(x)"):
         primitiva = metodo(mx.parse(integrando))
         vuelta = derive_mv.differentiate(primitiva, "x")
@@ -131,19 +131,19 @@ def test_la_primitiva_devuelta_se_deriva_para_comprobarla():
 
 
 def test_complejos_como_objetivo_del_motor():
-    metodo = trig.objetivo("complejos").metodo
-    i = K.Complejo(mx.ZERO, mx.Num(1))
+    metodo = trig_motor_reglas.objetivo("complejos").metodo
+    i = numeros_complejos_base.Complejo(mx.ZERO, mx.Num(1))
     # sin(i) = i·sinh(1) and cos(i) = cosh(1), with the hyperbolic ones exact
     assert metodo("sin", i).texto() == "senh(1)·i"
     assert metodo("cos", i).texto() == "cosh(1)"
     # cos(3 + 4i) is NOT 3 + 4i: the whole point is that it is not
-    assert metodo("cos", K.Complejo(mx.Num(3), mx.Num(4))).texto() != "(3 + 4i)"
+    assert metodo("cos", numeros_complejos_base.Complejo(mx.Num(3), mx.Num(4))).texto() != "(3 + 4i)"
 
 
 def test_complejos_se_niega_a_una_funcion_sin_contrapartida():
     """A refusal with a reason, not a KeyError and not a wrong answer."""
     with pytest.raises(Exception) as exc:
-        trig.objetivo("complejos").metodo("sen", K.Complejo(mx.ZERO, mx.Num(1)))
+        trig_motor_reglas.objetivo("complejos").metodo("sen", numeros_complejos_base.Complejo(mx.ZERO, mx.Num(1)))
     assert "complejo" in str(exc.value).lower()
 
 
@@ -156,7 +156,7 @@ def test_fasores_como_objetivo_del_motor():
     """
     from academic_core.domain.circuits.mathlab import fasores as F
 
-    fasor = trig.objetivo("fasores").metodo(3, 0, 50)
+    fasor = trig_motor_reglas.objetivo("fasores").metodo(3, 0, 50)
     assert mx.exact_value(fasor.magnitud) == 3
     assert mx.exact_value(fasor.frecuencia) == 50
     ok, _razon = F.verifica_contrato()
@@ -200,7 +200,7 @@ def test_el_inventario_es_lo_que_la_calculadora_dice():
     """One declaration, read by the inventory, the trajectory and the docs."""
     import academic_core.domain.circuits.mathlab as ML
 
-    declarados = {nombre for nombre, _, _, _, _ in trig.inventario()}
+    declarados = {nombre for nombre, _, _, _, _ in trig_motor_reglas.inventario()}
     resultado = ML.calcular(ML.Peticion("integrar", "int(x^2, x)"))
     en_la_traza = {s.rule.split(".")[1] for s in resultado.traza
                    if s.rule.startswith("objetivo.")}
@@ -215,13 +215,13 @@ def test_el_inventario_es_lo_que_la_calculadora_dice():
 
 @pytest.mark.parametrize("nombre", sorted(ESPECIFICACION))
 def test_demostrar_y_resolver_dicen_de_donde_vienen(nombre):
-    objetivo = trig.objetivo(nombre)
+    objetivo = trig_motor_reglas.objetivo(nombre)
     assert objetivo.procede_de.endswith(ESPECIFICACION[nombre])
     assert objetivo.familias == () and objetivo.es_reescritura is False
 
 
 def test_demostrar_acepta_una_identidad_exacta_y_rechaza_una_falsa():
-    metodo = trig.objetivo("demostrar").metodo
+    metodo = trig_motor_reglas.objetivo("demostrar").metodo
     ok, _m, _d = metodo(mx.parse("2*x+2*x"), mx.parse("4*x"))
     assert ok
     # negative control: without it the check would pass if nothing were compared
@@ -230,7 +230,7 @@ def test_demostrar_acepta_una_identidad_exacta_y_rechaza_una_falsa():
 
 
 def test_resolver_devuelve_familias():
-    resolucion = trig.objetivo("resolver").metodo("sin(x) = 1/2")
+    resolucion = trig_motor_reglas.objetivo("resolver").metodo("sin(x) = 1/2")
     assert len(resolucion.familias) == 2
 
 
@@ -265,7 +265,7 @@ def test_un_objetivo_de_reescritura_termina_y_no_oscila(nombre):
     make the expression bigger, otherwise two rules are undoing each other and the
     pass limit is the only thing stopping them.
     """
-    metodo = trig.objetivo(nombre).metodo
+    metodo = trig_motor_reglas.objetivo(nombre).metodo
     for texto in CESTA:
         expresion = mx.parse(texto)
         primera = metodo(expresion)

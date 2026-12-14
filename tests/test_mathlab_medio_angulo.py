@@ -7,9 +7,9 @@ import math
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import inequaciones as I
+from academic_core.domain.circuits.mathlab import inequaciones_resolucion
 from academic_core.domain.circuits.mathlab import mvexpr as mx
-from academic_core.domain.circuits.mathlab import trig as T
+from academic_core.domain.circuits.mathlab import trig_motor_reglas
 
 #: ``(expresion, lo que queda, objetivo, conserva el dominio)``.
 #
@@ -34,14 +34,14 @@ FAMILIA = [
 def _aplica(texto: str, objetivo: str) -> mx.Expr:
     e = mx.parse(texto)
     if objetivo == "simplify":
-        return T.simplify(e)
+        return trig_motor_reglas.simplify(e)
     if objetivo == "medio_angulo":
-        return T.medio_angulo(e).expresion
-    return T.medio_angulo_racional(e).expresion
+        return trig_motor_reglas.medio_angulo(e).expresion
+    return trig_motor_reglas.medio_angulo_racional(e).expresion
 
 
 def _dominio(texto: str) -> str:
-    return I.dominio(mx.parse(texto)).texto() or "(todo)"
+    return inequaciones_resolucion.dominio(mx.parse(texto)).texto() or "(todo)"
 
 
 @pytest.mark.parametrize("expresion,esperado,objetivo,conserva", FAMILIA)
@@ -95,8 +95,8 @@ def _agujeros(antes: str, despues: str) -> set[int]:
     and leaning on it would make this file wrong in a second way. Everything here
     stays inside ``[0, 2·pi]``, where ``dominio()`` is right.
     """
-    dentro_antes = I.dominio(mx.parse(antes))
-    dentro_despues = I.dominio(mx.parse(despues))
+    dentro_antes = inequaciones_resolucion.dominio(mx.parse(antes))
+    dentro_despues = inequaciones_resolucion.dominio(mx.parse(despues))
     from fractions import Fraction
     from academic_core.domain.circuits.mathlab import dominio as D
     return {k for k in range(0, 5)
@@ -127,8 +127,8 @@ def _difiere(antes: str, despues: str) -> bool:
     from fractions import Fraction
     from academic_core.domain.circuits.mathlab import dominio as D
 
-    dentro_antes = I.dominio(mx.parse(antes))
-    dentro_despues = I.dominio(mx.parse(despues))
+    dentro_antes = inequaciones_resolucion.dominio(mx.parse(antes))
+    dentro_despues = inequaciones_resolucion.dominio(mx.parse(despues))
     return any(dentro_antes.contiene(D.punto_pi(Fraction(k, 2)))
                != dentro_despues.contiene(D.punto_pi(Fraction(k, 2)))
                for k in range(0, 5))
@@ -153,7 +153,7 @@ def test_el_dominio_se_conserva_o_no_segun_medido(
     "(1 - cos(x))/sin(x)", "(1 + cos(x))/sin(x)", "cos(x)/(1 + sin(x))",
     "(1 - sin(x))/cos(x)", "1/(1 + sin(x))", "1/(1 - sin(x))"])
 def test_simplify_no_toca_lo_que_cambia_el_dominio(expresion):
-    assert mx.text(T.simplify(mx.parse(expresion))) == expresion
+    assert mx.text(trig_motor_reglas.simplify(mx.parse(expresion))) == expresion
 
 
 def test_el_hueco_que_se_tapa_es_en_los_multiplos_de_pi():
@@ -166,14 +166,14 @@ def test_el_hueco_que_se_tapa_es_en_los_multiplos_de_pi():
     inequality, which is why this is not in ``simplify``.
     """
     assert _dominio("(1 - cos(x))/sin(x)") != _dominio("tan(x/2)")
-    assert T.medio_angulo(mx.parse("(1 - cos(x))/sin(x)")).familias == (
+    assert trig_motor_reglas.medio_angulo(mx.parse("(1 - cos(x))/sin(x)")).familias == (
         "medio_angulo_tapa_un_hueco",)
 
 
 def test_el_paso_dice_que_tapa_un_hueco():
-    paso = T.medio_angulo(mx.parse("(1 + cos(x))/sin(x)")).familias[0]
+    paso = trig_motor_reglas.medio_angulo(mx.parse("(1 + cos(x))/sin(x)")).familias[0]
     descripcion = " ".join(
-        d for nombre, d, _ in T._REGLAS_MEDIO_ANGULO if nombre == paso)
+        d for nombre, d, _ in trig_motor_reglas._REGLAS_MEDIO_ANGULO if nombre == paso)
     assert "NO conservan el dominio" in descripcion, descripcion
 
 
@@ -182,8 +182,8 @@ def test_las_cuatro_caras_no_van_en_simplify_porque_cuestan_mas():
     for expresion, _, objetivo, _ in FAMILIA:
         if objetivo != "racional":
             continue
-        antes = T._coste(mx.parse(expresion))
-        despues = T._coste(T.medio_angulo_racional(mx.parse(expresion)).expresion)
+        antes = trig_motor_reglas._coste(mx.parse(expresion))
+        despues = trig_motor_reglas._coste(trig_motor_reglas.medio_angulo_racional(mx.parse(expresion)).expresion)
         assert despues > antes, (expresion, antes, despues)
 
 
@@ -217,10 +217,10 @@ def test_el_radical_se_reduce_y_cambia_de_forma_sin_cambiar_de_valor(
     shorter to read. ``simplificar`` is not allowed to do that: its rules may only be
     strictly cheaper or strictly dearer (§5.5b).
     """
-    from academic_core.domain.circuits.mathlab import trig as T
+    from academic_core.domain.circuits.mathlab import trig_motor_reglas
 
     original = mx.parse(antes)
-    resultado = T.reducir_radicales(original).expresion
+    resultado = trig_motor_reglas.reducir_radicales(original).expresion
     assert mx.text(resultado) == despues, (mx.text(resultado), despues)
     valor_antes = mx.valor_real(original, {})
     valor_despues = mx.valor_real(resultado, {})
@@ -231,6 +231,6 @@ def test_el_radical_se_reduce_y_cambia_de_forma_sin_cambiar_de_valor(
 @pytest.mark.parametrize("intacta", ["sqrt(x)", "x/2", "sin(x)", "1/(1 + cos(x))"])
 def test_lo_que_no_es_un_radical_racional_no_se_toca(intacta):
     """A radical of a variable is not a number and is left exactly as it was."""
-    from academic_core.domain.circuits.mathlab import trig as T
+    from academic_core.domain.circuits.mathlab import trig_motor_reglas
 
-    assert mx.text(T.reducir_radicales(mx.parse(intacta)).expresion) == intacta
+    assert mx.text(trig_motor_reglas.reducir_radicales(mx.parse(intacta)).expresion) == intacta

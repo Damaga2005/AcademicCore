@@ -14,22 +14,14 @@ Cubre operaciones matriciales analíticas en dimensión arbitraria:
 from fractions import Fraction
 import pytest
 
-from academic_core.domain.circuits.mathlab import lineal as L
-from academic_core.domain.circuits.mathlab.matrices_avanzadas import (
-    PasoMatricial,
-    ResultadoMatricial,
-    cofactor,
-    descomposicion_qr,
-    gram_schmidt,
-    inversa_por_adjunta,
-    matriz_adjunta,
-    menor_complementario,
-    multiplicar_matrices,
-    potencia_matriz,
-    regla_cramer,
-    transpuesta,
-    traza,
-)
+from academic_core.domain.circuits.mathlab import lineal_sobre_cuerpo as L
+from academic_core.domain.circuits.mathlab.matrices_avanzadas_base import PasoMatricial, ResultadoMatricial
+from academic_core.domain.circuits.mathlab.matrices_operaciones import cofactor, menor_complementario, multiplicar_matrices, transpuesta, traza
+from academic_core.domain.circuits.mathlab.descomposicion_qr import descomposicion_qr
+from academic_core.domain.circuits.mathlab.gram_schmidt_matrices import gram_schmidt
+from academic_core.domain.circuits.mathlab.matriz_adjunta import inversa_por_adjunta, matriz_adjunta
+from academic_core.domain.circuits.mathlab.potencia_matriz import potencia_matriz
+from academic_core.domain.circuits.mathlab.cramer_matrices import regla_cramer
 
 
 def test_multiplicar_matrices_compatible():

@@ -16,7 +16,7 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import finanzas as FI
 from academic_core.domain.circuits.mathlab import galois as GA
 from academic_core.domain.circuits.mathlab import quintica as QU

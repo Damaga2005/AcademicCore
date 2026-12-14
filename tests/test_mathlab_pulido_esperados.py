@@ -20,7 +20,7 @@ import math
 import pytest
 import sympy as sp
 
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import esperados as E
 from academic_core.domain.circuits.mathlab import pulido
 

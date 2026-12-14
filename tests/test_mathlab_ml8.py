@@ -14,9 +14,16 @@ import pytest
 import academic_core.domain.circuits.mathlab as ML
 from academic_core.domain.circuits.mathlab import contorno as CO
 from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
-from academic_core.domain.circuits.mathlab import edo as ED
+from academic_core.domain.circuits.mathlab import edo_base
+from academic_core.domain.circuits.mathlab import edo_lineal_constante
+from academic_core.domain.circuits.mathlab import edo_metodos_generales
+from academic_core.domain.circuits.mathlab import edo_oscilador_convolucion
+from academic_core.domain.circuits.mathlab import edo_primer_orden
+from academic_core.domain.circuits.mathlab import edo_pvi_laplace
+from academic_core.domain.circuits.mathlab import edo_sistemas
 from academic_core.domain.circuits.mathlab import fourier as FO
-from academic_core.domain.circuits.mathlab import laplace as LP
+from academic_core.domain.circuits.mathlab import laplace_directa
+from academic_core.domain.circuits.mathlab import laplace_inversa
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import transformada_z as TZ
 
@@ -46,47 +53,47 @@ def _valor_inv(inv, x: float) -> float:
 @pytest.mark.parametrize("f", ["t^3*e^(-2*t)", "e^(3*t)*cos(4*t)", "t*sin(2*t)", "sinh(3*t)*t",
                                "t^2*cos(t)", "cos(t)^3", "(t+1)^2*e^t", "t*e^(-t)*sin(3*t)"])
 def test_laplace_directa_frente_a_sympy(f):
-    F = LP.transformada(f).expr()
+    F = laplace_directa.transformada(f).expr()
     Fs = sp.laplace_transform(_sym(f), T, S, noconds=True)
     for sv in (5.3, 7.1):
         assert abs(mx.valor_real(F, {"s": sv}) - complex(Fs.subs(S, sv).evalf()).real) < 1e-9
 
 
 def test_laplace_con_escalones_y_deltas():
-    r = LP.transformada("t*(u(t)-u(t-1))")
+    r = laplace_directa.transformada("t*(u(t)-u(t-1))")
     assert r.texto().startswith("F(s) = 1/s^2 + e^(−s)·(-s - 1)/s^2")
     assert "toda s" in r.abscisa_txt
-    assert "e^(−3s)" in LP.transformada("delta(t-3)").texto()
-    assert "e^(−π·s)" in LP.transformada("sin(t)*u(t-pi)").texto()
-    assert "s^2" in LP.transformada("delta''(t-2)+3").texto()
+    assert "e^(−3s)" in laplace_directa.transformada("delta(t-3)").texto()
+    assert "e^(−π·s)" in laplace_directa.transformada("sin(t)*u(t-pi)").texto()
+    assert "s^2" in laplace_directa.transformada("delta''(t-2)+3").texto()
 
 
 @pytest.mark.parametrize("F", ["1/(s^2+4*s+13)", "(3*s+2)/(s^2+2*s+10)", "1/(s^3+s)",
                                "s^2/((s+1)^3)", "1/((s^2+1)*(s^2+4))", "(s+5)/(s^2-2*s-3)",
                                "1/(s^4-1)", "1/(s^2+2)^2", "1/(s^2+1)^3", "s/(s^2-3)^2"])
 def test_laplace_inversa_frente_a_sympy(F):
-    r = LP.inversa(F)
+    r = laplace_inversa.inversa(F)
     fs = sp.inverse_laplace_transform(_sym(F), S, T)
     for tv in (0.5, 1.7, 3.2):
         assert abs(_valor_inv(r, tv) - complex(fs.subs(T, tv).evalf()).real) < 1e-8
 
 
 def test_laplace_inversa_formas_de_clase():
-    assert LP.inversa("1/(s^2-2)").texto() == "f(t) = 1/2·senh(√2·t)·√2 (t ≥ 0)"
-    assert LP.inversa("(s+1)/(s^2+2*s-1)").texto() == "f(t) = cosh(√2·t)·exp(-t) (t ≥ 0)"
-    assert "u(t − 1)" in LP.inversa("(1-e^(-s))/s^2").texto()
-    assert "δ′(t)" in LP.inversa("(s^3+1)/(s^2+1)").texto()
+    assert laplace_inversa.inversa("1/(s^2-2)").texto() == "f(t) = 1/2·senh(√2·t)·√2 (t ≥ 0)"
+    assert laplace_inversa.inversa("(s+1)/(s^2+2*s-1)").texto() == "f(t) = cosh(√2·t)·exp(-t) (t ≥ 0)"
+    assert "u(t − 1)" in laplace_inversa.inversa("(1-e^(-s))/s^2").texto()
+    assert "δ′(t)" in laplace_inversa.inversa("(s^3+1)/(s^2+1)").texto()
 
 
 def test_laplace_inversa_exacta_con_cubica_irreducible():
-    r = LP.inversa("1/(s^3+s+1)")
+    r = laplace_inversa.inversa("1/(s^3+s+1)")
     assert not r.aproximada and "donde" in r.texto()
     res = ML.calcular(ML.Peticion("laplace", {"calculo": "inversa", "F": "1/(s^3+s+1)"}))
     assert res.sello.verdict != "discrepa"
 
 
 def test_laplace_inversa_grado_cinco_sigue_numerica():
-    assert LP.inversa("1/(s^5+s+3)").aproximada
+    assert laplace_inversa.inversa("1/(s^5+s+3)").aproximada
 
 
 # ---------------------------------------------------------------------------
@@ -101,20 +108,20 @@ def test_laplace_inversa_grado_cinco_sigue_numerica():
     ("y''+2*y'+5*y=e^(-t)*sin(2*t)", "-1/4*cos(2*t)*exp(-t)*t"),
 ])
 def test_coeficientes_indeterminados_con_resonancia(ec, esperado):
-    g = ED.general(ED.leer(ec))
+    g = edo_lineal_constante.general(edo_base.leer(ec))
     assert g.metodo == "coeficientes indeterminados"
     assert mx.text(Q.a_expr(g.particular)) == esperado
 
 
 def test_variacion_de_parametros_formas_de_libro():
-    assert ED.general(ED.leer("y''+y=sec(t)")).texto().endswith(
+    assert edo_lineal_constante.general(edo_base.leer("y''+y=sec(t)")).texto().endswith(
         "cos(t)*ln(abs(cos(t))) + sin(t)*t")
-    assert ED.general(ED.leer("y''+4*y=tan(2*t)")).texto().endswith(
+    assert edo_lineal_constante.general(edo_base.leer("y''+4*y=tan(2*t)")).texto().endswith(
         "-1/4*cos(2*t)*ln(abs(1/cos(2*t) + tan(2*t)))")
 
 
 def test_caracteristico_con_cubica_irreducible_es_exacto():
-    g = ED.general(ED.leer("y'''+y'+y=0"))
+    g = edo_lineal_constante.general(edo_base.leer("y'''+y'+y=0"))
     assert not g.aproximada and "donde" in g.texto()
 
 
@@ -124,7 +131,7 @@ def test_caracteristico_con_cubica_irreducible_es_exacto():
                                      ("y''-y=t", ["0", "1"]),
                                      ("y''+4*y=sin(2*t)", ["0", "0"])])
 def test_pvi_por_laplace_frente_a_sympy(ec, ini):
-    r = ED.pvi_laplace(ED.leer(ec), ini)
+    r = edo_pvi_laplace.pvi_laplace(edo_base.leer(ec), ini)
     y = sp.Function("y")
     lhs, rhs = ec.split("=")
     expr = lhs.replace("y''", "Derivative(y(t),t,2)").replace("y'", "Derivative(y(t),t)")
@@ -145,7 +152,7 @@ def test_pvi_por_laplace_frente_a_sympy(ec, ini):
 
 
 def test_pvi_con_delta_salta_la_derivada():
-    r = ED.pvi_laplace(ED.leer("y''+4*y=delta(t-pi)"), ["0", "1"])
+    r = edo_pvi_laplace.pvi_laplace(edo_base.leer("y''+4*y=delta(t-pi)"), ["0", "1"])
     assert r.piezas_tramos[-1][2] == mx.parse("sin(2*t)")
 
 
@@ -158,18 +165,18 @@ def test_pvi_con_delta_salta_la_derivada():
     ("y'=y*(1-y)", (0, "1/2"), "separable"),
 ])
 def test_primer_orden_clasifica_y_resuelve(ec, ic, tipo):
-    r = ED.primer_orden(ec, inicial=ic)
+    r = edo_primer_orden.primer_orden(ec, inicial=ic)
     assert r.tipo == tipo
 
 
 def test_logistica_explicita():
-    r = ED.primer_orden("y'=y*(1-y)", inicial=(0, "1/2"))
+    r = edo_primer_orden.primer_orden("y'=y*(1-y)", inicial=(0, "1/2"))
     assert r.solucion == "y = exp(t)/(exp(t) + 1)"
 
 
 def test_factor_integrante():
-    assert ED.primer_orden("(y^2+1)+(2*t*y)*y'=0").tipo in ("separable", "exacta")
-    r = ED.primer_orden("(3*t*y+y^2)+(t^2+t*y)*y'=0")
+    assert edo_primer_orden.primer_orden("(y^2+1)+(2*t*y)*y'=0").tipo in ("separable", "exacta")
+    r = edo_primer_orden.primer_orden("(3*t*y+y^2)+(t^2+t*y)*y'=0")
     assert r.tipo == "exacta con factor integrante"
 
 
@@ -184,13 +191,13 @@ def test_factor_integrante():
                                      ([[0, 1], [-1, 0]], "centro"),
                                      ([[1, 2], [2, 1]], "punto de silla")])
 def test_sistemas_plano_de_fases(A, fase):
-    r = ED.sistema(A)
+    r = edo_sistemas.sistema(A)
     assert r.fases.startswith(fase)
 
 
 def test_exponencial_de_matriz_frente_a_sympy():
     A = [[1, 0, 0], [0, 2, 1], [0, 0, 2]]
-    r = ED.sistema(A)
+    r = edo_sistemas.sistema(A)
     E = (sp.Matrix(A) * T).exp()
     for tv in (0.3, 1.2):
         for i in range(3):
@@ -200,23 +207,23 @@ def test_exponencial_de_matriz_frente_a_sympy():
 
 
 def test_oscilador_con_q():
-    r = ED.oscilador(1, "1/2", 4)
+    r = edo_oscilador_convolucion.oscilador(1, "1/2", 4)
     assert mx.text(r.Q) == "4" and "subamortiguado" in r.regimen
     assert "1/4*sqrt(62)" in r.resonancia
-    assert "crítico" in ED.oscilador(1, 4, 4).regimen
+    assert "crítico" in edo_oscilador_convolucion.oscilador(1, 4, 4).regimen
 
 
 def test_convolucion_y_volterra():
-    assert ED.convolucion("t", "e^(-t)").texto() == "f(t) = exp(-t) + t - 1 (t ≥ 0)"
-    assert ED.volterra("1", "t", "1").texto() == "f(t) = cosh(t) (t ≥ 0)"
-    assert ED.integro("y'+4*int(y)=0", "1").texto() == "f(t) = cos(2·t) (t ≥ 0)"
+    assert edo_oscilador_convolucion.convolucion("t", "e^(-t)").texto() == "f(t) = exp(-t) + t - 1 (t ≥ 0)"
+    assert edo_oscilador_convolucion.volterra("1", "t", "1").texto() == "f(t) = cosh(t) (t ≥ 0)"
+    assert edo_oscilador_convolucion.integro("y'+4*int(y)=0", "1").texto() == "f(t) = cos(2·t) (t ≥ 0)"
 
 
 def test_picard_wronskiano_reduccion_euler():
-    its = ED.picard("t*y", 0, 1, 3)
+    its = edo_metodos_generales.picard("t*y", 0, 1, 3)
     assert mx.text(its[3]) == "1/2*t^2 + 1/8*t^4 + 1/48*t^6 + 1"
-    assert ED.reduccion_orden("t^2*y''-3*t*y'+4*y=0", "t^2") == mx.parse("ln(abs(t))*t^2")
-    assert ED.euler_cauchy("t^2*y''-2*y=t^3") == "y = C2/t + C1*t^2 + 1/4*t^3 (t > 0)"
+    assert edo_metodos_generales.reduccion_orden("t^2*y''-3*t*y'+4*y=0", "t^2") == mx.parse("ln(abs(t))*t^2")
+    assert edo_primer_orden.euler_cauchy("t^2*y''-2*y=t^3") == "y = C2/t + C1*t^2 + 1/4*t^3 (t > 0)"
 
 
 # ---------------------------------------------------------------------------
@@ -336,13 +343,13 @@ def test_impresion_de_denominador_negado():
 @pytest.mark.parametrize("F", ["1/(s^4+3*s^2+1)", "1/(s^4-2*s^2-1)", "1/(s^4+2)",
                                "1/(s^4+s^2+2)"])
 def test_laplace_inversa_cuartica_bicuadrada_exacta(F):
-    assert not LP.inversa(F).aproximada
+    assert not laplace_inversa.inversa(F).aproximada
     res = ML.calcular(ML.Peticion("laplace", {"calculo": "inversa", "F": F}))
     assert res.sello.verdict == "verificado"
 
 
 def test_caracteristico_bicuadrado_exacto():
-    g = ED.general(ED.leer("y''''+3*y''+y=0"))
+    g = edo_lineal_constante.general(edo_base.leer("y''''+3*y''+y=0"))
     assert not g.aproximada and "sqrt(5)" in g.texto()
 
 

@@ -19,16 +19,19 @@ import math
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import complejos as K
+from academic_core.domain.circuits.mathlab import numeros_complejos_base
 from academic_core.domain.circuits.mathlab import derive_mv
 from academic_core.domain.circuits.mathlab import dominio as D
-from academic_core.domain.circuits.mathlab import ecuaciones as E
-from academic_core.domain.circuits.mathlab import graficas as Gr
-from academic_core.domain.circuits.mathlab import inequaciones as I
+from academic_core.domain.circuits.mathlab import ecuaciones_casos
+from academic_core.domain.circuits.mathlab import graficas_caracteristicas
+from academic_core.domain.circuits.mathlab import graficas_extremos
+from academic_core.domain.circuits.mathlab import graficas_verificacion
+from academic_core.domain.circuits.mathlab import inequaciones_base
+from academic_core.domain.circuits.mathlab import inequaciones_resolucion
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import ramas as R
-from academic_core.domain.circuits.mathlab import series as S
-from academic_core.domain.circuits.mathlab import trig as T
+from academic_core.domain.circuits.mathlab import taylor_maclaurin as S
+from academic_core.domain.circuits.mathlab import trig_motor_reglas
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.symbolic import derive as SDer
 from academic_core.domain.circuits.symbolic import integrate as SInt
@@ -42,12 +45,12 @@ PI = math.pi
 # ---------------------------------------------------------------------------
 
 OBJETIVOS = {
-    "simplificar": T.simplify,
-    "expandir": T.expand,
-    "producto_a_suma": T.product_to_sum,
-    "suma_a_producto": T.sum_to_product,
-    "potencias": T.reduce_powers,
-    "sustitucion_universal": T.rationalize,
+    "simplificar": trig_motor_reglas.simplify,
+    "expandir": trig_motor_reglas.expand,
+    "producto_a_suma": trig_motor_reglas.product_to_sum,
+    "suma_a_producto": trig_motor_reglas.sum_to_product,
+    "potencias": trig_motor_reglas.reduce_powers,
+    "sustitucion_universal": trig_motor_reglas.rationalize,
 }
 
 EXPRESIONES = [
@@ -170,7 +173,7 @@ def test_cada_miembro_satisface_la_ecuacion_original(ecuacion):
     sustituirla en la ecuación de partida lo delata.
     """
     izquierda, derecha = ecuacion.split(" = ")
-    for familia in E.resolver(ecuacion).familias:
+    for familia in ecuaciones_casos.resolver(ecuacion).familias:
         for k in range(-3, 4):
             x = mx.evaluate(familia.miembro(k, "x"))
             if x is None or x.imag != 0:
@@ -186,7 +189,7 @@ CONTRADICCIONES = ["1 = 2"]
 
 @pytest.mark.parametrize("ecuacion", CONTRADICCIONES)
 def test_una_contradiccion_si_dice_que_no_hay_soluciones(ecuacion):
-    r = E.resolver(ecuacion)
+    r = ecuaciones_casos.resolver(ecuacion)
     assert r.vacia and not r.sin_respuesta, r.texto("x")
 
 
@@ -196,7 +199,7 @@ REFUSOS = ["x = x", "1 = 1", "0 = 0"]
 @pytest.mark.parametrize("ecuacion", REFUSOS)
 def test_una_identidad_se_niega_porque_no_es_una_familia(ecuacion):
     """Todos los x la satisfacen, y una familia no es «todos los x»."""
-    assert E.resolver(ecuacion).sin_respuesta is True
+    assert ecuaciones_casos.resolver(ecuacion).sin_respuesta is True
 
 
 # ---------------------------------------------------------------------------
@@ -213,7 +216,7 @@ CEROS = [
 
 @pytest.mark.parametrize("expresion,esperado", CEROS)
 def test_los_ceros_son_exactos(expresion, esperado):
-    c = I.ceros(mx.parse(expresion), "x")
+    c = inequaciones_resolucion.ceros(mx.parse(expresion), "x")
     if c is None:
         pytest.skip("no lo sabe")
     assert sorted(mx.text(v) for v in c) == sorted(esperado)
@@ -258,7 +261,7 @@ def test_el_dominio_excluye_exactamente_los_puntos_que_no_existen(expresion,
     A test that pins an output is a test that pins a bug. These are checked
     against what the expressions ARE, not against what they used to print.
     """
-    d = I.dominio(mx.parse(expresion), "x")
+    d = inequaciones_resolucion.dominio(mx.parse(expresion), "x")
     assert [i.texto() for i in d.intervalos] == esperado
 
 
@@ -271,7 +274,7 @@ def _es_removible(expresion: str) -> bool:
     there to a small finite number that looks continuous.
     """
     try:
-        return mx.text(T.simplify(mx.parse(expresion))) != mx.text(mx.parse(expresion))
+        return mx.text(trig_motor_reglas.simplify(mx.parse(expresion))) != mx.text(mx.parse(expresion))
     except Exception:
         return False
 
@@ -286,7 +289,7 @@ def test_la_frontera_del_dominio_coincide_con_la_existencia(expresion):
     The removable ones are skipped because no sample can decide them, and that
     is said here rather than left to look like an oversight.
     """
-    d = I.dominio(mx.parse(expresion), "x")
+    d = inequaciones_resolucion.dominio(mx.parse(expresion), "x")
     for intervalo in d.intervalos:
         for extremo, abierto in ((intervalo.izq, intervalo.abierto_izq),
                                  (intervalo.der, intervalo.abierto_der)):
@@ -358,7 +361,7 @@ GRAFICAS = ["3*sin(2*x)", "sin(x)", "cos(x)", "tan(x)", "1/tan(x)", "sin(x)/x",
 
 @pytest.mark.parametrize("expresion", GRAFICAS)
 def test_los_hechos_declarados_aguantan_el_segundo_camino(expresion):
-    sello = Gr.verifica(Gr.caracteristicas(mx.parse(expresion)))
+    sello = graficas_verificacion.verifica(graficas_caracteristicas.caracteristicas(mx.parse(expresion)))
     assert sello.verdict != "discrepa", f"{expresion}: {sello.detail}"
 
 
@@ -369,7 +372,7 @@ COMPARACIONES = [("sin(x)", "sin(x)", True), ("sin(x)", "cos(x)", False),
 
 @pytest.mark.parametrize("a,b,identicas", COMPARACIONES)
 def test_la_comparacion_dice_si_se_cortan(a, b, identicas):
-    r = Gr.comparar(mx.parse(a), mx.parse(b))
+    r = graficas_extremos.comparar(mx.parse(a), mx.parse(b))
     assert r.identicas == identicas, f"{a} vs {b}: {[p.texto() for p in r.se_cortan_en]}"
 
 
@@ -444,7 +447,7 @@ CON_MOTIVO = [("sin(x)^2 + cos(x)^2 > 1/2", "periódica"),
 def test_una_inequacidad_que_no_se_resuelve_dice_por_que(texto, palabra):
     """Negarse es correcto; negarse sin motivo escrito, no."""
     with pytest.raises(Exception) as exc:
-        I.resolver_inequidad(texto)
+        inequaciones_resolucion.resolver_inequidad(texto)
     assert palabra in str(exc.value), f"{texto}: {str(exc.value)[:90]}"
 
 
@@ -489,7 +492,7 @@ def _verdad(texto: str, x: float) -> bool:
 @pytest.mark.parametrize("texto", INEQ_MUESTREADAS)
 def test_el_conjunto_de_una_inequacidad_coincide_con_la_funcion(texto):
     """Cada punto racional de pi, dentro exactamente cuando se cumple."""
-    s = I.resolver_inequidad(texto)
+    s = inequaciones_resolucion.resolver_inequidad(texto)
     if s.periodo is None:
         pytest.skip("aperiodica: el conjunto no es un patron")
     for i in range(16):
@@ -502,7 +505,7 @@ def test_el_conjunto_de_una_inequacidad_coincide_con_la_funcion(texto):
 
 def test_el_verificador_de_inequaciones_puede_decir_que_no():
     """Control negativo: sin el, la comprobación de arriba no compararía nada."""
-    s = I.resolver_inequidad("sin(x) > 0")
+    s = inequaciones_resolucion.resolver_inequidad("sin(x) > 0")
     assert s.contiene(Fraction(1, 4)) is True
     assert s.contiene(Fraction(3, 4)) is True
     assert s.contiene(Fraction(5, 4)) is False
@@ -524,7 +527,7 @@ def test_una_inequacidad_que_solo_se_cumple_en_un_punto_no_puede_salir_vacia(tex
     falso sobre una expresion llena de ellos. El caso no tangente, ``sen(x) <= 1``,
     si salia bien, que es lo que lo escondia.
     """
-    s = I.resolver_inequidad(texto)
+    s = inequaciones_resolucion.resolver_inequidad(texto)
     assert not s.conjunto.vacio, f"{texto} publica ∅ y tiene soluciones: {s.texto()}"
 
 
@@ -533,7 +536,7 @@ def test_una_inequacidad_que_solo_se_cumple_en_un_punto_no_puede_salir_vacia(tex
                                          ("sin(x) <= -1", Fraction(3, 2)),
                                          ("cos(x) <= -1", Fraction(1))])
 def test_el_punto_de_tangencia_esta_en_su_conjunto(texto, donde):
-    s = I.resolver_inequidad(texto)
+    s = inequaciones_resolucion.resolver_inequidad(texto)
     assert s.contiene(donde), f"{texto} no contiene {donde}·pi: {s.conjunto.texto()}"
 
 
@@ -555,8 +558,8 @@ def test_la_version_cerrada_y_la_abierta_no_publican_lo_mismo(cerrada, abierta):
     reconocia como cero y se decidia por el valor numerico: ahi ``tg(pi)`` vale
     -1e-16, que pasa cualquier ``< 0``.
     """
-    a = I.resolver_inequidad(cerrada)
-    b = I.resolver_inequidad(abierta)
+    a = inequaciones_resolucion.resolver_inequidad(cerrada)
+    b = inequaciones_resolucion.resolver_inequidad(abierta)
     assert a.conjunto.texto() != b.conjunto.texto(), (
         f"«{cerrada}» y «{abierta}» publican lo mismo: {a.conjunto.texto()}")
 
@@ -578,7 +581,7 @@ def test_el_punto_del_periodo_y_el_cero_no_se_contradicen(texto):
     — y la verdad numerica decia que 0 si es solucion. Un conjunto que pone un
     punto dentro y el mismo punto fuera no es la solucion de nada.
     """
-    s = I.resolver_inequidad(texto)
+    s = inequaciones_resolucion.resolver_inequidad(texto)
     assert s.periodo is not None
     assert s.contiene(Fraction(0)) == s.contiene(Fraction(s.periodo)), (
         f"{texto}: contiene(0)={s.contiene(Fraction(0))} pero "
@@ -592,7 +595,7 @@ def test_el_punto_del_periodo_y_el_cero_no_se_contradicen(texto):
                                                ("sin(x) >= 0", Fraction(0))])
 def test_el_cero_del_periodo_se_responde_como_tal(texto, coeficiente):
     """``tg(0) = 0``, asi que ``tg(x) <= 0`` y ``tg(x) >= 0`` se cumplen ahi."""
-    s = I.resolver_inequidad(texto)
+    s = inequaciones_resolucion.resolver_inequidad(texto)
     assert s.contiene(coeficiente), f"{texto} en 0·pi: {s.conjunto.texto()}"
     assert _verdad(texto, 0.0)
 
@@ -714,7 +717,7 @@ def test_el_argumento_principal_coincide_con_atan2(re, im):
     ``y/x`` es negativo y hay que sumar ``pi``, no restarlo: ``arg(-3+4i)`` salia
     en -4.069, fuera del rango que el propio modulo declara.
     """
-    zc = K.Complejo(mx.Num(Fraction(re)), mx.Num(Fraction(im)))
+    zc = numeros_complejos_base.Complejo(mx.Num(Fraction(re)), mx.Num(Fraction(im)))
     a = _real(mx.evaluate(zc.argumento()))
     assert a is not None
     assert abs(a - math.atan2(im, re)) < 1e-12, (re, im)
@@ -728,7 +731,7 @@ def test_el_argumento_no_principal_gana_exactamente_una_vuelta(re, im):
     Comparar los dos angulos no basta: un angulo con el signo del coseno
     equivocado esta una vuelta entera de nada.
     """
-    zc = K.Complejo(mx.Num(Fraction(re)), mx.Num(Fraction(im)))
+    zc = numeros_complejos_base.Complejo(mx.Num(Fraction(re)), mx.Num(Fraction(im)))
     principal = _real(mx.evaluate(zc.argumento()))
     otro = _real(mx.evaluate(zc.argumento(principal=False)))
     assert otro is not None and principal is not None
@@ -741,7 +744,7 @@ def test_el_argumento_no_principal_gana_exactamente_una_vuelta(re, im):
 @pytest.mark.parametrize("re,im", [(3, 4), (-3, 4), (3, -4), (-3, -4), (1, 1)])
 def test_el_argumento_tiene_que_poder_ser_no_principal(re, im):
     """Control negativo del anterior: si las dos vias dieran lo mismo, no dirian nada."""
-    zc = K.Complejo(mx.Num(Fraction(re)), mx.Num(Fraction(im)))
+    zc = numeros_complejos_base.Complejo(mx.Num(Fraction(re)), mx.Num(Fraction(im)))
     a = _real(mx.evaluate(zc.argumento()))
     b = _real(mx.evaluate(zc.argumento(principal=False)))
     assert a != b, (re, im)
@@ -770,7 +773,7 @@ def test_la_amplitud_es_la_mitad_del_recorrido(expresion, amplitud):
         if v is not None:
             valores.append(v)
     mitad = (max(valores) - min(valores)) / 2
-    declarada = Gr.caracteristicas(e).amplitud
+    declarada = graficas_caracteristicas.caracteristicas(e).amplitud
     assert declarada is not None, f"{expresion} no declara amplitud"
     assert abs(mitad - amplitud) < 1e-3, f"{expresion}: recorrido/2 = {mitad}"
     assert abs(declarada - amplitud) < 1e-9, f"{expresion}: declara {declarada}"
@@ -788,7 +791,7 @@ def test_el_periodo_y_la_frecuencia_dicen_lo_mismo(expresion, coeficiente):
     Los dos numeros se declaran a la vez y tienen que cuadrar entre si: si
     uno de los dos se equivoca, el otro lo compensa y ninguno se delata solo.
     """
-    c = Gr.caracteristicas(mx.parse(expresion))
+    c = graficas_caracteristicas.caracteristicas(mx.parse(expresion))
     assert c.periodo == coeficiente, (expresion, c.periodo)
     assert abs(float(c.frecuencia) * float(coeficiente) - 1.0) < 1e-12, expresion
 
@@ -800,7 +803,7 @@ SIN_CERO_EXACTO = ["sin(x)", "cos(x)", "sin(2*x)", "cos(3*x)", "sin(x) + 1",
 @pytest.mark.parametrize("expresion", SIN_CERO_EXACTO)
 def test_los_ceros_declarados_anulan_la_funcion(expresion):
     e = mx.parse(expresion)
-    for p in Gr.caracteristicas(e).ceros:
+    for p in graficas_caracteristicas.caracteristicas(e).ceros:
         v = _real(mx.evaluate(e, {"x": p.valor()}))
         assert v is not None, f"{expresion}: {p.texto()} no existe"
         assert abs(v) < 1e-6, f"{expresion}: en {p.texto()} vale {v}"
@@ -841,7 +844,7 @@ def test_la_identidad_fundamental_es_no_periodica_para_la_carta_de_signos(expres
     respuesta honesta es negarse con el motivo. Lo que no puede es colgarse.
     """
     with pytest.raises(Exception) as exc:
-        I.resolver_inequidad(expresion)
+        inequaciones_resolucion.resolver_inequidad(expresion)
     assert "periódica" in str(exc.value)
 
 
@@ -903,12 +906,12 @@ def test_las_dos_escrituras_de_la_misma_pregunta_dicen_lo_mismo(una, otra):
     compara contra el dominio, que es lo que las distingue de verdad.
     """
     try:
-        a = I.resolver_inequidad(una)
+        a = inequaciones_resolucion.resolver_inequidad(una)
     except Exception as ex:
         assert "no hay regla" not in str(ex) or "ceros" not in str(ex), \
             f"{una} se niega por no saber sus ceros, y {otra} si se resuelve"
         pytest.skip(f"{una} no se resuelve y no es por falta de ceros: {str(ex)[:60]}")
-    b = I.resolver_inequidad(otra)
+    b = inequaciones_resolucion.resolver_inequidad(otra)
     assert a.conjunto.texto() == b.conjunto.texto(), (
         f"«{una}» publica {a.conjunto.texto()} y «{otra}» publica "
         f"{b.conjunto.texto()}: la misma pregunta, dos respuestas")
@@ -923,9 +926,9 @@ def test_la_potencia_del_reciproco_va_dentro_del_cociente():
     reconocen.
     """
     for n in (2, 3, 4):
-        e = I._a_cocientes(mx.parse(f"sec(x)^{n}"))
+        e = inequaciones_resolucion._a_cocientes(mx.parse(f"sec(x)^{n}"))
         assert mx.text(e) == f"1/cos(x)^{n}", (n, mx.text(e))
-    e = I._a_cocientes(mx.parse("csc(x)^2"))
+    e = inequaciones_resolucion._a_cocientes(mx.parse("csc(x)^2"))
     assert mx.text(e) == "1/sin(x)^2", mx.text(e)
     # Un exponente fraccionario NO se toca, y la proteccion no es la guarda del
     # entero: `sec(x)^(1/2)` ni siquiera llega a la rama de las potencias, porque
@@ -933,9 +936,9 @@ def test_la_potencia_del_reciproco_va_dentro_del_cociente():
     # repartir en un cociente sin decidirse el signo. En los reales
     # `(-1)^(1/2)` no existe, y doblar un signo a traves de una raiz para que dos
     # arboles se parezcan es la clase de comodidad que se vuelve respuesta falsa.
-    raiz = I._a_cocientes(mx.parse("sec(x)^(1/2)"))
+    raiz = inequaciones_resolucion._a_cocientes(mx.parse("sec(x)^(1/2)"))
     assert "cos" not in mx.text(raiz), mx.text(raiz)
-    entero_mas = I._a_cocientes(mx.parse("sec(x)^4"))
+    entero_mas = inequaciones_resolucion._a_cocientes(mx.parse("sec(x)^4"))
     assert mx.text(entero_mas) == "1/cos(x)^4", mx.text(entero_mas)
 
 
@@ -943,12 +946,12 @@ def test_la_potencia_del_reciproco_va_dentro_del_cociente():
 
 def _ceros_coeficiente(texto: str) -> set:
     """Los ceros que publica el motor, como fracciones de pi."""
-    r = I.ceros(mx.parse(texto), "x")
+    r = inequaciones_resolucion.ceros(mx.parse(texto), "x")
     if r is None:
         return set()
     salida = set()
     for v in r:
-        c = I._coeficiente_pi(v)
+        c = inequaciones_base._coeficiente_pi(v)
         if c is not None:
             salida.add(c)
     return salida
@@ -971,7 +974,7 @@ def test_un_cero_onde_el_producto_no_existe_no_es_un_cero():
     """
     ceros = _ceros_coeficiente("tan(x)*cos(x)")
     assert ceros == {Fraction(0), Fraction(1)}, ceros
-    d = I.dominio(mx.parse("tan(x)*cos(x)"), "x")
+    d = inequaciones_resolucion.dominio(mx.parse("tan(x)*cos(x)"), "x")
     for k in (Fraction(1, 2), Fraction(3, 2)):
         assert not d.contiene(D.punto_pi(k)), (k, d.texto())
 
@@ -1000,11 +1003,11 @@ def test_el_extremo_del_periodo_tambien_es_un_hueco():
     cero falso ahi. La misma regla que la carta de signos ya seguia —0 y el
     final del periodo son el mismo punto— y que aqui no se seguia.
     """
-    d = I.dominio(mx.parse("1/sin(x)"), "x")
+    d = inequaciones_resolucion.dominio(mx.parse("1/sin(x)"), "x")
     for k in (Fraction(0), Fraction(1), Fraction(2)):
         assert not d.contiene(D.punto_pi(k)), (k, d.texto())
     # y el hueco de verdad de la otra forma de escribirla
-    d2 = I.dominio(mx.parse("cos(x)/sin(x)"), "x")
+    d2 = inequaciones_resolucion.dominio(mx.parse("cos(x)/sin(x)"), "x")
     assert not d2.contiene(D.punto_pi(Fraction(1))), d2.texto()
 
 
@@ -1028,7 +1031,7 @@ def test_una_inequacidad_sin_solucion_dice_que_no_la_hay(caso):
     Va al lado de la de arriba a proposito: si el motor se negara por todo, esto
     fallaria, y una prueba que obliga a negar tambien obliga a no negar.
     """
-    s = I.resolver_inequidad(caso)
+    s = inequaciones_resolucion.resolver_inequidad(caso)
     assert s.vacia, f"{caso} tiene soluciones y el motor dice que no: {s.texto()}"
 
 
@@ -1037,7 +1040,7 @@ def test_una_inequacidad_sin_solucion_exacta_no_puede_decir_que_no_la_hay(caso):
     """It may refuse, or answer — never answer ∅. Since 2026-10-06 it answers:
     the zero is tg(x) = 4^(-1/3), a cube root the solver now writes exactly."""
     try:
-        s = I.resolver_inequidad(caso)
+        s = inequaciones_resolucion.resolver_inequidad(caso)
     except Exception:  # noqa: BLE001 - a refusal is allowed
         return
     assert not s.vacia, (caso, s.texto())
@@ -1066,15 +1069,15 @@ def _antigua_negativa(caso):
     # dentro del texto daria verde sobre un rechazo y sobre un ∅ indistintos: la
     # frase esta en los dos. Lo que los distingue es la excepcion.
     with pytest.raises(Exception) as exc:
-        I.resolver_inequidad(caso)
+        inequaciones_resolucion.resolver_inequidad(caso)
     assert "ceros" in str(exc.value), f"{caso}: {str(exc.value)[:90]}"
 
 
 def test_el_cambio_de_signo_demuestra_que_existe_un_cero():
     """La comprobación es una prueba, no una heurística, y por eso se prueba sola."""
-    assert I._cambia_de_signo(mx.parse("1/tan(x)^3 - 4"), "x") is True
-    assert I._cambia_de_signo(mx.parse("cos(x)^3 - 1"), "x") is False
-    assert I._cambia_de_signo(mx.parse("sin(x)^2 + cos(x)^2 - 1/2"), "x") is False
+    assert inequaciones_base._cambia_de_signo(mx.parse("1/tan(x)^3 - 4"), "x") is True
+    assert inequaciones_base._cambia_de_signo(mx.parse("cos(x)^3 - 1"), "x") is False
+    assert inequaciones_base._cambia_de_signo(mx.parse("sin(x)^2 + cos(x)^2 - 1/2"), "x") is False
 
 
 # --- la potencia del reciproco, y el cubo de la cotangente --------------------
@@ -1088,11 +1091,11 @@ def test_cot_al_nuevo_tambien_es_el_reciproco(n):
     el cubo se ve el coste de no hacerlo —«no hay soluciones» falso— porque el cero
     necesita una raiz cubica que no es multiplo racional de pi.
     """
-    e = I._a_cocientes(mx.parse(f"cot(x)^{n}"))
+    e = inequaciones_resolucion._a_cocientes(mx.parse(f"cot(x)^{n}"))
     assert mx.text(e) == f"1/tan(x)^{n}", (n, mx.text(e))
     # el cuadrado ya funciona con las dos escrituras, y con el cubo ninguna
-    assert I.resolver_inequidad("cot(x)^2 > 1").conjunto.texto() == \
-        I.resolver_inequidad("1/tan(x)^2 > 1").conjunto.texto()
+    assert inequaciones_resolucion.resolver_inequidad("cot(x)^2 > 1").conjunto.texto() == \
+        inequaciones_resolucion.resolver_inequidad("1/tan(x)^2 > 1").conjunto.texto()
 
 
 # --- el reciproco con potencia impar, que era el unico que no resolvia --------
@@ -1110,7 +1113,7 @@ def test_el_reciproco_resuelve_con_cualquier_potencia(ecuacion):
     ``-16·u^4 + 1`` eso da ±1, y la raiz es 1/2. El cuadrado se resolvia por otra
     via y el cubo no, y la unica diferencia era el grado.
     """
-    r = E.resolver(ecuacion)
+    r = ecuaciones_casos.resolver(ecuacion)
     assert r.familias, f"{ecuacion} no da ninguna familia"
 
 
@@ -1125,7 +1128,7 @@ def test_cada_familia_de_un_reciproco_satisface_la_ecuacion(ecuacion):
     cuerpo, _, lado = ecuacion.partition(" = ")
     izquierda = mx.parse(cuerpo)
     valor_esperado = mx.parse(lado)
-    for familia in E.resolver(ecuacion).familias:
+    for familia in ecuaciones_casos.resolver(ecuacion).familias:
         for k in range(0, 6):
             # `Familia` is `x = base + paso·k`, so the member is composed here:
             # there is no method for it, and writing one for a check would be a
@@ -1175,7 +1178,7 @@ def test_la_potencia_del_reciproco_responde_lo_verdadero(caso):
     f = eval(f"lambda x: {texto}", dict(entorno))
     d = eval(f"lambda x: {lado}", dict(entorno))
 
-    s = I.resolver_inequidad(caso)
+    s = inequaciones_resolucion.resolver_inequidad(caso)
     periodo = s.periodo or Fraction(2)
     for i in range(1, 192):
         k = Fraction(i * periodo, 192)

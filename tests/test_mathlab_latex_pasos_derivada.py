@@ -30,7 +30,7 @@ import math
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import contrato as C
 from tests.test_mathlab_latex_expr import _normaliza, katex_errores
 
 CORPUS = [

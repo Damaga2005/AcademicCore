@@ -54,27 +54,35 @@ class SymbolicLinearization:
 
 def _simplificar(expresion):
     """Simplifica una expresión con el motor de ``mathlab`` (si puede)."""
-    from academic_core.domain.circuits.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limites_pliega_tasas
     try:
-        return LM._limpio(expresion)
+        return limites_pliega_tasas._limpio(expresion)
     except Exception:
         return expresion
 
 
 def _texto(expresion) -> str:
     """Texto de una expresión exacta (o su valor racional si lo hay)."""
-    from academic_core.domain.circuits.mathlab import mvexpr as mx
+    from academic_core.domain.circuits.mathlab import expresiones_ast
+    from academic_core.domain.circuits.mathlab import mvexpr_parser
+    from academic_core.domain.circuits.mathlab import mvexpr_presentacion
+    from academic_core.domain.circuits.mathlab import mvexpr_valor_exacto
+    from academic_core.domain.circuits.mathlab import mvexpr_walk
     expresion = _simplificar(expresion)
-    exacto = mx.exact_value(expresion)
+    exacto = mvexpr_valor_exacto.exact_value(expresion)
     if exacto is not None:
         return str(exacto)
-    return mx.pretty(expresion)
+    return mvexpr_presentacion.pretty(expresion)
 
 
 def _racional(expresion):
     """El valor racional de una expresión, si lo tiene."""
-    from academic_core.domain.circuits.mathlab import mvexpr as mx
-    return mx.exact_value(_simplificar(expresion))
+    from academic_core.domain.circuits.mathlab import expresiones_ast
+    from academic_core.domain.circuits.mathlab import mvexpr_parser
+    from academic_core.domain.circuits.mathlab import mvexpr_presentacion
+    from academic_core.domain.circuits.mathlab import mvexpr_valor_exacto
+    from academic_core.domain.circuits.mathlab import mvexpr_walk
+    return mvexpr_valor_exacto.exact_value(_simplificar(expresion))
 
 
 def linearize_expresion(expresiones: Sequence[str], x0: Sequence[object],
@@ -89,7 +97,11 @@ def linearize_expresion(expresiones: Sequence[str], x0: Sequence[object],
     redondea ni declara por inability de representar.
     """
     from academic_core.domain.circuits.mathlab import derive_mv as DM
-    from academic_core.domain.circuits.mathlab import mvexpr as mx
+    from academic_core.domain.circuits.mathlab import expresiones_ast
+    from academic_core.domain.circuits.mathlab import mvexpr_parser
+    from academic_core.domain.circuits.mathlab import mvexpr_presentacion
+    from academic_core.domain.circuits.mathlab import mvexpr_valor_exacto
+    from academic_core.domain.circuits.mathlab import mvexpr_walk
 
     if not isinstance(expresiones, (tuple, list)) or not expresiones:
         raise ControlError(ControlStatus.INVALID,
@@ -105,12 +117,12 @@ def linearize_expresion(expresiones: Sequence[str], x0: Sequence[object],
 
     def _punto(valor) -> object:
         if isinstance(valor, Fraction):
-            return mx.Num(valor)
+            return expresiones_ast.Num(valor)
         if isinstance(valor, Decimal):
-            return mx.Num(Fraction(valor))
+            return expresiones_ast.Num(Fraction(valor))
         if isinstance(valor, int) and not isinstance(valor, bool):
-            return mx.Num(Fraction(valor))
-        return mx.parse(str(valor))
+            return expresiones_ast.Num(Fraction(valor))
+        return mvexpr_parser.parse(str(valor))
 
     punto = {}
     for nombre, valor in zip(variables_estado, x0):
@@ -124,7 +136,7 @@ def linearize_expresion(expresiones: Sequence[str], x0: Sequence[object],
     numericos = []
     for texto in expresiones:
         try:
-            expresion = mx.parse(str(texto))
+            expresion = mvexpr_parser.parse(str(texto))
         except Exception as exc:
             raise ControlError(ControlStatus.INVALID,
                                "the expression does not parse: " + str(exc)) from exc
@@ -132,19 +144,19 @@ def linearize_expresion(expresiones: Sequence[str], x0: Sequence[object],
         fila_b = []
         for nombre in variables_estado:
             derivada = DM.differentiate(expresion, nombre)
-            evaluada = mx.substitute(derivada, nombre, punto[nombre])
+            evaluada = mvexpr_walk.substitute(derivada, nombre, punto[nombre])
             fila_a.append(_texto(evaluada))
         for nombre in variables_entrada:
             derivada = DM.differentiate(expresion, nombre)
-            evaluada = mx.substitute(derivada, nombre, punto[nombre])
+            evaluada = mvexpr_walk.substitute(derivada, nombre, punto[nombre])
             fila_b.append(_texto(evaluada))
         valor = expresion
         for nombre,Replacement in punto.items():
-            valor = mx.substitute(valor, nombre, Replacement)
+            valor = mvexpr_walk.substitute(valor, nombre, Replacement)
         valores.append(_texto(valor))
         filas_a.append(tuple(fila_a))
         filas_b.append(tuple(fila_b))
-        numericos.append(tuple(_racional(mx.parse(v)) for v in fila_a + fila_b))
+        numericos.append(tuple(_racional(mvexpr_parser.parse(v)) for v in fila_a + fila_b))
     detalle = ("linealización simbólica exacta en el punto de trabajo; "
                "las expresiones no se redondean")
     return SymbolicLinearization(a=tuple(filas_a), b=tuple(filas_b),
@@ -163,8 +175,11 @@ def linearize_taylor(expresiones: Sequence[str], x0: Sequence[object],
     parciales evaluada en el
     punto, con las series del motor (que sabe componer e invertir).
     """
-    from academic_core.domain.circuits.mathlab import mvexpr as mx
-    from academic_core.domain.circuits.mathlab import serie_formal as SF
+    from academic_core.domain.circuits.mathlab import expresiones_ast
+    from academic_core.domain.circuits.mathlab import mvexpr_parser
+    from academic_core.domain.circuits.mathlab import mvexpr_presentacion
+    from academic_core.domain.circuits.mathlab import mvexpr_valor_exacto
+    from academic_core.domain.circuits.mathlab import mvexpr_walk
 
     if not isinstance(expresiones, (tuple, list)) or not expresiones:
         raise ControlError(ControlStatus.INVALID,
@@ -175,12 +190,12 @@ def linearize_taylor(expresiones: Sequence[str], x0: Sequence[object],
 
     def _punto(valor) -> object:
         if isinstance(valor, Fraction):
-            return mx.Num(valor)
+            return expresiones_ast.Num(valor)
         if isinstance(valor, Decimal):
-            return mx.Num(Fraction(valor))
+            return expresiones_ast.Num(Fraction(valor))
         if isinstance(valor, int) and not isinstance(valor, bool):
-            return mx.Num(Fraction(valor))
-        return mx.parse(str(valor))
+            return expresiones_ast.Num(Fraction(valor))
+        return mvexpr_parser.parse(str(valor))
 
     punto = {}
     for nombre, valor in zip(variables_estado, x0):
@@ -193,7 +208,7 @@ def linearize_taylor(expresiones: Sequence[str], x0: Sequence[object],
     valores = []
     for texto in expresiones:
         try:
-            expresion = mx.parse(str(texto))
+            expresion = mvexpr_parser.parse(str(texto))
         except Exception as exc:
             raise ControlError(ControlStatus.INVALID,
                                "the expression does not parse: " + str(exc)) from exc
@@ -207,7 +222,7 @@ def linearize_taylor(expresiones: Sequence[str], x0: Sequence[object],
                                                         variables_estado, variables_entrada)))
         valor = expresion
         for nombre, replacement in punto.items():
-            valor = mx.substitute(valor, nombre, replacement)
+            valor = mvexpr_walk.substitute(valor, nombre, replacement)
         valores.append(_texto(valor))
         filas_a.append(tuple(fila_a))
         filas_b.append(tuple(fila_b))
@@ -224,13 +239,17 @@ def _coeficiente_en_punto(expresion, nombre, punto, variables_estado,
     expande alrededor del punto de ``nombre``: su coeficiente de primer grado es
     la derivada parcial evaluada allí.
     """
-    from academic_core.domain.circuits.mathlab import mvexpr as mx
-    from academic_core.domain.circuits.mathlab import serie_formal as SF
+    from academic_core.domain.circuits.mathlab import expresiones_ast
+    from academic_core.domain.circuits.mathlab import mvexpr_parser
+    from academic_core.domain.circuits.mathlab import mvexpr_presentacion
+    from academic_core.domain.circuits.mathlab import mvexpr_valor_exacto
+    from academic_core.domain.circuits.mathlab import mvexpr_walk
+    from academic_core.domain.circuits.mathlab import coeficientes_taylor_formal as SF
 
     base = expresion
     for otro, valor in punto.items():
         if otro != nombre:
-            base = mx.substitute(base, otro, valor)
+            base = mvexpr_walk.substitute(base, otro, valor)
     coefs = SF.coeficientes(base, nombre, punto[nombre], 2)
     if len(coefs) < 2:
         raise ControlError(ControlStatus.UNSUPPORTED, "the series is too short")

@@ -17,6 +17,9 @@
 - **Numerical methods** (T12): bisection, Newton, fixed point (contraction checked),
   composite trapezoid and Simpson with the a-priori error bound (M from Weierstrass),
   Lagrange interpolation (exact rational).
+
+Spec: MATH_LAB ML-2 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: tfc, tfc_comprobacion, Inversa, derivada_inversa, ATrozos, a_trozos, Teorema, rolle, bolzano, Riemann, riemann, Iteraciones, biseccion, newton, punto_fijo, cuadratura, lagrange, Aplicacion, area_entre, volumen_revolucion, longitud_arco.
 """
 
 from __future__ import annotations
@@ -25,8 +28,12 @@ import math
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.circuits.mathlab import limite as LM
-from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import limites_pliega_tasas
+from academic_core.domain.circuits.mathlab import expresiones_ast
+from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
+from academic_core.domain.circuits.mathlab import mvexpr_presentacion
+from academic_core.domain.circuits.mathlab import mvexpr_valor_exacto
+from academic_core.domain.circuits.mathlab import mvexpr_walk
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
@@ -35,15 +42,15 @@ def _error(codigo: str, mensaje: str) -> ValidationError:
     return ValidationError(f"{codigo}: {mensaje}")
 
 
-def _d(e: mx.Expr, var: str) -> mx.Expr:
+def _d(e: expresiones_ast.Expr, var: str) -> expresiones_ast.Expr:
     from academic_core.domain.circuits.mathlab import derive_mv as DM
 
-    return LM._limpio(DM.differentiate(e, var))
+    return limites_pliega_tasas._limpio(DM.differentiate(e, var))
 
 
-def _v(e: mx.Expr, env: dict | None = None) -> float | None:
+def _v(e: expresiones_ast.Expr, env: dict | None = None) -> float | None:
     try:
-        r = mx.valor_real(e, env or {})
+        r = mvexpr_evaluacion_especiales.valor_real(e, env or {})
     except (OverflowError, ValueError, ZeroDivisionError):
         return None
     return None if r is None else float(r)
@@ -64,17 +71,17 @@ def _simpson(g, a: float, b: float, n: int = 2000) -> float:
 # ---------------------------------------------------------------------------
 
 
-def tfc(f: mx.Expr, t: str, u: mx.Expr, v: mx.Expr, x: str,
-        trace: Trace | None = None) -> mx.Expr:
+def tfc(f: expresiones_ast.Expr, t: str, u: expresiones_ast.Expr, v: expresiones_ast.Expr, x: str,
+        trace: Trace | None = None) -> expresiones_ast.Expr:
     trace = trace if trace is not None else Trace()
-    fv = mx.substitute(f, t, v)
-    fu = mx.substitute(f, t, u)
+    fv = mvexpr_walk.substitute(f, t, v)
+    fu = mvexpr_walk.substitute(f, t, u)
     dv, du = _d(v, x), _d(u, x)
-    resultado = LM._limpio(mx.Sub(mx.Mul(fv, dv), mx.Mul(fu, du)))
-    trace.hipotesis("tfc.continua", f"f({t}) = {mx.text(f)} continua entre los límites",
+    resultado = limites_pliega_tasas._limpio(expresiones_ast.Sub(expresiones_ast.Mul(fv, dv), expresiones_ast.Mul(fu, du)))
+    trace.hipotesis("tfc.continua", f"f({t}) = {mvexpr_presentacion.text(f)} continua entre los límites",
                     "se comprueba en el punto de control")
-    trace.regla("tfc.regla", f"F′({x}) = f({mx.text(v)})·({mx.text(dv)}) − "
-                             f"f({mx.text(u)})·({mx.text(du)}) = {mx.text(resultado)}",
+    trace.regla("tfc.regla", f"F′({x}) = f({mvexpr_presentacion.text(v)})·({mvexpr_presentacion.text(dv)}) − "
+                             f"f({mvexpr_presentacion.text(u)})·({mvexpr_presentacion.text(du)}) = {mvexpr_presentacion.text(resultado)}",
                 why="teorema fundamental del cálculo con la regla de la cadena en cada límite")
     return resultado
 
@@ -98,48 +105,48 @@ def tfc_comprobacion(f, t, u, v, x, derivada, x0: float) -> tuple[bool, str]:
 
 @dataclass(frozen=True)
 class Inversa:
-    x0: mx.Expr
-    y0: mx.Expr
-    derivada: mx.Expr
+    x0: expresiones_ast.Expr
+    y0: expresiones_ast.Expr
+    derivada: expresiones_ast.Expr
     justificacion: tuple[str, ...]
 
     def texto(self) -> str:
-        return (f"f({mx.text(self.x0)}) = {mx.text(self.y0)}, así que "
-                f"(f⁻¹)′({mx.text(self.y0)}) = 1/f′({mx.text(self.x0)}) = {mx.text(self.derivada)}")
+        return (f"f({mvexpr_presentacion.text(self.x0)}) = {mvexpr_presentacion.text(self.y0)}, así que "
+                f"(f⁻¹)′({mvexpr_presentacion.text(self.y0)}) = 1/f′({mvexpr_presentacion.text(self.x0)}) = {mvexpr_presentacion.text(self.derivada)}")
 
 
-def derivada_inversa(f: mx.Expr, var: str, y0: mx.Expr, trace: Trace | None = None) -> Inversa:
-    from academic_core.domain.circuits.mathlab import estudio as ES
+def derivada_inversa(f: expresiones_ast.Expr, var: str, y0: expresiones_ast.Expr, trace: Trace | None = None) -> Inversa:
+    from academic_core.domain.circuits.mathlab import estudio_funcion
     from academic_core.domain.circuits.mathlab import raices as RZ
 
     trace = trace if trace is not None else Trace()
-    soluciones = RZ.ceros(mx.Sub(f, y0), var)
+    soluciones = RZ.ceros(expresiones_ast.Sub(f, y0), var)
     if not soluciones.raices:
-        raise _error("NOT_IN_RANGE", f"{mx.text(y0)} no es imagen de ningún punto: f⁻¹ no está "
+        raise _error("NOT_IN_RANGE", f"{mvexpr_presentacion.text(y0)} no es imagen de ningún punto: f⁻¹ no está "
                                      "definida ahí")
     if len(soluciones.raices) > 1:
-        raise _error("NOT_INJECTIVE", f"f no es inyectiva: f(x) = {mx.text(y0)} en "
+        raise _error("NOT_INJECTIVE", f"f no es inyectiva: f(x) = {mvexpr_presentacion.text(y0)} en "
                                       + ", ".join(r.texto() for r in soluciones.raices))
     r = soluciones.raices[0]
-    x0 = r.valor if r.exacta else mx.Num(Fraction(r.x))
-    est = ES.estudiar(f, var, Trace())
+    x0 = r.valor if r.exacta else expresiones_ast.Num(Fraction(r.x))
+    est = estudio_funcion.estudiar(f, var, Trace())
     justificacion = []
     if not est.decrece or not est.crece:
         justificacion.append("f es estrictamente monótona en cada tramo de su dominio "
                              f"({'creciente' if est.crece else 'decreciente'}): inyectiva")
     else:
-        justificacion.append(f"f(x) = {mx.text(y0)} tiene una única solución, x₀ = {r.texto()}; "
+        justificacion.append(f"f(x) = {mvexpr_presentacion.text(y0)} tiene una única solución, x₀ = {r.texto()}; "
                              "f⁻¹ se toma localmente (f no es monótona en todo su dominio)")
     d = _d(f, var)
-    dx0 = LM._limpio(mx.substitute(d, var, x0))
+    dx0 = limites_pliega_tasas._limpio(mvexpr_walk.substitute(d, var, x0))
     if abs(_v(dx0) or 0) < 1e-14:
-        raise _error("HYPOTHESIS", f"f′({mx.text(x0)}) = 0: f⁻¹ no es derivable en {mx.text(y0)} "
+        raise _error("HYPOTHESIS", f"f′({mvexpr_presentacion.text(x0)}) = 0: f⁻¹ no es derivable en {mvexpr_presentacion.text(y0)} "
                                    "(tangente vertical)")
-    justificacion.append(f"f′({mx.text(x0)}) = {mx.text(dx0)} ≠ 0")
+    justificacion.append(f"f′({mvexpr_presentacion.text(x0)}) = {mvexpr_presentacion.text(dx0)} ≠ 0")
     for j in justificacion:
         trace.hipotesis("inversa", j, "se cumple")
-    resultado = LM._limpio(mx.Div(mx.Num(Fraction(1)), dx0))
-    trace.regla("inversa.derivada", f"(f⁻¹)′({mx.text(y0)}) = 1/f′(x₀) = {mx.text(resultado)}",
+    resultado = limites_pliega_tasas._limpio(expresiones_ast.Div(expresiones_ast.Num(Fraction(1)), dx0))
+    trace.regla("inversa.derivada", f"(f⁻¹)′({mvexpr_presentacion.text(y0)}) = 1/f′(x₀) = {mvexpr_presentacion.text(resultado)}",
                 why="derivando f(f⁻¹(y)) = y con la regla de la cadena")
     return Inversa(x0, y0, resultado, tuple(justificacion))
 
@@ -159,19 +166,19 @@ class ATrozos:
         return "; ".join(self.condiciones) + " ⇒ " + self.texto_solucion
 
 
-def a_trozos(izq: mx.Expr, der: mx.Expr, var: str, c: mx.Expr, parametros: list[str],
+def a_trozos(izq: expresiones_ast.Expr, der: expresiones_ast.Expr, var: str, c: expresiones_ast.Expr, parametros: list[str],
              derivable: bool, trace: Trace | None = None) -> ATrozos:
     """f = izq for x < c, der for x ≥ c. Continuity: izq(c⁻) = der(c); differentiability:
     izq′(c⁻) = der′(c⁺) (the one-sided derivatives, as limits of the derivatives, which
     is legitimate when f is continuous at c and the pieces are differentiable)."""
     trace = trace if trace is not None else Trace()
-    ecuaciones = [LM._limpio(mx.Sub(mx.substitute(izq, var, c), mx.substitute(der, var, c)))]
-    condiciones = [f"continuidad en {mx.text(c)}: {mx.text(ecuaciones[0])} = 0"]
+    ecuaciones = [limites_pliega_tasas._limpio(expresiones_ast.Sub(mvexpr_walk.substitute(izq, var, c), mvexpr_walk.substitute(der, var, c)))]
+    condiciones = [f"continuidad en {mvexpr_presentacion.text(c)}: {mvexpr_presentacion.text(ecuaciones[0])} = 0"]
     if derivable:
-        e2 = LM._limpio(mx.Sub(mx.substitute(_d(izq, var), var, c),
-                               mx.substitute(_d(der, var), var, c)))
+        e2 = limites_pliega_tasas._limpio(expresiones_ast.Sub(mvexpr_walk.substitute(_d(izq, var), var, c),
+                               mvexpr_walk.substitute(_d(der, var), var, c)))
         ecuaciones.append(e2)
-        condiciones.append(f"derivadas laterales iguales: {mx.text(e2)} = 0")
+        condiciones.append(f"derivadas laterales iguales: {mvexpr_presentacion.text(e2)} = 0")
     for cond in condiciones:
         trace.regla("trozos.condicion", cond,
                     why="f continua en c ⇔ límites laterales = f(c); derivable ⇔ además "
@@ -180,17 +187,17 @@ def a_trozos(izq: mx.Expr, der: mx.Expr, var: str, c: mx.Expr, parametros: list[
     if not soluciones:
         texto = "ningún valor de los parámetros lo cumple"
     else:
-        texto = " o ".join("{" + ", ".join(f"{k} = {mx.text(v)}" for k, v in s.items()) + "}"
+        texto = " o ".join("{" + ", ".join(f"{k} = {mvexpr_presentacion.text(v)}" for k, v in s.items()) + "}"
                            for s in soluciones)
     return ATrozos(tuple(condiciones), tuple(soluciones), texto)
 
 
-def _resuelve(ecuaciones: list[mx.Expr], parametros: list[str], trace: Trace) -> list[dict]:
-    from academic_core.domain.circuits.mathlab import lineal as L
-    from academic_core.domain.circuits.mathlab import poly as P
+def _resuelve(ecuaciones: list[expresiones_ast.Expr], parametros: list[str], trace: Trace) -> list[dict]:
+    from academic_core.domain.circuits.mathlab import lineal_sobre_cuerpo as L
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
     from academic_core.domain.circuits.mathlab import raices as RZ
 
-    ecuaciones = [e for e in ecuaciones if not (mx.exact_value(e) == 0)]
+    ecuaciones = [e for e in ecuaciones if not (mvexpr_valor_exacto.exact_value(e) == 0)]
     # linear in all parameters?
     filas, b = [], []
     lineal = True
@@ -221,7 +228,7 @@ def _resuelve(ecuaciones: list[mx.Expr], parametros: list[str], trace: Trace) ->
             return []
         if sistema.nucleo:
             raise UnsupportedError("UNSUPPORTED: infinitas soluciones: " + sistema.texto(Q))
-        return [{p: (mx.Num(v) if v >= 0 else mx.Neg(mx.Num(-v)))
+        return [{p: (expresiones_ast.Num(v) if v >= 0 else expresiones_ast.Neg(expresiones_ast.Num(-v)))
                  for p, v in zip(parametros, sistema.particular)}]
     if len(parametros) == 1:
         a = parametros[0]
@@ -231,7 +238,7 @@ def _resuelve(ecuaciones: list[mx.Expr], parametros: list[str], trace: Trace) ->
             vals = {round(z.x, 10): z for z in r.raices}
             candidatos = vals if candidatos is None else {k: v for k, v in candidatos.items()
                                                           if k in vals}
-        return [{a: z.valor if z.exacta else mx.Num(Fraction(z.x))}
+        return [{a: z.valor if z.exacta else expresiones_ast.Num(Fraction(z.x))}
                 for z in (candidatos or {}).values()]
     raise UnsupportedError("UNSUPPORTED: sistema no lineal en varios parámetros")
 
@@ -259,9 +266,10 @@ class Teorema:
 
 
 def _continua_en(f, var, a: float, b: float, cerrado: bool = True) -> tuple[bool, str]:
-    from academic_core.domain.circuits.mathlab import estudio as ES
+    from academic_core.domain.circuits.mathlab import estudio_base
+    from academic_core.domain.circuits.mathlab import estudio_dominio
 
-    dom = ES.dominio(f, var)
+    dom = estudio_dominio.dominio(f, var)
     for t in dom.tramos:
         ok_a = t.a is None or t.a.x < a or (t.cerrado_a and abs(t.a.x - a) < 1e-12) or (
             not cerrado and abs(t.a.x - a) < 1e-12)
@@ -269,19 +277,19 @@ def _continua_en(f, var, a: float, b: float, cerrado: bool = True) -> tuple[bool
             not cerrado and abs(t.b.x - b) < 1e-12)
         if ok_a and ok_b:
             return True, ""
-    malos = list(dict.fromkeys([ES._texto_punto(t.a) for t in dom.tramos if t.a] +
-                               [ES._texto_punto(t.b) for t in dom.tramos if t.b]))
+    malos = list(dict.fromkeys([estudio_base._texto_punto(t.a) for t in dom.tramos if t.a] +
+                               [estudio_base._texto_punto(t.b) for t in dom.tramos if t.b]))
     return False, "f no está definida (o salta) en el intervalo" + (
         f": borde del dominio en {', '.join(malos)}" if malos else "")
 
 
 def _derivable_en(f, var, a: float, b: float) -> tuple[bool, str]:
-    from academic_core.domain.circuits.mathlab import estudio as ES
+    from academic_core.domain.circuits.mathlab import estudio_base
     from academic_core.domain.circuits.mathlab import raices as RZ
 
     d = _d(f, var)
-    for g in ES._fronteras(d) + [x for x in _abs_args(f)]:
-        if not mx.depends(g, var):
+    for g in estudio_base._fronteras(d) + [x for x in _abs_args(f)]:
+        if not mvexpr_walk.depends(g, var):
             continue
         for r in RZ.ceros(g, var, (a, b)).raices:
             if a < r.x < b:
@@ -292,21 +300,21 @@ def _derivable_en(f, var, a: float, b: float) -> tuple[bool, str]:
     return True, ""
 
 
-def _abs_args(e: mx.Expr) -> list[mx.Expr]:
+def _abs_args(e: expresiones_ast.Expr) -> list[expresiones_ast.Expr]:
     from academic_core.domain.circuits.mathlab import raices as RZ
 
-    return RZ._troceables(e, "x") if mx.variables(e) else []
+    return RZ._troceables(e, "x") if mvexpr_walk.variables(e) else []
 
 
 def _c_legible(r) -> str:
     """«c = √3 ≈ 1.732050808» o «c ≈ 0.6823»: notación de pizarra y su valor."""
     if not r.exacta:
         return f"c ≈ {r.x:.12g}"
-    t = mx.pretty(r.valor)
-    return f"c = {t}" if isinstance(r.valor, mx.Num) else f"c = {t} ≈ {r.x:.10g}"
+    t = mvexpr_presentacion.pretty(r.valor)
+    return f"c = {t}" if isinstance(r.valor, expresiones_ast.Num) else f"c = {t} ≈ {r.x:.10g}"
 
 
-def rolle(f, var, a: mx.Expr, b: mx.Expr, trace: Trace | None = None, valor_medio: bool = False
+def rolle(f, var, a: expresiones_ast.Expr, b: expresiones_ast.Expr, trace: Trace | None = None, valor_medio: bool = False
           ) -> Teorema:
     from academic_core.domain.circuits.mathlab import raices as RZ
 
@@ -314,18 +322,18 @@ def rolle(f, var, a: mx.Expr, b: mx.Expr, trace: Trace | None = None, valor_medi
     xa, xb = _v(a), _v(b)
     cont, dc = _continua_en(f, var, xa, xb)
     der, dd = _derivable_en(f, var, xa, xb)
-    fa, fb = LM._limpio(mx.substitute(f, var, a)), LM._limpio(mx.substitute(f, var, b))
-    hipotesis = [(f"f continua en [{mx.text(a)}, {mx.text(b)}]", cont, dc),
-                 (f"f derivable en ({mx.text(a)}, {mx.text(b)})", der, dd)]
+    fa, fb = limites_pliega_tasas._limpio(mvexpr_walk.substitute(f, var, a)), limites_pliega_tasas._limpio(mvexpr_walk.substitute(f, var, b))
+    hipotesis = [(f"f continua en [{mvexpr_presentacion.text(a)}, {mvexpr_presentacion.text(b)}]", cont, dc),
+                 (f"f derivable en ({mvexpr_presentacion.text(a)}, {mvexpr_presentacion.text(b)})", der, dd)]
     if valor_medio:
-        pendiente = LM._limpio(mx.Div(mx.Sub(fb, fa), mx.Sub(b, a)))
-        objetivo = mx.Sub(_d(f, var), pendiente)
+        pendiente = limites_pliega_tasas._limpio(expresiones_ast.Div(expresiones_ast.Sub(fb, fa), expresiones_ast.Sub(b, a)))
+        objetivo = expresiones_ast.Sub(_d(f, var), pendiente)
         nombre = "Teorema del valor medio (Lagrange)"
-        enunciado = f"existe c con f′(c) = (f(b) − f(a))/(b − a) = {mx.pretty(pendiente)}"
+        enunciado = f"existe c con f′(c) = (f(b) − f(a))/(b − a) = {mvexpr_presentacion.pretty(pendiente)}"
     else:
         iguales = cont and abs((_v(fa) or 0) - (_v(fb) or 0)) < 1e-12
-        hipotesis.append((f"f({mx.text(a)}) = f({mx.text(b)})", iguales,
-                          f"f(a) = {mx.text(fa)}, f(b) = {mx.text(fb)}"))
+        hipotesis.append((f"f({mvexpr_presentacion.text(a)}) = f({mvexpr_presentacion.text(b)})", iguales,
+                          f"f(a) = {mvexpr_presentacion.text(fa)}, f(b) = {mvexpr_presentacion.text(fb)}"))
         objetivo = _d(f, var)
         nombre = "Teorema de Rolle"
         enunciado = "existe c con f′(c) = 0"
@@ -339,7 +347,7 @@ def rolle(f, var, a: mx.Expr, b: mx.Expr, trace: Trace | None = None, valor_medi
     return Teorema(nombre, tuple(hipotesis), conclusion)
 
 
-def bolzano(f, var, a: mx.Expr, b: mx.Expr, trace: Trace | None = None) -> Teorema:
+def bolzano(f, var, a: expresiones_ast.Expr, b: expresiones_ast.Expr, trace: Trace | None = None) -> Teorema:
     from academic_core.domain.circuits.mathlab import raices as RZ
 
     trace = trace if trace is not None else Trace()
@@ -347,7 +355,7 @@ def bolzano(f, var, a: mx.Expr, b: mx.Expr, trace: Trace | None = None) -> Teore
     cont, dc = _continua_en(f, var, xa, xb)
     fa, fb = _v(f, {var: xa}), _v(f, {var: xb})
     signo = fa is not None and fb is not None and fa * fb < 0
-    hipotesis = ((f"f continua en [{mx.text(a)}, {mx.text(b)}]", cont, dc),
+    hipotesis = ((f"f continua en [{mvexpr_presentacion.text(a)}, {mvexpr_presentacion.text(b)}]", cont, dc),
                  ("f(a)·f(b) < 0", bool(signo), f"f(a) ≈ {fa:.6g}, f(b) ≈ {fb:.6g}"
                   if fa is not None and fb is not None else ""))
     conclusion = ""
@@ -366,18 +374,18 @@ def bolzano(f, var, a: mx.Expr, b: mx.Expr, trace: Trace | None = None) -> Teore
 class Riemann:
     n: int
     sumas: dict
-    exacta: mx.Expr | None
+    exacta: expresiones_ast.Expr | None
     rectangulos: tuple[tuple[float, float, float], ...]   # (x_left, x_right, height) midpoint
 
     def texto(self) -> str:
         partes = [f"{k}: {v:.10g}" for k, v in self.sumas.items()]
         if self.exacta is not None:
-            partes.append(f"integral exacta {mx.text(self.exacta)} ≈ "
-                          f"{float(mx.valor_real(self.exacta, {})):.10g}")
+            partes.append(f"integral exacta {mvexpr_presentacion.text(self.exacta)} ≈ "
+                          f"{float(mvexpr_evaluacion_especiales.valor_real(self.exacta, {})):.10g}")
         return f"n = {self.n}; " + "; ".join(partes)
 
 
-def riemann(f, var, a: mx.Expr, b: mx.Expr, n: int) -> Riemann:
+def riemann(f, var, a: expresiones_ast.Expr, b: expresiones_ast.Expr, n: int) -> Riemann:
     import academic_core.domain.circuits.mathlab as ML
 
     if not 1 <= n <= 100000:
@@ -404,8 +412,8 @@ def riemann(f, var, a: mx.Expr, b: mx.Expr, n: int) -> Riemann:
     exacta = None
     try:
         r = ML.calcular(ML.Peticion("integrar", {"integrando": f, "var": var,
-                                                 "desde": mx.text(a), "hasta": mx.text(b)}))
-        if r.sello.verdict == "verificado" and isinstance(r.exacto_expr, mx.Expr):
+                                                 "desde": mvexpr_presentacion.text(a), "hasta": mvexpr_presentacion.text(b)}))
+        if r.sello.verdict == "verificado" and isinstance(r.exacto_expr, expresiones_ast.Expr):
             exacta = r.exacto_expr
     except Exception:  # noqa: BLE001
         pass
@@ -473,15 +481,15 @@ def newton(f, var, x0: float, tol: float = 1e-12, max_it: int = 50) -> Iteracion
 def punto_fijo(g, var, x0: float, a: float, b: float, tol: float = 1e-10,
                max_it: int = 500) -> Iteraciones:
     """Contraction on [a, b] checked: g([a, b]) ⊂ [a, b] and L = max |g′| < 1."""
-    from academic_core.domain.circuits.mathlab import estudio as ES
+    from academic_core.domain.circuits.mathlab import estudio_extremos_soluciones
 
-    r = ES.extremos_absolutos(g, var, mx.Num(Fraction(a)), mx.Num(Fraction(b)))
+    r = estudio_extremos_soluciones.extremos_absolutos(g, var, expresiones_ast.Num(Fraction(a)), expresiones_ast.Num(Fraction(b)))
     gmin, gmax = _v(r.minimo[0]), _v(r.maximo[0])
     if gmin < a - 1e-12 or gmax > b + 1e-12:
         raise _error("HYPOTHESIS", f"g([a, b]) = [{gmin:.6g}, {gmax:.6g}] no está contenido en "
                                    f"[{a:g}, {b:g}]")
     dg = _d(g, var)
-    rd = ES.extremos_absolutos(dg, var, mx.Num(Fraction(a)), mx.Num(Fraction(b)))
+    rd = estudio_extremos_soluciones.extremos_absolutos(dg, var, expresiones_ast.Num(Fraction(a)), expresiones_ast.Num(Fraction(b)))
     L = max(abs(_v(rd.maximo[0])), abs(_v(rd.minimo[0])))
     if L >= 1:
         raise _error("HYPOTHESIS", f"max |g′| = {L:.6g} ≥ 1 en [{a:g}, {b:g}]: no es contractiva")
@@ -498,8 +506,8 @@ def punto_fijo(g, var, x0: float, a: float, b: float, tol: float = 1e-10,
                        f"contractiva con L = {L:.4g} < 1: error ≤ L/(1 − L)·|xₙ − xₙ₋₁|")
 
 
-def cuadratura(f, var, a: mx.Expr, b: mx.Expr, n: int, metodo: str) -> Iteraciones:
-    from academic_core.domain.circuits.mathlab import estudio as ES
+def cuadratura(f, var, a: expresiones_ast.Expr, b: expresiones_ast.Expr, n: int, metodo: str) -> Iteraciones:
+    from academic_core.domain.circuits.mathlab import estudio_extremos_soluciones
 
     xa, xb = _v(a), _v(b)
     if metodo == "simpson" and n % 2:
@@ -518,7 +526,7 @@ def cuadratura(f, var, a: mx.Expr, b: mx.Expr, n: int, metodo: str) -> Iteracion
     for _ in range(k):
         deriv = _d(deriv, var)
     try:
-        r = ES.extremos_absolutos(deriv, var, a, b)
+        r = estudio_extremos_soluciones.extremos_absolutos(deriv, var, a, b)
         M = max(abs(_v(r.maximo[0])), abs(_v(r.minimo[0])))
         cota = (xb - xa) * h ** orden * M / fac
         nota = f"cota a priori (b − a)·h^{orden}·M/{fac} con M = máx |f^({k})| = {M:.6g}"
@@ -527,7 +535,7 @@ def cuadratura(f, var, a: mx.Expr, b: mx.Expr, n: int, metodo: str) -> Iteracion
     return Iteraciones(metodo, tuple((i, xa + i * h, y) for i, y in enumerate(ys)), valor, cota, nota)
 
 
-def lagrange(puntos: list[tuple]) -> mx.Expr:
+def lagrange(puntos: list[tuple]) -> expresiones_ast.Expr:
     """The interpolating polynomial through (xᵢ, yᵢ), exactly over ℚ."""
     from academic_core.domain.circuits.mathlab import raices as RZ
 
@@ -548,20 +556,20 @@ def lagrange(puntos: list[tuple]) -> mx.Expr:
             den *= xi - xj
         for k, c in enumerate(base):
             coefs[k] += yi * c / den
-    total: mx.Expr | None = None
-    x = mx.Sym("x")
+    total: expresiones_ast.Expr | None = None
+    x = expresiones_ast.Sym("x")
     for k in range(len(coefs) - 1, -1, -1):
         c = coefs[k]
         if c == 0:
             continue
-        pot = mx.Num(Fraction(1)) if k == 0 else (x if k == 1 else mx.Pow(x, mx.Num(Fraction(k))))
-        t = mx.Num(abs(c)) if k == 0 else (pot if abs(c) == 1 else mx.Mul(mx.Num(abs(c)), pot))
+        pot = expresiones_ast.Num(Fraction(1)) if k == 0 else (x if k == 1 else expresiones_ast.Pow(x, expresiones_ast.Num(Fraction(k))))
+        t = expresiones_ast.Num(abs(c)) if k == 0 else (pot if abs(c) == 1 else expresiones_ast.Mul(expresiones_ast.Num(abs(c)), pot))
         if total is None:
-            total = t if c > 0 else mx.Neg(t)
+            total = t if c > 0 else expresiones_ast.Neg(t)
         else:
-            total = mx.Add(total, t) if c > 0 else mx.Sub(total, t)
+            total = expresiones_ast.Add(total, t) if c > 0 else expresiones_ast.Sub(total, t)
     del RZ
-    return total if total is not None else mx.Num(Fraction(0))
+    return total if total is not None else expresiones_ast.Num(Fraction(0))
 
 
 # ---------------------------------------------------------------------------
@@ -573,16 +581,16 @@ def lagrange(puntos: list[tuple]) -> mx.Expr:
 class Aplicacion:
     tipo: str
     planteamiento: str
-    exacto: mx.Expr | None
+    exacto: expresiones_ast.Expr | None
     aproximado: float
 
     def texto(self) -> str:
-        valor = (f"{mx.text(self.exacto)} ≈ {self.aproximado:.10g}" if self.exacto is not None
+        valor = (f"{mvexpr_presentacion.text(self.exacto)} ≈ {self.aproximado:.10g}" if self.exacto is not None
                  else f"≈ {self.aproximado:.10g} (sin primitiva elemental)")
         return f"{self.tipo}: {self.planteamiento} = {valor}"
 
 
-def _definida(f: mx.Expr, var: str, a: mx.Expr, b: mx.Expr) -> tuple[mx.Expr | None, float]:
+def _definida(f: expresiones_ast.Expr, var: str, a: expresiones_ast.Expr, b: expresiones_ast.Expr) -> tuple[expresiones_ast.Expr | None, float]:
     import academic_core.domain.circuits.mathlab as ML
 
     xa, xb = _v(a), _v(b)
@@ -598,17 +606,17 @@ def _definida(f: mx.Expr, var: str, a: mx.Expr, b: mx.Expr) -> tuple[mx.Expr | N
     numerico = _simpson(seguro, xa, xb, 4000)
     try:
         r = ML.calcular(ML.Peticion("integrar", {"integrando": f, "var": var,
-                                                 "desde": mx.text(a), "hasta": mx.text(b)}))
-        if isinstance(r.exacto_expr, mx.Expr) and r.sello.verdict != "discrepa":
+                                                 "desde": mvexpr_presentacion.text(a), "hasta": mvexpr_presentacion.text(b)}))
+        if isinstance(r.exacto_expr, expresiones_ast.Expr) and r.sello.verdict != "discrepa":
             return r.exacto_expr, numerico
     except Exception:  # noqa: BLE001
         pass
     # √(quadratic): the trigonometric/hyperbolic substitution, then Barrow
-    from academic_core.domain.circuits.mathlab import primitivas as PR
+    from academic_core.domain.circuits.mathlab import primitivas_sustitucion
 
     try:
-        F = PR.sustitucion_trigonometrica(f, var)
-        valor = LM._limpio(mx.Sub(mx.substitute(F, var, b), mx.substitute(F, var, a)))
+        F = primitivas_sustitucion.sustitucion_trigonometrica(f, var)
+        valor = limites_pliega_tasas._limpio(expresiones_ast.Sub(mvexpr_walk.substitute(F, var, b), mvexpr_walk.substitute(F, var, a)))
         if _v(valor) is not None:
             return valor, numerico
     except Exception:  # noqa: BLE001
@@ -616,58 +624,58 @@ def _definida(f: mx.Expr, var: str, a: mx.Expr, b: mx.Expr) -> tuple[mx.Expr | N
     return None, numerico
 
 
-def area_entre(f: mx.Expr, g: mx.Expr, var: str, a: mx.Expr, b: mx.Expr,
+def area_entre(f: expresiones_ast.Expr, g: expresiones_ast.Expr, var: str, a: expresiones_ast.Expr, b: expresiones_ast.Expr,
                trace: Trace | None = None) -> Aplicacion:
     """∫ₐᵇ |f − g|: cut at the crossings, each piece with its sign."""
     from academic_core.domain.circuits.mathlab import raices as RZ
 
     trace = trace if trace is not None else Trace()
-    h = LM._limpio(mx.Sub(f, g))
+    h = limites_pliega_tasas._limpio(expresiones_ast.Sub(f, g))
     xa, xb = _v(a), _v(b)
     cortes = [r for r in RZ.ceros(h, var, (xa, xb)).raices if xa < r.x < xb]
-    bordes = [a] + [r.valor if r.exacta else mx.Num(Fraction(r.x)) for r in cortes] + [b]
-    total: mx.Expr = mx.Num(Fraction(0))
+    bordes = [a] + [r.valor if r.exacta else expresiones_ast.Num(Fraction(r.x)) for r in cortes] + [b]
+    total: expresiones_ast.Expr = expresiones_ast.Num(Fraction(0))
     exacto, aprox, partes = True, 0.0, []
     for lo, hi in zip(bordes, bordes[1:]):
         medio = (_v(lo) + _v(hi)) / 2
         signo = 1 if (_v(h, {var: medio}) or 0) >= 0 else -1
-        pieza = h if signo > 0 else LM._limpio(mx.Neg(h))
-        partes.append(f"∫_{mx.text(lo)}^{mx.text(hi)} ({mx.text(pieza)})")
+        pieza = h if signo > 0 else limites_pliega_tasas._limpio(expresiones_ast.Neg(h))
+        partes.append(f"∫_{mvexpr_presentacion.text(lo)}^{mvexpr_presentacion.text(hi)} ({mvexpr_presentacion.text(pieza)})")
         e, n = _definida(pieza, var, lo, hi)
         aprox += n
         if e is None:
             exacto = False
         else:
-            total = mx.Add(total, e)
+            total = expresiones_ast.Add(total, e)
     trace.regla("area.cortes", "cortes de las curvas en " + (", ".join(r.texto() for r in cortes)
                                                             or "ninguno dentro del intervalo"),
                 why="el área es ∫|f − g|: en cada tramo entre cortes el signo de f − g es fijo")
-    return Aplicacion("área", " + ".join(partes), LM._limpio(total) if exacto else None, aprox)
+    return Aplicacion("área", " + ".join(partes), limites_pliega_tasas._limpio(total) if exacto else None, aprox)
 
 
-def volumen_revolucion(f: mx.Expr, var: str, a: mx.Expr, b: mx.Expr, eje: str = "x",
+def volumen_revolucion(f: expresiones_ast.Expr, var: str, a: expresiones_ast.Expr, b: expresiones_ast.Expr, eje: str = "x",
                        trace: Trace | None = None) -> Aplicacion:
     trace = trace if trace is not None else Trace()
     if eje == "x":
-        integrando = LM._limpio(mx.Mul(mx.Const("pi"), mx.Pow(f, mx.Num(Fraction(2)))))
-        plan = f"π·∫_{mx.text(a)}^{mx.text(b)} ({mx.text(f)})² d{var} (discos)"
+        integrando = limites_pliega_tasas._limpio(expresiones_ast.Mul(expresiones_ast.Const("pi"), expresiones_ast.Pow(f, expresiones_ast.Num(Fraction(2)))))
+        plan = f"π·∫_{mvexpr_presentacion.text(a)}^{mvexpr_presentacion.text(b)} ({mvexpr_presentacion.text(f)})² d{var} (discos)"
     else:
         if (_v(a) or 0) < 0:
             raise _error("BAD_INPUT", "por capas alrededor del eje Y hace falta a ≥ 0")
-        integrando = LM._limpio(mx.Mul(mx.Mul(mx.Num(Fraction(2)), mx.Const("pi")),
-                                       mx.Mul(mx.Sym(var), f)))
-        plan = f"2π·∫_{mx.text(a)}^{mx.text(b)} {var}·({mx.text(f)}) d{var} (capas cilíndricas)"
+        integrando = limites_pliega_tasas._limpio(expresiones_ast.Mul(expresiones_ast.Mul(expresiones_ast.Num(Fraction(2)), expresiones_ast.Const("pi")),
+                                       expresiones_ast.Mul(expresiones_ast.Sym(var), f)))
+        plan = f"2π·∫_{mvexpr_presentacion.text(a)}^{mvexpr_presentacion.text(b)} {var}·({mvexpr_presentacion.text(f)}) d{var} (capas cilíndricas)"
     trace.regla("volumen.formula", plan, why="discos de radio f(x) o capas de radio x y altura f(x)")
     e, n = _definida(integrando, var, a, b)
     return Aplicacion("volumen", plan, e, n)
 
 
-def longitud_arco(f: mx.Expr, var: str, a: mx.Expr, b: mx.Expr,
+def longitud_arco(f: expresiones_ast.Expr, var: str, a: expresiones_ast.Expr, b: expresiones_ast.Expr,
                   trace: Trace | None = None) -> Aplicacion:
     trace = trace if trace is not None else Trace()
     d = _d(f, var)
-    integrando = LM._limpio(mx.Root(2, mx.Add(mx.Num(Fraction(1)), mx.Pow(d, mx.Num(Fraction(2))))))
-    plan = f"∫_{mx.text(a)}^{mx.text(b)} √(1 + ({mx.text(d)})²) d{var}"
+    integrando = limites_pliega_tasas._limpio(expresiones_ast.Root(2, expresiones_ast.Add(expresiones_ast.Num(Fraction(1)), expresiones_ast.Pow(d, expresiones_ast.Num(Fraction(2))))))
+    plan = f"∫_{mvexpr_presentacion.text(a)}^{mvexpr_presentacion.text(b)} √(1 + ({mvexpr_presentacion.text(d)})²) d{var}"
     trace.regla("arco.formula", plan, why="L = ∫ √(1 + f′²): longitud de la poligonal en el límite")
     e, n = _definida(integrando, var, a, b)
     return Aplicacion("longitud de arco", plan, e, n)

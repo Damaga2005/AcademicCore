@@ -28,15 +28,17 @@ import math
 from fractions import Fraction
 import pytest
 
-from academic_core.domain.circuits.mathlab import algebra as AL
-from academic_core.domain.circuits.mathlab import contract as C
-from academic_core.domain.circuits.mathlab import diferencial as DF
-from academic_core.domain.circuits.mathlab import multiple as MI
+from academic_core.domain.circuits.mathlab import algebra_lineal as AL
+from academic_core.domain.circuits.mathlab import contrato as C
+from academic_core.domain.circuits.mathlab import geometria_local_rn as DF
+from academic_core.domain.circuits.mathlab import multiple_iterada_coordenadas
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import rn as RN
-from academic_core.domain.circuits.mathlab import teoremas_calculo as TC
+from academic_core.domain.circuits.mathlab import teorema_funcion_implicita
+from academic_core.domain.circuits.mathlab import teorema_funcion_inversa
 from academic_core.domain.circuits.mathlab import varias as MV
-from academic_core.domain.circuits.mathlab import vectorial as VE
+from academic_core.domain.circuits.mathlab import vectorial_cuadricas
+from academic_core.domain.circuits.mathlab import vectorial_potencial
 from academic_core.domain.circuits.mathlab.trace import Trace
 
 
@@ -98,10 +100,10 @@ def test_seccio1_problema3_i_9_superficies_nivell_i_quadriques():
     - z^2 - y^2 = 4: cilindre hiperbòlic.
     - x/4 = y^2/4 + z^2/9: paraboloide el·líptic d'eix OX.
     - y^2/9 + z^2/4 - x^2/16 = 1: hiperboloide d'un full d'eix OX."""
-    q_cilindre = VE.cuadrica([[4, 0, 0], [0, 1, 0], [0, 0, 0]], [0, 0, 0], -16)
+    q_cilindre = vectorial_cuadricas.cuadrica([[4, 0, 0], [0, 1, 0], [0, 0, 0]], [0, 0, 0], -16)
     assert "cilindr" in q_cilindre["tipo"].lower()
 
-    q_paraboloide = VE.cuadrica([[0, 0, 0], [0, Fraction(1, 4), 0], [0, 0, Fraction(1, 9)]], [-Fraction(1, 4), 0, 0], 0)
+    q_paraboloide = vectorial_cuadricas.cuadrica([[0, 0, 0], [0, Fraction(1, 4), 0], [0, 0, Fraction(1, 9)]], [-Fraction(1, 4), 0, 0], 0)
     assert "paraboloid" in q_paraboloide["tipo"].lower()
 
 
@@ -252,7 +254,7 @@ def test_seccio3_problema17_teorema_funcio_inversa():
     det J_g(1, -1, 2) = 15 != 0 => admet inversa local diferenciable.
     D g^-1(4, 4, -1) = (J_g(1, -1, 2))^-1 =
         [[0, 1/3, 1/3], [1/5, -3/5, 1/5], [1/5, 1/15, -2/15]]."""
-    res = TC.teorema_funcion_inversa(
+    res = teorema_funcion_inversa.teorema_funcion_inversa(
         ["x + y + z^2", "x - y + z", "2*x + y - z"],
         ("x", "y", "z"),
         {"x": 1, "y": -1, "z": 2}
@@ -281,7 +283,7 @@ def test_seccio3_problema21_i_23_teorema_funcio_implicita_i_segones_derivades():
     - P23: x^2 y - y^2 x + z^2 cos(xz) = 1 al voltant de (0, sqrt(2), 1).
       Pla tangent: x - z + 1 = 0."""
     # P21
-    res21 = TC.teorema_funcion_implicita(
+    res21 = teorema_funcion_implicita.teorema_funcion_implicita(
         "z + sin(z - 1) - x^2 * y^2",
         ("x", "y"),
         "z",
@@ -295,7 +297,7 @@ def test_seccio3_problema21_i_23_teorema_funcio_implicita_i_segones_derivades():
     assert abs(res21.datos["derivadas_segundas"]["x_y"] - 2.0) < 1e-5
 
     # P23
-    res23 = TC.teorema_funcion_implicita(
+    res23 = teorema_funcion_implicita.teorema_funcion_implicita(
         "x^2 * y - y^2 * x + z^2 * cos(x * z) - 1",
         ("x", "y"),
         "z",
@@ -417,10 +419,10 @@ def test_seccio6_problema1_integrals_rectangles():
     (d) f(x, y, z) = xyz sobre [0, 1]^3:
         (int_0^1 x dx) * (int_0^1 y dy) * (int_0^1 z dz) = (1/2)^3 = 1/8."""
     trace = Trace()
-    r_a = MI.iterada("y^2", [["x", "-1", "1"], ["y", "-2", "2"]], trace)
+    r_a = multiple_iterada_coordenadas.iterada("y^2", [["x", "-1", "1"], ["y", "-2", "2"]], trace)
     assert abs(float(r_a.numerico) - (32.0 / 3.0)) < 1e-12
 
-    r_d = MI.iterada("x*y*z", [["x", "0", "1"], ["y", "0", "1"], ["z", "0", "1"]], trace)
+    r_d = multiple_iterada_coordenadas.iterada("x*y*z", [["x", "0", "1"], ["y", "0", "1"], ["z", "0", "1"]], trace)
     assert abs(float(r_d.numerico) - 0.125) < 1e-12
 
 
@@ -431,14 +433,14 @@ def test_seccio6_problema2_i_3_regions_i_canvi_ordre_fubini():
     - P3(a): Canvi d'ordre: int_0^4 dx int_{3x^2}^{12x} dy f(x, y) = int_0^{48} dy int_{y/12}^{sqrt(y/3)} dx f(x, y)."""
     trace = Trace()
     # P2(c)
-    r2c = MI.iterada("1", [["x", "0", "1"], ["y", "x^2", "x"]], trace)
+    r2c = multiple_iterada_coordenadas.iterada("1", [["x", "0", "1"], ["y", "x^2", "x"]], trace)
     assert abs(float(r2c.numerico) - (1.0 / 6.0)) < 1e-12
 
     # P3(a): Comprovar que les dues integrals iterades coincideixen per a f(x, y) = x*y
-    r_orig = MI.iterada("x*y", [["x", "0", "4"], ["y", "3*x^2", "12*x"]], trace)
+    r_orig = multiple_iterada_coordenadas.iterada("x*y", [["x", "0", "4"], ["y", "3*x^2", "12*x"]], trace)
     # y va de 0 a 48 (12*4 = 48, 3*4^2 = 48)
     # x va de y/12 a sqrt(y/3)
-    r_invert = MI.iterada("x*y", [["y", "0", "48"], ["x", "y/12", "sqrt(y/3)"]], trace)
+    r_invert = multiple_iterada_coordenadas.iterada("x*y", [["y", "0", "48"], ["x", "y/12", "sqrt(y/3)"]], trace)
     assert abs(float(r_orig.numerico) - float(r_invert.numerico)) < 1e-6
 
 
@@ -531,15 +533,15 @@ def test_seccio8_problema1_identitats_diferencials_camps_radials():
     (i) En dimensió n = 3: rot(h(r) r) = 0 (ja que un camp radial és sempre conservatiu / irrotacional)."""
     trace = Trace()
     # (d) div([x, y, z]) = 1 + 1 + 1 = 3
-    div_r = VE.divergencia(["x", "y", "z"], trace)
+    div_r = vectorial_potencial.divergencia(["x", "y", "z"], trace)
     assert mx.valor_real(div_r, {}) == 3.0
 
     # (i) rot([x, y, z]) = [0, 0, 0]
-    rot_r = VE.rotacional(["x", "y", "z"], trace)
+    rot_r = vectorial_potencial.rotacional(["x", "y", "z"], trace)
     assert all(mx.valor_real(comp, {}) == 0.0 for comp in rot_r)
 
     # rot( (x^2+y^2+z^2) * [x, y, z] ) = 0
-    rot_hr = VE.rotacional(["(x^2 + y^2 + z^2)*x", "(x^2 + y^2 + z^2)*y", "(x^2 + y^2 + z^2)*z"], trace)
+    rot_hr = vectorial_potencial.rotacional(["(x^2 + y^2 + z^2)*x", "(x^2 + y^2 + z^2)*y", "(x^2 + y^2 + z^2)*z"], trace)
     pt = {"x": 1.2, "y": -0.8, "z": 2.1}
     assert all(abs(float(mx.valor_real(comp, pt))) < 1e-12 for comp in rot_hr)
 
@@ -571,7 +573,7 @@ def test_seccio8_problema3a_teorema_stokes_circulacio():
     rot_z = "-3*x^2*y^2"
     # Integral en polars amb multiple
     trace = Trace()
-    flujo_rot = MI.en_coordenadas(rot_z, "cilindricas", [["r", "0", str(R)], ["theta", "0", "2*pi"]], trace)
+    flujo_rot = multiple_iterada_coordenadas.en_coordenadas(rot_z, "cilindricas", [["r", "0", str(R)], ["theta", "0", "2*pi"]], trace)
     assert abs(float(flujo_rot.numerico) - circ_esperada) < 1e-4
 
 
@@ -582,7 +584,7 @@ def test_seccio8_problema7_teorema_divergencia_gauss():
     Per a F = (x, y, z), div(F) = 3 => Flux = 3 * Volum(V)."""
     trace = Trace()
     F = ["x", "y", "z"]
-    div_F = VE.divergencia(F, trace)
+    div_F = vectorial_potencial.divergencia(F, trace)
     assert mx.valor_real(div_F, {}) == 3.0
 
     # Per a un cub unitat [0, 1]^3:
@@ -592,5 +594,5 @@ def test_seccio8_problema7_teorema_divergencia_gauss():
     # x=0 (n=(-1,0,0)): F=(0,y,z) . (-1,0,0) = 0 => int = 0
     # Ídem per a y i z: total flux = 1 + 0 + 1 + 0 + 1 + 0 = 3
     flux_total = 1.0 + 1.0 + 1.0
-    vol_triple = float(MI.iterada(div_F, [["x", "0", "1"], ["y", "0", "1"], ["z", "0", "1"]], trace).numerico)
+    vol_triple = float(multiple_iterada_coordenadas.iterada(div_F, [["x", "0", "1"], ["y", "0", "1"], ["z", "0", "1"]], trace).numerico)
     assert abs(flux_total - vol_triple) < 1e-12

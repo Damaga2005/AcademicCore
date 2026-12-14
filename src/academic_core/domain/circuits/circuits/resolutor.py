@@ -901,8 +901,6 @@ def _transitorio_numerico(c: Circuit, ref: str, args: list, estado, res: Resoluc
 def _respuesta(c: Circuit, entrada: str, salida: str):
     """f → H(j2πf) = V(salida)/V(entrada) con la fuente que impone ``entrada`` excitada con AC 1."""
     from academic_core.domain.circuits.ac import solve_ac
-    from academic_core.domain.circuits.circuit import Component
-    from academic_core.domain.circuits.units import Quantity, parse_unit
     fuente = next((x for x in c.components if x.type.upper() == "V" and entrada in x.pins.values()), None)
     if fuente is None:
         raise EntradaInvalida(f"no hay una fuente de tensión en el nodo {entrada}")

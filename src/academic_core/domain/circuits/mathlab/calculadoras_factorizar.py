@@ -1,0 +1,215 @@
+# SPDX-License-Identifier: MIT
+"""Calculadoras de factorizar y polinomios, registradas en el contrato (§5.9).
+
+Spec: MATH_LAB ML-0 (`docs/labs/MATH_LAB.md`).
+Procedencia: escisión por tema de ``calculadoras_factorizar.py``; el código se mueve sin cambios.
+
+Incluye: Operaciones registradas en el contrato: factorizar, polinomios.
+"""
+
+from __future__ import annotations
+
+from fractions import Fraction
+
+from academic_core.domain.circuits.mathlab import contrato as C
+from academic_core.domain.circuits.mathlab import expresiones_ast
+from academic_core.domain.circuits.mathlab import mvexpr_presentacion
+from academic_core.domain.circuits.mathlab import mvexpr_walk
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.mathlab.calculadoras_base import (
+    _expr,
+    _expresion_de,
+    _finalizar,
+)
+from academic_core.domain.circuits.mathlab.calculadoras_series import _candidatas
+from academic_core.domain.circuits.mathlab.trace import Trace
+
+
+def _poli_expr(c: list[Fraction], var: str) -> expresiones_ast.Expr:
+    """Coeficientes (grado 0 primero) → expresión con potencias decrecientes."""
+    from academic_core.domain.circuits.mathlab import multiple_integrando
+
+    total: expresiones_ast.Expr | None = None
+    x = expresiones_ast.Sym(var)
+    for k in range(len(c) - 1, -1, -1):
+        if c[k] == 0:
+            continue
+        t = expresiones_ast.Num(c[k]) if k == 0 else (
+            (x if k == 1 else expresiones_ast.Pow(x, expresiones_ast.Num(Fraction(k)))) if c[k] == 1 else
+            expresiones_ast.Mul(expresiones_ast.Num(c[k]), x if k == 1 else expresiones_ast.Pow(x, expresiones_ast.Num(Fraction(k)))))
+        total = t if total is None else expresiones_ast.Add(total, t)
+    return multiple_integrando._bonito(total) if total is not None else expresiones_ast.Num(Fraction(0))
+
+
+def _kronecker_cuadratico(p: list[Fraction]) -> list[Fraction] | None:
+    """Un factor x² + bx + c de p (entero, mónico tras escalar) por el método de
+    Kronecker: q(0) | p(0), q(1) | p(1), q(−1) | p(−1)."""
+    from itertools import product
+    from math import lcm
+
+    from academic_core.domain.circuits.mathlab import raices as RZ
+
+    m = lcm(*(x.denominator for x in p))
+    ent = [int(x * m) for x in p]
+
+    def divisores(v):
+        v = abs(v)
+        if v == 0 or v > 10 ** 6:
+            return None
+        ds = [d for d in range(1, v + 1) if v % d == 0]
+        return ds + [-d for d in ds]
+    vals = [RZ._eval([Fraction(x) for x in ent], t) for t in (0, 1, -1)]
+    ds = [divisores(int(v)) for v in vals]
+    if any(d is None for d in ds):
+        return None
+    for q0, q1, qm in product(*ds):
+        # q(t) = a t² + b t + c con q(0)=q0, q(1)=q1, q(−1)=qm
+        c = Fraction(q0)
+        a = Fraction(q1 + qm - 2 * q0, 2)
+        b = Fraction(q1 - qm, 2)
+        if a <= 0 or a.denominator != 1 or b.denominator != 1:
+            continue
+        cand = [c, b, a]
+        cociente, resto = RZ._divmod([Fraction(x) for x in ent], cand)
+        if all(r == 0 for r in RZ._recorta(resto) or [Fraction(0)]) and len(RZ._recorta(cociente)) > 1:
+            return cand
+    return None
+
+
+def _factores_q(p: list[Fraction]) -> tuple[Fraction, list[tuple[list[Fraction], int]]]:
+    """(constante, [(factor mónico, multiplicidad)]) sobre ℚ: raíces racionales,
+    factores cuadráticos por Kronecker, y lo que quede como irreducible."""
+    from collections import Counter
+
+    from academic_core.domain.circuits.mathlab import raices as RZ
+
+    p = RZ._recorta([Fraction(x) for x in p])
+    lider = p[-1]
+    resto = [x / lider for x in p]
+    factores: Counter = Counter()
+    while len(resto) > 1:
+        r = next((c for c in _candidatas(resto) if RZ._eval(resto, c) == 0), None)
+        if r is None:
+            break
+        factores[(-r, Fraction(1))] += 1
+        resto = RZ._divmod(resto, [-r, Fraction(1)])[0]
+    while len(resto) > 3:
+        q = _kronecker_cuadratico(resto)
+        if q is None:
+            break
+        q = [x / q[-1] for x in q]
+        factores[tuple(q)] += 1
+        resto = [x for x in RZ._divmod(resto, q)[0]]
+        resto = [x / resto[-1] for x in RZ._recorta(resto)]
+    if len(resto) > 1:
+        factores[tuple(resto)] += 1
+    return lider, [(list(f), m) for f, m in factores.items()]
+
+
+def _factorizar(peticion: C.Peticion) -> C.Resultado:
+    """``"x^4-1"`` o ``{"expr": ..., "var": "x", "cuerpo": "Q"|"R"|"C"}``: factorización
+    exacta; la comprobación expande el producto y lo compara con el original."""
+    from academic_core.domain.circuits.mathlab import multiple_integrando
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
+    from academic_core.domain.circuits.mathlab import raices as RZ
+
+    e = peticion.entrada
+    f = _expresion_de(e, "expr", "f") if isinstance(e, dict) else _expr(e)
+    libres = sorted(mvexpr_walk.variables(f))
+    var = str(e.get("var")) if isinstance(e, dict) and e.get("var") else (libres[0] if libres else "x")
+    cuerpo = str(e.get("cuerpo", "Q")).upper() if isinstance(e, dict) else "Q"
+    c = RZ._polinomio_de(f, var)
+    if c is None:
+        raise C.unsupported(f"{C.NO_EXACT}: solo polinomios en {var} con coeficientes racionales")
+    trace = Trace()
+    trace.metodo("factorizar.q", "raíces racionales (Ruffini), factores cuadráticos por "
+                 "Kronecker y, sobre ℝ o ℂ, las raíces de los cuadráticos",
+                 why="un polinomio con coeficientes racionales se factoriza primero sobre ℚ; "
+                     "lo que no se parte allí se parte en ℝ con el discriminante")
+    lider, factores = _factores_q(c)
+    piezas: list[tuple[expresiones_ast.Expr, int]] = []
+    for fac, m in factores:
+        grado = len(fac) - 1
+        if cuerpo in ("R", "ℝ", "C", "ℂ") and grado == 2:
+            b, a2 = fac[1], fac[2]
+            disc = b * b - 4 * a2 * fac[0]
+            if disc >= 0 or cuerpo in ("C", "ℂ"):
+                raiz = expresiones_ast.Root(2, expresiones_ast.Num(disc)) if disc >= 0 else \
+                    expresiones_ast.Mul(expresiones_ast.Root(2, expresiones_ast.Num(-disc)), expresiones_ast.Const("i"))
+                for sg in (1, -1):
+                    r_ = multiple_integrando._limpio(expresiones_ast.Div(expresiones_ast.Add(expresiones_ast.Num(-b), expresiones_ast.Mul(expresiones_ast.Num(Fraction(sg)), raiz)),
+                                           expresiones_ast.Num(2 * a2)))
+                    piezas.append((multiple_integrando._bonito(expresiones_ast.Sub(expresiones_ast.Sym(var), r_)), m))
+                continue
+        if grado == 1:
+            piezas.append((_poli_expr(fac, var), m))
+        else:
+            piezas.append((_poli_expr(fac, var), m))
+    producto: expresiones_ast.Expr | None = None
+    for fac, m in piezas:
+        t = fac if m == 1 else expresiones_ast.Pow(fac, expresiones_ast.Num(Fraction(m)))
+        producto = t if producto is None else expresiones_ast.Mul(producto, t)
+    if lider != 1:
+        producto = expresiones_ast.Mul(expresiones_ast.Num(lider), producto) if producto is not None else expresiones_ast.Num(lider)
+    producto = producto if producto is not None else expresiones_ast.Num(lider)
+    trace.regla("factorizar.resultado", mvexpr_presentacion.pretty(producto))
+    # segundo camino: expandir y comparar (vale también con √ e i, numéricamente si hace falta)
+    try:
+        exacto = P.as_poly(multiple_integrando._limpio(expresiones_ast.Sub(producto, f))) == {}
+    except Exception:  # noqa: BLE001
+        exacto = False
+    sello = V.Seal(V.VERIFIED, "producto expandido = original", "") if exacto else \
+        V.verify_against(producto, f)
+    avisos = ()
+    if any(len(fac) > 3 for fac, _ in factores):
+        avisos = ("los factores de grado ≥ 3 que quedan no tienen raíces racionales ni factores "
+                  "cuadráticos racionales",)
+    return _finalizar(peticion, trace, mvexpr_presentacion.pretty(producto), aproximado=None, sello=sello,
+                      expr=producto, avisos=avisos)
+
+
+def _dividir_polinomios(peticion: C.Peticion) -> C.Resultado:
+    """``{"calculo": "dividir"|"mcd", "p": ..., "q": ..., "var": "x"}``."""
+    from academic_core.domain.circuits.mathlab import raices as RZ
+
+    e = peticion.entrada
+    if not isinstance(e, dict) or "p" not in e or "q" not in e:
+        raise C.error("BAD_INPUT", "se espera {'calculo': 'dividir'|'mcd', 'p': ..., 'q': ...}")
+    var = str(e.get("var") or "x")
+    a = RZ._polinomio_de(_expr(str(e["p"])), var)
+    b = RZ._polinomio_de(_expr(str(e["q"])), var)
+    if a is None or b is None:
+        raise C.error("BAD_INPUT", f"p y q tienen que ser polinomios en {var}")
+    a, b = RZ._recorta([Fraction(x) for x in a]), RZ._recorta([Fraction(x) for x in b])
+    if not b or all(x == 0 for x in b):
+        raise C.error("BAD_INPUT", "división por el polinomio nulo")
+    trace = Trace()
+    if str(e.get("calculo", "dividir")) == "mcd":
+        trace.metodo("polinomios.euclides", "algoritmo de Euclides con restos",
+                     why="mcd(p, q) = mcd(q, resto de p entre q) hasta resto 0")
+        g = RZ._mcd(a, b)
+        g = [x / g[-1] for x in RZ._recorta(g)]
+        ok = all(x == 0 for x in RZ._recorta(RZ._divmod(a, g)[1]) or [0]) and \
+            all(x == 0 for x in RZ._recorta(RZ._divmod(b, g)[1]) or [0])
+        return _finalizar(peticion, trace, f"mcd = {mvexpr_presentacion.pretty(_poli_expr(g, var))}",
+                          aproximado=None, sello=V.Seal(V.VERIFIED if ok else V.DISCREPANT,
+                                                        "divide a los dos", ""))
+    trace.metodo("polinomios.division", "división larga", why="p = q·c + r con grado r < grado q")
+    cociente, resto = RZ._divmod(a, b)
+    cociente, resto = RZ._recorta(cociente) or [Fraction(0)], RZ._recorta(resto) or [Fraction(0)]
+    # comprobación: q·c + r = p
+    prod = [Fraction(0)] * (len(b) + len(cociente))
+    for i, x in enumerate(b):
+        for j, y in enumerate(cociente):
+            prod[i + j] += x * y
+    for i, x in enumerate(resto):
+        prod[i] += x
+    ok = RZ._recorta(prod) == a
+    texto = (f"cociente = {mvexpr_presentacion.pretty(_poli_expr(cociente, var))}; "
+             f"resto = {mvexpr_presentacion.pretty(_poli_expr(resto, var))}")
+    return _finalizar(peticion, trace, texto, aproximado=None,
+                      sello=V.Seal(V.VERIFIED if ok else V.DISCREPANT, "q·c + r = p", ""))
+
+
+C.registrar("factorizar", _factorizar)
+C.registrar("polinomios", _dividir_polinomios)

@@ -394,7 +394,7 @@ class TestOraculoLyapunov:
         # se resuelve el MISMO sistema con el solucionador de mathlab
         # (Rouché–Frobenius) y se comparan las dos soluciones.
         from academic_core.domain.circuits.control.state_design import lyapunov
-        from academic_core.domain.circuits.mathlab import lineal as L
+        from academic_core.domain.circuits.mathlab import lineal_sobre_cuerpo as L
         a = ((D(0), D(1)), (D(-2), D(-3)))
         q = ((D(1), D(0)), (D(0), D(1)))
         filas, rhs = self._sistema_kronecker(a, q)
@@ -445,7 +445,7 @@ class TestOraculoJordan:
         for valor, _tamano, _veces in res.blocks:
             assert valor == "0"
         # Y el motor de mathlab es quien verifica la identidad A·P = P·J.
-        from academic_core.domain.circuits.mathlab import algebra as ALG
+        from academic_core.domain.circuits.mathlab import algebra_lineal as ALG
         descomp = ALG.descomponer([[D(v) for v in fila] for fila in a])
         assert not descomp.diagonaliza        # con autovalor repetido no diagonaliza
         assert res.columns == tuple(descomp.columnas)

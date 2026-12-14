@@ -28,10 +28,10 @@ backward-error gate, explicitly tagged), replay-vocabulary aliases
 
 | Gate ID | Component | File | Classification | Status |
 |:---|:---|:---|:---|:---|
-| C1 | Polynomial core: Horner, exact algebra, DK roots | `control/poly.py` | NEW | PASS |
+| C1 | Polynomial core: Horner, exact algebra, DK roots | `control/polinomios_multivariables.py` | NEW | PASS |
 | C2 | Rational `H(s)`, series/parallel/feedback, S+T | `control/tf.py` | NEW | PASS |
 | C3 | ZPK + TF↔ZPK conversions, cancellation policy | `control/tf.py` | NEW | PASS |
-| C4 | Durand–Kerner DecimalComplex + backward gate | `control/poly.py` | NEW | PASS |
+| C4 | Durand–Kerner DecimalComplex + backward gate | `control/polinomios_multivariables.py` | NEW | PASS |
 | C4 | Routh–Hurwitz exact + pole inventory | `control/stability.py` | NEW | PASS |
 | C5 | Evans locus: angle/magnitude, asymptotes, breakaway, jw | `control/locus.py` | NEW | PASS |
 | C6 | GM/PM/Tdm via direct evaluation + bisection | `control/margins.py` | NEW | PASS |

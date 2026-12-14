@@ -16,8 +16,8 @@ import math
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import contract as C
-from academic_core.domain.circuits.mathlab import limite as LM
+from academic_core.domain.circuits.mathlab import contrato as C
+from academic_core.domain.circuits.mathlab import limites_motor
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import operadores as O
 from academic_core.domain.circuits.mathlab import varias as MV
@@ -192,8 +192,8 @@ def test_limite_ln_exp_g_positivo_da_limite_de_g():
 
 def test_limite_ln_exp_g_diverge_segun_g():
     """ln(exp(−x²)) → −∞ y ln(exp(x²)) → +∞ se deciden por el exponente."""
-    assert LM.limite(mx.parse("ln(exp(-x^2))"), "x", "oo").valor == "−∞"
-    assert LM.limite(mx.parse("ln(exp(x^2))"), "x", "oo").valor == "+∞"
+    assert limites_motor.limite(mx.parse("ln(exp(-x^2))"), "x", "oo").valor == "−∞"
+    assert limites_motor.limite(mx.parse("ln(exp(x^2))"), "x", "oo").valor == "+∞"
 
 
 def test_limite_ln_ln_sigue_funcionando():
@@ -205,10 +205,10 @@ def test_limite_ln_ln_sigue_funcionando():
 def test_limite_ln_ln_ln_sigue_fallando_cerrado():
     """Fuera de alcance: no se afirma soporte para ln(ln(ln(x)))."""
     with pytest.raises(UnsupportedError, match="ln\\(ln\\(ln\\)\\)"):
-        LM.limite(mx.parse("ln(ln(ln(x)))"), "x", "oo")
+        limites_motor.limite(mx.parse("ln(ln(ln(x)))"), "x", "oo")
 
 
 def test_limite_ln_gamma_no_se_confunde_con_exponente():
     """ln(Γ(x)) no es ln(exp(g)): se sigue rechazando (fail closed)."""
     with pytest.raises(UnsupportedError):
-        LM.limite(mx.parse("ln(gamma(x))"), "x", "oo")
+        limites_motor.limite(mx.parse("ln(gamma(x))"), "x", "oo")

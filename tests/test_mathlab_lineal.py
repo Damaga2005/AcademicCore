@@ -10,7 +10,7 @@ from fractions import Fraction
 import pytest
 
 import academic_core.domain.circuits.mathlab as ML
-from academic_core.domain.circuits.mathlab import lineal as L
+from academic_core.domain.circuits.mathlab import lineal_sobre_cuerpo as L
 
 
 def test_el_cuerpo_cambia_la_respuesta():

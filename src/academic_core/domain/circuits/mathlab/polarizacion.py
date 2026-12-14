@@ -21,6 +21,9 @@ Convenciones fijadas en este módulo (todas se imprimen en la traza):
 Cada función escribe su «por qué este método» (§5.5b), comprueba sus
 hipótesis (§5.7) y verifica por un segundo camino independiente (§5.3). Si
 el segundo camino discrepa, se lanza ``DISCREPANT``.
+
+Spec: MATH_LAB ML-15 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: suma_fasores, problema_inverso, senal_tiempo, potencia_media, onda_plana, medios, espesor_para_dB, clasifica, stokes, retardador, polarizador, cascada, disenar_cadena, plf, angulos, fresnel, multicapa, antirreflejante.
 """
 
 from __future__ import annotations

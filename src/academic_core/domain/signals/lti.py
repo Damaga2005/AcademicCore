@@ -12,7 +12,7 @@ import random
 from dataclasses import dataclass
 from typing import Callable, List, Sequence as TypingSequence, Tuple
 
-from academic_core.domain.circuits.mathlab.senales import ceros_eco, modulo_eco
+from academic_core.domain.circuits.mathlab.senales_eco import ceros_eco, modulo_eco
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 

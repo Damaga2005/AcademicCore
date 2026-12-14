@@ -23,7 +23,7 @@
 |---|---|
 | `src/academic_core/domain/circuits/mathlab/cotas_racionales.py` | Enclosures, lemmas, parser, comparación |
 | `src/academic_core/domain/circuits/mathlab/sup_inf.py` | Conjuntos finitos, intervalos, sucesiones, uniones |
-| `src/academic_core/domain/circuits/mathlab/calculadoras_ml24.py` | Registro de `cotas` y `sup_inf` |
+| `src/academic_core/domain/circuits/mathlab/calculadoras_cotas_sup_inf.py` | Registro de `cotas` y `sup_inf` |
 | `src/academic_core/domain/circuits/mathlab/__init__.py` | Import de registro |
 | `src/academic_core/domain/circuits/mathlab/pulido.py` | `MUESTRAS` nuevas |
 | `src/academic_core/ui/math_lab.py` | `BLOQUES` nuevos |
@@ -279,7 +279,7 @@ git commit -m "feat(mathlab): exact rational enclosures for sqrt, pi, e, phi, ln
 ### Task 2: Operación `cotas`
 
 **Files:**
-- Create: `src/academic_core/domain/circuits/mathlab/calculadoras_ml24.py`
+- Create: `src/academic_core/domain/circuits/mathlab/calculadoras_cotas_sup_inf.py`
 - Modify: `src/academic_core/domain/circuits/mathlab/__init__.py:52-66`
 - Test: `tests/test_mathlab_cotas_op.py`
 
@@ -322,7 +322,7 @@ Expected: FAIL (módulo no encontrado).
 - [ ] **Step 3: Registrar la operación**
 
 ```python
-# src/academic_core/domain/circuits/mathlab/calculadoras_ml24.py
+# src/academic_core/domain/circuits/mathlab/calculadoras_cotas_sup_inf.py
 # SPDX-License-Identifier: MIT
 """ML-24: cotas racionales y supremo/ínfimo (inventario MATHLAB-HUECOS-TEORICOS)."""
 from __future__ import annotations
@@ -403,7 +403,7 @@ Expected: PASS (3 tests). Si `sqrt(2) < 7/5` llega a decidir, ajustar el caso: c
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src/academic_core/domain/circuits/mathlab/calculadoras_ml24.py src/academic_core/domain/circuits/mathlab/__init__.py tests/test_mathlab_cotas_op.py
+git add src/academic_core/domain/circuits/mathlab/calculadoras_cotas_sup_inf.py src/academic_core/domain/circuits/mathlab/__init__.py tests/test_mathlab_cotas_op.py
 git commit -m "feat(mathlab): register cotas operation with trace and seal"
 ```
 
@@ -413,7 +413,7 @@ git commit -m "feat(mathlab): register cotas operation with trace and seal"
 
 **Files:**
 - Create: `src/academic_core/domain/circuits/mathlab/sup_inf.py`
-- Modify: `src/academic_core/domain/circuits/mathlab/calculadoras_ml24.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/calculadoras_cotas_sup_inf.py`
 - Test: `tests/test_mathlab_sup_inf.py`
 
 **Interfaces:**
@@ -551,7 +551,7 @@ def analiza(datos: dict, orden: int = 6) -> dict:
     raise C.error("BAD_INPUT", "forma de conjunto no reconocida")
 ```
 
-- [ ] **Step 4: Registrar y cablear en `calculadoras_ml24.py`**
+- [ ] **Step 4: Registrar y cablear en `calculadoras_cotas_sup_inf.py`**
 
 ```python
 from academic_core.domain.circuits.mathlab import sup_inf as SI
@@ -586,7 +586,7 @@ Expected: PASS (4 tests). Si `evaluar` no acepta `{"expr", "valores"}`, usar `mx
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src/academic_core/domain/circuits/mathlab/sup_inf.py src/academic_core/domain/circuits/mathlab/calculadoras_ml24.py tests/test_mathlab_sup_inf.py
+git add src/academic_core/domain/circuits/mathlab/sup_inf.py src/academic_core/domain/circuits/mathlab/calculadoras_cotas_sup_inf.py tests/test_mathlab_sup_inf.py
 git commit -m "feat(mathlab): register sup_inf operation"
 ```
 

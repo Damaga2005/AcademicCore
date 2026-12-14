@@ -30,7 +30,7 @@ generales; análisis complejo de cotas; cambios en `symbolic/` (prohibido por
 |---|---|
 | `src/.../mathlab/cotas_racionales.py` | Enclosures `(lo, hi, lo_strict, hi_strict)` sobre `Fraction`; lemmas: raíz racional, π, e, φ, ln(q), γ declarado; comparación de intervalos |
 | `src/.../mathlab/sup_inf.py` | Clasificación de conjuntos (finito / intervalo / sucesión / unión); cálculo de sup e inf; determinación de alcance |
-| `src/.../mathlab/calculadoras_ml24.py` | Registro de `cotas` y `sup_inf`; `Trace`, `V.Seal`, `_finalizar`, `@con_discrepancia` |
+| `src/.../mathlab/calculadoras_cotas_sup_inf.py` | Registro de `cotas` y `sup_inf`; `Trace`, `V.Seal`, `_finalizar`, `@con_discrepancia` |
 | `src/.../mathlab/__init__.py` | Import de efectos secundarios del módulo nuevo |
 | `src/.../mathlab/pulido.py` (`MUESTRAS`) | Muestra canónica por operación (obligatorio) |
 | `src/.../ui/math_lab.py` (`BLOQUES`) | `cotas` y `sup_inf` en «0 · Aritmética y álgebra» |

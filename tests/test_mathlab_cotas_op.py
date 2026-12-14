@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import calculadoras_ml24  # noqa: F401
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import calculadoras_cotas_sup_inf  # noqa: F401
+from academic_core.domain.circuits.mathlab import contrato as C
 
 
 def calc(expr, orden=6):

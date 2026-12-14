@@ -26,6 +26,9 @@ from academic_core.domain.circuits.orbital.transfers import Check, compare
 
 G0_STANDARD = Decimal("9.80665")
 
+def _fail(status: ControlStatus, message: str) -> ControlError:
+    return ControlError(status, message)
+
 ROCKET_HYPOTHESES = (
     "sin gravedad ni arrastre durante el encendido (Δv ideal)",
     "velocidad efectiva de salida constante",

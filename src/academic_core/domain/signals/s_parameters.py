@@ -16,6 +16,11 @@ from academic_core.domain.circuits.rf.networks import (
     z_to_abcd as _canon_z_to_abcd,
 )
 from academic_core.domain.circuits.rf.sparams import SParameters as _CanonSParameters
+from academic_core.domain.signals.transmission_lines import (
+    calculate_propagation_constant,
+    calculate_vswr,
+    calculate_wavelength,
+)
 from academic_core.domain.circuits.rf.sparams import abcd_to_s as _canon_abcd_to_s
 from academic_core.domain.circuits.rf.sparams import s_to_abcd as _canon_s_to_abcd
 from academic_core.domain.signals.transmission_lines import LIGHT_SPEED, calculate_return_loss_db

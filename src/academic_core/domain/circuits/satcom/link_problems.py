@@ -647,7 +647,6 @@ class AcmProfile:
     def __post_init__(self):
         if not isinstance(self.name, str) or not self.name.strip():
             raise _fail(ControlStatus.INVALID, "perfil ACM: nombre no vacío")
-        _text(self.version, "versión del perfil") if False else None
         if not isinstance(self.version, str) or not self.version.strip():
             raise _fail(ControlStatus.INVALID, "versión del perfil no vacía")
         if not isinstance(self.provenance, str) or not self.provenance.strip():

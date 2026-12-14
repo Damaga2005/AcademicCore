@@ -19,9 +19,10 @@ from fractions import Fraction
 import pytest
 
 import academic_core.domain.circuits.mathlab as ML
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import mvexpr as mx
-from academic_core.domain.circuits.mathlab import senales as S
+from academic_core.domain.circuits.mathlab import senales_biblioteca
+from academic_core.domain.circuits.mathlab import senales_convolucion
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError
@@ -52,7 +53,7 @@ def _cola(r):
 
 def test_dos_exponenciales_tasas_distintas_forma_cerrada():
     # x = e^{−t}u(t), h = e^{−t/2}u(t): y = (e^{−t/2} − e^{−t})/(1 − 1/2)
-    r = S.convolucion([S.exp_causal(0, 1, 1)], [S.exp_causal(0, 2, 1)])
+    r = senales_convolucion.convolucion([senales_biblioteca.exp_causal(0, 1, 1)], [senales_biblioteca.exp_causal(0, 2, 1)])
     assert r["verificado"] is True
     assert r["integral"] == Fraction(2)
     cola = _cola(r)
@@ -63,7 +64,7 @@ def test_dos_exponenciales_tasas_distintas_forma_cerrada():
 
 def test_tasas_iguales_da_t_por_exponencial():
     # e^{−t}u ∗ e^{−t}u = t·e^{−t}u, ∫ = 1
-    r = S.convolucion([S.exp_causal(0, 1, 1)], [S.exp_causal(0, 1, 1)])
+    r = senales_convolucion.convolucion([senales_biblioteca.exp_causal(0, 1, 1)], [senales_biblioteca.exp_causal(0, 1, 1)])
     assert r["verificado"] is True
     assert r["integral"] == Fraction(1)
     cola = _cola(r)
@@ -73,7 +74,7 @@ def test_tasas_iguales_da_t_por_exponencial():
 
 def test_constante_por_exponencial_cola_exacta():
     # Π[0,1] ∗ e^{−t/2}u: y(t) = 2(e^{−t/2+1/2} − e^{−t/2}) para t ≥ 1
-    r = S.convolucion([S.rect(0, 1, 1)], [S.exp_causal(0, 2, 1)])
+    r = senales_convolucion.convolucion([senales_biblioteca.rect(0, 1, 1)], [senales_biblioteca.exp_causal(0, 2, 1)])
     assert r["verificado"] is True
     assert r["integral"] == Fraction(2)
     cola = _cola(r)
@@ -85,7 +86,7 @@ def test_constante_por_exponencial_cola_exacta():
 def test_amplitudes_respetan_identidad_integral():
     # ∫x = 2·1 = 2, ∫h = 3·(1/2) = 3/2 ⇒ ∫y = 3;
     # y(τ) = 2·3·(e^{−2τ} − e^{−τ})/(1 − 2) = 6(e^{−τ} − e^{−2τ})
-    r = S.convolucion([S.exp_causal(0, 1, 2)], [S.exp_causal(0, "1/2", 3)])
+    r = senales_convolucion.convolucion([senales_biblioteca.exp_causal(0, 1, 2)], [senales_biblioteca.exp_causal(0, "1/2", 3)])
     assert r["integral"] == Fraction(3)
     assert r["verificado"] is True
     cola = _cola(r)
@@ -96,7 +97,7 @@ def test_amplitudes_respetan_identidad_integral():
 
 def test_arranques_distintos_respetan_la_forma_cerrada():
     # x arranca en 0, h en 1: τ = t − 1 y y = 2(e^{−τ/2} − e^{−τ})
-    r = S.convolucion([S.exp_causal(0, 1, 1)], [S.exp_causal(1, 2, 1)])
+    r = senales_convolucion.convolucion([senales_biblioteca.exp_causal(0, 1, 1)], [senales_biblioteca.exp_causal(1, 2, 1)])
     assert r["verificado"] is True
     cola = _cola(r)
     for t in (1.0, 2.0, 4.0):
@@ -106,16 +107,16 @@ def test_arranques_distintos_respetan_la_forma_cerrada():
 
 
 def test_cuadratura_independiente_de_la_cola():
-    x, h = [S.exp_causal(0, 1, 1)], [S.exp_causal(0, 2, 1)]
-    cola = _cola(S.convolucion(x, h))
+    x, h = [senales_biblioteca.exp_causal(0, 1, 1)], [senales_biblioteca.exp_causal(0, 2, 1)]
+    cola = _cola(senales_convolucion.convolucion(x, h))
     for t in (0.7, 1.3, 2.2, 5.0):
-        num = S._eval_conv_general(x, h, t)
+        num = senales_convolucion._eval_conv_general(x, h, t)
         ex = _valor(cola["ym"], t)
         assert ex == pytest.approx(num, rel=1e-6, abs=1e-10)
 
 
 def test_limite_analitico_de_la_cola_es_cero():
-    cola = _cola(S.convolucion([S.exp_causal(0, 1, 1)], [S.exp_causal(0, 2, 1)]))
+    cola = _cola(senales_convolucion.convolucion([senales_biblioteca.exp_causal(0, 1, 1)], [senales_biblioteca.exp_causal(0, 2, 1)]))
     assert cola["limite"] == "0"
     assert complex(mx.evaluate(cola["yb"], {})).real == pytest.approx(0.0, abs=1e-12)
     # la convolución arranca en 0: ya = E(0) = 0
@@ -123,7 +124,7 @@ def test_limite_analitico_de_la_cola_es_cero():
 
 
 def test_campos_de_la_cola_guardan_expresiones_exactas():
-    cola = _cola(S.convolucion([S.rect(0, 1, 1)], [S.exp_causal(0, 2, 1)]))
+    cola = _cola(senales_convolucion.convolucion([senales_biblioteca.rect(0, 1, 1)], [senales_biblioteca.exp_causal(0, 2, 1)]))
     for clave in ("ya", "yb", "ym"):
         assert isinstance(cola[clave], mx.Expr)
         assert cola[clave] is not None
@@ -135,7 +136,7 @@ def test_campos_de_la_cola_guardan_expresiones_exactas():
 
 def test_traza_nombra_la_integracion_de_la_cola():
     tr = Trace()
-    S.convolucion([S.exp_causal(0, 1, 1)], [S.exp_causal(0, 2, 1)], tr)
+    senales_convolucion.convolucion([senales_biblioteca.exp_causal(0, 1, 1)], [senales_biblioteca.exp_causal(0, 2, 1)], tr)
     pasos = [p for p in tr.steps if p.rule == "sen.conv_cola_exacta"]
     assert len(pasos) == 1
     assert "cola" in pasos[0].label and "límite" in pasos[0].label
@@ -143,7 +144,7 @@ def test_traza_nombra_la_integracion_de_la_cola():
 
 
 def test_soporte_finito_permanece_inalterado():
-    r = S.convolucion([S.rect(-1, 1, 1)], [S.rect(-1, 1, 1)])
+    r = senales_convolucion.convolucion([senales_biblioteca.rect(-1, 1, 1)], [senales_biblioteca.rect(-1, 1, 1)])
     assert r["rupturas"] == [Fraction(-2), Fraction(0), Fraction(2)]
     assert r["integral"] == Fraction(4)
     assert [t["expr"] for t in r["tramos"]] == ["2 + t", "2 − t"]
@@ -155,7 +156,7 @@ def test_soporte_finito_permanece_inalterado():
 
 def test_triangulo_por_exponencial_ya_no_degrada():
     # antes el factor 0·((t−u)−o) bloqueaba el integrador: Λ ∗ e^{−t} era numérico
-    r = S.convolucion(S.tri(0, 1, 1), [S.exp_causal(0, 1, 1)])
+    r = senales_convolucion.convolucion(senales_biblioteca.tri(0, 1, 1), [senales_biblioteca.exp_causal(0, 1, 1)])
     assert r["verificado"] is True
     assert all(t["exacto"] for t in r["tramos"])
     assert isinstance(_cola(r)["ym"], mx.Expr)
@@ -186,8 +187,8 @@ def test_cola_causal_no_integrable_ya_se_resuelve():
     convolucionan aunque y no sea integrable: e^t·u(t) ∗ rect[0,1] da e^t − 1 en
     [0,1] y e^t − e^(t−1) después (oráculo: la integral elemental a mano), con
     ∫y declarada divergente (None), nunca inventada."""
-    creciente = S.Segmento(Fraction(0), None, Fraction(1), Fraction(0), Fraction(1))
-    r = S.convolucion([creciente], [S.rect(0, 1, 1)])
+    creciente = senales_biblioteca.Segmento(Fraction(0), None, Fraction(1), Fraction(0), Fraction(1))
+    r = senales_convolucion.convolucion([creciente], [senales_biblioteca.rect(0, 1, 1)])
     assert r["integral"] is None
     oraculo = lambda t: math.exp(t) - 1 if t <= 1 else math.exp(t) - math.exp(t - 1)
     for t in (0.2, 0.9, 1.5, 3.0):
@@ -198,17 +199,18 @@ def test_cola_causal_no_integrable_ya_se_resuelve():
 
 def test_senal_desde_menos_infinito_falla_cerrado():
     """Regresión: un trozo con inicio en −∞ reventaba con TypeError."""
-    anti = S.Segmento(None, Fraction(0), Fraction(1), Fraction(0), Fraction(-1))
+    anti = senales_biblioteca.Segmento(None, Fraction(0), Fraction(1), Fraction(0), Fraction(-1))
     with pytest.raises(UnsupportedError, match="−∞"):
-        S.convolucion([anti], [S.rect(0, 1, 1)])
+        senales_convolucion.convolucion([anti], [senales_biblioteca.rect(0, 1, 1)])
 
 
 def test_cola_indecidida_permanece_numerica(monkeypatch):
     # simulamos un integrador que no decide: el motor debe degradar a numérico,
     # avisar explícitamente y no dejar campos exactos en la cola
-    monkeypatch.setattr(S, "_conv_exacta", lambda *a, **k: None)
+    from academic_core.domain.circuits.mathlab import senales_convolucion as _SC
+    monkeypatch.setattr(_SC, "_conv_exacta", lambda *a, **k: None)
     tr = Trace()
-    r = S.convolucion([S.rect(0, 1, 1)], [S.exp_causal(0, 2, 1)], tr)
+    r = senales_convolucion.convolucion([senales_biblioteca.rect(0, 1, 1)], [senales_biblioteca.exp_causal(0, 2, 1)], tr)
     assert r["verificado"] is False
     cola = _cola(r)
     assert cola["ya"] is None and cola["yb"] is None and cola["ym"] is None
@@ -217,7 +219,8 @@ def test_cola_indecidida_permanece_numerica(monkeypatch):
 
 
 def test_calculadora_no_certifica_cola_indecidida(monkeypatch):
-    monkeypatch.setattr(S, "_conv_exacta", lambda *a, **k: None)
+    from academic_core.domain.circuits.mathlab import senales_convolucion as _SC
+    monkeypatch.setattr(_SC, "_conv_exacta", lambda *a, **k: None)
     r = pedir({"calculo": "convolucion",
                "x": {"trozos": [[0, 1, 1]]},
                "h": {"exps": [{"t0": 0, "T": 2, "A": 1}]}})
@@ -228,7 +231,7 @@ def test_oraculo_de_forma_cerrada_detecta_discrepancia():
     # si la expresión de la cola no coincide con la forma cerrada, el motor
     # lanza DISCREPANT: la tolerancia nunca se ensancha para ocultar un error
     with pytest.raises(Exception, match="DISCREPANT"):
-        S._verifica_forma_cerrada_cola(
+        senales_convolucion._verifica_forma_cerrada_cola(
             mx.parse("0"), mx,
-            [S.exp_causal(0, 1, 1)], [S.exp_causal(0, 2, 1)],
+            [senales_biblioteca.exp_causal(0, 1, 1)], [senales_biblioteca.exp_causal(0, 2, 1)],
             Fraction(0), Fraction(1))

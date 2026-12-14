@@ -11,7 +11,7 @@ from fractions import Fraction
 import pytest
 
 from academic_core.domain.circuits.mathlab import dominio as D
-from academic_core.domain.circuits.mathlab import ecuaciones as E
+from academic_core.domain.circuits.mathlab import ecuaciones_casos
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.errors import UnsupportedError
 
@@ -132,7 +132,7 @@ SOLUCIONES_CONOCIDAS = {
 
 @pytest.mark.parametrize("ecuacion,esperados", sorted(SOLUCIONES_CONOCIDAS.items()))
 def test_las_familias_son_las_esperadas(ecuacion, esperados):
-    resolucion = E.resolver(ecuacion)
+    resolucion = ecuaciones_casos.resolver(ecuacion)
     assert resolucion.familias, resolucion.texto("x")
     bases = [mx.pretty(f.base) for f in resolucion.familias]
     assert bases == esperados, f"{ecuacion} -> {bases}"
@@ -141,17 +141,17 @@ def test_las_familias_son_las_esperadas(ecuacion, esperados):
 def test_el_paso_es_el_periodo_correcto():
     """2·pi for sine and cosine, pi for tangent — the difference is the whole
     difference between the two answers."""
-    assert mx.text(E.resolver("sin(x) = 1/2").familias[0].paso) == "2*pi"
-    assert mx.text(E.resolver("tan(x) = 1").familias[0].paso) == "pi"
+    assert mx.text(ecuaciones_casos.resolver("sin(x) = 1/2").familias[0].paso) == "2*pi"
+    assert mx.text(ecuaciones_casos.resolver("tan(x) = 1").familias[0].paso) == "pi"
 
 
 def test_el_angulo_notable_se_escribe_como_multiplo_de_pi():
-    assert mx.text(E.resolver("sin(x) = 1/2").familias[0].base) == "1/6*pi"
+    assert mx.text(ecuaciones_casos.resolver("sin(x) = 1/2").familias[0].base) == "1/6*pi"
 
 
 def test_un_valor_no_notable_se_queda_exacto_y_no_decimal():
     """``arcsin(1/3)`` is an exact real number; a decimal would be a downgrade."""
-    resolucion = E.resolver("sin(x) = 1/3")
+    resolucion = ecuaciones_casos.resolver("sin(x) = 1/3")
     assert "asin(1/3)" in mx.text(resolucion.familias[0].base)
     assert any("no es un ángulo notable" in h for h in resolucion.hipotesis)
 
@@ -164,7 +164,7 @@ def test_un_valor_irracional_tambien_da_solucion_exacta():
     assert the weaker thing — that the answer merely stays symbolic — and the
     improvement shows up here as a failure, which is the point of asserting it.
     """
-    resolucion = E.resolver("sin(x)^2 - 1/2 = 0")
+    resolucion = ecuaciones_casos.resolver("sin(x)^2 - 1/2 = 0")
     assert len(resolucion.familias) == 4
     bases = {mx.text(f.base) for f in resolucion.familias}
     # -pi/4 and 7pi/4 are the same angle; the solver does not fold the period and
@@ -175,7 +175,7 @@ def test_un_valor_irracional_tambien_da_solucion_exacta():
 
 def test_un_surd_no_notable_se_queda_simbolico_y_no_decimal():
     """sqrt(7)/4 is not notable, and it must not be rounded into a decimal."""
-    resolucion = E.resolver("sin(x) = sqrt(7)/4")
+    resolucion = ecuaciones_casos.resolver("sin(x) = sqrt(7)/4")
     assert resolucion.familias
     for familia in resolucion.familias:
         assert "asin(sqrt(7)/4)" in mx.text(familia.base)
@@ -183,7 +183,7 @@ def test_un_surd_no_notable_se_queda_simbolico_y_no_decimal():
 
 
 def test_la_suma_con_una_fase_usa_el_desplazamiento():
-    resolucion = E.resolver("2*sin(x)+3*cos(x) = 1")
+    resolucion = ecuaciones_casos.resolver("2*sin(x)+3*cos(x) = 1")
     assert resolucion.familias
     assert any("atan2" in h or "desplazamiento de fase" in h
                for h in resolucion.hipotesis)
@@ -191,13 +191,13 @@ def test_la_suma_con_una_fase_usa_el_desplazamiento():
 
 def test_la_sin_de_la_amplitud_determina_si_hay_solucion():
     """|c| > sqrt(a²+b²) has no solution, and that is a proof, not a shrug."""
-    resolucion = E.resolver("sin(x)+cos(x) = 5")
+    resolucion = ecuaciones_casos.resolver("sin(x)+cos(x) = 5")
     assert resolucion.vacia
     assert any("no llega" in h for h in resolucion.hipotesis)
 
 
 def test_un_seno_mayor_que_uno_no_tiene_solucion():
-    resolucion = E.resolver("sin(x) = 2")
+    resolucion = ecuaciones_casos.resolver("sin(x) = 2")
     assert resolucion.vacia
     assert any("no pasa de 1" in h for h in resolucion.hipotesis)
 
@@ -206,7 +206,7 @@ def test_un_seno_mayor_que_uno_no_tiene_solucion():
                                       "tan(x)^2 = 2", "1/x = 1"])
 def test_lo_que_no_se_sabe_resolver_se_dice_y_no_se_inventa(ecuacion):
     """The distinction that matters: «no lo sé» is not «no hay soluciones»."""
-    resolucion = E.resolver(ecuacion)
+    resolucion = ecuaciones_casos.resolver(ecuacion)
     if resolucion.sin_respuesta:
         assert "NO quiere decir que no haya soluciones" in resolucion.texto("x")
     else:
@@ -217,13 +217,13 @@ def test_lo_que_no_se_sabe_resolver_se_dice_y_no_se_inventa(ecuacion):
 
 def test_una_ecuacion_sin_igual_se_rechaza():
     with pytest.raises(UnsupportedError) as exc:
-        E.resolver("sin(x) 1/2")
+        ecuaciones_casos.resolver("sin(x) 1/2")
     assert "falta el signo" in str(exc.value)
 
 
 def test_una_ecuacion_con_dos_incongnitas_se_rechaza():
     with pytest.raises(UnsupportedError) as exc:
-        E.resolver("sin(x) = cos(y)")
+        ecuaciones_casos.resolver("sin(x) = cos(y)")
     assert "más de una incógnita" in str(exc.value)
 
 
@@ -233,7 +233,7 @@ def test_una_ecuacion_con_dos_incongnitas_se_rechaza():
 
 
 def _residuo(ecuacion: str, valor: float) -> float | None:
-    izquierda, derecha = E.separar(ecuacion)
+    izquierda, derecha = ecuaciones_casos.separar(ecuacion)
     f = mx.Sub(mx.parse(izquierda), mx.parse(derecha))
     resto = mx.substitute(f, "x", mx.Num(Fraction(valor).limit_denominator(10 ** 9))
                           if abs(valor) < 10 ** 6 else mx.Num(valor))
@@ -259,7 +259,7 @@ def test_toda_solucion_satisface_la_ecuacion(ecuacion):
     This is the check that separates a solver from a plausible-looking table of
     formulas, and the only reason to believe a family at all.
     """
-    resolucion = E.resolver(ecuacion)
+    resolucion = ecuaciones_casos.resolver(ecuacion)
     assert resolucion.familias, f"{ecuacion}: {resolucion.texto('x')}"
     comprobados = 0
     for familia in resolucion.familias:
@@ -269,7 +269,7 @@ def test_toda_solucion_satisface_la_ecuacion(ecuacion):
             if valor is None or abs(valor.imag) > 1e-9:
                 continue
             comprobados += 1
-            izquierda, derecha = E.separar(ecuacion)
+            izquierda, derecha = ecuaciones_casos.separar(ecuacion)
             diferencia = mx.Sub(mx.parse(izquierda), mx.parse(derecha))
             resto = mx.substitute(diferencia, "x", miembro)
             calculado = mx.evaluate(resto)
@@ -284,7 +284,7 @@ def test_toda_solucion_satisface_la_ecuacion(ecuacion):
 
 @pytest.mark.parametrize("ecuacion", SOLUBLES)
 def test_ninguna_familia_se_repite(ecuacion):
-    resolucion = E.resolver(ecuacion)
+    resolucion = ecuaciones_casos.resolver(ecuacion)
     claves = [(mx.text(f.base), mx.text(f.paso)) for f in resolucion.familias]
     assert len(claves) == len(set(claves)), [f.texto("x") for f in resolucion.familias]
 
@@ -292,7 +292,7 @@ def test_ninguna_familia_se_repite(ecuacion):
 @pytest.mark.parametrize("ecuacion", SOLUBLES)
 def test_la_respuesta_dice_de_donde_viene(ecuacion):
     """§5.5b: every family carries the method that produced it."""
-    resolucion = E.resolver(ecuacion)
+    resolucion = ecuaciones_casos.resolver(ecuacion)
     for familia in resolucion.familias:
         assert familia.metodo.strip(), familia.texto("x")
 
@@ -300,4 +300,4 @@ def test_la_respuesta_dice_de_donde_viene(ecuacion):
 def test_el_resolutor_no_declara_espurias_sin_motivo():
     """A spurious solution would be reported by name; none of these should be."""
     for ecuacion in SOLUBLES:
-        assert E.resolver(ecuacion).espurias == (), ecuacion
+        assert ecuaciones_casos.resolver(ecuacion).espurias == (), ecuacion

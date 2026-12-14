@@ -18,7 +18,7 @@ from decimal import Decimal
 from fractions import Fraction
 
 from academic_core.domain.circuits.circuit import Circuit, Component
-from academic_core.domain.circuits.circuits.calc_dispositivos import _num, _q
+from academic_core.domain.circuits.circuits.calc_dispositivos import _q
 from academic_core.domain.circuits.circuits.calculadoras import (
     CALC, Calculadora, _res, registra,
 )

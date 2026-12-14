@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab.trace import Step
 from academic_core.ui import latex_view as LV
 from academic_core.ui import math_lab as M

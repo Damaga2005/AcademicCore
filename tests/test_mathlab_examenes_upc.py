@@ -23,14 +23,16 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import contract as C
-from academic_core.domain.circuits.mathlab import diferencial as DF
-from academic_core.domain.circuits.mathlab import multiple as MI
+from academic_core.domain.circuits.mathlab import contrato as C
+from academic_core.domain.circuits.mathlab import geometria_local_rn as DF
+from academic_core.domain.circuits.mathlab import multiple_integrando
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import rn as RN
-from academic_core.domain.circuits.mathlab import teoremas_calculo as TC
+from academic_core.domain.circuits.mathlab import teorema_funcion_implicita
+from academic_core.domain.circuits.mathlab import teorema_funcion_inversa
 from academic_core.domain.circuits.mathlab import varias as MV
-from academic_core.domain.circuits.mathlab import vectorial as VE
+from academic_core.domain.circuits.mathlab import vectorial_potencial
+from academic_core.domain.circuits.mathlab import vectorial_superficies
 
 
 def _calc(op: str, entrada: dict) -> C.Resultado:
@@ -53,7 +55,7 @@ def test_upc_2017_06_01_problema_1_diferenciabilidad():
 def test_upc_2017_06_01_problema_2_implicita_hessiana():
     """Problema 2: 2x^3 - 3x^2*z + 2z^3*y - y^2 = 0 en (1,1,1).
     DF(1,1)=(0,0) -> punto crítico, z_xx = -2, z_xy = 0, z_yy = 2/3 -> det H = -4/3 < 0 => punto de silla."""
-    r = TC.teorema_funcion_implicita("2*x^3 - 3*x^2*z + 2*z^3*y - y^2", ["x", "y"], "z", {"x": 1, "y": 1, "z": 1})
+    r = teorema_funcion_implicita.teorema_funcion_implicita("2*x^3 - 3*x^2*z + 2*z^3*y - y^2", ["x", "y"], "z", {"x": 1, "y": 1, "z": 1})
     assert r.sello == "verificado"
     assert abs(r.datos["derivadas_implicitas"]["x"]) < 1e-9
     assert abs(r.datos["derivadas_implicitas"]["y"]) < 1e-9
@@ -93,11 +95,11 @@ def test_upc_2017_06_01_problema_5_gauss_semiesfera_tapa():
     div f = 3. Flujo en S1 (disco z=0) = pi.
     Por Gauss: flujo semiesfera S2 = int_V 3 dV + int_S1 f·dS = 3*(2/3*pi) + pi = 3*pi."""
     campo = ["x + z*exp(y)", "y + z*exp(x)", "1 + z"]
-    div_f = VE.divergencia(campo)
+    div_f = vectorial_potencial.divergencia(campo)
     # div f = 1 + 1 + 1 = 3
     assert abs(mx.valor_real(div_f, {"x": 1, "y": 2, "z": 3}) - 3.0) < 1e-9
     disco = {"r": ["u*cos(v)", "u*sin(v)", "0"], "u": "u", "v": "v", "limites": [["u", 0, 1], ["v", 0, "2*pi"]], "orientacion": 1}
-    flujo_disco = VE.flujo(campo, disco)
+    flujo_disco = vectorial_superficies.flujo(campo, disco)
     assert abs(flujo_disco.numerico - math.pi) < 1e-9
     flujo_semiesfera = 3.0 * (2.0 / 3.0 * math.pi) + flujo_disco.numerico
     assert abs(flujo_semiesfera - 3.0 * math.pi) < 1e-9
@@ -164,7 +166,7 @@ def test_upc_2016_06_20_problema_5_gauss_semiesfera():
     div g = 3(x^2 + y^2 + z^2).
     Flujo sobre la semiesfera unidad: int_V 3 r^2 dV = 3 * 2pi * (pi/2 de cos phi) * int_0^1 r^4 dr = 6pi / 5."""
     campo = ["x^3 + z^2*y", "y^3 + z^2*x", "z^3 + 2*x*y"]
-    div_g = VE.divergencia(campo)
+    div_g = vectorial_potencial.divergencia(campo)
     # div g = 3(x^2+y^2+z^2)
     assert abs(mx.valor_real(div_g, {"x": 1, "y": 1, "z": 1}) - 9.0) < 1e-9
 
@@ -177,7 +179,7 @@ def test_upc_2016_06_20_problema_5_gauss_semiesfera():
 def test_upc_2018_01_15_problema_1_implicita():
     """Problema 1: x^4 - x*y + y^4 = 1 en (1,1).
     f'(1) = - Dh_x / Dh_y = -3/3 = -1."""
-    r = TC.teorema_funcion_implicita("x^4 - x*y + y^4 - 1", ["x"], "y", {"x": 1, "y": 1})
+    r = teorema_funcion_implicita.teorema_funcion_implicita("x^4 - x*y + y^4 - 1", ["x"], "y", {"x": 1, "y": 1})
     assert abs(r.datos["derivadas_implicitas"]["x"] - (-1.0)) < 1e-9
 
 
@@ -214,7 +216,7 @@ def test_upc_2018_01_15_problema_4_gauss_cono():
     """Problema 4: f = (x + z*cos y + z*e^z, y + z*sin x, 1 + 2z).
     div f = 4. Flujo en cono = 4*volumen + área_base = 4*(1/3*pi*R^3) + pi*R^2."""
     campo = ["x + z*cos(y) + z*exp(z)", "y + z*sin(x)", "1 + 2*z"]
-    div_f = VE.divergencia(campo)
+    div_f = vectorial_potencial.divergencia(campo)
     assert abs(mx.valor_real(div_f, {"x": 0, "y": 0, "z": 0}) - 4.0) < 1e-9
 
 
@@ -230,7 +232,7 @@ def test_upc_2021_06_01_problema_1_inversa_local():
     # Antes: `det_dg = -y_val; assert det_dg == -2.0`, aritmética del test sin
     # motor (hallazgo 2, auditoría 2026-11-19). Ahora el teorema de la función
     # inversa da el determinante y la inversa con el punto evaluado por el motor.
-    res = TC.teorema_funcion_inversa(["y*cos(x)", "y*sin(x)"], ("x", "y"),
+    res = teorema_funcion_inversa.teorema_funcion_inversa(["y*cos(x)", "y*sin(x)"], ("x", "y"),
                                      {"x": math.pi / 2, "y": 2.0})
     assert res.datos["determinante_jacobiano"] == -2.0
     inverso = res.datos["jacobiano_inverso"]
@@ -256,9 +258,9 @@ def test_upc_2021_06_01_problema_3_conservativo_circulacion():
     rot F = 0 -> conservativo. Potencial phi = -z^2 + y*x*log(x^2+1) + y + x.
     Circulación de (0,2,1) a (0,0,2) = phi(0,0,2) - phi(0,2,1) = -4 - ( -1 + 2 ) = -5."""
     campo = ["1 + y*ln(x^2+1) + 2*x^2*y/(x^2+1)", "x*ln(x^2+1) + 1", "-2*z"]
-    rot = VE.rotacional(campo)
-    assert all(VE._es_cero(c) for c in rot)
-    phi = VE.potencial(campo)
+    rot = vectorial_potencial.rotacional(campo)
+    assert all(vectorial_potencial._es_cero(c) for c in rot)
+    phi = vectorial_potencial.potencial(campo)
     # phi(0,0,2) = -4
     val_q = mx.valor_real(phi, {"x": 0, "y": 0, "z": 2})
     # phi(0,2,1) = -1 + 2 = 1
@@ -308,7 +310,7 @@ def test_upc_2023_06_12_problema_3_stokes_conservativo():
     """Problema 3: F = (y + exp(x), x + exp(y)) es conservativo con phi = x*y + exp(x) + exp(y).
     Circulación de (-1,0) a (0,1) = phi(0,1) - phi(-1,0) = (1 + e) - (1/e + 1) = e - 1/e."""
     campo = ["y + exp(x)", "x + exp(y)"]
-    phi = VE.potencial(campo)
+    phi = vectorial_potencial.potencial(campo)
     val_fin = mx.valor_real(phi, {"x": 0, "y": 1})
     val_ini = mx.valor_real(phi, {"x": -1, "y": 0})
     assert abs((val_fin - val_ini) - (math.e - 1.0 / math.e)) < 1e-9
@@ -335,12 +337,12 @@ def test_upc_2024_06_14_problema_3_solenoidal_potencial_vectorial():
     """Problema 3: F = (y - z, z - x, x - y) es solenoidal (div F = 0).
     Admite potencial vectorial G = (P, Q, 0) tal que rot G = F."""
     campo = ["y - z", "z - x", "x - y"]
-    assert abs(mx.valor_real(VE.divergencia(campo), {"x": 1, "y": 2, "z": 3})) < 1e-12
-    G = VE.potencial_vectorial(campo)
-    rot_G = VE.rotacional(G)
+    assert abs(mx.valor_real(vectorial_potencial.divergencia(campo), {"x": 1, "y": 2, "z": 3})) < 1e-12
+    G = vectorial_potencial.potencial_vectorial(campo)
+    rot_G = vectorial_potencial.rotacional(G)
     for c_rot, c_f in zip(rot_G, campo):
-        dif = MI._limpio(mx.Sub(c_rot, mx.parse(c_f)))
-        assert VE._es_cero(dif)
+        dif = multiple_integrando._limpio(mx.Sub(c_rot, mx.parse(c_f)))
+        assert vectorial_potencial._es_cero(dif)
 
 
 # ===========================================================================
@@ -397,7 +399,7 @@ def test_upc_2025_05_28_problema_3_gauss_cono():
 def test_upc_parcial_2018_04_27_segunda_derivada_implicita():
     """Parcial 2018-04-27 Problema 2: x^4 + 4xy + y^4 = 1 en p = (1,0).
     Función x(y): x'(0) = -1, x''(0) = -1."""
-    r = TC.teorema_funcion_implicita("x^4 + 4*x*y + y^4 - 1", ["y"], "x", {"x": 1, "y": 0})
+    r = teorema_funcion_implicita.teorema_funcion_implicita("x^4 + 4*x*y + y^4 - 1", ["y"], "x", {"x": 1, "y": 0})
     assert abs(r.datos["derivadas_implicitas"]["y"] - (-1.0)) < 1e-9
     assert abs(r.datos["derivadas_segundas"]["yy"] - (-1.0)) < 1e-9
 
@@ -405,7 +407,7 @@ def test_upc_parcial_2018_04_27_segunda_derivada_implicita():
 def test_upc_parcial_2018_11_14_implicita_maximo():
     """Parcial 2018-11-14 Problema 2: x^4 + 6x^2*y^2 + y^4 = 1 alrededor de q = (0,1).
     Función y(x): y'(0) = 0, y''(0) = -3 < 0 => máximo local."""
-    r = TC.teorema_funcion_implicita("x^4 + 6*x^2*y^2 + y^4 - 1", ["x"], "y", {"x": 0, "y": 1})
+    r = teorema_funcion_implicita.teorema_funcion_implicita("x^4 + 6*x^2*y^2 + y^4 - 1", ["x"], "y", {"x": 0, "y": 1})
     assert abs(r.datos["derivadas_implicitas"]["x"] - 0.0) < 1e-9
     assert abs(r.datos["derivadas_segundas"]["xx"] - (-3.0)) < 1e-9
     assert r.datos["clasificacion_extremo"] == "máximo local"

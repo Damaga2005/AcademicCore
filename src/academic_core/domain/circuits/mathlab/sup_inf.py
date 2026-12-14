@@ -5,13 +5,16 @@ Formas: unión, valores finitos, intervalo, semirrecta, sucesión monótona y
 (desde la validación oficial del 2026-12-07) imagen ``{f(x) : x ∈ I}`` de una
 función racional con valores absolutos sobre un intervalo I, quizá abierto o no
 acotado.
+
+Spec: MATH_LAB ML-24 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: analiza.
 """
 from __future__ import annotations
 
 import math
 from fractions import Fraction as F
 
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab.cotas_racionales import Enclosure, compara, enclosure
 

@@ -24,6 +24,9 @@ method a student can check. The v2 part works on integers, never on strings of
 bits, and every bit operation is verified by re-computing it from the definition
 (``a AND b`` is checked against the mask of set bits, ``a OR b`` against the
 union, ``a XOR b`` against the symmetric difference) — the second path of §5.3.
+
+Spec: MATH_LAB ML-1 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: a_base, de_base, mascara, Red, red_ipv4, mascara_y, mascara_o, mascara_xor, desplazar, verificar_mascara.
 """
 
 from __future__ import annotations

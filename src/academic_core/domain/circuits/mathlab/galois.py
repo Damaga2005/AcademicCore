@@ -18,6 +18,9 @@ un elemento del grupo de Galois. Con eso:
 
 Si no aparece certificado, NO se afirma que sea resoluble: se dice qué tipos se han
 visto (en n = 5, solo los de F₂₀ apuntan a que sí lo es, sin probarlo).
+
+Spec: MATH_LAB, teoría de Galois y resolubilidad por radicales (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: Certificado, tipo_modulo, certifica.
 """
 
 from __future__ import annotations

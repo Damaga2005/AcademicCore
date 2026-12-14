@@ -14,11 +14,11 @@ from __future__ import annotations
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import calculadoras_ml29  # noqa: F401
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import calculadoras_demostracion  # noqa: F401
+from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import pruebas as PR
-from academic_core.domain.circuits.mathlab import teoremas_calculo as TC
-from academic_core.domain.circuits.mathlab import teoremas_lineales as TL
+from academic_core.domain.circuits.mathlab import demostraciones_axiomaticas
+from academic_core.domain.circuits.mathlab import teoremas_lineales_base
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.errors import ValidationError
 
@@ -34,9 +34,9 @@ def calc(d):
 
 def teorema(sello: str = "verificado", tesis: str = "p = q"):
     """ResultadoTeorema comprobado (o con el sello que se quiera probar)."""
-    return TL.ResultadoTeorema(
+    return teoremas_lineales_base.ResultadoTeorema(
         teorema="T-de-prueba",
-        hipotesis=(TL.HipotesisTeorema("h", True, "se cumple"),),
+        hipotesis=(teoremas_lineales_base.HipotesisTeorema("h", True, "se cumple"),),
         tesis=tesis,
         pasos=(),
         datos={},
@@ -217,7 +217,7 @@ def test_teorema_con_sello_no_probatorio_se_rechaza(sello):
 
 
 def test_clasifica_traza_real_no_verificada():
-    demostracion = TC.demostracion_teorema("schwarz")
+    demostracion = demostraciones_axiomaticas.demostracion_teorema("schwarz")
     info = PR.clasifica_traza(demostracion)
     assert info["tipo"] == "traza_citada"
     assert info["verificada_mecanicamente"] is False

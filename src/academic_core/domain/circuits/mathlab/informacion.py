@@ -5,6 +5,9 @@ coste en bits de claves y cumpleaños.
 
 Todo exacto en ℚ donde la entrada lo es (log₂ por cambio de base frente a
 suma directa) o numérico declarado. Sin dependencias.
+
+Spec: MATH_LAB ML-17 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: entropia, conjunta, divergencia, kraft, capacidad, coste_clave.
 """
 
 from __future__ import annotations

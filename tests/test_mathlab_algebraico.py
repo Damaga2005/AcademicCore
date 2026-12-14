@@ -12,7 +12,7 @@ from fractions import Fraction as F
 import pytest
 import sympy as sp
 
-from academic_core.domain.circuits.mathlab import algebraico as AL
+from academic_core.domain.circuits.mathlab import numeros_algebraicos as AL
 from academic_core.domain.circuits.mathlab import raices as RZ
 
 

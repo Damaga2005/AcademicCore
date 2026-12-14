@@ -32,7 +32,8 @@ from typing import Sequence
 
 from academic_core.domain.circuits.math.trig import decimal_sqrt, make_context
 from academic_core.domain.circuits.mathlab.eventos import Generador
-from academic_core.domain.circuits.mathlab.probabilidad import Phi, normal_std
+from academic_core.domain.circuits.mathlab.probabilidad_base import Phi
+from academic_core.domain.circuits.mathlab.probabilidad_distribuciones import normal_std
 from academic_core.domain.circuits.metrology.errors import (
     MetrologyError,
     MetrologyStatus,

@@ -159,7 +159,7 @@ Verificado leyendo el código del repositorio (lecturas de módulos, no solo de 
 
 **Motor simbólico y matemático** — `symbolic/` (`expr.py`, `derive.py`, `integrate.py`, `normal.py`, `solve.py`, `steps.py`, `numeric.py`): expresiones exactas de **una variable**, derivadas, primitivas, **registro de pasos**; `math/` (`decimal_complex.py` con `DecimalComplex`, `trig.py` con `decimal_sin/cos/atan2/pi`, `logarithm.py`, `rational.py`, `linsolve/`): `make_context()` es el contexto `Decimal` único.
 
-**Circuitos y laboratorio virtual** — `ac/bode.py` (`log_frequencies`, `magnitude_db`, `unwrap_phases`, `crossing_brackets`, `threshold_bands`, `observed_extrema`, `analyze_bode`), `ac/response.py` (`TransferFunction`), `control/tf.py` y `control/poly.py` (polinomios, `TransferFunctionTF`), `lab/` (`Waveform` **lineal a tramos** sobre muestras comprometidas, `measure_*` de máximo, media, RMS, cruces, periodo y frecuencia, tiempos de subida, `measure_bandwidth`, `function_generator` con `sine`, `pulse`/`square`, `dc`; **triangular, ruido y arbitraria quedan fuera**: «no certified generator»).
+**Circuitos y laboratorio virtual** — `ac/bode.py` (`log_frequencies`, `magnitude_db`, `unwrap_phases`, `crossing_brackets`, `threshold_bands`, `observed_extrema`, `analyze_bode`), `ac/response.py` (`TransferFunction`), `control/tf.py` y `control/polinomios_multivariables.py` (polinomios, `TransferFunctionTF`), `lab/` (`Waveform` **lineal a tramos** sobre muestras comprometidas, `measure_*` de máximo, media, RMS, cruces, periodo y frecuencia, tiempos de subida, `measure_bandwidth`, `function_generator` con `sine`, `pulse`/`square`, `dc`; **triangular, ruido y arbitraria quedan fuera**: «no certified generator»).
 
 **Interfaz** — `ui/waveform.py` (248 líneas): `layout_waveform` puro (geometría determinista sin Qt) + `WaveformWidget` (pinta); solo señales **digitales de dos niveles** (H/L), con etiquetas de texto, marcador de disparo y aviso `×n` cuando varias transiciones caen en una columna. `ui/logic_analyzer.py` (461): analizador lógico. `ui/routes.py` (rutas `engineering/circuits`, `analysis`, `lab`, `digital-logic`, `aerospace`), `ui/modules.py` (índice de módulos, que «agrupa laboratorios reales y nunca inventa capacidades»), `ui/virtual_lab.py`.
 
@@ -1560,7 +1560,7 @@ El motor matemático es la **fuente de verdad simbólica**; este laboratorio es 
 | `dsp/` | Vía exacta: `fft`, `dft`, `dtft_at`, `circular_convolve`, `alias_of`, `nyquist_*`, `reconstruct`, `TransferFunctionZ`, `bilinear_design`, `sos_decompose`, `iir_stability`, `linear_phase_report`; `DspDocument` para el formato | **No se modifica**; se amplía con `signals/` |
 | `comms/` | Modulaciones digitales, `matched_filter`, `correlator_decide`, pulsos `RC/RRC`, `sinc_unit`, BER, flujos sembrados | No se duplica |
 | `ac/bode.py` | Cortes, bandas, extremos, desenrollado de fase, `log_frequencies` | El visor de Bode lo reutiliza |
-| `control/tf.py`, `control/poly.py` | `TransferFunctionTF` como prototipo analógico para `bilinear_design` | Contrato en §23.4 |
+| `control/tf.py`, `control/polinomios_multivariables.py` | `TransferFunctionTF` como prototipo analógico para `bilinear_design` | Contrato en §23.4 |
 | `symbolic/`, `math/` | Contexto `Decimal` (`make_context`), trigonometría, complejos, racionales | — |
 | `application/explain_service.py`, `domain/execution/` | Traza E0 | §26 |
 

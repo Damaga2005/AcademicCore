@@ -8,7 +8,7 @@ import math
 import pytest
 
 from academic_core.domain.circuits.mathlab import mvexpr as mx
-from academic_core.domain.circuits.mathlab import trig as T
+from academic_core.domain.circuits.mathlab import trig_motor_reglas
 
 #: ``(expresion, lo que queda)``. Las seis escrituras de ``tg = sen/cos`` mas el
 #: coeficiente delante, que es como se escribe de verdad.
@@ -29,7 +29,7 @@ RAZONES = [
 
 @pytest.mark.parametrize("expresion,esperado", RAZONES)
 def test_la_identidad_se_escribe_como_el_libro(expresion, esperado):
-    assert mx.text(T.razones(mx.parse(expresion)).expresion) == esperado
+    assert mx.text(trig_motor_reglas.razones(mx.parse(expresion)).expresion) == esperado
 
 
 @pytest.mark.parametrize("expresion,esperado", RAZONES)
@@ -43,7 +43,7 @@ def test_la_identidad_es_cierta_donde_ambas_existen(expresion, esperado):
     asserted the answer the code was giving, which was the wrong answer.
     """
     e = mx.parse(expresion)
-    r = T.razones(e).expresion
+    r = trig_motor_reglas.razones(e).expresion
     distintos = 0
     for j in range(1, 400):
         x = j * math.pi / 400 * 7
@@ -59,8 +59,8 @@ def test_la_identidad_es_cierta_donde_ambas_existen(expresion, esperado):
 
 def test_no_toca_argumentos_distintos():
     """``sen(x)/tg(y)`` is not a relation between anything and anything."""
-    assert mx.text(T.razones(mx.parse("sin(x)/tan(y)")).expresion) == "sin(x)/tan(y)"
-    assert mx.text(T.razones(mx.parse("cos(x)/cos(x)")).expresion) == "cos(x)/cos(x)"
+    assert mx.text(trig_motor_reglas.razones(mx.parse("sin(x)/tan(y)")).expresion) == "sin(x)/tan(y)"
+    assert mx.text(trig_motor_reglas.razones(mx.parse("cos(x)/cos(x)")).expresion) == "cos(x)/cos(x)"
 
 
 # ---------------------------------------------------------------------------
@@ -78,13 +78,13 @@ def test_simplificar_no_toca_estas_identidades(expresion):
     moves the domain — measured, it put 193 of 383 answers on the wrong side of an
     inequality. The rule exists, and it is not in the way.
     """
-    assert mx.text(T.simplify(mx.parse(expresion))) == expresion
+    assert mx.text(trig_motor_reglas.simplify(mx.parse(expresion))) == expresion
 
 
 def test_el_paso_dice_donde_vale():
     """A trigonometric step that hides its hypothesis is a step that misleads."""
-    paso = T.razones(mx.parse("sin(x)/tan(x)")).familias
+    paso = trig_motor_reglas.razones(mx.parse("sin(x)/tan(x)")).familias
     assert paso == ("razones_de_un_mismo_argumento",)
     descripcion = " ".join(
-        d for nombre, d, _ in T._REGLAS_RAZONES if nombre == paso[0])
+        d for nombre, d, _ in trig_motor_reglas._REGLAS_RAZONES if nombre == paso[0])
     assert "dominio del cociente" in descripcion, descripcion

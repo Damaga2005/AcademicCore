@@ -8,16 +8,19 @@ from fractions import Fraction as Fr
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import contract as C
-from academic_core.domain.circuits.mathlab import graficas as G
+from academic_core.domain.circuits.mathlab import contrato as C
+from academic_core.domain.circuits.mathlab import graficas_base
+from academic_core.domain.circuits.mathlab import graficas_caracteristicas
+from academic_core.domain.circuits.mathlab import graficas_extremos
+from academic_core.domain.circuits.mathlab import graficas_verificacion
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import verify as V
 
 PI = math.pi
 
 
-def k(texto: str) -> G.Caracteristicas:
-    return G.caracteristicas(mx.parse(texto))
+def k(texto: str) -> graficas_base.Caracteristicas:
+    return graficas_caracteristicas.caracteristicas(mx.parse(texto))
 
 
 # ---------------------------------------------------------------------------
@@ -189,7 +192,7 @@ def test_los_extremos_se_clasifican_por_el_signo_de_la_derivada():
     at 1/4 instead of at pi/4, three radians from the critical point, and every
     classification comes out «sin clasificar».
     """
-    hallados = G.extremos(mx.parse("3*sin(2*x)"))
+    hallados = graficas_extremos.extremos(mx.parse("3*sin(2*x)"))
     assert [(e.punto.texto(), e.tipo) for e in hallados] == [
         ("1/4·π", "maximo"), ("7/4·π", "minimo")]
     assert abs(hallados[0].valor - 3) < 1e-9
@@ -197,7 +200,7 @@ def test_los_extremos_se_clasifican_por_el_signo_de_la_derivada():
 
 
 def test_el_valor_de_un_extremo_se_calcula_en_el_punto_y_no_en_su_indice():
-    for e in G.extremos(mx.parse("3*sin(2*x)")):
+    for e in graficas_extremos.extremos(mx.parse("3*sin(2*x)")):
         esperado = 3 * math.sin(2 * float(e.punto.coeficiente) * PI)
         assert abs(e.valor - esperado) < 1e-9
 
@@ -208,7 +211,7 @@ def test_el_valor_de_un_extremo_se_calcula_en_el_punto_y_no_en_su_indice():
 
 
 def test_los_puntos_de_corte_son_los_ceros_de_la_diferencia():
-    c = G.comparar(mx.parse("sin(x)"), mx.parse("cos(x)"))
+    c = graficas_extremos.comparar(mx.parse("sin(x)"), mx.parse("cos(x)"))
     assert [p.texto() for p in c.se_cortan_en] == ["1/4·π", "5/4·π"]
     assert any("ceros de la diferencia" in h for h in c.hipotesis)
 
@@ -225,7 +228,7 @@ def test_los_puntos_de_corte_son_los_ceros_de_la_diferencia():
     ("sin(x)", "sin(x)^2", True),
 ])
 def test_dos_expresiones_se_cortan_o_no(a, b, se_cortan_en):
-    c = G.comparar(mx.parse(a), mx.parse(b))
+    c = graficas_extremos.comparar(mx.parse(a), mx.parse(b))
     assert bool(c.se_cortan_en) == se_cortan_en
     assert c.identicas is (not se_cortan_en)
 
@@ -237,7 +240,7 @@ def test_dos_funciones_iguales_lo_dicen_aunque_no_haya_ceros():
     declines to enumerate an infinite set — which would report two identical
     functions as unknown about whether they cross.
     """
-    c = G.comparar(mx.parse("sin(x)"), mx.parse("sin(x)"))
+    c = graficas_extremos.comparar(mx.parse("sin(x)"), mx.parse("sin(x)"))
     assert c.identicas is True
     assert c.se_cortan_en == ()
     assert any("idénticamente cero" in h for h in c.hipotesis)
@@ -250,7 +253,7 @@ def test_una_diferencia_sin_ceros_equivale_a_identicas():
     no crossing, anywhere. That is what «no zeros» has to look like to be worth
     asserting.
     """
-    c = G.comparar(mx.parse("cos(x)^2"), mx.parse("sin(x)^2 + 2"))
+    c = graficas_extremos.comparar(mx.parse("cos(x)^2"), mx.parse("sin(x)^2 + 2"))
     assert c.se_cortan_en == ()
 
 
@@ -267,7 +270,7 @@ def test_una_diferencia_que_si_tiene_ceros_no_equivale_a_identicas():
     ignorant enough, and this one had been passing for that reason. It is here now
     to say the opposite thing out loud.
     """
-    c = G.comparar(mx.parse("sin(x) + 1"), mx.parse("cos(x)^2 + 1"))
+    c = graficas_extremos.comparar(mx.parse("sin(x) + 1"), mx.parse("cos(x)^2 + 1"))
     assert c.se_cortan_en, "sen x + 1 y cos²x + 1 se cortan, y el motor lo sabe"
     assert c.identicas is False
 
@@ -282,13 +285,13 @@ def test_una_diferencia_que_si_tiene_ceros_no_equivale_a_identicas():
     "1/sin(x)", "-sin(x)", "cos(x)/sin(x)", "2*sin(x) + 1",
 ])
 def test_los_hechos_declarados_aguantan_un_muestreo_ajeno(expresion):
-    sello = G.verifica(k(expresion))
+    sello = graficas_verificacion.verifica(k(expresion))
     assert sello.verdict == V.VERIFIED, (expresion, sello.detail)
 
 
 def test_un_sello_verificado_dice_que_es_ausencia_de_contraejemplos():
     """240 points are not a proof that a period is a period for every real x."""
-    sello = G.verifica(k("sin(x)"))
+    sello = graficas_verificacion.verifica(k("sin(x)"))
     assert "ausencia de contraejemplos" in sello.detail
 
 
@@ -300,14 +303,14 @@ def test_las_muestras_junto_a_un_polo_se_saltan_y_se_cuentan():
     the skips would make a check that tested almost nothing read like a check
     that tested everything.
     """
-    sello = G.verifica(k("tan(x)"))
+    sello = graficas_verificacion.verifica(k("tan(x)"))
     assert sello.verdict == V.VERIFIED
     assert "saltadas" in sello.method
     assert "2 saltadas" in sello.method
 
 
 def test_una_constante_no_tiene_que_verificar_nada_y_lo_dice():
-    sello = G.verifica(k("5"))
+    sello = graficas_verificacion.verifica(k("5"))
     assert sello.verdict == V.NUMERIC_ONLY
     assert "nada que verificar" in sello.method
 
@@ -336,7 +339,7 @@ def test_sen_sobre_x_no_declara_periodo_porque_no_lo_tiene():
     """
     c = k("sin(x)/x")
     assert c.periodo is None
-    assert G.verifica(c).verdict == V.VERIFIED
+    assert graficas_verificacion.verifica(c).verdict == V.VERIFIED
 
 
 def test_un_senoide_desfasado_da_sus_ceros_en_su_lugar_y_no_en_el_del_sin():
@@ -349,7 +352,7 @@ def test_un_senoide_desfasado_da_sus_ceros_en_su_lugar_y_no_en_el_del_sin():
     """
     c = k("5*sin(x + pi/3)")
     assert sorted(p.texto() for p in c.ceros) == ["2/3\u00b7\u03c0", "5/3\u00b7\u03c0"]
-    assert G.verifica(c).verdict == V.VERIFIED
+    assert graficas_verificacion.verifica(c).verdict == V.VERIFIED
 
 
 def test_un_cero_inexistente_no_se_declara_cero():
@@ -379,7 +382,7 @@ def test_el_reciprotico_de_tan_es_indefinido_en_pi_2_y_eso_esta_bien():
     """
     c = k("1/tan(x)")
     assert "1/2\u00b7\u03c0" in [p.texto() for p in c.discontinuidades]
-    assert G.verifica(c).verdict == V.VERIFIED
+    assert graficas_verificacion.verifica(c).verdict == V.VERIFIED
     # and there is no asymptote there, because the limit is 0 and not infinity
     assert [a for a in c.asintotas if a == "x = 1/2\u00b7\u03c0"] == []
 
@@ -390,14 +393,14 @@ def test_el_reciprotico_de_tan_es_indefinido_en_pi_2_y_eso_esta_bien():
 
 
 def test_la_aproximacion_mide_el_error_contra_la_funcion():
-    a = G.aproximar(mx.parse("sin(x)"), 9, muestras=5)
+    a = graficas_verificacion.aproximar(mx.parse("sin(x)"), 9, muestras=5)
     for x, valor, error in a.puntos:
         assert abs(valor - math.sin(x)) < 1e-6
         assert error < 1e-6
 
 
 def test_mas_orden_significa_un_error_menor_en_la_grafica():
-    errors = [max(e for _, _, e in G.aproximar(mx.parse("sin(x)"), n, 5).puntos)
+    errors = [max(e for _, _, e in graficas_verificacion.aproximar(mx.parse("sin(x)"), n, 5).puntos)
              for n in (3, 7, 11, 15)]
     assert errors == sorted(errors, reverse=True), errors
 
@@ -406,14 +409,14 @@ def test_la_aproximacion_usa_la_serie_conocida_y_no_el_taylor():
     """taylor(sen(x)) currently assembles a monomial's terms wrong and would put
     the coseno polynomial on the graph. The known series is term by term and is
     right, so it is the one that gets used — and the hypothesis says which."""
-    a = G.aproximar(mx.parse("sin(x)"), 5)
+    a = graficas_verificacion.aproximar(mx.parse("sin(x)"), 5)
     assert "-1/2*x^2" not in mx.text(a.polinomio)
     assert "-1/6*x^3" in mx.text(a.polinomio)
     assert any("serie conocida" in h for h in a.hipotesis)
 
 
 def test_una_expresion_sin_serie_conocida_avisa_de_que_va_al_taylor():
-    a = G.aproximar(mx.parse("exp(x)*x"), 4)
+    a = graficas_verificacion.aproximar(mx.parse("exp(x)*x"), 4)
     assert any("serie conocida" in h for h in a.hipotesis), a.hipotesis
     assert any("Taylor" in h or "derivar" in h for h in a.hipotesis)
 
@@ -431,16 +434,16 @@ def test_la_curva_se_parte_en_los_polos_y_no_en_otros_sitios():
     large finite number and looks like an ordinary height.
     """
     for expresion in ("1/tan(x)", "tan(x)", "sin(x)/x"):
-        g = G.grafica(mx.parse(expresion), "x", 16, 1)
+        g = graficas_verificacion.grafica(mx.parse(expresion), "x", 16, 1)
         assert g.series[0].discontinuities, expresion
     for expresion in ("sin(x)", "cos(x)"):
-        g = G.grafica(mx.parse(expresion), "x", 16, 1)
+        g = graficas_verificacion.grafica(mx.parse(expresion), "x", 16, 1)
         assert g.series[0].discontinuities == (), expresion
 
 
 def test_la_grafica_tiene_texto_alternativo():
     """§6: accessibility is part of the deliverable, not an extra."""
-    g = G.grafica(mx.parse("sin(x)"), "x", 16, 1)
+    g = graficas_verificacion.grafica(mx.parse("sin(x)"), "x", 16, 1)
     assert g.description
     assert "sen(x)" in g.describe() or "sin(x)" in g.describe()
     assert g.x_label == "x"
@@ -449,8 +452,8 @@ def test_la_grafica_tiene_texto_alternativo():
 def test_los_extremos_de_la_grafica_coinciden_con_los_de_la_funcion():
     """The numbers and the picture have to be the same function."""
     for expresion in ("3*sin(2*x)", "-2*cos(x)"):
-        valores = [e.valor for e in G.extremos(mx.parse(expresion))]
-        g = G.grafica(mx.parse(expresion), "x", 64, 2)
+        valores = [e.valor for e in graficas_extremos.extremos(mx.parse(expresion))]
+        g = graficas_verificacion.grafica(mx.parse(expresion), "x", 64, 2)
         alto = max(v for v in g.series[0].ys if v == v)
         assert abs(alto - max(abs(v) for v in valores)) < 0.05, expresion
 
@@ -493,10 +496,10 @@ def test_la_operacion_no_da_por_bueno_un_resultado_que_el_segundo_camino_cuestio
 
     from academic_core.domain.circuits.mathlab import dominio as D
 
-    sincera = G.caracteristicas(mx.parse("sin(x)"))
+    sincera = graficas_caracteristicas.caracteristicas(mx.parse("sin(x)"))
     plantado = dataclasses.replace(
         sincera, ceros=sincera.ceros + (D.punto_pi(Fr(7, 4)),))
-    assert G.verifica(plantado).verdict == V.DISCREPANT
+    assert graficas_verificacion.verifica(plantado).verdict == V.DISCREPANT
 
     # and the same through the laboratory, where the trajectory records it
     r = pedir("sin(x)")

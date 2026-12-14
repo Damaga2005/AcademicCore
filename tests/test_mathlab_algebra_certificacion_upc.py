@@ -14,10 +14,16 @@ import math
 from fractions import Fraction
 import pytest
 
-from academic_core.domain.circuits.mathlab import algebra as AL
-from academic_core.domain.circuits.mathlab import complejos as CP
-from academic_core.domain.circuits.mathlab import espacios as EV
-from academic_core.domain.circuits.mathlab import matrices_avanzadas as MA
+from academic_core.domain.circuits.mathlab import algebra_lineal as AL
+from academic_core.domain.circuits.mathlab import complejos_exponencial
+from academic_core.domain.circuits.mathlab import numeros_complejos_base
+from academic_core.domain.circuits.mathlab import espacios_bases
+from academic_core.domain.circuits.mathlab import espacios_discusion
+from academic_core.domain.circuits.mathlab import espacios_ecuaciones
+from academic_core.domain.circuits.mathlab import espacios_gram_polinomios
+from academic_core.domain.circuits.mathlab import espacios_proyecciones
+from academic_core.domain.circuits.mathlab import potencia_matriz
+from academic_core.domain.circuits.mathlab import potencia_simbolica_matrices
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab.trace import Trace
 
@@ -64,7 +70,7 @@ def test_gram_schmidt_metrica_examen_2019_05():
     assert prod_G == Fraction(0)
 
     # Proyección ortogonal de v = (1, 1, 1) sobre S con métrica G
-    proy, comp, d2 = EV.proyeccion([1, 1, 1], base_s, G=G)
+    proy, comp, d2 = espacios_proyecciones.proyeccion([1, 1, 1], base_s, G=G)
     assert proy == [Fraction(1), Fraction(1, 2), Fraction(1, 2)]
     # d(v, S) = sqrt(2)/2 => d^2 = 1/2
     assert d2 == Fraction(1, 2)
@@ -79,13 +85,13 @@ def test_proyeccion_dual_complementario_examen_2022_12():
     v = [1, 2, 1]
 
     # Vía A: Proyección sobre S con métrica G
-    proy_a, comp_a, d2_a = EV.proyeccion(v, base_S, G=G)
+    proy_a, comp_a, d2_a = espacios_proyecciones.proyeccion(v, base_S, G=G)
 
     # Vía B: Proyección complementaria usando el vector ortogonal n = (1, 1, 0)
     # En el examen, S^⊥ = <(1, 1, 0)> con respecto a G:
     # (x, y, z) G (1, 1, 0)^T = (x, y, z) (1, 1, 0)^T = x + y + z = 0 !
     n = [1, 1, 0]
-    proy_b = EV.proyeccion_complementaria(v, n, G=G)
+    proy_b = espacios_proyecciones.proyeccion_complementaria(v, n, G=G)
 
     # Ambos caminos independientes deben coincidir exactamente
     assert proy_a == proy_b
@@ -189,7 +195,7 @@ def test_polinomios_matriz_gram_hilbert_sylvester():
     """UPC Dossier Tema 4: Métrica L²[0, 1] en ℝ₂[x].
     G_ij = ∫₀¹ x^{i+j} dx = 1/(i+j+1) (Matriz de Hilbert 3×3).
     Comprobar menores principales de Sylvester estrictamente positivos."""
-    G = EV.matriz_gram_polinomios(grado=2, a=Fraction(0), b=Fraction(1))
+    G = espacios_gram_polinomios.matriz_gram_polinomios(grado=2, a=Fraction(0), b=Fraction(1))
     G_esperada = [
         [Fraction(1, 1), Fraction(1, 2), Fraction(1, 3)],
         [Fraction(1, 2), Fraction(1, 3), Fraction(1, 4)],
@@ -201,12 +207,12 @@ def test_polinomios_matriz_gram_hilbert_sylvester():
     assert menores == [Fraction(1), Fraction(1, 12), Fraction(1, 2160)]
 
     # Proyección funcional: proyectar p(x) = x² sobre S = ⟨1, x⟩ bajo L²[0, 1]
-    v_p = EV.polinomio_a_vector("x^2", grado=2)
-    base_S = [EV.polinomio_a_vector("1", grado=2), EV.polinomio_a_vector("x", grado=2)]
-    proy, comp, d2 = EV.proyeccion(v_p, base_S, G=G)
+    v_p = espacios_gram_polinomios.polinomio_a_vector("x^2", grado=2)
+    base_S = [espacios_gram_polinomios.polinomio_a_vector("1", grado=2), espacios_gram_polinomios.polinomio_a_vector("x", grado=2)]
+    proy, comp, d2 = espacios_proyecciones.proyeccion(v_p, base_S, G=G)
     # En L²[0,1], la recta de mejor aproximación a x² es pr(x) = x - 1/6
     assert proy == [Fraction(-1, 6), Fraction(1, 1), Fraction(0)]
-    assert EV.vector_a_polinomio(proy) == "x - 1/6"
+    assert espacios_gram_polinomios.vector_a_polinomio(proy) == "x - 1/6"
     assert d2 == Fraction(1, 180)
 
 
@@ -214,7 +220,7 @@ def test_polinomios_gram_schmidt_discreto_upc_dossier():
     """UPC Dossier Tema 4, Ejemplo 4.3: Métrica discreta en ℝ₂[x] sobre puntos {-1, 0, 1}.
     ⟨p, q⟩ = p(-1)q(-1) + p(0)q(0) + p(1)q(1)."""
     puntos = [Fraction(-1), Fraction(0), Fraction(1)]
-    G = EV.matriz_gram_polinomios(grado=2, puntos=puntos)
+    G = espacios_gram_polinomios.matriz_gram_polinomios(grado=2, puntos=puntos)
     assert G == [
         [Fraction(3), Fraction(0), Fraction(2)],
         [Fraction(0), Fraction(2), Fraction(0)],
@@ -233,7 +239,7 @@ def test_polinomios_gram_schmidt_discreto_upc_dossier():
     assert orto[0] == [Fraction(1), Fraction(0), Fraction(0)]
     assert orto[1] == [Fraction(0), Fraction(1), Fraction(0)]
     assert orto[2] == [Fraction(-2, 3), Fraction(0), Fraction(1)]
-    assert EV.vector_a_polinomio(orto[2]) == "x^2 - 2/3"
+    assert espacios_gram_polinomios.vector_a_polinomio(orto[2]) == "x^2 - 2/3"
 
 
 def test_cambio_base_polinomios_taylor():
@@ -241,10 +247,10 @@ def test_cambio_base_polinomios_taylor():
     base_can = ["1", "x", "x^2"]
     base_taylor = ["1", "x - 1", "(x - 1)^2"]
     # (x-1)² = x² - 2x + 1
-    C = EV.cambio_base_polinomios(base_can, base_taylor, grado=2)
+    C = espacios_gram_polinomios.cambio_base_polinomios(base_can, base_taylor, grado=2)
     # Coordenadas de p(x) = 2x² - 3x + 5 en la base de Taylor:
     # 2(x-1)² + 1(x-1) + 4
-    v_can = EV.polinomio_a_vector("2*x^2 - 3*x + 5", grado=2)
+    v_can = espacios_gram_polinomios.polinomio_a_vector("2*x^2 - 3*x + 5", grado=2)
     coords_taylor = [sum(C[i][j] * v_can[j] for j in range(3)) for i in range(3)]
     assert coords_taylor == [Fraction(4), Fraction(1), Fraction(2)]
 
@@ -262,7 +268,7 @@ def test_operador_nilpotente_e_indice():
     ]
     k = AL.indice_nilpotencia(N)
     assert k == 3
-    bandera = EV.nucleos_iterados(N)
+    bandera = espacios_gram_polinomios.nucleos_iterados(N)
     assert len(bandera) == 3
     # Dimensiones estrictamente crecientes hasta llenar ℝ³
     assert [len(base) for base in bandera] == [1, 2, 3]
@@ -323,7 +329,7 @@ def test_descomponer_en_suma_directa_upc():
     F = [[1, 0, 0], [0, 1, 0]]
     G = [[0, 0, 1]]
     v = [3, 5, -2]
-    res = EV.descomponer_en_suma(v, F, G)
+    res = espacios_ecuaciones.descomponer_en_suma(v, F, G)
     assert res.directa is True
     assert res.v_f_particular == [Fraction(3), Fraction(5), Fraction(0)]
     assert res.v_g_particular == [Fraction(0), Fraction(0), Fraction(-2)]
@@ -342,7 +348,7 @@ def test_descomponer_en_suma_no_directa_examen_upc():
     G = [[1, 1, 0, 0], [1, 0, 1, 0]]
     v = [2, 2, 1, 1]
 
-    res = EV.descomponer_en_suma(v, F, G)
+    res = espacios_ecuaciones.descomponer_en_suma(v, F, G)
     assert res.directa is False
     assert len(res.base_int) == 1
     u_int = list(res.base_int[0])
@@ -350,20 +356,20 @@ def test_descomponer_en_suma_no_directa_examen_upc():
     # 1. Particular
     vf0, vg0 = res.v_f_particular, res.v_g_particular
     assert [vf0[i] + vg0[i] for i in range(4)] == [Fraction(x) for x in v]
-    assert EV._coordenadas_crudas(vf0, EV.base_de(F)[0]) is not None
-    assert EV._coordenadas_crudas(vg0, EV.base_de(G)[0]) is not None
+    assert espacios_bases._coordenadas_crudas(vf0, espacios_bases.base_de(F)[0]) is not None
+    assert espacios_bases._coordenadas_crudas(vg0, espacios_bases.base_de(G)[0]) is not None
 
     # 2. Comprobación para varios valores de λ
-    base_f = EV.base_de(F)[0]
-    base_g = EV.base_de(G)[0]
+    base_f = espacios_bases.base_de(F)[0]
+    base_g = espacios_bases.base_de(G)[0]
     for lam in (Fraction(-7), Fraction(0), Fraction(5, 2), Fraction(13)):
         vf_lam = [vf0[i] + lam * u_int[i] for i in range(4)]
         vg_lam = [vg0[i] - lam * u_int[i] for i in range(4)]
         # Suma debe ser exactamente v
         assert [vf_lam[i] + vg_lam[i] for i in range(4)] == [Fraction(x) for x in v]
         # Pertenencia
-        assert EV._coordenadas_crudas(vf_lam, base_f) is not None
-        assert EV._coordenadas_crudas(vg_lam, base_g) is not None
+        assert espacios_bases._coordenadas_crudas(vf_lam, base_f) is not None
+        assert espacios_bases._coordenadas_crudas(vg_lam, base_g) is not None
 
 
 # ===========================================================================
@@ -377,7 +383,7 @@ def test_discusion_parametro_cuadratica_real_examen():
     Para a ≠ ±√2: rango 2.
     Para a = ±√2: rango 1 (menor de orden 1 no nulo mod a²-2)."""
     M = [["a", 1], [2, "a"]]
-    casos = EV.discusion_parametro(M, "a", cuerpo="R")
+    casos = espacios_discusion.discusion_parametro(M, "a", cuerpo="R")
     condiciones = [c[0] for c in casos]
     rangos = [c[1] for c in casos]
 
@@ -394,13 +400,13 @@ def test_discusion_parametro_compleja_examen():
     M = [["a", 1], [-1, "a"]]
 
     # Discusión sobre ℝ
-    casos_r = EV.discusion_parametro(M, "a", cuerpo="R")
+    casos_r = espacios_discusion.discusion_parametro(M, "a", cuerpo="R")
     assert len(casos_r) == 1
     assert "para todo a" in casos_r[0][0]
     assert casos_r[0][1] == 2
 
     # Discusión sobre ℂ
-    casos_c = EV.discusion_parametro(M, "a", cuerpo="C")
+    casos_c = espacios_discusion.discusion_parametro(M, "a", cuerpo="C")
     conds_c = [c[0] for c in casos_c]
     assert any("±j" in c or "±1·j" in c for c in conds_c)
     assert any("≠" in c for c in conds_c)
@@ -563,7 +569,7 @@ def test_potencia_simbolica_ciclica_examen():
     Fórmula: Aⁿ = A^(n mod 4).
     Verifica coincidencia exacta contra potencia directa para n=1..16 y potencias grandes."""
     A = [[0, -1], [1, 0]]
-    res = MA.potencia_simbolica(A)
+    res = potencia_simbolica_matrices.potencia_simbolica(A)
 
     assert res.metodo == "ciclica"
     assert res.periodo == 4
@@ -596,7 +602,7 @@ def test_potencia_simbolica_diagonalizable_examen():
     Aⁿ = P · diag(1ⁿ, 3ⁿ) · P⁻¹.
     Entradas analíticas: Aⁿ = [[1, 3ⁿ - 1], [0, 3ⁿ]]."""
     A = [[1, 2], [0, 3]]
-    res = MA.potencia_simbolica(A)
+    res = potencia_simbolica_matrices.potencia_simbolica(A)
 
     assert res.metodo == "diagonalizable"
     assert res.periodo is None
@@ -605,7 +611,7 @@ def test_potencia_simbolica_diagonalizable_examen():
     # Verificación analítica y numérica
     for n in (1, 2, 3, 4, 5, 10):
         mat_n = res.evaluar_en(n)
-        pot_dir = MA.potencia_matriz(A, n, paso_a_paso=False).resultado
+        pot_dir = potencia_matriz.potencia_matriz(A, n, paso_a_paso=False).resultado
         assert mat_n == pot_dir
         # Comprobar la fórmula cerrada teórica
         assert mat_n[0][0] == Fraction(1)
@@ -619,7 +625,7 @@ def test_potencia_simbolica_nilpotente_examen():
     N² = 0 (índice k = 2).
     Para n = 1: N. Para n ≥ 2: 0."""
     N = [[0, 1], [0, 0]]
-    res = MA.potencia_simbolica(N)
+    res = potencia_simbolica_matrices.potencia_simbolica(N)
 
     assert res.metodo == "nilpotente"
     assert res.evaluar_en(1) == [[Fraction(0), Fraction(1)], [Fraction(0), Fraction(0)]]
@@ -640,7 +646,7 @@ def test_ecuacion_exponencial_real_negativo_examen():
       k = 0 => w₀ = π·i (e^(πi) = -1)
       k = 1 => w₁ = 3π·i
       k = -1 => w₋₁ = -π·i."""
-    sol = CP.resolver_ecuacion_exponencial(-1)
+    sol = complejos_exponencial.resolver_ecuacion_exponencial(-1)
 
     assert sol.sello == "verificado"
     assert "π" in sol.formula_general
@@ -665,7 +671,7 @@ def test_ecuacion_exponencial_compleja_general_examen():
     Arg(1 + i) = π/4.
     Solución: w(k) = (1/2)·ln 2 + i·(π/4 + 2kπ).
     Verificación dual: e^w = 1 + i para todas las ramas."""
-    sol = CP.resolver_ecuacion_exponencial("1 + i")
+    sol = complejos_exponencial.resolver_ecuacion_exponencial("1 + i")
 
     w0 = sol.ramas[0]
     re_val = complex(mx.evaluate(w0.real)).real
@@ -682,7 +688,7 @@ def test_ecuacion_exponencial_con_coeficientes_examen():
     Arg(-i) = -π/2.
     2w(k) = i·(-π/2 + 2kπ) => w(k) = i·(-π/4 + kπ).
     Rama principal k = 0: w₀ = -i·π/4."""
-    sol = CP.resolver_ecuacion_exponencial(CP.Complejo(mx.ZERO, mx.Num(Fraction(-1))), a=2, b=0)
+    sol = complejos_exponencial.resolver_ecuacion_exponencial(numeros_complejos_base.Complejo(mx.ZERO, mx.Num(Fraction(-1))), a=2, b=0)
 
     w0 = sol.ramas[0]
     im_val = complex(mx.evaluate(w0.imag)).real
@@ -692,7 +698,7 @@ def test_ecuacion_exponencial_con_coeficientes_examen():
 def test_ecuacion_exponencial_fail_closed_cero():
     """eʷ = 0 no tiene solución en ℂ; debe fallar cerrado (fail closed)."""
     with pytest.raises(Exception, match="no tiene solución en ℂ"):
-        CP.resolver_ecuacion_exponencial(0)
+        complejos_exponencial.resolver_ecuacion_exponencial(0)
 
 
 

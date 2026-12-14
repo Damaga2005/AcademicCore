@@ -16,7 +16,6 @@ from academic_core.domain.circuits.circuits.calculadoras import (
 from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida, Traza, con_precision, declara,
 )
-from academic_core.domain.circuits.units import Quantity
 
 registra(Calculadora(
     "CI-CALC-rc-tau", "tiempo", "Constante RC/RL y tiempos",

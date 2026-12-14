@@ -6,6 +6,9 @@ Descomposición exacta de bits, subnormales, redondeos y banderas de excepción:
 - Clasificación canónica: normal, subnormal (denormal), cero con signo (+0/-0), infinito (+inf/-inf), NaN (qNaN / sNaN).
 - Banderas IEEE-754: Inexact, Underflow, Overflow, DivisionByZero, InvalidOperation.
 - Decodificación y codificación biyectiva con verificación de valor exacto.
+
+Spec: MATH_LAB §17 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: BitsIEEE754, a_ieee754, desde_ieee754, ResultadoOperacionIEEE754, operacion_ieee754.
 """
 
 from __future__ import annotations

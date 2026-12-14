@@ -421,7 +421,7 @@ def con_diodos(tramos, ref: str, modelos: dict, estado, traza: Traza):
     """Transitorio con diodos; un último tramo sin final con fuentes periódicas
     se resuelve periodo a periodo hasta que se repite."""
     from academic_core.domain.circuits.circuits.transitorio import (
-        EstadoInicial, SolucionTransitorio, TramoResuelto,
+        TramoResuelto,
     )
     from academic_core.domain.circuits.circuits.transitorio_general import (
         con_diodos_orden_n,

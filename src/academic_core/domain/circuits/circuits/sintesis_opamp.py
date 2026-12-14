@@ -688,7 +688,6 @@ def transitorio_con_recuperacion(circuito, opamp: str, t_fin, a0, gbw, *, vsat, 
     cuya x(t) también se quiere; cada uno cuesta una resolución más por fase.
 
     Con `t_rec = 0` es `transitorio_con_limites`."""
-    from academic_core.domain.circuits.circuits.contrato import con_precision
     from academic_core.domain.circuits.circuits.transitorio import EstadoInicial, Tramo
     from academic_core.domain.circuits.circuits.transitorio_ondas import a_tramos
     t_rec = _fr(t_rec, "t_rec")

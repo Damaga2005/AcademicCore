@@ -6,25 +6,30 @@ import pytest
 
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab.trace import Trace
-from academic_core.domain.circuits.mathlab import limites_metodos as LM
+from academic_core.domain.circuits.mathlab import limites_cero_conjugado
+from academic_core.domain.circuits.mathlab import limites_clasificar
+from academic_core.domain.circuits.mathlab import limites_completo
+from academic_core.domain.circuits.mathlab import limites_e_lhopital_taylor
+from academic_core.domain.circuits.mathlab import limites_grados_infinitesimos
+from academic_core.domain.circuits.mathlab import limites_procedimiento_base
 
 
 def test_data_model_paso_y_procedimiento():
-    paso1 = LM.PasoResolucion(
+    paso1 = limites_procedimiento_base.PasoResolucion(
         titulo="Identificación de la indeterminación",
         antes="lim(sin(x)/x, x->0)",
         despues="0/0",
         justificacion="Sustitución directa de x=0 da sin(0)/0 = 0/0",
         regla="indeterminacion.0_sobre_0",
     )
-    paso2 = LM.PasoResolucion(
+    paso2 = limites_procedimiento_base.PasoResolucion(
         titulo="Aplicación de infinitésimo equivalente",
         antes="sin(x)/x",
         despues="x/x = 1",
         justificacion="Cuando x -> 0, sin(x) ~ x",
         regla="infinitesimo.seno",
     )
-    proc = LM.ProcedimientoLimite(
+    proc = limites_procedimiento_base.ProcedimientoLimite(
         metodo="infinitesimos",
         indeterminacion="0/0",
         pasos=(paso1, paso2),
@@ -45,11 +50,11 @@ def test_data_model_paso_y_procedimiento():
 
 
 def test_contexto_limite_1v_y_multivariable():
-    ctx_1v = LM.ContextoLimite(vars=("x",), punto={"x": "0"}, lado="+")
+    ctx_1v = limites_procedimiento_base.ContextoLimite(vars=("x",), punto={"x": "0"}, lado="+")
     assert ctx_1v.es_multivariable is False
     assert ctx_1v.punto_str("x") == "0"
 
-    ctx_nv = LM.ContextoLimite(
+    ctx_nv = limites_procedimiento_base.ContextoLimite(
         vars=("x", "y"),
         punto={"x": "0", "y": "0"},
         camino="y = m*x",
@@ -76,14 +81,14 @@ def test_contexto_limite_1v_y_multivariable():
 ])
 def test_clasificar_indeterminaciones(expr_str, punto, lado, tipo_esperado):
     expr = mx.parse(expr_str)
-    tipo, explicacion = LM.clasificar_indeterminacion(expr, "x", punto, lado)
+    tipo, explicacion = limites_clasificar.clasificar_indeterminacion(expr, "x", punto, lado)
     assert tipo == tipo_esperado, f"Esperado {tipo_esperado}, obtenido {tipo} ({explicacion})"
     assert len(explicacion) > 0
 
 
 def test_reducir_indeterminacion_numero_e():
     expr = mx.parse("(1 + 2/x)^(3*x)")
-    nueva_expr, pasos = LM.reducir_indeterminacion(expr, "x", "oo", "1^∞")
+    nueva_expr, pasos = limites_clasificar.reducir_indeterminacion(expr, "x", "oo", "1^∞")
     assert len(pasos) >= 1
     assert "exp" in mx.text(nueva_expr)
     assert any("número e" in p.justificacion.lower() or "1^∞" in p.titulo for p in pasos)
@@ -91,7 +96,7 @@ def test_reducir_indeterminacion_numero_e():
 
 def test_reducir_indeterminacion_cero_por_infinito():
     expr = mx.parse("x*ln(x)")
-    nueva_expr, pasos = LM.reducir_indeterminacion(expr, "x", "0", "0·∞")
+    nueva_expr, pasos = limites_clasificar.reducir_indeterminacion(expr, "x", "0", "0·∞")
     assert len(pasos) >= 1
     assert isinstance(nueva_expr, mx.Div)  # ln(x) / (1/x)
 
@@ -99,7 +104,7 @@ def test_reducir_indeterminacion_cero_por_infinito():
 def test_resolver_cero_por_acotada():
     # Caso 1: x*sin(1/x) cuando x -> 0
     expr1 = mx.parse("x*sin(1/x)")
-    res1 = LM.resolver_cero_por_acotada(expr1, "x", "0", 1)
+    res1 = limites_cero_conjugado.resolver_cero_por_acotada(expr1, "x", "0", 1)
     assert res1 is not None
     assert res1.metodo == "cero_por_acotada"
     assert res1.valor == "0"
@@ -108,7 +113,7 @@ def test_resolver_cero_por_acotada():
 
     # Caso 2: sin(x)/x cuando x -> oo
     expr2 = mx.parse("sin(x)/x")
-    res2 = LM.resolver_cero_por_acotada(expr2, "x", "oo", 1)
+    res2 = limites_cero_conjugado.resolver_cero_por_acotada(expr2, "x", "oo", 1)
     assert res2 is not None
     assert res2.valor == "0"
     assert len(res2.pasos) >= 2
@@ -117,7 +122,7 @@ def test_resolver_cero_por_acotada():
 def test_resolver_factorizacion():
     # (x^3 - 8)/(x - 2) en x -> 2  (da 12)
     expr = mx.parse("(x^3 - 8)/(x - 2)")
-    res = LM.resolver_factorizacion(expr, "x", "2", 1)
+    res = limites_cero_conjugado.resolver_factorizacion(expr, "x", "2", 1)
     assert res is not None
     assert res.metodo == "factorizacion"
     assert res.valor == "12"
@@ -128,7 +133,7 @@ def test_resolver_factorizacion():
 def test_resolver_conjugado():
     # (sqrt(x + 1) - 1)/x en x -> 0  (da 1/2)
     expr = mx.parse("(sqrt(x + 1) - 1)/x")
-    res = LM.resolver_conjugado(expr, "x", "0", 1)
+    res = limites_cero_conjugado.resolver_conjugado(expr, "x", "0", 1)
     assert res is not None
     assert res.metodo == "conjugado"
     assert res.valor == "1/2"
@@ -138,7 +143,7 @@ def test_resolver_conjugado():
 def test_resolver_grados_infinito():
     # (3*x^2 + 1)/(2*x^2 - 5) en x -> oo (da 3/2)
     expr = mx.parse("(3*x^2 + 1)/(2*x^2 - 5)")
-    res = LM.resolver_grados_infinito(expr, "x", "oo", 1)
+    res = limites_grados_infinitesimos.resolver_grados_infinito(expr, "x", "oo", 1)
     assert res is not None
     assert res.metodo == "grados_infinito"
     assert res.valor == "3/2"
@@ -156,7 +161,7 @@ def test_resolver_grados_infinito():
 ])
 def test_resolver_infinitesimos(expr_str, punto, val_esperado):
     expr = mx.parse(expr_str)
-    res = LM.resolver_infinitesimos(expr, "x", punto, 1)
+    res = limites_grados_infinitesimos.resolver_infinitesimos(expr, "x", punto, 1)
     assert res is not None
     assert res.metodo == "infinitesimos"
     assert res.valor == val_esperado
@@ -170,7 +175,7 @@ def test_resolver_infinitesimos(expr_str, punto, val_esperado):
 ])
 def test_resolver_numero_e(expr_str, punto, val_esperado):
     expr = mx.parse(expr_str)
-    res = LM.resolver_numero_e(expr, "x", punto, 1)
+    res = limites_e_lhopital_taylor.resolver_numero_e(expr, "x", punto, 1)
     assert res is not None
     assert res.metodo == "numero_e"
     assert res.indeterminacion == "1^∞"
@@ -181,7 +186,7 @@ def test_resolver_numero_e(expr_str, punto, val_esperado):
 def test_resolver_lhopital_simple_y_doble():
     # L'Hôpital 1 iteración: (exp(x) - 1)/x en 0 -> 1
     expr1 = mx.parse("(exp(x) - 1)/x")
-    res1 = LM.resolver_lhopital(expr1, "x", "0", 1)
+    res1 = limites_e_lhopital_taylor.resolver_lhopital(expr1, "x", "0", 1)
     assert res1 is not None
     assert res1.metodo == "lhopital"
     assert res1.valor == "1"
@@ -189,7 +194,7 @@ def test_resolver_lhopital_simple_y_doble():
 
     # L'Hôpital 2 iteraciones: (exp(x) - 1 - x)/x^2 en 0 -> 1/2
     expr2 = mx.parse("(exp(x) - 1 - x)/x^2")
-    res2 = LM.resolver_lhopital(expr2, "x", "0", 1)
+    res2 = limites_e_lhopital_taylor.resolver_lhopital(expr2, "x", "0", 1)
     assert res2 is not None
     assert res2.metodo == "lhopital"
     assert res2.valor == "1/2"
@@ -200,7 +205,7 @@ def test_resolver_taylor_cancelaciones():
     # Cancelación de orden 1: (tan(x) - sin(x))/x^3 en 0 -> 1/2
     # Aquí tan(x) ~ x y sin(x) ~ x daría (x - x)/x^3 = 0/x^3 incorrecto sin Taylor!
     expr1 = mx.parse("(tan(x) - sin(x))/x^3")
-    res1 = LM.resolver_taylor(expr1, "x", "0", 1)
+    res1 = limites_e_lhopital_taylor.resolver_taylor(expr1, "x", "0", 1)
     assert res1 is not None
     assert res1.metodo == "taylor"
     assert res1.valor == "1/2"
@@ -209,7 +214,7 @@ def test_resolver_taylor_cancelaciones():
 
     # (asin(x) - x)/x^3 en 0 -> 1/6
     expr2 = mx.parse("(asin(x) - x)/x^3")
-    res2 = LM.resolver_taylor(expr2, "x", "0", 1)
+    res2 = limites_e_lhopital_taylor.resolver_taylor(expr2, "x", "0", 1)
     assert res2 is not None
     assert res2.metodo == "taylor"
     assert res2.valor == "1/6"
@@ -221,7 +226,7 @@ def test_resolver_limite_camino_multivariable():
     f = mx.parse("(x*y)/(x^2 + y^2)")
     # camino y = 2*x
     camino_sust = {"y": mx.parse("2*x")}
-    res = LM.resolver_limite_camino(
+    res = limites_completo.resolver_limite_camino(
         f=f,
         vars=("x", "y"),
         punto={"x": "0", "y": "0"},
@@ -237,10 +242,10 @@ def test_resolver_limite_camino_multivariable():
 
 
 def test_limite_enriquece_procedimiento_en_limite_core():
-    from academic_core.domain.circuits.mathlab import limite as L_core
+    from academic_core.domain.circuits.mathlab import limites_motor
 
     expr = mx.parse("sin(x)/x")
-    r = L_core.limite(expr, "x", "0")
+    r = limites_motor.limite(expr, "x", "0")
     assert r.valor == "1"
     assert len(r.procedimiento) > 0
     assert r.metodo == "infinitesimos"

@@ -5,13 +5,14 @@ from __future__ import annotations
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import graficas as G
-from academic_core.domain.circuits.mathlab import limites as L
+from academic_core.domain.circuits.mathlab import graficas_base
+from academic_core.domain.circuits.mathlab import graficas_caracteristicas
+from academic_core.domain.circuits.mathlab import crecimiento_asintotas as L
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 
-def k(texto: str) -> G.Caracteristicas:
-    return G.caracteristicas(mx.parse(texto))
+def k(texto: str) -> graficas_base.Caracteristicas:
+    return graficas_caracteristicas.caracteristicas(mx.parse(texto))
 
 # --------------------------------------------------------------- asintotas
 
