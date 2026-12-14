@@ -105,7 +105,7 @@ def test_termo_no_tiene_get_con_valor_por_defecto():
 
 def test_toda_operacion_tiene_muestra_y_las_variantes_calculan():
     ops = _ops()
-    assert len(ops) == 18
+    assert len(ops) == 19  # + balance_volumen_control_abierto (§9.193)
     for op in ops:
         _calc(op, M.MUESTRAS[op])
     for op, lista in VARIANTES.items():

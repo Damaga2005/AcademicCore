@@ -1004,6 +1004,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "potencia_media": 1.0,
         "angulo_y_rad": math.pi / 3.0,
     },
+    "condiciones_contorno_em_general": {"normal": [0.0, 0.0, 1.0], "E1": [[0.8, 0.0], [0.0, 0.0], [0.0, 0.0]], "E2": [[0.8, 0.0], [0.0, 0.0], [0.0, 0.0]], "H1": [[0.0, 0.0], [0.002, 0.0], [0.0, 0.0]], "H2": [[0.0, 0.0], [0.002, 0.0], [0.0, 0.0]], "D1": [[1.4169e-11, 0.0], [0.0, 0.0], [0.0, 0.0]], "D2": [[2.8338e-11, 0.0], [0.0, 0.0], [0.0, 0.0]], "B1": [[0.0, 0.0], [2.5133e-9, 0.0], [0.0, 0.0]], "B2": [[0.0, 0.0], [2.5133e-9, 0.0], [0.0, 0.0]], "corriente_superficial_A_m": [[0.0, 0.0], [0.0, 0.0], [0.0, 0.0]], "carga_superficial_C_m2": [0.0, 0.0]},
     "ona_plana_condicions_contorn_fase_i_polaritzacio": {
         "c": 300000000.0,
         "n": 3.0,
@@ -1422,6 +1423,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
     "fuerza_hidrostatica_plana": {"densidad_kg_m3": 1000.0, "g_m_s2": 9.81, "ancho_m": 2.0, "longitud_m": 3.0, "profundidad_centroide_m": 2.0, "angulo_inclinacion_grados": 60.0},
     "perdida_carga_darcy": {"modo": "laminar", "diametro_m": 0.1, "longitud_m": 50.0, "velocidad_m_s": 0.01, "densidad_kg_m3": 1000.0, "viscosidad_dinamica_pa_s": 0.001, "g_m_s2": 9.81},
     "elasticidad_poisson_corte": {"E_Pa": 200000000000.0, "coeficiente_poisson": 0.3, "tension_axial_Pa": 100000000.0, "tension_cortante_Pa": 50000000.0},
+    "balance_volumen_control_abierto": {"corrientes_entrada": [{"flujo_masa_kg_s": 10.0, "entalpia_J_kg": 3000000.0, "velocidad_m_s": [50.0, 0.0, 0.0], "altura_m": 0.0, "presion_Pa": 200000.0, "area_m2": 0.01, "direccion_normal": [-1.0, 0.0, 0.0]}], "corrientes_salida": [{"flujo_masa_kg_s": 10.0, "entalpia_J_kg": 2500000.0, "velocidad_m_s": [120.0, 0.0, 0.0], "altura_m": 0.0, "presion_Pa": 100000.0, "area_m2": 0.05, "direccion_normal": [1.0, 0.0, 0.0]}], "calor_suministrado_W": -50000.0, "trabajo_producido_W": 4890500.0, "masa_dentro_kg": 0.0},
     "destruccion_exergia_proceso": {"T0_K": 300.0, "generacion_entropia_JK": 2.0, "exergia_entrada_J": 10000.0, "exergia_salida_J": 9000.0, "trabajo_util_J": 400.0},
     "propiedades_sobrecalentado_agua": {"presion_MPa": 10.0, "T_C": 500.0},
     "rankine_sobrecalentado": {"presion_caldera_MPa": 10.0, "temperatura_sobrecalentada_C": 500.0, "temperatura_condensador_C": 25.0},

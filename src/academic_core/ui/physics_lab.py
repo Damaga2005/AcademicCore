@@ -105,7 +105,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "distribucion_maxwell_boltzmann_velocidades", "distribucion_maxwell_boltzmann_energias", "atmosfera_barometrica_distribucion",
         "niveles_poblacion_boltzmann",
         "exergia_flujo_gas_ideal",
-        "destruccion_exergia_proceso", "ciclos_termicos_avanzados", "propiedades_saturacion_agua", "propiedades_sobrecalentado_agua", "rankine_sobrecalentado",
+        "destruccion_exergia_proceso", "balance_volumen_control_abierto", "ciclos_termicos_avanzados", "propiedades_saturacion_agua", "propiedades_sobrecalentado_agua", "rankine_sobrecalentado",
         "intercambiador_calor_ntu",
         "balance_volumen_control", "numeros_adimensionales",
         "aleta_e_intercambiador_cruzado", "cambio_fase_energia",
@@ -165,7 +165,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "descomposicio_vectorial_i_projeccio", "conversio_temporal_fasorial_i_poynting", "espectre_freq_i_propagacio_medi",
         "ona_plana_1d_harmonico_medi", "ona_plana_3d_complexa_transversalitat", "inversio_parametres_ona_plana_i_potencia",
         "ona_plana_medi_permetivitat_i_potencia_ajustada", "ona_plana_triada_ortogonal_camp_i_propagacio", "flux_potencia_superficie_finita_apertura",
-        "reconstruccio_ona_restriccions_geometriches", "ona_plana_condicions_contorn_fase_i_polaritzacio", "calculadora_emissio_superficial_corrent",
+        "reconstruccio_ona_restriccions_geometriches", "ona_plana_condicions_contorn_fase_i_polaritzacio", "condiciones_contorno_em_general", "calculadora_emissio_superficial_corrent",
     )),
     ("16 · Óptica Geométrica y Matricial ABCD", (
         "calculadora_snell_reflexio_total", "calculadora_lents_primes_i_dioptres", "calculadora_optica_matricial_abcd",

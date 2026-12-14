@@ -78,7 +78,7 @@ def test_ondas_no_tienen_get_con_valor_por_defecto():
 
 def test_toda_operacion_de_ondas_tiene_muestra_completa():
     ops = _ops()
-    assert len(ops) == 38  # + actividad_optica (§9.189) + profundidad_penetracion_em (§9.192)
+    assert len(ops) == 39  # + actividad_optica (§9.189) + profundidad_penetracion_em (§9.192) + condiciones_contorno_em_general (§9.193)
     for op in ops:
         _calc(op, M.MUESTRAS[op])
 

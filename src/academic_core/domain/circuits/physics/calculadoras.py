@@ -175,6 +175,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "ciclo_carnot": termodinamica.ciclo_carnot,
     "exergia_flujo_gas_ideal": cobertura_fundamental.exergia_flujo_gas_ideal,
     "destruccion_exergia_proceso": cobertura_clasica.destruccion_exergia_proceso,
+    "balance_volumen_control_abierto": termodinamica.balance_volumen_control_abierto,
     "ciclo_otto": termodinamica.ciclo_otto,
     "ciclos_termicos_avanzados": cobertura_clasica.ciclos_termicos_avanzados,
     "propiedades_saturacion_agua": cobertura_clasica.propiedades_saturacion_agua,
@@ -307,6 +308,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "flux_potencia_superficie_finita_apertura": ones_electromagnetiques_cw.flux_potencia_superficie_finita_apertura,
     "reconstruccio_ona_restriccions_geometriches": ones_electromagnetiques_cw.reconstruccio_ona_restriccions_geometriches,
     "ona_plana_condicions_contorn_fase_i_polaritzacio": guies_dones_i_incidencia.ona_plana_condicions_contorn_fase_i_polaritzacio,
+    "condiciones_contorno_em_general": guies_dones_i_incidencia.condiciones_contorno_em_general,
     "difraccio_obertura_i_criteri_ona_plana": ones_electromagnetiques_cw.difraccio_obertura_i_criteri_ona_plana,
 
     # 24. Motores Físicos Universales y Paramétricos (Ondas, Régimen Pulsado y Fotónica)

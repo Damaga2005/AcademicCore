@@ -369,3 +369,58 @@ def test_vasos_comunicantes_errores():
         _c(dict(base, volumen_total_denso_m3=1e-6))
     with pytest.raises(Exception):
         _c(dict(base, seccion_rama1_m2=0.0))
+
+
+def test_balance_volumen_control_turbina():
+    # Turbina a mano: entrada 10 kg/s (h=3.0 MJ/kg, v=50 m/s), salida
+    # 10 kg/s (h=2.5 MJ/kg, v=120 m/s), perdida termica Q=-50 kW:
+    # masa cierra y W = 30012500 - 50000 - 25072000 = 4890500 W.
+    # Momento x: 10*120 - 10*50 = 700 N; presion en puertos: entrada
+    # -P*A*n = +2000 N (n exterior -x), salida -5000 N -> pared x = 3700 N.
+    from academic_core.domain.circuits.mathlab.verify import VERIFIED
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    entrada = {
+        "corrientes_entrada": [{"flujo_masa_kg_s": 10.0, "entalpia_J_kg": 3000000.0,
+                                "velocidad_m_s": [50.0, 0.0, 0.0], "altura_m": 0.0,
+                                "presion_Pa": 200000.0, "area_m2": 0.01,
+                                "direccion_normal": [-1.0, 0.0, 0.0]}],
+        "corrientes_salida": [{"flujo_masa_kg_s": 10.0, "entalpia_J_kg": 2500000.0,
+                               "velocidad_m_s": [120.0, 0.0, 0.0], "altura_m": 0.0,
+                               "presion_Pa": 100000.0, "area_m2": 0.05,
+                               "direccion_normal": [1.0, 0.0, 0.0]}],
+        "calor_suministrado_W": -50000.0, "trabajo_producido_W": 4890500.0,
+        "masa_dentro_kg": 0.0}
+    r = calcular({"operacion": "balance_volumen_control_abierto", "entrada": entrada})
+    assert r.ok and r.sello.verdict == VERIFIED
+    assert r.valores["residuo_masa_kg_s"] == pytest.approx(0.0, abs=1e-12)
+    assert r.valores["residuo_energia_W"] == pytest.approx(0.0, abs=1e-6)
+    assert r.valores["flujo_momento_x_kg_m_s2"] == pytest.approx(700.0, rel=1e-12)
+    assert r.valores["fuerza_presion_x_N"] == pytest.approx(-3000.0, rel=1e-12)
+    assert r.valores["fuerza_pared_x_N"] == pytest.approx(3700.0, rel=1e-12)
+    # Desbalance de masa: residuo 1 kg/s y sello discrepante declarado.
+    roto = dict(entrada)
+    roto["corrientes_salida"] = [dict(entrada["corrientes_salida"][0], flujo_masa_kg_s=9.0)]
+    r2 = calcular({"operacion": "balance_volumen_control_abierto", "entrada": roto})
+    assert not r2.ok
+    assert r2.valores["residuo_masa_kg_s"] == pytest.approx(1.0, abs=1e-12)
+
+
+def test_balance_volumen_control_errores():
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    def _c(entrada):
+        return calcular({"operacion": "balance_volumen_control_abierto", "entrada": entrada})
+    base = {"corrientes_entrada": [{"flujo_masa_kg_s": 1.0, "entalpia_J_kg": 0.0,
+                                   "velocidad_m_s": [1.0, 0.0, 0.0], "altura_m": 0.0,
+                                   "presion_Pa": 0.0, "area_m2": 0.01,
+                                   "direccion_normal": [-1.0, 0.0, 0.0]}],
+            "corrientes_salida": [{"flujo_masa_kg_s": 1.0, "entalpia_J_kg": 0.0,
+                                   "velocidad_m_s": [1.0, 0.0, 0.0], "altura_m": 0.0,
+                                   "presion_Pa": 0.0, "area_m2": 0.01,
+                                   "direccion_normal": [1.0, 0.0, 0.0]}],
+            "calor_suministrado_W": 0.0, "trabajo_producido_W": 0.0, "masa_dentro_kg": 0.0}
+    with pytest.raises(Exception):
+        _c(dict(base, corrientes_salida=[dict(base["corrientes_salida"][0], flujo_masa_kg_s=-1.0)]))
+    with pytest.raises(Exception):
+        _c(dict(base, corrientes_entrada=[{"flujo_masa_kg_s": 1.0}]))
+    with pytest.raises(Exception):
+        _c(dict(base, corrientes_salida=[dict(base["corrientes_salida"][0], direccion_normal=[2.0, 0.0, 0.0])]))

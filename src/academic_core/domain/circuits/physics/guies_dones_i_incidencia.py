@@ -1205,3 +1205,89 @@ def ona_plana_condicions_contorn_fase_i_polaritzacio(entrada: dict[str, Any], tr
         "sello": sello,
         "hipotesis": (("anulacion_instantanea_en_referencia", "cumplida"),),
     }
+
+def condiciones_contorno_em_general(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Condiciones de contorno EM generales en una interfaz (PHY-MAX-002).
+
+    Fasores E, H, D, B a ambos lados de una interfaz con normal unitaria
+    n (del medio 1 al 2) y densidades superficiales suministradas
+    (corriente K en A/m y carga sigma_s en C/m2). Se verifican las cuatro
+    condiciones: n x (E2-E1) = 0, n x (H2-H1) = K, n·(D2-D1) = sigma_s y
+    n·(B2-B1) = 0, reportando los residuos (magnitudes complejas) con
+    tolerancia relativa 1e-9 por condicion (escala de cada campo). Sin
+    ley constitutiva: los ocho campos son entrada declarada.
+    """
+    def _fasor3(clave):
+        crudo = req(entrada, clave)
+        if not isinstance(crudo, (list, tuple)) or len(crudo) != 3:
+            raise error("BAD_INPUT", f"'{clave}' debe ser una lista de 3 parejas [re, im]")
+        try:
+            return tuple(complex(float(v[0]), float(v[1])) for v in crudo)
+        except (TypeError, ValueError, IndexError):
+            raise error("BAD_INPUT", f"'{clave}' debe contener parejas numericas [re, im]") from None
+    def _fasor1(clave):
+        crudo = req(entrada, clave)
+        try:
+            return complex(float(crudo[0]), float(crudo[1]))
+        except (TypeError, ValueError, IndexError):
+            raise error("BAD_INPUT", f"'{clave}' debe ser una pareja [re, im]") from None
+    normal_raw = req(entrada, "normal")
+    e1, h1, d1, b1 = _fasor3("E1"), _fasor3("H1"), _fasor3("D1"), _fasor3("B1")
+    e2, h2, d2, b2 = _fasor3("E2"), _fasor3("H2"), _fasor3("D2"), _fasor3("B2")
+    k_sup = _fasor3("corriente_superficial_A_m")
+    sigma_s = _fasor1("carga_superficial_C_m2")
+    try:
+        normal = (float(normal_raw[0]), float(normal_raw[1]), float(normal_raw[2]))
+    except (TypeError, ValueError, IndexError):
+        raise error("BAD_INPUT", "'normal' debe ser una terna numerica") from None
+    n_norma = math.sqrt(sum(c * c for c in normal))
+    if abs(n_norma - 1.0) > 1e-6:
+        raise error("BAD_INPUT", f"'normal' debe ser unitaria (|n|={n_norma:g}, tol. 1e-6)")
+    def _cruz(a, b):
+        return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+    def _punto(a, b):
+        return sum(a[k] * b[k] for k in range(3))
+    def _resta(a, b):
+        return tuple(a[k] - b[k] for k in range(3))
+    res_e_vec = _cruz(normal, _resta(e2, e1))
+    res_h_vec = tuple(v - k_sup[k] for k, v in enumerate(_cruz(normal, _resta(h2, h1))))
+    res_d = _punto(normal, _resta(d2, d1)) - sigma_s
+    res_b = _punto(normal, _resta(b2, b1))
+    def _mag(vec):
+        return math.sqrt(sum(abs(v) ** 2 for v in vec))
+    res_mag_e = _mag(res_e_vec)
+    res_mag_h = _mag(res_h_vec)
+    esc_e = max([abs(v) for v in e1 + e2] + [1e-300])
+    esc_h = max([abs(v) for v in h1 + h2 + k_sup] + [1e-300])
+    esc_d = max([abs(v) for v in d1 + d2] + [abs(sigma_s), 1e-300])
+    esc_b = max([abs(v) for v in b1 + b2] + [1e-300])
+    cumple = (res_mag_e <= 1e-9 * esc_e and res_mag_h <= 1e-9 * esc_h
+              and abs(res_d) <= 1e-9 * esc_d and abs(res_b) <= 1e-9 * esc_b)
+    traza.add(
+        kind="metodo", rule="em_general.condiciones_contorno",
+        label="Condiciones de contorno EM generales (interfaz)",
+        before=f"normal={normal}, 4 condiciones con K y sigma_s suministrados",
+        after=f"|resE|={res_mag_e:.6g}, |resH|={res_mag_h:.6g}, |resD|={abs(res_d):.6g}, |resB|={abs(res_b):.6g}",
+        why="Las cuatro condiciones de contorno con residuos reportados; sello: cierre a tol. rel. 1e-9 por condicion.",
+    )
+    return {
+        "valores": {
+            "residuo_E_tangencial_V_m": res_mag_e,
+            "residuo_H_tangencial_A_m": res_mag_h,
+            "residuo_D_normal_C_m2": abs(res_d),
+            "residuo_B_normal_T": abs(res_b),
+            "cumple_condiciones": 1.0 if cumple else 0.0,
+        },
+        "unidades": {
+            "residuo_E_tangencial_V_m": "V/m",
+            "residuo_H_tangencial_A_m": "A/m",
+            "residuo_D_normal_C_m2": "C/m2",
+            "residuo_B_normal_T": "T",
+            "cumple_condiciones": "1",
+        },
+        "sello": Seal(VERIFIED if cumple else DISCREPANT, "cuatro_condiciones_tol_1e-9", f"resE={res_mag_e:.6g} V/m, resH={res_mag_h:.6g} A/m, resD={abs(res_d):.6g} C/m2, resB={abs(res_b):.6g} T"),
+        "hipotesis": (
+            ("campos_fasoriales_suministrados", "cumplida"),
+            ("convencion_normal_del_medio1_al_2", "asumida"),
+        ),
+    }

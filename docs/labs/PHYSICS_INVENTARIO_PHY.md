@@ -4,17 +4,17 @@ Generado el 2026-12-11 desde `src/academic_core/domain/circuits/physics/inventar
 (`MAPA_PHY`, `SIMBOLOS_PHY`, `UI_PHY`, `GATES_PHY`), en cumplimiento de la
 oleada 1 / reconciliación inmediata (§9.24, §9.37 paso 1, §9.45.1). Puertas
 automáticas en `tests/test_fisica_nucleo_comun.py`: el mapa de operaciones cubre
-exactamente el registro `OPERACIONES` (327), todo símbolo público no-operación
+exactamente el registro `OPERACIONES` (329), todo símbolo público no-operación
 contrastado por AST está enlazado, y todo fichero citado (símbolo/UI/gate) existe.
 
 **Lectura honesta del estado:** `EXISTENTE-CÓDIGO` significa que la operación está
 registrada y contrastada con su muestra canónica (`audita_laboratorio_fisica()`
-327/327). No implica validación contra soluciones oficiales (regla 11 de
+329/329). No implica validación contra soluciones oficiales (regla 11 de
 `AGENTS.md`) ni cobertura completa del requisito PHY asignado. Los símbolos de la
 sección B son los públicos no-operación (las propias operaciones están en A); las
 funciones privadas y los helpers internos de cada motor quedan fuera del inventario.
 
-## A. Operaciones registradas (327)
+## A. Operaciones registradas (329)
 
 | Operación | Módulo | PHY-ID primario | Estado |
 |---|---|---|---|
@@ -58,6 +58,7 @@ funciones privadas y los helpers internos de cada motor quedan fuera del inventa
 | `rankine_sobrecalentado` | `cobertura_clasica.py` | PHY-TER-002 | EXISTENTE-CÓDIGO |
 | `ciclos_termicos_avanzados` | `cobertura_clasica.py` | PHY-TER-002 | EXISTENTE-CÓDIGO |
 | `destruccion_exergia_proceso` | `cobertura_clasica.py` | PHY-TER-002 | EXISTENTE-CÓDIGO |
+| `balance_volumen_control_abierto` | `termodinamica.py` | PHY-TER-001 | EXISTENTE-CÓDIGO |
 | `elasticidad_poisson_corte` | `cobertura_clasica.py` | PHY-FLU-001 | EXISTENTE-CÓDIGO |
 | `equilibrio_general_2d` | `cobertura_clasica.py` | PHY-MEC-002 | EXISTENTE-CÓDIGO |
 | `fuerza_hidrostatica_plana` | `cobertura_clasica.py` | PHY-FLU-001 | EXISTENTE-CÓDIGO |
@@ -230,6 +231,7 @@ funciones privadas y los helpers internos de cada motor quedan fuera del inventa
 | `ona_plana_1d_harmonico_medi` | `ones_electromagnetiques_cw.py` | PHY-MAX-002 | EXISTENTE-CÓDIGO |
 | `ona_plana_3d_complexa_transversalitat` | `ones_electromagnetiques_cw.py` | PHY-MAX-002 | EXISTENTE-CÓDIGO |
 | `ona_plana_condicions_contorn_fase_i_polaritzacio` | `guies_dones_i_incidencia.py` | PHY-MAX-002 | EXISTENTE-CÓDIGO |
+| `condiciones_contorno_em_general` | `guies_dones_i_incidencia.py` | PHY-MAX-002 | EXISTENTE-CÓDIGO |
 | `ona_plana_medi_permetivitat_i_potencia_ajustada` | `ones_electromagnetiques_cw.py` | PHY-MAX-002 | EXISTENTE-CÓDIGO |
 | `ona_plana_triada_ortogonal_camp_i_propagacio` | `ones_electromagnetiques_cw.py` | PHY-MAX-002 | EXISTENTE-CÓDIGO |
 | `reconstruccio_ona_restriccions_geometriches` | `ones_electromagnetiques_cw.py` | PHY-MAX-002 | EXISTENTE-CÓDIGO |
