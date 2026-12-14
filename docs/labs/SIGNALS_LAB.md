@@ -2378,7 +2378,7 @@ Los módulos existentes incluyen modulación/demodulación, constelaciones, Gray
 - **Procesos estocasticos:** escenas TRS-1..TRS-5 implementadas en SignalsLab (`stochastic_processes.py`, `signal_detection.py`, `parameter_estimation.py`, `wiener_filtering.py`, `adaptive_filtering.py`) con simulaciones sembradas contrastadas contra teoria y oraculos independientes.
 - **Audio/video:** pipeline multimedia implementado (`media_compression.py`): LPC de voz con sintesis estable, codec de imagen DCT tipo JPEG con PSNR/tasa, codec de video DCT+DPCM y compresion DCT de audio. Estandares con compensacion de movimiento quedan fuera del nucleo (ver matriz).
 - **Implementacion hardware:** punto fijo completo (`fixed_point_dsp.py`: formatos Q, redondeo/overflow, crecimiento de palabra, FIR/biquad enteros, ciclos limite), presupuesto de cuantizacion, modelo de coste/latencia y generacion de codigo C/MATLAB/Python existente para biquads; la sintesis FPGA/ASIC es ownership de DigitalDesignLab.
-- **Validacion:** la reconciliacion inventario/API/UI/tests/oraculo-by-familia vive en `SIGNALS_COVERAGE_MATRIX.md` y la evidencia ejecutable es la suite de señales en verde sobre este commit (sin gate global separado todavia).
+- **Validacion:** la reconciliacion inventario/API/UI/tests/oraculo-by-familia vive en `SIGNALS_COVERAGE_MATRIX.md`; el gate global `tools/signals_cert_gate.py` (conectado en CI tras pytest) verifica inventario sin parciales, API publica, delegacion SG-23 numerica, ausencia de marcadores de incompleto y las 17 pestanas UI, y la evidencia ejecutable es la suite de señales en verde sobre este commit.
 
 ## 37. Separación inequívoca: TRS 230918 frente a comunicaciones
 
@@ -2440,7 +2440,7 @@ La continuación de SG-0…SG-17 debe ejecutarse sin duplicar lo existente:
 | SG-20 | Completar filtros y multirrate | Remez real, catálogo IIR completo y polifase — **hecho** |
 | SG-21 | Completar comunicaciones digitales | Cadena extremo a extremo con sincronización, FEC, OFDM/MIMO y métricas — **hecho** |
 | SG-22 | Audio, voz, imagen y vídeo | Pipeline DCT/DPCM/LPC implementado; límites declarados en la matriz — **hecho en el alcance del laboratorio** |
-| SG-23 | Integración RF/óptica/espacial | APIs compartidas con Circuits, Physics y Aerospace; eliminar motores duplicados sin romper compatibilidad |
+| SG-23 | Integración RF/óptica/espacial | Delegación canónica RF (conversiones S y Touchstone a Circuits) y motor único comms (Q/pulsos/BER/geometrías), con tests de equivalencia — **hecho** |
 | SG-24 | DSP implementable | Punto fijo completo, coste/latencia y exportación de código biquad existente — **hecho en el alcance del laboratorio** |
 | SG-25 | UI y certificación | Pestañas 13–17 integradas en el sistema visual existente y tests UI reconciliados a 17 pestañas — **hecho en UI/suite local; CI remota fuera de esta rama** |
 

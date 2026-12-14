@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: MIT
+"""Inventario de certificacion de SignalsLab (una fila por familia del alcance).
+
+Cada item IMPLEMENTADO exige su fichero de tests existente; cada item
+FRONTERA exige un motivo explicito (frontera entre laboratorios o limite
+documentado de alcance, no una implementacion a medias). Lo lee
+`tools/signals_cert_gate.py`.
+"""
+
+from __future__ import annotations
+
+ESTADOS = ("IMPLEMENTADO", "FRONTERA")
+
+# (id, familia, alcance, estado, evidencia/motivo)
+ITEMS = [
+    ("S-01", "SST", "Biblioteca de señales, modelo y audio", "IMPLEMENTADO", "tests/test_signals_domain_core.py"),
+    ("S-02", "SST", "Sistemas LTI, convolución y funciones de transferencia", "IMPLEMENTADO", "tests/test_signals_inverse_read_and_lti.py"),
+    ("S-03", "SST", "Espectro, DTFT y lectura inversa", "IMPLEMENTADO", "tests/test_signals_exhaustive_audit.py"),
+    ("S-04", "SST", "Ventanas y medidas espectrales", "IMPLEMENTADO", "tests/test_signals_domain_core.py"),
+    ("S-05", "SST", "Muestreo, reconstruccion, cuantizacion y punto fijo DSP", "IMPLEMENTADO", "tests/test_signals_fixed_point_dsp.py"),
+    ("S-06", "SST", "Modulacion AM/FM (con demod FM), FDM y TDM", "IMPLEMENTADO", "tests/test_signals_trs.py"),
+    ("S-07", "SST", "FIR por ventanas/muestreo en frecuencia y Parks-McClellan (Remez)", "IMPLEMENTADO", "tests/test_signals_fir_parks_mcclellan.py"),
+    ("S-08", "SST", "IIR completo: Butterworth, Chebyshev I/II y eliptico a SOS", "IMPLEMENTADO", "tests/test_signals_iir_prototypes.py"),
+    ("S-09", "SST", "Parks-McClellan: alternancia, convergencia y longitud minima", "IMPLEMENTADO", "tests/test_signals_fir_parks_mcclellan.py"),
+    ("S-10", "SST", "STFT/ISTFT (WOLA/COLA) y Welch", "IMPLEMENTADO", "tests/test_signals_audit_fixes.py"),
+    ("S-11", "SST", "Multirrate directo y polifasico con caracterizacion", "IMPLEMENTADO", "tests/test_signals_polyphase_multirate.py"),
+    ("TRS-1", "TRS", "Procesos discretos: AR/MA/ARMA, autocorrelacion, PSD, ergodicidad", "IMPLEMENTADO", "tests/test_signals_stochastic_processes.py"),
+    ("TRS-2", "TRS", "Deteccion binaria/M-aria, ROC, coloreado y energia", "IMPLEMENTADO", "tests/test_signals_signal_detection.py"),
+    ("TRS-3", "TRS", "Estimacion ML/MAP/LS, CRB, AR (YW/Burg/cov) y canal LS/MMSE", "IMPLEMENTADO", "tests/test_signals_parameter_estimation.py"),
+    ("TRS-4", "TRS", "Wiener causal/no causal, prediccion, cancelacion y espectral", "IMPLEMENTADO", "tests/test_signals_wiener_filtering.py"),
+    ("TRS-5", "TRS", "Adaptativo LMS/NLMS/RLS con misadjustment y seguimiento", "IMPLEMENTADO", "tests/test_signals_adaptive_filtering.py"),
+    ("TRS-6", "TRS", "DCT/KLT/wavelets/QMF y compresion imagen/video/audio/LPC", "IMPLEMENTADO", "tests/test_signals_media_compression.py"),
+    ("TRS-7", "TRS", "Arrays de sensores: DAS/MVDR/DoA/TDOA/Kalman", "IMPLEMENTADO", "tests/test_signals_sensor_array_processing.py"),
+    ("COM-1", "COMMS", "Sincronizacion: Kay CFO, PLL, Gardner y timing ML", "IMPLEMENTADO", "tests/test_signals_carrier_symbol_synchronization.py"),
+    ("COM-2", "COMMS", "FEC: convolucional/Viterbi, Hamming, LDPC PEG+BP, polar SC, turbo BCJR", "IMPLEMENTADO", "tests/test_signals_channel_coding.py"),
+    ("COM-3", "COMMS", "OFDM: IFFT/CP, multipath, pilotos, CFO, PAPR y BER", "IMPLEMENTADO", "tests/test_signals_ofdm_modulation.py"),
+    ("COM-4", "COMMS", "MIMO: capacidad, precodificacion, Alamouti y diversidad", "IMPLEMENTADO", "tests/test_signals_mimo_communications.py"),
+    ("COM-5", "COMMS", "Deterioros avanzados, EVM/MER y Monte Carlo BER", "IMPLEMENTADO", "tests/test_signals_trs_advanced.py"),
+    ("SG23-RF1", "SG23", "Conversiones S/ABCD/Z/Y y cascada delegadas a rf.sparams/rf.networks (Decimal canonico)", "IMPLEMENTADO", "tests/test_signals_sg23_delegation.py"),
+    ("SG23-RF2", "SG23", "Touchstone delegada a circuits.touchstone (v1/v2, conversion Y/Z/H/G a S)", "IMPLEMENTADO", "tests/test_signals_sg23_delegation.py"),
+    ("SG23-RF3", "SG23", "Stub matching (simple/doble) validado contra el cascado canonico y calc_doble_stub", "IMPLEMENTADO", "tests/test_signals_sg23_delegation.py"),
+    ("SG23-COM1", "SG23", "q_func, pulsos RC/RRC y BER exacta delegados a comms (Decimal)", "IMPLEMENTADO", "tests/test_signals_sg23_delegation.py"),
+    ("SG23-COM2", "SG23", "Geometria de constelaciones delegada a comms con adaptador de etiquetas Gray", "IMPLEMENTADO", "tests/test_signals_sg23_delegation.py"),
+    ("FR-RF", "FRONTERA", "Ownership RF/líneas/Smith/Touchstone n-puertos: CircuitsLab canonico", "FRONTERA", "SignalsLab delega conversiones y Touchstone en rf.sparams/rf.networks/circuits.touchstone; rf_lineas/rf_sistemas (calculadoras de ejercicio Decimal/string) son la API de CircuitsLab y signals/rf_lines conserva solvers flotantes de laboratorio validados contra ellas."),
+    ("FR-COMMS", "FRONTERA", "Motor unico comms: primitivas canonicas en comms; composicion QAM exacta y etiquetado Gray de SignalsLab como adaptador", "FRONTERA", "comms es canonico para Q/pulsos/BER exacta/geometrias; la SER exacta de QAM cuadrado (2p-p^2 sobre la Q canonica) y las etiquetas historicas de trs_digital son capa adaptadora documentada, no un segundo motor de calculo."),
+    ("FR-VIDEO", "FRONTERA", "Video avanzado (compensacion de movimiento, entropia contextual H.264+)", "FRONTERA", "Fuera del nucleo del laboratorio: el alcance implementado es DCT intra + prediccion DPCM temporal con PSNR/tasa medibles (media_compression.compress_video_dct)."),
+    ("FR-TURBO", "FRONTERA", "Terminacion de cola en turbo", "FRONTERA", "Convencion del bloque: segmento truncado sin cola, estados finales libres en BCJR; la decodificacion es exacta para esa definicion del codigo (channel_coding.turbo_encode/decode)."),
+    ("FR-HW", "FRONTERA", "Sintesis FPGA/ASIC y flats DSP", "FRONTERA", "Ownership de DigitalDesignLab: SignalsLab aporta punto fijo, coste/latencia y generacion de codigo (CodeGenerator); no sintetiza hardware."),
+    ("FR-MATH", "FRONTERA", "Matematica pura de senales simbolica", "FRONTERA", "Ownership de MathLab segun la frontera fijada en SIGNALS_LAB seccion 3.1: SignalsLab consume su motor y aporta escenas, simulacion y visualizacion."),
+]

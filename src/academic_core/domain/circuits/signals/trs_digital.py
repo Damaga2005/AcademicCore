@@ -24,6 +24,24 @@ import random
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
+from decimal import Decimal
+
+from academic_core.domain.circuits.comms.constellation import (
+    bpsk_constellation,
+    mqam_constellation,
+    mpsk_constellation,
+    qpsk_constellation,
+)
+from academic_core.domain.circuits.comms.metrics import (
+    ber_bfsk,
+    ber_bpsk,
+    ber_qpsk,
+    q_function as _comms_q_function,
+    ser_mpsk_approx,
+    spectral_efficiency as _comms_spectral_efficiency,
+)
+from academic_core.domain.circuits.comms.pulse import raised_cosine as _comms_raised_cosine
+from academic_core.domain.circuits.comms.pulse import root_raised_cosine as _comms_root_raised_cosine
 from academic_core.domain.circuits.signals.conv import sinc
 
 
@@ -32,14 +50,17 @@ from academic_core.domain.circuits.signals.conv import sinc
 # ---------------------------------------------------------------------------
 
 def q_func(x: float) -> float:
-    """Calcula la funció Q(x) gaussiana estàndard: Q(x) = 0.5 * erfc(x / sqrt(2))."""
+    """Función Q gaussiana delegada al motor canónico comms (Decimal).
+
+    Misma definición Q(x) = 0.5*erfc(x/sqrt(2)) que el motor Decimal de
+    Circuits (`comms.metrics.q_function`); la simetría para x<0 se
+    conserva en este adaptador flotante.
+    """
     if x < 0:
         return 1.0 - q_func(-x)
-    return 0.5 * math.erfc(x / math.sqrt(2.0))
+    return float(_comms_q_function(Decimal(str(x))))
 
 
-# ---------------------------------------------------------------------------
-# Còdigu de Línia (Line Codes)
 # ---------------------------------------------------------------------------
 
 class LineCodeType(str, enum.Enum):
@@ -212,48 +233,25 @@ def compute_line_code_psd_result(
 # ---------------------------------------------------------------------------
 
 def raised_cosine_pulse(t: float, t_sym: float, alpha: float) -> float:
-    """Calcula el valor instantani del pols en Coseno Alzado (Raised Cosine) p_RC(t).
+    """Polso en Coseno Alzado p_RC(t), delegado al motor canónico comms.
 
-    p(t) = sinc(t / T) * [ cos(pi * alpha * t / T) / (1 - (2 * alpha * t / T)^2) ]
+    p(t) = sinc(t/T) * cos(pi*alpha*t/T) / (1 - (2*alpha*t/T)^2), con los
+    limites cerrados en t=0 y en la singularidad |2*alpha*t/T|=1
+    evaluados por `comms.pulse.raised_cosine` en Decimal. El adaptador
+    conserva el contrato flotante historico (alpha recortado a [0,1]).
     """
     if t_sym <= 0:
         raise ValueError("El temps de símbol T ha de ser estrictament positiu.")
-    alpha = max(0.0, min(1.0, alpha))
-
-    tau = t / t_sym
-    if abs(tau) < 1e-9:
-        return 1.0
-
-    # Singularitats a 1 - (2*alpha*tau)^2 = 0 => tau = +- 1 / (2*alpha)
-    if alpha > 1e-6 and abs(abs(2.0 * alpha * tau) - 1.0) < 1e-5:
-        # Per la regla de L'Hôpital: (pi / 4) * sinc(1 / (2*alpha))
-        return (math.pi / 4.0) * sinc(1.0 / (2.0 * alpha))
-
-    sinc_val = sinc(tau)
-    num = math.cos(math.pi * alpha * tau)
-    den = 1.0 - (2.0 * alpha * tau) ** 2
-    return sinc_val * (num / den)
+    alpha_c = max(0.0, min(1.0, float(alpha)))
+    return float(_comms_raised_cosine(Decimal(str(t)), Decimal(str(t_sym)), Decimal(str(alpha_c))))
 
 
 def root_raised_cosine_pulse(t: float, t_sym: float, alpha: float) -> float:
-    """Calcula el pols en Arrel de Coseno Alzado (Root Raised Cosine, RRC) p_RRC(t)."""
+    """Polso en Arrel de Coseno Alzado p_RRC(t), delegado a comms (Decimal)."""
     if t_sym <= 0:
         raise ValueError("El temps de símbol T ha de ser estrictament positiu.")
-    alpha = max(0.0, min(1.0, alpha))
-    tau = t / t_sym
-
-    if abs(tau) < 1e-9:
-        return 1.0 - alpha + (4.0 * alpha / math.pi)
-
-    # Singularitats a 4*alpha*tau = +- 1 => tau = +- 1 / (4*alpha)
-    if alpha > 1e-6 and abs(abs(4.0 * alpha * tau) - 1.0) < 1e-5:
-        term1 = (1.0 + 2.0 / math.pi) * math.sin(math.pi / (4.0 * alpha))
-        term2 = (1.0 - 2.0 / math.pi) * math.cos(math.pi / (4.0 * alpha))
-        return (alpha / math.sqrt(2.0)) * (term1 + term2)
-
-    den = math.pi * tau * (1.0 - (4.0 * alpha * tau) ** 2)
-    num = math.sin(math.pi * tau * (1.0 - alpha)) + 4.0 * alpha * tau * math.cos(math.pi * tau * (1.0 + alpha))
-    return num / den
+    alpha_c = max(0.0, min(1.0, float(alpha)))
+    return float(_comms_root_raised_cosine(Decimal(str(t)), Decimal(str(t_sym)), Decimal(str(alpha_c))))
 
 
 @dataclass(frozen=True)
@@ -354,60 +352,75 @@ class ConstellationPoint:
     q: float
 
 
-def get_constellation_ideal_points(kind: ModulationKind) -> List[ConstellationPoint]:
-    """Retorna els punts ideals d'una constel·lació en el pla complex I/Q."""
-    pts: List[ConstellationPoint] = []
-
+def _comms_constellation_for(kind: ModulationKind):
+    """Geometria canonica comms (Decimal) para cada ModulationKind de signals."""
     if kind == ModulationKind.BPSK:
-        pts = [
-            ConstellationPoint(bits="0", symbol_index=0, i=-1.0, q=0.0),
-            ConstellationPoint(bits="1", symbol_index=1, i=1.0, q=0.0),
-        ]
-    elif kind == ModulationKind.QPSK:
-        # Normalització d'energia unitària Es = 1 => coordenades +- 1/sqrt(2)
-        c = 1.0 / math.sqrt(2.0)
-        pts = [
-            ConstellationPoint(bits="00", symbol_index=0, i=c, q=c),
-            ConstellationPoint(bits="01", symbol_index=1, i=-c, q=c),
-            ConstellationPoint(bits="11", symbol_index=2, i=-c, q=-c),
-            ConstellationPoint(bits="10", symbol_index=3, i=c, q=-c),
-        ]
-    elif kind == ModulationKind.PSK8:
-        # Punts en circumferència de radi 1
-        gray_8 = ["000", "001", "011", "010", "110", "111", "101", "100"]
-        for idx, bits in enumerate(gray_8):
-            theta = (2.0 * math.pi * idx) / 8.0
-            pts.append(ConstellationPoint(bits=bits, symbol_index=idx, i=math.cos(theta), q=math.sin(theta)))
-    elif kind == ModulationKind.QAM16:
-        # 16-QAM rectangular amb xarxa {-3, -1, 1, 3} normalitzada per sqrt(10)
-        norm = 1.0 / math.sqrt(10.0)
-        levels = [-3.0 * norm, -1.0 * norm, 1.0 * norm, 3.0 * norm]
-        gray_2 = ["00", "01", "11", "10"]
-        s_idx = 0
-        for r, q_val in enumerate(levels):
-            for col, i_val in enumerate(levels):
-                bits = gray_2[col] + gray_2[r]
-                pts.append(ConstellationPoint(bits=bits, symbol_index=s_idx, i=i_val, q=q_val))
-                s_idx += 1
-    elif kind == ModulationKind.QAM64:
-        # 64-QAM rectangular {-7, -5, -3, -1, 1, 3, 5, 7} normalitzada per sqrt(42)
-        norm = 1.0 / math.sqrt(42.0)
-        levels = [(-7.0 + 2.0 * k) * norm for k in range(8)]
-        gray_3 = ["000", "001", "011", "010", "110", "111", "101", "100"]
-        s_idx = 0
-        for r, q_val in enumerate(levels):
-            for col, i_val in enumerate(levels):
-                bits = gray_3[col] + gray_3[r]
-                pts.append(ConstellationPoint(bits=bits, symbol_index=s_idx, i=i_val, q=q_val))
-                s_idx += 1
-    elif kind == ModulationKind.BFSK:
-        # Espai ortogonal 2D
-        pts = [
+        return bpsk_constellation()
+    if kind == ModulationKind.QPSK:
+        return qpsk_constellation()
+    if kind == ModulationKind.PSK8:
+        return mpsk_constellation(8)
+    if kind == ModulationKind.QAM16:
+        return mqam_constellation(16)
+    if kind == ModulationKind.QAM64:
+        return mqam_constellation(64)
+    raise ValueError(f"Modulacion no soportada: {kind!r}")
+
+
+def get_constellation_ideal_points(kind: ModulationKind) -> List[ConstellationPoint]:
+    """Puntos ideales I/Q delegados a la geometria canonica comms.
+
+    El adaptador conserva la convencion de etiquetado Gray y el orden
+    de indices historicos de SignalsLab (que difieren en signo BPSK y
+    en la asignacion de bits QAM respecto a los sid de comms); las
+    coordenadas proceden del motor Decimal de comms.
+    """
+    if kind == ModulationKind.BFSK:
+        # BFSK no es una constelacion IQ en comms (son tonos FSK): se
+        # conserva la representacion ortogonal historica de SignalsLab.
+        return [
             ConstellationPoint(bits="0", symbol_index=0, i=1.0, q=0.0),
             ConstellationPoint(bits="1", symbol_index=1, i=0.0, q=1.0),
         ]
-
-    return pts
+    con = _comms_constellation_for(kind)
+    pts = list(con.points)
+    if kind == ModulationKind.BPSK:
+        # SignalsLab: bit 0 -> -1, bit 1 -> +1 (comms usa el signo opuesto por sid).
+        neg = min(pts, key=lambda pt: float(pt.coordinate.re))
+        pos = max(pts, key=lambda pt: float(pt.coordinate.re))
+        return [
+            ConstellationPoint(bits="0", symbol_index=0, i=float(neg.coordinate.re), q=float(neg.coordinate.im)),
+            ConstellationPoint(bits="1", symbol_index=1, i=float(pos.coordinate.re), q=float(pos.coordinate.im)),
+        ]
+    if kind in (ModulationKind.QPSK, ModulationKind.PSK8):
+        # comms ya usa Gray con el mismo orden sid que SignalsLab en QPSK/8-PSK.
+        return [
+            ConstellationPoint(
+                bits="".join(str(b) for b in pt.label),
+                symbol_index=pt.sid,
+                i=float(pt.coordinate.re),
+                q=float(pt.coordinate.im),
+            )
+            for pt in pts
+        ]
+    # QAM cuadrado: bits Gray por eje [I_gray, Q_gray], indice = fila*orden+columna.
+    order = 16 if kind == ModulationKind.QAM16 else 64
+    side = int(order ** 0.5)
+    norm = math.sqrt(2.0 * (order - 1) / 3.0)  # sqrt(10) 16-QAM, sqrt(42) 64-QAM
+    if order == 16:
+        gray_axis = ["00", "01", "11", "10"]
+    else:
+        gray_axis = ["000", "001", "011", "010", "110", "111", "101", "100"]
+    out: List[ConstellationPoint] = []
+    for pt in pts:
+        re = float(pt.coordinate.re)
+        im = float(pt.coordinate.im)
+        col = int(round((round(re * norm) + (side - 1)) / 2))
+        row = int(round((round(im * norm) + (side - 1)) / 2))
+        bits = gray_axis[col] + gray_axis[row]
+        out.append(ConstellationPoint(bits=bits, symbol_index=row * side + col, i=re, q=im))
+    out.sort(key=lambda p: p.symbol_index)
+    return out
 
 
 def simulate_noisy_constellation(
@@ -468,34 +481,33 @@ def simulate_noisy_constellation(
 # ---------------------------------------------------------------------------
 
 def compute_ber(kind: ModulationKind, eb_n0_db: float) -> float:
-    """Calcula la Probabilitat d'Error de Bit (BER / P_b) analítica exacta o fita ajustada."""
+    """BER analitica delegada al motor canonico comms donde es exacta.
+
+    BPSK/QPSK/BFSK: formulas exactas de `comms.metrics` (Decimal).
+    8-PSK: SER de comms / 3. 16/64-QAM: composicion exacta de QAM
+    cuadrado PS = 2p - p^2 con p evaluada por la Q canonica de comms
+    (la aproximacion de union de comms, `ser_mqam_approx`, difiere en
+    el termino p^2 y la usa el laboratorio de Circuitos).
+    """
     eb_n0_lin = 10.0 ** (eb_n0_db / 10.0)
-
-    if kind in (ModulationKind.BPSK, ModulationKind.QPSK):
-        # Pb = Q(sqrt(2 * Eb/N0))
-        return q_func(math.sqrt(2.0 * eb_n0_lin))
-
-    elif kind == ModulationKind.PSK8:
-        # Ps ~ 2 * Q(sqrt(2 * Es/N0) * sin(pi/M)), Es/N0 = 3 * Eb/N0, Pb ~ Ps / 3
-        ps = 2.0 * q_func(math.sqrt(6.0 * eb_n0_lin) * math.sin(math.pi / 8.0))
+    lin_d = Decimal(str(eb_n0_lin))
+    if kind == ModulationKind.BPSK:
+        return float(ber_bpsk(lin_d).value)
+    if kind == ModulationKind.QPSK:
+        return float(ber_qpsk(lin_d).value)
+    if kind == ModulationKind.BFSK:
+        return float(ber_bfsk(lin_d).value)
+    if kind == ModulationKind.PSK8:
+        ps = float(ser_mpsk_approx(8, Decimal(3) * lin_d).value)
         return min(0.5, ps / 3.0)
-
-    elif kind == ModulationKind.QAM16:
-        # M=16, k=4: P_sqrt = 2 * (1 - 1/4) * Q(sqrt( (3*4 / (16-1)) * Eb/N0 )) = 1.5 * Q(sqrt(0.8 * Eb/N0))
+    if kind == ModulationKind.QAM16:
         p_sqrt = 1.5 * q_func(math.sqrt(0.8 * eb_n0_lin))
-        ps = 2.0 * p_sqrt - p_sqrt**2
+        ps = 2.0 * p_sqrt - p_sqrt ** 2
         return min(0.5, ps / 4.0)
-
-    elif kind == ModulationKind.QAM64:
-        # M=64, k=6: P_sqrt = 2 * (1 - 1/8) * Q(sqrt( (3*6 / (64-1)) * Eb/N0 )) = 1.75 * Q(sqrt((18/63) * Eb/N0))
+    if kind == ModulationKind.QAM64:
         p_sqrt = 1.75 * q_func(math.sqrt((2.0 / 7.0) * eb_n0_lin))
-        ps = 2.0 * p_sqrt - p_sqrt**2
+        ps = 2.0 * p_sqrt - p_sqrt ** 2
         return min(0.5, ps / 6.0)
-
-    elif kind == ModulationKind.BFSK:
-        # BFSK coherent: Pb = Q(sqrt(Eb/N0))
-        return q_func(math.sqrt(eb_n0_lin))
-
     return 0.5
 
 
@@ -503,25 +515,26 @@ def compute_ber_curve(
     kind: ModulationKind,
     eb_n0_range_db: Sequence[float],
 ) -> List[float]:
-    """Calcula la corba completa de BER per a un rang de Eb/N0 en dB."""
+    """Curva BER completa sobre un rango Eb/N0 (delega en `compute_ber`)."""
     return [compute_ber(kind, val) for val in eb_n0_range_db]
 
 
 def shannon_spectral_efficiency(eb_n0_db: float, eta_guess: float = 1.0, max_iter: int = 15) -> float:
-    """Calcula l'eficiència espectral màxima de Shannon eta = C / B (bit/s/Hz).
+    """Eficiencia espectral de Shannon eta = log2(1 + eta*Eb/N0) por punto fijo.
 
-    eta = log2(1 + eta * (Eb/N0)) resolt per punt fix iteratiu.
-    Límit absolut: Eb/N0 >= ln(2) = -1.59 dB quan eta -> 0.
+    El log2 interior se delega a `comms.metrics.spectral_efficiency`.
+    Limite: eta -> 0 exige Eb/N0 >= ln(2) (-1.59 dB).
     """
     eb_n0_lin = 10.0 ** (eb_n0_db / 10.0)
     if eb_n0_lin <= math.log(2.0):
         return 0.0
-
     eta = eta_guess
     for _ in range(max_iter):
-        next_eta = math.log2(1.0 + eta * eb_n0_lin)
+        next_eta = float(_comms_spectral_efficiency(Decimal(str(eta * eb_n0_lin))).value)
         if abs(next_eta - eta) < 1e-5:
+            eta = next_eta
             break
         eta = 0.5 * (eta + next_eta)
-
     return max(0.0, eta)
+
+

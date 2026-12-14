@@ -1,5 +1,12 @@
 # SPDX-License-Identifier: MIT
-"""RF & Transmission Lines Domain Module.
+"""RF & Transmission Lines (adaptador SignalsLab sobre el motor canonico de Circuitos).
+
+Las conversiones S/ABCD/Z/Y, la cascada y Touchstone se delegan a los
+motores Decimal canonicos de Circuits (`rf.sparams`, `rf.networks`,
+`circuits.touchstone`); las calculadoras de linea/stub y los barridos
+son la capa de presentacion flotante del laboratorio.
+
+RF & Transmission Lines Domain Module.
 
 Comprehensive RF circuit theory, transmission line analysis, impedance matching,
 S-parameter matrix conversions, and Touchstone v1.1 (.s2p) format support.
@@ -21,7 +28,28 @@ from __future__ import annotations
 import cmath
 import math
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import List, Tuple
+
+from academic_core.domain.circuits.circuits.touchstone import (
+    RedTouchstone,
+    a_parametros_s,
+    escribe_touchstone,
+    lee_touchstone,
+)
+from academic_core.domain.circuits.control.errors import ControlError
+from academic_core.domain.circuits.math import DecimalComplex
+from academic_core.domain.circuits.rf.networks import cascade_abcd as _canon_cascade_abcd
+from academic_core.domain.circuits.rf.networks import make_abcd, make_y, make_z
+from academic_core.domain.circuits.rf.networks import (
+    abcd_to_y as _canon_abcd_to_y,
+    abcd_to_z as _canon_abcd_to_z,
+    y_to_abcd as _canon_y_to_abcd,
+    z_to_abcd as _canon_z_to_abcd,
+)
+from academic_core.domain.circuits.rf.sparams import SParameters as _CanonSParameters
+from academic_core.domain.circuits.rf.sparams import abcd_to_s as _canon_abcd_to_s
+from academic_core.domain.circuits.rf.sparams import s_to_abcd as _canon_s_to_abcd
 
 
 # Physical constants
@@ -609,108 +637,104 @@ class SMatrix:
 
 # Conversions between S, ABCD, Z, Y matrices
 
+def _dc(z: complex) -> DecimalComplex:
+    zc = complex(z)
+    return DecimalComplex(Decimal(str(zc.real)), Decimal(str(zc.imag)))
+
+
+def _cx(dc: DecimalComplex) -> complex:
+    return complex(float(dc.re), float(dc.im))
+
+
+def _canon_s(s: SMatrix) -> _CanonSParameters:
+    return _CanonSParameters(
+        _dc(s.s11), _dc(s.s12), _dc(s.s21), _dc(s.s22),
+        DecimalComplex(Decimal(str(s.z0)), Decimal(0)),
+    )
+
+
+def _from_canon_s(sp: _CanonSParameters, z0: float) -> SMatrix:
+    return SMatrix(s11=_cx(sp.s11), s21=_cx(sp.s21), s12=_cx(sp.s12), s22=_cx(sp.s22), z0=float(z0))
+
+
+def _abcd_tp(t: Tuple[complex, complex, complex, complex]):
+    return make_abcd(_dc(t[0]), _dc(t[1]), _dc(t[2]), _dc(t[3]))
+
+
+def _tp_tuple(m) -> Tuple[complex, complex, complex, complex]:
+    return (_cx(m.a11), _cx(m.a12), _cx(m.a21), _cx(m.a22))
+
+
+def _canon_call(fn, *args, **kwargs):
+    try:
+        return fn(*args, **kwargs)
+    except ControlError as exc:
+        msg = str(exc)
+        if "singular" in msg.lower():
+            raise ZeroDivisionError(msg) from exc
+        raise ValueError(msg) from exc
+
+
 def s_to_abcd(s: SMatrix) -> Tuple[complex, complex, complex, complex]:
-    """Convert S-parameters to ABCD transmission matrix (A, B, C, D)."""
-    s21 = s.s21
-    if abs(s21) < 1e-12:
-        s21 = complex(1e-12, 0.0)
-    z0 = s.z0
-    delta = s.delta
-    a = ((1.0 + s.s11) * (1.0 - s.s22) + s.s12 * s.s21) / (2.0 * s21)
-    b = z0 * ((1.0 + s.s11) * (1.0 + s.s22) - s.s12 * s.s21) / (2.0 * s21)
-    c = (1.0 / z0) * ((1.0 - s.s11) * (1.0 - s.s22) - s.s12 * s.s21) / (2.0 * s21)
-    d = ((1.0 - s.s11) * (1.0 + s.s22) + s.s12 * s.s21) / (2.0 * s21)
-    return a, b, c, d
+    """S -> ABCD delegado al motor canonico `rf.sparams` (Decimal)."""
+    if complex(s.s21) == 0:
+        raise ZeroDivisionError("S21 == 0: conversion S->ABCD singular")
+    m = _canon_call(_canon_s_to_abcd, _canon_s(s))
+    return _tp_tuple(m)
 
 
 def abcd_to_s(a: complex, b: complex, c: complex, d: complex, z0: float = 50.0) -> SMatrix:
-    """Convert ABCD matrix to S-parameter matrix with reference impedance Z0."""
-    denom = a + b / z0 + c * z0 + d
-    if abs(denom) < 1e-12:
-        denom = complex(1e-12, 0.0)
-    s11 = (a + b / z0 - c * z0 - d) / denom
-    s12 = 2.0 * (a * d - b * c) / denom
-    s21 = 2.0 / denom
-    s22 = (-a + b / z0 - c * z0 + d) / denom
-    return SMatrix(s11=s11, s21=s21, s12=s12, s22=s22, z0=z0)
+    """ABCD -> S delegado al motor canonico `rf.sparams`."""
+    denom = complex(a) + complex(b) / z0 + complex(c) * z0 + complex(d)
+    if denom == 0:
+        raise ZeroDivisionError("Denominador ABCD->S nulo")
+    ref = DecimalComplex(Decimal(str(z0)), Decimal(0))
+    sp = _canon_call(_canon_abcd_to_s, _abcd_tp((a, b, c, d)), ref)
+    return _from_canon_s(sp, z0)
 
 
 def s_to_z(s: SMatrix) -> Tuple[complex, complex, complex, complex]:
-    """Convert S-parameters to Impedance Z-matrix (Z11, Z12, Z21, Z22)."""
-    z0 = s.z0
-    delta = s.delta
-    denom = (1.0 - s.s11) * (1.0 - s.s22) - s.s12 * s.s21
-    if abs(denom) < 1e-12:
-        denom = complex(1e-12, 0.0)
-    z11 = z0 * ((1.0 + s.s11) * (1.0 - s.s22) + s.s12 * s.s21) / denom
-    z12 = z0 * (2.0 * s.s12) / denom
-    z21 = z0 * (2.0 * s.s21) / denom
-    z22 = z0 * ((1.0 - s.s11) * (1.0 + s.s22) + s.s12 * s.s21) / denom
-    return z11, z12, z21, z22
+    """S -> Z via ABCD canonicos (`rf.sparams` + `rf.networks`)."""
+    abcd = s_to_abcd(s)
+    z = _canon_call(_canon_abcd_to_z, _abcd_tp(abcd))
+    return _tp_tuple(z)
 
 
 def z_to_s(z11: complex, z12: complex, z21: complex, z22: complex, z0: float = 50.0) -> SMatrix:
-    """Convert Impedance Z-matrix to S-parameters with reference impedance Z0."""
-    denom = (z11 + z0) * (z22 + z0) - z12 * z21
-    if abs(denom) < 1e-12:
-        denom = complex(1e-12, 0.0)
-    s11 = ((z11 - z0) * (z22 + z0) - z12 * z21) / denom
-    s12 = 2.0 * z12 * z0 / denom
-    s21 = 2.0 * z21 * z0 / denom
-    s22 = ((z11 + z0) * (z22 - z0) - z12 * z21) / denom
-    return SMatrix(s11=s11, s21=s21, s12=s12, s22=s22, z0=z0)
+    """Z -> S via ABCD canonicos."""
+    zm = make_z(_dc(z11), _dc(z12), _dc(z21), _dc(z22))
+    abcd = _canon_call(_canon_z_to_abcd, zm)
+    return abcd_to_s(*_tp_tuple(abcd), z0=z0)
 
 
 def s_to_y(s: SMatrix) -> Tuple[complex, complex, complex, complex]:
-    """Convert S-parameters to Admittance Y-matrix (Y11, Y12, Y21, Y22)."""
-    z0 = s.z0
-    y0 = 1.0 / z0
-    denom = (1.0 + s.s11) * (1.0 + s.s22) - s.s12 * s.s21
-    if abs(denom) < 1e-12:
-        denom = complex(1e-12, 0.0)
-    y11 = y0 * ((1.0 - s.s11) * (1.0 + s.s22) + s.s12 * s.s21) / denom
-    y12 = y0 * (-2.0 * s.s12) / denom
-    y21 = y0 * (-2.0 * s.s21) / denom
-    y22 = y0 * ((1.0 + s.s11) * (1.0 - s.s22) + s.s12 * s.s21) / denom
-    return y11, y12, y21, y22
+    """S -> Y via ABCD canonicos."""
+    abcd = s_to_abcd(s)
+    y = _canon_call(_canon_abcd_to_y, _abcd_tp(abcd))
+    return _tp_tuple(y)
 
 
 def y_to_s(y11: complex, y12: complex, y21: complex, y22: complex, z0: float = 50.0) -> SMatrix:
-    """Convert Admittance Y-matrix to S-parameters with reference impedance Z0."""
-    y0 = 1.0 / z0
-    denom = (y11 + y0) * (y22 + y0) - y12 * y21
-    if abs(denom) < 1e-12:
-        denom = complex(1e-12, 0.0)
-    s11 = ((y0 - y11) * (y22 + y0) + y12 * y21) / denom
-    s12 = -2.0 * y12 * y0 / denom
-    s21 = -2.0 * y21 * y0 / denom
-    s22 = ((y11 + y0) * (y0 - y22) + y12 * y21) / denom
-    return SMatrix(s11=s11, s21=s21, s12=s12, s22=s22, z0=z0)
+    """Y -> S via ABCD canonicos."""
+    ym = make_y(_dc(y11), _dc(y12), _dc(y21), _dc(y22))
+    abcd = _canon_call(_canon_y_to_abcd, ym)
+    return abcd_to_s(*_tp_tuple(abcd), z0=z0)
 
 
 def cascade_abcd(
     abcd1: Tuple[complex, complex, complex, complex],
     abcd2: Tuple[complex, complex, complex, complex],
 ) -> Tuple[complex, complex, complex, complex]:
-    """Cascade two ABCD matrices: [A, B; C, D]_total = M1 * M2."""
-    a1, b1, c1, d1 = abcd1
-    a2, b2, c2, d2 = abcd2
-    a = a1 * a2 + b1 * c2
-    b = a1 * b2 + b1 * d2
-    c = c1 * a2 + d1 * c2
-    d = c1 * b2 + d1 * d2
-    return a, b, c, d
+    """Cascada ABCD delegada a `rf.networks.cascade_abcd` (Decimal)."""
+    m = _canon_call(_canon_cascade_abcd, (_abcd_tp(abcd1), _abcd_tp(abcd2)))
+    return _tp_tuple(m)
 
 
 def cascade_s_matrices(s1: SMatrix, s2: SMatrix) -> SMatrix:
-    """Cascade two 2-port S-parameter networks via ABCD matrix conversion."""
-    abcd1 = s_to_abcd(s1)
-    abcd2 = s_to_abcd(s2)
-    abcd_total = cascade_abcd(abcd1, abcd2)
+    """Cascada de redes S via ABCD canonicos."""
+    abcd_total = cascade_abcd(s_to_abcd(s1), s_to_abcd(s2))
     return abcd_to_s(*abcd_total, z0=s1.z0)
 
-
-# Canonical RF Network Generators
 
 def s_matrix_transmission_line(
     f_hz: float,
@@ -968,111 +992,25 @@ def simulate_stub_matched_network(
 # ---------------------------------------------------------------------------
 
 def parse_touchstone_s2p(content: str) -> SParameterSweep:
-    """Parse Touchstone v1.1 2-port (.s2p) S-parameter file format.
+    """Parsea Touchstone 2 puertos delegando en el motor canonico de Circuitos.
 
-    Supports:
-    - Frequency units: HZ, KHZ, MHZ, GHZ.
-    - Formats:
-      * RI (Real, Imaginary)
-      * DB (dB Magnitude, Angle in degrees)
-      * MA (Linear Magnitude, Angle in degrees)
-    - Full comment handling ('!' character)
-    - Reference resistance R <val> (default 50)
+    `circuits.touchstone.lee_touchstone` (Decimal, v1/v2) con conversion
+    a parametros S si el fichero trae Y/Z/H/G. Las frecuencias deben ser
+    estrictamente crecientes (contrato canonico); los errores se
+    traducen a ValueError conservando el contrato historico de esta API.
     """
-    lines = content.splitlines()
-
-    freq_mult = 1e9  # Default GHz
-    param_type = "S"
-    format_type = "DB"  # Default DB
-    r_ref = 50.0
-
-    raw_tokens: List[float] = []
-
-    for raw_line in lines:
-        # Strip comments
-        line = raw_line.split("!")[0].strip()
-        if not line:
-            continue
-
-        # Check for option line: starts with '#'
-        if line.startswith("#"):
-            opts = line[1:].strip().split()
-            idx = 0
-            while idx < len(opts):
-                tok = opts[idx].upper()
-                if tok in ("HZ", "KHZ", "MHZ", "GHZ"):
-                    if tok == "HZ":
-                        freq_mult = 1.0
-                    elif tok == "KHZ":
-                        freq_mult = 1e3
-                    elif tok == "MHZ":
-                        freq_mult = 1e6
-                    elif tok == "GHZ":
-                        freq_mult = 1e9
-                elif tok in ("S", "Y", "Z", "H", "G"):
-                    param_type = tok
-                elif tok in ("DB", "MA", "RI"):
-                    format_type = tok
-                elif tok == "R":
-                    if idx + 1 < len(opts):
-                        try:
-                            r_ref = float(opts[idx + 1])
-                            idx += 1
-                        except ValueError:
-                            pass
-                idx += 1
-            continue
-
-        # Split remaining line into numerical floats
-        tokens = line.split()
-        for tok in tokens:
-            try:
-                raw_tokens.append(float(tok))
-            except ValueError:
-                pass
-
-    # Each 2-port measurement requires 9 numbers:
-    # Freq S11_1 S11_2 S21_1 S21_2 S12_1 S12_2 S22_1 S22_2
-    num_blocks = len(raw_tokens) // 9
-    if num_blocks == 0:
-        raise ValueError("Invalid Touchstone .s2p: no complete 9-column measurement rows found.")
-
-    frequencies: List[float] = []
-    matrices: List[SMatrix] = []
-
-    def to_complex(n1: float, n2: float) -> complex:
-        if format_type == "RI":
-            return complex(n1, n2)
-        elif format_type == "DB":
-            mag = 10.0 ** (n1 / 20.0)
-            ang_rad = math.radians(n2)
-            return cmath.rect(mag, ang_rad)
-        else:  # "MA"
-            mag = n1
-            ang_rad = math.radians(n2)
-            return cmath.rect(mag, ang_rad)
-
-    for i in range(num_blocks):
-        base = i * 9
-        f_raw = raw_tokens[base]
-        freq_hz = f_raw * freq_mult
-
-        s11 = to_complex(raw_tokens[base + 1], raw_tokens[base + 2])
-        # Standard Touchstone order: S21 comes before S12!
-        s21 = to_complex(raw_tokens[base + 3], raw_tokens[base + 4])
-        s12 = to_complex(raw_tokens[base + 5], raw_tokens[base + 6])
-        s22 = to_complex(raw_tokens[base + 7], raw_tokens[base + 8])
-
-        frequencies.append(freq_hz)
-        matrices.append(SMatrix(s11=s11, s21=s21, s12=s12, s22=s22, z0=r_ref))
-
-    if len(frequencies) > 1:
-        # Standard Touchstone specification requires monotonically increasing frequency points
-        sorted_pairs = sorted(zip(frequencies, matrices), key=lambda pair: pair[0])
-        frequencies = [p[0] for p in sorted_pairs]
-        matrices = [p[1] for p in sorted_pairs]
-
-    return SParameterSweep(frequencies_hz=frequencies, s_matrices=matrices)
+    try:
+        red = lee_touchstone(content, puertos=2)
+        if red.parametro != "S":
+            red = a_parametros_s(red)
+    except Exception as exc:
+        raise ValueError(str(exc)) from exc
+    freqs = [float(f) for f in red.frecuencias]
+    mats: List[SMatrix] = []
+    z0 = float(red.z0[0]) if red.z0 else 50.0
+    for m in red.matrices:
+        mats.append(SMatrix(s11=_cx(m[0][0]), s21=_cx(m[1][0]), s12=_cx(m[0][1]), s22=_cx(m[1][1]), z0=z0))
+    return SParameterSweep(frequencies_hz=freqs, s_matrices=mats)
 
 
 def export_touchstone_s2p(
@@ -1082,57 +1020,38 @@ def export_touchstone_s2p(
     r_ref: float = 50.0,
     comment_header: str = "",
 ) -> str:
-    """Export SParameterSweep to Touchstone v1.1 2-port (.s2p) string."""
-    freq_unit = freq_unit.upper().strip()
-    if freq_unit not in ("HZ", "KHZ", "MHZ", "GHZ"):
-        freq_unit = "GHZ"
-    format_type = format_type.upper().strip()
-    if format_type not in ("DB", "MA", "RI"):
-        format_type = "DB"
+    """Exporta Touchstone v1 delegando el cuerpo en el motor canonico.
 
-    if freq_unit == "HZ":
-        scale = 1.0
-    elif freq_unit == "KHZ":
-        scale = 1e-3
-    elif freq_unit == "MHZ":
-        scale = 1e-6
-    else:
-        scale = 1e-9
-
-    lines: List[str] = []
-    lines.append("! Touchstone v1.1 2-Port S-Parameters File")
-    lines.append("! Exported by AcademicCore Signals & Systems Studio")
-    if comment_header:
-        for c in comment_header.splitlines():
-            lines.append(f"! {c}")
-    lines.append(f"# {freq_unit} S {format_type} R {r_ref:.1f}")
-    lines.append("! Freq               S11                 S21                 S12                 S22")
-    if format_type == "DB":
-        lines.append("! (units)          [dB  deg]           [dB  deg]           [dB  deg]           [dB  deg]")
-    elif format_type == "MA":
-        lines.append("! (units)          [mag deg]           [mag deg]           [mag deg]           [mag deg]")
-    else:
-        lines.append("! (units)          [Re   Im]           [Re   Im]           [Re   Im]           [Re   Im]")
-
-    def format_pair(c_val: complex) -> str:
-        if format_type == "RI":
-            return f"{c_val.real:10.5f} {c_val.imag:10.5f}"
-        elif format_type == "DB":
-            mag = abs(c_val)
-            db = 20.0 * math.log10(max(1e-6, mag))
-            deg = math.degrees(cmath.phase(c_val))
-            return f"{db:10.4f} {deg:8.2f}"
-        else:  # MA
-            mag = abs(c_val)
-            deg = math.degrees(cmath.phase(c_val))
-            return f"{mag:10.5f} {deg:8.2f}"
-
-    for f_hz, m in zip(sweep.frequencies_hz, sweep.s_matrices):
-        f_scaled = f_hz * scale
-        s11_str = format_pair(m.s11)
-        s21_str = format_pair(m.s21)
-        s12_str = format_pair(m.s12)
-        s22_str = format_pair(m.s22)
-        lines.append(f"{f_scaled:12.6f}  {s11_str}  {s21_str}  {s12_str}  {s22_str}")
-
-    return "\n".join(lines) + "\n"
+    `circuits.touchstone.escribe_touchstone` genera las lineas de datos;
+    la linea de opciones se reemite en el formato historico en mayusculas
+    de esta API (`# GHZ S DB R 50.0`). Unidades/formatos invalidos caen
+    a GHZ/DB como en el contrato historico.
+    """
+    freq_unit_u = str(freq_unit).upper().strip()
+    if freq_unit_u not in ("HZ", "KHZ", "MHZ", "GHZ"):
+        freq_unit_u = "GHZ"
+    format_u = str(format_type).upper().strip()
+    if format_u not in ("DB", "MA", "RI"):
+        format_u = "DB"
+    if not sweep.frequencies_hz or len(sweep.frequencies_hz) != len(sweep.s_matrices):
+        raise ValueError("El barrido necesita frecuencias y matrices alineados no vacios.")
+    r_d = Decimal(str(r_ref))
+    matrices = tuple(
+        ((_dc(m.s11), _dc(m.s12)), (_dc(m.s21), _dc(m.s22)))
+        for m in sweep.s_matrices
+    )
+    red = RedTouchstone(
+        puertos=2,
+        frecuencias=tuple(Decimal(str(f)) for f in sweep.frequencies_hz),
+        matrices=matrices,
+        z0=(r_d, r_d),
+    )
+    comentarios = tuple(c for c in str(comment_header).splitlines() if c.strip()) if comment_header else ()
+    text = escribe_touchstone(red, unidad=freq_unit_u, formato=format_u, version=1, comentarios=comentarios)
+    out_lines: List[str] = []
+    for line in text.splitlines():
+        if line.startswith("#"):
+            out_lines.append(f"# {freq_unit_u} S {format_u} R {r_ref:.1f}")
+        else:
+            out_lines.append(line)
+    return chr(10).join(out_lines) + chr(10)

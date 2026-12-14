@@ -2,7 +2,7 @@
 
 **Fecha de verificacion:** ejecucion local de la suite de señales sobre esta rama
 (`python -m pytest tests -k "test_signals or test_circuits_trs2" -q`, QT offscreen para UI):
-**362 tests, 0 fallos, 0 errores, 2 skipped** (conteo JUnit), salida limpia en ~110 s.
+**373 tests, 0 fallos, 0 errores, 2 skipped** (conteo JUnit), salida limpia en ~211 s (la delegacion Decimal de comms/Circuits anade coste; la suite SIGUE pasando sin SciPy por los importorskip).
 Esta matriz distingue *implementado y contrastado en tests nombrados* de
 *oraculo analitico independiente* (formula cerrada, fuerza bruta, SciPy/NumPy si estan
 disponibles) y de *validacion con ejercicios oficiales* (regla 11, casos ES-01..ES-40
@@ -62,8 +62,8 @@ Tractament del Senyal 230918.
 
 ## Fronteras y exclusiones documentadas (no son huecos del alcance SignalsLab)
 
-- **RF / lineas / Touchstone:** ownership canonico en CircuitsLab. `signals/rf_lines.py` se conserva como subconjunto heredado por compatibilidad de imports y la fachada lo expone (`trs_rf_*`); no cuenta como cobertura RF de TRS ni se duplica en la matriz de familias SST/TRS.
-- **Solape `comms/` (Circuits) vs `trs_digital.py` (Signals):** ambos motores coexisten por compatibilidad; SignalsLab usa `trs_digital`/`trs_advanced` y esta matriz. Consolidarlos en un unico motor es una refactorizacion entre laboratorios fuera de este alcance (pendiente de integracion SG-23, sin efecto en los resultados verificados aqui).
+- **RF / lineas / Touchstone (SG-23 cerrado):** ownership canonico en CircuitsLab ejercido por delegacion. `signals/rf_lines.py` es adaptador flotante sobre los motores Decimal canonicos: conversiones S/ABCD/Z/Y y cascada delegan en `rf.sparams` + `rf.networks`; Touchstone (v1/v2, conversion Y/Z/H/G a S) delega en `circuits.touchstone` (con cabecera historica en mayusculas en la exportacion). Los solvers de stubs y las calculadoras de linea de `rf_lineas` de Circuits (API Decimal/string de ejercicios) se cruzan con los solvers flotantes de SignalsLab (`solve_double_stub_matching` vs `calc_doble_stub` en `test_signals_sg23_delegation.py`). Lo que queda en signals es capa de presentacion/validacion de laboratorio, no un segundo motor de algebra RF.
+- **Motor unico de comunicaciones (SG-23 cerrado):** el motor canonico Decimal es `domain/circuits/comms`. `trs_digital.py` delega en el: `q_func` -> `comms.metrics.q_function`, pulsos RC/RRC -> `comms.pulse`, BER exacta BPSK/QPSK/BFSK y SER 8-PSK -> `comms.metrics`, Shannon -> `comms.metrics.spectral_efficiency`, y la geometria de constelaciones BPSK/QPSK/8-PSK/16-QAM/64-QAM procede de los constructores de `comms.constellation` (adaptador de etiquetas Gray/orden historico de SignalsLab; BFSK no tiene constelacion IQ en comms y conserva su representacion ortogonal). La SER exacta de QAM cuadrado (2p-p^2 sobre la Q canonica) es la composicion del adaptador; la aproximacion de union `ser_mqam_approx` de comms la usa CircuitsLab. Evidencia: `test_signals_sg23_delegation.py` compara adaptador y motor directo numero a numero.
 - **Video:** implementado codec DCT intra + prediccion DPCM temporal (`compress_video_dct`). Estandares con compensacion de movimiento y entropia contextual (H.264+) pertenecen a multimedia avanzada, fuera del nucleo de laboratorio.
 - **Turbo:** constituyentes RSC sin terminacion de cola (segmento truncado, estados finales libres): convencion del bloque documentada en `channel_coding.py`.
 - **Hardware:** modelo de coste, punto fijo y generacion de codigo C/MATLAB/Python para biquads; la sintesis FPGA/ASIC pertenece a DigitalDesignLab.
@@ -71,6 +71,7 @@ Tractament del Senyal 230918.
 
 ## Evidencia de ejecucion
 
+- **Gate global de SignalsLab (SG-25):** `python tools/signals_cert_gate.py` (inventario `tools/signals_cert_inventario.py`, 28 items sin parciales) sale con 0 y esta conectado en CI (`.github/workflows/ci.yml`, paso tras pytest en el job test). El gate verifica inventario, API publica (servicio + exportaciones), delegacion SG-23 numerica, marcadores de incompleto y las 17 pestañas UI; con `--tests` ejecuta ademas la suite de señales.
 - Suite de señales: `python -m pytest tests -k "test_signals or test_circuits_trs2" -q` en verde sobre esta rama (cifra en el informe de cierre de la tarea que introduce esta matriz).
 - Oraculos independientes usados por familia: formulas cerradas escritas en los tests, fuerza bruta (Viterbi ML, BCJR por enumeracion), NumPy/SciPy si estan disponibles (`importorskip`: la suite pasa tambien sin ellos), Monte Carlo sembrado con intervalos, e identidades exactas (reconstrucciones STFT/wavelet/QMF/OFDM/Alamouti a precision de maquina).
 - Validacion oficial (regla 11): ES-01..ES-40 de examenes UPC (2020-2025) en `test_signals_exam_acceptance.py` / `test_signals_calculators_dtmf_welch.py`, alimentados a traves de las entradas publicas del motor y comparados con la respuesta oficial transcrita. Las familias nuevas (Remez, polifase, TRS, OFDM/MIMO/FEC) se validan con oraculos analiticos/de referencia, no con examenes oficiales: asi consta, sin mezclar categorias.

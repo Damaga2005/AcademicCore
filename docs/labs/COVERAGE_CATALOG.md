@@ -981,9 +981,9 @@ Evidencia: multirate.py, polyphase_multirate.py.
 ## Reconciliación transversal de SignalsLab
 
 1. Los módulos trs_analog.py, trs_digital.py, trs_advanced.py y trs_noise_link.py describen comunicaciones y transmisión; no representan el temario de TRS 230918.
-2. rf_lines.py se solapa con RF de CircuitsLab y debe delegar en una API canónica de líneas, Smith, adaptación, S-parámetros y Touchstone.
-3. trs_noise_link.py duplica cálculos de Friis y enlace con circuits/rf_sistemas.py y satcom; pendiente unificar, según AE-12 de PENDIENTES_MOTOR_REDISENO_UI.md.
-4. domain/circuits/comms/ y signals/trs_digital.py se solapan en modulación, detección, canal y BER; pendiente consolidar.
+2. rf_lines.py delega las conversiones S/ABCD/Z/Y, la cascada y Touchstone en los motores canónicos Decimal de Circuits (rf.sparams, rf.networks, circuits.touchstone) — cerrado SG-23, evidencia en test_signals_sg23_delegation.py.
+3. trs_noise_link.py (Friis casa con t0, enlace con assumptions explicitas) sigue siendo el calculador flotante de SignalsLab; la cascada/ruido canonica Decimal de Circuits (rf_sistemas.calc_ruido_rf) es la referencia de CircuitsLab. La unificacion de presupuestos completos entre laboratorios sigue la frontera FR-RF de la matriz, sin duplicar el algebra S/Touchstone ya delegada.
+4. Motor unico de comunicaciones cerrado (SG-23): comms (Decimal) es canonico para Q, pulsos, BER exacta y geometrias de constelacion; trs_digital.py es adaptador flotante con etiquetas Gray historicas y la composicion exacta de SER QAM sobre la Q canonica.
 5. La evidencia ejecutable vigente (suite de señales en verde sobre esta rama, oáculos independientes por familia y casos ES de regla 11) se detalla en `SIGNALS_COVERAGE_MATRIX.md`; los puntos 2-4 siguientes son fronteras entre laboratorios documentadas en la matriz, no huecos del alcance SignalsLab.
 
 # 6. DIGITAL_DESIGN_LAB
