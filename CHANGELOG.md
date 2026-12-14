@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: B&B exacto hasta 1160 tareas (248ª capa)
+
+- El óptimo exacto con deadlines sube de 1140 a 1160 tareas con el presupuesto de 700000 nodos vigente (estructurado de 1160 en 673381 nodos). Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-12 — AerospaceLab: altitud kepleriana en E (247ª capa)
 
 - Nuevo `_altitude_from_eccentric_km` en el módulo por tema de órbita y línea «Alt. Kepler» en el widget (helper puro verificado sobre cerrados exactos y concordancia ISS con la altitud por muestras <1 km). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
