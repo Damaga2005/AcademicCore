@@ -4,17 +4,17 @@ Generado el 2026-12-11 desde `src/academic_core/domain/circuits/physics/inventar
 (`MAPA_PHY`, `SIMBOLOS_PHY`, `UI_PHY`, `GATES_PHY`), en cumplimiento de la
 oleada 1 / reconciliación inmediata (§9.24, §9.37 paso 1, §9.45.1). Puertas
 automáticas en `tests/test_fisica_nucleo_comun.py`: el mapa de operaciones cubre
-exactamente el registro `OPERACIONES` (309), todo símbolo público no-operación
+exactamente el registro `OPERACIONES` (310), todo símbolo público no-operación
 contrastado por AST está enlazado, y todo fichero citado (símbolo/UI/gate) existe.
 
 **Lectura honesta del estado:** `EXISTENTE-CÓDIGO` significa que la operación está
 registrada y contrastada con su muestra canónica (`audita_laboratorio_fisica()`
-309/309). No implica validación contra soluciones oficiales (regla 11 de
+310/310). No implica validación contra soluciones oficiales (regla 11 de
 `AGENTS.md`) ni cobertura completa del requisito PHY asignado. Los símbolos de la
 sección B son los públicos no-operación (las propias operaciones están en A); las
 funciones privadas y los helpers internos de cada motor quedan fuera del inventario.
 
-## A. Operaciones registradas (309)
+## A. Operaciones registradas (310)
 
 | Operación | Módulo | PHY-ID primario | Estado |
 |---|---|---|---|
@@ -191,6 +191,7 @@ funciones privadas y los helpers internos de cada motor quedan fuera del inventa
 | `rotacion_radio_variable` | `momento_cinetico.py` | PHY-MEC-005 | EXISTENTE-CÓDIGO |
 | `aberracion_cromatica_lente` | `problemas_clasicos.py` | PHY-OPT-001 | EXISTENTE-CÓDIGO |
 | `aberracion_esferica_lente` | `problemas_clasicos.py` | PHY-OPT-001 | EXISTENTE-CÓDIGO |
+| `dispersion_vidrio_catalogo` | `optica_trazado.py` | PHY-OPT-001 | EXISTENTE-CÓDIGO |
 | `aleta_e_intercambiador_cruzado` | `problemas_clasicos.py` | PHY-CAL-001 | EXISTENTE-CÓDIGO |
 | `balance_volumen_control` | `problemas_clasicos.py` | PHY-TER-001 | EXISTENTE-CÓDIGO |
 | `batidos_ondas` | `problemas_clasicos.py` | PHY-ACU-001 | EXISTENTE-CÓDIGO |

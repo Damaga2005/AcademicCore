@@ -346,6 +346,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "instrumentos_opticos_aumentos": cobertura_clasica.instrumentos_opticos_aumentos,
     "aberracion_cromatica_lente": problemas_clasicos.aberracion_cromatica_lente,
     "aberracion_esferica_lente": problemas_clasicos.aberracion_esferica_lente,
+    "dispersion_vidrio_catalogo": optica_trazado.dispersion_vidrio_catalogo,
 
     # 29. Óptica Ondulatoria, Interferencia, Difracción y Polarización
     "calculadora_interferencia_young_films": optica_ondulatoria.calculadora_interferencia_young_films,

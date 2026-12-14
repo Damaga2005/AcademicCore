@@ -1482,6 +1482,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
 
     # Oleada 8: tensor 3D y Seidel
     "tensor_tensiones_3d_principales": {"sxx_Pa": 100000000.0, "syy_Pa": 50000000.0, "szz_Pa": -20000000.0, "sxy_Pa": 30000000.0, "sxz_Pa": 0.0, "syz_Pa": 10000000.0},
+    "dispersion_vidrio_catalogo": {"vidrio": "N-BK7", "longitud_onda_um": 0.58756},
     "aberraciones_seidel_aplicacion": {"W040_esferica_lambdas": 0.05, "W131_coma_lambdas": 0.02, "W222_astigmatismo_lambdas": 0.03, "W220_curvatura_campo_lambdas": 0.01, "W311_distorsion_lambdas": 0.015, "altura_campo_relativa": 0.7, "longitud_onda_nm": 550.0},
 
     "oscilador_cuantico_armonico": {"masa_kg": 1e-25, "frecuencia_Hz": 1000000000000.0, "n": 2},

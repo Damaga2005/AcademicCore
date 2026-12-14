@@ -8,6 +8,7 @@ from typing import Any
 
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED, Seal
+from academic_core.domain.circuits.physics import datos_vidrios as _vidrios
 from academic_core.domain.circuits.physics.constantes import valor as _cte
 from academic_core.domain.circuits.physics.contrato import error, num, req
 
@@ -2216,5 +2217,74 @@ def trazado_optico_skew_3d(entrada: dict[str, Any], traza: Trace) -> dict[str, A
             ("trazado_meridional_y_skew_3d_centrado", "cumplida"),
             ("superficies_conicas_de_revolucion", "cumplida"),
             ("objeto_y_stop_suministrados", "cumplida"),
+        ),
+    }
+
+def dispersion_vidrio_catalogo(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Dispersion de un vidrio del catalogo SCHOTT con fuente (PHY-OPT-001).
+
+    Coeficientes de Sellmeier de tres terminos transcritos en
+    datos_vidrios (refractiveindex.info specs/SCHOTT-optical, catalogo
+    Zemax de SCHOTT 2017-01-20b, 293 K): el vidrio se pide por id de
+    catalogo y la longitud de onda debe caer en el rango declarado de la
+    fuente (fuera de rango: BAD_INPUT, sin extrapolar). Segundo camino:
+    nd (587.56 nm) y Vd (lineas F/d/C) recalculados desde Sellmeier frente
+    a los valores de catalogo transcritos (tol. 1e-5 en nd y 0.02 en Vd:
+    la fuente redondea nd a 5 decimales y Vd a 2).
+    """
+    vidrio = req(entrada, "vidrio")
+    if not isinstance(vidrio, str):
+        raise error("BAD_INPUT", "vidrio debe ser el id de catalogo SCHOTT (str)")
+    try:
+        datos = _vidrios.entrada_vidrio(vidrio)
+    except ValueError:
+        raise error("BAD_INPUT", f"vidrio de catalogo desconocido: {vidrio!r}") from None
+    lam = num(entrada, "longitud_onda_um")
+    lo = datos["lambda_min_um"]
+    hi = datos["lambda_max_um"]
+    if lam <= 0 or not (lo <= lam <= hi):
+        raise error("BAD_INPUT", f"longitud_onda_um={lam:g} fuera del rango de catalogo [{lo:g}, {hi:g}] um de {vidrio}")
+    n_lam = _vidrios.indice_n(vidrio, lam)
+    nd_calc = _vidrios.indice_n(vidrio, 0.58756)
+    nf = _vidrios.indice_n(vidrio, 0.48613)
+    nc = _vidrios.indice_n(vidrio, 0.65627)
+    vd_calc = (nd_calc - 1.0) / (nf - nc)
+    dif_nd = abs(nd_calc - datos["nd_fuente"])
+    dif_vd = abs(vd_calc - datos["Vd_fuente"])
+    verificado = dif_nd <= 1e-5 and dif_vd <= 0.02
+    traza.add(
+        kind="metodo", rule="optica.dispersion_vidrio_catalogo",
+        label=f"Dispersion Sellmeier SCHOTT ({vidrio})",
+        before=f"vidrio={vidrio}, lambda={lam:g} um",
+        after=f"n={n_lam:.6g}, nd={nd_calc:.6g} (fuente {datos['nd_fuente']:g}), Vd={vd_calc:.6g} (fuente {datos['Vd_fuente']:g})",
+        why="Sellmeier de catalogo a 293 K; segundo camino: nd/Vd de catalogo reproducidos desde los coeficientes.",
+    )
+    return {
+        "valores": {
+            "indice_n": n_lam,
+            "longitud_onda_um": lam,
+            "nd_calculado": nd_calc,
+            "nd_fuente": datos["nd_fuente"],
+            "Vd_calculado": vd_calc,
+            "Vd_fuente": datos["Vd_fuente"],
+            "codigo_vidrio": datos["codigo"],
+            "diferencia_nd": dif_nd,
+            "diferencia_Vd": dif_vd,
+        },
+        "unidades": {
+            "indice_n": "1",
+            "longitud_onda_um": "um",
+            "nd_calculado": "1",
+            "nd_fuente": "1",
+            "Vd_calculado": "1",
+            "Vd_fuente": "1",
+            "codigo_vidrio": "1",
+            "diferencia_nd": "1",
+            "diferencia_Vd": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "nd_vd_catalogo_desde_sellmeier", f"dif_nd={dif_nd:.3e}, dif_Vd={dif_vd:.3e}"),
+        "hipotesis": (
+            ("coeficientes_sellmeier_schott_293k", "cumplida"),
+            ("longitud_dentro_de_rango_fuente", "cumplida"),
         ),
     }
