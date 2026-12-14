@@ -128,3 +128,27 @@ def test_importa_level2_con_nsub_contra_ngspice():
     r = corre(circ, Analisis("OP"))
     v_lab = D(str(dict(r.puntos)["d"]))
     assert abs(v_lab - v_ng) <= D("0.01"), (v_lab, v_ng)
+
+def test_mos2_rapido_contra_exacto():
+    from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
+    from academic_core.domain.circuits.mna import rapido as R
+
+    c = Circuit("m2rap")
+    c.add(Component("V1", "V", q("5 V"), {"+": "vdd", "-": "0"}))
+    c.add(Component("V2", "V", q("2.5 V"), {"+": "g", "-": "0"}))
+    c.add(Component("R1", "R", q("1 kohm"), {"1": "vdd", "2": "d"}))
+    c.add(Component("M1", "M", None, {"D": "d", "G": "g", "S": "0", "B": "0"},
+                    {"polarity": "NMOS", "Model": "L2",
+                     "Kp": Quantity(D("2e-5"), _unit1(KP_DIM)), "Vto": q("1 V"),
+                     "Lambda": Quantity(D("0.02"), _unit1(LAMBDA_DIM)),
+                     "Phi": q("0.6 V"), "Gamma": q("0.5"),
+                     "W": q("10 um"), "Le": q("1 um"), "Tox": q("100 nm"),
+                     "Vmax": Quantity(D("1e5"), _unit1(__import__(
+                         "academic_core.domain.circuits.mna.mosfet",
+                         fromlist=["VELOCITY_DIM"]).VELOCITY_DIM))}))
+    sis = R.ensambla(c)
+    x = R.op(sis)
+    ex = corre(c, Analisis("OP"))
+    for red in ("d", "g"):
+        esperado = float(dict(ex.puntos)[red])
+        assert abs(sis.tension(x, red) - esperado) <= 1e-6 * max(1.0, abs(esperado))

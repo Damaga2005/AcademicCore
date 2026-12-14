@@ -53,7 +53,7 @@ class _F:
                  "Kp", "Vto", "Lambda", "Phi", "Gamma", "model", "N", "Ut",
                  "Idss", "Vp", "B", "Pb", "Is_g", "N_g", "Vt_g", "Rbm", "Irb",
                  "Cje", "Vje", "Mje", "Cjc", "Vjc", "Mjc", "Tf", "Tr", "Fc",
-                 "Tt", "Cjo")
+                 "Tt", "Cjo", "p2")
 
     def __init__(self, **kw):
         for k in self.__slots__:
@@ -118,10 +118,9 @@ def _params_mos(comp):
     from academic_core.domain.circuits.mna.mosfet import extract_mosfet_params
     p = extract_mosfet_params(comp)
     if getattr(p, "model", "L1") == "L2":
-        from academic_core.domain.circuits.mna.rapido import NoSoportado
-        raise NoSoportado(
-            f"{comp.ref}: MOSFET nivel 2 en el motor rápido (aún sin el puerto "
-            "flotante de mosfet_nivel2; cae al motor exacto)")
+        # puente: el puerto Decimal a 17 cifras (sin puerto flotante propio
+        # todavia; correcto y suficiente para OP/MC, lento en TRAN grande)
+        return _F(polarity=p.polarity, p2=p)
     return _F(polarity=p.polarity, Kp=float(p.Kp), Vto=float(p.Vto),
               Lambda=float(p.Lambda), Phi=float(p.Phi), Gamma=float(p.Gamma),
               model=p.model, N=float(p.N), Ut=float(p.Ut))
@@ -520,6 +519,21 @@ def _ekv_punto(vgs, vds, vsb, p):
 
 
 def _mos_punto(vd, vg, vs, vb, p):
+    if getattr(p, "p2", None) is not None:
+        from decimal import Decimal as _Dec
+        from decimal import localcontext as _lc
+
+        from academic_core.domain.circuits.mna.mosfet_nivel2 import (
+            mos2_operating_point,
+        )
+        with _lc() as _ctx:
+            _ctx.prec = 17
+            _op = mos2_operating_point(
+                _Dec(repr(vd)), _Dec(repr(vg)), _Dec(repr(vs)), _Dec(repr(vb)),
+                p.p2, _ctx)
+            if _op is None:
+                return None
+            return (float(_op[1]), float(_op[2]), float(_op[3]), float(_op[4]))
     """(IDM, gm, gds, gmb_num) en marco de polaridad, como `mos_operating_point`."""
     s = _sign_mos(p.polarity)
     vgs, vds, vsb = s * (vg - vs), s * (vd - vs), s * (vs - vb)
