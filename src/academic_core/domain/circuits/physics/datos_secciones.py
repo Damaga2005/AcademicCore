@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# Seccion LAB: §9.188 (ENDF/B-VII.1 235U).
 """Secciones eficaces evaluadas n+235U (ENDF/B-VII.1 via NNDC SigmaCalc).
 
 Transcripcion de las tablas interpretadas MF=3 (MT=1 total, MT=18 fision,

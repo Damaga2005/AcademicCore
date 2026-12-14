@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# Seccion LAB: §9.180 (catalogo SCHOTT).
 """Catalogo de vidrios opticos SCHOTT con fuente (refractiveindex.info, specs).
 
 Transcripcion de los YAML de la base de datos refractiveindex.info (CC0,

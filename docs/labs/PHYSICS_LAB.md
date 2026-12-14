@@ -8,7 +8,7 @@ Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D5)*
 
 ## Estado actual (2026-12-11) — leer primero
 
-> Resumen de una página del estado vigente. El detalle por área está en `PHYSICS_GAP_MATRIX.md` (veredictos §9.4–§9.12), el inventario operación a operación en `PHYSICS_INVENTARIO_PHY.md` (331 operaciones) y la entrega por oleadas en §9.46–§9.205 de este documento. Las secciones anteriores a §9.46 son especificación normativa e historia: sus cifras son fotografías de su fecha (véase el addendum anterior).
+> Resumen de una página del estado vigente. El detalle por área está en `PHYSICS_GAP_MATRIX.md` (veredictos §9.4–§9.12), el inventario operación a operación en `PHYSICS_INVENTARIO_PHY.md` (331 operaciones) y la entrega por oleadas en §9.46–§9.206 de este documento. Las secciones anteriores a §9.46 son especificación normativa e historia: sus cifras son fotografías de su fecha (véase el addendum anterior).
 
 **Vocabulario de esta tabla.** *Cubierto*: implementado con muestra canónica, tests y auditoría 331/331. *Parcial*: implementado con hueco concreto declarado (no cuenta como cubierto). *Excluido*: sin fuente completa en el repo o fuera de alcance declarado; nunca se inventan datos. *Validado externamente*: solo los casos enumerados de la matriz de validación (regla 11), no corrección general.
 
@@ -3108,3 +3108,7 @@ Octava especie integrada con el mismo ajuste por etapas: el PN 31P14N (YYLT, Zen
 # 9.205 MgO desde ExoMol LiTY a cuarto orden con dominio bajo declarado (rama `física`, 2026-12-14)
 
 Séptima especie integrada con el mismo ajuste por etapas: el MgO 24Mg16O (LiTY, Zenodo 5716733) a cuarto orden (vibracional Chebyshev grado 5 sobre v≤5 a J=0; rotacional por etapas v≤4/J≤20), con residuo máximo en dominio de 0,166 cm-1 conservado en la procedencia. El nivel v=6 de LiTY está perturbado (salto en la secuencia G(v) medido en la generación: la expansión no lo representa y las amplitudes entre dominios de ajuste oscilan), por lo que el dominio declarado se limita a v≤4/J≤20 y el ajuste vibracional es una interpolación local a v≤5, no una constante de Dunham global. Validación a través del motor: R(0) contra E(1,1)=775,87108 cm-1 transcrito. Matriz: 9.12.2 sigue Parcial-Cubierto con el hueco reducido a resto de especies sin fuente localizada (HCl, N2-X) y órdenes ≥7 inexistentes. Sin operaciones nuevas (331); suite 76 ficheros / 1033 tests, exit 0.
+
+# 9.206 Trazabilidad de sección en cabeceras de módulos de datos (rama `física`, 2026-12-14)
+
+Pasada menor sin cambio de comportamiento: se añaden las referencias de sección del LAB (§9.180 vidrios, §9.185 AME2020, §9.186–§9.187 vapor, §9.188 secciones eficaces, §9.196–§9.205 Dunham ExoMol) a la cabecera de los cinco módulos `datos_*.py` creados desde §9.180, cumpliendo la regla permanente de nombres por contenido con trazabilidad de wave en el docstring/cabecera (nunca en el nombre de fichero). Sin cambio de operaciones ni de tests: 331 operaciones, suite 76 ficheros / 1033 tests, exit 0.

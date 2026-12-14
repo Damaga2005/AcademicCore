@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# Secciones LAB: §9.186 (saturacion IAPWS-IF97), §9.187 (sobrecalentado).
 """Tabla de saturacion agua/vapor con fuente (IAPWS-IF97).
 
 Valores generados con la formulacion industrial IAPWS-IF97 (Wagner y

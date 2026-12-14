@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# Seccion LAB: §9.185 (AME2020).
 """Masas atomicas AME2020 con fuente (Atomic Mass Evaluation 2020).
 
 Transcripcion del fichero oficial mass.mas20 de la Atomic Mass Evaluation
