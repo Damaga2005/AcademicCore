@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: anomalía verdadera desde la excéntrica (225ª capa)
+
+- Conversión inversa E→ν en `aero_orbit_geometry` (módulo por tema) y línea ν-desde-E en el widget solo con e≥0,01 (helper puro verificado sobre cerrado exacto e ida-vuelta en sintéticos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: módulos por tema de aero_advanced (224ª capa)
 
 - Partición del panel/globo avanzado en módulos por tema (`aero_solvers`, geometrías de visibilidad/órbita/estación, `aero_globe_widget`, `aero_panel`) con `aero_advanced.py` como fachada; sin cambio de comportamiento. Puertas sin cambios (14 + 51).
