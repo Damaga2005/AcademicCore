@@ -337,15 +337,21 @@ def _texto_por_piezas(gris, caja: V.Caja, g: int, cancelacion) -> tuple[str, flo
     if rec.size == 0:
         return None
     b = (rec < 128).astype(np.uint8)
+    # el marco puede quedar dentro del recorte si el trazo es mas grueso que el margen:
+    # se borran las filas/columnas casi llenas de tinta (el borde) para que el triangulo
+    # del reloj, pegado a el, quede como componente propia (medido: cajas DFF de UCI)
+    if b.size:
+        b[(b.mean(axis=1) > 0.85)] = 0
+        b[:, (b.mean(axis=0) > 0.85)] = 0
     n, lab, st, _c = cv2.connectedComponentsWithStats(b, connectivity=8)
     alto, ancho = rec.shape
     letras, reloj, y_reloj = [], False, 0
     for k in range(1, n):
         x, y, w, h, a = (int(v) for v in st[k])
-        if x == 0 and w >= 2 * g and h >= 2 * g and h < alto - 2 * g and y > 0 and y + h < alto:
+        if x <= 2 * g and w >= 2 * g and h >= 2 * g and h < alto - 2 * g and y > 0 and y + h < alto:
             reloj, y_reloj = True, y + h // 2
             continue
-        if x == 0 or y == 0 or x + w >= ancho or y + h >= alto or a < 3 or 3 * h <= w:
+        if x == 0 or y == 0 or x + w >= ancho or y + h >= alto or a < 3 or w < 3 or h < 3 or 3 * h <= w:
             continue
         letras.append((y, x, w, h, k))
     if not letras or (len(letras) < 2 and not reloj):
@@ -405,6 +411,14 @@ def _texto_por_piezas(gris, caja: V.Caja, g: int, cancelacion) -> tuple[str, flo
                                   _LETRAS + "0123456789>", cancelacion=cancelacion)
                 if len(c) == 1 and (mejor is None or cf > mejor[1]):
                     mejor = (c, cf)
+                if mejor is not None and mejor[0].isalpha() and 2 * h <= hm:
+                    # un subíndice leído como letra («1» -> «Y»): relectura solo con
+                    # cifras, como en _rotulos, y solo si convence
+                    psd = V.palabras(pieza, psm=8, lista_blanca="0123456789", cancelacion=cancelacion)
+                    td = "".join(q.texto for q in psd).strip()
+                    cd = min((q.confianza for q in psd), default=0.0)
+                    if len(td) == 1 and td.isdigit() and cd >= 25:
+                        return td, cd
                 return mejor if mejor is not None else (None, 0.0)
             por_letras, conf_l = "", []
             for le in cuerpo:

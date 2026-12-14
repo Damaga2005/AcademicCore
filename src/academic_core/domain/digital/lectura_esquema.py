@@ -371,7 +371,7 @@ _PIN_DATO = {"D": "D", "1D": "D", "T": "T", "1T": "T", "J": "J", "1J": "J", "K":
 _PIN_RELOJ = frozenset({"CLK", "CK", "CP", "C", "C1", ">", "CLOCK"})
 _PIN_HABILITA = frozenset({"G", "EN", "E"})
 _PIN_Q = frozenset({"Q", "Q'", "QN", "/Q", "~Q", "NQ", "Q̄"})
-_PIN_Q_NUM = re.compile(r'^Q\d*' + '?$')
+_PIN_Q_NUM = re.compile(r"^Q\d*" + "'?$")
 #: entradas asíncronas (7474, 74112…): puesta a 1 y puesta a 0; con «'», «/» o «~» van
 #: activas a 0
 _PIN_PRE = frozenset({"PRE", "PR", "SET", "SD", "PRESET"})
