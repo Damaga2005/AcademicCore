@@ -185,6 +185,7 @@ _EXCEPCIONES: dict[str, str] = {
     "colision_relativista_multicuerpo": "PHY-PAR-002",
     "colision_relativista_multicuerpo_laboratorio": "PHY-PAR-002",
     "histeresis_play_preisach_elemental": "PHY-MAT-004",
+    "histeresis_preisach_campo_medio": "PHY-MAT-004",
     "niveles_moleculares_acoplados": "PHY-ATM-002",
     "secciones_eficaces_reaccion": "PHY-NUC-001",
     "niveles_moleculares_anarmonicos": "PHY-ATM-002",

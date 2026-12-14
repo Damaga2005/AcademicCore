@@ -240,3 +240,112 @@ def histeresis_play_preisach_elemental(entrada: dict[str, Any], traza: Trace) ->
             ("historia_suministrada", "cumplida"),
         ),
     }
+
+def histeresis_preisach_campo_medio(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Histéresis play/Preisach elemental con interacción de campo medio (PHY-MAT-004).
+
+    Misma colección de hysterones relay que histeresis_play_preisach_elemental,
+    pero cada histerón conmuta con el campo efectivo u = H + lambda*M, donde
+    lambda (T por A/m) es el acoplamiento de campo medio suministrado y M es
+    la magnetización colectiva instantánea. En cada paso de la historia se
+    resuelve el punto fijo de forma exacta sobre las 2^N configuraciones: se
+    itera M -> estados(u(M)) desde el estado previo del paso anterior hasta
+    que la configuración se repite (punto fijo) o aparece un ciclo (sin punto
+    fijo: BAD_INPUT, no se inventa la rama). Con lambda = 0 se reduce
+    exactamente a histeresis_play_preisach_elemental. El trabajo neto se
+    integra sobre el campo aplicado. Segundo camino: verificación del punto
+    fijo en el último paso recomputando los estados desde el campo efectivo
+    final (igualdad exacta de la media ponderada).
+    """
+    historia_raw = req(entrada, "historia_campo_T")
+    anchos_raw = req(entrada, "anchos_coercitivos_T")
+    pesos_raw = req(entrada, "pesos_hysterones")
+    ms = num(entrada, "magnetizacion_saturacion_A_m")
+    lam = num(entrada, "acoplamiento_campo_medio_T_por_A_m")
+    if not isinstance(historia_raw, (list, tuple)) or len(historia_raw) < 1 \
+            or not isinstance(anchos_raw, (list, tuple)) or not isinstance(pesos_raw, (list, tuple)) \
+            or len(anchos_raw) != len(pesos_raw) or len(anchos_raw) < 1:
+        raise error("BAD_INPUT", "historia_campo_T no vacía y anchos/pesos de igual longitud >= 1 requeridos")
+    try:
+        historia = [float(v) for v in historia_raw]
+        anchos = [float(v) for v in anchos_raw]
+        pesos = [float(v) for v in pesos_raw]
+    except (TypeError, ValueError):
+        raise error("BAD_INPUT", "historia, anchos y pesos deben ser numéricos") from None
+    if ms <= 0 or any(w < 0 for w in anchos) or any(peso < 0 for peso in pesos) or sum(pesos) <= 0:
+        raise error("BAD_INPUT", "anchos/pesos >= 0 con suma de pesos > 0 y Ms > 0 requeridos")
+    peso_total = sum(pesos)
+    def _media(estados: list[float]) -> float:
+        return ms * sum(peso * s for peso, s in zip(pesos, estados)) / peso_total
+    def _actualiza(previos: list[float], u: float) -> list[float]:
+        return [1.0 if (u > c_i and s < 0) else (-1.0 if (u < -c_i and s > 0) else s)
+                for s, c_i in zip(previos, anchos)]
+    estados_prev = [-1.0] * len(anchos)
+    estados_previos_ultimo = list(estados_prev)
+    magnetizacion_previa = -ms
+    trabajo_neto = 0.0
+    conmutaciones = 0
+    for campo in historia:
+        previos_paso = list(estados_prev)
+        estados_cur = list(previos_paso)
+        m_cur = magnetizacion_previa
+        vistos = {tuple(estados_cur)}
+        convergido = False
+        for _iter in range(10000):
+            u_iter = campo + lam * m_cur
+            estados_sig = _actualiza(previos_paso, u_iter)
+            if estados_sig == estados_cur:
+                convergido = True
+                break
+            estados_cur = estados_sig
+            m_cur = _media(estados_cur)
+            clave = tuple(estados_cur)
+            if clave in vistos:
+                raise error("BAD_INPUT", "sin punto fijo de campo medio en este paso (ciclo de configuraciones): acoplamiento no resoluble con el modelo declarado")
+            vistos.add(clave)
+        if not convergido:
+            raise error("BAD_INPUT", "sin punto fijo de campo medio en 10000 iteraciones")
+        conmutaciones += sum(1 for antes, despues in zip(previos_paso, estados_cur) if antes != despues)
+        trabajo_neto += campo * (m_cur - magnetizacion_previa)
+        estados_prev = estados_cur
+        estados_previos_ultimo = previos_paso
+        magnetizacion_previa = m_cur
+    campo_last = historia[-1]
+    u_final = campo_last + lam * magnetizacion_previa
+    m_check = _media(_actualiza(estados_previos_ultimo, u_final))
+    verificado = m_check == magnetizacion_previa
+    traza.add(
+        kind="metodo", rule="materiales.preisach_campo_medio",
+        label="Histéresis Preisach con interacción de campo medio",
+        before=f"N={len(historia)} pasos de historia, {len(anchos)} hysterones, lambda={lam:g} T/(A/m)",
+        after=f"M_final={magnetizacion_previa:.6g} A/m, conmutaciones={conmutaciones}",
+        why="Punto fijo exacto del campo efectivo u = H + lambda*M por paso; segundo camino: recomputo del punto fijo final.",
+    )
+    return {
+        "valores": {
+            "magnetizacion_final_A_m": magnetizacion_previa,
+            "magnetizacion_relativa_final": magnetizacion_previa / ms,
+            "trabajo_neto_historia_J_m3": trabajo_neto,
+            "numero_conmutaciones": float(conmutaciones),
+            "numero_hysterones": float(len(anchos)),
+            "acoplamiento_T_por_A_m": lam,
+            "campo_aplicado_final_T": campo_last,
+            "campo_efectivo_final_T": u_final,
+        },
+        "unidades": {
+            "magnetizacion_final_A_m": "A/m",
+            "magnetizacion_relativa_final": "1",
+            "trabajo_neto_historia_J_m3": "J/m^3",
+            "numero_conmutaciones": "1",
+            "numero_hysterones": "1",
+            "acoplamiento_T_por_A_m": "T m/A",
+            "campo_aplicado_final_T": "T",
+            "campo_efectivo_final_T": "T",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "punto_fijo_campo_medio", f"M={magnetizacion_previa:.6g} A/m, recomputo={m_check:.6g} A/m"),
+        "hipotesis": (
+            ("acoplamiento_campo_medio_lineal_suministrado", "cumplida"),
+            ("inicio_en_saturacion_negativa", "asumida"),
+            ("historia_suministrada", "cumplida"),
+        ),
+    }

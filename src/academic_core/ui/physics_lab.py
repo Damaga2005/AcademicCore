@@ -184,7 +184,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "recombinacion_srh", "contacto_metal_semiconductor",
         "superconductor_criticos",
         "cristalografia_reticular", "difusion_arrhenius", "vacantes_concentracion",
-        "magnetizacion_langevin_brillouin", "viscoelasticidad_kelvin_voigt", "histeresis_play_preisach_elemental",
+        "magnetizacion_langevin_brillouin", "viscoelasticidad_kelvin_voigt", "histeresis_play_preisach_elemental", "histeresis_preisach_campo_medio",
         "fracciones_fase_palanca", "masas_efectivas_dos", "cuasi_fermi_no_equilibrio",
         "niveles_atomicos_hidrogenoides", "colision_relativista_conservacion",
         "niveles_moleculares_rotovibracionales", "niveles_moleculares_acoplados", "niveles_moleculares_anarmonicos", "niveles_moleculares_distorsion_centrifuga", "niveles_moleculares_orden_superior", "niveles_moleculares_tercer_orden", "niveles_moleculares_cuarto_orden", "niveles_moleculares_quinto_orden", "niveles_moleculares_sexto_orden", "umbral_produccion_relativista",

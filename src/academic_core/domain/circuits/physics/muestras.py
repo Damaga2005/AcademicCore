@@ -1489,6 +1489,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
 
     "colision_relativista_creacion": {"masa_proyectil_kg": 1.67262192369e-27, "masa_blanco_kg": 1.67262192369e-27, "masa_producto1_kg": 1.67262192369e-27, "masa_producto2_kg": 5.017865771070001e-27, "energia_proyectil_total_J": 1.2026220927881005e-09},
 
+    "histeresis_preisach_campo_medio": {"historia_campo_T": [0.5, 0.0, -0.25], "anchos_coercitivos_T": [0.1], "pesos_hysterones": [1.0], "magnetizacion_saturacion_A_m": 10.0, "acoplamiento_campo_medio_T_por_A_m": 0.02},
     "histeresis_play_preisach_elemental": {"historia_campo_T": [-0.05, -0.045, -0.04, -0.035, -0.03, -0.025, -0.02, -0.015, -0.01, -0.005, 0.0, 0.005, 0.01, 0.015, 0.02, 0.025, 0.03, 0.035, 0.04, 0.045, 0.05, 0.045, 0.04, 0.035, 0.03, 0.025, 0.02, 0.015, 0.01, 0.005, 0.0, -0.005, -0.01, -0.015, -0.02, -0.025, -0.03, -0.035, -0.04, -0.045, -0.05, -0.045, -0.04, -0.035, -0.03, -0.025, -0.02, -0.015, -0.01, -0.005, 0.0, 0.005, 0.01, 0.015, 0.02], "anchos_coercitivos_T": [0.001, 0.005, 0.02], "pesos_hysterones": [0.4, 0.35, 0.25], "magnetizacion_saturacion_A_m": 400000.0},
     "niveles_moleculares_acoplados": {"frecuencia_vibracion_Hz": 6e13, "constante_rotacional_Hz": 3e9, "constante_acoplamiento_Hz": 3e7, "rama": "R", "v_inicial": 0, "J_inicial": 0},
 

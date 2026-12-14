@@ -455,6 +455,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "colision_relativista_multicuerpo": particulas_reacciones.colision_relativista_multicuerpo,
     "colision_relativista_multicuerpo_laboratorio": particulas_reacciones.colision_relativista_multicuerpo_laboratorio,
     "histeresis_play_preisach_elemental": materiales_respuesta.histeresis_play_preisach_elemental,
+    "histeresis_preisach_campo_medio": materiales_respuesta.histeresis_preisach_campo_medio,
     "niveles_moleculares_acoplados": niveles_moleculares.niveles_moleculares_acoplados,
     "secciones_eficaces_reaccion": particulas_reacciones.secciones_eficaces_reaccion,
     "niveles_moleculares_anarmonicos": niveles_moleculares.niveles_moleculares_anarmonicos,

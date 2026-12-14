@@ -4,17 +4,17 @@ Generado el 2026-12-11 desde `src/academic_core/domain/circuits/physics/inventar
 (`MAPA_PHY`, `SIMBOLOS_PHY`, `UI_PHY`, `GATES_PHY`), en cumplimiento de la
 oleada 1 / reconciliación inmediata (§9.24, §9.37 paso 1, §9.45.1). Puertas
 automáticas en `tests/test_fisica_nucleo_comun.py`: el mapa de operaciones cubre
-exactamente el registro `OPERACIONES` (312), todo símbolo público no-operación
+exactamente el registro `OPERACIONES` (313), todo símbolo público no-operación
 contrastado por AST está enlazado, y todo fichero citado (símbolo/UI/gate) existe.
 
 **Lectura honesta del estado:** `EXISTENTE-CÓDIGO` significa que la operación está
 registrada y contrastada con su muestra canónica (`audita_laboratorio_fisica()`
-312/312). No implica validación contra soluciones oficiales (regla 11 de
+313/313). No implica validación contra soluciones oficiales (regla 11 de
 `AGENTS.md`) ni cobertura completa del requisito PHY asignado. Los símbolos de la
 sección B son los públicos no-operación (las propias operaciones están en A); las
 funciones privadas y los helpers internos de cada motor quedan fuera del inventario.
 
-## A. Operaciones registradas (312)
+## A. Operaciones registradas (313)
 
 | Operación | Módulo | PHY-ID primario | Estado |
 |---|---|---|---|
@@ -282,15 +282,16 @@ funciones privadas y los helpers internos de cada motor quedan fuera del inventa
 | `calculadora_vibracions_ones_harmonica_optica` | `vibracions_ones_optica.py` | PHY-WAV-001 | EXISTENTE-CÓDIGO |
 
 | `simulacion_calor_2d_explicita` | `simulacion.py` | PHY-CMP-002 | EXISTENTE-CÓDIGO |
-| `magnetizacion_langevin_brillouin` | `optica_trazado.py` | PHY-MAT-004 | EXISTENTE-CÓDIGO |
-| `viscoelasticidad_kelvin_voigt` | `optica_trazado.py` | PHY-MAT-005 | EXISTENTE-CÓDIGO |
+| `magnetizacion_langevin_brillouin` | `materiales_respuesta.py` | PHY-MAT-004 | EXISTENTE-CÓDIGO |
+| `viscoelasticidad_kelvin_voigt` | `materiales_respuesta.py` | PHY-MAT-005 | EXISTENTE-CÓDIGO |
 | `niveles_moleculares_rotovibracionales` | `optica_trazado.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
 | `umbral_produccion_relativista` | `particulas_reacciones.py` | PHY-PAR-002 | EXISTENTE-CÓDIGO |
 | `tensor_tensiones_3d_principales` | `optica_trazado.py` | PHY-FLU-001 | EXISTENTE-CÓDIGO |
 | `aberraciones_seidel_aplicacion` | `optica_trazado.py` | PHY-OPT-001 | EXISTENTE-CÓDIGO |
 | `oscilador_cuantico_armonico` | `cuantica_estados.py` | PHY-QNT-001 | EXISTENTE-CÓDIGO |
 | `colision_relativista_creacion` | `particulas_reacciones.py` | PHY-PAR-002 | EXISTENTE-CÓDIGO |
-| `histeresis_play_preisach_elemental` | `optica_trazado.py` | PHY-MAT-004 | EXISTENTE-CÓDIGO |
+| `histeresis_play_preisach_elemental` | `materiales_respuesta.py` | PHY-MAT-004 | EXISTENTE-CÓDIGO |
+| `histeresis_preisach_campo_medio` | `materiales_respuesta.py` | PHY-MAT-004 | EXISTENTE-CÓDIGO |
 | `niveles_moleculares_acoplados` | `optica_trazado.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
 | `secciones_eficaces_reaccion` | `optica_trazado.py` | PHY-NUC-001 | EXISTENTE-CÓDIGO |
 | `niveles_moleculares_anarmonicos` | `optica_trazado.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
