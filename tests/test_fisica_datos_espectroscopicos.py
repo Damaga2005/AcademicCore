@@ -411,3 +411,26 @@ def test_kcl_procedencia_residuos():
     assert "Barton" in dx.PROCEDENCIA_KCL_EXOMOL["fuente"]
     assert dx.PROCEDENCIA_KCL_EXOMOL["residuo_max_cm1_dominio"] == pytest.approx(0.03459785664563242, rel=1e-9)
     assert dx.KCL_CRUDOS_CM1["A1"] == pytest.approx(279.8925, abs=0.01)
+
+
+def test_nah_cuarto_desde_exomol():
+    # Niveles transcritos Rivlin (23Na1H): (1,1)=1142.499841,
+    # (0,1)=9.668285, (2,2)=2255.597788 cm-1. R(0) contra E(1,1).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_nah_cm1(1, 1) == pytest.approx(1142.499841, abs=0.02)
+    assert dx.nivel_nah_cm1(0, 1) == pytest.approx(9.668285, abs=0.005)
+    assert dx.nivel_nah_cm1(2, 2) == pytest.approx(2255.597788, abs=0.02)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_nah_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(1142.499841, abs=0.02)
+
+
+def test_nah_dominio_declarado():
+    # Dominio bajo declarado v<=2/J<=10: fuera de el la expansion no
+    # representa Rivlin (residuo medido 28.44 cm-1 en v<=9/J<=40).
+    # Solo el isotopologo principal 23Na1H; el registro 23Na2H es NaD.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_NAH_EXOMOL["residuo_max_cm1_dominio_v2_J10"] == pytest.approx(0.09361477445236233, rel=1e-9)
+    assert "v<=2" in dx.PROCEDENCIA_NAH_EXOMOL["dominio"]
+    assert "23Na2H" in dx.PROCEDENCIA_NAH_EXOMOL["dominio"]
+    assert dx.NAH_CRUDOS_CM1["A1"] == pytest.approx(1171.7452, abs=0.01)
