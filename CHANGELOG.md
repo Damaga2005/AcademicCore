@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: módulos por tema de spacecraft_systems (223ª capa)
+
+- Partición del archivo monolítico de sistemas de nave en módulos por tema (`spacecraft_*`, `contact_scheduling`, `optical_pat`, `gnss_ins_navigation`, `mission_operations`, `launch_ascent`) con `spacecraft_systems.py` como fachada re-exportadora; sin cambio de comportamiento. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 1000 tareas (222ª capa)
 
 - El óptimo exacto con deadlines sube de 980 a 1000 tareas y el presupuesto por defecto a 550000 nodos (estructurado de 1000 en 500501 nodos; duro aleatorio falla cerrado por presupuesto). Puertas sin cambios (14 + 51).
