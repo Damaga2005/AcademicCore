@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO).
+# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl).
 """Coeficientes Dunham de CO derivados de ExoMol Li2015 (conjunto derivado declarado).
 
 Ajuste por minimos cuadrados (declarado, no transcripcion directa) de los
@@ -857,4 +857,125 @@ def nivel_mgo_cm1(v: int, J: int) -> float:
     vib -= sum(c[f"A{l}"] * 0.5 ** l for l in range(1, 6))
     rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3
            + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5)
+    return vib + rot
+
+# NaCl cuarto orden (ajuste por etapas sobre Barton; ver procedencia)
+NACL_CRUDOS_CM1 = {
+    "A1": 364.3882359394097,
+    "A2": -1.7757623830740237,
+    "A3": 0.00592124263876755,
+    "A4": -1.1783936676035724e-05,
+    "A5": 2.6885370260932286e-08,
+    "BR1": 0.21797738216828122,
+    "BR2": -0.0015746541229165248,
+    "RC2": -3.086793643877737e-07,
+    "RC3": -1.6336392685268473e-14,
+    "RC4": -2.6312522347024284e-18,
+    "RC5": 2.2900809608500424e-22,
+}
+
+PROCEDENCIA_NACL_EXOMOL = {
+    "fuente": "ExoMol Barton, fichero de estados 23Na-35Cl__Barton.states (Zenodo 5717023; Tennyson et al. 2020 release)",
+    "url": "https://zenodo.org/api/records/5717023/files/23Na-35Cl__Barton.states.bz2/content",
+    "acceso": "2026-12-14",
+    "metodo": "ajuste por etapas declarado (vibracional Chebyshev; rotacional por v con c1 lineal en (v+1/2) y constantes en v)",
+    "residuo_max_cm1_dominio": 0.11019447015132755,
+    "dominio": "vibracional v<=12 a J=0; rotacional y validacion del modelo v<=9, J<=40",
+}
+
+
+def entrada_nacl_cuarto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_cuarto_orden (NaCl Barton derivado)."""
+    c = NACL_CRUDOS_CM1
+    nu_e_cm = c["A1"]
+    factor = 100.0 * C_CM_S
+    nombres_vib = ["constante_anarmonicidad_xe", "constante_y_e", "constante_z_e", "constante_f_e", "constante_g_e", "constante_h_e_vib"]
+    signos_vib = [-1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    salida = {"frecuencia_vibracion_Hz": nu_e_cm * factor}
+    for idx, (clave, signo) in enumerate(zip(nombres_vib, signos_vib), start=2):
+        if 5 >= idx:
+            salida[clave] = signo * c[f"A{idx}"] / nu_e_cm
+    salida["constante_rotacional_Hz"] = c["BR1"] * factor
+    salida["constante_acoplamiento_Hz"] = -c["BR2"] * factor
+    nombres_rot = ["constante_distorsion_centrifuga_Hz", "constante_H_e_Hz", "constante_L_e_Hz", "constante_M_e_Hz", "constante_N_e_Hz", "constante_O_e_Hz"]
+    for idx, clave in enumerate(nombres_rot, start=2):
+        if 5 >= idx:
+            salida[clave] = -c[f"RC{idx}"] * factor
+    salida["v_inicial"] = v_inicial
+    salida["J_inicial"] = J_inicial
+    salida["rama"] = rama
+    return salida
+
+
+def nivel_nacl_cm1(v: int, J: int) -> float:
+    """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo ajustado."""
+    c = NACL_CRUDOS_CM1
+    vv = v + 0.5
+    jj = J * (J + 1)
+    vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 6))
+    vib -= sum(c[f"A{l}"] * 0.5 ** l for l in range(1, 6))
+    rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3 + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5)
+    return vib + rot
+
+
+# NaCl sexto orden (ajuste por etapas sobre Barton; ver procedencia)
+NACL_SEXTO_CRUDOS_CM1 = {
+    "A1": 364.3882361125727,
+    "A2": -1.7757614787318212,
+    "A3": 0.005920484252077711,
+    "A4": -1.1557223112732778e-05,
+    "A5": -4.605045259985891e-09,
+    "A6": 2.0639721109160996e-09,
+    "A7": -5.159934810688708e-11,
+    "BR1": 0.21797738465103617,
+    "BR2": -0.0015746547502658976,
+    "RC2": -3.0867231683037494e-07,
+    "RC3": -4.1960868197330697e-14,
+    "RC4": 4.057400943664449e-17,
+    "RC5": -3.6835010268829675e-20,
+    "RC6": 1.5718672018784216e-23,
+    "RC7": -2.6170962535700608e-27,
+}
+
+PROCEDENCIA_NACL_SEXTO = {
+    "fuente": "ExoMol Barton, fichero de estados 23Na-35Cl__Barton.states (Zenodo 5717023; Tennyson et al. 2020 release)",
+    "url": "https://zenodo.org/api/records/5717023/files/23Na-35Cl__Barton.states.bz2/content",
+    "acceso": "2026-12-14",
+    "metodo": "ajuste por etapas declarado (vibracional Chebyshev; rotacional por v con c1 lineal en (v+1/2) y constantes en v)",
+    "residuo_max_cm1_dominio": 0.11019948637749621,
+    "dominio": "vibracional v<=12 a J=0; rotacional y validacion del modelo v<=9, J<=40",
+}
+
+
+def entrada_nacl_sexto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_sexto_orden (NaCl Barton derivado)."""
+    c = NACL_SEXTO_CRUDOS_CM1
+    nu_e_cm = c["A1"]
+    factor = 100.0 * C_CM_S
+    nombres_vib = ["constante_anarmonicidad_xe", "constante_y_e", "constante_z_e", "constante_f_e", "constante_g_e", "constante_h_e_vib"]
+    signos_vib = [-1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    salida = {"frecuencia_vibracion_Hz": nu_e_cm * factor}
+    for idx, (clave, signo) in enumerate(zip(nombres_vib, signos_vib), start=2):
+        if 7 >= idx:
+            salida[clave] = signo * c[f"A{idx}"] / nu_e_cm
+    salida["constante_rotacional_Hz"] = c["BR1"] * factor
+    salida["constante_acoplamiento_Hz"] = -c["BR2"] * factor
+    nombres_rot = ["constante_distorsion_centrifuga_Hz", "constante_H_e_Hz", "constante_L_e_Hz", "constante_M_e_Hz", "constante_N_e_Hz", "constante_O_e_Hz"]
+    for idx, clave in enumerate(nombres_rot, start=2):
+        if 7 >= idx:
+            salida[clave] = -c[f"RC{idx}"] * factor
+    salida["v_inicial"] = v_inicial
+    salida["J_inicial"] = J_inicial
+    salida["rama"] = rama
+    return salida
+
+
+def nivel_nacl_sexto_cm1(v: int, J: int) -> float:
+    """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo ajustado."""
+    c = NACL_SEXTO_CRUDOS_CM1
+    vv = v + 0.5
+    jj = J * (J + 1)
+    vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 8))
+    vib -= sum(c[f"A{l}"] * 0.5 ** l for l in range(1, 8))
+    rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3 + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5 + c["RC6"] * jj ** 6 + c["RC7"] * jj ** 7)
     return vib + rot

@@ -332,3 +332,32 @@ def test_mgo_dominio_declarado():
     assert dx.PROCEDENCIA_MGO_EXOMOL["residuo_max_cm1_dominio_v4_J20"] == pytest.approx(0.165510081557386, rel=1e-9)
     assert "v<=4" in dx.PROCEDENCIA_MGO_EXOMOL["dominio"]
     assert dx.MGO_CRUDOS_CM1["A1"] == pytest.approx(782.0620953890462, rel=1e-12)
+
+
+def test_nacl_cuarto_desde_exomol():
+    # Niveles transcritos Barton (23Na35Cl): (1,1)=361.287167,
+    # (0,1)=0.434501, (2,2)=719.497392 cm-1. R(0) contra E(1,1).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_nacl_cm1(1, 1) == pytest.approx(361.287167, abs=0.02)
+    assert dx.nivel_nacl_cm1(0, 1) == pytest.approx(0.434501, abs=0.005)
+    assert dx.nivel_nacl_cm1(2, 2) == pytest.approx(719.497392, abs=0.02)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_nacl_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(361.287167, abs=0.02)
+
+
+def test_nacl_sexto_desde_exomol():
+    # Mismo ajuste a sexto orden: spot (2,2) y R(0) contra el nivel Barton.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_nacl_sexto_cm1(2, 2) == pytest.approx(719.497392, abs=0.02)
+    assert dx.PROCEDENCIA_NACL_SEXTO["residuo_max_cm1_dominio"] == pytest.approx(0.11019948637749621, rel=1e-9)
+    r = _calc("niveles_moleculares_sexto_orden", dx.entrada_nacl_sexto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(361.287167, abs=0.02)
+
+
+def test_nacl_procedencia_residuos():
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert "Barton" in dx.PROCEDENCIA_NACL_EXOMOL["fuente"]
+    assert dx.PROCEDENCIA_NACL_EXOMOL["residuo_max_cm1_dominio"] == pytest.approx(0.11019447015132755, rel=1e-9)
+    assert dx.NACL_CRUDOS_CM1["A1"] == pytest.approx(364.3882, abs=0.01)
