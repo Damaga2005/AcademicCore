@@ -238,6 +238,16 @@ def compute_line_code_psd_result(
 # Nyquist ISI & Polsos en Coseno Alzado
 # ---------------------------------------------------------------------------
 
+@lru_cache(maxsize=16384)
+def _rc_cached(t: float, t_sym: float, alpha_c: float) -> float:
+    return float(_comms_raised_cosine(Decimal(str(t)), Decimal(str(t_sym)), Decimal(str(alpha_c))))
+
+
+@lru_cache(maxsize=16384)
+def _rrc_cached(t: float, t_sym: float, alpha_c: float) -> float:
+    return float(_comms_root_raised_cosine(Decimal(str(t)), Decimal(str(t_sym)), Decimal(str(alpha_c))))
+
+
 def raised_cosine_pulse(t: float, t_sym: float, alpha: float) -> float:
     """Polso en Coseno Alzado p_RC(t), delegado al motor canónico comms.
 
@@ -249,7 +259,7 @@ def raised_cosine_pulse(t: float, t_sym: float, alpha: float) -> float:
     if t_sym <= 0:
         raise ValueError("El temps de símbol T ha de ser estrictament positiu.")
     alpha_c = max(0.0, min(1.0, float(alpha)))
-    return float(_comms_raised_cosine(Decimal(str(t)), Decimal(str(t_sym)), Decimal(str(alpha_c))))
+    return _rc_cached(float(t), float(t_sym), alpha_c)
 
 
 def root_raised_cosine_pulse(t: float, t_sym: float, alpha: float) -> float:
@@ -257,7 +267,7 @@ def root_raised_cosine_pulse(t: float, t_sym: float, alpha: float) -> float:
     if t_sym <= 0:
         raise ValueError("El temps de símbol T ha de ser estrictament positiu.")
     alpha_c = max(0.0, min(1.0, float(alpha)))
-    return float(_comms_root_raised_cosine(Decimal(str(t)), Decimal(str(t_sym)), Decimal(str(alpha_c))))
+    return _rrc_cached(float(t), float(t_sym), alpha_c)
 
 
 @dataclass(frozen=True)
@@ -299,13 +309,19 @@ def generate_eye_diagram_traces(
     traces: List[List[float]] = []
     span_symbols = 4  # truncament del pols a +-4 símbols
 
+    # Tabla de taps por offset (j = k-m): los mismos valores de pulso se
+    # reutilizan en todas las trazas (antes: 9x65 evaluaciones Decimal por
+    # traza). Matematicamente identico: p(j*T + dt) con j = k-m.
+    taps_by_offset = [
+        [pulse_fn(j * t_sym + dt, t_sym, alpha) for dt in t_trace]
+        for j in range(-span_symbols, span_symbols + 1)
+    ]
     for k in range(span_symbols, min(span_symbols + num_traces, len(sim_bits) - span_symbols)):
         trace = []
-        for dt in t_trace:
+        for idx_dt, dt in enumerate(t_trace):
             y_val = 0.0
             for m in range(k - span_symbols, k + span_symbols + 1):
-                t_diff = (k * t_sym + dt) - (m * t_sym)
-                y_val += sim_bits[m] * pulse_fn(t_diff, t_sym, alpha)
+                y_val += sim_bits[m] * taps_by_offset[(k - m) + span_symbols][idx_dt]
             trace.append(y_val)
         traces.append(trace)
 

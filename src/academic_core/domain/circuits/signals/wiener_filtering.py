@@ -39,17 +39,53 @@ class WienerTheoryResult:
     filter_len: int
 
 
-def _corr_matrix_from_data(x: Sequence[float], indices: Sequence[int], L: int) -> List[List[float]]:
-    # indices: posiciones centrales n consideradas (muestra media cero asumida
-    # tras centrar las series en quien llama).
+def _lag_prefix(xc: Sequence[float], lag: int) -> List[float]:
+    """Prefijo pref[s+1] = sum_{u<=s} xc[u]*xc[u+lag] (exacto, reordenado)."""
+    n = len(xc)
+    pref = [0.0] * (n + 1)
+    acc = 0.0
+    for u in range(n):
+        if u + lag < n:
+            acc += xc[u] * xc[u + lag]
+        pref[u + 1] = acc
+    return pref
+
+
+def _gram_causal(xc: Sequence[float], L: int) -> List[List[float]]:
+    """R[i][j] causal exacta por retardo (misma suma que el triple bucle)."""
+    n = len(xc)
+    m = n - (L - 1)
     R = [[0.0] * L for _ in range(L)]
-    for n in indices:
-        reg = [float(x[n - k]) for k in range(L)]
-        for i in range(L):
-            for j in range(L):
-                R[i][j] += reg[i] * reg[j]
-    m = float(len(indices))
-    return [[v / m for v in row] for row in R]
+    for lag in range(L):
+        pref = _lag_prefix(xc, lag)
+        for i in range(L - lag):
+            j = i + lag
+            mx = j  # max(i, j) con j >= i
+            lo = L - 1 - mx
+            hi = n - 1 - mx
+            val = (pref[hi + 1] - pref[lo]) / m
+            R[i][j] = val
+            R[j][i] = val
+    return R
+
+
+def _gram_centered(xc: Sequence[float], half_len: int) -> List[List[float]]:
+    """Gram de ventana centrada (offsets -H..H) exacta por retardo."""
+    n = len(xc)
+    L = 2 * half_len + 1
+    m = n - 2 * half_len
+    R = [[0.0] * L for _ in range(L)]
+    for lag in range(L):
+        pref = _lag_prefix(xc, lag)
+        for i in range(L - lag):
+            j = i + lag
+            o_min = min(i, j) - half_len
+            lo = half_len + o_min
+            hi = n - half_len - 1 + o_min
+            val = (pref[hi + 1] - pref[lo]) / m
+            R[i][j] = val
+            R[j][i] = val
+    return R
 
 
 def design_wiener_filter(x: Sequence[float], d: Sequence[float], filter_len: int) -> WienerFilterResult:
@@ -67,7 +103,7 @@ def design_wiener_filter(x: Sequence[float], d: Sequence[float], filter_len: int
     xc = [float(v) - mx for v in x]
     dc = [float(v) - md for v in d]
     idx = list(range(filter_len - 1, n))
-    R = _corr_matrix_from_data(xc, idx, filter_len)
+    R = _gram_causal(xc, filter_len)
     p = [sum(xc[t - k] * dc[t] for t in idx) / len(idx) for k in range(filter_len)]
     w = solve_linear_system(R, p)
     output: List[float] = []
@@ -106,24 +142,23 @@ def design_wiener_noncausal(x: Sequence[float], d: Sequence[float], half_len: in
     if not idx:
         raise SignalsError(SignalsStatus.INVALID, "Sin muestras alineadas para la ventana centrada")
 
-    def reg(t):
-        return [xc[t + offsets] for offsets in range(-half_len, half_len + 1)]
-
-    R = [[0.0] * L for _ in range(L)]
-    p = [0.0] * L
-    for t in idx:
-        rvec = reg(t)
-        for i in range(L):
-            p[i] += rvec[i] * dc[t]
-            for j in range(L):
-                R[i][j] += rvec[i] * rvec[j]
-    R = [[v / len(idx) for v in row] for row in R]
-    p = [v / len(idx) for v in p]
+    R = _gram_centered(xc, half_len)
+    dc_seg = dc[half_len: n - half_len]
+    p = []
+    for off_i in range(-half_len, half_len + 1):
+        seg = xc[half_len + off_i: n - half_len + off_i]
+        p.append(sum(a * b for a, b in zip(seg, dc_seg)) / len(dc_seg))
     w = solve_linear_system(R, p)
+    # Salida por acumulacion de desplazamientos (misma suma, sin
+    # reconstruir el vector regresor en cada muestra).
+    centered = [0.0] * len(idx)
+    for k, wk in enumerate(w):
+        seg = xc[k: k + len(idx)]
+        centered = [a + wk * b for a, b in zip(centered, seg)]
     output: List[float] = []
     error: List[float] = []
-    for t in idx:
-        y = md + sum(w[k] * reg(t)[k] for k in range(L))
+    for pos, t in enumerate(idx):
+        y = md + centered[pos]
         output.append(y)
         error.append(float(d[t]) - y)
     mmse = sum(e * e for e in error) / len(error)
