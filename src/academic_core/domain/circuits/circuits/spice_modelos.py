@@ -237,6 +237,13 @@ def _params_mos2(ref, polaridad, signo, val, crudos, entorno, instancia, w, leff
         if _vm > 0:
             params["Vmax"] = _Qty(_vm, _Unit("m/s", "m", "", (0, 1, -1, 0, 0, 0, 0), Decimal(1)))
     _fld("Delta", "DELTA", "1")
+    if "NFS" in crudos:
+        _nfs = _num(crudos["NFS"], entorno, f"{ref}.NFS")
+        if _nfs < 0:
+            raise EntradaInvalida(f"{ref}: NFS < 0")
+        if _nfs > 0:
+            params["Nfs"] = _Qty(_nfs * Decimal("1e4"),
+                                 _Unit("1/m^2", "m", "", (0, -2, 0, 0, 0, 0, 0), Decimal(1)))
     _fld("Xj", "XJ", "m")
     _fld("Neff", "NEFF", "1")
     _dims_cap = {"F/m": (-1, -3, 4, 2, 0, 0, 0), "F/m^2": (-1, -4, 4, 2, 0, 0, 0)}

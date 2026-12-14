@@ -6,9 +6,10 @@ velocity saturation (quartic), field-dependent mobility (UEXP/UCRIT),
 narrow-factor eta, short-channel gamma variations (XJ) and substrate
 doping channel-length modulation (XD from NSUB). The substrate junction
 diodes (IS/JS) live in mosfet.py (added to the terminal currents, not
-here). Outside the subset (refused at extraction): fast surface states
-(NFS) and Meyer capacitances (the MOS transient here is static, as for
-Level 1). Temperature scaling matches the rest of the engine (parameters
+here). Fast surface states (NFS) shift von and open the subthreshold
+branch (both are in this port). Outside the subset (refused at
+extraction): Meyer capacitances (the MOS transient here is static, as
+for Level 1). Temperature scaling matches the rest of the engine (parameters
 already at the simulation temperature).
 
 Returns the same tuple as `mosfet.mos_operating_point`:
@@ -25,6 +26,7 @@ from academic_core.domain.circuits.mna.mosfet import (
     REGION_CUTOFF,
     REGION_SATURATION,
     REGION_TRIODE,
+    REGION_WEAK,
     _sign,
 )
 
@@ -154,7 +156,23 @@ def _mos2(vd, vg, vs, vb, p, ctx):
     von = ctx.add(vbin, ctx.multiply(gamasd, sarg1))
     vth = von
     vov = ctx.subtract(lvgs, von)
-    if lvgs <= vbin:
+    # fast surface states (C line663): von += Vt*xn, slope argg = 1/(Vt*xn)
+    xn = _ONE
+    argg = _ZERO
+    dxndvb = dxndvd = dodvds = _ZERO
+    if p.Nfs != 0 and cox != 0:
+        _cfs = ctx.multiply(Decimal("1.602176634e-19"), p.Nfs)
+        _cdonco = ctx.add(ctx.minus(ctx.add(
+            ctx.multiply(gamasd, dsrgdb),
+            ctx.multiply(dgdvbs, sarg1))), factor)
+        _unscaled = ctx.multiply(cox, ctx.multiply(p.Le, p.W))
+        xn = ctx.add(_ONE, ctx.add(ctx.multiply(
+            ctx.divide(_cfs, _unscaled), ctx.multiply(p.W, p.Le)), _cdonco))
+        _tmpv = ctx.multiply(p.Vtsub, xn)
+        von = ctx.add(von, _tmpv)
+        argg = ctx.divide(_ONE, _tmpv)
+        vov = ctx.subtract(lvgs, von)
+    if lvgs <= vbin and p.Nfs == 0:
         return (REGION_CUTOFF, _ZERO, _ZERO, _ZERO, _ZERO, vth, vov)
     sarg3 = ctx.multiply(ctx.multiply(sarg1, sarg1), sarg1)
     body = ctx.subtract(ctx.multiply(ctx.multiply(barg, barg), barg), sarg3)
@@ -163,6 +181,15 @@ def _mos2(vd, vg, vs, vb, p, ctx):
         ctx.multiply(ctx.multiply(sarg1, sarg1), dsrgdb))))
     dodvbs = ctx.subtract(ctx.add(ctx.multiply(dgdvbs, sarg1),
                                   ctx.multiply(gamasd, dsrgdb)), factor)
+    if p.Nfs != 0 and cox != 0:
+        dxndvb = ctx.add(ctx.add(
+            ctx.multiply(Decimal(2), ctx.multiply(dgdvbs, dsrgdb)),
+            ctx.multiply(gamasd, d2sdb2)),
+            ctx.multiply(dgddb2, sarg1))
+        dodvbs = ctx.add(dodvbs, ctx.multiply(p.Vtsub, dxndvb))
+        dxndvd = ctx.multiply(dgdvds, dsrgdb)
+        dodvds = ctx.add(ctx.multiply(dgdvds, sarg1),
+                         ctx.multiply(p.Vtsub, dxndvd))
     # effective mobility (C line400): ueff enters only through Baum xv and
     # ufact multiplies beta; U0 here is the surface mobility in cm^2/(V s)
     ufact = _ONE
@@ -178,6 +205,8 @@ def _mos2(vd, vg, vs, vb, p, ctx):
             dudvbs = ctx.divide(ctx.multiply(ctx.multiply(p.Uexp, ufact), dodvbs), vgst)
     # Grove-Frohman vdsat (C line500)
     vgsx = lvgs
+    if p.Nfs != 0:
+        vgsx = von if von > lvgs else lvgs  # C: MAX(lvgs, von) con NFS
     gammad = ctx.divide(gamasd, eta)
     if gammad > 0:
         gammd2 = ctx.multiply(gammad, gammad)
@@ -275,10 +304,72 @@ def _mos2(vd, vg, vs, vb, p, ctx):
     # regions (C line900+)
     if lvds <= Decimal("1e-10"):
         if lvgs <= von:
+            if p.Nfs != 0:
+                _earg = ctx.multiply(argg, ctx.subtract(lvgs, von))
+                if _earg < -700:
+                    _earg = Decimal(-700)
+                gds0 = ctx.multiply(beta1, ctx.multiply(
+                    ctx.subtract(ctx.subtract(von, vbin),
+                                 ctx.multiply(gammad, sarg1)),
+                    ctx.exp(_earg)))
+                return (REGION_WEAK, _ZERO, _ZERO, gds0, _ZERO, vth, vov)
             return (REGION_CUTOFF, _ZERO, _ZERO, _ZERO, _ZERO, vth, vov)
         gds0 = ctx.multiply(beta1, ctx.subtract(ctx.subtract(lvgs, vbin),
                                                 ctx.multiply(gammad, sarg1)))
         return (REGION_TRIODE, _ZERO, _ZERO, gds0, _ZERO, vth, vov)
+    if p.Nfs != 0 and lvgs <= von:
+        # subumbral (C line936): corriente de canal exponencial en lvgs-von
+        if vdsat <= 0:
+            return (REGION_WEAK, _ZERO, _ZERO, _ZERO, _ZERO, vth, vov)
+        vdson = lvds if lvds < vdsat else vdsat
+        if lvds > vdsat:
+            _barg, _dbrgdb, _body, _gdbdv = bsarg, dbsrdb, bodys, gdbdvs
+        else:
+            _barg, _dbrgdb, _body, _gdbdv = barg, dbrgdb, body, gdbdv
+        _eta2 = ctx.divide(ctx.multiply(eta, vdson), Decimal(2))
+        cdson = ctx.multiply(beta1, ctx.subtract(
+            ctx.multiply(ctx.subtract(ctx.subtract(von, vbin), _eta2), vdson),
+            ctx.divide(ctx.multiply(gammad, _body), Decimal("1.5"))))
+        didvds = ctx.multiply(beta1, ctx.subtract(
+            ctx.subtract(ctx.subtract(von, vbin),
+                         ctx.multiply(eta, vdson)),
+            ctx.multiply(gammad, _barg)))
+        gdson = ctx.subtract(
+            ctx.minus(ctx.divide(ctx.multiply(cdson, dldvds), clfact)),
+            ctx.divide(ctx.multiply(ctx.multiply(beta1, dgdvds), _body),
+                       Decimal("1.5")))
+        if lvds < vdsat:
+            gdson = ctx.add(gdson, didvds)
+        _gb1 = ctx.add(ctx.multiply(dodvbs, vdson),
+                       ctx.multiply(factor, vdson))
+        _gb1 = ctx.subtract(_gb1, ctx.divide(
+            ctx.multiply(dgdvbs, _body), Decimal("1.5")))
+        _gb1 = ctx.subtract(_gb1, _gdbdv)
+        gbson = ctx.add(
+            ctx.minus(ctx.divide(ctx.multiply(cdson, dldvbs), clfact)),
+            ctx.multiply(beta1, _gb1))
+        if lvds > vdsat:
+            gbson = ctx.add(gbson, ctx.multiply(didvds, dsdvbs))
+        _earg = ctx.multiply(argg, ctx.subtract(lvgs, von))
+        if _earg < -700:
+            _earg = Decimal(-700)
+        expg = ctx.exp(_earg)
+        cdrain = ctx.multiply(cdson, expg)
+        gmw = ctx.multiply(cdrain, argg)
+        gm = gmw
+        if lvds > vdsat:
+            gm = ctx.add(gm, ctx.multiply(ctx.multiply(didvds, dsdvgs), expg))
+        _tmp = ctx.divide(ctx.multiply(gmw, ctx.subtract(lvgs, von)), xn)
+        gds = ctx.subtract(ctx.subtract(ctx.multiply(gdson, expg),
+                                        ctx.multiply(gm, dodvds)),
+                           ctx.multiply(_tmp, dxndvd))
+        gmbs = ctx.subtract(ctx.subtract(ctx.multiply(gbson, expg),
+                                         ctx.multiply(gm, dodvbs)),
+                            ctx.multiply(_tmp, dxndvb))
+        vals = (cdrain, gm, gds, gmbs, vth, vov)
+        if not all(v.is_finite() for v in vals):
+            return None
+        return (REGION_WEAK, cdrain, gm, gds, ctx.minus(gmbs), vth, vov)
     if lvds <= vdsat:
         region = REGION_TRIODE
         core = ctx.subtract(

@@ -55,7 +55,8 @@ class _F:
                  "Cje", "Vje", "Mje", "Cjc", "Vjc", "Mjc", "Tf", "Tr", "Fc",
                  "Tt", "Cjo", "W", "Le", "Tox", "Uexp", "Ucrit", "Vmax",
                  "Delta", "Xj", "Xd", "Neff", "U0", "Cgso", "Cgdo", "Cgbo",
-                 "Cbd", "Cbs", "Ad", "As", "Pb", "Mj", "Isbd", "Isbs", "Vtsub")
+                 "Cbd", "Cbs", "Ad", "As", "Pb", "Mj", "Isbd", "Isbs", "Vtsub",
+                 "Nfs")
 
     def __init__(self, **kw):
         for k in self.__slots__:
@@ -131,7 +132,7 @@ def _params_mos(comp):
                   Cbd=float(p.Cbd), Cbs=float(p.Cbs), Ad=float(p.Ad),
                   As=float(p.As), Pb=float(p.Pb), Mj=float(p.Mj),
                   Fc=float(p.Fc), Isbd=float(p.Isbd), Isbs=float(p.Isbs),
-                  Vtsub=float(p.Vtsub))
+                  Vtsub=float(p.Vtsub), Nfs=float(p.Nfs))
     return _F(polarity=p.polarity, Kp=float(p.Kp), Vto=float(p.Vto),
               Lambda=float(p.Lambda), Phi=float(p.Phi), Gamma=float(p.Gamma),
               model=p.model, N=float(p.N), Ut=float(p.Ut))
@@ -688,8 +689,8 @@ def _jfet_f(vd, vg, vs, p):
 
 
 # ------------------------------------------------- MOS nivel 2 flotante ----
-# Traduccion float de mna/mosfet_nivel2.py (mismo subconjunto: NFS=0; los
-# diodos de sustrato van en _mos_f). Devuelve (IDM, gm, gds, gmb_num)
+# Traduccion float de mna/mosfet_nivel2.py (mismo subconjunto, con NFS y
+# subumbral; los diodos de sustrato van en _mos_f). Devuelve (IDM, gm, gds, gmb_num)
 # en el marco normalizado, como _mos_punto.
 
 def _mos2_punto_f(vd, vg, vs, vb, p):
@@ -781,13 +782,29 @@ def _mos2_punto_f(vd, vg, vs, vb, p):
     else:
         gamasd = p.Gamma
     von = vbin + gamasd * sarg1
-    if lvgs <= vbin:
+    xn = 1.0
+    argg = 0.0
+    dxndvb = dxndvd = dodvds = 0.0
+    if p.Nfs:
+        _cfs = 1.602176634e-19 * p.Nfs
+        _cdonco = -(gamasd * dsrgdb + dgdvbs * sarg1) + factor
+        _unscaled = cox * p.Le * p.W
+        xn = 1.0 + (_cfs / _unscaled) * (p.W * p.Le) + _cdonco if _unscaled else 1.0
+        _tmpv = p.Vtsub * xn
+        von += _tmpv
+        argg = 1.0 / _tmpv if _tmpv else 0.0
+    if lvgs <= vbin and not p.Nfs:
         return (0.0, 0.0, 0.0, 0.0)
     sarg3 = sarg1 ** 3
     sbiarg = _sq(phi)
     body = barg ** 3 - sarg3
     gdbdv = 2.0 * gamasd * (barg * barg * dbrgdb - sarg1 * sarg1 * dsrgdb)
     dodvbs = dgdvbs * sarg1 + gamasd * dsrgdb - factor
+    if p.Nfs:
+        dxndvb = 2.0 * dgdvbs * dsrgdb + gamasd * d2sdb2 + dgddb2 * sarg1
+        dodvbs += p.Vtsub * dxndvb
+        dxndvd = dgdvds * dsrgdb
+        dodvds = dgdvds * sarg1 + p.Vtsub * dxndvd
     ufact = 1.0
     dudvgs = dudvds = dudvbs = 0.0
     ueff = p.U0 * 1e-4
@@ -802,6 +819,8 @@ def _mos2_punto_f(vd, vg, vs, vb, p):
             dudvgs = -ufact * p.Uexp / vgst
             dudvbs = p.Uexp * ufact * dodvbs / vgst
     vgsx = lvgs
+    if p.Nfs:
+        vgsx = max(lvgs, von)
     gammad = gamasd / eta
     if gammad > 0:
         gammd2 = gammad * gammad
@@ -880,8 +899,43 @@ def _mos2_punto_f(vd, vg, vs, vb, p):
     gammad = gamasd
     if lvds <= 1e-10:
         if lvgs <= von:
+            if p.Nfs:
+                _earg = max(argg * (lvgs - von), -700.0)
+                return (0.0, 0.0, beta1 * (von - vbin - gammad * sarg1)
+                        * _exp(_earg), 0.0)
             return (0.0, 0.0, 0.0, 0.0)
         return (0.0, 0.0, beta1 * (lvgs - vbin - gammad * sarg1), 0.0)
+    if p.Nfs and lvgs <= von:
+        # subumbral (como el Decimal)
+        if vdsat <= 0:
+            return (0.0, 0.0, 0.0, 0.0)
+        vdson = min(vdsat, lvds)
+        if lvds > vdsat:
+            _barg, _body, _gdbdv = bsarg, bodys, gdbdvs
+        else:
+            _barg, _body, _gdbdv = barg, body, gdbdv
+        cdson = beta1 * ((von - vbin - eta * vdson / 2.0) * vdson
+                         - gammad * _body / 1.5)
+        didvds = beta1 * (von - vbin - eta * vdson - gammad * _barg)
+        gdson = -cdson * dldvds / clfact - beta1 * dgdvds * _body / 1.5
+        if lvds < vdsat:
+            gdson += didvds
+        gbson = (-cdson * dldvbs / clfact
+                 + beta1 * (dodvbs * vdson + factor * vdson
+                            - dgdvbs * _body / 1.5 - _gdbdv))
+        if lvds > vdsat:
+            gbson += didvds * dsdvbs
+        expg = _exp(max(argg * (lvgs - von), -700.0))
+        cdrain = cdson * expg
+        gmw = cdrain * argg
+        gm = gmw + (didvds * dsdvgs * expg if lvds > vdsat else 0.0)
+        _tmp = gmw * (lvgs - von) / xn if xn else 0.0
+        gds = gdson * expg - gm * dodvds - _tmp * dxndvd
+        gmbs = gbson * expg - gm * dodvbs - _tmp * dxndvb
+        vals = (cdrain, gm, gds, -gmbs)
+        if not all(math.isfinite(v) for v in vals):
+            return None
+        return vals
     if lvds <= vdsat:
         core = ((lvgs - vbin - eta * lvds / 2.0) * lvds
                 - gammad * body / 1.5)

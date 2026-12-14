@@ -1501,7 +1501,8 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
                                          ("Cgso", "CGSO", 1), ("Cgdo", "CGDO", 1),
                                          ("Cgbo", "CGBO", 1), ("Cbd", "CBD", 1),
                                          ("Cbs", "CBS", 1), ("Pb", "PB", 1),
-                                         ("Mj", "MJ", 1), ("Fc", "FC", 1)):
+                                         ("Mj", "MJ", 1), ("Fc", "FC", 1),
+                                         ("Nfs", "NFS", Decimal("0.0001"))):
                 if b(motor):
                     texto += f" {clave}={b(motor) * escala}"
             _isbd, _isbs = b("Isbd"), b("Isbs")

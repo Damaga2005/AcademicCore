@@ -120,6 +120,8 @@ PARAM_FC = "Fc"
 PARAM_ISBD = "Isbd"
 PARAM_ISBS = "Isbs"
 PARAM_VT = "Vt"
+PARAM_NFS = "Nfs"          # fast surface-state density (m^-2)
+NFS_DIM = (0, -2, 0, 0, 0, 0, 0)  # 1/m^2
 # k(300.15 K)/q with ngspice-42 CODATA constants (VT_TNOM in spice_modelos;
 # the substrate diodes see the circuit temperature, which for a native
 # component is the parameter set's own Vt when given)
@@ -160,7 +162,8 @@ L2_OPTIONAL = frozenset({PARAM_UEXP, PARAM_UCRIT, PARAM_VMAX, PARAM_DELTA,
                          PARAM_XJ, PARAM_XD, PARAM_NEFF, PARAM_U0,
                          PARAM_CGSO, PARAM_CGDO, PARAM_CGBO, PARAM_CBD,
                          PARAM_CBS, PARAM_AD, PARAM_AS, PARAM_PB, PARAM_MJ,
-                         PARAM_FC, PARAM_ISBD, PARAM_ISBS, PARAM_VT})
+                         PARAM_FC, PARAM_ISBD, PARAM_ISBS, PARAM_VT,
+                         PARAM_NFS})
 
 
 @dataclass(frozen=True)
@@ -205,6 +208,7 @@ class MOSParams:
     Isbd: Decimal = Decimal(0)
     Isbs: Decimal = Decimal(0)
     Vtsub: Decimal = VT_SUB_DEFAULT
+    Nfs: Decimal = Decimal(0)        # m^-2 fast surface states (0 = off)
 
 
 def _sign(polarity: str) -> Decimal:
@@ -326,7 +330,8 @@ def _extract_l2(comp: Component, params: dict) -> MOSParams:
             PARAM_CBS: CAP_PER_AREA_DIM, PARAM_AD: AREA_DIM,
             PARAM_AS: AREA_DIM, PARAM_PB: VOLTAGE, PARAM_MJ: DIMENSIONLESS,
             PARAM_FC: DIMENSIONLESS, PARAM_ISBD: CURRENT,
-            PARAM_ISBS: CURRENT, PARAM_VT: VOLTAGE}
+            PARAM_ISBS: CURRENT, PARAM_VT: VOLTAGE,
+            PARAM_NFS: NFS_DIM}
     base: dict[str, Decimal] = {}
     for key, dim in dims.items():
         if key not in params:
@@ -361,6 +366,8 @@ def _extract_l2(comp: Component, params: dict) -> MOSParams:
         raise InvalidCircuitError(f"{comp.ref}: L2 parameter 'Neff' must be > 0")
     if base.get(PARAM_ISBD, Decimal(0)) < 0 or base.get(PARAM_ISBS, Decimal(0)) < 0:
         raise InvalidCircuitError("L2 substrate currents Isbd/Isbs must be >= 0")
+    if base.get(PARAM_NFS, Decimal(0)) < 0:
+        raise InvalidCircuitError("L2 parameter 'Nfs' must be >= 0")
     if PARAM_VT in base and base[PARAM_VT] <= 0:
         raise InvalidCircuitError("L2 parameter 'Vt' must be > 0")
     if PARAM_U0 in base and base[PARAM_U0] <= 0:
@@ -392,7 +399,8 @@ def _extract_l2(comp: Component, params: dict) -> MOSParams:
         Fc=base.get(PARAM_FC, Decimal("0.5")),
         Isbd=base.get(PARAM_ISBD, Decimal(0)),
         Isbs=base.get(PARAM_ISBS, Decimal(0)),
-        Vtsub=base.get(PARAM_VT, VT_SUB_DEFAULT))
+        Vtsub=base.get(PARAM_VT, VT_SUB_DEFAULT),
+        Nfs=base.get(PARAM_NFS, Decimal(0)))
 
 
 def _extract_ekv(comp: Component, params: dict) -> MOSParams:

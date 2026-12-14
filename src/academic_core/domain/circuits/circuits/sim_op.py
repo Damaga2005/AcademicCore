@@ -405,6 +405,12 @@ def hipotesis_region(circuito: Circuit, v: dict, disp: dict) -> list:
                              + ("" if vov <= 0 else
                                 f", Vds = {vds:.6g} V {'<' if vds < vov / p.N else '≥'} "
                                 f"Vov/N = {vov / p.N:.6g} V"))
+                elif p.model == "L2" and getattr(p, "Nfs", 0) > 0 and d["region"] == "weak_inversion":
+                    # MOS2 con NFS: bajo el von desplazado hay conduccion
+                    # subumbral exponencial, no corte (mos2load.c line936)
+                    region = "inversión débil"
+                    texto = (f"MOS2+NFS: Vgs = {vgs:.6g} V < Von desplazado por "
+                             "estados superficiales: conducción subumbral")
                 else:
                     arg = p.Phi + vsb
                     vth = p.Vto + (p.Gamma * (arg.sqrt() - p.Phi.sqrt())

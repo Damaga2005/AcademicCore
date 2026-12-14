@@ -328,3 +328,82 @@ def test_importa_y_exporta_is_sustrato():
     assert p.Isbd == D("3e-14") and p.Isbs == D("3e-14")
     texto = genera_spice(circ)
     assert "IS=3E-14" in texto or "IS=00000000003" in texto or "IS=3e-14" in texto, texto
+
+@pytest.mark.skipif(_exe() is None, reason="ngspice no esta instalado")
+def test_subumbral_nfs_contra_ngspice():
+    from academic_core.domain.circuits.circuits.spice import parse_spice
+
+    # barrido debil: von desplazado a 1.0462 V por NFS (medido en ngspice)
+    for vds in ("0.5", "3"):
+        for vg in ("0.5", "0.75", "1.0"):
+            net = (f"t\nVd d 0 {vds}\nVg g 0 {vg}\nM1 d g 0 0 MM W=10u L=1u\n"
+                   ".model MM NMOS LEVEL=2 KP=2e-5 VTO=1 LAMBDA=0.02 TOX=1e-7 "
+                   "PHI=0.6 GAMMA=0.5 NFS=1e11\n.op\n.end\n")
+            circ, _ = parse_spice(net)
+            m1 = [c for c in circ.components if c.type == "M"][0]
+            p = extract_mosfet_params(m1)
+            assert p.Nfs == D("1e15")  # cm^-2 -> m^-2
+            ng = _corrientes_ngspice(net)
+            idc, _ig, _is, _ib = mos_terminal_currents(D(vds), D(vg), D(0), D(0),
+                                                       p, make_context())
+            # ngspice suma gmin*(vbs+vbd) (hasta ~6e-12 A con Vds=3): tol. abs.
+            assert abs(idc - ng["id"]) <= D("2e-3") * abs(ng["id"]) + D("1e-11"), (
+                vds, vg, idc, ng["id"])
+
+
+def test_subumbral_jacobiano_diferencias_finitas():
+    from academic_core.domain.circuits.mna.mosfet import NFS_DIM, mos_jacobian
+
+    p = _params({"Nfs": Quantity(D("1e15"), _unit1(NFS_DIM))})
+    ctx = make_context()
+    for volts in ((D("0.5"), D("0.75"), D(0), D(0)), (D(3), D("0.9"), D(0), D("-0.5"))):
+        jac = mos_jacobian(*volts, p, ctx)
+        assert jac is not None
+        h = D("1e-6")
+        for j in range(4):
+            vp = list(volts); vm = list(volts)
+            vp[j] += h; vm[j] -= h
+            cp = mos_terminal_currents(*vp, p, ctx)
+            cm = mos_terminal_currents(*vm, p, ctx)
+            for i in range(4):
+                fd = (cp[i] - cm[i]) / (2 * h)
+                # en subumbral las derivadas de C son aproximadas (FD difiere
+                # ~2% en dID/dVS); el analitico coincide con los @gm/@gds/@gmb
+                # de ngspice (contrastado en la sonda de desarrollo)
+                assert abs(fd - jac[i][j]) <= D("1e-12") + D("0.2") * abs(fd), (
+                    volts, i, j, fd, jac[i][j])
+
+
+def test_subumbral_rapido_contra_exacto():
+    from academic_core.domain.circuits.mna import rapido as R
+    from academic_core.domain.circuits.mna.mosfet import NFS_DIM
+
+    p = {"polarity": "NMOS", "Model": "L2",
+         "Kp": Quantity(D("2e-5"), _unit1(KP_DIM)), "Vto": q("1 V"),
+         "Lambda": Quantity(D("0.02"), _unit1(LAMBDA_DIM)), "Phi": q("0.6 V"),
+         "Gamma": q("0.5"), "W": q("10 um"), "Le": q("1 um"), "Tox": q("100 nm"),
+         "Nfs": Quantity(D("1e15"), _unit1(NFS_DIM))}
+    c = Circuit("subrap")
+    c.add(Component("V1", "V", q("3 V"), {"+": "vdd", "-": "0"}))
+    c.add(Component("V2", "V", q("0.9 V"), {"+": "g", "-": "0"}))
+    c.add(Component("R1", "R", q("1 Mohm"), {"1": "vdd", "2": "d"}))
+    c.add(Component("M1", "M", None, {"D": "d", "G": "g", "S": "0", "B": "0"}, p))
+    sis = R.ensambla(c)
+    x = R.op(sis)
+    ex = corre(c, Analisis("OP"))
+    vd_ex = float(dict(ex.puntos)["d"])
+    assert abs(sis.tension(x, "d") - vd_ex) <= 1e-6 * max(1.0, abs(vd_ex))
+
+
+def test_exporta_nfs():
+    from academic_core.domain.circuits.circuits.spice import (
+        genera_spice,
+        parse_spice,
+    )
+
+    net = ("t\nVd d 0 3\nVg g 0 2\nM1 d g 0 0 MM W=10u L=1u\n"
+           ".model MM NMOS LEVEL=2 KP=2e-5 VTO=1 LAMBDA=0.02 TOX=1e-7 "
+           "PHI=0.6 GAMMA=0.5 NFS=1e11\n.op\n.end\n")
+    circ, _ = parse_spice(net)
+    texto = genera_spice(circ)
+    assert "NFS=1e11" in texto, texto
