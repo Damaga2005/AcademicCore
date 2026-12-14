@@ -505,3 +505,24 @@ def test_cao_procedencia_residuos():
     assert "VBATHY" in dx.PROCEDENCIA_CAO_EXOMOL["fuente"]
     assert dx.PROCEDENCIA_CAO_EXOMOL["residuo_max_cm1_dominio"] == pytest.approx(0.19261861863742524, rel=1e-9)
     assert dx.CAO_CRUDOS_CM1["A1"] == pytest.approx(732.0852, abs=0.01)
+
+
+def test_heh_cuarto_desde_exomol():
+    # Niveles ligados transcritos ADJSAAM (4He1H+), dominio v<=1/J<=6:
+    # (1,1)=2972.586816, (0,1)=67.054763 cm-1. R(0) contra E(1,1).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_heh_cm1(1, 1) == pytest.approx(2972.586816, abs=0.02)
+    assert dx.nivel_heh_cm1(0, 1) == pytest.approx(67.054763, abs=0.005)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_heh_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(2972.586816, abs=0.02)
+
+
+def test_heh_dominio_declarado():
+    # Cation molecular 4He1H+; dominio minimo v<=1/J<=6 (fuera de el la
+    # expansion falla: 187.13 cm-1 medidos en v<=4/J<=20).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_HEH_EXOMOL["residuo_max_cm1_dominio_v1_J6"] == pytest.approx(0.30467060347928054, rel=1e-9)
+    assert "v<=1" in dx.PROCEDENCIA_HEH_EXOMOL["dominio"]
+    assert "cation" in dx.PROCEDENCIA_HEH_EXOMOL["isotopologo"]
+    assert dx.HEH_CRUDOS_CM1["A1"] == pytest.approx(3218.9193, abs=0.01)
