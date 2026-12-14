@@ -398,7 +398,8 @@ def barrido_ac(sis: SistemaRapido, frecuencias, fuente: str,
     x_op = op(sis) if sis.dispositivos else None
     out = []
     for f in frecuencias:
-        x = factoriza(matriz_ac(sis, float(f), x_op)).resuelve(b)
+        matriz = matriz_ac(sis, float(f), x_op) if x_op is not None else matriz_ac(sis, float(f))
+        x = factoriza(matriz).resuelve(b)
         num = sis.tension(x, salida)
         if entrada is None:
             out.append((f, complex(num)))

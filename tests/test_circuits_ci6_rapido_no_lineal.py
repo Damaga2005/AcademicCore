@@ -174,7 +174,9 @@ def test_tran_escalera_25_diodos_rapida():
     t = time.perf_counter() - t0
     assert rap.medidas["motor"] == "rapido"
     assert len(rap.puntos) == 1001
-    assert t < 2.0, f"TRAN rápido 25 diodos/1000 pasos tardó {t:.2f} s"
+    # cota anti-regresión holgada (el exacto tardaba >200 s por 1000 pasos);
+    # la puerta a escala de §8.15 (10⁴ pasos, 50 nodos) está en ci6_perf
+    assert t < 4.0, f"TRAN rápido 25 diodos/1000 pasos tardó {t:.2f} s"
 
 def _mos_ac():
     c = Circuit("mosac")
