@@ -175,3 +175,46 @@ def test_tran_escalera_25_diodos_rapida():
     assert rap.medidas["motor"] == "rapido"
     assert len(rap.puntos) == 1001
     assert t < 2.0, f"TRAN rápido 25 diodos/1000 pasos tardó {t:.2f} s"
+
+def _mos_ac():
+    c = Circuit("mosac")
+    c.add(Component("V1", "V", q("5 V"), {"+": "vdd", "-": "0"}))
+    c.add(Component("V2", "V", q("2 V"), {"+": "g", "-": "0"}))
+    c.add(Component("R1", "R", q("1 kohm"), {"1": "vdd", "2": "d"}))
+    c.add(Component("C1", "C", q("10 nF"), {"1": "d", "2": "0"}))
+    c.add(Component("M1", "M", None, {"D": "d", "G": "g", "S": "0", "B": "0"},
+                    {"polarity": "NMOS", "Kp": Quantity(D("1e-3"), _unit1(KP_DIM)),
+                     "Vto": q("1 V"), "Lambda": Quantity(D("0.01"), _unit1(LAMBDA_DIM)),
+                     "Phi": q("0.6 V"), "Gamma": q("0")}))
+    return c
+
+
+def test_ac_mos_rapido_contra_exacto():
+    c = _mos_ac()
+    params = {"f1": "10", "f2": "1e6", "n": 10, "fuente": "V2",
+              "entrada": "g", "salida": "d"}
+    rap = corre(c, Analisis("AC", dict(params, motor="rapido")))
+    assert rap.medidas["motor"] == "rapido"
+    ex = corre(c, Analisis("AC", dict(params, motor="exacto")))
+    assert len(rap.puntos) == len(ex.puntos)
+    for (fr, mr), (_fe, me) in zip(rap.puntos, ex.puntos):
+        assert abs(float(mr) - float(me)) <= 1e-3, (
+            f"a {fr} Hz: rápido {mr} dB frente a exacto {me} dB")
+
+
+def test_mc_diodo_rapido_contra_exacto():
+    # mismo plan y semilla por el mismo camino de muestreo (sim_mc): lo que
+    # se compara es el OP por muestra, no dos secuencias aleatorias distintas
+    from academic_core.domain.circuits.circuits.sim_mc import medida_nudo, monte_carlo
+    vars_ = {"R1": {"tipo": "uniforme", "min": 990, "max": 1010}}
+    rap = monte_carlo(_serie_diodo(), vars_, medida_nudo("b", motor="rapido"),
+                      n=50, semilla=3)
+    ex = monte_carlo(_serie_diodo(), vars_, medida_nudo("b", motor="exacto"),
+                     n=50, semilla=3)
+    media_r, media_e = float(rap["media"]), float(ex["media"])
+    assert abs(media_r - media_e) <= 1e-9 * max(1.0, abs(media_e)), (
+        f"media rápida {media_r} frente a exacta {media_e}")
+    # y por corre el MC rápido corre entero (motor elegido y declarado)
+    r = corre(_serie_diodo(), Analisis("MC", {"vars": vars_, "n": 20, "semilla": 3,
+                                              "mira": ["b"], "motor": "rapido"}))
+    assert r.medidas["motor"] == "rapido"

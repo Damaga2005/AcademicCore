@@ -678,6 +678,8 @@ def _ac(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     traza.anade("ASSUME", "AC", f"motor {motor}", motivo=motivo)
     if motor == "rapido":
         return _ac_rapido(circuito, params, freqs, traza)
+    if {c.type.upper() for c in circuito.components} & {"D", "Q", "M", "J"}:
+        return _ac_pequena_senal(circuito, params, freqs, traza)
     d = ResponseDefinition(
         "transfer", (Endpoint("voltage", params["entrada"], "0"),
                      Endpoint("voltage", params["salida"], "0"), src))
@@ -756,6 +758,129 @@ BLOQUE_AC = 8
 
 #: residuo relativo máximo de la solución rápida en el sistema del motor de CA
 RESIDUO_AC_RAPIDO = 1e-9
+def _h_pequena_senal(circuito, src, ent, sal, f_hz, dc_res=None):
+    """H(f) = V(sal)/V(ent) por la pequeña señal exacta (`ac.small_signal`).
+
+    El OP de continua se resuelve sobre el circuito completo (con su
+    polarización); el de alterna, sobre el mismo con las fuentes de
+    continua desactivadas y la de entrada a fasor unidad. Devuelve el
+    complejo en `float` (para comparar) — quien barre lo pasa a Decimal.
+    """
+    from academic_core.domain.circuits.ac.impedance import deactivate_sources
+    from academic_core.domain.circuits.ac.small_signal import solve_small_signal_ac
+    from academic_core.domain.circuits.ac.solution import ACStatus
+    from academic_core.domain.circuits.mna.analysis import dc_equivalent
+    from academic_core.domain.circuits.mna.nonlinear import (
+        NonlinearStatus,
+        solve_nonlinear_dc,
+    )
+    from academic_core.domain.circuits.units import Quantity as _Q
+    from academic_core.domain.circuits.units import parse_unit as _pu
+    fresco = Circuit(circuito.name + "+ss")
+    for c in deactivate_sources(circuito, keep=src):
+        if c.ref.upper() == src.upper():
+            par = dict(c.parameters or {})
+            par["ac_mag"] = _Q(Decimal(1), _pu("V" if c.type.upper() == "V" else "A"))
+            c = Component(c.ref, c.type, c.value, dict(c.pins), par,
+                          dict(c.metadata or {}))
+        fresco.add(c)
+    if dc_res is None:
+        dc_res = solve_nonlinear_dc(dc_equivalent(circuito))
+        if dc_res.status != NonlinearStatus.CONVERGED:
+            raise InvarianteRota(
+                f"pequeña señal: OP de continua {dc_res.status.value} ({dc_res.diagnostics})")
+    ss = solve_small_signal_ac(fresco, _Q(f_hz, _pu("Hz")), dc_result=dc_res)
+    if ss.status != ACStatus.SOLVED:
+        raise InvarianteRota(f"pequeña señal exacta: {ss.status} {ss.diagnostics}")
+
+    def _ph(nodo):
+        z = ss.voltage_of(nodo)
+        return complex(0.0) if z is None else complex(float(z.re), float(z.im))
+
+    den = _ph(ent) if ent not in ("0", "GND", "gnd") else 1.0
+    if den == 0:
+        raise InvarianteRota(f"pequeña señal: V({ent}) = 0 a {f_hz} Hz")
+    return _ph(sal) / den
+
+
+def _ac_pequena_senal(circuito: Circuit, params: dict, freqs: list,
+                      traza: Traza) -> ResultadoSim:
+    """§8.6: barrido AC exacto con dispositivos, por pequeña señal en Decimal.
+
+    `frequency_response` (la ruta lineal de `_ac`) no admite D/Q/M/J; este
+    camino linealiza en el OP de continua (`ac.small_signal`) por frecuencia.
+    Segundo camino: el barrido flotante del motor rápido en f media (si el
+    rápido rehúsa el circuito, queda anotado y manda la pequeña señal, que
+    trae sus propios residuales KCL/KVL)."""
+    import cmath as _cm
+    import math as _m
+
+    from academic_core.domain.circuits.mna import rapido as R
+    from academic_core.domain.circuits.mna.analysis import dc_equivalent
+    from academic_core.domain.circuits.mna.nonlinear import (
+        NonlinearStatus,
+        solve_nonlinear_dc,
+    )
+    src, ent, sal = params["fuente"], params["entrada"], params["salida"]
+    if params.get("comun", "0") not in ("0", "GND", "gnd"):
+        raise EntradaInvalida("AC con dispositivos: referido a masa (comun = 0)")
+    dc_res = solve_nonlinear_dc(dc_equivalent(circuito))
+    if dc_res.status != NonlinearStatus.CONVERGED:
+        raise InvarianteRota(f"AC con dispositivos: OP de continua {dc_res.status.value}")
+    fs = [f.to_base() for f in freqs]
+    cache: dict = {}
+
+    def h_en(f_dec):
+        clave = float(f_dec)
+        if clave not in cache:
+            cache[clave] = _h_pequena_senal(circuito, src, ent, sal, f_dec, dc_res)
+        return cache[clave]
+
+    puntos = []
+    for f_dec in fs:
+        h = h_en(f_dec)
+        if h == 0:
+            continue
+        puntos.append((f_dec, Decimal(repr(20 * _m.log10(abs(h)))),
+                       Decimal(repr(_m.degrees(_cm.phase(h))))))
+    if not puntos:
+        raise InvarianteRota("barrido AC vacío (pequeña señal)")
+    traza.anade("SOLVE", "AC", f"barrido {fs[0]}–{fs[-1]} Hz ({len(puntos)} ptos)",
+                motivo="pequeña señal exacta por frecuencia (Decimal)")
+    fmid = fs[len(fs) // 2]
+    try:
+        sis = R.ensambla(circuito)
+        (_f, _hr), = R.barrido_ac(sis, [float(fmid)], src, sal, ent)
+    except R.NoSoportado as exc:
+        traza.anade("VERIFY", "AC", "sin segundo camino flotante",
+                    despues=f"el motor rápido rehúsa: {exc}",
+                    motivo="manda la pequeña señal exacta, con sus residuales KCL/KVL")
+    else:
+        _he = h_en(fmid)
+        rel = abs(_hr - _he) / max(abs(_he), 1e-30)
+        if not rel <= 1e-6:
+            raise InvarianteRota(f"el AC rápido discrepa de la pequeña señal exacta "
+                                 f"en {fmid} Hz (diferencia relativa {rel:.3g})")
+        traza.anade("VERIFY", "AC", "motor rápido en f media",
+                    despues=f"diferencia relativa {rel:.3g} ≤ 1e-06",
+                    motivo="linealización flotante en el OP frente a la exacta en Decimal")
+    from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+
+    def h_exacta(f):
+        ff = f.to_base() if hasattr(f, "to_base") else f
+        z = h_en(ff)
+        return DecimalComplex(Decimal(repr(z.real)), Decimal(repr(z.imag)))
+
+    from academic_core.domain.circuits.circuits.sim_control import memoria
+    from academic_core.domain.circuits.mna.analysis import circuit_digest
+    with memoria("AC-medidas-ss", circuit_digest(circuito), repr(sorted(params.items()))):
+        med = _medidas_ac(circuito, params, [f for f, _m2, _p in puntos], traza, h_exacta)
+    med["motor"] = "exacto"
+    med["fase"] = [(f, p) for f, _m2, p in puntos]
+    return ResultadoSim(
+        "AC", [(f, m) for f, m, _p in puntos], "Hz", "dB", med,
+        "pequeña señal exacta por frecuencia",
+        _digest(circuito.to_netlist(), "AC", params, puntos), traza)
 
 
 def _ac_rapido(circuito: Circuit, params: dict, freqs: list, traza: Traza) -> ResultadoSim:
@@ -813,14 +938,31 @@ def _ac_rapido_comprueba_y_mide(circuito, params, sis, fs, hs, puntos, traza):
     # 2026-12-02: también con líneas (antes, su equivalente en π a una frecuencia,
     # que fallaba cerrado con retornos distintos o con θ = kπ): `ac.problem` ya
     # tiene la línea con su ABCD exacta (`mna.linea`), otro código que el rápido
-    rel = memo(lambda: ("residuo-ca", repr(fmid)),
-               lambda: _residuo_en_motor_ca(circuito, src, sis, fmid))
-    if not rel <= RESIDUO_AC_RAPIDO:
-        raise InvarianteRota(f"el barrido rápido no resuelve el sistema del motor de CA "
-                             f"en {fmid} Hz (residuo relativo {rel:.3g})")
-    traza.anade("VERIFY", "AC", "residuo en el sistema del motor de CA (f media)",
-                despues=f"residuo relativo {rel:.3g} ≤ {RESIDUO_AC_RAPIDO:g}",
-                motivo="otro ensamblado (ac.problem) contrasta el del motor rápido")
+    if sis.dispositivos:
+        (_fr, _mr, _pr), = [p for p in puntos if p[0] == fmid]
+        _he_directo = _h_pequena_senal(circuito, src, ent, sal, fmid)
+
+        import cmath as _cm
+        import math as _m
+        _hr = _cm.rect(10 ** (float(_mr) / 20.0), _m.radians(float(_pr)))
+        _he = _he_directo
+        rel = abs(_hr - _he) / max(abs(_he), 1e-30)
+        if not rel <= 1e-6:
+            raise InvarianteRota(f"el AC rápido no coincide con el exacto en {fmid} Hz "
+                                 f"(diferencia relativa {rel:.3g})")
+        traza.anade("VERIFY", "AC", "AC exacto completo en f media (con dispositivos)",
+                    despues=f"diferencia relativa {rel:.3g} ≤ 1e-06",
+                    motivo="otra tuberia (sim_ac + pequena senal en Decimal) contrasta "
+                           "la linealización flotante en el OP")
+    else:
+        rel = memo(lambda: ("residuo-ca", repr(fmid)),
+                   lambda: _residuo_en_motor_ca(circuito, src, sis, fmid))
+        if not rel <= RESIDUO_AC_RAPIDO:
+            raise InvarianteRota(f"el barrido rápido no resuelve el sistema del motor de CA "
+                                 f"en {fmid} Hz (residuo relativo {rel:.3g})")
+        traza.anade("VERIFY", "AC", "residuo en el sistema del motor de CA (f media)",
+                    despues=f"residuo relativo {rel:.3g} ≤ {RESIDUO_AC_RAPIDO:g}",
+                    motivo="otro ensamblado (ac.problem) contrasta el del motor rápido")
 
     from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
 
