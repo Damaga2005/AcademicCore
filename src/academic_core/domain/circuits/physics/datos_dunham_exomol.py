@@ -314,3 +314,124 @@ def nivel_c2_cm1(v: int, J: int) -> float:
     rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3
            + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5)
     return vib + rot
+
+# SiS cuarto orden (ajuste por etapas sobre UCTY; ver procedencia)
+SIS_CRUDOS_CM1 = {
+    "A1": 749.6454985307527,
+    "A2": -2.5862146760909672,
+    "A3": 0.0010382639396706555,
+    "A4": -7.144209410810758e-06,
+    "A5": 2.2812990918563176e-09,
+    "BR1": 0.303530056398588,
+    "BR2": -0.0014742416016148886,
+    "RC2": -2.0007850249108153e-07,
+    "RC3": -4.7474080196448185e-15,
+    "RC4": 9.12420326114199e-19,
+    "RC5": -3.0905409309565647e-22,
+}
+
+PROCEDENCIA_SIS_EXOMOL = {
+    "fuente": "ExoMol UCTY, fichero de estados 28Si-32S__UCTY.states (Zenodo 5717037; Tennyson et al. 2020 release)",
+    "url": "https://zenodo.org/api/records/5717037/files/28Si-32S__UCTY.states.bz2/content",
+    "acceso": "2026-12-14",
+    "metodo": "ajuste por etapas declarado (vibracional Chebyshev; rotacional por v con c1 lineal en (v+1/2) y constantes en v)",
+    "residuo_max_cm1_dominio": 0.006387821279531636,
+    "dominio": "vibracional v<=12 a J=0; rotacional y validacion del modelo v<=9, J<=40",
+}
+
+
+def entrada_sis_cuarto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_cuarto_orden (SiS UCTY derivado)."""
+    c = SIS_CRUDOS_CM1
+    nu_e_cm = c["A1"]
+    factor = 100.0 * C_CM_S
+    nombres_vib = ["constante_anarmonicidad_xe", "constante_y_e", "constante_z_e", "constante_f_e", "constante_g_e", "constante_h_e_vib"]
+    signos_vib = [-1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    salida = {"frecuencia_vibracion_Hz": nu_e_cm * factor}
+    for idx, (clave, signo) in enumerate(zip(nombres_vib, signos_vib), start=2):
+        if 5 >= idx:
+            salida[clave] = signo * c[f"A{idx}"] / nu_e_cm
+    salida["constante_rotacional_Hz"] = c["BR1"] * factor
+    salida["constante_acoplamiento_Hz"] = -c["BR2"] * factor
+    nombres_rot = ["constante_distorsion_centrifuga_Hz", "constante_H_e_Hz", "constante_L_e_Hz", "constante_M_e_Hz", "constante_N_e_Hz", "constante_O_e_Hz"]
+    for idx, clave in enumerate(nombres_rot, start=2):
+        if 5 >= idx:
+            salida[clave] = -c[f"RC{idx}"] * factor
+    salida["v_inicial"] = v_inicial
+    salida["J_inicial"] = J_inicial
+    salida["rama"] = rama
+    return salida
+
+
+def nivel_sis_cm1(v: int, J: int) -> float:
+    """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo ajustado."""
+    c = SIS_CRUDOS_CM1
+    vv = v + 0.5
+    jj = J * (J + 1)
+    vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 6))
+    vib -= sum(c[f"A{l}"] * 0.5 ** l for l in range(1, 6))
+    rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3 + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5)
+    return vib + rot
+
+
+# SiS sexto orden (ajuste por etapas sobre UCTY; ver procedencia)
+SIS_SEXTO_CRUDOS_CM1 = {
+    "A1": 749.64561157651,
+    "A2": -2.5863504124429006,
+    "A3": 0.0011050044121801946,
+    "A4": -2.3045706471422734e-05,
+    "A5": 1.949043036118094e-06,
+    "A6": -1.1777714937894461e-07,
+    "A7": 2.786685201128621e-09,
+    "BR1": 0.3035300495017318,
+    "BR2": -0.00147424027441303,
+    "RC2": -2.0007519315749615e-07,
+    "RC3": -1.8598428460658885e-14,
+    "RC4": 2.7339585289337902e-17,
+    "RC5": -2.5618755882683187e-20,
+    "RC6": 1.1852648605498693e-23,
+    "RC7": -2.159451282025445e-27,
+}
+
+PROCEDENCIA_SIS_SEXTO = {
+    "fuente": "ExoMol UCTY, fichero de estados 28Si-32S__UCTY.states (Zenodo 5717037; Tennyson et al. 2020 release)",
+    "url": "https://zenodo.org/api/records/5717037/files/28Si-32S__UCTY.states.bz2/content",
+    "acceso": "2026-12-14",
+    "metodo": "ajuste por etapas declarado (vibracional Chebyshev; rotacional por v con c1 lineal en (v+1/2) y constantes en v)",
+    "residuo_max_cm1_dominio": 0.006414409363060258,
+    "dominio": "vibracional v<=12 a J=0; rotacional y validacion del modelo v<=9, J<=40",
+}
+
+
+def entrada_sis_sexto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_sexto_orden (SiS UCTY derivado)."""
+    c = SIS_SEXTO_CRUDOS_CM1
+    nu_e_cm = c["A1"]
+    factor = 100.0 * C_CM_S
+    nombres_vib = ["constante_anarmonicidad_xe", "constante_y_e", "constante_z_e", "constante_f_e", "constante_g_e", "constante_h_e_vib"]
+    signos_vib = [-1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    salida = {"frecuencia_vibracion_Hz": nu_e_cm * factor}
+    for idx, (clave, signo) in enumerate(zip(nombres_vib, signos_vib), start=2):
+        if 7 >= idx:
+            salida[clave] = signo * c[f"A{idx}"] / nu_e_cm
+    salida["constante_rotacional_Hz"] = c["BR1"] * factor
+    salida["constante_acoplamiento_Hz"] = -c["BR2"] * factor
+    nombres_rot = ["constante_distorsion_centrifuga_Hz", "constante_H_e_Hz", "constante_L_e_Hz", "constante_M_e_Hz", "constante_N_e_Hz", "constante_O_e_Hz"]
+    for idx, clave in enumerate(nombres_rot, start=2):
+        if 7 >= idx:
+            salida[clave] = -c[f"RC{idx}"] * factor
+    salida["v_inicial"] = v_inicial
+    salida["J_inicial"] = J_inicial
+    salida["rama"] = rama
+    return salida
+
+
+def nivel_sis_sexto_cm1(v: int, J: int) -> float:
+    """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo ajustado."""
+    c = SIS_SEXTO_CRUDOS_CM1
+    vv = v + 0.5
+    jj = J * (J + 1)
+    vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 8))
+    vib -= sum(c[f"A{l}"] * 0.5 ** l for l in range(1, 8))
+    rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3 + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5 + c["RC6"] * jj ** 6 + c["RC7"] * jj ** 7)
+    return vib + rot

@@ -194,3 +194,33 @@ def test_c2_transicion_formal_motor():
     assert r.ok
     esperado = dx.nivel_c2_cm1(1, 3) - dx.nivel_c2_cm1(0, 2)
     assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(esperado, rel=1e-9)
+
+
+def test_sis_cuarto_desde_exomol():
+    # Niveles transcritos UCTY (28Si32S): (1,1)=745.079035,
+    # (0,1)=0.605581, (2,2)=1485.588577 cm-1. R(0) del motor contra E(1,1).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_sis_cm1(1, 1) == pytest.approx(745.079035, abs=0.02)
+    assert dx.nivel_sis_cm1(0, 1) == pytest.approx(0.605581, abs=0.005)
+    assert dx.nivel_sis_cm1(2, 2) == pytest.approx(1485.588577, abs=0.02)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_sis_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(745.079035, abs=0.02)
+
+
+def test_sis_sexto_desde_exomol():
+    # Mismo ajuste a sexto orden: spot (1,1) y R(0) del motor de sexto orden
+    # contra el nivel transcrito, con el residuo de dominio en procedencia.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_sis_sexto_cm1(1, 1) == pytest.approx(745.079035, abs=0.02)
+    assert dx.PROCEDENCIA_SIS_SEXTO["residuo_max_cm1_dominio"] == pytest.approx(0.006414409363060258, rel=1e-9)
+    r = _calc("niveles_moleculares_sexto_orden", dx.entrada_sis_sexto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(745.079035, abs=0.02)
+
+
+def test_sis_procedencia_residuos():
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert "UCTY" in dx.PROCEDENCIA_SIS_EXOMOL["fuente"]
+    assert dx.PROCEDENCIA_SIS_EXOMOL["residuo_max_cm1_dominio"] == pytest.approx(0.006387821279531636, rel=1e-9)
+    assert dx.SIS_CRUDOS_CM1["A1"] == pytest.approx(749.6455, abs=0.01)
