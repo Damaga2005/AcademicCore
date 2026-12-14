@@ -117,6 +117,11 @@ def _params_bjt(comp):
 def _params_mos(comp):
     from academic_core.domain.circuits.mna.mosfet import extract_mosfet_params
     p = extract_mosfet_params(comp)
+    if getattr(p, "model", "L1") == "L2":
+        from academic_core.domain.circuits.mna.rapido import NoSoportado
+        raise NoSoportado(
+            f"{comp.ref}: MOSFET nivel 2 en el motor rápido (aún sin el puerto "
+            "flotante de mosfet_nivel2; cae al motor exacto)")
     return _F(polarity=p.polarity, Kp=float(p.Kp), Vto=float(p.Vto),
               Lambda=float(p.Lambda), Phi=float(p.Phi), Gamma=float(p.Gamma),
               model=p.model, N=float(p.N), Ut=float(p.Ut))

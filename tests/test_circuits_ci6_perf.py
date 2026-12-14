@@ -112,3 +112,76 @@ def test_monte_carlo_1000_muestras_op_50_nodos():
     assert r.medidas["motor"] == "rapido" and r.medidas["n"] == 1000
     print(f"Monte Carlo 1000 muestras OP 50 nodos (corre): {t:.2f} s")
     assert t < 5.0
+
+
+# ------------------------------------------------- no lineales (2026-12-14)
+# Los objetivos de la tabla de §8.15 sin tocar; medidos en esta máquina el
+# 2026-12-14: TRAN 50 diodos/10^4 pasos por corre = 7,1 s (no cumple < 2 s:
+# corre hace TR + TR/2 = 30 000 pasos flotantes con Newton por paso);
+# AC 200/100 = 0,86 s (no cumple < 0,3 s: incluye el contraste en f media);
+# MC 1000/50 = 4,8 s (cumple < 5 s, al límite). Quedan como puerta: fallan
+# hasta que el motor rápido no lineal baje de esos tiempos en la máquina
+# de medida, no se relajan los umbrales.
+
+
+def _escalera_diodos(n, condensadores=False):
+    from decimal import Decimal as _D
+
+    c = Circuit(f"escD{n}")
+    c.add(Component("V1", "V", q("5 V"), {"+": "n0", "-": "0"},
+                    {"wave": {"type": "step", "v1": q("0 V"), "v2": q("5 V"),
+                              "t0": _D(0)}} if condensadores else {}, {}))
+    for i in range(n):
+        c.add(Component(f"R{i + 1}", "R", q("1 kohm"), {"1": f"n{i}", "2": f"m{i}"}))
+        c.add(Component(f"D{i + 1}", "D", None, {"A": f"m{i}", "K": f"n{i + 1}"},
+                        {"Is": q("1e-14 A"), "n": q("1"), "Vt": q("25.85 mV")}))
+        if condensadores:
+            c.add(Component(f"C{i + 1}", "C", q("1 nF"), {"1": f"n{i + 1}", "2": "0"}))
+    c.add(Component(f"R{9000 + n}", "R", q("10 kohm"), {"1": f"n{n}", "2": "0"}))
+    return c
+
+
+def test_transitorio_10000_pasos_50_nodos_no_lineal():
+    from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
+    c = _escalera_diodos(50, condensadores=True)
+    a = Analisis("TRAN", {"mira": "n50", "tstop": "1e-3", "h": "1e-7",
+                          "motor": "rapido"})
+    t0 = time.perf_counter()
+    r = corre(c, a)
+    t = time.perf_counter() - t0
+    assert r.medidas["motor"] == "rapido" and len(r.puntos) == 10001
+    print(f"Transitorio 10 000 pasos, 50 nodos no lineal (corre): {t:.2f} s")
+    assert t < 2.0
+
+
+def test_monte_carlo_1000_muestras_op_50_nodos_no_lineal():
+    from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
+    c = _escalera_diodos(50)
+    vars_ = {f"R{i + 1}": {"tipo": "uniforme", "min": 990, "max": 1010} for i in range(5)}
+    a = Analisis("MC", {"vars": vars_, "n": 1000, "semilla": 1, "mira": ["n50"],
+                        "motor": "rapido"})
+    t0 = time.perf_counter()
+    r = corre(c, a)
+    t = time.perf_counter() - t0
+    assert r.medidas["motor"] == "rapido" and r.medidas["n"] == 1000
+    print(f"Monte Carlo 1000 muestras OP, 50 nodos no lineal (corre): {t:.2f} s")
+    assert t < 5.0
+
+
+def test_ac_200_puntos_100_nodos_no_lineal():
+    from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
+    c = Circuit("ac100")
+    c.add(Component("V1", "V", q("5 V"), {"+": "n0", "-": "0"}))
+    for i in range(1, 101):
+        c.add(Component(f"R{i}", "R", q("10 ohm"), {"1": f"n{i - 1}", "2": f"n{i}"}))
+        c.add(Component(f"D{i}", "D", None, {"A": f"n{i}", "K": "0"},
+                        {"Is": q("1 mA"), "n": q("1"), "Vt": q("25.85 mV")}))
+        c.add(Component(f"C{i}", "C", q("1 nF"), {"1": f"n{i}", "2": "0"}))
+    a = Analisis("AC", {"f1": "10", "f2": "1e7", "n": 200, "fuente": "V1",
+                        "entrada": "n0", "salida": "n100", "motor": "rapido"})
+    t0 = time.perf_counter()
+    r = corre(c, a)
+    t = time.perf_counter() - t0
+    assert r.medidas["motor"] == "rapido" and len(r.puntos) == 200
+    print(f"AC 200 puntos, 100 nodos no lineal (corre): {t:.2f} s")
+    assert t < 0.300
