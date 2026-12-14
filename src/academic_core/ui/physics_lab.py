@@ -49,12 +49,12 @@ from academic_core.domain.circuits.physics.contrato import ResultadoFisica
 BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("01 · Cinemática 1D/3D y Relativa", (
         "analisis_datos_discretos_1d", "integrar_aceleracion_1d", "componentes_intrinsecas",
-        "movimiento_relativo_rotatorio", "cinematica_polar", "cruce_rio_relativo",
+        "movimiento_relativo_rotatorio", "cinematica_polar", "hodografa_trayectoria", "cruce_rio_relativo",
         "calculadora_cinematica_general_3d", "calculadora_cinematica_mru_mrua_parabolico", "calculadora_moviment_circular_mcu_mcua",
         "calculadora_fisica_relativista_especial",
     )),
     ("02 · Dinámica de Newton y Rozamiento", (
-        "leyes_newton", "dinamica_inversa_fuerza_variable", "dinamica_inversa_analitica", "gravedad_efectiva", "cuna_sin_rozamiento",
+        "leyes_newton", "masa_variable_general", "dinamica_inversa_fuerza_variable", "dinamica_inversa_analitica", "gravedad_efectiva", "cuna_sin_rozamiento",
         "friccion_viscosa_1d", "impulso_y_momento_lineal", "calculadora_dinamica_newton_general",
         "curva_peraltada_rozamiento", "escalera_apoyada_estatica",
         "viga_biapoyada_cargas",

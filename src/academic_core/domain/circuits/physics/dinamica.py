@@ -676,3 +676,102 @@ def escalera_apoyada_estatica(entrada: dict[str, Any], traza: Trace) -> dict[str
     }
 
 
+
+def masa_variable_general(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Masa variable general 1D: ecuacion de Meshchersky integrada (PHY-MEC-005).
+
+    m dv/dt = F_ext(t) - u dm/dt, con u >= 0 la velocidad de escape
+    relativa (constante declarada) y m(t), F_ext(t) suministrados por
+    muestras e interpolados linealmente entre ellas. Integracion RK4
+    con 20 subpasos por intervalo de muestra. Segundo camino: la misma
+    integral descompuesta por segmentos (empuje analitico u*ln(m0/mf)
+    por segmento mas Simpson de F/m con 200 subpasos), con tolerancia
+    declarada rel. 1e-6. Sin escape (u=0) y F=0 el cuerpo continua en
+    inercia salvo la fuerza externa; con F=0 se recupera Tsiolkovsky.
+    """
+    tiempos_raw = req(entrada, "tiempos_s")
+    masas_raw = req(entrada, "masas_kg")
+    fuerzas_raw = req(entrada, "fuerzas_externas_N")
+    u_escape = num(entrada, "velocidad_escape_relativa_m_s")
+    v0 = num(entrada, "velocidad_inicial_m_s")
+    if not all(isinstance(v, (list, tuple)) for v in (tiempos_raw, masas_raw, fuerzas_raw)) \
+            or not (len(tiempos_raw) == len(masas_raw) == len(fuerzas_raw)) or len(tiempos_raw) < 2:
+        raise error("BAD_INPUT", "tiempos_s, masas_kg y fuerzas_externas_N deben ser listas de igual longitud >= 2")
+    try:
+        tiempos = [float(v) for v in tiempos_raw]
+        masas = [float(v) for v in masas_raw]
+        fuerzas = [float(v) for v in fuerzas_raw]
+    except (TypeError, ValueError):
+        raise error("BAD_INPUT", "tiempos, masas y fuerzas deben ser numericos") from None
+    if u_escape < 0 or any(tiempos[i] >= tiempos[i + 1] for i in range(len(tiempos) - 1)) \
+            or any(m <= 0 or not math.isfinite(m) for m in masas) \
+            or any(not math.isfinite(f) for f in fuerzas):
+        raise error("BAD_INPUT", "tiempos estrictamente crecientes, masas > 0 finitas, fuerzas finitas y velocidad_escape_relativa_m_s >= 0 requeridos")
+    import bisect
+    def _interp(t: float, valores: list[float]) -> float:
+        i = min(max(bisect.bisect_right(tiempos, t) - 1, 0), len(tiempos) - 2)
+        f = (t - tiempos[i]) / (tiempos[i + 1] - tiempos[i])
+        return valores[i] + f * (valores[i + 1] - valores[i])
+    def _rhs(t: float) -> float:
+        i = min(max(bisect.bisect_right(tiempos, t) - 1, 0), len(tiempos) - 2)
+        dm_dt = (masas[i + 1] - masas[i]) / (tiempos[i + 1] - tiempos[i])
+        return _interp(t, fuerzas) / _interp(t, masas) - u_escape * dm_dt / _interp(t, masas)
+    velocidad = v0
+    for i in range(len(tiempos) - 1):
+        sub = 20
+        paso = (tiempos[i + 1] - tiempos[i]) / sub
+        t_act = tiempos[i]
+        for _paso_i in range(sub):
+            k1 = _rhs(t_act)
+            k2 = _rhs(t_act + paso / 2.0)
+            k3 = _rhs(t_act + paso / 2.0)
+            k4 = _rhs(t_act + paso)
+            velocidad += paso * (k1 + 2.0 * k2 + 2.0 * k3 + k4) / 6.0
+            t_act += paso
+    dv_gas = u_escape * math.log(masas[0] / masas[-1]) if masas[-1] > 0 else 0.0
+    dv_ext = 0.0
+    for i in range(len(tiempos) - 1):
+        sub = 200
+        paso = (tiempos[i + 1] - tiempos[i]) / sub
+        suma = 0.0
+        for j in range(sub + 1):
+            t_m = tiempos[i] + j * paso
+            peso = 1.0 if j in (0, sub) else (4.0 if j % 2 else 2.0)
+            suma += peso * _interp(t_m, fuerzas) / _interp(t_m, masas)
+        dv_ext += suma * paso / 3.0
+    velocidad_alt = v0 + dv_gas + dv_ext
+    verificado = math.isclose(velocidad, velocidad_alt, rel_tol=1e-6, abs_tol=1e-9)
+    traza.add(
+        kind="metodo", rule="dinamica.masa_variable",
+        label="Masa variable general (Meshchersky integrada)",
+        before=f"m {masas[0]:g} -> {masas[-1]:g} kg en {tiempos[-1] - tiempos[0]:g} s, u={u_escape:g} m/s",
+        after=f"v_final={velocidad:.6g} m/s (Delta v gas={dv_gas:.6g}, ext={dv_ext:.6g})",
+        why="RK4 sobre m dv/dt = F_ext - u dm/dt con m y F interpolados; segundo camino: empuje analitico por segmentos mas Simpson de F/m.",
+        latex=LF.ec("Delta v_gas", r"«u»\ln\frac{«m0»}{«mf»}", {"u": ("u", u_escape), "m0": ("m_0", masas[0]), "mf": ("m_f", masas[-1])}, dv_gas, "m/s"),
+    )
+    return {
+        "valores": {
+            "velocidad_final_m_s": velocidad,
+            "delta_v_total_m_s": velocidad - v0,
+            "delta_v_gas_m_s": dv_gas,
+            "delta_v_fuerza_externa_m_s": dv_ext,
+            "velocidad_inicial_m_s": v0,
+            "masa_inicial_kg": masas[0],
+            "masa_final_kg": masas[-1],
+        },
+        "unidades": {
+            "velocidad_final_m_s": "m/s",
+            "delta_v_total_m_s": "m/s",
+            "delta_v_gas_m_s": "m/s",
+            "delta_v_fuerza_externa_m_s": "m/s",
+            "velocidad_inicial_m_s": "m/s",
+            "masa_inicial_kg": "kg",
+            "masa_final_kg": "kg",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "rk4_vs_segmentos_analiticos", f"rk4={velocidad:.12g} m/s, segmentos={velocidad_alt:.12g} m/s"),
+        "hipotesis": (
+            ("movimiento_1d_eje_declarado", "asumida"),
+            ("escape_relativo_constante_declarado", "asumida"),
+            ("masas_y_fuerzas_suministradas", "cumplida"),
+        ),
+    }

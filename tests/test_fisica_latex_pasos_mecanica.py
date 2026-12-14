@@ -36,11 +36,11 @@ FUERA: tuple[str, ...] = ()
 
 OPERACIONES = (
     "analisis_datos_discretos_1d", "integrar_aceleracion_1d", "componentes_intrinsecas",
-    "movimiento_relativo_rotatorio", "cinematica_polar", "cruce_rio_relativo", "leyes_newton",
+    "movimiento_relativo_rotatorio", "cinematica_polar", "cruce_rio_relativo", "leyes_newton", "masa_variable_general",
     "gravedad_efectiva", "cuna_sin_rozamiento", "friccion_viscosa_1d", "impulso_y_momento_lineal",
     "curva_peraltada_rozamiento", "escalera_apoyada_estatica", "momento_cinetico_particula",
     "momento_fuerza_y_fuerzas_centrales", "rotacion_radio_variable", "trabajo_y_potencia",
-    "trabajo_circulacion_poligonal", "analisis_pozo_potencial_1d", "pendulo_vertical_huygens", "periodo_oscilacion_cuadratura",
+    "trabajo_circulacion_poligonal", "analisis_pozo_potencial_1d", "pendulo_vertical_huygens", "periodo_oscilacion_cuadratura", "hodografa_trayectoria",
     "despegue_cupula_esferica", "potencial_lennard_jones", "talud_cilindrico_despegue",
     "oscilador_armonico_simple", "oscilador_amortiguado", "oscilador_forzado_estacionario",
     "calculadora_cinematica_general_3d", "calculadora_dinamica_newton_general",
@@ -141,7 +141,7 @@ def pasos():
 @pytest.fixture(scope="module")
 def reglas():
     r = _reglas_de_fuente()
-    assert len(r) == 39, sorted(r)  # + periodo_oscilacion_cuadratura (§9.190)
+    assert len(r) == 41, sorted(r)  # + periodo_oscilacion_cuadratura (§9.190) + hodografa/masa variable (§9.191)
     return r
 
 
@@ -258,3 +258,68 @@ def test_periodo_cuadratura_errores():
     desorden["muestras_potencial"] = [[0.0, 0.0], [-0.2, 2.0], [0.2, 2.0]]
     with pytest.raises(Exception):
         _c(desorden)
+
+
+def test_hodografa_circular_y_rectilinea():
+    # Oraculos a mano: movimiento circular uniforme (hodografa circular de
+    # radio v0=3: L=2*pi*v0, area=pi*v0^2, giro=2*pi) y movil en linea
+    # vertical (hodografa recta: L=20, abanico con signo -30).
+    import math as _math
+    from academic_core.domain.circuits.mathlab.verify import VERIFIED
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    def _c(entrada):
+        return calcular({"operacion": "hodografa_trayectoria", "entrada": entrada})
+    v0 = 3.0
+    pts = [[v0 * _math.cos(2 * _math.pi * i / 720), v0 * _math.sin(2 * _math.pi * i / 720)] for i in range(721)]
+    r = _c({"velocidades_m_s": pts})
+    assert r.ok and r.sello.verdict == VERIFIED
+    assert r.valores["longitud_hodografa_m_s"] == pytest.approx(2 * _math.pi * v0, rel=1e-4)
+    assert r.valores["area_barrida_m2_s2"] == pytest.approx(_math.pi * v0 * v0, rel=1e-4)
+    assert r.valores["angulo_total_giro_rad"] == pytest.approx(2 * _math.pi, abs=1e-9)
+    r2 = _c({"velocidades_m_s": [[3.0, 10.0], [3.0, 0.0], [3.0, -10.0]]})
+    assert r2.ok
+    assert r2.valores["longitud_hodografa_m_s"] == pytest.approx(20.0, abs=1e-12)
+    assert r2.valores["area_barrida_m2_s2"] == pytest.approx(-30.0, abs=1e-12)
+    with pytest.raises(Exception):
+        _c({"velocidades_m_s": [[1.0, 2.0]]})
+    with pytest.raises(Exception):
+        _c({"velocidades_m_s": [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]})
+
+
+def test_masa_variable_casos_exactos():
+    # Oraculos: cohete puro (Tsiolkovsky u*ln(m0/mf)), cohete con gravedad
+    # (u*ln(m0/mf) - g*T con F=-m*g) y masa constante con fuerza constante.
+    import math as _math
+    from academic_core.domain.circuits.mathlab.verify import VERIFIED
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    def _c(entrada):
+        return calcular({"operacion": "masa_variable_general", "entrada": entrada})
+    ts = [i * 10.0 for i in range(11)]
+    ms = [1000.0 - 60 * i for i in range(11)]
+    r = _c({"tiempos_s": ts, "masas_kg": ms, "fuerzas_externas_N": [0.0] * 11,
+            "velocidad_escape_relativa_m_s": 2500.0, "velocidad_inicial_m_s": 0.0})
+    assert r.ok and r.sello.verdict == VERIFIED
+    assert r.valores["velocidad_final_m_s"] == pytest.approx(2500 * _math.log(1000 / 400), rel=1e-9)
+    ts2 = [i * 5.0 for i in range(9)]
+    ms2 = [2000.0 - 100 * i for i in range(9)]
+    r2 = _c({"tiempos_s": ts2, "masas_kg": ms2, "fuerzas_externas_N": [-m * 9.81 for m in ms2],
+             "velocidad_escape_relativa_m_s": 2000.0, "velocidad_inicial_m_s": 0.0})
+    assert r2.ok
+    assert r2.valores["velocidad_final_m_s"] == pytest.approx(2000 * _math.log(2000 / 1200) - 9.81 * 40, rel=1e-9)
+    r3 = _c({"tiempos_s": [0.0, 10.0], "masas_kg": [50.0, 50.0], "fuerzas_externas_N": [100.0, 100.0],
+             "velocidad_escape_relativa_m_s": 300.0, "velocidad_inicial_m_s": 5.0})
+    assert r3.valores["velocidad_final_m_s"] == pytest.approx(25.0, abs=1e-12)
+
+
+def test_masa_variable_errores():
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    def _c(entrada):
+        return calcular({"operacion": "masa_variable_general", "entrada": entrada})
+    base = {"tiempos_s": [0.0, 10.0], "masas_kg": [100.0, 90.0], "fuerzas_externas_N": [0.0, 0.0],
+            "velocidad_escape_relativa_m_s": 200.0, "velocidad_inicial_m_s": 0.0}
+    with pytest.raises(Exception):
+        _c(dict(base, masas_kg=[100.0, 0.0]))
+    with pytest.raises(Exception):
+        _c(dict(base, tiempos_s=[10.0, 0.0]))
+    with pytest.raises(Exception):
+        _c(dict(base, velocidad_escape_relativa_m_s=-1.0))

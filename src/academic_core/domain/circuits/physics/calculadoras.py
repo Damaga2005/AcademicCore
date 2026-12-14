@@ -79,6 +79,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "componentes_intrinsecas": cinematica.componentes_intrinsecas,
     "movimiento_relativo_rotatorio": cinematica.movimiento_relativo_rotatorio,
     "cinematica_polar": cinematica.cinematica_polar,
+    "hodografa_trayectoria": cinematica.hodografa_trayectoria,
     "cruce_rio_relativo": cinematica.cruce_rio_relativo,
 
     # 2. Dinámica de Newton
@@ -104,6 +105,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "trabajo_y_potencia": energia.trabajo_y_potencia,
     "trabajo_circulacion_poligonal": energia.trabajo_circulacion_poligonal,
     "analisis_pozo_potencial_1d": energia.analisis_pozo_potencial_1d,
+    "masa_variable_general": dinamica.masa_variable_general,
     "pendulo_vertical_huygens": energia.pendulo_vertical_huygens,
     "periodo_oscilacion_cuadratura": energia.periodo_oscilacion_cuadratura,
     "despegue_cupula_esferica": energia.despegue_cupula_esferica,

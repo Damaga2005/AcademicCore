@@ -4,17 +4,17 @@ Generado el 2026-12-11 desde `src/academic_core/domain/circuits/physics/inventar
 (`MAPA_PHY`, `SIMBOLOS_PHY`, `UI_PHY`, `GATES_PHY`), en cumplimiento de la
 oleada 1 / reconciliación inmediata (§9.24, §9.37 paso 1, §9.45.1). Puertas
 automáticas en `tests/test_fisica_nucleo_comun.py`: el mapa de operaciones cubre
-exactamente el registro `OPERACIONES` (323), todo símbolo público no-operación
+exactamente el registro `OPERACIONES` (325), todo símbolo público no-operación
 contrastado por AST está enlazado, y todo fichero citado (símbolo/UI/gate) existe.
 
 **Lectura honesta del estado:** `EXISTENTE-CÓDIGO` significa que la operación está
 registrada y contrastada con su muestra canónica (`audita_laboratorio_fisica()`
-323/323). No implica validación contra soluciones oficiales (regla 11 de
+325/325). No implica validación contra soluciones oficiales (regla 11 de
 `AGENTS.md`) ni cobertura completa del requisito PHY asignado. Los símbolos de la
 sección B son los públicos no-operación (las propias operaciones están en A); las
 funciones privadas y los helpers internos de cada motor quedan fuera del inventario.
 
-## A. Operaciones registradas (323)
+## A. Operaciones registradas (325)
 
 | Operación | Módulo | PHY-ID primario | Estado |
 |---|---|---|---|
@@ -38,6 +38,7 @@ funciones privadas y los helpers internos de cada motor quedan fuera del inventa
 | `reconnexio_condensadors_dissipacio` | `capacitat.py` | PHY-ELC-003 | EXISTENTE-CÓDIGO |
 | `analisis_datos_discretos_1d` | `cinematica.py` | PHY-MEC-001 | EXISTENTE-CÓDIGO |
 | `cinematica_polar` | `cinematica.py` | PHY-MEC-001 | EXISTENTE-CÓDIGO |
+| `hodografa_trayectoria` | `cinematica.py` | PHY-MEC-001 | EXISTENTE-CÓDIGO |
 | `componentes_intrinsecas` | `cinematica.py` | PHY-MEC-001 | EXISTENTE-CÓDIGO |
 | `cruce_rio_relativo` | `cinematica.py` | PHY-MEC-001 | EXISTENTE-CÓDIGO |
 | `integrar_aceleracion_1d` | `cinematica.py` | PHY-MEC-001 | EXISTENTE-CÓDIGO |
@@ -97,6 +98,7 @@ funciones privadas y los helpers internos de cada motor quedan fuera del inventa
 | `gravedad_efectiva` | `dinamica.py` | PHY-GRA-001 | EXISTENTE-CÓDIGO |
 | `impulso_y_momento_lineal` | `dinamica.py` | PHY-MEC-003 | EXISTENTE-CÓDIGO |
 | `leyes_newton` | `dinamica.py` | PHY-MEC-003 | EXISTENTE-CÓDIGO |
+| `masa_variable_general` | `dinamica.py` | PHY-MEC-005 | EXISTENTE-CÓDIGO |
 | `calculadora_electromagnetisme_canonico_pau` | `electromagnetisme_canonico.py` | PHY-ELC-001 | EXISTENTE-CÓDIGO |
 | `calculadora_conductors_i_capacitat_general` | `electromagnetisme_motor.py` | PHY-ELC-002 | EXISTENTE-CÓDIGO |
 | `calculadora_distribucio_lineal_general` | `electromagnetisme_motor.py` | PHY-ELC-001 | EXISTENTE-CÓDIGO |

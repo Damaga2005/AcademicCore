@@ -134,7 +134,7 @@ def _corpus_mecanica():
 
 def test_toda_operacion_de_mecanica_tiene_muestra_completa():
     ops, _ = _corpus_mecanica()
-    assert len(ops) == 35  # + periodo_oscilacion_cuadratura (§9.190)
+    assert len(ops) == 37  # + periodo_oscilacion_cuadratura (§9.190) + hodografa_trayectoria y masa_variable_general (§9.191)
     for op in ops:
         _calc(op, M.MUESTRAS[op])   # no falta nada
 

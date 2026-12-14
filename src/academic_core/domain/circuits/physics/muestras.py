@@ -31,6 +31,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "omega": [0.0, 0.0, 2.0],
         "alpha": [0.0, 0.0, 0.0],
     },
+    "hodografa_trayectoria": {"velocidades_m_s": [[3.0, 4.0], [4.0, 3.0], [3.0, -4.0]]},
     "cinematica_polar": {
         "d2r_dt2": 0.0,
         "d2phi_dt2": 0.0,
@@ -94,6 +95,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "c": 2.0,
         "a": 1.5,
     },
+    "masa_variable_general": {"tiempos_s": [0.0, 10.0, 20.0], "masas_kg": [100.0, 90.0, 80.0], "fuerzas_externas_N": [0.0, 0.0, 0.0], "velocidad_escape_relativa_m_s": 200.0, "velocidad_inicial_m_s": 0.0},
     "analisis_pozo_potencial_1d": {
         "tipo": "racional_upc",
         "m": 0.020,
