@@ -31,11 +31,13 @@ motor se tocó por el estilo de estos dibujos (``AJUSTADOS``): números de las e
 multiplexor **fuera** del trapecio (encima de cada cable), nombre de una selección **encima**
 de su cable vertical, trozos del borde inclinado que no son cables de datos. Con eso
 coincide LSU P3c (``ESTADO``). Toronto Q6(i) se lee desde la oleada de arcos premarcados
-(§3.23 de la matriz). Siguen sin soporte: las dos de LSU con decodificador y
+(§3.23 de la matriz) y Q6(ii) en sus dos variantes desde la oleada de constantes
+dibujadas, reparto de rótulo entre selecciones y cables en diagonal (§3.24).
+Siguen sin soporte: las dos de LSU con decodificador y
 multiplexor de 8 (trazo de **1 px**; a 300 ppp el decodificador tampoco se lee: su título
-«3 x 8», «msb»/«lsb», la entrada EN y las rayas entre las salidas no se entienden), Q6(ii) con VDD
+«3 x 8», «msb»/«lsb», la entrada EN y las rayas entre las salidas no se entienden). Q6(ii) con VDD
 y masa dibujados como **flecha y símbolo de tierra** (no como «1» y «0») y la otra Q6(ii)
-con cables **en diagonal**.
+con cables **en diagonal** se leen desde §3.24.
 
 Lo que esto NO demuestra: un solo caso coincide y está ajustado; nada sobre
 decodificadores de verdad (ningún caso oficial de decodificador se lee) ni sobre los
@@ -90,6 +92,9 @@ ESTADO = {
     "lsu-ee2720-11-mt2-P3c-mux-xor": "coincide",
     # el arco del salto se premarca antes de unir (oleada Toronto Q6i, §3.23)
     "tor-ece241-07f-Q6i": "coincide",
+    # constantes dibujadas (flecha/tierra), «ab» repartido y diagonales (§3.24)
+    "tor-ece241-07f-Q6ii-a": "coincide",
+    "tor-ece241-07f-Q6ii-b": "coincide",
 }
 AJUSTADOS = frozenset(ESTADO)
 DISCREPAN = frozenset(k for k, v in ESTADO.items() if v.startswith("discrepa"))
@@ -200,6 +205,6 @@ def test_recuento_reservado9():
     discrepan = sum(1 for v in estados if v.startswith("discrepa"))
     sin_soporte = estados.count("sin_soporte")
     assert set(ESTADO) == {c[0] for c in CASOS} == set(SIN_AJUSTAR)
-    assert (en_alcance, coinciden, discrepan, sin_soporte, 0) == (6, 2, 0, 4, 0)
+    assert (en_alcance, coinciden, discrepan, sin_soporte, 0) == (6, 4, 0, 2, 0)
     assert list(SIN_AJUSTAR.values()).count("coincide") == PRIMERA_PASADA_COINCIDEN
     assert AJUSTADOS == frozenset(ESTADO)

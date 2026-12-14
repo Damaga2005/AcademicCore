@@ -103,6 +103,7 @@ class Dibujo:
     anillos: tuple[tuple[int, int, int], ...]    # (x, y, radio)
     cuerpos: tuple[Cuerpo, ...] = ()
     rotulos: tuple[Rotulo, ...] = ()
+    constantes: tuple[tuple[int, int, int, int, str, int, int], ...] = ()  # (caja, valor, punto de unión)
 
 
 def _grosor(b) -> int:
@@ -460,6 +461,172 @@ def _segmentos(b, g: int, largo: int, largo_v: int | None = None, anillos=(), pu
             else:
                 out.append(Segmento(int(x) + c, int(y), int(x) + c, int(y + h - 1)))
     return out
+
+
+def _corrida(b, x: int, y: int, dx: int, dy: int) -> int:
+    """Tinta contigua que pasa por (x, y) en la dirección (dx, dy); 0 si no hay tinta."""
+    h, w = b.shape
+    if not (0 <= x < w and 0 <= y < h and b[y, x]):
+        return 0
+    n = 1
+    xx, yy = x + dx, y + dy
+    while 0 <= xx < w and 0 <= yy < h and b[yy, xx]:
+        n += 1
+        xx += dx
+        yy += dy
+    xx, yy = x - dx, y - dy
+    while 0 <= xx < w and 0 <= yy < h and b[yy, xx]:
+        n += 1
+        xx -= dx
+        yy -= dy
+    return n
+
+
+def _constantes(b, segs, g: int) -> list[tuple[int, int, int, int, str, int, int]]:
+    """Constantes dibujadas como símbolos, no como «0»/«1»: la flecha de VDD (un triángulo
+    relleno al final de un cable, medido: Toronto ECE241 2007 Q6(ii), «1») y la masa (una
+    barra perpendicular al cable con una o dos barras paralelas más cortas detrás, las tres
+    centradas en el cable, «0»; en horizontal y en vertical). Devuelve (caja, valor, punto
+    de unión a su cable). Solo se aceptan los perfiles medidos; el resto no es una constante."""
+    h, w = b.shape
+    out: list[tuple[int, int, int, int, str, int, int]] = []
+
+    def en(x: int, y: int) -> bool:
+        return 0 <= x < w and 0 <= y < h
+
+    def tocado(x: int, y: int, i: int) -> bool:
+        return any(j != i and o.x0 - 2 * g - 1 <= x <= o.x1 + 2 * g + 1
+                   and o.y0 - 2 * g - 1 <= y <= o.y1 + 2 * g + 1 for j, o in enumerate(segs))
+
+    # flechas: un extremo libre cuyo perfil de ancho crece desde el ápice hasta la base y
+    # vuelve al trazo del cable (un punto de unión crece y cae antes, una esquina no cae)
+    for i, sg in enumerate(segs):
+        if sg.x0 != sg.x1 and sg.y0 != sg.y1:
+            continue
+        largo = max(sg.x1 - sg.x0, sg.y1 - sg.y0)
+        if largo < 10 * g:
+            continue
+        for lado, (x, y) in enumerate(((sg.x0, sg.y0), (sg.x1, sg.y1))):
+            if tocado(x, y, i):
+                continue
+            if sg.y0 == sg.y1:
+                ix, iy = (1, 0) if lado == 0 else (-1, 0)
+                px, py = 0, 1
+            else:
+                ix, iy = (0, 1) if lado == 0 else (0, -1)
+                px, py = 1, 0
+            prof = [_corrida(b, x + ix * k, y + iy * k, px, py) if en(x + ix * k, y + iy * k) else 0
+                    for k in range(12 * g + 1)]
+            if not prof[0] or max(prof[:g + 1]) > 2 * g:
+                continue
+            kmax = prof.index(max(prof))
+            wmax = prof[kmax]
+            if not (4 * g <= wmax <= 7 * g and 4 * g <= kmax <= 10 * g):
+                continue
+            if not (0.3 * wmax <= prof[kmax // 2] <= 0.75 * wmax):
+                continue
+            if kmax + 2 * g >= len(prof) or prof[kmax + 2 * g] > 2 * g or prof[kmax + 3 * g] > 2 * g:
+                continue
+            if ix:
+                caja = (min(x, x + ix * kmax), y - wmax // 2, max(x, x + ix * kmax), y + wmax // 2)
+            else:
+                caja = (x - wmax // 2, min(y, y + iy * kmax), x + wmax // 2, max(y, y + iy * kmax))
+            out.append((*caja, "1", x + ix * (kmax + 2 * g), y + iy * (kmax + 2 * g)))
+    # masas: barra perpendicular entrando por su centro, con capas más cortas detrás
+    for bi, B in enumerate(segs):
+        if B.x0 != B.x1 and B.y0 != B.y1:
+            continue
+        Lb = max(B.x1 - B.x0, B.y1 - B.y0)
+        if not (5 * g <= Lb <= 13 * g):
+            continue
+        horiz = B.y0 == B.y1
+        cx, cy = (B.x0 + B.x1) // 2, (B.y0 + B.y1) // 2
+        for wi, W in enumerate(segs):
+            if wi == bi or (W.x0 != W.x1 and W.y0 != W.y1) or (W.y0 == W.y1) == horiz:
+                continue
+            largo_w = max(W.x1 - W.x0, W.y1 - W.y0)
+            if largo_w < 5 * g:
+                continue
+            for (ex, ey) in ((W.x0, W.y0), (W.x1, W.y1)):
+                if horiz:
+                    if abs(ex - cx) > max(g, Lb // 8) or abs(ey - cy) > 2 * g:
+                        continue
+                    ox, oy = (W.x0, W.y0) if (ex, ey) == (W.x1, W.y1) else (W.x1, W.y1)
+                    dx, dy = 0, (1 if oy > ey else -1)
+                    capas = [_corrida(b, cx, cy - dy * d, 1, 0) if en(cx, cy - dy * d) else 0
+                             for d in range(1, 6 * g + 1)]
+                else:
+                    if abs(ey - cy) > max(g, Lb // 8) or abs(ex - cx) > 2 * g:
+                        continue
+                    ox, oy = (W.x0, W.y0) if (ex, ey) == (W.x1, W.y1) else (W.x1, W.y1)
+                    dx, dy = (1 if ox > ex else -1), 0
+                    capas = [_corrida(b, cx - dx * d, cy, 0, 1) if en(cx - dx * d, cy) else 0
+                             for d in range(1, 6 * g + 1)]
+                if dx == 0 and dy == 0:
+                    continue
+                if capas[1:max(2, g)] and max(capas[1:max(2, g)]) > 0:
+                    continue          # sin hueco entre la barra y la primera capa
+                c1 = max(capas[g:3 * g]) if len(capas) >= 3 * g else 0
+                c2 = max(capas[3 * g:]) if len(capas) > 3 * g else 0
+                if not (2.5 * g <= c1 <= Lb - max(2, g)):
+                    continue
+                if not (2 * g <= c2 < c1):
+                    continue
+                if max(capas[1:]) > Lb - max(2, g):
+                    continue          # una capa tan larga como la barra sería otro cable
+                dmax = max(d for d, c in enumerate(capas, 1) if c) + g
+                bx, by = -dx, -dy
+                caja = (min(B.x0, cx + bx * dmax) - g, min(B.y0, cy + by * dmax) - g,
+                        max(B.x1, cx + bx * dmax) + g, max(B.y1, cy + by * dmax) + g)
+                if not any(abs(cx - o[5]) <= g and abs(cy - o[6]) <= g for o in out):
+                    out.append((*caja, "0", cx, cy))
+                break
+    return out
+
+
+def _colineales(a, b, tol: float, gap: float) -> bool:
+    """Dos segmentos en la misma recta (los dos extremos de cada uno a ``tol`` de la recta
+    del otro) y con las proyecciones solapadas o a ``gap`` o menos."""
+    import math
+    def dist(p, s):
+        (x0, y0), (x1, y1) = (s[0], s[1]), (s[2], s[3])
+        dx, dy = x1 - x0, y1 - y0
+        return abs((p[0] - x0) * dy - (p[1] - y0) * dx) / max(1.0, math.hypot(dx, dy))
+    if dist((a[0], a[1]), b) > tol or dist((a[2], a[3]), b) > tol:
+        return False
+    if dist((b[0], b[1]), a) > tol or dist((b[2], b[3]), a) > tol:
+        return False
+    dx, dy = b[2] - b[0], b[3] - b[1]
+    pa = sorted([(a[0] - b[0]) * dx + (a[1] - b[1]) * dy, (a[2] - b[0]) * dx + (a[3] - b[1]) * dy])
+    pb = [0, dx * dx + dy * dy]
+    return pa[0] <= pb[1] + gap * max(1.0, math.hypot(dx, dy)) and pb[0] <= pa[1] + gap * max(1.0, math.hypot(dx, dy))
+
+
+def _diagonales(b, g: int) -> list[Segmento]:
+    """Cables en diagonal de un esquema (medido: Toronto ECE241 2007 Q6(ii)-b, dos cables a
+    unos 30° entre multiplexores): la apertura morfológica horizontal/vertical solo deja
+    escalones de 5 px. Se buscan líneas de Hough ni casi horizontales ni casi verticales y
+    se fusionan las colineales solapadas que devuelve repetidas."""
+    cv2, np = V._cv()
+    import math
+    lineas = cv2.HoughLinesP(b, 1, np.pi / 180, threshold=max(12, 4 * g),
+                             minLineLength=max(16, 6 * g), maxLineGap=max(2, g))
+    if lineas is None:
+        return []
+    cand = []
+    for x0, y0, x1, y1 in lineas.reshape(-1, 4):
+        dx, dy = int(x1 - x0), int(y1 - y0)
+        if math.hypot(dx, dy) < max(16, 6 * g) or not dx:
+            continue
+        if not (0.3 <= abs(dy) / abs(dx) <= 3.0):
+            continue
+        cand.append((int(x0), int(y0), int(x1), int(y1)))
+    cand.sort(key=lambda s: -((s[2] - s[0]) ** 2 + (s[3] - s[1]) ** 2))
+    out: list[tuple[int, int, int, int]] = []
+    for sg in cand:
+        if not any(_colineales(sg, o, 2 * g, 4 * g) for o in out):
+            out.append(sg)
+    return [Segmento(*sg) for sg in out]
 
 
 def _puntos(b, g: int) -> list[tuple[int, int, int]]:
@@ -1138,8 +1305,11 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
     # un cable horizontal corto tras una burbuja (medido en UW CSE 369: g + 3) sí cuenta; un
     # tramo vertical tan corto es el arco trasero de una XOR ANSI (medido: escala 2,5)
     segs = _segmentos(sin_marcos, g, largo=max(g + 3, 6), largo_v=max(2 * g + 2, 6), anillos=anillos, puntos=puntos)
+    constantes = _constantes(bc, segs, g) if es_cuerpo is not None else []
+    if es_cuerpo is not None:
+        segs += _diagonales(sin_marcos, g)
     return Dibujo(int(gris.shape[1]), int(gris.shape[0]), int(g), tuple(marcos), tuple(segs),
-                  tuple(puntos), tuple(anillos), tuple(cuerpos), tuple(rotulos))
+                  tuple(puntos), tuple(anillos), tuple(cuerpos), tuple(rotulos), tuple(constantes))
 
 
 class _Prohibido:

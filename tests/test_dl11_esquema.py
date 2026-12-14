@@ -618,3 +618,49 @@ def test_trazo_fino_falla_cerrado():
     d = _base()
     lec = LE.leer_esquema(d.marcos, d.segmentos, d.puntos, d.anillos, LE.GROSOR_MINIMO - 1)
     _falla(lec, "dd.esquema.trazo_fino")
+
+def _valor_y(lec, **vals):
+    assert lec.error is None, lec.error
+    return evaluate(dict(lec.expresiones)["Y"], vals)
+
+
+def test_constante_dibujada_mueve_su_cable():
+    # una constante con simbolo (flecha VDD / tierra) entra por su punto de union al cable;
+    # sin cable cerca no mueve nada y la entrada queda sin origen (falla cerrado)
+    marcos = [_marco(0, 150, 40, 174, "B"), _marco(200, 80, 240, 140, "&", "&"),
+              _marco(300, 98, 340, 122, "Y")]
+    segs = [LE.SegmentoE(60, 95, 200, 95), LE.SegmentoE(40, 162, 150, 162),
+            LE.SegmentoE(150, 115, 150, 162), LE.SegmentoE(150, 115, 200, 115),
+            LE.SegmentoE(240, 110, 300, 110)]
+    lec = LE.leer_esquema(marcos, segs, [], [], G, constantes=[(50, 85, 70, 105, "1", 80, 95)])
+    assert _valor_y(lec, B=0) == 0 and _valor_y(lec, B=1) == 1
+    lec = LE.leer_esquema(marcos, segs, [], [], G, constantes=[(400, 300, 420, 320, "1", 410, 310)])
+    assert lec.error is not None and not lec.expresiones
+
+
+def test_rotulo_repartido_entre_dos_selecciones():
+    # "ab" escrito sobre dos cables verticales: una letra por cable (Toronto Q6(ii)-a)
+    marcos = [_marco(200, 80, 240, 140, "&", "&"), _marco(300, 98, 340, 122, "Y")]
+    segs = [LE.SegmentoE(215, 55, 215, 95), LE.SegmentoE(200, 95, 215, 95),
+            LE.SegmentoE(235, 55, 235, 115), LE.SegmentoE(200, 115, 235, 115),
+            LE.SegmentoE(240, 110, 300, 110)]
+    lec = LE.leer_esquema(marcos, segs, [], [], G,
+                          rotulos=[LE.RotuloE(205, 30, 245, 50, "ab", 90, False)])
+    for a in (0, 1):
+        for b in (0, 1):
+            assert _valor_y(lec, a=a, b=b) == a & b
+
+
+def test_cable_en_diagonal_y_cruce_sin_union():
+    # la diagonal de A llega a su pin; el horizontal de C la cruza por el interior y no une
+    marcos = [_marco(0, 0, 40, 24, "A"), _marco(0, 51, 40, 75, "C"), _marco(0, 160, 40, 184, "B"),
+              _marco(200, 80, 240, 140, "&", "&"), _marco(300, 98, 340, 122, "Y")]
+    segs = [LE.SegmentoE(40, 12, 200, 95),
+            LE.SegmentoE(40, 63, 170, 63), LE.SegmentoE(170, 63, 170, 135),
+            LE.SegmentoE(170, 135, 200, 135),
+            LE.SegmentoE(40, 172, 150, 172), LE.SegmentoE(150, 115, 150, 172),
+            LE.SegmentoE(150, 115, 200, 115), LE.SegmentoE(240, 110, 300, 110)]
+    lec = LE.leer_esquema(marcos, segs, [], [], G)
+    for a, b, c in itertools.product((0, 1), repeat=3):
+        assert _valor_y(lec, A=a, B=b, C=c) == a & b & c
+
