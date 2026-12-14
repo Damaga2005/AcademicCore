@@ -634,3 +634,33 @@ def test_c2_13_dominio_declarado():
     assert "v<=2" in dx.PROCEDENCIA_C2_13_EXOMOL["dominio"]
     assert "13C2" in dx.PROCEDENCIA_C2_13_EXOMOL["isotopologo"]
     assert dx.C2_13_CRUDOS_CM1["A1"] == pytest.approx(1782.0441, abs=0.01)
+
+
+def test_kcl41_cuarto_desde_exomol():
+    # Niveles transcritos Barton (41K35Cl): (1,1)=274.560981,
+    # (0,1)=0.250557, (2,2)=547.051878 cm-1. R(0) contra E(1,1).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_kcl41_cm1(1, 1) == pytest.approx(274.560981, abs=0.02)
+    assert dx.nivel_kcl41_cm1(0, 1) == pytest.approx(0.250557, abs=0.005)
+    assert dx.nivel_kcl41_cm1(2, 2) == pytest.approx(547.051878, abs=0.02)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_kcl41_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(274.560981, abs=0.02)
+
+
+def test_kcl41_sexto_desde_exomol():
+    # Mismo ajuste a sexto orden: spot (2,2) y R(0) contra el nivel Barton.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_kcl41_sexto_cm1(2, 2) == pytest.approx(547.051878, abs=0.02)
+    assert dx.PROCEDENCIA_KCL41_SEXTO["residuo_max_cm1_dominio"] == pytest.approx(0.03300564708888487, rel=1e-9)
+    r = _calc("niveles_moleculares_sexto_orden", dx.entrada_kcl41_sexto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(274.560981, abs=0.02)
+
+
+def test_kcl41_procedencia_residuos():
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert "Barton" in dx.PROCEDENCIA_KCL41_EXOMOL["fuente"]
+    assert "41K35Cl" in dx.PROCEDENCIA_KCL41_EXOMOL["isotopologo"]
+    assert dx.PROCEDENCIA_KCL41_EXOMOL["residuo_max_cm1_dominio"] == pytest.approx(0.033011639673532045, rel=1e-9)
+    assert dx.KCL41_CRUDOS_CM1["A1"] == pytest.approx(276.6448, abs=0.01)
