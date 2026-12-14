@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: tasa de ν kepleriana analítica (234ª capa)
+
+- Nuevo `_true_anomaly_rate_deg_s_kepler` en el módulo por tema de órbita y línea «Tasa ν Kepler» en el widget (helper puro verificado sobre cerrados exactos y concordancia ISS con la tasa por muestras <0,1 %). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-12 — AerospaceLab: tiempo entre anomalías medias (233ª capa)
 
 - Nuevo `_time_between_mean_anomalies_s` en el módulo por tema de órbita y línea «T. a perigeo Kepler» en el widget (helper puro verificado sobre cerrados circulares exactos e identidad ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).

@@ -3064,6 +3064,50 @@ def test_globe_tiempo_entre_anomalias_medias(panel):
 
     assert shim_fn is _time_between_mean_anomalies_s
 
+def test_globe_tasa_true_anomalia_kepleriana(panel):
+    import math
+
+    from academic_core.ui.aero_orbit_geometry import (
+        _altitude_extremes,
+        _mean_motion_deg_s_kepler,
+        _perigee_angles_deg,
+        _true_anomaly_rate_deg_s,
+        _true_anomaly_rate_deg_s_kepler,
+    )
+
+    radii = [6778000.0] * 8
+    n_deg = _mean_motion_deg_s_kepler(radii)
+    assert _true_anomaly_rate_deg_s_kepler(
+        77.0, 0.0, radii) == pytest.approx(n_deg, rel=1e-12)
+    denom = (1.0 - 0.04) ** 1.5
+    assert _true_anomaly_rate_deg_s_kepler(
+        0.0, 0.2, radii) == pytest.approx(n_deg * 1.44 / denom, rel=1e-12)
+    assert _true_anomaly_rate_deg_s_kepler(
+        180.0, 0.2, radii) == pytest.approx(n_deg * 0.64 / denom, rel=1e-12)
+    ratio = (_true_anomaly_rate_deg_s_kepler(0.0, 0.2, radii)
+             / _true_anomaly_rate_deg_s_kepler(180.0, 0.2, radii))
+    assert ratio == pytest.approx(2.25, rel=1e-12)
+    assert _true_anomaly_rate_deg_s_kepler(0.0, 1.0, radii) is None
+    assert _true_anomaly_rate_deg_s_kepler(0.0, -0.1, radii) is None
+    assert _true_anomaly_rate_deg_s_kepler(0.0, None, radii) is None
+    assert _true_anomaly_rate_deg_s_kepler(0.0, 0.2, None) is None
+    assert _true_anomaly_rate_deg_s_kepler(0.0, 0.2, radii, 0.0) is None
+    from academic_core.ui.aero_globe_widget import _GlobeWidget
+
+    w = _GlobeWidget()
+    nu_h = _perigee_angles_deg(w.track_points, w._track_radii)[1]
+    e_h = _altitude_extremes(w._track_radii)[2]
+    ana = _true_anomaly_rate_deg_s_kepler(nu_h, e_h, w._track_radii)
+    fd = _true_anomaly_rate_deg_s(w.track_points, w._track_radii,
+                                  w._track_step_s)
+    assert ana is not None and fd is not None and fd > 0
+    assert abs(ana - fd) / fd < 0.01
+    from academic_core.ui.aero_advanced import (
+        _true_anomaly_rate_deg_s_kepler as shim_fn,
+    )
+
+    assert shim_fn is _true_anomaly_rate_deg_s_kepler
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
