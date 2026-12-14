@@ -3153,6 +3153,52 @@ def test_globe_tasa_excentrica_kepleriana(panel):
 
     assert shim_fn is _eccentric_anomaly_rate_deg_s_kepler
 
+def test_globe_velocidad_radial_kepleriana(panel):
+    import math
+
+    from academic_core.ui.aero_orbit_geometry import (
+        _altitude_extremes,
+        _eccentric_anomaly_deg,
+        _mean_motion_rad_s_kepler,
+        _radial_velocity_km_s_kepler,
+        _semimajor_axis_km,
+    )
+
+    radii = [6778000.0] * 8
+    n_rad = math.sqrt(398600.4418 / 6778.0 ** 3)
+    base = 6778.0 * n_rad * 0.2
+    assert _radial_velocity_km_s_kepler(
+        123.0, 0.0, radii) == 0.0
+    assert _radial_velocity_km_s_kepler(
+        90.0, 0.2, radii) == pytest.approx(base, rel=1e-12)
+    assert _radial_velocity_km_s_kepler(
+        270.0, 0.2, radii) == pytest.approx(-base, rel=1e-12)
+    assert _radial_velocity_km_s_kepler(0.0, 0.2, radii) == 0.0
+    assert _radial_velocity_km_s_kepler(
+        180.0, 0.2, radii) == pytest.approx(0.0, abs=1e-12)
+    assert _radial_velocity_km_s_kepler(90.0, 1.0, radii) is None
+    assert _radial_velocity_km_s_kepler(90.0, -0.1, radii) is None
+    assert _radial_velocity_km_s_kepler(90.0, None, radii) is None
+    assert _radial_velocity_km_s_kepler(90.0, 0.2, None) is None
+    assert _radial_velocity_km_s_kepler(90.0, 0.2, radii, 0.0) is None
+    from academic_core.ui.aero_globe_widget import _GlobeWidget
+
+    w = _GlobeWidget()
+    e_anom = _eccentric_anomaly_deg(w.track_points, w._track_radii)
+    e_h = _altitude_extremes(w._track_radii)[2]
+    ana = _radial_velocity_km_s_kepler(e_anom, e_h, w._track_radii)
+    sma = _semimajor_axis_km(w._track_radii)
+    n_iss = _mean_motion_rad_s_kepler(w._track_radii)
+    e_rad = math.radians(e_anom)
+    esp = (n_iss * sma * e_h * math.sin(e_rad)
+           / (1.0 - e_h * math.cos(e_rad)))
+    assert ana == pytest.approx(esp, rel=1e-12)
+    from academic_core.ui.aero_advanced import (
+        _radial_velocity_km_s_kepler as shim_fn,
+    )
+
+    assert shim_fn is _radial_velocity_km_s_kepler
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

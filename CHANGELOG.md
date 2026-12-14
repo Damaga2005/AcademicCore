@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: velocidad radial kepleriana (237ª capa)
+
+- Nuevo `_radial_velocity_km_s_kepler` en el módulo por tema de órbita y línea «Vr Kepler» en el widget (helper puro verificado sobre cerrados exactos; distinto de la Vr por cuerda, no comparable). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 1060 tareas (236ª capa)
 
 - El óptimo exacto con deadlines sube de 1040 a 1060 tareas y el presupuesto por defecto a 600000 nodos (estructurado de 1060 en 562331 nodos; con 550000 fallaba cerrado). Puertas sin cambios (14 + 51).
