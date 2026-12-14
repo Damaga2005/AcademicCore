@@ -156,6 +156,101 @@ def _q(v: Decimal, unidad: str) -> Quantity:
     return Quantity(v, parse_unit(unidad))
 
 
+def _params_mos2(ref, polaridad, signo, val, crudos, entorno, instancia, w, leff, avisos):
+    """Parametros del motor para un MOS LEVEL=2 (ngspice MOS2, subconjunto DC
+    de `mna.mosfet_nivel2`): Kp POR CUADRO (sin W/Le), W y Le explicitos.
+
+    Defaults de ngspice (mos2temp.c): TOX 1e-7, UEXP 0, UCRIT 1e4 V/cm,
+    VMAX 0, DELTA 0, XJ 0, NEFF 1; con NSUB: PHI/GAMMA/VTO derivados y
+    Xd = sqrt(2*epsSi/(q*NSUB)). NSS > 0 e IS/JS > 0 se rehusan (fuera del
+    subconjunto: estados superficiales rapidos y diodos de sustrato)."""
+    from academic_core.domain.circuits.units import Quantity as _Qty
+    from academic_core.domain.circuits.units import Unit as _Unit
+    if _num(crudos.get("NSS", "0"), entorno, f"{ref}.NSS") > 0:
+        raise EntradaInvalida(
+            f"{ref}: NSS > 0 (estados superficiales rapidos) no esta en el "
+            "subconjunto MOS2 del motor")
+    for _k in ("IS", "JS"):
+        if _k in crudos and _num(crudos[_k], entorno, f"{ref}.{_k}") > 0:
+            raise EntradaInvalida(
+                f"{ref}: {_k} > 0 (diodos de sustrato) no esta en el subconjunto "
+                "MOS2 del motor")
+    tox = _num(crudos.get("TOX", "1e-7"), entorno, f"{ref}.TOX")
+    if tox <= 0:
+        raise EntradaInvalida(f"{ref}: TOX tiene que ser > 0")
+    cox = Decimal("3.9") * Decimal("8.854214871e-12") / tox
+    phi = val["PHI"]
+    gamma = val["GAMMA"]
+    vto = val["VTO"]
+    xd = None
+    if "NSUB" in crudos:
+        nsub_cm = _num(crudos["NSUB"], entorno, f"{ref}.NSUB")  # cm^-3 (tarjeta)
+        if nsub_cm * Decimal("1e6") <= Decimal("1.45e16"):
+            raise EntradaInvalida(f"{ref}: NSUB < Ni (ngspice lo rechaza)")
+        from academic_core.domain.circuits.math.trig import make_context
+        ctx = make_context()
+        phi = (2 * VT_TNOM * ctx.ln(nsub_cm * Decimal("1e6") / Decimal("1.45e16"))
+               if "PHI" not in crudos else phi)
+        if phi < Decimal("0.1"):
+            phi = Decimal("0.1")
+        if "GAMMA" not in crudos:
+            gamma = (2 * Decimal("11.70") * Decimal("8.854214871e-12")
+                     * Decimal("1.602176634e-19") * nsub_cm * Decimal("1e6")).sqrt(ctx) / cox
+        if "VTO" not in crudos:
+            egf = Decimal("1.16") - (Decimal("7.02e-4") * TNOM_K * TNOM_K) / (TNOM_K + 1108)
+            tpg = _num(crudos.get("TPG", "1"), entorno, f"{ref}.TPG")
+            fermis = signo * Decimal("0.5") * phi
+            if tpg != 0:
+                fermig = signo * tpg * Decimal("0.5") * egf
+                wkfng = Decimal("3.25") + Decimal("0.5") * egf - fermig
+            else:
+                wkfng = Decimal("3.2")
+            wkfngs = wkfng - (Decimal("3.25") + Decimal("0.5") * egf + fermis)
+            vfb = wkfngs
+            vto = vfb + signo * (gamma * phi.sqrt(ctx) + phi)
+        xd = ((2 * Decimal("11.70") * Decimal("8.854214871e-12"))
+              / (Decimal("1.602176634e-19") * nsub_cm * Decimal("1e6"))).sqrt(ctx)
+    _kp = val["KP"] if "KP" in crudos else (
+        _num(crudos.get("U0", crudos.get("UO", "600")), entorno, f"{ref}.U0")
+        * Decimal("1e-4") * cox)
+    params = {"polarity": polaridad, "Model": "L2",
+              "Kp": _q(_kp, "A/V^2"), "Vto": _q(signo * vto, "V"),
+              "Lambda": _q(val["LAMBDA"], "1/V"), "Phi": _q(phi, "V"),
+              "Gamma": _q(gamma, "1"), "W": _q(w, "m"), "Le": _q(leff, "m"),
+              "Tox": _q(tox, "m")}
+    def _fld(campo, clave, unidad, escala=Decimal(1)):
+        if clave in crudos:
+            v = _num(crudos[clave], entorno, f"{ref}.{clave}") * escala
+            if v < 0:
+                raise EntradaInvalida(f"{ref}: {clave} = {crudos[clave]} < 0")
+            if v > 0:
+                params[campo] = _q(v, unidad)
+    _fld("Uexp", "UEXP", "1")
+    if "UCRIT" in crudos:
+        _uc = _num(crudos["UCRIT"], entorno, f"{ref}.UCRIT")
+        if _uc <= 0:
+            raise EntradaInvalida(f"{ref}: UCRIT tiene que ser > 0")
+        params["Ucrit"] = _Qty(_uc * 100, _Unit("V/m", (1, 1, -3, -1, 0, 0, 0), Decimal(1)))
+    if "VMAX" in crudos:
+        _vm = _num(crudos["VMAX"], entorno, f"{ref}.VMAX")
+        if _vm < 0:
+            raise EntradaInvalida(f"{ref}: VMAX < 0")
+        if _vm > 0:
+            params["Vmax"] = _Qty(_vm, _Unit("m/s", (0, 1, -1, 0, 0, 0, 0), Decimal(1)))
+    _fld("Delta", "DELTA", "1")
+    _fld("Xj", "XJ", "m")
+    _fld("Neff", "NEFF", "1")
+    if "U0" in crudos or "UO" in crudos:
+        _u0k = "U0" if "U0" in crudos else "UO"
+        _u0 = _num(crudos[_u0k], entorno, f"{ref}.{_u0k}")
+        if _u0 <= 0:
+            raise EntradaInvalida(f"{ref}: {_u0k} tiene que ser > 0")
+        params["U0"] = _Qty(_u0, _Unit("cm2/Vs", (-1, 0, 4, 1, 0, 0, 0), Decimal(1)))
+    if xd is not None:
+        params["Xd"] = _q(xd, "m")
+    return params
+
+
 def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
            entorno: dict | None = None, temp_c: Decimal | None = None,
            modula_base: bool = False) -> tuple[dict, dict, list]:
@@ -186,7 +281,8 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
         raise EntradaInvalida(f"{ref}: un {letra} no puede usar un modelo {tipo}")
     crudos = {k.upper(): v for k, v in modelo["params"].items()}
     for prohibido in RECHAZA.get(letra, ()):
-        if prohibido in crudos and "KP" not in crudos:
+        if prohibido in crudos and "KP" not in crudos \
+                and not (letra == "M" and crudos.get("LEVEL", "1") == "2"):
             raise EntradaInvalida(
                 f"{ref}: KP derivado de {prohibido} (U0·Cox) no implementado: "
                 "da KP explícito")
@@ -357,9 +453,9 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
                 if irb > 0:
                     params["Irb"] = _q(irb * area, "A")
         elif letra == "M":
-            if val["LEVEL"] != 1:
+            if val["LEVEL"] not in (1, 2):
                 raise EntradaInvalida(f"{ref}: LEVEL={crudos.get('LEVEL')} fuera de B.6 "
-                                      "(el motor es nivel 1, Shichman-Hodges)")
+                                      "(el motor es nivel 1 o 2)")
             w = _num(instancia.get("W", "100u"), entorno, f"{ref}.W")
             l_ = _num(instancia.get("L", "100u"), entorno, f"{ref}.L")
             if w <= 0 or l_ <= 0:
@@ -384,9 +480,13 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
                     raise EntradaInvalida(f"{ref}: resistencia serie {k} = {rr} < 0")
                 if rr:
                     series[pin] = rr
-            params = {"polarity": polaridad, "Kp": _q(val["KP"] * w / leff, "A/V^2"),
-                      "Vto": _q(signo * val["VTO"], "V"), "Lambda": _q(val["LAMBDA"], "1/V"),
-                      "Phi": _q(val["PHI"], "V"), "Gamma": _q(val["GAMMA"], "1")}
+            if val["LEVEL"] == 2:
+                params = _params_mos2(ref, polaridad, signo, val, crudos, entorno,
+                                      instancia, w, leff, avisos)
+            else:
+                params = {"polarity": polaridad, "Kp": _q(val["KP"] * w / leff, "A/V^2"),
+                          "Vto": _q(signo * val["VTO"], "V"), "Lambda": _q(val["LAMBDA"], "1/V"),
+                          "Phi": _q(val["PHI"], "V"), "Gamma": _q(val["GAMMA"], "1")}
         else:  # J
             vto = val["VTO"]
             if vto >= 0:

@@ -349,7 +349,6 @@ def test_vt_es_kt_sobre_q_a_27_grados():
 
 
 @pytest.mark.parametrize("modelo, linea, motivo", [
-    (".model M1M NMOS(LEVEL=2 VTO=1 KP=1m)", "M1 d g 0 0 M1M", "LEVEL"),
     (".model M1M NMOS(VTO=1 U0=600 TOX=1e-7)", "M1 d g 0 0 M1M", "U0"),
     (".model J1M NJF(VTO=1)", "J1 d g 0 J1M", "VTO"),
     (".model QX NPN", "D1 d 0 QX", "no puede usar"),

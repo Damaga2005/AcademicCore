@@ -88,6 +88,24 @@ PARAM_MODEL = "Model"
 PARAM_N = "N"
 PARAM_UT = "Ut"
 MODEL_EKV = "EKV"
+MODEL_L2 = "L2"
+# Level 2 (ngspice MOS2; see mosfet_nivel2.py). Kp here is PER SQUARE
+# (ngspice KP), unlike Level 1 where the importer already folds W/Leff in.
+PARAM_W = "W"
+PARAM_LE = "Le"
+PARAM_TOX = "Tox"
+PARAM_UEXP = "Uexp"
+PARAM_UCRIT = "Ucrit"
+PARAM_VMAX = "Vmax"
+PARAM_DELTA = "Delta"
+PARAM_XJ = "Xj"
+PARAM_XD = "Xd"
+PARAM_NEFF = "Neff"
+PARAM_U0 = "U0"
+# electric field (V/m), velocity (m/s), mobility (m^2/(V s))
+FIELD_DIM = (1, 1, -3, -1, 0, 0, 0)
+VELOCITY_DIM = (0, 1, -1, 0, 0, 0, 0)
+MOBILITY_DIM = (-1, 0, 4, 1, 0, 0, 0)
 
 REQUIRED_PARAMS = frozenset({
     PARAM_POLARITY,
@@ -110,6 +128,12 @@ REGION_WEAK = "weak_inversion"          # EKV only
 
 EKV_PARAMS = frozenset({PARAM_POLARITY, PARAM_MODEL, PARAM_KP, PARAM_VTO, PARAM_N, PARAM_UT})
 
+L2_REQUIRED = frozenset({PARAM_POLARITY, PARAM_MODEL, PARAM_KP, PARAM_VTO,
+                         PARAM_LAMBDA, PARAM_PHI, PARAM_GAMMA, PARAM_W,
+                         PARAM_LE, PARAM_TOX})
+L2_OPTIONAL = frozenset({PARAM_UEXP, PARAM_UCRIT, PARAM_VMAX, PARAM_DELTA,
+                         PARAM_XJ, PARAM_XD, PARAM_NEFF, PARAM_U0})
+
 
 @dataclass(frozen=True)
 class MOSParams:
@@ -121,9 +145,23 @@ class MOSParams:
     Lambda: Decimal  # 1/V, >= 0
     Phi: Decimal   # V, >= 0
     Gamma: Decimal  # sqrt(V) magnitude, dimensionless, >= 0
-    model: str = "L1"            # "L1" (Level 1) | "EKV"
+    model: str = "L1"            # "L1" (Level 1) | "EKV" | "L2"
     N: Decimal = Decimal(1)      # EKV slope factor, >= 1
     Ut: Decimal = Decimal(0)     # EKV thermal voltage, > 0
+    # Level 2 only (ngspice MOS2 subset; see mosfet_nivel2.py). Kp is then
+    # per-square and W/Le are explicit; U0 (cm^2/(V s)) is derived from
+    # Kp/Cox at extraction when not given.
+    W: Decimal = Decimal(0)
+    Le: Decimal = Decimal(0)
+    Tox: Decimal = Decimal(0)
+    Uexp: Decimal = Decimal(0)
+    Ucrit: Decimal = Decimal(0)      # V/m
+    Vmax: Decimal = Decimal(0)       # m/s
+    Delta: Decimal = Decimal(0)      # narrow factor (eta = 1 + factor(Delta))
+    Xj: Decimal = Decimal(0)         # m
+    Xd: Decimal | None = None        # m; None = no substrate doping (NSUB=0)
+    Neff: Decimal = Decimal(1)       # channel charge coefficient (Baum branch)
+    U0: Decimal = Decimal(0)         # cm^2/(V s) surface mobility
 
 
 def _sign(polarity: str) -> Decimal:
@@ -149,6 +187,9 @@ def extract_mosfet_params(comp: Component) -> MOSParams:
 
     params = dict(comp.parameters or {})
     if PARAM_MODEL in params:
+        _mv = params[PARAM_MODEL]
+        if isinstance(_mv, str) and _mv.upper() == MODEL_L2:
+            return _extract_l2(comp, params)
         return _extract_ekv(comp, params)
     if set(params) != REQUIRED_PARAMS:
         raise InvalidCircuitError(
@@ -209,6 +250,83 @@ def extract_mosfet_params(comp: Component) -> MOSParams:
         Phi=base[PARAM_PHI],
         Gamma=base[PARAM_GAMMA],
     )
+
+
+_EPS0_L2 = Decimal("8.854214871e-12")
+
+
+def _extract_l2(comp: Component, params: dict) -> MOSParams:
+    """The Level 2 parameter set (``Model = "L2"``; ngspice MOS2 DC subset).
+
+    Required: polarity, Kp (per square), Vto, Lambda, Phi, Gamma, W, Le, Tox.
+    Ngspice defaults applied and documented: Uexp 0, Ucrit 1e4 V/cm
+    (1e6 V/m), Vmax 0, Delta 0, Xj 0, Neff 1; U0 derived from Kp and Cox
+    (Kp = U0*1e-4*Cox in ngspice units) when not given. Phi must be > 0
+    (ngspice refuses Phi <= 0)."""
+    if set(params) - L2_OPTIONAL != L2_REQUIRED or not L2_REQUIRED <= set(params):
+        raise InvalidCircuitError(
+            f"{comp.ref}: L2 MOSFET needs parameters {sorted(L2_REQUIRED)} "
+            f"(plus optional {sorted(L2_OPTIONAL)}), got {sorted(params)}")
+    raw_pol = params[PARAM_POLARITY]
+    if not isinstance(raw_pol, str) or raw_pol.upper() not in ("NMOS", "PMOS"):
+        raise InvalidCircuitError(
+            f"{comp.ref}: polarity must be 'NMOS' or 'PMOS', got {raw_pol!r}")
+    from academic_core.domain.circuits.units import LENGTH
+    dims = {PARAM_KP: KP_DIM, PARAM_VTO: VOLTAGE, PARAM_LAMBDA: LAMBDA_DIM,
+            PARAM_PHI: VOLTAGE, PARAM_GAMMA: DIMENSIONLESS, PARAM_W: LENGTH,
+            PARAM_LE: LENGTH, PARAM_TOX: LENGTH, PARAM_UEXP: DIMENSIONLESS,
+            PARAM_UCRIT: FIELD_DIM, PARAM_VMAX: VELOCITY_DIM,
+            PARAM_DELTA: DIMENSIONLESS, PARAM_XJ: LENGTH, PARAM_XD: LENGTH,
+            PARAM_NEFF: DIMENSIONLESS, PARAM_U0: MOBILITY_DIM}
+    base: dict[str, Decimal] = {}
+    for key, dim in dims.items():
+        if key not in params:
+            continue
+        raw = params[key]
+        if not isinstance(raw, Quantity):
+            raise InvalidCircuitError(
+                f"{comp.ref}: MOSFET parameter {key!r} must be a Quantity, got {type(raw).__name__}")
+        if raw.dimension != dim:
+            raise InvalidCircuitError(
+                f"{comp.ref}: MOSFET parameter {key!r} has wrong dimension "
+                f"(got {raw.format()}, need dimension {dim})")
+        v = raw.to_base()
+        if not v.is_finite():
+            raise InvalidCircuitError(f"{comp.ref}: MOSFET parameter {key!r} is not finite")
+        base[key] = v
+    if base[PARAM_KP] <= 0 or base[PARAM_PHI] <= 0 or base[PARAM_W] <= 0 \
+            or base[PARAM_LE] <= 0 or base[PARAM_TOX] <= 0:
+        raise InvalidCircuitError(f"{comp.ref}: L2 needs Kp, Phi, W, Le, Tox > 0")
+    if base[PARAM_LAMBDA] < 0 or base[PARAM_GAMMA] < 0:
+        raise InvalidCircuitError(f"{comp.ref}: L2 needs Lambda, Gamma >= 0")
+    for k in (PARAM_UEXP, PARAM_DELTA, PARAM_XJ):
+        if base.get(k, Decimal(0)) < 0:
+            raise InvalidCircuitError(f"{comp.ref}: L2 parameter {k!r} must be >= 0")
+    if PARAM_UCRIT in base and base[PARAM_UCRIT] <= 0:
+        raise InvalidCircuitError(f"{comp.ref}: L2 parameter 'Ucrit' must be > 0")
+    if PARAM_VMAX in base and base[PARAM_VMAX] < 0:
+        raise InvalidCircuitError(f"{comp.ref}: L2 parameter 'Vmax' must be >= 0")
+    if PARAM_XD in base and base[PARAM_XD] <= 0:
+        raise InvalidCircuitError(f"{comp.ref}: L2 parameter 'Xd' must be > 0")
+    if PARAM_NEFF in base and base[PARAM_NEFF] <= 0:
+        raise InvalidCircuitError(f"{comp.ref}: L2 parameter 'Neff' must be > 0")
+    if PARAM_U0 in base and base[PARAM_U0] <= 0:
+        raise InvalidCircuitError(f"{comp.ref}: L2 parameter 'U0' must be > 0")
+    # ngspice: U0 por defecto 600 cm^2/(V s) aunque KP venga dado (mos2temp.c)
+    u0 = base.get(PARAM_U0, Decimal(600))
+    return MOSParams(
+        polarity=raw_pol.upper(), Kp=base[PARAM_KP], Vto=base[PARAM_VTO],
+        Lambda=base[PARAM_LAMBDA], Phi=base[PARAM_PHI],
+        Gamma=base[PARAM_GAMMA], model=MODEL_L2,
+        W=base[PARAM_W], Le=base[PARAM_LE], Tox=base[PARAM_TOX],
+        Uexp=base.get(PARAM_UEXP, Decimal(0)),
+        Ucrit=base.get(PARAM_UCRIT, Decimal("1e6")),
+        Vmax=base.get(PARAM_VMAX, Decimal(0)),
+        Delta=base.get(PARAM_DELTA, Decimal(0)),
+        Xj=base.get(PARAM_XJ, Decimal(0)),
+        Xd=base.get(PARAM_XD),
+        Neff=base.get(PARAM_NEFF, Decimal(1)),
+        U0=u0)
 
 
 def _extract_ekv(comp: Component, params: dict) -> MOSParams:
@@ -337,6 +455,11 @@ def mos_operating_point(
     computed here is appended to it (observation only; ``None`` = inert).
     """
     try:
+        if p.model == MODEL_L2:
+            from academic_core.domain.circuits.mna.mosfet_nivel2 import (
+                mos2_operating_point,
+            )
+            return mos2_operating_point(vd, vg, vs, vb, p, ctx, trace)
         s = _sign(p.polarity)
         vgs = ctx.multiply(s, ctx.subtract(vg, vs))
         vds = ctx.multiply(s, ctx.subtract(vd, vs))

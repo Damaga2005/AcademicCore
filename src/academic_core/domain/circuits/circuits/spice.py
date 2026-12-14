@@ -1484,6 +1484,27 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
             # CI-7 ola 44: el EKV del motor no tiene tarjeta equivalente (el EKV de
             # ngspice es otro modelo con otros parámetros): no se inventa un LEVEL=1
             return None
+        elif t == "M" and str(pr.get("Model", "")).upper() == "L2" \
+                and None not in (b("Kp"), b("Vto"), b("Phi"), b("Gamma"),
+                                 b("W"), b("Le"), b("Tox")):
+            # nivel 2 (ngspice MOS2): KP por cuadro; W/Le van en la instancia
+            # (la linea del elemento) y Xd se escribe como NSUB (inversa de
+            # mos2temp: NSUB[cm^-3] = 2*epsSi/(q*Xd^2)/1e6)
+            vt = None
+            signo = 1 if str(pr.get("polarity", "NMOS")).upper() == "NMOS" else -1
+            texto = (f"LEVEL=2 KP={b('Kp')} VTO={signo * b('Vto')} "
+                     f"LAMBDA={b('Lambda') or 0} PHI={b('Phi')} GAMMA={b('Gamma')} "
+                     f"TOX={b('Tox')}")
+            for motor, clave, escala in (("Uexp", "UEXP", 1), ("Ucrit", "UCRIT", Decimal("0.01")),
+                                         ("Vmax", "VMAX", 1), ("Delta", "DELTA", 1),
+                                         ("Xj", "XJ", 1), ("Neff", "NEFF", 1), ("U0", "U0", 1)):
+                if b(motor):
+                    texto += f" {clave}={b(motor) * escala}"
+            if b("Xd") is not None:
+                _eps = Decimal("11.7") * Decimal("8.854214871e-12")
+                _nsub = (2 * _eps) / (Decimal("1.602176634e-19") * b("Xd") * b("Xd")) / Decimal("1e6")
+                texto += f" NSUB={_nsub}"
+            tipo = str(pr.get("polarity", "NMOS")).upper()
         elif t == "M" and None not in (b("Kp"), b("Vto")):
             vt = None
             signo = 1 if str(pr.get("polarity", "NMOS")).upper() == "NMOS" else -1
@@ -1533,7 +1554,9 @@ _CLAVE_SPICE = {"D": {"Is": "IS", "n": "N", "Ikf": "IKF", "Isr": "ISR", "Nr": "N
                       "Cje": "CJE", "Vje": "VJE", "Mje": "MJE", "Cjc": "CJC",
                       "Vjc": "VJC", "Mjc": "MJC", "Tf": "TF", "Tr": "TR", "Fc": "FC"},
                 "M": {"Kp": "KP", "Vto": "VTO", "Lambda": "LAMBDA", "Phi": "PHI",
-                      "Gamma": "GAMMA"}}
+                      "Gamma": "GAMMA", "Tox": "TOX", "Uexp": "UEXP",
+                      "Vmax": "VMAX", "Delta": "DELTA", "Xj": "XJ",
+                      "Neff": "NEFF", "U0": "U0"}}
 
 
 def _modelo_con_expresiones(t: str, pr: dict, texto: str, exprs: dict, b) -> tuple[str, str]:
@@ -1877,6 +1900,12 @@ def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
                     avisos.append(f"{comp.ref}: sin modelo ni parámetros del motor; "
                                   "SPICE pedirá una tarjeta .MODEL")
             extra = md.get("spice_instancia", "")
+            if t == "M" and str((comp.parameters or {}).get("Model", "")).upper() == "L2":
+                _pal = {w.split("=")[0].upper() for w in extra.split() if "=" in w}
+                for _k, _clave in (("W", "W"), ("Le", "L")):
+                    _qv = (comp.parameters or {}).get(_k)
+                    if _clave not in _pal and _qv is not None:
+                        extra = " ".join([extra, f"{_clave}={_num(_qv.to_base())}"]).strip()
             if variante == "pspice" and t != "M":
                 # PSpice 16.6 no lee `AREA=…` («Invalid parameter»): solo posicional,
                 # justo tras el modelo (comprobado también con llaves)

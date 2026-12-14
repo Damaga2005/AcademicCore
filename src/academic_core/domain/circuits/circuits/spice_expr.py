@@ -52,7 +52,7 @@ _TOKEN = re.compile(
 
 def _numero(tok: str) -> Decimal:
     mi = re.fullmatch(r"(\d+)([A-Za-zµ]+)(\d+)", tok)
-    if mi:                                 # infijo 4k7 / 2M2 / 47R5
+    if mi and mi.group(2).upper() != "E":  # infijo 4k7 / 2M2 / 47R5 (E sola = exponente: 1e16)
         letras = mi.group(2).upper().replace("µ", "U")
         factor = Decimal(1) if letras == "R" else next(
             (f for s, f in _SUF if s == letras and s != "MIL"), None)
