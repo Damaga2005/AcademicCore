@@ -754,3 +754,24 @@ def test_kcl4137_procedencia_residuos():
     assert "41K37Cl" in dx.PROCEDENCIA_KCL4137_EXOMOL["isotopologo"]
     assert dx.PROCEDENCIA_KCL4137_EXOMOL["residuo_max_cm1_dominio"] == pytest.approx(0.03110945722391989, rel=1e-9)
     assert dx.KCL4137_CRUDOS_CM1["A1"] == pytest.approx(272.5838, abs=0.01)
+
+
+def test_alh26_cuarto_desde_exomol():
+    # Niveles transcritos AlHambra (26Al1H), dominio v<=1/J<=10:
+    # (1,1)=1638.399396, (0,1)=12.617218 cm-1. R(0) contra E(1,1).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_alh26_cm1(1, 1) == pytest.approx(1638.399396, abs=0.02)
+    assert dx.nivel_alh26_cm1(0, 1) == pytest.approx(12.617218, abs=0.005)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_alh26_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(1638.399396, abs=0.02)
+
+
+def test_alh26_dominio_declarado():
+    # Isotopologo 26Al1H del AlH de la seccion 9.199; dominio bajo
+    # v<=1/J<=10 (v>=2 perturbado; 5221.81 cm-1 medidos con el estandar).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_ALH26_EXOMOL["residuo_max_cm1_dominio_v1_J10"] == pytest.approx(0.03798129161873476, rel=1e-9)
+    assert "v<=1" in dx.PROCEDENCIA_ALH26_EXOMOL["dominio"]
+    assert "26Al1H" in dx.PROCEDENCIA_ALH26_EXOMOL["isotopologo"]
+    assert dx.ALH26_CRUDOS_CM1["A1"] == pytest.approx(1683.5301, abs=0.01)
