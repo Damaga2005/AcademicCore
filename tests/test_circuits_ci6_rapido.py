@@ -155,7 +155,10 @@ def test_dominio_del_motor_rapido():
     c = Circuit("d")
     c.add(Component("V1", "V", q("1 V"), {"+": "a", "-": "0"}))
     c.add(Component("D1", "D", None, {"A": "a", "K": "0"}))
-    with pytest.raises(R.NoSoportado, match="no lineales"):
+    # el motor rápido ya admite no lineales (Newton flotante); un diodo sin
+    # parámetros lo rechaza el extractor certificado, como en el exacto
+    from academic_core.domain.circuits.mna.errors import InvalidCircuitError
+    with pytest.raises(InvalidCircuitError, match="diode needs exactly"):
         R.ensambla(c)
     c = Circuit("h")
     c.add(Component("I1", "I", q("1 mA"), {"+": "a", "-": "0"}))
@@ -335,7 +338,8 @@ def test_elige_motor_rehusa_lo_que_el_rapido_no_hace():
     d.add(Component("V1", "V", q("1 V"), {"+": "a", "-": "0"}))
     d.add(Component("R1", "R", q("1 kohm"), {"1": "a", "2": "k"}))
     d.add(Component("D1", "D", None, {"A": "k", "K": "0"}))
-    with pytest.raises(EntradaInvalida, match="no lineales"):
+    from academic_core.domain.circuits.mna.errors import InvalidCircuitError
+    with pytest.raises(InvalidCircuitError, match="diode needs exactly"):
         corre(d, Analisis("TRAN", {"mira": "k", "tstop": "1e-4", "motor": "rapido"}))
     with pytest.raises(EntradaInvalida, match="motor"):
         corre(c, Analisis("TRAN", {"mira": "b", "tstop": "1e-4", "motor": "turbo"}))

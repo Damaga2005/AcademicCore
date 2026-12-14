@@ -27,9 +27,12 @@ F, O, T; C abierto; L como incógnita de corriente en corto). Encima añade:
   es el estado inicial (la línea en continua).
 
 **Dominio** (lo de fuera se rehúsa con `NoSoportado`, nunca se aproxima):
-elementos lineales de arriba (y la línea `Z`); fuentes con onda (`wave`) en V e I; sin
-dispositivos no lineales (D, Q, M, J ni variantes); sin H/F controladas por
-una fuente de corriente (su término constante no se separa de la excitación).
+elementos lineales de arriba (y la línea `Z`); fuentes con onda (`wave`) en V e I;
+dispositivos no lineales D/Q/M/J (Newton en flotante de
+`mna.rapido_no_lineal`, mismas fórmulas que el motor exacto) salvo el BJT con
+resistencia de base modulada (`Rbm`), que se rehúsa aquí y cae al exacto;
+sin H/F controladas por una fuente de corriente (su término constante no se
+separa de la excitación).
 
 **LU dispersa**: filas como diccionarios; pivote de Markowitz con umbral: la
 columna libre con menos filas candidatas (montículo perezoso; empates: la
@@ -89,7 +92,7 @@ def conviene(circuito: Circuit) -> tuple:
         return False, f"fuera del motor rápido ({exc}): motor exacto"
     except Exception as exc:          # inválido: que lo diga el motor exacto
         return False, f"el motor rápido no lo ensambla ({type(exc).__name__}): motor exacto"
-    return True, f"{nudos} nodos ≥ {UMBRAL_NUDOS} y lineal: motor rápido (coma flotante)"
+    return True, f"{nudos} nodos ≥ {UMBRAL_NUDOS}: motor rápido (coma flotante)"
 
 
 # --------------------------------------------------------------- LU dispersa --
@@ -212,6 +215,7 @@ class SistemaRapido:
     evaluadores: list | None = None   # onda -> función float de t (perezoso)
     lineas: list = ()      # [(ref, k1, k2, p1, p2, s1, s2, Z0, TD)] (None = referencia)
     perdidas: dict = None  # ref -> (R, G) totales de las líneas con pérdidas (2026-12-02)
+    dispositivos: tuple = ()  # no lineales indexados (`rapido_no_lineal`), vacío = lineal
 
     def tension(self, x: list, red: str):
         i = self.nudos.get(red)
@@ -222,10 +226,6 @@ def ensambla(circuito: Circuit) -> SistemaRapido:
     """Valida y ensambla; `NoSoportado` si se sale del dominio declarado."""
     from academic_core.domain.circuits.mna.problem import build_mna_problem
     from academic_core.domain.circuits.mna.transient import _validate_wave
-    tipos = {c.type.upper() for c in circuito.components}
-    if tipos & set(_NO_LINEALES):
-        raise NoSoportado(f"dispositivos no lineales {sorted(tipos & set(_NO_LINEALES))}: "
-                          "el motor rápido es lineal")
     por_ref = {c.ref.upper(): c for c in circuito.components}
     for c in circuito.components:
         if c.type.upper() in ("H", "F"):
@@ -233,7 +233,10 @@ def ensambla(circuito: Circuit) -> SistemaRapido:
             if ctrl is not None and ctrl.type.upper() == "I":
                 raise NoSoportado(f"{c.ref}: controlada por la fuente de corriente "
                                   f"{ctrl.ref} (no se separa su término constante)")
-    prob = build_mna_problem(circuito, allow_transient=True, allow_lines=True)
+    prob = build_mna_problem(circuito, allow_diodes=True, allow_bjts=True,
+                             allow_mosfets=True, allow_jfets=True,
+                             allow_diode_variants=True,
+                             allow_transient=True, allow_lines=True)
     n = prob.size
     g = [{j: float(v) for j, v in enumerate(fila) if v} for fila in prob.matrix]
     b = [float(v) for v in prob.rhs]
@@ -264,8 +267,10 @@ def ensambla(circuito: Circuit) -> SistemaRapido:
             if pl.con_perdidas:
                 perdidas[c.ref.upper()] = (float(pl.r), float(pl.g))
     aux = dict(prob.vsource_index)
+    from academic_core.domain.circuits.mna.rapido_no_lineal import extrae_dispositivos
+    dispositivos = extrae_dispositivos(circuito, prob)
     return SistemaRapido(circuito, n, dict(prob.node_index), aux, g, b, caps, bobs,
-                         ondas, fuentes, None, lineas, perdidas)
+                         ondas, fuentes, None, lineas, perdidas, dispositivos)
 
 
 def _suma(fila: dict, j, v) -> None:
@@ -287,9 +292,37 @@ def _sella_c(filas: list, i1, i2, y) -> None:
 # -------------------------------------------------------------------- OP ----
 
 
-def op(sis: SistemaRapido, b: list | None = None) -> list:
-    """Punto de trabajo en continua (C abierto, L en corto)."""
-    return factoriza(sis.g).resuelve(sis.b if b is None else b)
+def _sella_bloques(filas: list, bloques) -> None:
+    """Suma bloques `(filas_idx, cols_idx, matriz)` de `rapido_no_lineal`."""
+    for rows_i, cols_i, mat in bloques:
+        for r_i, ri in enumerate(rows_i):
+            if ri is None:
+                continue
+            fila = filas[ri]
+            for c_i, ci in enumerate(cols_i):
+                if ci is None:
+                    continue
+                v = mat[r_i][c_i]
+                if v:
+                    fila[ci] = fila.get(ci, 0.0) + v
+
+
+def op(sis: SistemaRapido, b: list | None = None, x0: list | None = None) -> list:
+    """Punto de trabajo en continua (C abierto, L en corto).
+
+    Sin dispositivos es la LU directa de siempre. Con dispositivos, Newton
+    en flotante (`rapido_no_lineal`); si no converge, `SingularRapido` (los
+    llamadores caen al motor exacto, nunca aceptan un OP sin residuo)."""
+    if not sis.dispositivos:
+        return factoriza(sis.g).resuelve(sis.b if b is None else b)
+    from academic_core.domain.circuits.mna.rapido_no_lineal import (
+        SinConvergencia,
+        newton,
+    )
+    try:
+        return newton(sis.g, sis.b if b is None else b, sis.dispositivos, x0)
+    except SinConvergencia as exc:
+        raise SingularRapido(f"OP no lineal en flotante: {exc}") from exc
 
 
 # -------------------------------------------------------------------- AC ----
@@ -325,6 +358,13 @@ def _abcd_con_perdidas(z0: float, td: float, r: float, g: float, w: float) -> tu
 def matriz_ac(sis: SistemaRapido, f_hz: float) -> list:
     w = 2 * math.pi * f_hz
     filas = [dict(fila) for fila in sis.g]
+    if sis.dispositivos:
+        # pequeña señal: bloques linealizados en el OP (continua)
+        from academic_core.domain.circuits.mna.rapido_no_lineal import evalua
+        ev = evalua(op(sis), sis.dispositivos)
+        if ev is None:
+            raise SingularRapido("linealización en el OP no finita para la CA rápida")
+        _sella_bloques(filas, ev[1])
     for _ref, i1, i2, c in sis.caps:
         _sella_c(filas, i1, i2, 1j * w * c)
     for _ref, k, ind in sis.bobs:
@@ -743,6 +783,15 @@ class OpRepetido:
                     b[ip] += nuevo - viejo
                 if im is not None:
                     b[im] -= nuevo - viejo
+        if sis.dispositivos:
+            from academic_core.domain.circuits.mna.rapido_no_lineal import SinConvergencia, newton
+            try:
+                x = newton(g, b, sis.dispositivos,
+                           getattr(self, "_x_previa", None))
+            except SinConvergencia as exc:
+                raise SingularRapido(f"OP no lineal en flotante (Monte Carlo): {exc}") from exc
+            self._x_previa = x
+            return sis.tension(x, self.nudo)
         return sis.tension(factoriza(g).resuelve(b), self.nudo)
 
 
