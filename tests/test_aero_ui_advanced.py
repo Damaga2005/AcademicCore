@@ -3300,6 +3300,55 @@ def test_globe_velocidad_kepleriana(panel):
 
     assert shim_fn is _speed_km_s_kepler
 
+def test_globe_angulo_vuelo_kepleriano(panel):
+    import math
+
+    from academic_core.ui.aero_orbit_geometry import (
+        _altitude_extremes,
+        _eccentric_anomaly_deg,
+        _flight_path_angle_deg_kepler,
+        _radial_velocity_km_s_kepler,
+        _transverse_velocity_km_s_kepler,
+    )
+
+    radii = [6778000.0] * 8
+    esp90 = math.degrees(math.atan2(0.2, math.sqrt(0.96)))
+    assert _flight_path_angle_deg_kepler(
+        90.0, 0.2, radii) == pytest.approx(esp90, rel=1e-12)
+    assert _flight_path_angle_deg_kepler(
+        270.0, 0.2, radii) == pytest.approx(-esp90, rel=1e-12)
+    assert _flight_path_angle_deg_kepler(
+        90.0, 0.2, [7000000.0] * 8) == pytest.approx(esp90, rel=1e-12)
+    assert _flight_path_angle_deg_kepler(0.0, 0.2, radii) == 0.0
+    assert _flight_path_angle_deg_kepler(
+        180.0, 0.2, radii) == pytest.approx(0.0, abs=1e-12)
+    assert _flight_path_angle_deg_kepler(123.0, 0.0, radii) == 0.0
+    vr = _radial_velocity_km_s_kepler(200.0, 0.2, radii)
+    vt = _transverse_velocity_km_s_kepler(200.0, 0.2, radii)
+    assert _flight_path_angle_deg_kepler(
+        200.0, 0.2, radii) == pytest.approx(
+        math.degrees(math.atan2(vr, vt)), rel=1e-12)
+    assert _flight_path_angle_deg_kepler(90.0, 1.0, radii) is None
+    assert _flight_path_angle_deg_kepler(90.0, -0.1, radii) is None
+    assert _flight_path_angle_deg_kepler(90.0, None, radii) is None
+    assert _flight_path_angle_deg_kepler(90.0, 0.2, None) is None
+    assert _flight_path_angle_deg_kepler(90.0, 0.2, radii, 0.0) is None
+    from academic_core.ui.aero_globe_widget import _GlobeWidget
+
+    w = _GlobeWidget()
+    e_anom = _eccentric_anomaly_deg(w.track_points, w._track_radii)
+    e_h = _altitude_extremes(w._track_radii)[2]
+    gam = _flight_path_angle_deg_kepler(e_anom, e_h, w._track_radii)
+    vr_w = _radial_velocity_km_s_kepler(e_anom, e_h, w._track_radii)
+    vt_w = _transverse_velocity_km_s_kepler(e_anom, e_h, w._track_radii)
+    assert gam == pytest.approx(math.degrees(math.atan2(vr_w, vt_w)),
+                                rel=1e-12, abs=1e-12)
+    from academic_core.ui.aero_advanced import (
+        _flight_path_angle_deg_kepler as shim_fn,
+    )
+
+    assert shim_fn is _flight_path_angle_deg_kepler
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
