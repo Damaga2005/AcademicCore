@@ -119,6 +119,7 @@ DL-11 sigue **no aceptado** (los secuenciales y el manuscrito tampoco llegan).
 | Oleada LSU/DEC (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | esquemas+MSI+secuencial+ANSI+reservados 9 a 13+umbral: **375 passed, 34 skipped, 3 xfailed**; esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (el preexistente test_cancelar_la_lectura de plataforma Windows) |
 | Oleada R7 (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | esquemas+MSI+secuencial+ANSI+R7+R9 a R13+umbral: **409 passed, 34 skipped, 3 xfailed**; esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); umbral: 5 passed, 2 xfailed (esquemas impresos llega: 42/50) |
 | Oleada R8 (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | esquemas+MSI+secuencial+ANSI+R7+R8+R9 a R13+umbral: **415 passed, 34 skipped, 4 xfailed** (1 fallo de umbral ya corregido en docs); esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); R8 solo: latch UCSD coincide, P4 discrep marcada, UCI sin soporte |
+| Oleada NOT girado (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | esquemas+MSI+secuencial+ANSI+R7+R8+R9 a R13+umbral: **418 passed, 34 skipped, 3 xfailed**; esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); R8: P1 y P4 coinciden (secuenciales 2/6) |
 | CI de GitHub | **no ejecutada** (facturación de la cuenta, como en DL-12) |
 
 ### 1.1 Estado final
@@ -664,7 +665,7 @@ la prueba falla para cambiarlo a mano.
 | mapas de Karnaugh impresos | 62 | 57 | 91,9 % | llega |
 | esquemas de puertas impresos | 50 | 42 | 84,0 % | llega |
 | esquemas a mano fotografiados | 4 | 0 | 0,0 % | no llega |
-| esquemas secuenciales impresos | 6 | 1 | 16,7 % | no llega |
+| esquemas secuenciales impresos | 6 | 2 | 33,3 % | no llega |
 | esquemas impresos sin ajustar (informativo) | 8 | 6 | 75,0 % |
 | mapas UW CSE 369, primera pasada sin ajustar (informativo) | 18 | 16 | 88,9 % |
 | tablas UW CSE 369 (Quiz 2), primera pasada sin ajustar (informativo) | 17 | 0 | 0,0 % |
@@ -1674,6 +1675,11 @@ Con el soporte de diagonales de §3.24 y las cajas de libro de §3.16, el proble
 - **UCI EECS 31 (4 GIF de 1 px)**: a su tamaño nativo fallan cerrado por trazo fino, y ampliados (vecino x3, Lanczos x2/x4) también fallan cerrado (marco sin entender, nombre repetido, trazo cruzado, entrada sin origen), sin ninguna lectura silenciosa. Quedan sin soporte.
 
 Las zonas de UCSD se miden a 300 ppp (a 150, el latch une las dos salidas de las NAND por el cruce de diagonales y P4 no registra una entrada); los GIF de UCI van a su tamaño nativo.
+## 3.28 NOT hacia arriba (y hacia abajo): el problema 4 de UCSD lee; secuenciales 2/6
+
+El NOT dibujado con la punta hacia arriba (o hacia abajo) se reconoce ahora ( `lectura_esquema._nots_girados`): dos diagonales que se encuentran en el vértice, una horizontal en la base y fragmentos pequeños o un anillo en el vértice para la burbuja; la entrada va por la base y la salida por el vértice, con pines registrados por esos bordes. Medido: UCSD CSE 140 P4 (el NOT de Q0′) coincide a 300 ppp, con Q1⁺ = X·Q1 + Q0′ y Q0⁺ = Q1·Q0 como el oficial. Secuenciales impresos: **2/6 (33,3 %)**.
+
+Quedan sin soporte en el R8 los 4 GIF de UCI (trazo de 1 px nativo; ampliados fallan cerrado sin lecturas falsas en todas las variantes probadas: vecino x3, Lanczos x2/x4).
 ## 4. Lo que NO está demostrado (ni hecho)
 
 - **Latches, biestables y multiplexores 2ⁿ:1 en esquemas** (§3.16): 0 de 6 ejercicios

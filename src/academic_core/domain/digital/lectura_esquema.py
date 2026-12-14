@@ -830,7 +830,78 @@ class _Elem:
     editor: bool = False         # biestable con el nombre del editor (DFF…) y sin nombres de pines
     codigos: tuple = ()          # multiplexor/decodificador: rótulos de sus pines dentro
     punto: tuple[int, int] | None = None   # constante dibujada: punto de unión a su cable
+    giro: str = ""                     # puerta girada: "arriba"/"abajo" (salida por el vértice)
 
+
+
+def _nots_girados(segmentos, anillos, g: int):
+    """NOT/BUF dibujados hacia arriba o hacia abajo (un triángulo con la punta arriba o
+    abajo, medido: UCSD CSE 140 P4, el NOT de Q0′): dos diagonales que se encuentran en el
+    vértice, una horizontal en la base y, si hay burbuja, fragmentos pequeños en el vértice
+    o un anillo cerca. Devuelve (caja, giro, con burbuja, segmentos a quitar): el giro dice
+    por qué borde sale («arriba» = por arriba como en el dibujo)."""
+    t = 3 * g
+    diags = [i for i, sg in enumerate(segmentos) if _diagonal(sg)]
+    out = []
+    usados: set[int] = set()
+    for ii in range(len(diags)):
+        for jj in range(ii + 1, len(diags)):
+            i1, i2 = diags[ii], diags[jj]
+            if i1 in usados or i2 in usados:
+                continue
+            d1, d2 = segmentos[i1], segmentos[i2]
+            e1 = [(d1.x0, d1.y0), (d1.x1, d1.y1)]
+            e2 = [(d2.x0, d2.y0), (d2.x1, d2.y1)]
+            mejor = None
+            for a in e1:
+                for b in e2:
+                    dist = abs(a[0] - b[0]) + abs(a[1] - b[1])
+                    if mejor is None or dist < mejor[0]:
+                        mejor = (dist, a, b)
+            if mejor is None:
+                continue
+            _dist, va, vb = mejor
+            if abs(va[0] - vb[0]) > 4 * g or abs(va[1] - vb[1]) > 2 * g:
+                continue
+            apex = ((va[0] + vb[0]) // 2, (va[1] + vb[1]) // 2)
+            base1 = e1[1] if va == e1[0] else e1[0]
+            base2 = e2[1] if vb == e2[0] else e2[0]
+            xl, xr = sorted([base1[0], base2[0]])
+            by = (base1[1] + base2[1]) // 2
+            if abs(base1[1] - base2[1]) > 2 * g:
+                continue
+            ancho = xr - xl
+            alto = abs(by - apex[1])
+            if alto < 4 * g or ancho < 4 * g or not (alto // 2 <= ancho <= 2 * alto):
+                continue
+            base_idx = next((k for k, sg in enumerate(segmentos)
+                             if k not in (i1, i2) and _horizontal(sg)
+                             and abs(sg.y0 - by) <= 2 * g and sg.x0 <= xl + t and sg.x1 >= xr - t), None)
+            if base_idx is None:
+                continue
+            frags = []
+            for k, sg in enumerate(segmentos):
+                if k in (i1, i2, base_idx):
+                    continue
+                if max(abs(sg.x1 - sg.x0), abs(sg.y1 - sg.y0)) > 4 * g:
+                    continue
+                cx, cy = (sg.x0 + sg.x1) // 2, (sg.y0 + sg.y1) // 2
+                junto_a_apex = abs(cx - apex[0]) <= 2 * g and abs(cy - apex[1]) <= 2 * g
+                junto_a_esquina = any(abs(ex - bx) <= t and abs(ey - by) <= t
+                                      for ex, ey in ((sg.x0, sg.y0), (sg.x1, sg.y1))
+                                      for bx, by in (apex, base1, base2))
+                if junto_a_apex or junto_a_esquina:
+                    frags.append(k)
+            con_burbuja = len(frags) >= 2 or any(
+                abs(ax - apex[0]) <= 3 * g and abs(ay - apex[1]) <= 3 * g for ax, ay, _r in anillos)
+            giro = "arriba" if apex[1] < by else "abajo"
+            y0c = min(apex[1], by) - (2 * g if con_burbuja else 0)
+            y1c = max(apex[1], by) + (2 * g if con_burbuja else 0)
+            caja = (xl, min(y0c, by), xr, max(y1c, by))
+            quitar = [segmentos[k] for k in (i1, i2, base_idx, *frags)]
+            out.append((caja, giro, con_burbuja, quitar))
+            usados.update([i1, i2, base_idx, *frags])
+    return out
 
 def _mux_dibujado(ro: RotuloE, segmentos: Sequence[SegmentoE], g: int, anillos=()):
     """``(caja, contorno, selecciones, selección_por_arriba)`` de un multiplexor 2:1, 4:1 u
@@ -1094,6 +1165,11 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
         rotulos = [o for o in rotulos if not (caja[0] <= (o.x0 + o.x1) // 2 <= caja[2]
                                               and caja[1] <= (o.y0 + o.y1) // 2 <= caja[3])]
         muxes.append((caja, sels, arriba, cods))
+    nots_girados_elems: list[_Elem] = []
+    for caja_g, giro, con_burbuja, quitar_g in _nots_girados(segmentos, anillos, g):
+        segmentos = [sg for sg in segmentos if sg not in quitar_g]
+        nots_girados_elems.append(_Elem(*caja_g, "puerta", "1", "not_girado",
+                                        negado=con_burbuja, giro=giro))
     # biestables dibujados con trazos: una caja (el triángulo del reloj puede cortar su lado
     # izquierdo) con los nombres de sus pines dentro; se quitan la caja, sus nombres y el
     # triángulo (que tiene la forma de un NOT) antes de buscar puertas
@@ -1215,6 +1291,7 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
         if valor in CONSTANTES:
             elems.append(_Elem(cx0, cy0, cx1, cy1, "terminal", valor, "simbolo", punto=(ax, ay)))
     elems += bies_trazo
+    elems += nots_girados_elems
     elems.sort(key=lambda e: (e.x0, e.y0))
     # rótulos: solo los que están junto al extremo **libre** (que no toca otro cable) de un
     # cable horizontal; un codo o una «T» cerca de un nombre no es su cable (medido: la
@@ -1321,6 +1398,15 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
         for lado, (x, y) in enumerate(_extremos(s)):
             for k, el in enumerate(elems):
                 if el.tipo == "simbolo":
+                    continue
+                if el.giro:
+                    y_entrada = el.y1 if el.giro == "arriba" else el.y0
+                    y_salida = el.y0 if el.giro == "arriba" else el.y1
+                    if abs(y - y_entrada) <= t and el.x0 - g <= x <= el.x1 + g:
+                        entradas_de.setdefault(k, []).append((y, u.raiz(i)))
+                    elif abs(y - y_salida) <= t and el.x0 - g <= x <= el.x1 + g:
+                        salida_de.setdefault(k, set()).add(u.raiz(i))
+                        salida_y.setdefault(k, []).append((y, u.raiz(i)))
                     continue          # su cable se le une por su punto, no por proximidad
                 if not el.y0 - g <= y <= el.y1 + g:
                     continue
@@ -1789,7 +1875,7 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                 avisos.append(_m("dd.esquema.orden_convencion", g=nombres[k], t=", ".join(
                     [*sincronas, *(("PRE'", "CLR'") if asin else ())])))
             continue
-        tipo = TIPOS[(el.valor, negada[k])]
+        tipo = TIPOS[(el.valor, negada[k] or el.negado)]
         pines = sorted(entradas_de.get(k, []))
         redes_vistas: list[tuple[int, bool]] = []
         for y, red in pines:

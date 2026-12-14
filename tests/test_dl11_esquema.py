@@ -664,3 +664,21 @@ def test_cable_en_diagonal_y_cruce_sin_union():
     for a, b, c in itertools.product((0, 1), repeat=3):
         assert _valor_y(lec, A=a, B=b, C=c) == a & b & c
 
+
+def test_not_hacia_arriba():
+    # un NOT dibujado con la punta hacia arriba: entrada por la base, salida por el
+    # vertice con burbuja (medido: UCSD CSE140 P4, el NOT de Q0')
+    marcos = [_marco(0, 200, 40, 224, "A"), _marco(0, 20, 40, 44, "B"),
+              _marco(260, 40, 300, 100, "&", "&"), _marco(360, 55, 400, 79, "Y")]
+    segs = [LE.SegmentoE(40, 212, 180, 212), LE.SegmentoE(180, 180, 180, 212),
+            LE.SegmentoE(140, 180, 220, 180),
+            LE.SegmentoE(140, 180, 180, 100), LE.SegmentoE(180, 100, 220, 180),
+            LE.SegmentoE(174, 94, 186, 94), LE.SegmentoE(174, 106, 186, 106),
+            LE.SegmentoE(174, 94, 174, 106), LE.SegmentoE(186, 94, 186, 106),
+            LE.SegmentoE(180, 55, 180, 100), LE.SegmentoE(180, 55, 260, 55),
+            LE.SegmentoE(40, 32, 200, 32), LE.SegmentoE(200, 32, 200, 75),
+            LE.SegmentoE(200, 75, 260, 75), LE.SegmentoE(300, 70, 360, 70)]
+    lec = LE.leer_esquema(marcos, segs, [], [], G)
+    for a, b in itertools.product((0, 1), repeat=2):
+        assert _valor_y(lec, A=a, B=b) == (1 - a) & b
+

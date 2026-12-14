@@ -99,7 +99,7 @@ RESOLUCION = {"ucsd-cse140-sp18-hw3-p1-latch-nand": 300, "ucsd-cse140-sp18-hw3-p
 ESTADO = dict(SIN_AJUSTAR)
 ESTADO.update({
     "ucsd-cse140-sp18-hw3-p1-latch-nand": "coincide",
-    "ucsd-cse140-sp18-hw3-p4-dff": "discrepa",   # lee, pero el NOT hacia arriba no se reconoce: Q1+ sale X*Q1 + Q0 en vez de X*Q1 + Q0'
+    "ucsd-cse140-sp18-hw3-p4-dff": "coincide",   # el NOT hacia arriba se reconce desde la oleada §3.28
 })
 AJUSTADOS = frozenset(ESTADO)
 DISCREPAN = frozenset(k for k, v in ESTADO.items() if v.startswith("discrepa"))
@@ -228,6 +228,6 @@ def test_recuento_reservado8():
     discrepan = sum(1 for v in estados if v.startswith("discrepa"))
     sin_soporte = estados.count("sin_soporte")
     assert set(ESTADO) == {c[0] for c in CASOS} == set(SIN_AJUSTAR)
-    assert (en_alcance, coinciden, discrepan, sin_soporte, 0) == (6, 1, 1, 4, 0)
+    assert (en_alcance, coinciden, discrepan, sin_soporte, 0) == (6, 2, 0, 4, 0)
     assert list(SIN_AJUSTAR.values()).count("coincide") == PRIMERA_PASADA_COINCIDEN
     assert AJUSTADOS == frozenset(ESTADO)
