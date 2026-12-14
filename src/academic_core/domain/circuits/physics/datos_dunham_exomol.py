@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl), §9.208 (LiH), §9.209 (KCl), §9.210 (NaH), §9.211 (ScH), §9.213 (NaD), §9.214 (CaO), §9.215 (HeH+), §9.216 (3HeH+), §9.218 (HeD+), §9.219 (HD+), §9.220 (3He2H+), §9.222 (13C2), §9.223 (41K35Cl), §9.224 (23Na37Cl), §9.225 (39K37Cl), §9.226 (41K37Cl), §9.227 (26AlH), §9.228 (AlD).
+# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl), §9.208 (LiH), §9.209 (KCl), §9.210 (NaH), §9.211 (ScH), §9.213 (NaD), §9.214 (CaO), §9.215 (HeH+), §9.216 (3HeH+), §9.218 (HeD+), §9.219 (HD+), §9.220 (3He2H+), §9.222 (13C2), §9.223 (41K35Cl), §9.224 (23Na37Cl), §9.225 (39K37Cl), §9.226 (41K37Cl), §9.227 (26AlH), §9.228 (AlD), §9.233 (HCl).
 """Coeficientes Dunham de CO derivados de ExoMol Li2015 (conjunto derivado declarado).
 
 Ajuste por minimos cuadrados (declarado, no transcripcion directa) de los
@@ -2423,6 +2423,66 @@ def entrada_ald_cuarto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict:
 def nivel_ald_cm1(v: int, J: int) -> float:
     """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo AlD a cuarto orden."""
     c = ALD_CRUDOS_CM1
+    vv = v + 0.5
+    jj = J * (J + 1)
+    vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 6))
+    vib -= sum(c[f"A{l}"] * 0.5 ** l for l in range(1, 6))
+    rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3
+           + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5)
+    return vib + rot
+
+# HCl (H35Cl) a cuarto orden (ajuste por etapas sobre niveles Anexo 4 de Velichko-Mikhailenko 2018)
+HCL_CRUDOS_CM1 = {
+    "A1": 2990.8944761514144,
+    "A2": -52.764462556404155,
+    "A3": 0.19961880539633486,
+    "A4": -0.00705854971489492,
+    "A5": -0.0003967345834304891,
+    "BR1": 10.591194478200084,
+    "BR2": -0.30279880454153535,
+    "RC2": -0.0005216615087582952,
+    "RC3": 1.6133145171243287e-08,
+    "RC4": -8.506665947433839e-13,
+    "RC5": -1.448796724266522e-16,
+}
+
+PROCEDENCIA_HCL_IAO = {
+    "fuente": "Velichko y Mikhailenko, Opt. Spectrosc. 125(2) 2018 (DOI 10.21883/OS.2018.08.46353.92-18), materiales suplementarios en ftp.iao.ru/pub/HCl: Anexo 1 (parametros Dunham Ymj) y Anexo 4 (terminos Tvj calculados)",
+    "url": "https://ftp.iao.ru/pub/HCl/",
+    "acceso": "2026-12-14",
+    "isotopologo": "H35Cl (isotopologo principal)",
+    "metodo": "ajuste por etapas declarado sobre los niveles calculados del Anexo 4 (vibracional Chebyshev grado 5 sobre v<=6 a J=0; rotacional por v<=2/J<=10 con c1 lineal en (v+1/2) y constantes en v). La suma Dunham completa del Anexo 1 reproduce el Anexo 4 a 9.5e-8 cm-1 (medido); la forma de las ops omite los terminos cruzados Y21/Y12/... y el residuo de truncamiento se declara en el dominio",
+    "residuo_max_cm1_dominio_v2_J10": 0.11866857060431357,
+    "dominio": "v<=2, J<=10 declarado: fuera de ahi la forma truncada no representa los niveles del Anexo 4 (residuo medido en la generacion: 26.7 cm-1 en v<=8/J<=40)",
+}
+
+
+def entrada_hcl_cuarto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_cuarto_orden (HCl IAO derivado)."""
+    c = HCL_CRUDOS_CM1
+    nu_e_cm = c["A1"]
+    factor = 100.0 * C_CM_S
+    return {
+        "frecuencia_vibracion_Hz": nu_e_cm * factor,
+        "constante_anarmonicidad_xe": -c["A2"] / nu_e_cm,
+        "constante_y_e": c["A3"] / nu_e_cm,
+        "constante_z_e": c["A4"] / nu_e_cm,
+        "constante_f_e": c["A5"] / nu_e_cm,
+        "constante_rotacional_Hz": c["BR1"] * factor,
+        "constante_acoplamiento_Hz": -c["BR2"] * factor,
+        "constante_distorsion_centrifuga_Hz": -c["RC2"] * factor,
+        "constante_H_e_Hz": -c["RC3"] * factor,
+        "constante_L_e_Hz": -c["RC4"] * factor,
+        "constante_M_e_Hz": -c["RC5"] * factor,
+        "v_inicial": v_inicial,
+        "J_inicial": J_inicial,
+        "rama": rama,
+    }
+
+
+def nivel_hcl_cm1(v: int, J: int) -> float:
+    """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo HCl a cuarto orden."""
+    c = HCL_CRUDOS_CM1
     vv = v + 0.5
     jj = J * (J + 1)
     vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 6))

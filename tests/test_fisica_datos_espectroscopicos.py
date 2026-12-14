@@ -797,3 +797,26 @@ def test_ald_dominio_declarado():
     assert "v<=2" in dx.PROCEDENCIA_ALD_EXOMOL["dominio"]
     assert "27Al2H" in dx.PROCEDENCIA_ALD_EXOMOL["isotopologo"]
     assert dx.ALD_CRUDOS_CM1["A1"] == pytest.approx(1211.7639, abs=0.01)
+
+
+def test_hcl_cuarto_desde_iao():
+    # Niveles relativos transcritos del Anexo 4 de Velichko-Mikhailenko
+    # 2018 (H35Cl, Tvj-T00), dominio v<=2/J<=10: (1,1)=2906.2463097,
+    # (0,1)=20.8782861, (2,2)=5726.9713099 cm-1. R(0) contra E(1,1).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_hcl_cm1(1, 1) == pytest.approx(2906.2463097, abs=0.02)
+    assert dx.nivel_hcl_cm1(0, 1) == pytest.approx(20.8782861, abs=0.005)
+    assert dx.nivel_hcl_cm1(2, 2) == pytest.approx(5726.9713099, abs=0.02)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_hcl_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(2906.2463097, abs=0.02)
+
+
+def test_hcl_dominio_declarado():
+    # Fuente IAO (Velichko-Mikhailenko 2018, Anexos 1/4), no ExoMol.
+    # Dominio v<=2/J<=10 (26.7 cm-1 medidos en v<=8/J<=40).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_HCL_IAO["residuo_max_cm1_dominio_v2_J10"] == pytest.approx(0.11866857060431357, rel=1e-9)
+    assert "v<=2" in dx.PROCEDENCIA_HCL_IAO["dominio"]
+    assert "H35Cl" in dx.PROCEDENCIA_HCL_IAO["isotopologo"]
+    assert dx.HCL_CRUDOS_CM1["A1"] == pytest.approx(2990.8945, abs=0.01)
