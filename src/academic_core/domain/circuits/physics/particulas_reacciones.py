@@ -690,3 +690,110 @@ def decaimiento_cascada_tres_cuerpos(entrada: dict[str, Any], traza: Trace) -> d
             ("frames_deterministas_declarados", "asumida"),
         ),
     }
+
+def colision_relativista_multicuerpo_laboratorio(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Reparto multicuerpo en marco arbitrario con cierre obligatorio (PHY-PAR-002).
+
+    Entradas: masas y momentos tridimensionales de laboratorio de las
+    particulas iniciales y finales (listas de igual longitud por estado;
+    iniciales >= 1, finales >= 2). Las energias se derivan de la relacion
+    de dispersion en capa E^2 = (pc)^2 + (mc^2)^2. El cierre del
+    cuadrimomento total es obligatorio: si la suma final no iguala la
+    inicial (tolerancia relativa 1e-9), BAD_INPUT (no se inventa el
+    reparto). Salidas: invariante sqrt(s), Q, velocidad del centro de
+    masas y energias/fracciones CM de cada particula final. Segundo
+    camino: sqrt(s) reconstruido desde el estado final y suma de
+    energias CM tras el boost (tol. relativa 1e-7). Generaliza a
+    colision_relativista_multicuerpo, que exige blanco en reposo y
+    momentos CM de entrada.
+    """
+    masas_i_raw = req(entrada, "masas_iniciales_kg")
+    momentos_i_raw = req(entrada, "momentos_iniciales_kg_m_s")
+    masas_f_raw = req(entrada, "masas_finales_kg")
+    momentos_f_raw = req(entrada, "momentos_finales_kg_m_s")
+    if not all(isinstance(v, (list, tuple)) for v in (masas_i_raw, momentos_i_raw, masas_f_raw, momentos_f_raw)) \
+            or len(masas_i_raw) != len(momentos_i_raw) or len(masas_i_raw) < 1 \
+            or len(masas_f_raw) != len(momentos_f_raw) or len(masas_f_raw) < 2:
+        raise error("BAD_INPUT", "listas de igual longitud por estado requeridas (iniciales >= 1, finales >= 2)")
+    try:
+        masas_i = [float(v) for v in masas_i_raw]
+        masas_f = [float(v) for v in masas_f_raw]
+        momentos_i = [(float(v[0]), float(v[1]), float(v[2])) for v in momentos_i_raw]
+        momentos_f = [(float(v[0]), float(v[1]), float(v[2])) for v in momentos_f_raw]
+    except (TypeError, ValueError, IndexError):
+        raise error("BAD_INPUT", "masas y momentos [px,py,pz] deben ser numericos") from None
+    if any((not math.isfinite(m)) or m <= 0 for m in masas_i + masas_f) \
+            or any(not math.isfinite(c) for p in momentos_i + momentos_f for c in p):
+        raise error("BAD_INPUT", "masas > 0 finitas y momentos finitos requeridos")
+    c_luz = _cte("c")
+    c2 = c_luz * c_luz
+
+    def _energia(masa: float, momento: tuple[float, float, float]) -> float:
+        return math.sqrt((momento[0] ** 2 + momento[1] ** 2 + momento[2] ** 2) * c2 + (masa * c2) ** 2)
+
+    energias_i = [_energia(m, p) for m, p in zip(masas_i, momentos_i)]
+    energias_f = [_energia(m, p) for m, p in zip(masas_f, momentos_f)]
+    e_tot = sum(energias_i)
+    e_tot_f = sum(energias_f)
+    p_tot = tuple(sum(p[k] for p in momentos_i) for k in range(3))
+    p_tot_f = tuple(sum(p[k] for p in momentos_f) for k in range(3))
+    escala_p = max(sum(math.sqrt(p[0] ** 2 + p[1] ** 2 + p[2] ** 2) for p in momentos_i),
+                   sum(math.sqrt(p[0] ** 2 + p[1] ** 2 + p[2] ** 2) for p in momentos_f), 1e-300)
+    res_e = abs(e_tot_f - e_tot) / max(e_tot, 1e-300)
+    res_p = math.sqrt(sum((p_tot_f[k] - p_tot[k]) ** 2 for k in range(3))) / escala_p
+    if res_e > 1e-9 or res_p > 1e-9:
+        raise error("BAD_INPUT", f"el estado final no cierra el cuadrimomento total (residuo E rel={res_e:.3e}, residuo p rel={res_p:.3e} > 1e-9): no se inventa el reparto")
+    s_ini = e_tot * e_tot - sum(c * c for c in p_tot) * c2
+    if s_ini <= 0:
+        raise error("BAD_INPUT", "cuadrimomento total no temporal: sqrt(s) no real con los datos suministrados")
+    raiz_s = math.sqrt(s_ini)
+    s_fin = e_tot_f * e_tot_f - sum(c * c for c in p_tot_f) * c2
+    beta_vec = tuple(p_tot[k] * c_luz / e_tot for k in range(3))
+    beta2 = sum(b * b for b in beta_vec)
+    if beta2 >= 1.0:
+        raise error("BAD_INPUT", "velocidad del centro de masas >= c: datos inconsistentes")
+    gamma_cm = e_tot / raiz_s
+    energias_cm_f = [gamma_cm * (e_i - sum(beta_vec[k] * p_i[k] * c_luz for k in range(3)))
+                      for e_i, p_i in zip(energias_f, momentos_f)]
+    suma_cm = sum(energias_cm_f)
+    q_valor = e_tot - sum(m * c2 for m in masas_f)
+    verificado = (math.isclose(suma_cm, raiz_s, rel_tol=1e-7)
+                  and math.isclose(s_fin, s_ini, rel_tol=1e-7))
+    traza.add(
+        kind="metodo", rule="relatividad.multicuerpo_marco_arbitrario",
+        label="Reparto multicuerpo en marco arbitrario (cierre verificado)",
+        before=f"{len(masas_i)} iniciales, {len(masas_f)} finales en laboratorio",
+        after=f"sqrt(s)={raiz_s:.6g} J, suma E*_finales={suma_cm:.6g} J, Q={q_valor:.6g} J",
+        why="Cierre obligatorio del cuadrimomento total en laboratorio; segundo camino: invariante s desde el estado final y suma de energias CM tras el boost.",
+    )
+    valores: dict[str, Any] = {
+        "numero_iniciales": float(len(masas_i)),
+        "numero_finales": float(len(masas_f)),
+        "energia_total_J": e_tot,
+        "sqrt_s_J": raiz_s,
+        "Q_J": q_valor,
+        "beta_cm": math.sqrt(beta2),
+        "beta_cm_x": beta_vec[0],
+        "beta_cm_y": beta_vec[1],
+        "beta_cm_z": beta_vec[2],
+        "gamma_cm": gamma_cm,
+        "residuo_cierre_E_rel": res_e,
+        "residuo_cierre_p_rel": res_p,
+    }
+    unidades: dict[str, str] = {k: "1" for k in valores}
+    unidades.update({"energia_total_J": "J", "sqrt_s_J": "J", "Q_J": "J"})
+    for idx, e_cm in enumerate(energias_cm_f, start=1):
+        valores[f"energia_cm_producto{idx}_J"] = e_cm
+        valores[f"fraccion_energia_cm_producto{idx}"] = e_cm / raiz_s
+        unidades[f"energia_cm_producto{idx}_J"] = "J"
+        unidades[f"fraccion_energia_cm_producto{idx}"] = "1"
+    return {
+        "valores": valores,
+        "unidades": unidades,
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "invariante_s_y_suma_cm", f"s_final/s_inicial={s_fin / s_ini:.12g}, suma_cm/raiz_s={suma_cm / raiz_s:.12g}"),
+        "hipotesis": (
+            ("momentos_finales_suministrados_no_predichos", "asumida"),
+            ("cierre_cuadrimomento_obligatorio", "cumplida"),
+            ("particulas_en_capa_masas_suministradas", "cumplida"),
+        ),
+    }

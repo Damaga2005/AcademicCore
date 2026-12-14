@@ -4,17 +4,17 @@ Generado el 2026-12-11 desde `src/academic_core/domain/circuits/physics/inventar
 (`MAPA_PHY`, `SIMBOLOS_PHY`, `UI_PHY`, `GATES_PHY`), en cumplimiento de la
 oleada 1 / reconciliación inmediata (§9.24, §9.37 paso 1, §9.45.1). Puertas
 automáticas en `tests/test_fisica_nucleo_comun.py`: el mapa de operaciones cubre
-exactamente el registro `OPERACIONES` (311), todo símbolo público no-operación
+exactamente el registro `OPERACIONES` (312), todo símbolo público no-operación
 contrastado por AST está enlazado, y todo fichero citado (símbolo/UI/gate) existe.
 
 **Lectura honesta del estado:** `EXISTENTE-CÓDIGO` significa que la operación está
 registrada y contrastada con su muestra canónica (`audita_laboratorio_fisica()`
-311/311). No implica validación contra soluciones oficiales (regla 11 de
+312/312). No implica validación contra soluciones oficiales (regla 11 de
 `AGENTS.md`) ni cobertura completa del requisito PHY asignado. Los símbolos de la
 sección B son los públicos no-operación (las propias operaciones están en A); las
 funciones privadas y los helpers internos de cada motor quedan fuera del inventario.
 
-## A. Operaciones registradas (311)
+## A. Operaciones registradas (312)
 
 | Operación | Módulo | PHY-ID primario | Estado |
 |---|---|---|---|
@@ -285,11 +285,11 @@ funciones privadas y los helpers internos de cada motor quedan fuera del inventa
 | `magnetizacion_langevin_brillouin` | `optica_trazado.py` | PHY-MAT-004 | EXISTENTE-CÓDIGO |
 | `viscoelasticidad_kelvin_voigt` | `optica_trazado.py` | PHY-MAT-005 | EXISTENTE-CÓDIGO |
 | `niveles_moleculares_rotovibracionales` | `optica_trazado.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
-| `umbral_produccion_relativista` | `optica_trazado.py` | PHY-PAR-002 | EXISTENTE-CÓDIGO |
+| `umbral_produccion_relativista` | `particulas_reacciones.py` | PHY-PAR-002 | EXISTENTE-CÓDIGO |
 | `tensor_tensiones_3d_principales` | `optica_trazado.py` | PHY-FLU-001 | EXISTENTE-CÓDIGO |
 | `aberraciones_seidel_aplicacion` | `optica_trazado.py` | PHY-OPT-001 | EXISTENTE-CÓDIGO |
 | `oscilador_cuantico_armonico` | `cuantica_estados.py` | PHY-QNT-001 | EXISTENTE-CÓDIGO |
-| `colision_relativista_creacion` | `optica_trazado.py` | PHY-PAR-002 | EXISTENTE-CÓDIGO |
+| `colision_relativista_creacion` | `particulas_reacciones.py` | PHY-PAR-002 | EXISTENTE-CÓDIGO |
 | `histeresis_play_preisach_elemental` | `optica_trazado.py` | PHY-MAT-004 | EXISTENTE-CÓDIGO |
 | `niveles_moleculares_acoplados` | `optica_trazado.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
 | `secciones_eficaces_reaccion` | `optica_trazado.py` | PHY-NUC-001 | EXISTENTE-CÓDIGO |
@@ -299,7 +299,8 @@ funciones privadas y los helpers internos de cada motor quedan fuera del inventa
 | `operadores_escalera_armonico` | `cuantica_estados.py` | PHY-QNT-001 | EXISTENTE-CÓDIGO |
 | `niveles_moleculares_distorsion_centrifuga` | `optica_trazado.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
 | `seidel_desde_geometria` | `optica_trazado.py` | PHY-OPT-001 | EXISTENTE-CÓDIGO |
-| `colision_relativista_multicuerpo` | `optica_trazado.py` | PHY-PAR-002 | EXISTENTE-CÓDIGO |
+| `colision_relativista_multicuerpo` | `particulas_reacciones.py` | PHY-PAR-002 | EXISTENTE-CÓDIGO |
+| `colision_relativista_multicuerpo_laboratorio` | `particulas_reacciones.py` | PHY-PAR-002 | EXISTENTE-CÓDIGO |
 | `seidel_con_stop_desplazado` | `optica_trazado.py` | PHY-OPT-001 | EXISTENTE-CÓDIGO |
 | `seidel_stop_desde_posicion` | `optica_trazado.py` | PHY-OPT-001 | EXISTENTE-CÓDIGO |
 | `dinamica_inversa_analitica` | `optica_trazado.py` | PHY-MEC-007 | EXISTENTE-CÓDIGO |
@@ -320,10 +321,10 @@ funciones privadas y los helpers internos de cada motor quedan fuera del inventa
 | `epsilon_stop_trazado_exacto` | `optica_trazado.py` | PHY-OPT-001 | EXISTENTE-CÓDIGO |
 | `trazado_optico_asferico` | `optica_trazado.py` | PHY-OPT-001 | EXISTENTE-CÓDIGO |
 | `trazado_optico_skew_3d` | `optica_trazado.py` | PHY-OPT-001 | EXISTENTE-CÓDIGO |
-| `colision_relativista_dinamica` | `optica_trazado.py` | PHY-PAR-001 | EXISTENTE-CÓDIGO |
-| `colision_relativista_dinamica_inelastica` | `optica_trazado.py` | PHY-PAR-002 | EXISTENTE-CÓDIGO |
+| `colision_relativista_dinamica` | `particulas_reacciones.py` | PHY-PAR-001 | EXISTENTE-CÓDIGO |
+| `colision_relativista_dinamica_inelastica` | `particulas_reacciones.py` | PHY-PAR-002 | EXISTENTE-CÓDIGO |
 | `sistema_dos_estados_cuantico` | `cuantica_estados.py` | PHY-QNT-001 | EXISTENTE-CÓDIGO |
-| `decaimiento_cascada_tres_cuerpos` | `optica_trazado.py` | PHY-PAR-002 | EXISTENTE-CÓDIGO |
+| `decaimiento_cascada_tres_cuerpos` | `particulas_reacciones.py` | PHY-PAR-002 | EXISTENTE-CÓDIGO |
 | `sistema_tres_niveles_cuantico` | `cuantica_estados.py` | PHY-QNT-001 | EXISTENTE-CÓDIGO |
 | `sistema_n_niveles_cuantico` | `cuantica_estados.py` | PHY-QNT-001 | EXISTENTE-CÓDIGO |
 | `niveles_moleculares_tercer_orden` | `optica_trazado.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |

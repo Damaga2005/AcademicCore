@@ -453,6 +453,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "trazado_optico_skew_3d": optica_trazado.trazado_optico_skew_3d,
     "colision_relativista_creacion": particulas_reacciones.colision_relativista_creacion,
     "colision_relativista_multicuerpo": particulas_reacciones.colision_relativista_multicuerpo,
+    "colision_relativista_multicuerpo_laboratorio": particulas_reacciones.colision_relativista_multicuerpo_laboratorio,
     "histeresis_play_preisach_elemental": materiales_respuesta.histeresis_play_preisach_elemental,
     "niveles_moleculares_acoplados": niveles_moleculares.niveles_moleculares_acoplados,
     "secciones_eficaces_reaccion": particulas_reacciones.secciones_eficaces_reaccion,

@@ -259,3 +259,105 @@ def test_decaimiento_cascada_tres_cuerpos():
         _calc("decaimiento_cascada_tres_cuerpos", {**base, "masa_intermedia_kg": m_p})
     with pytest.raises(Exception):
         _calc("decaimiento_cascada_tres_cuerpos", {**base, "angulo1_cm_rad": 3.5})
+
+
+def test_reparto_arbitrario_decaimiento_en_reposo():
+    import math as _math
+    from academic_core.domain.circuits.mathlab.verify import VERIFIED
+    from academic_core.domain.circuits.physics.constantes import valor as _cte
+    u = 1e-27
+    c = _cte("c")
+    uc2 = u * c * c
+    p_val = _math.sqrt(1.25) * u * c
+    r = _calc("colision_relativista_multicuerpo_laboratorio", {
+        "masas_iniciales_kg": [3e-27], "momentos_iniciales_kg_m_s": [[0.0, 0.0, 0.0]],
+        "masas_finales_kg": [1e-27, 1e-27],
+        "momentos_finales_kg_m_s": [[p_val, 0.0, 0.0], [-p_val, 0.0, 0.0]]})
+    assert r.ok and r.sello.verdict == VERIFIED
+    assert r.valores["sqrt_s_J"] == pytest.approx(3.0 * uc2, rel=1e-9)
+    assert r.valores["Q_J"] == pytest.approx(uc2, rel=1e-9)
+    assert r.valores["beta_cm"] == pytest.approx(0.0, abs=1e-12)
+    assert r.valores["energia_cm_producto1_J"] == pytest.approx(1.5 * uc2, rel=1e-9)
+    assert r.valores["fraccion_energia_cm_producto1"] == pytest.approx(0.5, abs=1e-12)
+    assert r.valores["fraccion_energia_cm_producto2"] == pytest.approx(0.5, abs=1e-12)
+
+
+def test_reparto_arbitrario_en_movimiento():
+    import math as _math
+    from academic_core.domain.circuits.physics.constantes import valor as _cte
+    u = 1e-27
+    c = _cte("c")
+    uc2 = u * c * c
+    e_star = 1.5 * uc2
+    p_star_c = _math.sqrt(e_star ** 2 - uc2 ** 2)
+    beta = 0.6
+    gamma = 1.25
+    e1_lab = gamma * (e_star + beta * p_star_c)
+    e2_lab = gamma * (e_star - beta * p_star_c)
+    p1 = _math.sqrt(e1_lab ** 2 - uc2 ** 2) / c
+    p2 = _math.sqrt(e2_lab ** 2 - uc2 ** 2) / c
+    r = _calc("colision_relativista_multicuerpo_laboratorio", {
+        "masas_iniciales_kg": [3e-27], "momentos_iniciales_kg_m_s": [[2.25 * u * c, 0.0, 0.0]],
+        "masas_finales_kg": [1e-27, 1e-27],
+        "momentos_finales_kg_m_s": [[p1, 0.0, 0.0], [-p2, 0.0, 0.0]]})
+    assert r.ok
+    assert r.valores["beta_cm"] == pytest.approx(0.6, abs=1e-12)
+    assert r.valores["gamma_cm"] == pytest.approx(1.25, abs=1e-12)
+    assert r.valores["sqrt_s_J"] == pytest.approx(3.0 * uc2, rel=1e-9)
+    # Q_J es E_total(lab) - suma de masas finales en reposo = 3.75uc^2 - 2uc^2
+    assert r.valores["Q_J"] == pytest.approx(1.75 * uc2, rel=1e-9)
+    assert r.valores["energia_cm_producto1_J"] == pytest.approx(1.5 * uc2, rel=1e-9)
+    assert r.valores["fraccion_energia_cm_producto2"] == pytest.approx(0.5, abs=1e-12)
+
+
+def test_reparto_tres_cuerpos_no_colineal():
+    import math as _math
+    from academic_core.domain.circuits.physics.constantes import valor as _cte
+    u = 1e-27
+    c = _cte("c")
+    uc2 = u * c * c
+    p1 = _math.sqrt(3.0) * u * c
+    p2x = -p1 / 2.0
+    p2y = _math.sqrt(0.5) * u * c
+    r = _calc("colision_relativista_multicuerpo_laboratorio", {
+        "masas_iniciales_kg": [5e-27], "momentos_iniciales_kg_m_s": [[0.0, 0.0, 0.0]],
+        "masas_finales_kg": [1e-27, 1e-27, 1e-27],
+        "momentos_finales_kg_m_s": [[p1, 0.0, 0.0], [p2x, p2y, 0.0], [p2x, -p2y, 0.0]]})
+    assert r.ok
+    assert r.valores["sqrt_s_J"] == pytest.approx(5.0 * uc2, rel=1e-9)
+    assert r.valores["Q_J"] == pytest.approx(2.0 * uc2, rel=1e-9)
+    assert r.valores["fraccion_energia_cm_producto1"] == pytest.approx(0.4, abs=1e-12)
+    assert r.valores["fraccion_energia_cm_producto2"] == pytest.approx(0.3, abs=1e-12)
+    assert r.valores["fraccion_energia_cm_producto3"] == pytest.approx(0.3, abs=1e-12)
+
+
+def test_reparto_cierre_obligatorio_y_errores():
+    import math as _math
+    from academic_core.domain.circuits.physics.constantes import valor as _cte
+    u = 1e-27
+    c = _cte("c")
+    p_val = _math.sqrt(1.25) * u * c
+    base = {"masas_iniciales_kg": [3e-27], "momentos_iniciales_kg_m_s": [[0.0, 0.0, 0.0]],
+            "masas_finales_kg": [1e-27, 1e-27],
+            "momentos_finales_kg_m_s": [[p_val, 0.0, 0.0], [-p_val, 0.0, 0.0]]}
+    roto = dict(base)
+    roto["momentos_finales_kg_m_s"] = [[1.01 * p_val, 0.0, 0.0], [-p_val, 0.0, 0.0]]
+    with pytest.raises(Exception):
+        _calc("colision_relativista_multicuerpo_laboratorio", roto)
+    un_final = dict(base)
+    un_final["masas_finales_kg"] = [1e-27]
+    un_final["momentos_finales_kg_m_s"] = [[p_val, 0.0, 0.0]]
+    with pytest.raises(Exception):
+        _calc("colision_relativista_multicuerpo_laboratorio", un_final)
+    masa_cero = dict(base)
+    masa_cero["masas_finales_kg"] = [0.0, 1e-27]
+    with pytest.raises(Exception):
+        _calc("colision_relativista_multicuerpo_laboratorio", masa_cero)
+    dos_d = dict(base)
+    dos_d["momentos_finales_kg_m_s"] = [[p_val, 0.0], [-p_val, 0.0]]
+    with pytest.raises(Exception):
+        _calc("colision_relativista_multicuerpo_laboratorio", dos_d)
+    longitudes = dict(base)
+    longitudes["masas_finales_kg"] = [1e-27, 1e-27, 1e-27]
+    with pytest.raises(Exception):
+        _calc("colision_relativista_multicuerpo_laboratorio", longitudes)

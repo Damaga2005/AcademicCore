@@ -183,6 +183,7 @@ _EXCEPCIONES: dict[str, str] = {
     "sistema_tres_niveles_cuantico": "PHY-QNT-001",
     "sistema_n_niveles_cuantico": "PHY-QNT-001",
     "colision_relativista_multicuerpo": "PHY-PAR-002",
+    "colision_relativista_multicuerpo_laboratorio": "PHY-PAR-002",
     "histeresis_play_preisach_elemental": "PHY-MAT-004",
     "niveles_moleculares_acoplados": "PHY-ATM-002",
     "secciones_eficaces_reaccion": "PHY-NUC-001",
