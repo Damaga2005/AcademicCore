@@ -255,3 +255,17 @@ Notas:
   convolución cíclica —demostración—), Q4 (Nyquist/44,1 kHz cualitativo) y
   Q5 (definiciones) quedan catalogados como parciales sin tests.
 - SJTU `course.sjtu.edu.cn`: sin resultados de búsqueda útiles en esta pasada.
+
+
+## Décima pasada (2026-12-14): Chalmers, UCLA, BUPT, NTU Taiwán — sin tests nuevos
+
+- **Chalmers (Suecia), fy.chalmers.se (oficial)**: descargados dos PDF de
+  soluciones de examen (`Dynsys_Exam20170412_solution.pdf`,
+  `Dynsys_test_exam_solution.pdf`, texto legible). El curso TIF155/FIM770
+  «Dynamical Systems» es dinámica no lineal (bifurcaciones, flujo,
+  exponentes de Lyapunov): fuera del alcance del motor S&S → catalogado.
+- **UCLA (EE. UU.)**: búsqueda `site:ucla.edu` sin resultados de exámenes.
+- **BUPT (China)**: página de curso docente devuelve HTTP 412 (WAF).
+- **NTU Taiwán (cc.ee.ntu.edu.tw/~fengli)**: slides oficiales de introducción
+  a Señales y Sistemas descargadas (con imágenes); sin ejercicios/exámenes
+  resueltos localizables en esta pasada.
