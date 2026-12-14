@@ -579,11 +579,23 @@ def estado_inicial(sis: SistemaRapido, modo: str = "dc", vc: dict | None = None,
             e1, e2 = _fuentes_branin(h, t0, linea[7], linea[8])
             k_at = _atenuaciones(sis).get(linea[0].upper(), 1.0)
             bb[linea[1]], bb[linea[2]] = k_at * e1, k_at * e2
-    try:
-        x = factoriza(filas).resuelve(bb)
-    except SingularRapido as exc:
-        raise SingularRapido(f"estado inicial sin solución única (C en lazo con fuentes "
-                             f"V o L en corte con fuentes I): {exc}") from None
+    if sis.dispositivos:
+        # el mismo sistema extendido, resuelto con el Newton flotante
+        from academic_core.domain.circuits.mna.rapido_no_lineal import (
+            SinConvergencia,
+            newton,
+        )
+        try:
+            x = newton(filas, bb, sis.dispositivos)
+        except SinConvergencia as exc:
+            raise SingularRapido(
+                f"estado inicial no lineal sin solución única: {exc}") from None
+    else:
+        try:
+            x = factoriza(filas).resuelve(bb)
+        except SingularRapido as exc:
+            raise SingularRapido(f"estado inicial sin solución única (C en lazo con fuentes "
+                                 f"V o L en corte con fuentes I): {exc}") from None
     ic = {ref.upper(): 0.0 for ref, *_r in sis.caps}
     for m, (ref, _i1, _i2) in enumerate(fijas):
         ic[ref.upper()] = x[n + m]
@@ -675,6 +687,12 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
     tiempos = [t0]
     estados = [x]
     resuelve = lu.resuelve
+    newton_nl = None
+    SinConvNL = None
+    if sis.dispositivos:
+        from academic_core.domain.circuits.mna.rapido_no_lineal import SinConvergencia as _SC
+        from academic_core.domain.circuits.mna.rapido_no_lineal import newton as _newton_nl
+        newton_nl, SinConvNL = _newton_nl, _SC
     for paso in range(1, pasos + 1):
         t = t0 + paso * h
         b = list(b_fijo) if estatico else _b_en(sis, t, ctx) + [0.0]
@@ -688,8 +706,16 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
             e1, e2 = _fuentes_branin(hl, t, linea[7], linea[8], cur)
             k_at = atenua.get(linea[0].upper(), 1.0)
             b[linea[1]], b[linea[2]] = k_at * e1, k_at * e2
-        x = resuelve(b)
-        x.append(0.0)
+        if newton_nl is not None:
+            try:
+                x = newton_nl(filas, b[:n], sis.dispositivos, x[:n],
+                              congelar=True) + [0.0]
+            except SinConvNL as exc:
+                raise SingularRapido(
+                    f"paso {paso} del transitorio rápido sin convergencia: {exc}") from None
+        else:
+            x = resuelve(b)
+            x.append(0.0)
         for linea, hl in zip(lineas, hists):
             hl[0].append(t)
             for col, val in zip(hl[1:], _estado_linea(x, linea)):

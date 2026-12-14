@@ -558,11 +558,15 @@ def evalua(x, dispositivos):
     return corrientes, bloques
 
 
-def newton(g_filas, b, dispositivos, x0=None, max_iter=100, extra=None):
+def newton(g_filas, b, dispositivos, x0=None, max_iter=100, extra=None,
+           congelar=False):
     """Resuelve ``G·x − b + dev(x) (+ extra) = 0`` en flotante.
 
     `extra`: callable opcional `x -> (aportes, bloques)` con la misma forma
     que `evalua` (p. ej. los sellos de condensadores en transitorio), o None.
+    Con `congelar=True` el jacobiano se factoriza una sola vez (con arranque
+    en caliente, p. ej. un paso de transitorio) y se refactoriza si deja de
+    descender el residuo: el residuo comprobado es siempre el verdadero.
     Devuelve la lista `x`. Levanta `SinConvergencia` si no converge: quien
     llama decide si cae al motor exacto; nunca devuelve un resultado sin
     residuo comprobado.
@@ -598,10 +602,41 @@ def newton(g_filas, b, dispositivos, x0=None, max_iter=100, extra=None):
     def norma(f):
         return max((abs(v) for v in f), default=0.0)
 
+    def _lu_de(filas_j):
+        # GMIN solo en el jacobiano (preacondicionador tipo SPICE): el residuo
+        # F(x) comprobado es el verdadero, así que el punto convergido no
+        # cambia; solo se regulariza la factorización cuando las
+        # conductancias reales (~1e-13) quedan bajo el suelo relativo de la
+        # LU frente a los sellos de 1 de las fuentes de tensión.
+        ultimo = None
+        for gm in (0.0, 1e-12, 1e-10, 1e-8, 1e-6):
+            candidatas = filas_j
+            if gm and uniones:
+                candidatas = [dict(fl) for fl in filas_j]
+                for ip, im, _s, _vt, _vc in uniones:
+                    if ip is not None:
+                        candidatas[ip][ip] = candidatas[ip].get(ip, 0.0) + gm
+                        if im is not None:
+                            candidatas[ip][im] = candidatas[ip].get(im, 0.0) - gm
+                    if im is not None:
+                        candidatas[im][im] = candidatas[im].get(im, 0.0) + gm
+                        if ip is not None:
+                            candidatas[im][ip] = candidatas[im].get(ip, 0.0) - gm
+            try:
+                return factoriza(candidatas)
+            except Exception as exc:  # singular en flotante: probar el siguiente gm
+                ultimo = exc
+        raise SinConvergencia(f"jacobiano singular en flotante ({ultimo})")
+
     f, bloques = residuo(x)
     if f is None:
         raise SinConvergencia("evaluación inicial no finita")
     nf = norma(f)
+    lu_fija = None
+    refactor = 0
+    desde_factor = 0
+    gmax = max((abs(v) for fila in g_filas for v in fila.values()), default=0.0)
+    bmax = max((abs(v) for v in b), default=0.0)
     for _ in range(max_iter):
         filas = [dict(fila) for fila in g_filas]
         for rows_i, cols_i, mat in bloques:
@@ -615,33 +650,9 @@ def newton(g_filas, b, dispositivos, x0=None, max_iter=100, extra=None):
                     v = mat[r_i][c_i]
                     if v:
                         fila[ci] = fila.get(ci, 0.0) + v
-        dx = None
-        ultimo = None
-        # GMIN solo en el jacobiano (como el preacondicionador de SPICE): el
-        # residuo F(x) que se comprueba es el verdadero, así que el punto
-        # convergido no cambia; solo se regulariza la factorización cuando
-        # las conductancias reales (~1e-13) quedan bajo el suelo relativo
-        # de la LU frente a los sellos de 1 de las fuentes de tensión.
-        for gm in (0.0, 1e-12, 1e-10, 1e-8, 1e-6):
-            candidatas = filas
-            if gm and uniones:
-                candidatas = [dict(fl) for fl in filas]
-                for ip, im, _s, _vt, _vc in uniones:
-                    if ip is not None:
-                        candidatas[ip][ip] = candidatas[ip].get(ip, 0.0) + gm
-                        if im is not None:
-                            candidatas[ip][im] = candidatas[ip].get(im, 0.0) - gm
-                    if im is not None:
-                        candidatas[im][im] = candidatas[im].get(im, 0.0) + gm
-                        if ip is not None:
-                            candidatas[im][ip] = candidatas[im].get(ip, 0.0) - gm
-            try:
-                dx = factoriza(candidatas).resuelve([-v for v in f])
-                break
-            except Exception as exc:  # singular en flotante: probar el siguiente gm
-                ultimo = exc
-        if dx is None:
-            raise SinConvergencia(f"jacobiano singular en flotante ({ultimo})")
+        if congelar and lu_fija is None:
+            lu_fija = _lu_de(filas)
+        dx = (lu_fija or _lu_de(filas)).resuelve([-v for v in f])
         paso = _factor_pnjlim(x, dx, uniones) if uniones else 1.0
         aceptado = False
         for _bt in range(30):
@@ -659,11 +670,21 @@ def newton(g_filas, b, dispositivos, x0=None, max_iter=100, extra=None):
                 break
             paso *= 0.5
         if not aceptado:
+            if congelar and lu_fija is not None and refactor < 2:
+                lu_fija = None
+                refactor += 1
+                continue
             raise SinConvergencia("sin descenso del residuo en el Newton flotante")
         delta = max((abs(paso * di) for di in dx), default=0.0)
         escala = max(1.0, max((abs(v) for v in xn), default=0.0))
         x, f, bloques = xn, fn, bln
         nf = nn
-        if delta <= 1e-11 * escala and nf <= 1e-8 * escala:
+        desde_factor += 1
+        # residuo relativo a la escala de filas (con gc=2C/h grande, un
+        # residuo absoluto de 1e-8 sería pedir más que el propio flotante)
+        if delta <= 1e-11 * escala and nf <= 1e-9 * max(1.0, gmax * escala + bmax):
             return x
+        if congelar and lu_fija is not None and desde_factor >= 15:
+            lu_fija = None
+            desde_factor = 0
     raise SinConvergencia(f"sin convergencia en {max_iter} iteraciones (residuo {nf:.3g})")

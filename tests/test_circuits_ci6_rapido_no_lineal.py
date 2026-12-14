@@ -39,9 +39,11 @@ def _serie_diodo():
     return c
 
 
-def _escalera_diodos(n):
+def _escalera_diodos(n, escalon=False):
     c = Circuit(f"escD{n}")
-    c.add(Component("V1", "V", q("5 V"), {"+": "n0", "-": "0"}))
+    c.add(Component("V1", "V", q("5 V"), {"+": "n0", "-": "0"},
+                    {"wave": {"type": "step", "v1": q("0 V"), "v2": q("5 V"),
+                              "t0": D(0)}} if escalon else {}, {}))
     for i in range(n):
         c.add(Component(f"R{i + 1}", "R", q("1 kohm"), {"1": f"n{i}", "2": f"m{i}"}))
         _diodo(c, f"D{i + 1}", f"m{i}", f"n{i + 1}")
@@ -134,3 +136,42 @@ def test_op_escalera_50_diodos_rapida_y_exacta():
     for red in ("n1", "n25", "n50"):
         esperado = float(puntos[red])
         assert abs(sis.tension(x, red) - esperado) <= 1e-6 * max(1.0, abs(esperado))
+
+def _tran_diodo():
+    c = Circuit("td")
+    c.add(Component("V1", "V", q("5 V"), {"+": "a", "-": "0"},
+                    {"wave": {"type": "step", "v1": q("0 V"), "v2": q("5 V"),
+                              "t0": D(0)}}))
+    c.add(Component("R1", "R", q("1 kohm"), {"1": "a", "2": "b"}))
+    _diodo(c, "D1", "b", "out")
+    c.add(Component("C1", "C", q("1 uF"), {"1": "out", "2": "0"}))
+    c.add(Component("R2", "R", q("10 kohm"), {"1": "out", "2": "0"}))
+    return c
+
+
+def test_tran_diodo_rapido_contra_exacto():
+    c = _tran_diodo()
+    rap = corre(c, Analisis("TRAN", {"mira": "out", "tstop": "1e-3", "h": "1e-5",
+                                     "motor": "rapido"}))
+    assert rap.medidas["motor"] == "rapido"
+    ex = corre(c, Analisis("TRAN", {"mira": "out", "tstop": "1e-3", "h": "1e-5",
+                                    "motor": "exacto"}))
+    assert len(rap.puntos) == len(ex.puntos)
+    for k in (0, len(ex.puntos) // 2, len(ex.puntos) - 1):
+        esperado = float(ex.puntos[k][1])
+        obtenido = float(rap.puntos[k][1])
+        assert abs(obtenido - esperado) <= 1e-4 * max(1.0, abs(esperado)), (
+            f"punto {k}: rápido {obtenido} frente a exacto {esperado}")
+
+
+def test_tran_escalera_25_diodos_rapida():
+    c = _escalera_diodos(25, escalon=True)
+    for i in range(25):
+        c.add(Component(f"C{i + 1}", "C", q("1 nF"), {"1": f"n{i + 1}", "2": "0"}))
+    t0 = time.perf_counter()
+    rap = corre(c, Analisis("TRAN", {"mira": "n25", "tstop": "1e-4", "h": "1e-7",
+                                     "motor": "rapido"}))
+    t = time.perf_counter() - t0
+    assert rap.medidas["motor"] == "rapido"
+    assert len(rap.puntos) == 1001
+    assert t < 2.0, f"TRAN rápido 25 diodos/1000 pasos tardó {t:.2f} s"
