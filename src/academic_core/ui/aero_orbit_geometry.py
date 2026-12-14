@@ -1014,3 +1014,13 @@ def _radius_from_eccentric_km(eccentric_deg, ecc, radii_m):
         return None
     e_rad = math.radians(eccentric_deg)
     return sma_km * (1.0 - ecc * math.cos(e_rad))
+
+
+def _altitude_from_eccentric_km(eccentric_deg, ecc, radii_m,
+                                   earth_radius_km=6371.0):
+    """Altitud kepleriana (km) en E: a(1−e·cosE) menos el
+    radio terrestre dado. None sin radio kepleriano."""
+    r_km = _radius_from_eccentric_km(eccentric_deg, ecc, radii_m)
+    if r_km is None:
+        return None
+    return r_km - earth_radius_km

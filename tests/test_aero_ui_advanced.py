@@ -3411,6 +3411,48 @@ def test_globe_visibility_total_duration(panel):
 
     assert shim_fn is _visibility_total_duration_s
 
+def test_globe_altitud_kepleriana(panel):
+    import math
+
+    from academic_core.ui.aero_orbit_geometry import (
+        _altitude_extremes,
+        _altitude_from_eccentric_km,
+        _eccentric_anomaly_deg,
+        _head_altitude_speed,
+        _radius_from_eccentric_km,
+    )
+
+    radii = [6778000.0] * 8
+    assert _altitude_from_eccentric_km(
+        123.0, 0.0, radii) == pytest.approx(407.0, rel=1e-12)
+    assert _altitude_from_eccentric_km(
+        0.0, 0.2, radii) == pytest.approx(6778.0 * 0.8 - 6371.0,
+                                               rel=1e-12)
+    assert _altitude_from_eccentric_km(
+        180.0, 0.2, radii) == pytest.approx(6778.0 * 1.2 - 6371.0,
+                                               rel=1e-12)
+    assert _altitude_from_eccentric_km(
+        200.0, 0.2, radii) == pytest.approx(
+        _radius_from_eccentric_km(200.0, 0.2, radii) - 6371.0, rel=1e-12)
+    assert _altitude_from_eccentric_km(90.0, 1.0, radii) is None
+    assert _altitude_from_eccentric_km(90.0, -0.1, radii) is None
+    assert _altitude_from_eccentric_km(90.0, None, radii) is None
+    assert _altitude_from_eccentric_km(90.0, 0.2, None) is None
+    from academic_core.ui.aero_globe_widget import _GlobeWidget
+
+    w = _GlobeWidget()
+    e_anom = _eccentric_anomaly_deg(w.track_points, w._track_radii)
+    e_h = _altitude_extremes(w._track_radii)[2]
+    alt_k = _altitude_from_eccentric_km(e_anom, e_h, w._track_radii)
+    hv = _head_altitude_speed(w.track_points, w._track_radii, w._track_step_s)
+    assert alt_k is not None and hv is not None
+    assert abs(alt_k - hv[0]) < 1.0
+    from academic_core.ui.aero_advanced import (
+        _altitude_from_eccentric_km as shim_fn,
+    )
+
+    assert shim_fn is _altitude_from_eccentric_km
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
