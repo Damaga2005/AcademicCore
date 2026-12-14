@@ -594,11 +594,17 @@ def _unidos(h: SegmentoE, v: SegmentoE, puntos, t: int, rebasa: tuple[int, int, 
     unión que la visión no reconoció alarga el tramo (medido en MIT 6.004 con un punto
     pequeño); solo se da a un extremo **libre**, que no acaba en otro cable."""
     x, y = v.x0, h.y0
-    if not (h.x0 - t <= x <= h.x1 + t and v.y0 - t <= y <= v.y1 + t):
+    if not (h.x0 - t <= x <= h.x1 + max(t, rebasa[1]) and v.y0 - max(t, rebasa[2]) <= y <= v.y1 + t):
         return False
     r0, r1, r2, r3 = (max(t, r) for r in rebasa)
-    en_extremo = (h.x0 - t <= x <= h.x0 + r0 or h.x1 - r1 <= x <= h.x1 + t
-                  or v.y0 - t <= y <= v.y0 + r2 or v.y1 - r3 <= y <= v.y1 + t)
+    en_extremo = (h.x0 - max(t, r0) <= x <= h.x0 + r0 or h.x1 - r1 <= x <= h.x1 + max(t, r1)
+                  or v.y0 - max(t, r2) <= y <= v.y0 + r2 or v.y1 - r3 <= y <= v.y1 + max(t, r3))
+    if not en_extremo:
+        # codo con los dos extremos a pocos px del cruce (medido: esquina de la diagonal
+        # de UCI P2c a x4, a 2 px por lado, sin punto de unión reconocido)
+        en_extremo = any(abs(ex - x) + abs(ey - y) <= tol
+                         for (ex, ey), tol in (((h.x0, h.y0), max(t, r0)), ((h.x1, h.y0), max(t, r1)),
+                                               ((v.x0, v.y0), max(t, r2)), ((v.x0, v.y1), max(t, r3))))
     return en_extremo or _hay_punto(puntos, x, y)
 
 
@@ -1366,7 +1372,7 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
             continue                      # el círculo de un terminal «(F)» (UW CSE 369)
         salida = False
         for k, el in enumerate(elems):
-            if el.tipo not in ("rotulo", "simbolo") and el.y0 <= ay <= el.y1 and _cerca(ax, el.x1, r + t) and ax >= el.x1 - g and r <= 5 * g:
+            if el.tipo not in ("rotulo", "simbolo") and el.y0 <= ay <= el.y1 and ax - r <= el.x1 + 2 * t and ax + r >= el.x1 - g and r <= 5 * g:
                 negada[k] = salida = True
         if salida:
             continue                      # la burbuja de salida de una puerta no es de otra
@@ -1424,9 +1430,10 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                         and ((horizontal and min(abs(s.y0 - el.y0), abs(s.y0 - el.y1)) <= g)
                              or (not horizontal and min(abs(s.x0 - el.x0), abs(s.x0 - el.x1)) <= g))):
                     continue          # un trozo del propio borde de la caja, no un cable
-                derecha = el.x1 + (2 * max((r for ax, ay, r in anillos
-                                             if _cerca(ax, el.x1, r + t) and el.y0 <= ay <= el.y1),
-                                            default=0))
+                derecha = max([el.x1] + [ax + r for ax, ay, r in anillos
+                                             if ax - r <= el.x1 + 2 * t and ax + r >= el.x1 - g and el.y0 <= ay <= el.y1]
+                                + [el.x1 + 2 * r for ax, ay, r in anillos
+                                   if ax - r <= el.x1 + 2 * t and ax + r >= el.x1 - g and el.y0 <= ay <= el.y1])
                 bb = next((b for b in burbujas_in.get(k, ())
                            if abs(y - b[1]) <= max(b[2], g) and b[0] - 2 * b[2] - t - g <= x <= b[0] + b[2] + t),
                           None)
@@ -1436,7 +1443,7 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                     usadas_in.add((k, bb))
                 elif el.x0 - t <= x <= el.x0 + g:
                     entradas_de.setdefault(k, []).append((y, u.raiz(i)))
-                elif el.x1 - g <= x <= derecha + t and (
+                elif el.x1 - g <= x <= derecha + t + (g if derecha > el.x1 else 0) and (
                         el.clase != "puerta" or el.tipo in ("biestable", "decodificador")
                         or abs(2 * y - el.y0 - el.y1) <= (max(2 * g, (el.y1 - el.y0) // 4)
                                                           if el.tipo == "cuerpo" else (el.y1 - el.y0) // 2)):

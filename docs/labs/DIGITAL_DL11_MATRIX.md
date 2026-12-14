@@ -120,6 +120,7 @@ DL-11 sigue **no aceptado** (los secuenciales y el manuscrito tampoco llegan).
 | Oleada R7 (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | esquemas+MSI+secuencial+ANSI+R7+R9 a R13+umbral: **409 passed, 34 skipped, 3 xfailed**; esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); umbral: 5 passed, 2 xfailed (esquemas impresos llega: 42/50) |
 | Oleada R8 (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | esquemas+MSI+secuencial+ANSI+R7+R8+R9 a R13+umbral: **415 passed, 34 skipped, 4 xfailed** (1 fallo de umbral ya corregido en docs); esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); R8 solo: latch UCSD coincide, P4 discrep marcada, UCI sin soporte |
 | Oleada NOT girado (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | esquemas+MSI+secuencial+ANSI+R7+R8+R9 a R13+umbral: **418 passed, 34 skipped, 3 xfailed**; esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); R8: P1 y P4 coinciden (secuenciales 2/6) |
+| Oleada geometria (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | esquemas+ANSI+secuencial+R8+R9: **259 passed, 12 skipped**; esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); sin cambio de recuentos |
 | CI de GitHub | **no ejecutada** (facturación de la cuenta, como en DL-12) |
 
 ### 1.1 Estado final
@@ -1680,6 +1681,14 @@ Las zonas de UCSD se miden a 300 ppp (a 150, el latch une las dos salidas de las
 El NOT dibujado con la punta hacia arriba (o hacia abajo) se reconoce ahora ( `lectura_esquema._nots_girados`): dos diagonales que se encuentran en el vértice, una horizontal en la base y fragmentos pequeños o un anillo en el vértice para la burbuja; la entrada va por la base y la salida por el vértice, con pines registrados por esos bordes. Medido: UCSD CSE 140 P4 (el NOT de Q0′) coincide a 300 ppp, con Q1⁺ = X·Q1 + Q0′ y Q0⁺ = Q1·Q0 como el oficial. Secuenciales impresos: **2/6 (33,3 %)**.
 
 Quedan sin soporte en el R8 los 4 GIF de UCI (trazo de 1 px nativo; ampliados fallan cerrado sin lecturas falsas en todas las variantes probadas: vecino x3, Lanczos x2/x4).
+## 3.29 Robustez geométrica de esquinas y burbujas (sin cambio de recuentos)
+
+Tres ajustes de tolerancia en `lectura_esquema`, medidos persiguiendo la entrada perdida de UCI P2c a x4 Lanczos (sigue sin soporte: ahora frena en el nombre repetido «O» por dos salidas Q/Q′ leídas igual, cerrado):
+
+- `_unidos`: el chequeo previo y `en_extremo` usan en los cuatro lados el máximo entre la tolerancia y lo que el extremo libre puede rebasar (antes un lado salía con la tolerancia sola), y un codo cuyos dos extremos quedan a pocos px del cruce une aunque ninguno rebase al otro.
+- La salida junto a una burbuja se mide hasta el borde lejano real del anillo (`ax + r`, con `x1 + 2r` de respaldo) y la burbuja se asocia al pin por solape de su borde con la zona del pin, no por cercanía del centro; con burbuja presente la tolerancia de salida crece en un trazo.
+
+Sin cambio en ningún recuento (§3.27 sigue: UCI sin soporte, ahora por OCR de nombres a esa ampliación); la regresión de esquemas ANSI/IEC, R8 y R9 queda verde tras los ajustes.
 ## 4. Lo que NO está demostrado (ni hecho)
 
 - **Latches, biestables y multiplexores 2ⁿ:1 en esquemas** (§3.16): 0 de 6 ejercicios
