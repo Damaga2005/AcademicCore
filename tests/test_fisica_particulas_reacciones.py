@@ -361,3 +361,61 @@ def test_reparto_cierre_obligatorio_y_errores():
     longitudes["masas_finales_kg"] = [1e-27, 1e-27, 1e-27]
     with pytest.raises(Exception):
         _calc("colision_relativista_multicuerpo_laboratorio", longitudes)
+
+
+def test_enlace_ame_casos_conocidos():
+    # Esperados transcritos de la evaluacion AME2020 (columna de enlace
+    # por nucleon del fichero): He-4 7.0739156, Fe-56 8.7903563 y
+    # U-238 7.5701262 MeV; neutron e hidrogeno sin enlace.
+    from academic_core.domain.circuits.mathlab.verify import VERIFIED
+    for a_nuc, z_nuc, b_por_a in [(4, 2, 7.0739156), (56, 26, 8.7903563), (238, 92, 7.5701262)]:
+        r = _calc("energia_enlace_desde_ame", {"A": a_nuc, "Z": z_nuc})
+        assert r.ok and r.sello.verdict == VERIFIED
+        assert r.valores["energia_enlace_por_nucleon_MeV"] == pytest.approx(b_por_a, abs=0.001)
+        assert r.valores["energia_enlace_MeV"] == pytest.approx(b_por_a * a_nuc, abs=a_nuc * 0.001)
+    for a_nuc, z_nuc in [(1, 0), (1, 1)]:
+        r = _calc("energia_enlace_desde_ame", {"A": a_nuc, "Z": z_nuc})
+        assert r.ok
+        assert r.valores["energia_enlace_MeV"] == pytest.approx(0.0, abs=1e-9)
+
+
+def test_enlace_ame_toda_la_tabla():
+    # Las 3558 entradas reproducen la columna de enlace por nucleon del
+    # fichero AME2020 (tol. 1 keV/nucleon declarada en la op); el motor se
+    # recorre ademas en una submuestra determinista por zancada.
+    from academic_core.domain.circuits.mathlab.verify import VERIFIED
+    from academic_core.domain.circuits.physics import datos_nucleares as dn
+    assert len(dn.NUCLEIDOS) == 3558
+    for (a_nuc, z_nuc), (_exc, _inc, bind, _amu, _est) in dn.NUCLEIDOS.items():
+        calc = dn.energia_enlace_keV(a_nuc, z_nuc) / a_nuc
+        assert abs(calc - bind) <= 1.0, (a_nuc, z_nuc, calc, bind)
+    claves = sorted(dn.NUCLEIDOS)
+    for a_nuc, z_nuc in claves[::251]:
+        r = _calc("energia_enlace_desde_ame", {"A": a_nuc, "Z": z_nuc})
+        assert r.ok and r.sello.verdict == VERIFIED, (a_nuc, z_nuc)
+
+
+def test_q_ame_desintegracion_alfa_238():
+    # Q(alfa) del U-238: 4269.858 keV desde los excesos AME2020
+    # transcritos (valor redondeado publicado: 4.270 MeV).
+    from academic_core.domain.circuits.physics.constantes import valor as _cte
+    r = _calc("valor_q_ame", {"iniciales": [[238, 92]], "finales": [[234, 90], [4, 2]]})
+    assert r.ok
+    assert r.valores["Q_MeV"] == pytest.approx(4.269858, abs=0.001)
+    assert r.valores["Q_MeV"] == pytest.approx(4.270, abs=0.01)
+    assert r.valores["suma_A_conservada"] == 238.0
+    assert r.valores["suma_Z_conservada"] == 92.0
+    assert r.valores["Q_J"] == pytest.approx(r.valores["Q_MeV"] * 1e6 * _cte("e"), rel=1e-12)
+
+
+def test_ame_errores_cerrados():
+    with pytest.raises(Exception):
+        _calc("energia_enlace_desde_ame", {"A": 4, "Z": 5})
+    with pytest.raises(Exception):
+        _calc("energia_enlace_desde_ame", {"A": 0, "Z": 0})
+    with pytest.raises(Exception):
+        _calc("energia_enlace_desde_ame", {"A": 999, "Z": 92})
+    with pytest.raises(Exception):
+        _calc("valor_q_ame", {"iniciales": [[238, 92]], "finales": [[4, 2]]})
+    with pytest.raises(Exception):
+        _calc("valor_q_ame", {"iniciales": [[999, 92]], "finales": [[995, 90], [4, 2]]})

@@ -8,6 +8,7 @@ from typing import Any
 
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED, Seal
+from academic_core.domain.circuits.physics import datos_nucleares as _ame
 from academic_core.domain.circuits.physics.constantes import valor as _cte
 from academic_core.domain.circuits.physics.contrato import error, num, req
 
@@ -795,5 +796,160 @@ def colision_relativista_multicuerpo_laboratorio(entrada: dict[str, Any], traza:
             ("momentos_finales_suministrados_no_predichos", "asumida"),
             ("cierre_cuadrimomento_obligatorio", "cumplida"),
             ("particulas_en_capa_masas_suministradas", "cumplida"),
+        ),
+    }
+
+
+def _entero_ame(entrada: dict[str, Any], clave: str, minimo: int) -> int:
+    crudo = req(entrada, clave)
+    if isinstance(crudo, bool) or not isinstance(crudo, (int, float)) \
+            or int(crudo) != crudo or int(crudo) < minimo:
+        raise error("BAD_INPUT", f"'{clave}' debe ser un entero >= {minimo}, llego {crudo!r}")
+    return int(crudo)
+
+
+def energia_enlace_desde_ame(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Energia de enlace de un nucleido desde la evaluacion AME2020 (PHY-NUC-001).
+
+    B(A,Z) = Z*D(1H) + N*D(n) - D(A,Z) con los excesos de masa atomicos de
+    datos_nucleares (AME2020 transcrito, 3558 nucleidos). Segundo camino:
+    energia de enlace por nucleon de la propia evaluacion (columna del
+    fichero), reproducida desde los excesos con tolerancia de 1 keV por
+    nucleon (la columna del fichero viene redondeada; maximo observado
+    en la transcripcion: 0.51 keV por nucleon).
+    """
+    a_nuc = _entero_ame(entrada, "A", 1)
+    z_nuc = _entero_ame(entrada, "Z", 0)
+    if z_nuc > a_nuc:
+        raise error("BAD_INPUT", f"Z={z_nuc} no puede superar A={a_nuc}")
+    try:
+        datos = _ame.entrada_nucleido(a_nuc, z_nuc)
+    except ValueError as exc:
+        raise error("BAD_INPUT", str(exc)) from None
+    b_kev = _ame.energia_enlace_keV(a_nuc, z_nuc)
+    bind_fichero = datos["enlace_por_nucleon_fichero_keV"]
+    dif_kev = abs(b_kev / a_nuc - bind_fichero)
+    verificado = dif_kev <= 1.0
+    traza.add(
+        kind="metodo", rule="nuclear.enlace_ame2020",
+        label=f"Energia de enlace AME2020 (A={a_nuc}, Z={z_nuc})",
+        before=f"nucleido (A={a_nuc}, Z={z_nuc}), exceso={datos['exceso_masa_keV']:g} keV",
+        after=f"B={b_kev:.6g} keV, B/A={b_kev / a_nuc:.6g} keV (fichero {bind_fichero:g} keV)",
+        why="B desde excesos AME2020; segundo camino: columna de enlace por nucleon de la propia evaluacion.",
+    )
+    return {
+        "valores": {
+            "A": float(a_nuc),
+            "Z": float(z_nuc),
+            "N": float(a_nuc - z_nuc),
+            "masa_exceso_keV": datos["exceso_masa_keV"],
+            "incertidumbre_exceso_keV": datos["incertidumbre_exceso_keV"],
+            "energia_enlace_MeV": b_kev / 1000.0,
+            "energia_enlace_por_nucleon_MeV": b_kev / a_nuc / 1000.0,
+            "enlace_por_nucleon_fichero_MeV": bind_fichero / 1000.0,
+            "diferencia_por_nucleon_keV": dif_kev,
+            "masa_atomica_u": datos["masa_atomica_u"],
+            "estimado": 1.0 if datos["estimado"] else 0.0,
+        },
+        "unidades": {
+            "A": "1",
+            "Z": "1",
+            "N": "1",
+            "masa_exceso_keV": "keV",
+            "incertidumbre_exceso_keV": "keV",
+            "energia_enlace_MeV": "MeV",
+            "energia_enlace_por_nucleon_MeV": "MeV",
+            "enlace_por_nucleon_fichero_MeV": "MeV",
+            "diferencia_por_nucleon_keV": "keV",
+            "masa_atomica_u": "Da",
+            "estimado": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "enlace_fichero_ame2020", f"calc={b_kev / a_nuc:.4f} keV, fichero={bind_fichero:g} keV, dif={dif_kev:.4f} keV (tol 1 keV)"),
+        "hipotesis": (
+            ("evaluacion_ame2020_transcrita", "cumplida"),
+            ("convencion_exceso_atomico_ame", "asumida"),
+        ),
+    }
+
+
+def valor_q_ame(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Valor Q de una reaccion desde la evaluacion AME2020 (PHY-NUC-001).
+
+    Entradas: listas de nucleidos [A, Z] iniciales y finales, con suma de
+    A y de Z conservada (si no, BAD_INPUT). Q = suma de excesos iniciales
+    menos suma de excesos finales (keV). Segundo camino: el mismo Q desde
+    la columna de masas atomicas en micro-u del propio fichero
+    (conversion u_mev del catalogo de constantes; tolerancia del segundo
+    camino: 0.01 keV + 1e-9 por la escala, por la resolucion micro-u).
+    """
+    def _lista(clave: str) -> list[tuple[int, int]]:
+        crudo = req(entrada, clave)
+        if not isinstance(crudo, (list, tuple)) or len(crudo) < 1:
+            raise error("BAD_INPUT", f"'{clave}' debe ser una lista no vacia de parejas [A, Z]")
+        salida: list[tuple[int, int]] = []
+        for item in crudo:
+            if not isinstance(item, (list, tuple)) or len(item) != 2:
+                raise error("BAD_INPUT", f"cada nucleido de '{clave}' debe ser una pareja [A, Z]")
+            par = []
+            for valor, minimo in zip(item, (1, 0)):
+                if isinstance(valor, bool) or not isinstance(valor, (int, float)) \
+                        or int(valor) != valor or int(valor) < minimo:
+                    raise error("BAD_INPUT", f"nucleido invalido en '{clave}': {item!r}")
+                par.append(int(valor))
+            if par[1] > par[0]:
+                raise error("BAD_INPUT", f"Z no puede superar A en '{clave}': {item!r}")
+            salida.append((par[0], par[1]))
+        return salida
+
+    iniciales = _lista("iniciales")
+    finales = _lista("finales")
+    suma_a_i = sum(a for a, _z in iniciales)
+    suma_a_f = sum(a for a, _z in finales)
+    suma_z_i = sum(z for _a, z in iniciales)
+    suma_z_f = sum(z for _a, z in finales)
+    if suma_a_i != suma_a_f or suma_z_i != suma_z_f:
+        raise error("BAD_INPUT", f"conservacion A/Z violada: iniciales (A={suma_a_i}, Z={suma_z_i}), finales (A={suma_a_f}, Z={suma_z_f})")
+    try:
+        q_kev = sum(_ame.exceso_masa_keV(a, z) for a, z in iniciales) \
+            - sum(_ame.exceso_masa_keV(a, z) for a, z in finales)
+        micro_i = sum(_ame.entrada_nucleido(a, z)["masa_atomica_micro_u"] for a, z in iniciales)
+        micro_f = sum(_ame.entrada_nucleido(a, z)["masa_atomica_micro_u"] for a, z in finales)
+    except ValueError as exc:
+        raise error("BAD_INPUT", str(exc)) from None
+    q2_kev = (micro_i - micro_f) * 1e-6 * _cte("u_mev") * 1000.0
+    escala = sum(abs(_ame.exceso_masa_keV(a, z)) for a, z in iniciales + finales)
+    dif_kev = abs(q_kev - q2_kev)
+    # Tol.: la columna micro-u resuelve ~1e-3 keV por termino; 0.01 keV de margen.
+    verificado = dif_kev <= 1e-9 * escala + 0.01
+    traza.add(
+        kind="metodo", rule="nuclear.valor_q_ame2020",
+        label="Valor Q desde AME2020 (excesos de masa)",
+        before=f"{len(iniciales)} -> {len(finales)} nucleidos, A/Z conservados",
+        after=f"Q={q_kev:.6g} keV (por masas atomicas {q2_kev:.6g} keV)",
+        why="Q desde excesos AME2020; segundo camino: columna de masas atomicas en micro-u del mismo fichero.",
+    )
+    return {
+        "valores": {
+            "Q_MeV": q_kev / 1000.0,
+            "Q_J": q_kev * 1000.0 * _cte("e"),
+            "suma_A_conservada": float(suma_a_i),
+            "suma_Z_conservada": float(suma_z_i),
+            "numero_iniciales": float(len(iniciales)),
+            "numero_finales": float(len(finales)),
+            "diferencia_caminos_keV": dif_kev,
+        },
+        "unidades": {
+            "Q_MeV": "MeV",
+            "Q_J": "J",
+            "suma_A_conservada": "1",
+            "suma_Z_conservada": "1",
+            "numero_iniciales": "1",
+            "numero_finales": "1",
+            "diferencia_caminos_keV": "keV",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "q_excesos_vs_masas_atomicas", f"Q={q_kev:.6g} keV, por_masas={q2_kev:.6g} keV"),
+        "hipotesis": (
+            ("evaluacion_ame2020_transcrita", "cumplida"),
+            ("conservacion_a_z_obligatoria", "cumplida"),
         ),
     }

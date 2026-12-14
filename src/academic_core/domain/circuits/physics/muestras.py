@@ -1504,6 +1504,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
 
     "seidel_desde_geometria": {"radios_m": [0.1, -0.1], "indices_antes": [1.0, 1.5], "indices_despues": [1.5, 1.0], "espesores_siguientes_m": [0.01], "altura_marginal_inicial_m": 0.01, "altura_principal_inicial_m": 0.005, "angulo_marginal_inicial_rad": 0.01, "angulo_principal_inicial_rad": 0.002},
 
+    "energia_enlace_desde_ame": {"A": 238, "Z": 92},
+    "valor_q_ame": {"iniciales": [[238, 92]], "finales": [[234, 90], [4, 2]]},
     "colision_relativista_multicuerpo_laboratorio": {"masas_iniciales_kg": [3e-27], "momentos_iniciales_kg_m_s": [[0.0, 0.0, 0.0]], "masas_finales_kg": [1e-27, 1e-27], "momentos_finales_kg_m_s": [[3.3517815761487533e-19, 0.0, 0.0], [-3.3517815761487533e-19, 0.0, 0.0]]},
     "colision_relativista_multicuerpo": {"masa_proyectil_kg": 1.67262192369e-27, "masa_blanco_kg": 1.67262192369e-27, "energia_proyectil_total_J": 1.2026220927881007e-09, "masas_productos_kg": [1.67262192369e-27, 1.67262192369e-27, 1.67262192369e-27], "momentos_cm_kg_m_s": [[5.014394378077135e-19, 0.0, 0.0], [-2.5071971890385667e-19, 4.34259291600867e-19, 0.0], [-2.50719718903857e-19, -4.342592916008669e-19, 0.0]]},
 
