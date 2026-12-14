@@ -78,3 +78,43 @@ def test_dataset_diatomicas_consistencia_y_fundamentales():
         zpe_fund = datos.get("zpe_from_fundamentals_cm1")
         if zpe_fund is not None:
             assert abs(n_onda - 2.0 * zpe_fund) <= 1.0, formula
+
+
+def test_co_exomol_coeficientes():
+    # Ajuste Dunham de CO desde niveles ExoMol Li2015 (derivado declarado):
+    # omega_e y x_e concuerdan con CCCBDB dentro de tolerancia de ajuste;
+    # z_e y f_e son los coeficientes nuevos mas alla de CCCBDB.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert "Li2015" in dx.PROCEDENCIA_CO_EXOMOL["fuente"]
+    assert dx.PROCEDENCIA_CO_EXOMOL["residuo_max_cm1_dominio_ajuste"] == pytest.approx(0.023357047161880473, rel=1e-9)
+    entrada = dx.entrada_co_cuarto_orden(0, 0, "R")
+    assert entrada["frecuencia_vibracion_Hz"] / (100 * 299792458.0) == pytest.approx(2169.8123, abs=0.05)
+    assert entrada["constante_anarmonicidad_xe"] == pytest.approx(13.28803 / 2169.756, abs=1e-6)
+    assert entrada["constante_z_e"] != 0.0 and abs(entrada["constante_z_e"]) < 1e-6
+    assert abs(entrada["constante_f_e"]) < 1e-8
+    assert entrada["constante_rotacional_Hz"] / (100 * 299792458.0) == pytest.approx(1.9312666, abs=0.001)
+
+
+def test_co_exomol_niveles_spots():
+    # Niveles transcritos del fichero de estados Li2015 (E en cm-1):
+    # (v,J) = (1,0) 2143.2711, (1,1) 2147.0811, (0,1) 3.845, (3,5) 6406.5342.
+    # Tolerancia: residuo maximo del ajuste en su dominio (0.0234 cm-1).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_co_cm1(1, 0) == pytest.approx(2143.2711, abs=0.05)
+    assert dx.nivel_co_cm1(1, 1) == pytest.approx(2147.0811, abs=0.05)
+    assert dx.nivel_co_cm1(0, 1) == pytest.approx(3.845, abs=0.01)
+    assert dx.nivel_co_cm1(3, 5) == pytest.approx(6406.5342, abs=0.05)
+    assert dx.nivel_co_cm1(0, 0) == pytest.approx(0.0, abs=1e-9)
+
+
+def test_co_cuarto_orden_desde_exomol():
+    # El motor resuelve; el test solo transcribe niveles oficiales Li2015.
+    # R(0) desde (0,0): numero de onda = E(1,1)-E(0,0) = 2147.0811 cm-1.
+    # P(1) desde (1,1): E(2,0)-E(1,1) = 4260.0622-2147.0811 = 2112.9811 cm-1.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_co_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(2147.0811, abs=0.05)
+    r2 = _calc("niveles_moleculares_cuarto_orden", dx.entrada_co_cuarto_orden(1, 1, "P"))
+    assert r2.ok
+    assert 1.0 / (r2.valores["lambda_m"] * 100.0) == pytest.approx(2112.9811, abs=0.05)
