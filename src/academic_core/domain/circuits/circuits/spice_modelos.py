@@ -102,6 +102,10 @@ GUMMEL_POON = {"Vaf": (("VAF", "VA"), False, "V"), "Var": (("VAR", "VB"), False,
                "Ise": (("ISE",), True, "A"), "Isc": (("ISC",), True, "A")}
 GP_CLAVES = frozenset(k for claves, _a, _u in GUMMEL_POON.values() for k in claves) | {"NE", "NC"}
 
+#: cargas de union (Gummel-Poon transitorio): entran en el motor como
+#: parametros del Q (Cje/Cjc por AREA; Tf/Tr/Fc sin escalar)
+CARGAS_Q = frozenset({"CJE", "VJE", "MJE", "CJC", "VJC", "MJC", "TF", "TR", "FC"})
+
 #: parámetros que piden lo que el motor no sabe derivar: se rechaza el modelo
 RECHAZA = {"M": ("U0", "UO", "TOX", "NSUB", "NSS", "TPG")}
 
@@ -195,7 +199,8 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
     p.update(crudos)
     val = {k: _num(v, entorno, f"{ref}.{k}") for k, v in p.items()
            if k in DEFECTOS[letra] or k in CAMBIAN_DC[letra]
-           or (letra == "Q" and k in GP_CLAVES)}
+           or (letra == "Q" and k in GP_CLAVES)
+           or (letra == "Q" and k in CARGAS_Q)}
     area = _num(instancia.get("AREA", "1"), entorno, f"{ref}.AREA")
     if area <= 0:
         raise EntradaInvalida(f"{ref}: AREA tiene que ser > 0")
@@ -210,7 +215,7 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
     if temp_c is not None:   # coeficientes de las resistencias en serie (2026-12-11)
         usados |= {k for ks in TR_SERIE.get(letra, {}).values() for grupo in ks for k in grupo}
     if letra == "Q":
-        usados |= GP_CLAVES
+        usados |= GP_CLAVES | CARGAS_Q
     if letra == "D":
         usados |= set(RUPTURA) | {"IKF", "IK", "ISR", "NR"}
         if "ISR" in crudos and _num(crudos["ISR"], entorno, f"{ref}.ISR") != 0:
@@ -286,6 +291,27 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
                     raise EntradaInvalida(f"{ref}: {ideal} = {n} ≤ 0")
                 if sat in params:
                     params[motor_n] = _q(n, "1")
+            # cargas de union (2026-12-14): deplexion (CJE/CJC por AREA, con
+            # VJE/MJE de ngspice por defecto) y difusion TF/TR constantes;
+            # XTF/PTF (TF dependiente) no se modelan: se avisa y vale TF pelado
+            for _xtf in ("XTF", "PTF"):
+                if _xtf in crudos and _num(crudos[_xtf], entorno, f"{ref}.{_xtf}") != 0:
+                    avisos.append(f"{ref}: {_xtf} = {crudos[_xtf]} (TF dependiente de la "
+                                  "polarizacion) no se modela: se usa TF constante")
+            for _cjo, _motor_c, _vdef, _motor_v, _mdef, _motor_m in (
+                    ("CJE", "Cje", "0.75", "Vje", "0.33", "Mje"),
+                    ("CJC", "Cjc", "0.75", "Vjc", "0.33", "Mjc")):
+                if _cjo in crudos and _num(crudos[_cjo], entorno, f"{ref}.{_cjo}") > 0:
+                    _vk = _cjo[0] + _cjo[2]  # VJE / VJC
+                    _mk = "M" + _cjo[2]      # MJE / MJC
+                    params[_motor_c] = _q(_num(crudos[_cjo], entorno, f"{ref}") * area, "F")
+                    params[_motor_v] = _q(_num(crudos.get(_vk, _vdef), entorno, f"{ref}"), "V")
+                    params[_motor_m] = _q(_num(crudos.get(_mk, _mdef), entorno, f"{ref}"), "1")
+            for _ck, _motor_k, _uni in (("TF", "Tf", "s"), ("TR", "Tr", "s")):
+                if _ck in crudos and _num(crudos[_ck], entorno, f"{ref}.{_ck}") > 0:
+                    params[_motor_k] = _q(_num(crudos[_ck], entorno, f"{ref}"), _uni)
+            if "FC" in crudos and ("Cje" in params or "Cjc" in params):
+                params["Fc"] = _q(_num(crudos["FC"], entorno, f"{ref}"), "1")
             for pin, k in (("B", "RB"), ("C", "RC"), ("E", "RE")):
                 if val[k]:
                     series[pin] = val[k] / area
@@ -690,8 +716,15 @@ def dinamica(letra: str, ref: str, modelo: dict, instancia: dict,
     if any(out[k] < 0 for k in out if k.startswith(("C", "T"))) or not (0 <= out["FC"] < 1):
         raise EntradaInvalida(f"{ref}: capacidades y tiempos ≥ 0 y 0 ≤ FC < 1")
     usados = sorted(k for k in crudos if k in DINAMICA[letra])
-    avisos = [f"{ref}: {', '.join(usados)} entran en el AC de pequeña señal (no en el "
-              "transitorio)"]
+    avisos = []
+    _trans = [k for k in usados if letra == "Q" and k in CARGAS_Q]
+    _solo_ac = [k for k in usados if k not in _trans]
+    if _solo_ac:
+        avisos.append(f"{ref}: {', '.join(_solo_ac)} entran en el AC de pequeña señal "
+                      "(no en el transitorio)")
+    if _trans:
+        avisos.append(f"{ref}: {', '.join(_trans)} entran en el AC de pequeña señal y "
+                      "en el transitorio (cargas GP)")
     texto = {k: str(x) for k, x in out.items()}
     if letra == "Q":
         # SUBS de ngspice: 1 vertical (CJS al colector), −1 lateral (a la base); por

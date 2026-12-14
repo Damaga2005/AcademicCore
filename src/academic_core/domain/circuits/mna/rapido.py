@@ -363,13 +363,28 @@ def matriz_ac(sis: SistemaRapido, f_hz: float, x_op: list | None = None,
         # pequeña señal: bloques linealizados en el OP (continua); quien barre
         # pasa el OP ya resuelto (un Newton por barrido, no por frecuencia).
         # `bloques` permite sellar otros (p. ej. los del contraste en Decimal).
+        _xo = op(sis) if x_op is None else x_op
         if bloques is None:
             from academic_core.domain.circuits.mna.rapido_no_lineal import evalua
-            ev = evalua(op(sis) if x_op is None else x_op, sis.dispositivos)
+            ev = evalua(_xo, sis.dispositivos)
             if ev is None:
                 raise SingularRapido("linealización en el OP no finita para la CA rápida")
             bloques = ev[1]
         _sella_bloques(filas, bloques)
+        # capacidades de union del BJT linealizadas en el OP (deplexion +
+        # difusion Tf*gf / Tr*gr), como condensadores entre B-E y B-C
+        from academic_core.domain.circuits.mna.rapido_no_lineal import _bjt_cargas_f, _v as _vv
+        for d in sis.dispositivos:
+            if d.tipo == "Q" and d.p.con_cargas:
+                ch = _bjt_cargas_f(_vv(_xo, d.idx[0]), _vv(_xo, d.idx[1]),
+                                   _vv(_xo, d.idx[2]), d.p)
+                if ch is None:
+                    raise SingularRapido("capacidades de unión no finitas en el OP")
+                (_q, (cbe_q, cbc_q)) = ch
+                if cbe_q:
+                    _sella_c(filas, d.idx[1], d.idx[2], 1j * w * cbe_q)
+                if cbc_q:
+                    _sella_c(filas, d.idx[1], d.idx[0], 1j * w * cbc_q)
     for _ref, i1, i2, c in sis.caps:
         _sella_c(filas, i1, i2, 1j * w * c)
     for _ref, k, ind in sis.bobs:
@@ -698,6 +713,78 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
     newton_nl = None
     SinConvNL = None
     lu_nl = None
+    # cargas de union de los BJT (historia por dispositivo: (Qbe, Qbc, Ibe, Ibc)
+    # en signo forward; se siembra del estado inicial, corrientes 0)
+    dyn_qf: dict = {}
+    extra_cargas = None
+    if sis.dispositivos:
+        from academic_core.domain.circuits.mna.rapido_no_lineal import (
+            _bjt_cargas_f,
+            _v as _vvf,
+        )
+        _idx_cargas = [i for i, d in enumerate(sis.dispositivos)
+                       if d.tipo == "Q" and d.p.con_cargas]
+        if _idx_cargas:
+            _a0c = (2.0 if metodo == "TR" else 1.0) / h
+
+            def _en(xx):
+                out = {}
+                for i in _idx_cargas:
+                    d = sis.dispositivos[i]
+                    ch = _bjt_cargas_f(_vvf(xx, d.idx[0]), _vvf(xx, d.idx[1]),
+                                       _vvf(xx, d.idx[2]), d.p)
+                    if ch is None:
+                        return None
+                    (qbe_, qbc_), _c = ch
+                    prev = dyn_qf.get(i)
+                    if prev is None:
+                        hist_be = hist_bc = 0.0
+                        if metodo == "TR":
+                            hist_be = hist_bc = 0.0
+                    elif metodo == "TR":
+                        hist_be = -_a0c * prev[0] - prev[2]
+                        hist_bc = -_a0c * prev[1] - prev[3]
+                    else:
+                        hist_be = -prev[0] / h
+                        hist_bc = -prev[1] / h
+                    ibe_ = _a0c * qbe_ + hist_be
+                    ibc_ = _a0c * qbc_ + hist_bc
+                    out[i] = (qbe_, qbc_, ibe_, ibc_, _c)
+                return out
+
+            def extra_cargas(xx):
+                estados = _en(xx)
+                if estados is None:
+                    return None, None
+                aportes: dict = {}
+                bloques_c = []
+
+                def _sum(idx, val):
+                    if idx is not None:
+                        aportes[idx] = aportes.get(idx, 0.0) + val
+
+                for i, (qbe_, qbc_, ibe_, ibc_, _c) in estados.items():
+                    d = sis.dispositivos[i]
+                    sgn = 1.0 if d.p.polarity == "NPN" else -1.0
+                    _sum(d.idx[1], sgn * (ibe_ + ibc_))
+                    _sum(d.idx[2], -sgn * ibe_)
+                    _sum(d.idx[0], -sgn * ibc_)
+                    (cbe_, cbc_) = _c
+                    for (ip_, in_), ceq_ in (((d.idx[1], d.idx[2]), cbe_),
+                                             ((d.idx[1], d.idx[0]), cbc_)):
+                        g_ = _a0c * ceq_
+                        if g_:
+                            bloques_c.append(((ip_, in_), (ip_, in_),
+                                              ((g_, -g_), (-g_, g_))))
+                return aportes, bloques_c
+
+            for i in _idx_cargas:
+                d = sis.dispositivos[i]
+                ch0 = _bjt_cargas_f(_vvf(x, d.idx[0]), _vvf(x, d.idx[1]),
+                                    _vvf(x, d.idx[2]), d.p)
+                if ch0 is None:
+                    raise SingularRapido("cargas de unión no finitas en el estado inicial")
+                dyn_qf[i] = (ch0[0][0], ch0[0][1], 0.0, 0.0)
     if sis.dispositivos:
         from academic_core.domain.circuits.mna.rapido_no_lineal import SinConvergencia as _SC
         from academic_core.domain.circuits.mna.rapido_no_lineal import newton as _newton_nl
@@ -722,8 +809,13 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
                     2.0 * a - b_ for a, b_ in zip(x[:n], x_ant[:n])]
                 xn, lu_nl, _its = newton_nl(filas, b[:n], sis.dispositivos, x0_nl,
                                             congelar=True, lu_previa=lu_nl,
-                                            devolver_lu=True)
+                                            devolver_lu=True, extra=extra_cargas)
                 x_ant, x = x, xn + [0.0]
+                if extra_cargas is not None:
+                    _est = _en(x)
+                    if _est is not None:
+                        for i, (qbe_, qbc_, ibe_, ibc_, _c) in _est.items():
+                            dyn_qf[i] = (qbe_, qbc_, ibe_, ibc_)
             except SinConvNL as exc:
                 raise SingularRapido(
                     f"paso {paso} del transitorio rápido sin convergencia: {exc}") from None

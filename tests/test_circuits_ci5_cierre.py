@@ -379,7 +379,7 @@ def test_parametros_que_cambian_el_dc_se_avisan():
     # 2026-12-10: VAF ya se modela (Gummel-Poon de continua). 2026-12-11: RBM también (con
     # RB > 0); aquí RB = 0 y ngspice no lo usa (medido): se dice, sin «cambia el punto de trabajo»
     assert "RBM/IRB sin RB" in texto and "RBM = 50 cambia el punto de trabajo" not in texto
-    assert "CJE, TF guardados" in texto
+    assert "CJE, TF entran en el AC de pequeña señal y en el transitorio (cargas GP)" in texto
 
 
 def test_modelo_no_declarado_y_sustrato():

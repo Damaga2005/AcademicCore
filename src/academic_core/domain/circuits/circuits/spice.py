@@ -1529,7 +1529,9 @@ _CLAVE_SPICE = {"D": {"Is": "IS", "n": "N", "Ikf": "IKF", "Isr": "ISR", "Nr": "N
                       "Vj": "VJ", "M": "M"},
                 "Q": {"Is": "IS", "Bf": "BF", "Br": "BR", "Nf": "NF", "Nr": "NR",
                       "Vaf": "VAF", "Var": "VAR", "Ikf": "IKF", "Ikr": "IKR", "Ise": "ISE",
-                      "Ne": "NE", "Isc": "ISC", "Nc": "NC"},
+                      "Ne": "NE", "Isc": "ISC", "Nc": "NC",
+                      "Cje": "CJE", "Vje": "VJE", "Mje": "MJE", "Cjc": "CJC",
+                      "Vjc": "VJC", "Mjc": "MJC", "Tf": "TF", "Tr": "TR", "Fc": "FC"},
                 "M": {"Kp": "KP", "Vto": "VTO", "Lambda": "LAMBDA", "Phi": "PHI",
                       "Gamma": "GAMMA"}}
 

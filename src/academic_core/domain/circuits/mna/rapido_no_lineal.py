@@ -51,11 +51,16 @@ class _F:
                  "RevTail", "Vz", "nz", "Iz", "Iph", "Bf", "Br", "Nf", "Nr_b",
                  "alphaF", "alphaR", "Vaf", "Var", "Ikr", "Ise", "Ne", "Isc", "Nc",
                  "Kp", "Vto", "Lambda", "Phi", "Gamma", "model", "N", "Ut",
-                 "Idss", "Vp", "B", "Pb", "Is_g", "N_g", "Vt_g", "Rbm", "Irb")
+                 "Idss", "Vp", "B", "Pb", "Is_g", "N_g", "Vt_g", "Rbm", "Irb",
+                 "Cje", "Vje", "Mje", "Cjc", "Vjc", "Mjc", "Tf", "Tr", "Fc")
 
     def __init__(self, **kw):
         for k in self.__slots__:
             setattr(self, k, kw.get(k))
+
+    @property
+    def con_cargas(self):
+        return any(x is not None for x in (self.Cje, self.Cjc, self.Tf, self.Tr))
 
     @property
     def gummel_poon(self):
@@ -100,7 +105,9 @@ def _params_bjt(comp):
               alphaF=float(p.alphaF), alphaR=float(p.alphaR),
               Vaf=_f(p.Vaf), Var=_f(p.Var), Ikf=_f(p.Ikf), Ikr=_f(p.Ikr),
               Ise=_f(p.Ise), Ne=_f(p.Ne), Isc=_f(p.Isc), Nc=_f(p.Nc),
-              Rbm=_f(p.Rbm), Irb=_f(p.Irb))
+              Rbm=_f(p.Rbm), Irb=_f(p.Irb), Cje=_f(p.Cje), Vje=_f(p.Vje),
+              Mje=_f(p.Mje), Cjc=_f(p.Cjc), Vjc=_f(p.Vjc), Mjc=_f(p.Mjc),
+              Tf=_f(p.Tf), Tr=_f(p.Tr), Fc=_f(p.Fc))
 
 
 def _params_mos(comp):
@@ -273,8 +280,8 @@ def _gp_eval(vf, vr, if_v, ir_v, gf, gr, p):
     return (fc, fb, fe), (dfc, dfb, dfe)
 
 
-def _bjt_punto(vc, vb, ve, p):
-    """((IC, IB, IE), jacobiano 3x3 sobre (VC, VB, VE)) o None si desborda."""
+def _bjt_inyeccion_f(vc, vb, ve, p):
+    """(VF, VR, IF, IR, gF, gR) o None si desborda (como `mna.bjt`)."""
     if p.polarity == "NPN":
         vf, vr = vb - ve, vb - vc
     else:
@@ -282,8 +289,16 @@ def _bjt_punto(vc, vb, ve, p):
     ef, er = _exp(vf / (p.Nf * p.Vt)), _exp(vr / (p.Nr_b * p.Vt))
     if not (math.isfinite(ef) and math.isfinite(er)):
         return None
-    if_v, ir_v = p.Is * (ef - 1.0), p.Is * (er - 1.0)
-    gf, gr = p.Is / (p.Nf * p.Vt) * ef, p.Is / (p.Nr_b * p.Vt) * er
+    return (vf, vr, p.Is * (ef - 1.0), p.Is * (er - 1.0),
+            p.Is / (p.Nf * p.Vt) * ef, p.Is / (p.Nr_b * p.Vt) * er)
+
+
+def _bjt_punto(vc, vb, ve, p):
+    """((IC, IB, IE), jacobiano 3x3 sobre (VC, VB, VE)) o None si desborda."""
+    iny = _bjt_inyeccion_f(vc, vb, ve, p)
+    if iny is None:
+        return None
+    vf, vr, if_v, ir_v, gf, gr = iny
     if p.gummel_poon:
         ev = _gp_eval(vf, vr, if_v, ir_v, gf, gr, p)
         if ev is None:
@@ -303,6 +318,46 @@ def _bjt_punto(vc, vb, ve, p):
            (-gr / p.Br, gf / p.Bf + gr / p.Br, -gf / p.Bf),
            (-gr, -gf / p.alphaF + gr, gf / p.alphaF))
     return cur, jac
+
+
+def _deplexion_f(v, cjo, vj, m, fc):
+    """(Q, C) de deplexión en flotante, como `mna.bjt.depletion_charge`."""
+    if not cjo:
+        return 0.0, 0.0
+    fcv = fc * vj
+    if v < fcv:
+        u = 1.0 - v / vj
+        c = cjo * u ** (-m)
+        q = cjo * vj / (1.0 - m) * (1.0 - u ** (1.0 - m)) if m != 1.0 else -cjo * vj * math.log(u)
+        return q, c
+    denom = (1.0 - fc) ** (1.0 + m)
+    alfa = cjo * (1.0 - fc * (1.0 + m)) / denom
+    beta = cjo * m / (vj * denom)
+    c = alfa + beta * v
+    q_fc = (cjo * vj / (1.0 - m) * (1.0 - (1.0 - fc) ** (1.0 - m))
+            if m != 1.0 else -cjo * vj * math.log(1.0 - fc))
+    q = q_fc + alfa * (v - fcv) + beta * (v * v - fcv * fcv) / 2.0
+    return q, c
+
+
+def _bjt_cargas_f(vc, vb, ve, p):
+    """((Qbe, Qbc), (Cbe, Cbc)) flotante en signo forward, o None si no finito."""
+    if not p.con_cargas:
+        return (0.0, 0.0), (0.0, 0.0)
+    iny = _bjt_inyeccion_f(vc, vb, ve, p)
+    if iny is None:
+        return None
+    vf, vr, if_v, ir_v, gf, gr = iny
+    fc = p.Fc if p.Fc is not None else 0.5
+    qje, cje = _deplexion_f(vf, p.Cje or 0.0, p.Vje or 1.0, p.Mje or 0.0, fc) if p.Cje else (0.0, 0.0)
+    qjc, cjc = _deplexion_f(vr, p.Cjc or 0.0, p.Vjc or 1.0, p.Mjc or 0.0, fc) if p.Cjc else (0.0, 0.0)
+    qbe = qje + (p.Tf * if_v if p.Tf is not None else 0.0)
+    qbc = qjc + (p.Tr * ir_v if p.Tr is not None else 0.0)
+    cbe = cje + (p.Tf * gf if p.Tf is not None else 0.0)
+    cbc = cjc + (p.Tr * gr if p.Tr is not None else 0.0)
+    if not all(math.isfinite(x) for x in (qbe, qbc, cbe, cbc)):
+        return None
+    return (qbe, qbc), (cbe, cbc)
 
 
 _IRB_A = 14.59025

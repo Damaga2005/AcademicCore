@@ -77,7 +77,8 @@ def test_carga_deplexion_contra_integracion_mpmath():
 def test_tran_bjt_cargas_contra_ngspice():
     from academic_core.application.simulacion_contraste import simula
     r = simula(_ec_cargas(),
-               Analisis("TRAN", {"mira": "c", "tstop": "20u", "h": "10n"}),
+               Analisis("TRAN", {"mira": "c", "tstop": "20e-6", "h": "10e-9",
+                                 "inicio": "op"}),
                "contraste")
     assert r.contraste.estado == "match", r.contraste.detalle
     assert r.contraste.comparados >= 9
@@ -85,9 +86,9 @@ def test_tran_bjt_cargas_contra_ngspice():
 
 def test_tran_bjt_cargas_rapido_contra_exacto():
     c = _ec_cargas()
-    rap = corre(c, Analisis("TRAN", {"mira": "c", "tstop": "20u", "h": "10n",
+    rap = corre(c, Analisis("TRAN", {"mira": "c", "tstop": "20e-6", "h": "10e-9",
                                      "motor": "rapido"}))
-    ex = corre(c, Analisis("TRAN", {"mira": "c", "tstop": "20u", "h": "10n",
+    ex = corre(c, Analisis("TRAN", {"mira": "c", "tstop": "20e-6", "h": "10e-9",
                                     "motor": "exacto"}))
     assert len(rap.puntos) == len(ex.puntos)
     peor = max(abs(float(a[1]) - float(b[1])) for a, b in zip(rap.puntos, ex.puntos))
