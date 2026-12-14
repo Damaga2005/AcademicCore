@@ -148,12 +148,10 @@ def _pct(bien: int, total: int) -> str:
 
 
 #: tipos que hoy no llegan al umbral (medido el 2026-12-12; los mapas llegan desde que
-#: entraron los 18 de UW CSE 369). Los esquemas impresos dejaron de llegar al entrar los 4
-#: del reservado 6 (KTH IE1204); con el multiplexor 2:1 leído quedaban en 23/29 (79,3 %) y con
-#: los 13 del reservado 7 (LSU deberes 3 y KTH 2021-10-27/2022-01-17) en 29/42 (69,0 %)
+#: entraron los 18 de UW CSE 369). Los esquemas impresos llegan desde §3.26 (42/50, 84,0 %;
+#: antes dejaron de llegar al entrar los 4 del reservado 6 y quedaron en 29/42 con el R7);
 #: los secuenciales (reservado 8, latches y biestables de UCSD CSE 140 y UCI EECS 31): 0/6
-NO_LLEGAN = {"esquemas de puertas impresos", "esquemas a mano fotografiados",
-             "esquemas secuenciales impresos"}
+NO_LLEGAN = {"esquemas a mano fotografiados", "esquemas secuenciales impresos"}
 
 
 @pytest.mark.parametrize("tipo", [

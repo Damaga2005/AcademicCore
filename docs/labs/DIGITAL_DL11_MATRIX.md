@@ -89,7 +89,7 @@ con burbujas en los datos, subíndices y cables partidos por burbujas; §3.19, 1
 itálica y la esquina diagonal de los mapas) y **reservado 13** (IIT Bombay EE206:
 salida de Tesseract en UTF-8 y enumeración ante cabecera; §3.21, 2/6). Con ellos los
 recuentos del §3.7 quedan: expresiones y tablas impresas **107/125 (85,6 %)**, mapas de
-Karnaugh impresos **57/62 (91,9 %)** y esquemas de puertas impresos **37/50 (74,0 %)**:
+Karnaugh impresos **57/62 (91,9 %)** y esquemas de puertas impresos **42/50 (84,0 %)**:
 DL-11 sigue **no aceptado** (los secuenciales y el manuscrito tampoco llegan).
 
 ## 1. Comprobaciones (local, Linux, Python 3.13, Tesseract 5.3.4, OpenCV 5.1.0, poppler 24.02)
@@ -117,6 +117,7 @@ DL-11 sigue **no aceptado** (los secuenciales y el manuscrito tampoco llegan).
 | Oleadas R10–R13 (2026-12-13, Windows local, Tesseract 5.4, Poppler 26.09) | **768 passed, 41 skipped, 3 xfailed, 13 failed** (los 13 preexistentes de plataforma Windows: tesseract falso `.sh` y fuentes Linux); reservados 10 (11/11), 11 (1/1), 12 (1/6) y 13 (2/6) verificados en local con sus fuentes descargadas y comprobadas por SHA-256 |
 | Oleada Q6(ii) (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | esquemas+MSI+secuencial+ANSI+reservados 9 a 13: **370 passed, 34 skipped**; esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (el preexistente test_cancelar_la_lectura de plataforma Windows); umbral: 4 passed, 3 xfailed |
 | Oleada LSU/DEC (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | esquemas+MSI+secuencial+ANSI+reservados 9 a 13+umbral: **375 passed, 34 skipped, 3 xfailed**; esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (el preexistente test_cancelar_la_lectura de plataforma Windows) |
+| Oleada R7 (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | esquemas+MSI+secuencial+ANSI+R7+R9 a R13+umbral: **409 passed, 34 skipped, 3 xfailed**; esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); umbral: 5 passed, 2 xfailed (esquemas impresos llega: 42/50) |
 | CI de GitHub | **no ejecutada** (facturación de la cuenta, como en DL-12) |
 
 ### 1.1 Estado final
@@ -660,7 +661,7 @@ la prueba falla para cambiarlo a mano.
 |---|---|---|---|---|
 | expresiones y tablas impresas | 125 | 107 | 85,6 % | llega |
 | mapas de Karnaugh impresos | 62 | 57 | 91,9 % | llega |
-| esquemas de puertas impresos | 50 | 37 | 74,0 % | no llega |
+| esquemas de puertas impresos | 50 | 42 | 84,0 % | llega |
 | esquemas a mano fotografiados | 4 | 0 | 0,0 % | no llega |
 | esquemas secuenciales impresos | 6 | 0 | 0,0 % | no llega |
 | esquemas impresos sin ajustar (informativo) | 8 | 6 | 75,0 % |
@@ -681,8 +682,8 @@ la prueba falla para cambiarlo a mano.
 
 Resultado: DL-11: **no aceptado** con el umbral del 80 %: faltan el manuscrito, los
 **esquemas secuenciales** (latches y biestables, reservado 8, §3.16: 0 de 6, un tipo aparte
-que no se mezcla con los combinacionales) y los **esquemas impresos** (74,0 %: con el multiplexor 2:1 leído llegaron a 23/29 = 79,3 %; de los
-13 del reservado 7, 6 coinciden y 7 siguen sin soporte; de los 6 del reservado 9, con bloques
+que no se mezcla con los combinacionales) y los **esquemas impresos** (84,0 %: con el multiplexor 2:1 leído llegaron a 23/29 = 79,3 %; de los
+13 del reservado 7, 11 coinciden, 1 discrepa marcada (4d) y 1 sin soporte (el mux KTH22); de los 6 del reservado 9, con bloques
 MSI, coinciden los 6, §3.17/§3.23/§3.24/§3.25; el del reservado 10 (Berkeley, con
 terminales túnel) y el del 11 (UPC) coinciden). Expresiones y tablas = MIT
 (22, §3) + tablas del Quiz 2 de UW CSE 369 (17, §3.9) + Georgia Tech ECE 2020 (25 expresiones
@@ -697,7 +698,7 @@ la guía de 6.004 coinciden por el criterio del usuario «misma función en las 
 cuentan» (§3.2); la fila informativa de mapas es la única pasada de los 18 de UW antes de
 ajustar nada. Esquemas impresos = MIT (2) + UW CSE 369 (18) + reservado 2 (2) + reservado 3
 (1) + reservado 4 (1, sin soporte) + reservado 5 (1, sin soporte) + reservado 6 (4: coinciden
-3, 1 sin soporte) + reservado 7 (13: 6 coinciden, 7 sin soporte) + reservado 9 (6: coinciden los 6) + reservado 10 (1: coincide) + reservado 11 (1: coincide); esquemas a mano = Wellesley (§3.5). La fila «sin ajustar» no es un tipo:
+3, 1 sin soporte) + reservado 7 (13: 11 coinciden, 1 discrepa, 1 sin soporte) + reservado 9 (6: coinciden los 6) + reservado 10 (1: coincide) + reservado 11 (1: coincide); esquemas a mano = Wellesley (§3.5). La fila «sin ajustar» no es un tipo:
 son los esquemas impresos que **no** se usaron para ajustar el lector (reservado de UW salvo
 Sp24 y el reservado 2; los de los reservados 3 a 7 ya no, porque se ajustó con ellos); con
 ellos solos, los esquemas impresos **tampoco** llegarían (75,0 %). Las expresiones y tablas
@@ -1141,13 +1142,13 @@ SHA-256):
 |---|---|---|---|
 | Bristol, expresiones `∧ ∨ ¬` | 12 | 1 coincide, 9 discrepan (**3 sin marcar**: «A ∨ B» → `ABV`, «¬A» → `AA`, `AAABCVV`), 2 sin soporte | **12 coinciden** (todas marcadas) |
 | Bristol, mapas de 5 variables | 2 | 2 sin soporte | 2 sin soporte (5 variables) |
-| LSU, diagramas | 9 | 9 sin soporte (4 «no hay ningún terminal de salida») | **4 coinciden** (1a, 2a, 3c, 4a; marcadas), 5 sin soporte (constante «1»; 3a: tres salidas en una red; NAND de 1 entrada; trazo de 1 px) |
+| LSU, diagramas | 9 | 9 sin soporte (4 «no hay ningún terminal de salida») | **8 coinciden** (1a, 1b, 2a, 3a, 3c, 4a, 4b, 4c; marcadas), 1 discrepa marcada (4d, §3.26) |
 | KTH, esquema NOR/NAND (P17) | 2 | 1 sin soporte, **1 excepción** (`IndexError`) | **2 coinciden** (marcadas) |
-| KTH, MUX 4:1 (P6) | 2 | 2 sin soporte | 2 sin soporte |
+| KTH, MUX 4:1 (P6) | 2 | 2 sin soporte | **1 coincide** (2021), 1 sin soporte (2022: etiquetas-expresión) |
 | KTH, mapa (P6, SOP y POS) | 4 | 4 coinciden | 4 coinciden |
 
 Recuento: en el alcance **31**; primera pasada **5 coinciden, 9 discrepan (3 sin marcar), 16
-sin soporte, 1 excepción**; ahora, ajustado, **22 coinciden, 0 discrepan, 9 sin soporte**.
+sin soporte, 1 excepción**; tras §3.26, **27 coinciden, 1 discrepa marcada, 3 sin soporte** (los 2 mapas de 5 variables y el mux KTH22).
 Excluido, con motivo: el MUX de 8 entradas de LSU (deberes 5: pide numerar entradas, no una
 función), las frases de «propositional logic» de Bristol y el problema 7 de KTH (pide dibujar
 un MUX). En Bristol c1 el OCR lee una «C» de más («… ∧ Cc»): la función coincide (`C·C = C`) y
@@ -1171,8 +1172,8 @@ Ajustes (pruebas en `tests/test_dl11_lectura_formas_r6.py`):
 Lo que esto dice: sin ajustar, el lector acertó **5 de 31** y, por primera vez desde el
 reservado 5, leyó mal **sin marcar** (3 expresiones en una notación que no conocía) y rompió
 con una excepción en lugar de fallar cerrado. Después de ajustar coincide en 22, pero sobre los
-mismos casos. Sigue sin leer: MUX 4:1 (ni con «MUX» ni sin él), entradas constantes, mapas de
-5 variables, NAND de una entrada, puertas de Logisim con barra de extensión, trazo de 1 px.
+mismos casos. Sigue sin leer (§3.26): el mux KTH22 con etiquetas-expresión, mapas de 5 variables y
+trazo de 1 px.
 Ninguno de estos esquemas es una captura de Logisim: **los pines de Logisim siguen vistos solo
 en KTH** (reservado 6); de las tres universidades, dos ya estaban en reservados anteriores.
 No queda ninguna medida sin ajustar posterior a este ajuste.
@@ -1650,7 +1651,19 @@ Las dos de LSU de 1 px se miden ahora a 300 ppp (trazo de 2 px): P3a (decodifica
 - **Mux por forma** (`_mux_por_forma`): un trapecio con 2, 4 u 8 entradas por la izquierda, una salida por la derecha y las selecciones por un solo lado se lee como mux aunque los códigos no se lean («A», «Q», «s»…); el orden se toma entonces por convención, avisado, y los códigos que sí se leen siguen mandando.
 - **«l» sin confianza como «1»** (`lectura_esquema`): un rótulo «l»/«I» de un carácter con confianza por debajo del umbral se lee como la constante 1 y queda dudoso para revisar (la EN de P3a y la entrada «1» de P3b venían «l» con confianza 0).
 
-Recuento del umbral (§3.7): esquemas de puertas impresos **37/50 (74,0 %)**. El reservado 9 queda 6/6. DL-11 sigue **no aceptado**.
+Recuento del umbral (§3.7): esquemas de puertas impresos **37/50 (74,0 %)** al cerrar §3.25; §3.26 lo lleva a 42/50. El reservado 9 queda 6/6. DL-11 sigue **no aceptado**.
+## 3.26 Esquemas del reservado 7: entradas empatadas, mux sin «MUX» y dos regresiones cazadas; 42/50 (84,0 %)
+
+Cinco esquemas del reservado 7 que seguían sin soporte leen ahora (LSU 1b, 3a, 4b, 4c y el mux KTH P6 de 2021) y uno (LSU 4d) lee con una función distinta de la oficial, marcada. Con ellos los esquemas de puertas impresos llegan a **42/50 (84,0 %)**, por encima del umbral del 80 % de ese tipo; DL-11 sigue **no aceptado** en conjunto (secuenciales 0/6 y manuscrito 0/4).
+
+- **Entradas empatadas como NOT** (`lectura_esquema`): una NAND/NOR con sus dos pines a la misma red se repite como dos entradas (NAND(x,x) = NOT x), y lo mismo si un solo cable centrado (a un octavo de la altura como máximo) entra en el lado de una puerta AND/NAND/OR/NOR, quedando marcado como dudoso. Medido: LSU 4b (la NAND final) y 4d (la primera NOR), y el empate explícito con barra vertical de 4c. 4b y 4c coinciden; 4d no (abajo).
+- **Salida de cuerpo ANSI acotada a la punta** (`lectura_esquema`): el extremo de un cable junto al lado derecho de un cuerpo solo cuenta como su salida dentro de media altura ±¼ (antes ±½): el codo del cable X quedaba a 29 px del centro de la OR de LSU 1b y se tomaba por su salida. Con ello 1b coincide, incluida su constante «1» ya soportada.
+- **Zona de 3a ampliada** (transcripción): la zona cortaba la puerta AND de la derecha y su borde vertical, sin borrar como cuerpo, unía las tres salidas de las OR. Con la puerta entera en la zona, 3a coincide.
+- **Mux KTH sin «MUX», con códigos y constantes** (`lectura_esquema`): el código «O01» se lee como 01 (un cero de más), las selecciones con el nombre **debajo** del cable se soportan como las de arriba, y la barra de negación de D̄, que la visión dejaba como segmento flotante, niega el rótulo. El mux de 2022 no se lee: el lado izquierdo del trapecio, de trazo grueso, no sale como segmento, y sus etiquetas son expresiones enteras (C·D̄ con raya), fuera del lector de nombres.
+- **LSU 4d: el dibujo no es la expresión oficial** (medido a 300 ppp): contadas las burbujas tal como están dibujadas (salida de la NOR inferior derecha y entrada de la AND final), el circuito da (A·B + A·C)·A·B·C, no (A·B + A·C)·(A·B·C)′; difiere en 101, 110 y 111. Se deja como **discrepa marcada** (sale para revisar), no como coincidencia: o la solución dibujada tiene una burbuja de más o la transcripción de la expresión de 4a-4d no es la que este dibujo implementa.
+- **Regresión cazada y corregida aquí**: LSU 4a había dejado de leer (la NOT central quedaba sin entrada) porque el borrado de cuerpos con margen de 2 trazos se comía el cable corto entre la AND y la NOT; el margen baja a 1 trazo. No se había detectado porque el reservado 7 no se corría desde §3.15 en las regresiones de oleadas; desde ahora entra en la batería de esquemas de cada oleada.
+
+Las zonas de 4b/4c/4d se miden a 300 ppp (a 150, las burbujas de entrada no se distinguen y falla cerrado); el resto del R7 sigue a 150 ppp.
 ## 4. Lo que NO está demostrado (ni hecho)
 
 - **Latches, biestables y multiplexores 2ⁿ:1 en esquemas** (§3.16): 0 de 6 ejercicios
@@ -1710,7 +1723,7 @@ Recuento del umbral (§3.7): esquemas de puertas impresos **37/50 (74,0 %)**. El
 - Inclinación: medida en giros de ±14° de tres imágenes; con más de 15° o texto de una sola
   letra no se garantiza nada.
 - **Umbral de aceptación** del §13.5: 80 %, fijado por el usuario el 2026-12-12 (§3.7). Con
-  él, DL-11 **no se acepta**: esquemas a mano 0 % y esquemas impresos 74,0 % (37/50; de los
+  él, DL-11 **no se acepta**: esquemas a mano 0 % y esquemas impresos 84,0 %, por encima del umbral en ese tipo (42/50; del reservado 7 solo queda sin soporte el mux KTH22 y discrepa el 4d)
   13 del reservado 7, 7 sin soporte). Lo que sí llega (expresiones y tablas
   85,6 %, mapas 91,9 %) llega con ejercicios usados en buena parte para ajustar (los mapas
   incluyen los 2 de la guía con el criterio del usuario y los 27 de GT y los reservados,

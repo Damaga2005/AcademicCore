@@ -786,6 +786,18 @@ def _extremos_libres(segmentos: Sequence[SegmentoE], t: int) -> dict[tuple[int, 
     return out
 
 
+def _cabos_abajo(segmentos: Sequence[SegmentoE], t: int) -> dict[int, tuple[int, int]]:
+    out = {}
+    for i, s in enumerate(segmentos):
+        if s.x0 != s.x1:
+            continue
+        x, y = s.x0, s.y1
+        if not any(j != i and o.x0 - t <= x <= o.x1 + t and o.y0 - t <= y <= o.y1 + t
+                   for j, o in enumerate(segmentos)):
+            out[i] = (x, y)
+    return out
+
+
 def _cabos_arriba(segmentos: Sequence[SegmentoE], t: int) -> dict[int, tuple[int, int]]:
     """``segmento → punto`` del extremo de **arriba** de los cables verticales que no toca
     ningún otro segmento (una selección que baja desde su nombre, escrito encima)."""
@@ -927,6 +939,8 @@ def _valor_codigo(texto: str, bits: int) -> int | None:
     """El número de entrada que dice un rótulo: binario con ``bits`` cifras («10») o decimal
     de una cifra («2»)."""
     texto = _cifras(texto)
+    if len(texto) == bits + 1 and texto[:1] == "0" and set(texto[1:]) <= {"0", "1"}:
+        texto = texto[1:]
     if len(texto) == bits and set(texto) <= {"0", "1"}:
         return int(texto, 2)
     if len(texto) == 1 and texto.isdigit():
@@ -1207,10 +1221,15 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
     # salida de una puerta que doblaba junto a «Y» se tomaba por el cable de «Y»)
     libres = _extremos_libres(segmentos, 2 * g + 1)
     arriba_libres = _cabos_arriba(segmentos, 2 * g + 1)
+    abajo_libres = _cabos_abajo(segmentos, 2 * g + 1)
 
     def encima(ro: RotuloE, x: int, y: int) -> bool:
         hueco = max(t, 2 * max(1, ro.y1 - ro.y0))
         return ro.x0 - g <= x <= ro.x1 + g and y - hueco <= ro.y1 <= y + g
+
+    def debajo(ro: RotuloE, x: int, y: int) -> bool:
+        hueco = max(t, 2 * max(1, ro.y1 - ro.y0))
+        return ro.x0 - g <= x <= ro.x1 + g and y - g <= ro.y0 <= y + hueco
     for ro in rotulos:
         alto = max(1, ro.y1 - ro.y0)
         hueco = max(t, 2 * alto)
@@ -1220,6 +1239,7 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                     for (i, lado), (x, y) in libres.items())
         # o encima del extremo libre de un cable vertical (una selección que baja)
         junto = junto or any(encima(ro, x, y) for x, y in arriba_libres.values())
+        junto = junto or any(debajo(ro, x, y) for x, y in abajo_libres.values())
         if not junto or not ro.texto:
             continue                      # (un trozo de trazo sin letras no es un nombre)
         if ro.texto in ("l", "I") and not ro.raya and ro.confianza < umbral:
@@ -1252,7 +1272,13 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                 if ro.confianza < umbral:
                     dudosas.append(_m("dd.esquema.nombre_dudoso", t=ro.texto, p=ro.confianza))
             continue
-        elems.append(_Elem(ro.x0, ro.y0, ro.x1, ro.y1, "terminal", nombre, "rotulo", ro.raya))
+        sobre = ro.raya or any(
+            _horizontal(sg) and ro.y0 - 4 * g <= sg.y0 <= ro.y0 - g
+            and ro.x0 - g <= sg.x0 and sg.x1 <= ro.x1 + 2 * g
+            and not any(j != i and o.x0 - t <= ex <= o.x1 + t and o.y0 - t <= ey <= o.y1 + t
+                        for j, o in enumerate(segmentos) for ex, ey in _extremos(sg))
+            for i, sg in enumerate(segmentos))
+        elems.append(_Elem(ro.x0, ro.y0, ro.x1, ro.y1, "terminal", nombre, "rotulo", sobre))
         if ro.confianza < umbral:
             dudosas.append(_m("dd.esquema.nombre_dudoso", t=ro.texto, p=ro.confianza))
     # burbujas: a la derecha de una puerta (salida negada) o a la izquierda (no se admite)
@@ -1288,6 +1314,10 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
             for k, el in enumerate(elems):
                 if el.tipo == "rotulo" and encima(RotuloE(el.x0, el.y0, el.x1, el.y1, "", 0, False), *arriba_libres[i]):
                     salida_de.setdefault(k, set()).add(u.raiz(i))
+        if i in abajo_libres:
+            for k, el in enumerate(elems):
+                if el.tipo == "rotulo" and debajo(RotuloE(el.x0, el.y0, el.x1, el.y1, "", 0, False), *abajo_libres[i]):
+                    salida_de.setdefault(k, set()).add(u.raiz(i))
         for lado, (x, y) in enumerate(_extremos(s)):
             for k, el in enumerate(elems):
                 if el.tipo == "simbolo":
@@ -1322,7 +1352,8 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                     entradas_de.setdefault(k, []).append((y, u.raiz(i)))
                 elif el.x1 - g <= x <= derecha + t and (
                         el.clase != "puerta" or el.tipo in ("biestable", "decodificador")
-                        or abs(2 * y - el.y0 - el.y1) <= (el.y1 - el.y0) // 2):
+                        or abs(2 * y - el.y0 - el.y1) <= (max(2 * g, (el.y1 - el.y0) // 4)
+                                                          if el.tipo == "cuerpo" else (el.y1 - el.y0) // 2)):
                     # la salida de una puerta sale a media altura (medido: un cable que pasa
                     # por debajo de una NOR, en UW CSE 369, se tomaba por su salida); la de un
                     # biestable, Q arriba y Q' abajo
@@ -1776,11 +1807,26 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                     puertas.append(PuertaLeida(inversas[f], "NOT", (f,)))
                 f = inversas[f]
             fuentes.append(f)
+        empatada = False
+        if len(fuentes) == 1 and tipo not in UNA_ENTRADA:
+            # entradas empatadas a la misma señal (una NAND/NOR usada como NOT, medido:
+            # LSU hw3 4b-4d): cada pin físico ve la misma fuente y la puerta la repite
+            grupos = _por_pin(pines, t)
+            if len(grupos) > 1 and len({red for _y, red in grupos}) == 1:
+                fuentes = fuentes * len(grupos)
+                empatada = True
+            elif (len(grupos) == 1 and tipo in ("AND", "NAND", "OR", "NOR")
+                    and abs(2 * grupos[0][0] - el.y0 - el.y1) <= max(2 * g, (el.y1 - el.y0) // 8)):
+                # un solo cable, centrado en el lado de la puerta: las dos entradas van
+                # empatadas a esa señal (el dibujo no saca dos cables; medido: LSU hw3
+                # 4b, la NAND final, y 4d, la primera NOR); queda marcado como dudoso
+                fuentes = fuentes * 2
+                empatada = True
         n = len(fuentes)
         if (tipo in UNA_ENTRADA and n != 1) or (tipo not in UNA_ENTRADA and n < 2):
             return LecturaEsquema(error=_m("dd.esquema.entradas_puerta", g=nombres[k], tipo=tipo, n=n))
         puertas.append(PuertaLeida(nombres[k], tipo, tuple(fuentes), (el.x0, el.y0, el.x1, el.y1),
-                                   dudosa=el.dudoso))
+                                   dudosa=el.dudoso or empatada))
     salidas = []
     # el nombre escrito junto a la salida Q de un biestable (encima del cable, pegado a la
     # caja: «Q1»), si no lleva a un terminal: es el nombre de su variable de estado

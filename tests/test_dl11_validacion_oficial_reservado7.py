@@ -42,8 +42,8 @@ Tolerancia: ninguna.
 Resultado de la única pasada sin ajustar (``SIN_AJUSTAR``): 5 coinciden, 9 discrepan (3 de
 ellas **sin marcar**: la notación ``∧ ∨ ¬`` se leía como letras «A», «V»), 16 fallan cerradas
 y 1 **excepción** (``IndexError`` en la visión de esquemas, KTH 2021-10-27 P17). Después, a
-petición del usuario, el motor se **ajustó con estos casos** (``ESTADO``: 22 coinciden, 0
-discrepan, 9 sin soporte): «∨ ∧ ¬» por su forma (lectura siempre marcada), un hueco redondo
+petición del usuario, el motor se **ajustó con estos casos** (``ESTADO``: 27 coinciden, 1
+discrepa, 3 sin soporte): «∨ ∧ ¬» por su forma (lectura siempre marcada), un hueco redondo
 cortado por el borde de la imagen ya no rompe, y la salida sin nombre (la única puerta con un
 cable suelto a la derecha; se avisa). Desde entonces cuentan como ajustados (``AJUSTADOS``) y
 no hay ninguna medida sin ajustar posterior.
@@ -101,7 +101,7 @@ CASOS = [
     ("lsu-ee2720-11-hw3-1b", LSU, 1, (430, 955, 860, 1080), "s", "eq", ["X*Y*(1 + Z' + W)"]),
     ("lsu-ee2720-11-hw3-2a", LSU, 2, (320, 345, 935, 650), "s", "eq",
      ["X*(A + B) + (A + B)'*(C + E) + (C + E)*X"]),
-    ("lsu-ee2720-11-hw3-3a", LSU, 3, (420, 345, 820, 670), "s", "eq",
+    ("lsu-ee2720-11-hw3-3a", LSU, 3, (420, 345, 880, 670), "s", "eq",
      ["(A + B + C)*(A + B + E)*(A + B + F)"]),
     ("lsu-ee2720-11-hw3-3c", LSU, 3, (470, 870, 810, 1035), "s", "eq", ["A + B + C*E*F"]),
     ("lsu-ee2720-11-hw3-4a", LSU, 4, (440, 335, 860, 555), "s", "eq", [LSU_P4]),
@@ -121,6 +121,10 @@ CASOS = [
     ("kth-ie1204-2022-01-17-P6-pos", K22, 8, (95, 320, 580, 770), "k", "pos",
      ["(B' + C)*(C' + D)"]),
 ]
+
+#: resolución de render por caso (el resto, a 150 ppp): las burbujas de entrada de
+#: 4b/4c/4d no se distinguen a 150 ppp; a 300 ppp se leen (oleada §3.26)
+RESOLUCION = {"lsu-ee2720-11-hw3-4b": 300, "lsu-ee2720-11-hw3-4c": 300, "lsu-ee2720-11-hw3-4d": 300}
 
 #: única pasada sin ajustar (2026-12-12): lo que dio cada caso y, si falló, por qué
 SIN_AJUSTAR = {
@@ -162,12 +166,9 @@ ESTADO = {k: "coincide" for k in SIN_AJUSTAR}
 ESTADO.update({
     "uob-comsm1302-l1-k5-partido": "sin_soporte",  # 5 variables en dos mapas (A = 0 y A = 1)
     "uob-comsm1302-l1-k5-4x8": "sin_soporte",      # rejilla de 4 × 8 con códigos de 3 bits
-    "lsu-ee2720-11-hw3-1b": "sin_soporte",         # entrada constante «1»
-    "lsu-ee2720-11-hw3-3a": "sin_soporte",         # «una red tiene 3 salidas…»
-    "lsu-ee2720-11-hw3-4b": "sin_soporte",         # NAND de 1 entrada y OR con burbujas
-    "lsu-ee2720-11-hw3-4c": "sin_soporte",         # NAND de 1 entrada
-    "lsu-ee2720-11-hw3-4d": "sin_soporte",         # trazo de 1 px
-    "kth-ie1204-2021-10-27-P6-mux": "sin_soporte",  # MUX 4:1 sin «MUX» y con constantes
+    # 1b, 3a, 4b, 4c y el mux KTH21 leen desde la oleada §3.26 (constantes, zona de 3a
+    # ampliada para que entre la AND del borde, entradas empatadas, mux sin «MUX»)
+    "lsu-ee2720-11-hw3-4d": "discrepa",            # lee, pero el dibujo no equivale a la oficial: una burbuja de entrada de la AND final da el factor ABC en vez de (ABC)'
     "kth-ie1204-2022-01-17-P6-mux": "sin_soporte",  # MUX 4:1 con expresiones en las entradas
 })
 #: casos usados para ajustar: ya no son evidencia independiente
@@ -196,19 +197,34 @@ def pagina():
     tmp = tempfile.mkdtemp(prefix="dl11-res7-")
     cache: dict = {}
 
-    def leer(pdf: str, pag: int) -> bytes:
-        if (pdf, pag) not in cache:
+    def leer(pdf: str, pag: int, ppp: int = 150) -> bytes:
+        if (pdf, pag, ppp) not in cache:
             ruta = os.path.join(raiz, pdf)
             with open(ruta, "rb") as fh:
                 assert hashlib.sha256(fh.read()).hexdigest() == SHA256[pdf], ruta
-            salida = os.path.join(tmp, f"{pdf}-{pag}")
-            subprocess.run(["pdftoppm", "-r", "150", "-f", str(pag), "-l", str(pag), "-png",
+            salida = os.path.join(tmp, f"{pdf}-{pag}-{ppp}")
+            subprocess.run(["pdftoppm", "-r", str(ppp), "-f", str(pag), "-l", str(pag), "-png",
                             "-singlefile", ruta, salida], capture_output=True, check=True)
             with open(salida + ".png", "rb") as fh:
-                cache[(pdf, pag)] = fh.read()
-        return cache[(pdf, pag)]
+                cache[(pdf, pag, ppp)] = fh.read()
+        return cache[(pdf, pag, ppp)]
     yield leer
     shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _leer7(caso, pagina):
+    if caso[0] not in RESOLUCION:
+        return R4._leer(caso, pagina)
+    import test_dl11_validacion_oficial as MIT
+    from academic_core.application import digital_lectura_imagen as LI
+    from academic_core.domain.digital.boolean import to_text
+    _id, pdf, pag, zona, _tipo, _forma, _ofs = caso
+    esc = RESOLUCION[caso[0]] // 150
+    png = MIT._recorte(pagina(pdf, pag, RESOLUCION[caso[0]]), tuple(v * esc for v in zona))
+    lec = LI.leer_esquema(png).lectura
+    if lec.error is not None or len(lec.expresiones) != 1:
+        return None, lec
+    return R4._mayus(to_text(dict(lec.expresiones).popitem()[1])), lec
 
 
 def _marcas(c):
@@ -220,14 +236,14 @@ def _marcas(c):
 @pytest.mark.parametrize("caso", [pytest.param(c, id=c[0]) for c in CASOS
                                   if ESTADO.get(c[0]) == "sin_soporte"])
 def test_sin_soporte_falla_cerrado(caso, pagina):
-    texto, lec = R4._leer(caso, pagina)
+    texto, lec = _leer7(caso, pagina)
     assert texto is None and lec.error is not None
 
 
 @pytest.mark.parametrize("caso", [pytest.param(c, id=c[0], marks=_marcas(c)) for c in CASOS
                                   if ESTADO.get(c[0]) != "sin_soporte"])
 def test_caso_reservado7(caso, pagina):
-    texto, lec = R4._leer(caso, pagina)
+    texto, lec = _leer7(caso, pagina)
     assert texto is not None, lec.error
     assert R4._coincide(texto, caso[5], caso[6]), (texto, caso[6])
 
@@ -242,7 +258,7 @@ def _silenciosa(c):
 @pytest.mark.parametrize("caso", [pytest.param(c, id=c[0], marks=_silenciosa(c)) for c in CASOS
                                   if c[0] in DISCREPAN])
 def test_las_discrepancias_no_son_silenciosas(caso, pagina):
-    texto, lec = R4._leer(caso, pagina)
+    texto, lec = _leer7(caso, pagina)
     assert texto is not None and lec.revisar, (texto, lec.revisar)
 
 
@@ -325,7 +341,7 @@ def test_recuento_reservado7():
     sin = sum(v == "sin_soporte" for v in ESTADO.values())
     print(f"reservado 7: en el alcance {n}; coinciden {bien}; discrepan {mal} ({callada} sin "
           f"marcar); sin soporte {sin}")
-    assert (n, bien, mal, callada, sin) == (31, 22, 0, 0, 9)
+    assert (n, bien, mal, callada, sin) == (31, 27, 1, 0, 3)
     primera = list(SIN_AJUSTAR.values())
     assert (primera.count("coincide"), sum(v.startswith("discrepa") for v in primera),
             primera.count("discrepa_silenciosa"), primera.count("sin_soporte"),

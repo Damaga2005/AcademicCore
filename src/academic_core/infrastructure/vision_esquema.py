@@ -1278,7 +1278,7 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
         sin_marcos[c.y0 - g:c.y1 + g, c.x0 - g:c.x1 + g] = 0
     for cu in cuerpos:
         k = cu.caja
-        sin_marcos[max(0, k.y0 - 2 * g):k.y1 + 2 * g + 1, max(0, k.x0 - 2 * g):k.x1 + 2 * g + 1] = 0
+        sin_marcos[max(0, k.y0 - g):k.y1 + g + 1, max(0, k.x0 - g):k.x1 + g + 1] = 0
     # un anillo que se mete en un marco más de dos trazos no es una burbuja (medido: Hough
     # da un círculo de radio 24 alrededor del terminal «B» y del punto de unión de al lado
     # en UW CSE 369, y al borrarlo se borraba el punto)
