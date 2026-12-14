@@ -438,6 +438,10 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 240 (2026-12-12): Oleada 3 — B&B exacto hasta 1080 tareas (AE-GND-001)
+
+- El límite de tareas del óptimo exacto con deadlines sube de 1060 a 1080 conservando el presupuesto por defecto de 600000 nodos y las cotas/memoización vigentes (guarda fail-closed). Oráculo verificado: instancia estructurada de 1080 tareas (BIG+S1+S2+1077 rellenos imposibles) resuelta en 583741 nodos con el óptimo conocido (S1=10, S2=20, 20 bits); las aleatorias duras siguen UNSUPPORTED por presupuesto. AE-GND-001 sigue IMPLEMENTADO (básico). Puertas sin cambios: NO CERTIFICADO (14 + 51).
+
 ### Ampliación 239 (2026-12-12): Oleada 0/Workbench — velocidad kepleriana por vis-viva (AE-UI-001)
 
 - Helper puro nuevo `_speed_km_s_kepler` (√(μ/a·(1+e·cosE)/(1−e·cosE)) en km/s; None sin a o con e fuera de [0,1)) en `aero_orbit_geometry` (módulo por tema); el widget muestra «Velocidad Kepler» junto a Vr/Vt Kepler (solo con e≥0,01) y el *shim* lo re-exporta con identidad verificada por test. Oráculos verificados: circular e=0 y E=90°/e=0,2 → √(μ/a) exacto, E=0/180 cerrados exactos (v·√1,5 y v·√(2/3)) con razón 1,5, identidad √(vr²+vt²)=v exacta a 0,0 frente a las capas 237/238, None en inválidos, y en ISS concordancia con la vis-viva por track a dif. 0,000109 km/s (rel. 1,4e-5). AE-UI-001 sigue PARCIAL: texturas/3D completo no. Puertas sin cambios: NO CERTIFICADO (14 + 51).
