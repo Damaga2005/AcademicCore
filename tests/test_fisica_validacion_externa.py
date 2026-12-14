@@ -17,7 +17,7 @@ from academic_core.domain.circuits.physics import validacion_externa as VE
 def test_informe_coincide_en_todos_los_casos_en_alcance():
     inf = VE.ejecutar_validacion_externa()
     assert (inf["en_alcance"], inf["coinciden"], inf["difieren"],
-            inf["sin_valor_o_error"], inf["no_soportados"]) == (46, 46, 0, 0, 1)
+            inf["sin_valor_o_error"], inf["no_soportados"]) == (46, 46, 0, 0, 0)
     for fila in inf["detalle"]:
         assert fila["estado"] == "coincide", fila
         assert fila["motor"] is not None and fila["fuente"] and fila["operacion"]
@@ -36,7 +36,7 @@ def test_catalogo_trazable_y_clasificado():
 
 def test_no_soportados_declarados_nunca_cuentan_como_resueltos():
     ids_ns = {c["id"] for c in VE.CASOS_NO_SOPORTADOS}
-    assert ids_ns == {"NO04"}
+    assert ids_ns == set()
     for c in VE.CASOS_NO_SOPORTADOS:
         assert any(k in c["motivo"] for k in ("PARCIAL", "SIN", "FUERA"))
     ids_ok = {f["id"] for f in VE.ejecutar_validacion_externa()["detalle"]}

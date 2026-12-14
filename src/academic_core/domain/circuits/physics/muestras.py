@@ -1296,6 +1296,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "r_inicial_m": 6.8e6,
         "r_final_m": 42.164e6,
     },
+    "navier_stokes_canal_2d": {"modo": "couette", "longitud_periodica_m": 0.1, "altura_canal_m": 0.05, "densidad_kg_m3": 1000.0, "viscosidad_dinamica_Pa_s": 20.0, "dt_s": 0.00012, "nx": 8, "ny": 20, "pasos_temporales": 667, "velocidad_pared_superior_m_s": 0.1},
     "calculadora_hidrostatica_arquimedes": {
         "presion_superficie_pa": 101325.0,
         "gravedad_g_m_s2": 9.80665,

@@ -111,7 +111,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "aleta_e_intercambiador_cruzado", "cambio_fase_energia",
     )),
     ("09 · Gravitación, Órbitas y Mecánica de Fluidos", (
-        "calculadora_gravitacio_kepler_orbites", "calculadora_maniobres_hohmann", "calculadora_hidrostatica_arquimedes",
+        "calculadora_gravitacio_kepler_orbites", "calculadora_maniobres_hohmann", "calculadora_hidrostatica_arquimedes", "navier_stokes_canal_2d",
         "calculadora_hidrodinamica_bernoulli_poiseuille", "calculadora_camp_gravitatori_newtonia",
         "elasticidad_deformacion",
         "elasticidad_poisson_corte",

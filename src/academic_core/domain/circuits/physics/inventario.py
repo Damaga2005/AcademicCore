@@ -83,6 +83,7 @@ _EXCEPCIONES: dict[str, str] = {
     "atmosfera_barometrica_distribucion": "PHY-STA-001",
     "niveles_poblacion_boltzmann": "PHY-STA-001",
     "calculadora_hidrostatica_arquimedes": "PHY-FLU-001",
+    "navier_stokes_canal_2d": "PHY-FLU-001",
     "calculadora_hidrodinamica_bernoulli_poiseuille": "PHY-FLU-001",
     "equilibri_conductors_esferics_connectats": "PHY-ELC-002",
     "ruptura_dielectrica_van_der_graaff": "PHY-ELC-002",

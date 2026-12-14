@@ -424,3 +424,60 @@ def test_balance_volumen_control_errores():
         _c(dict(base, corrientes_entrada=[{"flujo_masa_kg_s": 1.0}]))
     with pytest.raises(Exception):
         _c(dict(base, corrientes_salida=[dict(base["corrientes_salida"][0], direccion_normal=[2.0, 0.0, 0.0])]))
+
+
+def _ns_base(modo, extra):
+    base = {"modo": modo, "longitud_periodica_m": 0.1, "altura_canal_m": 0.05,
+            "densidad_kg_m3": 1000.0, "viscosidad_dinamica_Pa_s": 20.0,
+            "dt_s": 0.00012, "nx": 8, "ny": 20, "pasos_temporales": 667}
+    base.update(extra)
+    return base
+
+
+def test_nav_stokes_couette_estacionario():
+    # Oraculo analitico: perfil lineal U*y/H con U=0.1 m/s (error medido
+    # en prototipo: 0.12 %; tol. de sello declarada 2 %).
+    from academic_core.domain.circuits.mathlab.verify import VERIFIED
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    r = calcular({"operacion": "navier_stokes_canal_2d",
+                  "entrada": _ns_base("couette", {"velocidad_pared_superior_m_s": 0.1})})
+    assert r.ok and r.sello.verdict == VERIFIED
+    assert r.valores["error_perfil_estacionario"] <= 0.02
+    assert r.valores["perfil_u_m_s"][10] == pytest.approx(0.0525, abs=0.002)
+    assert r.valores["velocidad_maxima_m_s"] == pytest.approx(0.0975, abs=0.002)
+
+
+def test_nav_stokes_poiseuille_estacionario():
+    # Oraculo analitico: parabola f/(2 mu) y (H-y), f=3200 Pa/m:
+    # u_max = f H^2/(8 mu) = 0.05 m/s.
+    from academic_core.domain.circuits.mathlab.verify import VERIFIED
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    r = calcular({"operacion": "navier_stokes_canal_2d",
+                  "entrada": _ns_base("poiseuille", {"gradiente_presion_Pa_m": 3200.0})})
+    assert r.ok and r.sello.verdict == VERIFIED
+    assert r.valores["error_perfil_estacionario"] <= 0.02
+    assert r.valores["velocidad_maxima_m_s"] == pytest.approx(0.05, abs=0.002)
+
+
+def test_nav_stokes_tiempo_corto_discrepante():
+    # Pocos pasos desde el reposo: el perfil aun no es el estacionario y
+    # el sello lo declara discrepante (no se fuerza la convergencia).
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    r = calcular({"operacion": "navier_stokes_canal_2d",
+                  "entrada": _ns_base("couette", {"velocidad_pared_superior_m_s": 0.1}) | {"pasos_temporales": 10}})
+    assert not r.ok
+    assert r.valores["error_perfil_estacionario"] > 0.02
+
+
+def test_nav_stokes_errores():
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    def _c(entrada):
+        return calcular({"operacion": "navier_stokes_canal_2d", "entrada": entrada})
+    with pytest.raises(Exception):
+        _c(_ns_base("couette", {"velocidad_pared_superior_m_s": 0.1}) | {"dt_s": 0.01})
+    with pytest.raises(Exception):
+        _c(_ns_base("anillo", {}))
+    with pytest.raises(Exception):
+        _c(_ns_base("couette", {"velocidad_pared_superior_m_s": 0.1}) | {"nx": 2})
+    with pytest.raises(Exception):
+        _c(_ns_base("couette", {"velocidad_pared_superior_m_s": 0.1}) | {"pasos_temporales": 1000000})

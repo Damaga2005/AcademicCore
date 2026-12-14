@@ -394,6 +394,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "potencial_efectivo_orbita": problemas_clasicos.potencial_efectivo_orbita,
     "calculadora_maniobres_hohmann": gravitacio_i_fluids.calculadora_maniobres_hohmann,
     "calculadora_hidrostatica_arquimedes": gravitacio_i_fluids.calculadora_hidrostatica_arquimedes,
+    "navier_stokes_canal_2d": gravitacio_i_fluids.navier_stokes_canal_2d,
     "calculadora_hidrodinamica_bernoulli_poiseuille": gravitacio_i_fluids.calculadora_hidrodinamica_bernoulli_poiseuille,
     "elasticidad_deformacion": cobertura_fundamental.elasticidad_deformacion,
     "fuerza_hidrostatica_plana": cobertura_clasica.fuerza_hidrostatica_plana,
