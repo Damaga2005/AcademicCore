@@ -72,3 +72,126 @@ def nivel_co_cm1(v: int, J: int) -> float:
            + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5)
     return vib + rot - (c["A1"] * 0.5 + c["A2"] * 0.25 + c["A3"] * 0.125
                         + c["A4"] * 0.0625 + c["A5"] * 0.03125)
+
+# CO a sexto orden (grado 7 vibracional, jj^7 rotacional; ajuste por etapas como arriba)
+CO_SEXTO_CRUDOS_CM1 = {
+    "A1": 2169.812544235475,
+    "A2": -13.287765383655659,
+    "A3": 0.010373051907522909,
+    "A4": 7.56521553824035e-05,
+    "A5": -3.477583468246424e-07,
+    "A6": 1.956476891474525e-08,
+    "A7": -7.985634125141206e-10,
+    "BR1": 1.9312666137169716,
+    "BR2": -0.0174969263983665,
+    "RC2": -6.122672196944031e-06,
+    "RC3": 7.508695591121478e-12,
+    "RC4": -5.417367180901556e-15,
+    "RC5": 5.81276488670121e-18,
+    "RC6": -2.982694593905102e-21,
+    "RC7": 5.838232922095186e-25,
+}
+
+PROCEDENCIA_CO_SEXTO = {
+    "fuente": "Mismo ajuste por etapas sobre Li2015 (ver PROCEDENCIA_CO_EXOMOL) con grado vibracional 7 y rotacional jj^7",
+    "residuo_max_cm1_dominio_v9_J40": 0.023383686483157362,
+    "dominio": "vibracional v<=12 (Chebyshev grado 7); rotacional v<=9, J<=40; validado en v<=9, J<=40",
+}
+
+
+def entrada_co_sexto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_sexto_orden (CO Li2015 derivado)."""
+    c = CO_SEXTO_CRUDOS_CM1
+    nu_e_cm = c["A1"]
+    factor = 100.0 * C_CM_S
+    return {
+        "frecuencia_vibracion_Hz": nu_e_cm * factor,
+        "constante_anarmonicidad_xe": -c["A2"] / nu_e_cm,
+        "constante_y_e": c["A3"] / nu_e_cm,
+        "constante_z_e": c["A4"] / nu_e_cm,
+        "constante_f_e": c["A5"] / nu_e_cm,
+        "constante_g_e": c["A6"] / nu_e_cm,
+        "constante_h_e_vib": c["A7"] / nu_e_cm,
+        "constante_rotacional_Hz": c["BR1"] * factor,
+        "constante_acoplamiento_Hz": -c["BR2"] * factor,
+        "constante_distorsion_centrifuga_Hz": -c["RC2"] * factor,
+        "constante_H_e_Hz": -c["RC3"] * factor,
+        "constante_L_e_Hz": -c["RC4"] * factor,
+        "constante_M_e_Hz": -c["RC5"] * factor,
+        "constante_N_e_Hz": -c["RC6"] * factor,
+        "constante_O_e_Hz": -c["RC7"] * factor,
+        "v_inicial": v_inicial,
+        "J_inicial": J_inicial,
+        "rama": rama,
+    }
+
+
+def nivel_co_sexto_cm1(v: int, J: int) -> float:
+    """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo a sexto orden."""
+    c = CO_SEXTO_CRUDOS_CM1
+    vv = v + 0.5
+    jj = J * (J + 1)
+    vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 8))
+    vib -= sum(c[f"A{l}"] * 0.5 ** l for l in range(1, 8))
+    rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3
+           + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5 + c["RC6"] * jj ** 6 + c["RC7"] * jj ** 7)
+    return vib + rot
+
+# HF a cuarto orden (ExoMol Coxon-Hajig; dominio bajo declarado, ver procedencia)
+HF_CRUDOS_CM1 = {
+    "A1": 4138.174818760682,
+    "A2": -89.77056548456466,
+    "A3": 0.86726948979097,
+    "A4": -0.007281917252083506,
+    "A5": -0.0008641569230542842,
+    "BR1": 20.93763169953527,
+    "BR2": -0.7623828129175073,
+    "RC2": -0.002064649078601304,
+    "RC3": 1.5897387883156505e-07,
+    "RC4": -1.5951540412413565e-11,
+    "RC5": 4.049685555021976e-15,
+}
+
+PROCEDENCIA_HF_EXOMOL = {
+    "fuente": "ExoMol Coxon-Hajig, fichero de estados 1H-19F__Coxon-Hajig.states (Zenodo 5716696)",
+    "url": "https://zenodo.org/api/records/5716696/files/1H-19F__Coxon-Hajig.states.bz2/content",
+    "acceso": "2026-12-14",
+    "metodo": "ajuste por etapas declarado (vibracional Chebyshev grado 5 v<=9; rotacional v<=2, J<=10)",
+    "residuo_max_cm1_dominio_v2_J10": 1.0070508529352082,
+    "dominio": "v<=2, J<=10 declarado (fuera de el el modelo de la op no representa el acoplamiento rotvibracional del HF: gamma_e no esta en la base de las ops)",
+}
+
+
+def entrada_hf_cuarto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_cuarto_orden (HF Coxon-Hajig derivado)."""
+    c = HF_CRUDOS_CM1
+    nu_e_cm = c["A1"]
+    factor = 100.0 * C_CM_S
+    return {
+        "frecuencia_vibracion_Hz": nu_e_cm * factor,
+        "constante_anarmonicidad_xe": -c["A2"] / nu_e_cm,
+        "constante_y_e": c["A3"] / nu_e_cm,
+        "constante_z_e": c["A4"] / nu_e_cm,
+        "constante_f_e": c["A5"] / nu_e_cm,
+        "constante_rotacional_Hz": c["BR1"] * factor,
+        "constante_acoplamiento_Hz": -c["BR2"] * factor,
+        "constante_distorsion_centrifuga_Hz": -c["RC2"] * factor,
+        "constante_H_e_Hz": -c["RC3"] * factor,
+        "constante_L_e_Hz": -c["RC4"] * factor,
+        "constante_M_e_Hz": -c["RC5"] * factor,
+        "v_inicial": v_inicial,
+        "J_inicial": J_inicial,
+        "rama": rama,
+    }
+
+
+def nivel_hf_cm1(v: int, J: int) -> float:
+    """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo HF a cuarto orden."""
+    c = HF_CRUDOS_CM1
+    vv = v + 0.5
+    jj = J * (J + 1)
+    vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 6))
+    vib -= sum(c[f"A{l}"] * 0.5 ** l for l in range(1, 6))
+    rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3
+           + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5)
+    return vib + rot

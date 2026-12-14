@@ -118,3 +118,35 @@ def test_co_cuarto_orden_desde_exomol():
     r2 = _calc("niveles_moleculares_cuarto_orden", dx.entrada_co_cuarto_orden(1, 1, "P"))
     assert r2.ok
     assert 1.0 / (r2.valores["lambda_m"] * 100.0) == pytest.approx(2112.9811, abs=0.05)
+
+
+def test_co_sexto_desde_exomol():
+    # Ajuste a sexto orden (grado 7 vibracional + jj^7): niveles spot del
+    # fichero Li2015 y transicion R(0) a traves del motor de sexto orden.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_co_sexto_cm1(1, 1) == pytest.approx(2147.0811, abs=0.05)
+    assert dx.nivel_co_sexto_cm1(3, 5) == pytest.approx(6406.5342, abs=0.05)
+    assert dx.PROCEDENCIA_CO_SEXTO["residuo_max_cm1_dominio_v9_J40"] == pytest.approx(0.023383686483157362, rel=1e-9)
+    r = _calc("niveles_moleculares_sexto_orden", dx.entrada_co_sexto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(2147.0811, abs=0.05)
+
+
+def test_hf_cuarto_desde_exomol():
+    # HF Coxon-Hajig: niveles spot transcritos (E en cm-1): (1,1)=4000.989136,
+    # (0,1)=41.110982; motor de cuarto orden R(0) contra E(1,1)-E(0,0).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_hf_cm1(1, 1) == pytest.approx(4000.989136, abs=0.05)
+    assert dx.nivel_hf_cm1(0, 1) == pytest.approx(41.110982, abs=0.05)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_hf_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(4000.989136, abs=0.05)
+
+
+def test_hf_dominio_declarado():
+    # El ajuste HF es de dominio bajo declarado (v<=2, J<=10): el residuo
+    # maximo medido en ese dominio se conserva en la procedencia.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_HF_EXOMOL["residuo_max_cm1_dominio_v2_J10"] == pytest.approx(1.0070508529352082, rel=1e-9)
+    assert "v<=2" in dx.PROCEDENCIA_HF_EXOMOL["dominio"]
+    assert dx.HF_CRUDOS_CM1["A1"] == pytest.approx(4138.1748, abs=0.01)
