@@ -985,3 +985,19 @@ def _speed_km_s_kepler(eccentric_deg, ecc, radii_m,
     return math.sqrt(mu_km3_s2 / sma_km
                      * (1.0 + ecc * math.cos(e_rad))
                      / (1.0 - ecc * math.cos(e_rad)))
+
+
+def _flight_path_angle_deg_kepler(eccentric_deg, ecc, radii_m,
+                                   mu_km3_s2=398600.4418):
+    """Ángulo de vuelo analítico kepleriano (grados):
+    atan2(e·sinE, √(1−e²)) = atan2(vr, vt); independiente
+    de a y n (exige radios/μ válidos como en las hermanas).
+    None sin radios válidos o con e fuera de [0,1)."""
+    if ecc is None or ecc < 0 or ecc >= 1:
+        return None
+    sma_km = _semimajor_axis_km(radii_m)
+    if sma_km is None or sma_km <= 0 or mu_km3_s2 <= 0:
+        return None
+    e_rad = math.radians(eccentric_deg)
+    return math.degrees(math.atan2(ecc * math.sin(e_rad),
+                                  math.sqrt(1.0 - ecc * ecc)))

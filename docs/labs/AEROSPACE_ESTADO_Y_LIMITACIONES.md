@@ -438,6 +438,10 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 241 (2026-12-12): Oleada 0/Workbench — ángulo de vuelo kepleriano (AE-UI-001)
+
+- Helper puro nuevo `_flight_path_angle_deg_kepler` (atan2(e·sinE, √(1−e²)) en grados, independiente de a/n pero exigiendo radios/μ válidos como sus hermanas; None en caso contrario) en `aero_orbit_geometry` (módulo por tema); el widget muestra «Ángulo de vuelo Kepler» junto a Vr/Vt/V Kepler (solo con e≥0,01) y el *shim* lo re-exporta con identidad verificada por test. Oráculos verificados: E=90°/e=0,2 → 11,53695903281549° cerrado exacto y E=270° su negativo, independencia exacta de los radios (6778 vs 7000 km), 0 en E=0/180 y con e=0, identidad atan2(vr,vt) exacta frente a las capas 237/238 en sintéticos e ISS, None en inválidos. AE-UI-001 sigue PARCIAL: texturas/3D completo no. Puertas sin cambios: NO CERTIFICADO (14 + 51).
+
 ### Ampliación 240 (2026-12-12): Oleada 3 — B&B exacto hasta 1080 tareas (AE-GND-001)
 
 - El límite de tareas del óptimo exacto con deadlines sube de 1060 a 1080 conservando el presupuesto por defecto de 600000 nodos y las cotas/memoización vigentes (guarda fail-closed). Oráculo verificado: instancia estructurada de 1080 tareas (BIG+S1+S2+1077 rellenos imposibles) resuelta en 583741 nodos con el óptimo conocido (S1=10, S2=20, 20 bits); las aleatorias duras siguen UNSUPPORTED por presupuesto. AE-GND-001 sigue IMPLEMENTADO (básico). Puertas sin cambios: NO CERTIFICADO (14 + 51).
