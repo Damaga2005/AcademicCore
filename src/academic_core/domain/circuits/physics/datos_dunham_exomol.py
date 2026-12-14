@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl), §9.208 (LiH), §9.209 (KCl), §9.210 (NaH), §9.211 (ScH), §9.213 (NaD), §9.214 (CaO), §9.215 (HeH+), §9.216 (3HeH+), §9.218 (HeD+), §9.219 (HD+), §9.220 (3He2H+), §9.222 (13C2), §9.223 (41K35Cl), §9.224 (23Na37Cl), §9.225 (39K37Cl), §9.226 (41K37Cl), §9.227 (26AlH), §9.228 (AlD), §9.233 (HCl), §9.234 (H37Cl), §9.235 (DCl), §9.236 (D37Cl), §9.237 (T35Cl), §9.238 (T37Cl).
+# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl), §9.208 (LiH), §9.209 (KCl), §9.210 (NaH), §9.211 (ScH), §9.213 (NaD), §9.214 (CaO), §9.215 (HeH+), §9.216 (3HeH+), §9.218 (HeD+), §9.219 (HD+), §9.220 (3He2H+), §9.222 (13C2), §9.223 (41K35Cl), §9.224 (23Na37Cl), §9.225 (39K37Cl), §9.226 (41K37Cl), §9.227 (26AlH), §9.228 (AlD), §9.233 (HCl), §9.234 (H37Cl), §9.235 (DCl), §9.236 (D37Cl), §9.237 (T35Cl), §9.238 (T37Cl), §9.240 (HCl completo), §9.241 (isotopologos HCl completo).
 """Coeficientes Dunham de CO derivados de ExoMol Li2015 (conjunto derivado declarado).
 
 Ajuste por minimos cuadrados (declarado, no transcripcion directa) de los
@@ -2853,6 +2853,355 @@ PROCEDENCIA_HCL_COMPLETO_IAO = {
 def entrada_hcl_completo(v_inicial: int, J_inicial: int, rama: str) -> dict:
     """Entrada lista para niveles_moleculares_dunham_completo (HCl Anexo 1 transcrito)."""
     c = HCL_Y_COMPLETO_CM1
+    factor = 100.0 * C_CM_S
+    salida = {clave + "_Hz": valor * factor for clave, valor in c.items()}
+    salida["v_inicial"] = v_inicial
+    salida["J_inicial"] = J_inicial
+    salida["rama"] = rama
+    return salida
+
+# H37Cl Dunham completo (44 terminos Ylj del Anexo 1 de Velichko-Mikhailenko 2018)
+HCL37_Y_COMPLETO_CM1 = {
+    "Y01": 10.5772579005,
+    "Y02": -0.000530015641151,
+    "Y03": 1.68913242571e-08,
+    "Y04": -8.45830575981e-13,
+    "Y05": 3.20093414795e-17,
+    "Y06": -2.85776881494e-21,
+    "Y07": 1.00078770035e-25,
+    "Y08": -1.33208499337e-29,
+    "Y10": 2988.63011677,
+    "Y11": -0.306267308587,
+    "Y12": 7.18783471896e-06,
+    "Y13": -4.80316319649e-10,
+    "Y14": -2.55634986764e-14,
+    "Y15": -1.50446500862e-18,
+    "Y16": -2.12966508934e-22,
+    "Y17": -1.31655181229e-25,
+    "Y20": -52.6846094537,
+    "Y21": 0.00160459094872,
+    "Y22": -2.67943166015e-07,
+    "Y23": -2.60674629271e-11,
+    "Y24": -1.15240672943e-15,
+    "Y25": -1.95719214805e-18,
+    "Y26": 1.7419244724e-22,
+    "Y30": 0.199165918282,
+    "Y31": -7.63056709376e-05,
+    "Y32": -7.5817636054e-09,
+    "Y33": -5.73831900429e-12,
+    "Y34": -2.66176471779e-16,
+    "Y35": 2.41245522347e-19,
+    "Y40": -0.00703721549545,
+    "Y41": -3.49962728327e-06,
+    "Y42": -1.71315805801e-09,
+    "Y43": 5.08813148015e-13,
+    "Y44": -3.39897568937e-16,
+    "Y50": -0.000395234463984,
+    "Y51": 0.0,
+    "Y52": -8.59273027543e-11,
+    "Y53": -3.76504498422e-15,
+    "Y60": 0.0,
+    "Y61": -1.3802789385e-08,
+    "Y62": 9.39191979475e-12,
+    "Y70": 0.0,
+    "Y71": 0.0,
+    "Y80": 0.0,
+}
+
+PROCEDENCIA_HCL37_COMPLETO_IAO = {
+    "fuente": "Velichko y Mikhailenko, Opt. Spectrosc. 125(2) 2018 (DOI 10.21883/OS.2018.08.46353.92-18), materiales suplementarios en ftp.iao.ru/pub/HCl: Anexo 1 (parametros Dunham Ymj por isotopologo, transcripcion literal de los 44 valores en cm-1) y Anexo 4 (terminos Tvj calculados, validacion)",
+    "url": "https://ftp.iao.ru/pub/HCl/",
+    "acceso": "2026-12-14",
+    "isotopologo": "H37Cl",
+    "metodo": "transcripcion literal de Ylj (Anexo 1) alimentando la op Dunham completa (sin ajuste); validacion cruzada: la suma Dunham completa reproduce el Anexo 4 en su dominio publicado (medido en la generacion)",
+    "residuo_max_cm1_vs_anexo4": 8.611823432147503e-08,
+    "dominio": "v<=8, J<=40 (dominio publicado del Anexo 4); Y00 de la fuente no interviene en diferencias E(v,J)-E(0,0) de la op",
+}
+
+
+def entrada_hcl37_completo(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_dunham_completo (H37Cl Anexo 1 transcrito)."""
+    c = HCL37_Y_COMPLETO_CM1
+    factor = 100.0 * C_CM_S
+    salida = {clave + "_Hz": valor * factor for clave, valor in c.items()}
+    salida["v_inicial"] = v_inicial
+    salida["J_inicial"] = J_inicial
+    salida["rama"] = rama
+    return salida
+
+
+# D35Cl Dunham completo (44 terminos Ylj del Anexo 1 de Velichko-Mikhailenko 2018)
+DCL_Y_COMPLETO_CM1 = {
+    "Y01": 5.44878247087,
+    "Y02": -0.000140631248782,
+    "Y03": 2.30935018136e-09,
+    "Y04": -5.95732790595e-14,
+    "Y05": 1.16141356936e-18,
+    "Y06": -5.34169737529e-23,
+    "Y07": 9.63687393817e-28,
+    "Y08": -6.60797187243e-32,
+    "Y10": 2145.1185335,
+    "Y11": -0.113230252859,
+    "Y12": 1.36915671342e-06,
+    "Y13": -4.71329315037e-11,
+    "Y14": -1.29228836028e-15,
+    "Y15": -3.91798945725e-20,
+    "Y16": -2.85715969346e-24,
+    "Y17": -9.09919955223e-28,
+    "Y20": -27.1446133884,
+    "Y21": 0.000425841909485,
+    "Y22": -3.66326872668e-08,
+    "Y23": -1.83597553391e-12,
+    "Y24": -4.18134441733e-17,
+    "Y25": -3.65835336488e-20,
+    "Y26": 1.67734940632e-24,
+    "Y30": 0.0736424230909,
+    "Y31": -1.45348948218e-05,
+    "Y32": -7.43990428957e-10,
+    "Y33": -2.90084035472e-13,
+    "Y34": -6.93187680822e-18,
+    "Y35": 3.23655107146e-21,
+    "Y40": -0.00186760450471,
+    "Y41": -4.78462480402e-07,
+    "Y42": -1.20660621596e-10,
+    "Y43": 1.84615636266e-14,
+    "Y44": -6.35331291449e-18,
+    "Y50": -7.52852480472e-05,
+    "Y51": 0.0,
+    "Y52": -4.34380499264e-12,
+    "Y53": -9.80508451161e-17,
+    "Y60": 0.0,
+    "Y61": -9.72153818014e-10,
+    "Y62": 3.40772492895e-13,
+    "Y70": 0.0,
+    "Y71": 0.0,
+    "Y80": 0.0,
+}
+
+PROCEDENCIA_DCL_COMPLETO_IAO = {
+    "fuente": "Velichko y Mikhailenko, Opt. Spectrosc. 125(2) 2018 (DOI 10.21883/OS.2018.08.46353.92-18), materiales suplementarios en ftp.iao.ru/pub/HCl: Anexo 1 (parametros Dunham Ymj por isotopologo, transcripcion literal de los 44 valores en cm-1) y Anexo 4 (terminos Tvj calculados, validacion)",
+    "url": "https://ftp.iao.ru/pub/HCl/",
+    "acceso": "2026-12-14",
+    "isotopologo": "D35Cl",
+    "metodo": "transcripcion literal de Ylj (Anexo 1) alimentando la op Dunham completa (sin ajuste); validacion cruzada: la suma Dunham completa reproduce el Anexo 4 en su dominio publicado (medido en la generacion)",
+    "residuo_max_cm1_vs_anexo4": 8.669667295180261e-08,
+    "dominio": "v<=8, J<=40 (dominio publicado del Anexo 4); Y00 de la fuente no interviene en diferencias E(v,J)-E(0,0) de la op",
+}
+
+
+def entrada_dcl_completo(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_dunham_completo (D35Cl Anexo 1 transcrito)."""
+    c = DCL_Y_COMPLETO_CM1
+    factor = 100.0 * C_CM_S
+    salida = {clave + "_Hz": valor * factor for clave, valor in c.items()}
+    salida["v_inicial"] = v_inicial
+    salida["J_inicial"] = J_inicial
+    salida["rama"] = rama
+    return salida
+
+
+# D37Cl Dunham completo (44 terminos Ylj del Anexo 1 de Velichko-Mikhailenko 2018)
+DCL37_Y_COMPLETO_CM1 = {
+    "Y01": 5.43275198445,
+    "Y02": -0.000139805059767,
+    "Y03": 2.2890266083e-09,
+    "Y04": -5.88752688308e-14,
+    "Y05": 1.14442844312e-18,
+    "Y06": -5.24809124059e-23,
+    "Y07": 9.44014410818e-28,
+    "Y08": -6.45403002199e-32,
+    "Y10": 2141.96034231,
+    "Y11": -0.112731113059,
+    "Y12": 1.35910820351e-06,
+    "Y13": -4.66493584303e-11,
+    "Y14": -1.27526665795e-15,
+    "Y15": -3.8550071243e-20,
+    "Y16": -2.80295926466e-24,
+    "Y17": -8.90032387205e-28,
+    "Y20": -27.0647493862,
+    "Y21": 0.000423339799179,
+    "Y22": -3.63102991326e-08,
+    "Y23": -1.81446371313e-12,
+    "Y24": -4.12019422533e-17,
+    "Y25": -3.5942455928e-20,
+    "Y26": 1.64310752813e-24,
+    "Y30": 0.0733176597338,
+    "Y31": -1.44282203752e-05,
+    "Y32": -7.36357257694e-10,
+    "Y33": -2.86263120376e-13,
+    "Y34": -6.82044573423e-18,
+    "Y35": 3.17515357369e-21,
+    "Y40": -0.0018566310604,
+    "Y41": -4.74251743002e-07,
+    "Y42": -1.19246861108e-10,
+    "Y43": 1.8191571957e-14,
+    "Y44": -6.2419795643e-18,
+    "Y50": -7.47327148318e-05,
+    "Y51": 0.0,
+    "Y52": -4.28658946872e-12,
+    "Y53": -9.64746614533e-17,
+    "Y60": 0.0,
+    "Y61": -9.6076325299e-10,
+    "Y62": 3.35788855747e-13,
+    "Y70": 0.0,
+    "Y71": 0.0,
+    "Y80": 0.0,
+}
+
+PROCEDENCIA_DCL37_COMPLETO_IAO = {
+    "fuente": "Velichko y Mikhailenko, Opt. Spectrosc. 125(2) 2018 (DOI 10.21883/OS.2018.08.46353.92-18), materiales suplementarios en ftp.iao.ru/pub/HCl: Anexo 1 (parametros Dunham Ymj por isotopologo, transcripcion literal de los 44 valores en cm-1) y Anexo 4 (terminos Tvj calculados, validacion)",
+    "url": "https://ftp.iao.ru/pub/HCl/",
+    "acceso": "2026-12-14",
+    "isotopologo": "D37Cl",
+    "metodo": "transcripcion literal de Ylj (Anexo 1) alimentando la op Dunham completa (sin ajuste); validacion cruzada: la suma Dunham completa reproduce el Anexo 4 en su dominio publicado (medido en la generacion)",
+    "residuo_max_cm1_vs_anexo4": 5.7247234508395195e-08,
+    "dominio": "v<=8, J<=40 (dominio publicado del Anexo 4); Y00 de la fuente no interviene en diferencias E(v,J)-E(0,0) de la op",
+}
+
+
+def entrada_dcl37_completo(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_dunham_completo (D37Cl Anexo 1 transcrito)."""
+    c = DCL37_Y_COMPLETO_CM1
+    factor = 100.0 * C_CM_S
+    salida = {clave + "_Hz": valor * factor for clave, valor in c.items()}
+    salida["v_inicial"] = v_inicial
+    salida["J_inicial"] = J_inicial
+    salida["rama"] = rama
+    return salida
+
+
+# T35Cl Dunham completo (44 terminos Ylj del Anexo 1 de Velichko-Mikhailenko 2018)
+TCL_Y_COMPLETO_CM1 = {
+    "Y01": 3.7372028339,
+    "Y02": -6.6154055839e-05,
+    "Y03": 7.45155579453e-10,
+    "Y04": -1.31844208878e-14,
+    "Y05": 1.76298589352e-19,
+    "Y06": -5.56152136579e-24,
+    "Y07": 6.88181345523e-29,
+    "Y08": -3.23658704998e-33,
+    "Y10": 1776.56120127,
+    "Y11": -0.0643167785064,
+    "Y12": 5.3343822249e-07,
+    "Y13": -1.25952795568e-11,
+    "Y14": -2.36861884359e-16,
+    "Y15": -4.92551219543e-21,
+    "Y16": -2.4636274749e-25,
+    "Y17": -5.38141025266e-29,
+    "Y20": -18.6189548809,
+    "Y21": 0.000200333314827,
+    "Y22": -1.18202304386e-08,
+    "Y23": -4.06327712035e-13,
+    "Y24": -6.34713715959e-18,
+    "Y25": -3.8089036074e-21,
+    "Y26": 1.19781640682e-25,
+    "Y30": 0.04183180962,
+    "Y31": -5.66295178762e-06,
+    "Y32": -1.98815714222e-10,
+    "Y33": -5.31691326612e-14,
+    "Y34": -8.71442971673e-19,
+    "Y35": 2.79076320508e-22,
+    "Y40": -0.000878596946145,
+    "Y41": -1.54384982281e-07,
+    "Y42": -2.67039257336e-11,
+    "Y43": 2.80240192683e-15,
+    "Y44": -6.61476737355e-19,
+    "Y50": -2.93319446228e-05,
+    "Y51": 0.0,
+    "Y52": -7.96170473607e-13,
+    "Y53": -1.23264913972e-17,
+    "Y60": 0.0,
+    "Y61": -2.15151579814e-10,
+    "Y62": 5.17280935686e-14,
+    "Y70": 0.0,
+    "Y71": 0.0,
+    "Y80": 0.0,
+}
+
+PROCEDENCIA_TCL_COMPLETO_IAO = {
+    "fuente": "Velichko y Mikhailenko, Opt. Spectrosc. 125(2) 2018 (DOI 10.21883/OS.2018.08.46353.92-18), materiales suplementarios en ftp.iao.ru/pub/HCl: Anexo 1 (parametros Dunham Ymj por isotopologo, transcripcion literal de los 44 valores en cm-1) y Anexo 4 (terminos Tvj calculados, validacion)",
+    "url": "https://ftp.iao.ru/pub/HCl/",
+    "acceso": "2026-12-14",
+    "isotopologo": "T35Cl",
+    "metodo": "transcripcion literal de Ylj (Anexo 1) alimentando la op Dunham completa (sin ajuste); validacion cruzada: la suma Dunham completa reproduce el Anexo 4 en su dominio publicado (medido en la generacion)",
+    "residuo_max_cm1_vs_anexo4": 8.443748811259866e-08,
+    "dominio": "v<=8, J<=40 (dominio publicado del Anexo 4); Y00 de la fuente no interviene en diferencias E(v,J)-E(0,0) de la op",
+}
+
+
+def entrada_tcl_completo(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_dunham_completo (T35Cl Anexo 1 transcrito)."""
+    c = TCL_Y_COMPLETO_CM1
+    factor = 100.0 * C_CM_S
+    salida = {clave + "_Hz": valor * factor for clave, valor in c.items()}
+    salida["v_inicial"] = v_inicial
+    salida["J_inicial"] = J_inicial
+    salida["rama"] = rama
+    return salida
+
+
+# T37Cl Dunham completo (44 terminos Ylj del Anexo 1 de Velichko-Mikhailenko 2018)
+TCL37_Y_COMPLETO_CM1 = {
+    "Y01": 3.72117230436,
+    "Y02": -6.55877805263e-05,
+    "Y03": 7.35607435466e-10,
+    "Y04": -1.29596496882e-14,
+    "Y05": 1.72549653665e-19,
+    "Y06": -5.41990801049e-24,
+    "Y07": 6.67781298846e-29,
+    "Y08": -3.12717150053e-33,
+    "Y10": 1772.74657336,
+    "Y11": -0.0639035012318,
+    "Y12": 5.27736045351e-07,
+    "Y13": -1.24071916157e-11,
+    "Y14": -2.32323910485e-16,
+    "Y15": -4.81042201919e-21,
+    "Y16": -2.39574102459e-25,
+    "Y17": -5.2106749702e-29,
+    "Y20": -18.5390873386,
+    "Y21": 0.000198618308516,
+    "Y22": -1.16687704412e-08,
+    "Y23": -3.99400538817e-13,
+    "Y24": -6.21216722535e-18,
+    "Y25": -3.71191726421e-21,
+    "Y26": 1.16230903544e-25,
+    "Y30": 0.0415629369789,
+    "Y31": -5.6024177785e-06,
+    "Y32": -1.95846757624e-10,
+    "Y33": -5.21504793833e-14,
+    "Y34": -8.51080718731e-19,
+    "Y35": 2.71386237102e-22,
+    "Y40": -0.00087107548468,
+    "Y41": -1.52406751049e-07,
+    "Y42": -2.62486707419e-11,
+    "Y43": 2.74280970529e-15,
+    "Y44": -6.44633515138e-19,
+    "Y50": -2.90184013913e-05,
+    "Y51": 0.0,
+    "Y52": -7.80916855162e-13,
+    "Y53": -1.20384689518e-17,
+    "Y60": 0.0,
+    "Y61": -2.11483623587e-10,
+    "Y62": 5.06281114489e-14,
+    "Y70": 0.0,
+    "Y71": 0.0,
+    "Y80": 0.0,
+}
+
+PROCEDENCIA_TCL37_COMPLETO_IAO = {
+    "fuente": "Velichko y Mikhailenko, Opt. Spectrosc. 125(2) 2018 (DOI 10.21883/OS.2018.08.46353.92-18), materiales suplementarios en ftp.iao.ru/pub/HCl: Anexo 1 (parametros Dunham Ymj por isotopologo, transcripcion literal de los 44 valores en cm-1) y Anexo 4 (terminos Tvj calculados, validacion)",
+    "url": "https://ftp.iao.ru/pub/HCl/",
+    "acceso": "2026-12-14",
+    "isotopologo": "T37Cl",
+    "metodo": "transcripcion literal de Ylj (Anexo 1) alimentando la op Dunham completa (sin ajuste); validacion cruzada: la suma Dunham completa reproduce el Anexo 4 en su dominio publicado (medido en la generacion)",
+    "residuo_max_cm1_vs_anexo4": 5.496985977515578e-08,
+    "dominio": "v<=8, J<=40 (dominio publicado del Anexo 4); Y00 de la fuente no interviene en diferencias E(v,J)-E(0,0) de la op",
+}
+
+
+def entrada_tcl37_completo(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_dunham_completo (T37Cl Anexo 1 transcrito)."""
+    c = TCL37_Y_COMPLETO_CM1
     factor = 100.0 * C_CM_S
     salida = {clave + "_Hz": valor * factor for clave, valor in c.items()}
     salida["v_inicial"] = v_inicial

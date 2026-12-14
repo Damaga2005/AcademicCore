@@ -956,3 +956,83 @@ def test_hcl_completo_procedencia():
     assert dx.PROCEDENCIA_HCL_COMPLETO_IAO["residuo_max_cm1_vs_anexo4"] == pytest.approx(9.471114026382565e-08, rel=1e-9)
     assert dx.HCL_Y_COMPLETO_CM1["Y10"] == pytest.approx(2990.89447642, rel=1e-12)
     assert dx.HCL_Y_COMPLETO_CM1["Y01"] == pytest.approx(10.5932882573, rel=1e-12)
+
+
+def test_hcl37_completo_desde_iao():
+    # Op Dunham completo con los 44 Ylj transcritos del Anexo 1 (H37Cl).
+    # R(0) contra E(1,1)-E(0,0) del Anexo 4 = 2904.1103164 cm-1.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    r = _calc("niveles_moleculares_dunham_completo", dx.entrada_hcl37_completo(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(2904.1103164, abs=0.001)
+
+
+def test_hcl37_completo_procedencia():
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_HCL37_COMPLETO_IAO["residuo_max_cm1_vs_anexo4"] == pytest.approx(8.611823432147503e-08, rel=1e-9)
+    assert dx.HCL37_Y_COMPLETO_CM1["Y10"] == pytest.approx(2988.63011677, rel=1e-12)
+    assert dx.HCL37_Y_COMPLETO_CM1["Y01"] > 0
+
+
+def test_dcl_completo_desde_iao():
+    # Op Dunham completo con los 44 Ylj transcritos del Anexo 1 (D35Cl).
+    # R(0) contra E(1,1)-E(0,0) del Anexo 4 = 2101.6178701 cm-1.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    r = _calc("niveles_moleculares_dunham_completo", dx.entrada_dcl_completo(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(2101.6178701, abs=0.001)
+
+
+def test_dcl_completo_procedencia():
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_DCL_COMPLETO_IAO["residuo_max_cm1_vs_anexo4"] == pytest.approx(8.669667295180261e-08, rel=1e-9)
+    assert dx.DCL_Y_COMPLETO_CM1["Y10"] == pytest.approx(2145.1185335, rel=1e-12)
+    assert dx.DCL_Y_COMPLETO_CM1["Y01"] > 0
+
+
+def test_dcl37_completo_desde_iao():
+    # Op Dunham completo con los 44 Ylj transcritos del Anexo 1 (D37Cl).
+    # R(0) contra E(1,1)-E(0,0) del Anexo 4 = 2098.5878397 cm-1.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    r = _calc("niveles_moleculares_dunham_completo", dx.entrada_dcl37_completo(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(2098.5878397, abs=0.001)
+
+
+def test_dcl37_completo_procedencia():
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_DCL37_COMPLETO_IAO["residuo_max_cm1_vs_anexo4"] == pytest.approx(5.7247234508395195e-08, rel=1e-9)
+    assert dx.DCL37_Y_COMPLETO_CM1["Y10"] == pytest.approx(2141.96034231, rel=1e-12)
+    assert dx.DCL37_Y_COMPLETO_CM1["Y01"] > 0
+
+
+def test_tcl_completo_desde_iao():
+    # Op Dunham completo con los 44 Ylj transcritos del Anexo 1 (T35Cl).
+    # R(0) contra E(1,1)-E(0,0) del Anexo 4 = 1746.7366856 cm-1.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    r = _calc("niveles_moleculares_dunham_completo", dx.entrada_tcl_completo(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(1746.7366856, abs=0.001)
+
+
+def test_tcl_completo_procedencia():
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_TCL_COMPLETO_IAO["residuo_max_cm1_vs_anexo4"] == pytest.approx(8.443748811259866e-08, rel=1e-9)
+    assert dx.TCL_Y_COMPLETO_CM1["Y10"] == pytest.approx(1776.56120127, rel=1e-12)
+    assert dx.TCL_Y_COMPLETO_CM1["Y01"] > 0
+
+
+def test_tcl37_completo_desde_iao():
+    # Op Dunham completo con los 44 Ylj transcritos del Anexo 1 (T37Cl).
+    # R(0) contra E(1,1)-E(0,0) del Anexo 4 = 1743.0501326 cm-1.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    r = _calc("niveles_moleculares_dunham_completo", dx.entrada_tcl37_completo(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(1743.0501326, abs=0.001)
+
+
+def test_tcl37_completo_procedencia():
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_TCL37_COMPLETO_IAO["residuo_max_cm1_vs_anexo4"] == pytest.approx(5.496985977515578e-08, rel=1e-9)
+    assert dx.TCL37_Y_COMPLETO_CM1["Y10"] == pytest.approx(1772.74657336, rel=1e-12)
+    assert dx.TCL37_Y_COMPLETO_CM1["Y01"] > 0
