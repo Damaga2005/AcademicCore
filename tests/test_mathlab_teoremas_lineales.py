@@ -14,18 +14,15 @@ Manejo defensivo integral con 0 excepciones no controladas.
 from fractions import Fraction
 import pytest
 
-from academic_core.domain.circuits.mathlab import lineal as L
-from academic_core.domain.circuits.mathlab.matrices_avanzadas import PasoMatricial
-from academic_core.domain.circuits.mathlab.teoremas_lineales import (
-    HipotesisTeorema,
-    ResultadoTeorema,
-    teorema_cayley_hamilton,
-    teorema_diagonalizacion,
-    teorema_espectral,
-    teorema_gershgorin,
-    teorema_rango_nulidad,
-    teorema_rouche_capelli,
-)
+from academic_core.domain.circuits.mathlab import lineal_sobre_cuerpo as L
+from academic_core.domain.circuits.mathlab.matrices_avanzadas_base import PasoMatricial
+from academic_core.domain.circuits.mathlab.teoremas_lineales_base import HipotesisTeorema, ResultadoTeorema
+from academic_core.domain.circuits.mathlab.teorema_cayley_hamilton import teorema_cayley_hamilton
+from academic_core.domain.circuits.mathlab.teorema_diagonalizacion import teorema_diagonalizacion
+from academic_core.domain.circuits.mathlab.teorema_espectral import teorema_espectral
+from academic_core.domain.circuits.mathlab.teorema_gershgorin import teorema_gershgorin
+from academic_core.domain.circuits.mathlab.teorema_rango_nulidad import teorema_rango_nulidad
+from academic_core.domain.circuits.mathlab.teorema_rouche_capelli import teorema_rouche_capelli
 
 
 # ============================================================================

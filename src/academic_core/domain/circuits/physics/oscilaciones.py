@@ -15,7 +15,6 @@ from typing import Any
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.mathlab.verify import (
     DISCREPANT,
-    NUMERIC_ONLY,
     VERIFIED,
     Seal,
 )
@@ -24,7 +23,6 @@ from academic_core.domain.circuits.physics.contrato import (
     error,
     falta,
     num,
-    unsupported,
 )
 
 

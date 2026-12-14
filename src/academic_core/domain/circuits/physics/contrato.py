@@ -14,16 +14,16 @@ import math
 from dataclasses import dataclass, field
 from typing import Any
 
-from academic_core.domain.circuits.mathlab.contract import Graph
+from academic_core.domain.circuits.mathlab.contrato import Graph
 from academic_core.domain.circuits.mathlab.trace import (
-    LEVELS,
+    LEVELS,  # noqa: F401 - reexportado: otros módulos lo importan desde aquí
     PASO,
     Trace,
 )
 from academic_core.domain.circuits.mathlab.verify import (
     DISCREPANT,
     NUMERIC_ONLY,
-    VERIFIED,
+    VERIFIED,  # noqa: F401 - reexportado: otros módulos lo importan desde aquí
     Seal,
 )
 from academic_core.errors import UnsupportedError, ValidationError

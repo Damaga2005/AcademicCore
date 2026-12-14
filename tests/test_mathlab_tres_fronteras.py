@@ -15,7 +15,8 @@ import pytest
 
 import academic_core.domain.circuits.mathlab as ML
 from academic_core.domain.circuits.mathlab import galois as GA
-from academic_core.domain.circuits.mathlab import integracion as IN
+from academic_core.domain.circuits.mathlab import integracion_base
+from academic_core.domain.circuits.mathlab import integracion_metodos
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import stirling as ST
 from academic_core.domain.circuits.mathlab.trace import Trace
@@ -33,7 +34,7 @@ def _calc(tipo, entrada):
                                "sqrt(cos(x)/sin(x))"])
 def test_raiz_de_tan_y_cot(f):
     g = mx.parse(f)
-    F = IN.primitiva(g, "x", Trace())
+    F = integracion_metodos.primitiva(g, "x", Trace())
     assert "Ei" not in mx.text(F) and "suma" not in mx.text(F)
     # derivada numérica frente al integrando donde es real
     for x in (0.2, 0.5, 0.9, 1.3):
@@ -58,10 +59,10 @@ def test_raiz_de_tan_en_la_calculadora():
     ("sin(2*exp(3*x))/(5*x)", "1/5*suma("),
 ])
 def test_serie_de_ei(f, cabeza):
-    g = IN._limpio(mx.parse(f))
-    F, _, puntos = IN.serie_exponencial(g, "x")
+    g = integracion_base._limpio(mx.parse(f))
+    F, _, puntos = integracion_metodos.serie_exponencial(g, "x")
     assert mx.text(F).startswith(cabeza)
-    ok, detalle = IN.comprueba_serie(F, g, "x", puntos)
+    ok, detalle = integracion_metodos.comprueba_serie(F, g, "x", puntos)
     assert ok, detalle
 
 
@@ -75,8 +76,8 @@ def test_sin_exp_sobre_x_verificada_y_definida():
 
 def test_serie_de_ei_contra_cuadratura():
     integrate = pytest.importorskip("scipy.integrate")
-    g = IN._limpio(mx.parse("sin(exp(x))/x"))
-    F, _, _ = IN.serie_exponencial(g, "x")
+    g = integracion_base._limpio(mx.parse("sin(exp(x))/x"))
+    F, _, _ = integracion_metodos.serie_exponencial(g, "x")
     exacto, _ = integrate.quad(lambda t: math.sin(math.exp(t)) / t, 0.5, 1.5,
                                epsabs=1e-13, epsrel=1e-13)
     assert abs(mx.valor_real(F, {"x": 1.5}) - mx.valor_real(F, {"x": 0.5}) - exacto) < 1e-10

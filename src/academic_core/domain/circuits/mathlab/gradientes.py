@@ -18,6 +18,9 @@ so a point where f is not smooth (a kink of a ReLU) shows up as «unreliable»
 instead of as a false discrepancy.
 
 Points are seeded (no ``random`` in the domain): the same call gives the same verdict.
+
+Spec: MATH_LAB ML-12 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: Componente, Informe, comprobar, comprobar_expresion.
 """
 
 from __future__ import annotations
@@ -25,7 +28,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable, Sequence
 
-from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import expresiones_ast
+from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
+from academic_core.domain.circuits.mathlab import mvexpr_walk
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import ValidationError
@@ -155,19 +160,19 @@ def comprobar(f: Callable[[list[float]], float],
     return informe
 
 
-def comprobar_expresion(f: mx.Expr, gradiente: dict[str, mx.Expr],
+def comprobar_expresion(f: expresiones_ast.Expr, gradiente: dict[str, expresiones_ast.Expr],
                         tolerancia: float = TOLERANCIA, semilla: int = V.SAMPLE_SEED,
                         trace: Trace | None = None) -> Informe:
     """The same, for a formula and a claimed gradient given as formulas."""
-    variables = sorted(mx.variables(f) | set().union(*(mx.variables(g)
+    variables = sorted(mvexpr_walk.variables(f) | set().union(*(mvexpr_walk.variables(g)
                                                        for g in gradiente.values())))
     faltan = [v for v in variables if v not in gradiente]
     if faltan:
         raise ValidationError(f"BAD_INPUT: falta la componente del gradiente en "
                               f"{', '.join(faltan)}")
 
-    def valor(e: mx.Expr, x: list[float]) -> float:
-        v = mx.valor_real(e, dict(zip(variables, x)))
+    def valor(e: expresiones_ast.Expr, x: list[float]) -> float:
+        v = mvexpr_evaluacion_especiales.valor_real(e, dict(zip(variables, x)))
         if v is None:
             raise ValueError("fuera del dominio")
         return float(v)

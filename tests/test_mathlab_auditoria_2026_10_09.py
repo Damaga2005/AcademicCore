@@ -9,10 +9,14 @@ import pkgutil
 import pytest
 
 import academic_core.domain.circuits.mathlab as pkg
-from academic_core.domain.circuits.mathlab import campos as CA
-from academic_core.domain.circuits.mathlab import contract as C
-from academic_core.domain.circuits.mathlab import fisica as FI
-from academic_core.domain.circuits.mathlab import graficas as G
+from academic_core.domain.circuits.mathlab import campos_base
+from academic_core.domain.circuits.mathlab import campos_induccion_rf
+from academic_core.domain.circuits.mathlab import campos_ondas_perfil
+from academic_core.domain.circuits.mathlab import contrato as C
+from academic_core.domain.circuits.mathlab import fisica_base
+from academic_core.domain.circuits.mathlab import mecanica_estadistica
+from academic_core.domain.circuits.mathlab import mecanica_potencial
+from academic_core.domain.circuits.mathlab import graficas_verificacion
 from academic_core.domain.circuits.mathlab import ramas as RA
 from academic_core.errors import ValidationError
 
@@ -29,7 +33,7 @@ def _bad_input(op, entrada):
 
 def test_faraday_acepta_angulo_en_texto():
     # antes: NameError, _angulo no existía en campos
-    r = CA.faraday(1, 50, 100, "0.01", theta="pi/3")
+    r = campos_induccion_rf.faraday(1, 50, 100, "0.01", theta="pi/3")
     assert r["fem_amp"] == pytest.approx(100 * 0.01 * 2 * math.pi * 50 * 0.5)
 
 
@@ -44,18 +48,18 @@ def test_faraday_signo_de_lenz():
 @pytest.mark.parametrize("x", [1.6e-19, 4.65e-26, 1.23456789e-7, 0.1])
 def test_float_conserva_su_valor(x):
     # antes: limit_denominator(10**9) hacía 1.6e-19 → 0 y recortaba cifras
-    assert FI._f(x) == x
-    assert CA._f(x) == x
+    assert fisica_base._f(x) == x
+    assert campos_base._f(x) == x
 
 
 def test_carga_del_electron_no_da_campo_nulo():
-    r = CA.e_anillo(1.6e-19, 0.1, 0.1)
+    r = campos_ondas_perfil.e_anillo(1.6e-19, 0.1, 0.1)
     k = 8.9875517923e9
     assert r["E"] == pytest.approx(k * 1.6e-19 * 0.1 / 0.02 ** 1.5, rel=1e-6)
 
 
 def test_maxwell_boltzmann_con_masa_en_float():
-    r = FI.maxwell_boltzmann(4.65e-26, 300)
+    r = mecanica_estadistica.maxwell_boltzmann(4.65e-26, 300)
     assert r  # antes: BAD_INPUT «m, T > 0» porque m se redondeaba a 0
 
 
@@ -97,7 +101,7 @@ def test_numero_enorme_es_bad_input():
 # --- limpieza ----------------------------------------------------------------------
 
 def test_graficas_all_solo_nombra_lo_que_existe():
-    assert all(hasattr(G, n) for n in G.__all__)
+    assert all(hasattr(_G, n) for n in graficas_verificacion.__all__)
 
 
 def test_ramas_dominio_de_no_arrastra_codigo_muerto():
@@ -107,4 +111,4 @@ def test_ramas_dominio_de_no_arrastra_codigo_muerto():
 
 def test_potencial_2d_no_arrastra_codigo_muerto():
     import inspect
-    assert "planck" not in inspect.getsource(FI.potencial_2d)
+    assert "planck" not in inspect.getsource(mecanica_potencial.potencial_2d)

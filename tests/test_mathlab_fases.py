@@ -10,8 +10,10 @@ from fractions import Fraction
 import pytest
 
 from academic_core.domain.circuits.mathlab import dominio as D
-from academic_core.domain.circuits.mathlab import ecuaciones as E
-from academic_core.domain.circuits.mathlab import inequaciones as I
+from academic_core.domain.circuits.mathlab import ecuaciones_base
+from academic_core.domain.circuits.mathlab import ecuaciones_casos
+from academic_core.domain.circuits.mathlab import inequaciones_base
+from academic_core.domain.circuits.mathlab import inequaciones_resolucion
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 PI = 3.141592653589793
@@ -35,11 +37,11 @@ PI = 3.141592653589793
 def test_lo_afine_seve_la_parte_constante(texto, coeficiente, constante):
     """``x + pi/3`` is ``(1, pi/3)`` and not «not affine».
 
-    ``trig._factores`` splits products and never splits a sum, so it handed the
+    ``trig_base._factores`` splits products and never splits a sum, so it handed the
     whole shifted argument back as ONE factor and every phase shift came out as
     «not affine». That is what made ``sen(x + pi/3) = 0`` unsolvable.
     """
-    a, b = E._afine(mx.parse(texto), "x")
+    a, b = ecuaciones_base._afine(mx.parse(texto), "x")
     assert a == coeficiente, texto
     assert mx.text(b) == constante, texto
 
@@ -51,7 +53,7 @@ def test_lo_no_afino_no_declara_escala(texto):
     Treating it as affine answers ``x = base``, which is a wrong number with the
     right shape and therefore the most dangerous kind.
     """
-    assert E._afine(mx.parse(texto), "x")[0] is None, texto
+    assert ecuaciones_base._afine(mx.parse(texto), "x")[0] is None, texto
 
 
 # ---------------------------------------------------------------------------
@@ -72,7 +74,7 @@ def test_lo_no_afino_no_declara_escala(texto):
 ])
 def test_la_fase_se_deshace_en_x_y_no_solo_en_la_variable_sustituida(ecuacion,
                                                                    base, paso):
-    r = E.resolver(ecuacion)
+    r = ecuaciones_casos.resolver(ecuacion)
     pares = {(mx.text(f.base), mx.text(f.paso)) for f in r.familias}
     assert (base, paso) in pares, (ecuacion, pares)
 
@@ -83,7 +85,7 @@ def test_la_fase_se_deshace_en_x_y_no_solo_en_la_variable_sustituida(ecuacion,
 ])
 def test_una_familia_deshecha_en_x_lo_dice_con_una_bandera(ecuacion):
     """``en_x`` is what stops a caller reading a ``u`` value as an ``x`` value."""
-    for familia in E.resolver(ecuacion).familias:
+    for familia in ecuaciones_casos.resolver(ecuacion).familias:
         assert familia.en_x is True, familia.texto("x")
 
 
@@ -93,7 +95,7 @@ def test_una_familia_que_no_se_puede_deshacer_lo_declara():
     The solver says so AND marks the family, because a hypothesis in a string is
     easy to drop and a boolean in a dataclass is not.
     """
-    familias = E.resolver("sin(sin(x)) = 0").familias
+    familias = ecuaciones_casos.resolver("sin(sin(x)) = 0").familias
     assert familias and all(f.en_x is False for f in familias)
 
 
@@ -105,7 +107,7 @@ def test_la_solucion_de_un_desplazamiento_satisface_la_ecuacion_original():
                      "cos(x - pi/2) = 0", "sin(x/2) = 1"):
         izquierda, derecha = ecuacion.split(" = ")
         f, cte = mx.parse(izquierda), mx.parse(derecha)
-        for familia in E.resolver(ecuacion).familias:
+        for familia in ecuaciones_casos.resolver(ecuacion).familias:
             for k in (-2, -1, 0, 1, 2, 3):
                 x = familia.miembro(k, "x")
                 a, b = mx.evaluate(f, {"x": mx.evaluate(x)}), mx.evaluate(cte)
@@ -175,7 +177,7 @@ def test_un_cero_inexistente_no_se_declara_cero():
     1/tan(x) has none and that is a fact — but a point where the denominator
     vanishes is a pole, and publishing it as a zero put 0 on the sign chart.
     """
-    ceros = I.ceros(mx.parse("sin(x)/x"), "x")
+    ceros = inequaciones_resolucion.ceros(mx.parse("sin(x)/x"), "x")
     assert [mx.text(v) for v in ceros] == ["1*pi"]
 
 
@@ -191,7 +193,7 @@ def test_un_cero_inexistente_no_se_declara_cero():
 ])
 def test_los_ceros_de_un_cociente_son_los_de_su_numerador_menos_los_polos(texto,
                                                                       ceros):
-    c = I.ceros(mx.parse(texto), "x")
+    c = inequaciones_resolucion.ceros(mx.parse(texto), "x")
     assert [mx.text(v) for v in c] == ceros, texto
 
 
@@ -203,10 +205,10 @@ def test_los_puntos_inexistentes_son_los_extremos_abiertos_y_no_los_cerrados():
     stop at a finite bound.
     """
     inexistentes = {p.texto() for p in
-                    I.puntos_inexistentes(mx.parse("asin(2*sin(x))"), "x")}
+                    inequaciones_resolucion.puntos_inexistentes(mx.parse("asin(2*sin(x))"), "x")}
     assert "0" not in inexistentes, inexistentes
     assert "1/2·π" in {p.texto() for p in
-                       I.puntos_inexistentes(mx.parse("tan(x)"), "x")}
+                       inequaciones_resolucion.puntos_inexistentes(mx.parse("tan(x)"), "x")}
 
 
 def test_un_cero_de_pi_se_reconoce_venga_como_venga():
@@ -216,13 +218,13 @@ def test_un_cero_de_pi_se_reconoce_venga_como_venga():
     been shifted, so a reader that missed it reported «no zeros» for a function
     full of them.
     """
-    from academic_core.domain.circuits.mathlab import trig
+    from academic_core.domain.circuits.mathlab import trig_base
 
     for texto, esperado in [("pi/3", Fraction(1, 3)), ("2*pi", Fraction(2)),
                             ("-pi/2", Fraction(-1, 2)), ("pi", Fraction(1)),
                             ("3*pi/4", Fraction(3, 4)), ("0", Fraction(0)),
                             ("x", None), ("1", None), ("pi + 1", None)]:
-        assert trig._multiplo_de_pi(mx.parse(texto)) == esperado, texto
+        assert trig_base._multiplo_de_pi(mx.parse(texto)) == esperado, texto
 
 
 def test_el_cero_de_un_senoide_desfasado_cae_donde_toca():
@@ -231,10 +233,10 @@ def test_el_cero_de_un_senoide_desfasado_cae_donde_toca():
     Reading the zero off the function instead of off the shifted argument was the
     whole error, and it was the same error for every phase.
     """
-    ceros = I.ceros(mx.parse("5*sin(x + pi/3)"), "x")
+    ceros = inequaciones_resolucion.ceros(mx.parse("5*sin(x + pi/3)"), "x")
     assert {mx.text(v) for v in ceros} == {"2/3*pi", "5/3*pi"}, ceros
     for v in ceros:
-        x = float(I._coeficiente_pi(v)) * PI
+        x = float(inequaciones_base._coeficiente_pi(v)) * PI
         valor = mx.evaluate(mx.parse("5*sin(x + pi/3)"), {"x": x})
         assert abs(valor.real) < 1e-9, (mx.text(v), valor)
     # and 0 is not one of them, which is what the engine used to say
@@ -264,7 +266,7 @@ def test_una_ecuacion_lineal_tiene_una_sola_solucion(ecuacion, solucion):
     the list. The quotient filter asks the DOMAIN now, which is the right
     dependency, and this case closes the equation for its own sake.
     """
-    r = E.resolver(ecuacion)
+    r = ecuaciones_casos.resolver(ecuacion)
     assert r.texto("x") == solucion, (ecuacion, r.texto("x"))
     assert r.sin_respuesta is False, ecuacion
 
@@ -272,17 +274,17 @@ def test_una_ecuacion_lineal_tiene_una_sola_solucion(ecuacion, solucion):
 def test_una_solucion_aislada_se_escribe_sin_la_familia():
     """A step of 0 is one value, and printing «x = 0 + 0·k» reads as «x is
     anything». The text of a single solution must say what it is."""
-    unica = E.resolver("2*x + 1 = 0").familias[0]
+    unica = ecuaciones_casos.resolver("2*x + 1 = 0").familias[0]
     assert unica.es_punto_unico
     assert unica.texto("x") == "x = -1/2"
-    familia = E.resolver("sin(x) = 0").familias[0]
+    familia = ecuaciones_casos.resolver("sin(x) = 0").familias[0]
     assert not familia.es_punto_unico
     assert "k" in familia.texto("x")
 
 
 def test_una_contradiccion_si_dice_que_no_hay_soluciones():
     """The one case where «no hay soluciones» IS the answer."""
-    r = E.resolver("1 = 2")
+    r = ecuaciones_casos.resolver("1 = 2")
     assert r.vacia and r.sin_respuesta is False
     assert r.texto("x") == "no hay soluciones"
 
@@ -290,7 +292,7 @@ def test_una_contradiccion_si_dice_que_no_hay_soluciones():
 def test_una_identidad_no_se_convierte_en_una_familia():
     """Every x solves x = x, and a family is not every x."""
     for ecuacion in ("x = x", "1 = 1", "0 = 0"):
-        assert E.resolver(ecuacion).sin_respuesta is True, ecuacion
+        assert ecuaciones_casos.resolver(ecuacion).sin_respuesta is True, ecuacion
 
 
 @pytest.mark.parametrize("ecuacion", ["x^2 = 0", "x^2 = 4", "sin(x) = x",
@@ -302,12 +304,12 @@ def test_lo_que_el_caso_lineal_no_resuelve_lo_niega(ecuacion):
     «the left side is a constant» and answering «no solutions» is a false answer
     delivered with the same confidence as a solved one.
     """
-    assert E.resolver(ecuacion).sin_respuesta is True, ecuacion
+    assert ecuaciones_casos.resolver(ecuacion).sin_respuesta is True, ecuacion
 
 
 def test_la_solucion_lineal_satisface_la_ecuacion_original():
     izquierda, derecha = "3*x - 7", "-13"
-    base = E.resolver(f"{izquierda} = {derecha}").familias[0].base
+    base = ecuaciones_casos.resolver(f"{izquierda} = {derecha}").familias[0].base
     a = mx.evaluate(mx.parse(izquierda), {"x": float(mx.exact_value(base))})
     b = mx.evaluate(mx.parse(derecha))
     assert abs(a.real - b.real) < 1e-12, (a, b)
@@ -326,15 +328,15 @@ def test_un_hueco_removible_se_distingue_de_un_polo():
     simplifies to cotangent, and cotangent IS defined at pi/2.
     """
     huecos = {(p.texto(), round(v, 12)) for p, v in
-              I.removibles(mx.parse("1/tan(x)"), "x")}
+              inequaciones_resolucion.removibles(mx.parse("1/tan(x)"), "x")}
     assert ("1/2\u00b7\u03c0", 0.0) in huecos, huecos
     assert all(p.texto() != "0" for p, _ in
-               I.removibles(mx.parse("1/tan(x)"), "x")), "0 is a pole of cotangent"
+               inequaciones_resolucion.removibles(mx.parse("1/tan(x)"), "x")), "0 is a pole of cotangent"
 
 
 def test_un_polo_no_se_declara_hueco_removible():
     for texto in ("tan(x)", "1/sin(x)", "cos(x)/sin(x)", "1/x", "sin(1/x)"):
-        assert I.removibles(mx.parse(texto), "x") == (), texto
+        assert inequaciones_resolucion.removibles(mx.parse(texto), "x") == (), texto
 
 
 @pytest.mark.parametrize("texto,punto,limite", [
@@ -348,20 +350,20 @@ def test_un_hueco_que_la_simplificacion_no_ve_tampoco_es_un_polo(texto, punto, l
     """sin(x)/x at 0 used to be listed here as a POLE, «the safe direction». It is
     a hole with limit 1, and calling it a pole was as false as inventing a limit.
     """
-    huecos = {p.texto(): v for p, v in I.removibles(mx.parse(texto), "x")}
+    huecos = {p.texto(): v for p, v in inequaciones_resolucion.removibles(mx.parse(texto), "x")}
     assert punto in huecos, (texto, huecos)
     assert abs(huecos[punto] - limite) < 1e-6, (texto, huecos)
 
 
 def test_una_expresion_sin_huecos_no_declara_ninguno():
-    assert I.removibles(mx.parse("sin(x)"), "x") == ()
+    assert inequaciones_resolucion.removibles(mx.parse("sin(x)"), "x") == ()
 
 
 def test_el_hueco_aparece_en_la_descripcion_de_la_grafica():
     """The gap T-23 left open: the hole exists and its limit is shown."""
-    from academic_core.domain.circuits.mathlab import graficas as G
+    from academic_core.domain.circuits.mathlab import graficas_caracteristicas
 
-    c = G.caracteristicas(mx.parse("1/tan(x)"))
+    c = graficas_caracteristicas.caracteristicas(mx.parse("1/tan(x)"))
     assert "hueco removible" in c.texto()
     assert "1/2\u00b7\u03c0" in c.texto()
     # and it is still listed as a discontinuity: it does not exist there
@@ -384,7 +386,7 @@ def test_un_cero_y_un_cero_por_pi_son_el_mismo_punto():
 
     assert D._comparacion_exacta(D.punto_pi(Fraction(0)), D.punto(Fraction(0))) == 0
     assert [i.texto() for i in
-            I.dominio(mx.parse("ln(x)"), "x").intervalos] == ["(0, \u221e)"]
+            inequaciones_resolucion.dominio(mx.parse("ln(x)"), "x").intervalos] == ["(0, \u221e)"]
 
 
 def test_dos_intervalos_abiertos_en_el_punto_compartido_no_se_funden():
@@ -418,4 +420,4 @@ def test_dos_intervalos_abiertos_en_el_punto_compartido_no_se_funden():
 ])
 def test_el_dominio_no_pierde_una_mitad_de_la_recta(texto, esperado):
     assert [i.texto() for i in
-            I.dominio(mx.parse(texto), "x").intervalos] == esperado, texto
+            inequaciones_resolucion.dominio(mx.parse(texto), "x").intervalos] == esperado, texto

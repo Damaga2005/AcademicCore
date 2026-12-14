@@ -14,7 +14,6 @@ import hashlib
 import math
 from dataclasses import dataclass, field
 from decimal import Decimal
-from fractions import Fraction
 
 from academic_core.domain.circuits.circuit import Circuit, Component
 from academic_core.errors import AcademicCoreError
@@ -22,7 +21,7 @@ from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 from academic_core.domain.circuits.circuits.invariantes import (
     InvarianteRota,
 )
-from academic_core.domain.circuits.circuits.pasos import Sello, Traza
+from academic_core.domain.circuits.circuits.pasos import Traza
 
 TIPOS = ("OP", "DC", "AC", "TRAN", "MC", "WORST", "SENS", "PARAM", "TF", "LAZO",
          "OBJETIVO", "OPTIM", "NOISE")
@@ -172,7 +171,7 @@ def espectro_de_onda(tiempos, valores, max_puntos: int = TOPO_ESPECTRO,
         VENTANAS,
         _ventana,
     )
-    from academic_core.domain.circuits.mathlab.senales import dft
+    from academic_core.domain.circuits.mathlab.senales_dtft_dft import dft
     if ventana not in VENTANAS:
         raise EntradaInvalida(f"ventana {ventana!r}: use {', '.join(VENTANAS)}")
     if not tiempos or len(tiempos) != len(valores):
@@ -643,9 +642,6 @@ def _con_valor(circuito: Circuit, ref: str, valor: Decimal) -> Circuit:
     """Copia con la pieza `ref` al valor dado **en unidades base** (lo que dan
     los barridos). Antes se escribía en la unidad de la pieza: un barrido de
     `R1 = 2 kohm` a 1000 Ω la ponía a 1000 kΩ."""
-    from academic_core.domain.circuits.circuits.metodo_comun import (
-        a_fraccion,
-    )
     from academic_core.domain.circuits.units import Quantity
     copia = Circuit(f"{circuito.name}@{ref}={valor}")
     for c in circuito.components:
@@ -1150,7 +1146,7 @@ def _mc(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     comprueba **reproducibilidad**, no que el resultado sea correcto: la
     corrección la contrasta la prueba T8-5 con la propagación teórica.
     """
-    from academic_core.domain.circuits.mathlab.probabilidad import cuantil_tabla
+    from academic_core.domain.circuits.mathlab.probabilidad_intervalos import cuantil_tabla
     from academic_core.domain.circuits.mna.analysis import (
         MCConfig, MCStatus, NormalDist, ObservableSpec, ParamAddress, UniformDist,
         run_monte_carlo_native,
@@ -1570,10 +1566,9 @@ def _param(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     if "pasos" in params:
         return _familia(circuito, params, traza)
     from academic_core.domain.circuits.mna.analysis import (
-        GridSpec, ObservableSpec, ParamAddress, ParamSweepConfig,
+        ObservableSpec, ParamAddress, ParamSweepConfig,
         solve_param_sweep,
     )
-    from academic_core.domain.circuits.circuits.solver import resolver_dc
     grid = _rejilla(params)
     obs = tuple(ObservableSpec("node_voltage", n)
                 for n in params.get("mira", ["out"]))

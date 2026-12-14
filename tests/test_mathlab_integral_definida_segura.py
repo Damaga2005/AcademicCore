@@ -13,7 +13,7 @@ import math
 import pytest
 
 import academic_core.domain.circuits.mathlab as ML
-from academic_core.domain.circuits.mathlab import continuidad as K
+from academic_core.domain.circuits.mathlab import precondiciones_barrow as K
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.symbolic import integrate as I
@@ -51,7 +51,7 @@ def test_un_polo_entre_los_puntos_de_prueba_ya_no_pasa(texto, antes):
 
     The verdict «diverge» is the result itself (2026-10-07): a result with neither an
     exact nor an approximate value broke the §5.9 contract (``validar_forma``)."""
-    from academic_core.domain.circuits.mathlab import contract as C
+    from academic_core.domain.circuits.mathlab import contrato as C
 
     r = _calcula(texto)
     assert r.aproximado is None, (texto, r.aproximado, antes)

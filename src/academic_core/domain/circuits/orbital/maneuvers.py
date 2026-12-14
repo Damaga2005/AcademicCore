@@ -66,6 +66,9 @@ from academic_core.domain.circuits.orbital.transfers import (
     hohmann_transfer,
 )
 
+def _fail(status: ControlStatus, message: str) -> ControlError:
+    return ControlError(status, message)
+
 MANEUVERS_VERSION = "ae-maneuvers/2"
 
 IMPULSIVE_HYPOTHESES = (

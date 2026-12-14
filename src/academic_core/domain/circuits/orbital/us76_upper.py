@@ -35,7 +35,7 @@ from functools import lru_cache
 
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
 from academic_core.domain.circuits.math import make_context
-from academic_core.domain.circuits.orbital.transfers import Check, compare, compare_abs
+from academic_core.domain.circuits.orbital.transfers import Check, compare
 
 UPPER_ATMOSPHERE_VERSION = "ae-us76-upper/1"
 

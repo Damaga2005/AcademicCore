@@ -19,6 +19,9 @@ Implementación analítica exacta de problemas clásicos de la física-matemáti
 Doble camino de verificación:
 - Evaluación del residuo de la EDP y de las condiciones de contorno mediante diferencias
   finitas en una malla interior de prueba.
+
+Spec: MATH_LAB §17 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: ModoEDP, ResultadoEDP, laplace_rectangulo, calor_2d, ondas_2d.
 """
 
 from __future__ import annotations
@@ -26,7 +29,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
+from academic_core.domain.circuits.mathlab import mvexpr_parser
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import ValidationError
@@ -74,14 +78,14 @@ def laplace_rectangulo(a: float = 1.0, b: float = 1.0, f_arriba: str = "sin(pi*x
     # Por cuadratura numérica precisa (Simpson 1000 pasos)
     N_pasos = 1000
     dx = a / N_pasos
-    f_expr = mx.parse(f_arriba)
+    f_expr = mvexpr_parser.parse(f_arriba)
 
     for n in range(1, n_modos + 1):
         # A_n = (2/a) ∫₀ᵃ f(x) sin(nπx/a) dx
         integral = 0.0
         for step in range(N_pasos + 1):
             x = step * dx
-            fx = mx.valor_real(f_expr, {"x": x})
+            fx = mvexpr_evaluacion_especiales.valor_real(f_expr, {"x": x})
             if fx is None:
                 continue
             peso = 1.0 if step in (0, N_pasos) else (4.0 if step % 2 == 1 else 2.0)
@@ -132,7 +136,7 @@ def calor_2d(a: float = 1.0, b: float = 1.0, difusividad: float = 1.0,
                  f"Calor 2D en [0, {a}] × [0, {b}] con k={difusividad}, u₀ = {u0_expr}",
                  why="Cada modo espacial sin(nπx/a)sin(mπy/b) decae exponencialmente con tasa λ_nm = kπ²(n²/a² + m²/b²)")
 
-    f_u0 = mx.parse(u0_expr)
+    f_u0 = mvexpr_parser.parse(u0_expr)
     modos: list[ModoEDP] = []
     terminos_str: list[str] = []
 
@@ -147,7 +151,7 @@ def calor_2d(a: float = 1.0, b: float = 1.0, difusividad: float = 1.0,
                 x = (i + 0.5) * dx
                 for j in range(Ny):
                     y = (j + 0.5) * dy
-                    u_val = mx.valor_real(f_u0, {"x": x, "y": y})
+                    u_val = mvexpr_evaluacion_especiales.valor_real(f_u0, {"x": x, "y": y})
                     if u_val is not None:
                         integral += u_val * math.sin(n * math.pi * x / a) * math.sin(m * math.pi * y / b) * dx * dy
             Cnm = integral * (4.0 / (a * b))
@@ -192,7 +196,7 @@ def ondas_2d(a: float = 1.0, b: float = 1.0, c: float = 1.0,
                 f"Membrana 2D en [0, {a}] × [0, {b}] con c={c}, u₀ = {u0_expr}",
                 why="Modos normales con frecuencias propias ω_nm = cπ √(n²/a² + m²/b²)")
 
-    f_u0 = mx.parse(u0_expr)
+    f_u0 = mvexpr_parser.parse(u0_expr)
     modos: list[ModoEDP] = []
     terminos_str: list[str] = []
 
@@ -206,7 +210,7 @@ def ondas_2d(a: float = 1.0, b: float = 1.0, c: float = 1.0,
                 x = (i + 0.5) * dx
                 for j in range(Ny):
                     y = (j + 0.5) * dy
-                    u_val = mx.valor_real(f_u0, {"x": x, "y": y})
+                    u_val = mvexpr_evaluacion_especiales.valor_real(f_u0, {"x": x, "y": y})
                     if u_val is not None:
                         integral += u_val * math.sin(n * math.pi * x / a) * math.sin(m * math.pi * y / b) * dx * dy
             Anm = integral * (4.0 / (a * b))

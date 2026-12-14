@@ -22,7 +22,7 @@ import sympy as sp
 
 from academic_core.domain.circuits.mathlab import derive_mv
 from academic_core.domain.circuits.mathlab import mvexpr as mx
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.symbolic import expr as SE
 from academic_core.domain.circuits.symbolic import integrate as I
 
@@ -72,9 +72,9 @@ def test_bicuadrada_de_s_irracional(q):
 def test_camino_algebraico_se_elige_bien(q, algebraico):
     """x⁴ + Q con Q cuadrado racional se queda en el camino antiguo; el otro
     necesita aritmética sobre ℚ(√Q, √(2√Q))."""
-    from academic_core.domain.circuits.mathlab import primitivas as PR
+    from academic_core.domain.circuits.mathlab import primitivas_factorizacion
     poli = [Fraction(q), Fraction(0), Fraction(0), Fraction(0), Fraction(1)]
-    assert PR._biquedrada_irracional(poli) is algebraico
+    assert primitivas_factorizacion._biquedrada_irracional(poli) is algebraico
 
 
 def _deriva_y_comprueba(integrando: str, var: str) -> str:

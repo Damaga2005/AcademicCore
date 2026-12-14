@@ -10,12 +10,12 @@ from __future__ import annotations
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import graficas as G
+from academic_core.domain.circuits.mathlab import graficas_caracteristicas
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 
 def k(texto):
-    return G.caracteristicas(mx.parse(texto))
+    return graficas_caracteristicas.caracteristicas(mx.parse(texto))
 
 
 @pytest.mark.parametrize("texto", ["3*cos(x)-sqrt(3)/2", "tan(x+pi/2)-sqrt(3)/2",

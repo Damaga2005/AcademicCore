@@ -41,11 +41,11 @@ from fractions import Fraction
 import pytest
 
 from academic_core.domain.circuits.mathlab import bases
-from academic_core.domain.circuits.mathlab import divisibility as DIV
-from academic_core.domain.circuits.mathlab import fractions as FR
-from academic_core.domain.circuits.mathlab import integer as INT
+from academic_core.domain.circuits.mathlab import divisibilidad as DIV
+from academic_core.domain.circuits.mathlab import fracciones as FR
+from academic_core.domain.circuits.mathlab import aritmetica_entera as INT
 from academic_core.domain.circuits.mathlab import mvexpr as mx
-from academic_core.domain.circuits.mathlab import polynomials as PO
+from academic_core.domain.circuits.mathlab import polinomios_una_variable as PO
 from academic_core.domain.circuits.mathlab import trace as TR
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.errors import  ValidationError

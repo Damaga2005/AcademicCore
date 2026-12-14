@@ -1,0 +1,198 @@
+# SPDX-License-Identifier: MIT
+"""Calculadoras de metodo_numerico, primitiva y aplicacion_integral, registradas en el contrato (§5.9).
+
+Spec: MATH_LAB ML-0 (`docs/labs/MATH_LAB.md`).
+Procedencia: escisión por tema de ``calculadoras_metodos_numericos.py``; el código se mueve sin cambios.
+
+Incluye: Operaciones registradas en el contrato: primitiva, metodo_numerico, aplicacion_integral.
+"""
+
+from __future__ import annotations
+
+from fractions import Fraction
+
+from academic_core.domain.circuits.mathlab import contrato as C
+from academic_core.domain.circuits.mathlab import expresiones_ast
+from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
+from academic_core.domain.circuits.mathlab import mvexpr_presentacion
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.mathlab.calculadoras_base import (
+    _diccionario,
+    _expr,
+    _expresion_de,
+    _finalizar,
+    _primitiva_por_metodo,
+    _real_exacto,
+    _una_variable,
+)
+from academic_core.domain.circuits.mathlab.calculadoras_integrales import (
+    _grafica_primitiva,
+)
+from academic_core.domain.circuits.mathlab.trace import Trace
+
+
+def _metodo_numerico(peticion: C.Peticion) -> C.Resultado:
+    """ML-2 (T12): ``{"metodo": "biseccion"|"newton"|"punto_fijo"|"trapecios"|"simpson"|
+    "interpolacion", ...}``."""
+    from academic_core.domain.circuits.mathlab import calculo_extra as CX
+
+    e = _diccionario(peticion.entrada, "metodo_numerico")
+    metodo = str(e.get("metodo"))
+    trace = Trace()
+    if metodo == "interpolacion":
+        trace.metodo("metodo_numerico.interpolacion",
+                     "Lagrange: el polinomio que pasa por todos los puntos",
+                     why="con n+1 puntos hay un único polinomio de grado n "
+                         "que pasa por ellos, y la forma de Lagrange lo da sin "
+                         "resolver un sistema; por eso se prefiere a la "
+                         "forma de Vandermonde, que sí hay que resolver")
+        p = CX.lagrange(e["puntos"])
+        ok = all(abs(mvexpr_evaluacion_especiales.valor_real(p, {"x": float(Fraction(str(x)))}) - float(Fraction(str(y))))
+                 < 1e-12 for x, y in e["puntos"])
+        sello = V.Seal(V.VERIFIED if ok else V.DISCREPANT, "pasa por todos los puntos", "")
+        return _finalizar(peticion, trace, f"P(x) = {mvexpr_presentacion.text(p)}", aproximado=None, sello=sello)
+    f = _expresion_de(e, "expr", "f", "g")
+    var = str(e.get("var") or "x")
+    if metodo == "biseccion":
+        trace.metodo("metodo_numerico.biseccion",
+                     "bisección: se parte el intervalo por la mitad",
+                     why="solo necesita que el signo cambie en los extremos, "
+                         "así que funciona con cualquier continua y no exige "
+                         "derivada; además acota el error a la mitad en cada "
+                         "paso, garantía que Newton no da")
+        r = CX.biseccion(f, var, float(e["a"]), float(e["b"]), float(e.get("tol", 1e-8)))
+    elif metodo == "newton":
+        trace.metodo("metodo_numerico.newton",
+                     "Newton-Raphson: x − f(x)/f'(x)",
+                     why="es cuadráticamente convergente cuando f' no se "
+                         "anula cerca de la raíz, así que llega antes que la "
+                         "bisección; a cambio exige derivada y un inicio "
+                         "razonable, y si f' se anula el paso no está "
+                         "definido: por eso se avisa en vez de continuar")
+        r = CX.newton(f, var, float(e["x0"]))
+    elif metodo == "punto_fijo":
+        trace.metodo("metodo_numerico.punto_fijo",
+                     "punto fijo: x ← g(x), con |g'(x)| < 1 en la raíz",
+                     why="solo converge si la derivada de g tiene módulo "
+                         "menor que uno; esa condición se comprueba y se avisa "
+                         "porque fuera de ella el método diverge en lugar de "
+                         "fallar despacio")
+        r = CX.punto_fijo(f, var, float(e["x0"]), float(e["a"]), float(e["b"]))
+    elif metodo in ("trapecios", "simpson"):
+        trace.metodo(
+            f"metodo_numerico.{metodo}",
+            ("trapecios: regla del trapecio" if metodo == "trapecios"
+             else "Simpson: pesos 1, 4, 2, 4, …, 1"),
+            why=("se integra f linearizando cada tramo, con error de orden "
+                 "h²; simple y siempre aplicable, que es lo que se busca "
+                 "cuando f no tiene primitiva conocida"
+                 if metodo == "trapecios" else
+                 "se ajusta una parábola por cada par de tramos, lo que sube "
+                 "el error a h⁴ con los mismos datos: por eso se elige antes "
+                 "que trapecios si f es suave"))
+        r = CX.cuadratura(f, var, _expr(str(e["a"])), _expr(str(e["b"])), int(e.get("n", 10)),
+                          metodo)
+    else:
+        raise C.error("BAD_INPUT", "metodo = biseccion | newton | punto_fijo | trapecios | "
+                                   "simpson | interpolacion")
+    for fila in r.filas[:60]:
+        trace.regla(f"{metodo}.paso", " | ".join(f"{v:.10g}" if isinstance(v, float) else str(v)
+                                                  for v in fila))
+    sello = V.Seal(V.NUMERIC_ONLY, f"método numérico ({r.metodo})", r.nota)
+    return _finalizar(peticion, trace, r.texto(), aproximado=r.resultado, sello=sello)
+
+
+
+
+def _primitiva_metodo_op(peticion: C.Peticion) -> C.Resultado:
+    """ML-2 (T8): ``{"expr": "(x+3)/(x^2-3*x+2)", "metodo": "fracciones_simples"|"sustitucion"}``."""
+    from academic_core.domain.circuits.mathlab import primitivas_sustitucion
+
+    e = peticion.entrada
+    f = _expresion_de(e, "expr", "f")
+    var = str(e.get("var") or "x")
+    trace = Trace()
+    F = _primitiva_por_metodo(f, var, str(e.get("metodo") or "auto"), trace)
+    ok, detalle = primitivas_sustitucion.comprueba(F, f, var)
+    trace.verificacion("primitiva.derivada", detalle)
+    sello = V.Seal(V.VERIFIED if ok else V.DISCREPANT, "derivando la primitiva", detalle)
+    grafica = _grafica_primitiva(f, F, var) if F is not None else None
+    return _finalizar(peticion, trace, F, aproximado=None, sello=sello, grafica=grafica)
+
+
+def _grafica_area_entre(f: expresiones_ast.Expr, g: expresiones_ast.Expr, var: str, a, b, n_puntos: int = 120) -> C.Graph | None:
+    try:
+        xa, xb = float(mvexpr_evaluacion_especiales.valor_real(a, {})), float(mvexpr_evaluacion_especiales.valor_real(b, {}))
+        x_min, x_max = min(xa, xb), max(xa, xb)
+        margin = max((x_max - x_min) * 0.15, 0.5)
+        x_start, x_end = x_min - margin, x_max + margin
+        paso = (x_end - x_start) / (n_puntos - 1)
+        xs, ys_f, ys_g = [], [], []
+        for k in range(n_puntos):
+            x = x_start + k * paso
+            xs.append(x)
+            vf = mvexpr_evaluacion_especiales.valor_real(f, {var: x})
+            vg = mvexpr_evaluacion_especiales.valor_real(g, {var: x})
+            ys_f.append(float("nan") if vf is None or vf != vf else float(vf))
+            ys_g.append(float("nan") if vg is None or vg != vg else float(vg))
+        return C.Graph(
+            series=(
+                C.Serie(f"f({var}) = {mvexpr_presentacion.pretty(f)}", tuple(xs), tuple(ys_f)),
+                C.Serie(f"g({var}) = {mvexpr_presentacion.pretty(g)}", tuple(xs), tuple(ys_g)),
+            ),
+            x_label=var,
+            y_label="y",
+            description=f"Área entre {mvexpr_presentacion.pretty(f)} y {mvexpr_presentacion.pretty(g)} en el intervalo [{mvexpr_presentacion.text(a)}, {mvexpr_presentacion.text(b)}]",
+        )
+    except Exception:
+        return None
+
+
+def _aplicacion_integral(peticion: C.Peticion) -> C.Resultado:
+    """ML-2 (T9): ``{"tipo": "area"|"volumen"|"longitud", "f": ..., "g": ..., "a", "b",
+    "eje": "x"|"y"}``."""
+    from academic_core.domain.circuits.mathlab import calculo_extra as CX
+
+    e = _diccionario(peticion.entrada, "aplicacion_integral")
+    tipo = str(e.get("tipo", "area"))
+    f = _expresion_de(e, "f", "expr")
+    var = str(e.get("var") or "x")
+    a, b = _real_exacto(e["a"], "el extremo a"), _real_exacto(e["b"], "el extremo b")
+    _una_variable(f, var)
+    trace = Trace()
+    trace.metodo(f"aplicacion_integral.{tipo}",
+                 "el área, el volumen o la longitud se hacen integral",
+                 why="en las tres la respuesta es un área: la del recorte entre "
+                     "dos curvas, la del cuerpo de revolución (π·f²) o la de "
+                     "la franja (√(1 + f′²)). Reducirlas a una integral es lo que "
+                     "permite usar las técnicas anteriores en lugar de un "
+                     "cálculo aparte para cada problema")
+    grafica = None
+    if tipo == "area":
+        g = _expr(str(e.get("g", "0")))
+        _una_variable(g, var, "g")
+        r = CX.area_entre(f, g, var, a, b, trace)
+        grafica = _grafica_area_entre(f, g, var, a, b)
+    elif tipo == "volumen":
+        r = CX.volumen_revolucion(f, var, a, b, str(e.get("eje", "x")), trace)
+    elif tipo == "longitud":
+        r = CX.longitud_arco(f, var, a, b, trace)
+    else:
+        raise C.error("BAD_INPUT", "tipo = area | volumen | longitud")
+    if r.exacto is None:
+        sello = V.Seal(V.NUMERIC_ONLY, "Simpson con 4000 subintervalos", r.texto())
+    else:
+        exacto = float(mvexpr_evaluacion_especiales.valor_real(r.exacto, {}))
+        ok = abs(exacto - r.aproximado) < 1e-7 * max(1.0, abs(exacto))
+        sello = V.Seal(V.VERIFIED if ok else V.DISCREPANT, "Barrow frente a Simpson",
+                       f"{exacto:.10g} / {r.aproximado:.10g}")
+    return _finalizar(peticion, trace, r.texto(), aproximado=None, sello=sello, grafica=grafica)
+
+# ---------------------------------------------------------------------------
+# T-11, T-12, T-13: ramas, ecuaciones e inecuaciones
+# ---------------------------------------------------------------------------
+
+
+C.registrar("primitiva", _primitiva_metodo_op)
+C.registrar("metodo_numerico", _metodo_numerico)
+C.registrar("aplicacion_integral", _aplicacion_integral)

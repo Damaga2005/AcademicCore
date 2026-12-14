@@ -58,8 +58,7 @@ from academic_core.domain.circuits.circuits.tramos import (
     ModeloDiodo, ModeloInconsistente, _nuevo_ref, _qty,
 )
 from academic_core.domain.circuits.circuits.tramos_bjt import (
-    ESTADOS_BJT, ModeloBJTTramos, estados_bjt, SolucionTramosBJT, _comprueba, _equivalente, _kcl, _lee,
-    _tension, caracteristica_bjt, niveles_logicos, solve_piecewise_bjt,
+    ModeloBJTTramos, estados_bjt, SolucionTramosBJT, _comprueba, _equivalente, _kcl, _tension, caracteristica_bjt, niveles_logicos, solve_piecewise_bjt,
 )
 from academic_core.domain.circuits.circuits.tramos import _estados_de
 

@@ -243,7 +243,7 @@ Lo que T-23_NO hace, declarado:
 
 - ~~**Asíntotas horizontales y oblicuas.** Necesitan el límite en el infinito y no hay
   motor de límites.~~ **FALSO, y era el más peligroso de los tres**: no es que
-  faltara el motor, es que **existe** (`mathlab/limites.py`) y lleva el
+  faltara el motor, es que **existe** (`mathlab/crecimiento_asintotas.py`) y lleva el
   razonamiento que esta misma línea usaba como excusa. `orden_en_infinito()` saca
   el orden de crecimiento **por aritmética y nunca por muestreo** — que es
   exactamente la objeción que se planteará aquí: un senoide da diez «límites» distintos

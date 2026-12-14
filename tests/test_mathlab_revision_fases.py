@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 
 import academic_core.domain.circuits.mathlab as ML
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.errors import ValidationError
@@ -64,11 +64,11 @@ def test_impropia_da_el_valor_con_el_integrador_de_ml2():
 
 
 def test_ml8_devuelve_el_sello_discrepa(monkeypatch):
-    from academic_core.domain.circuits.mathlab import laplace as LP
 
     def roto(*_a, **_k):
         raise ValidationError("DISCREPANT: plantado")
-    monkeypatch.setattr(LP, "transformada", roto)
+    from academic_core.domain.circuits.mathlab import laplace_directa
+    monkeypatch.setattr(laplace_directa, "transformada", roto)
     r = pedir("laplace", "t*u(t-1)")
     assert r.sello.verdict == V.DISCREPANT and "plantado" in r.sello.detail
 

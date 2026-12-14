@@ -47,6 +47,9 @@ Serialisation
 :func:`from_text` reads it back, so a trace can be stored, sent between
 laboratories and replayed. Fields are bounded; a longer value is refused rather
 than silently truncated.
+
+Spec: MATH_LAB ML-0 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: Step, Trace.
 """
 
 from __future__ import annotations

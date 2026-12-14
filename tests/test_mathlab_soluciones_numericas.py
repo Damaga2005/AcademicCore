@@ -13,8 +13,9 @@ import random
 import pytest
 
 import academic_core.domain.circuits.mathlab as ML
-from academic_core.domain.circuits.mathlab import ecuaciones as E
-from academic_core.domain.circuits.mathlab import inequaciones as I
+from academic_core.domain.circuits.mathlab import ecuaciones_casos
+from academic_core.domain.circuits.mathlab import inequaciones_base
+from academic_core.domain.circuits.mathlab import inequaciones_cartas
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 
@@ -24,8 +25,8 @@ from academic_core.domain.circuits.mathlab import mvexpr as mx
     "1/2*cos(x)+2*tan(2*x) = -1/2",
 ])
 def test_toda_solucion_de_un_periodo_esta_y_cumple(ecuacion):
-    r = E.resolver(ecuacion)
-    izquierda, derecha = E.separar(ecuacion)
+    r = ecuaciones_casos.resolver(ecuacion)
+    izquierda, derecha = ecuaciones_casos.separar(ecuacion)
     g = mx.parse(f"({izquierda}) - ({derecha})")
     for raiz in r.aproximadas:
         assert raiz.certificada
@@ -45,7 +46,7 @@ def test_toda_solucion_de_un_periodo_esta_y_cumple(ecuacion):
 
 
 def test_sin_soluciones_reales_se_certifica():
-    r = E.resolver("2*cos(x+pi/6)^2+2*cos(x+pi/3)^2 = 0")
+    r = ecuaciones_casos.resolver("2*cos(x+pi/6)^2+2*cos(x+pi/3)^2 = 0")
     assert r.sin_soluciones_reales
     assert r.texto("x") == "no hay soluciones reales"
 
@@ -56,8 +57,8 @@ def test_sin_soluciones_reales_se_certifica():
 def test_la_inecuacion_sin_ceros_exactos_se_resuelve_numericamente(texto):
     r = ML.calcular(ML.Peticion("resolver_inequidad", texto))
     assert "extremos numéricos" in r.exacto
-    s = I.resolver_inequidad_numerica(texto)
-    op, iz, de = I._separa(texto)
+    s = inequaciones_cartas.resolver_inequidad_numerica(texto)
+    op, iz, de = inequaciones_base._separa(texto)
     g = mx.parse(f"({iz}) - ({de})")
     rng = random.Random(3)
     for _ in range(2000):
@@ -72,7 +73,7 @@ def test_la_inecuacion_sin_ceros_exactos_se_resuelve_numericamente(texto):
 def test_una_raiz_en_el_inicio_del_periodo_no_se_escapa_y_sale_exacta():
     """x = 0 cambia de signo justo a la izquierda de 0 en coma flotante; 0 y pi
     son exactas y se prueban sustituyendo (2026-10-06)."""
-    r = E.resolver("tan(3*x-pi/4)+sin(x) = -1")
+    r = ecuaciones_casos.resolver("tan(3*x-pi/4)+sin(x) = -1")
     textos = [f.texto("x") for f in r.familias]
     assert any(t.startswith("x = 0 ") for t in textos), textos
     assert any(t.startswith("x = π ") for t in textos), textos

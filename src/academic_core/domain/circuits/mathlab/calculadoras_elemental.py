@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: MIT
+"""Auditoría 2026-10-17: calculadoras elementales de §8.2 que faltaban.
+
+Operaciones ``triangulo``, ``porcentajes``, ``impuestos`` y
+``transformacion_grafica`` (ver :mod:`elemental`).
+
+Spec: MATH_LAB §8.2 (`docs/labs/MATH_LAB.md`).
+Incluye: Operaciones registradas en el contrato: triangulo, porcentajes, impuestos, transformacion_grafica.
+"""
+
+from __future__ import annotations
+
+from academic_core.domain.circuits.mathlab import contrato as C
+from academic_core.domain.circuits.mathlab import elemental as EL
+from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.mathlab.calculadoras_base import (
+    _finalizar,
+    con_discrepancia,
+)
+from academic_core.domain.circuits.mathlab.trace import Trace
+
+
+def _dict(peticion: C.Peticion, que: str) -> dict:
+    e = peticion.entrada
+    if not isinstance(e, dict):
+        raise C.error("BAD_INPUT", f"se espera un diccionario para «{que}»")
+    return e
+
+
+def _ok(peticion, trace, exacto, metodo, detalle="", aproximado=None, grafica=None, avisos=()):
+    return _finalizar(peticion, trace, exacto, aproximado=aproximado,
+                      sello=V.Seal(V.VERIFIED, metodo, detalle), grafica=grafica,
+                      avisos=tuple(avisos))
+
+
+@con_discrepancia
+def _triangulo(peticion: C.Peticion) -> C.Resultado:
+    """``{"a": 5, "b": 7, "C": 60}`` (lados a, b, c; ángulos A, B, C en grados)."""
+    e = _dict(peticion, "triangulo")
+    trace = Trace()
+    sols = EL.triangulo(e, trace)
+
+    def txt(t):
+        return (f"a = {t['a']:.6g}, b = {t['b']:.6g}, c = {t['c']:.6g}; A = {t['A']:.6g}°, "
+                f"B = {t['B']:.6g}°, C = {t['C']:.6g}°; área = {t['area']:.6g}")
+    texto = " | ".join(f"triángulo {i + 1}: {txt(t)}" for i, t in enumerate(sols)) \
+        if len(sols) > 1 else txt(sols[0])
+    avisos = ("caso ambiguo: dos triángulos cumplen los datos",) if len(sols) > 1 else ()
+    return _ok(peticion, trace, texto, "teoremas del seno y del coseno",
+               "suma de ángulos, seno, coseno y Herón comprobados",
+               aproximado=sols[0]["area"], avisos=avisos)
+
+
+@con_discrepancia
+def _porcentajes(peticion: C.Peticion) -> C.Resultado:
+    """``{"calculo": "regla_tres", "a": 3, "b": 12, "c": 5, "tipo": "directa"}``,
+    ``{"calculo": "variacion", "inicial": 80, "final": 100}`` o
+    ``{"calculo": "encadenadas", "porcentajes": [20, -20]}``."""
+    e = _dict(peticion, "porcentajes")
+    calculo = str(e.get("calculo", "variacion"))
+    trace = Trace()
+    if calculo == "regla_tres":
+        x = EL.regla_de_tres(e["a"], e["b"], e["c"], str(e.get("tipo", "directa")), trace)
+        return _ok(peticion, trace, f"x = {x}", f"regla de tres {e.get('tipo', 'directa')}",
+                   "proporción conservada", aproximado=float(x))
+    if calculo == "variacion":
+        p = EL.variacion_porcentual(e["inicial"], e["final"], trace)
+        return _ok(peticion, trace, f"{p} %", "variación porcentual",
+                   "reconstruye el valor final", aproximado=float(p))
+    if calculo == "encadenadas":
+        p = EL.encadenadas(e["porcentajes"], trace)
+        return _ok(peticion, trace, f"variación total {p} %", "producto de factores",
+                   "paso a paso sobre 100", aproximado=float(p))
+    raise C.error("BAD_INPUT", f"cálculo desconocido: {calculo}")
+
+
+@con_discrepancia
+def _impuestos(peticion: C.Peticion) -> C.Resultado:
+    """``{"base": 30000, "tramos": [[12450, 19], [20200, 24], [35200, 30], [null, 37]]}``."""
+    e = _dict(peticion, "impuestos")
+    trace = Trace()
+    r = EL.impuestos(e["base"], e["tramos"], trace)
+    texto = (f"cuota = {r['cuota']} ({float(r['cuota']):.2f}); tipo medio "
+             f"{float(r['tipo_medio']):.4g} %; tipo marginal {r['tipo_marginal']} %")
+    return _ok(peticion, trace, texto, "tramos marginales y cuota acumulada",
+               f"un tipo único del {r['tipo_marginal']} % daría {float(r['tipo_unico_erroneo']):.2f}",
+               aproximado=float(r["cuota"]))
+
+
+@con_discrepancia
+def _transformacion_grafica(peticion: C.Peticion) -> C.Resultado:
+    """``{"f": "x^2", "a": -2, "b": 1, "c": 3, "d": 1}`` → g(x) = a·f(b·(x − c)) + d."""
+    e = _dict(peticion, "transformacion_grafica")
+    trace = Trace()
+    var = str(e.get("var", "x"))
+    r = EL.transformacion_grafica(e["f"], e.get("a", 1), e.get("b", 1), e.get("c", 0),
+                                  e.get("d", 0), var, trace)
+    xs = [-4 + 8 * k / 160 for k in range(161)]
+    series = []
+    for nombre, ex in (("f", r["f_expr"]), ("g", r["g_expr"])):
+        pts = [(x, mvexpr_evaluacion_especiales.valor_real(ex, {var: x})) for x in xs]
+        pts = [(x, y) for x, y in pts if y is not None]
+        series.append(C.Serie(nombre, tuple(x for x, _ in pts), tuple(y for _, y in pts), ()))
+    g = C.Graph(series=tuple(series), x_label=var, y_label="y",
+                description="f y su transformada g")
+    return _ok(peticion, trace, f"g({var}) = {r['g']}; " + "; ".join(r["pasos"]),
+               "transformación paso a paso", "puntos de f llevados sobre g", grafica=g)
+
+
+C.registrar("triangulo", _triangulo)
+C.registrar("porcentajes", _porcentajes)
+C.registrar("impuestos", _impuestos)
+C.registrar("transformacion_grafica", _transformacion_grafica)

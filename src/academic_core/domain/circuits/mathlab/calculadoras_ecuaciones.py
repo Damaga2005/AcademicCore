@@ -1,0 +1,616 @@
+# SPDX-License-Identifier: MIT
+"""Calculadoras de resolver, resolver_inequidad, ramas, aproximar y caracteristicas, registradas en el contrato (§5.9).
+
+Spec: MATH_LAB ML-0 (`docs/labs/MATH_LAB.md`).
+Procedencia: escisión por tema de ``calculadoras_ecuaciones.py``; el código se mueve sin cambios.
+
+Incluye: Operaciones registradas en el contrato: resolver, resolver_inequidad, ramas, aproximar, caracteristicas.
+"""
+
+from __future__ import annotations
+
+from fractions import Fraction
+
+from academic_core.domain.circuits.mathlab import contrato as C
+from academic_core.domain.circuits.mathlab import expresiones_ast
+from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
+from academic_core.domain.circuits.mathlab import mvexpr_parser
+from academic_core.domain.circuits.mathlab import mvexpr_presentacion
+from academic_core.domain.circuits.mathlab import mvexpr_valor_exacto
+from academic_core.domain.circuits.mathlab import mvexpr_walk
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.mathlab.calculadoras_base import (
+    _comprobacion_independiente,
+    _expr,
+    _expresion_de,
+    _finalizar,
+    _objetivo_declarado,
+    _saca_signo,
+)
+from academic_core.domain.circuits.mathlab.trace import Trace
+from academic_core.errors import UnsupportedError
+
+
+def _resolver(peticion: C.Peticion) -> C.Resultado:
+    from academic_core.domain.circuits.mathlab import ecuaciones_casos
+
+    entrada = peticion.entrada
+    if isinstance(entrada, dict):
+        ecuacion = str(entrada.get("ecuacion") or entrada.get("expr") or "")
+        var = str(entrada.get("var") or "x")
+    else:
+        ecuacion, var = str(entrada), "x"
+    trace = Trace()
+    _objetivo_declarado(trace, "resolver")
+    trace.metodo(
+        "resolver.estrategia",
+        "se lleva la ecuación a una forma que uno de los casos de T-12 sepa resolver",
+        why=("una ecuación trigonométrica no se resuelve «a ojo»: se reduce a "
+             "sin/cos/tan igual a una constante, a una combinación con fase, o a un "
+             "polinomio en una de las tres, y cada caso trae su propio "
+             "procedimiento (§5.5b)"),
+        alternatives=(
+            ("resolver numéricamente y devolver las raíces halladas",
+             "encontraría soluciones, pero no daría la familia ni el porqué, y "
+             "no se podría decir si son todas (§5.1)"),
+        ),
+        before=ecuacion,
+    )
+    izquierda, derecha = ecuaciones_casos.separar(ecuacion)
+    expresion = expresiones_ast.Sub(mvexpr_parser.parse(izquierda), mvexpr_parser.parse(derecha))
+    trigonometrica = any(isinstance(n, expresiones_ast.Call) and n.name in (
+        "sin", "cos", "tan", "cot", "sec", "csc") and var in mvexpr_walk.variables(n)
+        for n in _nodos_de(expresion))
+    resolucion = None
+    if trigonometrica:
+        try:
+            resolucion = ecuaciones_casos.resolver(ecuacion, var)
+        except Exception:  # noqa: BLE001 - se prueba el resolvedor general
+            resolucion = None
+    if resolucion is None or not resolucion.familias:
+        return _resolver_general(peticion, expresion, var, trace)
+    for familia in resolucion.familias:
+        trace.cambio(
+            "resolver.familia",
+            f"familia de soluciones: {familia.texto(var)}",
+            why=("cada familia sale de un caso con nombre, no de una búsqueda: "
+                 "por eso se puede escribir de dónde viene y comprobar después "
+                 "sustituyendo un miembro en la ecuación original"),
+            before=ecuacion,
+            after=familia.texto(var),
+        )
+    for h in resolucion.hipotesis:
+        trace.hipotesis("resolver.condicion", h, "aplica")
+    sello = _comprobacion_independiente(expresion, var, resolucion.familias)
+    avisos = tuple(resolucion.espurias)
+    return _finalizar(peticion, trace, [f.texto(var) for f in resolucion.familias],
+                      aproximado=None, sello=sello, avisos=avisos)
+
+
+def _nodos_de(e):
+    yield e
+    for h in ("left", "right", "arg", "base", "exponent", "radicand"):
+        c = getattr(e, h, None)
+        if isinstance(c, expresiones_ast.Expr):
+            yield from _nodos_de(c)
+    for a in getattr(e, "args", ()) or ():
+        if isinstance(a, expresiones_ast.Expr):
+            yield from _nodos_de(a)
+
+
+def _despeja(f: expresiones_ast.Expr, var: str, trace: Trace):
+    """f(var, parámetros) = 0 → var en función de los parámetros (x² + y² = 1 →
+    x = ±√(1 − y²)): lineal, cuadrática o con la incógnita una sola vez bajo
+    exp/ln/√/potencia. Cada solución se sustituye y se simplifica a 0
+    (auditoría 2026-10-12: «más de una incógnita; fija su valor»)."""
+    from academic_core.domain.circuits.mathlab import multiple_integrando
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
+
+    if var not in mvexpr_walk.variables(f):
+        return None
+    otras = sorted(mvexpr_walk.variables(f) - {var})
+    soluciones: list[expresiones_ast.Expr] = []
+    coef = {}
+    condiciones: list[str] = []
+    try:
+        pol = P.as_poly(multiple_integrando._limpio(f))
+        grado = P.degree_in(pol, var)
+    except Exception:  # noqa: BLE001
+        pol, grado = None, None
+    if pol is not None and grado in (1, 2) and not any(
+            P.is_atom(n) and var in P.atom_text(n) for m in pol for n, _ in m):
+        coef = {k: {} for k in range(grado + 1)}
+        for mono, c in pol.items():
+            k = P.mono_exp(mono, var)
+            resto = tuple((n, e) for n, e in mono if n != var)
+            coef[k][resto] = c
+        a, b = (P.to_expr(coef[grado]) if coef[grado] else expresiones_ast.Num(Fraction(0))), \
+            (P.to_expr(coef[grado - 1]) if coef[grado - 1] else expresiones_ast.Num(Fraction(0)))
+        if grado == 1:
+            soluciones.append(multiple_integrando._limpio(expresiones_ast.Neg(expresiones_ast.Div(b, a))))
+            if mvexpr_walk.variables(a):
+                condiciones.append(f"si {mvexpr_presentacion.pretty(_saca_signo(a)[1])} ≠ 0")
+            trace.regla("despeja.lineal", f"lineal en {var}: {var} = −b/a",
+                        why=f"{var} aparece con grado 1: se despeja dividiendo por su coeficiente")
+        else:
+            c = P.to_expr(coef[0]) if coef[0] else expresiones_ast.Num(Fraction(0))
+            if mvexpr_valor_exacto.exact_value(b) == 0:
+                # a·x² + c = 0: x = ±√(−c/a), sin pasar por el discriminante
+                r_ = multiple_integrando._limpio(expresiones_ast.Root(2, multiple_integrando._limpio(expresiones_ast.Neg(expresiones_ast.Div(c, a)))))
+                soluciones += [multiple_integrando._limpio(expresiones_ast.Neg(r_)), r_]
+                q_ = multiple_integrando._limpio(expresiones_ast.Neg(expresiones_ast.Div(c, a)))
+                if mvexpr_walk.variables(q_):
+                    condiciones.append(f"reales si {mvexpr_presentacion.pretty(q_)} ≥ 0")
+                if mvexpr_walk.variables(a):
+                    condiciones.append(f"si {mvexpr_presentacion.pretty(_saca_signo(a)[1])} ≠ 0")
+                trace.regla("despeja.cuadrado", f"{var}² = {mvexpr_presentacion.pretty(q_)}: {var} = ±√(…)")
+                coef = None
+        if grado == 2 and coef is not None:
+            c = P.to_expr(coef[0]) if coef[0] else expresiones_ast.Num(Fraction(0))
+            disc = multiple_integrando._limpio(expresiones_ast.Sub(expresiones_ast.Mul(b, b), expresiones_ast.Mul(expresiones_ast.Num(Fraction(4)), expresiones_ast.Mul(a, c))))
+            raiz = expresiones_ast.Root(2, disc)
+            for sg in (-1, 1):
+                soluciones.append(multiple_integrando._limpio(expresiones_ast.Div(expresiones_ast.Add(expresiones_ast.Neg(b), expresiones_ast.Mul(expresiones_ast.Num(Fraction(sg)), raiz)),
+                                                    expresiones_ast.Mul(expresiones_ast.Num(Fraction(2)), a))))
+            if mvexpr_walk.variables(disc):
+                condiciones.append(f"reales si {mvexpr_presentacion.pretty(disc)} ≥ 0")
+            if mvexpr_walk.variables(a):
+                condiciones.append(f"si {mvexpr_presentacion.pretty(_saca_signo(a)[1])} ≠ 0")
+            trace.regla("despeja.cuadratica", f"cuadrática en {var}: discriminante "
+                        f"{mvexpr_presentacion.pretty(disc)}", why="fórmula de la ecuación de segundo grado con "
+                        "coeficientes que dependen de los parámetros")
+    else:
+        # la incógnita una sola vez: se deshacen las funciones de fuera hacia dentro
+        izq, der = f, expresiones_ast.Num(Fraction(0))
+        if isinstance(f, expresiones_ast.Sub):
+            izq, der = f.left, f.right
+            if var in mvexpr_walk.variables(der) and var not in mvexpr_walk.variables(izq):
+                izq, der = der, izq
+        def apariciones(n) -> int:
+            if isinstance(n, expresiones_ast.Sym):
+                return int(n.name == var)
+            total = 0
+            for h in ("left", "right", "arg", "base", "exponent", "radicand"):
+                c = getattr(n, h, None)
+                if isinstance(c, expresiones_ast.Expr):
+                    total += apariciones(c)
+            for x in getattr(n, "args", ()) or ():
+                if isinstance(x, expresiones_ast.Expr):
+                    total += apariciones(x)
+            return total
+        if var in mvexpr_walk.variables(der) or apariciones(izq) != 1:
+            return None
+        for _ in range(20):
+            if isinstance(izq, expresiones_ast.Sym) and izq.name == var:
+                break
+            if isinstance(izq, (expresiones_ast.Add, expresiones_ast.Sub)):
+                lado_var = izq.left if var in mvexpr_walk.variables(izq.left) else izq.right
+                otro = izq.right if lado_var is izq.left else izq.left
+                if isinstance(izq, expresiones_ast.Add):
+                    der = expresiones_ast.Sub(der, otro)
+                elif lado_var is izq.left:
+                    der = expresiones_ast.Add(der, otro)
+                else:
+                    der = expresiones_ast.Sub(otro, der)
+                izq = lado_var
+            elif isinstance(izq, expresiones_ast.Mul):
+                lado_var = izq.left if var in mvexpr_walk.variables(izq.left) else izq.right
+                otro = izq.right if lado_var is izq.left else izq.left
+                der, izq = expresiones_ast.Div(der, otro), lado_var
+                if mvexpr_walk.variables(otro):
+                    condiciones.append(f"si {mvexpr_presentacion.pretty(_saca_signo(otro)[1])} ≠ 0")
+            elif isinstance(izq, expresiones_ast.Div):
+                if var in mvexpr_walk.variables(izq.left):
+                    der, izq = expresiones_ast.Mul(der, izq.right), izq.left
+                else:
+                    der, izq = expresiones_ast.Div(izq.left, der), izq.right
+            elif isinstance(izq, expresiones_ast.Neg):
+                der, izq = expresiones_ast.Neg(der), izq.arg
+            elif isinstance(izq, expresiones_ast.Call) and izq.name == "exp":
+                der, izq = expresiones_ast.Call("ln", (der,)), izq.args[0]
+                condiciones.append(f"si {mvexpr_presentacion.pretty(multiple_integrando._limpio(der.args[0]))} > 0")
+            elif isinstance(izq, expresiones_ast.Call) and izq.name == "ln":
+                der, izq = expresiones_ast.Call("exp", (der,)), izq.args[0]
+            elif isinstance(izq, expresiones_ast.Call) and izq.name in ("sin", "cos", "tan") and \
+                    "n" not in mvexpr_walk.variables(f):
+                # familia de soluciones con n ∈ ℤ
+                n_ = expresiones_ast.Sym("n")
+                inv = {"sin": "asin", "cos": "acos", "tan": "atan"}[izq.name]
+                base = expresiones_ast.Call(inv, (der,))
+                dos_pi_n = expresiones_ast.Mul(expresiones_ast.Mul(expresiones_ast.Num(Fraction(2)), expresiones_ast.Const("pi")), n_)
+                if izq.name == "tan":
+                    ramas = [expresiones_ast.Add(base, expresiones_ast.Mul(expresiones_ast.Const("pi"), n_))]
+                elif izq.name == "sin":
+                    ramas = [expresiones_ast.Add(base, dos_pi_n),
+                             expresiones_ast.Add(expresiones_ast.Sub(expresiones_ast.Const("pi"), base), dos_pi_n)]
+                else:
+                    ramas = [expresiones_ast.Add(base, dos_pi_n), expresiones_ast.Add(expresiones_ast.Neg(base), dos_pi_n)]
+                if izq.name != "tan":
+                    condiciones.append(f"si |{mvexpr_presentacion.pretty(multiple_integrando._limpio(der))}| ≤ 1")
+                condiciones.append("n ∈ ℤ")
+                der = ("ramas", ramas)
+                izq = izq.args[0]
+                break
+            elif isinstance(izq, expresiones_ast.Root) and var in mvexpr_walk.variables(izq.radicand):
+                if izq.degree % 2 == 0:
+                    condiciones.append(f"si {mvexpr_presentacion.pretty(multiple_integrando._limpio(der))} ≥ 0")
+                der, izq = expresiones_ast.Pow(der, expresiones_ast.Num(Fraction(izq.degree))), izq.radicand
+            elif isinstance(izq, expresiones_ast.Pow) and var in mvexpr_walk.variables(izq.base) and \
+                    not mvexpr_walk.variables(izq.exponent):
+                k = mvexpr_valor_exacto.exact_value(izq.exponent)
+                if not isinstance(k, Fraction) or k == 0:
+                    return None
+                der, izq = expresiones_ast.Pow(der, expresiones_ast.Num(1 / k)), izq.base
+                if k.numerator % 2 == 0:
+                    trace.regla("despeja.par", "potencia par: ± al deshacerla")
+                    der = ("±", der)
+                    break
+            elif isinstance(izq, expresiones_ast.Pow) and var in mvexpr_walk.variables(izq.exponent) and \
+                    not mvexpr_walk.variables(izq.base):
+                der, izq = expresiones_ast.Div(expresiones_ast.Call("ln", (der,)), expresiones_ast.Call("ln", (izq.base,))), izq.exponent
+            else:
+                return None
+        if isinstance(der, tuple) and der[0] == "ramas":
+            # g(x) = rama: g tiene que ser ya la incógnita o lineal en ella
+            from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
+
+            lin = Q._lineal(izq, var)
+            if lin is None or mvexpr_walk.variables(lin[0]) - set(otras):
+                return None
+            for r_ in der[1]:
+                soluciones.append(multiple_integrando._limpio(expresiones_ast.Div(expresiones_ast.Sub(r_, lin[1]), lin[0])))
+        elif isinstance(der, tuple):
+            base = multiple_integrando._limpio(der[1])
+            if not (isinstance(izq, expresiones_ast.Sym) and izq.name == var):
+                return None
+            soluciones += [multiple_integrando._limpio(expresiones_ast.Neg(base)), base]
+        else:
+            if not (isinstance(izq, expresiones_ast.Sym) and izq.name == var):
+                return None
+            soluciones.append(multiple_integrando._limpio(der))
+        trace.regla("despeja.inversas", f"se deshacen las operaciones sobre {var}",
+                    why="la incógnita aparece una sola vez: cada función se invierte "
+                        "(exp ↔ ln, √ ↔ potencia, suma ↔ resta…)")
+    if not soluciones:
+        return None
+    # comprobación en valores de los parámetros: positivos (ln, √) y también negativos
+    # (discriminantes, signos); deterministas, el dominio no usa random
+    ok = 0
+    for i in range(30):
+        env = {v: (0.2 + ((0.6180339887 * (i + 1) * (j + 3)) % 1) * 2.3) * (1 if i % 2 == 0 or
+               (i + j) % 3 else -1) for j, v in enumerate(otras)}
+        env["n"] = float(i % 5 - 2)
+        for sol in soluciones:
+            xv = mvexpr_evaluacion_especiales.valor_real(sol, env)
+            if xv is None:
+                continue
+            fv = mvexpr_evaluacion_especiales.valor_real(f, dict(env, **{var: xv}))
+            if fv is not None and abs(fv) < 1e-8 * max(1.0, abs(xv)):
+                ok += 1
+            elif fv is not None:
+                return (f"{var} = " + ", ".join(mvexpr_presentacion.pretty(x) for x in soluciones),
+                        V.Seal(V.DISCREPANT, "sustitución", f"f = {fv} en {env}"), ())
+    textos = [f"{var} = {mvexpr_presentacion.pretty(x)}" for x in soluciones]
+    sello = V.Seal(V.NUMERIC_ONLY if ok else V.NUMERIC_ONLY, "despeje y sustitución en valores "
+                   "de los parámetros", f"{ok} comprobaciones")
+    if ok >= 4:
+        sello = V.Seal(V.VERIFIED, "despeje exacto; sustituido en valores de los parámetros",
+                       f"{ok} comprobaciones")
+    return textos, sello, tuple(dict.fromkeys(condiciones))
+
+
+def _resolver_general(peticion, expresion, var, trace) -> C.Resultado:
+    """Ecuaciones no trigonométricas: polinómicas, racionales, |·|, radicales,
+    exponenciales, logarítmicas, Lambert y el resto por barrido con forma exacta
+    reconocida; cada solución sustituida en la ecuación."""
+    from academic_core.domain.circuits.mathlab import ecuacion_general as EG
+
+    if mvexpr_walk.variables(expresion) - {var}:
+        despejada = _despeja(expresion, var, trace)
+        if despejada is not None:
+            return _finalizar(peticion, trace, despejada[0], aproximado=None,
+                              sello=despejada[1], avisos=despejada[2])
+    if var in mvexpr_walk.variables(expresion) and EG._es_cero_exacto(expresion):
+        # x = x, x/x = 1…: el barrido numérico hallaba miles de «raíces» y reventaba
+        # tras ~30 s (auditoría 2026-10-12); es una identidad en su dominio
+        from academic_core.domain.circuits.mathlab import inequaciones_resolucion
+
+        try:
+            dominio = inequaciones_resolucion.dominio(expresion, var).texto()
+        except Exception:  # noqa: BLE001 - se dice sin concretar el dominio
+            dominio = None
+        donde = f"{var} ∈ {dominio}" if dominio else f"toda {var} donde la expresión existe"
+        trace.regla("ecuacion.identidad", f"{mvexpr_presentacion.text(expresion)} = 0 para todo {var}: identidad",
+                    why="los dos miembros son la misma función, así que cualquier valor "
+                        "del dominio la cumple; fuera de él la ecuación no tiene sentido")
+        sello = V.Seal(V.VERIFIED, "diferencia de los miembros idénticamente nula", donde)
+        return _finalizar(peticion, trace, [f"identidad: {donde}"], aproximado=None,
+                          sello=sello)
+    r = EG.resolver(expresion, var, trace)
+    texto = r.texto(var)
+    exactas = all(sol.exacta is not None for sol in r.soluciones)
+    if r.completo and exactas:
+        sello = V.Seal(V.VERIFIED, f"{r.metodo}; cada solución sustituida exactamente", texto)
+    else:
+        sello = V.Seal(V.NUMERIC_ONLY, f"{r.metodo}; sustitución numérica", texto)
+    avisos = () if r.completo else ("todas las soluciones de la ventana estudiada",)
+    return _finalizar(peticion, trace, [s.texto() for s in r.soluciones] or ["sin solución"],
+                      aproximado=None, sello=sello, avisos=avisos)
+
+
+def _resolver_inequidad(peticion: C.Peticion) -> C.Resultado:
+    from academic_core.domain.circuits.mathlab import inequaciones_cartas
+    from academic_core.domain.circuits.mathlab import inequaciones_resolucion
+
+    entrada = peticion.entrada
+    if isinstance(entrada, dict):
+        texto_ineq = str(entrada.get("inequacion") or entrada.get("expr") or "")
+        var = str(entrada.get("var") or "x")
+    else:
+        texto_ineq, var = str(entrada), "x"
+    trace = Trace()
+    trace.metodo(
+        "resolver_inequidad.carta",
+        "carta de signos sobre un solo periodo",
+        why=("los puntos críticos son los ceros y los polos, y el signo en cada "
+             "hueco se decide numéricamente: una función continua sin ceros ni "
+             "polos dentro de un hueco no puede cambiar de signo en él"),
+        alternatives=(
+            ("probar puntos sueltos hasta que la respuesta parezca buena",
+             "una muestra no encuentra los extremos, que es justo lo que se pide"),
+        ),
+        before=texto_ineq,
+    )
+    try:
+        solucion = inequaciones_resolucion.resolver_inequidad(texto_ineq, var)
+    except UnsupportedError as exc:
+        if "no es periódica" in str(exc):
+            return _inecuacion_no_periodica(peticion, texto_ineq, var, trace)
+        if "no se saben" not in str(exc):
+            raise
+        numerica = inequaciones_cartas.resolver_inequidad_numerica(texto_ineq, var)
+        if numerica is None:
+            raise
+        # the zeros have no closed form: the chart is drawn with certified numeric
+        # ends instead of refusing — the same answer an equation of that kind gets
+        trace.aviso("resolver_inequidad.numerica",
+                    f"los ceros no tienen forma exacta aquí ({exc}); los extremos se "
+                    "dan numéricos, encerrados por bisección con su error")
+        return _finalizar(peticion, trace, numerica.texto(), aproximado=None,
+                          sello=_sello_numerico_de_conjunto(texto_ineq, var, numerica),
+                          avisos=(C.NO_EXACT,))
+    for h in solucion.hipotesis:
+        trace.hipotesis("resolver_inequidad.condicion", h, "aplica")
+    sello = _sello_de_conjunto(texto_ineq, var, solucion)
+    exacto = solucion.texto()
+    return _finalizar(peticion, trace, exacto,
+                      aproximado=None, sello=sello,
+                      avisos=("solución vacía" if solucion.vacia else "") and
+                      ("solución vacía",) or ())
+
+
+def _inecuacion_no_periodica(peticion, texto_ineq: str, var: str, trace: Trace) -> C.Resultado:
+    """ML-2 (T1): polynomial, rational, |·|, exp/ln inequalities by an exact sign chart."""
+    from academic_core.domain.circuits.mathlab import estudio_extremos_soluciones
+    from academic_core.domain.circuits.mathlab import inequaciones_base
+
+    operador, izquierda, derecha = inequaciones_base._separa(texto_ineq)
+    g = expresiones_ast.Sub(mvexpr_parser.parse(izquierda), mvexpr_parser.parse(derecha))
+    trace.metodo("inecuacion.tabla", "tabla de signos de g = izquierda − derecha",
+                 why="no es periódica: los ceros y los bordes del dominio son finitos y se "
+                     "conocen todos, y entre ellos el signo es constante")
+    conjunto = estudio_extremos_soluciones.desigualdad(g, var, operador, trace)
+    # second path: seeded points, each must satisfy the inequality iff it is in the set
+    malos = 0
+    for x in V.sample_values(count=64) + [k / 7 for k in range(-70, 71)]:
+        v = mvexpr_evaluacion_especiales.valor_real(g, {var: x})
+        if v is None or abs(v) < 1e-9:
+            continue
+        cumple = {"<": v < 0, "<=": v < 0, "≤": v < 0, ">": v > 0, ">=": v > 0, "≥": v > 0}[operador]
+        if cumple != conjunto.contiene(x):
+            malos += 1
+    sello = V.Seal(V.DISCREPANT if malos else (V.VERIFIED if conjunto.completo else V.NUMERIC_ONLY),
+                   "puntos de prueba frente a la desigualdad", f"{malos} discrepancias")
+    return _finalizar(peticion, trace, conjunto.texto(), aproximado=None, sello=sello)
+
+
+def _sello_numerico_de_conjunto(texto_ineq: str, var: str, solucion) -> V.Seal:
+    """Seeded points away from the ends: the set and the inequality must agree."""
+    from academic_core.domain.circuits.mathlab import inequaciones_base
+
+    operador, izquierda, derecha = inequaciones_base._separa(texto_ineq)
+    g = expresiones_ast.Sub(mvexpr_parser.parse(izquierda), mvexpr_parser.parse(derecha))
+    malos = 0
+    for x in V.sample_values(count=64):
+        v = mvexpr_evaluacion_especiales.valor_real(g, {var: x})
+        if v is None or abs(v) < 1e-6:
+            continue
+        esperado = {">": v > 0, ">=": v >= 0, "<": v < 0, "<=": v <= 0}.get(operador)
+        if esperado is not None and solucion.contiene_valor(x) != esperado:
+            malos += 1
+    if malos:
+        return V.Seal(V.DISCREPANT, "muestreo sembrado", f"{malos} puntos en desacuerdo")
+    return V.Seal(V.NUMERIC_ONLY, "carta de signos con extremos numéricos",
+                  "contrastada en puntos sembrados")
+
+
+def _sello_de_conjunto(texto_ineq: str, var: str, solucion) -> V.Seal:
+    """The independent path for an inequality: sample and compare, both ways.
+
+    It never consults the sign chart. It evaluates the original inequality at exact
+    rational points and asks whether the reported set agrees — in a point it is in
+    and in a point it is out. A set that were merely *inside* the truth would pass
+    one direction, so both are what make this a check.
+    """
+    from fractions import Fraction
+
+    from academic_core.domain.circuits.mathlab import inequaciones_base
+
+    operador, izquierda, derecha = inequaciones_base._separa(texto_ineq)
+    expresion = expresiones_ast.Sub(mvexpr_parser.parse(izquierda), mvexpr_parser.parse(derecha))
+    periodo = solucion.periodo
+    discrepancias: list[str] = []
+    for i in range(1, 480):
+        coeficiente = Fraction(i, 240) % periodo
+        valor = mvexpr_evaluacion_especiales.evaluate(expresion, {var: float(coeficiente) * 3.141592653589793})
+        if valor is None or abs(valor.imag) > 1e-9 or abs(valor.real) > 1e12:
+            if solucion.contiene(coeficiente):
+                discrepancias.append(f"{coeficiente}*pi no existe y aun así entra")
+            continue
+        dentro = solucion.contiene(coeficiente)
+        if dentro != _cumple(operador, valor.real):
+            discrepancias.append(f"{coeficiente}*pi: f = {valor.real:.6g}")
+    if discrepancias:
+        return V.Seal(V.DISCREPANT, "muestreo del conjunto solución",
+                      "; ".join(discrepancias[:4]))
+    return V.Seal(V.VERIFIED, "muestreo del conjunto solución",
+                  "478 puntos exactos: el conjunto coincide con la desigualdad en "
+                  "las dos direcciones")
+
+
+def _cumple(operador: str, valor: float) -> bool:
+    if operador == ">":
+        return valor > 1e-9
+    if operador == ">=":
+        return valor > -1e-9
+    if operador == "<":
+        return valor < -1e-9
+    if operador == "<=":
+        return valor < 1e-9
+    return abs(valor) < 1e-9
+
+
+def _ramas(peticion: C.Peticion) -> C.Resultado:
+    from academic_core.domain.circuits.mathlab import ramas as R
+
+    # The input is the composition itself, «asin(sin)», not the name of an
+    # inverse: the question is which composition has branches, and writing it out
+    # is what keeps the answer from being read as a claim about arcsen.
+    entrada = peticion.entrada
+    if isinstance(entrada, dict):
+        nombre = str(entrada.get("funcion") or entrada.get("comp") or "")
+        var = str(entrada.get("var") or "x")
+    else:
+        nombre, var = str(entrada), "x"
+    trace = Trace()
+    trace.metodo(
+        "ramas.composicion",
+        "seBUSCA la rama donde la composición sí vale, en vez de suponer que vale",
+        why=("arcsen(sen x) = x es falso y sólo falso en algunas partes: la "
+             "identidad inversa se aplica en un sentido y no en el otro, y la "
+             "diferencia es el contenido de T-11"),
+        alternatives=(
+            ("dar por buena la composición y devolver x",
+             "sería una respuesta con el mismo aspecto que la correcta y "
+             "contestaría NO (§5.4)"),
+        ),
+        before=f"{nombre} aplicada a x",
+    )
+    piezas = R.ramas(nombre)
+    evidencia = R.evidencia_global(nombre)
+    for rama in piezas:
+        trace.cambio("ramas.rama", rama.texto(var),
+                     why=("cada rama lleva el intervalo donde sí vale; fuera de él "
+                          "la composición es falsa, y ese intervalo es la respuesta"),
+                     before=f"{nombre} aplicada a x", after=rama.texto(var))
+    # The seal records the counter-example, not a confirmation: the whole point of
+    # T-11 is that the naive answer is wrong, so evidence that the composition
+    # fails somewhere is what certifies the branches.
+    sello = V.Seal(V.VERIFIED, "contraejemplo calculado", evidencia)
+    return _finalizar(peticion, trace, [r.texto(var) for r in piezas],
+                      aproximado=None, sello=sello)
+
+
+# ---------------------------------------------------------------------------
+# T-21: el camino numérico, con su error declarado
+# ---------------------------------------------------------------------------
+
+
+def _aproximar(peticion: C.Peticion) -> C.Resultado:
+    entrada = peticion.entrada
+    if isinstance(entrada, dict):
+        expr = _expresion_de(entrada, "expr", "expresion")
+        valores = entrada.get("valores") or {}
+        var = str(entrada.get("var") or "x")
+    else:
+        expr, valores, var = _expr(entrada), {}, "x"
+    trace = Trace()
+    x = float(valores.get(var, valores.get("x", 0.0)))
+    trace.metodo(
+        "aproximar.error",
+        "el error se mide, no se supone",
+        why=("la doble precisión no siempre alcanza: el seno de un argumento muy "
+             "grande pierde dígitos aunque la entrada y la salida sean exactas. "
+             "Se mide la sensibilidad y se declara, en vez de citar el tamaño del "
+             "último dígito y esperar (§5.4, T-21)"),
+        alternatives=(
+            ("devolver el decimal sin decir nada más",
+             "un número sin error declarado no es un resultado, es una cifra "
+             "suelta"),
+        ),
+        before=f"{mvexpr_presentacion.text(expr)} en {var} = {x}",
+    )
+    aprox = V.aproximacion(expr, var, x, peticion.cifras)
+    trace.cambio("aproximar.valor", aprox.texto(), why=aprox.metodo,
+                 before=f"{mvexpr_presentacion.text(expr)}", after=aprox.texto())
+    sello = V.Seal(V.NUMERIC_ONLY, "error declarado por sensibilidad medida",
+                   aprox.metodo)
+    return _finalizar(peticion, trace, aprox.valor.real,
+                      aproximado=aprox.valor.real, error=aprox.error, sello=sello)
+
+
+# ---------------------------------------------------------------------------
+# T-23: una gráfica como hechos exactos
+# ---------------------------------------------------------------------------
+
+
+def _caracteristicas(peticion: C.Peticion) -> C.Resultado:
+    from academic_core.domain.circuits.mathlab import graficas_caracteristicas
+    from academic_core.domain.circuits.mathlab import graficas_verificacion
+
+    entrada = peticion.entrada
+    if isinstance(entrada, dict):
+        expr = _expresion_de(entrada, "expr", "expresion", "f")
+        var = str(entrada.get("var") or "x")
+    else:
+        expr, var = _expr(entrada), "x"
+    trace = Trace()
+    trace.metodo(
+        "graficas.caracteristicas",
+        "los hechos de la curva, no su dibujo",
+        why=("una gráfica es una manera de responder y otra de callar. Los cuatro "
+             "números de un senoide, sus ceros y sus polos son comprobables; un "
+             "píxel no lo es, y un punto dibujado «cerca de aquí» es una "
+             "conjetura con tinta (§5.4, T-23)"),
+        alternatives=(
+            ("devolver sólo los puntos de la polilínea",
+             "oculta el periodo, la amplitud y la fase, que son la respuesta, y "
+             "hace que un máximo entre dos muestras parezca un máximo"),
+            ("declarar amplitud para 1/tan(x)",
+             "la función no está acotada: el número sería una altura muestreada "
+             "que no significa nada"),
+        ),
+        before=mvexpr_presentacion.text(expr),
+    )
+    c = graficas_caracteristicas.caracteristicas(expr, var)
+    for linea in c.texto().split("\n")[1:]:
+        if linea.strip():
+            trace.cambio("graficas.hecho", linea.strip(),
+                         why="calculado, no dibujado: un píxel no es un dato",
+                         before=mvexpr_presentacion.text(expr), after=linea.strip())
+    grafica = graficas_verificacion.grafica(expr, var)
+    sello = graficas_verificacion.verifica(c, var)
+    return _finalizar(peticion, trace, c.texto(), grafica=grafica, sello=sello,
+                      avisos=tuple(h for h in c.hipotesis))
+
+
+# ---------------------------------------------------------------------------
+# T-15: complejos, Euler y De Moivre
+# ---------------------------------------------------------------------------
+
+
+C.registrar("resolver", _resolver)
+C.registrar("resolver_inequidad", _resolver_inequidad)
+C.registrar("ramas", _ramas)
+C.registrar("aproximar", _aproximar)
+C.registrar("caracteristicas", _caracteristicas)

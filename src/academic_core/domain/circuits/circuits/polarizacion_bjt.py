@@ -22,7 +22,7 @@ from academic_core.domain.circuits.circuits.calc_dispositivos import _num, _q
 from academic_core.domain.circuits.circuits.calculadoras import CALC, Calculadora, _res, registra
 from academic_core.domain.circuits.circuits.canonicos import gauss
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, Traza, con_precision
-from academic_core.domain.circuits.circuits.etapas import _cerca, _dec, _frac, _par, _vt
+from academic_core.domain.circuits.circuits.etapas import _cerca, _dec, _frac, _par
 from academic_core.domain.circuits.units import Quantity, parse_unit
 
 VBE_DEF = Decimal("0.7")

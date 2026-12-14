@@ -29,6 +29,9 @@ same kind of interval: ``asin`` and ``acos`` need the **closed** ``[-1, 1]``,
 ``atanh`` needs the **open** ``(-1, 1)``, ``acosh`` needs the closed ``[1, ∞)``.
 :mod:`dominio` grew its two openness flags for exactly this, and
 :func:`dominios` is the single place that knows the difference.
+
+Spec: MATH_LAB T-11 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: dominio_de, Rama, ramas, periodo_de_ramas, rama_principal, evidencia_global.
 """
 
 from __future__ import annotations

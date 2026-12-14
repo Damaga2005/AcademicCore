@@ -17,6 +17,9 @@ Basado en las notas canónicas de Equacions Diferencials i Transformades
    c) Condición de ortogonalidad: tan(ψ_ort) = -cot(ψ) = -1 / tan(ψ),
       equivalente a sustituir dr/dθ por -r² dθ/dr.
    d) Integración para obtener la familia ortogonal G(r, θ, K) = 0.
+
+Spec: MATH_LAB §17, trayectorias ortogonales (ETSETB-UPC) (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: ResultadoTrayectorias, trayectorias_ortogonales.
 """
 
 from __future__ import annotations
@@ -25,8 +28,9 @@ import re
 from dataclasses import dataclass
 
 from academic_core.domain.circuits.mathlab import derive_mv as DM
-from academic_core.domain.circuits.mathlab import limite as LM
-from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import limites_pliega_tasas
+from academic_core.domain.circuits.mathlab import mvexpr_parser
+from academic_core.domain.circuits.mathlab import mvexpr_presentacion
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import ValidationError
@@ -230,17 +234,17 @@ def trayectorias_ortogonales(ecuacion: str, constante: str = "c",
     # Caso 6: Algoritmo simbólico general por derivación implícita
     else:
         expr_str = _normalizar_ecuacion(ecuacion)
-        expr = mx.parse(expr_str)
+        expr = mvexpr_parser.parse(expr_str)
 
         # F_x y F_y
-        fx = LM._limpio(DM.differentiate(expr, var_x))
-        fy = LM._limpio(DM.differentiate(expr, var_y))
+        fx = limites_pliega_tasas._limpio(DM.differentiate(expr, var_x))
+        fy = limites_pliega_tasas._limpio(DM.differentiate(expr, var_y))
 
-        edo_orig = f"y' = -({mx.pretty(fx)}) / ({mx.pretty(fy)})"
-        edo_ort = f"y' = ({mx.pretty(fy)}) / ({mx.pretty(fx)})"
+        edo_orig = f"y' = -({mvexpr_presentacion.pretty(fx)}) / ({mvexpr_presentacion.pretty(fy)})"
+        edo_ort = f"y' = ({mvexpr_presentacion.pretty(fy)}) / ({mvexpr_presentacion.pretty(fx)})"
         fam_ort = f"G({var_x}, {var_y}, K) = 0"
 
-        trace.regla("cartesiana.diferenciacion_general", f"F_x = {mx.pretty(fx)}, F_y = {mx.pretty(fy)}")
+        trace.regla("cartesiana.diferenciacion_general", f"F_x = {mvexpr_presentacion.pretty(fx)}, F_y = {mvexpr_presentacion.pretty(fy)}")
         trace.regla("cartesiana.pendiente_ortogonal", f"Pendiente ortogonal m_ort = -1/m = {edo_ort}")
 
         sello = V.Seal(V.VERIFIED, "formulación canónica de la EDO ortogonal por derivación implícita", "m1*m2 = -1")

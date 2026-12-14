@@ -21,6 +21,9 @@ espacio topológico, exacto donde se puede y diciendo «no decidido» donde no.
   subsucesiones (pares e impares) tienen límites distintos, NO converge. Que el
   límite continuo no exista no prueba nada sobre la sucesión (sen(πn) = 0), y
   así se dice.
+
+Spec: MATH_LAB M-06 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: Vectores, vectores, AplicacionLineal, aplicacion_lineal, Ligadura, Posicion, punto_conjunto, Clasificacion, Preimagen, conjunto, preimagen, Sucesion, sucesion.
 """
 
 from __future__ import annotations
@@ -29,7 +32,12 @@ import math
 from dataclasses import dataclass, field
 from fractions import Fraction
 
-from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import expresiones_ast
+from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
+from academic_core.domain.circuits.mathlab import mvexpr_parser
+from academic_core.domain.circuits.mathlab import mvexpr_presentacion
+from academic_core.domain.circuits.mathlab import mvexpr_valor_exacto
+from academic_core.domain.circuits.mathlab import mvexpr_walk
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
@@ -45,20 +53,20 @@ def _no(mensaje: str) -> UnsupportedError:
     return UnsupportedError(f"UNSUPPORTED: {mensaje}")
 
 
-def _expr(x) -> mx.Expr:
-    if isinstance(x, mx.Expr):
+def _expr(x) -> expresiones_ast.Expr:
+    if isinstance(x, expresiones_ast.Expr):
         return x
     if isinstance(x, bool):
         raise _error("BAD_INPUT", "un booleano no es un número")
     if isinstance(x, (int, Fraction)):
         q = Fraction(x)
-        return mx.Num(q) if q >= 0 else mx.Neg(mx.Num(-q))
+        return expresiones_ast.Num(q) if q >= 0 else expresiones_ast.Neg(expresiones_ast.Num(-q))
     if isinstance(x, float):
         if not math.isfinite(x):
             raise _error("BAD_INPUT", "componente no finita")
         return _expr(Fraction(x).limit_denominator(10 ** 12))
     try:
-        return mx.parse(str(x))
+        return mvexpr_parser.parse(str(x))
     except ValidationError as exc:
         raise _error("BAD_INPUT", f"«{x}» no se entiende: {exc}") from None
 
@@ -66,11 +74,11 @@ def _expr(x) -> mx.Expr:
 def _q(x) -> Fraction:
     """Componente racional exacta (los vectores de este módulo son de ℚⁿ)."""
     e = _expr(x)
-    if mx.variables(e):
-        raise _error("BAD_INPUT", f"«{mx.text(e)}» tiene variables: se esperan números")
-    v = mx.exact_value(e)
+    if mvexpr_walk.variables(e):
+        raise _error("BAD_INPUT", f"«{mvexpr_presentacion.text(e)}» tiene variables: se esperan números")
+    v = mvexpr_valor_exacto.exact_value(e)
     if v is None:
-        raise _no(f"«{mx.text(e)}» no es racional: este cálculo trabaja en ℚⁿ (exacto)")
+        raise _no(f"«{mvexpr_presentacion.text(e)}» no es racional: este cálculo trabaja en ℚⁿ (exacto)")
     return Fraction(v)
 
 
@@ -82,12 +90,12 @@ def _vector(u, nombre: str) -> list[Fraction]:
     return [_q(c) for c in u]
 
 
-def _raiz(q: Fraction) -> mx.Expr:
+def _raiz(q: Fraction) -> expresiones_ast.Expr:
     """√q exacta y simplificada (q ≥ 0 racional): √(a²·b/c²) = (a/c)·√b."""
     if q < 0:
         raise _error("INTERNAL", "raíz de un negativo")
     if q == 0:
-        return mx.Num(Fraction(0))
+        return expresiones_ast.Num(Fraction(0))
     num, den = q.numerator, q.denominator
     # √(n/d) = √(n·d)/d
     m = num * den
@@ -100,9 +108,9 @@ def _raiz(q: Fraction) -> mx.Expr:
         k += 1
     coef = Fraction(a, den)
     if b == 1:
-        return mx.Num(coef)
-    raiz = mx.Root(2, mx.Num(Fraction(b)))
-    return raiz if coef == 1 else mx.Mul(mx.Num(coef), raiz)
+        return expresiones_ast.Num(coef)
+    raiz = expresiones_ast.Root(2, expresiones_ast.Num(Fraction(b)))
+    return raiz if coef == 1 else expresiones_ast.Mul(expresiones_ast.Num(coef), raiz)
 
 
 def _texto(q: Fraction) -> str:
@@ -130,19 +138,19 @@ class Vectores:
     u: tuple[Fraction, ...]
     v: tuple[Fraction, ...]
     escalar: Fraction
-    norma_u: mx.Expr
-    norma_v: mx.Expr
-    distancia: mx.Expr
+    norma_u: expresiones_ast.Expr
+    norma_v: expresiones_ast.Expr
+    distancia: expresiones_ast.Expr
     ortogonales: bool
-    angulo: mx.Expr | None          # None: no definido (algún vector nulo)
+    angulo: expresiones_ast.Expr | None          # None: no definido (algún vector nulo)
     cauchy_schwarz: str
     triangular: str
 
     def texto(self) -> str:
         ang = ("no definido (vector nulo)" if self.angulo is None
-               else mx.text(self.angulo))
-        return (f"u·v = {_texto(self.escalar)}; |u| = {mx.text(self.norma_u)}; "
-                f"|v| = {mx.text(self.norma_v)}; d(u, v) = {mx.text(self.distancia)}; "
+               else mvexpr_presentacion.text(self.angulo))
+        return (f"u·v = {_texto(self.escalar)}; |u| = {mvexpr_presentacion.text(self.norma_u)}; "
+                f"|v| = {mvexpr_presentacion.text(self.norma_v)}; d(u, v) = {mvexpr_presentacion.text(self.distancia)}; "
                 f"ángulo = {ang}; {'ortogonales' if self.ortogonales else 'no ortogonales'}; "
                 f"{self.cauchy_schwarz}; {self.triangular}")
 
@@ -176,18 +184,18 @@ def vectores(u, v, trace: Trace | None = None) -> Vectores:
         signo = 1 if esc > 0 else -1 if esc < 0 else 0
         angulo = None
         if signo == 0:
-            angulo = mx.parse("pi/2")
+            angulo = mvexpr_parser.parse("pi/2")
         elif c2 == 1:
-            angulo = mx.parse("0" if signo > 0 else "pi")
+            angulo = mvexpr_parser.parse("0" if signo > 0 else "pi")
         elif c2 == Fraction(1, 4):
-            angulo = mx.parse("pi/3" if signo > 0 else "2*pi/3")
+            angulo = mvexpr_parser.parse("pi/3" if signo > 0 else "2*pi/3")
         elif (c2, signo) in _ANGULOS_CUADRADO:
-            angulo = mx.parse(_ANGULOS_CUADRADO[(c2, signo)])
+            angulo = mvexpr_parser.parse(_ANGULOS_CUADRADO[(c2, signo)])
         else:
-            cos = mx.Div(mx.Num(abs(esc)), mx.Mul(_raiz(nu2), _raiz(nv2)))
-            angulo = mx.Call("acos", (cos if signo > 0 else mx.Neg(cos),))
+            cos = expresiones_ast.Div(expresiones_ast.Num(abs(esc)), expresiones_ast.Mul(_raiz(nu2), _raiz(nv2)))
+            angulo = expresiones_ast.Call("acos", (cos if signo > 0 else expresiones_ast.Neg(cos),))
         trace.regla("rn.angulo", f"cos θ = u·v/(|u||v|), cos²θ = {_texto(c2)}: θ = "
-                    f"{mx.text(angulo)}", why="θ ∈ [0, π]; Cauchy–Schwarz garantiza "
+                    f"{mvexpr_presentacion.text(angulo)}", why="θ ∈ [0, π]; Cauchy–Schwarz garantiza "
                     "|cos θ| ≤ 1, así que acos está definido")
     # Cauchy–Schwarz: (u·v)² ≤ |u|²|v|², exacto
     if esc * esc > nu2 * nv2:
@@ -241,7 +249,7 @@ def _sup(n: int) -> str:
 
 
 def aplicacion_lineal(A, trace: Trace | None = None) -> AplicacionLineal:
-    from academic_core.domain.circuits.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal_sobre_cuerpo as L
 
     trace = trace if trace is not None else Trace()
     K = L.cuerpo("Q")
@@ -280,7 +288,7 @@ _OPS = ("<=", ">=", "≤", "≥", "<", ">", "==", "=")
 
 @dataclass(frozen=True)
 class Ligadura:
-    g: mx.Expr          # forma normalizada: g ◁ 0 con ◁ ∈ {<, ≤, =}
+    g: expresiones_ast.Expr          # forma normalizada: g ◁ 0 con ◁ ∈ {<, ≤, =}
     op: str             # «<», «<=» o «=»
     texto: str
 
@@ -294,9 +302,9 @@ def _ligadura(texto: str) -> Ligadura:
                 raise _no(f"«{texto}»: desigualdades encadenadas; escríbelas por separado")
             a, b = _expr(izq), _expr(der)
             if op in (">", ">="):
-                g, opn = mx.Sub(b, a), "<" if op == ">" else "<="
+                g, opn = expresiones_ast.Sub(b, a), "<" if op == ">" else "<="
             else:
-                g, opn = mx.Sub(a, b), "=" if op in ("=", "==") else op
+                g, opn = expresiones_ast.Sub(a, b), "=" if op in ("=", "==") else op
             return Ligadura(g, opn, str(texto))
     raise _error("BAD_INPUT", f"«{texto}» no es una desigualdad (<, ≤, >, ≥, =)")
 
@@ -309,32 +317,32 @@ def _ligaduras(conjunto) -> list[Ligadura]:
     return [_ligadura(c) for c in conjunto]
 
 
-def _continua_en_todo(g: mx.Expr) -> bool:
+def _continua_en_todo(g: expresiones_ast.Expr) -> bool:
     """g sin denominadores, logaritmos ni raíces pares: continua en todo ℝⁿ."""
-    from academic_core.domain.circuits.mathlab import estudio as ES
+    from academic_core.domain.circuits.mathlab import estudio_base
 
-    return not any(mx.variables(h) for h, _ in ES._fronteras_con_tipo(g))
+    return not any(mvexpr_walk.variables(h) for h, _ in estudio_base._fronteras_con_tipo(g))
 
 
-def _valor(g: mx.Expr, punto: dict[str, Fraction]):
+def _valor(g: expresiones_ast.Expr, punto: dict[str, Fraction]):
     e = g
     for k, v in punto.items():
-        e = mx.substitute(e, k, _expr(v))
-    q = mx.exact_value(e)
+        e = mvexpr_walk.substitute(e, k, _expr(v))
+    q = mvexpr_valor_exacto.exact_value(e)
     if q is not None:
         return Fraction(q)
-    r = mx.valor_real(e, {})
+    r = mvexpr_evaluacion_especiales.valor_real(e, {})
     return None if r is None else float(r)
 
 
-def _d(g: mx.Expr, v: str) -> mx.Expr:
+def _d(g: expresiones_ast.Expr, v: str) -> expresiones_ast.Expr:
     from academic_core.domain.circuits.mathlab import derive_mv as DM
-    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple_integrando
 
-    return MI._limpio(DM.differentiate(g, v))
+    return multiple_integrando._limpio(DM.differentiate(g, v))
 
 
-def _grad(g: mx.Expr, vars: list[str]) -> list[mx.Expr]:
+def _grad(g: expresiones_ast.Expr, vars: list[str]) -> list[expresiones_ast.Expr]:
     return [_d(g, v) for v in vars]
 
 
@@ -366,7 +374,7 @@ def punto_conjunto(conjunto, punto: dict, vars: list[str] | None = None,
     ∇gᵢ(p) ≠ 0 ⇒ hay puntos con gᵢ > 0 y con gᵢ < 0 tan cerca como se quiera)."""
     trace = trace if trace is not None else Trace()
     ls = _ligaduras(conjunto)
-    vars = list(vars) if vars else sorted({v for l in ls for v in mx.variables(l.g)})
+    vars = list(vars) if vars else sorted({v for l in ls for v in mvexpr_walk.variables(l.g)})
     if not isinstance(punto, dict) or any(v not in punto for v in vars):
         raise _error("BAD_INPUT", f"el punto necesita valores para {', '.join(vars)}")
     p = {v: _q(punto[v]) for v in vars}
@@ -462,13 +470,13 @@ class Preimagen:
         return f"{s_a}; {s_c}. {self.razon}"
 
 
-def _hessiana_constante(g: mx.Expr, vars: list[str]):
+def _hessiana_constante(g: expresiones_ast.Expr, vars: list[str]):
     H = []
     for a in vars:
         fila = []
         for b in vars:
             h = _d(_d(g, a), b)
-            q = mx.exact_value(h) if not mx.variables(h) else None
+            q = mvexpr_valor_exacto.exact_value(h) if not mvexpr_walk.variables(h) else None
             if q is None:
                 return None
             fila.append(Fraction(q))
@@ -499,13 +507,13 @@ def _definida_positiva(H) -> bool:
     return True
 
 
-def _coef_rayo(g: mx.Expr, vars: list[str], d: tuple[int, ...]):
+def _coef_rayo(g: expresiones_ast.Expr, vars: list[str], d: tuple[int, ...]):
     """Coeficientes (ascendentes) de g(t·d) como polinomio en t, o None."""
     from academic_core.domain.circuits.mathlab import raices as RZ
 
     e = g
     for v, c in zip(vars, d):
-        e = mx.substitute(e, v, mx.Mul(_expr(c), mx.Sym("t__")))
+        e = mvexpr_walk.substitute(e, v, expresiones_ast.Mul(_expr(c), expresiones_ast.Sym("t__")))
     try:
         coefs = RZ._polinomio_de(e, "t__")
     except Exception:  # noqa: BLE001 — no polinómico: no se decide por este camino
@@ -546,7 +554,7 @@ def conjunto(conjunto, vars: list[str] | None = None,
              trace: Trace | None = None) -> Clasificacion:
     trace = trace if trace is not None else Trace()
     ls = _ligaduras(conjunto)
-    vars = list(vars) if vars else sorted({v for l in ls for v in mx.variables(l.g)})
+    vars = list(vars) if vars else sorted({v for l in ls for v in mvexpr_walk.variables(l.g)})
     if not vars or len(vars) > 4:
         raise _error("BAD_INPUT", "entre 1 y 4 variables")
     razones: list[str] = []
@@ -737,22 +745,22 @@ class Sucesion:
         return "no decidido: " + self.razon
 
 
-def _limite_seq(e: mx.Expr, n: str):
+def _limite_seq(e: expresiones_ast.Expr, n: str):
     """(valor, expr) de lím f(n): continuo si existe; si no, pares/impares."""
-    from academic_core.domain.circuits.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limites_motor
 
     try:
-        r = LM.limite(e, n, "oo")
+        r = limites_motor.limite(e, n, "oo")
         return r.valor, r.expr, "límite de la función f(x) cuando x → ∞ (implica el de f(n))"
     except Exception:  # noqa: BLE001 — se prueban las subsucesiones
         pass
-    k = mx.Sym("k__")
+    k = expresiones_ast.Sym("k__")
     vals = []
-    for sub in (mx.Mul(mx.Num(Fraction(2)), k),
-                mx.Add(mx.Mul(mx.Num(Fraction(2)), k), mx.Num(Fraction(1)))):
-        s = _paridad(mx.substitute(e, n, sub))
+    for sub in (expresiones_ast.Mul(expresiones_ast.Num(Fraction(2)), k),
+                expresiones_ast.Add(expresiones_ast.Mul(expresiones_ast.Num(Fraction(2)), k), expresiones_ast.Num(Fraction(1)))):
+        s = _paridad(mvexpr_walk.substitute(e, n, sub))
         try:
-            r = LM.limite(s, "k__", "oo")
+            r = limites_motor.limite(s, "k__", "oo")
             vals.append((r.valor, r.expr))
         except Exception:  # noqa: BLE001
             vals.append(None)
@@ -765,26 +773,26 @@ def _limite_seq(e: mx.Expr, n: str):
                        "sobre la sucesión (sen(πn) = 0 para todo n)")
 
 
-def _paridad(e: mx.Expr) -> mx.Expr:
+def _paridad(e: expresiones_ast.Expr) -> expresiones_ast.Expr:
     """(−1)^(2k) = 1 y (−1)^(2k+1) = −1, que el motor de límites no simplifica."""
-    if isinstance(e, mx.Pow) and mx.exact_value(e.base) == -1:
+    if isinstance(e, expresiones_ast.Pow) and mvexpr_valor_exacto.exact_value(e.base) == -1:
         ex = e.exponent
-        dos_k = mx.Mul(mx.Num(Fraction(2)), mx.Sym("k__"))
+        dos_k = expresiones_ast.Mul(expresiones_ast.Num(Fraction(2)), expresiones_ast.Sym("k__"))
         if ex == dos_k:
-            return mx.Num(Fraction(1))
-        if ex == mx.Add(dos_k, mx.Num(Fraction(1))):
-            return mx.Neg(mx.Num(Fraction(1)))
-    for tipo in (mx.Add, mx.Sub, mx.Mul, mx.Div):
+            return expresiones_ast.Num(Fraction(1))
+        if ex == expresiones_ast.Add(dos_k, expresiones_ast.Num(Fraction(1))):
+            return expresiones_ast.Neg(expresiones_ast.Num(Fraction(1)))
+    for tipo in (expresiones_ast.Add, expresiones_ast.Sub, expresiones_ast.Mul, expresiones_ast.Div):
         if isinstance(e, tipo):
             return tipo(_paridad(e.left), _paridad(e.right))
-    if isinstance(e, mx.Neg):
-        return mx.Neg(_paridad(e.arg))
-    if isinstance(e, mx.Pow):
-        return mx.Pow(_paridad(e.base), _paridad(e.exponent))
-    if isinstance(e, mx.Call):
-        return mx.Call(e.name, tuple(_paridad(a) for a in e.args))
-    if isinstance(e, mx.Root):
-        return mx.Root(e.degree, _paridad(e.radicand))
+    if isinstance(e, expresiones_ast.Neg):
+        return expresiones_ast.Neg(_paridad(e.arg))
+    if isinstance(e, expresiones_ast.Pow):
+        return expresiones_ast.Pow(_paridad(e.base), _paridad(e.exponent))
+    if isinstance(e, expresiones_ast.Call):
+        return expresiones_ast.Call(e.name, tuple(_paridad(a) for a in e.args))
+    if isinstance(e, expresiones_ast.Root):
+        return expresiones_ast.Root(e.degree, _paridad(e.radicand))
     return e
 
 
@@ -798,14 +806,14 @@ def sucesion(componentes, n: str = "n", trace: Trace | None = None) -> Sucesion:
         raise _error("EXPRESSION_LIMIT", f"dimensión mayor que {MAX_DIM}")
     es = [_expr(c) for c in componentes]
     for e in es:
-        if mx.variables(e) - {n}:
-            raise _error("BAD_INPUT", f"{mx.text(e)} tiene variables distintas de {n}")
+        if mvexpr_walk.variables(e) - {n}:
+            raise _error("BAD_INPUT", f"{mvexpr_presentacion.text(e)} tiene variables distintas de {n}")
     trace.metodo("rn.sucesion", "componente a componente",
                  why="en ℝⁿ, xₖ → L ⇔ cada componente converge a la de L")
     limites, indecisas = [], []
     for i, e in enumerate(es):
         valor, _, razon = _limite_seq(e, n)
-        trace.regla("rn.componente", f"componente {i + 1}: {mx.text(e)} → {valor} ({razon})")
+        trace.regla("rn.componente", f"componente {i + 1}: {mvexpr_presentacion.text(e)} → {valor} ({razon})")
         if valor is None:
             return Sucesion(False, (), f"componente {i + 1}: {razon}")
         if valor in ("+∞", "−∞", "-∞", "∞"):

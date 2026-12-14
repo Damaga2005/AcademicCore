@@ -6,13 +6,19 @@ k ≥ 0; el resto de z < 0 no entero se lleva por Γ(z+1) = z·Γ(z) hasta una
 base exacta. Los polos (enteros ≤ 0) son un error, no un valor; lo que no es
 entero ni semientero se rechaza con su motivo en exacto (la calculadora
 ofrece el valor numérico con su sello).
+
+Spec: MATH_LAB ML-2 (T10) (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: gamma, valor_numerico.
 """
 
 from __future__ import annotations
 
 from fractions import Fraction
 
-from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import expresiones_ast
+from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
+from academic_core.domain.circuits.mathlab import mvexpr_presentacion
+from academic_core.domain.circuits.mathlab import mvexpr_valor_exacto
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
@@ -25,17 +31,17 @@ def _no(mensaje: str) -> UnsupportedError:
     return UnsupportedError(f"UNSUPPORTED: {mensaje}")
 
 
-def _num(q) -> mx.Expr:
+def _num(q) -> expresiones_ast.Expr:
     q = Fraction(q)
-    return mx.Num(q) if q >= 0 else mx.Neg(mx.Num(-q))
+    return expresiones_ast.Num(q) if q >= 0 else expresiones_ast.Neg(expresiones_ast.Num(-q))
 
 
-def gamma(z: mx.Expr, trace: Trace | None = None) -> mx.Expr:
+def gamma(z: expresiones_ast.Expr, trace: Trace | None = None) -> expresiones_ast.Expr:
     """Γ(z) exacta para z entera o semientera; polos y resto, con su motivo."""
     trace = trace if trace is not None else Trace()
-    q = mx.exact_value(z)
+    q = mvexpr_valor_exacto.exact_value(z)
     if q is None:
-        raise _no(f"Γ({mx.text(z)}): el argumento no es un número exacto")
+        raise _no(f"Γ({mvexpr_presentacion.text(z)}): el argumento no es un número exacto")
     q = Fraction(q)
     if q.denominator not in (1, 2):
         raise _no(f"Γ({q}): solo enteros y semienteros tienen forma cerrada exacta")
@@ -53,24 +59,24 @@ def gamma(z: mx.Expr, trace: Trace | None = None) -> mx.Expr:
             raise _no(f"Γ({q}): recurrencia demasiado larga")
     base = _gamma_base(w)
     for d in divisores:
-        base = mx.Div(base, _num(d))
-    from academic_core.domain.circuits.mathlab import limite as LM
+        base = expresiones_ast.Div(base, _num(d))
+    from academic_core.domain.circuits.mathlab import limites_pliega_tasas
 
-    resultado = LM._limpio(base)
+    resultado = limites_pliega_tasas._limpio(base)
     trace.regla("gamma.recurrencia" if divisores else "gamma.directa",
-                f"Γ({q}) = {mx.text(resultado)}",
+                f"Γ({q}) = {mvexpr_presentacion.text(resultado)}",
                 why="Γ(n+1) = n! en enteros; Γ(k+1/2) = (2k)!·√π/(4^k·k!); "
                     "Γ(z+1) = z·Γ(z) para bajar el resto")
     return resultado
 
 
-def _gamma_base(q: Fraction) -> mx.Expr:
+def _gamma_base(q: Fraction) -> expresiones_ast.Expr:
     if q.denominator == 1 and q >= 1:
         n = int(q) - 1
         total = 1
         for j in range(2, n + 1):
             total *= j
-        return mx.Num(Fraction(total))
+        return expresiones_ast.Num(Fraction(total))
     if q.denominator == 2 and q > 0:
         k = int((q - Fraction(1, 2)))
         num, den = 1, 1
@@ -80,15 +86,15 @@ def _gamma_base(q: Fraction) -> mx.Expr:
             den *= j
         den *= 4 ** k
         coef = Fraction(num, den)
-        return mx.Mul(_num(coef), mx.Root(2, mx.Const("pi")))
+        return expresiones_ast.Mul(_num(coef), expresiones_ast.Root(2, expresiones_ast.Const("pi")))
     raise _no(f"Γ({q}): base sin forma cerrada")
 
 
-def valor_numerico(z: mx.Expr) -> float:
+def valor_numerico(z: expresiones_ast.Expr) -> float:
     """Γ(x) numérica para x real positiva no entera (math.gamma como comprobadora)."""
     import math
 
-    v = mx.valor_real(z, {})
+    v = mvexpr_evaluacion_especiales.valor_real(z, {})
     if v is None:
         raise _no("Γ numérica solo para argumento real evaluable")
     if v <= 0:

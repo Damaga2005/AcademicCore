@@ -13,15 +13,18 @@ import math
 from fractions import Fraction
 import pytest
 
-from academic_core.domain.circuits.mathlab import algebra as AL
+from academic_core.domain.circuits.mathlab import algebra_lineal as AL
 from academic_core.domain.circuits.mathlab import calculo_extra as CE
-from academic_core.domain.circuits.mathlab import complejos as C
-from academic_core.domain.circuits.mathlab import diferencial as DF
-from academic_core.domain.circuits.mathlab import impropia as IM
-from academic_core.domain.circuits.mathlab import integracion as IT
-from academic_core.domain.circuits.mathlab import limite as LM
+from academic_core.domain.circuits.mathlab import complejos_lugares
+from academic_core.domain.circuits.mathlab import geometria_local_rn as DF
+from academic_core.domain.circuits.mathlab import impropia_convergencia_valor
+from academic_core.domain.circuits.mathlab import impropia_parametro
+from academic_core.domain.circuits.mathlab import integracion_leibniz
+from academic_core.domain.circuits.mathlab import limites_motor
 from academic_core.domain.circuits.mathlab import mvexpr as mx
-from academic_core.domain.circuits.mathlab import series_numericas as SN
+from academic_core.domain.circuits.mathlab import convergencia_base
+from academic_core.domain.circuits.mathlab import convergencia_potencias
+from academic_core.domain.circuits.mathlab import suma_series
 from academic_core.domain.circuits.mathlab.trace import Trace
 
 
@@ -36,10 +39,10 @@ def test_upc_leibniz_examen_2020_funcion_constante():
     Demostrar que h'(x) ≡ 0 y deducir que h(x) = π/4 para todo x.
     """
     t = Trace()
-    i1 = IT.IntegralDefinida(mx.parse("arccos(sqrt(t))"), "t", mx.parse("0"), mx.parse("cos(x)^2"))
-    i2 = IT.IntegralDefinida(mx.parse("arcsin(sqrt(t))"), "t", mx.parse("0"), mx.parse("sin(x)^2"))
+    i1 = integracion_leibniz.IntegralDefinida(mx.parse("arccos(sqrt(t))"), "t", mx.parse("0"), mx.parse("cos(x)^2"))
+    i2 = integracion_leibniz.IntegralDefinida(mx.parse("arcsin(sqrt(t))"), "t", mx.parse("0"), mx.parse("sin(x)^2"))
 
-    res = IT.derivada_integral_leibniz([i1, i2], var_x="x", trace=t)
+    res = integracion_leibniz.derivada_integral_leibniz([i1, i2], var_x="x", trace=t)
 
     assert res.es_constante is True
     assert res.derivada == mx.ZERO
@@ -70,12 +73,12 @@ def test_upc_leibniz_examen_2017_limite_seno_integral():
     Por Leibniz: F'(x) = sin(x²).
     Límite indeterminado 0/0: lím_{x->0} F(x)/x³ = lím_{x->0} sin(x²)/(3x²) = 1/3.
     """
-    res = IT.derivada_integral_leibniz("sin(t^2)", "t", 0, "x", "x")
+    res = integracion_leibniz.derivada_integral_leibniz("sin(t^2)", "t", 0, "x", "x")
     assert mx.text(res.derivada) == "sin(x^2)"
     assert res.verificacion_dual is True
 
     # Comprobar límite por L'Hôpital / Taylor de F'(x) / (3x²)
-    lim_cociente = LM.limite(mx.parse("sin(x^2)/(3*x^2)"), "x", "0")
+    lim_cociente = limites_motor.limite(mx.parse("sin(x^2)/(3*x^2)"), "x", "0")
     assert lim_cociente.valor in ("1/3", Fraction(1, 3)) or mx.exact_value(lim_cociente.expr) == Fraction(1, 3)
 
 
@@ -86,21 +89,21 @@ def test_upc_leibniz_problemes_9_14_integrales_compuestas():
     (c) d/dx ∫₂^x 1 / √(1+t⁴) dt = 1 / √(1+x⁴).
     """
     # (a)
-    res_a = IT.derivada_integral_leibniz("exp(-t^2)", "t", 0, "sqrt(x)", "x")
+    res_a = integracion_leibniz.derivada_integral_leibniz("exp(-t^2)", "t", 0, "sqrt(x)", "x")
     assert res_a.verificacion_dual is True
     # En x = 1: e^{-1}/2 ≈ 0.1839397
     v_a = float(mx.valor_real(res_a.derivada, {"x": 1.0}))
     assert abs(v_a - math.exp(-1.0) / 2.0) < 1e-10
 
     # (b)
-    res_b = IT.derivada_integral_leibniz("t / ln(t)", "t", "x^2", "x^3", "x")
+    res_b = integracion_leibniz.derivada_integral_leibniz("t / ln(t)", "t", "x^2", "x^3", "x")
     assert res_b.verificacion_dual is True
     # En x = 2: (32 - 8) / ln(2) = 24 / ln(2) ≈ 34.6238
     v_b = float(mx.valor_real(res_b.derivada, {"x": 2.0}))
     assert abs(v_b - 24.0 / math.log(2.0)) < 1e-6
 
     # (c)
-    res_c = IT.derivada_integral_leibniz("1 / sqrt(1 + t^4)", "t", 2, "x", "x")
+    res_c = integracion_leibniz.derivada_integral_leibniz("1 / sqrt(1 + t^4)", "t", 2, "x", "x")
     assert res_c.verificacion_dual is True
     v_c = float(mx.valor_real(res_c.derivada, {"x": 1.0}))
     assert abs(v_c - 1.0 / math.sqrt(2.0)) < 1e-10
@@ -118,7 +121,7 @@ def test_upc_leibniz_examen_2018_limite_cociente_integrales():
     den_deriv = "8*t^7 - 10*t^9"
     cociente = f"({f0}) / ({den_deriv})"
 
-    lim = LM.limite(mx.parse(cociente), "t", "0", lado="+")
+    lim = limites_motor.limite(mx.parse(cociente), "t", "0", lado="+")
     assert lim.valor in ("3/4", Fraction(3, 4)) or mx.exact_value(lim.expr) == Fraction(3, 4)
 
 
@@ -136,7 +139,7 @@ def test_upc_impropia_examen_2018_tercera_especie_parametrica():
     Intersección de 3ª especie: α ∈ (7/6, 4/3).
     """
     f = mx.parse("(x^(1/3) + 2*x^(1/2)) / (x^a * (1 + x^(1/3)))")
-    res = IM.con_parametro(f, "x", "0", "+oo", "a")
+    res = impropia_parametro.con_parametro(f, "x", "0", "+oo", "a")
 
     # Fronteras detectadas exactamente
     assert res.fronteras == (Fraction(7, 6), Fraction(4, 3))
@@ -145,19 +148,19 @@ def test_upc_impropia_examen_2018_tercera_especie_parametrica():
     # Comprobación de puntos interiores y exteriores:
     # 1. Interior a = 5/4 = 1.25 -> Converge en ambos extremos
     f_int = mx.substitute(f, "a", mx.Num(Fraction(5, 4)))
-    c_int = IM.convergencia(f_int, "x", "0", "+oo", con_valor=False)
+    c_int = impropia_convergencia_valor.convergencia(f_int, "x", "0", "+oo", con_valor=False)
     assert c_int.converge is True
     assert all(loc.converge for loc in c_int.locales)
 
     # 2. Extremo inferior a = 1 <= 7/6 -> Diverge en +oo
     f_inf = mx.substitute(f, "a", mx.Num(Fraction(1, 1)))
-    c_inf = IM.convergencia(f_inf, "x", "0", "+oo", con_valor=False)
+    c_inf = impropia_convergencia_valor.convergencia(f_inf, "x", "0", "+oo", con_valor=False)
     assert c_inf.converge is False
     assert any(not loc.converge for loc in c_inf.locales)
 
     # 3. Extremo superior a = 3/2 >= 4/3 -> Diverge en 0+
     f_sup = mx.substitute(f, "a", mx.Num(Fraction(3, 2)))
-    c_sup = IM.convergencia(f_sup, "x", "0", "+oo", con_valor=False)
+    c_sup = impropia_convergencia_valor.convergencia(f_sup, "x", "0", "+oo", con_valor=False)
     assert c_sup.converge is False
     assert any(not loc.converge for loc in c_sup.locales)
 
@@ -170,7 +173,7 @@ def test_upc_impropia_problemes_10_13_parametrica():
     Convergencia simultánea: r ∈ (-1, 2).
     """
     f = mx.parse("x^r / ((1 + x^2)*(1 + x))")
-    res = IM.con_parametro(f, "x", "0", "+oo", "r")
+    res = impropia_parametro.con_parametro(f, "x", "0", "+oo", "r")
 
     assert res.fronteras == (Fraction(-1, 1), Fraction(2, 1))
     assert res.intervalos == ((Fraction(-1, 1), False, Fraction(2, 1), False),)
@@ -187,15 +190,15 @@ def test_upc_series_suma_taylor_logaritmica_reciproca():
     Identificada como serie generadora de -ln(1 - x) en x = 1/5:
     -ln(1 - 1/5) = -ln(4/5) = ln(5/4) = ln 5 - ln 4.
     """
-    t = SN.leer("1 / (n * 5^n)", "n")
-    s = SN.suma(t, n0=1)
+    t = convergencia_base.leer("1 / (n * 5^n)", "n")
+    s = suma_series.suma(t, n0=1)
 
     assert mx.text(s) in ("-ln(4/5)", "ln(5/4)")
     val_num = float(mx.valor_real(s, {}))
     assert abs(val_num - math.log(1.25)) < 1e-12
 
     # Verificación contra suma parcial numérica S_200
-    s_parcial = SN.suma_parcial(t, 1, 200)
+    s_parcial = suma_series.suma_parcial(t, 1, 200)
     assert abs(val_num - s_parcial) < 1e-10
 
 
@@ -205,14 +208,14 @@ def test_upc_series_suma_taylor_trigonometricas_seno_coseno():
     Σ_{n≥0} (-1)ⁿ / (2n)! = cos(1)
     """
     # Seno
-    t_sin = SN.leer("(-1)^n / (2*n + 1)!", "n")
-    s_sin = SN.suma(t_sin, n0=0)
+    t_sin = convergencia_base.leer("(-1)^n / (2*n + 1)!", "n")
+    s_sin = suma_series.suma(t_sin, n0=0)
     assert mx.text(s_sin) == "sin(1)"
     assert abs(float(mx.valor_real(s_sin, {})) - math.sin(1.0)) < 1e-12
 
     # Coseno
-    t_cos = SN.leer("(-1)^n / (2*n)!", "n")
-    s_cos = SN.suma(t_cos, n0=0)
+    t_cos = convergencia_base.leer("(-1)^n / (2*n)!", "n")
+    s_cos = suma_series.suma(t_cos, n0=0)
     assert mx.text(s_cos) == "cos(1)"
     assert abs(float(mx.valor_real(s_cos, {})) - math.cos(1.0)) < 1e-12
 
@@ -222,13 +225,13 @@ def test_upc_series_suma_taylor_exponencial():
     Σ_{n≥0} 1 / n! = e¹
     Σ_{n≥0} 2ⁿ / n! = e²
     """
-    t_e1 = SN.leer("1 / n!", "n")
-    s_e1 = SN.suma(t_e1, n0=0)
+    t_e1 = convergencia_base.leer("1 / n!", "n")
+    s_e1 = suma_series.suma(t_e1, n0=0)
     assert mx.text(s_e1) == "exp(1)"
     assert abs(float(mx.valor_real(s_e1, {})) - math.e) < 1e-12
 
-    t_e2 = SN.leer("2^n / n!", "n")
-    s_e2 = SN.suma(t_e2, n0=0)
+    t_e2 = convergencia_base.leer("2^n / n!", "n")
+    s_e2 = suma_series.suma(t_e2, n0=0)
     assert mx.text(s_e2) == "exp(2)"
     assert abs(float(mx.valor_real(s_e2, {})) - math.exp(2.0)) < 1e-12
 
@@ -239,11 +242,11 @@ def test_upc_series_suma_polinomio_por_geometrica():
     Demostración: d/dx [ 1/(1-x) ] = Σ n·x^{n-1} => Σ n·xⁿ = x/(1-x)².
     Para x = 1/4: (1/4) / (3/4)² = (1/4) / (9/16) = 4/9.
     """
-    t = SN.leer("n / 4^n", "n")
-    s = SN.suma(t, n0=1)
+    t = convergencia_base.leer("n / 4^n", "n")
+    s = suma_series.suma(t, n0=1)
     assert mx.exact_value(s) == Fraction(4, 9)
 
-    s_parcial = SN.suma_parcial(t, 1, 100)
+    s_parcial = suma_series.suma_parcial(t, 1, 100)
     assert abs(float(Fraction(4, 9)) - s_parcial) < 1e-10
 
 
@@ -254,8 +257,8 @@ def test_upc_series_criterio_raiz_cauchy_stirling():
     lím_{n->∞} a_n^{1/n} = lím_{n->∞} [ (2n - 2) / (2n + 1) ]ⁿ = lím ( 1 - 3/(2n+1) )ⁿ = e^{-3/2}.
     Como e^{-3/2} ≈ 0.2231 < 1, la serie converge.
     """
-    t = SN.leer("((2*n - 2)/(2*n + 1))^(n^2)", "n")
-    veredicto = SN.convergencia(t, n0=2)
+    t = convergencia_base.leer("((2*n - 2)/(2*n + 1))^(n^2)", "n")
+    veredicto = convergencia_potencias.convergencia(t, n0=2)
     assert veredicto.converge is True
 
 
@@ -271,7 +274,7 @@ def test_upc_complejos_lugar_geometrico_parabola_examen_2021():
     |x + i(y - 2)| = y => x² + (y - 2)² = y² => x² - 4y + 4 = 0 <=> y = x²/4 + 1.
     Clasificada como parábola con foco en (0, 2) y directriz y = 0.
     """
-    res = C.resolver_lugar_geometrico("|z - 2i| = Im(z)")
+    res = complejos_lugares.resolver_lugar_geometrico("|z - 2i| = Im(z)")
 
     assert res.tipo == "parabola"
     assert res.coeficientes_conica == (Fraction(1), Fraction(0), Fraction(0), Fraction(0), Fraction(-4), Fraction(4))
@@ -289,7 +292,7 @@ def test_upc_complejos_lugar_geometrico_mediatriz_recta():
     |z - 1| = |z + 2i|.
     Equidistante de (1, 0) y (0, -2): recta -2x - 4y - 3 = 0.
     """
-    res = C.resolver_lugar_geometrico("|z - 1| = |z + 2i|")
+    res = complejos_lugares.resolver_lugar_geometrico("|z - 1| = |z + 2i|")
 
     assert res.tipo == "recta"
     assert res.verificacion_dual is True
@@ -303,7 +306,7 @@ def test_upc_complejos_lugar_geometrico_circunferencia():
     |z - (2 + 3i)| = 5.
     Centro en (2, 3) y radio 5: (x - 2)² + (y - 3)² = 25.
     """
-    res = C.resolver_lugar_geometrico("|z - (2 + 3i)| = 5")
+    res = complejos_lugares.resolver_lugar_geometrico("|z - (2 + 3i)| = 5")
 
     assert res.tipo == "circunferencia"
     assert res.verificacion_dual is True

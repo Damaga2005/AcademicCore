@@ -64,7 +64,6 @@ from academic_core.domain.circuits.control.stability import (
     routh_gain_range,
 )
 from academic_core.domain.circuits.control.tf import (
-    TransferFunctionTF,
     feedback,
     make_tf,
     tf_to_zpk,

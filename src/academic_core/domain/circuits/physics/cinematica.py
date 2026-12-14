@@ -12,9 +12,6 @@ import math
 from typing import Any
 
 from academic_core.domain.circuits.mathlab.trace import (
-    DETALLADO,
-    PASO,
-    RESUMEN,
     Trace,
 )
 from academic_core.domain.circuits.mathlab.verify import (

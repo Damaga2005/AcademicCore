@@ -59,7 +59,7 @@ def desde_symbolic(paso, index: int | None = None) -> Step:
     que usa ``derive_mv._translate``. Traduce las formas de texto conocidas de E0.1
     y deja ``""`` en las demás: no inventa fórmulas.
     """
-    from academic_core.domain.circuits.mathlab import latex_e01
+    from academic_core.domain.circuits.mathlab import latex_pasos_symbolic as latex_e01
 
     return Step(
         index=paso.index if index is None else index,

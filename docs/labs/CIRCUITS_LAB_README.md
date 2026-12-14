@@ -852,7 +852,7 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **Formas canónicas** (`control/canonical.py`): `controllable_canonical_form` (alcanzable,
   `B_c = e_1`), `observable_canonical_form` (`C_o = e_1^T`) y `modal_canonical_form` (bloques
   reales de 1×1 y 2×2), con la transformación que las produce. La forma modal **reutiliza el motor
-  de números algebraicos de `mathlab`** (`mathlab/algebra.py`): el espectro es exacto (racionales,
+  de números algebraicos de `mathlab`** (`mathlab/algebra_lineal.py`): el espectro es exacto (racionales,
   cuadráticas en `Q(√r)`, cúbicas por Cardano y cuarticas por Ferrari) y la forma modal o de
   Jordan sale exacta sobre `Q(α)`; si no se puede escribir, se declara.
 - **Modos ocultos y detectabilidad** (`control/kalman.py`): `hidden_modes(ss)` → `HiddenModes` con
@@ -1483,7 +1483,7 @@ por las fases F8. Esta sección los resume; el detalle por función vive en cada
 
 - **`tf.py`**: `TransferFunctionTF`, `make_tf`, `series`, `parallel`, `feedback`, `feedback_positive`,
   `sensitivity`, `complementary`, `ZPK`, `tf_to_zpk`, `zpk_to_tf`, `cancellation_report`.
-- **`poly.py`**: `Polynomial`, `make_polynomial`, `durand_kerner_roots`, `validate_roots`.
+- **`polinomios_multivariables.py`**: `Polynomial`, `make_polynomial`, `durand_kerner_roots`, `validate_roots`.
 - **`stability.py`**: `routh_of_poly`, `routh_of_tf`, `pole_inventory`, `routh_gain_range`
   (Routh paramétrico en `K`), `hurwitz_determinants`, `jury_of_poly`.
 - **`locus.py`**: `asymptote_report`, `angle_condition`, `magnitude_gain`, `locus_point`, `locus`,

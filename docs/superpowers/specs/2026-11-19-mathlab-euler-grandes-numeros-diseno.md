@@ -29,7 +29,7 @@ No se inventan ejercicios oficiales.
 | `src/.../mathlab/euler.py` | Extracción de `Q`, elección de forma, `X(t)`, `S(t)`, `T(x)`, integración, derivación de comprobación |
 | `src/.../mathlab/euler_torres.py` (ML-26/27) | Tres formas con √ irracional: denominadores lineales y cuadráticos elevados a potencias sobre torres, con verificación por derivación |
 | `src/.../mathlab/grandes_numeros.py` | Enumeración binomial exacta, Chebyshev, simulación sembrada |
-| `src/.../mathlab/calculadoras_ml25.py` | Registro de ambos ids, trazas y sellos |
+| `src/.../mathlab/calculadoras_euler_grandes_numeros.py` | Registro de ambos ids, trazas y sellos |
 | `src/.../mathlab/__init__.py` | Import de efectos secundarios |
 | `src/.../mathlab/pulido.py` (`MUESTRAS`) | Una muestra canónica por operación |
 | `src/.../ui/math_lab.py` (`BLOQUES`) | `sustitucion_euler` en «2 · Cálculo», `grandes_numeros` en «6 · Probabilidad» |
@@ -101,7 +101,7 @@ los tests validan los casos nombrados y los puntos deterministas.
   para factores de grado ≥5 en vez de degradar a numérico; se verifican Bézout,
   congruencia y acuerdo numérico.
 - EDO: familia exacta Lagrange/d'Alembert acotada, con hipótesis comprobada.
-- Puiseux: el guardo de `limite.py:768` delega en `_puiseux` y devuelve series
+- Puiseux: el guardo de `limites_termino_principal.py:768` delega en `_puiseux` y devuelve series
   de orden fraccionario; el superexponencial acepta signo cambiante cuando
   `|f|→0` es decidible.
 - Verificador: `recurrencia_lineal` y `raiz_exacta` (14 reglas), con límites y

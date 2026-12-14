@@ -21,6 +21,9 @@ What is new here
 That last point is worth stating plainly: the finite-difference check can pass
 for a function that is numerically flat, so when E0.1 is available the exact
 symbolic comparison is preferred and the numeric one only confirms it.
+
+Spec: MATH_LAB ML-0 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: finite_difference, differentiate, derivada_directa, gradient, verify_derivative.
 """
 
 from __future__ import annotations
@@ -28,7 +31,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.circuits.mathlab import latex_e01 as E01
+from academic_core.domain.circuits.mathlab import latex_pasos_symbolic as E01
 from academic_core.domain.circuits.mathlab import latex_expr as L
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import verify as V
@@ -236,9 +239,9 @@ def derivada_directa(e: mx.Expr, v: str) -> mx.Expr:
                 raise _no_rule(f"sin regla para derivar {n.name}")
             return M.Mul(tabla[n.name](), du)
         raise _no_rule(f"sin regla para derivar {type(n).__name__}")
-    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple_integrando
 
-    return MI._limpio(d(e))
+    return multiple_integrando._limpio(d(e))
 
 
 def _expressible(e: mx.Expr) -> bool:
@@ -249,47 +252,47 @@ def _expressible(e: mx.Expr) -> bool:
 
 
 def _has_calculus(e: mx.Expr) -> bool:
-    from academic_core.domain.circuits.mathlab import mvexpr as _m
+    from academic_core.domain.circuits.mathlab import expresiones_ast
 
     for node in _walk_all(e):
-        if isinstance(node, (_m.Integral, _m.Limit, _m.Sum, _m.Derivative)):
+        if isinstance(node, (expresiones_ast.Integral, expresiones_ast.Limit, expresiones_ast.Sum, expresiones_ast.Derivative)):
             return True
     return False
 
 
 def _walk_all(e: mx.Expr):
     """Every node, calculus bindings included (local copy to avoid the import)."""
-    from academic_core.domain.circuits.mathlab import mvexpr as _m
+    from academic_core.domain.circuits.mathlab import expresiones_ast
 
     yield e
-    if isinstance(e, (_m.Sym, _m.Num, _m.Const)):
+    if isinstance(e, (expresiones_ast.Sym, expresiones_ast.Num, expresiones_ast.Const)):
         return
-    if isinstance(e, _m.Neg):
+    if isinstance(e, expresiones_ast.Neg):
         yield from _walk_all(e.arg)
-    elif isinstance(e, (_m.Add, _m.Sub, _m.Mul, _m.Div)):
+    elif isinstance(e, (expresiones_ast.Add, expresiones_ast.Sub, expresiones_ast.Mul, expresiones_ast.Div)):
         yield from _walk_all(e.left)
         yield from _walk_all(e.right)
-    elif isinstance(e, _m.Pow):
+    elif isinstance(e, expresiones_ast.Pow):
         yield from _walk_all(e.base)
         yield from _walk_all(e.exponent)
-    elif isinstance(e, _m.Call):
+    elif isinstance(e, expresiones_ast.Call):
         for a in e.args:
             yield from _walk_all(a)
-    elif isinstance(e, _m.Root):
+    elif isinstance(e, expresiones_ast.Root):
         yield from _walk_all(e.radicand)
-    elif isinstance(e, _m.Integral):
+    elif isinstance(e, expresiones_ast.Integral):
         yield from _walk_all(e.integrand)
         for b in (e.lower, e.upper):
             if b is not None:
                 yield from _walk_all(b)
-    elif isinstance(e, _m.Limit):
+    elif isinstance(e, expresiones_ast.Limit):
         yield from _walk_all(e.expr)
         yield from _walk_all(e.point)
-    elif isinstance(e, _m.Sum):
+    elif isinstance(e, expresiones_ast.Sum):
         yield from _walk_all(e.body)
         yield from _walk_all(e.lower)
         yield from _walk_all(e.upper)
-    elif isinstance(e, _m.Derivative):
+    elif isinstance(e, expresiones_ast.Derivative):
         yield from _walk_all(e.expr)
 
 

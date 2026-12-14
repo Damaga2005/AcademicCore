@@ -25,7 +25,6 @@ from academic_core.domain.circuits.physics.contrato import (
     falta,
     num,
     req,
-    unsupported,
 )
 
 # Constantes físicas fundamentales (CODATA / UPC)

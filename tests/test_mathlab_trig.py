@@ -907,7 +907,7 @@ def test_la_forma_normal_also_agrees_with_the_expression(texto):
     both are available, a disagreement is either a soundness bug or a difference in
     what they normalise to, and the first of those is worth catching.
     """
-    from academic_core.domain.circuits.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
 
     original = mx.parse(texto)
     por_polinio = P.to_expr(P.as_poly(original))

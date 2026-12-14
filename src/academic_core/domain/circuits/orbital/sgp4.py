@@ -858,7 +858,7 @@ def sgp4_propagate(sat: Sgp4Satellite, *, dt_s: object) -> Sgp4Result:
     """Propaga el SGP4 near-Earth dt_s segundos desde el epoch TLE. Devuelve ECI (TEME) en
     metros y m/s. Si el satélite decae (mrt < 1 ER) marca ``decayed`` (como el original,
     que devuelve posición con código de error 6)."""
-    from academic_core.domain.circuits.orbital.advanced_orbit import _dec, _pos
+    from academic_core.domain.circuits.orbital.advanced_orbit import _dec
     dt_min = ctx_div_minutes(_dec(dt_s, "dt"))
     const = sat.const
     ctx = make_context()

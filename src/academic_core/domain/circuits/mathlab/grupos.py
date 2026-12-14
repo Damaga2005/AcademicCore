@@ -22,6 +22,9 @@ Alcance explícito (fail closed):
   implementación; para subgrupos se hereda del grupo padre, que ya fue
   verificado. La traza y el sello dicen siempre qué se comprobó, sin upgrade
   silencioso de una muestra a una prueba (AGENTS.md, reglas 1, 2 y 6).
+
+Spec: MATH_LAB ML-28 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: Grupo, ciclico_aditivo, ciclico_multiplicativo, simetrico, dihedral, producto_ciclico, alternado, elementos, orden, neutro, inverso, tabla, potencia, orden_elemento, subgenerado, generadores, generador, es_ciclico, coset_izquierdo, coset_derecho, es_normal, cociente, ciclos, signo, infinito, presentacion, palabra, isomorfos.
 """
 from __future__ import annotations
 
@@ -29,7 +32,7 @@ from dataclasses import dataclass, field
 from math import factorial, gcd
 from typing import Callable, Hashable, Iterable
 
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import contrato as C
 
 #: presupuesto máximo de elementos por grupo, subgrupo o cociente
 MAX_ELEMENTOS = 5040

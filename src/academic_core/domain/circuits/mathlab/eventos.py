@@ -18,6 +18,9 @@ What is here:
 
 A simulation never replaces an exact result here: it confirms or contradicts it,
 and its tolerance is stated (``k`` standard errors).
+
+Spec: MATH_LAB ML-12 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: Generador, Markov, estacionaria, distribucion_tras, markov, Simulador, ColaMM1, cola_mm1, Estimacion, montecarlo.
 """
 
 from __future__ import annotations
@@ -103,7 +106,7 @@ class Markov:
 
 
 def _matriz_estocastica(P) -> list[list[Fraction]]:
-    from academic_core.domain.circuits.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal_sobre_cuerpo as L
 
     Q = L.cuerpo("Q")
     M = L.matriz(P, Q)
@@ -120,7 +123,7 @@ def _matriz_estocastica(P) -> list[list[Fraction]]:
 
 def estacionaria(P, trace: Trace | None = None) -> tuple[Fraction, ...] | None:
     """Solve π·P = π, Σπ = 1 exactly over ℚ; None if the solution is not unique."""
-    from academic_core.domain.circuits.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal_sobre_cuerpo as L
 
     trace = trace if trace is not None else Trace()
     M = _matriz_estocastica(P)

@@ -3,7 +3,9 @@
 
 import math
 import pytest
-from academic_core.domain.circuits.mathlab import robotica_control as RC
+from academic_core.domain.circuits.mathlab import control_pid
+from academic_core.domain.circuits.mathlab import filtro_kalman
+from academic_core.domain.circuits.mathlab import robotica_cinematica
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.calculators import C
 
@@ -11,7 +13,7 @@ from academic_core.domain.circuits.mathlab.calculators import C
 def test_cinematica_diferencial_rectilinea():
     # 5 pasos a v=1 m/s en línea recta
     cmds = [{"v": 1.0, "omega": 0.0, "dt": 1.0} for _ in range(5)]
-    res = RC.cinematica_diferencial(cmds)
+    res = robotica_cinematica.cinematica_diferencial(cmds)
     assert res.sello.verdict == V.VERIFIED
     assert abs(res.pose_final.x - 5.0) < 1e-9
     assert abs(res.pose_final.y - 0.0) < 1e-9
@@ -23,7 +25,7 @@ def test_cinematica_diferencial_arco_circular():
     # Cuarto de circunferencia: v=1, omega=1, dt=pi/2 -> radio R=1
     dt_cuarto = math.pi / 2.0
     cmds = [{"v": 1.0, "omega": 1.0, "dt": dt_cuarto}]
-    res = RC.cinematica_diferencial(cmds)
+    res = robotica_cinematica.cinematica_diferencial(cmds)
     assert res.sello.verdict == V.VERIFIED
     # x = 1*sin(pi/2) = 1, y = 1*(1 - cos(pi/2)) = 1, theta = pi/2
     assert abs(res.pose_final.x - 1.0) < 1e-7
@@ -33,18 +35,18 @@ def test_cinematica_diferencial_arco_circular():
 
 def test_pid_discreto_proporcional_y_tustin():
     # Solo proporcional
-    res_p = RC.pid_discreto(error_historial=[5.0], kp=2.0, ki=0.0, kd=0.0)
+    res_p = control_pid.pid_discreto(error_historial=[5.0], kp=2.0, ki=0.0, kd=0.0)
     assert res_p.sello.verdict == V.VERIFIED
     assert abs(res_p.u - 10.0) < 1e-9
 
     # Integral creciente
-    res_pi = RC.pid_discreto(error_historial=[1.0, 1.0, 1.0, 1.0], kp=1.0, ki=2.0, kd=0.0, ts=0.1, metodo="tustin")
+    res_pi = control_pid.pid_discreto(error_historial=[1.0, 1.0, 1.0, 1.0], kp=1.0, ki=2.0, kd=0.0, ts=0.1, metodo="tustin")
     assert res_pi.integral > 0.0
     assert res_pi.sello.verdict == V.VERIFIED
 
 
 def test_pid_discreto_saturacion():
-    res_sat = RC.pid_discreto(error_historial=[10.0], kp=5.0, ki=0.0, kd=0.0, u_max=12.0)
+    res_sat = control_pid.pid_discreto(error_historial=[10.0], kp=5.0, ki=0.0, kd=0.0, u_max=12.0)
     assert res_sat.saturado
     assert abs(res_sat.u - 12.0) < 1e-9
 
@@ -52,7 +54,7 @@ def test_pid_discreto_saturacion():
 def test_kalman_1d_convergencia():
     # Serie de medidas ruidosas alrededor de 10.0
     medidas = [10.2, 9.8, 10.1, 9.9, 10.0, 10.3, 9.7, 10.1]
-    res = RC.kalman_1d(medidas, q=1e-3, r=1e-1, x0=0.0, p0=5.0)
+    res = filtro_kalman.kalman_1d(medidas, q=1e-3, r=1e-1, x0=0.0, p0=5.0)
     assert res.sello.verdict == V.VERIFIED
 
     # La covarianza final debe haber decrecido significativamente respecto a P0=5.0

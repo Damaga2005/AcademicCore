@@ -22,6 +22,9 @@ Finding the zeros of a denominator needs a solver, and the solver needs this
 module to describe intervals. Rather than a circular import, :func:`dominio_de`
 takes a ``resolver`` callback — the same shape as ``verify.verify_by_derivative``
 already uses — so this module depends on nothing and everything can use it.
+
+Spec: MATH_LAB T-11 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: invalid, Punto, punto_pi, punto, Intervalo, Conjunto, desde_intervalos, quita_puntos, periodo, periodo_minimo, denominadores, dominio_de, signo_en, puntos_de_muestra.
 """
 
 from __future__ import annotations
@@ -649,7 +652,7 @@ def _periodo_de_llamada(e: mx.Call, var: str):
             if mx.variables(otro, var):
                 return None
         return _periodo(e.args[0], var)
-    from academic_core.domain.circuits.mathlab.ecuaciones import _afine
+    from academic_core.domain.circuits.mathlab.ecuaciones_base import _afine
 
     a, _b = _afine(e.args[0], var)
     if a is None or a == 0:
@@ -796,7 +799,7 @@ def _escala_del_argumento(llamada: mx.Call) -> Fraction | None:
     if (isinstance(argumento, mx.Div) and isinstance(argumento.right, mx.Num)
             and argumento.right.value != 0):
         return Fraction(1) / argumento.right.value
-    from academic_core.domain.circuits.mathlab.trig import _factores
+    from academic_core.domain.circuits.mathlab.trig_base import _factores
     coeficiente, _factores_ = _factores(argumento)
     return coeficiente if coeficiente != 1 else None
 

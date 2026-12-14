@@ -12,14 +12,20 @@ Cubre lo que los exámenes piden como «prueba» y es computable:
 Lo que NO hace: razonamiento libre, elección de la idea feliz ni
 cuantificadores anidados. Cada función escribe su «por qué» (§5.5b),
 comprueba hipótesis (§5.7) y verifica por un segundo camino (§5.3).
+
+Spec: MATH_LAB §5.5 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: punto_fijo, desigualdad, subespacio, invariante, induccion.
 """
 
 from __future__ import annotations
 
 from fractions import Fraction
 
-from academic_core.domain.circuits.mathlab import mvexpr as mx
-from academic_core.domain.circuits.mathlab import poly as P
+from academic_core.domain.circuits.mathlab import expresiones_ast
+from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
+from academic_core.domain.circuits.mathlab import mvexpr_parser
+from academic_core.domain.circuits.mathlab import mvexpr_walk
+from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
@@ -47,7 +53,7 @@ def _f(x) -> float:
             raise _error("BAD_INPUT", f"«{x}» no es un número")
 
 
-def _cero_exacto(e: mx.Expr) -> bool | None:
+def _cero_exacto(e: expresiones_ast.Expr) -> bool | None:
     """¿Es e idénticamente 0? True/False exactos; None si no se sabe."""
     try:
         q = P.as_poly(e)
@@ -65,8 +71,8 @@ def _cero_exacto(e: mx.Expr) -> bool | None:
     return None
 
 
-def _num(e: mx.Expr, env: dict) -> float | None:
-    v = mx.valor_real(e, env)
+def _num(e: expresiones_ast.Expr, env: dict) -> float | None:
+    v = mvexpr_evaluacion_especiales.valor_real(e, env)
     if v is None:
         return None
     return float(v.real if isinstance(v, complex) else v)
@@ -93,7 +99,7 @@ def punto_fijo(f_texto: str, var: str = "x", a=0, b=1,
                      "cambia de signo; la monotonía acota la imagen sin "
                      "resolver ninguna optimización")
     try:
-        f = mx.parse(str(f_texto))
+        f = mvexpr_parser.parse(str(f_texto))
     except Exception as exc:  # noqa: BLE001
         raise _error("BAD_INPUT", f"no se lee f: {exc}") from None
     xa, xb = float(Fraction(str(a))), float(Fraction(str(b)))
@@ -130,7 +136,7 @@ def punto_fijo(f_texto: str, var: str = "x", a=0, b=1,
     if not dentro:
         raise _no("la imagen sale del intervalo: sin punto fijo garantizado")
     # g(a) ≥ 0 ≥ g(b): Bolzano con Sturm
-    g = mx.Sub(f, mx.Sym(var))
+    g = expresiones_ast.Sub(f, expresiones_ast.Sym(var))
     raices = [r for r in RZ.ceros(g, var, (xa, xb)).raices if xa <= r.x <= xb]
     if not raices:
         raise _error("DISCREPANT", "Bolzano promete un cero y Sturm no lo aísla")
@@ -163,7 +169,7 @@ def desigualdad(f_texto: str, g_texto: str, var: str = "x", a=0, b=1,
                  why="en un compacto el mínimo se alcanza y solo puede estar "
                      "donde h′ = 0 o en los bordes: Sturm los agota")
     try:
-        h = mx.Sub(mx.parse(str(f_texto)), mx.parse(str(g_texto)))
+        h = expresiones_ast.Sub(mvexpr_parser.parse(str(f_texto)), mvexpr_parser.parse(str(g_texto)))
     except Exception as exc:  # noqa: BLE001
         raise _error("BAD_INPUT", f"no se leen f/g: {exc}") from None
     xa, xb = float(Fraction(str(a))), float(Fraction(str(b)))
@@ -197,7 +203,7 @@ def desigualdad(f_texto: str, g_texto: str, var: str = "x", a=0, b=1,
 # subespacios por axiomas
 # ---------------------------------------------------------------------------
 
-def _lineal_homogenea(e: mx.Expr, vars_: list[str]) -> bool | None:
+def _lineal_homogenea(e: expresiones_ast.Expr, vars_: list[str]) -> bool | None:
     """¿Es e lineal homogénea en vars? True/False; None si no se sabe."""
     try:
         q = P.as_poly(e)
@@ -230,7 +236,7 @@ def subespacio(conds: list[str], vars_: list[str],
         raise _error("BAD_INPUT", "sin condiciones")
     for i, c in enumerate(conds):
         try:
-            e = mx.parse(str(c))
+            e = mvexpr_parser.parse(str(c))
         except Exception as exc:  # noqa: BLE001
             raise _error("BAD_INPUT", f"no se lee la condición {i + 1}: {exc}") from None
         cero = _num(e, {v: 0.0 for v in vars_})
@@ -256,13 +262,13 @@ def subespacio(conds: list[str], vars_: list[str],
 
 def invariante(M, F, trace: Trace | None = None) -> dict:
     """f(F) ⊆ F comprobando la base (linealidad); False también es respuesta."""
-    from academic_core.domain.circuits.mathlab import espacios as EV
+    from academic_core.domain.circuits.mathlab import espacios_discusion
 
     trace = trace if trace is not None else Trace()
     trace.metodo("sen.invariante", "basta la base: si cada imagen sigue en F, "
                  "todo F sigue",
                  why="linealidad: f(Σλv) = Σλf(v), así que la base decide")
-    ok = EV.invariante(M, F, trace)
+    ok = espacios_discusion.invariante(M, F, trace)
     trace.verificacion("sen.invariante_veredicto",
                        "F invariante" if ok else "F NO invariante (hay testigo)")
     return {"es": bool(ok)}
@@ -290,21 +296,21 @@ def induccion(igualdad: str, var: str = "n", base=0, termino: str | None = None,
         raise _error("BAD_INPUT", "igualdad de la forma L = R")
     L0, R0 = (s.strip() for s in str(igualdad).split("=", 1))
     try:
-        L, R = mx.parse(L0), mx.parse(R0)
+        L, R = mvexpr_parser.parse(L0), mvexpr_parser.parse(R0)
     except Exception as exc:  # noqa: BLE001
         raise _error("BAD_INPUT", f"no se lee la igualdad: {exc}") from None
     n0 = _f(base)
     if termino is not None:
         try:
-            A = mx.parse(str(termino))
+            A = mvexpr_parser.parse(str(termino))
         except Exception as exc:  # noqa: BLE001
             raise _error("BAD_INPUT", f"no se lee el término: {exc}") from None
         if n0 != int(n0) or n0 < 0 or n0 > 10000:
             raise _error("BAD_INPUT", "base entera ≥ 0 y ≤ 10000 para sumar")
-        s = mx.Num(Fraction(0))
+        s = expresiones_ast.Num(Fraction(0))
         for i in range(1, int(n0) + 1):
-            s = mx.Add(s, mx.substitute(A, var, mx.Num(Fraction(i))))
-        d0 = mx.Sub(mx.substitute(L, var, mx.Num(Fraction(int(n0)))), s)
+            s = expresiones_ast.Add(s, mvexpr_walk.substitute(A, var, expresiones_ast.Num(Fraction(i))))
+        d0 = expresiones_ast.Sub(mvexpr_walk.substitute(L, var, expresiones_ast.Num(Fraction(int(n0)))), s)
         if _cero_exacto(d0) is not True:
             v0 = _num(d0, {})
             if v0 is None:
@@ -314,13 +320,13 @@ def induccion(igualdad: str, var: str = "n", base=0, termino: str | None = None,
                                    "la base no se cumple: el enunciado es FALSO")
                 return {"veredicto": "falsa_en_base"}
             raise _no("base solo numérica: no es prueba")
-        k = mx.Sym(var)
-        kp1 = mx.Add(k, mx.Num(Fraction(1)))
-        dif = mx.Sub(mx.Sub(mx.substitute(L, var, kp1), mx.substitute(L, var, k)),
-                     mx.substitute(A, var, kp1))
+        k = expresiones_ast.Sym(var)
+        kp1 = expresiones_ast.Add(k, expresiones_ast.Num(Fraction(1)))
+        dif = expresiones_ast.Sub(expresiones_ast.Sub(mvexpr_walk.substitute(L, var, kp1), mvexpr_walk.substitute(L, var, k)),
+                     mvexpr_walk.substitute(A, var, kp1))
     else:
-        d0 = mx.Sub(mx.substitute(L, var, mx.Num(Fraction(n0).limit_denominator(10**9))),
-                    mx.substitute(R, var, mx.Num(Fraction(n0).limit_denominator(10**9))))
+        d0 = expresiones_ast.Sub(mvexpr_walk.substitute(L, var, expresiones_ast.Num(Fraction(n0).limit_denominator(10**9))),
+                    mvexpr_walk.substitute(R, var, expresiones_ast.Num(Fraction(n0).limit_denominator(10**9))))
         if _cero_exacto(d0) is not True:
             v0 = _num(d0, {})
             if v0 is None:
@@ -330,10 +336,10 @@ def induccion(igualdad: str, var: str = "n", base=0, termino: str | None = None,
                                    "la base no se cumple: el enunciado es FALSO")
                 return {"veredicto": "falsa_en_base"}
             raise _no("base solo numérica: no es prueba")
-        k = mx.Sym(var)
-        kp1 = mx.Add(k, mx.Num(Fraction(1)))
-        dif = mx.Sub(mx.Sub(mx.substitute(L, var, kp1), mx.substitute(L, var, k)),
-                     mx.Sub(mx.substitute(R, var, kp1), mx.substitute(R, var, k)))
+        k = expresiones_ast.Sym(var)
+        kp1 = expresiones_ast.Add(k, expresiones_ast.Num(Fraction(1)))
+        dif = expresiones_ast.Sub(expresiones_ast.Sub(mvexpr_walk.substitute(L, var, kp1), mvexpr_walk.substitute(L, var, k)),
+                     expresiones_ast.Sub(mvexpr_walk.substitute(R, var, kp1), mvexpr_walk.substitute(R, var, k)))
     if _cero_exacto(dif) is True:
         trace.verificacion("sen.induccion_paso",
                            "S(k+1)−S(k) idéntico a ambos lados: el paso cierra")

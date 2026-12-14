@@ -21,6 +21,9 @@ La suma truncada se reduce en un álgebra pequeña y exacta: términos c·n^p·(
 con c combinación racional de átomos constantes (π, e, ln 2, ln π…), donde los
 logaritmos se cancelan por construcción —que es justo lo que el motor general de
 límites no hace («los términos principales se cancelan y hay logaritmos en juego»).
+
+Spec: MATH_LAB, serie asintótica de Stirling para límites en n→∞ (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: NoAplica, a_terminos, Valor, limite_terminos, Resultado, limite, comprueba.
 """
 
 from __future__ import annotations
@@ -30,7 +33,11 @@ from dataclasses import dataclass
 from decimal import Context, Decimal, localcontext
 from fractions import Fraction
 
-from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import expresiones_ast
+from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
+from academic_core.domain.circuits.mathlab import mvexpr_presentacion
+from academic_core.domain.circuits.mathlab import mvexpr_valor_exacto
+from academic_core.domain.circuits.mathlab import mvexpr_walk
 
 # B₂ⱼ/(2j(2j−1)), j = 1..7
 COEFICIENTES = (Fraction(1, 12), Fraction(-1, 360), Fraction(1, 1260), Fraction(-1, 1680),
@@ -128,29 +135,29 @@ def _ln(a: dict) -> dict:
     return r
 
 
-def a_terminos(e: mx.Expr, var: str) -> dict:
+def a_terminos(e: expresiones_ast.Expr, var: str) -> dict:
     """mx → suma de c·n^p·(ln n)^q, o NoAplica."""
-    if isinstance(e, mx.Num):
+    if isinstance(e, expresiones_ast.Num):
         return _uno(e.value)
-    if isinstance(e, mx.Sym):
+    if isinstance(e, expresiones_ast.Sym):
         if e.name == var:
             return _uno(Fraction(1), Fraction(1))
         raise NoAplica(f"símbolo libre {e.name}")
-    if isinstance(e, mx.Const) and e.name in ("pi", "e"):
+    if isinstance(e, expresiones_ast.Const) and e.name in ("pi", "e"):
         return _uno(atomos=("π" if e.name == "pi" else "e",))
-    if isinstance(e, mx.Add):
+    if isinstance(e, expresiones_ast.Add):
         return _suma(a_terminos(e.left, var), a_terminos(e.right, var))
-    if isinstance(e, mx.Sub):
+    if isinstance(e, expresiones_ast.Sub):
         return _suma(a_terminos(e.left, var), a_terminos(e.right, var), -1)
-    if isinstance(e, mx.Neg):
+    if isinstance(e, expresiones_ast.Neg):
         return _escala(a_terminos(e.arg, var), Fraction(-1))
-    if isinstance(e, mx.Mul):
+    if isinstance(e, expresiones_ast.Mul):
         return _producto(a_terminos(e.left, var), a_terminos(e.right, var))
-    if isinstance(e, mx.Div):
+    if isinstance(e, expresiones_ast.Div):
         den = a_terminos(e.right, var)
         return _producto(a_terminos(e.left, var), _potencia_monomio(den, Fraction(-1)))
-    if isinstance(e, mx.Pow):
-        r = mx.exact_value(e.exponent) if not mx.variables(e.exponent) else None
+    if isinstance(e, expresiones_ast.Pow):
+        r = mvexpr_valor_exacto.exact_value(e.exponent) if not mvexpr_walk.variables(e.exponent) else None
         if r is None:
             raise NoAplica("exponente que no es un número racional")
         base = a_terminos(e.base, var)
@@ -160,14 +167,14 @@ def a_terminos(e: mx.Expr, var: str) -> dict:
                 out = _producto(out, base)
             return out
         return _potencia_monomio(base, Fraction(r))
-    if isinstance(e, mx.Root):
+    if isinstance(e, expresiones_ast.Root):
         return _potencia_monomio(a_terminos(e.radicand, var), Fraction(1, e.degree))
-    if isinstance(e, mx.Call) and len(e.args) == 1:
+    if isinstance(e, expresiones_ast.Call) and len(e.args) == 1:
         if e.name == "ln":
             return _ln(a_terminos(e.args[0], var))
         if e.name == "sqrt":
             return _potencia_monomio(a_terminos(e.args[0], var), Fraction(1, 2))
-    raise NoAplica(f"no sé reducir {mx.text(e)}")
+    raise NoAplica(f"no sé reducir {mvexpr_presentacion.text(e)}")
 
 
 _VALOR_ATOMO = {"π": math.pi, "e": math.e, "ln π": math.log(math.pi)}
@@ -179,20 +186,20 @@ def _atomo_valor(t: str) -> float:
     return math.log(int(t.split()[1]))
 
 
-def _atomo_expr(t: str) -> mx.Expr:
+def _atomo_expr(t: str) -> expresiones_ast.Expr:
     if t == "π":
-        return mx.Const("pi")
+        return expresiones_ast.Const("pi")
     if t == "e":
-        return mx.Const("e")
+        return expresiones_ast.Const("e")
     if t == "ln π":
-        return mx.Call("ln", (mx.Const("pi"),))
-    return mx.Call("ln", (mx.Num(Fraction(int(t.split()[1]))),))
+        return expresiones_ast.Call("ln", (expresiones_ast.Const("pi"),))
+    return expresiones_ast.Call("ln", (expresiones_ast.Num(Fraction(int(t.split()[1]))),))
 
 
 @dataclass(frozen=True)
 class Valor:
     texto: str              # «+∞», «−∞» o el valor exacto
-    expr: mx.Expr | None
+    expr: expresiones_ast.Expr | None
 
 
 def limite_terminos(t: dict) -> Valor:
@@ -207,98 +214,98 @@ def limite_terminos(t: dict) -> Valor:
                 raise NoAplica("no sé decidir el signo de un coeficiente que casi se anula")
             return Valor("+∞" if val > 0 else "−∞", None)
         if (p, q) == (0, 0):
-            expr: mx.Expr | None = None
+            expr: expresiones_ast.Expr | None = None
             for c, v in sorted(g.items()):
-                termino: mx.Expr = mx.Num(v)
+                termino: expresiones_ast.Expr = expresiones_ast.Num(v)
                 for a in c:
-                    termino = mx.Mul(termino, _atomo_expr(a))
-                expr = termino if expr is None else mx.Add(expr, termino)
-            from academic_core.domain.circuits.mathlab import multiple as MI
+                    termino = expresiones_ast.Mul(termino, _atomo_expr(a))
+                expr = termino if expr is None else expresiones_ast.Add(expr, termino)
+            from academic_core.domain.circuits.mathlab import multiple_integrando
 
-            expr = MI._limpio(expr)
-            return Valor(mx.text(expr), expr)
+            expr = multiple_integrando._limpio(expr)
+            return Valor(mvexpr_presentacion.text(expr), expr)
         break
-    return Valor("0", mx.Num(Fraction(0)))
+    return Valor("0", expresiones_ast.Num(Fraction(0)))
 
 
 # ---------------------------------------------------------------------------
 # la expresión: ln(F_i) → L_i y descomposición afín
 # ---------------------------------------------------------------------------
 
-def _ln_de(x: mx.Expr, nf: int) -> mx.Expr:
-    if isinstance(x, mx.Sym) and x.name.startswith("F_"):
-        return mx.Sym("L_" + x.name[2:])
-    if isinstance(x, mx.Mul):
-        return mx.Add(_ln_de(x.left, nf), _ln_de(x.right, nf))
-    if isinstance(x, mx.Div):
-        return mx.Sub(_ln_de(x.left, nf), _ln_de(x.right, nf))
-    if isinstance(x, mx.Pow) and not any(v.startswith("F_") for v in mx.variables(x.exponent)):
-        return mx.Mul(x.exponent, _ln_de(x.base, nf))
-    return mx.Call("ln", (_reescribe(x, nf),))
+def _ln_de(x: expresiones_ast.Expr, nf: int) -> expresiones_ast.Expr:
+    if isinstance(x, expresiones_ast.Sym) and x.name.startswith("F_"):
+        return expresiones_ast.Sym("L_" + x.name[2:])
+    if isinstance(x, expresiones_ast.Mul):
+        return expresiones_ast.Add(_ln_de(x.left, nf), _ln_de(x.right, nf))
+    if isinstance(x, expresiones_ast.Div):
+        return expresiones_ast.Sub(_ln_de(x.left, nf), _ln_de(x.right, nf))
+    if isinstance(x, expresiones_ast.Pow) and not any(v.startswith("F_") for v in mvexpr_walk.variables(x.exponent)):
+        return expresiones_ast.Mul(x.exponent, _ln_de(x.base, nf))
+    return expresiones_ast.Call("ln", (_reescribe(x, nf),))
 
 
-def _reescribe(e: mx.Expr, nf: int) -> mx.Expr:
-    if isinstance(e, mx.Call):
+def _reescribe(e: expresiones_ast.Expr, nf: int) -> expresiones_ast.Expr:
+    if isinstance(e, expresiones_ast.Call):
         if e.name == "ln" and len(e.args) == 1 and \
-                any(v.startswith("F_") for v in mx.variables(e.args[0])):
+                any(v.startswith("F_") for v in mvexpr_walk.variables(e.args[0])):
             return _ln_de(e.args[0], nf)
-        return mx.Call(e.name, tuple(_reescribe(a, nf) for a in e.args))
-    for tipo in (mx.Add, mx.Sub, mx.Mul, mx.Div):
+        return expresiones_ast.Call(e.name, tuple(_reescribe(a, nf) for a in e.args))
+    for tipo in (expresiones_ast.Add, expresiones_ast.Sub, expresiones_ast.Mul, expresiones_ast.Div):
         if isinstance(e, tipo):
             return tipo(_reescribe(e.left, nf), _reescribe(e.right, nf))
-    if isinstance(e, mx.Pow):
-        return mx.Pow(_reescribe(e.base, nf), _reescribe(e.exponent, nf))
-    if isinstance(e, mx.Neg):
-        return mx.Neg(_reescribe(e.arg, nf))
-    if isinstance(e, mx.Root):
-        return mx.Root(e.degree, _reescribe(e.radicand, nf))
+    if isinstance(e, expresiones_ast.Pow):
+        return expresiones_ast.Pow(_reescribe(e.base, nf), _reescribe(e.exponent, nf))
+    if isinstance(e, expresiones_ast.Neg):
+        return expresiones_ast.Neg(_reescribe(e.arg, nf))
+    if isinstance(e, expresiones_ast.Root):
+        return expresiones_ast.Root(e.degree, _reescribe(e.radicand, nf))
     return e
 
 
-def _afin(e: mx.Expr, L: str) -> tuple[mx.Expr, mx.Expr]:
+def _afin(e: expresiones_ast.Expr, L: str) -> tuple[expresiones_ast.Expr, expresiones_ast.Expr]:
     """e = A·L + B con A y B libres de L, leído de la estructura."""
-    cero, uno = mx.Num(Fraction(0)), mx.Num(Fraction(1))
-    if L not in mx.variables(e):
+    cero, uno = expresiones_ast.Num(Fraction(0)), expresiones_ast.Num(Fraction(1))
+    if L not in mvexpr_walk.variables(e):
         return cero, e
-    if isinstance(e, mx.Sym):
+    if isinstance(e, expresiones_ast.Sym):
         return uno, cero
-    if isinstance(e, (mx.Add, mx.Sub)):
+    if isinstance(e, (expresiones_ast.Add, expresiones_ast.Sub)):
         a1, b1 = _afin(e.left, L)
         a2, b2 = _afin(e.right, L)
         return type(e)(a1, a2), type(e)(b1, b2)
-    if isinstance(e, mx.Neg):
+    if isinstance(e, expresiones_ast.Neg):
         a, b = _afin(e.arg, L)
-        return mx.Neg(a), mx.Neg(b)
-    if isinstance(e, mx.Mul):
-        if L not in mx.variables(e.left):
+        return expresiones_ast.Neg(a), expresiones_ast.Neg(b)
+    if isinstance(e, expresiones_ast.Mul):
+        if L not in mvexpr_walk.variables(e.left):
             a, b = _afin(e.right, L)
-            return mx.Mul(e.left, a), mx.Mul(e.left, b)
-        if L not in mx.variables(e.right):
+            return expresiones_ast.Mul(e.left, a), expresiones_ast.Mul(e.left, b)
+        if L not in mvexpr_walk.variables(e.right):
             a, b = _afin(e.left, L)
-            return mx.Mul(a, e.right), mx.Mul(b, e.right)
-    if isinstance(e, mx.Div) and L not in mx.variables(e.right):
+            return expresiones_ast.Mul(a, e.right), expresiones_ast.Mul(b, e.right)
+    if isinstance(e, expresiones_ast.Div) and L not in mvexpr_walk.variables(e.right):
         a, b = _afin(e.left, L)
-        return mx.Div(a, e.right), mx.Div(b, e.right)
+        return expresiones_ast.Div(a, e.right), expresiones_ast.Div(b, e.right)
     raise NoAplica("ln(k!) entra de forma no lineal")
 
 
 MAX_GRADO = 6
 
 
-def _polinomio(e: mx.Expr, Ls: list[str]) -> dict[tuple[int, ...], mx.Expr]:
+def _polinomio(e: expresiones_ast.Expr, Ls: list[str]) -> dict[tuple[int, ...], expresiones_ast.Expr]:
     """e = Σ A_α·Π L_i^αᵢ con A_α libres de los L, leído de la estructura."""
     n = len(Ls)
     cero = tuple(0 for _ in Ls)
-    if not (mx.variables(e) & set(Ls)):
+    if not (mvexpr_walk.variables(e) & set(Ls)):
         return {cero: e}
-    if isinstance(e, mx.Sym):
-        return {tuple(1 if L == e.name else 0 for L in Ls): mx.Num(Fraction(1))}
+    if isinstance(e, expresiones_ast.Sym):
+        return {tuple(1 if L == e.name else 0 for L in Ls): expresiones_ast.Num(Fraction(1))}
 
     def suma(a, b, signo=1):
         r = dict(a)
         for k, v in b.items():
-            v = v if signo > 0 else mx.Neg(v)
-            r[k] = mx.Add(r[k], v) if k in r else v
+            v = v if signo > 0 else expresiones_ast.Neg(v)
+            r[k] = expresiones_ast.Add(r[k], v) if k in r else v
         return r
 
     def producto(a, b):
@@ -308,23 +315,23 @@ def _polinomio(e: mx.Expr, Ls: list[str]) -> dict[tuple[int, ...], mx.Expr]:
                 k = tuple(x + y for x, y in zip(ka, kb))
                 if sum(k) > MAX_GRADO:
                     raise NoAplica(f"grado mayor que {MAX_GRADO} en ln(k!)")
-                t = mx.Mul(va, vb)
-                r[k] = mx.Add(r[k], t) if k in r else t
+                t = expresiones_ast.Mul(va, vb)
+                r[k] = expresiones_ast.Add(r[k], t) if k in r else t
         return r
-    if isinstance(e, mx.Add):
+    if isinstance(e, expresiones_ast.Add):
         return suma(_polinomio(e.left, Ls), _polinomio(e.right, Ls))
-    if isinstance(e, mx.Sub):
+    if isinstance(e, expresiones_ast.Sub):
         return suma(_polinomio(e.left, Ls), _polinomio(e.right, Ls), -1)
-    if isinstance(e, mx.Neg):
-        return {k: mx.Neg(v) for k, v in _polinomio(e.arg, Ls).items()}
-    if isinstance(e, mx.Mul):
+    if isinstance(e, expresiones_ast.Neg):
+        return {k: expresiones_ast.Neg(v) for k, v in _polinomio(e.arg, Ls).items()}
+    if isinstance(e, expresiones_ast.Mul):
         return producto(_polinomio(e.left, Ls), _polinomio(e.right, Ls))
-    if isinstance(e, mx.Div) and not (mx.variables(e.right) & set(Ls)):
-        return {k: mx.Div(v, e.right) for k, v in _polinomio(e.left, Ls).items()}
-    if isinstance(e, mx.Pow) and not mx.variables(e.exponent):
-        r = mx.exact_value(e.exponent)
+    if isinstance(e, expresiones_ast.Div) and not (mvexpr_walk.variables(e.right) & set(Ls)):
+        return {k: expresiones_ast.Div(v, e.right) for k, v in _polinomio(e.left, Ls).items()}
+    if isinstance(e, expresiones_ast.Pow) and not mvexpr_walk.variables(e.exponent):
+        r = mvexpr_valor_exacto.exact_value(e.exponent)
         if r is not None and Fraction(r).denominator == 1 and 0 <= r <= MAX_GRADO:
-            out = {cero: mx.Num(Fraction(1))}
+            out = {cero: expresiones_ast.Num(Fraction(1))}
             base = _polinomio(e.base, Ls)
             for _ in range(int(r)):
                 out = producto(out, base)
@@ -352,14 +359,14 @@ class Resultado:
 
 def limite(texto: str) -> Resultado:
     """lím_{n→∞} de un término con factoriales dentro de logaritmos (NoAplica si no)."""
-    from academic_core.domain.circuits.mathlab import series_numericas as SN
+    from academic_core.domain.circuits.mathlab import convergencia_base
 
-    T = SN.leer(texto, "n")
+    T = convergencia_base.leer(texto, "n")
     nf = len(T.factoriales)
     if not nf:
         raise NoAplica("no hay factoriales")
     e = _reescribe(T.expr, nf)
-    if any(v.startswith("F_") for v in mx.variables(e)):
+    if any(v.startswith("F_") for v in mvexpr_walk.variables(e)):
         raise NoAplica("un factorial fuera de un logaritmo")
     args = [a_terminos(a, "n") for a in T.factoriales]
     for a in args:
@@ -403,14 +410,14 @@ def limite(texto: str) -> Resultado:
             total = _suma(total, t)
         val = limite_terminos(total)
         serie = "k ln k − k + ½ln(2πk)" + "".join(
-            f" {'+' if c > 0 else '−'} {abs(c.numerator)}/({c.denominator}k{mx.superindice(2 * j + 1) if j else ''})"
+            f" {'+' if c > 0 else '−'} {abs(c.numerator)}/({c.denominator}k{mvexpr_presentacion.superindice(2 * j + 1) if j else ''})"
             for j, c in enumerate(COEFICIENTES[:m]))
         if grado <= 1:
-            coef = [poli.get(tuple(1 if j == i else 0 for j in range(nf)), mx.Num(Fraction(0)))
+            coef = [poli.get(tuple(1 if j == i else 0 for j in range(nf)), expresiones_ast.Num(Fraction(0)))
                     for i in range(nf)]
             paso_error = (
                 "el error que se tira multiplica a " +
-                ", ".join(mx.text(A) for A in coef if A != mx.Num(Fraction(0))) +
+                ", ".join(mvexpr_presentacion.text(A) for A in coef if A != expresiones_ast.Num(Fraction(0))) +
                 f", y por k^{2 * m + 1} → 0",
                 "la expresión es afín en ln(k!): E = Σ Aᵢ·ln(kᵢ!) + B, el error es Σ Aᵢ·Rₘ(kᵢ)")
         else:
@@ -423,7 +430,7 @@ def limite(texto: str) -> Resultado:
                 "que se comprueba término a término en el mismo álgebra")
         pasos = (
             (f"serie asintótica con {m} término(s) de corrección: ln k! = {serie} + Rₘ(k), "
-             f"|Rₘ(k)| ≤ {abs(cota.numerator)}/({cota.denominator}k{mx.superindice(2 * m + 1)})",
+             f"|Rₘ(k)| ≤ {abs(cota.numerator)}/({cota.denominator}k{mvexpr_presentacion.superindice(2 * m + 1)})",
              "en una suma De Moivre no conserva el límite; la serie con su cota sí"),
             paso_error,
             (f"con los logaritmos agrupados y cancelados exactos, el límite es {val.texto}",
@@ -440,35 +447,35 @@ def limite(texto: str) -> Resultado:
 _PI = Decimal("3.14159265358979323846264338327950288419716939937510582097494459230781640628")
 
 
-def _dec(e: mx.Expr, env: dict[str, Decimal]) -> Decimal:
-    if isinstance(e, mx.Num):
+def _dec(e: expresiones_ast.Expr, env: dict[str, Decimal]) -> Decimal:
+    if isinstance(e, expresiones_ast.Num):
         return Decimal(e.value.numerator) / Decimal(e.value.denominator)
-    if isinstance(e, mx.Sym):
+    if isinstance(e, expresiones_ast.Sym):
         return env[e.name]
-    if isinstance(e, mx.Const):
+    if isinstance(e, expresiones_ast.Const):
         if e.name == "pi":
             return +_PI
         if e.name == "e":
             return Decimal(1).exp()
-    if isinstance(e, mx.Add):
+    if isinstance(e, expresiones_ast.Add):
         return _dec(e.left, env) + _dec(e.right, env)
-    if isinstance(e, mx.Sub):
+    if isinstance(e, expresiones_ast.Sub):
         return _dec(e.left, env) - _dec(e.right, env)
-    if isinstance(e, mx.Mul):
+    if isinstance(e, expresiones_ast.Mul):
         return _dec(e.left, env) * _dec(e.right, env)
-    if isinstance(e, mx.Div):
+    if isinstance(e, expresiones_ast.Div):
         return _dec(e.left, env) / _dec(e.right, env)
-    if isinstance(e, mx.Neg):
+    if isinstance(e, expresiones_ast.Neg):
         return -_dec(e.arg, env)
-    if isinstance(e, mx.Pow):
+    if isinstance(e, expresiones_ast.Pow):
         b = _dec(e.base, env)
-        r = mx.exact_value(e.exponent) if not mx.variables(e.exponent) else None
+        r = mvexpr_valor_exacto.exact_value(e.exponent) if not mvexpr_walk.variables(e.exponent) else None
         if r is not None and r.denominator == 1:
             return b ** int(r)
         return (_dec(e.exponent, env) * b.ln()).exp()
-    if isinstance(e, mx.Root):
+    if isinstance(e, expresiones_ast.Root):
         return (_dec(e.radicand, env).ln() / e.degree).exp()
-    if isinstance(e, mx.Call) and len(e.args) == 1:
+    if isinstance(e, expresiones_ast.Call) and len(e.args) == 1:
         x = _dec(e.args[0], env)
         if e.name == "ln":
             return x.ln()
@@ -476,7 +483,7 @@ def _dec(e: mx.Expr, env: dict[str, Decimal]) -> Decimal:
             return x.exp()
         if e.name == "sqrt":
             return x.sqrt()
-    raise NoAplica(f"no sé evaluar {mx.text(e)} en decimal")
+    raise NoAplica(f"no sé evaluar {mvexpr_presentacion.text(e)} en decimal")
 
 
 _CACHE_FACTORIAL: dict[int, Decimal] = {}
@@ -504,16 +511,16 @@ def comprueba(texto: str, valor: Valor) -> tuple[bool, str]:
     n ln n + n)²/ln²n → 1/4 va por 0.36 en n = 10⁴—, si la extrapolación
     cuadrática en x = 1/ln n de los tres últimos valores da el límite (|Δ| < 10⁻³).
     Eso es un segundo camino numérico, no una prueba, y así se dice."""
-    from academic_core.domain.circuits.mathlab import series_numericas as SN
+    from academic_core.domain.circuits.mathlab import convergencia_base
 
-    T = SN.leer(texto, "n")
+    T = convergencia_base.leer(texto, "n")
     ns = (100, 1000, 10000, 100000, 1000000)
     vals: list[Decimal] = []
     with localcontext(Context(prec=70, Emax=10 ** 9, Emin=-10 ** 9)):
         for n in ns:
             env = {"n": Decimal(n)}
             for i, a in enumerate(T.factoriales):
-                k = mx.exact_value(mx.substitute(a, "n", mx.Num(Fraction(n))))
+                k = mvexpr_valor_exacto.exact_value(mvexpr_walk.substitute(a, "n", expresiones_ast.Num(Fraction(n))))
                 if k is None or k.denominator != 1 or k < 0:
                     return False, "el argumento del factorial no es un entero"
                 if k > 4 * 10 ** 6:
@@ -530,7 +537,7 @@ def comprueba(texto: str, valor: Valor) -> tuple[bool, str]:
         return all(a < b for a, b in zip(v, v[1:])), detalle
     if valor.texto == "−∞":
         return all(a > b for a, b in zip(v, v[1:])), detalle
-    objetivo = float(mx.valor_real(valor.expr, {}))
+    objetivo = float(mvexpr_evaluacion_especiales.valor_real(valor.expr, {}))
     d = [abs(x - objetivo) for x in v]
     if d[-1] <= d[0] and d[-1] < 1e-3 * max(1.0, abs(objetivo)):
         return True, detalle

@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 
 import academic_core.domain.circuits.mathlab as ML
-from academic_core.domain.circuits.mathlab import limite as L
+from academic_core.domain.circuits.mathlab import limites_motor
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 sp = pytest.importorskip("sympy")
@@ -44,7 +44,7 @@ def _sympy(e, p, lado):
 @pytest.mark.parametrize("e,p,lado", CASOS)
 def test_contra_sympy(e, p, lado):
     ref = _sympy(e, p, lado)
-    r = L.limite(mx.parse(e), "x", p, lado)
+    r = limites_motor.limite(mx.parse(e), "x", p, lado)
     if ref == "NE":
         assert r.valor.startswith("no existe")
     elif ref == sp.oo:
@@ -56,14 +56,14 @@ def test_contra_sympy(e, p, lado):
 
 
 def test_oscilacion_sin_limite():
-    assert L.limite(mx.parse("sin(x)"), "x", "oo").valor.startswith("no existe")
-    assert L.limite(mx.parse("x*cos(x)"), "x", "oo").valor.startswith("no existe")
+    assert limites_motor.limite(mx.parse("sin(x)"), "x", "oo").valor.startswith("no existe")
+    assert limites_motor.limite(mx.parse("x*cos(x)"), "x", "oo").valor.startswith("no existe")
 
 
 @pytest.mark.parametrize("e,p,tipo", [("sin(x)/x", "0", "0/0"), ("ln(x)/x", "oo", "∞/∞"),
                                       ("(1+1/x)^x", "oo", "1^∞"), ("x*ln(x)", "0", "0·∞")])
 def test_nombra_la_indeterminacion(e, p, tipo):
-    assert L.limite(mx.parse(e), "x", p, "+").indeterminacion == tipo
+    assert limites_motor.limite(mx.parse(e), "x", p, "+").indeterminacion == tipo
 
 
 def test_calculadora_con_segundo_camino():

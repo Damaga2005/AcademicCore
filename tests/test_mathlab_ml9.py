@@ -14,13 +14,20 @@ from fractions import Fraction
 import pytest
 
 import academic_core.domain.circuits.mathlab as ML
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import estadistica as E
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import prob_basica as B
-from academic_core.domain.circuits.mathlab import probabilidad as P
-from academic_core.domain.circuits.mathlab import procesos as PR
-from academic_core.domain.circuits.mathlab import va_continua as VC
+from academic_core.domain.circuits.mathlab import probabilidad_base
+from academic_core.domain.circuits.mathlab import probabilidad_distribuciones
+from academic_core.domain.circuits.mathlab import probabilidad_especiales
+from academic_core.domain.circuits.mathlab import probabilidad_intervalos
+from academic_core.domain.circuits.mathlab import procesos_aprox_normal
+from academic_core.domain.circuits.mathlab import procesos_comunicaciones
+from academic_core.domain.circuits.mathlab import procesos_va
+from academic_core.domain.circuits.mathlab import va_convolucion
+from academic_core.domain.circuits.mathlab import va_densidad
+from academic_core.domain.circuits.mathlab import va_transformadas
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.trace import Trace
 
@@ -51,22 +58,22 @@ def test_tablas_calculadas_con_su_redondeo(ley, gl, p, tabla):
 def test_funciones_especiales_frente_a_scipy():
     st = pytest.importorskip("scipy.stats")
     for p in (1e-10, 0.001, 0.3, 0.5, 0.975, 1 - 1e-9):
-        assert abs(P.Phi_inv(p) - st.norm.ppf(p)) < 1e-9 * max(1, abs(st.norm.ppf(p)))
+        assert abs(probabilidad_base.Phi_inv(p) - st.norm.ppf(p)) < 1e-9 * max(1, abs(st.norm.ppf(p)))
     for nu in (1, 2, 5, 19, 30, 120):
-        assert abs(P.distribucion("t", {"nu": nu}).cuantil(0.975) - st.t.ppf(0.975, nu)) < 1e-9
-        assert abs(P.distribucion("t", {"nu": nu}).F(-1.3) - st.t.cdf(-1.3, nu)) < 1e-12
+        assert abs(probabilidad_distribuciones.distribucion("t", {"nu": nu}).cuantil(0.975) - st.t.ppf(0.975, nu)) < 1e-9
+        assert abs(probabilidad_distribuciones.distribucion("t", {"nu": nu}).F(-1.3) - st.t.cdf(-1.3, nu)) < 1e-12
     for k in (1, 2, 7, 50):
-        d = P.distribucion("chi2", {"k": k})
+        d = probabilidad_distribuciones.distribucion("chi2", {"k": k})
         assert abs(d.F(3.7) - st.chi2.cdf(3.7, k)) < 1e-12
         assert abs(d.cuantil(0.05) - st.chi2.ppf(0.05, k)) < 1e-8
-    assert abs(P.distribucion("f", {"d1": 3, "d2": 11}).F(2.2) - st.f.cdf(2.2, 3, 11)) < 1e-12
-    assert abs(P.distribucion("beta", {"a": "2.5", "b": "0.7"}).F(0.3)
+    assert abs(probabilidad_distribuciones.distribucion("f", {"d1": 3, "d2": 11}).F(2.2) - st.f.cdf(2.2, 3, 11)) < 1e-12
+    assert abs(probabilidad_distribuciones.distribucion("beta", {"a": "2.5", "b": "0.7"}).F(0.3)
                - st.beta.cdf(0.3, 2.5, 0.7)) < 1e-12
-    assert abs(P.distribucion("gamma", {"k": "2.5", "lambda": "1.3"}).F(2)
+    assert abs(probabilidad_distribuciones.distribucion("gamma", {"k": "2.5", "lambda": "1.3"}).F(2)
                - st.gamma.cdf(2, 2.5, scale=1 / 1.3)) < 1e-12
-    assert abs(P.distribucion("rice", {"nu": "1.5", "sigma": "0.8"}).F(1.2)
+    assert abs(probabilidad_distribuciones.distribucion("rice", {"nu": "1.5", "sigma": "0.8"}).F(1.2)
                - st.rice.cdf(1.2, 1.5 / 0.8, scale=0.8)) < 1e-12
-    assert abs(P.marcum_q1(2.0, 1.5) - st.ncx2.sf(1.5 ** 2, 2, 2.0 ** 2)) < 1e-12
+    assert abs(probabilidad_especiales.marcum_q1(2.0, 1.5) - st.ncx2.sf(1.5 ** 2, 2, 2.0 ** 2)) < 1e-12
 
 
 @pytest.mark.parametrize("nombre,params,x", [
@@ -76,8 +83,8 @@ def test_funciones_especiales_frente_a_scipy():
     ("rayleigh", {"sigma": 1}, 1.0), ("rice", {"K": 3}, 0.8), ("laplace", {"b": 2}, -0.7),
 ])
 def test_F_cerrada_frente_a_la_cuadratura_de_la_densidad(nombre, params, x):
-    d = P.distribucion(nombre, params)
-    assert abs(d.F(x) - P.F_por_cuadratura(d, x)) < 1e-7
+    d = probabilidad_distribuciones.distribucion(nombre, params)
+    assert abs(d.F(x) - probabilidad_intervalos.F_por_cuadratura(d, x)) < 1e-7
 
 
 # ---------------------------------------------------------------------------
@@ -149,15 +156,15 @@ def test_falta_de_memoria_de_la_geometrica_y_la_exponencial():
 
 def test_convenciones_declaradas_cambian_el_resultado():
     t = Trace()
-    a = P.distribucion("exponencial", {"media": 2}, t)
-    b = P.distribucion("exponencial", {"lambda": 2})
+    a = probabilidad_distribuciones.distribucion("exponencial", {"media": 2}, t)
+    b = probabilidad_distribuciones.distribucion("exponencial", {"lambda": 2})
     assert a.parametros["λ"] == Fraction(1, 2) and b.parametros["λ"] == 2
     assert "MEDIA" in t.to_text()
-    n1 = P.distribucion("normal", {"mu": 0, "sigma": 4})
-    n2 = P.distribucion("normal", {"mu": 0, "var": 4})
+    n1 = probabilidad_distribuciones.distribucion("normal", {"mu": 0, "sigma": 4})
+    n2 = probabilidad_distribuciones.distribucion("normal", {"mu": 0, "var": 4})
     assert n1.parametros["σ²"] == 16 and n2.parametros["σ²"] == 4
-    g0 = P.distribucion("geometrica", {"p": "1/2", "desde": 0})
-    assert g0.media_f() == 1 and P.distribucion("geometrica", {"p": "1/2"}).media_f() == 2
+    g0 = probabilidad_distribuciones.distribucion("geometrica", {"p": "1/2", "desde": 0})
+    assert g0.media_f() == 1 and probabilidad_distribuciones.distribucion("geometrica", {"p": "1/2"}).media_f() == 2
 
 
 def test_cuantil_discreto_exacto_y_continuo_por_cuadratura():
@@ -175,7 +182,7 @@ def test_cuantil_discreto_exacto_y_continuo_por_cuadratura():
 
 
 def test_de_moivre_laplace_al_lado_del_exacto():
-    r = PR.aproximacion_normal("binomial", {"n": 100, "p": "0.3"}, "P(25<=X<=35)")
+    r = procesos_aprox_normal.aproximacion_normal("binomial", {"n": 100, "p": "0.3"}, "P(25<=X<=35)")
     assert abs(r.exacta - 0.7703512122767611) < 1e-12
     assert abs(r.aproximada - r.exacta) < 1e-3 < abs(r.sin_correccion - r.exacta)
 
@@ -187,12 +194,12 @@ def test_de_moivre_laplace_al_lado_del_exacto():
 
 def test_densidad_con_constante_momentos_y_F():
     t = Trace()
-    d = VC.lee_densidad([["k*x^2", "0", "1"], ["k*(2-x)", "1", "2"]], trace=t)
+    d = va_densidad.lee_densidad([["k*x^2", "0", "1"], ["k*(2-x)", "1", "2"]], trace=t)
     assert mx.exact_value(d.valor_constante) == Fraction(6, 5)
-    m = VC.momentos(d, t)
+    m = va_densidad.momentos(d, t)
     assert mx.exact_value(m.media) == Fraction(11, 10)
     assert mx.exact_value(m.varianza) == Fraction(13, 100)
-    F = VC.F_por_tramos(d, t)
+    F = va_densidad.F_por_tramos(d, t)
     assert mx.valor_real(F[2][2], {"x": 1.5}) == pytest.approx(0.85)
 
 
@@ -204,7 +211,7 @@ def test_densidad_exponencial_con_constante_hasta_infinito():
 
 def test_densidad_que_toma_valores_negativos_se_rechaza():
     with pytest.raises(Exception, match="negativos"):
-        VC.lee_densidad([["k*(x-1/2)", "0", "2"]])
+        va_densidad.lee_densidad([["k*(x-1/2)", "0", "2"]])
 
 
 def test_chebyshov_frente_al_valor_exacto():
@@ -224,18 +231,18 @@ def test_chebyshov_frente_al_valor_exacto():
     ([["1", "0", "1"]], "-ln(x)", 1.7, math.exp(-1.7)),
 ])
 def test_transformaciones_por_ramas_monotonas(densidad, g, y, esperado):
-    T = VC.transforma(VC.lee_densidad(densidad), mx.parse(g), Trace())
+    T = va_transformadas.transforma(va_densidad.lee_densidad(densidad), mx.parse(g), Trace())
     assert T.f(y) == pytest.approx(esperado, rel=1e-9)
 
 
 def test_suma_por_convolucion_y_maximo():
-    r = VC.convolucion(VC.lee_densidad([["1", "0", "1"]]), VC.lee_densidad([["1", "0", "1"]]),
+    r = va_convolucion.convolucion(va_densidad.lee_densidad([["1", "0", "1"]]), va_densidad.lee_densidad([["1", "0", "1"]]),
                        Trace())
     assert [mx.text(e) for _, _, e in r] == ["z", "-z + 2"]
-    r = VC.convolucion(VC.lee_densidad([["2*exp(-2*x)", "0", "oo"]]),
-                       VC.lee_densidad([["3*exp(-3*x)", "0", "oo"]]), Trace())
+    r = va_convolucion.convolucion(va_densidad.lee_densidad([["2*exp(-2*x)", "0", "oo"]]),
+                       va_densidad.lee_densidad([["3*exp(-3*x)", "0", "oo"]]), Trace())
     assert mx.valor_real(r[0][2], {"z": 0.7}) == pytest.approx(6 * (math.exp(-1.4) - math.exp(-2.1)))
-    m = VC.maximo_minimo(VC.lee_densidad([["1", "0", "1"]]), 3, Trace())
+    m = va_convolucion.maximo_minimo(va_densidad.lee_densidad([["1", "0", "1"]]), 3, Trace())
     assert mx.text(m["max"][1][2]) == "x^3"
 
 
@@ -356,16 +363,16 @@ def test_estimador_de_una_densidad_con_parametro():
     ("llegada", {"k": 3, "t": 2}, 1 - 8.5 * math.exp(-3)),
 ])
 def test_proceso_de_poisson(consulta, datos, valor):
-    r = PR.poisson_proceso({"lambda": "1.5", "consulta": consulta, **datos})
+    r = procesos_aprox_normal.poisson_proceso({"lambda": "1.5", "consulta": consulta, **datos})
     assert r["valor"] == pytest.approx(valor, rel=1e-12)
 
 
 def test_paseo_pm1_contra_la_enumeracion_de_caminos():
     t = Trace()
-    r = PR.paseo({"tipo": "pm1", "p": "2/3", "n": 6, "m": 4, "k": 2}, t)
+    r = procesos_aprox_normal.paseo({"tipo": "pm1", "p": "2/3", "n": 6, "m": 4, "k": 2}, t)
     assert r["media"] == 2 and r["varianza"] == Fraction(16, 3) and r["P"] == Fraction(80, 243)
     assert "enumeración exacta" in t.to_text()
-    assert PR.paseo({"tipo": "pm1", "p": "1/2", "n": 5, "k": 2})["P"] == 0   # paridad
+    assert procesos_aprox_normal.paseo({"tipo": "pm1", "p": "1/2", "n": 5, "k": 2})["P"] == 0   # paridad
 
 
 @pytest.mark.parametrize("X,variables,media,R_tau,estacionario", [
@@ -377,7 +384,7 @@ def test_paseo_pm1_contra_la_enumeracion_de_caminos():
     ("cos(w*t+x)", {"x": {"tipo": "uniforme", "a": "0", "b": "pi"}}, "-2*sin(t*w)/pi", None, False),
 ])
 def test_procesos_construidos_con_variables(X, variables, media, R_tau, estacionario):
-    r = PR.proceso_va(X, variables)
+    r = procesos_va.proceso_va(X, variables)
     assert mx.text(r.media) == media
     assert r.estacionario is estacionario
     if R_tau:
@@ -390,17 +397,17 @@ def test_procesos_construidos_con_variables(X, variables, media, R_tau, estacion
 
 
 def test_ber_aloha_desvanecimiento_y_arq():
-    assert PR.ber("bpsk", 6)["P_b"] == pytest.approx(0.5 * math.erfc(math.sqrt(10 ** 0.6)))
-    assert PR.ber("bpsk", objetivo=1e-5)["EbN0_dB"] == pytest.approx(9.5879, abs=1e-3)
-    assert PR.ber("bpsk_rayleigh", 10)["P_b"] == pytest.approx(0.5 * (1 - math.sqrt(10 / 11)))
-    assert PR.aloha(0.5, False)["S"] == pytest.approx(1 / (2 * math.e))
-    assert PR.aloha(1, True)["S"] == pytest.approx(1 / math.e)
-    assert PR.desvanecimiento({"modelo": "rayleigh", "snr_media_db": 20, "umbral_db": 10}
+    assert procesos_comunicaciones.ber("bpsk", 6)["P_b"] == pytest.approx(0.5 * math.erfc(math.sqrt(10 ** 0.6)))
+    assert procesos_comunicaciones.ber("bpsk", objetivo=1e-5)["EbN0_dB"] == pytest.approx(9.5879, abs=1e-3)
+    assert procesos_comunicaciones.ber("bpsk_rayleigh", 10)["P_b"] == pytest.approx(0.5 * (1 - math.sqrt(10 / 11)))
+    assert procesos_comunicaciones.aloha(0.5, False)["S"] == pytest.approx(1 / (2 * math.e))
+    assert procesos_comunicaciones.aloha(1, True)["S"] == pytest.approx(1 / math.e)
+    assert procesos_comunicaciones.desvanecimiento({"modelo": "rayleigh", "snr_media_db": 20, "umbral_db": 10}
                               )["P_fallo"] == pytest.approx(1 - math.exp(-0.1))
-    assert PR.arq({"protocolo": "parada_espera", "P": "0.1", "a": 2})["U"] == pytest.approx(0.18)
-    assert PR.arq({"protocolo": "retroceso_n", "P": "0.1", "a": 2, "N": 7})["U"] == \
+    assert procesos_comunicaciones.arq({"protocolo": "parada_espera", "P": "0.1", "a": 2})["U"] == pytest.approx(0.18)
+    assert procesos_comunicaciones.arq({"protocolo": "retroceso_n", "P": "0.1", "a": 2, "N": 7})["U"] == \
         pytest.approx(0.9 / 1.4)
-    assert PR.arq({"protocolo": "repeticion_selectiva", "P": "0.1", "a": 2, "N": 2})["U"] == \
+    assert procesos_comunicaciones.arq({"protocolo": "repeticion_selectiva", "P": "0.1", "a": 2, "N": 2})["U"] == \
         pytest.approx(2 * 0.9 / 5)
 
 
@@ -440,51 +447,51 @@ def test_bateria_aleatoria_de_leyes_frente_a_scipy():
                            "chi2", "f", "gamma", "beta", "weibull", "exponencial", "rayleigh"])
         if kind == "binomial":
             n, p = rng.randint(1, 60), Fraction(rng.randint(1, 19), 20)
-            d, o = P.distribucion(kind, {"n": n, "p": p}), st.binom(n, float(p))
+            d, o = probabilidad_distribuciones.distribucion(kind, {"n": n, "p": p}), st.binom(n, float(p))
         elif kind == "poisson":
             lam = Fraction(rng.randint(1, 60), 4)
-            d, o = P.distribucion(kind, {"lambda": lam}), st.poisson(float(lam))
+            d, o = probabilidad_distribuciones.distribucion(kind, {"lambda": lam}), st.poisson(float(lam))
         elif kind == "geometrica":
             p = Fraction(rng.randint(1, 19), 20)
-            d, o = P.distribucion(kind, {"p": p}), st.geom(float(p))
+            d, o = probabilidad_distribuciones.distribucion(kind, {"p": p}), st.geom(float(p))
         elif kind == "hipergeometrica":
             N = rng.randint(2, 40)
             K, m = rng.randint(0, N), rng.randint(1, N)
-            d, o = P.distribucion(kind, {"N": N, "K": K, "n": m}), st.hypergeom(N, K, m)
+            d, o = probabilidad_distribuciones.distribucion(kind, {"N": N, "K": K, "n": m}), st.hypergeom(N, K, m)
         elif kind == "normal":
             mu, s = rng.randint(-5, 5), Fraction(rng.randint(1, 30), 10)
-            d, o = P.distribucion(kind, {"mu": mu, "sigma": s}), st.norm(mu, float(s))
+            d, o = probabilidad_distribuciones.distribucion(kind, {"mu": mu, "sigma": s}), st.norm(mu, float(s))
         elif kind in ("t", "chi2"):
             v = rng.randint(1, 40)
-            d = P.distribucion(kind, {"nu": v} if kind == "t" else {"k": v})
+            d = probabilidad_distribuciones.distribucion(kind, {"nu": v} if kind == "t" else {"k": v})
             o = st.t(v) if kind == "t" else st.chi2(v)
         elif kind == "f":
             a, b = rng.randint(1, 20), rng.randint(1, 30)
-            d, o = P.distribucion(kind, {"d1": a, "d2": b}), st.f(a, b)
+            d, o = probabilidad_distribuciones.distribucion(kind, {"d1": a, "d2": b}), st.f(a, b)
         elif kind == "gamma":
             k, lam = Fraction(rng.randint(1, 40), 4), Fraction(rng.randint(1, 20), 5)
-            d, o = P.distribucion(kind, {"k": k, "lambda": lam}), st.gamma(float(k), scale=1 / float(lam))
+            d, o = probabilidad_distribuciones.distribucion(kind, {"k": k, "lambda": lam}), st.gamma(float(k), scale=1 / float(lam))
         elif kind == "beta":
             a, b = Fraction(rng.randint(1, 30), 5), Fraction(rng.randint(1, 30), 5)
-            d, o = P.distribucion(kind, {"a": a, "b": b}), st.beta(float(a), float(b))
+            d, o = probabilidad_distribuciones.distribucion(kind, {"a": a, "b": b}), st.beta(float(a), float(b))
         elif kind == "weibull":
             k, lam = Fraction(rng.randint(3, 30), 5), Fraction(rng.randint(1, 20), 5)
-            d, o = P.distribucion(kind, {"k": k, "lambda": lam}), st.weibull_min(float(k), scale=float(lam))
+            d, o = probabilidad_distribuciones.distribucion(kind, {"k": k, "lambda": lam}), st.weibull_min(float(k), scale=float(lam))
         elif kind == "exponencial":
             lam = Fraction(rng.randint(1, 20), 5)
-            d, o = P.distribucion(kind, {"lambda": lam}), st.expon(scale=1 / float(lam))
+            d, o = probabilidad_distribuciones.distribucion(kind, {"lambda": lam}), st.expon(scale=1 / float(lam))
         else:
             s = Fraction(rng.randint(1, 20), 5)
-            d, o = P.distribucion(kind, {"sigma": s}), st.rayleigh(scale=float(s))
+            d, o = probabilidad_distribuciones.distribucion(kind, {"sigma": s}), st.rayleigh(scale=float(s))
         lo, hi = sorted(o.ppf(rng.uniform(0.01, 0.99)) for _ in range(2))
         if d.discreta:
             lo, hi = math.floor(lo), math.floor(hi)
         lo, hi = Fraction(lo).limit_denominator(100), Fraction(hi).limit_denominator(100)
-        v, ex = P.probabilidad_intervalo(d, P.Intervalo(lo, False, hi, True))
+        v, ex = probabilidad_intervalos.probabilidad_intervalo(d, probabilidad_intervalos.Intervalo(lo, False, hi, True))
         ref = o.cdf(float(hi)) - o.cdf(float(lo))
         assert abs(v - ref) < 1e-9, (d.titulo(), lo, hi)
         if ex is not None:
-            assert abs(P.valor_de(ex) - ref) < 1e-9, (d.titulo(), P.texto_exacto(ex))
+            assert abs(probabilidad_intervalos.valor_de(ex) - ref) < 1e-9, (d.titulo(), probabilidad_intervalos.texto_exacto(ex))
         p = rng.uniform(0.02, 0.98)
         q = d.cuantil(p)
         if d.discreta:

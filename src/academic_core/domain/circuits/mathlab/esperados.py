@@ -16,6 +16,9 @@ la salida, así que dependen del formato de presentación: si un cambio de forma
 las rompe, se corrige el fragmento, **no** se copia la nueva salida sin volver a
 derivar el valor. Una operación sin entrada aquí se cuenta aparte como «sin
 valor esperado» (no suma como comprobada).
+
+Spec: MATH_LAB ML-11, valores esperados de pulido (criterio 10) (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: Esperado.
 """
 
 from __future__ import annotations
@@ -26,8 +29,9 @@ from dataclasses import dataclass
 from fractions import Fraction
 from typing import Callable
 
-from academic_core.domain.circuits.mathlab import contract as C
-from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import contrato as C
+from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
+from academic_core.domain.circuits.mathlab import mvexpr_parser
 
 
 @dataclass(frozen=True)
@@ -44,10 +48,10 @@ def _valor(r: C.Resultado) -> complex | None:
     if r.aproximado is not None:
         return complex(r.aproximado)
     if r.exacto_expr is not None:
-        v = mx.evaluate(r.exacto_expr, {})
+        v = mvexpr_evaluacion_especiales.evaluate(r.exacto_expr, {})
         return None if v is None else complex(v)
     try:    # «1», «3/4·π»: el texto exacto, si es una constante legible
-        v = mx.evaluate(mx.parse(str(r.exacto).replace("·", "*").replace("π", "pi")), {})
+        v = mvexpr_evaluacion_especiales.evaluate(mvexpr_parser.parse(str(r.exacto).replace("·", "*").replace("π", "pi")), {})
     except Exception:  # noqa: BLE001
         return None
     return None if v is None else complex(v)

@@ -19,6 +19,9 @@ Implementación analítica y determinista:
    - Variaciones: CV = EV - AC, SV = EV - PV.
    - Índices de rendimiento: CPI = EV / AC, SPI = EV / PV.
    - Proyecciones: EAC = BAC / CPI, ETC = EAC - AC, VAC = BAC - EAC, TCPI = (BAC - EV)/(BAC - AC).
+
+Spec: MATH_LAB §17 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: ActividadCPM, ResultadoCPM, cpm, ActividadPERT, ResultadoPERT, pert, ResultadoEVM, evm.
 """
 
 from __future__ import annotations

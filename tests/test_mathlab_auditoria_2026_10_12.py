@@ -13,8 +13,8 @@ from fractions import Fraction
 import pytest
 
 from academic_core.domain.circuits.mathlab import calculators  # noqa: F401  registra las operaciones
-from academic_core.domain.circuits.mathlab import contract as C
-from academic_core.domain.circuits.mathlab import multiple as MI
+from academic_core.domain.circuits.mathlab import contrato as C
+from academic_core.domain.circuits.mathlab import multiple_integrando
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 
@@ -94,8 +94,8 @@ def test_despejar_con_parametros():
 
 def test_bonito_no_pierde_el_factor_de_menos_uno():
     # (−1)·v se imprimía «1»: a + (−1)·√D salía «a − 1»
-    assert mx.text(MI._bonito(mx.parse("x + -1*y"))) == "x - y"
-    assert mx.text(MI._bonito(mx.parse("x + -1"))) == "x - 1"
+    assert mx.text(multiple_integrando._bonito(mx.parse("x + -1*y"))) == "x - y"
+    assert mx.text(multiple_integrando._bonito(mx.parse("x + -1"))) == "x - 1"
 
 
 # ---------------------------------------------------------------------------
@@ -274,18 +274,19 @@ def test_limite_fuera_del_dominio_lo_dice_sin_variables_internas():
 
 
 def test_la_comprobacion_numerica_sigue_rechazando_valores_falsos():
-    from academic_core.domain.circuits.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limites_motor
+    from academic_core.domain.circuits.mathlab import limites_pliega_tasas
 
     for e, p, falso in [("sin(x)/x", "0", "1.001"), ("ln(x)", "oo", "5"),
                         ("(exp(x)-1-x-x^2/2)/x^3", "0", "1/5"), ("x^2", "oo", "1000")]:
-        r = LM.Limite(falso, mx.parse(falso), (), "")
-        assert not LM.comprobacion_numerica(mx.parse(e), "x", p, 1, r)[0]
+        r = limites_motor.Limite(falso, mx.parse(falso), (), "")
+        assert not limites_motor.comprobacion_numerica(mx.parse(e), "x", p, 1, r)[0]
 
 
 def test_dominio_periodico_se_declara():
-    from academic_core.domain.circuits.mathlab import inequaciones as IQ
+    from academic_core.domain.circuits.mathlab import inequaciones_resolucion
 
-    assert IQ.dominio(mx.parse("2*sin(x)*cos(x)/sin(2x)"), "x").texto().endswith(
+    assert inequaciones_resolucion.dominio(mx.parse("2*sin(x)*cos(x)/sin(2x)"), "x").texto().endswith(
         "se repite cada π")
 
 
@@ -318,10 +319,11 @@ def test_oscilante_sin_amortiguar_diverge(texto):
 
 
 def test_cero_acotado_no_se_convierte_en_potencia():
-    from academic_core.domain.circuits.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limites_motor
+    from academic_core.domain.circuits.mathlab import limites_pliega_tasas
 
-    t = LM.principal(mx.parse("sin(_w)*_w^(-1/2)/2"))
-    assert isinstance(t, LM._CeroAcotado)
+    t = limites_motor.principal(mx.parse("sin(_w)*_w^(-1/2)/2"))
+    assert isinstance(t, limites_pliega_tasas._CeroAcotado)
     assert calc("limite", {"expr": "x*sin(x)/x^2", "punto": "oo"}).exacto == "0"
 
 
@@ -392,6 +394,7 @@ def test_un_limite_parametrico_no_inventa_casos(expr, casos):
     # las comprobaciones auxiliares («¿la base vale 1?» para nombrar 1^∞, o la
     # comparación de los límites laterales) no son supuestos del resultado:
     # antes aparecían a = e y a = 1 como casos aparte, según el orden de los tests
-    from academic_core.domain.circuits.mathlab import limite as LM
-    r = LM.limite_con_parametro(mx.parse(expr), "x", "0", "a")
+    from academic_core.domain.circuits.mathlab import limites_motor
+    from academic_core.domain.circuits.mathlab import limites_pliega_tasas
+    r = limites_motor.limite_con_parametro(mx.parse(expr), "x", "0", "a")
     assert tuple(c.condicion for c in r) == casos

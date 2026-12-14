@@ -41,7 +41,7 @@ from academic_core.domain.circuits.circuit import Circuit, Component
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 from academic_core.domain.circuits.circuits.invariantes import InvarianteRota
 from academic_core.domain.circuits.circuits.pasos import Traza
-from academic_core.domain.circuits.units import Quantity, parse_quantity
+from academic_core.domain.circuits.units import parse_quantity
 
 __all__ = ["SolucionTransitorioNumerica", "TramoNumerico", "TIPOS_TRANSISTOR",
            "hay_transistores", "solve_transitorio_numerico"]

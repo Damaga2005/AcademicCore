@@ -536,7 +536,6 @@ def contraste_frecuencia(circuito: Circuit, entrada: str, salida: str, comun: st
         Endpoint, ResponseDefinition, frequency_response,
     )
     from academic_core.domain.circuits.ac.topology import reference_net
-    from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
 
     try:
         op = ACOperatingPoint.from_frequency(q, reference_net(chk.nets))

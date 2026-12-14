@@ -7,10 +7,10 @@ Los casos son los de examen: cada uno separa una propiedad de la siguiente
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import contract as C
-from academic_core.domain.circuits.mathlab import diferenciabilidad as DF
-from academic_core.domain.circuits.mathlab import limite as LM
-from academic_core.domain.circuits.mathlab import limites_metodos as LMM
+from academic_core.domain.circuits.mathlab import contrato as C
+from academic_core.domain.circuits.mathlab import estudio_diferenciabilidad as DF
+from academic_core.domain.circuits.mathlab import limites_motor
+from academic_core.domain.circuits.mathlab import limites_completo
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.errors import UnsupportedError, ValidationError
@@ -190,7 +190,7 @@ def test_calculadora_entradas_malas():
     ("t*(cos(1/t)/t)", "no existe (oscila)"),
 ])
 def test_limite_acotada_por_infinitesimo(expr, valor):
-    assert LM.limite(P(expr), "t", "0").texto() == valor
+    assert limites_motor.limite(P(expr), "t", "0").texto() == valor
 
 
 def test_limite_derivada_de_x2_sin_1_x_oscila():
@@ -198,11 +198,11 @@ def test_limite_derivada_de_x2_sin_1_x_oscila():
     from academic_core.domain.circuits.mathlab import derive_mv as D
 
     d = D.differentiate(P("x^2*sin(1/x)"), "x")
-    assert LM.limite(d, "x", "0").texto() == "no existe (oscila)"
+    assert limites_motor.limite(d, "x", "0").texto() == "no existe (oscila)"
 
 
 @pytest.mark.parametrize("expr", ["abs(t)/t", "t/sqrt(t^2)", "t^3/(3*t^2)^(3/2)"])
 def test_metodo_pedagogico_no_impone_un_lateral(expr):
     """El orquestador de pasos ya no da el límite por la derecha como bilateral."""
-    p = LMM.resolver_limite_completo(P(expr), "t", "0")
+    p = limites_completo.resolver_limite_completo(P(expr), "t", "0")
     assert p.valor == "no existe" and p.laterales

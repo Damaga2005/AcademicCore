@@ -33,6 +33,9 @@ A :class:`Seal` records the verdict and *how* it was reached:
 The distinction between ``VERIFICADO`` and ``SOLO_NUMERICO`` is not cosmetic:
 §11.2 criterion 2 forbids showing a correct result without an independent
 check, and a missing SymPy must lower the seal, not hide the gap.
+
+Spec: MATH_LAB ML-0 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: no_rule, Seal, sample_values, sampled_points, check_equivalence, numeric_agreement, Aproximacion, sensibilidad, aproximacion, verify_against, verify_by_derivative.
 """
 
 from __future__ import annotations
@@ -41,8 +44,12 @@ import math
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.circuits.mathlab import mvexpr as mx
-from academic_core.domain.circuits.mathlab import poly as P
+from academic_core.domain.circuits.mathlab import expresiones_ast
+from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
+from academic_core.domain.circuits.mathlab import mvexpr_presentacion
+from academic_core.domain.circuits.mathlab import mvexpr_valor_exacto
+from academic_core.domain.circuits.mathlab import mvexpr_walk
+from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
 from academic_core.errors import UnsupportedError
 
 
@@ -139,7 +146,7 @@ def _magnitude(z: complex) -> float:
     return abs(z)
 
 
-def _escala_nodos(e: mx.Expr) -> float:
+def _escala_nodos(e: expresiones_ast.Expr) -> float:
     """Mayor modulo entre los subresultados de una expresion constante: el ruido de redondeo de una cancelacion (−12√3 + 220√3³ − … = 0) es relativo a ESTOS terminos,
     no al resultado final."""
     mayor = 0.0
@@ -147,17 +154,17 @@ def _escala_nodos(e: mx.Expr) -> float:
     while pila:
         n = pila.pop()
         try:
-            v = mx.evaluate(n, {})
+            v = mvexpr_evaluacion_especiales.evaluate(n, {})
         except Exception:  # noqa: BLE001
             v = None
         if v is not None:
             mayor = max(mayor, _magnitude(v))
         for h in ("left", "right", "arg", "base", "exponent", "radicand"):
             c = getattr(n, h, None)
-            if isinstance(c, mx.Expr):
+            if isinstance(c, expresiones_ast.Expr):
                 pila.append(c)
         for c in getattr(n, "args", ()) or ():
-            if isinstance(c, mx.Expr):
+            if isinstance(c, expresiones_ast.Expr):
                 pila.append(c)
     return mayor
 
@@ -176,7 +183,7 @@ def _close(a: complex, b: complex, scale: float, ruido: float = 0.0) -> bool:
 # ---------------------------------------------------------------------------
 
 
-def check_equivalence(a: mx.Expr, b: mx.Expr) -> tuple[bool, str, str]:
+def check_equivalence(a: expresiones_ast.Expr, b: expresiones_ast.Expr) -> tuple[bool, str, str]:
     """Exact equality when possible: ``(equal, method, detail)``.
 
     Three exact routes, strongest first:
@@ -190,29 +197,29 @@ def check_equivalence(a: mx.Expr, b: mx.Expr) -> tuple[bool, str, str]:
     back to :func:`numeric_agreement`. It never returns ``True`` on a
     numeric-only basis, so a *verified* seal always means an exact check.
     """
-    if mx.text(a) == mx.text(b):
+    if mvexpr_presentacion.text(a) == mvexpr_presentacion.text(b):
         return True, "forma idéntica", "el texto canónico coincide"
-    if mx.variables(a) != mx.variables(b):
+    if mvexpr_walk.variables(a) != mvexpr_walk.variables(b):
         # sin²x + cos²x frente a 1: la x se va al simplificar; antes se rendía aquí y
         # el sello quedaba «solo numérico» (auditoría 2026-10-12)
         try:
-            if _simplifica_a_cero(mx.Sub(a, b)):
+            if _simplifica_a_cero(expresiones_ast.Sub(a, b)):
                 return True, "simplificación exacta de la diferencia", (
                     "a − b se reduce a 0 con identidades exactas")
         except Exception:  # noqa: BLE001 - no decide: lo dirá la vía numérica
             pass
         return False, "variables distintas", (
-            f"«{mx.text(a)}» usa {sorted(mx.variables(a))} y "
-            f"«{mx.text(b)}» usa {sorted(mx.variables(b))}"
+            f"«{mvexpr_presentacion.text(a)}» usa {sorted(mvexpr_walk.variables(a))} y "
+            f"«{mvexpr_presentacion.text(b)}» usa {sorted(mvexpr_walk.variables(b))}"
         )
-    if not mx.variables(a):
-        va, vb = mx.exact_value(a), mx.exact_value(b)
+    if not mvexpr_walk.variables(a):
+        va, vb = mvexpr_valor_exacto.exact_value(a), mvexpr_valor_exacto.exact_value(b)
         if va is not None and vb is not None:
             return (va == vb, "valor exacto", f"{va} frente a {vb}")
     pa, pb = P.as_poly(a), P.as_poly(b)
     if pa == pb:
         return True, "forma normal de polinomio", _poly_detail(pa)
-    shared = sorted(mx.variables(a))
+    shared = sorted(mvexpr_walk.variables(a))
     if shared:
         var = shared[0]
         ra = P.as_ratio(a, var)
@@ -221,84 +228,84 @@ def check_equivalence(a: mx.Expr, b: mx.Expr) -> tuple[bool, str, str]:
             return True, "forma normal racional", (
                 f"idénticas como funciones racionales de {var}"
             )
-    if _simplifica_a_cero(mx.Sub(a, b)):
+    if _simplifica_a_cero(expresiones_ast.Sub(a, b)):
         return True, "simplificación exacta de la diferencia", (
             "a − b se reduce a 0 con identidades exactas (Pitágoras, ángulo doble, "
             "logaritmos, cancelación racional sobre átomos)")
     return False, "", "no hay forma normal común"
 
 
-def _simplifica_a_cero(e: mx.Expr) -> bool:
+def _simplifica_a_cero(e: expresiones_ast.Expr) -> bool:
     """Ruta exacta 4: la diferencia simplificada es literalmente 0. Las reglas son
     identidades (no evaluaciones), así que un «sí» aquí es una prueba."""
     try:
-        from academic_core.domain.circuits.mathlab import multiple as MI
+        from academic_core.domain.circuits.mathlab import multiple_integrando
 
-        r = MI._limpio(_abs_signo(e))
-        if mx.exact_value(r) == 0 and not mx.variables(r):
+        r = multiple_integrando._limpio(_abs_signo(e))
+        if mvexpr_valor_exacto.exact_value(r) == 0 and not mvexpr_walk.variables(r):
             return True
         # sin la simplificación trigonométrica (que vuelve a escribir tan): todo en
         # sen y cos, forma N/D sobre átomos normalizados y Pitágoras en N
-        b = MI._canon_profundo(MI._raiz_cte(MI._logexp(_a_seno_coseno(_pares_abs(_abs_signo(e))))))
-        q = MI._racional(MI._canon(b))
+        b = multiple_integrando._canon_profundo(multiple_integrando._raiz_cte(multiple_integrando._logexp(_a_seno_coseno(_pares_abs(_abs_signo(e))))))
+        q = multiple_integrando._racional(multiple_integrando._canon(b))
         if q is None:
             return False
-        if mx.exact_value(q) == 0 and not mx.variables(q):
+        if mvexpr_valor_exacto.exact_value(q) == 0 and not mvexpr_walk.variables(q):
             return True
-        n = q.left if isinstance(q, mx.Div) else q
-        n = MI._pitagoras(MI._canon(n))
-        n = MI._canon(n)
-        return mx.exact_value(n) == 0 and not mx.variables(n)
+        n = q.left if isinstance(q, expresiones_ast.Div) else q
+        n = multiple_integrando._pitagoras(multiple_integrando._canon(n))
+        n = multiple_integrando._canon(n)
+        return mvexpr_valor_exacto.exact_value(n) == 0 and not mvexpr_walk.variables(n)
     except Exception:  # noqa: BLE001 - sin simplificación no hay prueba
         return False
 
 
-def _a_seno_coseno(e: mx.Expr) -> mx.Expr:
+def _a_seno_coseno(e: expresiones_ast.Expr) -> expresiones_ast.Expr:
     """tan, cot, sec y csc escritas con sen y cos (solo para decidir si algo es 0)."""
-    if isinstance(e, mx.Call) and len(e.args) == 1:
+    if isinstance(e, expresiones_ast.Call) and len(e.args) == 1:
         u = _a_seno_coseno(e.args[0])
-        s_, c_ = mx.Call("sin", (u,)), mx.Call("cos", (u,))
-        uno = mx.Num(1)
-        tabla = {"tan": mx.Div(s_, c_), "cot": mx.Div(c_, s_), "sec": mx.Div(uno, c_),
-                 "csc": mx.Div(uno, s_)}
-        return tabla.get(e.name, mx.Call(e.name, (u,)))
-    if isinstance(e, (mx.Add, mx.Sub, mx.Mul, mx.Div)):
+        s_, c_ = expresiones_ast.Call("sin", (u,)), expresiones_ast.Call("cos", (u,))
+        uno = expresiones_ast.Num(1)
+        tabla = {"tan": expresiones_ast.Div(s_, c_), "cot": expresiones_ast.Div(c_, s_), "sec": expresiones_ast.Div(uno, c_),
+                 "csc": expresiones_ast.Div(uno, s_)}
+        return tabla.get(e.name, expresiones_ast.Call(e.name, (u,)))
+    if isinstance(e, (expresiones_ast.Add, expresiones_ast.Sub, expresiones_ast.Mul, expresiones_ast.Div)):
         return type(e)(_a_seno_coseno(e.left), _a_seno_coseno(e.right))
-    if isinstance(e, mx.Neg):
-        return mx.Neg(_a_seno_coseno(e.arg))
-    if isinstance(e, mx.Pow):
-        return mx.Pow(_a_seno_coseno(e.base), e.exponent)
-    if isinstance(e, mx.Root):
-        return mx.Root(e.degree, _a_seno_coseno(e.radicand))
+    if isinstance(e, expresiones_ast.Neg):
+        return expresiones_ast.Neg(_a_seno_coseno(e.arg))
+    if isinstance(e, expresiones_ast.Pow):
+        return expresiones_ast.Pow(_a_seno_coseno(e.base), e.exponent)
+    if isinstance(e, expresiones_ast.Root):
+        return expresiones_ast.Root(e.degree, _a_seno_coseno(e.radicand))
     return e
 
 
-def _pares_abs(e: mx.Expr) -> mx.Expr:
+def _pares_abs(e: expresiones_ast.Expr) -> expresiones_ast.Expr:
     """En cada cadena de productos y cocientes, cada pareja |u|·|u| (o |u|/|u|) se
     sustituye por u² (o se cancela): son identidades."""
-    from academic_core.domain.circuits.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limites_pliega_tasas
 
-    if isinstance(e, (mx.Add, mx.Sub)):
+    if isinstance(e, (expresiones_ast.Add, expresiones_ast.Sub)):
         return type(e)(_pares_abs(e.left), _pares_abs(e.right))
-    if isinstance(e, mx.Neg):
-        return mx.Neg(_pares_abs(e.arg))
-    if isinstance(e, (mx.Mul, mx.Div)):
-        nums, dens = LM._factores(e)
+    if isinstance(e, expresiones_ast.Neg):
+        return expresiones_ast.Neg(_pares_abs(e.arg))
+    if isinstance(e, (expresiones_ast.Mul, expresiones_ast.Div)):
+        nums, dens = limites_pliega_tasas._factores(e)
         nums = [_pares_abs(f) for f in nums]
         dens = [_pares_abs(f) for f in dens]
 
         def es_abs(f):
-            return isinstance(f, mx.Call) and f.name == "abs"
+            return isinstance(f, expresiones_ast.Call) and f.name == "abs"
         for lista in (nums, dens):
             vistos: dict[str, int] = {}
             i = 0
             while i < len(lista):
                 f = lista[i]
                 if es_abs(f):
-                    t = mx.text(f)
+                    t = mvexpr_presentacion.text(f)
                     if t in vistos:
                         j = vistos.pop(t)
-                        lista[j] = mx.Pow(f.args[0], mx.Num(2))
+                        lista[j] = expresiones_ast.Pow(f.args[0], expresiones_ast.Num(2))
                         lista.pop(i)
                         continue
                     vistos[t] = i
@@ -307,46 +314,46 @@ def _pares_abs(e: mx.Expr) -> mx.Expr:
         for f in list(nums):
             if es_abs(f):
                 for g in dens:
-                    if mx.text(g) == mx.text(f):
+                    if mvexpr_presentacion.text(g) == mvexpr_presentacion.text(f):
                         nums.remove(f)
                         dens.remove(g)
                         break
-        return LM._reconstruye(nums, dens)
-    if isinstance(e, mx.Call):
-        return mx.Call(e.name, tuple(_pares_abs(a) for a in e.args))
-    if isinstance(e, mx.Pow):
-        return mx.Pow(_pares_abs(e.base), e.exponent)
+        return limites_pliega_tasas._reconstruye(nums, dens)
+    if isinstance(e, expresiones_ast.Call):
+        return expresiones_ast.Call(e.name, tuple(_pares_abs(a) for a in e.args))
+    if isinstance(e, expresiones_ast.Pow):
+        return expresiones_ast.Pow(_pares_abs(e.base), e.exponent)
     return e
 
 
-def _abs_signo(e: mx.Expr) -> mx.Expr:
+def _abs_signo(e: expresiones_ast.Expr) -> expresiones_ast.Expr:
     """sign(u)/abs(u) = 1/u y sign(u)·abs(u) = u (identidades donde u ≠ 0)."""
-    if isinstance(e, mx.Div) and isinstance(e.left, mx.Call) and e.left.name == "sign" \
-            and isinstance(e.right, mx.Call) and e.right.name == "abs" \
+    if isinstance(e, expresiones_ast.Div) and isinstance(e.left, expresiones_ast.Call) and e.left.name == "sign" \
+            and isinstance(e.right, expresiones_ast.Call) and e.right.name == "abs" \
             and e.left.args == e.right.args:
-        return mx.Div(mx.Num(1), e.left.args[0])
-    if isinstance(e, (mx.Add, mx.Sub, mx.Mul, mx.Div)):
+        return expresiones_ast.Div(expresiones_ast.Num(1), e.left.args[0])
+    if isinstance(e, (expresiones_ast.Add, expresiones_ast.Sub, expresiones_ast.Mul, expresiones_ast.Div)):
         a, b = _abs_signo(e.left), _abs_signo(e.right)
-        if isinstance(e, mx.Mul) and isinstance(a, mx.Call) and isinstance(b, mx.Call) \
+        if isinstance(e, expresiones_ast.Mul) and isinstance(a, expresiones_ast.Call) and isinstance(b, expresiones_ast.Call) \
                 and a.name == b.name == "abs" and a.args == b.args:
-            return mx.Pow(a.args[0], mx.Num(2))            # |u|·|u| = u²
-        if isinstance(e, mx.Mul):
+            return expresiones_ast.Pow(a.args[0], expresiones_ast.Num(2))            # |u|·|u| = u²
+        if isinstance(e, expresiones_ast.Mul):
             for x, y in ((a, b), (b, a)):
-                if isinstance(x, mx.Call) and x.name == "sign" and isinstance(y, mx.Call) \
+                if isinstance(x, expresiones_ast.Call) and x.name == "sign" and isinstance(y, expresiones_ast.Call) \
                         and y.name == "abs" and x.args == y.args:
                     return x.args[0]
         return type(e)(a, b)
-    if isinstance(e, mx.Neg):
-        return mx.Neg(_abs_signo(e.arg))
-    if isinstance(e, mx.Call):
-        return mx.Call(e.name, tuple(_abs_signo(x) for x in e.args))
-    if isinstance(e, mx.Pow):
-        k = mx.exact_integer(e.exponent)
-        if isinstance(e.base, mx.Call) and e.base.name == "abs" and k is not None and k % 2 == 0:
-            return mx.Pow(_abs_signo(e.base.args[0]), e.exponent)   # |u|^(2k) = u^(2k)
-        return mx.Pow(_abs_signo(e.base), e.exponent)
-    if isinstance(e, mx.Root):
-        return mx.Root(e.degree, _abs_signo(e.radicand))
+    if isinstance(e, expresiones_ast.Neg):
+        return expresiones_ast.Neg(_abs_signo(e.arg))
+    if isinstance(e, expresiones_ast.Call):
+        return expresiones_ast.Call(e.name, tuple(_abs_signo(x) for x in e.args))
+    if isinstance(e, expresiones_ast.Pow):
+        k = mvexpr_valor_exacto.exact_integer(e.exponent)
+        if isinstance(e.base, expresiones_ast.Call) and e.base.name == "abs" and k is not None and k % 2 == 0:
+            return expresiones_ast.Pow(_abs_signo(e.base.args[0]), e.exponent)   # |u|^(2k) = u^(2k)
+        return expresiones_ast.Pow(_abs_signo(e.base), e.exponent)
+    if isinstance(e, expresiones_ast.Root):
+        return expresiones_ast.Root(e.degree, _abs_signo(e.radicand))
     return e
 
 
@@ -360,7 +367,7 @@ def _poly_detail(p: P.Polynomial) -> str:
 # ---------------------------------------------------------------------------
 
 
-def numeric_agreement(a: mx.Expr, b: mx.Expr, *,
+def numeric_agreement(a: expresiones_ast.Expr, b: expresiones_ast.Expr, *,
                       samples: int = MIN_SAMPLES,
                       seed: int = SAMPLE_SEED) -> tuple[bool, str, str]:
     """Compare at many deterministic points, skipping undefined ones.
@@ -369,16 +376,16 @@ def numeric_agreement(a: mx.Expr, b: mx.Expr, *,
     expression is defined at a single sample: that is *not* agreement, it is
     the absence of evidence, and it must not produce a verified seal.
     """
-    names = sorted(mx.variables(a) | mx.variables(b))
+    names = sorted(mvexpr_walk.variables(a) | mvexpr_walk.variables(b))
     if not names:
-        va, vb = mx.evaluate(a), mx.evaluate(b)
+        va, vb = mvexpr_evaluacion_especiales.evaluate(a), mvexpr_evaluacion_especiales.evaluate(b)
         if va is None or vb is None:
             return False, "sin valor definido", "no se pudo evaluar"
         return (_close(va, vb, max(_magnitude(va), _magnitude(vb)), max(_escala_nodos(a), _escala_nodos(b))),
                 "valor numérico", f"{va} frente a {vb}")
     pares = []
     for env in sampled_points(names, seed, samples):
-        va, vb = mx.evaluate(a, env), mx.evaluate(b, env)
+        va, vb = mvexpr_evaluacion_especiales.evaluate(a, env), mvexpr_evaluacion_especiales.evaluate(b, env)
         if va is None or vb is None:
             continue
         pares.append((va, vb, max(_magnitude(va), _magnitude(vb))))
@@ -429,21 +436,21 @@ class Aproximacion:
         return f"{self.valor.real:.{digitos}g} ± {self.error:.1e} ({self.cifras} cifras)"
 
 
-def sensibilidad(e: mx.Expr, var: str, x: float, paso: float = 2.0 ** -30) -> float:
+def sensibilidad(e: expresiones_ast.Expr, var: str, x: float, paso: float = 2.0 ** -30) -> float:
     """``|f(x(1+d)) - f(x)| / d``: how much the output moves per unit of input.
 
     Measured rather than derived, because deriving it would mean differentiating an
     expression this engine differentiates only in its own way, and a wrong
     sensitivity gives a wrong bound just as confidently as a wrong answer.
     """
-    base = mx.evaluate(e, {var: x})
-    desplazado = mx.evaluate(e, {var: x * (1 + paso)})
+    base = mvexpr_evaluacion_especiales.evaluate(e, {var: x})
+    desplazado = mvexpr_evaluacion_especiales.evaluate(e, {var: x * (1 + paso)})
     if base is None or desplazado is None:
         return float("inf")
     return abs(desplazado.real - base.real) / paso
 
 
-def aproximacion(e: mx.Expr, var: str, x: float, cifras: int = 15) -> Aproximacion:
+def aproximacion(e: expresiones_ast.Expr, var: str, x: float, cifras: int = 15) -> Aproximacion:
     """Evaluate numerically and say how much the answer is worth.
 
     Two contributions, both measured:
@@ -459,9 +466,9 @@ def aproximacion(e: mx.Expr, var: str, x: float, cifras: int = 15) -> Aproximaci
     sensitivity, and it says so, because «±1e-13 porque así lo medí» and «±1e-13
     porque lo prometo» are different claims and only one of them is true.
     """
-    valor = mx.evaluate(e, {var: x})
+    valor = mvexpr_evaluacion_especiales.evaluate(e, {var: x})
     if valor is None:
-        raise no_rule(f"no se puede evaluar «{mx.text(e)}» en {var} = {x}")
+        raise no_rule(f"no se puede evaluar «{mvexpr_presentacion.text(e)}» en {var} = {x}")
     derivadas = sensibilidad(e, var, x)
     magnitud = abs(valor.real) + abs(valor.imag)
     if not math.isfinite(derivadas):
@@ -481,7 +488,7 @@ def aproximacion(e: mx.Expr, var: str, x: float, cifras: int = 15) -> Aproximaci
     )
 
 
-def verify_against(value: mx.Expr, expected: mx.Expr, *,
+def verify_against(value: expresiones_ast.Expr, expected: expresiones_ast.Expr, *,
                    numeric: bool = True,
                    samples: int = MIN_SAMPLES,
                    seed: int = SAMPLE_SEED) -> Seal:
@@ -505,7 +512,7 @@ def verify_against(value: mx.Expr, expected: mx.Expr, *,
     return Seal(DISCREPANT, method, f"{detail}; {numeric_detail}")
 
 
-def verify_by_derivative(primitive: mx.Expr, integrand: mx.Expr,
+def verify_by_derivative(primitive: expresiones_ast.Expr, integrand: expresiones_ast.Expr,
                          var: str, differentiate) -> Seal:
     """«verificar la primitiva derivándola» (§5.3, first row).
 

@@ -31,6 +31,9 @@ Qué es prueba y qué no: la irreducibilidad y la raíz entera de R son exactas;
 coeficientes de R y Q son enteros por teoría y se obtienen redondeando un cálculo
 a 60 cifras (el margen se registra); la fórmula se comprueba numéricamente a 40
 cifras, que es un segundo camino, no una demostración simbólica.
+
+Spec: MATH_LAB, quínticas resolubles por radicales (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: DC, Quintica, resolver.
 """
 
 from __future__ import annotations

@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import contrato as C
 from tests.test_mathlab_latex_expr import _normaliza, katex_errores
 
 CORPUS = [
@@ -229,11 +229,11 @@ def test_oraculo_limites(pasos):
 def test_lado_sin_el_orquestador():
     # un método llamado directamente solo recibe ±1: el izquierdo se conserva y
     # el derecho se escribe bilateral (no se puede distinguir de «sin lado»)
-    from academic_core.domain.circuits.mathlab import limites_metodos as LMM
+    from academic_core.domain.circuits.mathlab import limites_e_lhopital_taylor
     from academic_core.domain.circuits.mathlab import mvexpr as mx
 
-    izq = LMM.resolver_lhopital(mx.parse("(e^x-1)/x"), "x", "0", -1)
-    der = LMM.resolver_lhopital(mx.parse("(e^x-1)/x"), "x", "0", 1)
+    izq = limites_e_lhopital_taylor.resolver_lhopital(mx.parse("(e^x-1)/x"), "x", "0", -1)
+    der = limites_e_lhopital_taylor.resolver_lhopital(mx.parse("(e^x-1)/x"), "x", "0", 1)
     assert izq is not None and der is not None
     assert all("^{-}}" in p.latex for p in izq.pasos if r"\lim_{" in p.latex)
     assert not any("^{+}}" in p.latex or "^{-}}" in p.latex for p in der.pasos)

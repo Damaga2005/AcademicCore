@@ -34,7 +34,7 @@ pide. Sin Qt.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from fractions import Fraction
 
 from academic_core.domain.circuits.circuit import Circuit, Component

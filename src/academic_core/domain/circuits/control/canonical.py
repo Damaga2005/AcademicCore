@@ -278,13 +278,14 @@ def _polos_exactos(a: list) -> tuple:
     ``Q(sqrt(r))``, cúbicas por Cardano y cuarticas por Ferrari; un factor
     irreducible de grado >= 5 se declara ``UNSUPPORTED``.
     """
-    from academic_core.domain.circuits.mathlab import algebra as ALG
+    from academic_core.domain.circuits.mathlab import autovalores_exactos
+    from academic_core.domain.circuits.mathlab import factores_bloques
     try:
-        valores = ALG.autovalores(a)
+        valores = autovalores_exactos.autovalores(a)
     except Exception as exc:
         raise ControlError(ControlStatus.UNSUPPORTED,
                            "the exact spectrum is not available: " + str(exc))
-    return tuple(ALG.texto_autovalor(v) for v in valores)
+    return tuple(autovalores_exactos.texto_autovalor(v) for v in valores)
 
 
 def _polos_o_polinomio(a: list) -> tuple:
@@ -500,9 +501,10 @@ def modal_canonical_form(ss: StateSpace) -> CanonicalForm:
     except ControlError as exc:
         if exc.status != ControlStatus.UNSUPPORTED:
             raise
-    from academic_core.domain.circuits.mathlab import algebra as ALG
+    from academic_core.domain.circuits.mathlab import autovalores_exactos
+    from academic_core.domain.circuits.mathlab import factores_bloques
     try:
-        descomp = ALG.descomponer(a)
+        descomp = factores_bloques.descomponer(a)
     except Exception as exc:
         raise ControlError(ControlStatus.UNSUPPORTED,
                            "the exact modal form is not available: " + str(exc))

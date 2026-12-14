@@ -212,7 +212,6 @@ def constantes_tiempo_circuito_abierto(circuito: Circuit) -> ConstantesCA:
     Segundo camino: cada R_k se calcula también aplicando 1 V y leyendo la corriente (V/I), y debe
     coincidir con la de inyectar 1 A (exactas, en fracciones). Rehúsa dispositivos no lineales (pasa su
     modelo de pequeña señal), bobinas y nodos unidos al resto solo por condensadores."""
-    from fractions import Fraction
 
     from academic_core.domain.circuits.circuits.contrato import con_precision
     from academic_core.domain.circuits.circuits.transitorio_orden_n import almacenadores

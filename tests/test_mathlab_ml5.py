@@ -251,7 +251,7 @@ def test_lagrange_aviso_ligadura_singular():
 
 
 def test_autovalores_corregidos():
-    from academic_core.domain.circuits.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra_lineal as AL
 
     F = Fraction
     assert [AL.texto_autovalor(v) for v in AL.autovalores([[2, -1], [3, 0]])] == [
@@ -288,7 +288,7 @@ def test_extremos_en_region():
 
 
 def test_pseudoinversa_rango_deficiente():
-    from academic_core.domain.circuits.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra_lineal as AL
 
     F = Fraction
     assert AL.pseudoinversa([[1, 1], [1, 1]]) == [[F(1, 4), F(1, 4)], [F(1, 4), F(1, 4)]]

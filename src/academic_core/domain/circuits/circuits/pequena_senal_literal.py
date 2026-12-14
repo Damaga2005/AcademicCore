@@ -144,7 +144,6 @@ def parametros_de_polarizacion(ref: str, tipo: str, p: dict) -> dict:
     Las cifras son texto con unidad («1 mA», «0.025 V», «50 V», «50 uA/V2»).
     """
     from fractions import Fraction
-    from decimal import Decimal
     from academic_core.domain.circuits.circuits.calc_dispositivos import _num, _q
     from academic_core.domain.circuits.circuits.contrato import con_precision
     from academic_core.domain.circuits.circuits.semiconductores import _leer

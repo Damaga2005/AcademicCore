@@ -374,7 +374,7 @@ def _verifica_numerico(circuito: Circuit, sol: SolucionSenoidal) -> None:
     if num.status != TransientStatus.COMPLETED:
         raise InvarianteRota(
             f"el numérico no completa la verificación: {num.status} "
-            f"({"; ".join(num.diagnostics)})")
+            f"({'; '.join(num.diagnostics)})")
     a, b = _redes_elemento(circuito, ref)[1]
     va = num.node_trajectory(a) or ()
     vb = num.node_trajectory(b) or ()

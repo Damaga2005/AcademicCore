@@ -24,13 +24,19 @@ import math
 from fractions import Fraction
 import pytest
 
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import estadistica as E
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import prob_basica as B
-from academic_core.domain.circuits.mathlab import probabilidad as P
-from academic_core.domain.circuits.mathlab import procesos as PR
-from academic_core.domain.circuits.mathlab import va_continua as VC
+from academic_core.domain.circuits.mathlab import probabilidad_base
+from academic_core.domain.circuits.mathlab import probabilidad_distribuciones
+from academic_core.domain.circuits.mathlab import probabilidad_especiales
+from academic_core.domain.circuits.mathlab import probabilidad_intervalos
+from academic_core.domain.circuits.mathlab import procesos_aprox_normal
+from academic_core.domain.circuits.mathlab import procesos_armonico_fsm
+from academic_core.domain.circuits.mathlab import procesos_estocasticos
+from academic_core.domain.circuits.mathlab import va_bidimensional
+from academic_core.domain.circuits.mathlab import va_densidad
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.trace import Trace
 
@@ -65,7 +71,7 @@ def test_examen_parcial_2022_p1_bits_canales_ic_proporcion():
     assert r_contrato.sello.verdict == V.VERIFIED
 
     # (c) Aproximación de De Moivre-Laplace con corrección de continuidad para bloque
-    res_aprox = PR.aproximacion_normal("binomial", {"n": 100, "p": "0.2"}, "P(X <= 25)")
+    res_aprox = procesos_aprox_normal.aproximacion_normal("binomial", {"n": 100, "p": "0.2"}, "P(X <= 25)")
     assert res_aprox.exacta > 0 and res_aprox.aproximada > 0
     assert abs(res_aprox.aproximada - res_aprox.exacta) < 0.02
 
@@ -74,14 +80,14 @@ def test_examen_parcial_2022_p2_densidad_continua_momentos_y_mediana():
     """Parcial 3-Nov-2022 P2: Densidad continua f(t) = C·t·(1 - t) en [0, 1].
     Deduce analíticamente C = 6, E[T] = 1/2, Var(T) = 1/20 y Mediana = 1/2."""
     trace = Trace()
-    d = VC.lee_densidad([["C*t*(1 - t)", "0", "1"]], "t", "C", trace=trace)
-    m = VC.momentos(d, trace)
+    d = va_densidad.lee_densidad([["C*t*(1 - t)", "0", "1"]], "t", "C", trace=trace)
+    m = va_densidad.momentos(d, trace)
     assert abs(float(mx.exact_value(d.valor_constante)) - 6.0) < 1e-12
     assert abs(float(mx.exact_value(m.media)) - 0.5) < 1e-12
     assert abs(float(mx.exact_value(m.varianza)) - 0.05) < 1e-12
     assert any("densidad.constante" in p.rule or "∫f = 1" in p.why for p in trace)
     # Mediana: F(1/2) = ∫_0^{1/2} 6(t - t^2) dt = 6[1/8 - 1/24] = 6(2/24) = 1/2
-    f_mediana = VC.F_num(d, 0.5)
+    f_mediana = va_densidad.F_num(d, 0.5)
     assert abs(f_mediana - 0.5) < 1e-9
 
 
@@ -91,13 +97,13 @@ def test_examen_parcial_2023_p1_particulas_binomial_a_poisson():
     Para n=10^6, k=5·10^5: límite de Poisson con λ = n·p = 10^6 · (2·10^-6) = 2."""
     trace = Trace()
     # Caso finito n=8, p=1/4: P(X=2)
-    d_bin = P.distribucion("binomial", {"n": 8, "p": "1/4"}, trace=trace)
-    p_2_bin, _ = P.probabilidad_intervalo(d_bin, P.lee_suceso("P(X = 2)")[0])
+    d_bin = probabilidad_distribuciones.distribucion("binomial", {"n": 8, "p": "1/4"}, trace=trace)
+    p_2_bin, _ = probabilidad_intervalos.probabilidad_intervalo(d_bin, probabilidad_intervalos.lee_suceso("P(X = 2)")[0])
     p_esperado = math.comb(8, 2) * (0.25 ** 2) * (0.75 ** 6)
     assert abs(float(p_2_bin) - p_esperado) < 1e-12
 
     # Límite asintótico n=10^6, p=2e-6: aproximación de Poisson con λ = 2
-    res_poisson = PR.poisson_proceso({"lambda": 2, "consulta": "conteo", "t": 1, "k": 2}, trace=trace)
+    res_poisson = procesos_aprox_normal.poisson_proceso({"lambda": 2, "consulta": "conteo", "t": 1, "k": 2}, trace=trace)
     # P(N = 2) = e^-2 · 2^2 / 2! = 2 e^-2 ≈ 0.27067
     assert abs(res_poisson["valor"] - (2.0 * math.exp(-2.0))) < 1e-12
     assert res_poisson["simulacion"] is not None
@@ -110,9 +116,9 @@ def test_examen_parcial_2023_p2_deteccion_senal_bayes_continuo():
     # P(D) = ∫_0^∞ (e^-t - e^-2t) dt = 1 - 1/2 = 1/2
     # P(T > 1/2, D) = ∫_{1/2}^∞ (1 - e^-t) e^-t dt = [ -e^-t + e^-2t / 2 ]_{1/2}^∞ = e^(-1/2) - e^-1 / 2
     # P(T > 1/2 | D) = P(T > 1/2, D) / P(D) = 2 (e^(-1/2) - e^-1 / 2) ≈ 2(0.60653 - 0.18394) = 0.84518
-    p_d_num = P.tanh_sinh(lambda t: (1.0 - math.exp(-t)) * math.exp(-t), 0.0, 50.0)
+    p_d_num = probabilidad_especiales.tanh_sinh(lambda t: (1.0 - math.exp(-t)) * math.exp(-t), 0.0, 50.0)
     assert abs(p_d_num - 0.5) < 1e-6
-    p_num_conj = P.tanh_sinh(lambda t: (1.0 - math.exp(-t)) * math.exp(-t), 0.5, 50.0)
+    p_num_conj = probabilidad_especiales.tanh_sinh(lambda t: (1.0 - math.exp(-t)) * math.exp(-t), 0.5, 50.0)
     p_bayes = p_num_conj / p_d_num
     p_bayes_exacto = 2.0 * (math.exp(-0.5) - 0.5 * math.exp(-1.0))
     assert abs(p_bayes - p_bayes_exacto) < 1e-6
@@ -124,19 +130,19 @@ def test_examen_parcial_2024_p1_puntuacion_penalizada_y_tcl():
     Deduce E[Y] = 0. Para aprobar Y >= 5 <=> X >= 7.
     Para n = 100 preguntas, aplica aproximación de De Moivre-Laplace con corrección."""
     # (a) E[Y] = E[X] - (10 - E[X])/3 = 2.5 - 7.5/3 = 0
-    d_bin = P.distribucion("binomial", {"n": 10, "p": "1/4"})
+    d_bin = probabilidad_distribuciones.distribucion("binomial", {"n": 10, "p": "1/4"})
     e_x = float(d_bin.media_f())
     e_y = e_x - (10.0 - e_x) / 3.0
     assert abs(e_y - 0.0) < 1e-12
 
     # (b) Y >= 5 <=> 4X - 10 >= 15 <=> 4X >= 25 <=> X >= 7
-    p_aprueba, _ = P.probabilidad_intervalo(d_bin, P.lee_suceso("P(X >= 7)")[0])
+    p_aprueba, _ = probabilidad_intervalos.probabilidad_intervalo(d_bin, probabilidad_intervalos.lee_suceso("P(X >= 7)")[0])
     p_aprueba_teo = sum(math.comb(10, k) * (0.25 ** k) * (0.75 ** (10 - k)) for k in range(7, 11))
     assert abs(float(p_aprueba) - p_aprueba_teo) < 1e-12
 
     # (d) n = 100 preguntas: Y = X - (100 - X)/3 >= 50 <=> 4X >= 250 <=> X >= 63
     # X ~ Binomial(100, 0.25), μ = 25, σ = sqrt(100·0.25·0.75) = sqrt(18.75) ≈ 4.3301
-    res_aprox = PR.aproximacion_normal("binomial", {"n": 100, "p": "0.25"}, "P(X >= 63)")
+    res_aprox = procesos_aprox_normal.aproximacion_normal("binomial", {"n": 100, "p": "0.25"}, "P(X >= 63)")
     assert res_aprox.aproximada < 1e-10  # Muy improbable aprobar al azar en 100 preguntas
 
 
@@ -145,15 +151,15 @@ def test_examen_parcial_2025_p2_error_medicion_gaussiana():
     Deduce P(|X| <= 1/3) = 2Φ(1) - 1 ≈ 0.68268,
     error máximo al 95% a = 1.96 * (1/3) ≈ 0.6533,
     y media de 9 mediciones independientes Y_9 ~ N(0, 1/81)."""
-    d_gauss = P.distribucion("normal", {"mu": 0, "sigma2": "1/9"})
+    d_gauss = probabilidad_distribuciones.distribucion("normal", {"mu": 0, "sigma2": "1/9"})
     sig = 1.0 / 3.0
     # (a) P(|X| <= 1/3) = 2Φ(1) - 1
-    p_abs, _ = P.probabilidad_intervalo(d_gauss, P.lee_suceso("P(-0.333333333 <= X <= 0.333333333)")[0])
-    p_esperado = 2.0 * P.Phi(1.0) - 1.0
+    p_abs, _ = probabilidad_intervalos.probabilidad_intervalo(d_gauss, probabilidad_intervalos.lee_suceso("P(-0.333333333 <= X <= 0.333333333)")[0])
+    p_esperado = 2.0 * probabilidad_base.Phi(1.0) - 1.0
     assert abs(float(p_abs) - p_esperado) < 1e-6
 
     # (b) Error al 95%: z_(0.025) = 1.95996 => a = 1.95996 / 3 ≈ 0.65332
-    z95 = P.Phi_inv(0.975)
+    z95 = probabilidad_base.Phi_inv(0.975)
     a_95 = z95 * sig
     assert abs(a_95 - (1.959963984540054 / 3.0)) < 1e-6
 
@@ -175,7 +181,7 @@ def test_examen_final_2026_p1_poisson_bridge_and_autocorrelation():
     (c) Autocorrelación ρ(t, t+1) = min(t, t+1) / sqrt(t·(t+1)) = sqrt(t/(t+1)) -> 1."""
     trace = Trace()
     # (b) Puente de Poisson
-    res_puente = PR.poisson_puente({
+    res_puente = procesos_estocasticos.poisson_puente({
         "lambda": 10,
         "t1": 2.0, "t": 3.0, "t2": 4.0,
         "a": 5, "k": 5, "b": 6,
@@ -185,7 +191,7 @@ def test_examen_final_2026_p1_poisson_bridge_and_autocorrelation():
     assert any("puente" in p.label or "Binomial" in p.why for p in trace)
 
     # El caso complementario k = 6:
-    res_puente_k6 = PR.poisson_puente({
+    res_puente_k6 = procesos_estocasticos.poisson_puente({
         "lambda": 10,
         "t1": 2.0, "t": 3.0, "t2": 4.0,
         "a": 5, "k": 6, "b": 6,
@@ -201,7 +207,7 @@ def test_examen_final_2026_p1_poisson_bridge_and_autocorrelation():
     assert r_contrato.sello.verdict == V.VERIFIED
 
     # (c) Autocovarianza y correlación
-    res_cov = PR.poisson_proceso({"lambda": 10, "consulta": "autocovarianza", "t1": 3.0, "t2": 4.0})
+    res_cov = procesos_aprox_normal.poisson_proceso({"lambda": 10, "consulta": "autocovarianza", "t1": 3.0, "t2": 4.0})
     # C(3, 4) = 10 * 3 = 30
     assert abs(res_cov["valor"] - 30.0) < 1e-12
     # rho = min(t1, t2) / sqrt(t1 * t2) = 3 / sqrt(12) = sqrt(3/4) = sqrt(0.75) ≈ 0.866025
@@ -215,7 +221,7 @@ def test_examen_final_2026_p2_estadisticos_orden_2d_y_diferencia():
     (b) Deducir E[U] = 1/3 y E[V] = 2/3.
     (c) Variable diferencia M = |T1 - T2|: E[M] = 1/3, P(M >= 1/3) = 4/9."""
     trace = Trace()
-    res = VC.estadisticos_orden_2d({"dist": "uniforme", "a": 0, "b": 1, "d": "1/3"}, trace=trace)
+    res = va_bidimensional.estadisticos_orden_2d({"dist": "uniforme", "a": 0, "b": 1, "d": "1/3"}, trace=trace)
     assert abs(res["media_U"] - (1.0 / 3.0)) < 1e-12
     assert abs(res["media_V"] - (2.0 / 3.0)) < 1e-12
     assert abs(res["media_M"] - (1.0 / 3.0)) < 1e-12
@@ -237,7 +243,7 @@ def test_examen_final_2026_p3_proceso_gaussiano_y_tcl():
     assert abs(rho_gauss - 0.367879) < 1e-5
 
     # (b) TCL: P(sqrt(n) * X_bar >= 2) = 1 - Phi(2) = Q(2)
-    q_2 = 1.0 - P.Phi(2.0)
+    q_2 = 1.0 - probabilidad_base.Phi(2.0)
     assert abs(q_2 - 0.022750) < 1e-5
 
     # (c) Varianza de la resta con covarianza negativa
@@ -251,7 +257,7 @@ def test_examen_final_2025_p1_poisson_thinning_independencia():
     Demuestra que N_1(t) y N_2(t) son procesos independientes de Poisson con tasas λ_1 = 2 y λ_2 = 4,
     y calcula la probabilidad conjunta P(N_1(1) = 2, N_2(1) = 3)."""
     trace = Trace()
-    res = PR.poisson_thinning({
+    res = procesos_estocasticos.poisson_thinning({
         "lambda": 6, "t": 1,
         "p": ["1/3", "2/3"],
         "k": [2, 3]
@@ -280,7 +286,7 @@ def test_examen_reevaluacio_2024_p1_fsm_binaria_memoria_finita():
     (c) Demostrar que Y_n e Y_{n-1} son independientes si y solo si p = 1/2."""
     for p_val, indep_esperada in [(0.5, True), (0.2, False), (0.8, False)]:
         trace = Trace()
-        res = PR.proceso_fsm_binario({"p": p_val}, trace=trace)
+        res = procesos_armonico_fsm.proceso_fsm_binario({"p": p_val}, trace=trace)
         p1_esp = 2.0 * p_val * (1.0 - p_val)
         cov_esp = p_val * (1.0 - p_val) * ((1.0 - 2.0 * p_val) ** 2)
         assert abs(res["media"] - p1_esp) < 1e-12
@@ -300,7 +306,7 @@ def test_examen_reevaluacio_2024_p3_competicion_exponenciales():
     distribución del mínimo Exp(5) con E[T_min] = 1/5 = 0.2,
     y falta de memoria P(T2 >= T1 + 1 | T2 >= T1) = e^(-3)."""
     trace = Trace()
-    res = PR.competicion_exponenciales({"tasas": [2, 3], "dt": 1, "j": 2}, trace=trace)
+    res = procesos_estocasticos.competicion_exponenciales({"tasas": [2, 3], "dt": 1, "j": 2}, trace=trace)
     assert abs(res["prob_primero"]["T_1"] - 0.4) < 1e-12
     assert abs(res["prob_primero"]["T_2"] - 0.6) < 1e-12
     assert abs(res["media_minimo"] - 0.2) < 1e-12
@@ -319,7 +325,7 @@ def test_examen_reevaluacio_2023_p2_proceso_armonico_cuadratura_wss():
     Deduce analíticamente m_X(t) = 0, R_X(τ) = 4 cos(10 τ), potencia R_X(0) = 4,
     y certifica WSS mediante la invarianza diferencial ∂R/∂t1 + ∂R/∂t2 = 0."""
     trace = Trace()
-    res = PR.proceso_armonico_cuadratura({"sigma2": 4, "omega0": 10, "t1": 1.2, "t2": 0.5}, trace=trace)
+    res = procesos_armonico_fsm.proceso_armonico_cuadratura({"sigma2": 4, "omega0": 10, "t1": 1.2, "t2": 0.5}, trace=trace)
     assert res["estacionario"] is True
     assert abs(res["media"] - 0.0) < 1e-12
     assert abs(res["potencia"] - 4.0) < 1e-12
@@ -339,7 +345,7 @@ def test_examen_reevaluacio_2022_p2_regresion_continua_mmse_vs_lmmse():
     (b) Comprobar que coincide idénticamente con la recta LMMSE ŷ = a x + b con ECM = 1.
     (c) Verificar el principio de ortogonalidad no lineal E[(Y - m(X))·X] = 0."""
     trace = Trace()
-    res = VC.regresion_continua_mmse({"lambda_x": 1, "lambda_s": 1, "c": 2}, trace=trace)
+    res = va_bidimensional.regresion_continua_mmse({"lambda_x": 1, "lambda_s": 1, "c": 2}, trace=trace)
     assert abs(res["media_X"] - 1.0) < 1e-12
     assert abs(res["media_Y"] - 3.0) < 1e-12  # E[Y] = 2·1 + 1 = 3
     assert abs(res["ecm_mmse"] - 1.0) < 1e-12

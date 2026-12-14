@@ -5,6 +5,9 @@ Todo valor es una fracción exacta: el dominio no usa floats (MATH_LAB.md §5.3)
 Los enclosures son cerrados, así que las comparaciones son válidas sin tener
 que gestionar extremos abiertos. Used by the ``cotas`` and ``sup_inf``
 operations (ML-24).
+
+Spec: MATH_LAB §5.3 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: Enclosure, sqrt_bounds, pi_bounds, e_bounds, phi_bounds, ln_bounds, exp_bounds, potencia, compara, enclosure.
 """
 from __future__ import annotations
 

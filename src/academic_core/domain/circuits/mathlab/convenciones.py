@@ -13,6 +13,9 @@ deviation with n or n−1, remainder of integer division (non-negative or signed
 base of logarithms (bit, nat, hartley), ordinary or angular frequency, nominal
 or effective interest rate, and Chauvenet's criterion (the course's fixed
 D_max = 3 applied iteratively, against the classical N·P(|Z| > z) < ½).
+
+Spec: MATH_LAB ML-12 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: Doble, decibelios, valor_eficaz, desviacion, resto, logaritmo, frecuencia, interes, chauvenet.
 """
 
 from __future__ import annotations

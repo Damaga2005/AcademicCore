@@ -17,13 +17,8 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from academic_core.domain.circuits.mathlab.contract import Graph, Serie
 from academic_core.domain.circuits.physics.contrato import (
-    DISCREPANT,
-    VERIFIED,
-    Seal,
     Trace,
-    error,
 )
 from academic_core.domain.circuits.physics.electromagnetisme_motor import (
     calculadora_conductors_i_capacitat_general,

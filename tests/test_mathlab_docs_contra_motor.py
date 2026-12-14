@@ -26,10 +26,10 @@ import ast
 from pathlib import Path
 
 from academic_core.domain.circuits.mathlab import calculators as C
-from academic_core.domain.circuits.mathlab import limites as L
+from academic_core.domain.circuits.mathlab import crecimiento_asintotas as L
 from academic_core.domain.circuits.mathlab import mvexpr as mx
-from academic_core.domain.circuits.mathlab import series as S
-from academic_core.domain.circuits.mathlab import trig as T
+from academic_core.domain.circuits.mathlab import taylor_maclaurin as S
+from academic_core.domain.circuits.mathlab import trig_motor_reglas
 
 DOCS = Path(__file__).resolve().parents[1] / "docs" / "labs"
 FUENTES = Path(C.__file__).parent
@@ -151,7 +151,7 @@ def test_los_cuatro_de_transformacion_no_reeescriben_y_deben_otra_cosa():
     `verifica` que nombre el segundo camino, y se comprueba que los dos existen y
     que no están vacíos.
     """
-    cambios = [o for o in T.OBJETIVOS.values() if not o.es_reescritura]
+    cambios = [o for o in trig_motor_reglas.OBJETIVOS.values() if not o.es_reescritura]
     assert {o.nombre for o in cambios} == {"derivar", "integrar", "complejos", "fasores",
                                            "demostrar", "resolver"}
     for o in cambios:
@@ -167,14 +167,17 @@ def test_los_cuatro_llegan_a_la_trayectoria_del_alumno():
     nombre, porque ese es el puente entre el registro y lo que el alumno ve; y se
     busca por AST para que el nombre no pueda estar en un comentario.
     """
-    arbol = ast.parse(Path(C.__file__).read_text(encoding="utf-8"))
+    # calculators es ahora un shim: el código vive en los submódulos
+    # calculadoras_<tema> que registra (calculadoras_base y compañía).
+    ficheros = [Path(getattr(m, "__file__", C.__file__)) for m in getattr(C, "_SUBMODULOS", [C])]
     escritos = set()
-    for nodo in ast.walk(arbol):
-        if isinstance(nodo, ast.Call) and isinstance(nodo.func, ast.Name) \
-                and nodo.func.id == "_objetivo_declarado":
-            for arg in nodo.args:
-                if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
-                    escritos.add(arg.value)
+    for fichero in ficheros:
+        for nodo in ast.walk(ast.parse(fichero.read_text(encoding="utf-8"))):
+            if isinstance(nodo, ast.Call) and isinstance(nodo.func, ast.Name) \
+                    and nodo.func.id == "_objetivo_declarado":
+                for arg in nodo.args:
+                    if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+                        escritos.add(arg.value)
     assert {"derivar", "integrar", "complejos", "fasores"} <= escritos
 
 

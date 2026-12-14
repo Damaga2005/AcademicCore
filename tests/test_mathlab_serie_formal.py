@@ -16,8 +16,8 @@ from fractions import Fraction
 import pytest
 
 from academic_core.domain.circuits.mathlab import mvexpr as mx
-from academic_core.domain.circuits.mathlab import serie_formal as F
-from academic_core.domain.circuits.mathlab import series as S
+from academic_core.domain.circuits.mathlab import coeficientes_taylor_formal as F
+from academic_core.domain.circuits.mathlab import taylor_maclaurin as S
 from academic_core.errors import UnsupportedError
 
 sp = pytest.importorskip("sympy")

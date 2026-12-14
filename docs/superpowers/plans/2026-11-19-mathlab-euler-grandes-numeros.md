@@ -24,7 +24,7 @@ muestras, UI y docs.
 | `src/.../mathlab/euler.py` | álgebra de Euler + integración + verificación + derivación a ℚ(√a) |
 | `src/.../mathlab/euler_torres.py` | forma 1 irracional sobre ℚ(√a) (ML-26) |
 | `src/.../mathlab/grandes_numeros.py` | ley débil iid + Chebyshev + recurrencia/convolución + presupuesto (ML-26) |
-| `src/.../mathlab/calculadoras_ml25.py` | registro, trazas y sellos |
+| `src/.../mathlab/calculadoras_euler_grandes_numeros.py` | registro, trazas y sellos |
 | `src/.../mathlab/__init__.py`, `pulido.py` | import y muestras |
 | `src/.../ui/math_lab.py` | bloques «2 · Cálculo» y «6 · Probabilidad» |
 | docs | spec, HUECOS, MATH_LAB, COVERAGE_CATALOG, gate, TEST-SUITE, CHANGELOG, README, VALIDACION_OFICIAL |
@@ -45,7 +45,7 @@ muestras, UI y docs.
 
 ### Task 3: registro y cableado
 
-- [ ] `calculadoras_ml25.py`: `C.registrar` para ambos ids, `Trace` y `V.Seal`.
+- [ ] `calculadoras_euler_grandes_numeros.py`: `C.registrar` para ambos ids, `Trace` y `V.Seal`.
 - [ ] Import en `__init__.py`, muestras en `pulido.py`, ids en `BLOQUES`.
 
 ### Task 4b: ampliación ML-26

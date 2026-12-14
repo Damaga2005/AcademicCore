@@ -5,7 +5,8 @@ from __future__ import annotations
 import pytest
 
 import academic_core.domain.circuits.mathlab as ML
-from academic_core.domain.circuits.mathlab import estudio as E
+from academic_core.domain.circuits.mathlab import estudio_extremos_soluciones
+from academic_core.domain.circuits.mathlab import estudio_funcion
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 sp = pytest.importorskip("sympy")
@@ -28,7 +29,7 @@ def test_extremos_relativos_contra_sympy(f):
         izq, der = float(d.subs(x, v - h)), float(d.subs(x, v + h))
         if izq * der < 0:
             criticos.append(v)
-    est = E.estudiar(mx.parse(f), "x")
+    est = estudio_funcion.estudiar(mx.parse(f), "x")
     ours = sorted(p.x.x for p in est.extremos)
     assert len(ours) == len(criticos), (f, ours, criticos)
     assert all(abs(a - b) < 1e-9 for a, b in zip(ours, sorted(criticos)))
@@ -47,7 +48,7 @@ def test_extremos_relativos_contra_sympy(f):
     ("ln(x^2-1)", ["dominio: (−∞, -1) ∪ (1, +∞)", "par", "eje X en (-√2, 0)"]),
 ])
 def test_estudio_completo(f, esperado):
-    texto = E.estudiar(mx.parse(f), "x").texto()
+    texto = estudio_funcion.estudiar(mx.parse(f), "x").texto()
     for trozo in esperado:
         assert trozo in texto, (trozo, texto)
 
@@ -61,19 +62,19 @@ def test_extremos_absolutos_contra_malla_fina(f, a, b):
     fe = mx.parse(f)
     xa, xb = mx.valor_real(mx.parse(a), {}), mx.valor_real(mx.parse(b), {})
     malla = [mx.valor_real(fe, {"x": xa + (xb - xa) * k / 20000}) for k in range(20001)]
-    res = E.extremos_absolutos(fe, "x", mx.parse(a), mx.parse(b))
+    res = estudio_extremos_soluciones.extremos_absolutos(fe, "x", mx.parse(a), mx.parse(b))
     assert abs(max(malla) - mx.valor_real(res.maximo[0], {})) < 1e-6
     assert abs(min(malla) - mx.valor_real(res.minimo[0], {})) < 1e-6
 
 
 def test_weierstrass_comprueba_su_hipotesis():
     with pytest.raises(Exception, match="HYPOTHESIS"):
-        E.extremos_absolutos(mx.parse("1/x"), "x", mx.parse("-1"), mx.parse("1"))
+        estudio_extremos_soluciones.extremos_absolutos(mx.parse("1/x"), "x", mx.parse("-1"), mx.parse("1"))
 
 
 @pytest.mark.parametrize("f,a,b,n", [("x^3+x-1", None, None, 1), ("exp(x)-3*x", "0", "2", 2),
                                      ("x^3-3*x+1", None, None, 3), ("ln(x)+x", None, None, 1),
                                      ("x^2+1", None, None, 0)])
 def test_numero_de_soluciones(f, a, b, n):
-    r = E.numero_de_soluciones(mx.parse(f), "x", a and mx.parse(a), b and mx.parse(b))
+    r = estudio_extremos_soluciones.numero_de_soluciones(mx.parse(f), "x", a and mx.parse(a), b and mx.parse(b))
     assert r.numero == n and r.justificacion

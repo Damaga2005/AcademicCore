@@ -24,6 +24,9 @@ where the numerator does and the denominator does not; ``exp`` never vanishes,
 goes to the polynomial path. A transcendental factor (``cos x − x``) is solved
 numerically on a declared window, each root certified by a sign change, and the
 answer says that outside the window nothing was looked at.
+
+Spec: MATH_LAB ML-2 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: Raiz, Ceros, raices_polinomio, ceros.
 """
 
 from __future__ import annotations
@@ -32,7 +35,12 @@ import math
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import expresiones_ast
+from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
+from academic_core.domain.circuits.mathlab import mvexpr_parser
+from academic_core.domain.circuits.mathlab import mvexpr_presentacion
+from academic_core.domain.circuits.mathlab import mvexpr_valor_exacto
+from academic_core.domain.circuits.mathlab import mvexpr_walk
 from academic_core.errors import UnsupportedError
 
 VENTANA = 50.0
@@ -40,7 +48,7 @@ VENTANA = 50.0
 
 @dataclass(frozen=True)
 class Raiz:
-    valor: mx.Expr            # exact expression, or a decimal Num when not exact
+    valor: expresiones_ast.Expr            # exact expression, or a decimal Num when not exact
     x: float
     multiplicidad: int = 1
     exacta: bool = True
@@ -48,8 +56,8 @@ class Raiz:
     def texto(self) -> str:
         # pretty, no text: las raíces se muestran en notación matemática
         # (√(5 + 2·√6)) y no en ASCII. El test de ceros fija esta forma.
-        t = mx.pretty(self.valor) if self.exacta else f"≈ {self.x:.12g}"
-        if isinstance(self.valor, mx.RealRoot):
+        t = mvexpr_presentacion.pretty(self.valor) if self.exacta else f"≈ {self.x:.12g}"
+        if isinstance(self.valor, expresiones_ast.RealRoot):
             t += f" ≈ {self.x:.12g}"
         return t + (f" (multiplicidad {self.multiplicidad})" if self.multiplicidad > 1 else "")
 
@@ -205,7 +213,7 @@ def raices_polinomio(coefs, var: str | None = None) -> Ceros:
     """Real roots of Σ cₖ·xᵏ, all of them (completo is always True).
 
     With ``var``, a root of an irreducible factor of degree ≥ 5 comes back EXACT, as
-    the k-th real root of that factor (:class:`mx.RealRoot`, index certified by
+    the k-th real root of that factor (:class:`expresiones_ast.RealRoot`, index certified by
     Sturm): Abel–Ruffini leaves no radical formula in general, and the polynomial
     plus the index is the exact number. Without ``var`` it stays a decimal, as the
     callers that only want the value expect."""
@@ -218,7 +226,7 @@ def raices_polinomio(coefs, var: str | None = None) -> Ceros:
     while p and p[0] == 0:
         p, k = p[1:], k + 1
     if k:
-        raices.append(Raiz(mx.Num(Fraction(0)), 0.0, k))
+        raices.append(Raiz(expresiones_ast.Num(Fraction(0)), 0.0, k))
     # rational roots (integer coefficients first)
     if len(p) > 1:
         comun = math.lcm(*[c.denominator for c in p])
@@ -259,16 +267,16 @@ def raices_polinomio(coefs, var: str | None = None) -> Ceros:
                     if y < 0:
                         continue
                     if y == 0:
-                        raices.append(Raiz(mx.Num(Fraction(0)), 0.0, 2))
+                        raices.append(Raiz(expresiones_ast.Num(Fraction(0)), 0.0, 2))
                         continue
-                    yq = mx.exact_value(y_expr)
+                    yq = mvexpr_valor_exacto.exact_value(y_expr)
                     if yq is not None:
                         kk, rr = _raiz_simplificada(Fraction(yq))
                         raiz_y = _mas_raiz(Fraction(0), kk, rr)
                     else:
-                        raiz_y = mx.Root(2, y_expr)
+                        raiz_y = expresiones_ast.Root(2, y_expr)
                     for t in (-1, 1):
-                        expr = raiz_y if t > 0 else mx.Neg(raiz_y)
+                        expr = raiz_y if t > 0 else expresiones_ast.Neg(raiz_y)
                         x = t * math.sqrt(y)
                         raices.append(Raiz(expr, x, _multiplicidad(p, x)))
         elif len(libre) > 3 and var is not None:
@@ -281,7 +289,7 @@ def raices_polinomio(coefs, var: str | None = None) -> Ceros:
             _aisla(libre, -B, B, seq, n, intervalos)
             for lo, hi in intervalos:
                 x = _biseca(libre, lo, hi)
-                raices.append(Raiz(mx.Num(Fraction(x)), x, _multiplicidad(p, x), exacta=False))
+                raices.append(Raiz(expresiones_ast.Num(Fraction(x)), x, _multiplicidad(p, x), exacta=False))
     raices.sort(key=lambda r: r.x)
     return Ceros(tuple(raices), True)
 
@@ -301,10 +309,10 @@ def _raices_por_factores(libre, p, var: str) -> list[Raiz]:
     real exacta. Lo que una fórmula no dé queda en decimal, como antes."""
     from academic_core.domain.circuits.mathlab import cubica as CU
 
-    from academic_core.domain.circuits.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import factores_bloques
 
     salida: list[Raiz] = []
-    for q, _ in AL.factores_irreducibles(libre):
+    for q, _ in factores_bloques.factores_irreducibles(libre):
         q = [Fraction(c) / Fraction(q[-1]) for c in q]
         if len(q) == 3:
             c, b, a = q
@@ -320,19 +328,19 @@ def _raices_por_factores(libre, p, var: str) -> list[Raiz]:
             continue
         n = len(q) - 1
         aisladas = [_biseca(q, lo, hi) for lo, hi in _aisladas(q)]
-        formulas: list[mx.Expr] = []
+        formulas: list[expresiones_ast.Expr] = []
         if not any(q[1:-1]):
             # xⁿ = c: la raíz n-ésima real (y su opuesta si n es par)
             c = -q[0]
-            base = mx.Root(n, mx.Num(abs(c)))
-            formulas = [mx.Neg(base), base] if n % 2 == 0 else [base if c > 0 else mx.Neg(base)]
+            base = expresiones_ast.Root(n, expresiones_ast.Num(abs(c)))
+            formulas = [expresiones_ast.Neg(base), base] if n % 2 == 0 else [base if c > 0 else expresiones_ast.Neg(base)]
         elif n in (3, 4):
             try:
                 formulas = [r[1] for r in CU.raices_irreducible(q) if r[0] == "real"]
             except (UnsupportedError, ValueError, ArithmeticError):
                 formulas = []
         if formulas and len(formulas) == len(aisladas):
-            valores = [(mx.valor_real(f_, {}), f_) for f_ in formulas]
+            valores = [(mvexpr_evaluacion_especiales.valor_real(f_, {}), f_) for f_ in formulas]
             if all(v is not None for v, _ in valores):
                 valores.sort(key=lambda t: t[0])
                 if all(abs(v - x) < 1e-9 * max(1.0, abs(x)) for (v, _), x in zip(valores, aisladas)):
@@ -341,31 +349,31 @@ def _raices_por_factores(libre, p, var: str) -> list[Raiz]:
                     continue
         poli = _expr_polinomio(q, var)
         for k, x in enumerate(aisladas, start=1):
-            valor = mx.RealRoot(poli, var, k) if n >= 5 else mx.Num(Fraction(x))
+            valor = expresiones_ast.RealRoot(poli, var, k) if n >= 5 else expresiones_ast.Num(Fraction(x))
             salida.append(Raiz(valor, x, _multiplicidad(p, x), exacta=n >= 5))
     return salida
 
 
-def _expr_polinomio(q, var: str) -> mx.Expr:
+def _expr_polinomio(q, var: str) -> expresiones_ast.Expr:
     """Σ qₖ·varᵏ con coeficientes enteros primitivos (el mismo polinomio, legible)."""
     comun = math.lcm(*[c.denominator for c in q])
     enteros = [int(c * comun) for c in q]
     g = math.gcd(*enteros)
     enteros = [c // g for c in enteros]
-    total: mx.Expr | None = None
+    total: expresiones_ast.Expr | None = None
     for k in range(len(enteros) - 1, -1, -1):
         c = enteros[k]
         if c == 0:
             continue
-        pot: mx.Expr = mx.Num(Fraction(1)) if k == 0 else (
-            mx.Sym(var) if k == 1 else mx.Pow(mx.Sym(var), mx.Num(Fraction(k))))
+        pot: expresiones_ast.Expr = expresiones_ast.Num(Fraction(1)) if k == 0 else (
+            expresiones_ast.Sym(var) if k == 1 else expresiones_ast.Pow(expresiones_ast.Sym(var), expresiones_ast.Num(Fraction(k))))
         termino = pot if abs(c) == 1 and k else (
-            mx.Num(Fraction(abs(c))) if k == 0 else mx.Mul(mx.Num(Fraction(abs(c))), pot))
+            expresiones_ast.Num(Fraction(abs(c))) if k == 0 else expresiones_ast.Mul(expresiones_ast.Num(Fraction(abs(c))), pot))
         if total is None:
-            total = termino if c > 0 else mx.Neg(termino)
+            total = termino if c > 0 else expresiones_ast.Neg(termino)
         else:
-            total = mx.Add(total, termino) if c > 0 else mx.Sub(total, termino)
-    return total if total is not None else mx.Num(Fraction(0))
+            total = expresiones_ast.Add(total, termino) if c > 0 else expresiones_ast.Sub(total, termino)
+    return total if total is not None else expresiones_ast.Num(Fraction(0))
 
 
 def _multiplicidad(p, x: float) -> int:
@@ -375,9 +383,9 @@ def _multiplicidad(p, x: float) -> int:
     return m
 
 
-def _num(q) -> mx.Expr:
+def _num(q) -> expresiones_ast.Expr:
     q = Fraction(q)
-    return mx.Num(q) if q >= 0 else mx.Neg(mx.Num(-q))
+    return expresiones_ast.Num(q) if q >= 0 else expresiones_ast.Neg(expresiones_ast.Num(-q))
 
 
 def _raiz_simplificada(q: Fraction) -> tuple[Fraction, Fraction]:
@@ -405,18 +413,18 @@ def _raiz_simplificada(q: Fraction) -> tuple[Fraction, Fraction]:
     return Fraction(k, den), Fraction(libre)
 
 
-def _mas_raiz(c1: Fraction, c2: Fraction, r: Fraction) -> mx.Expr:
+def _mas_raiz(c1: Fraction, c2: Fraction, r: Fraction) -> expresiones_ast.Expr:
     """c1 + c2·√r, written cleanly."""
     if r == 1 or c2 == 0:
         return _num(c1 + c2 * (1 if r == 1 else 0))
-    raiz = mx.Root(2, mx.Num(r))
-    termino = raiz if abs(c2) == 1 else mx.Mul(mx.Num(abs(c2)), raiz)
+    raiz = expresiones_ast.Root(2, expresiones_ast.Num(r))
+    termino = raiz if abs(c2) == 1 else expresiones_ast.Mul(expresiones_ast.Num(abs(c2)), raiz)
     if c1 == 0:
-        return mx.Neg(termino) if c2 < 0 else termino
-    return mx.Sub(_num(c1), termino) if c2 < 0 else mx.Add(_num(c1), termino)
+        return expresiones_ast.Neg(termino) if c2 < 0 else termino
+    return expresiones_ast.Sub(_num(c1), termino) if c2 < 0 else expresiones_ast.Add(_num(c1), termino)
 
 
-def _cuadratica(a: Fraction, b: Fraction, disc: Fraction, s: int) -> mx.Expr:
+def _cuadratica(a: Fraction, b: Fraction, disc: Fraction, s: int) -> expresiones_ast.Expr:
     k, r = _raiz_simplificada(disc)
     return _mas_raiz(-b / (2 * a), s * k / (2 * a), r)
 
@@ -426,8 +434,8 @@ def _cuadratica(a: Fraction, b: Fraction, disc: Fraction, s: int) -> mx.Expr:
 # ---------------------------------------------------------------------------
 
 
-def _polinomio_de(e: mx.Expr, var: str) -> list[Fraction] | None:
-    from academic_core.domain.circuits.mathlab import poly as P
+def _polinomio_de(e: expresiones_ast.Expr, var: str) -> list[Fraction] | None:
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
 
     try:
         p = P.as_poly(e)
@@ -445,12 +453,12 @@ def _polinomio_de(e: mx.Expr, var: str) -> list[Fraction] | None:
     return [coefs.get(k, Fraction(0)) for k in range(grado + 1)]
 
 
-def ceros(e: mx.Expr, var: str, ventana: tuple[float, float] = (-VENTANA, VENTANA)) -> Ceros:
+def ceros(e: expresiones_ast.Expr, var: str, ventana: tuple[float, float] = (-VENTANA, VENTANA)) -> Ceros:
     """Real zeros of ``e`` where it is defined."""
-    from academic_core.domain.circuits.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
 
-    if not mx.depends(e, var):
-        v = mx.valor_real(e, {})
+    if not mvexpr_walk.depends(e, var):
+        v = mvexpr_evaluacion_especiales.valor_real(e, {})
         if v is not None and v == 0:
             raise UnsupportedError("UNSUPPORTED: la expresión es idénticamente 0")
         return Ceros((), True)
@@ -469,13 +477,13 @@ def ceros(e: mx.Expr, var: str, ventana: tuple[float, float] = (-VENTANA, VENTAN
             return _filtra(r, e, var)
     if _sin_ceros(e, var):
         return Ceros((), True)
-    if isinstance(e, mx.Neg):
+    if isinstance(e, expresiones_ast.Neg):
         return ceros(e.arg, var, ventana)
-    if isinstance(e, (mx.Mul, mx.Div)):
+    if isinstance(e, (expresiones_ast.Mul, expresiones_ast.Div)):
         # a product vanishes where a factor does (and the product is defined there);
         # the denominator of a quotient contributes no zeros
-        partes = (e.left, e.right) if isinstance(e, mx.Mul) else (e.left,)
-        partes = tuple(f for f in partes if mx.depends(f, var) and not _sin_ceros(f, var))
+        partes = (e.left, e.right) if isinstance(e, expresiones_ast.Mul) else (e.left,)
+        partes = tuple(f for f in partes if mvexpr_walk.depends(f, var) and not _sin_ceros(f, var))
         if not partes:
             return Ceros((), True)
         acumulado = Ceros((), True)
@@ -494,52 +502,52 @@ def ceros(e: mx.Expr, var: str, ventana: tuple[float, float] = (-VENTANA, VENTAN
 _TROCEABLES = ("abs", "valor_abs", "sign", "signo")
 
 
-def _troceables(e: mx.Expr, var: str) -> list[mx.Expr]:
+def _troceables(e: expresiones_ast.Expr, var: str) -> list[expresiones_ast.Expr]:
     salida = []
-    if isinstance(e, mx.Call) and e.name in _TROCEABLES and mx.depends(e.args[0], var):
+    if isinstance(e, expresiones_ast.Call) and e.name in _TROCEABLES and mvexpr_walk.depends(e.args[0], var):
         salida.append(e.args[0])
     for hijo in _hijos_de(e):
         salida.extend(_troceables(hijo, var))
     return salida
 
 
-def _hijos_de(n: mx.Expr):
-    if isinstance(n, (mx.Add, mx.Sub, mx.Mul, mx.Div)):
+def _hijos_de(n: expresiones_ast.Expr):
+    if isinstance(n, (expresiones_ast.Add, expresiones_ast.Sub, expresiones_ast.Mul, expresiones_ast.Div)):
         return (n.left, n.right)
-    if isinstance(n, mx.Neg):
+    if isinstance(n, expresiones_ast.Neg):
         return (n.arg,)
-    if isinstance(n, mx.Pow):
+    if isinstance(n, expresiones_ast.Pow):
         return (n.base, n.exponent)
-    if isinstance(n, mx.Root):
+    if isinstance(n, expresiones_ast.Root):
         return (n.radicand,)
-    if isinstance(n, mx.Call):
+    if isinstance(n, expresiones_ast.Call):
         return n.args
     return ()
 
 
-def _sin_valor_absoluto(e: mx.Expr, var: str, x: float) -> mx.Expr:
+def _sin_valor_absoluto(e: expresiones_ast.Expr, var: str, x: float) -> expresiones_ast.Expr:
     """On a piece where every |g| and sign(g) has a fixed sign, replace them."""
-    if isinstance(e, mx.Call) and e.name in _TROCEABLES and mx.depends(e.args[0], var):
+    if isinstance(e, expresiones_ast.Call) and e.name in _TROCEABLES and mvexpr_walk.depends(e.args[0], var):
         g = _sin_valor_absoluto(e.args[0], var, x)
-        v = mx.valor_real(g, {var: x})
+        v = mvexpr_evaluacion_especiales.valor_real(g, {var: x})
         s = 1 if v > 0 else -1
         if e.name in ("sign", "signo"):
-            return mx.Num(Fraction(s)) if s > 0 else mx.Neg(mx.Num(Fraction(1)))
-        return g if s > 0 else mx.Neg(g)
-    if isinstance(e, (mx.Add, mx.Sub, mx.Mul, mx.Div)):
+            return expresiones_ast.Num(Fraction(s)) if s > 0 else expresiones_ast.Neg(expresiones_ast.Num(Fraction(1)))
+        return g if s > 0 else expresiones_ast.Neg(g)
+    if isinstance(e, (expresiones_ast.Add, expresiones_ast.Sub, expresiones_ast.Mul, expresiones_ast.Div)):
         return type(e)(_sin_valor_absoluto(e.left, var, x), _sin_valor_absoluto(e.right, var, x))
-    if isinstance(e, mx.Neg):
-        return mx.Neg(_sin_valor_absoluto(e.arg, var, x))
-    if isinstance(e, mx.Pow):
-        return mx.Pow(_sin_valor_absoluto(e.base, var, x), e.exponent)
-    if isinstance(e, mx.Root):
-        return mx.Root(e.degree, _sin_valor_absoluto(e.radicand, var, x))
-    if isinstance(e, mx.Call):
-        return mx.Call(e.name, tuple(_sin_valor_absoluto(a, var, x) for a in e.args))
+    if isinstance(e, expresiones_ast.Neg):
+        return expresiones_ast.Neg(_sin_valor_absoluto(e.arg, var, x))
+    if isinstance(e, expresiones_ast.Pow):
+        return expresiones_ast.Pow(_sin_valor_absoluto(e.base, var, x), e.exponent)
+    if isinstance(e, expresiones_ast.Root):
+        return expresiones_ast.Root(e.degree, _sin_valor_absoluto(e.radicand, var, x))
+    if isinstance(e, expresiones_ast.Call):
+        return expresiones_ast.Call(e.name, tuple(_sin_valor_absoluto(a, var, x) for a in e.args))
     return e
 
 
-def _por_trozos(e: mx.Expr, var: str, ventana) -> Ceros | None:
+def _por_trozos(e: expresiones_ast.Expr, var: str, ventana) -> Ceros | None:
     """|g| and sign(g): cut at the zeros of every g, solve each piece without them."""
     args = _troceables(e, var)
     if not args:
@@ -559,26 +567,26 @@ def _por_trozos(e: mx.Expr, var: str, ventana) -> Ceros | None:
             trozo = ceros(liso, var, ventana)
         except UnsupportedError:
             # identically 0 on the whole piece: no isolated zero there
-            partes.append(Ceros((), True, (f"«{mx.text(e)}» es idénticamente 0 en un tramo",)))
+            partes.append(Ceros((), True, (f"«{mvexpr_presentacion.text(e)}» es idénticamente 0 en un tramo",)))
             continue
         dentro = tuple(r for r in trozo.raices
                        if (a is None or r.x > a + 1e-12) and (b is None or r.x < b - 1e-12))
         partes.append(Ceros(dentro, trozo.completo, trozo.avisos))
     # the cut points themselves
     propios = tuple(r for r in cortes_c.raices
-                    if (v := mx.valor_real(e, {var: r.x})) is not None and abs(v) < 1e-12)
+                    if (v := mvexpr_evaluacion_especiales.valor_real(e, {var: r.x})) is not None and abs(v) < 1e-12)
     partes.append(Ceros(propios, cortes_c.completo))
     return _une(*partes)
 
 
-def _por_atomos(e: mx.Expr, var: str, ventana) -> Ceros | None:
+def _por_atomos(e: expresiones_ast.Expr, var: str, ventana) -> Ceros | None:
     """Seen as a polynomial in x and in atoms like e^(−x) or ln x:
     - an atom e^(…) that divides every term never vanishes: divide it out
       (e^(−x) − x·e^(−x) = e^(−x)·(1 − x));
     - if what is left involves ONE atom f(x) with f invertible and no bare x,
       it is a polynomial in y = f(x): solve for y exactly, then x = f⁻¹(y)
       (2·ln x − 3 = 0 ⇒ ln x = 3/2 ⇒ x = e^(3/2))."""
-    from academic_core.domain.circuits.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
 
     try:
         p = P.as_poly(e)
@@ -600,11 +608,11 @@ def _por_atomos(e: mx.Expr, var: str, ventana) -> Ceros | None:
         return ceros(P.to_expr(p), var, ventana)
     if len(restantes) != 1 or any(n == var for mono in p for n, _ in mono):
         nuevo = P.to_expr(p)
-        return None if mx.text(nuevo) == mx.text(e) else _filtra(_por_factores(nuevo, var, ventana),
+        return None if mvexpr_presentacion.text(nuevo) == mvexpr_presentacion.text(e) else _filtra(_por_factores(nuevo, var, ventana),
                                                               nuevo, var)
     atomo = restantes.pop()
-    interno = mx.parse(P.atom_text(atomo))
-    if not isinstance(interno, mx.Call) or interno.name not in ("ln", "exp") or \
+    interno = mvexpr_parser.parse(P.atom_text(atomo))
+    if not isinstance(interno, expresiones_ast.Call) or interno.name not in ("ln", "exp") or \
             len(interno.args) != 1:
         return None
     y = "_y"
@@ -612,27 +620,27 @@ def _por_atomos(e: mx.Expr, var: str, ventana) -> Ceros | None:
     soluciones = raices_polinomio(_polinomio_de(P.to_expr(poli_y), y) or [Fraction(0)])
     partes = []
     for r in soluciones.raices:
-        valor = r.valor if r.exacta else mx.Num(Fraction(r.x))
+        valor = r.valor if r.exacta else expresiones_ast.Num(Fraction(r.x))
         if interno.name == "ln":
-            objetivo = mx.Call("exp", (valor,))
+            objetivo = expresiones_ast.Call("exp", (valor,))
         else:
             if r.x <= 0:
                 continue
-            objetivo = mx.Call("ln", (valor,))
-        from academic_core.domain.circuits.mathlab import limite as LM
+            objetivo = expresiones_ast.Call("ln", (valor,))
+        from academic_core.domain.circuits.mathlab import limites_pliega_tasas
 
-        partes.append(_igual_a(interno.args[0], LM._limpio(objetivo), var, ventana))
+        partes.append(_igual_a(interno.args[0], limites_pliega_tasas._limpio(objetivo), var, ventana))
     return _une(*partes) if partes else Ceros((), True)
 
 
-def _filtra(r: Ceros, e: mx.Expr, var: str) -> Ceros:
+def _filtra(r: Ceros, e: expresiones_ast.Expr, var: str) -> Ceros:
     """Keep the zeros where ``e`` is defined and really vanishes."""
     buenas = []
     for raiz in r.raices:
-        v = mx.valor_real(e, {var: raiz.x})
+        v = mvexpr_evaluacion_especiales.valor_real(e, {var: raiz.x})
         if v is None:
             continue
-        cerca = [mx.valor_real(e, {var: raiz.x + d}) for d in (-1e-6, 1e-6)]
+        cerca = [mvexpr_evaluacion_especiales.valor_real(e, {var: raiz.x + d}) for d in (-1e-6, 1e-6)]
         escala = max([1.0] + [abs(y) for y in cerca if y is not None])
         if abs(v) <= 1e-7 * escala:
             buenas.append(raiz)
@@ -658,122 +666,122 @@ def _une(*grupos: Ceros) -> Ceros:
                  tuple(dict.fromkeys(avisos)))
 
 
-def _aislada(e: mx.Expr, var: str, ventana) -> Ceros | None:
+def _aislada(e: expresiones_ast.Expr, var: str, ventana) -> Ceros | None:
     """c ± f(g) = 0 with f invertible: ln g = k ⇒ g = eᵏ, eᵍ = k ⇒ g = ln k, √g = k ⇒ g = k²."""
-    if not isinstance(e, (mx.Add, mx.Sub)):
+    if not isinstance(e, (expresiones_ast.Add, expresiones_ast.Sub)):
         return None
     izq, der = e.left, e.right
-    if mx.depends(izq, var) == mx.depends(der, var):
+    if mvexpr_walk.depends(izq, var) == mvexpr_walk.depends(der, var):
         return None
-    if mx.depends(izq, var):
-        f, k = izq, (mx.Neg(der) if isinstance(e, mx.Add) else der)
+    if mvexpr_walk.depends(izq, var):
+        f, k = izq, (expresiones_ast.Neg(der) if isinstance(e, expresiones_ast.Add) else der)
     else:
-        f, k = (der, mx.Neg(izq)) if isinstance(e, mx.Add) else (mx.Neg(der), mx.Neg(izq))
+        f, k = (der, expresiones_ast.Neg(izq)) if isinstance(e, expresiones_ast.Add) else (expresiones_ast.Neg(der), expresiones_ast.Neg(izq))
     signo = 1
-    while isinstance(f, mx.Neg):
+    while isinstance(f, expresiones_ast.Neg):
         f, signo = f.arg, -signo
     if signo < 0:
-        k = mx.Neg(k)
-    if isinstance(f, mx.Root) and f.degree == 2:
-        f = mx.Call("sqrt", (f.radicand,))
-    if isinstance(f, mx.Pow) and mx.exact_value(f.exponent) == Fraction(1, 2):
-        f = mx.Call("sqrt", (f.base,))
-    if not isinstance(f, mx.Call) or len(f.args) != 1:
+        k = expresiones_ast.Neg(k)
+    if isinstance(f, expresiones_ast.Root) and f.degree == 2:
+        f = expresiones_ast.Call("sqrt", (f.radicand,))
+    if isinstance(f, expresiones_ast.Pow) and mvexpr_valor_exacto.exact_value(f.exponent) == Fraction(1, 2):
+        f = expresiones_ast.Call("sqrt", (f.base,))
+    if not isinstance(f, expresiones_ast.Call) or len(f.args) != 1:
         return None
     g = f.args[0]
-    kv = mx.valor_real(k, {})
+    kv = mvexpr_evaluacion_especiales.valor_real(k, {})
     if kv is None:
         return None
-    from academic_core.domain.circuits.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limites_pliega_tasas
 
     if f.name in ("ln", "log"):
-        return _igual_a(g, LM._limpio(mx.Call("exp", (k,))), var, ventana)
+        return _igual_a(g, limites_pliega_tasas._limpio(expresiones_ast.Call("exp", (k,))), var, ventana)
     if f.name == "exp":
         return Ceros((), True) if kv <= 0 else \
-            _igual_a(g, LM._limpio(mx.Call("ln", (k,))), var, ventana)
+            _igual_a(g, limites_pliega_tasas._limpio(expresiones_ast.Call("ln", (k,))), var, ventana)
     if f.name in ("sqrt", "raiz", "raiz2"):
         return Ceros((), True) if kv < 0 else \
-            _igual_a(g, LM._limpio(mx.Pow(k, mx.Num(Fraction(2)))), var, ventana)
+            _igual_a(g, limites_pliega_tasas._limpio(expresiones_ast.Pow(k, expresiones_ast.Num(Fraction(2)))), var, ventana)
     return None
 
 
-def _igual_a(g: mx.Expr, K: mx.Expr, var: str, ventana) -> Ceros:
+def _igual_a(g: expresiones_ast.Expr, K: expresiones_ast.Expr, var: str, ventana) -> Ceros:
     """g(x) = K with K an exact constant (maybe irrational: e, ln 3): exact when g is a
     polynomial of degree ≤ 2 with rational coefficients."""
-    from academic_core.domain.circuits.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limites_pliega_tasas
 
-    q = mx.exact_value(K)
+    q = mvexpr_valor_exacto.exact_value(K)
     if q is not None:
-        return ceros(mx.Sub(g, _num(q)), var, ventana)
+        return ceros(expresiones_ast.Sub(g, _num(q)), var, ventana)
     p = _polinomio_de(g, var)
     if p is None or len(p) > 3:
-        return ceros(mx.Sub(g, K), var, ventana)
+        return ceros(expresiones_ast.Sub(g, K), var, ventana)
     if len(p) == 2:
-        expr = LM._limpio(mx.Div(mx.Sub(K, _num(p[0])), _num(p[1])))
-        x = (float(mx.valor_real(K, {})) - float(p[0])) / float(p[1])
+        expr = limites_pliega_tasas._limpio(expresiones_ast.Div(expresiones_ast.Sub(K, _num(p[0])), _num(p[1])))
+        x = (float(mvexpr_evaluacion_especiales.valor_real(K, {})) - float(p[0])) / float(p[1])
         return Ceros((Raiz(expr, x),), True)
     c, b, a = p
-    disc = LM._limpio(mx.Sub(_num(b * b), mx.Mul(_num(4 * a), mx.Sub(_num(c), K))))
-    dv = mx.valor_real(disc, {})
+    disc = limites_pliega_tasas._limpio(expresiones_ast.Sub(_num(b * b), expresiones_ast.Mul(_num(4 * a), expresiones_ast.Sub(_num(c), K))))
+    dv = mvexpr_evaluacion_especiales.valor_real(disc, {})
     if dv is None or dv < 0:
         return Ceros((), True)
     salida = []
     for sgn in (-1, 1):
         if b == 0:
             # a·x² + c = K  ⇒  x = ±√((K − c)/a)
-            r = mx.Root(2, LM._limpio(mx.Div(mx.Sub(K, _num(c)), _num(a))))
-            expr = r if sgn > 0 else mx.Neg(r)
+            r = expresiones_ast.Root(2, limites_pliega_tasas._limpio(expresiones_ast.Div(expresiones_ast.Sub(K, _num(c)), _num(a))))
+            expr = r if sgn > 0 else expresiones_ast.Neg(r)
         else:
-            expr = LM._limpio(mx.Div(mx.Add(_num(-b), mx.Mul(_num(sgn),
-                                                             mx.Root(2, disc))),
+            expr = limites_pliega_tasas._limpio(expresiones_ast.Div(expresiones_ast.Add(_num(-b), expresiones_ast.Mul(_num(sgn),
+                                                             expresiones_ast.Root(2, disc))),
                                      _num(2 * a)))
         x = (-float(b) + sgn * math.sqrt(dv)) / (2 * float(a))
         salida.append(Raiz(expr, x))
     return Ceros(tuple(sorted(salida, key=lambda r: r.x)), True)
 
 
-def _sin_ceros(e: mx.Expr, var: str) -> bool:
+def _sin_ceros(e: expresiones_ast.Expr, var: str) -> bool:
     """Factors that never vanish: e^u, c^u with c > 0, 1/u, cosh u, nonzero constants."""
-    if not mx.depends(e, var):
-        v = mx.valor_real(e, {})
+    if not mvexpr_walk.depends(e, var):
+        v = mvexpr_evaluacion_especiales.valor_real(e, {})
         return v is not None and v != 0
-    if isinstance(e, mx.Call) and e.name in ("exp", "cosh"):
+    if isinstance(e, expresiones_ast.Call) and e.name in ("exp", "cosh"):
         return True
-    if isinstance(e, mx.Neg):
+    if isinstance(e, expresiones_ast.Neg):
         return _sin_ceros(e.arg, var)
-    if isinstance(e, mx.Pow):
-        k = mx.exact_value(e.exponent)
+    if isinstance(e, expresiones_ast.Pow):
+        k = mvexpr_valor_exacto.exact_value(e.exponent)
         if k is not None and k < 0:
             return True
-        if not mx.depends(e.base, var):
-            v = mx.valor_real(e.base, {})
+        if not mvexpr_walk.depends(e.base, var):
+            v = mvexpr_evaluacion_especiales.valor_real(e.base, {})
             return v is not None and v > 0
         if k is not None and k > 0:
             return _sin_ceros(e.base, var)
-    if isinstance(e, mx.Div):
+    if isinstance(e, expresiones_ast.Div):
         return _sin_ceros(e.left, var)
-    if isinstance(e, mx.Mul):
+    if isinstance(e, expresiones_ast.Mul):
         return _sin_ceros(e.left, var) and _sin_ceros(e.right, var)
     return False
 
 
-def _por_factores(e: mx.Expr, var: str, ventana) -> Ceros:
+def _por_factores(e: expresiones_ast.Expr, var: str, ventana) -> Ceros:
     aislada = _aislada(e, var, ventana)
     if aislada is not None:
         return aislada
-    if isinstance(e, mx.Neg):
+    if isinstance(e, expresiones_ast.Neg):
         return _por_factores(e.arg, var, ventana)
-    if isinstance(e, mx.Mul):
+    if isinstance(e, expresiones_ast.Mul):
         return _une(ceros(e.left, var, ventana), ceros(e.right, var, ventana))
-    if isinstance(e, mx.Div):
+    if isinstance(e, expresiones_ast.Div):
         return ceros(e.left, var, ventana)          # filtered later where e is undefined
-    if isinstance(e, mx.Pow):
-        k = mx.exact_value(e.exponent)
+    if isinstance(e, expresiones_ast.Pow):
+        k = mvexpr_valor_exacto.exact_value(e.exponent)
         if k is not None and k > 0:
             return ceros(e.base, var, ventana)
-    if isinstance(e, mx.Root):
+    if isinstance(e, expresiones_ast.Root):
         return ceros(e.radicand, var, ventana)
-    if isinstance(e, mx.Call) and e.name in ("sin", "cos") and len(e.args) == 1:
+    if isinstance(e, expresiones_ast.Call) and e.name in ("sin", "cos") and len(e.args) == 1:
         lineal = _polinomio_de(e.args[0], var)
         if lineal is not None and len(_recorta(lineal)) == 2:
             # sin(m·x + q) = 0 ⇔ m·x + q = kπ;  cos: = π/2 + kπ — exact, inside the window
@@ -785,36 +793,36 @@ def _por_factores(e: mx.Expr, var: str, ventana) -> Ceros:
             kmax = math.ceil((m * b + q) / math.pi + 1) if m > 0 else math.ceil((m * a + q) / math.pi + 1)
             for k in range(kmin, kmax + 1):
                 # x = ((k + desfase)·π − q)/m
-                expr = mx.Div(mx.Sub(mx.Mul(_num(k + desfase), mx.Const("pi")), _num(q)), _num(m))
-                from academic_core.domain.circuits.mathlab import limite as LM
+                expr = expresiones_ast.Div(expresiones_ast.Sub(expresiones_ast.Mul(_num(k + desfase), expresiones_ast.Const("pi")), _num(q)), _num(m))
+                from academic_core.domain.circuits.mathlab import limites_pliega_tasas
 
-                expr = LM._limpio(expr)
+                expr = limites_pliega_tasas._limpio(expr)
                 x = (float(k + desfase) * math.pi - float(q)) / float(m)
                 if a <= x <= b:
                     raices.append(Raiz(expr, x))
-            aviso = (f"«{mx.text(e)}» tiene infinitos ceros (periódica): se dan los de "
+            aviso = (f"«{mvexpr_presentacion.text(e)}» tiene infinitos ceros (periódica): se dan los de "
                      f"[{a:g}, {b:g}]")
             return Ceros(tuple(raices), False, (aviso,))
-    if isinstance(e, mx.Call):
+    if isinstance(e, expresiones_ast.Call):
         if e.name == "exp":
             return Ceros((), True)
         if e.name in ("sqrt", "raiz", "raiz2", "abs", "valor_abs", "sinh", "tanh", "asin",
                       "atan", "asinh"):
             return ceros(e.args[0], var, ventana)
         if e.name in ("ln", "log"):
-            return ceros(mx.Sub(e.args[0], mx.Num(Fraction(1))), var, ventana)
+            return ceros(expresiones_ast.Sub(e.args[0], expresiones_ast.Num(Fraction(1))), var, ventana)
     return _numericos(e, var, ventana)
 
 
-def _numericos(e: mx.Expr, var: str, ventana) -> Ceros:
-    from academic_core.domain.circuits.mathlab import continuidad as K
+def _numericos(e: expresiones_ast.Expr, var: str, ventana) -> Ceros:
+    from academic_core.domain.circuits.mathlab import precondiciones_barrow as K
 
     a, b = ventana
     raices = []
     for c in K.ceros_numericos(e, var, a, b):
         r = K.raiz_certificada(e, var, c)
-        raices.append(Raiz(mx.Num(Fraction(r.valor)), r.valor, 1, exacta=False))
-    aviso = (f"«{mx.text(e)}» no tiene solución exacta conocida: raíces numéricas "
+        raices.append(Raiz(expresiones_ast.Num(Fraction(r.valor)), r.valor, 1, exacta=False))
+    aviso = (f"«{mvexpr_presentacion.text(e)}» no tiene solución exacta conocida: raíces numéricas "
              f"certificadas por cambio de signo en [{a:g}, {b:g}]; fuera de ese intervalo no "
              "se ha buscado")
     return Ceros(tuple(raices), False, (aviso,))

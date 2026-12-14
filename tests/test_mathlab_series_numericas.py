@@ -7,7 +7,9 @@ import math
 import pytest
 
 import academic_core.domain.circuits.mathlab as ML
-from academic_core.domain.circuits.mathlab import series_numericas as S
+from academic_core.domain.circuits.mathlab import convergencia_base
+from academic_core.domain.circuits.mathlab import convergencia_potencias
+from academic_core.domain.circuits.mathlab import suma_series
 from academic_core.domain.circuits.mathlab.trace import Trace
 
 sp = pytest.importorskip("sympy")
@@ -25,7 +27,7 @@ sp = pytest.importorskip("sympy")
     ("(1+1/n)^n", "diverge"), ("(-3)^n/(n*3^n)", "converge condicionalmente"),
 ])
 def test_convergencia(t, esperado):
-    assert S.convergencia(S.leer(t), 2).tipo == esperado
+    assert convergencia_potencias.convergencia(convergencia_base.leer(t), 2).tipo == esperado
 
 
 def test_convergencia_contra_sympy():
@@ -34,7 +36,7 @@ def test_convergencia_contra_sympy():
               "3^n/(n^2*2^n)", "1/n^(3/2)"]:
         ref = sp.Sum(sp.sympify(t.replace("^", "**").replace("ln", "log"), locals={"n": n}),
                      (n, 1, sp.oo)).is_convergent()
-        assert S.convergencia(S.leer(t)).converge == bool(ref), t
+        assert convergencia_potencias.convergencia(convergencia_base.leer(t)).converge == bool(ref), t
 
 
 @pytest.mark.parametrize("t,texto", [
@@ -47,7 +49,7 @@ def test_convergencia_contra_sympy():
     ("(-1)^n*x^(2*n)/(2*n+1)", "R = 1; converge en [-1, 1]"),
 ])
 def test_potencias(t, texto):
-    assert S.potencias(S.leer(t)).texto().startswith(texto)
+    assert convergencia_potencias.potencias(convergencia_base.leer(t)).texto().startswith(texto)
 
 
 @pytest.mark.parametrize("t,n0,valor", [("1/(n*(n+1))", 1, "1"), ("1/(n^2-1)", 2, "3/4"),
@@ -69,7 +71,7 @@ def test_sumas_y_su_segundo_camino(t, n0, valor):
     ("(-1)^(n+1)/(3*n+1)", 0, -(math.log(2) + math.pi / math.sqrt(3)) / 3),
 ])
 def test_alternadas_por_aceleracion_de_euler(termino, n0, forma_cerrada):
-    r = S.suma_euler(S.leer(termino), n0, Trace())
+    r = suma_series.suma_euler(convergencia_base.leer(termino), n0, Trace())
     assert r is not None, termino
     # contrastar solo con «sale un número» no prueba nada: lo que se comprueba es
     # que la cota prometida contenga el error de verdad, que es lo que sostiene

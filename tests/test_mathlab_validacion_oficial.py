@@ -15,8 +15,8 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import contract as C
-from academic_core.domain.circuits.mathlab import teoremas_calculo as TC
+from academic_core.domain.circuits.mathlab import contrato as C
+from academic_core.domain.circuits.mathlab import teorema_funcion_inversa
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOGO = ROOT / "docs/labs/MATHLAB_VALIDACION_OFICIAL.md"
@@ -132,7 +132,7 @@ def test_angulo_tangentes_contra_oficial() -> None:
 
 def test_inversa_local_contra_oficial() -> None:
     """UPC 01-06-2021 P1: det J = -2, J^-1 = [[-1/2, 0], [0, 1]]."""
-    res = TC.teorema_funcion_inversa(["y*cos(x)", "y*sin(x)"], ("x", "y"),
+    res = teorema_funcion_inversa.teorema_funcion_inversa(["y*cos(x)", "y*sin(x)"], ("x", "y"),
                                      {"x": math.pi / 2, "y": 2.0})
     assert res.datos["determinante_jacobiano"] == -2.0
     for fila, esperada in zip(res.datos["jacobiano_inverso"], [[-0.5, 0.0], [0.0, 1.0]]):
