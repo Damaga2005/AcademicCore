@@ -257,3 +257,76 @@ def test_dataset_vapor_integridad():
         assert dv.SATURACION[t1][0] > dv.SATURACION[t0][0]
     for fila in dv.SATURACION.values():
         assert fila[4] > 0.0  # hfg > 0 en toda la rejilla (sin punto critico)
+
+
+def test_sobrecalentado_puntos_contraste():
+    # Esperados de la tabla estandar de sobrecalentado (Cengel A-6, via el
+    # CSV de contraste de la procedencia) en puntos limpios de rejilla:
+    # 10 MPa/500 C: v=0.03279, h=3373.7, s=6.5966; 1 MPa/300 C:
+    # h=3051.2, s=7.1229. Tolerancias de concordancia IF97-Cengel.
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    def _c(entrada):
+        return calcular({"operacion": "propiedades_sobrecalentado_agua", "entrada": entrada})
+    r = _c({"presion_MPa": 10.0, "T_C": 500.0})
+    assert r.ok
+    assert r.valores["interpolado"] == 0.0
+    assert r.valores["volumen_m3_kg"] == pytest.approx(0.03279, rel=0.002)
+    assert r.valores["entalpia_kJ_kg"] == pytest.approx(3373.7, abs=3.0)
+    assert r.valores["entropia_kJ_kgK"] == pytest.approx(6.5966, abs=0.01)
+    assert r.valores["sobrecalentamiento_K"] > 0.0
+    r2 = _c({"presion_MPa": 1.0, "T_C": 300.0})
+    assert r2.ok
+    assert r2.valores["entalpia_kJ_kg"] == pytest.approx(3051.2, abs=1.0)
+    assert r2.valores["entropia_kJ_kgK"] == pytest.approx(7.1229, abs=0.01)
+
+
+def test_sobrecalentado_interpolacion_y_errores():
+    from academic_core.domain.circuits.physics import datos_vapor as dv
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    def _c(entrada):
+        return calcular({"operacion": "propiedades_sobrecalentado_agua", "entrada": entrada})
+    r = _c({"presion_MPa": 0.75, "T_C": 280.0})
+    assert r.ok
+    assert r.valores["interpolado"] == 1.0
+    esperado = dv.propiedades_sobrecalentado(0.75, 280.0)
+    assert r.valores["entalpia_kJ_kg"] == pytest.approx(esperado["h_kJ_kg"], rel=1e-12)
+    with pytest.raises(Exception):
+        _c({"presion_MPa": 10.0, "T_C": 100.0})
+    with pytest.raises(Exception):
+        _c({"presion_MPa": 20.0, "T_C": 370.0})
+    with pytest.raises(Exception):
+        _c({"presion_MPa": 30.0, "T_C": 500.0})
+
+
+def test_rankine_sobrecalentado_desde_tablas():
+    # Enunciado transcrito: caldera a 10 MPa/500 C, condensador a 25 C.
+    # Esperado a mano desde las tablas: eta = 0.43007 (x2 = 0.76098).
+    from academic_core.domain.circuits.physics import datos_vapor as dv
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    sup = dv.propiedades_sobrecalentado(10.0, 500.0)
+    cond = dv.propiedades_saturacion(25.0)
+    x2 = (sup["s_kJ_kgK"] - cond["sf_kJ_kgK"]) / cond["sfg_kJ_kgK"]
+    h2 = cond["hf_kJ_kg"] + x2 * cond["hfg_kJ_kg"]
+    wp = cond["vf_m3_kg"] * (10.0 - cond["P_MPa"]) * 1000.0
+    eta_esperado = (sup["h_kJ_kg"] - h2 - wp) / (sup["h_kJ_kg"] - cond["hf_kJ_kg"] - wp)
+    r = calcular({"operacion": "rankine_sobrecalentado", "entrada": {
+        "presion_caldera_MPa": 10.0, "temperatura_sobrecalentada_C": 500.0,
+        "temperatura_condensador_C": 25.0}})
+    assert r.ok
+    assert r.valores["rendimiento"] == pytest.approx(eta_esperado, rel=1e-12)
+    assert r.valores["rendimiento"] == pytest.approx(0.43007, abs=0.001)
+    assert r.valores["titulo_salida_turbina"] == pytest.approx(0.76098, abs=1e-4)
+
+
+def test_rankine_sobrecalentado_fuera_de_alcance():
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    # Salida de turbina sobrecalentada (x2 > 1): fuera del alcance declarado
+    with pytest.raises(Exception):
+        calcular({"operacion": "rankine_sobrecalentado", "entrada": {
+            "presion_caldera_MPa": 0.1, "temperatura_sobrecalentada_C": 600.0,
+            "temperatura_condensador_C": 25.0}})
+    # Condensador fuera de la rejilla de saturacion
+    with pytest.raises(Exception):
+        calcular({"operacion": "rankine_sobrecalentado", "entrada": {
+            "presion_caldera_MPa": 10.0, "temperatura_sobrecalentada_C": 500.0,
+            "temperatura_condensador_C": 400.0}})

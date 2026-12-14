@@ -174,6 +174,8 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "ciclo_otto": termodinamica.ciclo_otto,
     "ciclos_termicos_avanzados": cobertura_clasica.ciclos_termicos_avanzados,
     "propiedades_saturacion_agua": cobertura_clasica.propiedades_saturacion_agua,
+    "propiedades_sobrecalentado_agua": cobertura_clasica.propiedades_sobrecalentado_agua,
+    "rankine_sobrecalentado": cobertura_clasica.rankine_sobrecalentado,
     "cambio_fase_energia": cobertura_clasica.cambio_fase_energia,
     "oscilaciones_piston_gas": termodinamica.oscilaciones_piston_gas,
 

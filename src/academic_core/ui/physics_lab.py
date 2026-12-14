@@ -105,7 +105,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "distribucion_maxwell_boltzmann_velocidades", "distribucion_maxwell_boltzmann_energias", "atmosfera_barometrica_distribucion",
         "niveles_poblacion_boltzmann",
         "exergia_flujo_gas_ideal",
-        "destruccion_exergia_proceso", "ciclos_termicos_avanzados", "propiedades_saturacion_agua",
+        "destruccion_exergia_proceso", "ciclos_termicos_avanzados", "propiedades_saturacion_agua", "propiedades_sobrecalentado_agua", "rankine_sobrecalentado",
         "intercambiador_calor_ntu",
         "balance_volumen_control", "numeros_adimensionales",
         "aleta_e_intercambiador_cruzado", "cambio_fase_energia",

@@ -862,3 +862,164 @@ def propiedades_saturacion_agua(entrada: dict[str, Any], traza: Trace) -> dict[s
             ("interpolacion_lineal_entre_filas", "cumplida"),
         ),
     }
+
+
+def propiedades_sobrecalentado_agua(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Vapor sobrecalentado (P, T) desde la rejilla IAPWS-IF97 (PHY-TER-001).
+
+    Interpolacion bilineal declarada en datos_vapor (T por fila de
+    presion y luego en P); fuera de rejilla o por debajo de Tsat(P),
+    BAD_INPUT. Segundo camino: misma bilinear recorriendo primero P y
+    luego T sobre las esquinas comunes de la rejilla (si no hay esquinas
+    comunes, sello NUMERIC_ONLY declarado).
+    """
+    p_pres = num(entrada, "presion_MPa")
+    t_c = num(entrada, "T_C", "temperatura_C")
+    try:
+        props = _vapor_sat.propiedades_sobrecalentado(p_pres, t_c)
+    except ValueError as exc:
+        raise error("BAD_INPUT", str(exc)) from None
+    # segundo camino: bilinear P-primero sobre esquinas de la rejilla
+    verdict = NUMERIC_ONLY
+    detalle_sello = "sin esquinas comunes para el segundo camino bilineal"
+    try:
+        presiones = sorted({pp for pp, _tt in _vapor_sat.SOBRECALENTADO})
+        p1 = max(pp for pp in presiones if pp <= p_pres)
+        p2 = min(pp for pp in presiones if pp >= p_pres)
+        temps_p1 = sorted(tt for (pp, tt) in _vapor_sat.SOBRECALENTADO if pp == p1)
+        temps_p2 = sorted(tt for (pp, tt) in _vapor_sat.SOBRECALENTADO if pp == p2)
+        comunes = sorted(set(temps_p1) & set(temps_p2))
+        t_baja = max(tt for tt in comunes if tt <= t_c)
+        t_alta = min(tt for tt in comunes if tt >= t_c)
+
+        def _interp_p(tt):
+            h1 = _vapor_sat.SOBRECALENTADO[(p1, tt)][1]
+            if p2 == p1:
+                return h1
+            h2 = _vapor_sat.SOBRECALENTADO[(p2, tt)][1]
+            f_p = (p_pres - p1) / (p2 - p1)
+            return h1 + f_p * (h2 - h1)
+
+        if t_alta == t_baja:
+            h_alt = _interp_p(t_baja)
+        else:
+            f_t = (t_c - t_baja) / (t_alta - t_baja)
+            h_alt = _interp_p(t_baja) + f_t * (_interp_p(t_alta) - _interp_p(t_baja))
+        verificado_alt = math.isclose(h_alt, props["h_kJ_kg"], rel_tol=1e-12)
+        verdict = VERIFIED if verificado_alt else DISCREPANT
+        detalle_sello = f"h_bilinear_Pprimero={h_alt:.6g} kJ/kg frente a h={props['h_kJ_kg']:.6g} kJ/kg"
+    except (KeyError, ValueError, StopIteration):
+        pass
+    traza.add(
+        kind="metodo", rule="termodinamica.sobrecalentado_iapws",
+        label="Vapor sobrecalentado (IAPWS-IF97, bilinear declarada)",
+        before=f"P={p_pres:g} MPa, T={t_c:g} C (Tsat={props['Tsat_C']:.6g} C)",
+        after=f"h={props['h_kJ_kg']:.6g} kJ/kg, s={props['s_kJ_kgK']:.6g} kJ/kgK",
+        why="Rejilla de sobrecalentado IAPWS-IF97 con interpolacion bilineal declarada; segundo camino: orden P-T de la bilinear.",
+    )
+    return {
+        "valores": {
+            "presion_MPa": props["P_MPa"],
+            "T_C": props["T_C"],
+            "temperatura_saturacion_C": props["Tsat_C"],
+            "sobrecalentamiento_K": props["T_C"] - props["Tsat_C"],
+            "interpolado": props["interpolado"],
+            "volumen_m3_kg": props["v_m3_kg"],
+            "entalpia_kJ_kg": props["h_kJ_kg"],
+            "entropia_kJ_kgK": props["s_kJ_kgK"],
+        },
+        "unidades": {
+            "presion_MPa": "MPa",
+            "T_C": "degC",
+            "temperatura_saturacion_C": "degC",
+            "sobrecalentamiento_K": "K",
+            "interpolado": "1",
+            "volumen_m3_kg": "m^3/kg",
+            "entalpia_kJ_kg": "kJ/kg",
+            "entropia_kJ_kgK": "kJ/kgK",
+        },
+        "sello": Seal(verdict, "bilinear_p_t_vs_t_p", detalle_sello),
+        "hipotesis": (
+            ("tabla_sobrecalentado_iapws_if97", "cumplida"),
+            ("interpolacion_bilineal_declarada", "cumplida"),
+        ),
+    }
+
+
+def rankine_sobrecalentado(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Ciclo Rankine con sobrecalentamiento desde las tablas IAPWS-IF97 (PHY-TER-002).
+
+    Entradas: presion de caldera, temperatura de sobrecalentamiento y
+    temperatura de condensacion. Estados: 3 vapor sobrecalentado a
+    (P_caldera, T_sob), 1 liquido saturado a T_cond, bomba ideal
+    (h4 = h1 + vf1*(P_caldera - P_cond)) y turbina isentropica con salida
+    como mezcla saturada (titulo x2 en [0, 1] obligatorio; si no,
+    BAD_INPUT declarado). Segundo camino: rendimiento por balance
+    1 - q_out/q_in.
+    """
+    p3 = num(entrada, "presion_caldera_MPa")
+    t3 = num(entrada, "temperatura_sobrecalentada_C")
+    t_cond = num(entrada, "temperatura_condensador_C")
+    try:
+        sup = _vapor_sat.propiedades_sobrecalentado(p3, t3)
+        cond = _vapor_sat.propiedades_saturacion(t_cond)
+    except ValueError as exc:
+        raise error("BAD_INPUT", str(exc)) from None
+    h3 = sup["h_kJ_kg"]
+    s3 = sup["s_kJ_kgK"]
+    hf1 = cond["hf_kJ_kg"]
+    x2 = (s3 - cond["sf_kJ_kgK"]) / cond["sfg_kJ_kgK"]
+    if not (0.0 <= x2 <= 1.0):
+        raise error("BAD_INPUT", f"titulo de salida de turbina x2={x2:.6g} fuera de [0, 1]: salida no es mezcla saturada (alcance declarado)")
+    h2 = hf1 + x2 * cond["hfg_kJ_kg"]
+    w_bomba = cond["vf_m3_kg"] * (p3 - cond["P_MPa"]) * 1000.0
+    h4 = hf1 + w_bomba
+    q_in = h3 - h4
+    if q_in <= 0:
+        raise error("BAD_INPUT", "calor suministrado <= 0 con los estados suministrados")
+    w_turbina = h3 - h2
+    w_neto = w_turbina - w_bomba
+    eta = w_neto / q_in
+    eta2 = 1.0 - (h2 - hf1) / q_in
+    verificado = math.isclose(eta, eta2, rel_tol=1e-12, abs_tol=1e-15)
+    traza.add(
+        kind="metodo", rule="termodinamica.rankine_sobrecalentado",
+        label="Rankine sobrecalentado desde tablas IAPWS-IF97",
+        before=f"P3={p3:g} MPa, T3={t3:g} C, T_cond={t_cond:g} C",
+        after=f"eta={eta:.6g}, x2={x2:.6g}",
+        why="Estados desde saturacion/sobrecalentado IAPWS-IF97 y bomba ideal declarada; segundo camino: balance 1 - q_out/q_in.",
+    )
+    return {
+        "valores": {
+            "rendimiento": eta,
+            "trabajo_neto_kJ_kg": w_neto,
+            "trabajo_turbina_kJ_kg": w_turbina,
+            "trabajo_bomba_kJ_kg": w_bomba,
+            "calor_suministrado_kJ_kg": q_in,
+            "titulo_salida_turbina": x2,
+            "entalpia_entrada_turbina_kJ_kg": h3,
+            "entalpia_salida_turbina_kJ_kg": h2,
+            "presion_caldera_MPa": p3,
+            "temperatura_sobrecalentada_C": t3,
+            "temperatura_condensador_C": t_cond,
+        },
+        "unidades": {
+            "rendimiento": "1",
+            "trabajo_neto_kJ_kg": "kJ/kg",
+            "trabajo_turbina_kJ_kg": "kJ/kg",
+            "trabajo_bomba_kJ_kg": "kJ/kg",
+            "calor_suministrado_kJ_kg": "kJ/kg",
+            "titulo_salida_turbina": "1",
+            "entalpia_entrada_turbina_kJ_kg": "kJ/kg",
+            "entalpia_salida_turbina_kJ_kg": "kJ/kg",
+            "presion_caldera_MPa": "MPa",
+            "temperatura_sobrecalentada_C": "degC",
+            "temperatura_condensador_C": "degC",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "balance_rankine_sobrecalentado", f"eta={eta:.12g}, 1-qout/qin={eta2:.12g}"),
+        "hipotesis": (
+            ("tablas_iapws_if97_saturacion_y_sobrecalentado", "cumplida"),
+            ("bomba_ideal_liquido_incompresible", "asumida"),
+            ("turbina_isentropica_salida_mezcla_saturada", "asumida"),
+        ),
+    }
