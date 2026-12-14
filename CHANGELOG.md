@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: B&B exacto hasta 1140 tareas (246ª capa)
+
+- El óptimo exacto con deadlines sube de 1120 a 1140 tareas y el presupuesto por defecto a 700000 nodos (estructurado de 1140 en 650371 nodos; con 650000 fallaba cerrado UNSUPPORTED por 371 nodos). Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-12 — AerospaceLab: duración total de pases GS (245ª capa)
 
 - Nuevo `_visibility_total_duration_s` en el módulo por tema de visibilidad y línea «Pases GS total» en el widget (helper puro verificado sobre sintéticos cerrados e ISS: 418,5 s). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
