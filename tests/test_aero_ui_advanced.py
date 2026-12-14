@@ -2993,6 +2993,39 @@ def test_globe_eclipse_duration(panel):
 
     assert shim_fn is _eclipse_duration_s
 
+def test_globe_eclipse_max_duration(panel):
+    from academic_core.ui.aero_visibility_geometry import (
+        _eclipse_duration_s,
+        _eclipse_intervals,
+        _eclipse_max_duration_s,
+    )
+
+    flags = (True, False, True, True, True, False, True)
+    assert _eclipse_max_duration_s(flags, 10.0) == 30.0
+    assert _eclipse_max_duration_s((), 10.0) == 0.0
+    assert _eclipse_max_duration_s((False, False), 10.0) == 0.0
+    assert _eclipse_max_duration_s((False, True, True), 5.0) == 10.0
+    assert _eclipse_max_duration_s(flags, None) is None
+    assert _eclipse_max_duration_s(flags, 0.0) is None
+    assert _eclipse_max_duration_s(flags, -5.0) is None
+    esp = max(b - a for a, b in _eclipse_intervals(flags)) * 10.0
+    assert _eclipse_max_duration_s(flags, 10.0) == esp
+    assert (_eclipse_max_duration_s(flags, 10.0)
+            <= _eclipse_duration_s(flags, 10.0))
+    from academic_core.ui.aero_globe_widget import _GlobeWidget
+
+    w = _GlobeWidget()
+    wflags = w._eclipse_flags
+    intervals = _eclipse_intervals(wflags)
+    esp_w = (max(b - a for a, b in intervals) * w._track_step_s
+             if intervals else 0.0)
+    assert _eclipse_max_duration_s(wflags, w._track_step_s) == esp_w
+    from academic_core.ui.aero_advanced import (
+        _eclipse_max_duration_s as shim_fn,
+    )
+
+    assert shim_fn is _eclipse_max_duration_s
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
