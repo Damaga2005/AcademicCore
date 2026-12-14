@@ -3108,6 +3108,51 @@ def test_globe_tasa_true_anomalia_kepleriana(panel):
 
     assert shim_fn is _true_anomaly_rate_deg_s_kepler
 
+def test_globe_tasa_excentrica_kepleriana(panel):
+    import math
+
+    from academic_core.ui.aero_orbit_geometry import (
+        _altitude_extremes,
+        _eccentric_anomaly_deg,
+        _eccentric_anomaly_rate_deg_s,
+        _eccentric_anomaly_rate_deg_s_kepler,
+        _mean_motion_deg_s_kepler,
+    )
+
+    radii = [6778000.0] * 8
+    n_deg = _mean_motion_deg_s_kepler(radii)
+    assert _eccentric_anomaly_rate_deg_s_kepler(
+        123.0, 0.0, radii) == pytest.approx(n_deg, rel=1e-12)
+    assert _eccentric_anomaly_rate_deg_s_kepler(
+        0.0, 0.2, radii) == pytest.approx(n_deg / 0.8, rel=1e-12)
+    assert _eccentric_anomaly_rate_deg_s_kepler(
+        180.0, 0.2, radii) == pytest.approx(n_deg / 1.2, rel=1e-12)
+    assert _eccentric_anomaly_rate_deg_s_kepler(
+        90.0, 0.2, radii) == pytest.approx(n_deg, rel=1e-12)
+    ratio = (_eccentric_anomaly_rate_deg_s_kepler(0.0, 0.2, radii)
+             / _eccentric_anomaly_rate_deg_s_kepler(180.0, 0.2, radii))
+    assert ratio == pytest.approx(1.5, rel=1e-12)
+    assert _eccentric_anomaly_rate_deg_s_kepler(0.0, 1.0, radii) is None
+    assert _eccentric_anomaly_rate_deg_s_kepler(0.0, -0.1, radii) is None
+    assert _eccentric_anomaly_rate_deg_s_kepler(0.0, None, radii) is None
+    assert _eccentric_anomaly_rate_deg_s_kepler(0.0, 0.2, None) is None
+    assert _eccentric_anomaly_rate_deg_s_kepler(0.0, 0.2, radii, 0.0) is None
+    from academic_core.ui.aero_globe_widget import _GlobeWidget
+
+    w = _GlobeWidget()
+    e_anom = _eccentric_anomaly_deg(w.track_points, w._track_radii)
+    e_h = _altitude_extremes(w._track_radii)[2]
+    ana = _eccentric_anomaly_rate_deg_s_kepler(e_anom, e_h, w._track_radii)
+    fd = _eccentric_anomaly_rate_deg_s(w.track_points, w._track_radii,
+                                      w._track_step_s)
+    assert ana is not None and fd is not None and fd > 0
+    assert abs(ana - fd) / fd < 0.01
+    from academic_core.ui.aero_advanced import (
+        _eccentric_anomaly_rate_deg_s_kepler as shim_fn,
+    )
+
+    assert shim_fn is _eccentric_anomaly_rate_deg_s_kepler
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

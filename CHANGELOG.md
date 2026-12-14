@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: tasa de E kepleriana analítica (235ª capa)
+
+- Nuevo `_eccentric_anomaly_rate_deg_s_kepler` en el módulo por tema de órbita y línea «Tasa E Kepler» en el widget (helper puro verificado sobre cerrados exactos y concordancia ISS con la tasa por muestras <0,1 %). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-12 — AerospaceLab: tasa de ν kepleriana analítica (234ª capa)
 
 - Nuevo `_true_anomaly_rate_deg_s_kepler` en el módulo por tema de órbita y línea «Tasa ν Kepler» en el widget (helper puro verificado sobre cerrados exactos y concordancia ISS con la tasa por muestras <0,1 %). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
