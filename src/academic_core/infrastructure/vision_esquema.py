@@ -468,7 +468,7 @@ def _segmentos(b, g: int, largo: int, largo_v: int | None = None, anillos=(), pu
                 medidos = gruesos[libres]
             else:
                 medidos = gruesos
-            if float(np.median(medidos)) > 2 * g:
+            if float(np.median(medidos)) > 3 * g:
                 continue
             filas = np.arange(sub.shape[0])[:, None]
             centros = (sub * filas).sum(axis=0) / np.maximum(gruesos, 1)
