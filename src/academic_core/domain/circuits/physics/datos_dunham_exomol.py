@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl).
+# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl), §9.208 (LiH).
 """Coeficientes Dunham de CO derivados de ExoMol Li2015 (conjunto derivado declarado).
 
 Ajuste por minimos cuadrados (declarado, no transcripcion directa) de los
@@ -978,4 +978,63 @@ def nivel_nacl_sexto_cm1(v: int, J: int) -> float:
     vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 8))
     vib -= sum(c[f"A{l}"] * 0.5 ** l for l in range(1, 8))
     rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3 + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5 + c["RC6"] * jj ** 6 + c["RC7"] * jj ** 7)
+    return vib + rot
+
+# LiH a cuarto orden (ajuste por etapas sobre CLT; dominio bajo declarado)
+LIH_CRUDOS_CM1 = {
+    "A1": 1406.31972145834,
+    "A2": -23.201918371213736,
+    "A3": 0.17600227272678623,
+    "A4": -0.00201325757555685,
+    "A5": -0.00011000000001674503,
+    "BR1": 7.519018380770022,
+    "BR2": -0.21073949546478035,
+    "RC2": -0.0008380347052782505,
+    "RC3": 1.2364115172560493e-07,
+    "RC4": -1.8228051432277788e-10,
+    "RC5": 5.942632253583862e-13,
+}
+
+PROCEDENCIA_LIH_EXOMOL = {
+    "fuente": "ExoMol CLT, fichero de estados 7Li-1H__CLT.states (Zenodo 5362931; Coppola et al.)",
+    "url": "https://zenodo.org/api/records/5362931/files/7Li-1H__CLT.states.bz2/content",
+    "acceso": "2026-12-14",
+    "metodo": "ajuste por etapas declarado (vibracional Chebyshev grado 5 sobre v<=6 a J=0; rotacional por v<=2/J<=10 con c1 lineal en (v+1/2) y constantes en v)",
+    "residuo_max_cm1_dominio_v2_J10": 0.2543978292492284,
+    "dominio": "v<=2, J<=10 declarado: fuera de ese dominio la expansion no representa los niveles CLT (residuo maximo medido 122.58 cm-1 en v<=9/J<=40); el ajuste a sexto orden se descarto por mal condicionamiento vibracional",
+}
+
+
+def entrada_lih_cuarto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_cuarto_orden (LiH CLT derivado)."""
+    c = LIH_CRUDOS_CM1
+    nu_e_cm = c["A1"]
+    factor = 100.0 * C_CM_S
+    return {
+        "frecuencia_vibracion_Hz": nu_e_cm * factor,
+        "constante_anarmonicidad_xe": -c["A2"] / nu_e_cm,
+        "constante_y_e": c["A3"] / nu_e_cm,
+        "constante_z_e": c["A4"] / nu_e_cm,
+        "constante_f_e": c["A5"] / nu_e_cm,
+        "constante_rotacional_Hz": c["BR1"] * factor,
+        "constante_acoplamiento_Hz": -c["BR2"] * factor,
+        "constante_distorsion_centrifuga_Hz": -c["RC2"] * factor,
+        "constante_H_e_Hz": -c["RC3"] * factor,
+        "constante_L_e_Hz": -c["RC4"] * factor,
+        "constante_M_e_Hz": -c["RC5"] * factor,
+        "v_inicial": v_inicial,
+        "J_inicial": J_inicial,
+        "rama": rama,
+    }
+
+
+def nivel_lih_cm1(v: int, J: int) -> float:
+    """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo LiH a cuarto orden."""
+    c = LIH_CRUDOS_CM1
+    vv = v + 0.5
+    jj = J * (J + 1)
+    vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 6))
+    vib -= sum(c[f"A{l}"] * 0.5 ** l for l in range(1, 6))
+    rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3
+           + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5)
     return vib + rot

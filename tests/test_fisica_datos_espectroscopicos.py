@@ -361,3 +361,24 @@ def test_nacl_procedencia_residuos():
     assert "Barton" in dx.PROCEDENCIA_NACL_EXOMOL["fuente"]
     assert dx.PROCEDENCIA_NACL_EXOMOL["residuo_max_cm1_dominio"] == pytest.approx(0.11019447015132755, rel=1e-9)
     assert dx.NACL_CRUDOS_CM1["A1"] == pytest.approx(364.3882, abs=0.01)
+
+
+def test_lih_cuarto_desde_exomol():
+    # Niveles transcritos CLT (7Li1H): (1,1)=1374.877,
+    # (0,1)=14.8251, (2,2)=2717.9939 cm-1. R(0) contra E(1,1).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_lih_cm1(1, 1) == pytest.approx(1374.877, abs=0.02)
+    assert dx.nivel_lih_cm1(0, 1) == pytest.approx(14.8251, abs=0.005)
+    assert dx.nivel_lih_cm1(2, 2) == pytest.approx(2717.9939, abs=0.02)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_lih_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(1374.877, abs=0.02)
+
+
+def test_lih_dominio_declarado():
+    # Dominio bajo declarado v<=2/J<=10: fuera de el la expansion no
+    # representa CLT (residuo medido 122.58 cm-1 en v<=9/J<=40).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_LIH_EXOMOL["residuo_max_cm1_dominio_v2_J10"] == pytest.approx(0.2543978292492284, rel=1e-9)
+    assert "v<=2" in dx.PROCEDENCIA_LIH_EXOMOL["dominio"]
+    assert dx.LIH_CRUDOS_CM1["A1"] == pytest.approx(1406.3197, abs=0.01)
