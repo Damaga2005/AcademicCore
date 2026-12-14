@@ -706,6 +706,33 @@ def _redes(segmentos: Sequence[SegmentoE], puntos, t: int, hueco: int | None = N
         # del otro sobre él (un extremo en el interior del otro es una unión en T; un cruce
         # por los interiores, sin extremo cerca, no une). Medido: los dos cables en diagonal
         # de Toronto Q6(ii)-b cosen sus tramos y los tramos rectos de sus extremos.
+        if _diagonal(a) and _diagonal(b):
+            # dos diagonales solo se cosen extremo con extremo (continuacion partida) o por
+            # solape colineal (dos fragmentos de la misma recta): un extremo sobre el
+            # interior de la otra con distinto angulo es el cruce en X de un latch, no una
+            # union (medido: UCI P2b a x4, las cruzadas fusionaban las salidas; UCI P2c,
+            # dos fragmentos colineales de la misma diagonal si debian coserse)
+            if any((x1 - x2) ** 2 + (y1 - y2) ** 2 <= (2 * t) ** 2
+                   for x1, y1 in _extremos(a) for x2, y2 in _extremos(b)):
+                return True
+            dax, day = a.x1 - a.x0, a.y1 - a.y0
+            dbx, dby = b.x1 - b.x0, b.y1 - b.y0
+            la = max(1.0, (dax * dax + day * day) ** 0.5)
+            lb = max(1.0, (dbx * dbx + dby * dby) ** 0.5)
+            if abs(dax * dby - day * dbx) > 0.17 * la * lb:
+                return False
+            def _dist(p, s):
+                (x0, y0), (x1, y1) = _extremos(s)
+                dx, dy = x1 - x0, y1 - y0
+                return abs((p[0] - x0) * dy - (p[1] - y0) * dx) / max(1.0, (dx * dx + dy * dy) ** 0.5)
+            if any(_dist(p_, b) > 3 * t for p_ in _extremos(a)) or any(_dist(p_, a) > 3 * t for p_ in _extremos(b)):
+                return False
+            def _proy(p, s):
+                (x0, y0), (x1, y1) = _extremos(s)
+                dx, dy = x1 - x0, y1 - y0
+                return ((p[0] - x0) * dx + (p[1] - y0) * dy) / max(1, dx * dx + dy * dy)
+            pa = sorted(_proy(p_, b) for p_ in _extremos(a))
+            return pa[0] <= 1.1 and pa[1] >= -0.1
         return any(_dist2_punto_seg(x, y, b) <= (2 * t) ** 2 for x, y in _extremos(a)) or any(
             _dist2_punto_seg(x, y, a) <= (2 * t) ** 2 for x, y in _extremos(b))
 

@@ -1368,7 +1368,28 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
     segs = _segmentos(sin_marcos, g, largo=max(g + 3, 6), largo_v=max(2 * g + 2, 6), anillos=anillos, puntos=puntos)
     constantes = _constantes(bc, segs, g) if es_cuerpo is not None else []
     if es_cuerpo is not None:
-        segs += _diagonales(sin_marcos, g)
+        diags = _diagonales(sin_marcos, g)
+        segs += diags
+        if diags:
+            # los escalones horizontales/verticales de una diagonal ya cubierta por Hough
+            # son fragmentos suyos: fuera (puentearían el cruce con la otra diagonal,
+            # medido: UCI P2b a x4, el escalón de una diagonal tocaba la vertical de la otra)
+            def _en_interior_de_diag(sg):
+                mx, my = (sg.x0 + sg.x1) / 2, (sg.y0 + sg.y1) / 2
+                for dg in diags:
+                    dx, dy = dg.x1 - dg.x0, dg.y1 - dg.y0
+                    if dx == 0 and dy == 0:
+                        continue
+                    tt = ((mx - dg.x0) * dx + (my - dg.y0) * dy) / (dx * dx + dy * dy)
+                    if not (0.1 < tt < 0.9):
+                        continue
+                    dd = (mx - (dg.x0 + tt * dx)) ** 2 + (my - (dg.y0 + tt * dy)) ** 2
+                    if dd <= (2 * g) ** 2:
+                        return True
+                return False
+            segs = [sg for sg in segs if sg in diags
+                    or max(sg.x1 - sg.x0, sg.y1 - sg.y0) > 6 * g
+                    or not _en_interior_de_diag(sg)]
     return Dibujo(int(gris.shape[1]), int(gris.shape[0]), int(g), tuple(marcos), tuple(segs),
                   tuple(puntos), tuple(anillos), tuple(cuerpos), tuple(rotulos), tuple(constantes))
 

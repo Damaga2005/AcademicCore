@@ -104,6 +104,7 @@ ESTADO.update({
     "ucsd-cse140-sp18-hw3-p1-latch-nand": "coincide",
     "ucsd-cse140-sp18-hw3-p4-dff": "coincide",   # el NOT hacia arriba se reconoce desde §3.28
     "uci-eecs31-hw5-p2c-aoi": "coincide",    # a x4 Lanczos desde §3.31 (Q/Q' por simbolo y prima)
+    "uci-eecs31-hw5-p2b-nand": "discrepa",     # lee a x4 pero el corte no es Q y una entrada se atribuye al otro lazo (§3.32)
 })
 AJUSTADOS = frozenset(ESTADO)
 DISCREPAN = frozenset(k for k, v in ESTADO.items() if v.startswith("discrepa"))
@@ -238,6 +239,6 @@ def test_recuento_reservado8():
     discrepan = sum(1 for v in estados if v.startswith("discrepa"))
     sin_soporte = estados.count("sin_soporte")
     assert set(ESTADO) == {c[0] for c in CASOS} == set(SIN_AJUSTAR)
-    assert (en_alcance, coinciden, discrepan, sin_soporte, 0) == (6, 3, 0, 3, 0)
+    assert (en_alcance, coinciden, discrepan, sin_soporte, 0) == (6, 3, 1, 2, 0)
     assert list(SIN_AJUSTAR.values()).count("coincide") == PRIMERA_PASADA_COINCIDEN
     assert AJUSTADOS == frozenset(ESTADO)

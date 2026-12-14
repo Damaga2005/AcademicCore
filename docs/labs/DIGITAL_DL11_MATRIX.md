@@ -125,6 +125,7 @@ DL-11 sigue **no aceptado** (los secuenciales y el manuscrito tampoco llegan).
 | Oleada letra/Q0 (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | secuencial+esquema+ANSI: **243 passed, 12 skipped**; sin cambio de recuentos (6.9 sigue sin soporte: reloj/async sin inferir) |
 | Oleada mapas 5 vars (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | Karnaugh+lectura+R7: **384 passed, 11 skipped, 1 xfailed**; sin cambio de recuentos (Bristol 4x8 y R12-f sin soporte documentados) |
 | Oleada Ck/Q0/async (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | esquema+ANSI+secuencial+MSI+R7+R8+R9: **384 passed, 34 skipped, 1 xfailed**; esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); sin cambio de recuentos (6.9 y P2b siguen sin soporte, §3.32) |
+| Oleada diag-colineal (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | esquema+MSI+secuencial+ANSI+R7+R8+R9 a R13+umbral: **417 passed, 34 skipped, 4 xfailed**; esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); R8: P2b pasa a discrep marcada (lee entero, corte no-Q), sin cambio de recuentos |
 | CI de GitHub | **no ejecutada** (facturación de la cuenta, como en DL-12) |
 
 ### 1.1 Estado final
@@ -1715,6 +1716,14 @@ Ajustes de lectura medidos contra UCI 6.9 (sigue sin soporte, abajo) y UCSD P4:
 - **Nombre de estado desde la caja**: si no hay rótulo externo junto al pin Q, vale el «Qn» escrito dentro de la caja de libro (`_Elem.q_nom`), tras el rótulo externo cuando lo hay. Medido: UCSD P4 (Q1/Q0 externos ganan a la «Q» interna, que se lee igual en las dos cajas).
 
 UCI 6.9 sigue sin soporte: el subíndice «1» de la segunda caja (12x20 px tras ampliar) no se lee en ningún modo («QY» clasifica por el pin Q pero el nombre de estado queda «QY», no «Q1»), y el cable Q0' queda fundido con el cable superior en un solo componente de `_segmentos` (la emisión por bandas se intentó dos veces y se revirtió: rompía el mux KTH21 ya coincidente). En UCI P2b el arco de la burbuja de salida deja un fragmento a 12 px bajo el cable de Q: el bucle de terminales filtra las raíces sin puerta conductora y, entre las con ella, la del extremo más cercano al rótulo; aun así el caso no lee porque los fragmentos de las dos diagonales cruzadas unen las salidas de las puertas centrales (dos orígenes), cerrado.
+## 3.33 Diagonales: cosido colineal y escalones fuera; P2b lee pero discrepa
+
+Dos ajustes de `_redes`/`_segmentos` medidos contra UCI P2b/P2c a x4 Lanczos:
+
+- **Diagonal-diagonales**: solo se cosen extremo con extremo o por solape colineal (misma recta, a <= 3 trazos, proyecciones solapadas); un extremo sobre el interior de la otra con distinto ángulo es el cruce en X de un latch y no une. Sin la excepción colineal, P2c perdía la entrada inferior del OR superior (dos fragmentos de su diagonal de realimentación no se cosían); con la unión por interior sin matiz, P2b fusionaba las dos salidas centrales en el cruce.
+- **Escalones de diagonal fuera**: los tramos horizontales/verticales cortos cuyo punto medio cae sobre el interior (10-90 %) de una diagonal de Hough se descartan en visión (son la escalera de la misma diagonal ya cubierta); cerca de los extremos se conservan (ahí vive la burbuja de un NOT girado).
+
+Resultado: P2c sigue coincidiendo y P2b pasa de sin soporte a **discrepa marcada** (lee el circuito entero con Q/Q′ correctos, pero el corte de estado no es Q y una entrada atribuye al lazo contrario; no cuenta). KTH21 y el resto de reservados, sin cambios.
 ## 4. Lo que NO está demostrado (ni hecho)
 
 - **Latches, biestables y multiplexores 2ⁿ:1 en esquemas** (§3.16): 0 de 6 ejercicios
