@@ -124,6 +124,7 @@ DL-11 sigue **no aceptado** (los secuenciales y el manuscrito tampoco llegan).
 | Oleada Q/Q (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | esquemas+MSI+secuencial+ANSI+R7+R8+R9 a R13+umbral: **418 passed, 34 skipped, 3 xfailed**; esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); R8: P2c coincide a x4 Lanczos (secuenciales 3/6) |
 | Oleada letra/Q0 (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | secuencial+esquema+ANSI: **243 passed, 12 skipped**; sin cambio de recuentos (6.9 sigue sin soporte: reloj/async sin inferir) |
 | Oleada mapas 5 vars (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | Karnaugh+lectura+R7: **384 passed, 11 skipped, 1 xfailed**; sin cambio de recuentos (Bristol 4x8 y R12-f sin soporte documentados) |
+| Oleada Ck/Q0/async (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | esquema+ANSI+secuencial+MSI+R7+R8+R9: **384 passed, 34 skipped, 1 xfailed**; esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); sin cambio de recuentos (6.9 y P2b siguen sin soporte, §3.32) |
 | CI de GitHub | **no ejecutada** (facturación de la cuenta, como en DL-12) |
 
 ### 1.1 Estado final
@@ -1702,6 +1703,18 @@ El tercer caso del reservado 8, UCI EECS 31 P2c (implementación AND/OR/NOT del 
 - **Q leída «O» se relee por símbolo** (`vision_esquema._rotulos`): si un rótulo de un glifo lee «O», se relee ese glifo con `simbolo` (psm 10); si da «Q», se toma «Q» (medido: a x4 Lanczos el glifo de Q se lee «O» en línea pero «Q» por símbolo).
 - **Prima final** (`vision_esquema._rotulos` + `lectura_esquema._ROTULO`): un componente pequeño arriba a la derecha del glifo principal (la prima de Q′) se anexa como «′» al nombre, y el dominio admite la prima final en nombres de terminal. Solo para letras mayúsculas únicas y con el componente a menos de un octavo de la altura del glifo.
 - Los demás GIF de UCI (6.9, P2a, P2b) siguen sin soporte a cualquier ampliación probada (cajas DFF sin texto leíble, trazo cruzado, nombre repetido), siempre fallando cerrado.
+## 3.32 Lectura de cajas de biestable a baja resolución y rótulos sobre el cable
+
+Ajustes de lectura medidos contra UCI 6.9 (sigue sin soporte, abajo) y UCSD P4:
+
+- `_texto_por_piezas` borra el marco de la caja (filas/columnas casi llenas) antes de segmentar: el triángulo del reloj, pegado al borde, queda como componente propia; motas de 2x2 restantes se filtran por tamaño. El triángulo se distingue de una letra pegada al borde por su relleno (<=1/2 de su caja; una «D» pegada mide 0,61).
+- `letra()` elige entre la lectura enmascarada y `simbolo()` por confianza (la Q enmascarada se lee «é» y la D «a» a x4 Lanczos; por símbolo dan «Q»/«D»), y un subíndice se relee solo con cifras si la lectura de letra no convence (confianza >= 25), como en los rótulos.
+- `_PIN_Q_NUM` acepta Q con dígitos o letra final («QY» de un «Q1» mal leído) como pin Q en `biestable_por_texto`.
+- **Rótulo encima del arranque de un cable**: un nombre válido escrito sobre el extremo libre izquierdo de un cable horizontal (con hueco real bajo el rótulo, sin solapar su banda ni estar junto a una puerta, y solo si el rótulo no une por el lateral) se toma como su fuente. Medido: «Ck» sobre la línea de reloj de UCI 6.9. Los números de salida de un decodificador quedan excluidos por estar junto a la puerta.
+- **Asíncrona inferida**: un solo cable abajo sin nombres en la caja es CLR (medido: el Reset de UCI 6.9, cuya burbuja ni se segmenta a x4); cables asíncronos del mismo lado a <= 4 trazos se fusionan en uno (el arco de la burbuja quedaba como segundo cable), conservando la red con driver.
+- **Nombre de estado desde la caja**: si no hay rótulo externo junto al pin Q, vale el «Qn» escrito dentro de la caja de libro (`_Elem.q_nom`), tras el rótulo externo cuando lo hay. Medido: UCSD P4 (Q1/Q0 externos ganan a la «Q» interna, que se lee igual en las dos cajas).
+
+UCI 6.9 sigue sin soporte: el subíndice «1» de la segunda caja (12x20 px tras ampliar) no se lee en ningún modo («QY» clasifica por el pin Q pero el nombre de estado queda «QY», no «Q1»), y el cable Q0' queda fundido con el cable superior en un solo componente de `_segmentos` (la emisión por bandas se intentó dos veces y se revirtió: rompía el mux KTH21 ya coincidente). En UCI P2b el arco de la burbuja de salida deja un fragmento a 12 px bajo el cable de Q: el bucle de terminales filtra las raíces sin puerta conductora y, entre las con ella, la del extremo más cercano al rótulo; aun así el caso no lee porque los fragmentos de las dos diagonales cruzadas unen las salidas de las puertas centrales (dos orígenes), cerrado.
 ## 4. Lo que NO está demostrado (ni hecho)
 
 - **Latches, biestables y multiplexores 2ⁿ:1 en esquemas** (§3.16): 0 de 6 ejercicios

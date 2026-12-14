@@ -751,7 +751,7 @@ def _redes(segmentos: Sequence[SegmentoE], puntos, t: int, hueco: int | None = N
                 ok = i not in u.arcos and j not in u.arcos and _unidos(a, b, puntos, t, (*reb[i], *reb[j])) and not cruce(a, b)
             elif hb and not ha:
                 ok = i not in u.arcos and j not in u.arcos and _unidos(b, a, puntos, t, (*reb[j], *reb[i])) and not cruce(b, a)
-            elif ha:     # dos horizontales en la misma línea, o una partida a lo largo
+            elif ha:     # dos horizontales en la misma línea, una partida a lo largo, o un codo
                 ok = (_cerca(a.y0, b.y0, t // 2) and en_linea(a.x0, a.x1, b.x0, b.x1, i, j)) \
                     or (_cerca(a.y0, b.y0, t) and a.x0 <= b.x1 and b.x0 <= a.x1)
             else:
@@ -838,6 +838,7 @@ class _Elem:
     codigos: tuple = ()          # multiplexor/decodificador: rótulos de sus pines dentro
     punto: tuple[int, int] | None = None   # constante dibujada: punto de unión a su cable
     giro: str = ""                     # puerta girada: "arriba"/"abajo" (salida por el vértice)
+    q_nom: str = ""                    # biestable: el nombre de su Q escrito en la caja («Q3»)
 
 
 
@@ -1253,9 +1254,12 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
             filas = pines_por_filas(mc.texto)
             # leído por filas: el orden de arriba abajo sale del dibujo, no de los libros
             leido = filas is not None and sorted(filas) == sorted(bi[1])
+            _palabras = mc.texto.upper().replace("|", " ").split()
+            _q = next((w for w in _palabras if w in _PIN_Q or _PIN_Q_NUM.fullmatch(w)), "")
             elems.append(_Elem(mc.x0, mc.y0, mc.x1, mc.y1, "puerta", bi[0], "biestable",
                                pines=filas if leido else bi[1], leido=leido,
-                               editor=mc.texto.upper().strip() in _BIESTABLE_EDITOR))
+                               editor=mc.texto.upper().strip() in _BIESTABLE_EDITOR,
+                               q_nom=_q.rstrip("'")))
             continue
         forma = simbolo_por_forma(mc.simbolos)
         ocr = _simbolo_ocr(mc.texto)
@@ -1303,6 +1307,10 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
     # rótulos: solo los que están junto al extremo **libre** (que no toca otro cable) de un
     # cable horizontal; un codo o una «T» cerca de un nombre no es su cable (medido: la
     # salida de una puerta que doblaba junto a «Y» se tomaba por el cable de «Y»)
+    def _junto_a_puerta(x, y):
+        return any(e2.tipo != "rotulo" and e2.x0 - 2 * t <= x <= e2.x1 + 2 * t
+                   and e2.y0 - 2 * t <= y <= e2.y1 + 2 * t for e2 in elems)
+
     libres = _extremos_libres(segmentos, 2 * g + 1)
     arriba_libres = _cabos_arriba(segmentos, 2 * g + 1)
     abajo_libres = _cabos_abajo(segmentos, 2 * g + 1)
@@ -1323,6 +1331,13 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                     for (i, lado), (x, y) in libres.items())
         # o encima del extremo libre de un cable vertical (una selección que baja)
         junto = junto or any(encima(ro, x, y) for x, y in arriba_libres.values())
+        # o encima del arranque de un cable horizontal libre («Clk» sobre su linea, UCI 6.9)
+        hueco_arriba = max(2 * g, ro.y1 - ro.y0) + g
+        junto = junto or (not junto and (ro.texto in ("l", "I") or _ROTULO.match(ro.texto)) and any(
+            ro.y1 + g < y <= ro.y1 + hueco_arriba and ro.x0 - hueco <= x <= ro.x1 + hueco
+            and not _junto_a_puerta(x, y)
+            for (i, lado), (x, y) in libres.items()
+            if lado == 0 and _horizontal(segmentos[i])))
         junto = junto or any(debajo(ro, x, y) for x, y in abajo_libres.values())
         if not junto or not ro.texto:
             continue                      # (un trozo de trazo sin letras no es un nombre)
@@ -1416,14 +1431,22 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                         salida_y.setdefault(k, []).append((y, u.raiz(i)))
                     continue          # su cable se le une por su punto, no por proximidad
                 if not el.y0 - g <= y <= el.y1 + g:
-                    continue
+                    if not (el.tipo == "rotulo" and horizontal and lado == 0
+                            and el.y1 + g < y <= el.y1 + max(2 * g, el.y1 - el.y0) + g
+                            and el.x0 - max(2 * g, el.y1 - el.y0) - g <= x
+                            <= el.x1 + max(2 * g, el.y1 - el.y0) + g):
+                        continue
                 if el.tipo == "rotulo":
                     hueco = max(t, 2 * max(1, el.y1 - el.y0))
                     if (i, lado) not in libres:
                         continue
-                    if horizontal and lado == 0 and el.x1 - g <= x <= el.x1 + hueco:
+                    if horizontal and lado == 0 and ((el.y0 - g <= y <= el.y1 + g and el.x1 - g <= x <= el.x1 + hueco)
+                                                     or (not salida_de.get(k)
+                                                         and el.y1 + g < y <= el.y1 + max(2 * g, el.y1 - el.y0) + g
+                                                         and el.x0 - hueco <= x <= el.x1 + hueco
+                                                         and not _junto_a_puerta(x, y))):
                         salida_de.setdefault(k, set()).add(u.raiz(i))
-                    elif horizontal and lado == 1 and el.x0 - hueco <= x <= el.x0 + g:
+                    elif horizontal and lado == 1 and el.y0 - g <= y <= el.y1 + g and el.x0 - hueco <= x <= el.x0 + g:
                         entradas_de.setdefault(k, []).append((y, u.raiz(i)))
                     continue
                 if (el.x0 - g <= s.x0 and s.x1 <= el.x1 + g and el.y0 - g <= s.y0
@@ -1553,6 +1576,7 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
         if el.clase == "terminal" and el.valor in puertas_n:
             return LecturaEsquema(error=_m("dd.esquema.nombre_repetido", t=el.valor))
     en_pines = {r for ys in entradas_de.values() for _y, r in ys}
+    en_pines |= {red for ws in asinc_de.values() for _l, _x, red, _b in ws}
     salidas_puerta = {r for k2, e2 in enumerate(elems) if e2.clase == 'puerta' for r in salida_de.get(k2, ())}
     entradas_term: list[str] = []
     salidas_term: list[tuple[str, int]] = []
@@ -1562,6 +1586,15 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
         if el.clase != "terminal":
             continue
         izq, der = entradas_de.get(k, []), salida_de.get(k, set())
+        if el.tipo == "rotulo" and len({r for _y, r in izq}) > 1:
+            izq = [(y, r) for y, r in izq if r in salidas_puerta]
+            if len({r for _y, r in izq}) > 1:
+                # dos raices con puerta (el arco de la burbuja de salida tambien se
+                # registro como salida, medido: UCI P2b): manda la del extremo mas
+                # cercano al centro del rotulo, que es el cable que llega a el
+                cy = (el.y0 + el.y1) // 2
+                mejor = min((abs(y - cy), r) for y, r in izq)[1]
+                izq = [(y, r) for y, r in izq if r == mejor]
         if izq and der:
             return LecturaEsquema(error=_m("dd.esquema.terminal_dos_lados", t=el.valor))
         if len(der) > 1 or len({red for _y, red in izq}) > 1:
@@ -1825,9 +1858,10 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
             # (medido: UCI 6.9 a x4, a 9 px del Reset): mismo lado y a <=3 trazos, es el mismo
             fusionados: list[tuple[int, int, int, bool]] = []
             for u_ in sorted(unicos):
-                if fusionados and u_[0] == fusionados[-1][0] and u_[1] - fusionados[-1][1] <= 3 * g:
+                if fusionados and u_[0] == fusionados[-1][0] and u_[1] - fusionados[-1][1] <= 4 * g:
                     o = fusionados[-1]
-                    fusionados[-1] = (o[0], o[1], o[2], o[3] or u_[3])
+                    red_keep = o[2] if (o[2] in origen or u_[2] not in origen) else u_[2]
+                    fusionados[-1] = (o[0], o[1], red_keep, o[3] or u_[3])
                 else:
                     fusionados.append(u_)
             unicos = fusionados
@@ -1954,6 +1988,11 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
         if len(cerca) == 1 and cerca[0].texto not in vistos and cerca[0].texto not in nombres:
             salidas.append((cerca[0].texto, nombres[k]))
             vistos.add(cerca[0].texto)
+        elif el.q_nom and el.q_nom not in vistos and el.q_nom not in nombres:
+            # sin rótulo externo junto al pin, el nombre de la Q dentro de la caja vale
+            # como nombre de estado (medido: las cajas de UCI 6.9, «Q0»..«Q3» dentro)
+            salidas.append((el.q_nom, nombres[k]))
+            vistos.add(el.q_nom)
     for nombre, k in salidas_term:
         red = entradas_de[k][0][1]
         f = fuente(red)

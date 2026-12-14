@@ -348,7 +348,8 @@ def _texto_por_piezas(gris, caja: V.Caja, g: int, cancelacion) -> tuple[str, flo
     letras, reloj, y_reloj = [], False, 0
     for k in range(1, n):
         x, y, w, h, a = (int(v) for v in st[k])
-        if x <= 2 * g and w >= 2 * g and h >= 2 * g and h < alto - 2 * g and y > 0 and y + h < alto:
+        if (x <= 2 * g and w >= 2 * g and h >= 2 * g and h < alto - 2 * g and y > 0 and y + h < alto
+                and 2 * a <= w * h):
             reloj, y_reloj = True, y + h // 2
             continue
         if x == 0 or y == 0 or x + w >= ancho or y + h >= alto or a < 3 or w < 3 or h < 3 or 3 * h <= w:
