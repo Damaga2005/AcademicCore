@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: conversiones M↔E en aero_orbit_geometry (228ª capa)
+
+- Par M→E (Newton) y E→M en el módulo por tema (solo e≥0,01 en pantalla), con re-exportación verificada en el *shim* (helpers puros verificados sobre cerrado exacto, ida-vuelta en sintéticos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-12 — AerospaceLab: ν desde la media en aero_orbit_geometry (227ª capa)
 
 - Conversión M→ν por Newton sobre la ecuación de Kepler en el módulo por tema (solo e≥0,01 en pantalla) (helper puro verificado sobre cerrado exacto, ida-vuelta en sintéticos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).

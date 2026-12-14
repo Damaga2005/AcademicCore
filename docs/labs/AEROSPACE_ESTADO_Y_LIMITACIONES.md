@@ -438,6 +438,10 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 228 (2026-12-12): Oleada 0/Workbench — conversiones M↔E en aero_orbit_geometry (AE-UI-001)
+
+- Helpers puros `_mean_anomaly_from_eccentric_deg` (M=E−e·sinE) y `_eccentric_anomaly_from_mean_deg` (Newton sobre E−e·sinE=M, 60 iteraciones, tol. 1e-12 rad, solo elíptico 0≤e<1) en `aero_orbit_geometry` (módulo por tema); el widget muestra M desde E y E desde M solo con e≥0,01 y el *shim* las re-exporta con identidad verificada por test. Oráculos verificados: M=78,54084409738354° cerrada exacta desde E=90°/e=0,2 y su inversa exacta, 0°/180° exactos, None fuera del rango elíptico, ida-vuelta E→M→E exacta en sintéticos e identidad a 0,0 con las anomalías geométricas directas en el preset ISS. AE-UI-001 sigue PARCIAL: texturas/3D completo no. Puertas sin cambios: NO CERTIFICADO (14 + 51).
+
 ### Ampliación 227 (2026-12-12): Oleada 0/Workbench — ν desde la media en aero_orbit_geometry (AE-UI-001)
 
 - Helper puro `_true_anomaly_from_mean_deg` (Newton sobre E−e·sinE=M con 60 iteraciones y tolerancia 1e-12 rad, solo elíptico 0≤e<1) en `aero_orbit_geometry` (módulo por tema); el widget muestra ν desde M solo con e≥0,01 y el *shim* la re-exporta con identidad verificada por test. Oráculos verificados: ν=101,537° cerrada exacta desde M(E=90°, e=0,2), 0°/180° exactos, None fuera del rango elíptico, ida-vuelta ν→E→M→ν exacta en sintéticos e identidad a 0,0 con la ν geométrica directa en el preset ISS. AE-UI-001 sigue PARCIAL: texturas/3D completo no. Puertas sin cambios: NO CERTIFICADO (14 + 51).
