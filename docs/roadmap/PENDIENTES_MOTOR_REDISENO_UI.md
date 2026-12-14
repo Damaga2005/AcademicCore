@@ -398,7 +398,7 @@ Pantallas del rediseño:
 
 - **Tipo:** Validar
 - **Qué hay que hacer:** Validados 2 de 16 PDF (uno de los 16 es copia del final 2025; quedan 13). 30 apartados: 16 cuadran, 2 no, 5 parciales, 7 no soportados). Repetir tras cada ampliación.
-- **Estado:** en curso: primera tanda procesada (2026-12-14) — ES-41..ES-62 (22 tests) en `tests/test_signals_exam_tanda1.py`, 411 tests de señales en verde, gate en verde; catálogo y parciales en `docs/labs/SIGNALS_EXAMENES_TANDA1.md`. Quedan: siguientes tandas del usuario y los parciales inventariados (figuras/manuscritos no legibles en capa de texto). No cerrar SS-17 hasta completar el corpus.
+- **Estado:** en curso: primera y segunda tandas procesadas (2026-12-14) — ES-41..ES-86 (46 tests nuevos) en `tests/test_signals_exam_tanda1.py` y `tests/test_signals_exam_tanda2.py`; 435 tests de señales en verde y gate global en verde; catálogos en `docs/labs/SIGNALS_EXAMENES_TANDA1.md` y `SIGNALS_EXAMENES_TANDA2.md`. Quedan: siguientes tandas del usuario y los parciales inventariados. No cerrar SS-17 hasta completar el corpus.
 
 #### SS-18 · Catálogo ES de los tests
 
