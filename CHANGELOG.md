@@ -259,6 +259,15 @@
 ## 2026-12-12 — AerospaceLab: módulos por tema de spacecraft_systems (223ª capa)
 
 - Partición del archivo monolítico de sistemas de nave en módulos por tema (`spacecraft_*`, `contact_scheduling`, `optical_pat`, `gnss_ins_navigation`, `mission_operations`, `launch_ascent`) con `spacecraft_systems.py` como fachada re-exportadora; sin cambio de comportamiento. Puertas sin cambios (14 + 51).
+## 2026-12-14 — Circuitos CI-6: cierre formal sin CI de GitHub
+
+Gate: `docs/gates/GATE-CIRCUITS-LAB-CI6-CIERRE-2.md`. **CI-6 cerrada con desviaciones**, por instrucción expresa («haz ci-6 sin ci»); la CI de GitHub no se ha ejecutado y queda como desviación declarada, no como «cumple».
+
+- Re-verificado hoy en worktree limpio desde `793a0c26` (Windows, Python 3.12.10; el árbol principal tenía cambios ajenos sin confirmar y no se ha tocado): alcance CI-6 (`-k ci6`, sin `external`/`slow`/`perf`) **1126 passed, 2 skipped**; las 5 `perf` de §8.15 cumplen en esta máquina (OP `solve_linear_dc` 9,9 ms, OP sellado por `corre` 13,7 ms, AC 0,108 s, transitorio 0,89 s, MC 0,45 s), umbrales sin tocar.
+- `external` (ngspice): **13 skipped**, no hay ngspice en esta máquina. La evidencia con ngspice 42 sigue siendo la de CI6-7 (2026-12-02).
+- Decisión §8.15 no lineal (CI6-7 §6.1): sin dependencia nueva (D11/D13); los objetivos se miden en lineales (las `perf`) y los no lineales grandes quedan en el motor exacto, sin garantía de tiempo: límite declarado.
+- Gummel-Poon estático ya entró el 2026-12-10 (`mna/bjt.py`); quedan GP con cargas y MOS nivel 2 como ampliación D10 de CI-9.
+- Docs sincronizados: cabecera y §21.2.2 de `CIRCUITS_LAB.md`, §8.2, `README.md`.
 
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 1000 tareas (222ª capa)
 

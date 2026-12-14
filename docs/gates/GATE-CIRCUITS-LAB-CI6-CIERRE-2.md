@@ -1,0 +1,96 @@
+# Gate: CI-6 — cierre formal sin CI de GitHub (§8)
+
+Fecha: 2026-12-14 · Spec `docs/labs/CIRCUITS_LAB.md` §8 y §21.2.2 (fila CI-6) ·
+Gate previo `GATE-CIRCUITS-LAB-CI6-7.md` (su §6 es la lista de partida).
+
+> Instrucción del usuario (2026-12-14): «haz ci-6 sin ci». Este cierre se hace
+> **sin ejecutar la CI de GitHub**, y esa exclusión queda como desviación
+> declarada (§4), no como un «cumple».
+
+## 1. Veredicto
+
+**CI-6 se declara cerrada con desviaciones.** El inventario implementable de
+§8 que dejaban abiertos los gates CI6-2…CI6-7 tiene implementación y pruebas
+con oráculos independientes (§2), y en esta sesión se ha re-verificado el
+alcance CI-6 en un worktree limpio desde `793a0c26` (Windows, Python 3.12.10):
+1126 pruebas pasan y las 5 de rendimiento de §8.15 cumplen en esta máquina
+(§3). Quedan los límites declarados de §4/§5.
+
+El árbol principal de la sesión tenía 291 ficheros con cambios ajenos sin
+confirmar (un refactor de nombres en `mathlab/`/`control/`, con un
+`SyntaxError` introducido en `circuits/laplace.py:766`); por eso la
+verificación y este gate se han hecho en worktree limpio, sin tocar ese
+trabajo. Nada de aquí está mergeado al árbol principal.
+
+## 2. Inventario: ítem → evidencia → estado
+
+| Ítem (§8) | Evidencia | Estado |
+|---|---|---|
+| 8 análisis de `corre` con segundo camino (OP, DC, AC, TRAN, MC, WORST, SENS, PARAM + TF, LAZO, OBJETIVO, OPTIM, NOISE) | gates CI6 (núcleo) y CI6-CIERRE (S6-1…S6-7); re-verificado hoy (§3) | hecho |
+| Transitorio BE/TR/BDF2, paso adaptativo, troceado en quiebros, cruces por bisección, continuoión sin reiniciar el integrador | `sim_transitorio`; D2 de CI6-7; hoy | hecho |
+| Medidas de forma de onda completas (§8.9.4) | `sim_medidas` (CI6-2) | hecho |
+| OP no lineal: `.nodeset`, GMIN/source stepping, varias soluciones, `pnjlim` (apagado por defecto), hipótesis de región como paso VERIFY | `sim_op`, `mna/pnjlim.py` (CI6-2, CI6-5) | hecho |
+| AC: Zin/Zout(f), métricas, MF/MG, retardo de grupo, lazo (Tian/Middlebrook), `.tf` | `sim_ac` (CI6-2) | hecho |
+| Paramétrico hasta 3, objetivo, optimizador, TEMP | `sim_parametrico` (CI6-2, CI6-5) | hecho |
+| MC: leyes completas, LOT/DEV, LHS, histograma, tabla MC/WCA/GUM; WCA por sensibilidad | `sim_mc` (CI6-2) | hecho |
+| Fourier/ruido: ventanas, THD+N, SINAD/ENOB, IMD; ruido en `corre` | `sim_fourier`, `ruido_circuito` (CI6-2) | hecho |
+| Cola en hilo aparte, parciales, cancelación/plazo (AC-SIM-003/004), reanudación de **todos** los análisis, botón «arreglar» (AC-SIM-001/002/005/006) | `application/simulacion_cola`, `ui/simulacion_cola`, `sim_control`, `sim_arreglos` (CI6-5, CI6-6, CI6-7) | hecho |
+| Informe (`SimulationReport`) enlazado a ejercicio/tema/maestría, guardado en BD (migración 026) y creado desde la UI | `application/simulacion_maestria`, `PanelEnlaces` (CI6-5…CI6-7) | hecho |
+| Línea `Z`: motor rápido y exacto, todos los análisis, con pérdidas (con/sin distorsión), NF, ruido por Twiss, SPICE T/LTRA | `mna/linea.py`, `mna/rapido.py`, `ac/problem.py` (CI6-6, CI6-7) | hecho, con los límites de §5 |
+| Régimen permanente por disparo: continua, discontinua (Gear; con TR oscila → AC-SIM-006), con líneas, ondas periódicas o con límite | `sim_transitorio.estacionario` (CI6-6, CI6-7) | hecho, con los límites de §5 |
+| Corpus §8.13: 67 circuitos + convertidores conmutados (buck/boost, diodo) + línea LC | `test_circuits_ci6_corpus.py`, `_corpus_conmutados.py` | hecho |
+| T8-1…T8-10 | tabla de CI6-2 §4 (T8-11 es de CI-7/CI-16) | hecho en esos casos |
+| Gummel-Poon **estático** (VAF, VAR, IKF, IKR, ISE/NE, ISC/NC) y RBM/IRB | entró el 2026-12-10/11 en `mna/bjt.py` (fuera ya de la lista de CI6-7 §6.0); pruebas `test_circuits_mna_bjt_early.py`, `test_circuits_spice_bjt_rbb.py` | hecho |
+| Rendimiento §8.15 | medido hoy en esta máquina (§3.2) | cumple (en lineales; ver §4) |
+
+## 3. Comprobaciones ejecutadas hoy (2026-12-14)
+
+Worktree limpio desde `793a0c26`, Windows, Python 3.12.10, `Qt offscreen`.
+**No es CI de GitHub ni suite completa.**
+
+| Orden | Resultado |
+|---|---|
+| `python -m pytest -q -p no:cacheprovider -o addopts='' tests/ -k ci6 -m 'not external and not slow and not perf' -n 4` | **1126 passed, 2 skipped** (830,8 s) |
+| `python -m pytest -q -p no:cacheprovider -o addopts='' -m perf tests/test_circuits_ci6_perf.py -s` | **5 passed**: OP `solve_linear_dc` 9,9 ms; OP por `corre` sellado 13,7 ms; AC 200×100 0,108 s; transitorio 10⁴×50 0,89 s; MC 10³×50 0,45 s (umbrales sin tocar) |
+| `python -m pytest -q -p no:cacheprovider -o addopts='' -m external tests/test_circuits_ci6_ngspice.py tests/test_circuits_ci6_linea_spice.py` | **13 skipped**: ngspice no está instalado en esta máquina; no ejecutado hoy |
+
+La evidencia con ngspice 42 sigue siendo la de los gates CI6-2…CI6-7
+(OP/AC/TRAN y línea: LTRA, 1,8·10⁻⁴ V; CA 19/19 frecuencias). No se ha vuelto
+a medir en Linux/3.13 ni en el «equipo de referencia» abstracto del spec; sí
+en esta máquina.
+
+## 4. Desviaciones y decisión sobre §8.15 no lineal (CI6-7 §6.1)
+
+1. **Sin CI de GitHub**, por instrucción expresa. El pipeline remoto no se ha
+   ejecutado; la suite completa (35k pruebas) tampoco se ha pasado hoy: solo
+   el alcance CI-6 de §3.
+2. **§8.15 con no lineales grandes — decisión de cierre (2026-12-14):** no se
+   añade ninguna dependencia (D11/D13 ya decididas). Los objetivos se miden
+   con `test_circuits_ci6_perf.py` sobre circuitos lineales —el OP de
+   100 nodos del spec es lineal por definición, y AC/transitorio/MC usan el
+   dominio lineal del motor rápido—. Los circuitos no lineales grandes
+   (>≈50 nodos) quedan en el motor exacto en `Decimal`: **sin garantía de
+   tiempo** a ese tamaño. Es un límite declarado, no un «cumple».
+3. **Gummel-Poon con cargas** (CJE/CJC/TF… en transitorio y pequeña señal) y
+   **MOSFET nivel 2**: siguen sin implementar en el motor MNA. La decisión D10
+   los deja como ampliables por `.model` sobre el nivel de aula
+   (Ebers-Moll/GP estático y MOS nivel 1), y son modelos de dispositivo de
+   CI-9 (§9/§10), no de la orquestación de simulación de §8. Quedan como
+   límites declarados de este cierre y trabajo de CI-9.
+4. ngspice no ejecutado hoy (13 skipped, §3).
+5. Ajeno a CI-6: `test_el_documento_generado_esta_al_dia` (matriz trazable)
+   ya fallaba en `793a0c26` limpio, sin los cambios de este gate (deriva en
+   filas CI-AN); no se ha regenerado aquí. `test_architecture.py` y
+   `test_f4_security.py` sí pasan con este gate.
+
+## 5. Lo que este gate no prueba
+
+- Que el disparo converja en general, ni que los tramos de línea con
+  distorsión sean exactos (aproximación comprobada contra el doble de tramos
+  y contra la línea distribuida en régimen senoidal; CI6-7 §3).
+- La línea multiconductor, la dispersión de líneas planares y R(f) por efecto
+  pelicular: fuera del alcance de CI-6 (spec §5/§11; CI-10).
+- La exportación de la línea con pérdidas contrastada con ngspice en esta
+  sesión: la evidencia es la del 2026-12-02 (CI6-7 §3).
+- La UI se prueba sin pantalla (Qt `offscreen`).
+- Que nada de §8 sea correcto fuera de los circuitos y casos nombrados.
