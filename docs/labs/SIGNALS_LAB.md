@@ -2208,7 +2208,7 @@ Estimadores: Kaiser de ventana `88`; Herrmann (equirrizado) `52,5`. `δ_p = 0,05
 
 ---
 
-*Fin del documento. Estado: decisiones D1 a D24 aprobadas por el usuario; **no se ha iniciado ninguna implementación** y no se ha modificado nada del repositorio ni de OneDrive o `guias_upc` (solo lectura). Pendiente fuera de este documento: enunciados de P3 y P8 (D22), exámenes de Tratamiento de la Señal si existen (prioridades de SG-14), la D12 de `MATH_LAB.md` (temas sin asignar) y el destino físico de `dsp/` tras CI-R. Para empezar: indicar «arranca SG-0».*
+*Fin del documento. Estado: decisiones D1 a D24 aprobadas por el usuario; **no se ha iniciado ninguna implementación** y no se ha modificado nada del repositorio ni de OneDrive o `guias_upc` (solo lectura). Pendiente fuera de este documento: enunciados de P3 y P8 (D22), exámenes de Tratamiento de la Señal si existen (prioridades de SG-14), la D12 de `MATH_LAB.md` (temas sin asignar) y el destino físico de `dsp/` tras CI-R. Para empezar: indicar «arranca SG-0». **[Superado por la implementación: el laboratorio se completó en la rama signals/lab-complete; el estado vigente es el de los §§34–41 y `SIGNALS_COVERAGE_MATRIX.md`.]***
 
 ---
 

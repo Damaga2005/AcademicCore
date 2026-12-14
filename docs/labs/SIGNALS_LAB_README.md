@@ -1,9 +1,9 @@
 # Manual Técnico y Guía de Auditoría: Laboratorio de Señales y Sistemas (SIGNALS_LAB)
 
 > Ver matriz de cobertura: [`SIGNALS_COVERAGE_MATRIX.md`](SIGNALS_COVERAGE_MATRIX.md).
-> **Estado**: núcleo de señales implementado; cobertura global parcial y sin certificación de familia (véase `SIGNALS_LAB.md` §§34–41).  
+> **Estado**: núcleo SST y bloque TRS 230918 implementados y verificados en la rama `signals/lab-complete` (matriz trazable en `SIGNALS_COVERAGE_MATRIX.md`, gate global en CI).
 > **Rama oficial**: `main` (el desarrollo histórico ocurrió en `claude/signals-lab`; `docs/testing/CI.md` fija `main` como única línea canónica).  
-> **Suite de pruebas**: 186 pruebas en `tests/test_signals*.py` (14 ficheros) pasaron en local en 2026-10-23; sin CI remoto. No se publica un total vigente.  
+> **Suite de pruebas**: 373 pruebas (`tests/test_signals*.py` + `test_circuits_trs2*`) en verde en la ejecución de cierre de la rama (0 fallos, 2 skipped); las cifras 186 (2026-10-23) y 127 (2026-10-16) citadas más abajo son snapshots históricos fechados.
 > **Referencia académica**: Asignaturas *Senyals i Sistemes* (230913), *Tractament del Senyal* (230918), Grado en Ingeniería Electrónica / Telecomunicaciones, Universitat Politècnica de Catalunya (UPC - ETSETB / EEBE).  
 > **Especificación maestra**: [`docs/labs/SIGNALS_LAB.md`](SIGNALS_LAB.md) (Decisiones D1 a D24 aprobadas).
 > **Auditoría técnica completa**: [`docs/labs/SIGNALS_LAB_AUDIT_2026-12-11.md`](SIGNALS_LAB_AUDIT_2026-12-11.md).
@@ -12,7 +12,7 @@
 
 ## Auditoría documental 2026-12-11
 
-La especificación maestra §§34–41 reconcilia código, continuaciones UPC y fronteras entre Señales, TRS 230918, Comunicaciones, Circuitos y Aerospace. Las 186 pruebas indicadas más abajo son un resultado local histórico de 2026-10-23, no un total vigente. La UI actual tiene 12 pestañas; los nombres internos de transmisión no deben confundirse con la asignatura oficial TRS (Tractament del Senyal).
+La especificación maestra §§34–41 reconcilia código, continuaciones UPC y fronteras entre Señales, TRS 230918, Comunicaciones, Circuitos y Aerospace. Las cifras de pruebas anteriores a esta rama (186 en 2026-10-23, 127 en 2026-10-16) son snapshots históricos fechados; el total vigente ejecutado en el cierre es de 373. La UI actual tiene 17 pestañas; los nombres internos de transmisión no deben confundirse con la asignatura oficial TRS (Tractament del Senyal).
 
 ## 1. Principios Arquitectónicos y Reglas de Implementación
 
@@ -29,7 +29,7 @@ Para auditar y revisar este laboratorio de forma rigurosa, se deben considerar l
    - Si NumPy está instalado en el entorno, `BackendAdapter` lo detecta de forma transparente para aceleración vectorial, pero las pruebas registradas en `SIGNALS_LAB.md` pasan en pure-Python en la medición local de 2026-10-23 (186 pruebas; el "100% de 91" es un snapshot de 2026-10-16, no un recuento vigente).
 
 3. **Aislamiento absoluto de ramas (`git worktree`):**
-   - El desarrollo se realiza de forma estricta e independiente en la rama `claude/signals-lab`.
+   - El desarrollo se realiza de forma estricta e independiente en una rama de trabajo aislada (hoy `signals/lab-complete`; el desarrollo histórico ocurrió en `claude/signals-lab`).
    - Las ramas `main` y `claude/circuits-continuacion` permanecen completamente intactas e inalteradas.
 
 4. **Sistema de pruebas en tres niveles:**
@@ -316,8 +316,8 @@ signals = app.signals
 
 ## 4. Panel de Interfaz de Usuario y Motor Gráfico de Alta Fidelidad
 
-### 4.1 Catálogo de los 16 Motores Gráficos Especializados (`src/academic_core/ui/signals_plots.py`)
-El catálogo actual contiene 16 widgets nativos (`QPainter`) y 16 exportadores vectoriales SVG independientes. Es una cobertura visual amplia, pero no equivale a demostrar que el 100% de las figuras de cualquier asignatura o examen esté cubierto:
+### 4.1 Catálogo de los 22 widgets gráficos especializados (módulos por tema en `src/academic_core/ui/`, con `signals_plots.py` como shim)
+El catálogo actual contiene 22 widgets nativos (`QPainter`) y 17 exportadores vectoriales SVG independientes, repartidos en módulos por tema (`pole_zero_plots`, `time_plots`, `spectrum_plots` y sus submódulos por widget, `constellation_plots` y sus submódulos, `rf_plots` y sus submódulos) con `signals_plots.py` como shim reexportador. Es una cobertura visual amplia, pero no equivale a demostrar que el 100% de las figuras de cualquier asignatura o examen esté cubierto:
 
 1. **`PoleZeroPlotWidget` / `export_pole_zero_svg`**: Plano complejo $Z$ y $s$, círculo unidad, polos, ceros, multiplicidades y sombreado general de ROC.
 2. **`StemPlotWidget` / `export_stem_svg`**: Gráfico discreto *stem-and-leaf* multiserie ($x[n], h[n], y[n]$) con envolvente continua.
@@ -361,7 +361,7 @@ El catálogo actual contiene 16 widgets nativos (`QPainter`) y 16 exportadores v
     - Líneas guía del piso de ruido térmico $N_{\text{floor}}$ y umbral de sensibilidad del receptor $P_{\text{sens}}$.
     - Acotación visual del Margen de Desvanecimiento (Fade Margin), resaltado en verde (enlace viable) o rojo (no viable).
 
-### 4.2 Panel Interactivo de 12 pestañas (`SignalsLabPanel`)
+### 4.2 Panel Interactivo de 17 pestañas (`SignalsLabPanel`)
 Implementado en [`src/academic_core/ui/signals_lab.py`](file:///C:/Users/dmart/Documents/AcademicCore-signals/src/academic_core/ui/signals_lab.py), cuenta con divisor responsive `QSplitter` en cada pestaña con controles a la izquierda, pestañas gráficas especializadas en la parte superior derecha y el informe analítico inferior:
 1. **1. Muestreo y Aliasing**: Muestras $x[n]$ con envolvente continua y espectro replicado $X_s(f)$ con detección de aliasing.
 2. **2. Sistemas LTI y Plano Z**: Diagrama de polos/ceros/ROC en plano Z y diagrama de Bode de magnitud y fase.
@@ -375,6 +375,11 @@ Implementado en [`src/academic_core/ui/signals_lab.py`](file:///C:/Users/dmart/D
 10. **10. Comunicaciones: Ruido y Enlace RF**: Cascada de Friis multietapa, cálculo exhaustivo del balance de enlace (EIRP, pérdidas de trayectoria, sensibilidad, margen) y Carta de Smith RF para adaptación.
 11. **11. Laboratorio Acústico y Audio Real**: WAV, tonos/chirp/ruido, aliasing audible, cuantización/dither, filtros, DTMF y reproducción.
 12. **12. Síntesis de Fourier y Gibbs**: síntesis por armónicos, ventanas/suavizado, sobreoscilación de Gibbs y demostrador de incertidumbre de Gabor.
+13. **13. Procesos, Detección y Estimación**: escena AR(1) sembrada (autocorrelación teórica vs estimada) y prestaciones analíticas de detección binaria.
+14. **14. Wiener y Filtrado Adaptativo**: diseño de Wiener causal y adaptación NLMS sobre señal deseada conocida.
+15. **15. Transformadas y Compresión**: DWT Haar/db2 con error de reconstrucción, PSNR de imagen DCT y coeficientes LPC.
+16. **16. OFDM, FEC y MIMO**: BER OFDM sembrada por modulación/SNR/CSI y capacidad MIMO del canal de ejemplo.
+17. **17. Sincronización, Sensores y Punto Fijo**: CFO por Kay y PLL, haz DAS a un ángulo dado y error de FIR en punto fijo.
 
 ---
 
