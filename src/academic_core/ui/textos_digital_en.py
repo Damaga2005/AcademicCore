@@ -2952,7 +2952,7 @@ EN: dict[str, str] = {
     "mensaje.dd.lectura.rejilla_mapa_no_rectangular": "the map grid is not rectangular",
     "mensaje.dd.lectura.rotulo_leido_como": "label «{t}» read as «{limpio}»",
     "mensaje.dd.lectura.solo_lecturas_ocr_pudo": "only one of the OCR readings could be interpreted ({error})",
-    "mensaje.dd.lectura.solo_mapas_2_4": "only maps of 2 to 4 variables",
+    "mensaje.dd.lectura.solo_mapas_2_4": "only maps of 2 to 5 variables",
     "mensaje.dd.lectura.tiene_alto_mayuscula": "«{t}» has the height of a capital letter",
     "mensaje.dd.lectura.tramo_no_igual_1": "segment {v} is not equal to segment 1 (they differ at {v2}): check the reading",
     "mensaje.dd.lectura.usa_no_estan": "it uses {v}, which are not in {nombre}",

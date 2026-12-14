@@ -599,8 +599,8 @@ def leer_karnaugh(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
                     if len(nuevo) == 2:
                         textos[r][k] = (nuevo, 0.0)
     # (después de las relecturas: un código mal leído ya se ha corregido)
-    cabecera = (all(re.fullmatch(r"[01]{1,2}", textos[0][k][0].strip()) for k in range(1, len(textos[0])))
-                and all(re.fullmatch(r"[01]{1,2}", f[0][0].strip()) for f in textos[1:]))
+    cabecera = (all(re.fullmatch(r"[01]{1,3}", textos[0][k][0].strip()) for k in range(1, len(textos[0])))
+                and all(re.fullmatch(r"[01]{1,3}", f[0][0].strip()) for f in textos[1:]))
     # y que sean de verdad códigos Gray (medido: un mapa con valores «0 1 1 0» en la primera
     # fila y «0 1 1 1» en la primera columna, final de Fa18 de ECE 2020, se tomaba por
     # cabecera y la esquina se llenaba con los rótulos de fuera)

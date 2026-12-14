@@ -121,6 +121,7 @@ DL-11 sigue **no aceptado** (los secuenciales y el manuscrito tampoco llegan).
 | Oleada R8 (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | esquemas+MSI+secuencial+ANSI+R7+R8+R9 a R13+umbral: **415 passed, 34 skipped, 4 xfailed** (1 fallo de umbral ya corregido en docs); esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); R8 solo: latch UCSD coincide, P4 discrep marcada, UCI sin soporte |
 | Oleada NOT girado (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | esquemas+MSI+secuencial+ANSI+R7+R8+R9 a R13+umbral: **418 passed, 34 skipped, 3 xfailed**; esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); R8: P1 y P4 coinciden (secuenciales 2/6) |
 | Oleada geometria (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | esquemas+ANSI+secuencial+R8+R9: **259 passed, 12 skipped**; esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); sin cambio de recuentos |
+| Oleada mapas 5 vars (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | Karnaugh+lectura+R7: **384 passed, 11 skipped, 1 xfailed**; sin cambio de recuentos (Bristol 4x8 y R12-f sin soporte documentados) |
 | CI de GitHub | **no ejecutada** (facturación de la cuenta, como en DL-12) |
 
 ### 1.1 Estado final
@@ -1689,6 +1690,9 @@ Tres ajustes de tolerancia en `lectura_esquema`, medidos persiguiendo la entrada
 - La salida junto a una burbuja se mide hasta el borde lejano real del anillo (`ax + r`, con `x1 + 2r` de respaldo) y la burbuja se asocia al pin por solape de su borde con la zona del pin, no por cercanía del centro; con burbuja presente la tolerancia de salida crece en un trazo.
 
 Sin cambio en ningún recuento (§3.27 sigue: UCI sin soporte, ahora por OCR de nombres a esa ampliación); la regresión de esquemas ANSI/IEC, R8 y R9 queda verde tras los ajustes.
+## 3.30 Mapas: códigos de 3 bits y hasta 5 variables en el dominio (Bristol 4x8 sigue sin soporte)
+
+El dominio acepta ahora códigos de hasta 3 bits y mapas de hasta 5 variables (`lectura._CODIGO`, `_LETRAS` a 3 letras, límite 2-5), con el mismo cambio en la comprobación de cabecera de la aplicación. Sin cambio en ningún recuento: el mapa de Bristol de 5 variables en una rejilla de 4x8 sigue sin soporte porque el rótulo «ABC» y los códigos «000/001» se funden en un solo rótulo («ARG0001») del que no salen dos códigos asignables a sus columnas (falla cerrado), y el de Toronto Q1(ii)-f sigue sin soporte porque «X1X2» se lee «XX» con los subíndices pegados a la diagonal. El mapa g de Q1(ii) sí lee desde §3.29 (zona ampliada).
 ## 4. Lo que NO está demostrado (ni hecho)
 
 - **Latches, biestables y multiplexores 2ⁿ:1 en esquemas** (§3.16): 0 de 6 ejercicios

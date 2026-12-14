@@ -147,7 +147,7 @@ TEXTOS = {
     "dd.lectura.variable_esta_vez_filas": "una variable está a la vez en filas y columnas o repetida",
     "dd.lectura.codigos_no_son_codigo": "los códigos de las {eje} ({v}) no son un código Gray de {n} variables",
     "dd.lectura.mapa_no_tiene_tantas": "el mapa no tiene tantas filas y columnas como códigos",
-    "dd.lectura.solo_mapas_2_4": "solo mapas de 2 a 4 variables",
+    "dd.lectura.solo_mapas_2_4": "solo mapas de 2 a 5 variables",
     # añadidas con el convertidor (DL-13 corte 21)
     "dd.lectura.a.pequena_alta": "«{t}» pequeña y alta → «*»",
     "dd.lectura.a.media_altura": "«'» a media altura → «*»",
@@ -1357,8 +1357,8 @@ class LecturaKarnaugh:
         return self.tabla is None or bool(self.dudosos) or bool(self.avisos)
 
 
-_CODIGO = re.compile(r"[01]{1,2}")
-_LETRAS = re.compile(r"[A-Za-z]{1,2}")
+_CODIGO = re.compile(r"[01]{1,3}")
+_LETRAS = re.compile(r"[A-Za-z]{1,3}")
 
 
 def _es_gray(codigos: Sequence[str]) -> bool:
@@ -1741,7 +1741,7 @@ def leer_karnaugh(celdas: Sequence[Sequence[Celda]], columnas: Sequence[tuple[in
     if len(cuerpo) != len(cf) or len(cuerpo[0]) != len(cc):
         return falla(_m("dd.lectura.mapa_no_tiene_tantas"),
                      cols=cols, fils=fils, cc=cc, cf=cf)
-    if not 2 <= len(nombres_) <= 4:
+    if not 2 <= len(nombres_) <= 5:
         return falla(_m("dd.lectura.solo_mapas_2_4"), cols=cols, fils=fils, cc=cc, cf=cf)
     conf = min([c.confianza for f in cuerpo for c in f] + [e.confianza for e in etqs] or [0])
     orden = tuple(sorted(nombres_))
