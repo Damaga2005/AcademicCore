@@ -311,3 +311,24 @@ def test_pn_procedencia_residuos():
     assert "YYLT" in dx.PROCEDENCIA_PN_EXOMOL["fuente"]
     assert dx.PROCEDENCIA_PN_EXOMOL["residuo_max_cm1_dominio"] == pytest.approx(0.31401153274055105, rel=1e-9)
     assert dx.PN_CRUDOS_CM1["A1"] == pytest.approx(1336.9871, abs=0.01)
+
+
+def test_mgo_cuarto_desde_exomol():
+    # Niveles transcritos LiTY (24Mg16O): (1,1)=775.87108,
+    # (0,1)=1.144048, (2,2)=1542.505391 cm-1. R(0) contra E(1,1).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_mgo_cm1(1, 1) == pytest.approx(775.87108, abs=0.05)
+    assert dx.nivel_mgo_cm1(0, 1) == pytest.approx(1.144048, abs=0.01)
+    assert dx.nivel_mgo_cm1(2, 2) == pytest.approx(1542.505391, abs=0.05)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_mgo_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(775.87108, abs=0.05)
+
+
+def test_mgo_dominio_declarado():
+    # El nivel v=6 de LiTY esta perturbado (salto en G(v)): el ajuste se
+    # declara solo para v<=4/J<=20 con el residuo medido en la procedencia.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_MGO_EXOMOL["residuo_max_cm1_dominio_v4_J20"] == pytest.approx(0.165510081557386, rel=1e-9)
+    assert "v<=4" in dx.PROCEDENCIA_MGO_EXOMOL["dominio"]
+    assert dx.MGO_CRUDOS_CM1["A1"] == pytest.approx(782.0620953890462, rel=1e-12)
