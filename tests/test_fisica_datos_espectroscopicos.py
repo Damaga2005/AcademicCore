@@ -694,3 +694,33 @@ def test_nacl37_procedencia_residuos():
     assert "23Na37Cl" in dx.PROCEDENCIA_NACL37_EXOMOL["isotopologo"]
     assert dx.PROCEDENCIA_NACL37_EXOMOL["residuo_max_cm1_dominio"] == pytest.approx(0.10540036240263362, rel=1e-9)
     assert dx.NACL37_CRUDOS_CM1["A1"] == pytest.approx(360.46284582435914, rel=1e-12)
+
+
+def test_kcl37_cuarto_desde_exomol():
+    # Niveles transcritos Barton (39K37Cl): (1,1)=273.806909,
+    # (0,1)=0.249175, (2,2)=545.555117 cm-1. R(0) contra E(1,1).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_kcl37_cm1(1, 1) == pytest.approx(273.806909, abs=0.02)
+    assert dx.nivel_kcl37_cm1(0, 1) == pytest.approx(0.249175, abs=0.005)
+    assert dx.nivel_kcl37_cm1(2, 2) == pytest.approx(545.555117, abs=0.02)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_kcl37_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(273.806909, abs=0.02)
+
+
+def test_kcl37_sexto_desde_exomol():
+    # Mismo ajuste a sexto orden: spot (2,2) y R(0) contra el nivel Barton.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_kcl37_sexto_cm1(2, 2) == pytest.approx(545.555117, abs=0.02)
+    assert dx.PROCEDENCIA_KCL37_SEXTO["residuo_max_cm1_dominio"] == pytest.approx(0.03264857669819321, rel=1e-9)
+    r = _calc("niveles_moleculares_sexto_orden", dx.entrada_kcl37_sexto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(273.806909, abs=0.02)
+
+
+def test_kcl37_procedencia_residuos():
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert "Barton" in dx.PROCEDENCIA_KCL37_EXOMOL["fuente"]
+    assert "39K37Cl" in dx.PROCEDENCIA_KCL37_EXOMOL["isotopologo"]
+    assert dx.PROCEDENCIA_KCL37_EXOMOL["residuo_max_cm1_dominio"] == pytest.approx(0.03264977677326897, rel=1e-9)
+    assert dx.KCL37_CRUDOS_CM1["A1"] == pytest.approx(275.8793, abs=0.01)
