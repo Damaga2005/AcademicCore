@@ -142,8 +142,25 @@ def _marcos(b, g: int):
     buenos = []
     for c in out:
         lados = (b[c.y0 - 1, c.x0:c.x1], b[c.y1, c.x0:c.x1], b[c.y0:c.y1, c.x0 - 1], b[c.y0:c.y1, c.x1])
-        if all(len(s) and s.mean() > 0.8 for s in lados):
-            buenos.append(c)
+        if not all(len(s) and s.mean() > 0.8 for s in lados):
+            continue
+        # el hueco entre cables también tiene los cuatro lados de tinta, pero sus lados son
+        # cables que siguen más allá de las esquinas (medido a 300 ppp: los bucles de las
+        # entradas del mux de 8 de LSU EE 2720 salían como marcos «1»..«5» y rompían la
+        # lectura); en un marco de verdad la tinta se acaba en las esquinas
+        h, w = b.shape
+        def hay(f0, f1, c0, c1):
+            f0, f1 = max(0, f0), min(h, f1)
+            c0, c1 = max(0, c0), min(w, c1)
+            return f1 > f0 and c1 > c0 and bool(b[f0:f1, c0:c1].any())
+        salientes = sum((
+            hay(c.y0 - g - 1, c.y0, c.x0 - 8 * g, c.x0 - 4 * g), hay(c.y0 - 8 * g, c.y0 - 4 * g, c.x0 - 2, c.x0),
+            hay(c.y0 - g - 1, c.y0, c.x1 + 4 * g, c.x1 + 8 * g), hay(c.y0 - 8 * g, c.y0 - 4 * g, c.x1, c.x1 + 2),
+            hay(c.y1, c.y1 + g + 1, c.x0 - 8 * g, c.x0 - 4 * g), hay(c.y1 + 4 * g, c.y1 + 8 * g, c.x0 - 2, c.x0),
+            hay(c.y1, c.y1 + g + 1, c.x1 + 4 * g, c.x1 + 8 * g), hay(c.y1 + 4 * g, c.y1 + 8 * g, c.x1, c.x1 + 2)))
+        if salientes >= 3:
+            continue
+        buenos.append(c)
     return buenos
 
 
@@ -793,7 +810,11 @@ def _letras_pegadas(b, g: int, lab_c, pequenas_c):
     altos = sorted(c.y1 - c.y0 for _k, c in pequenas_c if c.y1 - c.y0 > 2 * g + 1)
     if not altos:
         return lab_c, pequenas_c
-    alto = altos[len(altos) // 2]
+    # tercer cuartil, no la mediana: con pocas componentes la mediana puede ser un
+    # fragmento y dejar fuera las letras con ascendente, que miden 1,4 veces la altura
+    # de una letra sin ascendente (medido: la «b» de LSU P3b a 300 ppp, 33 px frente a
+    # una mediana de 18; «a» y «c» miden 24)
+    alto = altos[3 * len(altos) // 4]
     pequenos = np.zeros(int(lab_c.max()) + 1, bool)
     for k, _c in pequenas_c:
         pequenos[k] = True

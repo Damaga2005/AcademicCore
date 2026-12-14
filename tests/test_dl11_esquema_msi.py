@@ -154,12 +154,13 @@ def test_pines_por_filas(texto, esperado):
 
 
 @pytest.mark.parametrize(("texto", "esperado"), [
-    ("DEC", (None, None, None)), ("2:4", (2, None, None)), ("3 x 8", None), ("3X8", (3, None, None)),
-    ("24", (2, None, None)), ("38", (3, None, None)),
-    ("DEC | 0 | A1 | 1 | 2 | A0 | 3", (None, (1, 0), (0, 1, 2, 3))),
-    ("DEC | 0 | AL | 1 | 2 | AO | 3", (None, (1, 0), (0, 1, 2, 3))),  # «1» y «0» mal leídos
-    ("2:4 | Y3 | S0 | Y2 | Y1 | S1 | Y0", (2, (0, 1), (3, 2, 1, 0))),
-    ("2:4 | 0 | 1 | 2", (2, None, None)),          # faltan salidas: el orden no se lee
+    ("DEC", (None, None, None, False)), ("2:4", (2, None, None, False)), ("3 x 8", (3, None, None, False)),
+    ("3X8", (3, None, None, False)), ("3 X 8 | decoder | msb | Isb | EN", (3, None, None, True)),
+    ("24", (2, None, None, False)), ("38", (3, None, None, False)),
+    ("DEC | 0 | A1 | 1 | 2 | A0 | 3", (None, (1, 0), (0, 1, 2, 3), False)),
+    ("DEC | 0 | AL | 1 | 2 | AO | 3", (None, (1, 0), (0, 1, 2, 3), False)),  # «1» y «0» mal leídos
+    ("2:4 | Y3 | S0 | Y2 | Y1 | S1 | Y0", (2, (0, 1), (3, 2, 1, 0), False)),
+    ("2:4 | 0 | 1 | 2", (2, None, None, False)),          # faltan salidas: el orden no se lee
     ("2:5", None), ("DFF", None), ("DEC Q", None), ("", None), ("A", None),
 ])
 def test_decodificador_por_texto(texto, esperado):

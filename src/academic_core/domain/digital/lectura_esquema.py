@@ -471,21 +471,53 @@ def decodificador_por_texto(texto: str):
     palabras = [w for f in filas for w in f]
     if not palabras:
         return None
+    # el titulo en tres palabras se funde en una (medido: OCR de LSU a 300 ppp)
+    fundidas = []
+    i = 0
+    while i < len(palabras):
+        w = palabras[i]
+        if (i + 2 < len(palabras) and len(w) == 1 and w.isdigit() and palabras[i + 1] in ("X", "×", ":", "-")
+                and len(palabras[i + 2]) == 1 and palabras[i + 2].isdigit()):
+            fundidas.append(w + palabras[i + 1] + palabras[i + 2])
+            i += 3
+        elif (i + 1 < len(palabras) and len(w) == 2 and w[0].isdigit() and w[1] in "X×:-"
+                and len(palabras[i + 1]) == 1 and palabras[i + 1].isdigit()):
+            fundidas.append(w + palabras[i + 1])
+            i += 2
+        elif (i + 1 < len(palabras) and len(w) == 1 and w.isdigit() and len(palabras[i + 1]) == 2
+                and palabras[i + 1][0] in "X×:-" and palabras[i + 1][1].isdigit()):
+            fundidas.append(w + palabras[i + 1])
+            i += 2
+        else:
+            fundidas.append(w)
+            i += 1
+    palabras = fundidas
     # el título solo, leído sin los dos puntos («24»): también vale
     if len(palabras) == 1 and palabras[0] in ("12", "24", "38"):
-        return int(palabras[0][0]), None, None
+        return int(palabras[0][0]), None, None, False
     n = None
     titulo = False
+    con_en = False
     entradas: list[int] = []
     salidas: list[int] = []
     for w in palabras:
         mt = _DEC_TITULO.match(w)
-        if mt and not titulo:
-            titulo = True
-            if mt.group(1):
-                n = int(mt.group(1))
-                if 2 ** n != int(mt.group(2)):
-                    return None
+        if mt:
+            if not titulo:
+                titulo = True
+                if mt.group(1):
+                    n = int(mt.group(1))
+                    if 2 ** n != int(mt.group(2)):
+                        return None
+            continue
+        if w in ("EN", "ENABLE"):
+            con_en = True
+            continue
+        if w == "MSB":
+            entradas.append(99)
+            continue
+        if w in ("LSB", "ISB"):
+            entradas.append(0)
             continue
         me = _DEC_ENTRADA.match(w)
         ms = _DEC_SALIDA.match(w)
@@ -498,6 +530,8 @@ def decodificador_por_texto(texto: str):
             return None
     if not titulo:
         return None
+    if n is not None:
+        entradas = [n - 1 if e == 99 else e for e in entradas]
     ent = tuple(entradas) if entradas and sorted(entradas) == list(range(len(entradas))) else None
     sal = tuple(salidas) if salidas and sorted(salidas) == list(range(len(salidas))) else None
     # con el título diciendo n, unos nombres que no son todos se quedan sin leer
@@ -505,7 +539,7 @@ def decodificador_por_texto(texto: str):
         ent = None
     if n is not None and sal and len(sal) != 2 ** n:
         sal = None
-    return n, ent, sal
+    return n, ent, sal, con_en
 
 
 def _simbolo_ocr(texto: str) -> str | None:
@@ -964,6 +998,20 @@ def _mux_por_codigos(rotulos: Sequence[RotuloE], segmentos: Sequence[SegmentoE],
     return salen
 
 
+
+def _mux_por_forma(segmentos, g, anillos=()):
+    salen = []
+    verticales = [sg for sg in segmentos if sg.x0 == sg.x1 and sg.y1 - sg.y0 >= 8 * g]
+    for li in verticales:
+        for ld in sorted((sg for sg in verticales if li.x0 < sg.x0 < li.x0 + 40 * g), key=lambda sg: sg.x0):
+            if not ld.y1 - ld.y0 < li.y1 - li.y0:
+                continue
+            mux = _mux_lados(li, ld, segmentos, g, anillos)
+            if mux is not None:
+                salen.append(mux)
+                break
+    return salen
+
 _BLOQUES_MSI = frozenset({"MUX", "DEMUX", "DMUX", "DEC", "DECODER", "ENC", "ENCODER"})
 _ANCHO_PIN = re.compile(r"[xX×]\s?[0-9]{1,2}")
 #: lo que el OCR lee de «x1» dentro del marco de un pin (medido: «x1», «x», «1»)
@@ -1023,6 +1071,14 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                 cods_s)
         rotulos = [o for o in rotulos if o not in cods_r and not (caja[0] <= (o.x0 + o.x1) // 2 <= caja[2]
                                                                   and caja[1] <= (o.y0 + o.y1) // 2 <= caja[3])]
+        muxes.append((caja, sels, arriba, cods))
+    for caja, contorno, sels, arriba in _mux_por_forma(segmentos, g, anillos):
+        if any(c[0] == caja for c in muxes):
+            continue
+        segmentos = [sg for sg in segmentos if sg not in contorno]
+        cods = _codigos_dentro(rotulos, caja, len(sels))
+        rotulos = [o for o in rotulos if not (caja[0] <= (o.x0 + o.x1) // 2 <= caja[2]
+                                              and caja[1] <= (o.y0 + o.y1) // 2 <= caja[3])]
         muxes.append((caja, sels, arriba, cods))
     # biestables dibujados con trazos: una caja (el triángulo del reloj puede cortar su lado
     # izquierdo) con los nombres de sus pines dentro; se quitan la caja, sus nombres y el
@@ -1166,6 +1222,10 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
         junto = junto or any(encima(ro, x, y) for x, y in arriba_libres.values())
         if not junto or not ro.texto:
             continue                      # (un trozo de trazo sin letras no es un nombre)
+        if ro.texto in ("l", "I") and not ro.raya and ro.confianza < umbral:
+            elems.append(_Elem(ro.x0, ro.y0, ro.x1, ro.y1, "terminal", "1", "rotulo"))
+            dudosas.append(_m("dd.esquema.nombre_dudoso", t=ro.texto, p=ro.confianza))
+            continue
         if ro.texto in CONSTANTES and not ro.raya:
             # una constante 0/1 escrita en el extremo de un cable de entrada
             elems.append(_Elem(ro.x0, ro.y0, ro.x1, ro.y1, "terminal", ro.texto, "rotulo"))
@@ -1203,7 +1263,7 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
             continue                      # el círculo de un terminal «(F)» (UW CSE 369)
         salida = False
         for k, el in enumerate(elems):
-            if el.tipo not in ("rotulo", "simbolo") and el.y0 <= ay <= el.y1 and _cerca(ax, el.x1, r + t):
+            if el.tipo not in ("rotulo", "simbolo") and el.y0 <= ay <= el.y1 and _cerca(ax, el.x1, r + t) and ax >= el.x1 - g and r <= 5 * g:
                 negada[k] = salida = True
         if salida:
             continue                      # la burbuja de salida de una puerta no es de otra
@@ -1453,10 +1513,11 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
             continue
         sal = _por_pin(salida_y.get(k, []), t)
         ent = _por_pin(entradas_de.get(k, []), t)
-        n_dec, _pesos, _nums = el.codigos
+        n_dec, _pesos, _nums, con_en = el.codigos
         if negada[k]:
             return LecturaEsquema(error=_m("dd.esquema.decodificador_negado", x=el.x0, y=el.y0))
-        if not 1 <= len(ent) <= 3 or len(sal) != 2 ** len(ent) or (n_dec is not None and n_dec != len(ent)):
+        n_sel = len(ent) - 1 if con_en else len(ent)
+        if not 1 <= n_sel <= 3 or len(sal) != 2 ** n_sel or (n_dec is not None and n_dec != n_sel):
             return LecturaEsquema(error=_m("dd.esquema.decodificador_pines", x=el.x0, y=el.y0, n=len(ent), m=len(sal)))
         dec_salidas[k] = []
         for _y, red in sal:
@@ -1572,10 +1633,13 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
             continue
         if el.tipo == "decodificador":
             ent = _por_pin(entradas_de.get(k, []), t)
-            n_dec, pesos, nums = el.codigos
+            n_dec, pesos, nums, con_en = el.codigos
             fs = [fuente(red) for _y, red in ent]
             if None in fs:
                 return LecturaEsquema(error=_m("dd.esquema.sin_origen", pin=fs.index(None) + 1, g=nombres[k]))
+            f_en = None
+            if con_en:
+                fs, f_en = fs[:-1], fs[-1]
             n = len(fs)
             leido_d = []
             if pesos is not None and len(pesos) == n:
@@ -1587,6 +1651,12 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
             else:
                 nums = tuple(range(2 ** n))               # arriba, la 0
             caja = (el.x0, el.y0, el.x1, el.y1)
+            if con_en and (k, ent[-1][0]) in pin_negado:
+                if f_en not in inversas:
+                    n_puerta += 1
+                    inversas[f_en] = f"G{n_puerta}"
+                    puertas.append(PuertaLeida(inversas[f_en], "NOT", (f_en,), caja))
+                f_en = inversas[f_en]
             negs = []
             for f in fs:
                 n_puerta += 1
@@ -1594,7 +1664,9 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                 puertas.append(PuertaLeida(negs[-1], "NOT", (f,), caja))
             for gname, v in zip(dec_salidas[k], nums):
                 lits = [fs[j] if (v >> pesos[j]) & 1 else negs[j] for j in range(n)]
-                if n == 1:
+                if con_en:
+                    lits.append(f_en)
+                if n == 1 and not con_en:
                     puertas.append(PuertaLeida(gname, "BUF", (lits[0],), caja, dudosa=True))
                 else:
                     puertas.append(PuertaLeida(gname, "AND", tuple(lits), caja, dudosa=True))
@@ -1747,7 +1819,7 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
             if len(redes) == 1 and not (redes & en_pines) and any(
                     u.raiz(i) in redes and sg.x1 > el.x1 + 2 * g for i, sg in enumerate(segmentos)):
                 libres.append(k)
-        sueltas = [p for p in puertas if p.nombre not in entran]
+        sueltas = [p for p in puertas if p.nombre not in entran and p.nombre in {nombres[k] for k in libres}]
         if len(libres) != 1 or len(sueltas) != 1 or nombres[libres[0]] != sueltas[0].nombre:
             return LecturaEsquema(error=_m("dd.esquema.sin_salidas"), dudosas=tuple(dudosas))
         libre = next(n for n in ("Y", "F", "Z", "OUT") if n not in vistos)

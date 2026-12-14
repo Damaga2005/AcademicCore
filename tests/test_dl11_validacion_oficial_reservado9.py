@@ -33,9 +33,9 @@ de su cable vertical, trozos del borde inclinado que no son cables de datos. Con
 coincide LSU P3c (``ESTADO``). Toronto Q6(i) se lee desde la oleada de arcos premarcados
 (§3.23 de la matriz) y Q6(ii) en sus dos variantes desde la oleada de constantes
 dibujadas, reparto de rótulo entre selecciones y cables en diagonal (§3.24).
-Siguen sin soporte: las dos de LSU con decodificador y
-multiplexor de 8 (trazo de **1 px**; a 300 ppp el decodificador tampoco se lee: su título
-«3 x 8», «msb»/«lsb», la entrada EN y las rayas entre las salidas no se entienden). Q6(ii) con VDD
+Las dos de LSU (decodificador y multiplexor de 8) se miden a **300 ppp** desde §3.25 de
+la matriz: a 150 ppp su trazo es de **1 px**, por debajo del mínimo del lector, y la lectura
+falla cerrada («trazo muy fino»); la pasada sin ajustar de abajo fue a 150 ppp. Q6(ii) con VDD
 y masa dibujados como **flecha y símbolo de tierra** (no como «1» y «0») y la otra Q6(ii)
 con cables **en diagonal** se leen desde §3.24.
 
@@ -62,6 +62,10 @@ SHA256 = {
     LSU: "e52fc0b77c44af2ea163cc28e28e9a3b8ed01322cac28044e1d9884407dbea7c",
     TOR: "28926ef0cc445c5a6a0383c328c79210fb3965c327ecd47eecbc6eb49d2b5bf7",
 }
+#: resolución de render por caso (el resto, a 150 ppp): el trazo de LSU P3a/P3b es de
+#: 1 px a 150 ppp, por debajo del mínimo del lector; a 300 ppp mide 2 px
+RESOLUCION = {"lsu-ee2720-11-mt2-P3a-dec": 300, "lsu-ee2720-11-mt2-P3b-mux8": 300}
+
 #: las respuestas oficiales, en la notación del motor (variables en mayúscula)
 LSU_F = "A*B' + B'*C + A'*B*C'"                                  # el enunciado del problema 3
 TOR_F = "A'*B*C' + A*B'*C' + A*B*C' + A*B*C"                     # Σm(2, 4, 6, 7)
@@ -95,6 +99,9 @@ ESTADO = {
     # constantes dibujadas (flecha/tierra), «ab» repartido y diagonales (§3.24)
     "tor-ece241-07f-Q6ii-a": "coincide",
     "tor-ece241-07f-Q6ii-b": "coincide",
+    # a 300 ppp (trazo de 2 px); a 150 ppp el trazo de 1 px sigue fallando cerrado
+    "lsu-ee2720-11-mt2-P3a-dec": "coincide",
+    "lsu-ee2720-11-mt2-P3b-mux8": "coincide",
 }
 AJUSTADOS = frozenset(ESTADO)
 DISCREPAN = frozenset(k for k, v in ESTADO.items() if v.startswith("discrepa"))
@@ -130,11 +137,13 @@ def imagen():
         ruta = os.path.join(raiz, fichero)
         with open(ruta, "rb") as fh:
             assert hashlib.sha256(fh.read()).hexdigest() == SHA256[fichero], ruta
-        salida = os.path.join(tmp, f"{fichero}-{pag}")
+        ppp = RESOLUCION.get(_id, 150)
+        esc = ppp // 150
+        salida = os.path.join(tmp, f"{fichero}-{pag}-{ppp}")
         if not os.path.exists(salida + ".png"):
-            subprocess.run(["pdftoppm", "-r", "150", "-f", str(pag), "-l", str(pag), "-png",
+            subprocess.run(["pdftoppm", "-r", str(ppp), "-f", str(pag), "-l", str(pag), "-png",
                             "-singlefile", ruta, salida], capture_output=True, check=True)
-        im = Image.open(salida + ".png").crop(caja)
+        im = Image.open(salida + ".png").crop(tuple(v * esc for v in caja))
         b = io.BytesIO()
         im.convert("L").save(b, "PNG")
         return b.getvalue()
@@ -205,6 +214,6 @@ def test_recuento_reservado9():
     discrepan = sum(1 for v in estados if v.startswith("discrepa"))
     sin_soporte = estados.count("sin_soporte")
     assert set(ESTADO) == {c[0] for c in CASOS} == set(SIN_AJUSTAR)
-    assert (en_alcance, coinciden, discrepan, sin_soporte, 0) == (6, 4, 0, 2, 0)
+    assert (en_alcance, coinciden, discrepan, sin_soporte, 0) == (6, 6, 0, 0, 0)
     assert list(SIN_AJUSTAR.values()).count("coincide") == PRIMERA_PASADA_COINCIDEN
     assert AJUSTADOS == frozenset(ESTADO)
