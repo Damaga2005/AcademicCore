@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: módulos por tema de aero_advanced (224ª capa)
+
+- Partición del panel/globo avanzado en módulos por tema (`aero_solvers`, geometrías de visibilidad/órbita/estación, `aero_globe_widget`, `aero_panel`) con `aero_advanced.py` como fachada; sin cambio de comportamiento. Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: módulos por tema de spacecraft_systems (223ª capa)
 
 - Partición del archivo monolítico de sistemas de nave en módulos por tema (`spacecraft_*`, `contact_scheduling`, `optical_pat`, `gnss_ins_navigation`, `mission_operations`, `launch_ascent`) con `spacecraft_systems.py` como fachada re-exportadora; sin cambio de comportamiento. Puertas sin cambios (14 + 51).
