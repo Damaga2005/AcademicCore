@@ -198,3 +198,29 @@ Notas:
 - Búsquedas negativas de la pasada: Tohoku (solo materiales de curso sin
   exámenes localizados), SJT/USTC/ZJU en dominio oficial (sin examen+solución
   público; ZJU solo espejo estudiantil ya registrado).
+
+
+## Séptima pasada (2026-12-14): UIUC-mirror, Imperial, USTC, Nagoya/Keio, ZJU — sin tests nuevos
+
+Búsquedas dirigidas adicionales con resultado negativo documentado (la suite
+se mantiene en 510):
+
+- **UIUC ECE210**: el espejo público en GitHub (`dECEntStrike/ECE210`) está
+  vacío (3 entradas, sin PDF). El archivo oficial sigue exigiendo login
+  institucional (HTTP 401 en `courses.engr.illinois.edu/ECE210/secure/`).
+  **Bloqueo pendiente de credenciales del usuario** (única fuente bloqueada
+  solo por autenticación).
+- **Imperial College**: el bitstream de Spiral localizado por búsqueda es un
+  paper de IEEE Sensors (Velostat), no un examen. La página oficial EEE
+  `examinations/` solo enlaza timetables/handbook; los past papers quedan
+  tras SSO de Imperial. Sin cambios.
+- **USTC (China)**: `staff.ustc.edu.cn/~wangxfu/jxkj/11.pdf` descargado es
+  *Complex Digital System Design* (EDA/VHDL), no Señales y Sistemas.
+- **Nagoya Univ. (Japón)**: página de lectures del lab Mizutani sin PDF de
+  materiales/exámenes enlazados.
+- **Keio (Japón)**: slides oficiales del lab Takamichi (github.io) descargadas
+  (`2026/01.pdf`): son lecciones; los ejercicios se entregan por K-LMS
+  (login) → no accesibles.
+- **ZJU (China)**: en `ic.zju.edu.cn` hay un .doc oficial descargado (35 KB,
+  OLE) sin relación de examen verificable; el resto son avisos de ISEE.
+  Sin examen+solución en dominio oficial localizado.
