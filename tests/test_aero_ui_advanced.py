@@ -2802,6 +2802,44 @@ def test_globe_tasas_estacion_desde_cabeza(panel):
         w._station_unit, w.track_points[0],
         w._track_radii[0]) is not None
 
+def test_globe_true_anomaly_desde_excentrica(panel):
+    import math
+
+    from academic_core.ui.aero_orbit_geometry import (
+        _eccentric_anomaly_deg,
+        _eccentric_anomaly_from_nu_deg,
+        _perigee_angles_deg,
+        _true_anomaly_from_eccentric_deg,
+    )
+
+    esp90 = math.degrees(math.atan2(math.sqrt(0.96), -0.2)) % 360.0
+    assert _true_anomaly_from_eccentric_deg(
+        90.0, 0.2) == pytest.approx(esp90, rel=1e-12)
+    assert _true_anomaly_from_eccentric_deg(0.0, 0.2) == pytest.approx(
+        0.0, abs=1e-12)
+    assert _true_anomaly_from_eccentric_deg(
+        180.0, 0.2) == pytest.approx(180.0, abs=1e-12)
+    for nu_deg in (30.0, 90.0, 170.0, 200.0, 320.0):
+        e_deg = _eccentric_anomaly_from_nu_deg(nu_deg, 0.2)
+        back = _true_anomaly_from_eccentric_deg(e_deg, 0.2)
+        d = (back - nu_deg + 540.0) % 360.0 - 180.0
+        assert abs(d) < 1e-9
+    from academic_core.ui.aero_globe_widget import _GlobeWidget
+    from academic_core.ui.aero_orbit_geometry import _altitude_extremes
+
+    w = _GlobeWidget()
+    e_h = _eccentric_anomaly_deg(w.track_points, w._track_radii)
+    ecc = _altitude_extremes(w._track_radii)[2]
+    nu_rt = _true_anomaly_from_eccentric_deg(e_h, ecc)
+    nu_direct = _perigee_angles_deg(w.track_points, w._track_radii)[1]
+    d = (nu_rt - nu_direct + 540.0) % 360.0 - 180.0
+    assert abs(d) < 1e-9
+    from academic_core.ui.aero_advanced import (
+        _true_anomaly_from_eccentric_deg as shim_fn,
+    )
+
+    assert shim_fn is _true_anomaly_from_eccentric_deg
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

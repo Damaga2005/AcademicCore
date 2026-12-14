@@ -833,3 +833,11 @@ def _central_angle_deg(a, b):
     """Ángulo central (grados) entre dos direcciones unidad."""
     d = sum(a[i] * b[i] for i in range(3))
     return math.degrees(math.acos(max(-1.0, min(1.0, d))))
+
+def _true_anomaly_from_eccentric_deg(eccentric_deg, ecc):
+    """ν (grados [0, 360)) desde E y e:
+    ν=atan2(√(1−e²)·sinE, cosE−e) (inversa de _eccentric_anomaly_from_nu_deg)."""
+    e_anom = math.radians(eccentric_deg)
+    return math.degrees(math.atan2(
+        math.sqrt(max(0.0, 1.0 - ecc * ecc)) * math.sin(e_anom),
+        math.cos(e_anom) - ecc)) % 360.0
