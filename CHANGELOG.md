@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: ν desde la media en aero_orbit_geometry (227ª capa)
+
+- Conversión M→ν por Newton sobre la ecuación de Kepler en el módulo por tema (solo e≥0,01 en pantalla) (helper puro verificado sobre cerrado exacto, ida-vuelta en sintéticos y preset ISS). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 1020 tareas (226ª capa)
 
 - El óptimo exacto con deadlines sube de 1000 a 1020 tareas con las cotas/memoización vigentes (estructurado de 1020 en 520711 nodos, dentro del presupuesto por defecto; duro aleatorio falla cerrado). Puertas sin cambios (14 + 51).
