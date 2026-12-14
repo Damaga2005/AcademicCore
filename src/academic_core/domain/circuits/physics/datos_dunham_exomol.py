@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl), §9.208 (LiH), §9.209 (KCl), §9.210 (NaH), §9.211 (ScH), §9.213 (NaD), §9.214 (CaO), §9.215 (HeH+), §9.216 (3HeH+), §9.218 (HeD+), §9.219 (HD+), §9.220 (3He2H+), §9.222 (13C2), §9.223 (41K35Cl), §9.224 (23Na37Cl), §9.225 (39K37Cl), §9.226 (41K37Cl), §9.227 (26AlH).
+# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl), §9.208 (LiH), §9.209 (KCl), §9.210 (NaH), §9.211 (ScH), §9.213 (NaD), §9.214 (CaO), §9.215 (HeH+), §9.216 (3HeH+), §9.218 (HeD+), §9.219 (HD+), §9.220 (3He2H+), §9.222 (13C2), §9.223 (41K35Cl), §9.224 (23Na37Cl), §9.225 (39K37Cl), §9.226 (41K37Cl), §9.227 (26AlH), §9.228 (AlD).
 """Coeficientes Dunham de CO derivados de ExoMol Li2015 (conjunto derivado declarado).
 
 Ajuste por minimos cuadrados (declarado, no transcripcion directa) de los
@@ -2363,6 +2363,66 @@ def entrada_alh26_cuarto_orden(v_inicial: int, J_inicial: int, rama: str) -> dic
 def nivel_alh26_cm1(v: int, J: int) -> float:
     """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo 26AlH a cuarto orden."""
     c = ALH26_CRUDOS_CM1
+    vv = v + 0.5
+    jj = J * (J + 1)
+    vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 6))
+    vib -= sum(c[f"A{l}"] * 0.5 ** l for l in range(1, 6))
+    rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3
+           + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5)
+    return vib + rot
+
+# AlD a cuarto orden (ajuste por etapas sobre AlHambra; dominio bajo declarado)
+ALD_CRUDOS_CM1 = {
+    "A1": 1211.763934107309,
+    "A2": -15.057216490543139,
+    "A3": 0.09017022348864748,
+    "A4": -8.485227322305199e-05,
+    "A5": -3.921666664293475e-05,
+    "BR1": 3.3176232573631124,
+    "BR2": -0.06841673276612813,
+    "RC2": -9.787589987945038e-05,
+    "RC3": 2.1740923767223975e-09,
+    "RC4": -4.906638334871673e-13,
+    "RC5": 1.330939434515292e-15,
+}
+
+PROCEDENCIA_ALD_EXOMOL = {
+    "fuente": "ExoMol AlHambra, fichero de estados 27Al-2H__AlHambra.states (Zenodo 5362915; Tennyson et al. 2020 release)",
+    "url": "https://zenodo.org/api/records/5362915/files/27Al-2H__AlHambra.states.bz2/content",
+    "acceso": "2026-12-14",
+    "isotopologo": "27Al2H (AlD, isotopologo deuterado del AlH de la seccion 9.199)",
+    "metodo": "ajuste por etapas declarado (vibracional Chebyshev grado 5 sobre v<=6 a J=0; rotacional por v<=2/J<=10 con c1 lineal en (v+1/2) y constantes en v)",
+    "residuo_max_cm1_dominio_v2_J10": 0.035504843917351536,
+    "dominio": "v<=2, J<=10 declarado: fuera de ahi la expansion no representa AlHambra (residuo medido en la generacion: 1521.64 cm-1 con el ajuste estandar v<=9/J<=40); v>=3 fuera del dominio",
+}
+
+
+def entrada_ald_cuarto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_cuarto_orden (AlD AlHambra derivado)."""
+    c = ALD_CRUDOS_CM1
+    nu_e_cm = c["A1"]
+    factor = 100.0 * C_CM_S
+    return {
+        "frecuencia_vibracion_Hz": nu_e_cm * factor,
+        "constante_anarmonicidad_xe": -c["A2"] / nu_e_cm,
+        "constante_y_e": c["A3"] / nu_e_cm,
+        "constante_z_e": c["A4"] / nu_e_cm,
+        "constante_f_e": c["A5"] / nu_e_cm,
+        "constante_rotacional_Hz": c["BR1"] * factor,
+        "constante_acoplamiento_Hz": -c["BR2"] * factor,
+        "constante_distorsion_centrifuga_Hz": -c["RC2"] * factor,
+        "constante_H_e_Hz": -c["RC3"] * factor,
+        "constante_L_e_Hz": -c["RC4"] * factor,
+        "constante_M_e_Hz": -c["RC5"] * factor,
+        "v_inicial": v_inicial,
+        "J_inicial": J_inicial,
+        "rama": rama,
+    }
+
+
+def nivel_ald_cm1(v: int, J: int) -> float:
+    """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo AlD a cuarto orden."""
+    c = ALD_CRUDOS_CM1
     vv = v + 0.5
     jj = J * (J + 1)
     vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 6))
