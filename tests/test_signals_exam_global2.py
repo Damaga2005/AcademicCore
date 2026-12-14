@@ -21,12 +21,14 @@ import pytest
 
 from academic_core.domain.circuits.signals.conv_view import (
     circular_convolve_discrete,
+    continuous_convolution_rect_pulses,
     linear_convolve_discrete,
 )
 from academic_core.domain.circuits.signals.lti import (
     EchoFIR,
     verify_discrete_system_properties,
 )
+from academic_core.domain.circuits.signals.matched import auto_correlation
 from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.circuits.signals.spectrum import compute_spectrum
 from academic_core.domain.circuits.signals.transfer_function import (
@@ -237,3 +239,65 @@ def test_es148_tsinghua2019_q3_z_bilateral_derivado():
     assert sum(seq) == pytest.approx(2.0 / 3.0, abs=1e-12)
     tf = TransferFunctionZ(b=[1.0], a=[1.0, 0.2])
     assert tf.poles()[0] == pytest.approx(complex(-0.2, 0.0))
+
+# --------------------------------------------------------------- NTNU (espejo oficial)
+
+def test_es149_ntnu08_p2_respuesta_impulsional():
+    """NTNU TTT4120 Fall 2008, Suggested Solution P2 (documento oficial NTNU
+    via espejo dvikan.no; ver catalogo): H(z)=0.5/((1-0.5z^-1)(1-(1/3)z^-1)) =
+    (3/2)/(1-0.5z^-1) - 1/(1-(1/3)z^-1), luego h[n]=1.5*(0.5)^n-(1/3)^n.
+    """
+    tf = TransferFunctionZ(b=[0.5], a=[1.0, -5.0 / 6.0, 1.0 / 6.0])
+    h = tf.impulse_response(8)
+    for n in range(8):
+        assert h[n] == pytest.approx(1.5 * (0.5 ** n) - (1.0 / 3.0) ** n, rel=1e-9)
+
+
+def test_es150_ntnu08_p2d_p4a_autocorrelacion_prediccion():
+    """NTNU TTT4120 Fall 2008 P2(d)/P4(a) (espejo dvikan.no): para la h de
+    ES-149, r_hh(m) = (6/5)(1/2)^m - (27/40)(1/3)^m (m>=0): r(0)=21/40,
+    r(1)=3/8. Coeficiente de prediccion oficial (P4a): a=-r(1)/r(0)=-5/7.
+    """
+    tf = TransferFunctionZ(b=[0.5], a=[1.0, -5.0 / 6.0, 1.0 / 6.0])
+    r = auto_correlation(_sig(tf.impulse_response(120)))
+
+    def rat(m):
+        vals = [float(v) for v in r.values]
+        lags = [r.axis.origin + i * r.axis.step for i in range(len(vals))]
+        i = min(range(len(lags)), key=lambda j: abs(lags[j] - float(m)))
+        return vals[i]
+
+    for m in (0, 1, 2, 5):
+        assert rat(m) == pytest.approx(1.2 * (0.5 ** m) - 0.675 * (1.0 / 3.0) ** m, abs=1e-9)
+    assert -rat(1) / rat(0) == pytest.approx(-5.0 / 7.0, abs=1e-12)
+
+
+# --------------------------------------------------------------- UTokyo (derivado OCR)
+
+def test_es151_utokyo2025_p1_convolucion_correlacion_derivado():
+    """Univ. de Tokio, examen de ingreso de posgrado 2025 (IPC), Problema 1(1)
+    —libreto oficial i.u-tokyo.ac.jp SIN soluciones: DERIVADO via OCR de las
+    paginas en ingles (ver catalogo)—: rect_alpha con alpha=1; f(t)=rect(t-1)
+    en [0.5,1.5], g(t)=rect(t/2) en [-1,1]. (f*g) trapecio: 0 en t<=-0.5,
+    0.5 en 0, meseta 1 en [0.5,1.5], 0.5 en 2, 0 en 2.5. R_fg(t) (con f
+    invertida) trapecio desplazado: valores en -2.5..0.5 dados abajo.
+    """
+    ts = [-1.0, -0.5, 0.0, 0.5, 1.0, 1.5, 2.0, 2.5]
+    fg = continuous_convolution_rect_pulses(ts, (1.0, 0.5, 1.5), (1.0, -1.0, 1.0))
+    assert fg == pytest.approx([0.0, 0.0, 0.5, 1.0, 1.0, 1.0, 0.5, 0.0], abs=1e-12)
+    ts2 = [-2.5, -2.0, -1.5, -1.0, -0.5, 0.0, 0.5]
+    rfg = continuous_convolution_rect_pulses(ts2, (1.0, -1.5, -0.5), (1.0, -1.0, 1.0))
+    assert rfg == pytest.approx([0.0, 0.5, 1.0, 1.0, 1.0, 0.5, 0.0], abs=1e-12)
+
+
+def test_es152_utokyo2025_p1_comb_autocorr_derivado():
+    """UTokyo 2025 IPC Problema 1(2b)/(3b) —DERIVADO (sin soluciones oficiales,
+    OCR de paginas EN): c(t)=(f*g)(t) de ES-151 con h(t)=comb_3(t): el tren
+    de salida en [-3,3] es 0.5 delta(t) (solo n=0 cae en el soporte).
+    Autocorrelacion de R_fg(t)*comb_{1/2}(t): maximo en tau=0 igual a la
+    suma de cuadrados de R_fg(k/2) = 3.5.
+    """
+    samples = continuous_convolution_rect_pulses([-3.0, 0.0, 3.0], (1.0, 0.5, 1.5), (1.0, -1.0, 1.0))
+    assert samples == pytest.approx([0.0, 0.5, 0.0], abs=1e-12)
+    vals = continuous_convolution_rect_pulses([k / 2.0 for k in range(-5, 2)], (1.0, -1.5, -0.5), (1.0, -1.0, 1.0))
+    assert sum(v * v for v in vals) == pytest.approx(3.5, abs=1e-12)

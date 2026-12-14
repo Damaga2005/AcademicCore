@@ -99,3 +99,32 @@ Notas de la segunda pasada:
   Sigue sin cobertura japonesa certificada.
 - Conteo actualizado: contra respuesta oficial ES-110..ES-146 (37 tests);
   derivados aparte: ES-136 (Corea) y ES-147/ES-148 (China).
+
+
+## Tercera pasada (2026-12-14): NTNU, UTokyo (OCR), Cornell/TUe/NUS/HKUST
+
+Tests nuevos en `tests/test_signals_exam_global2.py`: **ES-149..ES-152**.
+
+| Fuente | Examen | Clase | Cobertura |
+|---|---|---|---|
+| NTNU (Noruega) TTT4120 Fall 2008, Suggested Solution (espejo dvikan.no del documento oficial NTNU) | Soluciones oficiales vía espejo | ES-149 (P2 h[n]), ES-150 (P2d/P4a autocorrelación r(m)=(6/5)(1/2)^m−(27/40)(1/3)^m, a=−5/7) |
+| Univ. de Tokio (Japón), examen de ingreso de posgrado IPC 2025 (i.u-tokyo.ac.jp, escaneado sin texto; OCR con PyMuPDF+RapidOCR de las pp. EN 15–27) | **Derivado** (libreto sin soluciones) | ES-151 (P1.1 convolución/correlación de rects), ES-152 (P1.2b comb₃, P1.3b autocorr máx 3,5). P2 (circuitos) y P3 (control) fuera de alcance S&S |
+
+Notas:
+
+- **Japón cubierto por OCR**: se instalaron PyMuPDF y RapidOCR (onnxruntime) en el
+  entorno y se transcribieron las páginas en inglés del libreto oficial UTokyo
+  2025 (Problemas 1–3). ES-151/ES-152 son derivados de la definición (sin
+  soluciones oficiales en el PDF), contabilizados aparte como ES-136/147/148.
+- **NTNU**: el dominio `ntnu.no` no enlaza los LF públicamente; el espejo
+  dvikan.no (y su repo GitHub old-ntnu-exams) reproduce los PDF oficiales de
+  examen NTNU con sus soluciones. Clase: espejo de documento oficial, no
+  dominio institucional (análogo a TBP-Berkeley, más débil).
+- **Negativos de esta pasada**: Cornell ECE2100 OCW (oficial) solo publica
+  homework/labs, sin exámenes; TU/e quedó en mirrors de pago (studeersnel);
+  NUS examina vía biblioteca con login (solo repo de estudiante localizado);
+  HKUST solo syllabus en dominio oficial + mirrors; SJTU `site:` devolvió
+  captcha de búsqueda. Sin tests desde esas fuentes.
+- Conteo: contra respuesta oficial (dominio o espejo de documento oficial)
+  ES-110..ES-146 y ES-149/ES-150; derivados aparte: ES-136, ES-147, ES-148,
+  ES-151, ES-152.
