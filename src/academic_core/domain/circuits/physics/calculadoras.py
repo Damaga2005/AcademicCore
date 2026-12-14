@@ -114,6 +114,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "oscilador_amortiguado": oscilaciones.oscilador_amortiguado,
     "oscilador_forzado_estacionario": oscilaciones.oscilador_forzado_estacionario,
     "osciladores_acoplados_modos_normales": problemas_clasicos.osciladores_acoplados_modos_normales,
+    "aislamiento_vibraciones_transmisibilidad": problemas_clasicos.aislamiento_vibraciones_transmisibilidad,
     "transmisibilidad_vibracion": problemas_clasicos.transmisibilidad_vibracion,
     "membrana_circular_modos": problemas_clasicos.membrana_circular_modos,
 
@@ -355,6 +356,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "calculadora_interferencia_young_films": optica_ondulatoria.calculadora_interferencia_young_films,
     "calculadora_difraccio_fraunhofer_i_xarxes": optica_ondulatoria.calculadora_difraccio_fraunhofer_i_xarxes,
     "calculadora_polaritzacio_malus_brewster": optica_ondulatoria.calculadora_polaritzacio_malus_brewster,
+    "actividad_optica": optica_ondulatoria.actividad_optica,
 
     # 30. Física Cuántica y Semiconductores
     "calculadora_radiacio_cos_negre_planck": cuantica_estat_solid.calculadora_radiacio_cos_negre_planck,

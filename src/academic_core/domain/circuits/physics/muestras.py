@@ -1238,6 +1238,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "orden_m": 1,
         "numero_lineas_iluminadas": 1000,
     },
+    "actividad_optica": {"rotacion_especifica_deg_cm3_g_dm": 66.5, "longitud_dm": 1.0, "concentracion_g_ml": 0.1, "exceso_enantiomerico": 1.0},
     "calculadora_polaritzacio_malus_brewster": {
         "modo": "brewster",
         "n1": 1.0,
@@ -1431,6 +1432,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
     # Cierre oleada 2: clasica, estado solido ampliado y fotonica
     "equilibrio_general_3d": {"fuerzas_conocidas_N": [[0.0, 0.0, -500.0]], "direcciones": [[-0.5773502691896258, 0.5773502691896258, 0.5773502691896258], [0.5773502691896258, -0.5773502691896258, 0.5773502691896258], [0.5773502691896258, 0.5773502691896258, -0.5773502691896258]]},
     "precesion_y_rotacion_libre": {"modo": "libre", "I1_kg_m2": 2.0, "I2_kg_m2": 2.0, "I3_kg_m2": 3.0, "omega_inicial_rad_s": [1.0, 0.0, 2.0], "t_evaluacion_s": 0.5},
+    "aislamiento_vibraciones_transmisibilidad": {"frecuencia_excitacion_Hz": 30.0, "frecuencia_natural_Hz": 10.0, "amortiguamiento_relativo": 0.05},
     "osciladores_acoplados_modos_normales": {"m1_kg": 1.0, "m2_kg": 1.0, "k1_N_m": 100.0, "k2_N_m": 50.0, "k3_N_m": 100.0},
     "batidos_ondas": {"A": 1.0, "f1_Hz": 440.0, "f2_Hz": 444.0, "t_s": 0.125},
     "aleta_e_intercambiador_cruzado": {"modo": "aleta", "k_W_mK": 200.0, "perimetro_m": 0.1, "area_transversal_m2": 0.001, "longitud_m": 0.1, "h_W_m2K": 50.0, "T_base_K": 350.0, "T_fluido_K": 300.0},

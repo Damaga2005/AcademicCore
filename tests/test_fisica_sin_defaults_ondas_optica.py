@@ -129,7 +129,7 @@ def test_ondas_y_optica_no_tienen_get_con_valor_por_defecto():
 
 def test_toda_operacion_tiene_muestra_y_las_variantes_calculan():
     ops = _ops()
-    assert len(ops) == 12  # 11 + cascada de polarizadores movida a optica_ondulatoria (§9.175)
+    assert len(ops) == 13  # 12 + cascada de polarizadores movida a optica_ondulatoria (§9.175) + actividad_optica (§9.189)
     for op in ops:
         _calc(op, M.MUESTRAS[op])
     for op, lista in VARIANTES.items():

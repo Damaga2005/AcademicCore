@@ -688,3 +688,49 @@ def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traz
         "sello": sello,
         "hipotesis": (("onda_plana_transversal_monocromatica", "cumplida"),),
     }
+
+def actividad_optica(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Rotación óptica por actividad óptica (ley de Biot) (PHY-OPT-002).
+
+    θ = [α] · l · c · ee, con [α] en grados·cm3/(g·dm) (rotación específica
+    declarada en el enunciado), l en dm, c en g/mL y ee el exceso
+    enantiomérico en [-1, 1] (1 = enantiómero puro). Segundo camino:
+    la misma rotación por la ruta SI ([α] en rad·m2/kg, l en m, c en
+    kg/m3), con conversión exacta de unidades.
+    """
+    alfa = num(entrada, "rotacion_especifica_deg_cm3_g_dm")
+    longitud_dm = num(entrada, "longitud_dm")
+    concentracion = num(entrada, "concentracion_g_ml")
+    ee = num(entrada, "exceso_enantiomerico")
+    if longitud_dm <= 0 or concentracion < 0 or not (-1.0 <= ee <= 1.0):
+        raise error("BAD_INPUT", "longitud_dm > 0, concentracion_g_ml >= 0 y exceso_enantiomerico en [-1, 1] requeridos")
+    theta_deg = alfa * longitud_dm * concentracion * ee
+    alfa_si = alfa * (math.pi / 180.0) * 0.01
+    theta_deg_alt = math.degrees(alfa_si * (longitud_dm * 0.1) * (concentracion * 1000.0) * ee)
+    verificado = math.isclose(theta_deg, theta_deg_alt, rel_tol=1e-12, abs_tol=1e-15)
+    traza.add(
+        kind="metodo", rule="optica.actividad_biot",
+        label="Actividad optica (ley de Biot)",
+        before=f"[alfa]={alfa:g} deg cm3/(g dm), l={longitud_dm:g} dm, c={concentracion:g} g/mL, ee={ee:g}",
+        after=f"theta={theta_deg:.6g} grados",
+        why="Ley de Biot lineal; segundo camino: ruta SI con conversion exacta de unidades.",
+    )
+    return {
+        "valores": {
+            "angulo_rotacion_grados": theta_deg,
+            "angulo_rotacion_rad": math.radians(theta_deg),
+            "rotacion_especifica_deg_cm3_g_dm": alfa,
+            "exceso_enantiomerico": ee,
+        },
+        "unidades": {
+            "angulo_rotacion_grados": "deg",
+            "angulo_rotacion_rad": "rad",
+            "rotacion_especifica_deg_cm3_g_dm": "deg cm3/(g dm)",
+            "exceso_enantiomerico": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "biot_vs_ruta_si", f"directo={theta_deg:.12g} grados, ruta_SI={theta_deg_alt:.12g} grados"),
+        "hipotesis": (
+            ("ley_de_biot_lineal", "asumida"),
+            ("exceso_enantiomerico_suministrado", "cumplida"),
+        ),
+    }

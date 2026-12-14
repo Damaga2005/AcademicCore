@@ -233,3 +233,29 @@ def test_difraccio_xarxes_i_polaritzacio():
     })
     assert res_brew.ok
     assert math.isclose(res_brew.valores["angulo_brewster_deg"], 56.3099, rel_tol=1e-3)
+
+
+def test_actividad_optica_biot():
+    # Enunciado transcrito: sacarosa [alfa] = +66.5 deg cm3/(g dm) (valor
+    # de libro suministrado como entrada), l = 1 dm, c = 0.1 g/mL,
+    # exceso enantiomerico 1 -> theta = 6.65 grados (ley de Biot).
+    from academic_core.domain.circuits.mathlab.verify import VERIFIED
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    def _c(entrada):
+        return calcular({"operacion": "actividad_optica", "entrada": entrada})
+    r = _c({"rotacion_especifica_deg_cm3_g_dm": 66.5, "longitud_dm": 1.0,
+            "concentracion_g_ml": 0.1, "exceso_enantiomerico": 1.0})
+    assert r.ok and r.sello.verdict == VERIFIED
+    assert r.valores["angulo_rotacion_grados"] == pytest.approx(6.65, abs=1e-9)
+    r_half = _c({"rotacion_especifica_deg_cm3_g_dm": 66.5, "longitud_dm": 1.0,
+                 "concentracion_g_ml": 0.1, "exceso_enantiomerico": 0.5})
+    assert r_half.valores["angulo_rotacion_grados"] == pytest.approx(3.325, abs=1e-9)
+    r_lev = _c({"rotacion_especifica_deg_cm3_g_dm": -66.5, "longitud_dm": 2.0,
+                "concentracion_g_ml": 0.1, "exceso_enantiomerico": 1.0})
+    assert r_lev.valores["angulo_rotacion_grados"] == pytest.approx(-13.3, abs=1e-9)
+    with pytest.raises(Exception):
+        _c({"rotacion_especifica_deg_cm3_g_dm": 66.5, "longitud_dm": 1.0,
+            "concentracion_g_ml": 0.1, "exceso_enantiomerico": 1.5})
+    with pytest.raises(Exception):
+        _c({"rotacion_especifica_deg_cm3_g_dm": 66.5, "longitud_dm": 0.0,
+            "concentracion_g_ml": 0.1, "exceso_enantiomerico": 1.0})

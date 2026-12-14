@@ -116,3 +116,42 @@ def test_ciclo_rankine_con_entalpias_suministradas():
 ])
 def test_enunciado_recomienda_cierre_oleada2(texto, esperado):
     assert proponer_borrador(texto).operacion == esperado
+
+def test_transmisibilidad_aislamiento_casos():
+    # Esperados a mano desde la formula cerrada TR(r, zeta):
+    # r=3, zeta=0.05 -> TR = sqrt(1.09/64.09) = 0.1304121675203419
+    # (-17.6936 dB); resonancia r=1, zeta=0.1 -> sqrt(26) = 5.0990195135927845.
+    from academic_core.domain.circuits.mathlab.verify import VERIFIED
+    r = _calc("aislamiento_vibraciones_transmisibilidad",
+              {"frecuencia_excitacion_Hz": 30.0, "frecuencia_natural_Hz": 10.0,
+               "amortiguamiento_relativo": 0.05})
+    assert r.ok and r.sello.verdict == VERIFIED
+    assert r.valores["ratio_frecuencias"] == pytest.approx(3.0, rel=1e-12)
+    assert r.valores["transmisibilidad"] == pytest.approx(0.1304121675203419, rel=1e-9)
+    assert r.valores["ganancia_dB"] == pytest.approx(-17.693637736434432, rel=1e-9)
+    assert r.valores["zona"] == "aislamiento"
+    r_res = _calc("aislamiento_vibraciones_transmisibilidad",
+                  {"frecuencia_excitacion_Hz": 10.0, "frecuencia_natural_Hz": 10.0,
+                   "amortiguamiento_relativo": 0.1})
+    assert r_res.ok
+    assert r_res.valores["transmisibilidad"] == pytest.approx(5.0990195135927845, rel=1e-9)
+    assert r_res.valores["zona"] == "amplificacion"
+    r_baja = _calc("aislamiento_vibraciones_transmisibilidad",
+                   {"frecuencia_excitacion_Hz": 1.0, "frecuencia_natural_Hz": 10.0,
+                    "amortiguamiento_relativo": 0.05})
+    assert r_baja.valores["transmisibilidad"] == pytest.approx(1.0100999847480054, rel=1e-9)
+
+
+def test_transmisibilidad_errores():
+    with pytest.raises(Exception):
+        _calc("aislamiento_vibraciones_transmisibilidad",
+              {"frecuencia_excitacion_Hz": 10.0, "frecuencia_natural_Hz": 10.0,
+               "amortiguamiento_relativo": 0.0})
+    with pytest.raises(Exception):
+        _calc("aislamiento_vibraciones_transmisibilidad",
+              {"frecuencia_excitacion_Hz": 0.0, "frecuencia_natural_Hz": 10.0,
+               "amortiguamiento_relativo": 0.1})
+    with pytest.raises(Exception):
+        _calc("aislamiento_vibraciones_transmisibilidad",
+              {"frecuencia_excitacion_Hz": 30.0, "frecuencia_natural_Hz": 10.0,
+               "amortiguamiento_relativo": -0.1})

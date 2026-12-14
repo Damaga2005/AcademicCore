@@ -1384,3 +1384,68 @@ def espectro_ruido_acustico(entrada: dict[str, Any], traza: Trace) -> dict[str, 
             ("referencia_20_micro_pa_declarada", "cumplida"),
         ),
     }
+
+def aislamiento_vibraciones_transmisibilidad(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Transmisibilidad de un aislamiento de vibraciones SDOF (PHY-WAV-001).
+
+    Sistema de 1 GDL con excitación en la base: TR(r, zeta) =
+    sqrt((1+(2*zeta*r)^2) / ((1-r^2)^2+(2*zeta*r)^2)) con
+    r = f_excitacion/f_natural. TR > 1 amplifica (resonancia en r=1),
+    TR < 1 aísla (r > sqrt(2)). Sin amortiguamiento en resonancia
+    (zeta=0, r=1) no hay estado estacionario finito: BAD_INPUT.
+    Segundo camino: módulo de la función de transferencia compleja
+    (1+2i*zeta*r)/(1-r^2+2i*zeta*r) recomputado por aritmética compleja.
+    """
+    f_exc = num(entrada, "frecuencia_excitacion_Hz")
+    f_nat = num(entrada, "frecuencia_natural_Hz")
+    zeta = num(entrada, "amortiguamiento_relativo")
+    if f_exc <= 0 or f_nat <= 0 or zeta < 0:
+        raise error("BAD_INPUT", "frecuencias > 0 y amortiguamiento_relativo >= 0 requeridos")
+    r_ratio = f_exc / f_nat
+    denominador = (1.0 - r_ratio ** 2) ** 2 + (2.0 * zeta * r_ratio) ** 2
+    if denominador <= 0.0:
+        raise error("BAD_INPUT", "resonancia sin amortiguamiento (r=1, zeta=0): transmisibilidad infinita, sin estado estacionario finito")
+    tr_valor = math.sqrt((1.0 + (2.0 * zeta * r_ratio) ** 2) / denominador)
+    h_compleja = (1.0 + 2.0j * zeta * r_ratio) / ((1.0 - r_ratio ** 2) + 2.0j * zeta * r_ratio)
+    tr_alt = abs(h_compleja)
+    verificado = math.isclose(tr_valor, tr_alt, rel_tol=1e-12)
+    ganancia_db = 20.0 * math.log10(tr_valor)
+    if r_ratio > math.sqrt(2.0):
+        zona = "aislamiento"
+    elif r_ratio < math.sqrt(2.0):
+        zona = "amplificacion"
+    else:
+        zona = "transicion"
+    traza.add(
+        kind="metodo", rule="vibraciones.transmisibilidad_base",
+        label="Transmisibilidad de aislamiento (base excitada SDOF)",
+        before=f"f_exc={f_exc:g} Hz, f_n={f_nat:g} Hz, zeta={zeta:g}",
+        after=f"r={r_ratio:.6g}, TR={tr_valor:.6g} ({ganancia_db:.6g} dB, zona {zona})",
+        why="Formula cerrada de transmisibilidad; segundo camino: modulo de la funcion de transferencia compleja.",
+    )
+    return {
+        "valores": {
+            "ratio_frecuencias": r_ratio,
+            "transmisibilidad": tr_valor,
+            "ganancia_dB": ganancia_db,
+            "aislamiento_dB": -ganancia_db,
+            "zona": zona,
+            "frecuencia_excitacion_Hz": f_exc,
+            "frecuencia_natural_Hz": f_nat,
+            "amortiguamiento_relativo": zeta,
+        },
+        "unidades": {
+            "ratio_frecuencias": "1",
+            "transmisibilidad": "1",
+            "ganancia_dB": "dB",
+            "aislamiento_dB": "dB",
+            "frecuencia_excitacion_Hz": "Hz",
+            "frecuencia_natural_Hz": "Hz",
+            "amortiguamiento_relativo": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "modulo_complejo_vs_formula_cerrada", f"formula={tr_valor:.12g}, compleja={tr_alt:.12g}"),
+        "hipotesis": (
+            ("sistema_lineal_1gl_excitacion_armonica", "asumida"),
+            ("base_rigida_excitada", "asumida"),
+        ),
+    }

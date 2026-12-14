@@ -87,7 +87,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "calculadora_ones_estacionaries_tubs",
         "ondas_dispersion_viga",
         "oscilador_forzado_estacionario",
-        "osciladores_acoplados_modos_normales",
+        "osciladores_acoplados_modos_normales", "aislamiento_vibraciones_transmisibilidad",
         "transmisibilidad_vibracion", "membrana_circular_modos", "membrana_rectangular_modos",
         "calculadora_vibracions_ones_harmonica_optica",
     )),
@@ -173,7 +173,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "aberracion_cromatica_lente", "dispersion_vidrio_catalogo", "aberraciones_seidel_aplicacion", "seidel_desde_traza_paraxial", "seidel_desde_geometria", "seidel_con_stop_desplazado", "seidel_stop_desde_posicion", "trazado_optico_completo", "trazado_optico_conico", "sensibilidad_tolerancias_optica", "presupuesto_tolerancias_optica", "presupuesto_tolerancias_correlacionado", "epsilon_stop_trazado_exacto", "trazado_optico_asferico", "trazado_optico_skew_3d",
     )),
     ("17 · Óptica Ondulatoria y Polarización", (
-        "calculadora_interferencia_young_films", "calculadora_difraccio_fraunhofer_i_xarxes", "calculadora_polaritzacio_malus_brewster",
+        "calculadora_interferencia_young_films", "calculadora_difraccio_fraunhofer_i_xarxes", "calculadora_polaritzacio_malus_brewster", "actividad_optica",
         "difraccio_obertura_i_criteri_ona_plana",
     )),
     ("18 · Física Cuántica y Semiconductores", (
