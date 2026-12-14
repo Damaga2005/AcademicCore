@@ -152,3 +152,32 @@ def test_mos2_rapido_contra_exacto():
     for red in ("d", "g"):
         esperado = float(dict(ex.puntos)[red])
         assert abs(sis.tension(x, red) - esperado) <= 1e-6 * max(1.0, abs(esperado))
+
+def test_ac_mos2_cargas_rapido_contra_exacto():
+    from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
+    from academic_core.domain.circuits.mna.mosfet import AREA_DIM, CAP_PER_AREA_DIM, CAP_PER_WIDTH_DIM
+
+    c = Circuit("m2ac")
+    c.add(Component("V1", "V", q("5 V"), {"+": "vdd", "-": "0"}))
+    c.add(Component("V2", "V", q("2 V"), {"+": "g", "-": "0"}))
+    c.add(Component("R1", "R", q("1 kohm"), {"1": "vdd", "2": "d"}))
+    c.add(Component("C1", "C", q("10 nF"), {"1": "d", "2": "0"}))
+    c.add(Component("M1", "M", None, {"D": "d", "G": "g", "S": "0", "B": "0"},
+                    {"polarity": "NMOS", "Model": "L2",
+                     "Kp": Quantity(D("2e-5"), _unit1(KP_DIM)), "Vto": q("1 V"),
+                     "Lambda": Quantity(D("0.02"), _unit1(LAMBDA_DIM)),
+                     "Phi": q("0.6 V"), "Gamma": q("0.5"),
+                     "W": q("10 um"), "Le": q("1 um"), "Tox": q("100 nm"),
+                     "Cgso": Quantity(D("1e-7"), _unit1(CAP_PER_WIDTH_DIM)),
+                     "Cgdo": Quantity(D("1e-7"), _unit1(CAP_PER_WIDTH_DIM)),
+                     "Cbd": Quantity(D("1e-3"), _unit1(CAP_PER_AREA_DIM)),
+                     "Ad": Quantity(D("1e-10"), _unit1(AREA_DIM)),
+                     "Pb": q("0.8 V"), "Mj": q("0.5")}))
+    params = {"f1": "1e3", "f2": "1e8", "n": 6, "fuente": "V2",
+              "entrada": "g", "salida": "d"}
+    rap = corre(c, Analisis("AC", dict(params, motor="rapido")))
+    ex = corre(c, Analisis("AC", dict(params, motor="exacto")))
+    assert len(rap.puntos) == len(ex.puntos)
+    for (fr, mr), (_fe, me) in zip(rap.puntos, ex.puntos):
+        assert abs(float(mr) - float(me)) <= 0.05, (
+            f"a {fr} Hz: rápido {mr} dB frente a exacto {me} dB")

@@ -1497,7 +1497,11 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
                      f"TOX={b('Tox')}")
             for motor, clave, escala in (("Uexp", "UEXP", 1), ("Ucrit", "UCRIT", Decimal("0.01")),
                                          ("Vmax", "VMAX", 1), ("Delta", "DELTA", 1),
-                                         ("Xj", "XJ", 1), ("Neff", "NEFF", 1), ("U0", "U0", 1)):
+                                         ("Xj", "XJ", 1), ("Neff", "NEFF", 1), ("U0", "U0", 1),
+                                         ("Cgso", "CGSO", 1), ("Cgdo", "CGDO", 1),
+                                         ("Cgbo", "CGBO", 1), ("Cbd", "CBD", 1),
+                                         ("Cbs", "CBS", 1), ("Pb", "PB", 1),
+                                         ("Mj", "MJ", 1), ("Fc", "FC", 1)):
                 if b(motor):
                     texto += f" {clave}={b(motor) * escala}"
             if b("Xd") is not None:
@@ -1902,7 +1906,7 @@ def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
             extra = md.get("spice_instancia", "")
             if t == "M" and str((comp.parameters or {}).get("Model", "")).upper() == "L2":
                 _pal = {w.split("=")[0].upper() for w in extra.split() if "=" in w}
-                for _k, _clave in (("W", "W"), ("Le", "L")):
+                for _k, _clave in (("W", "W"), ("Le", "L"), ("Ad", "AD"), ("As", "AS")):
                     _qv = (comp.parameters or {}).get(_k)
                     if _clave not in _pal and _qv is not None:
                         extra = " ".join([extra, f"{_clave}={_num(_qv.to_base())}"]).strip()

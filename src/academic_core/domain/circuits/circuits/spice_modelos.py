@@ -240,6 +240,25 @@ def _params_mos2(ref, polaridad, signo, val, crudos, entorno, instancia, w, leff
     _fld("Delta", "DELTA", "1")
     _fld("Xj", "XJ", "m")
     _fld("Neff", "NEFF", "1")
+    _dims_cap = {"F/m": (-1, -3, 4, 2, 0, 0, 0), "F/m^2": (-1, -4, 4, 2, 0, 0, 0)}
+    for _campo, _clave, _uni in (("Cgso", "CGSO", "F/m"), ("Cgdo", "CGDO", "F/m"),
+                                 ("Cgbo", "CGBO", "F/m"), ("Cbd", "CBD", "F/m^2"),
+                                 ("Cbs", "CBS", "F/m^2")):
+        if _clave in crudos and _num(crudos[_clave], entorno, f"{ref}.{_clave}") > 0:
+            params[_campo] = _Qty(_num(crudos[_clave], entorno, f"{ref}.{_clave}"),
+                                  _Unit(_uni, _dims_cap[_uni], Decimal(1)))
+    for _campo, _clave in (("Ad", "AD"), ("As", "AS")):
+        if _clave in instancia:
+            _av = _num(instancia[_clave], entorno, f"{ref}.{_clave}")
+            if _av > 0:
+                params[_campo] = _Qty(_av, _Unit("m^2", (0, 2, 0, 0, 0, 0, 0), Decimal(1)))
+    if ("Cbd" in params or "Cbs" in params):
+        if "PB" in crudos:
+            params["Pb"] = _q(_num(crudos["PB"], entorno, f"{ref}.PB"), "V")
+        if "MJ" in crudos:
+            params["Mj"] = _q(_num(crudos["MJ"], entorno, f"{ref}.MJ"), "1")
+        if "FC" in crudos:
+            params["Fc"] = _q(_num(crudos["FC"], entorno, f"{ref}.FC"), "1")
     if "U0" in crudos or "UO" in crudos:
         _u0k = "U0" if "U0" in crudos else "UO"
         _u0 = _num(crudos[_u0k], entorno, f"{ref}.{_u0k}")

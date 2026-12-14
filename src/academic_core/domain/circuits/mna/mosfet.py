@@ -102,6 +102,21 @@ PARAM_XJ = "Xj"
 PARAM_XD = "Xd"
 PARAM_NEFF = "Neff"
 PARAM_U0 = "U0"
+# small-signal capacitances (ngspice MOS2 via capacidades.de_mos): overlaps
+# per width (F/m), junction caps per area (F/m^2) scaled by Ad/As
+PARAM_CGSO = "Cgso"
+PARAM_CGDO = "Cgdo"
+PARAM_CGBO = "Cgbo"
+PARAM_CBD = "Cbd"
+PARAM_CBS = "Cbs"
+PARAM_AD = "Ad"
+PARAM_AS = "As"
+PARAM_PB = "Pb"
+PARAM_MJ = "Mj"
+PARAM_FC = "Fc"
+CAP_PER_WIDTH_DIM = (-1, -3, 4, 2, 0, 0, 0)
+CAP_PER_AREA_DIM = (-1, -4, 4, 2, 0, 0, 0)
+AREA_DIM = (0, 2, 0, 0, 0, 0, 0)
 # electric field (V/m), velocity (m/s), mobility (m^2/(V s))
 FIELD_DIM = (1, 1, -3, -1, 0, 0, 0)
 VELOCITY_DIM = (0, 1, -1, 0, 0, 0, 0)
@@ -132,7 +147,10 @@ L2_REQUIRED = frozenset({PARAM_POLARITY, PARAM_MODEL, PARAM_KP, PARAM_VTO,
                          PARAM_LAMBDA, PARAM_PHI, PARAM_GAMMA, PARAM_W,
                          PARAM_LE, PARAM_TOX})
 L2_OPTIONAL = frozenset({PARAM_UEXP, PARAM_UCRIT, PARAM_VMAX, PARAM_DELTA,
-                         PARAM_XJ, PARAM_XD, PARAM_NEFF, PARAM_U0})
+                         PARAM_XJ, PARAM_XD, PARAM_NEFF, PARAM_U0,
+                         PARAM_CGSO, PARAM_CGDO, PARAM_CGBO, PARAM_CBD,
+                         PARAM_CBS, PARAM_AD, PARAM_AS, PARAM_PB, PARAM_MJ,
+                         PARAM_FC})
 
 
 @dataclass(frozen=True)
@@ -162,6 +180,17 @@ class MOSParams:
     Xd: Decimal | None = None        # m; None = no substrate doping (NSUB=0)
     Neff: Decimal = Decimal(1)       # channel charge coefficient (Baum branch)
     U0: Decimal = Decimal(0)         # cm^2/(V s) surface mobility
+    # small-signal capacitances (L2; overlaps F/m, junctions F/m^2 x Ad/As)
+    Cgso: Decimal = Decimal(0)
+    Cgdo: Decimal = Decimal(0)
+    Cgbo: Decimal = Decimal(0)
+    Cbd: Decimal = Decimal(0)
+    Cbs: Decimal = Decimal(0)
+    Ad: Decimal = Decimal(0)         # m^2 (0 = sin superficie: CBD=0 fuera)
+    As: Decimal = Decimal(0)         # m^2
+    Pb: Decimal = Decimal("0.8")     # V (ngspice default when junctions present)
+    Mj: Decimal = Decimal("0.5")
+    Fc: Decimal = Decimal("0.5")
 
 
 def _sign(polarity: str) -> Decimal:
@@ -277,7 +306,12 @@ def _extract_l2(comp: Component, params: dict) -> MOSParams:
             PARAM_LE: LENGTH, PARAM_TOX: LENGTH, PARAM_UEXP: DIMENSIONLESS,
             PARAM_UCRIT: FIELD_DIM, PARAM_VMAX: VELOCITY_DIM,
             PARAM_DELTA: DIMENSIONLESS, PARAM_XJ: LENGTH, PARAM_XD: LENGTH,
-            PARAM_NEFF: DIMENSIONLESS, PARAM_U0: MOBILITY_DIM}
+            PARAM_NEFF: DIMENSIONLESS, PARAM_U0: MOBILITY_DIM,
+            PARAM_CGSO: CAP_PER_WIDTH_DIM, PARAM_CGDO: CAP_PER_WIDTH_DIM,
+            PARAM_CGBO: CAP_PER_WIDTH_DIM, PARAM_CBD: CAP_PER_AREA_DIM,
+            PARAM_CBS: CAP_PER_AREA_DIM, PARAM_AD: AREA_DIM,
+            PARAM_AS: AREA_DIM, PARAM_PB: VOLTAGE, PARAM_MJ: DIMENSIONLESS,
+            PARAM_FC: DIMENSIONLESS}
     base: dict[str, Decimal] = {}
     for key, dim in dims.items():
         if key not in params:
@@ -326,7 +360,17 @@ def _extract_l2(comp: Component, params: dict) -> MOSParams:
         Xj=base.get(PARAM_XJ, Decimal(0)),
         Xd=base.get(PARAM_XD),
         Neff=base.get(PARAM_NEFF, Decimal(1)),
-        U0=u0)
+        U0=u0,
+        Cgso=base.get(PARAM_CGSO, Decimal(0)),
+        Cgdo=base.get(PARAM_CGDO, Decimal(0)),
+        Cgbo=base.get(PARAM_CGBO, Decimal(0)),
+        Cbd=base.get(PARAM_CBD, Decimal(0)),
+        Cbs=base.get(PARAM_CBS, Decimal(0)),
+        Ad=base.get(PARAM_AD, Decimal(0)),
+        As=base.get(PARAM_AS, Decimal(0)),
+        Pb=base.get(PARAM_PB, Decimal("0.8")),
+        Mj=base.get(PARAM_MJ, Decimal("0.5")),
+        Fc=base.get(PARAM_FC, Decimal("0.5")))
 
 
 def _extract_ekv(comp: Component, params: dict) -> MOSParams:

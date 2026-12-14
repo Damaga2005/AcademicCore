@@ -371,6 +371,33 @@ def matriz_ac(sis: SistemaRapido, f_hz: float, x_op: list | None = None,
                 raise SingularRapido("linealización en el OP no finita para la CA rápida")
             bloques = ev[1]
         _sella_bloques(filas, bloques)
+        # MOS2: capacidades de pequena senal (solapes + uniones con Fc)
+        for d in sis.dispositivos:
+            if d.tipo == "M" and getattr(d.p, "model", "L1") == "L2" and (
+                    d.p.Cgso or d.p.Cgdo or d.p.Cgbo or d.p.Cbd or d.p.Cbs):
+                from academic_core.domain.circuits.mna.rapido_no_lineal import (
+                    _deplexion_f,
+                    _v as _vv3,
+                )
+                _s3 = 1.0 if d.p.polarity == "NMOS" else -1.0
+                if d.p.Cgso:
+                    _sella_c(filas, d.idx[1], d.idx[2], 1j * w * d.p.Cgso * d.p.W)
+                if d.p.Cgdo:
+                    _sella_c(filas, d.idx[1], d.idx[0], 1j * w * d.p.Cgdo * d.p.W)
+                if d.p.Cgbo:
+                    _sella_c(filas, d.idx[1], d.idx[3], 1j * w * d.p.Cgbo * d.p.Le)
+                if d.p.Cbd and d.p.Ad:
+                    _vbd = _s3 * (_vv3(_xo, d.idx[3]) - _vv3(_xo, d.idx[0]))
+                    _cbd = _deplexion_f(_vbd, d.p.Cbd * d.p.Ad, d.p.Pb, d.p.Mj,
+                                        d.p.Fc if d.p.Fc is not None else 0.5)[1]
+                    if _cbd:
+                        _sella_c(filas, d.idx[3], d.idx[0], 1j * w * _cbd)
+                if d.p.Cbs and d.p.As:
+                    _vbs = _s3 * (_vv3(_xo, d.idx[3]) - _vv3(_xo, d.idx[2]))
+                    _cbs = _deplexion_f(_vbs, d.p.Cbs * d.p.As, d.p.Pb, d.p.Mj,
+                                        d.p.Fc if d.p.Fc is not None else 0.5)[1]
+                    if _cbs:
+                        _sella_c(filas, d.idx[3], d.idx[2], 1j * w * _cbs)
         # diodo: capacidad linealizada (deplexion + Tt*g) entre A-K en el OP
         from academic_core.domain.circuits.mna.rapido_no_lineal import _diodo_cargas_f
         for d in sis.dispositivos:

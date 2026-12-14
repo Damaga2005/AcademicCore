@@ -54,7 +54,8 @@ class _F:
                  "Idss", "Vp", "B", "Pb", "Is_g", "N_g", "Vt_g", "Rbm", "Irb",
                  "Cje", "Vje", "Mje", "Cjc", "Vjc", "Mjc", "Tf", "Tr", "Fc",
                  "Tt", "Cjo", "W", "Le", "Tox", "Uexp", "Ucrit", "Vmax",
-                 "Delta", "Xj", "Xd", "Neff", "U0")
+                 "Delta", "Xj", "Xd", "Neff", "U0", "Cgso", "Cgdo", "Cgbo",
+                 "Cbd", "Cbs", "Ad", "As", "Pb", "Mj")
 
     def __init__(self, **kw):
         for k in self.__slots__:
@@ -125,7 +126,11 @@ def _params_mos(comp):
                   Tox=float(p.Tox), Uexp=float(p.Uexp), Ucrit=float(p.Ucrit),
                   Vmax=float(p.Vmax), Delta=float(p.Delta), Xj=float(p.Xj),
                   Xd=(float(p.Xd) if p.Xd is not None else None),
-                  Neff=float(p.Neff), U0=float(p.U0))
+                  Neff=float(p.Neff), U0=float(p.U0),
+                  Cgso=float(p.Cgso), Cgdo=float(p.Cgdo), Cgbo=float(p.Cgbo),
+                  Cbd=float(p.Cbd), Cbs=float(p.Cbs), Ad=float(p.Ad),
+                  As=float(p.As), Pb=float(p.Pb), Mj=float(p.Mj),
+                  Fc=float(p.Fc))
     return _F(polarity=p.polarity, Kp=float(p.Kp), Vto=float(p.Vto),
               Lambda=float(p.Lambda), Phi=float(p.Phi), Gamma=float(p.Gamma),
               model=p.model, N=float(p.N), Ut=float(p.Ut))

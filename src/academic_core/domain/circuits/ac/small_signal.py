@@ -842,6 +842,16 @@ def solve_small_signal_ac(
             if din:
                 s = 1 if mp.polarity == "NMOS" else -1
                 add_caps(c, capacidades.de_mos(din, s * (vb0 - vd0), s * (vb0 - vs0)))
+            elif getattr(mp, "model", "L1") == "L2" and any(
+                    v for v in (mp.Cgso, mp.Cgdo, mp.Cgbo, mp.Cbd, mp.Cbs)):
+                # capacidades nativas L2: totales como en dinamica() (solape
+                # por W/Le, uniones por superficie Ad/As)
+                s = 1 if mp.polarity == "NMOS" else -1
+                din_m = {"CGS": str(mp.Cgso * mp.W), "CGD": str(mp.Cgdo * mp.W),
+                         "CGB": str(mp.Cgbo * mp.Le),
+                         "CBD": str(mp.Cbd * mp.Ad), "CBS": str(mp.Cbs * mp.As),
+                         "PB": str(mp.Pb), "MJ": str(mp.Mj), "FC": str(mp.Fc)}
+                add_caps(c, capacidades.de_mos(din_m, s * (vb0 - vd0), s * (vb0 - vs0)))
         elif t == "J":
             try:
                 jp = extract_jfet_params(c)
