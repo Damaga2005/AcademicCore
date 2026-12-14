@@ -91,6 +91,7 @@ Reglas para usar esta sección:
 | Especificación | `docs/labs/SIGNALS_LAB.md` (fases SG-0 a SG-17 en §30, riesgos §31, propuestas §33, casos de examen §22) | «Implementado; recuento y certificación pendientes de reconciliar» (91/91 histórico de 2026-10-16) |
 | Manual técnico | `docs/labs/SIGNALS_LAB_README.md` (inventario módulo a módulo) | — |
 | Cobertura | `COVERAGE_CATALOG.md` S-01 a S-12 (2026-10-25) | Ninguna implementada: 5 parciales, 6 pendientes, 1 solo especificada |
+- **Cierre del laboratorio (2026-12-14):** SignalsLab queda cerrado en la rama `signals/lab-complete` — SS-1..SS-18 y SG-0..SG-25 en estado «hecho» (ver tablas y fichas abajo), suite de señales 520 tests en verde y gate global exit 0 en el momento del cierre, paquete en `domain/signals/` (S-3 hecho). La tabla anterior conserva el estado según los documentos en la auditoría 2026-12-11, como registro histórico.
 
 - **Contradicción a reconciliar:**
   - **Catálogo frente a código:** el catálogo marca como pendientes STFT (S-10), multirate (S-11), Parks-McClellan (S-09), muestreo (S-05) y modulación (S-06). Pero el código tiene `stft.py`, `multirate.py`, `fir_design.py`, `iir_design.py`, `sampling.py` y `modulation.py`.
