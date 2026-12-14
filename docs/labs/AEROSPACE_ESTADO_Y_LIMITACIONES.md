@@ -438,6 +438,10 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 244 (2026-12-12): Oleada 3 — B&B exacto hasta 1120 tareas (AE-GND-001)
+
+- El límite de tareas del óptimo exacto con deadlines sube de 1100 a 1120 conservando el presupuesto por defecto de 650000 nodos y las cotas/memoización vigentes (guarda fail-closed). Oráculo verificado: instancia estructurada de 1120 tareas (BIG+S1+S2+1117 rellenos imposibles) resuelta en 627761 nodos con el óptimo conocido (S1=10, S2=20, 20 bits); las aleatorias duras siguen UNSUPPORTED por presupuesto. AE-GND-001 sigue IMPLEMENTADO (básico). Puertas sin cambios: NO CERTIFICADO (14 + 51).
+
 ### Ampliación 243 (2026-12-12): Oleada 0/Workbench — radio kepleriano en E (AE-UI-001)
 
 - Helper puro nuevo `_radius_from_eccentric_km` (a(1−e·cosE) en km; None sin semieje válido o con e fuera de [0,1)) en `aero_orbit_geometry` (módulo por tema); el widget muestra «Radio Kepler» junto a Vr/Vt/V/γ Kepler (solo con e≥0,01) y el *shim* lo re-exporta con identidad verificada por test. Oráculos verificados: circular → 6778,0 km para cualquier E, perigeo/apogeo e=0,2 cerrados exactos (5422,4 y 8133,6 km) con media = a exacta, E=90° → a, None en inválidos, y en ISS concordancia con el radio de cabeza por muestras a 0,096 km (extremos discretos). AE-UI-001 sigue PARCIAL: texturas/3D completo no. Puertas sin cambios: NO CERTIFICADO (14 + 51).
