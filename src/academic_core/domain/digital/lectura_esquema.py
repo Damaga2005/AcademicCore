@@ -2061,15 +2061,18 @@ def _con_expresiones(puertas, entradas, salidas, avisos, dudosas) -> LecturaEsqu
 
     def nombre_estado(n: str) -> str:
         ts = [t for t, o in salidas if o == n]
-        return ts[0] if ts else n
+        nombre = ts[0] if ts else n
+        if len(nombre) == 2 and nombre[0].isalpha() and nombre[1] in "oOiI":
+            nombre = nombre[0] + {"o": "0", "O": "0", "i": "1", "I": "1"}[nombre[1]]
+        return nombre if re.fullmatch(r"[A-Za-z]_?\d*", nombre) else n
     for p in puertas:
         if p.tipo in BIESTABLES:
             cortes[p.nombre] = nombre_estado(p.nombre)
     grafo = {p.nombre: [f for f in p.entradas if f in por_nombre and f not in cortes]
              for p in puertas if p.nombre not in cortes}
     lazos: list[tuple[list[str], str]] = []
-    # el corte, mejor en la salida que se llama Q (y si no, en la primera salida)
-    preferidas = [o for _t, o in sorted(salidas, key=lambda to: to[0].upper() != "Q")]
+    # el corte, mejor en la salida que se llama Q (y si no, la primera por nombre: en un latch con salidas U y V el estado es U, medido: UCSD CSE140 P1)
+    preferidas = [o for _t, o in sorted(salidas, key=lambda to: (to[0].upper() != "Q", to[0].upper()))]
     for comp in _fuertes(grafo):
         orden = sorted(comp, key=lambda v: (preferidas.index(v) if v in preferidas else len(preferidas),
                                             comp.index(v)))

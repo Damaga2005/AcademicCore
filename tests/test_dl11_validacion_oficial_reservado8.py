@@ -92,8 +92,15 @@ SIN_AJUSTAR = {
     "uci-eecs31-hw5-p2c-aoi": "sin_soporte",               # ídem
 }
 PRIMERA_PASADA_COINCIDEN = 0
-#: después de ajustar el motor con el estilo de estos dibujos: igual
+#: resolución por caso para el PDF de UCSD (los GIF de UCI van a su tamaño nativo, 1 px)
+RESOLUCION = {"ucsd-cse140-sp18-hw3-p1-latch-nand": 300, "ucsd-cse140-sp18-hw3-p4-dff": 300}
+#: después de ajustar el motor con el estilo de estos dibujos: igual; los dos de UCSD
+#: leen a 300 ppp desde la oleada §3.27 (diagonales, cajas de libro, saneamiento de «Qo»)
 ESTADO = dict(SIN_AJUSTAR)
+ESTADO.update({
+    "ucsd-cse140-sp18-hw3-p1-latch-nand": "coincide",
+    "ucsd-cse140-sp18-hw3-p4-dff": "discrepa",   # lee, pero el NOT hacia arriba no se reconoce: Q1+ sale X*Q1 + Q0 en vez de X*Q1 + Q0'
+})
 AJUSTADOS = frozenset(ESTADO)
 DISCREPAN = frozenset(k for k, v in ESTADO.items() if v.startswith("discrepa"))
 
@@ -131,10 +138,12 @@ def imagen():
         if pag is None:
             im = Image.open(ruta)
         else:
-            salida = os.path.join(tmp, f"{fichero}-{pag}")
-            subprocess.run(["pdftoppm", "-r", "150", "-f", str(pag), "-l", str(pag), "-png",
+            ppp = RESOLUCION.get(_id, 150)
+            esc = ppp // 150
+            salida = os.path.join(tmp, f"{fichero}-{pag}-{ppp}")
+            subprocess.run(["pdftoppm", "-r", str(ppp), "-f", str(pag), "-l", str(pag), "-png",
                             "-singlefile", ruta, salida], capture_output=True, check=True)
-            im = Image.open(salida + ".png").crop(caja)
+            im = Image.open(salida + ".png").crop(tuple(v * esc for v in caja))
         b = io.BytesIO()
         im.convert("L").save(b, "PNG")
         return b.getvalue()
@@ -219,6 +228,6 @@ def test_recuento_reservado8():
     discrepan = sum(1 for v in estados if v.startswith("discrepa"))
     sin_soporte = estados.count("sin_soporte")
     assert set(ESTADO) == {c[0] for c in CASOS} == set(SIN_AJUSTAR)
-    assert (en_alcance, coinciden, discrepan, sin_soporte, 0) == (6, 0, 0, 6, 0)
+    assert (en_alcance, coinciden, discrepan, sin_soporte, 0) == (6, 1, 1, 4, 0)
     assert list(SIN_AJUSTAR.values()).count("coincide") == PRIMERA_PASADA_COINCIDEN
     assert AJUSTADOS == frozenset(ESTADO)
