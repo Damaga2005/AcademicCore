@@ -371,6 +371,7 @@ _PIN_DATO = {"D": "D", "1D": "D", "T": "T", "1T": "T", "J": "J", "1J": "J", "K":
 _PIN_RELOJ = frozenset({"CLK", "CK", "CP", "C", "C1", ">", "CLOCK"})
 _PIN_HABILITA = frozenset({"G", "EN", "E"})
 _PIN_Q = frozenset({"Q", "Q'", "QN", "/Q", "~Q", "NQ", "Q̄"})
+_PIN_Q_NUM = re.compile(r'^Q\d*' + '?$')
 #: entradas asíncronas (7474, 74112…): puesta a 1 y puesta a 0; con «'», «/» o «~» van
 #: activas a 0
 _PIN_PRE = frozenset({"PRE", "PR", "SET", "SD", "PRESET"})
@@ -403,7 +404,7 @@ def biestable_por_texto(texto: str) -> tuple[str, tuple[str, ...]] | None:
         return None                       # dos PRE o dos CLR
     palabras = [w for w in todas if pin_asincrono(w) is None]
     if not palabras or not all(w in _PIN_DATO or w in _PIN_RELOJ or w in _PIN_HABILITA or w in _PIN_Q
-                               for w in palabras):
+                               or _PIN_Q_NUM.fullmatch(w) for w in palabras):
         return None
     if asincronas:
         bi = biestable_por_texto(" ".join(palabras))
@@ -411,7 +412,7 @@ def biestable_por_texto(texto: str) -> tuple[str, tuple[str, ...]] | None:
     datos = {_PIN_DATO[w] for w in palabras if w in _PIN_DATO}
     reloj = any(w in _PIN_RELOJ for w in palabras)
     habilita = any(w in _PIN_HABILITA for w in palabras)
-    if not any(w in _PIN_Q for w in palabras) or reloj and habilita:
+    if not any(w in _PIN_Q or _PIN_Q_NUM.fullmatch(w) for w in palabras) or reloj and habilita:
         return None
     if datos == {"J", "K"} and not habilita:
         return "JKFF", ("J", "CLK", "K")

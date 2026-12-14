@@ -391,12 +391,21 @@ def _texto_por_piezas(gris, caja: V.Caja, g: int, cancelacion) -> tuple[str, flo
                 pieza = np.where(lab[y:y + h, x:x + w] == k, 0, 255).astype(np.uint8)
                 pieza = cv2.copyMakeBorder(pieza, 12, 12, 12, 12, cv2.BORDER_CONSTANT, value=255)
                 pieza = cv2.resize(pieza, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
+                mejor = None
                 for blanca in (None, _BLANCA_PIN):    # «7» sale «/» sin lista blanca
                     ps = V.palabras(pieza, psm=10, lista_blanca=blanca, cancelacion=cancelacion)
                     c = "".join(_LETRA_PIN.findall("".join(p.texto for p in ps)))
                     if len(c) == 1:
-                        return c, min((p.confianza for p in ps), default=0.0)
-                return None, 0.0
+                        mejor = (c, min((p.confianza for p in ps), default=0.0))
+                # el glifo enmascarado puede leerse «é» o una letra equivocada (medido: la
+                # Q y la D de las cajas DFF de UCI a x4 Lanczos) mientras que el recorte
+                # gris con margen da «Q»/«D»: se toma la lectura de mas confianza
+                c, cf = V.simbolo(gris, V.Caja(caja.x0 + g + x, caja.y0 + g + y,
+                                               caja.x0 + g + x + w, caja.y0 + g + y + h),
+                                  _LETRAS + "0123456789>", cancelacion=cancelacion)
+                if len(c) == 1 and (mejor is None or cf > mejor[1]):
+                    mejor = (c, cf)
+                return mejor if mejor is not None else (None, 0.0)
             por_letras, conf_l = "", []
             for le in cuerpo:
                 c, cf = letra(*le)
