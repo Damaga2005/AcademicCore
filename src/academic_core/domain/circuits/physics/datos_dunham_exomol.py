@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl), §9.208 (LiH), §9.209 (KCl), §9.210 (NaH), §9.211 (ScH), §9.213 (NaD), §9.214 (CaO), §9.215 (HeH+), §9.216 (3HeH+), §9.218 (HeD+), §9.219 (HD+), §9.220 (3He2H+), §9.222 (13C2), §9.223 (41K35Cl), §9.224 (23Na37Cl), §9.225 (39K37Cl), §9.226 (41K37Cl), §9.227 (26AlH), §9.228 (AlD), §9.233 (HCl), §9.234 (H37Cl), §9.235 (DCl), §9.236 (D37Cl), §9.237 (T35Cl), §9.238 (T37Cl), §9.240 (HCl completo), §9.241 (isotopologos HCl completo), §9.242 (N2), §9.243 (15N2/14N-15N TRINITY), §9.247 (CO completo).
+# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl), §9.208 (LiH), §9.209 (KCl), §9.210 (NaH), §9.211 (ScH), §9.213 (NaD), §9.214 (CaO), §9.215 (HeH+), §9.216 (3HeH+), §9.218 (HeD+), §9.219 (HD+), §9.220 (3He2H+), §9.222 (13C2), §9.223 (41K35Cl), §9.224 (23Na37Cl), §9.225 (39K37Cl), §9.226 (41K37Cl), §9.227 (26AlH), §9.228 (AlD), §9.233 (HCl), §9.234 (H37Cl), §9.235 (DCl), §9.236 (D37Cl), §9.237 (T35Cl), §9.238 (T37Cl), §9.240 (HCl completo), §9.241 (isotopologos HCl completo), §9.242 (N2), §9.243 (15N2/14N-15N TRINITY), §9.247 (CO completo), §9.248 (HF/DF completo).
 """Coeficientes Dunham de CO derivados de ExoMol Li2015 (conjunto derivado declarado).
 
 Ajuste por minimos cuadrados (declarado, no transcripcion directa) de los
@@ -3439,6 +3439,149 @@ PROCEDENCIA_CO_PASTOREK = {
 def entrada_co_completo(v_inicial: int, J_inicial: int, rama: str) -> dict:
     """Entrada lista para niveles_moleculares_dunham_completo (CO Tabla 1 Pastorek)."""
     c = CO_Y_COMPLETO_CM1
+    factor = 100.0 * C_CM_S
+    salida = {}
+    for l in range(9):
+        for j in range(9):
+            if 1 <= l + j <= 8:
+                clave = f"Y{l}{j}"
+                salida[clave + "_Hz"] = (c[clave] if clave in c else 0.0) * factor
+    salida["v_inicial"] = v_inicial
+    salida["J_inicial"] = J_inicial
+    salida["rama"] = rama
+    return salida
+
+# HF Dunham completo (terminos Yij de la Tabla 4 de Horiai y Uehara 2011, Chem. Phys.)
+HF_Y_COMPLETO_CM1 = {
+    "Y01": 20.953688563,
+    "Y02": -0.0021489040799999998,
+    "Y03": 1.6605177e-07,
+    "Y04": -1.5626969999999998e-11,
+    "Y05": 1.6074459999999999e-15,
+    "Y06": -2.01752e-19,
+    "Y07": 2.46458e-23,
+    "Y08": -3.803e-27,
+    "Y09": 5.266700000000001e-31,
+    "Y010": -7.566e-35,
+    "Y011": 7.003e-39,
+    "Y10": 4138.381218,
+    "Y11": -0.79329125,
+    "Y12": 5.8409610000000005e-05,
+    "Y13": -4.4393100000000005e-09,
+    "Y14": 8.824e-14,
+    "Y15": -1.6960000000000002e-17,
+    "Y16": -1.3275999999999999e-20,
+    "Y17": 1.2390000000000002e-24,
+    "Y18": -1.2830000000000002e-29,
+    "Y19": 4.21e-31,
+    "Y20": -89.939974,
+    "Y21": 0.01084705,
+    "Y22": -1.0430699999999998e-06,
+    "Y23": -8.906e-11,
+    "Y24": -3.7065000000000004e-14,
+    "Y25": -7.357e-18,
+    "Y26": 2.922e-21,
+    "Y27": -1.777e-24,
+    "Y30": 0.923482,
+    "Y31": -0.000187189,
+    "Y32": -4.7636000000000004e-08,
+    "Y33": -1.9664999999999997e-11,
+    "Y34": 2.553e-15,
+    "Y35": -2.053e-18,
+    "Y40": -0.015366,
+    "Y41": -8.903000000000001e-06,
+    "Y42": -2.3508e-09,
+    "Y43": -4.519999999999999e-14,
+    "Y50": -0.00044450000000000007,
+    "Y51": -1.2914e-07,
+}
+
+PROCEDENCIA_HF_HORIAI = {
+    "fuente": "Horiai y Uehara, Simultaneous analysis of rotational and vibrational-rotational spectra of DF and HF to obtain irreducible molecular constants for HF, Chem. Phys. 2011 (DOI 10.1016/j.chemphys.2010.12.011), PDF abierto en el repositorio de la Universidad Josai (libir.josai.ac.jp); Tabla 4 (41 Yij por isotopologo, en cm-1)",
+    "url": "https://libir.josai.ac.jp/il/user_contents/02/G0000284repository/pdf/JOS-j.chemphys.2010.12.011.pdf",
+    "acceso": "2026-12-14",
+    "isotopologo": "HF",
+    "metodo": "transcripcion literal de los 41 Yij de la Tabla 4 (con sus factores de escala 10^-n impresos) alimentando la op Dunham completa (sin ajuste); los terminos Ylj de orden total<=8 no publicados en la tabla se suministran como 0.0 (truncamiento declarado de la fuente). Validacion cruzada: la suma completa reproduce los niveles Coxon-Hajig (Zenodo 5716696, ya integrados en forma truncada en la seccion 9.197) en el dominio declarado (medido en la generacion).",
+    "residuo_max_cm1_vs_coxon_v4_J20": 0.0012472907783376286,
+    "dominio": "v<=4, J<=20 (validado en la generacion); fuera de ahi la suma extrapola el modelo Dunham de la fuente mas alla de su ajuste",
+}
+
+
+def entrada_hf_completo(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_dunham_completo (HF Tabla 4 Horiai-Uehara)."""
+    c = HF_Y_COMPLETO_CM1
+    factor = 100.0 * C_CM_S
+    salida = {}
+    for l in range(9):
+        for j in range(9):
+            if 1 <= l + j <= 8:
+                clave = f"Y{l}{j}"
+                salida[clave + "_Hz"] = (c[clave] if clave in c else 0.0) * factor
+    salida["v_inicial"] = v_inicial
+    salida["J_inicial"] = J_inicial
+    salida["rama"] = rama
+    return salida
+
+
+# DF Dunham completo (terminos Yij de la Tabla 4 de Horiai y Uehara 2011, Chem. Phys.)
+DF_Y_COMPLETO_CM1 = {
+    "Y01": 11.010690394,
+    "Y02": -0.000593276078,
+    "Y03": 2.4088747999999997e-08,
+    "Y04": -1.1910660999999999e-12,
+    "Y05": 6.4357e-17,
+    "Y06": -4.24536e-21,
+    "Y07": 2.72489e-25,
+    "Y08": -2.20922e-29,
+    "Y09": 1.6076e-33,
+    "Y010": -1.2134e-37,
+    "Y011": 5.901e-42,
+    "Y10": 3000.081232,
+    "Y11": -0.302178023,
+    "Y12": 1.168924e-05,
+    "Y13": -4.66986e-10,
+    "Y14": 4.875e-15,
+    "Y15": -4.924000000000001e-19,
+    "Y16": -2.0249799999999999e-22,
+    "Y17": 9.932e-27,
+    "Y18": -5.400000000000001e-32,
+    "Y19": 9.315000000000001e-34,
+    "Y20": -47.270368,
+    "Y21": 0.0029947800000000003,
+    "Y22": -1.51315e-07,
+    "Y23": -6.787999999999999e-12,
+    "Y24": -1.4843999999999998e-15,
+    "Y25": -1.548e-19,
+    "Y26": 3.2300000000000005e-23,
+    "Y27": -1.0324e-26,
+    "Y30": 0.351748,
+    "Y31": -3.74622e-05,
+    "Y32": -5.0091e-09,
+    "Y33": -1.0864999999999999e-12,
+    "Y34": 7.41e-17,
+    "Y35": -3.1319999999999996e-20,
+    "Y40": -0.004242500000000001,
+    "Y41": -1.29152e-06,
+    "Y42": -1.7918000000000002e-10,
+    "Y43": -1.81e-15,
+    "Y50": -8.8957e-05,
+    "Y51": -1.358e-08,
+}
+
+PROCEDENCIA_DF_HORIAI = {
+    "fuente": "Horiai y Uehara, Simultaneous analysis of rotational and vibrational-rotational spectra of DF and HF to obtain irreducible molecular constants for HF, Chem. Phys. 2011 (DOI 10.1016/j.chemphys.2010.12.011), PDF abierto en el repositorio de la Universidad Josai (libir.josai.ac.jp); Tabla 4 (41 Yij por isotopologo, en cm-1)",
+    "url": "https://libir.josai.ac.jp/il/user_contents/02/G0000284repository/pdf/JOS-j.chemphys.2010.12.011.pdf",
+    "acceso": "2026-12-14",
+    "isotopologo": "DF",
+    "metodo": "transcripcion literal de los 41 Yij de la Tabla 4 (con sus factores de escala 10^-n impresos) alimentando la op Dunham completa (sin ajuste); los terminos Ylj de orden total<=8 no publicados en la tabla se suministran como 0.0 (truncamiento declarado de la fuente). Validacion: G(1)-G(0) del modelo contra la Tabla 5 del propio articulo (medido en la generacion).",
+    "desviacion_g1_g0_vs_tabla5_cm1": 1.7626871340326034e-06,
+    "dominio": "v<=4, J<=20 (validado en la generacion); fuera de ahi la suma extrapola el modelo Dunham de la fuente mas alla de su ajuste",
+}
+
+
+def entrada_df_completo(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_dunham_completo (DF Tabla 4 Horiai-Uehara)."""
+    c = DF_Y_COMPLETO_CM1
     factor = 100.0 * C_CM_S
     salida = {}
     for l in range(9):

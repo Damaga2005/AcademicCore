@@ -1119,3 +1119,40 @@ def test_co_completo_procedencia():
     assert dx.PROCEDENCIA_CO_PASTOREK["residuo_max_cm1_vs_li2015"] == pytest.approx(0.016876015404704958, rel=1e-9)
     assert dx.CO_Y_COMPLETO_CM1["Y10"] == pytest.approx(2169.81435058, rel=1e-12)
     assert len(dx.entrada_co_completo(0, 0, "R")) == 47
+
+
+def test_hf_completo_desde_horiai():
+    # Op Dunham completo con los 41 Yij transcritos de la Tabla 4 de
+    # Horiai-Uehara 2011 (HF). R(0) contra E(1,1)=4000.989136 cm-1
+    # transcrito de los estados Coxon-Hajig (validacion cruzada).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    r = _calc("niveles_moleculares_dunham_completo", dx.entrada_hf_completo(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(4000.989136, abs=0.01)
+
+
+def test_hf_completo_procedencia():
+    # Transcripcion literal (sin ajuste); residuo medido contra
+    # Coxon-Hajig en v<=4/J<=20 y terminos no publicados a 0.0.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_HF_HORIAI["residuo_max_cm1_vs_coxon_v4_J20"] == pytest.approx(0.0012472907783376286, rel=1e-9)
+    assert dx.HF_Y_COMPLETO_CM1["Y10"] == pytest.approx(4138.381218, rel=1e-12)
+    assert len(dx.entrada_hf_completo(0, 0, "R")) == 47
+
+
+def test_df_completo_desde_horiai():
+    # Op Dunham completo con los 41 Yij transcritos de la Tabla 4 de
+    # Horiai-Uehara 2011 (DF). R(0) contra E(1,1)-E(0,0) derivado de la
+    # Tabla 5 del mismo articulo (G1-G0 mas terminos B1/D1/H1/L1).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    r = _calc("niveles_moleculares_dunham_completo", dx.entrada_df_completo(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(2927.7875428650136, abs=0.01)
+
+
+def test_df_completo_procedencia():
+    # Desviacion G(1)-G(0) del modelo contra la Tabla 5 (misma fuente).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_DF_HORIAI["desviacion_g1_g0_vs_tabla5_cm1"] == pytest.approx(1.7626871340326034e-06, rel=1e-9)
+    assert dx.DF_Y_COMPLETO_CM1["Y10"] == pytest.approx(3000.081232, rel=1e-12)
+    assert len(dx.entrada_df_completo(0, 0, "R")) == 47
