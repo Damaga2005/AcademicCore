@@ -150,3 +150,25 @@ def test_hf_dominio_declarado():
     assert dx.PROCEDENCIA_HF_EXOMOL["residuo_max_cm1_dominio_v2_J10"] == pytest.approx(1.0070508529352082, rel=1e-9)
     assert "v<=2" in dx.PROCEDENCIA_HF_EXOMOL["dominio"]
     assert dx.HF_CRUDOS_CM1["A1"] == pytest.approx(4138.1748, abs=0.01)
+
+
+def test_alh_cuarto_desde_exomol():
+    # Niveles transcritos de AlHambra (27Al1H, X1Sigma+): E(1,1)=1637.302492
+    # y E(0,1)=12.591906 cm-1; R(0) del motor contra E(1,1)-E(0,0).
+    # Tolerancias dentro del dominio declarado (residuo max. 0.113 cm-1).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_alh_cm1(1, 1) == pytest.approx(1637.302492, abs=0.05)
+    assert dx.nivel_alh_cm1(0, 1) == pytest.approx(12.591906, abs=0.05)
+    assert dx.nivel_alh_cm1(1, 0) == pytest.approx(1625.061501, abs=0.05)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_alh_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(1637.302492, abs=0.05)
+
+
+def test_alh_dominio_declarado():
+    # Dominio bajo honesto: a v>=2 los niveles estan perturbados y el
+    # ajuste no se presenta fuera de v<=1/J<=10.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_ALH_EXOMOL["residuo_max_cm1_dominio_v1_J10"] == pytest.approx(0.11273884384468147, rel=1e-9)
+    assert "v<=1" in dx.PROCEDENCIA_ALH_EXOMOL["dominio"]
+    assert dx.ALH_CRUDOS_CM1["A1"] == pytest.approx(1682.3825607282886, rel=1e-12)

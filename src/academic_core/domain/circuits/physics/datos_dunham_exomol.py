@@ -195,3 +195,63 @@ def nivel_hf_cm1(v: int, J: int) -> float:
     rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3
            + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5)
     return vib + rot
+
+
+# AlH a cuarto orden (ajuste por etapas sobre AlHambra; dominio bajo declarado)
+ALH_CRUDOS_CM1 = {
+    "A1": 1682.3825607282886,
+    "A2": -29.062294808733057,
+    "A3": 0.25209116732076603,
+    "A4": -0.0020944754516991444,
+    "A5": -9.420608973199345e-05,
+    "BR1": 6.393889498684779,
+    "BR2": -0.1844096468265115,
+    "RC2": -0.00036566693506927045,
+    "RC3": 2.267547915175709e-08,
+    "RC4": -7.365350083252205e-12,
+    "RC5": 1.9109766441666e-15,
+}
+
+PROCEDENCIA_ALH_EXOMOL = {
+    "fuente": "ExoMol AlHambra, fichero de estados 27Al-1H__AlHambra.states (Zenodo 5362913; Yurchenko et al.)",
+    "url": "https://zenodo.org/api/records/5362913/files/27Al-1H__AlHambra.states.bz2/content",
+    "acceso": "2026-12-14",
+    "metodo": "ajuste por etapas declarado (vibracional Chebyshev grado 5 v<=8 a J=0; rotacional por v con c1 lineal en (v+1/2) y constantes en v, solo v<=1/J<=40)",
+    "residuo_max_cm1_dominio_v1_J10": 0.11273884384468147,
+    "dominio": "v<=1, J<=10 declarado: a v>=2 los niveles X de AlHambra estan perturbados (residuos de cientos de cm-1 con esta base) y a J>10 los terminos centrifugos dominan el residuo; ambos excluidos",
+}
+
+
+def entrada_alh_cuarto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_cuarto_orden (AlH AlHambra derivado)."""
+    c = ALH_CRUDOS_CM1
+    nu_e_cm = c["A1"]
+    factor = 100.0 * C_CM_S
+    return {
+        "frecuencia_vibracion_Hz": nu_e_cm * factor,
+        "constante_anarmonicidad_xe": -c["A2"] / nu_e_cm,
+        "constante_y_e": c["A3"] / nu_e_cm,
+        "constante_z_e": c["A4"] / nu_e_cm,
+        "constante_f_e": c["A5"] / nu_e_cm,
+        "constante_rotacional_Hz": c["BR1"] * factor,
+        "constante_acoplamiento_Hz": -c["BR2"] * factor,
+        "constante_distorsion_centrifuga_Hz": -c["RC2"] * factor,
+        "constante_H_e_Hz": -c["RC3"] * factor,
+        "constante_L_e_Hz": -c["RC4"] * factor,
+        "constante_M_e_Hz": -c["RC5"] * factor,
+        "v_inicial": v_inicial,
+        "J_inicial": J_inicial,
+        "rama": rama,
+    }
+
+
+def nivel_alh_cm1(v: int, J: int) -> float:
+    """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo AlH a cuarto orden."""
+    c = ALH_CRUDOS_CM1
+    vv = v + 0.5
+    jj = J * (J + 1)
+    vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 6))
+    vib -= sum(c[f"A{l}"] * 0.5 ** l for l in range(1, 6))
+    rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3
+           + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5)
+    return vib + rot
