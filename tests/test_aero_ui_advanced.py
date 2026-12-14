@@ -3248,6 +3248,58 @@ def test_globe_velocidad_transversa_kepleriana(panel):
 
     assert shim_fn is _transverse_velocity_km_s_kepler
 
+def test_globe_velocidad_kepleriana(panel):
+    import math
+
+    from academic_core.ui.aero_orbit_geometry import (
+        _altitude_extremes,
+        _eccentric_anomaly_deg,
+        _radial_velocity_km_s_kepler,
+        _speed_km_s_kepler,
+        _transverse_velocity_km_s_kepler,
+        _vis_viva_speed_km_s,
+    )
+
+    radii = [6778000.0] * 8
+    v_circ = math.sqrt(398600.4418 / 6778.0)
+    assert _speed_km_s_kepler(
+        123.0, 0.0, radii) == pytest.approx(v_circ, rel=1e-12)
+    assert _speed_km_s_kepler(
+        90.0, 0.2, radii) == pytest.approx(v_circ, rel=1e-12)
+    assert _speed_km_s_kepler(
+        0.0, 0.2, radii) == pytest.approx(
+        v_circ * math.sqrt(1.5), rel=1e-12)
+    assert _speed_km_s_kepler(
+        180.0, 0.2, radii) == pytest.approx(
+        v_circ * math.sqrt(2.0 / 3.0), rel=1e-12)
+    ratio = (_speed_km_s_kepler(0.0, 0.2, radii)
+             / _speed_km_s_kepler(180.0, 0.2, radii))
+    assert ratio == pytest.approx(1.5, rel=1e-12)
+    for e_deg in (30.0, 90.0, 200.0):
+        vr = _radial_velocity_km_s_kepler(e_deg, 0.2, radii)
+        vt = _transverse_velocity_km_s_kepler(e_deg, 0.2, radii)
+        assert math.sqrt(vr * vr + vt * vt) == pytest.approx(
+            _speed_km_s_kepler(e_deg, 0.2, radii), rel=1e-12)
+    assert _speed_km_s_kepler(90.0, 1.0, radii) is None
+    assert _speed_km_s_kepler(90.0, -0.1, radii) is None
+    assert _speed_km_s_kepler(90.0, None, radii) is None
+    assert _speed_km_s_kepler(90.0, 0.2, None) is None
+    assert _speed_km_s_kepler(90.0, 0.2, radii, 0.0) is None
+    from academic_core.ui.aero_globe_widget import _GlobeWidget
+
+    w = _GlobeWidget()
+    e_anom = _eccentric_anomaly_deg(w.track_points, w._track_radii)
+    e_h = _altitude_extremes(w._track_radii)[2]
+    ana = _speed_km_s_kepler(e_anom, e_h, w._track_radii)
+    vv = _vis_viva_speed_km_s(w._track_radii[0], w._track_radii)
+    assert ana is not None and vv is not None and vv > 0
+    assert abs(ana - vv) / vv < 0.001
+    from academic_core.ui.aero_advanced import (
+        _speed_km_s_kepler as shim_fn,
+    )
+
+    assert shim_fn is _speed_km_s_kepler
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
