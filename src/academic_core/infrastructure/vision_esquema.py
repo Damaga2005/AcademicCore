@@ -1173,6 +1173,22 @@ def _rotulos(gris, g: int, lab, pequenas, cancelacion) -> list[Rotulo]:
                 and p[-1].y0 > p[0].y0 and p[-1].y1 >= p[0].y1 - max(2, (p[0].y1 - p[0].y0) // 4)):
             # subíndice leído como letra: el «1» fino es «l»/«i» y el «0» es «o»
             texto = texto[:-1] + {'l': '1', 'I': '1', 'i': '1', 'o': '0', 'O': '0'}[texto[-1]]
+        if texto == "O" and p:
+            # «Q» leída «O» en un solo glifo: la cola se pierde en la línea a baja
+            # resolución (medido: salidas Q de UCI P2c ampliado x4); relectura por símbolo
+            iq = max(range(len(p)), key=lambda i: (p[i].y1 - p[i].y0) * (p[i].x1 - p[i].x0))
+            tq, _cq = V.simbolo(gris, p[iq], "ABCDEFGHIJKLMNOPQRSTUVWXYZ", cancelacion=cancelacion)
+            if tq == "Q":
+                texto = "Q"
+        if texto and len(texto) == 1 and texto.isupper() and p:
+            # prima («Q'»): un componente pequeño arriba a la derecha del glifo principal,
+            # aunque haya quedado en su propio grupo (medido: UCI P2c)
+            principal = max(p, key=lambda c: (c.y1 - c.y0) * (c.x1 - c.x0))
+            if any(m is not principal and principal.x1 - 2 <= m.x0 <= principal.x1 + max(2, (principal.y1 - principal.y0) // 8)
+                   and m.y1 <= principal.y0 + (principal.y1 - principal.y0) // 2
+                   and m.y1 - m.y0 <= (principal.y1 - principal.y0) // 2
+                   and m.x1 - m.x0 <= (principal.x1 - principal.x0) // 2 for m in letras):
+                texto += "'"
         out.append(Rotulo(V.Caja(x0, y0, x1, y1), texto, conf, raya))
     return out
 

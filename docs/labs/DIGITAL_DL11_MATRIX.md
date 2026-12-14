@@ -121,6 +121,7 @@ DL-11 sigue **no aceptado** (los secuenciales y el manuscrito tampoco llegan).
 | Oleada R8 (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | esquemas+MSI+secuencial+ANSI+R7+R8+R9 a R13+umbral: **415 passed, 34 skipped, 4 xfailed** (1 fallo de umbral ya corregido en docs); esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); R8 solo: latch UCSD coincide, P4 discrep marcada, UCI sin soporte |
 | Oleada NOT girado (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | esquemas+MSI+secuencial+ANSI+R7+R8+R9 a R13+umbral: **418 passed, 34 skipped, 3 xfailed**; esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); R8: P1 y P4 coinciden (secuenciales 2/6) |
 | Oleada geometria (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | esquemas+ANSI+secuencial+R8+R9: **259 passed, 12 skipped**; esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); sin cambio de recuentos |
+| Oleada Q/Q (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | esquemas+MSI+secuencial+ANSI+R7+R8+R9 a R13+umbral: **418 passed, 34 skipped, 3 xfailed**; esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); R8: P2c coincide a x4 Lanczos (secuenciales 3/6) |
 | Oleada mapas 5 vars (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | Karnaugh+lectura+R7: **384 passed, 11 skipped, 1 xfailed**; sin cambio de recuentos (Bristol 4x8 y R12-f sin soporte documentados) |
 | CI de GitHub | **no ejecutada** (facturación de la cuenta, como en DL-12) |
 
@@ -667,7 +668,7 @@ la prueba falla para cambiarlo a mano.
 | mapas de Karnaugh impresos | 62 | 58 | 93,5 % | llega |
 | esquemas de puertas impresos | 50 | 42 | 84,0 % | llega |
 | esquemas a mano fotografiados | 4 | 0 | 0,0 % | no llega |
-| esquemas secuenciales impresos | 6 | 2 | 33,3 % | no llega |
+| esquemas secuenciales impresos | 6 | 3 | 50,0 % | no llega |
 | esquemas impresos sin ajustar (informativo) | 8 | 6 | 75,0 % |
 | mapas UW CSE 369, primera pasada sin ajustar (informativo) | 18 | 16 | 88,9 % |
 | tablas UW CSE 369 (Quiz 2), primera pasada sin ajustar (informativo) | 17 | 0 | 0,0 % |
@@ -1693,6 +1694,13 @@ Sin cambio en ningún recuento (§3.27 sigue: UCI sin soporte, ahora por OCR de 
 ## 3.30 Mapas: códigos de 3 bits y hasta 5 variables en el dominio (Bristol 4x8 sigue sin soporte)
 
 El dominio acepta ahora códigos de hasta 3 bits y mapas de hasta 5 variables. En visión, el grosor mediano que descarta un componente como no-cable pasa de 2 a 3 trazos (el borde izquierdo del trapecio de KTH P6 2022 mide 9 px con trazo de 4 y se descartaba; el caso sigue sin soporte porque los cables de datos quedan fundidos con el contorno en un solo componente y las etiquetas son expresiones) (`lectura._CODIGO`, `_LETRAS` a 3 letras, límite 2-5), con el mismo cambio en la comprobación de cabecera de la aplicación. Sin cambio en ningún recuento: el mapa de Bristol de 5 variables en una rejilla de 4x8 sigue sin soporte porque el rótulo «ABC» y los códigos «000/001» se funden en un solo rótulo («ARG0001») del que no salen dos códigos asignables a sus columnas (falla cerrado), y el de Toronto Q1(ii)-f sigue sin soporte porque «X1X2» se lee «XX» con los subíndices pegados a la diagonal. El mapa g de Q1(ii) sí lee desde §3.29 (zona ampliada).
+## 3.31 UCI P2c lee a x4 Lanczos: Q/Q′ por símbolo y prima, y robustez de esquinas ya aplicada (§3.29)
+
+El tercer caso del reservado 8, UCI EECS 31 P2c (implementación AND/OR/NOT del latch conmutado), **coincide** ampliando su GIF de 1 px a x4 Lanczos (así se mide en el R8, documentado en el fixture): salidas Q y Q′ correctas y Q⁺ equivalente a la oficial. Secuenciales impresos: **3/6 (50,0 %)**.
+
+- **Q leída «O» se relee por símbolo** (`vision_esquema._rotulos`): si un rótulo de un glifo lee «O», se relee ese glifo con `simbolo` (psm 10); si da «Q», se toma «Q» (medido: a x4 Lanczos el glifo de Q se lee «O» en línea pero «Q» por símbolo).
+- **Prima final** (`vision_esquema._rotulos` + `lectura_esquema._ROTULO`): un componente pequeño arriba a la derecha del glifo principal (la prima de Q′) se anexa como «′» al nombre, y el dominio admite la prima final en nombres de terminal. Solo para letras mayúsculas únicas y con el componente a menos de un octavo de la altura del glifo.
+- Los demás GIF de UCI (6.9, P2a, P2b) siguen sin soporte a cualquier ampliación probada (cajas DFF sin texto leíble, trazo cruzado, nombre repetido), siempre fallando cerrado.
 ## 4. Lo que NO está demostrado (ni hecho)
 
 - **Latches, biestables y multiplexores 2ⁿ:1 en esquemas** (§3.16): 0 de 6 ejercicios

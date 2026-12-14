@@ -162,7 +162,7 @@ GROSOR_MINIMO = 2
 
 _NOMBRE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 #: un rótulo: el nombre y, si acaso, sus argumentos («F(A,B,C,D)», «H(A,B)»)
-_ROTULO = re.compile(r"^([A-Za-z][A-Za-z0-9_]*)(\([A-Za-z0-9_,]*\))?$")
+_ROTULO = re.compile(r"^([A-Za-z][A-Za-z0-9_]*'?)(\([A-Za-z0-9_,]*\))?$")
 #: columnas del perfil, en milésimas del ancho (las mismas que mide la visión)
 FRACCIONES = (30, 100, 200, 300, 400, 500, 600, 700, 800, 900, 970)
 
@@ -2290,7 +2290,7 @@ def _riesgos_lazos(puertas, entradas, salidas, var, cortes, valores):
         return [], [_m("dd.esquema.riesgos_sin_analizar", t=_m(
             "dd.esquema.riesgos_grande", n=len(entradas), p=len(puertas), me=MAX_ENTRADAS_RIESGOS,
             mp=MAX_PUERTAS_RIESGOS))]
-    red_de = {e: e for e in entradas}
+    red_de = {e: var.get(e, e) for e in entradas}
     red_de.update({k: f"_k{k}" for k in CONSTANTES})
     red_de.update({p.nombre: p.nombre for p in puertas})
     usadas_k = sorted({f for p in puertas for f in p.entradas if f in CONSTANTES})

@@ -92,14 +92,18 @@ SIN_AJUSTAR = {
     "uci-eecs31-hw5-p2c-aoi": "sin_soporte",               # ídem
 }
 PRIMERA_PASADA_COINCIDEN = 0
-#: resolución por caso para el PDF de UCSD (los GIF de UCI van a su tamaño nativo, 1 px)
+#: ampliación por caso para los GIF de UCI (1 px nativo, por debajo del mínimo del
+#: lector): solo el de P2c se lee ampliado x4 Lanczos (§3.31); el resto va a su tamaño
+AMPLIACION = {"uci-eecs31-hw5-p2c-aoi": 4}
+#: resolución por caso para el PDF de UCSD (los GIF de UCI que no salen aquí van nativos)
 RESOLUCION = {"ucsd-cse140-sp18-hw3-p1-latch-nand": 300, "ucsd-cse140-sp18-hw3-p4-dff": 300}
 #: después de ajustar el motor con el estilo de estos dibujos: igual; los dos de UCSD
 #: leen a 300 ppp desde la oleada §3.27 (diagonales, cajas de libro, saneamiento de «Qo»)
 ESTADO = dict(SIN_AJUSTAR)
 ESTADO.update({
     "ucsd-cse140-sp18-hw3-p1-latch-nand": "coincide",
-    "ucsd-cse140-sp18-hw3-p4-dff": "coincide",   # el NOT hacia arriba se reconce desde la oleada §3.28
+    "ucsd-cse140-sp18-hw3-p4-dff": "coincide",   # el NOT hacia arriba se reconoce desde §3.28
+    "uci-eecs31-hw5-p2c-aoi": "coincide",    # a x4 Lanczos desde §3.31 (Q/Q' por simbolo y prima)
 })
 AJUSTADOS = frozenset(ESTADO)
 DISCREPAN = frozenset(k for k, v in ESTADO.items() if v.startswith("discrepa"))
@@ -137,6 +141,9 @@ def imagen():
             assert hashlib.sha256(fh.read()).hexdigest() == SHA256[fichero], ruta
         if pag is None:
             im = Image.open(ruta)
+            if _id in AMPLIACION:
+                esc = AMPLIACION[_id]
+                im = im.convert("L").resize((im.width * esc, im.height * esc), Image.LANCZOS)
         else:
             ppp = RESOLUCION.get(_id, 150)
             esc = ppp // 150
@@ -167,14 +174,17 @@ def _resultado(caso, imagen):
         if q not in del_motor:
             return "discrepa" if lec.revisar else "discrepa_silenciosa"
         motor = del_motor[q]
-        vs = sorted(set(variables(oficial)) | set(variables(motor)) |
+        mayus = {v: v.upper() for v in variables(motor)}
+        if len(set(mayus.values())) != len(mayus):
+            return "discrepa" if lec.revisar else "discrepa_silenciosa"
+        vs = sorted(set(variables(oficial)) | set(mayus.values()) |
                     (set(variables(cuenta)) if cuenta is not None else set()))
         for bits in itertools.product((0, 1), repeat=len(vs)):
             a = dict(zip(vs, bits))
             if cuenta is not None and not evaluate(cuenta, {v: a[v] for v in variables(cuenta)}):
                 continue
             if evaluate(oficial, {v: a[v] for v in variables(oficial)}) != \
-                    evaluate(motor, {v: a[v] for v in variables(motor)}):
+                    evaluate(motor, {v: a[mayus[v]] for v in variables(motor)}):
                 return "discrepa" if lec.revisar else "discrepa_silenciosa"
     return "coincide"
 
@@ -228,6 +238,6 @@ def test_recuento_reservado8():
     discrepan = sum(1 for v in estados if v.startswith("discrepa"))
     sin_soporte = estados.count("sin_soporte")
     assert set(ESTADO) == {c[0] for c in CASOS} == set(SIN_AJUSTAR)
-    assert (en_alcance, coinciden, discrepan, sin_soporte, 0) == (6, 2, 0, 4, 0)
+    assert (en_alcance, coinciden, discrepan, sin_soporte, 0) == (6, 3, 0, 3, 0)
     assert list(SIN_AJUSTAR.values()).count("coincide") == PRIMERA_PASADA_COINCIDEN
     assert AJUSTADOS == frozenset(ESTADO)
