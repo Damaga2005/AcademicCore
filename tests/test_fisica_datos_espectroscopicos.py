@@ -569,3 +569,24 @@ def test_hehd_dominio_declarado():
     assert "v<=2" in dx.PROCEDENCIA_HEHD_EXOMOL["dominio"]
     assert "4He2H+" in dx.PROCEDENCIA_HEHD_EXOMOL["isotopologo"]
     assert dx.HEHD_CRUDOS_CM1["A1"] == pytest.approx(2495.5818, abs=0.01)
+
+
+def test_hdp_cuarto_desde_exomol():
+    # Niveles ligados transcritos ADJSAAM (1H2H+, HD+), dominio v<=1/J<=6:
+    # (1,1)=1954.837664, (0,1)=43.862874 cm-1. R(0) contra E(1,1).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_hdp_cm1(1, 1) == pytest.approx(1954.837664, abs=0.02)
+    assert dx.nivel_hdp_cm1(0, 1) == pytest.approx(43.862874, abs=0.005)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_hdp_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(1954.837664, abs=0.02)
+
+
+def test_hdp_dominio_declarado():
+    # Cation molecular 1H2H+; dominio minimo v<=1/J<=6 (112.01 cm-1
+    # medidos en v<=4/J<=20, solo niveles b).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_HDP_EXOMOL["residuo_max_cm1_dominio_v1_J6"] == pytest.approx(0.34458521964461397, rel=1e-9)
+    assert "v<=1" in dx.PROCEDENCIA_HDP_EXOMOL["dominio"]
+    assert "1H2H+" in dx.PROCEDENCIA_HDP_EXOMOL["isotopologo"]
+    assert dx.HDP_CRUDOS_CM1["A1"] == pytest.approx(2012.216, abs=0.01)
