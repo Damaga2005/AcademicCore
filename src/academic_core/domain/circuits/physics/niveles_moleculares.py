@@ -724,3 +724,74 @@ def niveles_moleculares_sexto_orden(entrada: dict[str, Any], traza: Trace) -> di
             ("constantes_suministradas", "cumplida"),
         ),
     }
+
+
+def niveles_moleculares_dunham_completo(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Transicion rotovibracional con la suma Dunham completa (PHY-ATM-002).
+
+    E(v,J) = h * suma_{l,j} Y_lj_Hz (v+1/2)^l [J(J+1)]^j, con los 44
+    terminos de orden total 1..8 suministrados en Hz (sin truncamiento
+    por separado: incluye los terminos cruzados Y21, Y12, ... que las
+    ops de orden truncado omiten). Absorcion IR v->v+1, rama R/P.
+    Segundo camino: deltaE como suma de las contribuciones agrupadas
+    por grado vibracional l y numero de onda directo desde deltaE/(hc).
+    """
+    pares = [(l, j) for l in range(9) for j in range(9) if 1 <= l + j <= 8]
+    coef = {(l, j): num(entrada, f"Y{l}{j}_Hz") for (l, j) in pares}
+    rama = req(entrada, "rama")
+    if rama not in ("R", "P"):
+        raise error("BAD_INPUT", f"rama no soportada: {rama!r} (R, P)")
+    def _ent(clave: str, minimo: int) -> int:
+        crudo = req(entrada, clave)
+        if isinstance(crudo, bool) or not isinstance(crudo, (int, float)) or int(crudo) != crudo or int(crudo) < minimo:
+            raise error("BAD_INPUT", f"la clave debe ser un entero >= {minimo}")
+        return int(crudo)
+    v_ini = _ent("v_inicial", 0)
+    j_ini = _ent("J_inicial", 0)
+    if coef[(1, 0)] <= 0 or (rama == "P" and j_ini < 1):
+        raise error("BAD_INPUT", "Y10_Hz > 0 y J_inicial >= 1 en rama P")
+    hpl = _cte("h")
+    c_luz = _cte("c")
+    j_fin = j_ini + 1 if rama == "R" else j_ini - 1
+    def energia(v: int, j: int) -> float:
+        vv = v + 0.5
+        jj = j * (j + 1)
+        return hpl * sum(c * vv ** l * jj ** j for (l, j), c in coef.items())
+    delta_e = energia(v_ini + 1, j_fin) - energia(v_ini, j_ini)
+    vv_i, vv_f = v_ini + 0.5, v_ini + 1.5
+    jj_i, jj_f = j_ini * (j_ini + 1), j_fin * (j_fin + 1)
+    suma_terminos = 0.0
+    for l in range(9):
+        suma_terminos += hpl * sum(
+            coef[(l, j)] * (vv_f ** l * jj_f ** j - vv_i ** l * jj_i ** j)
+            for j in range(9) if (l, j) in coef
+        )
+    verificado = math.isclose(delta_e, suma_terminos, rel_tol=1e-12)
+    lam = hpl * c_luz / delta_e if delta_e > 0 else float("inf")
+    n_onda_cm = 1.0 / (lam * 100.0) if lam > 0 else 0.0
+    n_onda_directo = delta_e / (hpl * c_luz * 100.0)
+    verificado = verificado and math.isclose(n_onda_cm, n_onda_directo, rel_tol=1e-12)
+    traza.add(
+        kind="metodo", rule="atomicos.rotovibracional_dunham_completo",
+        label=f"Rotovibracional Dunham completo rama {rama}",
+        before=f"Y10={coef[(1, 0)]:.6g} Hz, 44 terminos Ylj, v={v_ini}, J={j_ini}->{j_fin}",
+        after=f"deltaE={delta_e:.6g} J (lambda={lam:.6g} m)",
+        why="Suma Dunham completa suministrada (incluye terminos cruzados); segundo camino: suma de contribuciones por grado vibracional y numero de onda directo desde deltaE/(hc).",
+    )
+    return {
+        "valores": {
+            "delta_E_J": delta_e, "delta_E_eV": delta_e / _cte("e"),
+            "lambda_m": lam, "numero_onda_cm1": n_onda_cm,
+            "J_final": float(j_fin), "rama": rama,
+        },
+        "unidades": {
+            "delta_E_J": "J", "delta_E_eV": "eV",
+            "lambda_m": "m", "numero_onda_cm1": "1/cm",
+            "J_final": "1", "rama": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "suma_por_grados_vibracionales", f"deltaE={delta_e:.6g}, suma={suma_terminos:.6g}"),
+        "hipotesis": (
+            ("coeficientes_Ylj_suministrados", "cumplida"),
+            ("suma_dunham_completa_sin_truncamiento", "cumplida"),
+        ),
+    }

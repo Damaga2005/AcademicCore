@@ -350,6 +350,7 @@ funciones privadas y los helpers internos de cada motor quedan fuera del inventa
 | `niveles_moleculares_cuarto_orden` | `optica_trazado.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
 | `niveles_moleculares_quinto_orden` | `optica_trazado.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
 | `niveles_moleculares_sexto_orden` | `optica_trazado.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
+| `niveles_moleculares_dunham_completo` | `optica_trazado.py` | PHY-ATM-002 | EXISTENTE-CÓDIGO |
 ## B. Símbolos públicos no-operación (contrato, catálogos, corrector, enunciado, inventario)
 
 | Símbolo | Fichero | PHY-ID |

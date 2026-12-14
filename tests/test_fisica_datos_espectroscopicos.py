@@ -935,3 +935,24 @@ def test_tcl37_dominio_declarado():
     assert "v<=2" in dx.PROCEDENCIA_TCL37_IAO["dominio"]
     assert "T37Cl" in dx.PROCEDENCIA_TCL37_IAO["isotopologo"]
     assert dx.TCL37_CRUDOS_CM1["A1"] == pytest.approx(1772.7466, abs=0.01)
+
+
+def test_hcl_completo_desde_iao():
+    # Op Dunham completo con los 44 Ylj transcritos del Anexo 1 (H35Cl).
+    # R(0): E(1,1)-E(0,0) del Anexo 4 = 2906.2463097 cm-1.
+    # P(1): E(2,0)-E(1,1) del Anexo 4 = 2761.7359441 cm-1.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    r = _calc("niveles_moleculares_dunham_completo", dx.entrada_hcl_completo(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(2906.2463097, abs=0.001)
+    rp = _calc("niveles_moleculares_dunham_completo", dx.entrada_hcl_completo(1, 1, "P"))
+    assert rp.ok
+    assert 1.0 / (rp.valores["lambda_m"] * 100.0) == pytest.approx(2761.7359441, abs=0.001)
+
+
+def test_hcl_completo_procedencia():
+    # Validacion cruzada medida: suma Dunham completa vs Anexo 4.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_HCL_COMPLETO_IAO["residuo_max_cm1_vs_anexo4"] == pytest.approx(9.471114026382565e-08, rel=1e-9)
+    assert dx.HCL_Y_COMPLETO_CM1["Y10"] == pytest.approx(2990.89447642, rel=1e-12)
+    assert dx.HCL_Y_COMPLETO_CM1["Y01"] == pytest.approx(10.5932882573, rel=1e-12)

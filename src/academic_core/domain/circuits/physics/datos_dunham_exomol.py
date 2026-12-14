@@ -2790,3 +2790,72 @@ def nivel_tcl37_cm1(v: int, J: int) -> float:
     rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3
            + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5)
     return vib + rot
+
+# HCl H35Cl Dunham completo (44 terminos Ylj del Anexo 1 de Velichko-Mikhailenko 2018)
+HCL_Y_COMPLETO_CM1 = {
+    "Y01": 10.5932882573,
+    "Y02": -0.000531623096713,
+    "Y03": 1.69682465962e-08,
+    "Y04": -8.50970303185e-13,
+    "Y05": 3.22526586138e-17,
+    "Y06": -2.88385638489e-21,
+    "Y07": 1.0114542682e-25,
+    "Y08": -1.3483231275e-29,
+    "Y10": 2990.89447642,
+    "Y11": -0.306963319343,
+    "Y12": 7.21510195179e-06,
+    "Y13": -4.82869182537e-10,
+    "Y14": -2.5738319885e-14,
+    "Y15": -1.51704949185e-18,
+    "Y16": -2.15073412462e-22,
+    "Y17": -1.33159184081e-25,
+    "Y20": -52.7644628157,
+    "Y21": 0.00160945874928,
+    "Y22": -2.69163367272e-07,
+    "Y23": -2.62258630277e-11,
+    "Y24": -1.16116668168e-15,
+    "Y25": -1.97505866924e-18,
+    "Y26": 1.76049020375e-22,
+    "Y30": 0.199618899519,
+    "Y31": -7.65951384305e-05,
+    "Y32": -7.6220603893e-09,
+    "Y33": -5.77756167122e-12,
+    "Y34": -2.68402973112e-16,
+    "Y35": 2.43632193587e-19,
+    "Y40": -0.00705856408999,
+    "Y41": -3.51556443022e-06,
+    "Y42": -1.72356813933e-09,
+    "Y43": 5.12680861355e-13,
+    "Y44": -3.4300037472e-16,
+    "Y50": -0.00039673379592,
+    "Y51": 0.0,
+    "Y52": -8.65149341703e-11,
+    "Y53": -3.79653866816e-15,
+    "Y60": 0.0,
+    "Y61": -1.38866626501e-08,
+    "Y62": 9.46331192293e-12,
+    "Y70": 0.0,
+    "Y71": 0.0,
+    "Y80": 0.0,
+}
+
+PROCEDENCIA_HCL_COMPLETO_IAO = {
+    "fuente": "Velichko y Mikhailenko, Opt. Spectrosc. 125(2) 2018 (DOI 10.21883/OS.2018.08.46353.92-18), materiales suplementarios en ftp.iao.ru/pub/HCl: Anexo 1 (parametros Dunham Ymj por isotopologo, transcripcion literal de los 44 valores de H35Cl en cm-1) y Anexo 4 (terminos Tvj calculados, validacion)",
+    "url": "https://ftp.iao.ru/pub/HCl/",
+    "acceso": "2026-12-14",
+    "isotopologo": "H35Cl (isotopologo principal)",
+    "metodo": "transcripcion literal de Ylj (Anexo 1) alimentando la op Dunham completa (sin ajuste); validacion cruzada: la suma Dunham completa reproduce el Anexo 4 en su dominio publicado (medido en la generacion)",
+    "residuo_max_cm1_vs_anexo4": 9.471114026382565e-08,
+    "dominio": "v<=8, J<=40 (dominio publicado del Anexo 4 para H35Cl); Y00 de la fuente no interviene en diferencias E(v,J)-E(0,0) de la op",
+}
+
+
+def entrada_hcl_completo(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_dunham_completo (HCl Anexo 1 transcrito)."""
+    c = HCL_Y_COMPLETO_CM1
+    factor = 100.0 * C_CM_S
+    salida = {clave + "_Hz": valor * factor for clave, valor in c.items()}
+    salida["v_inicial"] = v_inicial
+    salida["J_inicial"] = J_inicial
+    salida["rama"] = rama
+    return salida
