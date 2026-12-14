@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-12 — AerospaceLab: velocidad kepleriana por vis-viva (239ª capa)
+
+- Nuevo `_speed_km_s_kepler` en el módulo por tema de órbita y línea «Velocidad Kepler» en el widget (helper puro verificado sobre cerrados exactos, identidad √(vr²+vt²)=v y concordancia ISS con vis-viva por track <0,1 %). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-12 — AerospaceLab: velocidad transversa kepleriana (238ª capa)
 
 - Nuevo `_transverse_velocity_km_s_kepler` en el módulo por tema de órbita y línea «Vt Kepler» en el widget (helper puro verificado sobre cerrados exactos e identidad h=v_t·r constante). AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
