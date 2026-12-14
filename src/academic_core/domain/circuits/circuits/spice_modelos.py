@@ -217,9 +217,11 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
     if letra == "Q":
         usados |= GP_CLAVES | CARGAS_Q
     if letra == "D":
-        usados |= set(RUPTURA) | {"IKF", "IK", "ISR", "NR"}
-        if "ISR" in crudos and _num(crudos["ISR"], entorno, f"{ref}.ISR") != 0:
-            usados |= {"VJ", "PB", "M", "MJ"}  # entran en el factor de tensión de ISR
+        usados |= set(RUPTURA) | {"IKF", "IK", "ISR", "NR", "CJO", "CJ0", "CJ", "TT", "FC"}
+        if ("ISR" in crudos and _num(crudos["ISR"], entorno, f"{ref}.ISR") != 0) or any(
+                k in crudos and _num(crudos[k], entorno, f"{ref}.{k}") > 0
+                for k in ("CJO", "CJ0", "CJ")):
+            usados |= {"VJ", "PB", "M", "MJ"}  # entran en ISR y/o en la deplexion
     if letra == "J":  # B (y PB si B ≠ 1): JFET de Sydney, 2026-12-10
         usados |= {"B", "N"}
         if "N" in crudos:
@@ -272,6 +274,28 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
                     rec[motor] = v
                 params.update({"Isr": _q(isr * area, "A"), "Nr": _q(rec["Nr"], "1"),
                                "Vj": _q(rec["Vj"], "V"), "M": _q(rec["M"], "1")})
+            # cargas de union (2026-12-14): deplexion CJO (alias CJ0/CJ, por
+            # AREA; VJ/PB y M/MJ compartidos con ISR, defectos de ngspice) y
+            # difusion TT; FC solo con CJO
+            _cjos = [_num(crudos[k], entorno, f"{ref}.{k}")
+                     for k in ("CJO", "CJ0", "CJ") if k in crudos]
+            if len(set(_cjos)) > 1:
+                raise EntradaInvalida(f"{ref}: CJO/CJ0/CJ (alias) con valores distintos")
+            if _cjos and _cjos[0] < 0:
+                raise EntradaInvalida(f"{ref}: CJO = {_cjos[0]} < 0")
+            if _cjos and _cjos[0] > 0:
+                params["Cjo"] = _q(_cjos[0] * area, "F")
+                if "Vj" not in params:
+                    _vjs = [_num(crudos[k], entorno, f"{ref}.{k}")
+                            for k in ("VJ", "PB") if k in crudos]
+                    params["Vj"] = _q(_vjs[0] if _vjs else Decimal(1), "V")
+                    _mjs = [_num(crudos[k], entorno, f"{ref}.{k}")
+                            for k in ("M", "MJ") if k in crudos]
+                    params["M"] = _q(_mjs[0] if _mjs else Decimal("0.5"), "1")
+                if "FC" in crudos:
+                    params["Fc"] = _q(_num(crudos["FC"], entorno, f"{ref}.FC"), "1")
+            if "TT" in crudos and _num(crudos["TT"], entorno, f"{ref}.TT") > 0:
+                params["Tt"] = _q(_num(crudos["TT"], entorno, f"{ref}.TT"), "s")
         elif letra == "Q":
             params = {"polarity": polaridad, "Is": _q(val["IS"] * area, "A"),
                       "Bf": _q(val["BF"], "1"), "Br": _q(val["BR"], "1"),

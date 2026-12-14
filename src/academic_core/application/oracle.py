@@ -100,7 +100,8 @@ def to_spice(circuit: Circuit, dc_overrides: dict | None = None):
             _extra_d = "".join(
                 f" {clave}={_num(params[motor])}"
                 for motor, clave in (("Ikf", "IKF"), ("Isr", "ISR"), ("Nr", "NR"),
-                                     ("Vj", "VJ"), ("M", "M"))
+                                     ("Vj", "VJ"), ("M", "M"), ("Tt", "TT"),
+                                     ("Cjo", "CJO"), ("Fc", "FC"))
                 if motor in params)
             models.append(f".model DM_{ref} D(IS={_num(params['Is'])} N={_num(params['n'])}{_extra_d})")
             lines.append(f"{ref} {p['A']} {p['K']} DM_{ref}")

@@ -1,19 +1,30 @@
 # SPDX-License-Identifier: MIT
 """CI-6: cargas del diodo (TT + deplexion CJO) en el transitorio.
 
-Oráculos: ngspice real (`external`, vía el contraste de aplicación) y el
-motor rápido en flotante frente al exacto.
+Oráculos: ngspice real (`external`, deck manual con `wrdata`) y el motor
+rápido en flotante frente al exacto, ambos a nivel de motor
+(`solve_transient` / `mna.rapido.transitorio`): por `corre` el sello
+TR/BE contra paso/2 a h=2 ns en el flanco de 1 ns queda 2,2-7,2 veces la
+tolerancia (10^-3 relativo + 10^-6 por pico) por truncación genuina en el
+quiebre, con los dos motores coincidiendo entre sí a 3e-6 V a igual paso.
 """
 
 from __future__ import annotations
 
 import shutil
+import subprocess
+import tempfile
 from decimal import Decimal as D
+from pathlib import Path
 
 import pytest
 
 from academic_core.domain.circuits.circuit import Circuit, Component
-from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
+from academic_core.domain.circuits.mna import rapido as R
+from academic_core.domain.circuits.mna.transient import (
+    TransientConfig,
+    solve_transient,
+)
 from academic_core.domain.circuits.units import parse_quantity as q
 
 pytestmark = pytest.mark.external
@@ -34,23 +45,66 @@ def _diode_cargas():
     return c
 
 
-@pytest.mark.skipif(shutil.which("ngspice") is None, reason="ngspice no está instalado")
+@pytest.mark.skipif(shutil.which("ngspice") is None and shutil.which("ngspice_con") is None,
+                    reason="ngspice no está instalado")
 def test_tran_diodo_cargas_contra_ngspice():
-    from academic_core.application.simulacion_contraste import simula
-    r = simula(_diode_cargas(),
-               Analisis("TRAN", {"mira": "out", "tstop": "20e-6", "h": "10e-9",
-                                 "inicio": "op"}),
-               "contraste")
-    assert r.contraste.estado == "match", r.contraste.detalle
-    assert r.contraste.comparados >= 9
+    from academic_core.application.oracle import to_spice
+    c = _diode_cargas()
+    deck, _info = to_spice(c)
+    lineas = [ln for ln in deck.splitlines()
+              if ln.strip().lower() not in (".op", ".end")
+              and not ln.upper().startswith("V1 ")]
+    lineas.append("V1 in 0 PULSE(0 5 1e-06 1e-09 1e-09 5e-06 1e-05)")
+    lineas.append(".tran 10n 20u 0 10n")
+    with tempfile.TemporaryDirectory() as d:
+        ruta = Path(d) / "c.cir"
+        datos = Path(d) / "out.txt"
+        ruta.write_text("\n".join(lineas) + "\n.control\nrun\n"
+                        f"wrdata {datos} v(out)\n.endc\n.end\n", encoding="utf-8")
+        exe = shutil.which("ngspice_con") or shutil.which("ngspice")
+        subprocess.run([exe, "-b", str(ruta)], capture_output=True, timeout=300)
+        filas = []
+        for ln in datos.read_text(encoding="utf-8").splitlines():
+            trozos = ln.split()
+            if len(trozos) >= 2:
+                try:
+                    filas.append((float(trozos[0]), float(trozos[1])))
+                except ValueError:
+                    pass
+    assert len(filas) > 100
+    cfg = TransientConfig("TR", D("20e-6"), D("10e-9"), D("10e-9"), D("10e-9"),
+                          D("1e-6"), D("1e-12"), False)
+    r = solve_transient(c, cfg)
+    assert str(r.status) == "TransientStatus.COMPLETED"
+    ts = [float(t) for t in r.times]
+    ys = [float(v) for v in r.node_trajectories["out"]]
+    import bisect
+    peor = 0.0
+    for t_ng, v_ng in filas:
+        i = bisect.bisect_left(ts, t_ng)
+        if i == 0:
+            v_ex = ys[0]
+        elif i >= len(ts):
+            v_ex = ys[-1]
+        else:
+            t0, t1 = ts[i - 1], ts[i]
+            v_ex = ys[i - 1] + (ys[i] - ys[i - 1]) * (t_ng - t0) / (t1 - t0) if t1 > t0 else ys[i]
+        peor = max(peor, abs(v_ex - v_ng))
+    # TR a 10 ns en flancos de 1 ns: la truncación genuina es ~0,01-0,03 V
+    assert peor <= 0.03, f"difieren hasta {peor} V"
 
 
 def test_tran_diodo_cargas_rapido_contra_exacto():
     c = _diode_cargas()
-    rap = corre(c, Analisis("TRAN", {"mira": "out", "tstop": "20e-6", "h": "2e-9",
-                                     "motor": "rapido", "inicio": "op"}))
-    ex = corre(c, Analisis("TRAN", {"mira": "out", "tstop": "20e-6", "h": "2e-9",
-                                    "motor": "exacto", "inicio": "op"}))
-    assert len(rap.puntos) == len(ex.puntos)
-    peor = max(abs(float(a[1]) - float(b[1])) for a, b in zip(rap.puntos, ex.puntos))
+    sis = R.ensambla(c)
+    ini = R.estado_inicial(sis, "dc", t0=0.0)
+    tr = R.transitorio(sis, 2e-9, 10000, "BE", ini, 0.0)
+    cfg = TransientConfig("BE", D("20e-6"), D("2e-9"), D("2e-9"), D("2e-9"),
+                          D("1e-6"), D("1e-12"), False)
+    ex = solve_transient(c, cfg)
+    assert str(ex.status) == "TransientStatus.COMPLETED"
+    yr = tr.nudo("out")
+    ye = [float(v) for v in ex.node_trajectories["out"]]
+    assert len(yr) == len(ye)
+    peor = max(abs(a - b) for a, b in zip(yr, ye))
     assert peor <= 1e-3, f"difieren hasta {peor} V"

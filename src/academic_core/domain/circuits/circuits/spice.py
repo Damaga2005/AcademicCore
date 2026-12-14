@@ -1526,7 +1526,7 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
 
 #: parámetro del motor → clave de la tarjeta `.MODEL` cuando es directa (W = L)
 _CLAVE_SPICE = {"D": {"Is": "IS", "n": "N", "Ikf": "IKF", "Isr": "ISR", "Nr": "NR",
-                      "Vj": "VJ", "M": "M"},
+                      "Vj": "VJ", "M": "M", "Tt": "TT", "Cjo": "CJO", "Fc": "FC"},
                 "Q": {"Is": "IS", "Bf": "BF", "Br": "BR", "Nf": "NF", "Nr": "NR",
                       "Vaf": "VAF", "Var": "VAR", "Ikf": "IKF", "Ikr": "IKR", "Ise": "ISE",
                       "Ne": "NE", "Isc": "ISC", "Nc": "NC",
