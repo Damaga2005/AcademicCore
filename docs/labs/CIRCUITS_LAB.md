@@ -4965,7 +4965,7 @@ Las asignaturas para las que no hay exámenes aquí (Circuitos Analógicos, Cont
 
 ### 15.9 Banco de ejemplos «de libro»
 
-Además de los exámenes, cada bloque `CI-*` incluye **≥ 3 ejemplos de libro** con resultado conocido (ejemplos clásicos: divisor cargado, puente de Wheatstone, RLC serie crítico, amplificador EC de manual, Sallen-Key Butterworth 2.º orden, λ/4 de 50 Ω a 100 Ω, buck 12→5 V), que sirven de **pruebas doradas** independientes de los exámenes. **Parcial (2026-12-07):** `libro.EJEMPLOS` tiene 21 ejemplos en 7 de los 17 bloques de `conceptos.BLOQUES`; faltan 10 bloques (AF-SMITH, AN-OA, DE-BJT, DE-MOS, FE-BODE, FE-DIODO, FE-RC, FE-ROUTH, FE-THEV, SM-GUM) y la fila CI-13 ya lo declara pendiente.
+Además de los exámenes, cada bloque `CI-*` incluye **≥ 3 ejemplos de libro** con resultado conocido (ejemplos clásicos: divisor cargado, puente de Wheatstone, RLC serie crítico, amplificador EC de manual, Sallen-Key Butterworth 2.º orden, λ/4 de 50 Ω a 100 Ω, buck 12→5 V), que sirven de **pruebas doradas** independientes de los exámenes. **Completo (2026-12-15):** `libro.EJEMPLOS` tiene 51 ejemplos, 3 en cada uno de los 17 bloques de `conceptos.BLOQUES` (los 10 que faltaban —AF-SMITH, AN-OA, DE-BJT, DE-MOS, FE-BODE, FE-DIODO, FE-RC, FE-ROUTH, FE-THEV, SM-GUM— se añadieron el 2026-12-15 con el mismo doble camino formula/esperado y oráculo `math` independiente en el test).
 
 ### 15.10 Corrección de ejercicios con varias soluciones válidas
 

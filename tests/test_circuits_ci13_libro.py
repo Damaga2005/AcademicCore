@@ -12,13 +12,13 @@ from academic_core.domain.circuits.exercises.libro import EJEMPLOS
 
 
 def test_hay_tres_ejemplos_por_bloque_en_siete_bloques():
-    """§15.9: «≥ 3 ejemplos de libro» por bloque, en los 7 bloques que se cubren (no en todos
+    """§15.9: «≥ 3 ejemplos de libro» por bloque, en los 17 bloques de conceptos.BLOQUES
     los CI-* del spec)."""
     from collections import Counter
     por_bloque = Counter(e["bloque"] for e in EJEMPLOS)
-    assert len(EJEMPLOS) == 21 and len(por_bloque) == 7
+    assert len(EJEMPLOS) == 51 and len(por_bloque) == 17
     assert all(n >= 3 for n in por_bloque.values()), por_bloque
-    assert len({e["id"] for e in EJEMPLOS}) == 21
+    assert len({e["id"] for e in EJEMPLOS}) == 51
 
 
 def _oraculo():
@@ -48,6 +48,41 @@ def _oraculo():
         ("libro/perdida-de-retorno", "rl"): -20 * math.log10(1 / 3),
         ("libro/boost-5-12", "vo"): 5 / (1 - 0.6),
         ("libro/buck-boost-12", "vo"): 12 * 0.4 / (1 - 0.4),
+        ("libro/smith-gamma-25", "gamma"): (25 - 50) / (25 + 50),
+        ("libro/smith-ree-0-2", "roe"): (1 + 0.2) / (1 - 0.2),
+        ("libro/smith-zin-lambda8", "zin_re"): 2 * 50 * 50 * 100 / (50**2 + 100**2),
+        ("libro/smith-zin-lambda8", "zin_im"): 50 * (2500 - 10000) / (2500 + 10000),
+        ("libro/opamp-inversor", "av"): -4700 / 1000,
+        ("libro/opamp-inversor", "vo"): 2 * -4.7,
+        ("libro/opamp-no-inversor", "av"): 1 + 10000 / 1000,
+        ("libro/opamp-no-inversor", "vo"): 1.5 * 11,
+        ("libro/opamp-sumador", "vo"): -10000 * (2 / 10000 + 1 / 20000),
+        ("libro/bjt-ic-beta", "ic"): 150 * 20e-6 * 1000,
+        ("libro/bjt-divisor-vce", "ic"): ((12 * 10 / 57) - 0.7) / 1000 * 100 / 101 * 1000,
+        ("libro/bjt-divisor-vce", "vce"): 12 - ((12 * 10 / 57) - 0.7) / 1000 * 100 / 101 * 5700,
+        ("libro/bjt-ie-beta-mas-uno", "ie"): 200 * 15e-6 * 1000,
+        ("libro/mos-id-saturacion", "id"): 1e-3 * 2 / 2 * 1000,
+        ("libro/mos-gm-saturacion", "gm"): 2 * 2e-3 / 2 * 1000,
+        ("libro/mos-ro-lambda", "ro"): 1 / 0.02e-3 / 1000,
+        ("libro/bode-fc-rc", "fc"): 1 / (2 * pi * 4700 * 10e-9),
+        ("libro/bode-ganancia-db", "gdb"): 20 * math.log10(250),
+        ("libro/bode-modulo-10fc", "h"): 1 / math.sqrt(101),
+        ("libro/diodo-corriente-exponencial", "id"): 1e-14 * (math.exp(0.65 / 0.02585) - 1) * 1000,
+        ("libro/diodo-rd", "rd"): 0.025 / 0.002,
+        ("libro/diodo-recta-carga", "vd"): 5 - 0.008 * 470,
+        ("libro/rc-tau-47-47", "tau"): 4700 * 47e-6 * 1000,
+        ("libro/rc-carga-2tau", "vc"): 10 * (1 - math.exp(-2)),
+        ("libro/rc-descarga-tau", "vc"): 12 * math.exp(-1),
+        ("libro/routh-kmax", "kmax"): 6.0,
+        ("libro/routh-omega-limite", "w"): math.sqrt(24),
+        ("libro/routh-margen-k", "margen"): -4.0,
+        ("libro/thevenin-vth", "vth"): 12 * 4 / 6,
+        ("libro/thevenin-rth", "rth"): 6 * 3 / 9,
+        ("libro/thevenin-carga-adaptada", "i"): 8 / 4000 * 1000,
+        ("libro/gum-tipo-b-rectangular", "u"): 0.5 / math.sqrt(3),
+        ("libro/gum-tipo-b-triangular", "u"): 0.6 / math.sqrt(6),
+        ("libro/gum-combinada-rss", "uc"): 5.0,
+        ("libro/gum-combinada-rss", "uu"): 10.0,
     }
 
 

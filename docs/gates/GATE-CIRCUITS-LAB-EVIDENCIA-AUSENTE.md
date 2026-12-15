@@ -577,3 +577,20 @@ Tests: `tests/test_circuits_ci13_contraejemplo_lienzo.py` (**3 passed**: dominio
 dict del servicio y panel completo con callback de apertura y nodo destacado) y regresión
 CI-13 cercana (`ci13_circuito`, `ci13_ui`, `ci13_transitorio`, `ci13_cierre_pequena_senal`,
 `ci13_nolineal_esquema`) → **138 passed**. Sin cambios en veredictos ni notas existentes.
+
+
+## 18. CI-13: ejemplos de libro en los 10 bloques que faltaban — implementado (2026-12-15)
+
+`libro.EJEMPLOS` pasa de 21 (7 bloques) a **51 ejemplos, 3 por bloque en los 17 bloques** de
+`conceptos.BLOQUES`. Nuevos: AF-SMITH (Γ, ROE, Zin a λ/8), AN-OA (inversor, no inversor,
+sumador), DE-BJT (IC=β·IB, divisor con VCE, IE=(β+1)·IB), DE-MOS (ID=gm·Vov/2, gm=2·ID/Vov,
+ro=ΔV/ΔI), FE-BODE (fc RC, ganancia dB, módulo a 10·fc), FE-DIODO (Shockley, rd, recta de
+carga), FE-RC (τ 4,7 kΩ·47 µF, carga a 2τ, descarga a τ), FE-ROUTH (Kmax, ω límite, margen),
+FE-THEV (Vth, Rth, carga adaptada) y SM-GUM (tipo B rectangular/triangular, RSS+U).
+Cada objetivo mantiene el doble camino de los 7 bloques originales: `formula` + `esperado`
+literal validado por `carga` al 1 %, y el test recalcula las cifras con un oráculo `math`
+independiente (`tests/test_circuits_ci13_libro.py`, recuento actualizado a 51/17):
+**104 passed**. Dos notas de honestidad de esta franja: las unidades `A/V2`/`mS/V` y `rad/s`
+no las acepta el registro de unidades del motor, así que los ejemplos MOS se formularon con
+gm y ΔV/ΔI (mismas magnitudes físicas) y ω quedó adimensional; el contenido quedó commiteado
+junto con la actualización de la nota §15.9 del catálogo.
