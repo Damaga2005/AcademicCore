@@ -2983,3 +2983,24 @@ def test_alf_sexto_dominio_declarado():
     assert dx.PROCEDENCIA_ALF_SEXTO["residuo_max_cm1_dominio_v4_J20"] == pytest.approx(0.015544204372872628, rel=1e-9)
     assert "v<=4" in dx.PROCEDENCIA_ALF_SEXTO["dominio"]
     assert dx.ALF_SEXTO_CRUDOS_CM1["A1"] == pytest.approx(802.3225, abs=0.01)
+
+
+def test_cs13_sexto_desde_exomol():
+    # Extension a sexto orden en dominio minimo (rotacional jj^7 sobre v<=1;
+    # vibracional grado 5 sobre v<=5 como en cuarto): niveles spot del
+    # fichero JnK (13C32S) y transicion R(0) por el motor de sexto orden.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_cs13_sexto_cm1(1, 1) == pytest.approx(1237.884152, abs=0.05)
+    assert dx.nivel_cs13_sexto_cm1(0, 1) == pytest.approx(1.506231, abs=0.05)
+    r = _calc("niveles_moleculares_sexto_orden", dx.entrada_cs13_sexto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(1237.884152, abs=0.05)
+
+
+def test_cs13_sexto_dominio_declarado():
+    # Dominio minimo v<=1/J<=40 validado (perturbacion en v=1), como el 13C32S a cuarto orden.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_CS13_SEXTO["residuo_max_cm1_dominio_v1_J40"] == pytest.approx(0.11901342799728809, rel=1e-9)
+    assert "v<=1" in dx.PROCEDENCIA_CS13_SEXTO["dominio"]
+    assert dx.CS13_SEXTO_CRUDOS_CM1["A1"] == pytest.approx(1248.5796, abs=0.01)
+    assert dx.CS13_SEXTO_CRUDOS_CM1["A6"] == 0.0 and dx.CS13_SEXTO_CRUDOS_CM1["A7"] == 0.0
