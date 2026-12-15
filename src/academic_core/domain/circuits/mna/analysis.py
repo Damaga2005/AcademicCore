@@ -52,8 +52,14 @@ from academic_core.domain.circuits.mna.errors import (
 )
 from academic_core.domain.circuits.mna.jfet import jfet_terminal_currents
 from academic_core.domain.circuits.mna.mosfet import (
+    AREA_DIM,
+    CAP_PER_AREA_DIM,
+    CAP_PER_WIDTH_DIM,
+    FIELD_DIM,
     KP_DIM,
     LAMBDA_DIM,
+    MOBILITY_DIM,
+    VELOCITY_DIM,
     mos_terminal_currents,
 )
 from academic_core.domain.circuits.mna.nonlinear import (
@@ -69,8 +75,10 @@ from academic_core.domain.circuits.units import (
     CURRENT,
     DIMENSIONLESS,
     INDUCTANCE,
+    LENGTH,
     POWER,
     RESISTANCE,
+    TIME,
     VOLTAGE,
     Quantity,
     Unit,
@@ -144,7 +152,12 @@ PARAM_REGISTRY: dict[str, dict[str, tuple[tuple, str]]] = {
           # optional (2026-12-10, mna/diode.py): knee and recombination term
           "Ikf": (CURRENT, _POS), "Isr": (CURRENT, _POS), "Nr": (DIMENSIONLESS, _POS),
           "Vj": (VOLTAGE, _POS), "M": (DIMENSIONLESS, _POS),
-          "RevTail": (DIMENSIONLESS, _POS)},
+          "RevTail": (DIMENSIONLESS, _POS),
+          # junction charges (2026-12-14/15, mna/diode.py)
+          "Tt": (TIME, _POS), "Cjo": (CAPACITANCE, _POS),
+          "Fc": (DIMENSIONLESS, _FINITE),
+          "Cjsw": (CAPACITANCE, _POS), "Vjsw": (VOLTAGE, _POS),
+          "Mjsw": (DIMENSIONLESS, _POS)},
     "Q": {"Is": (CURRENT, _POS), "Bf": (DIMENSIONLESS, _POS),
           "Br": (DIMENSIONLESS, _POS), "Nf": (DIMENSIONLESS, _POS),
           "Nr": (DIMENSIONLESS, _POS), "Vt": (VOLTAGE, _POS),
@@ -153,15 +166,38 @@ PARAM_REGISTRY: dict[str, dict[str, tuple[tuple, str]]] = {
           "Ikr": (CURRENT, _POS), "Ise": (CURRENT, _POS), "Ne": (DIMENSIONLESS, _POS),
           "Isc": (CURRENT, _POS), "Nc": (DIMENSIONLESS, _POS),
           # optional modulated base resistance (2026-12-11, mna/bjt.py; DC operating point only)
-          "Rbm": (RESISTANCE, _NONNEG), "Irb": (CURRENT, _POS)},
+          "Rbm": (RESISTANCE, _NONNEG), "Irb": (CURRENT, _POS),
+          # junction charges + XTF/PTF (2026-12-14/15, mna/bjt.py)
+          "Cje": (CAPACITANCE, _POS), "Vje": (VOLTAGE, _POS), "Mje": (DIMENSIONLESS, _POS),
+          "Cjc": (CAPACITANCE, _POS), "Vjc": (VOLTAGE, _POS), "Mjc": (DIMENSIONLESS, _POS),
+          "Tf": (TIME, _POS), "Tr": (TIME, _POS), "Fc": (DIMENSIONLESS, _FINITE),
+          "Xtf": (DIMENSIONLESS, _POS), "Vtf": (VOLTAGE, _POS),
+          "Itf": (CURRENT, _POS), "Ptf": (DIMENSIONLESS, _POS)},
     "M": {"Kp": (KP_DIM, _POS), "Vto": (VOLTAGE, _FINITE),
           "Lambda": (LAMBDA_DIM, _NONNEG), "Phi": (VOLTAGE, _NONNEG),
-          "Gamma": (DIMENSIONLESS, _NONNEG)},
+          "Gamma": (DIMENSIONLESS, _NONNEG),
+          # L2 + Meyer/substrate (2026-12-14/15, mna/mosfet.py)
+          "W": (LENGTH, _POS), "Le": (LENGTH, _POS), "Tox": (LENGTH, _POS),
+          "Uexp": (DIMENSIONLESS, _NONNEG), "Ucrit": (FIELD_DIM, _POS),
+          "Vmax": (VELOCITY_DIM, _NONNEG), "Delta": (DIMENSIONLESS, _NONNEG),
+          "Xj": (LENGTH, _NONNEG), "Xd": (LENGTH, _POS),
+          "Neff": (DIMENSIONLESS, _POS), "U0": (MOBILITY_DIM, _POS),
+          "Cgso": (CAP_PER_WIDTH_DIM, _NONNEG), "Cgdo": (CAP_PER_WIDTH_DIM, _NONNEG),
+          "Cgbo": (CAP_PER_WIDTH_DIM, _NONNEG),
+          "Cbd": (CAP_PER_AREA_DIM, _NONNEG), "Cbs": (CAP_PER_AREA_DIM, _NONNEG),
+          "Ad": (AREA_DIM, _NONNEG), "As": (AREA_DIM, _NONNEG),
+          "Pb": (VOLTAGE, _POS), "Mj": (DIMENSIONLESS, _NONNEG),
+          "Fc": (DIMENSIONLESS, _FINITE),
+          "Isbd": (CURRENT, _NONNEG), "Isbs": (CURRENT, _NONNEG),
+          "Vt": (VOLTAGE, _POS)},
     "J": {"Idss": (CURRENT, _POS), "Vp": (VOLTAGE, _POS),
           "Lambda": (LAMBDA_DIM, _NONNEG),
           # optional (2026-12-10, mna/jfet.py): Sydney B/Pb and gate junctions
           "B": (DIMENSIONLESS, _POS), "Pb": (VOLTAGE, _POS), "Is": (CURRENT, _POS),
-          "N": (DIMENSIONLESS, _POS), "Vt": (VOLTAGE, _POS)},
+          "N": (DIMENSIONLESS, _POS), "Vt": (VOLTAGE, _POS),
+          # junction charges (2026-12-15, mna/jfet.py)
+          "Cgs": (CAPACITANCE, _POS), "Cgd": (CAPACITANCE, _POS),
+          "Fc": (DIMENSIONLESS, _FINITE)},
 }
 
 #: Extra addresses valid ONLY for M4-AC (``dynamic=True``): a DC engine would
