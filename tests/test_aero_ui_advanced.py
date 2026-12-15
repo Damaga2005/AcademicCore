@@ -3678,6 +3678,27 @@ def test_globe_velocidades_desde_true(panel):
     assert shim_v is _speed_from_true_km_s
     assert shim_g is _flight_path_angle_from_true_deg
 
+def test_globe_texture_landmask(panel):
+    from academic_core.ui.aero_globe_texture import _load_landmask, is_land
+
+    img = _load_landmask()
+    assert img.width() == 1440 and img.height() == 720 and not img.isNull()
+    assert is_land(-3.7, 40.4)
+    assert is_land(10.0, 23.0)
+    assert is_land(90.0, -85.0)
+    assert not is_land(-150.0, -20.0)
+
+
+def test_panel_globe3d_toggle(panel):
+    btn = panel.globe_toggle_btn
+    assert panel.globe_stack.currentWidget() is panel.globe_widget
+    btn.setChecked(True)
+    assert panel.globe3d_widget is not None
+    assert panel.globe3d_widget._available
+    assert panel.globe_stack.currentWidget() is panel.globe3d_widget
+    btn.setChecked(False)
+    assert panel.globe_stack.currentWidget() is panel.globe_widget
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"

@@ -1,0 +1,7 @@
+Earth landmask texture (equirectangular 1440x720, pixel 0.25 deg)
+Source: Natural Earth 110m land (ne_110m_land.geojson, public domain;
+https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_land.geojson)
+geojson sha256: 9e0729ee253ca7d7a5c4ae9395fb1902264c5377c52e224d13dd85010e2835d9 (138160 bytes)
+png sha256: 25c820f299193f7cca4aa348702d8450924bcdbfbad392cfd4c0608671a124ec (16566 bytes)
+Rasterized locally with shapely contains_xy at pixel centres;
+white = land, dark teal = ocean. No data invented.

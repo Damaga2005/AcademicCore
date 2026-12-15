@@ -21,6 +21,7 @@ from academic_core.ui.state import UiState
 from academic_core.ui.theme import apply_status_style
 from academic_core.ui.workspace import Panel
 from .aero_globe_widget import _GlobeWidget
+from .aero_globe_texture import Globe3DWidget
 from .aero_solvers import _PRESETS, _SOLVERS
 
 
@@ -527,10 +528,31 @@ class AeroAdvancedPanel(Panel):
             self._groups[group_title] = group_page
             self.tabs.addTab(group_page, group_title)
         self.globe_widget = _GlobeWidget()
-        self.tabs.addTab(self.globe_widget, "Globo 3D")
+        self.globe3d_widget = None
+        globe_page = QWidget()
+        globe_layout = QVBoxLayout(globe_page)
+        globe_layout.setContentsMargins(0, 0, 0, 0)
+        self.globe_toggle_btn = QPushButton("Vista 3D texturizada")
+        self.globe_toggle_btn.setAccessibleName("Vista 3D texturizada")
+        self.globe_toggle_btn.setCheckable(True)
+        self.globe_toggle_btn.toggled.connect(self._toggle_globe3d)
+        globe_layout.addWidget(self.globe_toggle_btn)
+        self.globe_stack = QStackedWidget()
+        self.globe_stack.addWidget(self.globe_widget)
+        globe_layout.addWidget(self.globe_stack)
+        self.tabs.addTab(globe_page, "Globo 3D")
         for _page in self._pages.values():
             _page.globe_callback = self.globe_widget.set_track_from_result
         self.add(self.tabs)
+
+    def _toggle_globe3d(self, checked):
+        if checked:
+            if self.globe3d_widget is None:
+                self.globe3d_widget = Globe3DWidget()
+                self.globe_stack.addWidget(self.globe3d_widget)
+            self.globe_stack.setCurrentWidget(self.globe3d_widget)
+        else:
+            self.globe_stack.setCurrentWidget(self.globe_widget)
 
     @property
     def _current_page(self):
