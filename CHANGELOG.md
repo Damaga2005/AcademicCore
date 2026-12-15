@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-15 — AerospaceLab: ronda 31 de búsqueda de fuentes oficiales (267ª capa)
+
+- Registrada la ronda 31 en la auditoría de fuentes: intentos fechados sin candidato QP+AK ejecutable (DDG 202, Bing spam, buscador integrado 402); 0 promociones. Solo docs.
+
+
 ## 2026-12-15 — AerospaceLab: halo CR3BP reactivado con Az fija (266ª capa)
 
 - Nuevo `cr3bp_halo`: continuaci\u00f3n en Az desde la bifurcaci\u00f3n planar (Ax\u22480,01352) con corrector de medio periodo y verificaci\u00f3n de periodicidad completa; fail-closed si no converge. Sin cambios de puertas.

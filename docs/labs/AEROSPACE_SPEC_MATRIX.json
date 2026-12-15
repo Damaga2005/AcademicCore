@@ -15,17 +15,17 @@
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 228735,
+      "bytes": 229563,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "27ebcb92ef1a5b74cd6b7bfe13f2d2e816bc4964f9e29a3517549589f39cc632",
+      "sha256": "5d23d8dd12bbf39fd9b382b0dc43e1dab7a5481cb0ad88298260cd0fb1815445",
       "source_id": "estado-limitaciones"
     },
     {
       "bytes": 116271,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "e2e5fe271e39c4a9dbdbd3e199c8ee1815099348a96a70a38a1fe83278af83a8",
+      "sha256": "cea2884858b6e5b9d7b65d8779b7b3139b44555dfdae5be7d67fa848b0c6fad0",
       "source_id": "catalogo-cobertura"
     },
     {
