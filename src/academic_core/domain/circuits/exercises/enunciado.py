@@ -24,8 +24,9 @@ misma regla de conflictos (la equivalencia física —«1 kohm» frente a «1000
 si hay `tesseract` (prueba `spa+eng` y cae a `eng`); sin OCR disponible lo rehúsa declarando
 el límite.
 
-No hace: leer esquemas dibujados, ni inferir fórmulas, ni entender enunciados que dan los
-datos solo en prosa («el doble de R1»). Eso queda como límite declarado.
+No hace: leer esquemas dibujados, ni inferir fórmulas, ni entender datos en prosa sin
+referencia numérica («el doble de R1» sí se resuelve si R1 ya está dado; sin R1, se avisa).
+Eso queda como límite declarado.
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ import shutil
 import subprocess
 import tempfile
 from dataclasses import dataclass, replace
+from fractions import Fraction
 
 from academic_core.domain.circuits.exercises.ejercicio import EjercicioInvalido, carga
 from academic_core.domain.circuits.units import UnitError, parse_quantity
@@ -47,7 +49,7 @@ _MAX_DATOS = 64
 _SIMBOLO = r"[A-Za-zβΩΔ](?:_?[A-Za-z0-9]{1,5}|_\{[A-Za-z0-9]{1,6}\})?"
 _NUM = r"[+\-−]?(?:\d+/\d+(?:[.,]\d+)?|\d{1,3}(?:[ \u00a0]\d{3})+(?:[.,]\d+)?|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?|[.,]\d+)(?:[eE][+\-−]?\d+)?(?:\s*[×x·*]\s*10(?:\^?\(?[+\-−]?\d+\)?|[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+))?"
 _UNIDAD = r"(?:[kKmMuµnp]\s+(?:ohm|Ω|Ω)|[A-Za-zµμΩΩ°]{1,6})"
-_QTY = rf"(?:\d+[kKmMuµnp]\d+(?:\s*[A-Za-zµμΩΩ]{{1,3}})?|\d+R\d*|{_NUM}\s*{_UNIDAD})"
+_QTY = rf"(?:\d+[kKmMuµnp]\d+(?:\s*(?:kohm|Mohm|mohm|ohm|Ω|Ω|uF|nF|pF|mF|F|mH|uH|H|mA|uA|kHz|MHz|Hz|mV|V|ms|s|W|A))?|\d+R\d*|{_NUM}\s*{_UNIDAD})"
 _DATO = re.compile(
     rf"(?<!\w)({_SIMBOLO})\s*(?:=|:|vale|valen|es de|son de|de)\s*({_QTY})(?!\w)")
 _SIN_NOMBRE = re.compile(rf"(?<![\w.,])({_QTY})(?!\w)")
@@ -59,6 +61,9 @@ _VERBOS = re.compile(
 _UNIDAD_DE = {"V": "V", "I": "A", "P": "W", "R": "ohm", "Z": "ohm", "f": "Hz", "F": "Hz",
               "C": "F", "L": "H", "T": "s", "t": "s", "A": "1", "G": "1", "Q": "1", "D": "1",
               "β": "1", "W": "W", "E": "J", "Q_": "1"}
+_UNIDADES_COMPACTAS = {"kohm", "Mohm", "mohm", "ohm", "Ω", "Ω", "uF", "nF", "pF", "mF",
+                      "F", "mH", "uH", "H", "mA", "uA", "A", "mV", "V", "kHz", "MHz", "Hz",
+                      "ms", "s", "W"}
 _PALABRAS = (("potencia", "P", "W"), ("corriente", "I", "A"), ("intensidad", "I", "A"),
              ("tensi[oó]n", "V", "V"), ("voltaje", "V", "V"), ("frecuencia", "f", "Hz"),
              ("resistencia", "R", "ohm"), ("impedancia", "Z", "ohm"),
@@ -124,7 +129,7 @@ def _normaliza_valor(txt: str) -> str:
     t = re.sub(r"([A-Za-z])\s+(Ω|Ω)\b", r"\1\2", t)   # «k Ω» -> «kΩ»
     t = re.sub(r"\b(k|M|m|u|µ|n|p)\s+(ohm)\b", r"\1\2", t)   # «k ohm» -> «kohm»
     m = re.fullmatch(r"([+-]?\d+)([kKmMuµnp])(\d+)\s*([A-Za-zµμΩΩ]{1,3})?", t)
-    if m and m.group(4):
+    if m and m.group(4) in _UNIDADES_COMPACTAS:
         t = f"{m.group(1)}.{m.group(3)} {m.group(2)}{m.group(4)}"
     m2 = re.fullmatch(r"(\d+)R(\d*)", t)
     if m2:
@@ -146,10 +151,16 @@ def _clave_valor(txt: str):
         return txt
 
 
-def _lee_valor(txt: str):
+def _lee_valor(txt: str, nombre: str | None = None):
+    t = _normaliza_valor(txt)
+    m = re.fullmatch(r"([+-]?\d+)([kKmMuµnp])(\d+)", t)
+    if m and nombre:
+        uni = _UNIDAD_DE.get(nombre.split("_")[0]) or _UNIDAD_DE.get(nombre[:1])
+        if uni:
+            t = f"{m.group(1)}.{m.group(3)} {m.group(2)}{uni}"
     try:
-        parse_quantity(_normaliza_valor(txt))
-        return _normaliza_valor(txt)
+        parse_quantity(t)
+        return t
     except (UnitError, ValueError):
         return None
 
@@ -195,7 +206,7 @@ def _datos_tabla(texto: str):
         pos += len(ln) + 1
 
     def _registra(nombre, qty, fragmento, span, fuente="tabla"):
-        valor = _lee_valor(qty) if nombre and re.fullmatch(_SIMBOLO, nombre) else None
+        valor = _lee_valor(qty, nombre)
         if valor is not None and not _es_palabra(nombre):
             out.append((nombre, valor, fragmento, span, fuente))
         elif nombre and qty:
@@ -416,30 +427,38 @@ def _datos_tabla_html(texto: str):
     class _P(HTMLParser):
         def __init__(self):
             super().__init__(convert_charrefs=True)
-            self.tablas, self._rows, self._row, self._cell = [], None, None, None
+            self.tablas = []
+            self._pila = []   # [filas, fila_actual, celda_actual, colspan]
 
         def handle_starttag(self, tag, attrs):
             if tag == "table":
-                self._rows = []
-            elif tag == "tr" and self._rows is not None:
-                self._row = []
-            elif tag in ("td", "th") and self._row is not None:
-                self._cell = []
+                self._pila.append([[], None, None, 1])
+            elif tag == "tr" and self._pila:
+                self._pila[-1][1] = []
+            elif tag in ("td", "th") and self._pila and self._pila[-1][1] is not None:
+                self._pila[-1][2] = []
+                try:
+                    self._pila[-1][3] = max(1, int(dict(attrs).get("colspan", "1") or 1))
+                except (TypeError, ValueError):
+                    self._pila[-1][3] = 1
 
         def handle_data(self, data):
-            if self._cell is not None:
-                self._cell.append(data)
+            if self._pila and self._pila[-1][2] is not None:
+                self._pila[-1][2].append(data)
 
         def handle_endtag(self, tag):
-            if tag in ("td", "th") and self._cell is not None and self._row is not None:
-                self._row.append(re.sub(r"\s+", " ", "".join(self._cell)).strip())
-                self._cell = None
-            elif tag == "tr" and self._row is not None and self._rows is not None:
-                self._rows.append(self._row)
-                self._row = None
-            elif tag == "table" and self._rows is not None:
-                self.tablas.append(self._rows)
-                self._rows = None
+            if not self._pila:
+                return
+            nivel = self._pila[-1]
+            if tag in ("td", "th") and nivel[2] is not None and nivel[1] is not None:
+                txt = re.sub(r"\s+", " ", "".join(nivel[2])).strip()
+                nivel[1].extend([txt] * nivel[3])
+                nivel[2] = None
+            elif tag == "tr" and nivel[1] is not None:
+                nivel[0].append(nivel[1])
+                nivel[1] = None
+            elif tag == "table":
+                self.tablas.append(self._pila.pop()[0])
 
     parser = _P()
     try:
@@ -489,7 +508,7 @@ def analiza(texto: str) -> Borrador:
         nombre, qty = m.group(1), m.group(2)
         if _es_palabra(nombre):
             continue          # «fuente de 10 V»: «fuente» es una palabra, no un símbolo
-        valor = _lee_valor(qty)
+        valor = _lee_valor(qty, nombre)
         if valor is None:
             avisos.append(f"no se pudo leer «{m.group(0).strip()}» como magnitud con unidad")
             continue
@@ -500,6 +519,28 @@ def analiza(texto: str) -> Borrador:
     for nombre, valor, fragmento, span, fuente in datos_tabla:
         leidos.add(span)
         vistos.setdefault(nombre, []).append((valor, fragmento, fuente))
+    _FACTORES = {"doble": Fraction(2), "triple": Fraction(3),
+                 "cuádruple": Fraction(4), "cuadruple": Fraction(4), "mitad": Fraction(1, 2)}
+    for m in re.finditer(rf"(?<!\w)({_SIMBOLO})\s*(?:es|vale)?\s*(?:el|la)?\s*"
+                         rf"(doble|triple|cuádruple|cuadruple|mitad)\s+(?:de|que)\s+({_SIMBOLO})",
+                         texto):
+        dest, palabra, ref = m.group(1), m.group(2).lower(), m.group(3)
+        if _es_palabra(dest) or dest in vistos:
+            continue
+        if ref not in vistos:
+            avisos.append(f"{dest}: no se pudo resolver «{m.group(0).strip()}» (falta {ref})")
+            continue
+        claves = {_clave_valor(x[0]) for x in vistos[ref]}
+        if len(claves) != 1:
+            avisos.append(f"{dest}: {ref} tiene valores en conflicto; no se deriva «{palabra}»")
+            continue
+        ref_txt = _normaliza_valor(vistos[ref][0][0])
+        qo = parse_quantity(ref_txt)
+        fr = _FACTORES[palabra]
+        valor = (qo.value * fr.numerator) / fr.denominator
+        suf = re.search(r"[A-Za-zµμΩΩ°].*$", ref_txt)
+        valor_txt = format(valor.normalize(), "f") + (f" {suf.group(0)}" if suf else "")
+        vistos.setdefault(dest, []).append((valor_txt, m.group(0).strip(), "texto"))
     datos, conflictos = [], []
     for nombre, lst in vistos.items():
         por_clave = []
@@ -562,6 +603,7 @@ def _con_prefijo_fuente(borrador: Borrador, prefijo: str) -> Borrador:
 
 def _limpia_pdf(texto: str) -> str:
     """Ligaduras expandidas y palabras partidas con guion de fin de línea recompuestas."""
+    texto = texto.replace("\f", "\n")
     texto = texto.replace("\f", "\n")
     for lig, exp in (("ﬁ", "fi"), ("ﬂ", "fl"), ("ﬀ", "ff"), ("ﬃ", "ffi"), ("ﬄ", "ffl")):
         texto = texto.replace(lig, exp)

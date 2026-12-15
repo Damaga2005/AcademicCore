@@ -140,7 +140,7 @@ class CircuitExercisesService:
             b = EN.analiza(texto)
         except EN.EnunciadoInvalido as e:
             raise ValidationError(str(e)) from None
-        return {"listo": b.listo,
+        return {"listo": b.listo, "texto": b.texto,
                 "datos": [{"nombre": d.nombre, "texto": d.texto, "fragmento": d.fragmento, "fuente": getattr(d, "fuente", "texto")}
                           for d in b.datos],
                 "pide": [{"magnitud": p.magnitud, "unidad_sugerida": p.unidad,
@@ -154,7 +154,7 @@ class CircuitExercisesService:
             b = EN.analiza_pdf(contenido)
         except EN.EnunciadoInvalido as e:
             raise ValidationError(str(e)) from None
-        return {"listo": b.listo,
+        return {"listo": b.listo, "texto": b.texto,
                 "datos": [{"nombre": d.nombre, "texto": d.texto, "fragmento": d.fragmento, "fuente": getattr(d, "fuente", "texto")}
                           for d in b.datos],
                 "pide": [{"magnitud": p.magnitud, "unidad_sugerida": p.unidad,
@@ -168,7 +168,7 @@ class CircuitExercisesService:
             b = EN.analiza_imagen(contenido)
         except EN.EnunciadoInvalido as e:
             raise ValidationError(str(e)) from None
-        return {"listo": b.listo,
+        return {"listo": b.listo, "texto": b.texto,
                 "datos": [{"nombre": d.nombre, "texto": d.texto, "fragmento": d.fragmento, "fuente": getattr(d, "fuente", "texto")}
                           for d in b.datos],
                 "pide": [{"magnitud": p.magnitud, "unidad_sugerida": p.unidad,

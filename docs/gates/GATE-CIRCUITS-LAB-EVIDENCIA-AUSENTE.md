@@ -740,3 +740,30 @@ del asistente: cierre + tablas + fidelidad + ultra + ultra2):
   comando; fallback de idiomas ya cubierto en §20; salida basura sin invenciones.
 - **Hostilidad medida**: pipes/HTML/JSON/LaTeX rotos y basura binaria producen borrador
   o rechazo declarado, nunca cuelgue ni excepción rara (parametrizado).
+
+
+## 24. CI-13 §15.7: UI del asistente y cierre de límites (2026-12-15)
+
+Lo que pedía la revisión («1, 3 y actualiza todos los docs») sobre la lista de huecos:
+
+- **UI del asistente (antes inexistente)**: el panel de ejercicios gana la fila
+  «Analizar enunciado pegado… / Analizar PDF… / Analizar imagen (OCR)… /
+  Crear ejercicio desde el borrador». Los dos primeros abren diálogo, llaman al servicio
+  y muestran el borrador (datos con su `fuente`, peticiones, conflictos y avisos);
+  «Crear» pide fórmula o esperado por objetivo y carga el ejercicio resultante en el
+  panel (construido solo vía `desde_enunciado`, que valida con `carga`). El dict del
+  servicio expone además el `texto` original para ese flujo.
+- **Límites del asistente reducidos**: HTML con `colspan` y tablas anidadas (pila de
+  niveles); compactas peladas resueltas por el símbolo (`R1 = 4k7` → 4.7 kohm por la
+  unidad del nombre; sin símbolo resoluble, aviso); relativos en prosa
+  («R2 es el doble de R1», «la mitad de R1») derivados del dato ya leído, con aviso si
+  la referencia falta o está en conflicto; transpuesta multinivel con conflictos.
+  Siguen fuera, declarados: esquemas dibujados y datos en prosa sin referencia.
+- **Docs sincronizados**: la fila CI-13 de §21.2.2 ya no lista como pendientes el
+  contraejemplo, el libro ni el asistente (hechos en §17–§23); las dos menciones de
+  CI-12.4 («sin gate propio») apuntan al gate creado en §16.
+
+Tests: `tests/test_circuits_ci13_asistente_ui.py` (dominio nuevo + panel completo con
+diálogos parcheados: analizar texto, crear y corregir en verde; analizar PDF con tabla;
+imagen sin OCR declarada en la UI) junto a toda la familia del asistente y la UI de
+CI-13 → **189 passed**.

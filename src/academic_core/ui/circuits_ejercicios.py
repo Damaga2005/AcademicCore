@@ -14,10 +14,12 @@ del alumno en el laboratorio (con su estímulo en continua) y destaca el nodo de
 
 from __future__ import annotations
 
+import re
+
 
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
-    QTextEdit, QVBoxLayout, QWidget,
+    QCheckBox, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
+    QPushButton, QTextEdit, QVBoxLayout, QWidget,
 )
 
 from academic_core.errors import AcademicCoreError
@@ -56,6 +58,8 @@ class EjerciciosPanel(QWidget):
         self._objetivos: list = []
         self.ultima: dict | None = None
         self._contraejemplo = None
+        self._borrador = None
+        self._borrador_texto = None
         root = QVBoxLayout(self)
 
         fila = QHBoxLayout()
@@ -122,6 +126,16 @@ class EjerciciosPanel(QWidget):
         lab.addWidget(self.btn_resp)
         lab.addWidget(self.btn_contraejemplo)
         root.addLayout(lab)
+        asist = QHBoxLayout()
+        self.btn_asist_texto = QPushButton("Analizar enunciado pegado…")
+        self.btn_asist_pdf = QPushButton("Analizar PDF…")
+        self.btn_asist_imagen = QPushButton("Analizar imagen (OCR)…")
+        self.btn_asist_crear = QPushButton("Crear ejercicio desde el borrador")
+        self.btn_asist_crear.setEnabled(False)
+        for b in (self.btn_asist_texto, self.btn_asist_pdf, self.btn_asist_imagen,
+                  self.btn_asist_crear):
+            asist.addWidget(b)
+        root.addLayout(asist)
         self.resultado = QTextEdit()
         self.resultado.setReadOnly(True)
         root.addWidget(self.resultado)
@@ -139,6 +153,10 @@ class EjerciciosPanel(QWidget):
         self.btn_lab.clicked.connect(self.abre_laboratorio)
         self.btn_resp.clicked.connect(self.carga_respuesta)
         self.btn_contraejemplo.clicked.connect(self.ver_contraejemplo)
+        self.btn_asist_texto.clicked.connect(self.analiza_texto_ui)
+        self.btn_asist_pdf.clicked.connect(self.analiza_pdf_ui)
+        self.btn_asist_imagen.clicked.connect(self.analiza_imagen_ui)
+        self.btn_asist_crear.clicked.connect(self.crear_desde_borrador)
         for k, b in enumerate(self.btn_pista, start=1):
             b.clicked.connect(lambda _c=False, n=k: self.pista(n))
         self.modo.currentIndexChanged.connect(self._modo)
@@ -257,6 +275,9 @@ class EjerciciosPanel(QWidget):
         self.crudo, self.ultima, self.sesion = crudo, None, None
         self._contraejemplo = None
         self.btn_contraejemplo.setEnabled(False)
+        self._borrador = None
+        self._borrador_texto = None
+        self.btn_asist_crear.setEnabled(False)
         self._objetivos = d["objetivos"]
         datos = "\n".join(f"  {k} = {v}" for k, v in d["datos"].items())
         self.enunciado.setPlainText(f"{d['enunciado']}\n\nDatos:\n{datos}" if datos else d["enunciado"])
@@ -365,6 +386,82 @@ class EjerciciosPanel(QWidget):
         self.estado.setText(
             f"Contraejemplo en el lienzo: {ce['entrada']}, nodo {r['nudo']}: "
             f"se esperaba {ce['esperado']} y tu circuito da {ce['dado']}.")
+
+    def _muestra_borrador(self, r: dict) -> None:
+        self._borrador = r
+        self._borrador_texto = r.get("texto", "")
+        lineas = ["Asistente de enunciado (§15.7) — borrador a confirmar:"]
+        lineas += [f"• {d['nombre']} = {d['texto']} ({d.get('fuente', 'texto')})"
+                   for d in r["datos"]]
+        lineas += [f"• se pide: {p['magnitud']}" for p in r["pide"]]
+        lineas += [f"• conflicto: {c['nombre']} ({', '.join(c['valores'])})"
+                   for c in r["conflictos"]]
+        lineas += [f"• aviso: {a}" for a in r["avisos"]]
+        self.resultado.setPlainText("\n".join(lineas))
+        self.btn_asist_crear.setEnabled(bool(r["listo"]))
+
+    def _analiza_desde(self, productor) -> None:
+        try:
+            r = productor()
+        except AcademicCoreError as e:
+            self.btn_asist_crear.setEnabled(False)
+            return self._error(e)
+        self._muestra_borrador(r)
+
+    def analiza_texto_ui(self) -> None:
+        texto, ok = QInputDialog.getMultiLineText(
+            self, "Asistente de enunciado", "Pega el enunciado:")
+        if ok and texto.strip():
+            self._analiza_desde(lambda: self.svc.analiza_enunciado(texto))
+
+    def analiza_pdf_ui(self) -> None:
+        ruta, _ = QFileDialog.getOpenFileName(self, "Elegir PDF", "", "PDF (*.pdf)")
+        if ruta:
+            with open(ruta, "rb") as fh:
+                contenido = fh.read()
+            self._analiza_desde(lambda: self.svc.analiza_pdf_enunciado(contenido))
+
+    def analiza_imagen_ui(self) -> None:
+        ruta, _ = QFileDialog.getOpenFileName(
+            self, "Elegir imagen", "",
+            "Imágenes (*.png *.jpg *.jpeg *.gif *.bmp *.tif *.tiff)")
+        if ruta:
+            with open(ruta, "rb") as fh:
+                contenido = fh.read()
+            self._analiza_desde(lambda: self.svc.analiza_imagen_enunciado(contenido))
+
+    def crear_desde_borrador(self) -> None:
+        r = self._borrador
+        if not r or not r.get("listo"):
+            self.estado.setText("Primero analiza un enunciado sin conflictos con el asistente.")
+            return
+        objetivos, usados = [], set()
+        for p in r["pide"]:
+            mag = p["magnitud"]
+            ans, ok = QInputDialog.getText(
+                self, f"Objetivo {mag}", "Fórmula (Vo = ...) o valor esperado (4.95 V):")
+            if not ok or not ans.strip():
+                return
+            oid = re.sub(r"[^0-9A-Za-z_]+", "_", mag.lower()).strip("_") or "obj"
+            base_oid, n_ = oid, 2
+            while oid in usados:
+                oid = f"{base_oid}_{n_}"
+                n_ += 1
+            usados.add(oid)
+            obj = {"id": oid, "magnitud": mag,
+                   "unidad": p.get("unidad_sugerida") or p.get("unidad") or "1", "puntos": 1}
+            ans = ans.strip()
+            if re.match(r"^[A-Za-z_][\w]*\s*=", ans):
+                obj["formula"] = ans
+            else:
+                obj["esperado"] = ans
+            objetivos.append(obj)
+        try:
+            crudo = self.svc.desde_enunciado(self._borrador_texto, "asist/borrador", objetivos)
+        except AcademicCoreError as e:
+            return self._error(e)
+        self.carga(crudo)
+        self.estado.setText("Ejercicio creado desde el borrador del asistente.")
 
     def carga_respuesta(self) -> None:
         p = self._proyecto()
