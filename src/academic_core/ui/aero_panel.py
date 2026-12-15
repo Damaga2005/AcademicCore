@@ -551,6 +551,10 @@ class AeroAdvancedPanel(Panel):
                 self.globe3d_widget = Globe3DWidget()
                 self.globe_stack.addWidget(self.globe3d_widget)
             self.globe_stack.setCurrentWidget(self.globe3d_widget)
+            if self.globe_widget.track_points:
+                self.globe3d_widget.set_track(
+                    self.globe_widget.track_points,
+                    self.globe_widget._track_radii)
         else:
             self.globe_stack.setCurrentWidget(self.globe_widget)
 

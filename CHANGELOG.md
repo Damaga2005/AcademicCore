@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-15 — AerospaceLab: traza orbital sobre la esfera 3D (265ª capa)
+
+- Esfera de geometría ECI propia (UV coherentes con is_land) y traza SGP4 como líneas Qt3D sincronizada desde el globo 2D al conmutar; render offscreen no verificable en esta máquina (declarado). AE-UI-001 sigue PARCIAL. Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-15 — AerospaceLab: esfera 3D texturizada con landmask real (264ª capa)
 
 - Landmask Natural Earth 110 m rasterizado (1440x720, procedencia/hash en ui/data) y widget Qt3D con esfera texturizada conmutable desde el panel; la traza orbital sigue en el globo 2D (AE-UI-001 PARCIAL). Puertas sin cambios (14 + 51).
