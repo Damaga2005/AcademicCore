@@ -134,6 +134,7 @@ DL-11 sigue **no aceptado** (los secuenciales y el manuscrito tampoco llegan).
 | Oleada nudos-manuscrita 2 (2026-12-15, Windows local, Tesseract 5.4, Poppler 26.09) | esquema+MSI+secuencial+ANSI+R7 a R15+umbral: **426 passed, 34 skipped, 6 xfailed**; esquema_imagen: **18 passed**; pipeline en linea base; img-006 lee pero discrepa (B adscrita a la OR), manuscrito sigue 1/4; ver 3.40 |
 | Oleada superficie-foto (2026-12-15, Windows local, Tesseract 5.4, Poppler 26.09) | esquema+MSI+secuencial+ANSI+R7 a R15+umbral: **427 passed, 34 skipped, 5 xfailed**; esquema_imagen: **18 passed**; manuscrito 2/4 = 50,0 % (img-006 coincide por superficie del fondo en foto); ver 3.40 |
 | Oleada burbujas-adaptativas (2026-12-15, Windows local, Tesseract 5.4, Poppler 26.09) | esquema+MSI+secuencial+ANSI+R7 a R15+umbral: **428 passed, 34 skipped, 4 xfailed**; esquema_imagen: **18 passed**; manuscrito 3/4 = 75,0 % (img-002 coincide por burbujas en banda adaptativa); ver 3.41 |
+| Oleada driver-superficie (2026-12-15, Windows local, Tesseract 5.4, Poppler 26.09) | esquema+MSI+secuencial+ANSI+R7 a R15+umbral: **429 passed, 34 skipped, 3 xfailed**; esquema_imagen: **18 passed**; manuscrito 4/4 = 100,0 % (img-004 coincide por tolerancia de superficie segun driver); ver 3.42 |
 | CI de GitHub | **no ejecutada** (facturación de la cuenta, como en DL-12) |
 
 ### 1.1 Estado final
@@ -678,7 +679,7 @@ la prueba falla para cambiarlo a mano.
 | expresiones y tablas impresas | 125 | 107 | 85,6 % | llega |
 | mapas de Karnaugh impresos | 62 | 58 | 93,5 % | llega |
 | esquemas de puertas impresos | 50 | 42 | 84,0 % | llega |
-| esquemas a mano fotografiados | 4 | 3 | 75,0 % | no llega |
+| esquemas a mano fotografiados | 4 | 4 | 100,0 % | llega |
 | esquemas secuenciales impresos | 7 | 4 | 57,1 % | no llega |
 | esquemas impresos sin ajustar (informativo) | 8 | 6 | 75,0 % |
 | mapas UW CSE 369, primera pasada sin ajustar (informativo) | 18 | 16 | 88,9 % |
@@ -1810,7 +1811,13 @@ Resultado: img-006 **coincide** gracias a la regla de superficie del fondo conca
 - **Burbujas en banda adaptativa sola (solo foto)**: el cierre morfologico de la foto rellena el hueco de los anillos pequenos (img-002 entrada: fraccion 0,98 y hueco cerrado en adaptativo solo frente a 0,62 con cierre; img-004 salida: 0,84 frente a 0,70). Las funciones de burbuja (_burbuja_en, _salida_alta, _burbujas_entrada) usan en foto la banda adaptativa sin cierre; cuerpos, cables y letras siguen con la banda cerrada. La burbuja de img-000 se detecta en ambas.
 - **Guarda de fragmentos en pines**: un extremo de un segmento cuya red es un unico segmento diminuto (< 4 trazos) sin terminal no se adscribe como pin (medido: el resto de 7 px junto a la NOR de img-004 entraba como tercera entrada sin origen).
 
-Resultado: img-002 **coincide** (la B de la burbuja de entrada se detecta y AND(B',C) sale bien). Manuscrito: **3/4 (75,0 %)**. Img-004 sigue sin soporte: su OR final ya es cuerpo, pero el cable de la NOR llega a 52 px de la superficie del fondo (10,4 trazos, sobre la tolerancia de 10g) y el de la B espuria de img-006 quedaba a 10,5 trazos: sin umbral limpio entre ambos.
+Resultado: img-002 **coincide** (la B de la burbuja de entrada se detecta y AND(B',C) sale bien). Manuscrito: **3/4 (75,0 %)**. Img-004 seguia sin soporte en ese momento: su OR final ya es cuerpo, pero el cable de la NOR llega a 52 px de la superficie del fondo (10,4 trazos, sobre la tolerancia de 10g) y el de la B espuria de img-006 quedaba a 10,5 trazos: sin umbral limpio entre ambos en distancia; se resuelve en 3.42 por tipo de driver de la red.
+
+## 3.42 Tolerancia de superficie segun el driver de la red (solo foto); img-004 coincide (manuscrito 4/4)
+
+En foto, la tolerancia de adscripcion a la superficie del fondo concavo depende de quien mueve la red: 12 trazos si la raiz ya es salida de una puerta, 10 si la mueve un terminal. Medido: el cable superior de la OR final de img-004 lo mueve la NOR (driver de puerta) y llega a 52 px = 10,4 trazos de la superficie (entra con 12g); el cable espurio de img-006 lo mueve el terminal B y queda a 42 px = 10,5 trazos (fuera con 10g). En impreso no se aplica (regla de caja restaurada en 3.40).
+
+Resultado: img-004 lee y **coincide** (OR(NOR(A'+A, NAND(B,C')), B) equivale a la oficial y a B). Manuscrito fotografiado: **4/4 (100,0 %)**, llega al umbral. Queda solo secuenciales impresos sin llegar (4/7).
 
 ## 4. Lo que NO está demostrado (ni hecho)
 

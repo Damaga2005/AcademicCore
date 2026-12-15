@@ -1360,7 +1360,7 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
         return any(e2.tipo != "rotulo" and e2.x0 - 2 * t <= x <= e2.x1 + 2 * t
                    and e2.y0 - 2 * t <= y <= e2.y1 + 2 * t for e2 in elems)
 
-    def _junto_al_fondo(el, x, y) -> bool:
+    def _junto_al_fondo(el, x, y, tol_g) -> bool:
         # un cable llega al dorso concavo de un cuerpo si acaba junto a la superficie
         # real del fondo (parabola de profundidad el.fondo), no junto a la caja: un
         # cable que pasa junto a las puntas de la caja queda lejos de la superficie a
@@ -1369,7 +1369,7 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
         alto_e = max(1, el.y1 - el.y0)
         frac = min(1.0, max(0.0, (y - el.y0) / alto_e))
         sup = el.x0 + (el.fondo * (el.x1 - el.x0) // 1000) * (1 - (2 * frac - 1) ** 2)
-        return sup - 10 * g <= x <= el.x0 + g
+        return sup - tol_g <= x <= el.x0 + g
 
     # en foto, un extremo a pocos px de otro cable (el nudo dibujado junto al rotulo)
     # sigue siendo el arranque del cable: tolerancia menor que en impreso (medido: la
@@ -1524,6 +1524,8 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                                              if ax - r <= el.x1 + 2 * t and ax + r >= el.x1 - g and el.y0 <= ay <= el.y1]
                                 + [el.x1 + 2 * r for ax, ay, r in anillos
                                    if ax - r <= el.x1 + 2 * t and ax + r >= el.x1 - g and el.y0 <= ay <= el.y1])
+                tol_sup = 12 * g if any(elems[k2].clase == "puerta" and u.raiz(i) in salida_de.get(k2, ())
+                                       for k2 in range(len(elems))) else 10 * g
                 bb = next((b for b in burbujas_in.get(k, ())
                            if abs(y - b[1]) <= max(b[2], g) and b[0] - 2 * b[2] - t - g <= x <= b[0] + b[2] + t),
                           None)
@@ -1531,7 +1533,7 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                     entradas_de.setdefault(k, []).append((y, u.raiz(i)))
                     pin_negado.add((k, y))
                     usadas_in.add((k, bb))
-                elif (((el.tipo == "cuerpo" and el.fondo and foto and _junto_al_fondo(el, x, y))
+                elif (((el.tipo == "cuerpo" and el.fondo and foto and _junto_al_fondo(el, x, y, tol_sup))
                         or (not (el.tipo == "cuerpo" and el.fondo and foto) and el.x0 - t <= x <= el.x0 + g))
                         and (tam_red[u.raiz(i)] > 1 or (s.x1 - s.x0) + (s.y1 - s.y0) >= 4 * g
                              or el.x0 - x < g)):

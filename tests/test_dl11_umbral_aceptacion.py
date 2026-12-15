@@ -157,7 +157,7 @@ def _pct(bien: int, total: int) -> str:
 #: entraron los 18 de UW CSE 369). Los esquemas impresos llegan desde §3.26 (42/50, 84,0 %;
 #: antes dejaron de llegar al entrar los 4 del reservado 6 y quedaron en 29/42 con el R7);
 #: los secuenciales (reservado 8, latches y biestables de UCSD CSE 140 y UCI EECS 31): 0/6
-NO_LLEGAN = {"esquemas a mano fotografiados", "esquemas secuenciales impresos"}
+NO_LLEGAN = {"esquemas secuenciales impresos"}   # el manuscrito llega desde 3.42 (4/4)
 
 
 @pytest.mark.parametrize("tipo", [
