@@ -2713,3 +2713,24 @@ def test_mg26o_sexto_dominio_declarado():
     assert "v<=4" in dx.PROCEDENCIA_MG26O_SEXTO["dominio"]
     assert dx.MG26O_SEXTO_CRUDOS_CM1["A1"] == pytest.approx(770.1496, abs=0.01)
     assert dx.MG26O_SEXTO_CRUDOS_CM1["A6"] == 0.0 and dx.MG26O_SEXTO_CRUDOS_CM1["A7"] == 0.0
+
+
+def test_mg24o18_sexto_desde_exomol():
+    # Extension a sexto orden en dominio bajo (rotacional jj^7; vibracional
+    # grado 5 sobre v<=5 como en cuarto): niveles spot del fichero LiTY
+    # (24Mg18O) y transicion R(0) por el motor de sexto orden.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_mg24o18_sexto_cm1(1, 1) == pytest.approx(762.161468, abs=0.05)
+    assert dx.nivel_mg24o18_sexto_cm1(3, 5) == pytest.approx(2269.297239, abs=0.05)
+    r = _calc("niveles_moleculares_sexto_orden", dx.entrada_mg24o18_sexto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(762.161468, abs=0.05)
+
+
+def test_mg24o18_sexto_dominio_declarado():
+    # Dominio bajo v<=4/J<=20 validado (vibracional grado 5 sobre v<=5), como el MgO principal a cuarto orden.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_MG24O18_SEXTO["residuo_max_cm1_dominio_v4_J20"] == pytest.approx(0.0920895438680418, rel=1e-9)
+    assert "v<=4" in dx.PROCEDENCIA_MG24O18_SEXTO["dominio"]
+    assert dx.MG24O18_SEXTO_CRUDOS_CM1["A1"] == pytest.approx(768.2837, abs=0.01)
+    assert dx.MG24O18_SEXTO_CRUDOS_CM1["A6"] == 0.0 and dx.MG24O18_SEXTO_CRUDOS_CM1["A7"] == 0.0
