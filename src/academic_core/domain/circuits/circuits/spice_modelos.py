@@ -99,8 +99,14 @@ EARLY = ("VAF", "VA")
 #: VAF/VAR/IKF/IKR, 0 o ausente = infinito (no se pasa al motor)
 GUMMEL_POON = {"Vaf": (("VAF", "VA"), False, "V"), "Var": (("VAR", "VB"), False, "V"),
                "Ikf": (("IKF", "IK"), True, "A"), "Ikr": (("IKR",), True, "A"),
-               "Ise": (("ISE",), True, "A"), "Isc": (("ISC",), True, "A")}
+               "Ise": (("ISE",), True, "A"), "Isc": (("ISC",), True, "A"),
+               "Xtf": (("XTF",), False, "1"), "Vtf": (("VTF",), False, "V"),
+               "Itf": (("ITF",), True, "A"), "Ptf": (("PTF",), False, "1")}
 GP_CLAVES = frozenset(k for claves, _a, _u in GUMMEL_POON.values() for k in claves) | {"NE", "NC"}
+
+#: cargas de union (Gummel-Poon transitorio): entran en el motor como
+#: parametros del Q (Cje/Cjc por AREA; Tf/Tr/Fc sin escalar)
+CARGAS_Q = frozenset({"CJE", "VJE", "MJE", "CJC", "VJC", "MJC", "TF", "TR", "FC"})
 
 #: parámetros que piden lo que el motor no sabe derivar: se rechaza el modelo
 RECHAZA = {"M": ("U0", "UO", "TOX", "NSUB", "NSS", "TPG")}
@@ -152,6 +158,140 @@ def _q(v: Decimal, unidad: str) -> Quantity:
     return Quantity(v, parse_unit(unidad))
 
 
+def _params_mos2(ref, polaridad, signo, val, crudos, entorno, instancia, w, leff, avisos):
+    """Parametros del motor para un MOS LEVEL=2 (ngspice MOS2, subconjunto DC
+    de `mna.mosfet_nivel2`): Kp POR CUADRO (sin W/Le), W y Le explicitos.
+
+    Defaults de ngspice (mos2temp.c): TOX 1e-7, UEXP 0, UCRIT 1e4 V/cm,
+    VMAX 0, DELTA 0, XJ 0, NEFF 1; con NSUB: PHI/GAMMA/VTO derivados y
+    Xd = sqrt(2*epsSi/(q*NSUB)). NSS > 0 se rehusa (fuera del subconjunto:
+    estados superficiales). Diodos de sustrato: JS*Ad/JS*As si JS > 0 y hay
+    superficies; si no, IS (defecto de ngspice 1e-14 A)."""
+    from academic_core.domain.circuits.units import Quantity as _Qty
+    from academic_core.domain.circuits.units import Unit as _Unit
+    if _num(crudos.get("NSS", "0"), entorno, f"{ref}.NSS") > 0:
+        raise EntradaInvalida(
+            f"{ref}: NSS > 0 (estados superficiales rapidos) no esta en el "
+            "subconjunto MOS2 del motor")
+    for _k in ("IS", "JS"):
+        if _k in crudos and _num(crudos[_k], entorno, f"{ref}.{_k}") < 0:
+            raise EntradaInvalida(f"{ref}: {_k} < 0")
+    tox = _num(crudos.get("TOX", "1e-7"), entorno, f"{ref}.TOX")
+    if tox <= 0:
+        raise EntradaInvalida(f"{ref}: TOX tiene que ser > 0")
+    cox = Decimal("3.9") * Decimal("8.854214871e-12") / tox
+    phi = val["PHI"]
+    gamma = val["GAMMA"]
+    vto = val["VTO"]
+    xd = None
+    if "NSUB" in crudos:
+        nsub_cm = _num(crudos["NSUB"], entorno, f"{ref}.NSUB")  # cm^-3 (tarjeta)
+        if nsub_cm * Decimal("1e6") <= Decimal("1.45e16"):
+            raise EntradaInvalida(f"{ref}: NSUB < Ni (ngspice lo rechaza)")
+        from academic_core.domain.circuits.math.trig import make_context
+        ctx = make_context()
+        phi = (2 * VT_TNOM * ctx.ln(nsub_cm * Decimal("1e6") / Decimal("1.45e16"))
+               if "PHI" not in crudos else phi)
+        if phi < Decimal("0.1"):
+            phi = Decimal("0.1")
+        if "GAMMA" not in crudos:
+            gamma = (2 * Decimal("11.70") * Decimal("8.854214871e-12")
+                     * Decimal("1.602176634e-19") * nsub_cm * Decimal("1e6")).sqrt(ctx) / cox
+        if "VTO" not in crudos:
+            egf = Decimal("1.16") - (Decimal("7.02e-4") * TNOM_K * TNOM_K) / (TNOM_K + 1108)
+            tpg = _num(crudos.get("TPG", "1"), entorno, f"{ref}.TPG")
+            fermis = signo * Decimal("0.5") * phi
+            if tpg != 0:
+                fermig = signo * tpg * Decimal("0.5") * egf
+                wkfng = Decimal("3.25") + Decimal("0.5") * egf - fermig
+            else:
+                wkfng = Decimal("3.2")
+            wkfngs = wkfng - (Decimal("3.25") + Decimal("0.5") * egf + fermis)
+            vfb = wkfngs
+            vto = vfb + signo * (gamma * phi.sqrt(ctx) + phi)
+        xd = ((2 * Decimal("11.70") * Decimal("8.854214871e-12"))
+              / (Decimal("1.602176634e-19") * nsub_cm * Decimal("1e6"))).sqrt(ctx)
+    _kp = val["KP"] if "KP" in crudos else (
+        _num(crudos.get("U0", crudos.get("UO", "600")), entorno, f"{ref}.U0")
+        * Decimal("1e-4") * cox)
+    params = {"polarity": polaridad, "Model": "L2",
+              "Kp": _q(_kp, "A/V^2"), "Vto": _q(signo * vto, "V"),
+              "Lambda": _q(val["LAMBDA"], "1/V"), "Phi": _q(phi, "V"),
+              "Gamma": _q(gamma, "1"), "W": _q(w, "m"), "Le": _q(leff, "m"),
+              "Tox": _q(tox, "m")}
+    def _fld(campo, clave, unidad, escala=Decimal(1)):
+        if clave in crudos:
+            v = _num(crudos[clave], entorno, f"{ref}.{clave}") * escala
+            if v < 0:
+                raise EntradaInvalida(f"{ref}: {clave} = {crudos[clave]} < 0")
+            if v > 0:
+                params[campo] = _q(v, unidad)
+    _fld("Uexp", "UEXP", "1")
+    if "UCRIT" in crudos:
+        _uc = _num(crudos["UCRIT"], entorno, f"{ref}.UCRIT")
+        if _uc <= 0:
+            raise EntradaInvalida(f"{ref}: UCRIT tiene que ser > 0")
+        params["Ucrit"] = _Qty(_uc * 100, _Unit("V/m", "V", "", (1, 1, -3, -1, 0, 0, 0), Decimal(1)))
+    if "VMAX" in crudos:
+        _vm = _num(crudos["VMAX"], entorno, f"{ref}.VMAX")
+        if _vm < 0:
+            raise EntradaInvalida(f"{ref}: VMAX < 0")
+        if _vm > 0:
+            params["Vmax"] = _Qty(_vm, _Unit("m/s", "m", "", (0, 1, -1, 0, 0, 0, 0), Decimal(1)))
+    _fld("Delta", "DELTA", "1")
+    if "NFS" in crudos:
+        _nfs = _num(crudos["NFS"], entorno, f"{ref}.NFS")
+        if _nfs < 0:
+            raise EntradaInvalida(f"{ref}: NFS < 0")
+        if _nfs > 0:
+            params["Nfs"] = _Qty(_nfs * Decimal("1e4"),
+                                 _Unit("1/m^2", "m", "", (0, -2, 0, 0, 0, 0, 0), Decimal(1)))
+    _fld("Xj", "XJ", "m")
+    _fld("Neff", "NEFF", "1")
+    _dims_cap = {"F/m": (-1, -3, 4, 2, 0, 0, 0), "F/m^2": (-1, -4, 4, 2, 0, 0, 0)}
+    for _campo, _clave, _uni in (("Cgso", "CGSO", "F/m"), ("Cgdo", "CGDO", "F/m"),
+                                 ("Cgbo", "CGBO", "F/m"), ("Cbd", "CBD", "F/m^2"),
+                                 ("Cbs", "CBS", "F/m^2")):
+        if _clave in crudos and _num(crudos[_clave], entorno, f"{ref}.{_clave}") > 0:
+            params[_campo] = _Qty(_num(crudos[_clave], entorno, f"{ref}.{_clave}"),
+                                  _Unit(_uni, "F", "", _dims_cap[_uni], Decimal(1)))
+    for _campo, _clave in (("Ad", "AD"), ("As", "AS")):
+        if _clave in instancia:
+            _av = _num(instancia[_clave], entorno, f"{ref}.{_clave}")
+            if _av > 0:
+                params[_campo] = _Qty(_av, _Unit("m^2", "m", "", (0, 2, 0, 0, 0, 0, 0), Decimal(1)))
+    if ("Cbd" in params or "Cbs" in params):
+        if "PB" in crudos:
+            params["Pb"] = _q(_num(crudos["PB"], entorno, f"{ref}.PB"), "V")
+        if "MJ" in crudos:
+            params["Mj"] = _q(_num(crudos["MJ"], entorno, f"{ref}.MJ"), "1")
+        if "FC" in crudos:
+            params["Fc"] = _q(_num(crudos["FC"], entorno, f"{ref}.FC"), "1")
+    if "U0" in crudos or "UO" in crudos:
+        _u0k = "U0" if "U0" in crudos else "UO"
+        _u0 = _num(crudos[_u0k], entorno, f"{ref}.{_u0k}")
+        if _u0 <= 0:
+            raise EntradaInvalida(f"{ref}: {_u0k} tiene que ser > 0")
+        params["U0"] = _Qty(_u0, _Unit("cm2/Vs", "m", "", (-1, 0, 4, 1, 0, 0, 0), Decimal(1)))
+    # diodos de sustrato (ngspice mos2load: JS por superficie si JS>0 y hay
+    # Ad/As; en otro caso IS, con defecto 1e-14 como la tarjeta MOS2)
+    _ad = _num(instancia["AD"], entorno, f"{ref}.AD") if "AD" in instancia else Decimal(0)
+    _as = _num(instancia["AS"], entorno, f"{ref}.AS") if "AS" in instancia else Decimal(0)
+    _js = _num(crudos.get("JS", "0"), entorno, f"{ref}.JS")
+    _is = _num(crudos.get("IS", "1e-14"), entorno, f"{ref}.IS")
+    if _js > 0 and _ad > 0 and _as > 0:
+        _isbd, _isbs = _js * _ad, _js * _as
+    else:
+        _isbd = _isbs = _is
+    if _isbd > 0 or _isbs > 0:
+        params["Isbd"] = _q(_isbd, "A")
+        params["Isbs"] = _q(_isbs, "A")
+        params["Vt"] = _q(VT_TNOM, "V")
+    if xd is not None:
+        params["Xd"] = _q(xd, "m")
+    return params
+
+
 def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
            entorno: dict | None = None, temp_c: Decimal | None = None,
            modula_base: bool = False) -> tuple[dict, dict, list]:
@@ -182,7 +322,10 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
         raise EntradaInvalida(f"{ref}: un {letra} no puede usar un modelo {tipo}")
     crudos = {k.upper(): v for k, v in modelo["params"].items()}
     for prohibido in RECHAZA.get(letra, ()):
-        if prohibido in crudos and "KP" not in crudos:
+        if prohibido in crudos and "KP" not in crudos \
+                and not (letra == "M" and crudos.get("LEVEL", "1") == "2") \
+                and not (letra == "M" and crudos.get("LEVEL", "1") == "1"
+                         and "TOX" in crudos):
             raise EntradaInvalida(
                 f"{ref}: KP derivado de {prohibido} (U0·Cox) no implementado: "
                 "da KP explícito")
@@ -195,26 +338,36 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
     p.update(crudos)
     val = {k: _num(v, entorno, f"{ref}.{k}") for k, v in p.items()
            if k in DEFECTOS[letra] or k in CAMBIAN_DC[letra]
-           or (letra == "Q" and k in GP_CLAVES)}
+           or (letra == "Q" and k in GP_CLAVES)
+           or (letra == "Q" and k in CARGAS_Q)}
     area = _num(instancia.get("AREA", "1"), entorno, f"{ref}.AREA")
     if area <= 0:
         raise EntradaInvalida(f"{ref}: AREA tiene que ser > 0")
     avisos: list[str] = []
+    _deriva_l1 = (letra == "M" and crudos.get("LEVEL", "1") == "1"
+                  and "TOX" in crudos)
     for k, defecto in CAMBIAN_DC[letra].items():
         if modula_base and letra == "Q" and k in ("IRB", "RBM"):
             continue                      # entran en el motor (abajo)
+        if _deriva_l1 and k in ("TOX", "U0", "UO", "NSUB", "NSS", "TPG"):
+            continue                      # derivaciones mos1temp (abajo)
         if k in crudos and (defecto is None or val[k] != Decimal(defecto)):
             avisos.append(f"{ref}: {k} = {crudos[k]} cambia el punto de trabajo de "
                           "ngspice y el motor del laboratorio no lo modela")
     usados = set(DEFECTOS[letra]) | set(CAMBIAN_DC[letra])
+    if _deriva_l1:
+        usados |= {"TOX", "U0", "UO", "NSUB", "NSS", "TPG"}
     if temp_c is not None:   # coeficientes de las resistencias en serie (2026-12-11)
         usados |= {k for ks in TR_SERIE.get(letra, {}).values() for grupo in ks for k in grupo}
     if letra == "Q":
-        usados |= GP_CLAVES
+        usados |= GP_CLAVES | CARGAS_Q
     if letra == "D":
-        usados |= set(RUPTURA) | {"IKF", "IK", "ISR", "NR"}
-        if "ISR" in crudos and _num(crudos["ISR"], entorno, f"{ref}.ISR") != 0:
-            usados |= {"VJ", "PB", "M", "MJ"}  # entran en el factor de tensión de ISR
+        usados |= set(RUPTURA) | {"IKF", "IK", "ISR", "NR", "CJO", "CJ0", "CJ", "TT", "FC",
+                                  "CJSW", "VJSW", "MJSW", "PJ"}
+        if ("ISR" in crudos and _num(crudos["ISR"], entorno, f"{ref}.ISR") != 0) or any(
+                k in crudos and _num(crudos[k], entorno, f"{ref}.{k}") > 0
+                for k in ("CJO", "CJ0", "CJ")):
+            usados |= {"VJ", "PB", "M", "MJ"}  # entran en ISR y/o en la deplexion
     if letra == "J":  # B (y PB si B ≠ 1): JFET de Sydney, 2026-12-10
         usados |= {"B", "N"}
         if "N" in crudos:
@@ -267,6 +420,49 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
                     rec[motor] = v
                 params.update({"Isr": _q(isr * area, "A"), "Nr": _q(rec["Nr"], "1"),
                                "Vj": _q(rec["Vj"], "V"), "M": _q(rec["M"], "1")})
+            # cargas de union (2026-12-14): deplexion CJO (alias CJ0/CJ, por
+            # AREA; VJ/PB y M/MJ compartidos con ISR, defectos de ngspice) y
+            # difusion TT; FC solo con CJO
+            _cjos = [_num(crudos[k], entorno, f"{ref}.{k}")
+                     for k in ("CJO", "CJ0", "CJ") if k in crudos]
+            if len(set(_cjos)) > 1:
+                raise EntradaInvalida(f"{ref}: CJO/CJ0/CJ (alias) con valores distintos")
+            if _cjos and _cjos[0] < 0:
+                avisos.append(f"{ref}: parte dinámica no importada: "
+                              f"CJO = {_cjos[0]} < 0")
+            if _cjos and _cjos[0] > 0:
+                params["Cjo"] = _q(_cjos[0] * area, "F")
+                if "Vj" not in params:
+                    _vjs = [_num(crudos[k], entorno, f"{ref}.{k}")
+                            for k in ("VJ", "PB") if k in crudos]
+                    params["Vj"] = _q(_vjs[0] if _vjs else Decimal(1), "V")
+                    _mjs = [_num(crudos[k], entorno, f"{ref}.{k}")
+                            for k in ("M", "MJ") if k in crudos]
+                    params["M"] = _q(_mjs[0] if _mjs else Decimal("0.5"), "1")
+                if "FC" in crudos:
+                    params["Fc"] = _q(_num(crudos["FC"], entorno, f"{ref}.FC"), "1")
+            if "TT" in crudos and _num(crudos["TT"], entorno, f"{ref}.TT") > 0:
+                params["Tt"] = _q(_num(crudos["TT"], entorno, f"{ref}.TT"), "s")
+            # lateral (2026-12-15): CJSW x PJ (perimetro de instancia o de
+            # tarjeta; sin PJ, ngspice lo multiplica por 0: sin termino)
+            if "CJSW" in crudos:
+                _cjsw = _num(crudos["CJSW"], entorno, f"{ref}.CJSW")
+                if _cjsw < 0:
+                    raise EntradaInvalida(f"{ref}: CJSW = {_cjsw} < 0")
+                if _cjsw > 0:
+                    _pj = (_num(instancia["PJ"], entorno, f"{ref}.PJ")
+                           if "PJ" in instancia else
+                           _num(crudos.get("PJ", "0"), entorno, f"{ref}.PJ"))
+                    if _pj < 0:
+                        raise EntradaInvalida(f"{ref}: PJ < 0")
+                    if _pj > 0:
+                        params["Cjsw"] = _q(_cjsw * _pj, "F")
+                        params["Vjsw"] = _q(
+                            _num(crudos.get("VJSW", "1"), entorno, f"{ref}.VJSW"), "V")
+                        params["Mjsw"] = _q(
+                            _num(crudos.get("MJSW", "0.33"), entorno, f"{ref}.MJSW"), "1")
+                        if "FC" in crudos and "Fc" not in params:
+                            params["Fc"] = _q(_num(crudos["FC"], entorno, f"{ref}.FC"), "1")
         elif letra == "Q":
             params = {"polarity": polaridad, "Is": _q(val["IS"] * area, "A"),
                       "Bf": _q(val["BF"], "1"), "Br": _q(val["BR"], "1"),
@@ -286,6 +482,27 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
                     raise EntradaInvalida(f"{ref}: {ideal} = {n} ≤ 0")
                 if sat in params:
                     params[motor_n] = _q(n, "1")
+            # cargas de union (2026-12-14): deplexion (CJE/CJC por AREA, con
+            # VJE/MJE de ngspice por defecto) y difusion TF/TR constantes;
+            # XTF/PTF (TF dependiente) no se modelan: se avisa y vale TF pelado
+            for _xtf in ("XTF", "PTF"):
+                if _xtf in crudos and _num(crudos[_xtf], entorno, f"{ref}.{_xtf}") != 0:
+                    avisos.append(f"{ref}: {_xtf} = {crudos[_xtf]} (TF dependiente de la "
+                                  "polarizacion) no se modela: se usa TF constante")
+            for _cjo, _motor_c, _vdef, _motor_v, _mdef, _motor_m in (
+                    ("CJE", "Cje", "0.75", "Vje", "0.33", "Mje"),
+                    ("CJC", "Cjc", "0.75", "Vjc", "0.33", "Mjc")):
+                if _cjo in crudos and _num(crudos[_cjo], entorno, f"{ref}.{_cjo}") > 0:
+                    _vk = _cjo[0] + _cjo[2]  # VJE / VJC
+                    _mk = "M" + _cjo[2]      # MJE / MJC
+                    params[_motor_c] = _q(_num(crudos[_cjo], entorno, f"{ref}") * area, "F")
+                    params[_motor_v] = _q(_num(crudos.get(_vk, _vdef), entorno, f"{ref}"), "V")
+                    params[_motor_m] = _q(_num(crudos.get(_mk, _mdef), entorno, f"{ref}"), "1")
+            for _ck, _motor_k, _uni in (("TF", "Tf", "s"), ("TR", "Tr", "s")):
+                if _ck in crudos and _num(crudos[_ck], entorno, f"{ref}.{_ck}") > 0:
+                    params[_motor_k] = _q(_num(crudos[_ck], entorno, f"{ref}"), _uni)
+            if "FC" in crudos and ("Cje" in params or "Cjc" in params):
+                params["Fc"] = _q(_num(crudos["FC"], entorno, f"{ref}"), "1")
             for pin, k in (("B", "RB"), ("C", "RC"), ("E", "RE")):
                 if val[k]:
                     series[pin] = val[k] / area
@@ -307,9 +524,9 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
                 if irb > 0:
                     params["Irb"] = _q(irb * area, "A")
         elif letra == "M":
-            if val["LEVEL"] != 1:
+            if val["LEVEL"] not in (1, 2):
                 raise EntradaInvalida(f"{ref}: LEVEL={crudos.get('LEVEL')} fuera de B.6 "
-                                      "(el motor es nivel 1, Shichman-Hodges)")
+                                      "(el motor es nivel 1 o 2)")
             w = _num(instancia.get("W", "100u"), entorno, f"{ref}.W")
             l_ = _num(instancia.get("L", "100u"), entorno, f"{ref}.L")
             if w <= 0 or l_ <= 0:
@@ -334,9 +551,77 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
                     raise EntradaInvalida(f"{ref}: resistencia serie {k} = {rr} < 0")
                 if rr:
                     series[pin] = rr
-            params = {"polarity": polaridad, "Kp": _q(val["KP"] * w / leff, "A/V^2"),
-                      "Vto": _q(signo * val["VTO"], "V"), "Lambda": _q(val["LAMBDA"], "1/V"),
-                      "Phi": _q(val["PHI"], "V"), "Gamma": _q(val["GAMMA"], "1")}
+            if val["LEVEL"] == 2:
+                params = _params_mos2(ref, polaridad, signo, val, crudos, entorno,
+                                      instancia, w, leff, avisos)
+            else:
+                # Nivel 1 (mos1temp.c): con TOX, KP se deriva de U0 (defecto
+                # 600) si falta; PHI/GAMMA/VTO se derivan de NSUB si faltan
+                _phi_l1, _gamma_l1, _vto_l1 = val["PHI"], val["GAMMA"], val["VTO"]
+                _kp_l1 = val["KP"] * w / leff
+                if "TOX" in crudos:
+                    _tox_l1 = _num(crudos["TOX"], entorno, f"{ref}.TOX")
+                    if _tox_l1 <= 0:
+                        raise EntradaInvalida(f"{ref}: TOX tiene que ser > 0")
+                    _cox_l1 = Decimal("3.9") * Decimal("8.854214871e-12") / _tox_l1
+                    if "KP" not in crudos:
+                        _u0_l1 = _num(crudos.get("U0", crudos.get("UO", "600")),
+                                      entorno, f"{ref}.U0")
+                        _kp_l1 = _u0_l1 * Decimal("1e-4") * _cox_l1 * w / leff
+                    if "NSUB" in crudos:
+                        _nsub1 = _num(crudos["NSUB"], entorno, f"{ref}.NSUB")
+                        if _nsub1 * Decimal("1e6") <= Decimal("1.45e16"):
+                            raise EntradaInvalida(f"{ref}: NSUB < Ni (ngspice lo rechaza)")
+                        from academic_core.domain.circuits.math.trig import make_context as _mc1
+                        _ctx1 = _mc1()
+                        if "PHI" not in crudos:
+                            _phi_l1 = max(Decimal("0.1"), 2 * VT_TNOM * _ctx1.ln(
+                                _nsub1 * Decimal("1e6") / Decimal("1.45e16")))
+                        if "GAMMA" not in crudos:
+                            _gamma_l1 = (2 * Decimal("11.70") * Decimal("8.854214871e-12")
+                                         * Decimal("1.602176634e-19")
+                                         * _nsub1 * Decimal("1e6")).sqrt(_ctx1) / _cox_l1
+                        if "VTO" not in crudos:
+                            _egf1 = (Decimal("1.16") - (Decimal("7.02e-4") * TNOM_K * TNOM_K)
+                                     / (TNOM_K + 1108))
+                            _tpg1 = _num(crudos.get("TPG", "1"), entorno, f"{ref}.TPG")
+                            _fermis1 = signo * Decimal("0.5") * _phi_l1
+                            if _tpg1 != 0:
+                                _fermig1 = signo * _tpg1 * Decimal("0.5") * _egf1
+                                _wkfngs1 = (Decimal("3.25") + Decimal("0.5") * _egf1 - _fermig1
+                                            - (Decimal("3.25") + Decimal("0.5") * _egf1 + _fermis1))
+                            else:
+                                _wkfngs1 = (Decimal("3.2")
+                                            - (Decimal("3.25") + Decimal("0.5") * _egf1 + _fermis1))
+                            _nss1 = _num(crudos.get("NSS", "0"), entorno, f"{ref}.NSS")
+                            _vfb1 = _wkfngs1 - (_nss1 * Decimal("1e4")
+                                                * Decimal("1.602176634e-19") / _cox_l1)
+                            _vto_l1 = _vfb1 + signo * (_gamma_l1 * _phi_l1.sqrt(_ctx1) + _phi_l1)
+                params = {"polarity": polaridad, "Kp": _q(_kp_l1, "A/V^2"),
+                          "Vto": _q(signo * _vto_l1, "V"), "Lambda": _q(val["LAMBDA"], "1/V"),
+                          "Phi": _q(_phi_l1, "V"), "Gamma": _q(_gamma_l1, "1")}
+                if "TOX" in crudos:
+                    _tox = _num(crudos["TOX"], entorno, f"{ref}.TOX")
+                    if _tox <= 0:
+                        raise EntradaInvalida(f"{ref}: TOX tiene que ser > 0")
+                    params["Tox"] = _q(_tox, "m")
+                    params["W"] = _q(w, "m")
+                    params["Le"] = _q(leff, "m")
+                # diodos de sustrato L1 (como L2): JS x Ad/As o IS (defecto 1e-14)
+                _ad1 = _num(instancia["AD"], entorno, f"{ref}.AD") if "AD" in instancia else Decimal(0)
+                _as1 = _num(instancia["AS"], entorno, f"{ref}.AS") if "AS" in instancia else Decimal(0)
+                _js1 = _num(crudos.get("JS", "0"), entorno, f"{ref}.JS")
+                _is1 = _num(crudos.get("IS", "1e-14"), entorno, f"{ref}.IS")
+                if _js1 < 0 or _is1 < 0:
+                    raise EntradaInvalida(f"{ref}: IS/JS < 0")
+                if _js1 > 0 and _ad1 > 0 and _as1 > 0:
+                    _isbd1, _isbs1 = _js1 * _ad1, _js1 * _as1
+                else:
+                    _isbd1 = _isbs1 = _is1
+                if _isbd1 > 0 or _isbs1 > 0:
+                    params["Isbd"] = _q(_isbd1, "A")
+                    params["Isbs"] = _q(_isbs1, "A")
+                    params["Vt"] = _q(VT_TNOM, "V")
         else:  # J
             vto = val["VTO"]
             if vto >= 0:
@@ -354,6 +639,16 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
                 if pb <= 0:
                     raise EntradaInvalida(f"{ref}: PB = {pb} ≤ 0")
                 params.update({"B": _q(b_, "1"), "Pb": _q(pb, "V")})
+            # capacidades de union (CGS/CGD x AREA, PB con defecto 1, FC)
+            if _num(crudos.get("CGS", "0"), entorno, f"{ref}.CGS") > 0:
+                params["Cgs"] = _q(_num(crudos["CGS"], entorno, f"{ref}.CGS") * area, "F")
+            if _num(crudos.get("CGD", "0"), entorno, f"{ref}.CGD") > 0:
+                params["Cgd"] = _q(_num(crudos["CGD"], entorno, f"{ref}.CGD") * area, "F")
+            if "Cgs" in params or "Cgd" in params:
+                if "Pb" not in params:
+                    params["Pb"] = _q(_num(crudos.get("PB", "1"), entorno, f"{ref}.PB"), "V")
+                if "FC" in crudos:
+                    params["Fc"] = _q(_num(crudos["FC"], entorno, f"{ref}.FC"), "1")
             # 2026-12-10: uniones de puerta (IS·AREA; antes solo se avisaba de IS). ngspice 42
             # no tiene N en el JFET («unrecognized parameter (n) - ignored»): emisión 1
             if val["IS"] <= 0:
@@ -620,10 +915,11 @@ def _mos_a_temperatura(ref, params, tk, tn, temp_c, tnom_c, avisos):
 #: la parte dinámica que el AC de pequeña señal sí simula (`ac/capacidades.py`),
 #: con los defectos de ngspice; las claves de la izquierda son alias de ngspice
 DINAMICA = {
-    "D": {"CJO": "0", "VJ": "1", "M": "0.5", "TT": "0", "FC": "0.5"},
+    "D": {"CJO": "0", "VJ": "1", "M": "0.5", "TT": "0", "FC": "0.5",
+          "CJSW": "0", "VJSW": "1", "MJSW": "0.33"},
     "Q": {"CJE": "0", "VJE": "0.75", "MJE": "0.33", "TF": "0", "CJC": "0", "VJC": "0.75",
           "MJC": "0.33", "TR": "0", "XCJC": "1", "CJS": "0", "VJS": "0.75", "MJS": "0",
-          "FC": "0.5"},
+          "FC": "0.5", "PTF": "0"},
     "M": {"CGSO": "0", "CGDO": "0", "CGBO": "0", "CBD": "0", "CBS": "0", "PB": "0.8",
           "MJ": "0.5", "FC": "0.5"},
     "J": {"CGS": "0", "CGD": "0", "PB": "1", "M": "0.5", "FC": "0.5"},
@@ -635,9 +931,9 @@ ALIAS_DINAMICA = {"D": {"CJ0": "CJO", "CJ": "CJO", "MJ": "M", "PB": "VJ"},
 #: dinámica que cambia lo de arriba y el AC no modela: con ella (≠ 0) la parte
 #: dinámica de la pieza no se importa (falla cerrado; la continua sí)
 DINAMICA_NO = {
-    "D": {"CJSW": "área lateral (CJSW)"},
-    "Q": {"XTF": "TF dependiente de la polarización (XTF)", "PTF": "exceso de fase (PTF)"},
-    "M": {"TOX": "capacidades de Meyer (TOX)"},
+    "D": {},
+    "Q": {"XTF": "TF dependiente de la polarización (XTF)"},
+    "M": {},
     "J": {},
 }
 
@@ -681,6 +977,14 @@ def dinamica(letra: str, ref: str, modelo: dict, instancia: dict,
             out = {k: (x * area if k in escala else x) for k, x in v.items()}
             if letra == "D":
                 out["CJ0"] = out.pop("CJO")
+                # lateral: total = CJSW x perimetro (PJ de instancia o de
+                # tarjeta; sin PJ, ngspice lo multiplica por 0)
+                _pj = (_num(instancia["PJ"], entorno, f"{ref}.PJ")
+                       if "PJ" in instancia else
+                       _num(crudos.get("PJ", "0"), entorno, f"{ref}.PJ"))
+                if _pj < 0:
+                    raise EntradaInvalida(f"{ref}: PJ < 0")
+                out["CJSW"] = out["CJSW"] * _pj
             if letra == "Q" and out["XCJC"] != 1 and _num(crudos.get("RB", "0"), entorno, ref):
                 return None, [f"{ref}: parte dinámica no importada: XCJC < 1 con RB "
                               "(CJC repartida a ambos lados de RB) no se modela en AC"]
@@ -690,8 +994,25 @@ def dinamica(letra: str, ref: str, modelo: dict, instancia: dict,
     if any(out[k] < 0 for k in out if k.startswith(("C", "T"))) or not (0 <= out["FC"] < 1):
         raise EntradaInvalida(f"{ref}: capacidades y tiempos ≥ 0 y 0 ≤ FC < 1")
     usados = sorted(k for k in crudos if k in DINAMICA[letra])
-    avisos = [f"{ref}: {', '.join(usados)} entran en el AC de pequeña señal (no en el "
-              "transitorio)"]
+    avisos = []
+    _trans = [k for k in usados if letra == "Q" and k in CARGAS_Q]
+    if letra == "D":
+        _trans += [k for k in usados
+                   if k in {"CJO", "CJ0", "CJ", "TT", "CJSW", "VJSW", "MJSW"}
+                   and (out.get("CJSW", 0) > 0 if k in {"CJSW", "VJSW", "MJSW"}
+                        else True)]
+    _solo_ac = [k for k in usados if k not in _trans]
+    if _solo_ac:
+        avisos.append(f"{ref}: {', '.join(_solo_ac)} entran en el AC de pequeña señal "
+                      "(no en el transitorio)")
+    if letra == "D" and _num(crudos.get("CJSW", "0"), entorno, ref) > 0 \
+            and out.get("CJSW", 0) == 0:
+        avisos.append(f"{ref}: CJSW sin PJ (perimetro 0): ngspice lo multiplica "
+                      "por 0; sin capacidad lateral")
+    if _trans:
+        _que = "cargas del diodo" if letra == "D" else "cargas GP"
+        avisos.append(f"{ref}: {', '.join(_trans)} entran en el AC de pequeña señal y "
+                      f"en el transitorio ({_que})")
     texto = {k: str(x) for k, x in out.items()}
     if letra == "Q":
         # SUBS de ngspice: 1 vertical (CJS al colector), −1 lateral (a la base); por

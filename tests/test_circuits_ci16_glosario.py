@@ -235,7 +235,7 @@ def _fuera_del_glosario_en(raiz, rel_raices) -> list[str]:
     malos = []
     for sub in rel_raices:
         for p in sorted((raiz / sub).rglob("*.py")):
-            rel = str(p.relative_to(raiz))
+            rel = str(p.relative_to(raiz)).replace("\\", "/")
             if sub == "application" and "circuits" not in rel and "simula" not in rel \
                     and "lab_service" not in rel and "ci9" not in rel:
                 continue                           # en `ui` todo: hoy no aparece en ningún lab

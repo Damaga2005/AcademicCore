@@ -36,7 +36,7 @@ from academic_core.domain.circuits.circuits.solver import resolver_dc
 
 pytestmark = [
     pytest.mark.external,
-    pytest.mark.skipif(shutil.which("ngspice") is None, reason="ngspice no está instalado"),
+    pytest.mark.skipif(shutil.which("ngspice_con") is None and shutil.which("ngspice") is None, reason="ngspice no está instalado"),
 ]
 
 SEMILLAS = range(24)
@@ -53,7 +53,8 @@ def _ngspice(netlist: str, analisis: str, nudos: list[str]) -> dict[str, complex
     with tempfile.TemporaryDirectory() as d:
         ruta = Path(d) / "c.cir"
         ruta.write_text(cuerpo + "\n" + control + "\n", encoding="utf-8")
-        proc = subprocess.run(["ngspice", "-b", str(ruta)], capture_output=True, text=True,
+        _exe_ng = shutil.which("ngspice_con") or shutil.which("ngspice") or "ngspice"
+        proc = subprocess.run([_exe_ng, "-b", str(ruta)], capture_output=True, text=True,
                               timeout=60, cwd=d, check=False)
     out = proc.stdout
     valores = {}

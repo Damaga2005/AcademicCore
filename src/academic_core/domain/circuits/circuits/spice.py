@@ -1030,7 +1030,8 @@ def _semi(toks: list, c: Circuit, inf: InformeSpice, original: str = "") -> None
     # dejaría de seguir al `.param` (el AREA={ar} saldría como el número de entonces)
     md: dict = {"spice_instancia": " ".join(resto_crudo[1:])} if resto[1:] else {}
     otros = sorted(k for k in instancia
-                   if k not in ("AREA", "W", "L") + (("NRD", "NRS") if letra == "M" else ()))
+                   if k not in ("AREA", "W", "L") + (("PJ",) if letra == "D" else ())
+                   + (("NRD", "NRS") if letra == "M" else ()))
     if otros or sueltos:
         inf.avisos.append(f"{ref}: {', '.join(otros + sueltos)} de la instancia guardados, "
                           "no simulados")
@@ -1453,6 +1454,18 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
                 texto += f" IKF={b('Ikf')}"
             if b("Isr") is not None:  # recombinación (mna/diode.py)
                 texto += f" ISR={b('Isr')} NR={b('Nr')} VJ={b('Vj')} M={b('M')}"
+            if b("Cjsw") is not None:  # lateral: CJSW = total / PJ de la instancia
+                import re as _re
+                _m = _re.search(r"PJ\s*=\s*([^\s]+)", (comp.metadata or {}).get("spice_instancia", ""))
+                try:
+                    _pj = evalua(_m.group(1), {}) if _m else None
+                except Exception:
+                    _pj = None
+                if _pj is not None and _pj > 0:
+                    texto += f" CJSW={b('Cjsw') / _pj} VJSW={b('Vjsw')} MJSW={b('Mjsw')}"
+                else:
+                    aviso = (f"{comp.ref}: capacidad lateral Cjsw sin PJ en la instancia: "
+                             "la tarjeta no lleva CJSW (ngspice la multiplicaria por 0)")
             tipo = "D"
             kind = str(pr.get("kind", "")).upper()
             if kind == "ZENER" and None not in (b("Vz"), b("nz"), b("Iz")):
@@ -1475,6 +1488,13 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
                                  ("Ise", "ISE"), ("Ne", "NE"), ("Isc", "ISC"), ("Nc", "NC")):
                 if b(motor) is not None:  # parte de continua de Gummel-Poon (mna/bjt.py)
                     texto += f" {clave}={b(motor)}"
+            for motor, clave in (("Tf", "TF"), ("Tr", "TR"), ("Fc", "FC"),
+                                 ("Cje", "CJE"), ("Vje", "VJE"), ("Mje", "MJE"),
+                                 ("Cjc", "CJC"), ("Vjc", "VJC"), ("Mjc", "MJC"),
+                                 ("Xtf", "XTF"), ("Vtf", "VTF"), ("Itf", "ITF"),
+                                 ("Ptf", "PTF")):
+                if b(motor) is not None:  # cargas de union + XTF/PTF (mna/bjt.py)
+                    texto += f" {clave}={b(motor)}"
             tipo = str(pr.get("polarity", "NPN")).upper()
             if b("Rbm") is not None:  # 2026-12-11: resistencia de base modulada (mna/bjt.py)
                 aviso = (f"{comp.ref}: Rbm/Irb: la R de base en serie sale como resistencia aparte "
@@ -1484,6 +1504,44 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
             # CI-7 ola 44: el EKV del motor no tiene tarjeta equivalente (el EKV de
             # ngspice es otro modelo con otros parámetros): no se inventa un LEVEL=1
             return None
+        elif t == "M" and str(pr.get("Model", "")).upper() == "L2" \
+                and None not in (b("Kp"), b("Vto"), b("Phi"), b("Gamma"),
+                                 b("W"), b("Le"), b("Tox")):
+            # nivel 2 (ngspice MOS2): KP por cuadro; W/Le van en la instancia
+            # (la linea del elemento) y Xd se escribe como NSUB (inversa de
+            # mos2temp: NSUB[cm^-3] = 2*epsSi/(q*Xd^2)/1e6)
+            vt = b("Vt")
+            signo = 1 if str(pr.get("polarity", "NMOS")).upper() == "NMOS" else -1
+            texto = (f"LEVEL=2 KP={b('Kp')} VTO={signo * b('Vto')} "
+                     f"LAMBDA={b('Lambda') or 0} PHI={b('Phi')} GAMMA={b('Gamma')} "
+                     f"TOX={b('Tox')}")
+            for motor, clave, escala in (("Uexp", "UEXP", 1), ("Ucrit", "UCRIT", Decimal("0.01")),
+                                         ("Vmax", "VMAX", 1), ("Delta", "DELTA", 1),
+                                         ("Xj", "XJ", 1), ("Neff", "NEFF", 1), ("U0", "U0", 1),
+                                         ("Cgso", "CGSO", 1), ("Cgdo", "CGDO", 1),
+                                         ("Cgbo", "CGBO", 1), ("Cbd", "CBD", 1),
+                                         ("Cbs", "CBS", 1), ("Pb", "PB", 1),
+                                         ("Mj", "MJ", 1), ("Fc", "FC", 1),
+                                         ("Nfs", "NFS", Decimal("0.0001"))):
+                if b(motor):
+                    texto += f" {clave}={b(motor) * escala}"
+            _isbd, _isbs = b("Isbd"), b("Isbs")
+            if _isbd is None and _isbs is None:
+                texto += " IS=0"
+            elif _isbd is not None and _isbd == _isbs:
+                texto += f" IS={_isbd}"
+            elif (_isbd and _isbs and b("Ad") and b("As")
+                    and _isbd / b("Ad") == _isbs / b("As")):
+                texto += f" JS={_isbs / b('As')}"
+            elif _isbd or _isbs:
+                aviso = (f"{comp.ref}: diodos de sustrato con corrientes "
+                          "distintas por union no representables en una "
+                          "tarjeta MOS2 (IS o JSxarea); la tarjeta no los lleva")
+            if b("Xd") is not None:
+                _eps = Decimal("11.7") * Decimal("8.854214871e-12")
+                _nsub = (2 * _eps) / (Decimal("1.602176634e-19") * b("Xd") * b("Xd")) / Decimal("1e6")
+                texto += f" NSUB={_nsub}"
+            tipo = str(pr.get("polarity", "NMOS")).upper()
         elif t == "M" and None not in (b("Kp"), b("Vto")):
             vt = None
             signo = 1 if str(pr.get("polarity", "NMOS")).upper() == "NMOS" else -1
@@ -1491,6 +1549,15 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
             for clave, nombre_sp in (("Lambda", "LAMBDA"), ("Phi", "PHI"), ("Gamma", "GAMMA")):
                 if b(clave) or not omite_nulos:
                     texto += f" {nombre_sp}={b(clave) or 0}"
+            if b("Tox") is not None:
+                texto += f" TOX={b('Tox')}"
+            if b("Isbd") is not None and b("Isbd") == b("Isbs"):
+                texto += f" IS={b('Isbd')}"
+                if b("W") is not None and (b("W") != Decimal("0.0001")
+                                           or b("Le") != Decimal("0.0001")):
+                    aviso = (f"{comp.ref}: TOX de nivel 1 exportado sin W/L en la "
+                             "linea (KP del motor ya es total): ngspice usara "
+                             "W=L=100um para las capacidades Meyer")
             tipo = str(pr.get("polarity", "NMOS")).upper()
         elif t == "J" and None not in (b("Idss"), b("Vp")):
             vt = None
@@ -1500,6 +1567,15 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
                 texto += f" LAMBDA={b('Lambda') or 0}"
             if b("B") is not None and b("Pb") is not None:  # Sydney (mna/jfet.py)
                 texto += f" B={b('B')} PB={b('Pb')}"
+            if b("Cgs") is not None or b("Cgd") is not None:  # cargas de union
+                if b("Cgs") is not None:
+                    texto += f" CGS={b('Cgs')}"
+                if b("Cgd") is not None:
+                    texto += f" CGD={b('Cgd')}"
+                if b("Pb") is not None:
+                    texto += f" PB={b('Pb')}"
+                if b("Fc") is not None:
+                    texto += f" FC={b('Fc')}"
             if None not in (b("Is"), b("N"), b("Vt")):  # uniones de puerta (mna/jfet.py)
                 from academic_core.domain.circuits.circuits.spice_modelos import VT_JFET_TNOM
                 texto += f" IS={b('Is')}"
@@ -1526,12 +1602,17 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
 
 #: parámetro del motor → clave de la tarjeta `.MODEL` cuando es directa (W = L)
 _CLAVE_SPICE = {"D": {"Is": "IS", "n": "N", "Ikf": "IKF", "Isr": "ISR", "Nr": "NR",
-                      "Vj": "VJ", "M": "M"},
+                      "Vj": "VJ", "M": "M", "Tt": "TT", "Cjo": "CJO", "Fc": "FC"},
                 "Q": {"Is": "IS", "Bf": "BF", "Br": "BR", "Nf": "NF", "Nr": "NR",
                       "Vaf": "VAF", "Var": "VAR", "Ikf": "IKF", "Ikr": "IKR", "Ise": "ISE",
-                      "Ne": "NE", "Isc": "ISC", "Nc": "NC"},
+                      "Ne": "NE", "Isc": "ISC", "Nc": "NC",
+                      "Cje": "CJE", "Vje": "VJE", "Mje": "MJE", "Cjc": "CJC",
+                      "Vjc": "VJC", "Mjc": "MJC", "Tf": "TF", "Tr": "TR", "Fc": "FC",
+                      "Xtf": "XTF", "Vtf": "VTF", "Itf": "ITF"},
                 "M": {"Kp": "KP", "Vto": "VTO", "Lambda": "LAMBDA", "Phi": "PHI",
-                      "Gamma": "GAMMA"}}
+                      "Gamma": "GAMMA", "Tox": "TOX", "Uexp": "UEXP",
+                      "Vmax": "VMAX", "Delta": "DELTA", "Xj": "XJ",
+                      "Neff": "NEFF", "U0": "U0"}}
 
 
 def _modelo_con_expresiones(t: str, pr: dict, texto: str, exprs: dict, b) -> tuple[str, str]:
@@ -1875,6 +1956,12 @@ def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
                     avisos.append(f"{comp.ref}: sin modelo ni parámetros del motor; "
                                   "SPICE pedirá una tarjeta .MODEL")
             extra = md.get("spice_instancia", "")
+            if t == "M" and str((comp.parameters or {}).get("Model", "")).upper() == "L2":
+                _pal = {w.split("=")[0].upper() for w in extra.split() if "=" in w}
+                for _k, _clave in (("W", "W"), ("Le", "L"), ("Ad", "AD"), ("As", "AS")):
+                    _qv = (comp.parameters or {}).get(_k)
+                    if _clave not in _pal and _qv is not None:
+                        extra = " ".join([extra, f"{_clave}={_num(_qv.to_base())}"]).strip()
             if variante == "pspice" and t != "M":
                 # PSpice 16.6 no lee `AREA=…` («Invalid parameter»): solo posicional,
                 # justo tras el modelo (comprobado también con llaves)

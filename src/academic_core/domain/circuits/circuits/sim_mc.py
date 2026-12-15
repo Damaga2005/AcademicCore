@@ -229,9 +229,12 @@ def medida_nudo(nudo: str, motor: str = "auto"):
             raise EntradaInvalida(f"sin nodo {nudo!r}")
         rapida = R.OpRepetido(nudo)
         v = Decimal(repr(rapida(c)))
-        from academic_core.domain.circuits.mna.solver import solve_linear_dc
-        ref = next(nv.voltage.to_base() for nv in solve_linear_dc(c).node_voltages
-                   if nv.node == nudo)
+        if {x.type.upper() for x in c.components} & {"D", "Q", "M", "J"}:
+            ref = exacta(c)
+        else:
+            from academic_core.domain.circuits.mna.solver import solve_linear_dc
+            ref = next(nv.voltage.to_base() for nv in solve_linear_dc(c).node_voltages
+                       if nv.node == nudo)
         if abs(v - ref) > REL_CONTRASTE * abs(ref) + ABS_CONTRASTE:
             raise InvarianteRota(f"OP rápido {v} frente a exacto {ref} en {nudo}")
         estado["motor"], estado["rapida"], estado["primera"] = "rapido", rapida, v

@@ -259,6 +259,53 @@
 ## 2026-12-12 — AerospaceLab: módulos por tema de spacecraft_systems (223ª capa)
 
 - Partición del archivo monolítico de sistemas de nave en módulos por tema (`spacecraft_*`, `contact_scheduling`, `optical_pat`, `gnss_ins_navigation`, `mission_operations`, `launch_ascent`) con `spacecraft_systems.py` como fachada re-exportadora; sin cambio de comportamiento. Puertas sin cambios (14 + 51).
+## 2026-12-15 (VI) — Circuitos: PTF en transitorio (Weil)
+
+- **Exceso de fase (PTF) en el transitorio** exacto y rápido con la aproximación de Weil de ngspice (estado lagged de la corriente de transporte, continuidad entre trozos): validado contra ngspice 47 (misma truncación que el control sin PTF) y rápido-vs-exacto a 4e-4 V. El PTF ya no se rehúsa en ningún análisis.
+
+## 2026-12-15 (V) — Circuitos: Meyer de nivel 1
+
+- **Cargas Meyer del MOSFET de nivel 1** en el transitorio exacto y rápido y en la AC, con TOX explícito en tarjeta (sin TOX no hay cargas, como en ngspice): validado contra ngspice 47 en capacidades (@cgs/@cgd/@cgb, NMOS y PMOS) y en transitorio a nivel de motor.
+
+## 2026-12-15 (IV) — Circuitos: PTF en AC
+
+- **Exceso de fase (PTF)** del Gummel-Poon en la AC exacta y rápida: factor de fase sobre gm como en bjtacld.c, validado contra ngspice 47 (0,0000 dB en la muestra). En transitorio queda declarado no modelado (el exacto devuelve INVALID; el rápido rehúsa y cae a él).
+- La exportación nativa del BJT ahora incluye las cargas de unión y XTF/PTF en la tarjeta.
+
+## 2026-12-15 (III) — Circuitos: cargas Meyer MOS2 en transitorio y AC
+
+- **Meyer + uniones de sustrato MOS2 en el transitorio** exacto y rápido (con la actualización incremental de ngspice y continuidad entre trozos) y **capas Meyer en la AC** de ambos caminos (2·C+solape en el OP). Validado contra ngspice 47 en capacidades (@cgs/@cgd/@cgb) y en transitorio a nivel de motor.
+- **Derivadas coherentes en el clamp de vdsat** de MOS2 (gm/gds/gmb consistentes con ID=0 en la región recortada, en ambos puertos) y limitación fetlim en el Newton del transitorio exacto para MOS con cargas.
+
+## 2026-12-15 (II) — Circuitos: CJSW del diodo y XTF del GP
+
+- **Capacidad lateral del diodo (CJSW×PJ)** en el transitorio exacto y rápido y en la AC de ambos caminos, con mapeo SPICE (perímetro de instancia o de tarjeta; sin PJ no hay término, como en ngspice) y soporte en las variantes de diodo. Validado contra ngspice 47 a nivel de motor.
+- **XTF/VTF/ITF del Gummel-Poon** en el transitorio exacto y rápido, con el término cruzado dQbe/dVbc en los jacobianos; validado a nivel de carga contra los `@qbe/@cqbe` de ngspice (6-7 dígitos) y por FD. La AC con XTF queda declarada no soportada (el término cruzado no tiene sello en la pequeña señal).
+- Corrección: un CJO negativo en tarjeta ahora avisa «parte dinámica no importada» conservando el elemento, en vez de perder el aviso.
+
+## 2026-12-15 — Circuitos: diodos de sustrato MOS2 y subumbral con NFS
+
+- **Diodos de sustrato MOS2 (IS/JS)**: corrientes B-D/B-S en terminales, jacobiano analitico y AC (exacta y rapida), mapeo SPICE `IS`/`JS` con `AD`/`AS` en importacion y exportacion. Oráculo ngspice 47: corte con directa, JS por superficie y PMOS por tensiones de nodo.
+- **Subumbral MOS2 con NFS**: desplazamiento de `von` por estados superficiales rapidos, `vgsx = MAX(lvgs, von)` en Grove/Baum y rama exponencial subumbral en Decimal y en flotante, validados contra ngspice 47 (corrientes y pequena senal a ~6 digitos).
+- **Correcciones**: signo de `gmbs` del puerto MOS2 (marco VSB, como L1; verificado por FD y contra ngspice) y construccion de `Unit` al importar capacidades/areas de MOS2, que fallaba con `AD`/`AS`/`CGSO` en tarjeta.
+
+## 2026-12-14 — Circuitos: cargas GP y de diodo, MOS2 DC y motor rápido no lineal (§8.15)
+
+- **Cargas de unión (GP y diodo)** en el transitorio exacto y en el rápido en flotante, y en la AC de ambos caminos: `CJE/CJC/TF/TR` del BJT y `TT/CJO` del diodo (deplexión con la fórmula SPICE de `dioload.c`/`bjtload.c`). La historia de cargas (`dyn_q`/`dyn_qd`) cruza los quiebros de fuente sin perder el ΔQ del flanco (continuación en el exacto; siembra desde el estado anterior en el rápido). Oráculos: fórmulas contra integración mpmath; transitorio contra ngspice 47 (`external`); rápido contra exacto a 3e-6 V de nivel motor.
+- **Región inversa del diodo alineada con ngspice 47** (suma constante del término ISR evaluado en −3·n·Vt; la 42 saltaba a la cola sin él).
+- **MOSFET nivel 2** (`mna/mosfet_nivel2.py`): puerto DC del núcleo de ngspice (movilidad UEXP/UCRIT, saturación de Baum VMAX por la cuártica, gamma de canal corto XJ, NSUB→Phi/Gamma/Xd, eta de DELTA), validado contra ngspice en barridos (peor error relativo 3e-5). Fuera y rehusado: NFS, diodos de sustrato IS/JS y capacidades de Meyer. Mapeo SPICE `LEVEL=2` en importación/exportación; el rápido lo corre por puente Decimal a 17 cifras.
+- **§8.15 no lineal medido** a escala del spec en esta máquina (puertas `perf` con los umbrales sin relajar): MC 1000/50 = 4,8 s (cumple <5), TRAN 10⁴/50 por `corre` = 7,1 s (no cumple <2), AC 200/100 = 0,86 s (no cumple <0,3).
+- Correcciones colaterales: el evaluador de expresiones ya no confunde `1e16` con sufijo infijo; la matriz trazable regenerada (4 líneas).
+
+## 2026-12-14 — Circuitos CI-6: cierre formal sin CI de GitHub
+
+Gate: `docs/gates/GATE-CIRCUITS-LAB-CI6-CIERRE-2.md`. **CI-6 cerrada con desviaciones**, por instrucción expresa («haz ci-6 sin ci»); la CI de GitHub no se ha ejecutado y queda como desviación declarada, no como «cumple».
+
+- Re-verificado hoy en worktree limpio desde `793a0c26` (Windows, Python 3.12.10; el árbol principal tenía cambios ajenos sin confirmar y no se ha tocado): alcance CI-6 (`-k ci6`, sin `external`/`slow`/`perf`) **1126 passed, 2 skipped**; las 5 `perf` de §8.15 cumplen en esta máquina (OP `solve_linear_dc` 9,9 ms, OP sellado por `corre` 13,7 ms, AC 0,108 s, transitorio 0,89 s, MC 0,45 s), umbrales sin tocar.
+- `external` (ngspice): **13 skipped**, no hay ngspice en esta máquina. La evidencia con ngspice 42 sigue siendo la de CI6-7 (2026-12-02).
+- Decisión §8.15 no lineal (CI6-7 §6.1): sin dependencia nueva (D11/D13); los objetivos se miden en lineales (las `perf`) y los no lineales grandes quedan en el motor exacto, sin garantía de tiempo: límite declarado.
+- Gummel-Poon estático ya entró el 2026-12-10 (`mna/bjt.py`); quedan GP con cargas y MOS nivel 2 como ampliación D10 de CI-9.
+- Docs sincronizados: cabecera y §21.2.2 de `CIRCUITS_LAB.md`, §8.2, `README.md`.
 
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 1000 tareas (222ª capa)
 

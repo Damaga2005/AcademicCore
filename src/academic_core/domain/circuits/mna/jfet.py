@@ -55,6 +55,7 @@ from decimal import Decimal, InvalidOperation, Overflow
 from academic_core.domain.circuits.circuit import Component
 from academic_core.domain.circuits.mna.errors import InvalidCircuitError
 from academic_core.domain.circuits.units import (
+    CAPACITANCE,
     CURRENT,
     VOLTAGE,
     Quantity,
@@ -69,8 +70,12 @@ PARAM_PB = "Pb"
 PARAM_IS = "Is"
 PARAM_N = "N"
 PARAM_VT = "Vt"
+PARAM_CGS = "Cgs"
+PARAM_CGD = "Cgd"
+PARAM_FC = "Fc"
 SYDNEY_PARAMS = frozenset({PARAM_B, PARAM_PB})
 GATE_PARAMS = frozenset({PARAM_IS, PARAM_N, PARAM_VT})
+CHARGE_PARAMS_J = frozenset({PARAM_CGS, PARAM_CGD, PARAM_FC})
 
 REQUIRED_PARAMS = frozenset({
     PARAM_POLARITY,
@@ -100,6 +105,9 @@ class JFETParams:
     Is: Decimal | None = None  # gate junction saturation current (A, > 0), with N, Vt
     N: Decimal | None = None   # gate junction emission coefficient (> 0)
     Vt: Decimal | None = None  # thermal voltage of the gate junctions (V, > 0)
+    Cgs: Decimal | None = None  # farad, > 0 (gate-source depletion cap, with Pb)
+    Cgd: Decimal | None = None  # farad, > 0 (gate-drain depletion cap, with Pb)
+    Fc: Decimal | None = None   # dimensionless, in [0, 1); None = 0.5 (ngspice)
 
 
 def _sign(polarity: str) -> Decimal:
@@ -125,13 +133,21 @@ def extract_jfet_params(comp: Component) -> JFETParams:
 
     params = dict(comp.parameters or {})
     opcionales = set(params) - REQUIRED_PARAMS
-    grupos_ok = all(opcionales & g in (set(), set(g)) for g in (SYDNEY_PARAMS, GATE_PARAMS))
+    grupos_ok = all(opcionales & g in (set(), set(g)) for g in (GATE_PARAMS,))
+    if PARAM_B in opcionales and PARAM_PB not in opcionales:
+        grupos_ok = False
+    if (opcionales & CHARGE_PARAMS_J) and PARAM_PB not in params:
+        raise InvalidCircuitError(
+            f"{comp.ref}: JFET parameters Cgs/Cgd/Fc need 'Pb' (junction potential)")
+    if PARAM_FC in opcionales and not ({PARAM_CGS, PARAM_CGD} & opcionales):
+        raise InvalidCircuitError(
+            f"{comp.ref}: JFET parameter 'Fc' needs 'Cgs' or 'Cgd'")
     if (not REQUIRED_PARAMS <= set(params) or not grupos_ok
-            or not opcionales <= SYDNEY_PARAMS | GATE_PARAMS):
+            or not opcionales <= SYDNEY_PARAMS | GATE_PARAMS | CHARGE_PARAMS_J):
         raise InvalidCircuitError(
             f"{comp.ref}: JFET needs exactly parameters "
-            f"{sorted(REQUIRED_PARAMS)} (plus optional B and Pb together, and Is, N, Vt "
-            f"together), got {sorted(params)}")
+            f"{sorted(REQUIRED_PARAMS)} (plus optional B and Pb together, Is, N, Vt "
+            f"together, and Cgs/Cgd/Fc charges with Pb), got {sorted(params)}")
 
     raw_pol = params[PARAM_POLARITY]
     if not isinstance(raw_pol, str) or raw_pol.upper() not in ("NCHAN", "PCHAN"):
@@ -153,6 +169,16 @@ def extract_jfet_params(comp: Component) -> JFETParams:
     if PARAM_IS in opcionales:
         expected_dims.update({PARAM_IS: CURRENT, PARAM_N: DIMENSIONLESS, PARAM_VT: VOLTAGE})
         strict.update({PARAM_IS: True, PARAM_N: True, PARAM_VT: True})
+    if PARAM_PB in opcionales:
+        expected_dims.setdefault(PARAM_PB, VOLTAGE)
+        strict.setdefault(PARAM_PB, True)
+    if opcionales & CHARGE_PARAMS_J:
+        expected_dims.update({PARAM_CGS: CAPACITANCE, PARAM_CGD: CAPACITANCE,
+                              PARAM_FC: DIMENSIONLESS})
+        strict.update({PARAM_CGS: True, PARAM_CGD: True, PARAM_FC: False})
+    if PARAM_FC in opcionales:
+        pass  # Fc se valida tras el bucle (0 <= Fc < 1)
+    expected_dims = {k: v for k, v in expected_dims.items() if k in params}
     base: dict[str, Decimal] = {}
     for key, dim in expected_dims.items():
         raw = params[key]
@@ -179,6 +205,9 @@ def extract_jfet_params(comp: Component) -> JFETParams:
                 f"got {raw.format()}")
         base[key] = val
 
+    if PARAM_FC in base and not base[PARAM_FC] < 1:
+        raise InvalidCircuitError(
+            f"{comp.ref}: JFET parameter 'Fc' must be < 1, got {base[PARAM_FC]}")
     return JFETParams(
         polarity=polarity,
         Idss=base[PARAM_IDSS],
@@ -189,7 +218,40 @@ def extract_jfet_params(comp: Component) -> JFETParams:
         Is=base.get(PARAM_IS),
         N=base.get(PARAM_N),
         Vt=base.get(PARAM_VT),
+        Cgs=base.get(PARAM_CGS),
+        Cgd=base.get(PARAM_CGD),
+        Fc=base.get(PARAM_FC),
     )
+
+
+def jfet_charges(vd, vg, vs, p: JFETParams, ctx):
+    """((Qgs, Qgd), (Cgs, Cgd)) deplexion en signo forward, o None.
+
+    Cargas de las uniones de puerta (jfetload.c): deplexion con el
+    exponente fijo 1/2 de ngspice (la formula general de
+    `diode.depletion_charge` con M=1/2 coincide termino a termino).
+    Solo con Cgs/Cgd dados (Pb requerido por el extractor)."""
+
+
+    if not (p.Cgs is not None or p.Cgd is not None):
+        return (Decimal(0), Decimal(0)), (Decimal(0), Decimal(0))
+    from academic_core.domain.circuits.mna.diode import depletion_charge
+
+    s = _sign(p.polarity)
+    fc = p.Fc if p.Fc is not None else Decimal("0.5")
+    try:
+        vgs_n = ctx.multiply(s, ctx.subtract(vg, vs))
+        vgd_n = ctx.multiply(s, ctx.subtract(vg, vd))
+        qgs, cgs = (depletion_charge(vgs_n, p.Cgs, p.Pb, Decimal("0.5"), fc, ctx)
+                    if p.Cgs is not None else (Decimal(0), Decimal(0)))
+        qgd, cgd = (depletion_charge(vgd_n, p.Cgd, p.Pb, Decimal("0.5"), fc, ctx)
+                    if p.Cgd is not None else (Decimal(0), Decimal(0)))
+        vals = (qgs, qgd, cgs, cgd)
+        if not all(v.is_finite() for v in vals):
+            return None
+        return (qgs, qgd), (cgs, cgd)
+    except (Overflow, InvalidOperation):
+        return None
 
 
 def _gate_diodes(vd, vg, vs, p: JFETParams, ctx):

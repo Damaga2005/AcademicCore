@@ -89,7 +89,7 @@ def hallazgos(codigo: str, relativo: str) -> list[str]:
 
 
 def test_el_alcance_no_esta_vacio():
-    rel = {str(p.relative_to(SRC)) for p in _modulos()}
+    rel = {str(p.relative_to(SRC)).replace("\\", "/") for p in _modulos()}
     assert len(rel) > 300
     assert {"infrastructure/ngspice.py", "ui/circuits.py", "application/circuits.py"} <= rel
 
@@ -97,7 +97,7 @@ def test_el_alcance_no_esta_vacio():
 def test_ningun_modulo_de_circuitos_evalua_texto():
     malos = {}
     for p in _modulos():
-        rel = str(p.relative_to(SRC))
+        rel = str(p.relative_to(SRC)).replace("\\", "/")
         h = hallazgos(p.read_text(encoding="utf-8"), rel)
         if h:
             malos[rel] = h

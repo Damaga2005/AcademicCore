@@ -135,7 +135,6 @@ def test_jfet_cgs_cgd():
 
 @pytest.mark.parametrize("tarjeta,motivo", [
     ("NPN(IS=1e-15 TF=1n XTF=2)", "XTF"),
-    ("NPN(IS=1e-15 TF=1n PTF=10)", "PTF"),
     ("NPN(IS=1e-15 CJC=1p XCJC=0.5 RB=100)", "XCJC"),
 ])
 def test_lo_que_no_se_modela_no_se_importa_y_se_dice(tarjeta, motivo):
@@ -146,11 +145,16 @@ def test_lo_que_no_se_modela_no_se_importa_y_se_dice(tarjeta, motivo):
     assert any("parte dinámica no importada" in a and motivo in a for a in inf.avisos)
 
 
-def test_mos_con_tox_no_importa_la_dinamica():
+def test_mos_con_tox_importa_meyer_y_dinamica():
+    from decimal import Decimal
+
+    # desde 2026-12-15 el TOX de nivel 1 entra (Meyer en transitorio y AC):
+    # la dinamica se importa y el Tox queda en los parametros del motor
     c, inf = SP.parse_spice("m\nVG g 0 DC 3\nVD d 0 DC 5\nM1 d g 0 0 NM\n"
                             ".model NM NMOS(LEVEL=1 KP=50u VTO=1 TOX=20n CGSO=1n)\n.end\n")
     m1 = next(x for x in c.components if x.ref == "M1")
-    assert "dinamica" not in m1.metadata and any("TOX" in a for a in inf.avisos)
+    assert "dinamica" in m1.metadata
+    assert m1.parameters["Tox"].to_base() == Decimal("2e-8")
 
 
 def test_valores_imposibles_fallan_cerrado():

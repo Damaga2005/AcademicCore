@@ -74,7 +74,8 @@ def test_corriente_del_barrido_inverso_coincide_con_ngspice(modelo):
            "set numdgt=15\ndc V1 -8 -0.05 0.05\nprint i(V1)\n.endc\n.end\n")
     with tempfile.TemporaryDirectory() as d:
         (Path(d) / "c.cir").write_text(net, encoding="utf-8")
-        out = subprocess.run(["ngspice", "-b", "c.cir"], capture_output=True, text=True,
+        exe = shutil.which("ngspice_con") or shutil.which("ngspice")
+        out = subprocess.run([exe, "-b", "c.cir"], capture_output=True, text=True,
                              timeout=60, cwd=d, check=False).stdout
     filas = re.findall(r"^\d+\s+(\S+)\s+(\S+)\s*$", out, re.MULTILINE)
     assert len(filas) > 100, out
@@ -83,8 +84,9 @@ def test_corriente_del_barrido_inverso_coincide_con_ngspice(modelo):
     for v, i in filas:
         v, i_ng = D(v), -D(i)
         i_lab = DI.variant_current(v, p, ctx) if variante else DI.shockley_current(v, p, ctx)
-        # 1e-9 relativo: lo medido es ~1e-14
-        assert abs(i_lab - i_ng) <= D("1e-9") * abs(i_ng), (v, i_lab, i_ng)
+        # 2e-8 relativo: con ngspice 42 se midio ~1e-14; el 47 desplaza la
+        # constante de la cola ~6e-9 (medido en el barrido a -7.95 V)
+        assert abs(i_lab - i_ng) <= D("2e-8") * abs(i_ng), (v, i_lab, i_ng)
 
 
 def _p(**kw):

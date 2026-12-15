@@ -252,7 +252,7 @@ def dispositivos(circuito: Circuit, v: dict) -> dict:
         _jfet_operating_point, extract_jfet_params,
     )
     from academic_core.domain.circuits.mna.mosfet import (
-        extract_mosfet_params, mos_operating_point,
+        extract_mosfet_params, mos_operating_point, mos_terminal_currents,
     )
     ctx = Context(prec=50)
 
@@ -311,9 +311,16 @@ def dispositivos(circuito: Circuit, v: dict) -> dict:
                 raise InvarianteRota(f"{c.ref}: OP del MOSFET no finito")
             region, idm, gm, gds, _gmb, vth, vov = op
             s = 1 if p.polarity == "NMOS" else -1
-            out[c.ref] = {"tipo": "M", "Id": s * idm, "Vgs": vg - vs, "Vds": vd - vs,
+            # corrientes terminales totales (con los diodos de sustrato L2
+            # presentes difieren de la de canal: Id incluye la union B-D)
+            _idc, _igc, _isc, _ibc = mos_terminal_currents(vd, vg, vs, vb, p, ctx)
+            if not all(v.is_finite() for v in (_idc, _igc, _isc, _ibc)):
+                raise InvarianteRota(f"{c.ref}: corrientes terminales no finitas")
+            out[c.ref] = {"tipo": "M", "Id": _idc, "Ig": _igc, "Is": _isc,
+                          "Ib": _ibc, "Vgs": vg - vs, "Vds": vd - vs,
                           "Vth": vth, "Vov": vov, "gm": gm, "gds": gds,
-                          "ro": 1 / gds if gds else None, "P": (vd - vs) * s * idm,
+                          "ro": 1 / gds if gds else None,
+                          "P": vd * _idc + vg * _igc + vs * _isc + vb * _ibc,
                           "region": region}
         elif t == "J":
             p = extract_jfet_params(c)
@@ -398,6 +405,12 @@ def hipotesis_region(circuito: Circuit, v: dict, disp: dict) -> list:
                              + ("" if vov <= 0 else
                                 f", Vds = {vds:.6g} V {'<' if vds < vov / p.N else '≥'} "
                                 f"Vov/N = {vov / p.N:.6g} V"))
+                elif p.model == "L2" and getattr(p, "Nfs", 0) > 0 and d["region"] == "weak_inversion":
+                    # MOS2 con NFS: bajo el von desplazado hay conduccion
+                    # subumbral exponencial, no corte (mos2load.c line936)
+                    region = "inversión débil"
+                    texto = (f"MOS2+NFS: Vgs = {vgs:.6g} V < Von desplazado por "
+                             "estados superficiales: conducción subumbral")
                 else:
                     arg = p.Phi + vsb
                     vth = p.Vto + (p.Gamma * (arg.sqrt() - p.Phi.sqrt())
@@ -491,7 +504,13 @@ def _corrientes_entrantes(circuito: Circuit, v: dict, ibr: dict, disp: dict) -> 
             add(c.pins["C"], d["Ic"])
             add(c.pins["B"], d["Ib"])
             add(c.pins["E"], d["Ie"])
-        elif t in ("M", "J"):
+        elif t == "M":
+            d = disp[c.ref]
+            add(c.pins["D"], d["Id"])
+            add(c.pins["G"], d.get("Ig", Decimal(0)))
+            add(c.pins["S"], d.get("Is", -d["Id"]))
+            add(c.pins["B"], d.get("Ib", Decimal(0)))
+        elif t == "J":
             i = disp[c.ref]["Id"]
             add(c.pins["D"], i)
             add(c.pins["S"], -i)
@@ -559,6 +578,30 @@ def _semillas(circuito: Circuit, nodesets: list) -> list:
     return out
 
 
+def _arranque_flotante(circuito: Circuit):
+    """Arranque en `Decimal` desde el OP flotante rápido, o None si no aplica.
+
+    Solo para circuitos no lineales grandes (≥ UMBRAL_NUDOS del motor rápido):
+    el Newton exacto desde cero a ese tamaño tarda segundos (escalera de 50
+    diodos: 1,29 s medidos el 2026-12-14) y desde la raíz flotante converge en
+    una o dos iteraciones, con el mismo certificado exacto. Es solo un
+    arranque: cualquier fallo aquí devuelve None y manda el flujo habitual
+    (desde cero, pnjlim, .nodeset, GMIN, source stepping)."""
+    try:
+        from academic_core.domain.circuits.mna import rapido as R
+        if len(circuito.nets) - 1 < R.UMBRAL_NUDOS:
+            return None
+        sis = R.ensambla(circuito)
+        if not sis.dispositivos:
+            return None
+        x = R.op(sis)
+    except Exception:
+        return None
+    tensiones = {net: Decimal(repr(x[i])) for net, i in sis.nudos.items()}
+    corrientes = {ref.upper(): Decimal(repr(x[k])) for ref, k in sis.aux.items()}
+    return _x_desde(circuito, tensiones, corrientes)
+
+
 def op_no_lineal(circuito: Circuit, params: dict, traza: Traza) -> list:
     """Devuelve la lista de soluciones (la primera es la principal).
 
@@ -588,20 +631,31 @@ def _op_no_lineal(circuito: Circuit, params: dict, traza: Traza) -> list:
                 return
         halladas.append(SolucionOP(v, i, rescate=como))
 
-    ok, res = _newton(circuito, max_iter=max_iter)
-    if ok is not None:
-        guarda(ok, "Newton desde cero")
-        traza.anade("SOLVE", "OP", "Newton amortiguado desde cero", despues="converge")
-    else:
-        traza.anade("BACKTRACK", "OP", "Newton desde cero no converge",
-                    despues=res.status.value, motivo="se prueban los rescates de §8.3")
-        ok, _r = _newton(circuito, max_iter=max_iter, limitar=True)
+    ok, res = None, None
+    _xf = _arranque_flotante(circuito)
+    if _xf is not None:
+        ok, res = _newton(circuito, _xf, max_iter=max_iter)
         if ok is not None:
-            guarda(ok, "Newton con pnjlim")
-            traza.anade("SOLVE", "OP", "Newton desde cero con limitación pnjlim en las uniones",
-                        despues="converge",
-                        motivo="paso acotado por el logaritmo de SPICE en diodos y BJT; "
-                               "mismo certificado de convergencia")
+            guarda(ok, "Newton exacto desde el arranque flotante")
+            traza.anade("SOLVE", "OP", "Newton flotante rápido como arranque; "
+                        "Newton exacto desde ahí", despues="converge",
+                        motivo="mismo sistema y mismo certificado exacto; el flotante "
+                               "solo ahorra iteraciones en circuitos grandes")
+    if ok is None:
+        ok, res = _newton(circuito, max_iter=max_iter)
+        if ok is not None:
+            guarda(ok, "Newton desde cero")
+            traza.anade("SOLVE", "OP", "Newton amortiguado desde cero", despues="converge")
+        else:
+            traza.anade("BACKTRACK", "OP", "Newton desde cero no converge",
+                        despues=res.status.value, motivo="se prueban los rescates de §8.3")
+            ok, _r = _newton(circuito, max_iter=max_iter, limitar=True)
+            if ok is not None:
+                guarda(ok, "Newton con pnjlim")
+                traza.anade("SOLVE", "OP", "Newton desde cero con limitación pnjlim en las uniones",
+                            despues="converge",
+                            motivo="paso acotado por el logaritmo de SPICE en diodos y BJT; "
+                                   "mismo certificado de convergencia")
     if not halladas:
         for i, ns in enumerate(nodesets):
             ok, _r = _newton(circuito, _x_desde(circuito, ns), max_iter=max_iter)

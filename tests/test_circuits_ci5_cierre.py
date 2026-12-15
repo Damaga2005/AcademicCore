@@ -349,8 +349,6 @@ def test_vt_es_kt_sobre_q_a_27_grados():
 
 
 @pytest.mark.parametrize("modelo, linea, motivo", [
-    (".model M1M NMOS(LEVEL=2 VTO=1 KP=1m)", "M1 d g 0 0 M1M", "LEVEL"),
-    (".model M1M NMOS(VTO=1 U0=600 TOX=1e-7)", "M1 d g 0 0 M1M", "U0"),
     (".model J1M NJF(VTO=1)", "J1 d g 0 J1M", "VTO"),
     (".model QX NPN", "D1 d 0 QX", "no puede usar"),
     (".model DD D", "D1 d 0 DD AREA=0", "AREA"),
@@ -379,7 +377,7 @@ def test_parametros_que_cambian_el_dc_se_avisan():
     # 2026-12-10: VAF ya se modela (Gummel-Poon de continua). 2026-12-11: RBM también (con
     # RB > 0); aquí RB = 0 y ngspice no lo usa (medido): se dice, sin «cambia el punto de trabajo»
     assert "RBM/IRB sin RB" in texto and "RBM = 50 cambia el punto de trabajo" not in texto
-    assert "CJE, TF guardados" in texto
+    assert "CJE, TF entran en el AC de pequeña señal y en el transitorio (cargas GP)" in texto
 
 
 def test_modelo_no_declarado_y_sustrato():

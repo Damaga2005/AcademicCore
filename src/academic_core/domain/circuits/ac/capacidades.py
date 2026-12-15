@@ -38,6 +38,9 @@ def _d(din: dict, k: str) -> Decimal:
 
 def de_diodo(din: dict, vd: Decimal, gd: Decimal) -> list:
     c = union(_d(din, "CJ0"), vd, _d(din, "VJ"), _d(din, "M"), _d(din, "FC")) + _d(din, "TT") * gd
+    if _d(din, "CJSW"):
+        c = c + union(_d(din, "CJSW"), vd, _d(din, "VJSW"), _d(din, "MJSW"),
+                      _d(din, "FC"))
     return [("A", "K", c)]
 
 

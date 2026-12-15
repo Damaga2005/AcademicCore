@@ -76,7 +76,8 @@ def _barrido_ngspice(modelo):
            ".control\nset numdgt=15\ndc V1 -0.3 0.9 0.025\nprint i(V1)\n.endc\n.end\n")
     with tempfile.TemporaryDirectory() as d:
         (Path(d) / "c.cir").write_text(net, encoding="utf-8")
-        out = subprocess.run(["ngspice", "-b", "c.cir"], capture_output=True, text=True,
+        exe = shutil.which("ngspice_con") or shutil.which("ngspice")
+        out = subprocess.run([exe, "-b", "c.cir"], capture_output=True, text=True,
                              timeout=60, cwd=d, check=False).stdout
     filas = re.findall(r"^\d+\s+(\S+)\s+(\S+)\s*$", out, re.MULTILINE)
     assert len(filas) > 40, out

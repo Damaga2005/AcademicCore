@@ -27,9 +27,12 @@ F, O, T; C abierto; L como incógnita de corriente en corto). Encima añade:
   es el estado inicial (la línea en continua).
 
 **Dominio** (lo de fuera se rehúsa con `NoSoportado`, nunca se aproxima):
-elementos lineales de arriba (y la línea `Z`); fuentes con onda (`wave`) en V e I; sin
-dispositivos no lineales (D, Q, M, J ni variantes); sin H/F controladas por
-una fuente de corriente (su término constante no se separa de la excitación).
+elementos lineales de arriba (y la línea `Z`); fuentes con onda (`wave`) en V e I;
+dispositivos no lineales D/Q/M/J (Newton en flotante de
+`mna.rapido_no_lineal`, mismas fórmulas que el motor exacto, incluido el BJT
+con resistencia de base modulada `Rbm`);
+sin H/F controladas por una fuente de corriente (su término constante no se
+separa de la excitación).
 
 **LU dispersa**: filas como diccionarios; pivote de Markowitz con umbral: la
 columna libre con menos filas candidatas (montículo perezoso; empates: la
@@ -89,7 +92,7 @@ def conviene(circuito: Circuit) -> tuple:
         return False, f"fuera del motor rápido ({exc}): motor exacto"
     except Exception as exc:          # inválido: que lo diga el motor exacto
         return False, f"el motor rápido no lo ensambla ({type(exc).__name__}): motor exacto"
-    return True, f"{nudos} nodos ≥ {UMBRAL_NUDOS} y lineal: motor rápido (coma flotante)"
+    return True, f"{nudos} nodos ≥ {UMBRAL_NUDOS}: motor rápido (coma flotante)"
 
 
 # --------------------------------------------------------------- LU dispersa --
@@ -157,14 +160,21 @@ def factoriza(filas: list) -> FactorLU:
             raise SingularRapido("una columna se queda sin candidatos (rango deficiente)")
         libre[col] = False
         cand = por_col[col]
-        mx = max(abs(a[r][col]) for r in cand)
+        _abs_cand = [(r, abs(a[r][col])) for r in cand]
+        mx = max(v for _r, v in _abs_cand)
         if mx <= suelo:
             raise SingularRapido(
                 f"pivote {mx:.3g} por debajo de {PIVOTE_MIN:g}·escala ({escala:.3g}): "
                 "no se distingue de una matriz singular en coma flotante")
         corte = UMBRAL_PIVOTE * mx
-        p = min((r for r in cand if abs(a[r][col]) >= corte),
-                key=lambda r: (len(a[r]), r))
+        p = None
+        _mejor = None
+        for r, av in _abs_cand:
+            if av >= corte:
+                _clave = (len(a[r]), r)
+                if _mejor is None or _clave < _mejor:
+                    _mejor = _clave
+                    p = r
         fp = a[p]
         vp = fp[col]
         tocadas = set(fp)
@@ -178,11 +188,12 @@ def factoriza(filas: list) -> FactorLU:
             for j, v in fp.items():
                 if j == col:
                     continue
-                if j in fr:
-                    fr[j] -= f * v
-                else:
+                _vj = fr.get(j)
+                if _vj is None:
                     fr[j] = -f * v
                     por_col[j].add(r)
+                else:
+                    fr[j] = _vj - f * v
             mult.append((r, f))
         for j in tocadas:
             if libre[j]:
@@ -212,6 +223,7 @@ class SistemaRapido:
     evaluadores: list | None = None   # onda -> función float de t (perezoso)
     lineas: list = ()      # [(ref, k1, k2, p1, p2, s1, s2, Z0, TD)] (None = referencia)
     perdidas: dict = None  # ref -> (R, G) totales de las líneas con pérdidas (2026-12-02)
+    dispositivos: tuple = ()  # no lineales indexados (`rapido_no_lineal`), vacío = lineal
 
     def tension(self, x: list, red: str):
         i = self.nudos.get(red)
@@ -222,10 +234,6 @@ def ensambla(circuito: Circuit) -> SistemaRapido:
     """Valida y ensambla; `NoSoportado` si se sale del dominio declarado."""
     from academic_core.domain.circuits.mna.problem import build_mna_problem
     from academic_core.domain.circuits.mna.transient import _validate_wave
-    tipos = {c.type.upper() for c in circuito.components}
-    if tipos & set(_NO_LINEALES):
-        raise NoSoportado(f"dispositivos no lineales {sorted(tipos & set(_NO_LINEALES))}: "
-                          "el motor rápido es lineal")
     por_ref = {c.ref.upper(): c for c in circuito.components}
     for c in circuito.components:
         if c.type.upper() in ("H", "F"):
@@ -233,7 +241,10 @@ def ensambla(circuito: Circuit) -> SistemaRapido:
             if ctrl is not None and ctrl.type.upper() == "I":
                 raise NoSoportado(f"{c.ref}: controlada por la fuente de corriente "
                                   f"{ctrl.ref} (no se separa su término constante)")
-    prob = build_mna_problem(circuito, allow_transient=True, allow_lines=True)
+    prob = build_mna_problem(circuito, allow_diodes=True, allow_bjts=True,
+                             allow_mosfets=True, allow_jfets=True,
+                             allow_diode_variants=True,
+                             allow_transient=True, allow_lines=True)
     n = prob.size
     g = [{j: float(v) for j, v in enumerate(fila) if v} for fila in prob.matrix]
     b = [float(v) for v in prob.rhs]
@@ -264,8 +275,10 @@ def ensambla(circuito: Circuit) -> SistemaRapido:
             if pl.con_perdidas:
                 perdidas[c.ref.upper()] = (float(pl.r), float(pl.g))
     aux = dict(prob.vsource_index)
+    from academic_core.domain.circuits.mna.rapido_no_lineal import extrae_dispositivos
+    dispositivos = extrae_dispositivos(circuito, prob)
     return SistemaRapido(circuito, n, dict(prob.node_index), aux, g, b, caps, bobs,
-                         ondas, fuentes, None, lineas, perdidas)
+                         ondas, fuentes, None, lineas, perdidas, dispositivos)
 
 
 def _suma(fila: dict, j, v) -> None:
@@ -287,9 +300,37 @@ def _sella_c(filas: list, i1, i2, y) -> None:
 # -------------------------------------------------------------------- OP ----
 
 
-def op(sis: SistemaRapido, b: list | None = None) -> list:
-    """Punto de trabajo en continua (C abierto, L en corto)."""
-    return factoriza(sis.g).resuelve(sis.b if b is None else b)
+def _sella_bloques(filas: list, bloques) -> None:
+    """Suma bloques `(filas_idx, cols_idx, matriz)` de `rapido_no_lineal`."""
+    for rows_i, cols_i, mat in bloques:
+        for r_i, ri in enumerate(rows_i):
+            if ri is None:
+                continue
+            fila = filas[ri]
+            for c_i, ci in enumerate(cols_i):
+                if ci is None:
+                    continue
+                v = mat[r_i][c_i]
+                if v:
+                    fila[ci] = fila.get(ci, 0.0) + v
+
+
+def op(sis: SistemaRapido, b: list | None = None, x0: list | None = None) -> list:
+    """Punto de trabajo en continua (C abierto, L en corto).
+
+    Sin dispositivos es la LU directa de siempre. Con dispositivos, Newton
+    en flotante (`rapido_no_lineal`); si no converge, `SingularRapido` (los
+    llamadores caen al motor exacto, nunca aceptan un OP sin residuo)."""
+    if not sis.dispositivos:
+        return factoriza(sis.g).resuelve(sis.b if b is None else b)
+    from academic_core.domain.circuits.mna.rapido_no_lineal import (
+        SinConvergencia,
+        newton,
+    )
+    try:
+        return newton(sis.g, sis.b if b is None else b, sis.dispositivos, x0)
+    except SinConvergencia as exc:
+        raise SingularRapido(f"OP no lineal en flotante: {exc}") from exc
 
 
 # -------------------------------------------------------------------- AC ----
@@ -322,9 +363,128 @@ def _abcd_con_perdidas(z0: float, td: float, r: float, g: float, w: float) -> tu
     return cmath.cosh(gl), zc * cmath.sinh(gl), cmath.sinh(gl) / zc
 
 
-def matriz_ac(sis: SistemaRapido, f_hz: float) -> list:
+def matriz_ac(sis: SistemaRapido, f_hz: float, x_op: list | None = None,
+              bloques=None) -> list:
     w = 2 * math.pi * f_hz
     filas = [dict(fila) for fila in sis.g]
+    if sis.dispositivos:
+        # pequeña señal: bloques linealizados en el OP (continua); quien barre
+        # pasa el OP ya resuelto (un Newton por barrido, no por frecuencia).
+        # `bloques` permite sellar otros (p. ej. los del contraste en Decimal).
+        _xo = op(sis) if x_op is None else x_op
+        if bloques is None:
+            from academic_core.domain.circuits.mna.rapido_no_lineal import evalua
+            ev = evalua(_xo, sis.dispositivos)
+            if ev is None:
+                raise SingularRapido("linealización en el OP no finita para la CA rápida")
+            bloques = ev[1]
+        # PTF: exceso de fase sobre gm (como bjtacld.c):
+        # gm' = (gm+go)*exp(-jw*tau) - go, tau = PTF(rad)*Tf (tambien con
+        # bloques Decimal del contraste: gm/go se coercen a float)
+        import cmath as _cm
+
+        _ptf_por_idx = {d.idx: d for d in sis.dispositivos
+                          if d.tipo == "Q" and d.p.Ptf is not None and d.p.Tf}
+        if _ptf_por_idx:
+            _bloques = list(bloques)
+            for _bi, _bl in enumerate(_bloques):
+                _rows, _cols, _mat = _bl
+                d = _ptf_por_idx.get(_rows) if _rows == _cols else None
+                if d is not None:
+                    _tau = float(d.p.Ptf) * (math.pi / 180.0) * float(d.p.Tf)
+                    _gm, _go = float(_mat[0][1]), float(_mat[0][0])
+                    _delta = (_gm + _go) * (_cm.exp(-1j * w * _tau) - 1.0)
+                    _bloques[_bi] = (_rows, _cols,
+                                     ((_go, _gm + _delta, float(_mat[0][2]) - _delta),)
+                                     + tuple(_mat[1:]))
+            bloques = _bloques
+        _sella_bloques(filas, bloques)
+        # MOS2: capacidades de pequena senal (Meyer 2*C+solape en el OP +
+        # uniones con Fc, como la pequena senal exacta)
+        for d in sis.dispositivos:
+            if d.tipo == "M" and (getattr(d.p, "model", "L1") == "L2"
+                                  or getattr(d.p, "Tox", 0)):
+                from academic_core.domain.circuits.mna.rapido_no_lineal import (
+                    _deplexion_f,
+                    _mos1_meyer_caps_f,
+                    _mos2_meyer_caps_f,
+                    _v as _vv3,
+                )
+                _s3 = 1.0 if d.p.polarity == "NMOS" else -1.0
+                _fn_meyer = (_mos2_meyer_caps_f
+                             if getattr(d.p, "model", "L1") == "L2"
+                             else _mos1_meyer_caps_f)
+                _cmf = _fn_meyer(
+                    _vv3(_xo, d.idx[0]), _vv3(_xo, d.idx[1]),
+                    _vv3(_xo, d.idx[2]), _vv3(_xo, d.idx[3]), d.p)
+                if _cmf is None:
+                    raise SingularRapido("Meyer no finita en el OP")
+                _cgs_t = 2.0 * _cmf[0] + (d.p.Cgso or 0.0) * d.p.W
+                _cgd_t = 2.0 * _cmf[1] + (d.p.Cgdo or 0.0) * d.p.W
+                _cgb_t = 2.0 * _cmf[2] + (d.p.Cgbo or 0.0) * d.p.Le
+                if _cgs_t:
+                    _sella_c(filas, d.idx[1], d.idx[2], 1j * w * _cgs_t)
+                if _cgd_t:
+                    _sella_c(filas, d.idx[1], d.idx[0], 1j * w * _cgd_t)
+                if _cgb_t:
+                    _sella_c(filas, d.idx[1], d.idx[3], 1j * w * _cgb_t)
+                if d.p.Cbd and d.p.Ad:
+                    _vbd = _s3 * (_vv3(_xo, d.idx[3]) - _vv3(_xo, d.idx[0]))
+                    _cbd = _deplexion_f(_vbd, d.p.Cbd * d.p.Ad, d.p.Pb, d.p.Mj,
+                                        d.p.Fc if d.p.Fc is not None else 0.5)[1]
+                    if _cbd:
+                        _sella_c(filas, d.idx[3], d.idx[0], 1j * w * _cbd)
+                if d.p.Cbs and d.p.As:
+                    _vbs = _s3 * (_vv3(_xo, d.idx[3]) - _vv3(_xo, d.idx[2]))
+                    _cbs = _deplexion_f(_vbs, d.p.Cbs * d.p.As, d.p.Pb, d.p.Mj,
+                                        d.p.Fc if d.p.Fc is not None else 0.5)[1]
+                    if _cbs:
+                        _sella_c(filas, d.idx[3], d.idx[2], 1j * w * _cbs)
+        # JFET: capacidades de union linealizadas en el OP
+        from academic_core.domain.circuits.mna.rapido_no_lineal import _jfet_cargas_f as _jcf
+        for d in sis.dispositivos:
+            if d.tipo == "J" and (d.p.Cgs is not None or d.p.Cgd is not None):
+                from academic_core.domain.circuits.mna.rapido_no_lineal import _v as _vvj
+                _chj_op = _jcf(_vvj(_xo, d.idx[0]), _vvj(_xo, d.idx[1]),
+                               _vvj(_xo, d.idx[2]), d.p)
+                if _chj_op is None:
+                    raise SingularRapido("capacidades JFET no finitas en el OP")
+                (_q1, _q2), (_cgs_op, _cgd_op) = _chj_op
+                if _cgs_op:
+                    _sella_c(filas, d.idx[1], d.idx[2], 1j * w * _cgs_op)
+                if _cgd_op:
+                    _sella_c(filas, d.idx[1], d.idx[0], 1j * w * _cgd_op)
+        # diodo: capacidad linealizada (deplexion + Tt*g) entre A-K en el OP
+        from academic_core.domain.circuits.mna.rapido_no_lineal import _diodo_cargas_f
+        for d in sis.dispositivos:
+            if d.tipo == "D" and (d.p.Tt is not None or d.p.Cjo is not None
+                                 or d.p.Cjsw is not None):
+                from academic_core.domain.circuits.mna.rapido_no_lineal import _v as _vv2
+                _vd_op = _vv2(_xo, d.idx[0]) - _vv2(_xo, d.idx[1])
+                _chd = _diodo_cargas_f(_vd_op, d.p)
+                if _chd is None:
+                    raise SingularRapido("capacidad del diodo no finita en el OP")
+                if _chd[1]:
+                    _sella_c(filas, d.idx[0], d.idx[1], 1j * w * _chd[1])
+        # capacidades de union del BJT linealizadas en el OP (deplexion +
+        # difusion Tf*gf / Tr*gr), como condensadores entre B-E y B-C
+        from academic_core.domain.circuits.mna.rapido_no_lineal import _bjt_cargas_f, _v as _vv
+        for d in sis.dispositivos:
+            if d.tipo == "Q" and d.p.con_cargas:
+                if d.p.Xtf is not None:
+                    raise NoSoportado(
+                        "BJT con XTF en la AC rápida: el término cruzado "
+                        "dQbe/dVbc no está sellado (cae a la pequeña señal "
+                        "exacta, que también lo declara no soportado)")
+                ch = _bjt_cargas_f(_vv(_xo, d.idx[0]), _vv(_xo, d.idx[1]),
+                                   _vv(_xo, d.idx[2]), d.p)
+                if ch is None:
+                    raise SingularRapido("capacidades de unión no finitas en el OP")
+                (_q, (cbe_q, cbc_q, _cross_q)) = ch
+                if cbe_q:
+                    _sella_c(filas, d.idx[1], d.idx[2], 1j * w * cbe_q)
+                if cbc_q:
+                    _sella_c(filas, d.idx[1], d.idx[0], 1j * w * cbc_q)
     for _ref, i1, i2, c in sis.caps:
         _sella_c(filas, i1, i2, 1j * w * c)
     for _ref, k, ind in sis.bobs:
@@ -354,9 +514,11 @@ def barrido_ac(sis: SistemaRapido, frecuencias, fuente: str,
     """H(f) = V(salida)/V(entrada) (o V(salida) por unidad de la fuente si
     `entrada` es None) con solo `fuente` activa. Devuelve [(f, H complejo)]."""
     b = excitacion_unitaria(sis, fuente)
+    x_op = op(sis) if sis.dispositivos else None
     out = []
     for f in frecuencias:
-        x = factoriza(matriz_ac(sis, float(f))).resuelve(b)
+        matriz = matriz_ac(sis, float(f), x_op) if x_op is not None else matriz_ac(sis, float(f))
+        x = factoriza(matriz).resuelve(b)
         num = sis.tension(x, salida)
         if entrada is None:
             out.append((f, complex(num)))
@@ -539,11 +701,23 @@ def estado_inicial(sis: SistemaRapido, modo: str = "dc", vc: dict | None = None,
             e1, e2 = _fuentes_branin(h, t0, linea[7], linea[8])
             k_at = _atenuaciones(sis).get(linea[0].upper(), 1.0)
             bb[linea[1]], bb[linea[2]] = k_at * e1, k_at * e2
-    try:
-        x = factoriza(filas).resuelve(bb)
-    except SingularRapido as exc:
-        raise SingularRapido(f"estado inicial sin solución única (C en lazo con fuentes "
-                             f"V o L en corte con fuentes I): {exc}") from None
+    if sis.dispositivos:
+        # el mismo sistema extendido, resuelto con el Newton flotante
+        from academic_core.domain.circuits.mna.rapido_no_lineal import (
+            SinConvergencia,
+            newton,
+        )
+        try:
+            x = newton(filas, bb, sis.dispositivos, congelar=(modo == "estado"))
+        except SinConvergencia as exc:
+            raise SingularRapido(
+                f"estado inicial no lineal sin solución única: {exc}") from None
+    else:
+        try:
+            x = factoriza(filas).resuelve(bb)
+        except SingularRapido as exc:
+            raise SingularRapido(f"estado inicial sin solución única (C en lazo con fuentes "
+                                 f"V o L en corte con fuentes I): {exc}") from None
     ic = {ref.upper(): 0.0 for ref, *_r in sis.caps}
     for m, (ref, _i1, _i2) in enumerate(fijas):
         ic[ref.upper()] = x[n + m]
@@ -565,8 +739,11 @@ def transitorio(sis: SistemaRapido, h: float, pasos: int, metodo: str = "TR",
     if h_final is None:
         return traza
     x = traza.estados[-1]
-    ic, vl, hist = traza.final
-    cola = _integra(sis, h_final, 1, metodo, (x, ic, vl, hist), traza.tiempos[-1])
+    ic, vl, hist = traza.final[:3]
+    dyn_qf = traza.final[3] if len(traza.final) > 3 else None
+    _qp_cola = traza.final[4] if len(traza.final) > 4 else None
+    cola = _integra(sis, h_final, 1, metodo, (x, ic, vl, hist, dyn_qf, _qp_cola),
+                    traza.tiempos[-1])
     return TrazaRapida(traza.tiempos + cola.tiempos[1:], traza.estados + cola.estados[1:],
                        sis, cola.final)
 
@@ -583,6 +760,9 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
     inicio = inicio if inicio is not None else estado_inicial(sis, "dc", t0=t0)
     x, ic, vl = inicio[:3]
     hist0 = {k.upper(): v for k, v in (inicio[3] if len(inicio) > 3 else {}).items()}
+    dyn_qf_in = inicio[4] if len(inicio) > 4 else None
+    dyn_qp_in = inicio[5] if len(inicio) > 5 else None
+    dyn_qp_f: dict = {}
     k_c = (2.0 if metodo == "TR" else 1.0) / h
     filas = [dict(f) for f in sis.g]
     caps = [(ref.upper(), i1, i2, k_c * c) for ref, i1, i2, c in sis.caps]
@@ -634,7 +814,295 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
     b_fijo = list(sis.b) + [0.0]
     tiempos = [t0]
     estados = [x]
+    x_ant = None
     resuelve = lu.resuelve
+    newton_nl = None
+    SinConvNL = None
+    lu_nl = None
+    # cargas de union de los BJT (historia por dispositivo: (Qbe, Qbc, Ibe, Ibc)
+    # en signo forward; se siembra del estado inicial, corrientes 0)
+    dyn_qf: dict = {}
+    extra_cargas = None
+    if sis.dispositivos:
+        from academic_core.domain.circuits.mna.rapido_no_lineal import (
+            _bjt_cargas_f,
+            _v as _vvf,
+        )
+        _idx_cargas = [i for i, d in enumerate(sis.dispositivos)
+                       if (d.tipo == "Q" and d.p.con_cargas)
+                       or (d.tipo == "D" and (d.p.Tt is not None or d.p.Cjo is not None
+                                               or d.p.Cjsw is not None))
+                       or (d.tipo == "M" and (getattr(d.p, "model", "L1") == "L2"
+                                               or getattr(d.p, "Tox", 0)))
+                       or (d.tipo == "J" and (d.p.Cgs is not None
+                                              or d.p.Cgd is not None))]
+        if _idx_cargas:
+            _a0c = (2.0 if metodo == "TR" else 1.0) / h
+
+            def _en(xx):
+                out = {}
+                for i in _idx_cargas:
+                    d = sis.dispositivos[i]
+                    prev = dyn_qf.get(i)
+                    if d.tipo == "D":
+                        from academic_core.domain.circuits.mna.rapido_no_lineal import (
+                            _diodo_cargas_f,
+                        )
+                        vd_ = _vvf(xx, d.idx[0]) - _vvf(xx, d.idx[1])
+                        ch = _diodo_cargas_f(vd_, d.p)
+                        if ch is None:
+                            return None
+                        q_, c_ = ch
+                        if prev is None:
+                            hist_q = 0.0
+                        elif metodo == "TR":
+                            hist_q = -_a0c * prev[0] - prev[1]
+                        else:
+                            hist_q = -prev[0] / h
+                        out[i] = (q_, _a0c * q_ + hist_q, c_)
+                        continue
+                    if d.tipo == "M":
+                        from academic_core.domain.circuits.mna.rapido_no_lineal import (
+                            _mos_charge_state_f,
+                        )
+                        _st = _mos_charge_state_f(
+                            _vvf(xx, d.idx[0]), _vvf(xx, d.idx[1]),
+                            _vvf(xx, d.idx[2]), _vvf(xx, d.idx[3]), d.p, prev)
+                        if _st is None:
+                            return None
+                        (_qs_, _sums_, _cm_, _vsn_) = _st
+                        if prev is None:
+                            _hs = (0.0, 0.0, 0.0, 0.0, 0.0)
+                        elif metodo == "TR":
+                            _hs = tuple(-_a0c * prev[k] - prev[5 + k] for k in range(5))
+                        else:
+                            _hs = tuple(-prev[k] / h for k in range(5))
+                        _is_ = tuple(_a0c * _qs_[k] + _hs[k] for k in range(5))
+                        out[i] = (*_qs_, *_is_, *_vsn_, *_cm_,
+                                  _sums_[3], _sums_[4],
+                                  _sums_[0], _sums_[1], _sums_[2])
+                        continue
+                    if d.tipo == "J":
+                        from academic_core.domain.circuits.mna.rapido_no_lineal import (
+                            _jfet_cargas_f,
+                        )
+                        _chj = _jfet_cargas_f(_vvf(xx, d.idx[0]), _vvf(xx, d.idx[1]),
+                                              _vvf(xx, d.idx[2]), d.p)
+                        if _chj is None:
+                            return None
+                        (_qgs_j, _qgd_j), (_cgs_j, _cgd_j) = _chj
+                        if prev is None:
+                            _hgs_j = _hgd_j = 0.0
+                        elif metodo == "TR":
+                            _hgs_j = -_a0c * prev[0] - prev[2]
+                            _hgd_j = -_a0c * prev[1] - prev[3]
+                        else:
+                            _hgs_j = -prev[0] / h
+                            _hgd_j = -prev[1] / h
+                        out[i] = (_qgs_j, _qgd_j,
+                                  _a0c * _qgs_j + _hgs_j,
+                                  _a0c * _qgd_j + _hgd_j, (_cgs_j, _cgd_j))
+                        continue
+                    ch = _bjt_cargas_f(_vvf(xx, d.idx[0]), _vvf(xx, d.idx[1]),
+                                       _vvf(xx, d.idx[2]), d.p)
+                    if ch is None:
+                        return None
+                    (qbe_, qbc_), _c = ch
+                    if prev is None:
+                        hist_be = hist_bc = 0.0
+                    elif metodo == "TR":
+                        hist_be = -_a0c * prev[0] - prev[2]
+                        hist_bc = -_a0c * prev[1] - prev[3]
+                    else:
+                        hist_be = -prev[0] / h
+                        hist_bc = -prev[1] / h
+                    ibe_ = _a0c * qbe_ + hist_be
+                    ibc_ = _a0c * qbc_ + hist_bc
+                    if d.p.Ptf is not None and d.p.Tf is not None:
+                        from academic_core.domain.circuits.mna.rapido_no_lineal import (
+                            _ptf_delta_f,
+                        )
+                        _prev_p = dyn_qp_f.get(i)
+                        if _prev_p is None:
+                            return None
+                        _wd = _ptf_delta_f(_vvf(xx, d.idx[0]), _vvf(xx, d.idx[1]),
+                                           _vvf(xx, d.idx[2]), d.p, _prev_p, h,
+                                           _prev_p[2])
+                        if _wd is None:
+                            return None
+                        out[i] = (qbe_, qbc_, ibe_, ibc_, _c,
+                                  _wd[0], _wd[1], _wd[2], _wd[3])
+                        continue
+                    out[i] = (qbe_, qbc_, ibe_, ibc_, _c)
+                return out
+
+            def extra_cargas(xx):
+                estados = _en(xx)
+                if estados is None:
+                    return None, None
+                aportes: dict = {}
+                bloques_c = []
+
+                def _sum(idx, val):
+                    if idx is not None:
+                        aportes[idx] = aportes.get(idx, 0.0) + val
+
+                for i, est in estados.items():
+                    d = sis.dispositivos[i]
+                    if d.tipo == "D":
+                        _q_, iq_, c_ = est
+                        _sum(d.idx[0], iq_)
+                        _sum(d.idx[1], -iq_)
+                        g_ = _a0c * c_
+                        if g_:
+                            bloques_c.append(((d.idx[0], d.idx[1]),
+                                              (d.idx[0], d.idx[1]),
+                                              ((g_, -g_), (-g_, g_))))
+                        continue
+                    if d.tipo == "M":
+                        sgn = 1.0 if d.p.polarity == "NMOS" else -1.0
+                        (_q1, _q2, _q3, _q4, _q5,
+                         igs_, igd_, igb_, ibd_, ibs_,
+                         _v1, _v2, _v3, _v4, _v5,
+                         _c1, _c2, _c3, cbd_, cbs_,
+                         sum_gs, sum_gd, sum_gb) = est
+                        _sum(d.idx[1], sgn * (igs_ + igd_ + igb_))
+                        _sum(d.idx[2], -sgn * igs_ - sgn * ibs_)
+                        _sum(d.idx[0], -sgn * igd_ - sgn * ibd_)
+                        _sum(d.idx[3], -sgn * igb_ + sgn * (ibd_ + ibs_))
+                        for (ip_, in_), ceq_ in (
+                                ((d.idx[1], d.idx[2]), sum_gs),
+                                ((d.idx[1], d.idx[0]), sum_gd),
+                                ((d.idx[1], d.idx[3]), sum_gb),
+                                ((d.idx[3], d.idx[0]), cbd_),
+                                ((d.idx[3], d.idx[2]), cbs_)):
+                            g_ = _a0c * ceq_
+                            if g_:
+                                bloques_c.append(((ip_, in_), (ip_, in_),
+                                                  ((g_, -g_), (-g_, g_))))
+                        continue
+                    if d.tipo == "J":
+                        (_qgs2, _qgd2, igs_j, igd_j, (_cgs2, _cgd2)) = est
+                        _sgn_j = 1.0 if d.p.polarity == "NCHAN" else -1.0
+                        _sum(d.idx[1], _sgn_j * (igs_j + igd_j))
+                        _sum(d.idx[2], -_sgn_j * igs_j)
+                        _sum(d.idx[0], -_sgn_j * igd_j)
+                        for (ip_, in_), ceq_ in (((d.idx[1], d.idx[2]), _cgs2),
+                                                 ((d.idx[1], d.idx[0]), _cgd2)):
+                            g_ = _a0c * ceq_
+                            if g_:
+                                bloques_c.append(((ip_, in_), (ip_, in_),
+                                                  ((g_, -g_), (-g_, g_))))
+                        continue
+                    (qbe_, qbc_, ibe_, ibc_, _c) = est[:5]
+                    sgn = 1.0 if d.p.polarity == "NPN" else -1.0
+                    if len(est) > 5:
+                        _wd0, _wd1, _wd2 = est[5], est[6], est[7]
+                        _sum(d.idx[0], sgn * _wd0)
+                        _sum(d.idx[2], -sgn * _wd0)
+                        bloques_c.append(((d.idx[0], d.idx[2]),
+                                          (d.idx[0], d.idx[1], d.idx[2]),
+                                          ((-_wd2, _wd1 + _wd2, -_wd1),
+                                           (_wd2, -(_wd1 + _wd2), _wd1))))
+                    _sum(d.idx[1], sgn * (ibe_ + ibc_))
+                    _sum(d.idx[2], -sgn * ibe_)
+                    _sum(d.idx[0], -sgn * ibc_)
+                    (cbe_, cbc_, cross_) = _c
+                    for (ip_, in_), ceq_ in (((d.idx[1], d.idx[2]), cbe_),
+                                             ((d.idx[1], d.idx[0]), cbc_)):
+                        g_ = _a0c * ceq_
+                        if g_:
+                            bloques_c.append(((ip_, in_), (ip_, in_),
+                                              ((g_, -g_), (-g_, g_))))
+                    if cross_:
+                        # transcapacidad XTF dQbe/dVbc: filas B/E, columnas B/C
+                        g_ = _a0c * cross_
+                        bloques_c.append(((d.idx[1], d.idx[2]), (d.idx[1], d.idx[0]),
+                                          ((g_, -g_), (-g_, g_))))
+                return aportes, bloques_c
+
+            for i in _idx_cargas:
+                d = sis.dispositivos[i]
+                if dyn_qf_in and d.ref in dyn_qf_in:
+                    # la historia guardada solo vale si casa con el estado
+                    # inicial de este trozo: en un quiebro real el
+                    # estado_inicial salta (como el OP del exacto) y la
+                    # carga debe resembrarse de x0, no venir del trozo previo
+                    _prev_q = tuple(dyn_qf_in[d.ref])
+                    if d.tipo == "D":
+                        from academic_core.domain.circuits.mna.rapido_no_lineal import (
+                            _diodo_cargas_f,
+                        )
+                        _ch0 = _diodo_cargas_f(_vvf(x, d.idx[0]) - _vvf(x, d.idx[1]), d.p)
+                        if _ch0 is not None and abs(_ch0[0] - _prev_q[0]) <= 1e-9 * max(1e-30, abs(_ch0[0])):
+                            dyn_qf[i] = _prev_q
+                            continue
+                    else:
+                        # BJT: la continuación manda (como en el exacto con
+                        # cargas GP): la historia guardada es la física y el
+                        # primer paso la reconcilia con x0 por el Newton
+                        dyn_qf[i] = _prev_q
+                        continue
+                if d.tipo == "D":
+                    from academic_core.domain.circuits.mna.rapido_no_lineal import (
+                        _diodo_cargas_f,
+                    )
+                    ch0 = _diodo_cargas_f(_vvf(x, d.idx[0]) - _vvf(x, d.idx[1]), d.p)
+                    if ch0 is None:
+                        raise SingularRapido("cargas de unión no finitas en el estado inicial")
+                    dyn_qf[i] = (ch0[0], 0.0)
+                    continue
+                if d.tipo == "M":
+                    from academic_core.domain.circuits.mna.rapido_no_lineal import (
+                        _mos_charge_state_f,
+                    )
+                    _st0 = _mos_charge_state_f(
+                        _vvf(x, d.idx[0]), _vvf(x, d.idx[1]),
+                        _vvf(x, d.idx[2]), _vvf(x, d.idx[3]), d.p, None)
+                    if _st0 is None:
+                        raise SingularRapido("cargas MOS no finitas en el estado inicial")
+                    (_qs0, _sums0, _cm0, _vsn0) = _st0
+                    dyn_qf[i] = (*_qs0, 0.0, 0.0, 0.0, 0.0, 0.0, *_vsn0,
+                                 *_cm0, _sums0[3], _sums0[4])
+                    continue
+                if d.tipo == "J":
+                    from academic_core.domain.circuits.mna.rapido_no_lineal import (
+                        _jfet_cargas_f,
+                    )
+                    _chj0 = _jfet_cargas_f(_vvf(x, d.idx[0]), _vvf(x, d.idx[1]),
+                                          _vvf(x, d.idx[2]), d.p)
+                    if _chj0 is None:
+                        raise SingularRapido("cargas JFET no finitas en el estado inicial")
+                    dyn_qf[i] = (_chj0[0][0], _chj0[0][1], 0.0, 0.0)
+                    continue
+                ch0 = _bjt_cargas_f(_vvf(x, d.idx[0]), _vvf(x, d.idx[1]),
+                                    _vvf(x, d.idx[2]), d.p)
+                if ch0 is None:
+                    raise SingularRapido("cargas de unión no finitas en el estado inicial")
+                dyn_qf[i] = (ch0[0][0], ch0[0][1], 0.0, 0.0)
+    for i, d in enumerate(sis.dispositivos):
+        if d.tipo == "Q" and d.p.Ptf is not None and d.p.Tf is not None:
+            if dyn_qp_in and d.ref in dyn_qp_in:
+                dyn_qp_f[i] = list(dyn_qp_in[d.ref])
+                continue
+            from academic_core.domain.circuits.mna.rapido_no_lineal import (
+                _bjt_inyeccion_f,
+                _inversa_qb_f,
+            )
+            _iny0 = _bjt_inyeccion_f(_vvf(x, d.idx[0]), _vvf(x, d.idx[1]),
+                                     _vvf(x, d.idx[2]), d.p)
+            if _iny0 is None:
+                raise SingularRapido("estado PTF no finito en el estado inicial")
+            _vf0, _vr0, _if0, _ir0, _gf0, _gr0 = _iny0
+            _inv0 = _inversa_qb_f(_vf0, _vr0, _if0, _ir0, _gf0, _gr0, d.p)
+            if _inv0 is None:
+                raise SingularRapido("estado PTF no finito en el estado inicial")
+            _s0 = _if0 * _inv0[0]
+            dyn_qp_f[i] = [_s0, _s0, h]
+    if sis.dispositivos:
+        from academic_core.domain.circuits.mna.rapido_no_lineal import SinConvergencia as _SC
+        from academic_core.domain.circuits.mna.rapido_no_lineal import newton as _newton_nl
+        newton_nl, SinConvNL = _newton_nl, _SC
     for paso in range(1, pasos + 1):
         t = t0 + paso * h
         b = list(b_fijo) if estatico else _b_en(sis, t, ctx) + [0.0]
@@ -648,8 +1116,33 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
             e1, e2 = _fuentes_branin(hl, t, linea[7], linea[8], cur)
             k_at = atenua.get(linea[0].upper(), 1.0)
             b[linea[1]], b[linea[2]] = k_at * e1, k_at * e2
-        x = resuelve(b)
-        x.append(0.0)
+        if newton_nl is not None:
+            try:
+                # predictor: extrapola el paso anterior (arranque casi en la raíz)
+                x0_nl = x[:n] if x_ant is None else [
+                    2.0 * a - b_ for a, b_ in zip(x[:n], x_ant[:n])]
+                xn, lu_nl, _its = newton_nl(filas, b[:n], sis.dispositivos, x0_nl,
+                                            congelar=True, lu_previa=lu_nl,
+                                            devolver_lu=True, extra=extra_cargas,
+                                            aceptar_delta=True)
+                x_ant, x = x, xn + [0.0]
+                if extra_cargas is not None:
+                    _est = _en(x)
+                    if _est is not None:
+                        for i, _e in _est.items():
+                            if sis.dispositivos[i].tipo == "M":
+                                dyn_qf[i] = _e[:20]
+                            elif len(_e) > 5:
+                                dyn_qf[i] = _e[:4]
+                                dyn_qp_f[i] = [_e[8], dyn_qp_f[i][0], h]
+                            else:
+                                dyn_qf[i] = _e[:-1]
+            except SinConvNL as exc:
+                raise SingularRapido(
+                    f"paso {paso} del transitorio rápido sin convergencia: {exc}") from None
+        else:
+            x = resuelve(b)
+            x.append(0.0)
         for linea, hl in zip(lineas, hists):
             hl[0].append(t)
             for col, val in zip(hl[1:], _estado_linea(x, linea)):
@@ -673,7 +1166,11 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
         while j < len(hl[0]) - 1 and hl[0][j + 1] <= corte:
             j += 1
         hist[linea[0].upper()] = tuple(tuple(c[j:]) for c in hl)
-    return TrazaRapida(tiempos, estados, sis, (dict(icap), dict(vlv), hist))
+    return TrazaRapida(tiempos, estados, sis,
+                       (dict(icap), dict(vlv), hist,
+                        {sis.dispositivos[i].ref: dyn_qf[i] for i in dyn_qf},
+                        {sis.dispositivos[i].ref: tuple(dyn_qp_f[i])
+                         for i in dyn_qp_f}))
 
 
 # ------------------------------------------------- OP repetido (Monte Carlo) --
@@ -743,6 +1240,18 @@ class OpRepetido:
                     b[ip] += nuevo - viejo
                 if im is not None:
                     b[im] -= nuevo - viejo
+        if sis.dispositivos:
+            from academic_core.domain.circuits.mna.rapido_no_lineal import SinConvergencia, newton
+            try:
+                x, lu_previa, _its = newton(
+                    g, b, sis.dispositivos, getattr(self, "_x_previa", None),
+                    congelar=True, lu_previa=getattr(self, "_lu_previa", None),
+                    devolver_lu=True)
+            except SinConvergencia as exc:
+                raise SingularRapido(f"OP no lineal en flotante (Monte Carlo): {exc}") from exc
+            self._x_previa = x
+            self._lu_previa = lu_previa
+            return sis.tension(x, self.nudo)
         return sis.tension(factoriza(g).resuelve(b), self.nudo)
 
 

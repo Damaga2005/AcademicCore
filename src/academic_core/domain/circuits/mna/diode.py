@@ -31,8 +31,10 @@ from decimal import Decimal, InvalidOperation, Overflow
 from academic_core.domain.circuits.circuit import Component
 from academic_core.domain.circuits.mna.errors import InvalidCircuitError
 from academic_core.domain.circuits.units import (
+    CAPACITANCE,
     CURRENT,
     DIMENSIONLESS,
+    TIME,
     VOLTAGE,
     Quantity,
 )
@@ -47,7 +49,16 @@ PARAM_ISR, PARAM_NR, PARAM_VJ, PARAM_M = "Isr", "Nr", "Vj", "M"
 REC_PARAMS = frozenset({PARAM_ISR, PARAM_NR, PARAM_VJ, PARAM_M})
 # optional flag (2026-12-11): ngspice's reverse region, value exactly 1 (on)
 PARAM_REVTAIL = "RevTail"
-OPTIONAL_PARAMS = REC_PARAMS | {PARAM_IKF, PARAM_REVTAIL}
+#: junction charges (transient): diffusion TT and depletion CJO (with Vj/M,
+#: shared with the ISR group) and the forward-bias fit FC (ngspice default .5)
+PARAM_TT = "Tt"
+PARAM_CJO = "Cjo"
+PARAM_CJSW = "Cjsw"
+PARAM_VJSW = "Vjsw"
+PARAM_MJSW = "Mjsw"
+PARAM_FC = "Fc"
+OPTIONAL_PARAMS = REC_PARAMS | {PARAM_IKF, PARAM_REVTAIL, PARAM_TT, PARAM_CJO,
+                                PARAM_FC, PARAM_CJSW, PARAM_VJSW, PARAM_MJSW}
 
 
 @dataclass(frozen=True)
@@ -62,7 +73,19 @@ class DiodeParams:
     Nr: Decimal | None = None   # > 0; its emission coefficient
     Vj: Decimal | None = None   # volt, > 0; junction potential of its voltage factor
     M: Decimal | None = None    # > 0; grading exponent of its voltage factor
+    Vjsw: Decimal | None = None  # volt, > 0 (sidewall junction potential)
+    Mjsw: Decimal | None = None  # > 0 (sidewall grading exponent)
     RevTail: Decimal | None = None  # 1 = ngspice reverse tail below -3*n*Vt; None = pure exp
+    Tt: Decimal | None = None  # second, > 0 (transit time; diffusion charge)
+    Cjo: Decimal | None = None  # farad, > 0 (zero-bias depletion capacitance, with Vj/M)
+    Cjsw: Decimal | None = None  # farad, > 0 (sidewall depletion total, with Vjsw/Mjsw)
+    Fc: Decimal | None = None  # dimensionless, in (0, 1); None = 0.5 (ngspice)
+
+    @property
+    def con_cargas(self) -> bool:
+        """True with transit-time (Tt) and/or depletion (Cjo/Cjsw) charge."""
+        return (self.Tt is not None or self.Cjo is not None
+                or self.Cjsw is not None)
 
 
 def _reverse_tail(vd: Decimal, p, ctx) -> tuple[Decimal, Decimal] | None:
@@ -79,7 +102,19 @@ def _reverse_tail(vd: Decimal, p, ctx) -> tuple[Decimal, Decimal] | None:
         return None
     a = ctx.divide(nvt3, ctx.multiply(vd, ctx.exp(Decimal(1))))
     a3 = ctx.multiply(ctx.multiply(a, a), a)
-    return (ctx.minus(ctx.multiply(p.Is, ctx.add(Decimal(1), a3))),
+    i_tail = ctx.minus(ctx.multiply(p.Is, ctx.add(Decimal(1), a3)))
+    if p.Isr is not None:
+        # ngspice 47 (dioload.c, rama inversa): suma constante del termino
+        # de recombinacion evaluado en -3*n*Vt (la 42 saltaba a la cola sin
+        # ISR; medido en barrido: -8.07e-11 con ISR=1e-10 en ngspice 47)
+        nrvt = ctx.multiply(p.Nr, p.Vt)
+        rec_m3 = ctx.multiply(p.Isr, ctx.subtract(
+            ctx.exp(ctx.divide(ctx.minus(nvt3), nrvt)), Decimal(1)))
+        u3 = ctx.subtract(Decimal(1), ctx.divide(ctx.minus(nvt3), p.Vj))
+        gen3 = ctx.power(ctx.add(ctx.multiply(u3, u3), Decimal("0.005")),
+                         ctx.divide(p.M, Decimal(2)))
+        i_tail = ctx.add(i_tail, ctx.multiply(gen3, rec_m3))
+    return (i_tail,
             ctx.divide(ctx.multiply(ctx.multiply(Decimal(3), p.Is), a3), vd))
 
 
@@ -123,6 +158,45 @@ def _high_injection(ib: Decimal, gb: Decimal, ikf, ctx) -> tuple[Decimal, Decima
     return i, g
 
 
+def depletion_charge(v, cjo, vj, m, fc, ctx) -> tuple[Decimal, Decimal]:
+    """(Q, C) of a junction depletion capacitance at voltage `v` (forward sign).
+
+    SPICE form: C = CJO·(1−v/VJ)^(−M) for v < FC·VJ, linear in v beyond
+    (C and Q both continuous at FC·VJ). Q(0) = 0. `m` in (0, 1), `fc` in (0, 1).
+    """
+    if cjo == 0:
+        return Decimal(0), Decimal(0)
+    fcv = ctx.multiply(fc, vj)
+    if v < fcv:
+        u = ctx.subtract(Decimal(1), ctx.divide(v, vj))
+        c = ctx.multiply(cjo, ctx.power(u, ctx.minus(m)))
+        if m == 1:
+            q = ctx.minus(ctx.multiply(ctx.multiply(cjo, vj), ctx.ln(u)))
+        else:
+            q = ctx.multiply(ctx.divide(ctx.multiply(cjo, vj),
+                                        ctx.subtract(Decimal(1), m)),
+                             ctx.subtract(Decimal(1), ctx.power(u, ctx.subtract(Decimal(1), m))))
+        return q, c
+    denom = ctx.power(ctx.subtract(Decimal(1), fc), ctx.add(Decimal(1), m))
+    alfa = ctx.divide(ctx.multiply(cjo, ctx.subtract(Decimal(1),
+                        ctx.multiply(fc, ctx.add(Decimal(1), m)))), denom)
+    beta = ctx.divide(ctx.multiply(cjo, m), ctx.multiply(vj, denom))
+    c = ctx.add(alfa, ctx.multiply(beta, v))
+    u_fc = ctx.subtract(Decimal(1), fc)
+    if m == 1:
+        q_fc = ctx.minus(ctx.multiply(ctx.multiply(cjo, vj), ctx.ln(u_fc)))
+    else:
+        q_fc = ctx.multiply(ctx.divide(ctx.multiply(cjo, vj),
+                                       ctx.subtract(Decimal(1), m)),
+                            ctx.subtract(Decimal(1),
+                                         ctx.power(u_fc, ctx.subtract(Decimal(1), m))))
+    q = ctx.add(q_fc, ctx.add(ctx.multiply(alfa, ctx.subtract(v, fcv)),
+                              ctx.multiply(beta, ctx.divide(
+                                  ctx.subtract(ctx.multiply(v, v),
+                                               ctx.multiply(fcv, fcv)), Decimal(2)))))
+    return q, c
+
+
 def _optional_ikf(comp: Component, params: dict) -> Decimal | None:
     return _optional_positive(comp, params, PARAM_IKF, CURRENT)
 
@@ -141,16 +215,36 @@ def _optional_positive(comp: Component, params: dict, key: str, dim) -> Decimal 
 
 
 def _optional_fields(comp: Component, params: dict) -> dict:
-    """Validated optional fields (Ikf; Isr, Nr, Vj, M all or none)."""
-    rec = set(params) & REC_PARAMS
-    if rec and rec != REC_PARAMS:
+    """Validated optional fields (Ikf; Isr, Nr, Vj, M all or none).
+
+    Charges: Cjo needs Vj and M (shared with the ISR group when both are
+    present); Fc needs Cjo and must be < 1; Tt is independent."""
+    if PARAM_ISR in params and not {PARAM_NR, PARAM_VJ, PARAM_M} <= set(params):
         raise InvalidCircuitError(f"{comp.ref}: diode parameters Isr, Nr, Vj, M go together, "
-                                  f"got {sorted(rec)}")
+                                  f"got {sorted(set(params) & REC_PARAMS)}")
+    if PARAM_NR in params and PARAM_ISR not in params:
+        raise InvalidCircuitError(
+            f"{comp.ref}: diode parameter 'Nr' needs 'Isr'")
+    if PARAM_CJO in params and not {PARAM_VJ, PARAM_M} <= set(params):
+        raise InvalidCircuitError(
+            f"{comp.ref}: diode parameter 'Cjo' needs 'Vj' and 'M' with it")
+    if PARAM_CJSW in params and not {PARAM_VJSW, PARAM_MJSW} <= set(params):
+        raise InvalidCircuitError(
+            f"{comp.ref}: diode parameter 'Cjsw' needs 'Vjsw' and 'Mjsw' with it")
+    if PARAM_FC in params and PARAM_CJO not in params and PARAM_CJSW not in params:
+        raise InvalidCircuitError(
+            f"{comp.ref}: diode parameter 'Fc' needs 'Cjo' or 'Cjsw'")
     dims = {PARAM_IKF: CURRENT, PARAM_ISR: CURRENT, PARAM_NR: DIMENSIONLESS,
-            PARAM_VJ: VOLTAGE, PARAM_M: DIMENSIONLESS, PARAM_REVTAIL: DIMENSIONLESS}
+            PARAM_VJ: VOLTAGE, PARAM_M: DIMENSIONLESS, PARAM_REVTAIL: DIMENSIONLESS,
+            PARAM_TT: TIME, PARAM_CJO: CAPACITANCE, PARAM_FC: DIMENSIONLESS,
+            PARAM_CJSW: CAPACITANCE, PARAM_VJSW: VOLTAGE,
+            PARAM_MJSW: DIMENSIONLESS}
     out = {k: _optional_positive(comp, params, k, d) for k, d in dims.items()}
     if out[PARAM_REVTAIL] is not None and out[PARAM_REVTAIL] != 1:
         raise InvalidCircuitError(f"{comp.ref}: diode parameter 'RevTail' must be exactly 1")
+    if out[PARAM_FC] is not None and not out[PARAM_FC] < 1:
+        raise InvalidCircuitError(
+            f"{comp.ref}: diode parameter 'Fc' must be < 1, got {out[PARAM_FC]}")
     return out
 
 
@@ -260,6 +354,33 @@ def companion(vd: Decimal, p: DiodeParams, ctx
     return i_val, g_val, ieq
 
 
+def diode_charges(vd: Decimal, p: DiodeParams, ctx):
+    """(Q, C) of the diode charge at `vd`, or None if non-finite.
+
+    Q = Tt*I(vd) + Qdepl(vd), C = Tt*g(vd) + Cdepl(vd) (ngspice: diffusion
+    charge from the transit time plus the depletion charge)."""
+    if not p.con_cargas:
+        return Decimal(0), Decimal(0)
+    try:
+        i_val, g_val, _ieq = companion(vd, p, ctx)
+        if not (i_val.is_finite() and g_val.is_finite()):
+            return None
+        fc = p.Fc if p.Fc is not None else Decimal("0.5")
+        qd, cd = (depletion_charge(vd, p.Cjo, p.Vj, p.M, fc, ctx)
+                  if p.Cjo is not None else (Decimal(0), Decimal(0)))
+        if p.Cjsw is not None:
+            qsw, csw = depletion_charge(vd, p.Cjsw, p.Vjsw, p.Mjsw, fc, ctx)
+            qd = ctx.add(qd, qsw)
+            cd = ctx.add(cd, csw)
+        q = ctx.add(qd, ctx.multiply(p.Tt, i_val)) if p.Tt is not None else qd
+        c = ctx.add(cd, ctx.multiply(p.Tt, g_val)) if p.Tt is not None else cd
+        if not (q.is_finite() and c.is_finite()):
+            return None
+        return q, c
+    except (Overflow, InvalidOperation):
+        return None
+
+
 # ---------------------------------------------------------------------------
 # F8-K diode-kind variants (Zener, LED, Schottky, photodiode).
 #
@@ -317,11 +438,24 @@ class DiodeVariantParams:
     M: Decimal | None = None
     RevTail: Decimal | None = None  # optional ngspice reverse region (1 = on)
 
+    Tt: Decimal | None = None  # second, > 0 (transit time; with Cjo/Vj/M charges)
+    Cjo: Decimal | None = None  # farad, > 0 (with Vj, M below)
+    Cjsw: Decimal | None = None  # farad, > 0 (sidewall total, with Vjsw/Mjsw)
+    Vjsw: Decimal | None = None
+    Mjsw: Decimal | None = None
+    Fc: Decimal | None = None  # dimensionless, in (0, 1); None = 0.5
+
+    @property
+    def con_cargas(self) -> bool:
+        return any(x is not None for x in (self.Tt, self.Cjo, self.Cjsw))
+
     def as_shockley(self) -> DiodeParams:
         """Shared Shockley triple (every kind carries it), with the optional fields."""
         return DiodeParams(Is=self.Is, n=self.n, Vt=self.Vt, Ikf=self.Ikf,
                            Isr=self.Isr, Nr=self.Nr, Vj=self.Vj, M=self.M,
-                           RevTail=self.RevTail)
+                           RevTail=self.RevTail, Tt=self.Tt, Cjo=self.Cjo,
+                           Cjsw=self.Cjsw, Vjsw=self.Vjsw, Mjsw=self.Mjsw,
+                           Fc=self.Fc)
 
 
 def _validate_base_quantity(comp: Component, key: str, dim) -> Decimal:
@@ -507,3 +641,28 @@ def variant_companion(vd: Decimal, p: DiodeVariantParams, ctx,
         inf = Decimal("Infinity")
         return (inf, inf, inf)
     return i_val, g_val, ieq
+
+
+def variant_charges(vd: Decimal, p: "DiodeVariantParams", ctx):
+    """(Q, C) of a diode-variant charge at `vd`, or None if non-finite."""
+    if not p.con_cargas:
+        return Decimal(0), Decimal(0)
+    try:
+        i_val = variant_current(vd, p, ctx)
+        g_val = variant_conductance(vd, p, ctx)
+        if not (i_val.is_finite() and g_val.is_finite()):
+            return None
+        fc = p.Fc if p.Fc is not None else Decimal("0.5")
+        qd, cd = (depletion_charge(vd, p.Cjo, p.Vj, p.M, fc, ctx)
+                  if p.Cjo is not None else (Decimal(0), Decimal(0)))
+        if p.Cjsw is not None:
+            qsw, csw = depletion_charge(vd, p.Cjsw, p.Vjsw, p.Mjsw, fc, ctx)
+            qd = ctx.add(qd, qsw)
+            cd = ctx.add(cd, csw)
+        q = ctx.add(qd, ctx.multiply(p.Tt, i_val)) if p.Tt is not None else qd
+        c = ctx.add(cd, ctx.multiply(p.Tt, g_val)) if p.Tt is not None else cd
+        if not (q.is_finite() and c.is_finite()):
+            return None
+        return q, c
+    except (Overflow, InvalidOperation):
+        return None

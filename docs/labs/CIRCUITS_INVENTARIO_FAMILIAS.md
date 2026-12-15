@@ -66,7 +66,7 @@
 | transformación de fuentes | `CI-CCE-04` | ENLAZADO_CON_LIMITE | CI-CCE-04: fuentes ideales; superfluos solo los dos casos clásicos (R en serie con I, R en paralelo con V) | `test_circuits_ci1.py`<br>`test_circuits_ci36_circuitos_basicos.py` | — |
 | Millman | `c.metodo_millman:ejecuta`<br>`c.calc_dc:calc_millman` | ENLAZADO | — | `test_circuits_ci1.py`<br>`test_circuits_ci8.py` | — |
 | reciprocidad | `rf.networks:reciprocal` | PARCIAL | solo como propiedad de un dos puertas (z/y/ABCD); no hay teorema de reciprocidad sobre un circuito con pasos | `test_f8p3_rf.py` | — |
-| Tellegen | `CI-CCE-31` | ENLAZADO | — | `test_circuits_auditoria.py`<br>`test_circuits_ci15_asc_falstad_nodal.py`<br>`test_circuits_ci15_circuitjs_ejecutado.py`<br>(+64) | — |
+| Tellegen | `CI-CCE-31` | ENLAZADO | — | `test_circuits_auditoria.py`<br>`test_circuits_ci15_asc_falstad_nodal.py`<br>`test_circuits_ci15_circuitjs_ejecutado.py`<br>(+69) | — |
 | selección y justificación de método | `CI-CCE-07` | ENLAZADO | — | `test_circuits_ci1.py` | — |
 
 ## C-02 Equivalentes
@@ -79,7 +79,7 @@
 | máxima transferencia | `CI-CCE-10` | ENLAZADO | — | `test_circuits_ci8.py` | — |
 | equivalentes con dependientes | `c.mna_simbolico:equivalente_mna` | ENLAZADO | — | `test_circuits_mit_ocw_601sc_motor.py`<br>`test_circuits_mna_dependientes.py`<br>`test_circuits_mna_simbolico.py`<br>(+3) | `test_circuits_mit_ocw_601sc_motor.py`<br>`test_circuits_parciales_ac_resueltos.py` |
 | reducción | `CI-CCE-02` | ENLAZADO | — | `test_circuits_ci1.py`<br>`test_circuits_ci6_rendimiento_algebra.py`<br>`test_circuits_ci6_rendimiento_op.py`<br>(+1) | — |
-| verificación independiente | `c.verificacion:verifica` | ENLAZADO | — | `test_circuits_ci6_rendimiento_op.py`<br>`test_mathlab_auditoria.py`<br>`test_mathlab_graficas.py` | — |
+| verificación independiente | `c.verificacion:verifica` | ENLAZADO | — | `test_circuits_ci6_rendimiento_op.py`<br>`test_mathlab_auditoria.py`<br>`test_mathlab_graficas.py`<br>(+1) | — |
 
 ## C-03 DC y potencia
 
@@ -89,7 +89,7 @@
 | divisores | `CI-CCE-03` | ENLAZADO | — | `test_circuits_ci8.py` | — |
 | potencia | `CI-CCE-01` | ENLAZADO | — | `test_circuits_altet.py`<br>`test_circuits_auditoria.py`<br>`test_circuits_boix_rull.py`<br>(+38) | `test_circuits_examen_cce_20240112.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+6) |
 | energía | `c.transitorio_metricas:balance_energia` | ENLAZADO | `transitorio_metricas.energia_almacenada` existe pero ninguna prueba la nombra | `test_circuits_capacidades_2026_11_30.py`<br>`test_circuits_mit_ocw_6013_6622_motor2.py` | `test_circuits_mit_ocw_6013_6622_motor2.py` |
-| conservación | `CI-CCE-01`<br>`CI-CCE-31` | ENLAZADO | — | `test_circuits_altet.py`<br>`test_circuits_auditoria.py`<br>`test_circuits_boix_rull.py`<br>(+100) | `test_circuits_examen_cce_20240112.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+6) |
+| conservación | `CI-CCE-01`<br>`CI-CCE-31` | ENLAZADO | — | `test_circuits_altet.py`<br>`test_circuits_auditoria.py`<br>`test_circuits_boix_rull.py`<br>(+105) | `test_circuits_examen_cce_20240112.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+6) |
 | superposición | `CI-CCE-08` | ENLAZADO | — | `test_circuits_ci1.py`<br>`test_circuits_ci14_trazas_contenidos.py` | — |
 | tolerancias | `CI-CCE-34`<br>`CI-PW-26` | ENLAZADO_CON_LIMITE | CI-PW-26: Monte Carlo del circuito: ver mna.analysis y metrology.o7 | `test_circuits_ci12_3_metrologia.py`<br>`test_circuits_ci16_colores_valor.py`<br>`test_circuits_ci8.py`<br>(+4) | — |
 
@@ -141,7 +141,7 @@
 |---|---|---|---|---|---|
 | z/y/h/g/ABCD | `CI-AC-44` | ENLAZADO | — | `test_f8g_twoport_transformer.py` | — |
 | conversiones | `CI-AC-44` | ENLAZADO | — | `test_f8g_twoport_transformer.py` | — |
-| cascada | `CI-RF-15` | ENLAZADO | — | `test_f8p3_rf.py` | — |
+| cascada | `CI-RF-15` | ENLAZADO | — | `test_f8p3_rf.py`<br>`test_signals_sg23_delegation.py` | — |
 | terminación | `CI-AC-12`<br>`CI-AC-07` | ENLAZADO_CON_LIMITE | CI-AC-12: híbrido-π sin r_o ni capacidades | `test_circuits_ci35_polarizacion_bjt.py`<br>`test_circuits_ci43_sistemas_an.py`<br>`test_circuits_ci4_dinamica.py`<br>(+18) | — |
 | ganancia | `CI-AC-07` | ENLAZADO | — | `test_circuits_simbolico_incremental.py`<br>`test_f8d5_impedance.py`<br>`test_f8d8_ac_resonance.py`<br>(+3) | — |
 | impedancias de entrada/salida | `CI-AC-07` | ENLAZADO | — | `test_circuits_simbolico_incremental.py`<br>`test_f8d5_impedance.py`<br>`test_f8d8_ac_resonance.py`<br>(+3) | — |
@@ -185,7 +185,7 @@
 | Viñeta | Referencias | Estado | Nota / límite | Pruebas (ficheros) | Indicio regla 11 |
 |---|---|---|---|---|---|
 | amplificadores | `CI-AN-01` | ENLAZADO_CON_LIMITE | CI-AN-01: etapa unilateral de tensión (Av0, Ri, Ro) | `test_circuits_ci14_convenciones_fasorial.py`<br>`test_circuits_ci8.py`<br>`test_circuits_ci9_11_catalogo.py`<br>(+1) | — |
-| etapas | `CI-AN-02`<br>`CI-AN-04`<br>`CI-AN-05`<br>`CI-AN-06` | ENLAZADO_CON_LIMITE | CI-AN-02: etapas unilaterales de tensión; la realimentación entre etapas no se modela<br>CI-AN-04: híbrido-π sin r_o; la aproximación −R_C/(r_e+R_E) del spec es aproximada (se contrasta con la exacta, error 0,8 %)<br>CI-AN-05: seguidor de fuente sin efecto cuerpo (g_mb)<br>CI-AN-06: BJT o MOS con r_o, sin r_b ni carga capacitiva; la estimación de f_H del cascodo por Miller se desvía ~20 % (se informa la exacta) | `test_circuits_ci14_servicio_cuaderno.py`<br>`test_circuits_ci14_trazas_contenidos.py`<br>`test_circuits_ci25_etapas.py`<br>(+10) | `test_circuits_mit_ocw_6101.py`<br>`test_circuits_parciales_ac_resueltos.py` |
+| etapas | `CI-AN-02`<br>`CI-AN-04`<br>`CI-AN-05`<br>`CI-AN-06` | ENLAZADO_CON_LIMITE | CI-AN-02: etapas unilaterales de tensión; la realimentación entre etapas no se modela<br>CI-AN-04: híbrido-π sin r_o; la aproximación −R_C/(r_e+R_E) del spec es aproximada (se contrasta con la exacta, error 0,8 %)<br>CI-AN-05: seguidor de fuente sin efecto cuerpo (g_mb)<br>CI-AN-06: BJT o MOS con r_o, sin r_b ni carga capacitiva; la estimación de f_H del cascodo por Miller se desvía ~20 % (se informa la exacta) | `test_circuits_ci14_servicio_cuaderno.py`<br>`test_circuits_ci14_trazas_contenidos.py`<br>`test_circuits_ci25_etapas.py`<br>(+11) | `test_circuits_mit_ocw_6101.py`<br>`test_circuits_parciales_ac_resueltos.py` |
 | op-amp | `CI-CCE-13`<br>`CI-AN-16` | ENLAZADO_CON_LIMITE | CI-CCE-13: op-amp ideal únicamente<br>CI-AN-16: op-amp ideal con realimentación negativa comprobada; A0 finita como segundo camino | `test_circuits_ci8.py`<br>`test_circuits_ci9_11_catalogo.py`<br>`test_circuits_ci9_6_opamp.py` | — |
 | ideal/no ideal | `CI-AN-20`<br>`CI-AN-21`<br>`CI-AN-22`<br>`CI-AN-23` | ENLAZADO_CON_LIMITE | CI-AN-20: datos de hoja contrastados por campo (los no contrastados se declaran); IB(T) de entrada bipolar sin dato se declara no modelada<br>CI-AN-21: uno o dos polos<br>CI-AN-22: slew simétrico<br>CI-AN-23: CMRR y PSRR de un polo (sin dato de esquina, el polo dominante: se declara) | `test_circuits_ci8_ola4.py`<br>`test_circuits_ci9_11_catalogo.py`<br>`test_circuits_ci9_6_ngspice.py`<br>(+3) | — |
 | realimentación | `CI-AN-25`<br>`CI-AN-26` | ENLAZADO | — | `test_circuits_ci9_11_catalogo.py`<br>`test_circuits_ci9_ola41_catalogo_oraculos.py`<br>`test_circuits_ci9_realimentacion.py` | — |
@@ -206,11 +206,11 @@
 | reflexión | `CI-RF-06` | ENLAZADO | — | `test_circuits_mit_ocw_6013.py`<br>`test_circuits_mit_ocw_6013_examen_motor.py`<br>`test_e04_explainable_engineering_deep.py`<br>(+1) | `test_circuits_mit_ocw_6013.py`<br>`test_circuits_mit_ocw_6013_examen_motor.py` |
 | VSWR | `CI-RF-06` | ENLAZADO | — | `test_circuits_mit_ocw_6013.py`<br>`test_circuits_mit_ocw_6013_examen_motor.py`<br>`test_e04_explainable_engineering_deep.py`<br>(+1) | `test_circuits_mit_ocw_6013.py`<br>`test_circuits_mit_ocw_6013_examen_motor.py` |
 | Smith | `CI-RF-09` | ENLAZADO | — | `test_circuits_ci16_calculadoras_hilo.py`<br>`test_circuits_ci16_rendimiento.py`<br>`test_circuits_ci16_smith_trayectoria.py`<br>(+4) | `test_circuits_mit_ocw_6013.py` |
-| adaptación | `CI-RF-10`<br>`CI-RF-11`<br>`CI-RF-12`<br>`CI-RF-13`<br>`CI-RF-14` | ENLAZADO_CON_LIMITE | CI-RF-12: zona prohibida g_L>1/sin²(βd) declarada, sin soluciones; stubs ideales sin pérdidas<br>CI-RF-14: binomial/Chebyshev por pequeñas reflexiones con corrección iterativa (borde de banda exacto ≈3 % de la teoría); sin dispersión | `test_circuits_ci44_rf.py`<br>`test_circuits_mit_ocw_6013.py`<br>`test_f8p3_rf.py` | `test_circuits_mit_ocw_6013.py` |
-| S | `CI-RF-15`<br>`CI-RF-16` | ENLAZADO_CON_LIMITE | CI-RF-16: N ≤ 8 puertos; recíproca/sin pérdidas/pasiva/adaptada por residuo con tolerancia explícita (pasividad por todos los menores principales); contrastado con numpy en redes desde Z sembradas y en Wilkinson, branch-line, rat-race y circulador; directividad con el signo de Pozar (el spec la escribe invertida) | `test_circuits_ci15_archivos.py`<br>`test_circuits_ci15_touchstone.py`<br>`test_circuits_ci16_plazo_circuitos.py`<br>(+3) | — |
-| ABCD | `CI-RF-15` | ENLAZADO | — | `test_f8p3_rf.py` | — |
-| ruido | `CI-RF-22` | ENLAZADO_CON_LIMITE | CI-RF-22: ruido blanco a T₀; etapas independientes; entradas en dB convertidas a lineal | `test_circuits_ci44_rf.py` | — |
-| Friis | `CI-RF-22` | ENLAZADO_CON_LIMITE | CI-RF-22: ruido blanco a T₀; etapas independientes; entradas en dB convertidas a lineal | `test_circuits_ci44_rf.py` | — |
+| adaptación | `CI-RF-10`<br>`CI-RF-11`<br>`CI-RF-12`<br>`CI-RF-13`<br>`CI-RF-14` | ENLAZADO_CON_LIMITE | CI-RF-12: zona prohibida g_L>1/sin²(βd) declarada, sin soluciones; stubs ideales sin pérdidas<br>CI-RF-14: binomial/Chebyshev por pequeñas reflexiones con corrección iterativa (borde de banda exacto ≈3 % de la teoría); sin dispersión | `test_circuits_ci44_rf.py`<br>`test_circuits_mit_ocw_6013.py`<br>`test_f8p3_rf.py`<br>(+1) | `test_circuits_mit_ocw_6013.py` |
+| S | `CI-RF-15`<br>`CI-RF-16` | ENLAZADO_CON_LIMITE | CI-RF-16: N ≤ 8 puertos; recíproca/sin pérdidas/pasiva/adaptada por residuo con tolerancia explícita (pasividad por todos los menores principales); contrastado con numpy en redes desde Z sembradas y en Wilkinson, branch-line, rat-race y circulador; directividad con el signo de Pozar (el spec la escribe invertida) | `test_circuits_ci15_archivos.py`<br>`test_circuits_ci15_touchstone.py`<br>`test_circuits_ci16_plazo_circuitos.py`<br>(+4) | — |
+| ABCD | `CI-RF-15` | ENLAZADO | — | `test_f8p3_rf.py`<br>`test_signals_sg23_delegation.py` | — |
+| ruido | `CI-RF-22` | ENLAZADO_CON_LIMITE | CI-RF-22: ruido blanco a T₀; etapas independientes; entradas en dB convertidas a lineal | `test_circuits_ci44_rf.py`<br>`test_signals_ss_remaining.py` | — |
+| Friis | `CI-RF-22` | ENLAZADO_CON_LIMITE | CI-RF-22: ruido blanco a T₀; etapas independientes; entradas en dB convertidas a lineal | `test_circuits_ci44_rf.py`<br>`test_signals_ss_remaining.py` | — |
 | guías | `CI-RF-24` | ENLAZADO_CON_LIMITE | CI-RF-24: guía rectangular vacía/dieléctrico homogéneo, pared ideal; cavidad solo por resonancia geométrica | `test_circuits_ci44_rf.py` | — |
 | pérdidas | `CI-RF-03`<br>`CI-RF-04` | ENLAZADO_CON_LIMITE | CI-RF-04: contrastado con mpmath (contorno por ABCD y pérdida por integral) en línea RLGC con cargas Z/abierto/corto/adaptada; fasores de pico; sin porcentaje reflejado con Z0 complejo; Z_in infinita falla cerrado | `test_circuits_mit_ocw_6013.py`<br>`test_circuits_mit_ocw_6013_ampliacion.py`<br>`test_circuits_mit_ocw_6013_examen_motor.py`<br>(+2) | `test_circuits_mit_ocw_6013.py`<br>`test_circuits_mit_ocw_6013_ampliacion.py`<br>(+1) |
 | potencia | `CI-RF-01`<br>`CI-RF-02` | ENLAZADO_CON_LIMITE | CI-RF-01: contrastado con mpmath; la suma admite solo potencias en W (no niveles dBm como término); dBu con ref 0,775 V | `test_circuits_ci14_convenciones_fasorial.py`<br>`test_circuits_ci8.py`<br>`test_circuits_ci8_ola2.py`<br>(+2) | — |

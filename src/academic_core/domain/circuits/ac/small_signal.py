@@ -207,6 +207,7 @@ class BJTSmallSignalParams:
     g_F: Decimal    # Forward junction conductance (S)
     g_R: Decimal    # Reverse junction conductance (S)
     jacobian: tuple[tuple[Decimal, Decimal, Decimal], ...]  # 3x3 terminal conductance Jacobian
+    ptf_tau: Decimal = Decimal(0)  # excess-phase delay (s): PTF(rad)*Tf
 
 
 @dataclass(frozen=True)
@@ -730,11 +731,26 @@ def solve_small_signal_ac(
             ))
             if din:
                 add_caps(c, capacidades.de_diodo(din, vd0, gd))
+            elif (vp if is_variant else dp).con_cargas:
+                _pp = vp if is_variant else dp
+                din_d = {"CJ0": str(_pp.Cjo or 0), "VJ": str(_pp.Vj or 1),
+                         "M": str(_pp.M or "0.5"), "FC": str(_pp.Fc or "0.5"),
+                         "TT": str(_pp.Tt or 0),
+                         "CJSW": str(getattr(_pp, "Cjsw", None) or 0),
+                         "VJSW": str(getattr(_pp, "Vjsw", None) or 1),
+                         "MJSW": str(getattr(_pp, "Mjsw", None) or "0.33")}
+                add_caps(c, capacidades.de_diodo(din_d, vd0, gd))
         elif t == "Q":
             try:
                 bp = extract_bjt_params(c)
             except InvalidCircuitError as exc:
                 return SmallSignalACResult(status=ACStatus.INVALID, diagnostics=(str(exc),))
+            if getattr(bp, "Xtf", None) is not None:
+                return SmallSignalACResult(
+                    status=ACStatus.INVALID,
+                    diagnostics=(f"{c.ref}: XTF en AC no modelado: el término "
+                                 "cruzado dQbe/dVbc no tiene sello en la pequeña "
+                                 "señal (sí está en el transitorio)",))
             vc0 = get_dc_v(c.pins["C"])
             vb0 = get_dc_v(c.pins["B"])
             ve0 = get_dc_v(c.pins["E"])
@@ -775,6 +791,9 @@ def solve_small_signal_ac(
                 g_F=gf,
                 g_R=gr,
                 jacobian=jac,
+                ptf_tau=(bp.Ptf * Decimal("0.01745329251994329576923690768488612713442871888541709")
+                         * bp.Tf if bp.Ptf is not None and bp.Tf is not None
+                         else Decimal(0)),
             ))
             if din:
                 s = 1 if bp.polarity == "NPN" else -1
@@ -786,6 +805,18 @@ def solve_small_signal_ac(
                     pin_s, v_s = "C", -s * get_dc_v(c.pins["C"])
                 add_caps(c, capacidades.de_bjt(din, s * vbe0, s * (vb0 - vc0), v_s, gf, gr,
                                                pin_s))
+            elif bp.con_cargas:
+                # cargas GP nativas (parametros Cje/Tf/...): las mismas
+                # capacidades lineales que la via importada, sin sustrato (CJS=0)
+                s = 1 if bp.polarity == "NPN" else -1
+                din_q = {"CJE": str(bp.Cje or 0), "VJE": str(bp.Vje or "0.75"),
+                         "MJE": str(bp.Mje or "0.33"), "CJC": str(bp.Cjc or 0),
+                         "VJC": str(bp.Vjc or "0.75"), "MJC": str(bp.Mjc or "0.33"),
+                         "TF": str(bp.Tf or 0), "TR": str(bp.Tr or 0),
+                         "FC": str(bp.Fc or "0.5"), "CJS": "0", "VJS": "0.75",
+                         "MJS": "0"}
+                add_caps(c, capacidades.de_bjt(din_q, s * vbe0, s * (vb0 - vc0),
+                                               Decimal(0), gf, gr))
         elif t == "M":
             try:
                 mp = extract_mosfet_params(c)
@@ -821,9 +852,39 @@ def solve_small_signal_ac(
                 g_mb=gmb,
                 jacobian=jac,
             ))
-            if din:
+            if getattr(mp, "model", "L1") == "L2":
+                # MOS2: Meyer en el OP (2*C(x)+solape: estado0+estado1 del
+                # AC de ngspice) + uniones por superficie, desde el motor
+                from academic_core.domain.circuits.mna.mosfet_nivel2 import (
+                    mos2_meyer_caps,
+                )
+                _cm = mos2_meyer_caps(vd0, vg0, vs0, vb0, mp, ctx)
+                if _cm is None:
+                    return SmallSignalACResult(
+                        status=ACStatus.DIVERGED,
+                        diagnostics=(f"{c.ref}: Meyer no finito en el OP",))
+                s = 1 if mp.polarity == "NMOS" else -1
+                din_m = {"CGS": str(2 * _cm[0] + mp.Cgso * mp.W),
+                         "CGD": str(2 * _cm[1] + mp.Cgdo * mp.W),
+                         "CGB": str(2 * _cm[2] + mp.Cgbo * mp.Le),
+                         "CBD": str(mp.Cbd * mp.Ad), "CBS": str(mp.Cbs * mp.As),
+                         "PB": str(mp.Pb), "MJ": str(mp.Mj), "FC": str(mp.Fc)}
+                add_caps(c, capacidades.de_mos(din_m, s * (vb0 - vd0), s * (vb0 - vs0)))
+            elif din:
                 s = 1 if mp.polarity == "NMOS" else -1
                 add_caps(c, capacidades.de_mos(din, s * (vb0 - vd0), s * (vb0 - vs0)))
+            if getattr(mp, "model", "L1") == "L1" and mp.Tox > 0:
+                # Meyer de nivel 1 (2*C en el OP, como L2) sobre lo anterior
+                from academic_core.domain.circuits.mna.mosfet_nivel2 import (
+                    mos1_meyer_caps,
+                )
+                _cm1 = mos1_meyer_caps(vd0, vg0, vs0, vb0, mp, ctx)
+                if _cm1 is None:
+                    return SmallSignalACResult(
+                        status=ACStatus.DIVERGED,
+                        diagnostics=(f"{c.ref}: Meyer (L1) no finito en el OP",))
+                add_caps(c, [("G", "S", 2 * _cm1[0]), ("G", "D", 2 * _cm1[1]),
+                             ("G", "B", 2 * _cm1[2])])
         elif t == "J":
             try:
                 jp = extract_jfet_params(c)
@@ -859,6 +920,12 @@ def solve_small_signal_ac(
             if din:
                 s = 1 if jp.polarity == "NCHAN" else -1
                 add_caps(c, capacidades.de_jfet(din, s * (vg0 - vs0), s * (vg0 - vd0)))
+            elif jp.Cgs is not None or jp.Cgd is not None:
+                s = 1 if jp.polarity == "NCHAN" else -1
+                din_j = {"CGS": str(jp.Cgs or 0), "CGD": str(jp.Cgd or 0),
+                         "PB": str(jp.Pb or 1), "FC": str(jp.Fc or "0.5"),
+                         "M": "0.5"}
+                add_caps(c, capacidades.de_jfet(din_j, s * (vg0 - vs0), s * (vg0 - vd0)))
 
     # 5. Build Complex Small-Signal MNA Problem
     nodes = tuple(sorted(n for n in circuit.nets if n != ground))
@@ -1012,6 +1079,13 @@ def solve_small_signal_ac(
         elif t == "Q":
             bp = bjt_map[c.ref.upper()]
             jac = bp.jacobian
+            _delta_ptf = None
+            if bp.ptf_tau:
+                _gm_go = ctx.add(jac[0][1], jac[0][0])
+                _arg = ctx.multiply(omega, bp.ptf_tau)
+                _delta_ptf = DecimalComplex(
+                    ctx.multiply(_gm_go, ctx.subtract(decimal_cos(_arg, ctx), Decimal(1))),
+                    ctx.minus(ctx.multiply(_gm_go, decimal_sin(_arg, ctx))))
             pin_nets = (c.pins["C"], c.pins["B"], c.pins["E"])
             pin_indices = tuple(idx(net) for net in pin_nets)
             for r in range(3):
@@ -1023,6 +1097,10 @@ def solve_small_signal_ac(
                     if col_idx is None:
                         continue
                     j_val = DecimalComplex(jac[r][s], Decimal(0))
+                    if _delta_ptf is not None and r == 0 and s == 1:
+                        j_val = j_val + _delta_ptf
+                    elif _delta_ptf is not None and r == 0 and s == 2:
+                        j_val = j_val - _delta_ptf
                     matrix[row_idx][col_idx] = matrix[row_idx][col_idx] + j_val
 
         elif t == "M":
@@ -1256,6 +1334,13 @@ def solve_small_signal_ac(
             vb = node_v(c.pins["B"])
             ve = node_v(c.pins["E"])
             ic = DecimalComplex(jac[0][0], Decimal(0)) * vc + DecimalComplex(jac[0][1], Decimal(0)) * vb + DecimalComplex(jac[0][2], Decimal(0)) * ve
+            if bp.ptf_tau:
+                _gm_go2 = ctx.add(jac[0][1], jac[0][0])
+                _arg2 = ctx.multiply(omega, bp.ptf_tau)
+                _delta2 = DecimalComplex(
+                    ctx.multiply(_gm_go2, ctx.subtract(decimal_cos(_arg2, ctx), Decimal(1))),
+                    ctx.minus(ctx.multiply(_gm_go2, decimal_sin(_arg2, ctx))))
+                ic = ic + _delta2 * (vb - ve)
             ib = DecimalComplex(jac[1][0], Decimal(0)) * vc + DecimalComplex(jac[1][1], Decimal(0)) * vb + DecimalComplex(jac[1][2], Decimal(0)) * ve
             ie = DecimalComplex(jac[2][0], Decimal(0)) * vc + DecimalComplex(jac[2][1], Decimal(0)) * vb + DecimalComplex(jac[2][2], Decimal(0)) * ve
 

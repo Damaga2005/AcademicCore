@@ -306,7 +306,8 @@ def _estado_final(circuito: Circuit, res, i: int = -1) -> dict:
     return out
 
 
-def _config(metodo, dur, h, adaptativo, reltol, abstol, t0, continuacion=None):
+def _config(metodo, dur, h, adaptativo, reltol, abstol, t0, continuacion=None,
+            cargas_previas=None, reiniciar_orden=False):
     from academic_core.domain.circuits.mna.transient import TransientConfig
     if adaptativo:
         hmax = min(h, dur)
@@ -318,11 +319,15 @@ def _config(metodo, dur, h, adaptativo, reltol, abstol, t0, continuacion=None):
         return TransientConfig(method=metodo, tstop=dur, h_init=h0,
                                h_min=hmin, h_max=hmax, reltol=reltol,
                                abstol=abstol, adaptive=True, t_origin=t0,
-                               continuation=continuacion)
+                               continuation=continuacion,
+                               cargas_previas=cargas_previas,
+                               reiniciar_orden=reiniciar_orden)
     hh = min(h, dur)
     return TransientConfig(method=metodo, tstop=dur, h_init=hh, h_min=hh, h_max=hh,
                            reltol=Decimal("1e-9"), abstol=Decimal("1e-12"),
-                           adaptive=False, t_origin=t0, continuation=continuacion)
+                           adaptive=False, t_origin=t0, continuation=continuacion,
+                           cargas_previas=cargas_previas,
+                           reiniciar_orden=reiniciar_orden)
 
 
 class _Branin:
@@ -617,11 +622,23 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
             if branin is not None:
                 for ref in branin.lineas:
                     branin.hist[ref] = [list(col) for col in ics[ref]]
+    hay_cargas_gp = any(
+        (c.type.upper() == "Q" and bool({"Cje", "Cjc", "Tf", "Tr"} & set(c.parameters or {})))
+        or (c.type.upper() == "D" and bool({"Tt", "Cjo"} & set(c.parameters or {})))
+        for c in circuito.components)
     for k, (a, b) in enumerate(zip(limites, limites[1:])):
         if desde is not None and k < desde:
             continue
         punto("TRAN: trozo", k, len(limites) - 1)
         sigue = continuacion if (k > 0 and a not in reales) else None
+        cargas_previas = None
+        if sigue is None and continuacion is not None and hay_cargas_gp:
+            cargas_previas = {"dyn_q": getattr(continuacion, "dyn_q", {}),
+                              "dyn_qd": getattr(continuacion, "dyn_qd", {}),
+                              "dyn_qm": getattr(continuacion, "dyn_qm", {}),
+                              "dyn_qj": getattr(continuacion, "dyn_qj", {}),
+                              "dyn_qp": getattr(continuacion, "dyn_qp", {}),
+                              "x": continuacion.x} or None
         if motor == "rapido":
             res = _tramo_rapido(_fuentes_del_trozo(circuito, a, b), ics, metodo, h, a, b)
         else:
@@ -629,7 +646,9 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
             if branin is not None:
                 tramo = branin.tramo(tramo, a, b)
             res = solve_transient(tramo, _config(metodo, b - a, h, adaptativo, reltol,
-                                                 abstol, a, sigue))
+                                                 abstol, a, sigue,
+                                                 cargas_previas=cargas_previas,
+                                                 reiniciar_orden=False))
         if res.status == TransientStatus.TIMESTEP_TOO_SMALL:
             raise SimulacionPasoMinimo(
                 f"transitorio {metodo} en el trozo [{a}, {b}] s: el paso adaptativo "
@@ -713,9 +732,20 @@ def _tramo_rapido(tramo: Circuit, ics: dict, metodo: str, h: Decimal, a: Decimal
     # líneas ideales (§8.13): su historia de los últimos TD pasa de un trozo al siguiente
     hist = {r: tuple(tuple(float(x) for x in col) for col in v)
             for r, v in ics.items() if tipos.get(r) == "Z"}
+    # cargas GP entre trozos: estado interno que no va en vc/il (como la
+    # historia de las líneas, viaja en `ics` con clave propia)
+    dyn_qf = {r[len("__dyn_qf__"):]: tuple(float(x) for x in v)
+              for r, v in ics.items() if r.startswith("__dyn_qf__")}
+    dyn_qp = {r[len("__dyn_qp__"):]: tuple(float(x) for x in v)
+              for r, v in ics.items() if r.startswith("__dyn_qp__")}
     try:
-        inicio = R.estado_inicial(sis, "estado" if ics else "dc", vc, il, float(a), hist)
-        inicio = inicio + (hist,)
+        if dyn_qf and "__x__" in ics and len(ics["__x__"]) == sis.n:
+            inicio = (tuple(float(v) for v in ics["__x__"]),
+                      dict(ics.get("__icap__", {})),
+                      dict(ics.get("__vlv__", {})), hist, dyn_qf, dyn_qp or None)
+        else:
+            inicio = R.estado_inicial(sis, "estado" if ics else "dc", vc, il, float(a), hist)
+            inicio = inicio + (hist, dyn_qf or None, dyn_qp or None)
         dur = b - a
         hh = min(h, dur)
         n = int(dur // hh)
@@ -737,6 +767,15 @@ def _tramo_rapido(tramo: Circuit, ics: dict, metodo: str, h: Decimal, a: Decimal
     for ref, k, _l in sis.bobs:
         final[ref.upper()] = Decimal(repr(x[k]))
     final.update(tr.final[2])
+    if len(tr.final) > 3 and tr.final[3]:
+        for ref_q, vals_q in tr.final[3].items():
+            final[f"__dyn_qf__{ref_q}"] = tuple(Decimal(repr(v)) for v in vals_q)
+    if len(tr.final) > 4 and tr.final[4]:
+        for ref_p, vals_p in tr.final[4].items():
+            final[f"__dyn_qp__{ref_p}"] = tuple(Decimal(repr(v)) for v in vals_p)
+        final["__x__"] = tuple(Decimal(repr(v)) for v in x[:sis.n])
+        final["__icap__"] = dict(tr.final[0])
+        final["__vlv__"] = dict(tr.final[1])
     return SimpleNamespace(status=TransientStatus.COMPLETED, times=tiempos,
                            node_trajectories=nudos, inductor_currents=corrientes,
                            diagnostics=(), estado_final=final)
