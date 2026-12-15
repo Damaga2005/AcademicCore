@@ -1,31 +1,31 @@
 {
   "provenance": [
     {
-      "bytes": 165769,
+      "bytes": 165874,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "d689a030f9deb4e99676d2fafb7bc374bbadcfda09f49094bac30ecb43bc468b",
+      "sha256": "8669b82810a34a7e984b98e03e2732b0503afe176ade70d07d5d0d00fdc90ae2",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 21142,
+      "bytes": 21725,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "cf1fcf00b33e9316fb27807b0a220888c1ff9a0e18104df1c25cd195e343ce68",
+      "sha256": "e8e8b77f3d53acff50f8c32c269a15bfc06ff30e188ce55e383c5b9049f05780",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 242181,
+      "bytes": 244015,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "50258314ff24d72e7d706e21c0c7372a44fc1acb6f72adc39a70828c2773c0fd",
+      "sha256": "832629ed50e1f115de5fdc96c66dd30beebf3235175506d8ec43bb0c298ea04b",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 116273,
+      "bytes": 116272,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "ec8b764970db998838b0b10aaaa305a8cbc1bd9abd7527a14cfdf33e5bd055e3",
+      "sha256": "f34759b284b262398219e903042380cfd94c5519beb58ce029c6e50e9b1be032",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -497,12 +497,18 @@
       "status_code": "implemented"
     },
     {
-      "evidence": "Panel por familias (capas 30–38) + pestaña «Misión y sistemas» con Workbench inicial operable (capa 42) e historial persistente JSONL (capa 43) + globo wireframe ortográfico giratorio interactivo con arrastre y trayectoria del resultado (capa 48) con huella de cobertura y terminador solar (capa 49) con sombreado día/noche por muestreo y flecha solar (capa 52), huellas de cobertura sobre la trayectoria y estación terrena con LOS visible (capa 81); ventanas de visibilidad con bordes refinados por slerp dibujadas sobre la trayectoria (capa 94); sombra de eclipse dibujada (capa 100) y resumen en pantalla pases/sombra (capa 101); plano orbital y punto subsolar dibujados con declinación en el resumen (capa 110); intervalos de eclipse marcados y resumidos en pantalla (capa 111); resumen con próximo pase GS y subpunto en pantalla (capa 114); banda crepuscular a −6° y flecha de rumbo en cabeza (capa 115); nodo ascendente marcado y lectura altitud/velocidad de cabeza (capa 117); nodo descendente, vértice y periodo estimado en el resumen (capa 118); círculo de cobertura de la estación y argumento de latitud de la cabeza (capa 119); inclinación y extremos de altitud con marcadores perigeo/apogeo (capa 120); beta orbital, AR del nodo ascendente y alcance inclinado a la estación (capa 121); argumento del perigeo y anomalía verdadera por muestras (guarda e≥0,01) (capa 122); acimut GS y margen de sombra de la cabeza (capa 123); longitud de trayectoria y semieje aproximado por muestras (capa 124); tiempo estimado al nodo ascendente y momento angular de la cabeza (capa 125); anomalía media por muestras (guarda e≥0,01) (capa 126); rev/día y tiempo estimado desde el perigeo (guarda e≥0,01) (capa 127); tiempos estimados al nodo descendente y al próximo perigeo (guarda e≥0,01) (capa 129); tiempos estimados al apogeo y desde el apogeo (guarda e≥0,01) (capa 131); ángulo de vuelo por cuerda y punto subsolar (capa 132); velocidades radial/transversal por cuerda de la cabeza (capa 133); elevación y velocidad radial GS de la cabeza (capa 135); radio angular terrestre y elevación solar de la cabeza (capa 137); tasas de latitud/longitud del subpunto (lon con wrap) (capa 139); periodo kepleriano desde el semieje por muestras (capa 141); velocidad vis-viva y energía orbital específica (capa 143); semilato recto estimado por momentos angulares de cuerda (capa 145); velocidades circular y de escape en la cabeza (capa 147); semieje menor y desplazamiento focal por muestras (capa 149); tasa de anomalía verdadera por muestras (guarda e≥0,01) (capa 151); tasa de anomalía media por muestras (guarda e≥0,01) (capa 153); anomalía excéntrica por muestras (guarda e≥0,01) (capa 155); tasa de anomalía excéntrica por muestras (guarda e≥0,01) (capa 157); tasa del argumento de latitud por muestras (capa 159); tasa de acimut GS por muestras (capa 161); tasa de elevación GS por muestras (capa 163); ángulo central GS y margen al horizonte de la cabeza (capa 165); tasas de ángulo central y margen al horizonte GS (capa 167); distancia horizontal y ángulo cenital GS de la cabeza (capa 169); altura vertical GS de la cabeza (capa 171); componentes norte/este del alcance GS (capa 173); tasas norte/este del alcance GS (capa 175); tasa vertical del alcance GS (capa 177); velocidad superficial del subpunto por cuerda esférica (capa 179); velocidad angular y arco del subpunto (capa 181); arco total y recorrido angular del subpunto (capa 183); dirección del momento angular (RA/Dec) del plano orbital (capa 185); fracción orbital cubierta y span temporal de las muestras (capa 187); vector momento angular por componentes (capa 189); vector velocidad por componentes (capa 191); energías cinética y potencial específicas de la cabeza (capa 193); energía específica total por cuerda/potencial (capa 195); tasa de margen de eclipse y tiempo estimado de entrada en sombra (capa 197); tiempo estimado de salida de sombra (capa 199); movimiento medio kepleriano por semieje (capa 201); razón periodo Kepler/muestras (capa 203); movimiento medio por muestras y cenit solar de la cabeza (capa 205); vectores posición y alcance de la cabeza (capa 207); dirección a la estación desde la cabeza (capa 209); tasa de la dirección a la estación (capa 211); tasa del vector alcance GS (capa 213); ángulos Sol-estación y Sol-dirección a estación (capa 215); acimut y elevación de la estación desde la cabeza (capa 217); ángulos normal/plano-Sol (capa 219); tasas de acimut y elevación de la estación desde la cabeza (capa 221); anomalía verdadera desde la excéntrica (capa 225); anomalía verdadera desde la media (Newton) y conversiones M↔E (capas 227/228) y movimiento medio en rad/s (capa 230) y duración en sombra (capas 231/232) y tiempo entre anomalías medias (capa 233) y tasa de anomalía verdadera kepleriana (capa 234) y tasa de E kepleriana (capa 235) y velocidad radial kepleriana (capa 237) y velocidad transversa kepleriana (capa 238) y velocidad kepleriana (capa 239) y ángulo de vuelo kepleriano (capa 241) y radio kepleriano (capa 243) y duración total de pases (capa 245) y altitud kepleriana (capa 247) y momento angular kepleriano (capa 249) y radio desde la verdadera (capa 251) y altitud desde la verdadera (capa 253) y velocidades desde la verdadera (capa 262) y esfera 3D texturizada con landmask Natural Earth (capa 264) y traza orbital sobre la esfera (capa 265) y conversiones desde la media (capa 278) y tasas keplerianas de M/u (capa 279); texturas/3D completo: no",
-      "evidence_paths": [],
-      "evidence_refs": [],
+      "evidence": "Panel por familias (capas 30–38) + pestaña «Misión y sistemas» con Workbench inicial operable (capa 42) e historial persistente JSONL (capa 43) + globo wireframe ortográfico giratorio interactivo con arrastre y trayectoria del resultado (capa 48) con huella de cobertura y terminador solar (capa 49) con sombreado día/noche por muestreo y flecha solar (capa 52), huellas de cobertura sobre la trayectoria y estación terrena con LOS visible (capa 81); ventanas de visibilidad con bordes refinados por slerp dibujadas sobre la trayectoria (capa 94); sombra de eclipse dibujada (capa 100) y resumen en pantalla pases/sombra (capa 101); plano orbital y punto subsolar dibujados con declinación en el resumen (capa 110); intervalos de eclipse marcados y resumidos en pantalla (capa 111); resumen con próximo pase GS y subpunto en pantalla (capa 114); banda crepuscular a −6° y flecha de rumbo en cabeza (capa 115); nodo ascendente marcado y lectura altitud/velocidad de cabeza (capa 117); nodo descendente, vértice y periodo estimado en el resumen (capa 118); círculo de cobertura de la estación y argumento de latitud de la cabeza (capa 119); inclinación y extremos de altitud con marcadores perigeo/apogeo (capa 120); beta orbital, AR del nodo ascendente y alcance inclinado a la estación (capa 121); argumento del perigeo y anomalía verdadera por muestras (guarda e≥0,01) (capa 122); acimut GS y margen de sombra de la cabeza (capa 123); longitud de trayectoria y semieje aproximado por muestras (capa 124); tiempo estimado al nodo ascendente y momento angular de la cabeza (capa 125); anomalía media por muestras (guarda e≥0,01) (capa 126); rev/día y tiempo estimado desde el perigeo (guarda e≥0,01) (capa 127); tiempos estimados al nodo descendente y al próximo perigeo (guarda e≥0,01) (capa 129); tiempos estimados al apogeo y desde el apogeo (guarda e≥0,01) (capa 131); ángulo de vuelo por cuerda y punto subsolar (capa 132); velocidades radial/transversal por cuerda de la cabeza (capa 133); elevación y velocidad radial GS de la cabeza (capa 135); radio angular terrestre y elevación solar de la cabeza (capa 137); tasas de latitud/longitud del subpunto (lon con wrap) (capa 139); periodo kepleriano desde el semieje por muestras (capa 141); velocidad vis-viva y energía orbital específica (capa 143); semilato recto estimado por momentos angulares de cuerda (capa 145); velocidades circular y de escape en la cabeza (capa 147); semieje menor y desplazamiento focal por muestras (capa 149); tasa de anomalía verdadera por muestras (guarda e≥0,01) (capa 151); tasa de anomalía media por muestras (guarda e≥0,01) (capa 153); anomalía excéntrica por muestras (guarda e≥0,01) (capa 155); tasa de anomalía excéntrica por muestras (guarda e≥0,01) (capa 157); tasa del argumento de latitud por muestras (capa 159); tasa de acimut GS por muestras (capa 161); tasa de elevación GS por muestras (capa 163); ángulo central GS y margen al horizonte de la cabeza (capa 165); tasas de ángulo central y margen al horizonte GS (capa 167); distancia horizontal y ángulo cenital GS de la cabeza (capa 169); altura vertical GS de la cabeza (capa 171); componentes norte/este del alcance GS (capa 173); tasas norte/este del alcance GS (capa 175); tasa vertical del alcance GS (capa 177); velocidad superficial del subpunto por cuerda esférica (capa 179); velocidad angular y arco del subpunto (capa 181); arco total y recorrido angular del subpunto (capa 183); dirección del momento angular (RA/Dec) del plano orbital (capa 185); fracción orbital cubierta y span temporal de las muestras (capa 187); vector momento angular por componentes (capa 189); vector velocidad por componentes (capa 191); energías cinética y potencial específicas de la cabeza (capa 193); energía específica total por cuerda/potencial (capa 195); tasa de margen de eclipse y tiempo estimado de entrada en sombra (capa 197); tiempo estimado de salida de sombra (capa 199); movimiento medio kepleriano por semieje (capa 201); razón periodo Kepler/muestras (capa 203); movimiento medio por muestras y cenit solar de la cabeza (capa 205); vectores posición y alcance de la cabeza (capa 207); dirección a la estación desde la cabeza (capa 209); tasa de la dirección a la estación (capa 211); tasa del vector alcance GS (capa 213); ángulos Sol-estación y Sol-dirección a estación (capa 215); acimut y elevación de la estación desde la cabeza (capa 217); ángulos normal/plano-Sol (capa 219); tasas de acimut y elevación de la estación desde la cabeza (capa 221); anomalía verdadera desde la excéntrica (capa 225); anomalía verdadera desde la media (Newton) y conversiones M↔E (capas 227/228) y movimiento medio en rad/s (capa 230) y duración en sombra (capas 231/232) y tiempo entre anomalías medias (capa 233) y tasa de anomalía verdadera kepleriana (capa 234) y tasa de E kepleriana (capa 235) y velocidad radial kepleriana (capa 237) y velocidad transversa kepleriana (capa 238) y velocidad kepleriana (capa 239) y ángulo de vuelo kepleriano (capa 241) y radio kepleriano (capa 243) y duración total de pases (capa 245) y altitud kepleriana (capa 247) y momento angular kepleriano (capa 249) y radio desde la verdadera (capa 251) y altitud desde la verdadera (capa 253) y velocidades desde la verdadera (capa 262) y esfera 3D texturizada con landmask Natural Earth (capa 264) y traza orbital sobre la esfera (capa 265) y conversiones desde la media (capa 278) y tasas keplerianas de M/u (capa 279) y visor WebGL (`src/academic_core/ui/globe3d_demo.html`, capa 281) con la misma landmask real Natural Earth, traza SGP4 suavizada Catmull-Rom (181 muestras sobre los 19 puntos del motor del widget, sin alterar los datos), distancia responsive `fitDist` y calibración por píxeles en Chromium del harness: error total 79 (suma RGB) sobre 8 puntos lon/lat frente a la PNG (flipY=true, rotY=0; tierra exacta [255,255,255]), con test `tests/test_aero_globe3d_web.py`; límites declarados: three.js 0.160.0 desde CDN (requiere red) y render Qt offscreen sin verificar por píxeles en esta máquina",
+      "evidence_paths": [
+        "tests/test_aero_globe3d_web.py"
+      ],
+      "evidence_refs": [
+        "src/academic_core/ui/globe3d_demo.html",
+        "fitDist",
+        "tests/test_aero_globe3d_web.py"
+      ],
       "req_id": "AE-UI-001",
-      "status": "PARCIAL",
-      "status_code": "partial"
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
     },
     {
       "evidence": "`mission_report_markdown`/`mission_report_from_budgets` en `system_model.py` (capa 42) e informe completo `mission_full_report_markdown` con márgenes, detalle por subsistema y anexos de sectores (capa 87); datos de telemetría real: no",
@@ -522,10 +528,10 @@
   "source": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
   "summary": {
     "by_status_code": {
-      "basic": 23,
+      "basic": 24,
       "implemented": 5,
       "oracle": 3,
-      "partial": 4
+      "partial": 3
     },
     "total": 35
   }
