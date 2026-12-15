@@ -43,3 +43,42 @@ Huecos §21.3 (b) por bloque (filas CI-9 a CI-12 del catálogo): CI-9 (DE y CA),
 
 ## 5. Registro de avances
 - 2026-12-15: inventario cuantificado (260 ítems; 126 con límite; 172 oráculo no evaluado) y auditoría de ficheros de examen ya presentes (tabla §2). Siguiente por franjas: (a) exámenes/soluciones oficiales por bloque (§21.3 b, RF/PW/CT/ME), (b) clasificación ítem a ítem del oráculo (172), (c) CI-8 fichas, (d) CI-12 UI 12.1/12.4.
+
+
+## 6. Franja §21.3 (b) RF: UCSB ECE145A/218A 2014 (2026-12-15)
+
+Fuente oficial (dominio `ucsb.edu`, carpeta `exam_solutions` del profesor Rodwell):
+<https://web.ece.ucsb.edu/Faculty/rodwell/Classes/ECE218a/exam_solutions/2014_MT_solution.pdf> —
+Mid-Term 12-nov-2014, ECE145A (undergrad) / ECE218A (graduate), soluciones manuscritas del profesor
+(PDF escaneado sin capa de texto; leído por páginas). El examen declara «5% accuracy is fine».
+Verificación previa en scratch contra el motor y test
+`tests/test_circuits_ci10_examen_ucsb_ece218a_2014.py` (**5 passed**):
+
+| Caso | Clave oficial | Motor | Resultado |
+|---|---|---|---|
+| P1b: línea Z0=29 Ω, τ=250 ps, RL=150 Ω | Γ(DC)=0.5 → RL=150; Γ(1 GHz)=−0.8 → Zin=5.55 Ω, Z0=√(150·5.55)=29 Ω | Γ(DC)=0.5000; Γ(1 GHz)=−0.7983 (Zin=5.6067) | pasa (tolerancia 0.01) |
+| P1c: línea Z0=50 Ω, τ=250 ps, RL=150 Ω | Γ(1 GHz)=−0.5 → Zin=16.66 Ω, Z0=50 Ω | Γ(1 GHz)=−0.5000 (Zin=16.6667) | pasa |
+| P3b: microstrip 3 cm/5 mm/1 mm, εr=1 (Z0=75.4, τ=100 ps, C=1.333 pF, L=7.54 nH), RL=1 | Zin(100 MHz) ≈ 1+j4.74 Ω (aprox. lumped) | 1.0040+j4.7430 Ω (línea exacta) | pasa |
+| P3c: idem a 2.5 GHz (λ/4) | Zin ≈ 5.74 kΩ manuscrito | 5685.2 Ω con Z0=75.4 y vp=3e8 exactos (=Z0²/RL) | pasa al 2%: la clave manuscrita difiere un 1% de su propio 75.4²=5685; se registra la discrepancia, no se fuerza |
+| P4: ZA≈2+j2.3 (100+j115 Ω) a 1 GHz → 50 Ω | serie Cs=1.59 pF (1ª sol.) o Ls=15.9 nH (2ª), leídos de la carta | `lc_match`: Xs=−95.46 Ω → Cs=1.667 pF (4.8%); Xs=+95.46 Ω → Ls=15.19 nH (4.4%) | pasa al 5% del examen; el elemento shunt difiere del manuscrito porque el punto B se eligió sobre lecturas de carta (g≈0.2): ambas redes adaptan exactamente la carga exacta, se aserta solo el elemento serie |
+
+Notas de método: P3a no entra como test —el motor de microstrip no reproduce la aproximación
+«ignoring fringing» del examen—; sus totales oficiales (C=1.333 pF, L=7.54 nH) se transcriben en
+P3b como datos del enunciado. Problemas 2 (parámetros Y/S simbólicos) y 5 (cascada S simbólica)
+quedan catalogados sin test en esta franja: sus claves son expresiones algebraicas, no valores.
+
+Clase de la evidencia: **examen + soluciones oficiales** (dominio oficial universitario).
+Esto cubre §21.3 (b) solo para RF en los casos nombrados; no cierra CI-10 (sin gate propio;
+quedan 16 ítems con límite y la comprobación completa de §21.3 b de RF).
+
+### Búsquedas PW/CT/ME en esta franja (sin resultado utilizable todavía)
+
+- Buscador integrado: HTTP 402/429 en todas las consultas. DuckDuckGo: reto antibot (202).
+  Bing: resultados de diccionarios por locale. Google solo vía navegador real.
+- PW («power electronics exam solutions»): guías docentes y programas (Zaragoza, UT Austin,
+  Pittsburgh…), ningún examen con soluciones oficiales descargable.
+- CT: manuales de soluciones de libros (Nise, Ogata) y el *Supplemental Exercises and Solutions*
+  de Caltech CDS (`cds.caltech.edu`, material oficial de curso, no examen): candidato de otra
+  clase, sin verificar en esta franja.
+- ME: sin resultados parseables en la única consulta completada.
+Quedan para la siguiente franja, con búsqueda por repositorios oficiales concretos.
