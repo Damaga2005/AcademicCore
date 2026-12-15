@@ -238,13 +238,15 @@ def extract_mosfet_params(comp: Component) -> MOSParams:
         if isinstance(_mv, str) and _mv.upper() == MODEL_L2:
             return _extract_l2(comp, params)
         return _extract_ekv(comp, params)
-    _opt_l1 = {PARAM_TOX, PARAM_W, PARAM_LE} & set(params)
+    _opt_l1 = {PARAM_TOX, PARAM_W, PARAM_LE, PARAM_ISBD, PARAM_ISBS,
+               PARAM_VT} & set(params)
     if set(params) - _opt_l1 != REQUIRED_PARAMS or not REQUIRED_PARAMS <= set(params):
         raise InvalidCircuitError(
             f"{comp.ref}: MOSFET needs exactly parameters "
             f"{sorted(REQUIRED_PARAMS)} (plus optional Tox/W/Le for Meyer "
             f"charges), got {sorted(params)}")
-    if _opt_l1 and _opt_l1 != {PARAM_TOX, PARAM_W, PARAM_LE}:
+    if {PARAM_TOX, PARAM_W, PARAM_LE} & _opt_l1 and \
+            _opt_l1 & {PARAM_TOX, PARAM_W, PARAM_LE} != {PARAM_TOX, PARAM_W, PARAM_LE}:
         raise InvalidCircuitError(
             f"{comp.ref}: MOSFET Tox/W/Le (Meyer charges) go together, "
             f"got {sorted(_opt_l1)}")
@@ -296,6 +298,7 @@ def extract_mosfet_params(comp: Component) -> MOSParams:
         base[key] = val
 
     _tox_wl = {PARAM_TOX: Decimal(0), PARAM_W: Decimal(0), PARAM_LE: Decimal(0)}
+    _dims_l1 = {PARAM_TOX: None, PARAM_W: None, PARAM_LE: None}
     for _k in _opt_l1:
         _raw = params[_k]
         if not isinstance(_raw, Quantity):
@@ -303,10 +306,12 @@ def extract_mosfet_params(comp: Component) -> MOSParams:
                 f"{comp.ref}: MOSFET parameter {_k!r} must be a Quantity, "
                 f"got {type(_raw).__name__}")
         from academic_core.domain.circuits.units import LENGTH as _LENGTH
-        if _raw.dimension != _LENGTH:
+        _dim_k = {PARAM_ISBD: CURRENT, PARAM_ISBS: CURRENT,
+                  PARAM_VT: VOLTAGE}.get(_k, _LENGTH)
+        if _raw.dimension != _dim_k:
             raise InvalidCircuitError(
                 f"{comp.ref}: MOSFET parameter {_k!r} has wrong dimension "
-                f"(got {_raw.format()}, need dimension {_LENGTH})")
+                f"(got {_raw.format()}, need dimension {_dim_k})")
         _v = _raw.to_base()
         if not _v.is_finite() or _v <= 0:
             raise InvalidCircuitError(
@@ -322,6 +327,9 @@ def extract_mosfet_params(comp: Component) -> MOSParams:
         Tox=_tox_wl[PARAM_TOX],
         W=_tox_wl[PARAM_W],
         Le=_tox_wl[PARAM_LE],
+        Isbd=_tox_wl.get(PARAM_ISBD, Decimal(0)),
+        Isbs=_tox_wl.get(PARAM_ISBS, Decimal(0)),
+        Vtsub=_tox_wl.get(PARAM_VT, VT_SUB_DEFAULT),
     )
 
 
@@ -688,7 +696,7 @@ def mos_terminal_currents(
         idc = ctx.multiply(s, idm)
         isc = ctx.minus(idc)
         ibc = Decimal(0)
-        if p.model == MODEL_L2 and (p.Isbd > 0 or p.Isbs > 0):
+        if (p.Isbd > 0 or p.Isbs > 0):
             sub = _l2_substrate_diodes(vd, vg, vs, vb, p, ctx)
             if sub is None:
                 inf = Decimal("Infinity")
@@ -719,7 +727,7 @@ def mos_conductances(
     # s^2 = 1 folds the polarity out of gm/gds; gmb = -gmb_num.
     try:
         gmb = ctx.minus(gmb_n)
-        if p.model == MODEL_L2 and (p.Isbd > 0 or p.Isbs > 0):
+        if (p.Isbd > 0 or p.Isbs > 0):
             sub = _l2_substrate_diodes(vd, vg, vs, vb, p, ctx)
             if sub is None:
                 return None
@@ -759,7 +767,7 @@ def mos_jacobian(
         j_s = tuple(ctx.minus(v) for v in j_d)
         zero4 = (Decimal(0), Decimal(0), Decimal(0), Decimal(0))
         j_b = zero4
-        if p.model == MODEL_L2 and (p.Isbd > 0 or p.Isbs > 0):
+        if (p.Isbd > 0 or p.Isbs > 0):
             sub = _l2_substrate_diodes(vd, vg, vs, vb, p, ctx)
             if sub is None:
                 return None

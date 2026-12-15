@@ -557,6 +557,21 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
                     params["Tox"] = _q(_tox, "m")
                     params["W"] = _q(w, "m")
                     params["Le"] = _q(leff, "m")
+                # diodos de sustrato L1 (como L2): JS x Ad/As o IS (defecto 1e-14)
+                _ad1 = _num(instancia["AD"], entorno, f"{ref}.AD") if "AD" in instancia else Decimal(0)
+                _as1 = _num(instancia["AS"], entorno, f"{ref}.AS") if "AS" in instancia else Decimal(0)
+                _js1 = _num(crudos.get("JS", "0"), entorno, f"{ref}.JS")
+                _is1 = _num(crudos.get("IS", "1e-14"), entorno, f"{ref}.IS")
+                if _js1 < 0 or _is1 < 0:
+                    raise EntradaInvalida(f"{ref}: IS/JS < 0")
+                if _js1 > 0 and _ad1 > 0 and _as1 > 0:
+                    _isbd1, _isbs1 = _js1 * _ad1, _js1 * _as1
+                else:
+                    _isbd1 = _isbs1 = _is1
+                if _isbd1 > 0 or _isbs1 > 0:
+                    params["Isbd"] = _q(_isbd1, "A")
+                    params["Isbs"] = _q(_isbs1, "A")
+                    params["Vt"] = _q(VT_TNOM, "V")
         else:  # J
             vto = val["VTO"]
             if vto >= 0:

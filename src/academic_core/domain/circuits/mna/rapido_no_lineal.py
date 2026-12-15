@@ -140,7 +140,8 @@ def _params_mos(comp):
     return _F(polarity=p.polarity, Kp=float(p.Kp), Vto=float(p.Vto),
               Lambda=float(p.Lambda), Phi=float(p.Phi), Gamma=float(p.Gamma),
               model=p.model, N=float(p.N), Ut=float(p.Ut),
-              Tox=float(p.Tox), W=float(p.W), Le=float(p.Le))
+              Tox=float(p.Tox), W=float(p.W), Le=float(p.Le),
+              Isbd=float(p.Isbd), Isbs=float(p.Isbs), Vtsub=float(p.Vtsub))
 
 
 def _params_jfet(comp):
@@ -630,7 +631,7 @@ def _mos_f(vd, vg, vs, vb, p):
     j_d = (gds, gm, s * d_idm_dvs, -gmb_n)
     j_s = tuple(-v for v in j_d)
     j_b = (0.0,) * 4
-    if getattr(p, "model", "L1") == "L2" and (p.Isbd or p.Isbs):
+    if (p.Isbd or p.Isbs):
         sub = _l2_diodos_f(vd, vs, vb, p)
         if sub is None:
             return None

@@ -711,3 +711,43 @@ def test_ac_meyer_l1_rapido_contra_exacto():
     for (fr, mr), (_fe, me) in zip(rap.puntos, ex.puntos):
         assert abs(float(mr) - float(me)) <= 0.05, (
             f"a {fr} Hz: rápido {mr} dB frente a exacto {me} dB")
+
+@pytest.mark.skipif(_exe() is None, reason="ngspice no esta instalado")
+def test_sustrato_l1_contra_ngspice():
+    from academic_core.domain.circuits.circuits.spice import parse_spice
+
+    for extra, isat in (("", D("1e-14")), ("IS=1e-12", D("1e-12"))):
+        net = ("t\nVd d 0 0\nVg g 0 0\nVb bb 0 0.5\nM1 d g 0 bb MM W=10u L=1u\n"
+               f".model MM NMOS LEVEL=1 KP=2e-5 VTO=1 LAMBDA=0.02 PHI=0.6 GAMMA=0.5 {extra}\n"
+               ".op\n.end\n")
+        circ, _ = parse_spice(net)
+        m1 = [c for c in circ.components if c.type == "M"][0]
+        p = extract_mosfet_params(m1)
+        assert p.Isbd == isat and p.Isbs == isat
+        ng = _corrientes_ngspice(net)
+        idc, _ig, isc, ib = mos_terminal_currents(D(0), D(0), D(0), D("0.5"), p,
+                                                  make_context())
+        for mio, suyo in ((idc, ng["id"]), (isc, ng["is"]), (ib, ng["ib"])):
+            assert abs(mio - suyo) <= D("1e-3") * abs(suyo), (mio, suyo)
+
+
+def test_sustrato_l1_rapido_contra_exacto():
+    from academic_core.domain.circuits.mna import rapido as R
+    from academic_core.domain.circuits.units import VOLTAGE
+
+    c = Circuit("sustl1")
+    c.add(Component("V9", "V", q("0.5 V"), {"+": "b", "-": "0"}))
+    c.add(Component("R1", "R", q("10 kohm"), {"1": "d", "2": "0"}))
+    c.add(Component("M1", "M", None, {"D": "d", "G": "0", "S": "0", "B": "b"},
+                    {"polarity": "NMOS",
+                     "Kp": Quantity(D("2e-4"), _unit1(KP_DIM)), "Vto": q("1 V"),
+                     "Lambda": Quantity(D("0.02"), _unit1(LAMBDA_DIM)),
+                     "Phi": q("0.6 V"), "Gamma": q("0.5"),
+                     "Isbd": Quantity(D("1e-14"), _unit1(CURRENT_DIM)),
+                     "Isbs": Quantity(D("1e-14"), _unit1(CURRENT_DIM)),
+                     "Vt": Quantity(D("0.025864917007157467"), _unit1(VOLTAGE))}))
+    sis = R.ensambla(c)
+    x = R.op(sis)
+    ex = corre(c, Analisis("OP"))
+    vd_ex = float(dict(ex.puntos)["d"])
+    assert abs(sis.tension(x, "d") - vd_ex) <= 1e-6 * max(1.0, abs(vd_ex))

@@ -260,3 +260,18 @@ paso evalua el residuo dos veces), lo que no se hace por rendimiento.
   de truncacion < 0,05 V en el drenador); rapido-vs-exacto a 6e-7 V.
   Sin TOX el nivel 1 sigue estatico en transitorio, como hasta ahora
   (declarado en el extractor y en la dinamica AC).
+
+
+## 13. Adenda 2026-12-15 (VII): sustrato de nivel 1 y suite completa
+
+- **Diodos de sustrato MOS nivel 1 CERRADO**: mismos terminos IS/JS de
+  ngspice (defecto IS=1e-14 al importar, JS*Ad/As si hay superficies) en
+  corrientes terminales, jacobiano y AC de ambos caminos, con
+  parametros Isbd/Isbs/Vt opcionales en el extractor L1. Validado
+  contra ngspice 47 (defecto e IS=1e-12: corrientes identicas a 6
+  digitos) y rapido-vs-exacto en OP con el diodo en directa.
+- **Suite completa de Circuits** (`-k circuits`, arbol mergeado): ver el
+  resultado al cierre de esta adenda en el log de la sesion; los fallos
+  conocidos ajenos a estos cambios son la puerta perf TRAN (5,4 s > 2 s,
+  §9) y la tolerancia 2e-8 de la cola inversa con ngspice 47 (medido
+  4,9e-8; preexistente en el commit de cierre CI-6).

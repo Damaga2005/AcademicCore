@@ -1551,6 +1551,8 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
                     texto += f" {nombre_sp}={b(clave) or 0}"
             if b("Tox") is not None:
                 texto += f" TOX={b('Tox')}"
+            if b("Isbd") is not None and b("Isbd") == b("Isbs"):
+                texto += f" IS={b('Isbd')}"
                 if b("W") is not None and (b("W") != Decimal("0.0001")
                                            or b("Le") != Decimal("0.0001")):
                     aviso = (f"{comp.ref}: TOX de nivel 1 exportado sin W/L en la "
