@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-15 — AerospaceLab: intento Richardson tercer orden documentado (269ª capa)
+
+- Balance armónico simbólico en L1 cierra sobre la familia vertical, no sobre el halo; veredicto negativo registrado (ronda 32), sin afirmar ningún guess Richardson. Solo docs.
+
+
 ## 2026-12-15 — AerospaceLab: guess lineal de bifurcación para el halo (268ª capa)
 
 - Nuevo `cr3bp_halo_guess`: modo lineal vertical en la bifurcación planar con residuo medido (sin afirmar Richardson de tercer orden, no derivado); semilla factorizada compartida con el corrector. Puertas sin cambios (14 + 51).
