@@ -28,4 +28,5 @@ from .optical_pat import OpticalPatResult, optical_pat_budget, OpticalPatFineRes
 from .gnss_ins_navigation import GnssInsResult, gnss_ins_fusion, GnssIns3dResult, StrapdownResult, StrapdownGnssResult, strapdown_gnss_ekf, StrapdownAttitudeGnssResult, strapdown_gnss_ekf_attitude, StrapdownObservabilityResult, strapdown_observability, strapdown_ins_propagate, gnss_ins_fusion_3d  # noqa: E402,F401
 from .mission_operations import MissionOpsResult, mission_operations_simulation, CosimulationResult, coupled_cosimulation, ops_power_thermal_cosimulation, ops_eps_thermal_cosimulation, MissionMcResult, _decode_param, _encode_param, _telemetry_digest, mission_monte_carlo_availability, mission_evidence_export, mission_replay_from_evidence, _pearson, _ranks, _spearman, SensitivityResult, monte_carlo_sensitivity  # noqa: E402,F401
 from .ap8_ae8 import ap8_ae8_integral_flux_cm2_s, ap8_ae8_bin_fluences_cm2  # noqa: E402,F401
+from .cr3bp_halo import Cr3bpHaloResult, cr3bp_halo_orbit  # noqa: E402,F401
 from .launch_ascent import LaunchAscentResult, launch_ascent_maxq, _percentile_linear, LaunchAscentMonteCarloResult, launch_ascent_monte_carlo  # noqa: E402,F401
