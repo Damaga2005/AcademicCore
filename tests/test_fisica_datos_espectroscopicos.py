@@ -2945,3 +2945,22 @@ def test_naf_sexto_dominio_declarado():
     assert dx.PROCEDENCIA_NAF_SEXTO["residuo_max_cm1_dominio_v4_J20"] == pytest.approx(0.021462983895162324, rel=1e-9)
     assert "v<=4" in dx.PROCEDENCIA_NAF_SEXTO["dominio"]
     assert dx.NAF_SEXTO_CRUDOS_CM1["A1"] == pytest.approx(535.66, abs=0.01)
+
+
+def test_licl_sexto_desde_exomol():
+    # Ajuste a sexto orden (grado 7 vibracional sobre v<=11 + jj^7): niveles
+    # spot del fichero MoLLIST (LiCl principal) y transicion R(0) por el motor de sexto orden.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_licl_sexto_cm1(1, 1) == pytest.approx(635.464, abs=0.05)
+    assert dx.nivel_licl_sexto_cm1(3, 5) == pytest.approx(1896.419, abs=0.05)
+    r = _calc("niveles_moleculares_sexto_orden", dx.entrada_licl_sexto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(635.464, abs=0.05)
+
+
+def test_licl_sexto_dominio_declarado():
+    # Dominio v<=4/J<=20 validado (vibracional grado 7 sobre v<=11), como el LiCl a cuarto orden.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_LICL_SEXTO["residuo_max_cm1_dominio_v4_J20"] == pytest.approx(0.03710996753534346, rel=1e-9)
+    assert "v<=4" in dx.PROCEDENCIA_LICL_SEXTO["dominio"]
+    assert dx.LICL_SEXTO_CRUDOS_CM1["A1"] == pytest.approx(642.9571, abs=0.01)
