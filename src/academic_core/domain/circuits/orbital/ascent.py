@@ -124,11 +124,30 @@ class GravityTurn:
         return self.gravity_loss_m_s + self.drag_loss_m_s + self.steering_loss_m_s
 
 
+def _wind_at(profile, const_wind, h):
+    """Viento en (h): perfil tabular (h, wx, wy) con interpolación lineal y
+    saturación en los extremos si hay perfil; si no, el constante."""
+    if not profile:
+        return const_wind
+    if h <= profile[0][0]:
+        return profile[0][1], profile[0][2]
+    if h >= profile[-1][0]:
+        return profile[-1][1], profile[-1][2]
+    ctx = make_context()
+    for (h0, x0, y0), (h1, x1, y1) in zip(profile, profile[1:]):
+        if h0 <= h <= h1:
+            f = ctx.divide(ctx.subtract(h, h0), ctx.subtract(h1, h0))
+            return (ctx.add(x0, ctx.multiply(f, ctx.subtract(x1, x0))),
+                    ctx.add(y0, ctx.multiply(f, ctx.subtract(y1, y0))))
+    return profile[-1][1], profile[-1][2]
+
+
 def _integrate(p: dict, dt: Decimal) -> tuple:
     ctx = make_context()
     mu, rb, w = p["mu"], p["rb"], p["omega"]
     cda_half = ctx.multiply(Decimal("0.5"), ctx.multiply(p["cd"], p["area"]))
-    wind_x, wind_y = p.get("wind", (Decimal(0), Decimal(0)))
+    wind_const = p.get("wind", (Decimal(0), Decimal(0)))
+    wind_profile = p.get("wind_profile")
 
     def unit(x, y):
         n = decimal_sqrt(ctx.add(ctx.multiply(x, x), ctx.multiply(y, y)))
@@ -141,6 +160,7 @@ def _integrate(p: dict, dt: Decimal) -> tuple:
         if h < 0:
             raise ControlError(ControlStatus.INVALID, "el vehículo cae por debajo del suelo")
         m = ctx.subtract(seg["m0"], ctx.multiply(seg["mdot"], ctx.subtract(t, seg["t0"])))
+        wind_x, wind_y = _wind_at(wind_profile, wind_const, h)
         wx, wy = (ctx.subtract(ctx.add(vx, ctx.multiply(w, y)), wind_x),
                   ctx.subtract(ctx.subtract(vy, ctx.multiply(w, x)), wind_y))  # v_rel
         qx, qy, vrel = unit(wx, wy)
@@ -206,6 +226,8 @@ def _integrate(p: dict, dt: Decimal) -> tuple:
         if seg.get("kick") and p.get("start") is not None:
             seg = {**seg, "kick": False}  # el desvío ya ocurrió antes del estado intermedio
         if seg.get("kick"):
+            _rk = decimal_sqrt(ctx.add(ctx.multiply(s[0], s[0]), ctx.multiply(s[1], s[1])))
+            wind_x, wind_y = _wind_at(wind_profile, wind_const, ctx.subtract(_rk, rb))
             wx, wy = (ctx.subtract(ctx.add(s[2], ctx.multiply(w, s[1])), wind_x),
                       ctx.subtract(ctx.subtract(s[3], ctx.multiply(w, s[0])), wind_y))
             ck, sk = decimal_cos(p["kick"]), decimal_sin(p["kick"])
@@ -232,7 +254,8 @@ def _prepare(stages, payload_kg: Decimal, cd: Decimal, area_m2: Decimal, pitch_t
            rotation_rate_rad_s: Decimal = Decimal(0), latitude_rad: Decimal = Decimal(0),
            dt_s: Decimal = Decimal("0.5"), g0: Decimal = G0,
            guidance: LinearTangentGuidance | None = None,
-           wind_m_s: tuple = (Decimal(0), Decimal(0))):
+           wind_m_s: tuple = (Decimal(0), Decimal(0)),
+           wind_profile: tuple | None = None):
     """Valida y construye el modelo (segmentos, Δv ideal, masa final) sin integrar."""
     try:
         wind_raw = tuple(wind_m_s)
@@ -251,6 +274,41 @@ def _prepare(stages, payload_kg: Decimal, cd: Decimal, area_m2: Decimal, pitch_t
                 raise ControlError(ControlStatus.INVALID, f"{lab_w} debe ser un Decimal finito")
         wind_norm.append(_dec(val_w, lab_w))
     wind = tuple(wind_norm)
+    profile_norm = None
+    if wind_profile is not None:
+        try:
+            prof_raw = tuple(wind_profile)
+        except TypeError:
+            raise ControlError(ControlStatus.INVALID,
+                               "perfil de viento: tupla de nodos (h, wx, wy)")
+        if not prof_raw:
+            raise ControlError(ControlStatus.INVALID, "perfil de viento: al menos un nodo")
+        nodes = []
+        for k, node in enumerate(prof_raw):
+            try:
+                hh_raw, wx_raw, wy_raw = node
+            except (TypeError, ValueError):
+                raise ControlError(ControlStatus.INVALID,
+                                   f"perfil de viento nodo {k}: (h, wx, wy)")
+            vals = []
+            for lab_v, val_v in ((f"perfil h nodo {k}", hh_raw),
+                                 (f"perfil wx nodo {k}", wx_raw),
+                                 (f"perfil wy nodo {k}", wy_raw)):
+                if isinstance(val_v, bool):
+                    raise ControlError(ControlStatus.INVALID, f"{lab_v}: debe ser Decimal finito")
+                if not isinstance(val_v, Decimal):
+                    try:
+                        val_v = Decimal(str(val_v))
+                    except Exception:
+                        raise ControlError(ControlStatus.INVALID, f"{lab_v}: debe ser Decimal finito")
+                vals.append(_dec(val_v, lab_v))
+            if vals[0] < 0:
+                raise ControlError(ControlStatus.INVALID, "perfil de viento: h >= 0")
+            nodes.append(tuple(vals))
+        if any(nodes[i][0] >= nodes[i + 1][0] for i in range(len(nodes) - 1)):
+            raise ControlError(ControlStatus.INVALID,
+                               "perfil de viento: altitudes estrictamente crecientes")
+        profile_norm = tuple(nodes)
     ctx = make_context()
     if not isinstance(stages, (tuple, list)) or not stages:
         raise ControlError(ControlStatus.INVALID, "hace falta al menos una etapa")
@@ -340,7 +398,7 @@ def _prepare(stages, payload_kg: Decimal, cd: Decimal, area_m2: Decimal, pitch_t
                 sg.update(ts=ts, span=ctx.subtract(t, ts), tan0=tan0, tan1=tan1)
     final_mass = ctx.add(m, st[-1][3])  # sin soltar la última masa seca
     p = {"mu": mu, "rb": rb, "omega": ctx.multiply(omega, decimal_cos(lat)), "cd": cdv, "area": area,
-         "kick": kick, "segments": segments, "wind": wind}
+         "kick": kick, "segments": segments, "wind": wind, "wind_profile": profile_norm}
     return p, dt, ideal, final_mass, st, rb
 
 
@@ -349,13 +407,17 @@ def multistage_ascent(stages, payload_kg: Decimal, cd: Decimal, area_m2: Decimal
            rotation_rate_rad_s: Decimal = Decimal(0), latitude_rad: Decimal = Decimal(0),
            dt_s: Decimal = Decimal("0.5"), g0: Decimal = G0,
            guidance: LinearTangentGuidance | None = None,
-           wind_m_s: tuple = (Decimal(0), Decimal(0))) -> GravityTurn:
+           wind_m_s: tuple = (Decimal(0), Decimal(0)),
+           wind_profile: tuple | None = None) -> GravityTurn:
     """Ascenso de varias etapas con rotación del cuerpo (ver el módulo); ``guidance`` sustituye el
     giro gravitatorio por la ley de tangente lineal desde la etapa indicada;
-    ``wind_m_s`` es el viento constante inercial (dato; 0 reproduce el modelo previo)."""
+    ``wind_m_s`` es el viento constante inercial (dato; 0 reproduce el modelo previo);
+    ``wind_profile`` (capa 286) es un perfil tabular ((h, wx, wy), ...) con
+    interpolación lineal y saturación en extremos: si se da, sustituye al
+    constante a cada altitud (un nodo constante reproduce el modelo previo)."""
     p, dt, ideal, final_mass, st, rb = _prepare(stages, payload_kg, cd, area_m2, pitch_time_s, kick_rad,
                                                 mu_m3_s2, body_radius_m, rotation_rate_rad_s, latitude_rad,
-                                                dt_s, g0, guidance, wind_m_s)
+                                                dt_s, g0, guidance, wind_m_s, wind_profile)
     ctx = make_context()
     s, steps, t_b, kick_jump = _integrate(p, dt)
     s2, _, _, _ = _integrate(p, dt / 2)
@@ -370,7 +432,7 @@ def multistage_ascent(stages, payload_kg: Decimal, cd: Decimal, area_m2: Decimal
     gamma = decimal_atan2(sin_g, cos_g)
     theta = decimal_atan2(s[1], s[0])
     downrange = ctx.multiply(rb, ctx.subtract(theta, ctx.multiply(w, t_b)))
-    _wind_x, _wind_y = p.get("wind", (Decimal(0), Decimal(0)))
+    _wind_x, _wind_y = _wind_at(p.get("wind_profile"), p.get("wind", (Decimal(0), Decimal(0))), ctx.subtract(r, rb))
     wx, wy = (ctx.subtract(ctx.add(s[2], ctx.multiply(w, s[1])), _wind_x),
               ctx.subtract(ctx.subtract(s[3], ctx.multiply(w, s[0])), _wind_y))
     vrel = decimal_sqrt(ctx.add(ctx.multiply(wx, wx), ctx.multiply(wy, wy)))
@@ -531,7 +593,8 @@ def ascent_event_sequence(stages, payload_kg: Decimal,
 def gravity_turn(m0_kg: Decimal, thrust_n: Decimal, isp_s: Decimal, burn_time_s: Decimal,
                  cd: Decimal, area_m2: Decimal, pitch_time_s: Decimal, kick_rad: Decimal,
                  mu_m3_s2: Decimal, body_radius_m: Decimal, dt_s: Decimal = Decimal("0.5"),
-                 g0: Decimal = G0) -> GravityTurn:
+                 g0: Decimal = G0, wind_m_s: tuple = (Decimal(0), Decimal(0)),
+                 wind_profile: tuple | None = None) -> GravityTurn:
     """Una etapa sin rotación (forma de ``ae-ascent/1``): masa inicial, empuje, Isp y duración."""
     ctx = make_context()
     m0, thrust = _pos(m0_kg, "m0"), _pos(thrust_n, "empuje")
@@ -540,7 +603,8 @@ def gravity_turn(m0_kg: Decimal, thrust_n: Decimal, isp_s: Decimal, burn_time_s:
     if prop >= m0:
         raise ControlError(ControlStatus.INVALID, "el propulsante se agota antes del apagado (mf <= 0)")
     return multistage_ascent((AscentStage(thrust, isp, prop, Decimal(0)),), ctx.subtract(m0, prop), cd, area_m2,
-                  pitch_time_s, kick_rad, mu_m3_s2, body_radius_m, dt_s=dt_s, g0=g0v)
+                  pitch_time_s, kick_rad, mu_m3_s2, body_radius_m, dt_s=dt_s, g0=g0v,
+                  wind_m_s=wind_m_s, wind_profile=wind_profile)
 
 
 # -- guiado con objetivo: φ₀, φ₁ de la tangente lineal por disparo ---------------------------------

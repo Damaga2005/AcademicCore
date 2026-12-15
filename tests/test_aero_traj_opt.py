@@ -153,3 +153,24 @@ def test_transferencia_optimizada_desde_enunciado():
     assert r.best_name == "hohmann_optimal_split"
     assert 3700.0 < float(r.best_dv_m_s) < 3850.0
     assert r.max_tof_s is not None and float(r.max_tof_s) == 36000.0
+
+
+def test_optimizer_dv_corregido_quemado_finito():
+    from decimal import Decimal as DD
+
+    from academic_core.domain.circuits.orbital.maneuvers import trajectory_transfer_optimize
+
+    kw = dict(r1_m=DD(7000000), r2_m=DD(42164000), mu_m3_s2=DD(398600441800000),
+              initial_mass_kg=DD(1000), isp_s=DD(320))
+    r0 = trajectory_transfer_optimize(**kw)
+    assert all(c.corrected_dv_m_s is None for c in r0.candidates)
+    assert r0.best_corrected_dv_m_s is None
+    r = trajectory_transfer_optimize(thrust_n=DD(10000), **kw)
+    by = {c.name: c for c in r.candidates}
+    h = by["hohmann_optimal_split"]
+    assert h.corrected_dv_m_s is not None and h.corrected_dv_m_s > h.dv_m_s
+    assert float(h.corrected_dv_m_s - h.dv_m_s) == pytest.approx(
+        float(h.gravity_loss_m_s), rel=1e-9)
+    assert by["edelbaum_low_thrust"].corrected_dv_m_s == by["edelbaum_low_thrust"].dv_m_s
+    assert r.best_corrected_dv_m_s is not None
+    assert float(r.best_corrected_dv_m_s) >= float(r.best_dv_m_s)

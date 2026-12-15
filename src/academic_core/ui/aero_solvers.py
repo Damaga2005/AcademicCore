@@ -432,6 +432,9 @@ _SOLVERS = (
         _p("mass_capacity_kg", "Capacidad de masa", "1000", "kg"),
         _p("power_capacity_w", "Capacidad de potencia", "2000", "W"),
         _p("link_margin_db", "Margen de enlace", "3", "dB"))),
+    _Solver("mission_fleet_ui", "Workbench: flota multi-misión (dicts)", SYS,
+            "mission_fleet_rollup_from_dicts", (
+        _p("models", "Modelos (lista de dicts mission_model_to_dict)", "[{'mission_id': 'fleet-a', 'name': 'Flota A', 'central_body': 'Earth', 'frame': 'ECI', 'epoch_jd': '2460000.5', 'mass_capacity_kg': '500', 'power_capacity_w': '2000', 'link_margin_db': '3', 'requirements': [], 'provenance': [], 'subsystems': [{'name': 'bus', 'dry_mass_kg': '100', 'wet_mass_kg': '150', 'power_demand_w': '800', 'delta_v_capability_m_s': '3000', 'delta_v_required_m_s': '2500', 'data_volume_mbit': '500', 'thermal_rejection_w': '600'}]}]", "", "mesh"),)),
     _Solver("mission_report_ui", "Workbench: informe de misión", SYS,
             "mission_report_from_budgets", (
         _p("mission_id", "ID de misión", "demo-leo", "", "text"),

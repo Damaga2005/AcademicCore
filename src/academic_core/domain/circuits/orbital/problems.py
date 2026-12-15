@@ -2153,9 +2153,30 @@ def orbita_molniya(*, mu: str, body_radius: str, j2: str, period: str, perigee_a
 
 # -- AE ascenso: pérdidas calculadas por giro gravitatorio ------------------------------------
 
+def _parse_wind_profile(wind_profile) -> tuple | None:
+    """Perfil de viento de enunciado [[h, wx, wy], ...] (textos con unidad) a
+    tuplas Decimal para el motor; None si no se da."""
+    if wind_profile is None:
+        return None
+    try:
+        items = list(wind_profile)
+    except TypeError:
+        raise ControlError(ControlStatus.INVALID, "perfil de viento: lista de nodos")
+    out = []
+    for k, node in enumerate(items):
+        try:
+            h_, wx_, wy_ = node
+        except (TypeError, ValueError):
+            raise ControlError(ControlStatus.INVALID, f"perfil de viento nodo {k}: (h, wx, wy)")
+        out.append((S.parse(h_, "length", label=f"h perfil {k}"),
+                    S.parse(wx_, "speed", label=f"wx perfil {k}"),
+                    S.parse(wy_, "speed", label=f"wy perfil {k}")))
+    return tuple(out)
+
+
 def ascenso_giro_gravitatorio(*, mu: str, body_radius: str, mass: str, thrust: str, isp: str,
                               burn_time: str, cd: str, area: str, pitch_time: str,
-                              kick: str) -> AS.GravityTurn:
+                              kick: str, wind_profile: list | None = None) -> AS.GravityTurn:
     """Pérdidas de gravedad y arrastre integradas (giro gravitatorio 2D, atmósfera 1976)."""
     res = AS.gravity_turn(S.parse_positive(mass, "mass", label="masa inicial"),
                           S.parse_positive(thrust, "force", label="empuje"),
@@ -2165,7 +2186,8 @@ def ascenso_giro_gravitatorio(*, mu: str, body_radius: str, mass: str, thrust: s
                           S.parse_positive(pitch_time, "time", label="instante del giro"),
                           S.parse(kick, "angle", label="desvío"),
                           S.parse_positive(mu, "mu", label="mu"),
-                          S.parse_positive(body_radius, "length", label="radio del cuerpo"))
+                          S.parse_positive(body_radius, "length", label="radio del cuerpo"),
+                          wind_profile=_parse_wind_profile(wind_profile))
     require_verified(res.checks, "giro gravitatorio")
     return res
 
@@ -2188,7 +2210,8 @@ def _parse_ascent_stages(stages) -> list:
 def ascenso_varias_etapas(*, mu: str, body_radius: str, stages: list, payload: str, cd: str,
                           area: str, pitch_time: str, kick: str, rotation_rate: str = "0 rad/s",
                           latitude: str = "0 deg", guided_from_stage: int | None = None,
-                          pitch_start: str | None = None, pitch_end: str | None = None) -> AS.GravityTurn:
+                          pitch_start: str | None = None, pitch_end: str | None = None,
+                          wind_profile: list | None = None) -> AS.GravityTurn:
     """Ascenso de varias etapas con rotación. ``stages``: [{thrust, isp, propellant, dry}, ...].
 
     Con ``guided_from_stage``, ``pitch_start`` y ``pitch_end`` las etapas desde esa siguen la ley
@@ -2205,7 +2228,8 @@ def ascenso_varias_etapas(*, mu: str, body_radius: str, stages: list, payload: s
                     S.parse(kick, "angle", label="desvío"), S.parse_positive(mu, "mu", label="mu"),
                     S.parse_positive(body_radius, "length", label="radio del cuerpo"),
                     rotation_rate_rad_s=S.parse(rotation_rate, "angular_rate", label="rotación"),
-                    latitude_rad=S.parse(latitude, "angle", label="latitud"), guidance=guidance)
+                    latitude_rad=S.parse(latitude, "angle", label="latitud"), guidance=guidance,
+                    wind_profile=_parse_wind_profile(wind_profile))
     require_verified(res.checks, "ascenso de varias etapas")
     return res
 
@@ -2221,7 +2245,8 @@ class AscensoConEventos:
 def ascenso_varias_etapas_con_eventos(*, mu: str, body_radius: str, stages: list, payload: str, cd: str,
                                       area: str, pitch_time: str, kick: str, rotation_rate: str = "0 rad/s",
                                       latitude: str = "0 deg", guided_from_stage: int | None = None,
-                                      pitch_start: str | None = None, pitch_end: str | None = None) -> AscensoConEventos:
+                                      pitch_start: str | None = None, pitch_end: str | None = None,
+                                      wind_profile: list | None = None) -> AscensoConEventos:
     """El mismo enunciado que `ascenso_varias_etapas` integrado con la secuencia
     de eventos de staging/guiado (`ascent_event_sequence`, capa 78): el cruce
     exige que el Δv ideal total de los eventos reproduzca el del integrador
@@ -2229,7 +2254,8 @@ def ascenso_varias_etapas_con_eventos(*, mu: str, body_radius: str, stages: list
     res = ascenso_varias_etapas(mu=mu, body_radius=body_radius, stages=stages, payload=payload, cd=cd,
                                 area=area, pitch_time=pitch_time, kick=kick, rotation_rate=rotation_rate,
                                 latitude=latitude, guided_from_stage=guided_from_stage,
-                                pitch_start=pitch_start, pitch_end=pitch_end)
+                                pitch_start=pitch_start, pitch_end=pitch_end,
+                                wind_profile=wind_profile)
     guidance = None if guided_from_stage is None else AS.LinearTangentGuidance(
         guided_from_stage, S.parse(pitch_start, "angle", label="φ₀"),
         S.parse(pitch_end, "angle", label="φ₁"))
