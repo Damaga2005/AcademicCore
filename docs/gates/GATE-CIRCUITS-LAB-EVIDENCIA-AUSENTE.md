@@ -371,3 +371,46 @@ Controles manuales de esta pasada:
 - CI-ME-02: SIN_EVIDENCIA confirmado. El único test enlazado compara dos envoltorios del
   mismo motor GUM (`a.calls == b.calls`, mismas incertidumbres): auto-consistencia, no oráculo.
   Es el único de los 172 sin evidencia de oráculo ni valores esperados declarados.
+
+
+## 11. Auditoría de fichas CI-8 (CALC) ítem a ítem (2026-12-15)
+
+Método: importar todos los módulos del paquete (el registro se pobla por `registra()`),
+enumerar `CALC` y las `calc_*` por AST, y buscar por ficha una función de test que la llame
+y aserte `sello` en la misma función. La ficha lleva `metodo_alt` ejecutado por la propia
+calculadora (`_res(..., ok=...)` produce el sello); la clase distingue dónde está la evidencia.
+
+Inventario:
+
+- **224 fichas** en `CALC`; **223 funciones** `calc_*`; 221 referencian su ficha vía
+  `CALC[id]` en el cuerpo.
+- **Las 2 «sin ficha» de la nota del 2026-11-03, identificadas:** `calc_excitacion_general`
+  (ficha `CI-CALC-excitacion-general`) y `calc_fourier_filtro` (ficha `CI-CALC-fourier-filtro`),
+  ambas en `respuesta_general.py`: la ficha existe y se empareja por nombre (convención del
+  resolutor), pero el cuerpo no hace `CALC[id]` ni `_res` en su primer tramo.
+- **1 ficha sin función `calc_*` homónima:** `CI-CALC-teoremas` (definida con `ID_CALC` en
+  `teoremas.py`; su entrada no es una `calc_*` — queda como ficha servida por otra vía, a revisar).
+- Por tanto **no queda ninguna `calc_*` sin ficha** tras el emparejamiento por nombre.
+
+Segundo camino por ficha (221 fichas con función localizada por `CALC[id]`):
+
+- **EJECUTA_CON_TEST (156):** hay función de test que llama a la calculadora y aserta el sello.
+- **LLAMADA_SIN_SELLO (61):** se llama en tests pero sin asertar `sello` en esa función
+  (el segundo camino se ejecuta dentro de la calculadora, pero el test no lo comprueba):
+  `CI-CALC-aberrantes`, `CI-CALC-acoplamiento`, `CI-CALC-ajuste-lineal`, `CI-CALC-ajuste-linealizado`, `CI-CALC-amplificador-rf`, `CI-CALC-antialias`, `CI-CALC-armonico-pulsos`, `CI-CALC-barra`, `CI-CALC-bjt-componentes`, `CI-CALC-cascode`, `CI-CALC-conversion-amplificador`, `CI-CALC-dac`, `CI-CALC-diodo-ajuste`, `CI-CALC-doble-stub`, `CI-CALC-emc-db`, `CI-CALC-exceso-portadores`, `CI-CALC-fiabilidad`, `CI-CALC-figura-ruido`, `CI-CALC-filtro-emi`, `CI-CALC-guia-onda`, `CI-CALC-gvd`, `CI-CALC-howland`, `CI-CALC-inl-dnl`, `CI-CALC-instrumentacion`, `CI-CALC-interruptor-sh`, `CI-CALC-jfet-diseno`, `CI-CALC-jfet-fuente-corriente`, `CI-CALC-lazo-4-20`, `CI-CALC-led-serie`, `CI-CALC-linea-inversa`, `CI-CALC-linealizacion`, `CI-CALC-log-antilog`, `CI-CALC-margen-bjt`, `CI-CALC-microstrip`, `CI-CALC-mos-canal`, `CI-CALC-mos-gmb`, `CI-CALC-mos-ron`, `CI-CALC-multiseccion`, `CI-CALC-ni-temperatura`, `CI-CALC-nolineal-rf`, `CI-CALC-ntc`, `CI-CALC-onda-plana`, `CI-CALC-oscilador-rf`, `CI-CALC-ota-cfa`, `CI-CALC-par-diferencial`, `CI-CALC-perdidas-semiconductor`, `CI-CALC-plasma`, `CI-CALC-polos-inferiores`, `CI-CALC-potencia-armonicos`, `CI-CALC-pulso-linea`, `CI-CALC-rectificador-precision`, `CI-CALC-regulador`, `CI-CALC-rtd`, `CI-CALC-ruido-rf`, `CI-CALC-sensor-retardo`, `CI-CALC-sonda`, `CI-CALC-termopar-ucf`, `CI-CALC-transporte`, `CI-CALC-veracidad`, `CI-CALC-vfb`, `CI-CALC-vias-termicas`
+
+- **Llamadas desde auxiliares (4)** (inicialmente «sin test» por buscar solo en funciones `test_*`):
+  - `CI-CALC-fotorresistencia`: `calc_fotorresistencia` se llama desde `test_circuits_dispositivos_inversos.py` (auxiliares, fuera de funciones `test_*`).
+  - `CI-CALC-inversor-cmos-tp`: `calc_inversor_cmos_tp` en `test_circuits_mit_ocw_6012_q2_spr01_motor.py`.
+  - `CI-CALC-inversor-cmos-vm`: `calc_inversor_cmos_vm` en `test_circuits_mit_ocw_6012_q2_spr01_motor.py`.
+  - `CI-CALC-poisson-tramos`: `calc_poisson_tramos` en `test_circuits_mit_ocw_6012_mathlab_motor.py`.
+
+Pestaña §14.4 (buscador e historial): `busca()` está en `calculadoras.py` (por id, título,
+asignatura y área, con términos dobles de §17.8) y el historial tiene su propio test
+(`test_circuits_ci4_historial.py`). Ejecutados en esta pasada, verdes:
+`pytest -k "buscador or historial"` sobre `test_circuits_ci8.py`,
+`test_circuits_ci4_historial.py` y `test_circuits_ci16_terminos_dobles.py` → **10 passed**.
+
+Conclusión acotada: las 166 fichas de la nota de 2026-11-03 son hoy 224; toda `calc_*` tiene
+ficha emparejable y el buscador/historial tienen test verde. No se dan por cerradas las 61
+fichas sin aserción de sello ni la ficha `CI-CALC-teoremas` sin `calc_*`: quedan señaladas.
