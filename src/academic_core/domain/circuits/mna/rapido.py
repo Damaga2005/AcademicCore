@@ -160,14 +160,21 @@ def factoriza(filas: list) -> FactorLU:
             raise SingularRapido("una columna se queda sin candidatos (rango deficiente)")
         libre[col] = False
         cand = por_col[col]
-        mx = max(abs(a[r][col]) for r in cand)
+        _abs_cand = [(r, abs(a[r][col])) for r in cand]
+        mx = max(v for _r, v in _abs_cand)
         if mx <= suelo:
             raise SingularRapido(
                 f"pivote {mx:.3g} por debajo de {PIVOTE_MIN:g}·escala ({escala:.3g}): "
                 "no se distingue de una matriz singular en coma flotante")
         corte = UMBRAL_PIVOTE * mx
-        p = min((r for r in cand if abs(a[r][col]) >= corte),
-                key=lambda r: (len(a[r]), r))
+        p = None
+        _mejor = None
+        for r, av in _abs_cand:
+            if av >= corte:
+                _clave = (len(a[r]), r)
+                if _mejor is None or _clave < _mejor:
+                    _mejor = _clave
+                    p = r
         fp = a[p]
         vp = fp[col]
         tocadas = set(fp)
@@ -181,11 +188,12 @@ def factoriza(filas: list) -> FactorLU:
             for j, v in fp.items():
                 if j == col:
                     continue
-                if j in fr:
-                    fr[j] -= f * v
-                else:
+                _vj = fr.get(j)
+                if _vj is None:
                     fr[j] = -f * v
                     por_col[j].add(r)
+                else:
+                    fr[j] = _vj - f * v
             mult.append((r, f))
         for j in tocadas:
             if libre[j]:

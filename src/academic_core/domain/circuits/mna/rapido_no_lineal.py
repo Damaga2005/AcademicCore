@@ -1086,6 +1086,36 @@ def _vcrit(vt, isat):
     return vt * math.log(arg) if arg > 0 else _INF
 
 
+_UNIONES_CACHE: dict = {}
+
+
+def _uniones_cacheadas(dispositivos):
+    clave = id(dispositivos)
+    hit = _UNIONES_CACHE.get(clave)
+    if hit is not None and hit[0] is dispositivos:
+        return hit[1]
+    u = _uniones(dispositivos)
+    if len(_UNIONES_CACHE) > 8:
+        _UNIONES_CACHE.clear()
+    _UNIONES_CACHE[clave] = (dispositivos, u)
+    return u
+
+
+_GMAX_CACHE: dict = {}
+
+
+def _gmax_cacheado(g_filas):
+    clave = id(g_filas)
+    hit = _GMAX_CACHE.get(clave)
+    if hit is not None and hit[0] is g_filas:
+        return hit[1]
+    gmax = max((abs(v) for fila in g_filas for v in fila.values()), default=0.0)
+    if len(_GMAX_CACHE) > 8:
+        _GMAX_CACHE.clear()
+    _GMAX_CACHE[clave] = (g_filas, gmax)
+    return gmax
+
+
 def _uniones(dispositivos):
     """(i+, i-, signo, vt, vcrit) para limitar, como `pnjlim.uniones_de`."""
     out = []
@@ -1104,8 +1134,8 @@ def _uniones(dispositivos):
 def _factor_pnjlim(x, dx, uniones):
     a = 1.0
     for ip, im, s, vt, vc in uniones:
-        vold = s * (_v(x, ip) - _v(x, im))
-        dv = s * (_v(dx, ip) - _v(dx, im))
+        vold = s * ((0.0 if ip is None else x[ip]) - (0.0 if im is None else x[im]))
+        dv = s * ((0.0 if ip is None else dx[ip]) - (0.0 if im is None else dx[im]))
         if dv <= 0:
             continue
         vnew = vold + dv
@@ -1120,33 +1150,84 @@ def _factor_pnjlim(x, dx, uniones):
     return a
 
 
-def evalua(x, dispositivos):
+_PREP_CACHE: dict = {}
+
+
+def _prepara_cacheada(dispositivos):
+    clave = id(dispositivos)
+    hit = _PREP_CACHE.get(clave)
+    if hit is not None and hit[0] is dispositivos:
+        return hit[1]
+    prep = _prepara_cacheada(dispositivos)
+    if len(_PREP_CACHE) > 8:
+        _PREP_CACHE.clear()
+    _PREP_CACHE[clave] = (dispositivos, prep)
+    return prep
+
+
+def _prepara(dispositivos):
+    """Constantes por dispositivo para `evalua` (sin recalcular por llamada):
+    tuplas (tipo, ...) con lo que la rama caliente necesita."""
+
+
+    out = []
+    for d in dispositivos:
+        p = d.p
+        if d.tipo == "D" and p.Ikf is None and p.Isr is None \
+                and p.RevTail is None \
+                and p.kind in ("SHOCKLEY", "RECT", "LED", "SCHOTTKY"):
+            _nvt = p.n * p.Vt
+            out.append((0, d.idx[0], d.idx[1], p.Is, _nvt, p.Is / _nvt))
+        else:
+            out.append((1, d))
+    return out
+
+
+def evalua(x, dispositivos, prep=None, con_bloques=True):
     """(corrientes_por_fila, bloques_jacobiano) en `x`, o None si desborda.
 
-    `bloques`: [(filas_idx, cols_idx, matriz)] con entradas a sumar a J."""
+    `bloques`: [(filas_idx, cols_idx, matriz)] con entradas a sumar a J.
+    `prep`: salida de `_prepara` (la construye `newton` una sola vez)."""
     corrientes = {}
     bloques = []
+    if prep is None:
+        prep = _prepara(dispositivos)
 
     def suma(idx, i):
         if idx is not None:
             corrientes[idx] = corrientes.get(idx, 0.0) + i
 
-    for d in dispositivos:
+    for entrada in prep:
+        if entrada[0] == 0:
+            _t, ia, ik, _is, _nvt, _is_nvt = entrada
+            vd = (0.0 if ia is None else x[ia]) - (0.0 if ik is None else x[ik])
+            _arg = vd / _nvt
+            e = (math.exp(_arg) if -745.0 < _arg < 709.0
+                 else (_INF if _arg >= 709.0 else 0.0))
+            i, g = _is * (e - 1.0), _is_nvt * e
+            if not (math.isfinite(i) and math.isfinite(g)):
+                return None
+            if ia is not None:
+                corrientes[ia] = corrientes.get(ia, 0.0) + i
+            if ik is not None:
+                corrientes[ik] = corrientes.get(ik, 0.0) - i
+            if con_bloques:
+                bloques.append(((ia, ik), (ia, ik), ((g, -g), (-g, g))))
+            continue
+        d = entrada[1]
         p = d.p
         if d.tipo == "D":
             ia, ik = d.idx
-            vd = _v(x, ia) - _v(x, ik)
-            if p.Ikf is None and p.Isr is None and p.RevTail is None \
-                    and p.kind in ("SHOCKLEY", "RECT", "LED", "SCHOTTKY"):
-                e = _exp(vd / (p.n * p.Vt))
-                i, g = p.Is * (e - 1.0), p.Is / (p.n * p.Vt) * e
-            else:
-                i, g = _diodo_f(vd, p)
+            vd = (0.0 if ia is None else x[ia]) - (0.0 if ik is None else x[ik])
+            i, g = _diodo_f(vd, p)
             if not (math.isfinite(i) and math.isfinite(g)):
                 return None
-            suma(ia, i)
-            suma(ik, -i)
-            bloques.append(((ia, ik), (ia, ik), ((g, -g), (-g, g))))
+            if ia is not None:
+                corrientes[ia] = corrientes.get(ia, 0.0) + i
+            if ik is not None:
+                corrientes[ik] = corrientes.get(ik, 0.0) - i
+            if con_bloques:
+                bloques.append(((ia, ik), (ia, ik), ((g, -g), (-g, g))))
         elif d.tipo == "Q":
             ic_, ib_, ie_ = d.idx
             vc_, vb_, ve_ = _v(x, ic_), _v(x, ib_), _v(x, ie_)
@@ -1156,7 +1237,8 @@ def evalua(x, dispositivos):
             cur, jac = r
             for idx, i in zip(d.idx, cur):
                 suma(idx, i)
-            bloques.append((d.idx, d.idx, jac))
+            if con_bloques:
+                bloques.append((d.idx, d.idx, jac))
             if d.rbb is not None:
                 x_idx, rb = d.rbb
                 ev = _bjt_rbb_f(vc_, vb_, ve_, p, rb, cur, jac)
@@ -1188,7 +1270,8 @@ def evalua(x, dispositivos):
             cur, jac = r
             for idx, i in zip(d.idx, cur):
                 suma(idx, i)
-            bloques.append((d.idx, d.idx, jac))
+            if con_bloques:
+                bloques.append((d.idx, d.idx, jac))
         elif d.tipo == "J":
             r = _jfet_f(*(_v(x, i) for i in d.idx), p)
             if r is None:
@@ -1196,7 +1279,8 @@ def evalua(x, dispositivos):
             cur, jac = r
             for idx, i in zip(d.idx, cur):
                 suma(idx, i)
-            bloques.append((d.idx, d.idx, jac))
+            if con_bloques:
+                bloques.append((d.idx, d.idx, jac))
     return corrientes, bloques
 
 
@@ -1217,15 +1301,18 @@ def newton(g_filas, b, dispositivos, x0=None, max_iter=100, extra=None,
 
     n = len(g_filas)
     x = [0.0] * n if x0 is None else list(x0)
-    uniones = _uniones(dispositivos)
+    uniones = _uniones_cacheadas(dispositivos)
+    prep = _prepara(dispositivos)
 
     filas_t = [tuple(fila.items()) for fila in g_filas]
 
-    def residuo(xx):
-        ev = evalua(xx, dispositivos)
+    def residuo(xx, con_bloques=True):
+        ev = evalua(xx, dispositivos, prep, con_bloques)
         if ev is None:
             return None, None
         corrientes, bloques = ev
+        if not con_bloques:
+            bloques = None
         f = [0.0] * n
         for i, fila in enumerate(filas_t):
             acc = -b[i]
@@ -1240,7 +1327,8 @@ def newton(g_filas, b, dispositivos, x0=None, max_iter=100, extra=None,
                 return None, None
             for idx, i in ap.items():
                 f[idx] += i
-            bloques = bloques + bl
+            if bloques is not None:
+                bloques = bloques + bl
         return f, bloques
 
     def norma(f):
@@ -1272,7 +1360,7 @@ def newton(g_filas, b, dispositivos, x0=None, max_iter=100, extra=None,
                 ultimo = exc
         raise SinConvergencia(f"jacobiano singular en flotante ({ultimo})")
 
-    f, bloques = residuo(x)
+    f, bloques = residuo(x, not (congelar and lu_previa is not None))
     if f is None:
         raise SinConvergencia("evaluación inicial no finita")
     nf = norma(f)
@@ -1280,10 +1368,15 @@ def newton(g_filas, b, dispositivos, x0=None, max_iter=100, extra=None,
     refactor = 0
     desde_factor = 0
     iteraciones = 0
-    gmax = max((abs(v) for fila in g_filas for v in fila.values()), default=0.0)
-    bmax = max((abs(v) for v in b), default=0.0)
+    gmax = _gmax_cacheado(g_filas)
+    bmax = max(map(abs, b), default=0.0)
     for _it in range(max_iter):
         iteraciones = _it + 1
+        if bloques is None and not (congelar and lu_fija is not None):
+            f, bloques = residuo(x, True)
+            if f is None:
+                raise SinConvergencia("evaluación no finita en refactorización")
+            nf = norma(f)
         if congelar and lu_fija is not None:
             dx = lu_fija.resuelve([-v for v in f])
         else:
@@ -1307,10 +1400,10 @@ def newton(g_filas, b, dispositivos, x0=None, max_iter=100, extra=None,
         aceptado = False
         for _bt in range(30):
             xn = [xi + paso * di for xi, di in zip(x, dx)]
-            if not all(math.isfinite(v) for v in xn):
+            if not all(map(math.isfinite, xn)):
                 paso *= 0.5
                 continue
-            fn, bln = residuo(xn)
+            fn, bln = residuo(xn, lu_fija is None)
             if fn is None:
                 paso *= 0.5
                 continue
@@ -1325,8 +1418,8 @@ def newton(g_filas, b, dispositivos, x0=None, max_iter=100, extra=None,
                 refactor += 1
                 continue
             raise SinConvergencia("sin descenso del residuo en el Newton flotante")
-        delta = max((abs(paso * di) for di in dx), default=0.0)
-        escala = max(1.0, max((abs(v) for v in xn), default=0.0))
+        delta = abs(paso) * max(map(abs, dx), default=0.0)
+        escala = max(1.0, max(map(abs, xn), default=0.0))
         x, f, bloques = xn, fn, bln
         nf = nn
         desde_factor += 1

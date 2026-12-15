@@ -182,3 +182,20 @@ rama `gp-cargas` (commits encadenados sobre este gate):
   ambos caminos (INVALID con diagnóstico en la exacta; el rápido cae
   a ella): el término cruzado no tiene sello de dos terminales en la
   pequeña señal actual. PTF (exceso de fase) sigue rehusado en AC.
+
+## 9. Adenda 2026-12-15 (III): rendimiento §8.15 tras optimizar el rapido
+
+Optimizaciones sin cambio de resultados (mismo residuo verificado, mismos
+pivotes): preparacion de dispositivos cacheada por identidad en `evalua`
+(constantes del diodo precomputadas), omision de los bloques del jacobiano
+cuando la LU esta congelada (se reconstruyen al refactorizar), caches de
+uniones pnjlim/gmax/prep, `factoriza` con una sola pasada de candidatos por
+columna y un solo lookup en la eliminacion, y `map`-based max/isfinite.
+
+Medido en esta maquina (2026-12-15, por `corre`): **AC 200/100 = 0,29 s
+CUMPLE < 0,3** (antes 0,86 s); MC 1000/50 sigue cumpliendo (< 5 s);
+**TRAN 10^4/50 = 5,4 s sigue sin cumplir < 2 s** (antes 7,1 s; el motor a
+nivel de paso bajo de ~6,9 s a ~3,1 s por 10^4 pasos TR perfilado). La
+puerta TRAN queda fallando con el umbral del spec intacto: cerrarla
+exigiria cambiar la verificacion de residuo del Newton flotante (hoy cada
+paso evalua el residuo dos veces), lo que no se hace por rendimiento.

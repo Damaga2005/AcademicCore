@@ -122,6 +122,9 @@ def test_monte_carlo_1000_muestras_op_50_nodos():
 # MC 1000/50 = 4,8 s (cumple < 5 s, al límite). Quedan como puerta: fallan
 # hasta que el motor rápido no lineal baje de esos tiempos en la máquina
 # de medida, no se relajan los umbrales.
+# 2026-12-15 (optimizacion del rapido: prep cacheada, bloques omitidos con
+# LU congelada, factoriza de una pasada): AC = 0,29 s (CUMPLE < 0,3);
+# TRAN = 5,4 s (sigue sin cumplir < 2 s); MC sin cambio (cumple).
 
 
 def _escalera_diodos(n, condensadores=False):
