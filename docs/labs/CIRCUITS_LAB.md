@@ -2691,7 +2691,7 @@ Los esquemas se guardan **en el proyecto de ingeniería** (`EngineeringProject`)
 | Resultados | `Signal`, `ComplexSignal`, `SimulationResult` (+ `NoiseResult`, `SensitivityResult`, `MonteCarloResult`) | formato común de **trazas** con unidades y metadatos (§8.9.2) |
 | Backends | `SimulationBackend` (abstracta), `Null`, `Mock`; `NgSpiceBackend` (`infrastructure\ngspice.py`, opcional) | **`NativeBackend`** (MNA existente: OP, DC, AC, transitorio), selección de backend y **contraste** |
 | Trabajos | `SimulationJob` (netlist + análisis) | cola, cancelación, progreso, reanudación |
-| Motor MNA | `mna/{linear,nonlinear,diode,bjt,mosfet,jfet,dependent,transient,analysis,sensitivity,solver}.py` | integradores adaptativos con control de error, Gummel-Poon/nivel 2, línea ideal |
+| Motor MNA | `mna/{linear,nonlinear,diode,bjt,mosfet,mosfet_nivel2,jfet,dependent,transient,analysis,sensitivity,solver,rapido,rapido_no_lineal}.py` | integradores adaptativos con control de error, Gummel-Poon/nivel 2, línea ideal |
 
 **Estado (2026-12-02, CI-6).** Ya existen:
 
@@ -2702,7 +2702,7 @@ Los esquemas se guardan **en el proyecto de ingeniería** (`EngineeringProject`)
 - la línea `Z` en los dos motores y en todos los análisis (CA exacta por su ABCD, continua por su
   equivalente en ω = 0, transitorio exacto por Branin, también con pérdidas y con cargas no lineales).
 
-El Gummel-Poon **estático** entró el 2026-12-10 (`mna/bjt.py`) y sus **cargas** (deplexión CJE/CJC + difusión TF/TR) el 2026-12-14 en el transitorio exacto y el rápido y en la AC —igual que las del diodo (`TT`+`CJO`)—; el **MOSFET nivel 2** entró también el 2026-12-14 como subconjunto DC de ngspice (`mna/mosfet_nivel2.py`: movilidad UEXP/UCRIT, VMAX de Baum, NSUB/XJ; fuera: NFS, diodos de sustrato IS/JS y capacidades de Meyer, que se rehúsan). Ver el cierre de CI-6 y su adenda en `GATE-CIRCUITS-LAB-CI6-CIERRE-2.md`. Detalle en `GATE-CIRCUITS-LAB-CI6-5.md`, `GATE-CIRCUITS-LAB-CI6-6.md` y
+El Gummel-Poon **estático** entró el 2026-12-10 (`mna/bjt.py`) y sus **cargas** (deplexión CJE/CJC + difusión TF/TR) el 2026-12-14 en el transitorio exacto y el rápido y en la AC —igual que las del diodo (`TT`+`CJO`, más la lateral `CJSW`×PJ desde el 2026-12-15)—; el **MOSFET nivel 2** entró también el 2026-12-14 como subconjunto DC de ngspice (`mna/mosfet_nivel2.py`: movilidad UEXP/UCRIT, VMAX de Baum, NSUB/XJ) y el 2026-12-15 se completaron los diodos de sustrato IS/JS, la rama subumbral con NFS y las cargas de Meyer en transitorio y AC (también en nivel 1 con TOX explícito, y sustrato IS/JS en nivel 1); el GP suma además XTF/VTF/ITF en transitorio y PTF en AC y transitorio (Weil), y el JFET sus cargas CGS/CGD en transitorio y AC. El importador de nivel 1 deriva KP de U0·Cox y PHI/GAMMA/VTO de NSUB cuando faltan en tarjeta. Ver el cierre de CI-6 y sus adendas en `GATE-CIRCUITS-LAB-CI6-CIERRE-2.md`. Detalle en `GATE-CIRCUITS-LAB-CI6-5.md`, `GATE-CIRCUITS-LAB-CI6-6.md` y
 `GATE-CIRCUITS-LAB-CI6-7.md`.
 
 **Decisión D6.** Simulación **dual**: el **backend nativo** es el predeterminado (explicable, determinista, sin dependencias externas) y **ngspice** (si está instalado) actúa como **oráculo** (verificación cruzada) o ejecutor para circuitos grandes/modelos de fabricante. No se distribuye ngspice empaquetado en la primera fase (D6).
