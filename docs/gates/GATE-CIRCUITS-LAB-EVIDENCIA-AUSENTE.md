@@ -236,3 +236,138 @@ Controles manuales de esta pasada:
   → MARCA_GENERICA, pendiente de auditoría fina.
 - CI-AC-46 (nota final): marca específica en la cabecera de `test_circuits_ci33_extras.py`
   («nota: barrido exhaustivo de la nota final en Fraction y propiedades») → CON_ORACULO se mantiene.
+
+
+## 10. Oráculos no evaluados: clasificación de DEV/PW/RF/ME/AN/CT (2026-12-15)
+
+Mismo método que §9 (marcas en los ficheros enlazados por la matriz) y controles manuales de
+los cinco casos no-CON. Resultado (113 ítems): CON_ORACULO 108 · SOLO_DEBIL 4 · SIN_EVIDENCIA 1.
+Con §9, el total de los 172 queda: CON_ORACULO 164 · SOLO_DEBIL 6 · MARCA_GENERICA 1 · SIN_EVIDENCIA 1.
+
+| Ítem | Clase | Marcas / nota |
+|---|---|---|
+| CI-DEV-01 | CON_ORACULO | mpmath, ngspice, oráculo_segundo_camino |
+| CI-DEV-02 | CON_ORACULO | mpmath, ngspice, oráculo_segundo_camino |
+| CI-DEV-03 | CON_ORACULO | oráculo_segundo_camino |
+| CI-DEV-04 | CON_ORACULO | mpmath, ngspice, oráculo_segundo_camino |
+| CI-DEV-05 | CON_ORACULO | oráculo_segundo_camino |
+| CI-DEV-06 | CON_ORACULO | oráculo_segundo_camino |
+| CI-DEV-09 | CON_ORACULO | mpmath, oráculo_segundo_camino |
+| CI-DEV-10 | CON_ORACULO | mpmath, oráculo_segundo_camino |
+| CI-DEV-11 | CON_ORACULO | mpmath, ngspice, oráculo_segundo_camino |
+| CI-DEV-12 | CON_ORACULO | mpmath, ngspice, oráculo_segundo_camino |
+| CI-DEV-13 | CON_ORACULO | oráculo_segundo_camino |
+| CI-DEV-14 | CON_ORACULO | oráculo_segundo_camino |
+| CI-DEV-17 | SOLO_DEBIL | mismo símbolo y fichero que CI-AC-21: valores esperados numéricos sin oráculo declarado |
+| CI-DEV-18 | CON_ORACULO | oráculo_segundo_camino |
+| CI-DEV-19 | CON_ORACULO | mpmath, oráculo_segundo_camino |
+| CI-DEV-20 | CON_ORACULO | mpmath, ngspice, oráculo_segundo_camino |
+| CI-DEV-21 | CON_ORACULO | mpmath, oráculo_segundo_camino |
+| CI-DEV-22 | CON_ORACULO | oráculo_segundo_camino |
+| CI-DEV-23 | CON_ORACULO | oráculo_segundo_camino |
+| CI-DEV-24 | CON_ORACULO | oráculo_segundo_camino |
+| CI-DEV-25 | CON_ORACULO | mpmath, oráculo_segundo_camino |
+| CI-DEV-26 | CON_ORACULO | oráculo_segundo_camino |
+| CI-DEV-28 | CON_ORACULO | oráculo_segundo_camino |
+| CI-DEV-29 | CON_ORACULO | oráculo_segundo_camino |
+| CI-DEV-30 | CON_ORACULO | mpmath, oráculo_segundo_camino |
+| CI-DEV-31 | CON_ORACULO | mpmath, oráculo_segundo_camino |
+| CI-DEV-32 | CON_ORACULO | mpmath, oráculo_segundo_camino |
+| CI-DEV-33 | CON_ORACULO | mpmath, ngspice, oráculo_segundo_camino |
+| CI-DEV-34 | CON_ORACULO | diferencial, oráculo_segundo_camino |
+| CI-DEV-35 | CON_ORACULO | mpmath, oráculo_segundo_camino |
+| CI-DEV-36 | CON_ORACULO | oráculo_segundo_camino |
+| CI-DEV-37 | CON_ORACULO | oráculo_segundo_camino |
+| CI-DEV-38 | CON_ORACULO | oráculo_segundo_camino |
+| CI-DEV-40 | CON_ORACULO | diferencial, oráculo_segundo_camino |
+| CI-DEV-41 | CON_ORACULO | oráculo_segundo_camino |
+| CI-AN-01 | CON_ORACULO | diferencial, oráculo_segundo_camino |
+| CI-AN-02 | CON_ORACULO | oráculo_segundo_camino |
+| CI-AN-04 | CON_ORACULO | oráculo_segundo_camino |
+| CI-AN-16 | CON_ORACULO | diferencial, ngspice, oráculo_segundo_camino, sympy |
+| CI-AN-18 | CON_ORACULO | diferencial, ngspice, oráculo_segundo_camino, sympy |
+| CI-AN-29 | CON_ORACULO | oráculo_segundo_camino |
+| CI-AN-33 | CON_ORACULO | oráculo_segundo_camino |
+| CI-AN-42 | CON_ORACULO | oráculo_segundo_camino |
+| CI-AN-43 | CON_ORACULO | oráculo_segundo_camino |
+| CI-AN-48 | CON_ORACULO | mpmath, oráculo_segundo_camino |
+| CI-AN-50 | CON_ORACULO | ngspice, oráculo_segundo_camino |
+| CI-AN-51 | CON_ORACULO | ngspice, oráculo_segundo_camino |
+| CI-AN-52 | CON_ORACULO | oráculo_segundo_camino |
+| CI-AN-53 | CON_ORACULO | ngspice, oráculo_segundo_camino |
+| CI-RF-01 | CON_ORACULO | diferencial, oráculo_segundo_camino |
+| CI-RF-02 | CON_ORACULO | oráculo_segundo_camino |
+| CI-RF-03 | CON_ORACULO | mpmath, oráculo_segundo_camino, sympy |
+| CI-RF-04 | CON_ORACULO | oráculo_segundo_camino |
+| CI-RF-05 | CON_ORACULO | oráculo_segundo_camino |
+| CI-RF-06 | CON_ORACULO | oráculo_segundo_camino |
+| CI-RF-07 | CON_ORACULO | oráculo_segundo_camino |
+| CI-RF-08 | CON_ORACULO | oráculo_segundo_camino |
+| CI-RF-09 | CON_ORACULO | oráculo_segundo_camino |
+| CI-RF-10 | CON_ORACULO | oráculo_segundo_camino |
+| CI-RF-11 | CON_ORACULO | oráculo_segundo_camino |
+| CI-RF-12 | CON_ORACULO | oráculo_segundo_camino |
+| CI-RF-13 | CON_ORACULO | oráculo_segundo_camino |
+| CI-RF-14 | CON_ORACULO | oráculo_segundo_camino |
+| CI-RF-15 | CON_ORACULO | oráculo_segundo_camino |
+| CI-RF-17 | CON_ORACULO | oráculo_segundo_camino |
+| CI-RF-21 | CON_ORACULO | oráculo_segundo_camino |
+| CI-RF-22 | CON_ORACULO | oráculo_segundo_camino |
+| CI-RF-23 | CON_ORACULO | oráculo_segundo_camino |
+| CI-RF-24 | CON_ORACULO | oráculo_segundo_camino |
+| CI-PW-01 | CON_ORACULO | diferencial, mpmath, oráculo_segundo_camino |
+| CI-PW-02 | SOLO_DEBIL | mismo símbolo y fichero que CI-AC-21: valores esperados numéricos sin oráculo declarado |
+| CI-PW-03 | CON_ORACULO | oráculo_segundo_camino |
+| CI-PW-04 | CON_ORACULO | oráculo_segundo_camino |
+| CI-PW-05 | CON_ORACULO | mpmath, oráculo_segundo_camino, sympy |
+| CI-PW-06 | CON_ORACULO | mpmath, oráculo_segundo_camino, sympy |
+| CI-PW-07 | CON_ORACULO | mpmath, oráculo_segundo_camino, sympy |
+| CI-PW-08 | CON_ORACULO | mpmath, oráculo_segundo_camino, sympy |
+| CI-PW-09 | CON_ORACULO | mpmath, oráculo_segundo_camino, sympy |
+| CI-PW-11 | CON_ORACULO | mpmath, oráculo_segundo_camino, sympy |
+| CI-PW-12 | CON_ORACULO | mpmath, oráculo_segundo_camino, sympy |
+| CI-PW-13 | CON_ORACULO | oráculo_segundo_camino |
+| CI-PW-14 | CON_ORACULO | mpmath, oráculo_segundo_camino, sympy |
+| CI-PW-15 | CON_ORACULO | oráculo_segundo_camino |
+| CI-PW-17 | CON_ORACULO | mpmath, oráculo_segundo_camino |
+| CI-PW-18 | CON_ORACULO | oráculo_segundo_camino |
+| CI-PW-21 | CON_ORACULO | diferencial, oráculo_segundo_camino |
+| CI-PW-22 | CON_ORACULO | oráculo_segundo_camino |
+| CI-PW-23 | CON_ORACULO | oráculo_segundo_camino |
+| CI-PW-24 | CON_ORACULO | diferencial, mpmath, oráculo_segundo_camino |
+| CI-PW-25 | CON_ORACULO | oráculo_segundo_camino |
+| CI-PW-26 | CON_ORACULO | oráculo_segundo_camino |
+| CI-ME-01 | CON_ORACULO | oráculo_segundo_camino |
+| CI-ME-02 | SIN_EVIDENCIA | control manual: `test_e04_explainable_engineering_deep.py` solo aserta equivalencia entre dos envoltorios del mismo motor GUM (observadores), sin valores esperados ni oráculo |
+| CI-ME-03 | CON_ORACULO | oráculo_segundo_camino |
+| CI-ME-04 | CON_ORACULO | oráculo_segundo_camino |
+| CI-ME-05 | CON_ORACULO | oráculo_segundo_camino |
+| CI-ME-06 | CON_ORACULO | oráculo_segundo_camino |
+| CI-ME-07 | CON_ORACULO | oráculo_segundo_camino |
+| CI-ME-09 | CON_ORACULO | oráculo_segundo_camino |
+| CI-ME-10 | CON_ORACULO | oráculo_segundo_camino |
+| CI-ME-11 | CON_ORACULO | oráculo_segundo_camino |
+| CI-ME-12 | CON_ORACULO | oráculo_segundo_camino |
+| CI-ME-13 | CON_ORACULO | oráculo_segundo_camino |
+| CI-ME-14 | CON_ORACULO | oráculo_segundo_camino |
+| CI-ME-15 | CON_ORACULO | oráculo_segundo_camino |
+| CI-ME-16 | CON_ORACULO | oráculo_segundo_camino |
+| CI-CT-02 | SOLO_DEBIL | valores esperados de la factorización conocida (p. ej. polos −1/−10 en el comentario de `test_dominant_poles`); sin oráculo independiente |
+| CI-CT-03 | SOLO_DEBIL | sin marcas en ficheros enlazados |
+| CI-CT-06 | CON_ORACULO | oráculo_segundo_camino |
+| CI-CT-07 | CON_ORACULO | oráculo_segundo_camino |
+| CI-CT-08 | CON_ORACULO | oráculo_segundo_camino |
+| CI-CT-09 | CON_ORACULO | oráculo_segundo_camino |
+| CI-CT-11 | CON_ORACULO | oráculo_segundo_camino |
+
+Controles manuales de esta pasada:
+
+- CI-DEV-17 / CI-PW-02: mismo símbolo (`calc_rectificador`) y fichero que CI-AC-21 →
+  SOLO_DEBIL (valores esperados `Vp=16.97056274847714…`, sin oráculo declarado).
+- CI-CT-02: los tests de `dominant_poles` asertan sobre TFs factorizadas a mano (el propio
+  test documenta «poles −1 and −10») → SOLO_DEBIL, no SIN_EVIDENCIA.
+- CI-CT-03: SOLO_DEBIL confirmado (`e_ss == D(1)` exacto con comentario «K=2 -> e_ss = 2/K»,
+  `kv == 0.5`); valores esperados correctos pero sin camino independiente.
+- CI-ME-02: SIN_EVIDENCIA confirmado. El único test enlazado compara dos envoltorios del
+  mismo motor GUM (`a.calls == b.calls`, mismas incertidumbres): auto-consistencia, no oráculo.
+  Es el único de los 172 sin evidencia de oráculo ni valores esperados declarados.
