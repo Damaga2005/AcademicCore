@@ -152,3 +152,33 @@ rama `gp-cargas` (commits encadenados sobre este gate):
   77% sin veredicto completo. Siguen abiertos: cargas de Meyer en
   transitorio MOS (estatico), CJSW, XTF, tiempos TRAN/AC y la CI de
   GitHub.
+
+
+## 8. Adenda 2026-12-15 (II): CJSW y XTF
+
+- **CJSW del diodo CERRADO**: segundo término de deplexión lateral
+  (CJSW×PJ, VJSW/MJSW con defecto ngspice 1/0.33, mismo FC) en el
+  transitorio exacto y el rápido flotante y en la AC de ambos caminos,
+  con mapeo SPICE en importación (PJ de instancia o de tarjeta; sin PJ,
+  ngspice multiplica por 0 y no hay término) y exportación. Validado
+  contra ngspice 47 en transitorio a nivel de motor (error de flanco
+  0,026 V a h=2 ns, convergente con h: truncación) y rápido-vs-exacto
+  a 1e-3 V; AC rápido idéntica a la exacta (~1e-13 dB en el sonda).
+  Bug colateral corregido en las variantes de diodo (Cjsw no llegaba a
+  `DiodeVariantParams`) y un test preexistente de `ci4_dinamica`
+  (CJO negativo: ahora avisa «parte dinámica no importada» en vez de
+  perder el aviso; fallaba ya en el commit de cargas CJO).
+- **XTF/VTF/ITF del GP CERRADO en transitorio**: dependencia de Tf con
+  VBC (ovtf = 1/(1,44·VTF), factor literal de bjttemp.c) y con la
+  corriente (ITF×AREA), incluido 1/qb, en Decimal y flotante; término
+  cruzado dQbe/dVbc (geqcb de bjtload.c) sellado en los jacobianos
+  transitorios exacto y rápido. Oráculos: FD de Qbe/Qbc contra las
+  capacidades analíticas (rel ~1e-12) y nivel de carga contra ngspice
+  47 (`@q1[qbe/qbc/cqbe/cqbc]` en AC: coincidencia a 6-7 dígitos con
+  la Vt de ngspice; con 25.85 mV la diferencia es la de la propia Vt).
+  En transitorio completo el error frente a ngspice es el de
+  truncación de conmutación (0,045-0,11 V con/sin XTF: el control sin
+  XTF da el mismo orden). **AC con XTF: no soportada declarada** en
+  ambos caminos (INVALID con diagnóstico en la exacta; el rápido cae
+  a ella): el término cruzado no tiene sello de dos terminales en la
+  pequeña señal actual. PTF (exceso de fase) sigue rehusado en AC.

@@ -259,6 +259,12 @@
 ## 2026-12-12 — AerospaceLab: módulos por tema de spacecraft_systems (223ª capa)
 
 - Partición del archivo monolítico de sistemas de nave en módulos por tema (`spacecraft_*`, `contact_scheduling`, `optical_pat`, `gnss_ins_navigation`, `mission_operations`, `launch_ascent`) con `spacecraft_systems.py` como fachada re-exportadora; sin cambio de comportamiento. Puertas sin cambios (14 + 51).
+## 2026-12-15 (II) — Circuitos: CJSW del diodo y XTF del GP
+
+- **Capacidad lateral del diodo (CJSW×PJ)** en el transitorio exacto y rápido y en la AC de ambos caminos, con mapeo SPICE (perímetro de instancia o de tarjeta; sin PJ no hay término, como en ngspice) y soporte en las variantes de diodo. Validado contra ngspice 47 a nivel de motor.
+- **XTF/VTF/ITF del Gummel-Poon** en el transitorio exacto y rápido, con el término cruzado dQbe/dVbc en los jacobianos; validado a nivel de carga contra los `@qbe/@cqbe` de ngspice (6-7 dígitos) y por FD. La AC con XTF queda declarada no soportada (el término cruzado no tiene sello en la pequeña señal).
+- Corrección: un CJO negativo en tarjeta ahora avisa «parte dinámica no importada» conservando el elemento, en vez de perder el aviso.
+
 ## 2026-12-15 — Circuitos: diodos de sustrato MOS2 y subumbral con NFS
 
 - **Diodos de sustrato MOS2 (IS/JS)**: corrientes B-D/B-S en terminales, jacobiano analitico y AC (exacta y rapida), mapeo SPICE `IS`/`JS` con `AD`/`AS` en importacion y exportacion. Oráculo ngspice 47: corte con directa, JS por superficie y PMOS por tensiones de nodo.
