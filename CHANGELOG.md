@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-15 — AerospaceLab: eventos de ascenso en enunciados + cosimulación actitud/enlace (282ª capa)
+
+- `ascenso_varias_etapas_con_eventos` integra la secuencia de eventos en el problema de enunciado multietapa con cruce fail-closed del Δv ideal. Nuevo preset `ops_attitude_link_cosimulation` (ops+actitud+enlace+derate) cableado en el panel. AE-LCH-001 y AE-SIM-001 pasan a IMPLEMENTADO (básico) (26/5/3/1); ronda 39 de búsqueda oficial sin promoción (AE-TEL-004 sigue PARCIAL). Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-15 — AerospaceLab: visor WebGL 3D verificado por píxeles (281ª capa)
 
 - Visor `globe3d_demo.html` con landmask real, traza SGP4 suavizada, Sol ECI real y distancia responsive; calibración por píxeles en Chromium (error 79/8 puntos, flipY=true rotY=0). AE-UI-001 pasa a IMPLEMENTADO (básico); quedan declarados CDN de three.js y Qt offscreen sin verificar. Puertas sin cambios (14 + 51).

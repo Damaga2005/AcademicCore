@@ -124,9 +124,9 @@ def test_matriz_json_reproducible_y_evidencia_existente():
     summary = on_disk["summary"]
     assert summary["total"] == 35
     assert summary["by_status_code"].get("absent", 0) == 0
-    assert summary["by_status_code"]["partial"] == 3
+    assert summary["by_status_code"]["partial"] == 1
     assert summary["by_status_code"]["implemented"] == 5
-    assert summary["by_status_code"]["basic"] == 24
+    assert summary["by_status_code"]["basic"] == 26
     for prov in on_disk["provenance"]:
         data = (ROOT / prov["path"]).read_bytes().replace(b"\r\n", b"\n")
         assert hashlib.sha256(data).hexdigest() == prov["sha256"], prov["path"]

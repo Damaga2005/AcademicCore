@@ -1,31 +1,31 @@
 {
   "provenance": [
     {
-      "bytes": 165874,
+      "bytes": 165902,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "8669b82810a34a7e984b98e03e2732b0503afe176ade70d07d5d0d00fdc90ae2",
+      "sha256": "e967397229d26c4dbfc067961995ac27d61426dec6bb7a1cef0b336dd76bede2",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 21725,
+      "bytes": 22584,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "e8e8b77f3d53acff50f8c32c269a15bfc06ff30e188ce55e383c5b9049f05780",
+      "sha256": "059cb83b67fef158c86cdc29030252a03a64aaacd5bd0eacc033cc7c0875ef71",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 244015,
+      "bytes": 246939,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "832629ed50e1f115de5fdc96c66dd30beebf3235175506d8ec43bb0c298ea04b",
+      "sha256": "a81816489c0123e364f3f5fdc5f3bd24902ff9d918e41cfd7d8814fba5f80619",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 116272,
+      "bytes": 116273,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "f34759b284b262398219e903042380cfd94c5519beb58ce029c6e50e9b1be032",
+      "sha256": "75cd87d360fb603786d4b0aa1fff6ee0f15546024bebae6974fe4b9fb6c015c4",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -225,16 +225,21 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Etapas Tsiolkovsky secuenciales (`rocket.py`), ascenso multietapa con pérdidas (`multistage_ascent`) y eventos de staging/guiado `ascent_event_sequence` (capa 78); eventos integrados en problemas de enunciado: no",
+      "evidence": "Etapas Tsiolkovsky secuenciales (`rocket.py`), ascenso multietapa con pérdidas (`multistage_ascent`) y eventos de staging/guiado `ascent_event_sequence` (capa 78) y eventos integrados en problemas de enunciado (`ascenso_varias_etapas_con_eventos` en `problems.py` + solver de panel `ascent_event_sequence` ya existente, capa 282: el mismo enunciado que `ascenso_varias_etapas` devuelve el resultado del integrador y la secuencia de eventos, con cruce fail-closed del Δv ideal total rel 1e-9; test `tests/test_aero_ascenso_giro.py::test_statement_multistage_with_events`)",
       "evidence_paths": [],
       "evidence_refs": [
         "rocket.py",
         "multistage_ascent",
-        "ascent_event_sequence"
+        "ascent_event_sequence",
+        "ascenso_varias_etapas_con_eventos",
+        "problems.py",
+        "ascent_event_sequence",
+        "ascenso_varias_etapas",
+        "tests/test_aero_ascenso_giro.py::test_statement_multistage_with_events"
       ],
       "req_id": "AE-LCH-001",
-      "status": "PARCIAL",
-      "status_code": "partial"
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
     },
     {
       "evidence": "Pérdidas gravitatorias y ascenso vertical (`problems.ascent`/`ascenso_giro_gravitatorio`)Max-Q/Mach/cargas con atmósfera exponencial como datos `launch_ascent_maxq` (capa 60) y dispersión Monte Carlo `launch_ascent_monte_carlo` (factores gauss sobre empuje/ρ0/Cd·A, semilla fija; capa 74); viento/guiado: no (AE-LCH-001)",
@@ -466,15 +471,19 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Acoplamientos puntuales (quemado acoplado, OD batch) y simulación de operaciones integrada con telemetría/fallos (capas 57–63); Monte Carlo de misión sobre la ops-sim y expediente replayable con digest (capa 64) y co-simulación general `coupled_cosimulation` + preset EPS-térmico `ops_power_thermal_cosimulation` (capa 80); acoplamiento multi-dominio completo: no",
+      "evidence": "Acoplamientos puntuales (quemado acoplado, OD batch) y simulación de operaciones integrada con telemetría/fallos (capas 57–63); Monte Carlo de misión sobre la ops-sim y expediente replayable con digest (capa 64) y co-simulación general `coupled_cosimulation` + preset EPS-térmico `ops_power_thermal_cosimulation` (capa 80) y preset ops+actitud+enlace `ops_attitude_link_cosimulation` (capa 282: sectores reales ops, actitud con `pointing_loss_db` satcom, enlace con penalización por potencia de carga respecto de la nominal y derate, sobre `coupled_cosimulation`; las relaciones de derate son datos declarados del preset, no constantes del motor) cableado en el panel (`cosim_ops_att_link`); acoplamiento multi-dominio: sí vía presets declarados sobre el framework general; sin caso oficial (fuera de los inventarios certificados)",
       "evidence_paths": [],
       "evidence_refs": [
         "coupled_cosimulation",
-        "ops_power_thermal_cosimulation"
+        "ops_power_thermal_cosimulation",
+        "ops_attitude_link_cosimulation",
+        "pointing_loss_db",
+        "coupled_cosimulation",
+        "cosim_ops_att_link"
       ],
       "req_id": "AE-SIM-001",
-      "status": "PARCIAL",
-      "status_code": "partial"
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
     },
     {
       "evidence": "Monte Carlo orbital determinista (capa 39) + replay de trazas E0 existente",
@@ -528,10 +537,10 @@
   "source": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
   "summary": {
     "by_status_code": {
-      "basic": 24,
+      "basic": 26,
       "implemented": 5,
       "oracle": 3,
-      "partial": 3
+      "partial": 1
     },
     "total": 35
   }
