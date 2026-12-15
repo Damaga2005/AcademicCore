@@ -414,3 +414,53 @@ asignatura y área, con términos dobles de §17.8) y el historial tiene su prop
 Conclusión acotada: las 166 fichas de la nota de 2026-11-03 son hoy 224; toda `calc_*` tiene
 ficha emparejable y el buscador/historial tienen test verde. No se dan por cerradas las 61
 fichas sin aserción de sello ni la ficha `CI-CALC-teoremas` sin `calc_*`: quedan señaladas.
+
+
+## 12. CI-12.1 capa UI/pasos y CI-12.4 sin gate: auditoría (2026-12-15)
+
+La fila del catálogo decía (2026-11-03) que la capa de pasos lab/UI de CI-12.1 seguía pendiente.
+Auditada hoy: **la capa existe y está ejercitada**; lo que queda son huecos concretos (abajo).
+
+### Inventario UI existente
+
+- `src/academic_core/ui/control.py` (96 KB): `ControlPage` con pestañas
+  compensación, estado, discretización, PID, polo-cero e identificación; lienzos
+  (`pinta_plano_s/z/fases`, `pinta_escalon`, `pinta_bode`, `pinta_nyquist`) y **panel de pasos**
+  (`_toggle_pasos`, 43 referencias a «paso»; la narrativa se formatea en la propia página).
+- Llamadas al dominio verificadas en el código: `locus_steps` + `routh_of_tf` (Routh del lazo
+  cerrado en la pestaña de compensación), `sample_locus`, `step_curve`, `bode_sweep`,
+  `nyquist_curve` con narrativa regla a regla, `steady_state_error` (discretización),
+  PID completo (Ziegler-Nichols de lazo y de reacción, filtro derivativo, anti-windup),
+  `place_poles`/`ackermann_gain`/`observer_gain`/`lyapunov(_stability)`/`integral_action`,
+  `kalman_decomposition`, identificación de 1.er/2.º orden y ARX, y discreto
+  (`is_discrete_stable`, `matched_pole_zero`, `tustin`, `zoh`).
+- `src/academic_core/ui/metrology.py`: `MetrologyDialog` (CI-12.3, con test UI propio).
+
+### Evidencia ejecutada en esta pasada
+
+- Batería UI: `test_circuits_ci12_control_ui.py`, `ci12_ola5_ui.py`, `ci12_disc_pid_ui.py`,
+  `ci12_ui_render.py`, `ci12_ui_robustez.py`, `ci12_3_metrologia_ui.py` y
+  `ci7_ola20_medidas_vistas.py` → **108 passed**.
+- Dominio CI-12.4/metrología: `test_circuits_ci37_medida.py`, `test_circuits_ci12_3_metrologia.py`,
+  `test_circuits_ci6_medidas.py` → 67 passed in 49.11s.
+
+### Huecos concretos (no «la capa no existe»)
+
+- **Jury sin UI:** `jury` tiene 0 referencias en `ui/control.py` (el criterio discreto se expone
+  como `is_discrete_stable`, sin el detalle de Jury del dominio `stability.jury_of_poly`).
+- **Constantes de error sin UI:** `error_constants` (Kp/Kv/Ka) no aparece en `ui/control.py`;
+  sí se usa `steady_state_error` en la pestaña de discretización.
+- **Carta de Nichols sin UI:** las 7 referencias a «nichols» en `ui/control.py` son
+  Ziegler-Nichols (sintonía PID); la carta de Nichols del dominio (con sus 15 tests de dominio)
+  no tiene vista.
+- **CI-12.4 sin gate:** no existe `GATE-CIRCUITS-LAB-CI12-4*`. El contenido sí existe y está
+  ejercitado: `circuits/medida.py` (12 `calc_*` registrados: ajuste lineal/linealizado, RTD, NTC,
+  termopar UCF, ruido, interferencia, sonda, lazo 4–20 mA, aberrantes, veracidad/fidelidad,
+  sensor-retardo), `circuits/sim_medidas.py`, `ui/medidas_import.py` y las vistas de medidas
+  (tests `ci7_ola20_medidas_vistas`, incluidos en los 108 verdes de arriba). Falta el gate/auditoría
+  formal de CI-12.4, no el contenido.
+
+Conclusión acotada: la capa UI/pasos de CI-12.1 no está pendiente como bloque; quedan tres
+huecos puntuales (Jury, constantes de error, carta de Nichols en UI) y el gate formal de CI-12.4.
+La comprobación §21.3 (b) de control/medida sigue sin evidencia de examen real (la de CT de §8
+es un caso de Bode de un final, no el barrido §21.3 b completo de la fase).
