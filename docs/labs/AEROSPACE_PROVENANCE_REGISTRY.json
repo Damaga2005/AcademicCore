@@ -858,19 +858,6 @@
       "sha256": "ba4eb8e06ae2c5056661a1aeae0eab059d2891c4a8eec21f8241a4760c9d6679"
     },
     {
-      "doc_occurrences": [],
-      "in_repo": true,
-      "matrix": [
-        {
-          "bytes": 114864,
-          "kind": "spec",
-          "path": "docs/labs/COVERAGE_CATALOG.md",
-          "source_id": "catalogo-cobertura"
-        }
-      ],
-      "sha256": "bd75f5e9147b8cacb558d8871762bcf81c9fbfc48fabca9e3f9ebe248f980093"
-    },
-    {
       "doc_occurrences": [
         {
           "file": "docs/labs/AEROSPACE_BUSQUEDA_FUENTES_2026-12-10.md",
@@ -979,6 +966,19 @@
         }
       ],
       "sha256": "ce91433f1b4416d45a5ed03d784a73f5791c418818c768ca98b1fc25ce398373"
+    },
+    {
+      "doc_occurrences": [],
+      "in_repo": true,
+      "matrix": [
+        {
+          "bytes": 116267,
+          "kind": "spec",
+          "path": "docs/labs/COVERAGE_CATALOG.md",
+          "source_id": "catalogo-cobertura"
+        }
+      ],
+      "sha256": "d3da98841173fc97137d35262d123179ed534b8baec42fef83058d36201ef9ab"
     },
     {
       "doc_occurrences": [

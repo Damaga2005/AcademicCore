@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 
 import academic_core.domain.circuits.mathlab as ML
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import refuerzo as R
 from academic_core.domain.circuits.mathlab import verify as V
 

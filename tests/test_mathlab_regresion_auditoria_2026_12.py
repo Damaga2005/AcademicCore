@@ -22,7 +22,7 @@ import math
 import pytest
 import sympy as sp
 
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import pulido  # noqa: F401  (registra)
 from academic_core.errors import UnsupportedError, ValidationError
 
@@ -85,7 +85,7 @@ def _coef_sympy(f, z0, k):
     ("exp(z)/(z-1)^2", "1", 2, 1),
 ])
 def test_laurent_coincide_con_sympy(expr, centro, neg, pos):
-    from academic_core.domain.circuits.mathlab import compleja as CP
+    from academic_core.domain.circuits.mathlab import analisis_complejo as CP
     from academic_core.domain.circuits.mathlab import mvexpr as mx
 
     r = CP.serie_laurent(expr, "z", centro, neg, pos)
@@ -199,7 +199,7 @@ def test_residuo_en_polo_algebraico_coincide_con_sympy(expr, polo):
 
 
 def test_laurent_en_polo_irracional():
-    from academic_core.domain.circuits.mathlab import compleja as CP
+    from academic_core.domain.circuits.mathlab import analisis_complejo as CP
     from academic_core.domain.circuits.mathlab import mvexpr as mx
 
     r = CP.serie_laurent("1/(z^2+2)", "z", "i*sqrt(2)", 1, 3)
@@ -215,11 +215,11 @@ def test_laurent_en_polo_irracional():
                                       ("cos(_u)/_u^3", 5), ("tan(_u)", 4),
                                       ("(sin(_u)-_u)/_u^3", 3), ("exp(sin(_u))", 6)])
 def test_serie_del_limite_no_rellena_el_ultimo_coeficiente(texto, n):
-    from academic_core.domain.circuits.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limites_motor
     from academic_core.domain.circuits.mathlab import mvexpr as mx
 
     u = sp.symbols("_u")
-    serie = LM._laurent(mx.parse(texto), n)
+    serie = limites_motor._laurent(mx.parse(texto), n)
     assert len(serie.c) == n
     f = sp.sympify(texto.replace("^", "**"), locals={"_u": u})
     ref = sp.series(f, u, 0, serie.m + n + 1).removeO()
@@ -326,9 +326,9 @@ def test_error_estimado_no_es_optimista(expr, limites):
     """Oráculo: SciPy (QUADPACK) con los cuadrantes partidos en los ejes, donde
     el integrando no es derivable; mucho más preciso que la cota que se mide."""
     integrate = pytest.importorskip("scipy.integrate")
-    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple_iterada_coordenadas
 
-    r = MI.iterada(expr, limites)
+    r = multiple_iterada_coordenadas.iterada(expr, limites)
     assert r.exacto is None and r.error_rel is not None
     X, Y = sp.symbols("x y")
     f = sp.lambdify((Y, X), sp.sympify(expr.replace("^", "**")), "math")
@@ -402,7 +402,7 @@ def test_region_no_revolucion_falla_cerrado(desig):
 ])
 def test_curvas_nivel_contra_sympy(f, centro, m, tipo, radio):
     """Centro = cero del gradiente y m = f(centro), calculados por sympy."""
-    from academic_core.domain.circuits.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra_lineal as AL
 
     X, Y = sp.symbols("x y")
     fs = sp.sympify(f.replace("^", "**"))
@@ -418,7 +418,7 @@ def test_curvas_nivel_contra_sympy(f, centro, m, tipo, radio):
 
 
 def test_curvas_nivel_rechaza_no_cuadraticas():
-    from academic_core.domain.circuits.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra_lineal as AL
 
     for f in ("x^3+y", "x+y", "x^2+2*x*y+y^2"):     # grado 3, grado 1, sin centro
         with pytest.raises((UnsupportedError, ValidationError)):

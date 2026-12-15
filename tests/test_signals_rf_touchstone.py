@@ -6,7 +6,7 @@ import math
 import pytest
 
 from academic_core.application.signals_service import SignalsService
-from academic_core.domain.circuits.signals.rf_lines import (
+from academic_core.domain.signals.rf_lines import (
     DoubleStubReport,
     LIGHT_SPEED,
     SMatrix,
@@ -485,20 +485,25 @@ def test_touchstone_parser_comments_and_wrapping():
     assert abs(sweep.s_matrices[0].s21) == pytest.approx(10.0 ** (-1.5 / 20.0), rel=1e-3)
 
 
-def test_touchstone_unordered_frequencies_sorting():
-    """Verify Touchstone parser sorts non-monotonic frequency rows in strictly increasing order."""
+def test_touchstone_unordered_frequencies_rejected_by_canonical_parser():
+    """Canonical Touchstone engine (SG-23 delegation) requires strictly increasing frequencies."""
     unordered_data = """
 # GHz S DB R 50
  3.0  -10.0  0.0   -1.0  0.0   -1.0  0.0   -10.0  0.0
  1.0  -30.0  0.0   -0.1  0.0   -0.1  0.0   -30.0  0.0
  2.0  -20.0  0.0   -0.5  0.0   -0.5  0.0   -20.0  0.0
 """
-    sweep = parse_touchstone_s2p(unordered_data)
-    assert len(sweep.frequencies_hz) == 3
-    assert sweep.frequencies_hz[0] == 1.0e9
-    assert sweep.frequencies_hz[1] == 2.0e9
-    assert sweep.frequencies_hz[2] == 3.0e9
-    # The minimum S11 must correspond to 1.0 GHz (-30 dB)
+    with pytest.raises(ValueError):
+        parse_touchstone_s2p(unordered_data)
+    # The same rows in increasing order parse and keep the S11 dip at 1 GHz.
+    ordered_data = """
+# GHz S DB R 50
+ 1.0  -30.0  0.0   -0.1  0.0   -0.1  0.0   -30.0  0.0
+ 2.0  -20.0  0.0   -0.5  0.0   -0.5  0.0   -20.0  0.0
+ 3.0  -10.0  0.0   -1.0  0.0   -1.0  0.0   -10.0  0.0
+"""
+    sweep = parse_touchstone_s2p(ordered_data)
+    assert sweep.frequencies_hz == [1.0e9, 2.0e9, 3.0e9]
     f_dip, s11_dip = sweep.min_s11()
     assert f_dip == 1.0e9
     assert s11_dip == pytest.approx(-30.0, rel=1e-3)

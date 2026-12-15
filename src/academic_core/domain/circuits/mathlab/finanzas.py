@@ -7,6 +7,9 @@ repartida en ``m`` capitalizaciones (la periódica es ``r/m`` y la TAE
 ``(1+r/m)^m − 1``); Florida continua ``e^{rt}``; Markowitz **con cortos**
 (sin cortos la frontera es cuadrática y no se resuelve: se avisa). Todo
 determinista; el azar sembrado sale del Generador de ``eventos``.
+
+Spec: MATH_LAB ML-21 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: interes, despejar_tiempo, van, tir, anualidad, bono, futuro, payoff, crr, black_scholes, vol_implicita, montecarlo_opcion, markowitz, markowitz_sin_cortos, frontera_eficiente, sharpe_var.
 """
 
 from __future__ import annotations

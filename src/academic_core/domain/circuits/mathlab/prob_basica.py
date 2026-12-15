@@ -16,6 +16,9 @@ posterior exacta. Los segundos caminos (§5.3):
 - **Vector gaussiano**: ``Y = AX + b`` con ``μ_Y = Aμ + b`` y ``Σ_Y = AΣAᵀ``
   (exacto sobre ℚ); la condicionada y la estimación lineal óptima con la
   ortogonalidad del error ``E[e·X] = 0`` comprobada exactamente.
+
+Spec: MATH_LAB ML-9 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: Bayes, bayes, Conteo, combinatoria, inclusion_exclusion, Conjunta, tabla_conjunta, semidefinida_positiva, gaussiano_lineal, gaussiano_condicional, densidad_gaussiana_2d, Generatriz, generatriz, competicion_exponencial, lmmse, esperanza_condicional, distribucion_trinomial, decision_bayes_umbral.
 """
 
 from __future__ import annotations
@@ -25,7 +28,9 @@ import math
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.circuits.mathlab import probabilidad as P
+from academic_core.domain.circuits.mathlab import probabilidad_base
+from academic_core.domain.circuits.mathlab import probabilidad_distribuciones
+from academic_core.domain.circuits.mathlab import probabilidad_intervalos
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
@@ -40,7 +45,7 @@ def _no(mensaje: str) -> UnsupportedError:
 
 
 def _f(v, que="la probabilidad") -> Fraction:
-    return P.fraccion(v, que)
+    return probabilidad_base.fraccion(v, que)
 
 
 # ---------------------------------------------------------------------------
@@ -132,7 +137,7 @@ def bayes(previas: dict, verosimilitudes: dict, evidencia: str | None = None,
     trace.verificacion("bayes.complementario",
                        f"P({evidencia}) + P(no {evidencia}) = {total} + {no_b} = 1 y "
                        f"Σ P(Aᵢ | {evidencia}) = 1 (exacto)")
-    sim = P.simula(lambda g: _rama(g, pa, pb), 20000, semilla)
+    sim = probabilidad_intervalos.simula(lambda g: _rama(g, pa, pb), 20000, semilla)
     if not sim.dentro(float(total)):
         raise _error("DISCREPANT", f"simulación del árbol {sim.texto()} lejos de P(B) = {total}")
     trace.verificacion("bayes.simulacion", f"simulación sembrada del árbol: P({evidencia}) ≈ "
@@ -581,8 +586,12 @@ def generatriz(ley: str | None = None, parametros: dict | None = None,
     fórmula de la ley).
     """
     from academic_core.domain.circuits.mathlab import derive_mv as DM
-    from academic_core.domain.circuits.mathlab import multiple as MI
-    from academic_core.domain.circuits.mathlab import mvexpr as mx
+    from academic_core.domain.circuits.mathlab import multiple_base
+    from academic_core.domain.circuits.mathlab import multiple_integrando
+    from academic_core.domain.circuits.mathlab import expresiones_ast
+    from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
+    from academic_core.domain.circuits.mathlab import mvexpr_presentacion
+    from academic_core.domain.circuits.mathlab import mvexpr_walk
 
     trace = trace if trace is not None else Trace()
     params = dict(parametros or {})
@@ -592,7 +601,7 @@ def generatriz(ley: str | None = None, parametros: dict | None = None,
             kk = Fraction(str(k))
             if kk.denominator != 1 or kk < 0:
                 raise _error("BAD_INPUT", "la función generatriz de probabilidad pide valores enteros ≥ 0")
-            ks.append((int(kk), P.fraccion(v, f"P(X = {k})")))
+            ks.append((int(kk), probabilidad_base.fraccion(v, f"P(X = {k})")))
         if any(p < 0 for _, p in ks) or sum(p for _, p in ks) != 1:
             raise _error("BAD_INPUT", "las probabilidades son ≥ 0 y suman 1")
         ks.sort()
@@ -601,19 +610,19 @@ def generatriz(ley: str | None = None, parametros: dict | None = None,
         varianza = sum(k * k * p for k, p in ks) - media ** 2
         trace.regla("generatriz.pmf", f"G(z) = Σ p_k z^k = {G}")
     else:
-        nombre = P.ALIAS.get(str(ley or "").lower())
+        nombre = probabilidad_distribuciones.ALIAS.get(str(ley or "").lower())
         if nombre == "binomial":
-            n = int(P.fraccion(params.get("n"), "n"))
-            p = P.fraccion(params.get("p"), "p")
+            n = int(probabilidad_base.fraccion(params.get("n"), "n"))
+            p = probabilidad_base.fraccion(params.get("p"), "p")
             G, media, varianza = f"(1 - {p} + {p}*z)^{n}", n * p, n * p * (1 - p)
         elif nombre == "bernoulli":
-            p = P.fraccion(params.get("p"), "p")
+            p = probabilidad_base.fraccion(params.get("p"), "p")
             G, media, varianza = f"1 - {p} + {p}*z", p, p * (1 - p)
         elif nombre == "poisson":
-            lam = P.fraccion(params.get("lambda", params.get("λ")), "λ")
+            lam = probabilidad_base.fraccion(params.get("lambda", params.get("λ")), "λ")
             G, media, varianza = f"exp({lam}*(z - 1))", lam, lam
         elif nombre == "geometrica":
-            p = P.fraccion(params.get("p"), "p")
+            p = probabilidad_base.fraccion(params.get("p"), "p")
             desde = int(params.get("desde", 1))
             if desde not in (0, 1) or p <= 0:
                 raise _error("BAD_INPUT", "geométrica: p > 0 y desde 0 (fracasos) o 1 (ensayos)")
@@ -628,19 +637,19 @@ def generatriz(ley: str | None = None, parametros: dict | None = None,
                          "bernoulli, poisson o geometrica")
         trace.regla("generatriz.ley", f"{nombre}: G(z) = {G}",
                     why="G_X(z) = E[z^X] de la ley, en forma cerrada")
-    Gx = MI.leer(G.replace("·", "*"))
+    Gx = multiple_base.leer(G.replace("·", "*"))
     d1 = DM.differentiate(Gx, "z")
     d2 = DM.differentiate(d1, "z")
-    g1 = mx.valor_real(d1, {"z": 1.0})
-    g2 = mx.valor_real(d2, {"z": 1.0})
+    g1 = mvexpr_evaluacion_especiales.valor_real(d1, {"z": 1.0})
+    g2 = mvexpr_evaluacion_especiales.valor_real(d2, {"z": 1.0})
     var_g = g2 + g1 - g1 ** 2
     if abs(g1 - float(media)) > 1e-9 * max(1.0, abs(float(media))) or \
             abs(var_g - float(varianza)) > 1e-9 * max(1.0, abs(float(varianza))):
         raise _error("INTERNAL", "G′(1) o G″(1) no coinciden con la media o la varianza directas")
     trace.verificacion("generatriz.momentos",
                        f"G′(1) = {g1:.10g} = E[X]; G″(1) + G′(1) − G′(1)² = {var_g:.10g} = Var X")
-    M = mx.text(MI._limpio(mx.substitute(Gx, "z", mx.Call("exp", (mx.Sym("t"),)))))
-    return Generatriz(mx.text(MI._limpio(Gx)), M, media, varianza)
+    M = mvexpr_presentacion.text(multiple_integrando._limpio(mvexpr_walk.substitute(Gx, "z", expresiones_ast.Call("exp", (expresiones_ast.Sym("t"),)))))
+    return Generatriz(mvexpr_presentacion.text(multiple_integrando._limpio(Gx)), M, media, varianza)
 
 
 # ---------------------------------------------------------------------------
@@ -655,7 +664,7 @@ def competicion_exponencial(tasas: list, trace: Trace | None = None) -> dict:
     integrada numéricamente (Simpson en [0, 40/Σλ]) frente a la fórmula exacta.
     """
     trace = trace if trace is not None else Trace()
-    lam = [P.fraccion(v, f"λ_{i + 1}") for i, v in enumerate(tasas)]
+    lam = [probabilidad_base.fraccion(v, f"λ_{i + 1}") for i, v in enumerate(tasas)]
     if len(lam) < 2 or any(v <= 0 for v in lam):
         raise _error("BAD_INPUT", "al menos dos tasas λ > 0")
     total = sum(lam)
@@ -683,20 +692,20 @@ def lmmse(media_x, media_y: list, cov_xy: list, cov_yy: list, var_x,
     ECM = σ²_X − hᵀΣ_YX. Segundo camino: principio de ortogonalidad,
     Cov(X − X̂, Y_j) = Σ_XY_j − (Σ_YY·h)_j = 0 exactamente, y ECM ≥ 0.
     """
-    from academic_core.domain.circuits.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import gram_schmidt_proyectores
 
     trace = trace if trace is not None else Trace()
-    my = [P.fraccion(v, "μ_Y") for v in media_y]
-    cxy = [P.fraccion(v, "Σ_XY") for v in cov_xy]
-    Cyy = [[P.fraccion(v, "Σ_YY") for v in f] for f in cov_yy]
-    mx_, vx = P.fraccion(media_x, "μ_X"), P.fraccion(var_x, "σ²_X")
+    my = [probabilidad_base.fraccion(v, "μ_Y") for v in media_y]
+    cxy = [probabilidad_base.fraccion(v, "Σ_XY") for v in cov_xy]
+    Cyy = [[probabilidad_base.fraccion(v, "Σ_YY") for v in f] for f in cov_yy]
+    mx_, vx = probabilidad_base.fraccion(media_x, "μ_X"), probabilidad_base.fraccion(var_x, "σ²_X")
     n = len(my)
     if not (len(cxy) == n and len(Cyy) == n and all(len(f) == n for f in Cyy)):
         raise _error("BAD_INPUT", "dimensiones de μ_Y, Σ_XY y Σ_YY incoherentes")
     if any(Cyy[i][j] != Cyy[j][i] for i in range(n) for j in range(n)):
         raise _error("BAD_INPUT", "Σ_YY tiene que ser simétrica")
     try:
-        h = AL.cramer(Cyy, cxy, trace)
+        h = gram_schmidt_proyectores.cramer(Cyy, cxy, trace)
     except Exception as exc:   # Σ_YY singular: Y redundante
         raise _error("BAD_INPUT", "Σ_YY singular: alguna Y es combinación de las otras") from exc
     ecm = vx - sum(a * b for a, b in zip(h, cxy))
@@ -717,31 +726,36 @@ def esperanza_condicional(densidad: str, desde: str, hasta: str, y_valor=None,
     Las dos integrales se hacen exactas con el motor (los límites pueden depender
     de y). Segundo camino: en un y de prueba, el cociente de Simpson numérico.
     """
-    from academic_core.domain.circuits.mathlab import contract as C
-    from academic_core.domain.circuits.mathlab import mvexpr as mx
+    from academic_core.domain.circuits.mathlab import contrato as C
+    from academic_core.domain.circuits.mathlab import expresiones_ast
+    from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
+    from academic_core.domain.circuits.mathlab import mvexpr_parser
+    from academic_core.domain.circuits.mathlab import mvexpr_presentacion
+    from academic_core.domain.circuits.mathlab import mvexpr_walk
 
     trace = trace if trace is not None else Trace()
 
     def integra(expr):
         r = C.calcular(C.Peticion("integrar", {"expr": expr, "var": "x",
                                                "desde": str(desde), "hasta": str(hasta)}))
-        return mx.parse(str(r.exacto).replace("·", "*").replace("²", "^2").replace("³", "^3"))
+        return mvexpr_parser.parse(str(r.exacto).replace("·", "*").replace("²", "^2").replace("³", "^3"))
 
     f = str(densidad)
     num = integra(f"x*({f})")
     den = integra(f)
-    from academic_core.domain.circuits.mathlab import multiple as MI
-    E = MI._limpio(mx.Div(num, den))
-    trace.regla("condicional.cociente", f"∫x·f dx = {mx.text(num)}; f_Y(y) = ∫f dx = "
-                f"{mx.text(den)}; E[X|Y=y] = {mx.text(E)}",
+    from academic_core.domain.circuits.mathlab import multiple_base
+    from academic_core.domain.circuits.mathlab import multiple_integrando
+    E = multiple_integrando._limpio(expresiones_ast.Div(num, den))
+    trace.regla("condicional.cociente", f"∫x·f dx = {mvexpr_presentacion.text(num)}; f_Y(y) = ∫f dx = "
+                f"{mvexpr_presentacion.text(den)}; E[X|Y=y] = {mvexpr_presentacion.text(E)}",
                 why="la condicional es f(x, y)/f_Y(y); su media es el cociente")
     # segundo camino numérico en un y interior
-    fx = mx.parse(f)
+    fx = mvexpr_parser.parse(f)
     ys = [y_valor] if y_valor is not None else ["1/2", "1/3"]
     for yv in ys:
         yf = float(Fraction(str(yv)))
-        a = mx.valor_real(mx.parse(str(desde)), {"y": yf})
-        b = mx.valor_real(mx.parse(str(hasta)), {"y": yf})
+        a = mvexpr_evaluacion_especiales.valor_real(mvexpr_parser.parse(str(desde)), {"y": yf})
+        b = mvexpr_evaluacion_especiales.valor_real(mvexpr_parser.parse(str(hasta)), {"y": yf})
         if a is None or b is None or not b > a:
             continue
         n = 2000
@@ -749,18 +763,18 @@ def esperanza_condicional(densidad: str, desde: str, hasta: str, y_valor=None,
         def w(k):
             return 1 if k in (0, n) else (4 if k % 2 else 2)
         pts = [a + k * h for k in range(n + 1)]
-        vf = [mx.valor_real(fx, {"x": x, "y": yf}) or 0.0 for x in pts]
+        vf = [mvexpr_evaluacion_especiales.valor_real(fx, {"x": x, "y": yf}) or 0.0 for x in pts]
         I0 = sum(w(k) * vf[k] for k in range(n + 1))
         I1 = sum(w(k) * pts[k] * vf[k] for k in range(n + 1))
         if I0 > 0:
-            ev = mx.valor_real(E, {"y": yf})
+            ev = mvexpr_evaluacion_especiales.valor_real(E, {"y": yf})
             if ev is None or abs(ev - I1 / I0) > 1e-6 * max(1.0, abs(ev)):
                 raise _error("INTERNAL", "E[X|Y] no coincide con la cuadratura")
             trace.verificacion("condicional.numerico", f"y = {yv}: cuadratura {I1 / I0:.8g}")
     valor = None
     if y_valor is not None:
-        valor = mx.text(MI._limpio(mx.substitute(E, "y", MI.leer(str(y_valor)))))
-    return {"E": mx.text(E), "f_Y": mx.text(den), "valor": valor}
+        valor = mvexpr_presentacion.text(multiple_integrando._limpio(mvexpr_walk.substitute(E, "y", multiple_base.leer(str(y_valor)))))
+    return {"E": mvexpr_presentacion.text(E), "f_Y": mvexpr_presentacion.text(den), "valor": valor}
 
 
 # ---------------------------------------------------------------------------
@@ -776,9 +790,9 @@ def distribucion_trinomial(n: int, p1, p2, k: int | None = None, m: int | None =
     - Segundo camino: suma exhaustiva sobre el símplex discreto y covarianza por definición.
     """
     trace = trace if trace is not None else Trace()
-    n_val = int(P.fraccion(n, "n"))
-    p1_val = P.fraccion(p1, "p1")
-    p2_val = P.fraccion(p2, "p2")
+    n_val = int(probabilidad_base.fraccion(n, "n"))
+    p1_val = probabilidad_base.fraccion(p1, "p1")
+    p2_val = probabilidad_base.fraccion(p2, "p2")
     if n_val < 1:
         raise _error("BAD_INPUT", "n ≥ 1")
     if p1_val < 0 or p2_val < 0 or p1_val + p2_val > 1:
@@ -799,7 +813,7 @@ def distribucion_trinomial(n: int, p1, p2, k: int | None = None, m: int | None =
         "cov": cov, "rho": rho,
     }
     if k is not None:
-        kv = int(P.fraccion(k, "k"))
+        kv = int(probabilidad_base.fraccion(k, "k"))
         if not 0 <= kv <= n_val:
             raise _error("BAD_INPUT", f"k debe estar entre 0 y n = {n_val}")
         p_cond = p2_val / (1 - p1_val) if p1_val < 1 else Fraction(0)
@@ -811,7 +825,7 @@ def distribucion_trinomial(n: int, p1, p2, k: int | None = None, m: int | None =
         trace.metodo("trinomial.condicionada", f"Y | X = {kv} ~ Binomial({n_cond}, {p_cond})",
                      why="dado que X toma k ensayos, los n − k restantes se reparten entre Y y el resto")
     if k is not None and m is not None:
-        mv = int(P.fraccion(m, "m"))
+        mv = int(probabilidad_base.fraccion(m, "m"))
         if mv < 0 or kv + mv > n_val:
             prob_km = Fraction(0)
         else:
@@ -859,14 +873,14 @@ def decision_bayes_umbral(e: dict, trace: Trace | None = None) -> dict:
     """
     trace = trace if trace is not None else Trace()
     modelo = str(e.get("modelo", "exponencial")).lower()
-    pA = float(P.fraccion(e.get("pA", e.get("p_a", "1/2")), "P(A)"))
-    pB = float(P.fraccion(e.get("pB", e.get("p_b", 1 - pA)), "P(B)"))
+    pA = float(probabilidad_base.fraccion(e.get("pA", e.get("p_a", "1/2")), "P(A)"))
+    pB = float(probabilidad_base.fraccion(e.get("pB", e.get("p_b", 1 - pA)), "P(B)"))
     if abs(pA + pB - 1.0) > 1e-9:
         raise _error("BAD_INPUT", f"P(A) + P(B) = {pA + pB} != 1")
     trace.hipotesis("decision_bayes.prioris", f"probabilidades a priori P(A) = {pA:.4g}, P(B) = {pB:.4g}", "se asume")
     if "exp" in modelo:
-        lam_a = float(P._positivo(e.get("lambda_a", e.get("lam_a", 1)), "λ_A"))
-        lam_b = float(P._positivo(e.get("lambda_b", e.get("lam_b", 2)), "λ_B"))
+        lam_a = float(probabilidad_distribuciones._positivo(e.get("lambda_a", e.get("lam_a", 1)), "λ_A"))
+        lam_b = float(probabilidad_distribuciones._positivo(e.get("lambda_b", e.get("lam_b", 2)), "λ_B"))
         if abs(lam_a - lam_b) < 1e-9:
             raise _error("BAD_INPUT", "las tasas λ_A y λ_B deben ser distintas para determinar un umbral")
         arg_ln = (pA * lam_a) / (pB * lam_b)

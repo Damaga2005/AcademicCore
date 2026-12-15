@@ -34,6 +34,9 @@ Qué no hace
 - Si el resultado supera ``MAX_LATEX`` caracteres, lanza ``EXPRESSION_LIMIT``:
   un paso con una fórmula enorme se queda sin LaTeX (y cuenta como no migrado)
   antes que llevar un documento que la vista no puede mostrar.
+
+Spec: MATH_LAB Fase 2 (MathLab-A), LaTeX de expresiones (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: latex, latex_o_vacio, de_texto, une, integral_igual, paso.
 """
 
 from __future__ import annotations
@@ -41,7 +44,8 @@ from __future__ import annotations
 import re
 from fractions import Fraction
 
-from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import expresiones_ast
+from academic_core.domain.circuits.mathlab import mvexpr_parser
 
 #: igual que ``trace.MAX_FIELD``: el LaTeX viaja en un campo de la traza
 MAX_LATEX = 3000
@@ -110,18 +114,18 @@ def _numero(v: Fraction) -> str:
 
 def _prec(e) -> int:
     if isinstance(e, (int, Fraction)):
-        e = mx.Num(Fraction(e))
-    if isinstance(e, mx.Num):
+        e = expresiones_ast.Num(Fraction(e))
+    if isinstance(e, expresiones_ast.Num):
         return _NEGACION if e.value < 0 else _ATOMO
-    if isinstance(e, (mx.Add, mx.Sub, mx.Limit, mx.Sum, mx.RootSum)):
+    if isinstance(e, (expresiones_ast.Add, expresiones_ast.Sub, expresiones_ast.Limit, expresiones_ast.Sum, expresiones_ast.RootSum)):
         return _SUMA
-    if isinstance(e, (mx.Mul, mx.Integral)):
+    if isinstance(e, (expresiones_ast.Mul, expresiones_ast.Integral)):
         return _PRODUCTO
-    if isinstance(e, mx.Neg):
+    if isinstance(e, expresiones_ast.Neg):
         return _NEGACION
-    if isinstance(e, mx.Div):
+    if isinstance(e, expresiones_ast.Div):
         return _POTENCIA  # \frac{..}{..} es un bloque
-    if isinstance(e, mx.Pow):
+    if isinstance(e, expresiones_ast.Pow):
         return _POTENCIA
     return _ATOMO
 
@@ -140,16 +144,16 @@ def _empieza_con_signo(s: str) -> bool:
 
 
 def _base_atomica(e) -> bool:
-    if isinstance(e, mx.Num):
+    if isinstance(e, expresiones_ast.Num):
         return e.value.denominator == 1 and e.value >= 0
-    return isinstance(e, (mx.Sym, mx.Const))
+    return isinstance(e, (expresiones_ast.Sym, expresiones_ast.Const))
 
 
-def _args(e: mx.Call) -> str:
+def _args(e: expresiones_ast.Call) -> str:
     return _par(", ".join(_latex(a) for a in e.args))
 
 
-def _llamada(e: mx.Call) -> str:
+def _llamada(e: expresiones_ast.Call) -> str:
     n = e.name
     if n == "abs":
         return rf"\left|{_latex(e.args[0])}\right|"
@@ -181,22 +185,22 @@ def _llamada(e: mx.Call) -> str:
     return r"\operatorname{" + nombre + "}" + _args(e)
 
 
-def _nombre_funcion(e: mx.Call) -> str:
+def _nombre_funcion(e: expresiones_ast.Call) -> str:
     """La parte de la llamada sin argumentos (para sen²(x))."""
     if e.name in _COMANDO:
         return _COMANDO[e.name]
     return r"\operatorname{" + _OPERADOR.get(e.name, e.name) + "}"
 
 
-def _producto(e: mx.Mul) -> str:
+def _producto(e: expresiones_ast.Mul) -> str:
     # una integral a la izquierda se cierra con dx, pero «∫ x dx y» se lee mal
-    izq = _latex(e.left) if _prec(e.left) >= _PRODUCTO and not isinstance(e.left, mx.Integral) \
+    izq = _latex(e.left) if _prec(e.left) >= _PRODUCTO and not isinstance(e.left, expresiones_ast.Integral) \
         else _par(_latex(e.left))
     der_cruda = _latex(e.right)
     negativo = _prec(e.right) == _NEGACION
     der = _par(der_cruda) if _prec(e.right) < _PRODUCTO or negativo else der_cruda
     if negativo or der[:1].isdigit() or der.startswith("\\frac") or der.startswith("-") \
-            or isinstance(e.right, mx.Num):
+            or isinstance(e.right, expresiones_ast.Num):
         return f"{izq} \\cdot {der}"
     return f"{izq} {der}"
 
@@ -204,65 +208,65 @@ def _producto(e: mx.Mul) -> str:
 def _latex(e) -> str:  # noqa: C901 - un caso por tipo de nodo
     if isinstance(e, (int, Fraction)):
         return _numero(Fraction(e))
-    if isinstance(e, mx.Num):
+    if isinstance(e, expresiones_ast.Num):
         return _numero(e.value)
-    if isinstance(e, mx.Sym):
+    if isinstance(e, expresiones_ast.Sym):
         return _simbolo(e.name)
-    if isinstance(e, mx.Const):
+    if isinstance(e, expresiones_ast.Const):
         return {"pi": r"\pi", "e": r"\mathrm{e}", "i": r"\mathrm{i}",
                 "gamma": r"\gamma", "oo": r"\infty"}.get(e.name, _simbolo(e.name))
-    if isinstance(e, mx.Neg):
+    if isinstance(e, expresiones_ast.Neg):
         dentro = _latex(e.arg)
         # -(a + b), -(-a) y -(-2) llevan paréntesis; -a·b y -a/b no los necesitan
         if _prec(e.arg) <= _SUMA or _empieza_con_signo(dentro):
             dentro = _par(dentro)
         return "-" + dentro
-    if isinstance(e, mx.Add):
-        izq = _envuelve(e.left, _SUMA + (1 if isinstance(e.left, (mx.Limit, mx.Sum, mx.RootSum)) else 0))
+    if isinstance(e, expresiones_ast.Add):
+        izq = _envuelve(e.left, _SUMA + (1 if isinstance(e.left, (expresiones_ast.Limit, expresiones_ast.Sum, expresiones_ast.RootSum)) else 0))
         der = _latex(e.right)
-        if isinstance(e.right, (mx.Limit, mx.Sum, mx.RootSum)):
+        if isinstance(e.right, (expresiones_ast.Limit, expresiones_ast.Sum, expresiones_ast.RootSum)):
             der = _par(der)
         if _empieza_con_signo(der):
             return f"{izq} - {der[1:]}"
         return f"{izq} + {der}"
-    if isinstance(e, mx.Sub):
-        izq = _envuelve(e.left, _SUMA + (1 if isinstance(e.left, (mx.Limit, mx.Sum, mx.RootSum)) else 0))
+    if isinstance(e, expresiones_ast.Sub):
+        izq = _envuelve(e.left, _SUMA + (1 if isinstance(e.left, (expresiones_ast.Limit, expresiones_ast.Sum, expresiones_ast.RootSum)) else 0))
         der = _latex(e.right)
         if _prec(e.right) <= _SUMA or _empieza_con_signo(der):
             der = _par(der)
         return f"{izq} - {der}"
-    if isinstance(e, mx.Mul):
+    if isinstance(e, expresiones_ast.Mul):
         return _producto(e)
-    if isinstance(e, mx.Div):
+    if isinstance(e, expresiones_ast.Div):
         return rf"\frac{{{_latex(e.left)}}}{{{_latex(e.right)}}}"
-    if isinstance(e, mx.Pow):
+    if isinstance(e, expresiones_ast.Pow):
         exp = _latex(e.exponent)
         b = e.base
-        if isinstance(b, mx.Call) and b.name in _POTENCIA_SOBRE_NOMBRE \
-                and isinstance(e.exponent, mx.Num) and e.exponent.value.denominator == 1 \
+        if isinstance(b, expresiones_ast.Call) and b.name in _POTENCIA_SOBRE_NOMBRE \
+                and isinstance(e.exponent, expresiones_ast.Num) and e.exponent.value.denominator == 1 \
                 and e.exponent.value > 0:
             return f"{_nombre_funcion(b)}^{{{exp}}}{_args(b)}"
         base = _latex(b) if _base_atomica(b) else _par(_latex(b))
         return f"{base}^{{{exp}}}"
-    if isinstance(e, mx.Root):
+    if isinstance(e, expresiones_ast.Root):
         dentro = _latex(e.radicand)
         return rf"\sqrt{{{dentro}}}" if e.degree == 2 else rf"\sqrt[{e.degree}]{{{dentro}}}"
-    if isinstance(e, mx.Call):
+    if isinstance(e, expresiones_ast.Call):
         return _llamada(e)
-    if isinstance(e, mx.Integral):
+    if isinstance(e, expresiones_ast.Integral):
         cuerpo = _envuelve(e.integrand, _PRODUCTO)
         d = rf"\,\mathrm{{d}}{_simbolo(e.var)}"
         if e.lower is None or e.upper is None:
             return rf"\int {cuerpo}{d}"
         return rf"\int_{{{_latex(e.lower)}}}^{{{_latex(e.upper)}}} {cuerpo}{d}"
-    if isinstance(e, mx.Limit):
+    if isinstance(e, expresiones_ast.Limit):
         lado = {"+": "^{+}", "-": "^{-}"}.get(e.side or "", "")
         punto = _latex(e.point)
         return rf"\lim_{{{_simbolo(e.var)} \to {punto}{lado}}} {_envuelve(e.expr, _PRODUCTO)}"
-    if isinstance(e, mx.Sum):
+    if isinstance(e, expresiones_ast.Sum):
         return (rf"\sum_{{{_simbolo(e.var)}={_latex(e.lower)}}}^{{{_latex(e.upper)}}} "
                 f"{_envuelve(e.body, _PRODUCTO)}")
-    if isinstance(e, mx.Derivative):
+    if isinstance(e, expresiones_ast.Derivative):
         orden = max(e.order, 1)
         v = _simbolo(e.var)
         if orden == 1:
@@ -270,19 +274,19 @@ def _latex(e) -> str:  # noqa: C901 - un caso por tipo de nodo
         else:
             op = rf"\frac{{\mathrm{{d}}^{{{orden}}}}}{{\mathrm{{d}}{v}^{{{orden}}}}}"
         return op + _par(_latex(e.expr))
-    if isinstance(e, mx.RootSum):
+    if isinstance(e, expresiones_ast.RootSum):
         return (rf"\sum_{{{_simbolo(e.var)} :\, {_latex(e.poli)} = 0}} "
                 f"{_envuelve(e.cuerpo, _PRODUCTO)}")
-    if isinstance(e, mx.RealRoot):
+    if isinstance(e, expresiones_ast.RealRoot):
         return rf"\operatorname{{raiz}}_{{{e.indice}}}{_par(_latex(e.poli))}"
-    raise mx.no_rule(f"no se sabe escribir en LaTeX {type(e).__name__}")
+    raise expresiones_ast.no_rule(f"no se sabe escribir en LaTeX {type(e).__name__}")
 
 
 def latex(e) -> str:
     """LaTeX de ``e`` para KaTeX. Lanza ``EXPRESSION_LIMIT`` si pasa de ``MAX_LATEX``."""
     out = _latex(e)
     if len(out) > MAX_LATEX:
-        raise mx.invalid("EXPRESSION_LIMIT",
+        raise expresiones_ast.invalid("EXPRESSION_LIMIT",
                          f"el LaTeX de la expresión pasa de {MAX_LATEX} caracteres")
     return out
 
@@ -308,7 +312,7 @@ def de_texto(texto: str) -> str:
     if not texto or not texto.strip():
         return ""
     try:
-        return latex(mx.parse(texto))
+        return latex(mvexpr_parser.parse(texto))
     except Exception:  # noqa: BLE001
         return ""
 
@@ -320,7 +324,7 @@ def une(*partes: str, sep: str = r"\;=\;") -> str:
 
 def integral_igual(f, var: str, F, *, mas_c: bool = False) -> str:
     """``∫ f dvar = F`` (indefinida); ``+ C`` si ``mas_c``. ``""`` si algo falla."""
-    izq = latex_o_vacio(mx.Integral(f, var))
+    izq = latex_o_vacio(expresiones_ast.Integral(f, var))
     der = latex_o_vacio(F)
     return une(izq, der + " + C" if (der and mas_c) else der)
 
@@ -333,7 +337,7 @@ IGUAL = r"\;=\;"
 def paso(antes, despues, *, relacion: str = TRANSFORMA) -> str:
     """LaTeX de un paso «antes → después».
 
-    ``antes`` y ``despues`` pueden ser ``mx.Expr`` o texto en la sintaxis de
+    ``antes`` y ``despues`` pueden ser ``expresiones_ast.Expr`` o texto en la sintaxis de
     ``mvexpr``. Si alguno de los dos no se puede escribir, devuelve ``""`` (el
     paso queda como no migrado, visible en texto) en vez de mostrar la mitad.
     Con solo uno de los dos, devuelve ese.

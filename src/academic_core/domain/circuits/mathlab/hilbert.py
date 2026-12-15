@@ -17,6 +17,9 @@ Basado en las notas canónicas de Equacions Diferencials i Transformades
 5. Comparación formal con el polinomio de Taylor:
    Demuestra cómo la proyección en L² minimiza el error medio en todo el intervalo
    frente al polinomio de Taylor que solo minimiza el error local en el entorno del centro.
+
+Spec: MATH_LAB §17, espacios de Hilbert y aproximación funcional en L2 (ETSETB-UPC) (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: ResultadoHilbert, proyeccion_l2.
 """
 
 from __future__ import annotations
@@ -25,8 +28,9 @@ import math
 from dataclasses import dataclass
 
 from academic_core.domain.circuits.mathlab import derive_mv as DM
-from academic_core.domain.circuits.mathlab import limite as LM
-from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import limites_pliega_tasas
+from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
+from academic_core.domain.circuits.mathlab import mvexpr_parser
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import ValidationError
@@ -36,7 +40,7 @@ def _error(codigo: str, mensaje: str) -> ValidationError:
     return ValidationError(f"{codigo}: {mensaje}")
 
 
-from academic_core.domain.circuits.mathlab.laplace import _cuadratura as cuadratura_l2
+from academic_core.domain.circuits.mathlab.laplace_inversa_parcial import _cuadratura as cuadratura_l2
 
 
 @dataclass(frozen=True)
@@ -135,10 +139,10 @@ def proyeccion_l2(f_str: str, a: float, b: float, grado: int = 2,
     if grado < 0 or grado > 8:
         raise _error("BAD_INPUT", f"el grado debe estar entre 0 y 8, dado grado={grado}")
 
-    f_expr = mx.parse(f_str)
+    f_expr = mvexpr_parser.parse(f_str)
 
     def f_eval(x_val: float) -> float:
-        v = mx.valor_real(f_expr, {var: x_val})
+        v = mvexpr_evaluacion_especiales.valor_real(f_expr, {var: x_val})
         if v is None:
             raise _error("BAD_INPUT", f"f no está definida en {var} = {x_val:.6g} del intervalo")
         return float(v)
@@ -228,9 +232,9 @@ def proyeccion_l2(f_str: str, a: float, b: float, grado: int = 2,
         taylor_coefs = [0.0] * (grado + 1)
         d_expr = f_expr
         for k in range(grado + 1):
-            val_d = float(mx.valor_real(d_expr, {var: x0}))
+            val_d = float(mvexpr_evaluacion_especiales.valor_real(d_expr, {var: x0}))
             taylor_coefs[k] = val_d / math.factorial(k)
-            d_expr = LM._limpio(DM.differentiate(d_expr, var))
+            d_expr = limites_pliega_tasas._limpio(DM.differentiate(d_expr, var))
 
         # Convertir Taylor en potencias de (x - x0) a potencias de x
         t_expanded = [0.0] * (grado + 1)

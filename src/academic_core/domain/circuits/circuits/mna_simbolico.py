@@ -1152,13 +1152,14 @@ def transferencia_tf(circuito: Circuit, entrada: str, salida: str, comun: str):
     numerador y el denominador en ``s``. Falla cerrado si queda algún símbolo o no es racional en ``s``.
     """
     from academic_core.domain.circuits.control.tf import make_tf
-    from academic_core.domain.circuits.mathlab import mvexpr as mx
+    from academic_core.domain.circuits.mathlab import mvexpr_parser
+    from academic_core.domain.circuits.mathlab import mvexpr_valor_exacto
     inf = transferencia_mna(circuito, entrada, salida, comun, {})
     if inf is None or inf.estado != "SOLVED":
         raise ValueError(f"H(s) fuera de alcance o sin verificar: {getattr(inf, 'comprobacion', '')}")
-    e = mx.parse(inf.texto)
-    num, den = (e.left, e.right) if type(e).__name__ == "Div" else (e, mx.parse("1"))
-    cn, cd = mx._coeficientes(num, "s"), mx._coeficientes(den, "s")
+    e = mvexpr_parser.parse(inf.texto)
+    num, den = (e.left, e.right) if type(e).__name__ == "Div" else (e, mvexpr_parser.parse("1"))
+    cn, cd = mvexpr_valor_exacto._coeficientes(num, "s"), mvexpr_valor_exacto._coeficientes(den, "s")
     if cn is None or cd is None:
         raise ValueError(f"H(s) = {inf.texto} no es un cociente de polinomios numéricos en s")
     return make_tf(list(reversed(cn)), list(reversed(cd)))

@@ -5,7 +5,7 @@ import math
 import pytest
 
 from academic_core.application.signals_service import SignalsService
-from academic_core.domain.circuits.signals.calculators import (
+from academic_core.domain.signals.calculators import (
     alpha_to_delta,
     da_reconstruction_compensation,
     db_calculator,
@@ -14,44 +14,44 @@ from academic_core.domain.circuits.signals.calculators import (
     effective_impulse_duration,
     spectral_resolution_calculator,
 )
-from academic_core.domain.circuits.signals.conv import (
+from academic_core.domain.signals.conv import (
     apparent_frequency,
     linear_conv_bounds,
 )
-from academic_core.domain.circuits.signals.conv_view import linear_convolve_discrete
-from academic_core.domain.circuits.signals.dtmf import (
+from academic_core.domain.signals.conv_view import linear_convolve_discrete
+from academic_core.domain.signals.dtmf import (
     DTMF_KEYPAD,
     detect_dtmf_key,
     generate_dtmf_tone,
 )
-from academic_core.domain.circuits.signals.fir_design import (
+from academic_core.domain.signals.fir_design import (
     design_fir_frequency_sampling,
     design_fir_window,
 )
-from academic_core.domain.circuits.signals.iir_design import (
+from academic_core.domain.signals.iir_design import (
     design_butterworth_iir,
     estimate_butterworth_order,
     estimate_cauer_order,
     estimate_chebyshev1_order,
 )
-from academic_core.domain.circuits.signals.library import (
+from academic_core.domain.signals.library import (
     cosine_n,
     delta_n,
     exponential_n,
     pulse_pL,
     rect_pulse_t,
 )
-from academic_core.domain.circuits.signals.matched import (
+from academic_core.domain.signals.matched import (
     cross_correlation,
     estimate_channel_delay,
     matched_filter_detect,
 )
-from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.circuits.signals.sampling import ReconstructorKind
-from academic_core.domain.circuits.signals.spectrum import sv_trf
-from academic_core.domain.circuits.signals.template import FilterTemplate, FilterType
-from academic_core.domain.circuits.signals.welch import estimate_psd_welch
-from academic_core.domain.circuits.signals.windows import WindowKind
+from academic_core.domain.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.signals.sampling import ReconstructorKind
+from academic_core.domain.signals.spectrum import sv_trf
+from academic_core.domain.signals.template import FilterTemplate, FilterType
+from academic_core.domain.signals.welch import estimate_psd_welch
+from academic_core.domain.signals.windows import WindowKind
 
 
 # ---------------------------------------------------------------------------

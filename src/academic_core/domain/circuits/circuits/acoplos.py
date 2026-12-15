@@ -50,7 +50,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from decimal import Decimal
 from fractions import Fraction
-from itertools import combinations
 
 from academic_core.domain.circuits.circuit import Circuit
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
@@ -65,7 +64,6 @@ from academic_core.domain.circuits.math.linsolve.result import SolveStatus
 from academic_core.domain.circuits.math.linsolve.solver import solve
 from academic_core.domain.circuits.math.rational import RationalComplex
 from academic_core.domain.circuits.math.trig import decimal_pi, make_context
-from academic_core.domain.circuits.mna.errors import UnsupportedElementError
 
 __all__ = ["EquivalenteAcoplado", "InformeAcoplado", "SolucionAcoplada",
            "equivalente_acoplado", "solve_dc_acoplada", "solve_rps_acoplada",

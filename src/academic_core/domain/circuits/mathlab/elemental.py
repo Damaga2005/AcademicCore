@@ -11,6 +11,9 @@
   escalar, reflejar), con las dos gráficas.
 
 Cada resultado se comprueba por un segundo camino, como pide §5.3.
+
+Spec: MATH_LAB §8.2 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: triangulo, regla_de_tres, variacion_porcentual, encadenadas, impuestos, transformacion_grafica.
 """
 
 from __future__ import annotations
@@ -18,7 +21,10 @@ from __future__ import annotations
 import math
 from fractions import Fraction
 
-from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import expresiones_ast
+from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
+from academic_core.domain.circuits.mathlab import mvexpr_presentacion
+from academic_core.domain.circuits.mathlab import mvexpr_walk
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import ValidationError
 
@@ -289,7 +295,8 @@ def transformacion_grafica(f: str, a=1, b=1, c=0, d=0, var: str = "x",
     Segundo camino: un punto (x₀, y₀) de f va a (x₀/b + c, a·y₀ + d), que tiene
     que estar en g; se comprueba en varios x₀.
     """
-    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple_base
+    from academic_core.domain.circuits.mathlab import multiple_integrando
 
     trace = trace if trace is not None else Trace()
     trace.metodo("grafica.transformacion", "g(x) = a·f(b·(x − c)) + d, de dentro afuera",
@@ -298,18 +305,18 @@ def transformacion_grafica(f: str, a=1, b=1, c=0, d=0, var: str = "x",
     a, b, c, d = (_Q(v, n) for v, n in ((a, "a"), (b, "b"), (c, "c"), (d, "d")))
     if a == 0 or b == 0:
         raise _error("BAD_INPUT", "a y b no pueden ser 0 (la gráfica se aplastaría)")
-    fx = MI.leer(str(f))
-    X = mx.Sym(var)
-    interior = mx.Mul(mx.Num(abs(b)), mx.Sub(X, mx.Num(c) if c >= 0 else mx.Neg(mx.Num(-c))))
+    fx = multiple_base.leer(str(f))
+    X = expresiones_ast.Sym(var)
+    interior = expresiones_ast.Mul(expresiones_ast.Num(abs(b)), expresiones_ast.Sub(X, expresiones_ast.Num(c) if c >= 0 else expresiones_ast.Neg(expresiones_ast.Num(-c))))
     if b < 0:
-        interior = mx.Neg(interior)
-    g = mx.substitute(fx, var, interior)
-    g = mx.Mul(mx.Num(abs(a)), g) if abs(a) != 1 else g
+        interior = expresiones_ast.Neg(interior)
+    g = mvexpr_walk.substitute(fx, var, interior)
+    g = expresiones_ast.Mul(expresiones_ast.Num(abs(a)), g) if abs(a) != 1 else g
     if a < 0:
-        g = mx.Neg(g)
+        g = expresiones_ast.Neg(g)
     if d:
-        g = mx.Add(g, mx.Num(d)) if d > 0 else mx.Sub(g, mx.Num(-d))
-    g = MI._limpio(g)
+        g = expresiones_ast.Add(g, expresiones_ast.Num(d)) if d > 0 else expresiones_ast.Sub(g, expresiones_ast.Num(-d))
+    g = multiple_integrando._limpio(g)
     pasos = []
     if c:
         pasos.append(f"desplazar {abs(c)} hacia la {'derecha' if c > 0 else 'izquierda'} (x → x − {c})")
@@ -327,11 +334,11 @@ def transformacion_grafica(f: str, a=1, b=1, c=0, d=0, var: str = "x",
         trace.regla("grafica.transformacion", p)
     probados = 0
     for x0 in (-1.3, -0.4, 0.2, 0.9, 1.7, 2.6):
-        y0 = mx.valor_real(fx, {var: x0})
+        y0 = mvexpr_evaluacion_especiales.valor_real(fx, {var: x0})
         if y0 is None:
             continue
         x1 = x0 / float(b) + float(c)
-        y1 = mx.valor_real(g, {var: x1})
+        y1 = mvexpr_evaluacion_especiales.valor_real(g, {var: x1})
         if y1 is None or abs(y1 - (float(a) * y0 + float(d))) > 1e-9 * max(1.0, abs(y1)):
             raise _error("INTERNAL", "un punto transformado no cae en la gráfica de g")
         probados += 1
@@ -339,4 +346,4 @@ def transformacion_grafica(f: str, a=1, b=1, c=0, d=0, var: str = "x",
         raise _error("BAD_INPUT", "f no está definida en los puntos de prueba")
     trace.verificacion("grafica.puntos", f"{probados} puntos (x₀, y₀) de f van a "
                        "(x₀/b + c, a·y₀ + d) sobre g")
-    return {"g": mx.text(g), "pasos": pasos, "f_expr": fx, "g_expr": g}
+    return {"g": mvexpr_presentacion.text(g), "pasos": pasos, "f_expr": fx, "g_expr": g}

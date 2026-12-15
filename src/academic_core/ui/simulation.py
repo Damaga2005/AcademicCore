@@ -778,12 +778,6 @@ class SimulationPanel(QWidget):
         El espectro lo calcula el dominio (la DFT del mathlab ✓) sobre las
         muestras del osciloscopio ✓.
         """
-        from academic_core.domain.circuits.circuits.contrato import (
-            EntradaInvalida,
-        )
-        from academic_core.domain.circuits.circuits.simulacion import (
-            espectro_de_onda,
-        )
         from academic_core.domain.circuits.lab.model import ScopeData
         for lectura in getattr(result.run, "readings", ()) or ():
             datos = getattr(lectura, "data", None)

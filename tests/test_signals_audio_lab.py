@@ -11,7 +11,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage, QPainter
 from PySide6.QtWidgets import QApplication
 
-from academic_core.domain.circuits.signals.audio_lab import (
+from academic_core.domain.signals.audio_lab import (
     AcousticAliasingEngine,
     AudioDitherQuantizer,
     AudioFilterEngine,
@@ -25,7 +25,7 @@ from academic_core.domain.circuits.signals.audio_lab import (
     save_wav_file,
     write_wav_bytes,
 )
-from academic_core.domain.circuits.signals.dtmf import (
+from academic_core.domain.signals.dtmf import (
     DTMF_KEYPAD,
     detect_dtmf_key,
     generate_dtmf_tone,
@@ -236,7 +236,7 @@ def test_signals_lab_tab11_ui_integration(qtbot, monkeypatch):
     panel.resize(900, 650)
 
     # 1. Verify Tab 11 and 12 exist
-    assert panel.tabs.count() == 12
+    assert panel.tabs.count() == 17
     assert "11. Laboratorio Acústico" in panel.tabs.tabText(10)
     assert "12. Síntesis de Fourier" in panel.tabs.tabText(11)
     panel.tabs.setCurrentIndex(10)

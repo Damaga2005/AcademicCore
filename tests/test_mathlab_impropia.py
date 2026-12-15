@@ -6,7 +6,8 @@ from __future__ import annotations
 import pytest
 
 import academic_core.domain.circuits.mathlab as ML
-from academic_core.domain.circuits.mathlab import impropia as I
+from academic_core.domain.circuits.mathlab import impropia_convergencia_valor
+from academic_core.domain.circuits.mathlab import impropia_parametro
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 sp = pytest.importorskip("sympy")
@@ -24,7 +25,7 @@ def test_contra_sympy(f, a, b):
     lim = {"oo": sp.oo, "-oo": -sp.oo}
     ref = sp.integrate(sp.sympify(f.replace("^", "**").replace("ln", "log")), (x, lim.get(a, sp.sympify(a)),
                                                                              lim.get(b, sp.sympify(b))))
-    r = I.convergencia(mx.parse(f), "x", a, b)
+    r = impropia_convergencia_valor.convergencia(mx.parse(f), "x", a, b)
     if ref in (sp.oo, -sp.oo) or ref.has(sp.nan) or ref == sp.zoo:
         assert not r.converge
     else:
@@ -41,7 +42,7 @@ def test_contra_sympy(f, a, b):
 ])
 def test_con_parametro(f, texto):
     a = "1" if f == "1/x^a" else "0"
-    assert I.con_parametro(mx.parse(f), "x", a, "oo", "a").texto() == texto
+    assert impropia_parametro.con_parametro(mx.parse(f), "x", a, "oo", "a").texto() == texto
 
 
 def test_calculadora_y_segundo_camino():
@@ -56,13 +57,13 @@ def test_calculadora_y_segundo_camino():
 
 def test_no_impropia_y_oscilante():
     with pytest.raises(Exception, match="NOT_IMPROPER"):
-        I.convergencia(mx.parse("x^2"), "x", "0", "1")
+        impropia_convergencia_valor.convergencia(mx.parse("x^2"), "x", "0", "1")
     # Cerrado: sin(x)/x converge condicionalmente por Dirichlet (ML-3/ML-2 hueco 2)
-    r = I.convergencia(mx.parse("sin(x)/x"), "x", "1", "oo", con_valor=False)
+    r = impropia_convergencia_valor.convergencia(mx.parse("sin(x)/x"), "x", "1", "oo", con_valor=False)
     assert r.converge and any("Dirichlet" in loc.razon for loc in r.locales)
     # fase xᵖ: con u = x² se vuelve Dirichlet (2026-10-13; antes quedaba sin decidir)
-    r = I.convergencia(mx.parse("sin(x^2)/x"), "x", "1", "oo", con_valor=False)
+    r = impropia_convergencia_valor.convergencia(mx.parse("sin(x^2)/x"), "x", "1", "oo", con_valor=False)
     assert r.converge and any("u = x^2" in loc.razon for loc in r.locales)
     # Lo que sigue sin decidirse: fase que no es potencia (sin(eˣ)), con su motivo
     with pytest.raises(Exception, match="Dirichlet|oscila|comportamiento"):
-        I.convergencia(mx.parse("sin(exp(x))/x"), "x", "1", "oo")
+        impropia_convergencia_valor.convergencia(mx.parse("sin(exp(x))/x"), "x", "1", "oo")

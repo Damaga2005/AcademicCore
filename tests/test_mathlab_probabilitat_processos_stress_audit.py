@@ -28,12 +28,11 @@ import math
 from fractions import Fraction
 import pytest
 
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import estadistica as E
 from academic_core.domain.circuits.mathlab import prob_basica as B
-from academic_core.domain.circuits.mathlab import probabilidad as P
-from academic_core.domain.circuits.mathlab import procesos as PR
-from academic_core.domain.circuits.mathlab import va_continua as VC
+from academic_core.domain.circuits.mathlab import procesos_estocasticos
+from academic_core.domain.circuits.mathlab import va_bidimensional
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.trace import Trace
 
@@ -56,7 +55,7 @@ def test_auditoria_wiener_covarianza_correlacion_y_escalas():
     t_pares = [(0.2, 0.8), (1.0, 3.0), (4.0, 16.0), (25.0, 100.0)]
     for t1, t2 in t_pares:
         trace = Trace()
-        res = PR.proceso_wiener({"consulta": "momentos", "t1": t1, "t2": t2}, trace=trace)
+        res = procesos_estocasticos.proceso_wiener({"consulta": "momentos", "t1": t1, "t2": t2}, trace=trace)
         
         # 1. Deducción canónica
         cov_esperada = min(t1, t2)
@@ -84,13 +83,13 @@ def test_auditoria_wiener_filtrado_triangular_wss():
     Demuestra que R_Y(tau) = max(0, T - |tau|) (autocorrelación triangular) y que Y(t) es WSS."""
     for T_val in (0.5, 1.0, 2.0, 5.0):
         trace = Trace()
-        res = PR.proceso_wiener({"consulta": "filtrado", "T": T_val, "tau": T_val / 2.0}, trace=trace)
+        res = procesos_estocasticos.proceso_wiener({"consulta": "filtrado", "T": T_val, "tau": T_val / 2.0}, trace=trace)
         assert res["estacionario"] is True
         assert abs(res["R_tau"] - (T_val / 2.0)) < 1e-12
         assert abs(res["potencia"] - T_val) < 1e-12
         
         # Verificación en origen tau = 0
-        res_0 = PR.proceso_wiener({"consulta": "filtrado", "T": T_val, "tau": 0.0})
+        res_0 = procesos_estocasticos.proceso_wiener({"consulta": "filtrado", "T": T_val, "tau": 0.0})
         assert abs(res_0["R_tau"] - T_val) < 1e-12
         
         # Traza
@@ -104,7 +103,7 @@ def test_auditoria_telegrafo_poisson_semialeatorio_vs_aleatorio():
     for lam in (0.5, 1.5, 3.0):
         # Semialeatoria
         trace_semi = Trace()
-        r_semi = PR.proceso_telegrafo({"tipo": "semialeatorio", "lambda": lam, "t1": 1.0, "t2": 2.0},
+        r_semi = procesos_estocasticos.proceso_telegrafo({"tipo": "semialeatorio", "lambda": lam, "t1": 1.0, "t2": 2.0},
                                       trace=trace_semi)
         assert r_semi["estacionario"] is False
         assert abs(r_semi["media_t1"] - math.exp(-2.0 * lam * 1.0)) < 1e-12
@@ -113,7 +112,7 @@ def test_auditoria_telegrafo_poisson_semialeatorio_vs_aleatorio():
         
         # Aleatoria pura
         trace_aleat = Trace()
-        r_aleat = PR.proceso_telegrafo({"tipo": "aleatorio", "lambda": lam, "t1": 1.0, "t2": 2.0},
+        r_aleat = procesos_estocasticos.proceso_telegrafo({"tipo": "aleatorio", "lambda": lam, "t1": 1.0, "t2": 2.0},
                                        trace=trace_aleat)
         assert r_aleat["estacionario"] is True
         assert r_aleat["media"] == 0.0
@@ -130,7 +129,7 @@ def test_auditoria_media_movil_discreta_ruido_blanco():
     Verifica autocorrelación R_Y(0) = sigma^2/2, R_Y(±1) = sigma^2/4, y cota de Schwarz."""
     for s2 in (1.0, 4.0, 10.0):
         trace = Trace()
-        res = PR.media_movil_discreta({"coeficientes": ["1/2", "1/2"], "sigma2": s2}, trace=trace)
+        res = procesos_estocasticos.media_movil_discreta({"coeficientes": ["1/2", "1/2"], "sigma2": s2}, trace=trace)
         assert res["estacionario"] is True
         assert abs(res["R"][0] - 0.5 * s2) < 1e-12
         assert abs(res["R"][1] - 0.25 * s2) < 1e-12
@@ -145,7 +144,7 @@ def test_auditoria_estimacion_estocastica_ortogonalidad():
     for lam in (1.0, 2.5, 5.0):
         for h in (0.5, 2.0):
             trace = Trace()
-            res = PR.estimacion_estocastica({"modelo": "poisson_prediccion", "lambda": lam, "t": 3.0, "h": h},
+            res = procesos_estocasticos.estimacion_estocastica({"modelo": "poisson_prediccion", "lambda": lam, "t": 3.0, "h": h},
                                             trace=trace)
             assert res["ortogonal"] is True
             assert abs(res["ecm"] - lam * h) < 1e-12
@@ -288,7 +287,7 @@ def test_auditoria_vector_continuo_2d_triangulo_esperanza_iterada():
     6. Contraprueba por cuadratura numérica 2D adaptativa."""
     for a_val in (1.0, 3.0, 10.0):
         trace = Trace()
-        res = VC.vector_continuo_2d({"region": "triangulo", "a": a_val}, trace=trace)
+        res = va_bidimensional.vector_continuo_2d({"region": "triangulo", "a": a_val}, trace=trace)
         assert abs(res["constante"] - 2.0 / (a_val * a_val)) < 1e-12
         assert abs(res["media_x"] - a_val / 3.0) < 1e-12
         assert abs(res["media_y"] - a_val / 3.0) < 1e-12
@@ -306,7 +305,7 @@ def test_auditoria_vector_continuo_2d_circulo_incorreladas_no_indep():
     Demuestra que Cov(X, Y) = 0 (incorreladas por simetría), pero no son independientes."""
     for R_val in (1.0, 2.5, 5.0):
         trace = Trace()
-        res = VC.vector_continuo_2d({"region": "circulo", "R": R_val}, trace=trace)
+        res = va_bidimensional.vector_continuo_2d({"region": "circulo", "R": R_val}, trace=trace)
         assert abs(res["constante"] - 1.0 / (math.pi * R_val * R_val)) < 1e-12
         assert res["cov"] == 0.0
         assert res["incorreladas"] is True
@@ -319,7 +318,7 @@ def test_auditoria_transformacion_jacobiano_polar_rayleigh():
     Demuestra que |J| = r y factoriza en R ~ Rayleigh(σ) y Φ ~ Uniforme[0, 2π] independientes."""
     for sig in (1.0, 2.0, 5.0):
         trace = Trace()
-        res = VC.transformacion_jacobiano_2d({"caso": "polar_gaussiana", "sigma": sig}, trace=trace)
+        res = va_bidimensional.transformacion_jacobiano_2d({"caso": "polar_gaussiana", "sigma": sig}, trace=trace)
         assert res["independientes"] is True
         assert res["jacobiano"] == "r"
         assert f"Rayleigh(σ = {sig})" in res["dist_R"]
@@ -334,7 +333,7 @@ def test_auditoria_transformacion_jacobiano_cociente_cauchy():
     """Audita el cociente U = Y / X de dos normales estándar independientes (PDF 3 Tema 6).
     Demuestra que |J| = |v| y deduce analíticamente la distribución de Cauchy estándar."""
     trace = Trace()
-    res = VC.transformacion_jacobiano_2d({"caso": "cociente_cauchy"}, trace=trace)
+    res = va_bidimensional.transformacion_jacobiano_2d({"caso": "cociente_cauchy"}, trace=trace)
     assert "Cauchy" in res["dist_U"]
     assert res["jacobiano"] == "|v|"
     assert any("Cauchy" in p.rule or "cociente" in p.label for p in trace)

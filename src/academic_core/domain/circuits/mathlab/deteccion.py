@@ -7,6 +7,9 @@ Todo determinista: el azar sembrado sale del Generador de ``eventos`` y la
 verificación es Monte Carlo contra la teoría o residuo cero. Sin
 dependencias. Cada función escribe su «por qué» (§5.5b) con hipótesis
 (§5.7) y segundo camino (§5.3).
+
+Spec: MATH_LAB ML-18 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: Q, Qinv, matriz_r, r_ar1, psd_teorica, psd_salida, detector, detector_map, fisher, gauss_conjunto, wiener, yule_walker, gradiente_modos, lms, nlms_cota.
 """
 
 from __future__ import annotations

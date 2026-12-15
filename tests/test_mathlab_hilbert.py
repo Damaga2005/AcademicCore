@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 import pytest
 
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import hilbert as HB
 from academic_core.domain.circuits.mathlab import verify as V
 

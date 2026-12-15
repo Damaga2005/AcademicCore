@@ -48,10 +48,7 @@ from academic_core.domain.circuits.gum import (
 from academic_core.domain.circuits.math.trig import decimal_sqrt, make_context
 from academic_core.domain.circuits.mathlab.estadistica import descriptiva
 from academic_core.domain.circuits.mathlab.eventos import Generador
-from academic_core.domain.circuits.mathlab.probabilidad import (
-    distribucion as distribucion_ley,
-    normal_std,
-)
+from academic_core.domain.circuits.mathlab.probabilidad_distribuciones import distribucion as distribucion_ley, normal_std
 from academic_core.domain.circuits.metrology.errors import (
     MetrologyError,
     MetrologyStatus,

@@ -25,7 +25,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from fractions import Fraction
-from decimal import Decimal
 
 from academic_core.domain.circuits.circuits.grafo_transformado import (
     GrafoTransformado,

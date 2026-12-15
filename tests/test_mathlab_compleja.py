@@ -7,7 +7,7 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import compleja as CP
+from academic_core.domain.circuits.mathlab import analisis_complejo as CP
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import verify as V
 

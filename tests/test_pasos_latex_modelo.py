@@ -197,7 +197,7 @@ def test_desde_symbolic_con_una_derivada_real():
     SD.differentiate(SP.parse("x^2*sin(x)"), "x", log)
     assert log.steps, "la derivada tiene que dejar pasos"
     comunes = [PC.desde_symbolic(s) for s in log.steps]
-    from academic_core.domain.circuits.mathlab import latex_e01
+    from academic_core.domain.circuits.mathlab import latex_pasos_symbolic as latex_e01
 
     for s, c in zip(log.steps, comunes):
         _sin_perdida(s, c, latex=latex_e01.paso(s))

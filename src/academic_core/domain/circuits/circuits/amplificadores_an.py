@@ -23,7 +23,7 @@ from academic_core.domain.circuits.circuits import _mnaut as M
 from academic_core.domain.circuits.circuits.calc_dispositivos import VT_300, _num, _q
 from academic_core.domain.circuits.circuits.calculadoras import CALC, Calculadora, _res, registra
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, Traza, con_precision
-from academic_core.domain.circuits.circuits.etapas import _carga, _cerca, _par
+from academic_core.domain.circuits.circuits.etapas import _cerca, _par
 from academic_core.domain.circuits.circuits.semiconductores import _gauss5
 from academic_core.domain.circuits.math.trig import decimal_pi, decimal_sin, decimal_sqrt
 

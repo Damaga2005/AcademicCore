@@ -6,8 +6,8 @@ import math
 import pytest
 from PySide6.QtCore import Qt
 
-from academic_core.domain.circuits.signals.audio_lab import AudioPlaybackService
-from academic_core.domain.circuits.signals.fourier_synth import (
+from academic_core.domain.signals.audio_lab import AudioPlaybackService
+from academic_core.domain.signals.fourier_synth import (
     GIBBS_CONSTANT,
     GIBBS_OVERSHOOT_PERCENT,
     FourierSeriesSynthesizer,
@@ -166,7 +166,7 @@ def test_signals_lab_tab12_ui_integration(qtbot, monkeypatch):
     panel.resize(900, 650)
 
     # 1. Verify Tab 12 exists and is selected
-    assert panel.tabs.count() == 12
+    assert panel.tabs.count() == 17
     assert "12. Síntesis de Fourier" in panel.tabs.tabText(11)
     panel.tabs.setCurrentIndex(11)
 

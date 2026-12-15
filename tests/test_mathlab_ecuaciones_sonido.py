@@ -36,7 +36,7 @@ import math
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import ecuaciones as E
+from academic_core.domain.circuits.mathlab import ecuaciones_casos
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 MUESTRAS = 1500
@@ -113,7 +113,7 @@ def _raices(ecuacion: str) -> list[float]:
 
 def _publicados(ecuacion: str):
     """``(valores exactos, conjunto redondeado, numero de familias)`` or None."""
-    r = E.resolver(ecuacion)
+    r = ecuaciones_casos.resolver(ecuacion)
     if r.refusos:
         return None
     exactos, crudos = [], []
@@ -257,7 +257,7 @@ def test_una_respuesta_parcial_dice_que_lo_es(ecuacion):
     answer as a whole one. The sentence existed and was thrown away one line after
     it was computed.
     """
-    r = E.resolver(ecuacion)
+    r = ecuaciones_casos.resolver(ecuacion)
     assert r.familias, f"{ecuacion}: se nega, y no deberia"
     motivos = [h for h in r.hipotesis if "racional" in h or "grado" in h]
     assert motivos, (f"{ecuacion} publica {[mx.text(f.base) for f in r.familias]} "
@@ -299,7 +299,7 @@ def test_una_nota_que_no_puede_afirmar_no_dice_que_sea_falso():
     is what this engine can actually support, so the second is out.
     """
     for ecuacion in PARCIALES:
-        r = E.resolver(ecuacion)
+        r = ecuaciones_casos.resolver(ecuacion)
         notas = [h for h in r.hipotesis if "no puede" in h]
         assert notas, (ecuacion, r.hipotesis)
         assert not any("no hay raíces" in h or "no existen" in h
@@ -339,7 +339,7 @@ def test_una_ecuacion_que_no_se_sabe_no_publica_familias(ecuacion):
     an admission of a gap, not a claim that there is none. That is the whole point:
     §5.4 says «no lo sé» is not «no hay».
     """
-    r = E.resolver(ecuacion)
+    r = ecuaciones_casos.resolver(ecuacion)
     publicas = [mx.text(f.base) for f in r.familias]
     assert not publicas, (f"{ecuacion} publica {publicas} sin saber resolverla")
     if r.refusos:
@@ -354,7 +354,7 @@ def test_la_sustitucion_mira_el_argumento_y_no_solo_el_nombre():
     equation that was asked has solutions at ``pi/3, pi, 5pi/3``.
     """
     from academic_core.domain.circuits.mathlab import mvexpr as M
-    from academic_core.domain.circuits.mathlab.ecuaciones import _como_polinomio
+    from academic_core.domain.circuits.mathlab.ecuaciones_raices import _como_polinomio
 
     u = M.Sym("u")
     assert _como_polinomio(M.parse("cos(x) + cos(2*x)"), "cos", u, "x") is None
@@ -368,7 +368,7 @@ def test_el_argumento_compartido_se_deshace_con_su_escala():
     what turns it back into a value of ``x``. Passing ``x`` as the substitution
     variable skipped that step and the two answers differ by a factor of two.
     """
-    r = E.resolver("tan(x/2) = -1")
+    r = ecuaciones_casos.resolver("tan(x/2) = -1")
     assert r.familias, "debe responder: es un caso directo"
     punto = mx.evaluate(r.familias[0].miembro(0, "x"), {"x": 0})
     assert abs(float(punto.real) / math.pi - 1.5) < 1e-9, mx.text(punto)
@@ -395,14 +395,14 @@ def test_un_producto_se_parte_en_sus_factores(ecuacion, esperados):
     whole family invisible: the engine could solve ``sen(x) = 0`` and ``cos(x) = 0``
     separately and could not notice that a product asks both at once.
     """
-    bases = {mx.text(f.base) for f in E.resolver(ecuacion).familias}
+    bases = {mx.text(f.base) for f in ecuaciones_casos.resolver(ecuacion).familias}
     for esperado in esperados:
         assert esperado in bases, (ecuacion, sorted(bases))
 
 
 def test_un_potente_no_negativo_no_aporta_factores_nuevos():
     """`a^k = 0` exactly when `a = 0`, so `sen(x)^2` counts as `sen(x)`."""
-    r = E.resolver("sin(x)^2*cos(x) = 0")
+    r = ecuaciones_casos.resolver("sin(x)^2*cos(x) = 0")
     assert r.familias
     f = _f("sin(x)^2*cos(x) = 0")
     for familia in r.familias:
@@ -418,13 +418,13 @@ def test_un_factor_que_no_se_sabe_hace_negarse_el_producto_entero():
     only the solutions of ``sen(x) = 0`` would look like a complete answer to a
     question that was not fully answered, and §5.4 asks for the refusal instead.
     """
-    r = E.resolver("sin(x)*(x^5 - x^7 + 1) = 0")
+    r = ecuaciones_casos.resolver("sin(x)*(x^5 - x^7 + 1) = 0")
     assert not r.familias or r.refusos, (r.familias, r.refusos)
 
 
 def test_el_paso_dice_que_un_producto_se_anula_si_alguno_de_sus_factores():
     paso = "un producto se anula si y solo si se anula alguno de sus factores"
-    hipotesis = " ".join(E.resolver("sin(x)*cos(x) = 0").hipotesis)
+    hipotesis = " ".join(ecuaciones_casos.resolver("sin(x)*cos(x) = 0").hipotesis)
     assert paso in hipotesis, hipotesis
 
 
@@ -468,9 +468,9 @@ def test_el_producto_publica_si_ningun_punto_cae_en_un_agujero(ecuacion, respond
     `x = pi/2` sees `cos = 6·10⁻¹⁷` and `tg = 1.6·10¹⁶` and calls the product a large
     ordinary number where there is nothing at all.
     """
-    from academic_core.domain.circuits.mathlab import inequaciones as Iq
+    from academic_core.domain.circuits.mathlab import inequaciones_resolucion
 
-    r = E.resolver(ecuacion)
+    r = ecuaciones_casos.resolver(ecuacion)
     if responde:
         assert r.familias, (ecuacion, r.hipotesis)
     else:
@@ -482,5 +482,5 @@ def test_el_producto_publica_si_ningun_punto_cae_en_un_agujero(ecuacion, respond
     primero = piezas[0]
     ultimo = piezas[-1].split("=")[0].strip()
     assert primero != ultimo
-    assert Iq.dominio(mx.parse(primero)).texto() != \
-        Iq.dominio(mx.parse(ultimo)).texto(), ecuacion
+    assert inequaciones_resolucion.dominio(mx.parse(primero)).texto() != \
+        inequaciones_resolucion.dominio(mx.parse(ultimo)).texto(), ecuacion

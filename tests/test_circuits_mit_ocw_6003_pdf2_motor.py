@@ -26,9 +26,9 @@ import pytest
 from academic_core.domain.circuits.control.identification import arx_fit
 from academic_core.domain.circuits.control.response import impulse_response
 from academic_core.domain.circuits.control.tf import feedback, make_tf, series, tf_to_zpk
-from academic_core.domain.circuits.dsp.dft import dft, idft
+from academic_core.domain.signals.dsp.dft import dft, idft
 from academic_core.domain.circuits.math import DecimalComplex
-from academic_core.domain.circuits.signals.transfer_function import FourierSeriesAnalyzer, TransferFunctionZ
+from academic_core.domain.signals.transfer_function import FourierSeriesAnalyzer, TransferFunctionZ
 
 CATALOGO = {
     # --- deberes ---

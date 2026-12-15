@@ -22,6 +22,9 @@ no son lineales en general (x³ − 3x + y², ligadura x² + y² = 1). El métod
 
 Si la base no tiene elemento en una sola variable las soluciones no están aisladas (una curva
 de puntos críticos): se dice, no se inventa una lista.
+
+Spec: MATH_LAB ML-5 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: a_polinomio, lex, grevlex, grobner, dimension_cero, polinomio_minimo, Valor, raices_exactas, factores, radical_monomios, resolver, divide_exacto, mcd, factor_comun.
 """
 
 from __future__ import annotations
@@ -32,8 +35,12 @@ import math
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.circuits.mathlab import mvexpr as mx
-from academic_core.domain.circuits.mathlab import poly as P
+from academic_core.domain.circuits.mathlab import expresiones_ast
+from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
+from academic_core.domain.circuits.mathlab import mvexpr_presentacion
+from academic_core.domain.circuits.mathlab import mvexpr_valor_exacto
+from academic_core.domain.circuits.mathlab import mvexpr_walk
+from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
@@ -53,25 +60,25 @@ def _no(mensaje: str) -> UnsupportedError:
 # ---------------------------------------------------------------------------
 
 
-def _prelin(e: mx.Expr) -> mx.Expr:
-    if isinstance(e, mx.Div):
-        c = mx.exact_value(e.right)
-        if c is not None and c != 0 and not mx.variables(e.right):
-            return mx.Mul(_prelin(e.left), mx.Num(Fraction(1) / Fraction(c)))
-        return mx.Div(_prelin(e.left), _prelin(e.right))
-    if isinstance(e, (mx.Mul, mx.Add, mx.Sub)):
+def _prelin(e: expresiones_ast.Expr) -> expresiones_ast.Expr:
+    if isinstance(e, expresiones_ast.Div):
+        c = mvexpr_valor_exacto.exact_value(e.right)
+        if c is not None and c != 0 and not mvexpr_walk.variables(e.right):
+            return expresiones_ast.Mul(_prelin(e.left), expresiones_ast.Num(Fraction(1) / Fraction(c)))
+        return expresiones_ast.Div(_prelin(e.left), _prelin(e.right))
+    if isinstance(e, (expresiones_ast.Mul, expresiones_ast.Add, expresiones_ast.Sub)):
         return type(e)(_prelin(e.left), _prelin(e.right))
-    if isinstance(e, mx.Neg):
-        return mx.Neg(_prelin(e.arg))
+    if isinstance(e, expresiones_ast.Neg):
+        return expresiones_ast.Neg(_prelin(e.arg))
     return e
 
 
-def a_polinomio(e: mx.Expr, incognitas: list[str], trace: Trace) -> P.Polynomial:
+def a_polinomio(e: expresiones_ast.Expr, incognitas: list[str], trace: Trace) -> P.Polynomial:
     """Polinomio exacto en las incógnitas; quita un factor exp(·) > 0 común."""
     try:
         p = P.as_poly(_prelin(e))
     except (ValidationError, UnsupportedError) as exc:
-        raise _no(f"«{mx.text(e)}» no se lleva a polinomio: {exc}") from None
+        raise _no(f"«{mvexpr_presentacion.text(e)}» no se lleva a polinomio: {exc}") from None
     for atomo in sorted({v for m in p for v, _ in m if P.is_atom(v)}):
         texto = P.atom_text(atomo)
         minimo = min(P.mono_exp(m, atomo) for m in p)
@@ -82,7 +89,7 @@ def a_polinomio(e: mx.Expr, incognitas: list[str], trace: Trace) -> P.Polynomial
                         why="la exponencial es > 0: no aporta ceros")
     resto = {P.atom_text(v) for m in p for v, _ in m if P.is_atom(v)}
     if resto:
-        raise _no(f"«{mx.text(e)}» contiene {', '.join(sorted(resto))}, que no es "
+        raise _no(f"«{mvexpr_presentacion.text(e)}» contiene {', '.join(sorted(resto))}, que no es "
                   "polinómico en las incógnitas: el sistema no se resuelve exacto aquí")
     libres = P.real_variables(p) - set(incognitas)
     if libres:
@@ -252,13 +259,13 @@ def polinomio_minimo(G: list[Poli], k: int, n: int, max_grado: int = 200) -> lis
 
 @dataclass(frozen=True)
 class Valor:
-    expr: mx.Expr
+    expr: expresiones_ast.Expr
     x: float
     exacto: bool
 
     @property
     def fraccion(self) -> Fraction | None:
-        q = mx.exact_value(self.expr) if self.exacto else None
+        q = mvexpr_valor_exacto.exact_value(self.expr) if self.exacto else None
         return Fraction(q) if q is not None else None
 
 
@@ -359,7 +366,7 @@ def radical_monomios(G: list[Poli], n: int) -> list[Poli]:
         m != next(iter(g)) and _divide_mono(next(iter(g)), m) is not None for m in mon))]
 
 
-def resolver(ecuaciones: list[mx.Expr], incognitas: list[str],
+def resolver(ecuaciones: list[expresiones_ast.Expr], incognitas: list[str],
              trace: Trace | None = None) -> list[dict[str, Valor]]:
     """Todas las soluciones reales aisladas del sistema; UNSUPPORTED si no lo están."""
     trace = trace if trace is not None else Trace()
@@ -371,13 +378,13 @@ def resolver(ecuaciones: list[mx.Expr], incognitas: list[str],
         if not p:
             continue
         if len(p) == 1 and () in p:
-            trace.regla("sistema.incompatible", f"{mx.text(e)} = 0 es imposible")
+            trace.regla("sistema.incompatible", f"{mvexpr_presentacion.text(e)} = 0 es imposible")
             return []
         polis.append(p)
     if not polis:
         raise _no("todas las ecuaciones son 0 = 0: las soluciones no están aisladas")
     from academic_core.domain.circuits.mathlab import raices as RZ
-    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple_integrando
 
     candidatas: dict[str, list[Valor]] = {}
     n = len(incognitas)
@@ -390,9 +397,9 @@ def resolver(ecuaciones: list[mx.Expr], incognitas: list[str],
         orden = list(incognitas)
 
         def a_expr(g):
-            return MI._bonito(P.to_expr({tuple((nm, e) for nm, e in zip(orden, ex) if e): c
+            return multiple_integrando._bonito(P.to_expr({tuple((nm, e) for nm, e in zip(orden, ex) if e): c
                                          for ex, c in g.items()}))
-        desc = "; ".join(f"{mx.text(a_expr(g))} = 0" for g in radical_monomios(G, n))
+        desc = "; ".join(f"{mvexpr_presentacion.text(a_expr(g))} = 0" for g in radical_monomios(G, n))
         trace.regla("sistema.no_aislado", f"conjunto de soluciones: {desc}",
                     why="base de Gröbner reducida: describe el mismo conjunto, y alguna "
                         "variable no tiene potencia pura entre los términos líderes")
@@ -403,12 +410,12 @@ def resolver(ecuaciones: list[mx.Expr], incognitas: list[str],
         uni = polinomio_minimo(G, k, n)
         sin_rep = RZ._divmod(uni, RZ._mcd(uni, RZ._deriv(uni)))[0] if len(uni) > 2 else uni
         candidatas[v] = raices_exactas(sin_rep)
-        from academic_core.domain.circuits.mathlab import poly as Pm
+        from academic_core.domain.circuits.mathlab import polinomios_multivariables as Pm
 
-        poli_v = MI._bonito(Pm.to_expr({((v, k),) if k else (): c for k, c in enumerate(sin_rep) if c}))
+        poli_v = multiple_integrando._bonito(Pm.to_expr({((v, k),) if k else (): c for k, c in enumerate(sin_rep) if c}))
         trace.regla("sistema.eliminacion",
-                    f"eliminando {', '.join(orden[:-1]) or 'nada'}: {mx.text(poli_v)} = 0 → "
-                    f"{v} ∈ {{" + ", ".join(mx.text(z.expr) if z.exacto else f"≈ {z.x:.10g}"
+                    f"eliminando {', '.join(orden[:-1]) or 'nada'}: {mvexpr_presentacion.text(poli_v)} = 0 → "
+                    f"{v} ∈ {{" + ", ".join(mvexpr_presentacion.text(z.expr) if z.exacto else f"≈ {z.x:.10g}"
                                            for z in candidatas[v]) + "}",
                     why="polinomio mínimo de la variable en el ideal (formas normales "
                         "respecto de la base de Gröbner): sus raíces son las proyecciones "
@@ -439,10 +446,10 @@ def _comprueba_exacta(polis: list[P.Polynomial], s: dict[str, Valor]) -> None:
     for p in polis:
         e = P.to_expr(p)
         for v, z in s.items():
-            e = mx.substitute(e, v, z.expr)
-        iguales, _, _ = V.check_equivalence(e, mx.Num(Fraction(0)))
+            e = mvexpr_walk.substitute(e, v, z.expr)
+        iguales, _, _ = V.check_equivalence(e, expresiones_ast.Num(Fraction(0)))
         if not iguales:
-            q = mx.valor_real(e, {})
+            q = mvexpr_evaluacion_especiales.valor_real(e, {})
             if q is None or abs(q) > 1e-9:
                 raise ValidationError("INTERNAL: la solución exacta no cumple el sistema")
 

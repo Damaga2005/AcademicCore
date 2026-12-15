@@ -20,15 +20,20 @@ lineales reales dentro de la torre; si `a ≤ 0` se falla cerrado (el radicando
 
 Toda primitiva se verifica derivándola y comparando en puntos deterministas;
 si la verificación no cierra, se falla cerrado con ``C.unsupported``.
+
+Spec: MATH_LAB ML-26 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: integra_irracional.
 """
 from __future__ import annotations
 
 from fractions import Fraction as F
 
-from academic_core.domain.circuits.mathlab import algebraico as AL
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import numeros_algebraicos as AL
+from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import euler as EU
-from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import expresiones_ast
+from academic_core.domain.circuits.mathlab import mvexpr_presentacion
+from academic_core.domain.circuits.mathlab import mvexpr_walk
 from academic_core.domain.circuits.mathlab import verify as V
 
 CERO = F(0)
@@ -111,47 +116,47 @@ def _p_divmod(num: list, den: list):
     return _p_recorta(coc), resto
 
 
-def _p_a_mx(p: list, u_mx: mx.Expr) -> mx.Expr:
-    """Coeficientes de ℚ(√a) → mx.Expr con `Root(2, a)` (forma 1)."""
+def _p_a_mx(p: list, u_mx: expresiones_ast.Expr) -> expresiones_ast.Expr:
+    """Coeficientes de ℚ(√a) → expresiones_ast.Expr con `Root(2, a)` (forma 1)."""
     def uno(c):
         if c.q == 0:
-            return mx.Num(F(c.p))
+            return expresiones_ast.Num(F(c.p))
         if c.p == 0:
-            return mx.Mul(mx.Num(F(c.q)), u_mx)
-        return mx.Add(mx.Num(F(c.p)), mx.Mul(mx.Num(F(c.q)), u_mx))
+            return expresiones_ast.Mul(expresiones_ast.Num(F(c.q)), u_mx)
+        return expresiones_ast.Add(expresiones_ast.Num(F(c.p)), expresiones_ast.Mul(expresiones_ast.Num(F(c.q)), u_mx))
 
-    out = mx.Num(F(0))
+    out = expresiones_ast.Num(F(0))
     for i, c in enumerate(p):
         term = uno(c)
         if i:
-            term = mx.Mul(term, mx.Pow(mx.Sym("t"), mx.Num(F(i))))
-        out = mx.Add(out, term)
+            term = expresiones_ast.Mul(term, expresiones_ast.Pow(expresiones_ast.Sym("t"), expresiones_ast.Num(F(i))))
+        out = expresiones_ast.Add(out, term)
     return out
 
 
-def _elem_a_mx(elem: AL.Elem, bases: list) -> mx.Expr:
-    """Elem de una torre → mx.Expr; `bases[i]` es el i-ésimo elemento de la base."""
-    out = mx.Num(F(0))
+def _elem_a_mx(elem: AL.Elem, bases: list) -> expresiones_ast.Expr:
+    """Elem de una torre → expresiones_ast.Expr; `bases[i]` es el i-ésimo elemento de la base."""
+    out = expresiones_ast.Num(F(0))
     for i, coef in enumerate(elem.v):
         if coef == 0:
             continue
-        termino = mx.Num(F(coef))
+        termino = expresiones_ast.Num(F(coef))
         if i:
-            termino = mx.Mul(termino, bases[i])
-        out = mx.Add(out, termino)
+            termino = expresiones_ast.Mul(termino, bases[i])
+        out = expresiones_ast.Add(out, termino)
     return out
 
 
-def _parte(f: mx.Expr, radicando: mx.Expr):
+def _parte(f: expresiones_ast.Expr, radicando: expresiones_ast.Expr):
     """`(P(x), exponente)` para `P·(√Q)^±1`, o None si la forma no es aceptada."""
-    if isinstance(f, mx.Root) and f.degree == 2 and f.radicand == radicando:
-        return mx.Num(F(1)), 1
-    if isinstance(f, mx.Div):
+    if isinstance(f, expresiones_ast.Root) and f.degree == 2 and f.radicand == radicando:
+        return expresiones_ast.Num(F(1)), 1
+    if isinstance(f, expresiones_ast.Div):
         if EU._contiene(f.right, radicando) and not EU._contiene(f.left, radicando):
             return f.left, -1
-    if isinstance(f, mx.Mul):
+    if isinstance(f, expresiones_ast.Mul):
         for factor, otro in ((f.left, f.right), (f.right, f.left)):
-            if isinstance(factor, mx.Root) and factor.radicand == radicando \
+            if isinstance(factor, expresiones_ast.Root) and factor.radicand == radicando \
                     and not EU._contiene(otro, radicando):
                 return otro, 1
     return None
@@ -191,7 +196,7 @@ def _integra_forma1(f, var, a, b, c, radicando) -> dict:
 
     torre = AL.Torre(a)
     u = AL.Elem(torre, 0, 1)                       # √a
-    u_mx = mx.Root(2, mx.Num(F(a)))
+    u_mx = expresiones_ast.Root(2, expresiones_ast.Num(F(a)))
     N = [_elem(torre, -c), CERO, UNO]              # t² − c
     D = [_elem(torre, b), UNO * 2 * u]             # b + 2√a·t
     A = [_elem(torre, c) * u, _elem(torre, b), u]  # √a·t² + b·t + √a·c
@@ -208,14 +213,14 @@ def _integra_forma1(f, var, a, b, c, radicando) -> dict:
     den = _p_potencia(D, potencia)
 
     coc, resto = _p_divmod(num, den)
-    prim = mx.Num(F(0))
+    prim = expresiones_ast.Num(F(0))
     for i, coef in enumerate(coc):
         if coef == 0:
             continue
         div = F(i + 1)
-        term = mx.Mul(_p_a_mx([coef / div], u_mx),
-                      mx.Pow(mx.Sym("t"), mx.Num(F(i + 1))))
-        prim = mx.Add(prim, term)
+        term = expresiones_ast.Mul(_p_a_mx([coef / div], u_mx),
+                      expresiones_ast.Pow(expresiones_ast.Sym("t"), expresiones_ast.Num(F(i + 1))))
+        prim = expresiones_ast.Add(prim, term)
 
     r0 = -_elem(torre, b) / (2 * u)                # t = b/(−2√a)
     escala = (2 * u) ** potencia
@@ -225,20 +230,20 @@ def _integra_forma1(f, var, a, b, c, radicando) -> dict:
     for _ in range(len(actual)):
         cocientes.append(_p_eval(actual, r0))
         actual = _p_div_lineal(actual, r0)
-    w = mx.Sub(mx.Sym("t"), _p_a_mx([r0], u_mx))
+    w = expresiones_ast.Sub(expresiones_ast.Sym("t"), _p_a_mx([r0], u_mx))
     for j, coef in enumerate(cocientes):
         if coef == 0:
             continue
         exp = j - potencia
         if exp == -1:
-            term = mx.Mul(_p_a_mx([coef], u_mx), mx.Call("ln", (mx.Call("abs", (w,)),)))
+            term = expresiones_ast.Mul(_p_a_mx([coef], u_mx), expresiones_ast.Call("ln", (expresiones_ast.Call("abs", (w,)),)))
         else:
-            term = mx.Mul(_p_a_mx([coef / F(exp + 1)], u_mx),
-                          mx.Pow(w, mx.Num(F(exp + 1))))
-        prim = mx.Add(prim, term)
+            term = expresiones_ast.Mul(_p_a_mx([coef / F(exp + 1)], u_mx),
+                          expresiones_ast.Pow(w, expresiones_ast.Num(F(exp + 1))))
+        prim = expresiones_ast.Add(prim, term)
 
-    T = mx.Add(mx.Root(2, radicando), mx.Mul(u_mx, mx.Sym(var)))
-    vuelta = mx.substitute(prim, "t", T)
+    T = expresiones_ast.Add(expresiones_ast.Root(2, radicando), expresiones_ast.Mul(u_mx, expresiones_ast.Sym(var)))
+    vuelta = mvexpr_walk.substitute(prim, "t", T)
     try:
         derivada = EU._deriva(vuelta, var)
         ok, _metodo, detalle = V.numeric_agreement(derivada, f, samples=16)
@@ -250,8 +255,8 @@ def _integra_forma1(f, var, a, b, c, radicando) -> dict:
         "tipo": 1,
         "sustitucion": f"√Q = t − √({a})·{var} (coeficientes en ℚ(√{a}))",
         "integrando": "racional sobre ℚ(√a)",
-        "primitiva": mx.pretty(vuelta),
-        "primitiva_texto": mx.text(vuelta),
+        "primitiva": mvexpr_presentacion.pretty(vuelta),
+        "primitiva_texto": mvexpr_presentacion.text(vuelta),
         "comprobacion": detalle,
     }
 
@@ -262,7 +267,7 @@ def _integra_forma1(f, var, a, b, c, radicando) -> dict:
 
 
 def _integra_forma23(f, var, a, b, c, radicando, forma: int) -> dict:
-    from academic_core.domain.circuits.mathlab import primitivas as PR
+    from academic_core.domain.circuits.mathlab import primitivas_factorizacion
 
     if a <= 0:
         raise C.unsupported(
@@ -295,10 +300,10 @@ def _integra_forma23(f, var, a, b, c, radicando, forma: int) -> dict:
     e, torre = _raiz_de_a(r1, a, torre1, g1)
     profunda = torre.profundidad == 2
     u1 = AL.Elem(torre, 0, 1, 0, 0) if profunda else AL.Elem(torre, 0, 1)
-    bases = [mx.Num(F(1)), mx.Root(2, mx.Num(F(r1)))]
+    bases = [expresiones_ast.Num(F(1)), expresiones_ast.Root(2, expresiones_ast.Num(F(r1)))]
     if profunda:
-        bases.append(mx.Root(2, mx.Num(F(a))))
-        bases.append(mx.Mul(bases[1], bases[2]))
+        bases.append(expresiones_ast.Root(2, expresiones_ast.Num(F(a))))
+        bases.append(expresiones_ast.Mul(bases[1], bases[2]))
 
     ar = AL.Elem.racional(torre, a)
     Delta = [-ar, CERO, UNO]                      # t² − a
@@ -313,8 +318,8 @@ def _integra_forma23(f, var, a, b, c, radicando, forma: int) -> dict:
         be = (AL.Elem.racional(torre, -b) - s) / (2 * a)
         N = [be * (-a), CERO, al]                 # α·t² − a·β
         factor_s2 = [CERO, CERO, AL.Elem.racional(torre, d)]  # s²·t² = D·t²
-        al_mx = mx.Div(mx.Add(mx.Num(F(-b)), mx.Root(2, mx.Num(F(d)))),
-                       mx.Num(F(2 * a)))
+        al_mx = expresiones_ast.Div(expresiones_ast.Add(expresiones_ast.Num(F(-b)), expresiones_ast.Root(2, expresiones_ast.Num(F(d)))),
+                       expresiones_ast.Num(F(2 * a)))
 
     # P(X) = [Σ coefs[i]·N^i·Δ^(m−i)] / Δ^m ; integrando = −2·(factor)·P(X)/Δ^k
     pnum = [CERO]
@@ -329,13 +334,13 @@ def _integra_forma23(f, var, a, b, c, radicando, forma: int) -> dict:
     den = _p_potencia(Delta, k)
 
     coc, resto = _p_divmod(num, den)
-    prim = mx.Num(F(0))
+    prim = expresiones_ast.Num(F(0))
     for i, coef in enumerate(coc):
         if coef == 0:
             continue
         exp = i + 1
-        prim = mx.Add(prim, mx.Mul(_elem_a_mx(coef / exp, bases),
-                                   mx.Pow(mx.Sym("t"), mx.Num(F(exp)))))
+        prim = expresiones_ast.Add(prim, expresiones_ast.Mul(_elem_a_mx(coef / exp, bases),
+                                   expresiones_ast.Pow(expresiones_ast.Sym("t"), expresiones_ast.Num(F(exp)))))
 
     # resto/[(t−e)^k (t+e)^k] = Σ A_j/(t−e)^j + Σ B_j/(t+e)^j
     tmenos, tmas = [-e, UNO], [e, UNO]
@@ -348,36 +353,36 @@ def _integra_forma23(f, var, a, b, c, radicando, forma: int) -> dict:
     filas = [[cols[columna][fila] if fila < len(cols[columna]) else CERO
               for columna in range(n)] for fila in range(n)]
     objetivo = [resto[fila] if fila < len(resto) else CERO for fila in range(n)]
-    sol = PR._resuelve_campo(filas, objetivo, torre)
+    sol = primitivas_factorizacion._resuelve_campo(filas, objetivo, torre)
     if sol is None:
         raise C.unsupported(f"la descomposición en fracciones simples de la forma {forma} no cerró")
 
     e_mx = _elem_a_mx(e, bases)
-    base_menos = mx.Sub(mx.Sym("t"), e_mx)
-    base_mas = mx.Add(mx.Sym("t"), e_mx)
+    base_menos = expresiones_ast.Sub(expresiones_ast.Sym("t"), e_mx)
+    base_mas = expresiones_ast.Add(expresiones_ast.Sym("t"), e_mx)
     for j in range(1, k + 1):
         for coef, base in ((sol[j - 1], base_menos), (sol[k + j - 1], base_mas)):
             if coef == 0:
                 continue
             if j == 1:
-                termino = mx.Mul(_elem_a_mx(coef, bases),
-                                 mx.Call("ln", (mx.Call("abs", (base,)),)))
+                termino = expresiones_ast.Mul(_elem_a_mx(coef, bases),
+                                 expresiones_ast.Call("ln", (expresiones_ast.Call("abs", (base,)),)))
             else:
                 exp = 1 - j
-                termino = mx.Mul(_elem_a_mx(coef / exp, bases),
-                                 mx.Pow(base, mx.Num(F(exp))))
-            prim = mx.Add(prim, termino)
+                termino = expresiones_ast.Mul(_elem_a_mx(coef / exp, bases),
+                                 expresiones_ast.Pow(base, expresiones_ast.Num(F(exp))))
+            prim = expresiones_ast.Add(prim, termino)
 
-    rq = mx.Root(2, radicando)
+    rq = expresiones_ast.Root(2, radicando)
     if forma == 2:
-        v_mx = mx.Root(2, mx.Num(F(c)))
-        T = mx.Div(mx.Sub(rq, v_mx), mx.Sym(var))
+        v_mx = expresiones_ast.Root(2, expresiones_ast.Num(F(c)))
+        T = expresiones_ast.Div(expresiones_ast.Sub(rq, v_mx), expresiones_ast.Sym(var))
         desc = f"√Q = t·{var} + √{c} (coeficientes en ℚ(√{c}, √{a}))"
     else:
-        T = mx.Div(rq, mx.Sub(mx.Sym(var), al_mx))
+        T = expresiones_ast.Div(rq, expresiones_ast.Sub(expresiones_ast.Sym(var), al_mx))
         desc = f"√Q = t·({var} − α), α = (−{b}+√{d})/({2*a}) (coeficientes en ℚ(√{d}, √{a}))"
 
-    vuelta = mx.substitute(prim, "t", T)
+    vuelta = mvexpr_walk.substitute(prim, "t", T)
     try:
         derivada = EU._deriva(vuelta, var)
         ok, _metodo, detalle = V.numeric_agreement(derivada, f, samples=16)
@@ -389,14 +394,14 @@ def _integra_forma23(f, var, a, b, c, radicando, forma: int) -> dict:
         "tipo": forma,
         "sustitucion": desc,
         "integrando": f"racional sobre la torre con √{r1} y √{a}",
-        "primitiva": mx.pretty(vuelta),
-        "primitiva_texto": mx.text(vuelta),
+        "primitiva": mvexpr_presentacion.pretty(vuelta),
+        "primitiva_texto": mvexpr_presentacion.text(vuelta),
         "comprobacion": detalle,
     }
 
 
-def integra_irracional(f: mx.Expr, var: str, a: F, b: F, c: F,
-                       radicando: mx.Expr, forma: int = 1) -> dict:
+def integra_irracional(f: expresiones_ast.Expr, var: str, a: F, b: F, c: F,
+                       radicando: expresiones_ast.Expr, forma: int = 1) -> dict:
     """Integra `f` por la forma de Euler irracional indicada (1 por omisión)."""
     if forma == 1:
         return _integra_forma1(f, var, a, b, c, radicando)

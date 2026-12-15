@@ -16,9 +16,10 @@ from fractions import Fraction
 import pytest
 
 import academic_core.domain.circuits.mathlab as pkg
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import mvexpr as mx_mod
-from academic_core.domain.circuits.mathlab import primitivas as PR_mod
+from academic_core.domain.circuits.mathlab import primitivas_extension_cuartico
+from academic_core.domain.circuits.mathlab import primitivas_fracciones_integracion
 
 for _m in pkgutil.iter_modules(pkg.__path__):
     importlib.import_module(f"{pkg.__name__}.{_m.name}")
@@ -1847,17 +1848,17 @@ def test_cuartico_el_anillo_es_de_grado_4():
     relación del polinomio y el inverso sale de una eliminación de 4×4. Se
     comprueba la identidad que sostiene todo lo demás —c·P̃′ ≡ 1 (mod P̃) con
     números exactos, sin flotantes— para x⁴+x+1 con N = 1."""
-    from academic_core.domain.circuits.mathlab import primitivas as PR
+    from academic_core.domain.circuits.mathlab import primitivas_extension_cuartico
     mod = (Fraction(0), Fraction(0), Fraction(1), Fraction(1))   # t⁴+t+1
-    uno = PR._EnR((Fraction(1),), mod)
-    r = PR._EnR((0, 1), mod)
+    uno = primitivas_extension_cuartico._EnR((Fraction(1),), mod)
+    r = primitivas_extension_cuartico._EnR((0, 1), mod)
     r2 = r * r
     r4 = r2 * r2
     assert r4.v == (-Fraction(1), -Fraction(1), Fraction(0), Fraction(0)), r4.v
-    Pp = PR._EnR((1, 0, 0, 4), mod)          # P̃′ = 1 + 4t³
+    Pp = primitivas_extension_cuartico._EnR((1, 0, 0, 4), mod)          # P̃′ = 1 + 4t³
     inv = uno.cociente(Pp)
     assert (Pp * inv).v == (Fraction(1), Fraction(0), Fraction(0), Fraction(0)), inv.v
-    c = PR._EnR((Fraction(1),), mod) * inv
+    c = primitivas_extension_cuartico._EnR((Fraction(1),), mod) * inv
     assert (c * Pp).v == (Fraction(1), Fraction(0), Fraction(0), Fraction(0)), c.v
 
 
@@ -2052,11 +2053,11 @@ def test_el_anillo_reduce_por_la_relacion_de_la_raiz():
 
     Se comprueba contra la raíz real de x³+x+1 —que es −0.6823278… y no cualquier
     otra cosa— para que el test no se pueda pasar con una reducción inventada."""
-    from academic_core.domain.circuits.mathlab import primitivas as PR
+    from academic_core.domain.circuits.mathlab import primitivas_extension_cuartico
     mod = (Fraction(0), Fraction(1), Fraction(1))        # r³ + r + 1
-    r = PR._raiz_cubica_real(Fraction(0), Fraction(1), Fraction(1))[1]
-    uno = PR._EnR((Fraction(1),), mod)
-    r_en = PR._EnR((0, 1), mod)
+    r = primitivas_extension_cuartico._raiz_cubica_real(Fraction(0), Fraction(1), Fraction(1))[1]
+    uno = primitivas_extension_cuartico._EnR((Fraction(1),), mod)
+    r_en = primitivas_extension_cuartico._EnR((0, 1), mod)
     r2_en = r_en * r_en
     r3 = r2_en * r_en
     r4 = r3 * r_en
@@ -2144,7 +2145,7 @@ def test_hermite_es_exacta_y_no_una_apariencia():
     N = sp.Integer(1)
     D = (x ** 4 + 1) ** 2
     Ds = x ** 4 + 1
-    X = PR_mod._hermite([Fraction(1)], [Fraction(1), Fraction(0), Fraction(0), Fraction(0),
+    X = primitivas_fracciones_integracion._hermite([Fraction(1)], [Fraction(1), Fraction(0), Fraction(0), Fraction(0),
                                       Fraction(2), Fraction(0), Fraction(0), Fraction(0),
                                       Fraction(1)])
     X, Ds, Y, Dr = X
@@ -2177,17 +2178,17 @@ def test_extension_la_prueba_el_sello_no_solo_el_texto():
     """El sello verificado tiene que venir de derivar la respuesta de verdad, no de
     que el texto parezca razonable. Se rompe el camino de la extensión a propósito
     y el sello tiene que pasar a fallar."""
-    original = PR_mod._integra_bicuadrada_ext
+    original = primitivas_extension_cuartico._integra_bicuadrada_ext
 
     def saboteado(poli, N, x, trace):
         return mx_mod.Add(original(poli, N, x, trace), mx_mod.Sym(x))
 
-    PR_mod._integra_bicuadrada_ext = saboteado
+    primitivas_fracciones_integracion._integra_bicuadrada_ext = saboteado
     try:
         r = C.calcular(C.Peticion("primitiva", {"expr": "1/(x^8+1)",
                                                 "metodo": "fracciones_simples"}))
     finally:
-        PR_mod._integra_bicuadrada_ext = original
+        primitivas_fracciones_integracion._integra_bicuadrada_ext = original
     assert r.sello.verdict != "verificado", r.sello
 
 

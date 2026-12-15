@@ -16,6 +16,9 @@ integran con aritmética exacta en ``euler_torres`` (para integrandas
 Se integra la función racional resultante con el motor simbólico y se vuelve a
 la variable original. El resultado solo se entrega si derivarlo reproduce la
 integranda en puntos deterministas (segundo camino); si no, se falla cerrado.
+
+Spec: MATH_LAB ML-25 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: integra.
 """
 from __future__ import annotations
 
@@ -23,7 +26,7 @@ import dataclasses
 from fractions import Fraction
 from math import isqrt
 
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.errors import UnsupportedError

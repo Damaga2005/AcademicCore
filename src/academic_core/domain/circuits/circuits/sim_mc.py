@@ -267,7 +267,7 @@ def percentil(ordenados: list, p: Decimal) -> Decimal:
 
 
 def estadisticas(xs_por_var: dict, ys: list, limites=None) -> dict:
-    from academic_core.domain.circuits.mathlab.probabilidad import cuantil_tabla
+    from academic_core.domain.circuits.mathlab.probabilidad_intervalos import cuantil_tabla
     n = len(ys)
     if n < 2:
         raise EntradaInvalida("estadísticas: al menos 2 muestras")

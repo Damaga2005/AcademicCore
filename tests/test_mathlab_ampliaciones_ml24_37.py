@@ -16,8 +16,8 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import contract as C
-from academic_core.domain.circuits.mathlab import grandes_numeros as GN
+from academic_core.domain.circuits.mathlab import contrato as C
+from academic_core.domain.circuits.mathlab import grandes_numeros_base
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.errors import UnsupportedError, ValidationError
 
@@ -136,10 +136,10 @@ def test_parametros_fuera_de_convolucion_se_rechazan() -> None:
 
 
 def test_parametros_y_constante_a_la_vez_se_rechazan() -> None:
-    from academic_core.domain.circuits.mathlab import va_continua as VC
+    from academic_core.domain.circuits.mathlab import va_densidad
 
     with pytest.raises((UnsupportedError, ValidationError)):
-        VC.lee_densidad([["k*l*exp(-l*x)", "0", "oo"]], "x", "k", None, parametros=["l"])
+        va_densidad.lee_densidad([["k*l*exp(-l*x)", "0", "oo"]], "x", "k", None, parametros=["l"])
 
 
 # ---------------------------------------------------- LGN: uniforme continua
@@ -159,13 +159,13 @@ def _irwin_hall_n3(x: float) -> float:
 
 @pytest.mark.parametrize("x", ["1/2", "1", "3/2", "2", "5/2"])
 def test_irwin_hall_contra_formula_cerrada(x) -> None:
-    assert abs(float(GN._irwin_hall_cdf(3, Fraction(x))) - _irwin_hall_n3(float(Fraction(x)))) \
+    assert abs(float(grandes_numeros_base._irwin_hall_cdf(3, Fraction(x))) - _irwin_hall_n3(float(Fraction(x)))) \
         <= 1e-15
 
 
 def test_irwin_hall_simetria() -> None:
     for n in (5, 20, 61):
-        assert GN._irwin_hall_cdf(n, Fraction(n, 2)) == Fraction(1, 2)
+        assert grandes_numeros_base._irwin_hall_cdf(n, Fraction(n, 2)) == Fraction(1, 2)
 
 
 def test_uniforme_continua_chebyshev_y_cola_exacta() -> None:
@@ -726,17 +726,19 @@ def test_leer_factor_por_suma_de_escalones(expr, fun) -> None:
     """Oráculo: la expresión sin desarrollar evaluada en Python en puntos fuera de los saltos."""
     r = _calc("distribucion", {"calculo": "leer", "expr": expr})
     assert r.sello.verdict == "verificado"
-    from academic_core.domain.circuits.mathlab import distribuciones as DS
+    from academic_core.domain.circuits.mathlab import distribuciones_convolucion
+    from academic_core.domain.circuits.mathlab import distribuciones_lectura
     from academic_core.domain.circuits.mathlab.trace import Trace
-    D = DS.leer(expr, "t", Trace())
+    D = distribuciones_lectura.leer(expr, "t", Trace())
     for t0 in (-1.5, 0.3, 0.7, 1.4, 1.9, 2.6, 4.2, 6.1):
-        assert abs(DS._valor_en(D, "t", t0) - fun(t0)) <= 1e-12, t0
+        assert abs(distribuciones_convolucion._valor_en(D, "t", t0) - fun(t0)) <= 1e-12, t0
 
 
 def test_leer_factor_por_suma_con_delta() -> None:
-    from academic_core.domain.circuits.mathlab import distribuciones as DS
+    from academic_core.domain.circuits.mathlab import distribuciones_convolucion
+    from academic_core.domain.circuits.mathlab import distribuciones_lectura
     from academic_core.domain.circuits.mathlab.trace import Trace
-    D = DS.leer("2*(u(t)+3*(delta(t-1)-u(t-5)))", "t", Trace())
+    D = distribuciones_lectura.leer("2*(u(t)+3*(delta(t-1)-u(t-5)))", "t", Trace())
     assert [(i.posicion.x, mx.valor_real(i.area, {})) for i in D.impulsos] == [(1.0, 6.0)]
 
 

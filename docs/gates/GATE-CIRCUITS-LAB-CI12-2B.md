@@ -227,9 +227,9 @@ el punto no es el centro de la serie.
 
 Código: `src/academic_core/domain/circuits/control/canonical.py`.
 
-El repo **ya tenía** el motor de números algebraicos: `mathlab/algebraico.py`
+El repo **ya tenía** el motor de números algebraicos: `mathlab/numeros_algebraicos.py`
 («Números algebraicos exactos en torres de extensiones cuadráticas») y
-`mathlab/algebra.py` (`autovalores`, `autovectores`, `diagonalizar`,
+`mathlab/algebra_lineal.py` (`autovalores`, `autovectores`, `diagonalizar`,
 `descomponer` con las cadenas de Jordan). El control lo **reutiliza** en vez de
 duplicar aritmética:
 
@@ -366,9 +366,9 @@ estaba conectado, así que cambiarlo no actualizaba nada.
 
 Al cerrar esta puerta queda escrito el criterio que se aplicó en las olas 25–30
 y que se sigue: **antes de escribir aritmética nueva en el dominio `control/`,
-se busca en los módulos de `mathlab`** (`algebraico.py`, `algebra.py`,
-`serie_formal.py`, `mvexpr.py`, `derive_mv.py`, `raices.py`, `taylor_lagrange.py`,
-`lineal.py`) y en `domain/circuits/math/`; si ya existe, se **reutiliza**, y
+se busca en los módulos de `mathlab`** (`numeros_algebraicos.py`, `algebra_lineal.py`,
+`coeficientes_taylor_formal.py`, `mvexpr.py`, `derive_mv.py`, `raices.py`, `taylor_lagrange.py`,
+`lineal_sobre_cuerpo.py`) y en `domain/circuits/math/`; si ya existe, se **reutiliza**, y
 si no, se declara el hueco. Así se avoided duplicar el motor de números
 algebraicos, el de series formales y el simbólico, que ya estaban certificados.
 

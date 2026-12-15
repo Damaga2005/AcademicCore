@@ -14,8 +14,8 @@ from math import gcd
 import pytest
 
 import academic_core.domain.circuits.mathlab as ML
-from academic_core.domain.circuits.mathlab import calculadoras_ml28  # noqa: F401  registro
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import calculadoras_grupos  # noqa: F401  registro
+from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import grupos as G
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.errors import UnsupportedError, ValidationError

@@ -3,7 +3,9 @@
 
 import math
 import pytest
-from academic_core.domain.circuits.mathlab import aprende as AP
+from academic_core.domain.circuits.mathlab import grafo_computacion
+from academic_core.domain.circuits.mathlab import modelos_generativos
+from academic_core.domain.circuits.mathlab import redes_neuronales
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.calculators import C
 
@@ -19,7 +21,7 @@ def test_grafo_computacion_autograd():
         {"id": "out", "op": "add", "args": ["p", "s"]},
     ]
     vals = {"x": 2.0, "y": 3.0}
-    res = AP.grafo_computacion(nodos, vals, salida_id="out")
+    res = grafo_computacion.grafo_computacion(nodos, vals, salida_id="out")
 
     # Forward: 2^2 * 3 + sin(2) = 12 + sin(2)
     esperado_out = 12.0 + math.sin(2.0)
@@ -40,14 +42,14 @@ def test_grafo_computacion_autograd():
 
 def test_vae_perdida_y_propiedades():
     # Caso ideal: mu=0, logvar=0 -> KL=0
-    res_cero = AP.vae_perdida(mu=[0.0, 0.0], logvar=[0.0, 0.0], x=[1.0, 2.0], x_recuperado=[1.0, 2.0])
+    res_cero = modelos_generativos.vae_perdida(mu=[0.0, 0.0], logvar=[0.0, 0.0], x=[1.0, 2.0], x_recuperado=[1.0, 2.0])
     assert abs(res_cero.kl_divergencia) < 1e-9
     assert abs(res_cero.reconstruccion_mse) < 1e-9
     assert abs(res_cero.perdida_total) < 1e-9
     assert res_cero.sello.verdict == V.VERIFIED
 
     # Caso con divergencia: mu != 0
-    res = AP.vae_perdida(mu=[1.0, -0.5], logvar=[0.2, -0.3], x=[1.0, 2.0], x_recuperado=[0.8, 2.1])
+    res = modelos_generativos.vae_perdida(mu=[1.0, -0.5], logvar=[0.2, -0.3], x=[1.0, 2.0], x_recuperado=[0.8, 2.1])
     assert res.kl_divergencia > 0.0
     assert res.reconstruccion_mse > 0.0
     assert res.sello.verdict == V.VERIFIED
@@ -56,7 +58,7 @@ def test_vae_perdida_y_propiedades():
 def test_gan_perdida():
     d_real = [0.9, 0.85, 0.95]
     d_fake = [0.1, 0.15, 0.05]
-    res = AP.gan_perdida(d_real=d_real, d_fake=d_fake)
+    res = modelos_generativos.gan_perdida(d_real=d_real, d_fake=d_fake)
     assert res.loss_discriminador > 0.0
     assert res.loss_generador > 0.0
     assert res.sello.verdict == V.VERIFIED
@@ -77,7 +79,7 @@ def test_multi_head_attention():
         [1.0, 2.0, 3.0],
         [4.0, 5.0, 6.0],
     ]
-    res = AP.multi_head_attention(q, k, v)
+    res = redes_neuronales.multi_head_attention(q, k, v)
     assert res.sello.verdict == V.VERIFIED
 
     # Verificar suma de filas unitarias
@@ -99,7 +101,7 @@ def test_multi_head_attention_causal_mask():
         [0.0, -1e9],
         [0.0, 0.0],
     ]
-    res = AP.multi_head_attention(q, k, v, mascara=mascara)
+    res = redes_neuronales.multi_head_attention(q, k, v, mascara=mascara)
     assert abs(res.pesos_atencion[0][1]) < 1e-6
     assert abs(res.pesos_atencion[0][0] - 1.0) < 1e-6
 

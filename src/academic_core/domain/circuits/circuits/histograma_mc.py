@@ -157,7 +157,7 @@ def histograma(valores, *, clases: int | None = None, lie=None, lse=None,
             rend = Decimal(dentro) / n
             intervalo = wilson(dentro, n)
             if sigma and sigma > 0:
-                from academic_core.domain.circuits.mathlab.probabilidad import Phi
+                from academic_core.domain.circuits.mathlab.probabilidad_base import Phi
                 arriba = Decimal(1) if u_ is None else Decimal(str(Phi(float((u_ - media) / sigma))))
                 abajo = Decimal(0) if l_ is None else Decimal(str(Phi(float((l_ - media) / sigma))))
                 rend_n = arriba - abajo

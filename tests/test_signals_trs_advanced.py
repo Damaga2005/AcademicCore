@@ -6,7 +6,7 @@ import pytest
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication
 
-from academic_core.domain.circuits.signals.trs_advanced import (
+from academic_core.domain.signals.trs_advanced import (
     AdvancedConstellationPoint,
     ChannelImpairments,
     EVMReport,
@@ -24,7 +24,7 @@ from academic_core.domain.circuits.signals.trs_advanced import (
     simulate_monte_carlo_ber,
     wilson_score_interval,
 )
-from academic_core.domain.circuits.signals.trs_digital import (
+from academic_core.domain.signals.trs_digital import (
     generate_eye_diagram_traces,
 )
 from academic_core.ui.signals_plots import (

@@ -8,7 +8,7 @@ from fractions import Fraction as Fr
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import complejos as K
+from academic_core.domain.circuits.mathlab import numeros_complejos_base
 from academic_core.domain.circuits.mathlab import fasores as F
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.errors import UnsupportedError
@@ -28,7 +28,7 @@ def fasor(amplitud, fase=0, frecuencia=W, etiqueta=""):
 
 
 def test_un_fasor_rectangular_exacto_tiene_modulo_exacto():
-    fas = F.Fasor(K.Complejo.de_texto("3+4i"), W)
+    fas = F.Fasor(numeros_complejos_base.Complejo.de_texto("3+4i"), W)
     assert mx.exact_value(fas.magnitud) == 5
     assert fas.es_exacto is False       # the phase is not
     assert fas.rectangular.texto() == "3 + 4i"
@@ -46,7 +46,7 @@ def test_la_forma_rectangular_se_conserva_aunque_la_polar_seaproxime():
     Dropping the exact copy would make the approximation irreversible, and the
     next thing anyone wants is the exact one back.
     """
-    fas = F.Fasor(K.Complejo.de_texto("3+4i"), W)
+    fas = F.Fasor(numeros_complejos_base.Complejo.de_texto("3+4i"), W)
     assert mx.exact_value(fas.rectangular.real) == 3
     assert mx.exact_value(fas.rectangular.imag) == 4
 
@@ -76,7 +76,7 @@ def test_sin_frecuencia_la_hipotesis_lo_dice():
 
 
 def test_la_fase_no_exacta_avisa_en_la_hipotesis():
-    _, hipotesis = F.a_senoidal(F.Fasor(K.Complejo.de_texto("3+4i"), W))
+    _, hipotesis = F.a_senoidal(F.Fasor(numeros_complejos_base.Complejo.de_texto("3+4i"), W))
     assert any("no es un múltiplo exacto de pi" in h for h in hipotesis)
 
 
@@ -174,7 +174,7 @@ def test_el_contrato_con_circuits_lab_se_verifica():
 def test_todas_las_fases_producidas_caen_en_el_intervalo_declarado():
     for k in range(1, 13):
         for signo in (1, -1):
-            fas = F.Fasor(K.Complejo(mx.Num(Fr(k)), mx.Num(Fr(signo))))
+            fas = F.Fasor(numeros_complejos_base.Complejo(mx.Num(Fr(k)), mx.Num(Fr(signo))))
             valor = mx.evaluate(fas.fase).real
             assert F.FASE_MINIMO < valor <= F.FASE_MAXIMO, (k, signo, valor)
 
@@ -197,7 +197,7 @@ def test_no_se_entrega_al_laboratorio_un_fasor_irracional():
     Handing it over as if it were exact would be the mistake, so the conversion
     refuses and says which route exists instead.
     """
-    fas = F.Fasor(K.Complejo(mx.Num(Fr(3)), mx.Num(Fr(4))), W)
+    fas = F.Fasor(numeros_complejos_base.Complejo(mx.Num(Fr(3)), mx.Num(Fr(4))), W)
     assert fas.es_exacto is False
     with pytest.raises(UnsupportedError) as exc:
         F.del_lab(fas)
@@ -214,7 +214,7 @@ def test_no_se_convierte_un_fasor_decimal_del_laboratorio():
 
 
 def test_la_fase_aproximada_declara_su_error():
-    fas = F.Fasor(K.Complejo.de_texto("3+4i"), W)
+    fas = F.Fasor(numeros_complejos_base.Complejo.de_texto("3+4i"), W)
     aprox = F.aproxima(fas)
     assert abs(aprox.valor.real - math.atan(4 / 3)) < 1e-12
     assert aprox.error > 0 or aprox.valor.real == 0
@@ -223,7 +223,7 @@ def test_la_fase_aproximada_declara_su_error():
 
 def test_un_fasor_con_la_fase_irracional_no_tiene_ida_y_vuelta_exacta():
     """and the module says so rather than rounding on the way out."""
-    fas = F.Fasor(K.Complejo.de_texto("3+4i"), W)
+    fas = F.Fasor(numeros_complejos_base.Complejo.de_texto("3+4i"), W)
     assert fas.es_exacto is False
 
 

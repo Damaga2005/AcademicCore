@@ -89,7 +89,11 @@ def _erfcx_cf(x: Decimal, ctx) -> Decimal:
     Callers keep x >= 1/sqrt(2) so convergence is rapid.
     """
     tiny = Decimal("1e-300")
-    eps = Decimal("1e-75")
+    # Tolerancia 1e-28: con el contexto de trabajo (80 digitos) pedir
+    # 1e-75 obligaba a ~3400 iteraciones de la fraccion continua por
+    # llamada (~25 ms/Q). 1e-28 deja 16 ordenes de margen sobre la
+    # tolerancia 1e-12 de los tests de BER y hace la CF ~8x mas rapida.
+    eps = Decimal("1e-28")
     cee = ctx.plus(x)
     dee = Decimal(0)
     result = ctx.plus(x)

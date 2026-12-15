@@ -1,0 +1,554 @@
+# SPDX-License-Identifier: MIT
+"""Calculadoras de derivar, gradiente, simplificar, transformar y modular, registradas en el contrato (§5.9).
+
+Spec: MATH_LAB ML-0 (`docs/labs/MATH_LAB.md`).
+Procedencia: escisión por tema de ``calculadoras_derivadas.py``; el código se mueve sin cambios.
+
+Incluye: Operaciones registradas en el contrato: derivar, gradiente, simplificar, transformar, modular, racional.
+"""
+
+from __future__ import annotations
+
+from fractions import Fraction
+
+from academic_core.domain.circuits.mathlab import contrato as C
+from academic_core.domain.circuits.mathlab import derive_mv as D
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.mathlab.calculadoras_base import (
+    _expresion_de,
+    _finalizar,
+    _objetivo_declarado,
+    _presentable,
+    _real,
+)
+from academic_core.domain.circuits.mathlab.trace import Trace
+
+
+def _derivar(peticion: C.Peticion) -> C.Resultado:
+    expr = _expresion_de(peticion.entrada, "expr", "expresion", "f")
+    entrada = peticion.entrada
+    variables = entrada.get("var") if isinstance(entrada, dict) else None
+    trace = Trace()
+    names = sorted(mx.variables(expr))
+    if variables is None and not names:
+        # una constante («9^9^9^9», «π»): su derivada es 0 respecto de cualquier variable
+        variables = "x"
+    if variables is None:
+        if len(names) != 1:
+            raise C.error(
+                "AMBIGUOUS",
+                f"«{mx.pretty(expr)}» depende de {', '.join(names)}: "
+                "indica con «var» de qué variable es la derivada",
+            )
+        variables = names[0]
+    if isinstance(variables, (list, tuple)) or (isinstance(entrada, dict) and entrada.get("orden")):
+        # ∂²f/∂x∂y con "var": ["x", "y"], o f⁽ⁿ⁾ con "orden": n (auditoría 2026-10-13)
+        lista = list(variables) if isinstance(variables, (list, tuple)) else \
+            [variables] * int(entrada.get("orden"))
+        if not lista or len(lista) > 12:
+            raise C.error("BAD_INPUT", "entre 1 y 12 derivaciones")
+        actual = expr
+        for i, v in enumerate(lista):
+            previa = actual
+            actual = _presentable(D.differentiate(actual, str(v), trace), trace, profunda=True)
+            sello = D.verify_derivative(previa, actual, str(v))
+            if sello.verdict == V.DISCREPANT:
+                break
+        _objetivo_declarado(trace, "derivar")
+        return _finalizar(peticion, trace, actual, aproximado=mx.evaluate(actual), sello=sello)
+    derivada = D.differentiate(expr, variables, trace)
+    sello = D.verify_derivative(expr, derivada, variables)
+    _objetivo_declarado(trace, "derivar")
+    derivada = _presentable(derivada, trace, profunda=True)
+    grafica = _grafica_derivada(expr, derivada, variables)
+    return _finalizar(peticion, trace, derivada, aproximado=mx.evaluate(derivada),
+                      sello=sello, grafica=grafica)
+
+
+
+
+def _grafica_derivada(f: mx.Expr, df: mx.Expr, var: str) -> C.Graph:
+    """Function and derivative on the same axes (§6: «función y derivada»)."""
+    puntos = sorted(V.sampled_points([var], count=48), key=lambda p: p[var])  # por x: es una polilínea
+    xs = tuple(p[var] for p in puntos)
+    ys = tuple(_real(mx.evaluate(f, p)) for p in puntos)
+    dys = tuple(_real(mx.evaluate(df, p)) for p in puntos)
+    return C.Graph(
+        series=(
+            C.Serie(f"y = {mx.pretty(f)}", xs, ys),
+            C.Serie(f"y' = {mx.pretty(df)}", xs, dys),
+        ),
+        x_label=var,
+        y_label="y",
+        description=(
+            f"la función {mx.pretty(f)} y su derivada {mx.pretty(df)} "
+            f"respecto a {var}, en el mismo sistema de ejes"
+        ),
+    )
+
+
+
+
+# ---------------------------------------------------------------------------
+# gradiente
+# ---------------------------------------------------------------------------
+
+
+def _gradiente(peticion: C.Peticion) -> C.Resultado:
+    expr = _expresion_de(peticion.entrada, "expr", "expresion", "f")
+    if not mx.variables(expr):
+        raise C.error("BAD_INPUT", f"«{mx.text(expr)}» no tiene variables: su gradiente no "
+                                   "está definido respecto de nada (es el vector nulo en "
+                                   "cualquier espacio que se elija)")
+    trace = Trace()
+    grad = D.gradient(expr, trace)
+    sellos = {k: D.verify_derivative(expr, v, k) for k, v in grad.items()}
+    peor = max(sellos.values(), key=lambda s: {"discrepa": 2, "solo_numerico": 1,
+                                                "verificado": 0}[s.verdict])
+    if len(mx.variables(expr)) > 1:
+        # A partial derivative of a several-variable expression has no
+        # single-variable exact path here, so each component is *substituted*
+        # to reduce it to one variable and then checked exactly. This is the
+        # §5.3 rule "verificar por un camino independiente", done properly
+        # instead of settling for a weaker numeric seal.
+        exactos = {}
+        for name, partial in grad.items():
+            uno = _reduce_to_one_variable(expr, partial, name)
+            if uno is None:
+                exactos[name] = sellos[name]
+                continue
+            exactos[name] = D.verify_derivative(uno[0], uno[1], name)
+        peor_exacto = max(exactos.values(), key=lambda s: {"discrepa": 2, "solo_numerico": 1,
+                                                           "verificado": 0}[s.verdict])
+        if peor_exacto.verdict == V.VERIFIED or peor.verdict != V.VERIFIED:
+            peor = peor_exacto
+    grad = {k: _presentable(v, trace) for k, v in grad.items()}
+    return _finalizar(peticion, trace, grad, sello=peor)
+
+
+def _reduce_to_one_variable(f: mx.Expr, df: mx.Expr, var: str
+                            ) -> tuple[mx.Expr, mx.Expr] | None:
+    """Freeze the other variables at distinct exact values.
+
+    The identity ``d/dx f = df/dx`` holds at any point, so substituting the
+    remaining variables for exact rationals turns a several-variable check into
+    a one-variable one — and ``differentiate`` then has an exact path. Returns
+    ``None`` if the substitution is not possible.
+    """
+    others = sorted(mx.variables(f) - {var})
+    reduced_f, reduced_df = f, df
+    for i, name in enumerate(others):
+        value = mx.num(Fraction(3 + i, 2))  # 3/2, 5/2, ...: distinct and exact
+        reduced_f = mx.substitute(reduced_f, name, value)
+        reduced_df = mx.substitute(reduced_df, name, value)
+    if mx.variables(reduced_f) != {var}:
+        return None
+    return reduced_f, reduced_df
+
+
+# ---------------------------------------------------------------------------
+# simplificar
+# ---------------------------------------------------------------------------
+
+
+def _simplificar(peticion: C.Peticion) -> C.Resultado:
+    expr = _expresion_de(peticion.entrada, "expr", "expresion")
+    trace = Trace()
+    # the exact simplification the engine can prove: the difference of the
+    # expression and its rational normal form is zero
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
+    from academic_core.domain.circuits.mathlab import trig_motor_reglas
+
+    names = sorted(mx.variables(expr))
+    var = names[0] if names else None
+    ratio = P.as_ratio(expr, var) if var else None
+    trigonometria = trig_motor_reglas.simplify_ex(expr)
+    exacto = trigonometria.expresion
+    metodo = "normalización trigonométrica exacta + forma normal algebraica" if exacto != expr else "no hace falta simplificar: ya está en forma canónica"
+    if ratio is not None and not ratio.is_constant_ratio():
+        # The rational form is a *normalisation*, not a rewrite: the displayed
+        # value stays the student's expression and the equality is what the
+        # seal attests, so no new (possibly uglier) form is shown.
+        metodo = "forma normal racional"
+    if len(names) > 1:
+        metodo = "comparación multivariable: una forma normal por variable"
+    trace.metodo(
+        "simplificar.forma_normal",
+        metodo,
+        why=("se compara con la forma normal exacta del motor, que agrupa términos "
+             "iguales y pliega constantes; si la forma normal ya es la expresión, no "
+             "hay nada que simplificar"),
+        alternatives=(
+            ("simplificar numéricamente", "perdería la forma exacta (§5.1)"),
+            ("usar la librería externa como resultado",
+             "§5.8: una librería puede comprobar, nunca dar los pasos"),
+        ),
+        before=mx.text(expr),
+    )
+    # §5.2 and T-22: a reduction that leaves no trace cannot be explained to a
+    # student, so each family that actually fired gets its own step, with the
+    # «por qué este método» the engine carries for it (§5.5b).
+    for familia in trigonometria.familias:
+        trace.cambio(
+            f"trig.{familia}",
+            f"regla trigonométrica: {familia}",
+            why=trig_motor_reglas.descripcion(familia),
+            before=mx.text(expr),
+            after=mx.text(exacto),
+        )
+    exacto, condiciones = _simplificacion_extra(expr, exacto, trace)
+    sello = V.verify_against(exacto, expr)
+    return _finalizar(peticion, trace, exacto, aproximado=mx.evaluate(exacto),
+                      sello=sello, avisos=tuple(condiciones))
+
+
+def _inversas(e: mx.Expr, condiciones: list[str]) -> mx.Expr:
+    """ln(e^u) = u; e^(ln u) = u (u > 0); √(u²) = |u|; con su condición escrita."""
+    if isinstance(e, mx.Call) and len(e.args) == 1:
+        u = _inversas(e.args[0], condiciones)
+        if e.name == "ln" and isinstance(u, mx.Call) and u.name == "exp":
+            return u.args[0]
+        if e.name == "ln" and isinstance(u, mx.Pow) and u.base == mx.Const("e"):
+            return u.exponent
+        if e.name == "exp" and isinstance(u, mx.Call) and u.name == "ln":
+            if mx.variables(u.args[0]):
+                condiciones.append(f"válido donde {mx.text(u.args[0])} > 0")
+            return u.args[0]
+        return mx.Call(e.name, (u,))
+    if isinstance(e, mx.Root) and e.degree % 2 == 0:
+        r = _inversas(e.radicand, condiciones)
+        if isinstance(r, mx.Pow) and r.exponent == mx.Num(Fraction(e.degree)):
+            return mx.Call("abs", (r.base,))
+        return mx.Root(e.degree, r)
+    if isinstance(e, mx.Root):
+        return mx.Root(e.degree, _inversas(e.radicand, condiciones))
+    if isinstance(e, (mx.Add, mx.Sub, mx.Mul, mx.Div)):
+        return type(e)(_inversas(e.left, condiciones), _inversas(e.right, condiciones))
+    if isinstance(e, mx.Pow):
+        return mx.Pow(_inversas(e.base, condiciones), _inversas(e.exponent, condiciones))
+    if isinstance(e, mx.Neg):
+        return mx.Neg(_inversas(e.arg, condiciones))
+    return e
+
+
+def _simplificacion_extra(original: mx.Expr, actual: mx.Expr, trace: Trace
+                          ) -> tuple[mx.Expr, list[str]]:
+    """Formas candidatas (limpieza algebraica, cociente cancelado, funciones
+    inversas, tan·cos = sen…) y se queda la más corta que sea igual a la
+    original; las condiciones de dominio que pierde se dicen (auditoría
+    2026-10-12: «x − x + 3», «ln(e²)», «(x² − 1)/(x − 1)» y «√(x²)» salían intactas)."""
+    from academic_core.domain.circuits.mathlab import multiple_integrando
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
+    from academic_core.domain.circuits.mathlab import trig_motor_reglas
+
+    condiciones: list[str] = []
+    candidatos: list[tuple[mx.Expr, list[str]]] = [(actual, [])]
+
+    def prueba(f):
+        conds: list[str] = []
+        try:
+            c = f(conds)
+        except Exception:  # noqa: BLE001 - un candidato que no sale no cuenta
+            return
+        if c is not None:
+            candidatos.append((c, conds))
+
+    base = actual
+    nombres = sorted(mx.variables(base))
+    if len(nombres) == 1:
+        def cociente(c):
+            r = P.as_ratio(base, nombres[0])
+            if r is None:
+                return None
+            num, den = P.to_expr(r.numerator), P.to_expr(r.denominator)
+            return num if den == mx.ONE else multiple_integrando._limpio(mx.Div(num, den))
+        prueba(cociente)
+
+    def en_seno_coseno(c):
+        uno = mx.Num(Fraction(1))
+        tabla = {"tan": lambda u: mx.Div(mx.Call("sin", (u,)), mx.Call("cos", (u,))),
+                 "cot": lambda u: mx.Div(mx.Call("cos", (u,)), mx.Call("sin", (u,))),
+                 "sec": lambda u: mx.Div(uno, mx.Call("cos", (u,))),
+                 "csc": lambda u: mx.Div(uno, mx.Call("sin", (u,)))}
+
+        def rec(n):
+            if isinstance(n, mx.Call) and len(n.args) == 1:
+                u = rec(n.args[0])
+                return tabla[n.name](u) if n.name in tabla else mx.Call(n.name, (u,))
+            if isinstance(n, (mx.Add, mx.Sub, mx.Mul, mx.Div)):
+                return type(n)(rec(n.left), rec(n.right))
+            if isinstance(n, mx.Pow):
+                return mx.Pow(rec(n.base), rec(n.exponent))
+            if isinstance(n, mx.Neg):
+                return mx.Neg(rec(n.arg))
+            return n
+        return trig_motor_reglas.simplify(multiple_integrando._limpio(rec(base)))
+    prueba(en_seno_coseno)
+    prueba(lambda c: multiple_integrando._limpio(base))
+    prueba(lambda c: _presentable(multiple_integrando._limpio(base), Trace(), profunda=True))
+    prueba(lambda c: multiple_integrando._limpio(_inversas(base, c)))
+    prueba(lambda c: trig_motor_reglas.simplify(multiple_integrando._limpio(_inversas(base, c))))
+    prueba(lambda c: multiple_integrando._limpio(trig_motor_reglas.razones(trig_motor_reglas.simplify(base)).expresion))
+
+    def igual(c: mx.Expr) -> bool:
+        if c == original:
+            return True
+        ok, _, _ = V.check_equivalence(c, original)
+        if ok:
+            return True
+        bien, _, _ = V.numeric_agreement(c, original)
+        return bien
+
+    def coste(c: mx.Expr) -> int:
+        return len(mx.text(c))
+
+    elegido, conds = actual, []
+    for c, cs in candidatos[1:]:
+        if coste(c) < coste(elegido) and igual(c):
+            elegido, conds = c, cs
+    if elegido is not actual:
+        trace.cambio("simplificar.forma_corta", f"forma más simple: {mx.text(elegido)}",
+                     why="se prueban limpieza algebraica, cancelación del cociente, "
+                         "funciones inversas (ln∘exp, exp∘ln, √(u²) = |u|) y razones "
+                         "trigonométricas, y se queda la más corta igual a la original",
+                     before=mx.text(actual), after=mx.text(elegido))
+        perdido = _dominio_perdido(original, elegido)
+        if perdido:
+            conds = [perdido]
+        condiciones.extend(conds)
+        for cnd in conds:
+            trace.hipotesis("simplificar.dominio", cnd, "aplica")
+    return elegido, condiciones
+
+
+def _dominio_perdido(original: mx.Expr, simple: mx.Expr) -> str | None:
+    """Si la forma simple existe donde la original no (x/x = 1 en x = 0), se dice
+    dónde vale la igualdad: el dominio de la original."""
+    from academic_core.domain.circuits.mathlab import inequaciones_resolucion
+
+    nombres = sorted(mx.variables(original))
+    if len(nombres) != 1:
+        return None
+    v = nombres[0]
+    try:
+        d0 = inequaciones_resolucion.dominio(original, v)
+    except Exception:  # noqa: BLE001
+        return None
+    try:
+        d1 = inequaciones_resolucion.dominio(simple, v) if v in mx.variables(simple) else None
+        t1 = d1.texto() if d1 is not None else "ℝ"
+    except Exception:  # noqa: BLE001
+        t1 = None
+    if t1 is not None and d0.texto() == t1:
+        return None
+    return f"la igualdad vale donde la original existe: {v} ∈ {d0.texto()}"
+
+
+def _expande(e: mx.Expr) -> mx.Expr:
+    """The exact ring normal form: products of sums multiplied out, terms collected."""
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
+
+    try:
+        return _sin_unos(P.to_expr(P.as_poly(e)))
+    except Exception:  # noqa: BLE001
+        return e
+
+
+def _sin_unos(e: mx.Expr) -> mx.Expr:
+    """``c·1`` is ``c``: the ring writes a constant term as a product with 1."""
+    if isinstance(e, mx.Mul):
+        a, b = _sin_unos(e.left), _sin_unos(e.right)
+        if mx.exact_value(b) == 1:
+            return a
+        if mx.exact_value(a) == 1:
+            return b
+        return mx.Mul(a, b)
+    if isinstance(e, (mx.Add, mx.Sub, mx.Div)):
+        return type(e)(_sin_unos(e.left), _sin_unos(e.right))
+    if isinstance(e, mx.Neg):
+        return mx.Neg(_sin_unos(e.arg))
+    return e
+
+
+def _pliega_argumentos(e: mx.Expr) -> mx.Expr:
+    """Each trigonometric argument folded, and its sign taken out by parity.
+
+    The identities write their arguments as they come — sen(x + 3x), sen(x - 3x)
+    — which is correct and is not what anyone writes: sen(4x) and -sen(2x).
+    """
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
+
+    if isinstance(e, mx.Call) and len(e.args) == 1:
+        try:
+            arg = P.to_expr(P.as_poly(_pliega_argumentos(e.args[0])))
+        except Exception:  # noqa: BLE001
+            arg = _pliega_argumentos(e.args[0])
+        negativo = isinstance(arg, mx.Neg) or (
+            isinstance(arg, mx.Mul) and mx.exact_value(arg.left) is not None
+            and mx.exact_value(arg.left) < 0)
+        if negativo and e.name in ("sin", "tan", "sinh", "tanh", "cos", "cosh"):
+            opuesto = arg.arg if isinstance(arg, mx.Neg) else mx.Mul(
+                mx.Num(-mx.exact_value(arg.left)), arg.right)
+            if mx.exact_value(getattr(opuesto, "left", mx.ZERO)) == 1:
+                opuesto = opuesto.right
+            llamada = mx.Call(e.name, (opuesto,))
+            return llamada if e.name in ("cos", "cosh") else mx.Neg(llamada)
+        return mx.Call(e.name, (arg,))
+    if isinstance(e, mx.Call):
+        return mx.Call(e.name, tuple(_pliega_argumentos(a) for a in e.args))
+    if isinstance(e, mx.Neg):
+        return mx.Neg(_pliega_argumentos(e.arg))
+    if isinstance(e, (mx.Add, mx.Sub, mx.Mul, mx.Div)):
+        return type(e)(_pliega_argumentos(e.left), _pliega_argumentos(e.right))
+    if isinstance(e, mx.Pow):
+        return mx.Pow(_pliega_argumentos(e.base), e.exponent)
+    return e
+
+
+def _transformar(peticion: C.Peticion) -> C.Resultado:
+    """T-20 through the calculator: one rewrite objective, chosen by name.
+
+    The eight rewrite objectives existed in ``trig.OBJETIVOS`` and only
+    ``simplificar`` reached the calculator, so «expand sin(x+y)» or «write
+    sin(x)cos(3x) as a sum» could not be asked at all — which is what T-24 calls
+    «integración con calculators.py» (found 2026-10-06).
+    """
+    from academic_core.domain.circuits.mathlab import trig_motor_reglas
+
+    entrada = peticion.entrada
+    if isinstance(entrada, str):
+        entrada = {"expr": entrada}
+    if isinstance(entrada, dict) and "objetivo" not in entrada and entrada.get("expr"):
+        # sin objetivo: bajar potencias (sin⁴x → cosenos de múltiplos), lo más pedido
+        entrada = dict(entrada, objetivo="potencias")
+    if not isinstance(entrada, dict) or "objetivo" not in entrada:
+        raise C.error("BAD_INPUT", "se espera {'expr': ..., 'objetivo': ...}; objetivos: "
+                      + ", ".join(n for n, o in trig_motor_reglas.OBJETIVOS.items() if o.es_reescritura))
+    expr = _expresion_de(entrada, "expr", "expresion")
+    nombre = str(entrada["objetivo"])
+    objetivo = trig_motor_reglas.OBJETIVOS.get(nombre)
+    if objetivo is None or not objetivo.es_reescritura:
+        raise C.error("BAD_INPUT", f"«{nombre}» no es un objetivo de reescritura; hay: "
+                      + ", ".join(n for n, o in trig_motor_reglas.OBJETIVOS.items() if o.es_reescritura))
+    trace = Trace()
+    trace.metodo(
+        f"objetivo.{nombre}", f"objetivo «{nombre}»",
+        why=objetivo.porque,
+        alternatives=(("«simplificar»", "reduce; este objetivo puede alargar a propósito "
+                       "porque busca una FORMA concreta (§5.5b)"),),
+        before=mx.text(expr))
+    resultado = objetivo.metodo(expr)
+    resultado = getattr(resultado, "expresion", resultado)
+    if nombre == "potencias":
+        # cos(x)^4 first becomes ((1 + cos 2x)/2)^2, which still has a square:
+        # expand and lower again until every power is the first
+        # and a product of first powers is not a first power either:
+        # sen x·cos 2x goes to a sum, which is what makes sen³x = (3 sen x - sen 3x)/4
+        for _ in range(8):
+            siguiente = objetivo.metodo(_expande(resultado))
+            siguiente = getattr(siguiente, "expresion", siguiente)
+            siguiente = _expande(_pliega_argumentos(trig_motor_reglas.product_to_sum(siguiente)))
+            if mx.text(siguiente) == mx.text(resultado):
+                break
+            resultado = siguiente
+    plegado = _expande(_pliega_argumentos(resultado)) if nombre in (
+        "producto_a_suma", "potencias") else _pliega_argumentos(resultado)
+    if V.numeric_agreement(plegado, resultado)[0]:
+        resultado = plegado
+    for familia in objetivo.familias:
+        trace.hipotesis(f"trig.{familia}", trig_motor_reglas.descripcion(familia), "regla disponible")
+    trace.cambio(f"objetivo.{nombre}.resultado", f"forma «{nombre}»",
+                 why=objetivo.porque, before=mx.text(expr), after=mx.text(resultado))
+    trace.verificacion(f"objetivo.{nombre}.verifica", objetivo.verifica)
+    sello = V.verify_against(resultado, expr)
+    return _finalizar(peticion, trace, resultado, aproximado=None, sello=sello)
+
+
+def _racional(peticion: C.Peticion) -> C.Resultado:
+    """ML-12: a rational function of several variables in lowest terms, with its
+    gain, zeros and poles in ``var`` and the case discussion of the parameters."""
+    from academic_core.domain.circuits.mathlab import racional as R
+
+    entrada = peticion.entrada
+    expr = _expresion_de(entrada, "expr", "expresion", "H")
+    var = str(entrada.get("var") or "s") if isinstance(entrada, dict) else "s"
+    if var not in mx.variables(expr):
+        nombres = sorted(mx.variables(expr))
+        if len(nombres) != 1:
+            raise C.error("AMBIGUOUS", f"indica con «var» la variable de la función ({', '.join(nombres)})")
+        var = nombres[0]
+    trace = Trace()
+    trace.metodo("racional.metodo", "mcd en todas las variables y raíces del numerador y "
+                 "del denominador",
+                 why=("una función racional solo está en forma normal cuando numerador y "
+                      "denominador no comparten factor; con parámetros eso exige el mcd "
+                      "de polinomios en varias variables, no solo en la de la función"),
+                 before=mx.text(expr))
+    forma = R.forma_normal(expr, var, trace)
+    sello = V.Seal(V.VERIFIED if forma.completo else V.NUMERIC_ONLY,
+                   "forma normal comprobada en puntos sembrados; raíces sustituidas",
+                   forma.factorizada())
+    return _finalizar(peticion, trace, forma.factorizada(), aproximado=None, sello=sello,
+                      avisos=() if forma.completo else ("factorización incompleta",))
+
+
+def _modular(peticion: C.Peticion) -> C.Resultado:
+    """ML-12: integer arithmetic in ℤₙ with every step written (§5.1).
+
+    ``{"calculo": "euclides", "a": 240, "b": 46}``, ``inverso`` (a, n), ``potencia``
+    (a, e, n), ``congruencia`` (a, b, n), ``chino`` (restos, modulos), ``phi`` (n),
+    ``orden`` (a, n), ``raiz_primitiva`` (n), ``cuerpo`` (n).
+    """
+    from academic_core.domain.circuits.mathlab import enteros as Z
+
+    e = peticion.entrada
+    if not isinstance(e, dict) or "calculo" not in e:
+        raise C.error("BAD_INPUT", "se espera {'calculo': ..., ...}; cálculos: euclides, "
+                      "inverso, potencia, congruencia, chino, phi, orden, raiz_primitiva, cuerpo")
+    trace = Trace()
+    calculo = str(e["calculo"])
+    try:
+        if calculo == "euclides":
+            r = Z.euclides_extendido(e["a"], e["b"], trace)
+            valor, texto = r.d, r.texto()
+        elif calculo == "inverso":
+            valor = Z.inverso_modular(e["a"], e["n"], trace)
+            texto = f"{e['a']}⁻¹ ≡ {valor} (mod {e['n']})"
+        elif calculo == "potencia":
+            valor = Z.potencia_modular(e["a"], e["e"], e["n"], trace)
+            texto = f"{e['a']}^{e['e']} ≡ {valor} (mod {e['n']})"
+        elif calculo == "congruencia":
+            r = Z.congruencia_lineal(e["a"], e["b"], e["n"], trace)
+            valor, texto = list(r.soluciones), r.texto()
+        elif calculo == "chino":
+            r = Z.teorema_chino(e["restos"], e["modulos"], trace)
+            valor, texto = r.resto, r.texto()
+        elif calculo == "phi":
+            valor = Z.phi(e["n"], trace)
+            texto = f"φ({e['n']}) = {valor}"
+        elif calculo == "orden":
+            valor = Z.orden(e["a"], e["n"], trace)
+            texto = f"ord_{e['n']}({e['a']}) = {valor}"
+        elif calculo == "raiz_primitiva":
+            valor = Z.raiz_primitiva(e["n"], trace)
+            texto = (f"{valor} es raíz primitiva módulo {e['n']}" if valor is not None
+                     else f"ℤ_{e['n']}* no tiene raíces primitivas")
+        elif calculo == "cuerpo":
+            valor = Z.es_cuerpo(e["n"], trace)
+            texto = f"ℤ_{e['n']} {'es' if valor else 'no es'} un cuerpo"
+        else:
+            raise C.error("BAD_INPUT", f"cálculo desconocido «{calculo}»")
+    except KeyError as falta:
+        raise C.error("BAD_INPUT", f"falta el dato {falta} para «{calculo}»") from None
+    sello = V.Seal(V.VERIFIED, "comprobado por un segundo camino",
+                   "Bézout, a·a⁻¹ ≡ 1, pow(), sustitución o recuento según el cálculo")
+    return _finalizar(peticion, trace, texto, aproximado=None, sello=sello)
+
+
+C.registrar("derivar", _derivar)
+C.registrar("gradiente", _gradiente)
+C.registrar("simplificar", _simplificar)
+C.registrar("transformar", _transformar)
+C.registrar("modular", _modular)
+C.registrar("racional", _racional)

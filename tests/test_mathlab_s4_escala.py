@@ -13,8 +13,8 @@ from fractions import Fraction
 import pytest
 
 import academic_core.domain.circuits.mathlab as ML
-from academic_core.domain.circuits.mathlab import contract as C
-from academic_core.domain.circuits.mathlab import limite as L
+from academic_core.domain.circuits.mathlab import contrato as C
+from academic_core.domain.circuits.mathlab import limites_termino_principal as L
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.errors import ValidationError
 

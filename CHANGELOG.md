@@ -3689,7 +3689,7 @@ Decisiones del usuario sobre los límites que no coincidían con el spec:
   `A, B, Q, R`; el kernel rederiva `A ≡ B·Q + R` por identidad exacta y comprueba
   `B ≠ 0`, `grado(R) < grado(B)`, un sola variable, coeficientes racionales y
   grados ≤ 8. No ejecuta Euclides ni prueba unicidad; no es regla 11.
-- `calculadoras_ml29.py` y `test_mathlab_pruebas.py` sincronizados (15 reglas,
+- `calculadoras_demostracion.py` y `test_mathlab_pruebas.py` sincronizados (15 reglas,
   12 tests nuevos). Verificación dirigida: **178 passed**. Documentación de
   inventario y gate actualizada al recuento de 15. Sin suite completa ni CI.
 
@@ -3842,14 +3842,14 @@ regresiones. Sin suite completa ni CI.
 
 ## 2026-11-19 (56) - Últimos casos acotados de límites y verificador
 
-- `limite.py`: `ln` de sumas finitas por factorización del término dominante y negligibilidad exacta del resto; traza `limite.ln_suma_dominante`. Falla cerrado con dominantes comparables, signo no fijo o cancelación externa.
+- `limites_termino_principal.py`: `ln` de sumas finitas por factorización del término dominante y negligibilidad exacta del resto; traza `limite.ln_suma_dominante`. Falla cerrado con dominantes comparables, signo no fijo o cancelación externa.
 - `pruebas.py`: `raiz_exacta` acepta `sqrt(S²)=|S|` en forma acotada, con `|S|≥0` por semántica declarada del nodo `abs` (no por cálculo de signo). 14 tests nuevos; `test_mathlab_pruebas.py` queda en 127 casos.
 - Bloques y regresión dirigida en verde (2 skips por dependencias ausentes); `pulido.certifica()` 131/0/0. Sin suite completa ni CI.
 
 ## 2026-11-19 (55) - MathLab ML-36: últimos rechazos accionables y verificador a 14 reglas
 
 - `laplace.py`/`edo.py`: los factores irreducibles de grado ≥5 ya usan `RealRoot` certificados en vez del camino numérico; se verifican Bézout, congruencia y acuerdo numérico. Nueva familia EDO exacta Lagrange/d'Alembert acotada con hipótesis comprobada.
-- `limite.py`: el guardo de `:768` delega en `_puiseux` con series de orden fraccionario; `_por_logaritmo` maneja signo cambiante cuando `|f|→0` es decidible. Se mantiene fallo cerrado en ramas ambiguas.
+- `limites_termino_principal.py`: el guardo de `:768` delega en `_puiseux` con series de orden fraccionario; `_por_logaritmo` maneja signo cambiante cuando `|f|→0` es decidible. Se mantiene fallo cerrado en ramas ambiguas.
 - `pruebas.py`: dos reglas nuevas (`recurrencia_lineal`, `raiz_exacta`), 14 en total, con oráculos propios y rechazo de certificados manipulados. 27 tests nuevos.
 - Tests nuevos: `test_mathlab_s4_abel_edo.py` (26), `test_mathlab_s4_escala.py` (36) y 27 de pruebas; todos los bloques y la regresión dirigida en verde (skips por `sympy`/`mpmath` ausentes); `pulido.certifica()` 131/0/0.
 - Quedan como límites permanentes o decisiones: fórmula de Abel-Ruffini, EDO general, Γ racional, δ·δ, `ln(ln(ln))`, fases no π/2 y demostrador general. Sin suite completa ni CI.
@@ -3880,7 +3880,7 @@ regresiones. Sin suite completa ni CI.
 
 ## 2026-11-19 (50) - MathLab ML-32: se cierran los cuatro rechazos restantes de §4
 
-- `algebra.py`: SVD exacta U,V cuando AᵀA tiene espectro cuadrático, reutilizando las torres de `diagonalizar`; verificación `AᵀA·V=VΣ²`, `UᵀU=I`, `VᵀV=I` y `UΣVᵀ=A`. Grado ≥3 y complejo siguen rechazados. Se actualizó el test de auditoría que esperaba el rechazo.
+- `algebra_lineal.py`: SVD exacta U,V cuando AᵀA tiene espectro cuadrático, reutilizando las torres de `diagonalizar`; verificación `AᵀA·V=VΣ²`, `UᵀU=I`, `VᵀV=I` y `UΣVᵀ=A`. Grado ≥3 y complejo siguen rechazados. Se actualizó el test de auditoría que esperaba el rechazo.
 - `espacios.py`: `rango_parametrico` por interpolación de menores y gcd del lugar excepcional, cableado en la calculadora `espacios` (`calculo: "rango_parametrico"`). Raíces irracionales o dos parámetros fallan cerrado.
 - `distribuciones.py`: `convolucion_distribuciones` para soporte compacto y δ⁽ⁿ⁾, con identidades de masa, soporte y cuadratura; trenes infinitos, `u∗u` e integrales indecidibles siguen rechazados.
 - `senales.py`: corrección de `_producto_txt` y colas exponenciales exactas con `lim_{t→∞}` calculado por el motor; sello `verificado` cuando todas las piezas son exactas, con aviso explícito en el fallback numérico.
@@ -3888,10 +3888,10 @@ regresiones. Sin suite completa ni CI.
 
 ## 2026-11-19 (49) - MathLab ML-31: cuatro rechazos de §4 cerrados
 
-- `algebra.py`: `diagonalizar` calcula autovectores irracionales de espectro cuadrático sobre ℚ(√d), convierte a `mx.Root` y verifica `A·P = P·D` exactamente. Espectros cúbicos, complejos o anidados siguen fallando cerrado, sin fallback numérico.
+- `algebra_lineal.py`: `diagonalizar` calcula autovectores irracionales de espectro cuadrático sobre ℚ(√d), convierte a `mx.Root` y verifica `A·P = P·D` exactamente. Espectros cúbicos, complejos o anidados siguen fallando cerrado, sin fallback numérico.
 - `campos.py`: modo evanescente de la guía rectangular bajo corte (β = iα, e^{−αz}, ⟨Sz⟩ = 0), verificado por dispersión β²+kc²=(ω/c)², Helmholtz y continuidad hacia ωc; la rama propagante no cambia.
 - `fisica.py`: cuando no hay retroceso y U∞ es finita y verificada, se devuelve un resultado `tipo="escape"` con `periodo=None`, motivo explícito y v∞ = √(2(E−U∞)/m) comprobada por conservación de energía. Potenciales sin límite o con convergencia dudosa siguen rechazándose.
-- `limite.py`: `_puiseux` ampliado a puntos finitos y laterales (`x = p ± sᵈ`), con control de rama, identidad de racionalización y oráculo `decimal` a 60 cifras; los lados opuestos solo se aceptan si coinciden. Sin tocar `ln(ln(ln))` ni la escala superexponencial.
+- `limites_termino_principal.py`: `_puiseux` ampliado a puntos finitos y laterales (`x = p ± sᵈ`), con control de rama, identidad de racionalización y oráculo `decimal` a 60 cifras; los lados opuestos solo se aceptan si coinciden. Sin tocar `ln(ln(ln))` ni la escala superexponencial.
 - Verificación local: los cuatro bloques de tests pasan (2 skips por dependencias ausentes: `sympy`/`mpmath`), 435 tests de regresión dirigida en verde y `pulido.certifica()` 131/0/0. Sin suite completa ni CI.
 
 ## 2026-11-19 (48) - MathLab: reconciliación documental de estados de familia y alcance
@@ -3930,14 +3930,14 @@ regresiones. Sin suite completa ni CI.
 
 ## 2026-11-19 (43) - MathLab ML-25: sustituciones de Euler y ley de los grandes números (filas 3-4 del inventario cerradas)
 
-- Nuevas operaciones `sustitucion_euler` y `grandes_numeros` (`calculadoras_ml25.py`; módulos `euler.py` y `grandes_numeros.py`). Euler cubre tres formas racionalizantes sobre √cuadrática cuando √a, √c o √D es racional; integra la función racional resultante y devuelve la primitiva solo si derivarla reproduce la integranda en 16 puntos deterministas. La ley débil se demuestra para Bernoulli iid: probabilidad exacta enumerada con `Fraction`, cota de Chebyshev como segundo camino analítico y simulación sembrada solo cuando tiene potencia suficiente.
+- Nuevas operaciones `sustitucion_euler` y `grandes_numeros` (`calculadoras_euler_grandes_numeros.py`; módulos `euler.py` y `grandes_numeros.py`). Euler cubre tres formas racionalizantes sobre √cuadrática cuando √a, √c o √D es racional; integra la función racional resultante y devuelve la primitiva solo si derivarla reproduce la integranda en 16 puntos deterministas. La ley débil se demuestra para Bernoulli iid: probabilidad exacta enumerada con `Fraction`, cota de Chebyshev como segundo camino analítico y simulación sembrada solo cuando tiene potencia suficiente.
 - Cableado: `MUESTRAS` (2 entradas), bloques UI «2 · Cálculo» y «6 · Probabilidad», `MATH_LAB.md` §8.2 C/G y la fila de bandidos, `COVERAGE_CATALOG.md` M-03/M-08, gate (127 → 129), `MATHLAB-HUECOS-TEORICOS.md` (filas 3-4 cerradas) y `MATHLAB_VALIDACION_OFICIAL.md` (gap de regla 11 declarado).
 - Especificación y plan: `docs/superpowers/specs/2026-11-19-mathlab-euler-grandes-numeros-diseno.md` y `docs/superpowers/plans/2026-11-19-mathlab-euler-grandes-numeros.md`.
 - Verificación local: 19/19 tests nuevos, 197 tests de gates (`ml11`, `ml12`, `ui`, `arch`, `oraculo_calculadoras`) en verde; `pulido.certifica()` → **129 operaciones comprobadas, 0 fallos, 0 sin muestra**. No se ejecutó suite completa ni CI remoto.
 
 ## 2026-11-19 (42) - MathLab ML-24: supremo/ínfimo y cotas racionales (dos huecos del syllabus cerrados)
 
-- Nuevas operaciones `cotas` y `sup_inf` (`calculadoras_ml24.py`, módulos de dominio `cotas_racionales.py` y `sup_inf.py`). Enclosures exactos con `Fraction` para √q, π (Arquímedes/Machin), e (series con cola), φ, ln(q) y γ (cota de literatura **declarada** con aviso). `sup_inf` cubre finitos, intervalos, seminfinitos, sucesiones monótonas y uniones, con indicación de si el extremo se alcanza. Trazas con `latex=` y sello verificado por comparación de intervalos + comprobación numérica de segundo camino.
+- Nuevas operaciones `cotas` y `sup_inf` (`calculadoras_cotas_sup_inf.py`, módulos de dominio `cotas_racionales.py` y `sup_inf.py`). Enclosures exactos con `Fraction` para √q, π (Arquímedes/Machin), e (series con cola), φ, ln(q) y γ (cota de literatura **declarada** con aviso). `sup_inf` cubre finitos, intervalos, seminfinitos, sucesiones monótonas y uniones, con indicación de si el extremo se alcanza. Trazas con `latex=` y sello verificado por comparación de intervalos + comprobación numérica de segundo camino.
 - Cableado completo: `MUESTRAS` (2 entradas canónicas), bloque UI «0 · Aritmética y álgebra», `MATH_LAB.md` §8.2, `COVERAGE_CATALOG.md` M-00/M-02, gate (125 → 127), `MATHLAB-HUECOS-TEORICOS.md` (filas 1-2 cerradas), `MATHLAB_VALIDACION_OFICIAL.md` (gap de regla 11 declarado para los dos ids).
 - Especificación y plan: `docs/superpowers/specs/2026-11-19-mathlab-supremo-cotas-diseno.md` y `docs/superpowers/plans/2026-11-19-mathlab-supremo-cotas.md`.
 - Verificación local: 6 tests de enclosures, 4 de `cotas`, 6 de `sup_inf`; gates `ml11`, `ml12`, `ui`, `arch`, `docs_contra_motor` y `oraculo_calculadoras` en verde; `pulido.certifica()` → **127 operaciones comprobadas, 0 fallos, 0 sin muestra**. No se ejecutó suite completa ni CI remoto.
@@ -4082,7 +4082,7 @@ regresiones. Sin suite completa ni CI.
 ## 2026-11-18 (23) - Fase 2 (pasos LaTeX), tanda MathLab-A: generador LaTeX, derivadas y panel de pasos
 
 - `mathlab/latex_expr.py`: generador de LaTeX para KaTeX con la notación castellana de la app (sen, cotg, arcsen…), `\frac` y paréntesis solo donde hacen falta. `mvexpr.latex` delega en él. El estilo antiguo no tenía llamadores y generaba LaTeX inválido para KaTeX (`\arcsen`, `\lfloor(x)` sin cerrar).
-- `mathlab/latex_e01.py`: LaTeX de los pasos de E0.1 a partir de su texto (no se puede editar `symbolic/`). Convierte nodo a nodo **sin plegar**, así que `2 x^{2 - 1}` se ve como lo escribió la regla. Las plantillas de regla van en una tabla escrita a mano y lo que no reconoce queda sin LaTeX. `pasos_comunes.desde_symbolic` lo usa también.
+- `mathlab/latex_pasos_symbolic.py`: LaTeX de los pasos de E0.1 a partir de su texto (no se puede editar `symbolic/`). Convierte nodo a nodo **sin plegar**, así que `2 x^{2 - 1}` se ve como lo escribió la regla. Las plantillas de regla van en una tabla escrita a mano y lo que no reconoce queda sin LaTeX. `pasos_comunes.desde_symbolic` lo usa también.
 - Productores con `latex=` explícito: `derive_mv` (`_translate`, `derivada.constante`, `derivada.reglas_propias`, `derivada.producto_cadena`, `gradiente.por_variable`) y `calculators._presentable`. Son las operaciones `derivar` y `gradiente`. El resto de MathLab sigue en texto.
 - `PasosPanel` muestra el paso con `LatexStepsView` en modo perezoso: la vista web se crea con el primer paso, no al abrir MathLab. La casilla «Fórmulas» pasa a texto, y en texto se mantiene el trozo resaltado (`<mark>`), ahora también en la vista común.
 - Tests: `test_mathlab_latex_expr.py` (45: casos fijos, oráculo `sympy.parsing.latex` con equivalencia numérica en 396 de 400 árboles aleatorios, KaTeX real en node), `test_mathlab_latex_pasos_derivada.py` (5: 380 pasos de 38 derivadas y 3 gradientes; los 263 de fórmula con LaTeX y las 210 igualdades comprobables, ciertas al derivar con sympy) y `test_mathlab_latex_panel.py` (4, uno con Chromium real). Mutaciones: 7/7 en el generador y 5/5 en los pasos.
@@ -6323,7 +6323,7 @@ Cierra los tres huecos que dejó la auditoría (ola 31).
 ## 2026-10-19 — CI-12.2 (segunda tanda, ola 29): los números algebraicos de `mathlab` en el motor de control
 
 - **Reutilización, no duplicación**: el repo ya tenía el motor de números algebraicos
-  (`mathlab/algebraico.py`, torres de extensiones cuadráticas; `mathlab/algebra.py`, con
+  (`mathlab/numeros_algebraicos.py`, torres de extensiones cuadráticas; `mathlab/algebra_lineal.py`, con
   `autovalores`, `autovectores`, `diagonalizar` y `descomponer` con las cadenas de Jordan). El
   control lo **reutiliza** en `control/canonical.py` en vez de escribir una segunda aritmética.
 - `modal_canonical_form` deja de declarar «autovalores no racionales»: la forma modal es exacta
@@ -7460,7 +7460,7 @@ Cierra el quinto entregable de CI-0 (`src/academic_core/domain/engineering/circu
 - **Certificación M-06 (Càlcul Vectorial, Pau Martín 2022 al 100%).** Auditoría exhaustiva página a página contra las notas canónicas de la ETSETB-UPC (pp. 22–96). Se añaden preimágenes topológicas en ℝⁿ (`rn.preimagen`, Props. 2.15/2.16), detección analítica de pérdida de rango en ligaduras de Lagrange rg(Dg) < m, diferenciabilidad formal con acotación del resto en coordenadas esféricas, integrales de Green sobre dominios con múltiples componentes de frontera y las 6 demostraciones axiomáticas del Cap. 9 en `teoremas_calculo`.
 - **Fronteras simbólicas y de precisión del motor.** Primitivas cuárticas con √c irracional y coeficientes no mónicos, reducción Hermite-Ostrogradski para (u⁴ + 1)², resolventes de Cayley y cotas de error de Taylor.
 - **Módulos de ampliación v2 integrados con doble vía de verificación:**
-  - *Variable compleja analítica* (`compleja.py`): residuos simples y múltiples, desarrollo de Laurent e integración de contorno por Teorema de los Residuos.
+  - *Variable compleja analítica* (`analisis_complejo.py`): residuos simples y múltiples, desarrollo de Laurent e integración de contorno por Teorema de los Residuos.
   - *EDPs 2D* (`edp.py`): Laplace, Calor (con decaimiento temporal e^{−kλt}) y Ondas 2D en recintos rectangulares por separación de variables.
   - *Funciones especiales* (`especiales.py`): polinomios de Legendre P_n(x) por Rodrigues, asociados P_n^m(x), armónicos esféricos Y_l^m(θ, φ) en S² y funciones de Bessel J_n(x) por series de Frobenius.
   - *Redes y gestión de proyectos* (`redes_gestion.py`): CPM con pasadas hacia adelante/atrás y holguras, PERT probabilístico y EVM completo (PV, EV, AC, BAC, CPI, SPI, EAC).
@@ -7481,7 +7481,7 @@ Auditoría de M-06 contra el temario de *Càlcul Vectorial* (capítulos 0–9) b
 - **Integrales múltiples impropias** (`multiple.iterada`). Extremos ±∞ (`oo`, `inf`, `∞`). Antes de Barrow, la convergencia de cada nivel se decide con el criterio de comparación exacto de `impropia`, fijando las variables exteriores en puntos racionales. Una divergencia es `DIVERGES` (antes ∬1/x daba ≈ 39.5, ∬1/x² ≈ 7·10¹⁶ y ∬_{disco} 1/(x² + y²) ≈ 248). Barrow usa límites laterales y parte en las singularidades interiores (∫₀¹ x^(−9/10) = 10, antes 9.81). Un valor solo numérico exige que la cuadratura se estabilice y lleva su error relativo estimado; si no, no se da número.
 - **Lagrange añade los puntos de la ligadura con ∇g = 0** (antes solo se avisaban, y f = x sobre y² = x³ daba «sin candidatos, verificado»).
 - **El potencial de un campo singular se marca como LOCAL**: rot F = 0 no basta en un dominio con agujeros.
-- **Capacidades nuevas.** `rn.py` (ℝⁿ: ángulo con vector nulo, Cauchy–Schwarz y triangular exactas, aplicaciones lineales inyectivas/exhaustivas, interior/frontera/exterior, abierto/cerrado/acotado/compacto, sucesiones). `diferencial.py` (continuidad y diferenciabilidad en un punto, también a trozos y por definición; recta y plano tangente con regularidad). `multiple.leibniz` (derivación bajo el signo integral con términos de frontera). `multiple.cambio_variables` (T general con |J|; se rechaza si J cambia de signo, es ≡ 0 o T no es inyectiva). Operación nueva `rn`; `multivar`, `vectorial` y `multiple` amplían sus cálculos.
+- **Capacidades nuevas.** `rn.py` (ℝⁿ: ángulo con vector nulo, Cauchy–Schwarz y triangular exactas, aplicaciones lineales inyectivas/exhaustivas, interior/frontera/exterior, abierto/cerrado/acotado/compacto, sucesiones). `geometria_local_rn.py` (continuidad y diferenciabilidad en un punto, también a trozos y por definición; recta y plano tangente con regularidad). `multiple.leibniz` (derivación bajo el signo integral con términos de frontera). `multiple.cambio_variables` (T general con |J|; se rechaza si J cambia de signo, es ≡ 0 o T no es inyectiva). Operación nueva `rn`; `multivar`, `vectorial` y `multiple` amplían sus cálculos.
 - **Quínticas resolubles: la fórmula** (`quintica.py`, operación `quintica`; también en la traza de `resolver`). Para Gal ⊆ F₂₀ ⇔ la resolvente séxtica de θ = (Σxₖxₖ₊₁ − Σxₖxₖ₊₂)² tiene una raíz entera (comprobada en aritmética entera), se construyen las resolventes de Lagrange rⱼ = Σζ^{jk}xₖ, la cuártica Q(T) = Π(T − rⱼ⁵) ∈ ℤ[T] se resuelve por Ferrari/Cardano y las ramas de ⁵√ quedan fijadas. Verificación: la fórmula, evaluada desde sus coeficientes enteros, se sustituye en el polinomio original (residuo < 10⁻⁴⁰). Si no hay raíz entera, se prueba que no existe fórmula. Contrastado con `sympy.galois_group` y `numpy.roots`.
 - **Stirling con expresiones polinómicas en ln(k!)** como (ln n!)² (`stirling._polinomio`). Cada término del error lleva al menos un Rₘ, así que basta A_α·ΠSⱼ^αⱼ/Sᵢ·kᵢ^−(2m+1) → 0. El álgebra admite (ln n)^q con q negativo. El segundo camino calcula k! como producto con 70 cifras hasta n = 10⁶ y, si la convergencia es logarítmica ((ln n! − n ln n + n)²/ln²n → 1/4), extrapola en 1/ln n. El test que fijaba la negativa de (ln n!)² se actualizó; √(ln n!) y ln(n! + 1) se siguen negando.
 - **TIR.** Sin cambio de signo se sigue negando, porque no existe; el mensaje ahora lo dice. Con cambio de signo se encuentran todas las TIR en (−0.9999, 10⁶]: antes [−1, 100] (9900 %) y [−1, 5, −6] (100 % y 200 %) daban «no hay TIR».
@@ -7489,16 +7489,16 @@ Auditoría de M-06 contra el temario de *Càlcul Vectorial* (capítulos 0–9) b
 
 ## 2026-10-13 — MathLab: diferenciabilidad en ℝⁿ, dos errores del motor de límites y los cabos de la auditoría
 
-- **Nueva calculadora `diferenciabilidad`** (`diferenciabilidad.py`): derivadas parciales de cualquier orden en n variables (`parcial`, `orden_k`), estudio en un punto con f definida aparte (`punto`: continuidad, parciales por definición, laterales, direccionales, resto entre ‖h‖ y C¹) y estudio global en una variable (`global`: discontinuidades clasificadas y puntos angulosos, de retroceso, tangentes verticales y bordes). Cada conclusión es probada o «no decidida», nunca supuesta; en ℝ³ o más solo se refuta por rectas.
+- **Nueva calculadora `diferenciabilidad`** (`estudio_diferenciabilidad.py`): derivadas parciales de cualquier orden en n variables (`parcial`, `orden_k`), estudio en un punto con f definida aparte (`punto`: continuidad, parciales por definición, laterales, direccionales, resto entre ‖h‖ y C¹) y estudio global en una variable (`global`: discontinuidades clasificadas y puntos angulosos, de retroceso, tangentes verticales y bordes). Cada conclusión es probada o «no decidida», nunca supuesta; en ℝ³ o más solo se refuta por rectas.
 - **Motor de límites: «acotada · infinitésimo» perdía la envolvente.** t²·sin(1/t)/t daba «no existe: 1 y −1» y t³·sin(1/t)/t² daba +∞; y x²·cos(1/x)·(−1/x²) (la derivada de x²·sin(1/x)) se daba por 0. `_CeroAcotado` y `Oscila` llevan ahora su envolvente real.
-- **Límites paso a paso: los métodos imponían el lateral derecho.** `resolver_limite_completo` daba |t|/t → 1 y t/√(t²) → 1. Ahora un método pedagógico solo se muestra si llega al valor del motor exacto, y `limite.py` no adjunta pasos que no coincidan.
+- **Límites paso a paso: los métodos imponían el lateral derecho.** `resolver_limite_completo` daba |t|/t → 1 y t/√(t²) → 1. Ahora un método pedagógico solo se muestra si llega al valor del motor exacto, y `limites_termino_principal.py` no adjunta pasos que no coincidan.
 - **Integración: factores cúbicos mezclados en radicales.** (x − 1)(x³ + x² − 2x − 1) y similares se parten por Bézout y el cúbico va por Cardano. `integrar` recurre a fracciones simples cuando E0.1 no tiene regla, así que las definidas con un cúbico irreducible salen exactas (antes «solo numérico»).
 - **Finanzas:** Markowitz **sin cortos** (KKT exacto por conjuntos activos, hasta 10 activos) y Black-Scholes con **dividendos** (q continua y pagos discretos).
 - **Cabos sueltos:** `resolver_limite_camino` se usa en los límites de ℝⁿ; Weierstrass separa «dato malo» (`invalido`) de «dominio no compacto» (`no_aplicable`); `matriz` y `teorema_lineal` no estaban en ningún bloque de la interfaz (el test de la UI lo exige); los planes del día marcados; nota de punto de partida en MATH_LAB §2.
 
 ## 2026-10-13 — MathLab: límites paso a paso, matrices avanzadas y teoremas en ℝⁿ (con auditoría)
 
-- **Nuevos módulos.** `limites_metodos.py` (límites paso a paso: conjugado, L'Hôpital, equivalencias), `matrices_avanzadas.py` (producto, potencias, inversa por adjunta, Gram-Schmidt, QR…), `teoremas_lineales.py` (Rouché-Capelli, Cayley-Hamilton, diagonalización, espectral, rango-nulidad, Gershgorin) y `teoremas_calculo.py` (Schwarz, Hessiana, función implícita e inversa, Cauchy, Weierstrass, valor medio en ℝⁿ), registrados en `calculators.py` bajo `lineal` y `teorema`.
+- **Nuevos módulos.** `procedimiento_limites.py` (límites paso a paso: conjugado, L'Hôpital, equivalencias), `matrices_avanzadas.py` (producto, potencias, inversa por adjunta, Gram-Schmidt, QR…), `teoremas_lineales.py` (Rouché-Capelli, Cayley-Hamilton, diagonalización, espectral, rango-nulidad, Gershgorin) y `teoremas_calculo.py` (Schwarz, Hessiana, función implícita e inversa, Cauchy, Weierstrass, valor medio en ℝⁿ), registrados en `calculators.py` bajo `lineal` y `teorema`.
 - **Sellos honestos.** Un teorema cuyas hipótesis fallan (`no_aplicable`, p. ej. det J = 0) ya no sale como «discrepa» (✘): sale «solo numérico» (⚠) con el motivo «hipótesis no cumplidas». Un cálculo que no pudo hacerse (`invalido`: entrada mal formada o error interno) se devuelve como `BAD_INPUT` en vez de sellarse. La traducción vive en un único `_sello_teorema`, que sustituye seis copias.
 - **Cayley-Hamilton comprueba lo que dice.** El sello exige ahora que la evaluación explícita p(A) sea nula (antes se calculaba y se ignoraba) y que A·A⁻¹ = I cuando hay inversa; el paso y la tesis dicen el resultado real.
 - **Schwarz.** La vía simbólica nunca funcionaba: `check_equivalence` devuelve tres valores y se desempaquetaba en dos, y el `except` lo tapaba. Arreglado; si solo coincide el muestreo, el sello es «solo numérico» (tolerancia relativa). Además se exploran el origen y los ejes: si las derivadas segundas no existen allí (xy(x²−y²)/(x²+y²) en (0,0)), la hipótesis C² se marca no cumplida y la tesis lo dice.
@@ -7697,7 +7697,7 @@ La frontera que el 11 se dio por cerrada de verdad —«x³ + px + q con p ≠ 0
 
 Los cuatro casos que quedaban atascados en el bloque de primitivas racionales —x⁴+2 con s irracional, x⁸+1, (x⁴+1)² y los factores de grado ≥ 3— son uno solo visto desde tres sitios: faltaba aritmética algebraica exacta, no fórmula.
 
-- **Torres cuadráticas exactas** (`mathlab/algebraico.py`). `Torre` encadena generadores √a, √(b₀+b₁√a) y un tercero; `Elem` guarda las coordenadas y da +, −, ×, ÷ exactos. La inversa sale por **eliminación gaussiana sobre la propia tabla de multiplicación**, no de fórmulas escritas a mano, porque una tabla a mano solo se comprueba con lo que ya se sabe y aquí se acababa de escribir. Con P = 0 los dos discriminantes del bicuadrado coinciden y sale un solo radical anidado, α = √(2√Q): x⁴+2, +3, +5, +6, hasta el cuarto orden, todos «verificado» por el propio motor.
+- **Torres cuadráticas exactas** (`mathlab/numeros_algebraicos.py`). `Torre` encadena generadores √a, √(b₀+b₁√a) y un tercero; `Elem` guarda las coordenadas y da +, −, ×, ÷ exactos. La inversa sale por **eliminación gaussiana sobre la propia tabla de multiplicación**, no de fórmulas escritas a mano, porque una tabla a mano solo se comprueba con lo que ya se sabe y aquí se acababa de escribir. Con P = 0 los dos discriminantes del bicuadrado coinciden y sale un solo radical anidado, α = √(2√Q): x⁴+2, +3, +5, +6, hasta el cuarto orden, todos «verificado» por el propio motor.
 - **x⁸+1, que es irreducible sobre ℚ.** Se parte en (x⁴+√2·x²+1)(x⁴−√2·x²+1), así que hacen falta dos piezas nuevas: buscar factores sobre ℚ(√d) (`_factoriza_extension`) y resolver el sistema de fracciones parciales **sobre la torre** (`_resuelve_campo`), porque `lineal.resolver_sistema` solo sabe incógnitas racionales. El atajo que hace viable el bicuadrático con P irracional es que (2s−P)(2s+P) = 4s² − P²: si ese producto tiene raíz cuadrada en la torre, un solo generador más da los dos radicantes — en x⁸+1, 4 − 2 = 2 y √2 ya estaba. Derivando la respuesta, SymPy confirma d/dx = 1/(x⁸+1).
 - **Factores repetidos, por reducción de Hermite** (`_hermite`). Con D = ∏Pᵢ^mᵢ se escribe N/D = (X/D_s)′ + Y/D_r: un sistema lineal con deg D incógnitas cuyo lado izquierdo es una derivada exacta, y lo que queda ya no tiene repeticiones. Cierra (x⁴+1)², (x⁴+2)², (x⁴+1)³ y ⁴, (x²+x+1)⁴ y las mezclas. Sobre 19 denominadores, derivando en cinco puntos con SymPy, el error máximo es 8.9·10⁻¹⁶.
 - **Dos defectos que estaban tapados y salieron al arreglar lo anterior.** `factoriza` solo trataba `p = q^k` con q cuadrática, el único caso que estaba escrito: cualquier otra potencia se quedaba sin factorizar. Y las columnas del sistema de fracciones parciales usaban `D/f` para las dos potencias de un bicuadrático repetido, así que las filas salían idénticas y el sistema era singular sin motivo. Arreglados los dos, la descomposición de 1/(x(x−1)²) pasó a enseñar también el término `1/(x−1)²` que antes no salía; lo avisó el test que la contrasta con `sp.apart`.
@@ -7719,7 +7719,7 @@ Segunda pasada sobre la lista de pendientes que dejó `ddc70dd`. Los cuatro punt
 - **`centro_masas` perdía los alias siempre.** Hacía `leer(densidad)` antes de llamar a `masa`, dejando un `Expr` donde `_con_alias` solo actúa sobre `str`: `ρ^2` daba `PARSE_ERROR` mientras `rho^2` pasaba. Ahora los alias se resuelven sobre el texto, antes de construir la expresión. Al arreglarlo saltó un `KeyError: 'cartesianas'` latente en `multiple._con_alias`, que indexaba el diccionario sin comprobar si el sistema estaba.
 - **El escalón no se entendía en la `f` de una convolución.** `u(t)` daba `PARSE_ERROR` aunque `escalon`, `heaviside` y `Heaviside` sí pasaban. **No** se registró `u` en la tabla global del parser: `u` es una variable muda legítima en `en_coordenadas` e `integracion._cambio`, y hacerlo habría roto `∫exp(−u²)du`. Se acotó a la convolución, donde `f` es una señal y no lleva mudas. Las cuatro grafías dan ahora el mismo resultado.
 - **La documentación decía cubierto lo que no lo estaba.** El §9 de la lista daba por hecho que el `.gitignore` impedía subir documentos. No: `guias_upc/` (53 PDF, 4 MB, material de la UPC) estaba sin trackear pero **no ignorada**, de modo que un `git add -A` la subía al repositorio público. Lo mismo con `.agents/` y `skills-lock.json`. Corregido, más `*.pdf` como red.
-- **Los 18 avisos de pyflakes, resueltos.** Seis imports sin uso (`QIcon`, `functools`, `itertools`, dos `RZ`, y `V`/`ES`/`LM` en `varias.py`), cinco variables muertas en `series_numericas.py` y una en el oráculo, tres f-strings sin marcadores y un `as exc` innecesario. Los f-strings se corrigieron quitando el prefijo, que no cambia el texto resultante.
+- **Los 18 avisos de pyflakes, resueltos.** Seis imports sin uso (`QIcon`, `functools`, `itertools`, dos `RZ`, y `V`/`ES`/`LM` en `varias.py`), cinco variables muertas en `convergencia_series.py` y una en el oráculo, tres f-strings sin marcadores y un `as exc` innecesario. Los f-strings se corrigieron quitando el prefijo, que no cambia el texto resultante.
 - **Rama `f4.1-closure` eliminada.** Su único commit propio (`d6a4ccc`, cuatro líneas de `.gitignore`) ya estaba en `main` fusionado por otra vía: era un duplicado, no trabajo pendiente.
 
 ## 2026-10-10 — MathLab: la lista de pendientes, cerrada; y la interfaz de §9
@@ -7793,7 +7793,7 @@ Revisión a petición del usuario: comprobar que **todas** las calculadoras mues
 ## 2026-10-09 — ML-11 el pulido: accesibilidad, rendimiento, documentación y certificación
 
 - **Última fase de §10 cerrada.** Las 24 fases del laboratorio están implementadas y **certificadas**: `docs/gates/GATE-MATH-LAB-CERTIFICATION.md`.
-- **ML-11 completo** (`pulido.py`, `calculadoras_ml11.py`, operación `pulido` con 5 cálculos): accesibilidad (§6), documentación (§8.1), rendimiento y determinismo (§5.4) y certificación (§8.4). Las cuatro son **comprobaciones que se ejecutan**, no una lista.
+- **ML-11 completo** (`pulido.py`, `calculadoras_pulido.py`, operación `pulido` con 5 cálculos): accesibilidad (§6), documentación (§8.1), rendimiento y determinismo (§5.4) y certificación (§8.4). Las cuatro son **comprobaciones que se ejecutan**, no una lista.
 - **Medido: 80 operaciones registradas, 80 comprobadas, 0 fallos, 0 fuera del techo de 10 s, 0 no deterministas, 0 sin muestra canónica.**
 - La certificación vive en el **dominio**, no en `tests/`: una certificación que solo existe dentro de la suite no certifica nada, porque la suite es lo que certifica. `test_toda_operacion_registrada_tiene_muestra_canonica` obliga a que `pulido.MUESTRAS` cubra todo `C.operaciones()`, y `test_la_certificacion_pasa` ejecuta la certificación dentro de la batería: si el motor se rompe, se nota.
 - **Accesibilidad comprobada, no prometida:** una gráfica sin descripción textual, con una serie sin nombre o con abscisas y ordenadas descuadradas **se rechaza**, y el modelo `Graph`/`Serie` **no tiene campo de color** — que es lo que hace imposible depender solo de él (§6). Hay una prueba que fija esa ausencia de campo.
@@ -7802,14 +7802,14 @@ Revisión a petición del usuario: comprobar que **todas** las calculadoras mues
 
 ## 2026-10-07 — ML-10 ejercicios, corrector y generador
 
-- **ML-10 completo** (`ejercicios.py`, `calculadoras_ml10.py`, operación `ejercicio` con 5 cálculos): §7. Plantilla única, corrección **por equivalencia** reutilizando `verify` (no por texto: `2x+2x` se acepta por `4x`, `1/2` por `0,5`), sello `solo_numerico` cuando solo hay coincidencia por muestras, respuestas **no únicas corregidas por propiedad** (`Aᵀ·A = I`), pistas graduadas y generador sembrado con 7 temas. Batería `tests/test_mathlab_ml10.py`: 19 pruebas, 0 errores; contrato ampliado con `ejercicio`.
+- **ML-10 completo** (`ejercicios.py`, `calculadoras_ejercicios.py`, operación `ejercicio` con 5 cálculos): §7. Plantilla única, corrección **por equivalencia** reutilizando `verify` (no por texto: `2x+2x` se acepta por `4x`, `1/2` por `0,5`), sello `solo_numerico` cuando solo hay coincidencia por muestras, respuestas **no únicas corregidas por propiedad** (`Aᵀ·A = I`), pistas graduadas y generador sembrado con 7 temas. Batería `tests/test_mathlab_ml10.py`: 19 pruebas, 0 errores; contrato ampliado con `ejercicio`.
 - **La solución la pide el motor, no la escribe el generador**: cada constructor llama a la calculadora real, así que enunciado y solución no pueden desincronizarse. El generador **se autocomprueba** y **reintenta** si el ejercicio sale degenerado.
 - **Bug del motor, encontrado por el generador:** `lineal.determinante` (y el resto del camino de Gauss) llamado con **enteros** en vez de fracciones salía a **coma flotante sin avisar**: `Racionales.inv` hacía `1/int` → float, y el propio control del motor contra Laplace lo detectaba y se negaba a certificar («el determinante por Gauss no coincide con Laplace», 128 de las 6561 matrices 2×2 con entradas en [−4, 4]). `Racionales.preparar` ahora convierte las entradas con `de()` antes de eliminar, e `inv` fuerza `Fraction`. Las 6561 matrices pasan y el determinante es exacto (`-15`, no `-15.0`). El contrato no lo veía porque `calculators.py` ya convertía con `_ent`.
 - El generador **necesitaba** un azar de verdad: su primer LGC (`semilla·C + k·D mod rango`) devolvía la misma clave para claves distintas siempre que la diferencia fuera múltiplo del rango, con lo que la matriz 2×2 salía siempre singular. Ahora mezcla los bits antes de reducir.
 
 ## 2026-10-07 — ML-21 matemáticas financieras
 
-- **ML-21 completo** (`finanzas.py`, `calculadoras_ml21.py`, operación `finanzas` con 15 cálculos): bloque 14. Interés simple/compuesto/continuo con TAE, VAN, TIR, anualidad, bono con duración y convexidad, futuro, CRR, Black-Scholes, σ implícita, Monte Carlo, Markowitz, **frontera eficiente** y Sharpe/VaR. Batería `tests/test_mathlab_ml21.py`: 20 pruebas, 0 errores; contrato ampliado con `finanzas`.
+- **ML-21 completo** (`finanzas.py`, `calculadoras_finanzas.py`, operación `finanzas` con 15 cálculos): bloque 14. Interés simple/compuesto/continuo con TAE, VAN, TIR, anualidad, bono con duración y convexidad, futuro, CRR, Black-Scholes, σ implícita, Monte Carlo, Markowitz, **frontera eficiente** y Sharpe/VaR. Batería `tests/test_mathlab_ml21.py`: 20 pruebas, 0 errores; contrato ampliado con `finanzas`.
 - **Markowitz comprueba Σ definida positiva** por Sylvester (menores principales-leading en ℚ): sin ella «mínima varianza» no es un mínimo y se rechaza con `BAD_INPUT`.
 - **Segundo camino de `anualidad` era tautológico** (`c·n − (A + (c·n − A))` siempre vale 0): ahora simula la tabla de amortización y exige saldo final 0.
 - **TAE en modo simple** devolvía `e^r − 1` (tasa continua) en vez de la efectiva `r`.
@@ -7820,16 +7820,16 @@ Revisión a petición del usuario: comprobar que **todas** las calculadoras mues
 
 ## 2026-10-07 — ML-20 Markov, MDP y refuerzo
 
-- **ML-20 completo** (`refuerzo.py`, `calculadoras_ml20.py`, operación `refuerzo` con 7 cálculos): bloque 12. Absorción exacta, clasificación con periodos, MDP con residuo 0, episodio MC/TD/SARSA/Q, bandidos, REINFORCE. Batería `tests/test_mathlab_ml20.py`: 7 pruebas, 0 errores; contrato ampliado.
+- **ML-20 completo** (`refuerzo.py`, `calculadoras_refuerzo.py`, operación `refuerzo` con 7 cálculos): bloque 12. Absorción exacta, clasificación con periodos, MDP con residuo 0, episodio MC/TD/SARSA/Q, bandidos, REINFORCE. Batería `tests/test_mathlab_ml20.py`: 7 pruebas, 0 errores; contrato ampliado.
 - `clasifica` tenía un «segundo camino» que solo informaba; ahora comprueba que las clases forman partición, que el cierre por aristas de un paso coincide con el de la clausura transitiva y que el periodo es el retorno **mínimo** (multiplicando Pᵏ de verdad).
 
 ## 2026-10-07 — ML-19 optimización y aprendizaje
 
-- **ML-19 completo** (`aprende.py`, `calculadoras_ml19.py`, operación `aprende` con 17 cálculos): bloque 13. GD/momento/Adam, regresión exacta con ridge/lasso, logística, métricas, ROC/AUC, k-medias, EM, árboles, PCA/SVD, MLP con backprop verificada, atención, RNN/LSTM, SVM. Batería `tests/test_mathlab_ml19.py`: 8 pruebas, 0 errores; contrato ampliado.
+- **ML-19 completo** (`aprende.py`, `calculadoras_aprende.py`, operación `aprende` con 17 cálculos): bloque 13. GD/momento/Adam, regresión exacta con ridge/lasso, logística, métricas, ROC/AUC, k-medias, EM, árboles, PCA/SVD, MLP con backprop verificada, atención, RNN/LSTM, SVM. Batería `tests/test_mathlab_ml19.py`: 8 pruebas, 0 errores; contrato ampliado.
 
 ## 2026-10-07 — ML-18 detección y estimación
 
-- **ML-18 completo** (`deteccion.py`, `calculadoras_ml18.py`, operación `deteccion` con 13 cálculos): bloque 16. Toeplitz/AR(1)/PSD, Neyman-Pearson con ROC y Monte Carlo, MAP/Bayes, Fisher/CRB, gaussiano conjunto, Wiener, Yule-Walker, gradiente por modos, LMS/NLMS. Batería `tests/test_mathlab_ml18.py`: 8 pruebas, 0 errores; contrato ampliado.
+- **ML-18 completo** (`deteccion.py`, `calculadoras_deteccion.py`, operación `deteccion` con 13 cálculos): bloque 16. Toeplitz/AR(1)/PSD, Neyman-Pearson con ROC y Monte Carlo, MAP/Bayes, Fisher/CRB, gaussiano conjunto, Wiener, Yule-Walker, gradiente por modos, LMS/NLMS. Batería `tests/test_mathlab_ml18.py`: 8 pruebas, 0 errores; contrato ampliado.
 
 ## 2026-10-07 — ML-17 discreta, códigos e información
 
@@ -7845,23 +7845,23 @@ Revisión a petición del usuario: comprobar que **todas** las calculadoras mues
 
 ## 2026-10-07 — ML-22 física auxiliar
 
-- **ML-22 completo** (`fisica.py`, `calculadoras_ml22.py`, operación `fisica` con 10 cálculos): bloque 19. U(x) polinómica/cosenoidal con equilibrios, ω, periodo cuadratura = RK4 y retrato; gas lineal/parabólico/isotermo con T_max, ΔS doble y ciclo con Clausius (W sobre el gas, declarado); Kepler/órbita/visibilidad; MB/Planck/Stefan opcionales. Batería `tests/test_mathlab_ml22.py`: 17 pruebas, 0 errores; contrato ampliado con `fisica`.
+- **ML-22 completo** (`fisica.py`, `calculadoras_fisica.py`, operación `fisica` con 10 cálculos): bloque 19. U(x) polinómica/cosenoidal con equilibrios, ω, periodo cuadratura = RK4 y retrato; gas lineal/parabólico/isotermo con T_max, ΔS doble y ciclo con Clausius (W sobre el gas, declarado); Kepler/órbita/visibilidad; MB/Planck/Stefan opcionales. Batería `tests/test_mathlab_ml22.py`: 17 pruebas, 0 errores; contrato ampliado con `fisica`.
 
 ## 2026-10-07 — ML-16 campos y ondas
 
-- **ML-16 completo** (`campos.py`, `calculadoras_ml16.py`, operación `campos` con 16 cálculos): bloque 18 con respaldo E. Carga no uniforme con cuadratura y homogeneidad; Gauss por regiones con empalme, referencia declarada y energía doble; concéntricos con tierra; V dado vía ML-13; Maxwell por sustitución (guía TE con Helmholtz y corte honesto); perfiles por sustitución con trazas; Coulomb/Biot-Savart con límites y polígono→círculo; condensadores con energía doble; Faraday/Lenz y Poynting exacto; Friis/G-T/array (G). Batería `tests/test_mathlab_ml16.py`: 29 pruebas, 0 errores; contrato ampliado con `campos`.
+- **ML-16 completo** (`campos.py`, `calculadoras_campos.py`, operación `campos` con 16 cálculos): bloque 18 con respaldo E. Carga no uniforme con cuadratura y homogeneidad; Gauss por regiones con empalme, referencia declarada y energía doble; concéntricos con tierra; V dado vía ML-13; Maxwell por sustitución (guía TE con Helmholtz y corte honesto); perfiles por sustitución con trazas; Coulomb/Biot-Savart con límites y polígono→círculo; condensadores con energía doble; Faraday/Lenz y Poynting exacto; Friis/G-T/array (G). Batería `tests/test_mathlab_ml16.py`: 29 pruebas, 0 errores; contrato ampliado con `campos`.
 
 ## 2026-10-07 — ML-15 fasores y polarización
 
-- **ML-15 completo** (`polarizacion.py`, `calculadoras_ml15.py`, operación `polarizacion` con 11 cálculos): bloque 17 con respaldo E de EAFO. Suma de fasores con rectangular exacto, problema inverso por sistema 2×2 y x(t) idéntica con ambas convenciones; onda plana con ⟨S⟩ por tres caminos y sensor con aviso; medios con ñ en rama Re ≥ 0, α/β por dos caminos y aproximación justificada con error relativo; polarización por SVD con AR/ψ por dos fórmulas, mano muestreada y Stokes; Jones unitario con cascada, diseño λ/4+λ/2 y PLF; Fresnel con R+T=1 y Brewster; multicapa con det=1 y antirreflejante. Batería `tests/test_mathlab_ml15.py`: 32 pruebas, 0 errores; contrato ampliado con `polarizacion`.
+- **ML-15 completo** (`polarizacion.py`, `calculadoras_polarizacion.py`, operación `polarizacion` con 11 cálculos): bloque 17 con respaldo E de EAFO. Suma de fasores con rectangular exacto, problema inverso por sistema 2×2 y x(t) idéntica con ambas convenciones; onda plana con ⟨S⟩ por tres caminos y sensor con aviso; medios con ñ en rama Re ≥ 0, α/β por dos caminos y aproximación justificada con error relativo; polarización por SVD con AR/ψ por dos fórmulas, mano muestreada y Stokes; Jones unitario con cascada, diseño λ/4+λ/2 y PLF; Fresnel con R+T=1 y Brewster; multicapa con det=1 y antirreflejante. Batería `tests/test_mathlab_ml15.py`: 32 pruebas, 0 errores; contrato ampliado con `polarizacion`.
 
 ## 2026-10-07 — ML-14 señales y sistemas deterministas
 
-- **ML-14 completo** (`senales.py`, `calculadoras_ml14.py`, operación `senales` con 17 cálculos): bloque 15 con respaldo E. Biblioteca Π/Λ/exp con integral, energía y TF cerradas y aviso de solape; eje afín con E/|a|; convolución por rupturas = sumas de extremos con ∫y = ∫x·∫h (exacta en constantes, numérica con sello en colas); digital exacta en ℚ con DFT de control y régimen geométrico; periódicas por señal base con nulos, mcm y Parseval; energía/potencia/correlación/densidad con r(0) = E; DTFT/DFT con Parseval, hermiticidad y circular = lineal; eco con ceros, inverso causal y cascada identidad. Batería `tests/test_mathlab_ml14.py`: 35 pruebas, 0 errores; contrato ampliado con `senales`; regresión ML-4/ML-5/ML-6/ML-7/ML-13 en verde.
+- **ML-14 completo** (`senales.py`, `calculadoras_senales.py`, operación `senales` con 17 cálculos): bloque 15 con respaldo E. Biblioteca Π/Λ/exp con integral, energía y TF cerradas y aviso de solape; eje afín con E/|a|; convolución por rupturas = sumas de extremos con ∫y = ∫x·∫h (exacta en constantes, numérica con sello en colas); digital exacta en ℚ con DFT de control y régimen geométrico; periódicas por señal base con nulos, mcm y Parseval; energía/potencia/correlación/densidad con r(0) = E; DTFT/DFT con Parseval, hermiticidad y circular = lineal; eco con ceros, inverso causal y cascada identidad. Batería `tests/test_mathlab_ml14.py`: 35 pruebas, 0 errores; contrato ampliado con `senales`; regresión ML-4/ML-5/ML-6/ML-7/ML-13 en verde.
 
 ## 2026-10-07 — ML-9 probabilidad y estadística; revisión de fases anteriores
 
-- **ML-9 completo** (`probabilidad.py`, `prob_basica.py`, `va_continua.py`, `estadistica.py`, `procesos.py`, `calculadoras_ml9.py`): los 15 tipos de examen de §15.1 y las calculadoras del bloque G con 13 operaciones nuevas. Funciones especiales propias (Φ⁻¹, gamma y beta incompletas, Q de Marcum, I₀) y segundo camino por cuadratura de la densidad y simulación constructiva sembrada. Batería de 300 casos contra `scipy.stats`: 0 errores.
+- **ML-9 completo** (`probabilidad.py`, `prob_basica.py`, `va_continua.py`, `estadistica.py`, `procesos.py`, `calculadoras_probabilidad.py`): los 15 tipos de examen de §15.1 y las calculadoras del bloque G con 13 operaciones nuevas. Funciones especiales propias (Φ⁻¹, gamma y beta incompletas, Q de Marcum, I₀) y segundo camino por cuadratura de la densidad y simulación constructiva sembrada. Batería de 300 casos contra `scipy.stats`: 0 errores.
 - **Bugs de fases anteriores corregidos** (barrido de entradas sobre las 66 operaciones): `integrar` con extremo `oo` (se leía «o·o»), con parámetros (falso «no acotado») y divergente («verificado» sin valor); `impropia` sin valor para `x³·e^(−x/2)`; ML-8 lanzaba excepciones en vez del sello «discrepa»; TypeError/IndexError/ZeroDivisionError con extremos o centros con letras, Riemann de funciones no acotadas o con singularidad evitable, letras sin valor, gradiente o críticos de constantes, `1/0` literal, M/M/1 sin clientes y Huffman con denominador 0; `evaluar` con valores en texto (resultado vacío) o con letras sin valor (sustitución parcial). El contrato rechaza con BAD_INPUT las claves ausentes y los datos no numéricos.
 - **Pruebas:** los ficheros que importaban SymPy a pelo usan `importorskip` (el CI no lo instala y fallaba al recogerlos).
 
@@ -7937,17 +7937,17 @@ Revisión a petición del usuario: comprobar que **todas** las calculadoras mues
 
 ## 2026-10-06 — ML-3 (núcleo) y los 5 huecos de ML-2 cerrados
 
-- **Hueco 1, crecimientos:** `e^(x²)·e^(−x²) = 1` por combinación exacta de exponentes; `3ⁿ·n!/nⁿ` por cociente reagrupado a `(1+1/n)^n → e`; escala `ln(ln x)` (4.ª componente de la escala de `limite.py`).
+- **Hueco 1, crecimientos:** `e^(x²)·e^(−x²) = 1` por combinación exacta de exponentes; `3ⁿ·n!/nⁿ` por cociente reagrupado a `(1+1/n)^n → e`; escala `ln(ln x)` (4.ª componente de la escala de `limites_termino_principal.py`).
 - **Hueco 2, Dirichlet:** impropias `sin(x)/x` (primitiva acotada + `h → 0` monótona, todo comprobado) y series `sin(n)/n` (sumas parciales acotadas `1/|sin(a/2)|`); lo no afín (`sin(x²)/x`) se sigue rechazando con su motivo.
 - **Hueco 3, sumas Taylor:** `suma_potencias` (`−ln(1−x)`, `e^x`, `sin`, `cos`, `atan`, `atanh`, geométricas, `n0` arbitrario por resta explícita) con suma parcial como segundo camino; cálculo `suma_potencias` en la operación `serie`.
 - **Hueco 4, Γ y cuadrático repetido:** `gamma.py` (enteros, semienteros, recurrencia; polos como error) con operación `gamma`; `∫₀^∞x^c·e^(−x) = Γ(c+1)` en impropias; reducción `J_j → J_1` para `(Bx+C)/quad^j` (Δ > 0).
 - **Hueco 5, barrido:** malla geométrica decidida hasta ±10⁶ en `limite` e `impropia`; el método declara su alcance real (sello numérico, como antes).
-- **ML-3:** `algebra.py` (característico 2×2/3×3, autovalores exactos, autovectores por Gauss, diagonalización con `A·P = P·D`, Gram-Schmidt, Cramer, mínimos cuadrados, pseudoinversa con Moore-Penrose) y operación `algebra`.
+- **ML-3:** `algebra_lineal.py` (característico 2×2/3×3, autovalores exactos, autovectores por Gauss, diagonalización con `A·P = P·D`, Gram-Schmidt, Cramer, mínimos cuadrados, pseudoinversa con Moore-Penrose) y operación `algebra`.
 
 ## 2026-10-06 — ML-2 completo
 
 - **Operaciones nuevas:** `limite` (con parámetro), `estudio`, `extremos_absolutos`, `soluciones`, `impropia`, `serie`, `taylor`, `primitiva`, `tfc`, `inversa`, `a_trozos`, `teorema`, `riemann`, `aplicacion_integral`, `metodo_numerico`; `resolver_inequidad` y `integrar` amplían su alcance (no periódicas; √(cuadrática)).
-- **Módulos:** `limite.py` (escala asintótica y series de Laurent exactas), `raices.py` (Sturm), `estudio.py`, `impropia.py`, `series_numericas.py`, `taylor_lagrange.py`, `primitivas.py`, `calculo_extra.py`.
+- **Módulos:** `limites_termino_principal.py` (escala asintótica y series de Laurent exactas), `raices.py` (Sturm), `estudio.py`, `impropia.py`, `convergencia_series.py`, `taylor_lagrange.py`, `primitivas.py`, `calculo_extra.py`.
 - **Distribuciones:** `δ⁽ᵏ⁾(g)` con g no lineal y posiciones sin forma exacta (Sturm), marcadas como aproximadas.
 - **Plegado de constantes:** aritmética exacta en ℚ(√r), valores notables de arcsen/arccos/arctan, `ln(eᵏ)`, `|c|`.
 
@@ -7963,7 +7963,7 @@ Revisión a petición del usuario: comprobar que **todas** las calculadoras mues
 
 - **T-24 cumplido:** los ocho objetivos de reescritura llegan a la calculadora (`transformar`); productos a suma con argumentos plegados y potencias bajadas hasta primer grado (`sen³x = 3/4·sen x − 1/4·sen 3x`).
 - **ML-12, aritmética entera con trazas:** `enteros.py`, operación `modular`.
-- **ML-12, motor lineal con el cuerpo como parámetro:** `lineal.py`, operación `lineal`; ℚ y GF(p): rango, determinante, inversa, núcleo, sistemas, con trazas.
+- **ML-12, motor lineal con el cuerpo como parámetro:** `lineal_sobre_cuerpo.py`, operación `lineal`; ℚ y GF(p): rango, determinante, inversa, núcleo, sistemas, con trazas.
 - **ML-12, racionales multivariable:** `racional.py`, operación `racional`; mcd multivariable, forma normal, polos y ceros con parámetros, discusión por casos.
 
 ## 2026-10-06 — Lo que quedaba: soluciones numéricas certificadas, π en el motor, raíces exactas
@@ -8190,7 +8190,7 @@ hacer algo, no lo intenta, y la línea sigue ahí diciendo la verdad sobre nada.
 
 | afirmación | realidad |
 |---|---|
-| «Asíntotas horizontales y oblicuas. **No hay motor de límites.**» | `mathlab/limites.py` existe. `asintotas_de_horizonte_y_oblicua` da `y = 1` para `(x²−1)/(x²+1)`, `y = 0` para `1/(x²+1)` y para `x/(x²+1)`, y **nada** para `(x²+1)`, que sí tiene |
+| «Asíntotas horizontales y oblicuas. **No hay motor de límites.**» | `mathlab/crecimiento_asintotas.py` existe. `asintotas_de_horizonte_y_oblicua` da `y = 1` para `(x²−1)/(x²+1)`, `y = 0` para `1/(x²+1)` y para `x/(x²+1)`, y **nada** para `(x²+1)`, que sí tiene |
 | «el polinomio de Taylor de un monomio lleva un término de más, documentado en `test_mathlab_series`» | 8 monomios con orden por encima del grado: polinomio exacto y residuo exactamente 0. El propio `COVERAGE_CATALOG.md` ya lo decía — 168 combinaciones, 0 distintas de lo esperado— desde hacía tiempo. **`graficas.py` era el único sitio que aún lo afirmaba** |
 | T-20: cuatro objetivos con «su porqué y **cero reglas**» | No tienen familias de reescritura porque **no reescriben nada**: devuelven una derivada, una primitiva, un complejo o un fasor. Lo que deben es un `porque` y un `verifica`, y los cuatro tienen ambos |
 
@@ -9517,7 +9517,7 @@ en diez valores grandes da diez números distintos, y declarar `y = 0` porque un
 era pequeño sería inventar una recta a partir de una coincidencia. La negativa
 era correcta; lo que faltaba era el otro camino.
 
-### `limites.py`: el orden de crecimiento, por aritmética
+### `crecimiento_asintotas.py`: el orden de crecimiento, por aritmética
 
 Un módulo nuevo que nunca muestrea. Clasifica cada nodo por su **orden** (el
 exponente de `x`) y su **coeficiente principal**, exacto, como `Fraction`; más un
@@ -9650,7 +9650,7 @@ que uno.
 - **T-20, T-21 y T-24 cerrados.** Tres cosas que faltaban y que no eran adornos. **La estrategia de resolución**: `N/D = 0` tiene los ceros de `N`, nunca los de `D`, porque donde el denominador se anula hay un polo y un polo no es solución de nada. Con ese paso, `sec(x) = 1`, `cosec(x) = 1` y `cotg(x) = 1` se resuelven, que antes se rechazaban. **El fallback numérico con error declarado**: `verify.aproximacion()` mide la sensibilidad de la expresión perturbando la entrada y declara el error a partir de ahí. `sen(x)` en `x = 1` sale con error 4·45·10⁻¹⁵; en `x = 10⁶` sale con **2·08·10⁻⁴**, porque la entrada y la salida son exactas y las dos se calculan en dobles. **La integración en la calculadora**: `resolver`, `resolver_inequidad`, `ramas` y `aproximar` tienen operación propia y cada resultado lleva un sello trazado por un camino que no consulta el cálculo que produjo la respuesta.
 - **Agujero encontrado al sellar T-24: la comprobación de espurias no se ejecutaba nunca.** Hacía `if not mx.variables(miembro): continue`, y el miembro de una familia resuelta es justamente una constante, así que el `continue` se saltaba el caso que hay que mirar. La función devolvía una lista vacía para **toda** familia, incluidas las que no satisfacen la ecuación — y esa lista es la única evidencia de que T-12 no arrastra soluciones espurias. Una comprobación que no puede fallar no es una comprobación. Ahora una familia con el paso equivocado se marca como espuria con su residuo.
 - **Dos bugs en `poly.to_expr`, escritos y cazados en la misma tanda.** El primero: el bucle de factores **asignaba** en vez de multiplicar, así que se quedaba con el último factor — `2·sen(x)·cos(x)` se reconstruía como `2·sen(x)`. El segundo: un coeficiente negativo escondido dentro de un producto es invisible para quien lee términos por signo, así que `cos(x) - sen(x)` volvió como `1·cos(x) + (-1)·sen(x)` y el caso con fase no lo reconocía. Los dos los cazó el test de ida y vuelta, que es exactamente para lo que está.
-- **T-19 (series)** cierra el bloque con la parte más dura de T-20. `mathlab/series.py` escribe la serie de Maclaurin de `sen`, `cos`, `tg`, `exp`, `senh`, `cosh` y `ln` término a término, en aritmética racional exacta: `x^7/7!` es `1/5040` y no un 0.0001984 redondeado. Cada respuesta son **tres** cosas y nunca una: el polinomio, el residuo —el primer término que no se escribe— y una cota declarada. La cota solo existe para las series alternantes, donde el primer término omitido **es** una cota; para `exp` y `tg` no se declara ninguna, porque allí el término es una orden de magnitud y presentarlo como cota sería una promesa falsa de precisión. El radio de convergencia se declara en la hipótesis y no se infiere del truncamiento, porque una serie truncada no falla nunca: solo empeora.
+- **T-19 (series)** cierra el bloque con la parte más dura de T-20. `mathlab/taylor_maclaurin.py` escribe la serie de Maclaurin de `sen`, `cos`, `tg`, `exp`, `senh`, `cosh` y `ln` término a término, en aritmética racional exacta: `x^7/7!` es `1/5040` y no un 0.0001984 redondeado. Cada respuesta son **tres** cosas y nunca una: el polinomio, el residuo —el primer término que no se escribe— y una cota declarada. La cota solo existe para las series alternantes, donde el primer término omitido **es** una cota; para `exp` y `tg` no se declara ninguna, porque allí el término es una orden de magnitud y presentarlo como cota sería una promesa falsa de precisión. El radio de convergencia se declara en la hipótesis y no se infiere del truncamiento, porque una serie truncada no falla nunca: solo empeora.
 
 - **Cuatro bugs de las series, todos del mismo tipo: la forma correcta con el número equivocado.** `sen`, `cos`, `senh` y `cosh` salían con el **mismo** polinomio, leídas de una única tabla de «impares y alternantes»; una serie de coseno que empieza en `x` no es una serie de nada. Los números tangentes salían `x + x^5/5 + 2x^9/45` con la convolución indexada por potencia en vez de por índice — `x + x^3/3 + 2x^5/15 + 17x^7/315` es lo correcto— y con la forma y los signos bien, que es lo que lo hacía plausible: un error de 2.6·10⁻³ en `x = 0.2` con trece términos. Y Taylor dividía por la derivada en vez de evaluarla en el centro, con lo que `sen(0)` —que solo pliega el motor trigonométrico— llegaba al coeficiente como `1/sen(0)`.
 

@@ -25,8 +25,8 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import algebra as AL
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import algebra_lineal as AL
+from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.errors import UnsupportedError, ValidationError
 
@@ -236,7 +236,8 @@ def test_simetrica_autovectores_ortogonales_exacto():
 
 def test_guarda_discrepant_salta_si_el_nucleo_es_incorrecto(monkeypatch):
     """Si el núcleo devuelve un vector que no cumple A·v = λv, cerrar con DISCREPANT."""
-    monkeypatch.setattr(AL, "_nucleo_torre",
+    from academic_core.domain.circuits.mathlab import diagonalizacion as _diag
+    monkeypatch.setattr(_diag, "_nucleo_torre",
                         lambda M, K: [[Fraction(1)] + [Fraction(0)] * (len(M) - 1)])
     with pytest.raises(ValidationError, match="DISCREPANT"):
         AL.diagonalizar(NOMBRE)

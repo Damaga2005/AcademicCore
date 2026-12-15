@@ -22,12 +22,16 @@ import math
 from fractions import Fraction
 import pytest
 
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import estadistica as E
 from academic_core.domain.circuits.mathlab import prob_basica as B
-from academic_core.domain.circuits.mathlab import probabilidad as P
-from academic_core.domain.circuits.mathlab import procesos as PR
-from academic_core.domain.circuits.mathlab import va_continua as VC
+from academic_core.domain.circuits.mathlab import probabilidad_distribuciones
+from academic_core.domain.circuits.mathlab import procesos_aprox_normal
+from academic_core.domain.circuits.mathlab import procesos_armonico_fsm
+from academic_core.domain.circuits.mathlab import procesos_estocasticos
+from academic_core.domain.circuits.mathlab import va_bidimensional
+from academic_core.domain.circuits.mathlab import va_convolucion
+from academic_core.domain.circuits.mathlab import va_densidad
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.trace import Trace
 
@@ -111,7 +115,7 @@ def test_tema2_p1_variable_geometrica_i_manca_memoria():
     - Variància Var(X) = (1-p)/p^2 = 3.75.
     - Propietat de manca de memòria: P(X > s+t | X > s) = P(X > t) = (1-p)^t."""
     trace = Trace()
-    dg = P.distribucion("geometrica", {"p": "0.4"}, trace=trace)
+    dg = probabilidad_distribuciones.distribucion("geometrica", {"p": "0.4"}, trace=trace)
     assert dg.media_f() == Fraction(5, 2)
     assert dg.varianza_f() == Fraction(15, 4)
 
@@ -129,7 +133,7 @@ def test_tema2_p2_variable_exponencial_i_mediana():
     - Esperança E[X] = 1/lambda = 0.5, Variància Var(X) = 1/lambda^2 = 0.25.
     - Mediana exacta m = ln(2) / lambda ≈ 0.34657."""
     trace = Trace()
-    de = P.distribucion("exponencial", {"lambda": "2"}, trace=trace)
+    de = probabilidad_distribuciones.distribucion("exponencial", {"lambda": "2"}, trace=trace)
     assert de.media_f() == Fraction(1, 2)
     assert de.varianza_f() == Fraction(1, 4)
 
@@ -144,7 +148,7 @@ def test_tema2_p3_variable_gaussiana_intervals_sigma():
     - Interval 2 sigma [6, 14]: P = 2*Phi(2) - 1 ≈ 95.45%.
     - Interval 3 sigma [4, 16]: P = 2*Phi(3) - 1 ≈ 99.73%."""
     trace = Trace()
-    dn = P.distribucion("normal", {"mu": "10", "sigma": "2"}, trace=trace)
+    dn = probabilidad_distribuciones.distribucion("normal", {"mu": "10", "sigma": "2"}, trace=trace)
     assert dn.media_f() == Fraction(10, 1)
     assert dn.varianza_f() == Fraction(4, 1)
 
@@ -161,7 +165,7 @@ def test_tema2_p4_transformacio_1d_cauchy():
     """Tema 2 P4: Transformació 1D: Angle theta ~ U(-pi/2, pi/2), Y = tan(theta).
     Canvi de variable: f_Y(y) = f_theta(arctan y) * |d(theta)/dy| = (1/pi) * 1 / (1 + y^2) (Cauchy estàndard).
     Funció de distribució: F_Y(y) = P(tan theta <= y) = P(theta <= arctan y) = 1/2 + (1/pi) * arctan y."""
-    du = P.distribucion("uniforme", {"a": -math.pi / 2.0, "b": math.pi / 2.0})
+    du = probabilidad_distribuciones.distribucion("uniforme", {"a": -math.pi / 2.0, "b": math.pi / 2.0})
     for y_test in [-2.0, -1.0, 0.0, 1.0, 2.0]:
         theta_val = math.atan(y_test)
         prob_y = du.F(theta_val)
@@ -180,7 +184,7 @@ def test_tema4_p1_vector_uniform_triangle():
     Moments: E[X] = 1/3, E[Y] = 1/3, Var(X) = 1/18, Cov(X, Y) = -1/36.
     Coeficient de correlació: rho = -1/2."""
     trace = Trace()
-    res = VC.vector_continuo_2d({"region": "triangulo", "a": 1.0}, trace=trace)
+    res = va_bidimensional.vector_continuo_2d({"region": "triangulo", "a": 1.0}, trace=trace)
     assert res["constante"] == 2.0
     assert math.isclose(res["media_x"], 1.0 / 3.0, rel_tol=1e-12)
     assert math.isclose(res["media_y"], 1.0 / 3.0, rel_tol=1e-12)
@@ -195,7 +199,7 @@ def test_tema4_p2_vector_cercle_incorrelades_no_independents():
     Per simetria circular: E[X] = 0, E[Y] = 0, E[XY] = 0 => Cov(X, Y) = 0 (incorrelades).
     No obstant, NO són independents perquè el suport circular no és cartesià."""
     trace = Trace()
-    res = VC.vector_continuo_2d({"region": "circulo", "R": 2.0}, trace=trace)
+    res = va_bidimensional.vector_continuo_2d({"region": "circulo", "R": 2.0}, trace=trace)
     assert math.isclose(res["media_x"], 0.0, abs_tol=1e-12)
     assert math.isclose(res["media_y"], 0.0, abs_tol=1e-12)
     assert math.isclose(res["cov"], 0.0, abs_tol=1e-12)
@@ -209,8 +213,8 @@ def test_tema4_p3_convolucio_suma_uniformes_simpson():
     f_Z(z) = 1 + z per a -1 <= z <= 0; 1 - z per a 0 <= z <= 1.
     Esperança E[Z] = 0, Variància Var(Z) = Var(X) + Var(Y) = 1/12 + 1/12 = 1/6."""
     trace = Trace()
-    d_unif = VC.lee_densidad([["1", "-1/2", "1/2"]], var="x")
-    res_conv = VC.convolucion(d_unif, d_unif, trace=trace, z="z")
+    d_unif = va_densidad.lee_densidad([["1", "-1/2", "1/2"]], var="x")
+    res_conv = va_convolucion.convolucion(d_unif, d_unif, trace=trace, z="z")
     assert len(res_conv) == 2
     assert res_conv[0][0] == Fraction(-1, 1) and res_conv[0][1] == Fraction(0, 1)
     assert res_conv[1][0] == Fraction(0, 1) and res_conv[1][1] == Fraction(1, 1)
@@ -231,7 +235,7 @@ def test_tema4_p4_transformacio_box_muller_jacobia_2d():
     R = sqrt(X^2 + Y^2) ~ Rayleigh(1), Theta ~ U(0, 2*pi) independents.
     Jacobiana de la transformació: |J(r, theta)| = r."""
     trace = Trace()
-    res = VC.transformacion_jacobiano_2d({"caso": "polar_gaussiana", "sigma": 1.0}, trace=trace)
+    res = va_bidimensional.transformacion_jacobiano_2d({"caso": "polar_gaussiana", "sigma": 1.0}, trace=trace)
     assert "Rayleigh" in res["dist_R"] and "1.0" in res["dist_R"]
     assert "Uniforme" in res["dist_Phi"]
     assert res["independientes"] is True
@@ -267,7 +271,7 @@ def test_processos_p1_armonic_cuadratura_wss():
     - Autocorrelació R_X(tau) = sigma^2 * cos(w0 * tau).
     - Procés estacionari en sentit ampli (WSS) amb potència total P = R_X(0) = sigma^2."""
     trace = Trace()
-    res = PR.proceso_armonico_cuadratura({"sigma": 2.0, "omega0": 10.0}, trace=trace)
+    res = procesos_armonico_fsm.proceso_armonico_cuadratura({"sigma": 2.0, "omega0": 10.0}, trace=trace)
     assert res["media"] == 0.0
     assert res["estacionario"] is True
     assert res["potencia"] == 4.0
@@ -283,18 +287,18 @@ def test_processos_p2_poisson_increments_i_puente():
       N(s) | N(t)=n ~ Binomial(n, p = s/t)."""
     trace = Trace()
     # Conteo
-    res_c = PR.poisson_proceso({"lambda": 3.0, "consulta": "conteo", "t": 2.0, "k": 6}, trace=trace)
+    res_c = procesos_aprox_normal.poisson_proceso({"lambda": 3.0, "consulta": "conteo", "t": 2.0, "k": 6}, trace=trace)
     # P(N(2) = 6) per Poisson(6): e^(-6) * 6^6 / 6! ≈ 0.1606
     p_teor = math.exp(-6.0) * (6.0 ** 6) / math.factorial(6)
     assert math.isclose(res_c["valor"], p_teor, rel_tol=1e-5)
     assert abs(res_c["valor"] - res_c["simulacion"].valor) < 0.01
 
     # Autocovariància
-    res_cov = PR.poisson_proceso({"lambda": 3.0, "consulta": "autocovarianza", "t1": 2.0, "t2": 5.0}, trace=trace)
+    res_cov = procesos_aprox_normal.poisson_proceso({"lambda": 3.0, "consulta": "autocovarianza", "t1": 2.0, "t2": 5.0}, trace=trace)
     assert math.isclose(res_cov["valor"], 3.0 * min(2.0, 5.0), rel_tol=1e-12)
 
     # Pont de Poisson
-    res_bridge = PR.poisson_puente({"t1": 1.0, "t": 3.0, "t2": 5.0, "a": 2, "k": 5, "b": 10}, trace=trace)
+    res_bridge = procesos_estocasticos.poisson_puente({"t1": 1.0, "t": 3.0, "t2": 5.0, "a": 2, "k": 5, "b": 10}, trace=trace)
     # Binomial(8, 0.5): C(8, 3) * 0.5^8 = 56 / 256 = 7/32 = 0.21875
     assert math.isclose(res_bridge["P"], 0.21875, rel_tol=1e-5)
     assert res_bridge["exacto"] == "7/32"
@@ -308,7 +312,7 @@ def test_processos_p3_senyal_telegrafic_poisson():
     - Autocorrelació R_Y(tau) = e^(-2*lambda*|tau|) (WSS).
     - Potència total R_Y(0) = 1."""
     trace = Trace()
-    res = PR.proceso_telegrafo({"lambda": 1.5, "t1": 0.0, "t2": 0.4}, trace=trace)
+    res = procesos_estocasticos.proceso_telegrafo({"lambda": 1.5, "t1": 0.0, "t2": 0.4}, trace=trace)
     assert res["media"] == 0.0
     assert res["estacionario"] is True
     # R(0.4) = e^(-2 * 1.5 * 0.4) = e^(-1.2) ≈ 0.30119
@@ -324,7 +328,7 @@ def test_processos_p4_proces_wiener_moviment_browia():
     - Covariància C_W(t1, t2) = min(t1, t2).
     - Coeficient de correlació rho_W(t1, t2) = sqrt(min(t1, t2) / max(t1, t2))."""
     trace = Trace()
-    res = PR.proceso_wiener({"consulta": "momentos", "t1": 4.0, "t2": 9.0}, trace=trace)
+    res = procesos_estocasticos.proceso_wiener({"consulta": "momentos", "t1": 4.0, "t2": 9.0}, trace=trace)
     assert math.isclose(res["cov"], 4.0, rel_tol=1e-12)
     # rho = sqrt(4/9) = 2/3 ≈ 0.66667
     assert math.isclose(res["rho"], 2.0 / 3.0, rel_tol=1e-12)

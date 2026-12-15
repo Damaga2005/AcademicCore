@@ -20,10 +20,10 @@ import math
 import cmath
 import pytest
 
-from academic_core.domain.circuits.signals.backend import backend
-from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.circuits.signals.library import (
+from academic_core.domain.signals.backend import backend
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.signals.library import (
     delta_n,
     unit_step_n,
     pulse_pL,
@@ -33,7 +33,7 @@ from academic_core.domain.circuits.signals.library import (
     tri_pulse_t,
     exponential_n,
 )
-from academic_core.domain.circuits.signals.conv import (
+from academic_core.domain.signals.conv import (
     linear_conv_bounds,
     fold_frequency,
     apparent_frequency,
@@ -43,60 +43,60 @@ from academic_core.domain.circuits.signals.conv import (
     db_to_mag,
     sinc,
 )
-from academic_core.domain.circuits.signals.conv_view import (
+from academic_core.domain.signals.conv_view import (
     linear_convolve_discrete,
     circular_convolve_discrete,
     exponential_step_regimes,
 )
-from academic_core.domain.circuits.signals.spectral_read import solve_inverse_spectrum
-from academic_core.domain.circuits.signals.spectrum import (
+from academic_core.domain.signals.spectral_read import solve_inverse_spectrum
+from academic_core.domain.signals.spectrum import (
     compute_spectrum,
     sv_trf,
     dft_matrix,
 )
-from academic_core.domain.circuits.signals.welch import estimate_psd_welch
-from academic_core.domain.circuits.signals.stft import compute_stft
-from academic_core.domain.circuits.signals.quantize import uniform_quantize
-from academic_core.domain.circuits.signals.sampling import (
+from academic_core.domain.signals.welch import estimate_psd_welch
+from academic_core.domain.signals.stft import compute_stft
+from academic_core.domain.signals.quantize import uniform_quantize
+from academic_core.domain.signals.sampling import (
     ReconstructorKind,
     evaluate_sampling_nyquist,
     reconstruct_continuous,
 )
-from academic_core.domain.circuits.signals.transfer_function import (
+from academic_core.domain.signals.transfer_function import (
     TransferFunctionZ,
     TransferFunctionS,
     FourierSeriesAnalyzer,
     find_polynomial_roots,
     residuez,
 )
-from academic_core.domain.circuits.signals.template import FilterTemplate, FilterType
-from academic_core.domain.circuits.signals.fir_design import (
+from academic_core.domain.signals.template import FilterTemplate, FilterType
+from academic_core.domain.signals.fir_design import (
     design_fir_window,
     design_fir_frequency_sampling,
     estimate_firpm_order,
 )
-from academic_core.domain.circuits.signals.iir_design import (
+from academic_core.domain.signals.iir_design import (
     design_butterworth_iir,
     estimate_butterworth_order,
     estimate_chebyshev1_order,
     estimate_cauer_order,
     sv_iir_d2,
 )
-from academic_core.domain.circuits.signals.matched import (
+from academic_core.domain.signals.matched import (
     estimate_channel_delay,
     matched_filter_detect,
 )
-from academic_core.domain.circuits.signals.modulation import (
+from academic_core.domain.signals.modulation import (
     FDMChannel,
     check_fdm_spectral_overlap,
     demodulate_am,
     modulate_am,
 )
-from academic_core.domain.circuits.signals.trs_analog import (
+from academic_core.domain.signals.trs_analog import (
     analyze_am_modulation,
     analyze_fm_modulation,
 )
-from academic_core.domain.circuits.signals.trs_digital import (
+from academic_core.domain.signals.trs_digital import (
     ModulationKind,
     LineCodeType,
     get_constellation_ideal_points,
@@ -104,29 +104,26 @@ from academic_core.domain.circuits.signals.trs_digital import (
     generate_eye_diagram_traces,
     compute_line_code_psd,
 )
-from academic_core.domain.circuits.signals.trs_noise_link import (
+from academic_core.domain.signals.trs_noise_link import (
     StageNoise,
     compute_friis_cascade,
     LinkBudgetParameters,
     compute_link_budget,
     compute_free_space_path_loss,
 )
-from academic_core.domain.circuits.signals.windows import WindowKind, get_window_samples
+from academic_core.domain.signals.windows import WindowKind, get_window_samples
 from academic_core.application.signals_service import SignalsService
-from academic_core.domain.circuits.signals.multirate import resample_rational
-from academic_core.domain.circuits.signals.lti import EchoFIR
-from academic_core.domain.circuits.signals.biquad_sos import BiquadCascade, CodeGenerator
-from academic_core.domain.circuits.signals.audio_lab import (
+from academic_core.domain.signals.multirate import resample_rational
+from academic_core.domain.signals.lti import EchoFIR
+from academic_core.domain.signals.biquad_sos import BiquadCascade, CodeGenerator
+from academic_core.domain.signals.audio_lab import (
     AudioDitherQuantizer,
     DitherKind,
     AcousticAliasingEngine,
 )
-from academic_core.domain.circuits.mathlab.senales import (
-    ceros_eco,
-    modulo_eco,
-    sinc as mathlab_sinc,
-    periodo_comun,
-)
+from academic_core.domain.circuits.mathlab.senales_eco import ceros_eco, modulo_eco
+from academic_core.domain.circuits.mathlab.senales_base import sinc as mathlab_sinc
+from academic_core.domain.circuits.mathlab.senales_energia_correlacion import periodo_comun
 from academic_core.ui.signals_plots import (
     export_stem_svg,
     export_pole_zero_svg,

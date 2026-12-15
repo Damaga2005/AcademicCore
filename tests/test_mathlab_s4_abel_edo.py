@@ -15,10 +15,13 @@ from fractions import Fraction
 import pytest
 
 import academic_core.domain.circuits.mathlab as ML
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
-from academic_core.domain.circuits.mathlab import edo as ED
-from academic_core.domain.circuits.mathlab import laplace as LP
+from academic_core.domain.circuits.mathlab import edo_base
+from academic_core.domain.circuits.mathlab import edo_lineal_constante
+from academic_core.domain.circuits.mathlab import edo_primer_orden
+from academic_core.domain.circuits.mathlab import laplace_inversa
+from academic_core.domain.circuits.mathlab import laplace_inversa_parcial
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
@@ -119,7 +122,7 @@ def _texto(F):
 
 
 def test_inversa_quintica_exacta_definiciones_certificadas():
-    r = LP.inversa("1/(s^5-5*s^3+4*s-1)", trace=Trace())
+    r = laplace_inversa.inversa("1/(s^5-5*s^3+4*s-1)", trace=Trace())
     assert not r.aproximada
     assert len(r.definiciones) == 5
     for k, (nombre, valor) in enumerate(r.definiciones, start=1):
@@ -138,7 +141,7 @@ def test_inversa_quintica_exacta_definiciones_certificadas():
     ([Fraction(1), Fraction(0), Fraction(1)], "s^2+1"),
 ])
 def test_inversa_quintica_acuerdo_con_oracle_independiente(num, textonum):
-    g, simb, defs, entera, aprox = LP.inversa_racional([mx.num(c) for c in num], QUINTICO)
+    g, simb, defs, entera, aprox = laplace_inversa_parcial.inversa_racional([mx.num(c) for c in num], QUINTICO)
     assert not aprox and all(Q.es_cero(c) for c in entera)
     assert len(defs) == 5 and len(simb) == 5
     expr = Q.a_expr(g, "t")
@@ -152,7 +155,7 @@ def test_inversa_quintica_acuerdo_con_oracle_independiente(num, textonum):
 def test_residuo_coincide_con_inverso_modular_independiente():
     """A(r) = N(r)/P′(r) se comprueba en ℚ[r]/(P) con euclídeo del test."""
     num = [Fraction(1)]
-    g, _simb, defs, _entera, aprox = LP.inversa_racional([mx.num(c) for c in num], QUINTICO)
+    g, _simb, defs, _entera, aprox = laplace_inversa_parcial.inversa_racional([mx.num(c) for c in num], QUINTICO)
     assert not aprox
     derivada = [k * QUINTICO[k] for k in range(1, len(QUINTICO))]
     inv = _inverso_mod(derivada, QUINTICO)
@@ -167,7 +170,7 @@ def test_residuo_coincide_con_inverso_modular_independiente():
 
 def test_inversa_quintica_con_factor_racional():
     den = _ev_poli(QUINTICO, [Fraction(1), Fraction(1)])   # (s+1)·P(s)
-    g, simb, defs, _entera, aprox = LP.inversa_racional([mx.num(Fraction(1))], den)
+    g, simb, defs, _entera, aprox = laplace_inversa_parcial.inversa_racional([mx.num(Fraction(1))], den)
     assert not aprox and len(defs) == 5 and len(simb) == 5
     expr = Q.a_expr(g, "t")
     for tv in PUNTOS:
@@ -182,7 +185,7 @@ def test_inversa_quintica_con_raices_complejas_es_numerica_y_aproximada():
     # aproximada*, nunca como exacta (hasta entonces este test exigía UnsupportedError).
     # Oráculo independiente: Durand–Kerner y residuos escritos en este test.
     for F, den in (("1/(s^5-s-1)", COMPLEJAS), ("1/(s^5+s+3)", [3, 1, 0, 0, 0, 1])):
-        r = LP.inversa(F, trace=Trace())
+        r = laplace_inversa.inversa(F, trace=Trace())
         assert r.aproximada and not r.definiciones, F
         assert not any(isinstance(v, mx.RealRoot) for _, v in r.definiciones)
         for tv in PUNTOS:
@@ -194,17 +197,17 @@ def test_inversa_quintica_con_raices_complejas_es_numerica_y_aproximada():
 
 def test_inversa_quintica_repetida_falla_cerrado():
     with pytest.raises(UnsupportedError, match="repetido"):
-        LP.inversa("1/((s^5-5*s^3+4*s-1)^2)", trace=Trace())
+        laplace_inversa.inversa("1/((s^5-5*s^3+4*s-1)^2)", trace=Trace())
 
 
 def test_inversa_cuartica_y_racional_permanece_exacta():
-    cuartica = LP.inversa("1/(s^4+1)", trace=Trace())
+    cuartica = laplace_inversa.inversa("1/(s^4+1)", trace=Trace())
     assert not cuartica.aproximada and len(cuartica.definiciones) == 4
     assert all(not isinstance(v, mx.RealRoot) for _, v in cuartica.definiciones)
-    cubica = LP.inversa("1/(s^3+s+1)", trace=Trace())
+    cubica = laplace_inversa.inversa("1/(s^3+s+1)", trace=Trace())
     assert not cubica.aproximada and len(cubica.definiciones) >= 1
     assert all(not isinstance(v, mx.RealRoot) for _, v in cubica.definiciones)
-    racional = LP.inversa("1/(s^2+3*s+2)", trace=Trace())
+    racional = laplace_inversa.inversa("1/(s^2+3*s+2)", trace=Trace())
     assert not racional.aproximada and not racional.definiciones
     for tv in PUNTOS:
         esperado = cmath.exp(-tv).real - cmath.exp(-2 * tv).real
@@ -221,7 +224,7 @@ def test_inversa_quintica_calculadora_forma():
 
 
 def test_edo_caracteristico_quintico_exacto():
-    modos, descripcion = ED.base_homogenea(QUINTICO, Trace())
+    modos, descripcion = edo_lineal_constante.base_homogenea(QUINTICO, Trace())
     assert len(modos) == 5 and len(descripcion) == 5
     raices = _raices_dk(QUINTICO)
     for modo, r in zip(modos, raices):
@@ -230,14 +233,14 @@ def test_edo_caracteristico_quintico_exacto():
 
 
 def test_edo_general_quintica_homogenea():
-    r = ED.general(ED.leer("y''''' - 5*y''' + 4*y' - y = 0"), Trace())
+    r = edo_lineal_constante.general(edo_base.leer("y''''' - 5*y''' + 4*y' - y = 0"), Trace())
     assert not r.aproximada and r.metodo == "homogénea"
     assert len(r.homogenea) == 5 and len(r.definiciones) == 5 and len(r.simbolicos) == 5
     assert "raizpol" in mx.text(r.definiciones[0][1])
 
 
 def test_edo_general_quintica_no_homogenea():
-    r = ED.general(ED.leer("y''''' - 5*y''' + 4*y' - y = exp(t)"), Trace())
+    r = edo_lineal_constante.general(edo_base.leer("y''''' - 5*y''' + 4*y' - y = exp(t)"), Trace())
     assert not r.aproximada
     assert len(r.homogenea) == 5 and len(r.definiciones) == 5
     assert "exp(t)" in r.texto() or "-exp(t)" in r.texto()
@@ -245,12 +248,12 @@ def test_edo_general_quintica_no_homogenea():
 
 def test_edo_caracteristico_complejo_falla_cerrado():
     with pytest.raises(UnsupportedError, match="complejas"):
-        ED.base_homogenea(COMPLEJAS, Trace())
+        edo_lineal_constante.base_homogenea(COMPLEJAS, Trace())
 
 
 def test_edo_general_complejo_no_cae_al_camino_numerico():
     with pytest.raises(UnsupportedError):
-        ED.general(ED.leer("y''''' - y' - y = 0"), Trace())
+        edo_lineal_constante.general(edo_base.leer("y''''' - y' - y = 0"), Trace())
 
 
 # ---------------------------------------------------------------------------
@@ -264,13 +267,13 @@ def test_edo_general_complejo_no_cae_al_camino_numerico():
     (Fraction(1, 2), "y = 2/3*t*y' - 1/12*(y')^2"),
 ])
 def test_lagrange_casos_nombrados_verifican_por_sustitucion(lam, texto):
-    r = ED.primer_orden(texto)
+    r = edo_primer_orden.primer_orden(texto)
     assert r.tipo == "Lagrange (d'Alembert)" and r.explicita is not None
-    y, dy = r.explicita, ED._d(r.explicita, "t")
+    y, dy = r.explicita, edo_base._d(r.explicita, "t")
     # la ecuación original, con p = y′: y − (2/3)t·p − (λ/6)p² = 0
     residuo = mx.Add(mx.Sub(y, mx.Mul(mx.num(Fraction(2, 3)), mx.Mul(mx.Sym("t"), dy))),
                      mx.Mul(mx.num(Fraction(lam) / 6), mx.Pow(dy, mx.Num(2))))
-    assert ED._eq0(residuo)                       # identidad exacta
+    assert edo_base._eq0(residuo)                       # identidad exacta
     for tv in (0.2, 0.6, 1.3):
         for cv in (0.7, 1.4):
             v = mx.valor_real(residuo, {"t": tv, "C": cv})
@@ -278,39 +281,39 @@ def test_lagrange_casos_nombrados_verifican_por_sustitucion(lam, texto):
 
 
 def test_lagrange_solucion_explicita_nombrada():
-    r = ED.primer_orden("y = 2/3*t*y' - 1/6*(y')^2")
+    r = edo_primer_orden.primer_orden("y = 2/3*t*y' - 1/6*(y')^2")
     u = mx.Root(2, mx.Add(mx.Num(1), mx.Mul(mx.Num(4), mx.Mul(mx.Sym("C"), mx.Sym("t")))))
     esperado = mx.Div(mx.Mul(mx.Pow(mx.Sub(u, mx.Num(1)), mx.Num(2)),
                              mx.Add(mx.Mul(mx.Num(2), u), mx.Num(1))),
                       mx.Mul(mx.Num(24), mx.Pow(mx.Sym("C"), mx.Num(2))))
-    assert ED._eq0(mx.Sub(r.explicita, esperado))
+    assert edo_base._eq0(mx.Sub(r.explicita, esperado))
     assert "solución singular" in " ".join(r.pasos)
 
 
 def test_lagrange_equivalente_escalado():
-    a = ED.primer_orden("y = 2/3*t*y' - 1/6*(y')^2")
-    b = ED.primer_orden("2*y = 4/3*t*y' - 1/3*(y')^2")
-    assert b.tipo == a.tipo and ED._eq0(mx.Sub(a.explicita, b.explicita))
+    a = edo_primer_orden.primer_orden("y = 2/3*t*y' - 1/6*(y')^2")
+    b = edo_primer_orden.primer_orden("2*y = 4/3*t*y' - 1/3*(y')^2")
+    assert b.tipo == a.tipo and edo_base._eq0(mx.Sub(a.explicita, b.explicita))
 
 
 def test_lagrange_no_reconoce_potencia_cubica_de_yprima():
     with pytest.raises(UnsupportedError, match="sin método exacto"):
-        ED.primer_orden("y = 2/3*t*y' - (y')^3")
+        edo_primer_orden.primer_orden("y = 2/3*t*y' - (y')^3")
 
 
 def test_lagrange_lambda_cero_falla_cerrado():
     with pytest.raises(UnsupportedError, match="λ = 0"):
-        ED._lagrange(ED.leer("y = 2/3*t*y'"))
+        edo_primer_orden._lagrange(edo_base.leer("y = 2/3*t*y'"))
 
 
 def test_lagrange_coeficiente_irracional_falla_cerrado():
     with pytest.raises(UnsupportedError):
-        ED.primer_orden("y = 2/3*t*y' - sqrt(2)*(y')^2")
+        edo_primer_orden.primer_orden("y = 2/3*t*y' - sqrt(2)*(y')^2")
 
 
 def test_lagrange_entrada_no_primer_orden():
     with pytest.raises(ValidationError, match="BAD_INPUT"):
-        ED.primer_orden("y'' = t")
+        edo_primer_orden.primer_orden("y'' = t")
 
 
 def test_lagrange_calculadora_forma():
@@ -321,7 +324,7 @@ def test_lagrange_calculadora_forma():
 
 def test_trazas_documentan_la_hipotesis_en_espanol():
     tr = Trace()
-    ED.primer_orden("y = 2/3*t*y' - 1/6*(y')^2", trace=tr)
+    edo_primer_orden.primer_orden("y = 2/3*t*y' - 1/6*(y')^2", trace=tr)
     reglas = {s.rule for s in tr.steps}
     assert {"edo1.lagrange.hipotesis", "edo1.lagrange.derivada",
             "edo1.lagrange.singular", "edo1.lagrange.sustitucion"} <= reglas
@@ -329,5 +332,5 @@ def test_trazas_documentan_la_hipotesis_en_espanol():
     assert "racional no nulo" in etiqueta and "términos extraños" in etiqueta
 
     tr2 = Trace()
-    LP.inversa("1/(s^5-5*s^3+4*s-1)", trace=tr2)
+    laplace_inversa.inversa("1/(s^5-5*s^3+4*s-1)", trace=tr2)
     assert "laplace.abel" in {s.rule for s in tr2.steps}

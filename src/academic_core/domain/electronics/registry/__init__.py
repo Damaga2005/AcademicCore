@@ -14,7 +14,7 @@ from academic_core.domain.electronics.concepts import CONCEPTS
 from academic_core.domain.electronics.equations import EQUATIONS, GENERAL_LAWS
 from academic_core.domain.electronics.models import MODELS
 from academic_core.domain.electronics.procedures import PROCEDURES
-from academic_core.domain.electronics.types import Generality, RelationType
+from academic_core.domain.electronics.types import Generality
 
 # Deterministic mapping: a matched B8 topology -> ordered concept candidates.
 # Built from each concept's declared `topologies` (single source of truth),

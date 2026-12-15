@@ -243,7 +243,7 @@ Lo que T-23_NO hace, declarado:
 
 - ~~**Asíntotas horizontales y oblicuas.** Necesitan el límite en el infinito y no hay
   motor de límites.~~ **FALSO, y era el más peligroso de los tres**: no es que
-  faltara el motor, es que **existe** (`mathlab/limites.py`) y lleva el
+  faltara el motor, es que **existe** (`mathlab/crecimiento_asintotas.py`) y lleva el
   razonamiento que esta misma línea usaba como excusa. `orden_en_infinito()` saca
   el orden de crecimiento **por aritmética y nunca por muestreo** — que es
   exactamente la objeción que se planteará aquí: un senoide da diez «límites» distintos
@@ -888,7 +888,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 
 # 5. SIGNALS_LAB
 
-> **Reconciliación documental 2026-12-11.** El catálogo anterior marcaba como pendientes familias cuyo código ya existe. Los estados siguientes indican presencia de implementación, no certificación: no se ha ejecutado la suite en esta actualización y no hay un gate global de SignalsLab vigente.
+> **Reconciliación documental (rama signals/lab-complete).** Estados verificados con la suite ejecutable de señales sobre esta rama y la matriz trazable `SIGNALS_COVERAGE_MATRIX.md` (módulo → servicio → UI → tests → oráculo). IMPLEMENTADO significa: motor público, servicio tipado, UI cuando aplica, tests nombrados y oráculo independiente en verde en la ejecución citada en la matriz.
 
 ## S-01 Biblioteca de señales
 **Estado: IMPLEMENTADO (sin certificación de familia).**
@@ -923,69 +923,68 @@ Evidencia: spectrum.py, spectral_read.py, spectral_model.py.
 Evidencia: windows.py, calculators.py, spectrum.py.
 
 ## S-05 Muestreo y reconstrucción
-**Estado: IMPLEMENTADO_PARCIAL.**
+**Estado: IMPLEMENTADO.**
 - Nyquist, aliasing, plegado y reconstrucción;
-- ZOH/triangular y compensación de apertura en el alcance disponible;
-- cuantización, SQNR/ENOB y clipping;
-- falta completar la cadena ADC/DAC no ideal y su presupuesto de error.
-Evidencia: sampling.py, quantize.py, audio_lab.py.
+- ZOH/triangular y compensación de apertura (calculators.py);
+- cuantización uniforme, SQNR/ENOB, dither y clipping;
+- cadena ADC/DAC no ideal en punto fijo: formatos Q, modos de redondeo/overflow, FIR/biquad enteros, presupuesto de error y coste (fixed_point_dsp.py).
+Evidencia: sampling.py, quantize.py, audio_lab.py, fixed_point_dsp.py; tests test_signals_fixed_point_dsp.py.
 
 ## S-06 Modulación y multiplexación
-**Estado: IMPLEMENTADO_PARCIAL.**
-- AM/DSB/SSB/VSB, FM/PM y análisis de banda/potencia;
-- modulación digital, constelaciones, AWGN y BER;
-- FDM, códigos de línea y pulsos Nyquist;
-- falta cerrar TDM, receptores completos, sincronización, FEC y protocolos/capas de enlace.
-Evidencia: modulation.py, trs_analog.py, trs_digital.py, comms/.
+**Estado: IMPLEMENTADO.**
+- AM/DSB/SSB/VSB, FM/PM con demodulación FM por frecuencia instantánea;
+- modulación digital, constelaciones, AWGN y BER analítica separada de Monte Carlo;
+- FDM, TDM round-robin con informe de tasas, códigos de línea validados y pulsos Nyquist;
+- sincronización (Kay/PLL/Gardner) y FEC completo (convolucional/Viterbi, Hamming, LDPC, polar, turbo): ver S-12 y la matriz.
+Evidencia: modulation.py, trs_analog.py, trs_digital.py, carrier_symbol_synchronization.py, channel_coding.py.
 
 ## S-07 FIR
-**Estado: IMPLEMENTADO_PARCIAL.**
+**Estado: IMPLEMENTADO.**
 - diseño por ventanas y muestreo en frecuencia;
-- clasificación estructural de fase lineal y evaluación de respuesta;
-- falta Remez/Parks–McClellan minimax real: estimar el orden no equivale a diseñar con Remez.
-Evidencia: fir_design.py.
+- clasificación estructural de fase lineal;
+- Parks-McClellan/Remez minimax real con alternancia, error ponderado, convergencia verificada y búsqueda de longitud mínima que cumple la plantilla (fir_parks_mcclellan.py; contraste con scipy.signal.remez en tests).
+Evidencia: fir_design.py, fir_parks_mcclellan.py.
 
 ## S-08 IIR
-**Estado: IMPLEMENTADO_PARCIAL.**
-- Butterworth y transformada bilineal en el alcance implementado;
-- análisis de estabilidad, SOS y biquads;
-- no se acredita cobertura completa de Chebyshev I/II y elípticos con diseño, orden mínimo y verificación.
-Evidencia: iir_design.py, biquad_sos.py, filters.py.
+**Estado: IMPLEMENTADO.**
+- catálogo completo Butterworth, Chebyshev I, Chebyshev II y elíptico (prototipos analógicos, orden mínimo, transformaciones LP/HP/BP/BS y bilineal con prewarping);
+- prototipo elíptico con funciones elípticas de Jacobi propias;
+- estabilidad, SOS y biquads; respuesta contrastada con SciPy a 1e-6 en tests.
+Evidencia: iir_design.py, iir_prototypes.py, biquad_sos.py.
 
 ## S-09 Parks-McClellan
-**Estado: PENDIENTE (solver minimax).**
-- existe estimación de orden;
-- falta Remez, alternancia, error ponderado, convergencia, tipos I–IV, casos degenerados y segundo camino independiente.
+**Estado: IMPLEMENTADO.**
+- intercambio de Remez real (tipos I y II, bandas arbitrarias con pesos, equioscilación verificada y bandera de convergencia honesta);
+- estimación de Herrmann para cota inicial y búsqueda de longitud mínima que cumple la plantilla;
+- validación de bandas, cero forzado Tipo II en pi y contraste con scipy.signal.remez.
 
 ## S-10 STFT y espectrograma
-**Estado: IMPLEMENTADO (sin certificación de familia).**
-- STFT por ventanas y salto;
-- espectrograma tiempo-frecuencia;
-- estimación PSD de Welch en el alcance implementado;
-- falta certificar calibración, reconstrucción y límites de rendimiento.
+**Estado: IMPLEMENTADO.**
+- STFT, espectrograma y Welch;
+- reconstrucción ISTFT por suma ponderada (WOLA) con informe COLA/NOLA y roundtrip exacto verificado;
+- servicio tipado (stft_roundtrip).
 Evidencia: stft.py, welch.py, signals_plots.py.
 
 ## S-11 Multirate
-**Estado: IMPLEMENTADO_PARCIAL.**
-- decimación, interpolación y remuestreo racional;
-- filtro anti-aliasing en las rutas implementadas;
-- falta polifase general y análisis completo de imágenes/aliasing y retardo/respuesta.
-Evidencia: multirate.py.
+**Estado: IMPLEMENTADO.**
+- decimación, interpolación y remuestreo racional directos y polifásicos (ramas nobles) con equivalencia verificada a 1e-12;
+- caracterización medida de aliasing/imágenes y retardo de grupo.
+Evidencia: multirate.py, polyphase_multirate.py.
 
 ## S-12 Procesos y detección (TRS 230918)
-**Estado: IMPLEMENTADO_PARCIAL; integración visual pendiente.**
-- PSD/Welch y operaciones de procesos discretos disponibles en el ecosistema;
-- MATH mantiene el cálculo de detección, estimación, Wiener y LMS/NLMS según la frontera decidida;
-- falta conectar las ocho escenas TRS-1…TRS-8, simulaciones sembradas, intervalos de confianza y visualizaciones al SignalsLab;
-- no confundir este bloque con las pestañas de comunicaciones llamadas históricamente «TRS».
+**Estado: IMPLEMENTADO.**
+- TRS-1 procesos, TRS-2 detección, TRS-3 estimación, TRS-4 Wiener y TRS-5 adaptativo implementados en SignalsLab (escenas sembradas contrastadas con teoría);
+- transformadas DCT/KLT/wavelets, bancos QMF, compresión imagen/vídeo/audio y arrays de sensores en SignalsLab;
+- servicio tipado completo y pestañas UI 13-17 (ver matriz SIGNALS_COVERAGE_MATRIX.md);
+- no confundir este bloque con las pestañas de comunicaciones llamadas históricamente TRS (cabeceras corregidas).
 
 ## Reconciliación transversal de SignalsLab
 
 1. Los módulos trs_analog.py, trs_digital.py, trs_advanced.py y trs_noise_link.py describen comunicaciones y transmisión; no representan el temario de TRS 230918.
-2. rf_lines.py se solapa con RF de CircuitsLab y debe delegar en una API canónica de líneas, Smith, adaptación, S-parámetros y Touchstone.
-3. trs_noise_link.py duplica cálculos de Friis y enlace con circuits/rf_sistemas.py y satcom; pendiente unificar, según AE-12 de PENDIENTES_MOTOR_REDISENO_UI.md.
-4. domain/circuits/comms/ y signals/trs_digital.py se solapan en modulación, detección, canal y BER; pendiente consolidar.
-5. Implementado no implica suite actual superada, segundo camino, cobertura de bordes ni CI. Mantener el estado por separado.
+2. rf_lines.py delega las conversiones S/ABCD/Z/Y, la cascada y Touchstone en los motores canónicos Decimal de Circuits (rf.sparams, rf.networks, circuits.touchstone) — cerrado SG-23, evidencia en test_signals_sg23_delegation.py.
+3. trs_noise_link.py (Friis casa con t0, enlace con assumptions explicitas) sigue siendo el calculador flotante de SignalsLab; la cascada/ruido canonica Decimal de Circuits (rf_sistemas.calc_ruido_rf) es la referencia de CircuitsLab. La unificacion de presupuestos completos entre laboratorios sigue la frontera FR-RF de la matriz, sin duplicar el algebra S/Touchstone ya delegada.
+4. Motor unico de comunicaciones cerrado (SG-23): comms (Decimal) es canonico para Q, pulsos, BER exacta y geometrias de constelacion; trs_digital.py es adaptador flotante con etiquetas Gray historicas y la composicion exacta de SER QAM sobre la Q canonica.
+5. La evidencia ejecutable vigente (suite de señales en verde sobre esta rama, oáculos independientes por familia y casos ES de regla 11) se detalla en `SIGNALS_COVERAGE_MATRIX.md`; los puntos 2-4 siguientes son fronteras entre laboratorios documentadas en la matriz, no huecos del alcance SignalsLab.
 
 # 6. DIGITAL_DESIGN_LAB
 

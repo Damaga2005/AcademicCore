@@ -16,7 +16,7 @@ import pytest
 from academic_core.domain.circuits.mathlab import dominio as D
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import ramas as R
-from academic_core.domain.circuits.mathlab import trig
+from academic_core.domain.circuits.mathlab import trig_motor_reglas
 
 
 # ---------------------------------------------------------------------------
@@ -28,7 +28,7 @@ from academic_core.domain.circuits.mathlab import trig
                                    "sinh(asinh(u))", "cosh(acosh(u))",
                                    "tanh(atanh(u))"])
 def test_la_composicion_directa_se_reduce(origen):
-    assert mx.text(trig.simplify(mx.parse(origen))) == "u"
+    assert mx.text(trig_motor_reglas.simplify(mx.parse(origen))) == "u"
 
 
 @pytest.mark.parametrize("nombre,hipotesis", [
@@ -51,12 +51,12 @@ def test_cada_identidad_directa_declara_su_condicion(nombre, hipotesis):
                                    "asinh(sinh(x))"])
 def test_el_motor_no_se_traga_la_identidad_falsa(origen):
     """The bug this guards against, which the engine actually had once."""
-    assert mx.text(trig.simplify(mx.parse(origen))) == texto(origen)
+    assert mx.text(trig_motor_reglas.simplify(mx.parse(origen))) == texto(origen)
 
 
 def test_el_motor_no_se_traga_la_identidad_falsa_tampoco_en_expansion():
-    for objetivo in (trig.expand, trig.product_to_sum, trig.sum_to_product,
-                     trig.reduce_powers):
+    for objetivo in (trig_motor_reglas.expand, trig_motor_reglas.product_to_sum, trig_motor_reglas.sum_to_product,
+                     trig_motor_reglas.reduce_powers):
         assert mx.text(objetivo(mx.parse("asin(sin(x))"))) == "asin(sin(x))"
 
 

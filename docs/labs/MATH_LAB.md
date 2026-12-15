@@ -381,7 +381,7 @@ Respaldo **E**: Electromagnetismo (9 exámenes revisados; el mismo problema de l
 
 **Fracciones racionales multivariable** (`mathlab/racional.py`, operación `racional`): mcd de polinomios en varias variables (contenido y parte primitiva recursivos, sucesión de pseudorrestos primitivos), forma normal en términos mínimos —`(s² − a²)/(s − a) = s + a`—, ganancia, ceros y polos en la variable elegida: grado 1 y 2 con coeficientes simbólicos (raíz exacta del discriminante cuando es un cuadrado de polinomio, `K/(s(s+a))` → polos `0` y `−a`), polos complejos conjugados, cúbicas y bicuadradas numéricas por el buscador de ecuaciones. **Discusión por casos** del discriminante con el factor positivo apartado: en `1/(LCs² + RCs + 1)` decide el signo de `C·R² − 4·L`. Comprobado contra `sympy.cancel` en 144 funciones aleatorias y contra `sympy.gcd` en 145 pares.
 
-**Motor lineal con el cuerpo como parámetro** (`mathlab/lineal.py`, operación `lineal`): Gauss-Jordan con cada operación de fila escrita, rango, determinante, inversa, núcleo y sistemas por Rouché–Frobenius sobre ℚ, ℂ (exacto, como ℚ(i)), ℝ (coma flotante con pivoteo parcial y tolerancia declarada; el sello baja a «solo numérico» y avisa de que el rango es una decisión numérica), GF(p) (`p` primo comprobado; GF(4) se rechaza) y GF(2ᵐ) (polinomio módulo comprobado irreducible; por defecto los primitivos habituales, p. ej. `x³+x+1`). Segundo camino: Laplace para el determinante (n ≤ 6), `A·A⁻¹ = I`, `A·v = 0` y sustitución. Contrastado con SymPy sobre ℚ y con recuento exhaustivo del núcleo sobre GF(2), GF(3) y GF(5), sin discrepancias. Ejemplo: `[[2,1],[1,2]]` tiene det 3 en ℚ y es singular en GF(3). ℂ contrastado con SymPy; ℝ con el rango exacto de SymPy sobre las mismas matrices racionales; GF(2ᵐ) con los axiomas de cuerpo y el recuento del núcleo.
+**Motor lineal con el cuerpo como parámetro** (`mathlab/lineal_sobre_cuerpo.py`, operación `lineal`): Gauss-Jordan con cada operación de fila escrita, rango, determinante, inversa, núcleo y sistemas por Rouché–Frobenius sobre ℚ, ℂ (exacto, como ℚ(i)), ℝ (coma flotante con pivoteo parcial y tolerancia declarada; el sello baja a «solo numérico» y avisa de que el rango es una decisión numérica), GF(p) (`p` primo comprobado; GF(4) se rechaza) y GF(2ᵐ) (polinomio módulo comprobado irreducible; por defecto los primitivos habituales, p. ej. `x³+x+1`). Segundo camino: Laplace para el determinante (n ≤ 6), `A·A⁻¹ = I`, `A·v = 0` y sustitución. Contrastado con SymPy sobre ℚ y con recuento exhaustivo del núcleo sobre GF(2), GF(3) y GF(5), sin discrepancias. Ejemplo: `[[2,1],[1,2]]` tiene det 3 en ℚ y es singular en GF(3). ℂ contrastado con SymPy; ℝ con el rango exacto de SymPy sobre las mismas matrices racionales; GF(2ᵐ) con los axiomas de cuerpo y el recuento del núcleo.
 
 **Distribuciones con área** (`mathlab/distribuciones.py`, operación `distribucion`): sumas de términos con `delta(…)`, sus derivadas `delta'(…)`, `delta''(…)` (hasta orden 4), `u(…)`/`escalon(…)` y funciones ordinarias, con posiciones **exactas** también irracionales (`δ(t² − 2)` está en `±√2`); `δ⁽ᵏ⁾(a·t − b) = δ⁽ᵏ⁾(t − b/a)/(aᵏ·|a|)`, cribado `f(t)·δ(t − t₀) = f(t₀)·δ(t − t₀)` y su forma de Leibniz para `δ⁽ᵏ⁾`; `δ(g(t)) = Σ δ(t − tᵢ)/|g′(tᵢ)|` sobre las raíces reales simples de `g` (raíz múltiple: no definida, se dice); `u(g(t))` no lineal como intervalos donde `g > 0`; productos de escalones y `δ·u` (si la delta cae en el salto hay que declarar `u(0)`); la derivada de `δ⁽ᵏ⁾` es `δ⁽ᵏ⁺¹⁾`; derivada de una función con saltos (cada salto es una delta cuya área es el salto); integrales que cruzan deltas (una delta justo en un límite exige declarar si cuenta entera, nada o la mitad); convolución con un tren finito de deltas; transformada de un tren `Σ δ(t − kT)` con la convención `f` u `ω` (§5.11). Segundo camino: `∫ D′ = incremento de D` contando las deltas, y en los tests una gaussiana estrecha integrada numéricamente (`δ(g)` y `δ′`). Rechaza con motivo `δ·δ`, `δ⁽ᵏ⁾(g)` con `k ≥ 1` y `g` no lineal, `δ(g)` en raíz múltiple y una delta dentro de otra función o dividiendo.
 
@@ -405,7 +405,7 @@ Respaldo **E**: Electromagnetismo (9 exámenes revisados; el mismo problema de l
 
 **Y sobre lo que faltaba después (2026-10-11).** Los cuatro casos de «sigue sin hacerse» están cerrados, menos uno:
 
-- **x⁴ + 2 y compañía (s irracional).** Aritmética exacta en torres cuadráticas (`mathlab/algebraico.py`): `Torre` encadena generadores √a, √(b₀+b₁√a) y un tercero; `Elem` son sus coordenadas con +, −, ×, ÷ exactos, y la inversa sale por eliminación gaussiana sobre la propia tabla de multiplicación, no de fórmulas escritas a mano. El camino es `_integra_bicuadrada_algebraica`: con P = 0 los dos discriminantes coinciden y solo hace falta un radical anidado, α = √(2√Q). Salen x⁴+2, x⁴+3, x⁴+5, x⁴+6, hasta el cuarto orden.
+- **x⁴ + 2 y compañía (s irracional).** Aritmética exacta en torres cuadráticas (`mathlab/numeros_algebraicos.py`): `Torre` encadena generadores √a, √(b₀+b₁√a) y un tercero; `Elem` son sus coordenadas con +, −, ×, ÷ exactos, y la inversa sale por eliminación gaussiana sobre la propia tabla de multiplicación, no de fórmulas escritas a mano. El camino es `_integra_bicuadrada_algebraica`: con P = 0 los dos discriminantes coinciden y solo hace falta un radical anidado, α = √(2√Q). Salen x⁴+2, x⁴+3, x⁴+5, x⁴+6, hasta el cuarto orden.
 - **Denominadores que solo se parten sobre una extensión.** `_factoriza_extension` busca factores sobre ℚ(√d) para radicandos pequeños, de la forma x^grado + b·x^(grado−2) + c con b = r + s·√d; el 0 entra entre los candidatos aunque no sea divisor, porque en x⁸+1 el coeficiente que hace falta es b = √2 = 0 + √2. `_fracciones_extension` resuelve el sistema de coeficientes **sobre la torre** (`_resuelve_campo`), no sobre ℚ. Resultado: **x⁸ + 1**, que es irreducible sobre ℚ y se parte en (x⁴+√2·x²+1)(x⁴−√2·x²+1), con un solo radical anidado por factor. El truco que lo hace posible es que (2s−P)(2s+P) = 4s² − P²: si ese producto tiene raíz cuadrada en la torre, un único generador más da los dos radicantes a la vez (`_integra_bicuadrada_ext`).
 - **Factores repetidos.** Reducción de Hermite (`_hermite`): con D = ∏Pᵢ^mᵢ se escribe N/D = (X/D_s)′ + Y/D_r, un sistema lineal con deg D incógnitas cuyo lado izquierdo es una derivada exacta. Sale (x⁴+1)², (x⁴+2)², (x⁴+1)³, (x⁴+1)⁴, (x²+x+1)⁴ y mezclas de repetido con irreducible. Verificado derivando la respuesta en cinco puntos contra SymPy sobre 19 denominadores, con un error máximo de 8.9·10⁻¹⁶, y además rehaciendo la identidad N/D = (X/D_s)′ + Y/D_r sobre polinomios.
 - **x³ + a: la raíz cúbica exacta.** x³ + a = (x − r)(x² + rx + r²) con r = ∛(−a), y el segundo factor tiene discriminante −3r² < 0, así que detrás entra la tabla de siempre. Los tres coeficientes salen de igualar coeficientes en N/(x³+a) = C/(x−r) + (Dx+E)/(x²+rx+r²): C = (n₀+n₁r+n₂r²)/(3r²), D = n₂−C, E = n₁+n₂r−2Cr. Cubre x³−2, x³+2, x³+3, x³−5, x³−7, x³+11 con numerador de grado ≤ 2, verificado derivando en cinco puntos con SymPy contra la raíz cúbica **real** (`sp.real_root`, no (−a)^(1/3), que da un complejo y no es la raíz que se integral). **Lo que esto no es**: una torre cúbica. r se usa como radical escrito, sin aritmética en el cuerpo que genera.
@@ -453,7 +453,7 @@ Respaldo **E**: Electromagnetismo (9 exámenes revisados; el mismo problema de l
 
 **El escalón en la convolución.** `distribucion` con `f: "u(t-1)"` daba `PARSE_ERROR`: `u` solo se entendía dentro de `expr`. No se registró `u` en la tabla global del parser porque `u` es una variable muda legítima en `en_coordenadas` e `integracion._cambio`, y hacerlo habría roto `∫exp(−u²)du`. Se acotó a la convolución, donde `f` es una señal y no lleva mudas (`distribuciones.normaliza_escalon`). `u`, `escalon`, `heaviside` y `Heaviside` dan ahora el mismo resultado.
 
-**Limpieza.** Los 18 avisos de pyflakes acumulados están resueltos: 6 imports sin uso (`QIcon`, `functools`, `itertools`, dos `RZ`, y `V`/`ES`/`LM` en `varias.py`), 5 variables muertas en `series_numericas.py` y una en el oráculo, 3 f-strings sin marcadores, y un `as exc` innecesario. `pyflakes` sale limpio sobre los nueve archivos.
+**Limpieza.** Los 18 avisos de pyflakes acumulados están resueltos: 6 imports sin uso (`QIcon`, `functools`, `itertools`, dos `RZ`, y `V`/`ES`/`LM` en `varias.py`), 5 variables muertas en `convergencia_series.py` y una en el oráculo, 3 f-strings sin marcadores, y un `as exc` innecesario. `pyflakes` sale limpio sobre los nueve archivos.
 
 **`.gitignore`.** La lista de pendientes daba por cubierto lo que no lo estaba: `guias_upc/` (53 PDF, 4 MB, material de la UPC) y las herramientas locales `.agents/` y `skills-lock.json` no estaban ignoradas, de modo que un `git add -A` las subía al repo público. Ahora sí, más `*.pdf` como red de seguridad.
 
@@ -1973,7 +1973,7 @@ El usuario aprobó la propuesta de cada informe. Donde la propuesta nombraba «M
 
 Los temas previamente catalogados como «Fuera de alcance en v2» por decisión D11 están **implementados en alcance acotado y registrados** en MathLab (2026-10-14) bajo el contrato formal de §5.9 y §8.4: sus muestras canónicas pasan el certificador de dominio (`pulido`, §8.4). Esto **no** afirma corrección para toda entrada, cobertura exhaustiva de las familias ni certificación general (AGENTS.md, reglas 1-2); la nota de cierre de este documento sigue vigente. Permanecen fuera las competencias de otros laboratorios (SIGNALS_LAB y CIRCUITS_LAB, §16) y los límites residuales de D11:
 
-1. **Variable compleja analítica (`compleja.py`):**
+1. **Variable compleja analítica (`analisis_complejo.py`):**
    - Residuos analíticos de polos simples y múltiples: $\text{Res}(f, z_0) = \frac{1}{(m-1)!} \lim_{z \to z_0} \frac{d^{m-1}}{dz^{m-1}} [(z-z_0)^m f(z)]$.
    - Expansión en serie de Laurent (parte regular y parte principal).
    - Integrales de contorno cerradas mediante el Teorema de los Residuos: $\oint_\gamma f(z) dz = 2\pi i \sum \text{Res}(f, z_k)$.
@@ -2738,7 +2738,7 @@ no un hueco de esta.
 
 ## Capacidad implementada — continuidad, derivabilidad y diferenciabilidad (2026-10-13)
 
-Calculadora `diferenciabilidad` (`mathlab/diferenciabilidad.py`), bloque 2:
+Calculadora `diferenciabilidad` (`mathlab/estudio_diferenciabilidad.py`), bloque 2:
 
 | `calculo` | Qué hace | Segundo camino |
 |---|---|---|
@@ -2807,4 +2807,100 @@ Trazabilidad completa en `COVERAGE_CATALOG.md`, M-06 (IDs M-06.00 a M-06.24). Qu
 - **Contratos nuevos.** `rn` (cap. 0–1), `multivar.continuidad|diferenciable` (cap. 2–3), `vectorial.tangente_curva|plano_tangente` (cap. 4), `multiple.leibniz|cambio_variables` (cap. 6). Cada uno devuelve «no decidido» cuando no hay prueba, con sello `solo_numerico` y el aviso de que no se afirma ni se niega.
 - **Quínticas.** La operación `quintica` da la fórmula por radicales cuando el grupo es resoluble y prueba que no existe cuando no lo es (resolvente séxtica sin raíz entera).
 - **Límite conocido.** El PDF de los apuntes no se pudo inspeccionar; nada de M-06 está CERTIFICADO.
+
+## Mapa de módulos (escisiones y renombrados)
+
+Cada archivo de `src/academic_core/domain/circuits/mathlab/` lleva en su docstring
+su referencia `Spec:` y qué incluye (`Incluye:`). Los nombres antiguos se conservan
+como shims de compatibilidad que reexportan el contenido nuevo; las procedencias
+(oleadas ML-n, tandas) quedan solo en los docstrings, nunca en nombres de archivo.
+
+### Renombrados por oleada (paso 1)
+
+| Antes | Ahora |
+|---|---|
+| `calculadoras_ml9.py` | `calculadoras_probabilidad.py` |
+| `calculadoras_ml10.py` | `calculadoras_ejercicios.py` |
+| `calculadoras_ml11.py` | `calculadoras_pulido.py` |
+| `calculadoras_ml14.py` | `calculadoras_senales.py` |
+| `calculadoras_ml15.py` | `calculadoras_polarizacion.py` |
+| `calculadoras_ml16.py` | `calculadoras_campos.py` |
+| `calculadoras_ml17.py` | `calculadoras_discreta_codigos_informacion.py` |
+| `calculadoras_ml18.py` | `calculadoras_deteccion.py` |
+| `calculadoras_ml19.py` | `calculadoras_aprende.py` |
+| `calculadoras_ml20.py` | `calculadoras_refuerzo.py` |
+| `calculadoras_ml21.py` | `calculadoras_finanzas.py` |
+| `calculadoras_ml22.py` | `calculadoras_fisica.py` |
+| `calculadoras_ml23.py` | `calculadoras_elemental.py` |
+| `calculadoras_ml24.py` | `calculadoras_cotas_sup_inf.py` |
+| `calculadoras_ml25.py` | `calculadoras_euler_grandes_numeros.py` |
+| `calculadoras_ml28.py` | `calculadoras_grupos.py` |
+| `calculadoras_ml29.py` | `calculadoras_demostracion.py` |
+
+### Escisión del mega-archivo (paso 2)
+
+- `calculators.py` → shim + `calculadoras_base.py` y un `calculadoras_<tema>.py` por
+  bloque (derivadas, lineal, multivariable, limites, series, teoremas, ecuaciones,
+  integrales, transformadas, vectores/matrices, factorizar y colas por operación).
+
+### Escisiones §17 (paso 3)
+
+- `cristalografia_fiabilidad.py` → `cristalografia.py` + `fiabilidad.py` (+ base)
+- `robotica_control.py` → `robotica_cinematica.py` + `control_pid.py` + `filtro_kalman.py` (+ base)
+- `fisica.py` → `mecanica_potencial.py`, `mecanica_rigida.py`, `termodinamica_gases.py`, `mecanica_orbital.py`, `mecanica_estadistica.py` (+ `fisica_base.py`)
+- `codigos.py` → `cifrado_clasico.py`, `hash_modular.py`, `campos_gf2m.py`, `polinomios_gfp.py`, `codigos_correccion.py`, `criptografia_claves.py`, `privacidad_datos.py` (+ `codigos_base.py`)
+- `discreta.py` → `logica_proposicional.py`, `conjuntos.py`, `binomio.py`, `recurrencias.py`, `optimizacion_discreta.py`, `complejidad_asintotica.py` (+ `discreta_base.py`)
+- `aprende.py` → `optimizacion_regresion.py`, `clustering_arboles_pca.py`, `redes_neuronales.py`, `grafo_computacion.py`, `modelos_generativos.py` (+ `aprende_base.py`)
+
+### Tríos desambiguados (paso 4)
+
+- `limite.py` → `limites_termino_principal.py`; `limites.py` → `crecimiento_asintotas.py`; `limites_metodos.py` → `procedimiento_limites.py`
+- `series.py` → `taylor_maclaurin.py`; `series_numericas.py` → `convergencia_series.py`; `serie_formal.py` → `coeficientes_taylor_formal.py`
+
+### Pares ambiguos (paso 5)
+
+- `complejos.py` → `numeros_complejos.py`; `compleja.py` → `analisis_complejo.py`
+- `algebra.py` → `algebra_lineal.py`; `algebraico.py` → `numeros_algebraicos.py`; `lineal.py` → `lineal_sobre_cuerpo.py`
+- `poly.py` → `polinomios_multivariables.py`; `polynomials.py` → `polinomios_una_variable.py`
+- `diferencial.py` → `geometria_local_rn.py`; `diferenciabilidad.py` → `estudio_diferenciabilidad.py`; `continuidad.py` → `precondiciones_barrow.py`
+- `calculadoras_dem.py` → `calculadoras_demostraciones.py`; `latex_e01.py` → `latex_pasos_symbolic.py`
+
+### Motores grandes escindidos (paso 6)
+
+- `limites_termino_principal.py` → `limites_base.py` + `limites_pliega_tasas.py` + `limites_motor.py` (el motor sigue junto: término principal y límite son recursión mutua)
+- `trig.py` → `trig_base.py`, `trig_pitagoras_razones.py`, `trig_doble_triple_medio.py`, `trig_hiperbolicas.py`, `trig_directas.py`, `trig_expandir.py`, `trig_medio_radicales.py`, `trig_motor_reglas.py`
+- `edo.py` → `edo_base.py`, `edo_lineal_constante.py`, `edo_pvi_laplace.py`, `edo_primer_orden.py`, `edo_sistemas.py`, `edo_oscilador_convolucion.py`, `edo_metodos_generales.py`
+- `ecuaciones.py` → `ecuaciones_base.py`, `ecuaciones_casos.py`, `ecuaciones_directas.py`, `ecuaciones_fase.py`, `ecuaciones_sustitucion.py`, `ecuaciones_raices.py`, `ecuaciones_verificacion.py`
+- `primitivas.py` → `primitivas_base.py`, `primitivas_factorizacion.py`, `primitivas_extension_cuartico.py`, `primitivas_fracciones_integracion.py`, `primitivas_sustitucion.py`
+- `multiple.py` → `multiple_base.py`, `multiple_integrando.py`, `multiple_primitiva.py`, `multiple_iterada_coordenadas.py`, `multiple_cuadratura.py`, `multiple_cambio_orden.py`, `multiple_aplicaciones.py`, `multiple_cambio_variables.py`
+
+### Motores grandes (continuación)
+
+- `algebra_lineal.py` → `algebra_lineal_base.py`, `autovalores_exactos.py`, `diagonalizacion.py`, `gram_schmidt_proyectores.py`, `descomposicion_svd.py`, `factores_bloques.py`, `conicas_cuadricas.py`
+- `varias.py` → `varias_base.py`, `limites_direccionales.py`, `calculo_hessiano.py`, `criticos_taylor_lagrange.py`, `extremos_recinto.py`
+- `pruebas.py` → `pruebas_base.py` (con parseo), `pruebas_induccion.py`, `pruebas_canon_recurrencia.py`, `pruebas_raiz.py`, `pruebas_verifica.py`
+- `mvexpr.py` → `mvexpr_base.py`, `expresiones_ast.py`, `mvexpr_parser.py`, `mvexpr_walk.py`, `mvexpr_valor_exacto.py`, `mvexpr_evaluacion_especiales.py`, `mvexpr_presentacion.py`, `mvexpr_symbolic.py`
+- `distribuciones.py` → `distribuciones_base.py`, `distribuciones_lectura.py`, `distribuciones_derivada_integral.py`, `distribuciones_convolucion.py`, `distribuciones_criba_abstracta.py`
+- `teoremas_calculo.py` → `teoremas_calculo_base.py` + un módulo por teorema (`teorema_schwarz.py`, `matriz_hessiana.py`, `teorema_funcion_implicita.py`, `teorema_funcion_inversa.py`, `teorema_cauchy.py`, `teorema_weierstrass.py`, `teorema_valor_medio_rn.py`, `demostraciones_axiomaticas.py`)
+- `laplace.py` → `laplace_base.py`, `laplace_directa.py`, `laplace_inversa_parcial.py`, `laplace_inversa.py`
+- `inequaciones.py` → `inequaciones_base.py`, `inequaciones_resolucion.py` (ceros+resolver+dominio fusionados: llamadas mutuas dominio↔resolver↔ceros), `inequaciones_plegado.py`, `inequaciones_cartas.py`
+- `integracion.py` → `integracion_base.py`, `integracion_metodos.py` (despacho, partes, cambio y especiales, recursión mutua), `integracion_leibniz.py`
+- `procesos.py` → `procesos_base.py`, `procesos_aprox_normal.py`, `procesos_va.py`, `procesos_comunicaciones.py`, `procesos_estocasticos.py`, `procesos_armonico_fsm.py`
+- `senales.py` → `senales_base.py`, `senales_biblioteca.py`, `senales_convolucion.py`, `senales_cuadratura.py`, `senales_energia_correlacion.py`, `senales_dtft_dft.py`, `senales_eco.py`
+- `probabilidad.py` → `probabilidad_base.py`, `probabilidad_especiales.py`, `probabilidad_distribuciones.py`, `probabilidad_intervalos.py`
+- `matrices_avanzadas.py` → `matrices_avanzadas_base.py`, `matrices_operaciones.py`, `potencia_matriz.py`, `matriz_adjunta.py`, `cramer_matrices.py`, `gram_schmidt_matrices.py`, `descomposicion_qr.py`, `potencia_simbolica_matrices.py`
+- `numericos.py` → `numericos_base.py`, `numericos_raices.py`, `numericos_lambert_lu.py`, `numericos_interpolacion.py`, `numericos_ajustes.py`, `numericos_edo.py`
+- `campos.py` → `campos_base.py`, `campos_cargas.py`, `campos_maxwell_guia.py`, `campos_ondas_perfil.py`, `campos_capacitancia.py`, `campos_induccion_rf.py`
+- `vectorial.py` → `vectorial_base.py`, `vectorial_potencial.py`, `vectorial_curvas.py`, `vectorial_superficies.py`, `vectorial_teoremas.py`, `vectorial_cuadricas.py`
+- `procedimiento_limites.py` → `limites_procedimiento_base.py`, `limites_clasificar.py`, `limites_cero_conjugado.py`, `limites_grados_infinitesimos.py`, `limites_e_lhopital_taylor.py`, `limites_completo.py`
+- `estudio.py` → `estudio_base.py`, `estudio_dominio.py`, `estudio_funcion.py`, `estudio_extremos_soluciones.py`
+- `graficas.py` → `graficas_base.py`, `graficas_caracteristicas.py`, `graficas_ceros.py`, `graficas_asintotas.py`, `graficas_extremos.py`, `graficas_verificacion.py`
+- `grandes_numeros.py` → `grandes_numeros_base.py`, `grandes_numeros_analiza.py`, `grandes_numeros_momentos.py`, `grandes_numeros_extremos.py`
+- `impropia.py` → `impropia_base.py`, `impropia_convergencia_valor.py`, `impropia_parametro.py`, `impropia_numerica.py`
+- `numeros_complejos.py` → `numeros_complejos_base.py` (con polar), `complejos_trig.py`, `complejos_exponencial.py`, `complejos_lugares.py`
+- `trig_motor_reglas.py` se mantiene como núcleo fusionado (registro de familias ↔ motor de reescritura: recursión mutua) y `limites_motor.py` igual (término principal ↔ límite)
+- `matrices_avanzadas.py` → `matrices_avanzadas_base.py`, `matrices_operaciones.py`, `potencia_matriz.py`, `matriz_adjunta.py`, `cramer_matrices.py`, `gram_schmidt_matrices.py`, `descomposicion_qr.py`, `potencia_simbolica_matrices.py`
+- `numericos.py` → `numericos_base.py`, `numericos_raices.py`, `numericos_lambert_lu.py`, `numericos_interpolacion.py`, `numericos_ajustes.py`, `numericos_edo.py`
+- `campos.py` → `campos_base.py`, `campos_cargas.py`, `campos_maxwell_guia.py`, `campos_ondas_perfil.py`, `campos_capacitancia.py`, `campos_induccion_rf.py`
+- `calculadoras_integrales.py` se mantiene como módulo único (despacho, definida, Barrow e impropias son recursión mutua)
 

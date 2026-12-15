@@ -573,7 +573,6 @@ def calc_multiseccion(z0: str, zl: str, gamma_m: str, tipo: str = "binomial", bw
                 arg = (Gm / aG0) ** (Decimal(1) / N)             # cos θ_m = (Γ_m/|Γ(0)|)^{1/N}
                 th_m = decimal_atan2(decimal_sqrt(1 - arg * arg), arg)
                 return th_m, 2 - 4 * th_m / pi
-            from math import acosh
             r = aG0 / Gm
             sec = ((r + decimal_sqrt(r * r - 1)).ln() / N).exp()
             sec = (sec + 1 / sec) / 2                                # cosh(arccosh(r)/N)

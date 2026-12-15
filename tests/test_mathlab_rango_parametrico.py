@@ -13,8 +13,9 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import contract as C
-from academic_core.domain.circuits.mathlab import espacios as EV
+from academic_core.domain.circuits.mathlab import contrato as C
+from academic_core.domain.circuits.mathlab import espacios_bases
+from academic_core.domain.circuits.mathlab import espacios_discusion
 
 
 def test_calculadora_rango_parametrico():
@@ -71,7 +72,7 @@ def _oracle(M, res, ts=_MUESTREO):
 
 def _resultado(res):
     """Resultado de calculadora con la estructura devuelta, para validar_forma."""
-    from academic_core.domain.circuits.mathlab import contract as C
+    from academic_core.domain.circuits.mathlab import contrato as C
     from academic_core.domain.circuits.mathlab import verify as V
     from academic_core.domain.circuits.mathlab.trace import Trace
 
@@ -92,7 +93,7 @@ def _resultado(res):
 def test_fila_proporcional_para_todo_t():
     """Menor 2×2 idénticamente nulo: rango genérico 1, sin excepciones."""
     M = lambda t: [[t, 1], [2 * t, 2]]
-    res = EV.rango_parametrico([["t", "1"], ["2*t", "2"]], "t")
+    res = espacios_discusion.rango_parametrico([["t", "1"], ["2*t", "2"]], "t")
     assert res.rango_generico == 1
     assert res.puntos_excepcionales == ()
     assert res.rango_en == {}
@@ -101,7 +102,7 @@ def test_fila_proporcional_para_todo_t():
 
 def test_cae_solo_en_cero():
     M = lambda t: [[t, 0], [0, 1]]
-    res = EV.rango_parametrico([["t", "0"], ["0", "1"]], "t")
+    res = espacios_discusion.rango_parametrico([["t", "0"], ["0", "1"]], "t")
     assert res.rango_generico == 2
     assert [(p.valor, p.rango) for p in res.puntos_excepcionales] == [(Fraction(0), 1)]
     assert res.rango_en == {Fraction(0): 1}
@@ -110,7 +111,7 @@ def test_cae_solo_en_cero():
 
 def test_cae_solo_en_uno():
     M = lambda t: [[t - 1, 0], [0, 1]]
-    res = EV.rango_parametrico([["t-1", "0"], ["0", "1"]], "t")
+    res = espacios_discusion.rango_parametrico([["t-1", "0"], ["0", "1"]], "t")
     assert res.rango_generico == 2
     assert [(p.valor, p.rango) for p in res.puntos_excepcionales] == [(Fraction(1), 1)]
     _oracle(M, res)
@@ -118,7 +119,7 @@ def test_cae_solo_en_uno():
 
 def test_cae_en_dos_puntos():
     M = lambda t: [[(t - 1) * (t - 2), 0], [0, 1]]
-    res = EV.rango_parametrico([["(t-1)*(t-2)", "0"], ["0", "1"]], "t")
+    res = espacios_discusion.rango_parametrico([["(t-1)*(t-2)", "0"], ["0", "1"]], "t")
     assert res.rango_generico == 2
     assert [(p.valor, p.rango) for p in res.puntos_excepcionales] == [
         (Fraction(1), 1), (Fraction(2), 1)]
@@ -129,7 +130,7 @@ def test_cae_en_dos_puntos():
 def test_cae_dos_unidades_en_un_punto():
     """En t=0 caen dos a la vez: el rango baja de 3 a 1, no solo a 2."""
     M = lambda t: [[t, 0, 0], [0, t, 0], [0, 0, 1]]
-    res = EV.rango_parametrico([["t", "0", "0"], ["0", "t", "0"],
+    res = espacios_discusion.rango_parametrico([["t", "0", "0"], ["0", "t", "0"],
                                 ["0", "0", "1"]], "t")
     assert res.rango_generico == 3
     assert [(p.valor, p.rango) for p in res.puntos_excepcionales] == [(Fraction(0), 1)]
@@ -139,7 +140,7 @@ def test_cae_dos_unidades_en_un_punto():
 def test_rango_maximo_sin_excepciones():
     """El determinante es constante no nula: rango máximo para todo t."""
     M = lambda t: [[1, t], [0, 1]]
-    res = EV.rango_parametrico([["1", "t"], ["0", "1"]], "t")
+    res = espacios_discusion.rango_parametrico([["1", "t"], ["0", "1"]], "t")
     assert res.rango_generico == 2
     assert res.puntos_excepcionales == ()
     _oracle(M, res)
@@ -168,7 +169,7 @@ def _rango_flotante(M, tol=1e-9) -> int:
 def test_raiz_irracional_ya_se_certifica():
     """Antes fallaba cerrado (gcd = t²−2). Desde el 2026-12-07 el rango se calcula
     en ℚ[x]/(t²−2); el oráculo evalúa la matriz en ±√2 en coma flotante."""
-    res = EV.rango_parametrico([["t^2-2", "0"], ["0", "1"]], "t")
+    res = espacios_discusion.rango_parametrico([["t^2-2", "0"], ["0", "1"]], "t")
     (f,) = res.factores_algebraicos
     assert f.rango == 1 and f.excepcional and f.reales and f.texto == "t = ±√2"
     for z in (2 ** 0.5, -(2 ** 0.5)):
@@ -180,10 +181,10 @@ def test_raiz_irracional_ya_se_certifica():
 def test_raices_complejas_segun_cuerpo():
     """det = a²+1: sin raíces reales -> no excepcional sobre ℝ; sobre ℂ, rango 1 en ±j."""
     M = [["a", "1"], ["-1", "a"]]
-    real = EV.rango_parametrico(M, "a")
+    real = espacios_discusion.rango_parametrico(M, "a")
     (f,) = real.factores_algebraicos
     assert not f.reales and not f.excepcional and f.rango == 1
-    compleja = EV.rango_parametrico(M, "a", cuerpo="C")
+    compleja = espacios_discusion.rango_parametrico(M, "a", cuerpo="C")
     (g,) = compleja.factores_algebraicos
     assert g.excepcional and g.texto == "a = ±j"
     for z in (1j, -1j):
@@ -192,13 +193,13 @@ def test_raices_complejas_segun_cuerpo():
 
 def test_factor_cubico_irracional_y_mixto():
     """a(a²−2) en una tridiagonal 3×3 y a³−2 (grado 3 sin raíz racional)."""
-    res = EV.rango_parametrico([["a", "1", "0"], ["1", "a", "1"], ["0", "1", "a"]], "a")
+    res = espacios_discusion.rango_parametrico([["a", "1", "0"], ["1", "a", "1"], ["0", "1", "a"]], "a")
     assert [(p.valor, p.rango) for p in res.puntos_excepcionales] == [(Fraction(0), 2)]
     (f,) = res.factores_algebraicos
     assert f.rango == 2
     for z in (2 ** 0.5, -(2 ** 0.5)):
         assert _rango_flotante([[z, 1, 0], [1, z, 1], [0, 1, z]]) == 2
-    cub = EV.rango_parametrico([["a^3-2", "0"], ["0", "1"]], "a")
+    cub = espacios_discusion.rango_parametrico([["a^3-2", "0"], ["0", "1"]], "a")
     (h,) = cub.factores_algebraicos
     assert h.rango == 1 and h.reales
     z = 2 ** (1 / 3)
@@ -208,19 +209,19 @@ def test_factor_cubico_irracional_y_mixto():
 def test_factor_irracional_de_grado_cuatro_falla_cerrado():
     """a⁴−2: no se certifica la irreducibilidad -> UNSUPPORTED, no inventa rango."""
     with pytest.raises(Exception, match="grado 4"):
-        EV.rango_parametrico([["a^4-2", "0"], ["0", "1"]], "a")
+        espacios_discusion.rango_parametrico([["a^4-2", "0"], ["0", "1"]], "a")
 
 
 def test_mas_de_un_parametro_falla_cerrado():
     with pytest.raises(Exception, match="parámetro"):
-        EV.rango_parametrico([["a", "b"], ["1", "1"]], "a")
+        espacios_discusion.rango_parametrico([["a", "b"], ["1", "1"]], "a")
 
 
 def test_regresion_no_parametrica():
     """El camino ordinario (sin parámetro) sigue intacto."""
     M = [[1, 2], [2, 4]]
-    assert EV.rango_de(M) == 1                       # rango ordinario sin cambios
-    res = EV.rango_parametrico(M, "t")
+    assert espacios_bases.rango_de(M) == 1                       # rango ordinario sin cambios
+    res = espacios_discusion.rango_parametrico(M, "t")
     assert res.rango_generico == 1
     assert res.puntos_excepcionales == ()
     assert _gauss_rank(M) == res.rango_generico
@@ -229,7 +230,7 @@ def test_regresion_no_parametrica():
 def test_matriz_rectangular():
     """2×3: el rango genérico es 2 y cae a 1 en t=0."""
     M = lambda t: [[t, 1, 0], [0, 1, t]]
-    res = EV.rango_parametrico([["t", "1", "0"], ["0", "1", "t"]], "t")
+    res = espacios_discusion.rango_parametrico([["t", "1", "0"], ["0", "1", "t"]], "t")
     assert res.rango_generico == 2
     assert [(p.valor, p.rango) for p in res.puntos_excepcionales] == [(Fraction(0), 1)]
     _oracle(M, res)
@@ -238,7 +239,7 @@ def test_matriz_rectangular():
 def test_matriz_uno_por_uno():
     """1×1: en t=0 el rango es 0."""
     M = lambda t: [[t]]
-    res = EV.rango_parametrico([["t"]], "t")
+    res = espacios_discusion.rango_parametrico([["t"]], "t")
     assert res.rango_generico == 1
     assert [(p.valor, p.rango) for p in res.puntos_excepcionales] == [(Fraction(0), 0)]
     _oracle(M, res)
@@ -247,7 +248,7 @@ def test_matriz_uno_por_uno():
 def test_entradas_de_grado_dos():
     """Interpolación de grado alto: det = t², excepción en t=0."""
     M = lambda t: [[t * t, 1], [0, 1]]
-    res = EV.rango_parametrico([["t^2", "1"], ["0", "1"]], "t")
+    res = espacios_discusion.rango_parametrico([["t^2", "1"], ["0", "1"]], "t")
     assert res.rango_generico == 2
     assert [(p.valor, p.rango) for p in res.puntos_excepcionales] == [(Fraction(0), 1)]
     _oracle(M, res)
@@ -256,7 +257,7 @@ def test_entradas_de_grado_dos():
 def test_punto_excepcional_racional_no_entero():
     """La excepción puede tener denominador: t = −1/2."""
     M = lambda t: [[2 * t + 1, 0], [0, 1]]
-    res = EV.rango_parametrico([["2*t+1", "0"], ["0", "1"]], "t")
+    res = espacios_discusion.rango_parametrico([["2*t+1", "0"], ["0", "1"]], "t")
     assert res.rango_generico == 2
     assert [(p.valor, p.rango) for p in res.puntos_excepcionales] == [
         (Fraction(-1, 2), 1)]
@@ -265,7 +266,7 @@ def test_punto_excepcional_racional_no_entero():
 
 def test_estructura_y_rango_para():
     """La estructura declarada expone los campos pedidos y el acceso por punto."""
-    res = EV.rango_parametrico([["t", "0"], ["0", "1"]], "t")
+    res = espacios_discusion.rango_parametrico([["t", "0"], ["0", "1"]], "t")
     assert res.parametro == "t"
     assert res.rango_generico == 2
     assert all(p.parametro == "t" and isinstance(p.valor, Fraction)
@@ -282,7 +283,7 @@ def test_traza_nombra_menores_y_lugar_excepcional():
     from academic_core.domain.circuits.mathlab.trace import Trace
 
     traza = Trace()
-    EV.rango_parametrico([["(t-1)*(t-2)", "0"], ["0", "1"]], "t", traza)
+    espacios_discusion.rango_parametrico([["(t-1)*(t-2)", "0"], ["0", "1"]], "t", traza)
     texto = traza.render()
     assert "menores 2×2" in texto
     assert "rango genérico" in texto
@@ -300,7 +301,7 @@ def test_traza_nombra_menores_y_lugar_excepcional():
 ])
 def test_forma_contrato_calculadora(matriz):
     """La estructura pasa el contrato §5.9 de una calculadora (validar_forma)."""
-    from academic_core.domain.circuits.mathlab import contract as C
+    from academic_core.domain.circuits.mathlab import contrato as C
 
-    res = EV.rango_parametrico(matriz, "t")
+    res = espacios_discusion.rango_parametrico(matriz, "t")
     assert C.validar_forma(_resultado(res)) == []

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import contract as C
-from academic_core.domain.circuits.mathlab import graficas as G
+from academic_core.domain.circuits.mathlab import contrato as C
+from academic_core.domain.circuits.mathlab import graficas_caracteristicas
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 
@@ -179,13 +179,13 @@ def test_complejidad():
     ("(x-1)/(x^2-1)", ("x = -1", "y = 0")),      # x = 1 es un hueco evitable
 ])
 def test_asintotas_verticales_horizontales_y_oblicuas(expr, asintotas):
-    assert G.caracteristicas(mx.parse(expr)).asintotas == asintotas
+    assert graficas_caracteristicas.caracteristicas(mx.parse(expr)).asintotas == asintotas
 
 
 def test_gram_schmidt_con_la_traza_en_la_posicion_de_g_da_un_error_claro():
     # La fusión de main (a4eab79) cambió la firma a gram_schmidt(vects, G=None,
     # trace=None); tres llamadas seguían pasando la traza en segunda posición.
-    from academic_core.domain.circuits.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra_lineal as AL
     from academic_core.domain.circuits.mathlab.trace import Trace
     from academic_core.errors import ValidationError
 

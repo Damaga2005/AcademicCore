@@ -9,8 +9,8 @@ from fractions import Fraction as Fr
 import pytest
 
 from academic_core.domain.circuits.mathlab import mvexpr as mx
-from academic_core.domain.circuits.mathlab import series as S
-from academic_core.domain.circuits.mathlab import trig as T
+from academic_core.domain.circuits.mathlab import taylor_maclaurin as S
+from academic_core.domain.circuits.mathlab import trig_motor_reglas
 from academic_core.errors import UnsupportedError
 
 PI = math.pi
@@ -33,19 +33,19 @@ PI = math.pi
     (1, "rad", Fr(1)),
 ])
 def test_las_unidades_de_angulo_son_la_misma_racion_exacta(valor, unidad, radianes):
-    assert T.a_radianes(Fr(valor), unidad) == radianes
+    assert trig_motor_reglas.a_radianes(Fr(valor), unidad) == radianes
 
 
 @pytest.mark.parametrize("unidad", ["rad", "deg", "grad", "turn"])
 def test_la_conversion_por_ida_y_vuelta_es_la_identidad(unidad):
     for valor in (0, 1, 7, 90, 180, 360):
-        radianes = T.a_radianes(Fr(valor), unidad)
-        assert T.de_radianes(radianes, unidad) == Fr(valor), (valor, unidad)
+        radianes = trig_motor_reglas.a_radianes(Fr(valor), unidad)
+        assert trig_motor_reglas.de_radianes(radianes, unidad) == Fr(valor), (valor, unidad)
 
 
 def test_una_unidad_desconocida_se_rechaza_diciendo_cuales_hay():
     with pytest.raises(UnsupportedError) as exc:
-        T.a_radianes(Fr(1), "radianes")
+        trig_motor_reglas.a_radianes(Fr(1), "radianes")
     assert "deg" in str(exc.value)
 
 
@@ -55,8 +55,8 @@ def test_treinta_grados_es_un_sexto_de_pi_y_no_un_decimal():
     ``sin(30 grados)`` is 1/2 exactly. Through a float it is 0.49999999999999994,
     and every comparison afterwards inherits the error.
     """
-    medio_pi = mx.Mul(mx.Num(T.a_radianes(Fr(30), "deg")), mx.PI)
-    assert mx.text(T.simplify(mx.Call("sin", (medio_pi,)))) == "1/2"
+    medio_pi = mx.Mul(mx.Num(trig_motor_reglas.a_radianes(Fr(30), "deg")), mx.PI)
+    assert mx.text(trig_motor_reglas.simplify(mx.Call("sin", (medio_pi,)))) == "1/2"
 
 
 # ---------------------------------------------------------------------------
@@ -69,7 +69,7 @@ def test_treinta_grados_es_un_sexto_de_pi_y_no_un_decimal():
     (Fr(9, 4), 1), (Fr(11, 4), 2), (Fr(13, 4), 3), (Fr(15, 4), 4),
 ])
 def test_cada_cuadrante_se_reconoce(k, cuadrante):
-    assert T.cuadrante(k) == cuadrante
+    assert trig_motor_reglas.cuadrante(k) == cuadrante
 
 
 @pytest.mark.parametrize("k", [Fr(0), Fr(1, 2), Fr(1), Fr(3, 2), Fr(2)])
@@ -80,7 +80,7 @@ def test_los_ejes_no_tienen_cuadrante(k):
     false: there is a whole half-line of answers it cannot distinguish.
     """
     with pytest.raises(UnsupportedError) as exc:
-        T.cuadrante(k)
+        trig_motor_reglas.cuadrante(k)
     assert "eje" in str(exc.value)
 
 
@@ -89,14 +89,14 @@ def test_los_ejes_no_tienen_cuadrante(k):
     (Fr(5, 4), "-", "-"), (Fr(7, 4), "-", "+"),
 ])
 def test_los_signos_por_cuadrante(k, seno, coseno):
-    assert T.signos_en_cuadrantes(k) == (seno, coseno)
+    assert trig_motor_reglas.signos_en_cuadrantes(k) == (seno, coseno)
 
 
 @pytest.mark.parametrize("k", [Fr(1, 4), Fr(3, 4), Fr(5, 4), Fr(7, 4)])
 def test_los_signos_por_cuadrante_coinciden_con_el_valor_real(k):
     import cmath
 
-    seno, coseno = T.signos_en_cuadrantes(k)
+    seno, coseno = trig_motor_reglas.signos_en_cuadrantes(k)
     z = cmath.exp(1j * float(k) * PI)
     assert (seno == "+") == (z.imag > 0)
     assert (coseno == "+") == (z.real > 0)
@@ -123,12 +123,12 @@ def test_la_reduccion_por_cuadrantes_conserva_el_signo(original, esperado):
     Dropping the sign is the classic error, and it produces an answer that is
     right on half the circle.
     """
-    assert mx.text(T.reduccion_por_cuadrantes(mx.parse(original))) == esperado
+    assert mx.text(trig_motor_reglas.reduccion_por_cuadrantes(mx.parse(original))) == esperado
 
 
 @pytest.mark.parametrize("original,_esperado", REDUCCIONES)
 def test_la_reduccion_no_cambia_el_valor_ni_un_solo_punto(original, _esperado):
-    reducido = T.reduccion_por_cuadrantes(mx.parse(original))
+    reducido = trig_motor_reglas.reduccion_por_cuadrantes(mx.parse(original))
     for x in (0.3, 1.7, -2.2, 4.9):
         antes = mx.evaluate(mx.parse(original), {"x": x})
         despues = mx.evaluate(reducido, {"x": x})
@@ -137,7 +137,7 @@ def test_la_reduccion_no_cambia_el_valor_ni_un_solo_punto(original, _esperado):
 
 def test_la_reduccion_no_toca_lo_que_no_uede_reducirse():
     for texto in ("sin(x)", "sin(2*x)", "sin(x) + cos(x)", "cos(2*pi + 0.7)"):
-        reducido = T.reduccion_por_cuadrantes(mx.parse(texto))
+        reducido = trig_motor_reglas.reduccion_por_cuadrantes(mx.parse(texto))
         for x in (0.4, 2.1):
             assert abs(mx.evaluate(mx.parse(texto), {"x": x})
                        - mx.evaluate(reducido, {"x": x})) < 1e-12, texto

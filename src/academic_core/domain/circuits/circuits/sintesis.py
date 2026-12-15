@@ -16,7 +16,7 @@ from decimal import Decimal
 from fractions import Fraction
 
 from academic_core.domain.circuits.circuits.bode import (
-    Esquina, FormaBode, fase_asintotica, magnitud_asintotica, magnitud_real,
+    Esquina, FormaBode, fase_asintotica, magnitud_asintotica,
 )
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 from academic_core.domain.circuits.circuits.pasos import Traza

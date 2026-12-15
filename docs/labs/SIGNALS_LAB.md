@@ -1,10 +1,10 @@
 # Laboratorio de Señales y Sistemas — Especificación de diseño
 
-Estado: **núcleo de Señales y Sistemas implementado; cobertura global parcial y sin certificación de familia**. Las cifras de pruebas de 91 (2026-10-16) y 186 (2026-10-23) son snapshots históricos; no se han vuelto a ejecutar en esta auditoría. La revisión de 2026-12-11 reconcilia código, interfaz, catálogo y continuaciones UPC; véanse §§34–41. No debe inferirse certificación actual ni cobertura completa por la existencia de módulos.
+Estado: **LABORATORIO CERRADO el 2026-12-14 en la rama signals/lab-complete** (nucleo SST y bloque TRS 230918 implementados y verificados; SS-17 cerrado con el corpus ES-01..ES-171 y las fuentes inaccesibles inventariadas fuera de alcance; paquete en `domain/signals/` desde S-3) (matriz trazable en `SIGNALS_COVERAGE_MATRIX.md`: modulo -> servicio -> UI -> tests -> oraculo). La suite de señales se ejecuto en verde sobre esta rama (cifra exacta en la matriz); la validacion de regla 11 cubre ES-01..ES-171 (UPC + corpus global, catalogos `SIGNALS_EXAMENES_TANDA{1,2,3}.md` y `SIGNALS_EXAMENES_GLOBAL.md`; SS-17 cerrado el 2026-12-14 con ese alcance). El paquete vive en `domain/signals/` desde S-3 (2026-12-14, ver `docs/gates/GATE-SEPARACION-S3.md`). Esto no es una certificacion universal: cada familia declara su evidencia concreta y sus limites en la matriz.
 
 **Informe de auditoría complementario (2026-12-11):** [`SIGNALS_LAB_AUDIT_2026-12-11.md`](SIGNALS_LAB_AUDIT_2026-12-11.md), con hallazgos estáticos de código, fachada, UI, cobertura y continuidad UPC. No constituye certificación ni sustituye la validación ejecutable.
 Ámbito: todo lo de señales que **no** es matemática pura de señales: lectura de espectros (también en sentido inverso), ventanas y resolución, muestreo y reconstrucción, modulación, sistemas LTI visualizados en tiempo y frecuencia, diseño y análisis de filtros FIR e IIR, filtro adaptado, análisis espectral, STFT, multirate, generador de señales, calculadoras, ejercicios y simulaciones software P0 a P11 de Señales y Sistemas (sin exigir prácticas físicas), visores de Tratamiento de la Señal, ejercicios de examen reales como casos de prueba.
-Fuentes: guías docentes de GREELEC (UPC) `230913 Senyals i Sistemes` y `230918 Tractament del Senyal (TRS)` en `guias_upc/`; material del usuario de SST (Grupo 12) en OneDrive (exámenes 2020 a 2025, teoría, formularios, prácticas P0 a P11), **solo lectura**; el informe `math_catalog/extra_senales.md` (bloques SS-0 a SS-18 y TRS-1 a TRS-8) y los otros cuatro catálogos de `math_catalog/`; `MATH_LAB.md` (motor matemático) y `DIGITAL_DESIGN_LAB.md` (plantilla de estructura); el código real de `domain/circuits/dsp`, `comms`, `symbolic`, `math`, `lab` y `ui/waveform.py`, `ui/logic_analyzer.py`.
+Fuentes: guías docentes de GREELEC (UPC) `230913 Senyals i Sistemes` y `230918 Tractament del Senyal (TRS)` en `guias_upc/`; material del usuario de SST (Grupo 12) en OneDrive (exámenes 2020 a 2025, teoría, formularios, prácticas P0 a P11), **solo lectura**; el informe `math_catalog/extra_senales.md` (bloques SS-0 a SS-18 y TRS-1 a TRS-8) y los otros cuatro catálogos de `math_catalog/`; `MATH_LAB.md` (motor matemático) y `DIGITAL_DESIGN_LAB.md` (plantilla de estructura); el código real de `domain/signals/dsp`, `comms`, `symbolic`, `math`, `lab` y `ui/waveform.py`, `ui/logic_analyzer.py`.
 Decisión del usuario sobre el reparto (fijada): la **matemática pura de señales** (TF de secuencias, DFT teórica, series de Fourier, convolución por tramos, transformada z, correlación y densidad espectral deterministas, detección y estimación MAP, Neyman-Pearson, Cramér-Rao, Wiener, LMS) vive en `MATH_LAB.md`. **Este documento cubre todo lo demás de señales** y se apoya en el motor de aquel (§23).
 
 ---
@@ -143,7 +143,7 @@ Verificado leyendo el código del repositorio (lecturas de módulos, no solo de 
 
 ### 2.1 Qué existe hoy
 
-**Motor de procesado discreto certificado (F8-P2)** — `src/academic_core/domain/circuits/dsp/`:
+**Motor de procesado discreto certificado (F8-P2)** — `src/academic_core/domain/signals/dsp/`:
 
 | Módulo | Aporta | Límites relevantes |
 |---|---|---|
@@ -159,7 +159,7 @@ Verificado leyendo el código del repositorio (lecturas de módulos, no solo de 
 
 **Motor simbólico y matemático** — `symbolic/` (`expr.py`, `derive.py`, `integrate.py`, `normal.py`, `solve.py`, `steps.py`, `numeric.py`): expresiones exactas de **una variable**, derivadas, primitivas, **registro de pasos**; `math/` (`decimal_complex.py` con `DecimalComplex`, `trig.py` con `decimal_sin/cos/atan2/pi`, `logarithm.py`, `rational.py`, `linsolve/`): `make_context()` es el contexto `Decimal` único.
 
-**Circuitos y laboratorio virtual** — `ac/bode.py` (`log_frequencies`, `magnitude_db`, `unwrap_phases`, `crossing_brackets`, `threshold_bands`, `observed_extrema`, `analyze_bode`), `ac/response.py` (`TransferFunction`), `control/tf.py` y `control/poly.py` (polinomios, `TransferFunctionTF`), `lab/` (`Waveform` **lineal a tramos** sobre muestras comprometidas, `measure_*` de máximo, media, RMS, cruces, periodo y frecuencia, tiempos de subida, `measure_bandwidth`, `function_generator` con `sine`, `pulse`/`square`, `dc`; **triangular, ruido y arbitraria quedan fuera**: «no certified generator»).
+**Circuitos y laboratorio virtual** — `ac/bode.py` (`log_frequencies`, `magnitude_db`, `unwrap_phases`, `crossing_brackets`, `threshold_bands`, `observed_extrema`, `analyze_bode`), `ac/response.py` (`TransferFunction`), `control/tf.py` y `control/polinomios_multivariables.py` (polinomios, `TransferFunctionTF`), `lab/` (`Waveform` **lineal a tramos** sobre muestras comprometidas, `measure_*` de máximo, media, RMS, cruces, periodo y frecuencia, tiempos de subida, `measure_bandwidth`, `function_generator` con `sine`, `pulse`/`square`, `dc`; **triangular, ruido y arbitraria quedan fuera**: «no certified generator»).
 
 **Interfaz** — `ui/waveform.py` (248 líneas): `layout_waveform` puro (geometría determinista sin Qt) + `WaveformWidget` (pinta); solo señales **digitales de dos niveles** (H/L), con etiquetas de texto, marcador de disparo y aviso `×n` cuando varias transiciones caen en una columna. `ui/logic_analyzer.py` (461): analizador lógico. `ui/routes.py` (rutas `engineering/circuits`, `analysis`, `lab`, `digital-logic`, `aerospace`), `ui/modules.py` (índice de módulos, que «agrupa laboratorios reales y nunca inventa capacidades»), `ui/virtual_lab.py`.
 
@@ -230,7 +230,7 @@ Respeta la arquitectura del proyecto (dominio puro → aplicación → UI; sin Q
 Leyenda: [NUEVO] = módulo planificado; aún no existe en el repositorio.
 
 ```
-domain/circuits/signals/               NUEVO (al lado de dsp/, no lo sustituye)
+domain/signals/               paquete del laboratorio (S-3 hecho 2026-12-14; dsp/ dentro como subpaquete)
   model.py          Signal, Axis, Window, Spectrum, FilterSpec, FilterDesign, Figure
   conv.py           convenciones (f/F/k, dB declarado, ventanas simétricas o periódicas)
   backend.py        adaptador numérico: NumPy opcional o Python puro (D2, §24.3)
@@ -1560,7 +1560,7 @@ El motor matemático es la **fuente de verdad simbólica**; este laboratorio es 
 | `dsp/` | Vía exacta: `fft`, `dft`, `dtft_at`, `circular_convolve`, `alias_of`, `nyquist_*`, `reconstruct`, `TransferFunctionZ`, `bilinear_design`, `sos_decompose`, `iir_stability`, `linear_phase_report`; `DspDocument` para el formato | **No se modifica**; se amplía con `signals/` |
 | `comms/` | Modulaciones digitales, `matched_filter`, `correlator_decide`, pulsos `RC/RRC`, `sinc_unit`, BER, flujos sembrados | No se duplica |
 | `ac/bode.py` | Cortes, bandas, extremos, desenrollado de fase, `log_frequencies` | El visor de Bode lo reutiliza |
-| `control/tf.py`, `control/poly.py` | `TransferFunctionTF` como prototipo analógico para `bilinear_design` | Contrato en §23.4 |
+| `control/tf.py`, `control/polinomios_multivariables.py` | `TransferFunctionTF` como prototipo analógico para `bilinear_design` | Contrato en §23.4 |
 | `symbolic/`, `math/` | Contexto `Decimal` (`make_context`), trigonometría, complejos, racionales | — |
 | `application/explain_service.py`, `domain/execution/` | Traza E0 | §26 |
 
@@ -2208,7 +2208,7 @@ Estimadores: Kaiser de ventana `88`; Herrmann (equirrizado) `52,5`. `δ_p = 0,05
 
 ---
 
-*Fin del documento. Estado: decisiones D1 a D24 aprobadas por el usuario; **no se ha iniciado ninguna implementación** y no se ha modificado nada del repositorio ni de OneDrive o `guias_upc` (solo lectura). Pendiente fuera de este documento: enunciados de P3 y P8 (D22), exámenes de Tratamiento de la Señal si existen (prioridades de SG-14), la D12 de `MATH_LAB.md` (temas sin asignar) y el destino físico de `dsp/` tras CI-R. Para empezar: indicar «arranca SG-0».*
+*Fin del documento. Estado: decisiones D1 a D24 aprobadas por el usuario; **no se ha iniciado ninguna implementación** y no se ha modificado nada del repositorio ni de OneDrive o `guias_upc` (solo lectura). Pendiente fuera de este documento: enunciados de P3 y P8 (D22), exámenes de Tratamiento de la Señal si existen (prioridades de SG-14), la D12 de `MATH_LAB.md` (temas sin asignar) y el destino físico de `dsp/` tras CI-R. Para empezar: indicar «arranca SG-0». **[Superado por la implementación: el laboratorio se completó en la rama signals/lab-complete; el estado vigente es el de los §§34–41 y `SIGNALS_COVERAGE_MATRIX.md`.]***
 
 ---
 
@@ -2371,14 +2371,14 @@ Los módulos existentes incluyen modulación/demodulación, constelaciones, Gray
 
 ### 36.3 Brechas técnicas detectadas
 
-- **Parks–McClellan:** existe estimación de orden; falta el algoritmo Remez/minimax general, alternancia, convergencia, restricciones y verificación independiente.
-- **IIR:** no se acredita un catálogo completo de prototipos Butterworth, Chebyshev I/II y elípticos con orden mínimo, polos/ceros, transformaciones y comparación de plantillas.
-- **Multirrate:** existen decimación, interpolación y remuestreo racional; falta arquitectura polifásica general y caracterización exhaustiva de aliasing, imágenes, retardo y respuesta.
-- **Comunicaciones avanzadas:** faltan como familias integradas FEC (convolucional, turbo, LDPC, polar), sincronización de portadora y símbolo, recuperación de temporización, estimación de canal, ecualización adaptativa, OFDM, MIMO, diversidad y evaluación de tasa/latencia.
-- **Procesos estocásticos:** existe Welch y hay operaciones matemáticas en MATH; falta demostrar que las escenas TRS-1…TRS-8 se ejecutan y comparan de extremo a extremo en SignalsLab.
-- **Audio/vídeo:** el audio tiene generador, WAV, reproducción, ruido, filtros y DTMF; no se acredita un pipeline completo de voz, imagen, vídeo, compresión y codecs.
-- **Implementación en hardware:** existen biquads y exportación de código para determinadas realizaciones; falta completar punto fijo (overflow, saturación, redondeo, escalado), presupuesto de cuantización, coste/latencia y correspondencia validada con DSP/FPGA/ASIC.
-- **Validación:** no hay un gate global actual que reconcilie inventario, API pública, UI, casos de aceptación, segundo camino y CI sobre el mismo commit.
+- **Parks-McClellan:** implementado (`fir_parks_mcclellan.py`): Remez minimax con alternancia, convergencia verificada, tipos I/II, busqueda de longitud minima y contraste con scipy.signal.remez en tests.
+- **IIR:** catalogo completo implementado (`iir_prototypes.py`): prototipos analogicos de las cuatro familias con funciones elipticas propias, orden minimo, transformaciones LP/HP/BP/BS, bilineal con prewarping y respuesta contrastada con SciPy.
+- **Multirrate:** arquitectura polifasica general implementada (`polyphase_multirate.py`) con identidades nobles verificadas a 1e-12 frente al camino directo y caracterizacion medida de aliasing/imagenes/retardo.
+- **Comunicaciones avanzadas:** implementadas e integradas: FEC completo (`channel_coding.py`), sincronizacion Kay/PLL/Gardner (`carrier_symbol_synchronization.py`), ecualizacion adaptativa LMS/RLS, OFDM con pilotos/CFO/PAPR (`ofdm_modulation.py`), MIMO/Alamouti/diversidad (`mimo_communications.py`) y tasa/latencia via capacidad y modelo de coste DSP.
+- **Procesos estocasticos:** escenas TRS-1..TRS-5 implementadas en SignalsLab (`stochastic_processes.py`, `signal_detection.py`, `parameter_estimation.py`, `wiener_filtering.py`, `adaptive_filtering.py`) con simulaciones sembradas contrastadas contra teoria y oraculos independientes.
+- **Audio/video:** pipeline multimedia implementado (`media_compression.py`): LPC de voz con sintesis estable, codec de imagen DCT tipo JPEG con PSNR/tasa, codec de video DCT+DPCM y compresion DCT de audio. Estandares con compensacion de movimiento quedan fuera del nucleo (ver matriz).
+- **Implementacion hardware:** punto fijo completo (`fixed_point_dsp.py`: formatos Q, redondeo/overflow, crecimiento de palabra, FIR/biquad enteros, ciclos limite), presupuesto de cuantizacion, modelo de coste/latencia y generacion de codigo C/MATLAB/Python existente para biquads; la sintesis FPGA/ASIC es ownership de DigitalDesignLab.
+- **Validacion:** la reconciliacion inventario/API/UI/tests/oraculo-by-familia vive en `SIGNALS_COVERAGE_MATRIX.md`; el gate global `tools/signals_cert_gate.py` (conectado en CI tras pytest) verifica inventario sin parciales, API publica, delegacion SG-23 numerica, ausencia de marcadores de incompleto y las 17 pestanas UI, y la evidencia ejecutable es la suite de señales en verde sobre este commit.
 
 ## 37. Separación inequívoca: TRS 230918 frente a comunicaciones
 
@@ -2411,7 +2411,7 @@ No se debe trasladar estos contenidos a las escenas de procesos, detección, est
 - Hay tres rutas de Friis/ruido y presupuesto de enlace: signals/trs_noise_link.py, circuits/rf_sistemas.py y motores satcom de Aerospace. El pendiente AE-12 de PENDIENTES_MOTOR_REDISENO_UI.md ya reconoce la duplicidad. Debe elegirse contrato canónico y contrastar resultados.
 - signals/rf_lines.py implementa un subconjunto RF y Touchstone v1.1 de dos puertos, mientras Circuits dispone de RF, S-parámetros, n-puertos y Touchstone v1/v2 más amplios. Signals debe delegar.
 - domain/circuits/comms/ y signals/trs_digital.py se solapan en modulación, detección, canal y BER. Deben converger en un motor único.
-- La separación de paquetes de domain/circuits/signals hacia un dominio independiente sigue pendiente en el plan de migración S-3; no realizarla sin resolver dependencias y compatibilidad.
+- La separación de paquetes a `domain/signals/` (con `dsp/` dentro) se ejecutó el 2026-12-14 como S-3 (opción A de D-S3 aceptada explícitamente; ciclo de paquete Signals↔Circuitos.control/dsp.fft documentado en `docs/gates/GATE-SEPARACION-S3.md`).
 
 ## 39. Auditoría de UI y visualización
 
@@ -2435,14 +2435,14 @@ La continuación de SG-0…SG-17 debe ejecutarse sin duplicar lo existente:
 
 | Fase propuesta | Alcance | Entregable verificable |
 |---|---|---|
-| SG-18 | Reconciliar catálogo, README, inventario de módulos, API pública, 12 pestañas y pruebas | Matriz S-01…S-12 con símbolo, ruta, UI, test, segundo camino y estado |
-| SG-19 | Cerrar TRS 230918 | Ocho escenas TRS-1…TRS-8 conectadas a MATH, simulación sembrada, teoría y gráficas sincronizadas |
-| SG-20 | Completar filtros y multirrate | Remez real; familias IIR documentadas; polifase y pruebas de respuesta, estabilidad, retardo y coste |
-| SG-21 | Completar comunicaciones digitales | Cadena extremo a extremo, sincronización, ecualización, FEC, OFDM/MIMO y métricas reproducibles |
-| SG-22 | Audio, voz, imagen y vídeo | Pipeline de procesado, análisis tiempo-frecuencia, compresión/codificación y límites claros |
-| SG-23 | Integración RF/óptica/espacial | APIs compartidas con Circuits, Physics y Aerospace; eliminar motores duplicados sin romper compatibilidad |
-| SG-24 | DSP implementable | Punto fijo, cuantización, overflow, exportación de coeficientes/código y vectores de conformidad DSP/FPGA |
-| SG-25 | UI y certificación | Navegación y visualizaciones alineadas con sistema visual; gates de dominio, UI, accesibilidad y CI |
+| SG-18 | Reconciliar catálogo, README, inventario de módulos, API pública, pestañas y pruebas | Matriz S-01…S-12 con símbolo, ruta, UI, test, segundo camino y estado — **hecho en `SIGNALS_COVERAGE_MATRIX.md` y catálogo §5 actualizado** |
+| SG-19 | Cerrar TRS 230918 | Escenas TRS-1…TRS-5 + transformadas/bancos/compresión/sensores — **hecho (módulos y pestaña 13–15)** |
+| SG-20 | Completar filtros y multirrate | Remez real, catálogo IIR completo y polifase — **hecho** |
+| SG-21 | Completar comunicaciones digitales | Cadena extremo a extremo con sincronización, FEC, OFDM/MIMO y métricas — **hecho** |
+| SG-22 | Audio, voz, imagen y vídeo | Pipeline DCT/DPCM/LPC implementado; límites declarados en la matriz — **hecho en el alcance del laboratorio** |
+| SG-23 | Integración RF/óptica/espacial | Delegación canónica RF (conversiones S y Touchstone a Circuits) y motor único comms (Q/pulsos/BER/geometrías), con tests de equivalencia — **hecho** |
+| SG-24 | DSP implementable | Punto fijo completo, coste/latencia y exportación de código biquad existente — **hecho en el alcance del laboratorio** |
+| SG-25 | UI y certificación | Pestañas 13–17 integradas en el sistema visual existente y tests UI reconciliados a 17 pestañas — **hecho en UI/suite local; CI remota fuera de esta rama** |
 
 **Criterios de cierre:**
 1. Ninguna familia se declara implementada por el nombre de un archivo: debe existir API pública invocable, entradas válidas, errores definidos y salida tipada.

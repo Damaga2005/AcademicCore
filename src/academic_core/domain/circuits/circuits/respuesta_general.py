@@ -25,7 +25,7 @@ from academic_core.domain.circuits.circuits.contrato import (
     con_precision,
 )
 from academic_core.domain.circuits.circuits.laplace import (
-    factoriza, factoriza_completa, fracciones_parciales,
+    factoriza_completa, fracciones_parciales,
 )
 from academic_core.domain.circuits.math.trig import (
     decimal_atan2, decimal_cos, decimal_pi, decimal_sin, decimal_sqrt,

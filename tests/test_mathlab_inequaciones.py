@@ -8,7 +8,8 @@ from fractions import Fraction
 import pytest
 
 from academic_core.domain.circuits.mathlab import dominio as D
-from academic_core.domain.circuits.mathlab import inequaciones as I
+from academic_core.domain.circuits.mathlab import inequaciones_base
+from academic_core.domain.circuits.mathlab import inequaciones_resolucion
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.errors import UnsupportedError
 
@@ -21,11 +22,11 @@ POLO = 1e12
 
 
 def texto(caso: str) -> str:
-    return I.resolver_inequidad(caso).texto()
+    return inequaciones_resolucion.resolver_inequidad(caso).texto()
 
 
 def ceros_de(caso: str) -> list[str]:
-    return [mx.text(c) for c in I.ceros(mx.parse(caso))]
+    return [mx.text(c) for c in inequaciones_resolucion.ceros(mx.parse(caso))]
 
 
 # ---------------------------------------------------------------------------
@@ -57,8 +58,8 @@ def test_el_signo_estricto_abre_los_extremos_y_el_no_estricto_los_cierra():
     The two sets look nearly identical and are genuinely different: a point where
     sin(x) is exactly 1/2 belongs to one and not to the other.
     """
-    abierto = I.resolver_inequidad("sin(x) > 1/2")
-    cerrado = I.resolver_inequidad("sin(x) >= 1/2")
+    abierto = inequaciones_resolucion.resolver_inequidad("sin(x) > 1/2")
+    cerrado = inequaciones_resolucion.resolver_inequidad("sin(x) >= 1/2")
     assert abierto.conjunto.texto() == "(1/6·π, 5/6·π)"
     assert cerrado.conjunto.texto() == "[1/6·π, 5/6·π]"
 
@@ -70,8 +71,8 @@ def test_el_elegido_tiene_el_extremo_cerrado_y_el_descartado_tambien():
     the zeros of the difference are in question, and those are exactly the ends
     that flip between the two answers.
     """
-    elegido = I.resolver_inequidad("sin(x) <= 1/2")
-    descartado = I.resolver_inequidad("sin(x) < 1/2")
+    elegido = inequaciones_resolucion.resolver_inequidad("sin(x) <= 1/2")
+    descartado = inequaciones_resolucion.resolver_inequidad("sin(x) < 1/2")
     assert elegido.conjunto.texto() == "[0, 1/6·π] ∪ [5/6·π, 2·π]"
     assert descartado.conjunto.texto() == "[0, 1/6·π) ∪ (5/6·π, 2·π]"
 
@@ -83,10 +84,10 @@ def test_el_extremo_del_periodo_se_lee_en_la_funcion_y_no_se_asume_abierto():
     holds at 0 and the chart begins there. It is the one failure mode that
     survives every check which only looks at the inside of an interval.
     """
-    assert I.resolver_inequidad("cos(x)^2 > 1/2").conjunto.texto() \
+    assert inequaciones_resolucion.resolver_inequidad("cos(x)^2 > 1/2").conjunto.texto() \
         == "[0, 1/4·π) ∪ (3/4·π, π]"
-    assert I.resolver_inequidad("cos(x) > 0").conjunto.contiene(D.punto_pi(Fraction(0)))
-    assert not I.resolver_inequidad("tan(x) > 0").conjunto.contiene(D.punto_pi(Fraction(0)))
+    assert inequaciones_resolucion.resolver_inequidad("cos(x) > 0").conjunto.contiene(D.punto_pi(Fraction(0)))
+    assert not inequaciones_resolucion.resolver_inequidad("tan(x) > 0").conjunto.contiene(D.punto_pi(Fraction(0)))
 
 
 def test_el_periodo_minimo_acorta_la_carta_de_signos():
@@ -95,36 +96,36 @@ def test_el_periodo_minimo_acorta_la_carta_de_signos():
     A valid-but-loose period is not an error in the set — the points are right —
     but it makes the answer twice as long and hides the symmetry that explains it.
     """
-    solucion = I.resolver_inequidad("sin(x)^2 - 1/2 > 0")
+    solucion = inequaciones_resolucion.resolver_inequidad("sin(x)^2 - 1/2 > 0")
     assert solucion.periodo == 1
     assert solucion.conjunto.texto() == "(1/4·π, 3/4·π)"
 
 
 def test_el_producto_de_seno_y_coseno_tambien_acorta_a_pi():
-    assert I.resolver_inequidad("sin(x)*cos(x) > 0").periodo == 1
-    assert I.resolver_inequidad("sin(x) > 1/2").periodo == 2
-    assert I.resolver_inequidad("tan(x) < 1").periodo == 1
+    assert inequaciones_resolucion.resolver_inequidad("sin(x)*cos(x) > 0").periodo == 1
+    assert inequaciones_resolucion.resolver_inequidad("sin(x) > 1/2").periodo == 2
+    assert inequaciones_resolucion.resolver_inequidad("tan(x) < 1").periodo == 1
 
 
 def test_las_raices_irracionales_dan_intervalos_exactos_y_no_decimales():
-    solucion = I.resolver_inequidad("sin(x) > sqrt(2)/2")
+    solucion = inequaciones_resolucion.resolver_inequidad("sin(x) > sqrt(2)/2")
     assert solucion.conjunto.texto() == "(1/4·π, 3/4·π)"
     assert "." not in solucion.conjunto.texto()
-    assert I.resolver_inequidad("cos(x) > sqrt(3)/2").conjunto.texto() \
+    assert inequaciones_resolucion.resolver_inequidad("cos(x) > sqrt(3)/2").conjunto.texto() \
         == "[0, 1/6·π) ∪ (11/6·π, 2·π]"
 
 
 def test_una_solucion_vacia_lo_dice_y_no_inventa_intervalos():
-    solucion = I.resolver_inequidad("sin(x) > 2")
+    solucion = inequaciones_resolucion.resolver_inequidad("sin(x) > 2")
     assert solucion.vacia
     assert solucion.texto() == "no hay soluciones"
     assert solucion.conjunto.texto() == "∅" or not solucion.conjunto.intervalos
 
 
 def test_una_expresion_que_no_alcanza_el_valor_tampoco_da_soluciones():
-    assert I.resolver_inequidad("sin(x) > 2").vacia
-    assert I.resolver_inequidad("sin(x) >= 2").vacia
-    assert I.resolver_inequidad("cos(x) < -2").vacia
+    assert inequaciones_resolucion.resolver_inequidad("sin(x) > 2").vacia
+    assert inequaciones_resolucion.resolver_inequidad("sin(x) >= 2").vacia
+    assert inequaciones_resolucion.resolver_inequidad("cos(x) < -2").vacia
 
 
 # ---------------------------------------------------------------------------
@@ -195,17 +196,17 @@ def test_elevar_a_una_potencia_no_mueve_los_ceros():
 
 def test_las_singularidades_de_las_funciones_no_necesitan_denominador():
     """tan(x) has a pole at pi/2 with nothing in the expression that divides."""
-    assert {mx.text(s) for s in I.singularidades(mx.parse("tan(x)"))} \
+    assert {mx.text(s) for s in inequaciones_resolucion.singularidades(mx.parse("tan(x)"))} \
         == {"1/2*pi", "3/2*pi"}
-    assert {mx.text(s) for s in I.singularidades(mx.parse("cot(x)"))} \
+    assert {mx.text(s) for s in inequaciones_resolucion.singularidades(mx.parse("cot(x)"))} \
         == {"0*pi", "1*pi"}
-    assert {mx.text(s) for s in I.singularidades(mx.parse("sec(x)"))} \
+    assert {mx.text(s) for s in inequaciones_resolucion.singularidades(mx.parse("sec(x)"))} \
         == {"1/2*pi", "3/2*pi"}
 
 
 def test_una_funcion_sin_polos_no_declara_ninguno():
-    assert I.singularidades(mx.parse("sin(x)*cos(x)")) == []
-    assert I.singularidades(mx.parse("sin(x) - 1/2")) == []
+    assert inequaciones_resolucion.singularidades(mx.parse("sin(x)*cos(x)")) == []
+    assert inequaciones_resolucion.singularidades(mx.parse("sin(x) - 1/2")) == []
 
 
 # ---------------------------------------------------------------------------
@@ -269,7 +270,7 @@ DOMINIOS = [
 
 @pytest.mark.parametrize("caso,esperado", DOMINIOS)
 def test_el_dominio_sabe_donde_existe_la_expresion(caso, esperado):
-    assert I.dominio(mx.parse(caso)).texto() == esperado
+    assert inequaciones_resolucion.dominio(mx.parse(caso)).texto() == esperado
 
 
 @pytest.mark.parametrize("caso,esperado", DOMINIOS)
@@ -280,7 +281,7 @@ def test_el_dominio_no_incluye_un_punto_onde_no_existe(caso, esperado):
     pole would say so and be consistent with itself. Evaluating the original
     expression at points the set claims is the only thing that catches it.
     """
-    conjunto = I.dominio(mx.parse(caso))
+    conjunto = inequaciones_resolucion.dominio(mx.parse(caso))
     for coeficiente in [Fraction(k, 97) for k in range(-200, 200)]:
         punto = D.punto_pi(coeficiente)
         if not conjunto.contiene(punto):
@@ -298,7 +299,7 @@ def test_el_dominio_de_un_polono_no_necesita_que_se_sepa_que_es_periodico():
     Reading «the zeros are unknown» as «this is periodic» sends every aperiodic
     condition down the periodic chart, where it is refused for the wrong reason.
     """
-    conjunto = I.dominio(mx.parse("asin(x)"))
+    conjunto = inequaciones_resolucion.dominio(mx.parse("asin(x)"))
     assert conjunto.contiene(D.punto(Fraction(0)))
     assert conjunto.contiene(D.punto(Fraction(1)))
     assert not conjunto.contiene(D.punto(Fraction(2)))
@@ -307,7 +308,7 @@ def test_el_dominio_de_un_polono_no_necesita_que_se_sepa_que_es_periodico():
 
 def test_un_extremo_infinito_nunca_se_cierra():
     """Printing ``(0, inf]`` claims a point at infinity."""
-    texto = I.dominio(mx.parse("ln(x)")).texto()
+    texto = inequaciones_resolucion.dominio(mx.parse("ln(x)")).texto()
     assert texto == "(0, ∞)"
     assert "]" not in texto
 
@@ -326,7 +327,7 @@ def test_el_dominio_rechaza_lo_que_no_sabe_en_vez_de_adivinar():
     So the domain can say where ``1/(x^2-2)`` does not exist, and the refusal it
     used to give was an admission of a gap, not a property of the problem.
     """
-    dominio = I.dominio(mx.parse("1/(x^2-2)"))
+    dominio = inequaciones_resolucion.dominio(mx.parse("1/(x^2-2)"))
     texto = dominio.texto()
     assert "∞" in texto and texto.count("∪") == 2, texto
     assert dominio.contiene(D.punto(Fraction(0))), "el origen sí existe"
@@ -339,10 +340,10 @@ def test_el_dominio_rechaza_lo_que_no_sabe_en_vez_de_adivinar():
 
 def test_ceros_en_puntos_solo_acepta_conjuntos_finitos():
     """A trigonometric zero is a multiple of pi, and there are infinitely many."""
-    assert I.ceros_en_puntos(mx.parse("x^2-1")) == [D.punto(Fraction(-1)),
+    assert inequaciones_resolucion.ceros_en_puntos(mx.parse("x^2-1")) == [D.punto(Fraction(-1)),
                                                     D.punto(Fraction(1))]
-    assert I.ceros_en_puntos(mx.parse("sin(x)")) is None
-    assert I.ceros_en_puntos(mx.parse("x^2+1")) == []
+    assert inequaciones_resolucion.ceros_en_puntos(mx.parse("sin(x)")) is None
+    assert inequaciones_resolucion.ceros_en_puntos(mx.parse("x^2+1")) == []
 
 
 def test_el_dominio_excluye_cada_polo_y_cada_cero_de_denominador():
@@ -356,15 +357,15 @@ def test_el_dominio_excluye_cada_polo_y_cada_cero_de_denominador():
     for caso in ("1/sin(x)", "tan(x)", "cot(x)", "sec(x)", "1/cos(x)",
                  "1/(sin(x)*cos(x))", "tan(x) + 1/cos(x)"):
         expresion = mx.parse(caso)
-        conjunto = I.dominio(expresion)
+        conjunto = inequaciones_resolucion.dominio(expresion)
         excluidos: list = []
         for denominador in D.denominadores(expresion):
-            c = I.ceros(denominador, "x")
+            c = inequaciones_resolucion.ceros(denominador, "x")
             if c is not None:
-                excluidos.extend(D.punto_pi(I._coeficiente_pi(v)) for v in c)
-        polos = I.singularidades(expresion, "x")
+                excluidos.extend(D.punto_pi(inequaciones_base._coeficiente_pi(v)) for v in c)
+        polos = inequaciones_resolucion.singularidades(expresion, "x")
         if polos is not None:
-            excluidos.extend(D.punto_pi(I._coeficiente_pi(v)) for v in polos)
+            excluidos.extend(D.punto_pi(inequaciones_base._coeficiente_pi(v)) for v in polos)
         assert excluidos, caso
         for punto in excluidos:
             assert not conjunto.contiene(punto), (
@@ -379,7 +380,7 @@ def test_el_dominio_excluye_cada_polo_y_cada_cero_de_denominador():
 
 def test_una_expresion_no_periodica_se_rechaza_diciendo_por_que():
     with pytest.raises(UnsupportedError) as exc:
-        I.resolver_inequidad("x > 0")
+        inequaciones_resolucion.resolver_inequidad("x > 0")
     assert "no es periódica" in str(exc.value)
 
 
@@ -397,7 +398,7 @@ def test_un_cero_exacto_fuera_de_la_rejilla_de_pi_se_coloca_igual():
     una carta de signos que aceptara un punto que no cae en la rejilla de
     multiplos de pi.
     """
-    s = I.resolver_inequidad("sen(x) > 0.1234567")
+    s = inequaciones_resolucion.resolver_inequidad("sen(x) > 0.1234567")
     # `texto()` is the ASCII form, so the function prints as `asin`; the Spanish
     # spelling is `mx.pretty`, and this engine is careful about which one round-trips
     assert s.conjunto.texto() == (
@@ -414,13 +415,13 @@ def test_una_expresion_cuyos_ceros_no_se_saben_sigue_negandose():
     estuvo aqui: desde 2026-10-06 sus ceros salen exactos por la bicuadrada.)
     """
     with pytest.raises(UnsupportedError) as exc:
-        I.resolver_inequidad("1/(sen(x)^5 + cos(x)^3 - 0.1234567) > 0")
+        inequaciones_resolucion.resolver_inequidad("1/(sen(x)^5 + cos(x)^3 - 0.1234567) > 0")
     assert "no se saben" in str(exc.value)
 
 
 def test_un_denominador_desconocido_tambien_rehusa_y_lo_dice():
     with pytest.raises(UnsupportedError) as exc:
-        I.resolver_inequidad("1/(sin(x)^5 + cos(x)^3 - 0.1234567) > 0")
+        inequaciones_resolucion.resolver_inequidad("1/(sin(x)^5 + cos(x)^3 - 0.1234567) > 0")
     assert "no se saben" in str(exc.value)
 
 
@@ -429,7 +430,7 @@ def test_el_producto_seno_coseno_menos_una_constante_ya_se_resuelve():
     import math
     from fractions import Fraction as Fr
 
-    s = I.resolver_inequidad("1/(sin(x)*cos(x) - 0.1234567) > 0")
+    s = inequaciones_resolucion.resolver_inequidad("1/(sin(x)*cos(x) - 0.1234567) > 0")
     for i in range(-400, 400):
         k = Fr(i, 97)
         v = float(k) * math.pi
@@ -443,26 +444,26 @@ def test_ceros_devuelve_none_y_no_una_lista_vacia_cuando_no_sabe():
     # `sen(x) - 0.1234567` estuvo aqui: sus ceros son `arcsen(1234567/10000000)` y su
     # reflejo, el motor los escribe exactamente, y una lista de ceros que declara
     # no saber escribir un numero que si sabe escribir es una lista equivocada.
-    assert [mx.text(v) for v in I.ceros(mx.parse("sin(x) - 0.1234567"))] == [
+    assert [mx.text(v) for v in inequaciones_resolucion.ceros(mx.parse("sin(x) - 0.1234567"))] == [
         "asin(1234567/10000000)", "pi - asin(1234567/10000000)"]
-    assert I.ceros(mx.parse("(sin(x)^5 + cos(x)^3 - 0.1234567)^2")) is None
-    assert I.ceros(mx.parse("sin(x) - 1/2")) is not None
+    assert inequaciones_resolucion.ceros(mx.parse("(sin(x)^5 + cos(x)^3 - 0.1234567)^2")) is None
+    assert inequaciones_resolucion.ceros(mx.parse("sin(x) - 1/2")) is not None
 
 
 def test_una_constante_sin_incógnita_no_tiene_ceros_que_buscar():
-    assert I.ceros(mx.parse("1 - 2")) == []
-    assert I.ceros(mx.parse("2 - 2")) is None    # the whole expression is zero
+    assert inequaciones_resolucion.ceros(mx.parse("1 - 2")) == []
+    assert inequaciones_resolucion.ceros(mx.parse("2 - 2")) is None    # the whole expression is zero
 
 
 def test_falta_el_signo_de_comparacion_se_dice_que_falta():
     with pytest.raises(UnsupportedError) as exc:
-        I.resolver_inequidad("sin(x) 1/2")
+        inequaciones_resolucion.resolver_inequidad("sin(x) 1/2")
     assert "comparación" in str(exc.value)
 
 
 def test_un_lado_vacio_se_dice_que_falta():
     with pytest.raises(UnsupportedError) as exc:
-        I.resolver_inequidad("sin(x) >")
+        inequaciones_resolucion.resolver_inequidad("sin(x) >")
     assert "vacío" in str(exc.value)
 
 
@@ -473,7 +474,7 @@ def test_una_ecuacion_tambien_se_puede_plantear_como_desigualdad():
     reported as points rather than as intervals. Squeezing them into a degenerate
     interval would read as an empty one, which is the opposite of the truth.
     """
-    solucion = I.resolver_inequidad("sin(x) = 1/2")
+    solucion = inequaciones_resolucion.resolver_inequidad("sin(x) = 1/2")
     assert [p.texto() for p in solucion.puntos] == ["1/6·π", "5/6·π"]
     assert solucion.conjunto.vacio
     assert not solucion.vacia
@@ -481,20 +482,20 @@ def test_una_ecuacion_tambien_se_puede_plantear_como_desigualdad():
 
 
 def test_una_ecuacion_sin_solucion_lo_dice_como_tal():
-    assert I.resolver_inequidad("sin(x) = 2").vacia
-    assert I.resolver_inequidad("sin(x) = 2").texto() == "no hay soluciones"
+    assert inequaciones_resolucion.resolver_inequidad("sin(x) = 2").vacia
+    assert inequaciones_resolucion.resolver_inequidad("sin(x) = 2").texto() == "no hay soluciones"
 
 
 def test_los_polos_no_son_solucion_de_una_ecuacion():
     """tan(x) = 0 has 0 and pi as solutions and not pi/2, where tan does not exist."""
-    solucion = I.resolver_inequidad("tan(x) = 0")
+    solucion = inequaciones_resolucion.resolver_inequidad("tan(x) = 0")
     assert [p.texto() for p in solucion.puntos] == ["0"]
     assert not solucion.contiene(Fraction(1, 2))
 
 
 def test_la_ecuacion_tambien_se_repite_y_lo_dice():
-    assert "se repite cada 2·pi" in I.resolver_inequidad("sin(x) = 1/2").texto()
-    assert "se repite cada 1·pi" in I.resolver_inequidad("tan(x) = 1").texto()
+    assert "se repite cada 2·pi" in inequaciones_resolucion.resolver_inequidad("sin(x) = 1/2").texto()
+    assert "se repite cada 1·pi" in inequaciones_resolucion.resolver_inequidad("tan(x) = 1").texto()
 
 
 # ---------------------------------------------------------------------------
@@ -539,9 +540,9 @@ def test_la_solucion_reportada_es_exactamente_donde_se_cumple(caso):
     Points are exact rationals, not floats, so the ones that land on an endpoint
     test the open/closed flags instead of dodging them.
     """
-    operador, izquierda, derecha = I._separa(caso)
+    operador, izquierda, derecha = inequaciones_base._separa(caso)
     expresion = mx.Sub(mx.parse(izquierda), mx.parse(derecha))
-    solucion = I.resolver_inequidad(caso)
+    solucion = inequaciones_resolucion.resolver_inequidad(caso)
 
     for coeficiente in _muestras(solucion.periodo):
         x = float(coeficiente) * PI
@@ -563,9 +564,9 @@ def test_lo_que_queda_fuera_tambien_se_puede_justificar(caso):
     Same sampling, same expression, but now the claim is about the points that
     were left out — they must fail the inequality.
     """
-    operador, izquierda, derecha = I._separa(caso)
+    operador, izquierda, derecha = inequaciones_base._separa(caso)
     expresion = mx.Sub(mx.parse(izquierda), mx.parse(derecha))
-    solucion = I.resolver_inequidad(caso)
+    solucion = inequaciones_resolucion.resolver_inequidad(caso)
 
     for coeficiente in _muestras(solucion.periodo):
         x = float(coeficiente) * PI
@@ -589,39 +590,39 @@ def _muestras(periodo_pi: Fraction) -> list[Fraction]:
 
 
 def test_la_hipotesis_explica_que_el_signo_se_decide_numericamente():
-    solucion = I.resolver_inequidad("sin(x) > 1/2")
+    solucion = inequaciones_resolucion.resolver_inequidad("sin(x) > 1/2")
     assert any("numéricamente" in h for h in solucion.hipotesis)
     assert any("una prueba y no una aproximación" in h
                for h in solucion.hipotesis)
 
 
 def test_un_periodo_en_vez_de_una_enumeracion_infinita():
-    solucion = I.resolver_inequidad("sin(x) > 1/2")
+    solucion = inequaciones_resolucion.resolver_inequidad("sin(x) > 1/2")
     assert "se repite cada 2·pi" in solucion.texto()
     assert any("un solo periodo" in h for h in solucion.hipotesis)
 
 
 def test_con_un_polo_de_por_medio_se_avisa_de_que_eso_tambien_corta():
-    solucion = I.resolver_inequidad("tan(x) < 1")
+    solucion = inequaciones_resolucion.resolver_inequidad("tan(x) < 1")
     assert any("no existe" in h for h in solucion.hipotesis)
 
 
 def test_sin_polos_no_hay_que_avisar_de_ellos():
-    solucion = I.resolver_inequidad("sin(x) > 1/2")
+    solucion = inequaciones_resolucion.resolver_inequidad("sin(x) > 1/2")
     assert not any("no existe" in h for h in solucion.hipotesis)
 
 
 def test_el_operador_sobrevive_en_la_solucion():
-    assert I.resolver_inequidad("sin(x) > 1/2").operador == ">"
-    assert I.resolver_inequidad("sin(x) <= 1/2").operador == "<="
-    assert I.resolver_inequidad("sin(x) = 1/2").operador == "="
+    assert inequaciones_resolucion.resolver_inequidad("sin(x) > 1/2").operador == ">"
+    assert inequaciones_resolucion.resolver_inequidad("sin(x) <= 1/2").operador == "<="
+    assert inequaciones_resolucion.resolver_inequidad("sin(x) = 1/2").operador == "="
 
 
 def test_el_codigo_tiene_un_refuslo_por_cada_razon_por_la_que_se_rechaza():
     """Each refusal has to be a real, reachable one — not decoration."""
     import inspect
 
-    fuente = inspect.getsource(I.resolver_inequidad)
+    fuente = inspect.getsource(inequaciones_resolucion.resolver_inequidad)
     for motivo in ("no es periódica", "no se saben los ceros",
                    "denominador", "no se sabe dónde están los polos",
                    "no se pueden escribir como múltiplos"):
@@ -638,6 +639,6 @@ def test_el_signo_que_cambia_dentro_de_un_hueco_se_rechaza_en_lugar_de_adivinars
     """
     import inspect
 
-    fuente = inspect.getsource(I._signo_del_hueco)
+    fuente = inspect.getsource(inequaciones_resolucion._signo_del_hueco)
     assert "sin_refuso" in fuente
     assert "no debería pasar" in fuente

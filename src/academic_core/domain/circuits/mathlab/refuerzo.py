@@ -5,6 +5,9 @@ Reutiliza ``eventos`` (π exacta, simulación sembrada) y ``lineal`` (Gauss
 en ℚ) sin duplicarlos. Todo determinista: el azar sembrado sale del
 Generador de ``eventos``. Cada función escribe su «por qué» (§5.5b) con
 hipótesis (§5.7) y segundo camino (§5.3).
+
+Spec: MATH_LAB ML-20 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: absorcion, clasifica, mdp_eval, mdp_optimo, episodio, bandidos, reinforce.
 """
 
 from __future__ import annotations
@@ -65,7 +68,7 @@ def _mat(P) -> list[list[Fraction]]:
 
 def _inv(M):
     """Inversa exacta en ℚ por Gauss-Jordan; None si singular."""
-    from academic_core.domain.circuits.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal_sobre_cuerpo as L
 
     n = len(M)
     Q = L.cuerpo("Q")

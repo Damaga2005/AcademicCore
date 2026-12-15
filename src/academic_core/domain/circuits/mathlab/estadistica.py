@@ -15,6 +15,9 @@
 - **Estimadores** por momentos y máxima verosimilitud de las familias del curso
   (forma cerrada) y de una densidad con parámetro (numérico, declarado), con la
   log-verosimilitud dibujada y su máximo buscado por otro camino (sección áurea).
+
+Spec: MATH_LAB ML-9 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: Descriptiva, descriptiva, Intervalo, intervalo, Contraste, contraste, Regresion, regresion, Estimadores, estimadores, comparar_ecm_asintotico.
 """
 
 from __future__ import annotations
@@ -23,8 +26,11 @@ import math
 from dataclasses import dataclass, field
 from fractions import Fraction
 
-from academic_core.domain.circuits.mathlab import mvexpr as mx
-from academic_core.domain.circuits.mathlab import probabilidad as P
+from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
+from academic_core.domain.circuits.mathlab import mvexpr_parser
+from academic_core.domain.circuits.mathlab import probabilidad_base
+from academic_core.domain.circuits.mathlab import probabilidad_distribuciones
+from academic_core.domain.circuits.mathlab import probabilidad_intervalos
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
@@ -42,7 +48,7 @@ def _datos(xs) -> list[Fraction]:
         raise _error("BAD_INPUT", "no hay datos")
     if isinstance(xs, str):
         xs = [t for t in xs.replace(";", " ").replace("\n", " ").split() if t]
-    datos = [P.fraccion(v, "un dato") for v in xs]
+    datos = [probabilidad_base.fraccion(v, "un dato") for v in xs]
     if not datos:
         raise _error("BAD_INPUT", "no hay datos")
     return datos
@@ -181,7 +187,7 @@ class Intervalo:
     cuantiles: dict
     formula: str
     exacto: str = ""
-    cobertura: P.Simulacion | None = None
+    cobertura: probabilidad_intervalos.Simulacion | None = None
     extra: dict = field(default_factory=dict)
 
     def texto(self) -> str:
@@ -196,23 +202,23 @@ def _resumen(e: dict, trace: Trace) -> tuple[int, Fraction, Fraction | None]:
         trace.regla("ic.resumen", f"de los datos: n = {d.n}, x̄ = {_num(d.media)}, "
                                   f"s² (n − 1) = {_num(d.var_n1) if d.var_n1 is not None else '—'}")
         return d.n, d.media, d.var_n1
-    n = int(P.fraccion(e["n"], "n"))
-    media = P.fraccion(e.get("media", e.get("x")), "la media")
+    n = int(probabilidad_base.fraccion(e["n"], "n"))
+    media = probabilidad_base.fraccion(e.get("media", e.get("x")), "la media")
     s2 = None
     if e.get("s2") is not None:
-        s2 = P.fraccion(e["s2"], "s²")
+        s2 = probabilidad_base.fraccion(e["s2"], "s²")
     elif e.get("s") is not None:
-        s2 = P.fraccion(e["s"], "s") ** 2
+        s2 = probabilidad_base.fraccion(e["s"], "s") ** 2
     return n, media, s2
 
 
 def _z(alfa_medio: float) -> float:
-    return P.Phi_inv(1 - alfa_medio)
+    return probabilidad_base.Phi_inv(1 - alfa_medio)
 
 
 def _comprueba_cuantil(ley: str, q: float, p: float, trace: Trace, **gl) -> None:
-    d = P.distribucion(ley, gl)
-    Fq = P.F_por_cuadratura(d, q)
+    d = probabilidad_distribuciones.distribucion(ley, gl)
+    Fq = probabilidad_intervalos.F_por_cuadratura(d, q)
     if abs(Fq - p) > 1e-7:
         raise _error("DISCREPANT", f"F({q}) por cuadratura = {Fq} y no {p}")
     trace.verificacion("ic.cuantil", f"{d.titulo()}: F({q:.6g}) = {Fq:.10f} por cuadratura de "
@@ -223,7 +229,7 @@ def intervalo(e: dict, trace: Trace | None = None, semilla: int = 20261007) -> I
     """``e["parametro"]`` ∈ media, varianza, proporcion, dif_medias, dif_proporciones,
     tamano_media, tamano_proporcion; ``e["nivel"]`` (0,95 por defecto)."""
     trace = trace if trace is not None else Trace()
-    nivel = P.fraccion(e.get("nivel", "0.95"), "el nivel de confianza")
+    nivel = probabilidad_base.fraccion(e.get("nivel", "0.95"), "el nivel de confianza")
     if not 0 < nivel < 1:
         raise _error("BAD_INPUT", "el nivel tiene que estar entre 0 y 1")
     alfa = 1 - nivel
@@ -253,7 +259,7 @@ def _ic_media(e, nivel, trace, semilla) -> Intervalo:
     a2 = float(1 - nivel) / 2
     sigma = e.get("sigma")
     if sigma is not None:
-        sig = P.fraccion(sigma, "σ")
+        sig = probabilidad_base.fraccion(sigma, "σ")
         q = _z(a2)
         trace.metodo("ic.eleccion", f"σ = {sig} conocida → z",
                      why="con σ conocida, (X̄ − μ)/(σ/√n) es N(0, 1) exacta (población normal) o "
@@ -269,7 +275,7 @@ def _ic_media(e, nivel, trace, semilla) -> Intervalo:
             raise _error("BAD_INPUT", "falta σ (conocida) o s / los datos")
         if n < 2:
             raise _error("BAD_INPUT", "con un dato no se puede estimar la varianza")
-        q = P.distribucion("t", {"nu": n - 1}).cuantil(1 - a2)
+        q = probabilidad_distribuciones.distribucion("t", {"nu": n - 1}).cuantil(1 - a2)
         trace.metodo("ic.eleccion", f"σ desconocida → t de Student con ν = n − 1 = {n - 1}",
                      why="al sustituir σ por s, (X̄ − μ)/(s/√n) sigue una t de Student con n − 1 "
                          "grados de libertad si la población es normal; con n grande se parece "
@@ -286,24 +292,24 @@ def _ic_media(e, nivel, trace, semilla) -> Intervalo:
     trace.regla("ic.media", formula + f" = [{float(media) - ancho:.6g}, {float(media) + ancho:.6g}]")
     I = Intervalo("la media μ", float(media), float(media) - ancho, float(media) + ancho, nivel,
                   cuant, formula, cobertura=sim)
-    I.extra["tabla"] = {k: P.redondeo_tabla(v, 3) for k, v in cuant.items() if k != "ν"}
+    I.extra["tabla"] = {k: probabilidad_intervalos.redondeo_tabla(v, 3) for k, v in cuant.items() if k != "ν"}
     return I
 
 
 def _cubre_z(g, n, sigma, q) -> float:
-    m = sum(sigma * P.normal_std(g) for _ in range(n)) / n
+    m = sum(sigma * probabilidad_distribuciones.normal_std(g) for _ in range(n)) / n
     return 1.0 if abs(m) <= q * sigma / math.sqrt(n) else 0.0
 
 
 def _cubre_t(g, n, q) -> float:
-    xs = [P.normal_std(g) for _ in range(n)]
+    xs = [probabilidad_distribuciones.normal_std(g) for _ in range(n)]
     m = sum(xs) / n
     s = math.sqrt(sum((x - m) ** 2 for x in xs) / (n - 1))
     return 1.0 if abs(m) <= q * s / math.sqrt(n) else 0.0
 
 
-def _cobertura(experimento, nivel, semilla, repeticiones: int = 3000) -> P.Simulacion | None:
-    sim = P.simula(experimento, repeticiones, semilla)
+def _cobertura(experimento, nivel, semilla, repeticiones: int = 3000) -> probabilidad_intervalos.Simulacion | None:
+    sim = probabilidad_intervalos.simula(experimento, repeticiones, semilla)
     if not sim.dentro(float(nivel), 5):
         raise _error("DISCREPANT", f"la cobertura simulada del método es {sim.texto()}, no "
                                    f"{float(nivel)}")
@@ -315,7 +321,7 @@ def _ic_varianza(e, nivel, trace, semilla) -> Intervalo:
     if s2 is None or n < 2:
         raise _error("BAD_INPUT", "hacen falta s² (o los datos) y n ≥ 2")
     a2 = float(1 - nivel) / 2
-    chi = P.distribucion("chi2", {"k": n - 1})
+    chi = probabilidad_distribuciones.distribucion("chi2", {"k": n - 1})
     qa, qb = chi.cuantil(a2), chi.cuantil(1 - a2)
     trace.metodo("ic.varianza", f"(n − 1)s²/σ² ~ χ²_{n - 1}",
                  why="con población normal, la cuasivarianza escalada sigue una χ²; el intervalo "
@@ -328,7 +334,7 @@ def _ic_varianza(e, nivel, trace, semilla) -> Intervalo:
     trace.regla("ic.varianza_res", formula + f" = [{lo:.6g}, {hi:.6g}]")
 
     def cubre(g):
-        xs = [P.normal_std(g) for _ in range(n)]
+        xs = [probabilidad_distribuciones.normal_std(g) for _ in range(n)]
         m = sum(xs) / n
         s = sum((x - m) ** 2 for x in xs) / (n - 1)
         return 1.0 if (n - 1) * s / qb <= 1 <= (n - 1) * s / qa else 0.0
@@ -340,12 +346,12 @@ def _ic_varianza(e, nivel, trace, semilla) -> Intervalo:
 
 
 def _ic_proporcion(e, nivel, trace, semilla) -> Intervalo:
-    n = int(P.fraccion(e["n"], "n"))
+    n = int(probabilidad_base.fraccion(e["n"], "n"))
     if e.get("exitos") is not None:
-        x = int(P.fraccion(e["exitos"], "los éxitos"))
+        x = int(probabilidad_base.fraccion(e["exitos"], "los éxitos"))
         p = Fraction(x, n)
     else:
-        p = P.fraccion(e["p"], "p̂")
+        p = probabilidad_base.fraccion(e["p"], "p̂")
     a2 = float(1 - nivel) / 2
     q = _z(a2)
     _comprueba_cuantil("normal", q, 1 - a2, trace)
@@ -377,7 +383,7 @@ def _ic_dif_medias(e, nivel, trace) -> Intervalo:
     a2 = float(1 - nivel) / 2
     dif = float(m1 - m2)
     if g1.get("sigma") is not None and g2.get("sigma") is not None:
-        v = float(P.fraccion(g1["sigma"], "σ1")) ** 2 / n1 + float(P.fraccion(g2["sigma"], "σ2")) ** 2 / n2
+        v = float(probabilidad_base.fraccion(g1["sigma"], "σ1")) ** 2 / n1 + float(probabilidad_base.fraccion(g2["sigma"], "σ2")) ** 2 / n2
         q = _z(a2)
         trace.metodo("ic.dif_z", "σ₁ y σ₂ conocidas → z", why="la diferencia de medias normales "
                                                             "es normal con varianza σ₁²/n₁ + σ₂²/n₂")
@@ -385,7 +391,7 @@ def _ic_dif_medias(e, nivel, trace) -> Intervalo:
     elif e.get("varianzas_iguales", True):
         sp2 = ((n1 - 1) * float(s1) + (n2 - 1) * float(s2)) / (n1 + n2 - 2)
         v = sp2 * (1 / n1 + 1 / n2)
-        q = P.distribucion("t", {"nu": n1 + n2 - 2}).cuantil(1 - a2)
+        q = probabilidad_distribuciones.distribucion("t", {"nu": n1 + n2 - 2}).cuantil(1 - a2)
         trace.metodo("ic.dif_t", f"varianzas iguales → t con ν = n₁ + n₂ − 2 = {n1 + n2 - 2} y "
                                  f"s_p² = {sp2:.6g}",
                      why="la varianza común se estima ponderando las dos cuasivarianzas")
@@ -396,7 +402,7 @@ def _ic_dif_medias(e, nivel, trace) -> Intervalo:
         a, b = float(s1) / n1, float(s2) / n2
         nu = (a + b) ** 2 / (a * a / (n1 - 1) + b * b / (n2 - 1))
         v = a + b
-        q = P.distribucion("t", {"nu": Fraction(nu).limit_denominator(10 ** 6)}).cuantil(1 - a2)
+        q = probabilidad_distribuciones.distribucion("t", {"nu": Fraction(nu).limit_denominator(10 ** 6)}).cuantil(1 - a2)
         trace.metodo("ic.dif_welch", f"varianzas distintas → Welch, ν ≈ {nu:.4g}",
                      why="Welch-Satterthwaite aproxima los grados de libertad")
         cuant = {"t": q, "ν": nu}
@@ -408,9 +414,9 @@ def _ic_dif_medias(e, nivel, trace) -> Intervalo:
 
 def _ic_dif_prop(e, nivel, trace) -> Intervalo:
     def lee(g):
-        n = int(P.fraccion(g["n"], "n"))
-        p = Fraction(int(P.fraccion(g["exitos"], "éxitos")), n) if g.get("exitos") is not None \
-            else P.fraccion(g["p"], "p")
+        n = int(probabilidad_base.fraccion(g["n"], "n"))
+        p = Fraction(int(probabilidad_base.fraccion(g["exitos"], "éxitos")), n) if g.get("exitos") is not None \
+            else probabilidad_base.fraccion(g["p"], "p")
         return n, p
     n1, p1 = lee(e["grupo1"])
     n2, p2 = lee(e["grupo2"])
@@ -428,13 +434,13 @@ def _ic_dif_prop(e, nivel, trace) -> Intervalo:
 def _tamano(e, par, nivel, trace) -> Intervalo:
     a2 = float(1 - nivel) / 2
     q = _z(a2)
-    E = P.fraccion(e["error"], "el error máximo E")
+    E = probabilidad_base.fraccion(e["error"], "el error máximo E")
     if par == "tamano_media":
-        sigma = P.fraccion(e["sigma"], "σ")
+        sigma = probabilidad_base.fraccion(e["sigma"], "σ")
         bruto = (q * float(sigma) / float(E)) ** 2
         formula = f"n ≥ (z·σ/E)² = ({q:.6g}·{sigma}/{E})² = {bruto:.6g}"
     else:
-        p = P.fraccion(e.get("p", "0.5"), "p")
+        p = probabilidad_base.fraccion(e.get("p", "0.5"), "p")
         if e.get("p") is None:
             trace.convencion("ic.p_conservador", "sin estimación previa se toma p = 1/2, que "
                                                  "maximiza p(1 − p) (el caso peor)")
@@ -462,11 +468,11 @@ def _ic_cociente_varianzas(e: dict, nivel: Fraction, trace: Trace) -> Intervalo:
             if d.var_n1 is None:
                 raise _error("BAD_INPUT", f"{nombre}: n ≥ 2 requerido")
             return d.n, d.var_n1
-        n = int(P.fraccion(g["n"], f"n de {nombre}"))
+        n = int(probabilidad_base.fraccion(g["n"], f"n de {nombre}"))
         if g.get("s2") is not None:
-            s2 = P.fraccion(g["s2"], f"s² de {nombre}")
+            s2 = probabilidad_base.fraccion(g["s2"], f"s² de {nombre}")
         elif g.get("s") is not None:
-            s2 = P.fraccion(g["s"], f"s de {nombre}") ** 2
+            s2 = probabilidad_base.fraccion(g["s"], f"s de {nombre}") ** 2
         else:
             raise _error("BAD_INPUT", f"{nombre}: hace falta s² o s")
         return n, s2
@@ -478,7 +484,7 @@ def _ic_cociente_varianzas(e: dict, nivel: Fraction, trace: Trace) -> Intervalo:
         raise _error("BAD_INPUT", "hacen falta tamaños de muestra n1 ≥ 2, n2 ≥ 2")
     d1, d2 = n1 - 1, n2 - 1
     a2 = float(1 - nivel) / 2
-    f_dist = P.distribucion("f", {"d1": d1, "d2": d2})
+    f_dist = probabilidad_distribuciones.distribucion("f", {"d1": d1, "d2": d2})
     q_inf = f_dist.cuantil(a2)
     q_sup = f_dist.cuantil(1 - a2)
     trace.metodo("ic.cociente_varianzas", f"(s₁²/σ₁²)/(s₂²/σ₂²) ~ F({d1}, {d2})",
@@ -498,15 +504,15 @@ def _ic_cociente_varianzas(e: dict, nivel: Fraction, trace: Trace) -> Intervalo:
 
 def _ic_poisson(e: dict, nivel: Fraction, trace: Trace, semilla: int = 20261007) -> Intervalo:
     if "n" in e and ("k" in e or "total" in e):
-        n = int(P.fraccion(e["n"], "n"))
-        k = int(P.fraccion(e.get("k", e.get("total")), "total de eventos"))
+        n = int(probabilidad_base.fraccion(e["n"], "n"))
+        k = int(probabilidad_base.fraccion(e.get("k", e.get("total")), "total de eventos"))
         lam = Fraction(k, n)
     elif "lambda" in e:
-        lam = P.fraccion(e["lambda"], "λ")
-        n = int(P.fraccion(e.get("n", 1), "n"))
+        lam = probabilidad_base.fraccion(e["lambda"], "λ")
+        n = int(probabilidad_base.fraccion(e.get("n", 1), "n"))
     elif "media" in e:
-        lam = P.fraccion(e["media"], "media")
-        n = int(P.fraccion(e.get("n", 1), "n"))
+        lam = probabilidad_base.fraccion(e["media"], "media")
+        n = int(probabilidad_base.fraccion(e.get("n", 1), "n"))
     else:
         n, lam, _ = _resumen(e, trace)
     if n <= 0 or lam < 0:
@@ -554,10 +560,10 @@ class Contraste:
                 f"p-valor = {self.p_valor:.6g}; con α = {self.alfa}: {decision}")
 
 
-def _p_valor(d: P.Distribucion, t: float, alternativa: str) -> tuple[float, float]:
+def _p_valor(d: probabilidad_distribuciones.Distribucion, t: float, alternativa: str) -> tuple[float, float]:
     """``(p por F cerrada, p por cuadratura)``."""
     F = d.F(t)
-    Fq = P.F_por_cuadratura(d, t)
+    Fq = probabilidad_intervalos.F_por_cuadratura(d, t)
     if alternativa == "mayor":
         return 1 - F, 1 - Fq
     if alternativa == "menor":
@@ -569,7 +575,7 @@ def contraste(e: dict, trace: Trace | None = None) -> Contraste:
     """``e["tipo"]`` ∈ media, proporcion, varianza, bondad, independencia;
     ``alternativa`` ∈ distinta (bilateral), mayor, menor."""
     trace = trace if trace is not None else Trace()
-    alfa = P.fraccion(e.get("alfa", "0.05"), "α")
+    alfa = probabilidad_base.fraccion(e.get("alfa", "0.05"), "α")
     alt = str(e.get("alternativa", "distinta")).lower()
     if alt not in ("distinta", "mayor", "menor"):
         raise _error("BAD_INPUT", "alternativa: distinta, mayor o menor")
@@ -577,16 +583,16 @@ def contraste(e: dict, trace: Trace | None = None) -> Contraste:
     simbolo = {"distinta": "≠", "mayor": ">", "menor": "<"}[alt]
     if tipo == "media":
         n, media, s2 = _resumen(e, trace)
-        mu0 = P.fraccion(e["mu0"], "μ₀")
+        mu0 = probabilidad_base.fraccion(e["mu0"], "μ₀")
         if e.get("sigma") is not None:
-            sigma = float(P.fraccion(e["sigma"], "σ"))
-            d = P.distribucion("normal", {})
+            sigma = float(probabilidad_base.fraccion(e["sigma"], "σ"))
+            d = probabilidad_distribuciones.distribucion("normal", {})
             ley = "N(0, 1)"
         else:
             if s2 is None:
                 raise _error("BAD_INPUT", "falta σ o s")
             sigma = math.sqrt(float(s2))
-            d = P.distribucion("t", {"nu": n - 1})
+            d = probabilidad_distribuciones.distribucion("t", {"nu": n - 1})
             ley = f"t con {n - 1} g.l."
         if sigma <= 0 or n < 2:
             raise _error("BAD_INPUT", "con σ (o s) = 0 o un solo dato el estadístico no está "
@@ -596,22 +602,22 @@ def contraste(e: dict, trace: Trace | None = None) -> Contraste:
         trace.metodo("contraste.media", f"T = (x̄ − μ₀)/(σ/√n) = {t:.6g} ~ {ley} bajo H₀",
                      why="σ conocida da z; estimada por s da t con n − 1 grados")
     elif tipo == "proporcion":
-        n = int(P.fraccion(e["n"], "n"))
-        x = int(P.fraccion(e["exitos"], "éxitos"))
-        p0 = P.fraccion(e["p0"], "p₀")
+        n = int(probabilidad_base.fraccion(e["n"], "n"))
+        x = int(probabilidad_base.fraccion(e["exitos"], "éxitos"))
+        p0 = probabilidad_base.fraccion(e["p0"], "p₀")
         if not 0 < p0 < 1 or n < 1:
             raise _error("BAD_INPUT", "p₀ entre 0 y 1 (sin incluirlos) y n ≥ 1")
         t = (x / n - float(p0)) / math.sqrt(float(p0 * (1 - p0)) / n)
-        d = P.distribucion("normal", {})
+        d = probabilidad_distribuciones.distribucion("normal", {})
         ley = "N(0, 1) aproximada"
         nombre = f"H₀: p = {p0} frente a H₁: p {simbolo} {p0}"
         trace.metodo("contraste.proporcion", f"Z = (p̂ − p₀)/√(p₀(1 − p₀)/n) = {t:.6g}",
                      why="bajo H₀ la varianza es la de p₀, no la de p̂")
     elif tipo == "varianza":
         n, media, s2 = _resumen(e, trace)
-        v0 = P.fraccion(e["sigma2_0"], "σ₀²")
+        v0 = probabilidad_base.fraccion(e["sigma2_0"], "σ₀²")
         t = (n - 1) * float(s2) / float(v0)
-        d = P.distribucion("chi2", {"k": n - 1})
+        d = probabilidad_distribuciones.distribucion("chi2", {"k": n - 1})
         ley = f"χ² con {n - 1} g.l."
         nombre = f"H₀: σ² = {v0} frente a H₁: σ² {simbolo} {v0}"
         trace.metodo("contraste.varianza", f"(n − 1)s²/σ₀² = {t:.6g} ~ {ley}",
@@ -648,10 +654,10 @@ def contraste(e: dict, trace: Trace | None = None) -> Contraste:
 
 def _chi2_tabla(e, tipo, alfa, trace) -> Contraste:
     if tipo == "bondad":
-        obs = [P.fraccion(v, "observada") for v in e["observadas"]]
+        obs = [probabilidad_base.fraccion(v, "observada") for v in e["observadas"]]
         n = sum(obs, Fraction(0))
         if e.get("probabilidades") is not None:
-            ps = [P.fraccion(v, "p") for v in e["probabilidades"]]
+            ps = [probabilidad_base.fraccion(v, "p") for v in e["probabilidades"]]
             if sum(ps, Fraction(0)) != 1:
                 raise _error("BAD_INPUT", "las probabilidades no suman 1")
             esp = [n * p for p in ps]
@@ -662,7 +668,7 @@ def _chi2_tabla(e, tipo, alfa, trace) -> Contraste:
         celdas = list(zip(obs, esp))
         nombre = "bondad de ajuste χ²"
     else:
-        tabla = [[P.fraccion(v, "frecuencia") for v in fila] for fila in e["tabla"]]
+        tabla = [[probabilidad_base.fraccion(v, "frecuencia") for v in fila] for fila in e["tabla"]]
         filas = [sum(f, Fraction(0)) for f in tabla]
         cols = [sum((f[j] for f in tabla), Fraction(0)) for j in range(len(tabla[0]))]
         n = sum(filas, Fraction(0))
@@ -678,7 +684,7 @@ def _chi2_tabla(e, tipo, alfa, trace) -> Contraste:
                  why="la discrepancia entre observadas y esperadas bajo H₀ es aproximadamente χ²")
     trace.hipotesis("contraste.esperadas5", "todas las frecuencias esperadas ≥ 5",
                     "se cumple" if not pocas else f"NO se cumple ({len(pocas)} celdas < 5)")
-    d = P.distribucion("chi2", {"k": gl})
+    d = probabilidad_distribuciones.distribucion("chi2", {"k": gl})
     p, pq = _p_valor(d, float(estad), "mayor")
     if abs(p - pq) > 1e-7:
         raise _error("DISCREPANT", f"p-valor {p} frente a cuadratura {pq}")
@@ -803,7 +809,7 @@ def estimadores(familia: str, xs, trace: Trace | None = None, params: dict | Non
         why = "geométrica desde 1: E[X] = 1/p; ∂/∂p (n ln p + (Σx − n) ln(1 − p)) = 0"
         trace.convencion("est.geometrica", "X = número de ensayos hasta el primer éxito (≥ 1)")
     elif fam == "binomial":
-        N = int(P.fraccion(params.get("n"), "n de la binomial"))
+        N = int(probabilidad_base.fraccion(params.get("n"), "n de la binomial"))
         mom = {"p": m1 / N}
         mv = {"p": m1 / N}
         s = float(sum(datos))
@@ -830,7 +836,7 @@ def estimadores(familia: str, xs, trace: Trace | None = None, params: dict | Non
     elif fam in ("pareto", "pareto_2p"):
         min_x = min(datos)
         if "sigma" in params:
-            sig = P.fraccion(params["sigma"], "σ")
+            sig = probabilidad_base.fraccion(params["sigma"], "σ")
             if any(x < sig for x in datos):
                 raise _error("BAD_INPUT", f"hay datos menores que σ = {sig}")
             if m1 <= sig:
@@ -858,7 +864,7 @@ def estimadores(familia: str, xs, trace: Trace | None = None, params: dict | Non
             rango = (max(1e-4, float(th_mv) / 4), float(th_mv) * 3 + 1e-4)
             why = "Pareto (θ, σ): MM resuelve m₁=θσ/(θ−1) y m₂=θσ²/(θ−2); MV maximiza L en σ fijando σ̂=mín xᵢ y derivando en θ"
     elif fam == "laplace":
-        mu_val = P.fraccion(params.get("mu", 0), "μ")
+        mu_val = probabilidad_base.fraccion(params.get("mu", 0), "μ")
         m2_c = sum(((x - mu_val) ** 2 for x in datos), Fraction(0)) / n
         if m2_c <= 0:
             raise _error("BAD_INPUT", "varianza respecto a μ es 0")
@@ -901,19 +907,20 @@ def estimadores(familia: str, xs, trace: Trace | None = None, params: dict | Non
 def _estimadores_densidad(params: dict, datos: list[Fraction], trace: Trace) -> Estimadores:
     """``f(x; θ)`` dada con su soporte; MV por sección áurea sobre log L y momentos
     resolviendo E_θ[X] = x̄ por bisección (los dos numéricos, declarados)."""
-    from academic_core.domain.circuits.mathlab import va_continua as VC
+    from academic_core.domain.circuits.mathlab import va_continua_base
+    from academic_core.domain.circuits.mathlab import va_expresiones
 
-    f = mx.parse(str(params["f"]))
+    f = mvexpr_parser.parse(str(params["f"]))
     th = str(params.get("parametro", "θ"))
     var = str(params.get("var", "x"))
-    a, b = VC._extremo(params.get("desde", "0")), VC._extremo(params.get("hasta", "oo"))
-    lo, hi = (float(P.fraccion(v)) for v in params.get("rango", ("0.01", "20")))
+    a, b = va_continua_base._extremo(params.get("desde", "0")), va_continua_base._extremo(params.get("hasta", "oo"))
+    lo, hi = (float(probabilidad_base.fraccion(v)) for v in params.get("rango", ("0.01", "20")))
     xs = [float(x) for x in datos]
 
     def logL(t: float) -> float:
         total = 0.0
         for x in xs:
-            v = mx.valor_real(f, {var: x, th: t})
+            v = mvexpr_evaluacion_especiales.valor_real(f, {var: x, th: t})
             if v is None or v <= 0:
                 return -math.inf
             total += math.log(v)
@@ -930,8 +937,8 @@ def _estimadores_densidad(params: dict, datos: list[Fraction], trace: Trace) -> 
     media = sum(xs) / len(xs)
 
     def E(t: float) -> float:
-        g = lambda x: x * float(mx.valor_real(f, {var: x, th: t}) or 0.0)  # noqa: E731
-        return VC._num_integral(g, None if a is None else float(a), None if b is None else float(b))
+        g = lambda x: x * float(mvexpr_evaluacion_especiales.valor_real(f, {var: x, th: t}) or 0.0)  # noqa: E731
+        return va_expresiones._num_integral(g, None if a is None else float(a), None if b is None else float(b))
 
     try:
         lo_e, hi_e = E(lo), E(hi)
@@ -961,7 +968,7 @@ def comparar_ecm_asintotico(familia: str, parametro: str, n: int, params: dict |
     params = params or {}
     fam = familia.lower()
     if fam in ("uniforme", "unif") and parametro in ("b", "θ", "theta"):
-        b = float(P.fraccion(params.get("b", params.get("θ", params.get("theta", 1))), "b"))
+        b = float(probabilidad_base.fraccion(params.get("b", params.get("θ", params.get("theta", 1))), "b"))
         ecm_mom = (b ** 2) / (3.0 * n)
         ecm_mv = (2.0 * b ** 2) / ((n + 1) * (n + 2))
         ecm_ajustado = (b ** 2) / (n * (n + 2))

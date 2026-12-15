@@ -13,6 +13,9 @@ Compatibilidad idiomática para ingeniería:
    - `diff(f, x)`, `int(f, x)`.
    - `sin`, `cos`, `tan`, `exp`, `log` (logaritmo natural ln).
 4. Ejecución determinista sobre el motor de MathLab (Lineal, Simbólico y mvexpr).
+
+Spec: MATH_LAB §17 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: ResultadoMATLAB, transpilar_matlab, evaluar_matlab.
 """
 
 from __future__ import annotations
@@ -24,9 +27,10 @@ from fractions import Fraction
 from typing import Any
 
 from academic_core.domain.circuits.mathlab import derive_mv as DM
-from academic_core.domain.circuits.mathlab import limite as LM
-from academic_core.domain.circuits.mathlab import lineal as L
-from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import limites_pliega_tasas
+from academic_core.domain.circuits.mathlab import lineal_sobre_cuerpo as L
+from academic_core.domain.circuits.mathlab import mvexpr_parser
+from academic_core.domain.circuits.mathlab import mvexpr_presentacion
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import ValidationError
@@ -239,9 +243,9 @@ def evaluar_matlab(codigo: str, contexto: dict[str, Any] | None = None,
     elif m_diff:
         expr_str = m_diff.group(1).strip()
         var_str = m_diff.group(2).strip() if m_diff.group(2) else "x"
-        expr = mx.parse(expr_str)
-        derivada = LM._limpio(DM.differentiate(expr, var_str))
-        deriv_str = mx.pretty(derivada)
+        expr = mvexpr_parser.parse(expr_str)
+        derivada = limites_pliega_tasas._limpio(DM.differentiate(expr, var_str))
+        deriv_str = mvexpr_presentacion.pretty(derivada)
 
         sello = V.Seal(V.VERIFIED, "derivación formal mediante reglas de Leibniz y cadena", f"d/d{var_str}")
         return ResultadoMATLAB(codigo, transpilado, deriv_str, "expresion_simbolica", trace, sello)

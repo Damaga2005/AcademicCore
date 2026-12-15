@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import calculadoras_ml25  # noqa: F401
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import calculadoras_euler_grandes_numeros  # noqa: F401
+from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import euler as EU
 from academic_core.domain.circuits.mathlab import euler_torres as ET
 from academic_core.domain.circuits.mathlab import mvexpr as mx

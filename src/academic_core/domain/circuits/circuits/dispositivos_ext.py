@@ -23,7 +23,6 @@ motor de producción ``mna``…). Los modelos empíricos se declaran como tales.
 from __future__ import annotations
 
 from decimal import Decimal
-from fractions import Fraction
 
 from academic_core.domain.circuits.circuits.calc_dispositivos import (
     EPS0, K_B, NI_SI_300, Q_C, _num, _q,

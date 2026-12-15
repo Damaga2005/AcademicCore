@@ -13,6 +13,9 @@ polynomial in ``x₁`` with coefficients in ``ℚ[x₂ … xₙ]``; content and 
 are taken recursively, and the primitive pseudo-remainder sequence gives the gcd of
 the primitive parts. Every cancellation is checked by multiplying back, and the
 normal form against the original at seeded points (§5.3).
+
+Spec: MATH_LAB ML-12 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: variables, grado, coeficientes, principal, division_exacta, contenido, mcd, Raiz, FormaNormal, raiz_cuadrada_exacta, forma_normal.
 """
 
 from __future__ import annotations
@@ -21,7 +24,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import mvexpr as mx
-from academic_core.domain.circuits.mathlab import poly as P
+from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError
 
@@ -304,7 +307,7 @@ def _a_poly_racional(expr: mx.Expr, var: str) -> tuple[Poly, Poly]:
 
 def _raices(p: Poly, var: str) -> tuple[tuple[Raiz, ...], tuple[str, ...], bool]:
     """Roots in ``var``: degree 1 and 2 with symbolic coefficients, more if numeric."""
-    from academic_core.domain.circuits.mathlab import ecuaciones as E
+    from academic_core.domain.circuits.mathlab import ecuaciones_raices
 
     n = grado(p, var)
     if n <= 0:
@@ -347,10 +350,10 @@ def _raices(p: Poly, var: str) -> tuple[tuple[Raiz, ...], tuple[str, ...], bool]
         if delta_num < 0:
             # complex conjugate pair: the poles of 1/(s² + 4) are ±2i, and «no real
             # roots» is no answer for a transfer function
-            from academic_core.domain.circuits.mathlab import ecuaciones as E_
+            from academic_core.domain.circuits.mathlab import ecuaciones_base
             re_ = -a1 / (2 * a2)
             # sqrt(-Δ)/(2·|a|): _raiz_cuadratica returns sqrt(disc)/2 for c2 = 1, c1 = 0
-            im_ = E_._raiz_cuadratica(Fraction(1), Fraction(0), -delta_num / (a2 * a2), 1)
+            im_ = ecuaciones_base._raiz_cuadratica(Fraction(1), Fraction(0), -delta_num / (a2 * a2), 1)
             parte_i = mx.Mul(im_, mx.Const("i"))
             raices = []
             for signo in (1, -1):
@@ -362,7 +365,7 @@ def _raices(p: Poly, var: str) -> tuple[tuple[Raiz, ...], tuple[str, ...], bool]
         u = mx.Sym("u")
         polinomio = {(((u.name, k),) if k else ()): ck.get((), Fraction(0))
                      for k, ck in c.items() if ck}
-        raices, motivo = E._raices_reales(polinomio, u)
+        raices, motivo = ecuaciones_raices._raices_reales(polinomio, u)
         if motivo:
             return tuple(Raiz(r, 1, "real") for r in raices), (motivo,), False
         reales = tuple(Raiz(r, 1, "real") for r in raices)

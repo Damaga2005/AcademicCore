@@ -39,7 +39,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QComboBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
-    QSlider, QTabWidget, QTextEdit, QVBoxLayout, QWidget,
+    QSlider, QTextEdit, QVBoxLayout, QWidget,
 )
 
 from academic_core.domain.circuits.control import plots

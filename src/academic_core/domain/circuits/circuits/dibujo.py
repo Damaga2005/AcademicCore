@@ -736,9 +736,6 @@ def a_pequena_senal(circuito: Circuit, f: str = "1 kHz",
         solve_small_signal_ac,
     )
     from academic_core.domain.circuits.ac.solution import ACStatus
-    from academic_core.domain.circuits.mna.nonlinear import (
-        NonlinearStatus, solve_nonlinear_dc,
-    )
     hay_nl = any(c.type.upper() in ("D", "Q", "M", "J")
                  for c in circuito.components)
     hay_dc = any(c.type.upper() in ("V", "I")

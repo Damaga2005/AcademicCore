@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import calculadoras_ml24  # noqa: F401
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import calculadoras_cotas_sup_inf  # noqa: F401
+from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.errors import UnsupportedError
 
 
@@ -51,7 +51,7 @@ def test_forma_invalida():
 # ---- imagen {f(x) : x ∈ I} (2026-12-07, validación oficial MIT 18.100B PS2 P3)
 
 def _imagen(**e):
-    from academic_core.domain.circuits.mathlab import contract as C
+    from academic_core.domain.circuits.mathlab import contrato as C
     return C.calcular(C.Peticion("sup_inf", e)).exacto
 
 

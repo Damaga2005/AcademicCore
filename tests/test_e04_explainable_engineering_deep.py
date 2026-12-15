@@ -447,7 +447,7 @@ def test_e04_p1_routh_table_is_the_engines():
 
 
 def test_e04_p2_fft_stages_and_sampling():
-    from academic_core.domain.circuits.dsp.dft import fft
+    from academic_core.domain.signals.dsp.dft import fft
     t = dp.explain_fft("1, 2, 3, 4, 0, 0, 0, 0")
     passes(t)
     rec = Recorder()
@@ -671,7 +671,7 @@ def test_e04_z03_security_and_layering():
 def test_e04_z04_performance_with_and_without_observer():
     """Measured (numbers printed for the gate); observer overhead stays within generous bounds."""
     from academic_core.domain.circuits.comms.simulation import simulate_bpsk
-    from academic_core.domain.circuits.dsp.dft import fft
+    from academic_core.domain.signals.dsp.dft import fft
     mos, rc, diode = nwt.parse_circuit_spec(MOS_RC), nwt.parse_circuit_spec(RC), nwt.parse_circuit_spec(DIODE)
     definition = ResponseDefinition("transfer", (voltage_between("in", "0"), voltage_between("out", "0"), "V1"))
     sens = SensitivityConfig((ParamAddress("R1", "value"), ParamAddress("V1", "value")))

@@ -33,6 +33,9 @@ wrong number in one place, it is a phase that looks right and is wrong, which is
 the worst kind. :func:`a_fasor_del_lab` and :func:`del_lab` convert in both
 directions and preserve the rectangular form, which neither side is allowed to
 lose.
+
+Spec: MATH_LAB T-16 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: sin_refuso, Fasor, de_senoidal, a_senoidal, sumar_senoidales, a_fasor_del_lab, del_lab, verifica_contrato, aproxima.
 """
 
 from __future__ import annotations
@@ -40,9 +43,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.circuits.mathlab import complejos as K
+from academic_core.domain.circuits.mathlab import numeros_complejos_base
 from academic_core.domain.circuits.mathlab import mvexpr as mx
-from academic_core.domain.circuits.mathlab import trig as T
+from academic_core.domain.circuits.mathlab import trig_motor_reglas
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.errors import UnsupportedError
 
@@ -73,7 +76,7 @@ class Fasor:
     exact, and dropping the exact copy would make the approximation irreversible.
     """
 
-    rectangular: K.Complejo
+    rectangular: numeros_complejos_base.Complejo
     frecuencia: mx.Expr | None = None
     etiqueta: str = ""
 
@@ -99,8 +102,8 @@ class Fasor:
         return (mx.exact_value(self.magnitud) is not None
                 and _es_multiplo_de_pi(self.fase))
 
-    def a_polar(self) -> K.Polar:
-        return K.a_polar(self.rectangular)
+    def a_polar(self) -> numeros_complejos_base.Polar:
+        return numeros_complejos_base.a_polar(self.rectangular)
 
     def __add__(self, otro: "Fasor") -> "Fasor":
         return _exige_misma_frecuencia(self, otro, lambda: Fasor(
@@ -154,7 +157,7 @@ class Fasor:
         # complejos): antes salía «sqrt(9/2*sqrt(2)^2)·cos(atan(...))» en lugar
         # de «3·cos(2t + π/4)» (auditoría 2026-12-07)
         polar = self.a_polar()
-        modulo, fase = K._fuerte(polar.modulo), K._fuerte(polar.angulo)
+        modulo, fase = numeros_complejos_base._fuerte(polar.modulo), numeros_complejos_base._fuerte(polar.angulo)
         angulo = _normaliza(mx.Add(mx.Mul(omega, mx.Sym(variable)), fase))
         return f"{mx.text(modulo)}·cos({mx.text(angulo)})"
 
@@ -176,7 +179,7 @@ def _es_multiplo_de_pi(angulo: mx.Expr) -> bool:
     a phasor whose phase is a multiple of ``pi`` is one the other lab can hold
     exactly, and one whose phase is ``arctan(4/3)`` is not.
     """
-    from academic_core.domain.circuits.mathlab.trig import _coef_de_pi
+    from academic_core.domain.circuits.mathlab.trig_base import _coef_de_pi
 
     if angulo == mx.ZERO:
         return True
@@ -216,7 +219,7 @@ def de_senoidal(amplitud, fase=0, frecuencia=None, etiqueta: str = "") -> Fasor:
     angulo = _como_expresion(fase)
     if frecuencia is not None:
         frecuencia = _como_expresion(frecuencia)
-    return Fasor(K.Complejo(_normaliza(mx.Mul(amplitud, _coseno(angulo))),
+    return Fasor(numeros_complejos_base.Complejo(_normaliza(mx.Mul(amplitud, _coseno(angulo))),
                             _normaliza(mx.Mul(amplitud, _seno(angulo)))),
                  frecuencia, etiqueta)
 
@@ -235,14 +238,14 @@ def _como_expresion(valor) -> mx.Expr:
 
 def _normaliza(e: mx.Expr) -> mx.Expr:
     """Fold the arithmetic exactly: ``3·cos(pi)`` has to become ``-3``."""
-    from academic_core.domain.circuits.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
 
-    e = T.simplify(e)
+    e = trig_motor_reglas.simplify(e)
     try:
         q = P.as_poly(e)
     except Exception:
         return e
-    return T.simplify(P.to_expr(q)) if q is not None else e
+    return trig_motor_reglas.simplify(P.to_expr(q)) if q is not None else e
 
 
 def _coseno(angulo: mx.Expr) -> mx.Expr:
@@ -300,7 +303,7 @@ def a_fasor_del_lab(z, frecuencia=None, etiqueta: str = "") -> Fasor:
     its error.
     """
     if hasattr(z, "re") and hasattr(z, "im"):
-        return Fasor(K.Complejo(_fraccion_exacta(z.re), _fraccion_exacta(z.im)),
+        return Fasor(numeros_complejos_base.Complejo(_fraccion_exacta(z.re), _fraccion_exacta(z.im)),
                      frecuencia, etiqueta)
     raise sin_refuso(
         f"un fasor del laboratorio tiene que tener «re» e «im»; llegó "
@@ -352,7 +355,7 @@ def verifica_contrato(muestras=6) -> tuple[bool, str]:
     for k in range(1, muestras + 1):
         real = mx.Num(Fraction(k, 2))
         imag = mx.Num(Fraction(1 if k % 2 else -1, 2))
-        fasor = Fasor(K.Complejo(real, imag))
+        fasor = Fasor(numeros_complejos_base.Complejo(real, imag))
         valor = mx.evaluate(fasor.fase)
         if valor is None:
             continue

@@ -19,6 +19,9 @@
   Gauss: ε₀·∯E·dS (seis caras) = ∭ρ dV.
 - Cinemática intrínseca de r(t): v, a, T, N, κ, radio de curvatura,
   a_t = d|v|/dt y a_n = κ|v|², con a_t² + a_n² = |a|² comprobado.
+
+Spec: MATH_LAB ML-13 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: leer, gradiente, divergencia, rotacional, laplaciano, controles, poisson, cambio_base, Electrostatica, caras_caja, electrostatica, Intrinseca, intrinseca.
 """
 
 from __future__ import annotations
@@ -26,8 +29,14 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from academic_core.domain.circuits.mathlab import multiple as MI
-from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import multiple_base
+from academic_core.domain.circuits.mathlab import multiple_integrando
+from academic_core.domain.circuits.mathlab import multiple_iterada_coordenadas
+from academic_core.domain.circuits.mathlab import expresiones_ast
+from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
+from academic_core.domain.circuits.mathlab import mvexpr_parser
+from academic_core.domain.circuits.mathlab import mvexpr_presentacion
+from academic_core.domain.circuits.mathlab import mvexpr_walk
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
@@ -83,12 +92,12 @@ def _no(mensaje: str) -> UnsupportedError:
     return UnsupportedError(f"UNSUPPORTED: {mensaje}")
 
 
-def leer(e, sistema: str | None = None) -> mx.Expr:
-    if isinstance(e, mx.Expr):
+def leer(e, sistema: str | None = None) -> expresiones_ast.Expr:
+    if isinstance(e, expresiones_ast.Expr):
         return e
     if isinstance(e, (int,)):
-        return MI.leer(e)
-    return mx.parse(_con_alias(str(e), sistema), nombres=NOMBRES)
+        return multiple_base.leer(e)
+    return mvexpr_parser.parse(_con_alias(str(e), sistema), nombres=NOMBRES)
 
 
 def _sistema(nombre: str):
@@ -98,17 +107,17 @@ def _sistema(nombre: str):
     return list(u), [leer(x) for x in h]
 
 
-def _d(e: mx.Expr, v: str) -> mx.Expr:
+def _d(e: expresiones_ast.Expr, v: str) -> expresiones_ast.Expr:
     from academic_core.domain.circuits.mathlab import derive_mv as DM
 
-    return MI._limpio(DM.differentiate(e, v))
+    return multiple_integrando._limpio(DM.differentiate(e, v))
 
 
 def _txt(v) -> str:
-    return "(" + ", ".join(mx.text(c) for c in v) + ")"
+    return "(" + ", ".join(mvexpr_presentacion.text(c) for c in v) + ")"
 
 
-def _vec(F, n: int = 3, sistema: str | None = None) -> list[mx.Expr]:
+def _vec(F, n: int = 3, sistema: str | None = None) -> list[expresiones_ast.Expr]:
     if not isinstance(F, (list, tuple)) or len(F) != n:
         raise _error("BAD_INPUT", f"un campo es una lista de {n} componentes")
     return [leer(c, sistema) for c in F]
@@ -119,60 +128,60 @@ def _vec(F, n: int = 3, sistema: str | None = None) -> list[mx.Expr]:
 # ---------------------------------------------------------------------------
 
 
-def gradiente(V, sistema: str = "cartesianas", trace: Trace | None = None) -> list[mx.Expr]:
+def gradiente(V, sistema: str = "cartesianas", trace: Trace | None = None) -> list[expresiones_ast.Expr]:
     trace = trace if trace is not None else Trace()
     u, h = _sistema(sistema)
     V = leer(V, sistema)
-    g = [MI._limpio(mx.Div(_d(V, ui), hi)) for ui, hi in zip(u, h)]
+    g = [multiple_integrando._limpio(expresiones_ast.Div(_d(V, ui), hi)) for ui, hi in zip(u, h)]
     trace.regla("op.grad", f"∇V = (1/hᵢ)·∂V/∂uᵢ en {sistema} = {_txt(g)}",
-                why=f"factores de escala h = ({', '.join(mx.text(x) for x in h)})")
+                why=f"factores de escala h = ({', '.join(mvexpr_presentacion.text(x) for x in h)})")
     _comprueba(None, g, sistema, "vector", trace, "∇V", escalar=V, op="grad")
     return g
 
 
-def divergencia(F, sistema: str = "cartesianas", trace: Trace | None = None) -> mx.Expr:
+def divergencia(F, sistema: str = "cartesianas", trace: Trace | None = None) -> expresiones_ast.Expr:
     trace = trace if trace is not None else Trace()
     u, h = _sistema(sistema)
     F = _vec(F, sistema=sistema)
-    H = mx.Mul(mx.Mul(h[0], h[1]), h[2])
+    H = expresiones_ast.Mul(expresiones_ast.Mul(h[0], h[1]), h[2])
     terminos = []
     for i in range(3):
-        otros = mx.Div(H, h[i])
-        terminos.append(_d(MI._limpio(mx.Mul(F[i], otros)), u[i]))
-    d = MI._limpio(mx.Div(_suma(terminos), H))
-    trace.regla("op.div", f"∇·F = (1/h₁h₂h₃)·Σ ∂(Fᵢ·h₁h₂h₃/hᵢ)/∂uᵢ = {mx.text(d)}",
-                why=f"en {sistema} el elemento de volumen es {mx.text(MI._limpio(H))}·du₁du₂du₃")
+        otros = expresiones_ast.Div(H, h[i])
+        terminos.append(_d(multiple_integrando._limpio(expresiones_ast.Mul(F[i], otros)), u[i]))
+    d = multiple_integrando._limpio(expresiones_ast.Div(_suma(terminos), H))
+    trace.regla("op.div", f"∇·F = (1/h₁h₂h₃)·Σ ∂(Fᵢ·h₁h₂h₃/hᵢ)/∂uᵢ = {mvexpr_presentacion.text(d)}",
+                why=f"en {sistema} el elemento de volumen es {mvexpr_presentacion.text(multiple_integrando._limpio(H))}·du₁du₂du₃")
     _comprueba(None, d, sistema, "escalar", trace, "∇·F", campo=F, op="div")
     return d
 
 
-def rotacional(F, sistema: str = "cartesianas", trace: Trace | None = None) -> list[mx.Expr]:
+def rotacional(F, sistema: str = "cartesianas", trace: Trace | None = None) -> list[expresiones_ast.Expr]:
     trace = trace if trace is not None else Trace()
     u, h = _sistema(sistema)
     F = _vec(F, sistema=sistema)
-    H = MI._limpio(mx.Mul(mx.Mul(h[0], h[1]), h[2]))
-    hf = [MI._limpio(mx.Mul(h[i], F[i])) for i in range(3)]
+    H = multiple_integrando._limpio(expresiones_ast.Mul(expresiones_ast.Mul(h[0], h[1]), h[2]))
+    hf = [multiple_integrando._limpio(expresiones_ast.Mul(h[i], F[i])) for i in range(3)]
     comp = []
     for i, j, k in ((0, 1, 2), (1, 2, 0), (2, 0, 1)):
-        num = mx.Sub(_d(hf[k], u[j]), _d(hf[j], u[k]))
-        comp.append(MI._limpio(mx.Div(mx.Mul(h[i], num), H)))
+        num = expresiones_ast.Sub(_d(hf[k], u[j]), _d(hf[j], u[k]))
+        comp.append(multiple_integrando._limpio(expresiones_ast.Div(expresiones_ast.Mul(h[i], num), H)))
     trace.regla("op.rot", f"∇×F = (1/h₁h₂h₃)·det[hᵢêᵢ; ∂/∂uᵢ; hᵢFᵢ] = {_txt(comp)}",
                 why=f"rotacional con factores de escala en {sistema}")
     _comprueba(None, comp, sistema, "vector", trace, "∇×F", campo=F, op="rot")
     return comp
 
 
-def laplaciano(V, sistema: str = "cartesianas", trace: Trace | None = None) -> mx.Expr:
+def laplaciano(V, sistema: str = "cartesianas", trace: Trace | None = None) -> expresiones_ast.Expr:
     trace = trace if trace is not None else Trace()
     u, h = _sistema(sistema)
     V = leer(V, sistema)
-    H = mx.Mul(mx.Mul(h[0], h[1]), h[2])
+    H = expresiones_ast.Mul(expresiones_ast.Mul(h[0], h[1]), h[2])
     terminos = []
     for i in range(3):
-        coef = MI._limpio(mx.Div(H, mx.Pow(h[i], mx.Num(2))))
-        terminos.append(_d(MI._limpio(mx.Mul(coef, _d(V, u[i]))), u[i]))
-    L = MI._limpio(mx.Div(_suma(terminos), H))
-    trace.regla("op.laplaciano", f"∇²V = (1/H)·Σ ∂/∂uᵢ(H/hᵢ²·∂V/∂uᵢ) = {mx.text(L)}",
+        coef = multiple_integrando._limpio(expresiones_ast.Div(H, expresiones_ast.Pow(h[i], expresiones_ast.Num(2))))
+        terminos.append(_d(multiple_integrando._limpio(expresiones_ast.Mul(coef, _d(V, u[i]))), u[i]))
+    L = multiple_integrando._limpio(expresiones_ast.Div(_suma(terminos), H))
+    trace.regla("op.laplaciano", f"∇²V = (1/H)·Σ ∂/∂uᵢ(H/hᵢ²·∂V/∂uᵢ) = {mvexpr_presentacion.text(L)}",
                 why=f"laplaciano con factores de escala en {sistema} (H = h₁h₂h₃)")
     _comprueba(None, L, sistema, "escalar", trace, "∇²V", escalar=V, op="lap")
     return L
@@ -181,7 +190,7 @@ def laplaciano(V, sistema: str = "cartesianas", trace: Trace | None = None) -> m
 def _suma(xs):
     t = xs[0]
     for x in xs[1:]:
-        t = mx.Add(t, x)
+        t = expresiones_ast.Add(t, x)
     return t
 
 
@@ -200,12 +209,12 @@ def _puntos(sistema: str) -> list[dict[str, float]]:
 
 
 def _cart_de_punto(sistema: str, p: dict) -> dict:
-    xyz = [float(mx.valor_real(leer(e), p)) for e in A_CARTESIANAS[sistema]]
+    xyz = [float(mvexpr_evaluacion_especiales.valor_real(leer(e), p)) for e in A_CARTESIANAS[sistema]]
     return dict(zip(("x", "y", "z"), xyz))
 
 
 def _base_en(sistema: str, p: dict) -> list[list[float]]:
-    return [[float(mx.valor_real(leer(c), p)) for c in fila] for fila in BASE[sistema]]
+    return [[float(mvexpr_evaluacion_especiales.valor_real(leer(c), p)) for c in fila] for fila in BASE[sistema]]
 
 
 def _comprueba(_, res, sistema, tipo, trace, nombre, campo=None, op=None, escalar=None):
@@ -216,7 +225,7 @@ def _comprueba(_, res, sistema, tipo, trace, nombre, campo=None, op=None, escala
         return
     u, _ = _sistema(sistema)
     for e in ([escalar] if escalar is not None else []) + list(campo or []):
-        sobran = mx.variables(e) - set(u)
+        sobran = mvexpr_walk.variables(e) - set(u)
         if sobran:
             # antes: INTERNAL «el segundo camino no se pudo evaluar»
             raise _error("BAD_INPUT", f"en {sistema} las coordenadas son {', '.join(u)}; "
@@ -231,8 +240,8 @@ def _comprueba(_, res, sistema, tipo, trace, nombre, campo=None, op=None, escala
             continue
         if esperado is None:
             continue
-        obtenido = ([float(mx.valor_real(c, p)) for c in res] if isinstance(res, list)
-                    else float(mx.valor_real(res, p)))
+        obtenido = ([float(mvexpr_evaluacion_especiales.valor_real(c, p)) for c in res] if isinstance(res, list)
+                    else float(mvexpr_evaluacion_especiales.valor_real(res, p)))
         a = obtenido if isinstance(obtenido, list) else [obtenido]
         b = esperado if isinstance(esperado, list) else [esperado]
         comprobados += 1
@@ -258,12 +267,12 @@ def _numerico(sistema, p, op, campo, escalar, res):
 
     def F_cart(c):
         q = coords(c)
-        comps = [float(mx.valor_real(f, q)) for f in campo]
+        comps = [float(mvexpr_evaluacion_especiales.valor_real(f, q)) for f in campo]
         B = _base_en(sistema, q)
         return [sum(comps[i] * B[i][j] for i in range(3)) for j in range(3)]
 
     def V_cart(c):
-        return float(mx.valor_real(escalar if escalar is not None else res, coords(c)))
+        return float(mvexpr_evaluacion_especiales.valor_real(escalar if escalar is not None else res, coords(c)))
     hh = 1e-4
     base = [xyz["x"], xyz["y"], xyz["z"]]
 
@@ -321,7 +330,7 @@ def controles(F, V=None, sistema: str = "cartesianas", trace: Trace | None = Non
     trace = trace if trace is not None else Trace()
     d = divergencia(rotacional(F, sistema, Trace()), sistema, Trace())
     if not _es_cero(d):
-        raise _error("INTERNAL", f"∇·(∇×F) = {mx.text(d)} ≠ 0")
+        raise _error("INTERNAL", f"∇·(∇×F) = {mvexpr_presentacion.text(d)} ≠ 0")
     trace.verificacion("op.div_rot", "∇·(∇×F) = 0")
     if V is not None:
         r = rotacional(gradiente(V, sistema, Trace()), sistema, Trace())
@@ -330,12 +339,12 @@ def controles(F, V=None, sistema: str = "cartesianas", trace: Trace | None = Non
         trace.verificacion("op.rot_grad", "∇×(∇V) = 0")
 
 
-def _es_cero(e: mx.Expr) -> bool:
-    nombres = sorted(mx.variables(e))
+def _es_cero(e: expresiones_ast.Expr) -> bool:
+    nombres = sorted(mvexpr_walk.variables(e))
     vistos = 0
     for k in range(10):
         env = {n: 0.61 + 0.27 * k + 0.13 * i for i, n in enumerate(nombres)}
-        v = mx.valor_real(e, env)
+        v = mvexpr_evaluacion_especiales.valor_real(e, env)
         if v is None:
             continue
         if abs(v) > 1e-9:
@@ -344,18 +353,18 @@ def _es_cero(e: mx.Expr) -> bool:
     return vistos >= 3
 
 
-def poisson(V, sistema: str = "cartesianas", trace: Trace | None = None) -> mx.Expr:
+def poisson(V, sistema: str = "cartesianas", trace: Trace | None = None) -> expresiones_ast.Expr:
     """ρ = −ε₀·∇²V (el resultado lleva el símbolo eps0)."""
     trace = trace if trace is not None else Trace()
     L = laplaciano(V, sistema, trace)
-    rho = MI._limpio(mx.Neg(mx.Mul(mx.Sym("eps0"), L)))
-    trace.regla("op.poisson", f"∇²V = −ρ/ε₀ ⇒ ρ = −ε₀·∇²V = {mx.text(rho)}",
+    rho = multiple_integrando._limpio(expresiones_ast.Neg(expresiones_ast.Mul(expresiones_ast.Sym("eps0"), L)))
+    trace.regla("op.poisson", f"∇²V = −ρ/ε₀ ⇒ ρ = −ε₀·∇²V = {mvexpr_presentacion.text(rho)}",
                 why="ecuación de Poisson (Gauss diferencial con E = −∇V)")
     return rho
 
 
 def cambio_base(F, de: str, a: str, punto: dict | None = None,
-                trace: Trace | None = None) -> list[mx.Expr]:
+                trace: Trace | None = None) -> list[expresiones_ast.Expr]:
     """Componentes de F (dadas en la base de ``de``) en la base de ``a``; con
     ``punto`` (en las coordenadas de ``de``) se evalúan ahí."""
     trace = trace if trace is not None else Trace()
@@ -364,7 +373,7 @@ def cambio_base(F, de: str, a: str, punto: dict | None = None,
     _sistema(a)
     # a cartesianas: F_cart = Bᵀ·F
     B = [[leer(c) for c in fila] for fila in BASE[de]]
-    cart = [MI._limpio(_suma([mx.Mul(F[i], B[i][j]) for i in range(3)])) for j in range(3)]
+    cart = [multiple_integrando._limpio(_suma([expresiones_ast.Mul(F[i], B[i][j]) for i in range(3)])) for j in range(3)]
     if a == "cartesianas":
         out = cart
     elif de != "cartesianas" and a != de:
@@ -379,10 +388,10 @@ def cambio_base(F, de: str, a: str, punto: dict | None = None,
         # de cartesianas a ``a``: F_a = B_a·F_cart, con B_a escrita en las coordenadas
         # de ``de`` (se pasa por x, y, z)
         Ba = [[leer(c) for c in fila] for fila in BASE[a]]
-        out = [_suma([mx.Mul(Ba[i][j], cart[j]) for j in range(3)]) for i in range(3)]
+        out = [_suma([expresiones_ast.Mul(Ba[i][j], cart[j]) for j in range(3)]) for i in range(3)]
         # las componentes cartesianas se escriben en las coordenadas nuevas
         nuevas = [leer(e) for e in A_CARTESIANAS[a]]
-        out = [MI._limpio(_sustituye_xyz(c, nuevas)) for c in out]
+        out = [multiple_integrando._limpio(_sustituye_xyz(c, nuevas)) for c in out]
     trace.regla("op.cambio_base", f"R = matriz con los unitarios de {de} en filas; "
                 f"F_{a} = {_txt(out)}", why="la base es ortonormal: R⁻¹ = Rᵀ")
     _comprueba_base(de, trace)
@@ -394,10 +403,10 @@ def cambio_base(F, de: str, a: str, punto: dict | None = None,
             env = {n: _sustituye(e, base) for n, e in _mapa_a_en_de(de, a).items()}
         else:
             env = base
-        out = [MI._limpio(_sustituye(c, env)) for c in out]
-        modulo_antes = math.sqrt(sum(float(mx.valor_real(_sustituye(c, base), {})) ** 2
+        out = [multiple_integrando._limpio(_sustituye(c, env)) for c in out]
+        modulo_antes = math.sqrt(sum(float(mvexpr_evaluacion_especiales.valor_real(_sustituye(c, base), {})) ** 2
                                      for c in F))
-        modulo = math.sqrt(sum(float(mx.valor_real(c, {})) ** 2 for c in out))
+        modulo = math.sqrt(sum(float(mvexpr_evaluacion_especiales.valor_real(c, {})) ** 2 for c in out))
         if abs(modulo - modulo_antes) > 1e-9 * max(1.0, modulo):
             raise _error("INTERNAL", "el módulo no se conserva")
         trace.verificacion("op.modulo", f"|F| = {modulo:.10g} en las dos bases")
@@ -412,14 +421,14 @@ def _mapa_de_en_a(de: str, a: str, tmp: list) -> dict:
     """
     if de == "cilindricas" and a == "esfericas":
         r, theta, phi = tmp
-        return {"r": mx.Mul(r, mx.Call("sin", (theta,))),
+        return {"r": expresiones_ast.Mul(r, expresiones_ast.Call("sin", (theta,))),
                 "phi": phi,
-                "z": mx.Mul(r, mx.Call("cos", (theta,)))}
+                "z": expresiones_ast.Mul(r, expresiones_ast.Call("cos", (theta,)))}
     if de == "esfericas" and a == "cilindricas":
         r, phi, z = tmp
-        radio = mx.Root(2, mx.Add(mx.Pow(r, mx.Num(2)), mx.Pow(z, mx.Num(2))))
+        radio = expresiones_ast.Root(2, expresiones_ast.Add(expresiones_ast.Pow(r, expresiones_ast.Num(2)), expresiones_ast.Pow(z, expresiones_ast.Num(2))))
         return {"r": radio,
-                "theta": mx.Call("acos", (mx.Div(z, radio),)),
+                "theta": expresiones_ast.Call("acos", (expresiones_ast.Div(z, radio),)),
                 "phi": phi}
     raise _no(f"cambio directo {de} -> {a} no implementado")
 
@@ -427,20 +436,20 @@ def _mapa_de_en_a(de: str, a: str, tmp: list) -> dict:
 def _mapa_a_en_de(de: str, a: str) -> dict:
     """Coordenadas de ``a`` en función de las de ``de`` (para evaluar ``punto``)."""
     if de == "cilindricas" and a == "esfericas":
-        r, z = mx.Sym("r"), mx.Sym("z")
-        radio = mx.Root(2, mx.Add(mx.Pow(r, mx.Num(2)), mx.Pow(z, mx.Num(2))))
+        r, z = expresiones_ast.Sym("r"), expresiones_ast.Sym("z")
+        radio = expresiones_ast.Root(2, expresiones_ast.Add(expresiones_ast.Pow(r, expresiones_ast.Num(2)), expresiones_ast.Pow(z, expresiones_ast.Num(2))))
         return {"r": radio,
-                "theta": mx.Call("acos", (mx.Div(z, radio),)),
-                "phi": mx.Sym("phi")}
+                "theta": expresiones_ast.Call("acos", (expresiones_ast.Div(z, radio),)),
+                "phi": expresiones_ast.Sym("phi")}
     if de == "esfericas" and a == "cilindricas":
-        r, theta = mx.Sym("r"), mx.Sym("theta")
-        return {"r": mx.Mul(r, mx.Call("sin", (theta,))),
-                "phi": mx.Sym("phi"),
-                "z": mx.Mul(r, mx.Call("cos", (theta,)))}
+        r, theta = expresiones_ast.Sym("r"), expresiones_ast.Sym("theta")
+        return {"r": expresiones_ast.Mul(r, expresiones_ast.Call("sin", (theta,))),
+                "phi": expresiones_ast.Sym("phi"),
+                "z": expresiones_ast.Mul(r, expresiones_ast.Call("cos", (theta,)))}
     raise _no(f"cambio directo {de} -> {a} no implementado")
 
 
-def _cambio_curvilineo_directo(cart: list, de: str, a: str) -> list[mx.Expr]:
+def _cambio_curvilineo_directo(cart: list, de: str, a: str) -> list[expresiones_ast.Expr]:
     """F_a = B_a·B_deᵀ·F_de compuesto por cartesianas, en coordenadas de ``a``.
 
     ``cart`` son las componentes cartesianas de F escritas en coordenadas de
@@ -450,29 +459,29 @@ def _cambio_curvilineo_directo(cart: list, de: str, a: str) -> list[mx.Expr]:
     """
     ucoord = list(SISTEMAS[a][0])
     tmp_nombres = [f"__a{i}" for i in range(3)]
-    tmp = [mx.Sym(n) for n in tmp_nombres]
+    tmp = [expresiones_ast.Sym(n) for n in tmp_nombres]
     ren = dict(zip(ucoord, tmp))
     mapa = _mapa_de_en_a(de, a, tmp)
     cart_en_a = [_sustituye(c, mapa) for c in cart]
     Ba = [[_sustituye(leer(c), ren) for c in fila] for fila in BASE[a]]
-    out = [MI._limpio(_suma([mx.Mul(Ba[i][j], cart_en_a[j]) for j in range(3)]))
+    out = [multiple_integrando._limpio(_suma([expresiones_ast.Mul(Ba[i][j], cart_en_a[j]) for j in range(3)]))
            for i in range(3)]
-    devuelta = dict(zip(tmp_nombres, [mx.Sym(n) for n in ucoord]))
+    devuelta = dict(zip(tmp_nombres, [expresiones_ast.Sym(n) for n in ucoord]))
     return [_sustituye(c, devuelta) for c in out]
 
 
-def _sustituye_xyz(e: mx.Expr, nuevas: list[mx.Expr]) -> mx.Expr:
+def _sustituye_xyz(e: expresiones_ast.Expr, nuevas: list[expresiones_ast.Expr]) -> expresiones_ast.Expr:
     tmp = {"x": "__x", "y": "__y", "z": "__z"}
     for c, t in tmp.items():
-        e = mx.substitute(e, c, mx.Sym(t))
+        e = mvexpr_walk.substitute(e, c, expresiones_ast.Sym(t))
     for (c, t), v in zip(tmp.items(), nuevas):
-        e = mx.substitute(e, t, v)
+        e = mvexpr_walk.substitute(e, t, v)
     return e
 
 
-def _sustituye(e: mx.Expr, env: dict) -> mx.Expr:
+def _sustituye(e: expresiones_ast.Expr, env: dict) -> expresiones_ast.Expr:
     for k, v in env.items():
-        e = mx.substitute(e, k, v)
+        e = mvexpr_walk.substitute(e, k, v)
     return e
 
 
@@ -494,13 +503,13 @@ def _comprueba_base(sistema: str, trace: Trace) -> None:
 
 @dataclass(frozen=True)
 class Electrostatica:
-    E: list[mx.Expr]
-    rho: mx.Expr
+    E: list[expresiones_ast.Expr]
+    rho: expresiones_ast.Expr
     carga_volumen: object | None
     carga_flujo: object | None
 
     def texto(self) -> str:
-        t = f"E = {_txt(self.E)}; ρ = {mx.text(self.rho)}"
+        t = f"E = {_txt(self.E)}; ρ = {mvexpr_presentacion.text(self.rho)}"
         if self.carga_volumen is not None:
             t += f"; Q = ∭ρ dV = {self.carga_volumen.texto()}"
         if self.carga_flujo is not None:
@@ -526,11 +535,11 @@ def electrostatica(V, sistema: str = "cartesianas", caja=None,
                    trace: Trace | None = None) -> Electrostatica:
     """E = −∇V, ρ = −ε₀∇²V; con ``caja`` = [x0, x1, y0, y1, z0, z1] (V en
     cartesianas) la carga encerrada por ∭ρ dV y por ε₀∯E·dS sobre las seis caras."""
-    from academic_core.domain.circuits.mathlab import vectorial as VE
+    from academic_core.domain.circuits.mathlab import vectorial_superficies
 
     trace = trace if trace is not None else Trace()
     grad = gradiente(V, sistema, trace)
-    E = [MI._limpio(mx.Neg(c)) for c in grad]
+    E = [multiple_integrando._limpio(expresiones_ast.Neg(c)) for c in grad]
     trace.regla("op.E", f"E = −∇V = {_txt(E)}", why="campo electrostático conservativo")
     rho = poisson(V, sistema, trace)
     qv = qf = None
@@ -539,9 +548,9 @@ def electrostatica(V, sistema: str = "cartesianas", caja=None,
             raise _no("la caja se da en cartesianas: escribe V en x, y, z")
         x0, x1, y0, y1, z0, z1 = caja
         # se integra ρ/ε₀ y se multiplica por eps0 al final (eps0 es un símbolo)
-        rho_e = MI._limpio(mx.Neg(laplaciano(V, sistema, Trace())))
-        qv = MI.iterada(rho_e, [["x", x0, x1], ["y", y0, y1], ["z", z0, z1]], trace)
-        qf = VE.flujo([mx.text(c) for c in E], caras_caja(x0, x1, y0, y1, z0, z1), trace)
+        rho_e = multiple_integrando._limpio(expresiones_ast.Neg(laplaciano(V, sistema, Trace())))
+        qv = multiple_iterada_coordenadas.iterada(rho_e, [["x", x0, x1], ["y", y0, y1], ["z", z0, z1]], trace)
+        qf = vectorial_superficies.flujo([mvexpr_presentacion.text(c) for c in E], caras_caja(x0, x1, y0, y1, z0, z1), trace)
         if abs(qv.numerico - qf.numerico) > 1e-7 * max(1.0, abs(qv.numerico)):
             raise _error("INTERNAL", "∭ρ dV y ε₀∯E·dS no coinciden")
         trace.verificacion("op.gauss_caja", "∭(ρ/ε₀) dV = ∯E·dS: Gauss por los dos lados "
@@ -556,32 +565,32 @@ def electrostatica(V, sistema: str = "cartesianas", caja=None,
 
 @dataclass(frozen=True)
 class Intrinseca:
-    v: list[mx.Expr]
-    a: list[mx.Expr]
-    rapidez: mx.Expr
-    T: list[mx.Expr]
-    a_t: mx.Expr
-    a_n: mx.Expr
-    kappa: mx.Expr
-    radio: mx.Expr | None
-    N: list[mx.Expr] | None
+    v: list[expresiones_ast.Expr]
+    a: list[expresiones_ast.Expr]
+    rapidez: expresiones_ast.Expr
+    T: list[expresiones_ast.Expr]
+    a_t: expresiones_ast.Expr
+    a_n: expresiones_ast.Expr
+    kappa: expresiones_ast.Expr
+    radio: expresiones_ast.Expr | None
+    N: list[expresiones_ast.Expr] | None
 
     def texto(self) -> str:
-        t = (f"v = {_txt(self.v)}, |v| = {mx.text(self.rapidez)}, a = {_txt(self.a)}; "
-             f"T = {_txt(self.T)}; a_t = {mx.text(self.a_t)}, a_n = {mx.text(self.a_n)}; "
-             f"κ = {mx.text(self.kappa)}")
+        t = (f"v = {_txt(self.v)}, |v| = {mvexpr_presentacion.text(self.rapidez)}, a = {_txt(self.a)}; "
+             f"T = {_txt(self.T)}; a_t = {mvexpr_presentacion.text(self.a_t)}, a_n = {mvexpr_presentacion.text(self.a_n)}; "
+             f"κ = {mvexpr_presentacion.text(self.kappa)}")
         if self.radio is not None:
-            t += f", ρ = 1/κ = {mx.text(self.radio)}"
+            t += f", ρ = 1/κ = {mvexpr_presentacion.text(self.radio)}"
         if self.N is not None:
             t += f"; N = {_txt(self.N)}"
         return t
 
 
-def _norma(v: list[mx.Expr]) -> mx.Expr:
-    from academic_core.domain.circuits.mathlab import vectorial as VE
+def _norma(v: list[expresiones_ast.Expr]) -> expresiones_ast.Expr:
+    from academic_core.domain.circuits.mathlab import vectorial_base
 
-    return VE._norma(v, [["t", 0.1, 3.0]]) if all(not mx.variables(c) - {"t"} for c in v) \
-        else MI._limpio(mx.Root(2, _suma([mx.Pow(c, mx.Num(2)) for c in v])))
+    return vectorial_base._norma(v, [["t", 0.1, 3.0]]) if all(not mvexpr_walk.variables(c) - {"t"} for c in v) \
+        else multiple_integrando._limpio(expresiones_ast.Root(2, _suma([expresiones_ast.Pow(c, expresiones_ast.Num(2)) for c in v])))
 
 
 def intrinseca(r, t: str = "t", t0=None, trace: Trace | None = None) -> Intrinseca:
@@ -591,46 +600,46 @@ def intrinseca(r, t: str = "t", t0=None, trace: Trace | None = None) -> Intrinse
         raise _error("BAD_INPUT", "r(t) con 2 o 3 componentes")
     r = [leer(c) for c in r]
     if len(r) == 2:
-        r = r + [mx.Num(0)]
+        r = r + [expresiones_ast.Num(0)]
     v = [_d(c, t) for c in r]
     a = [_d(c, t) for c in v]
     trace.regla("cin.va", f"v = r′ = {_txt(v)}, a = r″ = {_txt(a)}")
     if t0 is not None:
         t0e = leer(t0)
-        v = [MI._limpio(mx.substitute(c, t, t0e)) for c in v]
-        a = [MI._limpio(mx.substitute(c, t, t0e)) for c in a]
-        trace.regla("cin.instante", f"en {t} = {mx.text(t0e)}: v = {_txt(v)}, a = {_txt(a)}")
+        v = [multiple_integrando._limpio(mvexpr_walk.substitute(c, t, t0e)) for c in v]
+        a = [multiple_integrando._limpio(mvexpr_walk.substitute(c, t, t0e)) for c in a]
+        trace.regla("cin.instante", f"en {t} = {mvexpr_presentacion.text(t0e)}: v = {_txt(v)}, a = {_txt(a)}")
     rapidez = _norma(v)
-    if t0 is not None and abs(float(mx.valor_real(rapidez, {}))) < 1e-14:
+    if t0 is not None and abs(float(mvexpr_evaluacion_especiales.valor_real(rapidez, {}))) < 1e-14:
         raise _error("SINGULAR", "v = 0 en ese instante: no hay tangente (punto no regular)")
-    T = [MI._limpio(mx.Div(c, rapidez)) for c in v]
-    va = MI._limpio(_suma([mx.Mul(x, y) for x, y in zip(v, a)]))
-    a_t = MI._limpio(mx.Div(va, rapidez))
-    cruz = [mx.Sub(mx.Mul(v[1], a[2]), mx.Mul(v[2], a[1])),
-            mx.Sub(mx.Mul(v[2], a[0]), mx.Mul(v[0], a[2])),
-            mx.Sub(mx.Mul(v[0], a[1]), mx.Mul(v[1], a[0]))]
-    cruz = [MI._limpio(c) for c in cruz]
+    T = [multiple_integrando._limpio(expresiones_ast.Div(c, rapidez)) for c in v]
+    va = multiple_integrando._limpio(_suma([expresiones_ast.Mul(x, y) for x, y in zip(v, a)]))
+    a_t = multiple_integrando._limpio(expresiones_ast.Div(va, rapidez))
+    cruz = [expresiones_ast.Sub(expresiones_ast.Mul(v[1], a[2]), expresiones_ast.Mul(v[2], a[1])),
+            expresiones_ast.Sub(expresiones_ast.Mul(v[2], a[0]), expresiones_ast.Mul(v[0], a[2])),
+            expresiones_ast.Sub(expresiones_ast.Mul(v[0], a[1]), expresiones_ast.Mul(v[1], a[0]))]
+    cruz = [multiple_integrando._limpio(c) for c in cruz]
     ncruz = _norma(cruz)
-    a_n = MI._limpio(mx.Div(ncruz, rapidez))
-    kappa = MI._limpio(mx.Div(ncruz, mx.Pow(rapidez, mx.Num(3))))
-    trace.regla("cin.tangente", f"T = v/|v| = {_txt(T)}", why="|v| = " + mx.text(rapidez))
-    trace.regla("cin.at", f"a_t = d|v|/dt = (v·a)/|v| = {mx.text(a_t)}",
+    a_n = multiple_integrando._limpio(expresiones_ast.Div(ncruz, rapidez))
+    kappa = multiple_integrando._limpio(expresiones_ast.Div(ncruz, expresiones_ast.Pow(rapidez, expresiones_ast.Num(3))))
+    trace.regla("cin.tangente", f"T = v/|v| = {_txt(T)}", why="|v| = " + mvexpr_presentacion.text(rapidez))
+    trace.regla("cin.at", f"a_t = d|v|/dt = (v·a)/|v| = {mvexpr_presentacion.text(a_t)}",
                 why="componente de a en la dirección de T")
-    trace.regla("cin.an", f"a_n = |v × a|/|v| = {mx.text(a_n)}; κ = |r′ × r″|/|r′|³ = "
-                f"{mx.text(kappa)}", why="a_n = κ·|v|²")
+    trace.regla("cin.an", f"a_n = |v × a|/|v| = {mvexpr_presentacion.text(a_n)}; κ = |r′ × r″|/|r′|³ = "
+                f"{mvexpr_presentacion.text(kappa)}", why="a_n = κ·|v|²")
     radio = None
     N = None
     if t0 is not None:
-        k = float(mx.valor_real(kappa, {}))
+        k = float(mvexpr_evaluacion_especiales.valor_real(kappa, {}))
         if abs(k) > 1e-14:
-            radio = MI._limpio(mx.Div(mx.Num(1), kappa))
-            N = [MI._limpio(mx.Div(mx.Sub(a[i], mx.Mul(a_t, T[i])), a_n)) for i in range(3)]
+            radio = multiple_integrando._limpio(expresiones_ast.Div(expresiones_ast.Num(1), kappa))
+            N = [multiple_integrando._limpio(expresiones_ast.Div(expresiones_ast.Sub(a[i], expresiones_ast.Mul(a_t, T[i])), a_n)) for i in range(3)]
             trace.regla("cin.normal", f"N = (a − a_t·T)/a_n = {_txt(N)}; radio de curvatura "
-                        f"1/κ = {mx.text(radio)}")
+                        f"1/κ = {mvexpr_presentacion.text(radio)}")
         else:
             trace.regla("cin.recta", "κ = 0: movimiento rectilíneo en ese instante, sin N")
-        at, an = float(mx.valor_real(a_t, {})), float(mx.valor_real(a_n, {}))
-        am = math.sqrt(sum(float(mx.valor_real(c, {})) ** 2 for c in a))
+        at, an = float(mvexpr_evaluacion_especiales.valor_real(a_t, {})), float(mvexpr_evaluacion_especiales.valor_real(a_n, {}))
+        am = math.sqrt(sum(float(mvexpr_evaluacion_especiales.valor_real(c, {})) ** 2 for c in a))
         if abs(at * at + an * an - am * am) > 1e-9 * max(1.0, am * am):
             raise _error("INTERNAL", "a_t² + a_n² ≠ |a|²")
         trace.verificacion("cin.pitagoras", f"a_t² + a_n² = |a|² = {am * am:.10g}",
@@ -644,8 +653,8 @@ def _comprueba_intrinseca(v, a, a_t, a_n, t, trace) -> None:
     for k in range(5):
         env = {t: 0.3 + 0.41 * k}
         try:
-            at, an = float(mx.valor_real(a_t, env)), float(mx.valor_real(a_n, env))
-            am2 = sum(float(mx.valor_real(c, env)) ** 2 for c in a)
+            at, an = float(mvexpr_evaluacion_especiales.valor_real(a_t, env)), float(mvexpr_evaluacion_especiales.valor_real(a_n, env))
+            am2 = sum(float(mvexpr_evaluacion_especiales.valor_real(c, env)) ** 2 for c in a)
         except (TypeError, ValueError):
             continue
         if abs(at * at + an * an - am2) > 1e-8 * max(1.0, am2):

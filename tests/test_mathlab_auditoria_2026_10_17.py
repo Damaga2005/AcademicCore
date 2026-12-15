@@ -10,9 +10,9 @@ from __future__ import annotations
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import ejercicios as E
-from academic_core.domain.circuits.mathlab import limites_metodos as LMm
+from academic_core.domain.circuits.mathlab import limites_e_lhopital_taylor
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 
@@ -75,8 +75,8 @@ def test_spline_natural_coincide_con_scipy():
     assert r.exacto.startswith("S(x) (natural) =")
     ref = scipy.CubicSpline([p[0] for p in pts], [p[1] for p in pts], bc_type="natural")
     # el primer tramo, evaluado a mano desde los coeficientes devueltos
-    from academic_core.domain.circuits.mathlab import numericos as NU
-    s = NU.spline_cubico(pts)
+    from academic_core.domain.circuits.mathlab import numericos_interpolacion
+    s = numericos_interpolacion.spline_cubico(pts)
     for x in (0.25, 1.5, 2.75):
         i = min(int(x), 2)
         val = sum(float(c) * x ** k for k, c in enumerate(s.tramos[i]))
@@ -161,13 +161,13 @@ def test_microagregacion_pide_k_registros():
 def test_limite_por_taylor_respeta_orden_max():
     e = mx.parse("(x - sin(x))/x^3")
     for orden in (5, 7):
-        r = LMm.resolver_taylor(e, "x", "0", 1, orden_max=orden)
+        r = limites_e_lhopital_taylor.resolver_taylor(e, "x", "0", 1, orden_max=orden)
         assert f"o(x^{orden})" in r.pasos[1].despues and r.valor == "1/6"
-    assert "x^7" in LMm.resolver_taylor(e, "x", "0", 1, orden_max=7).pasos[1].despues
+    assert "x^7" in limites_e_lhopital_taylor.resolver_taylor(e, "x", "0", 1, orden_max=7).pasos[1].despues
 
 
 def test_limite_por_taylor_no_confunde_asin_con_sin():
-    r = LMm.resolver_taylor(mx.parse("(asin(x) - x)/x^3"), "x", "0", 1)
+    r = limites_e_lhopital_taylor.resolver_taylor(mx.parse("(asin(x) - x)/x^3"), "x", "0", 1)
     assert r is not None
     assert not any(d.startswith("sin(") for d in r.pasos[1].despues.split("; "))
 

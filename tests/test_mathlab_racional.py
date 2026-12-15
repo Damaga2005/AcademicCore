@@ -8,7 +8,7 @@ import pytest
 
 import academic_core.domain.circuits.mathlab as ML
 from academic_core.domain.circuits.mathlab import mvexpr as mx
-from academic_core.domain.circuits.mathlab import poly as P
+from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
 from academic_core.domain.circuits.mathlab import racional as R
 
 sp = pytest.importorskip("sympy")

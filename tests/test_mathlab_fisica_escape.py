@@ -16,8 +16,8 @@ import math
 import pytest
 
 import academic_core.domain.circuits.mathlab as ML
-from academic_core.domain.circuits.mathlab import contract as C
-from academic_core.domain.circuits.mathlab import fisica as F
+from academic_core.domain.circuits.mathlab import contrato as C
+from academic_core.domain.circuits.mathlab import mecanica_potencial
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
@@ -37,7 +37,7 @@ def _pot(m=1, **extra):
 
 def test_escape_con_asintota_finita_declara_tipo_y_v_inf():
     # E=3, U∞=1, m=1 → v∞ = √2(3−1)/1 = 2 (a mano).
-    r = F.oscilacion(_pot(), 3)
+    r = mecanica_potencial.oscilacion(_pot(), 3)
     assert r["tipo"] == "escape"
     assert r["confinado"] is False
     assert r["periodo"] is None
@@ -50,7 +50,7 @@ def test_escape_con_asintota_finita_declara_tipo_y_v_inf():
 
 def test_escape_con_masa_distinta_de_la_unidad():
     # E=5, U∞=1, m=2 → v∞ = √2(5−1)/2 = 2; identidad: 1 + ½·2·2² = 5.
-    r = F.oscilacion(_pot(m=2), 5)
+    r = mecanica_potencial.oscilacion(_pot(m=2), 5)
     assert r["m"] == 2.0
     assert r["v_inf"] == pytest.approx(2.0)
     assert 1.0 + 0.5 * 2.0 * 2.0 ** 2 == pytest.approx(5.0)
@@ -64,7 +64,7 @@ def test_escape_con_masa_distinta_de_la_unidad():
 ])
 def test_escape_oraculo_independiente_energia(E, m, v_mano, energia_mano):
     """El oráculo son los números escritos a mano, no el cálculo del motor."""
-    r = F.oscilacion(_pot(m=m), E)
+    r = mecanica_potencial.oscilacion(_pot(m=m), E)
     assert r["v_inf"] == pytest.approx(v_mano, rel=1e-12)
     assert energia_mano == pytest.approx(E, rel=1e-12)
 
@@ -76,7 +76,7 @@ def test_escape_oraculo_independiente_energia(E, m, v_mano, energia_mano):
 
 def test_escape_con_U_inf_declarada_y_verificada():
     # E=11, U∞=1 declarada, m=2 → v∞ = √10; identidad: 1 + ½·2·10 = 11.
-    r = F.oscilacion(_pot(m=2, U_inf="1"), 11)
+    r = mecanica_potencial.oscilacion(_pot(m=2, U_inf="1"), 11)
     assert r["tipo"] == "escape"
     assert r["U_inf"] == pytest.approx(1.0)
     assert r["v_inf"] == pytest.approx(math.sqrt(10))
@@ -87,12 +87,12 @@ def test_escape_con_U_inf_declarada_y_verificada():
 def test_escape_declaracion_incorrecta_no_inventa_v_inf():
     # Se declara U∞=5 pero la U realmente tiende a 1: la verifica falla.
     with pytest.raises(UnsupportedError, match="sin retroceso"):
-        F.oscilacion(_pot(U_inf=5), 11)
+        mecanica_potencial.oscilacion(_pot(U_inf=5), 11)
 
 
 def test_escape_U_inf_no_finita_es_entrada_invalida():
     with pytest.raises(ValidationError, match="BAD_INPUT"):
-        F.oscilacion(_pot(U_inf="oo"), 3)
+        mecanica_potencial.oscilacion(_pot(U_inf="oo"), 3)
 
 
 # ---------------------------------------------------------------------------
@@ -103,19 +103,19 @@ def test_escape_U_inf_no_finita_es_entrada_invalida():
 def test_escape_E_exactamente_en_U_inf_falla_cerrado():
     # E = U∞ = 1: no se afirma v∞ = 0; el rechazo de siempre sigue vigente.
     with pytest.raises(UnsupportedError, match="sin retroceso.*E escapa"):
-        F.oscilacion(_pot(), 1)
+        mecanica_potencial.oscilacion(_pot(), 1)
 
 
 def test_escape_potencial_no_acotado_arriba_falla_cerrado():
     # U = x² crece sin cota: aunque el barrido se quede corto, U∞ no existe.
     with pytest.raises(UnsupportedError, match="sin retroceso.*E escapa"):
-        F.oscilacion({"tipo": "poli", "coef": [0, 0, 1], "m": 1}, 1e30)
+        mecanica_potencial.oscilacion({"tipo": "poli", "coef": [0, 0, 1], "m": 1}, 1e30)
 
 
 def test_escape_coseno_no_tiene_U_inf_falla_cerrado():
     # U = 1 − cos(2πx) oscila: no converge, así que no se inventa v∞.
     with pytest.raises(UnsupportedError, match="sin retroceso.*E escapa"):
-        F.oscilacion({"tipo": "cos", "U0": 2, "a": 1, "m": 1}, 5)
+        mecanica_potencial.oscilacion({"tipo": "cos", "U0": 2, "a": 1, "m": 1}, 5)
 
 
 # ---------------------------------------------------------------------------
@@ -125,7 +125,7 @@ def test_escape_coseno_no_tiene_U_inf_falla_cerrado():
 
 def test_confinado_sigue_dando_el_mismo_periodo():
     # U = 2x², m = 1, E = 3: ω = 2 y T = π exactos en la armónica.
-    r = F.oscilacion({"tipo": "poli", "coef": [0, 0, 2], "m": 1}, 3)
+    r = mecanica_potencial.oscilacion({"tipo": "poli", "coef": [0, 0, 2], "m": 1}, 3)
     assert "tipo" not in r and "periodo" not in r
     assert r["omega"] == pytest.approx(2.0)
     assert r["T"] == pytest.approx(math.pi, rel=1e-3)
@@ -139,7 +139,7 @@ def test_confinado_sigue_dando_el_mismo_periodo():
 
 def test_escape_traza_explica_periodo_indefinido_y_no_oscilacion():
     tr = Trace()
-    r = F.oscilacion(_pot(), 3, trace=tr)
+    r = mecanica_potencial.oscilacion(_pot(), 3, trace=tr)
     assert r["tipo"] == "escape"
     texto = tr.to_text()
     assert "no hay órbita cerrada" in texto
@@ -150,7 +150,7 @@ def test_escape_traza_explica_periodo_indefinido_y_no_oscilacion():
 
 def test_escape_precision_declarada_cuando_la_forma_exacta_no_cierra():
     # E=3, U∞=1, m=3 → v∞² = 4/3: no es cuadrado perfecto, se da sqrt(4/3).
-    r = F.oscilacion(_pot(m=3), 3)
+    r = mecanica_potencial.oscilacion(_pot(m=3), 3)
     assert r["v_inf_exacto"] == "sqrt(4/3)"
     assert r["v_inf"] == pytest.approx(math.sqrt(4 / 3))
     assert "float" in r["precision"] and "~15 cifras" in r["precision"]
@@ -176,14 +176,14 @@ def test_escape_a_nivel_de_calculadora_pasa_el_contrato():
 @pytest.mark.parametrize("m", [0, -1, "0"])
 def test_escape_masa_invalida(m):
     with pytest.raises(ValidationError, match="BAD_INPUT.*m > 0"):
-        F.oscilacion(_pot(m=m), 3)
+        mecanica_potencial.oscilacion(_pot(m=m), 3)
 
 
 def test_escape_E_no_supera_el_minimo():
     with pytest.raises(ValidationError, match="BAD_INPUT.*no supera el mínimo"):
-        F.oscilacion(_pot(), 0)
+        mecanica_potencial.oscilacion(_pot(), 0)
 
 
 def test_escape_potencial_desconocido():
     with pytest.raises(ValidationError, match="BAD_INPUT.*potencial"):
-        F.oscilacion({"tipo": "desconocido", "m": 1}, 3)
+        mecanica_potencial.oscilacion({"tipo": "desconocido", "m": 1}, 3)

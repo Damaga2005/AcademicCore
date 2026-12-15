@@ -29,7 +29,7 @@ from fractions import Fraction
 import pytest
 
 from academic_core.domain.circuits.mathlab import dominio as D
-from academic_core.domain.circuits.mathlab import inequaciones as I
+from academic_core.domain.circuits.mathlab import inequaciones_resolucion
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 #: Expressions with a periodic set of HOLES. `1/(2·sen(x) + 3)` is not
@@ -70,7 +70,7 @@ def _autoridad(texto: str, x: float) -> float | None:
 @pytest.mark.parametrize("caso", PERIODICAS + APERIODICAS)
 def test_el_dominio_es_cierton_en_cualquier_periodo(caso):
     """Three periods out, on the π/8 grid, against the evaluator."""
-    conjunto = I.dominio(mx.parse(caso))
+    conjunto = inequaciones_resolucion.dominio(mx.parse(caso))
     fallos = []
     for k in range(-40, 41):
         x = float(Fraction(k, 8)) * math.pi
@@ -84,7 +84,7 @@ def test_el_dominio_es_cierton_en_cualquier_periodo(caso):
 
 @pytest.mark.parametrize("caso", PERIODICAS)
 def test_un_conjunto_periodico_declara_su_periodo(caso):
-    conjunto = I.dominio(mx.parse(caso))
+    conjunto = inequaciones_resolucion.dominio(mx.parse(caso))
     assert conjunto.periodo is not None, (
         f"{caso}: una lista finita de huecos sin periodo declarado miente sobre "
         "todos los puntos fuera del primero")
@@ -93,7 +93,7 @@ def test_un_conjunto_periodico_declara_su_periodo(caso):
 
 @pytest.mark.parametrize("caso", APERIODICAS)
 def test_un_conjunto_aperiodico_no_declara_ningun_periodo(caso):
-    assert I.dominio(mx.parse(caso)).periodo is None, caso
+    assert inequaciones_resolucion.dominio(mx.parse(caso)).periodo is None, caso
 
 
 def test_el_primer_hueco_del_primer_periodo_basta_para_leer_todos():
@@ -103,7 +103,7 @@ def test_el_primer_hueco_del_primer_periodo_basta_para_leer_todos():
     not say so. Before the fix this was ``True``, which is a set claiming that a
     point belongs to it when the expression cannot be evaluated there.
     """
-    conjunto = I.dominio(mx.parse("1/sen(x)"))
+    conjunto = inequaciones_resolucion.dominio(mx.parse("1/sen(x)"))
     # multiples of `pi` only: `1/sen(x)` DOES exist at `3*pi/2`, where `sen` is -1.
     # The multiples are the ones the printed intervals leave out, and they are what
     # this test is about.
@@ -118,8 +118,8 @@ def test_un_conjunto_sin_periodo_se_lee_literalmente():
     ``Conjunto.periodo`` defaults to ``None``, and that default has to mean
     «literal»: every solver answer is a set over one period and is read directly.
     """
-    from academic_core.domain.circuits.mathlab import inequaciones as Iq
-    solucion = Iq.resolver_inequidad("sen(x) > 1/3")
+    from academic_core.domain.circuits.mathlab import inequaciones_resolucion
+    solucion = inequaciones_resolucion.resolver_inequidad("sen(x) > 1/3")
     conjunto = solucion.conjunto
     assert conjunto.periodo is None, "una respuesta de solver es de UN periodo"
     assert conjunto.contiene(D.punto_pi(Fraction(1, 2))), "sen(pi/2) = 1 > 1/3"
@@ -130,5 +130,5 @@ def test_un_conjunto_sin_periodo_se_lee_literalmente():
 
 def test_el_texto_no_anade_el_ya_a_un_conjunto_que_es_toda_la_recta():
     """`ℝ` needs no explaining, and `ℝ  y se repite cada 2·π` is noise."""
-    assert I.dominio(mx.parse("sin(x)")).texto() == "\u211d"
-    assert I.dominio(mx.parse("atan(x)")).texto() == "\u211d"
+    assert inequaciones_resolucion.dominio(mx.parse("sin(x)")).texto() == "\u211d"
+    assert inequaciones_resolucion.dominio(mx.parse("atan(x)")).texto() == "\u211d"

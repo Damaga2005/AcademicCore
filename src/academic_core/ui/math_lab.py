@@ -38,8 +38,9 @@ from PySide6.QtWidgets import (
 )
 
 from academic_core.domain.circuits import mathlab as _ml
-from academic_core.domain.circuits.mathlab import contract as C
-from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import contrato as C
+from academic_core.domain.circuits.mathlab import expresiones_ast
+from academic_core.domain.circuits.mathlab import mvexpr_presentacion
 from academic_core.ui.lab_view import PlotView, PlotView3D
 from academic_core.ui.latex_view import MODO_LATEX, MODO_TEXTO, LatexStepsView
 from academic_core.ui.workers import ServiceWorker
@@ -185,7 +186,7 @@ def _previa_formula(fuente: str) -> str:
     un cálculo que sí es válido. ``==`` conserva la pista del lexer. Nunca lanza.
     """
     try:
-        visto = mx.preview(fuente)
+        visto = mvexpr_presentacion.preview(fuente)
     except Exception:  # noqa: BLE001 — la vista previa nunca debe lanzar
         if any(op in fuente for op in _COMPARACION):
             return fuente.strip()
@@ -293,8 +294,8 @@ def texto_enviable(r: C.Resultado | None) -> str | None:
     if r is None:
         return None
     e = r.exacto_expr
-    if isinstance(e, mx.Expr):
-        return mx.text(e)
+    if isinstance(e, expresiones_ast.Expr):
+        return mvexpr_presentacion.text(e)
     if isinstance(e, str) and e.strip():
         return e
     return None

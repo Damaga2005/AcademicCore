@@ -13,9 +13,9 @@ from __future__ import annotations
 from decimal import Decimal
 from itertools import product
 
-from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuit import Circuit
 from academic_core.domain.circuits.circuits import _mnaut as M
-from academic_core.domain.circuits.circuits.calc_dispositivos import K_B, Q_C, VT_300, _num, _q
+from academic_core.domain.circuits.circuits.calc_dispositivos import K_B, Q_C, _num, _q
 from academic_core.domain.circuits.circuits.calculadoras import CALC, Calculadora, _res, registra
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, Traza, con_precision
 from academic_core.domain.circuits.circuits.etapas import _cerca

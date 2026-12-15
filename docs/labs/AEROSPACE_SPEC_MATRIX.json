@@ -22,10 +22,10 @@
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114864,
+      "bytes": 116267,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "bd75f5e9147b8cacb558d8871762bcf81c9fbfc48fabca9e3f9ebe248f980093",
+      "sha256": "d3da98841173fc97137d35262d123179ed534b8baec42fef83058d36201ef9ab",
       "source_id": "catalogo-cobertura"
     },
     {

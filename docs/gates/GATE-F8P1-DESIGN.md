@@ -335,7 +335,7 @@ domain
 engineering
   ↓
 control/                NEW (F8-P1, SISO LTI layer)
-  ├─ poly.py            polynomial core (Horner, exact algebra support, DK roots)
+  ├─ polinomios_multivariables.py            polynomial core (Horner, exact algebra support, DK roots)
   ├─ tf.py              rational H(s), series/parallel/feedback, ZPK
   ├─ stability.py       Routh–Hurwitz exact + pole inventory
   ├─ locus.py           Evans conditions, asymptotes, breakaway, jω crossings

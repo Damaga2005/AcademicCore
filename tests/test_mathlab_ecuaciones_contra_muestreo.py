@@ -13,12 +13,12 @@ import math
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import ecuaciones as E
+from academic_core.domain.circuits.mathlab import ecuaciones_casos
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 
 def _raices_numericas(ecuacion: str) -> list[float]:
-    izquierda, derecha = E.separar(ecuacion)
+    izquierda, derecha = ecuaciones_casos.separar(ecuacion)
     g = mx.parse(f"({izquierda}) - ({derecha})")
 
     def valor(x):
@@ -62,8 +62,8 @@ def _miembros(resolucion) -> list[float]:
     "sin(x)^2 = 1/4", "2*cos(x) = -sqrt(3)", "sin(2*x) = 1/2",
 ])
 def test_cada_familia_cumple_y_no_falta_ninguna_raiz(ecuacion):
-    resolucion = E.resolver(ecuacion)
-    izquierda, derecha = E.separar(ecuacion)
+    resolucion = ecuaciones_casos.resolver(ecuacion)
+    izquierda, derecha = ecuaciones_casos.separar(ecuacion)
     g = mx.parse(f"({izquierda}) - ({derecha})")
     miembros = _miembros(resolucion)
     assert miembros, ecuacion
@@ -75,7 +75,7 @@ def test_cada_familia_cumple_y_no_falta_ninguna_raiz(ecuacion):
 
 
 def test_cos_desplazado_al_cuadrado_conserva_la_fase():
-    resolucion = E.resolver("cos(x-pi/4)^2 = 1")
+    resolucion = ecuaciones_casos.resolver("cos(x-pi/4)^2 = 1")
     miembros = _miembros(resolucion)
     assert any(abs(m - math.pi / 4) < 1e-12 for m in miembros)
     assert not any(abs(m) < 1e-12 for m in miembros)   # x = 0 is NOT a solution
@@ -86,8 +86,8 @@ def test_cos_desplazado_al_cuadrado_conserva_la_fase():
     "cos(x)+sin(2*x+pi/6)^2 = 1/3",
 ])
 def test_lo_que_no_sabe_resolver_lo_dice_y_no_publica_familias_falsas(ecuacion):
-    resolucion = E.resolver(ecuacion)
-    izquierda, derecha = E.separar(ecuacion)
+    resolucion = ecuaciones_casos.resolver(ecuacion)
+    izquierda, derecha = ecuaciones_casos.separar(ecuacion)
     g = mx.parse(f"({izquierda}) - ({derecha})")
     for m in _miembros(resolucion):
         assert abs(mx.valor_real(g, {"x": m})) < 1e-9, (ecuacion, m)

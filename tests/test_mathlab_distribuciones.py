@@ -8,7 +8,9 @@ from fractions import Fraction as F
 import pytest
 
 import academic_core.domain.circuits.mathlab as ML
-from academic_core.domain.circuits.mathlab import distribuciones as D
+from academic_core.domain.circuits.mathlab import distribuciones_convolucion
+from academic_core.domain.circuits.mathlab import distribuciones_derivada_integral
+from academic_core.domain.circuits.mathlab import distribuciones_lectura
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 
@@ -24,7 +26,7 @@ def _calc(**entrada):
     ("-u(1-t)", "-1 en (−∞, 1)"),
 ])
 def test_lectura(texto, esperado):
-    assert D.leer(texto).texto() == esperado
+    assert distribuciones_lectura.leer(texto).texto() == esperado
 
 
 def test_derivada_de_saltos_es_delta_con_area_el_salto():
@@ -36,12 +38,12 @@ def test_derivada_de_saltos_es_delta_con_area_el_salto():
 @pytest.mark.parametrize("expr", ["u(t)-u(t-1)", "t*u(t)-t*u(t-2)", "exp(-t)*u(t)",
                                   "(1-t)*u(t)+t*u(t-1)-5*u(t-3)"])
 def test_integral_de_la_derivada_es_el_incremento(expr):
-    d = D.leer(expr)
-    dd = D.derivada(d)
+    d = distribuciones_lectura.leer(expr)
+    dd = distribuciones_derivada_integral.derivada(d)
     a, b = F(-1, 2), F(7, 2)
     inc = mx.evaluate(d.ordinaria(b) and mx.substitute(d.ordinaria(b), "t", mx.num(b))) - \
         mx.evaluate(mx.substitute(d.ordinaria(a), "t", mx.num(a)))
-    assert abs(mx.evaluate(D.integral(dd, a, b)) - inc) < 1e-12
+    assert abs(mx.evaluate(distribuciones_derivada_integral.integral(dd, a, b)) - inc) < 1e-12
 
 
 def test_delta_en_el_limite_exige_convencion():
@@ -64,7 +66,7 @@ def test_convolucion_y_tren():
                                    "delta(t)*delta(t-1)", "1/delta(t)"])
 def test_lo_que_no_esta_definido_lo_rechaza(texto):
     with pytest.raises(Exception):
-        D.leer(texto)
+        distribuciones_lectura.leer(texto)
 
 
 @pytest.mark.parametrize("texto,esperado", [
@@ -81,21 +83,21 @@ def test_lo_que_no_esta_definido_lo_rechaza(texto):
     ("sin(t)*delta''(t)", "-2·δ′(t)"),
 ])
 def test_lo_que_antes_faltaba(texto, esperado):
-    assert D.leer(texto).texto() == esperado
+    assert distribuciones_lectura.leer(texto).texto() == esperado
 
 
 def test_u0_declarado():
-    assert D.leer("delta(t)*u(t)", u0=F(1, 2)).texto() == "(1/2)·δ(t)"
+    assert distribuciones_lectura.leer("delta(t)*u(t)", u0=F(1, 2)).texto() == "(1/2)·δ(t)"
     r = _calc(calculo="leer", expr="delta(t)*u(t)", u0="1")
     assert r.exacto == "δ(t)"
 
 
 def test_derivada_de_delta_y_su_integral():
-    assert D.derivada(D.leer("delta(t-2)")).texto() == "δ′(t − 2)"
-    assert mx.text(D.integral(D.leer("delta'(t)+delta(t-1/2)"), -1, 1)) == "1"
+    assert distribuciones_derivada_integral.derivada(distribuciones_lectura.leer("delta(t-2)")).texto() == "δ′(t − 2)"
+    assert mx.text(distribuciones_derivada_integral.integral(distribuciones_lectura.leer("delta'(t)+delta(t-1/2)"), -1, 1)) == "1"
     with pytest.raises(Exception, match="AMBIGUOUS"):
-        D.integral(D.leer("delta'(t)"), 0, 1)
-    assert mx.text(D.convolucion_con_impulsos(mx.parse("t^3"), D.leer("delta'(t-1)"))) == \
+        distribuciones_derivada_integral.integral(distribuciones_lectura.leer("delta'(t)"), 0, 1)
+    assert mx.text(distribuciones_convolucion.convolucion_con_impulsos(mx.parse("t^3"), distribuciones_lectura.leer("delta'(t-1)"))) == \
         "3*(t - 1)^2"
 
 
@@ -116,7 +118,7 @@ def _simpson(f, a, b, n=200000):
 def test_delta_de_g_contra_gaussiana_estrecha(g, f):
     """Second path: δ ≈ narrow Gaussian; ∫ f(t)·δ_ε(g(t)) dt → Σ f(tᵢ)/|g′(tᵢ)|."""
     fe, ge = mx.parse(f), mx.parse(g)
-    d = D.leer(f"({f})*delta({g})")
+    d = distribuciones_lectura.leer(f"({f})*delta({g})")
     exacto = sum(mx.valor_real(i.area, {}) for i in d.impulsos)
     numerico = _simpson(lambda t: mx.valor_real(fe, {"t": t}) *
                         _gauss(mx.valor_real(ge, {"t": t}), 1e-3), -3, 3)
@@ -125,7 +127,7 @@ def test_delta_de_g_contra_gaussiana_estrecha(g, f):
 
 def test_doblete_contra_gaussiana():
     """∫ f(t)·δ′(t − 1) dt = −f′(1): with f = t³, −3."""
-    d = D.leer("t^3*delta'(t-1)")
+    d = distribuciones_lectura.leer("t^3*delta'(t-1)")
     dg = lambda x, e: -x / (e * e) * _gauss(x, e)        # noqa: E731
     numerico = _simpson(lambda t: t ** 3 * dg(t - 1, 1e-3), -2, 4)
     # the Leibniz form t³δ′(t−1) = δ′(t−1) − 3δ(t−1) integrates to −3
@@ -156,7 +158,7 @@ def test_delta_k_de_g_contra_gaussiana(f, g, k):
     nucleos = {0: lambda x, e: _gauss(x, e),
                1: lambda x, e: -x / (e * e) * _gauss(x, e),
                2: lambda x, e: (x * x / e ** 4 - 1 / (e * e)) * _gauss(x, e)}
-    d = D.leer(f"delta{chr(39) * k}({g})")
+    d = distribuciones_lectura.leer(f"delta{chr(39) * k}({g})")
     fe, ge = mx.parse(f), mx.parse(g)
     numerico = _simpson(lambda t: mx.valor_real(fe, {"t": t}) *
                         nucleos[k](mx.valor_real(ge, {"t": t}), 2e-3), -3, 3, 400000)

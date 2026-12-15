@@ -12,7 +12,7 @@ import random
 
 import pytest
 
-from academic_core.domain.circuits.mathlab import polynomials as PL
+from academic_core.domain.circuits.mathlab import polinomios_una_variable as PL
 
 sp = pytest.importorskip("sympy")
 

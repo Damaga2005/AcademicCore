@@ -17,6 +17,9 @@ or in base dimensions between brackets (``[M L^2 T^-3 I^-1]``). Then:
 Exponents are fractions, so ``sqrt(L/g)`` is a time. Dimensional homogeneity is
 necessary, not sufficient: a formula can pass and still be wrong by a factor 2π —
 that is said in every result, not hidden.
+
+Spec: MATH_LAB ML-12 (`docs/labs/MATH_LAB.md`).
+Incluye: Definiciones públicas: Dimension, leer, dimension_de, Comprobacion, comprobar, dimension_necesaria.
 """
 
 from __future__ import annotations
@@ -25,7 +28,11 @@ import re
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import expresiones_ast
+from academic_core.domain.circuits.mathlab import mvexpr_parser
+from academic_core.domain.circuits.mathlab import mvexpr_presentacion
+from academic_core.domain.circuits.mathlab import mvexpr_valor_exacto
+from academic_core.domain.circuits.mathlab import mvexpr_walk
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import ValidationError
 
@@ -139,50 +146,50 @@ _CONSTANTES = {"pi", "e", "i", "π"}
 _CONSERVAN = {"abs", "valor_abs", "floor", "ceil", "techo", "parte_entera"}
 
 
-def dimension_de(e: mx.Expr, dims: dict[str, Dimension], trace: Trace | None = None
+def dimension_de(e: expresiones_ast.Expr, dims: dict[str, Dimension], trace: Trace | None = None
                  ) -> Dimension:
     trace = trace if trace is not None else Trace()
-    if isinstance(e, mx.Num):
+    if isinstance(e, expresiones_ast.Num):
         return ADIMENSIONAL
-    if isinstance(e, mx.Const):
+    if isinstance(e, expresiones_ast.Const):
         return ADIMENSIONAL
-    if isinstance(e, mx.Sym):
+    if isinstance(e, expresiones_ast.Sym):
         if e.name not in dims:
             raise _error("MISSING_DIMENSION", f"declara la dimensión de «{e.name}»")
         return dims[e.name]
-    if isinstance(e, mx.Neg):
+    if isinstance(e, expresiones_ast.Neg):
         return dimension_de(e.arg, dims, trace)
-    if isinstance(e, (mx.Add, mx.Sub)):
+    if isinstance(e, (expresiones_ast.Add, expresiones_ast.Sub)):
         a = dimension_de(e.left, dims, trace)
         b = dimension_de(e.right, dims, trace)
         if a != b:
             raise _error("NOT_HOMOGENEOUS",
-                         f"se suman «{mx.text(e.left)}» [{a.texto()}] y «{mx.text(e.right)}» "
+                         f"se suman «{mvexpr_presentacion.text(e.left)}» [{a.texto()}] y «{mvexpr_presentacion.text(e.right)}» "
                          f"[{b.texto()}]: no se pueden sumar magnitudes de distinta dimensión")
         return a
-    if isinstance(e, mx.Mul):
+    if isinstance(e, expresiones_ast.Mul):
         return dimension_de(e.left, dims, trace) * dimension_de(e.right, dims, trace)
-    if isinstance(e, mx.Div):
+    if isinstance(e, expresiones_ast.Div):
         return dimension_de(e.left, dims, trace) / dimension_de(e.right, dims, trace)
-    if isinstance(e, mx.Pow):
+    if isinstance(e, expresiones_ast.Pow):
         base = dimension_de(e.base, dims, trace)
         exp_dim = dimension_de(e.exponent, dims, trace)
         if not exp_dim.adimensional:
-            raise _error("NOT_HOMOGENEOUS", f"el exponente «{mx.text(e.exponent)}» tiene "
+            raise _error("NOT_HOMOGENEOUS", f"el exponente «{mvexpr_presentacion.text(e.exponent)}» tiene "
                                             f"dimensión {exp_dim.texto()}")
         if base.adimensional:
             return ADIMENSIONAL
-        k = mx.exact_value(e.exponent)
+        k = mvexpr_valor_exacto.exact_value(e.exponent)
         if k is None:
             raise _error("NOT_HOMOGENEOUS",
-                         f"«{mx.text(e)}»: una magnitud con dimensión ({base.texto()}) solo se "
+                         f"«{mvexpr_presentacion.text(e)}»: una magnitud con dimensión ({base.texto()}) solo se "
                          "eleva a un exponente racional fijo")
         return base ** Fraction(k)
-    if isinstance(e, mx.Root):
+    if isinstance(e, expresiones_ast.Root):
         base = dimension_de(e.radicand, dims, trace)
-        grado = mx.exact_value(e.degree) if isinstance(e.degree, mx.Expr) else e.degree
+        grado = mvexpr_valor_exacto.exact_value(e.degree) if isinstance(e.degree, expresiones_ast.Expr) else e.degree
         return base ** (Fraction(1) / Fraction(grado))
-    if isinstance(e, mx.Call):
+    if isinstance(e, expresiones_ast.Call):
         args = [dimension_de(a, dims, trace) for a in e.args]
         nombre = e.name
         if nombre in ("sqrt", "raiz", "raiz2", "sqr"):
@@ -195,19 +202,19 @@ def dimension_de(e: mx.Expr, dims: dict[str, Dimension], trace: Trace | None = N
             if not d.adimensional:
                 raise _error("NOT_HOMOGENEOUS",
                              f"el argumento de {nombre}(…) tiene que ser adimensional y "
-                             f"«{mx.text(a)}» es {d.texto()}")
+                             f"«{mvexpr_presentacion.text(a)}» es {d.texto()}")
         return ADIMENSIONAL
-    raise _error("UNSUPPORTED", f"no sé la dimensión de «{mx.text(e)}»")
+    raise _error("UNSUPPORTED", f"no sé la dimensión de «{mvexpr_presentacion.text(e)}»")
 
 
-def _lados(ecuacion: str, nombres=()) -> tuple[mx.Expr, mx.Expr]:
+def _lados(ecuacion: str, nombres=()) -> tuple[expresiones_ast.Expr, expresiones_ast.Expr]:
     """Multi-letter names with a declared dimension (``Vcc``, ``m1``, ``Lb``) stay
     whole: without the declaration, the parser reads ``Lb`` as the product ``L·b``."""
     if ecuacion.count("=") != 1:
         raise _error("BAD_INPUT", "una ecuación lleva exactamente un «=»")
     izq, der = ecuacion.split("=")
     nombres = frozenset(nombres)
-    return mx.parse(izq, nombres=nombres), mx.parse(der, nombres=nombres)
+    return mvexpr_parser.parse(izq, nombres=nombres), mvexpr_parser.parse(der, nombres=nombres)
 
 
 @dataclass(frozen=True)
@@ -237,7 +244,7 @@ def comprobar(ecuacion: str, dims: dict[str, Dimension], trace: Trace | None = N
         motivo = str(exc).split(": ", 1)[1]
         trace.aviso("dim.fallo", motivo)
         return Comprobacion(False, None, None, motivo)
-    trace.regla("dim.lados", f"[{mx.text(izq)}] = {a.texto()}; [{mx.text(der)}] = {b.texto()}",
+    trace.regla("dim.lados", f"[{mvexpr_presentacion.text(izq)}] = {a.texto()}; [{mvexpr_presentacion.text(der)}] = {b.texto()}",
                 why="se recorre la expresión: productos suman exponentes, sumas exigen igualdad")
     if a != b:
         motivo = f"izquierda {a.texto()} ≠ derecha {b.texto()}"
@@ -256,10 +263,10 @@ def dimension_necesaria(ecuacion: str, incognita: str, dims: dict[str, Dimension
     """
     trace = trace if trace is not None else Trace()
     izq, der = _lados(ecuacion, set(dims) | {incognita})
-    lado, otro = (izq, der) if incognita in mx.variables(izq) else (der, izq)
-    if incognita in mx.variables(otro):
+    lado, otro = (izq, der) if incognita in mvexpr_walk.variables(izq) else (der, izq)
+    if incognita in mvexpr_walk.variables(otro):
         raise _error("UNSUPPORTED", f"«{incognita}» aparece en los dos lados")
-    if incognita not in mx.variables(lado):
+    if incognita not in mvexpr_walk.variables(lado):
         raise _error("BAD_INPUT", f"«{incognita}» no aparece en la ecuación")
     objetivo = dimension_de(otro, dims, trace)
     sonda = Dimension((Fraction(1),) + (Fraction(0),) * 6)       # M
