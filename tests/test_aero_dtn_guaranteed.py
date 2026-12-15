@@ -78,3 +78,25 @@ def test_sobrecompromiso_y_dominio():
                       ("C2", D(40), D(60), D(10))),
             bundles=(("G1", "gold", D(1), D(0)),),
             guaranteed_rates=RATES)
+
+
+def test_dtn_guarantee_feasibility():
+    from decimal import Decimal as DD
+
+    from academic_core.domain.circuits.orbital.contact_scheduling import (
+        dtn_guarantee_feasibility,
+    )
+
+    win = (("C1", DD(0), DD(3600), DD(1000000)),)
+    f1 = dtn_guarantee_feasibility(
+        contacts=win, guaranteed_rates=(("A", DD(400000)), ("B", DD(400000))))
+    assert f1.feasible and f1.total_guaranteed_bps == DD(800000)
+    assert f1.worst_window_id is None and f1.worst_deficit_bps == DD(0)
+    f2 = dtn_guarantee_feasibility(
+        contacts=win, guaranteed_rates=(("A", DD(700000)), ("B", DD(700000))))
+    assert not f2.feasible and f2.worst_window_id == "C1"
+    assert f2.worst_deficit_bps == DD(400000)
+    assert f2.windows == (("C1", DD(1000000), DD(400000)),)
+    f3 = dtn_guarantee_feasibility(contacts=(), guaranteed_rates=(("A", DD(1)),))
+    assert not f3.feasible and f3.worst_window_id is None
+    assert f3.worst_deficit_bps == DD(1)

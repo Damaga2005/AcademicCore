@@ -186,3 +186,37 @@ def test_fleet_rollup_y_adaptador_actitud():
             dry_mass_kg=(DD(10),), wet_mass_kg=(DD(10),),
             delta_v_required_m_s=(DD(0),),
             attitude_inputs=((DD("0.001"), DD(3600), DD(0), DD("25")),))
+
+
+def test_flota_desde_dicts_e_informe_con_telemetria_ops():
+    from academic_core.domain.circuits.control.errors import ControlError
+    from academic_core.domain.circuits.orbital.mission_operations import (
+        mission_operations_simulation,
+    )
+    from academic_core.domain.circuits.orbital.system_model import (
+        mission_fleet_rollup_from_dicts,
+        mission_model_from_dict,
+        mission_model_to_dict,
+        mission_report_from_ops_simulation,
+        mission_rollup,
+    )
+
+    m = _model()
+    d = mission_model_to_dict(m)
+    m2 = mission_model_from_dict(d)
+    assert mission_rollup(m2) == mission_rollup(m)
+    assert m2.mission_id == m.mission_id
+    fl = mission_fleet_rollup_from_dicts([d, d])
+    assert fl.count == 2 and fl.mission_ids == (m.mission_id, m.mission_id)
+    with pytest.raises(ControlError):
+        mission_model_from_dict({"foo": 1})
+    ops = dict(duration_s=D(21600), step_s=D(60), orbital_period_s=D(5400),
+               eclipse_duration_s=D(2200), array_power_w=D(1200),
+               load_nominal_w=D(500), load_safe_w=D(250),
+               battery_capacity_wh=D(30000), initial_soc=D("0.85"),
+               thermal_capacity_j_k=D(80000), thermal_sink_k=D(275),
+               thermal_k_w_k=D(20))
+    opsr = mission_operations_simulation(**ops)
+    rep = mission_report_from_ops_simulation(m, ops_params=ops)
+    assert "Anexo: operaciones" in rep
+    assert str(opsr.min_soc) in rep

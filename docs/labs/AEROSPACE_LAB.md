@@ -56,28 +56,28 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 | Requisito (básico) | Falta para completo/profesional | Base en la reconciliación |
 |---|---|---|
 | AE-SYS-001 | Workbench de UI completo e integrado (AE-UI-001: IMPLEMENTADO (básico) desde la capa 281) | «el Workbench de UI es AE-UI-001» |
-| AE-SYS-003 | Flota multi-misión (`mission_fleet_rollup`) y adaptador de actitud en el rollup fino (capa 283); queda cablear la flota en el Workbench | filas AE-SYS-003 (capas 85/283) |
-| AE-SYS-004 | Artefactos GATE 2026 archivados en el repo con hash verificado por el registro (capa 283); el resto de fuentes externas sigue como hash + cita | filas AE-SYS-004 (capas 86/283) |
+| AE-SYS-003 | Flota multi-misión cableada en el Workbench (`mission_fleet_ui` desde dicts, capa 286) y adaptador de actitud (283) | filas AE-SYS-003 (capas 85/283/286) |
+| AE-SYS-004 | Artefactos GATE 2026 archivados en el repo con hash verificado por el registro (capa 283); archivados 9 ficheros (GATE/MIT/ETSI/TU Delft, capa 286); el resto sigue como hash + cita | filas AE-SYS-004 (capas 86/283/286) |
 | AE-ORB-005 | Sin hueco «: no» nombrado; alcance actual: desplazamiento B-plane de un encuentro, Δv de norma mínima con verificación no lineal | fila AE-ORB-005 (capa 59) |
-| AE-LCH-002 | Atmósfera US76 embebida como opción en Max-Q/MC (capa 283) y viento/guiado básico en AE-LCH-001; queda perfil de viento realista como datos | filas AE-LCH-001/AE-LCH-002 (capas 74/283) |
+| AE-LCH-002 | Atmósfera US76 embebida como opción en Max-Q/MC (capa 283) y viento/guiado básico en AE-LCH-001; perfil de viento tabular por altitud implementado (capa 286) | filas AE-LCH-001/AE-LCH-002 (capas 74/283/286) |
 | AE-PRO-001 | Biblioteca NASA-7 embebida de especies núcleo (GRI-Mech 3.0, capa 283) y cámara adiabática desde enunciado; AS-14b/AS-15 funcionales, certificación pendiente de par oficial | filas AE-PRO-001 (capa 283) |
-| AE-PRO-002 | ToF por candidato con selección por cota y pérdidas de quemado finito informadas con empuje (modelo sinc declarado, capa 284); queda el quemado finito integrado salvo Edelbaum | filas AE-PRO-002 (capas 77/284) |
+| AE-PRO-002 | ToF por candidato con selección por cota y pérdidas de quemado finito informadas con empuje (modelo sinc declarado, capa 284); quemado finito integrado vía Δv corregido (capa 286); queda propagación con empuje continuo salvo Edelbaum | filas AE-PRO-002 (capas 77/284/286) |
 | AE-GNC-001 | Caso oficial ADCS (hoy PD+MEKF Decimal verificados contra la vía float, capa 92); ronda 40 sin fuente oficial accesible | filas AE-GNC-001 (capas 92/284) |
 | AE-GNC-002 | Sin hueco «: no» nombrado (PD saturado + MEKF con sesgo/ruido ya están); salto pendiente: evidencia oficial | fila AE-GNC-002 |
 | AE-STR-001 | Sin hueco «: no» nombrado; alcance FEM de viga (modos propios, pandeo por autovalores, cargas) | fila AE-STR-001 |
-| AE-STR-002 | Biblioteca MIT 3.11 completa filtrada (28 materiales consistentes, capa 285) con PDF archivado; quedan propiedades fuera de ambiente | filas AE-STR-002 (capas 93/284/285) |
+| AE-STR-002 | Biblioteca MIT 3.11 completa filtrada (28 materiales consistentes, capa 285) con PDF archivado; sin propiedades fuera de ambiente en la fuente | filas AE-STR-002 (capas 93/284/285) |
 | AE-EPS-001 | Sin hueco «: no» nombrado; perfil SOC por órbita + red de distribución con arnés I²R según fila | fila AE-EPS-001 |
 | AE-THM-001 | Coeficientes tabulares con extrapolación clamp/linear/error a elegir (capa 285); dependencia funcional ya general vía tablas | filas AE-THM-001 (capas 109/284/285) |
 | AE-ENV-001 | Coeficientes AP8/AE8 embebidos desde fuente oficial (hoy tablas suministradas por el llamante) | «coeficientes externos, descarga oficial intentada sin fichero enlazado, capa 49» |
 | AE-TEL-001 | Sin hueco funcional «: no» nombrado (incluye cadena regenerativa E2E); falta evidencia oficial E2E (EN-05 sigue pendiente) | fila AE-TEL-001 |
-| AE-TEL-003 | DVB-S2 (TR 102 376-1) incorporado como perfil ACM con tabla propia (capa 285); quedan otros estándares (DVB-RCS2/CCSDS) | filas AE-TEL-003 (capas 3/285) |
-| AE-OPT-001 | Fading contrastado en régimen con campaña de campo MDPI 2026 (capa 285); queda ajuste punto a punto con SI medido independiente | filas AE-OPT-001 (capas 96/285) |
+| AE-TEL-003 | DVB-S2 (TR 102 376-1) incorporado como perfil ACM con tabla propia (capa 285); otros estándares sin tabla numérica oficial extraíble (DVB-RCS2/CCSDS, capa 286) | filas AE-TEL-003 (capas 3/285/286) |
+| AE-OPT-001 | Fading contrastado en régimen con campaña de campo MDPI 2026 (capa 285); ancla baja punto a punto en la misma campaña (sigmaR2=0,015 vs SI mín 0,02, capa 286); queda ajuste en régimen fuerte | filas AE-OPT-001 (capas 96/285/286) |
 | AE-GNSS-001 | Rango formal de observabilidad con núcleo explícito sin excitación (capa 285); `observable` solo con rango pleno | filas AE-GNSS-001 (capas 105/285) |
-| AE-NET-001 | Garantía simultánea cuando Σ garantizada > capacidad (hoy GPS por pesos con bandera de sobrecompromiso, capa 98) | «sobrecompromiso: no» |
+| AE-NET-001 | Factibilidad de garantía simultánea verificable por ventana (capa 286); si Σg>capacidad ninguna disciplina puede garantizar todo (déficit cuantificado) | filas AE-NET-001 (capas 98/286) |
 | AE-GND-001 | Óptimo exacto para >1240 tareas (hoy B&B ≤1240 con memoización y presupuesto de nodos, capa 258) | «óptimo acotado: ≤1240» |
 | AE-OPS-001 | Sin hueco «: no» nombrado; su límite sistémico es AE-SIM-001 (co-simulación general externa, PARCIAL) | filas AE-OPS-001/AE-SIM-001 |
 | AE-REL-001 | Sin hueco «: no» nombrado; alcance: serie/paralelo, árbol de fallos con cortes mínimos y FMEA tabular RPN | fila AE-REL-001 |
-| AE-REP-001 | Informe alimentado con telemetría/datos reales de misión (hoy modelo + anexos de kernels, capa 87) | «datos reales: no» |
+| AE-REP-001 | Informe alimentado con la telemetría de la ops-sim del motor (capa 286); datos reales de vuelo: no (externos, no inventados) | filas AE-REP-001 (capas 87/286) |
 
 Requisitos transversales para hablar de «completo/profesional» en cualquier fila: **(1) evidencia oficial** — un caso de regla 11 por ítem (los 65 pendientes siguen sin par enunciado+clave de alcance exacto; ORÁCULO no es oficial); **(2) precisión** — camino `Decimal` donde hoy hay float declarado (ESTADO §5, «Precisión»); **(3) datos con procedencia embebida** — tablas, coeficientes y mapas versionados en el repo en vez de datos del llamante o caché local (mapas UIT, ESTADO §5); **(4) verificación continua** — CI verde (hoy los jobs no arrancan por billing de la cuenta; la verificación es local dirigida). Ningún básico cambia de estado por esta página: cambia cerrando su hueco, con tests, y regenerando reconciliación y matriz.
 ### Excluido o sin fuente (no «implementado»: falta la pieza o la fuente, y se dice cuál)

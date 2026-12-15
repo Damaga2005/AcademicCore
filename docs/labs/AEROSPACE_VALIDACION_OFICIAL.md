@@ -582,7 +582,7 @@ segundo camino y recuento, y 55 tests de dominio; 13 discrepancias como `xfail` 
 
 ## Validaciones posteriores no oficiales (ORACULO, 2026-12-10)
 
-Las piezas construidas tras el inventario (capas 1–285, ver `AEROSPACE_ESTADO_Y_LIMITACIONES.md` §10) se validaron contra oráculos numéricos y referencias de implementación, **sin** caso oficial impreso: implementación de referencia SGP4 (`python-sgp4`, para SGP4 near-Earth y deep-space), procedimientos de la tesis UPC de MoC (universidad, no examen) y datos medidos del producto oficial NOAA SWPC DSD (efeméride solar). Ninguna de estas piezas es OFICIAL a efectos de las puertas (regla 11) y no cierra ningún pendiente de A-01…A-07.
+Las piezas construidas tras el inventario (capas 1–286, ver `AEROSPACE_ESTADO_Y_LIMITACIONES.md` §10) se validaron contra oráculos numéricos y referencias de implementación, **sin** caso oficial impreso: implementación de referencia SGP4 (`python-sgp4`, para SGP4 near-Earth y deep-space), procedimientos de la tesis UPC de MoC (universidad, no examen) y datos medidos del producto oficial NOAA SWPC DSD (efeméride solar). Ninguna de estas piezas es OFICIAL a efectos de las puertas (regla 11) y no cierra ningún pendiente de A-01…A-07.
 
 
 ## Artefactos archivados en el repo (AE-SYS-004, capa 283)
@@ -595,3 +595,6 @@ PDF oficiales GATE 2026 (IIT Guwahati) archivados tal cual en `docs/labs/sources
 - `GATE-2026-AE-AK.pdf` (521234 bytes) sha256 `73b23646b81d56622051329be8fbc88cab97f40556093a7ad9baca5bca32f572` — origen: https://gate2026.iitg.ac.in/doc/download/2026/Keys/AE_Keys.pdf
 - `mit-3-11-props.pdf` (12753 bytes) sha256 `01c712777846a0c2618bf1434394fa8c2a22c8136ce9ea608cb1a1af6e5976ea` — origen: https://web.mit.edu/course/3/3.11/www/modules/props.pdf (tabla de propiedades MIT 3.11; biblioteca embebida en la capa 284)
 - `etsi-tr-102376-1-v1.2.1.pdf` (2085358 bytes) sha256 `90fc915b42e9df749450eec948f94f9bb64ac1cc6726bbeeed0dc325f9e9bab2` — origen: https://www.etsi.org/deliver/etsi_tr/102300_102399/10237601/01.02.01_60/tr_10237601v010201p.pdf (ETSI TR 102 376-1 V1.2.1; tabla D.2 embebida en la capa 285)
+- `Exam_AE1102_Jan2011.pdf` (400932 bytes) sha256 `940bfc0edc4f12625a10f447fa859f050d4fd745f32a64adcd21147942b0bcdc` — origen: https://ocw.tudelft.nl/wp-content/uploads/Exam_AE1102_Jan2011.pdf (TU Delft OCW, AE1102)
+- `Answers_AE1102_Jan2011.pdf` (212847 bytes) sha256 `d751a5f08edc2ad3f223f20d2e3be047f39e57097b2cc61c54c2aaf714783245` — origen: https://ocw.tudelft.nl/wp-content/uploads/Answers_AE1102_Jan2011.pdf
+- `Exam_AE1102_Jan2012_incl_answers.pdf` (591325 bytes) sha256 `2e26f0fe7791083322c370699c8c299f06dba9345c695f434eccc7c7967a1c18` — origen: https://ocw.tudelft.nl/wp-content/uploads/Exam_AE1102_Jan2012_incl_answers.pdf

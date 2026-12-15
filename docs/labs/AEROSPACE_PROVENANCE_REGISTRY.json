@@ -154,13 +154,32 @@
       "in_repo": true,
       "matrix": [
         {
-          "bytes": 166297,
+          "bytes": 116260,
           "kind": "spec",
-          "path": "docs/labs/AEROSPACE_LAB.md",
-          "source_id": "spec-maestra"
+          "path": "docs/labs/COVERAGE_CATALOG.md",
+          "source_id": "catalogo-cobertura"
         }
       ],
-      "sha256": "278901147d7ab8b4fc9ecd71b55d9cd0c34a13d180749df84cd9d1fb077c3b78"
+      "sha256": "255028801617325854925c5f882166d0aacee3af148fd44de2b7aafee66b9bcd"
+    },
+    {
+      "archived": [
+        {
+          "bytes": 591325,
+          "path": "docs/labs/sources/tudelft-ae1102/Exam_AE1102_Jan2012_incl_answers.pdf"
+        }
+      ],
+      "doc_occurrences": [
+        {
+          "file": "docs/labs/AEROSPACE_VALIDACION_OFICIAL.md",
+          "lines": [
+            600
+          ]
+        }
+      ],
+      "in_repo": true,
+      "matrix": [],
+      "sha256": "2e26f0fe7791083322c370699c8c299f06dba9345c695f434eccc7c7967a1c18"
     },
     {
       "doc_occurrences": [
@@ -357,6 +376,19 @@
       "sha256": "4b272bcc50ba44e6ba03a5fbba651884429390228193d201f5f91b600410ae6b"
     },
     {
+      "doc_occurrences": [],
+      "in_repo": true,
+      "matrix": [
+        {
+          "bytes": 26135,
+          "kind": "spec",
+          "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
+          "source_id": "reconciliacion"
+        }
+      ],
+      "sha256": "4bc559d507a4d862ef47475ca7ee4e9f5252f45555f81c0293feaf16638b1075"
+    },
+    {
       "doc_occurrences": [
         {
           "file": "docs/labs/AEROSPACE_VALIDACION_OFICIAL_NPTEL.md",
@@ -525,6 +557,19 @@
       "sha256": "6925765c563b40105e153a95ed652c7c4d7d95056d9b6197d629372cb3784513"
     },
     {
+      "doc_occurrences": [],
+      "in_repo": true,
+      "matrix": [
+        {
+          "bytes": 257516,
+          "kind": "spec",
+          "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
+          "source_id": "estado-limitaciones"
+        }
+      ],
+      "sha256": "721133315d783ce326b0a8e759cd86cf75a4fcf1b5cc26e0a8c2c8bcc1711e4d"
+    },
+    {
       "doc_occurrences": [
         {
           "file": "docs/labs/AEROSPACE_VALIDACION_OFICIAL_ITU.md",
@@ -602,19 +647,6 @@
       "sha256": "7bb1331972521a33ceb9da2afcb465ac7b70b9e24c34eba62675ebda3492b570"
     },
     {
-      "doc_occurrences": [],
-      "in_repo": true,
-      "matrix": [
-        {
-          "bytes": 254478,
-          "kind": "spec",
-          "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-          "source_id": "estado-limitaciones"
-        }
-      ],
-      "sha256": "805444662e4ee4d89c6928e7993cf0e7577a68ecae3a623a821d62143f1afc1b"
-    },
-    {
       "doc_occurrences": [
         {
           "file": "docs/labs/AEROSPACE_VALIDACION_OFICIAL_GATE2022.md",
@@ -654,19 +686,6 @@
       "sha256": "8c09b2d2c120bdae33f60c2a7abff873374d54075ce0dc71060de8a5507bbe2f"
     },
     {
-      "doc_occurrences": [],
-      "in_repo": true,
-      "matrix": [
-        {
-          "bytes": 25155,
-          "kind": "spec",
-          "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-          "source_id": "reconciliacion"
-        }
-      ],
-      "sha256": "8c890414111acc2702b3c871e30ebc7c30955918d832a4d20f344f74fc65fbbf"
-    },
-    {
       "archived": [
         {
           "bytes": 2085358,
@@ -684,6 +703,25 @@
       "in_repo": true,
       "matrix": [],
       "sha256": "90fc915b42e9df749450eec948f94f9bb64ac1cc6726bbeeed0dc325f9e9bab2"
+    },
+    {
+      "archived": [
+        {
+          "bytes": 400932,
+          "path": "docs/labs/sources/tudelft-ae1102/Exam_AE1102_Jan2011.pdf"
+        }
+      ],
+      "doc_occurrences": [
+        {
+          "file": "docs/labs/AEROSPACE_VALIDACION_OFICIAL.md",
+          "lines": [
+            598
+          ]
+        }
+      ],
+      "in_repo": true,
+      "matrix": [],
+      "sha256": "940bfc0edc4f12625a10f447fa859f050d4fd745f32a64adcd21147942b0bcdc"
     },
     {
       "doc_occurrences": [
@@ -710,6 +748,19 @@
       "in_repo": false,
       "matrix": [],
       "sha256": "9812e7f34bd8ca0fe71827c1a7ef389761eefe758d0e8862a1c8de4b7065b249"
+    },
+    {
+      "doc_occurrences": [],
+      "in_repo": true,
+      "matrix": [
+        {
+          "bytes": 40691,
+          "kind": "code",
+          "path": "src/academic_core/domain/circuits/orbital/system_model.py",
+          "source_id": "modelo-sistema"
+        }
+      ],
+      "sha256": "98845baa7279f96b6b3f0478ee7c3fe80cc847997acdbb5d34244d50c10d258c"
     },
     {
       "doc_occurrences": [
@@ -944,19 +995,6 @@
       "sha256": "ba4eb8e06ae2c5056661a1aeae0eab059d2891c4a8eec21f8241a4760c9d6679"
     },
     {
-      "doc_occurrences": [],
-      "in_repo": true,
-      "matrix": [
-        {
-          "bytes": 116254,
-          "kind": "spec",
-          "path": "docs/labs/COVERAGE_CATALOG.md",
-          "source_id": "catalogo-cobertura"
-        }
-      ],
-      "sha256": "bbd77ab4f6a5cb2f159c2f988a313688f7b91045f6f44740b281f31416391cda"
-    },
-    {
       "doc_occurrences": [
         {
           "file": "docs/labs/AEROSPACE_BUSQUEDA_FUENTES_2026-12-10.md",
@@ -1080,6 +1118,19 @@
       "sha256": "ce91433f1b4416d45a5ed03d784a73f5791c418818c768ca98b1fc25ce398373"
     },
     {
+      "doc_occurrences": [],
+      "in_repo": true,
+      "matrix": [
+        {
+          "bytes": 166620,
+          "kind": "spec",
+          "path": "docs/labs/AEROSPACE_LAB.md",
+          "source_id": "spec-maestra"
+        }
+      ],
+      "sha256": "d312a73453aa76ccd2e93313790aed63ff28f39b6a157859d66284b5cab2ebcd"
+    },
+    {
       "doc_occurrences": [
         {
           "file": "docs/labs/AEROSPACE_VALIDACION_OFICIAL_NPTEL.md",
@@ -1104,6 +1155,25 @@
       "in_repo": false,
       "matrix": [],
       "sha256": "d747834d269ece433eb63f494c3faef1da933585da9aeb9cc79bd554c3ab94ef"
+    },
+    {
+      "archived": [
+        {
+          "bytes": 212847,
+          "path": "docs/labs/sources/tudelft-ae1102/Answers_AE1102_Jan2011.pdf"
+        }
+      ],
+      "doc_occurrences": [
+        {
+          "file": "docs/labs/AEROSPACE_VALIDACION_OFICIAL.md",
+          "lines": [
+            599
+          ]
+        }
+      ],
+      "in_repo": true,
+      "matrix": [],
+      "sha256": "d751a5f08edc2ad3f223f20d2e3be047f39e57097b2cc61c54c2aaf714783245"
     },
     {
       "doc_occurrences": [],
@@ -1162,19 +1232,6 @@
       "in_repo": false,
       "matrix": [],
       "sha256": "e4df9613d4fa9e8843f5cf16b661f0e5505478ac6c5ad2cf9acc5b613df91f0a"
-    },
-    {
-      "doc_occurrences": [],
-      "in_repo": true,
-      "matrix": [
-        {
-          "bytes": 36782,
-          "kind": "code",
-          "path": "src/academic_core/domain/circuits/orbital/system_model.py",
-          "source_id": "modelo-sistema"
-        }
-      ],
-      "sha256": "e8ab8f5a60375ad5dfdd4db938417a36daf24ce218eb4c74d4ee49d0c2748e10"
     },
     {
       "doc_occurrences": [
@@ -1253,11 +1310,11 @@
     "matrix": "docs/labs/AEROSPACE_SPEC_MATRIX.json"
   },
   "summary": {
-    "archived_files": 6,
-    "from_docs_unique": 73,
+    "archived_files": 9,
+    "from_docs_unique": 76,
     "from_matrix": 16,
-    "in_both": 6,
-    "occurrences_in_docs": 81,
-    "unique_sha256": 89
+    "in_both": 9,
+    "occurrences_in_docs": 84,
+    "unique_sha256": 92
   }
 }

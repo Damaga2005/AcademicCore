@@ -631,6 +631,78 @@ def mission_fleet_rollup(models) -> FleetRollup:
 
 
 
+
+
+def mission_model_from_dict(data) -> MissionModel:
+    """Inversa de `mission_model_to_dict` (AE-SYS-001/003, capa 286): reconstruye
+    el modelo validando esquema y claves; los Decimal via texto se reconvierten
+    con `_fine_decimal`. Dict ajeno o esquema distinto: INVALID."""
+    if not isinstance(data, dict):
+        raise ControlError(ControlStatus.INVALID, "modelo: dict de mission_model_to_dict esperado")
+    if data.get("schema", SYSTEM_MODEL_VERSION) != SYSTEM_MODEL_VERSION:
+        raise ControlError(ControlStatus.INVALID, "modelo: esquema no soportado")
+    try:
+        def _opt(v):
+            return None if v is None else _fine_decimal(v, "valor de modelo")
+
+        requirements = tuple(
+            Requirement(r["req_id"], r["status"], tuple(r["evidence"]), r["layer"])
+            for r in data.get("requirements", []))
+        provenance = tuple(
+            ProvenanceEntry(source_id=pv["source_id"], kind=pv["kind"],
+                            reference=pv["reference"], version=pv.get("version"),
+                            sha256=pv.get("sha256"), notes=pv.get("notes"))
+            for pv in data.get("provenance", []))
+        subsystems = tuple(
+            SubsystemBudget(
+                s["name"], _fine_decimal(s["dry_mass_kg"], "masa seca"),
+                _fine_decimal(s["wet_mass_kg"], "masa húmeda"),
+                _fine_decimal(s["power_demand_w"], "potencia"),
+                _fine_decimal(s["delta_v_capability_m_s"], "Δv capacidad"),
+                _fine_decimal(s["delta_v_required_m_s"], "Δv requerida"),
+                _fine_decimal(s["data_volume_mbit"], "datos"),
+                _fine_decimal(s["thermal_rejection_w"], "rechazo térmico"))
+            for s in data["subsystems"])
+        return MissionModel(
+            data["mission_id"], data["name"], data["central_body"], data["frame"],
+            _fine_decimal(data["epoch_jd"], "epoch JD"),
+            subsystems=subsystems, requirements=requirements, provenance=provenance,
+            mass_capacity_kg=_opt(data.get("mass_capacity_kg")),
+            power_capacity_w=_opt(data.get("power_capacity_w")),
+            link_margin_db=_opt(data.get("link_margin_db")))
+    except ControlError:
+        raise
+    except (KeyError, TypeError, AttributeError) as exc:
+        raise ControlError(ControlStatus.INVALID,
+                           f"modelo: dict de mission_model_to_dict esperado ({exc})")
+
+
+def mission_fleet_rollup_from_dicts(models) -> FleetRollup:
+    """Rollup de flota desde dicts de `mission_model_to_dict` (Workbench,
+    AE-SYS-003 capa 286): cada dict se reconstruye con
+    `mission_model_from_dict` y se agrega con `mission_fleet_rollup`."""
+    if not isinstance(models, (list, tuple)):
+        raise ControlError(ControlStatus.INVALID, "flota: lista de dicts de modelo")
+    return mission_fleet_rollup(tuple(mission_model_from_dict(m) for m in models))
+
+
+def mission_report_from_ops_simulation(model: MissionModel, *, ops_params) -> str:
+    """Informe completo alimentado con la telemetría de la propia
+    simulación de operaciones (AE-REP-001, capa 286): ejecuta
+    `mission_operations_simulation(**ops_params)` y anexa el resultado
+    al informe del modelo. La telemetría es la del simulador del
+    motor con esos parámetros (ningún dato de vuelo inventado);
+    ops_params debe ser un dict con los parámetros de la ops-sim."""
+    if not isinstance(model, MissionModel):
+        raise ControlError(ControlStatus.INVALID, "modelo: MissionModel esperado")
+    if not isinstance(ops_params, dict):
+        raise ControlError(ControlStatus.INVALID, "ops_params: dict de parámetros de la ops-sim")
+    from academic_core.domain.circuits.orbital.mission_operations import (
+        mission_operations_simulation,
+    )
+
+    ops_result = mission_operations_simulation(**ops_params)
+    return mission_full_report_markdown(model, ops_result=ops_result)
 def mission_full_report_markdown(model: MissionModel, *, ops_result=None,
                                  link_result=None,
                                  ascent_sequence=None) -> str:

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-16 — AerospaceLab: flota en Workbench, viento tabular, quemado integrado y factibilidad DTN (286ª capa)
+
+- `mission_fleet_ui` en el panel (flota desde dicts) + informe alimentado con la telemetría de la ops-sim; 3 PDF TU Delft AE1102 archivados (9 en total); perfil de viento por altitud en el ascenso; Δv corregido de quemado finito en la selección del optimizador; `dtn_guarantee_feasibility` por ventana. RCS/CCSDS y propiedades a temperatura: sin tabla oficial extraíble (declarado). Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-16 — AerospaceLab: STR-002 completa, THM-001 extrapolación, TEL-003 DVB-S2, OPT-001 campaña y GNSS-001 rango formal (285ª capa)
 
 - Biblioteca MIT 3.11 completa (28 materiales consistentes); modos clamp/linear/error en coeficientes tabulares; perfil ACM DVB-S2 (TR 102 376-1 Table D.2) con PDF ETSI archivado; fading contrastado en régimen con la campaña MDPI 2026; rango formal de observabilidad GNSS/INS 15D con núcleo explícito sin excitación. Puertas sin cambios (14 + 51).

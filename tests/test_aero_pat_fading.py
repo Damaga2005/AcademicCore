@@ -101,3 +101,19 @@ def test_fading_campana_mdpi_consistencia_de_regimen():
     k = 2.0 * math.pi / 1.55e-6
     r0 = (0.423 * k * k * 4.026e-14 * 865.0) ** (-3.0 / 5.0)
     assert r0 == pytest.approx(0.03848, rel=0.1)  # r0 impreso en la campaña
+
+
+def test_fading_ancla_baja_campana():
+    # Extremo bajo de la misma campaña MDPI 2026: C_n^2 ~1e-15 m^-2/3 en
+    # las horas débiles; el SI medido mínimo reportado es 0,02. El
+    # motor (receptor puntual) da sigmaR2 ~0,015: mismo orden (factor <2).
+    from academic_core.domain.circuits.orbital.optical_pat import (
+        optical_atmospheric_fading,
+    )
+
+    r = optical_atmospheric_fading(wavelength_m=D("1.55e-6"),
+                                   path_length_m=D(865),
+                                   cn2_m_m23=D("1e-15"))
+    assert r.weak_regime is True
+    ratio = float(r.scintillation_index) / 0.02
+    assert 0.5 < ratio < 2.0

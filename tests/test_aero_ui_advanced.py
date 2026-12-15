@@ -3890,3 +3890,11 @@ def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("cw_state")
     panel.calculate()
     assert panel.last_result is not None
+
+
+def test_panel_mission_fleet_ui(panel):
+    panel.select_solver("mission_fleet_ui")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and r.count == 1
+    assert float(r.total_dry_mass_kg) == 100.0
