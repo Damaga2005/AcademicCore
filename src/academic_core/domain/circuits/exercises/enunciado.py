@@ -47,7 +47,7 @@ _MAX_DATOS = 64
 _SIMBOLO = r"[A-Za-zβΩΔ](?:_?[A-Za-z0-9]{1,5}|_\{[A-Za-z0-9]{1,6}\})?"
 _NUM = r"[+\-−]?(?:\d+/\d+(?:[.,]\d+)?|\d{1,3}(?:[ \u00a0]\d{3})+(?:[.,]\d+)?|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?|[.,]\d+)(?:[eE][+\-−]?\d+)?(?:\s*[×x·*]\s*10(?:\^?\(?[+\-−]?\d+\)?|[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+))?"
 _UNIDAD = r"(?:[kKmMuµnp]\s+(?:ohm|Ω|Ω)|[A-Za-zµμΩΩ°]{1,6})"
-_QTY = rf"{_NUM}\s*{_UNIDAD}"
+_QTY = rf"(?:\d+[kKmMuµnp]\d+(?:\s*[A-Za-zµμΩΩ]{{1,3}})?|\d+R\d*|{_NUM}\s*{_UNIDAD})"
 _DATO = re.compile(
     rf"(?<!\w)({_SIMBOLO})\s*(?:=|:|vale|valen|es de|son de|de)\s*({_QTY})(?!\w)")
 _SIN_NOMBRE = re.compile(rf"(?<![\w.,])({_QTY})(?!\w)")
@@ -123,6 +123,12 @@ def _normaliza_valor(txt: str) -> str:
     t = re.sub(r"(\d),(\d)", r"\1.\2", t)
     t = re.sub(r"([A-Za-z])\s+(Ω|Ω)\b", r"\1\2", t)   # «k Ω» -> «kΩ»
     t = re.sub(r"\b(k|M|m|u|µ|n|p)\s+(ohm)\b", r"\1\2", t)   # «k ohm» -> «kohm»
+    m = re.fullmatch(r"([+-]?\d+)([kKmMuµnp])(\d+)\s*([A-Za-zµμΩΩ]{1,3})?", t)
+    if m and m.group(4):
+        t = f"{m.group(1)}.{m.group(3)} {m.group(2)}{m.group(4)}"
+    m2 = re.fullmatch(r"(\d+)R(\d*)", t)
+    if m2:
+        t = f"{m2.group(1)+'.'+m2.group(2) if m2.group(2) else m2.group(1)} ohm"
     m = re.fullmatch(r"([+-]?\d+(?:\.\d+)?)\s*/\s*(\d+(?:\.\d+)?)(\s+.*)?", t)
     if m and float(m.group(2)) != 0:
         from decimal import Decimal as _Dec
@@ -195,7 +201,7 @@ def _datos_tabla(texto: str):
         elif nombre and qty:
             avisos.append(f"no se pudo leer el valor de «{nombre}» en la tabla: «{qty}»")
 
-    def _fila_tabla(fila, cab, i):
+    def _fila_tabla(fila, cab, i, fuente="tabla"):
         col_n = next((j for j, c in enumerate(cab) if _CAB_NOMBRE.search(c)), 0)
         col_v = next((j for j, c in enumerate(cab) if _CAB_VALOR.search(c)),
                      1 if len(cab) > 1 else 0)
@@ -216,12 +222,12 @@ def _datos_tabla(texto: str):
         en_linea = lineas[i].find(fila[col_v])
         span = (offsets[i] + max(0, en_linea),
                 offsets[i] + max(0, en_linea) + len(fila[col_v]))
-        _registra(nombre, qty, lineas[i].strip(), span)
+        _registra(nombre, qty, lineas[i].strip(), span, fuente)
 
     i = 0
     while i < len(lineas):
         ln = lineas[i]
-        if "|" in ln and i + 1 < len(lineas) and re.fullmatch(r"[|:\s-]+", lineas[i + 1].strip()) \
+        if "|" in ln and i + 1 < len(lineas) and re.fullmatch(r"[|:\s+-]+", lineas[i + 1].strip()) \
                 and "-" in lineas[i + 1]:
             cab = _celdas(ln)
             hay_valor = any(_CAB_VALOR.search(c) for c in cab)
@@ -250,6 +256,26 @@ def _datos_tabla(texto: str):
                 _fila_tabla(_celdas(lineas[i]), cab, i)
                 i += 1
             continue
+        if "|" in ln and i + 1 < len(lineas) and "|" in lineas[i + 1]:
+            # bloque de tuberías sin separador: cabecera (o filas directas si los símbolos mandan)
+            j = i
+            while j < len(lineas) and "|" in lineas[j]:
+                j += 1
+            bloque = lineas[i:j]
+            if len(bloque) >= 2:
+                cab0 = _celdas(bloque[0])
+                es_cabecera = any(_CAB_NOMBRE.search(c) or _CAB_VALOR.search(c)
+                                  or _CAB_UNIDAD.search(c) for c in cab0)
+                filas_simbolo = sum(1 for ln2 in bloque
+                                    if re.fullmatch(_SIMBOLO, _celdas(ln2)[0].strip(chr(96) + " ") or " ")
+                                    and not _es_palabra(_celdas(ln2)[0].strip(chr(96) + " ")))
+                if es_cabecera or filas_simbolo >= 2:
+                    cab = cab0 if es_cabecera else ["Magnitud", "Valor"]
+                    desde = i + 1 if es_cabecera else i
+                    for k in range(desde, j):
+                        _fila_tabla(_celdas(lineas[k]), cab, k)
+                    i = j
+                    continue
         # CSV con cabecera (nombre/valor/unidad en cualquier orden)
         cab_csv = None
         for delim in (";", "\t", ","):
@@ -263,7 +289,7 @@ def _datos_tabla(texto: str):
             delim, cab = cab_csv
             i += 1
             while i < len(lineas) and delim in lineas[i] and lineas[i].strip():
-                _fila_tabla(_csv_celdas(lineas[i], delim), cab, i)
+                _fila_tabla(_csv_celdas(lineas[i], delim), cab, i, "csv")
                 i += 1
             continue
         m3 = _CSV3.match(ln)
@@ -299,6 +325,10 @@ def _datos_tabla(texto: str):
     # tablas HTML: se convierten a filas y se registran con su fragmento tal cual
     for nombre, valor, fragmento, span, fuente in _datos_tabla_html(texto):
         _registra(nombre, valor, fragmento, span, fuente)
+    for nombre, valor, fragmento, span, fuente in _datos_tabla_latex(texto):
+        _registra(nombre, valor, fragmento, span, fuente)
+    for nombre, valor, fragmento, span, fuente in _datos_tabla_json(texto):
+        _registra(nombre, valor, fragmento, span, fuente)
     return out, avisos
 
 
@@ -306,6 +336,76 @@ def _csv_celdas(linea: str, delim: str) -> list:
     import csv as _csv
     import io as _io
     return [c.strip() for c in next(_csv.reader(_io.StringIO(linea), delimiter=delim, skipinitialspace=True))]
+
+
+def _datos_tabla_latex(texto: str):
+    if "\\begin{tabular}" not in texto:
+        return []
+    out = []
+    for m in re.finditer(r"\\begin\{tabular\}\{[^}]*\}(.*?)\\end\{tabular\}", texto, re.DOTALL):
+        cuerpo = m.group(1)
+        filas = []
+        for chunk in re.split(r"\\\\", cuerpo):
+            chunk = re.sub(r"\\(?:toprule|midrule|bottomrule|hline)\b", "", chunk)
+            celdas = [c.strip() for c in chunk.split("&")]
+            if any(celdas):
+                filas.append(celdas)
+        if not filas:
+            continue
+        cab = filas[0]
+        tiene_cab = any(_CAB_NOMBRE.search(c) or _CAB_VALOR.search(c)
+                        or _CAB_UNIDAD.search(c) for c in cab)
+        datos_filas = filas[1:] if tiene_cab else filas
+        cab_eff = cab if tiene_cab else ["Magnitud", "Valor"]
+        col_n = next((j for j, c in enumerate(cab_eff) if _CAB_NOMBRE.search(c)), 0)
+        col_v = next((j for j, c in enumerate(cab_eff) if _CAB_VALOR.search(c)),
+                     1 if len(cab_eff) > 1 else 0)
+        col_u = next((j for j, c in enumerate(cab_eff) if _CAB_UNIDAD.search(c)), None)
+        for fila in datos_filas:
+            if len(fila) <= max(col_n, col_v):
+                continue
+            qty = fila[col_v]
+            uni = fila[col_u] if col_u is not None and col_u < len(fila) and fila[col_u] else None
+            if uni is None and col_v < len(cab_eff):
+                uni = _unidad_en_cabecera(cab_eff[col_v])
+            if uni and not re.search(r"[A-Za-zµμΩΩ°]\\s*$", qty.strip()):
+                qty = f"{qty} {uni}"
+            frag = " & ".join(fila)
+            ini = texto.find(frag[:24], m.start(1))
+            out.append((fila[col_n].strip("` "), qty, frag,
+                        (max(0, ini), max(0, ini) + len(frag)), "tabla-latex"))
+    return out
+
+
+def _datos_tabla_json(texto: str):
+    import json as _json
+    if "[" not in texto:
+        return []
+    dec = _json.JSONDecoder()
+    out = []
+    for m in re.finditer(r"\[", texto):
+        try:
+            obj, fin = dec.raw_decode(texto[m.start():])
+        except Exception:  # noqa: BLE001, S112 - JSON invalido: este candidato se descarta
+            continue
+        if not isinstance(obj, list):
+            continue
+        for item in obj:
+            if not isinstance(item, dict):
+                continue
+            claves = {k.lower(): k for k in item}
+            kn = next((claves[k] for k in ("nombre", "magnitud", "simbolo", "símbolo")
+                       if k in claves), None)
+            kv = next((claves[k] for k in ("valor", "value", "cantidad") if k in claves), None)
+            if kn is None or kv is None:
+                continue
+            ku = next((claves[k] for k in ("unidad", "unit") if k in claves), None)
+            qty = f"{item[kv]} {item[ku]}".strip() if ku else str(item[kv])
+            out.append((str(item[kn]), qty, texto[m.start():m.start() + fin][:120],
+                        (m.start(), m.start() + fin), "json"))
+        if out:
+            break
+    return out
 
 
 def _datos_tabla_html(texto: str):
@@ -347,6 +447,8 @@ def _datos_tabla_html(texto: str):
     except Exception:  # noqa: BLE001 - HTML roto: sin tablas, no se inventa nada
         return []
     out = []
+    arranques = [m.start() for m in re.finditer(r"<tr[ >]", texto, re.IGNORECASE)]
+    contador_filas = 0
     for filas in parser.tablas:
         if not filas:
             continue
@@ -356,6 +458,7 @@ def _datos_tabla_html(texto: str):
                      1 if len(cab) > 1 else 0)
         col_u = next((j for j, c in enumerate(cab) if _CAB_UNIDAD.search(c)), None)
         for fila in datos_filas:
+            contador_filas += 1
             if len(fila) <= max(col_n, col_v):
                 continue
             qty = fila[col_v]
@@ -366,8 +469,9 @@ def _datos_tabla_html(texto: str):
                     uni = _unidad_en_cabecera(cab[col_v]) if col_v < len(cab) else None
                     if uni:
                         qty = f"{qty} {uni}"
-            frag = "| " + " | ".join(fila) + " |"
-            ini = texto.find(frag[:24])
+            ini = arranques[contador_filas] if contador_filas < len(arranques) else max(0, texto.find(fila[col_n]))
+            fin = arranques[contador_filas + 1] if contador_filas + 1 < len(arranques) else len(texto)
+            frag = texto[max(0, ini):fin].strip()
             out.append((fila[col_n].strip("` "), qty, frag,
                         (max(0, ini), max(0, ini) + len(frag)), "tabla-html"))
     return out
@@ -417,6 +521,12 @@ def analiza(texto: str) -> Borrador:
             continue
         if _lee_valor(m.group(1)) is not None:
             avisos.append(f"valor sin nombre: «{m.group(1).strip()}» (¿cómo se llama?)")
+    for m in re.finditer(rf"(?<!\w)({_SIMBOLO})[^\n]{{0,24}}?±\s*([0-9][0-9.,]*)\s*%", texto):
+        if m.group(1) in vistos:
+            avisos.append(f"{m.group(1)}: tolerancia declarada ±{m.group(2)}% (no incorporada al valor)")
+    for m in re.finditer(rf"(?<!\w)({_SIMBOLO})[^\n]{{0,20}}?entre\s+({_QTY})\s+y\s+({_QTY})", texto):
+        if m.group(1) in vistos or m.group(1) not in {d.nombre for d in datos}:
+            avisos.append(f"{m.group(1)}: rango declarado {m.group(2)} a {m.group(3)} (no incorporado)")
     # lo que se pide: tras un verbo, hasta el final de la frase
     pide, vistos_p = [], set()
     for frase in re.split(r"[.?!\n]", texto):
@@ -452,6 +562,7 @@ def _con_prefijo_fuente(borrador: Borrador, prefijo: str) -> Borrador:
 
 def _limpia_pdf(texto: str) -> str:
     """Ligaduras expandidas y palabras partidas con guion de fin de línea recompuestas."""
+    texto = texto.replace("\f", "\n")
     for lig, exp in (("ﬁ", "fi"), ("ﬂ", "fl"), ("ﬀ", "ff"), ("ﬃ", "ffi"), ("ﬄ", "ffl")):
         texto = texto.replace(lig, exp)
     texto = re.sub(r"([A-Za-zÁÉÍÓÚÜÑáéíóúüñ])-[ 	]*\n([a-záéíóúüñ])", r"\1\2", texto)
@@ -532,7 +643,7 @@ def analiza_imagen(contenido: bytes) -> Borrador:
                 os.unlink(tmp)
             except OSError:
                 pass
-    return _con_prefijo_fuente(analiza(r.stdout), "ocr")
+    return _con_prefijo_fuente(analiza(r.stdout.replace("\f", "\n")), "ocr")
 
 
 def construye(borrador: Borrador, id: str, objetivos: list, *, datos: dict | None = None,

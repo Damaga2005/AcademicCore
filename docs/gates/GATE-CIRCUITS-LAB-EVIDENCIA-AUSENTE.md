@@ -711,3 +711,32 @@ Sobre §19–§21, endurecimiento completo del asistente de enunciado (mismo con
 Evidencia: `tests/test_circuits_ci13_enunciado_fidelidad_ultra2.py` (9 tests nuevos con
 los barridos aleatorios) + fidelidad/tablas/ultra/cierre → **43 passed**. Ruff limpio en
 los ficheros nuevos (los I001 del servicio preexistentes quedan igual que en el padre).
+
+
+## 23. CI-13 §15.7: fidelidad quirúrgica total del asistente (2026-12-15)
+
+Sobre §19–§22, el asistente queda con esta cobertura verificada (166 tests en la familia
+del asistente: cierre + tablas + fidelidad + ultra + ultra2):
+
+- **Formatos de tabla** (matriz parametrizada 12 formatos × 5 unidades × 2 estilos
+  decimales = 120 casos, cada uno con igualdad física exacta y `fuente` esperada):
+  Markdown 3 cols, 2 cols con unidad en cabecera, sin separador, sin pipes exteriores,
+  **transpuesta**; CSV coma/punto y coma/tab con cabecera en cualquier orden y campos
+  citados sin cabecera; HTML con entidades; **LaTeX** (`tabular` con y sin cabecera);
+  **JSON** (array de objetos); columnas por espacios.
+- **Números**: fracciones (`1/2 kohm`), decimales sin entero inicial, compactas RKM
+  (`4k7 ohm`, `470R`, `4u7F` —con unidad explícita o sufijo R; la compacta pelada se
+  avisa, no se inventa su unidad), miles con espacio, miles anglosajones inequívocos
+  (`1,000.5`/`1,000,000`) sin tocar la coma decimal española de un grupo, notación
+  científica completa (`1e-14`, `1×10^-14`, `1×10⁻¹⁴`, `2.5×10^3`), signo menos Unicode,
+  Ω (U+2126) y unidades con espacio interno («k ohm», «k Ω»).
+- **Procedencia**: `Dato.fuente` (texto/tabla/csv/columnas/tabla-html/tabla-latex/json,
+  prefijos `pdf-`/`ocr-`) también en el dict del servicio; fragmentos verbatim asertados.
+- **Avisos sin invención**: tolerancia (`±5%`) y rangos («entre 1 kohm y 2 kohm») se
+  declaran en avisos sin incorporarse al valor; fila ilegible avisada.
+- **PDF**: ligaduras, guiones de fin de línea y números partidos (`4.\n7`, `12\nV`)
+  recompuestos; form-feeds tratados; escaneado sin capa de texto rehusado declarado.
+- **OCR**: sufijo por formato real (PNG/JPEG/GIF/BMP/TIFF) asertado por captura del
+  comando; fallback de idiomas ya cubierto en §20; salida basura sin invenciones.
+- **Hostilidad medida**: pipes/HTML/JSON/LaTeX rotos y basura binaria producen borrador
+  o rechazo declarado, nunca cuelgue ni excepción rara (parametrizado).
