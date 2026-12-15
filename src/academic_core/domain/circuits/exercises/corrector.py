@@ -82,12 +82,15 @@ class PasoCorregido:
     maximo: Decimal
     notas: tuple = ()
     errores: tuple = ()      # ids de errores típicos que coinciden
+    contraejemplo: object = None   # tipos.Contraejemplo si el corrector lo halló (§15.4.3.4)
 
     def a_dict(self) -> dict:
         return {"id": self.id, "magnitud": self.magnitud, "esperado": self.esperado,
                 "dado": self.dado, "ok": self.ok, "estado": self.estado,
                 "puntos": str(self.puntos), "maximo": str(self.maximo),
-                "nota": "; ".join(self.notas), "errores": list(self.errores)}
+                "nota": "; ".join(self.notas), "errores": list(self.errores),
+                "contraejemplo": (dict(vars(self.contraejemplo))
+                                  if self.contraejemplo is not None else None)}
 
 
 @dataclass(frozen=True)
@@ -211,7 +214,8 @@ def corrige(ej: Ejercicio, respuestas: dict, *, modo: str = "estudio") -> Correc
             if modo == "estudio" and res.estado != CORRECTO and o.pista:
                 pistas.append(f"{o.id}: {o.pista}")
             pasos.append(PasoCorregido(o.id, o.tipo, esperado, texto, puntos > 0, res.estado,
-                                       puntos, o.puntos, res.notas, ()))
+                                       puntos, o.puntos, res.notas, (),
+                                       getattr(res, "contraejemplo", None)))
             continue
         q_ref = _quantity_de(o.referencia, o.unidad if o.especial is None else "1", o.especial)
         texto = respuestas.get(o.id)

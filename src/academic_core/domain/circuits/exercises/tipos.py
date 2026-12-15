@@ -62,11 +62,22 @@ class _Invalido(ValueError):
 
 
 @dataclass(frozen=True)
+class Contraejemplo:
+    """Primer punto donde la red del alumno difiere de la de referencia (§15.4.3.4)."""
+    tipo: str        # dc | ac | dc_nl | ss | tran
+    entrada: str     # descripción del punto (p. ej. "Vin = 3 V", "t = 0.5 ms")
+    nodo: str
+    esperado: str
+    dado: str
+
+
+@dataclass(frozen=True)
 class Resultado:
     estado: str
     fraccion: Fraction            # de los puntos del objetivo
     notas: tuple = ()
     esperado: str = ""
+    contraejemplo: Contraejemplo | None = None
 
 
 # ---------------------------------------------------------------------------

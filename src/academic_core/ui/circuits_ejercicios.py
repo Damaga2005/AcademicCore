@@ -7,8 +7,9 @@ Solo widgets: genera, importa, corrige y da pistas **a través de**
 es ``alumno`` (la aplicación es de una sola persona).
 
 Abrir el ejercicio en el laboratorio le pasa a la página la **sesión** (acciones bloqueadas,
-cronómetro y nodo a destacar, ``exercises/restricciones.py``); entregar la cierra. No hace: cargar el
-contraejemplo del corrector en el lienzo (§15.4.3.4).
+cronómetro y nodo a destacar, ``exercises/restricciones.py``); entregar la cierra. Si el corrector
+da un contraejemplo en un objetivo ``circuito``, «Ver el contraejemplo en el lienzo» carga la red
+del alumno en el laboratorio (con su estímulo en continua) y destaca el nodo de salida (§15.4.3.4).
 """
 
 from __future__ import annotations
@@ -54,6 +55,7 @@ class EjerciciosPanel(QWidget):
         self.campos: dict = {}
         self._objetivos: list = []
         self.ultima: dict | None = None
+        self._contraejemplo = None
         root = QVBoxLayout(self)
 
         fila = QHBoxLayout()
@@ -114,8 +116,11 @@ class EjerciciosPanel(QWidget):
         lab = QHBoxLayout()
         self.btn_lab = QPushButton("Abrir su circuito en el laboratorio")
         self.btn_resp = QPushButton("Cargar mi respuesta como circuito")
+        self.btn_contraejemplo = QPushButton("Ver el contraejemplo en el lienzo")
+        self.btn_contraejemplo.setEnabled(False)
         lab.addWidget(self.btn_lab)
         lab.addWidget(self.btn_resp)
+        lab.addWidget(self.btn_contraejemplo)
         root.addLayout(lab)
         self.resultado = QTextEdit()
         self.resultado.setReadOnly(True)
@@ -133,6 +138,7 @@ class EjerciciosPanel(QWidget):
         self.btn_corregir.clicked.connect(self.corregir)
         self.btn_lab.clicked.connect(self.abre_laboratorio)
         self.btn_resp.clicked.connect(self.carga_respuesta)
+        self.btn_contraejemplo.clicked.connect(self.ver_contraejemplo)
         for k, b in enumerate(self.btn_pista, start=1):
             b.clicked.connect(lambda _c=False, n=k: self.pista(n))
         self.modo.currentIndexChanged.connect(self._modo)
@@ -249,6 +255,8 @@ class EjerciciosPanel(QWidget):
         except AcademicCoreError as e:
             return self._error(e)
         self.crudo, self.ultima, self.sesion = crudo, None, None
+        self._contraejemplo = None
+        self.btn_contraejemplo.setEnabled(False)
         self._objetivos = d["objetivos"]
         datos = "\n".join(f"  {k} = {v}" for k, v in d["datos"].items())
         self.enunciado.setPlainText(f"{d['enunciado']}\n\nDatos:\n{datos}" if datos else d["enunciado"])
@@ -278,6 +286,12 @@ class EjerciciosPanel(QWidget):
         except AcademicCoreError as e:
             return self._error(e)
         self.ultima = r
+        self._contraejemplo = None
+        for p in r["por_paso"]:
+            if p.get("contraejemplo"):
+                self._contraejemplo = (p["id"], p["contraejemplo"])
+                break
+        self.btn_contraejemplo.setEnabled(self._contraejemplo is not None)
         lineas = []
         if self.sesion is not None:
             ent = self.sesion.entrega()
@@ -321,6 +335,36 @@ class EjerciciosPanel(QWidget):
         if self.sesion.bloqueadas:
             extra = " Bloqueado: " + ", ".join(sorted(self.sesion.bloqueadas)) + "."
         self.estado.setText(f"Circuito «{n}» añadido al proyecto {p}.{extra}")
+
+    def ver_contraejemplo(self) -> None:
+        """Carga en el lienzo la red del alumno con el estímulo del contraejemplo
+        (solo se sustituye en continua no lineal) y destaca su nodo de salida."""
+        if self._contraejemplo is None or self.crudo is None:
+            return
+        p = self._proyecto()
+        if p is None:
+            return
+        oid, ce = self._contraejemplo
+        estimulo = "1"
+        if ce.get("tipo") == "dc_nl":
+            import re as _re
+            m = _re.search(r"Vin\s*=\s*([0-9.eE+-]+)", ce.get("entrada", ""))
+            if m:
+                estimulo = m.group(1)
+        try:
+            r = self.svc.abre_respuesta(self.eng, p, self.crudo, oid,
+                                        self.campos[oid].text(), estimulo)
+        except (AcademicCoreError, ValueError) as e:
+            return self._error(e)
+        from academic_core.domain.circuits.exercises.restricciones import Sesion
+        sesion = Sesion({"destacar": r["nudo"]}, self.modo.currentData())
+        if self.al_abrir is not None:
+            self.al_abrir(p, r["circuito"], sesion)
+        else:
+            self.refresca()
+        self.estado.setText(
+            f"Contraejemplo en el lienzo: {ce['entrada']}, nodo {r['nudo']}: "
+            f"se esperaba {ce['esperado']} y tu circuito da {ce['dado']}.")
 
     def carga_respuesta(self) -> None:
         p = self._proyecto()

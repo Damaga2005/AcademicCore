@@ -40,6 +40,7 @@ from fractions import Fraction
 from academic_core.domain.circuits.circuit import Circuit, CircuitError, Component
 from academic_core.domain.circuits.exercises.respuesta import RespuestaIlegible, lee
 from academic_core.domain.circuits.exercises.tipos import (
+    Contraejemplo,
     NO_VERIFICADO, Resultado, _Invalido, _series, en_serie,
 )
 from academic_core.domain.circuits.units import Quantity, UnitError, parse_unit
@@ -350,7 +351,9 @@ class ObjetivoCircuito:
             if not self._coincide(dado, p.referencia):
                 return Resultado("incorrecto", Fraction(0), tuple(notas) + (
                     f"contraejemplo en {p.nombre}, nodo {self.salida}: se esperaba "
-                    f"{_polar(*p.referencia)} y tu circuito da {_polar(*dado)}",), esp)
+                    f"{_polar(*p.referencia)} y tu circuito da {_polar(*dado)}",), esp,
+                    Contraejemplo("dc" if p.frecuencia is None else "ac", p.nombre,
+                                  self.salida, _polar(*p.referencia), _polar(*dado)))
         extra = ""
         if self.entradas is not None:
             for vin, r in self.entradas:
@@ -365,7 +368,9 @@ class ObjetivoCircuito:
                 if abs(v - r) > max(self.tol * abs(r), self.tol_abs):
                     return Resultado("incorrecto", Fraction(0), tuple(notas) + (
                         f"contraejemplo en Vin = {float(vin):g} V, nodo {self.salida}: se esperaba "
-                        f"{float(r):.4g} V y tu circuito da {float(v):.4g} V",), esp)
+                        f"{float(r):.4g} V y tu circuito da {float(v):.4g} V",), esp,
+                        Contraejemplo("dc_nl", f"Vin = {float(vin):g} V", self.salida,
+                                      f"{float(r):.4g} V", f"{float(v):.4g} V"))
             extra = f" y en las {len(self.entradas)} entradas de continua no lineal"
         if self.pequena_senal:
             vin, pts = self.pequena_senal
@@ -382,7 +387,9 @@ class ObjetivoCircuito:
                     return Resultado("incorrecto", Fraction(0), tuple(notas) + (
                         f"contraejemplo en pequeña señal (Vin = {float(vin):g} V, {p.nombre}), nodo "
                         f"{self.salida}: se esperaba {_polar(*p.referencia)} y tu circuito da "
-                        f"{_polar(*dado)}",), esp)
+                        f"{_polar(*dado)}",), esp,
+                        Contraejemplo("ss", f"Vin = {float(vin):g} V, {p.nombre}", self.salida,
+                                      _polar(*p.referencia), _polar(*dado)))
             extra += f" y en las {len(pts)} frecuencias de pequeña señal alrededor del punto de trabajo"
         if self.transitorio:
             tstop, n, pasos, ref = self.transitorio
@@ -399,7 +406,9 @@ class ObjetivoCircuito:
                     return Resultado("incorrecto", Fraction(0), tuple(notas) + (
                         f"contraejemplo en t = {float(t):.4g} s, nodo {self.salida}: se esperaba "
                         f"{float(r):.4g} V y tu circuito da {float(a):.4g} V (escalón de 1 V, "
-                        "condiciones iniciales nulas)",), esp)
+                        "condiciones iniciales nulas)",), esp,
+                        Contraejemplo("tran", f"t = {float(t):.4g} s", self.salida,
+                                      f"{float(r):.4g} V", f"{float(a):.4g} V"))
             extra = f" y en los {n} instantes del transitorio"
         return Resultado("correcto", Fraction(1), tuple(notas) + (
             f"misma respuesta en los {len(self.puntos_prueba)} puntos de prueba lineales{extra} "

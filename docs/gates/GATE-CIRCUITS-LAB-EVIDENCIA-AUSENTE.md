@@ -555,3 +555,25 @@ vistas). Evidencia verde hoy: dominio de medida/metrología 67 passed, ola18 de 
 43 passed y vistas dentro de la batería UI (108 passed en §12). El gate declara su alcance
 exacto (§13.4.2–13.4.5 en `medida.py`; §13.4.6 queda fuera, en otros módulos) y la ausencia
 de CI de GitHub. Con esto desaparece el hueco documental «CI-12.4 sin gate» del catálogo.
+
+
+## 17. CI-13: contraejemplo del corrector cargado en el lienzo (§15.4.3.4) — implementado (2026-12-15)
+
+Hueco que quedaba del punto 3d: el corrector producía el contraejemplo solo en texto y
+`ui/circuits_ejercicios.py` declaraba no cargarlo en el lienzo. Implementado en vertical:
+
+- **Dominio**: nueva `Contraejemplo` (tipo, entrada, nodo, esperado, dado) en `tipos.py` y campo
+  en `Resultado`; el corrector de `circuito.py` la rellena en sus 4 sitios (puntos de prueba
+  continua/alterna, continua no lineal, pequeña señal y transitorio), con los mismos valores
+  que la nota textual (sin cambio de veredictos).
+- **Corrector/servicio**: `PasoCorregido` la lleva y `correccion_a_dict` la expone por paso.
+- **UI**: botón «Ver el contraejemplo en el lienzo» en el panel de ejercicios, habilitado solo
+  tras un incorrecto con contraejemplo; carga la red del alumno en el laboratorio (con el
+  estímulo Vin del contraejemplo en continua no lineal, vía nuevo parámetro `estimulo` de
+  `abre_respuesta`) y abre con una sesión cuyo `destacar` es el nodo de salida —el mismo
+  mecanismo que ya destacaba el nodo del ejercicio (`ui/circuits.py`, `resalta_red`).
+
+Tests: `tests/test_circuits_ci13_contraejemplo_lienzo.py` (**3 passed**: dominio estructurado,
+dict del servicio y panel completo con callback de apertura y nodo destacado) y regresión
+CI-13 cercana (`ci13_circuito`, `ci13_ui`, `ci13_transitorio`, `ci13_cierre_pequena_senal`,
+`ci13_nolineal_esquema`) → **138 passed**. Sin cambios en veredictos ni notas existentes.
