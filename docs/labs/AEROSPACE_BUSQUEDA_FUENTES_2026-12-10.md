@@ -557,3 +557,10 @@ Objetivo: derivar la serie de Richardson de tercer orden con desintonía (balanc
 
 Veredicto: la serie biomodo de Richardson no queda derivada de una fuente primaria accesible en esta ronda y no se afirma ningún coeficiente. La vía verificada del motor sigue siendo la continuación con Az fija (capa 266) con guess lineal (268) y de tercer orden de pitchfork (270), todos con residuo medido. Las puertas siguen en NO CERTIFICADO (14 + 51).
 
+
+## Trigésimo cuarta ronda (2026-12-15): intento biomodo con desintonía, saturado en la rama vertical; sin Richardson utilizable
+
+Balance armónico biomodo derivado en esta ronda: series en s con dos frecuencias \u03c9_p(s)=\u03c9_p0+\u03c9_p2 s^2 (plano, normalización a_11=\u22121) y \u03c9_v(s)=\u03c9_v0+\u03c9_v2 s^2 (vertical, coeficiente \u03b3 libre), resolución orden a orden con \u03c9_p2/\u03c9_v2 en la solvabilidad de tercer orden y condición de resonancia \u03c9_p(s)=\u03c9_v(s) para obtener s(\u03b3). Resultado medido (μ Tierra-Luna: \u03c9_p0=2,334386, \u03c9_v0=2,268831): Az_series crece con \u03b3 saturando en \u22480,0227 (\u03b3=0,5\u2192Az=0,00525; \u03b3=4\u2192Az=0,02003; \u03b3=40\u2192Az=0,02271 con s=0,00057), es decir, el límite \u03b3\u2192\u221e, s\u2192 0 es la familia vertical, no la halo. El mejor guess biomodo en Az\u22480,0227 tiene vy_0\u22480,0038 y residuo de medio periodo 4,6e-2, lejos de las soluciones verificadas de la capa 266 en Az=0,05 (vy_0=0,1597): no alcanza Az=0,05 ni Az=0,15.
+
+Veredicto: la serie biomodo tal como está planteada (normalización planar a_11=\u22121) degenera a la rama vertical y no produce un guess Richardson utilizable para las halos de la capa 266; no se afirma ningún coeficiente. La vía verificada sigue siendo la continuación con Az fija (capa 266) con guesses lineal (268) y de tercer orden de pitchfork (270). Las puertas siguen en NO CERTIFICADO (14 + 51).
+
