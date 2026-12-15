@@ -2215,3 +2215,22 @@ def test_co1318_sexto_dominio_declarado():
     assert dx.PROCEDENCIA_CO1318_SEXTO["residuo_max_cm1_dominio_v9_J40"] == pytest.approx(0.017147880097581947, rel=1e-9)
     assert "v<=9" in dx.PROCEDENCIA_CO1318_SEXTO["dominio"]
     assert dx.CO1318_SEXTO_CRUDOS_CM1["A1"] == pytest.approx(2067.7977, abs=0.01)
+
+
+def test_co1217_sexto_desde_exomol():
+    # Ajuste a sexto orden (grado 7 vibracional + jj^7): niveles spot del
+    # fichero Li2015 (12C17O) y transicion R(0) a traves del motor de sexto orden.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_co1217_sexto_cm1(1, 1) == pytest.approx(2120.0092, abs=0.05)
+    assert dx.nivel_co1217_sexto_cm1(3, 5) == pytest.approx(6326.2139, abs=0.05)
+    r = _calc("niveles_moleculares_sexto_orden", dx.entrada_co1217_sexto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(2120.0092, abs=0.05)
+
+
+def test_co1217_sexto_dominio_declarado():
+    # Dominio v<=9/J<=40 validado (vibracional grado 7 sobre v<=12), como el CO principal.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_CO1217_SEXTO["residuo_max_cm1_dominio_v9_J40"] == pytest.approx(0.021550723546624795, rel=1e-9)
+    assert "v<=9" in dx.PROCEDENCIA_CO1217_SEXTO["dominio"]
+    assert dx.CO1217_SEXTO_CRUDOS_CM1["A1"] == pytest.approx(2142.1647, abs=0.01)
