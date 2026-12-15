@@ -16,6 +16,11 @@ dist/
 
 # Data (never commit user data / DBs / documents)
 data/
+# Excepci\u00f3n: tablas AP-8/AE-8 empaquetadas con procedencia (capa 263)
+!src/academic_core/domain/circuits/orbital/data/
+!src/academic_core/domain/circuits/orbital/data/aep8/
+!src/academic_core/domain/circuits/orbital/data/aep8/*.asc
+!src/academic_core/domain/circuits/orbital/data/aep8/LICENSE.radbelt.txt
 *.db
 *.db-journal
 *.sqlite

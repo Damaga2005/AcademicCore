@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-15 — AerospaceLab: tablas AP-8/AE-8 empaquetadas con procedencia (263ª capa)
+
+- Nuevo módulo `ap8_ae8` con las cuatro tablas `.asc` oficiales (BSD-3, NASA GSFC/NSSDC PT-11B vía radbelt) e interpolación TRARA1/TRARA2 transcrita del Fortran; flujo integral y fluencias por bin, sin extrapolar. Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-15 — AerospaceLab: velocidades desde la verdadera (262ª capa)
 
 - Cuatro helpers puros nuevos en el módulo por tema de órbita (vr/vt/v/γ desde ν) y sus líneas en el widget, con identidades exactas frente a las versiones desde E. AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
