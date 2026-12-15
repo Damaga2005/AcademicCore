@@ -3046,3 +3046,26 @@ def test_lih_sexto_dominio_declarado():
     assert "v<=2" in dx.PROCEDENCIA_LIH_SEXTO["dominio"]
     assert dx.LIH_SEXTO_CRUDOS_CM1["A1"] == pytest.approx(1406.3197, abs=0.01)
     assert dx.LIH_SEXTO_CRUDOS_CM1["A6"] == 0.0 and dx.LIH_SEXTO_CRUDOS_CM1["A7"] == 0.0
+
+
+def test_c2_sexto_desde_exomol():
+    # Niveles transcritos de 8states (C2 X1Sigmag+): (1,2)=1838.238745,
+    # (0,2)=10.874961 cm-1. Tolerancia 0.05 cm-1 en niveles spot dentro del
+    # dominio declarado (residuo maximo del ajuste en el dominio: ver procedencia).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_c2_sexto_cm1(1, 2) == pytest.approx(1838.238745, abs=0.05)
+    assert dx.nivel_c2_sexto_cm1(0, 2) == pytest.approx(10.874961, abs=0.05)
+    assert dx.PROCEDENCIA_C2_SEXTO["residuo_max_cm1_dominio_v4_J20"] == pytest.approx(0.2726108558490523, rel=1e-9)
+    assert "v<=4" in dx.PROCEDENCIA_C2_SEXTO["dominio"]
+    assert dx.C2_SEXTO_CRUDOS_CM1["A6"] == 0.0 and dx.C2_SEXTO_CRUDOS_CM1["A7"] == 0.0
+
+
+def test_c2_sexto_transicion_formal_motor():
+    # Homonuclear: en la fuente solo hay J par; la transicion R(2) del motor
+    # cae en (1,3) ausente por paridad. Se verifica la coherencia motor-modelo
+    # (forma declarada), como en el C2 a cuarto orden.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    r = _calc("niveles_moleculares_sexto_orden", dx.entrada_c2_sexto_orden(0, 2, "R"))
+    assert r.ok
+    esperado = dx.nivel_c2_sexto_cm1(1, 3) - dx.nivel_c2_sexto_cm1(0, 2)
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(esperado, rel=1e-9)
