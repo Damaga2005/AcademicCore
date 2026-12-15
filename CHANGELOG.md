@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-15 — AerospaceLab: matriz completa de conversiones desde la media (278ª capa)
+
+- Siete helpers puros nuevos en el módulo por tema de órbita (radio/altitud/vr/vt/v/\u03b3 desde M y tiempo entre verdaderas) y sus líneas en el widget, con identidades exactas frente a las versiones desde E. AE-UI-001 sigue PARCIAL. Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-15 — AerospaceLab: solvers de halo en el panel (277ª capa)
 
 - Solvers nuevos `cr3bp_halo` (continuación 266) y `cr3bp_richardson` (guess biomodo 276) en el grupo Órbita avanzada, verificados desde el panel. Puertas sin cambios (14 + 51).
