@@ -3004,3 +3004,24 @@ def test_cs13_sexto_dominio_declarado():
     assert "v<=1" in dx.PROCEDENCIA_CS13_SEXTO["dominio"]
     assert dx.CS13_SEXTO_CRUDOS_CM1["A1"] == pytest.approx(1248.5796, abs=0.01)
     assert dx.CS13_SEXTO_CRUDOS_CM1["A6"] == 0.0 and dx.CS13_SEXTO_CRUDOS_CM1["A7"] == 0.0
+
+
+def test_alh_sexto_desde_exomol():
+    # Extension a sexto orden en dominio minimo (rotacional jj^7 sobre v<=1/J<=10;
+    # vibracional grado 5 sobre v<=8 como en cuarto): niveles spot del fichero
+    # AlHambra (AlH) y transicion R(0) por el motor de sexto orden.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_alh_sexto_cm1(1, 1) == pytest.approx(1637.302492, abs=0.05)
+    assert dx.nivel_alh_sexto_cm1(0, 1) == pytest.approx(12.591906, abs=0.05)
+    r = _calc("niveles_moleculares_sexto_orden", dx.entrada_alh_sexto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(1637.302492, abs=0.05)
+
+
+def test_alh_sexto_dominio_declarado():
+    # Dominio minimo v<=1/J<=10 validado (v>=2 perturbado), como el AlH a cuarto orden.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_ALH_SEXTO["residuo_max_cm1_dominio_v1_J10"] == pytest.approx(0.07111038687298787, rel=1e-9)
+    assert "v<=1" in dx.PROCEDENCIA_ALH_SEXTO["dominio"]
+    assert dx.ALH_SEXTO_CRUDOS_CM1["A1"] == pytest.approx(1682.3826, abs=0.01)
+    assert dx.ALH_SEXTO_CRUDOS_CM1["A6"] == 0.0 and dx.ALH_SEXTO_CRUDOS_CM1["A7"] == 0.0
