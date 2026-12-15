@@ -543,3 +543,15 @@ independiente declarado por caso (sin reutilizar el camino del motor bajo prueba
 Con esto, los 172 oráculos quedan: 164 con oráculo ya clasificado, 6 débiles y 1 genérico
 ahora **resueltos con test de oráculo independiente**, y CI-ME-02 (el único SIN_EVIDENCIA)
 resuelto con la tabla t. Ninguno de los ocho queda como estaba.
+
+
+## 16. Gate formal de CI-12.4 creado (2026-12-15)
+
+Creado `docs/gates/GATE-CIRCUITS-LAB-CI12-4.md` desde el contenido auditado en §12:
+`medida.py` (12 calculadoras con ficha y segundo camino: aberrantes, veracidad, ajustes
+lineal/linealizado, RTD, NTC, termopar UCF, sonda, ruido, interferencia, lazo 4–20 mA y
+sensor-retardo), más el contenido afín ya ejercitado (`sim_medidas.py`, importación CSV en
+vistas). Evidencia verde hoy: dominio de medida/metrología 67 passed, ola18 de medidas
+43 passed y vistas dentro de la batería UI (108 passed en §12). El gate declara su alcance
+exacto (§13.4.2–13.4.5 en `medida.py`; §13.4.6 queda fuera, en otros módulos) y la ausencia
+de CI de GitHub. Con esto desaparece el hueco documental «CI-12.4 sin gate» del catálogo.
