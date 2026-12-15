@@ -2405,3 +2405,22 @@ def test_sis30_sexto_dominio_declarado():
     assert dx.PROCEDENCIA_SIS30_SEXTO["residuo_max_cm1_dominio_v9_J40"] == pytest.approx(0.00583316776828724, rel=1e-9)
     assert "v<=9" in dx.PROCEDENCIA_SIS30_SEXTO["dominio"]
     assert dx.SIS30_SEXTO_CRUDOS_CM1["A1"] == pytest.approx(736.2072, abs=0.01)
+
+
+def test_sis2834_sexto_desde_exomol():
+    # Ajuste a sexto orden (grado 7 vibracional + jj^7): niveles spot del
+    # fichero UCTY (28Si34S) y transicion R(0) a traves del motor de sexto orden.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_sis2834_sexto_cm1(1, 1) == pytest.approx(734.855522, abs=0.05)
+    assert dx.nivel_sis2834_sexto_cm1(3, 5) == pytest.approx(2196.455564, abs=0.05)
+    r = _calc("niveles_moleculares_sexto_orden", dx.entrada_sis2834_sexto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(734.855522, abs=0.05)
+
+
+def test_sis2834_sexto_dominio_declarado():
+    # Dominio v<=9/J<=40 validado (vibracional grado 7 sobre v<=12), como el SiS principal.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_SIS2834_SEXTO["residuo_max_cm1_dominio_v9_J40"] == pytest.approx(0.005969410791294649, rel=1e-9)
+    assert "v<=9" in dx.PROCEDENCIA_SIS2834_SEXTO["dominio"]
+    assert dx.SIS2834_SEXTO_CRUDOS_CM1["A1"] == pytest.approx(739.2969, abs=0.01)
