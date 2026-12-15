@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl), §9.208 (LiH), §9.209 (KCl), §9.210 (NaH), §9.211 (ScH), §9.213 (NaD), §9.214 (CaO), §9.215 (HeH+), §9.216 (3HeH+), §9.218 (HeD+), §9.219 (HD+), §9.220 (3He2H+), §9.222 (13C2), §9.223 (41K35Cl), §9.224 (23Na37Cl), §9.225 (39K37Cl), §9.226 (41K37Cl), §9.227 (26AlH), §9.228 (AlD), §9.233 (HCl), §9.234 (H37Cl), §9.235 (DCl), §9.236 (D37Cl), §9.237 (T35Cl), §9.238 (T37Cl), §9.240 (HCl completo), §9.241 (isotopologos HCl completo), §9.242 (N2), §9.243 (15N2/14N-15N TRINITY), §9.247 (CO completo), §9.248 (HF/DF completo), §9.250 (NaCl completo), §9.265 (LiF MoLLIST), §9.266 (NaF MoLLIST), §9.267 (KF MoLLIST), §9.268 (LiCl MoLLIST), §9.269 (AlF MoLLIST), §9.270 (AlCl MoLLIST), §9.271 (41KF MoLLIST), §9.272 (7Li37Cl MoLLIST), §9.273 (27Al37Cl MoLLIST), §9.274 (6Li19F MoLLIST), §9.275 (6Li35Cl MoLLIST), §9.276 (6Li37Cl MoLLIST), §9.277 (13CO Li2015), §9.278 (12C18O Li2015), §9.279 (25Mg16O LiTY), §9.280 (26Mg16O LiTY), §9.281 (24Mg18O LiTY), §9.282 (29Si16O EBJT), §9.283 (30Si16O EBJT), §9.284 (28Si18O EBJT), §9.285 (13C18O Li2015), §9.286 (12C17O Li2015), §9.287 (13C17O Li2015), §9.288 (13C32S JnK), §9.289 (12C34S JnK), §9.290 (29Si32S UCTY), §9.291 (30Si32S UCTY), §9.292 (28Si34S UCTY), §9.293 (31P15N YYLT), §9.294 (28Si17O EBJT), §9.295 (13C34S JnK), §9.296 (29Si34S UCTY), §9.297 (30Si34S UCTY), §9.298 (12C36S JnK).
+# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl), §9.208 (LiH), §9.209 (KCl), §9.210 (NaH), §9.211 (ScH), §9.213 (NaD), §9.214 (CaO), §9.215 (HeH+), §9.216 (3HeH+), §9.218 (HeD+), §9.219 (HD+), §9.220 (3He2H+), §9.222 (13C2), §9.223 (41K35Cl), §9.224 (23Na37Cl), §9.225 (39K37Cl), §9.226 (41K37Cl), §9.227 (26AlH), §9.228 (AlD), §9.233 (HCl), §9.234 (H37Cl), §9.235 (DCl), §9.236 (D37Cl), §9.237 (T35Cl), §9.238 (T37Cl), §9.240 (HCl completo), §9.241 (isotopologos HCl completo), §9.242 (N2), §9.243 (15N2/14N-15N TRINITY), §9.247 (CO completo), §9.248 (HF/DF completo), §9.250 (NaCl completo), §9.265 (LiF MoLLIST), §9.266 (NaF MoLLIST), §9.267 (KF MoLLIST), §9.268 (LiCl MoLLIST), §9.269 (AlF MoLLIST), §9.270 (AlCl MoLLIST), §9.271 (41KF MoLLIST), §9.272 (7Li37Cl MoLLIST), §9.273 (27Al37Cl MoLLIST), §9.274 (6Li19F MoLLIST), §9.275 (6Li35Cl MoLLIST), §9.276 (6Li37Cl MoLLIST), §9.277 (13CO Li2015), §9.278 (12C18O Li2015), §9.279 (25Mg16O LiTY), §9.280 (26Mg16O LiTY), §9.281 (24Mg18O LiTY), §9.282 (29Si16O EBJT), §9.283 (30Si16O EBJT), §9.284 (28Si18O EBJT), §9.285 (13C18O Li2015), §9.286 (12C17O Li2015), §9.287 (13C17O Li2015), §9.288 (13C32S JnK), §9.289 (12C34S JnK), §9.290 (29Si32S UCTY), §9.291 (30Si32S UCTY), §9.292 (28Si34S UCTY), §9.293 (31P15N YYLT), §9.294 (28Si17O EBJT), §9.295 (13C34S JnK), §9.296 (29Si34S UCTY), §9.297 (30Si34S UCTY), §9.298 (12C36S JnK), §9.299 (28Si36S UCTY).
 """Coeficientes Dunham de CO derivados de ExoMol Li2015 (conjunto derivado declarado).
 
 Ajuste por minimos cuadrados (declarado, no transcripcion directa) de los
@@ -5746,6 +5746,68 @@ def entrada_cs36_cuarto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict
 def nivel_cs36_cm1(v: int, J: int) -> float:
     """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo 12C36S a cuarto orden."""
     c = CS36_CRUDOS_CM1
+    vv = v + 0.5
+    jj = J * (J + 1)
+    vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 6))
+    vib -= sum(c[f"A{l}"] * 0.5 ** l for l in range(1, 6))
+    rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3
+           + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5)
+    return vib + rot
+
+
+
+# 28Si36S a cuarto orden (ajuste por etapas sobre UCTY; dominio estandar declarado)
+SIS2836_CRUDOS_CM1 = {
+    "A1": 729.9584240936571,
+    "A2": -2.4522757033213893,
+    "A3": 0.0009701467144626997,
+    "A4": -7.659941520137747e-06,
+    "A5": 4.3844270111640384e-08,
+    "BR1": 0.28779713015713465,
+    "BR2": -0.0013610974074908522,
+    "RC2": -1.7984213079443096e-07,
+    "RC3": -1.2886647680521169e-14,
+    "RC4": 6.7415477556481695e-18,
+    "RC5": -1.6733269405155849e-21,
+}
+
+PROCEDENCIA_SIS2836_EXOMOL = {
+    "fuente": "ExoMol UCTY, fichero de estados 28Si-36S__UCTY.states (Zenodo 5717043; 5 columnas)",
+    "url": "https://zenodo.org/api/records/5717043/files/28Si-36S__UCTY.states.bz2/content",
+    "acceso": "2026-12-15",
+    "metodo": "ajuste por etapas declarado (vibracional Chebyshev grado 5 sobre v<=12 a J=0; rotacional por v<=9/J<=40 con c1 lineal en (v+1/2) y constantes en v)",
+    "residuo_max_cm1_dominio_v9_J40": 0.005625703880468791,
+    "isotopologo": "28Si36S, isotopologo distinto del 28Si32S integrado en la seccion 9.201",
+    "dominio": "v<=9, J<=40 dominio de ajuste declarado: fuera de ese dominio la expansion no representa los niveles UCTY (residuo maximo medido 2020.51 cm-1 en todo el fichero v<=43/J<=257 con este ajuste)",
+}
+
+
+def entrada_sis2836_cuarto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_cuarto_orden (28Si36S UCTY derivado)."""
+    c = SIS2836_CRUDOS_CM1
+    nu_e_cm = c["A1"]
+    factor = 100.0 * C_CM_S
+    return {
+        "frecuencia_vibracion_Hz": nu_e_cm * factor,
+        "constante_anarmonicidad_xe": -c["A2"] / nu_e_cm,
+        "constante_y_e": c["A3"] / nu_e_cm,
+        "constante_z_e": c["A4"] / nu_e_cm,
+        "constante_f_e": c["A5"] / nu_e_cm,
+        "constante_rotacional_Hz": c["BR1"] * factor,
+        "constante_acoplamiento_Hz": -c["BR2"] * factor,
+        "constante_distorsion_centrifuga_Hz": -c["RC2"] * factor,
+        "constante_H_e_Hz": -c["RC3"] * factor,
+        "constante_L_e_Hz": -c["RC4"] * factor,
+        "constante_M_e_Hz": -c["RC5"] * factor,
+        "v_inicial": v_inicial,
+        "J_inicial": J_inicial,
+        "rama": rama,
+    }
+
+
+def nivel_sis2836_cm1(v: int, J: int) -> float:
+    """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo 28Si36S a cuarto orden."""
+    c = SIS2836_CRUDOS_CM1
     vv = v + 0.5
     jj = J * (J + 1)
     vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 6))
