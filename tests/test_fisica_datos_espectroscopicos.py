@@ -3258,3 +3258,24 @@ def test_n2_15_sexto_dominio_declarado():
     assert "v<=4" in dx.PROCEDENCIA_N2_15_SEXTO["dominio"]
     assert dx.N2_15_SEXTO_CRUDOS_CM1["A1"] == pytest.approx(2278.7922, abs=0.01)
     assert dx.N2_15_SEXTO_CRUDOS_CM1["A6"] == 0.0 and dx.N2_15_SEXTO_CRUDOS_CM1["A7"] == 0.0
+
+
+def test_heh_sexto_desde_exomol():
+    # Extension a sexto orden en dominio minimo (rotacional jj^7 sobre v<=1/J<=6;
+    # vibracional grado 5 sobre v<=5 como en cuarto): niveles spot del fichero
+    # ADJSAAM (HeH+ principal, solo ligados b) y transicion R(0) por el motor de sexto orden.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_heh_sexto_cm1(1, 1) == pytest.approx(2972.586816, abs=0.05)
+    assert dx.nivel_heh_sexto_cm1(0, 1) == pytest.approx(67.054763, abs=0.05)
+    r = _calc("niveles_moleculares_sexto_orden", dx.entrada_heh_sexto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(2972.586816, abs=0.05)
+
+
+def test_heh_sexto_dominio_declarado():
+    # Dominio minimo v<=1/J<=6 validado (vibracional grado 5 sobre v<=5), como el HeH+ a cuarto orden.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_HEH_SEXTO["residuo_max_cm1_dominio_v1_J6"] == pytest.approx(0.3046721252203497, rel=1e-9)
+    assert "v<=1" in dx.PROCEDENCIA_HEH_SEXTO["dominio"]
+    assert dx.HEH_SEXTO_CRUDOS_CM1["A1"] == pytest.approx(3218.9193, abs=0.01)
+    assert dx.HEH_SEXTO_CRUDOS_CM1["A6"] == 0.0 and dx.HEH_SEXTO_CRUDOS_CM1["A7"] == 0.0
