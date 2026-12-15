@@ -487,3 +487,40 @@ Resumen: CI-13 no está «sin hacer» en bloque; sus huecos reales son tres y pe
 (a) contraejemplo del corrector en el lienzo (implementación UI localizada, dominio ya lo produce),
 (b) ejemplos de libro en 10 bloques con plantilla, (c) asistente de tablas/imágenes (límite D14) —
 más el bloqueo del punto 1, que solo desbloquea el usuario aportando los PDF.
+
+
+## 14. CI-14 (tutor) punto a punto (2026-12-15)
+
+Inventario (`src/academic_core/domain/circuits/tutor/`): `explicable.py` (adaptadores
+`desde_informe_dc/transitorio/fasorial/resultado`), `niveles.py` (5 niveles + bloque
+«Demostración»), `cifras.py` (verificador de cifras/unidades/nombres contra la traza),
+`honestidad.py` (sello, hipótesis visibles, límite de modelo, discrepancia),
+`demostraciones.py` (12 oráculos `_o_*`: gm, divisor, RC, fc, Thevenin, no inversor, rπ,
+buck, λ/4, Γ…), `faq.py`, `modos.py` (`SesionEstudio/SesionAsistida`, `pregunta/evalua`,
+`pista` graduada, `que_pasaria_si`, `desafio_error`, `compara_metodos`, `propaga_productor`,
+`cambia_convencion`), `cuaderno.py` (exporta md/html/latex/docx; PDF desde HTML en UI),
+`esquema.py` (capas L5/L7 de sustitución), `enunciados.py` (variantes y revisión).
+Proveedor LLM: `OllamaProvider` en `src/academic_core/infrastructure/llm.py:79`
+(`127.0.0.1:11434`), apagado por defecto.
+
+Evidencia ejecutada hoy: `pytest` sobre `tests/test_circuits_ci14_*.py` +
+`test_circuits_ci16_llm.py` → **346 passed**. Ningún test hace una llamada LLM real
+(sin hits de `11434`/`localhost`/`api/generate` en los tests): todo §16.5 está probado
+con proveedores falsos y con el prompt real interceptado.
+
+Estado de los 7 puntos de §5 del gate de CI-14 (re-auditado hoy; §7 ya los cerró en alcance):
+
+| # | Punto | Estado |
+|---|---|---|
+| 1 | Familias sin adaptador | hecho en su alcance: 16 productores/8 familias × 5 niveles con verificador; un caso por productor, sin barrido de entradas |
+| 2 | Sustituciones como capas | hecho (`esquema.py` L5/L7); solo reconoce 5 frases de solvers: otra redacción no se dibuja |
+| 3 | PDF del cuaderno | hecho (desde HTML, probado leyendo el PDF con pypdf) |
+| 4 | UI asistido/pista graduada | hecho (pestaña «Aplica tú el paso») |
+| 5 | Reejecución al cambiar valor | hecho en el servicio (`propaga_productor`); la UI del tutor del esquema sigue siendo de DC lineal |
+| 6 | Variantes de enunciado + LLM real | variantes hechas (`enunciados.py`). **LLM real: bloqueado** — sin ejecutar modelos reales; la instalación de Ollama quedó bloqueada por la política de permisos del entorno el 2026-11-28 y no se forzó. Defecto de formato JSON hallado sin modelo y corregido (§7 del gate CI-14) |
+| 7 | Recalcular al cambiar convención | hecho para productores que declaran convención (`desde_fasorial`, dB); el que no declara, se rehúsa |
+
+Huecos que quedan, concretos: (a) LLM real sin probar en ningún entorno disponible (bloqueo de
+entorno, no de código: el proveedor existe, está apagado por defecto y su contrato JSON está
+probado con falsos); (b) modo asistido y comparación de métodos solo en DC lineal (por
+naturaleza de los métodos); (c) el punto 2 solo dibuja 5 redacciones de solver.
