@@ -346,13 +346,16 @@ def simbolo_por_perfil(f: FormaE, arco: bool = False) -> str | None:
         return None
     if abs(c[-1] - 500) > 120 or abs(c[len(c) // 2] - 500) > 120:
         return None                       # la punta y el centro, a media altura
+    if f.fondo <= 80 and c[0] >= 560 and min(p[1:5]) >= 900 and p[-1] <= 560 and _decrece(p, 4) \
+            and p[-2] < p[-3] - 50 and p[-1] < p[-2] - 50:
+        return "&"     # dorso casi plano con la esquina comida a mano (medido: AND de img-006, fondo 39-69; una OR impresa no llena las columnas 1-4)
     if f.fondo <= 40:
+        pico = max(range(len(p)), key=lambda i: (p[i], -i))
         if (p[0] >= 750 or (p[0] >= 500 and c[0] >= 650)) and min(p[1:5]) >= 850 \
                 and p[-1] <= 560 and _decrece(p, 4) \
                 and p[-2] < p[-3] - 50 and p[-1] < p[-2] - 50:
-            return "&"                    # techo plano y frente curvo
+            return "&"                    # techo plano y frente curvo (el pico va al fondo: un triangulo gordo lo tiene en la columna 3)
         tol = 120 + 1000 // f.alto
-        pico = max(range(len(p)), key=lambda i: (p[i], -i))
         if _recta(p, tol, 700, 400) or (pico <= 2 and p[0] >= 700 and _recta(p, tol, 850, 400, pico)):
             # triángulo; en uno pequeño, el trazo gordo rellena las esquinas agudas del
             # fondo y el hueco crece hasta la segunda o tercera columna antes de bajar en

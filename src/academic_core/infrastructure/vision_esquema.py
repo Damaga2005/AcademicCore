@@ -1310,7 +1310,8 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
     """Geometría del esquema: marcos con su texto, segmentos, puntos, anillos y, si se da
     ``es_cuerpo`` (``Forma`` → bool), cuerpos de puertas de forma distintiva y rótulos."""
     cv2, np = V._cv()
-    if float(((gris >= 100) & (gris <= 210)).mean()) > 0.5:
+    foto = float(((gris >= 100) & (gris <= 210)).mean()) > 0.5
+    if foto:
         # foto de papel (lapiz o boli sobre papel gris, no fondo blanco): umbral
         # adaptativo y cierre para coser los trazos rotos antes de binarizar
         # (medido: fotos de Wellesley CS 240, grises medios 0,97-1,00 frente a
@@ -1350,6 +1351,23 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
             return bool(np.any(b[max(0, k.y0):k.y1 + 1, x:max(x + 1, k.x0 - 1)]))
         if len(cuerpos) >= 2:
             cuerpos = [cu for cu in cuerpos if con_entrada(cu)]
+        if foto:
+            # cuerpos que solo aparecen cerrando fuerte la banda de formas (contorno a
+            # mano abierto en una esquina, medido: AND final de img-006, OR final de
+            # img-004): se anaden sin solapar los ya hallados y con la caja encogida un
+            # trazo, para no comerse los cables al borrar el interior
+            k9 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
+            bc_fuerte = cv2.morphologyEx(bc, cv2.MORPH_CLOSE, k9, iterations=2)
+            for cu in _cuerpos(bc_fuerte, g, _Prohibido(prohibido, lab,
+                               {k for k, _c in pequenas}), es_cuerpo, b):
+                k = cu.caja
+                if any(k.x0 <= o.caja.x1 and o.caja.x0 <= k.x1 and k.y0 <= o.caja.y1
+                       and o.caja.y0 <= k.y1 for o in cuerpos):
+                    continue
+                k2 = V.Caja(k.x0 + g, k.y0 + g, k.x1 - g, k.y1 - g)
+                cu2 = Cuerpo(k2, cu.forma, cu.arco, cu.punta, cu.salida_alta)
+                if con_entrada(cu2):
+                    cuerpos.append(cu2)
     # un marco que encierra otros marcos o puertas es el recuadro de la figura, no un elemento
     marcos_c = [c for c in marcos_c
                 if not any(o is not c and c.x0 <= o.x0 and o.x1 <= c.x1 and c.y0 <= o.y0 and o.y1 <= c.y1
