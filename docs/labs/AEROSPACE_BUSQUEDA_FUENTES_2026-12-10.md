@@ -571,3 +571,10 @@ Localizada una fuente secundaria abierta que deriva la solución analítica de t
 
 Veredicto: no se transcriben coeficientes desde una extracción degradada ni se afirma una serie de Richardson derivada. La vía verificada del motor sigue siendo la continuación con Az fija (capa 266) con guesses lineal (268) y de tercer orden de pitchfork (270), todos con residuo medido. Las puertas siguen en NO CERTIFICADO (14 + 51).
 
+
+## Trigésimo sexta ronda (2026-12-15): balance biomodo con desintonía saturado en la rama vertical; Richardson literal no derivado
+
+Derivación intentada en esta ronda: balance armónico biomodo con dos frecuencias \u03c9_p(s)=\u03c9_p0+\u03c9_p2 s^2 (plano, normalización a_11=\u22121) y \u03c9_v(s)=\u03c9_v0+\u03c9_v2 s^2 (vertical, coeficiente \u03b3 libre), coeficientes a tercer orden por órdenes con \u03c9_p2/\u03c9_v2 de las condiciones de solvabilidad resonantes, y condición de resonancia \u03c9_p(s)=\u03c9_v(s) que fija s(\u03b3). Resultado medido (μ Tierra-Luna): s(\u03b3) decrece al crecer \u03b3 (\u03b3=0,5\u2192s=0,01071; \u03b3=4\u2192s=0,00506; \u03b3=40\u2192s=0,00057) y Az_serie satura en \u22480,0227: el límite \u03b3\u2192\u221e, s\u2192 0 es la familia vertical, no la halo; el mejor guess biomodo (Az\u22480,0227) queda lejos de las soluciones verificadas de la capa 266 en Az=0,05 (vy_0\u22480,0038 frente a 0,1597). La rama halo no es analítica en Az en el equilibrio L1 (bifurca a amplitud finita Ax\u22480,01352), y con la normalización planar la condición de resonancia solo alcanza halos pequeñas cerca de la bifurcación, territorio donde el guess de pitchfork de la capa 270 ya es superior.
+
+Veredicto: sin serie de Richardson utilizable derivada ni coeficientes afirmados (rondas 32-36). La vía verificada del motor sigue siendo la continuación con Az fija (capa 266) con guesses lineal (268) y de tercer orden de pitchfork (270), todos con residuo medido. Las puertas siguen en NO CERTIFICADO (14 + 51).
+

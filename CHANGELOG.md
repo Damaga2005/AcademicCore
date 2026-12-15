@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-15 — AerospaceLab: ronda 36 biomodo Richardson saturado en vertical (274ª capa)
+
+- Balance biomodo con desintonía: Az_series satura en \u22480,0227 (rama vertical), lejos de las soluciones 266 en Az=0,05/0,15; veredicto negativo (ronda 36), sin afirmar coeficientes. Solo docs.
+
+
 ## 2026-12-15 — AerospaceLab: ronda 35 Richardson vía secundaria no fiable (273ª capa)
 
 - Fuente secundaria abierta con la solución de tercer orden localizada, pero su apéndice no es transcribible con fiabilidad desde el PDF extraído; sin afirmar coeficientes. Solo docs.
