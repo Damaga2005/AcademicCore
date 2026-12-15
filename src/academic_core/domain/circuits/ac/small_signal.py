@@ -207,6 +207,7 @@ class BJTSmallSignalParams:
     g_F: Decimal    # Forward junction conductance (S)
     g_R: Decimal    # Reverse junction conductance (S)
     jacobian: tuple[tuple[Decimal, Decimal, Decimal], ...]  # 3x3 terminal conductance Jacobian
+    ptf_tau: Decimal = Decimal(0)  # excess-phase delay (s): PTF(rad)*Tf
 
 
 @dataclass(frozen=True)
@@ -790,6 +791,9 @@ def solve_small_signal_ac(
                 g_F=gf,
                 g_R=gr,
                 jacobian=jac,
+                ptf_tau=(bp.Ptf * Decimal("0.01745329251994329576923690768488612713442871888541709")
+                         * bp.Tf if bp.Ptf is not None and bp.Tf is not None
+                         else Decimal(0)),
             ))
             if din:
                 s = 1 if bp.polarity == "NPN" else -1
@@ -1057,6 +1061,13 @@ def solve_small_signal_ac(
         elif t == "Q":
             bp = bjt_map[c.ref.upper()]
             jac = bp.jacobian
+            _delta_ptf = None
+            if bp.ptf_tau:
+                _gm_go = ctx.add(jac[0][1], jac[0][0])
+                _arg = ctx.multiply(omega, bp.ptf_tau)
+                _delta_ptf = DecimalComplex(
+                    ctx.multiply(_gm_go, ctx.subtract(decimal_cos(_arg, ctx), Decimal(1))),
+                    ctx.minus(ctx.multiply(_gm_go, decimal_sin(_arg, ctx))))
             pin_nets = (c.pins["C"], c.pins["B"], c.pins["E"])
             pin_indices = tuple(idx(net) for net in pin_nets)
             for r in range(3):
@@ -1068,6 +1079,10 @@ def solve_small_signal_ac(
                     if col_idx is None:
                         continue
                     j_val = DecimalComplex(jac[r][s], Decimal(0))
+                    if _delta_ptf is not None and r == 0 and s == 1:
+                        j_val = j_val + _delta_ptf
+                    elif _delta_ptf is not None and r == 0 and s == 2:
+                        j_val = j_val - _delta_ptf
                     matrix[row_idx][col_idx] = matrix[row_idx][col_idx] + j_val
 
         elif t == "M":
@@ -1301,6 +1316,13 @@ def solve_small_signal_ac(
             vb = node_v(c.pins["B"])
             ve = node_v(c.pins["E"])
             ic = DecimalComplex(jac[0][0], Decimal(0)) * vc + DecimalComplex(jac[0][1], Decimal(0)) * vb + DecimalComplex(jac[0][2], Decimal(0)) * ve
+            if bp.ptf_tau:
+                _gm_go2 = ctx.add(jac[0][1], jac[0][0])
+                _arg2 = ctx.multiply(omega, bp.ptf_tau)
+                _delta2 = DecimalComplex(
+                    ctx.multiply(_gm_go2, ctx.subtract(decimal_cos(_arg2, ctx), Decimal(1))),
+                    ctx.minus(ctx.multiply(_gm_go2, decimal_sin(_arg2, ctx))))
+                ic = ic + _delta2 * (vb - ve)
             ib = DecimalComplex(jac[1][0], Decimal(0)) * vc + DecimalComplex(jac[1][1], Decimal(0)) * vb + DecimalComplex(jac[1][2], Decimal(0)) * ve
             ie = DecimalComplex(jac[2][0], Decimal(0)) * vc + DecimalComplex(jac[2][1], Decimal(0)) * vb + DecimalComplex(jac[2][2], Decimal(0)) * ve
 

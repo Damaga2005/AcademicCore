@@ -378,6 +378,25 @@ def matriz_ac(sis: SistemaRapido, f_hz: float, x_op: list | None = None,
             if ev is None:
                 raise SingularRapido("linealización en el OP no finita para la CA rápida")
             bloques = ev[1]
+        # PTF: exceso de fase sobre gm (como bjtacld.c):
+        # gm' = (gm+go)*exp(-jw*tau) - go, tau = PTF(rad)*Tf (tambien con
+        # bloques Decimal del contraste: gm/go se coercen a float)
+        import cmath as _cm
+
+        _bloques = list(bloques)
+        for _bi, _bl in enumerate(_bloques):
+            _rows, _cols, _mat = _bl
+            for d in sis.dispositivos:
+                if d.tipo == "Q" and d.p.Ptf is not None and d.p.Tf \
+                        and _rows == d.idx and _cols == d.idx:
+                    _tau = float(d.p.Ptf) * (math.pi / 180.0) * float(d.p.Tf)
+                    _gm, _go = float(_mat[0][1]), float(_mat[0][0])
+                    _delta = (_gm + _go) * (_cm.exp(-1j * w * _tau) - 1.0)
+                    _bloques[_bi] = (_rows, _cols,
+                                     ((_go, _gm + _delta, float(_mat[0][2]) - _delta),)
+                                     + tuple(_mat[1:]))
+                    break
+        bloques = _bloques
         _sella_bloques(filas, bloques)
         # MOS2: capacidades de pequena senal (Meyer 2*C+solape en el OP +
         # uniones con Fc, como la pequena senal exacta)
@@ -696,6 +715,11 @@ def transitorio(sis: SistemaRapido, h: float, pasos: int, metodo: str = "TR",
     """Paso fijo `h`, `pasos` pasos desde `t0` y, si se da, un último paso
     `h_final` (otra factorización). `inicio` = (x0, ic, vl) de
     `estado_inicial` (por defecto, el punto de trabajo en t0)."""
+    for _d in sis.dispositivos:
+        if _d.tipo == "Q" and _d.p.Ptf is not None:
+            raise NoSoportado(
+                f"{_d.ref}: PTF (exceso de fase) en el transitorio rápido "
+                "no modelado (solo AC); cae al motor exacto")
     traza = _integra(sis, h, pasos, metodo, inicio, t0)
     if h_final is None:
         return traza

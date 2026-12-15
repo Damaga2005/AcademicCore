@@ -1674,6 +1674,18 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
         f"newton: rtol={RTOL} atol={ATOL} stol={STOL} "
         f"max_iter={MAX_ITER} max_backtracking={MAX_BACKTRACK}",
     ]
+    for _c in circuit.components:
+        if _c.type.upper() == "Q":
+            try:
+                _bp_ptf = extract_bjt_params(_c)
+            except Exception:
+                continue
+            if _bp_ptf.Ptf is not None:
+                return TransientResult(
+                    status=TransientStatus.INVALID,
+                    diagnostics=tuple(diagnostics) + (
+                        f"{_c.ref}: PTF (exceso de fase) en el transitorio no "
+                        "modelado (solo AC)",))
     stats: dict = {"accepted": 0, "rejected": 0, "newton_total": 0,
                    "be_startup_steps": 0, "h_first": None, "h_last": None,
                    "method_counts": {}}

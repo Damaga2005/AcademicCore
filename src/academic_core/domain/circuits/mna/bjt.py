@@ -88,6 +88,7 @@ PARAM_TF = "Tf"
 PARAM_TR = "Tr"
 PARAM_FC = "Fc"
 PARAM_XTF = "Xtf"
+PARAM_PTF = "Ptf"          # excess phase (degrees, AC only)
 PARAM_VTF = "Vtf"
 PARAM_ITF = "Itf"
 
@@ -107,7 +108,7 @@ RBB_PARAMS = frozenset({PARAM_RBM, PARAM_IRB})
 #: the depletion groups go complete or not at all
 CHARGE_PARAMS = frozenset({PARAM_CJE, PARAM_VJE, PARAM_MJE, PARAM_CJC,
                            PARAM_VJC, PARAM_MJC, PARAM_TF, PARAM_TR, PARAM_FC,
-                           PARAM_XTF, PARAM_VTF, PARAM_ITF})
+                           PARAM_XTF, PARAM_VTF, PARAM_ITF, PARAM_PTF})
 #: optional Gummel-Poon DC parameters; none = plain Ebers-Moll
 OPTIONAL_PARAMS = frozenset({PARAM_VAF, PARAM_VAR, PARAM_IKF, PARAM_IKR,
                              PARAM_ISE, PARAM_NE, PARAM_ISC, PARAM_NC}) | RBB_PARAMS | CHARGE_PARAMS
@@ -119,7 +120,7 @@ _OPTIONAL_DIMS = {PARAM_VAF: VOLTAGE, PARAM_VAR: VOLTAGE, PARAM_IKF: CURRENT,
                   PARAM_CJC: CAPACITANCE, PARAM_VJC: VOLTAGE, PARAM_MJC: DIMENSIONLESS,
                   PARAM_TF: TIME, PARAM_TR: TIME, PARAM_FC: DIMENSIONLESS,
                   PARAM_XTF: DIMENSIONLESS, PARAM_VTF: VOLTAGE,
-                  PARAM_ITF: CURRENT}
+                  PARAM_ITF: CURRENT, PARAM_PTF: DIMENSIONLESS}
 
 
 @dataclass(frozen=True)
@@ -159,6 +160,7 @@ class BJTParams:
     Xtf: Decimal | None = None  # dimensionless, > 0 (bias dependence of Tf; with Tf)
     Vtf: Decimal | None = None  # volt, > 0 (VBC factor of XTF; None = ovtf 0)
     Itf: Decimal | None = None  # ampere, > 0 (high-current factor of XTF)
+    Ptf: Decimal | None = None  # degrees, > 0 (excess phase; AC only)
 
     @property
     def rb_modulated(self) -> bool:
@@ -311,6 +313,7 @@ def extract_bjt_params(comp: Component, *, allow_rbb: bool = False) -> BJTParams
         Xtf=base.get(PARAM_XTF),
         Vtf=base.get(PARAM_VTF),
         Itf=base.get(PARAM_ITF),
+        Ptf=base.get(PARAM_PTF),
     )
 
 

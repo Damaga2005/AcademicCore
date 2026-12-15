@@ -227,3 +227,20 @@ paso evalua el residuo dos veces), lo que no se hace por rendimiento.
   donde ngspice reporta el artefacto negativo.
 - Limitacion fetlim de ngspice (DEVfetlim) portada al Newton del driver
   exacto para los MOS con cargas (alpha inicial acotado en VGS/VGD).
+
+
+## 11. Adenda 2026-12-15 (V): PTF en AC
+
+- **Exceso de fase PTF CERRADO en AC**: factor de fase sobre gm,
+  gm' = (gm+go)*exp(-j*omega*tau) - go con tau = PTF(rad)*TF (como
+  bjtacld.c), en la pequena senal exacta (Decimal, ambos sitios de
+  sellado: matriz y auditoria de corrientes) y en la matriz rapida
+  (bloques del evalua y del contraste Decimal). Validado contra
+  ngspice 47: magnitud en dB identica a 0,0000 dB en los puntos
+  muestreados (TF=1 ns, PTF=90, hasta 1 GHz).
+- **Transitorio con PTF: no modelado declarado**: el exacto devuelve
+  INVALID con diagnostico y el rapido rehusa (NoSoportado) cayendo al
+  exacto. La aproximacion de Weil en tiempo de ngspice no esta
+  portada (quedaria como trabajo futuro si se necesita).
+- Exportacion nativa del BJT: la tarjeta ahora incluye las cargas
+  (TF/TR/CJE/VJE/MJE/CJC/VJC/MJC/FC/XTF/VTF/ITF/PTF), antes ausentes.

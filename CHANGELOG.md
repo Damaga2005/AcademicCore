@@ -259,6 +259,11 @@
 ## 2026-12-12 — AerospaceLab: módulos por tema de spacecraft_systems (223ª capa)
 
 - Partición del archivo monolítico de sistemas de nave en módulos por tema (`spacecraft_*`, `contact_scheduling`, `optical_pat`, `gnss_ins_navigation`, `mission_operations`, `launch_ascent`) con `spacecraft_systems.py` como fachada re-exportadora; sin cambio de comportamiento. Puertas sin cambios (14 + 51).
+## 2026-12-15 (IV) — Circuitos: PTF en AC
+
+- **Exceso de fase (PTF)** del Gummel-Poon en la AC exacta y rápida: factor de fase sobre gm como en bjtacld.c, validado contra ngspice 47 (0,0000 dB en la muestra). En transitorio queda declarado no modelado (el exacto devuelve INVALID; el rápido rehúsa y cae a él).
+- La exportación nativa del BJT ahora incluye las cargas de unión y XTF/PTF en la tarjeta.
+
 ## 2026-12-15 (III) — Circuitos: cargas Meyer MOS2 en transitorio y AC
 
 - **Meyer + uniones de sustrato MOS2 en el transitorio** exacto y rápido (con la actualización incremental de ngspice y continuidad entre trozos) y **capas Meyer en la AC** de ambos caminos (2·C+solape en el OP). Validado contra ngspice 47 en capacidades (@cgs/@cgd/@cgb) y en transitorio a nivel de motor.

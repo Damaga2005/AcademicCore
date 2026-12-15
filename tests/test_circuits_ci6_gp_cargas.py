@@ -254,3 +254,89 @@ def test_importa_xtf():
     assert pp.Xtf == D("10")
     assert pp.Vtf == D("10")
     assert pp.Itf == D("2e-3")  # ITF escala con AREA como IKF
+
+def _circuito_ptf():
+    c = Circuit("ptf")
+    c.add(Component("V1", "V", q("0.8 V"), {"+": "b", "-": "0"}, {"ac": q("1 V")}))
+    c.add(Component("V2", "V", q("5 V"), {"+": "cc", "-": "0"}))
+    c.add(Component("R3", "R", q("1 kohm"), {"1": "cc", "2": "c"}))
+    p = {"polarity": "NPN", "Is": q("1e-15 A"), "Bf": q("100"), "Br": q("1"),
+         "Nf": q("1"), "Nr": q("1"), "Vt": q("25.864917007157467 mV"),
+         "Tf": q("1 ns"), "Vaf": q("100 V"), "Ptf": q("90")}
+    c.add(Component("Q1", "Q", None, {"C": "c", "B": "b", "E": "0"}, p))
+    return c
+
+
+@pytest.mark.skipif(shutil.which("ngspice") is None and shutil.which("ngspice_con") is None,
+                    reason="ngspice no esta instalado")
+def test_ptf_ac_contra_ngspice():
+    import subprocess
+    import tempfile
+    from pathlib import Path
+
+    deck = ("t\nVb b 0 DC 0.8 AC 1\nVcc cc 0 5\nR3 cc c 1k\nQ1 c b 0 QMOD\n"
+            ".model QMOD NPN(IS=1e-15 BF=100 BR=1 NF=1 NR=1 TF=1n VAF=100 PTF=90)\n"
+            ".ac dec 5 1k 1G\n.control\nrun\nwrdata $d/o.txt vdb(c)\n.endc\n.end\n")
+    with tempfile.TemporaryDirectory() as td:
+        ruta = Path(td) / "c.cir"
+        datos = Path(td) / "o.txt"
+        ruta.write_text(deck.replace("$d", td.replace("\\", "/")), encoding="utf-8")
+        exe = shutil.which("ngspice_con") or shutil.which("ngspice")
+        subprocess.run([exe, "-b", str(ruta)], capture_output=True, timeout=300)
+        ng = {}
+        for ln in datos.read_text(encoding="utf-8").splitlines():
+            trozos = ln.split()
+            if len(trozos) >= 2:
+                try:
+                    ng[float(trozos[0])] = float(trozos[1])
+                except ValueError:
+                    pass
+    assert ng
+    c = _circuito_ptf()
+    params = {"f1": "1e3", "f2": "1e9", "n": 31, "fuente": "V1",
+              "entrada": "b", "salida": "c"}
+    for motor in ("exacto", "rapido"):
+        r = corre(c, Analisis("AC", dict(params, motor=motor)))
+        diffs = [abs(float(m) - ng[float(f)]) for f, m in r.puntos if float(f) in ng]
+        assert diffs and max(diffs) <= 0.05, (motor, max(diffs) if diffs else None)
+
+
+def test_ptf_transitorio_no_modelado():
+    from academic_core.domain.circuits.mna import rapido as R
+    from academic_core.domain.circuits.mna.transient import (
+        TransientConfig,
+        solve_transient,
+    )
+
+    c = _circuito_ptf()
+    cfg = TransientConfig("BE", D("1e-6"), D("1e-8"), D("1e-8"), D("1e-8"),
+                          D("1e-6"), D("1e-12"), False)
+    r = solve_transient(c, cfg)
+    assert str(r.status) == "TransientStatus.INVALID"
+    assert any("PTF" in d for d in r.diagnostics)
+    sis = R.ensambla(c)
+    ini = R.estado_inicial(sis, "dc", t0=0.0)
+    with pytest.raises(R.NoSoportado, match="PTF"):
+        R.transitorio(sis, 1e-8, 10, "BE", ini, 0.0)
+
+
+def test_importa_y_exporta_ptf():
+    from academic_core.domain.circuits.circuits.spice import (
+        genera_spice,
+        parse_spice,
+    )
+    from academic_core.domain.circuits.mna.bjt import extract_bjt_params
+
+    net = ("t\nVc c 0 5\nVb b 0 0.8\nQ1 c b 0 QM\n"
+           ".model QM NPN(IS=1e-15 BF=100 BR=1 TF=1n PTF=90)\n.op\n.end\n")
+    circ, _ = parse_spice(net)
+    q1 = [c for c in circ.components if c.type == "Q"][0]
+    assert extract_bjt_params(q1).Ptf == D("90")
+    # exportacion nativa: la tarjeta lleva TF y PTF
+    c2 = Circuit("ptfx")
+    c2.add(Component("Q1", "Q", None, {"C": "c", "B": "b", "E": "0"},
+                     {"polarity": "NPN", "Is": q("1e-15 A"), "Bf": q("100"),
+                      "Br": q("1"), "Nf": q("1"), "Nr": q("1"),
+                      "Vt": q("25.85 mV"), "Tf": q("1 ns"), "Ptf": q("90")}))
+    texto = genera_spice(c2)
+    assert "PTF=90" in texto and "TF=1" in texto, texto

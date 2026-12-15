@@ -1488,6 +1488,13 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
                                  ("Ise", "ISE"), ("Ne", "NE"), ("Isc", "ISC"), ("Nc", "NC")):
                 if b(motor) is not None:  # parte de continua de Gummel-Poon (mna/bjt.py)
                     texto += f" {clave}={b(motor)}"
+            for motor, clave in (("Tf", "TF"), ("Tr", "TR"), ("Fc", "FC"),
+                                 ("Cje", "CJE"), ("Vje", "VJE"), ("Mje", "MJE"),
+                                 ("Cjc", "CJC"), ("Vjc", "VJC"), ("Mjc", "MJC"),
+                                 ("Xtf", "XTF"), ("Vtf", "VTF"), ("Itf", "ITF"),
+                                 ("Ptf", "PTF")):
+                if b(motor) is not None:  # cargas de union + XTF/PTF (mna/bjt.py)
+                    texto += f" {clave}={b(motor)}"
             tipo = str(pr.get("polarity", "NPN")).upper()
             if b("Rbm") is not None:  # 2026-12-11: resistencia de base modulada (mna/bjt.py)
                 aviso = (f"{comp.ref}: Rbm/Irb: la R de base en serie sale como resistencia aparte "

@@ -101,7 +101,7 @@ GUMMEL_POON = {"Vaf": (("VAF", "VA"), False, "V"), "Var": (("VAR", "VB"), False,
                "Ikf": (("IKF", "IK"), True, "A"), "Ikr": (("IKR",), True, "A"),
                "Ise": (("ISE",), True, "A"), "Isc": (("ISC",), True, "A"),
                "Xtf": (("XTF",), False, "1"), "Vtf": (("VTF",), False, "V"),
-               "Itf": (("ITF",), True, "A")}
+               "Itf": (("ITF",), True, "A"), "Ptf": (("PTF",), False, "1")}
 GP_CLAVES = frozenset(k for claves, _a, _u in GUMMEL_POON.values() for k in claves) | {"NE", "NC"}
 
 #: cargas de union (Gummel-Poon transitorio): entran en el motor como
@@ -837,7 +837,7 @@ DINAMICA = {
           "CJSW": "0", "VJSW": "1", "MJSW": "0.33"},
     "Q": {"CJE": "0", "VJE": "0.75", "MJE": "0.33", "TF": "0", "CJC": "0", "VJC": "0.75",
           "MJC": "0.33", "TR": "0", "XCJC": "1", "CJS": "0", "VJS": "0.75", "MJS": "0",
-          "FC": "0.5"},
+          "FC": "0.5", "PTF": "0"},
     "M": {"CGSO": "0", "CGDO": "0", "CGBO": "0", "CBD": "0", "CBS": "0", "PB": "0.8",
           "MJ": "0.5", "FC": "0.5"},
     "J": {"CGS": "0", "CGD": "0", "PB": "1", "M": "0.5", "FC": "0.5"},
@@ -850,7 +850,7 @@ ALIAS_DINAMICA = {"D": {"CJ0": "CJO", "CJ": "CJO", "MJ": "M", "PB": "VJ"},
 #: dinámica de la pieza no se importa (falla cerrado; la continua sí)
 DINAMICA_NO = {
     "D": {},
-    "Q": {"XTF": "TF dependiente de la polarización (XTF)", "PTF": "exceso de fase (PTF)"},
+    "Q": {"XTF": "TF dependiente de la polarización (XTF)"},
     "M": {"TOX": "capacidades de Meyer (TOX)"},
     "J": {},
 }

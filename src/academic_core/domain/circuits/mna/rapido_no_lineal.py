@@ -53,7 +53,7 @@ class _F:
                  "Kp", "Vto", "Lambda", "Phi", "Gamma", "model", "N", "Ut",
                  "Idss", "Vp", "B", "Pb", "Is_g", "N_g", "Vt_g", "Rbm", "Irb",
                  "Cje", "Vje", "Mje", "Cjc", "Vjc", "Mjc", "Tf", "Tr", "Fc",
-                 "Xtf", "Vtf", "Itf",
+                 "Xtf", "Vtf", "Itf", "Ptf",
                  "Tt", "Cjo", "Cjsw", "Vjsw", "Mjsw", "W", "Le", "Tox", "Uexp",
                  "Ucrit", "Vmax",
                  "Delta", "Xj", "Xd", "Neff", "U0", "Cgso", "Cgdo", "Cgbo",
@@ -118,7 +118,7 @@ def _params_bjt(comp):
               Rbm=_f(p.Rbm), Irb=_f(p.Irb), Cje=_f(p.Cje), Vje=_f(p.Vje),
               Mje=_f(p.Mje), Cjc=_f(p.Cjc), Vjc=_f(p.Vjc), Mjc=_f(p.Mjc),
               Tf=_f(p.Tf), Tr=_f(p.Tr), Fc=_f(p.Fc), Xtf=_f(p.Xtf),
-              Vtf=_f(p.Vtf), Itf=_f(p.Itf))
+              Vtf=_f(p.Vtf), Itf=_f(p.Itf), Ptf=_f(p.Ptf))
 
 
 def _params_mos(comp):
