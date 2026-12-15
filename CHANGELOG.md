@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-15 — AerospaceLab: viento constante en el ascenso (256ª capa)
+
+- `multistage_ascent` acepta `wind_m_s` inercial como dato (cero reproduce el modelo previo bit a bit; signos verificados en arrastre/altitud; inválido cerrado). AE-LCH-001 sigue PARCIAL (eventos en enunciados oficiales pendientes). Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-15 — AerospaceLab: módulos por tema de advanced_orbit (255ª capa)
 
 - Partición del motor orbital avanzado (6366 líneas) en 18 módulos por contenido con `advanced_orbit.py` como fachada re-exportadora; sin cambio de comportamiento (4 definiciones recuperadas de git en la misma capa). Puertas sin cambios (14 + 51).

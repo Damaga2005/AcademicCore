@@ -9,6 +9,9 @@ Modelo plano en coordenadas cartesianas inerciales (x, y) con el centro del cuer
 * Empuje û: vertical (radial) hasta ``pitch_time``; en ese instante v_rel gira ``kick`` hacia
   el este conservando su módulo; después û = v̂_rel (giro gravitatorio respecto del aire).
 * Rotación: la atmósfera y el sitio giran con ω_ef = ω·cos φ alrededor de la normal al plano
+* Viento: vector constante inercial ``wind_m_s=(wx, wy)`` (dato, m/s; por defecto 0, que
+  reproduce el modelo previo bit a bit): v_rel = v − ω×r − viento. No afecta a los
+  tiempos/masas de staging (KMdot constante por etapa), solo a la trayectoria/pérdidas.
   (lanzamiento hacia el este). Exacto en el ecuador; en otra latitud ignora la componente del
   giro contenida en el plano. Con ω = 0 se recupera el modelo sin rotación.
 * Etapas en serie: cada una con (T, Isp, propulsante, masa seca); al agotarse se suelta su masa
@@ -44,7 +47,7 @@ from academic_core.domain.circuits.orbital.rocket import standard_atmosphere
 from academic_core.domain.circuits.orbital.us76_upper import upper_atmosphere
 from academic_core.domain.circuits.orbital.transfers import compare, compare_abs
 
-ASCENT_VERSION = "ae-ascent/3"
+ASCENT_VERSION = "ae-ascent/4"
 G0 = Decimal("9.80665")
 _ATM_TOP = Decimal(86000)
 _UPPER_TOP = Decimal(1000000)
@@ -125,6 +128,7 @@ def _integrate(p: dict, dt: Decimal) -> tuple:
     ctx = make_context()
     mu, rb, w = p["mu"], p["rb"], p["omega"]
     cda_half = ctx.multiply(Decimal("0.5"), ctx.multiply(p["cd"], p["area"]))
+    wind_x, wind_y = p.get("wind", (Decimal(0), Decimal(0)))
 
     def unit(x, y):
         n = decimal_sqrt(ctx.add(ctx.multiply(x, x), ctx.multiply(y, y)))
@@ -137,7 +141,8 @@ def _integrate(p: dict, dt: Decimal) -> tuple:
         if h < 0:
             raise ControlError(ControlStatus.INVALID, "el vehículo cae por debajo del suelo")
         m = ctx.subtract(seg["m0"], ctx.multiply(seg["mdot"], ctx.subtract(t, seg["t0"])))
-        wx, wy = ctx.add(vx, ctx.multiply(w, y)), ctx.subtract(vy, ctx.multiply(w, x))  # v_rel
+        wx, wy = (ctx.subtract(ctx.add(vx, ctx.multiply(w, y)), wind_x),
+                  ctx.subtract(ctx.subtract(vy, ctx.multiply(w, x)), wind_y))  # v_rel
         qx, qy, vrel = unit(wx, wy)
         if seg["vertical"]:
             ux, uy = rx, ry
@@ -201,13 +206,14 @@ def _integrate(p: dict, dt: Decimal) -> tuple:
         if seg.get("kick") and p.get("start") is not None:
             seg = {**seg, "kick": False}  # el desvío ya ocurrió antes del estado intermedio
         if seg.get("kick"):
-            wx, wy = ctx.add(s[2], ctx.multiply(w, s[1])), ctx.subtract(s[3], ctx.multiply(w, s[0]))
+            wx, wy = (ctx.subtract(ctx.add(s[2], ctx.multiply(w, s[1])), wind_x),
+                      ctx.subtract(ctx.subtract(s[3], ctx.multiply(w, s[0])), wind_y))
             ck, sk = decimal_cos(p["kick"]), decimal_sin(p["kick"])
             # gira v_rel +kick: de la vertical (+x en el sitio) hacia el este (+y, avance +θ)
             nx = ctx.subtract(ctx.multiply(ck, wx), ctx.multiply(sk, wy))
             ny = ctx.add(ctx.multiply(sk, wx), ctx.multiply(ck, wy))
             before = decimal_sqrt(ctx.add(ctx.multiply(s[2], s[2]), ctx.multiply(s[3], s[3])))
-            s = (s[0], s[1], ctx.subtract(nx, ctx.multiply(w, s[1])), ctx.add(ny, ctx.multiply(w, s[0]))) + s[4:]
+            s = (s[0], s[1], ctx.add(ctx.subtract(nx, ctx.multiply(w, s[1])), wind_x), ctx.add(ctx.add(ny, ctx.multiply(w, s[0])), wind_y)) + s[4:]
             after = decimal_sqrt(ctx.add(ctx.multiply(s[2], s[2]), ctx.multiply(s[3], s[3])))
             kick_jump = ctx.subtract(after, before)  # con rotación el desvío cambia |v| inercial
         span = ctx.subtract(seg["t1"], t)
@@ -225,8 +231,16 @@ def _prepare(stages, payload_kg: Decimal, cd: Decimal, area_m2: Decimal, pitch_t
            kick_rad: Decimal, mu_m3_s2: Decimal, body_radius_m: Decimal,
            rotation_rate_rad_s: Decimal = Decimal(0), latitude_rad: Decimal = Decimal(0),
            dt_s: Decimal = Decimal("0.5"), g0: Decimal = G0,
-           guidance: LinearTangentGuidance | None = None):
+           guidance: LinearTangentGuidance | None = None,
+           wind_m_s: tuple = (Decimal(0), Decimal(0))):
     """Valida y construye el modelo (segmentos, Δv ideal, masa final) sin integrar."""
+    try:
+        wind_raw = tuple(wind_m_s)
+    except TypeError:
+        raise ControlError(ControlStatus.INVALID, "viento: par (wx, wy) m/s")
+    if len(wind_raw) != 2:
+        raise ControlError(ControlStatus.INVALID, "viento: par (wx, wy) m/s")
+    wind = (_dec(wind_raw[0], "viento x m/s"), _dec(wind_raw[1], "viento y m/s"))
     ctx = make_context()
     if not isinstance(stages, (tuple, list)) or not stages:
         raise ControlError(ControlStatus.INVALID, "hace falta al menos una etapa")
@@ -289,7 +303,7 @@ def _prepare(stages, payload_kg: Decimal, cd: Decimal, area_m2: Decimal, pitch_t
                 sg.update(ts=ts, span=ctx.subtract(t, ts), tan0=tan0, tan1=tan1)
     final_mass = ctx.add(m, st[-1][3])  # sin soltar la última masa seca
     p = {"mu": mu, "rb": rb, "omega": ctx.multiply(omega, decimal_cos(lat)), "cd": cdv, "area": area,
-         "kick": kick, "segments": segments}
+         "kick": kick, "segments": segments, "wind": wind}
     return p, dt, ideal, final_mass, st, rb
 
 
@@ -297,12 +311,14 @@ def multistage_ascent(stages, payload_kg: Decimal, cd: Decimal, area_m2: Decimal
            kick_rad: Decimal, mu_m3_s2: Decimal, body_radius_m: Decimal,
            rotation_rate_rad_s: Decimal = Decimal(0), latitude_rad: Decimal = Decimal(0),
            dt_s: Decimal = Decimal("0.5"), g0: Decimal = G0,
-           guidance: LinearTangentGuidance | None = None) -> GravityTurn:
+           guidance: LinearTangentGuidance | None = None,
+           wind_m_s: tuple = (Decimal(0), Decimal(0))) -> GravityTurn:
     """Ascenso de varias etapas con rotación del cuerpo (ver el módulo); ``guidance`` sustituye el
-    giro gravitatorio por la ley de tangente lineal desde la etapa indicada."""
+    giro gravitatorio por la ley de tangente lineal desde la etapa indicada;
+    ``wind_m_s`` es el viento constante inercial (dato; 0 reproduce el modelo previo)."""
     p, dt, ideal, final_mass, st, rb = _prepare(stages, payload_kg, cd, area_m2, pitch_time_s, kick_rad,
                                                 mu_m3_s2, body_radius_m, rotation_rate_rad_s, latitude_rad,
-                                                dt_s, g0, guidance)
+                                                dt_s, g0, guidance, wind_m_s)
     ctx = make_context()
     s, steps, t_b, kick_jump = _integrate(p, dt)
     s2, _, _, _ = _integrate(p, dt / 2)
@@ -317,7 +333,9 @@ def multistage_ascent(stages, payload_kg: Decimal, cd: Decimal, area_m2: Decimal
     gamma = decimal_atan2(sin_g, cos_g)
     theta = decimal_atan2(s[1], s[0])
     downrange = ctx.multiply(rb, ctx.subtract(theta, ctx.multiply(w, t_b)))
-    wx, wy = ctx.add(s[2], ctx.multiply(w, s[1])), ctx.subtract(s[3], ctx.multiply(w, s[0]))
+    _wind_x, _wind_y = p.get("wind", (Decimal(0), Decimal(0)))
+    wx, wy = (ctx.subtract(ctx.add(s[2], ctx.multiply(w, s[1])), _wind_x),
+              ctx.subtract(ctx.subtract(s[3], ctx.multiply(w, s[0])), _wind_y))
     vrel = decimal_sqrt(ctx.add(ctx.multiply(wx, wx), ctx.multiply(wy, wy)))
     tol = Decimal("1E-5")  # esquinas de la atmósfera 1976 (pendiente de ρ discontinua en 86 km)
     budget = ctx.add(ctx.subtract(ctx.subtract(ctx.subtract(s[7], s[4]), s[5]), s[6]), kick_jump)
@@ -365,7 +383,8 @@ def ascent_event_sequence(stages, payload_kg: Decimal,
     (ṁ = T/(Isp·g0) constante por etapa) y Δv ideal de Tsiolkovsky por
     etapa. Sin trayectoria: las pérdidas de gravedad/arrastre/guiado
     las calcula `multistage_ascent`, cuyo Δv ideal total reproduce
-    esta secuencia (verificado en tests)."""
+    esta secuencia (verificado en tests). El viento (``multistage_ascent``) no
+    altera tiempos ni masas de staging/Δv ideal (ṁ constante por etapa)."""
     ctx = make_context()
     if not isinstance(stages, (tuple, list)) or not stages:
         raise ControlError(ControlStatus.INVALID, "hace falta al menos una etapa")
