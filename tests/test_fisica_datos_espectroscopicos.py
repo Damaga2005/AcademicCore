@@ -3363,3 +3363,23 @@ def test_he3d_sexto_dominio_declarado():
     assert "v<=2" in dx.PROCEDENCIA_HE3D_SEXTO["dominio"]
     assert dx.HE3D_SEXTO_CRUDOS_CM1["A1"] == pytest.approx(2628.7713, abs=0.01)
     assert dx.HE3D_SEXTO_CRUDOS_CM1["A6"] == 0.0 and dx.HE3D_SEXTO_CRUDOS_CM1["A7"] == 0.0
+
+
+def test_lihp_cuarto_desde_exomol():
+    # Ajuste a cuarto orden en dominio minimo (vibracional grado 5 sobre v<=5,
+    # rotacional jj^5 sobre v<=1/J<=6): niveles spot del fichero CLT (LiH+) y
+    # transicion R(0) a traves del motor de cuarto orden.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_lihp_cm1(1, 1) == pytest.approx(360.9897, abs=0.05)
+    assert dx.nivel_lihp_cm1(0, 1) == pytest.approx(7.4988, abs=0.05)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_lihp_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(360.9897, abs=0.05)
+
+
+def test_lihp_dominio_declarado():
+    # Dominio minimo v<=1/J<=6 validado (vibracional grado 5 sobre v<=5), como los cationes ADJSAAM.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_LIHP_EXOMOL["residuo_max_cm1_dominio_v1_J6"] == pytest.approx(0.2513544300100534, rel=1e-9)
+    assert "v<=1" in dx.PROCEDENCIA_LIHP_EXOMOL["dominio"]
+    assert dx.LIHP_CRUDOS_CM1["A1"] == pytest.approx(443.0285, abs=0.01)
