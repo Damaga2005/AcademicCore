@@ -306,3 +306,30 @@ paso evalua el residuo dos veces), lo que no se hace por rendimiento.
   rehusando/avisaando segun el caso. Oráculos: corrientes contra
   ngspice 47 a 2e-8 (KP derivado) y 3e-5 (derivaciones NSUB, NMOS y
   PMOS en magnitud).
+
+
+## 16. Adenda 2026-12-15 (X): suite completa de Circuits por tercios
+
+La suite `test_circuits_*` (602 ficheros) no cabe en el timeout de una
+sola corrida en esta maquina; se ejecuto en tres tercios secuenciales
+(`-n 4`, arbol mergeado de la sesion, con merges ff entre tercios):
+
+- **Tercio 0**: 4637 passed, 22 failed, 6 errors de invocacion.
+- **Tercio 1**: 5152 passed, 116 failed, 7 errors (72 del diferencial
+  por el literal `ngspice` en Windows, ya corregido a `ngspice_con`).
+- **Tercio 2**: 4778 passed, 13 failed, 7 errors.
+
+Clasificacion de los fallos (verificados uno a uno en directo cuando
+hacia falta): los de expectativas obsoletas por las adendas de esta
+sesion (ci4 PTF/TOX, tramos, vaciamiento) estan corregidos y verdes en
+directo; los ci16 de separadores/rutas Windows, corregidos; los de
+temporizacion (puertas de 50 ms y perf bajo carga xdist) pasan en
+directo sin competencia. Quedan, preexistentes y ajenos a esta sesion:
+la puerta perf TRAN (5,4 s > 2 s, §9), la tolerancia 2e-8 de la cola
+inversa con ngspice 47 (medido 4,9e-8; 3 tests + 2 de sensibilidad de
+la misma familia), el caso N del JFET con ngspice 47 (§14) y los
+simbolicos de Windows sin privilegio (4 tests). Los errores de
+importacion por ficheros explicitos (`No module named 'tests'`) son
+un artefacto de esa invocacion: en modo directorio esos ficheros
+recogen y pasan. Matriz trazable e inventario de familias
+regenerados con sus propios generadores en esta sesion.

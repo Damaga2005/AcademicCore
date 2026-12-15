@@ -96,11 +96,13 @@ def test_el_importador_spice_sigue_rechazando_include_y_control():
 
 
 @pytest.mark.external
-@pytest.mark.skipif(shutil.which("ngspice") is None, reason="ngspice no está instalado")
+@pytest.mark.skipif(shutil.which("ngspice_con") is None and shutil.which("ngspice") is None, reason="ngspice no está instalado")
 def test_con_ngspice_real_la_orden_inyectada_ya_no_se_ejecuta(tmp_path):
     """El ataque de 2026-11-23, contra la frontera y con el modelo esquivado a propósito."""
     marca = tmp_path / "MARCA"
-    red = f"a 0 1\n.control\nshell touch {marca}\n.endc\n*"
+    import os as _os
+    _cmd = f"mkdir {marca}" if _os.name == "nt" else f"touch {marca}"
+    red = f"a 0 1\n.control\nshell {_cmd}\n.endc\n*"
     deck = f"* t\nV1 {red} 0 1V\nR9 a 0 1k\n.op\n.end\n"     # lo que daba to_netlist antes
     with pytest.raises(ValueError, match="rechazado por seguridad"):
         NgSpiceBackend("").run(deck)

@@ -137,10 +137,15 @@ def test_carga_de_diodo_contra_lambert():
     assert max(abs(mp.mpf(str(y)) - vd) for y in va) < mp.mpf("1e-25")
 
 
-def test_con_el_motor_rapido_la_carga_de_diodo_se_rehusa():
-    with pytest.raises(EntradaInvalida):
-        corre(diodo_linea(), Analisis("TRAN", {"mira": "b", "tstop": "1e-8", "h": "1e-10",
-                                               "motor": "rapido"}))
+def test_con_el_motor_rapido_la_carga_de_diodo_funciona():
+    # el motor rapido soporta linea + diodo desde cf664254 (Branin con
+    # dispositivos): antes se rehusaba; ahora coincide con el exacto
+    rap = corre(diodo_linea(), Analisis("TRAN", {"mira": "b", "tstop": "1e-8",
+                                                 "h": "1e-10", "motor": "rapido"}))
+    ex = corre(diodo_linea(), Analisis("TRAN", {"mira": "b", "tstop": "1e-8",
+                                                "h": "1e-10", "motor": "exacto"}))
+    assert rap.medidas["motor"] == "rapido" and ex.medidas["motor"] == "exacto"
+    assert abs(float(rap.puntos[-1][1]) - float(ex.puntos[-1][1])) < 1e-9
 
 
 def test_arranque_en_el_punto_de_trabajo():
