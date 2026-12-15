@@ -359,7 +359,7 @@ def simbolo_por_perfil(f: FormaE, arco: bool = False) -> str | None:
             # recta (medido: 20 × 18 px en UW CSE 369, Sp24)
             return "1"
         return None
-    if 50 <= f.fondo <= 400 and min(p[2:6]) >= 300 and p[-1] <= 450 and _decrece(p, 3) \
+    if 50 <= f.fondo <= 400 and min(p[2:6]) >= 300 and p[-1] <= 450 and _decrece(p, 5) \
             and p[-2] <= p[-4] - 100:
         return "=1" if arco else "≥1"     # fondo cóncavo y punta
     return None
@@ -1354,7 +1354,7 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
     for ro in rotulos:
         alto = max(1, ro.y1 - ro.y0)
         hueco = max(t, 2 * alto)
-        junto = any(ro.y0 - g <= y <= ro.y1 + g
+        junto = any(ro.y0 - g <= y <= ro.y1 + 2 * g
                     and ((lado == 0 and ro.x1 - g <= x <= ro.x1 + hueco)
                          or (lado == 1 and ro.x0 - hueco <= x <= ro.x0 + g))
                     for (i, lado), (x, y) in libres.items())

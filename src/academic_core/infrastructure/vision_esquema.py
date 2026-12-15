@@ -728,7 +728,9 @@ def _puntos(b, g: int) -> list[tuple[int, int, int]]:
     # punto pequeño (medido a escala 1,75) y uniría dos redes: solo valen los puntos del
     # tamaño de los mayores (los de unión; los de los pines son menores y no hacen falta)
     grande = max((r for _x, _y, r in out), default=0)
-    return [p for p in out if 4 * p[2] >= 3 * grande]
+    # un nudo dibujado a mano deja un residuo menor que el de un punto impreso
+    # (medido: 8 frente a 12 en img-002 de Wellesley); el cruce de trazo fino, mucho menor
+    return [p for p in out if 2 * p[2] >= grande]
 
 
 def _fraccion(b, cx: float, cy: float, r: float) -> float:
