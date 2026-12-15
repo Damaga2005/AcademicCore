@@ -53,11 +53,17 @@ def test_halo_dominio_cerrado():
 def test_halo_guess_bifurcacion_verificado():
     g = cr3bp_halo_guess(mu=MU_EM, az=D("0.05"))
     assert float(g.z0) == pytest.approx(0.05)
-    assert g.residual_half_period < 0.25
+    assert g.residual_half_period < 0.05  # tercer orden: ~1e-2 medido
     conv = cr3bp_halo_orbit(mu=MU_EM, az_target=D("0.05"))
     assert abs(float(g.x0) - float(conv.x0)) < 0.01
     assert abs(float(g.vy0) - float(conv.vy0)) < 0.04
     assert abs(float(g.period_tu) - float(conv.period_tu)) < 0.02
+
+
+def test_halo_guess3_fuera_de_rango_en_az_grande():
+    g05 = cr3bp_halo_guess(mu=MU_EM, az=D("0.05"))
+    g15 = cr3bp_halo_guess(mu=MU_EM, az=D("0.15"))
+    assert g15.residual_half_period > 5 * g05.residual_half_period
 
 
 def test_halo_guess_dominio():
