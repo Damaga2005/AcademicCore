@@ -209,6 +209,16 @@ def test_caja_con_una_sola_asincrona_ata_la_otra_a_1():
     assert any(a.clave == "dd.esquema.asincrona_sola" for a in lec.avisos)
 
 
+def test_caja_con_asincronas_sin_cable_quedan_inactivas():
+    # el simbolo de libro imprime PRE/CLR dentro de la caja aunque el dibujo no los
+    # conecte (medido: las cajas FF de Toronto 2005 Q3): sin ningun cable, inactivas
+    lec = _caja_asincrona("PRE D Q CLK Q CLR", arriba=False, abajo=False).leer()
+    assert lec.error is None, lec.error
+    (e,) = lec.estados
+    assert e.pre is None and e.clr is None
+    assert any(a.clave == "dd.esquema.asincrona_sin_cable" for a in lec.avisos)
+
+
 @pytest.mark.parametrize(("texto", "kw", "clave"), [
     ("D Q CLK Q", {}, "dd.esquema.asincronas_dos"),                    # cables sin nombre
     ("PRE D Q CLK Q", {}, "dd.esquema.asincronas_dos"),                # dos cables, un nombre

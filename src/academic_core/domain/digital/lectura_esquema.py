@@ -109,6 +109,7 @@ TEXTOS = {
     "dd.esquema.trazo_fino": "el trazo es muy fino ({g} px): una burbuja de negación no se distingue de un punto; usa una imagen con más resolución (trazo de 2 px o más)",
     "dd.esquema.biestable_asincronas": "{g}: entradas asíncronas (activas a 0) PRE' = {p} y CLR' = {c}: ponen Q a 1 o a 0 sin esperar al reloj",
     "dd.esquema.asincrona_sola": "{g} solo tiene {t} dibujada: la otra entrada asíncrona queda a 1 (inactiva)",
+    "dd.esquema.asincrona_sin_cable": "{g} nombra {t} dentro de la caja pero no tiene cable para ello: queda inactiva",
     "dd.esquema.asincronas_dos": "el biestable {g} tiene {n} cables arriba o abajo para {t}: se esperaba uno",
     "dd.esquema.asincrona_latch": "el latch {g} lleva entradas asíncronas: no se admite",
     "dd.esquema.orden_convencion": "{g}: el dibujo no nombra sus pines; el orden se toma por convención ({t}): compruébalo",
@@ -1690,6 +1691,12 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
             n_puerta += 1
             fuente_fija[sal[1][1]] = f"G{n_puerta}"
             puertas.append(PuertaLeida(f"G{n_puerta}", "NOT", (nombres[k],), (el.x0, el.y0, el.x1, el.y1)))
+        elif len(sal) == 1 and 2 * sal[0][0] > el.y0 + el.y1:
+            # un solo cable a la derecha, en la mitad inferior: es la Q' y la Q no se usa
+            # (medido: el 4. FF de Toronto 2005 Q3, cuya unica salida es Q-bar, la «d»)
+            n_puerta += 1
+            fuente_fija[sal[0][1]] = f"G{n_puerta}"
+            puertas.append(PuertaLeida(f"G{n_puerta}", "NOT", (nombres[k],), (el.x0, el.y0, el.x1, el.y1)))
 
     # un decodificador: cada salida es una puerta (sus entradas se resuelven más abajo)
     dec_salidas: dict[int, list[str]] = {}
@@ -1897,6 +1904,12 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                 # el editor dibuja PRE' y CLR' a la izquierda, debajo del reloj
                 asin = [("PRE", pines_b[-2][1], True), ("CLR", pines_b[-1][1], True)]
                 pines_b = pines_b[:-2]
+            elif asin_n and not unicos:
+                # nombres impresos en la caja sin ningun cable: el simbolo de libro lleva
+                # SET/CLR aunque el dibujo no los conecte (medido: Toronto 2005 Q3); con
+                # algun cable si se exige el pareo exacto, como hasta ahora
+                avisos.append(_m("dd.esquema.asincrona_sin_cable", g=nombres[k],
+                                 t=", ".join(asin_n)))
             elif unicos or asin_n:
                 if not asin_n and len(unicos) == 1 and unicos[0][0] == 1:
                     # sin nombres de asíncronas en la caja, un solo cable abajo es el CLR
@@ -2007,6 +2020,12 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
             continue
         sal = _por_pin(salida_y.get(k, []), t)
         if not sal:
+            continue
+        if len(sal) == 1 and 2 * sal[0][0] > el.y0 + el.y1:
+            # el unico cable es la Q': el nombre del estado sale de la caja, no de ese cable
+            if el.q_nom and el.q_nom not in vistos and el.q_nom not in nombres:
+                salidas.append((el.q_nom, nombres[k]))
+                vistos.add(el.q_nom)
             continue
         yq = sal[0][0]
         cerca = [ro for ro in rotulos if (ro.x0, ro.y0) not in rot_usados and _NOMBRE.match(ro.texto)

@@ -361,15 +361,30 @@ def _texto_por_piezas(gris, caja: V.Caja, g: int, cancelacion) -> tuple[str, flo
     n, lab, st, _c = cv2.connectedComponentsWithStats(b, connectivity=8)
     alto, ancho = rec.shape
     letras, reloj, y_reloj = [], False, 0
+    candidatos_reloj = []
     for k in range(1, n):
         x, y, w, h, a = (int(v) for v in st[k])
-        if (x <= 2 * g and w >= 2 * g and h >= 2 * g and h < alto - 2 * g and y > 0 and y + h < alto
+        if (x == 0 and w >= 2 * g and h >= 2 * g and h < alto - 2 * g and y > 0 and y + h < alto
                 and 2 * a <= w * h):
+            # pegado al borde: una letra junto al borde (la «D» de Toronto 2007 Q4, x=6,
+            # relleno 0,44) no es el triangulo, que toca el recorte
             reloj, y_reloj = True, y + h // 2
             continue
+        if x <= 2 * g and w >= 2 * g and h >= 2 * g and h < alto - 2 * g and y > 0 and y + h < alto:
+            candidatos_reloj.append((x, y, w, h, k))
         if x == 0 or y == 0 or x + w >= ancho or y + h >= alto or a < 3 or w < 3 or h < 3 or 3 * h <= w:
             continue
         letras.append((y, x, w, h, k))
+    if not reloj:
+        # un triangulo recortado por el borde del recorte pasa el relleno de 1/2 (medido:
+        # 0,52 en las cajas FF de Toronto 2005): si el OCR lo lee '>' es el reloj
+        for x, y, w, h, _k in candidatos_reloj:
+            c, cf = V.simbolo(gris, V.Caja(caja.x0 + g + x, caja.y0 + g + y,
+                                           caja.x0 + g + x + w, caja.y0 + g + y + h),
+                              _LETRAS + ">", cancelacion=cancelacion)
+            if c == ">" and cf >= 40:
+                reloj, y_reloj = True, y + h // 2
+                break
     if not letras or (len(letras) < 2 and not reloj):
         return None
     filas: list[list[tuple]] = []
@@ -463,15 +478,29 @@ def _texto_por_piezas(gris, caja: V.Caja, g: int, cancelacion) -> tuple[str, flo
             if (t is not None and por_letras is not None and t != por_letras
                     and _NOMBRE_PIN.match(por_letras.upper()) and not _NOMBRE_PIN.match(t.upper())):
                 t = None
+            if (t is None or not _NOMBRE_PIN.match(t.upper())) and len(cuerpo) >= 2:
+                # la palabra en gris ampliada lee mejor los nombres de pin menudos
+                # (medido: «CLR» de 10 px en las cajas de Toronto 2005, x4 psm 7)
+                trozo_g = gris[caja.y0 + g + y0:caja.y0 + g + y1, caja.x0 + g + x0:caja.x0 + g + x1]
+                trozo_g = cv2.resize(trozo_g, None, fx=4, fy=4, interpolation=cv2.INTER_CUBIC)
+                trozo_g = cv2.copyMakeBorder(trozo_g, 12, 12, 12, 12, cv2.BORDER_CONSTANT, value=255)
+                ps_g = V.palabras(trozo_g, psm=7, cancelacion=cancelacion)
+                tg = _LIMPIA.sub("", "".join(p.texto for p in ps_g))
+                if tg and _NOMBRE_PIN.match(tg.upper()):
+                    t, conf_t = tg, [min((p.confianza for p in ps_g), default=0.0)]
             if t is None:
                 if por_letras is None:
+                    if all(2 * le[3] <= max(f[3] for f in letras) for le in grupo):
+                        continue        # fila de piezas menudas ilegibles: se omite
                     return None
                 t, conf_t = por_letras, conf_l
             confs += conf_t
             palabras_.append(t + "'" * bool(primas))
     if reloj and fila_reloj == len(filas) - 0.5:
         palabras_ += ["|", ">"]
-    return " ".join(palabras_), min(confs)
+    if not palabras_:
+        return None
+    return " ".join(palabras_), min(confs) if confs else 0.0
 
 
 def _segmentos(b, g: int, largo: int, largo_v: int | None = None, anillos=(), puntos=()) -> list[Segmento]:
@@ -1118,7 +1147,10 @@ def _rotulos(gris, g: int, lab, pequenas, cancelacion) -> list[Rotulo]:
         else:
             palabras.append([c])
     altos = sorted(c.y1 - c.y0 for c in letras)
-    alto_letra = altos[len(altos) // 2] if altos else 0
+    # la referencia es la letra normal, no el subindice ni la prima (medido: en Toronto
+    # 2007 Q4 la mediana con primas de 10 px hacia la «Z» normal parecer una letra con raya)
+    grandes = [h for h in altos if altos and 2 * h >= altos[-1]]
+    alto_letra = grandes[len(grandes) // 2] if grandes else (altos[len(altos) // 2] if altos else 0)
     out = []
     for p in palabras:
         if cancelacion is not None:

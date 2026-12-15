@@ -38,6 +38,7 @@ import test_dl11_validacion_oficial_reservado10 as R10
 import test_dl11_validacion_oficial_reservado11 as R11
 import test_dl11_validacion_oficial_reservado12 as R12
 import test_dl11_validacion_oficial_reservado13 as R13
+import test_dl11_validacion_oficial_reservado14 as R14
 import test_dl11_validacion_oficial_uw as UW
 import test_dl11_validacion_oficial_uw_karnaugh as UWK
 import test_dl11_validacion_oficial_uw_tablas as UWT
@@ -109,7 +110,9 @@ def _tipos() -> dict[str, tuple[int, int]]:
         "esquemas de puertas impresos": (bien_impresos, impresos),
         "esquemas a mano fotografiados": (0, len(WELLESLEY_SIN_SOPORTE)),
         # latches y biestables (reservado 8): un tipo aparte, no se mezcla con los combinacionales
-        "esquemas secuenciales impresos": (sum(v == "coincide" for v in R8.ESTADO.values()), len(R8.CASOS)),
+        "esquemas secuenciales impresos": (sum(v == "coincide" for v in R8.ESTADO.values())
+                                      + sum(v == "coincide" for v in R14.ESTADO.values()),
+                                      len(R8.CASOS) + len(R14.CASOS)),
     }
 
 
@@ -134,6 +137,7 @@ def _sin_ajustar() -> tuple[int, int]:
     assert all(c[0] in R11.AJUSTADOS for c in R11.ESQUEMAS)   # reservado 11: todo ajustado
     assert all(c[0] in R12.AJUSTADOS for c in R12.EXPRESIONES + R12.MAPAS)   # reservado 12: todo ajustado
     assert all(c[0] in R13.AJUSTADOS for c in R13.EXPRESIONES)   # reservado 13: todo ajustado
+    assert all(c[0] in R14.AJUSTADOS for c in R14.CASOS)   # reservado 14: todo ajustado
     return bien, len(res) + len(R2.CASOS)
 
 
@@ -220,4 +224,7 @@ def test_matriz_dice_lo_mismo():
     t, b = len(R13.EXPRESIONES), R13.PRIMERA_PASADA_COINCIDEN
     assert (f"| reservado 13 (IIT Bombay EE206), primera pasada sin "
             f"ajustar (informativo) | {t} | {b} | {_pct(b, t)} % |") in sec
+    t, b = len(R14.CASOS), R14.PRIMERA_PASADA_COINCIDEN
+    assert (f"| reservado 14 (Toronto ECE241 2005, anillo de 4 biestables D), primera pasada "
+            f"sin ajustar (informativo) | {t} | {b} | {_pct(b, t)} % |") in sec
     assert "DL-11: **no aceptado**" in sec

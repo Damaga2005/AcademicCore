@@ -1430,6 +1430,7 @@ EN: dict[str, str] = {
     "mensaje.dd.esquema.bloque_msi": "there is a «{t}» block at ({x}, {y}): the schematic reader only understands gates, not MSI blocks",
     "mensaje.dd.esquema.biestable_asincronas": "{g}: asynchronous inputs (active low) PRE' = {p} and CLR' = {c}: they set Q to 1 or 0 without waiting for the clock",
     "mensaje.dd.esquema.asincrona_sola": "{g} only has {t} drawn: the other asynchronous input is tied to 1 (inactive)",
+    "mensaje.dd.esquema.asincrona_sin_cable": "{g} names {t} inside the box but has no wire for it: it stays inactive",
     "mensaje.dd.esquema.asincronas_dos": "flip-flop {g} has {n} wires above or below for {t}: one was expected",
     "mensaje.dd.esquema.asincrona_latch": "latch {g} has asynchronous inputs: not supported",
     "mensaje.dd.esquema.orden_convencion": "{g}: the drawing does not name its pins; the order is taken by convention ({t}): check it",

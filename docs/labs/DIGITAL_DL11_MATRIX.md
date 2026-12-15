@@ -127,6 +127,7 @@ DL-11 sigue **no aceptado** (los secuenciales y el manuscrito tampoco llegan).
 | Oleada Ck/Q0/async (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | esquema+ANSI+secuencial+MSI+R7+R8+R9: **384 passed, 34 skipped, 1 xfailed**; esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); sin cambio de recuentos (6.9 y P2b siguen sin soporte, §3.32) |
 | Oleada diag-colineal (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | esquema+MSI+secuencial+ANSI+R7+R8+R9 a R13+umbral: **417 passed, 34 skipped, 4 xfailed**; esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); R8: P2b pasa a discrep marcada (lee entero, corte no-Q), sin cambio de recuentos |
 | Oleada corte invertido+marcos (2026-12-15, Windows local, Tesseract 5.4, Poppler 26.09) | esquema+MSI+secuencial+ANSI+R7 a R13+umbral: **418 passed, 34 skipped, 4 xfailed**; esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); sin cambio de recuentos (P2b discrepante por funcion, ver 3.34; Toronto/UCSD/manuscrito sin soporte, ver 3.36) |
+| Oleada cajas FF (2026-12-15, Windows local, Tesseract 5.4, Poppler 26.09) | esquema+MSI+secuencial+ANSI+R7 a R14+umbral: **422 passed, 34 skipped, 4 xfailed**; esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); secuenciales 4/7 = 57,1 % (R14 coincide); manuscrito 0/4; ver 3.37 |
 | CI de GitHub | **no ejecutada** (facturación de la cuenta, como en DL-12) |
 
 ### 1.1 Estado final
@@ -672,7 +673,7 @@ la prueba falla para cambiarlo a mano.
 | mapas de Karnaugh impresos | 62 | 58 | 93,5 % | llega |
 | esquemas de puertas impresos | 50 | 42 | 84,0 % | llega |
 | esquemas a mano fotografiados | 4 | 0 | 0,0 % | no llega |
-| esquemas secuenciales impresos | 6 | 3 | 50,0 % | no llega |
+| esquemas secuenciales impresos | 7 | 4 | 57,1 % | no llega |
 | esquemas impresos sin ajustar (informativo) | 8 | 6 | 75,0 % |
 | mapas UW CSE 369, primera pasada sin ajustar (informativo) | 18 | 16 | 88,9 % |
 | tablas UW CSE 369 (Quiz 2), primera pasada sin ajustar (informativo) | 17 | 0 | 0,0 % |
@@ -688,6 +689,7 @@ la prueba falla para cambiarlo a mano.
 | reservado 11 (UPC ETSETB, DD ExF 23ps), primera pasada sin ajustar (informativo) | 1 | 0 | 0,0 % |
 | reservado 12 (Toronto ECE241 2004/2006), primera pasada sin ajustar (informativo) | 6 | 0 | 0,0 % |
 | reservado 13 (IIT Bombay EE206), primera pasada sin ajustar (informativo) | 6 | 1 | 16,7 % |
+| reservado 14 (Toronto ECE241 2005, anillo de 4 biestables D), primera pasada sin ajustar (informativo) | 1 | 0 | 0,0 % |
 
 Resultado: DL-11: **no aceptado** con el umbral del 80 %: faltan el manuscrito, los
 **esquemas secuenciales** (latches y biestables, reservado 8, §3.16: 0 de 6, un tipo aparte
@@ -1754,6 +1756,18 @@ Búsqueda de casos secuenciales oficiales nuevos (2026-12-15), medidos una vez s
 
 - **Manuscrito (Wellesley, foto img-000) con prerprocesado**: umbral adaptativo + cierre morfologico (5x5, 2 iteraciones) deja la foto legible (48 segmentos, rotulos A/B/C, burbujas del AND pequeno detectadas); con dilatacion x2 tambien hay cuerpos, pero se fusionan las redes A/B. Los cuerpos a mano existen como huecos cerrados, pero sus perfiles no cumplen las plantillas de puerta impresa (medidas en la app y en MIT 6.004): la AND inferior tiene la primera columna a 545 (< 850, por el dorso inclinado a mano) y la NOR/OR tienen el fondo concavo fuera de tolerancia; simbolo_por_perfil devuelve None para los cuatro. **Sin soporte**. Relajar las plantillas globales arriesgaria falsos positivos en impresos; el reconocimiento de bocetos queda fuera del pipeline de contornos/OCR, como ya decia la seccion 3.5, ahora con la causa medida.
 Sin cambio de recuentos: estos casos no entran todavia en el catalogo de ningun reservado (documentados aqui como medidos sin soporte); el tipo secuencial sigue 3/6.
+
+## 3.37 Cajas FF de libro: reloj por OCR, palabra gris, asincronas sin cable y Q-bar unica; reservado 14 (Toronto 2005 Q3)
+
+El anillo de 4 biestables D de Toronto ECE241 2005 Q3 (reservado 14) no se leia por cuatro causas, cada una medida en la caja:
+
+- **Triangulo del reloj recortado**: el componente del triangulo queda pegado al borde del recorte con relleno 0,52 (> 1/2) y no contaba como reloj. Ahora, si un componente junto al borde (x <= 2 trazos) no pasa la geometria, se le pregunta al OCR: si lee > con confianza >= 40, es el reloj. La geometria estricta exige ademas x = 0: una letra D junto al borde (x = 6, relleno 0,44, Toronto 2007 Q4) pasaba la geometria de triangulo y desaparecia del texto.
+- **Palabra de pin menuda**: la fila inferior CLR (letras de 7-10 px a 300 ppp) se leia en fragmentos (aR, oe). La palabra entera en gris ampliada x4 (psm 7) lee CLR en 2 de las 4 cajas y se acepta si coincide con un nombre de pin conocido; si ningun grupo de la fila se lee y todas sus piezas son menudas (alto <= mitad de la mayor), la fila se omite en vez de invalidar la caja (guardado por el recuento de cables: con cable presente, el pareo de pines falla cerrado).
+- **Asincronas nombradas sin cable**: el simbolo de libro imprime SET/CLR dentro de la caja aunque el dibujo no los conecte. Si no hay ningun cable asincrono, esos pines quedan inactivos con aviso (dd.esquema.asincrona_sin_cable); con algun cable se sigue exigiendo el pareo exacto (el test de MSI de un cable para dos nombres sigue fallando cerrado).
+- **Salida Q-bar unica**: un solo cable a la derecha de la caja, en la mitad inferior, es la salida complementada y la Q no se usa: ese cable sale de un NOT(Q) y el nombre del estado no se toma de ese cable (en Toronto 2005 Q3, la d del cuarto FF).
+- **Raya falsa sobre la Z**: la altura de referencia para detectar rayas pegadas era la mediana de todas las letras, arrastrada abajo por primas y subindices de 10 px; una Z normal parecia una letra con raya. La referencia pasa a ser la mediana de las letras de al menos la mitad de la altura maxima.
+
+Resultado: Toronto 2005 Q3 **coincide** (estados a, b, C, Q con a+ igual a Q complementada, b+ = a, C+ = b, Q+ = C, como el diagrama de tiempos oficial). Secuenciales impresos: **4/7 (57,1 %)**. Siguen sin soporte, medidos: Toronto 2006 Q3 (la caja del reloj de 200 MHz no se entiende como marco y las dos Q interiores duplicarian nombre), Toronto 2007 Q4(iii) (diagrama parcial con leyenda de stubs de entrada sin conectar) y Toronto 2007 Q7 / 2004 Q1 (la respuesta oficial es de temporizacion, no de ecuaciones).
 
 ## 4. Lo que NO está demostrado (ni hecho)
 
