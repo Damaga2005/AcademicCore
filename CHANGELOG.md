@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-15 — AerospaceLab: Richardson biomodo de tercer orden en el motor (276ª capa)
+
+- Nuevo `cr3bp_richardson_guess`: serie biomodo derivada por balance armónico (resonancia \u03c9_p=\u03c9_v verificada), ICs contra la capa 266 en Az=0,05 y residuo medido; fuera de rango en Az=0,15. Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-15 — AerospaceLab: ronda 37 biomodo Richardson saturado (275ª capa)
 
 - Biomodo con normalización correcta: Az_series satura en \u22480,0227 (rama vertical), lejos de las soluciones 266 en Az=0,05/0,15; veredicto negativo (ronda 37), sin afirmar coeficientes. Solo docs.

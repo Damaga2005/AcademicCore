@@ -17,6 +17,7 @@ from academic_core.domain.circuits.control.errors import ControlError
 from academic_core.domain.circuits.orbital.spacecraft_systems import (
     cr3bp_halo_orbit,
     cr3bp_halo_guess,
+    cr3bp_richardson_guess,
 )
 
 MU_EM = D("0.0121505856")
@@ -71,5 +72,24 @@ def test_halo_guess_dominio():
         cr3bp_halo_guess(mu=MU_EM, az=D(0))
     with pytest.raises(ControlError):
         cr3bp_halo_guess(mu=D(0), az=D("0.05"))
+
+def test_richardson_guess_az005_contra_266():
+    rich = cr3bp_richardson_guess(mu=MU_EM, az=D("0.05"))
+    conv = cr3bp_halo_orbit(mu=MU_EM, az_target=D("0.05"))
+    lin = cr3bp_halo_guess(mu=MU_EM, az=D("0.05"))
+    assert rich.residual_half_period < 0.15
+    assert rich.residual_half_period > lin.residual_half_period  # pitchfork (270) sigue siendo mejor guess
+    assert abs(float(rich.x0) - float(conv.x0)) < 1e-3
+    assert abs(float(rich.vy0) - float(conv.vy0)) < 0.02
+    assert abs(float(rich.period_tu) - float(conv.period_tu)) < 0.1
+
+
+def test_richardson_az015_fuera_de_rango():
+    # Fuera del rango asint\u00f3tico: el guess se devuelve con su residuo
+    # medido grande (0,16), no como soluci\u00f3n; usar cr3bp_halo_orbit
+    rich = cr3bp_richardson_guess(mu=MU_EM, az=D("0.15"))
+    assert rich.residual_half_period > 0.1
+
+
 
 
