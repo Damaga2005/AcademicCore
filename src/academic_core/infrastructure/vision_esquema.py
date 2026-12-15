@@ -1312,6 +1312,7 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
     ``es_cuerpo`` (``Forma`` → bool), cuerpos de puertas de forma distintiva y rótulos."""
     cv2, np = V._cv()
     foto = float(((gris >= 100) & (gris <= 210)).mean()) > 0.5
+    bc_burbujas = None
     if foto:
         # foto de papel (lapiz o boli sobre papel gris, no fondo blanco): umbral
         # adaptativo y cierre para coser los trazos rotos antes de binarizar
@@ -1320,6 +1321,9 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
         bw = cv2.adaptiveThreshold(gris, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
                                    cv2.THRESH_BINARY, 51, 15)
         k5 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+        # las burbujas se buscan en la banda adaptativa sin cierre: el cierre rellena
+        # el hueco de los anillos pequenos (medido: img-002 e img-004 de Wellesley)
+        bc_burbujas = (255 - bw).astype(np.uint8)
         gris = 255 - cv2.morphologyEx(255 - bw, cv2.MORPH_CLOSE, k5, iterations=2)
     b = (gris < 128).astype(np.uint8)
     g = _grosor(b)
@@ -1333,6 +1337,8 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
     # las curvas finas de un dibujo de baja resolución (un PDF escaneado) se rompen con el
     # umbral de 128 (medido en MIT 6.004, tutorial 4): las formas se buscan con uno más alto
     bc = (gris < UMBRAL_FORMAS).astype(np.uint8)
+    if bc_burbujas is None:
+        bc_burbujas = bc
     if es_cuerpo is not None:
         lab, pequenas = _pequenas(bc, g)
         prohibido = np.zeros_like(b)      # (no se prohíbe el interior de los marcos: el
@@ -1406,7 +1412,7 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
                and not any(cu.caja.x0 < a[0] < cu.caja.x1 and cu.caja.y0 < a[1] < cu.caja.y1
                            for cu in cuerpos)]
     for cu in list(cuerpos):
-        bb = _burbuja_en(bc, g, cu.punta[0], cu.punta[1], max(2 * g, cu.forma.alto // 3), cu.forma.alto // 6)
+        bb = _burbuja_en(bc_burbujas, g, cu.punta[0], cu.punta[1], max(2 * g, cu.forma.alto // 3), cu.forma.alto // 6)
         if bb is not None and any(_dentro(bb[0], bb[1], m.caja) for m in marcos):
             bb = None                    # el círculo de un terminal «(F)», no una burbuja
         if bb is None:                   # la que ya encontró la transformada de Hough
@@ -1416,10 +1422,10 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
             anillos = [a for a in anillos if not (abs(a[0] - bb[0]) <= bb[2] + g and abs(a[1] - bb[1]) <= bb[2] + g)]
             anillos.append(bb)
             continue
-        alta = _salida_alta(bc, g, cu.punta[0], cu.punta[1], max(2 * g, cu.forma.alto // 4))
+        alta = _salida_alta(bc_burbujas, g, cu.punta[0], cu.punta[1], max(2 * g, cu.forma.alto // 4))
         cuerpos[cuerpos.index(cu)] = Cuerpo(cu.caja, cu.forma, cu.arco, cu.punta, alta)
     for cu in cuerpos:
-        for bb in _burbujas_entrada(bc, g, cu):
+        for bb in _burbujas_entrada(bc_burbujas, g, cu):
             if not any(abs(bb[0] - a[0]) <= bb[2] + a[2] and abs(bb[1] - a[1]) <= bb[2] + a[2] for a in anillos):
                 anillos.append(bb)
     puntos = _puntos(b, g)

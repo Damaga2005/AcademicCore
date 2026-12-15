@@ -362,7 +362,7 @@ def simbolo_por_perfil(f: FormaE, arco: bool = False) -> str | None:
             # recta (medido: 20 × 18 px en UW CSE 369, Sp24)
             return "1"
         return None
-    if 50 <= f.fondo <= 400 and min(p[2:6]) >= 300 and p[-1] <= 450 and _decrece(p, 5) \
+    if 50 <= f.fondo <= 400 and min(p[2:6]) >= 200 and p[-1] <= 450 and _decrece(p, 5) \
             and p[-2] <= p[-4] - 100:
         return "=1" if arco else "≥1"     # fondo cóncavo y punta
     return None
@@ -1371,7 +1371,10 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
         sup = el.x0 + (el.fondo * (el.x1 - el.x0) // 1000) * (1 - (2 * frac - 1) ** 2)
         return sup - 10 * g <= x <= el.x0 + g
 
-    libres = _extremos_libres(segmentos, 2 * g + 1)
+    # en foto, un extremo a pocos px de otro cable (el nudo dibujado junto al rotulo)
+    # sigue siendo el arranque del cable: tolerancia menor que en impreso (medido: la
+    # «A» de img-004, a 5 px del vertical con g=5, no dejaba ningun extremo libre)
+    libres = _extremos_libres(segmentos, max(1, g - 1) if foto else 2 * g + 1)
     arriba_libres = _cabos_arriba(segmentos, 2 * g + 1)
     abajo_libres = _cabos_abajo(segmentos, 2 * g + 1)
 
@@ -1461,6 +1464,9 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                 burbujas_in.setdefault(k, []).append((ax, ay, r))
     u = _redes(segmentos, puntos, g // 2 + 2, 2 * g + 1, 2 * g if foto else 3 * g,
                [(el.x0, el.y0, el.x1, el.y1) for el in elems if el.tipo != "rotulo"], ancha=foto)
+    tam_red: dict[int, int] = {}   # fragmentos diminutos sin red ni terminal no son pines
+    for i in range(len(segmentos)):
+        tam_red[u.raiz(i)] = tam_red.get(u.raiz(i), 0) + 1
     # pines: extremo de un segmento junto a un lado del elemento
     entradas_de: dict[int, list[tuple[int, int]]] = {}      # elemento → [(y, red)]
     pin_negado: set[tuple[int, int]] = set()                 # (elemento, y) con burbuja
@@ -1525,8 +1531,10 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                     entradas_de.setdefault(k, []).append((y, u.raiz(i)))
                     pin_negado.add((k, y))
                     usadas_in.add((k, bb))
-                elif ((el.tipo == "cuerpo" and el.fondo and foto and _junto_al_fondo(el, x, y))
-                        or (not (el.tipo == "cuerpo" and el.fondo and foto) and el.x0 - t <= x <= el.x0 + g)):
+                elif (((el.tipo == "cuerpo" and el.fondo and foto and _junto_al_fondo(el, x, y))
+                        or (not (el.tipo == "cuerpo" and el.fondo and foto) and el.x0 - t <= x <= el.x0 + g))
+                        and (tam_red[u.raiz(i)] > 1 or (s.x1 - s.x0) + (s.y1 - s.y0) >= 4 * g
+                             or el.x0 - x < g)):
                     entradas_de.setdefault(k, []).append((y, u.raiz(i)))
                 elif el.x1 - g <= x <= derecha + t + (g if derecha > el.x1 else 0) and (
                         el.clase != "puerta" or el.tipo in ("biestable", "decodificador")

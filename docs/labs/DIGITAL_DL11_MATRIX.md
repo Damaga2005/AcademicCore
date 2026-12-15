@@ -133,6 +133,7 @@ DL-11 sigue **no aceptado** (los secuenciales y el manuscrito tampoco llegan).
 | Oleada sub-rama AND (2026-12-15, Windows local, Tesseract 5.4, Poppler 26.09) | esquema+MSI+secuencial+ANSI+R7 a R15+umbral: **427 passed, 34 skipped, 5 xfailed**; esquema_imagen: **18 passed**; pipeline en linea base; sin cambio de recuentos (img-006 sigue sin soporte por fusion B+G2); ver 3.39 |
 | Oleada nudos-manuscrita 2 (2026-12-15, Windows local, Tesseract 5.4, Poppler 26.09) | esquema+MSI+secuencial+ANSI+R7 a R15+umbral: **426 passed, 34 skipped, 6 xfailed**; esquema_imagen: **18 passed**; pipeline en linea base; img-006 lee pero discrepa (B adscrita a la OR), manuscrito sigue 1/4; ver 3.40 |
 | Oleada superficie-foto (2026-12-15, Windows local, Tesseract 5.4, Poppler 26.09) | esquema+MSI+secuencial+ANSI+R7 a R15+umbral: **427 passed, 34 skipped, 5 xfailed**; esquema_imagen: **18 passed**; manuscrito 2/4 = 50,0 % (img-006 coincide por superficie del fondo en foto); ver 3.40 |
+| Oleada burbujas-adaptativas (2026-12-15, Windows local, Tesseract 5.4, Poppler 26.09) | esquema+MSI+secuencial+ANSI+R7 a R15+umbral: **428 passed, 34 skipped, 4 xfailed**; esquema_imagen: **18 passed**; manuscrito 3/4 = 75,0 % (img-002 coincide por burbujas en banda adaptativa); ver 3.41 |
 | CI de GitHub | **no ejecutada** (facturación de la cuenta, como en DL-12) |
 
 ### 1.1 Estado final
@@ -677,7 +678,7 @@ la prueba falla para cambiarlo a mano.
 | expresiones y tablas impresas | 125 | 107 | 85,6 % | llega |
 | mapas de Karnaugh impresos | 62 | 58 | 93,5 % | llega |
 | esquemas de puertas impresos | 50 | 42 | 84,0 % | llega |
-| esquemas a mano fotografiados | 4 | 2 | 50,0 % | no llega |
+| esquemas a mano fotografiados | 4 | 3 | 75,0 % | no llega |
 | esquemas secuenciales impresos | 7 | 4 | 57,1 % | no llega |
 | esquemas impresos sin ajustar (informativo) | 8 | 6 | 75,0 % |
 | mapas UW CSE 369, primera pasada sin ajustar (informativo) | 18 | 16 | 88,9 % |
@@ -1782,7 +1783,7 @@ Dos ajustes medidos contra las fotos de Wellesley CS 240 (seccion 3.5), donde la
 - **Plantillas de forma**: la AND dibujada a mano tiene la primera columna a 545 (dorso inclinado) y la OR/NOR a mano alcanza el fondo concavo mas tarde (columnas 2-5 a 375-571). Se relajan las dos guardas medidas en impresos: primera columna de la AND de 850 a 500 (se mantiene el frente curvo con caidas finales > 50) y minimo de las columnas 2-5 de la OR/NOR de 750 a 300 (se mantienen fondo concavo, punta y decrecimiento). Los casos impresos se reverifican con la bateria completa.
 - **Deteccion de foto en dibujo()**: si mas de la mitad de los pixeles cae en la banda gris 100-210 (las fotos a lapiz dan 0,97-1,00; los escaneos impresos, menos de 0,03), la imagen se binariza con umbral adaptativo y cierre morfologico antes de cualquier deteccion. Es el mismo prerprocesado que se midio en el fixture de foto, ahora dentro del motor: la foto directa del problema 1 se lee sin tocarla.
 
-Reservado 15 (nuevo, con prueba automatica; antes la seccion 3.5 era solo una medida manual): **2 de 4 coinciden** (problema 1 y, desde 3.40, la practica extra 2): (problema 1: la expresion leida, OR(NOR(A,B), A'·B'·C), equivale a la oficial (A+B)' + (A'B')C). De los otros tres, la practica extra 1 discrepa marcada (la burbuja de entrada esta rellena de tinta y B no se niega) y los otros dos siguen sin soporte: problema 2 (la burbuja de salida de la puerta pequena superior no se distingue de un cable) y practica extra 2 (sin soporte entonces; coincide desde 3.40). Manuscrito fotografiado: **1/4 (25,0 %)**.
+Reservado 15 (nuevo, con prueba automatica; antes la seccion 3.5 era solo una medida manual): **3 de 4 coinciden** (problema 1, practica extra 1 desde 3.41 y practica extra 2): (problema 1: la expresion leida, OR(NOR(A,B), A'·B'·C), equivale a la oficial (A+B)' + (A'B')C). De los otros tres, la practica extra 1 discrepa marcada (la burbuja de entrada estaba rellena con el cierre fuerte; coincide desde 3.41 con la banda adaptativa sola) y los otros dos siguen sin soporte: problema 2 (la burbuja de salida de la puerta pequena superior no se distingue de un cable) y practica extra 2 (sin soporte entonces; coincide desde 3.40). Manuscrito fotografiado: **1/4 (25,0 %)**.
 
 ## 3.39 Manuscrito 2: sub-rama AND de dorso plano y cuerpos aditivos de cierre fuerte en foto
 
@@ -1802,7 +1803,14 @@ Tres ajustes de redes medidos contra img-006 (cada uno con su caso impreso de co
 - **Rebasa 2g en foto**: en modo foto el rebasa baja de 3g a 2g (cables distintos a 11 px ya no se fusionan, pero un sobrepaso legitimo de 5 px en una T si une). La tolerancia de pin se mantiene en 3g: bajarla a 2g rompia el export NOR del editor (su realimentacion queda a 9 px del borde, frente a los 10 px del cable espurio de img-006: sin umbral limpio entre ambos).
 - **Superficie del fondo concavo para adscribir pines (solo en foto, cuerpos con fondo)**: un cuerpo con dorso concavo (OR/XOR) adscribe el cable por su distancia a la superficie real del fondo (parabola de profundidad fondo, tolerancia 10g), no a la caja. En impreso se mantiene la tolerancia de caja (la superficie rompia el export NOR del editor, cuyo cable legitimo queda a 19 px de la superficie pero a 9 px de la caja). Medido: en img-006 el cable de B pasa a 42 px de la superficie de la OR a media altura (no entra; coincidia con la tolerancia de caja 3g=12px a las puntas) mientras el legitimo del export NOR del editor queda a 19 px (entra); y el cable inferior legitimo de img-002 queda a 44 px de la superficie (entra con 10g=50). Los cuerpos sin fondo (AND/rectangulos) conservan la tolerancia de caja.
 
-Resultado: img-006 **coincide** gracias a la regla de superficie del fondo concavo (abajo). Manuscrito: **2/4 (50,0 %)** (coinciden problema 1 y practica extra 2; discrepa marcada la practica extra 1 por la burbuja rellena; sin soporte el problema 2 por la burbuja de salida ambigua).
+Resultado: img-006 **coincide** gracias a la regla de superficie del fondo concavo (abajo). Manuscrito en ese momento: **2/4 (50,0 %)** (coinciden problema 1 y practica extra 2; discrepa marcada la practica extra 1 por la burbuja rellena, que coincide desde 3.41; sin soporte el problema 2 por la burbuja de salida ambigua).
+
+## 3.41 Burbujas en la banda adaptativa sin cierre y guarda de fragmentos en pines; img-002 coincide (3/4)
+
+- **Burbujas en banda adaptativa sola (solo foto)**: el cierre morfologico de la foto rellena el hueco de los anillos pequenos (img-002 entrada: fraccion 0,98 y hueco cerrado en adaptativo solo frente a 0,62 con cierre; img-004 salida: 0,84 frente a 0,70). Las funciones de burbuja (_burbuja_en, _salida_alta, _burbujas_entrada) usan en foto la banda adaptativa sin cierre; cuerpos, cables y letras siguen con la banda cerrada. La burbuja de img-000 se detecta en ambas.
+- **Guarda de fragmentos en pines**: un extremo de un segmento cuya red es un unico segmento diminuto (< 4 trazos) sin terminal no se adscribe como pin (medido: el resto de 7 px junto a la NOR de img-004 entraba como tercera entrada sin origen).
+
+Resultado: img-002 **coincide** (la B de la burbuja de entrada se detecta y AND(B',C) sale bien). Manuscrito: **3/4 (75,0 %)**. Img-004 sigue sin soporte: su OR final ya es cuerpo, pero el cable de la NOR llega a 52 px de la superficie del fondo (10,4 trazos, sobre la tolerancia de 10g) y el de la B espuria de img-006 quedaba a 10,5 trazos: sin umbral limpio entre ambos.
 
 ## 4. Lo que NO está demostrado (ni hecho)
 
