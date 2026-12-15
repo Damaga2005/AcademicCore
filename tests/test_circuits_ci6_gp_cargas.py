@@ -301,23 +301,98 @@ def test_ptf_ac_contra_ngspice():
         assert diffs and max(diffs) <= 0.05, (motor, max(diffs) if diffs else None)
 
 
-def test_ptf_transitorio_no_modelado():
+def _circuito_ptf_tran():
+    c = Circuit("ptftr")
+    c.add(Component("V1", "V", q("0 V"), {"+": "in", "-": "0"},
+                    {"wave": {"type": "pulse", "v1": q("0 V"), "v2": q("1.2 V"),
+                              "td": D("5e-7"), "tr": D("1e-9"), "tf": D("1e-9"),
+                              "width": D("1e-6"), "period": D("3e-6")}}))
+    c.add(Component("V2", "V", q("5 V"), {"+": "cc", "-": "0"}))
+    c.add(Component("R2", "R", q("10 kohm"), {"1": "in", "2": "b"}))
+    c.add(Component("R3", "R", q("1 kohm"), {"1": "cc", "2": "c"}))
+    c.add(Component("Q1", "Q", None, {"C": "c", "B": "b", "E": "0"},
+                    {"polarity": "NPN", "Is": q("1e-15 A"), "Bf": q("100"),
+                     "Br": q("1"), "Nf": q("1"), "Nr": q("1"),
+                     "Vt": q("25.864917007157467 mV"), "Tf": q("1 ns"),
+                     "Vaf": q("100 V"), "Ptf": q("90")}))
+    return c
+
+
+def test_ptf_transitorio_rapido_contra_exacto():
     from academic_core.domain.circuits.mna import rapido as R
     from academic_core.domain.circuits.mna.transient import (
         TransientConfig,
         solve_transient,
     )
 
-    c = _circuito_ptf()
-    cfg = TransientConfig("BE", D("1e-6"), D("1e-8"), D("1e-8"), D("1e-8"),
+    c = _circuito_ptf_tran()
+    cfg = TransientConfig("BE", D("3e-6"), D("1e-9"), D("1e-9"), D("1e-9"),
+                          D("1e-6"), D("1e-12"), False)
+    ex = solve_transient(c, cfg)
+    assert str(ex.status) == "TransientStatus.COMPLETED"
+    sis = R.ensampla(c) if False else R.ensambla(c)
+    ini = R.estado_inicial(sis, "dc", t0=0.0)
+    tr = R.transitorio(sis, 1e-9, 3000, "BE", ini, 0.0)
+    yr = tr.nudo("c")
+    ye = [float(v) for v in ex.node_trajectories["c"]]
+    assert len(yr) == len(ye)
+    peor = max(abs(a - b) for a, b in zip(yr, ye))
+    assert peor <= 1e-3, f"difieren hasta {peor} V"
+
+
+@pytest.mark.skipif(shutil.which("ngspice") is None and shutil.which("ngspice_con") is None,
+                    reason="ngspice no esta instalado")
+def test_ptf_transitorio_contra_ngspice():
+    import bisect
+    import subprocess
+    import tempfile
+    from pathlib import Path
+
+    from academic_core.domain.circuits.mna.transient import (
+        TransientConfig,
+        solve_transient,
+    )
+
+    c = _circuito_ptf_tran()
+    cfg = TransientConfig("BE", D("3e-6"), D("0.5e-9"), D("0.5e-9"), D("0.5e-9"),
                           D("1e-6"), D("1e-12"), False)
     r = solve_transient(c, cfg)
-    assert str(r.status) == "TransientStatus.INVALID"
-    assert any("PTF" in d for d in r.diagnostics)
-    sis = R.ensambla(c)
-    ini = R.estado_inicial(sis, "dc", t0=0.0)
-    with pytest.raises(R.NoSoportado, match="PTF"):
-        R.transitorio(sis, 1e-8, 10, "BE", ini, 0.0)
+    assert str(r.status) == "TransientStatus.COMPLETED"
+    ts = [float(t) for t in r.times]
+    ys = [float(v) for v in r.node_trajectories["c"]]
+    net = ("t\nV2 cc 0 5\nR2 in b 10k\nR3 cc c 1k\nQ1 c b 0 QMOD\n"
+           ".model QMOD NPN(IS=1e-15 BF=100 BR=1 NF=1 NR=1 TF=1n VAF=100 PTF=90)\n"
+           "V1 in 0 PULSE(0 1.2 5e-07 1e-09 1e-09 1e-06 3e-06)\n"
+           ".tran 0.25n 3u 0 0.25n\n")
+    exe = shutil.which("ngspice_con") or shutil.which("ngspice")
+    with tempfile.TemporaryDirectory() as td:
+        ruta = Path(td) / "c.cir"
+        datos = Path(td) / "out.txt"
+        ruta.write_text(net + f".control\nrun\nwrdata {datos} v(c)\n.endc\n.end\n",
+                        encoding="utf-8")
+        subprocess.run([exe, "-b", str(ruta)], capture_output=True, timeout=300)
+        filas = []
+        for ln in datos.read_text(encoding="utf-8").splitlines():
+            trozos = ln.split()
+            if len(trozos) >= 2:
+                try:
+                    filas.append((float(trozos[0]), float(trozos[1])))
+                except ValueError:
+                    pass
+    assert len(filas) > 100
+    peor = 0.0
+    for t_ng, v_ng in filas:
+        i = bisect.bisect_left(ts, t_ng)
+        if i == 0:
+            v_ex = ys[0]
+        elif i >= len(ts):
+            v_ex = ys[-1]
+        else:
+            t0, t1 = ts[i - 1], ts[i]
+            v_ex = ys[i - 1] + (ys[i] - ys[i - 1]) * (t_ng - t0) / (t1 - t0) if t1 > t0 else ys[i]
+        peor = max(peor, abs(v_ex - v_ng))
+    # BE a 0,5 ns en flancos de 1 ns: truncaci\u00f3n medida ~0,06 V
+    assert peor <= 0.07, f"difieren hasta {peor} V"
 
 
 def test_importa_y_exporta_ptf():

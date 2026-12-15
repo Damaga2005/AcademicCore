@@ -145,6 +145,42 @@ def _params_mos(comp):
               Isbd=float(p.Isbd), Isbs=float(p.Isbs), Vtsub=float(p.Vtsub))
 
 
+def _ptf_delta_f(vc, vb, ve, p, prev, h, h_prev):
+    """(delta_IC, d/dVF, d/dVR, S_new) de Weil flotante, o None.
+
+    `prev` = (S1, S2, h_prev). Como `_TransientSystem._ptf_delta` (Decimal)."""
+    if p.Ptf is None or p.Tf is None:
+        return None
+    iny = _bjt_inyeccion_f(vc, vb, ve, p)
+    if iny is None:
+        return None
+    vf, vr, if_v, ir_v, gf, gr = iny
+    inv = _inversa_qb_f(vf, vr, if_v, ir_v, gf, gr, p)
+    if inv is None:
+        return None
+    w, dw_f, dw_r = inv
+    tau = p.Ptf * (math.pi / 180.0) * p.Tf
+    if tau == 0:
+        return None
+    a = h / tau
+    arg2 = 3.0 * a
+    arg1 = arg2 * a
+    denom = 1.0 + arg1 + arg2
+    arg3 = arg1 / denom
+    ratio = h / h_prev if h_prev else 1.0
+    s1, s2 = prev[0], prev[1]
+    ccw = (s1 * (1.0 + ratio + arg2) - s2 * ratio) / denom
+    snew = ccw + if_v * arg3 * w
+    delta = snew - if_v * w
+    am1 = arg3 - 1.0
+    ddf = am1 * (gf * w + if_v * dw_f)
+    ddr = am1 * (if_v * dw_r)
+    vals = (delta, ddf, ddr, snew)
+    if not all(math.isfinite(v) for v in vals):
+        return None
+    return vals
+
+
 def _jfet_cargas_f(vd, vg, vs, p):
     """((Qgs, Qgd), (Cgs, Cgd)) flotante en signo forward, o None."""
 

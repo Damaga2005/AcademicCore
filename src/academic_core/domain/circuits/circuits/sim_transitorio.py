@@ -637,6 +637,7 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
                               "dyn_qd": getattr(continuacion, "dyn_qd", {}),
                               "dyn_qm": getattr(continuacion, "dyn_qm", {}),
                               "dyn_qj": getattr(continuacion, "dyn_qj", {}),
+                              "dyn_qp": getattr(continuacion, "dyn_qp", {}),
                               "x": continuacion.x} or None
         if motor == "rapido":
             res = _tramo_rapido(_fuentes_del_trozo(circuito, a, b), ics, metodo, h, a, b)
@@ -735,14 +736,16 @@ def _tramo_rapido(tramo: Circuit, ics: dict, metodo: str, h: Decimal, a: Decimal
     # historia de las líneas, viaja en `ics` con clave propia)
     dyn_qf = {r[len("__dyn_qf__"):]: tuple(float(x) for x in v)
               for r, v in ics.items() if r.startswith("__dyn_qf__")}
+    dyn_qp = {r[len("__dyn_qp__"):]: tuple(float(x) for x in v)
+              for r, v in ics.items() if r.startswith("__dyn_qp__")}
     try:
         if dyn_qf and "__x__" in ics and len(ics["__x__"]) == sis.n:
             inicio = (tuple(float(v) for v in ics["__x__"]),
                       dict(ics.get("__icap__", {})),
-                      dict(ics.get("__vlv__", {})), hist, dyn_qf)
+                      dict(ics.get("__vlv__", {})), hist, dyn_qf, dyn_qp or None)
         else:
             inicio = R.estado_inicial(sis, "estado" if ics else "dc", vc, il, float(a), hist)
-            inicio = inicio + (hist, dyn_qf or None)
+            inicio = inicio + (hist, dyn_qf or None, dyn_qp or None)
         dur = b - a
         hh = min(h, dur)
         n = int(dur // hh)
@@ -767,6 +770,9 @@ def _tramo_rapido(tramo: Circuit, ics: dict, metodo: str, h: Decimal, a: Decimal
     if len(tr.final) > 3 and tr.final[3]:
         for ref_q, vals_q in tr.final[3].items():
             final[f"__dyn_qf__{ref_q}"] = tuple(Decimal(repr(v)) for v in vals_q)
+    if len(tr.final) > 4 and tr.final[4]:
+        for ref_p, vals_p in tr.final[4].items():
+            final[f"__dyn_qp__{ref_p}"] = tuple(Decimal(repr(v)) for v in vals_p)
         final["__x__"] = tuple(Decimal(repr(v)) for v in x[:sis.n])
         final["__icap__"] = dict(tr.final[0])
         final["__vlv__"] = dict(tr.final[1])

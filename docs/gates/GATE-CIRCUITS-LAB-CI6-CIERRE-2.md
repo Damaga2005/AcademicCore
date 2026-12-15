@@ -333,3 +333,20 @@ importacion por ficheros explicitos (`No module named 'tests'`) son
 un artefacto de esa invocacion: en modo directorio esos ficheros
 recogen y pasan. Matriz trazable e inventario de familias
 regenerados con sus propios generadores en esta sesion.
+
+
+## 17. Adenda 2026-12-15 (XI): PTF en transitorio (Weil)
+
+- **PTF en transitorio CERRADO**: la aproximacion de Weil de bjtload.c
+  (estado lagged S_new = cc_weil + cex/qb, actualizacion incremental
+  con delta/deltaOld) en el transitorio exacto (dyn_qp con siembra
+  TRANOP, continuacion entre trozos y sellos cruzados en el jacobiano)
+  y en el rapido flotante (dyn_qp_f con la misma recurrencia, aportes
+  y bloque cruzado en el Newton). tau = PTF(rad)*TF, como en AC.
+  Oráculos: exacto contra ngspice 47 (BE 0,5 ns: 0,061 V, misma
+  truncacion que el control sin PTF, 0,069 V) y rapido-vs-exacto a
+  4,3e-4 V. Ya no queda ningun limite declarado de PTF: ni AC ni
+  transitorio lo rehusan.
+- Con esto, los limites declarados abiertos de las adendas anteriores
+  se reducen a: la puerta de rendimiento TRAN (5,4 s > 2 s, §9) y la
+  CI de GitHub (no ejecutada por instruccion expresa).

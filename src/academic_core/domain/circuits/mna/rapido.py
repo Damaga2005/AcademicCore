@@ -734,18 +734,15 @@ def transitorio(sis: SistemaRapido, h: float, pasos: int, metodo: str = "TR",
     """Paso fijo `h`, `pasos` pasos desde `t0` y, si se da, un último paso
     `h_final` (otra factorización). `inicio` = (x0, ic, vl) de
     `estado_inicial` (por defecto, el punto de trabajo en t0)."""
-    for _d in sis.dispositivos:
-        if _d.tipo == "Q" and _d.p.Ptf is not None:
-            raise NoSoportado(
-                f"{_d.ref}: PTF (exceso de fase) en el transitorio rápido "
-                "no modelado (solo AC); cae al motor exacto")
     traza = _integra(sis, h, pasos, metodo, inicio, t0)
     if h_final is None:
         return traza
     x = traza.estados[-1]
     ic, vl, hist = traza.final[:3]
     dyn_qf = traza.final[3] if len(traza.final) > 3 else None
-    cola = _integra(sis, h_final, 1, metodo, (x, ic, vl, hist, dyn_qf), traza.tiempos[-1])
+    _qp_cola = traza.final[4] if len(traza.final) > 4 else None
+    cola = _integra(sis, h_final, 1, metodo, (x, ic, vl, hist, dyn_qf, _qp_cola),
+                    traza.tiempos[-1])
     return TrazaRapida(traza.tiempos + cola.tiempos[1:], traza.estados + cola.estados[1:],
                        sis, cola.final)
 
@@ -763,6 +760,8 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
     x, ic, vl = inicio[:3]
     hist0 = {k.upper(): v for k, v in (inicio[3] if len(inicio) > 3 else {}).items()}
     dyn_qf_in = inicio[4] if len(inicio) > 4 else None
+    dyn_qp_in = inicio[5] if len(inicio) > 5 else None
+    dyn_qp_f: dict = {}
     k_c = (2.0 if metodo == "TR" else 1.0) / h
     filas = [dict(f) for f in sis.g]
     caps = [(ref.upper(), i1, i2, k_c * c) for ref, i1, i2, c in sis.caps]
@@ -918,6 +917,21 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
                         hist_bc = -prev[1] / h
                     ibe_ = _a0c * qbe_ + hist_be
                     ibc_ = _a0c * qbc_ + hist_bc
+                    if d.p.Ptf is not None and d.p.Tf is not None:
+                        from academic_core.domain.circuits.mna.rapido_no_lineal import (
+                            _ptf_delta_f,
+                        )
+                        _prev_p = dyn_qp_f.get(i)
+                        if _prev_p is None:
+                            return None
+                        _wd = _ptf_delta_f(_vvf(xx, d.idx[0]), _vvf(xx, d.idx[1]),
+                                           _vvf(xx, d.idx[2]), d.p, _prev_p, h,
+                                           _prev_p[2])
+                        if _wd is None:
+                            return None
+                        out[i] = (qbe_, qbc_, ibe_, ibc_, _c,
+                                  _wd[0], _wd[1], _wd[2], _wd[3])
+                        continue
                     out[i] = (qbe_, qbc_, ibe_, ibc_, _c)
                 return out
 
@@ -979,8 +993,16 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
                                 bloques_c.append(((ip_, in_), (ip_, in_),
                                                   ((g_, -g_), (-g_, g_))))
                         continue
-                    (qbe_, qbc_, ibe_, ibc_, _c) = est
+                    (qbe_, qbc_, ibe_, ibc_, _c) = est[:5]
                     sgn = 1.0 if d.p.polarity == "NPN" else -1.0
+                    if len(est) > 5:
+                        _wd0, _wd1, _wd2 = est[5], est[6], est[7]
+                        _sum(d.idx[0], sgn * _wd0)
+                        _sum(d.idx[2], -sgn * _wd0)
+                        bloques_c.append(((d.idx[0], d.idx[2]),
+                                          (d.idx[0], d.idx[1], d.idx[2]),
+                                          ((-_wd2, _wd1 + _wd2, -_wd1),
+                                           (_wd2, -(_wd1 + _wd2), _wd1))))
                     _sum(d.idx[1], sgn * (ibe_ + ibc_))
                     _sum(d.idx[2], -sgn * ibe_)
                     _sum(d.idx[0], -sgn * ibc_)
@@ -1057,6 +1079,25 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
                 if ch0 is None:
                     raise SingularRapido("cargas de unión no finitas en el estado inicial")
                 dyn_qf[i] = (ch0[0][0], ch0[0][1], 0.0, 0.0)
+    for i, d in enumerate(sis.dispositivos):
+        if d.tipo == "Q" and d.p.Ptf is not None and d.p.Tf is not None:
+            if dyn_qp_in and d.ref in dyn_qp_in:
+                dyn_qp_f[i] = list(dyn_qp_in[d.ref])
+                continue
+            from academic_core.domain.circuits.mna.rapido_no_lineal import (
+                _bjt_inyeccion_f,
+                _inversa_qb_f,
+            )
+            _iny0 = _bjt_inyeccion_f(_vvf(x, d.idx[0]), _vvf(x, d.idx[1]),
+                                     _vvf(x, d.idx[2]), d.p)
+            if _iny0 is None:
+                raise SingularRapido("estado PTF no finito en el estado inicial")
+            _vf0, _vr0, _if0, _ir0, _gf0, _gr0 = _iny0
+            _inv0 = _inversa_qb_f(_vf0, _vr0, _if0, _ir0, _gf0, _gr0, d.p)
+            if _inv0 is None:
+                raise SingularRapido("estado PTF no finito en el estado inicial")
+            _s0 = _if0 * _inv0[0]
+            dyn_qp_f[i] = [_s0, _s0, h]
     if sis.dispositivos:
         from academic_core.domain.circuits.mna.rapido_no_lineal import SinConvergencia as _SC
         from academic_core.domain.circuits.mna.rapido_no_lineal import newton as _newton_nl
@@ -1087,7 +1128,13 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
                     _est = _en(x)
                     if _est is not None:
                         for i, _e in _est.items():
-                            dyn_qf[i] = _e[:20] if sis.dispositivos[i].tipo == "M" else _e[:-1]
+                            if sis.dispositivos[i].tipo == "M":
+                                dyn_qf[i] = _e[:20]
+                            elif len(_e) > 5:
+                                dyn_qf[i] = _e[:4]
+                                dyn_qp_f[i] = [_e[8], dyn_qp_f[i][0], h]
+                            else:
+                                dyn_qf[i] = _e[:-1]
             except SinConvNL as exc:
                 raise SingularRapido(
                     f"paso {paso} del transitorio rápido sin convergencia: {exc}") from None
@@ -1119,7 +1166,9 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
         hist[linea[0].upper()] = tuple(tuple(c[j:]) for c in hl)
     return TrazaRapida(tiempos, estados, sis,
                        (dict(icap), dict(vlv), hist,
-                        {sis.dispositivos[i].ref: dyn_qf[i] for i in dyn_qf}))
+                        {sis.dispositivos[i].ref: dyn_qf[i] for i in dyn_qf},
+                        {sis.dispositivos[i].ref: tuple(dyn_qp_f[i])
+                         for i in dyn_qp_f}))
 
 
 # ------------------------------------------------- OP repetido (Monte Carlo) --
