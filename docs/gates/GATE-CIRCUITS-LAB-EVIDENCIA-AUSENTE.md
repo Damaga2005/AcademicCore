@@ -623,3 +623,32 @@ y OCR ausente declarado) + regresión del asistente existente: **21 passed** en 
 Límites que quedan (declarados): esquemas dibujados y datos solo en prosa siguen fuera;
 el OCR depende de una herramienta externa no instalada aquí, así que la vía de imagen
 queda implementada y rehusada con mensaje, no verificada de punta a punta.
+
+
+## 20. CI-13 §15.7: fidelidad del asistente de tablas/PDF/OCR (2026-12-15)
+
+Mejora de fidelidad sobre la implementación de §19 (mismo contrato `Borrador`, sin tocar
+`construye` ni los veredictos). Nuevas capacidades, todas con test
+(`tests/test_circuits_ci13_enunciado_tablas_fidelidad.py`):
+
+- **Markdown**: pipes escapados (`\|`) en celdas, unidad también en la cabecera
+  («Valor (kΩ)» se aplica a las filas sin unidad), sin duplicar la unidad cuando la celda
+  ya la trae, varias tablas en un enunciado y columnas extra ignoradas con seguridad.
+- **CSV con cabecera**: columnas localizadas por nombre en cualquier orden y campos
+  entrecomillados (decimal coma con `;`); sin cabecera siguen las líneas `R1, 4.7 kohm`.
+- **HTML**: tablas `<table>` parseadas con `html.parser` (misma lógica de columnas).
+- **Columnas alineadas por espacios** (≥2 espacios), el formato típico del texto extraído
+  de un PDF; notación científica (`1e-14 A`) y miles con espacio (`1 000 ohm`) se leen y
+  se normalizan una sola vez.
+- **Equivalencia física sin falso conflicto**: dos textos del mismo valor en distinta
+  unidad («1 kohm» y «1000 ohm») ya no se declaran en conflicto; la clave de agrupación
+  es el valor en unidades base + unidad base canónica.
+- **Fila ilegible avisada**: una fila de tabla con símbolo y valor no legible genera aviso
+  («no se pudo leer el valor de … en la tabla») en vez de descartarse en silencio.
+- **OCR**: `analiza_imagen` prueba `spa+eng`, cae a `eng` y por último a la configuración
+  por defecto de tesseract; el camino completo está probado con un tesseract falso
+  (monkeypatch de `which`/`subprocess.run` con fallback de idioma asertado). En este
+  entorno tesseract no está instalado, así que la vía real sigue rehusándose declarada.
+
+Evidencia: fidelidad (7 tests nuevos) + tablas (§19) + regresión del asistente
+(`ci13_cierre_enunciado`) → **28 passed**.

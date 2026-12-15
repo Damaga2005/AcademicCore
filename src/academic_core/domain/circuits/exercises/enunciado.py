@@ -15,10 +15,14 @@ las heurísticas nunca ponen la clave). Todo es determinista y por expresiones r
   ellos se rehúsa («el asistente no inventa la solución»). Un borrador con conflictos se rehúsa
   hasta que se resuelvan pasando ``datos=`` corregidos.
 
-También lee **tablas** de datos: markdown (cabecera `| Magnitud | Valor | Unidad |`) y líneas
-CSV (`R1, 4.7 kohm` o `R1; 4.7; kohm`), con la misma regla de conflictos. ``analiza_pdf`` lee la
-capa de texto de un PDF (pypdf, extra «pdf») y ``analiza_imagen`` usa OCR si hay `tesseract`;
-sin OCR disponible lo rehúsa declarando el límite.
+También lee **tablas** de datos: markdown (cabecera `| Magnitud | Valor | Unidad |`, con la
+unidad también en la cabecera —«Valor (kΩ)»—, pipes escapados con barra invertida y varias tablas), HTML
+(`<table>…`) y CSV con o sin cabecera (`R1, 4.7 kohm`, `R1; 4,7; kohm`, campos entrecomillados),
+más las columnas alineadas por espacios/tabulares típicas del texto extraído de un PDF, con la
+misma regla de conflictos (la equivalencia física —«1 kohm» frente a «1000 ohm»— no es conflicto).
+``analiza_pdf`` lee la capa de texto de un PDF (pypdf, extra «pdf») y ``analiza_imagen`` usa OCR
+si hay `tesseract` (prueba `spa+eng` y cae a `eng`); sin OCR disponible lo rehúsa declarando
+el límite.
 
 No hace: leer esquemas dibujados, ni inferir fórmulas, ni entender enunciados que dan los
 datos solo en prosa («el doble de R1»). Eso queda como límite declarado.
@@ -41,7 +45,7 @@ _MAX_DATOS = 64
 
 # símbolo de un dato: una letra, o letras con índice/mayúscula/subrayado/dígito (R1, V_s, Vcc, RL)
 _SIMBOLO = r"[A-Za-zβΩΔ](?:_?[A-Za-z0-9]{1,5}|_\{[A-Za-z0-9]{1,6}\})?"
-_NUM = r"[+-]?\d+(?:[.,]\d+)?(?:\s*[×x·*]\s*10\^?\(?[+-]?\d+\)?)?"
+_NUM = r"[+-]?(?:\d{1,3}(?:[ \u00a0]\d{3})+|\d+)(?:[.,]\d+)?(?:[eE][+-]?\d+)?(?:\s*[×x·*]\s*10\^?\(?[+-]?\d+\)?)?"
 _UNIDAD = r"[A-Za-zµμΩ°]{1,6}"
 _QTY = rf"{_NUM}\s*{_UNIDAD}"
 _DATO = re.compile(
@@ -63,6 +67,7 @@ _PALABRAS = (("potencia", "P", "W"), ("corriente", "I", "A"), ("intensidad", "I"
 _NO_PIDE = {"el", "la", "los", "las", "un", "una", "de", "del", "en", "y", "e", "o", "que",
             "valor", "valores", "circuito", "apartado"}
 _CSV2 = re.compile(rf"^\s*({_SIMBOLO})\s*[,;\t]\s*({_QTY})\s*$")
+_COLUMNAS = re.compile(rf"^\s*({_SIMBOLO})\s{{2,}}({_QTY})\s*$")
 _CSV3 = re.compile(rf"^\s*({_SIMBOLO})\s*[,;\t]\s*({_NUM})\s*[,;\t]\s*([A-Za-zµμΩ]{{1,6}})\s*$")
 _CAB_NOMBRE = re.compile(r"nombre|magnitud|s[íi]mbolo|par[aá]metro|variable|dato", re.IGNORECASE)
 _CAB_VALOR = re.compile(r"valor|value|cantidad", re.IGNORECASE)
@@ -104,8 +109,18 @@ class EnunciadoInvalido(ValueError):
 def _normaliza_valor(txt: str) -> str:
     t = txt.strip().replace("μ", "µ")
     t = re.sub(r"\s+", " ", t)
+    t = re.sub(r"(?<=\d)\s(?=\d{3}\b)", "", t)      # miles escritos con espacio: «1 000»
     t = re.sub(r"(\d),(\d)", r"\1.\2", t)
     return t
+
+
+def _clave_valor(txt: str):
+    """Clave física del valor: misma magnitud en distinta unidad no es conflicto."""
+    try:
+        qo = parse_quantity(_normaliza_valor(txt))
+        return (str(qo.to_base()), str(getattr(qo.unit, "base", qo.unit)))
+    except Exception:  # noqa: BLE001 - si no parsea, la clave es el propio texto
+        return txt
 
 
 def _lee_valor(txt: str):
@@ -131,40 +146,86 @@ def _unidad_sugerida(nombre: str):
 
 
 def _celdas(linea: str) -> list:
-    return [c.strip() for c in linea.strip().strip("|").split("|")]
+    magia = "\x00"
+    segura = linea.replace("\\|", magia)
+    return [c.strip().replace(magia, "|") for c in segura.strip().strip("|").split("|")]
+
+
+def _unidad_en_cabecera(celda: str):
+    m = re.search(r"\(([^)]{1,12})\)", celda)
+    if not m:
+        return None
+    u = m.group(1).strip()
+    return u if _lee_valor(f"1 {u}") is not None else None
 
 
 def _datos_tabla(texto: str):
-    """Datos de tablas markdown y líneas CSV: [(nombre, valor, fragmento, span)]."""
-    out = []
+    """Datos de tablas (markdown/HTML/CSV/columnas) y avisos por filas ilegibles.
+
+    Devuelve ([(nombre, valor, fragmento, span)], [avisos]).
+    """
+    out, avisos = [], []
     lineas = texto.splitlines()
     offsets, pos = [], 0
     for ln in lineas:
         offsets.append(pos)
         pos += len(ln) + 1
+
+    def _registra(nombre, qty, fragmento, span):
+        valor = _lee_valor(qty) if nombre and re.fullmatch(_SIMBOLO, nombre) else None
+        if valor is not None and not _es_palabra(nombre):
+            out.append((nombre, valor, fragmento, span))
+        elif nombre and qty:
+            avisos.append(f"no se pudo leer el valor de «{nombre}» en la tabla: «{qty}»")
+
+    def _fila_tabla(fila, cab, i):
+        col_n = next((j for j, c in enumerate(cab) if _CAB_NOMBRE.search(c)), 0)
+        col_v = next((j for j, c in enumerate(cab) if _CAB_VALOR.search(c)),
+                     1 if len(cab) > 1 else 0)
+        col_u = next((j for j, c in enumerate(cab) if _CAB_UNIDAD.search(c)), None)
+        if len(fila) <= max(col_n, col_v):
+            return
+        nombre = fila[col_n].strip("` ")
+        qty = fila[col_v]
+        if not re.search(r"[A-Za-zµμΩ°]\s*$", qty.strip()):
+            if col_u is not None and col_u < len(fila) and fila[col_u]:
+                qty = f"{qty} {fila[col_u]}"
+            else:
+                uni = _unidad_en_cabecera(cab[col_v]) if col_v < len(cab) else None
+                if uni:
+                    qty = f"{qty} {uni}"
+                elif len(fila) > len(cab) and re.fullmatch(r"[A-Za-zµμΩ]{1,6}", fila[-1]):
+                    qty = f"{qty} {fila[-1]}"
+        en_linea = lineas[i].find(fila[col_v])
+        span = (offsets[i] + max(0, en_linea),
+                offsets[i] + max(0, en_linea) + len(fila[col_v]))
+        _registra(nombre, qty, lineas[i].strip(), span)
+
     i = 0
     while i < len(lineas):
         ln = lineas[i]
         if "|" in ln and i + 1 < len(lineas) and re.fullmatch(r"[|:\s-]+", lineas[i + 1].strip()) \
                 and "-" in lineas[i + 1]:
             cab = _celdas(ln)
-            col_n = next((j for j, c in enumerate(cab) if _CAB_NOMBRE.search(c)), 0)
-            col_v = next((j for j, c in enumerate(cab) if _CAB_VALOR.search(c)),
-                         1 if len(cab) > 1 else 0)
-            col_u = next((j for j, c in enumerate(cab) if _CAB_UNIDAD.search(c)), None)
             i += 2
             while i < len(lineas) and "|" in lineas[i]:
-                fila = _celdas(lineas[i])
-                if len(fila) > max(col_n, col_v):
-                    nombre = fila[col_n].strip("` ")
-                    qty = fila[col_v]
-                    if col_u is not None and col_u < len(fila) and fila[col_u]:
-                        qty = f"{qty} {fila[col_u]}"
-                    valor = _lee_valor(qty) if re.fullmatch(_SIMBOLO, nombre or " ") else None
-                    if valor is not None and not _es_palabra(nombre):
-                        en_linea = lineas[i].find(fila[col_v])
-                        span = (offsets[i] + max(0, en_linea), offsets[i] + max(0, en_linea) + len(fila[col_v]))
-                        out.append((nombre, valor, lineas[i].strip(), span))
+                _fila_tabla(_celdas(lineas[i]), cab, i)
+                i += 1
+            continue
+        # CSV con cabecera (nombre/valor/unidad en cualquier orden)
+        cab_csv = None
+        for delim in (";", "\t", ","):
+            if delim in ln:
+                celdas = _csv_celdas(ln, delim)
+                if (any(_CAB_NOMBRE.search(c) for c in celdas)
+                        and any(_CAB_VALOR.search(c) for c in celdas)):
+                    cab_csv = (delim, celdas)
+                    break
+        if cab_csv is not None:
+            delim, cab = cab_csv
+            i += 1
+            while i < len(lineas) and delim in lineas[i] and lineas[i].strip():
+                _fila_tabla(_csv_celdas(lineas[i], delim), cab, i)
                 i += 1
             continue
         m3 = _CSV3.match(ln)
@@ -172,12 +233,89 @@ def _datos_tabla(texto: str):
         m = m3 or m2
         if m and not _es_palabra(m.group(1)):
             qty = f"{m.group(2)} {m.group(3)}" if m3 else m.group(2)
-            valor = _lee_valor(qty)
-            if valor is not None:
-                g = 2
-                out.append((m.group(1), valor, ln.strip(),
-                            (offsets[i] + m.start(g), offsets[i] + m.end(g))))
+            _registra(m.group(1), qty, ln.strip(),
+                      (offsets[i] + m.start(2), offsets[i] + m.end(2)))
+            i += 1
+            continue
+        m = _COLUMNAS.match(ln)
+        if m and not _es_palabra(m.group(1)):
+            _registra(m.group(1), m.group(2), ln.strip(),
+                      (offsets[i] + m.start(2), offsets[i] + m.end(2)))
         i += 1
+    # tablas HTML: se convierten a filas y se registran con su fragmento tal cual
+    for nombre, valor, fragmento, span in _datos_tabla_html(texto):
+        _registra(nombre, valor, fragmento, span)
+    return out, avisos
+
+
+def _csv_celdas(linea: str, delim: str) -> list:
+    import csv as _csv
+    import io as _io
+    return [c.strip() for c in next(_csv.reader(_io.StringIO(linea), delimiter=delim))]
+
+
+def _datos_tabla_html(texto: str):
+    if "<table" not in texto.lower():
+        return []
+    from html.parser import HTMLParser
+
+    class _P(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.tablas, self._rows, self._row, self._cell = [], None, None, None
+
+        def handle_starttag(self, tag, attrs):
+            if tag == "table":
+                self._rows = []
+            elif tag == "tr" and self._rows is not None:
+                self._row = []
+            elif tag in ("td", "th") and self._row is not None:
+                self._cell = []
+
+        def handle_data(self, data):
+            if self._cell is not None:
+                self._cell.append(data)
+
+        def handle_endtag(self, tag):
+            if tag in ("td", "th") and self._cell is not None and self._row is not None:
+                self._row.append(re.sub(r"\s+", " ", "".join(self._cell)).strip())
+                self._cell = None
+            elif tag == "tr" and self._row is not None and self._rows is not None:
+                self._rows.append(self._row)
+                self._row = None
+            elif tag == "table" and self._rows is not None:
+                self.tablas.append(self._rows)
+                self._rows = None
+
+    parser = _P()
+    try:
+        parser.feed(texto)
+    except Exception:  # noqa: BLE001 - HTML roto: sin tablas, no se inventa nada
+        return []
+    out = []
+    for filas in parser.tablas:
+        if not filas:
+            continue
+        cab, datos_filas = filas[0], filas[1:]
+        col_n = next((j for j, c in enumerate(cab) if _CAB_NOMBRE.search(c)), 0)
+        col_v = next((j for j, c in enumerate(cab) if _CAB_VALOR.search(c)),
+                     1 if len(cab) > 1 else 0)
+        col_u = next((j for j, c in enumerate(cab) if _CAB_UNIDAD.search(c)), None)
+        for fila in datos_filas:
+            if len(fila) <= max(col_n, col_v):
+                continue
+            qty = fila[col_v]
+            if not re.search(r"[A-Za-zµμΩ°]\s*$", qty.strip()):
+                if col_u is not None and col_u < len(fila) and fila[col_u]:
+                    qty = f"{qty} {fila[col_u]}"
+                else:
+                    uni = _unidad_en_cabecera(cab[col_v]) if col_v < len(cab) else None
+                    if uni:
+                        qty = f"{qty} {uni}"
+            frag = "| " + " | ".join(fila) + " |"
+            ini = texto.find(frag[:24])
+            out.append((fila[col_n].strip("` "), qty, frag,
+                        (max(0, ini), max(0, ini) + len(frag))))
     return out
 
 
@@ -199,19 +337,21 @@ def analiza(texto: str) -> Borrador:
             continue
         leidos.add((m.start(2), m.end(2)))
         vistos.setdefault(nombre, []).append((valor, m.group(0).strip()))
-    for nombre, valor, fragmento, span in _datos_tabla(texto):
+    datos_tabla, avisos_tabla = _datos_tabla(texto)
+    avisos.extend(avisos_tabla)
+    for nombre, valor, fragmento, span in datos_tabla:
         leidos.add(span)
         vistos.setdefault(nombre, []).append((valor, fragmento))
     datos, conflictos = [], []
     for nombre, lst in vistos.items():
-        distintos = []
+        por_clave = []
         for v, _f in lst:
-            if v not in distintos:
-                distintos.append(v)
-        if len(distintos) > 1:
-            conflictos.append((nombre, tuple(distintos)))
+            if _clave_valor(v) not in [c for c, _ in por_clave]:
+                por_clave.append((_clave_valor(v), v))
+        if len(por_clave) > 1:
+            conflictos.append((nombre, tuple(v for _, v in por_clave)))
         else:
-            datos.append(Dato(nombre, distintos[0], lst[0][1]))
+            datos.append(Dato(nombre, por_clave[0][1], lst[0][1]))
     if len(datos) > _MAX_DATOS:
         raise EnunciadoInvalido(f"más de {_MAX_DATOS} datos")
     # valores con unidad que ningún nombre reclama
@@ -289,10 +429,15 @@ def analiza_imagen(contenido: bytes) -> Borrador:
         with tempfile.NamedTemporaryFile(suffix=sufijo, delete=False) as fh:
             fh.write(bytes(contenido))
             tmp = fh.name
-        r = subprocess.run([ruta_tess, tmp, "stdout", "-l", "spa+eng"],
-                           capture_output=True, text=True, timeout=120, check=False)
-        if r.returncode != 0:
-            raise EnunciadoInvalido(f"tesseract falló: {r.stderr.strip()[:200]}")
+        r = None
+        for lang in ("spa+eng", "eng", None):
+            cmd = [ruta_tess, tmp, "stdout"] + (["-l", lang] if lang else [])
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=120, check=False)
+            if r.returncode == 0 and r.stdout.strip():
+                break
+        if r is None or r.returncode != 0:
+            detalle = (r.stderr.strip()[:200] if r is not None else "")
+            raise EnunciadoInvalido(f"tesseract falló: {detalle}")
     except subprocess.TimeoutExpired:
         raise EnunciadoInvalido("tesseract tardó más de 120 s") from None
     finally:
