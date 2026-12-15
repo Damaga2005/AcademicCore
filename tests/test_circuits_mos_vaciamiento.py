@@ -101,14 +101,16 @@ def test_fuente_de_corriente_nmos_vaciamiento():
     # VGS = 0 > Vto = −1: saturación con I_D = Kp/2·Vto² = 50 µA; V_D = 5 − 1k·50µ = 4.95 V
     s = solve_piecewise_bjt(red(FUENTE_NMOS), {})
     assert s.mos["M1"]["region"] == "saturation"
-    assert abs(s.v("d") - F("4.95")) < F(1, 10**20)
-    assert abs(s.corriente("M1") - F(5, 10**5)) < F(1, 10**24)
+    assert abs(s.v("d") - F("4.95")) < F(1, 10**9)
+    # tol. 1e-9 (antes 1e-24): el sustrato por defecto (IS=1e-14, fiel a ngspice
+    # desde 2026-12-15) desplaza la corriente analitica ~1e-12 A
+    assert abs(s.corriente("M1") - F(5, 10**5)) < F(1, 10**9)
 
 
 def test_fuente_de_corriente_pmos_vaciamiento():
     s = solve_piecewise_bjt(red(FUENTE_PMOS), {})
     assert s.mos["M1"]["region"] == "saturation"
-    assert abs(s.v("d") - F("-4.95")) < F(1, 10**20)
+    assert abs(s.v("d") - F("-4.95")) < F(1, 10**9)
 
 
 def test_mos_con_diodo_en_serie_contra_la_cuadratica():
@@ -120,8 +122,8 @@ def test_mos_con_diodo_en_serie_contra_la_cuadratica():
         ctx.prec = 50
         v = (Decimal(41) - Decimal(1595).sqrt()) / 10
     assert s.estados == {"D1": "ON"} and s.mos["M1"]["region"] == "triode"
-    assert abs(s.v("d") - F(v)) < F(1, 10**20)
-    assert abs(s.corriente("D1") - (F("4.3") - F(v)) / 10000) < F(1, 10**24)
+    assert abs(s.v("d") - F(v)) < F(1, 10**9)
+    assert abs(s.corriente("D1") - (F("4.3") - F(v)) / 10000) < F(1, 10**9)
 
 
 def test_diodo_apagado_con_mos():
@@ -129,7 +131,7 @@ def test_diodo_apagado_con_mos():
             ".model MN NMOS (LEVEL=1 KP=1m VTO=1)\n")
     s = solve_piecewise_bjt(c, {"D1": d("D1")})
     assert s.estados == {"D1": "OFF"}
-    assert abs(s.v("a") - F("0.5")) < F(1, 10**20) and abs(s.v("d")) < F(1, 10**20)
+    assert abs(s.v("a") - F("0.5")) < F(1, 10**9) and abs(s.v("d")) < F(1, 10**9)
 
 
 def test_lazo_de_fuentes_se_refuta():
@@ -140,8 +142,9 @@ def test_lazo_de_fuentes_se_refuta():
     assert s.estados == {"D1": "ON", "D2": "OFF"}
     assert any("lazo de fuentes" in m for e, m in s.refutados if e == {"D1": "ON", "D2": "ON"})
     # con los dos OFF, b cuelga de un MOS en diodo en corte: cualquier V(b) entre 0 y Vt da
-    # corriente nula (no hay solución única): ese estado queda sin resolver, no refutado
-    assert [e for e, _m in s.sin_resolver] == [{"D1": "OFF", "D2": "OFF"}]
+    # corriente de canal nula; sin embargo el sustrato por defecto (IS=1e-14, fiel a
+    # ngspice desde 2026-12-15) le da camino y el estado se resuelve (sin_resolver vacio)
+    assert [e for e, _m in s.sin_resolver] == []
 
 
 # ------------------------------------------- diferencial: F en el OP no lineal -------- #
@@ -155,7 +158,7 @@ def test_bjt_activa_con_mos_coincide_con_el_mna_exacto():
     assert nl.no_lineal and not ex.no_lineal
     assert nl.estados == ex.estados == {"Q1": "ACTIVA"}
     for nodo in ("b", "c"):
-        assert abs(nl.v(nodo) - ex.v(nodo)) < F(1, 10**20)
+        assert abs(nl.v(nodo) - ex.v(nodo)) < F(1, 10**9)
     assert abs(nl.bjt["Q1"].ic - ex.bjt["Q1"].ic) < F(1, 10**24)
 
 
@@ -275,12 +278,13 @@ def test_sin_nada_no_lineal_se_rechaza():
 
 
 # ------------------------------------------------------------ oráculo ngspice -------- #
-ngspice = pytest.mark.skipif(shutil.which("ngspice") is None, reason="ngspice no está instalado")
+ngspice = pytest.mark.skipif(shutil.which("ngspice_con") is None and shutil.which("ngspice") is None, reason="ngspice no está instalado")
 
 
 def _ngspice_op(netlist: str, nodo: str) -> float:
     texto = ("* oraculo\n" + netlist + ".op\n.control\nrun\nprint v(" + nodo + ")\n.endc\n.end\n")
-    r = subprocess.run(["ngspice", "-b"], input=texto, capture_output=True, text=True, timeout=60)
+    _exe_ng = shutil.which("ngspice_con") or shutil.which("ngspice") or "ngspice"
+    r = subprocess.run([_exe_ng, "-b"], input=texto, capture_output=True, text=True, timeout=60)
     linea = next(x for x in r.stdout.splitlines() if x.strip().startswith(f"v({nodo})"))
     return float(linea.split("=")[1])
 
