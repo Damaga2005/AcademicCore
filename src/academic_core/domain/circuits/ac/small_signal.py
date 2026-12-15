@@ -920,6 +920,12 @@ def solve_small_signal_ac(
             if din:
                 s = 1 if jp.polarity == "NCHAN" else -1
                 add_caps(c, capacidades.de_jfet(din, s * (vg0 - vs0), s * (vg0 - vd0)))
+            elif jp.Cgs is not None or jp.Cgd is not None:
+                s = 1 if jp.polarity == "NCHAN" else -1
+                din_j = {"CGS": str(jp.Cgs or 0), "CGD": str(jp.Cgd or 0),
+                         "PB": str(jp.Pb or 1), "FC": str(jp.Fc or "0.5"),
+                         "M": "0.5"}
+                add_caps(c, capacidades.de_jfet(din_j, s * (vg0 - vs0), s * (vg0 - vd0)))
 
     # 5. Build Complex Small-Signal MNA Problem
     nodes = tuple(sorted(n for n in circuit.nets if n != ground))

@@ -1567,6 +1567,15 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
                 texto += f" LAMBDA={b('Lambda') or 0}"
             if b("B") is not None and b("Pb") is not None:  # Sydney (mna/jfet.py)
                 texto += f" B={b('B')} PB={b('Pb')}"
+            if b("Cgs") is not None or b("Cgd") is not None:  # cargas de union
+                if b("Cgs") is not None:
+                    texto += f" CGS={b('Cgs')}"
+                if b("Cgd") is not None:
+                    texto += f" CGD={b('Cgd')}"
+                if b("Pb") is not None:
+                    texto += f" PB={b('Pb')}"
+                if b("Fc") is not None:
+                    texto += f" FC={b('Fc')}"
             if None not in (b("Is"), b("N"), b("Vt")):  # uniones de puerta (mna/jfet.py)
                 from academic_core.domain.circuits.circuits.spice_modelos import VT_JFET_TNOM
                 texto += f" IS={b('Is')}"

@@ -80,6 +80,7 @@ from academic_core.domain.circuits.mna.errors import (
 from academic_core.domain.circuits.mna.jfet import (
     JFETParams,
     extract_jfet_params,
+    jfet_charges,
     jfet_jacobian,
     jfet_terminal_currents,
 )
@@ -269,6 +270,7 @@ class TransientContinuation:
     dyn_q: dict = field(default_factory=dict)
     dyn_qd: dict = field(default_factory=dict)
     dyn_qm: dict = field(default_factory=dict)
+    dyn_qj: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -828,6 +830,8 @@ class _TransientSystem:
         )
         self.jfet_models = {c.ref.upper(): jfets[c.ref.upper()]
                             for c in self.jfet_list}
+        self.jfet_charge_models = {ref: jp for ref, jp in self.jfet_models.items()
+                                   if jp.Cgs is not None or jp.Cgd is not None}
 
         # Time-varying sources: V constraint rows and I injection nets
         # with their DC base values (b0 carries the DC level; per-step
@@ -1031,8 +1035,35 @@ class _TransientSystem:
         return (a0, ctx.add(ctx.multiply(a1, hist(0, 0)),
                             ctx.multiply(a2, hist(1, 0))), "BDF2")
 
+    def _chg_comp_j(self, ref: str, h: Decimal, method: str,
+                    h_prev: Decimal | None, dyn_qj, ctx):
+        """(a0, hist_gs, hist_gd, metodo) JFET; slots (Qgs, Qgd, Igs, Igd,
+        VGSn, VGDn, Cgs, Cgd)"""
+
+
+        def hist(level, slot):
+            seq = dyn_qj.get(ref, ()) if dyn_qj else ()
+            return seq[level][slot] if level < len(seq) else Decimal(0)
+
+        if method == "BE" or (method == "BDF2" and h_prev is None):
+            return (ctx.divide(Decimal(1), h),
+                    ctx.minus(ctx.divide(hist(0, 0), h)),
+                    ctx.minus(ctx.divide(hist(0, 1), h)), "BE")
+        if method == "TR":
+            a0 = ctx.divide(Decimal(2), h)
+            return (a0,
+                    ctx.subtract(ctx.minus(ctx.multiply(a0, hist(0, 0))), hist(0, 2)),
+                    ctx.subtract(ctx.minus(ctx.multiply(a0, hist(0, 1))), hist(0, 3)),
+                    "TR")
+        a0, a1, a2, _ = _bdf2_alphas(h, h_prev, ctx)
+        return (a0,
+                ctx.add(ctx.multiply(a1, hist(0, 0)), ctx.multiply(a2, hist(1, 0))),
+                ctx.add(ctx.multiply(a1, hist(0, 1)), ctx.multiply(a2, hist(1, 1))),
+                "BDF2")
+
     def _comps(self, h: Decimal, method: str, h_prev: Decimal | None,
-               dyn_c, dyn_l, ctx, dyn_q=None, dyn_qd=None, dyn_qm=None):
+               dyn_c, dyn_l, ctx, dyn_q=None, dyn_qd=None, dyn_qm=None,
+               dyn_qj=None):
         """All companion coefficients + effective method per L/C/Q."""
         cap, used = {}, set()
         for c in self.cap_list:
@@ -1065,12 +1096,17 @@ class _TransientSystem:
             _prev = _seq[0] if _seq else None
             chg_m[ref] = _cm[:-1] + (_prev,)
             used.add(_cm[-1])
-        return cap, ind, used, chg, chg_d, chg_m
+        chg_j = {}
+        for ref in self.jfet_charge_models:
+            _cj = self._chg_comp_j(ref, h, method, h_prev, dyn_qj or {}, ctx)
+            chg_j[ref] = _cj[:-1]
+            used.add(_cj[-1])
+        return cap, ind, used, chg, chg_d, chg_m, chg_j
 
     # -- residual ----------------------------------------------------------
     def residual(self, x: tuple[Decimal, ...], t: Decimal,
                  comps, ctx) -> tuple[Decimal, ...] | None:
-        cap, ind, chg, chg_d, chg_m = comps
+        cap, ind, chg, chg_d, chg_m, chg_j = comps
         try:
             acc = []
             for i in range(self.n):
@@ -1254,6 +1290,25 @@ class _TransientSystem:
                     idx = self._nidx(pins[pin])
                     if idx is not None:
                         acc[idx] = ctx.add(acc[idx], cur)
+            for ref, jp in self.jfet_charge_models.items():
+                pins = self.by_ref[ref].pins
+                vd = self._x_of(x, self._nidx(pins["D"]))
+                vg = self._x_of(x, self._nidx(pins["G"]))
+                vs = self._x_of(x, self._nidx(pins["S"]))
+                _chj = jfet_charges(vd, vg, vs, jp, ctx)
+                if _chj is None:
+                    return None
+                (_qgs, _qgd), (_cgs_j, _cgd_j) = _chj
+                _a0j, _hgs, _hgd = chg_j[ref]
+                _s_j = Decimal(1) if jp.polarity == "NCHAN" else Decimal(-1)
+                _igs_j = ctx.add(ctx.multiply(_a0j, _qgs), _hgs)
+                _igd_j = ctx.add(ctx.multiply(_a0j, _qgd), _hgd)
+                for pin, cur in (("G", ctx.multiply(_s_j, ctx.add(_igs_j, _igd_j))),
+                                 ("S", ctx.minus(ctx.multiply(_s_j, _igs_j))),
+                                 ("D", ctx.minus(ctx.multiply(_s_j, _igd_j)))):
+                    idx = self._nidx(pins[pin])
+                    if idx is not None:
+                        acc[idx] = ctx.add(acc[idx], cur)
             for ref in self.jfet_models:
                 jp = self.jfet_models[ref]
                 pins = self.by_ref[ref].pins
@@ -1279,7 +1334,7 @@ class _TransientSystem:
     # -- jacobian ----------------------------------------------------------
     def jacobian(self, x: tuple[Decimal, ...], comps, ctx,
                  ) -> list[list[Decimal]] | None:
-        cap, ind, chg, chg_d, chg_m = comps
+        cap, ind, chg, chg_d, chg_m, chg_j = comps
         try:
             rows = [list(r) for r in self.a0]
             for c in self.cap_list:
@@ -1459,6 +1514,29 @@ class _TransientSystem:
                     if not geq:
                         continue
                     ip, inn = _idx[rp], _idx[rn]
+                    if ip is not None:
+                        rows[ip][ip] = ctx.add(rows[ip][ip], geq)
+                    if inn is not None:
+                        rows[inn][inn] = ctx.add(rows[inn][inn], geq)
+                    if ip is not None and inn is not None:
+                        rows[ip][inn] = ctx.subtract(rows[ip][inn], geq)
+                        rows[inn][ip] = ctx.subtract(rows[inn][ip], geq)
+            for ref, jp in self.jfet_charge_models.items():
+                pins = self.by_ref[ref].pins
+                vd = self._x_of(x, self._nidx(pins["D"]))
+                vg = self._x_of(x, self._nidx(pins["G"]))
+                vs = self._x_of(x, self._nidx(pins["S"]))
+                _chj = jfet_charges(vd, vg, vs, jp, ctx)
+                if _chj is None:
+                    return None
+                (_qgs, _qgd), (_cgs_j, _cgd_j) = _chj
+                _a0j = chg_j[ref][0]
+                for (rp, rn), _cap_j in ((("G", "S"), _cgs_j), (("G", "D"), _cgd_j)):
+                    geq = ctx.multiply(_a0j, _cap_j)
+                    if not geq:
+                        continue
+                    ip = self._nidx(pins[rp])
+                    inn = self._nidx(pins[rn])
                     if ip is not None:
                         rows[ip][ip] = ctx.add(rows[ip][ip], geq)
                     if inn is not None:
@@ -1936,6 +2014,24 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
                         Decimal(0), Decimal(0), *_vs0, *_cm0,
                         _sums0[3], _sums0[4])]
 
+    dyn_qj: dict[str, list[tuple[Decimal, ...]]] = {}
+    for ref, jp in system.jfet_charge_models.items():
+        pins = system.by_ref[ref].pins
+        _vd0 = _node(pins["D"])
+        _vg0 = _node(pins["G"])
+        _vs0 = _node(pins["S"])
+        _chj0 = jfet_charges(_vd0, _vg0, _vs0, jp, ctx)
+        if _chj0 is None:
+            return _fail(TransientStatus.INVALID, tuple(diagnostics) + (
+                f"{ref}: JFET charges non-finite at t=0",),
+                _prov(TransientStatus.INVALID, 0), stats)
+        (_qgs0, _qgd0), (_cgs0, _cgd0) = _chj0
+        _sj = Decimal(1) if jp.polarity == "NCHAN" else Decimal(-1)
+        dyn_qj[ref] = [(_qgs0, _qgd0, Decimal(0), Decimal(0),
+                        ctx.multiply(_sj, ctx.subtract(_vg0, _vs0)),
+                        ctx.multiply(_sj, ctx.subtract(_vg0, _vd0)),
+                        _cgs0, _cgd0)]
+
     _x_previa = None
     if config.cargas_previas:
         _cp = config.cargas_previas
@@ -1948,6 +2044,9 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
         for ref, hist_qm in (_cp.get("dyn_qm") or {}).items():
             if ref in dyn_qm:
                 dyn_qm[ref] = [tuple(h) for h in hist_qm]
+        for ref, hist_qj in (_cp.get("dyn_qj") or {}).items():
+            if ref in dyn_qj:
+                dyn_qj[ref] = [tuple(h) for h in hist_qj]
         if _cp.get("x") is not None and len(_cp["x"]) == n:
             _x_previa = list(_cp["x"])
 
@@ -2075,6 +2174,29 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
                     dyn_qm[ref] = [(*_qsc, Decimal(0), Decimal(0), Decimal(0),
                                     Decimal(0), Decimal(0), *_vsc, *_cmc,
                                     _sumsc[3], _sumsc[4])]
+        if system.jfet_charge_models:
+            if cont.dyn_qj and set(cont.dyn_qj) == set(dyn_qj):
+                dyn_qj = {k: list(v) for k, v in cont.dyn_qj.items()}
+            else:
+                def _cxj(net):
+                    i = problem.node_index.get(net)
+                    return Decimal(0) if i is None else cont.x[i]
+                for ref, jp in system.jfet_charge_models.items():
+                    pins = system.by_ref[ref].pins
+                    _vd_c = _cxj(pins["D"])
+                    _vg_c = _cxj(pins["G"])
+                    _vs_c = _cxj(pins["S"])
+                    _chjc = jfet_charges(_vd_c, _vg_c, _vs_c, jp, ctx)
+                    if _chjc is None:
+                        return _fail(TransientStatus.INVALID, tuple(diagnostics) + (
+                            f"{ref}: JFET charges non-finite at continuation",),
+                            _prov(TransientStatus.INVALID, 0), stats)
+                    (_qgs_c, _qgd_c), (_cgs_c, _cgd_c) = _chjc
+                    _sj_c = Decimal(1) if jp.polarity == "NCHAN" else Decimal(-1)
+                    dyn_qj[ref] = [(_qgs_c, _qgd_c, Decimal(0), Decimal(0),
+                                    ctx.multiply(_sj_c, ctx.subtract(_vg_c, _vs_c)),
+                                    ctx.multiply(_sj_c, ctx.subtract(_vg_c, _vd_c)),
+                                    _cgs_c, _cgd_c)]
         diagnostics.append("continues the integrator history of the previous run")
     elif not _probe and (tr_probe or nonunique):
         delta = ctx.multiply(config.h_init, Decimal("1E-6"))
@@ -2303,15 +2425,16 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
         try:
             step_method = "BE" if tr_be_start and not h_hist \
                 else config.method
-            cap_c, ind_c, used, chg_c, chg_d_c, chg_m_c = system._comps(
-                h, step_method, hpm, dyn_c, dyn_l, ctx, dyn_q, dyn_qd, dyn_qm)
+            cap_c, ind_c, used, chg_c, chg_d_c, chg_m_c, chg_j_c = system._comps(
+                h, step_method, hpm, dyn_c, dyn_l, ctx, dyn_q, dyn_qd, dyn_qm,
+                dyn_qj)
         except (Overflow, InvalidOperation):
             return _fail(TransientStatus.DIVERGED,
                          tuple(diagnostics) + (
                              "companion evaluation non-finite",),
                          _prov(TransientStatus.DIVERGED, len(t_hist) - 1),
                          stats)
-        comps = (cap_c, ind_c, chg_c, chg_d_c, chg_m_c)
+        comps = (cap_c, ind_c, chg_c, chg_d_c, chg_m_c, chg_j_c)
         if "BE" in used:
             pass  # startup/method fallback recorded below
         t_next = ctx.add(t_n, h)
@@ -2704,6 +2827,23 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
                               for k in range(5))
                 new_dyn_qm[ref] = (*_qs_a, *_is_a, *_vs_a_n, *_cm_a,
                                    _sums_a[3], _sums_a[4])
+            new_dyn_qj: dict[str, tuple[Decimal, ...]] = {}
+            for ref, jp in system.jfet_charge_models.items():
+                pins = system.by_ref[ref].pins
+                _vd_a = system._x_of(x, system._nidx(pins["D"]))
+                _vg_a = system._x_of(x, system._nidx(pins["G"]))
+                _vs_a = system._x_of(x, system._nidx(pins["S"]))
+                _chj_a = jfet_charges(_vd_a, _vg_a, _vs_a, jp, ctx)
+                (_qgs_a, _qgd_a), (_cgs_a, _cgd_a) = _chj_a
+                _a0j_a, _hgs_a, _hgd_a = chg_j_c[ref]
+                _sj_a = Decimal(1) if jp.polarity == "NCHAN" else Decimal(-1)
+                new_dyn_qj[ref] = (
+                    _qgs_a, _qgd_a,
+                    ctx.add(ctx.multiply(_a0j_a, _qgs_a), _hgs_a),
+                    ctx.add(ctx.multiply(_a0j_a, _qgd_a), _hgd_a),
+                    ctx.multiply(_sj_a, ctx.subtract(_vg_a, _vs_a)),
+                    ctx.multiply(_sj_a, ctx.subtract(_vg_a, _vd_a)),
+                    _cgs_a, _cgd_a)
             t_hist.append(t_next)
             x_hist.append(x)
             h_hist.append(h)
@@ -2717,6 +2857,8 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
                 dyn_qd[ref].insert(0, pair)
             for ref, pair in new_dyn_qm.items():
                 dyn_qm[ref].insert(0, pair)
+            for ref, pair in new_dyn_qj.items():
+                dyn_qj[ref].insert(0, pair)
             stats["accepted"] += 1
             if used == {"BE"} and config.method in ("TR", "BDF2"):
                 stats["be_startup_steps"] += 1
@@ -2801,6 +2943,7 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
             dyn_l={k: tuple(v[:3]) for k, v in dyn_l.items()},
             dyn_q={k: tuple(v[:3]) for k, v in dyn_q.items()},
             dyn_qd={k: tuple(v[:3]) for k, v in dyn_qd.items()},
-            dyn_qm={k: tuple(v[:3]) for k, v in dyn_qm.items()}),
+            dyn_qm={k: tuple(v[:3]) for k, v in dyn_qm.items()},
+            dyn_qj={k: tuple(v[:3]) for k, v in dyn_qj.items()}),
     )
     return result

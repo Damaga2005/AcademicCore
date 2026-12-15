@@ -52,6 +52,7 @@ class _F:
                  "alphaF", "alphaR", "Vaf", "Var", "Ikr", "Ise", "Ne", "Isc", "Nc",
                  "Kp", "Vto", "Lambda", "Phi", "Gamma", "model", "N", "Ut",
                  "Idss", "Vp", "B", "Pb", "Is_g", "N_g", "Vt_g", "Rbm", "Irb",
+                 "Cgs", "Cgd",
                  "Cje", "Vje", "Mje", "Cjc", "Vjc", "Mjc", "Tf", "Tr", "Fc",
                  "Xtf", "Vtf", "Itf", "Ptf",
                  "Tt", "Cjo", "Cjsw", "Vjsw", "Mjsw", "W", "Le", "Tox", "Uexp",
@@ -144,12 +145,31 @@ def _params_mos(comp):
               Isbd=float(p.Isbd), Isbs=float(p.Isbs), Vtsub=float(p.Vtsub))
 
 
+def _jfet_cargas_f(vd, vg, vs, p):
+    """((Qgs, Qgd), (Cgs, Cgd)) flotante en signo forward, o None."""
+
+
+    if p.Cgs is None and p.Cgd is None:
+        return (0.0, 0.0), (0.0, 0.0)
+    s = 1.0 if p.polarity == "NCHAN" else -1.0
+    fc = p.Fc if p.Fc is not None else 0.5
+    pb = p.Pb if p.Pb is not None else 1.0
+    qgs, cgs = (_deplexion_f(s * (vg - vs), p.Cgs, pb, 0.5, fc)
+                if p.Cgs is not None else (0.0, 0.0))
+    qgd, cgd = (_deplexion_f(s * (vg - vd), p.Cgd, pb, 0.5, fc)
+                if p.Cgd is not None else (0.0, 0.0))
+    if not all(math.isfinite(v) for v in (qgs, qgd, cgs, cgd)):
+        return None
+    return (qgs, qgd), (cgs, cgd)
+
+
 def _params_jfet(comp):
     from academic_core.domain.circuits.mna.jfet import extract_jfet_params
     p = extract_jfet_params(comp)
     return _F(polarity=p.polarity, Idss=float(p.Idss), Vp=float(p.Vp),
               Lambda=float(p.Lambda), B=_f(p.B), Pb=_f(p.Pb), Is_g=_f(p.Is),
-              N_g=_f(p.N), Vt_g=_f(p.Vt))
+              N_g=_f(p.N), Vt_g=_f(p.Vt), Cgs=_f(p.Cgs), Cgd=_f(p.Cgd),
+              Fc=_f(p.Fc))
 
 
 def extrae_dispositivos(circuito, prob):

@@ -439,6 +439,20 @@ def matriz_ac(sis: SistemaRapido, f_hz: float, x_op: list | None = None,
                                         d.p.Fc if d.p.Fc is not None else 0.5)[1]
                     if _cbs:
                         _sella_c(filas, d.idx[3], d.idx[2], 1j * w * _cbs)
+        # JFET: capacidades de union linealizadas en el OP
+        from academic_core.domain.circuits.mna.rapido_no_lineal import _jfet_cargas_f as _jcf
+        for d in sis.dispositivos:
+            if d.tipo == "J" and (d.p.Cgs is not None or d.p.Cgd is not None):
+                from academic_core.domain.circuits.mna.rapido_no_lineal import _v as _vvj
+                _chj_op = _jcf(_vvj(_xo, d.idx[0]), _vvj(_xo, d.idx[1]),
+                               _vvj(_xo, d.idx[2]), d.p)
+                if _chj_op is None:
+                    raise SingularRapido("capacidades JFET no finitas en el OP")
+                (_q1, _q2), (_cgs_op, _cgd_op) = _chj_op
+                if _cgs_op:
+                    _sella_c(filas, d.idx[1], d.idx[2], 1j * w * _cgs_op)
+                if _cgd_op:
+                    _sella_c(filas, d.idx[1], d.idx[0], 1j * w * _cgd_op)
         # diodo: capacidad linealizada (deplexion + Tt*g) entre A-K en el OP
         from academic_core.domain.circuits.mna.rapido_no_lineal import _diodo_cargas_f
         for d in sis.dispositivos:
@@ -819,7 +833,9 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
                        or (d.tipo == "D" and (d.p.Tt is not None or d.p.Cjo is not None
                                                or d.p.Cjsw is not None))
                        or (d.tipo == "M" and (getattr(d.p, "model", "L1") == "L2"
-                                               or getattr(d.p, "Tox", 0)))]
+                                               or getattr(d.p, "Tox", 0)))
+                       or (d.tipo == "J" and (d.p.Cgs is not None
+                                              or d.p.Cgd is not None))]
         if _idx_cargas:
             _a0c = (2.0 if metodo == "TR" else 1.0) / h
 
@@ -865,6 +881,27 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
                         out[i] = (*_qs_, *_is_, *_vsn_, *_cm_,
                                   _sums_[3], _sums_[4],
                                   _sums_[0], _sums_[1], _sums_[2])
+                        continue
+                    if d.tipo == "J":
+                        from academic_core.domain.circuits.mna.rapido_no_lineal import (
+                            _jfet_cargas_f,
+                        )
+                        _chj = _jfet_cargas_f(_vvf(xx, d.idx[0]), _vvf(xx, d.idx[1]),
+                                              _vvf(xx, d.idx[2]), d.p)
+                        if _chj is None:
+                            return None
+                        (_qgs_j, _qgd_j), (_cgs_j, _cgd_j) = _chj
+                        if prev is None:
+                            _hgs_j = _hgd_j = 0.0
+                        elif metodo == "TR":
+                            _hgs_j = -_a0c * prev[0] - prev[2]
+                            _hgd_j = -_a0c * prev[1] - prev[3]
+                        else:
+                            _hgs_j = -prev[0] / h
+                            _hgd_j = -prev[1] / h
+                        out[i] = (_qgs_j, _qgd_j,
+                                  _a0c * _qgs_j + _hgs_j,
+                                  _a0c * _qgd_j + _hgd_j, (_cgs_j, _cgd_j))
                         continue
                     ch = _bjt_cargas_f(_vvf(xx, d.idx[0]), _vvf(xx, d.idx[1]),
                                        _vvf(xx, d.idx[2]), d.p)
@@ -924,6 +961,19 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
                                 ((d.idx[1], d.idx[3]), sum_gb),
                                 ((d.idx[3], d.idx[0]), cbd_),
                                 ((d.idx[3], d.idx[2]), cbs_)):
+                            g_ = _a0c * ceq_
+                            if g_:
+                                bloques_c.append(((ip_, in_), (ip_, in_),
+                                                  ((g_, -g_), (-g_, g_))))
+                        continue
+                    if d.tipo == "J":
+                        (_qgs2, _qgd2, igs_j, igd_j, (_cgs2, _cgd2)) = est
+                        _sgn_j = 1.0 if d.p.polarity == "NCHAN" else -1.0
+                        _sum(d.idx[1], _sgn_j * (igs_j + igd_j))
+                        _sum(d.idx[2], -_sgn_j * igs_j)
+                        _sum(d.idx[0], -_sgn_j * igd_j)
+                        for (ip_, in_), ceq_ in (((d.idx[1], d.idx[2]), _cgs2),
+                                                 ((d.idx[1], d.idx[0]), _cgd2)):
                             g_ = _a0c * ceq_
                             if g_:
                                 bloques_c.append(((ip_, in_), (ip_, in_),
@@ -991,6 +1041,16 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
                     (_qs0, _sums0, _cm0, _vsn0) = _st0
                     dyn_qf[i] = (*_qs0, 0.0, 0.0, 0.0, 0.0, 0.0, *_vsn0,
                                  *_cm0, _sums0[3], _sums0[4])
+                    continue
+                if d.tipo == "J":
+                    from academic_core.domain.circuits.mna.rapido_no_lineal import (
+                        _jfet_cargas_f,
+                    )
+                    _chj0 = _jfet_cargas_f(_vvf(x, d.idx[0]), _vvf(x, d.idx[1]),
+                                          _vvf(x, d.idx[2]), d.p)
+                    if _chj0 is None:
+                        raise SingularRapido("cargas JFET no finitas en el estado inicial")
+                    dyn_qf[i] = (_chj0[0][0], _chj0[0][1], 0.0, 0.0)
                     continue
                 ch0 = _bjt_cargas_f(_vvf(x, d.idx[0]), _vvf(x, d.idx[1]),
                                     _vvf(x, d.idx[2]), d.p)

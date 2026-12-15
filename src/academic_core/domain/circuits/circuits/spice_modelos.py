@@ -589,6 +589,16 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
                 if pb <= 0:
                     raise EntradaInvalida(f"{ref}: PB = {pb} ≤ 0")
                 params.update({"B": _q(b_, "1"), "Pb": _q(pb, "V")})
+            # capacidades de union (CGS/CGD x AREA, PB con defecto 1, FC)
+            if _num(crudos.get("CGS", "0"), entorno, f"{ref}.CGS") > 0:
+                params["Cgs"] = _q(_num(crudos["CGS"], entorno, f"{ref}.CGS") * area, "F")
+            if _num(crudos.get("CGD", "0"), entorno, f"{ref}.CGD") > 0:
+                params["Cgd"] = _q(_num(crudos["CGD"], entorno, f"{ref}.CGD") * area, "F")
+            if "Cgs" in params or "Cgd" in params:
+                if "Pb" not in params:
+                    params["Pb"] = _q(_num(crudos.get("PB", "1"), entorno, f"{ref}.PB"), "V")
+                if "FC" in crudos:
+                    params["Fc"] = _q(_num(crudos["FC"], entorno, f"{ref}.FC"), "1")
             # 2026-12-10: uniones de puerta (IS·AREA; antes solo se avisaba de IS). ngspice 42
             # no tiene N en el JFET («unrecognized parameter (n) - ignored»): emisión 1
             if val["IS"] <= 0:
