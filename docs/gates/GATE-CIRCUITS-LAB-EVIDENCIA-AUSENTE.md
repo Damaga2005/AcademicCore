@@ -788,3 +788,15 @@ CI-13 → **189 passed**.
   desviaciones, 224 fichas), fila CI-12 (fuera el «sigue pendiente» falso de la capa UI),
   CI-14 y CI-15 declaradas cerradas con desviaciones en catálogo y en sus gates
   (verificación solo local; CI de GitHub no ejecutada por instrucción expresa).
+
+
+## 26. Cierres rápidos (2026-12-16)
+
+- **CI-CALC-diodo-ajuste y CI-CALC-jfet-diseno**: las dos excepciones de §25 quedan con
+  aserción de sello (se conserva el `Resultado` completo antes de desempaquetar con `_motor`).
+  Con ello, las 61 fichas LLAMADA_SIN_SELLO de §11 quedan todas con sello asertado en test.
+- **`CI-CALC-teoremas`**: verificado que su test ya aserta `sello.veredicto == VERIFICADO`
+  (`test_circuits_ci27_teoremas.py`); con el alias `calc_teoremas` de §25, la ficha queda
+  cerrada sin más trabajo.
+- **Catálogo**: la cabecera de la fila CI-6 ya no abre con la auditoría de 2026-11-12
+  («no cerrada») sino con el veredicto vigente de cierre con desviaciones.
