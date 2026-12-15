@@ -84,10 +84,16 @@ from academic_core.domain.circuits.mna.jfet import (
     jfet_terminal_currents,
 )
 from academic_core.domain.circuits.mna.mosfet import (
+    MODEL_L2,
     MOSParams,
     extract_mosfet_params,
     mos_jacobian,
     mos_terminal_currents,
+)
+from academic_core.domain.circuits.mna.mosfet_nivel2 import (
+    mos2_junction_charges,
+    mos2_meyer_caps,
+    mos2_von,
 )
 from academic_core.domain.circuits.mna.nonlinear import (
     ATOL,
@@ -261,6 +267,7 @@ class TransientContinuation:
     dyn_l: dict
     dyn_q: dict = field(default_factory=dict)
     dyn_qd: dict = field(default_factory=dict)
+    dyn_qm: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -807,6 +814,10 @@ class _TransientSystem:
         )
         self.mos_models = {c.ref.upper(): mosfets[c.ref.upper()]
                            for c in self.mos_list}
+        # MOS L2 con cargas de transitorio (Meyer + uniones de sustrato,
+        # puerto de mos2load.c); L1/EKV siguen estaticos (declarado)
+        self.mos_charge_models = {ref: mp for ref, mp in self.mos_models.items()
+                                  if mp.model == MODEL_L2}
 
         self.jfet_list = sorted(
             (c for c in problem.circuit.components
@@ -902,6 +913,75 @@ class _TransientSystem:
                           ctx.multiply(a2, self._dyn({}, dyn_l, ref, 1, "iL"))))
         return req, veq, "BDF2"
 
+    def _mos_charge_state(self, mp, vd, vg, vs, vb, prev, ctx):
+        """Cargas MOS2 en (vd,vg,vs,vb) dado el estado previo (o None).
+
+        Devuelve ((Qgs,Qgd,Qgb,Qbd,Qbs), (Sgs,Sgd,Sgb,Cbd,Cbs),
+        (CmGs,CmGd,CmGb), (Vgs,Vgd,Vgb,Vbd,Vbs)) en marco normalizado, o
+        None si no finito. Las cargas de Meyer usan la actualizacion
+        incremental de ngspice (mos2load.c): Q = Qprev + (V-Vprev)*(C(x) +
+        C(previo) + solape); sin previo (arranque TRANOP) Qprev =
+        (2*C(x)+solape)*V. Las de union son funciones verdaderas Q(V)."""
+
+
+        s = Decimal(1) if mp.polarity == "NMOS" else Decimal(-1)
+        vgs_n = ctx.multiply(s, ctx.subtract(vg, vs))
+        vgd_n = ctx.multiply(s, ctx.subtract(vg, vd))
+        vgb_n = ctx.multiply(s, ctx.subtract(vg, vb))
+        vbd_n = ctx.multiply(s, ctx.subtract(vb, vd))
+        vbs_n = ctx.multiply(s, ctx.subtract(vb, vs))
+        cm = mos2_meyer_caps(vd, vg, vs, vb, mp, ctx)
+        if cm is None:
+            return None
+        jc = mos2_junction_charges(vbd_n, vbs_n, mp, ctx)
+        if jc is None:
+            return None
+        (qbd, cbd), (qbs, cbs) = jc
+        ov = (ctx.multiply(mp.Cgso, mp.W), ctx.multiply(mp.Cgdo, mp.W),
+              ctx.multiply(mp.Cgbo, mp.Le))
+        vs_n = (vgs_n, vgd_n, vgb_n)
+        if prev is None:
+            q_prev = tuple(ctx.multiply(ctx.add(ctx.multiply(Decimal(2), cm[k]), ov[k]), vs_n[k])
+                           for k in range(3))
+            c_prev = cm
+            v_prev = vs_n
+        else:
+            q_prev = prev[0:3]
+            v_prev = prev[10:13]
+            c_prev = prev[15:18]
+        qs = []
+        sums = []
+        for k in range(3):
+            cap_sum = ctx.add(ctx.add(cm[k], c_prev[k]), ov[k])
+            sums.append(cap_sum)
+            qs.append(ctx.add(q_prev[k], ctx.multiply(
+                ctx.subtract(vs_n[k], v_prev[k]), cap_sum)))
+        return ((qs[0], qs[1], qs[2], qbd, qbs),
+                (sums[0], sums[1], sums[2], cbd, cbs),
+                cm, (vgs_n, vgd_n, vgb_n, vbd_n, vbs_n))
+
+    def _chg_comp_mos(self, ref: str, h: Decimal, method: str,
+                      h_prev: Decimal | None, dyn_qm, ctx):
+        """(a0, hist_gs, hist_gd, hist_gb, hist_bd, hist_bs, metodo) MOS2.
+
+        Entradas dyn_qm[ref]: (Q0..Q4, I0..I4, V0..V4, C0..C4)"""
+
+
+        def hist(level, slot):
+            seq = dyn_qm.get(ref, ()) if dyn_qm else ()
+            return seq[level][slot] if level < len(seq) else Decimal(0)
+
+        if method == "BE" or (method == "BDF2" and h_prev is None):
+            a0 = ctx.divide(Decimal(1), h)
+            return (a0, *(ctx.minus(ctx.divide(hist(0, k), h)) for k in range(5)), "BE")
+        if method == "TR":
+            a0 = ctx.divide(Decimal(2), h)
+            return (a0, *(ctx.subtract(ctx.minus(ctx.multiply(a0, hist(0, k))),
+                                       hist(0, 5 + k)) for k in range(5)), "TR")
+        a0, a1, a2, _ = _bdf2_alphas(h, h_prev, ctx)
+        return (a0, *(ctx.add(ctx.multiply(a1, hist(0, k)),
+                              ctx.multiply(a2, hist(1, k))) for k in range(5)), "BDF2")
+
     def _chg_comp(self, ref: str, h: Decimal, method: str,
                   h_prev: Decimal | None, dyn_q, ctx):
         """Charge-current coefficients for one BJT: I = a0*Q(x) + hist.
@@ -949,7 +1029,7 @@ class _TransientSystem:
                             ctx.multiply(a2, hist(1, 0))), "BDF2")
 
     def _comps(self, h: Decimal, method: str, h_prev: Decimal | None,
-               dyn_c, dyn_l, ctx, dyn_q=None, dyn_qd=None):
+               dyn_c, dyn_l, ctx, dyn_q=None, dyn_qd=None, dyn_qm=None):
         """All companion coefficients + effective method per L/C/Q."""
         cap, used = {}, set()
         for c in self.cap_list:
@@ -975,12 +1055,19 @@ class _TransientSystem:
                                                  dyn_qd or {}, ctx)
             chg_d[ref] = (a0, hist_d)
             used.add(m)
-        return cap, ind, used, chg, chg_d
+        chg_m = {}
+        for ref in self.mos_charge_models:
+            _cm = self._chg_comp_mos(ref, h, method, h_prev, dyn_qm or {}, ctx)
+            _seq = (dyn_qm or {}).get(ref, ())
+            _prev = _seq[0] if _seq else None
+            chg_m[ref] = _cm[:-1] + (_prev,)
+            used.add(_cm[-1])
+        return cap, ind, used, chg, chg_d, chg_m
 
     # -- residual ----------------------------------------------------------
     def residual(self, x: tuple[Decimal, ...], t: Decimal,
                  comps, ctx) -> tuple[Decimal, ...] | None:
-        cap, ind, chg, chg_d = comps
+        cap, ind, chg, chg_d, chg_m = comps
         try:
             acc = []
             for i in range(self.n):
@@ -1137,6 +1224,33 @@ class _TransientSystem:
                     idx = self._nidx(pins[pin])
                     if idx is not None:
                         acc[idx] = ctx.add(acc[idx], cur)
+            for ref, mp in self.mos_charge_models.items():
+                pins = self.by_ref[ref].pins
+                vd = self._x_of(x, self._nidx(pins["D"]))
+                vg = self._x_of(x, self._nidx(pins["G"]))
+                vs = self._x_of(x, self._nidx(pins["S"]))
+                vb = self._x_of(x, self._nidx(pins["B"]))
+                _a0m, _hgs, _hgd, _hgb, _hbd, _hbs, _prev_m = chg_m[ref]
+                _st = self._mos_charge_state(mp, vd, vg, vs, vb, _prev_m, ctx)
+                if _st is None:
+                    return None
+                (_qs, _sums, _cm, _vs_n) = _st
+                _s = Decimal(1) if mp.polarity == "NMOS" else Decimal(-1)
+                _igs = ctx.add(ctx.multiply(_a0m, _qs[0]), _hgs)
+                _igd = ctx.add(ctx.multiply(_a0m, _qs[1]), _hgd)
+                _igb = ctx.add(ctx.multiply(_a0m, _qs[2]), _hgb)
+                _ibd = ctx.add(ctx.multiply(_a0m, _qs[3]), _hbd)
+                _ibs = ctx.add(ctx.multiply(_a0m, _qs[4]), _hbs)
+                for pin, cur in (("G", ctx.multiply(_s, ctx.add(ctx.add(_igs, _igd), _igb))),
+                                 ("S", ctx.add(ctx.minus(ctx.multiply(_s, _igs)),
+                                               ctx.minus(ctx.multiply(_s, _ibs)))),
+                                 ("D", ctx.add(ctx.minus(ctx.multiply(_s, _igd)),
+                                               ctx.minus(ctx.multiply(_s, _ibd)))),
+                                 ("B", ctx.add(ctx.minus(ctx.multiply(_s, _igb)),
+                                               ctx.multiply(_s, ctx.add(_ibd, _ibs))))):
+                    idx = self._nidx(pins[pin])
+                    if idx is not None:
+                        acc[idx] = ctx.add(acc[idx], cur)
             for ref in self.jfet_models:
                 jp = self.jfet_models[ref]
                 pins = self.by_ref[ref].pins
@@ -1162,7 +1276,7 @@ class _TransientSystem:
     # -- jacobian ----------------------------------------------------------
     def jacobian(self, x: tuple[Decimal, ...], comps, ctx,
                  ) -> list[list[Decimal]] | None:
-        cap, ind, chg, chg_d = comps
+        cap, ind, chg, chg_d, chg_m = comps
         try:
             rows = [list(r) for r in self.a0]
             for c in self.cap_list:
@@ -1323,6 +1437,32 @@ class _TransientSystem:
                             continue
                         rows[n_r][n_c] = ctx.add(rows[n_r][n_c],
                                                  mj[r_i][c_j])
+            for ref, mp in self.mos_charge_models.items():
+                pins = self.by_ref[ref].pins
+                vd = self._x_of(x, self._nidx(pins["D"]))
+                vg = self._x_of(x, self._nidx(pins["G"]))
+                vs = self._x_of(x, self._nidx(pins["S"]))
+                vb = self._x_of(x, self._nidx(pins["B"]))
+                _a0m, _h1, _h2, _h3, _h4, _h5, _prev_m = chg_m[ref]
+                _st = self._mos_charge_state(mp, vd, vg, vs, vb, _prev_m, ctx)
+                if _st is None:
+                    return None
+                (_qs, _sums, _cm, _vs_n) = _st
+                _idx = {k: self._nidx(pins[k]) for k in ("D", "G", "S", "B")}
+                for (rp, rn), _cap in ((("G", "S"), _sums[0]), (("G", "D"), _sums[1]),
+                                       (("G", "B"), _sums[2]), (("B", "D"), _sums[3]),
+                                       (("B", "S"), _sums[4])):
+                    geq = ctx.multiply(_a0m, _cap)
+                    if not geq:
+                        continue
+                    ip, inn = _idx[rp], _idx[rn]
+                    if ip is not None:
+                        rows[ip][ip] = ctx.add(rows[ip][ip], geq)
+                    if inn is not None:
+                        rows[inn][inn] = ctx.add(rows[inn][inn], geq)
+                    if ip is not None and inn is not None:
+                        rows[ip][inn] = ctx.subtract(rows[ip][inn], geq)
+                        rows[inn][ip] = ctx.subtract(rows[inn][ip], geq)
             for ref in self.jfet_models:
                 jp = self.jfet_models[ref]
                 pins = self.by_ref[ref].pins
@@ -1764,6 +1904,23 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
                 _prov(TransientStatus.INVALID, 0), stats)
         dyn_qd[ref] = [(chd0[0], Decimal(0), vd0, chd0[1])]
 
+    # MOS2 charge history at t=0: Meyer charges seeded as in TRANOP
+    # ((2*C+ov)*V, currents 0); slots (Q0..Q4, I0..I4, V0..V4, C0..C4)
+    dyn_qm: dict[str, list[tuple[Decimal, ...]]] = {}
+    for ref, mp in system.mos_charge_models.items():
+        pins = system.by_ref[ref].pins
+        _st0 = system._mos_charge_state(
+            mp, _node(pins["D"]), _node(pins["G"]), _node(pins["S"]),
+            _node(pins["B"]), None, ctx)
+        if _st0 is None:
+            return _fail(TransientStatus.INVALID, tuple(diagnostics) + (
+                f"{ref}: MOS charges non-finite at t=0",),
+                _prov(TransientStatus.INVALID, 0), stats)
+        (_qs0, _sums0, _cm0, _vs0) = _st0
+        dyn_qm[ref] = [(*_qs0, Decimal(0), Decimal(0), Decimal(0),
+                        Decimal(0), Decimal(0), *_vs0, *_cm0,
+                        _sums0[3], _sums0[4])]
+
     _x_previa = None
     if config.cargas_previas:
         _cp = config.cargas_previas
@@ -1773,6 +1930,9 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
         for ref, hist_qd in (_cp.get("dyn_qd") or {}).items():
             if ref in dyn_qd:
                 dyn_qd[ref] = [tuple(h) for h in hist_qd]
+        for ref, hist_qm in (_cp.get("dyn_qm") or {}).items():
+            if ref in dyn_qm:
+                dyn_qm[ref] = [tuple(h) for h in hist_qm]
         if _cp.get("x") is not None and len(_cp["x"]) == n:
             _x_previa = list(_cp["x"])
 
@@ -1880,6 +2040,26 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
                             f"{ref}: diode charge non-finite at continuation",),
                             _prov(TransientStatus.INVALID, 0), stats)
                     dyn_qd[ref] = [(ch_c[0], Decimal(0), vd_c, ch_c[1])]
+        if system.mos_charge_models:
+            if cont.dyn_qm and set(cont.dyn_qm) == set(dyn_qm):
+                dyn_qm = {k: list(v) for k, v in cont.dyn_qm.items()}
+            else:
+                def _cxm(net):
+                    i = problem.node_index.get(net)
+                    return Decimal(0) if i is None else cont.x[i]
+                for ref, mp in system.mos_charge_models.items():
+                    pins = system.by_ref[ref].pins
+                    _stc = system._mos_charge_state(
+                        mp, _cxm(pins["D"]), _cxm(pins["G"]), _cxm(pins["S"]),
+                        _cxm(pins["B"]), None, ctx)
+                    if _stc is None:
+                        return _fail(TransientStatus.INVALID, tuple(diagnostics) + (
+                            f"{ref}: MOS charges non-finite at continuation",),
+                            _prov(TransientStatus.INVALID, 0), stats)
+                    (_qsc, _sumsc, _cmc, _vsc) = _stc
+                    dyn_qm[ref] = [(*_qsc, Decimal(0), Decimal(0), Decimal(0),
+                                    Decimal(0), Decimal(0), *_vsc, *_cmc,
+                                    _sumsc[3], _sumsc[4])]
         diagnostics.append("continues the integrator history of the previous run")
     elif not _probe and (tr_probe or nonunique):
         delta = ctx.multiply(config.h_init, Decimal("1E-6"))
@@ -1959,6 +2139,54 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
         f = ctx.divide(hn, hpm1)
         return tuple(ctx.add(a, ctx.multiply(ctx.subtract(a, b), f))
                      for a, b in zip(xn, xnm))
+
+    def _fetlim_alpha(x, dx, ctx):
+        """Limitacion estilo DEVfetlim (ngspice) para los MOS con cargas:
+        acota el paso de Newton en VGS/VGD cuando cruza `von` con |dv| > 2Vt,
+        como el `_factor_pnjlim` del motor rapido. Devuelve alpha en (0, 1]."""
+
+
+        alpha = Decimal(1)
+        for ref, mp in system.mos_charge_models.items():
+            pins = system.by_ref[ref].pins
+
+            def _xv(xx, net):
+                i = problem.node_index.get(net)
+                return Decimal(0) if i is None else xx[i]
+
+            vd_, vg_, vs_, vb_ = (_xv(x, pins["D"]), _xv(x, pins["G"]),
+                                  _xv(x, pins["S"]), _xv(x, pins["B"]))
+            von = mos2_von(vd_, vg_, vs_, vb_, mp, ctx)
+            if von is None:
+                continue
+            s = Decimal(1) if mp.polarity == "NMOS" else Decimal(-1)
+            # signo de dx en la misma orientacion que x
+            def _xd(net):
+                i = problem.node_index.get(net)
+                return Decimal(0) if i is None else dx[i]
+
+            for n_hi, n_lo in ((pins["G"], pins["S"]), (pins["G"], pins["D"])):
+                vold = ctx.multiply(s, ctx.subtract(_xv(x, n_hi), _xv(x, n_lo)))
+                dv = ctx.multiply(s, ctx.subtract(_xd(n_hi), _xd(n_lo)))
+                if dv <= 0:
+                    continue
+                vnew = ctx.add(vold, dv)
+                vt = mp.Vtsub
+                if vnew > von and ctx.copy_abs(dv) > 2 * vt:
+                    if vold > 0:
+                        arg = ctx.add(Decimal(1), ctx.divide(dv, vt))
+                        vlim = ctx.add(vold, ctx.multiply(
+                            vt, ctx.ln(arg))) if arg > 0 else von
+                    else:
+                        vlim = ctx.multiply(vt, ctx.ln(ctx.divide(vnew, vt))) \
+                            if vnew > 0 else von
+                    if vlim < vnew:
+                        cand = ctx.divide(ctx.subtract(vlim, vold), dv)
+                        if cand < 0:
+                            cand = Decimal(0)
+                        if cand < alpha:
+                            alpha = cand
+        return alpha
 
     def _y_predict(dyn: dict[str, list], ref: str, slot: int,
                    hn: Decimal, h1: Decimal | None, h2: Decimal | None,
@@ -2060,15 +2288,15 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
         try:
             step_method = "BE" if tr_be_start and not h_hist \
                 else config.method
-            cap_c, ind_c, used, chg_c, chg_d_c = system._comps(
-                h, step_method, hpm, dyn_c, dyn_l, ctx, dyn_q, dyn_qd)
+            cap_c, ind_c, used, chg_c, chg_d_c, chg_m_c = system._comps(
+                h, step_method, hpm, dyn_c, dyn_l, ctx, dyn_q, dyn_qd, dyn_qm)
         except (Overflow, InvalidOperation):
             return _fail(TransientStatus.DIVERGED,
                          tuple(diagnostics) + (
                              "companion evaluation non-finite",),
                          _prov(TransientStatus.DIVERGED, len(t_hist) - 1),
                          stats)
-        comps = (cap_c, ind_c, chg_c, chg_d_c)
+        comps = (cap_c, ind_c, chg_c, chg_d_c, chg_m_c)
         if "BE" in used:
             pass  # startup/method fallback recorded below
         t_next = ctx.add(t_n, h)
@@ -2169,7 +2397,7 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
                 newton_ok = True
                 break
             cur = max(final_pair)
-            alpha = Decimal(1)
+            alpha = _fetlim_alpha(x, dx, ctx) if system.mos_charge_models else Decimal(1)
             accepted = None
             accepted_f = None
             trials: list | None = [] if observer is not None else None
@@ -2444,6 +2672,23 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
                 a0q, hist_q = chg_d_c[ref]
                 iq_a = ctx.add(ctx.multiply(a0q, ch_a[0]), hist_q)
                 new_dyn_qd[ref] = (ch_a[0], iq_a, vd_a, ch_a[1])
+            new_dyn_qm: dict[str, tuple[Decimal, ...]] = {}
+            for ref, mp in system.mos_charge_models.items():
+                pins = system.by_ref[ref].pins
+                _vd_a = system._x_of(x, system._nidx(pins["D"]))
+                _vg_a = system._x_of(x, system._nidx(pins["G"]))
+                _vs_a = system._x_of(x, system._nidx(pins["S"]))
+                _vb_a = system._x_of(x, system._nidx(pins["B"]))
+                _prev_a = dyn_qm[ref][0] if dyn_qm.get(ref) else None
+                _st_a = system._mos_charge_state(mp, _vd_a, _vg_a, _vs_a,
+                                                 _vb_a, _prev_a, ctx)
+                (_qs_a, _sums_a, _cm_a, _vs_a_n) = _st_a
+                _a0m_a, _h1a, _h2a, _h3a, _h4a, _h5a, _p_a = chg_m_c[ref]
+                _hs_a = (_h1a, _h2a, _h3a, _h4a, _h5a)
+                _is_a = tuple(ctx.add(ctx.multiply(_a0m_a, _qs_a[k]), _hs_a[k])
+                              for k in range(5))
+                new_dyn_qm[ref] = (*_qs_a, *_is_a, *_vs_a_n, *_cm_a,
+                                   _sums_a[3], _sums_a[4])
             t_hist.append(t_next)
             x_hist.append(x)
             h_hist.append(h)
@@ -2455,6 +2700,8 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
                 dyn_q[ref].insert(0, pair)
             for ref, pair in new_dyn_qd.items():
                 dyn_qd[ref].insert(0, pair)
+            for ref, pair in new_dyn_qm.items():
+                dyn_qm[ref].insert(0, pair)
             stats["accepted"] += 1
             if used == {"BE"} and config.method in ("TR", "BDF2"):
                 stats["be_startup_steps"] += 1
@@ -2538,6 +2785,7 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
             dyn_c={k: tuple(v[:3]) for k, v in dyn_c.items()},
             dyn_l={k: tuple(v[:3]) for k, v in dyn_l.items()},
             dyn_q={k: tuple(v[:3]) for k, v in dyn_q.items()},
-            dyn_qd={k: tuple(v[:3]) for k, v in dyn_qd.items()}),
+            dyn_qd={k: tuple(v[:3]) for k, v in dyn_qd.items()},
+            dyn_qm={k: tuple(v[:3]) for k, v in dyn_qm.items()}),
     )
     return result

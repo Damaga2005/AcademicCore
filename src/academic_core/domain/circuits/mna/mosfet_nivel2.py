@@ -45,7 +45,8 @@ def _sqrt(x, ctx):
 
 def mos2_operating_point(vd, vg, vs, vb, p, ctx, trace=None):
     try:
-        return _mos2(vd, vg, vs, vb, p, ctx)
+        out = _mos2(vd, vg, vs, vb, p, ctx)
+        return None if out is None else out[:7]
     except (Overflow, InvalidOperation, ZeroDivisionError):
         return None
 
@@ -57,10 +58,10 @@ def _mos2(vd, vg, vs, vb, p, ctx):
         inv = _mos2(vs, vg, vd, vb, p, ctx)
         if inv is None:
             return None
-        region, idm_i, gm_i, gds_i, gmb_i, vth_i, vov_i = inv
+        region, idm_i, gm_i, gds_i, gmb_i, vth_i, vov_i, vdsat_i, von_i = inv
         return (region, ctx.minus(idm_i), ctx.minus(gm_i),
                 ctx.subtract(ctx.add(gm_i, gds_i), gmb_i), ctx.minus(gmb_i),
-                vth_i, vov_i)
+                vth_i, vov_i, vdsat_i, von_i)
     lvgs = ctx.multiply(s, ctx.subtract(vg, vs))
     lvds = vds0
     lvbs = ctx.multiply(s, ctx.subtract(vb, vs))
@@ -173,7 +174,7 @@ def _mos2(vd, vg, vs, vb, p, ctx):
         argg = ctx.divide(_ONE, _tmpv)
         vov = ctx.subtract(lvgs, von)
     if lvgs <= vbin and p.Nfs == 0:
-        return (REGION_CUTOFF, _ZERO, _ZERO, _ZERO, _ZERO, vth, vov)
+        return (REGION_CUTOFF, _ZERO, _ZERO, _ZERO, _ZERO, vth, vov, _ZERO, von)
     sarg3 = ctx.multiply(ctx.multiply(sarg1, sarg1), sarg1)
     body = ctx.subtract(ctx.multiply(ctx.multiply(barg, barg), barg), sarg3)
     gdbdv = ctx.multiply(Decimal(2), ctx.multiply(gamasd, ctx.subtract(
@@ -217,7 +218,8 @@ def _mos2(vd, vg, vs, vb, p, ctx):
             arg1 = _sqrt(ctx.add(_ONE, ctx.divide(ctx.multiply(Decimal(4), argv), gammd2)), ctx)
             vdsat = ctx.add(ctx.divide(ctx.subtract(vgsx, vbin), eta),
                             ctx.divide(ctx.multiply(gammd2, ctx.subtract(_ONE, arg1)), Decimal(2)))
-            if vdsat < 0:
+            _clamped = vdsat < 0
+            if _clamped:
                 vdsat = _ZERO
             dsdvgs = ctx.divide(ctx.subtract(_ONE, ctx.divide(_ONE, arg1)), eta)
             dsdvbs = ctx.add(
@@ -228,13 +230,21 @@ def _mos2(vd, vg, vs, vb, p, ctx):
                 ctx.add(ctx.divide(_ONE, arg1), ctx.multiply(factor, dsdvgs)))
     else:
         vdsat = ctx.divide(ctx.subtract(vgsx, vbin), eta)
-        if vdsat < 0:
+        _clamped = vdsat < 0
+        if _clamped:
             vdsat = _ZERO
         dsdvgs, dsdvbs = _ONE, _ZERO
     if p.Vmax and p.Vmax > 0:
         vb_ = _vdsat_baum(vgsx, vbin, phi_min_vbs, gammad, sarg3, p, ueff, eta, ctx)
         if vb_ is not None:
             vdsat = vb_
+            _clamped = False
+    if _clamped:
+        # derivadas coherentes con el clamp (ID=0 en la region): ngspice
+        # deja dsdvgs sin anular tras MAX(vdsat,0) (su gm sale negativo
+        # ahi; su Newton lo tolera por tolerancia de actualizacion, el
+        # nuestro exige descenso de residuo: se anula como en argv<=0)
+        dsdvgs = dsdvbs = _ZERO
     # channel-length modulation (C lines 827-900)
     xlamda = p.Lambda
     dldvgs = dldvds = dldvbs = _ZERO
@@ -312,15 +322,15 @@ def _mos2(vd, vg, vs, vb, p, ctx):
                     ctx.subtract(ctx.subtract(von, vbin),
                                  ctx.multiply(gammad, sarg1)),
                     ctx.exp(_earg)))
-                return (REGION_WEAK, _ZERO, _ZERO, gds0, _ZERO, vth, vov)
-            return (REGION_CUTOFF, _ZERO, _ZERO, _ZERO, _ZERO, vth, vov)
+                return (REGION_WEAK, _ZERO, _ZERO, gds0, _ZERO, vth, vov, vdsat, von)
+            return (REGION_CUTOFF, _ZERO, _ZERO, _ZERO, _ZERO, vth, vov, _ZERO, von)
         gds0 = ctx.multiply(beta1, ctx.subtract(ctx.subtract(lvgs, vbin),
                                                 ctx.multiply(gammad, sarg1)))
-        return (REGION_TRIODE, _ZERO, _ZERO, gds0, _ZERO, vth, vov)
+        return (REGION_TRIODE, _ZERO, _ZERO, gds0, _ZERO, vth, vov, vdsat, von)
     if p.Nfs != 0 and lvgs <= von:
         # subumbral (C line936): corriente de canal exponencial en lvgs-von
         if vdsat <= 0:
-            return (REGION_WEAK, _ZERO, _ZERO, _ZERO, _ZERO, vth, vov)
+            return (REGION_WEAK, _ZERO, _ZERO, _ZERO, _ZERO, vth, vov, vdsat, von)
         vdson = lvds if lvds < vdsat else vdsat
         if lvds > vdsat:
             _barg, _dbrgdb, _body, _gdbdv = bsarg, dbsrdb, bodys, gdbdvs
@@ -369,7 +379,7 @@ def _mos2(vd, vg, vs, vb, p, ctx):
         vals = (cdrain, gm, gds, gmbs, vth, vov)
         if not all(v.is_finite() for v in vals):
             return None
-        return (REGION_WEAK, cdrain, gm, gds, ctx.minus(gmbs), vth, vov)
+        return (REGION_WEAK, cdrain, gm, gds, ctx.minus(gmbs), vth, vov, vdsat, von)
     if lvds <= vdsat:
         region = REGION_TRIODE
         core = ctx.subtract(
@@ -421,7 +431,7 @@ def _mos2(vd, vg, vs, vb, p, ctx):
     # el tuple compartido lleva gmb_num = dIDM/dVSB (marco VSB, como L1:
     # dID/dVB = -gmb_num); el gmbs de arriba es dIDM/dLVBS (marco de C,
     # LVBS = -VSB), asi que se devuelve negado (verificado por FD)
-    return (region, cdrain, gm, gds, ctx.minus(gmbs), vth, vov)
+    return (region, cdrain, gm, gds, ctx.minus(gmbs), vth, vov, vdsat, von)
 
 
 def _baum_xlamda(p, ueff, lvds, vdsat, argv, gammad, bsarg, sarg1, sarg3,
@@ -524,3 +534,107 @@ def _vdsat_baum(vgsx, vbin, phi_min_vbs, gammad, sarg3, p, ueff, eta, ctx):
         return None
     vdsat = ctx.subtract(ctx.multiply(xvalid, xvalid), phi_min_vbs)
     return vdsat if vdsat > 0 else _ZERO
+
+# ------------------------------------------------- cargas MOS2 (Meyer) -----
+# Puerto de DEVqmeyer (devsup.c) + capacidades de solape, y cargas de
+# deplexion de las uniones B-D/B-S (mos2load.c line1043): devuelven las
+# capacidades totales en el punto dado, en marco normalizado por polaridad
+# (vgs/vgd/vgb con el signo de s). Las usa el transitorio (mna/transient).
+
+def _qmeyer(vgs, vgd, von, vdsat, phi, cox_t, ctx):
+    """(capgs, capgd, capgb) totales de Meyer (sin solapes), como devsup.c."""
+    vdst = vdsat if vdsat > Decimal("0.025") else Decimal("0.025")
+    vgst = ctx.subtract(vgs, von)
+    if vgst <= ctx.minus(phi):
+        return (_ZERO, _ZERO, ctx.divide(cox_t, Decimal(2)))
+    if vgst <= ctx.minus(ctx.divide(phi, Decimal(2))):
+        return (_ZERO, _ZERO,
+                ctx.divide(ctx.minus(ctx.multiply(vgst, cox_t)),
+                           ctx.multiply(Decimal(2), phi)))
+    if vgst <= 0:
+        capgb = ctx.divide(ctx.minus(ctx.multiply(vgst, cox_t)),
+                           ctx.multiply(Decimal(2), phi))
+        capgs = ctx.add(ctx.divide(ctx.multiply(vgst, cox_t),
+                                   ctx.multiply(Decimal("1.5"), phi)),
+                        ctx.divide(cox_t, Decimal(3)))
+        vds = ctx.subtract(vgs, vgd)
+        if vds >= vdst:
+            return (capgs, _ZERO, capgb)
+        vddif = ctx.subtract(ctx.multiply(Decimal(2), vdst), vds)
+        vddif1 = ctx.subtract(vdst, vds)
+        vddif2 = ctx.multiply(vddif, vddif)
+        capgd = ctx.multiply(capgs, ctx.subtract(
+            _ONE, ctx.divide(ctx.multiply(vdst, vdst), vddif2)))
+        capgs = ctx.multiply(capgs, ctx.subtract(
+            _ONE, ctx.divide(ctx.multiply(vddif1, vddif1), vddif2)))
+        return (capgs, capgd, capgb)
+    vds = ctx.subtract(vgs, vgd)
+    if vdst <= vds:
+        return (ctx.divide(cox_t, Decimal(3)), _ZERO, _ZERO)
+    vddif = ctx.subtract(ctx.multiply(Decimal(2), vdst), vds)
+    vddif1 = ctx.subtract(vdst, vds)
+    vddif2 = ctx.multiply(vddif, vddif)
+    capgd = ctx.divide(ctx.multiply(cox_t, ctx.subtract(
+        _ONE, ctx.divide(ctx.multiply(vdst, vdst), vddif2))), Decimal(3))
+    capgs = ctx.divide(ctx.multiply(cox_t, ctx.subtract(
+        _ONE, ctx.divide(ctx.multiply(vddif1, vddif1), vddif2))), Decimal(3))
+    return (capgs, capgd, _ZERO)
+
+
+def mos2_meyer_caps(vd, vg, vs, vb, p, ctx):
+    """(capgs, capgd, capgb) de Meyer (F, sin solapes) en el punto dado, o
+    None si no finito. Marco normalizado por polaridad. Los solapes
+    (Cgso·W, Cgdo·W, Cgbo·Le) se suman en el transitorio, donde la
+    capacidad efectiva de ngspice es C(x)+C(previo)+solape."""
+    try:
+        s = _sign(p.polarity)
+        vds0 = ctx.multiply(s, ctx.subtract(vd, vs))
+        if vds0 < 0:
+            inv = mos2_meyer_caps(vs, vg, vd, vb, p, ctx)
+            if inv is None:
+                return None
+            cgs_i, cgd_i, cgb_i = inv
+            return (cgd_i, cgs_i, cgb_i)
+        op = _mos2(vd, vg, vs, vb, p, ctx)
+        if op is None:
+            return None
+        von, vdsat = op[8], op[7]
+        lvgs = ctx.multiply(s, ctx.subtract(vg, vs))
+        lvds = vds0
+        vgd = ctx.subtract(lvgs, lvds)
+        cox_t = ctx.multiply(ctx.divide(ctx.multiply(Decimal("3.9"), _EPS0),
+                                        p.Tox),
+                             ctx.multiply(p.W, p.Le))
+        capgs, capgd, capgb = _qmeyer(lvgs, vgd, von, vdsat, p.Phi, cox_t, ctx)
+        vals = (capgs, capgd, capgb)
+        if not all(v.is_finite() for v in vals):
+            return None
+        return vals
+    except (Overflow, InvalidOperation, ZeroDivisionError):
+        return None
+
+
+def mos2_junction_charges(vbd_n, vbs_n, p, ctx):
+    """((qbd, cbd), (qbs, cbs)) deplexion de uniones en marco normalizado
+    (vbd_n = s*(VB-VD), vbs_n = s*(VB-VS)); (0,0) sin superficie CBD/CBS."""
+    from academic_core.domain.circuits.mna.diode import depletion_charge
+
+    def _una(v, ctot):
+        if ctot == 0:
+            return (_ZERO, _ZERO)
+        return depletion_charge(v, ctot, p.Pb, p.Mj, p.Fc, ctx)
+
+    try:
+        return (_una(vbd_n, ctx.multiply(p.Cbd, p.Ad)),
+                _una(vbs_n, ctx.multiply(p.Cbs, p.As)))
+    except (Overflow, InvalidOperation, ZeroDivisionError):
+        return None
+
+
+def mos2_von(vd, vg, vs, vb, p, ctx):
+    """von normalizado (post-desplazamiento NFS) en el punto dado, o None."""
+    try:
+        op = _mos2(vd, vg, vs, vb, p, ctx)
+        return None if op is None else op[8]
+    except (Overflow, InvalidOperation, ZeroDivisionError):
+        return None

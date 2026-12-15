@@ -848,19 +848,27 @@ def solve_small_signal_ac(
                 g_mb=gmb,
                 jacobian=jac,
             ))
-            if din:
+            if getattr(mp, "model", "L1") == "L2":
+                # MOS2: Meyer en el OP (2*C(x)+solape: estado0+estado1 del
+                # AC de ngspice) + uniones por superficie, desde el motor
+                from academic_core.domain.circuits.mna.mosfet_nivel2 import (
+                    mos2_meyer_caps,
+                )
+                _cm = mos2_meyer_caps(vd0, vg0, vs0, vb0, mp, ctx)
+                if _cm is None:
+                    return SmallSignalACResult(
+                        status=ACStatus.DIVERGED,
+                        diagnostics=(f"{c.ref}: Meyer no finito en el OP",))
                 s = 1 if mp.polarity == "NMOS" else -1
-                add_caps(c, capacidades.de_mos(din, s * (vb0 - vd0), s * (vb0 - vs0)))
-            elif getattr(mp, "model", "L1") == "L2" and any(
-                    v for v in (mp.Cgso, mp.Cgdo, mp.Cgbo, mp.Cbd, mp.Cbs)):
-                # capacidades nativas L2: totales como en dinamica() (solape
-                # por W/Le, uniones por superficie Ad/As)
-                s = 1 if mp.polarity == "NMOS" else -1
-                din_m = {"CGS": str(mp.Cgso * mp.W), "CGD": str(mp.Cgdo * mp.W),
-                         "CGB": str(mp.Cgbo * mp.Le),
+                din_m = {"CGS": str(2 * _cm[0] + mp.Cgso * mp.W),
+                         "CGD": str(2 * _cm[1] + mp.Cgdo * mp.W),
+                         "CGB": str(2 * _cm[2] + mp.Cgbo * mp.Le),
                          "CBD": str(mp.Cbd * mp.Ad), "CBS": str(mp.Cbs * mp.As),
                          "PB": str(mp.Pb), "MJ": str(mp.Mj), "FC": str(mp.Fc)}
                 add_caps(c, capacidades.de_mos(din_m, s * (vb0 - vd0), s * (vb0 - vs0)))
+            elif din:
+                s = 1 if mp.polarity == "NMOS" else -1
+                add_caps(c, capacidades.de_mos(din, s * (vb0 - vd0), s * (vb0 - vs0)))
         elif t == "J":
             try:
                 jp = extract_jfet_params(c)

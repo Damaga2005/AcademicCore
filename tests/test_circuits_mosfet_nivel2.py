@@ -407,3 +407,155 @@ def test_exporta_nfs():
     circ, _ = parse_spice(net)
     texto = genera_spice(circ)
     assert "NFS=1e11" in texto, texto
+
+def _mos_meyer(w="100 um"):
+    return {"polarity": "NMOS", "Model": "L2",
+            "Kp": Quantity(D("2e-5"), _unit1(KP_DIM)), "Vto": q("1 V"),
+            "Lambda": Quantity(D("0.02"), _unit1(LAMBDA_DIM)), "Phi": q("0.6 V"),
+            "Gamma": q("0.5"), "W": q(w), "Le": q("1 um"), "Tox": q("100 nm")}
+
+
+def _circuito_meyer():
+    c = Circuit("meyer")
+    c.add(Component("V1", "V", q("0 V"), {"+": "in", "-": "0"},
+                    {"wave": {"type": "pulse", "v1": q("0 V"), "v2": q("3 V"),
+                              "td": D("1e-6"), "tr": D("100e-9"), "tf": D("100e-9"),
+                              "width": D("5e-6"), "period": D("1e-5")}}))
+    c.add(Component("V2", "V", q("5 V"), {"+": "vdd", "-": "0"}))
+    c.add(Component("R2", "R", q("1 Mohm"), {"1": "in", "2": "g"}))
+    c.add(Component("R3", "R", q("1 kohm"), {"1": "vdd", "2": "d"}))
+    c.add(Component("C1", "C", q("10 pF"), {"1": "d", "2": "0"}))
+    p = _mos_meyer()
+    p["Vt"] = q("25.864917007157467 mV")
+    c.add(Component("M1", "M", None, {"D": "d", "G": "g", "S": "0", "B": "0"}, p))
+    return c
+
+
+@pytest.mark.skipif(_exe() is None, reason="ngspice no esta instalado")
+def test_meyer_caps_contra_ngspice():
+    # @m1[cgs/cgd/cgb] de ngspice en AC = 2*C_meyer + solape (estado0+estado1
+    # de mos2load en modo AC/transitorio)
+    import re
+
+    from academic_core.domain.circuits.mna.mosfet import CAP_PER_WIDTH_DIM
+    from academic_core.domain.circuits.mna.mosfet_nivel2 import mos2_meyer_caps
+
+    p = _params({"Cgso": Quantity(D("1e-7"), _unit1(CAP_PER_WIDTH_DIM)),
+                 "Cgdo": Quantity(D("2e-7"), _unit1(CAP_PER_WIDTH_DIM)),
+                 "Cgbo": Quantity(D("3e-7"), _unit1(CAP_PER_WIDTH_DIM))})
+    ctx = make_context()
+    for vg, vd in (("0", "0"), ("0.5", "0.2"), ("0.8", "2"), ("1.5", "0.5"),
+                   ("2", "3"), ("2", "0.1"), ("0.3", "1")):
+        net = (f"t\nVd d 0 {vd}\nVg g 0 {vg}\nM1 d g 0 0 MM W=10u L=1u\n"
+               ".model MM NMOS LEVEL=2 KP=2e-5 VTO=1 LAMBDA=0.02 PHI=0.6 GAMMA=0.5 "
+               "TOX=1e-7 CGSO=1e-7 CGDO=2e-7 CGBO=3e-7\n"
+               ".ac lin 1 1k 1k\n.control\nrun\nprint @m1[cgs] @m1[cgd] @m1[cgb]\n.endc\n.end\n")
+        with tempfile.TemporaryDirectory() as td:
+            ruta = Path(td) / "c.cir"
+            ruta.write_text(net, encoding="utf-8")
+            out = subprocess.run([_exe(), "-b", str(ruta)], capture_output=True,
+                                 text=True, timeout=180).stdout
+        ng = {}
+        for k in ("cgs", "cgd", "cgb"):
+            m = re.search(rf"@m1\[{k}\]\s*=\s*([-\d.eE+]+)", out)
+            assert m, out[-400:]
+            ng[k] = D(m.group(1))
+        from decimal import localcontext
+        with localcontext() as c60:
+            c60.prec = 60
+            cm = mos2_meyer_caps(D(vd), D(vg), D(0), D(0), p, ctx)
+        assert cm is not None
+        mio = (2 * cm[0] + p.Cgso * p.W, 2 * cm[1] + p.Cgdo * p.W,
+               2 * cm[2] + p.Cgbo * p.Le)
+        for mio_v, suyo in zip(mio, (ng["cgs"], ng["cgd"], ng["cgb"])):
+            assert abs(mio_v - suyo) <= D("0.01") * abs(suyo), (vg, vd, mio_v, suyo)
+
+
+def test_meyer_transitorio_rapido_contra_exacto():
+    from academic_core.domain.circuits.mna import rapido as R
+    from academic_core.domain.circuits.mna.transient import (
+        TransientConfig,
+        solve_transient,
+    )
+
+    c = _circuito_meyer()
+    sis = R.ensambla(c)
+    ini = R.estado_inicial(sis, "dc", t0=0.0)
+    tr = R.transitorio(sis, 5e-9, 4000, "BE", ini, 0.0)
+    cfg = TransientConfig("BE", D("20e-6"), D("5e-9"), D("5e-9"), D("5e-9"),
+                          D("1e-6"), D("1e-12"), False)
+    ex = solve_transient(c, cfg)
+    assert str(ex.status) == "TransientStatus.COMPLETED"
+    yr = tr.nudo("d")
+    ye = [float(v) for v in ex.node_trajectories["d"]]
+    assert len(yr) == len(ye)
+    peor = max(abs(a - b) for a, b in zip(yr, ye))
+    assert peor <= 1e-3, f"difieren hasta {peor} V"
+
+
+@pytest.mark.skipif(_exe() is None, reason="ngspice no esta instalado")
+def test_meyer_transitorio_contra_ngspice():
+    import bisect
+
+    from academic_core.domain.circuits.mna.transient import (
+        TransientConfig,
+        solve_transient,
+    )
+
+    c = _circuito_meyer()
+    cfg = TransientConfig("BE", D("20e-6"), D("2e-9"), D("2e-9"), D("2e-9"),
+                          D("1e-6"), D("1e-12"), False)
+    r = solve_transient(c, cfg)
+    assert str(r.status) == "TransientStatus.COMPLETED"
+    ts = [float(t) for t in r.times]
+    ys = [float(v) for v in r.node_trajectories["d"]]
+    net = ("t\nV2 vdd 0 5\nR2 in g 1Meg\nR3 vdd d 1k\nC1 d 0 10p\n"
+           "M1 d g 0 0 MM W=100u L=1u\n"
+           ".model MM NMOS LEVEL=2 KP=2e-5 VTO=1 LAMBDA=0.02 PHI=0.6 GAMMA=0.5 TOX=1e-7\n"
+           "V1 in 0 PULSE(0 3 1e-06 100e-09 100e-09 5e-06 1e-05)\n"
+           ".tran 5n 20u 0 5n\n")
+    with tempfile.TemporaryDirectory() as td:
+        ruta = Path(td) / "c.cir"
+        datos = Path(td) / "out.txt"
+        ruta.write_text(net + f".control\nrun\nwrdata {datos} v(d)\n.endc\n.end\n",
+                        encoding="utf-8")
+        subprocess.run([_exe(), "-b", str(ruta)], capture_output=True, timeout=300)
+        filas = []
+        for ln in datos.read_text(encoding="utf-8").splitlines():
+            trozos = ln.split()
+            if len(trozos) >= 2:
+                try:
+                    filas.append((float(trozos[0]), float(trozos[1])))
+                except ValueError:
+                    pass
+    assert len(filas) > 100
+    peor = 0.0
+    for t_ng, v_ng in filas:
+        i = bisect.bisect_left(ts, t_ng)
+        if i == 0:
+            v_ex = ys[0]
+        elif i >= len(ts):
+            v_ex = ys[-1]
+        else:
+            t0, t1 = ts[i - 1], ts[i]
+            v_ex = ys[i - 1] + (ys[i] - ys[i - 1]) * (t_ng - t0) / (t1 - t0) if t1 > t0 else ys[i]
+        peor = max(peor, abs(v_ex - v_ng))
+    # BE a 2 ns con flancos de 100 ns: truncacion medida ~0,04 V en el drenador
+    assert peor <= 0.05, f"difieren hasta {peor} V"
+
+
+def test_ac_meyer_rapido_contra_exacto():
+    c = Circuit("meyerac")
+    c.add(Component("V1", "V", q("2 V"), {"+": "g", "-": "0"}, {"ac": q("1 V")}))
+    c.add(Component("V2", "V", q("5 V"), {"+": "vdd", "-": "0"}))
+    c.add(Component("R3", "R", q("1 kohm"), {"1": "vdd", "2": "d"}))
+    c.add(Component("M1", "M", None, {"D": "d", "G": "g", "S": "0", "B": "0"},
+                    _mos_meyer()))
+    params = {"f1": "1e3", "f2": "1e9", "n": 10, "fuente": "V1",
+              "entrada": "g", "salida": "d"}
+    rap = corre(c, Analisis("AC", dict(params, motor="rapido")))
+    ex = corre(c, Analisis("AC", dict(params, motor="exacto")))
+    assert len(rap.puntos) == len(ex.puntos)
+    for (fr, mr), (_fe, me) in zip(rap.puntos, ex.puntos):
+        assert abs(float(mr) - float(me)) <= 0.05, (
+            f"a {fr} Hz: rápido {mr} dB frente a exacto {me} dB")

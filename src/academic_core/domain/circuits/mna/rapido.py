@@ -379,21 +379,30 @@ def matriz_ac(sis: SistemaRapido, f_hz: float, x_op: list | None = None,
                 raise SingularRapido("linealización en el OP no finita para la CA rápida")
             bloques = ev[1]
         _sella_bloques(filas, bloques)
-        # MOS2: capacidades de pequena senal (solapes + uniones con Fc)
+        # MOS2: capacidades de pequena senal (Meyer 2*C+solape en el OP +
+        # uniones con Fc, como la pequena senal exacta)
         for d in sis.dispositivos:
-            if d.tipo == "M" and getattr(d.p, "model", "L1") == "L2" and (
-                    d.p.Cgso or d.p.Cgdo or d.p.Cgbo or d.p.Cbd or d.p.Cbs):
+            if d.tipo == "M" and getattr(d.p, "model", "L1") == "L2":
                 from academic_core.domain.circuits.mna.rapido_no_lineal import (
                     _deplexion_f,
+                    _mos2_meyer_caps_f,
                     _v as _vv3,
                 )
                 _s3 = 1.0 if d.p.polarity == "NMOS" else -1.0
-                if d.p.Cgso:
-                    _sella_c(filas, d.idx[1], d.idx[2], 1j * w * d.p.Cgso * d.p.W)
-                if d.p.Cgdo:
-                    _sella_c(filas, d.idx[1], d.idx[0], 1j * w * d.p.Cgdo * d.p.W)
-                if d.p.Cgbo:
-                    _sella_c(filas, d.idx[1], d.idx[3], 1j * w * d.p.Cgbo * d.p.Le)
+                _cmf = _mos2_meyer_caps_f(
+                    _vv3(_xo, d.idx[0]), _vv3(_xo, d.idx[1]),
+                    _vv3(_xo, d.idx[2]), _vv3(_xo, d.idx[3]), d.p)
+                if _cmf is None:
+                    raise SingularRapido("Meyer no finita en el OP")
+                _cgs_t = 2.0 * _cmf[0] + (d.p.Cgso or 0.0) * d.p.W
+                _cgd_t = 2.0 * _cmf[1] + (d.p.Cgdo or 0.0) * d.p.W
+                _cgb_t = 2.0 * _cmf[2] + (d.p.Cgbo or 0.0) * d.p.Le
+                if _cgs_t:
+                    _sella_c(filas, d.idx[1], d.idx[2], 1j * w * _cgs_t)
+                if _cgd_t:
+                    _sella_c(filas, d.idx[1], d.idx[0], 1j * w * _cgd_t)
+                if _cgb_t:
+                    _sella_c(filas, d.idx[1], d.idx[3], 1j * w * _cgb_t)
                 if d.p.Cbd and d.p.Ad:
                     _vbd = _s3 * (_vv3(_xo, d.idx[3]) - _vv3(_xo, d.idx[0]))
                     _cbd = _deplexion_f(_vbd, d.p.Cbd * d.p.Ad, d.p.Pb, d.p.Mj,
@@ -779,7 +788,8 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
         _idx_cargas = [i for i, d in enumerate(sis.dispositivos)
                        if (d.tipo == "Q" and d.p.con_cargas)
                        or (d.tipo == "D" and (d.p.Tt is not None or d.p.Cjo is not None
-                                               or d.p.Cjsw is not None))]
+                                               or d.p.Cjsw is not None))
+                       or (d.tipo == "M" and getattr(d.p, "model", "L1") == "L2")]
         if _idx_cargas:
             _a0c = (2.0 if metodo == "TR" else 1.0) / h
 
@@ -804,6 +814,27 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
                         else:
                             hist_q = -prev[0] / h
                         out[i] = (q_, _a0c * q_ + hist_q, c_)
+                        continue
+                    if d.tipo == "M":
+                        from academic_core.domain.circuits.mna.rapido_no_lineal import (
+                            _mos_charge_state_f,
+                        )
+                        _st = _mos_charge_state_f(
+                            _vvf(xx, d.idx[0]), _vvf(xx, d.idx[1]),
+                            _vvf(xx, d.idx[2]), _vvf(xx, d.idx[3]), d.p, prev)
+                        if _st is None:
+                            return None
+                        (_qs_, _sums_, _cm_, _vsn_) = _st
+                        if prev is None:
+                            _hs = (0.0, 0.0, 0.0, 0.0, 0.0)
+                        elif metodo == "TR":
+                            _hs = tuple(-_a0c * prev[k] - prev[5 + k] for k in range(5))
+                        else:
+                            _hs = tuple(-prev[k] / h for k in range(5))
+                        _is_ = tuple(_a0c * _qs_[k] + _hs[k] for k in range(5))
+                        out[i] = (*_qs_, *_is_, *_vsn_, *_cm_,
+                                  _sums_[3], _sums_[4],
+                                  _sums_[0], _sums_[1], _sums_[2])
                         continue
                     ch = _bjt_cargas_f(_vvf(xx, d.idx[0]), _vvf(xx, d.idx[1]),
                                        _vvf(xx, d.idx[2]), d.p)
@@ -845,6 +876,28 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
                             bloques_c.append(((d.idx[0], d.idx[1]),
                                               (d.idx[0], d.idx[1]),
                                               ((g_, -g_), (-g_, g_))))
+                        continue
+                    if d.tipo == "M":
+                        sgn = 1.0 if d.p.polarity == "NMOS" else -1.0
+                        (_q1, _q2, _q3, _q4, _q5,
+                         igs_, igd_, igb_, ibd_, ibs_,
+                         _v1, _v2, _v3, _v4, _v5,
+                         _c1, _c2, _c3, cbd_, cbs_,
+                         sum_gs, sum_gd, sum_gb) = est
+                        _sum(d.idx[1], sgn * (igs_ + igd_ + igb_))
+                        _sum(d.idx[2], -sgn * igs_ - sgn * ibs_)
+                        _sum(d.idx[0], -sgn * igd_ - sgn * ibd_)
+                        _sum(d.idx[3], -sgn * igb_ + sgn * (ibd_ + ibs_))
+                        for (ip_, in_), ceq_ in (
+                                ((d.idx[1], d.idx[2]), sum_gs),
+                                ((d.idx[1], d.idx[0]), sum_gd),
+                                ((d.idx[1], d.idx[3]), sum_gb),
+                                ((d.idx[3], d.idx[0]), cbd_),
+                                ((d.idx[3], d.idx[2]), cbs_)):
+                            g_ = _a0c * ceq_
+                            if g_:
+                                bloques_c.append(((ip_, in_), (ip_, in_),
+                                                  ((g_, -g_), (-g_, g_))))
                         continue
                     (qbe_, qbc_, ibe_, ibc_, _c) = est
                     sgn = 1.0 if d.p.polarity == "NPN" else -1.0
@@ -896,6 +949,19 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
                         raise SingularRapido("cargas de unión no finitas en el estado inicial")
                     dyn_qf[i] = (ch0[0], 0.0)
                     continue
+                if d.tipo == "M":
+                    from academic_core.domain.circuits.mna.rapido_no_lineal import (
+                        _mos_charge_state_f,
+                    )
+                    _st0 = _mos_charge_state_f(
+                        _vvf(x, d.idx[0]), _vvf(x, d.idx[1]),
+                        _vvf(x, d.idx[2]), _vvf(x, d.idx[3]), d.p, None)
+                    if _st0 is None:
+                        raise SingularRapido("cargas MOS no finitas en el estado inicial")
+                    (_qs0, _sums0, _cm0, _vsn0) = _st0
+                    dyn_qf[i] = (*_qs0, 0.0, 0.0, 0.0, 0.0, 0.0, *_vsn0,
+                                 *_cm0, _sums0[3], _sums0[4])
+                    continue
                 ch0 = _bjt_cargas_f(_vvf(x, d.idx[0]), _vvf(x, d.idx[1]),
                                     _vvf(x, d.idx[2]), d.p)
                 if ch0 is None:
@@ -931,7 +997,7 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
                     _est = _en(x)
                     if _est is not None:
                         for i, _e in _est.items():
-                            dyn_qf[i] = _e[:-1]
+                            dyn_qf[i] = _e[:20] if sis.dispositivos[i].tipo == "M" else _e[:-1]
             except SinConvNL as exc:
                 raise SingularRapido(
                     f"paso {paso} del transitorio rápido sin convergencia: {exc}") from None

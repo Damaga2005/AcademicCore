@@ -725,15 +725,27 @@ def _jfet_f(vd, vg, vs, p):
 # subumbral; los diodos de sustrato van en _mos_f). Devuelve (IDM, gm, gds, gmb_num)
 # en el marco normalizado, como _mos_punto.
 
-def _mos2_punto_f(vd, vg, vs, vb, p):
+def _mos2_punto_f(vd, vg, vs, vb, p, _extra=False):
     s = 1.0 if p.polarity == "NMOS" else -1.0
     vds0 = s * (vd - vs)
     if vds0 < 0:
+        if _extra:
+            inv = _mos2_punto_f(vs, vg, vd, vb, p, True)
+            if inv is None:
+                return None
+            (_vi, _von_i, _vdsat_i) = inv
+            idm_i, gm_i, gds_i, gmb_i = _vi
+            return ((-idm_i, -gm_i, gm_i + gds_i - gmb_i, -gmb_i), _von_i, _vdsat_i)
         inv = _mos2_punto_f(vs, vg, vd, vb, p)
         if inv is None:
             return None
         idm_i, gm_i, gds_i, gmb_i = inv
         return (-idm_i, -gm_i, gm_i + gds_i - gmb_i, -gmb_i)
+    von = 0.0
+    vdsat = 0.0
+
+    def _ret(_vals):
+        return (_vals, von, vdsat) if _extra else _vals
     lvgs = s * (vg - vs)
     lvds = vds0
     lvbs = s * (vb - vs)
@@ -826,7 +838,7 @@ def _mos2_punto_f(vd, vg, vs, vb, p):
         von += _tmpv
         argg = 1.0 / _tmpv if _tmpv else 0.0
     if lvgs <= vbin and not p.Nfs:
-        return (0.0, 0.0, 0.0, 0.0)
+        return _ret((0.0, 0.0, 0.0, 0.0))
     sarg3 = sarg1 ** 3
     sbiarg = _sq(phi)
     body = barg ** 3 - sarg3
@@ -862,17 +874,23 @@ def _mos2_punto_f(vd, vg, vs, vb, p):
         else:
             arg1 = _sq(1.0 + 4.0 * argv / gammd2)
             vdsat = (vgsx - vbin) / eta + gammd2 * (1.0 - arg1) / 2.0
+            _clamped = vdsat < 0
             vdsat = max(vdsat, 0.0)
             dsdvgs = (1.0 - 1.0 / arg1) / eta
             dsdvbs = (gammad * (1.0 - arg1) + 2.0 * argv / (gammad * arg1)) / eta * dgdvbs \
                 + 1.0 / arg1 + factor * dsdvgs
     else:
-        vdsat = max((vgsx - vbin) / eta, 0.0)
+        vdsat = (vgsx - vbin) / eta
+        _clamped = vdsat < 0
+        vdsat = max(vdsat, 0.0)
         dsdvgs, dsdvbs = 1.0, 0.0
     if p.Vmax and p.Vmax > 0:
         vb_ = _vdsat_baum_f(vgsx, vbin, phi_min_vbs, gammad, sarg3, p, ueff, eta)
         if vb_ is not None:
             vdsat = vb_
+            _clamped = False
+    if _clamped:
+        dsdvgs = dsdvbs = 0.0
     xlamda = p.Lambda
     dldvgs = dldvds = dldvbs = 0.0
     bodys = body
@@ -933,14 +951,14 @@ def _mos2_punto_f(vd, vg, vs, vb, p):
         if lvgs <= von:
             if p.Nfs:
                 _earg = max(argg * (lvgs - von), -700.0)
-                return (0.0, 0.0, beta1 * (von - vbin - gammad * sarg1)
-                        * _exp(_earg), 0.0)
-            return (0.0, 0.0, 0.0, 0.0)
-        return (0.0, 0.0, beta1 * (lvgs - vbin - gammad * sarg1), 0.0)
+                return _ret((0.0, 0.0, beta1 * (von - vbin - gammad * sarg1)
+                        * _exp(_earg), 0.0))
+            return _ret((0.0, 0.0, 0.0, 0.0))
+        return _ret((0.0, 0.0, beta1 * (lvgs - vbin - gammad * sarg1), 0.0))
     if p.Nfs and lvgs <= von:
         # subumbral (como el Decimal)
         if vdsat <= 0:
-            return (0.0, 0.0, 0.0, 0.0)
+            return _ret((0.0, 0.0, 0.0, 0.0))
         vdson = min(vdsat, lvds)
         if lvds > vdsat:
             _barg, _body, _gdbdv = bsarg, bodys, gdbdvs
@@ -967,7 +985,7 @@ def _mos2_punto_f(vd, vg, vs, vb, p):
         vals = (cdrain, gm, gds, -gmbs)
         if not all(math.isfinite(v) for v in vals):
             return None
-        return vals
+        return _ret(vals)
     if lvds <= vdsat:
         core = ((lvgs - vbin - eta * lvds / 2.0) * lvds
                 - gammad * body / 1.5)
@@ -990,7 +1008,102 @@ def _mos2_punto_f(vd, vg, vs, vb, p):
     vals = (cdrain, gm, gds, -gmbs)  # gmb_num en marco VSB (como el Decimal)
     if not all(math.isfinite(v) for v in vals):
         return None
-    return vals
+    return _ret(vals)
+
+
+
+def _qmeyer_f(vgs, vgd, von, vdsat, phi, cox_t):
+    """(capgs, capgd, capgb) de Meyer flotante, como `_qmeyer` Decimal."""
+    vdst = vdsat if vdsat > 0.025 else 0.025
+    vgst = vgs - von
+    if vgst <= -phi:
+        return (0.0, 0.0, cox_t / 2.0)
+    if vgst <= -phi / 2.0:
+        return (0.0, 0.0, -vgst * cox_t / (2.0 * phi))
+    if vgst <= 0:
+        capgb = -vgst * cox_t / (2.0 * phi)
+        capgs = vgst * cox_t / (1.5 * phi) + cox_t / 3.0
+        vds = vgs - vgd
+        if vds >= vdst:
+            return (capgs, 0.0, capgb)
+        vddif = 2.0 * vdst - vds
+        vddif1 = vdst - vds
+        vddif2 = vddif * vddif
+        capgd = capgs * (1.0 - vdst * vdst / vddif2)
+        capgs = capgs * (1.0 - vddif1 * vddif1 / vddif2)
+        return (capgs, capgd, capgb)
+    vds = vgs - vgd
+    if vdst <= vds:
+        return (cox_t / 3.0, 0.0, 0.0)
+    vddif = 2.0 * vdst - vds
+    vddif1 = vdst - vds
+    vddif2 = vddif * vddif
+    capgd = cox_t * (1.0 - vdst * vdst / vddif2) / 3.0
+    capgs = cox_t * (1.0 - vddif1 * vddif1 / vddif2) / 3.0
+    return (capgs, capgd, 0.0)
+
+
+def _mos2_meyer_caps_f(vd, vg, vs, vb, p):
+    """(capgs, capgd, capgb) de Meyer flotantes (sin solapes), o None."""
+    s = 1.0 if p.polarity == "NMOS" else -1.0
+    vds0 = s * (vd - vs)
+    if vds0 < 0:
+        inv = _mos2_meyer_caps_f(vs, vg, vd, vb, p)
+        if inv is None:
+            return None
+        return (inv[1], inv[0], inv[2])
+    r = _mos2_punto_f(vd, vg, vs, vb, p, True)
+    if r is None:
+        return None
+    _vals, von, vdsat = r
+    lvgs = s * (vg - vs)
+    vgd = lvgs - vds0
+    cox_t = (3.9 * 8.854214871e-12 / p.Tox) * p.W * p.Le
+    caps = _qmeyer_f(lvgs, vgd, von, vdsat, p.Phi, cox_t)
+    if not all(math.isfinite(v) for v in caps):
+        return None
+    return caps
+
+
+def _mos_charge_state_f(vd, vg, vs, vb, p, prev):
+    """Como `transient._mos_charge_state` (Decimal) pero flotante."""
+    s = 1.0 if p.polarity == "NMOS" else -1.0
+    vgs_n = s * (vg - vs)
+    vgd_n = s * (vg - vd)
+    vgb_n = s * (vg - vb)
+    vbd_n = s * (vb - vd)
+    vbs_n = s * (vb - vs)
+    cm = _mos2_meyer_caps_f(vd, vg, vs, vb, p)
+    if cm is None:
+        return None
+    fc = p.Fc if p.Fc is not None else 0.5
+    qbd, cbd = (_deplexion_f(vbd_n, p.Cbd * p.Ad, p.Pb, p.Mj, fc)
+               if p.Cbd and p.Ad else (0.0, 0.0))
+    qbs, cbs = (_deplexion_f(vbs_n, p.Cbs * p.As, p.Pb, p.Mj, fc)
+               if p.Cbs and p.As else (0.0, 0.0))
+    ov = (p.Cgso * p.W, p.Cgdo * p.W, p.Cgbo * p.Le)
+    vs_n = (vgs_n, vgd_n, vgb_n)
+    if prev is None:
+        q_prev = tuple((2.0 * cm[k] + ov[k]) * vs_n[k] for k in range(3))
+        c_prev = cm
+        v_prev = vs_n
+    else:
+        q_prev = prev[0:3]
+        v_prev = prev[10:13]
+        c_prev = prev[15:18]
+    qs = []
+    sums = []
+    for k in range(3):
+        cap_sum = cm[k] + c_prev[k] + ov[k]
+        sums.append(cap_sum)
+        qs.append(q_prev[k] + (vs_n[k] - v_prev[k]) * cap_sum)
+    vals = (qs[0], qs[1], qs[2], qbd, qbs, sums[0], sums[1], sums[2],
+            cbd, cbs, cm[0], cm[1], cm[2], vgs_n, vgd_n, vgb_n, vbd_n, vbs_n)
+    if not all(math.isfinite(v) for v in vals):
+        return None
+    return ((qs[0], qs[1], qs[2], qbd, qbs),
+            (sums[0], sums[1], sums[2], cbd, cbs), cm,
+            (vgs_n, vgd_n, vgb_n, vbd_n, vbs_n))
 
 
 def _baum_xlamda_f(p, ueff, lvds, vdsat, argv, gammad, bsarg, sarg1, sarg3,

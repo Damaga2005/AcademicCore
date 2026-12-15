@@ -635,6 +635,7 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
         if sigue is None and continuacion is not None and hay_cargas_gp:
             cargas_previas = {"dyn_q": getattr(continuacion, "dyn_q", {}),
                               "dyn_qd": getattr(continuacion, "dyn_qd", {}),
+                              "dyn_qm": getattr(continuacion, "dyn_qm", {}),
                               "x": continuacion.x} or None
         if motor == "rapido":
             res = _tramo_rapido(_fuentes_del_trozo(circuito, a, b), ics, metodo, h, a, b)
