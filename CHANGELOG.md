@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-16 — AerospaceLab: flota SYS-003, artefactos SYS-004, US76 LCH-002 y biblioteca NASA-7 PRO-001 (283ª capa)
+
+- `mission_fleet_rollup` multi-misión + adaptador de actitud en el rollup fino; PDF GATE 2026 archivados en `docs/labs/sources/gate-2026/` y marcados `in_repo` por el registro; `atmosphere_model="us76"` en Max-Q/MC (exponencial sigue por defecto bit a bit); biblioteca NASA-7 embebida GRI-Mech 3.0 (`thermo_species.py`) + cámara adiabática desde enunciado (H2/O2: 3076,94 K). AS-14b/AS-15 siguen PARCIAL en certificación (sin par oficial). Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-15 — AerospaceLab: eventos de ascenso en enunciados + cosimulación actitud/enlace (282ª capa)
 
 - `ascenso_varias_etapas_con_eventos` integra la secuencia de eventos en el problema de enunciado multietapa con cruce fail-closed del Δv ideal. Nuevo preset `ops_attitude_link_cosimulation` (ops+actitud+enlace+derate) cableado en el panel. AE-LCH-001 y AE-SIM-001 pasan a IMPLEMENTADO (básico) (26/5/3/1); ronda 39 de búsqueda oficial sin promoción (AE-TEL-004 sigue PARCIAL). Puertas sin cambios (14 + 51).

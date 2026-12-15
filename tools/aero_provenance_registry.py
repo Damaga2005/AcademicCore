@@ -14,6 +14,7 @@ Uso: ``py -3 tools/aero_provenance_registry.py [--output RUTA]``
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import pathlib
 import re
@@ -57,6 +58,19 @@ def build_registry(root=ROOT):
         for sha, lines in lines_by_sha.items():
             slot(sha)["doc_occurrences"].append(
                 {"file": rel, "lines": sorted(lines)})
+    archived = 0
+    sources_dir = root / "docs" / "labs" / "sources"
+    if sources_dir.is_dir():
+        for path in sorted(sources_dir.rglob("*")):
+            if not path.is_file():
+                continue
+            raw = path.read_bytes()
+            sha = hashlib.sha256(raw).hexdigest()
+            entry = slot(sha)
+            entry["in_repo"] = True
+            entry.setdefault("archived", []).append(
+                {"path": path.relative_to(root).as_posix(), "bytes": len(raw)})
+            archived += 1
     ordered = [entries[sha] for sha in sorted(entries)]
     for entry in ordered:
         entry["matrix"].sort(key=lambda m: m["path"])
@@ -65,7 +79,8 @@ def build_registry(root=ROOT):
     return {
         "schema": "ae-provenance-registry/1",
         "generated_by": "tools/aero_provenance_registry.py",
-        "sources": {"matrix": MATRIX, "docs_glob": list(DOC_GLOBS)},
+        "sources": {"matrix": MATRIX, "docs_glob": list(DOC_GLOBS),
+                    "archived_dir": "docs/labs/sources"},
         "summary": {
             "unique_sha256": len(ordered),
             "from_matrix": len(matrix["provenance"]),
@@ -73,6 +88,7 @@ def build_registry(root=ROOT):
             "in_both": sum(1 for e in ordered
                            if e["in_repo"] and e["doc_occurrences"]),
             "occurrences_in_docs": occurrences,
+            "archived_files": archived,
         },
         "entries": ordered,
     }

@@ -119,3 +119,22 @@ def test_mc_viento_sigma_invalido():
         launch_ascent_monte_carlo(**KW, num_samples=2, seed=1,
                                   wind_horizontal_sigma_m_s=D(-1))
 
+
+def test_launch_mc_us76_sin_dispersion_es_determinista():
+    from decimal import Decimal as DD
+
+    from academic_core.domain.circuits.orbital.spacecraft_systems import (
+        launch_ascent_maxq,
+        launch_ascent_monte_carlo,
+    )
+
+    kw = dict(initial_mass_kg=DD(10000), propellant_mass_kg=DD(8000),
+              thrust_n=DD(392270), mass_flow_kg_s=DD(160), cd_area_m2=DD(1),
+              step_s=DD(1))
+    det = launch_ascent_maxq(atmosphere_model="us76", **kw)
+    mc = launch_ascent_monte_carlo(atmosphere_model="us76", num_samples=5, seed=3,
+                                   thrust_sigma_rel=DD(0), rho0_sigma_rel=DD(0),
+                                   cd_area_sigma_rel=DD(0), **kw)
+    assert mc.deterministic.atmosphere_model == "us76"
+    assert mc.apogee_mean_m == pytest.approx(det.apogee_m, rel=1e-12)
+    assert mc.max_q_mean_pa == pytest.approx(det.max_q_pa, rel=1e-12)
