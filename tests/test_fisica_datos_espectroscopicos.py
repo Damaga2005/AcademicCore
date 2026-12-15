@@ -3342,3 +3342,24 @@ def test_hdp_sexto_dominio_declarado():
     assert "v<=1" in dx.PROCEDENCIA_HDP_SEXTO["dominio"]
     assert dx.HDP_SEXTO_CRUDOS_CM1["A1"] == pytest.approx(2012.216, abs=0.01)
     assert dx.HDP_SEXTO_CRUDOS_CM1["A6"] == 0.0 and dx.HDP_SEXTO_CRUDOS_CM1["A7"] == 0.0
+
+
+def test_he3d_sexto_desde_exomol():
+    # Extension a sexto orden en dominio declarado (rotacional jj^7 sobre v<=2/J<=6;
+    # vibracional grado 5 sobre v<=5 como en cuarto): niveles spot del fichero
+    # ADJSAAM (3HeD+, solo ligados b) y transicion R(0) por el motor de sexto orden.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_he3d_sexto_cm1(1, 1) == pytest.approx(2465.581051, abs=0.05)
+    assert dx.nivel_he3d_sexto_cm1(0, 1) == pytest.approx(45.055511, abs=0.05)
+    r = _calc("niveles_moleculares_sexto_orden", dx.entrada_he3d_sexto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(2465.581051, abs=0.05)
+
+
+def test_he3d_sexto_dominio_declarado():
+    # Dominio v<=2/J<=6 validado (vibracional grado 5 sobre v<=5), como el 3HeD+ a cuarto orden.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_HE3D_SEXTO["residuo_max_cm1_dominio_v2_J6"] == pytest.approx(0.2570719720295074, rel=1e-9)
+    assert "v<=2" in dx.PROCEDENCIA_HE3D_SEXTO["dominio"]
+    assert dx.HE3D_SEXTO_CRUDOS_CM1["A1"] == pytest.approx(2628.7713, abs=0.01)
+    assert dx.HE3D_SEXTO_CRUDOS_CM1["A6"] == 0.0 and dx.HE3D_SEXTO_CRUDOS_CM1["A7"] == 0.0
