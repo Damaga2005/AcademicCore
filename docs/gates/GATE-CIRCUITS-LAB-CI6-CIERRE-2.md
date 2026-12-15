@@ -275,3 +275,20 @@ paso evalua el residuo dos veces), lo que no se hace por rendimiento.
   conocidos ajenos a estos cambios son la puerta perf TRAN (5,4 s > 2 s,
   §9) y la tolerancia 2e-8 de la cola inversa con ngspice 47 (medido
   4,9e-8; preexistente en el commit de cierre CI-6).
+
+
+## 14. Adenda 2026-12-15 (VIII): cargas de union del JFET
+
+- **Cargas CGS/CGD del JFET CERRADO** en el transitorio exacto y el
+  rapido (deplexion con el exponente fijo 1/2 de jfetload.c, mismo FC
+  formal que el diodo) y en la AC (nativa y rapida; la ruta por
+  `dinamica` ya existia). Parametros Cgs/Cgd/Fc opcionales con Pb
+  (defecto 1 V en tarjeta al importar; en nativo, Pb explicito). La
+  ruta AC por metadatos conserva su desviacion previa: usa la M de la
+  tarjeta donde ngspice usa 1/2 fijo (documentado en su test).
+  Oráculos: transitorio exacto contra ngspice 47 (BE 5 ns, flancos de
+  100 ns: 0,016 V) y rapido-vs-exacto a 2e-4 V.
+- Nota de suite: `test_punto_de_trabajo_coincide_con_ngspice
+  [n_ignorado_por_ngspice]` ya fallaba antes de estos cambios (en el
+  arbol mergeado de la sesion anterior): ngspice 47 difiere del 42 en
+  el tratamiento de N en el JFET; queda registrado, no tocado aqui.
