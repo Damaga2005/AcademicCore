@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-15 — AerospaceLab: viento en la dispersión Monte Carlo de lanzamiento (261ª capa)
+
+- `launch_ascent_maxq` y `launch_ascent_monte_carlo` aceptan viento vertical/horizontal como dato (cero bit-exacto; dispersión gaussiana horizontal opcional por muestra), cableado en el solver `launch_mc`. AE-LCH-001 sigue PARCIAL. Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-15 — AerospaceLab: auditoría de gigantes restantes sin partición (260ª capa)
 
 - Auditoría por inventario AST de problems/link_problems/orbit_state/rocket/maneuvers/moc_nozzle/aero_solvers: cada uno es un tema único (capas de enunciado, estados cónicos, propulsión, maniobras, un método, catálogo del panel); no se parte ninguno. Sin cambio de código. Puertas sin cambios (14 + 51).
