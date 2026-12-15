@@ -585,3 +585,10 @@ Reintentada la derivación biomodo con la estructura correcta de la fuente secun
 
 Veredicto: sin serie de Richardson utilizable para Az=0,05/0,15 ni coeficientes afirmados. La vía verificada del motor sigue siendo la continuación con Az fija (capa 266) con guesses lineal (268) y de tercer orden de pitchfork (270). Las puertas siguen en NO CERTIFICADO (14 + 51).
 
+
+## Trigésimo octava ronda (2026-12-15): escaneo completo del GATE EC 2026 oficial; solo Q44 (ya PH-01b OFICIAL) y Q21 Friis básico
+
+Descargados del sitio oficial GATE 2026 (IIT Guwahati) el papel EC completo (58 páginas, doc/download/2026/QPs/EC.pdf) y su clave (Keys/EC_Keys.pdf), y escaneado su texto en busca de preguntas satelitales/de enlace: solo dos candidatas. Q.44 (BER QPSK con Eb/N0=8,4 dB, erfc aproximada en el enunciado, opciones 10^-3..10^-6, clave oficial B) ya es el ítem PH-01b OFICIAL con validación en tests/test_aero_validacion_oficial_gate2026.py —no se duplica evidencia—. Q.21 (Friis básico: distancia para PR=−90 dBm con GT=GR=1, λ=0,30 m, PT=+10 dBm) es de un solo concepto y su alcance ya está cubierto por ítems OFICIALES existentes (EN-01 y la familia de antenas/enlace básico de A-01…A-03); no es el presupuesto compuesto de EN-05 ni la cadena de EN-10. Ningún otro término satelital (satellite/EIRP/link budget/ALOHA/Saleh) aparece en el papel. El archivo GATE 2025 (IIT Roorkee) no fue alcanzable (error de certificado TLS / conexión rechazada) y el sitio GATE 2027 (IIT Madras, gate2027.iitm.ac.in) ya existe con syllabus y patrón, pero sin papeles publicados antes del examen de febrero de 2027.
+
+Veredicto: 0 promociones nuevas. Siguiente fuente fechada: papeles GATE 2027 tras su examen/publicación, o fuente oficial aportada por el titular. Las puertas siguen en NO CERTIFICADO (14 + 51).
+
