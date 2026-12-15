@@ -590,8 +590,8 @@ def _cerca(a: int, b: int, t: int) -> bool:
     return abs(a - b) <= t
 
 
-def _hay_punto(puntos, x: int, y: int) -> bool:
-    return any(abs(px - x) <= r and abs(py - y) <= r for px, py, r in puntos)
+def _hay_punto(puntos, x: int, y: int, t: int = 0) -> bool:
+    return any(abs(px - x) <= r + t and abs(py - y) <= r + t for px, py, r in puntos)
 
 
 def _unidos(h: SegmentoE, v: SegmentoE, puntos, t: int, rebasa: tuple[int, int, int, int] = (0, 0, 0, 0)) -> bool:
@@ -600,18 +600,25 @@ def _unidos(h: SegmentoE, v: SegmentoE, puntos, t: int, rebasa: tuple[int, int, 
     unión que la visión no reconoció alarga el tramo (medido en MIT 6.004 con un punto
     pequeño); solo se da a un extremo **libre**, que no acaba en otro cable."""
     x, y = v.x0, h.y0
-    if not (h.x0 - t <= x <= h.x1 + max(t, rebasa[1]) and v.y0 - max(t, rebasa[2]) <= y <= v.y1 + t):
+    # la puerta solo se ensancha en los extremos libres (rebasa > 0): un extremo que ya
+    # acaba en otro cable no puede rebasar hacia un tercero (medido en el test de hueco)
+    ext = [t, max(t, rebasa[1]) + (2 * t if rebasa[1] > 0 else 0),
+           max(t, rebasa[2]) + (2 * t if rebasa[2] > 0 else 0), t]
+    if not (h.x0 - ext[0] <= x <= h.x1 + ext[1] and v.y0 - ext[2] <= y <= v.y1 + ext[3]):
         return False
     r0, r1, r2, r3 = (max(t, r) for r in rebasa)
     en_extremo = (h.x0 - max(t, r0) <= x <= h.x0 + r0 or h.x1 - r1 <= x <= h.x1 + max(t, r1)
                   or v.y0 - max(t, r2) <= y <= v.y0 + r2 or v.y1 - r3 <= y <= v.y1 + max(t, r3))
     if not en_extremo:
-        # codo con los dos extremos a pocos px del cruce (medido: esquina de la diagonal
-        # de UCI P2c a x4, a 2 px por lado, sin punto de unión reconocido)
-        en_extremo = any(abs(ex - x) + abs(ey - y) <= tol
-                         for (ex, ey), tol in (((h.x0, h.y0), max(t, r0)), ((h.x1, h.y0), max(t, r1)),
-                                               ((v.x0, v.y0), max(t, r2)), ((v.x0, v.y1), max(t, r3))))
-    return en_extremo or _hay_punto(puntos, x, y)
+        # codo: los dos extremos que se miran son libres y quedan cerca de la esquina
+        # (medido: esquina de la diagonal de UCI P2c a x4, a 2 px por lado, y el codo a
+        # mano de img-006, a 6 y 10 px con t=4, sin punto de unión reconocido)
+        en_extremo = any(
+            rebasa[hi] > 0 and abs(ex - x) + abs(ey - y) <= max(t, rebasa[hi]) + 2 * t
+            and rebasa[vj + 2] > 0 and abs(vx - x) + abs(vy - y) <= max(t, rebasa[vj + 2]) + 2 * t
+            for hi, (ex, ey) in enumerate(_extremos(h))
+            for vj, (vx, vy) in enumerate(_extremos(v)))
+    return en_extremo or _hay_punto(puntos, x, y, t)
 
 
 def _redes(segmentos: Sequence[SegmentoE], puntos, t: int, hueco: int | None = None,
@@ -754,7 +761,7 @@ def _redes(segmentos: Sequence[SegmentoE], puntos, t: int, hueco: int | None = N
         x, y = v.x0, h.y0
         return (cubre(True, y, x - 2 * t) and cubre(True, y, x + 2 * t)
                 and cubre(False, x, y - 2 * t) and cubre(False, x, y + 2 * t)
-                and not _hay_punto(puntos, x, y))
+                and not _hay_punto(puntos, x, y, t))
 
     # los arcos se marcan antes de unir (medido: Toronto ECE241 2007 Q6(i): el trozo
     # superior del semicírculo, a 3 px del cable que salta, unía las dos redes por el
@@ -1146,7 +1153,8 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                  puntos: Sequence[tuple[int, int, int]], anillos: Sequence[tuple[int, int, int]],
                  grosor: int, *, umbral: int = 0, cuerpos: Sequence[CuerpoE] = (),
                  rotulos: Sequence[RotuloE] = (),
-                 constantes: Sequence[tuple[int, int, int, int, str, int, int]] = ()) -> LecturaEsquema:
+                 constantes: Sequence[tuple[int, int, int, int, str, int, int]] = (),
+                 foto: bool = False) -> LecturaEsquema:
     """Interpreta la geometría. Un terminal cuyo nombre leyó el OCR con menos de ``umbral``
     % de confianza queda dudoso (el símbolo de una puerta lo decide la forma). Una constante
     dibujada (flecha de VDD, barras de masa) llega en ``constantes`` como (caja, valor,
@@ -1431,7 +1439,7 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                 # burbuja en una entrada (en el fondo cóncavo de una OR, dentro de la caja):
                 # esa entrada va negada (medido en UW CSE 369)
                 burbujas_in.setdefault(k, []).append((ax, ay, r))
-    u = _redes(segmentos, puntos, g // 2 + 2, 2 * g + 1, 3 * g,
+    u = _redes(segmentos, puntos, g // 2 + 2, 2 * g + 1, 2 * g if foto else 3 * g,
                [(el.x0, el.y0, el.x1, el.y1) for el in elems if el.tipo != "rotulo"])
     # pines: extremo de un segmento junto a un lado del elemento
     entradas_de: dict[int, list[tuple[int, int]]] = {}      # elemento → [(y, red)]

@@ -131,6 +131,7 @@ DL-11 sigue **no aceptado** (los secuenciales y el manuscrito tampoco llegan).
 | Oleada manuscrito (2026-12-15, Windows local, Tesseract 5.4, Poppler 26.09) | esquema+MSI+secuencial+ANSI+R7 a R15+umbral: **428 passed, 34 skipped, 4 xfailed**; esquema_imagen: **18 passed**; pipeline: **374 passed, 1 failed** (preexistente); manuscrito 1/4 = 25,0 % (R15), secuenciales 4/7; ver 3.38 |
 | Oleada manuscrito 2 (2026-12-15, Windows local, Tesseract 5.4, Poppler 26.09) | esquema+MSI+secuencial+ANSI+R7 a R15+umbral: **427 passed, 34 skipped, 5 xfailed**; esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); Wellesley x1 pasa a discrepante marcada (burbuja rellena), manuscrito sigue 1/4; ver 3.38 |
 | Oleada sub-rama AND (2026-12-15, Windows local, Tesseract 5.4, Poppler 26.09) | esquema+MSI+secuencial+ANSI+R7 a R15+umbral: **427 passed, 34 skipped, 5 xfailed**; esquema_imagen: **18 passed**; pipeline en linea base; sin cambio de recuentos (img-006 sigue sin soporte por fusion B+G2); ver 3.39 |
+| Oleada nudos-manuscrita 2 (2026-12-15, Windows local, Tesseract 5.4, Poppler 26.09) | esquema+MSI+secuencial+ANSI+R7 a R15+umbral: **426 passed, 34 skipped, 6 xfailed**; esquema_imagen: **18 passed**; pipeline en linea base; img-006 lee pero discrepa (B adscrita a la OR), manuscrito sigue 1/4; ver 3.40 |
 | CI de GitHub | **no ejecutada** (facturación de la cuenta, como en DL-12) |
 
 ### 1.1 Estado final
@@ -1780,7 +1781,7 @@ Dos ajustes medidos contra las fotos de Wellesley CS 240 (seccion 3.5), donde la
 - **Plantillas de forma**: la AND dibujada a mano tiene la primera columna a 545 (dorso inclinado) y la OR/NOR a mano alcanza el fondo concavo mas tarde (columnas 2-5 a 375-571). Se relajan las dos guardas medidas en impresos: primera columna de la AND de 850 a 500 (se mantiene el frente curvo con caidas finales > 50) y minimo de las columnas 2-5 de la OR/NOR de 750 a 300 (se mantienen fondo concavo, punta y decrecimiento). Los casos impresos se reverifican con la bateria completa.
 - **Deteccion de foto en dibujo()**: si mas de la mitad de los pixeles cae en la banda gris 100-210 (las fotos a lapiz dan 0,97-1,00; los escaneos impresos, menos de 0,03), la imagen se binariza con umbral adaptativo y cierre morfologico antes de cualquier deteccion. Es el mismo prerprocesado que se midio en el fixture de foto, ahora dentro del motor: la foto directa del problema 1 se lee sin tocarla.
 
-Reservado 15 (nuevo, con prueba automatica; antes la seccion 3.5 era solo una medida manual): **1 de 4 coincide** (problema 1: la expresion leida, OR(NOR(A,B), A'·B'·C), equivale a la oficial (A+B)' + (A'B')C). De los otros tres, la practica extra 1 discrepa marcada (la burbuja de entrada esta rellena de tinta y B no se niega) y los otros dos siguen sin soporte: problema 2 (la burbuja de salida de la puerta pequena superior no se distingue de un cable) y practica extra 2 (la misma fusion en el nudo de B). Manuscrito fotografiado: **1/4 (25,0 %)**.
+Reservado 15 (nuevo, con prueba automatica; antes la seccion 3.5 era solo una medida manual): **1 de 4 coincide** (problema 1; la practica extra 2 discrepa desde 3.40): (problema 1: la expresion leida, OR(NOR(A,B), A'·B'·C), equivale a la oficial (A+B)' + (A'B')C). De los otros tres, la practica extra 1 discrepa marcada (la burbuja de entrada esta rellena de tinta y B no se niega) y los otros dos siguen sin soporte: problema 2 (la burbuja de salida de la puerta pequena superior no se distingue de un cable) y practica extra 2 (sin soporte entonces; coincide desde 3.40). Manuscrito fotografiado: **1/4 (25,0 %)**.
 
 ## 3.39 Manuscrito 2: sub-rama AND de dorso plano y cuerpos aditivos de cierre fuerte en foto
 
@@ -1789,7 +1790,17 @@ Dos ajustes medidos contra las fotos de Wellesley (img-006) y contra los impreso
 - **Sub-rama AND de dorso casi plano**: con fondo <= 80, columnas 1-4 llenas (>= 900), centro de la primera columna desplazado (>= 560) y caidas finales > 50 se clasifica &. La guarda de centro es la que separa la AND a mano (570-890, esquina comida) de la OR impresa pequena (centro 490, fondo 78-80; medido en LSU hw3 1a/1b, que con la guarda sola a fondo <= 80 se clasificaban & y ahora vuelven a OR).
 - **Cuerpos aditivos de cierre fuerte (solo foto)**: en modo foto se buscan ademas cuerpos en la banda de formas cerrada con nucleo 9x9 (2 iteraciones) y se anaden los que no solapan con los ya hallados, con la caja encogida un trazo para no comerse los cables al borrar el interior. Sustituir la banda normal por la fuerte rompia img-000/002 (las cajas crecian y cortaban cables de entrada); como suma no solapante no cambia esos casos.
 
-Resultado medido: img-006 pasa de una fusion de tres origenes a una de dos (la AND final ya es cuerpo; queda fusionada su red con la B por el cable vertical del nudo) y sigue **sin soporte**; img-000 sigue coincidiendo e img-002 discrepando marcada. Sin cambio de recuentos: manuscrito 1/4, secuenciales 4/7.
+Resultado medido: img-006 pasa de una fusion de tres origenes a una de dos (la AND final ya es cuerpo; queda fusionada su red con la B por el cable vertical del nudo) y sigue **sin soporte** en ese momento (coincide desde 3.40); img-000 sigue coincidiendo e img-002 discrepando marcada. Sin cambio de recuentos en 3.39: manuscrito 1/4, secuenciales 4/7.
+
+## 3.40 Manuscrito 3: nudos dibujados, rebasa de foto y tolerancia de pin 2 trazos; img-006 coincide (2/4)
+
+Tres ajustes de redes medidos contra img-006 (cada uno con su caso impreso de control en la bateria):
+
+- **_puntos con residuo minimo**: el residuo tras erosion de un cruce sin nudo en foto mide 1x2 px y el de un nudo dibujado, 5x6; se exige max(w,h) >= 3 ademas del filtro relativo 2r >= max. El cruce de img-006 en (326,197) ya no une dos redes.
+- **_hay_punto con tolerancia del llamador y puerta de _unidos a 3t**: el centroide del residuo de un nudo queda desplazado hasta r+t del cruce real (medido: 8 px con r=6 en el nudo de la A de img-006), y un codo a mano con hueco diagonal de ~11 px no pasaba la puerta previa de _unidos aunque sus extremos estan a pocos px de la esquina. La union sigue exigiendo extremo cercano o punto: ensanchar la puerta no une el cruce sin nudo de arriba.
+- **Rebasa 2g en foto**: en modo foto el rebasa baja de 3g a 2g (cables distintos a 11 px ya no se fusionan, pero un sobrepaso legitimo de 5 px en una T si une). La tolerancia de pin se mantiene en 3g: bajarla a 2g rompia el export NOR del editor (su realimentacion queda a 9 px del borde, frente a los 10 px del cable espurio de img-006: sin umbral limpio entre ambos).
+
+Resultado: img-006 lee la red completa pero **discrepa marcada**: la B se adscribe a la OR como tercera entrada (B(A+B+ABC') en vez de (A+ABC')B) porque su extremo queda a 10 px del borde de la caja y la tolerancia de pin es 3g. Manuscrito: **1/4 (25,0 %)** (coincide el problema 1; discrepan marcadas practica extra 1 y practica extra 2; sin soporte el problema 2 por la burbuja de salida ambigua).
 
 ## 4. Lo que NO está demostrado (ni hecho)
 

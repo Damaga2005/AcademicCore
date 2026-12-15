@@ -717,7 +717,7 @@ def _leer_gris(gris, sha: str, umbral: int, cancelacion=None, desplaza: tuple[in
                for r in d.rotulos]
     lec = LE.leer_esquema(marcos, [LE.SegmentoE(s.x0, s.y0, s.x1, s.y1) for s in d.segmentos],
                           d.puntos, d.anillos, d.grosor, umbral=umbral, cuerpos=cuerpos, rotulos=rotulos,
-                          constantes=d.constantes)
+                          constantes=d.constantes, foto=d.foto)
     cajas = {p.caja: p for p in lec.puertas if p.caja is not None}
     elems = []
     for mc in marcos:

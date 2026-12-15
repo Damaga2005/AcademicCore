@@ -104,6 +104,7 @@ class Dibujo:
     cuerpos: tuple[Cuerpo, ...] = ()
     rotulos: tuple[Rotulo, ...] = ()
     constantes: tuple[tuple[int, int, int, int, str, int, int], ...] = ()  # (caja, valor, punto de unión)
+    foto: bool = False                  # foto de papel: cables mas juntos que el rebasa impreso
 
 
 def _grosor(b) -> int:
@@ -722,7 +723,7 @@ def _puntos(b, g: int) -> list[tuple[int, int, int]]:
     _n, _lab, st, cen = cv2.connectedComponentsWithStats(m, connectivity=8)
     out = []
     for (x, y, w, h, _a), (cx, cy) in zip(st[1:], cen[1:]):
-        if w <= 4 * g and h <= 4 * g:
+        if w <= 4 * g and h <= 4 * g and max(w, h) >= 3:
             out.append((round(cx), round(cy), int(max(w, h) // 2 + g)))
     # con trazo fino, el cruce de dos cables deja un resto tras la erosión que parece un
     # punto pequeño (medido a escala 1,75) y uniría dos redes: solo valen los puntos del
@@ -1467,7 +1468,8 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
                     or max(sg.x1 - sg.x0, sg.y1 - sg.y0) > 6 * g
                     or not _en_interior_de_diag(sg)]
     return Dibujo(int(gris.shape[1]), int(gris.shape[0]), int(g), tuple(marcos), tuple(segs),
-                  tuple(puntos), tuple(anillos), tuple(cuerpos), tuple(rotulos), tuple(constantes))
+                  tuple(puntos), tuple(anillos), tuple(cuerpos), tuple(rotulos), tuple(constantes),
+                  foto)
 
 
 class _Prohibido:

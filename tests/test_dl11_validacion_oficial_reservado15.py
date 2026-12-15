@@ -19,7 +19,7 @@ los cuatro fallan cerrados. Despues: (a) las plantillas de forma aislada admiten
 dorso inclinado y el fondo concavo de la puerta dibujada a mano (primera columna de la
 AND y columnas 2-5 de la OR/NOR), y (b) la vision trata como foto lo que es foto
 (fondo gris: umbral adaptativo y cierre morfologico dentro de dibujo(), con deteccion
-por fraccion de grises medios). Con eso el problema 1 coincide; los otros tres casos
+por fraccion de grises medios). Con eso el problema 1 coincide y la practica extra 2 discrepa marcada; los otros dos casos
 siguen sin coincidir por causas distintas (burbuja de entrada rellena en x1, salida de puerta
 pequena ambigua y red con dos origenes en el nudo de B), documentadas en la matriz.
 """
@@ -50,7 +50,7 @@ ESTADO = {
     "wellesley-cs240-p1": "coincide",
     "wellesley-cs240-x1": "discrepa",   # lee la OR de dos AND, pero la burbuja de entrada esta rellena y B no se niega
     "wellesley-cs240-p2": "sin_soporte",
-    "wellesley-cs240-x2": "sin_soporte",
+    "wellesley-cs240-x2": "discrepa",   # lee la red completa, pero la B se adscribe a la OR como tercera entrada (3.40)
 }
 AJUSTADOS = frozenset(ESTADO)
 DISCREPAN = frozenset(k for k, v in ESTADO.items() if v.startswith("discrepa"))
@@ -151,6 +151,6 @@ def test_recuento_reservado15():
     estados = list(ESTADO.values())
     assert set(ESTADO) == {c[0] for c in CASOS} == set(SIN_AJUSTAR)
     assert (len(CASOS), estados.count("coincide"), estados.count("sin_soporte"),
-            sum(1 for v in estados if v.startswith("discrepa"))) == (4, 1, 2, 1)
+            sum(1 for v in estados if v.startswith("discrepa"))) == (4, 1, 1, 2)
     assert list(SIN_AJUSTAR.values()).count("coincide") == PRIMERA_PASADA_COINCIDEN
     assert AJUSTADOS == frozenset(ESTADO)
