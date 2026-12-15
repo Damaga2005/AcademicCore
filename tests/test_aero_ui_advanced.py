@@ -341,6 +341,23 @@ def test_panel_cosim_ops(panel):
     vals = dict(r.variables)
     assert r.converged and vals["payload_power_w"] < 1000.0
 
+def test_panel_cosim_ops_eps(panel):
+    panel.select_solver("cosim_ops_eps")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and r.converged
+    vals = dict(r.variables)
+    assert vals["payload_power_w"] < 750.0
+    assert "eps_min_soc" in vals
+
+
+def test_panel_ascent_wind(panel):
+    panel.select_solver("ascent_wind")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and r.verified
+    assert r.burnout_speed_m_s > 5000
+
 def test_globe_huella_geometria(panel):
     import math
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-15 — AerospaceLab: cableado UI de viento y cosim EPS (259ª capa)
+
+- Solvers nuevos del panel: `cosim_ops_eps` (preset 257) y `ascent_wind` (viento 256, con normalización mesh de viento/etapas en el motor). AE-LCH-001/AE-SIM-001 siguen PARCIALES. Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-15 — AerospaceLab: B&B exacto hasta 1240 tareas (258ª capa)
 
 - El óptimo exacto con deadlines sube de 1220 a 1240 tareas y el presupuesto por defecto a 800000 nodos (estructurado de 1240 en 769421 nodos; con 750000 fallaba cerrado UNSUPPORTED). Puertas sin cambios (14 + 51).

@@ -240,16 +240,53 @@ def _prepare(stages, payload_kg: Decimal, cd: Decimal, area_m2: Decimal, pitch_t
         raise ControlError(ControlStatus.INVALID, "viento: par (wx, wy) m/s")
     if len(wind_raw) != 2:
         raise ControlError(ControlStatus.INVALID, "viento: par (wx, wy) m/s")
-    wind = (_dec(wind_raw[0], "viento x m/s"), _dec(wind_raw[1], "viento y m/s"))
+    wind_norm = []
+    for lab_w, val_w in (("viento x m/s", wind_raw[0]), ("viento y m/s", wind_raw[1])):
+        if isinstance(val_w, bool):
+            raise ControlError(ControlStatus.INVALID, f"{lab_w} debe ser un Decimal finito")
+        if not isinstance(val_w, Decimal):
+            try:
+                val_w = Decimal(str(val_w))
+            except Exception:
+                raise ControlError(ControlStatus.INVALID, f"{lab_w} debe ser un Decimal finito")
+        wind_norm.append(_dec(val_w, lab_w))
+    wind = tuple(wind_norm)
     ctx = make_context()
     if not isinstance(stages, (tuple, list)) or not stages:
         raise ControlError(ControlStatus.INVALID, "hace falta al menos una etapa")
     st = []
     for k, sg in enumerate(stages, start=1):
-        if not isinstance(sg, AscentStage):
-            raise ControlError(ControlStatus.INVALID, f"etapa {k}: se esperaba AscentStage")
-        st.append((_pos(sg.thrust_n, f"empuje etapa {k}"), _pos(sg.isp_s, f"Isp etapa {k}"),
-                   _pos(sg.propellant_kg, f"propulsante etapa {k}"), _dec(sg.dry_kg, f"masa seca etapa {k}")))
+        if isinstance(sg, AscentStage):
+            raw = (sg.thrust_n, sg.isp_s, sg.propellant_kg, sg.dry_kg)
+        else:
+            # Tuplas mesh/UI como en ascent_event_sequence: normalizar a Decimal
+            if isinstance(sg, (str, bytes)):
+                raise ControlError(ControlStatus.INVALID,
+                                   f"etapa {k}: AscentStage o tupla de 4")
+            try:
+                raw = tuple(sg)
+            except TypeError:
+                raise ControlError(ControlStatus.INVALID,
+                                   f"etapa {k}: AscentStage o tupla de 4")
+            if len(raw) != 4:
+                raise ControlError(ControlStatus.INVALID,
+                                   f"etapa {k}: AscentStage o tupla de 4")
+            norm = []
+            for v in raw:
+                if isinstance(v, bool):
+                    raise ControlError(ControlStatus.INVALID,
+                                       f"etapa {k}: valor no numérico")
+                if isinstance(v, Decimal):
+                    norm.append(v)
+                else:
+                    try:
+                        norm.append(Decimal(str(v)))
+                    except Exception:
+                        raise ControlError(ControlStatus.INVALID,
+                                           f"etapa {k}: valor no numérico")
+            raw = tuple(norm)
+        st.append((_pos(raw[0], f"empuje etapa {k}"), _pos(raw[1], f"Isp etapa {k}"),
+                   _pos(raw[2], f"propulsante etapa {k}"), _dec(raw[3], f"masa seca etapa {k}")))
         if st[-1][3] < 0:
             raise ControlError(ControlStatus.INVALID, f"masa seca etapa {k} >= 0")
     payload = _dec(payload_kg, "carga útil")
