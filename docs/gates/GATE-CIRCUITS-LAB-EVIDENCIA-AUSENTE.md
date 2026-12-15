@@ -116,3 +116,36 @@ Catalogados sin test (simóblicos o sin entrada en el motor; no se fuerza ningun
 Clase de la evidencia: **examen/assessment oficial + soluciones oficiales** (dominio `mit.edu`).
 Cubre §21.3 (b) de PW solo en los casos A5/A7 nombrados; CI-11 sigue sin gate propio y con
 25/26 ítems con límite declarado en la matriz.
+
+
+## 8. Franja §21.3 (b) CT y ME (2026-12-15)
+
+### CT: Portland State ECE317 Final (Bode), examen + soluciones oficiales
+
+Fuente: <http://web.cecs.pdx.edu/~tymerski/ece317/> (`ECE 317 FINAL EXAM_final_Bode_Q.pdf` +
+`_soln.pdf`, dominio oficial `pdx.edu`). Planta G0=50, Q=1.66, ω0=2π·1000, H=1/2.
+Test `tests/test_circuits_ci12_examen_psu_ece317.py` (**2 passed**):
+
+| Pregunta | Clave manuscrita | Motor (exacto) | Resultado |
+|---|---|---|---|
+| Q22 fc sin compensar | 5 kHz (d), asintótico | 5080 Hz (`margins`) | misma opción; aserción 4.5–5.5 kHz |
+| Q23 PM sin compensar | 0° (d), fase asintótica −180° | 7.03° | misma opción; aserción \|PM\|<10° |
+| Q24 Kp para fc=1500 Hz | 0.0619 (c) | con Kp=0.0619: fc=1502 Hz | pasa al 2% |
+| Q25 PM con ese Kp | 35.86° (a) | 35.78° | pasa (<1°) |
+
+Descartado verificado: el archivo de finales de Krstic (UCSD, `flyingv.ucsd.edu`) devuelve
+404 en todas las rutas candidatas (`/krstic/teaching/finals`, `/teaching/finals/final00`,
+`final01-win-solution`, `midterm09-sol`, con/sin `.pdf`/`.html`): el índice de Google está
+obsoleto y el servidor reorganizó el sitio. No se cataloga como evidencia.
+
+### ME: ejemplo práctico de la Universidad de Sevilla (NO es examen)
+
+Fuente: repositorio oficial idUS (Universidad de Sevilla), artículo-ejemplo de Díaz-Montaña
+et al. (IJARCS 5(1), 2018), determinación espectrofotométrica de pKa.
+<https://idus.us.es/server/api/core/bitstreams/39a6c5dc-bd5f-4f74-9708-a02152e11740/content>
+Clase declarada: **material/economía de ejemplo publicado en repositorio universitario oficial,
+no examen** — no satisface §21.3 (b) por sí solo, pero sí aporta un caso numérico GUM contrastado.
+Test `tests/test_circuits_ci12_examen_sevilla_gum.py` (**1 passed**): Tabla 1 (presupuesto de la
+concentración del patrón C=1000·P·m/(M·V)): clave C=2.5e-3 M, u(C)=1.5e-5 M; motor GUM:
+C=2.5017e-3, uc=1.5036e-5 (ambos <1%). El resto del artículo (regresión ponderada del pKa) no
+tiene entrada directa en el motor y no se ha forzado.
