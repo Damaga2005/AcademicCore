@@ -99,3 +99,57 @@ def test_dominio():
         trajectory_transfer_optimize(
             r1_m=D(7000000), r2_m=D(14000000), mu_m3_s2=MU,
             initial_mass_kg=D(1000), isp_s=D(0))
+
+
+def test_optimizer_tof_por_candidato_y_seleccion_por_cota():
+    import math
+    from decimal import Decimal as DD
+
+    from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+    from academic_core.domain.circuits.orbital.maneuvers import trajectory_transfer_optimize
+
+    kw = dict(r1_m=DD(7000000), r2_m=DD(42164000), mu_m3_s2=DD(398600441800000),
+              initial_mass_kg=DD(1000), isp_s=DD(320))
+    r = trajectory_transfer_optimize(**kw)
+    by = {c.name: c for c in r.candidates}
+    a_h = (7000000.0 + 42164000.0) / 2.0
+    tof_h = math.pi * math.sqrt(a_h ** 3 / 398600441800000.0)
+    assert float(by["hohmann_optimal_split"].tof_s) == pytest.approx(tof_h, rel=1e-9)
+    assert float(by["bielliptic_plane_apogee"].tof_s) > tof_h
+    assert by["edelbaum_low_thrust"].tof_s is None
+    assert by["edelbaum_low_thrust"].gravity_loss_m_s is None
+    assert by["hohmann_optimal_split"].gravity_loss_m_s is None
+    r2 = trajectory_transfer_optimize(max_tof_s=DD(36000), **kw)
+    assert r2.best_name == "hohmann_optimal_split"
+    assert r2.max_tof_s == DD(36000)
+    with pytest.raises(ControlError) as exc:
+        trajectory_transfer_optimize(max_tof_s=DD(3600), **kw)
+    assert exc.value.status is ControlStatus.UNSUPPORTED
+
+
+def test_optimizer_perdidas_quemado_finito_con_empuje():
+    from decimal import Decimal as DD
+
+    from academic_core.domain.circuits.orbital.maneuvers import trajectory_transfer_optimize
+
+    kw = dict(r1_m=DD(7000000), r2_m=DD(42164000), mu_m3_s2=DD(398600441800000),
+              initial_mass_kg=DD(1000), isp_s=DD(320))
+    r = trajectory_transfer_optimize(thrust_n=DD(10000), **kw)
+    by = {c.name: c for c in r.candidates}
+    loss_h = by["hohmann_optimal_split"].gravity_loss_m_s
+    assert loss_h is not None and 0 < float(loss_h) < 100.0
+    assert by["edelbaum_low_thrust"].gravity_loss_m_s == DD(0)
+    assert float(by["edelbaum_low_thrust"].tof_s) == pytest.approx(
+        float(by["edelbaum_low_thrust"].dv_m_s) / 10.0, rel=1e-12)
+    assert r.thrust_n == DD(10000)
+
+
+def test_transferencia_optimizada_desde_enunciado():
+    from academic_core.domain.circuits.orbital import problems as P
+
+    r = P.transferencia_optimizada(
+        r1="7000 km", r2="42164 km", mu="398600.4418 km^3/s^2",
+        initial_mass="1000 kg", isp="320 s", max_tof="10 h", thrust="10 kN")
+    assert r.best_name == "hohmann_optimal_split"
+    assert 3700.0 < float(r.best_dv_m_s) < 3850.0
+    assert r.max_tof_s is not None and float(r.max_tof_s) == 36000.0

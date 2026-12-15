@@ -582,7 +582,7 @@ segundo camino y recuento, y 55 tests de dominio; 13 discrepancias como `xfail` 
 
 ## Validaciones posteriores no oficiales (ORACULO, 2026-12-10)
 
-Las piezas construidas tras el inventario (capas 1–283, ver `AEROSPACE_ESTADO_Y_LIMITACIONES.md` §10) se validaron contra oráculos numéricos y referencias de implementación, **sin** caso oficial impreso: implementación de referencia SGP4 (`python-sgp4`, para SGP4 near-Earth y deep-space), procedimientos de la tesis UPC de MoC (universidad, no examen) y datos medidos del producto oficial NOAA SWPC DSD (efeméride solar). Ninguna de estas piezas es OFICIAL a efectos de las puertas (regla 11) y no cierra ningún pendiente de A-01…A-07.
+Las piezas construidas tras el inventario (capas 1–284, ver `AEROSPACE_ESTADO_Y_LIMITACIONES.md` §10) se validaron contra oráculos numéricos y referencias de implementación, **sin** caso oficial impreso: implementación de referencia SGP4 (`python-sgp4`, para SGP4 near-Earth y deep-space), procedimientos de la tesis UPC de MoC (universidad, no examen) y datos medidos del producto oficial NOAA SWPC DSD (efeméride solar). Ninguna de estas piezas es OFICIAL a efectos de las puertas (regla 11) y no cierra ningún pendiente de A-01…A-07.
 
 
 ## Artefactos archivados en el repo (AE-SYS-004, capa 283)
@@ -593,4 +593,4 @@ PDF oficiales GATE 2026 (IIT Guwahati) archivados tal cual en `docs/labs/sources
 - `GATE-2026-EC-AK.pdf` (518069 bytes) sha256 `adffe8de60903b5a74c2c8e7344ee541eea855edacc313f81cb8bf02a4486bd4` — origen: https://gate2026.iitg.ac.in/doc/download/2026/Keys/EC_Keys.pdf
 - `GATE-2026-AE-QP.pdf` (2616132 bytes) sha256 `32bb62a076b6312fa20d0ccfb9fb1cc5e14c6293c17579271d00dd6724066e02` — origen: https://gate2026.iitg.ac.in/doc/download/2026/QPs/AE.pdf
 - `GATE-2026-AE-AK.pdf` (521234 bytes) sha256 `73b23646b81d56622051329be8fbc88cab97f40556093a7ad9baca5bca32f572` — origen: https://gate2026.iitg.ac.in/doc/download/2026/Keys/AE_Keys.pdf
-
+- `mit-3-11-props.pdf` (12753 bytes) sha256 `01c712777846a0c2618bf1434394fa8c2a22c8136ce9ea608cb1a1af6e5976ea` — origen: https://web.mit.edu/course/3/3.11/www/modules/props.pdf (tabla de propiedades MIT 3.11; biblioteca embebida en la capa 284)

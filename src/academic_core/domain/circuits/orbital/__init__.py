@@ -438,7 +438,7 @@ from academic_core.domain.circuits.orbital.advanced_orbit import (  # noqa: E402
     MaterialSpec,
     MaterialDerivedResult,
     validate_material,
-    material_derived_properties,
+    material_derived_properties, embedded_material, embedded_materials,
     material_from_registry,
     material_from_data,
 )
@@ -725,7 +725,7 @@ __all__ = [
     "FemTriangleResult", "fem_triangles_plane_stress", "FemQuadResult",
     "fem_quads_plane_stress", "FemThermalResult", "fem_thermal_bar_1d", "FemThermalPlate2dResult", "fem_thermal_plate_2d", "FemThermalPlate2dTransientResult",
     "fem_thermal_plate_2d_transient", "MaterialSpec", "MaterialDerivedResult",
-    "validate_material", "material_derived_properties", "material_from_registry",
+    "validate_material", "material_derived_properties", "material_from_registry", "embedded_material", "embedded_materials",
     "material_from_data",
     "FemHexResult", "fem_hex_plane", "FemThermalTransientResult",
     "fem_thermal_bar_transient", "BoltTensionGroupResult",

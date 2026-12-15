@@ -1667,6 +1667,30 @@ def camara_combustion(*, chamber_pressure: str, chamber_temperature: str, k: str
     return res
 
 
+def transferencia_optimizada(*, r1: str, r2: str, mu: str, initial_mass: str, isp: str,
+                            delta_inclination: str = "0 deg", max_tof: str | None = None,
+                            thrust: str | None = None) -> TrajectoryOptimizationResult:
+    """Estrategia óptima de transferencia circular→circular desde enunciado
+    (AE-PRO-002, capa 284): Hohmann con reparto óptimo de plano, bielíptica
+    con plano en apoapsis y Edelbaum, con ToF por candidato, selección por
+    `max_tof` si se da y pérdidas de quemado finito informadas si se da
+    `thrust` (modelo declarado en `trajectory_transfer_optimize`)."""
+    from academic_core.domain.circuits.orbital.maneuvers import (
+        TrajectoryOptimizationResult,
+        trajectory_transfer_optimize,
+    )
+
+    return trajectory_transfer_optimize(
+        r1_m=S.parse_positive(r1, "length", label="r1"),
+        r2_m=S.parse_positive(r2, "length", label="r2"),
+        mu_m3_s2=S.parse_positive(mu, "mu", label="mu"),
+        delta_inclination_rad=S.parse(delta_inclination, "angle", label="Δi"),
+        initial_mass_kg=S.parse_positive(initial_mass, "mass", label="masa inicial"),
+        isp_s=S.parse_positive(isp, "time", label="Isp"),
+        max_tof_s=None if max_tof is None else S.parse_positive(max_tof, "time", label="ToF máximo"),
+        thrust_n=None if thrust is None else S.parse_positive(thrust, "force", label="empuje"))
+
+
 @dataclasses.dataclass(frozen=True)
 class ResultadoCamaraAdiabatica:
     """Cámara adiabática con biblioteca NASA-7 embebida (AE-PRO-001, capa 283)."""

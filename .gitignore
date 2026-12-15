@@ -36,6 +36,7 @@ content/corpus/
 guias_upc/
 *.pdf
 !docs/labs/sources/gate-2026/*.pdf
+!docs/labs/sources/*.pdf
 
 # Indexes / caches / models
 .index/

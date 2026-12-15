@@ -599,3 +599,10 @@ Caza dirigida a los tres parciales AE-LCH-001/AE-TEL-004/AE-SIM-001. (1) GATE AE
 
 Veredicto: 0 promociones de certificación. En el plano funcional (capa 282) AE-LCH-001 (eventos en problemas de enunciado) y AE-SIM-001 (acoplamiento ops+actitud+enlace) quedan cerrados y pasan a IMPLEMENTADO (básico); AE-TEL-004/EN-20 sigue pendiente de un par oficial QP+AK (GATE 2027 tras febrero de 2027 o fuente oficial aportada). Puertas: NO CERTIFICADO (14 + 51).
 
+
+## Ronda 40 (2026-12-16): ADCS oficial no accesible — 0 promociones
+
+Búsqueda dirigida al hueco de AE-GNC-001 (caso oficial ADCS). DuckDuckGo lite localiza: el índice de exámenes Aerostudents de TU Delft (aerostudents.com.../spaceEngineering2ExamQuestionIndex.pdf) devuelve 404; la página de curso OCW `spacecraft-attitude-dynamics-and-control` devuelve 404 (TU Delft OCW solo publica las asignaturas introductorias AE1101/AE1102, ya usadas como fuente oficial en el inventario, y Dynamics and Stability, que no es el curso MSc de ADCS); Studeersnel aloja ejercicios AE4313P subidos por estudiantes, sin clave oficial de la universidad; y el material MIT OCW 16.851 es apuntes de curso, no un par examen+clave. Sin par QP+AK oficial no hay promoción posible (regla 11), aunque el motor PD+MEKF Decimal esté verificado contra la vía float.
+
+Veredicto: 0 promociones. Puertas: NO CERTIFICADO (14 + 51).
+
