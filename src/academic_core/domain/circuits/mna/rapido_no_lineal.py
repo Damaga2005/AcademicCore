@@ -24,6 +24,7 @@ sin comprobar su residuo.
 from __future__ import annotations
 
 import math
+from operator import mul as _mul
 
 _INF = float("inf")
 
@@ -1489,7 +1490,8 @@ def evalua(x, dispositivos, prep=None, con_bloques=True):
 
 
 def newton(g_filas, b, dispositivos, x0=None, max_iter=100, extra=None,
-           congelar=False, lu_previa=None, devolver_lu=False):
+           congelar=False, lu_previa=None, devolver_lu=False,
+           aceptar_delta=False):
     """Resuelve ``G·x − b + dev(x) (+ extra) = 0`` en flotante.
 
     `extra`: callable opcional `x -> (aportes, bloques)` con la misma forma
@@ -1499,7 +1501,10 @@ def newton(g_filas, b, dispositivos, x0=None, max_iter=100, extra=None,
     descender el residuo: el residuo comprobado es siempre el verdadero.
     Devuelve la lista `x`. Levanta `SinConvergencia` si no converge: quien
     llama decide si cae al motor exacto; nunca devuelve un resultado sin
-    residuo comprobado.
+    residuo comprobado, salvo con `aceptar_delta` (solo transitorio con LU
+    congelada, paso completo sin limitar y correccion <= 1e-7*escala con
+    residuo en x ya <= 1e-6 de escala: el punto nuevo queda a O(delta) del
+    verificado en x, y el contraste de trayectoria de `corre` lo acota).
     """
     from academic_core.domain.circuits.mna.rapido import SingularRapido, factoriza
 
@@ -1508,7 +1513,7 @@ def newton(g_filas, b, dispositivos, x0=None, max_iter=100, extra=None,
     uniones = _uniones_cacheadas(dispositivos)
     prep = _prepara(dispositivos)
 
-    filas_t = [tuple(fila.items()) for fila in g_filas]
+    filas_t = [(tuple(fila.keys()), tuple(fila.values())) for fila in g_filas]
 
     def residuo(xx, con_bloques=True):
         ev = evalua(xx, dispositivos, prep, con_bloques)
@@ -1518,11 +1523,9 @@ def newton(g_filas, b, dispositivos, x0=None, max_iter=100, extra=None,
         if not con_bloques:
             bloques = None
         f = [0.0] * n
-        for i, fila in enumerate(filas_t):
-            acc = -b[i]
-            for j, v in fila:
-                acc += v * xx[j]
-            f[i] = acc
+        _xget = xx.__getitem__
+        for i, (_cols, _vals) in enumerate(filas_t):
+            f[i] = -b[i] + sum(map(_mul, _vals, map(_xget, _cols)))
         for idx, i in corrientes.items():
             f[idx] += i
         if extra is not None:
@@ -1601,6 +1604,15 @@ def newton(g_filas, b, dispositivos, x0=None, max_iter=100, extra=None,
                 lu_fija = lu_nueva
             dx = lu_nueva.resuelve([-v for v in f])
         paso = _factor_pnjlim(x, dx, uniones) if uniones else 1.0
+        if aceptar_delta and congelar and lu_fija is not None and paso == 1.0:
+            _esc_d = max(1.0, max(map(abs, x), default=0.0))
+            _delta_d = max(map(abs, dx), default=0.0)
+            if _delta_d <= 1e-7 * _esc_d and \
+                    nf <= 1e-6 * max(1.0, gmax * _esc_d + bmax):
+                xn = [xi + di for xi, di in zip(x, dx)]
+                if all(map(math.isfinite, xn)):
+                    iteraciones = _it + 1
+                    return (xn, lu_fija, iteraciones) if devolver_lu else xn
         aceptado = False
         for _bt in range(30):
             xn = [xi + paso * di for xi, di in zip(x, dx)]

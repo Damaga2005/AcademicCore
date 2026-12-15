@@ -383,20 +383,21 @@ def matriz_ac(sis: SistemaRapido, f_hz: float, x_op: list | None = None,
         # bloques Decimal del contraste: gm/go se coercen a float)
         import cmath as _cm
 
-        _bloques = list(bloques)
-        for _bi, _bl in enumerate(_bloques):
-            _rows, _cols, _mat = _bl
-            for d in sis.dispositivos:
-                if d.tipo == "Q" and d.p.Ptf is not None and d.p.Tf \
-                        and _rows == d.idx and _cols == d.idx:
+        _ptf_por_idx = {d.idx: d for d in sis.dispositivos
+                          if d.tipo == "Q" and d.p.Ptf is not None and d.p.Tf}
+        if _ptf_por_idx:
+            _bloques = list(bloques)
+            for _bi, _bl in enumerate(_bloques):
+                _rows, _cols, _mat = _bl
+                d = _ptf_por_idx.get(_rows) if _rows == _cols else None
+                if d is not None:
                     _tau = float(d.p.Ptf) * (math.pi / 180.0) * float(d.p.Tf)
                     _gm, _go = float(_mat[0][1]), float(_mat[0][0])
                     _delta = (_gm + _go) * (_cm.exp(-1j * w * _tau) - 1.0)
                     _bloques[_bi] = (_rows, _cols,
                                      ((_go, _gm + _delta, float(_mat[0][2]) - _delta),)
                                      + tuple(_mat[1:]))
-                    break
-        bloques = _bloques
+            bloques = _bloques
         _sella_bloques(filas, bloques)
         # MOS2: capacidades de pequena senal (Meyer 2*C+solape en el OP +
         # uniones con Fc, como la pequena senal exacta)
@@ -707,7 +708,7 @@ def estado_inicial(sis: SistemaRapido, modo: str = "dc", vc: dict | None = None,
             newton,
         )
         try:
-            x = newton(filas, bb, sis.dispositivos)
+            x = newton(filas, bb, sis.dispositivos, congelar=(modo == "estado"))
         except SinConvergencia as exc:
             raise SingularRapido(
                 f"estado inicial no lineal sin solución única: {exc}") from None
@@ -1122,7 +1123,8 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
                     2.0 * a - b_ for a, b_ in zip(x[:n], x_ant[:n])]
                 xn, lu_nl, _its = newton_nl(filas, b[:n], sis.dispositivos, x0_nl,
                                             congelar=True, lu_previa=lu_nl,
-                                            devolver_lu=True, extra=extra_cargas)
+                                            devolver_lu=True, extra=extra_cargas,
+                                            aceptar_delta=True)
                 x_ant, x = x, xn + [0.0]
                 if extra_cargas is not None:
                     _est = _en(x)

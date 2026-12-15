@@ -350,3 +350,27 @@ regenerados con sus propios generadores en esta sesion.
 - Con esto, los limites declarados abiertos de las adendas anteriores
   se reducen a: la puerta de rendimiento TRAN (5,4 s > 2 s, §9) y la
   CI de GitHub (no ejecutada por instruccion expresa).
+
+
+## 18. Adenda 2026-12-15 (XII): puerta TRAN intentada (sigue sin cumplir)
+
+Sobre la optimizacion de §9 se anadieron, con regresion verde
+(rapido_no_lineal + cargas GP/diodo/JFET/MOS2, 37 passed en la corrida
+de esta adenda): residuo G*x con `map`/`mul` en C, `evalua` con
+preparacion cacheada (ya en §9), aceptación por delta en el Newton del
+transitorio (solo con LU congelada, paso completo y correccion
+<= 1e-7*escala con residuo previo <= 1e-6 de escala; desviacion
+documentada en el docstring: el punto aceptado queda a O(delta) del
+verificado, y el contraste TR/TR-2 de `corre` sigue acotando la
+trayectoria) y OP congelado solo en modo estado (arranque en caliente
+entre trozos; el OP frio sigue sin congelar porque convergia mucho
+mas lento: 126 iteraciones medidas en el circuito AC de la puerta).
+
+Medido en esta maquina (2026-12-15): motor TR 10^4 pasos = 1,28 s
+(antes 1,76 s tras §9); `corre` TRAN 10^4/50 = 5,14 s (TR 1,28 + TR/2
+2,56 + overhead de troceado/ensamblado/contraste ~1,3 s). **La puerta
+sigue sin cumplirse (5,14 s > 2 s)** con el umbral del spec intacto:
+bajar de 2 s exigiria vectorizar con una dependencia nueva (numpy/
+scipy, decision D11/D13 en contra) o aceptar pasos sin verificar de
+forma mas amplia, lo que no se hace. La AC (0,29 s) y la MC (< 5 s)
+siguen cumpliendo.
