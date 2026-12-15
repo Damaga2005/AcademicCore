@@ -52,6 +52,7 @@ from academic_core.domain.circuits.circuits.semiconductores import (
     _cerca, _gauss5, _leer, _temperatura,
 )
 from academic_core.domain.circuits.math.trig import decimal_sqrt
+from academic_core.domain.circuits.physics.materiales import CATALOGO_MATERIALES
 
 __all__ = [
     "MATERIALES", "Material", "calc_portadores", "calc_portadores_fd",
@@ -78,18 +79,28 @@ class Material:
     varshni: tuple              # (Eg0 eV, α eV/K, β K)
 
 
-#: Sze, 3.ª ed., apéndice; editable (se pasa otra tabla a las funciones).
-MATERIALES = {
-    "Si": Material("Si", Decimal("1.12"), Decimal("2.8e19"), Decimal("1.04e19"),
-                   Decimal("1.5e10"), Decimal("11.7"),
-                   (Decimal("1.17"), Decimal("4.73e-4"), Decimal("636"))),
-    "Ge": Material("Ge", Decimal("0.66"), Decimal("1.04e19"), Decimal("6.0e18"),
-                   Decimal("2.4e13"), Decimal("16.0"),
-                   (Decimal("0.7437"), Decimal("4.774e-4"), Decimal("235"))),
-    "GaAs": Material("GaAs", Decimal("1.424"), Decimal("4.7e17"), Decimal("7.0e18"),
-                     Decimal("1.8e6"), Decimal("12.9"),
-                     (Decimal("1.519"), Decimal("5.405e-4"), Decimal("204"))),
-}
+#: Derivado del catálogo canónico de PhysicsLab (PHY-INT-002):
+#: fuente única en domain/circuits/physics/materiales.py (Sze, 3rd ed.).
+def _material_desde_catalogo() -> dict[str, Material]:
+    tabla: dict[str, Material] = {}
+    for mid, mat in CATALOGO_MATERIALES.items():
+        tabla[mid] = Material(
+            mid,
+            Decimal(str(mat.eg_300_ev)),
+            Decimal(str(mat.nc_cm3_300)),
+            Decimal(str(mat.nv_cm3_300)),
+            Decimal(str(mat.ni_cm3_300)),
+            Decimal(str(mat.eps_r)),
+            (
+                Decimal(str(mat.varshni[0])),
+                Decimal(str(mat.varshni[1])),
+                Decimal(str(mat.varshni[2])),
+            ),
+        )
+    return tabla
+
+
+MATERIALES = _material_desde_catalogo()
 
 
 def _material(nombre: str, tabla: dict | None) -> Material:

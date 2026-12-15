@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import ast
+from conftest import arbol_ast
 import math
 from pathlib import Path
 
@@ -91,7 +92,7 @@ def _sin(entrada, *claves, **extra):
 def test_moderna_no_tiene_get_con_valor_por_defecto():
     hallados = []
     for mod in MODULOS:
-        for n in ast.walk(ast.parse((RAIZ / f"{mod}.py").read_text(encoding="utf-8"))):
+        for n in ast.walk(arbol_ast((RAIZ / f"{mod}.py"))):
             if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "get" \
                     and len(n.args) >= 2:
                 hallados.append(f"{mod}.py:{n.lineno}: {ast.unparse(n)[:80]}")
@@ -100,7 +101,7 @@ def test_moderna_no_tiene_get_con_valor_por_defecto():
 
 def test_toda_operacion_tiene_muestra_y_las_variantes_calculan():
     ops = _ops()
-    assert len(ops) == 8
+    assert len(ops) == 10  # +regresion_experimental y calibracion_instrumento (oleada 4)
     for op in ops:
         _calc(op, M.MUESTRAS[op])
     for op, lista in VARIANTES.items():
@@ -240,7 +241,7 @@ def test_puerta_global_ningun_fichero_de_fisica_tiene_get_con_valor():
     for f in sorted(RAIZ.glob("*.py")):
         if f.name == "calculadoras.py":
             continue
-        for n in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+        for n in ast.walk(arbol_ast(f)):
             if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "get" \
                     and len(n.args) >= 2:
                 hallados.append(f"{f.name}:{n.lineno}: {ast.unparse(n)[:80]}")

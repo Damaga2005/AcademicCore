@@ -31,14 +31,16 @@ from academic_core.domain.circuits.physics.contrato import (
 )
 
 # Constantes físicas universales
-G_GRAVITACIONAL = 6.67430e-11   # m^3 / (kg * s^2)
-G_ACCEL_TIERRA = 9.80665        # m / s^2
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+G_GRAVITACIONAL = _cte("G")   # m^3 / (kg * s^2)
+G_ACCEL_TIERRA = _cte("g_std")        # m / s^2
 M_TIERRA = 5.9722e24            # kg
 R_TIERRA = 6.371e6              # m
 P_ATM_ESTANDAR = 101325.0       # Pa (1 atm)
 RHO_AGUA_PURA = 1000.0          # kg / m^3
 
 
+from academic_core.domain.circuits.physics.graficas import grafica_xy as _grafica_xy, muestrear as _muestrear, serie_xy as _serie_xy
 def calculadora_gravitacio_kepler_orbites(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para gravitación newtoniana, órbitas keplerianas y vis-viva."""
     m_central_kg = num(entrada, "masa_central_kg")
@@ -92,7 +94,13 @@ def calculadora_gravitacio_kepler_orbites(entrada: dict[str, Any], traza: Trace)
         why="Conservación de momento angular, energía mecánica en campos centrales newtonianos y 3ª ley de Kepler.",
     )
 
+    _angulos_g = [2.0 * math.pi * i / 100 for i in range(101)]
+    _xs_g = tuple(semieje_mayor_a * (math.cos(_th) - excentricidad_e) / 1e3 for _th in _angulos_g)
+    _ys_g = tuple(semieje_mayor_a * math.sqrt(max(0.0, 1.0 - excentricidad_e ** 2)) * math.sin(_th) / 1e3 for _th in _angulos_g)
+    grafica_kep = _grafica_xy([_serie_xy("orbita", _xs_g, _ys_g)], "x (km)", "y (km)", "Órbita kepleriana (foco en el origen)")
+
     return {
+        "grafica": grafica_kep,
         "valores": {
             "semieje_mayor_km": semieje_mayor_a / 1e3,
             "excentricidad": excentricidad_e,
@@ -400,4 +408,197 @@ def calculadora_hidrodinamica_bernoulli_poiseuille(entrada: dict[str, Any], traz
         },
         "sello": sello,
         "hipotesis": (("fluido_incompresible_flujo_estacionario", "cumplida"),),
+    }
+
+import numpy as _np
+
+
+def navier_stokes_canal_2d(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Navier-Stokes 2D incompresible en canal (alcance acotado declarado) (PHY-FLU-001).
+
+    Rejilla MAC escalonada en un canal de altura H, periodico en x (longitud
+    Lx), paredes planas en y=0,H e condicion inicial en reposo. Modos:
+    "couette" (pared superior movil a velocidad_pared_superior_m_s, inferior
+    fija) y "poiseuille" (gradiente de presion constante
+    gradiente_presion_Pa_m como fuerza por volumen). Esquema: paso
+    fraccionado de Chorin con adveccion conservativa, difusion explicita y
+    proyeccion de presion por FFT en x + tridiagonal en y. Estabilidad
+    explicita verificada (difusion y advectiva declaradas): fuera de los
+    limites, BAD_INPUT. Presupuesto de calculo declarado: pasos*nx*ny <= 2e6.
+    Segundo camino: el perfil estacionario analitico exacto del modo
+    (lineal en Couette, parabolico en Poiseuille); el sello exige error
+    de perfil <= 0.02 y divergencia residual pequena (si el tiempo
+    integrado no alcanza el estacionario, DISCREPANT declarado).
+    """
+    from academic_core.domain.circuits.physics.contrato import req as _req
+    modo = _req(entrada, "modo")
+    if modo not in ("couette", "poiseuille"):
+        raise error("BAD_INPUT", f"modo no soportado: {modo!r} (validos: couette, poiseuille)")
+    def _entero_ns(clave, minimo):
+        crudo = _req(entrada, clave)
+        if isinstance(crudo, bool) or not isinstance(crudo, (int, float)) \
+                or int(crudo) != crudo or int(crudo) < minimo:
+            raise error("BAD_INPUT", f"'{clave}' debe ser un entero >= {minimo}, llego {crudo!r}")
+        return int(crudo)
+    lx = num(entrada, "longitud_periodica_m")
+    altura = num(entrada, "altura_canal_m")
+    densidad = num(entrada, "densidad_kg_m3")
+    viscosidad = num(entrada, "viscosidad_dinamica_Pa_s")
+    dt = num(entrada, "dt_s")
+    nx = _entero_ns("nx", 4)
+    ny = _entero_ns("ny", 4)
+    pasos = _entero_ns("pasos_temporales", 1)
+    if modo == "couette":
+        u_pared_sup = num(entrada, "velocidad_pared_superior_m_s")
+        gradiente = 0.0
+    else:
+        u_pared_sup = 0.0
+        gradiente = num(entrada, "gradiente_presion_Pa_m")
+    if lx <= 0 or altura <= 0 or densidad <= 0 or viscosidad <= 0 or dt <= 0:
+        raise error("BAD_INPUT", "longitud_periodica_m, altura_canal_m, densidad_kg_m3, viscosidad_dinamica_Pa_s y dt_s > 0 requeridos")
+    if pasos * nx * ny > 2_000_000:
+        raise error("BAD_INPUT", "presupuesto de calculo declarado excedido: pasos_temporales*nx*ny <= 2000000")
+    nu = viscosidad / densidad
+    dx = lx / nx
+    dy = altura / ny
+    u_escala = abs(u_pared_sup) if modo == "couette" else abs(gradiente) * altura ** 2 / (8.0 * viscosidad)
+    dt_difusion = 0.9 / (2.0 * nu * (1.0 / dx ** 2 + 1.0 / dy ** 2))
+    if dt > dt_difusion:
+        raise error("BAD_INPUT", f"dt_s={dt:g} inestable para difusion explicita (limite declarado {dt_difusion:.6g} s)")
+    if u_escala > 0 and dt * u_escala / min(dx, dy) > 0.9:
+        raise error("BAD_INPUT", "dt_s inestable para adveccion explicita (CFL declarada > 0.9)")
+    uw_bot = 0.0
+    uw_top = u_pared_sup
+    fx = gradiente / densidad if modo == "poiseuille" else 0.0
+    u_arr = _np.zeros((ny, nx))
+    v_arr = _np.zeros((ny + 1, nx))
+    kx_vals = 2.0 * math.pi * _np.fft.fftfreq(nx, d=dx)
+    def _thomas(aa, bb, cc, dd):
+        nn = len(bb)
+        cp = _np.zeros(nn, dtype=complex)
+        dp = _np.zeros_like(dd)
+        denom = bb[0]
+        cp[0] = cc[0] / denom if nn > 1 else 0.0
+        dp[0] = dd[0] / denom
+        for i in range(1, nn):
+            denom = bb[i] - aa[i] * cp[i - 1]
+            cp[i] = cc[i] / denom if i < nn - 1 else 0.0
+            dp[i] = (dd[i] - aa[i] * dp[i - 1]) / denom
+        sol = _np.zeros_like(dp)
+        sol[-1] = dp[-1]
+        for i in range(nn - 2, -1, -1):
+            sol[i] = dp[i] - cp[i] * sol[i + 1]
+        return sol
+    def _poisson(rhs):
+        rh = _np.fft.fft(rhs, axis=1)
+        ph = _np.zeros_like(rh)
+        aa = _np.full(ny, 1.0 / dy ** 2, dtype=complex)
+        cc = aa.copy()
+        for m_i in range(nx):
+            bb = _np.full(ny, -2.0 / dy ** 2 - kx_vals[m_i] ** 2, dtype=complex)
+            bb[0] = -1.0 / dy ** 2 - kx_vals[m_i] ** 2
+            bb[-1] = -1.0 / dy ** 2 - kx_vals[m_i] ** 2
+            dd = rh[:, m_i].copy()
+            if m_i == 0:
+                bb[0] = 1.0
+                dd[0] = 0.0
+            ph[:, m_i] = _thomas(aa, bb, cc, dd)
+        return _np.fft.ifft(ph, axis=1).real
+    def _lap_u(uu):
+        pad = _np.empty((ny + 2, nx))
+        pad[1:-1] = uu
+        pad[0] = 2.0 * uw_bot - uu[0]
+        pad[-1] = 2.0 * uw_top - uu[-1]
+        return ((_np.roll(uu, -1, axis=1) - 2.0 * uu + _np.roll(uu, 1, axis=1)) / dx ** 2
+                + (pad[2:] - 2.0 * pad[1:-1] + pad[:-2]) / dy ** 2)
+    def _lap_v(vv):
+        out = _np.zeros_like(vv)
+        core = vv[1:ny]
+        out[1:ny] = ((_np.roll(core, -1, axis=1) - 2.0 * core + _np.roll(core, 1, axis=1)) / dx ** 2
+                     + (vv[2:ny + 1] - 2.0 * core + vv[0:ny - 1]) / dy ** 2)
+        return out
+    def _adv_u(uu, vv):
+        uc_r = 0.5 * (uu + _np.roll(uu, -1, axis=1))
+        uc_l = 0.5 * (uu + _np.roll(uu, 1, axis=1))
+        d_a = (uc_r ** 2 - uc_l ** 2) / dx
+        u_edge = _np.empty((ny + 1, nx))
+        u_edge[1:ny] = 0.5 * (uu[:-1] + uu[1:])
+        u_edge[0] = uw_bot
+        u_edge[ny] = uw_top
+        v_corner = 0.5 * (vv + _np.roll(vv, 1, axis=1))
+        d_b = (u_edge[1:] * v_corner[1:] - u_edge[:-1] * v_corner[:-1]) / dy
+        return -(d_a + d_b)
+    def _adv_v(uu, vv):
+        out = _np.zeros_like(vv)
+        u_corner = _np.empty((ny + 1, nx))
+        u_corner[1:ny] = 0.5 * (uu[:-1] + uu[1:])
+        u_corner[0] = uw_bot
+        u_corner[ny] = uw_top
+        u_corner_r = _np.roll(u_corner, -1, axis=1)
+        v_corner_r = 0.5 * (vv + _np.roll(vv, -1, axis=1))
+        v_corner_l = 0.5 * (vv + _np.roll(vv, 1, axis=1))
+        d1 = (u_corner_r * v_corner_r - u_corner * v_corner_l) / dx
+        v_cent = 0.5 * (vv[1:] + vv[:-1])
+        d2 = _np.zeros_like(vv)
+        d2[1:ny] = (v_cent[1:] ** 2 - v_cent[:-1] ** 2) / dy
+        out[1:ny] = -(d1[1:ny] + d2[1:ny])
+        return out
+    for _paso in range(pasos):
+        us = u_arr + dt * (_adv_u(u_arr, v_arr) + nu * _lap_u(u_arr) + fx)
+        vs = v_arr.copy()
+        vs[1:ny] = v_arr[1:ny] + dt * (_adv_v(u_arr, v_arr)[1:ny] + nu * _lap_v(v_arr)[1:ny])
+        div = (_np.roll(us, -1, axis=1) - us) / dx + (vs[1:] - vs[:-1]) / dy
+        phi = _poisson(div / dt)
+        u_arr = us - dt * ((phi - _np.roll(phi, 1, axis=1)) / dx)
+        v_arr[1:ny] = vs[1:ny] - dt * ((phi[1:] - phi[:-1]) / dy)
+        v_arr[0] = 0.0
+        v_arr[ny] = 0.0
+    ys_c = ( _np.arange(ny) + 0.5) * dy
+    perfil_u = u_arr.mean(axis=1)
+    if modo == "couette":
+        perfil_exacto = u_pared_sup * ys_c / altura
+        escala_error = abs(u_pared_sup)
+    else:
+        perfil_exacto = gradiente / (2.0 * viscosidad) * ys_c * (altura - ys_c)
+        escala_error = abs(gradiente) * altura ** 2 / (8.0 * viscosidad)
+    error_perfil = float(_np.max(_np.abs(perfil_u - perfil_exacto))) / escala_error if escala_error > 0 else 0.0
+    div_final = (_np.roll(u_arr, -1, axis=1) - u_arr) / dx + (v_arr[1:] - v_arr[:-1]) / dy
+    div_max = float(_np.max(_np.abs(div_final)))
+    tol_div = 1e-6 * (u_escala / min(dx, dy)) + 1e-12
+    verificado = error_perfil <= 0.02 and div_max <= tol_div
+    traza.add(
+        kind="metodo", rule="fluidos.navier_stokes_canal",
+        label="Navier-Stokes 2D en canal (MAC, alcance acotado)",
+        before=f"modo={modo}, {nx}x{ny} celdas, {pasos} pasos de {dt:g} s desde reposo",
+        after=f"error estacionario={error_perfil:.6g}, div max={div_max:.6g} 1/s",
+        why="Proyeccion de Chorin con adveccion conservativa y difusion explicita; segundo camino: perfil estacionario analitico exacto del modo.",
+    )
+    return {
+        "valores": {
+            "perfil_y_m": [float(yv) for yv in ys_c],
+            "perfil_u_m_s": [float(uv) for uv in perfil_u],
+            "velocidad_maxima_m_s": float(_np.max(u_arr)),
+            "velocidad_media_m_s": float(_np.mean(u_arr)),
+            "error_perfil_estacionario": error_perfil,
+            "divergencia_maxima_1_s": div_max,
+            "numero_pasos_temporales": float(pasos),
+            "dt_s": dt,
+            "modo": modo,
+        },
+        "unidades": {
+            "perfil_y_m": "m",
+            "perfil_u_m_s": "m/s",
+            "velocidad_maxima_m_s": "m/s",
+            "velocidad_media_m_s": "m/s",
+            "error_perfil_estacionario": "1",
+            "divergencia_maxima_1_s": "1/s",
+            "numero_pasos_temporales": "1",
+            "dt_s": "s",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "perfil_estacionario_analitico", f"error={error_perfil:.6g} (tol 0.02), div_max={div_max:.6g} 1/s"),
+        "hipotesis": (
+            ("laminar_periodico_en_x_paredes_planas", "asumida"),
+            ("condicion_inicial_en_reposo", "asumida"),
+            ("alcance_acotado_rejilla_y_pasos_declarados", "asumida"),
+        ),
     }

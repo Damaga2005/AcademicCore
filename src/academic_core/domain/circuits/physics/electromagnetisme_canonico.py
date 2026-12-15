@@ -32,8 +32,9 @@ from academic_core.domain.circuits.physics.contrato import (
 )
 
 # Constantes físicas universales
-K_E_COULOMB = 8.9875517923e9    # N * m^2 / C^2 (1 / (4*pi*eps0))
-EPSILON_0 = 8.8541878128e-12    # F / m
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+K_E_COULOMB = _cte("ke_coulomb")    # N * m^2 / C^2 (1 / (4*pi*eps0))
+EPSILON_0 = _cte("eps0")    # F / m
 MU_0 = 4.0 * math.pi * 1e-7      # H / m
 Q_E = 1.602176634e-19           # C (carga elemental)
 M_ELECTRON = 9.1093837015e-31   # kg

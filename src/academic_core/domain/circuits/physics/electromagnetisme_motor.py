@@ -43,9 +43,10 @@ from academic_core.domain.circuits.physics.contrato import (
 )
 from academic_core.errors import ValidationError
 
-EPSILON_0 = 8.8541878128e-12  # F / m
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+EPSILON_0 = _cte("eps0")  # F / m
 MU_0 = 4.0 * math.pi * 1e-7   # H / m
-C_LIGHT = 299792458.0         # m / s
+C_LIGHT = _cte("c")         # m / s
 K_COULOMB = 1.0 / (4.0 * math.pi * EPSILON_0)  # ~8.98755e9 N m^2 / C^2
 
 
@@ -183,8 +184,9 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
     usa_Q = "carga_total_Q" in entrada and simetria in ("esferica", "cilindrica")
     if usa_Q:
         rho_0 = a_coef = 0.0  # se fijan abajo a partir de Q
-    elif "a" in entrada:
-        a_coef = num(entrada, "a")
+    elif "a" in entrada or "a" in perfil:
+        # Forma del enunciado: rho(r) = a·r^n (a en la raíz o dentro de «perfil»).
+        a_coef = num_en((entrada, "a"), (perfil, "a"))
         rho_0 = a_coef * (R_ext**n_exp)
     else:
         try:

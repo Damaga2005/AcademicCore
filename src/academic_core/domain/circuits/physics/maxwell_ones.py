@@ -27,8 +27,9 @@ from academic_core.domain.circuits.physics.contrato import (
 )
 
 MU_0 = 4.0 * math.pi * 1e-7          # H / m (permeabilitat del buit)
-EPSILON_0 = 8.8541878128e-12         # F / m (permitivitat del buit)
-C_LIGHT = 2.99792458e8               # m / s (velocitat exacta de la llum)
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+EPSILON_0 = _cte("eps0")         # F / m (permitivitat del buit)
+C_LIGHT = _cte("c")               # m / s (velocitat exacta de la llum)
 
 
 def corrent_desplacament_camp_induit_condensador(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -116,134 +117,6 @@ def equacions_maxwell_sistema_integral(entrada: dict[str, Any], traza: Trace) ->
         },
         "sello": sello,
         "hipotesis": (("propagacion_en_el_vacio", "cumplida"),),
-    }
-
-
-def ona_electromagnetica_plana_relacions(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Relaciones cinemáticas y dinámicas de ondas electromagnéticas planas (Tipler §30.3)."""
-    mode_pol = str(req(entrada, "polaritzacio")).lower()
-
-    if "E0" in entrada:
-        e0 = float(entrada["E0"])
-        b0 = e0 / C_LIGHT
-    elif "E_rms" in entrada:
-        e_rms = float(entrada["E_rms"])
-        e0 = e_rms * math.sqrt(2.0)
-        b0 = e0 / C_LIGHT
-    elif "B0" in entrada:
-        b0 = float(entrada["B0"])
-        e0 = b0 * C_LIGHT
-    elif "B_rms" in entrada:
-        b_rms = float(entrada["B_rms"])
-        b0 = b_rms * math.sqrt(2.0)
-        e0 = b0 * C_LIGHT
-    else:
-        raise falta("E0", "E_rms", "B0", "B_rms")
-
-    if "frequencia_Hz" in entrada:
-        f = float(entrada["frequencia_Hz"])
-        long_ona = C_LIGHT / f
-    elif "longitud_ona_m" in entrada:
-        long_ona = float(entrada["longitud_ona_m"])
-        f = C_LIGHT / long_ona
-    else:
-        raise falta("frequencia_Hz", "longitud_ona_m")
-
-    k_ona = 2.0 * math.pi / long_ona
-    omega = 2.0 * math.pi * f
-    e_rms = e0 / math.sqrt(2.0)
-    b_rms = b0 / math.sqrt(2.0)
-
-    sello = Seal(VERIFIED, "ona_em.relacions_fonamentals", f"E0/B0=c, lambda={long_ona:.4f}m")
-    traza.add(
-        kind="metodo",
-        rule="ona.em.relacio_camps",
-        label="Parámetros de onda plana electromagnética",
-        before=f"E0={e0:.4f} V/m, f={f/1e6:.2f} MHz",
-        after=f"B0={b0:.4e} T ({b0*1e9:.2f} nT), lambda={long_ona:.4f} m, k={k_ona:.4f} rad/m",
-        why="Relación de fase y amplitudes en ondas electromagnéticas planas transversales Tipler Ec. 30.18.",
-    )
-
-    return {
-        "valores": {
-            "E0_V_m": e0,
-            "B0_T": b0,
-            "E_rms_V_m": e_rms,
-            "B_rms_T": b_rms,
-            "frequencia_Hz": f,
-            "longitud_ona_m": long_ona,
-            "k_rad_m": k_ona,
-            "beta_rad_m": k_ona,
-            "beta_m": k_ona,
-            "omega_rad_s": omega,
-        },
-        "unidades": {
-            "E0_V_m": "V/m",
-            "B0_T": "T",
-            "E_rms_V_m": "V/m",
-            "B_rms_T": "T",
-            "frequencia_Hz": "Hz",
-            "longitud_ona_m": "m",
-            "k_rad_m": "rad/m",
-            "omega_rad_s": "rad/s",
-        },
-        "sello": sello,
-        "hipotesis": (("onda_plana_monocromatica", "cumplida"),),
-    }
-
-
-def vector_poynting_i_intensitat(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Vector de Poynting e intensidad de radiación electromagnética (Tipler §30.4)."""
-    if "I" in entrada:
-        intensitat = float(entrada["I"])
-        e_rms = math.sqrt(intensitat * MU_0 * C_LIGHT)
-        e0 = e_rms * math.sqrt(2.0)
-        b_rms = e_rms / C_LIGHT
-        b0 = e0 / C_LIGHT
-    else:
-        e0 = num(entrada, "E0")
-        e_rms = e0 / math.sqrt(2.0)
-        b0 = e0 / C_LIGHT
-        b_rms = e_rms / C_LIGHT
-        intensitat = (0.5 * e0 * b0) / MU_0
-
-    u_av = intensitat / C_LIGHT
-    u_e = 0.5 * EPSILON_0 * (e_rms**2)
-    u_m = (b_rms**2) / (2.0 * MU_0)
-
-    sello = Seal(VERIFIED, "poynting.intensitat.equiparticio", f"I={intensitat:.4f} W/m2")
-    traza.add(
-        kind="metodo",
-        rule="poynting.intensitat.mitjana",
-        label="Intensidad y Vector de Poynting",
-        before=f"E0={e0:.2f} V/m, B0={b0:.2e} T",
-        after=f"I=<S>={intensitat:.4f} W/m², ue=um={u_e:.4e} J/m³, u_tot={u_av:.4e} J/m³",
-        why="Densidad de potencia y equipartición energética en radiación EM Tipler Ec. 30.20.",
-    )
-
-    return {
-        "valores": {
-            "intensitat_W_m2": intensitat,
-            "E0_V_m": e0,
-            "B0_T": b0,
-            "E_rms_V_m": e_rms,
-            "B_rms_T": b_rms,
-            "densitat_energia_mitjana_J_m3": u_av,
-            "densitat_electrica_J_m3": u_e,
-            "densitat_magnetica_J_m3": u_m,
-        },
-        "unidades": {
-            "intensitat_W_m2": "W/m^2",
-            "E0_V_m": "V/m",
-            "B0_T": "T",
-            "E_rms_V_m": "V/m",
-            "B_rms_T": "T",
-            "densitat_energia_mitjana_J_m3": "J/m^3",
-            "densitat_electrica_J_m3": "J/m^3",
-            "densitat_magnetica_J_m3": "J/m^3",
-        },
-        "sello": sello,
-        "hipotesis": (("equiparticion_electromagnetica", "cumplida"),),
     }
 
 

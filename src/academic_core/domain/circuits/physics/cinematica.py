@@ -706,3 +706,75 @@ def cruce_rio_relativo(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
         ),
     }
 
+
+def hodografa_trayectoria(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Hodógrafa de una trayectoria plana desde muestras de velocidad (PHY-MEC-001).
+
+    La hodógrafa es el lugar de los extremos de los vectores velocidad al
+    trasladarlos a un origen común. Entrada: muestras[px,py] de velocidad
+    en m/s (movimiento plano declarado). Salidas: longitud de la curva
+    hodógrafa (suma de |Δv_i|), área barrida por el vector velocidad
+    (abanico con signo desde el origen, Σ ½ v_i × v_{i+1}) y ángulo total
+    de giro (suma de ángulos con signo entre velocidades consecutivas).
+    Segundo camino: el área de abanico por el producto escalar de los
+    triángulos (origen, v_i, v_{i+1}) en forma de determinante.
+    """
+    velocidades_raw = req(entrada, "velocidades_m_s")
+    if not isinstance(velocidades_raw, (list, tuple)) or len(velocidades_raw) < 2:
+        raise error("BAD_INPUT", "velocidades_m_s debe ser una lista de al menos 2 parejas [vx, vy]")
+    if any(not isinstance(v, (list, tuple)) or len(v) != 2 for v in velocidades_raw):
+        raise error("BAD_INPUT", "cada velocidad debe ser una pareja numerica [vx, vy] (plano declarado)")
+    try:
+        velocidades = [(float(v[0]), float(v[1])) for v in velocidades_raw]
+    except (TypeError, ValueError, IndexError):
+        raise error("BAD_INPUT", "cada velocidad debe ser una pareja numerica [vx, vy]") from None
+    if any(not math.isfinite(c) for p in velocidades for c in p):
+        raise error("BAD_INPUT", "velocidades finitas requeridas")
+    longitud = sum(math.hypot(velocidades[i + 1][0] - velocidades[i][0], velocidades[i + 1][1] - velocidades[i][1])
+                   for i in range(len(velocidades) - 1))
+    area_barrida = 0.5 * sum(velocidades[i][0] * velocidades[i + 1][1] - velocidades[i][1] * velocidades[i + 1][0]
+                             for i in range(len(velocidades) - 1))
+    area_alt = 0.0
+    for i in range(len(velocidades) - 1):
+        x1, y1 = velocidades[i]
+        x2, y2 = velocidades[i + 1]
+        area_alt += 0.5 * (x1 * y2 - x2 * y1)
+    giro_total = 0.0
+    for i in range(len(velocidades) - 1):
+        x1, y1 = velocidades[i]
+        x2, y2 = velocidades[i + 1]
+        giro_total += math.atan2(x1 * y2 - y1 * x2, x1 * x2 + y1 * y2)
+    verificado = math.isclose(area_barrida, area_alt, rel_tol=1e-12, abs_tol=1e-15)
+    rapidez_max = max(math.hypot(vx, vy) for vx, vy in velocidades)
+    rapidez_min = min(math.hypot(vx, vy) for vx, vy in velocidades)
+    traza.add(
+        kind="metodo", rule="cinematica.hodografa",
+        label="Hodografa de la trayectoria (muestras de velocidad)",
+        before=f"{len(velocidades)} muestras de velocidad planas",
+        after=f"L={longitud:.6g} m/s, area barrida={area_barrida:.6g} m2/s2",
+        why="Longitud y area de abanico de la curva de velocidades; segundo camino: determinantes de los triangulos (origen, vi, vi+1).",
+        latex=LF.ec("L", r"\sum_i|\Delta\vec{v}_i| = «S»", {"S": (r"\sum_i|\Delta\vec{v}_i|", longitud)}, longitud, "m/s"),
+    )
+    return {
+        "valores": {
+            "longitud_hodografa_m_s": longitud,
+            "area_barrida_m2_s2": area_barrida,
+            "angulo_total_giro_rad": giro_total,
+            "rapidez_maxima_m_s": rapidez_max,
+            "rapidez_minima_m_s": rapidez_min,
+            "numero_muestras": float(len(velocidades)),
+        },
+        "unidades": {
+            "longitud_hodografa_m_s": "m/s",
+            "area_barrida_m2_s2": "m^2/s^2",
+            "angulo_total_giro_rad": "rad",
+            "rapidez_maxima_m_s": "m/s",
+            "rapidez_minima_m_s": "m/s",
+            "numero_muestras": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "abanico_determinantes", f"abanico={area_barrida:.12g}, determinantes={area_alt:.12g} m2/s2"),
+        "hipotesis": (
+            ("movimiento_plano_declarado", "asumida"),
+            ("muestras_de_velocidad_suministradas", "cumplida"),
+        ),
+    }

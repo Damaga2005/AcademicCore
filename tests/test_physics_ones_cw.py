@@ -294,3 +294,35 @@ def test_difraccio_criteri_ona_plana():
     assert res.ok
     assert res.valores["distancia_rayleigh_m"] > 0
     assert res.valores["numero_fresnel"] > 0
+
+
+def test_condiciones_contorno_generales():
+    # Interfaz z=0, normal +z: E_tangencial continua (0.8), H_tangencial
+    # continua con K=0, D/B normales nulas en ambos lados.
+    from academic_core.domain.circuits.mathlab.verify import VERIFIED
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    def _c(entrada):
+        return calcular({"operacion": "condiciones_contorno_em_general", "entrada": entrada})
+    base = {
+        "normal": [0.0, 0.0, 1.0],
+        "E1": [[0.8, 0.0], [0.0, 0.0], [0.0, 0.0]], "E2": [[0.8, 0.0], [0.0, 0.0], [0.0, 0.0]],
+        "H1": [[0.0, 0.0], [0.002, 0.0], [0.0, 0.0]], "H2": [[0.0, 0.0], [0.002, 0.0], [0.0, 0.0]],
+        "D1": [[1.4169e-11, 0.0], [0.0, 0.0], [0.0, 0.0]], "D2": [[2.8338e-11, 0.0], [0.0, 0.0], [0.0, 0.0]],
+        "B1": [[0.0, 0.0], [2.5133e-9, 0.0], [0.0, 0.0]], "B2": [[0.0, 0.0], [2.5133e-9, 0.0], [0.0, 0.0]],
+        "corriente_superficial_A_m": [[0.0, 0.0], [0.0, 0.0], [0.0, 0.0]],
+        "carga_superficial_C_m2": [0.0, 0.0]}
+    r = _c(base)
+    assert r.ok and r.sello.verdict == VERIFIED
+    assert r.valores["cumple_condiciones"] == 1.0
+    assert r.valores["residuo_E_tangencial_V_m"] == pytest.approx(0.0, abs=1e-15)
+    # Con corriente superficial K = -0.001 xhat, H2y = 0.003 tambien cumple.
+    r_k = _c(dict(base, H2=[[0.0, 0.0], [0.003, 0.0], [0.0, 0.0]],
+                  corriente_superficial_A_m=[[-0.001, 0.0], [0.0, 0.0], [0.0, 0.0]]))
+    assert r_k.ok and r_k.valores["cumple_condiciones"] == 1.0
+    # Violacion de E tangencial: residuo 0.1 V/m y sello discrepante.
+    r_bad = _c(dict(base, E2=[[0.9, 0.0], [0.0, 0.0], [0.0, 0.0]]))
+    assert not r_bad.ok
+    assert r_bad.valores["residuo_E_tangencial_V_m"] == pytest.approx(0.1, rel=1e-12)
+    assert r_bad.valores["cumple_condiciones"] == 0.0
+    with pytest.raises(Exception):
+        _c(dict(base, normal=[0.0, 0.0, 2.0]))

@@ -44,8 +44,9 @@ from academic_core.domain.circuits.physics.contrato import (
 )
 
 MU_0 = 4.0 * math.pi * 1e-7          # H / m
-EPSILON_0 = 8.8541878128e-12         # F / m
-C_LIGHT = 2.99792458e8               # m / s
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+EPSILON_0 = _cte("eps0")         # F / m
+C_LIGHT = _cte("c")               # m / s
 C_LIGHT_EXAM = 3.0e8                 # m / s (convenio docente UPC)
 ETA_0 = 120.0 * math.pi              # Ohm (~376.9911 Ohm)
 LOG10_E = math.log10(math.e)         # ~0.43429448

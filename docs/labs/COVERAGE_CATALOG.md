@@ -1429,6 +1429,8 @@ Resolución canónica sin atajos sobre el libro oficial de 141 problemas de Elec
 
 **Discrepancia de inventario UI/registro (revisión estática 2026-12-11):** `physics/calculadoras.py` contiene 198 entradas explícitas; `ui/physics_lab.py` enumera 53 nombres en 20 grupos; su docstring declara 189 operaciones «certificadas». No se deben tratar como métricas equivalentes. Falta reconciliar alias, rutas adicionales, tests y certificación requisito a requisito. La UI visible no enumera por sí sola el registro completo.
 
+> **Actualización (rama `física`, 2026-12-11):** corregido — el docstring ya no dice «certificadas» (198 operaciones registradas), `BLOQUES_FISICA` es una partición exacta de las 198 operaciones en 21 grupos y la reconciliación automática registro↔UI quedó fijada por `test_bloques_fisica_cubren_exactamente_el_registro` en `tests/test_fisica_latex_visor.py`.
+
 ## 11.2 Reconciliación obligatoria con CircuitsLab C-09
 
 La matriz `CIRCUITS_MATRIX.md` contiene CI-DEV-01 a CI-DEV-41 y el catálogo C-09 continúa en PARCIAL. Sus enlaces a símbolos y pruebas no significan que todas las familias tengan oráculo independiente evaluado. Se debe conservar la propiedad del código:

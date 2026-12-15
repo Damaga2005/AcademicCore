@@ -17,6 +17,17 @@ from academic_core.domain.circuits.physics import (
     capacitat,
     cinematica,
     cinematica_elemental,
+    cobertura_clasica,
+    fab_fotonica_moderna,
+    cuantica_estados,
+    materiales_respuesta,
+    mecanica_avanzada,
+    niveles_moleculares,
+    optica_trazado,
+    particulas_reacciones,
+    problemas_clasicos,
+    materiales_avanzados,
+    cobertura_fundamental,
     clasica_motor,
     colisiones,
     corrent_continu,
@@ -28,6 +39,8 @@ from academic_core.domain.circuits.physics import (
     energia,
     errores,
     estadistica_termica,
+    estado_solido,
+    fotonica,
     examens_upc_electromagnetisme,
     fonts_camp_magnetic,
     gravitacio_i_fluids,
@@ -45,6 +58,7 @@ from academic_core.domain.circuits.physics import (
     oscilaciones,
     relativitat_nuclear_particules,
     sistema_particulas,
+    simulacion,
     solido_rigido,
     termodinamica,
     transferencia_calor,
@@ -53,7 +67,9 @@ from academic_core.domain.circuits.physics import (
 from academic_core.domain.circuits.physics.contrato import (
     PeticionFisica,
     ResultadoFisica,
+    TIPOS_SOLUCION,
     error,
+    normalizar_entradas,
 )
 
 OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
@@ -63,6 +79,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "componentes_intrinsecas": cinematica.componentes_intrinsecas,
     "movimiento_relativo_rotatorio": cinematica.movimiento_relativo_rotatorio,
     "cinematica_polar": cinematica.cinematica_polar,
+    "hodografa_trayectoria": cinematica.hodografa_trayectoria,
     "cruce_rio_relativo": cinematica.cruce_rio_relativo,
 
     # 2. Dinámica de Newton
@@ -73,6 +90,11 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "impulso_y_momento_lineal": dinamica.impulso_y_momento_lineal,
     "curva_peraltada_rozamiento": dinamica.curva_peraltada_rozamiento,
     "escalera_apoyada_estatica": dinamica.escalera_apoyada_estatica,
+    "viga_biapoyada_cargas": cobertura_fundamental.viga_biapoyada_cargas,
+    "equilibrio_general_2d": cobertura_clasica.equilibrio_general_2d,
+    "equilibrio_general_3d": problemas_clasicos.equilibrio_general_3d,
+    "equilibrio_general_3d": problemas_clasicos.equilibrio_general_3d,
+    "equilibrio_general_3d": problemas_clasicos.equilibrio_general_3d,
 
     # 3. Momento Cinético y Fuerzas Centrales
     "momento_cinetico_particula": momento_cinetico.momento_cinetico_particula,
@@ -83,7 +105,9 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "trabajo_y_potencia": energia.trabajo_y_potencia,
     "trabajo_circulacion_poligonal": energia.trabajo_circulacion_poligonal,
     "analisis_pozo_potencial_1d": energia.analisis_pozo_potencial_1d,
+    "masa_variable_general": dinamica.masa_variable_general,
     "pendulo_vertical_huygens": energia.pendulo_vertical_huygens,
+    "periodo_oscilacion_cuadratura": energia.periodo_oscilacion_cuadratura,
     "despegue_cupula_esferica": energia.despegue_cupula_esferica,
     "potencial_lennard_jones": energia.potencial_lennard_jones,
     "talud_cilindrico_despegue": energia.talud_cilindrico_despegue,
@@ -92,10 +116,19 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "oscilador_armonico_simple": oscilaciones.oscilador_armonico_simple,
     "oscilador_amortiguado": oscilaciones.oscilador_amortiguado,
     "oscilador_forzado_estacionario": oscilaciones.oscilador_forzado_estacionario,
+    "osciladores_acoplados_modos_normales": problemas_clasicos.osciladores_acoplados_modos_normales,
+    "aislamiento_vibraciones_transmisibilidad": problemas_clasicos.aislamiento_vibraciones_transmisibilidad,
+    "transmisibilidad_vibracion": problemas_clasicos.transmisibilidad_vibracion,
+    "membrana_circular_modos": problemas_clasicos.membrana_circular_modos,
 
     # 6. Metrología y Errores Experimentales
     "propagacion_errores": errores.propagacion_errores,
     "estadistica_experimental": errores.estadistica_experimental,
+    "regresion_experimental": errores.regresion_experimental,
+    "calibracion_instrumento": errores.calibracion_instrumento,
+    "integrador_edo_convergencia": simulacion.integrador_edo_convergencia,
+    "simulacion_calor_1d_explicita": simulacion.simulacion_calor_1d_explicita,
+    "simulacion_calor_2d_explicita": simulacion.simulacion_calor_2d_explicita,
 
     # 7. Sistemas de Partículas y Centro de Masas (UPC Tema B.1)
     "centro_de_masas_discreto": sistema_particulas.centro_de_masas_discreto,
@@ -113,6 +146,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "rodadura_plano_inclinado": solido_rigido.rodadura_plano_inclinado,
     "frenado_zapata_cilindro": solido_rigido.frenado_zapata_cilindro,
     "atwood_con_inercia_polea": solido_rigido.atwood_con_inercia_polea,
+    "tensor_inercia_rotacion_3d": cobertura_clasica.tensor_inercia_rotacion_3d,
     "cilindro_deslizamiento_a_rodadura": solido_rigido.cilindro_deslizamiento_a_rodadura,
 
     # 9. Conservación de Energía y Colisiones (UPC Tema B.3)
@@ -129,13 +163,26 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "radiacion_stefan_boltzmann": transferencia_calor.radiacion_stefan_boltzmann,
     "ley_desplazamiento_wien": transferencia_calor.ley_desplazamiento_wien,
     "conveccion_termica": transferencia_calor.conveccion_termica,
+    "intercambiador_calor_ntu": cobertura_clasica.intercambiador_calor_ntu,
+    "balance_volumen_control": problemas_clasicos.balance_volumen_control,
+    "numeros_adimensionales": problemas_clasicos.numeros_adimensionales,
+    "aleta_e_intercambiador_cruzado": problemas_clasicos.aleta_e_intercambiador_cruzado,
 
     # 11. Termodinámica Clásica y Procesos de Gases Ideales (UPC Temas C.1, C.3, C.4, C.5)
     "gas_ideal_estado": termodinamica.gas_ideal_estado,
     "equiparticion_energia_gas": termodinamica.equiparticion_energia_gas,
     "proceso_termodinamico": termodinamica.proceso_termodinamico,
     "ciclo_carnot": termodinamica.ciclo_carnot,
+    "exergia_flujo_gas_ideal": cobertura_fundamental.exergia_flujo_gas_ideal,
+    "destruccion_exergia_proceso": cobertura_clasica.destruccion_exergia_proceso,
+    "balance_volumen_control_abierto": termodinamica.balance_volumen_control_abierto,
     "ciclo_otto": termodinamica.ciclo_otto,
+    "ciclos_termicos_avanzados": cobertura_clasica.ciclos_termicos_avanzados,
+    "propiedades_saturacion_agua": cobertura_clasica.propiedades_saturacion_agua,
+    "propiedades_sobrecalentado_agua": cobertura_clasica.propiedades_sobrecalentado_agua,
+    "profundidad_penetracion_em": ones_electromagnetiques_cw.profundidad_penetracion_em,
+    "rankine_sobrecalentado": cobertura_clasica.rankine_sobrecalentado,
+    "cambio_fase_energia": cobertura_clasica.cambio_fase_energia,
     "oscilaciones_piston_gas": termodinamica.oscilaciones_piston_gas,
 
     # 12. Entropía y Mecánica Estadística de Maxwell-Boltzmann (UPC Temas C.5, C.6)
@@ -150,6 +197,8 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "canvi_base_cilindriques_esferiques": electrostatica.canvi_base_cilindriques_esferiques,
     "dipol_electric_eixos": electrostatica.dipol_electric_eixos,
     "potencial_sistema_carregues_puntuals": electrostatica.potencial_sistema_carregues_puntuals,
+    "multipolos_cargas_puntuales": electrostatica.multipolos_cargas_puntuales,
+    "singularidades_campos_electrostaticos": electrostatica.singularidades_campos_electrostaticos,
     "energia_electrostica_sistema_puntual": electrostatica.energia_electrostica_sistema_puntual,
     "potencial_distribucions_continues_canoniques": electrostatica.potencial_distribucions_continues_canoniques,
     "equilibri_conductors_esferics_connectats": electrostatica.equilibri_conductors_esferics_connectats,
@@ -203,8 +252,17 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     # 19. Ecuaciones de Maxwell y Ondas Electromagnéticas (Tipler Cap. 30)
     "corrent_desplacament_camp_induit_condensador": maxwell_ones.corrent_desplacament_camp_induit_condensador,
     "equacions_maxwell_sistema_integral": maxwell_ones.equacions_maxwell_sistema_integral,
-    "ona_electromagnetica_plana_relacions": maxwell_ones.ona_electromagnetica_plana_relacions,
-    "vector_poynting_i_intensitat": maxwell_ones.vector_poynting_i_intensitat,
+    "potenciales_gauge": problemas_clasicos.potenciales_gauge,
+    "verificacion_contorno_interfaz": problemas_clasicos.verificacion_contorno_interfaz,
+    "campo_cercano_lejano_dipolo": problemas_clasicos.campo_cercano_lejano_dipolo,
+    "transmisibilidad_vibracion": problemas_clasicos.transmisibilidad_vibracion,
+    "membrana_circular_modos": problemas_clasicos.membrana_circular_modos,
+    "balance_volumen_control": problemas_clasicos.balance_volumen_control,
+    "numeros_adimensionales": problemas_clasicos.numeros_adimensionales,
+    "verificacion_contorno_interfaz": problemas_clasicos.verificacion_contorno_interfaz,
+    "campo_cercano_lejano_dipolo": problemas_clasicos.campo_cercano_lejano_dipolo,
+    "ona_electromagnetica_plana_relacions": ones_electromagnetiques_cw.ona_electromagnetica_plana_relacions,
+    "vector_poynting_i_intensitat": ones_electromagnetiques_cw.vector_poynting_i_intensitat,
     "pressio_radiacio_i_propulsio_fotonica": maxwell_ones.pressio_radiacio_i_propulsio_fotonica,
     "antena_dipol_radiacio_i_espectre": maxwell_ones.antena_dipol_radiacio_i_espectre,
     "operadors_diferencials_maxwell": maxwell_ones.operadors_diferencials_maxwell,
@@ -232,10 +290,10 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "transformacio_camps_coordenades_curvilinies": ones_electromagnetiques_pulsades.transformacio_camps_coordenades_curvilinies,
     "descomposicio_vectorial_i_projeccio": ones_electromagnetiques_pulsades.descomposicio_vectorial_i_projeccio,
     "ona_pulsada_parametres_i_fwhm": ones_electromagnetiques_pulsades.ona_pulsada_parametres_i_fwhm,
-    "ona_plana_direccio_arbitraria_i_retards": ones_electromagnetiques_pulsades.ona_plana_direccio_arbitraria_i_retards,
+    "ona_plana_direccio_arbitraria_i_retards": ones_electromagnetiques_cw.ona_plana_direccio_arbitraria_i_retards,
     "lamina_corrent_emissio_ones_hertz": ones_electromagnetiques_pulsades.lamina_corrent_emissio_ones_hertz,
-    "incidencia_normal_dielectric_reflexio_transmissio": ones_electromagnetiques_pulsades.incidencia_normal_dielectric_reflexio_transmissio,
-    "multiples_reflexions_slab_dielectric": ones_electromagnetiques_pulsades.multiples_reflexions_slab_dielectric,
+    "incidencia_normal_dielectric_reflexio_transmissio": guies_dones_i_incidencia.incidencia_normal_dielectric_reflexio_transmissio,
+    "multiples_reflexions_slab_dielectric": guies_dones_i_incidencia.multiples_reflexions_slab_dielectric,
     "radar_pulsat_abast_atenuacio_i_ambiguitat": ones_electromagnetiques_pulsades.radar_pulsat_abast_atenuacio_i_ambiguitat,
     "escalfament_termic_pols_electromagnetic": ones_electromagnetiques_pulsades.escalfament_termic_pols_electromagnetic,
     "triangulacio_radar_directe_i_reflexio_terra": ones_electromagnetiques_pulsades.triangulacio_radar_directe_i_reflexio_terra,
@@ -250,17 +308,18 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "ona_plana_triada_ortogonal_camp_i_propagacio": ones_electromagnetiques_cw.ona_plana_triada_ortogonal_camp_i_propagacio,
     "flux_potencia_superficie_finita_apertura": ones_electromagnetiques_cw.flux_potencia_superficie_finita_apertura,
     "reconstruccio_ona_restriccions_geometriches": ones_electromagnetiques_cw.reconstruccio_ona_restriccions_geometriches,
-    "ona_plana_condicions_contorn_fase_i_polaritzacio": ones_electromagnetiques_cw.ona_plana_condicions_contorn_fase_i_polaritzacio,
+    "ona_plana_condicions_contorn_fase_i_polaritzacio": guies_dones_i_incidencia.ona_plana_condicions_contorn_fase_i_polaritzacio,
+    "condiciones_contorno_em_general": guies_dones_i_incidencia.condiciones_contorno_em_general,
     "difraccio_obertura_i_criteri_ona_plana": ones_electromagnetiques_cw.difraccio_obertura_i_criteri_ona_plana,
 
     # 24. Motores Físicos Universales y Paramétricos (Ondas, Régimen Pulsado y Fotónica)
     "calculadora_ona_plana_general": ones_electromagnetiques_motor.calculadora_ona_plana_general,
     "calculadora_polsos_electromagnetics": ones_electromagnetiques_motor.calculadora_polsos_electromagnetics,
-    "calculadora_medis_estratificats_slabs": ones_electromagnetiques_motor.calculadora_medis_estratificats_slabs,
+    "calculadora_medis_estratificats_slabs": guies_dones_i_incidencia.calculadora_medis_estratificats_slabs,
     "calculadora_emissio_superficial_corrent": ones_electromagnetiques_motor.calculadora_emissio_superficial_corrent,
     "calculadora_sensors_triangulacio_multicami": ones_electromagnetiques_motor.calculadora_sensors_triangulacio_multicami,
     "calculadora_camps_curvilinis_i_vectors": ones_electromagnetiques_motor.calculadora_camps_curvilinis_i_vectors,
-    "calculadora_polaritzacio_i_cascada_retardadors": ones_electromagnetiques_motor.calculadora_polaritzacio_i_cascada_retardadors,
+    "calculadora_polaritzacio_i_cascada_retardadors": optica_ondulatoria.calculadora_polaritzacio_i_cascada_retardadors,
 
     # 25. Motores Físicos Universales y Paramétricos (Electromagnetismo Básico e Intermedio)
     "calculadora_electrostatica_continua_simetries": electromagnetisme_motor.calculadora_electrostatica_continua_simetries,
@@ -277,39 +336,87 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "calculadora_energia_pozo_potencial_general": clasica_motor.calculadora_energia_pozo_potencial_general,
     "calculadora_sistemes_particules_colisions_general": clasica_motor.calculadora_sistemes_particules_colisions_general,
     "calculadora_solido_rigido_rodadura_general": clasica_motor.calculadora_solido_rigido_rodadura_general,
+    "precesion_y_rotacion_libre": problemas_clasicos.precesion_y_rotacion_libre,
+    "rotacion_libre_euler_general": problemas_clasicos.rotacion_libre_euler_general,
     "calculadora_termodinamica_processos_cicles_general": clasica_motor.calculadora_termodinamica_processos_cicles_general,
 
     # 27. Ondas Mecánicas y Acústica
     "calculadora_ona_mecanica_corda": acustica_ones.calculadora_ona_mecanica_corda,
     "calculadora_acustica_i_decibels": acustica_ones.calculadora_acustica_i_decibels,
     "calculadora_ones_estacionaries_tubs": acustica_ones.calculadora_ones_estacionaries_tubs,
+    "ondas_dispersion_viga": cobertura_clasica.ondas_dispersion_viga,
+    "acustica_potencia_directividad": cobertura_clasica.acustica_potencia_directividad,
     "calculadora_doppler_acustic": acustica_ones.calculadora_doppler_acustic,
+    "acustica_potencia_directividad": cobertura_clasica.acustica_potencia_directividad,
+    "batidos_ondas": problemas_clasicos.batidos_ondas,
+    "espectro_ruido_acustico": problemas_clasicos.espectro_ruido_acustico,
 
     # 28. Óptica Geométrica y Trazado Matricial ABCD
     "calculadora_snell_reflexio_total": optica_geometrica_abcd.calculadora_snell_reflexio_total,
     "calculadora_lents_primes_i_dioptres": optica_geometrica_abcd.calculadora_lents_primes_i_dioptres,
     "calculadora_optica_matricial_abcd": optica_geometrica_abcd.calculadora_optica_matricial_abcd,
+    "instrumentos_opticos_aumentos": cobertura_clasica.instrumentos_opticos_aumentos,
+    "aberracion_cromatica_lente": problemas_clasicos.aberracion_cromatica_lente,
+    "aberracion_esferica_lente": problemas_clasicos.aberracion_esferica_lente,
+    "dispersion_vidrio_catalogo": optica_trazado.dispersion_vidrio_catalogo,
 
     # 29. Óptica Ondulatoria, Interferencia, Difracción y Polarización
     "calculadora_interferencia_young_films": optica_ondulatoria.calculadora_interferencia_young_films,
     "calculadora_difraccio_fraunhofer_i_xarxes": optica_ondulatoria.calculadora_difraccio_fraunhofer_i_xarxes,
     "calculadora_polaritzacio_malus_brewster": optica_ondulatoria.calculadora_polaritzacio_malus_brewster,
+    "actividad_optica": optica_ondulatoria.actividad_optica,
 
     # 30. Física Cuántica y Semiconductores
     "calculadora_radiacio_cos_negre_planck": cuantica_estat_solid.calculadora_radiacio_cos_negre_planck,
     "calculadora_efecte_fotoelectric_compton": cuantica_estat_solid.calculadora_efecte_fotoelectric_compton,
     "calculadora_schrodinger_pou_i_tunel": cuantica_estat_solid.calculadora_schrodinger_pou_i_tunel,
     "calculadora_semiconductors_fermi_i_dopatge": cuantica_estat_solid.calculadora_semiconductors_fermi_i_dopatge,
+    "semiconductor_canonico": cobertura_fundamental.semiconductor_canonico,
+    "cristalografia_reticular": materiales_avanzados.cristalografia_reticular,
+    "difusion_arrhenius": materiales_avanzados.difusion_arrhenius,
+    "vacantes_concentracion": materiales_avanzados.vacantes_concentracion,
+    "fracciones_fase_palanca": materiales_avanzados.fracciones_fase_palanca,
+    "masas_efectivas_dos": materiales_avanzados.masas_efectivas_dos,
+    "cuasi_fermi_no_equilibrio": materiales_avanzados.cuasi_fermi_no_equilibrio,
+    "banda_parabolica_dos": cobertura_fundamental.banda_parabolica_dos,
+    "transporte_semiconductor_canonico": estado_solido.transporte_semiconductor_canonico,
+    "union_pn_canonica": estado_solido.union_pn_canonica,
+    "heterounion_bandas": estado_solido.heterounion_bandas,
+    "recombinacion_srh": estado_solido.recombinacion_srh,
+    "contacto_metal_semiconductor": estado_solido.contacto_metal_semiconductor,
+    "superconductor_criticos": cobertura_clasica.superconductor_criticos,
+    "superconductor_criticos": cobertura_clasica.superconductor_criticos,
 
     # 31. Gravitación, Mecánica Orbital y Mecánica de Fluidos
     "calculadora_gravitacio_kepler_orbites": gravitacio_i_fluids.calculadora_gravitacio_kepler_orbites,
+    "mareas_potencial_efectivo": cobertura_clasica.mareas_potencial_efectivo,
+    "potencial_efectivo_orbita": problemas_clasicos.potencial_efectivo_orbita,
+    "potencial_efectivo_orbita": problemas_clasicos.potencial_efectivo_orbita,
     "calculadora_maniobres_hohmann": gravitacio_i_fluids.calculadora_maniobres_hohmann,
     "calculadora_hidrostatica_arquimedes": gravitacio_i_fluids.calculadora_hidrostatica_arquimedes,
+    "navier_stokes_canal_2d": gravitacio_i_fluids.navier_stokes_canal_2d,
     "calculadora_hidrodinamica_bernoulli_poiseuille": gravitacio_i_fluids.calculadora_hidrodinamica_bernoulli_poiseuille,
+    "elasticidad_deformacion": cobertura_fundamental.elasticidad_deformacion,
+    "fuerza_hidrostatica_plana": cobertura_clasica.fuerza_hidrostatica_plana,
+    "vasos_comunicantes_estratificados": cobertura_clasica.vasos_comunicantes_estratificados,
+    "tension_superficial_presion": problemas_clasicos.tension_superficial_presion,
+    "perdida_carga_darcy": cobertura_clasica.perdida_carga_darcy,
+    "elasticidad_poisson_corte": cobertura_clasica.elasticidad_poisson_corte,
+    "tensor_tensiones_2d": problemas_clasicos.tensor_tensiones_2d,
+    "histeresis_magnetica_puntos": problemas_clasicos.histeresis_magnetica_puntos,
+    "membrana_rectangular_modos": problemas_clasicos.membrana_rectangular_modos,
+    "plasticidad_endurecimiento_puntos": problemas_clasicos.plasticidad_endurecimiento_puntos,
+    "tensor_tensiones_2d": problemas_clasicos.tensor_tensiones_2d,
+    "histeresis_magnetica_puntos": problemas_clasicos.histeresis_magnetica_puntos,
 
     # 32. Incidencia de Ondas, Guías de Ondas Metálicas y Dieléctricas Planas (Slabs)
     "calculadora_incidencia_oblicua_i_conductors": guies_dones_i_incidencia.calculadora_incidencia_oblicua_i_conductors,
     "calculadora_guia_ones_rectangular_i_slab": guies_dones_i_incidencia.calculadora_guia_ones_rectangular_i_slab,
+    "fibra_optica_parametros": cobertura_fundamental.fibra_optica_parametros,
+    "litografia_resolucion_dosis": fab_fotonica_moderna.litografia_resolucion_dosis,
+    "guia_canal_efectivo": fab_fotonica_moderna.guia_canal_efectivo,
+    "fibra_dispersion_modal": fotonica.fibra_dispersion_modal,
+    "enlace_optico_modulado": fotonica.enlace_optico_modulado,
 
     # 33. Medios con Pérdidas, Conducción Óhmica y Dieléctricos con Disipación (Tema 5)
     "calculadora_medis_amb_perdues_general": medis_amb_perdues.calculadora_medis_amb_perdues_general,
@@ -330,6 +437,62 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     # 38. Física Relativista Especial y Física Moderna / Nuclear / Partículas
     "calculadora_fisica_relativista_especial": relativitat_nuclear_particules.calculadora_fisica_relativista_especial,
     "calculadora_fisica_nuclear_i_particules": relativitat_nuclear_particules.calculadora_fisica_nuclear_i_particules,
+    "niveles_atomicos_hidrogenoides": fab_fotonica_moderna.niveles_atomicos_hidrogenoides,
+    "colision_relativista_conservacion": fab_fotonica_moderna.colision_relativista_conservacion,
+    "magnetizacion_langevin_brillouin": materiales_respuesta.magnetizacion_langevin_brillouin,
+    "niveles_moleculares_rotovibracionales": niveles_moleculares.niveles_moleculares_rotovibracionales,
+    "umbral_produccion_relativista": particulas_reacciones.umbral_produccion_relativista,
+    "viscoelasticidad_kelvin_voigt": materiales_respuesta.viscoelasticidad_kelvin_voigt,
+    "tensor_tensiones_3d_principales": mecanica_avanzada.tensor_tensiones_3d_principales,
+    "aberraciones_seidel_aplicacion": optica_trazado.aberraciones_seidel_aplicacion,
+    "oscilador_cuantico_armonico": cuantica_estados.oscilador_cuantico_armonico,
+    "dinamica_inversa_fuerza_variable": mecanica_avanzada.dinamica_inversa_fuerza_variable,
+    "dinamica_inversa_analitica": mecanica_avanzada.dinamica_inversa_analitica,
+    "seidel_desde_traza_paraxial": optica_trazado.seidel_desde_traza_paraxial,
+    "seidel_desde_geometria": optica_trazado.seidel_desde_geometria,
+    "seidel_con_stop_desplazado": optica_trazado.seidel_con_stop_desplazado,
+    "seidel_stop_desde_posicion": optica_trazado.seidel_stop_desde_posicion,
+    "trazado_optico_completo": optica_trazado.trazado_optico_completo,
+    "trazado_optico_conico": optica_trazado.trazado_optico_conico,
+    "sensibilidad_tolerancias_optica": optica_trazado.sensibilidad_tolerancias_optica,
+    "presupuesto_tolerancias_optica": optica_trazado.presupuesto_tolerancias_optica,
+    "presupuesto_tolerancias_correlacionado": optica_trazado.presupuesto_tolerancias_correlacionado,
+    "colision_relativista_dinamica": particulas_reacciones.colision_relativista_dinamica,
+    "colision_relativista_dinamica_inelastica": particulas_reacciones.colision_relativista_dinamica_inelastica,
+    "decaimiento_cascada_tres_cuerpos": particulas_reacciones.decaimiento_cascada_tres_cuerpos,
+    "sistema_dos_estados_cuantico": cuantica_estados.sistema_dos_estados_cuantico,
+    "sistema_tres_niveles_cuantico": cuantica_estados.sistema_tres_niveles_cuantico,
+    "sistema_n_niveles_cuantico": cuantica_estados.sistema_n_niveles_cuantico,
+    "epsilon_stop_trazado_exacto": optica_trazado.epsilon_stop_trazado_exacto,
+    "trazado_optico_asferico": optica_trazado.trazado_optico_asferico,
+    "trazado_optico_skew_3d": optica_trazado.trazado_optico_skew_3d,
+    "colision_relativista_creacion": particulas_reacciones.colision_relativista_creacion,
+    "colision_relativista_multicuerpo": particulas_reacciones.colision_relativista_multicuerpo,
+    "colision_relativista_multicuerpo_laboratorio": particulas_reacciones.colision_relativista_multicuerpo_laboratorio,
+    "energia_enlace_desde_ame": particulas_reacciones.energia_enlace_desde_ame,
+    "valor_q_ame": particulas_reacciones.valor_q_ame,
+    "secciones_eficaces_235u_evaluadas": particulas_reacciones.secciones_eficaces_235u_evaluadas,
+    "histeresis_play_preisach_elemental": materiales_respuesta.histeresis_play_preisach_elemental,
+    "histeresis_preisach_campo_medio": materiales_respuesta.histeresis_preisach_campo_medio,
+    "niveles_moleculares_acoplados": niveles_moleculares.niveles_moleculares_acoplados,
+    "secciones_eficaces_reaccion": particulas_reacciones.secciones_eficaces_reaccion,
+    "niveles_moleculares_anarmonicos": niveles_moleculares.niveles_moleculares_anarmonicos,
+    "operadores_escalera_armonico": cuantica_estados.operadores_escalera_armonico,
+    "operadores_momento_angular": cuantica_estados.operadores_momento_angular,
+    "rotor_rigido_energetico": cuantica_estados.rotor_rigido_energetico,
+    "particula_caja_3d": cuantica_estados.particula_caja_3d,
+    "degeneracion_sistema_cuantico": cuantica_estados.degeneracion_sistema_cuantico,
+    "esperanzas_hidrogenoides": cuantica_estados.esperanzas_hidrogenoides,
+    "pozo_finito_1d_enlazados": cuantica_estados.pozo_finito_1d_enlazados,
+    "oscilador_3d_isotropo": cuantica_estados.oscilador_3d_isotropo,
+    "acoplamiento_momento_angular": cuantica_estados.acoplamiento_momento_angular,
+    "niveles_moleculares_distorsion_centrifuga": niveles_moleculares.niveles_moleculares_distorsion_centrifuga,
+    "niveles_moleculares_orden_superior": niveles_moleculares.niveles_moleculares_orden_superior,
+    "niveles_moleculares_tercer_orden": niveles_moleculares.niveles_moleculares_tercer_orden,
+    "niveles_moleculares_cuarto_orden": niveles_moleculares.niveles_moleculares_cuarto_orden,
+    "niveles_moleculares_quinto_orden": niveles_moleculares.niveles_moleculares_quinto_orden,
+    "niveles_moleculares_sexto_orden": niveles_moleculares.niveles_moleculares_sexto_orden,
+    "niveles_moleculares_dunham_completo": niveles_moleculares.niveles_moleculares_dunham_completo,
 }
 
 
@@ -340,7 +503,8 @@ def calcular(peticion: PeticionFisica | dict[str, Any]) -> ResultadoFisica:
         entrada = peticion.get("entrada", {})
         convenciones = peticion.get("convenciones", {})
         nivel = peticion.get("nivel_detalle", "paso")
-        peticion_obj = PeticionFisica(operacion=op, entrada=entrada, convenciones=convenciones, nivel_detalle=nivel)
+        modelo = peticion["modelo"] if "modelo" in peticion else None
+        peticion_obj = PeticionFisica(operacion=op, entrada=entrada, convenciones=convenciones, nivel_detalle=nivel, modelo=modelo)
     else:
         peticion_obj = peticion
 
@@ -351,15 +515,39 @@ def calcular(peticion: PeticionFisica | dict[str, Any]) -> ResultadoFisica:
     fn = OPERACIONES[op]
     traza = Trace(level=peticion_obj.nivel_detalle)
 
-    res = fn(peticion_obj.entrada, traza)
+    res = fn(normalizar_entradas(peticion_obj.entrada), traza)
 
+    hipotesis = tuple(res.get("hipotesis", ()))
+    avisos = tuple(res.get("avisos", ()))
+    if peticion_obj.modelo is not None:
+        comprobaciones = {n: e == "cumplida" for n, e in hipotesis}
+        validadas, avisos_modelo = peticion_obj.modelo.validar(comprobaciones)
+        presentes = {n for n, _e in hipotesis}
+        hipotesis = hipotesis + tuple((n, e) for n, e in validadas if n not in presentes)
+        avisos = avisos + avisos_modelo
+    incertidumbre = res["incertidumbre"] if "incertidumbre" in res else {}
+    if "tipo_solucion" in res:
+        tipo_solucion = res["tipo_solucion"]
+        if tipo_solucion not in TIPOS_SOLUCION:
+            raise error(
+                "BAD_INPUT",
+                f"tipo_solucion no válido: {tipo_solucion!r} "
+                f"(válidos: {', '.join(TIPOS_SOLUCION)})",
+            )
+    else:
+        sello_res = res.get("sello")
+        verdict = str(sello_res.verdict).lower() if sello_res is not None else ""
+        tipo_solucion = "numerica_convergida" if "num" in verdict else "analitica"
     return ResultadoFisica(
         operacion=op,
         valores=res.get("valores", {}),
         unidades=res.get("unidades", {}),
         traza=traza,
         sello=res.get("sello"),
-        hipotesis=tuple(res.get("hipotesis", ())),
+        hipotesis=hipotesis,
         grafica=res.get("grafica"),
-        avisos=tuple(res.get("avisos", ())),
+        avisos=avisos,
+        incertidumbre=incertidumbre,
+        modelo=peticion_obj.modelo,
+        tipo_solucion=tipo_solucion,
     )

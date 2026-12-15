@@ -30,17 +30,19 @@ from academic_core.domain.circuits.physics.contrato import (
 )
 
 # Constantes físicas universales (CODATA / SI)
-H_PLANCK = 6.62607015e-34       # J * s
-H_BAR = 1.054571817e-34         # J * s
-C_LIGHT = 299792458.0           # m / s
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+H_PLANCK = _cte("h")       # J * s
+H_BAR = _cte("hbar")         # J * s
+C_LIGHT = _cte("c")           # m / s
 Q_E = 1.602176634e-19           # C (carga elemental)
 K_BOLTZMANN = 1.380649e-23      # J / K
 M_ELECTRON = 9.1093837015e-31   # kg
 SIGMA_SB = 5.670374419e-8       # W / (m^2 * K^4)
 WIEN_B = 2.897771955e-3         # m * K
-LAMBDA_COMPTON = 2.42631023867e-12  # m (h / (m_e * c))
+LAMBDA_COMPTON = _cte("lambda_c_e")  # m (h / (m_e * c))
 
 
+from academic_core.domain.circuits.physics.graficas import grafica_xy as _grafica_xy, muestrear as _muestrear, serie_xy as _serie_xy
 def _hay(entrada: dict[str, Any], *claves: str) -> bool:
     return any(entrada.get(c) is not None for c in claves)
 
@@ -298,7 +300,11 @@ def calculadora_schrodinger_pou_i_tunel(entrada: dict[str, Any], traza: Trace) -
         why="Solución analítica exacta de la ecuación de Schrödinger estacionaria unidimensional.",
     )
 
+    _xs_g, _ys_g = _muestrear(lambda x: (2.0 / ancho_pozo_nm) * math.sin(nivel_n * math.pi * x / ancho_pozo_nm) ** 2, 0.0, ancho_pozo_nm)
+    grafica_sch = _grafica_xy([_serie_xy("|psi_n|^2", _xs_g, _ys_g)], "x (nm)", "|psi|^2 (1/nm)", f"Densidad de probabilidad del nivel n={nivel_n} en el pozo")
+
     return {
+        "grafica": grafica_sch,
         "valores": {
             "ancho_pozo_nm": ancho_pozo_nm,
             "nivel_n": nivel_n,

@@ -31,6 +31,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "omega": [0.0, 0.0, 2.0],
         "alpha": [0.0, 0.0, 0.0],
     },
+    "hodografa_trayectoria": {"velocidades_m_s": [[3.0, 4.0], [4.0, 3.0], [3.0, -4.0]]},
     "cinematica_polar": {
         "d2r_dt2": 0.0,
         "d2phi_dt2": 0.0,
@@ -94,6 +95,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "c": 2.0,
         "a": 1.5,
     },
+    "masa_variable_general": {"tiempos_s": [0.0, 10.0, 20.0], "masas_kg": [100.0, 90.0, 80.0], "fuerzas_externas_N": [0.0, 0.0, 0.0], "velocidad_escape_relativa_m_s": 200.0, "velocidad_inicial_m_s": 0.0},
     "analisis_pozo_potencial_1d": {
         "tipo": "racional_upc",
         "m": 0.020,
@@ -323,6 +325,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "theta_grados": 20.0,
         "mu_e": 0.30,
     },
+    "periodo_oscilacion_cuadratura": {"masa_kg": 2.0, "energia_J": 4.5, "muestras_potencial": [[-0.39, 7.605], [-0.3, 4.5], [-0.15, 1.125], [0.0, 0.0], [0.15, 1.125], [0.3, 4.5], [0.39, 7.605]]},
     "pendulo_vertical_huygens": {
         "g": 9.81,
         "m": 1.0,
@@ -436,6 +439,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "a": 0.05,
         "punto": [0.0, 0.0, 0.50],
     },
+    "singularidades_campos_electrostaticos": {"tipo": "punto", "carga_C": 1e-06, "radio_m": 0.1},
+    "multipolos_cargas_puntuales": {"cargas_C": [1e-06], "posiciones_m": [[0.0, 0.0, 0.1]], "punto_campo_m": [0.0, 0.0, 1.0]},
     "potencial_sistema_carregues_puntuals": {
         "cargas": [
             {"q": 5.0e-9, "pos": [0.0, 0.0, 0.0]},
@@ -713,6 +718,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "r": 0.02,
     },
     "equacions_maxwell_sistema_integral": {},
+    "profundidad_penetracion_em": {"frecuencia_Hz": 1000000.0, "conductividad_S_m": 59600000.0, "permitividad_relativa": 1.0, "permeabilidad_relativa": 1.0},
     "ona_electromagnetica_plana_relacions": {
         "polaritzacio": 'lineal',
         "E0": 18.0,
@@ -999,6 +1005,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "potencia_media": 1.0,
         "angulo_y_rad": math.pi / 3.0,
     },
+    "condiciones_contorno_em_general": {"normal": [0.0, 0.0, 1.0], "E1": [[0.8, 0.0], [0.0, 0.0], [0.0, 0.0]], "E2": [[0.8, 0.0], [0.0, 0.0], [0.0, 0.0]], "H1": [[0.0, 0.0], [0.002, 0.0], [0.0, 0.0]], "H2": [[0.0, 0.0], [0.002, 0.0], [0.0, 0.0]], "D1": [[1.4169e-11, 0.0], [0.0, 0.0], [0.0, 0.0]], "D2": [[2.8338e-11, 0.0], [0.0, 0.0], [0.0, 0.0]], "B1": [[0.0, 0.0], [2.5133e-9, 0.0], [0.0, 0.0]], "B2": [[0.0, 0.0], [2.5133e-9, 0.0], [0.0, 0.0]], "corriente_superficial_A_m": [[0.0, 0.0], [0.0, 0.0], [0.0, 0.0]], "carga_superficial_C_m2": [0.0, 0.0]},
     "ona_plana_condicions_contorn_fase_i_polaritzacio": {
         "c": 300000000.0,
         "n": 3.0,
@@ -1238,6 +1245,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "orden_m": 1,
         "numero_lineas_iluminadas": 1000,
     },
+    "actividad_optica": {"rotacion_especifica_deg_cm3_g_dm": 66.5, "longitud_dm": 1.0, "concentracion_g_ml": 0.1, "exceso_enantiomerico": 1.0},
     "calculadora_polaritzacio_malus_brewster": {
         "modo": "brewster",
         "n1": 1.0,
@@ -1288,6 +1296,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "r_inicial_m": 6.8e6,
         "r_final_m": 42.164e6,
     },
+    "navier_stokes_canal_2d": {"modo": "couette", "longitud_periodica_m": 0.1, "altura_canal_m": 0.05, "densidad_kg_m3": 1000.0, "viscosidad_dinamica_Pa_s": 20.0, "dt_s": 0.00012, "nx": 8, "ny": 20, "pasos_temporales": 667, "velocidad_pared_superior_m_s": 0.1},
     "calculadora_hidrostatica_arquimedes": {
         "presion_superficie_pa": 101325.0,
         "gravedad_g_m_s2": 9.80665,
@@ -1392,6 +1401,207 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "A_nucleones": 4,
         "masa_nucleo_u": 4.001506,
     },
+    # Oleada 2 (cobertura fundamental, spec §9.24)
+    "viga_biapoyada_cargas": {"L_m": 4.0, "cargas": [[1.0, 100.0], [3.0, 200.0]], "x_seccion_m": 2.0},
+    "elasticidad_deformacion": {"modo": "traccion", "N": 10000.0, "L_m": 2.0, "area_m2": 0.001, "E_Pa": 200000000000.0},
+    "exergia_flujo_gas_ideal": {"T_K": 500.0, "p_Pa": 200000.0, "T0_K": 300.0, "p0_Pa": 100000.0, "cp_J_kgK": 1005.0, "R_J_kgK": 287.0, "m_kg": 2.0},
+    "fibra_optica_parametros": {"n1": 1.46, "n2": 1.45, "radio_nucleo_m": 4e-06, "lambda_vacio_m": 1.55e-06, "longitud_m": 2000.0, "atenuacion_db_km": 0.2},
+    "semiconductor_canonico": {"material_id": "Si", "T_K": 300.0, "Nd_m3": 1e22, "Na_m3": 0.0},
+    "banda_parabolica_dos": {"masa_efectiva_rel": 0.26, "k_m1": 1e9, "E_evaluacion_eV": 0.1},
+
+    # Oleada 2 ampliada: estado solido canonico y fotonica de enlace
+    "transporte_semiconductor_canonico": {"material_id": "Si", "T_K": 300.0, "Nd_m3": 1e22, "Na_m3": 0.0, "movilidad_e_cm2_Vs": 1350.0, "movilidad_h_cm2_Vs": 450.0, "campo_e_V_m": 1000.0, "corriente_A": 0.01, "B_T": 0.5, "espesor_m": 0.001},
+    "union_pn_canonica": {"material_id": "Si", "T_K": 300.0, "Nd_m3": 1e22, "Na_m3": 1e22, "V_aplicada_V": 2.0},
+    "heterounion_bandas": {"material1_id": "GaAs", "material2_id": "Si", "T_K": 300.0, "afinidad1_eV": 4.07, "afinidad2_eV": 4.05},
+    "recombinacion_srh": {"ni_m3": 1e16, "n_m3": 1e20, "p_m3": 1e14, "tau_n_s": 1e-06, "tau_p_s": 2e-06},
+    "contacto_metal_semiconductor": {"trabajo_metal_eV": 4.3, "afinidad_electronica_eV": 4.05, "Eg_eV": 1.12, "tipo": "n", "posicion_fermi_desde_banda_eV": 0.2},
+    "fibra_dispersion_modal": {"n1": 1.46, "n2": 1.45, "radio_nucleo_m": 4e-06, "lambda_vacio_m": 1.55e-06, "longitud_m": 10000.0, "delta_lambda_nm": 0.1, "D_cromatica_ps_nm_km": 17.0},
+    "enlace_optico_modulado": {"potencia_fuente_dBm": 0.0, "atenuacion_fibra_dB": 2.0, "perdida_insercion_dB": 1.5, "ganancia_dB": 0.0, "profundidad_modulacion": 0.5, "responsividad_A_W": 0.9},
+
+    # Cierre oleada 2: cobertura clasica (mecanica/fluidos/termo/ondas/optica/superconductor)
+    "equilibrio_general_2d": {"fuerzas_conocidas_N": [[0.0, -500.0]], "direcciones": [[-0.8, 0.6], [0.8, 0.6]]},
+    "tensor_inercia_rotacion_3d": {"masa_kg": 10.0, "a_m": 2.0, "b_m": 1.0, "c_m": 0.5, "omega_rad_s": [1.0, 2.0, 3.0]},
+    "vasos_comunicantes_estratificados": {"densidad_liquido_denso_kg_m3": 1000.0, "densidad_liquido_ligero_kg_m3": 800.0, "seccion_rama1_m2": 0.0001, "seccion_rama2_m2": 0.0001, "volumen_total_denso_m3": 0.0002, "volumen_total_ligero_m3": 0.000025},
+    "fuerza_hidrostatica_plana": {"densidad_kg_m3": 1000.0, "g_m_s2": 9.81, "ancho_m": 2.0, "longitud_m": 3.0, "profundidad_centroide_m": 2.0, "angulo_inclinacion_grados": 60.0},
+    "perdida_carga_darcy": {"modo": "laminar", "diametro_m": 0.1, "longitud_m": 50.0, "velocidad_m_s": 0.01, "densidad_kg_m3": 1000.0, "viscosidad_dinamica_pa_s": 0.001, "g_m_s2": 9.81},
+    "elasticidad_poisson_corte": {"E_Pa": 200000000000.0, "coeficiente_poisson": 0.3, "tension_axial_Pa": 100000000.0, "tension_cortante_Pa": 50000000.0},
+    "balance_volumen_control_abierto": {"corrientes_entrada": [{"flujo_masa_kg_s": 10.0, "entalpia_J_kg": 3000000.0, "velocidad_m_s": [50.0, 0.0, 0.0], "altura_m": 0.0, "presion_Pa": 200000.0, "area_m2": 0.01, "direccion_normal": [-1.0, 0.0, 0.0]}], "corrientes_salida": [{"flujo_masa_kg_s": 10.0, "entalpia_J_kg": 2500000.0, "velocidad_m_s": [120.0, 0.0, 0.0], "altura_m": 0.0, "presion_Pa": 100000.0, "area_m2": 0.05, "direccion_normal": [1.0, 0.0, 0.0]}], "calor_suministrado_W": -50000.0, "trabajo_producido_W": 4890500.0, "masa_dentro_kg": 0.0},
+    "destruccion_exergia_proceso": {"T0_K": 300.0, "generacion_entropia_JK": 2.0, "exergia_entrada_J": 10000.0, "exergia_salida_J": 9000.0, "trabajo_util_J": 400.0},
+    "propiedades_sobrecalentado_agua": {"presion_MPa": 10.0, "T_C": 500.0},
+    "rankine_sobrecalentado": {"presion_caldera_MPa": 10.0, "temperatura_sobrecalentada_C": 500.0, "temperatura_condensador_C": 25.0},
+    "propiedades_saturacion_agua": {"T_C": 100.0},
+    "ciclos_termicos_avanzados": {"modo": "diesel", "T1_K": 300.0, "relacion_compresion": 18.0, "relacion_corte": 2.0, "gamma": 1.4, "R_J_kgK": 287.0},
+    "cambio_fase_energia": {"m_kg": 1.0, "cp_liquido_J_kgK": 4186.0, "T_inicial_K": 293.0, "T_fusion_K": 373.0, "calor_latente_J_kg": 2257000.0, "cp_vapor_J_kgK": 1996.0, "T_final_K": 393.0},
+    "intercambiador_calor_ntu": {"tipo_flujo": "contracorriente", "m_caliente_kg_s": 1.0, "cp_caliente_J_kgK": 4180.0, "m_frio_kg_s": 1.5, "cp_frio_J_kgK": 4180.0, "UA_WK": 5000.0, "T_caliente_in_K": 350.0, "T_frio_in_K": 300.0},
+    "ondas_dispersion_viga": {"E_Pa": 200000000000.0, "I_m4": 1e-06, "rhoA_kg_m": 7.85, "k_m1": 10.0},
+    "acustica_potencia_directividad": {"presion_rms_Pa": 0.063, "distancia_m": 1.0, "densidad_kg_m3": 1.2, "velocidad_sonido_m_s": 343.0, "factor_directividad": 2.0},
+    "instrumentos_opticos_aumentos": {"modo": "telescopio", "focal_objetivo_m": 1.0, "focal_ocular_m": 0.05},
+    "superconductor_criticos": {"Tc_K": 9.0, "T_K": 4.0, "Bc0_T": 0.1, "lambda0_nm": 40.0, "B_aplicado_T": 0.01},
+    "mareas_potencial_efectivo": {"M_fuente_kg": 7.35e22, "distancia_m": 3.84e8, "radio_cuerpo_m": 6371000.0},
+
+    # Cierre oleada 2: clasica, estado solido ampliado y fotonica
+    "equilibrio_general_3d": {"fuerzas_conocidas_N": [[0.0, 0.0, -500.0]], "direcciones": [[-0.5773502691896258, 0.5773502691896258, 0.5773502691896258], [0.5773502691896258, -0.5773502691896258, 0.5773502691896258], [0.5773502691896258, 0.5773502691896258, -0.5773502691896258]]},
+    "precesion_y_rotacion_libre": {"modo": "libre", "I1_kg_m2": 2.0, "I2_kg_m2": 2.0, "I3_kg_m2": 3.0, "omega_inicial_rad_s": [1.0, 0.0, 2.0], "t_evaluacion_s": 0.5},
+    "aislamiento_vibraciones_transmisibilidad": {"frecuencia_excitacion_Hz": 30.0, "frecuencia_natural_Hz": 10.0, "amortiguamiento_relativo": 0.05},
+    "osciladores_acoplados_modos_normales": {"m1_kg": 1.0, "m2_kg": 1.0, "k1_N_m": 100.0, "k2_N_m": 50.0, "k3_N_m": 100.0},
+    "batidos_ondas": {"A": 1.0, "f1_Hz": 440.0, "f2_Hz": 444.0, "t_s": 0.125},
+    "aleta_e_intercambiador_cruzado": {"modo": "aleta", "k_W_mK": 200.0, "perimetro_m": 0.1, "area_transversal_m2": 0.001, "longitud_m": 0.1, "h_W_m2K": 50.0, "T_base_K": 350.0, "T_fluido_K": 300.0},
+    "aberracion_esferica_lente": {"indice_n": 1.5, "focal_paraxial_m": 0.1, "radio_lente_m": 0.03, "altura_rayo_m": 0.02},
+    "potenciales_gauge": {"E_dado_V_m": [-1.0, 0.0, 0.0], "B_dado_T": [0.0, 0.0, 2.0], "grad_phi_V_m": [1.0, 0.0, 0.0], "dAdt_constante": [0.0, 0.0, 0.0], "matriz_M_3x3": [[0.0, -2.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]], "A0": [0.0, 0.0, 0.0], "punto_r_m": [1.0, 1.0, 1.0], "gradiente_chi": [0.1, 0.0, 0.0], "phi_en_origen_V": 5.0},
+
+    # Cierre oleada 2 (tanda final): contorno, campo cercano, membrana, balance, numeros, tensor, histeresis
+    "verificacion_contorno_interfaz": {"E1_V_m": [1.0, 2.0, 0.0], "E2_V_m": [1.0, 2.0, 5.0], "B1_T": [0.0, 0.0, 0.5], "B2_T": [0.0, 0.0, 0.5], "normal": [0.0, 0.0, 1.0], "eps1_F_m": 8.8541878128e-12, "eps2_F_m": 1.77083756256e-11, "mu1_H_m": 1.25663706212e-06, "mu2_H_m": 1.25663706212e-06, "sigma_libre_C_m2": 8.8541878128e-11},
+    "campo_cercano_lejano_dipolo": {"lambda_m": 0.1, "distancia_m": 10.0, "tamano_apertura_m": 0.5},
+    "transmisibilidad_vibracion": {"f_natural_Hz": 10.0, "f_excitacion_Hz": 30.0, "zeta": 0.1},
+    "membrana_circular_modos": {"tension_superficial_N_m": 100.0, "densidad_superficial_kg_m2": 0.1, "radio_m": 0.2, "modo_angular": 1, "modo_radial": 1},
+    "balance_volumen_control": {"mdot_in_kg_s": 2.0, "mdot_out_kg_s": 2.0, "h_in_J_kg": 1000.0, "ke_in_J_kg": 0.0, "pe_in_J_kg": 0.0, "ke_out_J_kg": 50.0, "pe_out_J_kg": 0.0, "Q_dot_W": 20000.0, "W_dot_W": 10000.0},
+    "numeros_adimensionales": {"k_solido_W_mK": 200.0, "k_fluido_W_mK": 0.6, "L_m": 0.1, "h_W_m2K": 50.0, "densidad_kg_m3": 1000.0, "cp_J_kgK": 4180.0, "viscosidad_dinamica_pa_s": 0.001, "velocidad_m_s": 1.0, "tiempo_s": 100.0, "beta_K": 0.0002, "delta_T_K": 10.0, "g_m_s2": 9.81},
+    "tensor_tensiones_2d": {"sigma_xx_Pa": 100000000.0, "sigma_yy_Pa": 50000000.0, "tau_xy_Pa": 20000000.0, "sigma_zz_Pa": 0.0, "angulo_grados": 30.0, "limite_elastico_Pa": 250000000.0},
+    "histeresis_magnetica_puntos": {"puntos_H_B": [[-100.0, -1.0], [100.0, -1.0], [100.0, 1.0], [-100.0, 1.0]]},
+
+    # Cierre oleada 2 (tanda final): rotacion libre general, potencial efectivo, tension superficial
+    "rotacion_libre_euler_general": {"I1_kg_m2": 1.0, "I2_kg_m2": 2.0, "I3_kg_m2": 3.0, "omega_inicial_rad_s": [1.0, 0.5, 2.0], "t_evaluacion_s": 1.0, "n_pasos": 2000},
+    "potencial_efectivo_orbita": {"mu_m3_s2": 398600000000000.0, "h_especifico_m2_s": 52000000000.0, "eps_energia_J_kg": -29000000.0, "r_m": 6780000.0},
+    "tension_superficial_presion": {"modo": "gota", "gamma_N_m": 0.072, "radio_m": 0.001},
+
+    # Cierre oleada 2 (tanda final): membrana rectangular, plasticidad, cromatica, espectro
+    "membrana_rectangular_modos": {"tension_superficial_N_m": 100.0, "densidad_superficial_kg_m2": 0.1, "ancho_m": 0.4, "alto_m": 0.3, "modo_m": 1, "modo_n": 1},
+    "plasticidad_endurecimiento_puntos": {"E_Pa": 200000000000.0, "limite_elastico_Pa": 250000000.0, "puntos_tension_deformacion": [[0.0, 0.0], [0.00125, 250000000.0], [0.002, 300000000.0], [0.01, 400000000.0]]},
+    "aberracion_cromatica_lente": {"indice_azul": 1.52, "indice_rojo": 1.51, "radio_curvatura_m": 0.1, "altura_rayo_m": 0.02},
+    "espectro_ruido_acustico": {"niveles_banda_dB": [[70.0], [72.0], [68.0]], "frecuencias_Hz": [[125.0], [250.0], [500.0]]},
+
+    # Oleada 4: experimentacion y simulacion
+    "regresion_experimental": {"x_datos": [0.0, 1.0, 2.0, 3.0, 4.0], "y_datos": [1.0, 2.9, 5.1, 6.9, 9.2], "x_evaluacion": 5.0},
+    "calibracion_instrumento": {"referencias": [10.0, 20.0, 30.0], "lecturas": [10.2, 19.8, 30.3], "tolerancia_maxima": 0.5},
+    "integrador_edo_convergencia": {"modo": "oscilador_armonico", "metodo": "rk4", "omega0_rad_s": 6.283185307179586, "x0": 1.0, "v0": 0.0, "t_final_s": 1.0, "n_pasos": 100},
+    "simulacion_calor_1d_explicita": {"difusividad_m2_s": 0.01, "longitud_m": 1.0, "n_puntos": 21, "T_inicial_K": 300.0, "T_izquierda_K": 350.0, "T_derecha_K": 250.0, "t_final_s": 100.0},
+
+    # Oleada 5: materiales avanzados, litografia, guia canal, atomicos y colision relativista
+    "cristalografia_reticular": {"estructura": "fcc", "constante_red_m": 3.61e-10, "h": 1, "k": 1, "l": 1},
+    "difusion_arrhenius": {"D0_m2_s": 0.0001, "Q_J_mol": 80000.0, "T_K": 600.0, "t_s": 3600.0, "x_evaluacion_m": 0.0001},
+    "vacantes_concentracion": {"H_formacion_eV": 1.0, "entropia_formacion_eV_K": 0.0001, "T_K": 1000.0, "densidad_atomica_m3": 6e28},
+    "fracciones_fase_palanca": {"composicion_global": 0.3, "composicion_fase_alfa": 0.1, "composicion_fase_beta": 0.8},
+    "masas_efectivas_dos": {"Nc_m3": 2.8e25, "T_K": 300.0},
+    "cuasi_fermi_no_equilibrio": {"ni_m3": 1e16, "n_m3": 1e20, "p_m3": 1e14, "T_K": 300.0},
+    "litografia_resolucion_dosis": {"lambda_nm": 193.0, "NA": 0.85, "factor_k1": 0.35, "dosis_mJ_cm2": 30.0, "umbral_resist_mJ_cm2": 25.0},
+    "guia_canal_efectivo": {"n_nucleo": 1.5, "n_revestimiento": 1.44, "espesor_m": 4e-06, "lambda_vacio_m": 1.55e-06},
+    "niveles_atomicos_hidrogenoides": {"Z": 1, "n1": 1, "n2": 2},
+    "colision_relativista_conservacion": {"m1_kg": 1.67e-27, "m2_kg": 1.67e-27, "v1_m_s": 150000000.0, "v2_m_s": 0.0},
+
+    # Oleada 7: cierre de huecos (calor 2D, magnetismo de solidos, molecular, umbral, viscoelastico)
+    "simulacion_calor_2d_explicita": {"difusividad_m2_s": 0.0001, "longitud_x_m": 0.1, "longitud_y_m": 0.1, "n_puntos_x": 11, "n_puntos_y": 11, "T_inicial_K": 300.0, "T_borde_izquierda_K": 350.0, "T_borde_derecha_K": 250.0, "T_borde_arriba_K": 300.0, "T_borde_abajo_K": 300.0, "t_final_s": 2000.0},
+    "magnetizacion_langevin_brillouin": {"modo": "langevin", "momento_magnetico_medio_J_T": 5e-22, "B_T": 2.0, "T_K": 20.0, "magnetizacion_saturacion_A_m": 400000.0},
+    "niveles_moleculares_rotovibracionales": {"frecuencia_vibracion_Hz": 6e13, "constante_rotacional_Hz": 3e9, "rama": "R", "v_inicial": 0, "J_inicial": 0},
+    "umbral_produccion_relativista": {"masa_proyectil_kg": 1.67262192369e-27, "masa_blanco_kg": 1.67262192369e-27, "masa_total_productos_kg": 6.69048769476e-27},
+    "viscoelasticidad_kelvin_voigt": {"modulo_elastico_Pa": 1000000000.0, "viscosidad_Pa_s": 100000000000.0, "tension_aplicada_Pa": 10000000.0, "t_s": 100.0},
+
+    # Oleada 8: tensor 3D y Seidel
+    "tensor_tensiones_3d_principales": {"sxx_Pa": 100000000.0, "syy_Pa": 50000000.0, "szz_Pa": -20000000.0, "sxy_Pa": 30000000.0, "sxz_Pa": 0.0, "syz_Pa": 10000000.0},
+    "dispersion_vidrio_catalogo": {"vidrio": "N-BK7", "longitud_onda_um": 0.58756},
+    "aberraciones_seidel_aplicacion": {"W040_esferica_lambdas": 0.05, "W131_coma_lambdas": 0.02, "W222_astigmatismo_lambdas": 0.03, "W220_curvatura_campo_lambdas": 0.01, "W311_distorsion_lambdas": 0.015, "altura_campo_relativa": 0.7, "longitud_onda_nm": 550.0},
+
+    "oscilador_cuantico_armonico": {"masa_kg": 1e-25, "frecuencia_Hz": 1000000000000.0, "n": 2},
+
+    "colision_relativista_creacion": {"masa_proyectil_kg": 1.67262192369e-27, "masa_blanco_kg": 1.67262192369e-27, "masa_producto1_kg": 1.67262192369e-27, "masa_producto2_kg": 5.017865771070001e-27, "energia_proyectil_total_J": 1.2026220927881005e-09},
+
+    "histeresis_preisach_campo_medio": {"historia_campo_T": [0.5, 0.0, -0.25], "anchos_coercitivos_T": [0.1], "pesos_hysterones": [1.0], "magnetizacion_saturacion_A_m": 10.0, "acoplamiento_campo_medio_T_por_A_m": 0.02},
+    "histeresis_play_preisach_elemental": {"historia_campo_T": [-0.05, -0.045, -0.04, -0.035, -0.03, -0.025, -0.02, -0.015, -0.01, -0.005, 0.0, 0.005, 0.01, 0.015, 0.02, 0.025, 0.03, 0.035, 0.04, 0.045, 0.05, 0.045, 0.04, 0.035, 0.03, 0.025, 0.02, 0.015, 0.01, 0.005, 0.0, -0.005, -0.01, -0.015, -0.02, -0.025, -0.03, -0.035, -0.04, -0.045, -0.05, -0.045, -0.04, -0.035, -0.03, -0.025, -0.02, -0.015, -0.01, -0.005, 0.0, 0.005, 0.01, 0.015, 0.02], "anchos_coercitivos_T": [0.001, 0.005, 0.02], "pesos_hysterones": [0.4, 0.35, 0.25], "magnetizacion_saturacion_A_m": 400000.0},
+    "niveles_moleculares_acoplados": {"frecuencia_vibracion_Hz": 6e13, "constante_rotacional_Hz": 3e9, "constante_acoplamiento_Hz": 3e7, "rama": "R", "v_inicial": 0, "J_inicial": 0},
+
+    "secciones_eficaces_reaccion": {"energias_MeV": [0.1, 1.0, 10.0], "secciones_barn": [1.0, 2.0, 1.0], "energia_incidente_MeV": 0.55, "numero_densidad_m3": 10000000000000000000000000000.0, "grosor_blanco_m": 0.6666666666666666, "masa_proyectil_kg": 1.67262192369e-27},
+    "niveles_moleculares_anarmonicos": {"frecuencia_vibracion_Hz": 6e13, "constante_anarmonicidad_xe": 0.005, "constante_rotacional_Hz": 3e9, "constante_acoplamiento_Hz": 3e7, "rama": "R", "v_inicial": 0, "J_inicial": 0},
+
+    "dinamica_inversa_fuerza_variable": {"tiempos_s": [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0], "posiciones_m": [0.0, 0.01, 0.04, 0.09, 0.16, 0.25, 0.36, 0.49, 0.64, 0.81, 1.0], "masa_kg": 2.0},
+    "seidel_desde_traza_paraxial": {"radios_m": [0.1], "indices_antes": [1.0], "indices_despues": [1.5], "alturas_marginales_m": [0.01], "alturas_principales_m": [0.005], "angulos_marginales_rad": [0.01], "angulos_principales_rad": [0.002]},
+
+    "operadores_escalera_armonico": {"masa_kg": 1e-25, "frecuencia_Hz": 1000000000000.0, "n": 2},
+    "niveles_moleculares_distorsion_centrifuga": {"frecuencia_vibracion_Hz": 6e13, "constante_anarmonicidad_xe": 0.005, "constante_rotacional_Hz": 3e9, "constante_acoplamiento_Hz": 3e7, "constante_distorsion_centrifuga_Hz": 3e4, "rama": "R", "v_inicial": 0, "J_inicial": 0},
+
+    "seidel_desde_geometria": {"radios_m": [0.1, -0.1], "indices_antes": [1.0, 1.5], "indices_despues": [1.5, 1.0], "espesores_siguientes_m": [0.01], "altura_marginal_inicial_m": 0.01, "altura_principal_inicial_m": 0.005, "angulo_marginal_inicial_rad": 0.01, "angulo_principal_inicial_rad": 0.002},
+
+    "energia_enlace_desde_ame": {"A": 238, "Z": 92},
+    "secciones_eficaces_235u_evaluadas": {"reaccion": "fision", "energia_MeV": 2.0},
+    "valor_q_ame": {"iniciales": [[238, 92]], "finales": [[234, 90], [4, 2]]},
+    "colision_relativista_multicuerpo_laboratorio": {"masas_iniciales_kg": [3e-27], "momentos_iniciales_kg_m_s": [[0.0, 0.0, 0.0]], "masas_finales_kg": [1e-27, 1e-27], "momentos_finales_kg_m_s": [[3.3517815761487533e-19, 0.0, 0.0], [-3.3517815761487533e-19, 0.0, 0.0]]},
+    "colision_relativista_multicuerpo": {"masa_proyectil_kg": 1.67262192369e-27, "masa_blanco_kg": 1.67262192369e-27, "energia_proyectil_total_J": 1.2026220927881007e-09, "masas_productos_kg": [1.67262192369e-27, 1.67262192369e-27, 1.67262192369e-27], "momentos_cm_kg_m_s": [[5.014394378077135e-19, 0.0, 0.0], [-2.5071971890385667e-19, 4.34259291600867e-19, 0.0], [-2.50719718903857e-19, -4.342592916008669e-19, 0.0]]},
+
+    "seidel_con_stop_desplazado": {"radios_m": [0.1, -0.1], "indices_antes": [1.0, 1.5], "indices_despues": [1.5, 1.0], "espesores_siguientes_m": [0.01], "altura_marginal_inicial_m": 0.01, "altura_principal_inicial_m": 0.005, "angulo_marginal_inicial_rad": 0.01, "angulo_principal_inicial_rad": 0.002, "desplazamiento_stop_relativo": 0.25},
+
+    "seidel_stop_desde_posicion": {"radios_m": [0.1, -0.1], "indices_antes": [1.0, 1.5], "indices_despues": [1.5, 1.0], "espesores_siguientes_m": [0.01], "altura_marginal_inicial_m": 0.01, "altura_principal_inicial_m": 0.005, "angulo_marginal_inicial_rad": 0.01, "angulo_principal_inicial_rad": 0.002, "superficies_antes_del_stop": 1, "distancia_stop_m": 0.005},
+
+    "dinamica_inversa_analitica": {"coeficientes_posicion": [5.0, 3.0, 1.0], "masa_kg": 2.0, "t_evaluacion_s": 2.0},
+
+    "trazado_optico_completo": {"radios_m": [0.1, -0.1], "indices_antes": [1.0, 1.5], "indices_despues": [1.5, 1.0], "espesores_siguientes_m": [0.01], "distancia_objeto_m": 0.3, "posicion_stop_m": 0.005, "radio_stop_m": 0.01},
+
+    "operadores_momento_angular": {"l": 2, "m": 1},
+
+    "niveles_moleculares_orden_superior": {"frecuencia_vibracion_Hz": 6e13, "constante_anarmonicidad_xe": 0.005, "constante_y_e": -0.0002, "constante_rotacional_Hz": 3e9, "constante_acoplamiento_Hz": 3e7, "constante_distorsion_centrifuga_Hz": 3e4, "constante_H_e_Hz": 0.5, "rama": "R", "v_inicial": 0, "J_inicial": 0},
+
+    "degeneracion_sistema_cuantico": {"sistema": "hidrogenoide", "n_principal": 3},
+    "rotor_rigido_energetico": {"momento_inercia_kg_m2": 1e-46, "l": 1},
+    "particula_caja_3d": {"masa_kg": 9.1093837015e-31, "longitud_x_m": 1e-09, "longitud_y_m": 1e-09, "longitud_z_m": 1e-09, "nx": 2, "ny": 1, "nz": 1},
+
+    "esperanzas_hidrogenoides": {"Z": 1, "n": 1, "l": 0},
+
+    "pozo_finito_1d_enlazados": {"masa_kg": 9.1093837015e-31, "semi_ancho_a_m": 5e-10, "profundidad_v0_J": 3.204353268e-19, "indice_estado_s": 0},
+    "oscilador_3d_isotropo": {"masa_kg": 9.1093837015e-31, "frecuencia_angular_rad_s": 1e14, "nr": 1, "l": 1},
+
+    "acoplamiento_momento_angular": {"j1": 0.5, "j2": 0.5},
+
+    "trazado_optico_conico": {"radios_m": [0.1], "indices_antes": [1.0], "indices_despues": [1.5], "espesores_siguientes_m": [], "distancia_objeto_m": 0.5, "posicion_stop_m": -0.1, "radio_stop_m": 0.02, "constantes_conicas_k": [-1.0]},
+
+    "sensibilidad_tolerancias_optica": {"radios_m": [0.1, -0.08], "indices_antes": [1.0, 1.5], "indices_despues": [1.5, 1.0], "espesores_siguientes_m": [0.01], "distancia_objeto_m": 0.5, "posicion_stop_m": -0.1, "radio_stop_m": 0.02, "constantes_conicas_k": [-1.0, -1.0], "superficie_afectada_j": 0, "paso_descentrado_m": 1e-05, "paso_radio_m": 1e-05},
+
+    "presupuesto_tolerancias_optica": {"radios_m": [0.1, -0.08], "indices_antes": [1.0, 1.5], "indices_despues": [1.5, 1.0], "espesores_siguientes_m": [0.01], "distancia_objeto_m": 0.5, "posicion_stop_m": -0.1, "radio_stop_m": 0.02, "constantes_conicas_k": [-1.0, -1.0], "paso_descentrado_m": 1e-05, "paso_radio_m": 1e-05, "paso_constante_conica": 0.01, "sigmas_descentrado_m": [1e-05, 5e-06], "sigmas_radio_m": [0.0001, 5e-05], "sigmas_constante_conica": [0.05, 0.02]},
+
+    "presupuesto_tolerancias_correlacionado": {"radios_m": [0.1, -0.08], "indices_antes": [1.0, 1.5], "indices_despues": [1.5, 1.0], "espesores_siguientes_m": [0.01], "distancia_objeto_m": 0.5, "posicion_stop_m": -0.1, "radio_stop_m": 0.02, "constantes_conicas_k": [-1.0, -1.0], "paso_descentrado_m": 1e-05, "paso_radio_m": 1e-05, "paso_constante_conica": 0.01, "matriz_covarianza": [1e-10, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.5e-11, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1e-08, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.5e-09, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0025, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0004]},
+
+    "epsilon_stop_trazado_exacto": {"radios_m": [0.1, -0.08], "indices_antes": [1.0, 1.5], "indices_despues": [1.5, 1.0], "espesores_siguientes_m": [0.01], "distancia_objeto_m": 0.5, "posicion_stop_m": 0.005, "radio_stop_m": 0.02, "constantes_conicas_k": [-1.0, -1.0], "altura_marginal_inicial_m": 0.01, "altura_principal_inicial_m": 0.005, "angulo_marginal_inicial_rad": 0.01, "angulo_principal_inicial_rad": 0.002},
+
+    "trazado_optico_asferico": {"radios_m": [0.1], "indices_antes": [1.0], "indices_despues": [1.5], "espesores_siguientes_m": [], "distancia_objeto_m": 0.5, "posicion_stop_m": -0.1, "radio_stop_m": 0.02, "constantes_conicas_k": [-1.0], "coeficientes_asfericos_m": [[200.0, -500.0]]},
+
+    "trazado_optico_skew_3d": {"radios_m": [0.1], "indices_antes": [1.0], "indices_despues": [1.5], "espesores_siguientes_m": [], "distancia_objeto_m": 0.5, "posicion_stop_m": -0.1, "radio_stop_m": 0.02, "constantes_conicas_k": [-1.0], "desplazamiento_objeto_x_m": 0.01, "desplazamiento_objeto_y_m": 0.0, "angulo_marginal_stop_rad": 1.5707963267948966},
+
+    "colision_relativista_dinamica": {"masa_proyectil_kg": 1.67262192369e-27, "masa_blanco_kg": 1.67262192369e-27, "energia_proyectil_total_J": 3.10545425e-10, "angulo_cm_rad": 1.5707963267948966},
+
+    "colision_relativista_dinamica_inelastica": {"masa_proyectil_kg": 1.67262192369e-27, "masa_blanco_kg": 1.67262192369e-27, "energia_proyectil_total_J": 3.10545425e-10, "masa_producto1_kg": 1.67262192369e-27, "masa_producto2_kg": 1.67262192369e-27, "angulo_cm_rad": 1.0},
+
+    "sistema_dos_estados_cuantico": {"h11_J": -2e-19, "h22_J": 1e-19, "h12_J": 5e-20, "amplitud1_inicial": 0.6, "amplitud2_inicial": 0.8, "tiempo_s": 1e-14},
+
+    "decaimiento_cascada_tres_cuerpos": {"masa_padre_kg": 8.36310961845e-27, "momento_padre_kg_m_s": [3e-18, 0.0, 0.0], "masa_producto1_kg": 1.67262192369e-27, "masa_intermedia_kg": 5.01786577107e-27, "masa_producto2_kg": 1.67262192369e-27, "masa_producto3_kg": 1.67262192369e-27, "angulo1_cm_rad": 1.0, "azimut1_rad": 0.5, "angulo2_cm_rad": 0.7, "azimut2_rad": 2.0},
+
+    "sistema_tres_niveles_cuantico": {"h11_J": -2e-19, "h22_J": 0.0, "h33_J": 1e-19, "h12_J": 5e-20, "h13_J": 2e-20, "h23_J": -3e-20, "amplitud1_inicial": 0.6, "amplitud2_inicial": 0.48, "amplitud3_inicial": 0.64, "tiempo_s": 1e-14},
+
+    "sistema_n_niveles_cuantico": {"hamiltoniano_J": [[-2e-19, 5e-20, 2e-20, 0.0], [5e-20, 0.0, -3e-20, 1e-20], [2e-20, -3e-20, 1e-19, 4e-20], [0.0, 1e-20, 4e-20, 5e-20]], "amplitudes_iniciales": [0.5, 0.5, 0.5, 0.5], "tiempo_s": 1e-14},
+
+    "niveles_moleculares_tercer_orden": {"frecuencia_vibracion_Hz": 6e13, "constante_anarmonicidad_xe": 0.005, "constante_y_e": -0.0002, "constante_z_e": 1e-05, "constante_rotacional_Hz": 3e9, "constante_acoplamiento_Hz": 3e7, "constante_distorsion_centrifuga_Hz": 3e4, "constante_H_e_Hz": 0.5, "constante_L_e_Hz": 0.05, "rama": "R", "v_inicial": 0, "J_inicial": 0},
+
+    "niveles_moleculares_cuarto_orden": {"frecuencia_vibracion_Hz": 6e13, "constante_anarmonicidad_xe": 0.005, "constante_y_e": -0.0002, "constante_z_e": 1e-05, "constante_f_e": 1e-07, "constante_rotacional_Hz": 3e9, "constante_acoplamiento_Hz": 3e7, "constante_distorsion_centrifuga_Hz": 3e4, "constante_H_e_Hz": 0.5, "constante_L_e_Hz": 0.05, "constante_M_e_Hz": 0.005, "rama": "R", "v_inicial": 0, "J_inicial": 0},
+
+    "niveles_moleculares_quinto_orden": {"frecuencia_vibracion_Hz": 6e13, "constante_anarmonicidad_xe": 0.005, "constante_y_e": -0.0002, "constante_z_e": 1e-05, "constante_f_e": 1e-07, "constante_g_e": 1e-09, "constante_rotacional_Hz": 3e9, "constante_acoplamiento_Hz": 3e7, "constante_distorsion_centrifuga_Hz": 3e4, "constante_H_e_Hz": 0.5, "constante_L_e_Hz": 0.05, "constante_M_e_Hz": 0.005, "constante_N_e_Hz": 0.0005, "rama": "R", "v_inicial": 0, "J_inicial": 0},
+
+    "niveles_moleculares_sexto_orden": {"frecuencia_vibracion_Hz": 6e13, "constante_anarmonicidad_xe": 0.005, "constante_y_e": -0.0002, "constante_z_e": 1e-05, "constante_f_e": 1e-07, "constante_g_e": 1e-09, "constante_h_e_vib": 1e-11, "constante_rotacional_Hz": 3e9, "constante_acoplamiento_Hz": 3e7, "constante_distorsion_centrifuga_Hz": 3e4, "constante_H_e_Hz": 0.5, "constante_L_e_Hz": 0.05, "constante_M_e_Hz": 0.005, "constante_N_e_Hz": 0.0005, "constante_O_e_Hz": 5e-05, "rama": "R", "v_inicial": 0, "J_inicial": 0},
+    "niveles_moleculares_dunham_completo": {"Y01_Hz": 317578792495.85034, "Y02_Hz": -15937659.489316199, "Y03_Hz": 508.6952355024932, "Y04_Hz": -0.025511447887683638, "Y05_Hz": 9.669103802865974e-07, "Y06_Hz": -8.645583941451671e-11, "Y07_Hz": 3.0322636121826924e-15, "Y08_Hz": -4.042171045714724e-19, "Y10_Hz": 89664760670457.48, "Y11_Hz": -9202528802.16769, "Y12_Hz": 216303.31488477217, "Y13_Hz": -14.476053912521792, "Y14_Hz": -0.0007716154183114428, "Y15_Hz": -4.547999960693625e-08, "Y16_Hz": -6.4477386972430815e-12, "Y17_Hz": -3.9920119100917465e-15, "Y20_Hz": -1581838800256.8303, "Y21_Hz": 48250359.44962569, "Y22_Hz": -8069.314747802964, "Y23_Hz": -0.7862315940245506, "Y24_Hz": -3.4810901364855077e-05, "Y25_Hz": -5.921076931456686e-08, "Y26_Hz": 5.277816854671333e-12, "Y30_Hz": 5984424055.005603, "Y31_Hz": -2296264.4820929854, "Y32_Hz": -228.50362191326838, "Y33_Hz": -0.17320694146616317, "Y34_Hz": -8.046518704375439e-06, "Y35_Hz": 7.3039094163378565e-09, "Y40_Hz": -211610427.8488635, "Y41_Hz": -105393.97017930233, "Y42_Hz": -51.671272902022714, "Y43_Hz": 0.015369785559517265, "Y44_Hz": -1.0282892543222987e-05, "Y50_Hz": -11893779.985052718, "Y51_Hz": 0.0, "Y52_Hz": -2.5936524768622427, "Y53_Hz": -0.00011381736592197328, "Y60_Hz": 0.0, "Y61_Hz": -416.3116729290273, "Y62_Hz": 0.28370295421958913, "Y70_Hz": 0.0, "Y71_Hz": 0.0, "Y80_Hz": 0.0, "rama": "R", "v_inicial": 0, "J_inicial": 0},
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 }
 
 

@@ -714,3 +714,41 @@ def test_antena_dipol_radiacio_i_espectre():
     assert res.ok
     # fem_rms ~ 59.2 uV
     assert math.isclose(res.valores["fem_rms_uV"], 59.2, rel_tol=1e-2)
+
+
+def test_profundidad_penetracion_casos():
+    import pytest
+    # Oraculos de libro: cobre a 1 MHz delta ~= 66 um (exacto general aqui:
+    # 6.519240482692184e-05 m); dielectrico con perdidas a 1 GHz
+    # (sigma=0.01, eps_r=4): delta = 1.0620353391889954 m, regimen intermedio.
+    from academic_core.domain.circuits.mathlab.verify import VERIFIED
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    def _c(entrada):
+        return calcular({"operacion": "profundidad_penetracion_em", "entrada": entrada})
+    r = _c({"frecuencia_Hz": 1e6, "conductividad_S_m": 5.96e7,
+            "permitividad_relativa": 1.0, "permeabilidad_relativa": 1.0})
+    assert r.ok and r.sello.verdict == VERIFIED
+    assert r.valores["profundidad_penetracion_m"] == pytest.approx(6.519240482692184e-05, rel=1e-9)
+    assert r.valores["profundidad_penetracion_m"] == pytest.approx(66e-6, rel=0.02)
+    assert r.valores["regimen"] == "buen_conductor"
+    assert r.valores["error_relativo_aprox"] == pytest.approx(0.0, abs=1e-9)
+    r2 = _c({"frecuencia_Hz": 1e9, "conductividad_S_m": 0.01,
+             "permitividad_relativa": 4.0, "permeabilidad_relativa": 1.0})
+    assert r2.ok
+    assert r2.valores["profundidad_penetracion_m"] == pytest.approx(1.0620353391889954, rel=1e-9)
+    assert r2.valores["regimen"] == "intermedio"
+
+
+def test_profundidad_penetracion_errores():
+    import pytest
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    def _c(entrada):
+        return calcular({"operacion": "profundidad_penetracion_em", "entrada": entrada})
+    base = {"frecuencia_Hz": 1e6, "conductividad_S_m": 5.96e7,
+            "permitividad_relativa": 1.0, "permeabilidad_relativa": 1.0}
+    with pytest.raises(Exception):
+        _c(dict(base, conductividad_S_m=0.0))
+    with pytest.raises(Exception):
+        _c(dict(base, frecuencia_Hz=0.0))
+    with pytest.raises(Exception):
+        _c(dict(base, permitividad_relativa=0.0))

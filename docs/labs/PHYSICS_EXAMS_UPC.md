@@ -1,6 +1,6 @@
 # Catálogo de Exámenes Oficiales de Física (UPC 2018–2026): Mecánica, Termodinámica y Electromagnetismo
 
-Estado: **catálogo de fuentes; NO certifica el laboratorio** (revisado el 2026-12-08: el estado original decía «Auditado y Verificado contra 149 Calculadoras», afirmación que la evidencia no sostiene; ver §5) · Ámbito: **Física General, Electromagnetismo y Sistemas Fotónicos (GREELEC / ETSETB - UPC)** · Fecha: **Octubre 2026** · Repositorio: `AcademicCore` (`src/academic_core/domain/circuits/physics`).
+Estado: **catálogo de fuentes; NO certifica el laboratorio** (revisado el 2026-12-08 y reverificado el 2026-12-11 en local: `audita_laboratorio_fisica()` comprueba 309/309 operaciones con sus muestras canónicas, sin comparar respuestas oficiales (esa comparación vive en la matriz de validación externa: 46 casos coincidentes, §9.80 de `PHYSICS_LAB.md`); véase §5) · Ámbito: **Física General, Electromagnetismo y Sistemas Fotónicos (GREELEC / ETSETB - UPC)** · Fecha: **Octubre 2026** · Repositorio: `AcademicCore` (`src/academic_core/domain/circuits/physics`).
 
 ---
 
@@ -578,6 +578,8 @@ La UI de AcademicCore y los generadores de artefactos visuales deben cumplir los
 
 ## 5. Auditoría de muestras de las calculadoras (no es certificación)
 
+> **Revisión del 2026-12-15 (vigente, §9.407).** `audita_laboratorio_fisica()` devuelve 332/332 operaciones y la suite de física recogida es de 76 ficheros / 1332 tests (exit 0 en local el 2026-12-15). La validación de regla 11 ya existe como matriz ejecutable (`physics/validacion_externa.py`, 46 casos: 40 oficiales, 2 analíticos, 4 experimentales; §9.51–§9.80 de `PHYSICS_LAB.md`). Las cifras 198 / 420 / 24 ficheros de la revisión siguiente son históricas del 2026-12-08.
+>
 > **Revisión del 2026-12-08.** Este apartado se titulaba «Auditoría y Certificación de las 149 Calculadoras». Comprobado en el código y ejecutado hoy en local:
 >
 > - `audita_laboratorio_fisica()` devuelve ahora `total_operaciones: 198`, `comprobadas: 198`, sin fallos y sin operaciones sin muestra (la cifra de 149 es histórica).
@@ -588,19 +590,19 @@ La UI de AcademicCore y los generadores de artefactos visuales deben cumplir los
 > El texto original se conserva debajo como registro histórico. Sus expresiones «certifica las 149 calculadoras» y «fidelidad matemática y física absoluta» no deben leerse como evidencia vigente.
 
 
-La ejecución de la auditoría formal en `academic_core.domain.circuits.physics.muestras` certifica las 149 calculadoras con las muestras canónicas extraídas de estas 36 convocatorias oficiales, los 141 problemas de la colección de M. Net y los 30 problemas avanzados de fotónica, régimen pulsado y análisis espectral CW:
+(Texto histórico:) la ejecución de la auditoría formal en `academic_core.domain.circuits.physics.muestras` comprueba las 198 operaciones registradas con las muestras canónicas extraídas de estas 36 convocatorias oficiales, los 141 problemas de la colección de M. Net y los 30 problemas avanzados de fotónica, régimen pulsado y análisis espectral CW:
 ```python
 >>> from academic_core.domain.circuits.physics.muestras import audita_laboratorio_fisica
 >>> audita_laboratorio_fisica()
 {
-    'total_operaciones': 149,
-    'comprobadas': 149,
+    'total_operaciones': 198,
+    'comprobadas': 198,
     'sin_muestra': [],
     'fallos': [],
     'certifica': True
 }
 ```
-Todos los tests unitarios (`test_physics_part1.py`, `test_physics_part2.py`, `test_physics_part3.py`, `test_physics_part4.py`, `test_physics_part5.py`, `test_physics_problemas_upc.py`, `test_physics_examens_upc_emg.py`, `test_physics_problemes_electromagnetisme_net.py`, `test_physics_electromagnetisme_stress_audit.py`, `test_physics_ones_pulsades.py`, `test_physics_ones_cw.py`) y de arquitectura (`test_architecture.py`) pasan con el 100% de éxito (204 tests de física + 14 tests arquitecturales = 218 tests en total), *(histórico; ver la revisión del 2026-12-08 al inicio de este apartado: que las pruebas pasen no garantiza la fidelidad con los criterios oficiales).*
+La suite de física actual —`tests/test_physics_*.py` y `tests/test_fisica_*.py` (76 ficheros, 1332 tests recogidos)— se ejecutó el 2026-12-15 en local con resultado verde (código de salida 0). Esta auditoría documental no ejecutó la suite completa del repositorio ni la CI; los tests contrastan los casos catalogados y no prueban la corrección general del motor.
 
 ---
 
