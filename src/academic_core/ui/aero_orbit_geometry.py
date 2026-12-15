@@ -1129,6 +1129,20 @@ def _time_between_true_anomalies_s(from_nu_deg, to_nu_deg, ecc, radii_m,
     return _time_between_mean_anomalies_s(m1, m2, radii_m, mu_km3_s2)
 
 
+def _mean_anomaly_rate_deg_s_kepler(radii_m, mu_km3_s2=398600.4418):
+    """Tasa anal\u00edtica kepleriana de M (\u00b0/s): constante = n.
+    Delega en `_mean_motion_deg_s_kepler` sin duplicar la f\u00f3rmula."""
+    return _mean_motion_deg_s_kepler(radii_m, mu_km3_s2)
+
+
+def _argument_of_latitude_rate_deg_s_kepler(nu_deg, ecc, radii_m,
+                                         mu_km3_s2=398600.4418):
+    """Tasa anal\u00edtica kepleriana de u (\u00b0/s): en Kepler u=\u03c9+\u03bd
+    con \u03c9 constante, u\u0307=\u03bd\u0307; delega en
+    `_true_anomaly_rate_deg_s_kepler`. None en los mismos casos."""
+    return _true_anomaly_rate_deg_s_kepler(nu_deg, ecc, radii_m, mu_km3_s2)
+
+
 def _radial_velocity_from_true_km_s(true_deg, ecc, radii_m,
                                   mu_km3_s2=398600.4418):
     """Velocidad radial kepleriana (km/s) en \u03bd: (μ/h)·e·sinν
