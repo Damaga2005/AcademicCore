@@ -43,8 +43,14 @@ BORRADOS = ("ciclo_limite_real",)
 
 
 def _subproceso(*args, codigo: str | None = None) -> str:
-    entorno = {"PYTHONPATH": f"{SRC}:{AYUDANTE.parent}", "QT_QPA_PLATFORM": "offscreen",
-               "PATH": "/usr/bin:/bin"}
+    import os as _os
+    _sep = _os.pathsep
+    entorno = {"PYTHONPATH": f"{SRC}{_sep}{AYUDANTE.parent}", "QT_QPA_PLATFORM": "offscreen",
+               "PYTHONUTF8": "1",
+               "PATH": _os.environ.get("PATH", "") if _os.name == "nt" else "/usr/bin:/bin"}
+    for _k in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"):
+        if _os.environ.get(_k):
+            entorno[_k] = _os.environ[_k]
     orden = [sys.executable, "-c", codigo] if codigo else [sys.executable, str(AYUDANTE), *args]
     r = subprocess.run(orden, capture_output=True, text=True, timeout=600, env=entorno,
                        cwd=RAIZ, check=False)

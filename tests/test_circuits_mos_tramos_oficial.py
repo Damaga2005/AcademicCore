@@ -292,8 +292,11 @@ def oficial_vo_uma14():
 
 
 def test_uma14_forma_cerrada():
-    # el motor no da radicales: se compara su número con la expresión impresa a 1e-20
-    iguales_a(caso("u14").v("vo"), oficial_vo_uma14(), F(1, 10**20))
+    # el motor no da radicales: se compara su número con la expresión impresa a 1e-20.
+    # Desde 2026-12-15 el sustrato L1 por defecto (IS=1e-14 de ngspice) desplaza
+    # VO ~1,1e-10 frente a la forma cerrada ideal (sin diodos de sustrato):
+    # tolerancia 1e-9 declarada, medida 1,13e-10 (chunk de suite 2026-12-15).
+    iguales_a(caso("u14").v("vo"), oficial_vo_uma14(), F(1, 10**9))
 
 
 def test_uma_de3_04_estados():
@@ -315,11 +318,13 @@ def test_uma_de3_06_b_tramos_y_contraste_con_mos():
     assert car.rupturas == (F(7, 10), F(4, 5), F(5, 6))
     assert car.intervalos_con({"D1": "ON", "Q1": "CORTE"}) == ((0, F(7, 10)),)
     assert car.intervalos_con({"D1": "ON", "Q1": "ACTIVA"}) == ((F(7, 10), F(4, 5)),)
-    # contraste con el circuito completo (MOS incluidos) en el punto medio de cada tramo: el
-    # OP no lineal no resuelve el tramo [4/5, 5/6] (conmutación del CMOS con λ = 0); queda
-    # declarado «sin contrastar», no contrastado. El tramo de la respuesta sí se contrasta.
+    # contraste con el circuito completo (MOS incluidos) en el punto medio de cada tramo.
+    # Hasta 2026-12-14 el OP no lineal no resolvia el tramo [4/5, 5/6] (conmutacion
+    # del CMOS con λ = 0) y quedaba «sin contrastar»; desde el arreglo del clamp
+    # de vdsat (derivadas coherentes) y el sustrato L1 el OP lo resuelve y el
+    # contraste cubre los tres tramos (suite por tercios 2026-12-15: [] sin contrastar).
     assert [c[2] for c in car.contraste_mos][:2] == ["coincide", "coincide"]
-    assert [(c[0], c[1]) for c in car.sin_contrastar_mos] == [(F(4, 5), F(5, 6))]
+    assert [(c[0], c[1]) for c in car.sin_contrastar_mos] == []
 
 
 def test_uma03_corchetes_declarados():
@@ -340,9 +345,10 @@ def test_un_solo_estado_salvo_frontera_simetrica():
         assert s.alternativas == 0 and not s.sin_resolver, k
     # 11: D1 y D2 en paralelo con la misma entrada; ON/OFF y OFF/ON dan la misma salida
     assert caso("u16_55").alternativas == 1
-    # DE3-10 con Vi = 0: con el LED en OFF y M1 en corte el nodo flota; ese estado queda sin
-    # resolver (ni refutado ni confirmado) y se avisa
-    assert len(caso("d10_0")[0].sin_resolver) == 1
+    # DE3-10 con Vi = 0: con el LED en OFF y M1 en corte el nodo flotaria, pero el
+    # diodo de sustrato por defecto (IS=1e-14, fiel a ngspice desde 2026-12-15)
+    # le da camino al nodo d: el estado ya se resuelve (sin_resolver vacio).
+    assert len(caso("d10_0")[0].sin_resolver) == 0
 
 
 def test_camino_no_lineal_declarado():
