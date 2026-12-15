@@ -594,3 +594,32 @@ independiente (`tests/test_circuits_ci13_libro.py`, recuento actualizado a 51/17
 no las acepta el registro de unidades del motor, así que los ejemplos MOS se formularon con
 gm y ΔV/ΔI (mismas magnitudes físicas) y ω quedó adimensional; el contenido quedó commiteado
 junto con la actualización de la nota §15.9 del catálogo.
+
+
+## 19. CI-13: asistente de enunciado con tablas y PDF/OCR (2026-12-15)
+
+El asistente (`exercises/enunciado.py`) ya no rehúsa las tablas: su límite declarado
+«ni enunciados con tablas» desaparece del docstring y queda sustituido por:
+
+- **Tablas markdown** (cabecera `| Magnitud | Valor | Unidad |`, columnas localizadas por
+  nombre) y **líneas CSV** (`R1, 4.7 kohm`; `R1; 4.7; kohm`): los datos entran en el mismo
+  `vistos` que el texto corrido, con la misma regla de conflictos (un nombre con dos valores
+  distintos —también tabla contra texto— no se resuelve solo) y sin avisos espurios de
+  «valor sin nombre» (los spans de la tabla se registran como leídos).
+- **PDF con capa de texto** (`analiza_pdf`, pypdf como extra opcional «pdf» ya declarado en
+  `pyproject.toml`): extrae el texto y analiza igual; un PDF escaneado sin capa de texto se
+  rehúsa declarando que hace falta OCR, sin inventar texto.
+- **Imagen con OCR solo si hay `tesseract`** en el PATH (`analiza_imagen`); si no está, se
+  rehúsa con «OCR no disponible» (verificado hoy: tesseract no está instalado en este entorno).
+  El OCR, cuando exista, produce un borrador que se confirma a mano como cualquier texto.
+- Servicio: `analiza_pdf_enunciado` / `analiza_imagen_enunciado` con la misma forma de dict
+  que `analiza_enunciado` y `EnunciadoInvalido → ValidationError`.
+
+Tests: `tests/test_circuits_ci13_enunciado_tablas.py` (tabla 3 columnas con construcción y
+corrección de punta a punta, tabla 2 columnas, CSV coma/punto y coma, conflicto tabla↔texto,
+PDF con capa de texto construido a mano —incl. tabla dentro del PDF—, PDF escaneado declarado
+y OCR ausente declarado) + regresión del asistente existente: **21 passed** en conjunto.
+
+Límites que quedan (declarados): esquemas dibujados y datos solo en prosa siguen fuera;
+el OCR depende de una herramienta externa no instalada aquí, así que la vía de imagen
+queda implementada y rehusada con mensaje, no verificada de punta a punta.

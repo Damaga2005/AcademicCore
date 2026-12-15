@@ -148,6 +148,34 @@ class CircuitExercisesService:
                 "conflictos": [{"nombre": n, "valores": list(v)} for n, v in b.conflictos],
                 "avisos": list(b.avisos)}
 
+    def analiza_pdf_enunciado(self, contenido: bytes) -> dict:
+        """Como `analiza_enunciado`, pero desde la capa de texto de un PDF (§15.7)."""
+        try:
+            b = EN.analiza_pdf(contenido)
+        except EN.EnunciadoInvalido as e:
+            raise ValidationError(str(e)) from None
+        return {"listo": b.listo,
+                "datos": [{"nombre": d.nombre, "texto": d.texto, "fragmento": d.fragmento}
+                          for d in b.datos],
+                "pide": [{"magnitud": p.magnitud, "unidad_sugerida": p.unidad,
+                          "fragmento": p.fragmento, "descriptiva": p.descriptiva} for p in b.pide],
+                "conflictos": [{"nombre": n, "valores": list(v)} for n, v in b.conflictos],
+                "avisos": list(b.avisos)}
+
+    def analiza_imagen_enunciado(self, contenido: bytes) -> dict:
+        """Como `analiza_enunciado`, pero desde una imagen con OCR (tesseract si está)."""
+        try:
+            b = EN.analiza_imagen(contenido)
+        except EN.EnunciadoInvalido as e:
+            raise ValidationError(str(e)) from None
+        return {"listo": b.listo,
+                "datos": [{"nombre": d.nombre, "texto": d.texto, "fragmento": d.fragmento}
+                          for d in b.datos],
+                "pide": [{"magnitud": p.magnitud, "unidad_sugerida": p.unidad,
+                          "fragmento": p.fragmento, "descriptiva": p.descriptiva} for p in b.pide],
+                "conflictos": [{"nombre": n, "valores": list(v)} for n, v in b.conflictos],
+                "avisos": list(b.avisos)}
+
     def desde_enunciado(self, texto: str, id: str, objetivos: list, datos: dict | None = None,
                         bloque: str | None = None) -> dict:
         """El ejercicio B.2 de un enunciado ya confirmado; los objetivos (con su fórmula o su

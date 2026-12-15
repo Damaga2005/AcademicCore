@@ -15,13 +15,22 @@ las heurísticas nunca ponen la clave). Todo es determinista y por expresiones r
   ellos se rehúsa («el asistente no inventa la solución»). Un borrador con conflictos se rehúsa
   hasta que se resuelvan pasando ``datos=`` corregidos.
 
-No hace: leer esquemas dibujados, ni enunciados con tablas, ni inferir fórmulas, ni entender
-enunciados que dan los datos solo en prosa («el doble de R1»). Eso queda como límite declarado.
+También lee **tablas** de datos: markdown (cabecera `| Magnitud | Valor | Unidad |`) y líneas
+CSV (`R1, 4.7 kohm` o `R1; 4.7; kohm`), con la misma regla de conflictos. ``analiza_pdf`` lee la
+capa de texto de un PDF (pypdf, extra «pdf») y ``analiza_imagen`` usa OCR si hay `tesseract`;
+sin OCR disponible lo rehúsa declarando el límite.
+
+No hace: leer esquemas dibujados, ni inferir fórmulas, ni entender enunciados que dan los
+datos solo en prosa («el doble de R1»). Eso queda como límite declarado.
 """
 
 from __future__ import annotations
 
+import io
 import re
+import shutil
+import subprocess
+import tempfile
 from dataclasses import dataclass
 
 from academic_core.domain.circuits.exercises.ejercicio import EjercicioInvalido, carga
@@ -41,7 +50,7 @@ _SIN_NOMBRE = re.compile(rf"(?<![\w.,])({_QTY})(?!\w)")
 _MINUSCULAS_OK = {"tau", "beta", "gamma", "omega", "fc", "fs", "vcc", "vdd", "vss"}
 _VERBOS = re.compile(
     r"\b(?:calcula(?:r)?|hall[ae](?:r)?|determina(?:r)?|obt[eé]n(?:er)?|encuentra|encontrar|"
-    r"se\s+pide|pide|dise[ñn]a(?:r)?|dimensiona(?:r)?)\b", re.I)
+    r"se\s+pide|pide|dise[ñn]a(?:r)?|dimensiona(?:r)?)\b", re.IGNORECASE)
 
 _UNIDAD_DE = {"V": "V", "I": "A", "P": "W", "R": "ohm", "Z": "ohm", "f": "Hz", "F": "Hz",
               "C": "F", "L": "H", "T": "s", "t": "s", "A": "1", "G": "1", "Q": "1", "D": "1",
@@ -53,6 +62,11 @@ _PALABRAS = (("potencia", "P", "W"), ("corriente", "I", "A"), ("intensidad", "I"
              ("constante de tiempo", "tau", "s"), ("tiempo", "t", "s"))
 _NO_PIDE = {"el", "la", "los", "las", "un", "una", "de", "del", "en", "y", "e", "o", "que",
             "valor", "valores", "circuito", "apartado"}
+_CSV2 = re.compile(rf"^\s*({_SIMBOLO})\s*[,;\t]\s*({_QTY})\s*$")
+_CSV3 = re.compile(rf"^\s*({_SIMBOLO})\s*[,;\t]\s*({_NUM})\s*[,;\t]\s*([A-Za-zµμΩ]{{1,6}})\s*$")
+_CAB_NOMBRE = re.compile(r"nombre|magnitud|s[íi]mbolo|par[aá]metro|variable|dato", re.IGNORECASE)
+_CAB_VALOR = re.compile(r"valor|value|cantidad", re.IGNORECASE)
+_CAB_UNIDAD = re.compile(r"unidad|unit", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -116,6 +130,57 @@ def _unidad_sugerida(nombre: str):
     return None
 
 
+def _celdas(linea: str) -> list:
+    return [c.strip() for c in linea.strip().strip("|").split("|")]
+
+
+def _datos_tabla(texto: str):
+    """Datos de tablas markdown y líneas CSV: [(nombre, valor, fragmento, span)]."""
+    out = []
+    lineas = texto.splitlines()
+    offsets, pos = [], 0
+    for ln in lineas:
+        offsets.append(pos)
+        pos += len(ln) + 1
+    i = 0
+    while i < len(lineas):
+        ln = lineas[i]
+        if "|" in ln and i + 1 < len(lineas) and re.fullmatch(r"[|:\s-]+", lineas[i + 1].strip()) \
+                and "-" in lineas[i + 1]:
+            cab = _celdas(ln)
+            col_n = next((j for j, c in enumerate(cab) if _CAB_NOMBRE.search(c)), 0)
+            col_v = next((j for j, c in enumerate(cab) if _CAB_VALOR.search(c)),
+                         1 if len(cab) > 1 else 0)
+            col_u = next((j for j, c in enumerate(cab) if _CAB_UNIDAD.search(c)), None)
+            i += 2
+            while i < len(lineas) and "|" in lineas[i]:
+                fila = _celdas(lineas[i])
+                if len(fila) > max(col_n, col_v):
+                    nombre = fila[col_n].strip("` ")
+                    qty = fila[col_v]
+                    if col_u is not None and col_u < len(fila) and fila[col_u]:
+                        qty = f"{qty} {fila[col_u]}"
+                    valor = _lee_valor(qty) if re.fullmatch(_SIMBOLO, nombre or " ") else None
+                    if valor is not None and not _es_palabra(nombre):
+                        en_linea = lineas[i].find(fila[col_v])
+                        span = (offsets[i] + max(0, en_linea), offsets[i] + max(0, en_linea) + len(fila[col_v]))
+                        out.append((nombre, valor, lineas[i].strip(), span))
+                i += 1
+            continue
+        m3 = _CSV3.match(ln)
+        m2 = None if m3 else _CSV2.match(ln)
+        m = m3 or m2
+        if m and not _es_palabra(m.group(1)):
+            qty = f"{m.group(2)} {m.group(3)}" if m3 else m.group(2)
+            valor = _lee_valor(qty)
+            if valor is not None:
+                g = 2
+                out.append((m.group(1), valor, ln.strip(),
+                            (offsets[i] + m.start(g), offsets[i] + m.end(g))))
+        i += 1
+    return out
+
+
 def analiza(texto: str) -> Borrador:
     if not isinstance(texto, str) or not texto.strip():
         raise EnunciadoInvalido("el enunciado está vacío")
@@ -134,6 +199,9 @@ def analiza(texto: str) -> Borrador:
             continue
         leidos.add((m.start(2), m.end(2)))
         vistos.setdefault(nombre, []).append((valor, m.group(0).strip()))
+    for nombre, valor, fragmento, span in _datos_tabla(texto):
+        leidos.add(span)
+        vistos.setdefault(nombre, []).append((valor, fragmento))
     datos, conflictos = [], []
     for nombre, lst in vistos.items():
         distintos = []
@@ -170,13 +238,71 @@ def analiza(texto: str) -> Borrador:
             pide.append(Peticion(nom, _unidad_sugerida(nom), nom, False))
         for pal, sim, uni in _PALABRAS:
             mm = re.search(rf"\b{pal}\b(?:\s+\w+){{0,3}}?\s+(?:en|de|sobre|por)\s+({_SIMBOLO})\b",
-                           resto, re.I)
+                           resto, re.IGNORECASE)
             if mm:
                 nom = f"{sim}_{mm.group(1)}"
                 if nom not in vistos_p:
                     vistos_p.add(nom)
                     pide.append(Peticion(nom, uni, mm.group(0).strip(), True))
     return Borrador(texto, tuple(datos), tuple(pide), tuple(conflictos), tuple(avisos))
+
+
+def analiza_pdf(contenido: bytes) -> Borrador:
+    """Lee la capa de texto de un PDF (pypdf) y analiza el enunciado resultante.
+
+    Sin pypdf (extra «pdf») o sin capa de texto (PDF escaneado) se rehúsa declarando
+    el límite: no se inventa texto que no está."""
+    if not isinstance(contenido, (bytes, bytearray)) or not contenido:
+        raise EnunciadoInvalido("el PDF está vacío")
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        raise EnunciadoInvalido(
+            "PDF: pypdf no está instalado (extra «pdf»); no se puede leer la capa de texto") from None
+    try:
+        lector = PdfReader(io.BytesIO(bytes(contenido)))
+        texto = "\n".join(p.extract_text() or "" for p in lector.pages)
+    except Exception as e:  # noqa: BLE001 - pypdf lanza varias no tipadas
+        raise EnunciadoInvalido(f"no se pudo leer el PDF: {e}") from None
+    if len(texto.strip()) < 20:
+        raise EnunciadoInvalido(
+            "el PDF no tiene capa de texto (parece escaneado): hace falta OCR (tesseract) "
+            "sobre las páginas, no disponible en el asistente")
+    return analiza(texto)
+
+
+def analiza_imagen(contenido: bytes) -> Borrador:
+    """OCR de una imagen de enunciado con `tesseract` si está en el PATH; sin él, se rehúsa.
+
+    El OCR es heurístico: el borrador se confirma a mano igual que el texto (los conflictos
+    y avisos de `analiza` siguen aplicando)."""
+    if not isinstance(contenido, (bytes, bytearray)) or not contenido:
+        raise EnunciadoInvalido("la imagen está vacía")
+    ruta_tess = shutil.which("tesseract")
+    if ruta_tess is None:
+        raise EnunciadoInvalido(
+            "OCR no disponible: tesseract no está en el PATH; instala tesseract o pega el "
+            "enunciado como texto/tabla")
+    sufijo = ".png" if bytes(contenido).startswith(b"\x89PNG") else ".jpg"
+    tmp = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix=sufijo, delete=False) as fh:
+            fh.write(bytes(contenido))
+            tmp = fh.name
+        r = subprocess.run([ruta_tess, tmp, "stdout", "-l", "spa+eng"],
+                           capture_output=True, text=True, timeout=120, check=False)
+        if r.returncode != 0:
+            raise EnunciadoInvalido(f"tesseract falló: {r.stderr.strip()[:200]}")
+    except subprocess.TimeoutExpired:
+        raise EnunciadoInvalido("tesseract tardó más de 120 s") from None
+    finally:
+        if tmp is not None:
+            import os
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+    return analiza(r.stdout)
 
 
 def construye(borrador: Borrador, id: str, objetivos: list, *, datos: dict | None = None,
