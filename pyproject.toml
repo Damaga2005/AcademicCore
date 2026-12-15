@@ -33,7 +33,7 @@ reports = ["python-docx>=1.1", "pillow>=10.0"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-academic_core = ["orbital/data/aep8/*.asc", "orbital/data/aep8/LICENSE.radbelt.txt"]
+academic_core = ["orbital/data/aep8/*.asc", "orbital/data/aep8/LICENSE.radbelt.txt", "ui/data/*.png", "ui/data/*.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

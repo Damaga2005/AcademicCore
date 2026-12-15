@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-15 — AerospaceLab: esfera 3D texturizada con landmask real (264ª capa)
+
+- Landmask Natural Earth 110 m rasterizado (1440x720, procedencia/hash en ui/data) y widget Qt3D con esfera texturizada conmutable desde el panel; la traza orbital sigue en el globo 2D (AE-UI-001 PARCIAL). Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-15 — AerospaceLab: tablas AP-8/AE-8 empaquetadas con procedencia (263ª capa)
 
 - Nuevo módulo `ap8_ae8` con las cuatro tablas `.asc` oficiales (BSD-3, NASA GSFC/NSSDC PT-11B vía radbelt) e interpolación TRARA1/TRARA2 transcrita del Fortran; flujo integral y fluencias por bin, sin extrapolar. Puertas sin cambios (14 + 51).
