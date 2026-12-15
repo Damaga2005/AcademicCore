@@ -1051,3 +1051,13 @@ def _radius_from_true_km(true_deg, ecc, radii_m):
         return None
     nu = math.radians(true_deg)
     return sma_km * (1.0 - ecc * ecc) / (1.0 + ecc * math.cos(nu))
+
+
+def _altitude_from_true_km(true_deg, ecc, radii_m,
+                            earth_radius_km=6371.0):
+    """Altitud kepleriana (km) en ν: r(ν) menos el radio
+    terrestre dado. None sin radio kepleriano."""
+    r_km = _radius_from_true_km(true_deg, ecc, radii_m)
+    if r_km is None:
+        return None
+    return r_km - earth_radius_km
