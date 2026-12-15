@@ -73,3 +73,31 @@ def test_dominio_fading():
         optical_atmospheric_fading(**{**KW, "cn2_m_m23": D("-1E-14")})
     with pytest.raises(ControlError):
         optical_atmospheric_fading(**{**KW, "aperture_diameter_m": D("-1")})
+
+
+def test_fading_campana_mdpi_consistencia_de_regimen():
+    # Campaña de campo (Liu et al., MDPI Photonics 13(1):63, experimento
+    # FSO terrestre): lambda=1550 nm, L=865 m; en el periodo fuerte el
+    # C_n^2 fluctuó entre 2,021e-14 y 1,138e-13 m^-2/3 (media 4,026e-14,
+    # r0 impreso 3,848 cm) y el régimen se clasifica débil a moderado.
+    # El motor (onda plana, receptor puntual) debe caer en el mismo
+    # régimen en ambos extremos; no es un ajuste punto a punto del SI
+    # medido (sus tablas de SI son de ajustes PDF sobre los mismos datos).
+    import math
+
+    from academic_core.domain.circuits.orbital.optical_pat import (
+        optical_atmospheric_fading,
+    )
+
+    casos = (("2.021e-14", 0.2, 0.5, True), ("1.138e-13", 1.2, 2.5, False))
+    for cn2, lo, hi, weak in casos:
+        r = optical_atmospheric_fading(wavelength_m=D("1.55e-6"),
+                                       path_length_m=D(865),
+                                       cn2_m_m23=D(cn2))
+        assert lo < float(r.rytov_variance) < hi
+        assert r.weak_regime is weak
+        assert float(r.scintillation_index) == pytest.approx(
+            float(r.rytov_variance), rel=1e-12)
+    k = 2.0 * math.pi / 1.55e-6
+    r0 = (0.423 * k * k * 4.026e-14 * 865.0) ** (-3.0 / 5.0)
+    assert r0 == pytest.approx(0.03848, rel=0.1)  # r0 impreso en la campaña

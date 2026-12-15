@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-16 — AerospaceLab: STR-002 completa, THM-001 extrapolación, TEL-003 DVB-S2, OPT-001 campaña y GNSS-001 rango formal (285ª capa)
+
+- Biblioteca MIT 3.11 completa (28 materiales consistentes); modos clamp/linear/error en coeficientes tabulares; perfil ACM DVB-S2 (TR 102 376-1 Table D.2) con PDF ETSI archivado; fading contrastado en régimen con la campaña MDPI 2026; rango formal de observabilidad GNSS/INS 15D con núcleo explícito sin excitación. Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-16 — AerospaceLab: ToF/pérdidas PRO-002, materiales STR-002 y coeficientes tabulares THM-001 (284ª capa)
 
 - Optimizador de transferencias con ToF por candidato, cota `max_tof_s` y pérdidas de quemado finito informadas (modelo sinc declarado) + entrada `transferencia_optimizada`. Biblioteca de materiales MIT 3.11 embebida con PDF archivado. Coeficientes laterales tabulares h(T)/e(T) en la placa 2D. GNC-001: ronda 40 sin fuente oficial ADCS accesible. Puertas sin cambios (14 + 51).
