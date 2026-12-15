@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-15 — AerospaceLab: auditoría de gigantes restantes sin partición (260ª capa)
+
+- Auditoría por inventario AST de problems/link_problems/orbit_state/rocket/maneuvers/moc_nozzle/aero_solvers: cada uno es un tema único (capas de enunciado, estados cónicos, propulsión, maniobras, un método, catálogo del panel); no se parte ninguno. Sin cambio de código. Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-15 — AerospaceLab: cableado UI de viento y cosim EPS (259ª capa)
 
 - Solvers nuevos del panel: `cosim_ops_eps` (preset 257) y `ascent_wind` (viento 256, con normalización mesh de viento/etapas en el motor). AE-LCH-001/AE-SIM-001 siguen PARCIALES. Puertas sin cambios (14 + 51).
