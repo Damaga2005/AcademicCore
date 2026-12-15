@@ -16,6 +16,7 @@ from decimal import Decimal as D
 from academic_core.domain.circuits.control.errors import ControlError
 from academic_core.domain.circuits.orbital.spacecraft_systems import (
     cr3bp_halo_orbit,
+    cr3bp_halo_guess,
 )
 
 MU_EM = D("0.0121505856")
@@ -47,4 +48,22 @@ def test_halo_dominio_cerrado():
                            (MU_EM, D(0)), (MU_EM, D("0.3"))):
         with pytest.raises(ControlError):
             cr3bp_halo_orbit(mu=bad_mu, az_target=bad_az)
+
+
+def test_halo_guess_bifurcacion_verificado():
+    g = cr3bp_halo_guess(mu=MU_EM, az=D("0.05"))
+    assert float(g.z0) == pytest.approx(0.05)
+    assert g.residual_half_period < 0.25
+    conv = cr3bp_halo_orbit(mu=MU_EM, az_target=D("0.05"))
+    assert abs(float(g.x0) - float(conv.x0)) < 0.01
+    assert abs(float(g.vy0) - float(conv.vy0)) < 0.04
+    assert abs(float(g.period_tu) - float(conv.period_tu)) < 0.02
+
+
+def test_halo_guess_dominio():
+    with pytest.raises(ControlError):
+        cr3bp_halo_guess(mu=MU_EM, az=D(0))
+    with pytest.raises(ControlError):
+        cr3bp_halo_guess(mu=D(0), az=D("0.05"))
+
 
