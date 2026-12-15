@@ -12,6 +12,8 @@ from __future__ import annotations
 import math
 from typing import Any
 
+import numpy as np
+
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED, Seal
 from academic_core.domain.circuits.physics.contrato import error, num, req
@@ -160,21 +162,20 @@ def simulacion_calor_1d_explicita(entrada: dict[str, Any], traza: Trace) -> dict
 
     def correr(n: int) -> list[float]:
         dx = longitud / (n - 1)
-        temp = [t_inicial] * n
+        temp = np.full(n, t_inicial, dtype=float)
         temp[0], temp[-1] = t_izq, t_der
         if t_final == 0:
-            return temp
+            return temp.tolist()
         dt_estable = 0.4 * dx * dx / alfa
         n_pasos = max(1, math.ceil(t_final / dt_estable))
         dt = t_final / n_pasos
         r_coef = alfa * dt / (dx * dx)
         for _ in range(n_pasos):
-            nueva = list(temp)
-            for i in range(1, n - 1):
-                nueva[i] = temp[i] + r_coef * (temp[i - 1] - 2.0 * temp[i] + temp[i + 1])
+            nueva = temp.copy()
+            nueva[1:-1] = temp[1:-1] + r_coef * (temp[:-2] - 2.0 * temp[1:-1] + temp[2:])
             nueva[0], nueva[-1] = t_izq, t_der
             temp = nueva
-        return temp
+        return temp.tolist()
 
     perfil = correr(n_puntos)
     perfil_doble = correr(2 * n_puntos - 1)
@@ -245,21 +246,19 @@ def simulacion_calor_2d_explicita(entrada: dict[str, Any], traza: Trace) -> dict
     def correr(nxp: int, nyp: int) -> list[list[float]]:
         dx = lx / (nxp - 1)
         dy = ly / (nyp - 1)
-        temp = [[t_inicial] * nxp for _ in range(nyp)]
-        def aplicar_bordes(m: list[list[float]]) -> None:
-            for j in range(nyp):
-                m[j][0] = t_izq
-                m[j][-1] = t_der
-            for i in range(nxp):
-                m[0][i] = t_abj
-                m[-1][i] = t_arr
-            m[0][0] = 0.5 * (t_izq + t_abj)
-            m[0][-1] = 0.5 * (t_der + t_abj)
-            m[-1][0] = 0.5 * (t_izq + t_arr)
-            m[-1][-1] = 0.5 * (t_der + t_arr)
+        temp = np.full((nyp, nxp), t_inicial, dtype=float)
+        def aplicar_bordes(m: Any) -> None:
+            m[:, 0] = t_izq
+            m[:, -1] = t_der
+            m[0, :] = t_abj
+            m[-1, :] = t_arr
+            m[0, 0] = 0.5 * (t_izq + t_abj)
+            m[0, -1] = 0.5 * (t_der + t_abj)
+            m[-1, 0] = 0.5 * (t_izq + t_arr)
+            m[-1, -1] = 0.5 * (t_der + t_arr)
         aplicar_bordes(temp)
         if t_final == 0:
-            return temp
+            return temp.tolist()
         dt_max = 0.4 / (alfa * (1.0 / (dx * dx) + 1.0 / (dy * dy)))
         n_pasos = math.ceil(t_final / dt_max)
         if n_pasos > 200000:
@@ -268,14 +267,13 @@ def simulacion_calor_2d_explicita(entrada: dict[str, Any], traza: Trace) -> dict
         rx = alfa * dt / (dx * dx)
         ry = alfa * dt / (dy * dy)
         for _ in range(n_pasos):
-            nueva = [fila[:] for fila in temp]
-            for j in range(1, nyp - 1):
-                for i in range(1, nxp - 1):
-                    nueva[j][i] = temp[j][i] + rx * (temp[j][i - 1] - 2.0 * temp[j][i] + temp[j][i + 1]) \
-                        + ry * (temp[j - 1][i] - 2.0 * temp[j][i] + temp[j + 1][i])
+            nueva = temp.copy()
+            nueva[1:-1, 1:-1] = temp[1:-1, 1:-1] \
+                + rx * (temp[1:-1, :-2] - 2.0 * temp[1:-1, 1:-1] + temp[1:-1, 2:]) \
+                + ry * (temp[:-2, 1:-1] - 2.0 * temp[1:-1, 1:-1] + temp[2:, 1:-1])
             aplicar_bordes(nueva)
             temp = nueva
-        return temp
+        return temp.tolist()
 
     perfil = correr(nx, ny)
     perfil_doble = correr(2 * nx - 1, 2 * ny - 1)

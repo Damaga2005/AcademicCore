@@ -161,3 +161,20 @@ def _mpmath_precision_of_the_module(request):
         yield
     finally:
         _mpmath.mp.prec = saved
+
+
+# Optimizacion §9.406: cache de AST por sesion para los escaneos de la familia
+# sin_defaults (mismos ficheros parseados en varios tests de la misma sesion).
+# Clave por (ruta, mtime_ns, tamano): dentro de una sesion los ficheros no
+# cambian; el arbol devuelto es identico al de ast.parse directo.
+import ast as _ast
+
+_CACHE_ARBOLES: dict = {}
+
+
+def arbol_ast(ruta):
+    clave = (str(ruta), ruta.stat().st_mtime_ns, ruta.stat().st_size)
+    if clave not in _CACHE_ARBOLES:
+        _CACHE_ARBOLES[clave] = _ast.parse(ruta.read_text(encoding="utf-8"))
+    return _CACHE_ARBOLES[clave]
+
