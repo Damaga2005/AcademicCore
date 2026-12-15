@@ -1,20 +1,22 @@
 # Inventario PHY de PhysicsLab — reconciliación registro <-> spec §9
 
-Generado el 2026-12-11 desde `src/academic_core/domain/circuits/physics/inventario.py`
+Generado el 2026-12-11 y actualizado el 2026-12-15 (§9.407) desde `src/academic_core/domain/circuits/physics/inventario.py`
 (`MAPA_PHY`, `SIMBOLOS_PHY`, `UI_PHY`, `GATES_PHY`), en cumplimiento de la
 oleada 1 / reconciliación inmediata (§9.24, §9.37 paso 1, §9.45.1). Puertas
 automáticas en `tests/test_fisica_nucleo_comun.py`: el mapa de operaciones cubre
-exactamente el registro `OPERACIONES` (331), todo símbolo público no-operación
+exactamente el registro `OPERACIONES` (332), todo símbolo público no-operación
 contrastado por AST está enlazado, y todo fichero citado (símbolo/UI/gate) existe.
 
 **Lectura honesta del estado:** `EXISTENTE-CÓDIGO` significa que la operación está
 registrada y contrastada con su muestra canónica (`audita_laboratorio_fisica()`
-331/331). No implica validación contra soluciones oficiales (regla 11 de
+332/332). No implica validación contra soluciones oficiales (regla 11 de
 `AGENTS.md`) ni cobertura completa del requisito PHY asignado. Los símbolos de la
 sección B son los públicos no-operación (las propias operaciones están en A); las
 funciones privadas y los helpers internos de cada motor quedan fuera del inventario.
 
-## A. Operaciones registradas (331)
+Actualización §9.407 (2026-12-15): la tabla A tiene 332 filas y las 332 claves de MAPA_PHY están presentes en ella (verificado contra inventario.py); la sección B conserva los símbolos del núcleo común de la reconciliación inicial y no vuelca fila a fila los símbolos de datos añadidos desde §9.196, cuyo inventario vigente es SIMBOLOS_PHY en inventario.py.
+
+## A. Operaciones registradas (332)
 
 | Operación | Módulo | PHY-ID primario | Estado |
 |---|---|---|---|
