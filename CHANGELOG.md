@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-15 — AerospaceLab: solvers de halo en el panel (277ª capa)
+
+- Solvers nuevos `cr3bp_halo` (continuación 266) y `cr3bp_richardson` (guess biomodo 276) en el grupo Órbita avanzada, verificados desde el panel. Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-15 — AerospaceLab: Richardson biomodo de tercer orden en el motor (276ª capa)
 
 - Nuevo `cr3bp_richardson_guess`: serie biomodo derivada por balance armónico (resonancia \u03c9_p=\u03c9_v verificada), ICs contra la capa 266 en Az=0,05 y residuo medido; fuera de rango en Az=0,15. Puertas sin cambios (14 + 51).

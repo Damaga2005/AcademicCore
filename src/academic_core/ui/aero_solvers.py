@@ -322,6 +322,16 @@ _SOLVERS = (
         _p("mu", "μ canónico", "0.01215"),
         _p("duration_tu", "Duración (TU)", "2", "TU"),
         _p("step_tu", "Paso (TU)", "0.005", "TU"))),
+    _Solver("cr3bp_halo", "\u00d3rbita halo CR3BP (continuaci\u00f3n Az)",
+            "academic_core.domain.circuits.orbital.cr3bp_halo",
+            "cr3bp_halo_orbit", (
+        _p("mu", "\u03bc can\u00f3nico (0\u20130,5)", "0.0121505856"),
+        _p("az_target", "Az objetivo", "0.05", "TU"))),
+    _Solver("cr3bp_richardson", "Guess Richardson biomodo (halo)",
+            "academic_core.domain.circuits.orbital.cr3bp_halo",
+            "cr3bp_richardson_guess", (
+        _p("mu", "\u03bc can\u00f3nico (0\u20130,5)", "0.0121505856"),
+        _p("az", "Az objetivo", "0.05", "TU"))),
     _Solver("seq_od", "OD secuencial EKF de rangos", ADV,
             "sequential_range_orbit_determination", (
         _p("station_positions_m", "Estaciones ECI (m)", "((6371000,0,0),(0,6371000,0),(-6371000,0,0),(0,-6371000,0),(6371000,0,0),(0,6371000,0),(-6371000,0,0),(0,-6371000,0),(6371000,0,0),(0,6371000,0))", "", "mesh"),
