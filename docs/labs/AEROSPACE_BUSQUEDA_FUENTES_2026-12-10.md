@@ -533,3 +533,14 @@ Sincronización documental del 2026-12-11 (capa 70): las rondas y veredictos ant
 no cambian; las puertas siguen en NO CERTIFICADO (14 + 51). El intento de halo de la
 ronda 30 quedó localizado (bifurcación planar en Ax≈0,0133) pero sin cierre de rama:
 el kernel sigue retirado.
+
+
+## Trigésimo primera ronda (2026-12-15): búsqueda de par oficial para los pendientes A-04…A-07, sin candidato ejecutable
+
+Alcances buscados (los 14 pendientes de A-04…A-07): presupuesto completo de enunciado con C/N0, C/N, Eb/N0, requerida por BER y margen (EN-05); inversas cerradas EIRP/Ptx (EN-10); atenuación conjunta con diversidad como dato (EN-13); pérdidas tipadas y modelos de apuntamiento/polarización/Rayleigh/Rice/Loo (EN-15); margen de espacio profundo G/T (EN-18b); C/I con satélite adyacente y patrón S.465-6 compuesto (EN-20); temperatura de antena por componentes con Sol (RU-07); curvas BER e inversión Eb/N0 (PH-01); C/N por eficiencia espectral finita (PH-02c); ganancia de código con curva como dato (PH-03); ALOHA con back-off (PH-12b); ancho ocupado (1+α)Rs (PH-13); coeficientes Saleh AM/AM-AM/PM (PH-14b). PH-15 sigue excluido motivado.
+
+Intentos en esta ronda: buscador HTML de DuckDuckGo (HTTP 202, desafóo antibot, sin resultados), Bing en HTML (resultados SEO comerciales ajenos: divisas/trading) y el buscador integrado del entorno (HTTP 402 por créditos insuficientes). Sin candidate descargable ni evaluable; no se adivinaron URLs de archivos oficiales.
+
+Veredicto: 0 promociones (ningún ítem cambia de estado sin cifra impresa contrastada en un test). Siguiente fuente fechada: GATE 2027 (examen en febrero de 2027; papeles y claves tras su publicación) o una fuente oficial aportada por el titular. Las puertas siguen en NO CERTIFICADO (14 + 51).
+
+Nota de estado del halo (fuera de esta auditoría de fuentes): el kernel se reactivó en la capa 266 por continuación con Az fija desde la bifurcación planar (verificado por residuo de periodicidad), no por un guess Richardson literal; el texto de las rondas 28-30 queda como registro histórico.
