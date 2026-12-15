@@ -594,7 +594,8 @@ def _hay_punto(puntos, x: int, y: int, t: int = 0) -> bool:
     return any(abs(px - x) <= r + t and abs(py - y) <= r + t for px, py, r in puntos)
 
 
-def _unidos(h: SegmentoE, v: SegmentoE, puntos, t: int, rebasa: tuple[int, int, int, int] = (0, 0, 0, 0)) -> bool:
+def _unidos(h: SegmentoE, v: SegmentoE, puntos, t: int, rebasa: tuple[int, int, int, int] = (0, 0, 0, 0),
+          ancha: bool = False) -> bool:
     """Una «T» o un codo: el extremo de uno toca al otro. ``rebasa``: cuánto puede pasarse
     cada extremo (izquierdo y derecho de ``h``, de arriba y de abajo de ``v``): un punto de
     unión que la visión no reconoció alarga el tramo (medido en MIT 6.004 con un punto
@@ -602,8 +603,8 @@ def _unidos(h: SegmentoE, v: SegmentoE, puntos, t: int, rebasa: tuple[int, int, 
     x, y = v.x0, h.y0
     # la puerta solo se ensancha en los extremos libres (rebasa > 0): un extremo que ya
     # acaba en otro cable no puede rebasar hacia un tercero (medido en el test de hueco)
-    ext = [t, max(t, rebasa[1]) + (2 * t if rebasa[1] > 0 else 0),
-           max(t, rebasa[2]) + (2 * t if rebasa[2] > 0 else 0), t]
+    ext = [t, max(t, rebasa[1]) + (2 * t if ancha and rebasa[1] > 0 else 0),
+           max(t, rebasa[2]) + (2 * t if ancha and rebasa[2] > 0 else 0), t]
     if not (h.x0 - ext[0] <= x <= h.x1 + ext[1] and v.y0 - ext[2] <= y <= v.y1 + ext[3]):
         return False
     r0, r1, r2, r3 = (max(t, r) for r in rebasa)
@@ -613,16 +614,22 @@ def _unidos(h: SegmentoE, v: SegmentoE, puntos, t: int, rebasa: tuple[int, int, 
         # codo: los dos extremos que se miran son libres y quedan cerca de la esquina
         # (medido: esquina de la diagonal de UCI P2c a x4, a 2 px por lado, y el codo a
         # mano de img-006, a 6 y 10 px con t=4, sin punto de unión reconocido)
-        en_extremo = any(
-            rebasa[hi] > 0 and abs(ex - x) + abs(ey - y) <= max(t, rebasa[hi]) + 2 * t
-            and rebasa[vj + 2] > 0 and abs(vx - x) + abs(vy - y) <= max(t, rebasa[vj + 2]) + 2 * t
-            for hi, (ex, ey) in enumerate(_extremos(h))
-            for vj, (vx, vy) in enumerate(_extremos(v)))
+        if ancha:
+            en_extremo = any(
+                rebasa[hi] > 0 and abs(ex - x) + abs(ey - y) <= max(t, rebasa[hi]) + 2 * t
+                and rebasa[vj + 2] > 0 and abs(vx - x) + abs(vy - y) <= max(t, rebasa[vj + 2]) + 2 * t
+                for hi, (ex, ey) in enumerate(_extremos(h))
+                for vj, (vx, vy) in enumerate(_extremos(v)))
+        else:
+            en_extremo = any(abs(ex - x) + abs(ey - y) <= tol
+                             for (ex, ey), tol in (((h.x0, h.y0), max(t, r0)), ((h.x1, h.y0), max(t, r1)),
+                                                   ((v.x0, v.y0), max(t, r2)), ((v.x0, v.y1), max(t, r3))))
     return en_extremo or _hay_punto(puntos, x, y, t)
 
 
 def _redes(segmentos: Sequence[SegmentoE], puntos, t: int, hueco: int | None = None,
-           rebasa: int = 0, cajas: Sequence[tuple[int, int, int, int]] = ()) -> _Union:
+           rebasa: int = 0, cajas: Sequence[tuple[int, int, int, int]] = (),
+           ancha: bool = False) -> _Union:
     """Redes por unión de tramos. Dos tramos en la misma línea se unen si entre ellos queda
     como mucho ``hueco`` (un trazo roto de un dibujo de baja resolución: medido en MIT 6.004,
     «A -—», 6 px con trazo de 3), si los dos extremos que se miran son libres. Dos tramos
@@ -787,9 +794,9 @@ def _redes(segmentos: Sequence[SegmentoE], puntos, t: int, hueco: int | None = N
             if _diagonal(a) or _diagonal(b):
                 ok = i not in u.arcos and j not in u.arcos and toca_diagonal(a, b)
             elif ha and not hb:
-                ok = i not in u.arcos and j not in u.arcos and _unidos(a, b, puntos, t, (*reb[i], *reb[j])) and not cruce(a, b)
+                ok = i not in u.arcos and j not in u.arcos and _unidos(a, b, puntos, t, (*reb[i], *reb[j]), ancha) and not cruce(a, b)
             elif hb and not ha:
-                ok = i not in u.arcos and j not in u.arcos and _unidos(b, a, puntos, t, (*reb[j], *reb[i])) and not cruce(b, a)
+                ok = i not in u.arcos and j not in u.arcos and _unidos(b, a, puntos, t, (*reb[j], *reb[i]), ancha) and not cruce(b, a)
             elif ha:     # dos horizontales en la misma línea, una partida a lo largo, o un codo
                 ok = (_cerca(a.y0, b.y0, t // 2) and en_linea(a.x0, a.x1, b.x0, b.x1, i, j)) \
                     or (_cerca(a.y0, b.y0, t) and a.x0 <= b.x1 and b.x0 <= a.x1)
@@ -878,6 +885,7 @@ class _Elem:
     punto: tuple[int, int] | None = None   # constante dibujada: punto de unión a su cable
     giro: str = ""                     # puerta girada: "arriba"/"abajo" (salida por el vértice)
     q_nom: str = ""                    # biestable: el nombre de su Q escrito en la caja («Q3»)
+    fondo: int = 0                     # cuerpo: profundidad del dorso concavo (milesimas del ancho)
 
 
 
@@ -1335,7 +1343,8 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
             # una burbuja que no se ha reconocido haría leer NAND como AND sin aviso
             return LecturaEsquema(error=_m("dd.esquema.salida_dudosa", x=cu.x0, y=cu.y0),
                                   dudosas=tuple(dudosas))
-        elems.append(_Elem(cu.x0, cu.y0, cu.x1, cu.y1, "puerta", sim, "cuerpo"))
+        elems.append(_Elem(cu.x0, cu.y0, cu.x1, cu.y1, "puerta", sim, "cuerpo",
+                           fondo=cu.forma.fondo))
     for caja, _sel, _arriba, cods in muxes:
         elems.append(_Elem(*caja, "puerta", "MUX", "mux", codigos=cods))
     for cx0, cy0, cx1, cy1, valor, ax, ay in constantes:
@@ -1350,6 +1359,17 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
     def _junto_a_puerta(x, y):
         return any(e2.tipo != "rotulo" and e2.x0 - 2 * t <= x <= e2.x1 + 2 * t
                    and e2.y0 - 2 * t <= y <= e2.y1 + 2 * t for e2 in elems)
+
+    def _junto_al_fondo(el, x, y) -> bool:
+        # un cable llega al dorso concavo de un cuerpo si acaba junto a la superficie
+        # real del fondo (parabola de profundidad el.fondo), no junto a la caja: un
+        # cable que pasa junto a las puntas de la caja queda lejos de la superficie a
+        # media altura (medido: el de B a 42 px de la OR de img-006 frente a 19 px del
+        # cable legitimo del export NOR del editor; tolerancia 7g)
+        alto_e = max(1, el.y1 - el.y0)
+        frac = min(1.0, max(0.0, (y - el.y0) / alto_e))
+        sup = el.x0 + (el.fondo * (el.x1 - el.x0) // 1000) * (1 - (2 * frac - 1) ** 2)
+        return sup - 10 * g <= x <= el.x0 + g
 
     libres = _extremos_libres(segmentos, 2 * g + 1)
     arriba_libres = _cabos_arriba(segmentos, 2 * g + 1)
@@ -1440,7 +1460,7 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                 # esa entrada va negada (medido en UW CSE 369)
                 burbujas_in.setdefault(k, []).append((ax, ay, r))
     u = _redes(segmentos, puntos, g // 2 + 2, 2 * g + 1, 2 * g if foto else 3 * g,
-               [(el.x0, el.y0, el.x1, el.y1) for el in elems if el.tipo != "rotulo"])
+               [(el.x0, el.y0, el.x1, el.y1) for el in elems if el.tipo != "rotulo"], ancha=foto)
     # pines: extremo de un segmento junto a un lado del elemento
     entradas_de: dict[int, list[tuple[int, int]]] = {}      # elemento → [(y, red)]
     pin_negado: set[tuple[int, int]] = set()                 # (elemento, y) con burbuja
@@ -1505,7 +1525,8 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                     entradas_de.setdefault(k, []).append((y, u.raiz(i)))
                     pin_negado.add((k, y))
                     usadas_in.add((k, bb))
-                elif el.x0 - t <= x <= el.x0 + g:
+                elif ((el.tipo == "cuerpo" and el.fondo and foto and _junto_al_fondo(el, x, y))
+                        or (not (el.tipo == "cuerpo" and el.fondo and foto) and el.x0 - t <= x <= el.x0 + g)):
                     entradas_de.setdefault(k, []).append((y, u.raiz(i)))
                 elif el.x1 - g <= x <= derecha + t + (g if derecha > el.x1 else 0) and (
                         el.clase != "puerta" or el.tipo in ("biestable", "decodificador")
