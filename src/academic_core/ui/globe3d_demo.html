@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Globo 3D texturizado — AerospaceLab</title>
+<style>
+  html,body{margin:0;height:100%;background:#04060c;overflow:hidden;font-family:Segoe UI,system-ui,sans-serif;color:#e8eef7}
+  #app{position:fixed;inset:0}
+  canvas{display:block;touch-action:none}
+  .panel{position:absolute;top:14px;left:14px;background:rgba(10,16,28,.72);border:1px solid rgba(140,180,255,.25);border-radius:12px;padding:10px 14px;backdrop-filter:blur(6px);max-width:min(92vw,430px)}
+  .panel h1{font-size:15px;margin:0 0 4px;font-weight:600;letter-spacing:.02em}
+  .panel p{font-size:12px;margin:2px 0;color:#a9bcd6;line-height:1.45}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  button{background:#16305a;color:#dbe7fb;border:1px solid #35588c;border-radius:8px;padding:6px 12px;font-size:12px;cursor:pointer}
+  button:hover{background:#1e4280} button[aria-pressed="true"]{background:#7a4d00;border-color:#c98a1b}
+  #readout{font-variant-numeric:tabular-nums;color:#ffd27a}
+  .hint{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);font-size:12px;color:#8fa6c4;background:rgba(10,16,28,.55);padding:6px 12px;border-radius:999px;border:1px solid rgba(140,180,255,.18);white-space:nowrap}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="app"></div>
+<div class="panel">
+  <h1>Globo 3D texturizado · AerospaceLab</h1>
+  <p>Landmask real Natural Earth 110 m (1440×720). Traza ISS suavizada (Catmull-Rom sobre los 19 puntos SGP4 del motor). <span id="readout"></span></p>
+  <div class="row">
+    <button id="btnTrack" aria-pressed="true">Traza</button>
+    <button id="btnSpin" aria-pressed="false">Rotación automática</button>
+    <button id="btnReset">Vista inicial</button>
+  </div>
+</div>
+<div class="hint">Arrastrar: girar · Rueda: zoom · Botón derecho: desplazar</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { Line2 } from 'three/addons/lines/Line2.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+const TRACK = [[0.606493148, -0.151332967, 0.780553902, 6784962.633], [0.681282582, 0.1703995, 0.711911549, 6786687.036], [0.678653851, 0.472558426, 0.562243261, 6789669.66], [0.599020936, 0.720799538, 0.348743378, 6793367.102], [0.451578107, 0.887069772, 0.095835447, 6797152.319], [0.253178403, 0.952775097, -0.167691121, 6800477.577], [0.026342759, 0.910800635, -0.412005172, 6802987.966], [-0.203336009, 0.766180136, -0.609608454, 6804550.822], [-0.410070617, 0.535396959, -0.738371306, 6805203.589], [-0.570712522, 0.2444615, -0.783916955, 6805055.892], [-0.667257121, -0.073981431, -0.741144171, 6804197.418], [-0.688794863, -0.384208242, -0.614772855, 6802656.034], [-0.632733558, -0.651303166, -0.418870422, 6800424.454], [-0.505160686, -0.845017258, -0.175381057, 6797539.969], [-0.320268353, -0.94320829, 0.088240034, 6794174.595], [-0.09884827, -0.93445762, 0.342078903, 6790684.376], [0.134018609, -0.819506606, 0.557178549, 6787581.381], [0.351827831, -0.611280448, 0.708910002, 6785424.959], [0.529726368, -0.333455161, 0.779870265, 6784666.297]];
+const SUN_ECI = [-0.002555903560300404, -0.9174841597157454, -0.39776410600716994];
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+app.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x04060c);
+const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.05, 100);
+function toThree(u){ return new THREE.Vector3(u[0], u[2], -u[1]); }
+function lonLatToThree(lon, lat, r){ const lo=lon*Math.PI/180, la=lat*Math.PI/180; return toThree([Math.cos(la)*Math.cos(lo), Math.cos(la)*Math.sin(lo), Math.sin(la)]).multiplyScalar(r); }
+function fitDist(){ const aspect=innerWidth/innerHeight; const vf=45*Math.PI/180; const hf=2*Math.atan(Math.tan(vf/2)*aspect); const f=Math.min(vf,hf); return (1/Math.sin(f/2))*1.12; }
+camera.position.copy(lonLatToThree(-20, 38, fitDist()));
+camera.up.set(0,1,0);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.08;
+controls.rotateSpeed = 0.55; controls.minDistance = 1.25; controls.maxDistance = 8;
+controls.autoRotateSpeed = 0.7;
+const sunDir = toThree(SUN_ECI).normalize();
+const sun = new THREE.DirectionalLight(0xffffff, 2.4);
+sun.position.copy(sunDir.clone().multiplyScalar(10)); scene.add(sun);
+scene.add(new THREE.AmbientLight(0xaabdcc, 0.95));
+scene.add(new THREE.HemisphereLight(0xcfe4ff, 0x1a2436, 0.45));
+const texLoader = new THREE.TextureLoader();
+const texture = texLoader.load('./data/earth_landmask_1440x720.png');
+texture.colorSpace = THREE.SRGBColorSpace;
+texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+const sphere = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), new THREE.MeshPhongMaterial({map:texture, shininess:0, emissiveMap:texture, emissive:new THREE.Color(0x2e2e2e)}));
+scene.add(sphere);
+const rawVecs = TRACK.map(p=>{ const s=(p[3]/6371000)*1.02; return toThree(p).multiplyScalar(s); });
+const trackCurve = new THREE.CatmullRomCurve3(rawVecs, false, 'centripetal', 0.5);
+const smoothVecs = trackCurve.getPoints(180);
+const trackPts = smoothVecs.map(v=>[v.x,v.y,v.z]).flat();
+const trackGeom = new LineGeometry(); trackGeom.setPositions(trackPts);
+const trackMat = new LineMaterial({color:0xffb020, linewidth:2.5, transparent:true, opacity:0.95});
+function fitLine(){ trackMat.resolution.set(innerWidth, innerHeight); }
+const track = new Line2(trackGeom, trackMat); track.computeLineDistances(); scene.add(track);
+const readout = document.getElementById('readout');
+let frame=0;
+function centerLonLat(){ const d=camera.position.clone().normalize(); const eci=[d.x, -d.z, d.y]; return [Math.atan2(eci[1],eci[0])*180/Math.PI, Math.asin(Math.max(-1,Math.min(1,eci[2])))*180/Math.PI]; }
+function animate(){ requestAnimationFrame(animate); controls.update(); renderer.render(scene,camera); if((frame++%6)===0){ const [lo,la]=centerLonLat(); readout.textContent='Vista: lon '+lo.toFixed(1)+'\u00b0 lat '+la.toFixed(1)+'\u00b0'; } }
+animate();
+addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); fitLine(); });
+fitLine();
+const btnTrack=document.getElementById('btnTrack'), btnSpin=document.getElementById('btnSpin');
+btnTrack.onclick=()=>{ track.visible=!track.visible; btnTrack.setAttribute('aria-pressed', String(track.visible)); };
+btnSpin.onclick=()=>{ controls.autoRotate=!controls.autoRotate; btnSpin.setAttribute('aria-pressed', String(controls.autoRotate)); };
+document.getElementById('btnReset').onclick=()=>{ camera.position.copy(lonLatToThree(-20,38,fitDist())); controls.target.set(0,0,0); };
+window.__globe3d = { renderer, scene, camera, sphere, texture, track, controls,
+  trackSamples: smoothVecs.length, fitDist,
+  setView(lon,lat){ camera.position.copy(lonLatToThree(lon,lat,fitDist())); camera.up.set(0,1,0); controls.target.set(0,0,0); controls.update(); renderer.render(scene,camera); },
+  sampleCenter(){ renderer.render(scene,camera); const c=document.createElement('canvas'); c.width=renderer.domElement.width; c.height=renderer.domElement.height; const g=c.getContext('2d'); g.drawImage(renderer.domElement,0,0); const d=g.getImageData(c.width>>1,c.height>>1,1,1).data; return [d[0],d[1],d[2]]; } };
+</script>
+</body>
+</html>
+

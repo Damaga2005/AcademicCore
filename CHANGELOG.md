@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-15 — AerospaceLab: visor WebGL 3D verificado por píxeles (281ª capa)
+
+- Visor `globe3d_demo.html` con landmask real, traza SGP4 suavizada, Sol ECI real y distancia responsive; calibración por píxeles en Chromium (error 79/8 puntos, flipY=true rotY=0). AE-UI-001 pasa a IMPLEMENTADO (básico); quedan declarados CDN de three.js y Qt offscreen sin verificar. Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-15 — AerospaceLab: ronda 38 escaneo GATE EC 2026 oficial (280ª capa)
 
 - Escaneo completo del papel EC 2026 + clave oficiales: solo Q44 (ya PH-01b OFICIAL) y Q21 Friis básico ya cubierto; GATE 2025 inalcanzable, GATE 2027 sin papeles aún. 0 promociones. Solo docs.
