@@ -288,18 +288,192 @@ class Cr3bpHaloGuess:
     residual_half_period: float
 
 
+
+def _fourier_basis(kind, tau, K=8):
+    if kind == "c":
+        vals = [math.cos(k * tau) for k in range(K + 1)]
+        ders = [-k * math.sin(k * tau) for k in range(K + 1)]
+    else:
+        vals = [math.sin(k * tau) for k in range(1, K + 1)]
+        ders = [k * math.cos(k * tau) for k in range(1, K + 1)]
+    return vals, ders
+
+
+_PARITY = ("c", "s", "c", "s", "c", "s")
+
+
+def _basis_layout(K=8):
+    slices = {}
+    off = 0
+    for c in range(6):
+        n = K + 1 if _PARITY[c] == "c" else K
+        slices[c] = slice(off, off + n)
+        off += n
+    return slices, off
+
+
+def _eval_series(coeffs, slices, taus):
+    out = []
+    for tau in taus:
+        row = []
+        for c in range(6):
+            vals, _ = _fourier_basis(_PARITY[c], tau)
+            row.append(sum(v * k for v, k in zip(vals, coeffs[slices[c]])))
+        out.append(row)
+    return out
+
+
+def _collocation_solve(rows, rhs, n_unknowns):
+    """M\u00ednimos cuadrados v\u00eda ecuaciones normales con _solve_lin."""
+    ata = [[0.0] * n_unknowns for _ in range(n_unknowns)]
+    atb = [0.0] * n_unknowns
+    for row, bv in zip(rows, rhs):
+        for i in range(n_unknowns):
+            if row[i] == 0.0:
+                continue
+            atb[i] += row[i] * bv
+            ri = row[i]
+            for j in range(i, n_unknowns):
+                ata[i][j] += ri * row[j]
+    for i in range(n_unknowns):
+        for j in range(i):
+            ata[i][j] = ata[j][i]
+    return _solve_lin(ata, atb)
+
+
+def _normal_form_guess(mu_f, l1_x, az):
+    """Coeficientes de la forma normal pitchfork en la bifurcaci\u00f3n.
+
+    Devuelve (x0, vy0, T) del guess de tercer orden en Az: planar de
+    bifurcaci\u00f3n m\u00e1s correcciones S2 (cuadr\u00e1tica) y S3 (c\u00fabica) por
+    colocaci\u00f3n de Fourier sobre la \u00f3rbita planar, con \u03c9_2 fijado por
+    la solvabilidad vertical a tercer orden."""
+    ax_bif, vy_bif, T_bif = _bifurcation_seed(mu_f, l1_x)
+    wb = 2.0 * math.pi / T_bif
+    x_bif = l1_x - ax_bif
+    M = 64
+    nsteps = 6400
+    base_traj = _prop([x_bif, 0.0, 0.0, 0.0, vy_bif, 0.0], mu_f, T_bif,
+                      n=nsteps, traj=True)[1]
+    step_idx = [round(i * nsteps / M) for i in range(M)]
+    S0 = [[float(v) for v in base_traj[i]] for i in step_idx]
+    taus = [2.0 * math.pi * i / M for i in range(M)]
+    pert_traj = _prop([x_bif, 0.0, 1e-7, 0.0, vy_bif, 0.0], mu_f, T_bif,
+                      n=nsteps, traj=True)[1]
+    S1 = [[(float(pert_traj[idx][c]) - float(base_traj[idx][c])) / 1e-7
+           for c in range(6)] for idx in step_idx]
+    scale = S1[0][2] or 1.0
+    S1 = [[v / scale for v in row] for row in S1]
+    # Jacobianos DF en las muestras (diferencias centrales)
+    DF = []
+    hj = 1e-7
+    for s0 in S0:
+        J = [[0.0] * 6 for _ in range(6)]
+        for jj in range(6):
+            sp = list(s0); sm = list(s0)
+            sp[jj] += hj; sm[jj] -= hj
+            fp = _deriv(sp, mu_f); fm = _deriv(sm, mu_f)
+            for ii in range(6):
+                J[ii][jj] = (fp[ii] - fm[ii]) / (2 * hj)
+        DF.append(J)
+    slices, NV = _basis_layout()
+    basis_cache = {(m, c): _fourier_basis(_PARITY[c], taus[m])
+                   for m in range(M) for c in range(6)}
+
+    def build_L(extra_col=None):
+        rows = []
+        for m in range(M):
+            for c in range(6):
+                vals, ders = basis_cache[(m, c)]
+                row = [0.0] * (NV + (1 if extra_col is not None else 0))
+                sl = slices[c]
+                for t_i, dv in enumerate(ders):
+                    row[sl.start + t_i] += wb * dv
+                for d in range(6):
+                    bd, _ = basis_cache[(m, d)]
+                    sd = slices[d]
+                    coef = DF[m][c][d]
+                    for t_i, bv in enumerate(bd):
+                        row[sd.start + t_i] -= coef * bv
+                if extra_col is not None:
+                    row[NV] = extra_col[m][c]
+                rows.append(row)
+        grow = [0.0] * (NV + (1 if extra_col is not None else 0))
+        for t_i in range(slices[2].start, slices[2].stop):
+            grow[t_i] = 1.0
+        rows.append([v * 1000.0 for v in grow])
+        return rows
+
+    def F_samples(Sarr):
+        return [list(_deriv(list(s), mu_f)) for s in Sarr]
+
+    F0 = F_samples(S0)
+
+    def add_samples(A, B, scale=1.0):
+        return [[A[m][c] + scale * B[m][c] for c in range(6)] for m in range(M)]
+
+    def sub_samples(A, B):
+        return [[A[m][c] - B[m][c] for c in range(6)] for m in range(M)]
+
+    hf = 1e-4
+    Fp = F_samples(add_samples(S0, S1, hf))
+    Fm = F_samples(add_samples(S0, S1, -hf))
+    Q2 = [[0.5 * (Fp[m][c] - 2 * F0[m][c] + Fm[m][c]) / hf ** 2
+           for c in range(6)] for m in range(M)]
+    rows2 = build_L()
+    sol2 = _collocation_solve(rows2, [Q2[m][c] for m in range(M) for c in range(6)] + [0.0], NV)
+    if sol2 is None:
+        raise _fail(ControlStatus.UNSUPPORTED, "forma normal O2 sin soluci\u00f3n")
+    S2 = _eval_series(sol2, slices, taus)
+    # T\u00e9rmino c\u00fabico: D2F(S1,S2) por polarizaci\u00f3n + (1/6)D3F(S1,S1,S1) por FD
+    hh = 1e-4
+    def combine(A1, s1, A2, s2):
+        return [[S0[m][c] + s1 * A1[m][c] + s2 * A2[m][c] for c in range(6)]
+                for m in range(M)]
+    fpp = F_samples(combine(S1, hh, S2, hh))
+    fpm = F_samples(combine(S1, hh, S2, -hh))
+    fmp = F_samples(combine(S1, -hh, S2, hh))
+    fmm = F_samples(combine(S1, -hh, S2, -hh))
+    Q3 = [[(fpp[m][c] - fpm[m][c] - fmp[m][c] + fmm[m][c]) / (4 * hh * hh)
+           for c in range(6)] for m in range(M)]
+    hh3 = 1e-3
+    fp2 = F_samples(add_samples(S0, S1, 2 * hh3))
+    fp1 = F_samples(add_samples(S0, S1, hh3))
+    fm1 = F_samples(add_samples(S0, S1, -hh3))
+    fm2 = F_samples(add_samples(S0, S1, -2 * hh3))
+    for m in range(M):
+        for c in range(6):
+            Q3[m][c] += (fp2[m][c] - 2 * fp1[m][c] + 2 * fm1[m][c]
+                         - fm2[m][c]) / (2 * hh3 ** 3) / 6.0
+    # S1' respecto a tau por diferencias centradas sobre la rejilla
+    dtau = 2.0 * math.pi / M
+    S1p = [[(S1[(m + 1) % M][c] - S1[(m - 1) % M][c]) / (2 * dtau)
+            for c in range(6)] for m in range(M)]
+    rows3 = build_L(extra_col=S1p)
+    sol3 = _collocation_solve(rows3, [Q3[m][c] for m in range(M) for c in range(6)] + [0.0], NV + 1)
+    if sol3 is None:
+        raise _fail(ControlStatus.UNSUPPORTED, "forma normal O3 sin soluci\u00f3n")
+    w2 = sol3[NV]
+    S3 = _eval_series(sol3[:NV], slices, taus)
+    x0 = x_bif + az ** 2 * S2[0][0] + az ** 3 * S3[0][0]
+    vy0 = vy_bif + az ** 2 * S2[0][4] + az ** 3 * S3[0][4]
+    T = 2.0 * math.pi / (wb + w2 * az ** 2)
+    return x0, vy0, T, float(w2)
+
+
 def cr3bp_halo_guess(*, mu: object, az: object) -> Cr3bpHaloGuess:
-    """Guess de primer orden en la bifurcaci\u00f3n (modo lineal vertical):
-    IC planar del punto de bifurcaci\u00f3n m\u00e1s (0,0,Az,0,0,0) y
-    periodo planar. El autovector vertical en el cruce cumple
-    vz/z\u22480 (verificado: 2e-8 para Tierra-Luna), coherente con el
-    cruce perpendicular al plano xz. NO es el desarrollo de
-    Richardson de tercer orden en torno a L1 (balance arm\u00f3nico a
-    tercer orden no derivado aqu\u00ed): es el modo lineal de la
-    bifurcaci\u00f3n, con residuo de medio periodo medido O(Az)
-    (1,2e-2 en Az=0,01; 0,18 en Az=0,05). El corrector con Az fija
-    converge desde este guess para Az\u22640,05 (verificado); para Az
-    mayores usar `cr3bp_halo_orbit` (continuaci\u00f3n)."""
+    """Guess de tercer orden en torno a la bifurcaci\u00f3n (forma normal
+    pitchfork): IC = planar de bifurcaci\u00f3n + correcciones S2/S3 por
+    colocaci\u00f3n de Fourier a lo largo de la \u00f3rbita planar, con \u03c9_2
+    fijado por la solvabilidad vertical a tercer orden. NO es el
+    desarrollo de Richardson de tercer orden en torno a L1 (intentado
+    en la capa 269: cierra sobre la familia vertical porque a primer
+    orden en L1 la respuesta planar a \u03c9_v es nula); esta es la
+    expansi\u00f3n correcta alrededor del punto de bifurcaci\u00f3n.
+    `residual_half_period` se mide propagando el guess: verificado
+    1,0e-2 en Az=0,05 (18\u00d7 mejor que el guess lineal de la capa 268);
+    en Az=0,15 el residuo sigue siendo grande (0,42) ---fuera del
+    rango asint\u00f3tico, usar `cr3bp_halo_orbit`---."""
     mu_v = _pos(mu, "mu")
     mu_f = float(_dec(mu_v, "mu"))
     if not (0.0 < mu_f < 0.5):
@@ -308,10 +482,8 @@ def cr3bp_halo_guess(*, mu: object, az: object) -> Cr3bpHaloGuess:
     if not (0.0 < az_f <= 0.25):
         raise _fail(ControlStatus.INVALID, "Az en (0, 0.25]")
     l1_x = float(cr3bp_collinear_points(mu=mu_v)[1])
-    ax_bif, vy_bif, T_bif = _bifurcation_seed(mu_f, l1_x)
-    x0 = l1_x - ax_bif
-    s = _prop([x0, 0.0, az_f, 0.0, vy_bif, 0.0], mu_f, T_bif / 2)
+    x0, vy0, T, _w2 = _normal_form_guess(mu_f, l1_x, az_f)
+    s = _prop([x0, 0.0, az_f, 0.0, vy0, 0.0], mu_f, T / 2)
     res = math.sqrt(s[1] ** 2 + s[3] ** 2 + s[5] ** 2)
-    return Cr3bpHaloGuess(_D(str(x0)), _D(str(az_f)), _D(str(vy_bif)),
-                          _D(str(T_bif)), float(res))
-
+    return Cr3bpHaloGuess(_D(str(x0)), _D(str(az_f)), _D(str(vy0)),
+                          _D(str(T)), float(res))
