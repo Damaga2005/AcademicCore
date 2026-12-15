@@ -13,6 +13,60 @@ from decimal import Decimal
 from .fem_solids import _solve_linear_float
 from .orbit_common import _D, _dec, _fail, _nonneg, _pos, _solve
 from .orbit_perturbations import _steps_for
+def _table_interp(pairs, x, label, status):
+    # Fuera de rango se satura en el valor del extremo (declarado): el
+    # Picard puede iterar desde temperaturas fuera de la tabla.
+    if x <= pairs[0][0]:
+        return pairs[0][1]
+    if x >= pairs[-1][0]:
+        return pairs[-1][1]
+    for (t0, h0), (t1, h1) in zip(pairs, pairs[1:]):
+        if t0 <= x <= t1:
+            return h0 + (h1 - h0) * (x - t0) / (t1 - t0)
+    return pairs[-1][1]
+
+
+def _parse_tempdep(raw, t_ref, label):
+    """Modelo de coeficiente dependiente de T (AE-THM-001, capa 284): escalar
+    -> ("power", exp) como antes; tupla de pares (T, coef) -> ("table", pares
+    normalizados por el valor en T_ref) con interpolación lineal. INVALID si
+    la tabla tiene <2 nodos, T no creciente o T_ref fuera de rango."""
+    if raw is None:
+        return ("power", 0.0)
+    if isinstance(raw, (tuple, list)):
+        pairs = []
+        for pr in raw:
+            try:
+                tt, hh = pr
+            except (TypeError, ValueError):
+                raise _fail(ControlStatus.INVALID, f"{label}: tabla (T, coeficiente)")
+            pairs.append((float(_dec(tt, "T tabla")),
+                          float(_nonneg(hh, "coeficiente tabla"))))
+        if len(pairs) < 2:
+            raise _fail(ControlStatus.INVALID, f"{label}: tabla de 2+ nodos")
+        pairs.sort()
+        if any(pairs[i][0] >= pairs[i + 1][0] for i in range(len(pairs) - 1)):
+            raise _fail(ControlStatus.INVALID, f"{label}: T de tabla estrictamente creciente")
+        if not (pairs[0][0] <= float(t_ref) <= pairs[-1][0]):
+            raise _fail(ControlStatus.INVALID, f"{label}: Tref fuera de la tabla")
+        denom = _table_interp(pairs, float(t_ref), label, ControlStatus.INVALID)
+        if denom <= 0:
+            raise _fail(ControlStatus.INVALID, f"{label}: coeficiente en Tref debe ser > 0")
+        return ("table", tuple((tt, hh / denom) for tt, hh in pairs))
+    return ("power", float(_nonneg(raw, label)))
+
+
+def _tempdep_factor(mode, temp, t_ref):
+    kind, val = mode
+    if kind == "power":
+        return (max(temp, 0.0) / t_ref) ** val if val > 0 else 1.0
+    return _table_interp(val, temp, "coeficiente tabular", ControlStatus.UNSUPPORTED)
+
+
+def _is_tempdep(mode):
+    return mode[0] == "table" or mode[1] > 0
+
+
 
 
 @dataclass(frozen=True)
@@ -252,11 +306,11 @@ def fem_thermal_plate_2d(*, nx: int, ny: int, dx_m: object, dy_m: object,
             if len(coeffs_e) != len(segs_e):
                 raise _fail(ControlStatus.INVALID,
                             "h por segmento: una por segmento de la arista")
-        exp_e = 0.0 if exp_raw is None else float(_nonneg(exp_raw, "exponente h(T)"))
-        if exp_e > 0 and tinf <= 0:
+        exp_e = _parse_tempdep(exp_raw, tinf, "exponente h(T)")
+        if exp_e[0] == "power" and exp_e[1] > 0 and tinf <= 0:
             raise _fail(ControlStatus.INVALID, "h(T) requiere Tinf > 0")
         for (na, nb, seg_len), h_i in zip(segs_e, coeffs_e):
-            if exp_e > 0:
+            if _is_tempdep(exp_e):
                 edge_conv_tempdep.append((na, nb, seg_len, h_i, tinf, exp_e))
                 continue
             factor = h_i * seg_len * thick / 6.0
@@ -303,8 +357,8 @@ def fem_thermal_plate_2d(*, nx: int, ny: int, dx_m: object, dy_m: object,
                     or any(not 0.0 <= v <= 1.0 for v in coeffs_e):
                 raise _fail(ControlStatus.INVALID,
                             "ε por segmento: una por segmento en [0,1]")
-        exp_e = 0.0 if exp_raw is None else float(_nonneg(exp_raw, "exponente ε(T)"))
-        if exp_e > 0 and tsur <= 0:
+        exp_e = _parse_tempdep(exp_raw, tsur, "exponente ε(T)")
+        if exp_e[0] == "power" and exp_e[1] > 0 and tsur <= 0:
             raise _fail(ControlStatus.INVALID, "ε(T) requiere Tsur > 0")
         for (na, nb, seg_len), eps_i in zip(segs_e, coeffs_e):
             edge_rad_segments.append((edge_name, na, nb, seg_len, eps_i, tsur, exp_e))
@@ -316,6 +370,9 @@ def fem_thermal_plate_2d(*, nx: int, ny: int, dx_m: object, dy_m: object,
     for _ename, na, nb, _seg_len, _eps_e, tsur_e, _exp_e in edge_rad_segments:
         temps[na] = fixed.get(na, tsur_e)
         temps[nb] = fixed.get(nb, tsur_e)
+    for na, nb, _seg_len, _h_i, tinf_e, _exp_e in edge_conv_tempdep:
+        temps[na] = fixed.get(na, tinf_e)
+        temps[nb] = fixed.get(nb, tinf_e)
     free = [i for i in range(n_nodes) if i not in fixed]
 
     def _solve_linear_with(stiff_m, load_v):
@@ -354,7 +411,7 @@ def fem_thermal_plate_2d(*, nx: int, ny: int, dx_m: object, dy_m: object,
                 load_r[nb] += half_load_e
             for na, nb, seg_len, h_i, tinf_e, exp_e in edge_conv_tempdep:
                 tm = 0.5 * (temps[na] + temps[nb])
-                h_t = h_i * (max(tm, 0.0) / tinf_e) ** exp_e
+                h_t = h_i * _tempdep_factor(exp_e, tm, tinf_e)
                 factor_t = h_t * seg_len * thick / 6.0
                 stiff_r[na][na] += 2.0 * factor_t
                 stiff_r[nb][nb] += 2.0 * factor_t
@@ -383,8 +440,7 @@ def fem_thermal_plate_2d(*, nx: int, ny: int, dx_m: object, dy_m: object,
     for _ename, na, nb, seg_len, eps_e, tsur_e, exp_e in edge_rad_segments:
         tm = 0.5 * (temps[na] + temps[nb])
         h_rad_e = eps_e * sigma_rad * (tm + tsur_e) * (tm * tm + tsur_e * tsur_e)
-        if exp_e > 0:
-            h_rad_e *= (max(tm, 0.0) / tsur_e) ** exp_e
+        h_rad_e *= _tempdep_factor(exp_e, tm, tsur_e)
         factor_e = h_rad_e * seg_len * thick / 6.0
         stiff_r[na][na] += 2.0 * factor_e
         stiff_r[nb][nb] += 2.0 * factor_e
@@ -395,7 +451,7 @@ def fem_thermal_plate_2d(*, nx: int, ny: int, dx_m: object, dy_m: object,
         load_r[nb] += half_load_e
     for na, nb, seg_len, h_i, tinf_e, exp_e in edge_conv_tempdep:
         tm = 0.5 * (temps[na] + temps[nb])
-        h_t = h_i * (max(tm, 0.0) / tinf_e) ** exp_e
+        h_t = h_i * _tempdep_factor(exp_e, tm, tinf_e)
         factor_t = h_t * seg_len * thick / 6.0
         stiff_r[na][na] += 2.0 * factor_t
         stiff_r[nb][nb] += 2.0 * factor_t
@@ -569,11 +625,11 @@ def fem_thermal_plate_2d_transient(*, nx: int, ny: int, dx_m: object,
             if len(coeffs_e) != len(segs_e):
                 raise _fail(ControlStatus.INVALID,
                             "h por segmento: una por segmento de la arista")
-        exp_e = 0.0 if exp_raw is None else float(_nonneg(exp_raw, "exponente h(T)"))
-        if exp_e > 0 and tinf <= 0:
+        exp_e = _parse_tempdep(exp_raw, tinf, "exponente h(T)")
+        if exp_e[0] == "power" and exp_e[1] > 0 and tinf <= 0:
             raise _fail(ControlStatus.INVALID, "h(T) requiere Tinf > 0")
         for (na, nb, seg_len), h_i in zip(segs_e, coeffs_e):
-            if exp_e > 0:
+            if _is_tempdep(exp_e):
                 edge_conv_tempdep_t.append((na, nb, seg_len, h_i, tinf, exp_e))
                 continue
             factor_e = h_i * seg_len * thick / 6.0
@@ -630,8 +686,8 @@ def fem_thermal_plate_2d_transient(*, nx: int, ny: int, dx_m: object,
                     or any(not 0.0 <= v <= 1.0 for v in coeffs_e):
                 raise _fail(ControlStatus.INVALID,
                             "ε por segmento: una por segmento en [0,1]")
-        exp_e = 0.0 if exp_raw is None else float(_nonneg(exp_raw, "exponente ε(T)"))
-        if exp_e > 0 and tsur <= 0:
+        exp_e = _parse_tempdep(exp_raw, tsur, "exponente ε(T)")
+        if exp_e[0] == "power" and exp_e[1] > 0 and tsur <= 0:
             raise _fail(ControlStatus.INVALID, "ε(T) requiere Tsur > 0")
         for (na, nb, seg_len), eps_i in zip(segs_e, coeffs_e):
             edge_rad_segments_t.append((edge_name, na, nb, seg_len, eps_i, tsur, exp_e))
@@ -658,15 +714,12 @@ def fem_thermal_plate_2d_transient(*, nx: int, ny: int, dx_m: object,
             for _ename, na, nb, seg_len, eps_e, tsur_e, exp_e in edge_rad_segments_t:
                 tm = 0.5 * (temps[na] + temps[nb])
                 h_rad_e = eps_e * sigma_rad * (tm + tsur_e) * (tm * tm + tsur_e * tsur_e)
-                if exp_e > 0:
-                    h_rad_e *= (max(tm, 0.0) / tsur_e) ** exp_e
-                if exp_e > 0:
-                    h_rad_e *= (max(tm, 0.0) / tsur_e) ** exp_e
+                h_rad_e *= _tempdep_factor(exp_e, tm, tsur_e)
                 edge_terms.append((na, nb, h_rad_e * seg_len * thick / 6.0,
                                    h_rad_e * seg_len * thick * tsur_e / 2.0))
             for na, nb, seg_len, h_i, tinf_e, exp_e in edge_conv_tempdep_t:
                 tm = 0.5 * (temps[na] + temps[nb])
-                h_t = h_i * (max(tm, 0.0) / tinf_e) ** exp_e
+                h_t = h_i * _tempdep_factor(exp_e, tm, tinf_e)
                 edge_terms.append((na, nb, h_t * seg_len * thick / 6.0,
                                    h_t * seg_len * thick * tinf_e / 2.0))
             rad_diag = {}
@@ -715,8 +768,7 @@ def fem_thermal_plate_2d_transient(*, nx: int, ny: int, dx_m: object,
     for _ename, na, nb, seg_len, eps_e, tsur_e, exp_e in edge_rad_segments_t:
         tm = 0.5 * (temps[na] + temps[nb])
         h_rad_e = eps_e * sigma_rad * (tm + tsur_e) * (tm * tm + tsur_e * tsur_e)
-        if exp_e > 0:
-            h_rad_e *= (max(tm, 0.0) / tsur_e) ** exp_e
+        h_rad_e *= _tempdep_factor(exp_e, tm, tsur_e)
         factor_e = h_rad_e * seg_len * thick / 6.0
         stiff_r[na][na] += 2.0 * factor_e
         stiff_r[nb][nb] += 2.0 * factor_e
@@ -727,7 +779,7 @@ def fem_thermal_plate_2d_transient(*, nx: int, ny: int, dx_m: object,
         load_r[nb] += half_load_e
     for na, nb, seg_len, h_i, tinf_e, exp_e in edge_conv_tempdep_t:
         tm = 0.5 * (temps[na] + temps[nb])
-        h_t = h_i * (max(tm, 0.0) / tinf_e) ** exp_e
+        h_t = h_i * _tempdep_factor(exp_e, tm, tinf_e)
         factor_t = h_t * seg_len * thick / 6.0
         stiff_r[na][na] += 2.0 * factor_t
         stiff_r[nb][nb] += 2.0 * factor_t

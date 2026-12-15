@@ -61,13 +61,13 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 | AE-ORB-005 | Sin hueco «: no» nombrado; alcance actual: desplazamiento B-plane de un encuentro, Δv de norma mínima con verificación no lineal | fila AE-ORB-005 (capa 59) |
 | AE-LCH-002 | Atmósfera US76 embebida como opción en Max-Q/MC (capa 283) y viento/guiado básico en AE-LCH-001; queda perfil de viento realista como datos | filas AE-LCH-001/AE-LCH-002 (capas 74/283) |
 | AE-PRO-001 | Biblioteca NASA-7 embebida de especies núcleo (GRI-Mech 3.0, capa 283) y cámara adiabática desde enunciado; AS-14b/AS-15 funcionales, certificación pendiente de par oficial | filas AE-PRO-001 (capa 283) |
-| AE-PRO-002 | Pérdidas (gravedad/arrastre) y optimización del tiempo de vuelo (hoy impulsivo sin pérdidas, Δv/propelente; capa 77) | «pérdidas/ToF: no» |
-| AE-GNC-001 | Caso oficial ADCS (hoy PD+MEKF Decimal verificados contra la vía float, capa 92) | «oficial: no» |
+| AE-PRO-002 | ToF por candidato con selección por cota y pérdidas de quemado finito informadas con empuje (modelo sinc declarado, capa 284); queda el quemado finito integrado salvo Edelbaum | filas AE-PRO-002 (capas 77/284) |
+| AE-GNC-001 | Caso oficial ADCS (hoy PD+MEKF Decimal verificados contra la vía float, capa 92); ronda 40 sin fuente oficial accesible | filas AE-GNC-001 (capas 92/284) |
 | AE-GNC-002 | Sin hueco «: no» nombrado (PD saturado + MEKF con sesgo/ruido ya están); salto pendiente: evidencia oficial | fila AE-GNC-002 |
 | AE-STR-001 | Sin hueco «: no» nombrado; alcance FEM de viga (modos propios, pandeo por autovalores, cargas) | fila AE-STR-001 |
-| AE-STR-002 | Valores de materiales concretos con fuente archivada (hoy registro con procedencia del llamante, capa 93; sin datos embebidos) | «valores archivados: no» |
+| AE-STR-002 | Biblioteca embebida MIT 3.11 con PDF archivado en el repo (capa 284); quedan más materiales y propiedades fuera de ambiente | filas AE-STR-002 (capas 93/284) |
 | AE-EPS-001 | Sin hueco «: no» nombrado; perfil SOC por órbita + red de distribución con arnés I²R según fila | fila AE-EPS-001 |
-| AE-THM-001 | Coeficientes laterales con otra dependencia funcional (hoy ley de potencias en T, capa 109) | «h(T) general: no» |
+| AE-THM-001 | Coeficientes tabulares h(T)/ε(T) además de la ley de potencias (capa 284); queda la extrapolación fuera de rango (hoy saturación declarada) | filas AE-THM-001 (capas 109/284) |
 | AE-ENV-001 | Coeficientes AP8/AE8 embebidos desde fuente oficial (hoy tablas suministradas por el llamante) | «coeficientes externos, descarga oficial intentada sin fichero enlazado, capa 49» |
 | AE-TEL-001 | Sin hueco funcional «: no» nombrado (incluye cadena regenerativa E2E); falta evidencia oficial E2E (EN-05 sigue pendiente) | fila AE-TEL-001 |
 | AE-TEL-003 | Resto de estándares ACM más allá de DVB-S2X (ETSI TR 102 376-2) | «resto de estándares: no» |

@@ -1,31 +1,31 @@
 {
   "provenance": [
     {
-      "bytes": 166011,
+      "bytes": 166200,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "336662713f8983a84d70fcc23e0cccff7bcaa5e3ecc201bc44e1e1cd19030e9e",
+      "sha256": "a7cdba721162eabae399c6e8f693624b8fed00e5bca33a6cbd6acb7f6c6414f9",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 23550,
+      "bytes": 24093,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "9eb560c5df7bcbadca8e3f03a3fa0cecd847f390549eb72b32af69cfdddbbfa1",
+      "sha256": "177d4739f491967052b03f5a84275742e2393b947cfb8d82b99c7eb74f0b6831",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 249572,
+      "bytes": 251718,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "c3ed83d7b4506de641f959ece8ffc553f49c2c6b23c3e3ed6321da4db294b551",
+      "sha256": "ab26e91132c3f7f7e207b2f201e654bd2b2fcffd57738e697f701a91ef3f16b3",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 116272,
+      "bytes": 116273,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "603265e31122bfde74f2ba80e5fbad42c9e20325ee5362e4b12969326127ed22",
+      "sha256": "7254e8d52eb8481850dabe605e3c691558ce61f23fae3ef4542c529498254192",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -36,10 +36,10 @@
       "source_id": "modelo-sistema"
     },
     {
-      "bytes": 5341,
+      "bytes": 5380,
       "kind": "code",
       "path": "src/academic_core/domain/circuits/orbital/advanced_orbit.py",
-      "sha256": "e2aed04cd518c4f6049f0f838b62c10e3ee841dbbd7a88640e91a411d4e13dc0",
+      "sha256": "c3aeb206e06d812cdabae79a6eb2c4f2008c3ec98fa991e51b5e0beb9f9ee2b1",
       "source_id": "motor-orbital-avanzado"
     },
     {
@@ -272,17 +272,19 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Edelbaum + espiral RK4 tangencial (capa 2) y `trajectory_transfer_optimize` (Hohmann con split óptimo de plano vs bielíptica con plano en apoapsis optimizado vs Edelbaum; propelente a igual Isp; capa 77); pérdidas y tiempo de vuelo: no",
+      "evidence": "Edelbaum + espiral RK4 tangencial (capa 2) y `trajectory_transfer_optimize` (Hohmann con split óptimo de plano vs bielíptica con plano en apoapsis optimizado vs Edelbaum; propelente a igual Isp; capa 77); pérdidas de quemado finito informadas con `thrust_n` (modelo sinc declarado en dirección fija, masa secuencial; Edelbaum 0 por continuo dirigido) y ToF por candidato con selección por cota `max_tof_s` (UNSUPPORTED si ninguno cumple), capa 284",
       "evidence_paths": [],
       "evidence_refs": [
-        "trajectory_transfer_optimize"
+        "trajectory_transfer_optimize",
+        "thrust_n",
+        "max_tof_s"
       ],
       "req_id": "AE-PRO-002",
       "status": "IMPLEMENTADO (básico)",
       "status_code": "basic"
     },
     {
-      "evidence": "Dinámica de cuerpo rígido con momentos principales y cinemática de cuaternión en `src/academic_core/domain/circuits/orbital/spacecraft_systems.py` (float declarado, capa 42; propagación Decimal `attitude_propagate_decimal` (capa 90) y lazo PD+MEKF Decimal `attitude_closed_loop_decimal`/`attitude_ekf_decimal` (capas 91/92) + sizing de rueda (capa 3)",
+      "evidence": "Dinámica de cuerpo rígido con momentos principales y cinemática de cuaternión en `src/academic_core/domain/circuits/orbital/spacecraft_systems.py` (float declarado, capa 42; propagación Decimal `attitude_propagate_decimal` (capa 90) y lazo PD+MEKF Decimal `attitude_closed_loop_decimal`/`attitude_ekf_decimal` (capas 91/92) + sizing de rueda (capa 3); caso oficial ADCS: no localizado en fuente oficial accesible (ronda 40)",
       "evidence_paths": [
         "src/academic_core/domain/circuits/orbital/spacecraft_systems.py"
       ],
@@ -318,12 +320,14 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Uniones (capas 12/15/18/23/36), biblioteca de materiales con procedencia `MaterialSpec`/`validate_material`/`material_derived_properties` (valores del llamante con fuente citada; capa 93) y bisagra de despliegue con latch `hinge_deployment_simulation` (capa 42)",
+      "evidence": "Uniones (capas 12/15/18/23/36), biblioteca de materiales con procedencia `MaterialSpec`/`validate_material`/`material_derived_properties` (valores del llamante con fuente citada; capa 93; biblioteca embebida MIT 3.11 `embedded_material`/`embedded_materials` con PDF archivado, capa 284) y bisagra de despliegue con latch `hinge_deployment_simulation` (capa 42)",
       "evidence_paths": [],
       "evidence_refs": [
         "MaterialSpec",
         "validate_material",
         "material_derived_properties",
+        "embedded_material",
+        "embedded_materials",
         "hinge_deployment_simulation"
       ],
       "req_id": "AE-STR-002",
@@ -342,7 +346,7 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Red térmica nodal transitoria/estacionaria `thermal_node_network_*` (capa 42) + FEM térmica 1D (capa 8) y placa 2D Q4 estacionaria `fem_thermal_plate_2d` (capa 84), transitorio `fem_thermal_plate_2d_transient` (Euler implícito, masa concentrada; capa 88) y BC nodales (capa 89) + laterales continuas por arista estacionarias+transitorias (capas 106/107) y coeficientes variables por segmento y dependientes de T por ley de potencias (capas 108/109)",
+      "evidence": "Red térmica nodal transitoria/estacionaria `thermal_node_network_*` (capa 42) + FEM térmica 1D (capa 8) y placa 2D Q4 estacionaria `fem_thermal_plate_2d` (capa 84), transitorio `fem_thermal_plate_2d_transient` (Euler implícito, masa concentrada; capa 88) y BC nodales (capa 89) + laterales continuas por arista estacionarias+transitorias (capas 106/107) y coeficientes variables por segmento y dependientes de T por ley de potencias (capas 108/109) y coeficientes tabulares h(T)/ε(T) por interpolación lineal normalizada en T_ref con saturación en los extremos, en estacionario y transitorio (capa 284)",
       "evidence_paths": [],
       "evidence_refs": [
         "thermal_node_network_*",

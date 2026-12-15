@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-16 — AerospaceLab: ToF/pérdidas PRO-002, materiales STR-002 y coeficientes tabulares THM-001 (284ª capa)
+
+- Optimizador de transferencias con ToF por candidato, cota `max_tof_s` y pérdidas de quemado finito informadas (modelo sinc declarado) + entrada `transferencia_optimizada`. Biblioteca de materiales MIT 3.11 embebida con PDF archivado. Coeficientes laterales tabulares h(T)/e(T) en la placa 2D. GNC-001: ronda 40 sin fuente oficial ADCS accesible. Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-16 — AerospaceLab: flota SYS-003, artefactos SYS-004, US76 LCH-002 y biblioteca NASA-7 PRO-001 (283ª capa)
 
 - `mission_fleet_rollup` multi-misión + adaptador de actitud en el rollup fino; PDF GATE 2026 archivados en `docs/labs/sources/gate-2026/` y marcados `in_repo` por el registro; `atmosphere_model="us76"` en Max-Q/MC (exponencial sigue por defecto bit a bit); biblioteca NASA-7 embebida GRI-Mech 3.0 (`thermo_species.py`) + cámara adiabática desde enunciado (H2/O2: 3076,94 K). AS-14b/AS-15 siguen PARCIAL en certificación (sin par oficial). Puertas sin cambios (14 + 51).

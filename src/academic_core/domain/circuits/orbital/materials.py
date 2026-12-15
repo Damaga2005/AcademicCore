@@ -115,3 +115,43 @@ def material_from_data(*, designation: str, youngs_modulus_pa: object,
                         density_kg_m3, thermal_expansion_per_k, source,
                         yield_strength_pa)
     return material_derived_properties(spec, delta_t_k)
+
+
+_MIT_SOURCE = ("MIT 3.11 Mechanical Properties table "
+               "(web.mit.edu/course/3/3.11/www/modules/props.pdf, archivado en "
+               "docs/labs/sources/mit-3-11-props.pdf), valores a temperatura ambiente")
+
+# Valores tal cual los imprime la tabla MIT (E, sigma_Y; rho en Mg/m3 = g/cm3;
+# alfa en 10^-6/K). Solo se embeben los que el motor necesita y cuya fila
+# quedó verificada contra los valores conocidos (E/rho/nu/sigma_Y).
+_EMBEDDED = {
+    "Aluminum alloy (7075-T6)": MaterialSpec(
+        "Aluminum alloy (7075-T6)", Decimal("70e9"), Decimal("0.34"),
+        Decimal("2700"), Decimal("33e-6"), _MIT_SOURCE, Decimal("500e6")),
+    "Steel, high strength 4340": MaterialSpec(
+        "Steel, high strength 4340", Decimal("210e9"), Decimal("0.29"),
+        Decimal("7800"), Decimal("14e-6"), _MIT_SOURCE, Decimal("1240e6")),
+    "Steel, mild 1020": MaterialSpec(
+        "Steel, mild 1020", Decimal("210e9"), Decimal("0.29"),
+        Decimal("7800"), Decimal("14e-6"), _MIT_SOURCE, Decimal("200e6")),
+    "Steel, stainless austenitic 304": MaterialSpec(
+        "Steel, stainless austenitic 304", Decimal("210e9"), Decimal("0.28"),
+        Decimal("7800"), Decimal("17e-6"), _MIT_SOURCE, Decimal("240e6")),
+    "Titanium alloy (6Al4V)": MaterialSpec(
+        "Titanium alloy (6Al4V)", Decimal("100e9"), Decimal("0.36"),
+        Decimal("4500"), Decimal("9.4e-6"), _MIT_SOURCE, Decimal("910e6")),
+}
+
+
+def embedded_materials() -> tuple:
+    """Materiales embebidos con procedencia archivada (AE-STR-002, capa 284):
+    copia validada de cada MaterialSpec de la biblioteca, por nombre."""
+    return tuple(validate_material(_EMBEDDED[name]) for name in sorted(_EMBEDDED))
+
+
+def embedded_material(name: str) -> MaterialSpec:
+    """Material embebido por designación exacta; desconocido: INVALID.
+    Los valores son los de la tabla fuente citada en cada spec."""
+    if name not in _EMBEDDED:
+        raise _fail(ControlStatus.INVALID, f"material no embebido: {name!r}")
+    return validate_material(_EMBEDDED[name])
