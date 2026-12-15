@@ -10,6 +10,9 @@ import random
 from dataclasses import dataclass
 from academic_core.domain.circuits.control.errors import ControlStatus
 from .spacecraft_common import _f, _fail
+from .rocket import standard_atmosphere
+from .us76_upper import upper_atmosphere
+from decimal import Decimal as _Decimal
 
 
 @dataclass(frozen=True)
@@ -26,6 +29,7 @@ class LaunchAscentResult:
     max_mach: float
     max_axial_load_g: float
     steps: int
+    atmosphere_model: str = "exponential"
 
 def launch_ascent_maxq(*, initial_mass_kg: object, propellant_mass_kg: object,
                        thrust_n: object, mass_flow_kg_s: object,
@@ -40,13 +44,19 @@ def launch_ascent_maxq(*, initial_mass_kg: object, propellant_mass_kg: object,
                        r_gas_j_kg_k: object = 287.05,
                        max_duration_s: object = 3600,
                        wind_vertical_m_s: object = 0.0,
-                       wind_horizontal_m_s: object = 0.0) -> LaunchAscentResult:
+                       wind_horizontal_m_s: object = 0.0,
+                       atmosphere_model: object = "exponential") -> LaunchAscentResult:
     """Ascenso vertical 1-GDL con empuje constante hasta consumir el
     propelente (ṁ constante), arrastre D = ½ρ(h)v|v|·CdA con atmósfera
     exponencial ρ = ρ₀·exp(−h/H) como datos, gravedad μ/(R+h)² y costa
     tras el burnout hasta el apogeo. Reporta velocidad/altitud al burnout,
     apogeo, Max-Q (con refinado parabólico del muestreo), Mach máximo
     (atmósfera isoterma como dato) y carga axial máxima en el quemado.
+    Atmósfera (AE-LCH-002, capa 283): "exponential" (defecto, bit a bit el
+    modelo previo) o "us76" (densidad de la tabla US76 embebida en
+    `rocket.standard_atmosphere` hasta 86 km y `us76_upper` hasta 1000 km,
+    0 por encima; en este modo `rho0` actúa como factor de escala sobre
+    la densidad estándar a nivel del mar de 1,225 kg/m³, declarado).
     RK4 de paso fijo en float; sin giro (eso es AS-25/gravity-turn,
     modelo aparte). Viento como dato (capa 261): componente vertical
     ``wind_vertical_m_s`` y horizontal ``wind_horizontal_m_s`` (aire en
@@ -70,6 +80,8 @@ def launch_ascent_maxq(*, initial_mass_kg: object, propellant_mass_kg: object,
     max_dur = _f(max_duration_s, "duración máxima")
     wind_v = _f(wind_vertical_m_s, "viento vertical")
     wind_h = _f(wind_horizontal_m_s, "viento horizontal")
+    if atmosphere_model not in ("exponential", "us76"):
+        raise _fail(ControlStatus.INVALID, "atmosphere_model: exponential o us76")
     if min(m0, thrust, mdot, step, rho0, scale_h, r_earth, mu, temp,
            gamma, r_gas, max_dur) <= 0 or prop < 0 or h0 < 0 or cd_a < 0:
         raise _fail(ControlStatus.INVALID, "parámetros de ascenso no válidos")
@@ -79,12 +91,25 @@ def launch_ascent_maxq(*, initial_mass_kg: object, propellant_mass_kg: object,
     g0_surface = mu / (r_earth + h0) ** 2
     if thrust <= m0 * g0_surface:
         return LaunchAscentResult(False, burn_time, 0.0, h0, h0, 0.0, 0.0, 0.0,
-                                  h0, 0.0, thrust / (m0 * 9.80665), 0)
+                                  h0, 0.0, thrust / (m0 * 9.80665), 0, atmosphere_model)
     sound = math.sqrt(gamma * r_gas * temp)
+
+    def _rho(h):
+        if atmosphere_model == "exponential":
+            return rho0 * math.exp(-h / scale_h)
+        if h <= 0:
+            base = float(standard_atmosphere(_Decimal(0)).density_kg_m3)
+        elif h <= 86000:
+            base = float(standard_atmosphere(_Decimal(str(h))).density_kg_m3)
+        elif h <= 1000000:
+            base = float(upper_atmosphere(_Decimal(str(h))).density_kg_m3)
+        else:
+            return 0.0
+        return base * (rho0 / 1.225)
 
     def deriv(state, t):
         h, v, m = state
-        rho = rho0 * math.exp(-h / scale_h)
+        rho = _rho(h)
         if wind_v == 0.0 and wind_h == 0.0:
             drag = 0.5 * rho * v * abs(v) * cd_a
         else:
@@ -118,7 +143,7 @@ def launch_ascent_maxq(*, initial_mass_kg: object, propellant_mass_kg: object,
         t += h_step
         steps += 1
         h_now, v_now, m_now = state
-        rho_now = rho0 * math.exp(-h_now / scale_h)
+        rho_now = _rho(h_now)
         if wind_v == 0.0 and wind_h == 0.0:
             q_now = 0.5 * rho_now * v_now * v_now
             drag_now = 0.5 * rho_now * v_now * abs(v_now) * cd_a
@@ -159,7 +184,7 @@ def launch_ascent_maxq(*, initial_mass_kg: object, propellant_mass_kg: object,
     max_mach = max(s[4] for s in samples)
     return LaunchAscentResult(True, burn_time, burnout[2], burnout[1],
                               apogee[1], apogee[0], q_max, t_q, h_q,
-                              max_mach, max_load, steps)
+                              max_mach, max_load, steps, atmosphere_model)
 
 def _percentile_linear(sorted_vals, p):
     if not sorted_vals:
@@ -212,7 +237,8 @@ def launch_ascent_monte_carlo(*, initial_mass_kg: object,
                               cd_area_sigma_rel: object = 0.05,
                               wind_vertical_m_s: object = 0.0,
                               wind_horizontal_m_s: object = 0.0,
-                              wind_horizontal_sigma_m_s: object = 0.0
+                              wind_horizontal_sigma_m_s: object = 0.0,
+                              atmosphere_model: object = "exponential"
                               ) -> LaunchAscentMonteCarloResult:
     """Dispersión Monte Carlo del ascenso vertical (AE-LCH-002, capa 74):
     reutiliza `launch_ascent_maxq` muestreando factores gaussianos
@@ -255,7 +281,8 @@ def launch_ascent_monte_carlo(*, initial_mass_kg: object,
                 r_gas_j_kg_k=_f(r_gas_j_kg_k, "R gas"),
                 max_duration_s=_f(max_duration_s, "duración máxima"),
                 wind_vertical_m_s=_f(wind_vertical_m_s, "viento vertical"),
-                wind_horizontal_m_s=_f(wind_horizontal_m_s, "viento horizontal"))
+                wind_horizontal_m_s=_f(wind_horizontal_m_s, "viento horizontal"),
+                atmosphere_model=atmosphere_model)
     deterministic = launch_ascent_maxq(**base)
     rng = random.Random(seed)
 

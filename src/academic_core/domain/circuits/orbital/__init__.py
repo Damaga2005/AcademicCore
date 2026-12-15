@@ -376,6 +376,7 @@ from academic_core.domain.circuits.orbital.equilibrium import (  # noqa: E402
     nasa_s_over_r,
     species_enthalpy_j_mol,
 )
+from academic_core.domain.circuits.orbital.thermo_species import embedded_species, nasa7_species  # noqa: E402
 from academic_core.domain.circuits.orbital.advanced_orbit import (  # noqa: E402
     EncounterResult,
     batch_od_general,
@@ -504,7 +505,7 @@ from academic_core.domain.circuits.orbital.system_model import (  # noqa: E402
     mission_rollup,
     mission_model_to_dict,
     mission_rollup_from_budgets,
-    mission_rollup_from_fine_budgets,
+    mission_rollup_from_fine_budgets, mission_fleet_rollup, FleetRollup,
     mission_report_markdown,
     mission_report_from_budgets,
     mission_full_report_markdown,
@@ -706,7 +707,7 @@ __all__ = [
     "SGP4_VERSION", "GravConst", "Sgp4Satellite", "Sgp4Result", "gravity_constants",
     "sgp4_init", "sgp4_propagate", "sgp4_propagate_tle",
     "EQUILIBRIUM_VERSION", "SpeciesThermo", "EquilibriumResult", "AdiabaticFlameResult",
-    "nasa_h_over_rt", "nasa_s_over_r", "species_enthalpy_j_mol", "equilibrium_tp",
+    "nasa_h_over_rt", "nasa_s_over_r", "species_enthalpy_j_mol", "equilibrium_tp", "embedded_species", "nasa7_species",
     "adiabatic_equilibrium_temperature", "EncounterResult", "lvdt_propagate",
     "batch_od_general", "collision_probability_at_encounter", "AvoidanceManeuverResult",
     "collision_avoidance_maneuver", "FidelityBenchmarkResult",
@@ -741,7 +742,7 @@ __all__ = [
     "monte_carlo_orbital_propagation", "SequentialOdResult",
     "sequential_range_orbit_determination", "SYSTEM_MODEL_VERSION", "Requirement",
     "ProvenanceEntry", "SubsystemBudget", "MissionModel", "MissionRollup",
-    "mission_rollup", "mission_model_to_dict", "mission_rollup_from_budgets", "mission_rollup_from_fine_budgets",
+    "mission_rollup", "mission_model_to_dict", "mission_rollup_from_budgets", "mission_rollup_from_fine_budgets", "mission_fleet_rollup", "FleetRollup",
     "mission_report_markdown", "mission_report_from_budgets", "mission_full_report_markdown",
     "mission_full_report_from_budgets",
     "SPACECRAFT_SYSTEMS_VERSION", "AttitudeClosedLoopResult",

@@ -130,3 +130,54 @@ def test_equilibrio_dominio():
     with pytest.raises(ControlError):
         equilibrium_tp(species=SPECIES, elements=ELEMENTS, atom_balance=(D(2), D(1)),
                        temperature_k=D("298.15"), pressure_bar=0)
+
+
+def _cp_r(sp, temp):
+    a = [float(c) for c in sp.nasa_coeffs]
+    return a[0] + a[1] * temp + a[2] * temp ** 2 + a[3] * temp ** 3 + a[4] * temp ** 4
+
+
+def test_biblioteca_nasa7_embebida_cp_hf_y_continuidad():
+    from academic_core.domain.circuits.control.errors import ControlError
+    from academic_core.domain.circuits.orbital.thermo_species import (
+        embedded_species,
+        nasa7_species,
+    )
+
+    assert _cp_r(nasa7_species("H2", "low"), 298.15) == pytest.approx(3.468, abs=0.01)
+    assert _cp_r(nasa7_species("O2", "low"), 298.15) == pytest.approx(3.533, abs=0.01)
+    assert _cp_r(nasa7_species("H2O", "low"), 298.15) == pytest.approx(4.04, abs=0.01)
+    assert _cp_r(nasa7_species("CO2", "low"), 298.15) == pytest.approx(4.466, abs=0.02)
+    for name in ("H2", "O2", "H2O", "CO", "CO2", "OH", "H", "O", "CH4") :
+        assert _cp_r(nasa7_species(name, "low"), 1000.0) == pytest.approx(
+            _cp_r(nasa7_species(name, "high"), 1000.0), abs=0.02)
+    h_h2o = float(species_enthalpy_j_mol(
+        coeffs=nasa7_species("H2O", "low").nasa_coeffs, temperature_k=D("298.15")))
+    assert h_h2o == pytest.approx(-241826.0, abs=3000.0)
+    h_co2 = float(species_enthalpy_j_mol(
+        coeffs=nasa7_species("CO2", "low").nasa_coeffs, temperature_k=D("298.15")))
+    assert h_co2 == pytest.approx(-393522.0, abs=3000.0)
+    assert [s.name for s in embedded_species(("H", "O"), "high")] == [
+        "H2", "H", "O", "O2", "OH", "H2O"]
+    with pytest.raises(ControlError):
+        nasa7_species("Xe", "high")
+    with pytest.raises(ControlError):
+        nasa7_species("H2", "mid")
+
+
+def test_camara_adiabatica_embebida_h2o2_y_limite_ch4():
+    from academic_core.domain.circuits.orbital import problems as P
+
+    r = P.camara_equilibrio_adiabatica(
+        elements=["H", "O"], reactant_moles={"H2": "2", "O2": "1"},
+        reactant_temperature="298.15 K", pressure="1 bar")
+    assert 2800.0 < float(r.temperature_k) < 3500.0
+    assert r.element_balance == (D(4), D(2))
+    moles = dict(zip(r.species_names, r.moles))
+    assert moles["H2O"] > moles["H2"] and moles["H2O"] > moles["O2"]
+    assert moles["H2O"] > moles["OH"]
+    assert abs(float(r.product_enthalpy_j - r.reactant_enthalpy_j)) < 100.0
+    with pytest.raises(ControlError):  # límite declarado del Newton (conjunto con CH4)
+        P.camara_equilibrio_adiabatica(
+            elements=["C", "H", "O"], reactant_moles={"CH4": "1", "O2": "2"},
+            reactant_temperature="298.15 K", pressure="1 bar")

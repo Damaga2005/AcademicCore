@@ -56,11 +56,11 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 | Requisito (básico) | Falta para completo/profesional | Base en la reconciliación |
 |---|---|---|
 | AE-SYS-001 | Workbench de UI completo e integrado (AE-UI-001: IMPLEMENTADO (básico) desde la capa 281) | «el Workbench de UI es AE-UI-001» |
-| AE-SYS-003 | Cobertura multi-misión del rollup fino y más adaptadores sectoriales (hoy EPS/térmica/propulsión/enlace; capa 85) | «adaptadores finos: capa 85» |
-| AE-SYS-004 | Artefactos externos no archivados en el repo (procedencia = hash + fuente citada, sin fichero; registro unificado capa 86) | «registro unificado: capa 86» |
+| AE-SYS-003 | Flota multi-misión (`mission_fleet_rollup`) y adaptador de actitud en el rollup fino (capa 283); queda cablear la flota en el Workbench | filas AE-SYS-003 (capas 85/283) |
+| AE-SYS-004 | Artefactos GATE 2026 archivados en el repo con hash verificado por el registro (capa 283); el resto de fuentes externas sigue como hash + cita | filas AE-SYS-004 (capas 86/283) |
 | AE-ORB-005 | Sin hueco «: no» nombrado; alcance actual: desplazamiento B-plane de un encuentro, Δv de norma mínima con verificación no lineal | fila AE-ORB-005 (capa 59) |
-| AE-LCH-002 | Viento y guiado en el ascenso (es AE-LCH-001) y atmósfera realista más allá de la exponencial como datos; la dispersión MC ya está (capa 74) | «viento/guiado: no» (AE-LCH-001) |
-| AE-PRO-001 | Tablas oficiales embebidas con procedencia (hoy NASA-7 como dato); cerrar AS-14b/AS-15 desde el enunciado | «tablas oficiales embebidas: no» |
+| AE-LCH-002 | Atmósfera US76 embebida como opción en Max-Q/MC (capa 283) y viento/guiado básico en AE-LCH-001; queda perfil de viento realista como datos | filas AE-LCH-001/AE-LCH-002 (capas 74/283) |
+| AE-PRO-001 | Biblioteca NASA-7 embebida de especies núcleo (GRI-Mech 3.0, capa 283) y cámara adiabática desde enunciado; AS-14b/AS-15 funcionales, certificación pendiente de par oficial | filas AE-PRO-001 (capa 283) |
 | AE-PRO-002 | Pérdidas (gravedad/arrastre) y optimización del tiempo de vuelo (hoy impulsivo sin pérdidas, Δv/propelente; capa 77) | «pérdidas/ToF: no» |
 | AE-GNC-001 | Caso oficial ADCS (hoy PD+MEKF Decimal verificados contra la vía float, capa 92) | «oficial: no» |
 | AE-GNC-002 | Sin hueco «: no» nombrado (PD saturado + MEKF con sesgo/ruido ya están); salto pendiente: evidencia oficial | fila AE-GNC-002 |

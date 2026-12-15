@@ -1,38 +1,38 @@
 {
   "provenance": [
     {
-      "bytes": 165902,
+      "bytes": 166011,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "e967397229d26c4dbfc067961995ac27d61426dec6bb7a1cef0b336dd76bede2",
+      "sha256": "336662713f8983a84d70fcc23e0cccff7bcaa5e3ecc201bc44e1e1cd19030e9e",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 22584,
+      "bytes": 23550,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "059cb83b67fef158c86cdc29030252a03a64aaacd5bd0eacc033cc7c0875ef71",
+      "sha256": "9eb560c5df7bcbadca8e3f03a3fa0cecd847f390549eb72b32af69cfdddbbfa1",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 246939,
+      "bytes": 249572,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "a81816489c0123e364f3f5fdc5f3bd24902ff9d918e41cfd7d8814fba5f80619",
+      "sha256": "c3ed83d7b4506de641f959ece8ffc553f49c2c6b23c3e3ed6321da4db294b551",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 116273,
+      "bytes": 116272,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "75cd87d360fb603786d4b0aa1fff6ee0f15546024bebae6974fe4b9fb6c015c4",
+      "sha256": "603265e31122bfde74f2ba80e5fbad42c9e20325ee5362e4b12969326127ed22",
       "source_id": "catalogo-cobertura"
     },
     {
-      "bytes": 32666,
+      "bytes": 36782,
       "kind": "code",
       "path": "src/academic_core/domain/circuits/orbital/system_model.py",
-      "sha256": "ad19e242f2f3ffc51c0313d68ef0f8f4fba56493fba5f464f919eaf296027dca",
+      "sha256": "e8ab8f5a60375ad5dfdd4db938417a36daf24ce218eb4c74d4ee49d0c2748e10",
       "source_id": "modelo-sistema"
     },
     {
@@ -145,19 +145,21 @@
       "status_code": "implemented"
     },
     {
-      "evidence": "`mission_rollup` en `system_model.py` (masa/potencia/datos/térmico/Δv integrados y margen de enlace como dato; capa 41); presupuestos finos integrados desde sectores `mission_rollup_from_fine_budgets` (EPS/térmica/propulsión/enlace calculados; capa 85)",
+      "evidence": "`mission_rollup` en `system_model.py` (masa/potencia/datos/térmico/Δv integrados y margen de enlace como dato; capa 41); presupuestos finos integrados desde sectores `mission_rollup_from_fine_budgets` (EPS/térmica/propulsión/enlace calculados; capa 85) + adaptador de actitud (potencia de rueda como dato, dimensionado validado con `reaction_wheel_sizing`) y rollup de flota multi-misión `mission_fleet_rollup` (totales, márgenes mínimos, ready conjunto; capa 283)",
       "evidence_paths": [],
       "evidence_refs": [
         "mission_rollup",
         "system_model.py",
-        "mission_rollup_from_fine_budgets"
+        "mission_rollup_from_fine_budgets",
+        "reaction_wheel_sizing",
+        "mission_fleet_rollup"
       ],
       "req_id": "AE-SYS-003",
       "status": "IMPLEMENTADO (básico)",
       "status_code": "basic"
     },
     {
-      "evidence": "`ProvenanceEntry` en `system_model.py` y registro SHA256 de artefactos en `docs/labs/AEROSPACE_SPEC_MATRIX.json` (capa 41), unificados con los SHA citados en validación/búsqueda en `tools/aero_provenance_registry.py` → `AEROSPACE_PROVENANCE_REGISTRY.json` (capa 86)",
+      "evidence": "`ProvenanceEntry` en `system_model.py` y registro SHA256 de artefactos en `docs/labs/AEROSPACE_SPEC_MATRIX.json` (capa 41), unificados con los SHA citados en validación/búsqueda en `tools/aero_provenance_registry.py` → `AEROSPACE_PROVENANCE_REGISTRY.json` (capa 86); artefactos oficiales GATE 2026 archivados en `docs/labs/sources/gate-2026/` (QP+AK de EC y AE con sha256 citados en validación) y marcados `in_repo`/`archived` por el propio registro (capa 283); el resto de fuentes externas sigue como hash + cita",
       "evidence_paths": [
         "docs/labs/AEROSPACE_SPEC_MATRIX.json",
         "tools/aero_provenance_registry.py"
@@ -167,7 +169,10 @@
         "system_model.py",
         "docs/labs/AEROSPACE_SPEC_MATRIX.json",
         "tools/aero_provenance_registry.py",
-        "AEROSPACE_PROVENANCE_REGISTRY.json"
+        "AEROSPACE_PROVENANCE_REGISTRY.json",
+        "docs/labs/sources/gate-2026/",
+        "in_repo",
+        "archived"
       ],
       "req_id": "AE-SYS-004",
       "status": "IMPLEMENTADO (básico)",
@@ -242,22 +247,26 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Pérdidas gravitatorias y ascenso vertical (`problems.ascent`/`ascenso_giro_gravitatorio`)Max-Q/Mach/cargas con atmósfera exponencial como datos `launch_ascent_maxq` (capa 60) y dispersión Monte Carlo `launch_ascent_monte_carlo` (factores gauss sobre empuje/ρ0/Cd·A, semilla fija; capa 74); viento/guiado: no (AE-LCH-001)",
+      "evidence": "Pérdidas gravitatorias y ascenso vertical (`problems.ascent`/`ascenso_giro_gravitatorio`)Max-Q/Mach/cargas con atmósfera exponencial como datos `launch_ascent_maxq` (capa 60) y dispersión Monte Carlo `launch_ascent_monte_carlo` (factores gauss sobre empuje/ρ0/Cd·A, semilla fija; capa 74); viento/guiado integrados en AE-LCH-001 (IMPLEMENTADO básico desde la capa 282); atmósfera US76 embebida como opción `atmosphere_model=\"us76\"` en Max-Q/MC además de la exponencial como datos (capa 283; el multietapa ya era US76)",
       "evidence_paths": [],
       "evidence_refs": [
         "problems.ascent",
         "ascenso_giro_gravitatorio",
         "launch_ascent_maxq",
-        "launch_ascent_monte_carlo"
+        "launch_ascent_monte_carlo",
+        "atmosphere_model=\"us76\""
       ],
       "req_id": "AE-LCH-002",
       "status": "IMPLEMENTADO (básico)",
       "status_code": "basic"
     },
     {
-      "evidence": "Equilibrio con coeficientes NASA-7 como dato, toberas, inyectores y etapas (capas 1–42); tablas oficiales embebidas: no (AS-14b/AS-15 siguen en el inventario A-01)",
+      "evidence": "Equilibrio con coeficientes NASA-7 como dato, toberas, inyectores y etapas (capas 1–42); tablas oficiales embebidas: biblioteca NASA-7 de especies núcleo GRI-Mech 3.0 (`thermo_species.py`, capa 283; verificada contra Cp/R y ΔHf a 298 K y continuidad a 1000 K) y entrada de cámara adiabática `camara_equilibrio_adiabatica`; AS-14b/AS-15 siguen PARCIAL en el inventario A-01 por falta de par oficial (funcionalmente cubiertos: garganta desde el caudal y cámara)",
       "evidence_paths": [],
-      "evidence_refs": [],
+      "evidence_refs": [
+        "thermo_species.py",
+        "camara_equilibrio_adiabatica"
+      ],
       "req_id": "AE-PRO-001",
       "status": "IMPLEMENTADO (básico)",
       "status_code": "basic"

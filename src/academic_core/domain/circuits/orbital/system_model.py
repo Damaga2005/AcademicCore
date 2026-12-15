@@ -405,7 +405,7 @@ def mission_rollup_from_fine_budgets(*, mission_id, central_body, frame,
                                      epoch_jd, subsystem_names, dry_mass_kg,
                                      wet_mass_kg, delta_v_required_m_s,
                                      eps_inputs=(), thermal_inputs=(),
-                                     propulsion_inputs=(),
+                                     propulsion_inputs=(), attitude_inputs=(),
                                      mass_capacity_kg=None,
                                      power_capacity_w=None,
                                      link_margin_db=None, link_leg=None,
@@ -418,7 +418,11 @@ def mission_rollup_from_fine_budgets(*, mission_id, central_body, frame,
     steady_state` (suma de potencias externas, balance estacionario) y
     Δv capacidad desde `tsiolkovsky`—. Las tuplas de entradas van
     alineadas con `subsystem_names` (vacías = sin fino; `None` en una
-    fila = ese campo queda a 0). El margen de enlace puede calcularse
+    fila = ese campo queda a 0). La entrada de actitud (capa 283) es
+    (par de perturbación, tiempo de acumulación, inercia de rueda,
+    potencia de rueda): valida el dimensionado con
+    `reaction_wheel_sizing` y suma la potencia de la rueda (dato) a la
+    demanda del subsistema. El margen de enlace puede calcularse
     con `forward_budget(link_leg)` menos `required_ebno_db` (ambos o
     ninguno; si se pasa el leg no se acepta también `link_margin_db`)."""
     from dataclasses import replace as _replace
@@ -436,6 +440,7 @@ def mission_rollup_from_fine_budgets(*, mission_id, central_body, frame,
     eps_entries = _aligned(eps_inputs, "eps_inputs")
     th_entries = _aligned(thermal_inputs, "thermal_inputs")
     prop_entries = _aligned(propulsion_inputs, "propulsion_inputs")
+    att_entries = _aligned(attitude_inputs, "attitude_inputs")
     margin = link_margin_db
     if (link_leg is None) != (required_ebno_db is None):
         raise ControlError(ControlStatus.INVALID,
@@ -530,8 +535,99 @@ def mission_rollup_from_fine_budgets(*, mission_id, central_body, frame,
                                _fine_decimal(ve_raw, "velocidad de escape"))
             subs[idx] = _replace(subs[idx],
                                  delta_v_capability_m_s=burn.delta_v_m_s)
+    if att_entries:
+        from academic_core.domain.circuits.orbital.attitude_dynamics import \
+            reaction_wheel_sizing
+        for idx, entry in enumerate(att_entries):
+            if entry is None:
+                continue
+            try:
+                tau_raw, t_raw, inertia_raw, wpower_raw = entry
+            except (TypeError, ValueError):
+                raise ControlError(ControlStatus.INVALID,
+                                   f"actitud de {names[idx]}: tupla de 4")
+            reaction_wheel_sizing(
+                disturbance_torque_n_m=_fine_decimal(tau_raw, "par de perturbación"),
+                accumulation_time_s=_fine_decimal(t_raw, "tiempo de acumulación"),
+                wheel_inertia_kg_m2=_fine_decimal(inertia_raw, "inercia de rueda"))
+            wp = _fine_decimal(wpower_raw, "potencia de rueda")
+            if wp < 0:
+                raise ControlError(ControlStatus.INVALID,
+                                   "potencia de rueda: >= 0")
+            subs[idx] = _replace(subs[idx],
+                                 power_demand_w=ctx.add(subs[idx].power_demand_w, wp))
     model = _replace(model, subsystems=tuple(subs))
     return mission_rollup(model)
+
+
+@dataclass(frozen=True)
+class FleetRollup:
+    """Agregado multi-misión (AE-SYS-003, capa 283): totales de la flota,
+    márgenes mìnimos entre misiones (None si ninguna declara capacidad),
+    `ready` solo si todas las misiones están listas e incidencias
+    prefijadas por misión."""
+
+    mission_ids: tuple
+    count: int
+    total_dry_mass_kg: Decimal
+    total_wet_mass_kg: Decimal
+    total_power_w: Decimal
+    total_delta_v_capability_m_s: Decimal
+    total_delta_v_required_m_s: Decimal
+    total_data_volume_mbit: Decimal
+    total_thermal_rejection_w: Decimal
+    mass_margin_kg: Decimal | None
+    power_margin_w: Decimal | None
+    delta_v_margin_m_s: Decimal
+    link_margin_db: Decimal | None
+    ready: bool
+    per_mission: tuple
+    issues: tuple
+
+
+def mission_fleet_rollup(models) -> FleetRollup:
+    """Rollup de una flota de modelos (AE-SYS-003, capa 283). Flota vacía
+    o elementos que no son MissionModel: INVALID."""
+    models = tuple(models)
+    if not models:
+        raise ControlError(ControlStatus.INVALID, "flota: hace falta al menos una misión")
+    rolls = []
+    for m in models:
+        if not isinstance(m, MissionModel):
+            raise ControlError(ControlStatus.INVALID, "flota: MissionModel esperado")
+        rolls.append(mission_rollup(m))
+    ctx = make_context()
+
+    def _total(attr):
+        acc = Decimal(0)
+        for r in rolls:
+            acc = ctx.add(acc, getattr(r, attr))
+        return acc
+
+    def _min_margin(attr):
+        vals = [getattr(r, attr) for r in rolls if getattr(r, attr) is not None]
+        return min(vals) if vals else None
+
+    issues = []
+    for r in rolls:
+        issues.extend(f"{r.mission_id}: {i}" for i in r.issues)
+    return FleetRollup(
+        mission_ids=tuple(r.mission_id for r in rolls),
+        count=len(rolls),
+        total_dry_mass_kg=_total("total_dry_mass_kg"),
+        total_wet_mass_kg=_total("total_wet_mass_kg"),
+        total_power_w=_total("total_power_w"),
+        total_delta_v_capability_m_s=_total("total_delta_v_capability_m_s"),
+        total_delta_v_required_m_s=_total("total_delta_v_required_m_s"),
+        total_data_volume_mbit=_total("total_data_volume_mbit"),
+        total_thermal_rejection_w=_total("total_thermal_rejection_w"),
+        mass_margin_kg=_min_margin("mass_margin_kg"),
+        power_margin_w=_min_margin("power_margin_w"),
+        delta_v_margin_m_s=min(r.delta_v_margin_m_s for r in rolls),
+        link_margin_db=_min_margin("link_margin_db"),
+        ready=all(r.ready for r in rolls),
+        per_mission=tuple((r.mission_id, r.ready, r.delta_v_margin_m_s) for r in rolls),
+        issues=tuple(issues))
 
 
 

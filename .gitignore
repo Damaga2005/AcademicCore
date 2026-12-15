@@ -35,6 +35,7 @@ assets/
 content/corpus/
 guias_upc/
 *.pdf
+!docs/labs/sources/gate-2026/*.pdf
 
 # Indexes / caches / models
 .index/
