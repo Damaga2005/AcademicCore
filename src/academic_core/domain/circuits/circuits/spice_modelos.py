@@ -550,6 +550,13 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
                 params = {"polarity": polaridad, "Kp": _q(val["KP"] * w / leff, "A/V^2"),
                           "Vto": _q(signo * val["VTO"], "V"), "Lambda": _q(val["LAMBDA"], "1/V"),
                           "Phi": _q(val["PHI"], "V"), "Gamma": _q(val["GAMMA"], "1")}
+                if "TOX" in crudos:
+                    _tox = _num(crudos["TOX"], entorno, f"{ref}.TOX")
+                    if _tox <= 0:
+                        raise EntradaInvalida(f"{ref}: TOX tiene que ser > 0")
+                    params["Tox"] = _q(_tox, "m")
+                    params["W"] = _q(w, "m")
+                    params["Le"] = _q(leff, "m")
         else:  # J
             vto = val["VTO"]
             if vto >= 0:
@@ -851,7 +858,7 @@ ALIAS_DINAMICA = {"D": {"CJ0": "CJO", "CJ": "CJO", "MJ": "M", "PB": "VJ"},
 DINAMICA_NO = {
     "D": {},
     "Q": {"XTF": "TF dependiente de la polarización (XTF)"},
-    "M": {"TOX": "capacidades de Meyer (TOX)"},
+    "M": {},
     "J": {},
 }
 

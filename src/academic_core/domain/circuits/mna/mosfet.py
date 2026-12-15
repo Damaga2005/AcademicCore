@@ -238,10 +238,16 @@ def extract_mosfet_params(comp: Component) -> MOSParams:
         if isinstance(_mv, str) and _mv.upper() == MODEL_L2:
             return _extract_l2(comp, params)
         return _extract_ekv(comp, params)
-    if set(params) != REQUIRED_PARAMS:
+    _opt_l1 = {PARAM_TOX, PARAM_W, PARAM_LE} & set(params)
+    if set(params) - _opt_l1 != REQUIRED_PARAMS or not REQUIRED_PARAMS <= set(params):
         raise InvalidCircuitError(
             f"{comp.ref}: MOSFET needs exactly parameters "
-            f"{sorted(REQUIRED_PARAMS)}, got {sorted(params)}")
+            f"{sorted(REQUIRED_PARAMS)} (plus optional Tox/W/Le for Meyer "
+            f"charges), got {sorted(params)}")
+    if _opt_l1 and _opt_l1 != {PARAM_TOX, PARAM_W, PARAM_LE}:
+        raise InvalidCircuitError(
+            f"{comp.ref}: MOSFET Tox/W/Le (Meyer charges) go together, "
+            f"got {sorted(_opt_l1)}")
 
     raw_pol = params[PARAM_POLARITY]
     if not isinstance(raw_pol, str) or raw_pol.upper() not in ("NMOS", "PMOS"):
@@ -289,6 +295,23 @@ def extract_mosfet_params(comp: Component) -> MOSParams:
                 f"got {raw.format()}")
         base[key] = val
 
+    _tox_wl = {PARAM_TOX: Decimal(0), PARAM_W: Decimal(0), PARAM_LE: Decimal(0)}
+    for _k in _opt_l1:
+        _raw = params[_k]
+        if not isinstance(_raw, Quantity):
+            raise InvalidCircuitError(
+                f"{comp.ref}: MOSFET parameter {_k!r} must be a Quantity, "
+                f"got {type(_raw).__name__}")
+        from academic_core.domain.circuits.units import LENGTH as _LENGTH
+        if _raw.dimension != _LENGTH:
+            raise InvalidCircuitError(
+                f"{comp.ref}: MOSFET parameter {_k!r} has wrong dimension "
+                f"(got {_raw.format()}, need dimension {_LENGTH})")
+        _v = _raw.to_base()
+        if not _v.is_finite() or _v <= 0:
+            raise InvalidCircuitError(
+                f"{comp.ref}: MOSFET parameter {_k!r} must be finite and > 0")
+        _tox_wl[_k] = _v
     return MOSParams(
         polarity=polarity,
         Kp=base[PARAM_KP],
@@ -296,6 +319,9 @@ def extract_mosfet_params(comp: Component) -> MOSParams:
         Lambda=base[PARAM_LAMBDA],
         Phi=base[PARAM_PHI],
         Gamma=base[PARAM_GAMMA],
+        Tox=_tox_wl[PARAM_TOX],
+        W=_tox_wl[PARAM_W],
+        Le=_tox_wl[PARAM_LE],
     )
 
 

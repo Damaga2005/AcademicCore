@@ -401,14 +401,19 @@ def matriz_ac(sis: SistemaRapido, f_hz: float, x_op: list | None = None,
         # MOS2: capacidades de pequena senal (Meyer 2*C+solape en el OP +
         # uniones con Fc, como la pequena senal exacta)
         for d in sis.dispositivos:
-            if d.tipo == "M" and getattr(d.p, "model", "L1") == "L2":
+            if d.tipo == "M" and (getattr(d.p, "model", "L1") == "L2"
+                                  or getattr(d.p, "Tox", 0)):
                 from academic_core.domain.circuits.mna.rapido_no_lineal import (
                     _deplexion_f,
+                    _mos1_meyer_caps_f,
                     _mos2_meyer_caps_f,
                     _v as _vv3,
                 )
                 _s3 = 1.0 if d.p.polarity == "NMOS" else -1.0
-                _cmf = _mos2_meyer_caps_f(
+                _fn_meyer = (_mos2_meyer_caps_f
+                             if getattr(d.p, "model", "L1") == "L2"
+                             else _mos1_meyer_caps_f)
+                _cmf = _fn_meyer(
                     _vv3(_xo, d.idx[0]), _vv3(_xo, d.idx[1]),
                     _vv3(_xo, d.idx[2]), _vv3(_xo, d.idx[3]), d.p)
                 if _cmf is None:
@@ -813,7 +818,8 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
                        if (d.tipo == "Q" and d.p.con_cargas)
                        or (d.tipo == "D" and (d.p.Tt is not None or d.p.Cjo is not None
                                                or d.p.Cjsw is not None))
-                       or (d.tipo == "M" and getattr(d.p, "model", "L1") == "L2")]
+                       or (d.tipo == "M" and (getattr(d.p, "model", "L1") == "L2"
+                                               or getattr(d.p, "Tox", 0)))]
         if _idx_cargas:
             _a0c = (2.0 if metodo == "TR" else 1.0) / h
 

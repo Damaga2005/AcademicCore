@@ -1549,6 +1549,13 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
             for clave, nombre_sp in (("Lambda", "LAMBDA"), ("Phi", "PHI"), ("Gamma", "GAMMA")):
                 if b(clave) or not omite_nulos:
                     texto += f" {nombre_sp}={b(clave) or 0}"
+            if b("Tox") is not None:
+                texto += f" TOX={b('Tox')}"
+                if b("W") is not None and (b("W") != Decimal("0.0001")
+                                           or b("Le") != Decimal("0.0001")):
+                    aviso = (f"{comp.ref}: TOX de nivel 1 exportado sin W/L en la "
+                             "linea (KP del motor ya es total): ngspice usara "
+                             "W=L=100um para las capacidades Meyer")
             tipo = str(pr.get("polarity", "NMOS")).upper()
         elif t == "J" and None not in (b("Idss"), b("Vp")):
             vt = None

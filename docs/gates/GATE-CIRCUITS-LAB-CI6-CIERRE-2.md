@@ -244,3 +244,19 @@ paso evalua el residuo dos veces), lo que no se hace por rendimiento.
   portada (quedaria como trabajo futuro si se necesita).
 - Exportacion nativa del BJT: la tarjeta ahora incluye las cargas
   (TF/TR/CJE/VJE/MJE/CJC/VJC/MJC/FC/XTF/VTF/ITF/PTF), antes ausentes.
+
+
+## 12. Adenda 2026-12-15 (VI): Meyer de nivel 1
+
+- **Meyer MOS nivel 1 CERRADO** (transitorio exacto/rapido y AC): con
+  TOX explicito en tarjeta (sin TOX, ngspice anula el factor de oxido y
+  no hay cargas Meyer), von1 con la expansion linealizada de
+  mos1load.c (sarg distinto del de MOS2), vdsat1 = max(vgst, 0) y el
+  mismo DEVqmeyer. Parametros Tox/W/Le opcionales en el extractor L1
+  (grupo completo o nada); la tarjeta .MODEL con TOX los siembra desde
+  la instancia. Oráculos: capacidades contra `@m1[cgs/cgd/cgb]` de
+  ngspice 47 (NMOS y PMOS, todos los digitos impresos: 2*C+solape);
+  transitorio exacto contra ngspice (BE h=1 ns, flancos suaves: error
+  de truncacion < 0,05 V en el drenador); rapido-vs-exacto a 6e-7 V.
+  Sin TOX el nivel 1 sigue estatico en transitorio, como hasta ahora
+  (declarado en el extractor y en la dinamica AC).

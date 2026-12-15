@@ -638,3 +638,46 @@ def mos2_von(vd, vg, vs, vb, p, ctx):
         return None if op is None else op[8]
     except (Overflow, InvalidOperation, ZeroDivisionError):
         return None
+
+
+def mos1_meyer_caps(vd, vg, vs, vb, p, ctx):
+    """(capgs, capgd, capgb) de Meyer de nivel 1 (sin solapes), o None.
+
+    von1 con la expansion linealizada de mos1load.c (sarg distinto del de
+    MOS2), vdsat1 = max(vgst, 0); Cox total = 3.9*eps0/Tox * W * Le.
+    Requiere Tox > 0 (sin TOX, ngspice anula el factor de oxido)."""
+    try:
+        s = _sign(p.polarity)
+        vds0 = ctx.multiply(s, ctx.subtract(vd, vs))
+        if vds0 < 0:
+            inv = mos1_meyer_caps(vs, vg, vd, vb, p, ctx)
+            if inv is None:
+                return None
+            return (inv[1], inv[0], inv[2])
+        if p.Tox <= 0 or p.W <= 0 or p.Le <= 0 or p.Phi <= 0:
+            return None
+        lvgs = ctx.multiply(s, ctx.subtract(vg, vs))
+        lvbs = ctx.multiply(s, ctx.subtract(vb, vs))
+        if lvbs <= 0:
+            _arg = ctx.subtract(p.Phi, lvbs)
+            if _arg <= 0:
+                return None
+            sarg = ctx.sqrt(_arg)
+        else:
+            _sphi = ctx.sqrt(p.Phi)
+            sarg = ctx.subtract(_sphi, ctx.divide(lvbs, ctx.multiply(Decimal(2), _sphi)))
+            if sarg < 0:
+                sarg = _ZERO
+        von = ctx.add(p.Vto, ctx.multiply(p.Gamma,
+                                          ctx.subtract(sarg, ctx.sqrt(p.Phi))))
+        vgst = ctx.subtract(lvgs, von)
+        vdsat = vgst if vgst > 0 else _ZERO
+        vgd = ctx.subtract(lvgs, vds0)
+        cox_t = ctx.multiply(ctx.divide(ctx.multiply(Decimal("3.9"), _EPS0), p.Tox),
+                             ctx.multiply(p.W, p.Le))
+        caps = _qmeyer(lvgs, vgd, von, vdsat, p.Phi, cox_t, ctx)
+        if not all(v.is_finite() for v in caps):
+            return None
+        return caps
+    except (Overflow, InvalidOperation, ZeroDivisionError):
+        return None

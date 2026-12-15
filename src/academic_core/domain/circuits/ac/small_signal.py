@@ -873,6 +873,18 @@ def solve_small_signal_ac(
             elif din:
                 s = 1 if mp.polarity == "NMOS" else -1
                 add_caps(c, capacidades.de_mos(din, s * (vb0 - vd0), s * (vb0 - vs0)))
+            if getattr(mp, "model", "L1") == "L1" and mp.Tox > 0:
+                # Meyer de nivel 1 (2*C en el OP, como L2) sobre lo anterior
+                from academic_core.domain.circuits.mna.mosfet_nivel2 import (
+                    mos1_meyer_caps,
+                )
+                _cm1 = mos1_meyer_caps(vd0, vg0, vs0, vb0, mp, ctx)
+                if _cm1 is None:
+                    return SmallSignalACResult(
+                        status=ACStatus.DIVERGED,
+                        diagnostics=(f"{c.ref}: Meyer (L1) no finito en el OP",))
+                add_caps(c, [("G", "S", 2 * _cm1[0]), ("G", "D", 2 * _cm1[1]),
+                             ("G", "B", 2 * _cm1[2])])
         elif t == "J":
             try:
                 jp = extract_jfet_params(c)

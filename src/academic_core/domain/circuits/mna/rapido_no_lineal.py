@@ -139,7 +139,8 @@ def _params_mos(comp):
                   Vtsub=float(p.Vtsub), Nfs=float(p.Nfs))
     return _F(polarity=p.polarity, Kp=float(p.Kp), Vto=float(p.Vto),
               Lambda=float(p.Lambda), Phi=float(p.Phi), Gamma=float(p.Gamma),
-              model=p.model, N=float(p.N), Ut=float(p.Ut))
+              model=p.model, N=float(p.N), Ut=float(p.Ut),
+              Tox=float(p.Tox), W=float(p.W), Le=float(p.Le))
 
 
 def _params_jfet(comp):
@@ -1065,6 +1066,38 @@ def _mos2_meyer_caps_f(vd, vg, vs, vb, p):
     return caps
 
 
+def _mos1_meyer_caps_f(vd, vg, vs, vb, p):
+    """(capgs, capgd, capgb) de Meyer de nivel 1 flotantes (sin solapes)."""
+    s = 1.0 if p.polarity == "NMOS" else -1.0
+    vds0 = s * (vd - vs)
+    if vds0 < 0:
+        inv = _mos1_meyer_caps_f(vs, vg, vd, vb, p)
+        if inv is None:
+            return None
+        return (inv[1], inv[0], inv[2])
+    if not p.Tox or not p.W or not p.Le or not p.Phi:
+        return None
+    lvgs = s * (vg - vs)
+    lvbs = s * (vb - vs)
+    if lvbs <= 0:
+        _arg = p.Phi - lvbs
+        if _arg <= 0:
+            return None
+        sarg = math.sqrt(_arg)
+    else:
+        _sphi = math.sqrt(p.Phi)
+        sarg = max(_sphi - lvbs / (2.0 * _sphi), 0.0)
+    von = p.Vto + p.Gamma * (sarg - math.sqrt(p.Phi))
+    vgst = lvgs - von
+    vdsat = vgst if vgst > 0 else 0.0
+    vgd = lvgs - vds0
+    cox_t = (3.9 * 8.854214871e-12 / p.Tox) * p.W * p.Le
+    caps = _qmeyer_f(lvgs, vgd, von, vdsat, p.Phi, cox_t)
+    if not all(math.isfinite(v) for v in caps):
+        return None
+    return caps
+
+
 def _mos_charge_state_f(vd, vg, vs, vb, p, prev):
     """Como `transient._mos_charge_state` (Decimal) pero flotante."""
     s = 1.0 if p.polarity == "NMOS" else -1.0
@@ -1073,7 +1106,8 @@ def _mos_charge_state_f(vd, vg, vs, vb, p, prev):
     vgb_n = s * (vg - vb)
     vbd_n = s * (vb - vd)
     vbs_n = s * (vb - vs)
-    cm = _mos2_meyer_caps_f(vd, vg, vs, vb, p)
+    cm = (_mos2_meyer_caps_f(vd, vg, vs, vb, p) if p.model == "L2"
+          else _mos1_meyer_caps_f(vd, vg, vs, vb, p))
     if cm is None:
         return None
     fc = p.Fc if p.Fc is not None else 0.5
@@ -1081,7 +1115,7 @@ def _mos_charge_state_f(vd, vg, vs, vb, p, prev):
                if p.Cbd and p.Ad else (0.0, 0.0))
     qbs, cbs = (_deplexion_f(vbs_n, p.Cbs * p.As, p.Pb, p.Mj, fc)
                if p.Cbs and p.As else (0.0, 0.0))
-    ov = (p.Cgso * p.W, p.Cgdo * p.W, p.Cgbo * p.Le)
+    ov = ((p.Cgso or 0.0) * p.W, (p.Cgdo or 0.0) * p.W, (p.Cgbo or 0.0) * p.Le)
     vs_n = (vgs_n, vgd_n, vgb_n)
     if prev is None:
         q_prev = tuple((2.0 * cm[k] + ov[k]) * vs_n[k] for k in range(3))

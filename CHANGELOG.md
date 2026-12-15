@@ -259,6 +259,10 @@
 ## 2026-12-12 — AerospaceLab: módulos por tema de spacecraft_systems (223ª capa)
 
 - Partición del archivo monolítico de sistemas de nave en módulos por tema (`spacecraft_*`, `contact_scheduling`, `optical_pat`, `gnss_ins_navigation`, `mission_operations`, `launch_ascent`) con `spacecraft_systems.py` como fachada re-exportadora; sin cambio de comportamiento. Puertas sin cambios (14 + 51).
+## 2026-12-15 (V) — Circuitos: Meyer de nivel 1
+
+- **Cargas Meyer del MOSFET de nivel 1** en el transitorio exacto y rápido y en la AC, con TOX explícito en tarjeta (sin TOX no hay cargas, como en ngspice): validado contra ngspice 47 en capacidades (@cgs/@cgd/@cgb, NMOS y PMOS) y en transitorio a nivel de motor.
+
 ## 2026-12-15 (IV) — Circuitos: PTF en AC
 
 - **Exceso de fase (PTF)** del Gummel-Poon en la AC exacta y rápida: factor de fase sobre gm como en bjtacld.c, validado contra ngspice 47 (0,0000 dB en la muestra). En transitorio queda declarado no modelado (el exacto devuelve INVALID; el rápido rehúsa y cae a él).

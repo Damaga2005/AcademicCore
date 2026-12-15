@@ -91,6 +91,7 @@ from academic_core.domain.circuits.mna.mosfet import (
     mos_terminal_currents,
 )
 from academic_core.domain.circuits.mna.mosfet_nivel2 import (
+    mos1_meyer_caps,
     mos2_junction_charges,
     mos2_meyer_caps,
     mos2_von,
@@ -817,7 +818,8 @@ class _TransientSystem:
         # MOS L2 con cargas de transitorio (Meyer + uniones de sustrato,
         # puerto de mos2load.c); L1/EKV siguen estaticos (declarado)
         self.mos_charge_models = {ref: mp for ref, mp in self.mos_models.items()
-                                  if mp.model == MODEL_L2}
+                                  if mp.model == MODEL_L2
+                                  or (mp.model == "L1" and mp.Tox > 0)}
 
         self.jfet_list = sorted(
             (c for c in problem.circuit.components
@@ -930,7 +932,8 @@ class _TransientSystem:
         vgb_n = ctx.multiply(s, ctx.subtract(vg, vb))
         vbd_n = ctx.multiply(s, ctx.subtract(vb, vd))
         vbs_n = ctx.multiply(s, ctx.subtract(vb, vs))
-        cm = mos2_meyer_caps(vd, vg, vs, vb, mp, ctx)
+        cm = (mos2_meyer_caps(vd, vg, vs, vb, mp, ctx) if mp.model == MODEL_L2
+              else mos1_meyer_caps(vd, vg, vs, vb, mp, ctx))
         if cm is None:
             return None
         jc = mos2_junction_charges(vbd_n, vbs_n, mp, ctx)
