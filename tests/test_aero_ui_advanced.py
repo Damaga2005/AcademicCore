@@ -3732,6 +3732,98 @@ def test_panel_cr3bp_richardson(panel):
     assert r is not None and r.residual_half_period < 0.15
     assert abs(float(r.x0) - 0.82384466) < 1e-3
 
+def test_globe_conversiones_desde_media(panel):
+    import math
+
+    from academic_core.ui.aero_orbit_geometry import (
+        _altitude_extremes,
+        _altitude_from_mean_km,
+        _eccentric_anomaly_from_mean_deg,
+        _flight_path_angle_deg_kepler,
+        _flight_path_angle_from_mean_deg,
+        _mean_anomaly_deg,
+        _radial_velocity_from_mean_km_s,
+        _radial_velocity_km_s_kepler,
+        _radius_from_eccentric_km,
+        _radius_from_mean_km,
+        _speed_from_mean_km_s,
+        _speed_km_s_kepler,
+        _time_between_true_anomalies_s,
+        _transverse_velocity_from_mean_km_s,
+        _transverse_velocity_km_s_kepler,
+    )
+
+    radii = [6778000.0] * 8
+    assert _radius_from_mean_km(
+        0.0, 0.2, radii) == pytest.approx(6778.0 * 0.8, rel=1e-12)
+    assert _radius_from_mean_km(
+        180.0, 0.2, radii) == pytest.approx(6778.0 * 1.2, rel=1e-12)
+    assert _altitude_from_mean_km(
+        0.0, 0.2, radii) == pytest.approx(6778.0 * 0.8 - 6371.0,
+                                               rel=1e-12)
+    assert _radial_velocity_from_mean_km_s(0.0, 0.2, radii) == 0.0
+    assert _flight_path_angle_from_mean_deg(0.0, 0.2, radii) == 0.0
+    n_rad = math.sqrt(398600.4418 / 6778.0 ** 3)
+    assert _speed_from_mean_km_s(
+        0.0, 0.2, radii) == pytest.approx(
+        math.sqrt(398600.4418 / 6778.0) * math.sqrt(1.5), rel=1e-12)
+    assert _time_between_true_anomalies_s(
+        0.0, 180.0, 0.2, radii) == pytest.approx(
+        math.pi / n_rad, rel=1e-12)
+    assert _time_between_true_anomalies_s(
+        350.0, 10.0, 0.0, radii) == pytest.approx(
+        math.radians(20.0) / n_rad, rel=1e-12)
+    for m_deg in (40.0, 200.0, 320.0):
+        e_deg = _eccentric_anomaly_from_mean_deg(m_deg, 0.2)
+        assert _radius_from_mean_km(
+            m_deg, 0.2, radii) == pytest.approx(
+            _radius_from_eccentric_km(e_deg, 0.2, radii), rel=1e-12)
+        assert _radial_velocity_from_mean_km_s(
+            m_deg, 0.2, radii) == pytest.approx(
+            _radial_velocity_km_s_kepler(e_deg, 0.2, radii),
+            rel=1e-12, abs=1e-12)
+        assert _transverse_velocity_from_mean_km_s(
+            m_deg, 0.2, radii) == pytest.approx(
+            _transverse_velocity_km_s_kepler(e_deg, 0.2, radii), rel=1e-12)
+        assert _speed_from_mean_km_s(
+            m_deg, 0.2, radii) == pytest.approx(
+            _speed_km_s_kepler(e_deg, 0.2, radii), rel=1e-12)
+        assert _flight_path_angle_from_mean_deg(
+            m_deg, 0.2, radii) == pytest.approx(
+            _flight_path_angle_deg_kepler(e_deg, 0.2, radii),
+            rel=1e-12, abs=1e-12)
+    assert _radius_from_mean_km(90.0, 1.0, radii) is None
+    assert _altitude_from_mean_km(90.0, None, radii) is None
+    assert _radial_velocity_from_mean_km_s(90.0, 0.2, None) is None
+    assert _time_between_true_anomalies_s(0.0, 90.0, 1.0, radii) is None
+    from academic_core.ui.aero_globe_widget import _GlobeWidget
+
+    w = _GlobeWidget()
+    m_h = _mean_anomaly_deg(w.track_points, w._track_radii)
+    e_h = _altitude_extremes(w._track_radii)[2]
+    e_anom = _eccentric_anomaly_from_mean_deg(m_h, e_h)
+    assert _radius_from_mean_km(
+        m_h, e_h, w._track_radii) == pytest.approx(
+        _radius_from_eccentric_km(e_anom, e_h, w._track_radii),
+        rel=1e-12, abs=1e-9)
+    from academic_core.ui.aero_advanced import (
+        _altitude_from_mean_km as shim_alt,
+        _flight_path_angle_from_mean_deg as shim_g,
+        _radial_velocity_from_mean_km_s as shim_vr,
+        _radius_from_mean_km as shim_r,
+        _speed_from_mean_km_s as shim_v,
+        _time_between_true_anomalies_s as shim_dt,
+        _transverse_velocity_from_mean_km_s as shim_vt,
+    )
+
+    assert shim_r is _radius_from_mean_km
+    assert shim_alt is _altitude_from_mean_km
+    assert shim_vr is _radial_velocity_from_mean_km_s
+    assert shim_vt is _transverse_velocity_from_mean_km_s
+    assert shim_v is _speed_from_mean_km_s
+    assert shim_g is _flight_path_angle_from_mean_deg
+    assert shim_dt is _time_between_true_anomalies_s
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
