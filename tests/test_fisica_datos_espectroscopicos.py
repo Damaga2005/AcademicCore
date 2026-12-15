@@ -3090,3 +3090,24 @@ def test_alh26_sexto_dominio_declarado():
     assert "v<=1" in dx.PROCEDENCIA_ALH26_SEXTO["dominio"]
     assert dx.ALH26_SEXTO_CRUDOS_CM1["A1"] == pytest.approx(1683.5301, abs=0.01)
     assert dx.ALH26_SEXTO_CRUDOS_CM1["A6"] == 0.0 and dx.ALH26_SEXTO_CRUDOS_CM1["A7"] == 0.0
+
+
+def test_nah_sexto_desde_exomol():
+    # Extension a sexto orden en dominio bajo (rotacional jj^7 sobre v<=2/J<=10;
+    # vibracional grado 5 sobre v<=6 como en cuarto): niveles spot del fichero
+    # Rivlin (NaH) y transicion R(0) por el motor de sexto orden.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_nah_sexto_cm1(1, 1) == pytest.approx(1142.499841, abs=0.05)
+    assert dx.nivel_nah_sexto_cm1(0, 1) == pytest.approx(9.668285, abs=0.05)
+    r = _calc("niveles_moleculares_sexto_orden", dx.entrada_nah_sexto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(1142.499841, abs=0.05)
+
+
+def test_nah_sexto_dominio_declarado():
+    # Dominio bajo v<=2/J<=10 validado (vibracional grado 5 sobre v<=6), como el NaH a cuarto orden.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_NAH_SEXTO["residuo_max_cm1_dominio_v2_J10"] == pytest.approx(0.09360730748085189, rel=1e-9)
+    assert "v<=2" in dx.PROCEDENCIA_NAH_SEXTO["dominio"]
+    assert dx.NAH_SEXTO_CRUDOS_CM1["A1"] == pytest.approx(1171.7452, abs=0.01)
+    assert dx.NAH_SEXTO_CRUDOS_CM1["A6"] == 0.0 and dx.NAH_SEXTO_CRUDOS_CM1["A7"] == 0.0
