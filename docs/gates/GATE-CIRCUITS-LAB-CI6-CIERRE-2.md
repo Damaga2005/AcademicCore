@@ -199,3 +199,31 @@ nivel de paso bajo de ~6,9 s a ~3,1 s por 10^4 pasos TR perfilado). La
 puerta TRAN queda fallando con el umbral del spec intacto: cerrarla
 exigiria cambiar la verificacion de residuo del Newton flotante (hoy cada
 paso evalua el residuo dos veces), lo que no se hace por rendimiento.
+
+
+## 10. Adenda 2026-12-15 (IV): cargas Meyer MOS2 y clamp de vdsat
+
+- **Meyer + uniones MOS2 en transitorio CERRADO** (exacto y rapido): puerto
+  de DEVqmeyer (devsup.c) y de las cargas de deplexion B-D/B-S de
+  mos2load.c, con la actualizacion incremental de ngspice
+  (Q = Qprev + (V-Vprev)*(C(x)+C(previo)+solape); arranque TRANOP
+  (2C+solape)*V), sellos de carga en los jacobianos de ambos motores y
+  continuidad entre trozos (dyn_qm / dyn_qf). El MOS de nivel 1 sigue
+  estatico en transitorio (declarado). Oráculos: capacidades Meyer
+  contra `@m1[cgs/cgd/cgb]` de ngspice (2*C+solape a ~0,1-0,5%);
+  transitorio exacto contra ngspice (flancos suaves de 100 ns: error
+  0,039 V en el drenador, truncacion BE); rapido-vs-exacto a 6e-7 V.
+  **AC con Meyer**: 2*C(x)+solape en el OP en la pequena senal exacta y
+  en la matriz rapida (el factor 2 es el estado0+estado1 de mos2load
+  en modo AC, medido en ngspice).
+- **Clamp de vdsat coherente**: cuando la vdsat de Grove se recorta a 0,
+  las derivadas dsdvgs/dsdvbs se anulan (como en la rama argv<=0) en
+  ambos puertos. ngspice deja las derivadas sin anular tras MAX(vdsat,0)
+  (su gm sale negativo ahi, medido: -3,6e-5 en el sonda historico); su
+  Newton lo tolera por tolerancia de actualizacion y el nuestro exige
+  descenso de residuo, con lo que el transitorio Meyer no convergia en
+  el flanco (W=100 um, h=2 ns DIVERGED -> COMPLETED tras el arreglo).
+  Desviacion declarada: en esa region de clamp, nuestro gm AC es 0
+  donde ngspice reporta el artefacto negativo.
+- Limitacion fetlim de ngspice (DEVfetlim) portada al Newton del driver
+  exacto para los MOS con cargas (alpha inicial acotado en VGS/VGD).

@@ -259,6 +259,11 @@
 ## 2026-12-12 — AerospaceLab: módulos por tema de spacecraft_systems (223ª capa)
 
 - Partición del archivo monolítico de sistemas de nave en módulos por tema (`spacecraft_*`, `contact_scheduling`, `optical_pat`, `gnss_ins_navigation`, `mission_operations`, `launch_ascent`) con `spacecraft_systems.py` como fachada re-exportadora; sin cambio de comportamiento. Puertas sin cambios (14 + 51).
+## 2026-12-15 (III) — Circuitos: cargas Meyer MOS2 en transitorio y AC
+
+- **Meyer + uniones de sustrato MOS2 en el transitorio** exacto y rápido (con la actualización incremental de ngspice y continuidad entre trozos) y **capas Meyer en la AC** de ambos caminos (2·C+solape en el OP). Validado contra ngspice 47 en capacidades (@cgs/@cgd/@cgb) y en transitorio a nivel de motor.
+- **Derivadas coherentes en el clamp de vdsat** de MOS2 (gm/gds/gmb consistentes con ID=0 en la región recortada, en ambos puertos) y limitación fetlim en el Newton del transitorio exacto para MOS con cargas.
+
 ## 2026-12-15 (II) — Circuitos: CJSW del diodo y XTF del GP
 
 - **Capacidad lateral del diodo (CJSW×PJ)** en el transitorio exacto y rápido y en la AC de ambos caminos, con mapeo SPICE (perímetro de instancia o de tarjeta; sin PJ no hay término, como en ngspice) y soporte en las variantes de diodo. Validado contra ngspice 47 a nivel de motor.
