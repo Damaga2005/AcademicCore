@@ -564,3 +564,10 @@ Balance armónico biomodo derivado en esta ronda: series en s con dos frecuencia
 
 Veredicto: la serie biomodo tal como está planteada (normalización planar a_11=\u22121) degenera a la rama vertical y no produce un guess Richardson utilizable para las halos de la capa 266; no se afirma ningún coeficiente. La vía verificada sigue siendo la continuación con Az fija (capa 266) con guesses lineal (268) y de tercer orden de pitchfork (270). Las puertas siguen en NO CERTIFICADO (14 + 51).
 
+
+## Trigésimo quinta ronda (2026-12-15): coeficientes de Richardson vía fuente secundaria, transcripción no fiable; veredicto diferido
+
+Localizada una fuente secundaria abierta que deriva la solución analítica de tercer orden equivalente (arXiv:2401.14697, «Bifurcation Mechanism of Quasi-Halo Orbit from Lissajous Orbit»): su ecuación (26) da la serie con parámetros (α planar, β vertical, η de acoplamiento), la ecuación de bifurcación (29) Δ(α,β,η)=0 fija η(α,β) —para halo β=0— y el Apéndice A lista las fórmulas de coeficientes en términos de intermedios s_ij/t_i definidos en su sección 3 (ecs. (21)-(25), con el acoplamiento z_ijkm = η x_ijkm en el armónico planar). La extracción de texto del PDF aplana fracciones y símbolos (\u03d6/ω unificados, subíndices perdidos), de modo que transcribir el apéndice completo introduce riesgo de error no detectable sin el original legible; y la estructura confirma el diagnóstico de las rondas 32-34: con la normalización planar la serie biomodo exige la condición de resonancia de tercer orden para cerrar.
+
+Veredicto: no se transcriben coeficientes desde una extracción degradada ni se afirma una serie de Richardson derivada. La vía verificada del motor sigue siendo la continuación con Az fija (capa 266) con guesses lineal (268) y de tercer orden de pitchfork (270), todos con residuo medido. Las puertas siguen en NO CERTIFICADO (14 + 51).
+
