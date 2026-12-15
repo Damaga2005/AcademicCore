@@ -1491,3 +1491,26 @@ def test_co18_dominio_declarado():
     assert "v<=9" in dx.PROCEDENCIA_CO18_EXOMOL["dominio"]
     assert "12C18O" in dx.PROCEDENCIA_CO18_EXOMOL["isotopologo"]
     assert dx.CO18_CRUDOS_CM1["A1"] == pytest.approx(2117.3968, abs=0.01)
+
+
+def test_mg25o_cuarto_desde_exomol():
+    # Niveles X transcritos LiTY (25Mg16O), dominio v<=4/J<=20:
+    # (1,1)=769.703463, (0,1)=1.125759, (1,0)=768.588122 cm-1. R(0) contra E(1,1).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_mg25o_cm1(1, 1) == pytest.approx(769.703463, abs=0.02)
+    assert dx.nivel_mg25o_cm1(0, 1) == pytest.approx(1.125759, abs=0.005)
+    assert dx.nivel_mg25o_cm1(1, 0) == pytest.approx(768.588122, abs=0.02)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_mg25o_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(769.703463, abs=0.02)
+
+
+def test_mg25o_dominio_declarado():
+    # Isotopologo 25Mg16O, distinto del 24Mg16O de la seccion 9.205.
+    # Dominio v<=4/J<=20 declarado (v=6 perturbado fuera del ajuste
+    # vibracional v<=5): fuera de el, residuo medido 219.29 cm-1 en v<=9/J<=40.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_MG25O_EXOMOL["residuo_max_cm1_dominio_v4_J20"] == pytest.approx(0.1261920030838155, rel=1e-9)
+    assert "v<=4" in dx.PROCEDENCIA_MG25O_EXOMOL["dominio"]
+    assert "25Mg16O" in dx.PROCEDENCIA_MG25O_EXOMOL["isotopologo"]
+    assert dx.MG25O_CRUDOS_CM1["A1"] == pytest.approx(775.9373, abs=0.01)
