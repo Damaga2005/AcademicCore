@@ -717,6 +717,14 @@ def _ac(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     from academic_core.domain.circuits.circuits.sim_transitorio import elige_motor
     motor, motivo = elige_motor(circuito, params.get("motor", "auto"))
     traza.anade("ASSUME", "AC", f"motor {motor}", motivo=motivo)
+    if motor == "rapido" and any(
+            c.type.upper() == "Q"
+            and (c.parameters or {}).get("Xtf") is not None
+            for c in circuito.components):
+        traza.anade("ASSUME", "AC", "motor exacto (pequeña señal)",
+                    motivo="XTF: el término cruzado dQbe/dVbc no está en la AC "
+                           "rápida; la exacta lo declara no soportado")
+        return _ac_pequena_senal(circuito, params, freqs, traza)
     if motor == "rapido":
         return _ac_rapido(circuito, params, freqs, traza)
     if {c.type.upper() for c in circuito.components} & {"D", "Q", "M", "J"}:

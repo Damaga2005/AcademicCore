@@ -99,7 +99,9 @@ EARLY = ("VAF", "VA")
 #: VAF/VAR/IKF/IKR, 0 o ausente = infinito (no se pasa al motor)
 GUMMEL_POON = {"Vaf": (("VAF", "VA"), False, "V"), "Var": (("VAR", "VB"), False, "V"),
                "Ikf": (("IKF", "IK"), True, "A"), "Ikr": (("IKR",), True, "A"),
-               "Ise": (("ISE",), True, "A"), "Isc": (("ISC",), True, "A")}
+               "Ise": (("ISE",), True, "A"), "Isc": (("ISC",), True, "A"),
+               "Xtf": (("XTF",), False, "1"), "Vtf": (("VTF",), False, "V"),
+               "Itf": (("ITF",), True, "A")}
 GP_CLAVES = frozenset(k for claves, _a, _u in GUMMEL_POON.values() for k in claves) | {"NE", "NC"}
 
 #: cargas de union (Gummel-Poon transitorio): entran en el motor como
@@ -418,7 +420,8 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
             if len(set(_cjos)) > 1:
                 raise EntradaInvalida(f"{ref}: CJO/CJ0/CJ (alias) con valores distintos")
             if _cjos and _cjos[0] < 0:
-                raise EntradaInvalida(f"{ref}: CJO = {_cjos[0]} < 0")
+                avisos.append(f"{ref}: parte dinámica no importada: "
+                              f"CJO = {_cjos[0]} < 0")
             if _cjos and _cjos[0] > 0:
                 params["Cjo"] = _q(_cjos[0] * area, "F")
                 if "Vj" not in params:

@@ -87,6 +87,9 @@ PARAM_MJC = "Mjc"
 PARAM_TF = "Tf"
 PARAM_TR = "Tr"
 PARAM_FC = "Fc"
+PARAM_XTF = "Xtf"
+PARAM_VTF = "Vtf"
+PARAM_ITF = "Itf"
 
 REQUIRED_PARAMS = frozenset({
     PARAM_POLARITY,
@@ -103,7 +106,8 @@ RBB_PARAMS = frozenset({PARAM_RBM, PARAM_IRB})
 #: optional junction charges for transient (and small-signal capacitance);
 #: the depletion groups go complete or not at all
 CHARGE_PARAMS = frozenset({PARAM_CJE, PARAM_VJE, PARAM_MJE, PARAM_CJC,
-                           PARAM_VJC, PARAM_MJC, PARAM_TF, PARAM_TR, PARAM_FC})
+                           PARAM_VJC, PARAM_MJC, PARAM_TF, PARAM_TR, PARAM_FC,
+                           PARAM_XTF, PARAM_VTF, PARAM_ITF})
 #: optional Gummel-Poon DC parameters; none = plain Ebers-Moll
 OPTIONAL_PARAMS = frozenset({PARAM_VAF, PARAM_VAR, PARAM_IKF, PARAM_IKR,
                              PARAM_ISE, PARAM_NE, PARAM_ISC, PARAM_NC}) | RBB_PARAMS | CHARGE_PARAMS
@@ -113,7 +117,9 @@ _OPTIONAL_DIMS = {PARAM_VAF: VOLTAGE, PARAM_VAR: VOLTAGE, PARAM_IKF: CURRENT,
                   PARAM_RBM: RESISTANCE, PARAM_IRB: CURRENT,
                   PARAM_CJE: CAPACITANCE, PARAM_VJE: VOLTAGE, PARAM_MJE: DIMENSIONLESS,
                   PARAM_CJC: CAPACITANCE, PARAM_VJC: VOLTAGE, PARAM_MJC: DIMENSIONLESS,
-                  PARAM_TF: TIME, PARAM_TR: TIME, PARAM_FC: DIMENSIONLESS}
+                  PARAM_TF: TIME, PARAM_TR: TIME, PARAM_FC: DIMENSIONLESS,
+                  PARAM_XTF: DIMENSIONLESS, PARAM_VTF: VOLTAGE,
+                  PARAM_ITF: CURRENT}
 
 
 @dataclass(frozen=True)
@@ -150,6 +156,9 @@ class BJTParams:
     Tf: Decimal | None = None   # second, > 0 (forward transit time)
     Tr: Decimal | None = None   # second, > 0 (reverse transit time)
     Fc: Decimal | None = None   # dimensionless, in (0, 1); None = 0.5 (ngspice)
+    Xtf: Decimal | None = None  # dimensionless, > 0 (bias dependence of Tf; with Tf)
+    Vtf: Decimal | None = None  # volt, > 0 (VBC factor of XTF; None = ovtf 0)
+    Itf: Decimal | None = None  # ampere, > 0 (high-current factor of XTF)
 
     @property
     def rb_modulated(self) -> bool:
@@ -256,6 +265,10 @@ def extract_bjt_params(comp: Component, *, allow_rbb: bool = False) -> BJTParams
         if k in base and not base[k] < 1:
             raise InvalidCircuitError(
                 f"{comp.ref}: BJT parameter {k!r} must be < 1, got {base[k]}")
+    if PARAM_XTF in params and PARAM_TF not in params:
+        raise InvalidCircuitError(
+            f"{comp.ref}: BJT parameter 'Xtf' needs 'Tf' with it (ngspice: XTF "
+            "only acts when TF != 0)")
     if PARAM_FC in base and not base[PARAM_FC] < 1:
         raise InvalidCircuitError(
             f"{comp.ref}: BJT parameter 'Fc' must be < 1, got {base[PARAM_FC]}")
@@ -295,6 +308,9 @@ def extract_bjt_params(comp: Component, *, allow_rbb: bool = False) -> BJTParams
         Tf=base.get(PARAM_TF),
         Tr=base.get(PARAM_TR),
         Fc=base.get(PARAM_FC),
+        Xtf=base.get(PARAM_XTF),
+        Vtf=base.get(PARAM_VTF),
+        Itf=base.get(PARAM_ITF),
     )
 
 
@@ -616,14 +632,17 @@ _IRB_XMIN = Decimal("1e-9")
 
 
 def bjt_charges(vc, vb, ve, p: BJTParams, ctx):
-    """((Qbe, Qbc), (Cbe, Cbc)) in forward (NPN) sign, or None if non-finite.
+    """((Qbe, Qbc), (Cbe, Cbc, Cross)) in forward (NPN) sign, or None.
 
-    Depletion charges of both junctions plus diffusion charges
-    `Tf·IF` / `Tr·IR` (without ngspice's XTF/VTF/ITF bias dependence of Tf,
-    which the importer refuses). Only meaningful when `p.con_cargas`."""
+    Depletion charges of both junctions plus diffusion charges. With
+    `Xtf` given (and Vf > 0) the forward diffusion charge carries ngspice's
+    XTF/VTF/ITF bias dependence (bjtload.c line652: argtf/arg2/arg3 with
+    ovtf = 1/(1.44·Vtf), including the 1/qb factor), and `Cross` is
+    dQbe/dV_R (the transcapacitance term of the same code, geqcb).
+    Only meaningful when `p.con_cargas`."""
     zero = Decimal(0)
     if not p.con_cargas:
-        return (zero, zero), (zero, zero)
+        return (zero, zero), (zero, zero, zero)
     try:
         vf, vr = _junction_voltages(vc, vb, ve, p, ctx)
         if_val, ir_val = bjt_injection_currents(vc, vb, ve, p, ctx)
@@ -635,13 +654,46 @@ def bjt_charges(vc, vb, ve, p: BJTParams, ctx):
                     if p.Cje is not None else (zero, zero))
         qjc, cjc = (depletion_charge(vr, p.Cjc, p.Vjc, p.Mjc, fc, ctx)
                     if p.Cjc is not None else (zero, zero))
-        qbe = ctx.add(qje, ctx.multiply(p.Tf, if_val)) if p.Tf is not None else qje
+        cross = zero
+        if p.Tf is not None:
+            if p.Xtf is not None and vf > 0:
+                w, dw_f, dw_r = _inverse_qb(vf, vr, if_val, ir_val, gf, gr, p, ctx)
+                ovtf = (ctx.divide(Decimal(1),
+                                   ctx.multiply(Decimal("1.44"), p.Vtf))
+                        if p.Vtf is not None else zero)
+                argtf = p.Xtf
+                if ovtf != 0:
+                    argtf = ctx.multiply(argtf, ctx.exp(ctx.multiply(vr, ovtf)))
+                arg2 = argtf
+                if p.Itf is not None:
+                    _den = ctx.add(if_val, p.Itf)
+                    _temp = ctx.divide(if_val, _den) if _den != 0 else zero
+                    argtf = ctx.multiply(argtf, ctx.multiply(_temp, _temp))
+                    arg2 = ctx.multiply(argtf, ctx.subtract(Decimal(3),
+                                                            ctx.add(_temp, _temp)))
+                arg3 = ctx.multiply(ctx.multiply(if_val, argtf), ovtf)
+                _uno_arg = ctx.add(Decimal(1), argtf)
+                qdiff = ctx.multiply(p.Tf, ctx.multiply(
+                    ctx.multiply(if_val, _uno_arg), w))
+                cdiff = ctx.multiply(p.Tf, ctx.add(
+                    ctx.multiply(ctx.multiply(gf, ctx.add(Decimal(1), arg2)), w),
+                    ctx.multiply(ctx.multiply(if_val, _uno_arg), dw_f)))
+                cross = ctx.multiply(p.Tf, ctx.add(
+                    ctx.multiply(arg3, w),
+                    ctx.multiply(ctx.multiply(if_val, _uno_arg), dw_r)))
+            else:
+                qdiff = ctx.multiply(p.Tf, if_val)
+                cdiff = ctx.multiply(p.Tf, gf)
+            qbe = ctx.add(qje, qdiff)
+            cbe = ctx.add(cje, cdiff)
+        else:
+            qbe = qje
+            cbe = cje
         qbc = ctx.add(qjc, ctx.multiply(p.Tr, ir_val)) if p.Tr is not None else qjc
-        cbe = ctx.add(cje, ctx.multiply(p.Tf, gf)) if p.Tf is not None else cje
         cbc = ctx.add(cjc, ctx.multiply(p.Tr, gr)) if p.Tr is not None else cjc
-        if not all(v.is_finite() for v in (qbe, qbc, cbe, cbc)):
+        if not all(v.is_finite() for v in (qbe, qbc, cbe, cbc, cross)):
             return None
-        return (qbe, qbc), (cbe, cbc)
+        return (qbe, qbc), (cbe, cbc, cross)
     except (Overflow, InvalidOperation):
         return None
 

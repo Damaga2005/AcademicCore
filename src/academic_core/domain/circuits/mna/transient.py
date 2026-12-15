@@ -1273,7 +1273,7 @@ class _TransientSystem:
                 ch = bjt_charges(vc, vb, ve, bp, ctx)
                 if ch is None:
                     return None
-                (_q, (cbe_q, cbc_q)) = ch
+                (_q, (cbe_q, cbc_q, cross_q)) = ch
                 a0q = chg[ref][0]
                 # charge-current stamps: BE between B-E, BC between B-C
                 # (the polarity signs cancel, as in the residual derivation)
@@ -1287,6 +1287,21 @@ class _TransientSystem:
                     if ip is not None and inn is not None:
                         rows[ip][inn] = ctx.subtract(rows[ip][inn], geq)
                         rows[inn][ip] = ctx.subtract(rows[inn][ip], geq)
+                if cross_q:
+                    # transcapacidad XTF dQbe/dVbc (filas B/E, columnas B/C;
+                    # los signos de polaridad se cancelan como en el diagonal)
+                    gx = ctx.multiply(a0q, cross_q)
+                    ib_, ie_, ic_ = (self.b_index[ref], self.e_index[ref],
+                                     self.c_index[ref])
+                    if ib_ is not None:
+                        rows[ib_][ib_] = ctx.add(rows[ib_][ib_], gx)
+                        if ic_ is not None:
+                            rows[ib_][ic_] = ctx.subtract(rows[ib_][ic_], gx)
+                    if ie_ is not None:
+                        if ib_ is not None:
+                            rows[ie_][ib_] = ctx.subtract(rows[ie_][ib_], gx)
+                        if ic_ is not None:
+                            rows[ie_][ic_] = ctx.add(rows[ie_][ic_], gx)
             for ref in self.mos_models:
                 mp = self.mos_models[ref]
                 pins = self.by_ref[ref].pins
@@ -1722,7 +1737,7 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
                 tuple(diagnostics) + (
                     f"{ref}: junction charges non-finite at t=0",),
                 _prov(TransientStatus.INVALID, 0), stats)
-        (qbe0, qbc0), (cbe0, cbc0) = ch0
+        (qbe0, qbc0), (cbe0, cbc0, _x_0) = ch0
         if bp.polarity == "NPN":
             vf0, vr0 = ctx.subtract(vb0, ve0), ctx.subtract(vb0, vc0)
         else:
@@ -1831,7 +1846,7 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
                         return _fail(TransientStatus.INVALID, tuple(diagnostics) + (
                             f"{ref}: junction charges non-finite at continuation",),
                             _prov(TransientStatus.INVALID, 0), stats)
-                    (qbe_c, qbc_c), (cbe_c, cbc_c) = ch_c
+                    (qbe_c, qbc_c), (cbe_c, cbc_c, _x_c) = ch_c
                     if bp.polarity == "NPN":
                         vf_c, vr_c = (ctx.subtract(vb_c, ve_c),
                                       ctx.subtract(vb_c, vc_c))
@@ -2402,7 +2417,7 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
                 vb_a = system._x_of(x, system.b_index[ref])
                 ve_a = system._x_of(x, system.e_index[ref])
                 ch_a = bjt_charges(vc_a, vb_a, ve_a, bp, ctx)
-                (qbe_a, qbc_a), (cbe_a, cbc_a) = ch_a
+                (qbe_a, qbc_a), (cbe_a, cbc_a, _x_a) = ch_a
                 a0q, hist_be, hist_bc = chg_c[ref]
                 ibe_a = ctx.add(ctx.multiply(a0q, qbe_a), hist_be)
                 ibc_a = ctx.add(ctx.multiply(a0q, qbc_a), hist_bc)

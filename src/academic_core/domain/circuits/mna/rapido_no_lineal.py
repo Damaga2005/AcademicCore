@@ -53,6 +53,7 @@ class _F:
                  "Kp", "Vto", "Lambda", "Phi", "Gamma", "model", "N", "Ut",
                  "Idss", "Vp", "B", "Pb", "Is_g", "N_g", "Vt_g", "Rbm", "Irb",
                  "Cje", "Vje", "Mje", "Cjc", "Vjc", "Mjc", "Tf", "Tr", "Fc",
+                 "Xtf", "Vtf", "Itf",
                  "Tt", "Cjo", "Cjsw", "Vjsw", "Mjsw", "W", "Le", "Tox", "Uexp",
                  "Ucrit", "Vmax",
                  "Delta", "Xj", "Xd", "Neff", "U0", "Cgso", "Cgdo", "Cgbo",
@@ -116,7 +117,8 @@ def _params_bjt(comp):
               Ise=_f(p.Ise), Ne=_f(p.Ne), Isc=_f(p.Isc), Nc=_f(p.Nc),
               Rbm=_f(p.Rbm), Irb=_f(p.Irb), Cje=_f(p.Cje), Vje=_f(p.Vje),
               Mje=_f(p.Mje), Cjc=_f(p.Cjc), Vjc=_f(p.Vjc), Mjc=_f(p.Mjc),
-              Tf=_f(p.Tf), Tr=_f(p.Tr), Fc=_f(p.Fc))
+              Tf=_f(p.Tf), Tr=_f(p.Tr), Fc=_f(p.Fc), Xtf=_f(p.Xtf),
+              Vtf=_f(p.Vtf), Itf=_f(p.Itf))
 
 
 def _params_mos(comp):
@@ -384,9 +386,9 @@ def _deplexion_f(v, cjo, vj, m, fc):
 
 
 def _bjt_cargas_f(vc, vb, ve, p):
-    """((Qbe, Qbc), (Cbe, Cbc)) flotante en signo forward, o None si no finito."""
+    """((Qbe, Qbc), (Cbe, Cbc, Cross)) flotante en signo forward, o None."""
     if not p.con_cargas:
-        return (0.0, 0.0), (0.0, 0.0)
+        return (0.0, 0.0), (0.0, 0.0, 0.0)
     iny = _bjt_inyeccion_f(vc, vb, ve, p)
     if iny is None:
         return None
@@ -394,13 +396,37 @@ def _bjt_cargas_f(vc, vb, ve, p):
     fc = p.Fc if p.Fc is not None else 0.5
     qje, cje = _deplexion_f(vf, p.Cje or 0.0, p.Vje or 1.0, p.Mje or 0.0, fc) if p.Cje else (0.0, 0.0)
     qjc, cjc = _deplexion_f(vr, p.Cjc or 0.0, p.Vjc or 1.0, p.Mjc or 0.0, fc) if p.Cjc else (0.0, 0.0)
-    qbe = qje + (p.Tf * if_v if p.Tf is not None else 0.0)
+    cross = 0.0
+    if p.Tf is not None:
+        if p.Xtf is not None and vf > 0:
+            inv = _inversa_qb_f(vf, vr, if_v, ir_v, gf, gr, p)
+            if inv is None:
+                return None
+            w, dw_f, dw_r = inv
+            ovtf = 1.0 / (1.44 * p.Vtf) if p.Vtf is not None else 0.0
+            argtf = p.Xtf * _exp(vr * ovtf) if ovtf else p.Xtf
+            arg2 = argtf
+            if p.Itf is not None:
+                _den = if_v + p.Itf
+                _temp = if_v / _den if _den != 0 else 0.0
+                argtf = argtf * _temp * _temp
+                arg2 = argtf * (3.0 - 2.0 * _temp)
+            arg3 = if_v * argtf * ovtf
+            _uno = 1.0 + argtf
+            qbe = qje + p.Tf * if_v * _uno * w
+            cbe = cje + p.Tf * (gf * (1.0 + arg2) * w + if_v * _uno * dw_f)
+            cross = p.Tf * (arg3 * w + if_v * _uno * dw_r)
+        else:
+            qbe = qje + p.Tf * if_v
+            cbe = cje + p.Tf * gf
+    else:
+        qbe = qje
+        cbe = cje
     qbc = qjc + (p.Tr * ir_v if p.Tr is not None else 0.0)
-    cbe = cje + (p.Tf * gf if p.Tf is not None else 0.0)
     cbc = cjc + (p.Tr * gr if p.Tr is not None else 0.0)
-    if not all(math.isfinite(x) for x in (qbe, qbc, cbe, cbc)):
+    if not all(math.isfinite(x) for x in (qbe, qbc, cbe, cbc, cross)):
         return None
-    return (qbe, qbc), (cbe, cbc)
+    return (qbe, qbc), (cbe, cbc, cross)
 
 
 _IRB_A = 14.59025

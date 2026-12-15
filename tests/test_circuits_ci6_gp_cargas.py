@@ -105,3 +105,152 @@ def test_ac_bjt_cargas_rapido_contra_exacto():
     for (fr, mr), (_fe, me) in zip(rap.puntos, ex.puntos):
         assert abs(float(mr) - float(me)) <= 0.05, (
             f"a {fr} Hz: rápido {mr} dB frente a exacto {me} dB")
+
+
+def _params_xtf():
+    p = _params_cargas()
+    p.update({"Is": q("1e-15 A"), "Tf": q("100 ps"), "Vaf": q("100 V"),
+              "Ikf": q("10 mA"), "Xtf": q("10"), "Vtf": q("10 V"),
+              "Itf": q("1 mA")})
+    return p
+
+
+def test_xtf_cargas_fd_contra_formulas():
+    # diagonal y cruzado de bjt_charges contra diferencias finitas de Q:
+    # autocoherencia entre Q(vf,vr) y sus derivadas analiticas (Cbe, Cross)
+    from decimal import localcontext
+
+    from academic_core.domain.circuits.mna.bjt import (
+        bjt_charges,
+        extract_bjt_params,
+    )
+    from academic_core.domain.circuits.math.trig import make_context
+
+    p = extract_bjt_params(
+        Component("Q1", "Q", None, {"C": "c", "B": "b", "E": "0"}, _params_xtf()))
+    ctx = make_context()
+    with localcontext() as c:
+        c.prec = 60
+        vc, vb = D("5"), D("0.8")
+        (qbe, qbc), (cbe, cbc, cross) = bjt_charges(vc, vb, D(0), p, ctx)
+        h = D("1e-7")
+
+        def Q(vc_, vb_):
+            return bjt_charges(vc_, vb_, D(0), p, ctx)[0]
+
+        fdf = (Q(vc + h, vb + h)[0] - Q(vc - h, vb - h)[0]) / (2 * h)
+        fdr = (Q(vc - h, vb)[0] - Q(vc + h, vb)[0]) / (2 * h)
+        fdr_bc = (Q(vc - h, vb)[1] - Q(vc + h, vb)[1]) / (2 * h)
+        assert cross != 0
+        for fd, an in ((fdf, cbe), (fdr, cross), (fdr_bc, cbc)):
+            assert abs(fd - an) <= D("1e-9") * max(abs(an), D("1e-18")), (fd, an)
+
+
+def test_xtf_transitorio_rapido_contra_exacto():
+    from academic_core.domain.circuits.mna import rapido as R
+    from academic_core.domain.circuits.mna.transient import (
+        TransientConfig,
+        solve_transient,
+    )
+
+    c = Circuit("xtfrap")
+    c.add(Component("V1", "V", q("0 V"), {"+": "in", "-": "0"},
+                    {"wave": {"type": "pulse", "v1": q("0 V"), "v2": q("1 V"),
+                              "td": D("1e-6"), "tr": D("1e-9"), "tf": D("1e-9"),
+                              "width": D("5e-6"), "period": D("1e-5")}}))
+    c.add(Component("V2", "V", q("5 V"), {"+": "cc", "-": "0"}))
+    c.add(Component("R2", "R", q("10 kohm"), {"1": "in", "2": "b"}))
+    c.add(Component("R3", "R", q("1 kohm"), {"1": "cc", "2": "c"}))
+    cc = _params_xtf()
+    cc["Vt"] = q("25.85 mV")
+    c.add(Component("Q1", "Q", None, {"C": "c", "B": "b", "E": "0"}, cc))
+    sis = R.ensambla(c)
+    ini = R.estado_inicial(sis, "dc", t0=0.0)
+    tr = R.transitorio(sis, 2e-9, 10000, "BE", ini, 0.0)
+    cfg = TransientConfig("BE", D("20e-6"), D("2e-9"), D("2e-9"), D("2e-9"),
+                          D("1e-6"), D("1e-12"), False)
+    ex = solve_transient(c, cfg)
+    assert str(ex.status) == "TransientStatus.COMPLETED"
+    yr = tr.nudo("c")
+    ye = [float(v) for v in ex.node_trajectories["c"]]
+    assert len(yr) == len(ye)
+    peor = max(abs(a - b) for a, b in zip(yr, ye))
+    assert peor <= 1e-3, f"difieren hasta {peor} V"
+
+
+@pytest.mark.skipif(shutil.which("ngspice") is None and shutil.which("ngspice_con") is None,
+                    reason="ngspice no esta instalado")
+def test_xtf_cargas_contra_ngspice():
+    # nivel de carga: @q1[qbe/qbc/cqbe/cqbc] de ngspice en AC (las cargas se
+    # evaluan en MODEAC) contra bjt_charges en cuatro polarizaciones. La Vt
+    # nativa es la de ngspice a 27 C (k*300.15/q, constantes CODATA-2014 de
+    # spice_modelos): con 25.85 mV la corriente de inyeccion difiere ~1%.
+    import re
+    import subprocess
+    import tempfile
+    from decimal import localcontext
+    from pathlib import Path
+
+    from academic_core.domain.circuits.mna.bjt import (
+        bjt_charges,
+        extract_bjt_params,
+    )
+    from academic_core.domain.circuits.math.trig import make_context
+
+    p = _params_xtf()
+    p["Vt"] = q("25.864917007157467 mV")
+    pp = extract_bjt_params(Component("Q1", "Q", None, {"C": "c", "B": "b", "E": "0"}, p))
+    ctx = make_context()
+    exe = shutil.which("ngspice_con") or shutil.which("ngspice")
+    for vb, vc in (("0.8", "5"), ("0.7", "1"), ("0.9", "0.2"), ("0.6", "3")):
+        deck = (f"t\nVb b 0 {vb}\nVc c 0 {vc}\nQ1 c b 0 QMOD\n"
+                ".model QMOD NPN(IS=1e-15 BF=100 BR=1 NF=1 NR=1 TF=100p TR=10n VAF=100 IKF=10m "
+                "CJE=10p VJE=0.75 MJE=0.33 CJC=5p VJC=0.75 MJC=0.33 XTF=10 VTF=10 ITF=1m)\n"
+                ".ac lin 1 1k 1k\n.control\nrun\nprint @q1[cqbe] @q1[cqbc] @q1[qbe] @q1[qbc]\n.endc\n.end\n")
+        with tempfile.TemporaryDirectory() as td:
+            ruta = Path(td) / "c.cir"
+            ruta.write_text(deck, encoding="utf-8")
+            out = subprocess.run([exe, "-b", str(ruta)], capture_output=True,
+                                 text=True, timeout=180).stdout
+        ng = {}
+        for k in ("cqbe", "cqbc", "qbe", "qbc"):
+            m = re.search(rf"@q1\[{k}\]\s*=\s*([-\d.eE+]+)", out)
+            assert m, out[-400:]
+            ng[k] = D(m.group(1))
+        with localcontext() as c60:
+            c60.prec = 60
+            (qbe, qbc), (cbe, cbc, _x) = bjt_charges(D(vc), D(vb), D(0), pp, ctx)
+        for mio, suyo in ((qbe, ng["qbe"]), (cbe, ng["cqbe"]),
+                          (qbc, ng["qbc"]), (cbc, ng["cqbc"])):
+            assert abs(mio - suyo) <= D("2e-3") * abs(suyo), (vb, vc, mio, suyo)
+
+
+def test_xtf_ac_no_modelada():
+    from academic_core.domain.circuits.circuits.invariantes import InvarianteRota
+
+    c = Circuit("xtfac")
+    c.add(Component("V1", "V", q("5 V"), {"+": "cc", "-": "0"}))
+    c.add(Component("V2", "V", q("0.8 V"), {"+": "b", "-": "0"}))
+    c.add(Component("R3", "R", q("1 kohm"), {"1": "cc", "2": "c"}))
+    p = _params_xtf()
+    c.add(Component("Q1", "Q", None, {"C": "c", "B": "b", "E": "0"}, p))
+    for motor in ("exacto", "rapido"):
+        with pytest.raises(InvarianteRota, match="XTF"):
+            corre(c, Analisis("AC", {"f1": "1e3", "f2": "1e6", "n": 4,
+                                     "fuente": "V2", "entrada": "b",
+                                     "salida": "c", "motor": motor}))
+
+
+def test_importa_xtf():
+    from academic_core.domain.circuits.circuits.spice import parse_spice
+    from academic_core.domain.circuits.mna.bjt import extract_bjt_params
+
+    net = ("t\nVc c 0 5\nVb b 0 0.8\nQ1 c b 0 QM AREA=2\n"
+           ".model QM NPN(IS=1e-15 BF=100 BR=1 TF=100p XTF=10 VTF=10 ITF=1m)\n"
+           ".op\n.end\n")
+    circ, _ = parse_spice(net)
+    q1 = [c for c in circ.components if c.type == "Q"][0]
+    pp = extract_bjt_params(q1)
+    assert pp.Xtf == D("10")
+    assert pp.Vtf == D("10")
+    assert pp.Itf == D("2e-3")  # ITF escala con AREA como IKF

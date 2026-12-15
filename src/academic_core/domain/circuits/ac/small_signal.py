@@ -744,6 +744,12 @@ def solve_small_signal_ac(
                 bp = extract_bjt_params(c)
             except InvalidCircuitError as exc:
                 return SmallSignalACResult(status=ACStatus.INVALID, diagnostics=(str(exc),))
+            if getattr(bp, "Xtf", None) is not None:
+                return SmallSignalACResult(
+                    status=ACStatus.INVALID,
+                    diagnostics=(f"{c.ref}: XTF en AC no modelado: el término "
+                                 "cruzado dQbe/dVbc no tiene sello en la pequeña "
+                                 "señal (sí está en el transitorio)",))
             vc0 = get_dc_v(c.pins["C"])
             vb0 = get_dc_v(c.pins["B"])
             ve0 = get_dc_v(c.pins["E"])

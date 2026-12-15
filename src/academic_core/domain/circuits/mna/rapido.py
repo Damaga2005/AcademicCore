@@ -415,11 +415,16 @@ def matriz_ac(sis: SistemaRapido, f_hz: float, x_op: list | None = None,
         from academic_core.domain.circuits.mna.rapido_no_lineal import _bjt_cargas_f, _v as _vv
         for d in sis.dispositivos:
             if d.tipo == "Q" and d.p.con_cargas:
+                if d.p.Xtf is not None:
+                    raise NoSoportado(
+                        "BJT con XTF en la AC rápida: el término cruzado "
+                        "dQbe/dVbc no está sellado (cae a la pequeña señal "
+                        "exacta, que también lo declara no soportado)")
                 ch = _bjt_cargas_f(_vv(_xo, d.idx[0]), _vv(_xo, d.idx[1]),
                                    _vv(_xo, d.idx[2]), d.p)
                 if ch is None:
                     raise SingularRapido("capacidades de unión no finitas en el OP")
-                (_q, (cbe_q, cbc_q)) = ch
+                (_q, (cbe_q, cbc_q, _cross_q)) = ch
                 if cbe_q:
                     _sella_c(filas, d.idx[1], d.idx[2], 1j * w * cbe_q)
                 if cbc_q:
@@ -838,13 +843,18 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
                     _sum(d.idx[1], sgn * (ibe_ + ibc_))
                     _sum(d.idx[2], -sgn * ibe_)
                     _sum(d.idx[0], -sgn * ibc_)
-                    (cbe_, cbc_) = _c
+                    (cbe_, cbc_, cross_) = _c
                     for (ip_, in_), ceq_ in (((d.idx[1], d.idx[2]), cbe_),
                                              ((d.idx[1], d.idx[0]), cbc_)):
                         g_ = _a0c * ceq_
                         if g_:
                             bloques_c.append(((ip_, in_), (ip_, in_),
                                               ((g_, -g_), (-g_, g_))))
+                    if cross_:
+                        # transcapacidad XTF dQbe/dVbc: filas B/E, columnas B/C
+                        g_ = _a0c * cross_
+                        bloques_c.append(((d.idx[1], d.idx[2]), (d.idx[1], d.idx[0]),
+                                          ((g_, -g_), (-g_, g_))))
                 return aportes, bloques_c
 
             for i in _idx_cargas:
