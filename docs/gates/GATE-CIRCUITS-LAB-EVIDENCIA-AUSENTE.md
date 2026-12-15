@@ -82,3 +82,37 @@ quedan 16 ítems con límite y la comprobación completa de §21.3 b de RF).
   clase, sin verificar en esta franja.
 - ME: sin resultados parseables en la única consulta completada.
 Quedan para la siguiente franja, con búsqueda por repositorios oficiales concretos.
+
+
+## 7. Franja §21.3 (b) PW: MIT 6.622 Spring 2023, Assessments #1–#10 (2026-12-15)
+
+Fuente oficial: MIT OpenCourseWare, curso 6.622 Power Electronics (Spring 2023), sección
+«Assessments» con PDF de enunciado y de soluciones por assessment (tipo de recurso OCW:
+«Exams, Exam Solutions»). Leídos los PDF de soluciones #1, #2, #3, #5, #7 completos y los
+enunciados de #4, #6, #8, #10. Verificación previa en scratch contra el motor y test
+`tests/test_circuits_ci11_examen_mit622_2023.py` (**2 passed**):
+
+| Caso | Clave oficial | Motor | Resultado |
+|---|---|---|---|
+| A5: MOSFET Cree C3M0016120D, Pdiss=6 W, TA=70 °C; RθJC=0.27 (datasheet), pad 4.0 °C·cm²/W ÷ 2.5 cm² = 1.6, RθSA=10 °C/W | TJ = 141.22 °C (ΣRθ=11.87) | `calc_red_termica`: Tj=141.22, Rth_total=11.87 | pasa exacto |
+| A7 (a/b): inversor trifásico SPWM, Vdc=600 V, m=1 | pico fundamental línea-neutro 300 V; rms ≈212 V | `calc_spwm` medio_puente: Vo1=300.000… V (mf=15 y mf=21, la fundamental no depende de la portadora, que el enunciado no da) | pasa; la rms es la definición pico/√2 |
+| A7 (c): corriente por fase ≈131 A (P=75 kW, kθ=0.9) | 131 A | sin entrada de potencia trifásica de inversor en el motor | **sin test** (exigiría P/(3·V·kθ) en el test); catalogado |
+
+Catalogados sin test (simóblicos o sin entrada en el motor; no se fuerza ninguno):
+
+- **A1** rectificador con corriente truncada: Pav=(GVs²/2)·(π−2β+sin2β)/π, kp=kd=√[(π−2β+sin2β)/π], kθ=1.
+  El motor calcula el PF desde la lista de armónicos (`calc_potencia_armonicos`), no desde β;
+  obtener los armónicos en el test sería hacer la solución.
+- **A2** convertidor zeta («common-positives», inverso SEPIC): VC1=−V2, V2/V1=D/(1−D), solo V1>0.
+  El motor no tiene topología zeta (`calc_dcdc`: buck, boost, buckboost, cuk, sepic); el ratio
+  coincide con el SEPIC pero el circuito y la polaridad interna son otros.
+- **A3** transformador de tres devanados: |I3|=(1/R)(N3/N1)V1+(1/R)(N3/N2)V2. Sin entrada
+  multidevanado en el motor.
+- **A4** tapped-inductor (ratio en función de D, N1, N2), **A6** inversor de fuente de corriente
+  (sketch de conmutación sin tercer armónico), **A8** ecuaciones de estado promediadas de una
+  patente, **A10** diseño de filtro de entrada (L, C, R con criterios): enunciados leídos;
+  soluciones no verificadas contra el motor en esta franja.
+
+Clase de la evidencia: **examen/assessment oficial + soluciones oficiales** (dominio `mit.edu`).
+Cubre §21.3 (b) de PW solo en los casos A5/A7 nombrados; CI-11 sigue sin gate propio y con
+25/26 ítems con límite declarado en la matriz.
