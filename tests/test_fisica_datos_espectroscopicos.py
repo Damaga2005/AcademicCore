@@ -1629,3 +1629,26 @@ def test_si28o18_dominio_declarado():
     assert "v<=9" in dx.PROCEDENCIA_SI28O18_EXOMOL["dominio"]
     assert "28Si18O" in dx.PROCEDENCIA_SI28O18_EXOMOL["isotopologo"]
     assert dx.SI28O18_CRUDOS_CM1["A1"] == pytest.approx(1196.761, abs=0.01)
+
+
+def test_co1318_cuarto_desde_exomol():
+    # Niveles X transcritos Li2015 (13C18O), dominio v<=9/J<=40:
+    # (1,1)=2047.1543, (0,1)=3.4928, (1,0)=2043.6918 cm-1. R(0) contra E(1,1).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_co1318_cm1(1, 1) == pytest.approx(2047.1543, abs=0.02)
+    assert dx.nivel_co1318_cm1(0, 1) == pytest.approx(3.4928, abs=0.005)
+    assert dx.nivel_co1318_cm1(1, 0) == pytest.approx(2043.6918, abs=0.02)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_co1318_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(2047.1543, abs=0.02)
+
+
+def test_co1318_dominio_declarado():
+    # Isotopologo 13C18O, distinto del 12C16O de la seccion 9.196.
+    # Dominio estandar v<=9/J<=40: fuera de el, residuo medido
+    # 518.70 cm-1 en todo el fichero (v<=41/J<=151).
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_CO1318_EXOMOL["residuo_max_cm1_dominio_v9_J40"] == pytest.approx(0.017620939525386348, rel=1e-9)
+    assert "v<=9" in dx.PROCEDENCIA_CO1318_EXOMOL["dominio"]
+    assert "13C18O" in dx.PROCEDENCIA_CO1318_EXOMOL["isotopologo"]
+    assert dx.CO1318_CRUDOS_CM1["A1"] == pytest.approx(2067.7977, abs=0.01)
