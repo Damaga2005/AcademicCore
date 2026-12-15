@@ -1,10 +1,10 @@
 {
   "provenance": [
     {
-      "bytes": 165709,
+      "bytes": 165713,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "77c31b23982c373079814a832422a86f7bee662039aacaca01e07f7521e7671e",
+      "sha256": "32d95b6c9de09a164f63b65d2864a0e707f7ef0c49122dc9f85f0ac1c2b5b02a",
       "source_id": "spec-maestra"
     },
     {
@@ -15,17 +15,17 @@
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 214445,
+      "bytes": 215683,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "c6ac67c7ec20d3879448c66c4baf28de6a1ec21a41558cf820ff902900f35bb6",
+      "sha256": "5fba4caebbf220b5d44532fbd70fe749a76204353f21f58f41c79d6b02c35c1f",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 114871,
+      "bytes": 116267,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "b6f9623827143bb34165ac3a625da48f81a6fd7f16fef082bd28b46ded4147ac",
+      "sha256": "d3da98841173fc97137d35262d123179ed534b8baec42fef83058d36201ef9ab",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -36,10 +36,10 @@
       "source_id": "modelo-sistema"
     },
     {
-      "bytes": 303352,
+      "bytes": 5341,
       "kind": "code",
       "path": "src/academic_core/domain/circuits/orbital/advanced_orbit.py",
-      "sha256": "884b9d9abf9f1f28b002b0e74f01e4192c4860f2b87342bd7e572e5828c3ce08",
+      "sha256": "e2aed04cd518c4f6049f0f838b62c10e3ee841dbbd7a88640e91a411d4e13dc0",
       "source_id": "motor-orbital-avanzado"
     },
     {
