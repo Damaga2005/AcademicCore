@@ -78,3 +78,44 @@ def test_acepta_tuplas_y_falla_cerrado():
         A.ascent_event_sequence((), D(3000), D(10))
     with pytest.raises(ControlError):
         A.ascent_event_sequence((("1", "2", "3"),), D(3000), D(10))
+
+
+def _full(wind=None):
+    kw = {} if wind is None else {"wind_m_s": wind}
+    return A.multistage_ascent(
+        ST, D(3000), D("0.3"), D(10), D(10), D("0.03"),
+        D(398600441800000), D(6371000), **kw)
+
+
+def test_viento_cero_reproduce_el_base():
+    base = _full()
+    zero = _full((D(0), D(0)))
+    assert zero.burnout_speed_m_s == base.burnout_speed_m_s
+    assert zero.burnout_altitude_m == base.burnout_altitude_m
+    assert zero.downrange_m == base.downrange_m
+    assert zero.gravity_loss_m_s == base.gravity_loss_m_s
+    assert zero.drag_loss_m_s == base.drag_loss_m_s
+    assert zero.steering_loss_m_s == base.steering_loss_m_s
+    assert zero.ideal_dv_m_s == base.ideal_dv_m_s
+    assert zero.final_mass_kg == base.final_mass_kg
+
+
+def test_viento_signos_y_presupuesto():
+    base = _full()
+    head = _full((D(0), D(-1)))
+    tail = _full((D(0), D(5)))
+    assert head.drag_loss_m_s > base.drag_loss_m_s
+    assert tail.drag_loss_m_s > base.drag_loss_m_s
+    assert head.burnout_altitude_m < base.burnout_altitude_m
+    assert tail.burnout_altitude_m < base.burnout_altitude_m
+    assert head.ideal_dv_m_s == base.ideal_dv_m_s
+    assert tail.ideal_dv_m_s == base.ideal_dv_m_s
+    assert head.final_mass_kg == base.final_mass_kg
+    assert head.verified and tail.verified
+
+
+def test_viento_invalido_cerrado():
+    for bad in ((D(1),), (D(0), D(0), D(0)), (True, D(0)), ("a", D(0)), 5):
+        with pytest.raises(ControlError):
+            _full(bad)
+
