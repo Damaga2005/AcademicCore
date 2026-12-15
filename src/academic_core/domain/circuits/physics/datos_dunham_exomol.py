@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl), §9.208 (LiH), §9.209 (KCl), §9.210 (NaH), §9.211 (ScH), §9.213 (NaD), §9.214 (CaO), §9.215 (HeH+), §9.216 (3HeH+), §9.218 (HeD+), §9.219 (HD+), §9.220 (3He2H+), §9.222 (13C2), §9.223 (41K35Cl), §9.224 (23Na37Cl), §9.225 (39K37Cl), §9.226 (41K37Cl), §9.227 (26AlH), §9.228 (AlD), §9.233 (HCl), §9.234 (H37Cl), §9.235 (DCl), §9.236 (D37Cl), §9.237 (T35Cl), §9.238 (T37Cl), §9.240 (HCl completo), §9.241 (isotopologos HCl completo), §9.242 (N2), §9.243 (15N2/14N-15N TRINITY), §9.247 (CO completo), §9.248 (HF/DF completo), §9.250 (NaCl completo), §9.265 (LiF MoLLIST), §9.266 (NaF MoLLIST), §9.267 (KF MoLLIST), §9.268 (LiCl MoLLIST), §9.269 (AlF MoLLIST), §9.270 (AlCl MoLLIST), §9.271 (41KF MoLLIST), §9.272 (7Li37Cl MoLLIST), §9.273 (27Al37Cl MoLLIST), §9.274 (6Li19F MoLLIST), §9.275 (6Li35Cl MoLLIST), §9.276 (6Li37Cl MoLLIST), §9.277 (13CO Li2015), §9.278 (12C18O Li2015), §9.279 (25Mg16O LiTY), §9.280 (26Mg16O LiTY), §9.281 (24Mg18O LiTY), §9.282 (29Si16O EBJT), §9.283 (30Si16O EBJT), §9.284 (28Si18O EBJT), §9.285 (13C18O Li2015), §9.286 (12C17O Li2015), §9.287 (13C17O Li2015), §9.288 (13C32S JnK), §9.289 (12C34S JnK), §9.290 (29Si32S UCTY), §9.291 (30Si32S UCTY), §9.292 (28Si34S UCTY), §9.293 (31P15N YYLT), §9.294 (28Si17O EBJT), §9.295 (13C34S JnK), §9.296 (29Si34S UCTY), §9.297 (30Si34S UCTY), §9.298 (12C36S JnK), §9.299 (28Si36S UCTY), §9.300 (12C33S JnK), §9.301 (13C33S JnK), §9.302 (13C36S JnK), §9.303 (29Si36S UCTY), §9.304 (30Si36S UCTY), §9.305 (28Si33S UCTY), §9.306 (29Si33S UCTY), §9.307 (30Si33S UCTY), §9.309 (13CO sexto), §9.310 (12C18O sexto), §9.311 (13C18O sexto), §9.312 (12C17O sexto), §9.313 (13C17O sexto), §9.314 (12C34S sexto), §9.315 (13C34S sexto), §9.316 (12C33S sexto), §9.317 (13C33S sexto), §9.318 (12C36S sexto), §9.319 (13C36S sexto), §9.320 (29Si32S sexto), §9.321 (30Si32S sexto), §9.322 (28Si34S sexto), §9.323 (29Si34S sexto), §9.324 (30Si34S sexto), §9.325 (28Si36S sexto), §9.326 (29Si36S sexto), §9.327 (30Si36S sexto), §9.328 (28Si33S sexto), §9.329 (29Si33S sexto), §9.330 (30Si33S sexto), §9.331 (29Si16O sexto), §9.332 (30Si16O sexto), §9.333 (28Si18O sexto), §9.334 (28Si17O sexto), §9.335 (PN15 sexto), §9.336 (25Mg16O sexto bajo), §9.337 (26Mg16O sexto bajo), §9.338 (24Mg18O sexto bajo), §9.339 (MgO principal sexto bajo), §9.340 (7Li37Cl sexto), §9.341 (27Al37Cl sexto), §9.342 (6Li19F sexto), §9.343 (6Li35Cl sexto), §9.344 (6Li37Cl sexto), §9.345 (41KF sexto), §9.346 (KF principal sexto), §9.347 (AlCl principal sexto), §9.348 (LiF principal sexto), §9.349 (NaF principal sexto), §9.350 (LiCl principal sexto), §9.351 (AlF principal sexto), §9.352 (13C32S sexto minimo), §9.353 (AlH sexto minimo), §9.354 (LiH sexto minimo), §9.355 (C2 sexto), §9.356 (26AlH sexto minimo), §9.357 (NaH sexto bajo), §9.358 (13C2 sexto bajo), §9.359 (NaD sexto bajo), §9.360 (ScH sexto minimo), §9.361 (AlD sexto bajo), §9.362 (N2 principal sexto bajo), §9.363 (14N15N sexto bajo), §9.364 (15N2 sexto bajo), §9.365 (HeH principal sexto minimo), §9.366 (3HeH sexto minimo), §9.367 (HeD sexto), §9.368 (HD+ sexto minimo), §9.369 (3HeD sexto), §9.371 (LiH+ cuarto), §9.372 (LiH+ sexto minimo).
+# Secciones LAB: §9.196 (CO cuarto), §9.197 (CO sexto/HF), §9.199 (AlH), §9.200 (C2), §9.201 (SiS), §9.202 (CS), §9.203 (SiO), §9.204 (PN), §9.205 (MgO), §9.207 (NaCl), §9.208 (LiH), §9.209 (KCl), §9.210 (NaH), §9.211 (ScH), §9.213 (NaD), §9.214 (CaO), §9.215 (HeH+), §9.216 (3HeH+), §9.218 (HeD+), §9.219 (HD+), §9.220 (3He2H+), §9.222 (13C2), §9.223 (41K35Cl), §9.224 (23Na37Cl), §9.225 (39K37Cl), §9.226 (41K37Cl), §9.227 (26AlH), §9.228 (AlD), §9.233 (HCl), §9.234 (H37Cl), §9.235 (DCl), §9.236 (D37Cl), §9.237 (T35Cl), §9.238 (T37Cl), §9.240 (HCl completo), §9.241 (isotopologos HCl completo), §9.242 (N2), §9.243 (15N2/14N-15N TRINITY), §9.247 (CO completo), §9.248 (HF/DF completo), §9.250 (NaCl completo), §9.265 (LiF MoLLIST), §9.266 (NaF MoLLIST), §9.267 (KF MoLLIST), §9.268 (LiCl MoLLIST), §9.269 (AlF MoLLIST), §9.270 (AlCl MoLLIST), §9.271 (41KF MoLLIST), §9.272 (7Li37Cl MoLLIST), §9.273 (27Al37Cl MoLLIST), §9.274 (6Li19F MoLLIST), §9.275 (6Li35Cl MoLLIST), §9.276 (6Li37Cl MoLLIST), §9.277 (13CO Li2015), §9.278 (12C18O Li2015), §9.279 (25Mg16O LiTY), §9.280 (26Mg16O LiTY), §9.281 (24Mg18O LiTY), §9.282 (29Si16O EBJT), §9.283 (30Si16O EBJT), §9.284 (28Si18O EBJT), §9.285 (13C18O Li2015), §9.286 (12C17O Li2015), §9.287 (13C17O Li2015), §9.288 (13C32S JnK), §9.289 (12C34S JnK), §9.290 (29Si32S UCTY), §9.291 (30Si32S UCTY), §9.292 (28Si34S UCTY), §9.293 (31P15N YYLT), §9.294 (28Si17O EBJT), §9.295 (13C34S JnK), §9.296 (29Si34S UCTY), §9.297 (30Si34S UCTY), §9.298 (12C36S JnK), §9.299 (28Si36S UCTY), §9.300 (12C33S JnK), §9.301 (13C33S JnK), §9.302 (13C36S JnK), §9.303 (29Si36S UCTY), §9.304 (30Si36S UCTY), §9.305 (28Si33S UCTY), §9.306 (29Si33S UCTY), §9.307 (30Si33S UCTY), §9.309 (13CO sexto), §9.310 (12C18O sexto), §9.311 (13C18O sexto), §9.312 (12C17O sexto), §9.313 (13C17O sexto), §9.314 (12C34S sexto), §9.315 (13C34S sexto), §9.316 (12C33S sexto), §9.317 (13C33S sexto), §9.318 (12C36S sexto), §9.319 (13C36S sexto), §9.320 (29Si32S sexto), §9.321 (30Si32S sexto), §9.322 (28Si34S sexto), §9.323 (29Si34S sexto), §9.324 (30Si34S sexto), §9.325 (28Si36S sexto), §9.326 (29Si36S sexto), §9.327 (30Si36S sexto), §9.328 (28Si33S sexto), §9.329 (29Si33S sexto), §9.330 (30Si33S sexto), §9.331 (29Si16O sexto), §9.332 (30Si16O sexto), §9.333 (28Si18O sexto), §9.334 (28Si17O sexto), §9.335 (PN15 sexto), §9.336 (25Mg16O sexto bajo), §9.337 (26Mg16O sexto bajo), §9.338 (24Mg18O sexto bajo), §9.339 (MgO principal sexto bajo), §9.340 (7Li37Cl sexto), §9.341 (27Al37Cl sexto), §9.342 (6Li19F sexto), §9.343 (6Li35Cl sexto), §9.344 (6Li37Cl sexto), §9.345 (41KF sexto), §9.346 (KF principal sexto), §9.347 (AlCl principal sexto), §9.348 (LiF principal sexto), §9.349 (NaF principal sexto), §9.350 (LiCl principal sexto), §9.351 (AlF principal sexto), §9.352 (13C32S sexto minimo), §9.353 (AlH sexto minimo), §9.354 (LiH sexto minimo), §9.355 (C2 sexto), §9.356 (26AlH sexto minimo), §9.357 (NaH sexto bajo), §9.358 (13C2 sexto bajo), §9.359 (NaD sexto bajo), §9.360 (ScH sexto minimo), §9.361 (AlD sexto bajo), §9.362 (N2 principal sexto bajo), §9.363 (14N15N sexto bajo), §9.364 (15N2 sexto bajo), §9.365 (HeH principal sexto minimo), §9.366 (3HeH sexto minimo), §9.367 (HeD sexto), §9.368 (HD+ sexto minimo), §9.369 (3HeD sexto), §9.371 (LiH+ cuarto), §9.372 (LiH+ sexto minimo), §9.377 (12C13C cuarto).
 """Coeficientes Dunham de CO derivados de ExoMol Li2015 (conjunto derivado declarado).
 
 Ajuste por minimos cuadrados (declarado, no transcripcion directa) de los
@@ -10464,5 +10464,67 @@ def nivel_lihp_sexto_cm1(v: int, J: int) -> float:
     vib -= sum(c[f"A{l}"] * 0.5 ** l for l in range(1, 8))
     rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3
            + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5 + c["RC6"] * jj ** 6 + c["RC7"] * jj ** 7)
+    return vib + rot
+
+
+
+# 12C13C a cuarto orden en dominio bajo (ajuste por etapas sobre 8states; dominio declarado)
+C2_1213_CRUDOS_CM1 = {
+    "A1": 1818.7707285542906,
+    "A2": -12.939061385873801,
+    "A3": -0.15559332641422643,
+    "A4": 0.007932397362882761,
+    "A5": -0.0012690836538287618,
+    "BR1": 1.7513001184394137,
+    "BR2": -0.01864376198717094,
+    "RC2": 2.521881266339308e-05,
+    "RC3": -5.091972487632853e-07,
+    "RC4": 3.6833728254573924e-09,
+    "RC5": -1.0034984865955245e-11,
+}
+
+PROCEDENCIA_C2_1213_EXOMOL = {
+    "fuente": "ExoMol 8states, fichero de estados 12C-13C__8states.states (Zenodo 5716928; Tennyson et al. 2020 release)",
+    "url": "https://zenodo.org/api/records/5716928/files/12C-13C__8states.states.bz2/content",
+    "acceso": "2026-12-15",
+    "metodo": "ajuste por etapas declarado (vibracional Chebyshev grado 5 sobre v<=8 a J=0; rotacional por v<=2/J<=10 con c1 lineal en (v+1/2) y constantes en v)",
+    "residuo_max_cm1_dominio_v2_J10": 0.15240839477473855,
+    "isotopologo": "12C13C, isotopologo mixto del C2 de la seccion 9.200",
+    "dominio": "v<=2, J<=10 declarado: fuera de ahi la expansion no representa 8states (residuo medido 0,98 cm-1 en v<=4/J<=20 con este ajuste)",
+}
+
+
+def entrada_c2_1213_cuarto_orden(v_inicial: int, J_inicial: int, rama: str) -> dict:
+    """Entrada lista para niveles_moleculares_cuarto_orden (12C13C 8states derivado, dominio bajo)."""
+    c = C2_1213_CRUDOS_CM1
+    nu_e_cm = c["A1"]
+    factor = 100.0 * C_CM_S
+    return {
+        "frecuencia_vibracion_Hz": nu_e_cm * factor,
+        "constante_anarmonicidad_xe": -c["A2"] / nu_e_cm,
+        "constante_y_e": c["A3"] / nu_e_cm,
+        "constante_z_e": c["A4"] / nu_e_cm,
+        "constante_f_e": c["A5"] / nu_e_cm,
+        "constante_rotacional_Hz": c["BR1"] * factor,
+        "constante_acoplamiento_Hz": -c["BR2"] * factor,
+        "constante_distorsion_centrifuga_Hz": -c["RC2"] * factor,
+        "constante_H_e_Hz": -c["RC3"] * factor,
+        "constante_L_e_Hz": -c["RC4"] * factor,
+        "constante_M_e_Hz": -c["RC5"] * factor,
+        "v_inicial": v_inicial,
+        "J_inicial": J_inicial,
+        "rama": rama,
+    }
+
+
+def nivel_c2_1213_cm1(v: int, J: int) -> float:
+    """Nivel F(v,J) en cm-1 (relativo a (0,0)) del modelo 12C13C a cuarto orden."""
+    c = C2_1213_CRUDOS_CM1
+    vv = v + 0.5
+    jj = J * (J + 1)
+    vib = sum(c[f"A{l}"] * vv ** l for l in range(1, 6))
+    vib -= sum(c[f"A{l}"] * 0.5 ** l for l in range(1, 6))
+    rot = ((c["BR1"] + c["BR2"] * vv) * jj + c["RC2"] * jj ** 2 + c["RC3"] * jj ** 3
+           + c["RC4"] * jj ** 4 + c["RC5"] * jj ** 5)
     return vib + rot
 

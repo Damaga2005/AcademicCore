@@ -3404,3 +3404,23 @@ def test_lihp_sexto_dominio_declarado():
     assert "v<=1" in dx.PROCEDENCIA_LIHP_SEXTO["dominio"]
     assert dx.LIHP_SEXTO_CRUDOS_CM1["A1"] == pytest.approx(443.0285, abs=0.01)
     assert dx.LIHP_SEXTO_CRUDOS_CM1["A6"] == 0.0 and dx.LIHP_SEXTO_CRUDOS_CM1["A7"] == 0.0
+
+
+def test_c2_1213_cuarto_desde_exomol():
+    # Ajuste a cuarto orden en dominio bajo (vibracional grado 5 sobre v<=8,
+    # rotacional jj^5 sobre v<=2/J<=10): niveles spot del fichero 8states
+    # (12C13C) y transicion R(0) a traves del motor de cuarto orden.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_c2_1213_cm1(1, 1) == pytest.approx(1795.869001, abs=0.05)
+    assert dx.nivel_c2_1213_cm1(0, 1) == pytest.approx(3.482769, abs=0.05)
+    r = _calc("niveles_moleculares_cuarto_orden", dx.entrada_c2_1213_cuarto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(1795.869001, abs=0.05)
+
+
+def test_c2_1213_dominio_declarado():
+    # Dominio bajo v<=2/J<=10 validado (vibracional grado 5 sobre v<=8), como el 13C2 a cuarto orden.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_C2_1213_EXOMOL["residuo_max_cm1_dominio_v2_J10"] == pytest.approx(0.15240839477473855, rel=1e-9)
+    assert "v<=2" in dx.PROCEDENCIA_C2_1213_EXOMOL["dominio"]
+    assert dx.C2_1213_CRUDOS_CM1["A1"] == pytest.approx(1818.7707, abs=0.01)
