@@ -464,3 +464,26 @@ Conclusión acotada: la capa UI/pasos de CI-12.1 no está pendiente como bloque;
 huecos puntuales (Jury, constantes de error, carta de Nichols en UI) y el gate formal de CI-12.4.
 La comprobación §21.3 (b) de control/medida sigue sin evidencia de examen real (la de CT de §8
 es un caso de Bode de un final, no el barrido §21.3 b completo de la fase).
+
+
+## 13. Pendientes de CI-13 punto a punto (2026-12-15)
+
+Base: tabla §1 de `GATE-CIRCUITS-LAB-CI13-CIERRE.md` (6 puntos: 4 hechos, 1 en parte, 1 bloqueado),
+re-auditada hoy contra el código. Tests de cierre ejecutados hoy, verdes:
+`test_circuits_ci13_libro.py` + `ci13_cierre_enunciado.py` + `ci13_cierre_restricciones.py` +
+`ci13_cierre_conceptos.py` + `ci13_cierre_pequena_senal.py` → **128 passed**.
+
+| Punto | Estado hoy | Evidencia / hueco concreto |
+|---|---|---|
+| 1. Conjunto dorado de exámenes reales (§15.8) | **bloqueado (usuario)** | Sin implementar; semilla previa de 23 casos en `examenes.py`. Los PDF_source están fuera del repo (OneDrive del usuario) y no se transcriben sin ellos. Es el bloqueo que impide declarar CI-13 cerrada |
+| 2. Asistente de enunciado (§15.7) | hecho en su alcance (solo texto) | `exercises/enunciado.py` (`analiza`/`construye`, determinista por regex, nunca pone la clave). **Hueco:** no lee tablas ni imágenes/PDF (0 hits de OCR/PDF en el módulo; límite declarado en su docstring, decisión D14) ni datos en prosa («el doble de R1») |
+| 3a–3c. Restricciones, bloqueo de «resolver», cronómetro | hecho | `restricciones.py` + `ui/circuits.py`; tests de cierre verdes hoy |
+| 3d. Destacar nudo en el lienzo (§15.4.3.4) | hecho (nodo) / **contraejemplo no cargado** | `restricciones.destacar` + `resalta_red` existen. El corrector sí genera el contraejemplo en texto (`exercises/circuito.py`: «contraejemplo en …, nodo …: se esperaba … y tu circuito da …», 4 sitios) y el panel §4.6 (`ui/hipotesis.py`) muestra el suyo para estados de diodo; pero cargar **el contraejemplo del corrector en el lienzo** está explícitamente fuera: docstring de `ui/circuits_ejercicios.py` («No hace: cargar el contraejemplo del corrector en el lienzo»). Hueco de implementación concreto y localizado |
+| 4. Ejercicios → conceptos (§15.6) | hecho | `conceptos.py` (17 bloques); test con `MasteryService` real, verde hoy. Límite: un concepto por bloque |
+| 5. ≥3 ejemplos de libro por bloque (§15.9) | hecho en 7 bloques, **incompleto** | `libro.py`: 21 ejemplos ×3 en CI-FE-DIV, CI-FE-PUENTE, CI-FE-RLC, CI-AN-CE, CI-AN-SK, CI-AF-LINEA, CI-EP-BUCK (test con oráculo `math` independiente, verde hoy). **Hueco:** los otros 10 bloques con plantilla no tienen ejemplos de libro |
+| 6. `circuito` no lineal en alterna/pequeña señal | hecho | `_ss` con linealizador AC; test (32) verde hoy |
+
+Resumen: CI-13 no está «sin hacer» en bloque; sus huecos reales son tres y pequeños —
+(a) contraejemplo del corrector en el lienzo (implementación UI localizada, dominio ya lo produce),
+(b) ejemplos de libro en 10 bloques con plantilla, (c) asistente de tablas/imágenes (límite D14) —
+más el bloqueo del punto 1, que solo desbloquea el usuario aportando los PDF.
