@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from academic_core.domain.circuits.control.errors import ControlStatus
 from .spacecraft_attitude import _inv3, _mv
 from .spacecraft_common import _f, _fail, _nonneg, _pos
+from .spacecraft_power import eps_orbit_power_profile
 
 
 @dataclass(frozen=True)
@@ -368,6 +369,119 @@ def ops_power_thermal_cosimulation(*, initial_payload_power_w: object,
                  "temp_max_k": t_ref},
         sectors=(("ops", ops_sector), ("derate", derate_sector)),
         tol=tol, max_iterations=max_iterations, damping=damping)
+
+
+def ops_eps_thermal_cosimulation(*, initial_payload_power_w: object,
+                                   payload_power_floor_w: object,
+                                   derate_per_k: object, temp_ref_k: object,
+                                   soc_ref: object, soc_derate_per_unit: object,
+                                   duration_s: object, step_s: object,
+                                   orbital_period_s: object,
+                                   eclipse_duration_s: object,
+                                   array_power_w: object,
+                                   battery_capacity_wh: object,
+                                   initial_soc: object,
+                                   bus_voltage_v: object, dod_limit: object,
+                                   charge_efficiency: object,
+                                   discharge_efficiency: object,
+                                   thermal_capacity_j_k: object,
+                                   thermal_sink_k: object,
+                                   thermal_k_w_k: object,
+                                   safe_load_fraction: object = 0.5,
+                                   tol: object = 1e-7,
+                                   damping: object = 0.7,
+                                   max_iterations: int = 60
+                                   ) -> CosimulationResult:
+    """Preset multi-dominio ops+EPS+térmica (AE-SIM-001, capa 257):
+    tres sectores sobre el estado compartido —ops
+    (`mission_operations_simulation`: publica min_soc/temp_max_k),
+    EPS (`eps_orbit_power_profile` con la carga compartida como
+    carga en sol y en eclipse y la misma energía de batería
+    Wh/bus_V: publica eps_min_soc) y derate (reduce la potencia de
+    carga desde la nominal por exceso térmico sobre la referencia
+    Y por déficit de SOC EPS bajo `soc_ref`, con suelo de potencia).
+    Con `soc_ref=0` el factor SOC es 1 y el preset reproduce
+    exactamente `ops_power_thermal_cosimulation` en payload/min_soc/
+    temp_max."""
+    nominal = _f(initial_payload_power_w, "potencia nominal de carga")
+    floor_w = _f(payload_power_floor_w, "suelo de potencia")
+    derate = float(_nonneg(derate_per_k, "derating por K"))
+    t_ref = _f(temp_ref_k, "T de referencia")
+    soc_ref_f = _f(soc_ref, "SOC de referencia EPS")
+    soc_derate = float(_nonneg(soc_derate_per_unit, "derating por SOC"))
+    if floor_w < 0 or floor_w > nominal:
+        raise _fail(ControlStatus.INVALID,
+                    "suelo de potencia en [0, nominal]")
+    if not 0.0 <= soc_ref_f <= 1.0:
+        raise _fail(ControlStatus.INVALID, "soc_ref en [0, 1]")
+    frac_safe = _f(safe_load_fraction, "fracción de carga safe")
+    if not 0.0 < frac_safe < 1.0:
+        raise _fail(ControlStatus.INVALID, "fracción safe en (0, 1)")
+    bus_v = _f(bus_voltage_v, "tensión de bus")
+    cap_wh = _f(battery_capacity_wh, "capacidad de batería Wh")
+    soc0 = _f(initial_soc, "SOC inicial")
+    if bus_v <= 0 or cap_wh <= 0:
+        raise _fail(ControlStatus.INVALID, "bus/capacidad EPS > 0")
+    if not 0.0 <= soc0 <= 1.0:
+        raise _fail(ControlStatus.INVALID, "SOC inicial en [0, 1]")
+    dod_f = _f(dod_limit, "DoD límite EPS")
+    eff_c = _f(charge_efficiency, "eficiencia de carga EPS")
+    eff_d = _f(discharge_efficiency, "eficiencia de descarga EPS")
+    if not (0.0 < dod_f <= 1.0) or not (0.0 < eff_c <= 1.0) \
+            or not (0.0 < eff_d <= 1.0):
+        raise _fail(ControlStatus.INVALID, "DoD/eficiencias EPS en (0, 1]")
+    duration_f = _f(duration_s, "duración")
+    period_f = _f(orbital_period_s, "periodo orbital")
+    if duration_f <= 0 or period_f <= 0:
+        raise _fail(ControlStatus.INVALID, "duración/periodo > 0")
+    num_orbits = max(1, math.ceil(duration_f / period_f))
+    cap_ah = Decimal(str(cap_wh / bus_v))
+
+    def _decf(v):
+        return Decimal(str(v))
+
+    def ops_sector(shared):
+        load = shared["payload_power_w"]
+        r = mission_operations_simulation(
+            duration_s=duration_s, step_s=step_s,
+            orbital_period_s=orbital_period_s,
+            eclipse_duration_s=eclipse_duration_s,
+            array_power_w=array_power_w, load_nominal_w=load,
+            load_safe_w=load * frac_safe,
+            battery_capacity_wh=battery_capacity_wh,
+            initial_soc=initial_soc,
+            thermal_capacity_j_k=thermal_capacity_j_k,
+            thermal_sink_k=thermal_sink_k, thermal_k_w_k=thermal_k_w_k)
+        return {"min_soc": float(r.min_soc), "temp_max_k": float(r.temp_max_k)}
+
+    def eps_sector(shared):
+        load = shared["payload_power_w"]
+        r = eps_orbit_power_profile(
+            orbital_period_s=_decf(_f(orbital_period_s, "periodo orbital")),
+            eclipse_duration_s=_decf(_f(eclipse_duration_s, "eclipse")),
+            solar_array_power_w=_decf(_f(array_power_w, "potencia de array")),
+            load_sun_w=_decf(load), load_eclipse_w=_decf(load),
+            battery_capacity_ah=cap_ah, bus_voltage_v=_decf(bus_v),
+            depth_of_discharge_limit=_decf(dod_f),
+            charge_efficiency=_decf(eff_c),
+            discharge_efficiency=_decf(eff_d),
+            num_orbits=num_orbits, initial_soc=_decf(soc0))
+        return {"eps_min_soc": float(r.min_soc)}
+
+    def derate_sector(shared):
+        excess_t = max(0.0, shared["temp_max_k"] - t_ref)
+        factor_t = max(0.0, 1.0 - derate * excess_t)
+        deficit_s = max(0.0, soc_ref_f - shared["eps_min_soc"])
+        factor_s = max(0.0, 1.0 - soc_derate * deficit_s)
+        return {"payload_power_w": max(floor_w, nominal * factor_t * factor_s)}
+
+    return coupled_cosimulation(
+        initial={"payload_power_w": nominal, "min_soc": soc0,
+                 "temp_max_k": t_ref, "eps_min_soc": soc0},
+        sectors=(("ops", ops_sector), ("eps", eps_sector),
+                 ("derate", derate_sector)),
+        tol=tol, max_iterations=max_iterations, damping=damping)
+
 
 @dataclass(frozen=True)
 class MissionMcResult:

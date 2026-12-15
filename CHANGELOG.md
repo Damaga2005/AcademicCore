@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-15 — AerospaceLab: preset multi-dominio ops+EPS+térmica (257ª capa)
+
+- Nuevo `ops_eps_thermal_cosimulation` (tres sectores: ops, EPS y derate doble térmico+SOC) con equivalencia exacta al preset previo sin acople SOC y punto fijo verificado por replay de ambos sectores. AE-SIM-001 sigue PARCIAL. Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-15 — AerospaceLab: viento constante en el ascenso (256ª capa)
 
 - `multistage_ascent` acepta `wind_m_s` inercial como dato (cero reproduce el modelo previo bit a bit; signos verificados en arrastre/altitud; inválido cerrado). AE-LCH-001 sigue PARCIAL (eventos en enunciados oficiales pendientes). Puertas sin cambios (14 + 51).
