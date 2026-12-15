@@ -1061,3 +1061,53 @@ def _altitude_from_true_km(true_deg, ecc, radii_m,
     if r_km is None:
         return None
     return r_km - earth_radius_km
+
+
+def _radial_velocity_from_true_km_s(true_deg, ecc, radii_m,
+                                  mu_km3_s2=398600.4418):
+    """Velocidad radial kepleriana (km/s) en \u03bd: (μ/h)·e·sinν
+    con h=_angular_momentum_kepler_km2s. None sin h o con e
+    fuera de [0,1) (e=0 → 0)."""
+    h = _angular_momentum_kepler_km2s(ecc, radii_m, mu_km3_s2)
+    if h is None or h == 0:
+        return None
+    return (mu_km3_s2 / h) * ecc * math.sin(math.radians(true_deg))
+
+
+def _transverse_velocity_from_true_km_s(true_deg, ecc, radii_m,
+                                    mu_km3_s2=398600.4418):
+    """Velocidad transversa kepleriana (km/s) en \u03bd: h/r(ν).
+    None sin h/r válidos o con e fuera de [0,1)."""
+    h = _angular_momentum_kepler_km2s(ecc, radii_m, mu_km3_s2)
+    r_km = _radius_from_true_km(true_deg, ecc, radii_m)
+    if h is None or r_km is None or r_km <= 0:
+        return None
+    return h / r_km
+
+
+def _speed_from_true_km_s(true_deg, ecc, radii_m,
+                        mu_km3_s2=398600.4418):
+    """Velocidad kepleriana (km/s) en \u03bd por vis-viva con r(ν):
+    √(μ(2/r−1/a)). None sin a/r válidos o radicando ≤0."""
+    sma_km = _semimajor_axis_km(radii_m)
+    r_km = _radius_from_true_km(true_deg, ecc, radii_m)
+    if sma_km is None or sma_km <= 0 or r_km is None or mu_km3_s2 <= 0:
+        return None
+    inside = mu_km3_s2 * (2.0 / r_km - 1.0 / sma_km)
+    if inside <= 0:
+        return None
+    return math.sqrt(inside)
+
+
+def _flight_path_angle_from_true_deg(true_deg, ecc, radii_m):
+    """\u03b3 kepleriano (grados) en \u03bd: atan2(e·sinν, 1+e·cosν)
+    (= atan2(vr, vt) desde \u03bd). None sin semieje válido o con
+    e fuera de [0,1)."""
+    if ecc is None or ecc < 0 or ecc >= 1:
+        return None
+    sma_km = _semimajor_axis_km(radii_m)
+    if sma_km is None or sma_km <= 0:
+        return None
+    nu = math.radians(true_deg)
+    return math.degrees(math.atan2(ecc * math.sin(nu),
+                                  1.0 + ecc * math.cos(nu)))

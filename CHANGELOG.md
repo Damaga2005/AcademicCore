@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-15 — AerospaceLab: velocidades desde la verdadera (262ª capa)
+
+- Cuatro helpers puros nuevos en el módulo por tema de órbita (vr/vt/v/γ desde ν) y sus líneas en el widget, con identidades exactas frente a las versiones desde E. AE-UI-001 sigue PARCIAL (texturas/3D completo: no). Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-15 — AerospaceLab: viento en la dispersión Monte Carlo de lanzamiento (261ª capa)
 
 - `launch_ascent_maxq` y `launch_ascent_monte_carlo` aceptan viento vertical/horizontal como dato (cero bit-exacto; dispersión gaussiana horizontal opcional por muestra), cableado en el solver `launch_mc`. AE-LCH-001 sigue PARCIAL. Puertas sin cambios (14 + 51).
