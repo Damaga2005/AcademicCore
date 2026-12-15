@@ -1038,3 +1038,16 @@ def _angular_momentum_kepler_km2s(ecc, radii_m,
     if sma_km is None or sma_km <= 0 or n_rad is None:
         return None
     return n_rad * sma_km ** 2 * math.sqrt(1.0 - ecc * ecc)
+
+
+def _radius_from_true_km(true_deg, ecc, radii_m):
+    """Radio kepleriano (km) en ν: p/(1+e·cosν) con
+    p=a(1−e²) y a el semieje por muestras. None sin
+    semieje válido o con e fuera de [0,1)."""
+    if ecc is None or ecc < 0 or ecc >= 1:
+        return None
+    sma_km = _semimajor_axis_km(radii_m)
+    if sma_km is None or sma_km <= 0:
+        return None
+    nu = math.radians(true_deg)
+    return sma_km * (1.0 - ecc * ecc) / (1.0 + ecc * math.cos(nu))
