@@ -127,6 +127,7 @@ def test_armonico_contra_fft(d, n):
     x[: int(round(float(d) * N))] = 7.0
     c = 2 * abs(np.fft.rfft(x)[n]) / N
     res = PC.calc_armonico_pulsos("7", d, str(n))
+    assert res.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-armonico-pulsos
     assert float(res.valor["amplitud_n"]) == pytest.approx(c, abs=1e-3)
     assert float(res.valor["media"]) == pytest.approx(7 * float(d), abs=1e-30)
 
@@ -408,6 +409,7 @@ def test_propagacion_rechaza():
 
 def test_onda_plana_evanescente_y_te():
     r = RFL.calc_onda_plana({"x": "-0.3j", "z": "-0.4j"}, campo="E", componentes="y")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-onda-plana
     assert float(r.valor["k0"]) == pytest.approx(0.5) and r.valor["tipo"] == "TE"
     r = RFL.calc_onda_plana({"z": "-j"}, eps_r="4", campo="H", componentes="xz")
     assert float(r.valor["omega"]) == pytest.approx(299792458 / 2, rel=1e-12)
@@ -466,6 +468,7 @@ def test_edo_numerica_rc_y_fuera_de_alcance():
 # ------------------------------------------------------------------ plasma, profundidad y frontera
 def test_plasma_por_encima_de_fp_se_propaga_y_por_debajo_decae():
     r = RFL.calc_plasma("1e12", "1 MHz")                   # f_p ≈ 8,98 MHz
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-plasma
     assert float(r.valor["fp"]) == pytest.approx(8.978e6, rel=1e-3) and r.valor["delta"] is not None
     r2 = RFL.calc_plasma("1e12", "20 MHz")
     assert r2.valor["delta"] is None and float(r2.valor["k"]) > 0
@@ -707,6 +710,7 @@ def test_fuerza_electrostatica_contra_diferencias_de_coenergia():
 
 def test_vias_termicas_unidades_y_rechazo():
     a = PC.calc_vias_termicas("1.6 mm", "1 cm2", "435 °C·cm/W", "0.3 mm", "35 um", "0.25 °C·cm/W", "25")
+    assert a.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-vias-termicas
     b = PC.calc_vias_termicas("1.6 mm", "1 cm2", "4.35 °C·m/W", "300 um", "35 um", "0.0025 °C·m/W", "25")
     assert float(a.valor["R_via"]) == pytest.approx(float(b.valor["R_via"]), rel=1e-12)
     with pytest.raises(EntradaInvalida):

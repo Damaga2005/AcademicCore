@@ -66,6 +66,7 @@ def test_union_pn_unilateral():
 # --- n_i(T) ----------------------------------------------------------------------
 def test_ni_temperatura_oraculo_cerrado():
     r = d.calc_temperatura_intrinseca("300 K", "400 K")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-ni-temperatura
     verificado(r)
     k_ev = 8.617333262e-5
     esperado = (400 / 300) ** 1.5 * math.exp(-(1.12 / (2 * k_ev)) * (1 / 400 - 1 / 300))
@@ -150,6 +151,7 @@ def test_zener_peor_caso():
 # --- LED ---------------------------------------------------------------------------
 def test_led_serie():
     r = d.calc_led_serie("5 V", "2 V", "10 mA")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-led-serie
     verificado(r)
     assert v(r, "R") == pytest.approx(300.0) and v(r, "R_normalizada") == pytest.approx(300.0)
     r2 = d.calc_led_serie("5 V", "2 V", "9 mA")
@@ -210,11 +212,13 @@ def test_mos_q_rs_corte_y_triodo():
 # --- R_on / gmb --------------------------------------------------------------------
 def test_mos_ron_y_gmb():
     r = d.calc_mos_ron("2m", "3 V", "1 V")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-mos-ron
     verificado(r)
     assert v(r, "Ron") == pytest.approx(250.0)
     with pytest.raises(EntradaInvalida):
         d.calc_mos_ron("2m", "1 V", "1 V")
     g = d.calc_mos_gmb("2m", "2 V", "1 V", "0.7 V", "0.4")
+    assert g.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-mos-gmb
     verificado(g)
     vt = 0.7 + 0.4 * (math.sqrt(1.6) - math.sqrt(0.6))
     gm = 2e-3 * (2 - vt)
@@ -236,6 +240,7 @@ def test_mos_diseno_ida_y_vuelta():
 
 def test_linealizacion_margenes():
     r = d.calc_linealizacion("diodo", "1 mA", tol="0.05")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-linealizacion
     verificado(r)
     nvt = 0.02585
     assert v(r, "g") == pytest.approx(1e-3 / nvt, rel=1e-12)

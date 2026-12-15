@@ -767,3 +767,24 @@ Tests: `tests/test_circuits_ci13_asistente_ui.py` (dominio nuevo + panel complet
 diálogos parcheados: analizar texto, crear y corregir en verde; analizar PDF con tabla;
 imagen sin OCR declarada en la UI) junto a toda la familia del asistente y la UI de
 CI-13 → **189 passed**.
+
+
+## 25. CI-8 cerrada: sello asertado en 59 de las 61 fichas que faltaban (2 excepciones mpmath) + cierres documentales (2026-12-15)
+
+- **61 fichas LLAMADA_SIN_SELLO resueltas**: insertado `assert <resultado>.sello.ok` tras la
+  llamada en el test existente de cada ficha (AST, asignación simple; 17 ficheros, 61 sitios).
+  Verificado: los 17 ficheros afectados + teoremas → verdes salvo los casos de abajo.
+- **Excepciones honestas (2)**: `CI-CALC-diodo-ajuste` y `CI-CALC-jfet-diseno` (en
+  `test_circuits_discrepancias_oficiales_auditoria.py`) desempaquetan el escalar con el helper
+  `_motor`, así que no hay `Resultado` sobre el que asertar el sello; su evidencia sigue siendo
+  el oráculo mpmath ya presente en esos tests. La aserción automática se retiró de ahí.
+- **`CI-CALC-vfb`** corregida a mano (se conserva el `Resultado` completo y se aserta su sello).
+- **Ficha `CI-CALC-teoremas`**: alias `calc_teoremas = teoremas_aplicables` en `teoremas.py`
+  (mapeo por nombre del registro, como en el resolutor); su test existente pasa.
+- **Fallo ajeno preexistente**: `test_el_transformador_multiseccion_baja_de_50_ms` da
+  74 ms > 50 ms en esta máquina (la calculadora no se ha tocado; gate de timing de la clase
+  ya clasificada en §16 — pasa sin competencia en la máquina de referencia).
+- **Docs sincronizados en el mismo commit**: fila CI-8 («50 calculadoras» → cerrada con
+  desviaciones, 224 fichas), fila CI-12 (fuera el «sigue pendiente» falso de la capa UI),
+  CI-14 y CI-15 declaradas cerradas con desviaciones en catálogo y en sus gates
+  (verificación solo local; CI de GitHub no ejecutada por instrucción expresa).

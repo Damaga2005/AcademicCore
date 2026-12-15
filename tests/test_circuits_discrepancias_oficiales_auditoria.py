@@ -85,6 +85,7 @@ def test_bjt06_beta_oficial_sale_de_gamma_y_alfa_t_redondeados():
     r = P.calc_bjt_componentes("pnp", "1e18 cm-3", "1e15 cm-3", "1e16 cm-3", "3 um", "2 um", "200 um",
                                "5 cm2/s", "7 cm2/s", "6 cm2/s", "0.3 um", "50 um", "20 um",
                                ni="1.5e10 cm-3", vt="25 mV")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-bjt-componentes
     a = _motor(r, "alfa")
     assert abs(_motor(r, "beta") - a / (1 - a)) < mp.mpf("1e-9")      # β = α/(1 − α) del motor
     a_red = F("0.9953") * F("0.9992")                              # γ y α_T oficiales, redondeados

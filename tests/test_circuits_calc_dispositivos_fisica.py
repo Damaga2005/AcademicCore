@@ -44,7 +44,9 @@ def test_entradas_invalidas_se_rechazan(llamada):
 
 
 def test_vfb_signo_y_simetria():
-    n = F.calc_vfb("1e26", "n", "1e23", "p", vt="0.025 V", ni="1e16").valor["VFB"]
+    res_n = F.calc_vfb("1e26", "n", "1e23", "p", vt="0.025 V", ni="1e16")
+    assert res_n.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-vfb
+    n = res_n.valor["VFB"]
     mismo = F.calc_vfb("1e26", "n", "1e26", "n", vt="0.025 V", ni="1e16").valor["VFB"]
     assert n < -0.9 and abs(mismo) < 1e-30            # n+ sobre p: ≈ -1 V; mismo dopado y tipo: 0
 
