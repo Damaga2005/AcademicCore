@@ -3600,6 +3600,84 @@ def test_globe_altitud_desde_true(panel):
 
     assert shim_fn is _altitude_from_true_km
 
+def test_globe_velocidades_desde_true(panel):
+    import math
+
+    from academic_core.ui.aero_orbit_geometry import (
+        _altitude_extremes,
+        _angular_momentum_kepler_km2s,
+        _eccentric_anomaly_from_nu_deg,
+        _flight_path_angle_deg_kepler,
+        _flight_path_angle_from_true_deg,
+        _perigee_angles_deg,
+        _radial_velocity_from_true_km_s,
+        _radial_velocity_km_s_kepler,
+        _speed_from_true_km_s,
+        _speed_km_s_kepler,
+        _transverse_velocity_from_true_km_s,
+        _transverse_velocity_km_s_kepler,
+    )
+
+    radii = [6778000.0] * 8
+    h_exp = math.sqrt(398600.4418 * 6778.0) * math.sqrt(0.96)
+    assert _radial_velocity_from_true_km_s(
+        90.0, 0.2, radii) == pytest.approx(
+        (398600.4418 / h_exp) * 0.2, rel=1e-12)
+    assert _radial_velocity_from_true_km_s(90.0, 0.0, radii) == 0.0
+    assert _transverse_velocity_from_true_km_s(
+        90.0, 0.2, radii) == pytest.approx(
+        h_exp / (6778.0 * 0.96), rel=1e-12)
+    assert _speed_from_true_km_s(
+        0.0, 0.2, radii) == pytest.approx(
+        math.sqrt(398600.4418 / 6778.0) * math.sqrt(1.5), rel=1e-12)
+    assert _flight_path_angle_from_true_deg(
+        90.0, 0.2, radii) == pytest.approx(
+        math.degrees(math.atan2(0.2, 1.0)), rel=1e-12)
+    for nu_deg in (30.0, 200.0, 320.0):
+        e_deg = _eccentric_anomaly_from_nu_deg(nu_deg, 0.2)
+        assert _radial_velocity_from_true_km_s(
+            nu_deg, 0.2, radii) == pytest.approx(
+            _radial_velocity_km_s_kepler(e_deg, 0.2, radii), rel=1e-12)
+        assert _transverse_velocity_from_true_km_s(
+            nu_deg, 0.2, radii) == pytest.approx(
+            _transverse_velocity_km_s_kepler(e_deg, 0.2, radii), rel=1e-12)
+        assert _speed_from_true_km_s(
+            nu_deg, 0.2, radii) == pytest.approx(
+            _speed_km_s_kepler(e_deg, 0.2, radii), rel=1e-12)
+        assert _flight_path_angle_from_true_deg(
+            nu_deg, 0.2, radii) == pytest.approx(
+            _flight_path_angle_deg_kepler(e_deg, 0.2, radii),
+            rel=1e-12, abs=1e-12)
+    vr = _radial_velocity_from_true_km_s(200.0, 0.2, radii)
+    vt = _transverse_velocity_from_true_km_s(200.0, 0.2, radii)
+    assert math.sqrt(vr * vr + vt * vt) == pytest.approx(
+        _speed_from_true_km_s(200.0, 0.2, radii), rel=1e-12)
+    assert _radial_velocity_from_true_km_s(90.0, 1.0, radii) is None
+    assert _transverse_velocity_from_true_km_s(90.0, 0.2, None) is None
+    assert _speed_from_true_km_s(90.0, 0.2, radii, 0.0) is None
+    assert _flight_path_angle_from_true_deg(90.0, -0.1, radii) is None
+    from academic_core.ui.aero_globe_widget import _GlobeWidget
+
+    w = _GlobeWidget()
+    pa = _perigee_angles_deg(w.track_points, w._track_radii)
+    e_h = _altitude_extremes(w._track_radii)[2]
+    e_anom = _eccentric_anomaly_from_nu_deg(pa[1], e_h)
+    assert _radial_velocity_from_true_km_s(
+        pa[1], e_h, w._track_radii) == pytest.approx(
+        _radial_velocity_km_s_kepler(e_anom, e_h, w._track_radii),
+        rel=1e-12, abs=1e-12)
+    from academic_core.ui.aero_advanced import (
+        _flight_path_angle_from_true_deg as shim_g,
+        _radial_velocity_from_true_km_s as shim_vr,
+        _speed_from_true_km_s as shim_v,
+        _transverse_velocity_from_true_km_s as shim_vt,
+    )
+
+    assert shim_vr is _radial_velocity_from_true_km_s
+    assert shim_vt is _transverse_velocity_from_true_km_s
+    assert shim_v is _speed_from_true_km_s
+    assert shim_g is _flight_path_angle_from_true_deg
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
