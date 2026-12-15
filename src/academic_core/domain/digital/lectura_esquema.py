@@ -347,7 +347,8 @@ def simbolo_por_perfil(f: FormaE, arco: bool = False) -> str | None:
     if abs(c[-1] - 500) > 120 or abs(c[len(c) // 2] - 500) > 120:
         return None                       # la punta y el centro, a media altura
     if f.fondo <= 40:
-        if p[0] >= 850 and min(p[1:5]) >= 850 and p[-1] <= 560 and _decrece(p, 4) \
+        if (p[0] >= 750 or (p[0] >= 500 and c[0] >= 650)) and min(p[1:5]) >= 850 \
+                and p[-1] <= 560 and _decrece(p, 4) \
                 and p[-2] < p[-3] - 50 and p[-1] < p[-2] - 50:
             return "&"                    # techo plano y frente curvo
         tol = 120 + 1000 // f.alto
@@ -358,7 +359,7 @@ def simbolo_por_perfil(f: FormaE, arco: bool = False) -> str | None:
             # recta (medido: 20 × 18 px en UW CSE 369, Sp24)
             return "1"
         return None
-    if 50 <= f.fondo <= 400 and min(p[2:6]) >= 750 and p[-1] <= 450 and _decrece(p, 3) \
+    if 50 <= f.fondo <= 400 and min(p[2:6]) >= 300 and p[-1] <= 450 and _decrece(p, 3) \
             and p[-2] <= p[-4] - 100:
         return "=1" if arco else "≥1"     # fondo cóncavo y punta
     return None

@@ -1308,6 +1308,15 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
     """Geometría del esquema: marcos con su texto, segmentos, puntos, anillos y, si se da
     ``es_cuerpo`` (``Forma`` → bool), cuerpos de puertas de forma distintiva y rótulos."""
     cv2, np = V._cv()
+    if float(((gris >= 100) & (gris <= 210)).mean()) > 0.5:
+        # foto de papel (lapiz o boli sobre papel gris, no fondo blanco): umbral
+        # adaptativo y cierre para coser los trazos rotos antes de binarizar
+        # (medido: fotos de Wellesley CS 240, grises medios 0,97-1,00 frente a
+        # escaneos impresos < 0,03)
+        bw = cv2.adaptiveThreshold(gris, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+                                   cv2.THRESH_BINARY, 51, 15)
+        k5 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+        gris = 255 - cv2.morphologyEx(255 - bw, cv2.MORPH_CLOSE, k5, iterations=2)
     b = (gris < 128).astype(np.uint8)
     g = _grosor(b)
     marcos_c = _marcos(b, g)

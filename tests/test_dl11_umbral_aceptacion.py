@@ -39,15 +39,15 @@ import test_dl11_validacion_oficial_reservado11 as R11
 import test_dl11_validacion_oficial_reservado12 as R12
 import test_dl11_validacion_oficial_reservado13 as R13
 import test_dl11_validacion_oficial_reservado14 as R14
+import test_dl11_validacion_oficial_reservado15 as R15
 import test_dl11_validacion_oficial_uw as UW
 import test_dl11_validacion_oficial_uw_karnaugh as UWK
 import test_dl11_validacion_oficial_uw_tablas as UWT
 
 UMBRAL = Fraction(80, 100)
 
-#: Wellesley CS 240 (§3.5): 4 fotos de circuitos a mano con solución oficial, medidas una vez
-#: y sin prueba automática; las 4 fallan cerradas
-WELLESLEY_SIN_SOPORTE = ("problema 1", "práctica extra 1", "problema 2", "práctica extra 2")
+#: Wellesley CS 240 (§3.5, ahora reservado 15): 4 fotos de circuitos a mano con
+#: solución oficial; coincide el problema 1 tras el prerprocesado fotografico (§3.38)
 
 
 def _tipos() -> dict[str, tuple[int, int]]:
@@ -108,7 +108,8 @@ def _tipos() -> dict[str, tuple[int, int]]:
         "expresiones y tablas impresas": (bien_exp, exp),
         "mapas de Karnaugh impresos": (bien_mapas, mapas),
         "esquemas de puertas impresos": (bien_impresos, impresos),
-        "esquemas a mano fotografiados": (0, len(WELLESLEY_SIN_SOPORTE)),
+        "esquemas a mano fotografiados": (sum(v == "coincide" for v in R15.ESTADO.values()),
+                                       len(R15.CASOS)),
         # latches y biestables (reservado 8): un tipo aparte, no se mezcla con los combinacionales
         "esquemas secuenciales impresos": (sum(v == "coincide" for v in R8.ESTADO.values())
                                       + sum(v == "coincide" for v in R14.ESTADO.values()),
@@ -138,6 +139,7 @@ def _sin_ajustar() -> tuple[int, int]:
     assert all(c[0] in R12.AJUSTADOS for c in R12.EXPRESIONES + R12.MAPAS)   # reservado 12: todo ajustado
     assert all(c[0] in R13.AJUSTADOS for c in R13.EXPRESIONES)   # reservado 13: todo ajustado
     assert all(c[0] in R14.AJUSTADOS for c in R14.CASOS)   # reservado 14: todo ajustado
+    assert all(c[0] in R15.AJUSTADOS for c in R15.CASOS)   # reservado 15: todo ajustado
     return bien, len(res) + len(R2.CASOS)
 
 
@@ -226,5 +228,8 @@ def test_matriz_dice_lo_mismo():
             f"ajustar (informativo) | {t} | {b} | {_pct(b, t)} % |") in sec
     t, b = len(R14.CASOS), R14.PRIMERA_PASADA_COINCIDEN
     assert (f"| reservado 14 (Toronto ECE241 2005, anillo de 4 biestables D), primera pasada "
+            f"sin ajustar (informativo) | {t} | {b} | {_pct(b, t)} % |") in sec
+    t, b = len(R15.CASOS), R15.PRIMERA_PASADA_COINCIDEN
+    assert (f"| reservado 15 (Wellesley CS 240, fotos a mano), primera pasada "
             f"sin ajustar (informativo) | {t} | {b} | {_pct(b, t)} % |") in sec
     assert "DL-11: **no aceptado**" in sec

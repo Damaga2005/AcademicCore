@@ -128,6 +128,7 @@ DL-11 sigue **no aceptado** (los secuenciales y el manuscrito tampoco llegan).
 | Oleada diag-colineal (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | esquema+MSI+secuencial+ANSI+R7+R8+R9 a R13+umbral: **417 passed, 34 skipped, 4 xfailed**; esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); R8: P2b pasa a discrep marcada (lee entero, corte no-Q), sin cambio de recuentos |
 | Oleada corte invertido+marcos (2026-12-15, Windows local, Tesseract 5.4, Poppler 26.09) | esquema+MSI+secuencial+ANSI+R7 a R13+umbral: **418 passed, 34 skipped, 4 xfailed**; esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); sin cambio de recuentos (P2b discrepante por funcion, ver 3.34; Toronto/UCSD/manuscrito sin soporte, ver 3.36) |
 | Oleada cajas FF (2026-12-15, Windows local, Tesseract 5.4, Poppler 26.09) | esquema+MSI+secuencial+ANSI+R7 a R14+umbral: **422 passed, 34 skipped, 4 xfailed**; esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); secuenciales 4/7 = 57,1 % (R14 coincide); manuscrito 0/4; ver 3.37 |
+| Oleada manuscrito (2026-12-15, Windows local, Tesseract 5.4, Poppler 26.09) | esquema+MSI+secuencial+ANSI+R7 a R15+umbral: **428 passed, 34 skipped, 4 xfailed**; esquema_imagen: **18 passed**; pipeline: **374 passed, 1 failed** (preexistente); manuscrito 1/4 = 25,0 % (R15), secuenciales 4/7; ver 3.38 |
 | CI de GitHub | **no ejecutada** (facturación de la cuenta, como en DL-12) |
 
 ### 1.1 Estado final
@@ -672,7 +673,7 @@ la prueba falla para cambiarlo a mano.
 | expresiones y tablas impresas | 125 | 107 | 85,6 % | llega |
 | mapas de Karnaugh impresos | 62 | 58 | 93,5 % | llega |
 | esquemas de puertas impresos | 50 | 42 | 84,0 % | llega |
-| esquemas a mano fotografiados | 4 | 0 | 0,0 % | no llega |
+| esquemas a mano fotografiados | 4 | 1 | 25,0 % | no llega |
 | esquemas secuenciales impresos | 7 | 4 | 57,1 % | no llega |
 | esquemas impresos sin ajustar (informativo) | 8 | 6 | 75,0 % |
 | mapas UW CSE 369, primera pasada sin ajustar (informativo) | 18 | 16 | 88,9 % |
@@ -690,6 +691,7 @@ la prueba falla para cambiarlo a mano.
 | reservado 12 (Toronto ECE241 2004/2006), primera pasada sin ajustar (informativo) | 6 | 0 | 0,0 % |
 | reservado 13 (IIT Bombay EE206), primera pasada sin ajustar (informativo) | 6 | 1 | 16,7 % |
 | reservado 14 (Toronto ECE241 2005, anillo de 4 biestables D), primera pasada sin ajustar (informativo) | 1 | 0 | 0,0 % |
+| reservado 15 (Wellesley CS 240, fotos a mano), primera pasada sin ajustar (informativo) | 4 | 0 | 0,0 % |
 
 Resultado: DL-11: **no aceptado** con el umbral del 80 %: faltan el manuscrito, los
 **esquemas secuenciales** (latches y biestables, reservado 8, §3.16: 0 de 6, un tipo aparte
@@ -1768,6 +1770,15 @@ El anillo de 4 biestables D de Toronto ECE241 2005 Q3 (reservado 14) no se leia 
 - **Raya falsa sobre la Z**: la altura de referencia para detectar rayas pegadas era la mediana de todas las letras, arrastrada abajo por primas y subindices de 10 px; una Z normal parecia una letra con raya. La referencia pasa a ser la mediana de las letras de al menos la mitad de la altura maxima.
 
 Resultado: Toronto 2005 Q3 **coincide** (estados a, b, C, Q con a+ igual a Q complementada, b+ = a, C+ = b, Q+ = C, como el diagrama de tiempos oficial). Secuenciales impresos: **4/7 (57,1 %)**. Siguen sin soporte, medidos: Toronto 2006 Q3 (la caja del reloj de 200 MHz no se entiende como marco y las dos Q interiores duplicarian nombre), Toronto 2007 Q4(iii) (diagrama parcial con leyenda de stubs de entrada sin conectar) y Toronto 2007 Q7 / 2004 Q1 (la respuesta oficial es de temporizacion, no de ecuaciones).
+
+## 3.38 Manuscrito: plantillas tolerantes a boceto y deteccion de foto; reservado 15 (Wellesley, 1 de 4)
+
+Dos ajustes medidos contra las fotos de Wellesley CS 240 (seccion 3.5), donde la seccion 3.36 dejo el bloqueo:
+
+- **Plantillas de forma**: la AND dibujada a mano tiene la primera columna a 545 (dorso inclinado) y la OR/NOR a mano alcanza el fondo concavo mas tarde (columnas 2-5 a 375-571). Se relajan las dos guardas medidas en impresos: primera columna de la AND de 850 a 500 (se mantiene el frente curvo con caidas finales > 50) y minimo de las columnas 2-5 de la OR/NOR de 750 a 300 (se mantienen fondo concavo, punta y decrecimiento). Los casos impresos se reverifican con la bateria completa.
+- **Deteccion de foto en dibujo()**: si mas de la mitad de los pixeles cae en la banda gris 100-210 (las fotos a lapiz dan 0,97-1,00; los escaneos impresos, menos de 0,03), la imagen se binariza con umbral adaptativo y cierre morfologico antes de cualquier deteccion. Es el mismo prerprocesado que se midio en el fixture de foto, ahora dentro del motor: la foto directa del problema 1 se lee sin tocarla.
+
+Reservado 15 (nuevo, con prueba automatica; antes la seccion 3.5 era solo una medida manual): **1 de 4 coincide** (problema 1: la expresion leida, OR(NOR(A,B), A'·B'·C), equivale a la oficial (A+B)' + (A'B')C). Los otros tres siguen sin soporte, cada uno por una causa distinta y medida: practica extra 1 (una red con dos salidas que la mueven al fusionarse los cables en el nudo de B), problema 2 (la burbuja de salida de la puerta pequena superior no se distingue de un cable) y practica extra 2 (la misma fusion en el nudo de B). Manuscrito fotografiado: **1/4 (25,0 %)**.
 
 ## 4. Lo que NO está demostrado (ni hecho)
 
