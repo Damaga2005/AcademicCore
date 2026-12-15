@@ -524,3 +524,22 @@ Huecos que quedan, concretos: (a) LLM real sin probar en ningún entorno disponi
 entorno, no de código: el proveedor existe, está apagado por defecto y su contrato JSON está
 probado con falsos); (b) modo asistido y comparación de métodos solo en DC lineal (por
 naturaleza de los métodos); (c) el punto 2 solo dibuja 5 redacciones de solver.
+
+
+## 15. Auditoría fina: los 8 casos débiles/genérico/sin evidencia, resueltos (2026-12-15)
+
+Test nuevo `tests/test_circuits_oraculos_fin_auditoria.py` (**6 passed**), con un oráculo
+independiente declarado por caso (sin reutilizar el camino del motor bajo prueba):
+
+| Ítem | Oráculo independiente del test | Resultado |
+|---|---|---|
+| CI-AC-21, CI-DEV-17, CI-PW-02 (mismo `calc_rectificador`) | Puente 12 V/50 Hz/10 mF/1 A: Vp=12√2, rizado=I/(2fC)=1 V, Vdc=Vp−rizado/2 (`math`) | motor = analítico a <1e-9 relativo |
+| CI-AC-37 (`sintesis_inversa`) | H(s) conocida por construcción: k=100, polo en 10, cero en 1000, sin integradores (compara la forma completa, no solo k) | pasa exacto en Fraction |
+| CI-CT-02 (`dominant_poles`) | Polos del lazo cerrado por fórmula cuadrática: s²+11s+10 → −1, −10; dominante −1 | pasa (valores, no solo conteos como antes) |
+| CI-CT-03 (`steady_state_error`/`error_constants`) | L=K/(s(s+1)(s+2)) con K=2: Kv=K/2=1 → e_rampa=1/Kv=1, e_escalón=0 | pasa exacto |
+| CI-CCE-09 (Thevenin) | Circuito nuevo con carga en el puerto (10 V, 1 k, 3 k‖6 k): Vth=20/3 V, Rth=2000/3 Ω por fracciones a mano, vía `resolver_dc(..., THEVENIN)` | pasa exacto con sello |
+| CI-ME-02 (GUM) | Una entrada normal (u=2): uc=u exacta; U=k·u con k de la tabla t al 95% (ν=∞→1.959964, ν=10→2.228139) | pasa (<1e-4) |
+
+Con esto, los 172 oráculos quedan: 164 con oráculo ya clasificado, 6 débiles y 1 genérico
+ahora **resueltos con test de oráculo independiente**, y CI-ME-02 (el único SIN_EVIDENCIA)
+resuelto con la tabla t. Ninguno de los ocho queda como estaba.
