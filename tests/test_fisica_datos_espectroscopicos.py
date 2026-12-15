@@ -2253,3 +2253,22 @@ def test_co1317_sexto_dominio_declarado():
     assert dx.PROCEDENCIA_CO1317_SEXTO["residuo_max_cm1_dominio_v9_J40"] == pytest.approx(0.018689050291413878, rel=1e-9)
     assert "v<=9" in dx.PROCEDENCIA_CO1317_SEXTO["dominio"]
     assert dx.CO1317_SEXTO_CRUDOS_CM1["A1"] == pytest.approx(2093.153, abs=0.01)
+
+
+def test_cs34_sexto_desde_exomol():
+    # Ajuste a sexto orden (grado 7 vibracional + jj^7): niveles spot del
+    # fichero JnK (12C34S) y transicion R(0) a traves del motor de sexto orden.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.nivel_cs34_sexto_cm1(1, 1) == pytest.approx(1263.622624, abs=0.05)
+    assert dx.nivel_cs34_sexto_cm1(3, 5) == pytest.approx(3771.411524, abs=0.05)
+    r = _calc("niveles_moleculares_sexto_orden", dx.entrada_cs34_sexto_orden(0, 0, "R"))
+    assert r.ok
+    assert 1.0 / (r.valores["lambda_m"] * 100.0) == pytest.approx(1263.622624, abs=0.05)
+
+
+def test_cs34_sexto_dominio_declarado():
+    # Dominio v<=9/J<=40 validado (vibracional grado 7 sobre v<=12), como el CS principal.
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as dx
+    assert dx.PROCEDENCIA_CS34_SEXTO["residuo_max_cm1_dominio_v9_J40"] == pytest.approx(0.049255166048169485, rel=1e-9)
+    assert "v<=9" in dx.PROCEDENCIA_CS34_SEXTO["dominio"]
+    assert dx.CS34_SEXTO_CRUDOS_CM1["A1"] == pytest.approx(1274.8101, abs=0.01)
