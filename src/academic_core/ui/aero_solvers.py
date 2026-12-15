@@ -754,7 +754,10 @@ _SOLVERS = (
         _p("seed", "Semilla", "7", "", "int"),
         _p("thrust_sigma_rel", "σ empuje", "0.03"),
         _p("rho0_sigma_rel", "σ ρ0", "0.10"),
-        _p("cd_area_sigma_rel", "σ Cd·A", "0.05"))),
+        _p("cd_area_sigma_rel", "σ Cd·A", "0.05"),
+        _p("wind_vertical_m_s", "Viento vertical", "0", "m/s"),
+        _p("wind_horizontal_m_s", "Viento horizontal", "0", "m/s"),
+        _p("wind_horizontal_sigma_m_s", "σ viento horizontal", "0", "m/s"))),
     _Solver("ascent_events", "Ascenso: eventos staging/guiado",
             "academic_core.domain.circuits.orbital.ascent",
             "ascent_event_sequence", (

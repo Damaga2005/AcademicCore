@@ -38,15 +38,21 @@ def launch_ascent_maxq(*, initial_mass_kg: object, propellant_mass_kg: object,
                        temperature_k: object = 288.15,
                        gamma_atm: object = 1.4,
                        r_gas_j_kg_k: object = 287.05,
-                       max_duration_s: object = 3600) -> LaunchAscentResult:
+                       max_duration_s: object = 3600,
+                       wind_vertical_m_s: object = 0.0,
+                       wind_horizontal_m_s: object = 0.0) -> LaunchAscentResult:
     """Ascenso vertical 1-GDL con empuje constante hasta consumir el
     propelente (ṁ constante), arrastre D = ½ρ(h)v|v|·CdA con atmósfera
     exponencial ρ = ρ₀·exp(−h/H) como datos, gravedad μ/(R+h)² y costa
     tras el burnout hasta el apogeo. Reporta velocidad/altitud al burnout,
     apogeo, Max-Q (con refinado parabólico del muestreo), Mach máximo
     (atmósfera isoterma como dato) y carga axial máxima en el quemado.
-    RK4 de paso fijo en float; sin viento ni giro (eso es AS-25/gravity-turn,
-    modelo aparte)."""
+    RK4 de paso fijo en float; sin giro (eso es AS-25/gravity-turn,
+    modelo aparte). Viento como dato (capa 261): componente vertical
+    ``wind_vertical_m_s`` y horizontal ``wind_horizontal_m_s`` (aire en
+    movimiento inercial constante); el arrastre axial usa v_rel =
+    (v-vertical, -viento_horizontal), q y Mach se informan sobre
+    |v_rel|; con viento cero se reproduce el modelo previo bit a bit."""
     m0 = _f(initial_mass_kg, "masa inicial")
     prop = _f(propellant_mass_kg, "masa de propelente")
     thrust = _f(thrust_n, "empuje")
@@ -62,6 +68,8 @@ def launch_ascent_maxq(*, initial_mass_kg: object, propellant_mass_kg: object,
     gamma = _f(gamma_atm, "γ atmosférico")
     r_gas = _f(r_gas_j_kg_k, "R gas")
     max_dur = _f(max_duration_s, "duración máxima")
+    wind_v = _f(wind_vertical_m_s, "viento vertical")
+    wind_h = _f(wind_horizontal_m_s, "viento horizontal")
     if min(m0, thrust, mdot, step, rho0, scale_h, r_earth, mu, temp,
            gamma, r_gas, max_dur) <= 0 or prop < 0 or h0 < 0 or cd_a < 0:
         raise _fail(ControlStatus.INVALID, "parámetros de ascenso no válidos")
@@ -77,7 +85,12 @@ def launch_ascent_maxq(*, initial_mass_kg: object, propellant_mass_kg: object,
     def deriv(state, t):
         h, v, m = state
         rho = rho0 * math.exp(-h / scale_h)
-        drag = 0.5 * rho * v * abs(v) * cd_a
+        if wind_v == 0.0 and wind_h == 0.0:
+            drag = 0.5 * rho * v * abs(v) * cd_a
+        else:
+            vrel_v = v - wind_v
+            vrel_mag = math.sqrt(vrel_v * vrel_v + wind_h * wind_h)
+            drag = 0.5 * rho * vrel_mag * vrel_v * cd_a
         burning = t < burn_time
         thrust_now = thrust if burning else 0.0
         mdot_now = mdot if burning else 0.0
@@ -106,11 +119,18 @@ def launch_ascent_maxq(*, initial_mass_kg: object, propellant_mass_kg: object,
         steps += 1
         h_now, v_now, m_now = state
         rho_now = rho0 * math.exp(-h_now / scale_h)
-        q_now = 0.5 * rho_now * v_now * v_now
-        drag_now = 0.5 * rho_now * v_now * abs(v_now) * cd_a
+        if wind_v == 0.0 and wind_h == 0.0:
+            q_now = 0.5 * rho_now * v_now * v_now
+            drag_now = 0.5 * rho_now * v_now * abs(v_now) * cd_a
+            vrel_now = abs(v_now)
+        else:
+            vrel_v_now = v_now - wind_v
+            vrel_now = math.sqrt(vrel_v_now * vrel_v_now + wind_h * wind_h)
+            q_now = 0.5 * rho_now * vrel_now * vrel_now
+            drag_now = 0.5 * rho_now * vrel_now * vrel_v_now * cd_a
         thrust_now = thrust if t <= burn_time else 0.0
         load_now = (thrust_now - drag_now) / (m_now * 9.80665)
-        samples.append((t, h_now, v_now, q_now, abs(v_now) / sound, load_now))
+        samples.append((t, h_now, v_now, q_now, vrel_now / sound, load_now))
         if burnout is None and t >= burn_time:
             burnout = (t, h_now, v_now)
         if burnout is not None and prev_v > 0 >= v_now and apogee is None:
@@ -189,14 +209,22 @@ def launch_ascent_monte_carlo(*, initial_mass_kg: object,
                               num_samples: int = 200, seed: int = 7,
                               thrust_sigma_rel: object = 0.02,
                               rho0_sigma_rel: object = 0.10,
-                              cd_area_sigma_rel: object = 0.05
+                              cd_area_sigma_rel: object = 0.05,
+                              wind_vertical_m_s: object = 0.0,
+                              wind_horizontal_m_s: object = 0.0,
+                              wind_horizontal_sigma_m_s: object = 0.0
                               ) -> LaunchAscentMonteCarloResult:
     """Dispersión Monte Carlo del ascenso vertical (AE-LCH-002, capa 74):
     reutiliza `launch_ascent_maxq` muestreando factores gaussianos
     multiplicativos (media 1, sigmas relativas como datos) sobre empuje,
     ρ0 y Cd·A con semilla fija; el gasto másico queda nominal (declarado:
-    el tiempo de quemado no se dispersa aquí) y no hay viento ni guiado
-    (AE-LCH-001). Con sigmas 0 cada muestra es idéntica al determinista.
+    el tiempo de quemado no se dispersa aquí); el viento es un escenario
+    fijo como dato (vertical/horizontal, capa 261) más dispersión
+    gaussiana opcional de la componente horizontal por muestra
+    (`wind_horizontal_sigma_m_s`, registrada como 10.º componente de
+    cada muestra, 0,0 si sigma es 0). El guiado es el vertical 1-GDL
+    declarado. Con sigmas 0 cada muestra es idéntica al determinista
+    con el mismo viento.
     Percentiles por interpolación lineal sobre la muestra ordenada."""
     if isinstance(num_samples, bool) or not isinstance(num_samples, int) \
             or not 1 <= num_samples <= 10000:
@@ -209,6 +237,9 @@ def launch_ascent_monte_carlo(*, initial_mass_kg: object,
     if not (0.0 <= sig_t < 0.5 and 0.0 <= sig_r < 0.5
             and 0.0 <= sig_c < 0.5):
         raise _fail(ControlStatus.INVALID, "sigmas relativas en [0, 0.5)")
+    sig_wh = _f(wind_horizontal_sigma_m_s, "sigma de viento horizontal")
+    if sig_wh < 0.0 or not math.isfinite(sig_wh):
+        raise _fail(ControlStatus.INVALID, "sigma de viento horizontal >= 0")
     base = dict(initial_mass_kg=_f(initial_mass_kg, "masa inicial"),
                 propellant_mass_kg=_f(propellant_mass_kg, "propelente"),
                 thrust_n=_f(thrust_n, "empuje"),
@@ -222,7 +253,9 @@ def launch_ascent_monte_carlo(*, initial_mass_kg: object,
                 temperature_k=_f(temperature_k, "temperatura"),
                 gamma_atm=_f(gamma_atm, "gamma atmosférico"),
                 r_gas_j_kg_k=_f(r_gas_j_kg_k, "R gas"),
-                max_duration_s=_f(max_duration_s, "duración máxima"))
+                max_duration_s=_f(max_duration_s, "duración máxima"),
+                wind_vertical_m_s=_f(wind_vertical_m_s, "viento vertical"),
+                wind_horizontal_m_s=_f(wind_horizontal_m_s, "viento horizontal"))
     deterministic = launch_ascent_maxq(**base)
     rng = random.Random(seed)
 
@@ -241,11 +274,13 @@ def launch_ascent_monte_carlo(*, initial_mass_kg: object,
         kw["thrust_n"] = base["thrust_n"] * f_t
         kw["rho0_kg_m3"] = base["rho0_kg_m3"] * f_r
         kw["cd_area_m2"] = base["cd_area_m2"] * f_c
+        wind_h_draw = rng.gauss(0.0, sig_wh) if sig_wh > 0.0 else 0.0
+        kw["wind_horizontal_m_s"] = base["wind_horizontal_m_s"] + wind_h_draw
         r = launch_ascent_maxq(**kw)
         liftoffs += 1 if r.liftoff else 0
         samples.append((f_t, f_r, f_c, r.apogee_m, r.max_q_pa,
                         r.burnout_speed_m_s, r.max_axial_load_g,
-                        r.max_mach, r.liftoff))
+                        r.max_mach, r.liftoff, wind_h_draw))
 
     def stats(idx):
         vals = sorted(s[idx] for s in samples)

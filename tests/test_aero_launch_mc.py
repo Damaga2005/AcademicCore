@@ -71,3 +71,51 @@ def test_dominio_mc():
     with pytest.raises(ControlError):
         launch_ascent_monte_carlo(**KW, num_samples=10, seed=7,
                                   rho0_sigma_rel=D("0.5"))
+
+
+def test_viento_cero_bit_exact():
+    base = launch_ascent_maxq(**KW)
+    zero = launch_ascent_maxq(wind_vertical_m_s=D(0),
+                                 wind_horizontal_m_s=D(0), **KW)
+    assert zero.apogee_m == base.apogee_m
+    assert zero.max_q_pa == base.max_q_pa
+    assert zero.burnout_speed_m_s == base.burnout_speed_m_s
+
+
+def test_viento_signos_determinista():
+    base = launch_ascent_maxq(**KW)
+    hw = launch_ascent_maxq(wind_horizontal_m_s=D(20), **KW)
+    wv = launch_ascent_maxq(wind_vertical_m_s=D(10), **KW)
+    assert hw.apogee_m < base.apogee_m
+    assert wv.apogee_m > base.apogee_m
+
+
+def test_mc_viento_fijo_y_dispersion_horizontal():
+    mc = launch_ascent_monte_carlo(
+        **KW, num_samples=20, seed=7, thrust_sigma_rel=0,
+        rho0_sigma_rel=0, cd_area_sigma_rel=0,
+        wind_horizontal_m_s=D(15))
+    assert mc.apogee_mean_m == mc.deterministic.apogee_m
+    assert mc.samples[0][9] == 0.0
+    a = launch_ascent_monte_carlo(
+        **KW, num_samples=20, seed=7, thrust_sigma_rel=0,
+        rho0_sigma_rel=0, cd_area_sigma_rel=0,
+        wind_horizontal_sigma_m_s=D(5))
+    b = launch_ascent_monte_carlo(
+        **KW, num_samples=20, seed=7, thrust_sigma_rel=0,
+        rho0_sigma_rel=0, cd_area_sigma_rel=0,
+        wind_horizontal_sigma_m_s=D(5))
+    c = launch_ascent_monte_carlo(
+        **KW, num_samples=20, seed=8, thrust_sigma_rel=0,
+        rho0_sigma_rel=0, cd_area_sigma_rel=0,
+        wind_horizontal_sigma_m_s=D(5))
+    assert a.samples == b.samples
+    assert a.samples != c.samples
+    assert any(s[9] != 0.0 for s in a.samples)
+
+
+def test_mc_viento_sigma_invalido():
+    with pytest.raises(ControlError):
+        launch_ascent_monte_carlo(**KW, num_samples=2, seed=1,
+                                  wind_horizontal_sigma_m_s=D(-1))
+
