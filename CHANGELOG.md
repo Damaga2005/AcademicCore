@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-15 — AerospaceLab: B&B exacto hasta 1240 tareas (258ª capa)
+
+- El óptimo exacto con deadlines sube de 1220 a 1240 tareas y el presupuesto por defecto a 800000 nodos (estructurado de 1240 en 769421 nodos; con 750000 fallaba cerrado UNSUPPORTED). Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-15 — AerospaceLab: preset multi-dominio ops+EPS+térmica (257ª capa)
 
 - Nuevo `ops_eps_thermal_cosimulation` (tres sectores: ops, EPS y derate doble térmico+SOC) con equivalencia exacta al preset previo sin acople SOC y punto fijo verificado por replay de ambos sectores. AE-SIM-001 sigue PARCIAL. Puertas sin cambios (14 + 51).
