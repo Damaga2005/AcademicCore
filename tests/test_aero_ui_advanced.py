@@ -3699,6 +3699,23 @@ def test_panel_globe3d_toggle(panel):
     btn.setChecked(False)
     assert panel.globe_stack.currentWidget() is panel.globe_widget
 
+def test_panel_globe3d_track(panel):
+    class _FakeResult:
+        position_m = ((7000000.0, 0.0, 0.0), (0.0, 7000000.0, 0.0),
+                      (-7000000.0, 0.0, 0.0))
+
+    panel.globe_toggle_btn.setChecked(True)
+    w3 = panel.globe3d_widget
+    assert w3 is not None and w3._available
+    w3.set_track_from_result(_FakeResult())
+    assert len(w3.track_points) == 3
+    assert w3.track_points[0] == pytest.approx((1.0, 0.0, 0.0))
+    assert w3._track_entity is not None
+    w3.set_track(w3.track_points, [7000000.0, 7000000.0, 7000000.0])
+    assert w3._track_entity is not None
+    w3.set_track(w3.track_points[:1], [7000000.0])
+    assert w3.track_points and len(w3.track_points) == 1
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
