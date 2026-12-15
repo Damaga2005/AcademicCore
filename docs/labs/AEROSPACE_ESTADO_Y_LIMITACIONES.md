@@ -129,7 +129,7 @@ A-04…A-07 sigue en 14 pendientes y ninguna pieza nueva entra en el inventario)
   margen e histéresis, caudal); TWTA de Saleh con memoria de envolvente de primer
   orden (modelo declarado); presupuesto FSOC (Friis óptico, puntería gaussiana,
   fotones/bit, scintilación Rytov); ancho de banda de coherencia y prefijo cíclico OFDM.
-- **Órbita/vuelo** (`orbital/advanced_orbit.py`): pila de fuerzas componible (J2
+- **Órbita/vuelo** (`orbital/advanced_orbit.py`, fachada; implementación en los módulos por tema de la capa 255): pila de fuerzas componible (J2
   vectorial, arrastre exponencial con abultamiento subsolar simplificado, SRP canónico,
   tercer cuerpo puntual con posición dada) + RK4 general; bajo empuje (Edelbaum y
   espiral tangencial numérica); Clohessy-Wiltshire y rendezvous impulsivo;
@@ -437,6 +437,10 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
+
+### Ampliación 255 (2026-12-15): Oleada 0 — módulos por tema de advanced_orbit (motor orbital avanzado)
+
+- Partición de `advanced_orbit.py` (6366 líneas, 201 definiciones que mezclaban órbita, FEM, estructuras, fatiga, materiales y uniones) en módulos por contenido: `orbit_common`, `orbit_perturbations`, `low_thrust_rendezvous`, `collision_avoidance`, `orbit_determination`, `constellations_tle`, `attitude_dynamics`, `spacecraft_sizing`, `structures_mechanics`, `fem_structures`, `fem_solids`, `fem_thermal`, `materials`, `bolted_welded_joints`, `fatigue_fracture`, `propulsion_aero`, `monte_carlo_cr3bp` y `propagation_benchmarks`; `advanced_orbit.py` queda como fachada que re-exporta todos los nombres originales (sin cambio de comportamiento). Aplicación de la regla general de `AGENTS.md` («Module organization») al último archivo-cajón del dominio orbital en esta línea. Cuatro definiciones quedaron fuera del primer corte automático (`_asin_dec`, `eccentric_column_max_stress_pa`, `margin_of_safety`, `elastosplastic_bar_stress_history`) y se recuperaron de git en la misma capa antes de verificar. Puertas sin cambios: NO CERTIFICADO (14 + 51).
 
 ### Ampliación 254 (2026-12-12): Oleada 3 — B&B exacto hasta 1220 tareas (AE-GND-001)
 

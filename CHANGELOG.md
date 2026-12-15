@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-15 — AerospaceLab: módulos por tema de advanced_orbit (255ª capa)
+
+- Partición del motor orbital avanzado (6366 líneas) en 18 módulos por contenido con `advanced_orbit.py` como fachada re-exportadora; sin cambio de comportamiento (4 definiciones recuperadas de git en la misma capa). Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-12 — AerospaceLab: B&B exacto hasta 1220 tareas (254ª capa)
 
 - El óptimo exacto con deadlines sube de 1200 a 1220 tareas con el presupuesto de 750000 nodos vigente (estructurado de 1220 en 744811 nodos). Puertas sin cambios (14 + 51).
