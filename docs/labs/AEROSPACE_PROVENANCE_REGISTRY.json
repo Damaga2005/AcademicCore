@@ -66,19 +66,6 @@
       "sha256": "1227b90b4ea140ab5a1d30533d3801490d848e93614f4fc07be37205f2f0bfc2"
     },
     {
-      "doc_occurrences": [],
-      "in_repo": true,
-      "matrix": [
-        {
-          "bytes": 230657,
-          "kind": "spec",
-          "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-          "source_id": "estado-limitaciones"
-        }
-      ],
-      "sha256": "146f7bd945344c450f939474947dac8b42e241906b01457258d74eec4228044b"
-    },
-    {
       "doc_occurrences": [
         {
           "file": "docs/labs/AEROSPACE_BUSQUEDA_FUENTES_2026-12-10.md",
@@ -376,6 +363,19 @@
       "in_repo": false,
       "matrix": [],
       "sha256": "50ca07b06084cd455eab0286b56c0b534ab5deee6f9e08801f08d869c3a8c000"
+    },
+    {
+      "doc_occurrences": [],
+      "in_repo": true,
+      "matrix": [
+        {
+          "bytes": 116274,
+          "kind": "spec",
+          "path": "docs/labs/COVERAGE_CATALOG.md",
+          "source_id": "catalogo-cobertura"
+        }
+      ],
+      "sha256": "512f9dda9c1e1c1042d14cda70b5d2d68360db145acd5426801f7b98367c7652"
     },
     {
       "doc_occurrences": [
@@ -972,6 +972,19 @@
       "in_repo": true,
       "matrix": [
         {
+          "bytes": 231714,
+          "kind": "spec",
+          "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
+          "source_id": "estado-limitaciones"
+        }
+      ],
+      "sha256": "cdacbb6bbeeb07eb56d6bcd06ce497fcea4a38dd16372148d88c9cfe0f2e0bec"
+    },
+    {
+      "doc_occurrences": [],
+      "in_repo": true,
+      "matrix": [
+        {
           "bytes": 5965,
           "kind": "code",
           "path": "src/academic_core/domain/circuits/orbital/bodies.py",
@@ -979,19 +992,6 @@
         }
       ],
       "sha256": "ce91433f1b4416d45a5ed03d784a73f5791c418818c768ca98b1fc25ce398373"
-    },
-    {
-      "doc_occurrences": [],
-      "in_repo": true,
-      "matrix": [
-        {
-          "bytes": 116272,
-          "kind": "spec",
-          "path": "docs/labs/COVERAGE_CATALOG.md",
-          "source_id": "catalogo-cobertura"
-        }
-      ],
-      "sha256": "d2f945b2127f9d0e6b9ca5d87683bc6e5ab5ddbfc4e13f5767808e834d36930b"
     },
     {
       "doc_occurrences": [
