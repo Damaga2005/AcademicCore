@@ -149,3 +149,90 @@ Test `tests/test_circuits_ci12_examen_sevilla_gum.py` (**1 passed**): Tabla 1 (p
 concentración del patrón C=1000·P·m/(M·V)): clave C=2.5e-3 M, u(C)=1.5e-5 M; motor GUM:
 C=2.5017e-3, uc=1.5036e-5 (ambos <1%). El resto del artículo (regresión ponderada del pKa) no
 tiene entrada directa en el motor y no se ha forzado.
+
+
+## 9. Oráculos no evaluados: clasificación ítem a ítem de CI-CCE y CI-AC (2026-12-15)
+
+Método: para cada ítem con «no evaluado» en `CIRCUITS_MATRIX.md` se buscan marcas de oráculo
+independiente (`mpmath`, `sympy`, `ngspice`, «oráculo/segundo camino/independiente/contraste»,
+«diferencial») en los ficheros de prueba enlazados en su fila, y marcas débiles (valores
+`Fraction`/esperados). Es una clasificación a nivel de fichero enlazado, no de función: dos
+casos se revisaron a mano (contexto de la marca) y dos se corrigieron (ver notas). Una pasada
+anterior por símbolo se descartó: los símbolos genéricos (`ejecuta`) aparecen en ficheros ajenos.
+
+Resumen (59 ítems): CON_ORACULO 56 · SOLO_DEBIL 2 · MARCA_GENERICA 1 · SIN_EVIDENCIA 0.
+«SOLO_DEBIL» y «MARCA_GENERICA» necesitan la auditoría fina función a función; no se dan por cerrados.
+
+| Ítem | Clase | Marcas / nota |
+|---|---|---|
+| CI-CCE-02 | CON_ORACULO | oráculo_segundo_camino |
+| CI-CCE-03 | CON_ORACULO | diferencial |
+| CI-CCE-04 | CON_ORACULO | oráculo_segundo_camino |
+| CI-CCE-05 | CON_ORACULO | oráculo_segundo_camino |
+| CI-CCE-06 | CON_ORACULO | diferencial, oráculo_segundo_camino, sympy |
+| CI-CCE-07 | CON_ORACULO | oráculo_segundo_camino |
+| CI-CCE-08 | CON_ORACULO | oráculo_segundo_camino |
+| CI-CCE-09 | MARCA_GENERICA | única marca en el docstring del fichero (`test_circuits_ci1.py`: «dos caminos independientes»); contraste nodal↔Thevenin/Norton probable pero no ligado a la función en esta pasada |
+| CI-CCE-10 | CON_ORACULO | diferencial |
+| CI-CCE-11 | CON_ORACULO | diferencial, oráculo_segundo_camino, sympy |
+| CI-CCE-13 | CON_ORACULO | diferencial |
+| CI-CCE-14 | CON_ORACULO | oráculo_segundo_camino |
+| CI-CCE-16 | CON_ORACULO | diferencial, oráculo_segundo_camino |
+| CI-CCE-17 | CON_ORACULO | mpmath, oráculo_segundo_camino |
+| CI-CCE-20 | CON_ORACULO | oráculo_segundo_camino |
+| CI-CCE-21 | CON_ORACULO | oráculo_segundo_camino |
+| CI-CCE-22 | CON_ORACULO | oráculo_segundo_camino |
+| CI-CCE-23 | CON_ORACULO | oráculo_segundo_camino |
+| CI-CCE-24 | CON_ORACULO | oráculo_segundo_camino |
+| CI-CCE-27 | CON_ORACULO | ngspice, oráculo_segundo_camino |
+| CI-CCE-28 | CON_ORACULO | oráculo_segundo_camino |
+| CI-CCE-29 | CON_ORACULO | mpmath, oráculo_segundo_camino |
+| CI-CCE-32 | CON_ORACULO | oráculo_segundo_camino |
+| CI-CCE-34 | CON_ORACULO | diferencial, oráculo_segundo_camino |
+| CI-CCE-35 | CON_ORACULO | mpmath, oráculo_segundo_camino |
+| CI-AC-01 | CON_ORACULO | mpmath, oráculo_segundo_camino |
+| CI-AC-02 | CON_ORACULO | mpmath, ngspice, oráculo_segundo_camino |
+| CI-AC-03 | CON_ORACULO | oráculo_segundo_camino |
+| CI-AC-04 | CON_ORACULO | mpmath, oráculo_segundo_camino |
+| CI-AC-05 | CON_ORACULO | mpmath, oráculo_segundo_camino |
+| CI-AC-06 | CON_ORACULO | oráculo_segundo_camino |
+| CI-AC-07 | CON_ORACULO | diferencial, ngspice, oráculo_segundo_camino |
+| CI-AC-08 | CON_ORACULO | oráculo_segundo_camino |
+| CI-AC-09 | CON_ORACULO | oráculo_segundo_camino |
+| CI-AC-11 | CON_ORACULO | oráculo_segundo_camino |
+| CI-AC-13 | CON_ORACULO | ngspice, oráculo_segundo_camino |
+| CI-AC-14 | CON_ORACULO | diferencial, mpmath, oráculo_segundo_camino, sympy |
+| CI-AC-15 | CON_ORACULO | diferencial, mpmath, oráculo_segundo_camino, sympy |
+| CI-AC-16 | CON_ORACULO | diferencial, mpmath, oráculo_segundo_camino, sympy |
+| CI-AC-17 | CON_ORACULO | diferencial, mpmath, oráculo_segundo_camino, sympy |
+| CI-AC-18 | CON_ORACULO | diferencial, mpmath, oráculo_segundo_camino, sympy |
+| CI-AC-19 | CON_ORACULO | diferencial, mpmath, oráculo_segundo_camino, sympy |
+| CI-AC-20 | CON_ORACULO | diferencial, mpmath, oráculo_segundo_camino, sympy |
+| CI-AC-21 | SOLO_DEBIL | valores esperados numéricos en `test_puente_12v_con_10mf` (Vp=16.97056274847714), sin declarar el oráculo en el fichero |
+| CI-AC-22 | CON_ORACULO | diferencial, mpmath, oráculo_segundo_camino, sympy |
+| CI-AC-23 | CON_ORACULO | mpmath, ngspice, oráculo_segundo_camino, sympy |
+| CI-AC-24 | CON_ORACULO | oráculo_segundo_camino |
+| CI-AC-26 | CON_ORACULO | oráculo_segundo_camino |
+| CI-AC-29 | CON_ORACULO | oráculo_segundo_camino |
+| CI-AC-31 | CON_ORACULO | oráculo_segundo_camino |
+| CI-AC-33 | CON_ORACULO | ngspice, oráculo_segundo_camino |
+| CI-AC-34 | CON_ORACULO | ngspice, oráculo_segundo_camino |
+| CI-AC-35 | CON_ORACULO | oráculo_segundo_camino |
+| CI-AC-37 | SOLO_DEBIL | sin marcas en ficheros enlazados |
+| CI-AC-38 | CON_ORACULO | mpmath, oráculo_segundo_camino |
+| CI-AC-41 | CON_ORACULO | oráculo_segundo_camino |
+| CI-AC-43 | CON_ORACULO | oráculo_segundo_camino |
+| CI-AC-44 | CON_ORACULO | ngspice, oráculo_segundo_camino |
+| CI-AC-46 | CON_ORACULO | oráculo_segundo_camino |
+
+Controles manuales de esta pasada:
+
+- CI-AC-21 (rectificador con filtro): `test_circuits_ci8_ola3.py` no contiene ninguna marca
+  fuerte; sí hay valores esperados (`Vp=16.97056274847714` en `test_puente_12v_con_10mf`) sin
+  oráculo declarado → SOLO_DEBIL.
+- CI-AC-37 (Bode inverso): `test_circuits_ci2_bode.py` ejercita `sintesis_inversa` con valores
+  esperados de la construcción (p. ej. `k == 100` desde pendientes ±20 dB/dec) → SOLO_DEBIL.
+- CI-CCE-09 (Thevenin/Norton): la única marca está en el docstring de `test_circuits_ci1.py`
+  → MARCA_GENERICA, pendiente de auditoría fina.
+- CI-AC-46 (nota final): marca específica en la cabecera de `test_circuits_ci33_extras.py`
+  («nota: barrido exhaustivo de la nota final en Fraction y propiedades») → CON_ORACULO se mantiene.
