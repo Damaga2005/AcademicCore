@@ -3495,6 +3495,49 @@ def test_globe_momento_angular_kepleriano(panel):
 
     assert shim_fn is _angular_momentum_kepler_km2s
 
+def test_globe_radio_desde_true(panel):
+    import math
+
+    from academic_core.ui.aero_orbit_geometry import (
+        _altitude_extremes,
+        _eccentric_anomaly_from_nu_deg,
+        _perigee_angles_deg,
+        _radius_from_eccentric_km,
+        _radius_from_true_km,
+    )
+
+    radii = [6778000.0] * 8
+    assert _radius_from_true_km(
+        123.0, 0.0, radii) == pytest.approx(6778.0, rel=1e-12)
+    assert _radius_from_true_km(
+        0.0, 0.2, radii) == pytest.approx(6778.0 * 0.8, rel=1e-12)
+    assert _radius_from_true_km(
+        180.0, 0.2, radii) == pytest.approx(6778.0 * 1.2, rel=1e-12)
+    assert _radius_from_true_km(
+        90.0, 0.2, radii) == pytest.approx(6778.0 * 0.96, rel=1e-12)
+    for nu_deg in (30.0, 200.0, 320.0):
+        e_deg = _eccentric_anomaly_from_nu_deg(nu_deg, 0.2)
+        assert _radius_from_true_km(
+            nu_deg, 0.2, radii) == pytest.approx(
+            _radius_from_eccentric_km(e_deg, 0.2, radii), rel=1e-12)
+    assert _radius_from_true_km(90.0, 1.0, radii) is None
+    assert _radius_from_true_km(90.0, -0.1, radii) is None
+    assert _radius_from_true_km(90.0, None, radii) is None
+    assert _radius_from_true_km(90.0, 0.2, None) is None
+    from academic_core.ui.aero_globe_widget import _GlobeWidget
+
+    w = _GlobeWidget()
+    pa = _perigee_angles_deg(w.track_points, w._track_radii)
+    e_h = _altitude_extremes(w._track_radii)[2]
+    r_nu = _radius_from_true_km(pa[1], e_h, w._track_radii)
+    assert r_nu is not None
+    assert abs(r_nu - w._track_radii[0] / 1000.0) < 1.0
+    from academic_core.ui.aero_advanced import (
+        _radius_from_true_km as shim_fn,
+    )
+
+    assert shim_fn is _radius_from_true_km
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
