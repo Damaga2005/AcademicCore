@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-15 — AerospaceLab: ronda 38 escaneo GATE EC 2026 oficial (280ª capa)
+
+- Escaneo completo del papel EC 2026 + clave oficiales: solo Q44 (ya PH-01b OFICIAL) y Q21 Friis básico ya cubierto; GATE 2025 inalcanzable, GATE 2027 sin papeles aún. 0 promociones. Solo docs.
+
+
 ## 2026-12-15 — AerospaceLab: tasas keplerianas de M y u (279ª capa)
 
 - Delegados analíticos `_mean_anomaly_rate_deg_s_kepler` (\u1e60=n) y `_argument_of_latitude_rate_deg_s_kepler` (u\u0307=\u03bd\u0307) en el módulo por tema, con líneas en el widget e identidades exactas verificadas. AE-UI-001 sigue PARCIAL. Puertas sin cambios (14 + 51).
