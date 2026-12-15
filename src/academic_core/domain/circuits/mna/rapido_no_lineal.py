@@ -53,7 +53,8 @@ class _F:
                  "Kp", "Vto", "Lambda", "Phi", "Gamma", "model", "N", "Ut",
                  "Idss", "Vp", "B", "Pb", "Is_g", "N_g", "Vt_g", "Rbm", "Irb",
                  "Cje", "Vje", "Mje", "Cjc", "Vjc", "Mjc", "Tf", "Tr", "Fc",
-                 "Tt", "Cjo", "W", "Le", "Tox", "Uexp", "Ucrit", "Vmax",
+                 "Tt", "Cjo", "Cjsw", "Vjsw", "Mjsw", "W", "Le", "Tox", "Uexp",
+                 "Ucrit", "Vmax",
                  "Delta", "Xj", "Xd", "Neff", "U0", "Cgso", "Cgdo", "Cgbo",
                  "Cbd", "Cbs", "Ad", "As", "Pb", "Mj", "Isbd", "Isbs", "Vtsub",
                  "Nfs")
@@ -96,12 +97,13 @@ def _params_diodo(comp):
                   Ikf=_f(pv.Ikf), Isr=_f(pv.Isr), Nr=_f(pv.Nr), Vj=_f(pv.Vj),
                   M=_f(pv.M), RevTail=_f(pv.RevTail), Vz=_f(pv.Vz), nz=_f(pv.nz),
                   Iz=_f(pv.Iz), Iph=_f(pv.Iph), Tt=_f(pv.Tt), Cjo=_f(pv.Cjo),
+                  Cjsw=_f(pv.Cjsw), Vjsw=_f(pv.Vjsw), Mjsw=_f(pv.Mjsw),
                   Fc=_f(pv.Fc))
     p = extract_diode_params(comp)
     return _F(kind="SHOCKLEY", Is=float(p.Is), n=float(p.n), Vt=float(p.Vt),
               Ikf=_f(p.Ikf), Isr=_f(p.Isr), Nr=_f(p.Nr), Vj=_f(p.Vj),
               M=_f(p.M), RevTail=_f(p.RevTail), Tt=_f(p.Tt), Cjo=_f(p.Cjo),
-              Fc=_f(p.Fc))
+              Cjsw=_f(p.Cjsw), Vjsw=_f(p.Vjsw), Mjsw=_f(p.Mjsw), Fc=_f(p.Fc))
 
 
 def _params_bjt(comp):
@@ -249,7 +251,7 @@ def _diodo_f(vd, p):
 
 def _diodo_cargas_f(vd, p):
     """(Q, C) flotante del diodo en `vd`, o None si no finito (como `mna.diode`)."""
-    if p.Tt is None and p.Cjo is None:
+    if p.Tt is None and p.Cjo is None and p.Cjsw is None:
         return 0.0, 0.0
     i_, g_ = _diodo_f(vd, p)
     if not (math.isfinite(i_) and math.isfinite(g_)):
@@ -257,6 +259,10 @@ def _diodo_cargas_f(vd, p):
     fc = p.Fc if p.Fc is not None else 0.5
     qd, cd = (_deplexion_f(vd, p.Cjo, p.Vj or 1.0, p.M or 0.0, fc)
               if p.Cjo is not None else (0.0, 0.0))
+    if p.Cjsw is not None:
+        qsw, csw = _deplexion_f(vd, p.Cjsw, p.Vjsw or 1.0, p.Mjsw or 0.0, fc)
+        qd += qsw
+        cd += csw
     q = qd + (p.Tt * i_ if p.Tt is not None else 0.0)
     c = cd + (p.Tt * g_ if p.Tt is not None else 0.0)
     if not (math.isfinite(q) and math.isfinite(c)):

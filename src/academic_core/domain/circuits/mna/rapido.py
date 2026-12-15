@@ -401,7 +401,8 @@ def matriz_ac(sis: SistemaRapido, f_hz: float, x_op: list | None = None,
         # diodo: capacidad linealizada (deplexion + Tt*g) entre A-K en el OP
         from academic_core.domain.circuits.mna.rapido_no_lineal import _diodo_cargas_f
         for d in sis.dispositivos:
-            if d.tipo == "D" and (d.p.Tt is not None or d.p.Cjo is not None):
+            if d.tipo == "D" and (d.p.Tt is not None or d.p.Cjo is not None
+                                 or d.p.Cjsw is not None):
                 from academic_core.domain.circuits.mna.rapido_no_lineal import _v as _vv2
                 _vd_op = _vv2(_xo, d.idx[0]) - _vv2(_xo, d.idx[1])
                 _chd = _diodo_cargas_f(_vd_op, d.p)
@@ -764,7 +765,8 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
         )
         _idx_cargas = [i for i, d in enumerate(sis.dispositivos)
                        if (d.tipo == "Q" and d.p.con_cargas)
-                       or (d.tipo == "D" and (d.p.Tt is not None or d.p.Cjo is not None))]
+                       or (d.tipo == "D" and (d.p.Tt is not None or d.p.Cjo is not None
+                                               or d.p.Cjsw is not None))]
         if _idx_cargas:
             _a0c = (2.0 if metodo == "TR" else 1.0) / h
 

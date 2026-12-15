@@ -352,7 +352,8 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
     if letra == "Q":
         usados |= GP_CLAVES | CARGAS_Q
     if letra == "D":
-        usados |= set(RUPTURA) | {"IKF", "IK", "ISR", "NR", "CJO", "CJ0", "CJ", "TT", "FC"}
+        usados |= set(RUPTURA) | {"IKF", "IK", "ISR", "NR", "CJO", "CJ0", "CJ", "TT", "FC",
+                                  "CJSW", "VJSW", "MJSW", "PJ"}
         if ("ISR" in crudos and _num(crudos["ISR"], entorno, f"{ref}.ISR") != 0) or any(
                 k in crudos and _num(crudos[k], entorno, f"{ref}.{k}") > 0
                 for k in ("CJO", "CJ0", "CJ")):
@@ -431,6 +432,26 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
                     params["Fc"] = _q(_num(crudos["FC"], entorno, f"{ref}.FC"), "1")
             if "TT" in crudos and _num(crudos["TT"], entorno, f"{ref}.TT") > 0:
                 params["Tt"] = _q(_num(crudos["TT"], entorno, f"{ref}.TT"), "s")
+            # lateral (2026-12-15): CJSW x PJ (perimetro de instancia o de
+            # tarjeta; sin PJ, ngspice lo multiplica por 0: sin termino)
+            if "CJSW" in crudos:
+                _cjsw = _num(crudos["CJSW"], entorno, f"{ref}.CJSW")
+                if _cjsw < 0:
+                    raise EntradaInvalida(f"{ref}: CJSW = {_cjsw} < 0")
+                if _cjsw > 0:
+                    _pj = (_num(instancia["PJ"], entorno, f"{ref}.PJ")
+                           if "PJ" in instancia else
+                           _num(crudos.get("PJ", "0"), entorno, f"{ref}.PJ"))
+                    if _pj < 0:
+                        raise EntradaInvalida(f"{ref}: PJ < 0")
+                    if _pj > 0:
+                        params["Cjsw"] = _q(_cjsw * _pj, "F")
+                        params["Vjsw"] = _q(
+                            _num(crudos.get("VJSW", "1"), entorno, f"{ref}.VJSW"), "V")
+                        params["Mjsw"] = _q(
+                            _num(crudos.get("MJSW", "0.33"), entorno, f"{ref}.MJSW"), "1")
+                        if "FC" in crudos and "Fc" not in params:
+                            params["Fc"] = _q(_num(crudos["FC"], entorno, f"{ref}.FC"), "1")
         elif letra == "Q":
             params = {"polarity": polaridad, "Is": _q(val["IS"] * area, "A"),
                       "Bf": _q(val["BF"], "1"), "Br": _q(val["BR"], "1"),
@@ -809,7 +830,8 @@ def _mos_a_temperatura(ref, params, tk, tn, temp_c, tnom_c, avisos):
 #: la parte dinámica que el AC de pequeña señal sí simula (`ac/capacidades.py`),
 #: con los defectos de ngspice; las claves de la izquierda son alias de ngspice
 DINAMICA = {
-    "D": {"CJO": "0", "VJ": "1", "M": "0.5", "TT": "0", "FC": "0.5"},
+    "D": {"CJO": "0", "VJ": "1", "M": "0.5", "TT": "0", "FC": "0.5",
+          "CJSW": "0", "VJSW": "1", "MJSW": "0.33"},
     "Q": {"CJE": "0", "VJE": "0.75", "MJE": "0.33", "TF": "0", "CJC": "0", "VJC": "0.75",
           "MJC": "0.33", "TR": "0", "XCJC": "1", "CJS": "0", "VJS": "0.75", "MJS": "0",
           "FC": "0.5"},
@@ -824,7 +846,7 @@ ALIAS_DINAMICA = {"D": {"CJ0": "CJO", "CJ": "CJO", "MJ": "M", "PB": "VJ"},
 #: dinámica que cambia lo de arriba y el AC no modela: con ella (≠ 0) la parte
 #: dinámica de la pieza no se importa (falla cerrado; la continua sí)
 DINAMICA_NO = {
-    "D": {"CJSW": "área lateral (CJSW)"},
+    "D": {},
     "Q": {"XTF": "TF dependiente de la polarización (XTF)", "PTF": "exceso de fase (PTF)"},
     "M": {"TOX": "capacidades de Meyer (TOX)"},
     "J": {},
@@ -870,6 +892,14 @@ def dinamica(letra: str, ref: str, modelo: dict, instancia: dict,
             out = {k: (x * area if k in escala else x) for k, x in v.items()}
             if letra == "D":
                 out["CJ0"] = out.pop("CJO")
+                # lateral: total = CJSW x perimetro (PJ de instancia o de
+                # tarjeta; sin PJ, ngspice lo multiplica por 0)
+                _pj = (_num(instancia["PJ"], entorno, f"{ref}.PJ")
+                       if "PJ" in instancia else
+                       _num(crudos.get("PJ", "0"), entorno, f"{ref}.PJ"))
+                if _pj < 0:
+                    raise EntradaInvalida(f"{ref}: PJ < 0")
+                out["CJSW"] = out["CJSW"] * _pj
             if letra == "Q" and out["XCJC"] != 1 and _num(crudos.get("RB", "0"), entorno, ref):
                 return None, [f"{ref}: parte dinámica no importada: XCJC < 1 con RB "
                               "(CJC repartida a ambos lados de RB) no se modela en AC"]
@@ -881,13 +911,23 @@ def dinamica(letra: str, ref: str, modelo: dict, instancia: dict,
     usados = sorted(k for k in crudos if k in DINAMICA[letra])
     avisos = []
     _trans = [k for k in usados if letra == "Q" and k in CARGAS_Q]
+    if letra == "D":
+        _trans += [k for k in usados
+                   if k in {"CJO", "CJ0", "CJ", "TT", "CJSW", "VJSW", "MJSW"}
+                   and (out.get("CJSW", 0) > 0 if k in {"CJSW", "VJSW", "MJSW"}
+                        else True)]
     _solo_ac = [k for k in usados if k not in _trans]
     if _solo_ac:
         avisos.append(f"{ref}: {', '.join(_solo_ac)} entran en el AC de pequeña señal "
                       "(no en el transitorio)")
+    if letra == "D" and _num(crudos.get("CJSW", "0"), entorno, ref) > 0 \
+            and out.get("CJSW", 0) == 0:
+        avisos.append(f"{ref}: CJSW sin PJ (perimetro 0): ngspice lo multiplica "
+                      "por 0; sin capacidad lateral")
     if _trans:
+        _que = "cargas del diodo" if letra == "D" else "cargas GP"
         avisos.append(f"{ref}: {', '.join(_trans)} entran en el AC de pequeña señal y "
-                      "en el transitorio (cargas GP)")
+                      f"en el transitorio ({_que})")
     texto = {k: str(x) for k, x in out.items()}
     if letra == "Q":
         # SUBS de ngspice: 1 vertical (CJS al colector), −1 lateral (a la base); por

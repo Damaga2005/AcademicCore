@@ -1030,7 +1030,8 @@ def _semi(toks: list, c: Circuit, inf: InformeSpice, original: str = "") -> None
     # dejaría de seguir al `.param` (el AREA={ar} saldría como el número de entonces)
     md: dict = {"spice_instancia": " ".join(resto_crudo[1:])} if resto[1:] else {}
     otros = sorted(k for k in instancia
-                   if k not in ("AREA", "W", "L") + (("NRD", "NRS") if letra == "M" else ()))
+                   if k not in ("AREA", "W", "L") + (("PJ",) if letra == "D" else ())
+                   + (("NRD", "NRS") if letra == "M" else ()))
     if otros or sueltos:
         inf.avisos.append(f"{ref}: {', '.join(otros + sueltos)} de la instancia guardados, "
                           "no simulados")
@@ -1453,6 +1454,18 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
                 texto += f" IKF={b('Ikf')}"
             if b("Isr") is not None:  # recombinación (mna/diode.py)
                 texto += f" ISR={b('Isr')} NR={b('Nr')} VJ={b('Vj')} M={b('M')}"
+            if b("Cjsw") is not None:  # lateral: CJSW = total / PJ de la instancia
+                import re as _re
+                _m = _re.search(r"PJ\s*=\s*([^\s]+)", (comp.metadata or {}).get("spice_instancia", ""))
+                try:
+                    _pj = evalua(_m.group(1), {}) if _m else None
+                except Exception:
+                    _pj = None
+                if _pj is not None and _pj > 0:
+                    texto += f" CJSW={b('Cjsw') / _pj} VJSW={b('Vjsw')} MJSW={b('Mjsw')}"
+                else:
+                    aviso = (f"{comp.ref}: capacidad lateral Cjsw sin PJ en la instancia: "
+                             "la tarjeta no lleva CJSW (ngspice la multiplicaria por 0)")
             tipo = "D"
             kind = str(pr.get("kind", "")).upper()
             if kind == "ZENER" and None not in (b("Vz"), b("nz"), b("Iz")):

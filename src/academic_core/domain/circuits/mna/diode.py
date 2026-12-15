@@ -53,8 +53,12 @@ PARAM_REVTAIL = "RevTail"
 #: shared with the ISR group) and the forward-bias fit FC (ngspice default .5)
 PARAM_TT = "Tt"
 PARAM_CJO = "Cjo"
+PARAM_CJSW = "Cjsw"
+PARAM_VJSW = "Vjsw"
+PARAM_MJSW = "Mjsw"
 PARAM_FC = "Fc"
-OPTIONAL_PARAMS = REC_PARAMS | {PARAM_IKF, PARAM_REVTAIL, PARAM_TT, PARAM_CJO, PARAM_FC}
+OPTIONAL_PARAMS = REC_PARAMS | {PARAM_IKF, PARAM_REVTAIL, PARAM_TT, PARAM_CJO,
+                                PARAM_FC, PARAM_CJSW, PARAM_VJSW, PARAM_MJSW}
 
 
 @dataclass(frozen=True)
@@ -69,15 +73,19 @@ class DiodeParams:
     Nr: Decimal | None = None   # > 0; its emission coefficient
     Vj: Decimal | None = None   # volt, > 0; junction potential of its voltage factor
     M: Decimal | None = None    # > 0; grading exponent of its voltage factor
+    Vjsw: Decimal | None = None  # volt, > 0 (sidewall junction potential)
+    Mjsw: Decimal | None = None  # > 0 (sidewall grading exponent)
     RevTail: Decimal | None = None  # 1 = ngspice reverse tail below -3*n*Vt; None = pure exp
     Tt: Decimal | None = None  # second, > 0 (transit time; diffusion charge)
     Cjo: Decimal | None = None  # farad, > 0 (zero-bias depletion capacitance, with Vj/M)
+    Cjsw: Decimal | None = None  # farad, > 0 (sidewall depletion total, with Vjsw/Mjsw)
     Fc: Decimal | None = None  # dimensionless, in (0, 1); None = 0.5 (ngspice)
 
     @property
     def con_cargas(self) -> bool:
-        """True with transit-time (Tt) and/or depletion (Cjo) charge."""
-        return self.Tt is not None or self.Cjo is not None
+        """True with transit-time (Tt) and/or depletion (Cjo/Cjsw) charge."""
+        return (self.Tt is not None or self.Cjo is not None
+                or self.Cjsw is not None)
 
 
 def _reverse_tail(vd: Decimal, p, ctx) -> tuple[Decimal, Decimal] | None:
@@ -220,12 +228,17 @@ def _optional_fields(comp: Component, params: dict) -> dict:
     if PARAM_CJO in params and not {PARAM_VJ, PARAM_M} <= set(params):
         raise InvalidCircuitError(
             f"{comp.ref}: diode parameter 'Cjo' needs 'Vj' and 'M' with it")
-    if PARAM_FC in params and PARAM_CJO not in params:
+    if PARAM_CJSW in params and not {PARAM_VJSW, PARAM_MJSW} <= set(params):
         raise InvalidCircuitError(
-            f"{comp.ref}: diode parameter 'Fc' needs 'Cjo'")
+            f"{comp.ref}: diode parameter 'Cjsw' needs 'Vjsw' and 'Mjsw' with it")
+    if PARAM_FC in params and PARAM_CJO not in params and PARAM_CJSW not in params:
+        raise InvalidCircuitError(
+            f"{comp.ref}: diode parameter 'Fc' needs 'Cjo' or 'Cjsw'")
     dims = {PARAM_IKF: CURRENT, PARAM_ISR: CURRENT, PARAM_NR: DIMENSIONLESS,
             PARAM_VJ: VOLTAGE, PARAM_M: DIMENSIONLESS, PARAM_REVTAIL: DIMENSIONLESS,
-            PARAM_TT: TIME, PARAM_CJO: CAPACITANCE, PARAM_FC: DIMENSIONLESS}
+            PARAM_TT: TIME, PARAM_CJO: CAPACITANCE, PARAM_FC: DIMENSIONLESS,
+            PARAM_CJSW: CAPACITANCE, PARAM_VJSW: VOLTAGE,
+            PARAM_MJSW: DIMENSIONLESS}
     out = {k: _optional_positive(comp, params, k, d) for k, d in dims.items()}
     if out[PARAM_REVTAIL] is not None and out[PARAM_REVTAIL] != 1:
         raise InvalidCircuitError(f"{comp.ref}: diode parameter 'RevTail' must be exactly 1")
@@ -355,6 +368,10 @@ def diode_charges(vd: Decimal, p: DiodeParams, ctx):
         fc = p.Fc if p.Fc is not None else Decimal("0.5")
         qd, cd = (depletion_charge(vd, p.Cjo, p.Vj, p.M, fc, ctx)
                   if p.Cjo is not None else (Decimal(0), Decimal(0)))
+        if p.Cjsw is not None:
+            qsw, csw = depletion_charge(vd, p.Cjsw, p.Vjsw, p.Mjsw, fc, ctx)
+            qd = ctx.add(qd, qsw)
+            cd = ctx.add(cd, csw)
         q = ctx.add(qd, ctx.multiply(p.Tt, i_val)) if p.Tt is not None else qd
         c = ctx.add(cd, ctx.multiply(p.Tt, g_val)) if p.Tt is not None else cd
         if not (q.is_finite() and c.is_finite()):
@@ -423,17 +440,21 @@ class DiodeVariantParams:
 
     Tt: Decimal | None = None  # second, > 0 (transit time; with Cjo/Vj/M charges)
     Cjo: Decimal | None = None  # farad, > 0 (with Vj, M below)
+    Cjsw: Decimal | None = None  # farad, > 0 (sidewall total, with Vjsw/Mjsw)
+    Vjsw: Decimal | None = None
+    Mjsw: Decimal | None = None
     Fc: Decimal | None = None  # dimensionless, in (0, 1); None = 0.5
 
     @property
     def con_cargas(self) -> bool:
-        return any(x is not None for x in (self.Tt, self.Cjo))
+        return any(x is not None for x in (self.Tt, self.Cjo, self.Cjsw))
 
     def as_shockley(self) -> DiodeParams:
         """Shared Shockley triple (every kind carries it), with the optional fields."""
         return DiodeParams(Is=self.Is, n=self.n, Vt=self.Vt, Ikf=self.Ikf,
                            Isr=self.Isr, Nr=self.Nr, Vj=self.Vj, M=self.M,
                            RevTail=self.RevTail, Tt=self.Tt, Cjo=self.Cjo,
+                           Cjsw=self.Cjsw, Vjsw=self.Vjsw, Mjsw=self.Mjsw,
                            Fc=self.Fc)
 
 
@@ -634,6 +655,10 @@ def variant_charges(vd: Decimal, p: "DiodeVariantParams", ctx):
         fc = p.Fc if p.Fc is not None else Decimal("0.5")
         qd, cd = (depletion_charge(vd, p.Cjo, p.Vj, p.M, fc, ctx)
                   if p.Cjo is not None else (Decimal(0), Decimal(0)))
+        if p.Cjsw is not None:
+            qsw, csw = depletion_charge(vd, p.Cjsw, p.Vjsw, p.Mjsw, fc, ctx)
+            qd = ctx.add(qd, qsw)
+            cd = ctx.add(cd, csw)
         q = ctx.add(qd, ctx.multiply(p.Tt, i_val)) if p.Tt is not None else qd
         c = ctx.add(cd, ctx.multiply(p.Tt, g_val)) if p.Tt is not None else cd
         if not (q.is_finite() and c.is_finite()):
