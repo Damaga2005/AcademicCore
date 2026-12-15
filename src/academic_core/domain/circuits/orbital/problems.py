@@ -2042,6 +2042,21 @@ def ascenso_giro_gravitatorio(*, mu: str, body_radius: str, mass: str, thrust: s
     return res
 
 
+def _parse_ascent_stages(stages) -> list:
+    """Etapas de enunciado [{thrust, isp, propellant, dry}, ...] -> AscentStage."""
+    if not isinstance(stages, (list, tuple)) or not stages:
+        raise ControlError(ControlStatus.INVALID, "stages: lista de etapas no vacía")
+    parsed = []
+    for k, sg in enumerate(stages, start=1):
+        if not isinstance(sg, dict) or set(sg) != {"thrust", "isp", "propellant", "dry"}:
+            raise ControlError(ControlStatus.INVALID, f"etapa {k}: claves thrust, isp, propellant, dry")
+        parsed.append(AS.AscentStage(S.parse_positive(sg["thrust"], "force", label=f"empuje {k}"),
+                                     S.parse_positive(sg["isp"], "time", label=f"Isp {k}"),
+                                     S.parse_positive(sg["propellant"], "mass", label=f"propulsante {k}"),
+                                     S.parse_nonnegative(sg["dry"], "mass", label=f"masa seca {k}")))
+    return parsed
+
+
 def ascenso_varias_etapas(*, mu: str, body_radius: str, stages: list, payload: str, cd: str,
                           area: str, pitch_time: str, kick: str, rotation_rate: str = "0 rad/s",
                           latitude: str = "0 deg", guided_from_stage: int | None = None,
@@ -2055,16 +2070,7 @@ def ascenso_varias_etapas(*, mu: str, body_radius: str, stages: list, payload: s
         raise ControlError(ControlStatus.INVALID, "guiado: dé guided_from_stage, pitch_start y pitch_end")
     guidance = None if not all(given) else AS.LinearTangentGuidance(
         guided_from_stage, S.parse(pitch_start, "angle", label="φ₀"), S.parse(pitch_end, "angle", label="φ₁"))
-    if not isinstance(stages, (list, tuple)) or not stages:
-        raise ControlError(ControlStatus.INVALID, "stages: lista de etapas no vacía")
-    parsed = []
-    for k, sg in enumerate(stages, start=1):
-        if not isinstance(sg, dict) or set(sg) != {"thrust", "isp", "propellant", "dry"}:
-            raise ControlError(ControlStatus.INVALID, f"etapa {k}: claves thrust, isp, propellant, dry")
-        parsed.append(AS.AscentStage(S.parse_positive(sg["thrust"], "force", label=f"empuje {k}"),
-                                     S.parse_positive(sg["isp"], "time", label=f"Isp {k}"),
-                                     S.parse_positive(sg["propellant"], "mass", label=f"propulsante {k}"),
-                                     S.parse_nonnegative(sg["dry"], "mass", label=f"masa seca {k}")))
+    parsed = _parse_ascent_stages(stages)
     res = AS.multistage_ascent(tuple(parsed), S.parse_nonnegative(payload, "mass", label="carga útil"),
                     _number(cd, "Cd"), S.parse_nonnegative(area, "area", label="área"),
                     S.parse_positive(pitch_time, "time", label="instante del giro"),
@@ -2074,6 +2080,41 @@ def ascenso_varias_etapas(*, mu: str, body_radius: str, stages: list, payload: s
                     latitude_rad=S.parse(latitude, "angle", label="latitud"), guidance=guidance)
     require_verified(res.checks, "ascenso de varias etapas")
     return res
+
+
+@dataclasses.dataclass(frozen=True)
+class AscensoConEventos:
+    """Ascenso multietapa + secuencia de eventos (AE-LCH-001, capa 282)."""
+
+    result: AS.GravityTurn
+    events: AS.AscentEventSequence
+
+
+def ascenso_varias_etapas_con_eventos(*, mu: str, body_radius: str, stages: list, payload: str, cd: str,
+                                      area: str, pitch_time: str, kick: str, rotation_rate: str = "0 rad/s",
+                                      latitude: str = "0 deg", guided_from_stage: int | None = None,
+                                      pitch_start: str | None = None, pitch_end: str | None = None) -> AscensoConEventos:
+    """El mismo enunciado que `ascenso_varias_etapas` integrado con la secuencia
+    de eventos de staging/guiado (`ascent_event_sequence`, capa 78): el cruce
+    exige que el Δv ideal total de los eventos reproduzca el del integrador
+    (rel. 1e-9); si no, UNSUPPORTED (nunca un resultado inconsistente)."""
+    res = ascenso_varias_etapas(mu=mu, body_radius=body_radius, stages=stages, payload=payload, cd=cd,
+                                area=area, pitch_time=pitch_time, kick=kick, rotation_rate=rotation_rate,
+                                latitude=latitude, guided_from_stage=guided_from_stage,
+                                pitch_start=pitch_start, pitch_end=pitch_end)
+    guidance = None if guided_from_stage is None else AS.LinearTangentGuidance(
+        guided_from_stage, S.parse(pitch_start, "angle", label="φ₀"),
+        S.parse(pitch_end, "angle", label="φ₁"))
+    ev = AS.ascent_event_sequence(tuple(_parse_ascent_stages(stages)),
+                                  S.parse_nonnegative(payload, "mass", label="carga útil"),
+                                  S.parse_positive(pitch_time, "time", label="instante del giro"),
+                                  guidance=guidance)
+    diff = (ev.total_ideal_dv_m_s - res.ideal_dv_m_s).copy_abs()
+    tol = res.ideal_dv_m_s.copy_abs() * Decimal("1e-9") + Decimal("1e-6")
+    if diff > tol:
+        raise ControlError(ControlStatus.UNSUPPORTED,
+                           "eventos no reproducen el Δv ideal del integrador")
+    return AscensoConEventos(res, ev)
 
 
 # -- AE tierra–satélite: Sol, sitio, ángulos de observación, cobertura, eclipses, visibilidad -----

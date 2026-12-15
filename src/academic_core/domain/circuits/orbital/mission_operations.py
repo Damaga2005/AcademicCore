@@ -16,6 +16,8 @@ from .spacecraft_attitude import _inv3, _mv
 from .spacecraft_common import _f, _fail, _nonneg, _pos
 from .spacecraft_power import eps_orbit_power_profile
 
+from academic_core.domain.circuits.satcom.link_problems import pointing_loss_db
+
 
 @dataclass(frozen=True)
 class MissionOpsResult:
@@ -480,6 +482,95 @@ def ops_eps_thermal_cosimulation(*, initial_payload_power_w: object,
                  "temp_max_k": t_ref, "eps_min_soc": soc0},
         sectors=(("ops", ops_sector), ("eps", eps_sector),
                  ("derate", derate_sector)),
+        tol=tol, max_iterations=max_iterations, damping=damping)
+
+
+def ops_attitude_link_cosimulation(*, initial_payload_power_w: object,
+                                   payload_power_floor_w: object,
+                                   derate_per_k: object, temp_ref_k: object,
+                                   pointing_error_deg: object, beamwidth_3db_deg: object,
+                                   baseline_margin_db: object, required_margin_db: object,
+                                   link_derate_per_db: object,
+                                   duration_s: object, step_s: object,
+                                   orbital_period_s: object,
+                                   eclipse_duration_s: object,
+                                   array_power_w: object,
+                                   battery_capacity_wh: object,
+                                   initial_soc: object,
+                                   thermal_capacity_j_k: object,
+                                   thermal_sink_k: object,
+                                   thermal_k_w_k: object,
+                                   safe_load_fraction: object = 0.5,
+                                   tol: object = 1e-7,
+                                   damping: object = 0.7,
+                                   max_iterations: int = 60
+                                   ) -> CosimulationResult:
+    """Preset multi-dominio ops+actitud+enlace (AE-SIM-001, capa 282): cuatro
+    sectores sobre el estado compartido —ops (`mission_operations_simulation`:
+    publica min_soc/temp_max_k), actitud apuntamiento (`pointing_loss_db` del
+    motor satcom, L=12·(θ/θ_3dB)², con el error de apuntamiento como dato
+    exógeno declarado), enlace (margen = base − pérdida de apuntamiento −
+    penalización por potencia de carga respecto de la nominal
+    [−10·log10(min(payload,nominal)/nominal); la potencia de carga alimenta
+    el transmisor, declarado] y derate (reduce la potencia desde la nominal
+    por exceso térmico sobre la referencia Y por déficit de margen de enlace
+    bajo el requerido como dato, con suelo de potencia). Modelo declarado:
+    las relaciones de derate y de penalización son datos del preset, no
+    constantes del motor."""
+    nominal = _f(initial_payload_power_w, "potencia nominal de carga")
+    floor_w = _f(payload_power_floor_w, "suelo de potencia")
+    derate = float(_nonneg(derate_per_k, "derating por K"))
+    t_ref = _f(temp_ref_k, "T de referencia")
+    if floor_w < 0 or floor_w > nominal:
+        raise _fail(ControlStatus.INVALID, "suelo de potencia en [0, nominal]")
+    frac_safe = _f(safe_load_fraction, "fracción de carga safe")
+    if not 0.0 < frac_safe < 1.0:
+        raise _fail(ControlStatus.INVALID, "fracción safe en (0, 1)")
+    loss_db = float(pointing_loss_db(
+        off_axis_deg=Decimal(str(pointing_error_deg)),
+        beamwidth_3db_deg=Decimal(str(beamwidth_3db_deg))))
+    baseline_db = _f(baseline_margin_db, "margen base")
+    required_db = _f(required_margin_db, "margen requerido")
+    link_derate = float(_nonneg(link_derate_per_db, "derating por dB"))
+
+    def ops_sector(shared):
+        load = shared["payload_power_w"]
+        r = mission_operations_simulation(
+            duration_s=duration_s, step_s=step_s,
+            orbital_period_s=orbital_period_s,
+            eclipse_duration_s=eclipse_duration_s,
+            array_power_w=array_power_w, load_nominal_w=load,
+            load_safe_w=load * frac_safe,
+            battery_capacity_wh=battery_capacity_wh,
+            initial_soc=initial_soc,
+            thermal_capacity_j_k=thermal_capacity_j_k,
+            thermal_sink_k=thermal_sink_k, thermal_k_w_k=thermal_k_w_k)
+        return {"min_soc": float(r.min_soc), "temp_max_k": float(r.temp_max_k)}
+
+    def attitude_sector(shared):
+        return {"pointing_loss_db": loss_db}
+
+    def link_sector(shared):
+        if nominal > 0:
+            ratio = min(1.0, shared["payload_power_w"] / nominal)
+            penalty = -10.0 * math.log10(ratio) if ratio > 0 else 0.0
+        else:
+            penalty = 0.0
+        return {"link_margin_db": baseline_db - shared["pointing_loss_db"] - penalty}
+
+    def derate_sector(shared):
+        excess_t = max(0.0, shared["temp_max_k"] - t_ref)
+        factor_t = max(0.0, 1.0 - derate * excess_t)
+        deficit_m = max(0.0, required_db - shared["link_margin_db"])
+        factor_l = max(0.0, 1.0 - link_derate * deficit_m)
+        return {"payload_power_w": max(floor_w, nominal * factor_t * factor_l)}
+
+    return coupled_cosimulation(
+        initial={"payload_power_w": nominal, "min_soc": _f(initial_soc, "SOC inicial"),
+                 "temp_max_k": t_ref, "pointing_loss_db": 0.0,
+                 "link_margin_db": baseline_db},
+        sectors=(("ops", ops_sector), ("attitude", attitude_sector),
+                 ("link", link_sector), ("derate", derate_sector)),
         tol=tol, max_iterations=max_iterations, damping=damping)
 
 

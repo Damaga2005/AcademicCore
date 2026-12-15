@@ -350,6 +350,15 @@ def test_panel_cosim_ops_eps(panel):
     assert vals["payload_power_w"] < 750.0
     assert "eps_min_soc" in vals
 
+def test_panel_cosim_ops_att_link(panel):
+    panel.select_solver("cosim_ops_att_link")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and r.converged
+    vals = dict(r.variables)
+    assert "pointing_loss_db" in vals and "link_margin_db" in vals
+    assert 200.0 <= vals["payload_power_w"] <= 1000.0
+
 
 def test_panel_ascent_wind(panel):
     panel.select_solver("ascent_wind")

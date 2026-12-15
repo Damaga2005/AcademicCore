@@ -144,3 +144,46 @@ def test_preset_ops_eps_thermal_dominio():
         with pytest.raises(ControlError):
             ops_eps_thermal_cosimulation(**{**base, **bad})
 
+
+
+def test_ops_attitude_link_preset_oracle_derate_invalid():
+    import math
+    from decimal import Decimal as D
+
+    from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+    from academic_core.domain.circuits.orbital.mission_operations import (
+        ops_attitude_link_cosimulation,
+    )
+    from academic_core.domain.circuits.orbital.spacecraft_systems import (
+        ops_attitude_link_cosimulation as shim,
+    )
+
+    assert shim is ops_attitude_link_cosimulation
+
+    def d(v):
+        return D(str(v))
+
+    common = dict(duration_s=d(21600), step_s=d(60), orbital_period_s=d(5400),
+                  eclipse_duration_s=d(2200), array_power_w=d(1200),
+                  battery_capacity_wh=d(30000), initial_soc=d("0.85"),
+                  thermal_capacity_j_k=d(80000), thermal_sink_k=d(275), thermal_k_w_k=d(20))
+    base = dict(initial_payload_power_w=d(1000), payload_power_floor_w=d(200),
+                derate_per_k=d("0.02"), temp_ref_k=d(10000), pointing_error_deg=d(1),
+                beamwidth_3db_deg=d(2), required_margin_db=d(3),
+                link_derate_per_db=d("0.5"), **common)
+    r1 = ops_attitude_link_cosimulation(baseline_margin_db=d(10), **base)
+    assert r1.converged and r1.sector_names == ("ops", "attitude", "link", "derate")
+    v1 = dict(r1.variables)
+    assert v1["payload_power_w"] == pytest.approx(1000.0, abs=1e-6)
+    assert v1["pointing_loss_db"] == pytest.approx(3.0, abs=1e-9)
+    assert v1["link_margin_db"] == pytest.approx(7.0, abs=1e-6)
+    r2 = ops_attitude_link_cosimulation(baseline_margin_db=d(4), **base)
+    assert r2.converged
+    v2 = dict(r2.variables)
+    assert v2["payload_power_w"] == pytest.approx(200.0, abs=1e-3)
+    assert v2["link_margin_db"] == pytest.approx(1.0 + 10.0 * math.log10(0.2), abs=1e-3)
+    bad = dict(base)
+    bad["beamwidth_3db_deg"] = d(0)
+    with pytest.raises(ControlError) as exc:
+        ops_attitude_link_cosimulation(baseline_margin_db=d(10), **bad)
+    assert exc.value.status is ControlStatus.INVALID
