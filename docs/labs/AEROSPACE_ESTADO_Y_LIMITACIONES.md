@@ -438,6 +438,10 @@ MoC, FEM 3D avanzado y uniones detalladas, validación oficial (ORACULO).
 - Widget de dibujo propio en las páginas con plotter: contorno MoC (pared + eje) en los cuatro solvers MoC, forma deformada de pórtico/cercha (indeformada atenuada + deformada amplificada al 25 % del span) y axisimétrico (contornos por elemento), y trayectoria inercial SGP4 (19 puntos en 90 min recalculados por el motor desde las líneas TLE de la página). Un fallo del plotter no invalida el cálculo (queda el texto del motor).
 - Todo ORACULO como el motor expuesto; las puertas no cambian (14 y 51 pendientes, NO CERTIFICADO).
 
+### Ampliación 275 (2026-12-15): Oleada 4 — ronda 37: biomodo Richardson saturado en Az\u22480,023 (sin código)
+
+- Reintentada la derivación biomodo con la normalización correcta (z a la frecuencia vertical, x/y a la planar, resonancia \u0394=0 fijando s(\u03b3)): Az_serie satura en \u22480,0227 al crecer \u03b3 (límite \u03b3\u2192\u221e, s\u21920 = rama vertical), y el mejor guess biomodo (Az\u22480,0227, residuo 4,6e-2, vy_0\u22480,0038) queda lejos de las soluciones verificadas de la capa 266 en Az=0,05/0,15. La serie de Richardson de tercer orden solo alcanza halos pequeñas junto a la bifurcación, territorio donde el guess de pitchfork de la capa 270 ya es superior y está verificado; no se afirma ningún coeficiente de Richardson. Detalle en la ronda 37 de `AEROSPACE_BUSQUEDA_FUENTES_2026-12-10.md`. Puertas sin cambios: NO CERTIFICADO (14 + 51).
+
 ### Ampliación 274 (2026-12-15): Oleada 4 — ronda 36: biomodo Richardson saturado en vertical (sin código)
 
 - Derivación biomodo con desintonía intentada (dos frecuencias con condición de resonancia \u03c9_p(s)=\u03c9_v(s) fijando s(\u03b3)): Az_serie satura en \u22480,0227 al crecer \u03b3 (s\u21920), degenerando a la familia vertical; el mejor guess biomodo queda lejos de las soluciones verificadas de la capa 266 en Az=0,05/0,15. Veredicto negativo en la ronda 36: sin Richardson utilizable ni coeficientes afirmados. La vía verificada sigue siendo la continuación con Az fija (266) con guesses lineal (268) y de tercer orden de pitchfork (270). Puertas sin cambios: NO CERTIFICADO (14 + 51).

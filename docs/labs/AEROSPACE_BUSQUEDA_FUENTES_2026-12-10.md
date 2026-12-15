@@ -578,3 +578,10 @@ Derivación intentada en esta ronda: balance armónico biomodo con dos frecuenci
 
 Veredicto: sin serie de Richardson utilizable derivada ni coeficientes afirmados (rondas 32-36). La vía verificada del motor sigue siendo la continuación con Az fija (capa 266) con guesses lineal (268) y de tercer orden de pitchfork (270), todos con residuo medido. Las puertas siguen en NO CERTIFICADO (14 + 51).
 
+
+## Trigésimo séptima ronda (2026-12-15): biomodo con normalización correcta satura en Az\u22480,023; Richardson no alcanza Az=0,05
+
+Reintentada la derivación biomodo con la estructura correcta de la fuente secundaria abierta (arXiv:2401.14697, ecuación (26) con β=0: x,y a la frecuencia planar \u03c9(s) con amplitud s, z a la frecuencia vertical \u03bd(s) con amplitud \u03b7s, y condición de resonancia \u0394(α,η)=0 de su ecuación (29) fijando s(\u03b7)): el balance armónico a tercer orden da Az_serie(\u03b3) creciente y saturando en \u22480,0227 al crecer \u03b3 (\u03b3=0,5\u2192Az=0,00525 con s=0,01071; \u03b3=4\u2192Az=0,02003 con s=0,00506; \u03b3=40\u2192Az=0,02271 con s=0,00057), con el mejor guess en Az\u22480,0227 a residuo de medio periodo 4,6e-2 y vy_0\u22480,0038. Es decir: la serie de Richardson de tercer orden en torno a L1 solo alcanza halos pequeñas (Az\ulesssim0,023) y no puede verificarse contra las soluciones de la capa 266 en Az=0,05/0,15 (fuera de su validez asintótica); además su constante de saturación \u221a((\u03c9_0^2\u2212v_0^2)/l_1) exige el coeficiente l_1 del apéndice, no transcrito con fiabilidad (ronda 35).
+
+Veredicto: sin serie de Richardson utilizable para Az=0,05/0,15 ni coeficientes afirmados. La vía verificada del motor sigue siendo la continuación con Az fija (capa 266) con guesses lineal (268) y de tercer orden de pitchfork (270). Las puertas siguen en NO CERTIFICADO (14 + 51).
+
