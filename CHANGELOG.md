@@ -259,6 +259,12 @@
 ## 2026-12-12 — AerospaceLab: módulos por tema de spacecraft_systems (223ª capa)
 
 - Partición del archivo monolítico de sistemas de nave en módulos por tema (`spacecraft_*`, `contact_scheduling`, `optical_pat`, `gnss_ins_navigation`, `mission_operations`, `launch_ascent`) con `spacecraft_systems.py` como fachada re-exportadora; sin cambio de comportamiento. Puertas sin cambios (14 + 51).
+## 2026-12-15 — Circuitos: diodos de sustrato MOS2 y subumbral con NFS
+
+- **Diodos de sustrato MOS2 (IS/JS)**: corrientes B-D/B-S en terminales, jacobiano analitico y AC (exacta y rapida), mapeo SPICE `IS`/`JS` con `AD`/`AS` en importacion y exportacion. Oráculo ngspice 47: corte con directa, JS por superficie y PMOS por tensiones de nodo.
+- **Subumbral MOS2 con NFS**: desplazamiento de `von` por estados superficiales rapidos, `vgsx = MAX(lvgs, von)` en Grove/Baum y rama exponencial subumbral en Decimal y en flotante, validados contra ngspice 47 (corrientes y pequena senal a ~6 digitos).
+- **Correcciones**: signo de `gmbs` del puerto MOS2 (marco VSB, como L1; verificado por FD y contra ngspice) y construccion de `Unit` al importar capacidades/areas de MOS2, que fallaba con `AD`/`AS`/`CGSO` en tarjeta.
+
 ## 2026-12-14 — Circuitos: cargas GP y de diodo, MOS2 DC y motor rápido no lineal (§8.15)
 
 - **Cargas de unión (GP y diodo)** en el transitorio exacto y en el rápido en flotante, y en la AC de ambos caminos: `CJE/CJC/TF/TR` del BJT y `TT/CJO` del diodo (deplexión con la fórmula SPICE de `dioload.c`/`bjtload.c`). La historia de cargas (`dyn_q`/`dyn_qd`) cruza los quiebros de fuente sin perder el ΔQ del flanco (continuación en el exacto; siembra desde el estado anterior en el rápido). Oráculos: fórmulas contra integración mpmath; transitorio contra ngspice 47 (`external`); rápido contra exacto a 3e-6 V de nivel motor.

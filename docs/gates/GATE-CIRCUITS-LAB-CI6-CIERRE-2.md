@@ -125,3 +125,30 @@ rama `gp-cargas` (commits encadenados sobre este gate):
   el alcance de circuits en esos bloques. La matriz trazable se regenero
   (§4.5 cerrado: el test pasa). ngspice 47 quedo alineado en la region
   inversa ISR (la 42 saltaba a la cola sin el termino).
+
+
+## 7. Adenda 2026-12-15 (sustrato y subumbral MOS2)
+
+- **Diodos de sustrato MOS2 (IS/JS) CERRADO**: corrientes B-D/B-S en
+  `mos_terminal_currents`/`mos_jacobian` (Decimal) y en el flotante,
+  mapeo SPICE (JS x Ad/As o IS, defecto ngspice 1e-14) y exportacion.
+  Validado contra ngspice 47 en corte con directa en ambas uniones,
+  con JS y por tensiones de nodo en PMOS. La diferencia residual en
+  inversa es el gmin de ngspice (1e-12), omitido como en el resto del
+  motor. Hallazgo colateral: el puerto devolvia gmbs en marco LVBS y
+  el tuple compartido espera el marco VSB (signo cambiado en efecto
+  cuerpo); corregido en Decimal y flotante, verificado por FD y
+  contra los @gm/@gds/@gmb de ngspice.
+- **Rama subumbral + NFS CERRADO**: von desplazado por estados
+  superficiales rapidos (xn/argg de mos2load.c), vgsx = MAX(lvgs, von)
+  en Grove/Baum y rama exponencial subumbral, en Decimal y flotante.
+  Validado contra ngspice 47 en barridos debiles (ID a ~1e-3 relativo
+  mas el gmin; gm/gds/gmb identicos a 6 digitos: las derivadas de C en
+  subumbral son aproximadas y el FD difiere ~2-9% de ellas, no del
+  puerto). Bug colateral corregido: _Unit mal construido al importar
+  capacidades/areas MOS2 (fallaba con AD/AS o CGSO en tarjeta).
+- **Suite local**: grupo a-h/g1 terminado (4452 passed, 5 fallos
+  ajenos de Aero/orbital, sin tocar); grupo b cortado por timeout al
+  77% sin veredicto completo. Siguen abiertos: cargas de Meyer en
+  transitorio MOS (estatico), CJSW, XTF, tiempos TRAN/AC y la CI de
+  GitHub.
