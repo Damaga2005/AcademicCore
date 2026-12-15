@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-15 — AerospaceLab: halo CR3BP reactivado con Az fija (266ª capa)
+
+- Nuevo `cr3bp_halo`: continuaci\u00f3n en Az desde la bifurcaci\u00f3n planar (Ax\u22480,01352) con corrector de medio periodo y verificaci\u00f3n de periodicidad completa; fail-closed si no converge. Sin cambios de puertas.
+
+
 ## 2026-12-15 — AerospaceLab: traza orbital sobre la esfera 3D (265ª capa)
 
 - Esfera de geometría ECI propia (UV coherentes con is_land) y traza SGP4 como líneas Qt3D sincronizada desde el globo 2D al conmutar; render offscreen no verificable en esta máquina (declarado). AE-UI-001 sigue PARCIAL. Puertas sin cambios (14 + 51).
