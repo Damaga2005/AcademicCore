@@ -3824,6 +3824,52 @@ def test_globe_conversiones_desde_media(panel):
     assert shim_g is _flight_path_angle_from_mean_deg
     assert shim_dt is _time_between_true_anomalies_s
 
+def test_globe_tasas_keplerianas_m_u(panel):
+    from academic_core.ui.aero_orbit_geometry import (
+        _altitude_extremes,
+        _argument_of_latitude_rate_deg_s,
+        _argument_of_latitude_rate_deg_s_kepler,
+        _mean_anomaly_rate_deg_s,
+        _mean_anomaly_rate_deg_s_kepler,
+        _mean_motion_deg_s_kepler,
+        _perigee_angles_deg,
+        _true_anomaly_rate_deg_s_kepler,
+    )
+
+    radii = [6778000.0] * 8
+    assert _mean_anomaly_rate_deg_s_kepler(
+        radii) == _mean_motion_deg_s_kepler(radii)
+    assert _argument_of_latitude_rate_deg_s_kepler(
+        200.0, 0.2, radii) == _true_anomaly_rate_deg_s_kepler(
+        200.0, 0.2, radii)
+    assert _mean_anomaly_rate_deg_s_kepler(None) is None
+    assert _mean_anomaly_rate_deg_s_kepler(radii, 0.0) is None
+    assert _argument_of_latitude_rate_deg_s_kepler(
+        90.0, 1.0, radii) is None
+    assert _argument_of_latitude_rate_deg_s_kepler(
+        90.0, 0.2, None) is None
+    from academic_core.ui.aero_globe_widget import _GlobeWidget
+
+    w = _GlobeWidget()
+    e_h = _altitude_extremes(w._track_radii)[2]
+    nu_h = _perigee_angles_deg(w.track_points, w._track_radii)[1]
+    mdk = _mean_anomaly_rate_deg_s_kepler(w._track_radii)
+    mdf = _mean_anomaly_rate_deg_s(w.track_points, w._track_radii,
+                                   w._track_step_s)
+    assert mdk is not None and mdf is not None and mdf > 0
+    assert abs(mdk - mdf) / mdf < 0.01
+    uk = _argument_of_latitude_rate_deg_s_kepler(nu_h, e_h, w._track_radii)
+    uf = _argument_of_latitude_rate_deg_s(w.track_points, w._track_step_s)
+    assert uk is not None and uf is not None and uf > 0
+    assert abs(uk - uf) / uf < 0.01
+    from academic_core.ui.aero_advanced import (
+        _argument_of_latitude_rate_deg_s_kepler as shim_u,
+        _mean_anomaly_rate_deg_s_kepler as shim_m,
+    )
+
+    assert shim_m is _mean_anomaly_rate_deg_s_kepler
+    assert shim_u is _argument_of_latitude_rate_deg_s_kepler
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
