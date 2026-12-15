@@ -748,6 +748,168 @@ def strapdown_observability(*, initial_position_m: tuple,
         math.sqrt(cov_t0), theta_norm < 0.5 * initial_norm,
         updates, n_steps)
 
+
+@dataclass(frozen=True)
+class StrapdownObsRankResult:
+    """Rango formal de observabilidad (AE-GNSS-001, capa 285): rango de la
+    matriz de observabilidad apilada de los fixes GNSS sobre la nominal;
+    `observable` solo si el rango es pleno (15)."""
+
+    rank: int
+    nullity: int
+    observable: bool
+    col_norms: tuple
+    steps: int
+    fixes: int
+
+
+def strapdown_observability_rank(*, initial_position_m: tuple,
+                                 initial_velocity_m_s: tuple,
+                                 initial_quaternion_wxyz: tuple,
+                                 gyro_true_rad_s: tuple,
+                                 accel_true_body_m_s2: tuple,
+                                 bias_gyro_true_rad_s: tuple = (0, 0, 0),
+                                 bias_accel_true_m_s2: tuple = (0, 0, 0),
+                                 initial_bias_accel_est_m_s2: tuple = (0, 0, 0),
+                                 initial_bias_gyro_est_rad_s: tuple = (0, 0, 0),
+                                 gnss_every_steps: int,
+                                 duration_s: object, step_s: object,
+                                 mu_m3_s2: object = 0
+                                 ) -> StrapdownObsRankResult:
+    """Rango formal de observabilidad del error-state 15D [dpos, dvel,
+    dtheta, db_accel, db_gyro] sin excitación inventada (AE-GNSS-001,
+    capa 285): propaga la nominal strapdown (misma deriv/F_discreta que
+    `strapdown_observability`) y acumula Phi(t_k,0) hasta cada fix GNSS;
+    la matriz apilada O reúna H*Phi(t_k,0) (H = [I3 0...]) y su rango se
+    calcula con columnas normalizadas y eliminación gaussiana con pivote
+    parcial (tolerancia 1e-9 relativa). `observable` solo si rango=15:
+    en caso contrario el diagnostico por covarianza no puede prometer
+    convergencia de los modos en el núcleo (p. ej. guiñada con
+    aceleración constante alineada). Sin ruido: rango del modelo
+    linealizado declarado."""
+    q0 = _q_norm(tuple(_f(v, "q") for v in initial_quaternion_wxyz))
+    if len(q0) != 4:
+        raise _fail(ControlStatus.INVALID, "cuaterión de 4 componentes")
+    pos0 = _vec3f(initial_position_m, "posición inicial")
+    vel0 = _vec3f(initial_velocity_m_s, "velocidad inicial")
+    gyro_t = _vec3f(gyro_true_rad_s, "giro verdadero")
+    accel_t = _vec3f(accel_true_body_m_s2, "aceleración verdadera")
+    bias_g_t = _vec3f(bias_gyro_true_rad_s, "sesgo gyro verdadero")
+    bias_a_t = _vec3f(bias_accel_true_m_s2, "sesgo accel verdadero")
+    b_a0 = _vec3f(initial_bias_accel_est_m_s2, "sesgo accel estimado inicial")
+    b_g0 = _vec3f(initial_bias_gyro_est_rad_s, "sesgo gyro estimado inicial")
+    duration = _f(duration_s, "duración")
+    step = _f(step_s, "paso")
+    mu = _f(mu_m3_s2, "mu")
+    if duration < 0 or step <= 0 or mu < 0:
+        raise _fail(ControlStatus.INVALID, "duración >= 0, paso/mu válidos")
+    if isinstance(gnss_every_steps, bool) or not isinstance(gnss_every_steps, int) \
+            or gnss_every_steps < 1:
+        raise _fail(ControlStatus.INVALID, "gnss_every_steps: entero >= 1")
+    n_steps, h = _steps(duration, step, "observabilidad-rango")
+    gyro_nom = tuple(gyro_t[i] + bias_g_t[i] - b_g0[i] for i in range(3))
+    accel_nom = tuple(accel_t[i] + bias_a_t[i] - b_a0[i] for i in range(3))
+
+    def _rot_vec(q, v):
+        r = _q_mul(_q_mul(q, (0.0, v[0], v[1], v[2])), _q_conj(q))
+        return (r[1], r[2], r[3])
+
+    def _rot_mat(q):
+        cols = [_rot_vec(q, e) for e in ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0),
+                                         (0.0, 0.0, 1.0))]
+        return [[cols[j][i] for j in range(3)] for i in range(3)]
+
+    def deriv(state):
+        qq, pp, vv = state[:4], state[4:7], state[7:10]
+        qd = list(0.5 * v for v in _q_mul(qq, (0.0, gyro_nom[0],
+                                                gyro_nom[1], gyro_nom[2])))
+        acc = list(_rot_vec(qq, accel_nom))
+        if mu > 0:
+            rn = math.sqrt(sum(v * v for v in pp))
+            if rn <= 0:
+                raise _fail(ControlStatus.INVALID, "posición nula con gravedad")
+            gfac = -mu / (rn ** 3)
+            acc = [acc[i] + gfac * pp[i] for i in range(3)]
+        return qd + list(vv) + acc
+
+    state = list(q0) + list(pos0) + list(vel0)
+    phi_total = [[1.0 if i == j else 0.0 for j in range(15)] for i in range(15)]
+    rows = []
+    fixes = 0
+    for k in range(1, n_steps + 1):
+        rot = _rot_mat(tuple(state[:4]))
+        f_mat = [[0.0] * 15 for _ in range(15)]
+        for i in range(3):
+            f_mat[i][3 + i] = 1.0
+            for j in range(3):
+                f_mat[3 + i][9 + j] = -rot[i][j]
+        vel_theta = _mm(rot, _skew(accel_nom))
+        for i in range(3):
+            for j in range(3):
+                f_mat[3 + i][6 + j] = -vel_theta[i][j]
+        sk_w = _skew(gyro_nom)
+        for i in range(3):
+            for j in range(3):
+                f_mat[6 + i][6 + j] = -sk_w[i][j]
+            f_mat[6 + i][12 + i] = 1.0
+        if mu > 0:
+            pp = state[4:7]
+            rn = math.sqrt(sum(v * v for v in pp))
+            if rn > 0:
+                gfac = mu / (rn ** 3)
+                for i in range(3):
+                    for j in range(3):
+                        delta = 1.0 if i == j else 0.0
+                        f_mat[3 + i][j] = gfac * (
+                            3.0 * pp[i] * pp[j] / (rn * rn) - delta)
+        f_dt = [[f_mat[i][j] * h for j in range(15)] for i in range(15)]
+        f2 = _mm(f_dt, f_dt)
+        phi = [[(1.0 if i == j else 0.0) + f_dt[i][j] + 0.5 * f2[i][j]
+                for j in range(15)] for i in range(15)]
+        phi_total = _mm(phi, phi_total)
+        if k % gnss_every_steps == 0:
+            rows.extend([list(phi_total[0]), list(phi_total[1]), list(phi_total[2])])
+            fixes += 1
+        k1 = deriv(state)
+        s2 = [state[i] + 0.5 * h * k1[i] for i in range(10)]
+        k2 = deriv(s2)
+        s3 = [state[i] + 0.5 * h * k2[i] for i in range(10)]
+        k3 = deriv(s3)
+        s4 = [state[i] + h * k3[i] for i in range(10)]
+        k4 = deriv(s4)
+        state = [state[i] + h * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]) / 6.0
+                 for i in range(10)]
+        state[:4] = list(_q_norm(tuple(state[:4])))
+    col_norms = tuple(math.sqrt(sum(row[j] ** 2 for row in rows))
+                      if rows else 0.0 for j in range(15))
+    # rango por eliminacion gaussiana con columnas normalizadas
+    mat = [list(r) for r in rows]
+    for j in range(15):
+        scale = max((abs(r[j]) for r in mat), default=0.0)
+        if scale > 0:
+            for r in mat:
+                r[j] /= scale
+    rank = 0
+    n_rows = len(mat)
+    for col in range(15):
+        piv = max(range(rank, n_rows),
+                  key=lambda rr: abs(mat[rr][col]), default=None)
+        if piv is None or abs(mat[piv][col]) <= 1e-9:
+            continue
+        mat[rank], mat[piv] = mat[piv], mat[rank]
+        pv = mat[rank][col]
+        for rr in range(n_rows):
+            if rr != rank and mat[rr][col] != 0.0:
+                factor = mat[rr][col] / pv
+                for cc in range(col, 15):
+                    mat[rr][cc] -= factor * mat[rank][cc]
+        rank += 1
+        if rank >= n_rows:
+            break
+    return StrapdownObsRankResult(rank, 15 - rank, rank == 15,
+                                  col_norms, n_steps, fixes)
+
+
 def strapdown_ins_propagate(*, initial_position_m: tuple,
                             initial_velocity_m_s: tuple,
                             initial_quaternion_wxyz: tuple,

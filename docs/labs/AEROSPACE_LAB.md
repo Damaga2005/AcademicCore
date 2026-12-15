@@ -65,14 +65,14 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 | AE-GNC-001 | Caso oficial ADCS (hoy PD+MEKF Decimal verificados contra la vía float, capa 92); ronda 40 sin fuente oficial accesible | filas AE-GNC-001 (capas 92/284) |
 | AE-GNC-002 | Sin hueco «: no» nombrado (PD saturado + MEKF con sesgo/ruido ya están); salto pendiente: evidencia oficial | fila AE-GNC-002 |
 | AE-STR-001 | Sin hueco «: no» nombrado; alcance FEM de viga (modos propios, pandeo por autovalores, cargas) | fila AE-STR-001 |
-| AE-STR-002 | Biblioteca embebida MIT 3.11 con PDF archivado en el repo (capa 284); quedan más materiales y propiedades fuera de ambiente | filas AE-STR-002 (capas 93/284) |
+| AE-STR-002 | Biblioteca MIT 3.11 completa filtrada (28 materiales consistentes, capa 285) con PDF archivado; quedan propiedades fuera de ambiente | filas AE-STR-002 (capas 93/284/285) |
 | AE-EPS-001 | Sin hueco «: no» nombrado; perfil SOC por órbita + red de distribución con arnés I²R según fila | fila AE-EPS-001 |
-| AE-THM-001 | Coeficientes tabulares h(T)/ε(T) además de la ley de potencias (capa 284); queda la extrapolación fuera de rango (hoy saturación declarada) | filas AE-THM-001 (capas 109/284) |
+| AE-THM-001 | Coeficientes tabulares con extrapolación clamp/linear/error a elegir (capa 285); dependencia funcional ya general vía tablas | filas AE-THM-001 (capas 109/284/285) |
 | AE-ENV-001 | Coeficientes AP8/AE8 embebidos desde fuente oficial (hoy tablas suministradas por el llamante) | «coeficientes externos, descarga oficial intentada sin fichero enlazado, capa 49» |
 | AE-TEL-001 | Sin hueco funcional «: no» nombrado (incluye cadena regenerativa E2E); falta evidencia oficial E2E (EN-05 sigue pendiente) | fila AE-TEL-001 |
-| AE-TEL-003 | Resto de estándares ACM más allá de DVB-S2X (ETSI TR 102 376-2) | «resto de estándares: no» |
-| AE-OPT-001 | Fading validado con datos de campaña (hoy modelo Rytov declarado con Cn²/τ como datos, capa 96) | «datos de campaña: no» |
-| AE-GNSS-001 | Garantía de observabilidad sin excitación (hoy diagnóstico por covarianza con criterio declarado, capa 105) | «garantía sin excitación: no» |
+| AE-TEL-003 | DVB-S2 (TR 102 376-1) incorporado como perfil ACM con tabla propia (capa 285); quedan otros estándares (DVB-RCS2/CCSDS) | filas AE-TEL-003 (capas 3/285) |
+| AE-OPT-001 | Fading contrastado en régimen con campaña de campo MDPI 2026 (capa 285); queda ajuste punto a punto con SI medido independiente | filas AE-OPT-001 (capas 96/285) |
+| AE-GNSS-001 | Rango formal de observabilidad con núcleo explícito sin excitación (capa 285); `observable` solo con rango pleno | filas AE-GNSS-001 (capas 105/285) |
 | AE-NET-001 | Garantía simultánea cuando Σ garantizada > capacidad (hoy GPS por pesos con bandera de sobrecompromiso, capa 98) | «sobrecompromiso: no» |
 | AE-GND-001 | Óptimo exacto para >1240 tareas (hoy B&B ≤1240 con memoización y presupuesto de nodos, capa 258) | «óptimo acotado: ≤1240» |
 | AE-OPS-001 | Sin hueco «: no» nombrado; su límite sistémico es AE-SIM-001 (co-simulación general externa, PARCIAL) | filas AE-OPS-001/AE-SIM-001 |

@@ -1,31 +1,31 @@
 {
   "provenance": [
     {
-      "bytes": 166200,
+      "bytes": 166297,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "a7cdba721162eabae399c6e8f693624b8fed00e5bca33a6cbd6acb7f6c6414f9",
+      "sha256": "278901147d7ab8b4fc9ecd71b55d9cd0c34a13d180749df84cd9d1fb077c3b78",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 24093,
+      "bytes": 25155,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "177d4739f491967052b03f5a84275742e2393b947cfb8d82b99c7eb74f0b6831",
+      "sha256": "8c890414111acc2702b3c871e30ebc7c30955918d832a4d20f344f74fc65fbbf",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 251718,
+      "bytes": 254478,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "ab26e91132c3f7f7e207b2f201e654bd2b2fcffd57738e697f701a91ef3f16b3",
+      "sha256": "805444662e4ee4d89c6928e7993cf0e7577a68ecae3a623a821d62143f1afc1b",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 116273,
+      "bytes": 116254,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "7254e8d52eb8481850dabe605e3c691558ce61f23fae3ef4542c529498254192",
+      "sha256": "bbd77ab4f6a5cb2f159c2f988a313688f7b91045f6f44740b281f31416391cda",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -320,7 +320,7 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Uniones (capas 12/15/18/23/36), biblioteca de materiales con procedencia `MaterialSpec`/`validate_material`/`material_derived_properties` (valores del llamante con fuente citada; capa 93; biblioteca embebida MIT 3.11 `embedded_material`/`embedded_materials` con PDF archivado, capa 284) y bisagra de despliegue con latch `hinge_deployment_simulation` (capa 42)",
+      "evidence": "Uniones (capas 12/15/18/23/36), biblioteca de materiales con procedencia `MaterialSpec`/`validate_material`/`material_derived_properties` (valores del llamante con fuente citada; capa 93; biblioteca embebida MIT 3.11 `embedded_material`/`embedded_materials` con PDF archivado, capa 284; biblioteca completa de la misma tabla: 28 materiales consistentes tras filtro G≈E/2(1+ν) y ν<0,5 (excluidos CFRP/elastómeros/anisótropos inconsistentes, capa 285) y bisagra de despliegue con latch `hinge_deployment_simulation` (capa 42)",
       "evidence_paths": [],
       "evidence_refs": [
         "MaterialSpec",
@@ -346,7 +346,7 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Red térmica nodal transitoria/estacionaria `thermal_node_network_*` (capa 42) + FEM térmica 1D (capa 8) y placa 2D Q4 estacionaria `fem_thermal_plate_2d` (capa 84), transitorio `fem_thermal_plate_2d_transient` (Euler implícito, masa concentrada; capa 88) y BC nodales (capa 89) + laterales continuas por arista estacionarias+transitorias (capas 106/107) y coeficientes variables por segmento y dependientes de T por ley de potencias (capas 108/109) y coeficientes tabulares h(T)/ε(T) por interpolación lineal normalizada en T_ref con saturación en los extremos, en estacionario y transitorio (capa 284)",
+      "evidence": "Red térmica nodal transitoria/estacionaria `thermal_node_network_*` (capa 42) + FEM térmica 1D (capa 8) y placa 2D Q4 estacionaria `fem_thermal_plate_2d` (capa 84), transitorio `fem_thermal_plate_2d_transient` (Euler implícito, masa concentrada; capa 88) y BC nodales (capa 89) + laterales continuas por arista estacionarias+transitorias (capas 106/107) y coeficientes variables por segmento y dependientes de T por ley de potencias (capas 108/109) y coeficientes tabulares h(T)/ε(T) por interpolación lineal normalizada en T_ref con saturación en los extremos, en estacionario y transitorio (capa 284), con modos de extrapolación fuera de la tabla clamp (saturación)/linear/error a elegir por BC (capa 285)",
       "evidence_paths": [],
       "evidence_refs": [
         "thermal_node_network_*",
@@ -389,10 +389,11 @@
       "status_code": "implemented"
     },
     {
-      "evidence": "ACM DVB-S2X con tabla ETSI TR 102 376-2 embebida (capa 3); perfil versionado `acm_select_with_profile` con histéresis/margen (capa 58); resto de estándares: no",
+      "evidence": "ACM DVB-S2X con tabla ETSI TR 102 376-2 embebida (capa 3); perfil versionado `acm_select_with_profile` con histéresis/margen (capa 58); resto de estándares: DVB-S2 incorporado como perfil versionado `dvb-s2-tr102376-1-v1.2.1` con tabla propia de 16 MODCOD (TR 102 376-1 Table D.2, short FECFRAME con predistorsion y margen de implementación: eficiencia con overhead incluido, declarado) y PDF ETSI archivado (capa 285); otros estándares (DVB-RCS2/CCSDS): no",
       "evidence_paths": [],
       "evidence_refs": [
-        "acm_select_with_profile"
+        "acm_select_with_profile",
+        "dvb-s2-tr102376-1-v1.2.1"
       ],
       "req_id": "AE-TEL-003",
       "status": "IMPLEMENTADO (básico)",
@@ -409,7 +410,7 @@
       "status_code": "partial"
     },
     {
-      "evidence": "Presupuesto FSOC (capa 3); `optical_pat_budget` pérdida + adquisición por barrido (capa 58) y `optical_pat_fine_tracking` lazo fino RSS estático con ganancia y suelo de sensor como datos (capa 75); `optical_pat_tracking_dynamics` dinámica temporal de primer orden (capa 95) y `optical_atmospheric_fading` (Rytov declarado; capa 96); fading validado con datos: no",
+      "evidence": "Presupuesto FSOC (capa 3); `optical_pat_budget` pérdida + adquisición por barrido (capa 58) y `optical_pat_fine_tracking` lazo fino RSS estático con ganancia y suelo de sensor como datos (capa 75); `optical_pat_tracking_dynamics` dinámica temporal de primer orden (capa 95) y `optical_atmospheric_fading` (Rytov declarado; capa 96); fading contrastado con datos de campaña: consistencia de régimen con la campaña de campo MDPI 2026 (lambda 1550 nm, L=865 m, C_n^2 medido 2,021e-14 a 1,138e-13 -> sigmaR2 del motor 0,31 a 1,74, débil a moderado como en la campaña; sin ajuste punto a punto del SI, declarado; capa 285)",
       "evidence_paths": [],
       "evidence_refs": [
         "optical_pat_budget",
@@ -422,7 +423,7 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Solver de pseudodistancias y DOP (satcom); `gnss_ins_fusion` Kalman 1D [pos,vel,sesgo] vs INS-only (capa 58) y `gnss_ins_fusion_3d` traslacional por ejes con streams separados (capa 76); `strapdown_ins_propagate` mecanización strapdown de tasas constantes (capa 102); `strapdown_gnss_ekf` fusión error-state 9D sobre la mecanización (capa 103); `strapdown_gnss_ekf_attitude` EKF 15D con corrección de actitud δθ (capa 104) y diagnóstico de observabilidad por covarianza `strapdown_observability` (capa 105)",
+      "evidence": "Solver de pseudodistancias y DOP (satcom); `gnss_ins_fusion` Kalman 1D [pos,vel,sesgo] vs INS-only (capa 58) y `gnss_ins_fusion_3d` traslacional por ejes con streams separados (capa 76); `strapdown_ins_propagate` mecanización strapdown de tasas constantes (capa 102); `strapdown_gnss_ekf` fusión error-state 9D sobre la mecanización (capa 103); `strapdown_gnss_ekf_attitude` EKF 15D con corrección de actitud δθ (capa 104) y diagnóstico de observabilidad por covarianza `strapdown_observability` (capa 105) y rango formal `strapdown_observability_rank` (matriz apilada H·Phi(t_k,0) con columnas normalizadas: sin excitación rango 11/15 con la guiñada en el núcleo exacto, rotando 12/15; observable solo si rango pleno, capa 285)",
       "evidence_paths": [],
       "evidence_refs": [
         "gnss_ins_fusion",
@@ -430,7 +431,8 @@
         "strapdown_ins_propagate",
         "strapdown_gnss_ekf",
         "strapdown_gnss_ekf_attitude",
-        "strapdown_observability"
+        "strapdown_observability",
+        "strapdown_observability_rank"
       ],
       "req_id": "AE-GNSS-001",
       "status": "IMPLEMENTADO (básico)",

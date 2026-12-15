@@ -133,3 +133,32 @@ def test_perfil_acm_versionado():
     with pytest.raises(ControlError):
         LP.acm_select_with_profile(available_esno_db=D(10),
                                    profile_name="no-existe")
+
+
+def test_acm_dvb_s2_perfil_y_seleccion():
+    from decimal import Decimal as DD
+
+    from academic_core.domain.circuits.satcom.link_problems import (
+        DVBS2_MODCODS,
+        acm_profile,
+        acm_select_with_profile,
+        acm_throughput_bps,
+    )
+
+    assert len(DVBS2_MODCODS) == 16
+    by = {m.name: m for m in DVBS2_MODCODS}
+    assert by["QPSK 1/2"].spectral_efficiency_bps_per_symbol == DD("0.831")
+    assert by["QPSK 1/2"].required_esno_db == DD("1.9")
+    assert by["16APSK 5/6"].required_esno_db == DD("12.9")
+    prof = acm_profile("dvb-s2-tr102376-1-v1.2.1")
+    assert prof.modcods is DVBS2_MODCODS
+    sel = acm_select_with_profile(available_esno_db=DD(2),
+                                    profile_name="dvb-s2-tr102376-1-v1.2.1")
+    assert sel.modcod is not None and sel.modcod.name == "QPSK 2/5"
+    thr = acm_throughput_bps(symbol_rate_msps=DD(10), available_esno_db=DD(2),
+                              rolloff=DD("0.2"), link_margin_db=DD(1),
+                              modcods=DVBS2_MODCODS)
+    assert float(thr) == pytest.approx(10e6 * 0.745 / 1.2, rel=1e-12)
+    sel_x = acm_select_with_profile(available_esno_db=DD(2),
+                                      profile_name="dvb-s2x-tr102376-2-v1.2.1")
+    assert sel_x.modcod is not None and sel_x.modcod.name == "QPSK 9/20"

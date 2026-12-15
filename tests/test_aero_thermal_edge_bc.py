@@ -361,3 +361,25 @@ def test_lateral_tabular_transitorio_constante():
     for rb, rt in zip(base.temperatures_k, tab.temperatures_k):
         assert [float(v) for v in rb] == pytest.approx(
             [float(v) for v in rt], abs=1e-8)
+
+
+def test_tabular_modos_extrapolacion():
+    from academic_core.domain.circuits.control.errors import ControlStatus
+    from academic_core.domain.circuits.orbital.fem_thermal import (
+        _parse_tempdep,
+        _tempdep_factor,
+    )
+
+    pairs = ((D(300), D(1)), (D(600), D(2)))
+    mc = _parse_tempdep(pairs, D(300), "h(T)")
+    ml = _parse_tempdep(("table", pairs, "linear"), D(300), "h(T)")
+    me = _parse_tempdep(("table", pairs, "error"), D(300), "h(T)")
+    assert _tempdep_factor(mc, 900.0, 300.0) == pytest.approx(2.0)
+    assert _tempdep_factor(ml, 900.0, 300.0) == pytest.approx(3.0)
+    assert _tempdep_factor(("power", 1.0), 900.0, 300.0) == pytest.approx(3.0)
+    assert _tempdep_factor(ml, 450.0, 300.0) == pytest.approx(1.5)
+    with pytest.raises(ControlError) as exc:
+        _tempdep_factor(me, 900.0, 300.0)
+    assert exc.value.status is ControlStatus.UNSUPPORTED
+    with pytest.raises(ControlError):
+        _parse_tempdep(("table", pairs, "bogus"), D(300), "h(T)")

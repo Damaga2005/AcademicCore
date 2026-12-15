@@ -102,3 +102,21 @@ def test_materiales_embebidos_con_procedencia_archivada():
     assert ti.youngs_modulus_pa == DD("100e9") and ti.poisson_ratio == DD("0.36")
     with pytest.raises(ControlError):
         embedded_material("Adamantium")
+
+
+def test_biblioteca_embebida_completa_filtrada():
+    from decimal import Decimal as DD
+
+    from academic_core.domain.circuits.orbital.materials import (
+        embedded_material,
+        embedded_materials,
+    )
+
+    ms = embedded_materials()
+    assert len(ms) >= 28
+    names = {m.designation for m in ms}
+    assert "CFRP Laminate (graphite)" not in names  # fila inconsistente (G/E) excluida
+    assert "Copper alloys" in names and "Titanium alloy (6Al4V)" in names
+    assert embedded_material("Copper alloys").youngs_modulus_pa == DD("135e9")
+    assert embedded_material("Alumina (Al2O3)").yield_strength_pa == DD("4800e6")
+    assert embedded_material("Silicon Carbide (SiC)").youngs_modulus_pa == DD("450e9")

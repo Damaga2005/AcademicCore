@@ -13,12 +13,23 @@ from decimal import Decimal
 from .fem_solids import _solve_linear_float
 from .orbit_common import _D, _dec, _fail, _nonneg, _pos, _solve
 from .orbit_perturbations import _steps_for
-def _table_interp(pairs, x, label, status):
-    # Fuera de rango se satura en el valor del extremo (declarado): el
-    # Picard puede iterar desde temperaturas fuera de la tabla.
+def _table_interp(pairs, x, label, status, mode="clamp"):
+    # Fuera de rango según mode: "clamp" satura en el extremo (defecto;
+    # el Picard puede iterar desde fuera de la tabla), "linear" prolonga
+    # el segmento extremo y "error" lanza con `status`.
     if x <= pairs[0][0]:
+        if mode == "linear" and len(pairs) > 1 and x < pairs[0][0]:
+            (t0, h0), (t1, h1) = pairs[0], pairs[1]
+            return h0 + (h1 - h0) * (x - t0) / (t1 - t0)
+        if mode == "error" and x < pairs[0][0]:
+            raise _fail(status, f"{label}: T fuera de la tabla")
         return pairs[0][1]
     if x >= pairs[-1][0]:
+        if mode == "linear" and len(pairs) > 1 and x > pairs[-1][0]:
+            (t0, h0), (t1, h1) = pairs[-2], pairs[-1]
+            return h1 + (h1 - h0) * (x - t1) / (t1 - t0)
+        if mode == "error" and x > pairs[-1][0]:
+            raise _fail(status, f"{label}: T fuera de la tabla")
         return pairs[-1][1]
     for (t0, h0), (t1, h1) in zip(pairs, pairs[1:]):
         if t0 <= x <= t1:
@@ -34,6 +45,12 @@ def _parse_tempdep(raw, t_ref, label):
     if raw is None:
         return ("power", 0.0)
     if isinstance(raw, (tuple, list)):
+        mode_str = "clamp"
+        if len(raw) == 3 and isinstance(raw[0], str):
+            if raw[0] != "table" or raw[2] not in ("clamp", "linear", "error"):
+                raise _fail(ControlStatus.INVALID, f"{label}: modo tabular clamp/linear/error")
+            mode_str = raw[2]
+            raw = raw[1]
         pairs = []
         for pr in raw:
             try:
@@ -52,15 +69,17 @@ def _parse_tempdep(raw, t_ref, label):
         denom = _table_interp(pairs, float(t_ref), label, ControlStatus.INVALID)
         if denom <= 0:
             raise _fail(ControlStatus.INVALID, f"{label}: coeficiente en Tref debe ser > 0")
-        return ("table", tuple((tt, hh / denom) for tt, hh in pairs))
+        return ("table", tuple((tt, hh / denom) for tt, hh in pairs), mode_str)
     return ("power", float(_nonneg(raw, label)))
 
 
 def _tempdep_factor(mode, temp, t_ref):
-    kind, val = mode
+    kind, val = mode[0], mode[1]
     if kind == "power":
         return (max(temp, 0.0) / t_ref) ** val if val > 0 else 1.0
-    return _table_interp(val, temp, "coeficiente tabular", ControlStatus.UNSUPPORTED)
+    mode_str = mode[2] if len(mode) > 2 else "clamp"
+    return _table_interp(val, temp, "coeficiente tabular",
+                         ControlStatus.UNSUPPORTED, mode_str)
 
 
 def _is_tempdep(mode):
