@@ -469,7 +469,7 @@ _GROUPS = (
     ("Propulsión", ("roc_cstar", "ramjet_isp", "propellant_burned", "mass_flow",
                     "delta_v_burnout", "injector", "conical_cf", "launch_ascent", "launch_mc", "ascent_events", "ascent_wind")),
     ("Órbita avanzada", ("sgp4_tle", "edelbaum", "low_thrust", "cw_state", "mc_orbit",
-                     "cr3bp_points", "cr3bp_prop", "seq_od",
+                     "cr3bp_points", "cr3bp_prop", "cr3bp_halo", "cr3bp_richardson", "seq_od",
                      "cw_rendezvous", "walker_const", "lvdt", "avoidance", "bielliptic_opt", "traj_opt", "porkchop", "fidelity_benchmark", "fit_ballistic", "thermal_plate2d", "thermal_plate2d_bc", "thermal_plate2d_tr", "material_lib", "performance_benchmark", "sgp4_benchmark")),
     ("Misión y sistemas", ("gnc_loop", "eps_profile", "thermal_transient", "thermal_steady",
                      "fem_modal", "rel_series", "fault_cuts", "fault_prob",

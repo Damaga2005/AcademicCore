@@ -3716,6 +3716,22 @@ def test_panel_globe3d_track(panel):
     w3.set_track(w3.track_points[:1], [7000000.0])
     assert w3.track_points and len(w3.track_points) == 1
 
+def test_panel_cr3bp_halo(panel):
+    panel.select_solver("cr3bp_halo")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None
+    assert float(r.period_tu) == pytest.approx(2.758531, rel=1e-3)
+    assert r.periodicity_residual < 1e-7
+
+
+def test_panel_cr3bp_richardson(panel):
+    panel.select_solver("cr3bp_richardson")
+    panel.calculate()
+    r = panel.last_result
+    assert r is not None and r.residual_half_period < 0.15
+    assert abs(float(r.x0) - 0.82384466) < 1e-3
+
 def test_panel_sgp4_y_orbital_avanzado(panel):
     panel.select_solver("sgp4_tle")
     assert panel.tabs.tabText(panel.tabs.currentIndex()) == "Órbita avanzada"
