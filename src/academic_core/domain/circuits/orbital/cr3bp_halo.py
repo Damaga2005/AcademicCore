@@ -487,3 +487,280 @@ def cr3bp_halo_guess(*, mu: object, az: object) -> Cr3bpHaloGuess:
     res = math.sqrt(s[1] ** 2 + s[3] ** 2 + s[5] ** 2)
     return Cr3bpHaloGuess(_D(str(x0)), _D(str(az_f)), _D(str(vy0)),
                           _D(str(T)), float(res))
+
+# --- Guess Richardson biomodo (tercer orden, dos frecuencias) ---
+
+
+def _poly_mul(A, B):
+    out = {}
+    for (i1, j1, k1), c1 in A.items():
+        for (i2, j2, k2), c2 in B.items():
+            if i1 + i2 + j1 + j2 + k1 + k2 > 3:
+                continue
+            key = (i1 + i2, j1 + j2, k1 + k2)
+            out[key] = out.get(key, 0.0) + c1 * c2
+    return out
+
+
+def _poly_add(A, B, scale=1.0):
+    out = dict(A)
+    for k, v in B.items():
+        out[k] = out.get(k, 0.0) + scale * v
+    return out
+
+
+def _taylor_F(mu_f, l1_x):
+    """Polinomios de Taylor (grado<=3) de F en coords. desplazadas a L1."""
+    d1 = l1_x + mu_f
+    d2 = 1.0 - mu_f - l1_x
+    XI = {(1, 0, 0): 1.0}
+    ETA = {(0, 1, 0): 1.0}
+    ZE = {(0, 0, 1): 1.0}
+    ONE = {(0, 0, 0): 1.0}
+
+    def series_inv32(d, sgn):
+        u = {(1, 0, 0): sgn * 2.0 / d, (2, 0, 0): 1.0 / d ** 2,
+             (0, 2, 0): 1.0 / d ** 2, (0, 0, 2): 1.0 / d ** 2}
+        out = dict(ONE)
+        term = dict(ONE)
+        coeffs = [1.0, -1.5, 15.0 / 8.0, -35.0 / 16.0]
+        for kk in range(1, 4):
+            term = _poly_mul(term, u)
+            out = _poly_add(out, term, coeffs[kk])
+        return {k: v / d ** 3 for k, v in out.items()}
+
+    P1 = series_inv32(d1, 1.0)
+    P2 = series_inv32(d2, -1.0)
+    t1 = _poly_mul(_poly_add(XI, {(0, 0, 0): d1}), P1)
+    t2 = _poly_mul(_poly_add(XI, {(0, 0, 0): -d2}), P2)
+    base = _poly_add({(0, 0, 0): l1_x}, XI)
+    Fxi = _poly_add(base, _poly_add({k: -(1.0 - mu_f) * v for k, v in t1.items()},
+                                    {k: -mu_f * v for k, v in t2.items()}))
+    Feta = _poly_add(ETA, _poly_add(
+        {k: -(1.0 - mu_f) * v for k, v in _poly_mul(ETA, P1).items()},
+        {k: -mu_f * v for k, v in _poly_mul(ETA, P2).items()}))
+    Fze = _poly_add(
+        {k: -(1.0 - mu_f) * v for k, v in _poly_mul(ZE, P1).items()},
+        {k: -mu_f * v for k, v in _poly_mul(ZE, P2).items()})
+    return Fxi, Feta, Fze
+
+
+def _sadd(A, B, scale=1.0):
+    out = dict(A)
+    for k, v in B.items():
+        out[k] = out.get(k, 0.0) + scale * v
+    return out
+
+
+def _smul(A, B):
+    out = {}
+    for (n1, i1, j1), c1 in A.items():
+        for (n2, i2, j2), c2 in B.items():
+            if n1 + n2 > 3 or abs(i1 + i2) > 6 or abs(j1 + j2) > 6:
+                continue
+            key = (n1 + n2, i1 + i2, j1 + j2)
+            out[key] = out.get(key, 0.0) + c1 * c2
+    return out
+
+
+def _seval_poly(P, X, Y, Z):
+    out = {}
+    for (i, j, k), c in P.items():
+        term = {(0, 0, 0): complex(c)}
+        for _ in range(i):
+            term = _smul(term, X)
+        for _ in range(j):
+            term = _smul(term, Y)
+        for _ in range(k):
+            term = _smul(term, Z)
+        out = _sadd(out, term)
+    return out
+
+
+def _deriv_t(S, wp0, wv0, wp2, wv2):
+    out = {}
+    for (n, i, j), v in S.items():
+        out[(n, i, j)] = out.get((n, i, j), 0.0) + v * (1j * i * wp0 + 1j * j * wv0)
+        if n + 2 <= 3:
+            out[(n + 2, i, j)] = out.get((n + 2, i, j), 0.0) + v * (1j * i * wp2 + 1j * j * wv2)
+    return out
+
+
+def _richardson_coeffs(mu_f, l1_x, gamma):
+    """Coeficientes biomodo a tercer orden para un gamma dado.
+
+    Devuelve (params, wp2, wv2, wp0, wv0) con la normalizaci\u00f3n x1=-1
+    (en s) y z1=gamma (en s)."""
+    Fxi, Feta, Fze = _taylor_F(mu_f, l1_x)
+    a_lin = Fxi.get((1, 0, 0), 0.0)
+    b_lin = Feta.get((0, 1, 0), 0.0)
+    c2z = -Fze.get((0, 0, 1), 0.0)
+    disc = (a_lin + b_lin - 4.0) ** 2 - 4.0 * a_lin * b_lin
+    wp0 = math.sqrt(max(0.0, (-(a_lin + b_lin - 4.0) + math.sqrt(max(0.0, disc))) / 2.0))
+    wv0 = math.sqrt(c2z)
+
+    def build(params):
+        X, Y, Z = {}, {}, {}
+        for (var, n, i, j), val in params.items():
+            Dd = X if var == "x" else Y if var == "y" else Z
+            if var == "y":
+                if i == 0 and j == 0:
+                    continue
+                Dd[(n, i, j)] = Dd.get((n, i, j), 0.0) + val / (2j)
+                Dd[(n, -i, -j)] = Dd.get((n, -i, -j), 0.0) - val / (2j)
+            else:
+                if i == 0 and j == 0:
+                    Dd[(n, 0, 0)] = Dd.get((n, 0, 0), 0.0) + val
+                else:
+                    Dd[(n, i, j)] = Dd.get((n, i, j), 0.0) + val / 2
+                    Dd[(n, -i, -j)] = Dd.get((n, -i, -j), 0.0) + val / 2
+        return X, Y, Z
+
+    def residuals(X, Y, Z, wp2, wv2):
+        Xd = _deriv_t(X, wp0, wv0, wp2, wv2)
+        Yd = _deriv_t(Y, wp0, wv0, wp2, wv2)
+        Zd = _deriv_t(Z, wp0, wv0, wp2, wv2)
+        Xdd = _deriv_t(Xd, wp0, wv0, wp2, wv2)
+        Ydd = _deriv_t(Yd, wp0, wv0, wp2, wv2)
+        Zdd = _deriv_t(Zd, wp0, wv0, wp2, wv2)
+        Rx = _sadd(_sadd(Xdd, Yd, -2.0), _seval_poly(Fxi, X, Y, Z), -1.0)
+        Ry = _sadd(_sadd(Ydd, Xd, 2.0), _seval_poly(Feta, X, Y, Z), -1.0)
+        Rz = _sadd(Zdd, _seval_poly(Fze, X, Y, Z), -1.0)
+        return Rx, Ry, Rz
+
+    def eqs(Rx, Ry, Rz, n, targets):
+        out = []
+        for which, i, j, kind in targets:
+            R = {"x": Rx, "y": Ry, "z": Rz}[which].get((n, i, j), 0.0)
+            out.append(R.real * 2 if (i + j) > 0 and kind == "c"
+                       else R.real if kind == "c" else -2 * R.imag)
+        return out
+
+    params = {("x", 1, 1, 0): -1.0, ("z", 1, 0, 1): gamma}
+
+    def solve_ord(n, unk, targets, extra_freq=False):
+        base = dict(params)
+
+        def resid(vec):
+            pp = dict(base)
+            for spec, val in zip(unk, vec[:len(unk)]):
+                pp[spec] = float(val)
+            wp2v = vec[len(unk)] if extra_freq else 0.0
+            wv2v = vec[len(unk) + 1] if extra_freq else 0.0
+            X, Y, Z = build(pp)
+            Rx, Ry, Rz = residuals(X, Y, Z, wp2v, wv2v)
+            return eqs(Rx, Ry, Rz, n, targets)
+
+        nv = len(unk) + (2 if extra_freq else 0)
+        f0 = resid([0.0] * nv)
+        J = [[0.0] * nv for _ in range(len(f0))]
+        for jj in range(nv):
+            xx = [0.0] * nv
+            xx[jj] = 1e-7
+            fj = resid(xx)
+            for ii in range(len(f0)):
+                J[ii][jj] = (fj[ii] - f0[ii]) / 1e-7
+        if len(f0) == nv:
+            sol = _solve_lin(J, [-v for v in f0])
+        else:
+            sol = _solve_lin([J[0]], [-f0[0]])
+            if sol is not None:
+                sol = sol + [0.0] * (nv - len(sol))
+        if sol is None:
+            raise _fail(ControlStatus.UNSUPPORTED,
+                        "balance biomodo sin soluci\u00f3n")
+        for spec, val in zip(unk, sol[:len(unk)]):
+            params[spec] = float(val)
+        return sol
+
+    solve_ord(1, [("y", 1, 1, 0)], [("x", 1, 0, "c"), ("y", 1, 0, "s")])
+    unk2 = [("x", 2, 0, 0), ("x", 2, 2, 0), ("x", 2, 1, 1), ("x", 2, 0, 2),
+            ("y", 2, 2, 0), ("y", 2, 1, 1), ("y", 2, 0, 2),
+            ("z", 2, 0, 0), ("z", 2, 2, 0), ("z", 2, 1, 1), ("z", 2, 0, 2)]
+    tgt2 = [("x", 0, 0, "c"), ("x", 2, 0, "c"), ("x", 1, 1, "c"), ("x", 0, 2, "c"),
+            ("y", 2, 0, "s"), ("y", 1, 1, "s"), ("y", 0, 2, "s"),
+            ("z", 0, 0, "c"), ("z", 2, 0, "c"), ("z", 1, 1, "c"), ("z", 0, 2, "c")]
+    solve_ord(2, unk2, tgt2)
+    unk3 = [("x", 3, 3, 0), ("x", 3, 2, 1), ("x", 3, 1, 2), ("x", 3, 0, 3), ("x", 3, 0, 1),
+            ("y", 3, 3, 0), ("y", 3, 2, 1), ("y", 3, 1, 2), ("y", 3, 0, 3), ("y", 3, 0, 1), ("y", 3, 1, 0),
+            ("z", 3, 3, 0), ("z", 3, 2, 1), ("z", 3, 1, 2), ("z", 3, 0, 3), ("z", 3, 1, 0)]
+    tgt3 = [("x", 3, 0, "c"), ("x", 2, 1, "c"), ("x", 1, 2, "c"), ("x", 0, 3, "c"), ("x", 0, 1, "c"), ("x", 1, 0, "c"),
+            ("y", 3, 0, "s"), ("y", 2, 1, "s"), ("y", 1, 2, "s"), ("y", 0, 3, "s"), ("y", 0, 1, "s"), ("y", 1, 0, "s"),
+            ("z", 3, 0, "c"), ("z", 2, 1, "c"), ("z", 1, 2, "c"), ("z", 0, 3, "c"), ("z", 0, 1, "c"), ("z", 1, 0, "c")]
+    sol3 = solve_ord(3, unk3, tgt3, extra_freq=True)
+    return params, float(sol3[-2]), float(sol3[-1]), wp0, wv0
+
+
+def cr3bp_richardson_guess(*, mu: object, az: object) -> Cr3bpHaloGuess:
+    """Guess Richardson biomodo de tercer orden (dos frecuencias
+    acopladas por la condici\u00f3n de resonancia \u03c9_p(s)=\u03c9_v(s)).
+
+    Coeficientes derivados por balance arm\u00f3nico en torno a L1
+    (normalizaci\u00f3n planar a_11=\u22121, raz\u00f3n \u03b3=z1/x1 libre barrida
+    por secante hasta Az(s(\u03b3),\u03b3)=az objetivo; s fijado por la
+    resonancia). Validez declarada: la serie solo alcanza
+    Az\u22480,10 (la resonancia deja de tener soluci\u00f3n real m\u00e1s all\u00e1);
+    para Az mayores usar `cr3bp_halo_orbit`. El residuo de medio
+    periodo se mide y se devuelve (en Az=0,05: 8,3e-2, frente a
+    0,18 del guess lineal de bifurcaci\u00f3n)."""
+    mu_v = _pos(mu, "mu")
+    mu_f = float(_dec(mu_v, "mu"))
+    if not (0.0 < mu_f < 0.5):
+        raise _fail(ControlStatus.INVALID, "mu debe estar en (0, 0.5)")
+    az_f = float(_dec(az, "Az"))
+    if not (0.0 < az_f <= 0.25):
+        raise _fail(ControlStatus.INVALID, "Az en (0, 0.25]")
+    l1_x = float(cr3bp_collinear_points(mu=mu_v)[1])
+
+    def eval_gamma(gamma):
+        pp, wp2, wv2, wp0, wv0 = _richardson_coeffs(mu_f, l1_x, gamma)
+        den = wp2 - wv2
+        if den == 0.0:
+            return None
+        s2v = (wv0 - wp0) / den
+        if s2v <= 0:
+            return None
+        s = math.sqrt(s2v)
+        az_s = sum((s ** n) * v for (var, n, i, j), v in pp.items() if var == "z")
+        return az_s, s, pp, wp2, wv2, wp0, wv0
+
+    gammas = [0.25 * k for k in range(1, 25)]
+    vals = []
+    for gm in gammas:
+        r = eval_gamma(gm)
+        if r is not None:
+            vals.append((gm, r))
+    if not vals or max(v[1][0] for v in vals) < az_f:
+        raise _fail(ControlStatus.UNSUPPORTED,
+                    "Az fuera del rango de la serie de Richardson (<=~0,10)")
+    chosen = None
+    for (g0, r0), (g1, r1) in zip(vals, vals[1:]):
+        if r0[0] <= az_f <= r1[0] or r1[0] <= az_f <= r0[0]:
+            lo, hi, rlo, rhi = g0, g1, r0, r1
+            for _ in range(10):
+                if rhi[0] == rlo[0]:
+                    break
+                gm = lo + (az_f - rlo[0]) * (hi - lo) / (rhi[0] - rlo[0])
+                rm = eval_gamma(gm)
+                if rm is None:
+                    break
+                if (rm[0] - az_f) * (rlo[0] - az_f) <= 0:
+                    hi, rhi = gm, rm
+                else:
+                    lo, rlo = gm, rm
+            chosen = rlo if abs(rlo[0] - az_f) <= abs(rhi[0] - az_f) else rhi
+            break
+    if chosen is None:
+        raise _fail(ControlStatus.UNSUPPORTED,
+                    "sin bracket de gamma para el Az objetivo")
+    az_s, s, pp, wp2, wv2, wp0, wv0 = chosen
+    w_lock = wp0 + wp2 * s * s
+    xi0 = sum((s ** n) * v for (var, n, i, j), v in pp.items() if var == "x")
+    vy0 = sum((s ** n) * v * (i * (wp0 + wp2 * s * s) + j * (wv0 + wv2 * s * s))
+              for (var, n, i, j), v in pp.items() if var == "y")
+    x0 = l1_x + xi0
+    T = 2.0 * math.pi / w_lock
+    st = _prop([x0, 0.0, az_s, 0.0, vy0, 0.0], mu_f, T / 2)
+    res = math.sqrt(st[1] ** 2 + st[3] ** 2 + st[5] ** 2)
+    return Cr3bpHaloGuess(_D(str(x0)), _D(str(az_s)), _D(str(vy0)),
+                          _D(str(T)), float(res))
