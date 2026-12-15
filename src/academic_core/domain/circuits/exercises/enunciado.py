@@ -35,7 +35,7 @@ import re
 import shutil
 import subprocess
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from academic_core.domain.circuits.exercises.ejercicio import EjercicioInvalido, carga
 from academic_core.domain.circuits.units import UnitError, parse_quantity
@@ -45,8 +45,8 @@ _MAX_DATOS = 64
 
 # símbolo de un dato: una letra, o letras con índice/mayúscula/subrayado/dígito (R1, V_s, Vcc, RL)
 _SIMBOLO = r"[A-Za-zβΩΔ](?:_?[A-Za-z0-9]{1,5}|_\{[A-Za-z0-9]{1,6}\})?"
-_NUM = r"[+\-−]?(?:\d{1,3}(?:[ \u00a0]\d{3})+|\d+)(?:[.,]\d+)?(?:[eE][+\-−]?\d+)?(?:\s*[×x·*]\s*10(?:\^?\(?[+\-−]?\d+\)?|[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+))?"
-_UNIDAD = r"[A-Za-zµμΩΩ°]{1,6}"
+_NUM = r"[+\-−]?(?:\d+/\d+(?:[.,]\d+)?|\d{1,3}(?:[ \u00a0]\d{3})+(?:[.,]\d+)?|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?|[.,]\d+)(?:[eE][+\-−]?\d+)?(?:\s*[×x·*]\s*10(?:\^?\(?[+\-−]?\d+\)?|[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+))?"
+_UNIDAD = r"(?:[kKmMuµnp]\s+(?:ohm|Ω|Ω)|[A-Za-zµμΩΩ°]{1,6})"
 _QTY = rf"{_NUM}\s*{_UNIDAD}"
 _DATO = re.compile(
     rf"(?<!\w)({_SIMBOLO})\s*(?:=|:|vale|valen|es de|son de|de)\s*({_QTY})(?!\w)")
@@ -68,7 +68,7 @@ _NO_PIDE = {"el", "la", "los", "las", "un", "una", "de", "del", "en", "y", "e", 
             "valor", "valores", "circuito", "apartado"}
 _CSV2 = re.compile(rf"^\s*({_SIMBOLO})\s*[,;\t]\s*({_QTY})\s*$")
 _COLUMNAS = re.compile(rf"^\s*({_SIMBOLO})\s{{2,}}({_QTY})\s*$")
-_CSV3 = re.compile(rf"^\s*({_SIMBOLO})\s*[,;\t]\s*({_NUM})\s*[,;\t]\s*([A-Za-zµμΩ]{{1,6}})\s*$")
+_CSV3 = re.compile(rf"^\s*({_SIMBOLO})\s*[,;\t]\s*({_NUM})\s*[,;\t]\s*((?:[kKmMuµnp]\s+(?:ohm|Ω|Ω)|[A-Za-zµμΩ]{{1,6}}))\s*$")
 _CAB_NOMBRE = re.compile(r"nombre|magnitud|s[íi]mbolo|par[aá]metro|variable|dato", re.IGNORECASE)
 _CAB_VALOR = re.compile(r"valor|value|cantidad", re.IGNORECASE)
 _CAB_UNIDAD = re.compile(r"unidad|unit", re.IGNORECASE)
@@ -79,6 +79,7 @@ class Dato:
     nombre: str
     texto: str        # «4.7 kΩ», listo para ``datos`` de B.2
     fragmento: str    # lo que se leyó, tal cual
+    fuente: str = "texto"   # texto | tabla | csv | columnas | tabla-html | pdf* | ocr*
 
 
 @dataclass(frozen=True)
@@ -117,7 +118,16 @@ def _normaliza_valor(txt: str) -> str:
     t = re.sub(r"[×x·*]\s*10\^?\(?(-?\d+)\)?", r"e\1", t)
     t = re.sub(r"\s+", " ", t)
     t = re.sub(r"(?<=\d)\s(?=\d{3}\b)", "", t)      # miles escritos con espacio: «1 000»
+    if re.search(r"\d,\d{3}\.\d", t) or len(re.findall(r",\d{3}\b", t)) >= 2:
+        t = re.sub(r"(?<=\d),(?=\d{3}(?:,|\.\d|\s|$))", "", t)   # miles anglosajones inequívocos
     t = re.sub(r"(\d),(\d)", r"\1.\2", t)
+    t = re.sub(r"([A-Za-z])\s+(Ω|Ω)\b", r"\1\2", t)   # «k Ω» -> «kΩ»
+    t = re.sub(r"\b(k|M|m|u|µ|n|p)\s+(ohm)\b", r"\1\2", t)   # «k ohm» -> «kohm»
+    m = re.fullmatch(r"([+-]?\d+(?:\.\d+)?)\s*/\s*(\d+(?:\.\d+)?)(\s+.*)?", t)
+    if m and float(m.group(2)) != 0:
+        from decimal import Decimal as _Dec
+        coc = (_Dec(m.group(1)) / _Dec(m.group(2))).normalize()
+        t = format(coc, "f") + (m.group(3) or "")
     return t
 
 
@@ -178,10 +188,10 @@ def _datos_tabla(texto: str):
         offsets.append(pos)
         pos += len(ln) + 1
 
-    def _registra(nombre, qty, fragmento, span):
+    def _registra(nombre, qty, fragmento, span, fuente="tabla"):
         valor = _lee_valor(qty) if nombre and re.fullmatch(_SIMBOLO, nombre) else None
         if valor is not None and not _es_palabra(nombre):
-            out.append((nombre, valor, fragmento, span))
+            out.append((nombre, valor, fragmento, span, fuente))
         elif nombre and qty:
             avisos.append(f"no se pudo leer el valor de «{nombre}» en la tabla: «{qty}»")
 
@@ -214,7 +224,28 @@ def _datos_tabla(texto: str):
         if "|" in ln and i + 1 < len(lineas) and re.fullmatch(r"[|:\s-]+", lineas[i + 1].strip()) \
                 and "-" in lineas[i + 1]:
             cab = _celdas(ln)
+            hay_valor = any(_CAB_VALOR.search(c) for c in cab)
             i += 2
+            if not hay_valor and len(cab) >= 2 and all(
+                    re.fullmatch(_SIMBOLO, c.strip(chr(96) + " ")) and not _es_palabra(c.strip(chr(96) + " "))
+                    for c in cab):
+                # transpuesta: los símbolos son las columnas y hay una fila de valores
+                while i < len(lineas) and "|" in lineas[i]:
+                    fila = _celdas(lineas[i])
+                    for j, celda_cab in enumerate(cab):
+                        if j >= len(fila):
+                            continue
+                        nombre = celda_cab.strip(chr(96) + " ").split()[0] if celda_cab.split() else ""
+                        qty = fila[j]
+                        uni = _unidad_en_cabecera(celda_cab)
+                        if uni and not re.search(r"[A-Za-zµμΩΩ°]\s*$", qty.strip()):
+                            qty = f"{qty} {uni}"
+                        en_linea = lineas[i].find(fila[j])
+                        span = (offsets[i] + max(0, en_linea),
+                                offsets[i] + max(0, en_linea) + len(fila[j]))
+                        _registra(nombre, qty, lineas[i].strip(), span)
+                    i += 1
+                continue
             while i < len(lineas) and "|" in lineas[i]:
                 _fila_tabla(_celdas(lineas[i]), cab, i)
                 i += 1
@@ -241,24 +272,40 @@ def _datos_tabla(texto: str):
         if m and not _es_palabra(m.group(1)):
             qty = f"{m.group(2)} {m.group(3)}" if m3 else m.group(2)
             _registra(m.group(1), qty, ln.strip(),
-                      (offsets[i] + m.start(2), offsets[i] + m.end(2)))
+                      (offsets[i] + m.start(2), offsets[i] + m.end(2)), "csv")
             i += 1
             continue
+        if '"' in ln:
+            hecho = False
+            for delim in (";", "\t", ","):
+                if delim not in ln:
+                    continue
+                celdas = _csv_celdas(ln, delim)
+                if len(celdas) in (2, 3) and re.fullmatch(_SIMBOLO, celdas[0] or " ") \
+                        and not _es_palabra(celdas[0]):
+                    qty = celdas[1] if len(celdas) == 2 else f"{celdas[1]} {celdas[2]}"
+                    _registra(celdas[0], qty, ln.strip(),
+                              (offsets[i], offsets[i] + len(ln)), "csv")
+                    hecho = True
+                    break
+            if hecho:
+                i += 1
+                continue
         m = _COLUMNAS.match(ln)
         if m and not _es_palabra(m.group(1)):
             _registra(m.group(1), m.group(2), ln.strip(),
-                      (offsets[i] + m.start(2), offsets[i] + m.end(2)))
+                      (offsets[i] + m.start(2), offsets[i] + m.end(2)), "columnas")
         i += 1
     # tablas HTML: se convierten a filas y se registran con su fragmento tal cual
-    for nombre, valor, fragmento, span in _datos_tabla_html(texto):
-        _registra(nombre, valor, fragmento, span)
+    for nombre, valor, fragmento, span, fuente in _datos_tabla_html(texto):
+        _registra(nombre, valor, fragmento, span, fuente)
     return out, avisos
 
 
 def _csv_celdas(linea: str, delim: str) -> list:
     import csv as _csv
     import io as _io
-    return [c.strip() for c in next(_csv.reader(_io.StringIO(linea), delimiter=delim))]
+    return [c.strip() for c in next(_csv.reader(_io.StringIO(linea), delimiter=delim, skipinitialspace=True))]
 
 
 def _datos_tabla_html(texto: str):
@@ -322,7 +369,7 @@ def _datos_tabla_html(texto: str):
             frag = "| " + " | ".join(fila) + " |"
             ini = texto.find(frag[:24])
             out.append((fila[col_n].strip("` "), qty, frag,
-                        (max(0, ini), max(0, ini) + len(frag))))
+                        (max(0, ini), max(0, ini) + len(frag)), "tabla-html"))
     return out
 
 
@@ -346,19 +393,22 @@ def analiza(texto: str) -> Borrador:
         vistos.setdefault(nombre, []).append((valor, m.group(0).strip()))
     datos_tabla, avisos_tabla = _datos_tabla(texto)
     avisos.extend(avisos_tabla)
-    for nombre, valor, fragmento, span in datos_tabla:
+    for nombre, valor, fragmento, span, fuente in datos_tabla:
         leidos.add(span)
-        vistos.setdefault(nombre, []).append((valor, fragmento))
+        vistos.setdefault(nombre, []).append((valor, fragmento, fuente))
     datos, conflictos = [], []
     for nombre, lst in vistos.items():
         por_clave = []
-        for v, _f in lst:
+        for item in lst:
+            v = item[0]
             if _clave_valor(v) not in [c for c, _ in por_clave]:
                 por_clave.append((_clave_valor(v), v))
         if len(por_clave) > 1:
             conflictos.append((nombre, tuple(v for _, v in por_clave)))
         else:
-            datos.append(Dato(nombre, por_clave[0][1], lst[0][1]))
+            primero = lst[0]
+            datos.append(Dato(nombre, por_clave[0][1], primero[1],
+                              primero[2] if len(primero) > 2 else "texto"))
     if len(datos) > _MAX_DATOS:
         raise EnunciadoInvalido(f"más de {_MAX_DATOS} datos")
     # valores con unidad que ningún nombre reclama
@@ -394,11 +444,20 @@ def analiza(texto: str) -> Borrador:
     return Borrador(texto, tuple(datos), tuple(pide), tuple(conflictos), tuple(avisos))
 
 
+def _con_prefijo_fuente(borrador: Borrador, prefijo: str) -> Borrador:
+    return replace(borrador, datos=tuple(
+        replace(d, fuente=prefijo if d.fuente == "texto" else f"{prefijo}-{d.fuente}")
+        for d in borrador.datos))
+
+
 def _limpia_pdf(texto: str) -> str:
     """Ligaduras expandidas y palabras partidas con guion de fin de línea recompuestas."""
     for lig, exp in (("ﬁ", "fi"), ("ﬂ", "fl"), ("ﬀ", "ff"), ("ﬃ", "ffi"), ("ﬄ", "ffl")):
         texto = texto.replace(lig, exp)
-    return re.sub(r"([A-Za-zÁÉÍÓÚÜÑáéíóúüñ])-[ 	]*\n([a-záéíóúüñ])", r"\1\2", texto)
+    texto = re.sub(r"([A-Za-zÁÉÍÓÚÜÑáéíóúüñ])-[ 	]*\n([a-záéíóúüñ])", r"\1\2", texto)
+    texto = re.sub(r"(\d)\n(\d)", r"\1\2", texto)
+    texto = re.sub(r"(\d)[.,]\n(\d)", r"\1.\2", texto)
+    return re.sub(r"(\d)\n\s*([A-Za-zµμΩΩ])", r"\1 \2", texto)
 
 
 def analiza_pdf(contenido: bytes) -> Borrador:
@@ -422,7 +481,7 @@ def analiza_pdf(contenido: bytes) -> Borrador:
         raise EnunciadoInvalido(
             "el PDF no tiene capa de texto (parece escaneado): hace falta OCR (tesseract) "
             "sobre las páginas, no disponible en el asistente")
-    return analiza(texto)
+    return _con_prefijo_fuente(analiza(texto), "pdf")
 
 
 def analiza_imagen(contenido: bytes) -> Borrador:
@@ -437,7 +496,19 @@ def analiza_imagen(contenido: bytes) -> Borrador:
         raise EnunciadoInvalido(
             "OCR no disponible: tesseract no está en el PATH; instala tesseract o pega el "
             "enunciado como texto/tabla")
-    sufijo = ".png" if bytes(contenido).startswith(b"\x89PNG") else ".jpg"
+    cabecera = bytes(contenido)
+    if cabecera.startswith(b"\x89PNG"):
+        sufijo = ".png"
+    elif cabecera.startswith(b"\xff\xd8"):
+        sufijo = ".jpg"
+    elif cabecera[:4] == b"GIF8":
+        sufijo = ".gif"
+    elif cabecera[:2] == b"BM":
+        sufijo = ".bmp"
+    elif cabecera[:4] in (b"II*\x00", b"MM\x00*"):
+        sufijo = ".tiff"
+    else:
+        sufijo = ".png"
     tmp = None
     try:
         with tempfile.NamedTemporaryFile(suffix=sufijo, delete=False) as fh:
@@ -461,7 +532,7 @@ def analiza_imagen(contenido: bytes) -> Borrador:
                 os.unlink(tmp)
             except OSError:
                 pass
-    return analiza(r.stdout)
+    return _con_prefijo_fuente(analiza(r.stdout), "ocr")
 
 
 def construye(borrador: Borrador, id: str, objetivos: list, *, datos: dict | None = None,

@@ -677,3 +677,37 @@ Endurecimiento quirúrgico sobre §19–§20, mismo contrato `Borrador`:
 
 Evidencia: `tests/test_circuits_ci13_enunciado_fidelidad_ultra.py` (6 tests nuevos) +
 tablas/fidelidad/cierre del asistente → **34 passed**. Ruff limpio en los ficheros nuevos.
+
+
+## 22. CI-13 §15.7: fidelidad quirúrgica del asistente (2026-12-15)
+
+Sobre §19–§21, endurecimiento completo del asistente de enunciado (mismo contrato):
+
+- **Formatos de tabla**: Markdown con pipes escapados, unidad en cabecera
+  («Valor (kΩ)») aplicada solo si la celda no trae unidad, sin duplicarla si ya la trae,
+  varias tablas; **transpuestas** (símbolos como columnas, una fila de valores); **HTML**
+  con entidades; **CSV con cabecera en cualquier orden** (coma/punto y coma/tab, campos
+  entrecomillados con `skipinitialspace` en el lector); líneas **citadas** sin cabecera;
+  columnas alineadas por espacios/tabulares de PDF.
+- **Números fieles**: notación científica completa (`1e-14`, `1×10^-14`, `1×10⁻¹⁴`),
+  fracciones (`1/2 kohm` → 0.5), decimales sin entero inicial (`,5`), miles con espacio,
+  miles anglosajones inequívocos (`1,000.5`, `1,000,000` — la coma decimal española de
+  un solo grupo no se toca), signo menos Unicode, Ω (U+2126) y unidades con espacio
+  interno («k ohm», «k Ω»).
+- **Procedencia por dato**: nuevo campo `fuente` en `Dato` (texto/tabla/csv/columnas/
+  tabla-html, prefijos `pdf-`/`ocr-` vía `_con_prefijo_fuente`), expuesto también en el
+  dict del servicio. Cada `fragmento` sigue siendo la subcadena verbatim de la fuente.
+- **Conflictos con equivalencia física**: la clave de agrupación es (valor en unidades
+  base, unidad base canónica) — «1 kohm» y «1000 ohm» ya no son conflicto.
+- **PDF**: además de ligaduras y guiones (§21), se recomponen números partidos entre
+  líneas (`4.\n7`, `12\nV`). **OCR**: sufijo por formato real (PNG/JPEG/GIF/BMP/TIFF)
+  y prefijo de fuente `ocr`.
+- **Hostilidad medida**: tabla de 200 filas rechazada por tope sin cuelgue, HTML anidado
+  sin cerrar y garbage binario producen borrador vacío o rechazo declarado, nunca
+  excepción rara ni datos inventados; fila de tabla ilegible genera aviso explícito.
+- **Propiedades**: 60 tablas Markdown + 30 CSV + 25 HTML/columnas aleatorias con valores
+  conocidos recobrados con igualdad física exacta y fragmento verbatim.
+
+Evidencia: `tests/test_circuits_ci13_enunciado_fidelidad_ultra2.py` (9 tests nuevos con
+los barridos aleatorios) + fidelidad/tablas/ultra/cierre → **43 passed**. Ruff limpio en
+los ficheros nuevos (los I001 del servicio preexistentes quedan igual que en el padre).

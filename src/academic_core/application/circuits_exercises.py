@@ -141,7 +141,7 @@ class CircuitExercisesService:
         except EN.EnunciadoInvalido as e:
             raise ValidationError(str(e)) from None
         return {"listo": b.listo,
-                "datos": [{"nombre": d.nombre, "texto": d.texto, "fragmento": d.fragmento}
+                "datos": [{"nombre": d.nombre, "texto": d.texto, "fragmento": d.fragmento, "fuente": getattr(d, "fuente", "texto")}
                           for d in b.datos],
                 "pide": [{"magnitud": p.magnitud, "unidad_sugerida": p.unidad,
                           "fragmento": p.fragmento, "descriptiva": p.descriptiva} for p in b.pide],
@@ -155,7 +155,7 @@ class CircuitExercisesService:
         except EN.EnunciadoInvalido as e:
             raise ValidationError(str(e)) from None
         return {"listo": b.listo,
-                "datos": [{"nombre": d.nombre, "texto": d.texto, "fragmento": d.fragmento}
+                "datos": [{"nombre": d.nombre, "texto": d.texto, "fragmento": d.fragmento, "fuente": getattr(d, "fuente", "texto")}
                           for d in b.datos],
                 "pide": [{"magnitud": p.magnitud, "unidad_sugerida": p.unidad,
                           "fragmento": p.fragmento, "descriptiva": p.descriptiva} for p in b.pide],
@@ -169,7 +169,7 @@ class CircuitExercisesService:
         except EN.EnunciadoInvalido as e:
             raise ValidationError(str(e)) from None
         return {"listo": b.listo,
-                "datos": [{"nombre": d.nombre, "texto": d.texto, "fragmento": d.fragmento}
+                "datos": [{"nombre": d.nombre, "texto": d.texto, "fragmento": d.fragmento, "fuente": getattr(d, "fuente", "texto")}
                           for d in b.datos],
                 "pide": [{"magnitud": p.magnitud, "unidad_sugerida": p.unidad,
                           "fragmento": p.fragmento, "descriptiva": p.descriptiva} for p in b.pide],
