@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-15 — AerospaceLab: guess lineal de bifurcación para el halo (268ª capa)
+
+- Nuevo `cr3bp_halo_guess`: modo lineal vertical en la bifurcación planar con residuo medido (sin afirmar Richardson de tercer orden, no derivado); semilla factorizada compartida con el corrector. Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-15 — AerospaceLab: ronda 31 de búsqueda de fuentes oficiales (267ª capa)
 
 - Registrada la ronda 31 en la auditoría de fuentes: intentos fechados sin candidato QP+AK ejecutable (DDG 202, Bing spam, buscador integrado 402); 0 promociones. Solo docs.

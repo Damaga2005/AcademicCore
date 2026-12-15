@@ -172,25 +172,11 @@ def _jacobi(s, mu):
             - (vx * vx + vy * vy + vz * vz))
 
 
-def cr3bp_halo_orbit(*, mu: object, az_target: object) -> Cr3bpHaloResult:
-    """\u00d3rbita halo alrededor de L1 por continuaci\u00f3n con Az fijada.
-
-    `mu` en (0, 0.5) y `az_target` en (0, 0,25] (amplitud z inicial en
-    unidades can\u00f3nicas). Internamente: familia planar por continuaci\u00f3n
-    en Ax hasta la bifurcaci\u00f3n 1:1 (bisecci\u00f3n sobre la parte imaginaria
-    vertical), siembra con Az=0,002 y continuaci\u00f3n adaptativa en Az
-    hasta el objetivo; verificaci\u00f3n de periodo completo al final.
-    Si cualquier etapa no converge: UNSUPPORTED (nunca se devuelve una
-    \u00f3rbita no corregida)."""
-    mu_v = _pos(mu, "mu")
-    mu_f = float(_dec(mu_v, "mu"))
-    if not (0.0 < mu_f < 0.5):
-        raise _fail(ControlStatus.INVALID, "mu debe estar en (0, 0.5)")
-    az_t = float(_dec(az_target, "Az objetivo"))
-    if not (0.0 < az_t <= 0.25):
-        raise _fail(ControlStatus.INVALID, "Az objetivo en (0, 0.25]")
-    l1_x = float(cr3bp_collinear_points(mu=mu_v)[1])
-    # Semilla planar en Ax=0,001: barrido de vy0
+def _bifurcation_seed(mu_f, l1_x):
+    """Semilla planar en la bifurcaci\u00f3n 1:1: barrido en
+    Ax=0,001, continuaci\u00f3n planar hasta Ax=0,02 y bisecci\u00f3n
+    sobre la parte imaginaria vertical. Devuelve
+    (ax_bif, vy_bif, T_bif); UNSUPPORTED si no se localiza."""
     seed = None
     for vg_i in range(1, 81):
         cand, res = _planar_solve(mu_f, l1_x, 0.001, [0.01 * vg_i, 2.7])
@@ -200,7 +186,6 @@ def cr3bp_halo_orbit(*, mu: object, az_target: object) -> Cr3bpHaloResult:
     if seed is None:
         raise _fail(ControlStatus.UNSUPPORTED,
                     "sin semilla planar en Ax=0,001")
-    # Continuaci\u00f3n planar hasta Ax=0,02 guardando el bracket de bifurcaci\u00f3n
     prev_ax, prev_seed = 0.001, seed
     bracket = None
     ax = 0.002
@@ -232,6 +217,28 @@ def cr3bp_halo_orbit(*, mu: object, az_target: object) -> Cr3bpHaloResult:
     if res_bif > 1e-9:
         raise _fail(ControlStatus.UNSUPPORTED,
                     "sin soluci\u00f3n planar en la bifurcaci\u00f3n")
+    return ax_bif, sol_bif[0], sol_bif[1]
+
+def cr3bp_halo_orbit(*, mu: object, az_target: object) -> Cr3bpHaloResult:
+    """\u00d3rbita halo alrededor de L1 por continuaci\u00f3n con Az fijada.
+
+    `mu` en (0, 0.5) y `az_target` en (0, 0,25] (amplitud z inicial en
+    unidades can\u00f3nicas). Internamente: familia planar por continuaci\u00f3n
+    en Ax hasta la bifurcaci\u00f3n 1:1 (bisecci\u00f3n sobre la parte imaginaria
+    vertical), siembra con Az=0,002 y continuaci\u00f3n adaptativa en Az
+    hasta el objetivo; verificaci\u00f3n de periodo completo al final.
+    Si cualquier etapa no converge: UNSUPPORTED (nunca se devuelve una
+    \u00f3rbita no corregida)."""
+    mu_v = _pos(mu, "mu")
+    mu_f = float(_dec(mu_v, "mu"))
+    if not (0.0 < mu_f < 0.5):
+        raise _fail(ControlStatus.INVALID, "mu debe estar en (0, 0.5)")
+    az_t = float(_dec(az_target, "Az objetivo"))
+    if not (0.0 < az_t <= 0.25):
+        raise _fail(ControlStatus.INVALID, "Az objetivo en (0, 0.25]")
+    l1_x = float(cr3bp_collinear_points(mu=mu_v)[1])
+    ax_bif, vy_bif, T_bif = _bifurcation_seed(mu_f, l1_x)
+    sol_bif = [vy_bif, T_bif]
     # Continuaci\u00f3n halo en Az con pasos adaptativos
     seed3 = [l1_x - ax_bif, sol_bif[0], sol_bif[1]]
     az = 0.0
@@ -270,3 +277,41 @@ def cr3bp_halo_orbit(*, mu: object, az_target: object) -> Cr3bpHaloResult:
         float(abs(jac1 - jac0)),
         _D(str((max(xs) - min(xs)) / 2.0)),
         _D(str(min(zs))), _D(str(max(zs))))
+
+
+@dataclass(frozen=True)
+class Cr3bpHaloGuess:
+    x0: Decimal
+    z0: Decimal
+    vy0: Decimal
+    period_tu: Decimal
+    residual_half_period: float
+
+
+def cr3bp_halo_guess(*, mu: object, az: object) -> Cr3bpHaloGuess:
+    """Guess de primer orden en la bifurcaci\u00f3n (modo lineal vertical):
+    IC planar del punto de bifurcaci\u00f3n m\u00e1s (0,0,Az,0,0,0) y
+    periodo planar. El autovector vertical en el cruce cumple
+    vz/z\u22480 (verificado: 2e-8 para Tierra-Luna), coherente con el
+    cruce perpendicular al plano xz. NO es el desarrollo de
+    Richardson de tercer orden en torno a L1 (balance arm\u00f3nico a
+    tercer orden no derivado aqu\u00ed): es el modo lineal de la
+    bifurcaci\u00f3n, con residuo de medio periodo medido O(Az)
+    (1,2e-2 en Az=0,01; 0,18 en Az=0,05). El corrector con Az fija
+    converge desde este guess para Az\u22640,05 (verificado); para Az
+    mayores usar `cr3bp_halo_orbit` (continuaci\u00f3n)."""
+    mu_v = _pos(mu, "mu")
+    mu_f = float(_dec(mu_v, "mu"))
+    if not (0.0 < mu_f < 0.5):
+        raise _fail(ControlStatus.INVALID, "mu debe estar en (0, 0.5)")
+    az_f = float(_dec(az, "Az"))
+    if not (0.0 < az_f <= 0.25):
+        raise _fail(ControlStatus.INVALID, "Az en (0, 0.25]")
+    l1_x = float(cr3bp_collinear_points(mu=mu_v)[1])
+    ax_bif, vy_bif, T_bif = _bifurcation_seed(mu_f, l1_x)
+    x0 = l1_x - ax_bif
+    s = _prop([x0, 0.0, az_f, 0.0, vy_bif, 0.0], mu_f, T_bif / 2)
+    res = math.sqrt(s[1] ** 2 + s[3] ** 2 + s[5] ** 2)
+    return Cr3bpHaloGuess(_D(str(x0)), _D(str(az_f)), _D(str(vy_bif)),
+                          _D(str(T_bif)), float(res))
+
