@@ -751,3 +751,35 @@ def test_sustrato_l1_rapido_contra_exacto():
     ex = corre(c, Analisis("OP"))
     vd_ex = float(dict(ex.puntos)["d"])
     assert abs(sis.tension(x, "d") - vd_ex) <= 1e-6 * max(1.0, abs(vd_ex))
+
+@pytest.mark.skipif(_exe() is None, reason="ngspice no esta instalado")
+def test_derivaciones_l1_u0_nsub_contra_ngspice():
+    from academic_core.domain.circuits.circuits.spice import parse_spice
+
+    casos = [
+        ("t\nVd d 0 3\nVg g 0 3\nM1 d g 0 0 MM W=10u L=1u\n"
+         ".model MM NMOS LEVEL=1 U0=600 TOX=1e-7 VTO=1 LAMBDA=0.02\n.op\n.end\n",
+         ("3", "3", "0", "0"), False),
+        ("t\nVd d 0 3\nVg g 0 2\nVb bb 0 -1\nM1 d g 0 bb MM W=10u L=1u\n"
+         ".model MM NMOS LEVEL=1 U0=600 TOX=1e-7 NSUB=1e16 LAMBDA=0.02\n.op\n.end\n",
+         ("3", "2", "0", "-1"), False),
+        ("t\nVd d 0 3\nVg g 0 2\nVb bb 0 -1\nM1 d g 0 bb MM W=10u L=1u\n"
+         ".model MM NMOS LEVEL=1 KP=2e-5 TOX=1e-7 NSUB=1e16 LAMBDA=0.02\n.op\n.end\n",
+         ("3", "2", "0", "-1"), False),
+        ("t\nVd d 0 0\nVg g 0 2\nVs s 0 5\nVb bb 0 5\nM1 d g s bb MM W=10u L=1u\n"
+         ".model MM PMOS LEVEL=1 KP=2e-5 TOX=1e-7 NSUB=1e16 LAMBDA=0.02\n.op\n.end\n",
+         ("0", "2", "5", "5"), True),
+    ]
+    for net, volts, absoluto in casos:
+        circ, _ = parse_spice(net)
+        m1 = [c for c in circ.components if c.type == "M"][0]
+        p = extract_mosfet_params(m1)
+        ng = _corrientes_ngspice(net)
+        from decimal import localcontext
+        with localcontext() as c60:
+            c60.prec = 60
+            idc, _ig, _is, _ib = mos_terminal_currents(
+                *(D(v) for v in volts), p, make_context())
+        mio = abs(idc) if absoluto else idc
+        suyo = abs(ng["id"]) if absoluto else ng["id"]
+        assert abs(mio - suyo) <= D("1e-3") * abs(suyo), (net.splitlines()[1], mio, suyo)

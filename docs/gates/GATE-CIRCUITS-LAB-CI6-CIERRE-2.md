@@ -292,3 +292,17 @@ paso evalua el residuo dos veces), lo que no se hace por rendimiento.
   [n_ignorado_por_ngspice]` ya fallaba antes de estos cambios (en el
   arbol mergeado de la sesion anterior): ngspice 47 difiere del 42 en
   el tratamiento de N en el JFET; queda registrado, no tocado aqui.
+
+
+## 15. Adenda 2026-12-15 (IX): derivaciones de tarjeta en nivel 1
+
+- **KP derivado de U0·Cox y PHI/GAMMA/VTO derivados de NSUB CERRADO**
+  en el importador de nivel 1 (mos1temp.c): con TOX en tarjeta, KP =
+  U0·1e-4·Cox·W/Leff si falta (U0 por defecto 600), PHI =
+  max(2·Vt·ln(NSUB/Ni), 0,1), GAMMA = sqrt(2·epsSi·q·NSUB)/Cox y VTO por
+  puerta de polisilicio (TPG) con termino NSS en la tension de banda
+  plana, cada uno solo si no viene en tarjeta. Sin TOX no hay
+  derivacion (como en ngspice) y los parametros previos se siguen
+  rehusando/avisaando segun el caso. Oráculos: corrientes contra
+  ngspice 47 a 2e-8 (KP derivado) y 3e-5 (derivaciones NSUB, NMOS y
+  PMOS en magnitud).

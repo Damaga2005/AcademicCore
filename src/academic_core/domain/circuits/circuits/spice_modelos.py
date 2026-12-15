@@ -323,7 +323,9 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
     crudos = {k.upper(): v for k, v in modelo["params"].items()}
     for prohibido in RECHAZA.get(letra, ()):
         if prohibido in crudos and "KP" not in crudos \
-                and not (letra == "M" and crudos.get("LEVEL", "1") == "2"):
+                and not (letra == "M" and crudos.get("LEVEL", "1") == "2") \
+                and not (letra == "M" and crudos.get("LEVEL", "1") == "1"
+                         and "TOX" in crudos):
             raise EntradaInvalida(
                 f"{ref}: KP derivado de {prohibido} (U0·Cox) no implementado: "
                 "da KP explícito")
@@ -342,13 +344,19 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
     if area <= 0:
         raise EntradaInvalida(f"{ref}: AREA tiene que ser > 0")
     avisos: list[str] = []
+    _deriva_l1 = (letra == "M" and crudos.get("LEVEL", "1") == "1"
+                  and "TOX" in crudos)
     for k, defecto in CAMBIAN_DC[letra].items():
         if modula_base and letra == "Q" and k in ("IRB", "RBM"):
             continue                      # entran en el motor (abajo)
+        if _deriva_l1 and k in ("TOX", "U0", "UO", "NSUB", "NSS", "TPG"):
+            continue                      # derivaciones mos1temp (abajo)
         if k in crudos and (defecto is None or val[k] != Decimal(defecto)):
             avisos.append(f"{ref}: {k} = {crudos[k]} cambia el punto de trabajo de "
                           "ngspice y el motor del laboratorio no lo modela")
     usados = set(DEFECTOS[letra]) | set(CAMBIAN_DC[letra])
+    if _deriva_l1:
+        usados |= {"TOX", "U0", "UO", "NSUB", "NSS", "TPG"}
     if temp_c is not None:   # coeficientes de las resistencias en serie (2026-12-11)
         usados |= {k for ks in TR_SERIE.get(letra, {}).values() for grupo in ks for k in grupo}
     if letra == "Q":
@@ -547,9 +555,51 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
                 params = _params_mos2(ref, polaridad, signo, val, crudos, entorno,
                                       instancia, w, leff, avisos)
             else:
-                params = {"polarity": polaridad, "Kp": _q(val["KP"] * w / leff, "A/V^2"),
-                          "Vto": _q(signo * val["VTO"], "V"), "Lambda": _q(val["LAMBDA"], "1/V"),
-                          "Phi": _q(val["PHI"], "V"), "Gamma": _q(val["GAMMA"], "1")}
+                # Nivel 1 (mos1temp.c): con TOX, KP se deriva de U0 (defecto
+                # 600) si falta; PHI/GAMMA/VTO se derivan de NSUB si faltan
+                _phi_l1, _gamma_l1, _vto_l1 = val["PHI"], val["GAMMA"], val["VTO"]
+                _kp_l1 = val["KP"] * w / leff
+                if "TOX" in crudos:
+                    _tox_l1 = _num(crudos["TOX"], entorno, f"{ref}.TOX")
+                    if _tox_l1 <= 0:
+                        raise EntradaInvalida(f"{ref}: TOX tiene que ser > 0")
+                    _cox_l1 = Decimal("3.9") * Decimal("8.854214871e-12") / _tox_l1
+                    if "KP" not in crudos:
+                        _u0_l1 = _num(crudos.get("U0", crudos.get("UO", "600")),
+                                      entorno, f"{ref}.U0")
+                        _kp_l1 = _u0_l1 * Decimal("1e-4") * _cox_l1 * w / leff
+                    if "NSUB" in crudos:
+                        _nsub1 = _num(crudos["NSUB"], entorno, f"{ref}.NSUB")
+                        if _nsub1 * Decimal("1e6") <= Decimal("1.45e16"):
+                            raise EntradaInvalida(f"{ref}: NSUB < Ni (ngspice lo rechaza)")
+                        from academic_core.domain.circuits.math.trig import make_context as _mc1
+                        _ctx1 = _mc1()
+                        if "PHI" not in crudos:
+                            _phi_l1 = max(Decimal("0.1"), 2 * VT_TNOM * _ctx1.ln(
+                                _nsub1 * Decimal("1e6") / Decimal("1.45e16")))
+                        if "GAMMA" not in crudos:
+                            _gamma_l1 = (2 * Decimal("11.70") * Decimal("8.854214871e-12")
+                                         * Decimal("1.602176634e-19")
+                                         * _nsub1 * Decimal("1e6")).sqrt(_ctx1) / _cox_l1
+                        if "VTO" not in crudos:
+                            _egf1 = (Decimal("1.16") - (Decimal("7.02e-4") * TNOM_K * TNOM_K)
+                                     / (TNOM_K + 1108))
+                            _tpg1 = _num(crudos.get("TPG", "1"), entorno, f"{ref}.TPG")
+                            _fermis1 = signo * Decimal("0.5") * _phi_l1
+                            if _tpg1 != 0:
+                                _fermig1 = signo * _tpg1 * Decimal("0.5") * _egf1
+                                _wkfngs1 = (Decimal("3.25") + Decimal("0.5") * _egf1 - _fermig1
+                                            - (Decimal("3.25") + Decimal("0.5") * _egf1 + _fermis1))
+                            else:
+                                _wkfngs1 = (Decimal("3.2")
+                                            - (Decimal("3.25") + Decimal("0.5") * _egf1 + _fermis1))
+                            _nss1 = _num(crudos.get("NSS", "0"), entorno, f"{ref}.NSS")
+                            _vfb1 = _wkfngs1 - (_nss1 * Decimal("1e4")
+                                                * Decimal("1.602176634e-19") / _cox_l1)
+                            _vto_l1 = _vfb1 + signo * (_gamma_l1 * _phi_l1.sqrt(_ctx1) + _phi_l1)
+                params = {"polarity": polaridad, "Kp": _q(_kp_l1, "A/V^2"),
+                          "Vto": _q(signo * _vto_l1, "V"), "Lambda": _q(val["LAMBDA"], "1/V"),
+                          "Phi": _q(_phi_l1, "V"), "Gamma": _q(_gamma_l1, "1")}
                 if "TOX" in crudos:
                     _tox = _num(crudos["TOX"], entorno, f"{ref}.TOX")
                     if _tox <= 0:
