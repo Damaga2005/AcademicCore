@@ -17,6 +17,10 @@ from academic_core.domain.circuits.orbital.spacecraft_systems import (
     coupled_cosimulation,
     mission_operations_simulation,
     ops_power_thermal_cosimulation,
+    ops_eps_thermal_cosimulation,
+)
+from academic_core.domain.circuits.orbital.spacecraft_power import (
+    eps_orbit_power_profile,
 )
 from decimal import Decimal as D
 
@@ -81,3 +85,62 @@ def test_preset_eps_termico_consistente():
         ops_power_thermal_cosimulation(
             initial_payload_power_w=D(100), payload_power_floor_w=D(200),
             derate_per_k=D("0.02"), temp_ref_k=D(300), **OPS)
+
+
+EPS_KW = dict(bus_voltage_v=D(28), dod_limit=D("0.3"),
+               charge_efficiency=D("0.9"),
+               discharge_efficiency=D("0.95"))
+
+
+def _preset3(soc_ref, soc_derate):
+    return ops_eps_thermal_cosimulation(
+        initial_payload_power_w=D(1000), payload_power_floor_w=D(200),
+        derate_per_k=D("0.02"), temp_ref_k=D(300),
+        soc_ref=soc_ref, soc_derate_per_unit=soc_derate, **OPS, **EPS_KW)
+
+
+def test_preset_ops_eps_thermal_equivale_sin_acople_soc():
+    old = ops_power_thermal_cosimulation(
+        initial_payload_power_w=D(1000), payload_power_floor_w=D(200),
+        derate_per_k=D("0.02"), temp_ref_k=D(300), **OPS)
+    new = _preset3(D(0), D(2))
+    ov, nv = dict(old.variables), dict(new.variables)
+    assert new.converged and new.sector_names == ("ops", "eps", "derate")
+    assert nv["payload_power_w"] == pytest.approx(ov["payload_power_w"], rel=1e-12)
+    assert nv["min_soc"] == pytest.approx(ov["min_soc"], rel=1e-12)
+    assert nv["temp_max_k"] == pytest.approx(ov["temp_max_k"], rel=1e-12)
+    assert 0.0 < nv["eps_min_soc"] < 1.0
+
+
+def test_preset_ops_eps_thermal_deriva_por_soc():
+    r = _preset3(D("0.95"), D(3))
+    vals = dict(r.variables)
+    assert r.converged
+    assert vals["payload_power_w"] < 750.0
+    again = mission_operations_simulation(
+        **{**OPS, "load_nominal_w": vals["payload_power_w"],
+           "load_safe_w": vals["payload_power_w"] * 0.5})
+    assert abs(float(again.temp_max_k) - vals["temp_max_k"]) < 0.01
+    assert abs(float(again.min_soc) - vals["min_soc"]) < 0.01
+    eps = eps_orbit_power_profile(
+        orbital_period_s=D(5400), eclipse_duration_s=D(2200),
+        solar_array_power_w=D(1200),
+        load_sun_w=D(str(vals["payload_power_w"])),
+        load_eclipse_w=D(str(vals["payload_power_w"])),
+        battery_capacity_ah=D(30000) / D(28), bus_voltage_v=D(28),
+        depth_of_discharge_limit=D("0.3"), charge_efficiency=D("0.9"),
+        discharge_efficiency=D("0.95"), num_orbits=4,
+        initial_soc=D("0.85"))
+    assert abs(float(eps.min_soc) - vals["eps_min_soc"]) < 1e-6
+
+
+def test_preset_ops_eps_thermal_dominio():
+    base = dict(initial_payload_power_w=D(1000),
+                payload_power_floor_w=D(200), derate_per_k=D("0.02"),
+                temp_ref_k=D(300), soc_ref=D(0),
+                soc_derate_per_unit=D(2), **OPS, **EPS_KW)
+    for bad in ({"soc_ref": D("1.5")}, {"dod_limit": D("1.5")},
+                {"bus_voltage_v": D(0)}, {"soc_derate_per_unit": D(-1)}):
+        with pytest.raises(ControlError):
+            ops_eps_thermal_cosimulation(**{**base, **bad})
+
