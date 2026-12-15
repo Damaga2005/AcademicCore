@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-15 — AerospaceLab: ronda 33 Richardson biomodo sin fuente accesible (271ª capa)
+
+- Intentada la serie biomodo de Richardson: sin texto completo accesible (NTRS sin descarga, Springer paywall, JNSA triaxial no aplicable); veredicto diferido documentado, sin afirmar coeficientes. Solo docs.
+
+
 ## 2026-12-15 — AerospaceLab: guess de tercer orden por forma normal de pitchfork (270ª capa)
 
 - `cr3bp_halo_guess` asciende a tercer orden alrededor de la bifurcación (S2/S3 por colocación de Fourier, omega_2 por solvabilidad vertical): residuo 1,0e-2 en Az=0,05 (18× mejor que el lineal). Puertas sin cambios (14 + 51).
