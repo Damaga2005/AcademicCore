@@ -374,3 +374,17 @@ bajar de 2 s exigiria vectorizar con una dependencia nueva (numpy/
 scipy, decision D11/D13 en contra) o aceptar pasos sin verificar de
 forma mas amplia, lo que no se hace. La AC (0,29 s) y la MC (< 5 s)
 siguen cumpliendo.
+
+
+## 19. Adenda 2026-12-15 (XIII): merge a main (PR #304)
+
+El trabajo de las adendas §6-§18 se publico en la **PR #304** y se
+mergeo a `main` (merge commit `db0272cb`, 2026-12-15) **sin CI remota,
+por instruccion expresa del usuario** (excepcion aprobada en §17/§18).
+La rama del PR fue limpia desde `origin/main` con cherry-pick de los
+49 commits de Circuits (conflictos solo en `CHANGELOG.md`, resueltos
+conservando ambas entradas); verificado en esa rama exacta antes del
+merge (bateria dirigida de 191 tests; solo las dos puertas de
+rendimiento en rojo) y en el arbol mergeado (45 passed de MOS2/GP/JFET).
+La verificacion completa por tercios (§16) es del arbol de sesion
+previo al merge, con los merges intermedios ya declarados alli.
