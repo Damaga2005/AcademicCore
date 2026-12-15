@@ -2246,15 +2246,49 @@ def _con_expresiones(puertas, entradas, salidas, avisos, dudosas) -> LecturaEsqu
     grafo = {p.nombre: [f for f in p.entradas if f in por_nombre and f not in cortes]
              for p in puertas if p.nombre not in cortes}
     lazos: list[tuple[list[str], str]] = []
+    invertidos: set[str] = set()          # cortes cuyo nombre es su salida por NOT/BUF fuera del lazo
     # el corte, mejor en la salida que se llama Q (y si no, la primera por nombre: en un latch con salidas U y V el estado es U, medido: UCSD CSE140 P1)
-    preferidas = [o for _t, o in sorted(salidas, key=lambda to: (to[0].upper() != "Q", to[0].upper()))]
+    salidas_ord = sorted(salidas, key=lambda to: (to[0].upper() != "Q", to[0].upper()))
     for comp in _fuertes(grafo):
-        orden = sorted(comp, key=lambda v: (preferidas.index(v) if v in preferidas else len(preferidas),
+        # candidata a corte: una salida preferida, o el nodo del lazo que la alimenta a
+        # traves de NOT/BUF fuera del lazo (medido: UCI P2b, Q = NOT(G5) con G5 en el lazo:
+        # el estado se llama Q aunque el corte caiga en G5, porque Q es su complemento)
+        def _unaria(nodo):
+            p = por_nombre.get(nodo)
+            if p is None or len(set(p.entradas)) != 1:
+                return None
+            if p.tipo in ("NOT", "NAND", "NOR"):
+                return (p.entradas[0], True)
+            if p.tipo in ("BUF", "AND", "OR"):
+                return (p.entradas[0], False)
+            return None
+
+        cand: dict[str, tuple] = {}
+        for prio, (texto, o) in enumerate(salidas_ord):
+            nodo, inv, vistos = o, False, set()
+            paso = _unaria(nodo)
+            while nodo not in comp and nodo not in vistos and paso is not None:
+                vistos.add(nodo)
+                if paso[1]:
+                    inv = not inv
+                nodo = paso[0]
+                paso = _unaria(nodo)
+            if nodo in comp and nodo not in cand:
+                cand[nodo] = (prio, texto, inv)
+        orden = sorted(comp, key=lambda v: (cand[v][0] if v in cand else len(salidas_ord),
                                             comp.index(v)))
         corte = next((v for v in orden if _aciclico(set(comp) - {v}, grafo)), None)
         if corte is None:
             return falla("dd.esquema.lazo_sin_corte", v=", ".join(comp))
         cortes[corte] = nombre_estado(corte)
+        if corte in cand and cand[corte][2]:
+            texto = cand[corte][1]
+            limpio = texto
+            if len(limpio) == 2 and limpio[0].isalpha() and limpio[1] in "oOiI":
+                limpio = limpio[0] + {"o": "0", "O": "0", "i": "1", "I": "1"}[limpio[1]]
+            if re.fullmatch(r"[A-Za-z]_?\d*", limpio):
+                cortes[corte] = limpio
+                invertidos.add(corte)
         lazos.append((comp, corte))
     usados = set(var.values())
     for n, q in cortes.items():
@@ -2265,7 +2299,8 @@ def _con_expresiones(puertas, entradas, salidas, avisos, dudosas) -> LecturaEsqu
 
     def expr(n: str, pila: tuple[str, ...] = ()) -> BoolExpr | None:
         if n in cortes and pila:
-            return Var(cortes[n])
+            y = Var(cortes[n])
+            return Not(y) if n in invertidos else y
         if n in hechas:
             return hechas[n]
         if n in pila:
@@ -2307,6 +2342,8 @@ def _con_expresiones(puertas, entradas, salidas, avisos, dudosas) -> LecturaEsqu
         sig = expr(n, ())
         if sig is None:
             return falla("dd.esquema.realimentacion")
+        if n in invertidos:
+            sig = Not(sig)      # el estado es la salida complementada (Q = NOT del nodo cortado)
         comp = next(c for c, v in lazos if v == n)
         otras = [v for v in variables(sig) if v != q]
         if len(otras) > MAX_VARIABLES_LAZO:
@@ -2317,7 +2354,7 @@ def _con_expresiones(puertas, entradas, salidas, avisos, dudosas) -> LecturaEsqu
                 return falla("dd.esquema.lazo_oscila", g=n,
                              asig=", ".join(f"{v} = {b}" for v, b in asig.items()) or q)
         clase = "LAZO"
-        if len(comp) == 2:
+        if len(comp) == 2 and n not in invertidos:
             a, b = (por_nombre[v] for v in comp)
             if a.tipo == b.tipo and a.tipo in ("NOR", "NAND") and len(a.entradas) == 2 \
                     and len(b.entradas) == 2 and b.nombre in a.entradas and a.nombre in b.entradas:

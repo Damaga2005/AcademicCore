@@ -126,6 +126,7 @@ DL-11 sigue **no aceptado** (los secuenciales y el manuscrito tampoco llegan).
 | Oleada mapas 5 vars (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | Karnaugh+lectura+R7: **384 passed, 11 skipped, 1 xfailed**; sin cambio de recuentos (Bristol 4x8 y R12-f sin soporte documentados) |
 | Oleada Ck/Q0/async (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | esquema+ANSI+secuencial+MSI+R7+R8+R9: **384 passed, 34 skipped, 1 xfailed**; esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); sin cambio de recuentos (6.9 y P2b siguen sin soporte, §3.32) |
 | Oleada diag-colineal (2026-12-14, Windows local, Tesseract 5.4, Poppler 26.09) | esquema+MSI+secuencial+ANSI+R7+R8+R9 a R13+umbral: **417 passed, 34 skipped, 4 xfailed**; esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); R8: P2b pasa a discrep marcada (lee entero, corte no-Q), sin cambio de recuentos |
+| Oleada corte invertido+marcos (2026-12-15, Windows local, Tesseract 5.4, Poppler 26.09) | esquema+MSI+secuencial+ANSI+R7 a R13+umbral: **418 passed, 34 skipped, 4 xfailed**; esquema_imagen: **18 passed**; pipeline+lectura+UI: **374 passed, 4 skipped, 1 failed** (preexistente); sin cambio de recuentos (P2b discrepante por funcion, ver 3.34; Toronto/UCSD/manuscrito sin soporte, ver 3.36) |
 | CI de GitHub | **no ejecutada** (facturación de la cuenta, como en DL-12) |
 
 ### 1.1 Estado final
@@ -1723,7 +1724,37 @@ Dos ajustes de `_redes`/`_segmentos` medidos contra UCI P2b/P2c a x4 Lanczos:
 - **Diagonal-diagonales**: solo se cosen extremo con extremo o por solape colineal (misma recta, a <= 3 trazos, proyecciones solapadas); un extremo sobre el interior de la otra con distinto ángulo es el cruce en X de un latch y no une. Sin la excepción colineal, P2c perdía la entrada inferior del OR superior (dos fragmentos de su diagonal de realimentación no se cosían); con la unión por interior sin matiz, P2b fusionaba las dos salidas centrales en el cruce.
 - **Escalones de diagonal fuera**: los tramos horizontales/verticales cortos cuyo punto medio cae sobre el interior (10-90 %) de una diagonal de Hough se descartan en visión (son la escalera de la misma diagonal ya cubierta); cerca de los extremos se conservan (ahí vive la burbuja de un NOT girado).
 
-Resultado: P2c sigue coincidiendo y P2b pasa de sin soporte a **discrepa marcada** (lee el circuito entero con Q/Q′ correctos, pero el corte de estado no es Q y una entrada atribuye al lazo contrario; no cuenta). KTH21 y el resto de reservados, sin cambios.
+Resultado: P2c sigue coincidiendo y P2b pasa de sin soporte a **discrepa marcada** (lee el circuito entero con Q/Q′ correctos, pero su función difiere de la oficial en 2 filas (ver §3.34); no cuenta). KTH21 y el resto de reservados, sin cambios.
+## 3.34 Estado nombrado por la terminal a través de un NOT/BUF fuera del lazo; P2b discrepa por función
+
+En _con_expresiones, las candidatas a corte incluyen ahora el nodo del lazo que alimenta una salida preferida a través de puertas unarias fuera del lazo (NOT/BUF, o NAND/NOR/AND/OR con un único nodo de entrada, empatado): si la salida es la terminal Q tras un NOT, el corte cae en ese nodo del lazo, el estado se llama Q y las apariciones del nodo dentro del lazo se representan como su complemento (el corte va invertido). La salida directa dentro del lazo no cambia (P2c y UCSD P1 intactos).
+
+Medido en UCI P2b a x4 Lanczos: el estado pasa de llamarse G3 a Q, y su función difiere de la ecuación oficial compuesta en exactamente 2 de 16 filas (C=1, R=0, S=1, Q=0/1: oficial 1, motor 0). El trazado de visión se verificó contra el dibujo ampliado (G3=NAND(G6,G6), G4=NAND(G5,G5), diagonales cruzadas): el circuito tal como está dibujado tiene punto fijo Q=0 con S=1, R=0, C=1, así que la discrepancia es del dibujo frente a la solución, no del corte; P2b sigue **discrepa marcada** y no cuenta. Test sintético de regresión en test_dl11_esquema_secuencial (latch AOI con NOT de salida fuera del lazo).
+
+## 3.35 Rutas nuevas probadas el 2026-12-15 (sin reservado nuevo)
+
+Búsqueda web degradada en esta sesión (websearch: HTTP 402; DuckDuckGo: página de anomalía; Bing: resultados basura por locale), así que se sondearon las páginas directas de cursos no probados antes:
+
+- MIT 6.004 (OCW Spring 2017, ocw.mit.edu): la página del curso lista unidades C1-C21 sin sección de exámenes; los ejercicios son de simulación/código, no esquemas de puertas con solución.
+- CMU 18-240 (courses.ece.cmu.edu/18240): solo la descripción de catálogo del curso, sin materiales ni exámenes enlazados.
+- Georgia Tech ECE 2030: las rutas de curso probadas devuelven 404 (ece.gatech.edu/courses/ece2030 y variantes) y el buscador del sitio no lista exámenes.
+- Purdue ECE270 e Illinois ECE385: rutas probadas, 404.
+
+Sin PDF oficial accesible no se abre reservado nuevo (regla 11): ninguna de estas rutas aporta casos medibles.
+
+## 3.36 Secuenciales nuevos medidos (Toronto 2005/2006, UCSD CSE 140): sin soporte, y arreglo de _marcos
+
+Búsqueda de casos secuenciales oficiales nuevos (2026-12-15), medidos una vez sin ajustar:
+
+- **Arreglo de vision (_marcos)**: las sondas de esquina que descartan rectangulos de cables ahora exigen que la tinta cruce la ventana de lado a lado; las motas de rotulos junto a las esquinas (medido en las cajas de Toronto 2005 Q3: 5-21 px en el borde lejano) ya no cuentan. Verificado contra el mux8 de LSU (los bucles pierden igual: 3-6 salientes con el criterio nuevo) y contra las 4 cajas FF de Toronto (0 salientes con el nuevo, 3-4 con el viejo).
+- **Toronto ECE241 2005 Q3** (anillo de 4 biestables D, soluciones 2005): las 4 cajas son marcos desde el arreglo anterior, pero el OCR de caja no las entiende (ni simbolo ni nombre): el triangulo del reloj recortado tiene relleno 0,52 > 1/2 y no cuenta como reloj; la fila inferior (CLR, letras de 7-10 px a 300 ppp) se lee en fragmentos (aR, oe, CLA en gris) y Q-bar se lee a o basura. Ademas, SET/CLR estan impresos en la caja sin cables: aunque se leyeran, faltarian los cables de esas asincronas. **Sin soporte** a 150/200/300/450/600 ppp. Toronto 2006 Q3 (anillo de 2 FF, mismas cajas) y Q7 (contador con cajas giradas 90 grados) quedan en la misma situacion; 2006 Q8(ii) y 2005 Q1(b) son latches transistorizados (fuera del alcance de puertas).
+- **UCSD CSE140 mid2A (SP18) P1** (latch XOR+NOR con tabla oficial completa de X(t+1..t+3)): el motor lee las dos puertas y el lazo, pero el lazo no tiene punto fijo con A=B=0 (la tabla oficial oscila y se asienta en t+2/t+3): **sin soporte** por oscilacion (falla cerrada, marcada).
+- **UCSD CSE140 final SP18 III** (restador secuencial con 1 DFF y tabla oficial): a 300 ppp la caja del FF se lee como terminal DQ y falla; a 200 ppp una entrada sin origen: **sin soporte**.
+- **UCSD CSE140 s17 mid2 P1/P2**: temporizacion y diseno desde ecuaciones, no lectura de esquemas: excluidos con motivo.
+
+- **Manuscrito (Wellesley, foto img-000) con prerprocesado**: umbral adaptativo + cierre morfologico (5x5, 2 iteraciones) deja la foto legible (48 segmentos, rotulos A/B/C, burbujas del AND pequeno detectadas); con dilatacion x2 tambien hay cuerpos, pero se fusionan las redes A/B. Los cuerpos a mano existen como huecos cerrados, pero sus perfiles no cumplen las plantillas de puerta impresa (medidas en la app y en MIT 6.004): la AND inferior tiene la primera columna a 545 (< 850, por el dorso inclinado a mano) y la NOR/OR tienen el fondo concavo fuera de tolerancia; simbolo_por_perfil devuelve None para los cuatro. **Sin soporte**. Relajar las plantillas globales arriesgaria falsos positivos en impresos; el reconocimiento de bocetos queda fuera del pipeline de contornos/OCR, como ya decia la seccion 3.5, ahora con la causa medida.
+Sin cambio de recuentos: estos casos no entran todavia en el catalogo de ningun reservado (documentados aqui como medidos sin soporte); el tipo secuencial sigue 3/6.
+
 ## 4. Lo que NO está demostrado (ni hecho)
 
 - **Latches, biestables y multiplexores 2ⁿ:1 en esquemas** (§3.16): 0 de 6 ejercicios

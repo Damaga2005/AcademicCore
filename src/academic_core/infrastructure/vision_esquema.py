@@ -149,15 +149,30 @@ def _marcos(b, g: int):
         # entradas del mux de 8 de LSU EE 2720 salían como marcos «1»..«5» y rompían la
         # lectura); en un marco de verdad la tinta se acaba en las esquinas
         h, w = b.shape
-        def hay(f0, f1, c0, c1):
+        def cruza_h(f0, f1, c0, c1):
+            # un cable que sigue mas alla de la esquina cruza la ventana de lado a lado;
+            # una mota pegada a un borde (medido: los rotulos a/b/c junto a las cajas de
+            # cuatro biestables D de Toronto 2005 Q3, 5-21 px en el borde lejano) no
             f0, f1 = max(0, f0), min(h, f1)
             c0, c1 = max(0, c0), min(w, c1)
-            return f1 > f0 and c1 > c0 and bool(b[f0:f1, c0:c1].any())
+            if f1 <= f0 or c1 <= c0:
+                return False
+            sub = b[f0:f1, c0:c1]
+            return bool(sub[:, :2].any()) and bool(sub[:, -2:].any())
+
+        def cruza_v(f0, f1, c0, c1):
+            f0, f1 = max(0, f0), min(h, f1)
+            c0, c1 = max(0, c0), min(w, c1)
+            if f1 <= f0 or c1 <= c0:
+                return False
+            sub = b[f0:f1, c0:c1]
+            return bool(sub[:2, :].any()) and bool(sub[-2:, :].any())
+
         salientes = sum((
-            hay(c.y0 - g - 1, c.y0, c.x0 - 8 * g, c.x0 - 4 * g), hay(c.y0 - 8 * g, c.y0 - 4 * g, c.x0 - 2, c.x0),
-            hay(c.y0 - g - 1, c.y0, c.x1 + 4 * g, c.x1 + 8 * g), hay(c.y0 - 8 * g, c.y0 - 4 * g, c.x1, c.x1 + 2),
-            hay(c.y1, c.y1 + g + 1, c.x0 - 8 * g, c.x0 - 4 * g), hay(c.y1 + 4 * g, c.y1 + 8 * g, c.x0 - 2, c.x0),
-            hay(c.y1, c.y1 + g + 1, c.x1 + 4 * g, c.x1 + 8 * g), hay(c.y1 + 4 * g, c.y1 + 8 * g, c.x1, c.x1 + 2)))
+            cruza_h(c.y0 - g - 1, c.y0, c.x0 - 8 * g, c.x0 - 4 * g), cruza_v(c.y0 - 8 * g, c.y0 - 4 * g, c.x0 - 2, c.x0),
+            cruza_h(c.y0 - g - 1, c.y0, c.x1 + 4 * g, c.x1 + 8 * g), cruza_v(c.y0 - 8 * g, c.y0 - 4 * g, c.x1, c.x1 + 2),
+            cruza_h(c.y1, c.y1 + g + 1, c.x0 - 8 * g, c.x0 - 4 * g), cruza_v(c.y1 + 4 * g, c.y1 + 8 * g, c.x0 - 2, c.x0),
+            cruza_h(c.y1, c.y1 + g + 1, c.x1 + 4 * g, c.x1 + 8 * g), cruza_v(c.y1 + 4 * g, c.y1 + 8 * g, c.x1, c.x1 + 2)))
         if salientes >= 3:
             continue
         buenos.append(c)

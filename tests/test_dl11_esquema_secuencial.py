@@ -104,6 +104,19 @@ def test_latch_d_de_mux_con_lazo_es_un_lazo_generico():
     assert any("lazo" in str(a) for a in lec.avisos)
 
 
+def test_latch_con_not_de_salida_fuera_del_lazo_el_estado_es_q():
+    # Q llega por un NOT fuera del lazo (medido: UCI P2b a x4): el corte cae en el nodo del
+    # lazo (G5) pero el estado toma el nombre de la terminal Q, con la funcion del dibujo
+    lec = LE.leer_lista("N1 = AND(R, C)\nN2 = AND(S, C)\nG3 = OR(N1, G6)\nG4 = OR(G5, N2)\n"
+                        "G5 = NOT(G3)\nG6 = NOT(G4)\nB1 = NOT(G5)\nQ = B1\nP = G6")
+    assert lec.error is None, lec.error
+    e = _sig(lec)
+    assert e.nombre == "Q" and e.clase == "LAZO"
+    for r, s, c, q in itertools.product((0, 1), repeat=4):
+        # Q(t+) = G3(t) con G5(t) = Q'(t): RC + Q*(SC)'
+        assert _vale(e.siguiente, R=r, S=s, C=c, Q=q) == int(bool(r and c) or (q and not (s and c)))
+
+
 def test_caja_latch_d_por_nivel():
     lec = LE.leer_lista("L1 = DLATCH(D, G)\nQ = L1")
     e = _sig(lec)

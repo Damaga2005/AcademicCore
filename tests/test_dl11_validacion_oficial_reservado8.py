@@ -104,7 +104,7 @@ ESTADO.update({
     "ucsd-cse140-sp18-hw3-p1-latch-nand": "coincide",
     "ucsd-cse140-sp18-hw3-p4-dff": "coincide",   # el NOT hacia arriba se reconoce desde §3.28
     "uci-eecs31-hw5-p2c-aoi": "coincide",    # a x4 Lanczos desde §3.31 (Q/Q' por simbolo y prima)
-    "uci-eecs31-hw5-p2b-nand": "discrepa",     # lee a x4 pero el corte no es Q y una entrada se atribuye al otro lazo (§3.32)
+    "uci-eecs31-hw5-p2b-nand": "discrepa",     # lee a x4 con estado Q (NOT fuera del lazo, §3.34) pero difiere de la oficial en 2 filas (S=1,R=0,C=1)
 })
 AJUSTADOS = frozenset(ESTADO)
 DISCREPAN = frozenset(k for k, v in ESTADO.items() if v.startswith("discrepa"))
