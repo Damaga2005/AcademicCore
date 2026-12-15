@@ -45,8 +45,8 @@ _MAX_DATOS = 64
 
 # símbolo de un dato: una letra, o letras con índice/mayúscula/subrayado/dígito (R1, V_s, Vcc, RL)
 _SIMBOLO = r"[A-Za-zβΩΔ](?:_?[A-Za-z0-9]{1,5}|_\{[A-Za-z0-9]{1,6}\})?"
-_NUM = r"[+-]?(?:\d{1,3}(?:[ \u00a0]\d{3})+|\d+)(?:[.,]\d+)?(?:[eE][+-]?\d+)?(?:\s*[×x·*]\s*10\^?\(?[+-]?\d+\)?)?"
-_UNIDAD = r"[A-Za-zµμΩ°]{1,6}"
+_NUM = r"[+\-−]?(?:\d{1,3}(?:[ \u00a0]\d{3})+|\d+)(?:[.,]\d+)?(?:[eE][+\-−]?\d+)?(?:\s*[×x·*]\s*10(?:\^?\(?[+\-−]?\d+\)?|[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+))?"
+_UNIDAD = r"[A-Za-zµμΩΩ°]{1,6}"
 _QTY = rf"{_NUM}\s*{_UNIDAD}"
 _DATO = re.compile(
     rf"(?<!\w)({_SIMBOLO})\s*(?:=|:|vale|valen|es de|son de|de)\s*({_QTY})(?!\w)")
@@ -106,8 +106,15 @@ class EnunciadoInvalido(ValueError):
     pass
 
 
+_SUP = {"⁻": "-", "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4",
+        "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9"}
+
+
 def _normaliza_valor(txt: str) -> str:
-    t = txt.strip().replace("μ", "µ")
+    t = txt.strip().replace("μ", "µ").replace("Ω", "Ω").replace("−", "-")
+    t = re.sub(r"10([⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)",
+               lambda m: "10^" + "".join(_SUP[c] for c in m.group(1)), t)
+    t = re.sub(r"[×x·*]\s*10\^?\(?(-?\d+)\)?", r"e\1", t)
     t = re.sub(r"\s+", " ", t)
     t = re.sub(r"(?<=\d)\s(?=\d{3}\b)", "", t)      # miles escritos con espacio: «1 000»
     t = re.sub(r"(\d),(\d)", r"\1.\2", t)
@@ -187,14 +194,14 @@ def _datos_tabla(texto: str):
             return
         nombre = fila[col_n].strip("` ")
         qty = fila[col_v]
-        if not re.search(r"[A-Za-zµμΩ°]\s*$", qty.strip()):
+        if not re.search(r"[A-Za-zµμΩΩ°]\s*$", qty.strip()):
             if col_u is not None and col_u < len(fila) and fila[col_u]:
                 qty = f"{qty} {fila[col_u]}"
             else:
                 uni = _unidad_en_cabecera(cab[col_v]) if col_v < len(cab) else None
                 if uni:
                     qty = f"{qty} {uni}"
-                elif len(fila) > len(cab) and re.fullmatch(r"[A-Za-zµμΩ]{1,6}", fila[-1]):
+                elif len(fila) > len(cab) and re.fullmatch(r"[A-Za-zµμΩΩ]{1,6}", fila[-1]):
                     qty = f"{qty} {fila[-1]}"
         en_linea = lineas[i].find(fila[col_v])
         span = (offsets[i] + max(0, en_linea),
@@ -305,7 +312,7 @@ def _datos_tabla_html(texto: str):
             if len(fila) <= max(col_n, col_v):
                 continue
             qty = fila[col_v]
-            if not re.search(r"[A-Za-zµμΩ°]\s*$", qty.strip()):
+            if not re.search(r"[A-Za-zµμΩΩ°]\s*$", qty.strip()):
                 if col_u is not None and col_u < len(fila) and fila[col_u]:
                     qty = f"{qty} {fila[col_u]}"
                 else:
@@ -387,6 +394,13 @@ def analiza(texto: str) -> Borrador:
     return Borrador(texto, tuple(datos), tuple(pide), tuple(conflictos), tuple(avisos))
 
 
+def _limpia_pdf(texto: str) -> str:
+    """Ligaduras expandidas y palabras partidas con guion de fin de línea recompuestas."""
+    for lig, exp in (("ﬁ", "fi"), ("ﬂ", "fl"), ("ﬀ", "ff"), ("ﬃ", "ffi"), ("ﬄ", "ffl")):
+        texto = texto.replace(lig, exp)
+    return re.sub(r"([A-Za-zÁÉÍÓÚÜÑáéíóúüñ])-[ 	]*\n([a-záéíóúüñ])", r"\1\2", texto)
+
+
 def analiza_pdf(contenido: bytes) -> Borrador:
     """Lee la capa de texto de un PDF (pypdf) y analiza el enunciado resultante.
 
@@ -401,7 +415,7 @@ def analiza_pdf(contenido: bytes) -> Borrador:
             "PDF: pypdf no está instalado (extra «pdf»); no se puede leer la capa de texto") from None
     try:
         lector = PdfReader(io.BytesIO(bytes(contenido)))
-        texto = "\n".join(p.extract_text() or "" for p in lector.pages)
+        texto = _limpia_pdf("\n".join(p.extract_text() or "" for p in lector.pages))
     except Exception as e:  # noqa: BLE001 - pypdf lanza varias no tipadas
         raise EnunciadoInvalido(f"no se pudo leer el PDF: {e}") from None
     if len(texto.strip()) < 20:

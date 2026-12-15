@@ -652,3 +652,28 @@ Mejora de fidelidad sobre la implementación de §19 (mismo contrato `Borrador`,
 
 Evidencia: fidelidad (7 tests nuevos) + tablas (§19) + regresión del asistente
 (`ci13_cierre_enunciado`) → **28 passed**.
+
+
+## 21. CI-13 §15.7: fidelidad ultra del asistente de enunciado (2026-12-15)
+
+Endurecimiento quirúrgico sobre §19–§20, mismo contrato `Borrador`:
+
+- **Notación científica completa**: `1e-14`, `1×10^-14`, `1×10⁻¹⁴` (superíndices Unicode) y
+  `2.5×10^3` parsean a `1e-14`/`2.5e3` (antes la regex capturaba ×10^ pero `parse_quantity`
+  lo rechazaba: el dato se perdía con aviso). Signo menos Unicode (−) y Ω (U+2126) se
+  normalizan; miles con espacio (`1 000 ohm`) incluidos.
+- **PDF**: ligaduras expandidas (ﬁ/ﬂ/ﬀ/ﬃ/ﬄ) y palabras partidas con guion de fin de línea
+  recompuestas antes del análisis (la estructura de tablas no se toca).
+- **Propiedades aleatorias exactas** (semilla fija): 60 tablas Markdown y 30 CSV con cabecera
+  reordenada generados con valores `Fraction` conocidos — el borrador recupera cada cantidad
+  con igualdad física exacta (`to_base`) y cada `fragmento` es subcadena verbatim del
+  enunciado. La equivalencia física (1 kohm ≡ 1000 ohm) no genera falsos conflictos.
+- **Hostilidad medida**: tabla de 200 filas → `EnunciadoInvalido` por tope de datos (sin
+  cuelgue); HTML sin cerrar, pipes desbalanceados y basura binaria → borrador vacío, nunca
+  excepción rara ni datos inventados; PDF basura → `EnunciadoInvalido`; salida OCR basura
+  (tesseract falso) → sin datos, no listo.
+- **OCR**: fallback `spa+eng → eng → defecto` ya probado en §20; aquí se añade el camino de
+  salida basura sin invenciones.
+
+Evidencia: `tests/test_circuits_ci13_enunciado_fidelidad_ultra.py` (6 tests nuevos) +
+tablas/fidelidad/cierre del asistente → **34 passed**. Ruff limpio en los ficheros nuevos.
