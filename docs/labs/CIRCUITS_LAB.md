@@ -6170,3 +6170,20 @@ Una práctica completa debe poder transformarse posteriormente en un informe con
 ## Catálogo maestro de cobertura
 
 La cobertura de este laboratorio se audita también en `docs/labs/COVERAGE_CATALOG.md`. Ese catálogo fija el contrato común de familia temática, estados y criterio de completitud; documentar una capacidad no implica que esté implementada.
+## Registro consolidado de pendientes (resumen, 2026-12-16)
+
+El detalle completo, con criterios de cierre y orden recomendado, está en [`CIRCUITS_PENDING_GAPS.md`](CIRCUITS_PENDING_GAPS.md) y [`CIRCUITS_TRACEABILITY_AUDIT.md`](CIRCUITS_TRACEABILITY_AUDIT.md). Esta tabla solo resume los bloques abiertos; no certifica nada.
+
+| ID | Bloque | Pendiente principal |
+|---|---|---|
+| CIR-GAP-01 | C-01 fundamentos | Supermallas, reciprocidad, Tellegen, transformación de fuentes y oráculo por teorema. |
+| CIR-GAP-02 | C-02 equivalentes / C-07 dos puertos | Conversiones z/y/h/g/ABCD/S, singularidad, puertos abiertos/cortos y redes activas. |
+| CIR-GAP-03 | C-03 DC/potencia / C-04 AC | Tolerancias y Monte Carlo, convenciones RMS/pico y conservación de potencia. |
+| CIR-GAP-04 | C-05 transitorios / C-06 Laplace | Cierre de CI-6, eventos simultáneos, rigidez y trazabilidad de C-06. |
+| CIR-GAP-05 | C-08 filtros/Bode/resonancia | Topologías y espacio de entrada, condensadores conmutados, óptimo global y cierre formal de CI-9. |
+| CIR-GAP-06 | C-09 semiconductores | Discrepancias oficiales, corpus de modos avanzados, límites de modelos y unicidad del inverso. |
+| CIR-GAP-07 | C-10 analógico | Cierre CI-8/9, PLL y convertidores inversos, modelos de ruido/referencias/ADC-DAC. |
+| CIR-GAP-08 | C-11 RF | CI-10 sin gate, límites de los 24 ítems RF, líneas con pérdidas, multipuerto y ownership de Friis. |
+| CIR-GAP-09 | C-12 energía/tecnología | CI-11 sin gate, 25/26 ítems con límites, convertidores, térmica, FV/baterías y EMC. |
+| CIR-GAP-10 | C-13 control/medida | CI-12 sin cierre, trazabilidad metrológica sin enlace y GUM/Monte Carlo. |
+

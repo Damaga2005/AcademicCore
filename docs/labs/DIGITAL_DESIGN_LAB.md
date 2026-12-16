@@ -1565,3 +1565,19 @@ Una práctica completa debe poder transformarse posteriormente en un informe con
 ## Catálogo maestro de cobertura
 
 La cobertura de este laboratorio se audita también en `docs/labs/COVERAGE_CATALOG.md`. Ese catálogo fija el contrato común de familia temática, estados y criterio de completitud; documentar una capacidad no implica que esté implementada. El estado vigente por familia y el informe de huecos están en `COVERAGE_CATALOG.md` §6 (actualización del 2026-12-16).
+## Registro consolidado de pendientes (resumen, 2026-12-16)
+
+El detalle completo, con criterios de cierre y orden recomendado, está en [`DIGITAL_DESIGN_PENDING_GAPS.md`](DIGITAL_DESIGN_PENDING_GAPS.md) y [`DIGITAL_DESIGN_TRACEABILITY_AUDIT.md`](DIGITAL_DESIGN_TRACEABILITY_AUDIT.md). Esta tabla solo resume los bloques abiertos; no certifica nada y no amplía la certificación F8-Q.
+
+| ID | Bloque | Pendiente principal |
+|---|---|---|
+| DDL-GAP-01 | Álgebra de Boole y representación | AST/parser, formas canónicas, leyes con justificación y traza reproducible. |
+| DDL-GAP-02 | Tablas de verdad, Karnaugh y minimización | Tablas con columnas intermedias, Karnaugh, Quine–McCluskey/Petrick y verificación independiente. |
+| DDL-GAP-03 | Equivalencia, síntesis y hazards | Verificador general, contraejemplo mínimo, segundo método, síntesis, hazards y DRC lógico. |
+| DDL-GAP-04 | Simulación ampliada y temporización | X/Z/U, múltiples drivers, retardos, setup/hold, glitches, testbench y trazas temporales. |
+| DDL-GAP-05 | Lógica secuencial y FSM | Biestables, contadores, registros, FSM Moore/Mealy, síntesis y biblioteca MSI. |
+| DDL-GAP-06 | Calculadoras y bloques aritméticos | Bases, complemento a dos, overflow, sumadores/ALU con pasos y verificación cruzada con MathLab. |
+| DDL-GAP-07 | Importación, formatos y persistencia | BLIF/PLA/CSV/VCD, proyectos académicos, importación por imagen y validación de esquema. |
+| DDL-GAP-08 | Hardware, CMOS, ASM y CPU educativa | CMOS, ASM/datapath, memorias, FPGA, test, CPU educativa, DE2 virtual y códigos como hardware. |
+| DDL-GAP-09 | Editor y experiencia de usuario | Biblioteca MSI, buses, edición avanzada, vista sincronizada, explicación causal y accesibilidad. |
+
