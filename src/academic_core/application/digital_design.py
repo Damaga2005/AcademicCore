@@ -129,6 +129,10 @@ class DigitalDesign:
         self.wires = [w for w in self.wires if (w[1], w[2]) != (dst, pin)] + [(src, dst, pin)]
 
     def disconnect(self, dst: str, pin: int) -> None:
+        pin = _pin(pin)
+        gate = self._el(dst)
+        if gate["type"] == INPUT or pin >= gate["n"]:
+            raise _bad(f"{dst} no tiene el pin {pin}")
         self.wires = [w for w in self.wires if (w[1], w[2]) != (dst, pin)]
 
     def set_arity(self, gid: str, n: int) -> None:
@@ -175,6 +179,10 @@ class DigitalDesign:
         return self.elements[eid]
 
     def source_of(self, gid: str, pin: int) -> str | None:
+        pin = _pin(pin)
+        gate = self._el(gid)
+        if gate["type"] == INPUT or pin >= gate["n"]:
+            raise _bad(f"{gid} no tiene el pin {pin}")
         return next((s for s, d, p in self.wires if d == gid and p == pin), None)
 
     def problems(self) -> list[str]:
