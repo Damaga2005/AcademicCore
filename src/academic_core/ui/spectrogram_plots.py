@@ -180,11 +180,11 @@ def export_spectrogram_svg(
     cell_w, cell_h = pw / float(nt), ph / float(nf)
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}f" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
         f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{width - 215}f" y="8" width="205" height="18" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
-        f'<text x="{width - 112}f" y="21" fill="{_C.accent}" font-size="8.5" font-weight="bold" text-anchor="middle">Malla STFT: {nt}×{nf} (Inferno)</text>',
+        f'<rect x="{width - 215}" y="8" width="205" height="18" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
+        f'<text x="{width - 112}" y="21" fill="{_C.accent}" font-size="8.5" font-weight="bold" text-anchor="middle">Malla STFT: {nt}×{nf} (Inferno)</text>',
     ]
 
     min_db, max_db = -80.0, 0.0
@@ -198,7 +198,7 @@ def export_spectrogram_svg(
             x_pos = ml + c * cell_w
             svg.append(f'<rect x="{x_pos:.1f}" y="{y_pos:.1f}" width="{cell_w + 0.5:.1f}" height="{cell_h + 0.5:.1f}" fill="{hex_col}"/>')
 
-    svg.append(f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}f" fill="none" stroke="{_C.hairline}" stroke-width="1"/>')
+    svg.append(f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="none" stroke="{_C.hairline}" stroke-width="1"/>')
 
     # Colorbar on right
     cbar_x = ml + pw + 8
@@ -208,14 +208,14 @@ def export_spectrogram_svg(
         col = _colormap_inferno(frac)
         hex_col = f"#{col.red():02x}{col.green():02x}{col.blue():02x}"
         svg.append(f'<line x1="{cbar_x}" y1="{mt + y_pix}" x2="{cbar_x + cbar_w}" y2="{mt + y_pix}" stroke="{hex_col}" stroke-width="1"/>')
-    svg.append(f'<rect x="{cbar_x}" y="{mt}" width="{cbar_w}" height="{ph}f" fill="none" stroke="{_C.hairline}" stroke-width="1"/>')
-    svg.append(f'<text x="{cbar_x + cbar_w / 2.0:.1f}" y="{mt - 4}f" fill="{_C.secondary}" font-size="7" font-weight="bold" text-anchor="middle">dB</text>')
+    svg.append(f'<rect x="{cbar_x}" y="{mt}" width="{cbar_w}" height="{ph}" fill="none" stroke="{_C.hairline}" stroke-width="1"/>')
+    svg.append(f'<text x="{cbar_x + cbar_w / 2.0:.1f}" y="{mt - 4}" fill="{_C.secondary}" font-size="7" font-weight="bold" text-anchor="middle">dB</text>')
 
     # Colorbar dB scale labels
     for db_val in (0.0, -20.0, -40.0, -60.0, -80.0):
         frac = (db_val - min_db) / (max_db - min_db)
         yp = mt + ph - frac * ph
-        svg.append(f'<text x="{cbar_x + cbar_w + 4}" y="{yp + 3:.1f}f" fill="{_C.secondary}" font-size="7">{int(db_val)}</text>')
+        svg.append(f'<text x="{cbar_x + cbar_w + 4}" y="{yp + 3:.1f}" fill="{_C.secondary}" font-size="7">{int(db_val)}</text>')
 
     # Left Y-axis frequency labels
     min_f, max_f = min(freqs), max(freqs)
@@ -223,14 +223,14 @@ def export_spectrogram_svg(
         f_val = min_f + i * (max_f - min_f) / 4.0
         yp = mt + ph - i * ph / 4.0
         lbl = f"{f_val/1000.0:.1f}k" if max_f >= 1000.0 else f"{int(f_val)}"
-        svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="end">{lbl}</text>')
+        svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="end">{lbl}</text>')
 
     # Bottom X-axis time labels
     min_t, max_t = min(times), max(times)
     for i in range(5):
         t_val = min_t + i * (max_t - min_t) / 4.0
         xp = ml + i * pw / 4.0
-        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="middle">{t_val:.2g}s</text>')
+        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="middle">{t_val:.2g}s</text>')
 
     svg.append("</svg>")
     return "\n".join(svg)
