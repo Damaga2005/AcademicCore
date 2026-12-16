@@ -372,37 +372,37 @@ def export_pole_zero_svg(
         stab_col = f"{_C.success_ink}" if is_stable else f"{_C.error_ink}"
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}f" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
         f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{width - 165}f" y="8" width="155" height="18" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
+        f'<rect x="{width - 165}" y="8" width="155" height="18" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
         f'<text x="{width - 87}" y="21" fill="{stab_col}" font-size="9" font-weight="bold" text-anchor="middle">{stab_text}</text>',
-        f'<rect x="{cx - side / 2.0:.1f}" y="{cy - side / 2.0:.1f}" width="{side:.1f}" height="{side:.1f}f" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
+        f'<rect x="{cx - side / 2.0:.1f}" y="{cy - side / 2.0:.1f}" width="{side:.1f}" height="{side:.1f}" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
     ]
 
     for r in (0.5, 1.0, 1.5):
         if r * scale <= side / 2.0:
-            svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r * scale:.1f}f" fill="none" stroke="{_C.hairline}" stroke-dasharray="3,3" stroke-width="0.8"/>')
+            svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r * scale:.1f}" fill="none" stroke="{_C.hairline}" stroke-dasharray="3,3" stroke-width="0.8"/>')
 
     if is_z_plane and roc_radius > 0:
         r_px = roc_radius * scale
         svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{side / 2.0:.1f}" fill="{_rgba("success_ink", 0.18)}"/>')
-        svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_px:.1f}f" fill="{_C.ground}"/>')
+        svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_px:.1f}" fill="{_C.ground}"/>')
 
     if is_z_plane:
-        svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{1.0 * scale:.1f}f" fill="none" stroke="{_C.accent}" stroke-width="1.8"/>')
+        svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{1.0 * scale:.1f}" fill="none" stroke="{_C.accent}" stroke-width="1.8"/>')
 
-    svg.append(f'<line x1="{cx - side / 2.0:.1f}" y1="{cy:.1f}" x2="{cx + side / 2.0:.1f}" y2="{cy:.1f}f" stroke="{_C.secondary}" stroke-width="1"/>')
-    svg.append(f'<line x1="{cx:.1f}" y1="{cy - side / 2.0:.1f}" x2="{cx:.1f}" y2="{cy + side / 2.0:.1f}f" stroke="{_C.secondary}" stroke-width="1"/>')
+    svg.append(f'<line x1="{cx - side / 2.0:.1f}" y1="{cy:.1f}" x2="{cx + side / 2.0:.1f}" y2="{cy:.1f}" stroke="{_C.secondary}" stroke-width="1"/>')
+    svg.append(f'<line x1="{cx:.1f}" y1="{cy - side / 2.0:.1f}" x2="{cx:.1f}" y2="{cy + side / 2.0:.1f}" stroke="{_C.secondary}" stroke-width="1"/>')
 
     for z in zeros_c:
         zx, zy = to_svg(z)
-        svg.append(f'<circle cx="{zx:.1f}" cy="{zy:.1f}f" r="5.5" fill="none" stroke="{_C.accent}" stroke-width="2.2"/>')
+        svg.append(f'<circle cx="{zx:.1f}" cy="{zy:.1f}" r="5.5" fill="none" stroke="{_C.accent}" stroke-width="2.2"/>')
 
     for p in poles_c:
         px, py = to_svg(p)
-        svg.append(f'<line x1="{px - 5:.1f}" y1="{py - 5:.1f}" x2="{px + 5:.1f}" y2="{py + 5:.1f}f" stroke="{_C.error_ink}" stroke-width="2.5"/>')
-        svg.append(f'<line x1="{px - 5:.1f}" y1="{py + 5:.1f}" x2="{px + 5:.1f}" y2="{py - 5:.1f}f" stroke="{_C.error_ink}" stroke-width="2.5"/>')
+        svg.append(f'<line x1="{px - 5:.1f}" y1="{py - 5:.1f}" x2="{px + 5:.1f}" y2="{py + 5:.1f}" stroke="{_C.error_ink}" stroke-width="2.5"/>')
+        svg.append(f'<line x1="{px - 5:.1f}" y1="{py + 5:.1f}" x2="{px + 5:.1f}" y2="{py - 5:.1f}" stroke="{_C.error_ink}" stroke-width="2.5"/>')
 
     svg.append("</svg>")
     return "\n".join(svg)
