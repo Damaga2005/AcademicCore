@@ -378,3 +378,13 @@ Por tanto, el resultado correcto no es «260 funciones certificadas». Es «260 
 Se añade al analizador de la matriz un escáner AST suplementario que distingue llamadas directas de meras menciones en comentarios o cadenas. Para los métodos CI-1 también reconoce el despacho explícito `resolver_dc(..., metodo="…")` cuando el método correspondiente está importado.
 
 **Importante:** este escáner no sustituye ni altera el estado de las 260 filas de `CIRCUITS_MATRIX.md`. El estado histórico sigue representando referencia símbolo↔fichero de test, no ejecución, aserción del requisito ni independencia del oráculo. El escáner nuevo se expone como evidencia auxiliar y tiene pruebas sintéticas para evitar falsos positivos léxicos; aún no se usa para recalcular los 260 estados ni se ha ejecutado. La detección de llamadas directas por nombre no demuestra por sí sola que la llamada pertenezca al módulo esperado; tampoco inspecciona la calidad semántica de las aserciones ni la independencia del oráculo.
+
+
+## 8. Evidencia AST por módulo, invocación y aserción local (seguimiento 2026-12-16)
+
+El analizador \`analiza()\` añade ahora campos suplementarios por ítem:
+- \`evidencia_invocacion\`: fichero, función \`test_*\`, tipo de invocación (directa o despacho CI-1) y presencia de alguna aserción/expectativa en esa función.
+- \`pruebas_invocadas\`: ficheros con invocación AST que corresponde al módulo del símbolo, resolviendo importaciones directas y alias de módulo.
+- \`pruebas_con_asercion\`: subconjunto con al menos un \`assert\` o \`pytest.raises\` en la misma función de test.
+
+Estos campos no alteran \`estado\`, \`pruebas\` ni el Markdown generado, por lo que la matriz histórica conserva su significado y no se regenera a escondidas. La detección de aserción es deliberadamente conservadora pero todavía aproximada: una aserción en la función no demuestra que compruebe el resultado de esa llamada. Tampoco se demuestra independencia del oráculo ni que el test se haya ejecutado. Se añaden pruebas sintéticas para importación exacta, alias, homónimos y despacho de métodos CI-1. No se han ejecutado.
