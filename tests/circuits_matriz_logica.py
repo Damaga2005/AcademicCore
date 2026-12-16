@@ -16,6 +16,7 @@ import ast
 import re
 import sys
 from collections import Counter, OrderedDict
+from functools import lru_cache
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -194,6 +195,7 @@ def _dotted(nodo) -> str:
     return ""
 
 
+@lru_cache(maxsize=8192)
 def _evidencia_en_test(texto: str, modulo: str, nombre: str) -> list[dict]:
     """Busca invocaciones importadas del módulo y aserciones en la misma función test."""
     try:
