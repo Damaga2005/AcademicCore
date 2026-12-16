@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: MIT
 """Generador de la matriz requisito–evidencia machine-readable (AE-SYS-002).
 
-Lee las filas ``| AE-… |`` de ``docs/labs/AEROSPACE_SPEC_RECONCILIACION.md``
-(fuente única) y escribe ``docs/labs/AEROSPACE_SPEC_MATRIX.json`` con:
-estado normalizado, refs de evidencia extraídas entre backticks, rutas a
+Lee los 35 requisitos maestros de ``docs/labs/AEROSPACE_SPEC_RECONCILIACION.md`` y los 19 IDs adicionales de §9.34
+(fuentes normativas separadas) y escribe ``docs/labs/AEROSPACE_SPEC_MATRIX.json`` con:
+estados canónicos §9.30 separados del estado documental §9.34, refs de evidencia, rutas a
 ficheros, resumen por estado y registro de procedencia con SHA256 de los
 artefactos del repo listados abajo. Determinista (sin marcas de tiempo; hashes LF):
 mismas entradas -> mismo JSON byte a byte.
