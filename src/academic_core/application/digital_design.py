@@ -284,6 +284,15 @@ class DigitalDesign:
 
         for eid, element in d.elements.items():
             if element["type"] == INPUT:
+                for key in ("mode", "initial", "first"):
+                    if not isinstance(element.get(key), str):
+                        raise _bad(f"{eid}.{key} debe ser texto")
+                if element["mode"] == "toggle" and (
+                        isinstance(element.get("count"), bool)
+                        or not isinstance(element.get("count"), int)):
+                    raise _bad(f"{eid}.count debe ser un entero JSON")
+                if element["mode"] == "pattern" and not isinstance(element.get("states"), str):
+                    raise _bad(f"{eid}.states debe ser texto")
                 d.set_stimulus(eid)
 
         targets = set()
