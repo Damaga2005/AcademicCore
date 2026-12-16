@@ -165,12 +165,19 @@ def _assert_svg_document(svg: str) -> None:
     }
     for element in root.iter():
         for key in numeric_attrs.intersection(element.attrib):
-            value = element.attrib[key]
-            if _re.fullmatch(r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?", value):
-                assert _math.isfinite(float(value)), f"{key} no finito: {value}"
+            value = element.attrib[key].strip()
+            match = _re.fullmatch(
+                r"([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)(?:px)?", value)
+            assert match is not None, f"{key} no es numérico: {value}"
+            assert _math.isfinite(float(match.group(1))), f"{key} no finito: {value}"
         if "points" in element.attrib:
-            numbers = [float(v) for v in _re.findall(r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?", element.attrib["points"])]
-            assert numbers and all(_math.isfinite(v) for v in numbers)
+            points = element.attrib["points"].strip()
+            assert _re.fullmatch(
+                r"[-+0-9.eE,\s]+", points), f"points contiene tokens no numéricos: {points}"
+            numbers = [float(v) for v in _re.findall(
+                r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?", points)]
+            assert numbers and len(numbers) % 2 == 0
+            assert all(_math.isfinite(v) for v in numbers)
 
 
 # ===========================================================================
