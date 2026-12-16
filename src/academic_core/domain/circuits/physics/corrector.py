@@ -54,6 +54,15 @@ def _numero(valor, clave: str) -> float:
         raise ValueError(f"{clave}: la magnitud debe ser finita")
     return numero
 
+
+def _unidad_segura(unidad: str | None):
+    if not unidad:
+        return None
+    try:
+        return parse_unidad(unidad)
+    except (TypeError, ValueError, OverflowError):
+        return None
+
 def diagnosticar(referencia: ResultadoFisica, respuesta: dict,
                  tolerancia_relativa: float = 1e-3,
                  procedimiento_aportado: bool = True) -> Correccion:
@@ -75,7 +84,12 @@ def diagnosticar(referencia: ResultadoFisica, respuesta: dict,
         if isinstance(ref_val, bool) or not isinstance(ref_val, (int, float)):
             continue
         total += 1
-        ref = float(ref_val)
+        try:
+            ref = float(ref_val)
+        except (TypeError, ValueError, OverflowError):
+            diagnosticos.append(Diagnostico(clave, "referencia_invalida",
+                f"La referencia de «{clave}» no se puede representar como número finito.", None, None))
+            continue
         if not math.isfinite(ref):
             diagnosticos.append(Diagnostico(clave, "referencia_invalida",
                 f"La referencia de «{clave}» no es finita; no se puede puntuar.", None, None))
@@ -100,8 +114,8 @@ def diagnosticar(referencia: ResultadoFisica, respuesta: dict,
             continue
 
         ref_unidad = referencia.unidades.get(clave)
-        info_ref = parse_unidad(ref_unidad) if ref_unidad else None
-        info_al = parse_unidad(aunidad) if aunidad else None
+        info_ref = _unidad_segura(ref_unidad)
+        info_al = _unidad_segura(aunidad)
         if ref_unidad and info_ref is None:
             diagnosticos.append(Diagnostico(clave, "unidad_referencia_no_reconocida",
                 f"No se reconoce la unidad de referencia «{ref_unidad}» para «{clave}».", ref, aval))
