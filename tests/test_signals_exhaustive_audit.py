@@ -142,9 +142,35 @@ from academic_core.ui.signals_plots import (
 
 
 def _assert_svg_document(svg: str) -> None:
-    """Parse the complete XML document, not just its opening/closing substrings."""
+    """Parse the full XML and validate its root geometry and finite coordinates."""
+    import math as _math
+    import re as _re
+
     root = ET.fromstring(svg)
     assert root.tag.rsplit("}", 1)[-1] == "svg"
+    view_box = root.attrib.get("viewBox")
+    assert view_box is not None
+    box = [float(v) for v in _re.split(r"[,\s]+", view_box.strip()) if v]
+    assert len(box) == 4 and all(_math.isfinite(v) for v in box)
+    assert box[2] > 0 and box[3] > 0
+    for dimension in ("width", "height"):
+        value = root.attrib.get(dimension)
+        if value is not None:
+            match = _re.fullmatch(r"([0-9]+(?:\.[0-9]+)?)(?:px)?", value.strip())
+            assert match is not None, f"{dimension} no es una longitud SVG numérica: {value}"
+            assert _math.isfinite(float(match.group(1))) and float(match.group(1)) > 0
+    numeric_attrs = {
+        "x", "y", "x1", "y1", "x2", "y2", "cx", "cy", "r", "rx", "ry",
+        "stroke-width", "font-size", "opacity", "fill-opacity", "stroke-opacity",
+    }
+    for element in root.iter():
+        for key in numeric_attrs.intersection(element.attrib):
+            value = element.attrib[key]
+            if _re.fullmatch(r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?", value):
+                assert _math.isfinite(float(value)), f"{key} no finito: {value}"
+        if "points" in element.attrib:
+            numbers = [float(v) for v in _re.findall(r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?", element.attrib["points"])]
+            assert numbers and all(_math.isfinite(v) for v in numbers)
 
 
 # ===========================================================================
