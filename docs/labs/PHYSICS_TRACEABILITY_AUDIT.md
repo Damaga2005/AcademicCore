@@ -132,5 +132,5 @@ Existe un modelo Dunham hasta sexto orden y datos espectroscópicos integrados p
 - Es evidencia sólida para **ese catálogo de 46 casos**, no para las 332 operaciones del inventario.
 
 ### 8.5 Inconsistencia documental detectada
-- El docstring de `ui/physics_lab.py` todavía habla de 198 operaciones, mientras el registro vigente que la matriz reconcilia contiene 332. Se corrige el docstring en esta rama para que no publique un recuento obsoleto.
+- Se detectó que el docstring de `ui/physics_lab.py` en `main` aún decía 198 operaciones frente a las 332 del registro; esta PR corrige el recuento a 332.
 - `test_fisica_nucleo_comun.py` se describe correctamente a sí mismo como núcleo común y declara que no prueba cobertura física general. Esa advertencia debe conservarse.
