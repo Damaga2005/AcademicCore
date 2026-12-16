@@ -63,7 +63,7 @@ La columna de estado/evidencia remite deliberadamente a la fuente canónica para
 | ID | Dominio | Estado en reconciliación | Evidencia/código canónico | Control adicional de esta matriz |
 |---|---|---|---|---|
 | AE-SYS-001 | Modelo de misión | IMPLEMENTADO (básico) | `src/academic_core/domain/circuits/orbital/system_model.py`, `mission.py` | Comprobar que los contratos de sistema se propagan a UI, exportación y modelos multi-cuerpo. |
-| AE-SYS-002 | Matriz/spec | IMPLEMENTADO | `tools/aero_spec_matrix.py`, `docs/labs/AEROSPACE_SPEC_MATRIX.json`, `tests/test_aero_system_model.py` | El generador acredita la matriz de requisitos; la gestión completa de requisitos, relaciones, cambios y aceptación sigue necesitando comprobarse como flujo de producto. §9.31 y los 19 IDs de §9.34 aún no están incorporados al generador/catálogo maestro. |
+| AE-SYS-002 | Matriz/spec | IMPLEMENTADO | `tools/aero_spec_matrix.py`, `docs/labs/AEROSPACE_SPEC_MATRIX.json`, `tests/test_aero_system_model.py` | El generador acredita la matriz de requisitos; la gestión completa de requisitos, relaciones, cambios y aceptación sigue necesitando comprobarse como flujo de producto. §9.34 ya se genera como bloque adicional separado y está enlazado desde el catálogo; la gestión completa de requisitos y sus flujos de aceptación de producto siguen por auditar. |
 | AE-SYS-003 | Presupuestos y flota | IMPLEMENTADO (básico) | `system_model.py`: `mission_rollup`, `mission_fleet_rollup`, `mission_fleet_rollup_from_dicts`; solver `mission_fleet_ui` | Verificar intercambio real de resultados entre todos los subsistemas y estados de flota en Workbench. |
 | AE-SYS-004 | Procedencia | IMPLEMENTADO (básico) | `ProvenanceEntry`, `tools/aero_provenance_registry.py`, `AEROSPACE_PROVENANCE_REGISTRY.json` | Exigir procedencia por dataset/cuerpo/kernel, época, licencia y checksum. |
 | AE-ORB-001 | Marcos, tiempo y astrometría | IMPLEMENTADO | `earth_attitude.py`, `calendar_dates.py`; IAU 1980 | El contrato exige transformaciones completas y rigurosas: IAU 2000A/2006, escalas de tiempo y transformaciones generales/planetarias no quedan cubiertas por el estado terrestre actual. |
@@ -260,7 +260,7 @@ Las filas TR-PLN-* descomponen las obligaciones normativas de §9.32. Los estado
 
 ## 6. Requisitos nuevos de §9.34: trazabilidad ID por ID
 
-Estos 19 IDs son los identificadores normativos que deben incorporarse al catálogo maestro y a las matrices por dominio. Su estado aquí se refiere a la evidencia específica de cada ID, no al estado de un motor vecino.
+Estos 19 IDs normativos están enlazados desde el catálogo y se incluyen en el bloque `additional_requirements` del JSON generado. Su estado aquí se refiere a la evidencia específica de cada ID, no al estado de un motor vecino.
 
 | ID spec | Requisito literal resumido | Relación con trazabilidad | Evidencia que existe / referencia | Estado al corte |
 |---|---|---|---|---|
@@ -302,9 +302,9 @@ Estos 19 IDs son los identificadores normativos que deben incorporarse al catál
 
 | ID | Artefacto | Regla | Acción necesaria |
 |---|---|---|---|
-| TR-DOC-001 | `AEROSPACE_LAB.md` | Sigue siendo especificación normativa; no debe alojar estados contradictorios con la reconciliación. | Mantener referencias y resumen sincronizados; añadir enlace a esta matriz en §9.36/índice. |
-| TR-DOC-002 | `AEROSPACE_SPEC_RECONCILIACION.md` | Fuente canónica de estado de los 35 requisitos maestros. | No alterar estados por la creación de esta matriz; añadir los 19 IDs nuevos cuando se amplíe el generador. |
-| TR-DOC-003 | `AEROSPACE_SPEC_MATRIX.json` | Salida generada por `tools/aero_spec_matrix.py`; actualmente cubre los 35 requisitos reconciliados. | No editar manualmente. Extender generador y tests antes de incluir IDs nuevos. |
+| TR-DOC-001 | `AEROSPACE_LAB.md` | Sigue siendo especificación normativa; no debe alojar estados contradictorios con la reconciliación. | Enlace a esta matriz añadido bajo §9.36 en esta rama; conservarlo y mantener sincronizadas referencias/resúmenes. |
+| TR-DOC-002 | `AEROSPACE_SPEC_RECONCILIACION.md` | Fuente canónica de estado de los 35 requisitos maestros de §9.30. | Mantener esos 35 estados aquí; los 19 IDs de §9.34 se mantienen en un bloque adicional separado, sin heredar estados ni alterar la reconciliación. |
+| TR-DOC-003 | `AEROSPACE_SPEC_MATRIX.json` | Salida generada por `tools/aero_spec_matrix.py`; incluye 35 requisitos reconciliados y 19 requisitos adicionales de §9.34. | No editar manualmente; regenerar y comprobar reproducibilidad/procedencia tras cada cambio del spec o la matriz. |
 | TR-DOC-004 | `COVERAGE_CATALOG.md` | Catálogo navegable de cobertura y relaciones entre requisitos/matrices. | Añadir esta matriz y los IDs AE-ENV-002…AE-VIS-010. |
 | TR-DOC-005 | Matrices por dominio `AEROSPACE_AE_*_MATRIX.md` | La cobertura por motor debe enlazar a la trazabilidad global. | Añadir columna de IDs TR-PLN/TR-VIS/TR-ACC y evitar que el estado de motor implique cobertura visual. |
 | TR-DOC-006 | `AEROSPACE_ESTADO_Y_LIMITACIONES.md` | Registro de cambios/capas y limitaciones. | Registrar esta matriz como artefacto documental, con fecha, SHA y alcance. |
@@ -317,7 +317,7 @@ Prioridad orientada por dependencias y valor científico, no por atractivo visua
 
 | Prioridad | Trabajo | IDs afectados | Criterio de salida |
 |---|---|---|---|
-| P0 | Incorporar los 19 IDs de §9.34 al catálogo maestro/generador sin romper la matriz de 35 requisitos | AE-ENV-002…AE-VIS-010; TR-DOC-002…004 | JSON reproducible, schema/versionado, tests y trazabilidad a esta matriz. |
+| P0 | Completar la trazabilidad técnica de UI, visualización y pruebas para los 54 IDs AE-* | Los 35 maestros y 19 adicionales; TR-DOC-010, TR-VIS-001…079, TR-ACC-003 | Asociar cada fila a pantallas/acciones, vistas/datasets, pruebas nominales/límite, oráculos, tolerancias y evidencia versionada; no cerrar POR AUDITAR sin inspección. |
 | P0 | Contrato común de cuerpo, sistema, marco, época, escalas de tiempo y procedencia | AE-ENV-002, AE-ORB-006/007; TR-PLN-008/009/011 | Cuerpos versionados, transformación entre marcos y datos con fuente/checksum. |
 | P0 | Clasificación visible de fidelidad F0–F5 | TR-PLN-039…041, TR-ACC-009 | Cada resultado e informe declara nivel, hipótesis, fuente y límites; sin elevar nivel automáticamente. |
 | P0 | Contrato del sistema visual y metadatos obligatorios | AE-VIS-001/002/008/010; TR-VIS-001/002/038 | Vistas 2D/3D reciben datos tipados, unidades, marco, época, procedencia e incertidumbre; render no muta cálculo. |
@@ -370,7 +370,7 @@ Esta sección corrige un límite importante de la primera versión: las 41 filas
 
 | ID | Regla del spec | Evidencia/acción exigida | Estado al corte |
 |---|---|---|---|
-| TR-DOC-009 | Todo requisito nuevo se registra en §9.30 y catálogo maestro | Verificar presencia del ID en el spec, catálogo, generador y JSON reproducible | PENDIENTE: los 19 IDs nuevos están en §9.34 y esta matriz, pero no se ha demostrado su incorporación al generador/catálogo maestro. |
+| TR-DOC-009 | Todo requisito nuevo se registra en el registro ampliado de §9.30 y catálogo maestro | Verificar presencia del ID en §9.34, catálogo, generador y JSON reproducible | CUMPLIDO DOCUMENTALMENTE en esta rama: 19 IDs en §9.34, catálogo, matriz y `additional_requirements`; test de regeneración añadido, aún sin ejecutar. |
 | TR-DOC-010 | Cada requisito se vincula a bloques, modelos, rutas UI, tests y evidencias | Relaciones navegables requisito→código→UI→visualización→test→evidencia | PARCIAL: esta matriz añade relaciones y brechas; faltan inspecciones de código/UI/test para las filas POR AUDITAR. |
 | TR-DOC-011 | Al implementar, actualizar estado, limitaciones, matriz, arquitectura y changelog | Cambio atómico o checklist de sincronización verificable | NO EVIDENCIADO como automatismo/proceso obligatorio. |
 | TR-DOC-012 | La función homónima no basta para IMPLEMENTADO | Criterios de aceptación del contrato completo | Regla documentada; comprobar su aplicación en revisiones futuras. |
