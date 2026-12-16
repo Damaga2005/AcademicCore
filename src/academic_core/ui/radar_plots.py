@@ -214,48 +214,48 @@ def export_radar_correlation_svg(
         det_col = f"{_C.accent}"
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}f" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
         f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{width - 225}f" y="8" width="215" height="18" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
+        f'<rect x="{width - 225}" y="8" width="215" height="18" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
         f'<text x="{width - 117}" y="21" fill="{det_col}" font-size="8.5" font-weight="bold" text-anchor="middle">{det_txt}</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
     ]
 
     # Y-axis ticks
     for i in range(4):
         c_val = min_c + i * (max_c - min_c) / 3.0
         yp = sy(c_val)
-        svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}f" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
-        svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="end">{c_val:.2f}</text>')
+        svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
+        svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="end">{c_val:.2f}</text>')
 
     # X-axis delay ticks
     step_t = max(1, (max_t - min_t) // 5)
     for t_val in range(min_t, max_t + 1, step_t):
         xp = sx(t_val)
-        svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph}f" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
-        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="middle">{t_val}</text>')
+        svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph}" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
+        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="middle">{t_val}</text>')
 
     # Fill under curve
     pts_pairs = [f"{sx(t):.1f},{sy(c):.1f}" for t, c in zip(tau_samples, corr_values)]
     fill_pts = f"{ml:.1f},{sy(min_c):.1f} " + " ".join(pts_pairs) + f" {ml + pw:.1f},{sy(min_c):.1f}"
     svg.append(f'<polygon points="{fill_pts}" fill="{_rgba("success_ink", 0.2)}"/>')
-    svg.append(f'<polyline points="{" ".join(pts_pairs)}f" fill="none" stroke="{_C.success_ink}" stroke-width="2"/>')
+    svg.append(f'<polyline points="{" ".join(pts_pairs)}" fill="none" stroke="{_C.success_ink}" stroke-width="2"/>')
 
     if threshold is not None:
         y_th = sy(threshold)
-        svg.append(f'<line x1="{ml}" y1="{y_th:.1f}" x2="{ml + pw}" y2="{y_th:.1f}f" stroke="{_C.warning_ink}" stroke-dasharray="4,4" stroke-width="1.5"/>')
-        svg.append(f'<rect x="{ml + pw - 105}" y="{y_th - 16:.1f}f" width="100" height="14" fill="{_C.card}" stroke="{_C.warning_ink}" rx="2"/>')
-        svg.append(f'<text x="{ml + pw - 55}" y="{y_th - 5:.1f}f" fill="{_C.warning_ink}" font-size="7.5" font-weight="bold" text-anchor="middle">Umbral = {threshold:.2f}</text>')
+        svg.append(f'<line x1="{ml}" y1="{y_th:.1f}" x2="{ml + pw}" y2="{y_th:.1f}" stroke="{_C.warning_ink}" stroke-dasharray="4,4" stroke-width="1.5"/>')
+        svg.append(f'<rect x="{ml + pw - 105}" y="{y_th - 16:.1f}" width="100" height="14" fill="{_C.card}" stroke="{_C.warning_ink}" rx="2"/>')
+        svg.append(f'<text x="{ml + pw - 55}" y="{y_th - 5:.1f}" fill="{_C.warning_ink}" font-size="7.5" font-weight="bold" text-anchor="middle">Umbral = {threshold:.2f}</text>')
 
     if peak_delay is not None and min_t <= peak_delay <= max_t:
         px, py = sx(peak_delay), sy(peak_val)
-        svg.append(f'<line x1="{px:.1f}" y1="{mt + ph}" x2="{px:.1f}" y2="{py:.1f}f" stroke="{_C.error_ink}" stroke-dasharray="3,3" stroke-width="1.5"/>')
-        svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}f" r="7" fill="{_rgba("error_ink", 0.3)}" stroke="{_C.error_ink}" stroke-width="1"/>')
-        svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}f" r="4" fill="{_C.error_ink}"/>')
+        svg.append(f'<line x1="{px:.1f}" y1="{mt + ph}" x2="{px:.1f}" y2="{py:.1f}" stroke="{_C.error_ink}" stroke-dasharray="3,3" stroke-width="1.5"/>')
+        svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="7" fill="{_rgba("error_ink", 0.3)}" stroke="{_C.error_ink}" stroke-width="1"/>')
+        svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="4" fill="{_C.error_ink}"/>')
         tag_x = min(ml + pw - 135, max(ml, px + 8))
         svg.append(f'<rect x="{tag_x:.1f}" y="{py - 18:.1f}" width="130" height="16" fill="{_rgba("error_ink", 0.9)}" rx="3"/>')
-        svg.append(f'<text x="{tag_x + 65:.1f}" y="{py - 6:.1f}f" fill="{_C.accent_ink}" font-size="8" font-weight="bold" text-anchor="middle">Objetivo: τ = {peak_delay} (r={peak_val:.2f})</text>')
+        svg.append(f'<text x="{tag_x + 65:.1f}" y="{py - 6:.1f}" fill="{_C.accent_ink}" font-size="8" font-weight="bold" text-anchor="middle">Objetivo: τ = {peak_delay} (r={peak_val:.2f})</text>')
 
     svg.append("</svg>")
     return "\n".join(svg)
