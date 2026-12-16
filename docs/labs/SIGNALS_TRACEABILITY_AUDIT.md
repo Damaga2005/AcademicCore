@@ -139,3 +139,9 @@ Ejemplos claros de pruebas que no ejercitan directamente un motor de Signals: ES
 ### 9.5 Renderers
 `test_all_svg_renderers_output_valid_markup` comprueba que varias funciones devuelven cadenas con etiquetas `<svg>` y `</svg>`; no parsea XML/SVG ni comprueba geometría, escala, etiquetas, clipping o fidelidad de datos. `test_audit_phase3_advanced_svg_visualizations` añade algunas comprobaciones semánticas (Smith, Bode, reconstrucción y espectrograma), pero tampoco sustituye pruebas de imagen/datos para todos los renderers.
 La relación de cada familia con pestañas está en la matriz; la corrección visual exacta por requisito sigue siendo una capa pendiente.
+
+## 5. Refuerzo de regresión para renderers SVG (2026-12-16)
+
+La prueba exhaustiva de renderers deja de considerar suficiente la presencia textual de las etiquetas `<svg` y `</svg>`. Ahora parsea cada documento generado mediante `xml.etree.ElementTree` y exige que la raíz XML sea un elemento SVG. Se aplica a los diez resultados de renderizado ejercitados por la prueba (incluidas las variantes Z/S del diagrama polo-cero).
+
+Esto detecta XML mal formado que el smoke test anterior aceptaba. No certifica geometría, escala, etiquetas visibles, clipping ni fidelidad visual; esos controles siguen pendientes. **No se ha ejecutado la prueba ni CI.**
