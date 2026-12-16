@@ -69,6 +69,8 @@ def default_stim(index: int) -> dict:
 
 class DigitalDesign:
     def __init__(self, name: str = "mi-circuito"):
+        if not isinstance(name, str) or not name.strip() or len(name) > 64:
+            raise _bad("name debe ser un texto no vacío de hasta 64 caracteres")
         self.name = name
         self.elements: dict[str, dict] = {}
         self.wires: list[tuple[str, str, int]] = []
