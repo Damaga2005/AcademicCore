@@ -122,11 +122,27 @@ def test_matriz_json_reproducible_y_evidencia_existente():
                          .read_text(encoding="utf-8"))
     assert built == on_disk
     summary = on_disk["summary"]
-    assert summary["total"] == 35
+    assert summary["total"] == 35  # §9.30: fuente canónica de reconciliación
+    assert summary["additional_total"] == 19  # §9.34: IDs adicionales, sin mezclar estados
+    assert len(on_disk["requirements"]) == 35
+    additional = on_disk["additional_requirements"]
+    assert len(additional) == 19
+    assert {row["req_id"] for row in additional} == {
+        "AE-ENV-002", "AE-ORB-006", "AE-ORB-007", "AE-ORB-008",
+        "AE-PLN-001", "AE-PLN-002", "AE-PLN-003",
+        "AE-DSC-001", "AE-DSC-002",
+        "AE-VIS-001", "AE-VIS-002", "AE-VIS-003", "AE-VIS-004",
+        "AE-VIS-005", "AE-VIS-006", "AE-VIS-007", "AE-VIS-008",
+        "AE-VIS-009", "AE-VIS-010",
+    }
+    assert all(row["traceability"] and row["evidence"] and row["status"]
+               for row in additional)
     assert summary["by_status_code"].get("absent", 0) == 0
     assert summary["by_status_code"]["partial"] == 1
     assert summary["by_status_code"]["implemented"] == 5
     assert summary["by_status_code"]["basic"] == 26
+    assert any(p["path"] == "docs/labs/AEROSPACE_TRACEABILITY_MATRIX.md"
+               for p in on_disk["provenance"])
     for prov in on_disk["provenance"]:
         data = (ROOT / prov["path"]).read_bytes().replace(b"\r\n", b"\n")
         assert hashlib.sha256(data).hexdigest() == prov["sha256"], prov["path"]
@@ -134,6 +150,9 @@ def test_matriz_json_reproducible_y_evidencia_existente():
     for row in on_disk["requirements"]:
         for rel in row["evidence_paths"]:
             assert (ROOT / rel).exists(), f"{row['req_id']}: {rel}"
+    for row in additional:
+        assert row["priority"] in {"P0", "P1"}
+        assert "TR-" in row["traceability"]
 
 
 def test_cierre_oleada0_documenta_bloqueo_ci():
