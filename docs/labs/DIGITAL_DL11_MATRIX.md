@@ -680,7 +680,7 @@ la prueba falla para cambiarlo a mano.
 | mapas de Karnaugh impresos | 62 | 58 | 93,5 % | llega |
 | esquemas de puertas impresos | 50 | 42 | 84,0 % | llega |
 | esquemas a mano fotografiados | 4 | 4 | 100,0 % | llega |
-| esquemas secuenciales impresos | 11 | 7 | 63,6 % | no llega |
+| esquemas secuenciales impresos | 13 | 9 | 69,2 % | no llega |
 | esquemas impresos sin ajustar (informativo) | 8 | 6 | 75,0 % |
 | mapas UW CSE 369, primera pasada sin ajustar (informativo) | 18 | 16 | 88,9 % |
 | tablas UW CSE 369 (Quiz 2), primera pasada sin ajustar (informativo) | 17 | 0 | 0,0 % |
@@ -1908,10 +1908,12 @@ de (162,184) sin entender). Secuenciales: 4/9 (44,4 %) tras catalogar ambos; no 
   - Cuando una etiqueta Mealy empieza o termina por `/` (porque algún dígito toca la curva del arco), se ensancha la ventana horizontalmente en escala de grises (`±0,8 · alto`) recortando 2 px del borde de contacto y se relee con `psm=7`: recupera `0/1` al 93,8 % en `DD_Control_2026ts Fig 2` (3 estados, `inicial=0`, 6/6 transiciones Mealy exactas; pasa de `sin_soporte` a **`coincide`**).
 - **Reservado 17 (`tests/test_dl11_validacion_oficial_reservado17.py`, `vision_esquema.py`, `lectura_esquema.py`)**:
   - Borrado de marcos en `sin_marcos` ampliado a `±(g+2)` (evita que bordes en negrita de biestables vectoriales cortocircuiten `D` con `clk`), emparejamiento direccional de puertos pentagonales (entrada/salida según el lado con cable, exigiendo letra inicial y admitiendo rótulos debajo), burbuja directa sobre `Q` de biestable (`negada[k]`), guarda sin burbuja en `asinc_de` (`abs(y - borde) <= t`) y umbral de `Q'` inferior acotado al tercio inferior (`centro + alto // 6`).
-  - Dos casos oficiales verificados contra sus tablas oficiales (`TABLA_QT25` y `TABLA_24TS`):
+  - Cuatro casos oficiales verificados contra sus tablas/ecuaciones oficiales (`TABLA_QT25`, `TABLA_24TS`, `TABLA_23TS_OUT` y `TABLA_26PS`):
     - `etsetb-qt25-p3a-onehot4dff` (`DD_ExF_QT25.pdf` p. 11): **`coincide`** en primera pasada sin ajustar (4 DFF *one-hot* + 2 DEMUX 1:2 + 3 salidas `RST`, `LD`, `Ck`).
     - `etsetb-24ts-p3a-onehot2dff` (`DD_ExF_24ts.pdf` p. 7): **`coincide`** tras ajustes (2 DFF *one-hot* `Espera`/`Opera` con burbuja en `Q` + 2 DEMUX 1:2 + 6 salidas `LDX`, `LDY`, `CL`, `CEY`, `LD`, `F1`).
-  - Con R17, **esquemas secuenciales impresos** sube de `5/9` (55,6 %) a **`7/11` (63,6 %)**; R8 (UCI) no pudo descargarse en local por timeout de `cecs.uci.edu`.
+    - `etsetb-23ts-p2-moore2dff` (`DD_ExF_23ts.pdf` p. 2): **`coincide`** tras ajustes (2 DFF Moore `q1`/`q0` + 7 puertas + 7 pentágonos; 5/5 ecuaciones oficiales exactas).
+    - `etsetb-26ps-p1d-onehot4dff` (`DD_ExF_26ps_teoria_v10.pdf` p. 5): **`coincide`** en primera pasada sin ajustar (4 DFF *one-hot* `S0`..`S3` + DEMUX 1:2 + NOR/NOT + `LD2`/`LD4`/`LD5`).
+  - Con R17 (4/4), **esquemas secuenciales impresos** sube de `5/9` (55,6 %) a **`9/13` (69,2 %)**; R8 (UCI) no pudo descargarse en local por timeout de `cecs.uci.edu`.
 
 ## 4. Lo que NO está demostrado (ni hecho)
 
