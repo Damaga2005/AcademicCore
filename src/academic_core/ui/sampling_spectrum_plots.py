@@ -184,7 +184,7 @@ def export_sampling_spectrum_svg(
     y0 = mt + ph
     has_aliasing = fs < 2.0 * f_max
     nyq_rate = 2.0 * f_max
-    status_txt = f"Aliasing (fs &lt; 2·f_max={nyq_rate:.1f})" if has_aliasing else f"Nyquist OK (fs &ge; 2·f_max={nyq_rate:.1f})"
+    status_txt = f"Aliasing (fs &lt; 2·f_max={nyq_rate:.1f})" if has_aliasing else f"Nyquist OK (fs &#x2265; 2·f_max={nyq_rate:.1f})"
     status_col = f"{_C.error_ink}" if has_aliasing else f"{_C.success_ink}"
 
     svg = [
