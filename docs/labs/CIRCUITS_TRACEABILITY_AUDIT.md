@@ -346,3 +346,29 @@ Por tanto, el resultado correcto no es «260 funciones certificadas». Es «260 
 - Se crea un ledger de auditoría derivado de las 260 filas existentes; no se modifica la matriz generada ni sus datos fuente.
 - Los campos POR AUDITAR significan que la matriz base no contiene esa evidencia por ítem; no afirman que la capacidad no exista.
 - No se cambian estados de gates, código, tests ni CI.
+
+
+## 8. Segunda pasada: calidad real de las evidencias
+
+### 8.1 Qué hace exactamente el generador de la matriz
+- `tests/circuits_matriz_logica.py` analiza el spec, resuelve los símbolos y verifica por AST que cada nombre sea una función/clase de nivel superior.
+- La relación con pruebas se obtiene por búsqueda textual del nombre del símbolo y del módulo dentro del fichero de test. **No analiza si la prueba invoca el símbolo, qué argumentos usa ni qué resultado aserta.**
+- Para métodos genéricos `metodo_*` la regla es aún más débil: basta con que el fichero de prueba mencione/importa el módulo. El propio generador lo documenta y `test_los_metodos_de_ci1_se_enlazan_por_importar_el_modulo` fija esa convención.
+- El indicador de oráculo se calcula únicamente por palabras del nombre del fichero (`oraculo`, `ngspice`, `verific`, `auditoria`, `canonic`). No inspecciona el cuerpo del test ni demuestra independencia.
+- Por tanto, 260/260 significa «enlace por nombre existente + referencia textual en tests», no «260 ítems ejecutados, asertados y contrastados con oráculo».
+
+### 8.2 Evidencia visual e instrumental que sí existe
+- CI-7 tiene una matriz separada y mucho más específica: `CIRCUITS_CI7_MATRIX.md` enumera detalles por gráfica/instrumento, describe código, pruebas y límites, y define «hecho» como código + prueba con oráculo independiente dentro del alcance declarado.
+- Esa matriz declara 57 filas y un cierre **parcial**, con elementos fuera de alcance y un aspecto «no verificable aquí» (pantalla real, lector de pantalla, CI GitHub). Sus notas históricas contienen recuentos de distintas olas; hay que tomar el resumen final y no mezclar snapshots intermedios.
+- El estado CI-7 no debe inferirse de la matriz de 260 CI-*: son catálogos con granularidades distintas.
+
+### 8.3 Estado de las fases y oráculos externos
+- `CIRCUITS_LAB.md` mantiene CI-6 cerrada con desviaciones y sin CI de GitHub; `GATE-CIRCUITS-LAB-CI6-CIERRE-2.md` registra 13 casos externos ngspice omitidos en la ejecución documentada por no estar disponible el backend en esa máquina, y conserva comparaciones históricas con ngspice 42/47. No debe describirse como contraste externo universal repetido en cada entorno.
+- CI-7 también se documenta como cierre con desviaciones y CI GitHub no ejecutada.
+- La matriz 260 no sustituye los gates por fase: el estado de una fase puede ser «en curso», «cerrada con desviaciones», «parcial» o «sin empezar» aunque todos sus CI-ID estén enlazados.
+
+### 8.4 Qué falta para convertir enlaces en cobertura verificable
+1. Para cada CI-ID, añadir prueba(s) concretas con llamada ejecutable y aserciones observables; diferenciar import-only, smoke, unit, property, regression y end-to-end.
+2. Enlazar oráculos por función/clase y por caso, no por nombre de fichero.
+3. Registrar si el oráculo es analítico cerrado, implementación independiente, simulador externo, medida experimental o golden oficial; documentar versión, unidades, tolerancia y fuente.
+4. Vincular CI-ID a servicio, widget/acción, modelo de vista y renderer; conservar los límites de las matrices CI-6/CI-7/CI-15/CI-16.
