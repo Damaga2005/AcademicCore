@@ -754,11 +754,11 @@ def _puntos(b, g: int, *, escaneo: bool = False) -> list[tuple[int, int, int]]:
     k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (d, d))
     m = cv2.erode(b, k)
     _n, _lab, st, cen = cv2.connectedComponentsWithStats(m, connectivity=8)
-    lim = 6 * g if escaneo else 4 * g
+    lim = 6 * g
     out = []
     for (x, y, w, h, _a), (cx, cy) in zip(st[1:], cen[1:]):
         if w <= lim and h <= lim and max(w, h) >= 3:
-            if escaneo and max(w, h) > 4 * g and min(w, h) <= 4 * g:
+            if max(w, h) > 4 * g and min(w, h) <= 3 * g:
                 continue
             out.append((round(cx), round(cy), int(max(w, h) // 2 + g)))
     if escaneo:
@@ -1358,6 +1358,8 @@ def _rotulos(gris, g: int, lab, pequenas, cancelacion) -> list[Rotulo]:
                 texto, conf = otro, 0.0
         if texto.endswith(",") and "(" not in texto:
             texto = texto.rstrip(",")  # coma de un trozo de cable pegado al rotulo (ETSETB 3.1)
+        if texto.endswith(")") and "(" not in texto:
+            texto = texto.rstrip(")")  # paréntesis sin abrir de un subíndice/trazo roto (ETSETB T3-24)
         if (len(p) >= 2 and texto and texto[-1] in 'lIioO'
                 and (p[-1].y0 > p[0].y0 or p[-1].y1 > p[0].y1 + 1)
                 and p[-1].y1 >= p[0].y1 - max(2, (p[0].y1 - p[0].y0) // 4)):
@@ -1542,7 +1544,7 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
         marcos.append(Marco(V.Caja(c.x0 - g, c.y0 - g, c.x1 + g, c.y1 + g), texto, conf, simbolos))
         # fuera el marco y su interior (los cables llegan hasta el borde; +2 px con g>=3 por
         # bordes en negrita de biestables vectoriales más gruesos que el trazo de los cables)
-        pm = g + 2 if g >= 3 else g
+        pm = g + 2 if g >= 3 else g + 1
         sin_marcos[max(0, c.y0 - pm):c.y1 + pm + 1, max(0, c.x0 - pm):c.x1 + pm + 1] = 0
     # un cuerpo cuyo centro cae dentro de un marco ya leído (p. ej. el triángulo de reloj
     # dentro de un biestable D) no es una puerta independiente

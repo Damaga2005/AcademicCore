@@ -374,7 +374,8 @@ def simbolo_por_perfil(f: FormaE, arco: bool = False) -> str | None:
 #: nombres de los pines (también los IEC 60617: «1D», «C1»)
 _BIESTABLE_EDITOR = {"DFF": "DFF", "TFF": "TFF", "JKFF": "JKFF", "SRFF": "SRFF"}
 _PIN_DATO = {"D": "D", "1D": "D", "T": "T", "1T": "T", "J": "J", "1J": "J", "K": "K", "1K": "K",
-             "S": "S", "1S": "S", "R": "R", "1R": "R"}
+             "S": "S", "1S": "S", "R": "R", "1R": "R",
+             **{f"{p}{i}": p for p in "DTJK" for i in range(8)}}
 _PIN_RELOJ = frozenset({"CLK", "CK", "CP", "C", "C1", ">", "CLOCK"})
 _PIN_HABILITA = frozenset({"G", "EN", "E"})
 _PIN_Q = frozenset({"Q", "Q'", "QN", "/Q", "~Q", "NQ", "Q̄"})
@@ -438,6 +439,12 @@ def biestable_por_texto(texto: str) -> tuple[str, tuple[str, ...]] | None:
         # una R a secas junto a un D (sin una S que la haga dato de un SR) es el reset
         # asincrono del DFF (simbolo IEC; medido en el Exercici 3.1 de ETSETB, res. 16)
         return "DFF", ("D", "CLK", "CLR")
+    if datos == {"D", "S"} and reloj:
+        # una S a secas junto a un D es el preset (Set) asíncrono del DFF (p. ej. estado
+        # inicial one-hot en ETSETB Tema 3 T3-26)
+        return "DFF", ("D", "CLK", "PRE")
+    if datos == {"D", "S", "R"} and reloj:
+        return "DFF", ("D", "CLK", "PRE", "CLR")
     if datos == {"D"} and reloj:
         return "DFF", ("D", "CLK")
     if datos == {"D"} and habilita:
