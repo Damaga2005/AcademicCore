@@ -133,12 +133,17 @@ class DigitalDesign:
             if key not in new or new[key] not in ("LOW", "HIGH"):
                 raise _bad(f"{key} debe ser LOW o HIGH")
         for key in ("start", "period", "step"):
+            if key not in new:
+                raise _bad(f"{key} es obligatorio")
             value = _dec(new[key], key)
             if key != "start" and value <= 0:
                 raise _bad(f"{key} debe ser > 0")
         if new["mode"] == "toggle":
+            if "count" not in new:
+                raise _bad("count es obligatorio")
             new["count"] = _count(new["count"])
-        if new["mode"] == "pattern" and not re.fullmatch(r"[HLhl01]{1,64}", str(new["states"])):
+        if new["mode"] == "pattern" and (
+                "states" not in new or not re.fullmatch(r"[HLhl01]{1,64}", str(new["states"]))):
             raise _bad("el patrón usa H/L (o 1/0), de 1 a 64 símbolos")
         e.update(new)
 
