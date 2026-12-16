@@ -136,3 +136,14 @@ def test_stimulus_json_roundtrip_rejects_invalid_logic_level():
     doc["elements"][eid]["first"] = "MAYBE"
     with pytest.raises(ValidationError, match="first"):
         DigitalDesign.from_json(json.dumps(doc))
+
+
+@pytest.mark.parametrize("field", ["mode", "initial", "first", "start", "period", "step"])
+def test_stimulus_json_rejects_missing_required_fields(field):
+    import json
+    d = DigitalDesign()
+    eid = d.add_input()
+    doc = json.loads(d.to_json())
+    del doc["elements"][eid][field]
+    with pytest.raises(ValidationError):
+        DigitalDesign.from_json(json.dumps(doc))
