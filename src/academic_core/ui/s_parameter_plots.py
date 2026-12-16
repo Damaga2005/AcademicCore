@@ -297,12 +297,12 @@ def export_s_parameters_svg(
     badge_x = width - bw - 12
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}f" rx="6" ry="6" fill="{_C.card}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="6" ry="6" fill="{_C.card}" stroke="{_C.hairline}" stroke-width="1"/>',
         f'<text x="12" y="22" fill="{_C.ink}" font-size="11" font-weight="bold">Paràmetres S (S11 Reflexió &amp; S21 Transmissió)</text>',
-        f'<rect x="{badge_x}" y="8" width="{bw}f" height="20" rx="4" ry="4" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
-        f'<text x="{badge_x + bw/2.0:.1f}f" y="22" fill="{_C.accent}" font-size="9" font-weight="bold" text-anchor="middle">{dip_text}</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<rect x="{badge_x}" y="8" width="{bw}" height="20" rx="4" ry="4" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<text x="{badge_x + bw/2.0:.1f}" y="22" fill="{_C.accent}" font-size="9" font-weight="bold" text-anchor="middle">{dip_text}</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
     ]
 
     for db_lvl in (-50.0, -40.0, -30.0, -20.0, -10.0, 0.0):
@@ -310,7 +310,7 @@ def export_s_parameters_svg(
         stroke_color = f"{_C.error_ink}" if db_lvl == -10.0 else (f"{_C.secondary}" if db_lvl == 0.0 else f"{_C.hairline}")
         dash = ' stroke-dasharray="3,3"' if db_lvl != 0.0 else ""
         svg.append(f'<line x1="{ml}" y1="{yg:.1f}" x2="{ml + pw}" y2="{yg:.1f}" stroke="{stroke_color}"{dash}/>')
-        svg.append(f'<text x="{ml - 8}" y="{yg + 3:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="end">{int(db_lvl)} dB</text>')
+        svg.append(f'<text x="{ml - 8}" y="{yg + 3:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="end">{int(db_lvl)} dB</text>')
 
     f_div = 1e9 if f_max >= 1e9 else (1e6 if f_max >= 1e6 else 1.0)
     f_unit = "GHz" if f_max >= 1e9 else ("MHz" if f_max >= 1e6 else "Hz")
@@ -319,21 +319,21 @@ def export_s_parameters_svg(
         frac = i / 4.0
         fc = f_min + frac * (f_max - f_min)
         xg = ml + frac * pw
-        svg.append(f'<line x1="{xg:.1f}" y1="{mt}" x2="{xg:.1f}" y2="{mt + ph}f" stroke="{_C.hairline}" stroke-dasharray="2,2"/>')
-        svg.append(f'<text x="{xg:.1f}" y="{mt + ph + 16:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="middle">{fc / f_div:.2f} {f_unit}</text>')
+        svg.append(f'<line x1="{xg:.1f}" y1="{mt}" x2="{xg:.1f}" y2="{mt + ph}" stroke="{_C.hairline}" stroke-dasharray="2,2"/>')
+        svg.append(f'<text x="{xg:.1f}" y="{mt + ph + 16:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="middle">{fc / f_div:.2f} {f_unit}</text>')
 
     if s21_db and len(s21_db) == len(frequencies_hz):
         pts21 = " ".join(f"{sx(f):.1f},{sy(v):.1f}" for f, v in zip(frequencies_hz, s21_db))
-        svg.append(f'<polyline points="{pts21}f" fill="none" stroke="{_C.warning_ink}" stroke-width="1.8"/>')
+        svg.append(f'<polyline points="{pts21}" fill="none" stroke="{_C.warning_ink}" stroke-width="1.8"/>')
 
     if s11_db and len(s11_db) == len(frequencies_hz):
         pts11 = " ".join(f"{sx(f):.1f},{sy(v):.1f}" for f, v in zip(frequencies_hz, s11_db))
-        svg.append(f'<polyline points="{pts11}f" fill="none" stroke="{_C.accent}" stroke-width="2.2"/>')
+        svg.append(f'<polyline points="{pts11}" fill="none" stroke="{_C.accent}" stroke-width="2.2"/>')
 
     if min_s11_point:
         xd = sx(min_s11_point[0])
         yd = sy(min_s11_point[1])
-        svg.append(f'<circle cx="{xd:.1f}" cy="{yd:.1f}f" r="4" fill="{_C.accent}" stroke="{_C.card}" stroke-width="1.5"/>')
+        svg.append(f'<circle cx="{xd:.1f}" cy="{yd:.1f}" r="4" fill="{_C.accent}" stroke="{_C.card}" stroke-width="1.5"/>')
 
     svg.append("</svg>")
     return "\n".join(svg)
