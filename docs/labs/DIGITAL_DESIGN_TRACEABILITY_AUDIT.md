@@ -102,3 +102,38 @@ Eso respalda el alcance F8-Q, que incluye:
 - Auditoría documental/estática y nuevo ledger; no cambia el motor ni el gate F8-Q.
 - No se ejecutaron tests ni CI.
 - «No acreditada» significa que no se encontró evidencia suficiente en la documentación/código inspeccionados; no es una afirmación metafísica de inexistencia en cualquier rama no fusionada.
+
+
+## 8. Segunda pasada: integración y calidad de pruebas
+
+### 8.1 Corrección de un hallazgo anterior
+La primera versión de esta auditoría decía que el flujo de simulación de circuitos arbitrarios no estaba integrado. Esa afirmación era demasiado amplia y se corrige aquí:
+- `DigitalAnalysisService.register_design()` valida el diseño con `build()`, crea una copia aislada mediante JSON y lo registra como `usr:<nombre>`.
+- `_circuit()` reconstruye el `DigitalCircuit` del diseño registrado; `capture()` lo envía a `LogicAnalyzer`.
+- `DigitalEditorPage.apply()` emite la clave para que el selector del analizador la ofrezca.
+- `tests/test_digital_editor.py` contiene una prueba de medio sumador que captura y verifica replay, y una prueba de integración con `AcademicMainWindow` que aplica un diseño, lo selecciona y captura desde la UI.
+- Por tanto, la simulación de diseños combinacionales dibujados **sí está integrada** en el alcance del motor F8-Q.
+
+### 8.2 Persistencia y alcance del editor
+- El editor permite guardar/abrir JSON `digital-design/1` mediante diálogos locales; el test cubre round-trip y rechazo de JSON/schema inválidos.
+- No se ha acreditado integración con la persistencia de proyectos académicos, versionado de diseños, historial de ejercicios o sincronización entre dispositivos. Es persistencia local de fichero.
+- Límites observados: 64 elementos, aridad máxima 8, siete tipos de puerta más INPUT; no hay biblioteca MSI, buses, terminales de salida dedicados ni editor con el conjunto avanzado del spec.
+
+### 8.3 Robustez de entradas del formato
+`DigitalDesign.set_stimulus()` valida el modo, los números temporales, el recuento de estímulos toggle y el alfabeto de patrones. Sin embargo:
+- no valida que `initial` y `first` sean exactamente LOW/HIGH; otros valores se interpretan silenciosamente como LOW al construir el circuito;
+- `count` se convierte con `int()` sin normalizar todos los errores a `ValidationError`, y no se valida con la misma regla en modos const/pattern;
+- las coordenadas y otros campos cargados del JSON merecen un esquema estricto adicional.
+Estas son brechas de validación del editor, no fallos demostrados del simulador F8-Q.
+
+### 8.4 Verificación: separar tres preguntas
+1. **¿La traza se reproduce?** Sí: F8-Q Q4 verifica serialización/replay/digest y la UI presenta la captura.
+2. **¿El circuito implementa la tabla de verdad esperada?** No hay todavía un verificador general de equivalencia circuito↔expresión/circuito↔circuito para el laboratorio completo.
+3. **¿El procedimiento algebraico es correcto y está demostrado?** No está acreditado un motor de leyes de Boole con certificado de cada paso.
+La prueba `verify()` de `DigitalAnalysisService` pertenece al punto 1, no sustituye 2 ni 3.
+
+### 8.5 Suite observada
+`tests/test_digital_editor.py` contiene seis pruebas: rechazo de diseños incompletos, reglas de edición, JSON round-trip, captura/replay de medio sumador, gestos del lienzo y flujo integrado en la ventana principal. Es evidencia de integración real, pero no una suite de equivalencia lógica, álgebra, lógica secuencial o DRC avanzado.
+
+### 8.6 Documentación F8-Q desactualizada
+`GATE-F8Q-FINAL.md` todavía afirma en sus limitaciones que la UI solo captura cuatro demos y que hace falta un editor. Esa frase describe el estado anterior a la extensión del editor digital. Se añade una nota de supersesión con las pruebas actuales; no se reescribe retroactivamente la certificación histórica Q7.
