@@ -162,3 +162,54 @@ def test_stimulus_json_rejects_missing_mode_specific_fields(field):
     del doc["elements"][eid][field]
     with pytest.raises(ValidationError, match=field):
         DigitalDesign.from_json(json.dumps(doc))
+
+
+@pytest.mark.parametrize("coord", [True, "12", float("nan"), float("inf")])
+def test_design_rejects_invalid_coordinates(coord):
+    d = DigitalDesign()
+    with pytest.raises(ValidationError, match="x"):
+        d.add_input(x=coord)
+    eid = d.add_input()
+    with pytest.raises(ValidationError, match="y"):
+        d.move(eid, 0, coord)
+
+
+@pytest.mark.parametrize("pin", [True, 1.5, "0", -1])
+def test_connect_rejects_non_integer_pin_without_mutating_wires(pin):
+    d = DigitalDesign()
+    source = d.add_input()
+    gate = d.add_gate("AND")
+    before = list(d.wires)
+    with pytest.raises(ValidationError, match="pin"):
+        d.connect(source, gate, pin)
+    assert d.wires == before
+
+
+@pytest.mark.parametrize("payload", [
+    [],
+    {"schema": "digital-design/1", "name": "x", "elements": [], "wires": []},
+    {"schema": "digital-design/1", "name": "x", "elements": {}, "wires": [], "extra": 1},
+])
+def test_from_json_rejects_invalid_root_and_container_shapes(payload):
+    import json
+    with pytest.raises(ValidationError):
+        DigitalDesign.from_json(json.dumps(payload))
+
+
+def test_from_json_rejects_duplicate_destination_pin():
+    import json
+    d = DigitalDesign()
+    a, b = d.add_input(), d.add_input()
+    gate = d.add_gate("AND")
+    doc = json.loads(d.to_json())
+    doc["wires"] = [[a, gate, 0], [b, gate, 0]]
+    with pytest.raises(ValidationError, match="duplicado"):
+        DigitalDesign.from_json(json.dumps(doc))
+
+
+@pytest.mark.parametrize("arity", [True, 1.5, "2", None])
+def test_set_arity_rejects_coercible_non_integer_values(arity):
+    d = DigitalDesign()
+    gate = d.add_gate("AND")
+    with pytest.raises(ValidationError, match="entero"):
+        d.set_arity(gate, arity)
