@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-16 — AerospaceLab: auditoría documental cruzada y síntesis de cobertura al día (288ª capa)
+
+- RECON↔matriz sin diferencias (35/35), conteos de certificación exactos (87+44 OFICIAL, 51+14 pendientes) y síntesis de COVERAGE reescrita a la capa 288 (fuera el conteo en palabra que derivaba). Solo docs. Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-16 — AerospaceLab: sincronización documental con las capas 263-286 (287ª capa)
 
 - LAB/RECON al día: AP8/AE8 ya no figuran como excluidos (embebidos desde la 263), halo ya no figura retirado (resuelto en la 266/276), AE-SIM-001 ya no figura PARCIAL en la nota de AE-OPS-001, y las evidencias de cabecera reflejan flota/bibliotecas/US76/perfil de viento/ToF/DVB-S2/campaña/rango GNSS/factibilidad DTN/telemetría ops. Solo docs; matriz 26/5/3/1 y puertas sin cambios (14 + 51).
