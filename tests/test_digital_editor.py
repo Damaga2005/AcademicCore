@@ -99,3 +99,40 @@ def test_panel_lists_and_captures_a_drawn_circuit(qtbot, tmp_path, monkeypatch):
     panel.start_capture()
     qtbot.waitUntil(lambda: panel.state.value != "RUNNING", timeout=20000)
     assert panel.view is not None and panel.view.status == "CAPTURED"
+
+
+@pytest.mark.parametrize("field,value", [
+    ("initial", "INVALID"), ("initial", "1"), ("first", "invalid"), ("first", ""),
+])
+def test_stimulus_rejects_unknown_logic_levels(field, value):
+    d = DigitalDesign()
+    eid = d.add_input()
+    with pytest.raises(ValidationError, match=field):
+        d.set_stimulus(eid, **{field: value})
+
+
+@pytest.mark.parametrize("count", [0, -1, 1001, "1.5", "bad", True, 1.0, None])
+def test_toggle_stimulus_rejects_non_integer_or_out_of_range_count(count):
+    d = DigitalDesign()
+    eid = d.add_input()
+    with pytest.raises(ValidationError, match="count"):
+        d.set_stimulus(eid, count=count)
+
+
+def test_stimulus_invalid_update_is_atomic():
+    d = DigitalDesign()
+    eid = d.add_input()
+    before = dict(d.elements[eid])
+    with pytest.raises(ValidationError):
+        d.set_stimulus(eid, first="MAYBE", count="oops")
+    assert d.elements[eid] == before
+
+
+def test_stimulus_json_roundtrip_rejects_invalid_logic_level():
+    import json
+    d = DigitalDesign()
+    eid = d.add_input()
+    doc = json.loads(d.to_json())
+    doc["elements"][eid]["first"] = "MAYBE"
+    with pytest.raises(ValidationError, match="first"):
+        DigitalDesign.from_json(json.dumps(doc))
