@@ -60,7 +60,7 @@ def _unidad_segura(unidad: str | None):
         return None
     try:
         return parse_unidad(unidad)
-    except (TypeError, ValueError, OverflowError):
+    except (AttributeError, TypeError, ValueError, OverflowError):
         return None
 
 def diagnosticar(referencia: ResultadoFisica, respuesta: dict,
