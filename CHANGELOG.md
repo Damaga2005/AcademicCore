@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-16 — Documentos maestros: resumen de pendientes (Señales, Circuitos, Física, Diseño Digital)
+
+- **Solo documentación; no se ejecutó la suite completa ni CI de GitHub.**
+- Añadida a `SIGNALS_LAB.md`, `CIRCUITS_LAB.md`, `PHYSICS_LAB.md` y `DIGITAL_DESIGN_LAB.md` una sección final «Registro consolidado de pendientes (resumen, 2026-12-16)» con una tabla ID → bloque → pendiente principal, enlazada a los registros `*_PENDING_GAPS.md` y `*_TRACEABILITY_AUDIT.md`. El detalle completo sigue en los registros para no duplicar la fuente de verdad.
+- Checks: comprobación de enlaces internos (0 rotos) y 52 tests dirigidos de Circuitos (catálogo CI-9/11 y CI-R sin referencias) en verde, porque `CIRCUITS_LAB.md` es entrada de esos tests.
+
 ## 2026-12-16 — Señales, Circuitos, Física y Diseño Digital: registros de pendientes y auditorías de trazabilidad
 
 - **Solo documentación; no se ejecutó la suite completa ni CI de GitHub en esta revisión, y no se declara certificación nueva.**
