@@ -533,8 +533,20 @@ def _segmentos(b, g: int, largo: int, largo_v: int | None = None, anillos=(), pu
                                      and ay - ar - g <= py <= ay + ar + g
                                      for ax, ay, ar in (*anillos, *puntos))]
                 if not libres:
-                    continue
-                medidos = gruesos[libres]
+                    # todo el trozo cae dentro de puntos o burbujas. Si es solo por un
+                    # punto de union, es el cable que pasa por el (medido: trozo sobre
+                    # el punto de (225,202) en ETSETB 3.1, res. 16); si una burbuja lo
+                    # cubre entero, es el arco de la burbuja, no un cable (UCSD hw3 P4)
+                    fuera_anillos = any(
+                        not any(ax - ar - g <= px <= ax + ar + g
+                                and ay - ar - g <= py <= ay + ar + g
+                                for ax, ay, ar in anillos)
+                        for px, py in pts)
+                    if not fuera_anillos:
+                        continue
+                    medidos = gruesos
+                else:
+                    medidos = gruesos[libres]
             else:
                 medidos = gruesos
             if float(np.median(medidos)) > 3 * g:
@@ -723,15 +735,23 @@ def _puntos(b, g: int) -> list[tuple[int, int, int]]:
     _n, _lab, st, cen = cv2.connectedComponentsWithStats(m, connectivity=8)
     out = []
     for (x, y, w, h, _a), (cx, cy) in zip(st[1:], cen[1:]):
-        if w <= 4 * g and h <= 4 * g and max(w, h) >= 3:
+        if w <= 6 * g and h <= 6 * g and max(w, h) >= 3:
+            # un punto de impreso con trazo fino medido deja un residuo mayor que 4
+            # trazos (medido: 10x11 con g=2 en ETSETB 3.1, res. 16): solo vale si es
+            # casi cuadrado en las dos dimensiones; un resto de cable o de borde no
+            if max(w, h) > 4 * g and min(w, h) <= 4 * g:
+                continue
             out.append((round(cx), round(cy), int(max(w, h) // 2 + g)))
     # con trazo fino, el cruce de dos cables deja un resto tras la erosión que parece un
     # punto pequeño (medido a escala 1,75) y uniría dos redes: solo valen los puntos del
     # tamaño de los mayores (los de unión; los de los pines son menores y no hacen falta)
-    grande = max((r for _x, _y, r in out), default=0)
+    grande = max((int(max(w, h) // 2 + g) for (x, y, w, h, _a) in st[1:]
+                  if w <= 4 * g and h <= 4 * g and max(w, h) >= 3), default=0)
+    if not grande:
+        grande = max((r for _x, _y, r in out), default=0)
     # un nudo dibujado a mano deja un residuo menor que el de un punto impreso
     # (medido: 8 frente a 12 en img-002 de Wellesley); el cruce de trazo fino, mucho menor
-    return [p for p in out if 2 * p[2] >= grande]
+    return [p for p in out if 2 * p[2] > grande]
 
 
 def _fraccion(b, cx: float, cy: float, r: float) -> float:
@@ -1101,8 +1121,16 @@ def _rotulos(gris, g: int, lab, pequenas, cancelacion) -> list[Rotulo]:
     cv2, np = V._cv()
     cajas = sorted((c for _k, c in pequenas), key=lambda c: c.x0)
     rayas = [c for c in cajas if c.y1 - c.y0 <= 2 * g + 1 and c.x1 - c.x0 >= 3 * g]
-    letras = [c for c in cajas if c not in rayas]
     ks = {c: k for k, c in pequenas}
+    def _trozo_vertical(c):
+        # un escalon recto de un cable (5 px de ancho con g=2, medido en ETSETB 3.1:
+        # la salida del AND inferior) no es una letra: barra vertical del grosor del
+        # trazo, con tinta en casi todas sus filas
+        if c.x1 - c.x0 > 2 * g + 1 or c.y1 - c.y0 < 4 * g:
+            return False
+        m = lab[c.y0:c.y1, c.x0:c.x1] == ks[c]
+        return bool(m.size and m.mean() >= 0.4 and (m.sum(axis=1) > 0).mean() >= 0.9)
+    letras = [c for c in cajas if c not in rayas]
     # un subindice pegado a su letra (medido: «x1»/«x2» renderizados con pdftoppm en
     # ETSETB DD_ExF_23ps, donde el antialiasing une los glifos) es una componente
     # ancha con un valle de tinta en la parte baja: se parte en dos por el valle
@@ -1156,6 +1184,10 @@ def _rotulos(gris, g: int, lab, pequenas, cancelacion) -> list[Rotulo]:
     alto_letra = grandes[len(grandes) // 2] if grandes else (altos[len(altos) // 2] if altos else 0)
     out = []
     for p in palabras:
+        if len(p) == 1 and _trozo_vertical(p[0]):
+            continue            # un trozo recto de cable suelto, no una letra (ver arriba)
+        if len(p) >= 2 and sorted((partidas[id(q)] if id(q) in partidas else lab[q.y0:q.y1, q.x0:q.x1] == ks[q]).mean() for q in p)[len(p) // 2] < 0.28:
+            continue            # trozos de trazo (punta de pentagono + punto) leidos como palabra (ETSETB 3.1)
         if cancelacion is not None:
             cancelacion.comprobar()
         x0, y0 = min(q.x0 for q in p), min(q.y0 for q in p)
@@ -1243,6 +1275,8 @@ def _rotulos(gris, g: int, lab, pequenas, cancelacion) -> list[Rotulo]:
             otro = _LIMPIA_ROTULO.sub("", "".join(q.texto for q in ps))
             if otro[:1].isalpha():
                 texto, conf = otro, 0.0
+        if texto.endswith(",") and "(" not in texto:
+            texto = texto.rstrip(",")  # coma de un trozo de cable pegado al rotulo (ETSETB 3.1)
         if (len(p) >= 2 and texto and texto[-1] in 'lIioO'
                 and p[-1].y0 > p[0].y0 and p[-1].y1 >= p[0].y1 - max(2, (p[0].y1 - p[0].y0) // 4)):
             # subíndice leído como letra: el «1» fino es «l»/«i» y el «0» es «o»
@@ -1311,13 +1345,15 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
     """Geometría del esquema: marcos con su texto, segmentos, puntos, anillos y, si se da
     ``es_cuerpo`` (``Forma`` → bool), cuerpos de puertas de forma distintiva y rótulos."""
     cv2, np = V._cv()
-    foto = float(((gris >= 100) & (gris <= 210)).mean()) > 0.5
+    frac_gris = float(((gris >= 100) & (gris <= 210)).mean())
+    foto = frac_gris > 0.5
     bc_burbujas = None
     if foto:
         # foto de papel (lapiz o boli sobre papel gris, no fondo blanco): umbral
         # adaptativo y cierre para coser los trazos rotos antes de binarizar
         # (medido: fotos de Wellesley CS 240, grises medios 0,97-1,00 frente a
-        # escaneos impresos < 0,03)
+        # escaneos impresos <= 0,03; paginas escaneadas de libro, 0,07-0,08,
+        # con cables que la banda <128 rompe: medido en ETSETB 3.1, res. 16)
         bw = cv2.adaptiveThreshold(gris, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
                                    cv2.THRESH_BINARY, 51, 15)
         k5 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
@@ -1327,6 +1363,20 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
         gris = 255 - cv2.morphologyEx(255 - bw, cv2.MORPH_CLOSE, k5, iterations=2)
     b = (gris < 128).astype(np.uint8)
     g = _grosor(b)
+    # pagina escaneada (gris medio entre 0,06 y 0,5: los impresos vectoriales dan
+    # <=0,03 y las fotos a mano >=0,96): cables que la banda <128 rompe
+    # (medido: ETSETB 3.1, res. 16, cable x roto en 82 px). La banda adaptativa
+    # cerrada se usa solo para puntos y segmentos; marcos, cuerpos, rotulos y
+    # burbujas siguen en la banda normal (el cierre funde las letras de las
+    # cajas de biestable con el borde y los marcos desaparecen)
+    banda_seg = None
+    g_seg = g
+    if not foto and frac_gris > 0.06:
+        bw_s = cv2.adaptiveThreshold(gris, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+                                     cv2.THRESH_BINARY, 51, 15)
+        banda_seg = (255 - bw_s).astype(np.uint8)  # sin cierre: soldaria un rotulo con su cable cercano (medido: subindice D1 en ETSETB 3.1)
+        banda_seg = (banda_seg > 0).astype(np.uint8)
+        g_seg = _grosor(banda_seg) or g
     marcos_c = _marcos(b, g)
     cuerpos: list[Cuerpo] = []
     marcos_c += [c for c in _redondos((gris < UMBRAL_FORMAS).astype(np.uint8), g)
@@ -1428,13 +1478,22 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
         for bb in _burbujas_entrada(bc_burbujas, g, cu):
             if not any(abs(bb[0] - a[0]) <= bb[2] + a[2] and abs(bb[1] - a[1]) <= bb[2] + a[2] for a in anillos):
                 anillos.append(bb)
-    puntos = _puntos(b, g)
+    puntos = _puntos(b, g)  # en la banda normal: con el trazo de la adaptativa (medido g=5) la erosion se come los puntos
+    sin_seg = banda_seg.copy() if banda_seg is not None else None
+    if sin_seg is not None:
+        for m in marcos:
+            sin_seg[max(0, m.caja.y0 - g_seg):m.caja.y1 + g_seg, max(0, m.caja.x0 - g_seg):m.caja.x1 + g_seg] = 0
+        for cu in cuerpos:
+            k = cu.caja
+            sin_seg[max(0, k.y0 - g_seg):k.y1 + g_seg + 1, max(0, k.x0 - g_seg):k.x1 + g_seg + 1] = 0
     de_hough = set(anillos)
     anillos += [a for a in _burbujas_por_tamano(b, g, marcos)
                 if not any(abs(a[0] - o[0]) <= 2 * g and abs(a[1] - o[1]) <= o[2] + a[2] for o in anillos)]
     for x, y, r in anillos:
         rr = r if (x, y, r) in de_hough else min(r, 3 * g)   # el radio de tamaño puede pasarse
         cv2.circle(sin_marcos, (x, y), rr + g // 2 + 1, 0, -1)
+        if sin_seg is not None:
+            cv2.circle(sin_seg, (x, y), rr + g_seg // 2 + 1, 0, -1)
     rotulos: list[Rotulo] = []
     if es_cuerpo is not None:
         fuera = [(k, c) for k, c in pequenas
@@ -1446,9 +1505,25 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
         rotulos = _rotulos(gris, g, lab, fuera, cancelacion)
         for k, _c in fuera:
             sin_marcos[lab == k] = 0
+            if sin_seg is not None:
+                _cx, _cy = (_c.x0 + _c.x1) // 2, (_c.y0 + _c.y1) // 2
+                _en_rotulo = any(r.caja.x0 <= _cx <= r.caja.x1 and r.caja.y0 <= _cy <= r.caja.y1 for r in rotulos)
+                # una barra vertical que no forma parte de ningun rotulo es un trozo de
+                # cable descartado como letra (medido: escalon del AND intermedio en
+                # ETSETB 3.1, leido «I»): no se borra de la banda de segmentos
+                if not _en_rotulo and ((_c.x1 - _c.x0 <= 2 * g + 1 and _c.y1 - _c.y0 >= 4 * g)
+                                   or (lab[_c.y0:_c.y1, _c.x0:_c.x1] == k).mean() < 0.28):
+                    pass
+                else:
+                    # la banda adaptativa es mas gruesa que la mascara <200: se dilata
+                # 2 px para que no queden restos de glifos como segmentos (ETSETB 3.1)
+                    sin_seg[cv2.dilate((lab == k).astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)), iterations=2) > 0] = 0
     # un cable horizontal corto tras una burbuja (medido en UW CSE 369: g + 3) sí cuenta; un
     # tramo vertical tan corto es el arco trasero de una XOR ANSI (medido: escala 2,5)
-    segs = _segmentos(sin_marcos, g, largo=max(g + 3, 6), largo_v=max(2 * g + 2, 6), anillos=anillos, puntos=puntos)
+    if sin_seg is not None:
+        segs = _segmentos(sin_seg, g_seg, largo=max(g_seg + 3, 6), largo_v=max(2 * g_seg + 2, 6), anillos=anillos, puntos=puntos)
+    else:
+        segs = _segmentos(sin_marcos, g, largo=max(g + 3, 6), largo_v=max(2 * g + 2, 6), anillos=anillos, puntos=puntos)
     constantes = _constantes(bc, segs, g) if es_cuerpo is not None else []
     if es_cuerpo is not None:
         diags = _diagonales(sin_marcos, g)

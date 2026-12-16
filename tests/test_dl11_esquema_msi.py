@@ -134,6 +134,7 @@ def test_pin_asincrono(palabra, esperado):
     ("PRE D Q CLK Q CLR", ("DFF", ("D", "CLK", "PRE", "CLR"))),
     ("J K CLK Q /PR /CLR", ("JKFF", ("J", "CLK", "K", "PRE'", "CLR'"))),
     ("D CLK Q CLR'", ("DFF", ("D", "CLK", "CLR'"))),
+    ("D Q > R", ("DFF", ("D", "CLK", "CLR"))),  # la R IEC junto a un D es el reset
     ("D G Q RST", ("DLATCH", ("D", "G", "CLR"))),
     ("D CLK Q PRE PRE", None), ("D CLK Q CLR RESET", None), ("PRE CLR", None),
 ])
@@ -146,6 +147,7 @@ def test_biestable_por_texto_con_asincronas(texto, esperado):
     ("> | D Q", ("CLK", "D")),                       # el reloj arriba: así se lee
     ("J Q | > | K Q", ("J", "CLK", "K")),
     ("CLR | D Q | >", ("D", "CLK", "CLR")),
+    ("D Q | > | R", ("D", "CLK", "CLR")),       # idem, por filas (ETSETB 3.1, res. 16)
     ("D Q CLK", None),                               # sin filas no hay orden
     ("D > | Q", None),                               # dos pines de entrada en una fila
 ])

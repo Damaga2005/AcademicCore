@@ -680,7 +680,7 @@ la prueba falla para cambiarlo a mano.
 | mapas de Karnaugh impresos | 62 | 58 | 93,5 % | llega |
 | esquemas de puertas impresos | 50 | 42 | 84,0 % | llega |
 | esquemas a mano fotografiados | 4 | 4 | 100,0 % | llega |
-| esquemas secuenciales impresos | 7 | 4 | 57,1 % | no llega |
+| esquemas secuenciales impresos | 9 | 4 | 44,4 % | no llega |
 | esquemas impresos sin ajustar (informativo) | 8 | 6 | 75,0 % |
 | mapas UW CSE 369, primera pasada sin ajustar (informativo) | 18 | 16 | 88,9 % |
 | tablas UW CSE 369 (Quiz 2), primera pasada sin ajustar (informativo) | 17 | 0 | 0,0 % |
@@ -1818,6 +1818,41 @@ Resultado: img-002 **coincide** (la B de la burbuja de entrada se detecta y AND(
 En foto, la tolerancia de adscripcion a la superficie del fondo concavo depende de quien mueve la red: 12 trazos si la raiz ya es salida de una puerta, 10 si la mueve un terminal. Medido: el cable superior de la OR final de img-004 lo mueve la NOR (driver de puerta) y llega a 52 px = 10,4 trazos de la superficie (entra con 12g); el cable espurio de img-006 lo mueve el terminal B y queda a 42 px = 10,5 trazos (fuera con 10g). En impreso no se aplica (regla de caja restaurada en 3.40).
 
 Resultado: img-004 lee y **coincide** (OR(NOR(A'+A, NAND(B,C')), B) equivale a la oficial y a B). Manuscrito fotografiado: **4/4 (100,0 %)**, llega al umbral. Queda solo secuenciales impresos sin llegar (4/7).
+
+## 3.43 Reservado 16 (libro ETSETB escaneado): ejercicios 3.1 y 3.2, ambos sin soporte
+
+Fuente: «Exercicis resolts de Disseny Digital» (ETSETB, UPC), copia escaneada del usuario
+(44 673 433 bytes, SHA-256 e9260b00e80d2845abbec74e3d166bf31b7753491f242a39ac7ebe44630aadfb;
+no se versiona). Pagina del escaneo 13: enunciados 3.1 (izquierda) y 3.2 (derecha).
+Soluciones oficiales en el mismo libro: 3.1 en la pag. 107 (ecuaciones D1 = Q1*x + Q0*x,
+D0 = Q1'*Q0'*x, z = Q1*x y tabla; las ecuaciones transcritas reproducen la tabla en las
+8 filas) y 3.2 en la pag. 109 (diagrama de estados one-hot; la prueba transcribe el
+diagrama como tabla y solo evalua sobre estados validos).
+
+Primera pasada sin ajustar (2026-12-16): 3.1 «sin soporte» (el rectangulo de biestable no
+se entendia: la R de reset asincrono del simbolo IEC se tomaba por pin de datos de un SR)
+y 3.2 «sin soporte» (un rectangulo sin entender). Sin cambiar ninguna zona.
+
+Ajustes generales del lector motivados por el caso 3.1 (todos con separador medido):
+una R a secas junto a una D con reloj es el reset asincrono del DFF (CLR sin prima);
+puntos de union casi cuadrados de hasta 6 trazos con trazo fino (residuo 10x11 con g=2),
+con el filtro relativo estricto 2r>grande (un cruce sin punto deja r=3 y un punto de
+impreso r=7 a esta escala); en _rotulos, una palabra de un solo componente que es una
+barra vertical del grosor del trazo es un trozo de cable, y una palabra de dos o mas
+componentes con relleno mediano <0,28 son trozos de trazo; la coma final espuria se
+retira antes de la conversion de subindice; en _segmentos se emite el trozo de cable
+cubierto solo por puntos de union (no el de una burbuja); modo escaneo para paginas
+con fraccion de gris medio entre 0,06 y 0,5 (impresos vectoriales <=0,03, escaneos de
+libro 0,07-0,08, fotos a mano >=0,96): la banda adaptativa sin cierre alimenta solo los
+segmentos, con los borrados de marcos/cuerpos/anillos/rotulos replicados, y los puntos
+siguen en la banda normal; en lectura, _unidos con extremos izquierdo/abajo simetricos, tolerancias de pin/salida +g, y descarte de rotulos dudosos con varios cables o con segundo nombre en una red (queda el nombre seguro y la lectura marcada dudosa).
+
+Resultado: 3.1 sigue «sin soporte», ahora en los terminales pentagonales con etiqueta
+fuera del pentagono: «clk» y «x» no llegan a adscribirse como terminales (los extremos
+del contorno del pentagono no son libres y el cable de «x» queda partido por el rotulo
+«Na» formado por trozos del propio trazo), y «rst» recibe cables a los dos lados (el
+borde inferior del pentagono de clk toca su zona). 3.2 sigue «sin soporte» (rectangulo
+de (162,184) sin entender). Secuenciales: 4/9 (44,4 %) tras catalogar ambos; no llega. La bateria completa posterior mostro 2 regresiones en el reservado 9 (LSU P3b-mux8 y Toronto Q6ii-b, atribuidas a una relajacion de junto ya revertida); queda pendiente de re-verificacion tras la reversion.
 
 ## 4. Lo que NO está demostrado (ni hecho)
 

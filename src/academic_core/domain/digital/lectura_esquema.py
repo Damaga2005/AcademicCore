@@ -425,6 +425,10 @@ def biestable_por_texto(texto: str) -> tuple[str, tuple[str, ...]] | None:
         return "TFF", ("T", "CLK")
     if datos == {"S", "R"} and reloj:
         return "SRFF", ("S", "CLK", "R")
+    if datos == {"D", "R"} and reloj:
+        # una R a secas junto a un D (sin una S que la haga dato de un SR) es el reset
+        # asincrono del DFF (simbolo IEC; medido en el Exercici 3.1 de ETSETB, res. 16)
+        return "DFF", ("D", "CLK", "CLR")
     if datos == {"D"} and reloj:
         return "DFF", ("D", "CLK")
     if datos == {"D"} and habilita:
@@ -440,6 +444,8 @@ def pines_por_filas(texto: str) -> tuple[str, ...] | None:
     entrada (no se sabe cuál va más arriba)."""
     if "|" not in texto:
         return None
+    _datos_todas = {w for fila in texto.upper().split("|") for w in fila.split() if w in _PIN_DATO}
+    r_es_reset = "D" in _datos_todas and "R" in _datos_todas and "S" not in _datos_todas
     izq: list[str] = []
     asin: list[str] = []
     for fila in texto.upper().split("|"):
@@ -448,6 +454,8 @@ def pines_por_filas(texto: str) -> tuple[str, ...] | None:
             a = pin_asincrono(w)
             if a is not None:
                 asin.append(a)
+            elif w == "R" and r_es_reset:
+                asin.append("CLR")
             elif w in _PIN_DATO:
                 en_fila.append(_PIN_DATO[w])
             elif w in _PIN_RELOJ:
@@ -603,8 +611,8 @@ def _unidos(h: SegmentoE, v: SegmentoE, puntos, t: int, rebasa: tuple[int, int, 
     x, y = v.x0, h.y0
     # la puerta solo se ensancha en los extremos libres (rebasa > 0): un extremo que ya
     # acaba en otro cable no puede rebasar hacia un tercero (medido en el test de hueco)
-    ext = [t, max(t, rebasa[1]) + (2 * t if ancha and rebasa[1] > 0 else 0),
-           max(t, rebasa[2]) + (2 * t if ancha and rebasa[2] > 0 else 0), t]
+    ext = [max(t, rebasa[0]), max(t, rebasa[1]) + (2 * t if ancha and rebasa[1] > 0 else 0),
+           max(t, rebasa[2]) + (2 * t if ancha and rebasa[2] > 0 else 0), max(t, rebasa[3])]
     if not (h.x0 - ext[0] <= x <= h.x1 + ext[1] and v.y0 - ext[2] <= y <= v.y1 + ext[3]):
         return False
     r0, r1, r2, r3 = (max(t, r) for r in rebasa)
@@ -1392,7 +1400,7 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                     and ((lado == 0 and ro.x1 - g <= x <= ro.x1 + hueco)
                          or (lado == 1 and ro.x0 - hueco <= x <= ro.x0 + g))
                     for (i, lado), (x, y) in libres.items())
-        # o encima del extremo libre de un cable vertical (una selección que baja)
+        # o encima del extremo libre de un cable vertical (una seleccion que baja)
         junto = junto or any(encima(ro, x, y) for x, y in arriba_libres.values())
         # o encima del arranque de un cable horizontal libre («Clk» sobre su linea, UCI 6.9)
         hueco_arriba = max(2 * g, ro.y1 - ro.y0) + g
@@ -1402,7 +1410,7 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
             for (i, lado), (x, y) in libres.items()
             if lado == 0 and _horizontal(segmentos[i])))
         junto = junto or any(debajo(ro, x, y) for x, y in abajo_libres.values())
-        if not junto or not ro.texto:
+        if not junto or not ro.texto or not any(c.isalnum() for c in ro.texto):
             continue                      # (un trozo de trazo sin letras no es un nombre)
         if ro.texto in ("l", "I") and not ro.raya and ro.confianza < umbral:
             elems.append(_Elem(ro.x0, ro.y0, ro.x1, ro.y1, "terminal", "1", "rotulo"))
@@ -1430,7 +1438,8 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
             for j in reparto:
                 x0s = ro.x0 + (ro.x1 - ro.x0) * j // len(nombre)
                 x1s = ro.x0 + (ro.x1 - ro.x0) * (j + 1) // len(nombre)
-                elems.append(_Elem(x0s, ro.y0, x1s, ro.y1, "terminal", nombre[j], "rotulo", ro.raya))
+                elems.append(_Elem(x0s, ro.y0, x1s, ro.y1, "terminal", nombre[j], "rotulo", ro.raya,
+                               dudoso=ro.confianza < umbral))
                 if ro.confianza < umbral:
                     dudosas.append(_m("dd.esquema.nombre_dudoso", t=ro.texto, p=ro.confianza))
             continue
@@ -1440,7 +1449,8 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
             and not any(j != i and o.x0 - t <= ex <= o.x1 + t and o.y0 - t <= ey <= o.y1 + t
                         for j, o in enumerate(segmentos) for ex, ey in _extremos(sg))
             for i, sg in enumerate(segmentos))
-        elems.append(_Elem(ro.x0, ro.y0, ro.x1, ro.y1, "terminal", nombre, "rotulo", sobre))
+        elems.append(_Elem(ro.x0, ro.y0, ro.x1, ro.y1, "terminal", nombre, "rotulo", sobre,
+                       dudoso=ro.confianza < umbral))
         if ro.confianza < umbral:
             dudosas.append(_m("dd.esquema.nombre_dudoso", t=ro.texto, p=ro.confianza))
     # burbujas: a la derecha de una puerta (salida negada) o a la izquierda (no se admite)
@@ -1534,11 +1544,11 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                     pin_negado.add((k, y))
                     usadas_in.add((k, bb))
                 elif (((el.tipo == "cuerpo" and el.fondo and foto and _junto_al_fondo(el, x, y, tol_sup))
-                        or (not (el.tipo == "cuerpo" and el.fondo and foto) and el.x0 - t <= x <= el.x0 + g))
+                        or (not (el.tipo == "cuerpo" and el.fondo and foto) and el.x0 - t - g <= x <= el.x0 + g))
                         and (tam_red[u.raiz(i)] > 1 or (s.x1 - s.x0) + (s.y1 - s.y0) >= 4 * g
                              or el.x0 - x < g)):
                     entradas_de.setdefault(k, []).append((y, u.raiz(i)))
-                elif el.x1 - g <= x <= derecha + t + (g if derecha > el.x1 else 0) and (
+                elif el.x1 - g <= x <= derecha + t + g and (
                         el.clase != "puerta" or el.tipo in ("biestable", "decodificador")
                         or abs(2 * y - el.y0 - el.y1) <= (max(2 * g, (el.y1 - el.y0) // 4)
                                                           if el.tipo == "cuerpo" else (el.y1 - el.y0) // 2)):
@@ -1669,6 +1679,12 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
         if izq and der:
             return LecturaEsquema(error=_m("dd.esquema.terminal_dos_lados", t=el.valor))
         if len(der) > 1 or len({red for _y, red in izq}) > 1:
+            if el.dudoso and el.tipo == "rotulo":
+                # un rotulo dudoso sobre varios cables es un trozo del trazo leido como
+                # palabra (medido: «Na» con 62 % en ETSETB 3.1, res. 16): se suelta y
+                # el cable sin nombre fallara cerrado si era una senal de verdad
+                avisos.append(_m("dd.esquema.rotulo_suelto", t=el.valor))
+                continue
             return LecturaEsquema(error=_m("dd.esquema.terminal_varios_cables", t=el.valor,
                                            n=max(len(der), len({red for _y, red in izq}))))
         if el.valor in CONSTANTES:
@@ -1714,6 +1730,18 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
         if len(ks) > 1:
             if all(elems[k].tipo == "rotulo" for k in ks):
                 distintos = sorted({nombres[k] for k in ks})
+                if len(distintos) > 1:
+                    # un segundo nombre dudoso en la misma red (un trozo del trazo leido
+                    # como palabra: medido «Na» con 62 % sobre el cable x en ETSETB 3.1,
+                    # res. 16, frente a la x segura) no crea una segunda entrada: se
+                    # conserva el nombre seguro y la lectura queda marcada dudosa
+                    limpios = [k for k in ks if not elems[k].dudoso]
+                    if limpios and len({nombres[k] for k in limpios}) == 1:
+                        for k in ks:
+                            if k not in limpios:
+                                avisos.append(_m("dd.esquema.rotulo_suelto", t=nombres[k]))
+                        origen[red] = limpios[:1]
+                        continue
                 if len(distintos) == 1:
                     origen[red] = ks[:1]          # el mismo rótulo de entrada, repetido
                     continue

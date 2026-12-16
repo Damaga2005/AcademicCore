@@ -40,6 +40,7 @@ import test_dl11_validacion_oficial_reservado12 as R12
 import test_dl11_validacion_oficial_reservado13 as R13
 import test_dl11_validacion_oficial_reservado14 as R14
 import test_dl11_validacion_oficial_reservado15 as R15
+import test_dl11_validacion_oficial_reservado16 as R16
 import test_dl11_validacion_oficial_uw as UW
 import test_dl11_validacion_oficial_uw_karnaugh as UWK
 import test_dl11_validacion_oficial_uw_tablas as UWT
@@ -112,8 +113,9 @@ def _tipos() -> dict[str, tuple[int, int]]:
                                        len(R15.CASOS)),
         # latches y biestables (reservado 8): un tipo aparte, no se mezcla con los combinacionales
         "esquemas secuenciales impresos": (sum(v == "coincide" for v in R8.ESTADO.values())
-                                      + sum(v == "coincide" for v in R14.ESTADO.values()),
-                                      len(R8.CASOS) + len(R14.CASOS)),
+                                      + sum(v == "coincide" for v in R14.ESTADO.values())
+                                      + sum(v == "coincide" for v in R16.ESTADO.values()),
+                                      len(R8.CASOS) + len(R14.CASOS) + len(R16.CASOS)),
     }
 
 
@@ -140,6 +142,7 @@ def _sin_ajustar() -> tuple[int, int]:
     assert all(c[0] in R13.AJUSTADOS for c in R13.EXPRESIONES)   # reservado 13: todo ajustado
     assert all(c[0] in R14.AJUSTADOS for c in R14.CASOS)   # reservado 14: todo ajustado
     assert all(c[0] in R15.AJUSTADOS for c in R15.CASOS)   # reservado 15: todo ajustado
+    assert all(c[0] in R16.AJUSTADOS for c in R16.CASOS)   # reservado 16: todo ajustado
     return bien, len(res) + len(R2.CASOS)
 
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-16 - Diseno Digital, DL-11: reservado 16 (libro ETSETB escaneado) y modo escaneo
+
+- **Reservado 16** (tests/test_dl11_validacion_oficial_reservado16.py): ejercicios 3.1 y 3.2 de secuenciales del libro Exercicis resolts de Disseny Digital (ETSETB, copia escaneada del usuario en ACADEMICCORE_DL11_RESERVADO16_DIR; SHA-256 en la prueba). Ambos sin soporte en la primera pasada y tras los ajustes: 3.2 (rectangulo sin entender) y 3.1 (terminales pentagonales con etiqueta fuera: x/clk no se adscriben porque los extremos del contorno no son libres, y rst recibe cables a los dos lados). Secuenciales: 4/9 (44,4 %); DL-11 sigue sin aceptarse solo por secuenciales (seccion 3.43 de la matriz).
+- **Lector de esquemas**: R a secas junto a una D con reloj = reset asincrono (CLR) del DFF; modo escaneo para paginas con gris medio 0,06-0,5 (banda adaptativa solo para segmentos); puntos de union grandes casi cuadrados con filtro estricto; trozos verticales de cable ya no son rotulos; descarte de rotulos dudosos conflictivos; _unidos simetrico en los cuatro extremos; tolerancias de pin/salida +1 trazo. La bateria completa mostro 2 regresiones en el reservado 9 atribuidas a una relajacion de junto, revertida y pendiente de re-verificacion.
+- **Umbral**: secuenciales 4/9 (44,4 %, no llega); el resto de tipos sin cambio (expresiones 85,6 %, mapas 93,5 %, esquemas impresos 84,0 %, manuscrito 100,0 %). Matriz, secciones 3.7 y 3.43, actualizadas.
+
 ## 2026-12-13 - Diseño Digital, DL-14 corte 4: división de frecuencia, contadores de rizado, registros e interfaz de contadores
 
 - **`seq/division.py`**:
