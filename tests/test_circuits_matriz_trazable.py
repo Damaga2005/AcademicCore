@@ -178,3 +178,18 @@ def test_nodal():
         "invocacion": "dispatch",
         "asercion_en_funcion": True,
     }]
+
+
+def test_evidencia_ci1_no_acepta_solver_homonimo_ajeno():
+    texto = """from academic_core.domain.circuits.circuits import metodo_nodal
+from unrelated.package import solver as S
+def test_nodal():
+    resultado = S.resolver_dc(circuito(), metodo="NODAL")
+    assert resultado.sello.ok
+"""
+    hallazgos = ML._evidencia_en_test(
+        texto,
+        "academic_core.domain.circuits.circuits.metodo_nodal",
+        "ejecuta",
+    )
+    assert hallazgos == []
