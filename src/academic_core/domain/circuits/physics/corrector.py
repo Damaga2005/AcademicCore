@@ -76,6 +76,10 @@ def diagnosticar(referencia: ResultadoFisica, respuesta: dict,
             continue
         total += 1
         ref = float(ref_val)
+        if not math.isfinite(ref):
+            diagnosticos.append(Diagnostico(clave, "referencia_invalida",
+                f"La referencia de «{clave}» no es finita; no se puede puntuar.", None, None))
+            continue
         if clave not in respuesta:
             diagnosticos.append(Diagnostico(clave, "procedimiento_incompleto",
                 f"Falta la magnitud «{clave}» en la respuesta.", ref, None))
@@ -86,7 +90,8 @@ def diagnosticar(referencia: ResultadoFisica, respuesta: dict,
                 if len(entrada) != 2:
                     raise ValueError("se esperaba exactamente (valor, unidad)")
                 aval = _numero(entrada[0], clave)
-                aunidad = str(entrada[1]).strip() or None
+                unidad_entrada = entrada[1]
+                aunidad = (str(unidad_entrada).strip() or None) if unidad_entrada is not None else None
             else:
                 aval, aunidad = _numero(entrada, clave), None
         except (TypeError, ValueError, OverflowError) as exc:
@@ -118,12 +123,18 @@ def diagnosticar(referencia: ResultadoFisica, respuesta: dict,
                 f"La unidad «{aunidad}» es dimensionalmente incompatible con «{ref_unidad}».", ref, aval))
             continue
         if aunidad:
-            aval = _convertir(aval, aunidad, ref_unidad, info_al, info_ref)
+            try:
+                aval = _convertir(aval, aunidad, ref_unidad, info_al, info_ref)
+            except (TypeError, ValueError, OverflowError) as exc:
+                diagnosticos.append(Diagnostico(clave, "conversion_invalida",
+                    f"No se pudo convertir la unidad de «{clave}»: {exc}.", ref, aval))
+                continue
 
-        if abs(aval - ref) <= tol * max(1.0, abs(ref)):
+        # A relative tolerance must scale with the reference, not with 1 SI unit.
+        if math.isclose(aval, ref, rel_tol=tol, abs_tol=0.0):
             aciertos += 1
             continue
-        if ref != 0.0 and math.isclose(aval, -ref, rel_tol=max(tol, 1e-9), abs_tol=tol):
+        if ref != 0.0 and math.isclose(aval, -ref, rel_tol=max(tol, 1e-9), abs_tol=0.0):
             diagnosticos.append(Diagnostico(clave, "signo",
                 f"Signo cambiado en «{clave}»: debería ser {-ref:g}.", ref, aval))
             continue
