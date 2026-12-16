@@ -10,7 +10,10 @@ import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from academic_core.domain.circuits.physics.contrato import ResultadoFisica
-from academic_core.domain.circuits.physics.unidades import parse_unidad as _parse_unidad_motor
+from academic_core.domain.circuits.physics.unidades import (
+    convertir as _convertir_motor,
+    parse_unidad as _parse_unidad_motor,
+)
 
 _FACTOR_CARACTERISTICO = (2.0, 0.5, math.pi, 1.0 / math.pi, 1000.0, 0.001, 100.0, 0.01, 3.6, 1.0 / 3.6)
 
@@ -37,12 +40,11 @@ class Correccion:
 def _convertir(valor: float, unidad_alumno: str, unidad_ref: str,
                info_al: tuple[tuple[int, ...], float],
                info_ref: tuple[tuple[int, ...], float]) -> float:
-    ua, ur = unidad_alumno.strip().lower(), unidad_ref.strip().lower()
-    if ua in ("°c", "celsius") and ur in ("k", "kelvin"):
-        return valor + 273.15
-    if ur in ("°c", "celsius") and ua in ("k", "kelvin"):
-        return valor - 273.15
-    return valor * info_al[1] / info_ref[1]
+    """Convierte también temperaturas afines mediante el motor común."""
+    convertido = _convertir_motor(valor, unidad_alumno, unidad_ref)
+    if convertido is None:
+        raise ValueError(f"unidades incompatibles: {unidad_alumno} → {unidad_ref}")
+    return convertido
 
 def _numero(valor, clave: str) -> float:
     if isinstance(valor, bool):
@@ -95,6 +97,14 @@ def diagnosticar(referencia: ResultadoFisica, respuesta: dict,
         ref_unidad = referencia.unidades.get(clave)
         info_ref = parse_unidad(ref_unidad) if ref_unidad else None
         info_al = parse_unidad(aunidad) if aunidad else None
+        if ref_unidad and info_ref is None:
+            diagnosticos.append(Diagnostico(clave, "unidad_referencia_no_reconocida",
+                f"No se reconoce la unidad de referencia «{ref_unidad}» para «{clave}».", ref, aval))
+            continue
+        if ref_unidad and not aunidad:
+            diagnosticos.append(Diagnostico(clave, "unidad_ausente",
+                f"Falta indicar la unidad de «{clave}»; se esperaba «{ref_unidad}».", ref, aval))
+            continue
         if aunidad and info_al is None:
             diagnosticos.append(Diagnostico(clave, "unidad_no_reconocida",
                 f"No se reconoce la unidad «{aunidad}» de «{clave}»; no se compara el valor.", ref, aval))
@@ -102,10 +112,6 @@ def diagnosticar(referencia: ResultadoFisica, respuesta: dict,
         if aunidad and not ref_unidad:
             diagnosticos.append(Diagnostico(clave, "unidad_sin_referencia",
                 f"La respuesta aporta «{aunidad}», pero la referencia no declara unidad para «{clave}».", ref, aval))
-            continue
-        if aunidad and info_ref is None:
-            diagnosticos.append(Diagnostico(clave, "unidad_referencia_no_reconocida",
-                f"No se reconoce la unidad de referencia «{ref_unidad}» para «{clave}».", ref, aval))
             continue
         if aunidad and info_al[0] != info_ref[0]:
             diagnosticos.append(Diagnostico(clave, "dimensional",
