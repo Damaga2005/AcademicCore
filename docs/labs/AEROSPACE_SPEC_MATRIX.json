@@ -1,4 +1,158 @@
 {
+  "additional_requirements": [
+    {
+      "evidence": "Presupuestos RF/ópticos y geometría terrestre; light-time iterativo no evidenciado",
+      "priority": "P0",
+      "req_id": "AE-DSC-001",
+      "requirement": "Enlaces interplanetarios con tiempo de luz, Doppler, ocultación y geometría variable",
+      "status": "NO EVIDENCIADO",
+      "traceability": "TR-PLN-030…033"
+    },
+    {
+      "evidence": "DTN/QoS/scheduling existentes con límites",
+      "priority": "P1",
+      "req_id": "AE-DSC-002",
+      "requirement": "Redes de espacio profundo, relay, contactos discontinuos y DTN",
+      "status": "PARCIAL",
+      "traceability": "TR-PLN-034, TR-VIS-024"
+    },
+    {
+      "evidence": "Procedencia genérica en `system_model.py`; no se identifica catálogo planetario integral",
+      "priority": "P0",
+      "req_id": "AE-ENV-002",
+      "requirement": "Catálogo extensible de cuerpos planetarios, lunas y cuerpos menores con procedencia",
+      "status": "NO EVIDENCIADO",
+      "traceability": "TR-PLN-001…008"
+    },
+    {
+      "evidence": "Marcos orbitales/terrestres parciales; no catálogo de marcos planetarios completo",
+      "priority": "P0",
+      "req_id": "AE-ORB-006",
+      "requirement": "Selección de cuerpo central, sistema barycéntrico y marcos body-fixed",
+      "status": "PARCIAL",
+      "traceability": "TR-PLN-009"
+    },
+    {
+      "evidence": "Pila de fuerzas/RK4, SGP4 y efeméride solar NOAA DSD; SPICE/N-body planetario general no demostrados",
+      "priority": "P1",
+      "req_id": "AE-ORB-007",
+      "requirement": "Efemérides multi-cuerpo y propagación N-body con fidelidad declarada",
+      "status": "PARCIAL",
+      "traceability": "TR-PLN-010, 011, 013"
+    },
+    {
+      "evidence": "`cr3bp_collinear_points`, `cr3bp_propagate`; historial de desarrollo halo requiere verificación de estado actual",
+      "priority": "P1",
+      "req_id": "AE-ORB-008",
+      "requirement": "CR3BP/ER3BP, puntos Lagrange, órbitas y transferencias multi-cuerpo",
+      "status": "PARCIAL/ORÁCULO",
+      "traceability": "TR-PLN-012, 015"
+    },
+    {
+      "evidence": "US76/ascenso terrestre no cubren EDL planetario",
+      "priority": "P1",
+      "req_id": "AE-PLN-001",
+      "requirement": "Modelos de atmósfera, entrada, descenso, aerocaptura y aterrizaje por cuerpo",
+      "status": "NO EVIDENCIADO",
+      "traceability": "TR-PLN-017…021"
+    },
+    {
+      "evidence": "Globo terrestre, sombra/terminador; no DEM/rover/terreno planetario demostrado",
+      "priority": "P1",
+      "req_id": "AE-PLN-002",
+      "requirement": "Terreno, superficie, movilidad, iluminación y operaciones de rover/lander",
+      "status": "NO EVIDENCIADO",
+      "traceability": "TR-PLN-022…026"
+    },
+    {
+      "evidence": "Modelo de misión, flota y co-simulación; no catálogo de escenarios de exploración",
+      "priority": "P1",
+      "req_id": "AE-PLN-003",
+      "requirement": "Arquitecturas flyby, orbitador, lander, rover, relay y retorno de muestras",
+      "status": "PARCIAL",
+      "traceability": "TR-PLN-027, 028, 036, 038"
+    },
+    {
+      "evidence": "UI y visor WebGL terrestre; sincronización transversal no demostrada",
+      "priority": "P0",
+      "req_id": "AE-VIS-001",
+      "requirement": "Motor visual científico 2D/3D sincronizado y desacoplado del cálculo numérico",
+      "status": "PARCIAL",
+      "traceability": "TR-VIS-001…008, 029, 034, 038"
+    },
+    {
+      "evidence": "Evidencia distribuida en paneles; inventario completo y exportación científica no demostrados",
+      "priority": "P0",
+      "req_id": "AE-VIS-002",
+      "requirement": "Gráficas científicas interactivas con unidades, ejes, cursores y exportación de datos",
+      "status": "POR AUDITAR",
+      "traceability": "TR-VIS-001…011"
+    },
+    {
+      "evidence": "Globo texturizado Tierra + WebGL verificado por píxeles",
+      "priority": "P1",
+      "req_id": "AE-VIS-003",
+      "requirement": "Globo/escena 3D con cuerpos, órbitas, marcos, capas, escalas y geometría",
+      "status": "PARCIAL",
+      "traceability": "TR-VIS-029…031"
+    },
+    {
+      "evidence": "`satcom/link_diagram.py` y SVG de enlace; editor general no evidenciado",
+      "priority": "P1",
+      "req_id": "AE-VIS-004",
+      "requirement": "Dibujos técnicos y diagramas editables de arquitectura, subsistemas y enlaces",
+      "status": "PARCIAL",
+      "traceability": "TR-VIS-032"
+    },
+    {
+      "evidence": "Globo giratorio/actualización de trayectoria no demuestra controles temporales completos",
+      "priority": "P1",
+      "req_id": "AE-VIS-005",
+      "requirement": "Animación temporal reproducible de trayectorias, eventos y operaciones",
+      "status": "NO EVIDENCIADO",
+      "traceability": "TR-VIS-033"
+    },
+    {
+      "evidence": "Workbench e historial persistente; selección cruzada/layout guardable no evidenciados",
+      "priority": "P1",
+      "req_id": "AE-VIS-006",
+      "requirement": "Paneles coordinados, layouts guardables y selección cruzada",
+      "status": "NO EVIDENCIADO",
+      "traceability": "TR-VIS-034"
+    },
+    {
+      "evidence": "Informes Markdown y SVG de diagramas; PDF/PNG/CSV con metadatos de figura por auditar",
+      "priority": "P1",
+      "req_id": "AE-VIS-007",
+      "requirement": "Exportación vectorial y raster con metadatos y trazabilidad",
+      "status": "PARCIAL",
+      "traceability": "TR-VIS-007, 035, 040"
+    },
+    {
+      "evidence": "Test pixel-wise WebGL y tests de motor; suite visual transversal no evidenciada",
+      "priority": "P0",
+      "req_id": "AE-VIS-008",
+      "requirement": "Pruebas científicas, visuales, de accesibilidad y rendimiento",
+      "status": "PARCIAL",
+      "traceability": "TR-VIS-036…039"
+    },
+    {
+      "evidence": "Monte Carlo orbital/lanzamiento y benchmarks de sensibilidad; vistas por todos los dominios no demostradas",
+      "priority": "P1",
+      "req_id": "AE-VIS-009",
+      "requirement": "Vistas de incertidumbre, dispersión y sensibilidad en todos los dominios aplicables",
+      "status": "PARCIAL",
+      "traceability": "TR-VIS-005, 011, 028"
+    },
+    {
+      "evidence": "Convenciones parciales; auditoría transversal pendiente",
+      "priority": "P0",
+      "req_id": "AE-VIS-010",
+      "requirement": "Símbolos, escalas, proyecciones y paletas consistentes y no engañosas",
+      "status": "POR AUDITAR",
+      "traceability": "TR-VIS-001, 002, 029, 036, 037"
+    }
+  ],
   "provenance": [
     {
       "bytes": 167450,
@@ -22,10 +176,10 @@
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 116235,
+      "bytes": 117478,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "3c7c8657545326dd49944f831c830338a7113ecbb855c12575cd52f81654636f",
+      "sha256": "9b6be8f1ffad7becb432a6f434630e3938515ff74c817c5327068bda3efe1ede",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -106,11 +260,18 @@
       "source_id": "puerta-a04-a07"
     },
     {
-      "bytes": 4623,
+      "bytes": 7456,
       "kind": "code",
       "path": "tools/aero_spec_matrix.py",
-      "sha256": "d7f064cf9248e196851c37949c04e6f510d50980dd9eb2177b09576a857be401",
+      "sha256": "30e1b279b1ec037de22da229aa63c5243b75d7da5ba1426cffee5068dc2ea568",
       "source_id": "generador-matriz"
+    },
+    {
+      "bytes": 96154,
+      "kind": "spec",
+      "path": "docs/labs/AEROSPACE_TRACEABILITY_MATRIX.md",
+      "sha256": "60d1637cb0e4afdc64e4e4bde3bedd5b8a4c86e1d1734c9a16cf0dbd74bf5315",
+      "source_id": "trazabilidad-integral"
     }
   ],
   "requirements": [
@@ -554,6 +715,7 @@
   "schema": "aero-spec-matrix/1",
   "source": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
   "summary": {
+    "additional_total": 19,
     "by_status_code": {
       "basic": 26,
       "implemented": 5,
