@@ -259,34 +259,34 @@ def export_ber_waterfall_svg(
         return mt + ph - norm * ph
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}f" rx="6" ry="6" fill="{_C.card}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="6" ry="6" fill="{_C.card}" stroke="{_C.hairline}" stroke-width="1"/>',
         f'<text x="12" y="22" fill="{_C.ink}" font-size="11" font-weight="bold">Curvas de Cascada BER (Waterfall)</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
     ]
 
     for exp in range(int(min_log), int(max_log) + 1):
         y_pos = mt + ph - (exp - min_log) / (max_log - min_log) * ph
-        svg.append(f'<line x1="{ml}" y1="{y_pos:.1f}" x2="{ml + pw}" y2="{y_pos:.1f}f" stroke="{_C.hairline}" stroke-dasharray="2,2"/>')
+        svg.append(f'<line x1="{ml}" y1="{y_pos:.1f}" x2="{ml + pw}" y2="{y_pos:.1f}" stroke="{_C.hairline}" stroke-dasharray="2,2"/>')
         lbl = f"10^{exp}" if exp != 0 else "1.0"
-        svg.append(f'<text x="{ml - 8}" y="{y_pos + 3:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="end">{lbl}</text>')
+        svg.append(f'<text x="{ml - 8}" y="{y_pos + 3:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="end">{lbl}</text>')
 
     for e_tick in range(int(min_eb), int(max_eb) + 1, 2):
         x_pos = sx(float(e_tick))
-        svg.append(f'<line x1="{x_pos:.1f}" y1="{mt}" x2="{x_pos:.1f}" y2="{mt + ph}f" stroke="{_C.hairline}" stroke-dasharray="2,2"/>')
-        svg.append(f'<text x="{x_pos:.1f}" y="{mt + ph + 13:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="middle">{e_tick}</text>')
+        svg.append(f'<line x1="{x_pos:.1f}" y1="{mt}" x2="{x_pos:.1f}" y2="{mt + ph}" stroke="{_C.hairline}" stroke-dasharray="2,2"/>')
+        svg.append(f'<text x="{x_pos:.1f}" y="{mt + ph + 13:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="middle">{e_tick}</text>')
 
-    svg.append(f'<text x="{ml + pw/2.0:.1f}" y="{mt + ph + 26:.1f}f" fill="{_C.secondary}" font-size="8" font-weight="bold" text-anchor="middle">Eb / N0 [dB]</text>')
+    svg.append(f'<text x="{ml + pw/2.0:.1f}" y="{mt + ph + 26:.1f}" fill="{_C.secondary}" font-size="8" font-weight="bold" text-anchor="middle">Eb / N0 [dB]</text>')
 
     shannon_x = sx(-1.59)
     if ml <= shannon_x <= ml + pw:
-        svg.append(f'<line x1="{shannon_x:.1f}" y1="{mt}" x2="{shannon_x:.1f}" y2="{mt + ph}f" stroke="{_C.error_ink}" stroke-dasharray="4,3" stroke-width="1.5"/>')
-        svg.append(f'<text x="{shannon_x + 4:.1f}" y="{mt + 14}f" fill="{_C.error_ink}" font-size="8" font-weight="bold">Shannon -1.59 dB</text>')
+        svg.append(f'<line x1="{shannon_x:.1f}" y1="{mt}" x2="{shannon_x:.1f}" y2="{mt + ph}" stroke="{_C.error_ink}" stroke-dasharray="4,3" stroke-width="1.5"/>')
+        svg.append(f'<text x="{shannon_x + 4:.1f}" y="{mt + 14}" fill="{_C.error_ink}" font-size="8" font-weight="bold">Shannon -1.59 dB</text>')
 
     for th_val, th_name in [(1e-3, "Voz (10⁻³)"), (1e-6, "Datos (10⁻⁶)")]:
         y_th = sy(th_val)
-        svg.append(f'<line x1="{ml}" y1="{y_th:.1f}" x2="{ml + pw}" y2="{y_th:.1f}f" stroke="{_C.warning_ink}" stroke-dasharray="4,2"/>')
-        svg.append(f'<text x="{ml + pw - 6}" y="{y_th - 4:.1f}f" fill="{_C.warning_ink}" font-size="7" font-weight="bold" text-anchor="end">{th_name}</text>')
+        svg.append(f'<line x1="{ml}" y1="{y_th:.1f}" x2="{ml + pw}" y2="{y_th:.1f}" stroke="{_C.warning_ink}" stroke-dasharray="4,2"/>')
+        svg.append(f'<text x="{ml + pw - 6}" y="{y_th - 4:.1f}" fill="{_C.warning_ink}" font-size="7" font-weight="bold" text-anchor="end">{th_name}</text>')
 
     for name, (eb_vals, ber_vals, hex_col) in curves.items():
         pts = " ".join(f"{sx(e):.1f},{sy(b):.1f}" for e, b in zip(eb_vals, ber_vals) if min_eb <= e <= max_eb)
@@ -297,11 +297,11 @@ def export_ber_waterfall_svg(
         leg_h = 8 + len(curves) * 14
         leg_x = ml + pw - leg_w - 6
         leg_y = mt + 6
-        svg.append(f'<rect x="{leg_x}" y="{leg_y}" width="{leg_w}" height="{leg_h}f" rx="4" ry="4" fill="{_C.card}" stroke="{_C.hairline}" stroke-width="1"/>')
+        svg.append(f'<rect x="{leg_x}" y="{leg_y}" width="{leg_w}" height="{leg_h}" rx="4" ry="4" fill="{_C.card}" stroke="{_C.hairline}" stroke-width="1"/>')
         for i, (name, (_, _, hex_col)) in enumerate(curves.items()):
             ly = leg_y + 8 + i * 14
             svg.append(f'<rect x="{leg_x + 6}" y="{ly - 5}" width="10" height="6" rx="1" ry="1" fill="{hex_col}"/>')
-            svg.append(f'<text x="{leg_x + 20}" y="{ly}f" fill="{_C.ink}" font-size="8" font-weight="bold">{name}</text>')
+            svg.append(f'<text x="{leg_x + 20}" y="{ly}" fill="{_C.ink}" font-size="8" font-weight="bold">{name}</text>')
 
     svg.append("</svg>")
     return "\n".join(svg)
