@@ -289,3 +289,13 @@ def test_from_json_rejects_unknown_element_fields():
     doc["elements"][eid]["hidden"] = "value"
     with pytest.raises(ValidationError, match="desconocidos"):
         DigitalDesign.from_json(json.dumps(doc))
+
+
+def test_from_json_rejects_string_toggle_count_even_if_coercible():
+    import json
+    d = DigitalDesign()
+    eid = d.add_input()
+    doc = json.loads(d.to_json())
+    doc["elements"][eid]["count"] = "8"
+    with pytest.raises(ValidationError, match="count"):
+        DigitalDesign.from_json(json.dumps(doc))
