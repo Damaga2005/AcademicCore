@@ -1864,3 +1864,5 @@ La Parte 9 se mantiene como especificación normativa. Al incorporar estos requi
 - Las nuevas capacidades se priorizarán por dependencias y valor científico, no por el atractivo de una demostración visual.
 
 **Resultado esperado ampliado:** AerospaceLab debe poder describir, diseñar, analizar, simular, visualizar y documentar misiones desde la órbita terrestre hasta cualquier región del sistema solar y trayectorias precursoras interestelares, con comunicaciones espaciales de extremo a extremo. Sus gráficas, mapas, escenas 3D, animaciones, esquemas y dibujos técnicos formarán parte del producto científico y académico, y estarán sujetos al mismo rigor, trazabilidad y verificación que los cálculos.
+
+**Matriz operativa de trazabilidad:** [AEROSPACE_TRACEABILITY_MATRIX.md](AEROSPACE_TRACEABILITY_MATRIX.md) desglosa §§9.30–9.36 y mantiene separadas la especificación, la implementación, la interfaz, la visualización, la verificación y la evidencia. La matriz complementa esta especificación; no sustituye sus requisitos ni modifica los estados de certificación.
