@@ -2,12 +2,14 @@
 
 Documento de **especificación**: no describe código escrito, describe lo que se va a construir y en qué orden. Se redacta **solo con lectura** del repositorio `C:\Users\dmart\Documents\AcademicCore`, de `guias_upc\` y de los documentos hermanos de `C:\Users\dmart\Downloads\labs\`. No se ha tocado el repositorio, ni OneDrive, ni `guias_upc\`.
 
-Fecha de la inspección de código y guías de origen: **2026-10-01** (histórica; no equivale a verificación del estado actual). Esta ficha sigue siendo una **especificación de diseño**, no una certificación global de AerospaceLab. Cualquier módulo o demostración aeroespacial individual que exista debe documentarse y validarse por separado, sin inferir de ello que todo el laboratorio está implementado. Revisión documental: 2026-10-18.
+Fecha de la inspección de código y guías de origen: **2026-10-01** (histórica; no equivale a verificación del estado actual). Esta ficha sigue siendo una **especificación de diseño**, no una certificación global de AerospaceLab. Cualquier módulo o demostración aeroespacial individual que exista debe documentarse y validarse por separado, sin inferir de ello que todo el laboratorio está implementado. Revisión documental: 2026-10-18 (histórica). Sincronización de estado: 2026-12-16 (solo documentación; sin cambios de motor).
 
 ## Estado actual — página única consolidada (2026-12-11, capa 71)
 
 > Una sola tabla para saber qué está implementado, qué está parcial y qué quedó fuera sin fuente, sin abrir el código. Fuente de cada fila: `AEROSPACE_SPEC_RECONCILIACION.md` (si esta página discrepara de ella, manda la reconciliación). Ojo con los dos ejes: este estado es el del requisito del *spec maestro* (¿existe el motor y con qué límites?); la certificación por ítem (OFICIAL/PUBLICADA/ORÁCULO/PARCIAL/HUECO/NA) vive en los inventarios y sigue en **NO CERTIFICADO (A-04…A-07: 14/64; A-01…A-03: 51/151)**. «IMPLEMENTADO (básico)» = motor integrado con los límites escritos en su fila; «ORÁCULO» = validado con un oráculo independiente, sin caso oficial.
-> Oleadas: 0 cerrada; 1–3 integradas; 4 parcial (optimizadores sí; halo retirado, abajo); 5 parcial (`AE-SIM-001`); 6 parcial (sin datos experimentales reales, abajo).
+> Oleadas: 0 cerrada; 1–3 integradas; 4 parcial (optimizadores sí; halo L1 con ORÁCULO desde las capas 266–276, abajo; la mención «halo retirado» era anterior); 5 parcial (`AE-SIM-001` pasó a IMPLEMENTADO (básico) en la capa 282); 6 parcial (sin datos experimentales reales, abajo).
+>
+> **Nota 2026-12-16 (sincronización documental; sin cambios de motor):** estado vigente contrastado con `AEROSPACE_SPEC_RECONCILIACION.md` y las puertas: **NO CERTIFICADO** en ambas (A-01…A-03: 51 pendientes de 151, 87 OFICIAL; A-04…A-07: 14 de 64, 44 OFICIAL). La matriz sigue en 35 requisitos (26 básico, 5 implementado, 3 oráculo, 1 parcial). Sin CI remota (billing). Esta nota no certifica nada.
 
 **Requisitos del spec maestro (35): Implementado y cubierto: 31; Implementado y cubierto (oráculo, sin caso oficial): 3; Parcial con hueco concreto: 1.** Detalle y evidencia completos por fila en la reconciliación.
 
@@ -16,7 +18,7 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 | AE-SYS-001 | Implementado y cubierto | IMPLEMENTADO (básico) | `src/academic_core/domain/circuits/orbital/system_model.py` (`MissionModel` versionado, capa 41) y `mission.py`; el Workbench de UI es AE-UI-001 |
 | AE-SYS-002 | Implementado y cubierto | IMPLEMENTADO | `docs/labs/AEROSPACE_SPEC_MATRIX.json` generada por `tools/aero_spec_matrix.py` desde este anexo, con test de reproducibilidad en `tests/test_aero_system_model.py` (capa 41) |
 | AE-SYS-003 | Implementado y cubierto | IMPLEMENTADO (básico) | `mission_rollup` en `system_model.py` (masa/potencia/datos/térmico/Δv integrados y margen de enlace como dato; capa 41); presupuestos finos integrados (capa 85); flota multi-misión y adaptador de actitud (capas 283/286) |
-| AE-SYS-004 | Implementado y cubierto | IMPLEMENTADO (básico) | `ProvenanceEntry` en `system_model.py` y registro SHA256 de artefactos en `docs/labs/AEROSPACE_SPEC_MATRIX.json` (capa 41); registro unificado de procedencia (capa 86); 9 artefactos externos archivados en docs/labs/sources/ (capas 283-286) |
+| AE-SYS-004 | Implementado y cubierto | IMPLEMENTADO (básico) | `ProvenanceEntry` en `system_model.py` y registro SHA256 de artefactos en `docs/labs/AEROSPACE_SPEC_MATRIX.json` (capa 41); registro unificado de procedencia (capa 86); 6 artefactos externos archivados en docs/labs/sources/ (capas 283-286; corrección 2026-12-16: los 3 PDF de TU Delft AE1102 se citan por sha256 pero no están versionados) |
 | AE-ORB-001 | Implementado y cubierto | IMPLEMENTADO | `earth_attitude` (IAU 1980), `calendar_dates`, astrometría A-02; IAU 2000A/2006 ausentes (sin coeficientes en el entorno) |
 | AE-ORB-002 | Implementado y cubierto (oráculo, sin caso oficial) | IMPLEMENTADO (ORACULO) | Pila de fuerzas + RK4 general y SGP4 completo validados contra referencia y optimizador bielíptico `bielliptic_optimize_apogee` (capa 61) y porkchop lambertiano `lambert_porkchop_search` (capa 62) (fu… |
 | AE-ORB-003 | Implementado y cubierto (oráculo, sin caso oficial) | IMPLEMENTADO (ORACULO) | `cr3bp_collinear_points`/`cr3bp_propagate` (capa 39) con invariante de Jacobi |
@@ -57,7 +59,7 @@ Fecha de la inspección de código y guías de origen: **2026-10-01** (históric
 |---|---|---|
 | AE-SYS-001 | Workbench de UI completo e integrado (AE-UI-001: IMPLEMENTADO (básico) desde la capa 281) | «el Workbench de UI es AE-UI-001» |
 | AE-SYS-003 | Flota multi-misión cableada en el Workbench (`mission_fleet_ui` desde dicts, capa 286) y adaptador de actitud (283) | filas AE-SYS-003 (capas 85/283/286) |
-| AE-SYS-004 | Artefactos GATE 2026 archivados en el repo con hash verificado por el registro (capa 283); archivados 9 ficheros (GATE/MIT/ETSI/TU Delft, capa 286); el resto sigue como hash + cita | filas AE-SYS-004 (capas 86/283/286) |
+| AE-SYS-004 | Artefactos GATE 2026 archivados en el repo con hash verificado por el registro (capa 283); archivados 6 ficheros en el repo (GATE/MIT/ETSI, capa 286; los 3 PDF de TU Delft AE1102 quedan como hash + cita, corrección 2026-12-16); el resto sigue como hash + cita | filas AE-SYS-004 (capas 86/283/286) |
 | AE-ORB-005 | Sin hueco «: no» nombrado; alcance actual: desplazamiento B-plane de un encuentro, Δv de norma mínima con verificación no lineal | fila AE-ORB-005 (capa 59) |
 | AE-LCH-002 | Atmósfera US76 embebida como opción en Max-Q/MC (capa 283) y viento/guiado básico en AE-LCH-001; perfil de viento tabular por altitud implementado (capa 286) | filas AE-LCH-001/AE-LCH-002 (capas 74/283/286) |
 | AE-PRO-001 | Biblioteca NASA-7 embebida de especies núcleo (GRI-Mech 3.0, capa 283) y cámara adiabática desde enunciado; AS-14b/AS-15 funcionales, certificación pendiente de par oficial | filas AE-PRO-001 (capa 283) |
