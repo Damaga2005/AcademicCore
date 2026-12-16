@@ -147,7 +147,6 @@ _METODOS_DC = {
     "metodo_nodal": "NODAL",
     "metodo_reduccion": "SERIE_PARALELO",
     "metodo_superposicion": "SUPERPOSICION",
-    "metodo_thevenin": "THEVENIN",
 }
 
 
