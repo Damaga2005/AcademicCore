@@ -283,13 +283,13 @@ def export_bode_svg(
         return (mt + ph_sub + 12 + ph_sub) - (deg - min_deg) / span_deg * ph_sub
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}f" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
         f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph_sub}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
-        f'<rect x="{ml}" y="{mt + ph_sub + 12}" width="{pw}" height="{ph_sub}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
-        f'<text x="{ml + 6}" y="{mt + 14}f" fill="{_C.accent}" font-size="8" font-weight="bold">|H(f)| [dB]</text>',
-        f'<text x="{ml + 6}" y="{mt + ph_sub + 26}f" fill="{_C.success_ink}" font-size="8" font-weight="bold">∠H(f) [°]</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph_sub}" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<rect x="{ml}" y="{mt + ph_sub + 12}" width="{pw}" height="{ph_sub}" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<text x="{ml + 6}" y="{mt + 14}" fill="{_C.accent}" font-size="8" font-weight="bold">|H(f)| [dB]</text>',
+        f'<text x="{ml + 6}" y="{mt + ph_sub + 26}" fill="{_C.success_ink}" font-size="8" font-weight="bold">∠H(f) [°]</text>',
     ]
 
     # Frequency decade lines
@@ -300,16 +300,16 @@ def export_bode_svg(
             f_val = 10.0 ** dec
             if min_f <= f_val <= max_f:
                 xp = sx(f_val)
-                svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph_sub}f" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
-                svg.append(f'<line x1="{xp:.1f}" y1="{mt + ph_sub + 12}" x2="{xp:.1f}" y2="{mt + 2 * ph_sub + 12}f" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
+                svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph_sub}" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
+                svg.append(f'<line x1="{xp:.1f}" y1="{mt + ph_sub + 12}" x2="{xp:.1f}" y2="{mt + 2 * ph_sub + 12}" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
                 lbl = f"10^{dec}" if dec != 0 else "1"
-                svg.append(f'<text x="{xp:.1f}" y="{mt + 2 * ph_sub + 24:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="middle">{lbl}</text>')
+                svg.append(f'<text x="{xp:.1f}" y="{mt + 2 * ph_sub + 24:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="middle">{lbl}</text>')
 
     mag_pts = " ".join(f"{sx(f):.1f},{sy_mag(db):.1f}" for f, db in zip(freqs, mag_db))
-    svg.append(f'<polyline points="{mag_pts}f" fill="none" stroke="{_C.accent}" stroke-width="2"/>')
+    svg.append(f'<polyline points="{mag_pts}" fill="none" stroke="{_C.accent}" stroke-width="2"/>')
 
     pha_pts = " ".join(f"{sx(f):.1f},{sy_pha(deg):.1f}" for f, deg in zip(freqs, phase_deg))
-    svg.append(f'<polyline points="{pha_pts}f" fill="none" stroke="{_C.success_ink}" stroke-width="1.8"/>')
+    svg.append(f'<polyline points="{pha_pts}" fill="none" stroke="{_C.success_ink}" stroke-width="1.8"/>')
 
     svg.append("</svg>")
     return "\n".join(svg)
