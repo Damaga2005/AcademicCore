@@ -267,10 +267,10 @@
       "source_id": "generador-matriz"
     },
     {
-      "bytes": 96546,
+      "bytes": 96507,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_TRACEABILITY_MATRIX.md",
-      "sha256": "64d449bfa4a97dcb3d19b9d67e83333f9d7d776fb985945d752f6a1f497b2cfd",
+      "sha256": "715bcbf32f10687602a35a044b542cd3a7b2363de282bf4fc112281df851e7e0",
       "source_id": "trazabilidad-integral"
     }
   ],
