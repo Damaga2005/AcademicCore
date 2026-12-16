@@ -445,7 +445,7 @@ def test_corrector_no_puntua_referencias_no_finitas_ni_no_representables():
         valores = dict(ref.valores)
         valores["omega0"] = valor
         caso = replace(ref, valores=valores)
-        resultado = diagnosticar(caso, _respuesta_completa(caso))
+        resultado = diagnosticar(caso, {"omega0": (1.0, "rad/s")})
         assert any(d.clave == "omega0" and d.categoria == "referencia_invalida"
                    for d in resultado.diagnosticos)
 
