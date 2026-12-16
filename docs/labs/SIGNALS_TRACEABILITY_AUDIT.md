@@ -1,5 +1,6 @@
 # Auditoría integral de trazabilidad — SignalsLab
 
+Registro consolidado de pendientes funcionales: [SIGNALS_PENDING_GAPS.md](SIGNALS_PENDING_GAPS.md).
 **Base:** `main` en `fec4f921821d69689ed9a13e2e6f5e0c64f2279b` (2026-12-16).  
 **Tipo:** auditoría documental/estática; no se ejecutaron tests, generadores ni CI.  
 **Autoridad:** `SIGNALS_LAB.md`, `SIGNALS_COVERAGE_MATRIX.md`, `SIGNALS_LAB_AUDIT_2026-12-11.md`, gate SG-25 y gates de separación/delegación.
