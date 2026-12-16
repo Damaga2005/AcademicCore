@@ -6,8 +6,11 @@ Uso::
     PYTHONPATH=src python tests/circuits_matriz_logica.py --check   # 0 si está al día
 
 Qué hace (y qué no): lee los ítems ``CI-<FAM>-<n>`` del spec, comprueba por AST
-que cada símbolo enlazado existe y busca qué ficheros de prueba lo mencionan.
-Eso establece un **enlace**; no prueba que el ítem esté completo ni correcto.
+que cada símbolo enlazado existe y conserva el enlace histórico a ficheros de prueba.
+Además, ``analiza()`` devuelve evidencia AST suplementaria de invocaciones por módulo,
+despacho CI-1 y aserciones presentes en la misma función de test. Esta evidencia no
+prueba que la aserción corresponda a la llamada, que el oráculo sea independiente ni
+que la prueba se haya ejecutado. El estado ``ENLAZADO`` sigue siendo solo un **enlace**.
 """
 
 from __future__ import annotations
