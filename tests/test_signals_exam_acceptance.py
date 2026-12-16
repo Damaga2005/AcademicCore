@@ -1,11 +1,11 @@
 """Acceptance test suite executing official UPC Senyals i Sistemes exam problems (Level C).
+"""Acceptance suite for representative official UPC Senyals i Sistemes problems (Level C).
 
-All tests invoke the generalized domain engine (no hardcoded problem dictionaries).
-Validates mathematical exactness against official exam solutions (2018-2025).
+Cases mix direct calls to generalized domain APIs with explicit analytical
+checks written in the test where an exercise is a closed-form identity.
+A case is not an end-to-end engine acceptance test unless it actually invokes
+the relevant domain operation and compares its result with the transcribed source.
 """
-
-import math
-import pytest
 
 from academic_core.domain.signals.conv import (
     apparent_frequency,
