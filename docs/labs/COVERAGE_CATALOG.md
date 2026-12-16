@@ -1129,6 +1129,12 @@ Evidencia: multirate.py, polyphase_multirate.py.
 
 # 7. AEROSPACE_LAB
 
+### Trazabilidad normativa integral (§9.30–§9.36)
+
+- [Matriz integral de trazabilidad AerospaceLab](AEROSPACE_TRACEABILITY_MATRIX.md): 35 requisitos maestros §9.30 y 19 requisitos adicionales §9.34, cada uno con las dimensiones de especificación, motor, UI, visualización, verificación y evidencia; controles separados TR-PLN, TR-MIS, TR-VIS, TR-DOC y TR-ACC.
+- [Matriz machine-readable](AEROSPACE_SPEC_MATRIX.json): 35 requisitos de reconciliación §9.30 más un bloque independiente de 19 requisitos §9.34 generado desde el spec y enriquecido con sus relaciones/estado documental. Los estados de certificación A-01…A-07 no se alteran por esta ampliación.
+- Los estados de las 35 filas maestras siguen siendo los de [AEROSPACE_SPEC_RECONCILIACION.md](AEROSPACE_SPEC_RECONCILIACION.md). Los 19 IDs adicionales no heredan automáticamente dichos estados.
+
 ## A-01 Mecánica orbital
 **Estado: ESPECIFICADO/PARCIAL.**
 
