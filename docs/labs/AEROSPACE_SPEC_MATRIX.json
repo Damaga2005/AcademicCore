@@ -179,7 +179,7 @@
       "bytes": 117478,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "9b6be8f1ffad7becb432a6f434630e3938515ff74c817c5327068bda3efe1ede",
+      "sha256": "820a570dcee9f319d7eebe3829604b62582e12a919784287a614c112d72179ca",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -263,14 +263,14 @@
       "bytes": 7456,
       "kind": "code",
       "path": "tools/aero_spec_matrix.py",
-      "sha256": "30e1b279b1ec037de22da229aa63c5243b75d7da5ba1426cffee5068dc2ea568",
+      "sha256": "ce2c3505fc51db9eb60fde607ad8ef69b82b430d0f7ccf247c5dfddaae5f5991",
       "source_id": "generador-matriz"
     },
     {
       "bytes": 96154,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_TRACEABILITY_MATRIX.md",
-      "sha256": "60d1637cb0e4afdc64e4e4bde3bedd5b8a4c86e1d1734c9a16cf0dbd74bf5315",
+      "sha256": "77695dea6173c1298ce09ecaa220997dbcc9e028c9a828dbe603aec08dcac18e",
       "source_id": "trazabilidad-integral"
     }
   ],
