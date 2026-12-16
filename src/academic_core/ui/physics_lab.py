@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Laboratorio de Física (PHYSICS_LAB): Interfaz gráfica y panel interactivo.
 Proporciona un entorno visual interactivo para explorar, parametrizar y calcular
-las 198 operaciones físicas registradas del catálogo de AcademicCore:
+las 332 operaciones físicas registradas del catálogo de AcademicCore:
 - Selector por dominios físicos (Mecánica, Ondas, Termodinámica, Electromagnetismo,
   Óptica, Cuántica, Semiconductores, Fluidos y Exámenes UPC).
 - Editor de parámetros estructurados JSON con carga automática de muestras canónicas.
