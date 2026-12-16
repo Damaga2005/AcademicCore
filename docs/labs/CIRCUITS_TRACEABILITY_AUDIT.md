@@ -1,5 +1,6 @@
 # Auditoría integral de trazabilidad — CircuitsLab
 
+Registro consolidado de pendientes funcionales: [CIRCUITS_PENDING_GAPS.md](CIRCUITS_PENDING_GAPS.md).
 **Base:** `main` en `fec4f921821d69689ed9a13e2e6f5e0c64f2279b` (2026-12-16).  
 **Tipo:** auditoría documental/estática; no se ejecutaron tests, generadores ni CI.  
 **Fuente generada de detalle:** `CIRCUITS_MATRIX.md` (260 ítems, producido por `tests/circuits_matriz_logica.py --write` a partir de `tests/circuits_matriz_datos.py` y del spec).
