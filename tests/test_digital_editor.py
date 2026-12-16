@@ -250,3 +250,9 @@ def test_element_lookup_and_rename_normalize_malformed_ids():
     eid = d.add_input()
     with pytest.raises(ValidationError, match="nombre"):
         d.rename(eid, 123)
+
+
+@pytest.mark.parametrize("name", ["", "   ", "x" * 65, None, 42])
+def test_design_rejects_invalid_name_at_construction(name):
+    with pytest.raises(ValidationError, match="name"):
+        DigitalDesign(name=name)
