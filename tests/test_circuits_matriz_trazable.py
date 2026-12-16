@@ -159,3 +159,22 @@ def test_analiza_expone_evidencia_separada_del_estado_heuristico():
     assert "pruebas_con_asercion" in fila
     # ENLAZADO conserva el significado histórico; no se renombra como verificado.
     assert fila["estado"] in {"ENLAZADO", "SIN_PRUEBA", "SIN_ENLACE"}
+
+
+def test_evidencia_ast_reconoce_metodo_ci1_despachado_por_solver():
+    texto = """from academic_core.domain.circuits.circuits import metodo_nodal
+from academic_core.domain.circuits.circuits import solver as S
+def test_nodal():
+    resultado = S.resolver_dc(circuito(), metodo="NODAL")
+    assert resultado.sello.ok
+"""
+    hallazgos = ML._evidencia_en_test(
+        texto,
+        "academic_core.domain.circuits.circuits.metodo_nodal",
+        "ejecuta",
+    )
+    assert hallazgos == [{
+        "test": "test_nodal",
+        "invocacion": "dispatch",
+        "asercion_en_funcion": True,
+    }]
