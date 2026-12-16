@@ -1,5 +1,7 @@
 # Laboratorio de Señales y Sistemas — Especificación de diseño
 
+> Auditoría integral de trazabilidad: [SIGNALS_TRACEABILITY_AUDIT.md](SIGNALS_TRACEABILITY_AUDIT.md). Complementa la matriz módulo → servicio → UI → tests → oráculo.
+
 Estado: **LABORATORIO CERRADO el 2026-12-14 en la rama signals/lab-complete** (nucleo SST y bloque TRS 230918 implementados y verificados; SS-17 cerrado con el corpus ES-01..ES-171 y las fuentes inaccesibles inventariadas fuera de alcance; paquete en `domain/signals/` desde S-3) (matriz trazable en `SIGNALS_COVERAGE_MATRIX.md`: modulo -> servicio -> UI -> tests -> oraculo). La suite de señales se ejecuto en verde sobre esta rama (cifra exacta en la matriz); la validacion de regla 11 cubre ES-01..ES-171 (UPC + corpus global, catalogos `SIGNALS_EXAMENES_TANDA{1,2,3}.md` y `SIGNALS_EXAMENES_GLOBAL.md`; SS-17 cerrado el 2026-12-14 con ese alcance). El paquete vive en `domain/signals/` desde S-3 (2026-12-14, ver `docs/gates/GATE-SEPARACION-S3.md`). Esto no es una certificacion universal: cada familia declara su evidencia concreta y sus limites en la matriz.
 
 **Informe de auditoría complementario (2026-12-11):** [`SIGNALS_LAB_AUDIT_2026-12-11.md`](SIGNALS_LAB_AUDIT_2026-12-11.md), con hallazgos estáticos de código, fachada, UI, cobertura y continuidad UPC. No constituye certificación ni sustituye la validación ejecutable.
