@@ -102,7 +102,7 @@ class DigitalDesign:
 
     def rename(self, eid: str, new: str) -> None:
         self._el(eid)
-        if not _ID.fullmatch(new or ""):
+        if not isinstance(new, str) or not _ID.fullmatch(new):
             raise _bad("el nombre usa letras, dígitos o _ (máx. 32) y no empieza por dígito")
         if new == eid:
             return
@@ -151,6 +151,10 @@ class DigitalDesign:
         e = self._el(eid)
         if e["type"] != INPUT:
             raise _bad("solo las entradas tienen estímulo")
+        allowed = {"mode", "initial", "first", "start", "period", "count", "step", "states"}
+        unknown = set(fields) - allowed
+        if unknown:
+            raise _bad(f"campos de estímulo desconocidos: {', '.join(sorted(unknown))}")
         new = {**e, **fields}
         mode = new.get("mode")
         if mode not in MODES:
@@ -174,6 +178,8 @@ class DigitalDesign:
         e.update(new)
 
     def _el(self, eid: str) -> dict:
+        if not isinstance(eid, str):
+            raise _bad("el id del elemento debe ser texto")
         if eid not in self.elements:
             raise _bad(f"no existe el elemento '{eid}'")
         return self.elements[eid]
