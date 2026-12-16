@@ -365,3 +365,29 @@ def test_corrector_clasifica_entradas_invalidas(entrada):
     resultado = diagnosticar(ref, resp)
     assert any(d.clave == "omega0" and d.categoria == "entrada_invalida"
                for d in resultado.diagnosticos)
+
+
+def test_corrector_detecta_unidad_ausente_y_convierte_temperaturas_afines():
+    from academic_core.domain.circuits.physics import ResultadoFisica
+    from academic_core.domain.circuits.physics.corrector import diagnosticar as corregir
+
+    ref = ResultadoFisica(
+        valores={"temperatura": 300.0},
+        unidades={"temperatura": "K"},
+    )
+    sin_unidad = corregir(ref, {"temperatura": 300.0})
+    assert any(d.categoria == "unidad_ausente" for d in sin_unidad.diagnosticos)
+    celsius = corregir(ref, {"temperatura": (26.85, "°C")})
+    assert celsius.veredicto == "correcto"
+    fahrenheit = corregir(ref, {"temperatura": (80.33, "°F")}, tolerancia_relativa=1e-3)
+    assert fahrenheit.veredicto == "correcto"
+
+
+def test_corrector_no_acepta_unidad_de_referencia_desconocida():
+    from academic_core.domain.circuits.physics import ResultadoFisica
+    from academic_core.domain.circuits.physics.corrector import diagnosticar as corregir
+
+    ref = ResultadoFisica(valores={"x": 1.0}, unidades={"x": "unidad-rara"})
+    resultado = corregir(ref, {"x": (1.0, "unidad-rara")})
+    assert any(d.categoria == "unidad_referencia_no_reconocida"
+               for d in resultado.diagnosticos)
