@@ -359,7 +359,7 @@ Por tanto, el resultado correcto no es «260 funciones certificadas». Es «260 
 
 ### 8.2 Evidencia visual e instrumental que sí existe
 - CI-7 tiene una matriz separada y mucho más específica: `CIRCUITS_CI7_MATRIX.md` enumera detalles por gráfica/instrumento, describe código, pruebas y límites, y define «hecho» como código + prueba con oráculo independiente dentro del alcance declarado.
-- Esa matriz declara 57 filas y un cierre **parcial**, con elementos fuera de alcance y un aspecto «no verificable aquí» (pantalla real, lector de pantalla, CI GitHub). Sus notas históricas contienen recuentos de distintas olas; hay que tomar el resumen final y no mezclar snapshots intermedios.
+- El resumen tras la ola 43 declara 57 filas: **51 hechas, 1 parcial, 1 hueco, 3 fuera de alcance y 1 no verificable**. El cierre sigue siendo **parcial**; pantalla real, lector de pantalla y CI GitHub no se verificaron. El documento conserva snapshots de olas anteriores, por lo que hay que usar el recuento fechado más reciente y no mezclar históricos.
 - El estado CI-7 no debe inferirse de la matriz de 260 CI-*: son catálogos con granularidades distintas.
 
 ### 8.3 Estado de las fases y oráculos externos
