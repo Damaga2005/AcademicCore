@@ -278,6 +278,13 @@ One run of the full suite on the Q7 tree, offscreen Qt,
    application demo circuits; building arbitrary circuits needs the
    future `digital-circuit/1` format or an editor (design §30). Loaded
    `digital-trace/1` files can be viewed and replayed.
+
+   **Superseded by the later editor integration (not part of the historical Q7 gate):**
+   `digital-design/1` + `DigitalDesign` + `DigitalAnalysisService.register_design()`
+   now allow a user-drawn combinational design to be captured by F8-Q. Evidence:
+   `tests/test_digital_editor.py::test_drawn_half_adder_captures_and_replays` and
+   `::test_panel_lists_and_captures_a_drawn_circuit`. The original Q7 certification
+   remains scoped to its four demos; the later integration has its own tests.
 5. **No zoom or scroll.** The waveform fits the captured window to the
    widget width. For closer inspection, capture a narrower window or use
    the exact transition table.
