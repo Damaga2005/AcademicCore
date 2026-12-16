@@ -1,5 +1,6 @@
 # Auditoría integral de trazabilidad — PhysicsLab
 
+Registro consolidado de pendientes funcionales: [PHYSICS_PENDING_GAPS.md](PHYSICS_PENDING_GAPS.md).
 **Base:** `main` en `fec4f921821d69689ed9a13e2e6f5e0c64f2279b` (2026-12-16).  
 **Tipo:** auditoría documental y estática; no se ejecutaron tests, generadores ni CI.  
 **Autoridad:** `PHYSICS_LAB.md` §§9.1–9.12 y §9.15; `PHYSICS_GAP_MATRIX.md`; `PHYSICS_INVENTARIO_PHY.md`; `physics/inventario.py`.
