@@ -427,3 +427,31 @@ def test_corrector_clasifica_unidad_de_referencia_de_tipo_invalido():
     resultado = diagnosticar(ref, _respuesta_completa(ref))
     assert any(d.clave == "omega0" and d.categoria == "unidad_referencia_no_reconocida"
                for d in resultado.diagnosticos)
+
+
+def test_corrector_detecta_unidades_dimensionalmente_incompatibles():
+    ref = _ref_oscilador()
+    respuesta = _respuesta_completa(ref)
+    respuesta["omega0"] = (respuesta["omega0"][0], "kg")
+    resultado = diagnosticar(ref, respuesta)
+    assert any(d.clave == "omega0" and d.categoria == "dimensional"
+               for d in resultado.diagnosticos)
+
+
+def test_corrector_no_puntua_referencias_no_finitas_ni_no_representables():
+    from dataclasses import replace
+    ref = _ref_oscilador()
+    for valor in (float("nan"), float("inf"), 10 ** 10000):
+        valores = dict(ref.valores)
+        valores["omega0"] = valor
+        caso = replace(ref, valores=valores)
+        resultado = diagnosticar(caso, _respuesta_completa(caso))
+        assert any(d.clave == "omega0" and d.categoria == "referencia_invalida"
+                   for d in resultado.diagnosticos)
+
+
+@pytest.mark.parametrize("respuesta", [None, [], "texto", 3])
+def test_corrector_exige_mapping_de_respuesta(respuesta):
+    ref = _ref_oscilador()
+    with pytest.raises(TypeError, match="mapping"):
+        diagnosticar(ref, respuesta)
