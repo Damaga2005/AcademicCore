@@ -372,3 +372,9 @@ Por tanto, el resultado correcto no es «260 funciones certificadas». Es «260 
 2. Enlazar oráculos por función/clase y por caso, no por nombre de fichero.
 3. Registrar si el oráculo es analítico cerrado, implementación independiente, simulador externo, medida experimental o golden oficial; documentar versión, unidades, tolerancia y fuente.
 4. Vincular CI-ID a servicio, widget/acción, modelo de vista y renderer; conservar los límites de las matrices CI-6/CI-7/CI-15/CI-16.
+
+## 7. Instrumentación adicional de evidencia (2026-12-16)
+
+Se añade al analizador de la matriz un escáner AST suplementario que distingue llamadas directas de meras menciones en comentarios o cadenas. Para los métodos CI-1 también reconoce el despacho explícito `resolver_dc(..., metodo="…")` cuando el método correspondiente está importado.
+
+**Importante:** este escáner no sustituye ni altera el estado de las 260 filas de `CIRCUITS_MATRIX.md`. El estado histórico sigue representando referencia símbolo↔fichero de test, no ejecución, aserción del requisito ni independencia del oráculo. El escáner nuevo se expone como evidencia auxiliar y tiene pruebas sintéticas para evitar falsos positivos léxicos; aún no se usa para recalcular los 260 estados ni se ha ejecutado. Tampoco inspecciona la calidad semántica de las aserciones.
