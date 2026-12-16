@@ -134,3 +134,13 @@ Existe un modelo Dunham hasta sexto orden y datos espectroscópicos integrados p
 ### 8.5 Inconsistencia documental detectada
 - Se detectó que el docstring de `ui/physics_lab.py` en `main` aún decía 198 operaciones frente a las 332 del registro; esta PR corrige el recuento a 332.
 - `test_fisica_nucleo_comun.py` se describe correctamente a sí mismo como núcleo común y declara que no prueba cobertura física general. Esa advertencia debe conservarse.
+
+## 7. Correcciones de robustez añadidas en la rama de seguimiento (2026-12-16)
+
+La rama añade una corrección al corrector numérico:
+- La tolerancia relativa debe ser finita y no negativa; los booleanos no se aceptan como tolerancia.
+- Una unidad declarada que el motor no reconoce se clasifica como `unidad_no_reconocida` y no se compara silenciosamente como valor desnudo.
+- Se rechazan para puntuación entradas booleanas, no finitas y tuplas/listas de valor-unidad mal formadas; se emite `entrada_invalida`.
+- Se mantiene el diagnóstico dimensional cuando ambas unidades se reconocen y son incompatibles.
+
+Se añaden regresiones parametrizadas para tolerancias negativas/NaN/infinito, unidades desconocidas y entradas inválidas. Estas pruebas están añadidas al repositorio, pero **no se han ejecutado**. El corrector sigue sin analizar pasos algebraicos ni texto libre; esta corrección no debe confundirse con un corrector procedimental completo.
