@@ -147,3 +147,10 @@ Se endurece el contrato de estímulos:
 - La actualización se valida antes de mutar el elemento, preservando el estado ante entradas inválidas.
 
 Se añaden pruebas para valores lógicos incorrectos, límites y tipos de count, atomicidad y JSON incompleto. **No se han ejecutado tests ni CI.** Esto no amplía las capacidades del editor ni certifica la equivalencia lógica.
+
+
+## 7. Validación estricta del documento digital-design/1 (2026-12-16)
+
+La carga JSON ahora valida la estructura raíz, los campos permitidos, nombre, tipos de contenedor, IDs, coordenadas finitas, aridad entera, formato de cada conexión y unicidad de pin destino. Se eliminan coerciones silenciosas como convertir un pin decimal a entero o aceptar coordenadas textuales. Las operaciones de acceso y desconexión de pines también validan tipo y rango.
+
+Las actualizaciones de estímulos rechazan campos desconocidos y mantienen la atomicidad: el estado solo cambia después de validar la entrada completa. Se añaden pruebas para coordenadas no finitas, IDs mal formados, campos extra, topologías con pin duplicado y operaciones de pin inválidas. No se han ejecutado.
