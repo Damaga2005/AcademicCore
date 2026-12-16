@@ -2,6 +2,7 @@
 """Editable digital circuit design: pure data + edit operations, no Qt."""
 from __future__ import annotations
 import json
+import math
 import re
 from decimal import Decimal, InvalidOperation
 from academic_core.domain.circuits.digital import (
@@ -50,7 +51,7 @@ def _coordinate(value, field: str):
     """Coordinates are finite JSON numbers; bools and numeric strings are invalid."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise _bad(f"{field} debe ser un número finito")
-    if isinstance(value, float) and not __import__("math").isfinite(value):
+    if isinstance(value, float) and not math.isfinite(value):
         raise _bad(f"{field} debe ser un número finito")
     return value
 
@@ -81,12 +82,14 @@ class DigitalDesign:
         return f"{prefix}{k}"
 
     def add_input(self, x: int = 0, y: int = 0) -> str:
+        x, y = _coordinate(x, "x"), _coordinate(y, "y")
         n = sum(1 for e in self.elements.values() if e["type"] == INPUT)
         eid = self._new_id("in")
         self.elements[eid] = {"type": INPUT, "x": x, "y": y, **default_stim(n)}
         return eid
 
     def add_gate(self, kind: str, x: int = 0, y: int = 0) -> str:
+        x, y = _coordinate(x, "x"), _coordinate(y, "y")
         if kind not in GATES:
             raise _bad(f"puerta desconocida: {kind}")
         eid = self._new_id(kind.lower())
@@ -222,6 +225,8 @@ class DigitalDesign:
             raise _bad("el archivo no es un JSON válido") from None
         if not isinstance(doc, dict):
             raise _bad("la raíz del documento debe ser un objeto JSON")
+        if set(doc) != {"schema", "name", "elements", "wires"}:
+            raise _bad("el documento contiene campos ausentes o desconocidos")
         if doc.get("schema") != SCHEMA:
             raise _bad("formato desconocido (se esperaba digital-design/1)")
         name = doc.get("name")
