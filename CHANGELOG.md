@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-16 — AerospaceLab: sincronización documental y trazabilidad
+
+- **Solo documentación y artefactos generados de trazabilidad; esta revisión no ejecutó la suite completa de AerospaceLab ni CI de GitHub.**
+- `docs/labs/COVERAGE_CATALOG.md` §7: actualización del 2026-12-16, vocabulario de estados y tabla breve por familia A-01…A-07. Las 7 líneas `**Estado:**` pasan a `parcial con límite` (con el estado anterior como histórico); las viñetas no cambian. Ninguna familia se marca `bloqueado` ni `fuera de alcance`, y ninguna se declara certificada. La síntesis se corrige a la capa 288 (decía 287) y a `1–288`, sin cambiar conteos.
+- `docs/labs/AEROSPACE_LAB.md`: cabecera con sincronización 2026-12-16; nota de estado actual con las puertas y la matriz; se corrigen dos afirmaciones desfasadas (el halo CR3BP no está retirado: la tabla lo registra Implementado (ORÁCULO) desde las capas 266–276; `AE-SIM-001` es IMPLEMENTADO (básico) desde la capa 282) y el recuento de artefactos archivados (9 → 6 en el repo; los 3 PDF de TU Delft AE1102 quedan como hash + cita).
+- `docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md`: nota de corrección del 2026-12-16 en AE-SYS-004 (registro de procedencia: 6 archivados; los 3 PDF de TU Delft no están versionados por `*.pdf` en `.gitignore`).
+- `docs/labs/AEROSPACE_SPEC_RECONCILIACION.md`: fila AE-SYS-004 corregida en el mismo sentido (6 archivados + 3 por hash/cita), sin cambiar estados ni conteos.
+- `docs/labs/AEROSPACE_CERTIFICACION_A01_A03.md` y `AEROSPACE_CERTIFICACION_A04_A07.md`: notas de estado posterior del 2026-12-16 (sin reescribir veredictos).
+- `docs/labs/README.md`: nota de actualización y fila de AerospaceLab al día (implementación parcial y amplia, sin certificación; puertas NO CERTIFICADO 51 + 14 pendientes; sin CI).
+- `docs/labs/AEROSPACE_SPEC_MATRIX.json` y `AEROSPACE_PROVENANCE_REGISTRY.json` regenerados: `python tools/aero_spec_matrix.py` → `35 requisitos {'basic': 26, 'implemented': 5, 'oracle': 3, 'partial': 1}`; `python tools/aero_provenance_registry.py` → `92 sha256 (matriz 16, docs 76, ambos 6)`, `archived_files = 6`.
+- Puertas (ejecutadas): `$env:PYTHONPATH="src"; python tools/aero_cert_gate.py` → **NO CERTIFICADO**, código 1, 51 pendientes de 151 (87 OFICIAL), por familia A-01 22 / A-02 14 / A-03 15; `python tools/aero_cert_gate_a04_a07.py` → **NO CERTIFICADO**, código 1, 14 pendientes de 64 (44 OFICIAL), A-04 6 / A-05 1 / A-06 7 / A-07 0. PH-15 sigue siendo el único HUECO (excluido motivado, contado por la puerta).
+- Pruebas focalizadas: `$env:QT_QPA_PLATFORM="offscreen"; $env:PYTHONPATH="src"; python -m pytest -q -p no:cacheprovider tests/test_aero_cert_inventario.py tests/test_aero_cert_inventario_a04_a07.py tests/test_aero_provenance_registry.py tests/test_aero_system_model.py` → **17 passed**, código 0. La suite completa y la CI de GitHub no se ejecutaron.
+
 ## 2026-12-16 — Diseño digital: sincronización documental y trazabilidad
 
 - **Solo documentación; esta revisión no ejecutó la suite completa ni CI de GitHub.**
