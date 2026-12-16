@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-16 — Diseño digital: sincronización documental y trazabilidad
+
+- **Solo documentación; esta revisión no ejecutó la suite completa ni CI de GitHub.**
+- `docs/labs/DIGITAL_DESIGN_LAB.md`: cabecera y §2 al día (estímulos `ConstantStimulus`/`PulseStimulus`, editor y `digital-design/1` añadidos el 2026-10-01 fuera del gate F8-Q, JSON local sin persistencia de proyectos); nueva §2.3 con estado verificado, evidencia histórica y límites; estado de fases DL-0…DL-23 y DL-14…DL-23; §23.5 indica que el movimiento físico a `domain/digital/` no se ha ejecutado; D18 documenta que el rótulo sigue siendo «Lógica digital»; se corrige el cierre que decía «no se ha iniciado ninguna implementación».
+- `docs/labs/COVERAGE_CATALOG.md`: cabecera al 2026-12-16 y §6 con actualización del 2026-12-16, vocabulario de estados y informe breve de huecos por familia D-01…D-12. D-01 y D-12 quedan como `parcial con límite`; D-02…D-11 como `pendiente`; ninguna familia se marca `bloqueado` ni `fuera de alcance`. Las 12 líneas `**Estado:**` cambian; las 89 viñetas permanecen idénticas.
+- Gates históricos: notas de estado posterior (sin reescribir veredictos) en `docs/gates/GATE-F8Q-FINAL.md` y `docs/gates/GATE-F8Q6-F15-LOGIC-ANALYZER.md`. La certificación F8-Q es histórica y acotada a su alcance; el límite «demo circuits only» quedó superado por `digital-circuit/1` (E0.1) y el editor combinacional básico (commit `1a079c09`, 2026-10-01), fuera de esa certificación.
+- `docs/labs/README.md`: nota de actualización del 2026-12-16 y fila de Digital Design Lab actualizada (implementación parcial con certificación histórica F8-Q acotada; pendientes del spec).
+- Pruebas focalizadas: `$env:QT_QPA_PLATFORM="offscreen"; $env:PYTHONPATH="src"; python -m pytest tests/test_digital_editor.py tests/test_f8q1_digital_core.py tests/test_f8q2_digital_components.py tests/test_f8q2r_digital_nary.py tests/test_f8q3r_digital_trace.py tests/test_f8q4_digital_trace_serialization.py tests/test_f8q5_logic_analyzer.py tests/test_f8q6_f15_logic_analyzer.py tests/test_f8q7_certification.py -q` — 583 pruebas recolectadas y ejecutadas al 100 % sin fallos (583 marcadores de progreso, sin F/E). La suite completa y la CI de GitHub no se ejecutaron.
+
 ## 2026-12-16 — Circuitos: sincronización documental y trazabilidad
 
 - **Solo documentación y generadores de trazabilidad; no se ejecutó suite ni CI en esta revisión.**

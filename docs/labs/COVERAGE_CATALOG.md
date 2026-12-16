@@ -1,6 +1,6 @@
 # Catálogo maestro de cobertura de Laboratorios
 
-Fecha de revisión documental: 2026-12-11 (base histórica: 2026-10-01); familias de Circuitos reconciliadas parcialmente hasta 2026-12-11 (§4); PhysicsLab incorporado en §11
+Fecha de revisión documental: 2026-12-16 (base histórica: 2026-10-01); familias de Circuitos reconciliadas parcialmente el 2026-12-11 (§4); familias de Digital Design Lab reconciliadas el 2026-12-16 (§6); PhysicsLab incorporado en §11
 
 Este documento establece el nivel de exhaustividad obligatorio para los seis laboratorios de AcademicCore (MathLab, CircuitsLab, SignalsLab, Digital Design Lab, AerospaceLab y PhysicsLab). Su objetivo es evitar el patrón detectado en trigonometría: un documento puede declarar un área amplia sin haber descompuesto todas sus familias, casos límite, verificaciones y criterios de completitud.
 
@@ -1015,8 +1015,33 @@ Evidencia: multirate.py, polyphase_multirate.py.
 
 # 6. DIGITAL_DESIGN_LAB
 
+> **Actualización 2026-12-16 (revisión documental; no se ejecutó la suite completa ni CI de GitHub en esta revisión).**
+>
+> **Vocabulario de estado de esta sección.** `implementado y verificado`: existe código y pruebas locales citadas, verificadas dentro del alcance indicado (no es certificación ni implica CI de GitHub). `implementado sin verificar`: existe código sin evidencia de prueba local citada en esta revisión. `parcial con límite`: existe una parte funcional acotada con límites explícitos. `pendiente`: requisito conocido no implantado. `bloqueado`: depende de un factor externo no disponible. `fuera de alcance`: excluido por decisión del spec. Ninguna familia D-01…D-12 se marca `bloqueado` ni `fuera de alcance`.
+>
+> **Alcance y evidencia.** El motor digital F8-Q (`domain/circuits/digital/`, lógica combinacional de dos estados LOW/HIGH, eventos con tiempo Decimal, retardo cero, 7 puertas, estímulos, trazas, replay y analizador lógico) tiene certificación histórica en su alcance según `docs/gates/GATE-F8Q-FINAL.md` (Q7: 3011 passed / 134 skipped / 0 failed en su línea base) y sus gates Q1–Q6; esa certificación no cubre el Digital Design Lab completo ni las familias D-02…D-11, y no debe leerse como certificación vigente de toda la suite. `domain/circuits/digital_circuit.py` implementa `digital-circuit/1` (histórico en `GATE-E0.1-FINAL.md`). El editor combinacional básico (`application/digital_design.py`, `ui/digital_editor.py`, JSON local `digital-design/1`, commit `1a079c09` del 2026-10-01) es posterior al gate F8-Q y queda fuera de esa certificación; tiene `tests/test_digital_editor.py` (6 pruebas). El catálogo no declara certificación de familias ni de CI de GitHub: la CI de GitHub no se ejecutó.
+>
+> **Informe breve de huecos por familia (2026-12-16).**
+>
+> | Familia | Estado | Evidencia existente | Huecos / límites principales |
+> |---|---|---|---|
+> | D-01 Álgebra de Boole | parcial con límite | Tablas de verdad `TRUTH_TABLES` y evaluación de 7 puertas en `domain/circuits/digital/components.py` (F8-Q, pruebas `test_f8q2*` / `test_f8q2r*`) | Solo semántica de verdad de las 7 puertas; sin variables simbólicas, expresiones, leyes, De Morgan, absorción, consenso, dualidad ni reescritura con traza |
+> | D-02 Representaciones | pendiente | — | Sin expresión, tabla de verdad, minitérminos, maxitérminos, SOP, POS, formas canónicas ni don't-care |
+> | D-03 Karnaugh | pendiente | — | Sin mapa de 2–6 variables, agrupaciones, wrap, don't-care, múltiples salidas ni solución mínima |
+> | D-04 Minimización algorítmica | pendiente | — | Sin Quine-McCluskey, Petrick, Espresso ni coste/multisalida |
+> | D-05 Equivalencia | pendiente | — (`verify_capture`/`verify_replay` en `analyzer.py`/`replay.py` solo comprueban reproducibilidad de traza/digest) | Sin tabla exhaustiva simbólica, BDD, SAT/DPLL/CDCL ni contraejemplo |
+> | D-06 Síntesis | pendiente | — (el editor combinacional básico permite dibujar a mano; no sintetiza desde expresión o tabla) | Sin expresión/tabla→circuito, NAND-only, NOR-only, AOI, MUX, ROM, PLA ni tecnología objetivo |
+> | D-07 Hazards | pendiente | — (la demo `xor3_glitch` es orden de eventos con retardo cero, no análisis de hazards) | Sin hazards estáticos/dinámicos, detección ni mitigación con retardos |
+> | D-08 Lógica secuencial | pendiente | — | Sin latch, flip-flop, registros, shift, contadores, divisores ni temporización; el motor F8-Q es combinacional |
+> | D-09 FSM | pendiente | — | Sin Moore/Mealy, transiciones, estados ilegales, alcanzabilidad, minimización ni recuperación |
+> | D-10 Timing | pendiente | — | Sin setup, hold, retardos, frecuencia máxima, metastabilidad ni sincronización; el simulador es de retardo cero |
+> | D-11 Calculadoras digitales | pendiente | — | Sin paquete `domain/circuits/digital/calc/` ni calculadoras digitales de bases, complemento a 2, Gray, BCD, IEEE-754, fixed-point, paridad, Hamming, CRC, aritmética o Booth en este laboratorio |
+> | D-12 Simulación ampliada | parcial con límite | F8-Q: simulación por eventos 2 estados (LOW/HIGH), 7 puertas N-arias, estímulos const/toggle/pulse/pattern, traza `digital-trace/1`, replay/digest, serialización y analizador lógico de un canal con disparo por flanco; certificación histórica en `GATE-F8Q-FINAL.md`; editor combinacional básico con `digital-design/1` (pruebas de 6 casos en `tests/test_digital_editor.py`) | Sin estados X/Z/U ni 4 estados, sin retardos físicos, sin VCD, sin lógica secuencial ni timing; la certificación F8-Q es histórica y no cubre el editor añadido después; validación de JSON/estímulos del editor es básica (sin persistencia de proyectos) |
+>
+> La matriz de fases DL-0…DL-23 y los límites de cada módulo están en `docs/labs/DIGITAL_DESIGN_LAB.md` (§2, §19, §22.10 y §23).
+
 ## D-01 Álgebra de Boole
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: parcial con límite** (solo tablas de verdad/evaluación de puertas; ver informe de §6).
 
 - variables;
 - AND/OR/NOT;
@@ -1030,7 +1055,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - reescritura con traza.
 
 ## D-02 Representaciones
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: pendiente** (ver informe de §6).
 
 - expresión;
 - tabla;
@@ -1042,7 +1067,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - don't-care.
 
 ## D-03 Karnaugh
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: pendiente** (ver informe de §6).
 
 - 2–6 variables;
 - agrupaciones;
@@ -1053,7 +1078,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - equivalencia.
 
 ## D-04 Minimización algorítmica
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: pendiente** (ver informe de §6).
 
 - Quine-McCluskey;
 - Petrick;
@@ -1062,7 +1087,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - multisalida.
 
 ## D-05 Equivalencia
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: pendiente** (ver informe de §6).
 
 - tabla exhaustiva;
 - BDD;
@@ -1071,7 +1096,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - escalabilidad.
 
 ## D-06 Síntesis
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: pendiente** (ver informe de §6).
 
 - expresión→circuito;
 - tabla→circuito;
@@ -1084,7 +1109,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - tecnología objetivo.
 
 ## D-07 Hazards
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: pendiente** (ver informe de §6).
 
 - estáticos;
 - dinámicos;
@@ -1093,7 +1118,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - mitigación.
 
 ## D-08 Lógica secuencial
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: pendiente** (ver informe de §6).
 
 - latch;
 - flip-flop;
@@ -1104,7 +1129,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - temporización.
 
 ## D-09 FSM
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: pendiente** (ver informe de §6).
 
 - Moore;
 - Mealy;
@@ -1115,7 +1140,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - recuperación.
 
 ## D-10 Timing
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: pendiente** (ver informe de §6).
 
 - setup;
 - hold;
@@ -1125,7 +1150,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - sincronización.
 
 ## D-11 Calculadoras digitales
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: pendiente** (ver informe de §6).
 
 - bases;
 - complemento a 2;
@@ -1140,7 +1165,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - Booth.
 
 ## D-12 Simulación ampliada
-**Estado: PARCIAL/PENDIENTE.**
+**Estado: parcial con límite** (simulación F8-Q 2 estados/retardo cero y editor básico; ver informe de §6).
 
 - 2/4 estados;
 - X/Z;

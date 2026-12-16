@@ -1,6 +1,6 @@
 # Laboratorio de Diseño Digital — Especificación de diseño
 
-Estado: **especificación aprobada en lo esencial; implementación integral del laboratorio no acreditada por esta revisión documental**. Las decisiones abiertas siguen enumeradas en §20.3, §22.12 y §22.13; la existencia de una ruta de UI (`engineering/digital-logic`) no demuestra por sí sola que el motor, simulador, importación y verificadores descritos estén implementados. Fecha de diseño base: 2026-09-30 · Revisión documental: 2026-10-18 · Ruta de UI documentada: `engineering/digital-logic`.
+Estado (revisado el 2026-12-16 contra el código, los gates y `COVERAGE_CATALOG.md` §6; esta revisión documental no ejecutó suite ni CI): **especificación aprobada en lo esencial; implementación parcial y acotada al motor digital F8-Q (dos estados, retardo cero), su analizador lógico, `digital-circuit/1`/`digital-trace/1` y un editor combinacional básico con JSON local `digital-design/1` (2026-10-01); el laboratorio completo descrito en §§4–18 y 22 no está acreditado.** El motor F8-Q tiene certificación histórica en su alcance (`GATE-F8Q-FINAL.md`, Q7: 3011 passed / 134 skipped / 0 failed en su línea base; sin CI de GitHub y sin re-ejecutar la suite completa en esta revisión); esa certificación no cubre las fases DL-0 a DL-23 ni las familias D-01 a D-12 de `COVERAGE_CATALOG.md` §6. De las fases, solo tienen contenido parcial DL-3 (editor básico), DL-7 (explicación E0 genérica, no flujo digital completo) y DL-10 (serialización de traza/circuito y JSON local; sin BLIF/PLA/CSV/VCD ni informes). La ruta de UI `engineering/digital-logic` sigue rotulada «Lógica digital» y el paquete permanece en `domain/circuits/digital/` (el traslado a `domain/digital/` no se ha hecho). Decisiones abiertas en §20.3, §22.12 y §22.13. Fecha de diseño base: 2026-09-30 · Revisión documental: 2026-12-16 · Ruta de UI documentada: `engineering/digital-logic`.
 Ámbito: convertir la página «Lógica digital» en un laboratorio completo de diseño digital: dibujar, simular, comprobar, explicar paso a paso, reducir con álgebra de Boole, calcular, importar por imagen y exportar.
 
 ---
@@ -84,18 +84,18 @@ Que un estudiante pueda, en una sola pantalla, hacer **todo el ciclo de un ejerc
 
 ### 2.1 Qué existe hoy
 
-Motor digital certificado F8-Q (`src/academic_core/domain/circuits/digital/` más `domain/circuits/digital_circuit.py`, 300 líneas; las rutas «engineering» cambian con la fase CI-R de `CIRCUITS_LAB.md`, ver §23.5):
+Motor digital F8-Q (`src/academic_core/domain/circuits/digital/` más `domain/circuits/digital_circuit.py`, 300 líneas; certificación histórica en su alcance, `GATE-F8Q-FINAL.md`; las rutas «engineering» cambiaron con la fase CI-R de `CIRCUITS_LAB.md`, ver §23.5):
 
 | Módulo | Aporta |
 |---|---|
 | `core.py` | `DigitalCircuit`, `DigitalNet`, `DigitalEvent`, `EventQueue`, `DigitalSimulator`. Lógica de **dos estados** (BAJO/ALTO), dirigida por eventos, tiempo en `Decimal`, **retardo cero**, orden canónico, tope de 1 024 nodos y 1 000 000 de eventos, detección de bucles de retardo cero. |
 | `components.py` | `GateKind` (NOT, AND, OR, XOR, NAND, NOR, XNOR), `DigitalComponent` de N entradas, `GateEvaluator`. |
-| `stimuli.py` | `ToggleStimulus`, `PatternStimulus`. |
+| `stimuli.py` | `ConstantStimulus`, `ToggleStimulus`, `PulseStimulus`, `PatternStimulus` (tope de 100 000 eventos por estímulo). |
 | `trace.py`, `replay.py`, `serialization.py` | Traza `digital-trace/1`, repetición y comparación por digest. |
 | `analyzer.py` | `LogicAnalyzer`: captura con ventana y disparo (flanco ascendente, descendente, ambos; pre y post disparo). |
 
-Aplicación: `application/digital_service.py` (servicio, demos, vistas), `application/explain_service.py` (explicación desde traza de ejecución E0), y —**añadido en esta sesión**— `application/digital_design.py` (diseño editable `digital-design/1`).
-UI: `ui/logic_analyzer.py` (analizador), `ui/waveform.py` (formas de onda), y —**añadido**— `ui/digital_editor.py` (lienzo con entradas, 7 puertas y cables).
+Aplicación: `application/digital_service.py` (servicio, demos, registro de diseños `usr:<nombre>`, vistas), `application/explain_service.py` (explicación desde traza de ejecución E0), y —**añadido el 2026-10-01, fuera del gate F8-Q**— `application/digital_design.py` (diseño editable `digital-design/1`).
+UI: `ui/logic_analyzer.py` (analizador), `ui/waveform.py` (formas de onda), y —**añadido el 2026-10-01, fuera del gate F8-Q**— `ui/digital_editor.py` (lienzo con entradas, 7 puertas y cables; guardar/abrir JSON local).
 
 ### 2.2 Qué falta (lagunas verificadas)
 
@@ -106,10 +106,18 @@ UI: `ui/logic_analyzer.py` (analizador), `ui/waveform.py` (formas de onda), y �
 | Sin álgebra de Boole simbólica | No hay expresiones, ni tabla de verdad, ni simplificación. |
 | Sin comprobación de equivalencia | «Verificar repetición» solo demuestra reproducibilidad, no corrección. |
 | Editor sin deshacer, zoom, selección múltiple, copiar/pegar, subcircuitos | Incómodo por encima de ~15 elementos. Límite actual: 64 elementos, 8 entradas por puerta. |
-| Diseños solo en memoria + JSON manual | Se pierden al cerrar si no se guardan. |
+| Diseños solo en JSON local manual (`digital-design/1`) | Sin persistencia en proyectos, autoguardado, versionado ni sincronización; se pierden si no se guarda el fichero. |
 | Sin importar imagen, sin exportar | — |
 | Sin calculadoras digitales | — |
 | Sin conexión con Ejercicios | — |
+
+### 2.3 Estado verificado el 2026-12-16
+
+- **Motor y analizador (F8-Q):** existen y tienen certificación histórica Q7 en su alcance (`GATE-F8Q-FINAL.md`: 3011 passed / 134 skipped / 0 failed en su línea base, sin CI de GitHub; no se reejecutó la suite completa en esta revisión). Cubre lógica de dos estados LOW/HIGH, eventos con tiempo Decimal, retardo cero, 7 puertas de aridad configurable, estímulos const/toggle/pulse/pattern, trazas, replay/digest y analizador lógico. **No** cubre lógica secuencial, X/Z, retardos físicos ni HDL. Límites en `GATE-F8Q-FINAL.md` y `GATE-F8Q5-LOGIC-ANALYZER.md`.
+- **Serialización de circuito:** `domain/circuits/digital_circuit.py` implementa `digital-circuit/1` (300 líneas) y está cubierto por `GATE-E0.1-FINAL.md` (113 pruebas propias; regresión completa 3201 passed / 134 skipped en su línea base). La limitación «demo circuits only» de F8-Q.6/FINAL quedó superada después por el editor y por `digital-circuit/1`.
+- **Editor combinacional y `digital-design/1`:** `application/digital_design.py` y `ui/digital_editor.py` (commit `1a079c09`, 2026-10-01) permiten colocar entradas y 7 puertas, cablear, mover, renombrar, borrar, ajustar aridad (máx. 8), editar estímulos (`const`/`toggle`/`pattern`), guardar/abrir JSON local y registrar el diseño en el analizador (`DigitalAnalysisService.register_design`). Límite: 64 elementos. `tests/test_digital_editor.py` contiene 6 pruebas (incluida la captura/replay de un medio sumador y el flujo en la ventana principal). No tiene deshacer/rehacer, zoom, selección múltiple, buses, salidas dedicadas, biblioteca MSI, DRC ni persistencia en proyectos. La validación de `digital-design/1` y de estímulos es básica: admite coerciones y campos no estrictamente rechazados.
+- **No implementado o no acreditado en `main`:** álgebra de Boole simbólica y reescritura con traza; expresiones, tabla de verdad, canónicas, Karnaugh, Quine-McCluskey/Petrick, Espresso, BDD/SAT y equivalencia lógica; síntesis; hazards; lógica secuencial, FSM y timing; calculadoras digitales; importación por imagen (Ollama no instalado y modelo D10 sin elegir); formatos BLIF/PLA/CSV/VCD y exportación de informes; persistencia en proyectos, ejercicios y corrector. Las fases DL-0 a DL-23 no están certificadas (solo contenido parcial en DL-3, DL-7 y DL-10; ver §19).
+- **Trazabilidad:** el informe de huecos por familia D-01 a D-12 y los estados vigentes están en `COVERAGE_CATALOG.md` §6. Esta revisión documental no ejecutó la suite completa ni CI.
 
 ---
 
@@ -375,7 +383,7 @@ Para más de ~10 variables, un minimizador heurístico (`EXPAND–IRREDUNDANT–
 
 ### 6.1 Estado y objetivos
 
-El editor actual (colocar entradas y 7 puertas, cablear, mover, borrar, editar estímulo y pines, guardar/abrir JSON) se **amplía** hasta uso serio de circuitos grandes.
+El editor actual (colocar entradas y 7 puertas, cablear, mover, borrar, editar estímulo y pines, guardar/abrir JSON) se **amplía** hasta uso serio de circuitos grandes. **Estado al 2026-12-16:** es un primer corte combinacional (64 elementos, hasta 8 entradas por puerta); no incluye lo listado en §6.2.
 
 **Núcleo de lienzo compartido.** `CIRCUITS_LAB.md` §7 pide un editor con las mismas capacidades genéricas (deshacer, zoom, selección, rejilla, buses, etiquetas de red, jerarquía, DRC en vivo, símbolos ANSI/IEC) y `SIGNALS_LAB.md` §7.8 un lienzo de solo lectura. Lo genérico (viewport, selección, pila de comandos, enrutado ortogonal, culling e índice espacial, minimapa, motor de reglas DRC) vive en un **núcleo neutral de UI** que no conoce puertas ni resistencias; este laboratorio y el de circuitos son **clientes**. Lo define el primero que se construya y el otro lo importa (misma regla que `SIGNALS_LAB.md` D8), con prueba de contrato común. Detalle en §23.4.
 
@@ -886,6 +894,8 @@ Cada fase es **entregable y demostrable por sí sola**, con pruebas y documentac
 **Orden recomendado:** DL-0 → DL-1 → DL-2 → DL-4 → DL-3 → DL-7 → DL-6 → DL-5 → DL-8 → DL-9 → DL-10 → DL-12 → DL-11 → DL-13.
 Razón: primero lo que **entrega valor inmediato al alumno y es puramente de dominio** (álgebra, tabla, Karnaugh, verificación); después el editor y el paso a paso; el motor ampliado y lo secuencial más tarde por ser lo más costoso; la visión al final porque depende de que el editor y los formatos sean estables.
 
+**Estado de las fases (revisado el 2026-12-16; esta revisión no ejecutó suite ni CI):** ninguna fase DL-0 a DL-13 está certificada. Tienen contenido parcial DL-3 (editor combinacional básico: entradas, 7 puertas, cables, estímulo const/toggle/pattern, 64 elementos, JSON local; sin deshacer, zoom, selección múltiple, buses, DRC ni galería), DL-7 (existen `application/explain_service.py` y la traza E0, pero no el flujo digital completo con resaltado causal y retroceso) y DL-10 (serialización `digital-trace/1` y `digital-circuit/1` y JSON local `digital-design/1`; sin BLIF, PLA, CSV, VCD, PNG/SVG/PDF ni informes). No hay entrega localizada de DL-0, DL-1, DL-2, DL-4, DL-5, DL-6, DL-8, DL-9, DL-11, DL-12 ni DL-13. El motor F8-Q y el analizador lógico tienen certificación histórica en su alcance (F8-Q, no una fase DL). Huecos por familia en `COVERAGE_CATALOG.md` §6.
+
 ---
 
 ## 20. Riesgos, límites y decisiones abiertas
@@ -1200,6 +1210,8 @@ Orden pensado para que **Diseño Digital vaya primero** y encaje después de DL-
 | **DL-22** Códigos (realización hardware) | 22.7 reasignado: Hamming, CRC con LFSR y paridad como circuitos y cronogramas; la matemática es de `MATH_LAB` | DL-6, DL-8 (LFSR), **ML-17** | S-M |
 | **DL-23** Placa DE2 virtual | 22.13 y 22.14: placa con SW/KEY/LED/HEX y teclado, ejercicios del estudio previo de las Prácticas 0 a 3, cronogramas estilo Quartus, tablero de ajedrez, ejemplos dorados | DL-3, DL-7 | M |
 
+**Estado (2026-12-16):** ninguna de las fases nuevas DL-14 a DL-23 tiene implementación verificada en `main`; son especificación pendiente (ver el estado de §19 y `COVERAGE_CATALOG.md` §6).
+
 **Orden recomendado para lo nuevo:** **DL-23 (placa DE2, en cuanto estén DL-3 y DL-7)** → DL-14 → DL-15 → DL-16 → DL-17 → DL-18 → DL-19 → DL-20 → DL-22 → DL-21.
 
 ### 22.11 Criterios de aceptación adicionales
@@ -1414,13 +1426,13 @@ Regla de `MATH_LAB.md` §16 y `SIGNALS_LAB.md` §3.1: lo que es **fórmula cerra
 
 - **Qué sale y a dónde.** Según `CIRCUITS_LAB.md` §3.8, salen a este laboratorio `domain/circuits/digital/`, `digital_circuit.py`, `application/digital_service.py`, `application/digital_design.py`, `ui/digital_editor.py`, `ui/logic_analyzer.py` y la ruta `engineering/digital-logic`. `domain/execution/digital.py` **se queda** en `domain/execution` (paquete transversal de explicación).
 - **Destino ✅ DECIDIDO (D17):** `domain/digital/` como paquete hermano de `domain/circuits/` y `domain/signals/`, con subpaquetes `boolean/`, `seq/`, `calc/`, `digital2/` y, para el código certificado, `certified/` (o conservar el nombre `digital/` interno). Los nombres `domain/circuits/digital/boolean/...` de §3 y del Anexo C se leen ya como `domain/digital/boolean/...`. El motor certificado se mueve aparte, en un paso posterior a CI-R.
-- **Orden (compatible con la regla de oro de `CIRCUITS_LAB` §3.7.3: «tests en verde antes y después»).** (1) CI-R.0 a CI-R.2 sin tocar nada digital, con el manifiesto de hashes del motor certificado. (2) **DL-0 puede empezar sin esperar a CI-R** creando solo código **nuevo** en `domain/digital/` (fuera de `engineering`), de modo que CI-R no tiene que mover nada suyo. (3) El codemod de CI-R.4 actualiza los `import` del motor certificado. (4) El **movimiento físico** de `digital/` a `domain/digital/` es un paso aparte, posterior a CI-R, con el manifiesto comprobado antes y después. Mientras, el código nuevo importa el certificado por su ruta de entonces.
+- **Orden (compatible con la regla de oro de `CIRCUITS_LAB` §3.7.3: «tests en verde antes y después»).** (1) CI-R.0 a CI-R.2 sin tocar nada digital, con el manifiesto de hashes del motor certificado. (2) **DL-0 puede empezar sin esperar a CI-R** creando solo código **nuevo** en `domain/digital/` (fuera de `engineering`), de modo que CI-R no tiene que mover nada suyo. (3) El codemod de CI-R.4 actualiza los `import` del motor certificado. (4) El **movimiento físico** de `digital/` a `domain/digital/` es un paso aparte, posterior a CI-R, con el manifiesto comprobado antes y después. **Estado al 2026-12-16:** no se ha ejecutado; el motor sigue en `domain/circuits/digital/` y `digital_circuit.py` en `domain/circuits/`. Mientras, el código nuevo importa el certificado por su ruta de entonces.
 - **Pruebas.** Las pruebas `test_dl*` usan el auxiliar `tests/_paths.py` [NUEVO] de CI-R.2, nunca rutas físicas. Los tres tests que hoy comparan `git diff 0cf3554 -- .../digital` pasan al manifiesto.
 - **Lo que no se renombra** (`CIRCUITS_LAB.md` §3.7.2): etiquetas `digital-circuit/1`, `digital-design/1` y `digital-trace/1`, ids de ruta, tablas SQLite, ficheros `test_f8q*` y prefijos de errores. Los nuevos códigos de error van a `docs/specs/ERROR-CODES.md` con el prefijo de área vigente.
 
 ### 23.6 Ruta de UI y rótulo visible
 
-Hoy el área `engineering` se rotula «Circuitos electrónicos» (`ui/routes.py`, `ui/main_window.py`) y contiene `engineering/digital-logic` («Lógica digital»). Se mantiene el **id estable** `engineering/digital-logic` (contrato de navegación, `CIRCUITS_LAB` §3.7.2). ✅ **DECIDIDO (D18):** el **rótulo visible** pasa a ser «Diseño digital» (el área `engineering` conserva «Circuitos electrónicos»), sin cambiar el id `engineering/digital-logic`; la página puede ofrecerse también desde un grupo común de laboratorios junto a Matemáticas, Señales y Circuitos. `CIRCUITS_LAB` ya prevé que las rutas antiguas sigan siendo atajos hacia las nuevas (D3).
+Hoy el área `engineering` se rotula «Circuitos electrónicos» (`ui/routes.py`, `ui/main_window.py`) y contiene `engineering/digital-logic` («Lógica digital»). Se mantiene el **id estable** `engineering/digital-logic` (contrato de navegación, `CIRCUITS_LAB` §3.7.2). ✅ **DECIDIDO (D18):** el **rótulo visible** pasa a ser «Diseño digital» (el área `engineering` conserva «Circuitos electrónicos»), sin cambiar el id `engineering/digital-logic`; la página puede ofrecerse también desde un grupo común de laboratorios junto a Matemáticas, Señales y Circuitos. `CIRCUITS_LAB` ya prevé que las rutas antiguas sigan siendo atajos hacia las nuevas (D3). **Estado al 2026-12-16:** el código aún muestra «Lógica digital» en `ui/routes.py`, `ui/dashboard.py` y `ui/modules.py`; D18 está decidido pero no aplicado.
 
 ### 23.7 Dependencias entre fases
 
@@ -1449,7 +1461,7 @@ Este documento ya asume: `MATH_LAB` §4.0 y §16.1 sin complemento a 2 duplicado
 
 ---
 
-*Fin del documento. Estado: decididas D1, D2, D3, D4, D8, D9, D11, D12, D13, D14, D16, D17, D18 y D19; **no se ha iniciado ninguna implementación**. Siguiente paso: indicar «arranca DL-0», que empieza por la tabla de verdad y la reducción algebraica paso a paso (DL-0 y DL-1). Nuevas fases DL-14 a DL-23 en §22.10. Pendiente del usuario: decidir D5, D6 (con recomendación), D7 y D15, instalar Ollama y pegar la salida de `nvidia-smi` y `ollama list` para cerrar D10.*
+*Fin del documento. Estado: decididas D1, D2, D3, D4, D8, D9, D11, D12, D13, D14, D16, D17, D18 y D19; **implementación parcial**: motor F8-Q y analizador lógico (certificación histórica acotada), `digital-circuit/1`, y editor combinacional básico con `digital-design/1` (2026-10-01); el resto de fases DL-0 a DL-23 sigue pendiente. Siguiente paso: indicar «arranca DL-0», que empieza por la tabla de verdad y la reducción algebraica paso a paso (DL-0 y DL-1). Nuevas fases DL-14 a DL-23 en §22.10. Pendiente del usuario: decidir D5, D6 (con recomendación), D7 y D15, instalar Ollama y pegar la salida de `nvidia-smi` y `ollama list` para cerrar D10.*
 
 ---
 
@@ -1549,4 +1561,4 @@ Una práctica completa debe poder transformarse posteriormente en un informe con
 
 ## Catálogo maestro de cobertura
 
-La cobertura de este laboratorio se audita también en `docs/labs/COVERAGE_CATALOG.md`. Ese catálogo fija el contrato común de familia temática, estados y criterio de completitud; documentar una capacidad no implica que esté implementada.
+La cobertura de este laboratorio se audita también en `docs/labs/COVERAGE_CATALOG.md`. Ese catálogo fija el contrato común de familia temática, estados y criterio de completitud; documentar una capacidad no implica que esté implementada. El estado vigente por familia y el informe de huecos están en `COVERAGE_CATALOG.md` §6 (actualización del 2026-12-16).
