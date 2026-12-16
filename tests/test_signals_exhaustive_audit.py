@@ -19,6 +19,7 @@ and procedural representations:
 import math
 import cmath
 import pytest
+import xml.etree.ElementTree as ET
 
 from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
@@ -138,6 +139,12 @@ from academic_core.ui.signals_plots import (
     export_smith_chart_svg,
     export_spectrogram_svg,
 )
+
+
+def _assert_svg_document(svg: str) -> None:
+    """Parse the complete XML document, not just its opening/closing substrings."""
+    root = ET.fromstring(svg)
+    assert root.tag.rsplit("}", 1)[-1] == "svg"
 
 
 # ===========================================================================
@@ -524,29 +531,29 @@ def test_welch_psd_odd_and_even_fft():
 def test_all_svg_renderers_output_valid_markup():
     # 1. Stem SVG
     svg1 = export_stem_svg([0, 1, 2, 3], [1.0, 2.0, 1.0, 0.5])
-    assert "<svg" in svg1 and "</svg>" in svg1
+    _assert_svg_document(svg1)
 
     # 2. Pole-zero SVG (Z-plane and S-plane)
     svg2 = export_pole_zero_svg(poles=[(0.5, 0.0)], zeros=[(0.0, 0.0)], is_z_plane=True)
-    assert "<svg" in svg2 and "</svg>" in svg2
+    _assert_svg_document(svg2)
     svg2s = export_pole_zero_svg(poles=[(-1.0, 0.0)], zeros=[], is_z_plane=False)
-    assert "<svg" in svg2s and "</svg>" in svg2s
+    _assert_svg_document(svg2s)
 
     # 3. Bode SVG
     svg3 = export_bode_svg([0.0, 0.25, 0.5], [0.0, -3.0, -20.0], [0.0, -45.0, -90.0])
-    assert "<svg" in svg3 and "</svg>" in svg3
+    _assert_svg_document(svg3)
 
     # 4. Frequency response SVG
     svg4 = export_frequency_response_svg([0.0, 0.25, 0.5], [0.0, -3.0, -40.0])
-    assert "<svg" in svg4 and "</svg>" in svg4
+    _assert_svg_document(svg4)
 
     # 5. Sampling spectrum SVG
     svg5 = export_sampling_spectrum_svg(f_max=100.0, fs=300.0)
-    assert "<svg" in svg5 and "</svg>" in svg5
+    _assert_svg_document(svg5)
 
     # 6. Quantization SVG
     svg6 = export_quantization_svg(num_bits=3, v_max=1.0)
-    assert "<svg" in svg6 and "</svg>" in svg6
+    _assert_svg_document(svg6)
 
     # 7. Constellation SVG
     svg7 = export_constellation_svg(
@@ -555,7 +562,7 @@ def test_all_svg_renderers_output_valid_markup():
         noisy_points=[(0.7, 0.7), (-0.7, 0.7)],
         eb_n0_db=20.0,
     )
-    assert "<svg" in svg7 and "</svg>" in svg7
+    _assert_svg_document(svg7)
 
     # 8. Eye diagram SVG
     svg8 = export_eye_diagram_svg(
@@ -564,11 +571,11 @@ def test_all_svg_renderers_output_valid_markup():
         alpha=0.35,
         eye_height=1.5,
     )
-    assert "<svg" in svg8 and "</svg>" in svg8
+    _assert_svg_document(svg8)
 
     # 9. Link budget SVG
     svg9 = export_link_budget_svg([("EIRP", 40.0), ("Lfs", -120.0), ("Prx", -80.0)], fade_margin_db=15.0)
-    assert "<svg" in svg9 and "</svg>" in svg9
+    _assert_svg_document(svg9)
     assert "EIRP" in svg9
     assert "Lfs" in svg9
 
