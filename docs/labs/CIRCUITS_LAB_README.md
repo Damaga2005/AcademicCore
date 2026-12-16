@@ -1,51 +1,14 @@
 # Manual Técnico y Guía de Auditoría: Laboratorio de Circuitos Electrónicos (CIRCUITS_LAB)
 
-> **Estado**: EN IMPLEMENTACIÓN ACTIVA — CI-0 completa (6/6), CI-1 hecha (motor DC),
-> CI-2 **cerrada** (olas 1–16 + cierre formal, `GATE-CIRCUITS-LAB-CI2-CIERRE.md`),
-> CI-8 en curso (olas 1–4), CI-4 olas 1–13 + huecos de §7 cubiertos el 2026-11-03 (sin cierre formal; `GATE-CIRCUITS-LAB-CI4-14.md` y `GATE-CIRCUITS-LAB-CI4-15.md`: `.param` en modelos, `params:` al importar, `.lib` de fabricante, asistente con banco, contraste con LTspice y LibreOffice reales; `GATE-CIRCUITS-LAB-CI4-16.md`: Word 16, PSpice 16.6, `TRADUCCION` fila a fila, parte dinámica en el AC, §7.12 en pantalla real **no cumple**), CI-3 cerrada (olas 1–9) + TR-S-2 hecho (vista de bloques, olas 1–5),
-> CI-12.1 olas 1–4 + Nichols, error por perturbación y puente circuito->control (motor `control/`),
-> CI-12.2 olas 1–20 (compensadores; PID con curva de reacción, oscilación sostenida, filtro derivativo, anti-windup y back-cálculo;
-> Ackermann/observador/Lyapunov (con fix de la cascada de `place_poles`); clasificación del origen, matrices 𝒞/𝒪 y plano de fases;
-> exponencial de matriz, ZOH y Tustin; errores y escalón discretos; emparejamiento polo-cero con polos/ceros complejos;
-> identificación por escalón y regresión ARX;
-> pestañas de compensación/estado/discretización/PID/identificación con Bode del compensador, plano z, escalón discreto y error en régimen permanente en la vista Control),
-> CI-12.2 (segunda tanda, olas 21–38: linealización por jacobianos con no linealidades racionales exactas, descomposición de Kalman y acción integral por estado aumentado, formas canónicas (controlable/observable/modal), modos ocultos con detectabilidad y series de Taylor para las trascendentales, todo en la vista Control),
-> CI-5 (SPICE import/export y contraste opcional con ngspice),
-> CI-7 reabierta el 2026-10-31 (14 olas: gráficas e instrumentos sobre `ui/plot.py`; la ola 14, el
-> trazador de curvas del §8.10 y los parámetros S; espectro y Nyquist corregidos en la
-> auditoría del 2026-10-23, `GATE-CIRCUITS-LAB-AUDITORIA-2026-10-23.md`; los detalles de
-> §8.9.1/§8.10 que la reabrieron, hechos el 2026-11-12 en la ola 15, `GATE-CIRCUITS-LAB-CI7-15.md`;
-> olas 16–28 el 2026-11-13: tabla virtual, sondas que cargan, medidas reales en CSV,
-> ancho de banda de osciloscopio y generador, Nichols con rejilla M/N, histograma y
-> dispersión de Monte Carlo y diagrama fasorial,
-> sin cierre formal: CI de GitHub no ejecutada; olas 29–35 el 2026-11-13: primer inventario completo de §8.9.1/§8.9.3/§8.10
-> en `CIRCUITS_CI7_MATRIX.md` (tras la ola 43: 51 hechas, 1 parcial, 1 hueco, 3 fuera, 1 no verificable), cursores A/B, exportación desde la interfaz,
-> espectro dB/lineal/V/√Hz con THD, zoom vertical y por rectángulo, generador completo, prefijos SI y rótulos,
-> multímetro sin alimentar y adquisición del osciloscopio; 60 fps en régimen medidos sin pantalla),
-> CI-9 olas 1–36 hechas, con las once sub-olas (hipótesis, punto Q y pequeña señal, diodo y JFET, etapas y frecuencia,
-> control de carga del diodo y del BJT, heterounión/LED/fotodetectores/célula solar/láser,
-> realimentación negativa, estabilidad del lazo, diseño de la compensación, filtros activos
-> con cinco aproximaciones (Butterworth, Chebyshev I y II, elíptico, Bessel) y cinco
-> respuestas, biquad de estado, series E, sensibilidades, GBW finita y comprobación por
-> MNA, OTA/gm-C, GIC, condensadores conmutados, escalera LC, op-amp real, Sturm, Monte
-> Carlo, polarización del FDNR, OTA no ideal, CMRR/ro/in, excursión y slew exactos en la
-> salida de etapa, serie E global, inyección de carga y GBW por fase en condensadores
-> conmutados, límites de excursión y slew del OTA, excursión y slew exactos sobre el
-> netlist real del OTA (función de red del MNA y derivada logarítmica por etapas),
-> camino exacto del netlist real del op-amp (macromodelo `gbw`/`ro`/`cmrr`, con la
-> cascada cargada por `ro` leída del netlist completo, ola 31), osciladores con su
-> verificación temporal y los de RF y cristal por polos y transitorio (ola 32),
-> semiconductores y unión PN (CI-9.1, ola 33), op-amp ideal y real (CI-9.6, ola 34),
-> ruido de circuito, conversores A/D y LDO (CI-9.10, ola 35) y catálogo CI-AN, rangos
-> del generador y flujo en la UI (CI-9.11, ola 36); el criterio §21.3 (b) —ejercicios
-> reales de DE y CA— queda sin verificar por falta de material en el repositorio).
-> **Rama oficial**: `claude/circuits-continuacion`  
-> **Suite de pruebas** (recogidas en local el 2026-10-23, Linux, tras la ola 20 de
-> CI-9): 1637 pruebas de los 95 ficheros `tests/test_circuits*.py` (1632 en la suite
-> normal y 5 `external` contra ngspice real), 1782 con `pytest tests/ -k circuits`
-> y 483 del motor de control (`tests/test_f8p1*.py`). La suite completa pasa sin fallos con Python 3.13 (12 985)
-> y con Python 3.12; las 5 `external` de circuitos coinciden con ngspice 42 y 47.
-> CI no se ha ejecutado (`GATE-CIRCUITS-LAB-AUDITORIA-2026-10-23.md`).  
+> **Estado (revisado el 2026-12-16 contra §21.2.2, `COVERAGE_CATALOG.md` §4 y los gates; sin ejecutar suite ni CI en esta revisión):**
+> CI-0 completa (6/6), CI-1 hecha, CI-2 cerrada, CI-3 cerrada, CI-5 cerrada (`.param` reexportado el 2026-11-03),
+> CI-4 cerrada con desviaciones (2026-12-07, `GATE-CIRCUITS-LAB-CI4-CIERRE.md`),
+> CI-6 cerrada con desviaciones (2026-12-14, `GATE-CIRCUITS-LAB-CI6-CIERRE-2.md`, sin CI de GitHub; adendas del 14–15 de diciembre),
+> CI-7 cerrada con desviaciones (2026-12-07, `GATE-CIRCUITS-LAB-CI7-CIERRE.md`);
+> **sin cierre**: CI-8 en curso, CI-9 (sub-olas hechas, sin cierre formal), CI-10 y CI-11 sin gate propio,
+> CI-12 parcial, CI-13/CI-14/CI-15 hechas en su alcance pero no cerradas y CI-16 no certificada (60 de 62 filas hechas; faltan A16 y G3, solo usuario).
+> **Ninguna fase está certificada**: la CI de GitHub no se ha ejecutado. Última verificación registrada: alcance CI-6 del 2026-12-14 (1126 passed + 2 skipped, Windows, Python 3.12.10, worktree limpio); no hay recuento completo vigente de la suite de Circuitos (la cifra de 1637 pruebas del 2026-10-23 está desactualizada).
+> Evidencia de regla 11: `CIRCUITS_VALIDACION_OFICIAL.md` y `ci9_ejercicios_reales/INFORME_CONSOLIDADO.md`; inventario de familias: `CIRCUITS_INVENTARIO_FAMILIAS.md`; matriz trazable: `CIRCUITS_MATRIX.md`; huecos C-01 a C-13: `COVERAGE_CATALOG.md` §4. *(Rama oficial antigua citada en versiones previas: `claude/circuits-continuacion`.)*
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos
 > Electrónicos), PSPICE (Simulación y Análisis mediante PSPICE), CA (Circuitos Analógicos),

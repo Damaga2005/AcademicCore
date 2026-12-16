@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-16 — Circuitos: sincronización documental y trazabilidad
+
+- **Solo documentación y generadores de trazabilidad; no se ejecutó suite ni CI en esta revisión.**
+- `docs/labs/CIRCUITS_LAB.md`: cabecera y `§21.2.2` al día (CI-4/CI-6/CI-7 cerradas con desviaciones; CI-8/CI-9/CI-10/CI-11/CI-12 sin cierre; CI-13 a CI-16 en su estado vigente; CI-6 con adenda del 15 de diciembre: PTF y Meyer; CI-10 corrige que Touchstone está en Circuitos desde CI-15; CI-9 refleja el informe de ejercicios reales y las mejoras de dispositivos del 10–15 de diciembre).
+- `docs/labs/CIRCUITS_LAB_README.md`: bloque de estado al día (sustituye el de octubre).
+- `docs/labs/COVERAGE_CATALOG.md` §4: actualización del 2026-12-16, informe breve de huecos por familia C-01 a C-13 con estados `implementado y verificado` / `implementado sin verificar` / `parcial con límite` (ninguna pendiente, bloqueada o fuera de alcance a nivel de familia), C-05/C-09 corregidos (CI-6 cerrada con desviaciones; Early/activa inversa en BJT a tramos y Gummel-Poon) y avances de dispositivos 14–15 dic.
+- `tests/circuits_inventario_familias_datos.py` y `docs/labs/CIRCUITS_INVENTARIO_FAMILIAS.md`: nota de C-09 «modelos» actualizada; documento regenerado con `--write`.
+- `tests/circuits_matriz_logica.py` y `docs/labs/CIRCUITS_MATRIX.md`: pie de «lo que esta matriz no establece» corregido (CI-10/11/13–16 tienen fila en §21.2.2 y gates/matrices propios salvo CI-10/11; revisiones al día); matriz regenerada con `--write`.
+- Gates históricos: notas de estado posterior (sin reescribir veredictos) en `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md`, `GATE-CIRCUITS-LAB-CI7-CIERRE.md` y `GATE-CIRCUITS-LAB-CI9-58.md` (ítem 12 y mejoras posteriores; `XCJC < 1` sigue sin implementar).
+- `docs/labs/CIRCUITS_INVENTARIO_CONTRATO.md`: regenerado con `--write` porque la puerta `test_circuits_inventario_contrato.py` lo encontró desfasado respecto al código actual (cambia la clasificación sintáctica de `Tellegen` y el recuento de resultado exacto: Fraction 95 / Decimal 28); no se editó la heurística.
+- La CI de GitHub no se ejecutó; no se declara ninguna certificación nueva.
+
 ## 2026-12-16 — AerospaceLab: auditoría documental cruzada y síntesis de cobertura al día (288ª capa)
 
 - RECON↔matriz sin diferencias (35/35), conteos de certificación exactos (87+44 OFICIAL, 51+14 pendientes) y síntesis de COVERAGE reescrita a la capa 288 (fuera el conteo en palabra que derivaba). Solo docs. Puertas sin cambios (14 + 51).

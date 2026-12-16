@@ -1672,3 +1672,7 @@ Local, Linux, Python 3.13.18, `requirements-lock.txt` + `requirements-dev.txt`
   dependientes, transformador, op-amp y bloques solo tienen casos con nombre.
 - El dibujo `circuitikz` compila, pero su trazado no se ha revisado más allá
   de una figura (cables ortogonales directos, ver el módulo).
+
+## 9. Nota de estado posterior (2026-12-16)
+
+Este gate es el veredicto histórico del 2026-10-31 y no se reescribe. Después: CI-4 cerró con desviaciones el 2026-12-07 (`GATE-CIRCUITS-LAB-CI4-CIERRE.md`; §7.12 en pantalla real y CI de GitHub como desviaciones), el `.param` reexportado se hizo el 2026-11-03 y CI-5 quedó cerrada; CI-6 cerró con desviaciones el 2026-12-14 (`GATE-CIRCUITS-LAB-CI6-CIERRE-2.md`, sin CI de GitHub, con adendas del 14–15 de diciembre) y CI-7 cerró con desviaciones el 2026-12-07 (`GATE-CIRCUITS-LAB-CI7-CIERRE.md`). El estado vigente por fase está en `CIRCUITS_LAB.md` §21.2.2 y por familia en `COVERAGE_CATALOG.md` §4.
