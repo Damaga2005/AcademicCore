@@ -181,27 +181,27 @@ def export_convolution_regimes_svg(
         return mt + ph - (y - min_y) / (max_y - min_y) * ph
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}f" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
         f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{width - 215}f" y="8" width="205" height="18" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
-        f'<text x="{width - 112}f" y="21" fill="{_C.accent}" font-size="8.5" font-weight="bold" text-anchor="middle">Regímenes: {len(regimes)} | y_máx = {max_val:.2f}</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<rect x="{width - 215}" y="8" width="205" height="18" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
+        f'<text x="{width - 112}" y="21" fill="{_C.accent}" font-size="8.5" font-weight="bold" text-anchor="middle">Regímenes: {len(regimes)} | y_máx = {max_val:.2f}</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
     ]
 
     # Y-axis ticks
     for i in range(4):
         y_val = min_y + i * (max_y - min_y) / 3.0
         yp = sy(y_val)
-        svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}f" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
-        svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="end">{y_val:.2f}</text>')
+        svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
+        svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="end">{y_val:.2f}</text>')
 
     # X-axis ticks
     for i in range(5):
         t_val = min_t + i * (max_t - min_t) / 4.0
         xp = sx(t_val)
-        svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph}f" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
-        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="middle">{t_val:.2g}</text>')
+        svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph}" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
+        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="middle">{t_val:.2g}</text>')
 
     reg_colors = [_rgba("series0", 0.18), _rgba("success_ink", 0.18), _rgba("warning_ink", 0.18), _rgba("series2", 0.18)]
     for i, reg in enumerate(regimes):
@@ -209,13 +209,13 @@ def export_convolution_regimes_svg(
         rx, rw = sx(t_start), sx(t_end) - sx(t_start)
         reg_name = reg.get("name", f"Régimen {i+1}")
         svg.append(f'<rect x="{rx:.1f}" y="{mt}" width="{rw:.1f}" height="{ph}" fill="{reg_colors[i % len(reg_colors)]}"/>')
-        svg.append(f'<line x1="{rx:.1f}" y1="{mt}" x2="{rx:.1f}" y2="{mt + ph}f" stroke="{_C.secondary}" stroke-dasharray="3,3"/>')
-        svg.append(f'<text x="{rx + rw / 2.0:.1f}" y="{mt + 14:.1f}f" fill="{_C.ink}" font-size="7.5" font-weight="bold" text-anchor="middle">{reg_name}</text>')
+        svg.append(f'<line x1="{rx:.1f}" y1="{mt}" x2="{rx:.1f}" y2="{mt + ph}" stroke="{_C.secondary}" stroke-dasharray="3,3"/>')
+        svg.append(f'<text x="{rx + rw / 2.0:.1f}" y="{mt + 14:.1f}" fill="{_C.ink}" font-size="7.5" font-weight="bold" text-anchor="middle">{reg_name}</text>')
 
     pts_pairs = [f"{sx(t):.1f},{sy(y):.1f}" for t, y in zip(t_vals, y_vals)]
     fill_pts = f"{ml:.1f},{sy(min_y):.1f} " + " ".join(pts_pairs) + f" {ml + pw:.1f},{sy(min_y):.1f}"
     svg.append(f'<polygon points="{fill_pts}" fill="{_rgba("series0", 0.18)}"/>')
-    svg.append(f'<polyline points="{" ".join(pts_pairs)}f" fill="none" stroke="{_C.accent}" stroke-width="2.2"/>')
+    svg.append(f'<polyline points="{" ".join(pts_pairs)}" fill="none" stroke="{_C.accent}" stroke-width="2.2"/>')
     svg.append("</svg>")
     return "\n".join(svg)
 
