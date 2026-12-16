@@ -416,3 +416,14 @@ def test_corrector_none_como_unidad_se_trata_como_unidad_ausente():
     resultado = diagnosticar(ref, respuesta)
     assert any(d.clave == "omega0" and d.categoria == "unidad_ausente"
                for d in resultado.diagnosticos)
+
+
+def test_corrector_clasifica_unidad_de_referencia_de_tipo_invalido():
+    from dataclasses import replace
+    ref = _ref_oscilador()
+    unidades = dict(ref.unidades)
+    unidades["omega0"] = object()
+    ref = replace(ref, unidades=unidades)
+    resultado = diagnosticar(ref, _respuesta_completa(ref))
+    assert any(d.clave == "omega0" and d.categoria == "unidad_referencia_no_reconocida"
+               for d in resultado.diagnosticos)
