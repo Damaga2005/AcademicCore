@@ -154,6 +154,21 @@ def test_matriz_json_reproducible_y_evidencia_existente():
         assert row["priority"] in {"P0", "P1"}
         assert "TR-" in row["traceability"]
 
+    traceability = (ROOT / "docs" / "labs" / "AEROSPACE_TRACEABILITY_MATRIX.md").read_text(
+        encoding="utf-8")
+    expected = {
+        "TR-PLN": 74, "TR-VIS": 79, "TR-DOC": 17,
+        "TR-ACC": 9, "TR-MIS": 14,
+    }
+    for prefix, total in expected.items():
+        ids = [line.split("|")[1].strip() for line in traceability.splitlines()
+               if line.startswith(f"| {prefix}-")]
+        assert len(ids) == total
+        assert len(set(ids)) == total
+        assert set(ids) == {f"{prefix}-{i:03d}" for i in range(1, total + 1)}
+    six_axis = traceability.split("## 3.1.", 1)[1].split("## 4.", 1)[0]
+    assert sum(line.startswith("| AE-") for line in six_axis.splitlines()) == 54
+
 
 def test_cierre_oleada0_documenta_bloqueo_ci():
     text = (ROOT / "docs" / "labs" / "AEROSPACE_SPEC_RECONCILIACION.md").read_text(
