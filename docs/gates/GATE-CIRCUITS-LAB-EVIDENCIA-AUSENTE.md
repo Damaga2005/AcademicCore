@@ -800,3 +800,21 @@ CI-13 → **189 passed**.
   cerrada sin más trabajo.
 - **Catálogo**: la cabecera de la fila CI-6 ya no abre con la auditoría de 2026-11-12
   («no cerrada») sino con el veredicto vigente de cierre con desviaciones.
+
+
+## 27. CI-10/CI-11: limitaciones implementadas y gates formales (2026-12-16)
+
+- **PW**: ESR como parámetro en `calc_dcdc` (ripio serie por topología), frontera
+  CCM/DCM de Ćuk/SEPIC explícita (L1+L2, con hueco DCM declarado en vez de M de CCM
+  silenciosa), nuevo `calc_balance_flujo` (PW-12, simulación ciclo a ciclo) y batería
+  con perfil variable verificada por conservación de carga. Tests:
+  `tests/test_circuits_ci11_limitaciones.py` (8) + regresión de convertidores/magnéticos.
+  Bug cazado y corregido en la misma pasada: `Mref=None` en DCM de cuarto orden.
+- **Gates formales** `GATE-CIRCUITS-LAB-CI10.md` y `CI11.md` generados desde la matriz
+  (24 y 26 ítems con su límite declarado), con veredicto **cerrada con desviaciones**
+  (solo local, sin CI de GitHub por instrucción) y las desviaciones restantes escritas
+  sin maquillar (dispersión RF, DCM/parásitos de Ćuk/SEPIC, compensación PW-14,
+  saturación suave). La fila CI-10 del catálogo se corrigió además en un dato falso:
+  el Touchstone **sí** está en Circuits desde CI-15.
+- Pendiente de merge de esta rama a `main` (21+ commits, 399 detrás): los gates y las
+  filas actualizadas solo valen tras integrarlos.
