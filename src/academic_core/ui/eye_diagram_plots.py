@@ -297,43 +297,43 @@ def export_eye_diagram_svg(
     badge_txt = f"α={alpha:.2f} | Apertura={eye_height * 100:.1f}%"
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}f" rx="6" ry="6" fill="{_C.card}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="6" ry="6" fill="{_C.card}" stroke="{_C.hairline}" stroke-width="1"/>',
         f'<text x="12" y="22" fill="{_C.ink}" font-size="11" font-weight="bold">Diagrama de Ojo (Eye Diagram)</text>',
-        f'<rect x="{badge_x}" y="8" width="{bw}f" height="20" rx="4" ry="4" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
-        f'<text x="{badge_x + bw/2.0:.1f}f" y="22" fill="{_C.accent}" font-size="9" font-weight="bold" text-anchor="middle">{badge_txt}</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<rect x="{badge_x}" y="8" width="{bw}" height="20" rx="4" ry="4" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<text x="{badge_x + bw/2.0:.1f}" y="22" fill="{_C.accent}" font-size="9" font-weight="bold" text-anchor="middle">{badge_txt}</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
     ]
 
     for v_tick in (1.0, 0.5, 0.0, -0.5, -1.0):
         yp = sy(v_tick)
-        svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}f" stroke="{_C.hairline}" stroke-dasharray="2,2"/>')
-        svg.append(f'<text x="{ml - 8}" y="{yp + 3:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="end">{v_tick:+.1f}</text>')
+        svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}" stroke="{_C.hairline}" stroke-dasharray="2,2"/>')
+        svg.append(f'<text x="{ml - 8}" y="{yp + 3:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="end">{v_tick:+.1f}</text>')
 
     labels_x = ["-Tb", "-Tb/2", "0", "+Tb/2", "+Tb"]
     for i in range(5):
         t_val = min_t + i * (max_t - min_t) / 4.0
         xp = sx(t_val)
-        svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph}f" stroke="{_C.hairline}" stroke-dasharray="2,2"/>')
+        svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph}" stroke="{_C.hairline}" stroke-dasharray="2,2"/>')
         lbl = labels_x[i] if i < len(labels_x) else f"{t_val:.1f}"
-        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="middle">{lbl}</text>')
+        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="middle">{lbl}</text>')
 
-    svg.append(f'<line x1="{ml}" y1="{sy(0.0):.1f}" x2="{ml + pw}" y2="{sy(0.0):.1f}f" stroke="{_C.secondary}" stroke-dasharray="3,3"/>')
+    svg.append(f'<line x1="{ml}" y1="{sy(0.0):.1f}" x2="{ml + pw}" y2="{sy(0.0):.1f}" stroke="{_C.secondary}" stroke-dasharray="3,3"/>')
 
     x_mid = sx(0.0)
-    svg.append(f'<line x1="{x_mid:.1f}" y1="{mt}" x2="{x_mid:.1f}" y2="{mt + ph}f" stroke="{_C.error_ink}" stroke-dasharray="3,3"/>')
+    svg.append(f'<line x1="{x_mid:.1f}" y1="{mt}" x2="{x_mid:.1f}" y2="{mt + ph}" stroke="{_C.error_ink}" stroke-dasharray="3,3"/>')
 
     for tr in traces:
         pts = " ".join(f"{sx(t):.1f},{sy(v):.1f}" for t, v in zip(t_trace, tr))
-        svg.append(f'<polyline points="{pts}f" fill="none" stroke="{_C.accent}" stroke-width="1.3" stroke-opacity="0.35"/>')
+        svg.append(f'<polyline points="{pts}" fill="none" stroke="{_C.accent}" stroke-width="1.3" stroke-opacity="0.35"/>')
 
     half_h = eye_height / 2.0
     y_top = sy(half_h)
     y_bot = sy(-half_h)
-    svg.append(f'<line x1="{x_mid + 8:.1f}" y1="{y_top:.1f}" x2="{x_mid + 8:.1f}" y2="{y_bot:.1f}f" stroke="{_C.success_ink}" stroke-width="2"/>')
-    svg.append(f'<line x1="{x_mid + 4:.1f}" y1="{y_top:.1f}" x2="{x_mid + 12:.1f}" y2="{y_top:.1f}f" stroke="{_C.success_ink}" stroke-width="2"/>')
-    svg.append(f'<line x1="{x_mid + 4:.1f}" y1="{y_bot:.1f}" x2="{x_mid + 12:.1f}" y2="{y_bot:.1f}f" stroke="{_C.success_ink}" stroke-width="2"/>')
-    svg.append(f'<text x="{x_mid + 16:.1f}" y="{(y_top + y_bot)/2.0 + 4:.1f}f" fill="{_C.success_ink}" font-size="8" font-weight="bold">Apertura: {eye_height:.2f}</text>')
+    svg.append(f'<line x1="{x_mid + 8:.1f}" y1="{y_top:.1f}" x2="{x_mid + 8:.1f}" y2="{y_bot:.1f}" stroke="{_C.success_ink}" stroke-width="2"/>')
+    svg.append(f'<line x1="{x_mid + 4:.1f}" y1="{y_top:.1f}" x2="{x_mid + 12:.1f}" y2="{y_top:.1f}" stroke="{_C.success_ink}" stroke-width="2"/>')
+    svg.append(f'<line x1="{x_mid + 4:.1f}" y1="{y_bot:.1f}" x2="{x_mid + 12:.1f}" y2="{y_bot:.1f}" stroke="{_C.success_ink}" stroke-width="2"/>')
+    svg.append(f'<text x="{x_mid + 16:.1f}" y="{(y_top + y_bot)/2.0 + 4:.1f}" fill="{_C.success_ink}" font-size="8" font-weight="bold">Apertura: {eye_height:.2f}</text>')
 
     svg.append("</svg>")
     return "\n".join(svg)
