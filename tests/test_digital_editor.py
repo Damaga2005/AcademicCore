@@ -232,3 +232,21 @@ def test_source_of_rejects_out_of_range_pin():
     gate = d.add_gate("AND")
     with pytest.raises(ValidationError, match="pin"):
         d.source_of(gate, 99)
+
+
+def test_stimulus_rejects_unknown_fields_without_mutation():
+    d = DigitalDesign()
+    eid = d.add_input()
+    before = dict(d.elements[eid])
+    with pytest.raises(ValidationError, match="desconocidos"):
+        d.set_stimulus(eid, hidden_flag=True)
+    assert d.elements[eid] == before
+
+
+def test_element_lookup_and_rename_normalize_malformed_ids():
+    d = DigitalDesign()
+    with pytest.raises(ValidationError, match="id"):
+        d._el([])
+    eid = d.add_input()
+    with pytest.raises(ValidationError, match="nombre"):
+        d.rename(eid, 123)
