@@ -106,3 +106,36 @@ Estas fronteras son una fortaleza: no se debe mover de vuelta el motor canónico
 - No se cambian estados de cierre, código, oráculos ni tests.
 - No se ejecutaron tests ni CI.
 - POR AUDITAR identifica un vínculo no documentado por fila, no una afirmación de ausencia funcional.
+
+
+## 9. Segunda pasada: pruebas, oráculos y visualización
+
+### 9.1 Recuento real de casos ES
+La inspección de `main` localiza **171 funciones de prueba con identificadores ES-01…ES-171** distribuidas en siete ficheros. Además, `test_signals_calculators_dtmf_welch.py` contiene ocho pruebas auxiliares de DTMF, Welch y calculadoras que no son IDs ES.
+- ES-01..24: 24 tests.
+- ES-25..40: 16 tests.
+- ES-41..62: 22 tests.
+- ES-63..86: 24 tests.
+- ES-87..109: 23 tests.
+- ES-110..136: 27 tests.
+- ES-137..171: 35 tests.
+
+### 9.2 Triage estático de llamada al motor
+Se hizo un barrido estático de los cuerpos de las 171 funciones ES buscando llamadas directas a un conjunto explícito de APIs/modelos de `domain/signals` (DFT, TF Z/S, convolución, lectura espectral, estimación de retardo, filtros, etc.). El resultado fue:
+- **115/171** contienen al menos una llamada directa reconocida a una API/operación/modelo del dominio.
+- **56/171** no contienen ninguna de esas llamadas reconocidas; varios resuelven el apartado con aritmética, sumas/productos o fórmulas escritas dentro del test.
+- Es un triage sintáctico, no una prueba formal de cobertura: una función no reconocida puede llamar a un helper, y una llamada a una API no garantiza que se compare la magnitud correcta con la fuente. La clasificación debe revisarse por caso antes de etiquetar cada test como regla 11 ejecutable.
+
+Ejemplos claros de pruebas que no ejercitan directamente un motor de Signals: ES-33 (separación FDM por desigualdades), ES-34 (producto escalar de pulsos calculado con `sum`), ES-37 (separación espectral por fórmula), ES-39 (intervalos TDM por aritmética), ES-63 (coeficientes TDM calculados a mano), ES-66 (N mínimo/muestreo aritmético), ES-137 (periodicidad por listas seno/coseno), ES-138 (sistemas implementados como funciones locales y ventana finita) y ES-153 (energías calculadas directamente). Algunos de estos casos son oráculos matemáticos válidos; no deben contarse como integración del motor.
+
+### 9.3 Contradicción de cabecera en un test
+`tests/test_signals_exam_acceptance.py` afirma en su docstring que «todos los tests invocan el motor generalizado». La inspección encuentra casos que no hacen una llamada directa reconocible al motor (por ejemplo ES-20/21/23/24). Se corrige el docstring para describir la suite como casos de aceptación mixtos: llamadas al motor cuando procede y comprobaciones analíticas explícitas cuando el caso se resuelve directamente. No se altera la matemática de los tests.
+
+### 9.4 Oráculos y calidad de fuente
+- La matriz por familia sí identifica oráculos más sólidos: fuerza bruta para Viterbi/ML, SciPy/NumPy como contraste opcional, Monte Carlo sembrado, identidades exactas y fórmulas cerradas.
+- El corpus de exámenes es heterogéneo: soluciones oficiales, answer keys, OCR, espejos, enunciados sin solución y casos derivados. El propio catálogo distingue derivados y fuentes inaccesibles; esa separación debe mantenerse en cualquier métrica de cobertura.
+- Un caso que aserta una fórmula independiente puede ser un buen test matemático, pero no valida el flujo `SignalsService → UI → renderer`.
+
+### 9.5 Renderers
+`test_all_svg_renderers_output_valid_markup` comprueba que varias funciones devuelven cadenas con etiquetas `<svg>` y `</svg>`; no parsea XML/SVG ni comprueba geometría, escala, etiquetas, clipping o fidelidad de datos. `test_audit_phase3_advanced_svg_visualizations` añade algunas comprobaciones semánticas (Smith, Bode, reconstrucción y espectrograma), pero tampoco sustituye pruebas de imagen/datos para todos los renderers.
+La relación de cada familia con pestañas está en la matriz; la corrección visual exacta por requisito sigue siendo una capa pendiente.
