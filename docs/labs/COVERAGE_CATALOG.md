@@ -691,6 +691,8 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 
 # 4. CIRCUITS_LAB
 
+> Registro de pendientes y auditoría de trazabilidad (2026-12-16): [CIRCUITS_PENDING_GAPS.md](CIRCUITS_PENDING_GAPS.md) · [CIRCUITS_TRACEABILITY_AUDIT.md](CIRCUITS_TRACEABILITY_AUDIT.md). Documentos de auditoría; no certifican cobertura.
+
 > **Reconciliación del 2026-12-08.** Hasta esta fecha las familias C-01 a C-13 seguían como ESPECIFICADO/PARCIAL/PENDIENTE de la versión base (2026-10-01), aunque `CIRCUITS_LAB.md` §21.2.2 registra fases cerradas desde entonces. Este bloque solo traslada aquí lo que ya consta en §21.2.2 y en los gates; **no se ha ejecutado ninguna suite nueva para esta reconciliación**. Inventario ítem a ítem (2026-12-08): `CIRCUITS_INVENTARIO_FAMILIAS.md`, generado y con puerta (`tests/test_circuits_inventario_familias.py`): de las 128 viñetas, 68 `ENLAZADO`, 49 `ENLAZADO_CON_LIMITE`, 9 `PARCIAL`, 0 `SIN_PRUEBA` y 2 `SIN_ENLACE` (C-09 «límites» y C-13 «trazabilidad metrológica»). Enlazar no es demostrar que el ítem esté completo ni que sus pruebas pasen: el inventario no ejecuta ninguna. Puntos 4 a 24 del contrato del §2: pasada automática por indicios sintácticos en `CIRCUITS_INVENTARIO_CONTRATO.md` (puntos 11-14, 16 y 19-24, con puerta `tests/test_circuits_inventario_contrato.py`); los puntos 4-10, 15, 17 y 18 (casos normales y límite, dominio, hipótesis, métodos, selección, transformaciones, gráfica, tipos de ejercicio y errores típicos) siguen **NO_REVISADO** en todas las viñetas.
 >
 > Reglas aplicadas (histórico, reconciliación del 2026-12-08; véase la actualización del 2026-12-16 más abajo):
@@ -915,6 +917,8 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 
 # 5. SIGNALS_LAB
 
+> Registro de pendientes y auditoría de trazabilidad (2026-12-16): [SIGNALS_PENDING_GAPS.md](SIGNALS_PENDING_GAPS.md) · [SIGNALS_TRACEABILITY_AUDIT.md](SIGNALS_TRACEABILITY_AUDIT.md). Documentos de auditoría; no certifican cobertura.
+
 > **Reconciliación documental (rama signals/lab-complete).** Estados verificados con la suite ejecutable de señales sobre esta rama y la matriz trazable `SIGNALS_COVERAGE_MATRIX.md` (módulo → servicio → UI → tests → oráculo). IMPLEMENTADO significa: motor público, servicio tipado, UI cuando aplica, tests nombrados y oráculo independiente en verde en la ejecución citada en la matriz.
 
 ## S-01 Biblioteca de señales
@@ -1014,6 +1018,8 @@ Evidencia: multirate.py, polyphase_multirate.py.
 5. La evidencia ejecutable vigente (suite de señales en verde sobre esta rama, oáculos independientes por familia y casos ES de regla 11) se detalla en `SIGNALS_COVERAGE_MATRIX.md`; los puntos 2-4 siguientes son fronteras entre laboratorios documentadas en la matriz, no huecos del alcance SignalsLab.
 
 # 6. DIGITAL_DESIGN_LAB
+
+> Registro de pendientes y auditoría de trazabilidad (2026-12-16): [DIGITAL_DESIGN_PENDING_GAPS.md](DIGITAL_DESIGN_PENDING_GAPS.md) · [DIGITAL_DESIGN_TRACEABILITY_AUDIT.md](DIGITAL_DESIGN_TRACEABILITY_AUDIT.md). Documentos de auditoría; no certifican cobertura.
 
 > **Actualización 2026-12-16 (revisión documental; no se ejecutó la suite completa ni CI de GitHub en esta revisión).**
 >
@@ -1471,6 +1477,8 @@ Resolución canónica sin atajos sobre el libro oficial de 141 problemas de Elec
 ---
 
 # 11. PHYSICS_LAB — cobertura específica (incorporado 2026-12-11)
+
+> Registro de pendientes y auditoría de trazabilidad (2026-12-16): [PHYSICS_PENDING_GAPS.md](PHYSICS_PENDING_GAPS.md) · [PHYSICS_TRACEABILITY_AUDIT.md](PHYSICS_TRACEABILITY_AUDIT.md). Documentos de auditoría; no certifican cobertura.
 
 **Estado global: PARCIAL.** PhysicsLab tiene código de física general y electromagnetismo en `src/academic_core/domain/circuits/physics/`, UI en `src/academic_core/ui/physics_lab.py`, y una base importante de semiconductores/optoelectrónica dentro de CircuitsLab. La especificación normativa está en `PHYSICS_LAB.md`. Hasta esta incorporación, PhysicsLab no tenía sección propia en este catálogo maestro: eso era una laguna de gobierno de cobertura, no prueba de ausencia de código.
 

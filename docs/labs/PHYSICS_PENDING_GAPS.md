@@ -1,0 +1,94 @@
+# Registro consolidado de pendientes — PhysicsLab
+
+**Corte documental:** 2026-12-16.  
+**Base auditada:** `main` en `fec4f921821d69689ed9a13e2e6f5e0c64f2279b`; seguimiento de correcciones en `audit/physics-traceability`.  
+**Fuentes:** [PHYSICS_LAB.md](PHYSICS_LAB.md), [PHYSICS_GAP_MATRIX.md](PHYSICS_GAP_MATRIX.md), [PHYSICS_INVENTARIO_PHY.md](PHYSICS_INVENTARIO_PHY.md), [PHYSICS_TRACEABILITY_AUDIT.md](PHYSICS_TRACEABILITY_AUDIT.md), `physics/inventario.py`.
+
+> Este documento separa funcionalidades realmente pendientes de evidencia que todavía no se ha auditado. No convierte una fila enlazada, una operación registrada o un test existente en cobertura universal.
+
+## 1. Estado que sí está acreditado
+
+- Registro de **332 operaciones**, reconciliadas con `MAPA_PHY`.
+- Matriz de 36 áreas: **35 Cubierto y 1 Parcial-Cubierto** (9.12.2, átomos/moléculas).
+- Validación externa documentada: **46 casos** (40 oficiales UPC/EAFO, 2 analíticos y 4 experimentales), más 3 casos no soportados declarados (NO02–NO04; NO04 se amplió posteriormente mediante un solver Navier–Stokes 2D MAC acotado, según §9.195).
+- La suite específica histórica de cierre declara 76 ficheros / 1.332 tests en verde en la ejecución local de §9.408. No equivale a CI remota ni a certificación de cada modalidad.
+- La rama de seguimiento añade correcciones al corrector de unidades/tolerancias y sus pruebas de regresión; esta actualización no ejecuta tests ni CI.
+
+## 2. Pendientes funcionales explícitos
+
+### PHY-GAP-01 — Datos espectroscópicos y modelos moleculares (prioridad alta, parcial justificado)
+
+La única familia que permanece Parcial-Cubierto es 9.12.2. El motor Dunham alcanza órdenes altos para las especies con datos integrados, pero no se deben extrapolar coeficientes sin fuente.
+
+Pendiente:
+- Conseguir e integrar datos espectroscópicos primarios adicionales para especies/isotopólogos que siguen fuera de CCCBDB, ExoMol y los conjuntos ya integrados.
+- Mantener identificadas las especies sin tabla utilizable: entre otras, las familias adicionales de CO/CS/SiS/SiO/PN, fluoruros y cloruros alcalinos, óxidos metálicos, hidruros y especies isotópicas enumeradas en `PHYSICS_GAP_MATRIX.md` §9.12.2.
+- Para N2-X, la cobertura TRINITY está declarada provisional; falta una fuente/validación espectroscópica independiente de mayor autoridad.
+- Para coeficientes Dunham de orden total ≥7, integrar solo cuando exista una tabla publicada y transcrita de forma verificable. La búsqueda documental realizada no encontró datos adicionales integrables para la mayoría de especies consultadas; no inventar coeficientes ni convertir búsquedas fallidas en tareas de implementación.
+- Conservar los dominios declarados de cada especie (rangos v/J) y ampliar únicamente cuando las fuentes permitan validar la extrapolación.
+
+**Criterio de cierre:** fuente primaria identificada, procedencia/versionado de datos, dominio de validez, comparación contra niveles/líneas publicados y pruebas de regresión por especie/isotopólogo.
+
+### PHY-GAP-02 — Trazabilidad de UI y visualización por requisito
+
+La matriz temática acredita operaciones, pero en la auditoría por área siguen apareciendo como **POR AUDITAR** la ruta UI concreta y la visualización específica de cada requisito.
+
+Pendiente:
+- Reconciliar cada una de las 36 áreas con operación → servicio → panel/flujo UI → visualización → test → oráculo.
+- Verificar que la UI expone parámetros, unidades, hipótesis, dominio de validez y advertencias del modelo; no basta con que exista `PhysicsLabPanel` o `VisorTrazaFisica`.
+- Auditar visualmente los diagramas y gráficas por familia: escalas, unidades, leyendas, rangos, clipping, legibilidad y tema claro/oscuro.
+- Comprobar la exportación y reproducibilidad de cada representación con los datos que la originaron.
+
+**Criterio de cierre:** matriz por requisito con rutas y pruebas reales, y evidencia visual verificable por tipo de representación. No inferir cobertura de una gráfica desde la presencia de un renderer genérico.
+
+### PHY-GAP-03 — Diagramas científicos aún no cubiertos por el catálogo
+
+El primer corte de visualización ya existe (DCL editable, campo 3D, animación temporal, niveles de energía, red cristalina y rayos ópticos; exportaciones SVG/PDF/PNG/CSV). Siguen fuera o incompletos:
+- Esquemas de experimentos e instrumentos con detalle suficiente (conexiones, escalas, incertidumbre, calibración y lectura).
+- Diagramas de circuitos con enlace real al modelo/circuito de CircuitsLab; el circuito sencillo editable de §9.81 no tiene acoplamiento de código con CircuitsLab.
+- Redes extendidas más allá del límite documentado de superceldas 4×4×4.
+- Reconciliar los tipos de diagrama restantes de §9.15.3 y declarar por separado los que no pertenecen al alcance de PhysicsLab.
+
+### PHY-GAP-04 — Corrector académico: límites de interpretación
+
+El corrector actualizado clasifica resultados numéricos, unidades, dimensiones, tolerancias y referencias inválidas. No debe presentarse como corrector integral de razonamiento.
+
+Pendiente:
+- Interpretar y evaluar procedimientos escritos paso a paso, no solo el resultado numérico.
+- Detectar errores algebraicos intermedios, hipótesis físicas incorrectas y errores conceptuales cuando la respuesta contiene desarrollo.
+- Explicar propagación causal del primer error a los pasos posteriores, conservando el grado de certeza.
+- Separar errores de planteamiento, modelo, método numérico, unidades, redondeo e incertidumbre.
+- Definir un contrato estructurado de entrada para soluciones desarrolladas; no depender de heurísticas opacas.
+
+### PHY-GAP-05 — Validación externa y límites de certificación
+
+Los 46 casos oficiales/analíticos/experimentales son una muestra finita. No cubren automáticamente las 332 operaciones, todas las unidades, modalidades, dominios y condiciones límite.
+
+Pendiente:
+- Ampliar el corpus oficial por familia y registrar explícitamente casos no disponibles o no soportados.
+- Asegurar un segundo camino independiente por operación crítica, evitando que el test repita la misma fórmula/implementación.
+- Añadir propiedades físicas y análisis dimensional como invariantes transversales.
+- Para modelos numéricos (integración, PDE, cuadratura, optimización), validar convergencia, estabilidad, error de discretización, sensibilidad al paso/malla y condiciones de contorno.
+- Distinguir resultados exactos, aproximados, simulados, interpolados y alimentados por datos.
+
+## 3. Correcciones de esta rama que no deben volver a figurar como pendientes
+
+- Reutilización del motor común de unidades en el corrector, incluidas conversiones afines de temperatura.
+- Escala de tolerancia relativa basada en la referencia real, sin escala SI absoluta implícita de 1.
+- Clasificación de unidad ausente/desconocida/incompatible, referencias inválidas y valores no representables.
+- Manejo seguro de respuestas que no sean Mapping y errores de conversión.
+- Pruebas de regresión añadidas para magnitudes pequeñas, unidades y temperaturas.
+
+Estas correcciones están documentadas en `PHYSICS_TRACEABILITY_AUDIT.md` y en la PR #320; no se han ejecutado tests/CI en esta rama.
+
+## 4. Orden recomendado de cierre documental
+
+1. PHY-GAP-01: fijar definitivamente el límite de datos espectroscópicos y el inventario de especies.
+2. PHY-GAP-02: completar la trazabilidad UI/visualización de las 36 áreas.
+3. PHY-GAP-03: cerrar el catálogo de diagramas y sus integraciones.
+4. PHY-GAP-04: especificar el corrector de procedimientos e hipótesis.
+5. PHY-GAP-05: ampliar la validación externa y los oráculos independientes.
+
+## 5. Regla de estado
+
+Cada punto debe marcarse como **implementado y verificado**, **implementado sin verificar**, **parcial con límite**, **pendiente de implementación**, **bloqueado por fuente/datos** o **fuera de alcance**. No usar «Cubierto» como sinónimo de validación universal.

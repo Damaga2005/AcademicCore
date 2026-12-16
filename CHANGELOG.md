@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-16 — Señales, Circuitos, Física y Diseño Digital: registros de pendientes y auditorías de trazabilidad
+
+- **Solo documentación; no se ejecutó la suite completa ni CI de GitHub en esta revisión, y no se declara certificación nueva.**
+- Traídos a `main` desde las ramas de auditoría, **sin código ni tests**: `SIGNALS_PENDING_GAPS.md` y `SIGNALS_TRACEABILITY_AUDIT.md` (`audit/signals-traceability`, punta `56f0c3c8`); `CIRCUITS_PENDING_GAPS.md` y `CIRCUITS_TRACEABILITY_AUDIT.md` (`audit/circuits-traceability`, `b489c3c2`); `PHYSICS_PENDING_GAPS.md` y `PHYSICS_TRACEABILITY_AUDIT.md` (`audit/physics-traceability`, `5f75d049`); `DIGITAL_DESIGN_PENDING_GAPS.md` y `DIGITAL_DESIGN_TRACEABILITY_AUDIT.md` (`audit/digital-design-traceability`, `9d887526`).
+- Enlazados desde las cabeceras de `SIGNALS_LAB.md`, `CIRCUITS_LAB.md`, `PHYSICS_LAB.md` y `DIGITAL_DESIGN_LAB.md` (el registro de Digital Design no estaba incluido en la sincronización documental anterior del 2026-12-16), desde `docs/labs/README.md` y desde `COVERAGE_CATALOG.md` §4/§5/§6/§11.
+- Correcciones documentales de la rama de Signals portadas con los registros: `SIGNALS_COVERAGE_MATRIX.md` (los casos ES-01..ES-40 mezclan llamadas al motor con comprobaciones analíticas; no todos son end-to-end) y `SIGNALS_LAB_README.md` (nivel C: 16 casos ES-25..ES-40 más 8 pruebas auxiliares, no 24 tests).
+- `docs/gates/GATE-F8Q-FINAL.md`: no se duplica la nota «Superseded» de la rama porque `main` ya tiene la nota fechada del 2026-12-16 sobre el editor posterior y su alcance no cubierto por F8-Q.
+- Límite: los registros describen pendientes y auditorías estáticas de sus ramas; las correcciones de código que citan (PR #320–#323) **no** están en `main` por este cambio. Los propios documentos lo declaran y no se presentan como certificación.
+
 ## 2026-12-16 — AerospaceLab: sincronización documental y trazabilidad
 
 - **Solo documentación y artefactos generados de trazabilidad; esta revisión no ejecutó la suite completa de AerospaceLab ni CI de GitHub.**

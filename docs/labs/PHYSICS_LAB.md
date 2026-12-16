@@ -1,5 +1,8 @@
 # Laboratorio de Física para la Ingeniería — Especificación de diseño (PHYSICS_LAB)
 
+> Auditoría integral de trazabilidad (seis dimensiones, 36 áreas): [PHYSICS_TRACEABILITY_AUDIT.md](PHYSICS_TRACEABILITY_AUDIT.md).  
+> Inventario consolidado de funcionalidades y evidencias pendientes: [PHYSICS_PENDING_GAPS.md](PHYSICS_PENDING_GAPS.md). Informe documental; no sustituye la especificación ni la matriz de huecos.
+
 Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D5)** · Fecha: **2026-10-14** · Ámbito: **Mecánica Clásica, Termodinámica, Electromagnetismo, Ondas, Óptica y Física Cuántica / Estado Sólido** · Dependencia: `physics -> mathlab` (sin dependencias inversas).
 
 ---
