@@ -153,35 +153,35 @@ def export_frequency_response_svg(
         return mt + ph - (clamped - min_db) / (max_db - min_db) * ph
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}f" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
         f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
     ]
 
     # Y-axis dB gridlines
     for db_val in (0.0, -20.0, -40.0, -60.0, -80.0):
         if min_db <= db_val <= max_db:
             yp = sy(db_val)
-            svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}f" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
-            svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="end">{int(db_val)}</text>')
+            svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
+            svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="end">{int(db_val)}</text>')
 
     # X-axis normalized frequency ticks
     for i in range(6):
         f_val = min_F + i * (max_F - min_F) / 5.0
         xp = sx(f_val)
-        svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph}f" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
-        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="middle">{f_val:.2f}</text>')
+        svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph}" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
+        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="middle">{f_val:.2f}</text>')
 
     if template_bounds:
         Fp, Fa, ap, aa = template_bounds
         svg.append(f'<rect x="{sx(0.0):.1f}" y="{sy(0.0):.1f}" width="{sx(Fp) - sx(0.0):.1f}" height="{sy(-ap) - sy(0.0):.1f}" fill="{_rgba("success_ink", 0.18)}"/>')
         svg.append(f'<rect x="{sx(Fa):.1f}" y="{sy(-aa):.1f}" width="{sx(0.5) - sx(Fa):.1f}" height="{(mt + ph) - sy(-aa):.1f}" fill="{_rgba("error_ink", 0.18)}"/>')
-        svg.append(f'<text x="{sx(Fp):.1f}" y="{sy(0.0) - 4:.1f}f" fill="{_C.success_ink}" font-size="8" font-weight="bold" text-anchor="middle">Fp={Fp:.2f}</text>')
-        svg.append(f'<text x="{sx(Fa):.1f}" y="{sy(-aa) - 4:.1f}f" fill="{_C.error_ink}" font-size="8" font-weight="bold" text-anchor="middle">Fa={Fa:.2f}</text>')
+        svg.append(f'<text x="{sx(Fp):.1f}" y="{sy(0.0) - 4:.1f}" fill="{_C.success_ink}" font-size="8" font-weight="bold" text-anchor="middle">Fp={Fp:.2f}</text>')
+        svg.append(f'<text x="{sx(Fa):.1f}" y="{sy(-aa) - 4:.1f}" fill="{_C.error_ink}" font-size="8" font-weight="bold" text-anchor="middle">Fa={Fa:.2f}</text>')
 
     pts = " ".join(f"{sx(f):.1f},{sy(db):.1f}" for f, db in zip(freqs_F, mag_db))
-    svg.append(f'<polyline points="{pts}f" fill="none" stroke="{_C.accent}" stroke-width="2.2" stroke-linecap="round"/>')
+    svg.append(f'<polyline points="{pts}" fill="none" stroke="{_C.accent}" stroke-width="2.2" stroke-linecap="round"/>')
     svg.append("</svg>")
     return "\n".join(svg)
 
