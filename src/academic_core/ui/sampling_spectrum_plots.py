@@ -188,13 +188,13 @@ def export_sampling_spectrum_svg(
     status_col = f"{_C.error_ink}" if has_aliasing else f"{_C.success_ink}"
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}f" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
         f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{width - 245}f" y="8" width="235" height="18" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
+        f'<rect x="{width - 245}" y="8" width="235" height="18" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
         f'<text x="{width - 127}" y="21" fill="{status_col}" font-size="8.5" font-weight="bold" text-anchor="middle">{status_txt}</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
-        f'<line x1="{ml}" y1="{y0:.1f}" x2="{ml + pw}" y2="{y0:.1f}f" stroke="{_C.secondary}" stroke-width="1.2"/>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<line x1="{ml}" y1="{y0:.1f}" x2="{ml + pw}" y2="{y0:.1f}" stroke="{_C.secondary}" stroke-width="1.2"/>',
     ]
 
     for k in (-2, -1, 0, 1, 2):
@@ -222,8 +222,8 @@ def export_sampling_spectrum_svg(
         p2 = f"{sx(-fc_nyq):.1f},{rect_h:.1f}"
         p3 = f"{sx(fc_nyq):.1f},{rect_h:.1f}"
         p4 = f"{sx(fc_nyq):.1f},{y0:.1f}"
-        svg.append(f'<polyline points="{p1} {p2} {p3} {p4}f" fill="none" stroke="{_C.success_ink}" stroke-width="2" stroke-dasharray="4,3"/>')
-        svg.append(f'<text x="{sx(fc_nyq):.1f}" y="{rect_h - 4:.1f}f" fill="{_C.success_ink}" font-size="8" font-weight="bold">H_r sinc</text>')
+        svg.append(f'<polyline points="{p1} {p2} {p3} {p4}" fill="none" stroke="{_C.success_ink}" stroke-width="2" stroke-dasharray="4,3"/>')
+        svg.append(f'<text x="{sx(fc_nyq):.1f}" y="{rect_h - 4:.1f}" fill="{_C.success_ink}" font-size="8" font-weight="bold">H_r sinc</text>')
     elif reconstructor == "zoh":
         zoh_pts = []
         for i in range(80):
@@ -231,8 +231,8 @@ def export_sampling_spectrum_svg(
             arg = math.pi * f_eval / fs
             sinc_val = abs(math.sin(arg) / arg) if abs(arg) > 1e-6 else 1.0
             zoh_pts.append(f"{sx(f_eval):.1f},{sy(sinc_val * 1.05):.1f}")
-        svg.append(f'<polyline points="{" ".join(zoh_pts)}f" fill="none" stroke="{_C.success_ink}" stroke-width="2" stroke-dasharray="4,3"/>')
-        svg.append(f'<text x="{sx(fs/2.0):.1f}" y="{sy(1.05) - 4:.1f}f" fill="{_C.success_ink}" font-size="8" font-weight="bold">H_r ZOH</text>')
+        svg.append(f'<polyline points="{" ".join(zoh_pts)}" fill="none" stroke="{_C.success_ink}" stroke-width="2" stroke-dasharray="4,3"/>')
+        svg.append(f'<text x="{sx(fs/2.0):.1f}" y="{sy(1.05) - 4:.1f}" fill="{_C.success_ink}" font-size="8" font-weight="bold">H_r ZOH</text>')
 
     svg.append("</svg>")
     return "\n".join(svg)
