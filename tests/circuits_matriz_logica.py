@@ -205,6 +205,8 @@ def _evidencia_en_test(texto: str, modulo: str, nombre: str) -> list[dict]:
     padre, ultimo = modulo.rpartition(".")[0], modulo.rpartition(".")[2]
     importaciones_directas: set[str] = set()
     alias_modulo: set[str] = set()
+    alias_solver: set[str] = set()
+    resolver_directo: set[str] = set()
     metodo_importado = False
     for nodo in ast.walk(arbol):
         if isinstance(nodo, ast.ImportFrom) and nodo.module:
@@ -218,10 +220,18 @@ def _evidencia_en_test(texto: str, modulo: str, nombre: str) -> list[dict]:
                         alias_modulo.add(alias.asname or alias.name)
                     if alias.name == nombre:
                         metodo_importado = True
+                    if alias.name == "solver":
+                        alias_solver.add(alias.asname or alias.name)
+            if nodo.module == f"{padre}.solver":
+                for alias in nodo.names:
+                    if alias.name == "resolver_dc":
+                        resolver_directo.add(alias.asname or alias.name)
         elif isinstance(nodo, ast.Import):
             for alias in nodo.names:
                 if alias.name == modulo:
                     alias_modulo.add(alias.asname or alias.name)
+                if alias.name == f"{padre}.solver":
+                    alias_solver.add(alias.asname or alias.name)
     # CI-1 reexporta sus métodos en el paquete circuits y los despacha por literal.
     metodo = nombre in _METODOS_DC and metodo_importado
     esperado = _METODOS_DC.get(nombre)
@@ -241,10 +251,14 @@ def _evidencia_en_test(texto: str, modulo: str, nombre: str) -> list[dict]:
                 or any(objetivo == f"{alias}.{nombre}" for alias in alias_modulo)
                 or objetivo == f"{modulo}.{nombre}"
             )
-            dispatch = metodo and (
-                objetivo == "resolver_dc"
-                or objetivo.endswith(".resolver_dc")
-            ) and any(
+            resolver_llamada = (
+                isinstance(nodo.func, ast.Name) and nodo.func.id in resolver_directo
+            ) or (
+                isinstance(nodo.func, ast.Attribute)
+                and nodo.func.attr == "resolver_dc"
+                and _dotted(nodo.func.value) in alias_solver
+            ) or objetivo == f"{padre}.solver.resolver_dc"
+            dispatch = metodo and resolver_llamada and any(
                 kw.arg == "metodo" and isinstance(kw.value, ast.Constant)
                 and kw.value.value == esperado for kw in nodo.keywords
             )
