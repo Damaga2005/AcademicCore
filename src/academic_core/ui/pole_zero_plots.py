@@ -364,11 +364,11 @@ def export_pole_zero_svg(
     # Check stability
     if is_z_plane:
         is_stable = all(abs(p) < 0.9999 for p in poles_c) if poles_c else True
-        stab_text = "BIBO Estable (|p| &lt; 1)" if is_stable else "Inestable (|p| &ge; 1)"
+        stab_text = "BIBO Estable (|p| &lt; 1)" if is_stable else "Inestable (|p| &#x2265; 1)"
         stab_col = f"{_C.success_ink}" if is_stable else f"{_C.error_ink}"
     else:
         is_stable = all(p.real < -1e-5 for p in poles_c) if poles_c else True
-        stab_text = "Hurwitz Estable (Re &lt; 0)" if is_stable else "Inestable (Re &ge; 0)"
+        stab_text = "Hurwitz Estable (Re &lt; 0)" if is_stable else "Inestable (Re &#x2265; 0)"
         stab_col = f"{_C.success_ink}" if is_stable else f"{_C.error_ink}"
 
     svg = [
