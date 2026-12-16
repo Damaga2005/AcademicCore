@@ -392,3 +392,27 @@ def test_corrector_no_acepta_unidad_de_referencia_desconocida():
     resultado = corregir(ref, {"x": (1.0, "unidad-rara")})
     assert any(d.categoria == "unidad_referencia_no_reconocida"
                for d in resultado.diagnosticos)
+
+
+def test_corrector_no_aplica_tolerancia_absoluta_de_un_si_a_magnitudes_pequenas():
+    from dataclasses import replace
+    ref = _ref_oscilador()
+    valores = dict(ref.valores)
+    unidades = dict(ref.unidades)
+    valores["longitud_micro"] = 1e-12
+    unidades["longitud_micro"] = "m"
+    ref = replace(ref, valores=valores, unidades=unidades)
+    respuesta = _respuesta_completa(ref)
+    respuesta["longitud_micro"] = (1e-6, "m")
+    resultado = diagnosticar(ref, respuesta, tolerancia_relativa=1e-3)
+    assert any(d.clave == "longitud_micro" for d in resultado.diagnosticos)
+    assert resultado.aciertos < resultado.total
+
+
+def test_corrector_none_como_unidad_se_trata_como_unidad_ausente():
+    ref = _ref_oscilador()
+    respuesta = _respuesta_completa(ref)
+    respuesta["omega0"] = (respuesta["omega0"][0], None)
+    resultado = diagnosticar(ref, respuesta)
+    assert any(d.clave == "omega0" and d.categoria == "unidad_ausente"
+               for d in resultado.diagnosticos)
