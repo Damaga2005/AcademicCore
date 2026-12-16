@@ -181,7 +181,7 @@ def _despacha_metodo(texto: str, nombre: str) -> bool:
 
 
 def pruebas_que_invocan(nombre: str) -> list:
-    """Pruebas con llamada AST directa o despacho literal conocido; no prueba aserciones."""
+    """Evidencia auxiliar: llamada AST directa o despacho literal; no prueba módulo, aserciones ni oráculo."""
     halladas = []
     for fichero, texto in _tests().items():
         directa = _contiene_llamada(texto, nombre)
