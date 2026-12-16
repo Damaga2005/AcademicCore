@@ -137,3 +137,13 @@ La prueba `verify()` de `DigitalAnalysisService` pertenece al punto 1, no sustit
 
 ### 8.6 Documentación F8-Q desactualizada
 `GATE-F8Q-FINAL.md` todavía afirma en sus limitaciones que la UI solo captura cuatro demos y que hace falta un editor. Esa frase describe el estado anterior a la extensión del editor digital. Se añade una nota de supersesión con las pruebas actuales; no se reescribe retroactivamente la certificación histórica Q7.
+
+## 6. Correcciones de validación añadidas en la rama de seguimiento (2026-12-16)
+
+Se endurece el contrato de estímulos:
+- `initial` y `first` deben ser exactamente `LOW` o `HIGH`; no se permite que valores arbitrarios se conviertan implícitamente en LOW.
+- `count` del modo toggle debe ser un entero real (no booleano, float, decimal textual ni otro tipo coercible) dentro de 1…1000.
+- Los campos ausentes del estímulo serializado se rechazan con `ValidationError` en lugar de propagar `KeyError`.
+- La actualización se valida antes de mutar el elemento, preservando el estado ante entradas inválidas.
+
+Se añaden pruebas para valores lógicos incorrectos, límites y tipos de count, atomicidad y JSON incompleto. **No se han ejecutado tests ni CI.** Esto no amplía las capacidades del editor ni certifica la equivalencia lógica.
