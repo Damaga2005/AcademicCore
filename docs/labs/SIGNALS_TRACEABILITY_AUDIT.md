@@ -145,3 +145,14 @@ La relación de cada familia con pestañas está en la matriz; la corrección vi
 La prueba exhaustiva de renderers deja de considerar suficiente la presencia textual de las etiquetas `<svg` y `</svg>`. Ahora parsea cada documento generado mediante `xml.etree.ElementTree` y exige que la raíz XML sea un elemento SVG. Se aplica a los diez resultados de renderizado ejercitados por la prueba (incluidas las variantes Z/S del diagrama polo-cero).
 
 Esto detecta XML mal formado que el smoke test anterior aceptaba. No certifica geometría, escala, etiquetas visibles, clipping ni fidelidad visual; esos controles siguen pendientes. **No se ha ejecutado la prueba ni CI.**
+
+
+## 6. Corrección de los exportadores SVG y validación geométrica (2026-12-16)
+
+La prueba XML más estricta descubrió un defecto real transversal: numerosos exportadores añadían una letra \`f\` espuria al final de atributos numéricos SVG (dimensiones, coordenadas, grosor de trazos y listas de puntos). Se han corregido los 17 módulos de renderizado afectados:
+- stem, polo-cero, Bode y respuesta en frecuencia;
+- espectro de muestreo, cuantización, constelación I/Q y diagrama de ojo;
+- presupuesto de enlace, radar, espectro con ventana, convolución por regímenes;
+- parámetros S, carta de Smith, espectrograma, espectro FDM y waterfall BER.
+
+También se ha sustituido una entidad HTML \`&ge;\` por una referencia de carácter XML válida. La regresión ahora parsea los documentos completos y comprueba raíz SVG, viewBox, dimensiones positivas y finitud de coordenadas numéricas. Esto no sustituye una inspección visual de clipping, legibilidad, escala ni correspondencia con los datos.
