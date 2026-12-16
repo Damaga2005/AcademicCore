@@ -105,3 +105,32 @@ Existe un modelo Dunham hasta sexto orden y datos espectroscópicos integrados p
 - Solo documentación de auditoría; no cambia motores, estados normativos ni el cierre de PhysicsLab.
 - No se ejecutaron tests, validadores ni CI.
 - Las celdas POR AUDITAR son trabajo pendiente de evidencia, no afirmaciones de que la funcionalidad no exista.
+
+
+## 8. Segunda pasada: implementación, interfaz y pruebas
+
+### 8.1 Interfaz realmente conectada
+- `PhysicsLabPanel` ofrece selector por bloques, selector de operación, carga de muestra y editor JSON genérico. `ejecutar_calculo()` llama a `calculadoras.calcular()` y presenta el `ResultadoFisica`.
+- `BLOQUES_FISICA` se contrasta con `calculadoras.OPERACIONES`: `test_bloques_fisica_cubren_exactamente_el_registro` exige una partición exacta y `test_panel_bloques_solo_ofrecen_operaciones_registradas` verifica que el selector ofrece las operaciones y que existe una muestra por operación.
+- **Lo que esas pruebas no demuestran:** que cada una de las 332 operaciones se pueda ejecutar desde la UI con su muestra, que todos los campos se validen bien, ni que cada resultado tenga una vista especializada. El flujo de entrada es JSON genérico, no un formulario tipado por operación.
+
+### 8.2 Visualización observada en código
+- El panel integra resultados tabulares, hipótesis, avisos, visor de traza, gráfica genérica, animación por prefijos, exportación SVG/PDF/PNG/CSV/HTML.
+- Hay vistas especializadas auxiliares: DCL editable, campo 3D, capas, niveles de energía, estructura cristalina, rayos de lente y esquema sencillo en lazo exportable a SPICE.
+- El esquema de circuito de PhysicsLab es deliberadamente un lazo serie sencillo y deriva el cálculo detallado a CircuitsLab; no es un editor general de circuitos.
+- No se ha encontrado una prueba de UI que recorra las 36 áreas y compruebe renderer, ejes, unidades, escalas y exportación de cada salida. La cobertura visual por área sigue siendo parcial/no trazada.
+
+### 8.3 Corrector: alcance real y límites
+- `physics/corrector.py` compara magnitudes numéricas contra un `ResultadoFisica`: ausencia de magnitud, incompatibilidad dimensional cuando ambas unidades se reconocen, conversión conocida, signo, factores característicos, orden de magnitud y falta de procedimiento declarada.
+- La cabecera del módulo es explícita: **no evalúa texto libre ni los pasos escritos por el alumno**. «Procedimiento» solo detecta que falta una magnitud o que el llamador marca `procedimiento_aportado=False`.
+- No hay categorías independientes para redondeo, error conceptual o hipótesis incorrecta del alumno. No debe anunciarse como corrector completo de procedimientos.
+- Riesgos de robustez visibles estáticamente: no se valida que `tolerancia_relativa` sea finita/no negativa; las conversiones `float(...)` de valores del alumno pueden propagar `ValueError/TypeError`; una unidad desconocida (`parse_unidad -> None`) no se rechaza explícitamente como unidad no reconocida y puede acabar comparándose el número sin conversión. Requiere pruebas específicas antes de tratarlo como un contrato endurecido.
+
+### 8.4 Verificación externa, evidencia fuerte
+- `tests/test_fisica_validacion_externa.py` sí ofrece una puerta fuerte y explícita: exige 46/46 coincidencias, 0 discrepancias, 0 errores/sin valor y 0 no soportados; verifica 40 oficiales, 2 analíticos y 4 experimentales.
+- Incluye dos oráculos metamórficos (linealidad electrostática y tercera ley de Kepler) y una prueba de mutación que altera V02 para comprobar que el informe detecta una discrepancia.
+- Es evidencia sólida para **ese catálogo de 46 casos**, no para las 332 operaciones del inventario.
+
+### 8.5 Inconsistencia documental detectada
+- El docstring de `ui/physics_lab.py` todavía habla de 198 operaciones, mientras el registro vigente que la matriz reconcilia contiene 332. Se corrige el docstring en esta rama para que no publique un recuento obsoleto.
+- `test_fisica_nucleo_comun.py` se describe correctamente a sí mismo como núcleo común y declara que no prueba cobertura física general. Esa advertencia debe conservarse.
