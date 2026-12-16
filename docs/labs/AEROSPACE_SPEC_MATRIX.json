@@ -260,10 +260,10 @@
       "source_id": "puerta-a04-a07"
     },
     {
-      "bytes": 7456,
+      "bytes": 7527,
       "kind": "code",
       "path": "tools/aero_spec_matrix.py",
-      "sha256": "ce2c3505fc51db9eb60fde607ad8ef69b82b430d0f7ccf247c5dfddaae5f5991",
+      "sha256": "a761ae75a8b9aa944bf681ba752a062b9fbf533fb0e1aa7ea87d856652a52cf4",
       "source_id": "generador-matriz"
     },
     {
