@@ -63,10 +63,10 @@ La columna de estado/evidencia remite deliberadamente a la fuente canónica para
 | ID | Dominio | Estado en reconciliación | Evidencia/código canónico | Control adicional de esta matriz |
 |---|---|---|---|---|
 | AE-SYS-001 | Modelo de misión | IMPLEMENTADO (básico) | `src/academic_core/domain/circuits/orbital/system_model.py`, `mission.py` | Comprobar que los contratos de sistema se propagan a UI, exportación y modelos multi-cuerpo. |
-| AE-SYS-002 | Matriz/spec | IMPLEMENTADO | `tools/aero_spec_matrix.py`, `docs/labs/AEROSPACE_SPEC_MATRIX.json`, `tests/test_aero_system_model.py` | La matriz generada cubre 35 IDs; no debe confundirse con esta trazabilidad de §§9.32–9.35. |
+| AE-SYS-002 | Matriz/spec | IMPLEMENTADO | `tools/aero_spec_matrix.py`, `docs/labs/AEROSPACE_SPEC_MATRIX.json`, `tests/test_aero_system_model.py` | El generador acredita la matriz de requisitos; la gestión completa de requisitos, relaciones, cambios y aceptación sigue necesitando comprobarse como flujo de producto. §9.31 y los 19 IDs de §9.34 aún no están incorporados al generador/catálogo maestro. |
 | AE-SYS-003 | Presupuestos y flota | IMPLEMENTADO (básico) | `system_model.py`: `mission_rollup`, `mission_fleet_rollup`, `mission_fleet_rollup_from_dicts`; solver `mission_fleet_ui` | Verificar intercambio real de resultados entre todos los subsistemas y estados de flota en Workbench. |
 | AE-SYS-004 | Procedencia | IMPLEMENTADO (básico) | `ProvenanceEntry`, `tools/aero_provenance_registry.py`, `AEROSPACE_PROVENANCE_REGISTRY.json` | Exigir procedencia por dataset/cuerpo/kernel, época, licencia y checksum. |
-| AE-ORB-001 | Marcos, tiempo y astrometría | IMPLEMENTADO | `earth_attitude.py`, `calendar_dates.py`; IAU 1980 | IAU 2000A/2006 y transformaciones planetarias no quedan cubiertas por el estado terrestre actual. |
+| AE-ORB-001 | Marcos, tiempo y astrometría | IMPLEMENTADO | `earth_attitude.py`, `calendar_dates.py`; IAU 1980 | El contrato exige transformaciones completas y rigurosas: IAU 2000A/2006, escalas de tiempo y transformaciones generales/planetarias no quedan cubiertas por el estado terrestre actual. |
 | AE-ORB-002 | Propagación orbital | IMPLEMENTADO (ORÁCULO) | Pila de fuerzas/RK4, SGP4, optimizador bielíptico, porkchop Lambert | Añadir evidencia específica de N-body planetario, SPICE y escenarios multi-cuerpo; no heredar el oráculo terrestre. |
 | AE-ORB-003 | CR3BP | IMPLEMENTADO (ORÁCULO) | `cr3bp_collinear_points`, `cr3bp_propagate`, invariante de Jacobi | Trazar ER3BP, órbitas halo/Lissajous/manifolds y transferencias multi-cuerpo por separado. |
 | AE-ORB-004 | Determinación orbital | IMPLEMENTADO (ORÁCULO) | EKF secuencial escalar de rangos y OD batch | El filtro secuencial multimedida sigue declarado ausente; ampliar a observables radiométricos/ópticos cuando proceda. |
@@ -74,24 +74,24 @@ La columna de estado/evidencia remite deliberadamente a la fuente canónica para
 | AE-LCH-001 | Lanzamiento y eventos | IMPLEMENTADO (básico) | `rocket.py`, `multistage_ascent`, `ascent_event_sequence` | No implica modelos de entrada/descenso en otros cuerpos. |
 | AE-LCH-002 | Ascenso y atmósfera | IMPLEMENTADO (básico) | `launch_ascent_maxq`, Monte Carlo, US76, perfil de viento tabular | US76 es terrestre; no extrapolar a Marte/Venus/Titán sin modelo y datos específicos. |
 | AE-PRO-001 | Propulsión/química | IMPLEMENTADO (básico) | NASA-7/GRI-Mech embebido, equilibrio y toberas | Añadir validación por motor/ciclo/propelente y casos oficiales faltantes. |
-| AE-PRO-002 | Transferencias/propulsión | IMPLEMENTADO (básico) | Edelbaum, espiral RK4, optimizador de transferencias y corrección de quemado finito | El empuje continuo general sigue acotado; no inferirlo para cualquier trayectoria. |
+| AE-PRO-002 | Propulsión eléctrica y bajo empuje | IMPLEMENTADO (básico) | Edelbaum, espiral RK4, optimizador de transferencias y corrección de quemado finito | Esto acredita métodos de transferencia/bajo empuje en alcance acotado, no una biblioteca completa de propulsores eléctricos, modelos de empuje/potencia/Isp variables ni integración EPS-propulsión. El empuje continuo general sigue acotado. |
 | AE-GNC-001 | Dinámica de actitud | IMPLEMENTADO (básico) | `spacecraft_systems.py`, propagación y lazo Decimal, sizing de rueda | Falta caso oficial ADCS localizado; verificar acoplamiento con navegación planetaria. |
 | AE-GNC-002 | Control y estimación ADCS | IMPLEMENTADO (básico) | PD saturado, gyro con sesgo/ruido y MEKF | Añadir pruebas de sensores/actuadores y escenarios de misión completos. |
 | AE-STR-001 | Estructuras/FEM | IMPLEMENTADO (básico) | `fem_beam_modal_frequencies`, pandeo y cargas FEM | No implica FEM general profesional ni cobertura completa de compuestos/anisótropos. |
 | AE-STR-002 | Materiales y mecanismos | IMPLEMENTADO (básico) | `MaterialSpec`, `embedded_materials`, bisagra/latch; 28 materiales MIT consistentes | Datos MIT de ambiente; faltan propiedades dependientes de temperatura y materiales excluidos. |
 | AE-EPS-001 | Potencia | IMPLEMENTADO (básico) | `eps_orbit_power_profile`, `eps_distribution_network` | Añadir degradación, perfiles reales y generación para destinos/entornos distintos. |
 | AE-THM-001 | Térmica | IMPLEMENTADO (básico) | Redes nodales, FEM 1D/2D y BC tabulares dependientes de T | Validación experimental/acoplada pendiente; no extrapolar propiedades sin fuente. |
-| AE-ENV-001 | Entorno/radiación | IMPLEMENTADO (básico) | `radiation_dose_gy`, `solar_wind_pressure_pa`, AP8/AE8 embebidos | No equivale a entorno completo de magnetosferas, plasma, GCR, polvo o todos los cuerpos. |
+| AE-ENV-001 | Radiación, plasma, charging, UV y AO | IMPLEMENTADO (básico) | `radiation_dose_gy`, `solar_wind_pressure_pa`, AP8/AE8 embebidos | El estado básico no demuestra toda la especificación: plasma/ionosfera, charging, UV, oxígeno atómico (AO), GCR/SEP, polvo y micrometeoritos requieren modelos/datos y validación específicos. |
 | AE-TEL-001 | Presupuesto de enlace | IMPLEMENTADO (básico) | `forward_budget`, ACM, FSOC y `regenerative_transponder_budget` | Extender a geometría interplanetaria, tiempo de luz y enlaces relay. |
 | AE-TEL-002 | RF, antenas y ruido | IMPLEMENTADO | Patrones/ganancias, TWTA Saleh y Friis en cascada | Verificar patrones completos, polarización y casos de espacio profundo. |
 | AE-TEL-003 | ACM/estándares | IMPLEMENTADO (básico) | DVB-S2X y DVB-S2 con tablas ETSI versionadas | DVB-RCS2/CCSDS no están cubiertos por tablas oficiales embebidas según reconciliación. |
 | AE-TEL-004 | Interferencia/coexistencia | PARCIAL | `carrier_interference_budget`, C/I y C/(N+I) | Falta caso oficial compuesto y cobertura integral de escenarios. |
 | AE-OPT-001 | Enlace óptico/PAT | IMPLEMENTADO (básico) | Presupuesto FSOC, PAT, tracking y fading Rytov | Régimen fuerte y ajuste/validación adicional pendientes. |
 | AE-GNSS-001 | GNSS/INS/PNT | IMPLEMENTADO (básico) | Pseudodistancias, DOP, strapdown y EKF 9D/15D, observabilidad | GNSS terrestre no demuestra navegación óptica, landmarks o PNT planetario. |
-| AE-NET-001 | DTN/redes | IMPLEMENTADO (básico) | `dtn_route_bundles`, QoS, scheduling y factibilidad por ventana | El planificador y garantías tienen límites de escala/capacidad declarados. |
+| AE-NET-001 | Redes multi-órbita, ISL, routing, DTN y QoS | IMPLEMENTADO (básico) | `dtn_route_bundles`, QoS, scheduling y factibilidad por ventana | La evidencia citada no demuestra aún una red multi-órbita/ISL completa, handover, diversidad geográfica ni resiliencia extremo a extremo. El planificador y garantías tienen límites de escala/capacidad declarados. |
 | AE-GND-001 | Segmento terreno/contactos | IMPLEMENTADO (básico) | `ground.py`, contactos y scheduling exacto acotado | No demuestra horizonte con relieve/DEM ni red interplanetaria completa. |
 | AE-OPS-001 | Operaciones | IMPLEMENTADO (básico) | `mission_operations_simulation` | Verificar secuencias coordinadas orbitador/lander/rover/relay. |
-| AE-REL-001 | Fiabilidad | IMPLEMENTADO (básico) | `mission_reliability`, FTA y `fmea_table` | FMEA requiere datos de tasa/fuente y no sustituye certificación normativa. |
+| AE-REL-001 | FMEA/FMECA, FTA, disponibilidad y fault injection | IMPLEMENTADO (básico) | `mission_reliability`, FTA y `fmea_table` | FMEA tabular y FTA no demuestran por sí solos FMECA, disponibilidad completa ni integración de fault injection en todas las arquitecturas. Se requieren datos de tasa/fuente y revisión de dominio. |
 | AE-SIM-001 | Simulación/co-simulación | IMPLEMENTADO (básico) | `coupled_cosimulation`, presets EPS-térmico y ops-actitud-enlace | Los presets no equivalen a acoplamiento físico completo de cada especialidad. |
 | AE-SIM-002 | Monte Carlo/replay | IMPLEMENTADO | Monte Carlo orbital determinista y replay E0 | Extender incertidumbre multi-cuerpo, atmósfera, sensores y visualización percentil. |
 | AE-VV-001 | Verificación/validación | IMPLEMENTADO | Puertas A-01…A-07, oráculos y benchmarks | CI no disponible en el corte; las puertas A-01…A-07 siguen NO CERTIFICADO. |
@@ -296,3 +296,103 @@ Cada cierre debe aportar, en el mismo cambio:
 ---
 
 **Nota de integridad:** esta matriz no ejecuta código, no modifica estados de certificación y no afirma que las capacidades NO EVIDENCIADAS no existan. Es el mapa de trabajo para la siguiente auditoría técnica. Los estados se deben promover únicamente después de verificar implementación, UI, pruebas y evidencia en el commit correspondiente.
+
+
+## 12. Segunda pasada de exhaustividad contra el texto literal
+
+Esta sección corrige un límite importante de la primera versión: las 41 filas TR-PLN y 40 filas TR-VIS eran una descomposición temática, pero algunas agrupaban varias obligaciones normativas. Las filas siguientes hacen explícitos los puntos que no deben darse por cubiertos por una fila genérica.
+
+### 12.1 §9.31 — reglas obligatorias de actualización documental
+
+| ID | Regla del spec | Evidencia/acción exigida | Estado al corte |
+|---|---|---|---|
+| TR-DOC-009 | Todo requisito nuevo se registra en §9.30 y catálogo maestro | Verificar presencia del ID en el spec, catálogo, generador y JSON reproducible | PENDIENTE: los 19 IDs nuevos están en §9.34 y esta matriz, pero no se ha demostrado su incorporación al generador/catálogo maestro. |
+| TR-DOC-010 | Cada requisito se vincula a bloques, modelos, rutas UI, tests y evidencias | Relaciones navegables requisito→código→UI→visualización→test→evidencia | PARCIAL: esta matriz añade relaciones y brechas; faltan inspecciones de código/UI/test para las filas POR AUDITAR. |
+| TR-DOC-011 | Al implementar, actualizar estado, limitaciones, matriz, arquitectura y changelog | Cambio atómico o checklist de sincronización verificable | NO EVIDENCIADO como automatismo/proceso obligatorio. |
+| TR-DOC-012 | La función homónima no basta para IMPLEMENTADO | Criterios de aceptación del contrato completo | Regla documentada; comprobar su aplicación en revisiones futuras. |
+| TR-DOC-013 | Tests internos no bastan para VALIDADO | Oráculo independiente o datos observacionales con tolerancia | Regla documentada; gates A-01…A-07 aún NO CERTIFICADOS en el corte. |
+| TR-DOC-014 | Comparación parcial/fuente secundaria no basta para CERTIFICADO | Fuente primaria/caso completo y puerta de certificación | Regla documentada; no cambiar el estado de inventarios por esta matriz. |
+| TR-DOC-015 | Reutilizar capacidades existentes, integrarlas y validarlas sin reescribirlas | Evidencia de integración real, no solo módulo aislado | POR AUDITAR por familia. |
+| TR-DOC-016 | Funciones de alto riesgo/alta fidelidad requieren revisión técnica específica | Revisión firmada, alcance, supuestos, riesgos y resultado | NO EVIDENCIADO como expediente transversal. |
+| TR-DOC-017 | Cambios en modelo físico, constantes, datasets o convenciones versionan modelo y generan regresión | Versionado de modelo/dataset, checksum y pruebas de regresión | PARCIAL: hay procedencia/versionado en algunos flujos; falta demostrarlo para todos los dominios. |
+
+### 12.2 §9.32 — obligaciones explícitas que requieren trazabilidad individual
+
+| ID | Obligación literal que no debe quedar escondida en una fila genérica | Relación | Evidencia mínima y estado |
+|---|---|---|---|
+| TR-PLN-042 | Entorno heliocéntrico/interplanetario: heliosfera, escape y precursor interestelar; declarar dónde dejan de valer aproximaciones solares | TR-PLN-001, 006, 029, 038 | Modelo/dataset, límites espaciales y temporales y caso de trayectoria; NO EVIDENCIADO como conjunto. |
+| TR-PLN-043 | Catálogo de ficha: GM, masa, radio, forma, armónicos, orientación/rotación, efemérides, atmósfera, campo magnético, topografía, incertidumbre, fuente, época y calidad | TR-PLN-008 | Esquema tipado con campos opcionales, procedencia y validación; NO EVIDENCIADO como catálogo integrado. |
+| TR-PLN-044 | Importar, crear y versionar cuerpos/sistemas personalizados, incluidos ficticios | TR-PLN-008 | CRUD, versionado, import/export y tests round-trip; NO EVIDENCIADO. |
+| TR-PLN-045 | Cada cálculo declara fuerzas, integrador, tolerancias, paso, condiciones iniciales, época, marcos, constantes y procedencia | TR-PLN-009, 010, 013, 039–041 | Metadatos de ejecución completos y visibles en resultado/informe; POR AUDITAR end-to-end. |
+| TR-PLN-046 | Comparar dos modelos sobre el mismo escenario | TR-PLN-010, TR-VIS-005 | Ejecución pareada, diferencias, tolerancias y visualización comparativa; NO EVIDENCIADO como flujo general. |
+| TR-PLN-047 | Cuerpos binarios/dobles, rotación no principal y sistemas con varios satélites | TR-PLN-007, 014 | Modelo dinámico/gravitatorio y casos de referencia; NO EVIDENCIADO. |
+| TR-PLN-048 | Atmósfera por cuerpo: composición, densidad, presión, temperatura, viento e incertidumbre | TR-PLN-017 | Dataset/modelo validado por cuerpo y perfil vertical; NO EVIDENCIADO. |
+| TR-PLN-049 | Entrada, aerocaptura y aerofrenado | TR-PLN-018 | Caso EDL/aerocaptura por cuerpo; NO EVIDENCIADO. |
+| TR-PLN-050 | Calentamiento y cargas aerodinámicas con hipótesis/límites | TR-PLN-018, 020 | Modelo aero-térmico, validación y régimen; NO EVIDENCIADO. |
+| TR-PLN-051 | Paracaídas, descenso propulsado, guiado terminal y selección del lugar | TR-PLN-019, 026 | Modelo por cuerpo y escenario reproducible; NO EVIDENCIADO. |
+| TR-PLN-052 | Aterrizaje, estabilización y despliegue | TR-PLN-022 | Secuencia de eventos y caso de referencia; NO EVIDENCIADO. |
+| TR-PLN-053 | Regolito, gravedad local, tracción y movilidad de lander/rover/saltador/plataforma fija | TR-PLN-022, 023 | Modelo de contacto/movilidad y datos de terreno; NO EVIDENCIADO. |
+| TR-PLN-054 | Ascenso desde superficie y retorno a órbita/Tierra | TR-PLN-027 | Presupuesto de masa/Δv y secuencia de misión; NO EVIDENCIADO. |
+| TR-PLN-055 | Entorno: partículas energéticas, GCR, SEP, viento solar, plasma, magnetosferas, ionosferas, polvo, micrometeoritos, UV, charging y AO | TR-PLN-029 | Matriz fenómeno→modelo→dataset→cuerpo→régimen; PARCIAL: cinturones/dosis/viento solar existen, el resto no está demostrado como cobertura completa. |
+| TR-PLN-056 | Enlaces nave-Tierra, nave-orbitador, superficie-relay, nave-nave e ISL | TR-PLN-033, 034 | Casos end-to-end por topología; PARCIAL: RF/óptica/DTN existen, topologías interplanetarias completas no evidenciadas. |
+| TR-PLN-057 | Light-time iterativo ida/vuelta dependiente de geometría/época | TR-PLN-030 | Solución iterativa de emisión/recepción con caso de referencia; NO EVIDENCIADO. |
+| TR-PLN-058 | Observables radiométricos Doppler, range y range-rate de una y dos vías | TR-PLN-031 | Modelo de observable, reloj/retardo y residuos frente a referencia; NO EVIDENCIADO. |
+| TR-PLN-059 | Ocultación solar, planetaria, lunar y por relieve; conjunción solar | TR-PLN-032 | Geometría y ventanas por cuerpo; PARCIAL: eclipse/LOS terrestre no acredita el conjunto. |
+| TR-PLN-060 | Redes: handover, diversidad geográfica, relay orbital, contactos discontinuos, colas, prioridad, QoS y resiliencia | TR-PLN-034 | Simulación de red con replay y garantías; PARCIAL por límites del motor actual. |
+| TR-PLN-061 | Navegación radiométrica, óptica, landmarks, imágenes, relativa y relativa al terreno; posición en superficie y fusión | TR-PLN-035 | Casos/datasets de navegación por modalidad; PARCIAL: GNSS/INS y OD por rangos no acreditan navegación óptica/terreno. |
+| TR-PLN-062 | Protección: contaminación directa/inversa, disposición final, órbita cementerio, impacto controlado, pasivación y residuos | TR-PLN-037 | Registro de restricciones y expediente de evidencia por misión; NO EVIDENCIADO. |
+
+### 12.3 §9.32.9 — escenarios de misión que deben tener expediente propio
+
+No basta con una única fila que mencione todos los destinos. Cada escenario debe declarar geometría, datos, modelos, requisitos, métricas, visualizaciones y límites de fidelidad.
+
+| ID | Escenario exigido | Estado de expediente |
+|---|---|---|
+| TR-MIS-001 | Mercurio | NO EVIDENCIADO |
+| TR-MIS-002 | Venus | NO EVIDENCIADO |
+| TR-MIS-003 | Marte | NO EVIDENCIADO |
+| TR-MIS-004 | Sistema joviano | NO EVIDENCIADO |
+| TR-MIS-005 | Sistema saturniano | NO EVIDENCIADO |
+| TR-MIS-006 | Urano y Neptuno | NO EVIDENCIADO |
+| TR-MIS-007 | Plutón y TNO | NO EVIDENCIADO |
+| TR-MIS-008 | Asteroide cercano a la Tierra | NO EVIDENCIADO |
+| TR-MIS-009 | Rendezvous con cometa | NO EVIDENCIADO |
+| TR-MIS-010 | Aterrizaje lunar | NO EVIDENCIADO como expediente integral |
+| TR-MIS-011 | Exploración de luna helada | NO EVIDENCIADO |
+| TR-MIS-012 | Retorno de muestras | NO EVIDENCIADO |
+| TR-MIS-013 | Observación solar | NO EVIDENCIADO como expediente integral |
+| TR-MIS-014 | Precursor interestelar | NO EVIDENCIADO |
+
+### 12.4 §9.33 — controles visuales y de publicación que deben probarse individualmente
+
+| ID | Obligación visual concreta | Relación | Criterio de aceptación |
+|---|---|---|---|
+| TR-VIS-041 | Cada vista declara condiciones del escenario y procedencia cuando aplique | TR-VIS-001, 002 | Metadatos visibles y exportados; test por tipo de vista. |
+| TR-VIS-042 | Distinguir medición, cálculo, referencia, aproximación e incertidumbre | TR-VIS-002 | No depender solo del color; leyenda y semántica accesibles. |
+| TR-VIS-043 | Evitar interpolación/suavizado que oculte discontinuidades, eventos o inestabilidades | TR-VIS-003, 037 | Test con discontinuidades y eventos; interpolación identificada. |
+| TR-VIS-044 | Inspeccionar valores exactos y copiar sin pérdida de precisión | TR-VIS-004, 006 | Comparación exacta con dato fuente, no solo píxeles. |
+| TR-VIS-045 | Activar/desactivar series, cambiar escala lineal/log y unidades de presentación | TR-VIS-003, 006 | Interacción comprobada y datos de cálculo inmutables. |
+| TR-VIS-046 | Subplots y cursores temporales sincronizados | TR-VIS-008, 034 | Selección de t en una vista sincroniza las relacionadas. |
+| TR-VIS-047 | Figuras de publicación: tipografía, fórmulas, unidades, leyendas, resolución, pies y referencias | TR-VIS-040 | Reproducción desde proyecto y revisión de legibilidad. |
+| TR-VIS-048 | Modos de escena: escala real, comprimida y esquemática, con modo activo explícito | TR-VIS-029 | Test de escala/etiqueta; nunca confundir distancia comprimida con real. |
+| TR-VIS-049 | Cámara orbital, seguimiento, vistas ortogonales, desde vehículo y desde superficie | TR-VIS-029, 030 | Pruebas de cámara y sistema de coordenadas. |
+| TR-VIS-050 | Capas, filtros, transparencia, clipping y exageración vertical declarada | TR-VIS-029, 030 | Estado reproducible y leyenda de transformaciones visuales. |
+| TR-VIS-051 | Geometría de antenas/haces/conos, estaciones, relays y nodos en la escena | TR-VIS-031 | Correspondencia geométrica con el presupuesto de enlace. |
+| TR-VIS-052 | Diagramas editables con conectores anclados, agrupación, alineación y símbolos | TR-VIS-032 | Round-trip editable; no rasterización cuando se requiera edición. |
+| TR-VIS-053 | Animación: play/pause, step adelante/atrás, salto, velocidad, scrubber, época y loop | TR-VIS-033 | Estados temporales inspeccionables y reproducibles. |
+| TR-VIS-054 | Animación derivada de estados calculados; interpolación visual identificada | TR-VIS-033, 038 | Test que separa estado físico de interpolación de render. |
+| TR-VIS-055 | Paneles muestran estados vacíos, errores de datos y limitaciones; sin controles inertes | TR-VIS-034 | Tests de estados vacíos/error y acciones de cada control. |
+| TR-VIS-056 | Exportar SVG/PDF/PNG/CSV con metadatos y precisión/unidades | TR-VIS-035 | Exportar y reabrir; verificar valores, metadatos y checksum. |
+| TR-VIS-057 | Geometrías/escenas exportables en formatos interoperables documentados | TR-VIS-035 | Round-trip en formato declarado por módulo. |
+| TR-VIS-058 | Figuras de informes incluyen número, título, pie, fuente, parámetros, versión y época | TR-VIS-040 | Validación de metadatos obligatorios y reproducción. |
+| TR-VIS-059 | Paletas aptas para daltonismo y redundancia con símbolos/trazos/etiquetas | TR-VIS-036 | Auditoría visual/accesibilidad por vista. |
+| TR-VIS-060 | Teclado, contraste, tipografía, alternativa tabular/textual y adaptación a resolución | TR-VIS-036 | Auditoría automatizada y manual. |
+| TR-VIS-061 | Gestión de NaN/Inf, datos ausentes, fuera de rango y cifras significativas | TR-VIS-037 | Fixtures de valores extremos y formato. |
+| TR-VIS-062 | Vistas ligeras y alta calidad sin alterar resultados numéricos | TR-VIS-038, 039 | Mismo resultado para distintos modos de render; benchmark por escala. |
+| TR-VIS-063 | Verificación de proyecciones, sincronización, exportación, regresión visual y rendimiento | TR-VIS-039 | Batería de pruebas reproducible; no solo una prueba pixel-wise. |
+
+### 12.5 Control de coherencia de los recuentos
+
+Los recuentos anunciados en la PR describen la primera descomposición: 41 filas TR-PLN, 40 TR-VIS, 19 IDs nuevos, 9 TR-ACC y 8 TR-DOC. Con esta segunda pasada se añaden 21 filas TR-PLN (042–062), 14 expedientes de misión, 23 filas TR-VIS (041–063) y 9 reglas TR-DOC (009–017). No se deben seguir citando los recuentos iniciales como si fueran el total de la matriz ampliada.
+
+**Alcance de esta revisión:** se ha contrastado la estructura y los requisitos literales de §§9.30–9.36. La asignación de módulos/estados sigue siendo una primera auditoría documental y no una inspección exhaustiva de cada implementación, pantalla y test. Las filas POR AUDITAR/NO EVIDENCIADO requieren verificación técnica antes de afirmar completitud.
