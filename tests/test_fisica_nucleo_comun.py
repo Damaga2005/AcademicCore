@@ -339,3 +339,29 @@ def test_gan_ni_desde_la_formula_de_la_fuente():
     esperado = _math.sqrt(gan.nc_cm3_300 * gan.nv_cm3_300) * _math.exp(
         -eg_ev("GaN", 300.0) / (2.0 * kt_ev))
     assert gan.ni_cm3_300 == pytest.approx(esperado, rel=1e-9)
+
+
+@pytest.mark.parametrize("tol", [-1.0, float("nan"), float("inf"), True, "nan"])
+def test_corrector_rechaza_tolerancias_invalidas(tol):
+    ref = _ref_oscilador()
+    with pytest.raises(ValueError, match="tolerancia_relativa"):
+        diagnosticar(ref, _respuesta_completa(ref), tolerancia_relativa=tol)
+
+
+def test_corrector_no_ignora_unidades_desconocidas():
+    ref = _ref_oscilador()
+    resp = _respuesta_completa(ref)
+    resp["omega0"] = (resp["omega0"][0], "unidad-inventada")
+    resultado = diagnosticar(ref, resp)
+    assert any(d.clave == "omega0" and d.categoria == "unidad_no_reconocida"
+               for d in resultado.diagnosticos)
+
+
+@pytest.mark.parametrize("entrada", [float("nan"), float("inf"), True, object(), (1.0,), (1.0, "m", "extra")])
+def test_corrector_clasifica_entradas_invalidas(entrada):
+    ref = _ref_oscilador()
+    resp = _respuesta_completa(ref)
+    resp["omega0"] = entrada
+    resultado = diagnosticar(ref, resp)
+    assert any(d.clave == "omega0" and d.categoria == "entrada_invalida"
+               for d in resultado.diagnosticos)
