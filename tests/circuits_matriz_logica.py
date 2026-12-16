@@ -122,6 +122,76 @@ def _pruebas_de(modulo: str, nombre: str) -> list:
             if nombre in t and ultimo in t and pn.search(t) and pm.search(t)]
 
 
+
+def _contiene_llamada(texto: str, nombre: str) -> bool:
+    """Detecta una llamada AST directa; no confunde comentarios/strings con invocaciones."""
+    try:
+        arbol = ast.parse(texto)
+    except SyntaxError:
+        return False
+    for nodo in ast.walk(arbol):
+        if not isinstance(nodo, ast.Call):
+            continue
+        funcion = nodo.func
+        if isinstance(funcion, ast.Name) and funcion.id == nombre:
+            return True
+        if isinstance(funcion, ast.Attribute) and funcion.attr == nombre:
+            return True
+    return False
+
+
+_METODOS_DC = {
+    "metodo_mallas": "MALLAS",
+    "metodo_millman": "MILLMAN",
+    "metodo_mna": "MNA",
+    "metodo_nodal": "NODAL",
+    "metodo_reduccion": "SERIE_PARALELO",
+    "metodo_superposicion": "SUPERPOSICION",
+    "metodo_thevenin": "THEVENIN",
+}
+
+
+def _despacha_metodo(texto: str, nombre: str) -> bool:
+    """Reconoce resolver_dc(..., metodo='...') junto con el import del método."""
+    if nombre not in _METODOS_DC:
+        return False
+    try:
+        arbol = ast.parse(texto)
+    except SyntaxError:
+        return False
+    importado = any(
+        isinstance(n, (ast.Import, ast.ImportFrom))
+        and any(alias.name.endswith(nombre) or alias.asname == nombre for alias in n.names)
+        for n in ast.walk(arbol)
+    )
+    if not importado:
+        return False
+    esperado = _METODOS_DC[nombre]
+    for nodo in ast.walk(arbol):
+        if not isinstance(nodo, ast.Call):
+            continue
+        func = nodo.func
+        llamada = ((isinstance(func, ast.Name) and func.id == "resolver_dc")
+                   or (isinstance(func, ast.Attribute) and func.attr == "resolver_dc"))
+        if llamada and any(
+            kw.arg == "metodo" and isinstance(kw.value, ast.Constant)
+            and kw.value.value == esperado for kw in nodo.keywords
+        ):
+            return True
+    return False
+
+
+def pruebas_que_invocan(nombre: str) -> list:
+    """Pruebas con llamada AST directa o despacho literal conocido; no prueba aserciones."""
+    halladas = []
+    for fichero, texto in _tests().items():
+        directa = _contiene_llamada(texto, nombre)
+        dispatch = _despacha_metodo(texto, nombre)
+        if directa or dispatch:
+            halladas.append(fichero)
+    return halladas
+
+
 def analiza() -> dict:
     """Clasifica cada ítem. Devuelve ``{'filas': [...], 'errores': [...]}``."""
     spec = items_del_spec()
