@@ -216,12 +216,12 @@ def export_link_budget_svg(
     badge_x = width - bw - 12
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}f" rx="6" ry="6" fill="{_C.card}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="6" ry="6" fill="{_C.card}" stroke="{_C.hairline}" stroke-width="1"/>',
         f'<text x="12" y="22" fill="{_C.ink}" font-size="11" font-weight="bold">Balanç d\'Enllaç (Cascada de Potències)</text>',
-        f'<rect x="{badge_x}" y="8" width="{bw}f" height="20" rx="4" ry="4" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<rect x="{badge_x}" y="8" width="{bw}" height="20" rx="4" ry="4" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
         f'<text x="{badge_x + bw/2.0:.1f}" y="22" fill="{status_col}" font-size="9" font-weight="bold" text-anchor="middle">{badge_txt}</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
     ]
 
     step_grid = 20.0
@@ -229,21 +229,21 @@ def export_link_budget_svg(
     curr_g = start_g
     while curr_g <= max_p:
         yg = sy(curr_g)
-        svg.append(f'<line x1="{ml}" y1="{yg:.1f}" x2="{ml + pw}" y2="{yg:.1f}f" stroke="{_C.hairline}" stroke-dasharray="2,2"/>')
-        svg.append(f'<text x="{ml - 8}" y="{yg + 3:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="end">{int(curr_g)} dBm</text>')
+        svg.append(f'<line x1="{ml}" y1="{yg:.1f}" x2="{ml + pw}" y2="{yg:.1f}" stroke="{_C.hairline}" stroke-dasharray="2,2"/>')
+        svg.append(f'<text x="{ml - 8}" y="{yg + 3:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="end">{int(curr_g)} dBm</text>')
         curr_g += step_grid
 
     y_zero = sy(0.0)
     if mt <= y_zero <= mt + ph:
-        svg.append(f'<line x1="{ml}" y1="{y_zero:.1f}" x2="{ml + pw}" y2="{y_zero:.1f}f" stroke="{_C.secondary}" stroke-dasharray="3,3"/>')
+        svg.append(f'<line x1="{ml}" y1="{y_zero:.1f}" x2="{ml + pw}" y2="{y_zero:.1f}" stroke="{_C.secondary}" stroke-dasharray="3,3"/>')
 
     y_nf = sy(noise_floor_dbm)
-    svg.append(f'<line x1="{ml}" y1="{y_nf:.1f}" x2="{ml + pw}" y2="{y_nf:.1f}f" stroke="{_C.secondary}" stroke-dasharray="4,2"/>')
-    svg.append(f'<text x="{ml + 6}" y="{y_nf - 4:.1f}f" fill="{_C.secondary}" font-size="7">N_floor ({noise_floor_dbm:.1f} dBm)</text>')
+    svg.append(f'<line x1="{ml}" y1="{y_nf:.1f}" x2="{ml + pw}" y2="{y_nf:.1f}" stroke="{_C.secondary}" stroke-dasharray="4,2"/>')
+    svg.append(f'<text x="{ml + 6}" y="{y_nf - 4:.1f}" fill="{_C.secondary}" font-size="7">N_floor ({noise_floor_dbm:.1f} dBm)</text>')
 
     y_sens = sy(sensitivity_dbm)
-    svg.append(f'<line x1="{ml}" y1="{y_sens:.1f}" x2="{ml + pw}" y2="{y_sens:.1f}f" stroke="{_C.warning_ink}" stroke-dasharray="4,2"/>')
-    svg.append(f'<text x="{ml + 6}" y="{y_sens - 4:.1f}f" fill="{_C.warning_ink}" font-size="7" font-weight="bold">Sensibilitat ({sensitivity_dbm:.1f} dBm)</text>')
+    svg.append(f'<line x1="{ml}" y1="{y_sens:.1f}" x2="{ml + pw}" y2="{y_sens:.1f}" stroke="{_C.warning_ink}" stroke-dasharray="4,2"/>')
+    svg.append(f'<text x="{ml + 6}" y="{y_sens - 4:.1f}" fill="{_C.warning_ink}" font-size="7" font-weight="bold">Sensibilitat ({sensitivity_dbm:.1f} dBm)</text>')
 
     n_steps = len(waterfall_levels)
     col_w = pw / float(n_steps)
@@ -256,14 +256,14 @@ def export_link_budget_svg(
         by = min(y_val, y_zero)
         bh = max(2.0, abs(y_val - y_zero))
         bar_w = col_w * 0.7
-        svg.append(f'<rect x="{center_x - bar_w/2.0:.1f}" y="{by:.1f}" width="{bar_w:.1f}" height="{bh:.1f}f" rx="3" ry="3" fill="{_C.accent}" fill-opacity="0.45" stroke="{_C.accent}" stroke-width="1.5"/>')
-        svg.append(f'<text x="{center_x:.1f}" y="{y_val - 6:.1f}f" fill="{_C.accent_ink}" font-size="8" font-weight="bold" text-anchor="middle">{dbm_val:.1f}</text>')
+        svg.append(f'<rect x="{center_x - bar_w/2.0:.1f}" y="{by:.1f}" width="{bar_w:.1f}" height="{bh:.1f}" rx="3" ry="3" fill="{_C.accent}" fill-opacity="0.45" stroke="{_C.accent}" stroke-width="1.5"/>')
+        svg.append(f'<text x="{center_x:.1f}" y="{y_val - 6:.1f}" fill="{_C.accent_ink}" font-size="8" font-weight="bold" text-anchor="middle">{dbm_val:.1f}</text>')
         short_name = name.split("(")[0].strip()
-        svg.append(f'<text x="{center_x:.1f}" y="{mt + ph + 16:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="middle">{short_name}</text>')
+        svg.append(f'<text x="{center_x:.1f}" y="{mt + ph + 16:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="middle">{short_name}</text>')
 
     if len(pts_line) > 1:
         line_pts = " ".join(f"{x:.1f},{y:.1f}" for x, y in pts_line)
-        svg.append(f'<polyline points="{line_pts}f" fill="none" stroke="{_C.accent}" stroke-width="2"/>')
+        svg.append(f'<polyline points="{line_pts}" fill="none" stroke="{_C.accent}" stroke-width="2"/>')
 
     y_prx = sy(prx_val)
     rx_center_x = pts_line[-2][0] if len(pts_line) >= 2 else pts_line[-1][0]
