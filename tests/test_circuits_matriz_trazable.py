@@ -82,3 +82,26 @@ def test_los_metodos_de_ci1_se_enlazan_por_importar_el_modulo():
 def test_un_simbolo_sin_mencion_en_pruebas_queda_sin_prueba(monkeypatch):
     # el contador de SIN_PRUEBA no puede dar por probado lo que ningún test nombra
     assert ML.pruebas_de("c", "tramos", "SimboloQueNingunaPruebaNombra") == []
+
+
+def test_scanner_ast_distingue_mencion_de_invocacion():
+    assert not ML._contiene_llamada('def test_x():\n    # calcular(x)\\n    texto = "calcular(x)"', "calcular")
+    assert ML._contiene_llamada("def test_x():\n    assert calcular(2) == 2", "calcular")
+    assert ML._contiene_llamada("def test_x(obj):\n    obj.calcular(2)", "calcular")
+
+
+def test_scanner_reconoce_dispatch_literal_de_metodo_ci1():
+    texto = """
+from academic_core.domain.circuits.circuits import metodo_nodal
+from academic_core.domain.circuits.circuits import solver as S
+def test_nodal():
+    resultado = S.resolver_dc(circuito(), metodo="NODAL")
+    assert resultado.sello.ok
+"""
+    assert ML._despacha_metodo(texto, "metodo_nodal")
+    assert not ML._despacha_metodo(texto, "metodo_mallas")
+
+
+def test_scanner_no_confunde_mencion_textual_con_dispatch():
+    texto = 'def test_x():\\n    texto = "resolver_dc(metodo=\\\\\\"NODAL\\\\\\") metodo_nodal"'
+    assert not ML._despacha_metodo(texto, "metodo_nodal")
