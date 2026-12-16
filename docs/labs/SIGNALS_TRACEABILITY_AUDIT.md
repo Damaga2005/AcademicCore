@@ -1,0 +1,108 @@
+# Auditoría integral de trazabilidad — SignalsLab
+
+**Base:** `main` en `fec4f921821d69689ed9a13e2e6f5e0c64f2279b` (2026-12-16).  
+**Tipo:** auditoría documental/estática; no se ejecutaron tests, generadores ni CI.  
+**Autoridad:** `SIGNALS_LAB.md`, `SIGNALS_COVERAGE_MATRIX.md`, `SIGNALS_LAB_AUDIT_2026-12-11.md`, gate SG-25 y gates de separación/delegación.
+
+## 1. Resultado ejecutivo
+
+SignalsLab declara cierre el 2026-12-14 para SST (UPC 230913) y TRS (UPC 230918), con validación de regla 11 hasta ES-01..ES-171. La matriz existente enlaza módulos, servicios, pestañas UI y tests/oráculos por familia. También separa explícitamente el motor canónico de RF/comunicaciones (CircuitsLab) y la matemática pura (MathLab), evitando duplicar motores.
+
+La matriz no cubre por sí sola todas las dimensiones de producto. El vínculo de renderer/datos/ejes/exportación por operación no se desglosa por fila; la cifra de 520 tests y 2 skips es una medición histórica del encabezado, no una nueva ejecución de esta auditoría. La evidencia de exámenes debe separar respuestas oficiales, casos derivados sin solución y discrepancias oficiales.
+
+## 2. Matriz de seis dimensiones
+
+| Familia | Especificación / motor | Servicio | UI / flujo | Visualización | Verificación / oráculo | Estado / evidencia |
+|---|---|---|---|---|---|---|
+| Biblioteca de señales | library.py, model.py, audio_lab.py, fourier_synth.py | generate_* (dominio), audio_sine, fourier_preset_harmonics | 1, 11, 12 | Catálogo de gráficas §19; renderer y ejes por requisito: POR AUDITAR | test_signals_domain_core.py, test_signals_audio_lab.py, test_signals_fourier_synth.py (ES) | Matriz base enlaza módulo/servicio/UI/tests; ejecución y oráculo históricos, no repetidos aquí |
+| Sistemas LTI, convolucion, TF Z/S | lti.py, conv_view.py, transfer_function.py | linear_convolve, analyze_transfer_function_z/s, residuez | 2, 3 | Catálogo de gráficas §19; renderer y ejes por requisito: POR AUDITAR | test_signals_inverse_read_and_lti.py, test_signals_transfer_function_and_ui.py, ES-01..40 | Matriz base enlaza módulo/servicio/UI/tests; ejecución y oráculo históricos, no repetidos aquí |
+| Espectro y lectura inversa | spectrum.py, spectral_model.py, spectral_read.py, windows.py | compute_spectrum, solve_inverse_spectrum | 1, 4 | Catálogo de gráficas §19; renderer y ejes por requisito: POR AUDITAR | ES + test_signals_exhaustive_audit.py | Matriz base enlaza módulo/servicio/UI/tests; ejecución y oráculo históricos, no repetidos aquí |
+| Muestreo, reconstruccion, cuantizacion | sampling.py, quantize.py, calculators.py, fixed_point_dsp.py | check_sampling, reconstruct, quantize, quantize_fixed_point, fixed_point_fir | 6, 17 | Catálogo de gráficas §19; renderer y ejes por requisito: POR AUDITAR | test_signals_fixed_point_dsp.py (modos de redondeo/overflow exactos), ES | Matriz base enlaza módulo/servicio/UI/tests; ejecución y oráculo históricos, no repetidos aquí |
+| Modificacion y multiplexacion | modulation.py (AM/FDM/TDM), trs_analog.py (AM/DSB/SSB/FM + demod FM), trs_digital.py (I/Q, BER, codigos de linea) | modulate_am, tdm_multiplex, trs_demodulate_fm, trs_ber | 7, 8, 9 | Catálogo de gráficas §19; renderer y ejes por requisito: POR AUDITAR | test_signals_trs.py, test_signals_audit_fixes.py (SSB/linea/PSD-DC) | Matriz base enlaza módulo/servicio/UI/tests; ejecución y oráculo históricos, no repetidos aquí |
+| Filtros FIR (ventanas, muestreo frec., Parks-McClellan) | fir_design.py, fir_parks_mcclellan.py | design_fir, design_fir_parks_mcclellan, find_minimal_parks_mcclellan | 4 | Catálogo de gráficas §19; renderer y ejes por requisito: POR AUDITAR | test_signals_fir_parks_mcclellan.py: ripples de plantilla, equioscilacion, SciPy remez | Matriz base enlaza módulo/servicio/UI/tests; ejecución y oráculo históricos, no repetidos aquí |
+| Filtros IIR (catálogo completo) | iir_design.py, iir_prototypes.py (prototipos Bessel/Cheby-I/Cheby-II/eliptico + Jacobianas elipticas propias) | design_iir_family, design_iir_digital, analog_iir_prototype | 4 | Catálogo de gráficas §19; renderer y ejes por requisito: POR AUDITAR | test_signals_iir_prototypes.py: respuesta vs SciPy a 1e-6, bordes analiticos | Matriz base enlaza módulo/servicio/UI/tests; ejecución y oráculo históricos, no repetidos aquí |
+| STFT / Welch / espectrograma | stft.py (+ ISTFT WOLA/COLA), welch.py | compute_stft, stft_roundtrip, estimate_psd_welch | 5 | Catálogo de gráficas §19; renderer y ejes por requisito: POR AUDITAR | test_signals_audit_fixes.py (reconstruccion exacta rectangular/Hann) | Matriz base enlaza módulo/servicio/UI/tests; ejecución y oráculo históricos, no repetidos aquí |
+| Multirrate / polifase | multirate.py, polyphase_multirate.py | downsample, downsample_polyphase, characterize_multirate | 4 (filtros) | Catálogo de gráficas §19; renderer y ejes por requisito: POR AUDITAR | test_signals_polyphase_multirate.py: identidad noble directo vs polifasico a 1e-12 | Matriz base enlaza módulo/servicio/UI/tests; ejecución y oráculo históricos, no repetidos aquí |
+| Procesos discretos (TRS-1) | stochastic_processes.py | stochastic_scene_ar1, estimate_autocorrelation, generate_ar1/ma/arma | 13 | Catálogo de gráficas §19; renderer y ejes por requisito: POR AUDITAR | test_signals_stochastic_processes.py: teoria AR/MA/ARMA, Parseval, NumPy autovalores | Matriz base enlaza módulo/servicio/UI/tests; ejecución y oráculo históricos, no repetidos aquí |
+| Deteccion (TRS-2) | signal_detection.py | binary_performance, mary_detector, simulate_detection_mc, energy_detector | 13 | Catálogo de gráficas §19; renderer y ejes por requisito: POR AUDITAR | test_signals_signal_detection.py: analitica vs Monte Carlo, chi2 vs tablas/SciPy | Matriz base enlaza módulo/servicio/UI/tests; ejecución y oráculo históricos, no repetidos aquí |
+| Estimacion (TRS-3) | parameter_estimation.py | estimate_frequency_ml, estimate_delay_ml, estimate_ar_model, estimate_channel_* | 13 | Catálogo de gráficas §19; renderer y ejes por requisito: POR AUDITAR | test_signals_parameter_estimation.py: CRB, Levinson exacto, Burg=YW | Matriz base enlaza módulo/servicio/UI/tests; ejecución y oráculo históricos, no repetidos aquí |
+| Wiener (TRS-4) | wiener_filtering.py | design_wiener, design_wiener_predictor, wiener_noise_cancellation, wiener_denoise_spectral | 14 | Catálogo de gráficas §19; renderer y ejes por requisito: POR AUDITAR | test_signals_wiener_filtering.py: empirico vs teoria R w=p | Matriz base enlaza módulo/servicio/UI/tests; ejecución y oráculo históricos, no repetidos aquí |
+| Adaptativo (TRS-5) | adaptive_filtering.py | adaptive_lms, adaptive_rls, adaptive_noise_cancellation | 14 | Catálogo de gráficas §19; renderer y ejes por requisito: POR AUDITAR | test_signals_adaptive_filtering.py: planta conocida, RLS=LS, seguimiento | Matriz base enlaza módulo/servicio/UI/tests; ejecución y oráculo históricos, no repetidos aquí |
+| Transformadas/bancos/compresion | discrete_transforms.py, media_compression.py | wavelet_dwt, klt_transform, compress_image_grayscale, compress_video_dct, lpc_encode | 15 | Catálogo de gráficas §19; renderer y ejes por requisito: POR AUDITAR | test_signals_discrete_transforms.py (DCT=SciPy), test_signals_media_compression.py (PSNR/LPC exacto) | Matriz base enlaza módulo/servicio/UI/tests; ejecución y oráculo históricos, no repetidos aquí |
+| Senales de sensores | sensor_array_processing.py | mvdr_beamformer, estimate_doa, localize_tdoa, kalman_track | 17 | Catálogo de gráficas §19; renderer y ejes por requisito: POR AUDITAR | test_signals_sensor_array_processing.py: geometria exacta | Matriz base enlaza módulo/servicio/UI/tests; ejecución y oráculo históricos, no repetidos aquí |
+| Sincronizacion | carrier_symbol_synchronization.py | estimate_cfo_kay, simulate_pll, estimate_timing_offset, gardner_recovery | 17 | Catálogo de gráficas §19; renderer y ejes por requisito: POR AUDITAR | test_signals_carrier_symbol_synchronization.py: CFO/PLL/timing sembrados | Matriz base enlaza módulo/servicio/UI/tests; ejecución y oráculo históricos, no repetidos aquí |
+| Codificacion de canal (FEC) | channel_coding.py (convolucional+Viterbi, Hamming, LDPC PEG+BP, polar SC, turbo BCJR) | convolutional_encode, viterbi_decode, ldpc_encode/decode, polar_encode/decode, turbo_encode/decode | 16 | Catálogo de gráficas §19; renderer y ejes por requisito: POR AUDITAR | test_signals_channel_coding.py: Viterbi vs fuerza bruta ML, Hamming exhaustivo, BP, BER polar/turbo | Matriz base enlaza módulo/servicio/UI/tests; ejecución y oráculo históricos, no repetidos aquí |
+| OFDM | ofdm_modulation.py | ofdm_modulate/demodulate, simulate_ofdm_ber, estimate_ofdm_cfo | 16 | Catálogo de gráficas §19; renderer y ejes por requisito: POR AUDITAR | test_signals_ofdm_modulation.py: ida-vuelta exacta, CP vs ISI, CFO por CP, tendencias BER | Matriz base enlaza módulo/servicio/UI/tests; ejecución y oráculo históricos, no repetidos aquí |
+| MIMO / diversidad | mimo_communications.py | mimo_capacity, precoder_zf/mmse, alamouti_encode, simulate_diversity_ber | 16 | Catálogo de gráficas §19; renderer y ejes por requisito: POR AUDITAR | test_signals_mimo_communications.py: capacidad vs NumPy det/SVD, Alamouti exacto | Matriz base enlaza módulo/servicio/UI/tests; ejecución y oráculo históricos, no repetidos aquí |
+| Deterioros y constelaciones avanzadas | trs_advanced.py | advanced_qam256_points, advanced_apply_impairments, advanced_evm_mer, advanced_monte_carlo_ber | 8, 9 | Catálogo de gráficas §19; renderer y ejes por requisito: POR AUDITAR | test_signals_trs_advanced.py | Matriz base enlaza módulo/servicio/UI/tests; ejecución y oráculo históricos, no repetidos aquí |
+| DSP implementable (punto fijo) | fixed_point_dsp.py, biquad_sos.py (+ CodeGenerator) | fixed_point_fir/biquad, estimate_dsp_cost, biquad_generate_code | 17 | Catálogo de gráficas §19; renderer y ejes por requisito: POR AUDITAR | test_signals_fixed_point_dsp.py, test_signals_biquad_sos.py | Matriz base enlaza módulo/servicio/UI/tests; ejecución y oráculo históricos, no repetidos aquí |
+
+## 3. Cobertura de SST y TRS
+
+### 3.1 Núcleo SST (230913)
+- Biblioteca y generación de señales.
+- Sistemas LTI, convolución y funciones de transferencia Z/S.
+- Espectro y lectura inversa.
+- Muestreo, reconstrucción y cuantización, incluido punto fijo.
+- Modulación, multiplexación y códigos de línea.
+- Filtros FIR (incluido Parks–McClellan) e IIR (Bessel, Chebyshev I/II y elíptico).
+- STFT/ISTFT, Welch y espectrogramas.
+- Multirrate y realización polifásica.
+
+### 3.2 Tratamiento del Senyal (230918)
+- Procesos discretos (AR/MA/ARMA).
+- Detección binaria y M-aria, energía y Monte Carlo.
+- Estimación de frecuencia, retardo, modelos AR y canales.
+- Filtros Wiener y predicción/cancelación.
+- Filtrado adaptativo LMS/RLS.
+
+La matriz enlaza módulos, servicios, UI y tests; cada familia conserva su oráculo específico (teoría AR/MA, CRB, Levinson, Burg/Yule-Walker, identidad polifásica, SciPy cuando disponible, Monte Carlo sembrado, etc.).
+
+## 4. Reconciliación del corpus oficial
+
+Se corrigió en `SIGNALS_COVERAGE_MATRIX.md` una referencia introductoria obsoleta a ES-01..ES-40 para reflejar el corpus ampliado ES-01..ES-171.
+
+Lectura correcta:
+- ES-01..ES-40: primera serie de ejercicios UPC.
+- ES-41..ES-109: tandas de exámenes UPC adicionales.
+- ES-110..ES-171: corpus internacional/global y pasadas adicionales.
+- Algunos casos se derivan de enunciados sin solución oficial y se contabilizan aparte; no deben mezclarse con los casos comparados contra respuesta oficial.
+- Algunas discrepancias se conservan como erratas/criterios incompletos de la fuente, sin forzar al motor a coincidir con una solución incorrecta.
+
+ES-171 es el identificador final del corpus, no la afirmación de que los 171 casos tengan todos la misma calidad de fuente o una solución oficial completa.
+
+## 5. Fronteras de arquitectura y propiedad
+
+| Frontera | Propietario canónico | Papel de SignalsLab | Evidencia |
+|---|---|---|---|
+| Matemática pura de señales | MathLab | Consume el motor; no duplica TF/DFT simbólica, detección/estimación matemática pura o Wiener como álgebra | `SIGNALS_LAB.md` §3.1 y frontera con MathLab |
+| RF, redes y Touchstone | CircuitsLab | Adaptador de presentación/validación; delega S/ABCD/Z/Y, redes y Touchstone | `test_signals_sg23_delegation.py` |
+| Comunicaciones | `domain/circuits/comms` | Adaptadores de etiquetas/convenciones para BER, pulsos, Q, constelaciones y eficiencia espectral | `test_signals_sg23_delegation.py` |
+| Procesamiento de señales | SignalsLab | Propietario de DSP, visualización y simulaciones software del laboratorio | `domain/signals/` |
+
+Estas fronteras son una fortaleza: no se debe mover de vuelta el motor canónico a SignalsLab para «hacerlo autónomo».
+
+## 6. Hallazgos y límites
+
+1. **Rango de corpus desactualizado:** corregido en `SIGNALS_COVERAGE_MATRIX.md`; el cuerpo de evidencia ya describía ES-41..ES-171.
+2. **Visualización no trazada por función:** el spec §19 enumera líneas, stem, módulo/fase, espectro, plano z, espectrograma, constelaciones, ojo, superficies de error y cursores. La matriz no asigna cada una a todos los requisitos/familias con pruebas geométricas concretas.
+3. **Medición de tests histórica:** el encabezado registra 520 tests, 0 fallos y 2 skips (~43 s). Esta auditoría no la reproduce.
+4. **Oráculos opcionales:** NumPy/SciPy se usan cuando están disponibles; los tests deben conservar una ruta de referencia independiente sin convertir una dependencia opcional en requisito de ejecución.
+5. **Corpus oficial heterogéneo:** separar fuente oficial con solución, enunciado oficial sin solución, solución OCR, espejos de terceros y casos derivados. El número ES no es una escala de calidad.
+6. **Límites de modelos:** preservar convenciones documentadas (p. ej. códigos turbo truncados, modelos de canal/ruido con hipótesis declaradas, supuestos de Friis/link budget).
+7. **Audio y dispositivos:** las capacidades de reproducción/instrumentación software no equivalen a instrumentación física ni validación experimental real.
+
+## 7. Prioridades de la siguiente pasada
+
+1. Crear una relación por requisito entre salida de dominio, modelo de vista, renderer, ejes/unidades, exportación y prueba.
+2. Auditar cada familia de DSP con entradas límite: señal vacía, Nyquist, aliasing, longitud par/impar, estabilidad, overflow y cuantización.
+3. Revisar la independencia de cada oráculo: SciPy vs fórmula, Monte Carlo vs teoría, fuerza bruta vs algoritmo optimizado.
+4. Mantener separadas las categorías de casos ES oficiales, derivados y discrepancias.
+5. Reconciliar la matriz de cobertura con el gate SG-25 y sus 28 ítems; la matriz temática y el gate de certificación tienen granularidades distintas.
+
+## 8. Alcance de esta entrega
+
+- Se crea este informe y se corrige el rango introductorio del corpus en la matriz existente.
+- No se cambian estados de cierre, código, oráculos ni tests.
+- No se ejecutaron tests ni CI.
+- POR AUDITAR identifica un vínculo no documentado por fila, no una afirmación de ausencia funcional.
