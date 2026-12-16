@@ -1,24 +1,24 @@
 {
   "provenance": [
     {
-      "bytes": 166620,
+      "bytes": 167450,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "d312a73453aa76ccd2e93313790aed63ff28f39b6a157859d66284b5cab2ebcd",
+      "sha256": "5fe66ddfaf229c90614f3d65004aff4ebde7e128a245e41441949f3707348afc",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 26135,
+      "bytes": 26173,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "4bc559d507a4d862ef47475ca7ee4e9f5252f45555f81c0293feaf16638b1075",
+      "sha256": "b548fbf1f6ff4a3f06c3af93997eca26c79c148fbea0d03d9bd59c267497af5d",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 257516,
+      "bytes": 258675,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "721133315d783ce326b0a8e759cd86cf75a4fcf1b5cc26e0a8c2c8bcc1711e4d",
+      "sha256": "ff8e017dd4ed71a8da87b03960569490d1fb44fbe3166202aadbb7dba293c3d4",
       "source_id": "estado-limitaciones"
     },
     {
@@ -274,7 +274,7 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Edelbaum + espiral RK4 tangencial (capa 2) y `trajectory_transfer_optimize` (Hohmann con split óptimo de plano vs bielíptica con plano en apoapsis optimizado vs Edelbaum; propelente a igual Isp; capa 77); pérdidas de quemado finito informadas e integradas con `thrust_n` (Δv corregido por sinc iterado con masa secuencial; selección por Δv corregido) (modelo sinc declarado en dirección fija, masa secuencial; Edelbaum 0 por continuo dirigido) y ToF por candidato con selección por cota `max_tof_s` (UNSUPPORTED si ninguno cumple), capa 284",
+      "evidence": "Edelbaum + espiral RK4 tangencial (capa 2) y `trajectory_transfer_optimize` (Hohmann con split óptimo de plano vs bielíptica con plano en apoapsis optimizado vs Edelbaum; propelente a igual Isp; capa 77); pérdidas de quemado finito informadas e integradas con `thrust_n` (Δv corregido por sinc iterado con masa secuencial; selección por Δv corregido; Edelbaum 0 por continuo dirigido) y ToF por candidato con selección por cota `max_tof_s` (UNSUPPORTED si ninguno cumple), capa 284",
       "evidence_paths": [],
       "evidence_refs": [
         "trajectory_transfer_optimize",
@@ -360,7 +360,7 @@
       "status_code": "basic"
     },
     {
-      "evidence": "`radiation_dose_gy` desde espectro y factores dados + `solar_wind_pressure_pa` (capa 42) e interfaz `trapped_dose_from_spectrum_table` para tablas AP8/AE8 suministradas (capa 48; coeficientes externos, descarga oficial intentada sin fichero enlazado, capa 49)",
+      "evidence": "`radiation_dose_gy` desde espectro y factores dados + `solar_wind_pressure_pa` (capa 42) e interfaz `trapped_dose_from_spectrum_table` para tablas AP8/AE8 suministradas (capa 48; coeficientes AP8/AE8 embebidos desde la capa 263: tablas oficiales NSSDC PT-11B vía radbelt BSD-3 en orbital/data/aep8/ con TRARA1/TRARA2 transliterados; nodo exacto verificado)",
       "evidence_paths": [],
       "evidence_refs": [
         "radiation_dose_gy",
