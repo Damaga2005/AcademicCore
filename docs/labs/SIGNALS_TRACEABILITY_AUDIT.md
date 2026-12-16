@@ -60,7 +60,7 @@ La matriz enlaza módulos, servicios, UI y tests; cada familia conserva su orác
 
 ## 4. Reconciliación del corpus oficial
 
-Se corrigió en `SIGNALS_COVERAGE_MATRIX.md` una referencia introductoria obsoleta a ES-01..ES-40 para reflejar el corpus ampliado ES-01..ES-171.
+La introducción de `SIGNALS_COVERAGE_MATRIX.md` debe conservar ES-01..ES-40 como el bloque inicial UPC; el corpus ampliado ES-01..ES-171 está descrito por separado en los catálogos y ficheros de pruebas.
 
 Lectura correcta:
 - ES-01..ES-40: primera serie de ejercicios UPC.
@@ -84,7 +84,7 @@ Estas fronteras son una fortaleza: no se debe mover de vuelta el motor canónico
 
 ## 6. Hallazgos y límites
 
-1. **Rango de corpus desactualizado:** corregido en `SIGNALS_COVERAGE_MATRIX.md`; el cuerpo de evidencia ya describía ES-41..ES-171.
+1. **Rango de corpus:** la matriz introductoria se refiere solo a ES-01..ES-40 UPC; ES-41..ES-109 y ES-110..ES-171 se describen en las tandas y corpus globales.
 2. **Visualización no trazada por función:** el spec §19 enumera líneas, stem, módulo/fase, espectro, plano z, espectrograma, constelaciones, ojo, superficies de error y cursores. La matriz no asigna cada una a todos los requisitos/familias con pruebas geométricas concretas.
 3. **Medición de tests histórica:** el encabezado registra 520 tests, 0 fallos y 2 skips (~43 s). Esta auditoría no la reproduce.
 4. **Oráculos opcionales:** NumPy/SciPy se usan cuando están disponibles; los tests deben conservar una ruta de referencia independiente sin convertir una dependencia opcional en requisito de ejecución.
