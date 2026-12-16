@@ -155,4 +155,4 @@ La prueba XML más estricta descubrió un defecto real transversal: numerosos ex
 - presupuesto de enlace, radar, espectro con ventana, convolución por regímenes;
 - parámetros S, carta de Smith, espectrograma, espectro FDM y waterfall BER.
 
-También se ha sustituido una entidad HTML \`&ge;\` por una referencia de carácter XML válida. La regresión ahora parsea los documentos completos y comprueba raíz SVG, viewBox, dimensiones positivas y finitud de coordenadas numéricas. Esto no sustituye una inspección visual de clipping, legibilidad, escala ni correspondencia con los datos.
+También se ha sustituido una entidad HTML \`&ge;\` por una referencia de carácter XML válida. La regresión ahora parsea los 18 documentos de renderizado ejercitados y comprueba raíz SVG, viewBox, dimensiones positivas y finitud de coordenadas numéricas. Esto no sustituye una inspección visual de clipping, legibilidad, escala ni correspondencia con los datos.
