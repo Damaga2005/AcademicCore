@@ -45,6 +45,21 @@ def _count(value) -> int:
         raise _bad("count debe ser un entero entre 1 y 1000")
     return count
 
+
+def _coordinate(value, field: str):
+    """Coordinates are finite JSON numbers; bools and numeric strings are invalid."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise _bad(f"{field} debe ser un número finito")
+    if isinstance(value, float) and not __import__("math").isfinite(value):
+        raise _bad(f"{field} debe ser un número finito")
+    return value
+
+
+def _pin(value) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise _bad("pin debe ser un entero no negativo")
+    return value
+
 def default_stim(index: int) -> dict:
     """Distinct rates so a fresh design already shows every input combination."""
     return {"mode": "toggle", "initial": "LOW", "first": "HIGH", "start": "0.5",
@@ -79,7 +94,8 @@ class DigitalDesign:
         return eid
 
     def move(self, eid: str, x: int, y: int) -> None:
-        self._el(eid).update(x=x, y=y)
+        nx, ny = _coordinate(x, "x"), _coordinate(y, "y")
+        self._el(eid).update(x=nx, y=ny)
 
     def rename(self, eid: str, new: str) -> None:
         self._el(eid)
@@ -98,6 +114,7 @@ class DigitalDesign:
         self.wires = [w for w in self.wires if eid not in w[:2]]
 
     def connect(self, src: str, dst: str, pin: int) -> None:
+        pin = _pin(pin)
         self._el(src)
         gate = self._el(dst)
         if gate["type"] == INPUT:
@@ -112,6 +129,8 @@ class DigitalDesign:
         self.wires = [w for w in self.wires if (w[1], w[2]) != (dst, pin)]
 
     def set_arity(self, gid: str, n: int) -> None:
+        if isinstance(n, bool) or not isinstance(n, int):
+            raise _bad("el número de entradas debe ser un entero")
         g = self._el(gid)
         if g["type"] == INPUT:
             raise _bad("una entrada no tiene número de pines")
@@ -196,30 +215,67 @@ class DigitalDesign:
 
     @classmethod
     def from_json(cls, text: str | bytes) -> "DigitalDesign":
+        """Load a strict digital-design/1 document without lossy coercions."""
         try:
             doc = json.loads(text)
-            if doc["schema"] != SCHEMA:
-                raise _bad("formato desconocido (se esperaba digital-design/1)")
-            d = cls(str(doc["name"])[:64])
-            for eid, e in doc["elements"].items():
-                if not _ID.fullmatch(eid):
-                    raise _bad(f"id no válido: {eid!r}")
-                d.elements[eid] = dict(e)
-            d.wires = [(str(s), str(t), int(p)) for s, t, p in doc["wires"]]
-        except (ValueError, KeyError, TypeError) as exc:
-            if isinstance(exc, ValidationError):
-                raise
-            raise _bad("el archivo no es un diseño digital válido") from None
-        if len(d.elements) > MAX_ELEMENTS:
+        except (ValueError, TypeError, UnicodeDecodeError, RecursionError):
+            raise _bad("el archivo no es un JSON válido") from None
+        if not isinstance(doc, dict):
+            raise _bad("la raíz del documento debe ser un objeto JSON")
+        if doc.get("schema") != SCHEMA:
+            raise _bad("formato desconocido (se esperaba digital-design/1)")
+        name = doc.get("name")
+        elements = doc.get("elements")
+        wires = doc.get("wires")
+        if not isinstance(name, str) or not name.strip() or len(name) > 64:
+            raise _bad("name debe ser un texto no vacío de hasta 64 caracteres")
+        if not isinstance(elements, dict):
+            raise _bad("elements debe ser un objeto JSON")
+        if not isinstance(wires, list):
+            raise _bad("wires debe ser una lista")
+        if len(elements) > MAX_ELEMENTS:
             raise _bad("demasiados elementos")
-        for eid, e in d.elements.items():
-            if e.get("type") == INPUT:
-                d.set_stimulus(eid)
-            elif e.get("type") in GATES:
-                d.set_arity(eid, int(e["n"]))
+
+        d = cls(name)
+        for eid, raw in elements.items():
+            if not isinstance(eid, str) or not _ID.fullmatch(eid):
+                raise _bad(f"id no válido: {eid!r}")
+            if not isinstance(raw, dict):
+                raise _bad(f"el elemento {eid} debe ser un objeto JSON")
+            if "type" not in raw or "x" not in raw or "y" not in raw:
+                raise _bad(f"el elemento {eid} necesita type, x e y")
+            x, y = _coordinate(raw["x"], f"{eid}.x"), _coordinate(raw["y"], f"{eid}.y")
+            kind = raw["type"]
+            if kind == INPUT:
+                allowed = {"type", "x", "y", "mode", "initial", "first",
+                           "start", "period", "count", "step", "states"}
+                if set(raw) - allowed:
+                    raise _bad(f"campos desconocidos en la entrada {eid}")
+                d.elements[eid] = {"type": INPUT, "x": x, "y": y,
+                                   **{k: v for k, v in raw.items() if k not in ("type", "x", "y")}}
+            elif kind in GATES:
+                if set(raw) != {"type", "x", "y", "n"}:
+                    raise _bad(f"campos inválidos en la puerta {eid}")
+                d.elements[eid] = {"type": kind, "x": x, "y": y, "n": raw["n"]}
+                d.set_arity(eid, raw["n"])
             else:
                 raise _bad(f"tipo desconocido en {eid}")
-        for s, t, p in list(d.wires):
-            d.wires.remove((s, t, p))
-            d.connect(s, t, p)
+
+        for eid, element in d.elements.items():
+            if element["type"] == INPUT:
+                d.set_stimulus(eid)
+
+        targets = set()
+        for index, wire in enumerate(wires):
+            if not isinstance(wire, list) or len(wire) != 3:
+                raise _bad(f"wire[{index}] debe contener [origen, destino, pin]")
+            src, dst, raw_pin = wire
+            if not isinstance(src, str) or not isinstance(dst, str):
+                raise _bad(f"wire[{index}] requiere ids de texto")
+            pin = _pin(raw_pin)
+            target = (dst, pin)
+            if target in targets:
+                raise _bad(f"pin duplicado en wire[{index}]: {dst}[{pin}]")
+            targets.add(target)
+            d.connect(src, dst, pin)
         return d
