@@ -1,5 +1,6 @@
 # Auditoría integral de trazabilidad — Digital Design Lab
 
+Registro consolidado de pendientes funcionales: [DIGITAL_DESIGN_PENDING_GAPS.md](DIGITAL_DESIGN_PENDING_GAPS.md).
 **Base:** `main` en `fec4f921821d69689ed9a13e2e6f5e0c64f2279b` (2026-12-16).  
 **Tipo:** auditoría documental y estática; no se ejecutaron tests, generadores ni CI.  
 **Autoridad:** `DIGITAL_DESIGN_LAB.md` §§1–23; `GATE-F8Q-FINAL.md`; módulos F8-Q y editor actual.
