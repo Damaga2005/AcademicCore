@@ -396,3 +396,48 @@ No basta con una única fila que mencione todos los destinos. Cada escenario deb
 Los recuentos anunciados en la PR describen la primera descomposición: 41 filas TR-PLN, 40 TR-VIS, 19 IDs nuevos, 9 TR-ACC y 8 TR-DOC. Con esta segunda pasada se añaden 21 filas TR-PLN (042–062), 14 expedientes de misión, 23 filas TR-VIS (041–063) y 9 reglas TR-DOC (009–017). No se deben seguir citando los recuentos iniciales como si fueran el total de la matriz ampliada.
 
 **Alcance de esta revisión:** se ha contrastado la estructura y los requisitos literales de §§9.30–9.36. La asignación de módulos/estados sigue siendo una primera auditoría documental y no una inspección exhaustiva de cada implementación, pantalla y test. Las filas POR AUDITAR/NO EVIDENCIADO requieren verificación técnica antes de afirmar completitud.
+
+
+### 12.6 §9.32.10 — niveles de fidelidad F0–F5 por separado
+
+| ID | Nivel | Criterio de aceptación |
+|---|---|---|
+| TR-PLN-063 | F0 — conceptual | Geometría esquemática/datos hipotéticos etiquetados; resultado marcado como orden de magnitud. |
+| TR-PLN-064 | F1 — analítico | Modelo cerrado/aproximación identificada, hipótesis y dominio de validez visibles. |
+| TR-PLN-065 | F2 — numérico | Integrador, tolerancias, paso, condiciones iniciales, sensibilidad y datos versionados registrados. |
+| TR-PLN-066 | F3 — efemérides/datos | Kernel/dataset externo con versión, cobertura, marco, época y checksum trazables. |
+| TR-PLN-067 | F4 — validado | Comparación independiente contra referencia/observación, tolerancias y residuos documentados. |
+| TR-PLN-068 | F5 — alta fidelidad específica | Modelo especializado, incertidumbre cuantificada y revisión técnica del dominio registrada. |
+
+La interfaz debe mostrar el nivel alcanzado por cada resultado, no solo el nivel máximo que soporte el módulo.
+
+### 12.7 §9.33.3–9.33.5 — visualización de arquitectura y diagramas por clase
+
+| ID | Obligación | Criterio de aceptación |
+|---|---|---|
+| TR-VIS-064 | Árbol de misión, diagrama de contexto, arquitectura funcional, trade-space, matrices de decisión y timeline | Cada vista se genera desde entidades/requisitos/alternativas del proyecto y mantiene enlaces a los objetos fuente. |
+| TR-VIS-065 | Diagramas de vehículo, etapas, separación, despliegues y mecanismos | Elementos editables con parámetros, relaciones y referencias al modelo de vehículo; no una imagen decorativa. |
+| TR-VIS-066 | Vistas ortogonales, cortes, secciones, cotas y anotaciones geométricas | Solo se presentan cuando hay geometría suficiente; unidad, escala y origen identificados. |
+| TR-VIS-067 | Diagramas EPS, térmico, datos, control, propulsión y sensores/actuadores | Nodos y conexiones corresponden a componentes y flujos reales del modelo; validación de conectividad. |
+| TR-VIS-068 | Diagramas RF de Tx/Rx, transpondedor, antenas y cadena de señal | Parámetros de bloque conectados al modelo RF; niveles/potencias coherentes con el cálculo. |
+| TR-VIS-069 | Diagramas de red/ISL, secuencia, estados/modos, co-simulación, FTA/FMEA | Conectores, eventos, dependencias y referencias cruzadas verificables; formato editable. |
+
+### 12.8 §9.33.10 — batería visual desglosada por tipo de prueba
+
+| ID | Tipo de prueba exigida | Evidencia mínima |
+|---|---|---|
+| TR-VIS-070 | Transformaciones de coordenadas y proyecciones | Puntos de referencia conocidos, errores angulares/espaciales y tolerancias. |
+| TR-VIS-071 | Unidades, escalas, ejes, leyendas, etiquetas y rangos | Fixtures con unidades compatibles/incompatibles, rangos extremos y etiquetas esperadas. |
+| TR-VIS-072 | Sincronización temporal y selección cruzada | Pruebas de selección de instante/objeto entre escena, gráficas, tabla y timeline. |
+| TR-VIS-073 | Inmutabilidad de datos frente al renderizado | Comparación de hashes/valores antes y después de renderizar en varios modos. |
+| TR-VIS-074 | Geometría orbital/espacial: órbitas, vectores, orientación, sombras, terminador y footprints | Oráculos geométricos con marcos y épocas conocidos. |
+| TR-VIS-075 | Exportación y reapertura de SVG/PDF/PNG/CSV con metadatos | Round-trip, precisión, unidades, metadatos y checksum. |
+| TR-VIS-076 | Regresión visual determinista con tolerancias | Fixtures versionados, tolerancia documentada y diagnóstico de cambios legítimos. |
+| TR-VIS-077 | Rendimiento en escenas de distinta escala y número de objetos | Presupuestos de tiempo/memoria y umbrales reproducibles. |
+| TR-VIS-078 | Accesibilidad y presentación de incertidumbre | Auditoría por teclado/contraste/paleta y pruebas de bandas/leyendas. |
+| TR-VIS-079 | Identificación de escalas esquemáticas/comprimidas | Test que impide mostrar distancias comprimidas como escala física real. |
+
+
+### 12.9 Recuento final tras el desglose
+
+La matriz contiene ahora 68 controles TR-PLN (incluidos 14 expedientes TR-MIS), 79 controles TR-VIS, 17 reglas TR-DOC, 9 puertas TR-ACC, los 35 requisitos maestros y los 19 IDs nuevos de §9.34. Estos son identificadores de trazabilidad de la matriz, no nuevos IDs normativos del spec salvo los 19 AE-*.
