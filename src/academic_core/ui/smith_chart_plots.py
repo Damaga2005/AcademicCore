@@ -282,27 +282,27 @@ def export_smith_chart_svg(
     badge_x = width - bw - 12
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}f" rx="6" ry="6" fill="{_C.card}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="6" ry="6" fill="{_C.card}" stroke="{_C.hairline}" stroke-width="1"/>',
         f'<text x="12" y="22" fill="{_C.ink}" font-size="11" font-weight="bold">Carta de Smith (Líneas de Transmisión)</text>',
-        f'<rect x="{badge_x}" y="8" width="{bw}f" height="20" rx="4" ry="4" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
-        f'<text x="{badge_x + bw/2.0:.1f}f" y="22" fill="{_C.accent}" font-size="9" font-weight="bold" text-anchor="middle">{badge_txt}</text>',
-        f'<rect x="{cx - side/2.0:.1f}" y="{cy - side/2.0:.1f}" width="{side:.1f}" height="{side:.1f}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<rect x="{badge_x}" y="8" width="{bw}" height="20" rx="4" ry="4" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<text x="{badge_x + bw/2.0:.1f}" y="22" fill="{_C.accent}" font-size="9" font-weight="bold" text-anchor="middle">{badge_txt}</text>',
+        f'<rect x="{cx - side/2.0:.1f}" y="{cy - side/2.0:.1f}" width="{side:.1f}" height="{side:.1f}" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
         f'<defs><clipPath id="smith-clip"><circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_unit:.1f}"/></clipPath></defs>',
-        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_unit:.1f}f" fill="none" stroke="{_C.hairline}" stroke-width="1.5"/>',
-        f'<line x1="{cx - r_unit:.1f}" y1="{cy:.1f}" x2="{cx + r_unit:.1f}" y2="{cy:.1f}f" stroke="{_C.secondary}"/>',
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_unit:.1f}" fill="none" stroke="{_C.hairline}" stroke-width="1.5"/>',
+        f'<line x1="{cx - r_unit:.1f}" y1="{cy:.1f}" x2="{cx + r_unit:.1f}" y2="{cy:.1f}" stroke="{_C.secondary}"/>',
     ]
 
     r_values = [0.2, 0.5, 1.0, 2.0, 5.0]
     for r_val in r_values:
         uc = r_val / (r_val + 1.0)
         rho = 1.0 / (r_val + 1.0)
-        svg.append(f'<circle cx="{cx + uc * r_unit:.1f}" cy="{cy:.1f}" r="{rho * r_unit:.1f}f" fill="none" stroke="{_C.hairline}" stroke-dasharray="2,2"/>')
+        svg.append(f'<circle cx="{cx + uc * r_unit:.1f}" cy="{cy:.1f}" r="{rho * r_unit:.1f}" fill="none" stroke="{_C.hairline}" stroke-dasharray="2,2"/>')
         u_tick = (r_val - 1.0) / (r_val + 1.0)
         tx = cx + u_tick * r_unit
-        svg.append(f'<text x="{tx:.1f}" y="{cy - 3:.1f}f" fill="{_C.secondary}" font-size="7" text-anchor="middle">{r_val}</text>')
+        svg.append(f'<text x="{tx:.1f}" y="{cy - 3:.1f}" fill="{_C.secondary}" font-size="7" text-anchor="middle">{r_val}</text>')
 
-    svg.append(f'<text x="{cx + r_unit - 3:.1f}" y="{cy - 3:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="end">∞</text>')
+    svg.append(f'<text x="{cx + r_unit - 3:.1f}" y="{cy - 3:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="end">∞</text>')
 
     for x_val in [0.2, 0.5, 1.0, 2.0]:
         for sign in (1.0, -1.0):
@@ -310,19 +310,19 @@ def export_smith_chart_svg(
             c_x = cx + 1.0 * r_unit
             c_y = cy - (1.0 / x_signed) * r_unit
             rad_px = (1.0 / abs(x_signed)) * r_unit
-            svg.append(f'<circle cx="{c_x:.1f}" cy="{c_y:.1f}" r="{rad_px:.1f}f" fill="none" stroke="{_C.hairline}" stroke-dasharray="2,2" clip-path="url(#smith-clip)"/>')
+            svg.append(f'<circle cx="{c_x:.1f}" cy="{c_y:.1f}" r="{rad_px:.1f}" fill="none" stroke="{_C.hairline}" stroke-dasharray="2,2" clip-path="url(#smith-clip)"/>')
 
     if mag_g > 1e-4:
-        svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{mag_g * r_unit:.1f}f" fill="none" stroke="{_C.accent}" stroke-dasharray="4,3"/>')
+        svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{mag_g * r_unit:.1f}" fill="none" stroke="{_C.accent}" stroke-dasharray="4,3"/>')
 
-    svg.append(f'<line x1="{cx:.1f}" y1="{cy:.1f}" x2="{u_px:.1f}" y2="{v_px:.1f}f" stroke="{_C.error_ink}" stroke-width="1.8"/>')
-    svg.append(f'<circle cx="{u_px:.1f}" cy="{v_px:.1f}f" r="4.5" fill="{_C.error_ink}" stroke="{_C.card}" stroke-width="1.5"/>')
-    svg.append(f'<text x="{u_px + 8:.1f}" y="{v_px - 4:.1f}f" fill="{_C.error_ink}" font-size="9" font-weight="bold">z_L</text>')
+    svg.append(f'<line x1="{cx:.1f}" y1="{cy:.1f}" x2="{u_px:.1f}" y2="{v_px:.1f}" stroke="{_C.error_ink}" stroke-width="1.8"/>')
+    svg.append(f'<circle cx="{u_px:.1f}" cy="{v_px:.1f}" r="4.5" fill="{_C.error_ink}" stroke="{_C.card}" stroke-width="1.5"/>')
+    svg.append(f'<text x="{u_px + 8:.1f}" y="{v_px - 4:.1f}" fill="{_C.error_ink}" font-size="9" font-weight="bold">z_L</text>')
 
     y_u_px = cx - gamma.real * r_unit
     y_v_px = cy + gamma.imag * r_unit
-    svg.append(f'<circle cx="{y_u_px:.1f}" cy="{y_v_px:.1f}f" r="4" fill="{_C.success_ink}" stroke="{_C.card}" stroke-width="1.2"/>')
-    svg.append(f'<text x="{y_u_px + 8:.1f}" y="{y_v_px - 4:.1f}f" fill="{_C.success_ink}" font-size="9" font-weight="bold">y_L</text>')
+    svg.append(f'<circle cx="{y_u_px:.1f}" cy="{y_v_px:.1f}" r="4" fill="{_C.success_ink}" stroke="{_C.card}" stroke-width="1.2"/>')
+    svg.append(f'<text x="{y_u_px + 8:.1f}" y="{y_v_px - 4:.1f}" fill="{_C.success_ink}" font-size="9" font-weight="bold">y_L</text>')
 
     svg.append("</svg>")
     return "\n".join(svg)
