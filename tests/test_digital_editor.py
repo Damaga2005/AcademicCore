@@ -147,3 +147,18 @@ def test_stimulus_json_rejects_missing_required_fields(field):
     del doc["elements"][eid][field]
     with pytest.raises(ValidationError):
         DigitalDesign.from_json(json.dumps(doc))
+
+
+@pytest.mark.parametrize("field", ["count", "states"])
+def test_stimulus_json_rejects_missing_mode_specific_fields(field):
+    import json
+    d = DigitalDesign()
+    eid = d.add_input()
+    doc = json.loads(d.to_json())
+    if field == "count":
+        doc["elements"][eid]["mode"] = "toggle"
+    else:
+        doc["elements"][eid]["mode"] = "pattern"
+    del doc["elements"][eid][field]
+    with pytest.raises(ValidationError, match=field):
+        DigitalDesign.from_json(json.dumps(doc))
