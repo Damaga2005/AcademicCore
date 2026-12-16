@@ -144,3 +144,14 @@ La rama añade una corrección al corrector numérico:
 - Se mantiene el diagnóstico dimensional cuando ambas unidades se reconocen y son incompatibles.
 
 Se añaden regresiones parametrizadas para tolerancias negativas/NaN/infinito, unidades desconocidas y entradas inválidas. Estas pruebas están añadidas al repositorio, pero **no se han ejecutado**. El corrector sigue sin analizar pasos algebraicos ni texto libre; esta corrección no debe confundirse con un corrector procedimental completo.
+
+
+## 8. Segunda capa de robustez del corrector (2026-12-16)
+
+Se ha cerrado otro conjunto de casos límite:
+- La tolerancia relativa se aplica respecto a la magnitud de referencia y ya no usa una escala absoluta implícita de 1 unidad SI, que aceptaba errores enormes en magnitudes pequeñas.
+- Una unidad ausente se diferencia de una unidad no reconocida; una unidad de referencia mal formada tampoco se compara como valor desnudo.
+- La conversión de unidades usa el motor común, incluidas conversiones afines de temperatura.
+- Referencias no finitas o no representables y fallos de conversión se clasifican sin puntuar.
+
+Se han añadido regresiones para escala pequeña, unidad ausente, Celsius/Fahrenheit/Kelvin y metadatos de unidad de referencia inválidos. El corrector sigue siendo numérico: no interpreta el desarrollo escrito ni verifica hipótesis físicas del alumno.
