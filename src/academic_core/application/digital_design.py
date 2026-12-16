@@ -126,10 +126,11 @@ class DigitalDesign:
         if e["type"] != INPUT:
             raise _bad("solo las entradas tienen estímulo")
         new = {**e, **fields}
-        if new["mode"] not in MODES:
-            raise _bad(f"modo desconocido: {new['mode']}")
+        mode = new.get("mode")
+        if mode not in MODES:
+            raise _bad(f"modo desconocido: {mode}")
         for key in ("initial", "first"):
-            if new[key] not in ("LOW", "HIGH"):
+            if key not in new or new[key] not in ("LOW", "HIGH"):
                 raise _bad(f"{key} debe ser LOW o HIGH")
         for key in ("start", "period", "step"):
             value = _dec(new[key], key)
