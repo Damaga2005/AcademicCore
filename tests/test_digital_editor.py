@@ -213,3 +213,22 @@ def test_set_arity_rejects_coercible_non_integer_values(arity):
     gate = d.add_gate("AND")
     with pytest.raises(ValidationError, match="entero"):
         d.set_arity(gate, arity)
+
+
+@pytest.mark.parametrize("pin", [True, -1, 0.5, "0"])
+def test_disconnect_rejects_invalid_pin_types_and_values(pin):
+    d = DigitalDesign()
+    source = d.add_input()
+    gate = d.add_gate("AND")
+    d.connect(source, gate, 0)
+    before = list(d.wires)
+    with pytest.raises(ValidationError, match="pin"):
+        d.disconnect(gate, pin)
+    assert d.wires == before
+
+
+def test_source_of_rejects_out_of_range_pin():
+    d = DigitalDesign()
+    gate = d.add_gate("AND")
+    with pytest.raises(ValidationError, match="pin"):
+        d.source_of(gate, 99)
