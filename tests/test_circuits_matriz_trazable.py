@@ -117,3 +117,45 @@ def test_scanner_no_confunde_mencion_textual_con_dispatch():
     texto = 'resolver_dc(metodo="NODAL") metodo_nodal'
 """
     assert not ML._despacha_metodo(texto, "metodo_nodal")
+
+
+def test_evidencia_ast_exige_import_del_modulo_correcto_y_asercion_local():
+    correcto = """from academic_core.domain.circuits.circuits.invariantes import kcl as comprobar
+def test_kcl():
+    resultado = comprobar(circuito)
+    assert resultado.ok
+"""
+    incorrecto = """from academic_core.domain.circuits.rf.margins import kcl
+def test_kcl():
+    resultado = kcl(circuito)
+    assert resultado.ok
+"""
+    hallazgos = ML._evidencia_en_test(
+        correcto, "academic_core.domain.circuits.circuits.invariantes", "kcl")
+    assert hallazgos == [{
+        "test": "test_kcl",
+        "invocacion": "directa",
+        "asercion_en_funcion": True,
+    }]
+    assert ML._evidencia_en_test(
+        incorrecto, "academic_core.domain.circuits.circuits.invariantes", "kcl") == []
+
+
+def test_evidencia_ast_reconoce_alias_de_modulo():
+    texto = """from academic_core.domain.circuits.circuits import invariantes as inv
+def test_kvl():
+    assert inv.kvl(circuito).ok
+"""
+    hallazgos = ML._evidencia_en_test(
+        texto, "academic_core.domain.circuits.circuits.invariantes", "kvl")
+    assert hallazgos and hallazgos[0]["invocacion"] == "directa"
+    assert hallazgos[0]["asercion_en_funcion"] is True
+
+
+def test_analiza_expone_evidencia_separada_del_estado_heuristico():
+    fila = next(f for f in ML.analiza()["filas"] if f["id"] == "CI-CCE-05")
+    assert "evidencia_invocacion" in fila
+    assert "pruebas_invocadas" in fila
+    assert "pruebas_con_asercion" in fila
+    # ENLAZADO conserva el significado histórico; no se renombra como verificado.
+    assert fila["estado"] in {"ENLAZADO", "SIN_PRUEBA", "SIN_ENLACE"}
