@@ -839,3 +839,39 @@ def test_audit_phase4_acoustic_aliasing_apparent_frequency_unification():
     assert 1000.0 in aliases
 
 
+
+
+def test_all_additional_svg_renderers_output_valid_xml_and_geometry():
+    from academic_core.ui.ber_waterfall_plots import export_ber_waterfall_svg
+    from academic_core.ui.convolution_regime_plots import export_convolution_regimes_svg
+    from academic_core.ui.fdm_spectrum_plots import export_fdm_spectrum_svg
+    from academic_core.ui.radar_plots import export_radar_correlation_svg
+    from academic_core.ui.s_parameter_plots import export_s_parameters_svg
+    from academic_core.ui.smith_chart_plots import export_smith_chart_svg
+    from academic_core.ui.spectrogram_plots import export_spectrogram_svg
+    from academic_core.ui.windowed_spectrum_plots import export_windowed_spectrum_svg
+
+    svgs = [
+        export_radar_correlation_svg([0, 1, 2], [0.1, 1.0, 0.2], peak_delay=1, threshold=0.5),
+        export_windowed_spectrum_svg([0.0, 0.2, 0.4], [-80.0, -12.0, -80.0]),
+        export_convolution_regimes_svg(
+            [0.0, 0.5, 1.0], [0.0, 1.0, 0.0],
+            [{"start": 0.0, "end": 0.5, "name": "R1"}],
+        ),
+        export_s_parameters_svg(
+            [1e9, 1.5e9, 2e9], [-20.0, -30.0, -15.0], [-1.0, -2.0, -1.0],
+            min_s11_point=(1.5e9, -30.0),
+        ),
+        export_smith_chart_svg(complex(1.2, 0.6)),
+        export_spectrogram_svg(
+            [0.0, 0.5, 1.0], [0.0, 100.0, 200.0],
+            [[-10.0, -20.0, -30.0], [-20.0, -30.0, -40.0], [-30.0, -40.0, -50.0]],
+        ),
+        export_fdm_spectrum_svg([("Canal A", 20.0, 5.0), ("Canal B", 40.0, 8.0)]),
+        export_ber_waterfall_svg({
+            "BPSK": ([0.0, 4.0, 8.0], [1e-1, 1e-2, 1e-4], "#3366cc"),
+        }),
+    ]
+    assert len(svgs) == 8
+    for svg in svgs:
+        _assert_svg_document(svg)
