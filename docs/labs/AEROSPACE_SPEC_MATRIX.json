@@ -155,10 +155,10 @@
   ],
   "provenance": [
     {
-      "bytes": 167450,
+      "bytes": 167824,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "5fe66ddfaf229c90614f3d65004aff4ebde7e128a245e41441949f3707348afc",
+      "sha256": "726fe57dab9e708bafcbff7306aef27264ffffb9c5dcb7f41d71550cba0fb799",
       "source_id": "spec-maestra"
     },
     {
@@ -267,10 +267,10 @@
       "source_id": "generador-matriz"
     },
     {
-      "bytes": 96154,
+      "bytes": 96546,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_TRACEABILITY_MATRIX.md",
-      "sha256": "77695dea6173c1298ce09ecaa220997dbcc9e028c9a828dbe603aec08dcac18e",
+      "sha256": "64d449bfa4a97dcb3d19b9d67e83333f9d7d776fb985945d752f6a1f497b2cfd",
       "source_id": "trazabilidad-integral"
     }
   ],
