@@ -78,6 +78,7 @@ class Lienzo(QWidget):
     Todo se guarda en **píxeles de la imagen** (no de la pantalla)."""
 
     cambio = Signal()
+    elemento_pulsado = Signal(int)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -86,6 +87,7 @@ class Lienzo(QWidget):
         self.recorte: tuple[int, int, int, int] | None = None
         self.esquinas: list[tuple[int, int]] = []
         self.elementos: tuple = ()
+        self.seleccionado: int | None = None
         self.texto = TX.t("desde_imagen.sin_imagen_abrela_pegala")
         self._ini: tuple[int, int] | None = None
         self.setMinimumSize(320, 180)
@@ -94,7 +96,7 @@ class Lienzo(QWidget):
     def poner_imagen(self, img: QImage, texto: str = "") -> None:
         self.imagen = img
         self.texto = texto or self.texto
-        self.recorte, self.esquinas, self.elementos = None, [], ()
+        self.recorte, self.esquinas, self.elementos, self.seleccionado = None, [], (), None
         self.update()
 
     def poner_modo(self, modo: str | None) -> None:
@@ -124,9 +126,16 @@ class Lienzo(QWidget):
 
     # -- ratón ----------------------------------------------------------------------------------
     def mousePressEvent(self, ev):
-        if self.imagen.isNull() or self.modo is None:
+        if self.imagen.isNull():
             return
         p = self.a_imagen(ev.position().x(), ev.position().y())
+        if self.modo is None:
+            idx = self.indice_elemento_en(ev.position().x(), ev.position().y())
+            if idx is not None:
+                self.seleccionado = idx
+                self.update()
+                self.elemento_pulsado.emit(idx)
+            return
         if self.modo == "recorte":
             self._ini = p
             self.recorte = (*p, *p)
@@ -161,9 +170,10 @@ class Lienzo(QWidget):
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         p.drawImage(QRectF(ox, oy, self.imagen.width() * e, self.imagen.height() * e),
                     self.imagen)
-        for el in self.elementos:
-            color = QColor(tk.warning_ink if el.dudoso else tk.accent)
-            p.setPen(QPen(color, 3 if el.dudoso else 1))
+        for idx, el in enumerate(self.elementos):
+            es_sel = idx == self.seleccionado
+            color = QColor(tk.warning_ink if el.dudoso and not es_sel else tk.accent)
+            p.setPen(QPen(color, 4 if es_sel else (3 if el.dudoso else 1)))
             if el.dudoso:
                 relleno = QColor(tk.warning_bg)
                 relleno.setAlpha(110)
@@ -185,13 +195,18 @@ class Lienzo(QWidget):
                 p.drawEllipse(q, 5, 5)
         p.end()
 
+    def indice_elemento_en(self, x: float, y: float) -> int | None:
+        """El índice del elemento bajo el punto de pantalla (para selección directa)."""
+        ix, iy = self.a_imagen(x, y)
+        for idx, el in enumerate(self.elementos):
+            if el.x0 <= ix <= el.x1 and el.y0 <= iy <= el.y1:
+                return idx
+        return None
+
     def elemento_en(self, x: float, y: float):
         """El elemento bajo el punto de pantalla (para la ayuda emergente)."""
-        ix, iy = self.a_imagen(x, y)
-        for el in self.elementos:
-            if el.x0 <= ix <= el.x1 and el.y0 <= iy <= el.y1:
-                return el
-        return None
+        idx = self.indice_elemento_en(x, y)
+        return None if idx is None else self.elementos[idx]
 
     def event(self, ev):
         from PySide6.QtCore import QEvent
@@ -214,6 +229,10 @@ class DigitalDesdeImagenView(QWidget):
     enviar_karnaugh = Signal(str)
     #: circuito (de la marca o construido desde la tabla) → editor
     abrir_en_editor = Signal(object)
+    #: FSM confirmada (texto seq/texto.py) → pestaña «Secuencial»
+    enviar_fsm = Signal(str)
+    #: cronograma confirmado (CSV) → pestaña «Comprobación»
+    enviar_cronograma = Signal(str)
     #: el hilo ha terminado (para las pruebas y la accesibilidad)
     lectura_terminada = Signal()
 
@@ -233,8 +252,13 @@ class DigitalDesdeImagenView(QWidget):
         self.btn_pegar = QPushButton(TX.t("desde_imagen.pegar"))
         self.btn_pegar.setToolTip(TX.t("desde_imagen.pega_imagen_portapapeles_tambien"))
         self.tipo = QComboBox()
+        _etiquetas_tipo = {
+            "esquema": TX.t("desde_imagen.esquema_puertas"),
+            "diagrama_estados": TX.t("desde_imagen.diagrama_estados"),
+            "cronograma": TX.t("desde_imagen.cronograma"),
+        }
         for k, t in LI.TIPOS:
-            self.tipo.addItem(TX.t("desde_imagen.esquema_puertas") if k == "esquema" else TX.tr(t), k)
+            self.tipo.addItem(_etiquetas_tipo[k] if k in _etiquetas_tipo else TX.tr(t), k)
         self.tipo.setAccessibleName(TX.t("desde_imagen.contiene_imagen"))
         self.btn_leer = QPushButton(TX.t("desde_imagen.leer"))
         self.btn_leer.setEnabled(False)
@@ -281,6 +305,15 @@ class DigitalDesdeImagenView(QWidget):
         self.imagen = Lienzo()
         self.imagen.setAccessibleName(TX.t("desde_imagen.imagen_lee"))
         izq.addWidget(self.imagen, 1)
+        fe = QHBoxLayout()
+        self.edit_elem = QLineEdit()
+        self.edit_elem.setPlaceholderText(TX.t("desde_imagen.pulsa_caja_corregir"))
+        self.edit_elem.setAccessibleName(TX.t("desde_imagen.correccion_elemento_superpuesto"))
+        self.btn_corregir_elem = QPushButton(TX.t("desde_imagen.corregir_elemento"))
+        self.btn_corregir_elem.setEnabled(False)
+        fe.addWidget(self.edit_elem, 1)
+        fe.addWidget(self.btn_corregir_elem)
+        izq.addLayout(fe)
         cuerpo.addLayout(izq, 1)
 
         der = QVBoxLayout()
@@ -328,7 +361,10 @@ class DigitalDesdeImagenView(QWidget):
         self.btn_algebra = QPushButton(TX.t("desde_imagen.algebra"))
         self.btn_karnaugh = QPushButton(TX.t("desde_imagen.karnaugh"))
         self.btn_editor = QPushButton(TX.t("desde_imagen.editor"))
-        for w in (self.salida, self.btn_algebra, self.btn_karnaugh, self.btn_editor):
+        self.btn_secuencial = QPushButton(TX.t("desde_imagen.secuencial"))
+        self.btn_cronograma = QPushButton(TX.t("desde_imagen.comprobacion"))
+        for w in (self.salida, self.btn_algebra, self.btn_karnaugh, self.btn_editor,
+                  self.btn_secuencial, self.btn_cronograma):
             f3.addWidget(w)
         f3.addStretch(1)
         der.addLayout(f3)
@@ -343,6 +379,11 @@ class DigitalDesdeImagenView(QWidget):
         self.btn_algebra.clicked.connect(self.confirmar_algebra)
         self.btn_karnaugh.clicked.connect(self.confirmar_karnaugh)
         self.btn_editor.clicked.connect(self.confirmar_editor)
+        self.btn_secuencial.clicked.connect(self.confirmar_secuencial)
+        self.btn_cronograma.clicked.connect(self.confirmar_cronograma)
+        self.imagen.elemento_pulsado.connect(self.seleccionar_elemento)
+        self.btn_corregir_elem.clicked.connect(self._aplicar_correccion_elem)
+        self.edit_elem.returnPressed.connect(self._aplicar_correccion_elem)
         self.btn_recortar.toggled.connect(lambda on: self._modo("recorte", on))
         self.btn_esquinas.toggled.connect(lambda on: self._modo("esquinas", on))
         self.btn_proponer.clicked.connect(self.proponer_esquinas)
@@ -591,6 +632,20 @@ class DigitalDesdeImagenView(QWidget):
             self._pon_estado(r.estado, lec.error is None, lec.revisar)
             self._pon_notas(lec.error, lec.dudosas, lec.avisos, ())
             self.imagen.elementos = r.elementos
+        elif isinstance(r, LI.BorradorDiagramaEstados):
+            lec = r.lectura
+            self.pila.setCurrentWidget(self.lista)
+            self.lista.setPlainText(r.texto)
+            self._pon_estado(r.estado, lec.error is None, lec.revisar)
+            self._pon_notas(lec.error, lec.dudosas, lec.avisos, ())
+            self.imagen.elementos = r.elementos
+        elif isinstance(r, LI.BorradorCronograma):
+            lec = r.lectura
+            self.pila.setCurrentWidget(self.lista)
+            self.lista.setPlainText(r.texto)
+            self._pon_estado(r.estado, lec.error is None, lec.revisar)
+            self._pon_notas(lec.error, lec.dudosas, lec.avisos, ())
+            self.imagen.elementos = r.elementos
         elif isinstance(r, LI.BorradorKarnaugh):
             lec = r.lectura
             self.pila.setCurrentWidget(self.tabla)
@@ -746,6 +801,70 @@ class DigitalDesdeImagenView(QWidget):
         self.abrir_en_editor.emit(d)
         return d
 
+    def seleccionar_elemento(self, indice: int) -> None:
+        """Selecciona un elemento de la superposición para corregirlo directamente (§13.4 paso 4)."""
+        if 0 <= indice < len(self.imagen.elementos):
+            self.imagen.seleccionado = indice
+            self.edit_elem.setText(self.imagen.elementos[indice].texto)
+            self.btn_corregir_elem.setEnabled(True)
+            self.imagen.update()
+
+    def _aplicar_correccion_elem(self) -> None:
+        if self.imagen.seleccionado is not None:
+            self.corregir_elemento(self.imagen.seleccionado, self.edit_elem.text())
+
+    def corregir_elemento(self, indice: int, nuevo_texto: str) -> bool:
+        """Sustituye el texto de un elemento superpuesto, quita su marca dudosa y actualiza el borrador."""
+        from dataclasses import replace
+        if not (0 <= indice < len(self.imagen.elementos)):
+            return False
+        viejo = self.imagen.elementos[indice]
+        nuevo = nuevo_texto.strip()
+        if not nuevo:
+            return False
+        elems = list(self.imagen.elementos)
+        elems[indice] = replace(viejo, texto=nuevo, confianza=100, dudoso=False)
+        self.imagen.elementos = tuple(elems)
+        self.imagen.seleccionado = indice
+        self.imagen.update()
+        # Reflejar el cambio en el borrador editable correspondiente
+        if isinstance(self._resultado, LI.BorradorExpresion):
+            txt = self.expr.text()
+            if viejo.texto and viejo.texto in txt:
+                self.expr.setText(txt.replace(viejo.texto, nuevo, 1))
+        elif isinstance(self._resultado, (LI.BorradorEsquema, LI.BorradorDiagramaEstados, LI.BorradorCronograma)):
+            txt = self.lista.toPlainText()
+            if viejo.texto and viejo.texto in txt:
+                self.lista.setPlainText(txt.replace(viejo.texto, nuevo, 1))
+        elif isinstance(self._resultado, (LI.BorradorTabla, LI.BorradorKarnaugh)):
+            for i in range(self.tabla.rowCount()):
+                for k in range(self.tabla.columnCount()):
+                    it = self.tabla.item(i, k)
+                    if it is not None and it.text().strip() == viejo.texto:
+                        it.setText(nuevo)
+                        return True
+        return True
+
+    def confirmar_secuencial(self) -> str | None:
+        try:
+            texto = self.lista.toPlainText()
+            LI.confirmar_diagrama_estados(texto)
+        except (AcademicCoreError, ValueError) as exc:
+            self.estado.setText(f"✘ {_msg(exc)}")
+            return None
+        self.enviar_fsm.emit(texto)
+        return texto
+
+    def confirmar_cronograma(self) -> str | None:
+        try:
+            lec = LI.confirmar_cronograma(self.lista.toPlainText())
+        except (AcademicCoreError, ValueError) as exc:
+            self.estado.setText(f"✘ {_msg(exc)}")
+            return None
+        csv_txt = lec.a_csv()
+        self.enviar_cronograma.emit(csv_txt)
+        return csv_txt
+
     def _actualiza_botones(self) -> None:
         ocupado = self._worker is not None
         r = self._resultado
@@ -762,11 +881,22 @@ class DigitalDesdeImagenView(QWidget):
             or (lienzo.modo == "esquinas" and len(lienzo.esquinas) == 4)))
         self.btn_deshacer.setEnabled(bool(self._deshacer) and not ocupado)
         es_diseno = isinstance(r, M.DisenoIncrustado)
+        es_fsm = isinstance(r, LI.BorradorDiagramaEstados)
+        es_crono = isinstance(r, LI.BorradorCronograma)
         hay = r is not None and not ocupado
-        self.btn_algebra.setEnabled(hay and not es_diseno)
-        self.btn_karnaugh.setEnabled(hay and not es_diseno)
-        self.btn_comparar.setEnabled(hay and not es_diseno)
-        self.btn_editor.setEnabled(hay and not isinstance(r, LI.BorradorExpresion))
+        comb = hay and not es_diseno and not es_fsm and not es_crono
+        self.btn_algebra.setEnabled(comb)
+        self.btn_karnaugh.setEnabled(comb)
+        self.btn_comparar.setEnabled(comb)
+        self.btn_editor.setEnabled(hay and not isinstance(r, LI.BorradorExpresion) and not es_fsm and not es_crono)
+        self.btn_secuencial.setVisible(es_fsm)
+        self.btn_secuencial.setEnabled(hay and es_fsm)
+        self.btn_cronograma.setVisible(es_crono)
+        self.btn_cronograma.setEnabled(hay and es_crono)
+        self.btn_corregir_elem.setEnabled(
+            not ocupado and lienzo.seleccionado is not None
+            and 0 <= lienzo.seleccionado < len(lienzo.elementos)
+        )
         self.salida.clear()
         if isinstance(r, (LI.BorradorTabla, LI.BorradorKarnaugh)) and r.lectura.tabla is not None:
             self.salida.addItems(list(r.lectura.tabla.outputs))

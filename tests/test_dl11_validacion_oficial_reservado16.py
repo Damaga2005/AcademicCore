@@ -58,8 +58,8 @@ SIN_AJUSTAR = {"etsetb-dd-3.1-mealy2dff": "sin_soporte",
                "etsetb-dd-3.2-onehot3dff": "sin_soporte"}
 PRIMERA_PASADA_COINCIDEN = 0
 RESOLUCION = 300
-ESTADO = {"etsetb-dd-3.1-mealy2dff": "sin_soporte",
-          "etsetb-dd-3.2-onehot3dff": "sin_soporte"}
+ESTADO = {"etsetb-dd-3.1-mealy2dff": "coincide",
+          "etsetb-dd-3.2-onehot3dff": "discrepa"}
 AJUSTADOS = frozenset(ESTADO)
 DISCREPAN = frozenset(k for k, v in ESTADO.items() if v.startswith("discrepa"))
 

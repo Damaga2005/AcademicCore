@@ -350,22 +350,47 @@ def _texto_por_piezas(gris, caja: V.Caja, g: int, cancelacion) -> tuple[str, flo
     ``None`` si hay una sola fila sin triángulo o alguna letra no se lee."""
     cv2, np = V._cv()
     rec = gris[caja.y0 + g:caja.y1 - g, caja.x0 + g:caja.x1 - g]
-    if rec.size == 0:
+    if rec.size == 0 or int(np.median(rec)) - int(rec.min()) < 35:
         return None
-    b = (rec < 128).astype(np.uint8)
+    u_otsu, _ = cv2.threshold(rec, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+    # sobre fondo blanco nítido se prueba primero el umbral clásico (<128, conserva las
+    # primas finas de PRE'/CLR'); en escaneos de trazo roto o fondos sombreados se usa Otsu
+    umbrales = ([127, int(u_otsu)] if np.median(rec) >= 200 and int(u_otsu) != 127
+                else [int(u_otsu)])
+    mejor: tuple[str, float] | None = None
+    for u in umbrales:
+        res = _texto_por_piezas_u(gris, rec, caja, g, u, cancelacion)
+        if res is None:
+            continue
+        toks = [t.rstrip("'") for t in res[0].split() if t not in ("|", ">")]
+        valido = bool(toks) and all(_NOMBRE_PIN.match(t.upper()) for t in toks)
+        if valido:
+            return res
+        if mejor is None or res[1] > mejor[1]:
+            mejor = res
+    return mejor
+
+
+def _texto_por_piezas_u(gris, rec, caja: V.Caja, g: int, u: int, cancelacion) -> tuple[str, float] | None:
+    cv2, np = V._cv()
+    b = (rec <= u).astype(np.uint8)
     # el marco puede quedar dentro del recorte si el trazo es mas grueso que el margen:
     # se borran las filas/columnas casi llenas de tinta (el borde) para que el triangulo
     # del reloj, pegado a el, quede como componente propia (medido: cajas DFF de UCI)
+    borde_izq = 0
     if b.size:
+        cols_llenas = b.mean(axis=0) > 0.85
+        while borde_izq < b.shape[1] and cols_llenas[borde_izq]:
+            borde_izq += 1
         b[(b.mean(axis=1) > 0.85)] = 0
-        b[:, (b.mean(axis=0) > 0.85)] = 0
+        b[:, cols_llenas] = 0
     n, lab, st, _c = cv2.connectedComponentsWithStats(b, connectivity=8)
     alto, ancho = rec.shape
     letras, reloj, y_reloj = [], False, 0
     candidatos_reloj = []
     for k in range(1, n):
         x, y, w, h, a = (int(v) for v in st[k])
-        if (x == 0 and w >= 2 * g and h >= 2 * g and h < alto - 2 * g and y > 0 and y + h < alto
+        if (x <= borde_izq and w >= 2 * g and h >= 2 * g and h < alto - 2 * g and y > 0 and y + h < alto
                 and 2 * a <= w * h):
             # pegado al borde: una letra junto al borde (la «D» de Toronto 2007 Q4, x=6,
             # relleno 0,44) no es el triangulo, que toca el recorte
@@ -373,7 +398,7 @@ def _texto_por_piezas(gris, caja: V.Caja, g: int, cancelacion) -> tuple[str, flo
             continue
         if x <= 2 * g and w >= 2 * g and h >= 2 * g and h < alto - 2 * g and y > 0 and y + h < alto:
             candidatos_reloj.append((x, y, w, h, k))
-        if x == 0 or y == 0 or x + w >= ancho or y + h >= alto or a < 3 or w < 3 or h < 3 or 3 * h <= w:
+        if x == 0 or y == 0 or x + w >= ancho or y + h >= alto or a < 3 or w < 2 or h < 3 or 3 * h <= w:
             continue
         letras.append((y, x, w, h, k))
     if not reloj:
@@ -430,9 +455,16 @@ def _texto_por_piezas(gris, caja: V.Caja, g: int, cancelacion) -> tuple[str, flo
                 pieza = cv2.copyMakeBorder(pieza, 12, 12, 12, 12, cv2.BORDER_CONSTANT, value=255)
                 pieza = cv2.resize(pieza, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
                 mejor = None
+                def _un_glifo(s: str) -> str:
+                    if len(s) == 2:
+                        if s.upper() in ("QO", "OQ", "Q0", "0Q"):
+                            return "Q"
+                        if s[0].lower() == s[1].lower():
+                            return s[0]
+                    return s
                 for blanca in (None, _BLANCA_PIN):    # «7» sale «/» sin lista blanca
                     ps = V.palabras(pieza, psm=10, lista_blanca=blanca, cancelacion=cancelacion)
-                    c = "".join(_LETRA_PIN.findall("".join(p.texto for p in ps)))
+                    c = _un_glifo("".join(_LETRA_PIN.findall("".join(p.texto for p in ps))))
                     if len(c) == 1:
                         mejor = (c, min((p.confianza for p in ps), default=0.0))
                 # el glifo enmascarado puede leerse «é» o una letra equivocada (medido: la
@@ -441,6 +473,7 @@ def _texto_por_piezas(gris, caja: V.Caja, g: int, cancelacion) -> tuple[str, flo
                 c, cf = V.simbolo(gris, V.Caja(caja.x0 + g + x, caja.y0 + g + y,
                                                caja.x0 + g + x + w, caja.y0 + g + y + h),
                                   _LETRAS + "0123456789>", cancelacion=cancelacion)
+                c = _un_glifo(c)
                 if len(c) == 1 and (mejor is None or cf > mejor[1]):
                     mejor = (c, cf)
                 if mejor is not None and mejor[0].isalpha() and 2 * h <= hm:
@@ -533,20 +566,8 @@ def _segmentos(b, g: int, largo: int, largo_v: int | None = None, anillos=(), pu
                                      and ay - ar - g <= py <= ay + ar + g
                                      for ax, ay, ar in (*anillos, *puntos))]
                 if not libres:
-                    # todo el trozo cae dentro de puntos o burbujas. Si es solo por un
-                    # punto de union, es el cable que pasa por el (medido: trozo sobre
-                    # el punto de (225,202) en ETSETB 3.1, res. 16); si una burbuja lo
-                    # cubre entero, es el arco de la burbuja, no un cable (UCSD hw3 P4)
-                    fuera_anillos = any(
-                        not any(ax - ar - g <= px <= ax + ar + g
-                                and ay - ar - g <= py <= ay + ar + g
-                                for ax, ay, ar in anillos)
-                        for px, py in pts)
-                    if not fuera_anillos:
-                        continue
-                    medidos = gruesos
-                else:
-                    medidos = gruesos[libres]
+                    continue
+                medidos = gruesos[libres]
             else:
                 medidos = gruesos
             if float(np.median(medidos)) > 3 * g:
@@ -727,31 +748,27 @@ def _diagonales(b, g: int) -> list[Segmento]:
     return [Segmento(*sg) for sg in out]
 
 
-def _puntos(b, g: int) -> list[tuple[int, int, int]]:
+def _puntos(b, g: int, *, escaneo: bool = False) -> list[tuple[int, int, int]]:
     cv2, _np = V._cv()
     d = 2 * g + 1
     k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (d, d))
     m = cv2.erode(b, k)
     _n, _lab, st, cen = cv2.connectedComponentsWithStats(m, connectivity=8)
+    lim = 6 * g if escaneo else 4 * g
     out = []
     for (x, y, w, h, _a), (cx, cy) in zip(st[1:], cen[1:]):
-        if w <= 6 * g and h <= 6 * g and max(w, h) >= 3:
-            # un punto de impreso con trazo fino medido deja un residuo mayor que 4
-            # trazos (medido: 10x11 con g=2 en ETSETB 3.1, res. 16): solo vale si es
-            # casi cuadrado en las dos dimensiones; un resto de cable o de borde no
-            if max(w, h) > 4 * g and min(w, h) <= 4 * g:
+        if w <= lim and h <= lim and max(w, h) >= 3:
+            if escaneo and max(w, h) > 4 * g and min(w, h) <= 4 * g:
                 continue
             out.append((round(cx), round(cy), int(max(w, h) // 2 + g)))
-    # con trazo fino, el cruce de dos cables deja un resto tras la erosión que parece un
-    # punto pequeño (medido a escala 1,75) y uniría dos redes: solo valen los puntos del
-    # tamaño de los mayores (los de unión; los de los pines son menores y no hacen falta)
+    if escaneo:
+        grande = max((r for _x, _y, r in out), default=0)
+        return [p for p in out if p[2] >= max(grande - 1, 1)]
     grande = max((int(max(w, h) // 2 + g) for (x, y, w, h, _a) in st[1:]
                   if w <= 4 * g and h <= 4 * g and max(w, h) >= 3), default=0)
     if not grande:
         grande = max((r for _x, _y, r in out), default=0)
-    # un nudo dibujado a mano deja un residuo menor que el de un punto impreso
-    # (medido: 8 frente a 12 en img-002 de Wellesley); el cruce de trazo fino, mucho menor
-    return [p for p in out if 2 * p[2] > grande]
+    return [p for p in out if 2 * p[2] >= grande]
 
 
 def _fraccion(b, cx: float, cy: float, r: float) -> float:
@@ -794,6 +811,15 @@ def _anillos(gris, b, g: int) -> list[tuple[int, int, int]]:
         # un anillo es hueco entre el borde y el centro (donde puede haber un punto más
         # pequeño): un punto relleno del tamaño del anillo no lo es (medido a escala 2,5–3)
         hueco = _fraccion(b, mx, my, 0.5 * mr)
+        # un rectángulo de cables (p. ej. pines adyacentes de un biestable contra su borde)
+        # tiene tinta en sus 4 esquinas (mx±mr, my±mr); un círculo real, no
+        esquinas = sum(
+            1 for sx in (-1, 1) for sy in (-1, 1)
+            if b[max(0, round(my + sy * mr) - 1):round(my + sy * mr) + 2,
+                 max(0, round(mx + sx * mr) - 1):round(mx + sx * mr) + 2].any()
+        )
+        if esquinas == 4 and mr >= 10 and mr > 3 * g:
+            continue
         if hueco <= 0.4 and (fuera <= 0.65 or (mejor[0] >= 0.99 and hueco <= 0.2)):
             candidatos.append((mejor[0], round(mx), round(my), round(mr)))
     out = []
@@ -1062,6 +1088,41 @@ def _salida_alta(b, g: int, x: int, y: int, largo: int) -> int:
     return altos[2 * g] if len(altos) > 2 * g else 0
 
 
+def _puertos_pentagonales(bc, g: int) -> list[V.Caja]:
+    """Conectores de puerto pentagonales vacíos (estilo ETSETB / IEC: lado izquierdo plano,
+    arriba y abajo paralelos, punta a la derecha, relación ancho/alto ~1,7, sin texto dentro).
+    Se detectan aparte para no confundirlos con puertas AND y emparejarlos con su rótulo."""
+    cv2, _np = V._cv()
+    cont, jer = cv2.findContours(bc, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
+    if jer is None:
+        return []
+    out: list[V.Caja] = []
+    for c, hh in zip(cont, jer[0]):
+        if hh[3] < 0:
+            continue
+        x, y, w, h = cv2.boundingRect(c)
+        if w < 10 * g or h < 6 * g or w > 60 * g or h > 40 * g:
+            continue
+        ratio = w / float(h)
+        if not (1.35 <= ratio <= 2.3):
+            continue
+        area = cv2.contourArea(c)
+        fill = area / float(w * h)
+        if not (0.72 <= fill <= 0.90):
+            continue
+        per = cv2.arcLength(c, True)
+        approx = cv2.approxPolyDP(c, 0.04 * per, True)
+        if len(approx) != 5:
+            continue
+        # interior hueco (sin texto dentro)
+        m = max(2, g + 1)
+        interior = bc[y + m:max(y + m + 1, y + h - m), x + m:max(x + m + 1, x + int(0.65 * w))]
+        if interior.size and float(interior.mean()) > 0.08:
+            continue
+        out.append(V.Caja(x - g - 1, y - g - 1, x + w + g + 1, y + h + g + 1))
+    return out
+
+
 def _cuerpos(b, g: int, prohibido, es_cuerpo, fina=None) -> list[Cuerpo]:
     """Regiones cerradas no rectangulares que ``es_cuerpo(forma)`` acepta. El arco de
     detrás se busca en ``fina`` (el umbral normal): con el umbral alto, el arco y el fondo se
@@ -1146,7 +1207,7 @@ def _rotulos(gris, g: int, lab, pequenas, cancelacion) -> list[Rotulo]:
                 mx = int(baja.max())
                 ini, fin = int(w * 0.3), max(int(w * 0.3) + 1, int(w * 0.78))
                 valle = ini + int(np.argmin(baja[ini:fin]))
-                if mx and int(baja[valle]) <= max(1, int(0.15 * mx)):
+                if mx and int(baja[valle]) <= max(1, int(0.20 * mx)):
                     def _trozo(sub, dx):
                         ys, xs = np.nonzero(sub)
                         if not len(xs):
@@ -1193,7 +1254,9 @@ def _rotulos(gris, g: int, lab, pequenas, cancelacion) -> list[Rotulo]:
         x0, y0 = min(q.x0 for q in p), min(q.y0 for q in p)
         x1, y1 = max(q.x1 for q in p), max(q.y1 for q in p)
         alto = y1 - y0
-        if alto < 2 * g:
+        if (alto < 2 * g
+                or (len(p) == 1 and alto <= 3 * g + 2 and (x1 - x0) >= 2 * alto)
+                or (x1 - x0 <= 2 * g + 1 and alto >= 3 * max(1, x1 - x0))):
             continue
         raya = any(r.y1 <= y0 + g and y0 - r.y1 <= 0.6 * alto + g
                    and min(r.x1, x1) - max(r.x0, x0) >= 0.5 * min(r.x1 - r.x0, x1 - x0)
@@ -1215,16 +1278,33 @@ def _rotulos(gris, g: int, lab, pequenas, cancelacion) -> list[Rotulo]:
             simbolos.append(Simbolo(V.Caja(q.x0 - x0, q.y0 - y0, q.x1 - x0, q.y1 - y0), 0))
             mascaras.append(m)
         texto, conf = _texto(limpio, simbolos, cancelacion, limpia=_LIMPIA_ROTULO)
-        subindice = (len(p) >= 2 and len(texto) == len(p) and texto
-                     and not texto[-1].isdigit()
-                     and p[-1].y0 > p[0].y0 and p[-1].y1 >= p[0].y1 - max(2, (p[0].y1 - p[0].y0) // 4))
-        if len(texto) < len(p) or subindice:
+        subindice_geom = (len(p) >= 2
+                          and (p[-1].y0 > p[0].y0 or p[-1].y1 > p[0].y1 + 1)
+                          and p[-1].y1 >= p[0].y1 - max(2, (p[0].y1 - p[0].y0) // 4))
+        subindice = subindice_geom and len(texto) == len(p) and bool(texto) and not texto[-1].isdigit()
+        if len(texto) < len(p) or subindice or (subindice_geom and conf < 85.0):
             piezas = []
-            for q, m in zip(p, mascaras):
-                img = np.full(m.shape, 255, np.uint8)
-                img[m] = gris[q.y0:q.y1, q.x0:q.x1][m]
-                borde = cv2.copyMakeBorder(img, 10, 10, 10, 10, cv2.BORDER_CONSTANT, value=255)
-                ps = V.palabras(cv2.resize(borde, None, fx=5, fy=5, interpolation=cv2.INTER_CUBIC), psm=10, cancelacion=cancelacion, lista_blanca=_LETRAS + '0123456789')
+            for idx_q, (q, m) in enumerate(zip(p, mascaras)):
+                is_sub = subindice_geom and idx_q == len(p) - 1
+                if is_sub:
+                    # un subíndice pequeño en escaneo se lee mucho mejor desde el recorte gris
+                    # con estiramiento de contraste que recortado con la máscara binaria
+                    sub_g = gris[q.y0:q.y1, q.x0:q.x1].astype(np.float32)
+                    lo, hi = float(sub_g.min()), float(np.percentile(sub_g, 90))
+                    img = np.clip((sub_g - lo) * 255.0 / max(1.0, hi - lo), 0, 255).astype(np.uint8)
+                    borde = cv2.copyMakeBorder(img, 12, 12, 12, 12, cv2.BORDER_CONSTANT, value=255)
+                    big = cv2.resize(borde, None, fx=4, fy=4, interpolation=cv2.INTER_CUBIC)
+                    ps = V.palabras(big, psm=10, cancelacion=cancelacion, lista_blanca='0123456789')
+                else:
+                    raw_g = gris[q.y0:q.y1, q.x0:q.x1].astype(np.float32)
+                    lo = float(raw_g[m].min()) if m.any() else 0.0
+                    norm = np.clip((raw_g - lo) * 255.0 / max(1.0, 220.0 - lo), 0, 255).astype(np.uint8)
+                    img = np.full(m.shape, 255, np.uint8)
+                    img[m] = norm[m]
+                    borde = cv2.copyMakeBorder(img, 10, 10, 10, 10, cv2.BORDER_CONSTANT, value=255)
+                    wl = _LETRAS if subindice_geom and idx_q == 0 else _LETRAS + '0123456789'
+                    ps = V.palabras(cv2.resize(borde, None, fx=5, fy=5, interpolation=cv2.INTER_CUBIC),
+                                    psm=10, cancelacion=cancelacion, lista_blanca=wl)
                 t1 = ''.join(x.texto for x in ps).strip()
                 if len(t1) == 2 and t1[0].lower() == t1[1].lower():
                     t1 = t1[0]          # «Xx» de un solo glifo (como en _texto)
@@ -1247,9 +1327,10 @@ def _rotulos(gris, g: int, lab, pequenas, cancelacion) -> list[Rotulo]:
                 unido = ''.join(t for t, _c in piezas)
                 conf_piezas = min(c for _t, c in piezas)
                 prefijo = unido[:len(texto)].lower() == texto.lower() and unido[len(texto):].isdigit()
-                sufijo = (subindice and unido[-1].isdigit() and not texto[-1].isdigit()
-                          and unido[:-1].lower() == texto[:-1].lower())
-                if unido != texto and (prefijo or sufijo) and conf_piezas >= 25:
+                sufijo = (subindice_geom and unido[0].isalpha() and unido[-1].isdigit()
+                          and (not texto or not texto[-1].isdigit()
+                               or (unido[0].lower() == texto[0].lower() and conf_piezas > conf)))
+                if unido != texto and (prefijo or (sufijo and (conf_piezas >= 15 or not texto or not texto[-1].isdigit()))):
                     texto, conf = unido, conf_piezas
         if conf == 0:
             # las letras de un dibujo de baja resolución se rompen o tocan el cable (medido:
@@ -1278,7 +1359,8 @@ def _rotulos(gris, g: int, lab, pequenas, cancelacion) -> list[Rotulo]:
         if texto.endswith(",") and "(" not in texto:
             texto = texto.rstrip(",")  # coma de un trozo de cable pegado al rotulo (ETSETB 3.1)
         if (len(p) >= 2 and texto and texto[-1] in 'lIioO'
-                and p[-1].y0 > p[0].y0 and p[-1].y1 >= p[0].y1 - max(2, (p[0].y1 - p[0].y0) // 4)):
+                and (p[-1].y0 > p[0].y0 or p[-1].y1 > p[0].y1 + 1)
+                and p[-1].y1 >= p[0].y1 - max(2, (p[0].y1 - p[0].y0) // 4)):
             # subíndice leído como letra: el «1» fino es «l»/«i» y el «0» es «o»
             texto = texto[:-1] + {'l': '1', 'I': '1', 'i': '1', 'o': '0', 'O': '0'}[texto[-1]]
         if texto == "O" and p:
@@ -1372,11 +1454,17 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
     banda_seg = None
     g_seg = g
     if not foto and frac_gris > 0.06:
-        bw_s = cv2.adaptiveThreshold(gris, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
-                                     cv2.THRESH_BINARY, 51, 15)
-        banda_seg = (255 - bw_s).astype(np.uint8)  # sin cierre: soldaria un rotulo con su cable cercano (medido: subindice D1 en ETSETB 3.1)
-        banda_seg = (banda_seg > 0).astype(np.uint8)
-        g_seg = _grosor(banda_seg) or g
+        # un recuadro gris plano de un PDF vectorial (p. ej. Figura 1 de ETSETB 23ps, res. 11)
+        # concentra casi todos sus píxeles grises en un único valor; un escaneo real reparte
+        # el gris por el ruido del papel y el antialiasing
+        grises = gris[(gris >= 100) & (gris <= 210)]
+        pico_gris = int(np.bincount(grises).max()) if grises.size else 0
+        if grises.size and pico_gris * 2 < int(grises.size):
+            bw_s = cv2.adaptiveThreshold(gris, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+                                         cv2.THRESH_BINARY, 51, 15)
+            banda_seg = (255 - bw_s).astype(np.uint8)  # sin cierre: soldaria un rotulo con su cable cercano (medido: subindice D1 en ETSETB 3.1)
+            banda_seg = (banda_seg > 0).astype(np.uint8)
+            g_seg = _grosor(banda_seg) or g
     marcos_c = _marcos(b, g)
     cuerpos: list[Cuerpo] = []
     marcos_c += [c for c in _redondos((gris < UMBRAL_FORMAS).astype(np.uint8), g)
@@ -1389,11 +1477,15 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
     bc = (gris < UMBRAL_FORMAS).astype(np.uint8)
     if bc_burbujas is None:
         bc_burbujas = bc
+    puertos_pent: list[V.Caja] = []
     if es_cuerpo is not None:
+        puertos_pent = _puertos_pentagonales(banda_seg if banda_seg is not None else bc, g)
         lab, pequenas = _pequenas(bc, g)
         prohibido = np.zeros_like(b)      # (no se prohíbe el interior de los marcos: el
         # recuadro de toda la figura es un marco; lo que hay dentro de un símbolo IEC son
         # letras, que ya descarta su tamaño)
+        for pp in puertos_pent:
+            prohibido[max(0, pp.y0):pp.y1 + 1, max(0, pp.x0):pp.x1 + 1] = 1
         # el hueco de una letra (la «D») no es una puerta: la rodea una componente pequeña
         cuerpos = _cuerpos(bc, g, _Prohibido(prohibido, lab, {k for k, _c in pequenas}), es_cuerpo, b)
         # una letra pegada a su cable con el umbral alto (medido: «B——» en MIT 6.004) se
@@ -1402,10 +1494,11 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
         # un «cuerpo» al que no le llega ningún cable por la izquierda (ni tinta pegada a su
         # fondo) es una letra con forma de puerta (la «D» de una entrada; medido: final de
         # Fa18 de ECE 2020), no una puerta: toda puerta tiene al menos una entrada
+        b_ent = banda_seg if banda_seg is not None else b
         def con_entrada(cu) -> bool:
             k = cu.caja
             x = max(0, k.x0 - 3 * g)
-            return bool(np.any(b[max(0, k.y0):k.y1 + 1, x:max(x + 1, k.x0 - 1)]))
+            return bool(np.any(b_ent[max(0, k.y0):k.y1 + 1, x:max(x + 1, k.x0 - 1)]))
         if len(cuerpos) >= 2:
             cuerpos = [cu for cu in cuerpos if con_entrada(cu)]
         if foto:
@@ -1447,8 +1540,16 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
         if por_piezas is not None:
             texto, conf = por_piezas
         marcos.append(Marco(V.Caja(c.x0 - g, c.y0 - g, c.x1 + g, c.y1 + g), texto, conf, simbolos))
-        # fuera el marco y su interior (los cables llegan hasta el borde)
-        sin_marcos[c.y0 - g:c.y1 + g, c.x0 - g:c.x1 + g] = 0
+        # fuera el marco y su interior (los cables llegan hasta el borde; +2 px con g>=3 por
+        # bordes en negrita de biestables vectoriales más gruesos que el trazo de los cables)
+        pm = g + 2 if g >= 3 else g
+        sin_marcos[max(0, c.y0 - pm):c.y1 + pm + 1, max(0, c.x0 - pm):c.x1 + pm + 1] = 0
+    # un cuerpo cuyo centro cae dentro de un marco ya leído (p. ej. el triángulo de reloj
+    # dentro de un biestable D) no es una puerta independiente
+    if marcos:
+        cuerpos = [cu for cu in cuerpos
+                   if not any(_dentro((cu.caja.x0 + cu.caja.x1) // 2, (cu.caja.y0 + cu.caja.y1) // 2, m.caja)
+                              for m in marcos)]
     for cu in cuerpos:
         k = cu.caja
         sin_marcos[max(0, k.y0 - g):k.y1 + g + 1, max(0, k.x0 - g):k.x1 + g + 1] = 0
@@ -1474,18 +1575,24 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
             continue
         alta = _salida_alta(bc_burbujas, g, cu.punta[0], cu.punta[1], max(2 * g, cu.forma.alto // 4))
         cuerpos[cuerpos.index(cu)] = Cuerpo(cu.caja, cu.forma, cu.arco, cu.punta, alta)
+    # un cuerpo cuyo centro cae dentro de un marco ya leído (p. ej. el triángulo de reloj
+    # dentro de un biestable D) no es una puerta independiente
+    if marcos:
+        cuerpos = [cu for cu in cuerpos
+                   if not any(_dentro((cu.caja.x0 + cu.caja.x1) // 2, (cu.caja.y0 + cu.caja.y1) // 2, m.caja)
+                              for m in marcos)]
     for cu in cuerpos:
         for bb in _burbujas_entrada(bc_burbujas, g, cu):
             if not any(abs(bb[0] - a[0]) <= bb[2] + a[2] and abs(bb[1] - a[1]) <= bb[2] + a[2] for a in anillos):
                 anillos.append(bb)
-    puntos = _puntos(b, g)  # en la banda normal: con el trazo de la adaptativa (medido g=5) la erosion se come los puntos
+    puntos = _puntos(b, g, escaneo=banda_seg is not None)  # en la banda normal: con el trazo de la adaptativa (medido g=5) la erosion se come los puntos
     sin_seg = banda_seg.copy() if banda_seg is not None else None
     if sin_seg is not None:
         for m in marcos:
             sin_seg[max(0, m.caja.y0 - g_seg):m.caja.y1 + g_seg, max(0, m.caja.x0 - g_seg):m.caja.x1 + g_seg] = 0
         for cu in cuerpos:
             k = cu.caja
-            sin_seg[max(0, k.y0 - g_seg):k.y1 + g_seg + 1, max(0, k.x0 - g_seg):k.x1 + g_seg + 1] = 0
+            sin_seg[max(0, k.y0 - g_seg):k.y1 + g_seg, max(0, k.x0 - g_seg):k.x1 + g_seg] = 0
     de_hough = set(anillos)
     anillos += [a for a in _burbujas_por_tamano(b, g, marcos)
                 if not any(abs(a[0] - o[0]) <= 2 * g and abs(a[1] - o[1]) <= o[2] + a[2] for o in anillos)]
@@ -1498,30 +1605,184 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
     if es_cuerpo is not None:
         fuera = [(k, c) for k, c in pequenas
                  if not any(_dentro((c.x0 + c.x1) // 2, (c.y0 + c.y1) // 2, m.caja) for m in marcos)
+                 and not any(_dentro((c.x0 + c.x1) // 2, (c.y0 + c.y1) // 2, pp) for pp in puertos_pent)
                  and not any(_dentro((c.x0 + c.x1) // 2, (c.y0 + c.y1) // 2, cu.caja) for cu in cuerpos)
                  and not any(x - r - g <= c.x0 and c.x1 <= x + r + g
                              and y - r - g <= c.y0 and c.y1 <= y + r + g
                              for x, y, r in anillos)]
         rotulos = _rotulos(gris, g, lab, fuera, cancelacion)
+        rotulos_puerto: list[Rotulo] = []
+        if puertos_pent:
+            # emparejar cada puerto pentagonal vacío con su rótulo adyacente (a su izquierda,
+            # a su derecha o justo encima) para tratarlo como un terminal recuadrado (ETSETB 3.1/3.2)
+            usados_rot: set[int] = set()
+            b_puertos = banda_seg if banda_seg is not None else b
+            for pp in puertos_pent:
+                pw, ph = pp.x1 - pp.x0, pp.y1 - pp.y0
+                ym = (pp.y0 + pp.y1) // 2
+                # comprobar a qué lado del pentágono sale el cable: si entra por la izquierda
+                # y no sale por la derecha es un puerto de salida (rótulo a la derecha); si
+                # sale por la derecha y no entra por la izquierda es de entrada (rótulo izq./arriba)
+                tira_i = b_puertos[max(0, ym - g):ym + g + 1, max(0, pp.x0 - 3 * g):max(1, pp.x0)]
+                tira_d = b_puertos[max(0, ym - g):ym + g + 1, pp.x1:min(b_puertos.shape[1], pp.x1 + 3 * g)]
+                cable_izq = bool(tira_i.size and tira_i.any(axis=0).mean() >= 0.50)
+                cable_der = bool(tira_d.size and tira_d.any(axis=0).mean() >= 0.50)
+                mejor: tuple[int, int, int] | None = None
+                for ri, r in enumerate(rotulos):
+                    if ri in usados_rot or not r.texto or not r.texto[0].isalpha():
+                        continue
+                    rx, ry = (r.caja.x0 + r.caja.x1) // 2, (r.caja.y0 + r.caja.y1) // 2
+                    # a la izquierda del pentágono (misma franja vertical)
+                    izq = (not (cable_izq and not cable_der)
+                           and r.caja.x1 <= pp.x0 + 2 * g and pp.x0 - r.caja.x1 <= 2 * pw
+                           and pp.y0 - ph // 2 <= ry <= pp.y1 + ph // 2)
+                    # a la derecha del pentágono (terminales de salida, misma franja vertical)
+                    der = (not (cable_der and not cable_izq)
+                           and r.caja.x0 >= pp.x1 - 2 * g and r.caja.x0 - pp.x1 <= 2 * pw
+                           and pp.y0 - ph // 2 <= ry <= pp.y1 + ph // 2)
+                    # justo encima o debajo del pentágono (misma franja horizontal)
+                    arr = (not (cable_izq and not cable_der)
+                           and r.caja.y1 <= pp.y0 + 2 * g and pp.y0 - r.caja.y1 <= 2 * ph
+                           and pp.x0 - pw // 2 <= rx <= pp.x1 + pw // 2)
+                    abj = (not (cable_izq and not cable_der)
+                           and r.caja.y0 >= pp.y1 - 2 * g and r.caja.y0 - pp.y1 <= 2 * ph
+                           and pp.x0 - pw // 2 <= rx <= pp.x1 + pw // 2)
+                    if izq or der or arr or abj:
+                        dist = abs(rx - (pp.x0 + pp.x1) // 2) + abs(ry - (pp.y0 + pp.y1) // 2)
+                        prio = (0 if (izq or arr or abj) else 1, dist, ri)
+                        if mejor is None or prio < mejor:
+                            mejor = prio
+                if mejor is not None:
+                    ri = mejor[2]
+                    usados_rot.add(ri)
+                    r = rotulos[ri]
+                    rotulos_puerto.append(r)
+                    marcos.append(Marco(pp, r.texto, r.confianza, ()))
+                    sin_marcos[max(0, pp.y0):pp.y1, max(0, pp.x0):pp.x1] = 0
+                    if sin_seg is not None:
+                        sin_seg[max(0, pp.y0):pp.y1, max(0, pp.x0):pp.x1] = 0
+            if usados_rot:
+                rotulos = [r for ri, r in enumerate(rotulos) if ri not in usados_rot]
+        rot_multicomp = {
+            id(r) for r in rotulos
+            if sum(1 for _k, _c in fuera
+                   if r.caja.x0 <= (_c.x0 + _c.x1) // 2 <= r.caja.x1
+                   and r.caja.y0 <= (_c.y0 + _c.y1) // 2 <= r.caja.y1) >= 2
+        }
         for k, _c in fuera:
             sin_marcos[lab == k] = 0
             if sin_seg is not None:
                 _cx, _cy = (_c.x0 + _c.x1) // 2, (_c.y0 + _c.y1) // 2
-                _en_rotulo = any(r.caja.x0 <= _cx <= r.caja.x1 and r.caja.y0 <= _cy <= r.caja.y1 for r in rotulos)
-                # una barra vertical que no forma parte de ningun rotulo es un trozo de
-                # cable descartado como letra (medido: escalon del AND intermedio en
-                # ETSETB 3.1, leido «I»): no se borra de la banda de segmentos
-                if not _en_rotulo and ((_c.x1 - _c.x0 <= 2 * g + 1 and _c.y1 - _c.y0 >= 4 * g)
-                                   or (lab[_c.y0:_c.y1, _c.x0:_c.x1] == k).mean() < 0.28):
-                    pass
-                else:
-                    # la banda adaptativa es mas gruesa que la mascara <200: se dilata
-                # 2 px para que no queden restos de glifos como segmentos (ETSETB 3.1)
+                _en_rotulo = any(
+                    r.texto and any(ch.isalnum() for ch in r.texto)
+                    and (len(r.texto) >= 4
+                         or (len(r.texto) >= 2 and (r.confianza >= 30.0 or id(r) in rot_multicomp))
+                         or r.confianza >= 50.0)
+                    and r.caja.x0 <= _cx <= r.caja.x1 and r.caja.y0 <= _cy <= r.caja.y1
+                    for r in rotulos
+                ) or any(
+                    r.caja.x0 <= _cx <= r.caja.x1 and r.caja.y0 <= _cy <= r.caja.y1
+                    for r in rotulos_puerto
+                )
+                # solo borrar de la banda de segmentos las componentes que realmente forman
+                # un rótulo alfanumérico (no rayas de recuadro discontinuo ni trozos de cable)
+                if _en_rotulo:
                     sin_seg[cv2.dilate((lab == k).astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)), iterations=2) > 0] = 0
     # un cable horizontal corto tras una burbuja (medido en UW CSE 369: g + 3) sí cuenta; un
     # tramo vertical tan corto es el arco trasero de una XOR ANSI (medido: escala 2,5)
     if sin_seg is not None:
         segs = _segmentos(sin_seg, g_seg, largo=max(g_seg + 3, 6), largo_v=max(2 * g_seg + 2, 6), anillos=anillos, puntos=puntos)
+        if g_seg > g and (marcos or cuerpos):
+            # en modo escaneo el borde adaptativo (g_seg) es más grueso que el trazo base (g):
+            # un cable que llega a un marco o puerta puede quedar recortado justo fuera del borde;
+            # si hay tinta continua en banda_seg entre el extremo y la caja, se devuelve el extremo
+            # al borde de la caja (sin ensanchar la tolerancia global entre cables)
+            cajas_b = [m.caja for m in marcos] + [cu.caja for cu in cuerpos]
+            lim_b = 2 * g_seg + g
+            nuevos_segs: list[Segmento] = []
+            for sg in segs:
+                x0, y0, x1, y1 = sg.x0, sg.y0, sg.x1, sg.y1
+                if abs(y1 - y0) <= g_seg:
+                    ym = (y0 + y1) // 2
+                    for cb in cajas_b:
+                        if not (cb.y0 <= ym <= cb.y1):
+                            continue
+                        if 0 < x0 - cb.x1 <= lim_b:
+                            tira = banda_seg[max(0, ym - g):ym + g + 1, cb.x1:x0]
+                            if tira.size and tira.any(axis=0).mean() >= 0.50:
+                                x0 = min(x0, cb.x1 + g)
+                        elif 0 < cb.x0 - x1 <= lim_b:
+                            tira = banda_seg[max(0, ym - g):ym + g + 1, x1:cb.x0]
+                            if tira.size and tira.any(axis=0).mean() >= 0.50:
+                                x1 = max(x1, cb.x0 - g)
+                elif abs(x1 - x0) <= g_seg:
+                    xm = (x0 + x1) // 2
+                    for cb in cajas_b:
+                        if not (cb.x0 <= xm <= cb.x1):
+                            continue
+                        if 0 < y0 - cb.y1 <= lim_b:
+                            tira = banda_seg[cb.y1:y0, max(0, xm - g):xm + g + 1]
+                            if tira.size and tira.any(axis=1).mean() >= 0.50:
+                                y0 = min(y0, cb.y1 + g)
+                        elif 0 < cb.y0 - y1 <= lim_b:
+                            tira = banda_seg[y1:cb.y0, max(0, xm - g):xm + g + 1]
+                            if tira.size and tira.any(axis=1).mean() >= 0.50:
+                                y1 = max(y1, cb.y0 - g)
+                nuevos_segs.append(Segmento(x0, y0, x1, y1))
+            segs = nuevos_segs
+            # en modo escaneo, un cable horizontal muy corto entre dos cajas contiguas (p. ej.
+            # DFF -> NOT a 12 px) queda comido al borrar ±g_seg de ambos bordes: si banda_seg
+            # tiene tinta horizontal continua entre cb1.x1 y cb2.x0, rescatar ese tramo
+            for cb1 in cajas_b:
+                for cb2 in cajas_b:
+                    gap = cb2.x0 - cb1.x1
+                    if not (0 < gap <= 4 * g_seg):
+                        continue
+                    y_lo = max(cb1.y0, cb2.y0) + g_seg
+                    y_hi = min(cb1.y1, cb2.y1) - g_seg
+                    if y_lo >= y_hi:
+                        continue
+                    tira_c = banda_seg[y_lo:y_hi, cb1.x1:cb2.x0]
+                    if not tira_c.size:
+                        continue
+                    filas_ok = np.where(tira_c.mean(axis=1) >= 0.30)[0]
+                    if filas_ok.size and filas_ok.size <= 3 * g_seg and int(filas_ok[-1] - filas_ok[0]) <= 3 * g_seg:
+                        yc = y_lo + int(np.median(filas_ok))
+                        if not any(abs((s.y0 + s.y1) // 2 - yc) <= g_seg
+                                   and s.x0 <= cb1.x1 + g_seg and s.x1 >= cb2.x0 - g_seg
+                                   for s in segs if abs(s.y1 - s.y0) <= g_seg):
+                            segs.append(Segmento(cb1.x1, yc, cb2.x0, yc))
+            # en modo escaneo, un tramo vertical corto con vaivén de 1 px puede quedar partido por la
+            # apertura vertical (largo_v=2*g_seg+2): si dos extremos horizontales alineados en x tienen
+            # tinta continua vertical en sin_seg (>=90 % de filas) fuera de bordes de marcos/cuerpos,
+            # rescatar ese segmento vertical
+            hs = [s for s in segs if abs(s.y1 - s.y0) <= g_seg]
+            vs = [s for s in segs if abs(s.x1 - s.x0) <= g_seg]
+            rescatados: list[Segmento] = []
+            for i_h, a in enumerate(hs):
+                ya = (a.y0 + a.y1) // 2
+                for b_h in hs[i_h + 1:]:
+                    yb = (b_h.y0 + b_h.y1) // 2
+                    y_top, y_bot = (ya, yb) if ya < yb else (yb, ya)
+                    if not (2 * g_seg <= y_bot - y_top <= 12 * g_seg):
+                        continue
+                    for xa in (a.x0, a.x1):
+                        for xb in (b_h.x0, b_h.x1):
+                            if abs(xa - xb) > g_seg:
+                                continue
+                            xm = (xa + xb) // 2
+                            if any(cb.x0 - g_seg - 2 <= xm <= cb.x1 + g_seg + 2
+                                   and cb.y0 - g_seg <= y_bot and y_top <= cb.y1 + g_seg
+                                   for cb in cajas_b):
+                                continue
+                            if any(abs((v.x0 + v.x1) // 2 - xm) <= g_seg
+                                   and v.y0 <= y_top + g_seg and v.y1 >= y_bot - g_seg
+                                   for v in vs + rescatados):
+                                continue
+                            tira_v = sin_seg[y_top:y_bot, max(0, xm - g):xm + g + 1]
+                            if tira_v.size and tira_v.any(axis=1).mean() >= 0.90:
+                                rescatados.append(Segmento(xm, y_top, xm, y_bot))
+            segs.extend(rescatados)
     else:
         segs = _segmentos(sin_marcos, g, largo=max(g + 3, 6), largo_v=max(2 * g + 2, 6), anillos=anillos, puntos=puntos)
     constantes = _constantes(bc, segs, g) if es_cuerpo is not None else []

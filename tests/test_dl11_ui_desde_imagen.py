@@ -186,6 +186,16 @@ def test_tabla_de_varias_salidas_elige_la_salida(vista):
 # -- hilo, cancelación y dependencias ---------------------------------------------------------
 
 def _falso_tesseract(tmp_path, cuerpo):
+    if os.name == "nt":
+        ruta = tmp_path / "tesseract.cmd"
+        segs = cuerpo.strip().split()[1] if cuerpo.strip().startswith("sleep ") else "0"
+        ruta.write_text(
+            "@echo off\r\n"
+            'if "%~1"=="--list-langs" (echo List& echo eng& exit /b 0)\r\n'
+            f'"{sys.executable}" -c "import time; time.sleep({segs})"\r\n',
+            encoding="utf-8",
+        )
+        return str(ruta)
     ruta = tmp_path / "tesseract"
     ruta.write_text('#!/bin/sh\nif [ "$1" = "--list-langs" ]; then printf "List\\neng\\n"; '
                     "exit 0; fi\n" + cuerpo + "\n")
@@ -233,14 +243,25 @@ def test_sin_tesseract_lo_dice(qtbot, tmp_path, monkeypatch):
 
 # -- OCR real ----------------------------------------------------------------------------------
 
+def _fuente_sans() -> str:
+    cands = ["/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]
+    try:
+        import matplotlib
+        cands.append(str(Path(matplotlib.__file__).parent / "mpl-data" / "fonts" / "ttf" / "DejaVuSans.ttf"))
+    except Exception:
+        pass
+    cands.append("C:/Windows/Fonts/arial.ttf")
+    return next((c for c in cands if os.path.isfile(c)), cands[0])
+
+
 def _vision_o_salta():
     falta = LI.falta()
     try:
         import PIL  # noqa: F401
     except ImportError:
         falta.append("Pillow")
-    if not os.path.isfile("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"):
-        falta.append("fuente DejaVu Sans")
+    if not os.path.isfile(_fuente_sans()):
+        falta.append("fuente sans")
     if falta:
         if EXIGIDO:
             pytest.fail("; ".join(falta))
@@ -254,7 +275,7 @@ def test_de_la_imagen_al_algebra_con_ocr_real(vista, qtbot):
     rng = random.Random(7)
     e = _al_azar(rng, 2)
     chars, barras, texto = _maqueta(e)
-    vista.cargar_datos(_expresion(chars, barras, "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"))
+    vista.cargar_datos(_expresion(chars, barras, _fuente_sans()))
     vista.tipo.setCurrentIndex(vista.tipo.findData("expresion"))
     _leer(vista, qtbot)
     r = vista._resultado
@@ -377,7 +398,7 @@ def test_enderezar_desde_la_pestana(vista, qtbot):
     import numpy as np
     from PIL import Image
     from test_dl11_vision import _expresion
-    png = _expresion(list("F=A+B"), [], "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
+    png = _expresion(list("F=A+B"), [], _fuente_sans())
     vista.cargar_datos(png)
     assert vista.enderezar() == 0.0 and "horizontales" in vista.estado.text()
     girada = np.array(Image.open(io.BytesIO(png)).rotate(7, expand=True, fillcolor=255))

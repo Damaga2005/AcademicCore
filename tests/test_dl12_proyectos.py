@@ -450,7 +450,7 @@ def test_recuperacion_tras_matar_el_proceso_a_mitad(tmp_path):
                              stdout=subprocess.PIPE, env=env)
         assert p.stdout.readline().strip() == b"listo"
         time.sleep(rng.uniform(0.05, 0.6))
-        p.send_signal(signal.SIGKILL)
+        p.kill()
         p.wait()
         cx = sqlite3.connect(ruta)
         assert cx.execute("PRAGMA integrity_check").fetchone()[0] == "ok"

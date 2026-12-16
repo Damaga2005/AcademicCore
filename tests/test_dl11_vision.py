@@ -40,10 +40,39 @@ from academic_core.errors import InfrastructureError
 
 EXIGIDO = "tesseract" in os.environ.get("ACADEMICCORE_EXIGIR_EXTERNOS", "").split(",")
 
+def _mpl_fuente(nombre: str) -> str:
+    try:
+        import matplotlib
+        return str(Path(matplotlib.__file__).parent / "mpl-data" / "fonts" / "ttf" / nombre)
+    except Exception:
+        return ""
+
+
+def _primera_fuente(*candidatas: str) -> str:
+    for c in candidatas:
+        if c and os.path.isfile(c):
+            return c
+    return candidatas[0]
+
+
 FUENTES = {
-    "mono": "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
-    "sans": "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-    "serif": "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf",
+    "mono": _primera_fuente(
+        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+        _mpl_fuente("DejaVuSansMono.ttf"),
+        "C:/Windows/Fonts/consola.ttf",
+    ),
+    "sans": _primera_fuente(
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        _mpl_fuente("DejaVuSans.ttf"),
+        "C:/Windows/Fonts/arial.ttf",
+    ),
+    "serif": _primera_fuente(
+        "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf",
+        _mpl_fuente("DejaVuSerif.ttf"),
+        "C:/Windows/Fonts/times.ttf",
+    ),
 }
 N_EXPRESIONES = 20        # por fuente
 
@@ -218,6 +247,22 @@ def test_tablas_dibujadas(estilo, semilla, vision):
 # -- cancelación, tiempo máximo, dependencias ----------------------------------------------------
 
 def _falso_tesseract(tmp_path, cuerpo: str, idiomas="eng") -> str:
+    if os.name == "nt":
+        ruta = tmp_path / "tesseract.cmd"
+        if cuerpo.strip().startswith("sleep "):
+            segs = cuerpo.strip().split()[1]
+            cmd_cuerpo = f'"{sys.executable}" -c "import time; time.sleep({segs})"'
+        elif "exit 3" in cuerpo:
+            cmd_cuerpo = 'echo roto 1>&2\r\nexit /b 3'
+        else:
+            cmd_cuerpo = "exit /b 0"
+        ruta.write_text(
+            "@echo off\r\n"
+            f'if "%~1"=="--list-langs" (echo List& echo {idiomas}& exit /b 0)\r\n'
+            + cmd_cuerpo + "\r\n",
+            encoding="utf-8",
+        )
+        return str(ruta)
     ruta = tmp_path / "tesseract"
     ruta.write_text("#!/bin/sh\n"
                     f'if [ "$1" = "--list-langs" ]; then printf "List\\n{idiomas}\\n"; exit 0; fi\n'

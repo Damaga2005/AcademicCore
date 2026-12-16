@@ -680,7 +680,7 @@ la prueba falla para cambiarlo a mano.
 | mapas de Karnaugh impresos | 62 | 58 | 93,5 % | llega |
 | esquemas de puertas impresos | 50 | 42 | 84,0 % | llega |
 | esquemas a mano fotografiados | 4 | 4 | 100,0 % | llega |
-| esquemas secuenciales impresos | 9 | 4 | 44,4 % | no llega |
+| esquemas secuenciales impresos | 11 | 7 | 63,6 % | no llega |
 | esquemas impresos sin ajustar (informativo) | 8 | 6 | 75,0 % |
 | mapas UW CSE 369, primera pasada sin ajustar (informativo) | 18 | 16 | 88,9 % |
 | tablas UW CSE 369 (Quiz 2), primera pasada sin ajustar (informativo) | 17 | 0 | 0,0 % |
@@ -1854,6 +1854,65 @@ del contorno del pentagono no son libres y el cable de «x» queda partido por e
 borde inferior del pentagono de clk toca su zona). 3.2 sigue «sin soporte» (rectangulo
 de (162,184) sin entender). Secuenciales: 4/9 (44,4 %) tras catalogar ambos; no llega. La bateria completa posterior mostro 2 regresiones en el reservado 9 (LSU P3b-mux8 y Toronto Q6ii-b, atribuidas a una relajacion de junto ya revertida); queda pendiente de re-verificacion tras la reversion.
 
+## 3.44 Cierre §13.6 (diagramas de estados y cronogramas), §13.4 (edición en superposición) y correcciones de regresión/Windows (2026-12-16)
+
+- **Diagramas de estados desde imagen (§13.6)**: dominio puro `domain/digital/lectura_diagrama_estados.py` (sin `float`, Moore y Mealy, validación con `seq.fsm.diagnosticar`/`desde_arcos`, borrador editable si falta alguna transición y texto canónico `seq/texto.py`), visión local `infrastructure/vision_diagrama_estados.py` (círculos, doble círculo inicial, barra divisoria Moore, flechas, autobucles, sentido por densidad de punta y OCR de etiquetas), integración `leer_imagen(..., "diagrama_estados")` y envío directo a «Secuencial» (`enviar_fsm`). Pruebas: `tests/test_dl11_diagrama_estados.py` (dominio, imagen sintética con OCR real frente a `fsm.distinguir` y UI). No medido aún sobre exámenes oficiales externos.
+- **Cronogramas / formas de onda desde imagen (§13.6)**: dominio puro `domain/digital/lectura_cronograma.py` (niveles `0`/`1`/`X`/`Z`, CSV editable y conversión `a_vectores()` para banco de pruebas con indiferentes `None`), visión local `infrastructure/vision_cronograma.py` (bandas horizontales, separación de nombres por OCR, estimación de paso temporal y muestreo por terciles), integración `leer_imagen(..., "cronograma")` y envío directo a «Comprobación» en modo CSV (`enviar_cronograma`). Pruebas: `tests/test_dl11_cronograma.py` (dominio, imagen sintética con OCR real y UI). No medido aún sobre exámenes oficiales externos.
+- **Edición directa sobre la superposición (§13.4 paso 4)**: `Lienzo` en `ui/digital_desde_imagen_view.py` emite `elemento_pulsado(indice)` al pulsar una caja y resalta la selección; `DigitalDesdeImagenView.corregir_elemento()` actualiza el elemento, retira la marca dudosa y propaga la corrección al borrador editable.
+- **Correcciones de regresión y portabilidad**:
+  - Revertido el ensanchado asimétrico en `_unidos` (`lectura_esquema.py`) introducido en `6616e82f` que rompía `test_trazo_suelto_que_cruza_un_cable_falla_cerrado` (`test_dl11_esquema.py`: 138/138 en verde).
+  - Eliminados los literales y llamadas `float` preexistentes en `lectura_esquema.py` sustituyéndolos por aritmética exacta (`int`/`Fraction`), recuperando `test_paquete_digital_puro_y_sin_float` en verde.
+  - Corregida la captura de `V.Cancelado` en `digital_lectura_imagen.py` (era subclase de `InfrastructureError` y quedaba tragada al cancelar `leer_expresion`; `test_dl11_ui_desde_imagen.py`: 22/22 en verde).
+  - Guarda geométrica de esquinas en `_anillos` (`vision_esquema.py`) para no confundir el rectángulo de cables adyacentes de un biestable con una burbuja (`test_biestable_del_editor_con_asincronas_desde_imagen`: 4/4 en verde).
+  - Portabilidad Windows en pruebas DL-11 (fuentes DejaVu de `matplotlib` como respaldo y `_falso_tesseract` `.cmd` en Windows) y añadidas las dos claves inglesas preexistentes que faltaban (`dd.lectura.cabecera_grupo`, `dd.esquema.rotulo_suelto`) junto con todas las nuevas claves ES/EN (`test_dl13_idioma_en.py`, `test_dl13_todas_las_plantillas.py`, `test_dl13_textos_regional.py`, `test_dl13_accesibilidad_idioma.py` en verde).
+  - Mejoras generales del lector de esquemas verificadas contra las fuentes reales de ETSETB (`DD_ExF_23ps.pdf` para R11 y `Libro DD.pdf` para R16): detección de conectores de puerto pentagonales vacíos (`_puertos_pentagonales`), filtro de `cuerpos` cuyo centro cae dentro de un `marco`, guarda de histograma para distinguir rellenos grises planos vectoriales de escaneos reales, radio de punto de unión en `_unidos` y anotaciones sueltas de red interior (`D0`/`D1`). Verificado en local con los PDF reales: `test_dl11_esquema.py` + `reservado11` + `reservado16` + `umbral_aceptacion` → **150 passed, 1 xfailed, 0 failed** (R11 `upc23psM` coincide; R16 `3.1` y `3.2` siguen `sin_soporte`). Secuenciales impresos permanece en 4/9 (44,4 %).
+
+## 3.45 Refuerzo genérico del motor OCR/visión (tablas, Karnaugh, esquemas, estados y cronogramas) y validación oficial ETSETB §13.6 (2026-12-16)
+
+- **Motor OCR genérico (`infrastructure/vision.py`)**:
+  - `texto_de_celdas`: conserva el antialiasing en escala de grises dentro de una máscara dilatada 1 px (en lugar de binarizar duro a 0/255), añade respaldo multi-PSM (`10/8/7` para un símbolo, `7/6` para varios) y reducción de escala cuando una celda de alta resolución supera `1,5 × ALTO_TEXTO_OCR`.
+  - `esquina` (mapas de Karnaugh): admite cabeceras con dígitos/subíndices y minúsculas (`_LETRAS_Y_CIFRAS`) cuando el modo solo mayúsculas pierde caracteres.
+  - `filas_de_texto` (tablas sin rejilla): respaldo `psm=8` también en el cuerpo cuando `psm=10` no devuelve glifo.
+- **Visión de diagramas de estados y cronogramas (`vision_diagrama_estados.py`, `vision_cronograma.py`)**:
+  - `vision_diagrama_estados.py`: descarta autobucles pequeños que intersecan un círculo de estado mayor, normaliza fondos coloreados/sombreados dentro de los estados contra su mediana local, elimina restos del borde en estados elípticos, aplica `V.subindice` para nombres con subíndice numérico (`S₀`, `S₁`, `S₂`) y dilata 1 px las etiquetas de transición para preservar antialiasing.
+  - `vision_cronograma.py`: estima el paso temporal con mediana global cuando un flanco asíncrono aislado (`nrst`) produce un intervalo muy inferior al paso dominante, y marca como dudoso (`S{k}`, confianza 0) cualquier nombre de señal leído sin letra inicial (`zB` → `23`) en lugar de abortar todo el cronograma.
+- **Visión de esquemas (`vision_esquema.py`, `lectura_esquema.py`)**:
+  - Ajustada la guarda de 4 esquinas en `_anillos` a ventana `±1 px` (`test_anillo_grande` y los 4 casos de asíncronas en verde), filtro de guiones planos de recuadros discontinuos en `_rotulos` (reduce ~3× el tiempo en escaneos con marco discontinuo), puente de borde escaneado verificado con tinta real en `banda_seg` (`sin_seg` con `g_seg > g`), conservación de cabos de cable de baja confianza junto a puertos y tolerancia de anotaciones sueltas de red interna (`Q0`/`Q1`) cuando el esquema ya usa terminales recuadrados/pentagonales.
+- **Validación oficial ETSETB §13.6 (`tests/test_dl11_validacion_oficial_estado_cronograma.py`)**:
+  - Verificada por SHA-256 sobre 4 exámenes oficiales resueltos de ETSETB (`DD_ExF_24ts.pdf`, `DD_ExF_23ts.pdf`, `DD_ExF_QT25.pdf`, `DD_Control_2026ts_v8.pdf`): **3/3 cronogramas oficiales** leídos sin error (`24ts P3b`, `23ts P2b` con fallo cerrado `X` en desconocidos `-`, `QT25 P3b`) y **1 diagrama de estados oficial** (`DD_Control_2026ts Figura 2`, 3 estados distintos, `inicial=0` por flecha `nrst`, 6 arcos detectados; catalogado honestamente como `sin_soporte` porque el arco `0/1` toca la curva y falla cerrado).
+- **Verificación local completa (Windows, Python 3.14, Tesseract 5.4, Poppler 26.09, sin CI)**:
+  - `test_dl11_esquema.py` + `reservado11` + `reservado16` + `validacion_oficial_estado_cronograma` + `umbral_aceptacion` + `diagrama_estados` + `cronograma` + `test_paquete_digital_puro_y_sin_float` + `test_dl13_textos_regional.py` + `test_dl13_idioma_en.py` + `test_dl13_todas_las_plantillas.py` + `test_architecture.py`: **269 passed, 1 xfailed, 0 failed, 0 skipped**.
+  - `test_dl11_vision.py::test_anillo_grande` + `test_dl11_esquema_msi.py` (asíncronas): **5 passed, 0 failed**.
+  - `test_dl11_lectura.py` + `test_dl11_karnaugh.py` + `test_dl11_vision.py` (`not sin_errores_silenciosos`): **366+ passed, 0 failed** tras corregir `_anillos`.
+
+## 3.46 Rescate de tramos verticales escaneados (R16 3.1 coincide) y soporte genérico de desmultiplexores 1:2ⁿ en trapecio (2026-12-16)
+
+- **Rescate de tramos verticales en escaneos (`vision_esquema.py`)**:
+  - En modo escaneo (`sin_seg` con `g_seg > g`), los marcos y cuerpos se borran con margen `±g_seg` (evitando restos del borde grueso adaptativo junto a pines como `G5`/`clk`) mientras el puente verificado con tinta en `banda_seg` devuelve los cables reales a `caja ± g`.
+  - Rescate de tramos verticales cortos con vaivén de 1 px entre dos extremos horizontales alineados fuera de bordes de marcos/cuerpos cuando `sin_seg` tiene tinta vertical continua (`>= 90 %` de filas).
+  - Nombres de estado en `lectura_esquema.py`: detecta etiquetas de estado tanto encima como debajo del pin `Q` o centradas sobre la caja del biestable (`Q0`/`Q1`/`S0..S3`), evitando quedar bloqueadas por `rotulo_suelto` previos.
+  - Resultado en **R16 (`Libro DD.pdf` p. 13)**: `etsetb-dd-3.1-mealy2dff` pasa a **`coincide`** con las ecuaciones oficiales exactas (`Q1⁺ = Q1·x + Q0·x`, `Q0⁺ = Q1'·Q0'·x`, `Z = Q1·x`). Secuenciales impresos sube de 4/9 (44,4 %) a **5/9 (55,6 %)**.
+- **Desmultiplexores 1:2ⁿ en trapecio abiertos a la derecha (`lectura_esquema.py`, `textos_digital_en.py`)**:
+  - Implementados `_demux_lados`, `_demux_dibujado`, `_demux_por_forma` y `_codigos_dentro_demux` (espejo de `MUX`, multi-salida como `decodificador`), expandiendo cada salida `i` a `AND(D, mintérmino_i(S))` con respeto a los códigos leídos dentro del trapecio (`0`/`1`, incluso invertidos). Claves i18n `dd.esquema.demux_pines` y `dd.esquema.demux_leido` registradas en ES y EN.
+  - Pruebas unitarias en `tests/test_dl11_esquema_msi.py` (`test_demux_1a2_trapecio_abierto_a_la_derecha`, `test_demux_1a2_con_codigos_invertidos`) y validación oficial **primera pasada sin ajustar** sobre `DD_ExF_QT25.pdf` p. 11 P3a (4 biestables D one-hot + 2 DEMUX 1:2) en `tests/test_dl11_validacion_oficial_estado_cronograma.py`: **coincide en primera pasada** (`error: None`, 4 estados one-hot y 2 DEMUX expandidos).
+- **Lectura completa de R16 `3.2` (`etsetb-dd-3.2-onehot3dff`, `Libro DD.pdf` p. 13) y mejoras genéricas asociadas (`vision_esquema.py`, `lectura_esquema.py`)**:
+  - `_texto_por_piezas`: umbral clásico `< 128` primero sobre fondo blanco nítido (conservando primas `'` de 2 px en Windows), con respaldo Otsu cuando falla o no produce pines válidos (`_NOMBRE_PIN`) o sobre fondos sombreados/coloreados, seguimiento de columnas de borde borradas (`borde_izq`) y reducción de glifos duplicados (`QO` → `Q`).
+  - `_rotulos` + `sin_seg`: descarte de trazos verticales finos (`w <= 2g+1, h >= 3w`), umbral de valle `0,20 · máx` para subíndices pegados (`z0` → `Z0`), lectura de subíndices en recorte gris con estiramiento de contraste (`[mín, p90] → [0, 255]`), borrado selectivo de etiquetas multicomponente sin destruir codos de cable de 1 componente, rescate de tramos horizontales cortos entre cajas contiguas (`DFF → NOT`) y prioridad izquierda/arriba sobre derecha en `_puertos_pentagonales`.
+  - `lectura_esquema.py`: inferencia de orden invertido con códigos parciales en `demux`, estados complementados (`DFF → NOT → Q0`, reutilizando `invertidos`), invariante vertical en `_mux_por_forma`, guarda de pin circular de Logisim, burbujas en `cajas` de `_redes` y limpieza de `salida_de` para `rotulo_suelto`.
+  - Resultado en **R16 `3.2`**: pasa de `sin_soporte` a **`discrepa` marcada (`error=None`, `revisar=True`, `xfail` estricto)**: las 5 ecuaciones (`Q0⁺`, `Q1⁺`, `G10⁺`, `Z0`, `Z1`) coinciden 100 % con `TABLA32` oficial (p. 109); el único desajuste es el subíndice `2` de `Q2`, cuya barra inferior está borrada en el escaneo (queda `G10` marcado para revisión, nunca silencioso). En `DD_ExF_24ts.pdf` p. 7 P3a el respaldo Otsu desbloquea las 4 cajas azules de biestable y el fallo cerrado avanza a terminales de salida sin conectar.
+  - Verificación local (Windows, Python 3.14, Tesseract 5.4, Poppler 26.09, sin CI): `test_dl11_validacion_oficial_reservado16.py` + `test_dl11_validacion_oficial_estado_cronograma.py` + `test_dl11_umbral_aceptacion.py` + `test_dl11_esquema.py` + `test_dl11_esquema_msi.py` + `test_dl0_boolean.py -k "not slow"`: **403 passed, 2 xfailed, 0 failed, 0 skipped**.
+
+## 3.47 Reservado 17 (ETSETB secuenciales vectoriales: QT25 P3a y 24ts P3a) y diagrama de estados oficial `ctrl26t Fig 2` (2026-12-16)
+
+- **Diagrama de estados oficial (`vision_diagrama_estados.py`, `test_dl11_validacion_oficial_estado_cronograma.py`)**:
+  - Cuando una etiqueta Mealy empieza o termina por `/` (porque algún dígito toca la curva del arco), se ensancha la ventana horizontalmente en escala de grises (`±0,8 · alto`) recortando 2 px del borde de contacto y se relee con `psm=7`: recupera `0/1` al 93,8 % en `DD_Control_2026ts Fig 2` (3 estados, `inicial=0`, 6/6 transiciones Mealy exactas; pasa de `sin_soporte` a **`coincide`**).
+- **Reservado 17 (`tests/test_dl11_validacion_oficial_reservado17.py`, `vision_esquema.py`, `lectura_esquema.py`)**:
+  - Borrado de marcos en `sin_marcos` ampliado a `±(g+2)` (evita que bordes en negrita de biestables vectoriales cortocircuiten `D` con `clk`), emparejamiento direccional de puertos pentagonales (entrada/salida según el lado con cable, exigiendo letra inicial y admitiendo rótulos debajo), burbuja directa sobre `Q` de biestable (`negada[k]`), guarda sin burbuja en `asinc_de` (`abs(y - borde) <= t`) y umbral de `Q'` inferior acotado al tercio inferior (`centro + alto // 6`).
+  - Dos casos oficiales verificados contra sus tablas oficiales (`TABLA_QT25` y `TABLA_24TS`):
+    - `etsetb-qt25-p3a-onehot4dff` (`DD_ExF_QT25.pdf` p. 11): **`coincide`** en primera pasada sin ajustar (4 DFF *one-hot* + 2 DEMUX 1:2 + 3 salidas `RST`, `LD`, `Ck`).
+    - `etsetb-24ts-p3a-onehot2dff` (`DD_ExF_24ts.pdf` p. 7): **`coincide`** tras ajustes (2 DFF *one-hot* `Espera`/`Opera` con burbuja en `Q` + 2 DEMUX 1:2 + 6 salidas `LDX`, `LDY`, `CL`, `CEY`, `LD`, `F1`).
+  - Con R17, **esquemas secuenciales impresos** sube de `5/9` (55,6 %) a **`7/11` (63,6 %)**; R8 (UCI) no pudo descargarse en local por timeout de `cecs.uci.edu`.
+
 ## 4. Lo que NO está demostrado (ni hecho)
 
 - **Latches, biestables y multiplexores 2ⁿ:1 en esquemas** (§3.16): 0 de 6 ejercicios
@@ -1884,7 +1943,9 @@ de (162,184) sin entender). Secuenciales: 4/9 (44,4 %) tras catalogar ambos; no 
   reservados 9 a 11 (AND/OR de 2–3 entradas leídas, §3.17–§3.19). «0 silenciosos» es lo medido en 150 lecturas, no una garantía: un nombre mal leído
   con confianza alta (p. ej. «out1» → «outl») sale sin marca; el nombre lo revisa la
   persona. La burbuja por tamaño supone el estilo de esta app (punto de pin a la salida).
-  Diagramas de estados y cronogramas (§13.6): **sin empezar**.
+  Diagramas de estados y cronogramas (§13.6): implementados en dominio, visión local y UI
+  (§3.44), probados con imágenes sintéticas y OCR real; aún sin corpus de exámenes oficiales
+  externos.
 - **Tablas de verdad con nombres de varias letras o con subíndice** (`PS`, `In₁`): 17 tablas
   oficiales de UW CSE 369 (§3.9), todas usadas para ajustar (0 de 17 sin ajustar); siempre
   salen para revisar, con los nombres cambiados por letras.
@@ -1901,10 +1962,10 @@ de (162,184) sin entender). Secuenciales: 4/9 (44,4 %) tras catalogar ambos; no 
   «L» se confunden con códigos (salen con confianza 0). En el sintético, el estilo
   «cabecera dentro» depende de leer la esquina con diagonal (§1.3). Ollama: medido aparte y no
   usado (§1.5).
-- **Interfaz**: la barra es de actividad, sin porcentaje (Tesseract no da progreso). Probada
-  solo offscreen (sin pantalla real ni lector de pantalla). Las cajas superpuestas no son
-  editables (se corrige en el texto o la tabla). La imagen preparada ya no lleva el diseño
-  incrustado (opción E): esas imágenes se leen sin prepararlas.
+- **Interfaz**: la barra muestra porcentaje por fases (DL-13 corte 15). Probada sin lector de
+  pantalla real. Las cajas superpuestas se pueden seleccionar y corregir directamente sobre la
+  imagen (§3.44), además de editar el borrador textual o tabular. La imagen preparada ya no lleva
+  el diseño incrustado (opción E): esas imágenes se leen sin prepararlas.
 - **Fotos reales: no medidas.** Solo «fotos» sintéticas (§1.2), con un modelo de cámara
   propio; una foto de verdad (sombras, curvatura de la hoja, enfoque, otras tintas) puede
   comportarse distinto. Las tablas fotografiadas casi nunca se leen bien. La propuesta de

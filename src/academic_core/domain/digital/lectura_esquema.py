@@ -66,6 +66,8 @@ TEXTOS = {
     "dd.esquema.cuerpo_sin_entender": "no se entiende la forma de ({x}, {y}): no es una puerta AND, OR, XOR ni NOT",
     "dd.esquema.pin_sin_nombre": "el pin de ({x}, {y}) no tiene un único nombre encima",
     "dd.esquema.mux_pines": "el multiplexor de ({x}, {y}) tiene {n} entradas de datos con cable; se esperaban 2, 4 u 8 y una selección por bit",
+    "dd.esquema.demux_pines": "el desmultiplexor de ({x}, {y}) tiene {n} entradas y {m} salidas con cable; se esperaba 1 entrada, 2, 4 u 8 salidas y una selección por bit",
+    "dd.esquema.demux_leido": "{g} es un desmultiplexor 1:{m} leído como puertas: entrada {d}, selecciones {s} (de más a menos peso); salidas {sal}",
     "dd.esquema.mux_leido_n": "{g} es un multiplexor {n}:1 leído como puertas: las entradas de datos, de arriba abajo (de 0 a {u}), son {d}; las selecciones, de izquierda a derecha y de más a menos peso, son {s}; comprueba el orden en el dibujo",
     "dd.esquema.mux_leido": "{g} es un multiplexor 2:1 leído como puertas: la entrada 0 (arriba) es {d0}, la 1 (abajo) es {d1} y la selección es {s}; comprueba el orden en el dibujo",
     "dd.esquema.bloque_msi": "hay un bloque «{t}» en ({x}, {y}): el lector de esquemas solo entiende puertas, no bloques MSI",
@@ -408,6 +410,13 @@ def biestable_por_texto(texto: str) -> tuple[str, tuple[str, ...]] | None:
     if len({a.rstrip("'") for a in asincronas}) != len(asincronas):
         return None                       # dos PRE o dos CLR
     palabras = [w for w in todas if pin_asincrono(w) is None]
+    # en escaneos de bajo contraste la cola corta de «Q» se funde con el lazo y el OCR lee
+    # «O» o «0»; solo se admite como «Q» si ya hay reloj y algún pin de dato y no hay otra «Q»
+    if (not any(w in _PIN_Q or _PIN_Q_NUM.fullmatch(w) for w in palabras)
+            and any(w in _PIN_RELOJ for w in palabras)
+            and any(w in _PIN_DATO for w in palabras)
+            and sum(1 for w in palabras if w in ("O", "0")) == 1):
+        palabras = ["Q" if w in ("O", "0") else w for w in palabras]
     if not palabras or not all(w in _PIN_DATO or w in _PIN_RELOJ or w in _PIN_HABILITA or w in _PIN_Q
                                or _PIN_Q_NUM.fullmatch(w) for w in palabras):
         return None
@@ -609,10 +618,15 @@ def _unidos(h: SegmentoE, v: SegmentoE, puntos, t: int, rebasa: tuple[int, int, 
     unión que la visión no reconoció alarga el tramo (medido en MIT 6.004 con un punto
     pequeño); solo se da a un extremo **libre**, que no acaba en otro cable."""
     x, y = v.x0, h.y0
+    # si hay un punto de unión en (x, y), el propio punto puede recortar el arranque del tramo
+    # hasta r + t píxeles (medido: punto (224, 202, r=7) en ETSETB 3.1, res. 16)
+    r_pto = max((r for px, py, r in puntos if abs(px - x) <= r + t and abs(py - y) <= r + t), default=0)
     # la puerta solo se ensancha en los extremos libres (rebasa > 0): un extremo que ya
     # acaba en otro cable no puede rebasar hacia un tercero (medido en el test de hueco)
-    ext = [max(t, rebasa[0]), max(t, rebasa[1]) + (2 * t if ancha and rebasa[1] > 0 else 0),
-           max(t, rebasa[2]) + (2 * t if ancha and rebasa[2] > 0 else 0), max(t, rebasa[3])]
+    ext = [max(t, r_pto + t if r_pto else 0),
+           max(t, rebasa[1], r_pto + t if r_pto else 0) + (2 * t if ancha and rebasa[1] > 0 else 0),
+           max(t, rebasa[2], r_pto + t if r_pto else 0) + (2 * t if ancha and rebasa[2] > 0 else 0),
+           max(t, r_pto + t if r_pto else 0)]
     if not (h.x0 - ext[0] <= x <= h.x1 + ext[1] and v.y0 - ext[2] <= y <= v.y1 + ext[3]):
         return False
     r0, r1, r2, r3 = (max(t, r) for r in rebasa)
@@ -744,27 +758,28 @@ def _redes(segmentos: Sequence[SegmentoE], puntos, t: int, hueco: int | None = N
                 return True
             dax, day = a.x1 - a.x0, a.y1 - a.y0
             dbx, dby = b.x1 - b.x0, b.y1 - b.y0
-            la = max(1.0, (dax * dax + day * day) ** 0.5)
-            lb = max(1.0, (dbx * dbx + dby * dby) ** 0.5)
-            if abs(dax * dby - day * dbx) > 0.17 * la * lb:
+            la2 = max(1, dax * dax + day * day)
+            lb2 = max(1, dbx * dbx + dby * dby)
+            if 10000 * (dax * dby - day * dbx) ** 2 > 289 * la2 * lb2:
                 return False
-            def _dist(p, s):
+            def _lejos(p, s):
                 (x0, y0), (x1, y1) = _extremos(s)
                 dx, dy = x1 - x0, y1 - y0
-                return abs((p[0] - x0) * dy - (p[1] - y0) * dx) / max(1.0, (dx * dx + dy * dy) ** 0.5)
-            if any(_dist(p_, b) > 3 * t for p_ in _extremos(a)) or any(_dist(p_, a) > 3 * t for p_ in _extremos(b)):
+                return ((p[0] - x0) * dy - (p[1] - y0) * dx) ** 2 > (3 * t) ** 2 * max(1, dx * dx + dy * dy)
+            if any(_lejos(p_, b) for p_ in _extremos(a)) or any(_lejos(p_, a) for p_ in _extremos(b)):
                 return False
+            from fractions import Fraction
             def _proy(p, s):
                 (x0, y0), (x1, y1) = _extremos(s)
                 dx, dy = x1 - x0, y1 - y0
-                return ((p[0] - x0) * dx + (p[1] - y0) * dy) / max(1, dx * dx + dy * dy)
+                return Fraction((p[0] - x0) * dx + (p[1] - y0) * dy, max(1, dx * dx + dy * dy))
             pa = sorted(_proy(p_, b) for p_ in _extremos(a))
-            return pa[0] <= 1.1 and pa[1] >= -0.1
+            return pa[0] <= Fraction(11, 10) and pa[1] >= Fraction(-1, 10)
         return any(_dist2_punto_seg(x, y, b) <= (2 * t) ** 2 for x, y in _extremos(a)) or any(
             _dist2_punto_seg(x, y, a) <= (2 * t) ** 2 for x, y in _extremos(b))
 
     def cubre(horizontal: bool, fijo: int, pos: int) -> bool:
-        return any(_horizontal(o) == horizontal and _cerca(o.y0 if horizontal else o.x0, fijo, t // 2)
+        return any(_horizontal(o) == horizontal and _cerca(o.y0 if horizontal else o.x0, fijo, t)
                    and (o.x0 if horizontal else o.y0) <= pos <= (o.x1 if horizontal else o.y1)
                    for o in segmentos)
 
@@ -772,10 +787,12 @@ def _redes(segmentos: Sequence[SegmentoE], puntos, t: int, hueco: int | None = N
         # los dos cables siguen por los dos lados: es un cruce, aunque la visión haya partido
         # uno de ellos justo ahí (medido: el cable que atraviesa un inversor de 16 px que no
         # se reconoció, UW CSE 369 Sp24, se partía en su fondo y se unía a él). Sin punto,
-        # un cruce no une.
+        # un cruce no une. Un rebose de T dentro de «rebasa» (un punto no detectado al final
+        # del cable) no cuenta como continuación del cruce.
         x, y = v.x0, h.y0
-        return (cubre(True, y, x - 2 * t) and cubre(True, y, x + 2 * t)
-                and cubre(False, x, y - 2 * t) and cubre(False, x, y + 2 * t)
+        paso = 2 * t + 2
+        return (cubre(True, y, x - paso) and cubre(True, y, x + paso)
+                and cubre(False, x, y - paso) and cubre(False, x, y + paso)
                 and not _hay_punto(puntos, x, y, t))
 
     # los arcos se marcan antes de unir (medido: Toronto ECE241 2007 Q6(i): el trozo
@@ -807,10 +824,10 @@ def _redes(segmentos: Sequence[SegmentoE], puntos, t: int, hueco: int | None = N
                 ok = i not in u.arcos and j not in u.arcos and _unidos(b, a, puntos, t, (*reb[j], *reb[i]), ancha) and not cruce(b, a)
             elif ha:     # dos horizontales en la misma línea, una partida a lo largo, o un codo
                 ok = (_cerca(a.y0, b.y0, t // 2) and en_linea(a.x0, a.x1, b.x0, b.x1, i, j)) \
-                    or (_cerca(a.y0, b.y0, t) and a.x0 <= b.x1 and b.x0 <= a.x1)
+                    or (_cerca(a.y0, b.y0, t) and a.x0 <= b.x1 + t and b.x0 <= a.x1 + t)
             else:
                 ok = (_cerca(a.x0, b.x0, t // 2) and en_linea(a.y0, a.y1, b.y0, b.y1, i, j)) \
-                    or (_cerca(a.x0, b.x0, t) and a.y0 <= b.y1 and b.y0 <= a.y1)
+                    or (_cerca(a.x0, b.x0, t) and a.y0 <= b.y1 + t and b.y0 <= a.y1 + t)
             if not ok and ha == hb and not _diagonal(a) and not _diagonal(b):
                 ok = puente(i, j)
             if ok:
@@ -822,14 +839,17 @@ def _extremos(s: SegmentoE) -> tuple[tuple[int, int], tuple[int, int]]:
     return (s.x0, s.y0), (s.x1, s.y1)
 
 
-def _dist2_punto_seg(x: int, y: int, s: SegmentoE) -> float:
-    """Distancia² de un punto a un segmento (para acercar una constante dibujada a su cable)."""
+def _dist2_punto_seg(x: int, y: int, s: SegmentoE):
+    """Distancia² exacta (Fraction) de un punto a un segmento (sin float)."""
+    from fractions import Fraction
     dx, dy = s.x1 - s.x0, s.y1 - s.y0
     if dx == 0 and dy == 0:
-        return float((x - s.x0) ** 2 + (y - s.y0) ** 2)
-    t = ((x - s.x0) * dx + (y - s.y0) * dy) / (dx * dx + dy * dy)
-    t = min(1.0, max(0.0, t))
-    return (x - (s.x0 + t * dx)) ** 2 + (y - (s.y0 + t * dy)) ** 2
+        return Fraction((x - s.x0) ** 2 + (y - s.y0) ** 2)
+    t = Fraction((x - s.x0) * dx + (y - s.y0) * dy, dx * dx + dy * dy)
+    t = min(Fraction(1), max(Fraction(0), t))
+    ex = x - (s.x0 + t * dx)
+    ey = y - (s.y0 + t * dy)
+    return ex * ex + ey * ey
 
 
 def _extremos_libres(segmentos: Sequence[SegmentoE], t: int) -> dict[tuple[int, int], tuple[int, int]]:
@@ -1152,11 +1172,108 @@ def _mux_por_forma(segmentos, g, anillos=()):
     verticales = [sg for sg in segmentos if sg.x0 == sg.x1 and sg.y1 - sg.y0 >= 8 * g]
     for li in verticales:
         for ld in sorted((sg for sg in verticales if li.x0 < sg.x0 < li.x0 + 40 * g), key=lambda sg: sg.x0):
-            if not ld.y1 - ld.y0 < li.y1 - li.y0:
+            if not (ld.y1 - ld.y0 < li.y1 - li.y0 and li.y0 - g <= ld.y0 and ld.y1 <= li.y1 + g):
                 continue
             mux = _mux_lados(li, ld, segmentos, g, anillos)
             if mux is not None:
                 salen.append(mux)
+                break
+    return salen
+
+
+def _demux_lados(li: SegmentoE, ld: SegmentoE, segmentos: Sequence[SegmentoE], g: int, anillos=()):
+    """Desmultiplexor 1:2, 1:4 o 1:8 dibujado como trapecio (espejo de :func:`_mux_lados`):
+    lado izquierdo vertical más corto (1 entrada de datos), lado derecho vertical más largo
+    (2, 4 u 8 salidas) y tantas selecciones por abajo o por arriba como bits."""
+    t = 3 * g
+    x0, x1, y0, y1 = li.x0, ld.x0, ld.y0, ld.y1
+    cy = (y0 + y1) // 2
+
+    def _en_burbuja(sg: SegmentoE) -> bool:
+        return any(ax - ar - g <= sg.x0 and sg.x1 <= ax + ar + g
+                   and ay - ar - g <= sg.y0 and sg.y1 <= ay + ar + g
+                   for ax, ay, ar in anillos)
+
+    entrada = [sg for sg in segmentos if _horizontal(sg) and li.y0 <= sg.y0 <= li.y1
+               and sg.x0 < x0 - t and not _en_burbuja(sg)
+               and (abs(sg.x1 - x0) <= t or any(
+                   abs(sg.x1 - (ax - ar)) <= t and abs(sg.y0 - ay) <= ar + t
+                   and ax + ar >= x0 - t - 2 * g for ax, ay, ar in anillos))]
+    ent_u: list[SegmentoE] = []
+    for sg in sorted(entrada, key=lambda s: s.y0):
+        if not ent_u or sg.y0 - ent_u[-1].y0 > 2 * g:
+            ent_u.append(sg)
+    entrada = ent_u
+
+    salidas = [sg for sg in segmentos if _horizontal(sg) and y0 < sg.y0 < y1
+               and sg.x1 > x1 + t and not _en_burbuja(sg)
+               and abs(sg.x0 - x1) <= t]
+    sal_u: list[SegmentoE] = []
+    for sg in sorted(salidas, key=lambda s: s.y0):
+        if not sal_u or sg.y0 - sal_u[-1].y0 > 2 * g:
+            sal_u.append(sg)
+    salidas = sal_u
+
+    abajo = [sg for sg in segmentos if sg.x0 == sg.x1 and x0 + g < sg.x0 < x1 - g
+             and cy <= sg.y0 <= y1 + t and sg.y1 > y1]
+    arriba = [sg for sg in segmentos if sg.x0 == sg.x1 and x0 + g < sg.x0 < x1 - g
+              and y0 - t <= sg.y1 <= cy and sg.y0 < y0]
+    bits = {2: 1, 4: 2, 8: 3}.get(len(salidas))
+    if bits is None or len(entrada) != 1 or (abajo and arriba) or len(abajo) + len(arriba) != bits:
+        return None
+    sels = sorted(abajo + arriba, key=lambda sg: sg.x0)
+    dentro = [sg for sg in segmentos if x0 - 3 * g <= sg.x0 and sg.x1 <= x1 + 3 * g and y0 - 3 * g <= sg.y0
+              and sg.y1 <= y1 + 3 * g and sg is not li and sg is not ld and sg not in sels]
+    return (x0, y0, x1, y1), [li, ld, *dentro], sels, bool(arriba)
+
+
+def _codigos_dentro_demux(rotulos: Sequence[RotuloE], caja, bits: int, umbral: int = 0):
+    """Rótulos de un desmultiplexor dentro de su caja: códigos de salida (mitad derecha) y selecciones."""
+    x0, y0, x1, y1 = caja
+    salidas, sels = [], []
+    for ro in rotulos:
+        cx, cy = (ro.x0 + ro.x1) // 2, (ro.y0 + ro.y1) // 2
+        if not (x0 <= cx <= x1 and y0 <= cy <= y1):
+            continue
+        v = _valor_codigo(ro.texto, bits) if _CODIGO.match(_cifras(ro.texto)) else None
+        if v is not None and not ro.texto.strip().isdigit() and ro.confianza < umbral:
+            v = None
+        ms = _PIN_SEL.match(ro.texto.strip())
+        if v is not None and 2 * cx >= x0 + x1:
+            salidas.append((cy, v, max(1, ro.y1 - ro.y0)))
+        elif ms:
+            sels.append((cx, int(ms.group(1)), max(1, ro.y1 - ro.y0)))
+    return salidas, sels
+
+
+def _demux_dibujado(ro: RotuloE, segmentos: Sequence[SegmentoE], g: int, anillos=()):
+    """Desmultiplexor 1:2, 1:4 o 1:8 dibujado como trapecio alrededor del rótulo «DEMUX»/«DMUX»."""
+    cx, cy = (ro.x0 + ro.x1) // 2, (ro.y0 + ro.y1) // 2
+    izq = [sg for sg in segmentos if sg.x0 == sg.x1 and sg.x0 < cx and sg.y0 < cy < sg.y1]
+    der = [sg for sg in segmentos if sg.x0 == sg.x1 and sg.x0 > cx and sg.y0 < cy < sg.y1]
+    for ld in sorted(der, key=lambda sg: sg.x0 - cx):
+        for li in sorted(izq, key=lambda sg: cx - sg.x0):
+            if li.y1 - li.y0 >= ld.y1 - ld.y0:
+                continue
+            dmx = _demux_lados(li, ld, segmentos, g, anillos)
+            if dmx is not None:
+                return dmx
+    return None
+
+
+def _demux_por_forma(segmentos, g, anillos=()):
+    """Desmultiplexores 1:2, 1:4 o 1:8 sin texto «DEMUX» reconocidos por su trapecio abierto a la derecha."""
+    salen = []
+    verticales = [sg for sg in segmentos if sg.x0 == sg.x1 and sg.y1 - sg.y0 >= 6 * g]
+    for ld in verticales:
+        if ld.y1 - ld.y0 < 8 * g:
+            continue
+        for li in sorted((sg for sg in verticales if ld.x0 - 40 * g < sg.x0 < ld.x0), key=lambda sg: -sg.x0):
+            if not (li.y1 - li.y0 < ld.y1 - ld.y0 and ld.y0 <= li.y0 + 2 * g and li.y1 <= ld.y1 + 2 * g):
+                continue
+            dmx = _demux_lados(li, ld, segmentos, g, anillos)
+            if dmx is not None:
+                salen.append(dmx)
                 break
     return salen
 
@@ -1197,8 +1314,20 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
     # otra forma, otro bloque o algo que no cuadre, falla cerrado con su motivo
     segmentos = list(segmentos)
     muxes: list[tuple[tuple[int, int, int, int], list[SegmentoE], bool, tuple]] = []
+    demuxes: list[tuple[tuple[int, int, int, int], list[SegmentoE], bool, tuple]] = []
     for ro in list(rotulos):
         if ro.texto.upper() not in _BLOQUES_MSI:
+            continue
+        if ro.texto.upper() in ("DEMUX", "DMUX"):
+            dmx = _demux_dibujado(ro, segmentos, g, anillos)
+            if dmx is None:
+                return LecturaEsquema(error=_m("dd.esquema.bloque_msi", t=ro.texto, x=ro.x0, y=ro.y0))
+            caja, contorno, sels, arriba = dmx
+            segmentos = [sg for sg in segmentos if sg not in contorno]
+            cods = _codigos_dentro_demux(rotulos, caja, len(sels), umbral)
+            rotulos = [o for o in rotulos if not (caja[0] <= (o.x0 + o.x1) // 2 <= caja[2]
+                                                  and caja[1] <= (o.y0 + o.y1) // 2 <= caja[3])]
+            demuxes.append((caja, sels, arriba, cods))
             continue
         mux = _mux_dibujado(ro, segmentos, g, anillos) if ro.texto.upper() == "MUX" else None
         if mux is None:
@@ -1229,6 +1358,14 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
         rotulos = [o for o in rotulos if not (caja[0] <= (o.x0 + o.x1) // 2 <= caja[2]
                                               and caja[1] <= (o.y0 + o.y1) // 2 <= caja[3])]
         muxes.append((caja, sels, arriba, cods))
+    for caja, contorno, sels, arriba in _demux_por_forma(segmentos, g, anillos):
+        if any(c[0] == caja for c in demuxes) or any(c[0] == caja for c in muxes):
+            continue
+        segmentos = [sg for sg in segmentos if sg not in contorno]
+        cods = _codigos_dentro_demux(rotulos, caja, len(sels))
+        rotulos = [o for o in rotulos if not (caja[0] <= (o.x0 + o.x1) // 2 <= caja[2]
+                                              and caja[1] <= (o.y0 + o.y1) // 2 <= caja[3])]
+        demuxes.append((caja, sels, arriba, cods))
     nots_girados_elems: list[_Elem] = []
     for caja_g, giro, con_burbuja, quitar_g in _nots_girados(segmentos, anillos, g):
         segmentos = [sg for sg in segmentos if sg not in quitar_g]
@@ -1245,7 +1382,7 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
         rotulos = [ro for ro in rotulos if ro not in quitar_r]
         cuerpos = [cu for cu in cuerpos if cu not in quitar_c]
         bies_trazo.append(_Elem(*caja, "puerta", tipo, "biestable", pines=pines, leido=True))
-    if not marcos and not cuerpos and not muxes and not bies_trazo:
+    if not marcos and not cuerpos and not muxes and not demuxes and not bies_trazo:
         return LecturaEsquema(error=_m("dd.esquema.sin_marcos"))
     nombre_pin: dict[int, RotuloE] = {}
     for n, mc in enumerate(marcos):
@@ -1271,9 +1408,11 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
     # círculo que la rodea por los cuatro lados y un único nombre encima
     for ro in [r for r in rotulos if 0 < len(r.texto.strip()) <= 3]:
         if any(c[0] <= (ro.x0 + ro.x1) // 2 <= c[2] and c[1] <= (ro.y0 + ro.y1) // 2 <= c[3]
-               for c, *_ in muxes):
-            continue          # un código dentro de un mux no es el «x1» de un pin circular
+               for c, *_ in muxes + demuxes):
+            continue          # un código dentro de un mux/demux no es el «x1» de un pin circular
         alto = max(1, ro.y1 - ro.y0)
+        if alto >= 3 * max(1, ro.x1 - ro.x0):
+            continue          # un trozo de trazo vertical no es el texto «x1» dentro de un círculo
         encima = [o for o in rotulos
                   if o is not ro and _NOMBRE.match(o.texto) and not _ANCHO_PIN.fullmatch(o.texto)
                   and ro.y0 - 3 * alto <= o.y1 <= ro.y0
@@ -1282,7 +1421,8 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
         # (en coordenadas dobladas, para seguir en enteros: radio de 2,5 veces la letra)
         cx2, cy2 = ro.x0 + ro.x1, ro.y0 + ro.y1
         contorno = [sg for sg in segmentos
-                    if max(abs(2 * sg.x0 - cx2), abs(2 * sg.x1 - cx2)) <= 5 * alto
+                    if max(abs(sg.x1 - sg.x0), abs(sg.y1 - sg.y0)) <= 2 * alto
+                    and max(abs(2 * sg.x0 - cx2), abs(2 * sg.x1 - cx2)) <= 5 * alto
                     and max(abs(2 * sg.y0 - cy2), abs(2 * sg.y1 - cy2)) <= 5 * alto]
         rodea = (any(sg.x1 <= ro.x0 + g for sg in contorno) and any(sg.x0 >= ro.x1 - g for sg in contorno)
                  and any(sg.y1 <= ro.y0 + g for sg in contorno) and any(sg.y0 >= ro.y1 - g for sg in contorno))
@@ -1355,6 +1495,8 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                            fondo=cu.forma.fondo))
     for caja, _sel, _arriba, cods in muxes:
         elems.append(_Elem(*caja, "puerta", "MUX", "mux", codigos=cods))
+    for caja, _sel, _arriba, cods in demuxes:
+        elems.append(_Elem(*caja, "puerta", "DEMUX", "demux", codigos=cods))
     for cx0, cy0, cx1, cy1, valor, ax, ay in constantes:
         if valor in CONSTANTES:
             elems.append(_Elem(cx0, cy0, cx1, cy1, "terminal", valor, "simbolo", punto=(ax, ay)))
@@ -1374,8 +1516,9 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
         # cable que pasa junto a las puntas de la caja queda lejos de la superficie a
         # media altura (medido: el de B a 42 px de la OR de img-006 frente a 19 px del
         # cable legitimo del export NOR del editor; tolerancia 7g)
+        from fractions import Fraction
         alto_e = max(1, el.y1 - el.y0)
-        frac = min(1.0, max(0.0, (y - el.y0) / alto_e))
+        frac = min(Fraction(1), max(Fraction(0), Fraction(y - el.y0, alto_e)))
         sup = el.x0 + (el.fondo * (el.x1 - el.x0) // 1000) * (1 - (2 * frac - 1) ** 2)
         return sup - tol_g <= x <= el.x0 + g
 
@@ -1473,7 +1616,8 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                 # esa entrada va negada (medido en UW CSE 369)
                 burbujas_in.setdefault(k, []).append((ax, ay, r))
     u = _redes(segmentos, puntos, g // 2 + 2, 2 * g + 1, 2 * g if foto else 3 * g,
-               [(el.x0, el.y0, el.x1, el.y1) for el in elems if el.tipo != "rotulo"], ancha=foto)
+               [(el.x0, el.y0, el.x1, el.y1) for el in elems if el.tipo != "rotulo"]
+               + [(ax - r, ay - r, ax + r, ay + r) for ax, ay, r in anillos], ancha=foto)
     tam_red: dict[int, int] = {}   # fragmentos diminutos sin red ni terminal no son pines
     for i in range(len(segmentos)):
         tam_red[u.raiz(i)] = tam_red.get(u.raiz(i), 0) + 1
@@ -1544,12 +1688,12 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                     pin_negado.add((k, y))
                     usadas_in.add((k, bb))
                 elif (((el.tipo == "cuerpo" and el.fondo and foto and _junto_al_fondo(el, x, y, tol_sup))
-                        or (not (el.tipo == "cuerpo" and el.fondo and foto) and el.x0 - t - g <= x <= el.x0 + g))
+                        or (not (el.tipo == "cuerpo" and el.fondo and foto) and el.x0 - t <= x <= el.x0 + g))
                         and (tam_red[u.raiz(i)] > 1 or (s.x1 - s.x0) + (s.y1 - s.y0) >= 4 * g
                              or el.x0 - x < g)):
                     entradas_de.setdefault(k, []).append((y, u.raiz(i)))
-                elif el.x1 - g <= x <= derecha + t + g and (
-                        el.clase != "puerta" or el.tipo in ("biestable", "decodificador")
+                elif el.x1 - g <= x <= derecha + t + (g if derecha > el.x1 else 0) and (
+                        el.clase != "puerta" or el.tipo in ("biestable", "decodificador", "demux")
                         or abs(2 * y - el.y0 - el.y1) <= (max(2 * g, (el.y1 - el.y0) // 4)
                                                           if el.tipo == "cuerpo" else (el.y1 - el.y0) // 2)):
                     # la salida de una puerta sale a media altura (medido: un cable que pasa
@@ -1575,6 +1719,8 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                         (lado == 1 and s.y1 > borde and borde - g <= y <= borde + hueco):
                     burbuja = any(_cerca(ax, s.x0, r + g) and abs(ay - (borde - r if lado == 0 else borde + r)) <= r + t
                                   for ax, ay, r in anillos)
+                    if not burbuja and abs(y - borde) > t:
+                        continue
                     asinc_de.setdefault(k, []).append((lado, s.x0, u.raiz(i), burbuja))
     # un punto de unión pegado a la entrada de una puerta, en un cable vertical, sin ningún
     # tramo horizontal: el ramal hacia la puerta es más corto que un trazo y no se ha visto
@@ -1601,6 +1747,13 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
             selecciones.setdefault(k, []).append(u.raiz(i))
             sel_x.setdefault(k, []).append(sel.x0)
             # la selección, aparte de las entradas de datos: (y fuera de la caja, red)
+            entradas_de.setdefault(k, []).append((caja[1] - 1 if arriba else caja[3] + 1, u.raiz(i)))
+    for caja, sels, arriba, _cods in demuxes:
+        k = next(k for k, el in enumerate(elems) if el.tipo == "demux" and (el.x0, el.y0, el.x1, el.y1) == caja)
+        for sel in sels:
+            i = next(i for i, sg in enumerate(segmentos) if sg is sel)
+            selecciones.setdefault(k, []).append(u.raiz(i))
+            sel_x.setdefault(k, []).append(sel.x0)
             entradas_de.setdefault(k, []).append((caja[1] - 1 if arriba else caja[3] + 1, u.raiz(i)))
     # una constante dibujada (VDD con flecha, masa con barras) mueve el cable más cercano a
     # su punto de unión; sin cable cercano no mueve nada y la entrada queda sin origen
@@ -1677,13 +1830,21 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                 mejor = min((abs(y - cy), r) for y, r in izq)[1]
                 izq = [(y, r) for y, r in izq if r == mejor]
         if izq and der:
+            if el.tipo == "rotulo":
+                # rótulo suelto sobre cables interiores (p. ej. «D1»/«D0» entre la lógica y
+                # el biestable D en ETSETB 3.1, res. 16): es anotación de red, no un terminal
+                avisos.append(_m("dd.esquema.rotulo_suelto", t=el.valor))
+                salida_de.pop(k, None)
+                continue
             return LecturaEsquema(error=_m("dd.esquema.terminal_dos_lados", t=el.valor))
         if len(der) > 1 or len({red for _y, red in izq}) > 1:
-            if el.dudoso and el.tipo == "rotulo":
-                # un rotulo dudoso sobre varios cables es un trozo del trazo leido como
-                # palabra (medido: «Na» con 62 % en ETSETB 3.1, res. 16): se suelta y
-                # el cable sin nombre fallara cerrado si era una senal de verdad
+            if el.tipo == "rotulo" and (
+                el.dudoso or any(e.tipo == "marco" and e.clase == "terminal" for e in elems)
+            ):
+                # un rotulo suelto sobre varios cables (dudoso o anotación de red interna en un
+                # esquema que ya usa terminales recuadrados/pentagonales): se ignora como terminal
                 avisos.append(_m("dd.esquema.rotulo_suelto", t=el.valor))
+                salida_de.pop(k, None)
                 continue
             return LecturaEsquema(error=_m("dd.esquema.terminal_varios_cables", t=el.valor,
                                            n=max(len(der), len({red for _y, red in izq}))))
@@ -1694,8 +1855,9 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                 avisos.append(_m("dd.esquema.constante", t=el.valor))
             continue
         if der:
-            if el.tipo == 'rotulo' and not (der & en_pines):
+            if el.tipo == 'rotulo' and (not (der & en_pines) or (der & salidas_puerta)):
                 avisos.append(_m('dd.esquema.rotulo_suelto', t=el.valor))
+                salida_de.pop(k, None)
                 continue
             if el.valor not in entradas_term:
                 entradas_term.append(el.valor)
@@ -1762,9 +1924,10 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
             n_puerta += 1
             fuente_fija[sal[1][1]] = f"G{n_puerta}"
             puertas.append(PuertaLeida(f"G{n_puerta}", "NOT", (nombres[k],), (el.x0, el.y0, el.x1, el.y1)))
-        elif len(sal) == 1 and 2 * sal[0][0] > el.y0 + el.y1:
-            # un solo cable a la derecha, en la mitad inferior: es la Q' y la Q no se usa
-            # (medido: el 4. FF de Toronto 2005 Q3, cuya unica salida es Q-bar, la «d»)
+        elif len(sal) == 1 and (sal[0][0] > (el.y0 + el.y1) // 2 + (el.y1 - el.y0) // 6 or negada[k]):
+            # un solo cable a la derecha, claramente en el tercio inferior o con burbuja en Q: es Q' y Q no se usa
+            # (medido: 4. FF de Toronto 2005 Q3; FF Espera one-hot de ETSETB DD_ExF_24ts P3a; una Q centrada
+            # unos píxeles por debajo del centro como en ETSETB DD_ExF_23ts P2 no es Q')
             n_puerta += 1
             fuente_fija[sal[0][1]] = f"G{n_puerta}"
             puertas.append(PuertaLeida(f"G{n_puerta}", "NOT", (nombres[k],), (el.x0, el.y0, el.x1, el.y1)))
@@ -1787,6 +1950,22 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
             n_puerta += 1
             fuente_fija[red] = f"G{n_puerta}"
             dec_salidas[k].append(f"G{n_puerta}")
+
+    # un desmultiplexor: cada salida es una puerta AND(dato, mintérmino(selecciones))
+    demux_salidas: dict[int, list[str]] = {}
+    for k, el in enumerate(elems):
+        if el.tipo != "demux":
+            continue
+        sal = _por_pin(salida_y.get(k, []), t)
+        ent = _por_pin([(y, r) for y, r in entradas_de.get(k, []) if el.y0 <= y <= el.y1], t)
+        sels_r = list(selecciones.get(k, []))
+        if len(ent) != 1 or not sels_r or len(sal) != 2 ** len(sels_r):
+            return LecturaEsquema(error=_m("dd.esquema.demux_pines", x=el.x0, y=el.y0, n=len(ent), m=len(sal)))
+        demux_salidas[k] = []
+        for _y, red in sal:
+            n_puerta += 1
+            fuente_fija[red] = f"G{n_puerta}"
+            demux_salidas[k].append(f"G{n_puerta}")
 
     def fuente(red: int) -> str | None:
         if red in fuente_fija:
@@ -1947,6 +2126,61 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                 avisos.append(_m("dd.esquema.orden_convencion", g=nombres[k],
                                  t=_Compuesto([_m(c) for c in faltan], "; ")))
             continue
+        if el.tipo == "demux":
+            ent = _por_pin([(y, r) for y, r in entradas_de.get(k, []) if el.y0 <= y <= el.y1], t)
+            sal = _por_pin(salida_y.get(k, []), t)
+            sels_r = list(selecciones.get(k, []))
+            cods_o, cods_s = el.codigos or ((), ())
+            if cods_s and len(cods_s) == len(sels_r):
+                xs = sel_x.get(k, [])
+                idx = [min(cods_s, key=lambda c: abs(c[0] - x)) for x in xs]
+                if all(abs(c[0] - x) <= 2 * c[2] for c, x in zip(idx, xs)) and sorted(c[1] for c in idx) == list(range(len(sels_r))):
+                    sels_r = [r for _i, r in sorted(zip((c[1] for c in idx), sels_r), reverse=True)]
+            fs = [fuente(ent[0][1]), *(fuente(r) for r in sels_r)]
+            if None in fs:
+                return LecturaEsquema(error=_m("dd.esquema.sin_origen", pin=fs.index(None) + 1, g=nombres[k]))
+            f_d, ss = fs[0], fs[1:]
+            if (k, ent[0][0]) in pin_negado:
+                if f_d not in inversas:
+                    n_puerta += 1
+                    inversas[f_d] = f"G{n_puerta}"
+                    puertas.append(PuertaLeida(inversas[f_d], "NOT", (f_d,)))
+                f_d = inversas[f_d]
+            nums = list(range(len(sal)))
+            if cods_o and len(cods_o) < len(sal):
+                pos: dict[int, int] | None = {}
+                for cy_, v, h in cods_o:
+                    j = min(range(len(sal)), key=lambda i: abs(sal[i][0] - cy_))
+                    if abs(sal[j][0] - cy_) > 2 * h or j in pos:
+                        pos = None
+                        break
+                    pos[j] = v
+                if pos is not None:
+                    abajo = all(v == j for j, v in pos.items())
+                    arriba = all(v == len(sal) - 1 - j for j, v in pos.items())
+                    if arriba and not abajo:
+                        nums = list(reversed(nums))
+            elif cods_o and len(cods_o) == len(sal):
+                asig = {}
+                for j, (y_s, _r) in enumerate(sal):
+                    cy_, v, h = min(cods_o, key=lambda c: abs(c[0] - y_s))
+                    if abs(cy_ - y_s) <= 2 * h and v not in asig.values():
+                        asig[j] = v
+                if len(asig) == len(sal) and sorted(asig.values()) == list(range(len(sal))):
+                    nums = [asig[j] for j in range(len(sal))]
+            caja = (el.x0, el.y0, el.x1, el.y1)
+            negs = []
+            for s_ in ss:
+                n_puerta += 1
+                negs.append(f"G{n_puerta}")
+                puertas.append(PuertaLeida(negs[-1], "NOT", (s_,), caja))
+            for gname, v in zip(demux_salidas[k], nums):
+                lits = [f_d] + [ss[b] if (v >> (len(ss) - 1 - b)) & 1 else negs[b] for b in range(len(ss))]
+                puertas.append(PuertaLeida(gname, "AND", tuple(lits), caja, dudosa=True))
+            avisos.append(_m("dd.esquema.demux_leido", g=nombres[k], m=len(sal), d=f_d,
+                             s=", ".join(ss),
+                             sal=", ".join(f"{v} = {gname}" for gname, v in zip(demux_salidas[k], nums))))
+            continue
         if el.tipo == "biestable":
             pines_b = _por_pin(entradas_de.get(k, []), t)
             sincronas = tuple(x for x in el.pines if pin_asincrono(x) is None)
@@ -2092,18 +2326,40 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
         sal = _por_pin(salida_y.get(k, []), t)
         if not sal:
             continue
-        if len(sal) == 1 and 2 * sal[0][0] > el.y0 + el.y1:
+        if len(sal) == 1 and sal[0][0] > (el.y0 + el.y1) // 2 + (el.y1 - el.y0) // 6:
             # el unico cable es la Q': el nombre del estado sale de la caja, no de ese cable
             if el.q_nom and el.q_nom not in vistos and el.q_nom not in nombres:
                 salidas.append((el.q_nom, nombres[k]))
                 vistos.add(el.q_nom)
             continue
         yq = sal[0][0]
-        cerca = [ro for ro in rotulos if (ro.x0, ro.y0) not in rot_usados and _NOMBRE.match(ro.texto)
-                 and ro.texto.upper() not in _PIN_Q and yq - 3 * max(1, ro.y1 - ro.y0) <= ro.y1 <= yq + g
-                 and el.x1 - g <= ro.x0 <= el.x1 + 3 * max(1, ro.y1 - ro.y0)]
-        if len(cerca) == 1 and cerca[0].texto not in vistos and cerca[0].texto not in nombres:
-            salidas.append((cerca[0].texto, nombres[k]))
+        term_usados = set(entradas_term) | {n for n, _j in salidas_term}
+        cerca = [ro for ro in rotulos_todos if ro.texto not in term_usados and _NOMBRE.match(ro.texto)
+                 and ro.texto.upper() not in _PIN_Q
+                 and ((yq - 3 * max(1, ro.y1 - ro.y0) <= ro.y1 <= yq + g
+                       or yq - g <= ro.y0 <= yq + 2 * max(1, ro.y1 - ro.y0))
+                      and el.x1 - g <= ro.x0 <= el.x1 + 3 * max(1, ro.y1 - ro.y0)
+                      or (el.x0 <= (ro.x0 + ro.x1) // 2 <= el.x1
+                          and el.y0 - 2 * max(1, ro.y1 - ro.y0) <= ro.y1 <= el.y0 + g))]
+        cerca_seg = [ro for ro in cerca if ro.confianza > 0]
+        if len(cerca_seg) == 1:
+            cerca = cerca_seg
+        elif len(cerca_seg) > 1:
+            cerca = [min(cerca_seg, key=lambda ro: abs(ro.x0 - el.x1) + abs((ro.y0 + ro.y1) // 2 - yq))]
+        sal_usadas = {n for n, _f in salidas} | term_usados | {p.nombre for p in puertas}
+        if len(cerca) == 1 and cerca[0].texto not in sal_usadas:
+            # si la única puerta que consume Q del biestable es un inversor NOT colocado
+            # entre la caja del biestable y el rótulo (p. ej. estado inicial one-hot con
+            # reset a 0: DFF -> NOT -> Q0), el rótulo nombra la salida del inversor
+            consumidores = [p for p in puertas if nombres[k] in p.entradas]
+            destino = nombres[k]
+            if (len(consumidores) == 1 and consumidores[0].tipo == "NOT"
+                    and consumidores[0].entradas == (nombres[k],)
+                    and consumidores[0].caja is not None
+                    and consumidores[0].caja[0] > el.x1 - g
+                    and consumidores[0].caja[2] <= cerca[0].x0 + g):
+                destino = consumidores[0].nombre
+            salidas.append((cerca[0].texto, destino))
             vistos.add(cerca[0].texto)
         elif el.q_nom and el.q_nom not in vistos and el.q_nom not in nombres:
             # sin rótulo externo junto al pin, el nombre de la Q dentro de la caja vale
@@ -2330,13 +2586,24 @@ def _con_expresiones(puertas, entradas, salidas, avisos, dudosas) -> LecturaEsqu
         if len(nombre) == 2 and nombre[0].isalpha() and nombre[1] in "oOiI":
             nombre = nombre[0] + {"o": "0", "O": "0", "i": "1", "I": "1"}[nombre[1]]
         return nombre if re.fullmatch(r"[A-Za-z]_?\d*", nombre) else n
+    invertidos: set[str] = set()          # cortes cuyo nombre es su salida por NOT/BUF fuera del lazo
     for p in puertas:
         if p.tipo in BIESTABLES:
+            ts_dir = [t for t, o in salidas if o == p.nombre]
+            if not ts_dir:
+                consumidores = [q_p for q_p in puertas if p.nombre in q_p.entradas]
+                if (len(consumidores) == 1 and consumidores[0].tipo == "NOT"
+                        and consumidores[0].entradas == (p.nombre,)
+                        and consumidores[0].caja != p.caja):
+                    inv_n = consumidores[0].nombre
+                    if any(o == inv_n for _t, o in salidas):
+                        cortes[p.nombre] = nombre_estado(inv_n)
+                        invertidos.add(p.nombre)
+                        continue
             cortes[p.nombre] = nombre_estado(p.nombre)
     grafo = {p.nombre: [f for f in p.entradas if f in por_nombre and f not in cortes]
              for p in puertas if p.nombre not in cortes}
     lazos: list[tuple[list[str], str]] = []
-    invertidos: set[str] = set()          # cortes cuyo nombre es su salida por NOT/BUF fuera del lazo
     # el corte, mejor en la salida que se llama Q (y si no, la primera por nombre: en un latch con salidas U y V el estado es U, medido: UCSD CSE140 P1)
     salidas_ord = sorted(salidas, key=lambda to: (to[0].upper() != "Q", to[0].upper()))
     for comp in _fuertes(grafo):
@@ -2399,7 +2666,8 @@ def _con_expresiones(puertas, entradas, salidas, avisos, dudosas) -> LecturaEsqu
         if p is None:
             return Const(int(n)) if n in CONSTANTES else Var(var.get(n, n))
         if p.tipo in BIESTABLES:
-            return Var(cortes[n])
+            y = Var(cortes[n])
+            return Not(y) if n in invertidos else y
         hijos = []
         for f in p.entradas:
             e = expr(f, (*pila, n))
@@ -2418,11 +2686,13 @@ def _con_expresiones(puertas, entradas, salidas, avisos, dudosas) -> LecturaEsqu
             pines = [expr(f, (n,)) for f in p.entradas]
             if any(e is None for e in pines):
                 return falla("dd.esquema.realimentacion")
-            yq = Var(q)
+            yq = Not(Var(q)) if n in invertidos else Var(q)
             nd = len(BIESTABLES[p.tipo])
             datos, ck = pines[:nd], pines[nd]
             pre, clr = (pines[nd + 1], pines[nd + 2]) if len(pines) == nd + 3 else (None, None)
             sig = _caracteristica(p.tipo, datos, ck, yq)
+            if n in invertidos:
+                sig = Not(sig)
             estados.append(EstadoLeido(q, p.tipo, sig, None if p.tipo == "DLATCH" else ck, n, pre, clr))
             if pre is not None:
                 avisos.append(_m("dd.esquema.biestable_asincronas", g=n, p=to_text(pre), c=to_text(clr)))

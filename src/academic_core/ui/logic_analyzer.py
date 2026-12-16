@@ -307,6 +307,8 @@ class LogicAnalyzerPanel(QWidget):
         self.desde_imagen.enviar_expr.connect(self._expr_al_algebra)
         self.desde_imagen.enviar_karnaugh.connect(self._a_karnaugh)
         self.desde_imagen.abrir_en_editor.connect(self._abrir_sintesis)
+        self.desde_imagen.enviar_fsm.connect(self._a_secuencial)
+        self.desde_imagen.enviar_cronograma.connect(self._a_comprobacion_csv)
         self.tabs.addTab(self.desde_imagen, TX.t("pestana.desde_imagen"))
         from academic_core.application import digital_ejercicios as _dej
         from academic_core.application import digital_proyectos as _dpr
@@ -409,6 +411,21 @@ class LogicAnalyzerPanel(QWidget):
         self.karnaugh.entrada.setText(funcion)
         self.karnaugh.resolver()
         self.tabs.setCurrentWidget(self.karnaugh)
+
+    def _a_secuencial(self, texto: str) -> None:
+        """DL-11 §13.6: un diagrama de estados leído de una imagen y confirmado → «Secuencial»."""
+        from academic_core.application import digital_seq as DS
+        from academic_core.domain.digital.seq import texto as FT
+        self.secuencial.poner_diagrama(DS.diagrama_de_fsm(FT.desde_texto(texto)))
+        self.tabs.setCurrentWidget(self.secuencial)
+
+    def _a_comprobacion_csv(self, csv_texto: str) -> None:
+        """DL-11 §13.6: un cronograma leído de una imagen y confirmado → «Comprobación» (CSV)."""
+        idx = self.check.vectores.findData("csv")
+        if idx >= 0:
+            self.check.vectores.setCurrentIndex(idx)
+        self.check.csv.setPlainText(csv_texto)
+        self.tabs.setCurrentWidget(self.check)
 
     def _design_applied(self, key: str) -> None:
         self._fill_demos()

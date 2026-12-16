@@ -27,6 +27,8 @@ import string
 from dataclasses import dataclass, replace
 
 from academic_core.domain.digital import lectura as L
+from academic_core.domain.digital import lectura_cronograma as LC
+from academic_core.domain.digital import lectura_diagrama_estados as LDE
 from academic_core.domain.digital import lectura_esquema as LE
 from academic_core.domain.digital.boolean import (
     BoolExpr,
@@ -70,6 +72,9 @@ TEXTOS = {
     "app.lectura_imagen.esquema_no_leido": "el esquema no se ha leído",
     "app.lectura_imagen.salida_no_esta": "el esquema no tiene la salida {s}",
     "app.lectura_imagen.esquema_secuencial": "el esquema tiene memoria ({e}): sus salidas dependen del estado y no son una función de las entradas; ábrelo en el editor",
+    # diagramas de estados y cronogramas (DL-11 §13.6)
+    "app.lectura_imagen.fsm_no_leida": "el diagrama de estados no se ha leído",
+    "app.lectura_imagen.crono_no_leido": "el cronograma no se ha leído",
 }
 registrar(TEXTOS)
 
@@ -153,7 +158,7 @@ def leer_expresion(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
         _tramo(cancelacion, 10 + 80 * i // len(modos), 10 + 80 * (i + 1) // len(modos))
         try:
             gl = V.glifos(limpia, psm=psm, cancelacion=cancelacion)
-        except V.VisionNoDisponible:
+        except (V.VisionNoDisponible, V.Cancelado):
             raise
         except InfrastructureError:
             continue          # este modo se agotó: se prueba el siguiente o el respaldo
@@ -179,7 +184,9 @@ def leer_expresion(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
         # Toronto ECE241, psm 6 sin escalar lee la línea entera)
         try:
             gl6 = V.glifos(gris, psm=6, cancelacion=cancelacion)
-        except (V.VisionNoDisponible, InfrastructureError):
+        except (V.VisionNoDisponible, V.Cancelado):
+            raise
+        except InfrastructureError:
             gl6 = []
         if gl6:
             t6 = L.leer_terminos(
@@ -880,8 +887,68 @@ def esquema_a_diseno(lec: LE.LecturaEsquema, nombre: str = "desde_esquema"):
     return d
 
 
+@dataclass(frozen=True)
+class BorradorDiagramaEstados:
+    lectura: LDE.LecturaDiagramaEstados
+    texto: str                                # tabla FSM editable (formato seq/texto.py)
+    imagen_sha256: str
+    estado: str = ESTADO
+    elementos: tuple[L.Elemento, ...] = ()
+
+
+@dataclass(frozen=True)
+class BorradorCronograma:
+    lectura: LC.LecturaCronograma
+    texto: str                                # CSV editable de señales por paso de tiempo
+    imagen_sha256: str
+    estado: str = ESTADO
+    elementos: tuple[L.Elemento, ...] = ()
+
+
+def leer_diagrama_estados(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
+                          umbral: int = L.UMBRAL_CONFIANZA) -> BorradorDiagramaEstados:
+    """Imagen de un **diagrama de estados** (FSM Moore o Mealy, §13.6)."""
+    from academic_core.infrastructure import vision_diagrama_estados as VDE
+    V.exigir()
+    gris = V.cargar(datos)
+    _tramo(cancelacion, 10, 95)
+    dib = VDE.diagrama_estados(gris, cancelacion=cancelacion)
+    lec = LDE.leer_diagrama_estados(dib.estados, dib.arcos, inicial=dib.inicial, umbral=umbral)
+    _tramo(cancelacion, 95, 100)
+    return BorradorDiagramaEstados(lec, lec.texto(), _sha(datos), elementos=lec.elementos)
+
+
+def confirmar_diagrama_estados(texto: str):
+    """Valida el texto de FSM editado por el usuario y devuelve la :class:`FSM`."""
+    from academic_core.domain.digital.seq import texto as FT
+    if not (texto or "").strip():
+        raise ValueError(_m("app.lectura_imagen.fsm_no_leida"))
+    return FT.desde_texto(texto)
+
+
+def leer_cronograma(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
+                    umbral: int = L.UMBRAL_CONFIANZA) -> BorradorCronograma:
+    """Imagen de un **cronograma / forma de onda** (§13.6)."""
+    from academic_core.infrastructure import vision_cronograma as VC
+    V.exigir()
+    gris = V.cargar(datos)
+    _tramo(cancelacion, 10, 95)
+    dib = VC.cronograma(gris, cancelacion=cancelacion)
+    lec = LC.leer_cronograma(dib.pistas, umbral=umbral)
+    _tramo(cancelacion, 95, 100)
+    return BorradorCronograma(lec, lec.texto(), _sha(datos), elementos=lec.elementos)
+
+
+def confirmar_cronograma(texto: str) -> LC.LecturaCronograma:
+    """Valida el CSV de cronograma editado por el usuario."""
+    if not (texto or "").strip():
+        raise ValueError(_m("app.lectura_imagen.crono_no_leido"))
+    return LC.confirmar_cronograma_csv(texto)
+
+
 TIPOS = (("expresion", "Expresión"), ("tabla", "Tabla de verdad"),
-         ("karnaugh", "Mapa de Karnaugh"), ("esquema", "Esquema de puertas"))
+         ("karnaugh", "Mapa de Karnaugh"), ("esquema", "Esquema de puertas"),
+         ("diagrama_estados", "Diagrama de estados"), ("cronograma", "Cronograma"))
 MAX_IMAGEN = V.MAX_BYTES
 
 
@@ -951,7 +1018,8 @@ def leer_imagen(datos: bytes, tipo: str, *, cancelacion: V.Cancelacion | None = 
     if len(datos) > MAX_IMAGEN:
         raise ValueError(_m("app.lectura_imagen.imagen_pasa_50_mib"))
     lectores = {"expresion": leer_expresion, "tabla": leer_tabla, "karnaugh": leer_karnaugh,
-                "esquema": leer_esquema}
+                "esquema": leer_esquema, "diagrama_estados": leer_diagrama_estados,
+                "cronograma": leer_cronograma}
     if tipo not in lectores:
         raise ValueError(_m("app.lectura_imagen.tipo_desconocido", tipo=_campo(tipo, repr)))
     _tramo(cancelacion, 0, 10)
@@ -1050,8 +1118,11 @@ def texto_karnaugh(t: TruthTable, salida: str | None = None) -> str:
     return f"{s}({','.join(t.variables)}) = {sigma_texto(t.minterms(s), t.dont_cares(s))}"
 
 
-__all__ = ["ESTADO", "TIPOS", "BorradorExpresion", "BorradorKarnaugh", "BorradorTabla", "Cancelacion", "Cancelado",
-           "ExpresionConfirmada", "VisionNoDisponible", "comparar", "confirmar_expresion",
-           "confirmar_karnaugh", "confirmar_tabla", "corregir_perspectiva", "enderezar", "falta", "leer_expresion",
+__all__ = ["ESTADO", "TIPOS", "BorradorCronograma", "BorradorDiagramaEstados", "BorradorExpresion",
+           "BorradorKarnaugh", "BorradorTabla", "Cancelacion", "Cancelado",
+           "ExpresionConfirmada", "VisionNoDisponible", "comparar", "confirmar_cronograma",
+           "confirmar_diagrama_estados", "confirmar_expresion",
+           "confirmar_karnaugh", "confirmar_tabla", "corregir_perspectiva", "enderezar", "falta",
+           "leer_cronograma", "leer_diagrama_estados", "leer_expresion",
            "leer_imagen", "leer_karnaugh", "leer_tabla", "proponer_esquinas", "recortar", "rejilla_karnaugh",
            "texto_karnaugh"]

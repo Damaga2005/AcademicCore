@@ -41,7 +41,18 @@ from academic_core.domain.digital import lectura_esquema as LE
 from academic_core.domain.digital.boolean.expr import evaluate, to_text
 from academic_core.domain.digital.seq import biestables as B
 
-_FUENTE = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+def _buscar_dejavu() -> str:
+    cands = ["/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]
+    try:
+        import matplotlib
+        cands.append(str(Path(matplotlib.__file__).parent / "mpl-data" / "fonts" / "ttf" / "DejaVuSans.ttf"))
+    except Exception:
+        pass
+    cands.append("C:/Windows/Fonts/arial.ttf")
+    return next((c for c in cands if Path(c).exists()), cands[0])
+
+
+_FUENTE = _buscar_dejavu()
 
 
 def _vale(expr, **asig) -> int:
@@ -714,3 +725,58 @@ def test_decodificador_sintetico_con_nombres_de_pines():
     for j, (nombre, num) in enumerate(zip("KLMN", (3, 2, 1, 0))):
         for a, b in itertools.product((0, 1), repeat=2):
             assert evaluate(ex[nombre], {"A": a, "B": b}) == int(a + 2 * b == num)
+
+
+def test_demux_1a2_trapecio_abierto_a_la_derecha():
+    """Desmultiplexor 1:2 en trapecio (sin texto DEMUX, con códigos 0/1 dentro a la derecha)."""
+    segs = [
+        LE.SegmentoE(100, 120, 100, 160),   # lado izquierdo (corto)
+        LE.SegmentoE(140, 100, 140, 180),   # lado derecho (largo)
+        LE.SegmentoE(40, 140, 100, 140),    # entrada D
+        LE.SegmentoE(140, 120, 200, 120),   # salida 0
+        LE.SegmentoE(140, 160, 200, 160),   # salida 1
+        LE.SegmentoE(120, 170, 120, 220),   # selección S por abajo
+        LE.SegmentoE(40, 220, 120, 220),
+    ]
+    rots = [
+        LE.RotuloE(10, 130, 35, 150, "A", 95, False),
+        LE.RotuloE(10, 210, 35, 230, "B", 95, False),
+        LE.RotuloE(205, 110, 235, 130, "Y0", 95, False),
+        LE.RotuloE(205, 150, 235, 170, "Y1", 95, False),
+        LE.RotuloE(125, 112, 136, 128, "0", 95, False),
+        LE.RotuloE(125, 152, 136, 168, "1", 95, False),
+    ]
+    lec = LE.leer_esquema([], segs, [], [], 2, rotulos=rots)
+    assert lec.error is None, lec.error
+    ex = dict(lec.expresiones)
+    for a, b in itertools.product((0, 1), repeat=2):
+        assert evaluate(ex["Y0"], {"A": a, "B": b}) == int(a and not b)
+        assert evaluate(ex["Y1"], {"A": a, "B": b}) == int(a and b)
+    assert any(av.clave == "dd.esquema.demux_leido" for av in lec.avisos)
+
+
+def test_demux_1a2_con_codigos_invertidos():
+    """Si el trapecio lleva «1» arriba y «0» abajo, las salidas respetan los códigos leídos."""
+    segs = [
+        LE.SegmentoE(100, 120, 100, 160),
+        LE.SegmentoE(140, 100, 140, 180),
+        LE.SegmentoE(40, 140, 100, 140),
+        LE.SegmentoE(140, 120, 200, 120),
+        LE.SegmentoE(140, 160, 200, 160),
+        LE.SegmentoE(120, 170, 120, 220),
+        LE.SegmentoE(40, 220, 120, 220),
+    ]
+    rots = [
+        LE.RotuloE(10, 130, 35, 150, "A", 95, False),
+        LE.RotuloE(10, 210, 35, 230, "B", 95, False),
+        LE.RotuloE(205, 110, 235, 130, "Y0", 95, False),
+        LE.RotuloE(205, 150, 235, 170, "Y1", 95, False),
+        LE.RotuloE(125, 112, 136, 128, "1", 95, False),
+        LE.RotuloE(125, 152, 136, 168, "0", 95, False),
+    ]
+    lec = LE.leer_esquema([], segs, [], [], 2, rotulos=rots)
+    assert lec.error is None, lec.error
+    ex = dict(lec.expresiones)
+    for a, b in itertools.product((0, 1), repeat=2):
+        assert evaluate(ex["Y0"], {"A": a, "B": b}) == int(a and b)
+        assert evaluate(ex["Y1"], {"A": a, "B": b}) == int(a and not b)

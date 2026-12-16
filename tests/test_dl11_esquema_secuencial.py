@@ -412,7 +412,18 @@ def test_un_pin_por_extremo_de_cable():
 # caja con «D»/«T»/«J K» y «Q» dentro, el triángulo del reloj pegado al lado izquierdo, Q' con
 # su raya, y el nombre del estado escrito encima del cable de Q (sin terminal de salida).
 # Dibujado aquí con PIL: mide el estilo, no los dibujos de nadie en concreto.
-_FUENTE = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+def _buscar_dejavu() -> str:
+    cands = ["/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]
+    try:
+        import matplotlib
+        cands.append(str(Path(matplotlib.__file__).parent / "mpl-data" / "fonts" / "ttf" / "DejaVuSans.ttf"))
+    except Exception:
+        pass
+    cands.append("C:/Windows/Fonts/arial.ttf")
+    return next((c for c in cands if Path(c).exists()), cands[0])
+
+
+_FUENTE = _buscar_dejavu()
 
 
 def _libro(tipo="D", qn=False, burbuja=False, nombre_q="Y", escala=2):

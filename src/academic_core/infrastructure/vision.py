@@ -891,9 +891,9 @@ def texto_de_celdas(gris, rejilla: list[list[Caja | None]], *,
                     margen: int = 2) -> list[list[tuple[str, float]]]:
     """Texto y confianza de cada celda (``("", 100.0)`` si la celda no tiene tinta;
     ``("", 0.0)`` si tiene tinta y el OCR no lee nada: es dudosa)."""
-    _cv2, np = _cv()
+    cv2, np = _cv()
     tin = tinta(gris)
-    limpia = np.full_like(gris, 255)
+    mascara = np.zeros(gris.shape[:2], np.uint8)
     con_tinta: dict[tuple[int, int], bool] = {}
     for r, fila in enumerate(rejilla):
         for k, z in enumerate(fila):
@@ -903,7 +903,9 @@ def texto_de_celdas(gris, rejilla: list[list[Caja | None]], *,
             x1, y1 = max(z.x1 - margen, x0), max(z.y1 - margen, y0)
             t = tin[y0:y1, x0:x1]
             con_tinta[(r, k)] = bool(t.sum() >= 4)
-            limpia[y0:y1, x0:x1][t > 0] = 0
+            mascara[y0:y1, x0:x1][t > 0] = 1
+    mascara = cv2.dilate(mascara, np.ones((3, 3), np.uint8))
+    limpia = np.where(mascara > 0, gris, 255).astype(gris.dtype)
     img, f = escalar_para_ocr(limpia)
     leido: dict[tuple[int, int], list[PalabraOCR]] = {}
     for p in palabras(img, psm=11, cancelacion=cancelacion):
@@ -927,9 +929,27 @@ def texto_de_celdas(gris, rejilla: list[list[Caja | None]], *,
             if not ps or _sin_espacios(ps) != n:
                 # el modo disperso no la vio, o leyó más o menos símbolos de los que hay
                 # (medido: una «C» sola leída «Cc»): se lee la celda sola
-                rec = limpia[z.y0:z.y1, z.x0:z.x1]
-                rec, _f = escalar_para_ocr(np.pad(rec, 20, constant_values=255))
-                solas = palabras(rec, psm=10 if n == 1 else 7, cancelacion=cancelacion)
+                rec_base = np.pad(limpia[z.y0:z.y1, z.x0:z.x1], 20, constant_values=255)
+                rec, _f = escalar_para_ocr(rec_base)
+                modos_celda = (10, 8, 7) if n == 1 else (7, 6)
+                solas: list[PalabraOCR] = []
+                for psm_c in modos_celda:
+                    cand = palabras(rec, psm=psm_c, cancelacion=cancelacion)
+                    if cand:
+                        solas = cand
+                        if _sin_espacios(cand) == n:
+                            break
+                if not solas or _sin_espacios(solas) != n:
+                    alto_c = alto_de_texto(componentes(tinta(rec_base)))
+                    if alto_c and alto_c > 1.5 * ALTO_TEXTO_OCR:
+                        fr = ALTO_TEXTO_OCR / alto_c
+                        red = cv2.resize(rec_base, None, fx=fr, fy=fr, interpolation=cv2.INTER_AREA)
+                        for psm_c in modos_celda:
+                            cand = palabras(red, psm=psm_c, cancelacion=cancelacion)
+                            if cand and (_sin_espacios(cand) == n or not solas):
+                                solas = cand
+                                if _sin_espacios(cand) == n:
+                                    break
                 if solas and (_sin_espacios(solas) == n or not ps):
                     ps = solas
             if ps:
@@ -1177,9 +1197,15 @@ def esquina(gris, caja: Caja, *, cancelacion: Cancelacion | None = None,
         trozo = gris[y0 + gy0:y0 + gy1, x0 + gx0:x0 + gx1]
         sel = tin[gy0:gy1, gx0:gx1] > 0
         rec[sel] = trozo[sel]
-        rec, _f = escalar_para_ocr(np.pad(rec, 20, constant_values=255))
+        rec_pad = np.pad(rec, 20, constant_values=255)
+        rec, _f = escalar_para_ocr(rec_pad)
         ps = [p for p in palabras(rec, psm=7, lista_blanca=_ROTULO[10:], cancelacion=cancelacion)
               if p.texto.strip()]
+        if not ps or len("".join(p.texto for p in ps)) < len(g):
+            ps_alnum = [p for p in palabras(rec, psm=7, lista_blanca=_LETRAS_Y_CIFRAS,
+                                            cancelacion=cancelacion) if p.texto.strip()]
+            if ps_alnum and (not ps or len("".join(p.texto for p in ps_alnum)) > len("".join(p.texto for p in ps))):
+                ps = ps_alnum
         if not ps:
             return ("", 0.0)
         textos.append("".join(p.texto for p in ps))
@@ -1246,9 +1272,15 @@ def esquina_libre(gris, x: int, y: int, celda: int, *,
         for k in g:
             sel[k.y0 - gy0:k.y1 - gy0, k.x0 - gx0:k.x1 - gx0] |= tin[k.y0:k.y1, k.x0:k.x1] > 0
         rec[sel] = trozo[sel]
-        rec, _f = escalar_para_ocr(np.pad(rec, 20, constant_values=255))
+        rec_pad = np.pad(rec, 20, constant_values=255)
+        rec, _f = escalar_para_ocr(rec_pad)
         ps = [p for p in palabras(rec, psm=7, lista_blanca=_ROTULO[10:], cancelacion=cancelacion)
               if p.texto.strip()]
+        if not ps or len("".join(p.texto for p in ps)) < len(g):
+            ps_alnum = [p for p in palabras(rec, psm=7, lista_blanca=_LETRAS_Y_CIFRAS,
+                                            cancelacion=cancelacion) if p.texto.strip()]
+            if ps_alnum and (not ps or len("".join(p.texto for p in ps_alnum)) > len("".join(p.texto for p in ps))):
+                ps = ps_alnum
         if not ps:
             return ("", 0.0)
         textos.append("".join(p.texto for p in ps))
@@ -1621,9 +1653,9 @@ def filas_de_texto(gris, *, lista_blanca_cuerpo: str | None = None,
                 for c in g:
                     rec = np.pad(fila_img[c.y0:c.y1, c.x0:c.x1], 20, constant_values=255)
                     uno = glifos(rec, psm=10, lista_blanca=lista, cancelacion=cancelacion)
-                    if not uno and lista is None:
-                        # una letra sola de la cabecera que el modo «un carácter» no ve
-                        uno = glifos(rec, psm=8, lista_blanca=_LETRAS_Y_CIFRAS,
+                    if not uno:
+                        uno = glifos(rec, psm=8,
+                                     lista_blanca=_LETRAS_Y_CIFRAS if lista is None else lista,
                                      cancelacion=cancelacion)
                     if len(uno) > 1 and len({x.texto.upper() for x in uno}) == 1:
                         uno = uno[:1]       # «C» y «c» para la misma letra: es una

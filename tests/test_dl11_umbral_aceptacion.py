@@ -41,6 +41,7 @@ import test_dl11_validacion_oficial_reservado13 as R13
 import test_dl11_validacion_oficial_reservado14 as R14
 import test_dl11_validacion_oficial_reservado15 as R15
 import test_dl11_validacion_oficial_reservado16 as R16
+import test_dl11_validacion_oficial_reservado17 as R17
 import test_dl11_validacion_oficial_uw as UW
 import test_dl11_validacion_oficial_uw_karnaugh as UWK
 import test_dl11_validacion_oficial_uw_tablas as UWT
@@ -111,11 +112,12 @@ def _tipos() -> dict[str, tuple[int, int]]:
         "esquemas de puertas impresos": (bien_impresos, impresos),
         "esquemas a mano fotografiados": (sum(v == "coincide" for v in R15.ESTADO.values()),
                                        len(R15.CASOS)),
-        # latches y biestables (reservado 8): un tipo aparte, no se mezcla con los combinacionales
+        # latches y biestables (reservado 8, 14, 16, 17): un tipo aparte, no se mezcla con los combinacionales
         "esquemas secuenciales impresos": (sum(v == "coincide" for v in R8.ESTADO.values())
                                       + sum(v == "coincide" for v in R14.ESTADO.values())
-                                      + sum(v == "coincide" for v in R16.ESTADO.values()),
-                                      len(R8.CASOS) + len(R14.CASOS) + len(R16.CASOS)),
+                                      + sum(v == "coincide" for v in R16.ESTADO.values())
+                                      + sum(v == "coincide" for v in R17.ESTADO.values()),
+                                      len(R8.CASOS) + len(R14.CASOS) + len(R16.CASOS) + len(R17.CASOS)),
     }
 
 
