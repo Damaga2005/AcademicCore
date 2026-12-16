@@ -218,7 +218,7 @@ def _evidencia_en_test(texto: str, modulo: str, nombre: str) -> list[dict]:
                 for alias in nodo.names:
                     if alias.name == ultimo:
                         alias_modulo.add(alias.asname or alias.name)
-                    if alias.name == nombre:
+                    if alias.name in {nombre, ultimo}:
                         metodo_importado = True
                     if alias.name == "solver":
                         alias_solver.add(alias.asname or alias.name)
