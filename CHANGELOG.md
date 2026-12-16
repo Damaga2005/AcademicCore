@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-16 — AerospaceLab: sincronización documental con las capas 263-286 (287ª capa)
+
+- LAB/RECON al día: AP8/AE8 ya no figuran como excluidos (embebidos desde la 263), halo ya no figura retirado (resuelto en la 266/276), AE-SIM-001 ya no figura PARCIAL en la nota de AE-OPS-001, y las evidencias de cabecera reflejan flota/bibliotecas/US76/perfil de viento/ToF/DVB-S2/campaña/rango GNSS/factibilidad DTN/telemetría ops. Solo docs; matriz 26/5/3/1 y puertas sin cambios (14 + 51).
+
+
 ## 2026-12-16 — AerospaceLab: flota en Workbench, viento tabular, quemado integrado y factibilidad DTN (286ª capa)
 
 - `mission_fleet_ui` en el panel (flota desde dicts) + informe alimentado con la telemetría de la ops-sim; 3 PDF TU Delft AE1102 archivados (9 en total); perfil de viento por altitud en el ascenso; Δv corregido de quemado finito en la selección del optimizador; `dtn_guarantee_feasibility` por ventana. RCS/CCSDS y propiedades a temperatura: sin tabla oficial extraíble (declarado). Puertas sin cambios (14 + 51).
