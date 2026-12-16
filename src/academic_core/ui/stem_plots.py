@@ -176,21 +176,21 @@ def export_stem_svg(
 
     y0 = sy(0.0)
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}f" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
         f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
     ]
 
     # Horizontal zero baseline & grid lines
-    svg.append(f'<line x1="{ml}" y1="{y0:.1f}" x2="{ml + pw}" y2="{y0:.1f}f" stroke="{_C.secondary}" stroke-width="1.2"/>')
+    svg.append(f'<line x1="{ml}" y1="{y0:.1f}" x2="{ml + pw}" y2="{y0:.1f}" stroke="{_C.secondary}" stroke-width="1.2"/>')
 
     # Y-axis ticks
     for y_tick in (max_y, max_y / 2.0, 0.0, min_y / 2.0, min_y):
         if abs(y_tick) > 1e-6 or y_tick == 0.0:
             yp = sy(y_tick)
-            svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}f" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.7"/>')
-            svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="end">{y_tick:.2g}</text>')
+            svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.7"/>')
+            svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="end">{y_tick:.2g}</text>')
 
     if envelope_curve:
         xs, ys = envelope_curve
@@ -200,9 +200,9 @@ def export_stem_svg(
     # Stems and points
     for n, y in zip(n_indices, values):
         xn, yn = sx(n), sy(y)
-        svg.append(f'<line x1="{xn:.1f}" y1="{y0:.1f}" x2="{xn:.1f}" y2="{yn:.1f}f" stroke="{_C.accent}" stroke-width="1.8"/>')
-        svg.append(f'<circle cx="{xn:.1f}" cy="{yn:.1f}f" r="4" fill="{_C.accent}" stroke="{_C.ground}" stroke-width="1"/>')
-        svg.append(f'<text x="{xn:.1f}" y="{mt + ph + 15:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="middle">{n}</text>')
+        svg.append(f'<line x1="{xn:.1f}" y1="{y0:.1f}" x2="{xn:.1f}" y2="{yn:.1f}" stroke="{_C.accent}" stroke-width="1.8"/>')
+        svg.append(f'<circle cx="{xn:.1f}" cy="{yn:.1f}" r="4" fill="{_C.accent}" stroke="{_C.ground}" stroke-width="1"/>')
+        svg.append(f'<text x="{xn:.1f}" y="{mt + ph + 15:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="middle">{n}</text>')
 
     svg.append("</svg>")
     return "\n".join(svg)
