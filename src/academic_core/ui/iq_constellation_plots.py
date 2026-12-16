@@ -254,28 +254,28 @@ def export_constellation_svg(
     badge_x = width - bw - 12
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}f" rx="6" ry="6" fill="{_C.card}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="6" ry="6" fill="{_C.card}" stroke="{_C.hairline}" stroke-width="1"/>',
         f'<text x="12" y="22" fill="{_C.ink}" font-size="11" font-weight="bold">Constel·lació I/Q: {modulation_kind}</text>',
-        f'<rect x="{badge_x}" y="8" width="{bw}f" height="20" rx="4" ry="4" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
-        f'<text x="{badge_x + bw/2.0:.1f}f" y="22" fill="{_C.accent}" font-size="9" font-weight="bold" text-anchor="middle">{badge_txt}</text>',
-        f'<rect x="{plot_x:.1f}" y="{plot_y:.1f}" width="{side:.1f}" height="{side:.1f}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
-        f'<line x1="{plot_x:.1f}" y1="{cy:.1f}" x2="{plot_x + side:.1f}" y2="{cy:.1f}f" stroke="{_C.secondary}" stroke-dasharray="3,3"/>',
-        f'<line x1="{cx:.1f}" y1="{plot_y:.1f}" x2="{cx:.1f}" y2="{plot_y + side:.1f}f" stroke="{_C.secondary}" stroke-dasharray="3,3"/>',
-        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_unit:.1f}f" fill="none" stroke="{_C.hairline}" stroke-dasharray="2,2"/>',
+        f'<rect x="{badge_x}" y="8" width="{bw}" height="20" rx="4" ry="4" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<text x="{badge_x + bw/2.0:.1f}" y="22" fill="{_C.accent}" font-size="9" font-weight="bold" text-anchor="middle">{badge_txt}</text>',
+        f'<rect x="{plot_x:.1f}" y="{plot_y:.1f}" width="{side:.1f}" height="{side:.1f}" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<line x1="{plot_x:.1f}" y1="{cy:.1f}" x2="{plot_x + side:.1f}" y2="{cy:.1f}" stroke="{_C.secondary}" stroke-dasharray="3,3"/>',
+        f'<line x1="{cx:.1f}" y1="{plot_y:.1f}" x2="{cx:.1f}" y2="{plot_y + side:.1f}" stroke="{_C.secondary}" stroke-dasharray="3,3"/>',
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_unit:.1f}" fill="none" stroke="{_C.hairline}" stroke-dasharray="2,2"/>',
     ]
 
     for tick_val in (-1.0, -0.5, 0.5, 1.0):
         if abs(tick_val) <= scale_val:
             tx = sx(tick_val)
             ty = sy(tick_val)
-            svg.append(f'<line x1="{tx:.1f}" y1="{cy - 3:.1f}" x2="{tx:.1f}" y2="{cy + 3:.1f}f" stroke="{_C.secondary}"/>')
-            svg.append(f'<text x="{tx:.1f}" y="{cy + 13:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="middle">{tick_val:+.1f}</text>')
-            svg.append(f'<line x1="{cx - 3:.1f}" y1="{ty:.1f}" x2="{cx + 3:.1f}" y2="{ty:.1f}f" stroke="{_C.secondary}"/>')
-            svg.append(f'<text x="{cx + 6:.1f}" y="{ty + 3:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="start">{tick_val:+.1f}</text>')
+            svg.append(f'<line x1="{tx:.1f}" y1="{cy - 3:.1f}" x2="{tx:.1f}" y2="{cy + 3:.1f}" stroke="{_C.secondary}"/>')
+            svg.append(f'<text x="{tx:.1f}" y="{cy + 13:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="middle">{tick_val:+.1f}</text>')
+            svg.append(f'<line x1="{cx - 3:.1f}" y1="{ty:.1f}" x2="{cx + 3:.1f}" y2="{ty:.1f}" stroke="{_C.secondary}"/>')
+            svg.append(f'<text x="{cx + 6:.1f}" y="{ty + 3:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="start">{tick_val:+.1f}</text>')
 
-    svg.append(f'<text x="{plot_x + side - 6:.1f}" y="{cy - 6:.1f}f" fill="{_C.secondary}" font-size="9" font-weight="bold" text-anchor="end">I</text>')
-    svg.append(f'<text x="{cx + 6:.1f}" y="{plot_y + 14:.1f}f" fill="{_C.secondary}" font-size="9" font-weight="bold" text-anchor="start">Q</text>')
+    svg.append(f'<text x="{plot_x + side - 6:.1f}" y="{cy - 6:.1f}" fill="{_C.secondary}" font-size="9" font-weight="bold" text-anchor="end">I</text>')
+    svg.append(f'<text x="{cx + 6:.1f}" y="{plot_y + 14:.1f}" fill="{_C.secondary}" font-size="9" font-weight="bold" text-anchor="start">Q</text>')
 
     mod_up = modulation_kind.upper()
     if "8-PSK" in mod_up or "PSK8" in mod_up:
@@ -283,26 +283,26 @@ def export_constellation_svg(
             ang = (2 * k + 1) * math.pi / 8.0
             rx = cx + math.cos(ang) * (side / 2.0)
             ry = cy - math.sin(ang) * (side / 2.0)
-            svg.append(f'<line x1="{cx:.1f}" y1="{cy:.1f}" x2="{rx:.1f}" y2="{ry:.1f}f" stroke="{_C.hairline}" stroke-dasharray="4,2"/>')
+            svg.append(f'<line x1="{cx:.1f}" y1="{cy:.1f}" x2="{rx:.1f}" y2="{ry:.1f}" stroke="{_C.hairline}" stroke-dasharray="4,2"/>')
     elif "16-QAM" in mod_up or "QAM16" in mod_up:
         norm16 = 1.0 / math.sqrt(10.0)
         for b_val in [-2.0 * norm16, 2.0 * norm16]:
             bx = sx(b_val)
             by = sy(b_val)
-            svg.append(f'<line x1="{bx:.1f}" y1="{plot_y:.1f}" x2="{bx:.1f}" y2="{plot_y + side:.1f}f" stroke="{_C.hairline}" stroke-dasharray="3,2"/>')
-            svg.append(f'<line x1="{plot_x:.1f}" y1="{by:.1f}" x2="{plot_x + side:.1f}" y2="{by:.1f}f" stroke="{_C.hairline}" stroke-dasharray="3,2"/>')
+            svg.append(f'<line x1="{bx:.1f}" y1="{plot_y:.1f}" x2="{bx:.1f}" y2="{plot_y + side:.1f}" stroke="{_C.hairline}" stroke-dasharray="3,2"/>')
+            svg.append(f'<line x1="{plot_x:.1f}" y1="{by:.1f}" x2="{plot_x + side:.1f}" y2="{by:.1f}" stroke="{_C.hairline}" stroke-dasharray="3,2"/>')
 
     for i_val, q_val in noisy_points:
         px, py = sx(i_val), sy(q_val)
         if plot_x <= px <= plot_x + side and plot_y <= py <= plot_y + side:
-            svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}f" r="2.2" fill="{_C.accent}" fill-opacity="0.45"/>')
+            svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="2.2" fill="{_C.accent}" fill-opacity="0.45"/>')
 
     for bits, i_val, q_val in ideal_points:
         px, py = sx(i_val), sy(q_val)
-        svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}f" r="4.5" fill="{_C.error_ink}" stroke="{_C.accent_ink}" stroke-width="1.2"/>')
+        svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="4.5" fill="{_C.error_ink}" stroke="{_C.accent_ink}" stroke-width="1.2"/>')
         ox = 7 if i_val >= 0 else -24
         oy = -6 if q_val >= 0 else 14
-        svg.append(f'<text x="{px + ox:.1f}" y="{py + oy:.1f}f" fill="{_C.accent_ink}" font-size="9" font-weight="bold">{bits}</text>')
+        svg.append(f'<text x="{px + ox:.1f}" y="{py + oy:.1f}" fill="{_C.accent_ink}" font-size="9" font-weight="bold">{bits}</text>')
 
     svg.append("</svg>")
     return "\n".join(svg)
