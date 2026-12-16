@@ -256,3 +256,36 @@ def test_element_lookup_and_rename_normalize_malformed_ids():
 def test_design_rejects_invalid_name_at_construction(name):
     with pytest.raises(ValidationError, match="name"):
         DigitalDesign(name=name)
+
+
+@pytest.mark.parametrize("coord", [True, "12", float("nan"), float("inf")])
+def test_from_json_rejects_invalid_coordinates(coord):
+    import json
+    d = DigitalDesign()
+    eid = d.add_input()
+    doc = json.loads(d.to_json())
+    doc["elements"][eid]["x"] = coord
+    with pytest.raises(ValidationError, match="x"):
+        DigitalDesign.from_json(json.dumps(doc))
+
+
+@pytest.mark.parametrize("pin", [True, 1.5, "0", -1])
+def test_from_json_rejects_invalid_wire_pin_types(pin):
+    import json
+    d = DigitalDesign()
+    source = d.add_input()
+    gate = d.add_gate("AND")
+    doc = json.loads(d.to_json())
+    doc["wires"] = [[source, gate, pin]]
+    with pytest.raises(ValidationError, match="pin"):
+        DigitalDesign.from_json(json.dumps(doc))
+
+
+def test_from_json_rejects_unknown_element_fields():
+    import json
+    d = DigitalDesign()
+    eid = d.add_input()
+    doc = json.loads(d.to_json())
+    doc["elements"][eid]["hidden"] = "value"
+    with pytest.raises(ValidationError, match="desconocidos"):
+        DigitalDesign.from_json(json.dumps(doc))
