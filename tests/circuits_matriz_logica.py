@@ -230,15 +230,20 @@ def renderiza(res: dict) -> str:
     o.append("1. Que un ítem `ENLAZADO` esté completo: el enlace es por símbolo, no por alcance.")
     o.append("2. Que las pruebas citadas pasen: se citan, no se ejecutan aquí.")
     o.append("3. Que los símbolos de `SIN_ENLACE` no existan: solo que no se han identificado.")
-    o.append("4. La corrección numérica de ningún ítem. Para eso hay oráculos en los gates "
-             "(p. ej. `CIRCUITS_CI12_2_MATRIX.md`, `CIRCUITS_CI12_3_MATRIX.md`) y no se han "
-             "contrastado ítem por ítem fuera de CI-12.")
+    o.append("4. La corrección numérica de ningún ítem. Los contrastes y oráculos por fase están "
+             "en los gates y matrices de fase (p. ej. `CIRCUITS_CI12_2_MATRIX.md`, "
+             "`CIRCUITS_CI12_3_MATRIX.md`, `CIRCUITS_CI7_MATRIX.md`, `CIRCUITS_CI15_MATRIX.md`, "
+             "`CIRCUITS_CI16_MATRIX.md`, gates CI-6, CI-9, CI-13 y CI-14); esta matriz no evalúa "
+             "ese contraste ítem por ítem.")
     o.append("5. Las fases CI-10, CI-11 y CI-13 a CI-16 no tienen ítems propios en esta matriz salvo "
-             "los que el spec numera por familia, ni fila en §21.2.2 ni gate propio. **Su estado no "
-             "está establecido aquí**: parte de su contenido existe en código y pruebas (RF, "
+             "los que el spec numera por familia; su estado se sigue en §21.2.2 de `CIRCUITS_LAB.md` "
+             "y en sus gates/matrices (`GATE-CIRCUITS-LAB-CI13-CIERRE.md`, CI-14 y CI-15 y "
+             "`CIRCUITS_CI16_MATRIX.md`; CI-10 y CI-11 no tienen gate propio). **Su estado no está "
+             "establecido aquí**: parte de su contenido existe en código y pruebas (RF, "
              "`parametros_s`, convertidores, magnéticos; `test_circuits_ci44_rf.py`, "
              "`test_circuits_ci38_convertidores.py`, `test_circuits_ci40_magneticos_tecnologia.py`) "
-             "entregado bajo otras olas, y su estado se ha revisado el 2026-11-02 en las filas de §21.2.2 de `CIRCUITS_LAB.md` (ninguna está cerrada).\n")
+             "entregado bajo otras olas. Ninguna fase está certificada y la CI de GitHub no se ha "
+             "ejecutado (revisión documental del 2026-12-16).\n")
     return "\n".join(o) + "\n"
 
 

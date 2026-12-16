@@ -42,7 +42,7 @@
 | 12 fallback y error | 118 | 7 / 1 | 0 |
 | 13 trazabilidad de pasos | 96 | 9 / 0 | 21 |
 | 14 verificación independiente | 76 | 15 / 6 | 29 |
-| 11 resultado exacto | Fraction 96 · Decimal 27 | — | 3 |
+| 11 resultado exacto | Fraction 95 · Decimal 28 | — | 3 |
 | 16 calculadora | 59 | — | 67 |
 | 19 tests unitarios | 126 | — | 0 |
 | 20 tests de propiedades/generativos | 82 | — | 44 |
@@ -68,7 +68,7 @@ Puntos NO_REVISADO en todas las viñetas: 4, 5, 6, 7, 8, 9, 10, 15, 17, 18 (10 d
 | transformación de fuentes | Fraction | sí | sí | módulo | sí | sí | no | no | sí | no | ENLAZADO_CON_LIMITE |
 | Millman | Fraction | sí | sí | sí | sí | sí | no | no | sí | no | ENLAZADO |
 | reciprocidad | Decimal | módulo | no | no | no | sí | no | sí | sí | no | PARCIAL |
-| Tellegen | Fraction | módulo | sí | sí | no | sí | sí | sí | sí | no | ENLAZADO |
+| Tellegen | Decimal | módulo | sí | sí | no | sí | sí | sí | sí | no | ENLAZADO |
 | selección y justificación de método | no | sí | sí | tubería | no | sí | no | sí | sí | no | ENLAZADO |
 
 ## C-02 Equivalentes
