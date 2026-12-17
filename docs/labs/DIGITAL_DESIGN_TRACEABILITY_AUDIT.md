@@ -27,19 +27,19 @@ Registro consolidado de pendientes: [DIGITAL_DESIGN_PENDING_GAPS.md](DIGITAL_DES
 | **DL-11** | Imagen → circuito / tabla / K-map / expresión | `lectura.py`, `lectura_esquema.py`, `vision*.py`, `test_dl11_*` (5/5 tipos ≥ 80 %) | **Implementada y verificada (aceptado ≥ 80 %)** |
 | **DL-12** | Persistencia, proyectos, ejercicios y adaptativo | `ejercicios.py`, `adaptativo.py`, `digital_proyectos.py`, `test_dl12_*` | **Implementada y verificada** |
 | **DL-13** | Pulido, accesibilidad, idioma, rendimiento | `mensajes.py`, `test_dl13_*` | **Implementada y verificada** |
-| **DL-14** | Secuencial avanzado (A asíncronos, B análisis, C MSI, D contadores) | `seq/fundamental.py`, `seq/contadores.py`, `seq/analisis_circuito.py`, `msi_diseno.py`, `test_dl14_*` | **Implementada y verificada (dominio); UI de A/B/C pendiente** |
-| **DL-15** | CMOS y temporización avanzada | `cmos.py`, `temporizacion_avanzada.py`, `test_dl15_cmos_temporizacion.py` | **Implementada y verificada (dominio); UI pendiente** |
-| **DL-16** | ASM, camino de datos, microprogramación, FSM concurrentes | `seq/asm.py`, `test_dl16_asm.py` | **Implementada y verificada (dominio); UI pendiente** |
-| **DL-17** | Memorias, decodificación, PLA y LUT | `memorias_pld.py`, `test_dl17_memorias_pld.py` | **Implementada y verificada (dominio); UI pendiente** |
-| **DL-18** | Plantilla de ejercicios con gráfica y corrector por eventos | `ejercicios_grafica.py`, `test_dl18_ejercicios_grafica.py` | **Implementada y verificada (dominio); UI pendiente** |
-| **DL-19** | Scan, BIST, clock gating, pipelining, CDC | `test_consumo_pipe.py`, `test_dl19_test_consumo_pipe.py` | **Implementada y verificada (dominio); UI pendiente** |
-| **DL-20** | Procesado digital hardware (Qm.n, FIR, CORDIC, SAR, UART/SPI/I2C, LMS) | `dsp_hw.py`, `test_dl20_dsp_hw.py` | **Implementada y verificada (dominio); UI pendiente** |
-| **DL-21** | CPU educativa, caché, memoria virtual e interrupciones | `cpu_educativa.py`, `jerarquia_memoria.py`, `test_dl21_arquitectura.py` | **Implementada y verificada (dominio); UI pendiente** |
-| **DL-22** | Códigos como hardware (Hamming/SECDED, CRC LFSR vs GF(2)) | `codigos_hw.py`, `test_dl22_codigos_hw.py` | **Implementada y verificada (dominio); UI pendiente** |
-| **DL-23** | Placa DE2 virtual y Prácticas 0–3 (`Nucli_P1`, `calc`, `jocDE2`) | `placa_de2.py`, `test_dl23_placa_de2.py` | **Implementada y verificada (dominio); UI pendiente** |
+| **DL-14** | Secuencial avanzado (A asíncronos, B análisis, C MSI, D contadores) | `seq/fundamental.py`, `seq/contadores.py`, `seq/analisis_circuito.py`, `msi_diseno.py`, `ui/digital_avanzado_view.py`, `test_dl14_*` | **Implementada y verificada (dominio + UI Qt)** |
+| **DL-15** | CMOS y temporización avanzada | `cmos.py`, `temporizacion_avanzada.py`, `ui/digital_avanzado_view.py`, `test_dl15_cmos_temporizacion.py` | **Implementada y verificada (dominio + UI Qt)** |
+| **DL-16** | ASM, camino de datos, microprogramación, FSM concurrentes | `seq/asm.py`, `ui/digital_avanzado_view.py`, `test_dl16_asm.py` | **Implementada y verificada (dominio + UI Qt)** |
+| **DL-17** | Memorias, decodificación, PLA y LUT | `memorias_pld.py`, `ui/digital_avanzado_view.py`, `test_dl17_memorias_pld.py` | **Implementada y verificada (dominio + UI Qt)** |
+| **DL-18** | Plantilla de ejercicios con gráfica y corrector por eventos | `ejercicios_grafica.py`, `ui/digital_avanzado_view.py`, `test_dl18_ejercicios_grafica.py` | **Implementada y verificada (dominio + UI Qt)** |
+| **DL-19** | Scan, BIST, clock gating, pipelining, CDC | `test_consumo_pipe.py`, `ui/digital_avanzado_view.py`, `test_dl19_test_consumo_pipe.py` | **Implementada y verificada (dominio + UI Qt)** |
+| **DL-20** | Procesado digital hardware (Qm.n, FIR, CORDIC, SAR, UART/SPI/I2C, LMS) | `dsp_hw.py`, `ui/digital_avanzado_view.py`, `test_dl20_dsp_hw.py` | **Implementada y verificada (dominio + UI Qt)** |
+| **DL-21** | CPU educativa, caché, memoria virtual e interrupciones | `cpu_educativa.py`, `jerarquia_memoria.py`, `ui/digital_avanzado_view.py`, `test_dl21_arquitectura.py` | **Implementada y verificada (dominio + UI Qt)** |
+| **DL-22** | Códigos como hardware (Hamming/SECDED, CRC LFSR vs GF(2)) | `codigos_hw.py`, `ui/digital_avanzado_view.py`, `test_dl22_codigos_hw.py` | **Implementada y verificada (dominio + UI Qt)** |
+| **DL-23** | Placa DE2 virtual y Prácticas 0–3 (`Nucli_P1`, `calc`, `jocDE2`) | `placa_de2.py`, `ui/digital_de2_view.py`, `test_dl23_placa_de2.py`, `test_dl14_dl23_ui.py` | **Implementada y verificada (dominio + UI Qt)** |
 
 ## 3. Límites de esta auditoría
 
-- Todas las pruebas de `DL-14 B/C` y `DL-15..DL-23` se ejecutaron localmente (`pytest` en Windows/Python 3.14), junto con `test_paquete_digital_puro_y_sin_float` y `test_architecture.py`.
-- No se ha ejecutado CI en GitHub ni se han creado vistas Qt dedicadas para DL-15..DL-23.
+- Todas las pruebas de `DL-14..DL-23` (dominio + Qt offscreen + ES/EN) se ejecutaron localmente (`pytest` en Windows/Python 3.14), junto con `test_paquete_digital_puro_y_sin_float`, `test_dl11_umbral_aceptacion.py` y `test_architecture.py`.
+- No se ha ejecutado CI en GitHub.
 - Ningún módulo implementado genera ni valida VHDL/Verilog (decisión D11).

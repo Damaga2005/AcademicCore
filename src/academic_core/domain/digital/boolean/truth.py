@@ -17,6 +17,7 @@ import hashlib
 import json
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 
 from academic_core.domain.digital.boolean.expr import (
     VAR_RE,
@@ -91,6 +92,7 @@ def _check_vars(names: Sequence[str]) -> tuple[str, ...]:
     return names
 
 
+@lru_cache(maxsize=256)
 def column_mask(n: int, k: int) -> int:
     """Máscara de la variable ``k`` (0 = más peso) en una tabla de ``n`` variables."""
     b = 1 << (n - 1 - k)            # longitud de cada bloque de ceros o unos

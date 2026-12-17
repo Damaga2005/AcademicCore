@@ -1676,6 +1676,18 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
     usadas_in: set = set()
     salida_de: dict[int, set[int]] = {}
     salida_y: dict[int, list[tuple[int, int]]] = {}         # biestable → [(y, red)]
+    libres_h_izq = [
+        (xx, yy) for (j, ld), (xx, yy) in libres.items()
+        if ld == 0 and _horizontal(segmentos[j])
+    ]
+    directo_izq_rot = {
+        k for k, el in enumerate(elems)
+        if el.tipo == "rotulo" and any(
+            el.y0 - g <= yy <= el.y1 + g
+            and el.x1 - g <= xx <= el.x1 + max(t, 2 * max(1, el.y1 - el.y0))
+            for xx, yy in libres_h_izq
+        )
+    }
     for i, s in enumerate(segmentos):
         horizontal = s.y0 == s.y1
         if i in arriba_libres:
@@ -1716,11 +1728,7 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                     hueco = max(t, 2 * max(1, el.y1 - el.y0))
                     if (i, lado) not in libres:
                         continue
-                    directo_izq = any(
-                        _horizontal(segmentos[j]) and el.y0 - g <= yy <= el.y1 + g
-                        and el.x1 - g <= xx <= el.x1 + hueco
-                        for (j, ld), (xx, yy) in libres.items() if ld == 0
-                    )
+                    directo_izq = k in directo_izq_rot
                     if horizontal and lado == 0 and ((el.y0 - g <= y <= el.y1 + g and el.x1 - g <= x <= el.x1 + hueco)
                                                      or (not salida_de.get(k) and not directo_izq
                                                          and ((el.y1 + g < y <= el.y1 + max(2 * g, el.y1 - el.y0) + g

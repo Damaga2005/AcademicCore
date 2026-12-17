@@ -171,7 +171,7 @@ def analizar_mapa_direcciones(
     for b in bloques:
         bits_internos = b.tamano_palabras.bit_length() - 1
         bits_esperados_dec = bits_bus - bits_internos
-        bits_real_dec = bin(b.mascara & ((1 << bits_bus) - 1)).count("1")
+        bits_real_dec = (b.mascara & ((1 << bits_bus) - 1)).bit_count()
         if bits_real_dec < bits_esperados_dec:
             parciales.append(b.nombre)
         eqs.append((b.nombre, _ecuacion_cs(bits_bus, b.mascara, b.patron)))
@@ -267,7 +267,7 @@ def programar_pla(tabla: TruthTable) -> ProgramacionPLA:
             if val_pla != ((tabla.ones[out_i] >> m) & 1):
                 raise ValidationError(f"INVALID_MEM: verificación PLA falló en minitérmino {m}")
 
-    fusibles_and = sum(n - bin(g).count("1") for _b, g in productos)
+    fusibles_and = sum(n - g.bit_count() for _b, g in productos)
     fusibles_or = sum(len(idxs) for _nom, idxs in mapa_or)
     return ProgramacionPLA(
         variables=tabla.variables,

@@ -20,8 +20,16 @@
 | **DL-22** | Hamming(7,4) y SECDED(8,4) por puertas XOR y decodificador de síndrome, CRC serie con LFSR y paridad (§22.7) | `domain/digital/codigos_hw.py` | Códigos binarios; polinomios CRC grado 1–32 | `tests/test_dl22_codigos_hw.py` | Exhaustivo 16 palabras × todos los errores simples y dobles en SECDED(8,4); CRC LFSR frente a división polinómica en GF(2) (§22.11 #6) | **Implementada y verificada (dominio)** |
 | **DL-23** | Placa Terasic DE2 virtual (datos reales manual/pines), cronograma estilo Quartus y ejemplos dorados Prácticas 0, 1 (`Nucli_P1`), 2 (`calc`) y 3 (`jocDE2`) (§22.13–22.14) | `domain/digital/placa_de2.py` | Sin HDL (D11); 7-seg y `KEY` activos a nivel bajo; `jocDE2` con LFSR sembrado | `tests/test_dl23_placa_de2.py` | `Nucli_P1` verificado en las **8 192 combinaciones** frente a reglas del ajedrez; `calc 5×3=15`; `jocDE2` y cronograma 800 ns | **Implementada y verificada (dominio)** |
 
-## 2. Lo que NO está demostrado
+## 2. Interfaz Qt, optimizaciones y lo que NO está demostrado
 
-- **Interfaz gráfica Qt específica** para las nuevas fases DL-15 a DL-23 (y para DL-14 A/B/C): los motores de dominio están implementados y verificados con pruebas unitarias y de oráculo independiente, pero aún no tienen pestañas Qt dedicadas en `ui/`.
-- **Validación externa en CI**: todas las pruebas de esta matriz se han ejecutado localmente en Windows/Python 3.14; no se ha ejecutado CI remoto.
-- **Datos de familias lógicas (D15)**: los valores incorporados en `cmos.py` son típicos didácticos (marcados explícitamente como tales) y deben contrastarse con hojas de fabricante cuando se apliquen a hardware real.
+- **Vistas Qt dedicadas y bilingües (ES/EN)**:
+  - `src/academic_core/application/digital_avanzado.py`: fachada de aplicación sin Qt para DL-14 A/B/C y DL-15…DL-23.
+  - `src/academic_core/ui/digital_avanzado_view.py`: 10 sub-pestañas interactivas (DL-14 A/B, DL-14 C, DL-15…DL-22), cableada como pestaña principal en `ui/logic_analyzer.py`.
+  - `src/academic_core/ui/digital_de2_view.py`: placa Terasic DE2 virtual interactiva (SW[17..0], KEY, LEDR/LEDG, HEX0..HEX7, Prácticas 0–3 y cronograma Quartus), cableada como pestaña principal en `ui/logic_analyzer.py`.
+  - Pruebas Qt offscreen: `tests/test_dl14_dl23_ui.py` + `tests/test_dl13_idioma_en.py` (1 053 textos visibles en inglés sin fugas en español) + `tests/test_dl13_vocabulario_es.py`.
+- **Optimizaciones exactas medidas (cero pérdida de cálculo)**:
+  - `column_mask` memoizado con `@lru_cache(maxsize=256)` en `boolean/truth.py`: `truth_table(14v) ×10` pasa de **6,8 ms → 1,43 ms (4,8× más rápido)**.
+  - Precomputado de `directo_izq_rot` fuera del bucle interno de segmentos en `lectura_esquema.py` y uso de `int.bit_count()` nativo en `memorias_pld.py` y `seq/asm.py`.
+- **Lo que NO está demostrado**:
+  - **Validación externa en CI**: todas las pruebas de esta matriz se han ejecutado localmente en Windows/Python 3.14; no se ha ejecutado CI remoto.
+  - **Datos de familias lógicas (D15)**: los valores incorporados en `cmos.py` son típicos didácticos (marcados explícitamente como tales) y deben contrastarse con hojas de fabricante cuando se apliquen a hardware real.

@@ -221,7 +221,7 @@ def contador_de_unos_asm(palabra: int, *, bits: int = 8) -> tuple[int, tuple[tup
         reg >>= 1
         ciclo += 1
     traza.append((ciclo, "DONE", 0, cuenta))
-    if cuenta != bin(palabra).count("1"):
+    if cuenta != palabra.bit_count():
         raise ValidationError("INVALID_ASM: discrepancia en contador de unos")
     return cuenta, tuple(traza)
 

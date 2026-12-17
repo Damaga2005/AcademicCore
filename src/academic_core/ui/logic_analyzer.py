@@ -326,6 +326,12 @@ class LogicAnalyzerPanel(QWidget):
         self.ejercicios.abrir_en_editor.connect(self._abrir_sintesis)
         self.ejercicios.abrir_fsm.connect(self._abrir_fsm)
         self.tabs.addTab(self.ejercicios, TX.t("pestana.ejercicios"))
+        from academic_core.ui.digital_avanzado_view import DigitalAvanzadoView
+        self.avanzado = DigitalAvanzadoView()
+        self.tabs.addTab(self.avanzado, TX.t("pestana.avanzado"))
+        from academic_core.ui.digital_de2_view import DigitalDE2View
+        self.placa_de2 = DigitalDE2View()
+        self.tabs.addTab(self.placa_de2, TX.t("pestana.placa_de2"))
         layout.addWidget(self.tabs, 1)
         _flechas_en_espanol(self)
         self._request = None  # request of the shown capture (None for a loaded file)
