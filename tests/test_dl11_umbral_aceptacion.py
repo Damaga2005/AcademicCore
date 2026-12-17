@@ -43,6 +43,7 @@ import test_dl11_validacion_oficial_reservado15 as R15
 import test_dl11_validacion_oficial_reservado16 as R16
 import test_dl11_validacion_oficial_reservado17 as R17
 import test_dl11_validacion_oficial_reservado18 as R18
+import test_dl11_validacion_oficial_reservado19 as R19
 import test_dl11_validacion_oficial_uw as UW
 import test_dl11_validacion_oficial_uw_karnaugh as UWK
 import test_dl11_validacion_oficial_uw_tablas as UWT
@@ -82,23 +83,26 @@ def _tipos() -> dict[str, tuple[int, int]]:
         return sum(1 for c in r7[t] if R7.ESTADO[c] == "coincide")
     exp = (len(MIT.EXPRESIONES) + len(MIT.TABLAS) + len(UWT.TABLAS) + len(gt["et"])
            + len(r3["e"]) + len(r4["e"]) + len(r5["e"]) + len(r6["et"]) + len(r7["e"])
-           + len(R10.EXPRESIONES) + len(R10.TABLAS) + len(R12.EXPRESIONES) + len(R13.EXPRESIONES))
+           + len(R10.EXPRESIONES) + len(R10.TABLAS) + len(R12.EXPRESIONES) + len(R13.EXPRESIONES)
+           + len(R19.EXPRESIONES) + len(R19.TABLAS))
     bien_exp = (len(MIT.EXPRESIONES) + len(MIT.TABLAS) + len(UWT.TABLAS) - len(MIT.DISCREPAN)
                 - len(UWT.DISCREPAN) - len(UWT.SIN_SOPORTE) + gt_bien("et") + r3_bien("e")
                 + r4_bien("e") + r5_bien("e") + r6_bien("et") + r7_bien("e")
                 + sum(1 for c in R10.EXPRESIONES + R10.TABLAS if R10.ESTADO[c[0]] == "coincide")
                 + sum(1 for c in R12.EXPRESIONES if R12.ESTADO[c[0]] == "coincide")
-                + sum(1 for c in R13.EXPRESIONES if R13.ESTADO[c[0]] == "coincide"))
+                + sum(1 for c in R13.EXPRESIONES if R13.ESTADO[c[0]] == "coincide")
+                + sum(1 for c in R19.EXPRESIONES + R19.TABLAS if R19.ESTADO[c[0]] == "coincide"))
     mapas = (len(MIT.MAPAS) + len(MIT.MAPAS_TABLA) + len(MIT.MAPAS_SIN_SOPORTE)
              + len(UWK.MAPAS) + len(gt["k"]) + len(r3["k"]) + len(r4["k"]) + len(r5["k"])
-             + len(r6["k"]) + len(r7["k"]) + len(R12.MAPAS))
+             + len(r6["k"]) + len(r7["k"]) + len(R12.MAPAS) + len(R19.MAPAS))
     bien_mapas = (len(MIT.MAPAS) + len(MIT.MAPAS_TABLA) - len(MIT.MAPAS_DISCREPAN)
                   + len(UWK.MAPAS) - len(UWK.DISCREPAN) - len(UWK.SIN_SOPORTE) + gt_bien("k")
                   + r3_bien("k") + r4_bien("k") + r5_bien("k") + r6_bien("k")
-                  + r7_bien("k") + sum(1 for c in R12.MAPAS if R12.ESTADO[c[0]] == "coincide"))
+                  + r7_bien("k") + sum(1 for c in R12.MAPAS if R12.ESTADO[c[0]] == "coincide")
+                  + sum(1 for c in R19.MAPAS if R19.ESTADO[c[0]] == "coincide"))
     impresos = (len(MIT.ESQUEMAS) + len(UW.ESQUEMAS) + len(R2.CASOS) + len(r3["s"]) + len(r4["s"])
                 + len(r5["s"]) + len(r6["s"]) + len(r7["s"]) + len(R9.CASOS) + len(R10.ESQUEMAS)
-                + len(R11.ESQUEMAS))
+                + len(R11.ESQUEMAS) + len(R19.ESQUEMAS))
     bien_impresos = (len(MIT.ESQUEMAS) - len(MIT.ESQUEMAS_DISCREPAN) - len(MIT.ESQUEMAS_SIN_SOPORTE)
                      + len(UW.ESQUEMAS) - len(UW.DISCREPAN) - len(UW.SIN_SOPORTE)
                      + sum(v == "coincide" for v in R2.ESTADO.values()) + r3_bien("s")
@@ -106,7 +110,8 @@ def _tipos() -> dict[str, tuple[int, int]]:
                      # reservado 9: esquemas combinacionales con bloques MSI (decodificador, MUX)
                      + sum(v == "coincide" for v in R9.ESTADO.values())
                      + sum(1 for c in R10.ESQUEMAS if R10.ESTADO[c[0]] == "coincide")
-                     + sum(1 for c in R11.ESQUEMAS if R11.ESTADO[c[0]] == "coincide"))
+                     + sum(1 for c in R11.ESQUEMAS if R11.ESTADO[c[0]] == "coincide")
+                     + sum(1 for c in R19.ESQUEMAS if R19.ESTADO[c[0]] == "coincide"))
     return {
         "expresiones y tablas impresas": (bien_exp, exp),
         "mapas de Karnaugh impresos": (bien_mapas, mapas),

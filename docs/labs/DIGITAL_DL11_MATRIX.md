@@ -676,9 +676,9 @@ la prueba falla para cambiarlo a mano.
 
 | Tipo | En el alcance | Coinciden | % | Veredicto |
 |---|---|---|---|---|
-| expresiones y tablas impresas | 125 | 107 | 85,6 % | llega |
-| mapas de Karnaugh impresos | 62 | 58 | 93,5 % | llega |
-| esquemas de puertas impresos | 50 | 42 | 84,0 % | llega |
+| expresiones y tablas impresas | 132 | 116 | 87,9 % | llega |
+| mapas de Karnaugh impresos | 68 | 64 | 94,1 % | llega |
+| esquemas de puertas impresos | 54 | 46 | 85,2 % | llega |
 | esquemas a mano fotografiados | 4 | 4 | 100,0 % | llega |
 | esquemas secuenciales impresos | 21 | 17 | 81,0 % | llega |
 | esquemas impresos sin ajustar (informativo) | 8 | 6 | 75,0 % |
@@ -700,10 +700,11 @@ la prueba falla para cambiarlo a mano.
 | reservado 15 (Wellesley CS 240, fotos a mano), primera pasada sin ajustar (informativo) | 4 | 0 | 0,0 % |
 
 Resultado: DL-11: **aceptado** con el umbral del 80 % (los cinco tipos alcanzan ≥ 80 % sobre los
-ejercicios oficiales catalogados: expresiones y tablas 85,6 %, mapas de Karnaugh 93,5 %, esquemas
-de puertas impresos 84,0 %, esquemas a mano fotografiados 100,0 % y **esquemas secuenciales
-impresos** 17/21 = 81,0 % tras incorporar R17 y R18; ver las filas informativas «primera pasada
-sin ajustar» y §4 sobre lo que esto NO demuestra). Expresiones y tablas = MIT
+ejercicios oficiales catalogados: expresiones y tablas 116/132 = 87,9 %, mapas de Karnaugh
+64/68 = 94,1 %, esquemas de puertas impresos 46/54 = 85,2 %, esquemas a mano fotografiados
+4/4 = 100,0 % y **esquemas secuenciales impresos** 17/21 = 81,0 % tras incorporar R17, R18, R19
+y las mejoras de R13; ver las filas informativas «primera pasada sin ajustar» y §4 sobre lo que
+esto NO demuestra). Expresiones y tablas = MIT
 (22, §3) + tablas del Quiz 2 de UW CSE 369 (17, §3.9) + Georgia Tech ECE 2020 (25 expresiones
 y 11 tablas, §3.10) + reservado 3 (1 expresión, §3.11) + reservado 4 (8 expresiones, §3.12: 6
 coinciden) + reservado 5 (6 expresiones, §3.13: 4 coinciden) + reservado 6 (4 tablas, §3.14:
@@ -1929,6 +1930,20 @@ de (162,184) sin entender). Secuenciales: 4/9 (44,4 %) tras catalogar ambos; no 
   - `etsetb-t3-26-onehot4dff` (`DD-Tema3-v401-redux.pdf` p. 13 abajo): Detector Moore de 3 ceros *one-hot* (4 DFF `S`/`R` + 4 DEMUX 1:2 + 2 OR) — **`coincide`** (8/8 filas oficiales).
   - `etsetb-ctrl26ts-p2-mealy2dff` (`DD_Control_2026ts_v8.pdf` p. 1, solución p. 6): 2 DFF con reloj `^` inferior + 3 puertas (`z = x·Q1`, `D1 = x·Q0`, `D0 = (x + Q1 + Q0)'`) — **`coincide`** (8/8 filas oficiales).
 - Con R18 (8/8), **esquemas secuenciales impresos** alcanza **`17 / 21 = 81,0 %`** (`≥ 80 %`), y los 5 tipos de `test_dl11_umbral_aceptacion.py` superan el umbral. **Lo que esto NO demuestra**: 6 de los 8 casos de R18 fueron ajustados durante su incorporación (solo 2/8 coincidieron en primera pasada sin ajustar), y la validación depende de los PDFs locales de ETSETB (no sustituye a una evaluación en ciego sobre libros/exámenes no vistos).
+
+## 3.49 Mejoras genéricas del motor (R13 4/6) y Reservado 19 (ETSETB Tema 2 + Libro de Teoría, 17/17) (2026-12-17)
+
+- **Mejoras genéricas en lectura de expresiones, tablas, mapas de Karnaugh y esquemas (`lectura.py`, `lectura_esquema.py`, `digital_lectura_imagen.py`, `vision.py`, `vision_esquema.py`)**:
+  - `lectura.py`: normalización de `!` postfijo (`A! + B` → `A' + B`, sin tocar `!A` ni `A!B`), recuperación geométrica de prima en superíndice (`I`/`l`/`1`/`!`/`|` flotando por encima de la línea base con `h ≤ 2/3 · h_ref` → `'`), barra de negación extendida a variables con subíndice (`X̄₁` → `(X1)'` en lugar de `(X)'1`), separadores de columna en cabecera de `leer_tabla_texto` (`|`, `:`, `;`, `!`, `¦`), y nombres multiletra en mapas de Karnaugh con corchetes (`SEL`, `S1`, `S2`) renombrados con aviso a una letra libre antes de `truth_table_from_indices`.
+  - `digital_lectura_imagen.py`: salida temprana en `leer_expresion` tras lectura válida y pasada intermedia aislando `+` por forma (`V.es_mas`) antes del OCR de línea completa (resuelve `4+`); respaldo `leer_tabla_texto` cuando falla `leer_tabla` con rejilla; en `leer_karnaugh`, las celdas de la primera fila/columna y `(0, 0)` en mapas sin cabecera interior (`con_esquina=False`) pasan a tratarse como celdas de datos al quitar lazos de color; en `_leer_gris`, `es_cuerpo` devuelve el símbolo (`LE.simbolo_por_perfil`) para activar la detección de puertas giradas 90°.
+  - `vision.py`: respaldo `psm=8` en `_leer_rotulo` cuando `un_trazo=True` y `psm=7/10` devuelven vacío (resuelve letras aisladas en negrita como «B» de 32 px en corchetes de mapas de Karnaugh).
+  - `vision_esquema.py` y `lectura_esquema.py`: guardia de aspecto `5*h <= 9*w` en puertas horizontales, detección genérica de puertas giradas 90° (`giro="abajo"` para AND/OR/NAND/NOR y `giro="arriba"` para NOT/BUF) con burbuja superior/inferior y cableado vertical, filtrado de marcos decorativos de color/gris (`sin_marcos[gris >= 95] = 0`) en PDFs vectoriales nítidos de tinta negra, puertos pentagonales verticales simétricos y convexos en `_puertos_pentagonales`, título `DEC`/`DECODER` sobre la caja, y emparejamiento simétrico de rótulos horizontales de entrada/salida.
+- **Mejora en Reservado 13 (`tests/test_dl11_validacion_oficial_reservado13.py`, IIT Bombay EE206)**: `iitQ3a` y `iitQ5d` pasan a **`coincide`** contra el PDF oficial `tut_1.pdf` (SHA-256 `9c8fe167…c707c`); R13 sube de **2/6** a **4/6**.
+- **Reservado 19 (`tests/test_dl11_validacion_oficial_reservado19.py`, 17/17 `coincide`, 7/17 primera pasada sin ajustar)**:
+  - `DD-Tema2-v400-redux.pdf` (SHA-256 `753a5a7d…ae4a3a`): 5 expresiones (`p12 f2`, `p27 Z0..Z3`), 1 tabla de verdad (`p4`), 4 esquemas combinacionales (`p4 AND-OR`, `p6 AND-OR`, `p8 OR-AND`, `p27 DEC 2:4`).
+  - `Libro Teoria.pdf` (SHA-256 `ea8345a1…efdc6`): 1 tabla de verdad de 4 variables (`p61`), 6 mapas de Karnaugh con corchetes y lazos rojos (`p55`, `p60`, `p61`, `p62`, `p63 arriba`, `p63 abajo`).
+- **Impacto en §3.7**: expresiones y tablas impresas **107/125 (85,6 %) → 116/132 (87,9 %)**; mapas de Karnaugh **58/62 (93,5 %) → 64/68 (94,1 %)**; esquemas de puertas impresos **42/50 (84,0 %) → 46/54 (85,2 %)**; esquemas a mano **4/4 (100,0 %)**; esquemas secuenciales **17/21 (81,0 %)**.
+- **Lo que esto NO demuestra**: 10 de los 17 casos de R19 y los 2 desbloqueados de R13 se ajustaron durante este ciclo (7/17 en R19 coincidieron en primera pasada sin ajustar). Quedan como huecos conocidos en documentos ETSETB explorados: desmultiplexores 1:2 con relleno pastel amarillo (`DD_ExF_24ps` p. 5 Q2) y lazos granate oscuros muy pegados a cifras en 2 mapas de `Libro Teoria.pdf` (`p61` XOR 3v y `p63` central).
 
 ## 4. Lo que NO está demostrado (ni hecho)
 

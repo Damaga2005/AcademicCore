@@ -997,6 +997,13 @@ def _leer_rotulo(rec, un_trazo: bool, cancelacion: Cancelacion | None) -> tuple[
                                       cancelacion=cancelacion) if p.texto.strip()]
             if ps:
                 lecturas.append(("".join(p.texto for p in ps), min(p.confianza for p in ps)))
+    if not lecturas and un_trazo:
+        # letra aislada gruesa (medido: «B» en negrita de 32 px en corchetes de mapas de
+        # Karnaugh del Libro de Teoría ETSETB): psm 7 y 10 no devuelven nada, psm 8 sí
+        ps = [p for p in palabras(rec, psm=8, lista_blanca=_ROTULO,
+                                  cancelacion=cancelacion) if p.texto.strip()]
+        if ps:
+            lecturas.append(("".join(p.texto for p in ps), min(p.confianza for p in ps)))
     if not lecturas:
         # letra grande (más del doble de lo que lee mejor Tesseract): reducida, a su tamaño
         # preferido y con las mismas dos lecturas; medido: la «B» de 54 px (letra de palo

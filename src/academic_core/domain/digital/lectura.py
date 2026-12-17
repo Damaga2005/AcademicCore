@@ -617,6 +617,28 @@ def leer_expresion(glifos: Sequence[Glifo], componentes: Sequence[Componente] | 
             cambios.append(f"«{t}» → «{_SIGNOS[t]}»")
             t = _SIGNOS[t]
         textos.append(t)
+    # «!» posfijo tras operando y antes de operador binario o cierre es una prima «'» mal leída
+    # (medido: IIT Bombay EE206 Q5d «(A' + B)» leído «(A! + B)»); nunca toca «!A» ni «A!B»
+    for i, t in enumerate(textos):
+        if (t == "!" and i > 0 and (textos[i - 1].isalnum() or textos[i - 1] in (")", "'"))
+                and (i + 1 == len(textos)
+                     or textos[i + 1] in ("+", "*", ")", "|", "&", "^", "⊕", "⊙", "=", "'"))):
+            cambios.append("«!» → «'»")
+            textos[i] = "'"
+    # una prima en superíndice («'») leída como «I», «l», «1», «!» o «|» flota muy por encima
+    # de la línea base y mide menos de 2/3 de una letra normal (medido: IIT Bombay EE206 Q3a
+    # «A'B'C» leído «A'BIC» cuando se aíslan los «+»)
+    letras_g = [g for g, t in zip(gs, textos) if len(t) == 1 and t.isalpha() and g.y1 > g.y0]
+    if letras_g:
+        h_ref = sorted(g.y1 - g.y0 for g in letras_g)[3 * len(letras_g) // 4]
+        base_ref = sorted(g.y1 for g in letras_g)[len(letras_g) // 2]
+        for i, (g, t) in enumerate(zip(gs, textos)):
+            if (t in ("I", "l", "1", "!", "|") and i > 0
+                    and (textos[i - 1].isalnum() or textos[i - 1] in (")", "'"))
+                    and g.y1 > g.y0 and 3 * (g.y1 - g.y0) <= 2 * h_ref
+                    and 3 * (base_ref - g.y1) >= h_ref):
+                cambios.append(f"«{t}» → «'»")
+                textos[i] = "'"
     # barras y posición de cada glifo
     barras, _techo = _barras(componentes)
     avisos: list[str] = []
@@ -749,7 +771,13 @@ def leer_expresion(glifos: Sequence[Glifo], componentes: Sequence[Componente] | 
         if cubiertos != list(range(cubiertos[0], cubiertos[-1] + 1)):   # defensa (ver pruebas)
             return falla(_m("dd.lectura.barra_cubre_caracteres_no"),
                          nbar=len(barras), conf=conf, dudosos=dudosos, cambios=cambios)
-        tramos.append((cubiertos[0], cubiertos[-1], b))
+        i0, i1 = cubiertos[0], cubiertos[-1]
+        if (i0 == i1 and textos[i0].isalpha() and i1 + 1 < len(textos)
+                and textos[i1 + 1].isdigit()
+                and gs[i1 + 1].x0 - gs[i1].x1 <= max(4, gs[i1].x1 - gs[i1].x0)):
+            # barra sobre una letra con subíndice numérico (x̄₁, Q̄₀): niega la variable entera
+            i1 += 1
+        tramos.append((i0, i1, b))
     for a in tramos:
         for b in tramos:
             if a is b:
@@ -1133,8 +1161,9 @@ def leer_tabla_texto(filas: Sequence[Sequence[Ficha]], *,
     if len(fs) < 3:
         return falla(_m("dd.lectura.hacen_falta_cabecera_menos"))
     cab = fs[0]
-    seps = [f for f, _p in cab if f.texto.strip() == "|"]
-    cols = [(f, p) for f, p in cab if f.texto.strip() != "|"]
+    _seps_txt = frozenset({"", "|", ":", ";", "!", "¦"})
+    seps = [f for f, _p in cab if f.texto.strip() in _seps_txt]
+    cols = [(f, p) for f, p in cab if f.texto.strip() not in _seps_txt]
     if len(cols) < 2:
         return falla(_m("dd.lectura.cabecera_tiene_nombrar_menos"))
     ancho = _mediana([f.x1 - f.x0 for f, _p in cols])
@@ -1717,10 +1746,20 @@ def leer_karnaugh(celdas: Sequence[Sequence[Celda]], columnas: Sequence[tuple[in
             dudosos.append(_m("dd.lectura.codigos_supuestos", c=_v(" ".join(cc)), f=_v(" ".join(cf))))
             avisos.append(_m("dd.lectura.codigos_supuestos", c=_v(" ".join(cc)), f=_v(" ".join(cf))))
         else:
-            # corchetes: letras sueltas a los lados
+            # corchetes: letras sueltas a los lados (o nombres cortos de señal «S1», «SEL» si
+            # no bastan las de una letra, p. ej. Libro Teoria ETSETB)
             una = [i for i in letras if len(etqs[i].texto.rstrip("'")) == 1]
             lc = [etqs[i] for i in una if lados[i] in ("arriba", "abajo")]
             lf = [etqs[i] for i in una if lados[i] in ("izquierda", "derecha")]
+            kc = len(columnas).bit_length() - 1
+            kf = len(filas).bit_length() - 1
+            if len(lc) != kc or len(lf) != kf:
+                nom_c = [i for i, e in enumerate(etqs) if lados[i] is not None
+                         and re.fullmatch(r"[A-Za-z][A-Za-z0-9]{0,3}'?", e.texto)]
+                lc_n = [etqs[i] for i in nom_c if lados[i] in ("arriba", "abajo")]
+                lf_n = [etqs[i] for i in nom_c if lados[i] in ("izquierda", "derecha")]
+                if len(lc_n) == kc and len(lf_n) == kf:
+                    lc, lf = lc_n, lf_n
             llaves = any(e.texto.endswith("'") for e in lc + lf)
             por = _por_llaves if llaves else _por_corchetes
             rc = por([replace(e, texto=e.texto.upper()) for e in lc], columnas, "x")
@@ -1781,7 +1820,23 @@ def leer_karnaugh(celdas: Sequence[Sequence[Celda]], columnas: Sequence[tuple[in
             i = int("".join(bits[x] for x in orden), 2)
             (unos if v == "1" else indif if v == "X" else []).append(i)
     from academic_core.domain.digital.boolean.truth import truth_table_from_indices
-    t = truth_table_from_indices(orden, unos, indif, output=salida)
+    # nombres de señal de varias letras («SEL»): se renombran a una letra libre para TruthTable
+    orden_tt: list[str] = []
+    usados = {v for v in orden if re.fullmatch(r"[A-Za-z]\d*", v)}
+    renombre: dict[str, str] = {}
+    for v in orden:
+        if re.fullmatch(r"[A-Za-z]\d*", v):
+            orden_tt.append(v)
+        else:
+            libre = next(c for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" if c not in usados)
+            usados.add(libre)
+            renombre[v] = libre
+            orden_tt.append(libre)
+            avisos.append(f"«{v}» renombrada a «{libre}»")
+    if renombre:
+        cols = tuple(renombre.get(v, v) for v in cols)
+        fils = tuple(renombre.get(v, v) for v in fils)
+    t = truth_table_from_indices(tuple(orden_tt), unos, indif, output=salida)
     return LecturaKarnaugh(t, cols, fils, cc, cf, None, tuple(cambios), tuple(dudosos), conf,
                            tuple(avisos), tuple(dict.fromkeys(marcadas)))
 

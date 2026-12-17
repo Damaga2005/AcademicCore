@@ -176,8 +176,8 @@ def leer_expresion(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
                 break
             continue
         lecturas.append(L.leer_expresion(glifos, comps, umbral=umbral))
-        if lecturas[0].expr is not None:
-            break               # el modo principal se pudo interpretar: no hace falta respaldo
+        if lecturas[-1].expr is not None:
+            break               # este modo se pudo interpretar: no hace falta respaldo
     if not any(t.expr is not None for t in terminos_leidos):
         # la lista de términos a tamaño natural: al ampliar para el OCR, algunas
         # cifras se parten («8» en dos glifos) y la lista no cuadra (medido: Σ de
@@ -201,6 +201,34 @@ def leer_expresion(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
                               x1=math.ceil(e.x1 / f), y1=math.ceil(e.y1 / f))
                       for e in lec.elementos)
         return BorradorExpresion(lec, _sha(datos), elementos=elems)
+    if all(lec.expr is None for lec in lecturas) and comps:
+        # segundo intento de línea entera aislando los «+» por su forma (medido: IIT Bombay
+        # EE206 Q3a, donde Tesseract parte «+» en «4+»): se borran antes del OCR y se reinsertan
+        ya_geom = set(xors) | {c for c, _sg in logicos}
+        mas = [V.Caja(c.x0, c.y0, c.x1, c.y1) for c in comps
+               if V.Caja(c.x0, c.y0, c.x1, c.y1) not in ya_geom
+               and V.es_mas(limpia, V.Caja(c.x0, c.y0, c.x1, c.y1))]
+        if mas:
+            limpia_mas = V.borrar(limpia, mas)
+            geom_mas = xors_y_logicos + [(c, "+") for c in mas]
+            for psm in (7, 6):
+                try:
+                    gl_m = V.glifos(limpia_mas, psm=psm, cancelacion=cancelacion)
+                except (V.VisionNoDisponible, V.Cancelado):
+                    raise
+                except InfrastructureError:
+                    continue
+                glifos_m = sorted(
+                    [L.Glifo(g.texto, g.caja.x0, g.caja.y0, g.caja.x1, g.caja.y1, _pct(g.confianza),
+                             g.palabra) for g in gl_m]
+                    + [L.Glifo(_GLIFO_LOGICO.get(sg, sg), c.x0, c.y0, c.x1, c.y1, 100, 0)
+                       for c, sg in geom_mas],
+                    key=lambda g: g.x0,
+                )
+                lec_m = L.leer_expresion(glifos_m, comps, umbral=umbral)
+                lecturas.append(lec_m)
+                if lec_m.expr is not None:
+                    break
     if all(lec.expr is None for lec in lecturas) and comps:
         # último recurso: cada símbolo por separado (el OCR de la línea entera falla con
         # algunas tipografías cursivas: «+» leído «4», cajas corridas, «·» comidos)
@@ -311,6 +339,21 @@ def leer_tabla(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
             textos2, lec2 = leer(otra)
             if lec2.tabla is not None:
                 rejilla, textos, lec = otra, textos2, lec2
+    if lec.tabla is None:
+        # respaldo por filas de texto si la rejilla hallada era espuria (p. ej. huecos de ceros
+        # o separadores de una tabla sin líneas horizontales entre filas)
+        filas_txt = V.filas_de_texto(gris, lista_blanca_cuerpo=_CUERPO, cancelacion=cancelacion)
+        lec_txt = L.leer_tabla_texto(
+            [[L.Ficha(f.texto, f.caja.x0, f.caja.x1, _pct(f.confianza), f.agujeros) for f in fila]
+             for fila in filas_txt], umbral=umbral)
+        if lec_txt.tabla is not None:
+            _tramo(cancelacion, 95, 100)
+            marcadas_t = set(lec_txt.marcadas)
+            elems_t = tuple(L.Elemento(f.texto, f.caja.x0, f.caja.y0, f.caja.x1, f.caja.y1,
+                                       _pct(f.confianza), (i, j) in marcadas_t)
+                            for i, fila in enumerate(filas_txt) for j, f in enumerate(fila))
+            return BorradorTabla(lec_txt, tuple(tuple(f.texto for f in fila) for fila in filas_txt),
+                                 _sha(datos), elementos=elems_t)
     _tramo(cancelacion, 95, 100)
     marcadas = set(lec.marcadas)
     elems = tuple(L.Elemento(t, caja.x0, caja.y0, caja.x1, caja.y1, _pct(c),
@@ -536,13 +579,14 @@ def leer_karnaugh(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
         gris = V.oscuro(datos)
     _tramo(cancelacion, 10, 35)
     textos = V.texto_de_celdas(gris, rejilla, cancelacion=cancelacion)
+    con_esquina = len(rejilla) % 2 == 1 or len(rejilla[0]) % 2 == 1
     if negro is not None:
         # de cada celda, la lectura que es un valor o un código: primero sin lo coloreado
         # (valores en negro con un lazo encima), si no, en la oscurecida (códigos de color)
         valores = V.texto_de_celdas(negro, rejilla, cancelacion=cancelacion)
         for r, fila in enumerate(rejilla):
             for k in range(len(fila)):
-                if (r, k) == (0, 0):
+                if (r, k) == (0, 0) and con_esquina:
                     continue
                 sn, so = valores[r][k][0].strip(), textos[r][k][0].strip()
                 if _VALOR_MAPA.fullmatch(sn) or not (_VALOR_MAPA.fullmatch(so) or not sn):
@@ -570,13 +614,12 @@ def leer_karnaugh(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
     # (filas o columnas en número impar: 2ⁿ celdas más la de los códigos); en una rejilla
     # solo de valores, con los códigos por fuera, es un valor más (medido: ECE 2020 de
     # Georgia Tech, Fa12, el «1» de arriba a la izquierda leído «4» y sin releer)
-    con_esquina = len(rejilla) % 2 == 1 or len(rejilla[0]) % 2 == 1
     for r, fila in enumerate(rejilla):
         if cancelacion is not None:
             cancelacion.parte(r, len(rejilla))
         for k, caja in enumerate(fila):
             t = textos[r][k][0].strip()
-            valor = negro is not None and r > 0 and k > 0
+            valor = negro is not None and (not con_esquina or (r > 0 and k > 0))
             # vacía: solo se relee una celda de valores con lazos quitados (el lazo pudo
             # borrar casi todo el valor; en un mapa limpio, vacía es vacía)
             if ((r, k) == (0, 0) and con_esquina) or caja is None or (not t and not valor) or _VALOR_MAPA.fullmatch(t):
@@ -714,11 +757,11 @@ def _leer_gris(gris, sha: str, umbral: int, cancelacion=None, desplaza: tuple[in
     """(borrador, puertas que ve la visión) de un esquema en gris; ``desplaza`` pasa las
     cajas de los elementos a coordenadas de la página."""
     from academic_core.infrastructure import vision_esquema as VE
-    d = VE.dibujo(gris, cancelacion=cancelacion, es_cuerpo=lambda f: LE.simbolo_por_perfil(_forma(f)) is not None)
+    d = VE.dibujo(gris, cancelacion=cancelacion, es_cuerpo=lambda f: LE.simbolo_por_perfil(_forma(f)))
     marcos = [LE.MarcoE(m.caja.x0, m.caja.y0, m.caja.x1, m.caja.y1, m.texto, _pct(m.confianza),
                         tuple(LE.SimboloE(s.caja.x0, s.caja.ancho, s.caja.alto, s.agujeros)
                               for s in m.simbolos)) for m in d.marcos]
-    cuerpos = [LE.CuerpoE(c.caja.x0, c.caja.y0, c.caja.x1, c.caja.y1, _forma(c.forma), c.arco, c.salida_alta)
+    cuerpos = [LE.CuerpoE(c.caja.x0, c.caja.y0, c.caja.x1, c.caja.y1, _forma(c.forma), c.arco, c.salida_alta, c.giro)
                for c in d.cuerpos]
     rotulos = [LE.RotuloE(r.caja.x0, r.caja.y0, r.caja.x1, r.caja.y1, r.texto, _pct(r.confianza), r.raya)
                for r in d.rotulos]

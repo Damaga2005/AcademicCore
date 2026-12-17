@@ -82,6 +82,7 @@ class Cuerpo:
     arco: bool                   # hay un arco paralelo al fondo, detrás
     punta: tuple[int, int]       # el punto más a la derecha, a media altura
     salida_alta: int = 0         # alto de la tinta junto a la punta (px), sin la burbuja
+    giro: str = ""               # "" (izq→der) o "abajo" (arriba→abajo)
 
 
 @dataclass(frozen=True)
@@ -1119,10 +1120,9 @@ def _puertos_pentagonales(bc, g: int) -> list[V.Caja]:
         if hh[3] < 0:
             continue
         x, y, w, h = cv2.boundingRect(c)
-        if w < 10 * g or h < 6 * g or w > 60 * g or h > 40 * g:
-            continue
-        ratio = w / float(h)
-        if not (1.35 <= ratio <= 2.3):
+        horiz = (10 * g <= w <= 60 * g and 6 * g <= h <= 40 * g and 1.35 <= w / float(h) <= 2.3)
+        vert = (6 * g <= w <= 40 * g and 10 * g <= h <= 60 * g and 1.35 <= h / float(w) <= 2.3)
+        if not (horiz or vert):
             continue
         area = cv2.contourArea(c)
         fill = area / float(w * h)
@@ -1130,11 +1130,24 @@ def _puertos_pentagonales(bc, g: int) -> list[V.Caja]:
             continue
         per = cv2.arcLength(c, True)
         approx = cv2.approxPolyDP(c, 0.04 * per, True)
-        if len(approx) != 5:
+        if len(approx) != 5 or not cv2.isContourConvex(approx):
             continue
+        if vert:
+            # puerto vertical simétrico: punta centrada (arriba o abajo) y base opuesta ancha
+            pts = [(int(p[0][0]) - x, int(p[0][1]) - y) for p in approx]
+            ys_p = sorted(pts, key=lambda p: p[1])
+            top_w = abs(ys_p[1][0] - ys_p[0][0])
+            bot_w = abs(ys_p[-1][0] - ys_p[-2][0])
+            abajo_ok = (top_w >= 0.75 * w and 0.35 * w <= ys_p[-1][0] <= 0.65 * w)
+            arriba_ok = (bot_w >= 0.75 * w and 0.35 * w <= ys_p[0][0] <= 0.65 * w)
+            if not (abajo_ok or arriba_ok):
+                continue
         # interior hueco (sin texto dentro)
         m = max(2, g + 1)
-        interior = bc[y + m:max(y + m + 1, y + h - m), x + m:max(x + m + 1, x + int(0.65 * w))]
+        if horiz:
+            interior = bc[y + m:max(y + m + 1, y + h - m), x + m:max(x + m + 1, x + int(0.65 * w))]
+        else:
+            interior = bc[y + m:max(y + m + 1, y + int(0.65 * h)), x + m:max(x + m + 1, x + w - m)]
         if interior.size and float(interior.mean()) > 0.08:
             continue
         out.append(V.Caja(x - g - 1, y - g - 1, x + w + g + 1, y + h + g + 1))
@@ -1163,13 +1176,28 @@ def _cuerpos(b, g: int, prohibido, es_cuerpo, fina=None) -> list[Cuerpo]:
         relleno = np.zeros((h, w), np.uint8)
         cv2.drawContours(relleno, [c - [x, y]], -1, 1, -1)
         forma = _forma(relleno, x, y, w, h)
-        if not es_cuerpo(forma):
+        if 5 * h <= 9 * w and es_cuerpo(forma):
+            xa = _arco(b if fina is None else fina, g, relleno, x, y)
+            x0 = (x - g - 1) if xa is None else xa
+            cy = y + max(0, forma.centros[-1]) * h // 1000
+            out.append(Cuerpo(V.Caja(x0, y - g - 1, x + w + g + 1, y + h + g + 1), forma,
+                              xa is not None, (x + w + g, cy)))
             continue
-        xa = _arco(b if fina is None else fina, g, relleno, x, y)
-        x0 = (x - g - 1) if xa is None else xa
-        cy = y + max(0, forma.centros[-1]) * h // 1000
-        out.append(Cuerpo(V.Caja(x0, y - g - 1, x + w + g + 1, y + h + g + 1), forma,
-                          xa is not None, (x + w + g, cy)))
+        # puerta ANSI girada 90° hacia abajo (AND/OR/NAND/NOR) o hacia arriba (NOT/BUF, ETSETB Tema 2)
+        if 4 * g <= w <= 40 * g and 4 * g <= h <= 40 * g:
+            forma_abj = _forma(relleno.T, y, x, h, w)
+            if es_cuerpo(forma_abj) in ("&", "≥1") and np.any(b[max(0, y - 3 * g):max(1, y - 1), x:x + w]):
+                cx_p = x + max(0, forma_abj.centros[-1]) * w // 1000
+                out.append(Cuerpo(V.Caja(x - g - 1, y - g - 1, x + w + g + 1, y + h + g + 1),
+                                  forma_abj, False, (cx_p, y + h + g), giro="abajo"))
+                continue
+            forma_arr = _forma(relleno[::-1].T, y, x, h, w)
+            if (es_cuerpo(forma_arr) == "1"
+                    and np.any(b[y + h + 1:min(b.shape[0], y + h + 3 * g), x:x + w])
+                    and np.any(b[max(0, y - 4 * g):max(1, y - 1), x:x + w])):
+                cx_p = x + max(0, forma_arr.centros[-1]) * w // 1000
+                out.append(Cuerpo(V.Caja(x - g - 1, y - g - 1, x + w + g + 1, y + h + g + 1),
+                                  forma_arr, False, (cx_p, y - g), giro="arriba"))
     return out
 
 
@@ -1517,6 +1545,12 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
         b_ent = banda_seg if banda_seg is not None else b
         def con_entrada(cu) -> bool:
             k = cu.caja
+            if cu.giro == "abajo":
+                y = max(0, k.y0 - 3 * g)
+                return bool(np.any(b_ent[y:max(y + 1, k.y0 - 1), max(0, k.x0):k.x1 + 1]))
+            if cu.giro == "arriba":
+                y = min(b_ent.shape[0], k.y1 + 3 * g)
+                return bool(np.any(b_ent[min(b_ent.shape[0] - 1, k.y1 + 1):max(k.y1 + 2, y), max(0, k.x0):k.x1 + 1]))
             x = max(0, k.x0 - 3 * g)
             return bool(np.any(b_ent[max(0, k.y0):k.y1 + 1, x:max(x + 1, k.x0 - 1)]))
         if len(cuerpos) >= 2:
@@ -1584,6 +1618,8 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
                            for cu in cuerpos)]
     puntos = _puntos(b, g, escaneo=banda_seg is not None)  # en la banda normal: con el trazo de la adaptativa (medido g=5) la erosion se come los puntos
     for cu in list(cuerpos):
+        if cu.giro:
+            continue
         bb = _burbuja_en(bc_burbujas, g, cu.punta[0], cu.punta[1], max(2 * g, cu.forma.alto // 3), cu.forma.alto // 6)
         if bb is not None and any(_dentro(bb[0], bb[1], m.caja) for m in marcos):
             bb = None                    # el círculo de un terminal «(F)», no una burbuja
@@ -1804,6 +1840,14 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
                                 rescatados.append(Segmento(xm, y_top, xm, y_bot))
             segs.extend(rescatados)
     else:
+        if not foto:
+            # en PDFs vectoriales con tinta negra (mediana <= 15), un recuadro decorativo de
+            # color claro (p. ej. marco verde/gris con intensidad >= 95) no tiene tinta negra
+            # (< 60) en su vecindad 3x3; conservar esa vecindad preserva bordes suavizados de cables
+            oscuros = gris[gris < 160]
+            if oscuros.size and float(np.median(oscuros)) <= 15.0:
+                negro_dil = cv2.dilate((gris < 60).astype(np.uint8), np.ones((3, 3), np.uint8))
+                sin_marcos[(gris >= 95) & (negro_dil == 0)] = 0
         segs = _segmentos(sin_marcos, g, largo=max(g + 3, 6), largo_v=max(2 * g + 2, 6), anillos=anillos, puntos=puntos)
     constantes = _constantes(bc, segs, g) if es_cuerpo is not None else []
     if es_cuerpo is not None:

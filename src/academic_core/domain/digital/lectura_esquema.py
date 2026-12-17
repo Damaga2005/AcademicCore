@@ -209,6 +209,7 @@ class CuerpoE:
     forma: FormaE
     arco: bool
     salida_alta: int = 0         # px de tinta junto a la punta sin burbuja reconocida
+    giro: str = ""               # "" (izq→der) o "abajo" (arriba→abajo)
 
 
 @dataclass(frozen=True)
@@ -1450,6 +1451,19 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                 dudosas.append(_m("dd.esquema.nombre_dudoso", t=ro.texto, p=ro.confianza))
             continue
         dec = decodificador_por_texto(mc.texto)
+        if dec is None:
+            # título «DEC 3:8» / «DECODER» escrito justo encima de la caja (p. ej. ETSETB 24ps Q1)
+            encima_d = [ro for ro in rotulos
+                        if mc.x0 - 2 * g <= (ro.x0 + ro.x1) // 2 <= mc.x1 + 2 * g
+                        and mc.y0 - max(20 * g, 3 * (ro.y1 - ro.y0)) <= ro.y1 <= mc.y0 + 2 * g]
+            if encima_d:
+                dec = decodificador_por_texto(
+                    " ".join(ro.texto for ro in sorted(encima_d, key=lambda r: r.x0))
+                    + " | " + mc.texto
+                )
+                if dec is not None:
+                    for ro in encima_d:
+                        rotulos.remove(ro)
         if dec is not None:
             elems.append(_Elem(mc.x0, mc.y0, mc.x1, mc.y1, "puerta", "DEC", "decodificador", codigos=dec))
             continue
@@ -1501,7 +1515,7 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
             return LecturaEsquema(error=_m("dd.esquema.salida_dudosa", x=cu.x0, y=cu.y0),
                                   dudosas=tuple(dudosas))
         elems.append(_Elem(cu.x0, cu.y0, cu.x1, cu.y1, "puerta", sim, "cuerpo",
-                           fondo=cu.forma.fondo))
+                           giro=cu.giro, fondo=cu.forma.fondo))
     for caja, _sel, _arriba, cods in muxes:
         elems.append(_Elem(*caja, "puerta", "MUX", "mux", codigos=cods))
     for caja, _sel, _arriba, cods in demuxes:
@@ -1557,7 +1571,7 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
 
     def debajo(ro: RotuloE, x: int, y: int) -> bool:
         hueco = max(t, 2 * max(1, ro.y1 - ro.y0))
-        return ro.x0 - g <= x <= ro.x1 + g and y - g <= ro.y0 <= y + hueco
+        return ro.x0 - 2 * g <= x <= ro.x1 + 3 * g and y - g <= ro.y0 <= y + hueco
 
     def al_lado_abajo(ro: RotuloE, x: int, y: int) -> bool:
         alto = max(1, ro.y1 - ro.y0)
@@ -1574,13 +1588,15 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                     for (i, lado), (x, y) in libres.items())
         # o encima del extremo libre de un cable vertical (una seleccion que baja)
         junto = junto or any(encima(ro, x, y) for x, y in arriba_libres.values())
-        # o encima del arranque de un cable horizontal libre («Clk» sobre su linea, UCI 6.9)
+        # o encima o justo debajo del extremo de un cable horizontal libre («Clk» sobre su linea,
+        # UCI 6.9; «x0» debajo del arranque y «z0..z3» sobre el extremo derecho en ETSETB T2-27)
         hueco_arriba = max(2 * g, ro.y1 - ro.y0) + g
         junto = junto or (not junto and (ro.texto in ("l", "I") or _ROTULO.match(ro.texto)) and any(
-            ro.y1 + g < y <= ro.y1 + hueco_arriba and ro.x0 - hueco <= x <= ro.x1 + hueco
+            ((ro.y1 - g <= y <= ro.y1 + hueco_arriba and ro.x0 - hueco <= x <= ro.x1 + hueco)
+             or (lado == 0 and ro.y0 - hueco_arriba <= y < ro.y0 - g and ro.x1 - g <= x <= ro.x1 + hueco))
             and not _junto_a_puerta(x, y)
             for (i, lado), (x, y) in libres.items()
-            if lado == 0 and _horizontal(segmentos[i])))
+            if _horizontal(segmentos[i])))
         junto = junto or any(debajo(ro, x, y) for x, y in abajo_libres.values())
         junto = junto or any(al_lado_abajo(ro, x, y) for x, y in abajo_libres.values())
         if not junto or not ro.texto or not any(c.isalnum() for c in ro.texto):
@@ -1634,7 +1650,10 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
             continue                      # el círculo de un terminal «(F)» (UW CSE 369)
         salida = False
         for k, el in enumerate(elems):
-            if el.tipo not in ("rotulo", "simbolo") and el.y0 <= ay <= el.y1 and ax - r <= el.x1 + 2 * t and ax + r >= el.x1 - g and r <= 5 * g:
+            if el.tipo not in ("rotulo", "simbolo") and (
+                    (not el.giro and el.y0 <= ay <= el.y1 and ax - r <= el.x1 + 2 * t and ax + r >= el.x1 - g and r <= 5 * g)
+                    or (el.giro == "abajo" and el.x0 <= ax <= el.x1 and ay - r <= el.y1 + 2 * t and ay + r >= el.y1 - g and r <= 5 * g)
+                    or (el.giro == "arriba" and el.x0 <= ax <= el.x1 and ay + r >= el.y0 - 2 * t and ay - r <= el.y0 + g and r <= 5 * g)):
                 negada[k] = salida = True
         if salida:
             continue                      # la burbuja de salida de una puerta no es de otra
@@ -1668,31 +1687,53 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                 if el.tipo == "simbolo":
                     continue
                 if el.giro:
+                    if s.x0 != s.x1:
+                        continue          # a una puerta vertical solo le entran/salen cables verticales
                     y_entrada = el.y1 if el.giro == "arriba" else el.y0
                     y_salida = el.y0 if el.giro == "arriba" else el.y1
-                    if abs(y - y_entrada) <= t and el.x0 - g <= x <= el.x1 + g:
-                        entradas_de.setdefault(k, []).append((y, u.raiz(i)))
-                    elif abs(y - y_salida) <= t and el.x0 - g <= x <= el.x1 + g:
+                    hondo_g = (el.fondo * (el.y1 - el.y0) // 1000) if el.fondo else 0
+                    if ((el.giro == "abajo" and y_entrada - t <= y <= y_entrada + hondo_g + t)
+                            or (el.giro == "arriba" and abs(y - y_entrada) <= t)) and el.x0 - g <= x <= el.x1 + g \
+                            and (tam_red[u.raiz(i)] > 1 or abs(s.y1 - s.y0) >= 4 * g) \
+                            and (el.valor != "1" or abs(2 * x - el.x0 - el.x1) <= (el.x1 - el.x0) // 2):
+                        entradas_de.setdefault(k, []).append((x if el.giro == "abajo" and el.tipo == "cuerpo" else y, u.raiz(i)))
+                    elif el.x0 - g <= x <= el.x1 + g and (
+                            abs(y - y_salida) <= t
+                            or (el.giro == "arriba" and negada[k] and y_salida - 4 * t <= y <= y_salida + g)
+                            or (el.giro == "abajo" and negada[k] and y_salida - g <= y <= y_salida + 4 * t)):
                         salida_de.setdefault(k, set()).add(u.raiz(i))
                         salida_y.setdefault(k, []).append((y, u.raiz(i)))
                     continue          # su cable se le une por su punto, no por proximidad
                 if not el.y0 - g <= y <= el.y1 + g:
-                    if not (el.tipo == "rotulo" and horizontal and lado == 0
-                            and el.y1 + g < y <= el.y1 + max(2 * g, el.y1 - el.y0) + g
-                            and el.x0 - max(2 * g, el.y1 - el.y0) - g <= x
-                            <= el.x1 + max(2 * g, el.y1 - el.y0) + g):
+                    if not (el.tipo == "rotulo" and horizontal
+                            and ((el.y1 + g < y <= el.y1 + max(2 * g, el.y1 - el.y0) + g
+                                  and el.x0 - max(2 * g, el.y1 - el.y0) - g <= x
+                                  <= el.x1 + max(2 * g, el.y1 - el.y0) + g)
+                                 or (lado == 0 and el.y0 - max(2 * g, el.y1 - el.y0) - g <= y < el.y0 - g
+                                     and el.x1 - g <= x <= el.x1 + max(t, 2 * max(1, el.y1 - el.y0))))):
                         continue
                 if el.tipo == "rotulo":
                     hueco = max(t, 2 * max(1, el.y1 - el.y0))
                     if (i, lado) not in libres:
                         continue
+                    directo_izq = any(
+                        _horizontal(segmentos[j]) and el.y0 - g <= yy <= el.y1 + g
+                        and el.x1 - g <= xx <= el.x1 + hueco
+                        for (j, ld), (xx, yy) in libres.items() if ld == 0
+                    )
                     if horizontal and lado == 0 and ((el.y0 - g <= y <= el.y1 + g and el.x1 - g <= x <= el.x1 + hueco)
-                                                     or (not salida_de.get(k)
-                                                         and el.y1 + g < y <= el.y1 + max(2 * g, el.y1 - el.y0) + g
-                                                         and el.x0 - hueco <= x <= el.x1 + hueco
+                                                     or (not salida_de.get(k) and not directo_izq
+                                                         and ((el.y1 + g < y <= el.y1 + max(2 * g, el.y1 - el.y0) + g
+                                                               and el.x0 - hueco <= x <= el.x1 + hueco)
+                                                              or (el.y0 - max(2 * g, el.y1 - el.y0) - g <= y < el.y0 - g
+                                                                  and el.x1 - g <= x <= el.x1 + hueco))
                                                          and not _junto_a_puerta(x, y))):
                         salida_de.setdefault(k, set()).add(u.raiz(i))
-                    elif horizontal and lado == 1 and el.y0 - g <= y <= el.y1 + g and el.x0 - hueco <= x <= el.x0 + g:
+                    elif horizontal and lado == 1 and ((el.y0 - g <= y <= el.y1 + g and el.x0 - hueco <= x <= el.x0 + g)
+                                                       or (not entradas_de.get(k) and not salida_de.get(k) and not directo_izq
+                                                           and el.y1 - g <= y <= el.y1 + max(2 * g, el.y1 - el.y0) + g
+                                                           and el.x0 - hueco <= x <= el.x1 + hueco
+                                                           and not _junto_a_puerta(x, y))):
                         entradas_de.setdefault(k, []).append((y, u.raiz(i)))
                     continue
                 if (el.x0 - g <= s.x0 and s.x1 <= el.x1 + g and el.y0 - g <= s.y0

@@ -88,12 +88,12 @@ SIN_AJUSTAR = {
 PRIMERA_PASADA_COINCIDEN = 1
 #: después de ajustar el motor con el estilo de estas páginas
 ESTADO = {
-    "iitQ3a": "sin_soporte",      # el «+» se lee «4» y el respaldo no lo rescata
+    "iitQ3a": "coincide",         # tras aislar «+» por forma y normalizar prima superíndice
     "iitQ3b": "coincide",
     "iitQ3c": "sin_soporte",      # el corchete «[» no se reconoce
     "iitQ5a": "coincide",
     "iitQ5b": "sin_soporte",      # itálica minúscula con primas: ningún modo la lee
-    "iitQ5d": "sin_soporte",      # la prima se lee «!»
+    "iitQ5d": "coincide",         # tras normalizar «!» posfijo → «'»
 }
 AJUSTADOS = frozenset(ESTADO)
 DISCREPAN = frozenset(k for k, v in ESTADO.items() if v.startswith("discrepa"))
@@ -187,5 +187,5 @@ def test_conteo_reservado13():
     discrepan = sum(1 for c in EXPRESIONES if ESTADO[c[0]].startswith("discrepa"))
     sin_soporte = sum(1 for c in EXPRESIONES if ESTADO[c[0]] == "sin_soporte")
     errores = sum(1 for c in EXPRESIONES if ESTADO[c[0]] == "error")
-    assert (en_alcance, coinciden, discrepan, sin_soporte, errores) == (6, 2, 0, 4, 0)
+    assert (en_alcance, coinciden, discrepan, sin_soporte, errores) == (6, 4, 0, 2, 0)
     assert all(c[0] in AJUSTADOS for c in EXPRESIONES)
