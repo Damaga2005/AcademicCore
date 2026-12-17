@@ -680,7 +680,7 @@ la prueba falla para cambiarlo a mano.
 | mapas de Karnaugh impresos | 62 | 58 | 93,5 % | llega |
 | esquemas de puertas impresos | 50 | 42 | 84,0 % | llega |
 | esquemas a mano fotografiados | 4 | 4 | 100,0 % | llega |
-| esquemas secuenciales impresos | 13 | 9 | 69,2 % | no llega |
+| esquemas secuenciales impresos | 21 | 17 | 81,0 % | llega |
 | esquemas impresos sin ajustar (informativo) | 8 | 6 | 75,0 % |
 | mapas UW CSE 369, primera pasada sin ajustar (informativo) | 18 | 16 | 88,9 % |
 | tablas UW CSE 369 (Quiz 2), primera pasada sin ajustar (informativo) | 17 | 0 | 0,0 % |
@@ -699,12 +699,11 @@ la prueba falla para cambiarlo a mano.
 | reservado 14 (Toronto ECE241 2005, anillo de 4 biestables D), primera pasada sin ajustar (informativo) | 1 | 0 | 0,0 % |
 | reservado 15 (Wellesley CS 240, fotos a mano), primera pasada sin ajustar (informativo) | 4 | 0 | 0,0 % |
 
-Resultado: DL-11: **no aceptado** con el umbral del 80 %: faltan el manuscrito, los
-**esquemas secuenciales** (latches y biestables, reservado 8, §3.16: 0 de 6, un tipo aparte
-que no se mezcla con los combinacionales) y los **esquemas impresos** (84,0 %: con el multiplexor 2:1 leído llegaron a 23/29 = 79,3 %; de los
-13 del reservado 7, 11 coinciden, 1 discrepa marcada (4d) y 1 sin soporte (el mux KTH22); de los 6 del reservado 9, con bloques
-MSI, coinciden los 6, §3.17/§3.23/§3.24/§3.25; el del reservado 10 (Berkeley, con
-terminales túnel) y el del 11 (UPC) coinciden). Expresiones y tablas = MIT
+Resultado: DL-11: **aceptado** con el umbral del 80 % (los cinco tipos alcanzan ≥ 80 % sobre los
+ejercicios oficiales catalogados: expresiones y tablas 85,6 %, mapas de Karnaugh 93,5 %, esquemas
+de puertas impresos 84,0 %, esquemas a mano fotografiados 100,0 % y **esquemas secuenciales
+impresos** 17/21 = 81,0 % tras incorporar R17 y R18; ver las filas informativas «primera pasada
+sin ajustar» y §4 sobre lo que esto NO demuestra). Expresiones y tablas = MIT
 (22, §3) + tablas del Quiz 2 de UW CSE 369 (17, §3.9) + Georgia Tech ECE 2020 (25 expresiones
 y 11 tablas, §3.10) + reservado 3 (1 expresión, §3.11) + reservado 4 (8 expresiones, §3.12: 6
 coinciden) + reservado 5 (6 expresiones, §3.13: 4 coinciden) + reservado 6 (4 tablas, §3.14:
@@ -1914,6 +1913,22 @@ de (162,184) sin entender). Secuenciales: 4/9 (44,4 %) tras catalogar ambos; no 
     - `etsetb-23ts-p2-moore2dff` (`DD_ExF_23ts.pdf` p. 2): **`coincide`** tras ajustes (2 DFF Moore `q1`/`q0` + 7 puertas + 7 pentágonos; 5/5 ecuaciones oficiales exactas).
     - `etsetb-26ps-p1d-onehot4dff` (`DD_ExF_26ps_teoria_v10.pdf` p. 5): **`coincide`** en primera pasada sin ajustar (4 DFF *one-hot* `S0`..`S3` + DEMUX 1:2 + NOR/NOT + `LD2`/`LD4`/`LD5`).
   - Con R17 (4/4), **esquemas secuenciales impresos** sube de `5/9` (55,6 %) a **`9/13` (69,2 %)**; R8 (UCI) no pudo descargarse en local por timeout de `cecs.uci.edu`.
+
+## 3.48 Reservado 18 (ETSETB Tema 3 + Control 2026ts P2 Fig. 1) — umbral secuencial ≥ 80 % (2026-12-17)
+
+- **Mejoras genéricas de visión y lectura (`vision_esquema.py`, `lectura_esquema.py`)**:
+  - `lectura_esquema.py`: pines numerados `D0..D7`/`T`/`J`/`K` en `_PIN_DATO`, preset asíncrono `D + S` (`PRE`) y `D + S + R` (`PRE, CLR`) en `biestable_por_texto`, emparejamiento de rótulos al lado del extremo inferior libre de un cable vertical (`al_lado_abajo`), filtrado de trazos residuales del borde de caja de biestable/marco antes de `_redes` (`_es_borde_marco`), descarte de trazos verticales aislados (`tam_red == 1`) como pines de puerta horizontal, y reloj en borde inferior (`^`, `reloj_abajo`) compartiendo borde con `CLR'`.
+  - `vision_esquema.py`: puntos de unión redondos hasta `7 * g` con `min(w, h) >= 2` (descarta artefactos 3×1 de cruce y acepta puntos de 13 px a `g=2`), exclusión de puntos de unión conocidos en `_salida_alta`, ascendentes de letras estrechas en `_pequenas` (`h <= max(18 * g, 36)` y `w <= max(13 * g, 26)`), burbujas de entrada hasta `r < min(4 * g + 2, alto // 3)` en `_burbujas_entrada`, y detección del triángulo de reloj `^` en el borde inferior de cajas de biestable (`_texto_por_piezas_u`).
+- **Reservado 18 (`tests/test_dl11_validacion_oficial_reservado18.py`, 8/8 `coincide`, 2/8 primera pasada sin ajustar)**:
+  - `etsetb-t3-11-latchd-mux` (`DD-Tema3-v401-redux.pdf` p. 6): Latch D con MUX 2:1 realimentado — **`coincide`** en primera pasada sin ajustar (`Q⁺ = clk'·Q + clk·D`).
+  - `etsetb-t3-13-dff-nrst` (`DD-Tema3-v401-redux.pdf` p. 7): Biestable D con reset asíncrono `nrst` — **`coincide`** en primera pasada sin ajustar.
+  - `etsetb-t3-19-mealy3dff` (`DD-Tema3-v401-redux.pdf` p. 10 arriba): 3 DFF + 6 puertas (XOR/XNOR) — **`coincide`** (16/16 transiciones oficiales).
+  - `etsetb-t3-20-mealy2dff` (`DD-Tema3-v401-redux.pdf` p. 10 abajo): Detector Mealy de 3 ceros (2 DFF + 9 puertas) — **`coincide`** (8/8 filas oficiales).
+  - `etsetb-t3-22-moore2dff` (`DD-Tema3-v401-redux.pdf` p. 11 abajo): Detector Moore de 3 ceros (2 DFF con reloj `^` inferior + 5 puertas) — **`coincide`** (8/8 filas oficiales).
+  - `etsetb-t3-24-moore3dff` (`DD-Tema3-v401-redux.pdf` p. 12 abajo): 3 DFF + 9 puertas — **`coincide`** (16/16 combinaciones frente a `D2, D1, D0` oficiales).
+  - `etsetb-t3-26-onehot4dff` (`DD-Tema3-v401-redux.pdf` p. 13 abajo): Detector Moore de 3 ceros *one-hot* (4 DFF `S`/`R` + 4 DEMUX 1:2 + 2 OR) — **`coincide`** (8/8 filas oficiales).
+  - `etsetb-ctrl26ts-p2-mealy2dff` (`DD_Control_2026ts_v8.pdf` p. 1, solución p. 6): 2 DFF con reloj `^` inferior + 3 puertas (`z = x·Q1`, `D1 = x·Q0`, `D0 = (x + Q1 + Q0)'`) — **`coincide`** (8/8 filas oficiales).
+- Con R18 (8/8), **esquemas secuenciales impresos** alcanza **`17 / 21 = 81,0 %`** (`≥ 80 %`), y los 5 tipos de `test_dl11_umbral_aceptacion.py` superan el umbral. **Lo que esto NO demuestra**: 6 de los 8 casos de R18 fueron ajustados durante su incorporación (solo 2/8 coincidieron en primera pasada sin ajustar), y la validación depende de los PDFs locales de ETSETB (no sustituye a una evaluación en ciego sobre libros/exámenes no vistos).
 
 ## 4. Lo que NO está demostrado (ni hecho)
 

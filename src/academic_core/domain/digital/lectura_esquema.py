@@ -376,7 +376,7 @@ _BIESTABLE_EDITOR = {"DFF": "DFF", "TFF": "TFF", "JKFF": "JKFF", "SRFF": "SRFF"}
 _PIN_DATO = {"D": "D", "1D": "D", "T": "T", "1T": "T", "J": "J", "1J": "J", "K": "K", "1K": "K",
              "S": "S", "1S": "S", "R": "R", "1R": "R",
              **{f"{p}{i}": p for p in "DTJK" for i in range(8)}}
-_PIN_RELOJ = frozenset({"CLK", "CK", "CP", "C", "C1", ">", "CLOCK"})
+_PIN_RELOJ = frozenset({"CLK", "CK", "CP", "C", "C1", ">", "^", "CLOCK"})
 _PIN_HABILITA = frozenset({"G", "EN", "E"})
 _PIN_Q = frozenset({"Q", "Q'", "QN", "/Q", "~Q", "NQ", "Q̄"})
 _PIN_Q_NUM=re.compile("^Q[0-9A-Z]*'?$")
@@ -921,6 +921,7 @@ class _Elem:
     giro: str = ""                     # puerta girada: "arriba"/"abajo" (salida por el vértice)
     q_nom: str = ""                    # biestable: el nombre de su Q escrito en la caja («Q3»)
     fondo: int = 0                     # cuerpo: profundidad del dorso concavo (milesimas del ancho)
+    reloj_abajo: bool = False          # biestable: triángulo del reloj '^' en el borde inferior
 
 
 
@@ -1462,7 +1463,8 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
             elems.append(_Elem(mc.x0, mc.y0, mc.x1, mc.y1, "puerta", bi[0], "biestable",
                                pines=filas if leido else bi[1], leido=leido,
                                editor=mc.texto.upper().strip() in _BIESTABLE_EDITOR,
-                               q_nom=_q.rstrip("'")))
+                               q_nom=_q.rstrip("'"),
+                               reloj_abajo="^" in _palabras))
             continue
         forma = simbolo_por_forma(mc.simbolos)
         ocr = _simbolo_ocr(mc.texto)
@@ -1529,6 +1531,19 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
         sup = el.x0 + (el.fondo * (el.x1 - el.x0) // 1000) * (1 - (2 * frac - 1) ** 2)
         return sup - tol_g <= x <= el.x0 + g
 
+    # un trozo del propio borde de un biestable/marco (p. ej. borde en negrita no borrado del
+    # todo) no es un cable y cortocircuitaría pines vecinos (D con CLK) al construir _redes
+    def _es_borde_marco(s: SegmentoE) -> bool:
+        h_s = s.y0 == s.y1
+        return any(
+            el.tipo in ("biestable", "marco")
+            and el.x0 - g - 1 <= s.x0 and s.x1 <= el.x1 + g + 1
+            and el.y0 - g - 1 <= s.y0 and s.y1 <= el.y1 + g + 1
+            and ((h_s and min(abs(s.y0 - el.y0), abs(s.y0 - el.y1)) <= g + 1)
+                 or (not h_s and min(abs(s.x0 - el.x0), abs(s.x0 - el.x1)) <= g + 1))
+            for el in elems
+        )
+    segmentos = [s for s in segmentos if not _es_borde_marco(s)]
     # en foto, un extremo a pocos px de otro cable (el nudo dibujado junto al rotulo)
     # sigue siendo el arranque del cable: tolerancia menor que en impreso (medido: la
     # «A» de img-004, a 5 px del vertical con g=5, no dejaba ningun extremo libre)
@@ -1543,6 +1558,13 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
     def debajo(ro: RotuloE, x: int, y: int) -> bool:
         hueco = max(t, 2 * max(1, ro.y1 - ro.y0))
         return ro.x0 - g <= x <= ro.x1 + g and y - g <= ro.y0 <= y + hueco
+
+    def al_lado_abajo(ro: RotuloE, x: int, y: int) -> bool:
+        alto = max(1, ro.y1 - ro.y0)
+        hueco = max(t, 2 * alto)
+        return (ro.y0 - alto // 2 <= y <= ro.y1 + 2 * g
+                and ro.x0 - hueco <= x <= ro.x1 + hueco
+                and not _junto_a_puerta(x, y))
     for ro in rotulos:
         alto = max(1, ro.y1 - ro.y0)
         hueco = max(t, 2 * alto)
@@ -1560,6 +1582,7 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
             for (i, lado), (x, y) in libres.items()
             if lado == 0 and _horizontal(segmentos[i])))
         junto = junto or any(debajo(ro, x, y) for x, y in abajo_libres.values())
+        junto = junto or any(al_lado_abajo(ro, x, y) for x, y in abajo_libres.values())
         if not junto or not ro.texto or not any(c.isalnum() for c in ro.texto):
             continue                      # (un trozo de trazo sin letras no es un nombre)
         if ro.texto in ("l", "I") and not ro.raya and ro.confianza < umbral:
@@ -1640,10 +1663,6 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
             for k, el in enumerate(elems):
                 if el.tipo == "rotulo" and encima(RotuloE(el.x0, el.y0, el.x1, el.y1, "", 0, False), *arriba_libres[i]):
                     salida_de.setdefault(k, set()).add(u.raiz(i))
-        if i in abajo_libres:
-            for k, el in enumerate(elems):
-                if el.tipo == "rotulo" and debajo(RotuloE(el.x0, el.y0, el.x1, el.y1, "", 0, False), *abajo_libres[i]):
-                    salida_de.setdefault(k, set()).add(u.raiz(i))
         for lado, (x, y) in enumerate(_extremos(s)):
             for k, el in enumerate(elems):
                 if el.tipo == "simbolo":
@@ -1696,8 +1715,8 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                     usadas_in.add((k, bb))
                 elif (((el.tipo == "cuerpo" and el.fondo and foto and _junto_al_fondo(el, x, y, tol_sup))
                         or (not (el.tipo == "cuerpo" and el.fondo and foto) and el.x0 - t <= x <= el.x0 + g))
-                        and (tam_red[u.raiz(i)] > 1 or (s.x1 - s.x0) + (s.y1 - s.y0) >= 4 * g
-                             or el.x0 - x < g)):
+                        and (tam_red[u.raiz(i)] > 1
+                             or (s.x0 != s.x1 and ((s.x1 - s.x0) + abs(s.y1 - s.y0) >= 4 * g or el.x0 - x < g)))):
                     entradas_de.setdefault(k, []).append((y, u.raiz(i)))
                 elif el.x1 - g <= x <= derecha + t + (g if derecha > el.x1 else 0) and (
                         el.clase != "puerta" or el.tipo in ("biestable", "decodificador", "demux")
@@ -1708,6 +1727,27 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                     # biestable, Q arriba y Q' abajo
                     salida_de.setdefault(k, set()).add(u.raiz(i))
                     salida_y.setdefault(k, []).append((y, u.raiz(i)))
+    # rótulos junto al extremo inferior libre de un cable vertical (al lado o debajo): se
+    # emparejan tras los horizontales; al lado se toma el cable conectado más cercano para no
+    # coger el trazo aislado de una letra («l» de «clk») ni dos cabos vecinos a la vez
+    for k, el in enumerate(elems):
+        if el.tipo != "rotulo" or salida_de.get(k) or entradas_de.get(k):
+            continue
+        ro_k = RotuloE(el.x0, el.y0, el.x1, el.y1, "", 0, False)
+        alto_k = max(1, el.y1 - el.y0)
+        cands_lado = [(i, pt) for i, pt in abajo_libres.items()
+                      if al_lado_abajo(ro_k, *pt)
+                      and (tam_red[u.raiz(i)] > 1 or (segmentos[i].y1 - segmentos[i].y0) > 2 * alto_k)]
+        if cands_lado:
+            i_best, _pt = min(cands_lado, key=lambda ip: (
+                max(0, el.x0 - ip[1][0], ip[1][0] - el.x1),
+                max(0, el.y0 - ip[1][1], ip[1][1] - el.y1),
+            ))
+            salida_de.setdefault(k, set()).add(u.raiz(i_best))
+            continue
+        for i, pt in abajo_libres.items():
+            if debajo(ro_k, *pt):
+                salida_de.setdefault(k, set()).add(u.raiz(i))
     # entradas asíncronas de un biestable: cables verticales que llegan al borde de arriba o al
     # de abajo de la caja (con o sin burbuja), lejos de las esquinas
     asinc_de: dict[int, list[tuple[int, int, int, bool]]] = {}   # biestable → [(0 arriba/1 abajo, x, red, burbuja)]
@@ -2211,6 +2251,14 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                 else:
                     fusionados.append(u_)
             unicos = fusionados
+            reloj_desde_abajo: tuple[int, bool] | None = None
+            if el.reloj_abajo and "CLK" in sincronas:
+                abj = [u_ for u_ in unicos if u_[0] == 1]
+                if abj:
+                    clk_u = min(abj, key=lambda u_: (u_[3], u_[1]))
+                    reloj_desde_abajo = (clk_u[2], clk_u[3])
+                    unicos = [u_ for u_ in unicos if u_ != clk_u]
+                    sincronas = tuple(x for x in sincronas if x != "CLK")
             asin: list[tuple[str, int, bool]] = []
             if el.editor and len(pines_b) == len(sincronas) + 2 and not unicos:
                 # el editor dibuja PRE' y CLR' a la izquierda, debajo del reloj
@@ -2250,6 +2298,19 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                         puertas.append(PuertaLeida(inversas[f], "NOT", (f,)))
                     f = inversas[f]
                 leidas[nombre_pin_b] = f
+            if reloj_desde_abajo is not None:
+                red_clk, neg_clk = reloj_desde_abajo
+                f_clk = fuente(red_clk)
+                if f_clk is None:
+                    return LecturaEsquema(error=_m("dd.esquema.sin_origen", pin="CLK", g=nombres[k]))
+                if neg_clk:
+                    if f_clk not in inversas:
+                        n_puerta += 1
+                        inversas[f_clk] = f"G{n_puerta}"
+                        puertas.append(PuertaLeida(inversas[f_clk], "NOT", (f_clk,)))
+                    f_clk = inversas[f_clk]
+                leidas["CLK"] = f_clk
+                sincronas = (*sincronas, "CLK")
             orden = (*BIESTABLES[el.valor], *(x for x in sincronas if x not in BIESTABLES[el.valor]))
             fs_b = [leidas[x] for x in orden]
             if asin:

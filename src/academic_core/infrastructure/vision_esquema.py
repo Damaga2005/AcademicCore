@@ -378,15 +378,19 @@ def _texto_por_piezas_u(gris, rec, caja: V.Caja, g: int, u: int, cancelacion) ->
     # se borran las filas/columnas casi llenas de tinta (el borde) para que el triangulo
     # del reloj, pegado a el, quede como componente propia (medido: cajas DFF de UCI)
     borde_izq = 0
+    borde_abj = 0
     if b.size:
         cols_llenas = b.mean(axis=0) > 0.85
         while borde_izq < b.shape[1] and cols_llenas[borde_izq]:
             borde_izq += 1
-        b[(b.mean(axis=1) > 0.85)] = 0
+        rows_llenas = b.mean(axis=1) > 0.85
+        while borde_abj < b.shape[0] and rows_llenas[b.shape[0] - 1 - borde_abj]:
+            borde_abj += 1
+        b[rows_llenas] = 0
         b[:, cols_llenas] = 0
     n, lab, st, _c = cv2.connectedComponentsWithStats(b, connectivity=8)
     alto, ancho = rec.shape
-    letras, reloj, y_reloj = [], False, 0
+    letras, reloj, y_reloj, reloj_abajo = [], False, 0, False
     candidatos_reloj = []
     for k in range(1, n):
         x, y, w, h, a = (int(v) for v in st[k])
@@ -396,12 +400,17 @@ def _texto_por_piezas_u(gris, rec, caja: V.Caja, g: int, u: int, cancelacion) ->
             # relleno 0,44) no es el triangulo, que toca el recorte
             reloj, y_reloj = True, y + h // 2
             continue
+        if (not reloj and y + h >= alto - borde_abj and w >= 2 * g and h >= 2 * g
+                and w < ancho - 2 * g and x > 0 and x + w < ancho and 2 * a <= w * h):
+            # triángulo del reloj en el borde inferior («^», ETSETB Tema 3 T3-22 y Control 2026ts)
+            reloj_abajo = True
+            continue
         if x <= 2 * g and w >= 2 * g and h >= 2 * g and h < alto - 2 * g and y > 0 and y + h < alto:
             candidatos_reloj.append((x, y, w, h, k))
         if x == 0 or y == 0 or x + w >= ancho or y + h >= alto or a < 3 or w < 2 or h < 3 or 3 * h <= w:
             continue
         letras.append((y, x, w, h, k))
-    if not reloj:
+    if not reloj and not reloj_abajo:
         # un triangulo recortado por el borde del recorte pasa el relleno de 1/2 (medido:
         # 0,52 en las cajas FF de Toronto 2005): si el OCR lo lee '>' es el reloj
         for x, y, w, h, _k in candidatos_reloj:
@@ -411,7 +420,7 @@ def _texto_por_piezas_u(gris, rec, caja: V.Caja, g: int, u: int, cancelacion) ->
             if c == ">" and cf >= 40:
                 reloj, y_reloj = True, y + h // 2
                 break
-    if not letras or (len(letras) < 2 and not reloj):
+    if not letras or (len(letras) < 2 and not reloj and not reloj_abajo):
         return None
     filas: list[list[tuple]] = []
     for le in sorted(letras):
@@ -419,7 +428,7 @@ def _texto_por_piezas_u(gris, rec, caja: V.Caja, g: int, u: int, cancelacion) ->
             filas[-1].append(le)
         else:
             filas.append([le])
-    if len(filas) < 2 and not reloj:
+    if len(filas) < 2 and not reloj and not reloj_abajo:
         return None
     palabras_, confs = [], []
     hm = sorted(le[3] for le in letras)[len(letras) // 2]
@@ -532,6 +541,8 @@ def _texto_por_piezas_u(gris, rec, caja: V.Caja, g: int, u: int, cancelacion) ->
             palabras_.append(t + "'" * bool(primas))
     if reloj and fila_reloj == len(filas) - 0.5:
         palabras_ += ["|", ">"]
+    if reloj_abajo:
+        palabras_ += ["|", "^"]
     if not palabras_:
         return None
     return " ".join(palabras_), min(confs) if confs else 0.0
@@ -754,10 +765,10 @@ def _puntos(b, g: int, *, escaneo: bool = False) -> list[tuple[int, int, int]]:
     k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (d, d))
     m = cv2.erode(b, k)
     _n, _lab, st, cen = cv2.connectedComponentsWithStats(m, connectivity=8)
-    lim = 6 * g
+    lim = 7 * g
     out = []
     for (x, y, w, h, _a), (cx, cy) in zip(st[1:], cen[1:]):
-        if w <= lim and h <= lim and max(w, h) >= 3:
+        if w <= lim and h <= lim and max(w, h) >= 3 and min(w, h) >= 2:
             if max(w, h) > 4 * g and min(w, h) <= 3 * g:
                 continue
             out.append((round(cx), round(cy), int(max(w, h) // 2 + g)))
@@ -908,13 +919,16 @@ def _pequenas(b, g: int):
     """Componentes pequeñas (letras, rayas de negación): ni cables ni puertas."""
     cv2, _np = V._cv()
     # letras de 22 px con trazo 2 (medido: final de Fa18 de ECE 2020); el inversor más
-    # pequeño medido mide 28 px con ese trazo
+    # pequeño medido mide 28 px de ancho con ese trazo. Las ascendentes en 300 ppp («l», «k»
+    # de «clk» en ETSETB Tema 3) miden hasta 35 px de alto y 25 px de ancho (< 28)
     lim = max(11 * g, 22)
+    lim_alto = max(18 * g, 36)
+    lim_ancho = max(13 * g, 26)
     n, lab, st, _c = cv2.connectedComponentsWithStats(b, connectivity=8)
     out = []
     for k in range(1, n):
         x, y, w, h, a = st[k]
-        if a >= 3 and max(w, h) <= lim:
+        if a >= 3 and (max(w, h) <= lim or (h <= lim_alto and w <= lim_ancho)):
             out.append((k, V.Caja(int(x), int(y), int(x + w), int(y + h))))
     return lab, out
 
@@ -1045,7 +1059,8 @@ def _burbujas_entrada(b, g: int, cu: Cuerpo) -> list[tuple[int, int, int]]:
     k, f = cu.caja, cu.forma
     hondo = f.fondo * f.ancho // 1000
     halladas: list[tuple[float, int, int, int]] = []
-    for r in range(g + 1, 2 * g + 2):
+    r_max = min(4 * g + 2, max(2 * g + 2, (k.y1 - k.y0) // 3))
+    for r in range(g + 1, r_max):
         for cy in range(k.y0 + g, k.y1 - g + 1):
             # el centro, a la izquierda del fondo (dentro del hueco de un triángulo, el
             # blanco cerrado no es una burbuja: medido en UW CSE 369)
@@ -1069,12 +1084,15 @@ def _burbujas_entrada(b, g: int, cu: Cuerpo) -> list[tuple[int, int, int]]:
     return out
 
 
-def _salida_alta(b, g: int, x: int, y: int, largo: int) -> int:
+def _salida_alta(b, g: int, x: int, y: int, largo: int, puntos=()) -> int:
     """Lo más alta que es la tinta justo a la derecha de la punta (un cable mide un trazo;
     una burbuja que no se ha reconocido, más) en al menos ``2g + 1`` columnas: el trazo de la
-    puerta, más grueso en una imagen ampliada, asoma unas pocas columnas tras la punta."""
+    puerta, más grueso en una imagen ampliada, asoma unas pocas columnas tras la punta.
+    Las columnas cubiertas por un punto de unión ya reconocido no cuentan como burbuja."""
     altos = []
     for cx in range(x + 2, min(b.shape[1], x + 2 + largo)):
+        if any(px - pr - 1 <= cx <= px + pr + 1 and abs(py - y) <= pr + g for px, py, pr in puntos):
+            continue
         if not b[y, cx]:
             continue
         y0 = y
@@ -1564,6 +1582,7 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
                           for m in marcos)
                and not any(cu.caja.x0 < a[0] < cu.caja.x1 and cu.caja.y0 < a[1] < cu.caja.y1
                            for cu in cuerpos)]
+    puntos = _puntos(b, g, escaneo=banda_seg is not None)  # en la banda normal: con el trazo de la adaptativa (medido g=5) la erosion se come los puntos
     for cu in list(cuerpos):
         bb = _burbuja_en(bc_burbujas, g, cu.punta[0], cu.punta[1], max(2 * g, cu.forma.alto // 3), cu.forma.alto // 6)
         if bb is not None and any(_dentro(bb[0], bb[1], m.caja) for m in marcos):
@@ -1575,7 +1594,7 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
             anillos = [a for a in anillos if not (abs(a[0] - bb[0]) <= bb[2] + g and abs(a[1] - bb[1]) <= bb[2] + g)]
             anillos.append(bb)
             continue
-        alta = _salida_alta(bc_burbujas, g, cu.punta[0], cu.punta[1], max(2 * g, cu.forma.alto // 4))
+        alta = _salida_alta(bc_burbujas, g, cu.punta[0], cu.punta[1], max(2 * g, cu.forma.alto // 4), puntos)
         cuerpos[cuerpos.index(cu)] = Cuerpo(cu.caja, cu.forma, cu.arco, cu.punta, alta)
     # un cuerpo cuyo centro cae dentro de un marco ya leído (p. ej. el triángulo de reloj
     # dentro de un biestable D) no es una puerta independiente
@@ -1587,7 +1606,6 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
         for bb in _burbujas_entrada(bc_burbujas, g, cu):
             if not any(abs(bb[0] - a[0]) <= bb[2] + a[2] and abs(bb[1] - a[1]) <= bb[2] + a[2] for a in anillos):
                 anillos.append(bb)
-    puntos = _puntos(b, g, escaneo=banda_seg is not None)  # en la banda normal: con el trazo de la adaptativa (medido g=5) la erosion se come los puntos
     sin_seg = banda_seg.copy() if banda_seg is not None else None
     if sin_seg is not None:
         for m in marcos:

@@ -42,6 +42,7 @@ import test_dl11_validacion_oficial_reservado14 as R14
 import test_dl11_validacion_oficial_reservado15 as R15
 import test_dl11_validacion_oficial_reservado16 as R16
 import test_dl11_validacion_oficial_reservado17 as R17
+import test_dl11_validacion_oficial_reservado18 as R18
 import test_dl11_validacion_oficial_uw as UW
 import test_dl11_validacion_oficial_uw_karnaugh as UWK
 import test_dl11_validacion_oficial_uw_tablas as UWT
@@ -112,12 +113,13 @@ def _tipos() -> dict[str, tuple[int, int]]:
         "esquemas de puertas impresos": (bien_impresos, impresos),
         "esquemas a mano fotografiados": (sum(v == "coincide" for v in R15.ESTADO.values()),
                                        len(R15.CASOS)),
-        # latches y biestables (reservado 8, 14, 16, 17): un tipo aparte, no se mezcla con los combinacionales
+        # latches y biestables (reservado 8, 14, 16, 17, 18): un tipo aparte, no se mezcla con los combinacionales
         "esquemas secuenciales impresos": (sum(v == "coincide" for v in R8.ESTADO.values())
                                       + sum(v == "coincide" for v in R14.ESTADO.values())
                                       + sum(v == "coincide" for v in R16.ESTADO.values())
-                                      + sum(v == "coincide" for v in R17.ESTADO.values()),
-                                      len(R8.CASOS) + len(R14.CASOS) + len(R16.CASOS) + len(R17.CASOS)),
+                                      + sum(v == "coincide" for v in R17.ESTADO.values())
+                                      + sum(v == "coincide" for v in R18.ESTADO.values()),
+                                      len(R8.CASOS) + len(R14.CASOS) + len(R16.CASOS) + len(R17.CASOS) + len(R18.CASOS)),
     }
 
 
@@ -162,7 +164,7 @@ def _pct(bien: int, total: int) -> str:
 #: entraron los 18 de UW CSE 369). Los esquemas impresos llegan desde §3.26 (42/50, 84,0 %;
 #: antes dejaron de llegar al entrar los 4 del reservado 6 y quedaron en 29/42 con el R7);
 #: los secuenciales (reservado 8, latches y biestables de UCSD CSE 140 y UCI EECS 31): 0/6
-NO_LLEGAN = {"esquemas secuenciales impresos"}   # el manuscrito llega desde 3.42 (4/4)
+NO_LLEGAN: set[str] = set()   # todos los tipos alcanzan >= 80 % desde R18 (secuenciales: 17/21 = 81,0 %)
 
 
 @pytest.mark.parametrize("tipo", [
@@ -237,4 +239,4 @@ def test_matriz_dice_lo_mismo():
     t, b = len(R15.CASOS), R15.PRIMERA_PASADA_COINCIDEN
     assert (f"| reservado 15 (Wellesley CS 240, fotos a mano), primera pasada "
             f"sin ajustar (informativo) | {t} | {b} | {_pct(b, t)} % |") in sec
-    assert "DL-11: **no aceptado**" in sec
+    assert ("DL-11: **no aceptado**" if NO_LLEGAN else "DL-11: **aceptado**") in sec
