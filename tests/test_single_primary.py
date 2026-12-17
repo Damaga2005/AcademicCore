@@ -109,7 +109,22 @@ def test_digital_logic_circuit_selector_lives_in_configuration(win):
     assert isinstance(panel, Panel) and panel.title_label.text() == "Configuración"
     assert lp.context_label.parent() is panel
     assert isinstance(lp.tabs, Tabs)
-    assert [lp.tabs.tabText(i) for i in range(lp.tabs.count())] == ["Captura", "Editor de circuito"]
+    assert [lp.tabs.tabText(i) for i in range(lp.tabs.count())] == ["Captura", "Editor de circuito", "Tabla de verdad", "Álgebra", "Karnaugh y síntesis", "Comprobación", "Paso a paso", "Calculadoras", "Secuencial", "Importar / Exportar", "Desde imagen", "Ejercicios y proyectos"]
+
+
+def test_digital_logic_synthesis_opens_in_the_circuit_editor(win, qapp):
+    """DL-2: «Abrir en el editor» lleva la red sintetizada a la pestaña del editor."""
+    lp = win.logic_analyzer_panel
+    k = lp.karnaugh
+    k.entrada.setText("A'B + AB'")
+    k.objetivo.setCurrentIndex(k.objetivo.findData("nand"))
+    k.btn_sint.click()
+    k.btn_editor.click()
+    qapp.processEvents()
+    assert lp.tabs.currentWidget() is lp.editor
+    kinds = {e["type"] for e in lp.editor.canvas.design.elements.values()}
+    assert kinds == {"INPUT", "NAND"}
+    lp.tabs.setCurrentIndex(0)
 
 
 # -- phase 5d: Asignaturas, Practicar, Ajustes; the rule on all 21 routes -----------------------

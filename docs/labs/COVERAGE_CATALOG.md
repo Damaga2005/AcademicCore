@@ -1047,7 +1047,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 > La matriz de fases DL-0…DL-23 y los límites de cada módulo están en `docs/labs/DIGITAL_DESIGN_LAB.md` (§2, §19, §22.10 y §23).
 
 ## D-01 Álgebra de Boole
-**Estado: parcial con límite** (solo tablas de verdad/evaluación de puertas; ver informe de §6).
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-27, DL-0 + DL-1): variables y operadores, leyes (De Morgan, absorción, consenso, dualidad comprobada) y reescritura con traza implementadas y probadas en casos nombrados, propiedades con semilla y ejercicios oficiales; sin CI. Desde DL-2 el resultado de la reducción se compara con el mínimo certificado por Quine-McCluskey. Ver `DIGITAL_DL0_MATRIX.md`, `DIGITAL_DL1_MATRIX.md` y `DIGITAL_DL2_MATRIX.md`.**
 
 - variables;
 - AND/OR/NOT;
@@ -1061,7 +1061,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - reescritura con traza.
 
 ## D-02 Representaciones
-**Estado: pendiente** (ver informe de §6).
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-27, DL-0): expresión, tabla (desde expresión y desde circuito dibujado), minitérminos, maxitérminos, SOP/POS canónicas con pasos y don't-care, probados en casos nombrados, propiedades con semilla y el oráculo F8-Q; regla 11 en `DIGITAL_VALIDACION_OFICIAL.md`; sin CI. Ver `DIGITAL_DL0_MATRIX.md`.**
 
 - expresión;
 - tabla;
@@ -1073,7 +1073,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - don't-care.
 
 ## D-03 Karnaugh
-**Estado: pendiente** (ver informe de §6).
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-27, DL-2): mapas de 2 a 6 variables (5 y 6 apilados), bordes que se tocan, don't-care, grupos de la solución, revisión de los grupos del alumno y solución mínima certificada por QM; probado exhaustivamente en 2 y 3 variables y con muestras en 4, y con ejercicios oficiales; sin CI. Mapas multisalida en paralelo y dibujo de grupos con el ratón: pendientes. La equivalencia general (BDD/SAT) es D-05. Ver `DIGITAL_DL2_MATRIX.md`.**
 
 - 2–6 variables;
 - agrupaciones;
@@ -1084,7 +1084,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - equivalencia.
 
 ## D-04 Minimización algorítmica
-**Estado: pendiente** (ver informe de §6).
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-28, DL-2 y su cierre): Quine-McCluskey + Petrick con todas las soluciones mínimas, coste configurable y multisalida, comparados con fuerza bruta; Espresso heurístico verificado hasta 20 variables (declarado «no certificado como mínimo»); sin CI. Ver `DIGITAL_DL2_MATRIX.md`.**
 
 - Quine-McCluskey;
 - Petrick;
@@ -1093,7 +1093,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - multisalida.
 
 ## D-05 Equivalencia
-**Estado: pendiente** (ver informe de §6).
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-28, DL-4): tabla exhaustiva, ROBDD y SAT (Tseitin + CDCL) con el mismo contraejemplo mínimo, circuito↔expresión y circuito↔circuito por miter, banco de pruebas con F8-Q, aserciones combinacionales y ATPG stuck-at; probados frente a fuerza bruta y simulación exhaustiva, y con los ejercicios oficiales de equivalencia; sin CI. Escalabilidad: sin reordenación de BDD (no concluyente si se supera el tope). Ver `DIGITAL_DL4_MATRIX.md`.**
 
 - tabla exhaustiva;
 - BDD;
@@ -1102,7 +1102,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - escalabilidad.
 
 ## D-06 Síntesis
-**Estado: pendiente** (ver informe de §6).
+**Estado: PARCIAL (2026-11-28, DL-2 y su cierre): expresión/tabla → circuito de dos niveles, solo NAND, solo NOR, AOI/OAI paso a paso, fan-in, multinivel y volcado al editor, simulado con el motor F8-Q; conexiones a MUX (Shannon), decodificador + OR y contenido de ROM calculados y verificados; sin CI. Pendiente: dibujar MUX/decodificador/ROM/PLA como bloques (DL-9) y tecnología objetivo/LUT. Ver `DIGITAL_DL2_MATRIX.md`.**
 
 - expresión→circuito;
 - tabla→circuito;
@@ -1115,7 +1115,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - tecnología objetivo.
 
 ## D-07 Hazards
-**Estado: pendiente** (ver informe de §6).
+**Estado: PARCIAL (2026-11-29, DL-5): riesgos estáticos de un cambio en SOP (de 1) y POS (de 0) con el término de consenso que los quita (`boolean/hazards.py`, contrastado con fuerza bruta en 800 expresiones al azar), y glitches estáticos y dinámicos observados por simulación con retardos (`digital2/analisis.py`); cada riesgo predicho se ve al simular. Tercera vuelta: riesgos de una transición de uno o varios cambios en cualquier circuito multinivel **para cualquier retardo** (`digital2/carreras.py`: modelo de carreras binario con retardos inerciales, con o sin retardo en los cables; estáticos, dinámicos, de función o lógicos, carreras y oscilaciones; simulación ternaria de Eichelberger), máximo exacto respecto al modelo y nunca superado por la simulación con retardos al azar. Casos oficiales: 6.004 hoja de 2017 P3 (SOP laxa = sin riesgos) y Purdue ECE 270 (2019): quizzes PQ6/LQ6 4–5, exámenes de práctica A 5 y B 4/15/16 (B 16: **dos entradas cambiando a la vez**) y tres cronogramas con puertas de 10 ns. La mitigación automática solo existe para SOP/POS (consenso); ningún caso oficial tiene por respuesta un riesgo dinámico (la afirmación de Maine de que en dos niveles no los hay se comprueba en un alcance finito); con retardos de transporte hay una cota de cambios, no un máximo exacto; sin CI. Ver `DIGITAL_DL5_MATRIX.md`.**
 
 - estáticos;
 - dinámicos;
@@ -1156,7 +1156,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - sincronización.
 
 ## D-11 Calculadoras digitales
-**Estado: pendiente** (ver informe de §6).
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-29, DL-6): las calculadoras de `DIGITAL_DESIGN_LAB.md` §10 en `domain/digital/calc` (exactas, sin `float`), cada una con pasos y verificación por un segundo camino, en la pestaña «Calculadoras» con historial; probadas exhaustivamente en anchuras pequeñas y frente a `struct`, `numpy`, `binascii` y el códec UTF-8; 169 casos oficiales (6.004 2009 T01, T04 y quiz 1, 2017 L01, CSE 351 de la U. de Washington, CSUN COMP 222, UW-Madison 552, Pitt CS 0447, MTSU CSCI 3080, TUM, KFUPM, Oakland ECE-5736 y ECE-4710, UBC ELEX 3525, UCSD CSE 123 y CMU 15-213: Hamming, Gray, BCD, Booth registro a registro, división, CRC, coma fija y su aritmética, códigos de línea, UTF-8, temporización e IEEE 754 con subnormales, double, NaN, truncado y redondeo hacia arriba); coinciden 168 y 1 discrepa por un error de la solución (OAK5736-HW1-P5-S6); IEEE 754 con NaN con carga (prioridad x86, AArch64 o canónica) y pequeñez antes/después comparado con la FPU x86 de esta máquina; forma de onda de los códigos de línea dibujada; workflow del laboratorio digital en Linux, Windows y macOS ARM64 añadido, pero sus trabajos no llegaron a ejecutarse (sin runner asignado; ver `DIGITAL_DL6_MATRIX.md` §4): sin CI efectivo. Sin caso oficial: suma BCD, los pesos del 2-de-5 (sus palabras y distancias sí, de Bremen), división IEEE correctamente redondeada, redondeo hacia −∞ y con empates lejos del cero, y propagación de la carga de un NaN. Ver `DIGITAL_DL6_MATRIX.md`.**
 
 - bases;
 - complemento a 2;
@@ -1170,8 +1170,21 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - aritmética;
 - Booth.
 
+## D-13 Editor de esquemas
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-28, DL-3): editor sobre el núcleo de lienzo compartido (D19) con deshacer/rehacer, zoom, minimapa, selección múltiple, portapapeles, alinear/distribuir, giros, buses con separador y unión, etiquetas de red, salidas y constantes, símbolos IEC/ANSI, DRC en vivo con arreglos que conservan la función, árbol y búsqueda, uso con teclado, modo en vivo 0/1 y galería de 9 circuitos verificada con F8-Q frente a oráculos aritméticos; 5 000 elementos (edición ≈ 80 ms medida en este contenedor con `tools/dl3_mide_editor.py`); enrutado que esquiva cajas y no solapa redes (hasta 250 cables); interfaz probada offscreen y en Xvfb, símbolos comprobados por píxeles (sin imagen de la norma), aplanado frente a un oráculo independiente y enumerado entero en un alcance finito; sin CI. Pendiente: subcircuitos y biblioteca de bloques (DL-9), exportar imagen (DL-10), Windows/macOS. `X/Z` en vivo y el buffer de tres estados llegan con DL-5 (cuarta vuelta, `DIGITAL_DL5_MATRIX.md` DL5-20/21). Ver `DIGITAL_DL3_MATRIX.md`.**
+
+- elementos (entradas, salidas, constantes, notas);
+- buses y etiquetas de red;
+- edición (deshacer, selección, portapapeles, alinear);
+- vista (zoom, minimapa, encajar);
+- símbolos IEC/ANSI;
+- DRC en vivo;
+- teclado;
+- galería;
+- escala.
+
 ## D-12 Simulación ampliada
-**Estado: parcial con límite** (simulación F8-Q 2 estados/retardo cero y editor básico; ver informe de §6).
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-29, DL-5): motor al lado del certificado con valores U/X/0/1/Z (tablas comparadas con el cuerpo oficial de IEEE `std_logic_1164`), varios conductores con resolución, buffers de tres estados (convenio propio para habilitación desconocida), retardos inercial, de transporte y ventana tcd/tpd de 6.004 (laxa y no laxa), traza `digital-trace/2` con digest; MUX2; con retardo 0 coincide con F8-Q exhaustivamente en los circuitos de 1–2 puertas sobre 2 entradas y en 120 aleatorios mayores; forma de onda de cinco valores y retardos por puerta en la pestaña «Temporización»; 35 casos oficiales coinciden: 12 de 6.004 (T04 P5, T06 P4 latch con MUX laxo, T11 A tres estados, hoja 2017 P3), 18 de Purdue ECE 270 (riesgos, AND cableado con drenador abierto y tres cronogramas con puertas de 10 ns, red a red) y 5 de Maine ECE 275; buffer de tres estados, drenador abierto y pull-up en el editor con redes compartidas por etiquetas y `X/Z` en vivo en el lienzo; exportación VCD (IEEE 1364, validada con un lector de la prueba, no con un visor de terceros); retardos guardados en el diseño; sin CI. Paso a paso con causas, retroceso, reproducción animada, modo estudio, PDF y trazas E0 (simulación, tabla, canónicas, Karnaugh, Quine-McCluskey, calculadoras, simplificación algebraica, equivalencia, banco de pruebas, aserciones y ATPG) con «Muéstrame por qué», contraejemplo en el esquema y pulsador del modo en vivo: DL-7 (2026-11-30, `DIGITAL_DL7_MATRIX.md`). Lógica secuencial (biestables, FSM, minimización, síntesis, análisis, contadores, LFSR, temporización síncrona), con 43 casos oficiales: DL-8 primer corte (2026-12-02, `DIGITAL_DL8_MATRIX.md`). DL-8b (2026-12-02, sin CI): preset/clear, maestro-esclavo D, registros universales, contadores asíncronos por eventos, ROM/RAM/FIFO, MTBF y cruces de dominio, plantillas, traza E0 `digital.fsm-synthesis`, biestables en el motor de cinco valores y en el lienzo, pestaña «Secuencial» con editor de diagramas; Segunda vuelta (2026-12-03): JK maestro-esclavo de puertas, avisos de rizado y de pulsos estrechos, inicial X, pruebas de ratón del editor; 61 casos oficiales de DL-8 coinciden (10 de Kuphaldt). Tercera vuelta: memorias (dimensionado, ampliación, multiplexado), latch SR con habilitación, lectura conservadora de pulsos estrechos, maestro-esclavo con retardos, diálogos reales; 72 casos oficiales de DL-8 coinciden (21 de Kuphaldt, archivados); MTBF y RAM/FIFO ciclo a ciclo solo con oráculos internos. Cuarta vuelta: organización cuadrada de DRAM y bloque de memorias en la pestaña, salidas posibles de un sincronizador (con supuesto de resolución), condición C del maestro-esclavo con retardos en una rejilla exhaustiva; 101 casos oficiales de DL-8 coinciden (29 de Georgia Tech); MTBF, frecuencia máxima de rizado y RAM/FIFO ciclo a ciclo siguen sin caso oficial. Quinta vuelta: sincronizador en la pestaña y D maestro-esclavo con retardos (rejilla exhaustiva, cotas suficientes de setup/hold). Sexta vuelta: MTBF numérico y desfase de reloj tolerable validados con 13 soluciones oficiales de Harris & Harris (12 coinciden, 1 discrepa por un desliz de la solución); 114 casos oficiales de DL-8. Séptima vuelta: lectura enumerada de los pulsos estrechos (con el supuesto de actuar del todo o no actuar), comprobada contra un enumerador por subconjuntos y contra la conservadora. Octava vuelta: temporización síncrona (periodo mínimo, setup/hold, desfase tolerable) en la pestaña con una red escrita en texto; márgenes medidos de las cotas del D maestro-esclavo. Novena vuelta: fases de reloj de un mismo periodo, biestables de bajada y latches con préstamo de tiempo (`seq/sta.py`), red leída del lienzo (comprobada contra el motor de eventos), tcd mínimo en la pestaña y ventana exacta del D maestro-esclavo en el modelo de eventos; casos oficiales de latches siguen fuera. Décima vuelta: relojes de periodos distintos (hiperperiodo, como mucho 64 ventanas por reloj; comprobado contra un recorrido desenrollado y contra el motor de eventos con relojes T y 2T) y latch D por nivel (`DLATCH`) en el lienzo, en el motor ampliado y en la temporización del lienzo (comprobado contra un latch ideal y contra el motor). Undécima vuelta (2026-12-04): `distinguir` contra particiones y enumeración completa hasta |a| + |b| − 1; entradas/salidas externas con restricción y holgura por ventana en `seq/sta.py` (contra `temporizacion` y contra el desenrollado); el pipeline de GitHub sigue sin arrancar (facturación). Después: periodo mínimo exacto con fases (`periodo_exacto`; la viabilidad es un intervalo, no siempre monótona), E/S externas también en el lienzo (contrastadas con el motor de eventos) y certificado de `distinguir` comprobado en tiempo de ejecución. Tercera tanda: 8 casos oficiales de WUSTL CSE 260M (7 coinciden, 1 discrepa), incertidumbre de reloj en `sta` y variación de retardos (motor de eventos con retardos y relojes desplazados: una muestra; el argumento está escrito en `seq/sta.py`), y comprobador de `distinguir` con demostración escrita y verificación exhaustiva en 1–2 estados, 0–1 bits de entrada (y, desde el 2026-12-04, demostración mecanizada en Coq de búsqueda, comprobador y especificación —igualada a la definición de libro— ; el código que se ejecuta es la extracción de esas definiciones, con el traductor contrastado contra la extracción a OCaml); metaestabilidad fuera del análisis por definición (desde la séptima tanda, modelo propio del tiempo de resolución en tiempo continuo, sin caso oficial, coherente con la ley exponencial y el MTBF; con ruido opcional, en el informe del análisis con fases y en la pestaña; MTBF con casos oficiales de medidas reales, TI SDYA006: 4 coinciden, 1 discrepa; t_res(Δ) y ruido contrastados con un latch CMOS de nivel 1 simulado en ngspice y con seis latches e instancias PVT con modelos SKY130, ruido blanco, coloreado y 1/f; ningún biestable real medido frente a Δ); sin caso oficial de latches. Quinta tanda: retardo por suceso en el motor de eventos (opcional) contrastado con el análisis, puntos de metaestabilidad (dónde no hay garantía) y tres ejercicios oficiales de biestables también por `sta`. Ver `DIGITAL_DL5_MATRIX.md`.**
 
 - 2/4 estados;
 - X/Z;

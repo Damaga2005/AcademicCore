@@ -40,9 +40,19 @@ from academic_core.domain.correction import (
     CORRECTION_ENGINE,
     Verdict,
     correct_answer,
+    registrar_corrector_secuencial,
 )
 from academic_core.domain.entities import DomainError
 from academic_core.errors import AcademicManagementError
+
+
+def _corrector_secuencial(crudo: dict, circuito: dict):
+    # DL-12: el dominio no puede simular; este adaptador le presta el motor (import tardío)
+    from academic_core.application.digital_ejercicios_seq import corregir_banco
+    return corregir_banco(crudo, circuito)
+
+
+registrar_corrector_secuencial(_corrector_secuencial)
 
 
 def _err(msg: str, code: str) -> AcademicManagementError:
