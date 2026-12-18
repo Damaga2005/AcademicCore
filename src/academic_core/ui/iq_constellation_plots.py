@@ -12,6 +12,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 from academic_core.ui.theme import live as _C
+from academic_core.ui.signals_plot_common import svg_portable
 from academic_core.ui.signals_plot_common import (  # svg_helpers_marker
     _rgba, svg_text, is_finite, finite_values, finite_runs, svg_polylines, svg_clip_def,
     clamp, nice_ticks, fmt_tick, svg_y_ticks, svg_x_ticks, svg_empty,
@@ -196,10 +197,21 @@ class ConstellationPlotWidget(QWidget):
         cloud_color.setAlpha(110)
         p.setBrush(QBrush(cloud_color))
         p.setPen(Qt.PenStyle.NoPen)
+        n_hidden = 0
         for i_val, q_val in self.noisy_points:
+            if not (is_finite(i_val) and is_finite(q_val)):
+                n_hidden += 1
+                continue
             px, py = sx(i_val), sy(q_val)
             if plot_rect.contains(px, py):
                 p.drawEllipse(QPointF(px, py), 2.2, 2.2)
+            else:
+                n_hidden += 1
+        if n_hidden:
+            p.setFont(QFont(p.font().family(), 7))
+            p.setPen(QColor(tk.warning_ink))
+            p.drawText(QRectF(plot_rect.left() + 4, plot_rect.bottom() - 14, plot_rect.width() - 8, 12),
+                       int(Qt.AlignmentFlag.AlignRight), f"{n_hidden} punto(s) fuera de rango o no finitos omitidos")
 
         # Ideal constellation markers and bit labels
         p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
@@ -371,4 +383,4 @@ def export_constellation_svg(
         svg.append(f'<text class="note" x="{plot_x:.1f}" y="{plot_y + side + 14:.1f}" fill="{_C.secondary}" font-size="8">{hidden} muestra(s) recibida(s) fuera de escala o no finitas</text>')
 
     svg.append("</svg>")
-    return "\n".join(svg)
+    return svg_portable("\n".join(svg))

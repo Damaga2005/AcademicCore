@@ -12,6 +12,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 from academic_core.ui.theme import live as _C
+from academic_core.ui.signals_plot_common import svg_portable
 from academic_core.ui.signals_plot_common import (  # svg_helpers_marker
     _rgba, svg_text, is_finite, finite_values, finite_runs, svg_polylines, svg_clip_def,
     clamp, nice_ticks, fmt_tick, svg_y_ticks, svg_x_ticks, svg_empty,
@@ -68,9 +69,19 @@ class LinkBudgetPlotWidget(QWidget):
         p.drawText(QRectF(12, 6, w_full - 24, 22), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
 
         # Top-right viability status badge
-        status_txt = "VIABLE" if self.fade_margin_db >= 0 else "NO VIABLE"
-        margin_col = QColor(tk.success_ink) if self.fade_margin_db >= 0 else QColor(tk.error_ink)
-        badge_text = f"Estat: {status_txt} | Marge={self.fade_margin_db:+.1f} dB"
+        # Non-finite inputs are dropped, never coerced (SIG-GAP-01 audit).
+        levels = [(str(nm), float(v)) for nm, v in self.waterfall_levels if is_finite(v)]
+        n_dropped = len(self.waterfall_levels) - len(levels)
+        margin_ok = is_finite(self.fade_margin_db)
+        nf = float(self.noise_floor_dbm) if is_finite(self.noise_floor_dbm) else None
+        sens = float(self.sensitivity_dbm) if is_finite(self.sensitivity_dbm) else None
+        if not margin_ok:
+            status_txt, margin_col = "SIN MARGEN", QColor(tk.secondary)
+            badge_text = "Estat: margen no finito"
+        else:
+            status_txt = "VIABLE" if self.fade_margin_db >= 0 else "NO VIABLE"
+            margin_col = QColor(tk.success_ink) if self.fade_margin_db >= 0 else QColor(tk.error_ink)
+            badge_text = f"Estat: {status_txt} | Marge={self.fade_margin_db:+.1f} dB"
         p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
         bw = 230.0
         badge_rect = QRectF(w_full - bw - 12, 6, bw, 20)
@@ -89,12 +100,12 @@ class LinkBudgetPlotWidget(QWidget):
         p.setPen(QPen(QColor(tk.hairline), 1))
         p.drawRect(plot_rect)
 
-        if not self.waterfall_levels:
+        if not levels:
             p.setPen(QColor(tk.secondary))
-            p.drawText(plot_rect, int(Qt.AlignmentFlag.AlignCenter), "Sin datos de balance de enlace")
+            p.drawText(plot_rect, int(Qt.AlignmentFlag.AlignCenter), "Sin datos finitos de balance de enlace")
             return
 
-        all_vals = [v for _, v in self.waterfall_levels] + [self.noise_floor_dbm, self.sensitivity_dbm]
+        all_vals = [v for _, v in levels] + [x for x in (nf, sens) if x is not None]
         min_p = min(all_vals) - 10.0
         max_p = max(all_vals) + 10.0
 
@@ -122,41 +133,54 @@ class LinkBudgetPlotWidget(QWidget):
             p.drawLine(QPointF(ml, y_zero), QPointF(ml + pw, y_zero))
 
         # Noise Floor guideline
-        y_nf = sy(self.noise_floor_dbm)
-        p.setPen(QPen(QColor(tk.secondary), 1.0, Qt.PenStyle.DashDotLine))
-        p.drawLine(QPointF(ml, y_nf), QPointF(ml + pw, y_nf))
-        p.setFont(QFont(p.font().family(), 6.5))
-        p.setPen(QColor(tk.secondary))
-        p.drawText(QRectF(ml + 6, y_nf - 13, 130, 12), int(Qt.AlignmentFlag.AlignLeft), f"N_floor ({self.noise_floor_dbm:.1f} dBm)")
+        y_nf = sy(nf) if nf is not None else None
+        if y_nf is not None:
+          p.setPen(QPen(QColor(tk.secondary), 1.0, Qt.PenStyle.DashDotLine))
+          p.drawLine(QPointF(ml, y_nf), QPointF(ml + pw, y_nf))
+          p.setFont(QFont(p.font().family(), 6.5))
+          p.setPen(QColor(tk.secondary))
+          p.drawText(QRectF(ml + 6, y_nf - 13, 130, 12), int(Qt.AlignmentFlag.AlignLeft), f"N_floor ({nf:.1f} dBm)")
 
         # Sensitivity guideline
-        y_sens = sy(self.sensitivity_dbm)
-        p.setPen(QPen(QColor(tk.warning_ink), 1.2, Qt.PenStyle.DashLine))
-        p.drawLine(QPointF(ml, y_sens), QPointF(ml + pw, y_sens))
-        p.setFont(QFont(p.font().family(), 6.5, QFont.Weight.Bold))
-        p.setPen(QColor(tk.warning_ink))
-        p.drawText(QRectF(ml + 6, y_sens - 13, 140, 12), int(Qt.AlignmentFlag.AlignLeft), f"Sensibilitat ({self.sensitivity_dbm:.1f} dBm)")
+        y_sens = sy(sens) if sens is not None else None
+        if y_sens is not None:
+            p.setPen(QPen(QColor(tk.warning_ink), 1.2, Qt.PenStyle.DashLine))
+            p.drawLine(QPointF(ml, y_sens), QPointF(ml + pw, y_sens))
+            p.setFont(QFont(p.font().family(), 6.5, QFont.Weight.Bold))
+            p.setPen(QColor(tk.warning_ink))
+            p.drawText(QRectF(ml + 6, y_sens - 13, 140, 12), int(Qt.AlignmentFlag.AlignLeft), f"Sensibilitat ({sens:.1f} dBm)")
+        if n_dropped:
+            p.setFont(QFont(p.font().family(), 6.5))
+            p.setPen(QColor(tk.warning_ink))
+            p.drawText(QRectF(ml + 6, mt + 2, pw - 12, 12), int(Qt.AlignmentFlag.AlignRight),
+                       f"{n_dropped} nivel(es) no finitos omitidos")
 
         # Stepped waterfall bars
-        n_steps = len(self.waterfall_levels)
+        n_steps = len(levels)
         col_w = pw / float(n_steps)
 
         pts_line: List[QPointF] = []
-        for i, (name, dbm_val) in enumerate(self.waterfall_levels):
+        # Bars grow from the 0 dBm reference when visible, else from the
+        # nearest plot edge; everything is clipped to the plot area.
+        y_base = clamp(y_zero, mt, mt + ph)
+        for i, (name, dbm_val) in enumerate(levels):
             x_bar = ml + i * col_w
             y_val = sy(dbm_val)
             center_x = x_bar + col_w / 2.0
             pts_line.append(QPointF(center_x, y_val))
 
             # Vertical bar
-            bar_y = min(y_val, y_zero)
-            bar_h = max(2.0, abs(y_val - y_zero))
+            bar_y = min(y_val, y_base)
+            bar_h = max(2.0, abs(y_val - y_base))
             bar_rect = QRectF(center_x - col_w * 0.35, bar_y, col_w * 0.7, bar_h)
             b_col = QColor(tk.accent)
             b_col.setAlpha(120)
             p.setBrush(QBrush(b_col))
             p.setPen(QPen(QColor(tk.accent), 1.5))
+            p.save()
+            p.setClipRect(plot_rect)
             p.drawRoundedRect(bar_rect, 3.0, 3.0)
+            p.restore()
 
             # Value label
             p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
@@ -174,7 +198,9 @@ class LinkBudgetPlotWidget(QWidget):
             p.drawLine(pts_line[k], pts_line[k + 1])
 
         # Fade margin bracket on Rx
-        prx_val = next((v for nm, v in self.waterfall_levels if "P_rx" in nm or "Prx" in nm), self.waterfall_levels[-1][1])
+        if y_sens is None or not margin_ok:
+            return
+        prx_val = next((v for nm, v in levels if "P_rx" in nm or "Prx" in nm), levels[-1][1])
         y_prx = sy(prx_val)
         rx_center_x = pts_line[-2].x() if len(pts_line) >= 2 else pts_line[-1].x()
 
@@ -185,7 +211,12 @@ class LinkBudgetPlotWidget(QWidget):
 
         p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
         p.setPen(margin_col)
-        p.drawText(QRectF(rx_center_x + 28, (y_prx + y_sens) / 2.0 - 8, 90, 16), int(Qt.AlignmentFlag.AlignLeft), f"Marge {self.fade_margin_db:+.1f} dB")
+        m_rect = QRectF(rx_center_x + 28, (y_prx + y_sens) / 2.0 - 8, 92, 16)
+        p.setBrush(QBrush(QColor(tk.card)))  # opaque tag: readable over bars/labels
+        p.setPen(QPen(margin_col, 0.8))
+        p.drawRoundedRect(m_rect, 3.0, 3.0)
+        p.setPen(margin_col)
+        p.drawText(m_rect, int(Qt.AlignmentFlag.AlignCenter), f"Marge {self.fade_margin_db:+.1f} dB")
 
 
 def export_link_budget_svg(
@@ -293,4 +324,4 @@ def export_link_budget_svg(
         svg.append(f'<text class="note" x="{ml}" y="{mt - 4}" fill="{_C.error_ink}" font-size="7.5">{dropped} nivell(s) no finits omesos</text>')
 
     svg.append("</svg>")
-    return "\n".join(svg)
+    return svg_portable("\n".join(svg))

@@ -8,9 +8,11 @@ from PySide6.QtGui import (
     QFont,
     QPainter,
     QPen,
+    QPolygonF,
 )
 from PySide6.QtWidgets import QWidget
 from academic_core.ui.theme import live as _C
+from academic_core.ui.signals_plot_common import svg_portable
 from academic_core.ui.signals_plot_common import (  # svg_helpers_marker
     _rgba, svg_text, is_finite, finite_values, finite_runs, svg_polylines, svg_clip_def,
     clamp, nice_ticks, fmt_tick, svg_y_ticks, svg_x_ticks, svg_empty,
@@ -32,7 +34,7 @@ class SParameterPlotWidget(QWidget):
         self.s21_db: List[float] = []
         self.min_s11_f: float = 0.0
         self.min_s11_val: float = 0.0
-        self.bw_10db: float = 0.0
+        self.bw_10db: Optional[float] = None
         self.setMinimumHeight(240)
         self.setAccessibleName(title)
 
@@ -48,19 +50,23 @@ class SParameterPlotWidget(QWidget):
         self.frequencies_hz = list(frequencies_hz)
         self.s11_db = list(s11_db)
         self.s21_db = list(s21_db)
+        finite_idx = [i for i in range(min(len(self.s11_db), len(self.frequencies_hz)))
+                      if is_finite(self.s11_db[i]) and is_finite(self.frequencies_hz[i])]
         if min_s11_point:
             self.min_s11_f, self.min_s11_val = min_s11_point
-        elif self.s11_db:
-            min_idx = min(range(len(self.s11_db)), key=lambda i: self.s11_db[i])
+        elif finite_idx:
+            min_idx = min(finite_idx, key=lambda i: self.s11_db[i])
             self.min_s11_f = self.frequencies_hz[min_idx]
             self.min_s11_val = self.s11_db[min_idx]
         else:
             self.min_s11_f, self.min_s11_val = 0.0, 0.0
 
+        # BW comes from the engine (SParameterSweep.bandwidth_below_threshold);
+        # without it the badge says "no calculado" instead of a fake 0 Hz.
         if bandwidth_10db:
             _, _, self.bw_10db = bandwidth_10db
         else:
-            self.bw_10db = 0.0
+            self.bw_10db = None
 
         self.update()
 
@@ -82,7 +88,7 @@ class SParameterPlotWidget(QWidget):
         self.s21_db = []
         self.min_s11_f = 0.0
         self.min_s11_val = 0.0
-        self.bw_10db = 0.0
+        self.bw_10db = None
         self.update()
 
     def paintEvent(self, event: Any) -> None:
@@ -104,7 +110,7 @@ class SParameterPlotWidget(QWidget):
         p.drawText(QRectF(12, 6, w_full - 24, 22), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
 
         # Header Metrics Badge
-        if self.frequencies_hz and self.min_s11_val < 0.0:
+        if self.frequencies_hz and is_finite(self.min_s11_val) and self.min_s11_val < 0.0:
             if self.min_s11_f >= 1e9:
                 f_str = f"{self.min_s11_f / 1e9:.3f} GHz"
             elif self.min_s11_f >= 1e6:
@@ -112,7 +118,9 @@ class SParameterPlotWidget(QWidget):
             else:
                 f_str = f"{self.min_s11_f:.0f} Hz"
 
-            if self.bw_10db >= 1e6:
+            if self.bw_10db is None or not is_finite(self.bw_10db):
+                bw_str = "no calculado"
+            elif self.bw_10db >= 1e6:
                 bw_str = f"{self.bw_10db / 1e6:.1f} MHz"
             elif self.bw_10db >= 1e3:
                 bw_str = f"{self.bw_10db / 1e3:.1f} kHz"
@@ -147,24 +155,38 @@ class SParameterPlotWidget(QWidget):
             p.drawText(QRectF(ml, mt, pw, ph), int(Qt.AlignmentFlag.AlignCenter), "Cap escombrat S carregat o simulat")
             return
 
-        f_min = min(self.frequencies_hz)
-        f_max = max(self.frequencies_hz)
+        n_common = min(len(self.frequencies_hz), len(self.s11_db), len(self.s21_db) if self.s21_db else len(self.s11_db))
+        freqs = self.frequencies_hz[:n_common]
+        f_fin = finite_values(freqs)
+        if not f_fin:
+            p.setPen(QColor(tk.secondary))
+            p.drawText(QRectF(ml, mt, pw, ph), int(Qt.AlignmentFlag.AlignCenter), "Sin frecuencias finitas")
+            return
+        f_min, f_max = min(f_fin), max(f_fin)
         if abs(f_max - f_min) < 1e-6:
             f_max = f_min + 1.0
 
-        # Vertical range: dB from -60 dB to +5 dB
-        y_min_db = -60.0
-        y_max_db = 5.0
+        # Auto dB range as in the exporter: at least -60..+5 dB, floor -120 dB;
+        # gain (S21 > 0 dB) is shown at its value, not clamped to the frame.
+        vals = finite_values(list(self.s11_db[:n_common]) + list(self.s21_db[:n_common]))
+        y_min_db = max(-120.0, min(-60.0, (min(vals) - 5.0) if vals else -60.0))
+        y_max_db = max(5.0, (max(vals) + 3.0) if vals else 5.0)
+        n_below = sum(1 for v in vals if v < y_min_db)
 
         def sx(freq: float) -> float:
             return ml + ((freq - f_min) / (f_max - f_min)) * pw
 
         def sy(db_val: float) -> float:
-            clamped = max(y_min_db, min(y_max_db, db_val))
-            return mt + ph - ((clamped - y_min_db) / (y_max_db - y_min_db)) * ph
+            return mt + ph - ((db_val - y_min_db) / (y_max_db - y_min_db)) * ph
 
-        # Grid lines in dB
-        db_levels = [-50.0, -40.0, -30.0, -20.0, -10.0, 0.0]
+        notes = []
+        if n_common < max(len(self.frequencies_hz), len(self.s11_db), len(self.s21_db)):
+            notes.append(f"longitudes distintas: se usan {n_common} puntos")
+        if n_below:
+            notes.append(f"{n_below} valor(es) < {y_min_db:.0f} dB recortados")
+
+        # Grid lines in dB (exact labels, always including the -10 dB limit)
+        db_levels = sorted(set([float(v) for v in nice_ticks(y_min_db, y_max_db, 6)] + [-10.0]))
         p.setFont(QFont(p.font().family(), 6.5))
         for db_lvl in db_levels:
             yg = sy(db_lvl)
@@ -178,7 +200,7 @@ class SParameterPlotWidget(QWidget):
 
             # Y-axis label
             p.setPen(QColor(tk.secondary) if db_lvl != -10.0 else QColor(tk.error_ink))
-            p.drawText(QRectF(ml - 48, yg - 6, 42, 12), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), f"{int(db_lvl)} dB")
+            p.drawText(QRectF(ml - 48, yg - 6, 42, 12), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), f"{fmt_tick(db_lvl)} dB")
 
         # Threshold tag "-10 dB (VSWR=1.92)"
         y10 = sy(-10.0)
@@ -212,28 +234,22 @@ class SParameterPlotWidget(QWidget):
             p.setPen(QColor(tk.secondary))
             p.drawText(QRectF(xg - 30, mt + ph + 4, 60, 14), int(Qt.AlignmentFlag.AlignCenter), f"{f_curr / f_div:.2f} {f_unit}")
 
-        # Draw S21 Curve (Orange / Amber)
-        if self.s21_db and len(self.s21_db) == len(self.frequencies_hz):
-            p.setPen(QPen(QColor(tk.warning_ink), 1.8))
-            for k in range(len(self.frequencies_hz) - 1):
-                x1 = sx(self.frequencies_hz[k])
-                y1 = sy(self.s21_db[k])
-                x2 = sx(self.frequencies_hz[k + 1])
-                y2 = sy(self.s21_db[k + 1])
-                p.drawLine(QPointF(x1, y1), QPointF(x2, y2))
-
-        # Draw S11 Curve (Vibrant Cyan / Accent)
-        if self.s11_db and len(self.s11_db) == len(self.frequencies_hz):
-            p.setPen(QPen(QColor(tk.accent), 2.2))
-            for k in range(len(self.frequencies_hz) - 1):
-                x1 = sx(self.frequencies_hz[k])
-                y1 = sy(self.s11_db[k])
-                x2 = sx(self.frequencies_hz[k + 1])
-                y2 = sy(self.s11_db[k + 1])
-                p.drawLine(QPointF(x1, y1), QPointF(x2, y2))
+        p.save()
+        p.setClipRect(QRectF(ml, mt, pw, ph))
+        # S21 dashed (distinguishable without colour), S11 solid
+        for series, pen in (
+            (self.s21_db, QPen(QColor(tk.warning_ink), 1.8, Qt.PenStyle.DashLine)),
+            (self.s11_db, QPen(QColor(tk.accent), 2.2)),
+        ):
+            if not series:
+                continue
+            p.setPen(pen)
+            for run in finite_runs(freqs, series[:n_common]):
+                if len(run) >= 2:
+                    p.drawPolyline(QPolygonF([QPointF(sx(f), sy(v)) for f, v in run]))
 
         # Resonant Dip Marker
-        if self.min_s11_val < 0.0:
+        if is_finite(self.min_s11_val) and is_finite(self.min_s11_f) and self.min_s11_val < 0.0:
             x_dip = sx(self.min_s11_f)
             y_dip = sy(self.min_s11_val)
             p.setBrush(QBrush(QColor(tk.accent)))
@@ -245,6 +261,11 @@ class SParameterPlotWidget(QWidget):
             dip_lbl = f"{self.min_s11_val:.1f} dB"
             p.setPen(QColor(tk.accent))
             p.drawText(QRectF(x_dip - 30, y_dip - 16, 60, 14), int(Qt.AlignmentFlag.AlignCenter), dip_lbl)
+        p.restore()
+        if notes:
+            p.setFont(QFont(p.font().family(), 6.5))
+            p.setPen(QColor(tk.warning_ink))
+            p.drawText(QRectF(ml + 6, mt + ph - 14, pw - 12, 12), int(Qt.AlignmentFlag.AlignLeft), " · ".join(notes))
 
         # Legend Box (top right inside plot area)
         leg_w, leg_h = 175.0, 22.0
@@ -262,7 +283,7 @@ class SParameterPlotWidget(QWidget):
         p.drawText(QRectF(leg_x + 26, leg_y + 4, 52, 14), int(Qt.AlignmentFlag.AlignVCenter), "S11 (RL)")
 
         # S21 legend item
-        p.setPen(QPen(QColor(tk.warning_ink), 2.0))
+        p.setPen(QPen(QColor(tk.warning_ink), 2.0, Qt.PenStyle.DashLine))
         p.drawLine(QPointF(leg_x + 85, leg_y + 11), QPointF(leg_x + 99, leg_y + 11))
         p.setPen(QColor(tk.ink))
         p.drawText(QRectF(leg_x + 103, leg_y + 4, 65, 14), int(Qt.AlignmentFlag.AlignVCenter), "S21 (Transm)")
@@ -357,4 +378,4 @@ def export_s_parameters_svg(
         svg.append(f'<text class="note" x="{ml + pw:.1f}" y="{mt - 4}" fill="{_C.error_ink}" font-size="7.5" text-anchor="end">{"; ".join(notes)}</text>')
 
     svg.append("</svg>")
-    return "\n".join(svg)
+    return svg_portable("\n".join(svg))

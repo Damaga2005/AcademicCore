@@ -11,6 +11,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QWidget
 from academic_core.ui.theme import live as _C
 from academic_core.ui.theme import current_tokens
+from academic_core.ui.signals_plot_common import is_finite
 
 # ---------------------------------------------------------------------------
 # 17. DTMFPowerPlotWidget (ITU-T Q.23 Dual-Tone Goertzel Spectral Power Bars)
@@ -97,12 +98,13 @@ class DTMFPowerPlotWidget(QWidget):
         all_freqs = low_keys + high_keys
         all_mags = [self.low_powers.get(f, 0.0) for f in low_keys] + [self.high_powers.get(f, 0.0) for f in high_keys]
 
-        max_val = max(all_mags + [self.threshold * 1.5, 0.1])
+        thr_ok = is_finite(self.threshold)
+        max_val = max([m for m in all_mags if is_finite(m)] + ([self.threshold * 1.5] if thr_ok else []) + [0.1]) * 1.12  # headroom for the value labels
         best_low_f = max(self.low_powers.items(), key=lambda it: it[1])[0] if any(v > 1e-6 for v in self.low_powers.values()) else None
         best_high_f = max(self.high_powers.items(), key=lambda it: it[1])[0] if any(v > 1e-6 for v in self.high_powers.values()) else None
 
         # Threshold line
-        th_y = mt + ph - (self.threshold / max_val) * ph
+        th_y = mt + ph - (self.threshold / max_val) * ph if thr_ok else float("nan")
         if mt <= th_y <= mt + ph:
             p.setPen(QPen(QColor(f"{_C.warning_ink}"), 1, Qt.PenStyle.DashLine))
             p.drawLine(QPointF(ml, th_y), QPointF(ml + pw, th_y))
@@ -128,6 +130,13 @@ class DTMFPowerPlotWidget(QWidget):
 
         for i, (f, mag) in enumerate(zip(all_freqs, all_mags)):
             cx = ml + (i + 0.5) * col_w
+            if not is_finite(mag):  # no bar for a non-finite power; say so
+                p.setFont(QFont(p.font().family(), 7))
+                p.setPen(QColor(tk.warning_ink))
+                p.drawText(QRectF(cx - col_w / 2.0, mt + ph - 14, col_w, 12), int(Qt.AlignmentFlag.AlignCenter), "no finito")
+                p.setPen(QColor(tk.secondary))
+                p.drawText(QRectF(cx - col_w / 2.0, mt + ph + 4, col_w, 14), int(Qt.AlignmentFlag.AlignCenter), f"{int(f)}")
+                continue
             bar_h = max(2.0, (mag / max_val) * ph)
             by = mt + ph - bar_h
 
@@ -146,7 +155,7 @@ class DTMFPowerPlotWidget(QWidget):
             # Value text on top
             if mag > 0.005:
                 p.setFont(QFont(p.font().family(), 7))
-                p.setPen(QColor(f"{_C.accent_ink}") if is_active else QColor(f"{_C.secondary}"))
+                p.setPen(QColor(tk.ink) if is_active else QColor(tk.secondary))  # label sits on the plot ground
                 p.drawText(QRectF(cx - col_w / 2.0, by - 12, col_w, 12), int(Qt.AlignmentFlag.AlignCenter), f"{mag:.3f}")
 
             # Frequency label below

@@ -195,3 +195,23 @@ def svg_empty(width: int, height: int, message: str = "Sin datos") -> str:
         f'width="{width}" height="{height}"><text x="20" y="30" fill="{_C.secondary}">'
         f'{svg_text(message)}</text></svg>'
     )
+
+
+_RGBA_ATTR = __import__("re").compile(
+    r'(fill|stroke)="rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([0-9.eE+-]+)\s*\)"')
+
+
+def svg_portable(svg: str) -> str:
+    """Rewrite CSS ``rgba()`` paints as SVG 1.1 ``#rrggbb`` + ``*-opacity``.
+
+    ``rgba()`` is CSS Color 3, not SVG 1.1/Tiny 1.2: browsers accept it but
+    Qt's ``QSvgRenderer`` (and other SVG-Tiny consumers) paint it black — the
+    SIG-GAP-02 gallery showed the convolution regime bands as solid black.
+    Every exporter passes its document through this function.
+    """
+    def _sub(m):
+        attr, r, g, b, a = m.groups()
+        alpha = max(0.0, min(1.0, float(a)))
+        return f'{attr}="#{int(r):02x}{int(g):02x}{int(b):02x}" {attr}-opacity="{alpha:g}"'
+
+    return _RGBA_ATTR.sub(_sub, svg)

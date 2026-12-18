@@ -14,6 +14,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 from academic_core.ui.theme import live as _C
+from academic_core.ui.signals_plot_common import svg_portable
 from academic_core.ui.signals_plot_common import (  # svg_helpers_marker
     _rgba, svg_text, is_finite, finite_values, finite_runs, svg_polylines, svg_clip_def,
     clamp, nice_ticks, fmt_tick, svg_y_ticks, svg_x_ticks, svg_empty,
@@ -44,20 +45,29 @@ class SmithChartPlotWidget(QWidget):
         self._recompute_reflection()
 
     def _recompute_reflection(self) -> None:
+        # True reflection coefficient (SIG-GAP-01 audit): no clamping of |Γ|,
+        # no 99.9 sentinel. Γ is undefined for non-finite z or z = -1.
         zl = self.z_load_norm
-        num = zl - 1.0
-        den = zl + 1.0
-        gamma = num / den if abs(den) > 1e-12 else complex(1.0, 0.0)
-        self.gamma_mag = min(1.0, abs(gamma))
+        if not (math.isfinite(zl.real) and math.isfinite(zl.imag)) or abs(zl + 1.0) < 1e-12:
+            self.gamma = None
+            self.gamma_mag = float("nan")
+            self.gamma_ang_deg = float("nan")
+            self.vswr = float("nan")
+            return
+        gamma = (zl - 1.0) / (zl + 1.0)
+        self.gamma = gamma
+        self.gamma_mag = abs(gamma)
         self.gamma_ang_deg = math.degrees(cmath.phase(gamma))
-        if self.gamma_mag < 0.9999:
+        if self.gamma_mag < 1.0 - 1e-12:
             self.vswr = (1.0 + self.gamma_mag) / (1.0 - self.gamma_mag)
+        elif self.gamma_mag <= 1.0 + 1e-12:
+            self.vswr = float("inf")  # lossless termination: total reflection
         else:
-            self.vswr = 99.9
+            self.vswr = float("nan")  # active load: VSWR not defined
 
     def set_load_impedance(self, r_norm: float, x_norm: float, z0: float = 50.0) -> None:
         """Set normalized load impedance z_L = r + j*x and reference Z0."""
-        self.z_load_norm = complex(max(0.0, r_norm), x_norm)
+        self.z_load_norm = complex(r_norm, x_norm)  # no clamping: r < 0 is reported as active
         self.z0_system = z0
         self._recompute_reflection()
         self.update()
@@ -105,7 +115,12 @@ class SmithChartPlotWidget(QWidget):
         # Info badge at top right
         zl_actual = self.z_load_norm * self.z0_system
         sign_str = "+" if zl_actual.imag >= 0 else "-"
-        badge_text = f"Z_L={zl_actual.real:.1f}{sign_str}j{abs(zl_actual.imag):.1f} Ω | |Γ|={self.gamma_mag:.3f} ∠{self.gamma_ang_deg:.1f}° | ROE={self.vswr:.2f}"
+        if self.gamma is None:
+            badge_text = "Z_L no válida: Γ no definido"
+        else:
+            vswr_txt = (f"{self.vswr:.2f}" if math.isfinite(self.vswr)
+                        else "∞" if self.vswr == float("inf") else "—")
+            badge_text = f"Z_L={zl_actual.real:.1f}{sign_str}j{abs(zl_actual.imag):.1f} Ω | |Γ|={self.gamma_mag:.3f} ∠{self.gamma_ang_deg:.1f}° | ROE={vswr_txt}"
         p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
         bw = 295.0
         badge_rect = QRectF(w_full - bw - 12, 6, bw, 20)
@@ -187,7 +202,7 @@ class SmithChartPlotWidget(QWidget):
         p.restore()
 
         # Constant VSWR (ROE) Circle
-        if self.gamma_mag > 1e-4:
+        if 1e-4 < self.gamma_mag <= 1.0 + 1e-12:
             p.setPen(QPen(QColor(tk.accent), 1.4, Qt.PenStyle.DashLine))
             vswr_rad = self.gamma_mag * r_unit
             p.drawEllipse(QPointF(cx, cy), vswr_rad, vswr_rad)
@@ -221,8 +236,15 @@ class SmithChartPlotWidget(QWidget):
                     QPointF(cx + g2.real * r_unit, cy - g2.imag * r_unit),
                 )
 
-        # Load impedance point Gamma = u + j*v
-        gamma = (self.z_load_norm - 1.0) / (self.z_load_norm + 1.0)
+        # Load impedance point Gamma = u + j*v (only when defined and passive)
+        gamma = self.gamma
+        if gamma is None or self.gamma_mag > 1.0 + 1e-12:
+            p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
+            p.setPen(QColor(tk.warning_ink))
+            msg = ("Γ no definido (z_L no finita o z_L = −1): sin punto" if gamma is None
+                   else f"Carga activa: |Γ| = {self.gamma_mag:.3f} > 1 (fuera de la carta)")
+            p.drawText(QRectF(ml, mt + h - 16, w, 14), int(Qt.AlignmentFlag.AlignCenter), msg)
+            return
         u_px = cx + gamma.real * r_unit
         v_px = cy - gamma.imag * r_unit
 
@@ -314,7 +336,7 @@ def export_smith_chart_svg(
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:{_C.card}; font-family:sans-serif;">',
         f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="6" ry="6" fill="{_C.card}" stroke="{_C.hairline}" stroke-width="1"/>',
-        f'<text x="12" y="22" fill="{_C.ink}" font-size="11" font-weight="bold">Carta de Smith (Líneas de Transmisión)</text>',
+        f'<text x="12" y="22" fill="{_C.ink}" font-size="11" font-weight="bold">Carta de Smith</text>',
         f'<rect x="{badge_x}" y="8" width="{bw}" height="20" rx="4" ry="4" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
         f'<text class="badge" x="{badge_x + bw/2.0:.1f}" y="22" fill="{_C.accent}" font-size="9" font-weight="bold" text-anchor="middle">{badge_txt}</text>',
         f'<rect x="{fx:.1f}" y="{fy:.1f}" width="{side:.1f}" height="{side:.1f}" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
@@ -362,4 +384,4 @@ def export_smith_chart_svg(
         svg.append(f'<text class="note" x="12" y="{height - 8}" fill="{_C.error_ink}" font-size="8">{note}</text>')
 
     svg.append("</svg>")
-    return "\n".join(svg)
+    return svg_portable("\n".join(svg))

@@ -183,9 +183,11 @@ class FourierSynthTabMixin:
                 y_ideal=y_ideal,
                 peak_t=report.measured_peak_time_sec,
                 peak_val=report.measured_peak_value,
-                nominal_plateau=1.0,
                 overshoot_pct=report.measured_overshoot_pct,
                 num_harmonics_K=K,
+                nominal_plateau=report.nominal_plateau,
+                step_jump=report.step_jump if report.has_discontinuity else None,
+                theoretical_overshoot_pct=report.theoretical_overshoot_pct,
             )
 
         if hasattr(self, "plot_fourier_bars"):

@@ -12,6 +12,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 from academic_core.ui.theme import live as _C
+from academic_core.ui.signals_plot_common import svg_portable
 from academic_core.ui.signals_plot_common import (  # svg_helpers_marker
     _rgba, svg_text, is_finite, finite_values, finite_runs, svg_polylines, svg_clip_def,
     clamp, nice_ticks, fmt_tick, svg_y_ticks, svg_x_ticks, svg_empty,
@@ -78,9 +79,21 @@ class CorrelationRadarPlotWidget(QWidget):
             p.drawText(plot, int(Qt.AlignmentFlag.AlignCenter), "Sin datos de correlación")
             return
 
-        min_t, max_t = min(self.tau_samples), max(self.tau_samples)
-        min_c = min(0.0, min(self.corr_values))
-        max_c = max(1e-6, max(self.corr_values) * 1.15)
+        finite_pairs = [
+            (t, c) for t, c in zip(self.tau_samples, self.corr_values)
+            if is_finite(t) and is_finite(c)
+        ]
+        if not finite_pairs:
+            p.setPen(QColor(tk.secondary))
+            p.drawText(plot, int(Qt.AlignmentFlag.AlignCenter), "Sin datos finitos de correlación")
+            return
+        thr_ok = self.threshold is not None and is_finite(self.threshold)
+        ts = [t for t, _ in finite_pairs]
+        cs = [c for _, c in finite_pairs]
+        min_t, max_t = min(ts), max(ts)
+        span_vals = cs + ([float(self.threshold)] if thr_ok else [])
+        min_c = min(0.0, min(span_vals))
+        max_c = max(1e-6, max(span_vals) * 1.15)
 
         def sx(t: float) -> float:
             return plot.left() + (t - min_t) / max(1, max_t - min_t) * plot.width()
@@ -96,12 +109,14 @@ class CorrelationRadarPlotWidget(QWidget):
         p.setPen(QPen(QColor(tk.hairline), 1))
         p.drawRoundedRect(badge_rect, 4.0, 4.0)
 
-        peak_val = 0.0
-        if self.peak_delay is not None and self.peak_delay in self.tau_samples:
-            idx = self.tau_samples.index(self.peak_delay)
-            peak_val = self.corr_values[idx]
+        peak_val = None
+        if self.peak_delay is not None and self.peak_delay in ts:
+            peak_val = cs[ts.index(self.peak_delay)]
 
-        if self.threshold is not None:
+        if peak_val is None:
+            p.setPen(QColor(tk.secondary))
+            p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), "Sin pico definido")
+        elif thr_ok:
             if peak_val >= self.threshold:
                 p.setPen(QColor(tk.success_ink))
                 p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), f"Detección: τ = {self.peak_delay} (SNR Alto)")
@@ -124,7 +139,7 @@ class CorrelationRadarPlotWidget(QWidget):
 
         # X-axis delay ticks and labels
         step_t = max(1, (max_t - min_t) // 5)
-        for t_val in range(min_t, max_t + 1, step_t):
+        for t_val in range(int(min_t), int(max_t) + 1, int(step_t)):
             xp = sx(t_val)
             p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
             p.drawLine(QPointF(xp, plot.top()), QPointF(xp, plot.bottom()))
@@ -132,7 +147,9 @@ class CorrelationRadarPlotWidget(QWidget):
             p.drawText(QRectF(xp - 20, plot.bottom() + 4, 40, 16), int(Qt.AlignmentFlag.AlignCenter), f"{t_val}")
 
         # Fill under correlation curve
-        pts = [QPointF(sx(t), sy(c)) for t, c in zip(self.tau_samples, self.corr_values)]
+        p.save()
+        p.setClipRect(plot)
+        pts = [QPointF(sx(t), sy(c)) for t, c in finite_pairs]
         fill_poly = [QPointF(plot.left(), sy(min_c))] + pts + [QPointF(plot.right(), sy(min_c))]
         p.setBrush(QBrush(_tok("success_ink", 25)))
         p.setPen(Qt.PenStyle.NoPen)
@@ -143,7 +160,7 @@ class CorrelationRadarPlotWidget(QWidget):
         p.drawPolyline(QPolygonF(pts))
 
         # Detection Threshold Line with label
-        if self.threshold is not None:
+        if thr_ok:
             y_th = sy(self.threshold)
             p.setPen(QPen(_tok("warning_ink"), 1.5, Qt.PenStyle.DashLine))
             p.drawLine(QPointF(plot.left(), y_th), QPointF(plot.right(), y_th))
@@ -157,7 +174,7 @@ class CorrelationRadarPlotWidget(QWidget):
             p.drawText(th_tag, int(Qt.AlignmentFlag.AlignCenter), f"Umbral = {self.threshold:.2f}")
 
         # Target Peak Pin with Halo Ring
-        if self.peak_delay is not None and min_t <= self.peak_delay <= max_t:
+        if peak_val is not None:
             pt_peak = QPointF(sx(self.peak_delay), sy(peak_val))
 
             p.setPen(QPen(_tok("error_ink"), 1.5, Qt.PenStyle.DashLine))
@@ -180,6 +197,7 @@ class CorrelationRadarPlotWidget(QWidget):
             p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
             p.setPen(_tok("card"))
             p.drawText(tag_rect, int(Qt.AlignmentFlag.AlignCenter), f"Objetivo: τ = {self.peak_delay} (r={peak_val:.2f})")
+        p.restore()
 
 
 def export_radar_correlation_svg(
@@ -274,4 +292,4 @@ def export_radar_correlation_svg(
     svg.append('</g>')
 
     svg.append("</svg>")
-    return "\n".join(svg)
+    return svg_portable("\n".join(svg))

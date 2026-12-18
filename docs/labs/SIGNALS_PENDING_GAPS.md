@@ -16,24 +16,45 @@ Las fases SG-18…SG-25 aparecen como implementadas en el alcance declarado en `
 
 ### SIG-GAP-01 — Auditoría de fidelidad visual por requisito
 
-La matriz de familias enlaza módulos, servicios, pestañas y pruebas, pero la auditoría por renderer sigue marcada **POR AUDITAR** para varias familias.
+**Estado (2026-12-18): PARCIAL.** Detalle y evidencia en [SIGNALS_RENDERER_AUDIT.md](SIGNALS_RENDERER_AUDIT.md).
 
-Pendiente:
-- Verificar cada tipo de gráfica del catálogo §19: señales reales/complejas I/Q, espectros lineales/dB, fase y retardo de grupo, PSD, espectrogramas calibrados, correlación, ROC, curvas de error, LMS/RLS, filtros, polos/ceros, ojo, constelaciones y cadenas de transmisión.
-- Validar ejes, unidades, normalización, ventana, frecuencia de muestreo, semilla, parámetros y límites del modelo.
-- Comprobar clipping, leyendas, escalas, ticks, legibilidad, precisión numérica, tema claro/oscuro y accesibilidad.
-- Contrastar cada renderer con los datos estructurados que recibe; no basta con que el SVG sea XML válido.
-- Verificar exportación vectorial y comparación sincronizada con datos reproducibles.
+Hecho, con evidencia:
+- Inventario: las 17 pestañas usan 22 widgets, y hay 17 exportadores SVG.
+- Los 22 widgets se pintan en los casos normal, vacío y no finito, en claro y oscuro y en las 8 variantes de contraste y visión, con el fondo comprobado contra los tokens.
+- Galería PNG inspeccionada a mano.
+- Defectos de fidelidad corregidos, con test de regresión cuando hay oráculo:
+  - Gibbs: límite relativo al salto, ejes, título solapado.
+  - Smith: NaN tratado como cortocircuito, r<0 recortado, ROE 99,9.
+  - Parámetros S: BW «0 Hz» inventado, S21 recortado.
+  - Stem: etiquetas redondeadas; series sin leyenda y del mismo color.
+  - Cuantizador: reimplementado con niveles de sobrecarga erróneos.
+  - Balance de enlace: fallo con NaN.
+  - Muestreo: réplicas fijas y sin recorte.
+  - Armónicos y DTMF: etiquetas invisibles y redondeadas.
+  - Radar: umbral fuera del eje y pico inventado.
+
+Sigue pendiente:
+- Renderers para los tipos §19 que no existen: ROC, PSD de Welch, curvas LMS/RLS, retardo de grupo, I/Q complejo y curvas de error. Las pestañas 13–17 solo usan `StemPlotWidget`.
+- Tests de inversión de etiquetas en los widgets. Hoy solo los tienen los exportadores; en los widgets hay regresiones puntuales e inspección visual.
+- Medición de contraste por etiqueta, lectores de pantalla, barrido de tamaños y DPI.
+- Exportación vectorial desde la UI: ninguna pestaña llama a `export_*_svg`.
 
 ### SIG-GAP-02 — Certificación visual SVG/renderer
 
-La PR #323 corrige el sufijo numérico sobrante en 17 renderers y entidades XML no válidas en dos de ellos. Los tests añadidos parsean XML, comprueban raíz SVG, viewBox, dimensiones y atributos numéricos/points finitos.
+**Estado (2026-12-18): VERIFICADO para los 17 exportadores en los casos y consumidores nombrados; no es una certificación universal.** Ver [SIGNALS_RENDERER_AUDIT.md](SIGNALS_RENDERER_AUDIT.md) §§3–5.
+
+Hecho, con evidencia:
+- Contrato de documento: XML, viewBox, atributos finitos, nada fuera del lienzo, referencias resueltas, escape de texto y 44 entradas degeneradas.
+- Fidelidad de datos: las marcas se invierten a través de las etiquetas de los ejes y se comparan con oráculos independientes (forma cerrada o motor).
+- Consumidor Qt `QSvgRenderer` y consumidor Chromium, este con comprobación del recorte.
+- 25 mutantes: 24 muertos y 1 equivalente.
+- Defecto de portabilidad corregido: `rgba()` se pintaba negro en Qt en 7 exportadores.
 
 Sigue pendiente:
-- Validación visual real (capturas/inspección) de todos los renderers, tamaños y temas.
-- Verificación de geometría, escalas, etiquetas, clipping, superposición y legibilidad; el parseo XML no certifica estos aspectos.
-- Pruebas de exportación SVG y su representación en los consumidores soportados.
-- Cobertura de todos los renderers, no solo los 18 documentos actualmente generados en los tests de auditoría.
+- Otros consumidores: Firefox, Inkscape, PDF/LaTeX.
+- Tamaños distintos del de por defecto.
+- Qt ignora `clipPath` (SVG Tiny 1.2), así que en Qt la geometría recortada desborda el marco. Es una limitación del consumidor documentada, no corregida en los documentos.
+- Ejecución en CI.
 
 ### SIG-GAP-03 — UI, pestañas y documentación contradictoria
 
@@ -90,9 +111,19 @@ La arquitectura documenta ownership compartido y varias convergencias ya realiza
 
 PR #323. No se han ejecutado tests ni CI en esta rama; las correcciones requieren validación visual posterior.
 
+Rama `claude/modest-heisenberg-2ash32` (2026-12-18), con ejecución local y sin CI:
+- Contrato y fidelidad de los 17 exportadores SVG.
+- Portabilidad `rgba()` → `#rrggbb` + opacidad.
+- Auditoría de los 22 widgets y de las 8 variantes de tema.
+- Consumidor Chromium.
+- Galería `tools/signals_render_gallery.py`.
+- Correcciones de fidelidad listadas en SIG-GAP-01.
+
+Comandos y recuentos en [SIGNALS_RENDERER_AUDIT.md](SIGNALS_RENDERER_AUDIT.md) §5.
+
 ## 4. Orden recomendado
 
-1. SIG-GAP-01/02: verificación visual y certificación de renderers.
+1. SIG-GAP-01/02: renderers §19 que faltan (ROC, PSD, LMS/RLS, retardo de grupo), exportación SVG desde la UI e inversión de etiquetas en los widgets (los 17 exportadores ya están verificados; ver SIGNALS_RENDERER_AUDIT.md).
 2. SIG-GAP-03: fijar pestañas y reconciliar la documentación/UI.
 3. SIG-GAP-04/05: completar oráculos, corpus y reproducibilidad.
 4. SIG-GAP-06: límites de conformidad multimedia.

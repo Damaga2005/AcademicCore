@@ -14,7 +14,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QWidget
 from academic_core.ui.theme import live as _C
 from academic_core.ui.theme import current_tokens
-from academic_core.ui.signals_plot_common import _tok
+from academic_core.ui.signals_plot_common import _tok, is_finite, nice_ticks, fmt_tick
 
 # ---------------------------------------------------------------------------
 # 19. AudioSpectrumPlotWidget (FFT Magnitude Spectrum in dBFS)
@@ -199,7 +199,9 @@ class HarmonicBarPlotWidget(QWidget):
         self.harmonics = list(harmonics)
         self.a0 = a0
         self.f0 = f0
-        self.total_energy = a0 * a0 + sum(0.5 * m * m for _, _, m in self.harmonics)
+        # Parseval power (units of the signal squared); non-finite terms excluded.
+        self.total_energy = (a0 * a0 if is_finite(a0) else 0.0) + sum(
+            0.5 * m * m for _, _, m in self.harmonics if is_finite(m))
         self.update()
 
     def paintEvent(self, _event) -> None:  # noqa: N802
@@ -222,7 +224,7 @@ class HarmonicBarPlotWidget(QWidget):
         # Callout: fundamental frequency f0 and Parseval power
         p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
         p.setPen(QColor(f"{_C.accent_text}"))
-        p.drawText(QRectF(w - 240, 6, 228, 22), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), f"f0 = {self.f0:.1f} Hz | P_total = {self.total_energy:.3f} W")
+        p.drawText(QRectF(w - 240, 6, 228, 22), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), f"f0 = {self.f0:.1f} Hz | P (Parseval) = {self.total_energy:.4g} u²")
 
         ml, mr, mt, mb = 45, 20, 32, 28
         pw = max(10, w - ml - mr)
@@ -232,24 +234,41 @@ class HarmonicBarPlotWidget(QWidget):
         p.setPen(QPen(QColor(tk.hairline), 1))
         p.drawRect(QRectF(ml, mt, pw, ph))
 
-        if not self.harmonics:
+        bars = [(k, f, m) for k, f, m in self.harmonics if is_finite(m)]
+        n_dropped = len(self.harmonics) - len(bars)
+        if not bars:
+            p.setPen(QColor(tk.secondary))
+            p.drawText(QRectF(ml, mt, pw, ph), int(Qt.AlignmentFlag.AlignCenter),
+                       "Sin armónicos finitos" if self.harmonics else "Sin datos")
             return
+        if n_dropped:
+            p.setFont(QFont(p.font().family(), 7))
+            p.setPen(QColor(tk.warning_ink))
+            p.drawText(QRectF(ml + 4, mt + 2, pw - 8, 12), int(Qt.AlignmentFlag.AlignRight),
+                       f"{n_dropped} armónico(s) no finitos omitidos")
 
-        max_mag = max([m for _, _, m in self.harmonics] + [abs(self.a0), 0.1])
-        n_bars = len(self.harmonics)
+        top = max([abs(m) for _, _, m in bars] + [abs(self.a0) if is_finite(self.a0) else 0.0, 1e-12])
+        ticks = nice_ticks(0.0, top, 4)
+        max_mag = max(top, ticks[-1]) if ticks else top
+        n_bars = len(bars)
         col_w = pw / float(max(1, n_bars))
         bar_w = max(2.0, col_w * 0.7)
 
         # Draw grid lines: 25%, 50%, 75%, 100%
         p.setFont(QFont(p.font().family(), 7))
-        for frac in [0.25, 0.5, 0.75, 1.0]:
-            gy = mt + ph - frac * ph
-            p.setPen(QPen(QColor(f"{_C.field}"), 1, Qt.PenStyle.DashLine))
+        # Labels are the exact tick values (the old "{frac*max:.2f}" labels
+        # printed 0.075 as "0.08").
+        for tv in ticks:
+            if tv <= 0 or tv > max_mag * (1 + 1e-9):
+                continue
+            gy = mt + ph - tv / max_mag * ph
+            p.setPen(QPen(QColor(tk.hairline), 1, Qt.PenStyle.DashLine))
             p.drawLine(QPointF(ml, gy), QPointF(ml + pw, gy))
-            p.setPen(QColor(f"{_C.secondary}"))
-            p.drawText(QRectF(ml - 38, gy - 6, 32, 12), int(Qt.AlignmentFlag.AlignRight), f"{frac * max_mag:.2f}")
+            p.setPen(QColor(tk.secondary))
+            p.drawText(QRectF(ml - 42, gy - 6, 36, 12), int(Qt.AlignmentFlag.AlignRight), fmt_tick(tv))
 
-        for i, (k, freq_hz, mag) in enumerate(self.harmonics):
+        for i, (k, freq_hz, mag) in enumerate(bars):
+            mag = abs(mag)
             cx = ml + (i + 0.5) * col_w
             bh = max(1.0, (mag / max_mag) * ph)
             by = mt + ph - bh
@@ -263,8 +282,8 @@ class HarmonicBarPlotWidget(QWidget):
             # Amplitude on top if bar is wide enough
             if col_w > 18 and mag > 0.05:
                 p.setFont(QFont(p.font().family(), 6.5))
-                p.setPen(QColor(f"{_C.accent_ink}"))
-                p.drawText(QRectF(cx - col_w / 2.0, by - 11, col_w, 10), int(Qt.AlignmentFlag.AlignCenter), f"{mag:.2f}")
+                p.setPen(QColor(tk.ink))  # drawn on the plot ground, not on the bar
+                p.drawText(QRectF(cx - col_w / 2.0, max(mt + 1, by - 11), col_w, 10), int(Qt.AlignmentFlag.AlignCenter), f"{mag:.3g}")
 
             # Harmonic index label below
             p.setFont(QFont(p.font().family(), 7))

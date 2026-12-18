@@ -13,6 +13,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 from academic_core.ui.theme import live as _C
+from academic_core.ui.signals_plot_common import svg_portable
 from academic_core.ui.signals_plot_common import (  # svg_helpers_marker
     _rgba, svg_text, is_finite, finite_values, finite_runs, svg_polylines, svg_clip_def,
     clamp, nice_ticks, fmt_tick, svg_y_ticks, svg_x_ticks, svg_empty,
@@ -69,6 +70,11 @@ class SamplingSpectrumPlotWidget(QWidget):
         p.setPen(QColor(tk.ink))
         p.drawText(QRectF(12, 8, w - 24, 18), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
 
+        if not (is_finite(self.fs) and is_finite(self.f_max) and self.fs > 0 and self.f_max > 0):
+            p.setPen(QColor(tk.secondary))
+            p.drawText(plot, int(Qt.AlignmentFlag.AlignCenter), "Parámetros no válidos (fs y f_max deben ser > 0)")
+            return
+
         f_range = max(self.fs * 1.8, self.f_max * 2.5)
         min_f, max_f = -f_range, f_range
 
@@ -86,8 +92,13 @@ class SamplingSpectrumPlotWidget(QWidget):
         # Nyquist rate and aliasing verdict
         has_aliasing = self.fs < 2.0 * self.f_max
 
-        # Draw triangular lobes for replicas k in -2, -1, 0, 1, 2
-        for k in (-2, -1, 0, 1, 2):
+        p.save()
+        p.setClipRect(plot)
+        # Every replica k·fs whose band [k·fs - f_max, k·fs + f_max] meets the
+        # visible span (the old fixed k = -2..2 missed replicas when fs << f_max).
+        k_lo = math.floor((min_f - self.f_max) / self.fs)
+        k_hi = math.ceil((max_f + self.f_max) / self.fs)
+        for k in range(k_lo, k_hi + 1):
             fc = k * self.fs
             if fc - self.f_max > max_f or fc + self.f_max < min_f:
                 continue
@@ -141,6 +152,8 @@ class SamplingSpectrumPlotWidget(QWidget):
             p.setPen(_tok("success_ink"))
             p.drawText(QPointF(sx(self.fs / 2.0) + 4, sy(0.7)), "H_r ZOH")
 
+        p.restore()
+
         # Ticks on frequency axis
         p.setFont(QFont(p.font().family(), 7.5))
         p.setPen(QColor(tk.secondary))
@@ -149,7 +162,8 @@ class SamplingSpectrumPlotWidget(QWidget):
             if min_f <= f_tick <= max_f:
                 xp = sx(f_tick)
                 p.drawLine(QPointF(xp, y_zero), QPointF(xp, y_zero + 4))
-                p.drawText(QRectF(xp - 25, y_zero + 4, 50, 16), int(Qt.AlignmentFlag.AlignCenter), f"{f_tick:.0f}")
+                p.drawText(QRectF(xp - 25, y_zero + 4, 50, 16), int(Qt.AlignmentFlag.AlignCenter), fmt_tick(f_tick))
+        p.drawText(QRectF(plot.right() - 40, y_zero + 4, 40, 16), int(Qt.AlignmentFlag.AlignRight), "f (Hz)")
 
         # Legend / Aliasing Warning (Pill Badge)
         badge_rect = QRectF(ml + 10, mt + 8, 270, 20)
@@ -257,4 +271,4 @@ def export_sampling_spectrum_svg(
     svg.append(f'<text x="{ml + pw:.1f}" y="{mt + ph + 24:.1f}" fill="{_C.secondary}" font-size="7.5" text-anchor="end">f [Hz] · amplitud normalizada</text>')
 
     svg.append("</svg>")
-    return "\n".join(svg)
+    return svg_portable("\n".join(svg))

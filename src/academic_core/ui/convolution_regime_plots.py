@@ -12,6 +12,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 from academic_core.ui.theme import live as _C
+from academic_core.ui.signals_plot_common import svg_portable
 from academic_core.ui.signals_plot_common import (  # svg_helpers_marker
     _rgba, svg_text, is_finite, finite_values, finite_runs, svg_polylines, svg_clip_def,
     clamp, nice_ticks, fmt_tick, svg_y_ticks, svg_x_ticks, svg_empty,
@@ -116,7 +117,7 @@ class ConvolutionRegimesPlotWidget(QWidget):
             p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
             p.drawLine(QPointF(xp, plot.top()), QPointF(xp, plot.bottom()))
             p.setPen(QColor(tk.secondary))
-            p.drawText(QRectF(xp - 20, plot.bottom() + 4, 40, 16), int(Qt.AlignmentFlag.AlignCenter), f"{t_tick:.2g}")
+            p.drawText(QRectF(xp - 30, plot.bottom() + 4, 60, 16), int(Qt.AlignmentFlag.AlignCenter), fmt_tick(t_tick))
 
         # Shaded regime intervals with labels
         reg_colors = [_tok("series0", 30), _tok("success_ink", 30), _tok("warning_ink", 30), _tok("series2", 30)]
@@ -268,4 +269,4 @@ def export_convolution_regimes_svg(
     if bad:
         svg.append(f'<text class="note" x="{ml}" y="{mt - 3}" fill="{_C.error_ink}" font-size="7.5">{bad} régimen(es) mal definidos omitidos</text>')
     svg.append("</svg>")
-    return "\n".join(svg)
+    return svg_portable("\n".join(svg))

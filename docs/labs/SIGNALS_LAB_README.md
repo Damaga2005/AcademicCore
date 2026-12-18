@@ -4,6 +4,7 @@
 > **Estado**: núcleo SST y bloque TRS 230918 implementados y verificados en la rama `signals/lab-complete` (matriz trazable en `SIGNALS_COVERAGE_MATRIX.md`, gate global en CI).
 > **Rama oficial**: `main` (el desarrollo histórico ocurrió en `claude/signals-lab`; `docs/testing/CI.md` fija `main` como única línea canónica).  
 > **Suite de pruebas**: 520 pruebas (`tests/test_signals*.py` + `test_circuits_trs2*`) en verde en la última ejecución completa de la rama (0 fallos, 2 skipped; cifra exacta y comando en `SIGNALS_COVERAGE_MATRIX.md`); las cifras 186 (2026-10-23) y 127 (2026-10-16) citadas más abajo son snapshots históricos fechados.
+> **Renderers (2026-12-18)**: auditoría por renderer, consumidores SVG y límites en [`SIGNALS_RENDERER_AUDIT.md`](SIGNALS_RENDERER_AUDIT.md). El estado de SIG-GAP-01 es parcial y el de SIG-GAP-02 está verificado en los casos nombrados. La suite local de la rama da 1027 tests (sin CI).
 > **Referencia académica**: Asignaturas *Senyals i Sistemes* (230913), *Tractament del Senyal* (230918), Grado en Ingeniería Electrónica / Telecomunicaciones, Universitat Politècnica de Catalunya (UPC - ETSETB / EEBE).  
 > **Especificación maestra**: [`docs/labs/SIGNALS_LAB.md`](SIGNALS_LAB.md) (Decisiones D1 a D24 aprobadas).
 > **Auditoría técnica completa**: [`docs/labs/SIGNALS_LAB_AUDIT_2026-12-11.md`](SIGNALS_LAB_AUDIT_2026-12-11.md).

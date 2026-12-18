@@ -97,6 +97,12 @@ class GibbsAnalysisReport:
     has_gibbs_ripple: bool
     smoothing_applied: SmoothingWindow
     attenuation_at_peak_pct: float
+    # Reference levels the overshoot is measured against (SIG-GAP-01: the
+    # Gibbs plot draws its theoretical bound at nominal_plateau +
+    # theoretical_overshoot_pct/100 * step_jump, not at plateau * 1.0895).
+    nominal_plateau: float = 1.0
+    step_jump: float = 2.0
+    has_discontinuity: bool = True
 
 
 # ---------------------------------------------------------------------------
@@ -366,6 +372,9 @@ class FourierSeriesSynthesizer:
             has_gibbs_ripple=has_gibbs,
             smoothing_applied=smoothing,
             attenuation_at_peak_pct=attenuation_pct,
+            nominal_plateau=nominal_plateau,
+            step_jump=step_jump,
+            has_discontinuity=has_discontinuity,
         )
 
     @classmethod

@@ -12,10 +12,11 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 from academic_core.ui.theme import live as _C
+from academic_core.ui.signals_plot_common import svg_portable
 from academic_core.ui.theme import current_tokens
 from academic_core.ui.signals_plot_common import (
     _rgba, _tok, svg_text, is_finite, finite_runs, svg_polylines, svg_clip_def,
-    nice_ticks, svg_y_ticks, svg_x_ticks, svg_empty,
+    nice_ticks, fmt_tick, svg_y_ticks, svg_x_ticks, svg_empty,
 )
 
 # ---------------------------------------------------------------------------
@@ -42,8 +43,8 @@ class StemPlotWidget(QWidget):
         envelope_curve: Optional[Tuple[List[float], List[float]]] = None,
     ) -> None:
         """Set primary discrete sequence with optional continuous envelope."""
-        c = color or _tok("series0")
-        self.series = [(name, list(n_indices), list(values), c)]
+        # color=None: palette slot resolved at paint time (follows the theme).
+        self.series = [(name, list(n_indices), list(values), color)]
         self.envelope_curve = envelope_curve
         self.update()
 
@@ -55,8 +56,9 @@ class StemPlotWidget(QWidget):
         color: Optional[QColor] = None,
     ) -> None:
         """Add an additional discrete series for comparative visualization."""
-        c = color or _tok("success_ink")
-        self.series.append((name, list(n_indices), list(values), c))
+        # Each added series gets the next palette slot (they all defaulted to
+        # success_ink before, so overlaid series were indistinguishable).
+        self.series.append((name, list(n_indices), list(values), color))
         self.update()
 
     def paintEvent(self, _event) -> None:  # noqa: N802
@@ -90,16 +92,32 @@ class StemPlotWidget(QWidget):
             p.drawText(plot, int(Qt.AlignmentFlag.AlignCenter), "Sin datos")
             return
 
-        all_ns = [n for _, ns, _, _ in self.series for n in ns]
-        all_ys = [y for _, _, ys, _ in self.series for y in ys]
+        # Only finite (n, y) samples are drawn; the rest are announced.
+        clean = [
+            (name, [(n, y) for n, y in zip(ns, ys) if is_finite(n) and is_finite(y)],
+             color if color is not None else _tok(f"series{idx % 6}"))
+            for idx, (name, ns, ys, color) in enumerate(self.series)
+        ]
+        n_dropped = sum(min(len(ns), len(ys)) for _, ns, ys, _ in self.series) - sum(len(pts) for _, pts, _ in clean)
+        all_ns = [int(n) for _, pts, _ in clean for n, _ in pts]
+        all_ys = [y for _, pts, _ in clean for _, y in pts]
         if not all_ns:
+            p.setPen(QColor(tk.secondary))
+            p.drawText(plot, int(Qt.AlignmentFlag.AlignCenter), "Sin muestras finitas")
             return
+        if n_dropped:
+            p.setFont(QFont(p.font().family(), 7))
+            p.setPen(QColor(tk.warning_ink))
+            p.drawText(QRectF(plot.left() + 4, plot.top() + 2, plot.width() - 8, 12),
+                       int(Qt.AlignmentFlag.AlignRight), f"{n_dropped} muestra(s) no finitas omitidas")
 
         min_n, max_n = min(all_ns), max(all_ns)
         span_n = max(1, max_n - min_n)
         min_y = min(0.0, min(all_ys))
         max_y = max(0.0, max(all_ys))
-        span_y = max(1e-6, max_y - min_y) * 1.15
+        pad_y = 0.075 * max(1e-6, max_y - min_y)   # symmetric: no marker on the frame
+        min_y -= pad_y
+        span_y = max(1e-6, max_y - min_y) + pad_y
 
         def sx(n: float) -> float:
             return plot.left() + (n - min_n) / float(span_n) * plot.width()
@@ -114,25 +132,31 @@ class StemPlotWidget(QWidget):
         # Y-axis amplitude ticks on the left
         p.setFont(QFont(p.font().family(), 7.5))
         p.setPen(QColor(tk.secondary))
-        y_ticks = [min_y, 0.0, max_y] if min_y < 0 < max_y else [min_y, max_y]
-        for y_t in sorted(set(round(val, 2) for val in y_ticks)):
+        # Labels are exact values of the tick positions (the old ``:.1g``
+        # labels rounded 3.5 to "4", mislabelling the tick).
+        for y_t in nice_ticks(min_y, min_y + span_y, 5):
             y_pos = sy(y_t)
+            if y_pos < plot.top() - 0.5 or y_pos > plot.bottom() + 0.5:
+                continue
             p.drawLine(QPointF(plot.left() - 4, y_pos), QPointF(plot.left(), y_pos))
-            p.drawText(QRectF(0, y_pos - 7, ml - 6, 14), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), f"{y_t:.1g}")
+            p.drawText(QRectF(0, y_pos - 7, ml - 6, 14), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), fmt_tick(y_t))
 
         # Continuous envelope curve
         if self.envelope_curve:
             xs_env, ys_env = self.envelope_curve
-            env_path = QPolygonF([QPointF(sx(x), sy(y)) for x, y in zip(xs_env, ys_env)])
+            p.save()
+            p.setClipRect(plot)
             p.setPen(QPen(_tok("error_ink", 160), 1.5, Qt.PenStyle.DashLine))
-            p.drawPolyline(env_path)
+            for run in finite_runs(xs_env, ys_env):
+                p.drawPolyline(QPolygonF([QPointF(sx(x), sy(y)) for x, y in run]))
+            p.restore()
 
         # Stems
-        for _, ns, ys, color in self.series:
+        for _, pts, color in clean:
             stem_pen = QPen(color, 1.8)
             head_brush = QBrush(color)
             p.setPen(stem_pen)
-            for n, y in zip(ns, ys):
+            for n, y in pts:
                 x_pt = sx(n)
                 y_pt = sy(y)
                 p.drawLine(QPointF(x_pt, y_zero), QPointF(x_pt, y_pt))
@@ -149,6 +173,26 @@ class StemPlotWidget(QWidget):
             x_pos = sx(n_val)
             p.drawLine(QPointF(x_pos, plot.bottom()), QPointF(x_pos, plot.bottom() + 4))
             p.drawText(QRectF(x_pos - 15, plot.bottom() + 4, 30, 16), int(Qt.AlignmentFlag.AlignCenter), str(n_val))
+
+        # Legend whenever more than one series is overlaid.
+        if len(clean) > 1:
+            p.setFont(QFont(p.font().family(), 7))
+            fm = p.fontMetrics()
+            entries = [(str(name), color) for name, _, color in clean]
+            lw = max(fm.horizontalAdvance(n) for n, _ in entries) + 30
+            lh = 14 * len(entries) + 6
+            lx, ly = plot.right() - lw - 6, plot.top() + 6
+            p.setBrush(QBrush(QColor(tk.card)))
+            p.setPen(QPen(QColor(tk.hairline), 0.8))
+            p.drawRoundedRect(QRectF(lx, ly, lw, lh), 3.0, 3.0)
+            for j, (nm, color) in enumerate(entries):
+                yy = ly + 10 + 14 * j
+                p.setPen(QPen(color, 1.8))
+                p.drawLine(QPointF(lx + 6, yy), QPointF(lx + 18, yy))
+                p.setBrush(QBrush(color))
+                p.drawEllipse(QPointF(lx + 18, yy), 2.5, 2.5)
+                p.setPen(QColor(tk.ink))
+                p.drawText(QRectF(lx + 24, yy - 7, lw - 26, 14), int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), nm)
 
 
 def export_stem_svg(
@@ -218,4 +262,4 @@ def export_stem_svg(
         svg.append(f'<text class="note" x="{ml + pw:.1f}" y="22" fill="{_C.error_ink}" font-size="8" text-anchor="end">{dropped} muestra(s) no finitas omitidas</text>')
 
     svg.append("</svg>")
-    return "\n".join(svg)
+    return svg_portable("\n".join(svg))

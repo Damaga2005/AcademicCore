@@ -13,6 +13,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 from academic_core.ui.theme import live as _C
+from academic_core.ui.signals_plot_common import svg_portable
 from academic_core.ui.theme import current_tokens
 from academic_core.ui.signals_plot_common import (
     _rgba, _tok, svg_text, is_finite, svg_clip_def, nice_ticks, fmt_tick,
@@ -443,4 +444,4 @@ def export_pole_zero_svg(
         svg.append(f'<text class="note" x="12" y="36" fill="{_C.error_ink}" font-size="8">{dropped} raíz(ces) no finitas omitidas</text>')
 
     svg.append("</svg>")
-    return "\n".join(svg)
+    return svg_portable("\n".join(svg))

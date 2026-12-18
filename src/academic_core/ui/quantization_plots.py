@@ -13,6 +13,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 from academic_core.ui.theme import live as _C
+from academic_core.ui.signals_plot_common import svg_portable
 from academic_core.ui.signals_plot_common import (  # svg_helpers_marker
     _rgba, svg_text, is_finite, finite_values, finite_runs, svg_polylines, svg_clip_def,
     clamp, nice_ticks, fmt_tick, svg_y_ticks, svg_x_ticks, svg_empty,
@@ -41,6 +42,7 @@ class QuantizationPlotWidget(QWidget):
         self.num_bits = max(1, int(num_bits))
         self.v_max = max(0.1, float(v_max))
         self.mid_tread = mid_tread
+        self._staircase = None  # engine staircase, computed once per setting
         self.update()
 
     def paintEvent(self, _event) -> None:  # noqa: N802
@@ -117,7 +119,7 @@ class QuantizationPlotWidget(QWidget):
 
         # Y-axis ticks for plot_q (+Vmax, 0, -Vmax)
         p.setFont(QFont(p.font().family(), 7))
-        for y_val, lbl in [(self.v_max, f"+{self.v_max:.1f}"), (0.0, "0"), (-self.v_max, f"-{self.v_max:.1f}")]:
+        for y_val, lbl in [(self.v_max, "+" + fmt_tick(self.v_max)), (0.0, "0"), (-self.v_max, fmt_tick(-self.v_max))]:
             yp = sy_q(y_val)
             p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
             p.drawLine(QPointF(plot_q.left(), yp), QPointF(plot_q.right(), yp))
@@ -128,19 +130,27 @@ class QuantizationPlotWidget(QWidget):
         p.setPen(QPen(QColor(tk.secondary), 1, Qt.PenStyle.DashLine))
         p.drawLine(QPointF(sx(x_min), sy_q(x_min)), QPointF(sx(x_max), sy_q(x_max)))
 
-        # Staircase steps on plot_q
-        num_eval = 250
+        # Staircase from the engine's quantizer (quantizer_staircase asks
+        # uniform_quantize for every level): exact vertical risers, correct
+        # overload levels in mid-rise mode (the former local formula clamped
+        # to ±V_max, which is not a mid-rise level).
+        key = (self.num_bits, self.v_max, self.mid_tread)
+        cache = getattr(self, "_staircase", None)
+        if cache is None or cache[0] != key:
+            cache = (key, quantizer_staircase(*key)[1])
+            self._staircase = cache
+        steps = cache[1]
         pts_q = []
-        for i in range(num_eval):
-            x_val = x_min + i * (x_max - x_min) / (num_eval - 1)
-            idx = round(x_val / delta) if self.mid_tread else math.floor(x_val / delta) + 0.5
-            max_idx = (2.0 ** (self.num_bits - 1)) - (1 if self.mid_tread else 0)
-            idx = max(-2.0 ** (self.num_bits - 1), min(max_idx, idx))
-            y_q = idx * delta
-            pts_q.append(QPointF(sx(x_val), sy_q(y_q)))
-
+        for lo, hi, lv in steps:
+            a, b = max(lo, x_min), min(hi, x_max)
+            if a >= b:
+                continue
+            pts_q += [QPointF(sx(a), sy_q(lv)), QPointF(sx(b), sy_q(lv))]
+        p.save()
+        p.setClipRect(plot_q)
         p.setPen(QPen(_tok("series0"), 2))
         p.drawPolyline(QPolygonF(pts_q))
+        p.restore()
 
         # Y-axis ticks for plot_e (+Delta/2, 0, -Delta/2)
         for e_val, lbl in [(delta / 2.0, "+Δ/2"), (0.0, "0"), (-delta / 2.0, "-Δ/2")]:
@@ -150,19 +160,16 @@ class QuantizationPlotWidget(QWidget):
             p.setPen(QColor(tk.secondary))
             p.drawText(QRectF(plot_e.left() - 48, yp - 7, 44, 14), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), lbl)
 
-        # Sawtooth error on plot_e
-        pts_e = []
-        for i in range(num_eval):
-            x_val = x_min + i * (x_max - x_min) / (num_eval - 1)
-            idx = round(x_val / delta) if self.mid_tread else math.floor(x_val / delta) + 0.5
-            max_idx = (2.0 ** (self.num_bits - 1)) - (1 if self.mid_tread else 0)
-            idx = max(-2.0 ** (self.num_bits - 1), min(max_idx, idx))
-            y_q = idx * delta
-            err = y_q - x_val
-            pts_e.append(QPointF(sx(x_val), sy_e(err)))
-
+        # Error e(x) = Q(x) - x per decision interval (same engine staircase)
+        p.save()
+        p.setClipRect(plot_e)
         p.setPen(QPen(_tok("error_ink"), 1.8))
-        p.drawPolyline(QPolygonF(pts_e))
+        for lo, hi, lv in steps:
+            a, b = max(lo, x_min), min(hi, x_max)
+            if a >= b:
+                continue
+            p.drawLine(QPointF(sx(a), sy_e(lv - a)), QPointF(sx(b), sy_e(lv - b)))
+        p.restore()
 
         # X-axis ticks below plot_e (-Vmax, -Vmax/2, 0, +Vmax/2, +Vmax)
         for x_val in [-self.v_max, -self.v_max / 2.0, 0.0, self.v_max / 2.0, self.v_max]:
@@ -171,7 +178,7 @@ class QuantizationPlotWidget(QWidget):
             p.drawLine(QPointF(xp, plot_q.top()), QPointF(xp, plot_q.bottom()))
             p.drawLine(QPointF(xp, plot_e.top()), QPointF(xp, plot_e.bottom()))
             p.setPen(QColor(tk.secondary))
-            p.drawText(QRectF(xp - 20, plot_e.bottom() + 4, 40, 16), int(Qt.AlignmentFlag.AlignCenter), f"{x_val:.2g}")
+            p.drawText(QRectF(xp - 30, plot_e.bottom() + 4, 60, 16), int(Qt.AlignmentFlag.AlignCenter), fmt_tick(x_val))
 
 
 def quantizer_staircase(num_bits: int, v_max: float = 1.0, mid_tread: bool = True):
@@ -301,4 +308,4 @@ def export_quantization_svg(
         svg.append(f'<text class="note" x="{ml + pw:.1f}" y="{top_e - 2:.1f}" fill="{_C.secondary}" font-size="7.5" text-anchor="end">Escalones &lt; 1.5 px: envolvente y banda ±Δ/2</text>')
 
     svg.append("</svg>")
-    return "\n".join(svg)
+    return svg_portable("\n".join(svg))

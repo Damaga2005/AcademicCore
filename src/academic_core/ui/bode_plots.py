@@ -12,6 +12,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 from academic_core.ui.theme import live as _C
+from academic_core.ui.signals_plot_common import svg_portable
 from academic_core.ui.signals_plot_common import (  # svg_helpers_marker
     _rgba, svg_text, is_finite, finite_values, finite_runs, svg_polylines, svg_clip_def,
     clamp, nice_ticks, fmt_tick, svg_y_ticks, svg_x_ticks, svg_empty,
@@ -232,15 +233,15 @@ class BodePlotWidget(QWidget):
                     lbl = f"10^{dec}" if dec != 0 else "1"
                     p.drawText(QRectF(xp - 20, plot_pha.bottom() + 4, 40, 16), int(Qt.AlignmentFlag.AlignCenter), lbl)
         else:
-            step_f = span_f / 5.0
-            for i in range(6):
-                f_val = min_f + i * step_f
+            for f_val in nice_ticks(min_f, min_f + span_f, 6):
+                if not (min_f - 1e-9 * span_f <= f_val <= min_f + span_f * (1 + 1e-9)):
+                    continue
                 xp = sx(f_val)
                 p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
                 p.drawLine(QPointF(xp, plot_mag.top()), QPointF(xp, plot_mag.bottom()))
                 p.drawLine(QPointF(xp, plot_pha.top()), QPointF(xp, plot_pha.bottom()))
                 p.setPen(QColor(tk.secondary))
-                p.drawText(QRectF(xp - 20, plot_pha.bottom() + 4, 40, 16), int(Qt.AlignmentFlag.AlignCenter), f"{f_val:.2g}")
+                p.drawText(QRectF(xp - 30, plot_pha.bottom() + 4, 60, 16), int(Qt.AlignmentFlag.AlignCenter), fmt_tick(f_val))
 
 
 def export_bode_svg(
@@ -348,4 +349,4 @@ def export_bode_svg(
     svg.append('</g>')
 
     svg.append("</svg>")
-    return "\n".join(svg)
+    return svg_portable("\n".join(svg))

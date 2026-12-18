@@ -793,6 +793,29 @@ def test_qt_svg_renderer_accepts_and_draws(name, qapp):
     p.end()
     colours = {img.pixel(x, y) for x in range(0, img.width(), 7) for y in range(0, img.height(), 7)}
     assert len(colours) > 3, f"{name}: renderizado vacío"
+    # No theme token is pure black (ink is #111111 / #F5F5F5): a block of
+    # #000000 means the consumer could not parse a paint (e.g. CSS rgba(),
+    # which QSvgRenderer paints black — found by the render gallery).
+    from PySide6.QtGui import QColor as _QC
+
+    black = sum(1 for x in range(0, img.width(), 2) for y in range(0, img.height(), 2)
+                if _QC.fromRgba(img.pixel(x, y)).getRgb() == (0, 0, 0, 255))
+    total = (img.width() // 2 + 1) * (img.height() // 2 + 1)
+    assert black / total < 0.002, f"{name}: {black / total:.1%} de píxeles negro puro (pintura no soportada)"
+
+
+@pytest.mark.parametrize("name", sorted(CONSUMER_CASES))
+def test_paints_are_svg11_portable(name):
+    """SVG 1.1 / Tiny 1.2 paints only: no CSS rgba()/hsl() colour functions."""
+    data = CONSUMER_CASES[name]()
+    assert "rgba(" not in data and "hsl(" not in data, f"{name}: color CSS no portable"
+
+
+def test_svg_portable_rewrites_rgba_exactly():
+    from academic_core.ui.signals_plot_common import svg_portable
+
+    out = svg_portable('<rect fill="rgba(63,114,167,0.18)" stroke="rgba( 1, 2, 3, 1 )"/>')
+    assert out == '<rect fill="#3f72a7" fill-opacity="0.18" stroke="#010203" stroke-opacity="1"/>'
 
 
 @pytest.fixture(scope="module")
