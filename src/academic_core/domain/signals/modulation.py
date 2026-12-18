@@ -106,6 +106,19 @@ class FDMReport:
     overlaps: List[Tuple[str, str, str]]  # (ch1, ch2, reason)
 
 
+def fdm_occupied_band(carrier_hz: float, bandwidth_hz: float) -> Tuple[float, float]:
+    """Occupied band of one FDM channel (single source of truth).
+
+    ``bandwidth_hz`` is the one-sided message bandwidth B: a DSB channel on
+    carrier ``f_c`` occupies ``[f_c − B, f_c + B]``; a baseband channel
+    (``f_c = 0``) occupies ``[0, B]``. Used by
+    :func:`check_fdm_spectral_overlap` and by the FDM renderers.
+    """
+    if carrier_hz == 0.0:
+        return 0.0, bandwidth_hz
+    return carrier_hz - bandwidth_hz, carrier_hz + bandwidth_hz
+
+
 def check_fdm_spectral_overlap(
     channels: List[FDMChannel], fm_hz: float
 ) -> FDMReport:
@@ -128,12 +141,7 @@ def check_fdm_spectral_overlap(
     for ch in sorted_ch:
         if ch.bandwidth_hz <= 0:
             raise SignalsError(SignalsStatus.INVALID, f"Channel '{ch.name}' bandwidth_hz must be > 0")
-        if ch.carrier_hz == 0.0:
-            b_low = 0.0
-            b_high = ch.bandwidth_hz
-        else:
-            b_low = ch.carrier_hz - ch.bandwidth_hz
-            b_high = ch.carrier_hz + ch.bandwidth_hz
+        b_low, b_high = fdm_occupied_band(ch.carrier_hz, ch.bandwidth_hz)
 
         if b_low < 0:
             overlaps.append((ch.name, "origin", f"Channel spills into negative frequencies: {b_low:.1f} Hz < 0"))

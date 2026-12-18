@@ -12,6 +12,10 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 from academic_core.ui.theme import live as _C
+from academic_core.ui.signals_plot_common import (  # svg_helpers_marker
+    _rgba, svg_text, is_finite, finite_values, finite_runs, svg_polylines, svg_clip_def,
+    clamp, nice_ticks, fmt_tick, svg_y_ticks, svg_x_ticks, svg_empty,
+)
 from academic_core.ui.theme import current_tokens
 from academic_core.ui.signals_plot_common import _rgba, _tok
 
@@ -165,54 +169,64 @@ def export_windowed_spectrum_svg(
     width: int = 500,
     height: int = 250,
 ) -> str:
-    """Generate scalable vector SVG for windowed spectrum reading."""
+    """Generate scalable vector SVG for windowed spectrum reading.
+
+    Contract (SIG-GAP-02): same dB-axis rule as the frequency response
+    (auto range, −120 dB floor, clipped samples counted in a note, gaps at
+    non-finite samples); the trace is ``class="data-mag"`` and the
+    first-sidelobe reference line ``class="sidelobe"`` sits on the labelled
+    dB scale; window name and title are XML-escaped.
+    """
+    from academic_core.ui.frequency_response_plots import _db_axis_range
+
     ml, mr, mt, mb = 52, 20, 34, 28
     pw, ph = width - ml - mr, height - mt - mb
-    if not freqs_F or not mag_db:
-        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="{_C.secondary}">Sin datos</text></svg>'
+    f_ok = finite_values(freqs_F)
+    runs = finite_runs(freqs_F, mag_db)
+    if not f_ok or not runs:
+        return svg_empty(width, height)
 
-    min_F, max_F = min(freqs_F), max(freqs_F)
-    min_db, max_db = -80.0, 5.0
+    min_F, max_F = min(f_ok), max(f_ok)
+    vals = [y for r in runs for _, y in r]
+    if is_finite(sidelobe_db):
+        vals.append(float(sidelobe_db))
+    min_db, max_db, n_below = _db_axis_range(vals)
 
     def sx(F: float) -> float:
         return ml + (F - min_F) / max(1e-6, max_F - min_F) * pw
 
     def sy(db: float) -> float:
-        clamped = max(min_db, min(max_db, db))
-        return mt + ph - (clamped - min_db) / (max_db - min_db) * ph
+        return mt + ph - (db - min_db) / (max_db - min_db) * ph
 
+    wn = svg_text(window_name)
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:{_C.card}; font-family:sans-serif;">',
+        svg_clip_def("win-clip", ml, mt, pw, ph),
         f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
-        f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{title}</text>',
+        f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{svg_text(title)}</text>',
         f'<rect x="{width - 215}" y="8" width="205" height="18" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
-        f'<text x="{width - 112}" y="21" fill="{_C.accent}" font-size="8.5" font-weight="bold" text-anchor="middle">Ventana: {window_name} ({abs(sidelobe_db):.1f} dB)</text>',
+        f'<text x="{width - 112}" y="21" fill="{_C.accent}" font-size="8.5" font-weight="bold" text-anchor="middle">Ventana: {wn} ({abs(sidelobe_db):.1f} dB)</text>',
         f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
     ]
+    svg += svg_y_ticks(nice_ticks(min_db, max_db, 5), sy, ml, ml + pw, color=_C.secondary, grid_color=_C.hairline)
+    svg += svg_x_ticks(nice_ticks(min_F, max_F, 5), sx, mt, mt + ph, color=_C.secondary, grid_color=_C.hairline)
 
-    # Y-axis dB ticks
-    for db_tick in (0.0, -20.0, -40.0, -60.0, -80.0):
-        yp = sy(db_tick)
-        svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
-        svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="end">{int(db_tick)}</text>')
-
-    # X-axis normalized frequency ticks
-    for i in range(6):
-        f_val = min_F + i * (max_F - min_F) / 5.0
-        xp = sx(f_val)
-        svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph}" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
-        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="middle">{f_val:.2f}</text>')
-
-    y_side = sy(sidelobe_db)
-    svg.append(f'<line x1="{ml}" y1="{y_side:.1f}" x2="{ml + pw}" y2="{y_side:.1f}" stroke="{_C.error_ink}" stroke-dasharray="4,4" stroke-width="1.5"/>')
-    svg.append(f'<rect x="{ml + pw - 175}" y="{y_side - 16:.1f}" width="170" height="15" fill="{_rgba("error_ink", 0.85)}" rx="3"/>')
-    svg.append(f'<text x="{ml + pw - 90}" y="{y_side - 5:.1f}" fill="{_C.accent_ink}" font-size="7.5" font-weight="bold" text-anchor="middle">1er Lóbulo: {sidelobe_db:.1f} dB ({window_name})</text>')
-
-    pts_pairs = [f"{sx(f):.1f},{sy(db):.1f}" for f, db in zip(freqs_F, mag_db)]
-    fill_pts = f"{ml:.1f},{sy(min_db):.1f} " + " ".join(pts_pairs) + f" {ml + pw:.1f},{sy(min_db):.1f}"
-    svg.append(f'<polygon points="{fill_pts}" fill="{_rgba("series0", 0.18)}"/>')
-    svg.append(f'<polyline points="{" ".join(pts_pairs)}" fill="none" stroke="{_C.accent}" stroke-width="2"/>')
+    svg.append('<g clip-path="url(#win-clip)">')
+    for run in runs:
+        if len(run) < 2:
+            continue
+        pairs = " ".join(f"{sx(f):.1f},{sy(db):.1f}" for f, db in run)
+        fill_pts = f"{sx(run[0][0]):.1f},{mt + ph:.1f} {pairs} {sx(run[-1][0]):.1f},{mt + ph:.1f}"
+        svg.append(f'<polygon points="{fill_pts}" fill="{_rgba("series0", 0.18)}"/>')
+    svg += svg_polylines(runs, sx, sy, f'class="data-mag" fill="none" stroke="{_C.accent}" stroke-width="2"')
+    if is_finite(sidelobe_db):
+        y_side = sy(float(sidelobe_db))
+        svg.append(f'<line class="sidelobe" x1="{ml}" y1="{y_side:.1f}" x2="{ml + pw}" y2="{y_side:.1f}" stroke="{_C.error_ink}" stroke-dasharray="4,4" stroke-width="1.5"/>')
+        y_lbl = clamp(y_side - 16, mt + 1, mt + ph - 16)
+        svg.append(f'<rect x="{ml + pw - 175}" y="{y_lbl:.1f}" width="170" height="15" fill="{_rgba("error_ink", 0.85)}" rx="3"/>')
+        svg.append(f'<text x="{ml + pw - 90}" y="{y_lbl + 11:.1f}" fill="{_C.accent_ink}" font-size="7.5" font-weight="bold" text-anchor="middle">1er Lóbulo: {sidelobe_db:.1f} dB ({wn})</text>')
+    svg.append('</g>')
+    if n_below:
+        svg.append(f'<text class="note" x="{ml}" y="{mt - 3}" fill="{_C.secondary}" font-size="8">{n_below} muestra(s) &lt; {min_db:.0f} dB fuera de escala</text>')
     svg.append("</svg>")
     return "\n".join(svg)
-
-

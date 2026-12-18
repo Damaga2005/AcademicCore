@@ -14,6 +14,10 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 from academic_core.ui.theme import live as _C
+from academic_core.ui.signals_plot_common import (  # svg_helpers_marker
+    _rgba, svg_text, is_finite, finite_values, finite_runs, svg_polylines, svg_clip_def,
+    clamp, nice_ticks, fmt_tick, svg_y_ticks, svg_x_ticks, svg_empty,
+)
 from academic_core.ui.theme import current_tokens
 from academic_core.ui.signals_plot_common import _tok
 
@@ -128,12 +132,12 @@ class EyeDiagramPlotWidget(QWidget):
 
         # Info badge (top right)
         if self.persistence_data is not None:
-            jit_pp = getattr(self.persistence_data, "jitter_pp_sec", 0.0) * 1000.0
+            jit_pp = getattr(self.persistence_data, "jitter_pp_sec", 0.0)
             q_val = getattr(self.persistence_data, "q_factor", 0.0)
-            badge_text = f"α={self.alpha:.2f} | Apertura={self.eye_height * 100:.1f}% | Jitter={jit_pp:.1f}ps | Q={q_val:.1f}"
+            badge_text = f"α={self.alpha:.2f} | Apertura={self.eye_height:.3g} | Jitter pp={jit_pp:.3g} (u. t) | Q={q_val:.1f}"
             bw = 340.0
         else:
-            badge_text = f"Roll-off α={self.alpha:.2f} | Apertura={self.eye_height * 100:.1f}% | ISI={self.max_isi * 100:.1f}%"
+            badge_text = f"Roll-off α={self.alpha:.2f} | Apertura={self.eye_height:.3g} | ISI={self.max_isi * 100:.1f}%"
             bw = 270.0
 
         p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
@@ -277,65 +281,71 @@ def export_eye_diagram_svg(
     width: int = 500,
     height: int = 250,
 ) -> str:
-    """Generate standalone vector SVG for baseband Eye Diagram."""
+    """Generate standalone vector SVG for baseband Eye Diagram.
+
+    Contract (SIG-GAP-02): time axis labelled numerically in the units of
+    ``t_trace`` (``tick-x``) and amplitude on a symmetric labelled scale
+    (``tick-y``) that contains every finite sample; each trace is one or
+    more ``class="data-trace"`` polylines (non-finite samples break it);
+    the sampling instant t = 0 is marked (``class="sample-instant"``) only
+    when 0 lies in the time span; ``eye_height`` is drawn as an absolute
+    amplitude bar (``class="eye-opening"``) centred on 0 — it is an
+    amplitude difference, not a percentage.
+    """
     ml, mr, mt, mb = 52, 25, 34, 28
     pw, ph = width - ml - mr, height - mt - mb
-    if not traces or not t_trace:
-        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="{_C.secondary}">Sin trazas</text></svg>'
+    t_ok = finite_values(t_trace)
+    all_v = [abs(v) for tr in traces for v in tr if is_finite(v)]
+    if not t_ok or not all_v:
+        return svg_empty(width, height, "Sin trazas")
 
-    min_t, max_t = min(t_trace), max(t_trace)
-    max_v = max(1.2, max(max(abs(v) for v in tr) for tr in traces) * 1.1)
+    min_t, max_t = min(t_ok), max(t_ok)
+    max_v = max(1.2, max(all_v) * 1.1)
+    if is_finite(eye_height):
+        max_v = max(max_v, abs(eye_height) / 2.0 * 1.1)
 
     def sx(t_val: float) -> float:
-        return ml + (t_val - min_t) / max(1e-6, max_t - min_t) * pw
+        return ml + (t_val - min_t) / max(1e-12, max_t - min_t) * pw
 
     def sy(v_val: float) -> float:
         return mt + ph / 2.0 - (v_val / max_v) * (ph / 2.0)
 
     bw = 220
     badge_x = width - bw - 12
-    badge_txt = f"α={alpha:.2f} | Apertura={eye_height * 100:.1f}%"
+    eh = float(eye_height) if is_finite(eye_height) else 0.0
+    badge_txt = f"α={alpha:.2f} | Apertura={eh:.3g}"
 
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:{_C.card}; font-family:sans-serif;">',
+        svg_clip_def("eye-clip", ml, mt, pw, ph),
         f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="6" ry="6" fill="{_C.card}" stroke="{_C.hairline}" stroke-width="1"/>',
         f'<text x="12" y="22" fill="{_C.ink}" font-size="11" font-weight="bold">Diagrama de Ojo (Eye Diagram)</text>',
         f'<rect x="{badge_x}" y="8" width="{bw}" height="20" rx="4" ry="4" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
-        f'<text x="{badge_x + bw/2.0:.1f}" y="22" fill="{_C.accent}" font-size="9" font-weight="bold" text-anchor="middle">{badge_txt}</text>',
+        f'<text class="badge" x="{badge_x + bw/2.0:.1f}" y="22" fill="{_C.accent}" font-size="9" font-weight="bold" text-anchor="middle">{badge_txt}</text>',
         f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
     ]
-
-    for v_tick in (1.0, 0.5, 0.0, -0.5, -1.0):
-        yp = sy(v_tick)
-        svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}" stroke="{_C.hairline}" stroke-dasharray="2,2"/>')
-        svg.append(f'<text x="{ml - 8}" y="{yp + 3:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="end">{v_tick:+.1f}</text>')
-
-    labels_x = ["-Tb", "-Tb/2", "0", "+Tb/2", "+Tb"]
-    for i in range(5):
-        t_val = min_t + i * (max_t - min_t) / 4.0
-        xp = sx(t_val)
-        svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph}" stroke="{_C.hairline}" stroke-dasharray="2,2"/>')
-        lbl = labels_x[i] if i < len(labels_x) else f"{t_val:.1f}"
-        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="middle">{lbl}</text>')
-
+    svg += svg_y_ticks(nice_ticks(-max_v, max_v, 5), sy, ml, ml + pw, color=_C.secondary, grid_color=_C.hairline)
+    svg += svg_x_ticks(nice_ticks(min_t, max_t, 5), sx, mt, mt + ph, color=_C.secondary, grid_color=_C.hairline)
     svg.append(f'<line x1="{ml}" y1="{sy(0.0):.1f}" x2="{ml + pw}" y2="{sy(0.0):.1f}" stroke="{_C.secondary}" stroke-dasharray="3,3"/>')
 
-    x_mid = sx(0.0)
-    svg.append(f'<line x1="{x_mid:.1f}" y1="{mt}" x2="{x_mid:.1f}" y2="{mt + ph}" stroke="{_C.error_ink}" stroke-dasharray="3,3"/>')
-
+    svg.append('<g clip-path="url(#eye-clip)">')
     for tr in traces:
-        pts = " ".join(f"{sx(t):.1f},{sy(v):.1f}" for t, v in zip(t_trace, tr))
-        svg.append(f'<polyline points="{pts}" fill="none" stroke="{_C.accent}" stroke-width="1.3" stroke-opacity="0.35"/>')
+        svg += svg_polylines(finite_runs(t_trace, tr), sx, sy,
+                             f'class="data-trace" fill="none" stroke="{_C.accent}" stroke-width="1.3" stroke-opacity="0.35"')
+    svg.append('</g>')
 
-    half_h = eye_height / 2.0
-    y_top = sy(half_h)
-    y_bot = sy(-half_h)
-    svg.append(f'<line x1="{x_mid + 8:.1f}" y1="{y_top:.1f}" x2="{x_mid + 8:.1f}" y2="{y_bot:.1f}" stroke="{_C.success_ink}" stroke-width="2"/>')
-    svg.append(f'<line x1="{x_mid + 4:.1f}" y1="{y_top:.1f}" x2="{x_mid + 12:.1f}" y2="{y_top:.1f}" stroke="{_C.success_ink}" stroke-width="2"/>')
-    svg.append(f'<line x1="{x_mid + 4:.1f}" y1="{y_bot:.1f}" x2="{x_mid + 12:.1f}" y2="{y_bot:.1f}" stroke="{_C.success_ink}" stroke-width="2"/>')
-    svg.append(f'<text x="{x_mid + 16:.1f}" y="{(y_top + y_bot)/2.0 + 4:.1f}" fill="{_C.success_ink}" font-size="8" font-weight="bold">Apertura: {eye_height:.2f}</text>')
+    if min_t <= 0.0 <= max_t:
+        x_mid = sx(0.0)
+        svg.append(f'<line class="sample-instant" x1="{x_mid:.1f}" y1="{mt}" x2="{x_mid:.1f}" y2="{mt + ph}" stroke="{_C.error_ink}" stroke-dasharray="3,3"/>')
+    else:
+        x_mid = ml + pw / 2.0
+    if eh > 0.0:
+        y_top, y_bot = sy(eh / 2.0), sy(-eh / 2.0)
+        svg.append(f'<line class="eye-opening" x1="{x_mid + 8:.1f}" y1="{y_top:.1f}" x2="{x_mid + 8:.1f}" y2="{y_bot:.1f}" stroke="{_C.success_ink}" stroke-width="2"/>')
+        svg.append(f'<line x1="{x_mid + 4:.1f}" y1="{y_top:.1f}" x2="{x_mid + 12:.1f}" y2="{y_top:.1f}" stroke="{_C.success_ink}" stroke-width="2"/>')
+        svg.append(f'<line x1="{x_mid + 4:.1f}" y1="{y_bot:.1f}" x2="{x_mid + 12:.1f}" y2="{y_bot:.1f}" stroke="{_C.success_ink}" stroke-width="2"/>')
+        svg.append(f'<text x="{x_mid + 16:.1f}" y="{(y_top + y_bot)/2.0 + 4:.1f}" fill="{_C.success_ink}" font-size="8" font-weight="bold">Apertura: {eh:.3g}</text>')
+    svg.append(f'<text x="{ml + pw:.1f}" y="{mt + ph + 24:.1f}" fill="{_C.secondary}" font-size="7.5" text-anchor="end">t (unidades de t_trace)</text>')
 
     svg.append("</svg>")
     return "\n".join(svg)
-
-

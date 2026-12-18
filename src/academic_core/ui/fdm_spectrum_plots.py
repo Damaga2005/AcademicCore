@@ -12,6 +12,10 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 from academic_core.ui.theme import live as _C
+from academic_core.ui.signals_plot_common import (  # svg_helpers_marker
+    _rgba, svg_text, is_finite, finite_values, finite_runs, svg_polylines, svg_clip_def,
+    clamp, nice_ticks, fmt_tick, svg_y_ticks, svg_x_ticks, svg_empty,
+)
 from academic_core.ui.theme import current_tokens
 from academic_core.ui.signals_plot_common import _tok
 
@@ -55,16 +59,12 @@ class FDMSpectrumPlotWidget(QWidget):
         p.setPen(QColor(tk.ink))
         p.drawText(QRectF(12, 6, w - 24, 22), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
 
-        # Detect channel collisions/overlaps
-        sorted_ch = sorted(self.channels, key=lambda c: c[1])
-        overlap_regions = []
-        for i in range(len(sorted_ch) - 1):
-            ch1 = sorted_ch[i]
-            ch2 = sorted_ch[i + 1]
-            right1 = ch1[1] + ch1[2] / 2.0
-            left2 = ch2[1] - ch2[2] / 2.0
-            if right1 > left2:
-                overlap_regions.append((left2, right1, ch1[0], ch2[0]))
+        # Bands/overlaps from the engine convention ([f_c - B, f_c + B]).
+        bands, overlaps = fdm_band_layout(self.channels)
+        col_by_name = {}
+        for name, _fc, _bw, col in self.channels:
+            col_by_name.setdefault(str(name), col)
+        overlap_regions = [(lo, hi, "", "") for lo, hi in overlaps]
 
         # Status badge at top-right
         p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
@@ -78,7 +78,7 @@ class FDMSpectrumPlotWidget(QWidget):
             p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), f"Alerta: Solape ({len(overlap_regions)} colisiones)")
         else:
             p.setPen(QColor(tk.success_ink))
-            p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), f"FDM: {len(self.channels)} Canales Ortogonales")
+            p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), f"FDM: {len(bands)} canales sin solape")
 
         ml, mr, mt, mb = 45, 20, 32, 28
         plot = QRectF(ml, mt, w - ml - mr, h - mt - mb)
@@ -91,11 +91,17 @@ class FDMSpectrumPlotWidget(QWidget):
             p.drawText(plot, int(Qt.AlignmentFlag.AlignCenter), "Sin canales FDM")
             return
 
-        min_f = min(fc - B for _, fc, B, _ in self.channels) * 0.85
-        max_f = max(fc + B for _, fc, B, _ in self.channels) * 1.15
+        if not bands:
+            p.setPen(QColor(tk.secondary))
+            p.drawText(plot, int(Qt.AlignmentFlag.AlignCenter), "Sin canales FDM válidos")
+            return
+        lo_all = min(bd[1] for bd in bands)
+        hi_all = max(bd[2] for bd in bands)
+        pad = 0.08 * max(1e-9, hi_all - lo_all)
+        min_f, max_f = lo_all - pad, hi_all + pad
 
         def sx(f: float) -> float:
-            return plot.left() + (f - min_f) / max(1.0, max_f - min_f) * plot.width()
+            return plot.left() + (f - min_f) / (max_f - min_f) * plot.width()
 
         y_zero = plot.bottom()
 
@@ -109,10 +115,11 @@ class FDMSpectrumPlotWidget(QWidget):
             p.drawLine(QPointF(x2, plot.top()), QPointF(x2, plot.bottom()))
 
         # Channel triangles and labels
-        for name, fc, B, col in self.channels:
-            p1 = QPointF(sx(fc - B / 2.0), y_zero)
-            p2 = QPointF(sx(fc), plot.top() + 18)
-            p3 = QPointF(sx(fc + B / 2.0), y_zero)
+        for name, lo_b, hi_b, fc in bands:
+            col = col_by_name.get(name, _tok("series0"))
+            p1 = QPointF(sx(lo_b), y_zero)
+            p2 = QPointF(sx(fc) if lo_b < fc < hi_b else sx(lo_b), plot.top() + 18)
+            p3 = QPointF(sx(hi_b), y_zero)
             tri = QPolygonF([p1, p2, p3])
 
             p.setBrush(QBrush(QColor(col.red(), col.green(), col.blue(), 55)))
@@ -143,47 +150,93 @@ class FDMSpectrumPlotWidget(QWidget):
         p.drawLine(QPointF(plot.left(), y_zero), QPointF(plot.right(), y_zero))
 
 
+def fdm_band_layout(channels):
+    """Occupied bands and pairwise overlaps for the FDM renderers.
+
+    ``channels`` are ``(name, f_c, B, ...)`` with B the one-sided message
+    bandwidth; bands come from the engine's
+    :func:`domain.signals.modulation.fdm_occupied_band` so the plot always
+    agrees with :func:`check_fdm_spectral_overlap`. Returns
+    ``(bands, overlaps)`` with ``bands = [(name, lo, hi, f_c)]`` and
+    ``overlaps = [(lo, hi)]`` for every intersecting pair (all pairs, not
+    only adjacent ones). Non-finite or non-positive B entries are skipped.
+    """
+    from academic_core.domain.signals.modulation import fdm_occupied_band
+
+    bands = []
+    for ch in channels:
+        name, fc, bw = ch[0], ch[1], ch[2]
+        if not (is_finite(fc) and is_finite(bw)) or bw <= 0:
+            continue
+        lo, hi = fdm_occupied_band(float(fc), float(bw))
+        bands.append((str(name), lo, hi, float(fc)))
+    overlaps = []
+    for a in range(len(bands)):
+        for b in range(a + 1, len(bands)):
+            lo = max(bands[a][1], bands[b][1])
+            hi = min(bands[a][2], bands[b][2])
+            if hi > lo:
+                overlaps.append((lo, hi))
+    return bands, overlaps
+
+
 def export_fdm_spectrum_svg(
     channels: Sequence[Tuple[str, float, float]],
     title: str = "Multiplexación Espectral FDM",
     width: int = 500,
     height: int = 200,
 ) -> str:
-    """Generate scalable vector SVG for FDM carrier channels."""
+    """Generate scalable vector SVG for FDM carrier channels.
+
+    Contract (SIG-GAP-02): each channel is a ``class="data-band"`` triangle
+    over the engine's occupied band ``[f_c − B, f_c + B]`` (``[0, B]`` at
+    f_c = 0) with ``data-lo``/``data-hi``; frequency axis labelled
+    (``tick-x``); every intersecting pair is shaded ``class="overlap"`` and
+    the badge reports overlap/no overlap consistently with
+    ``check_fdm_spectral_overlap``; names are XML-escaped.
+    """
     ml, mr, mt, mb = 45, 20, 34, 28
     pw, ph = width - ml - mr, height - mt - mb
-    if not channels:
-        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="{_C.secondary}">Sin datos</text></svg>'
+    bands, overlaps = fdm_band_layout(channels)
+    if not bands:
+        return svg_empty(width, height)
 
-    min_f = min(fc - B for _, fc, B in channels) * 0.85
-    max_f = max(fc + B for _, fc, B in channels) * 1.15
+    lo_all = min(b[1] for b in bands)
+    hi_all = max(b[2] for b in bands)
+    pad = 0.08 * max(1e-9, hi_all - lo_all)
+    min_f, max_f = lo_all - pad, hi_all + pad
 
     def sx(f: float) -> float:
-        return ml + (f - min_f) / max(1.0, max_f - min_f) * pw
+        return ml + (f - min_f) / (max_f - min_f) * pw
 
     y0 = mt + ph
+    badge = f"FDM: {len(bands)} canales | " + ("SOLAPE" if overlaps else "sin solape")
+    badge_col = f"{_C.error_ink}" if overlaps else f"{_C.success_ink}"
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:{_C.card}; font-family:sans-serif;">',
+        svg_clip_def("fdm-clip", ml, mt, pw, ph),
         f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
-        f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{title}</text>',
+        f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{svg_text(title)}</text>',
         f'<rect x="{width - 215}" y="8" width="205" height="18" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
-        f'<text x="{width - 112}" y="21" fill="{_C.success_ink}" font-size="8.5" font-weight="bold" text-anchor="middle">FDM: {len(channels)} Canales Activos</text>',
+        f'<text class="status" x="{width - 112}" y="21" fill="{badge_col}" font-size="8.5" font-weight="bold" text-anchor="middle">{badge}</text>',
         f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
-        f'<line x1="{ml}" y1="{y0:.1f}" x2="{ml + pw}" y2="{y0:.1f}" stroke="{_C.secondary}" stroke-width="1.2"/>',
     ]
+    svg += svg_x_ticks(nice_ticks(min_f, max_f, 6), sx, mt, mt + ph, color=_C.secondary, grid_color=_C.hairline)
+    svg.append(f'<line x1="{ml}" y1="{y0:.1f}" x2="{ml + pw}" y2="{y0:.1f}" stroke="{_C.secondary}" stroke-width="1.2"/>')
 
     colors = [f"{_C.accent}", f"{_C.success_ink}", f"{_C.warning_ink}", f"{_C.series2}"]
-    for i, (name, fc, B) in enumerate(channels):
+    svg.append('<g clip-path="url(#fdm-clip)">')
+    for lo, hi in overlaps:
+        svg.append(f'<rect class="overlap" data-lo="{lo!r}" data-hi="{hi!r}" x="{sx(lo):.1f}" y="{mt:.1f}" width="{sx(hi) - sx(lo):.1f}" height="{ph:.1f}" fill="{_rgba("error_ink", 0.25)}"/>')
+    for i, (name, lo, hi, fc) in enumerate(bands):
         c = colors[i % len(colors)]
-        p1 = f"{sx(fc - B / 2.0):.1f},{y0:.1f}"
-        p2 = f"{sx(fc):.1f},{mt + 20:.1f}"
-        p3 = f"{sx(fc + B / 2.0):.1f},{y0:.1f}"
-        svg.append(f'<polygon points="{p1} {p2} {p3}" fill="{c}" fill-opacity="0.3" stroke="{c}" stroke-width="2"/>')
+        peak_x = sx(fc) if lo < fc < hi else sx(lo)
+        pts = f"{sx(lo):.1f},{y0:.1f} {peak_x:.1f},{mt + 20:.1f} {sx(hi):.1f},{y0:.1f}"
+        svg.append(f'<polygon class="data-band" data-lo="{lo!r}" data-hi="{hi!r}" points="{pts}" fill="{c}" fill-opacity="0.3" stroke="{c}" stroke-width="2"/>')
         svg.append(f'<line x1="{sx(fc):.1f}" y1="{mt + 20:.1f}" x2="{sx(fc):.1f}" y2="{y0:.1f}" stroke="{c}" stroke-dasharray="2,2"/>')
-        svg.append(f'<text x="{sx(fc):.1f}" y="{mt + 15:.1f}" fill="{c}" font-size="9" font-weight="bold" text-anchor="middle">{name}</text>')
-        svg.append(f'<text x="{sx(fc):.1f}" y="{y0 + 15:.1f}" fill="{_C.secondary}" font-size="7.5" text-anchor="middle">fc={fc:.1f}</text>')
+        svg.append(f'<text x="{sx(fc):.1f}" y="{mt + 15:.1f}" fill="{c}" font-size="9" font-weight="bold" text-anchor="middle">{svg_text(name)}</text>')
+    svg.append('</g>')
+    svg.append(f'<text x="{ml + pw:.1f}" y="{mt + ph + 24:.1f}" fill="{_C.secondary}" font-size="7.5" text-anchor="end">f (unidades de f_c) · banda ocupada [f_c − B, f_c + B]</text>')
 
     svg.append("</svg>")
     return "\n".join(svg)
-
-

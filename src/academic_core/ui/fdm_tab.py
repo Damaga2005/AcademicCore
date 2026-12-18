@@ -31,7 +31,7 @@ class FdmTabMixin:
         ctrl_box = QGroupBox("Parámetros Canales FDM")
         ctrl_lay = QVBoxLayout(ctrl_box)
 
-        ctrl_lay.addWidget(QLabel("Canal 1: Portadora fc1 (kHz) y Ancho B1 (kHz):"))
+        ctrl_lay.addWidget(QLabel("Canal 1: Portadora fc1 (kHz) y ancho de banda del mensaje B1 (kHz, canal DSB = 2·B):"))
         self.spin_fc1 = QDoubleSpinBox()
         self.spin_fc1.setRange(10.0, 500.0)
         self.spin_fc1.setValue(50.0)
@@ -41,7 +41,7 @@ class FdmTabMixin:
         ctrl_lay.addWidget(self.spin_fc1)
         ctrl_lay.addWidget(self.spin_b1)
 
-        ctrl_lay.addWidget(QLabel("Canal 2: Portadora fc2 (kHz) y Ancho B2 (kHz):"))
+        ctrl_lay.addWidget(QLabel("Canal 2: Portadora fc2 (kHz) y ancho de banda del mensaje B2 (kHz, canal DSB = 2·B):"))
         self.spin_fc2 = QDoubleSpinBox()
         self.spin_fc2.setRange(10.0, 500.0)
         self.spin_fc2.setValue(75.0)
@@ -51,7 +51,7 @@ class FdmTabMixin:
         ctrl_lay.addWidget(self.spin_fc2)
         ctrl_lay.addWidget(self.spin_b2)
 
-        ctrl_lay.addWidget(QLabel("Canal 3: Portadora fc3 (kHz) y Ancho B3 (kHz):"))
+        ctrl_lay.addWidget(QLabel("Canal 3: Portadora fc3 (kHz) y ancho de banda del mensaje B3 (kHz, canal DSB = 2·B):"))
         self.spin_fc3 = QDoubleSpinBox()
         self.spin_fc3.setRange(10.0, 500.0)
         self.spin_fc3.setValue(105.0)
@@ -100,7 +100,7 @@ class FdmTabMixin:
             f"<li><b>Canal 2</b>: Portadora fc = {c2.carrier_hz/1000.0:.1f} kHz | Ancho B = {c2.bandwidth_hz/1000.0:.1f} kHz</li>",
             f"<li><b>Canal 3</b>: Portadora fc = {c3.carrier_hz/1000.0:.1f} kHz | Ancho B = {c3.bandwidth_hz/1000.0:.1f} kHz</li>",
             "</ul>",
-            "<p><i>Condición de no interferencia:</i> Para cada par de canales adyacentes i, j se debe cumplir <code>|fc_i - fc_j| &ge; (B_i + B_j) / 2</code>.</p>",
+            "<p><i>Condición de no interferencia:</i> Para cada par de canales adyacentes i, j se debe cumplir <code>|fc_i - fc_j| &ge; B_i + B_j</code> (cada canal DSB ocupa [fc - B, fc + B]; con fc = 0 ocupa [0, B]).</p>",
         ]
         self.txt_fdm_res.setHtml("".join(html_out))
 

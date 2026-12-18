@@ -114,16 +114,11 @@ class ConvolutionTabMixin:
             )
 
         if hasattr(self, "plot_conv_regimes"):
-            l_min = min(len(x_vals), len(h_vals))
-            l_max = max(len(x_vals), len(h_vals))
-            regimes = [
-                {"start": 0, "end": max(0, l_min - 1), "name": "Transitorio Entrada"},
-                {"start": max(0, l_min - 1), "end": max(0, l_max - 1), "name": "Meseta / Solapamiento Pleno"},
-                {"start": max(0, l_max - 1), "end": max(0, L_lin - 1), "name": "Transitorio Salida"},
-            ]
+            # Regimes come from the engine (ConvolutionRegime, inclusive
+            # sample indices); the UI no longer recomputes their limits.
             self.plot_conv_regimes.set_convolution_data(
-                t_vals=list(range(len(y_lin))),
+                t_vals=[res.n_ini + k for k in range(len(y_lin))],
                 y_vals=y_lin,
-                regimes=regimes,
+                regimes=list(res.regimes),
             )
 

@@ -147,5 +147,6 @@ class RadarTabMixin:
                 times=spec_data.time_points_sec,
                 freqs=spec_data.freqs_hz,
                 matrix_db=mat_f_t,
+                layout="freq_time",
             )
 

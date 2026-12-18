@@ -14,6 +14,10 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 from academic_core.ui.theme import live as _C
+from academic_core.ui.signals_plot_common import (  # svg_helpers_marker
+    _rgba, svg_text, is_finite, finite_values, finite_runs, svg_polylines, svg_clip_def,
+    clamp, nice_ticks, fmt_tick, svg_y_ticks, svg_x_ticks, svg_empty,
+)
 from academic_core.ui.theme import current_tokens
 
 # ---------------------------------------------------------------------------
@@ -261,47 +265,71 @@ def export_smith_chart_svg(
     width: int = 400,
     height: int = 400,
 ) -> str:
-    """Generate standalone vector SVG for Smith Chart and load reflection."""
+    """Generate standalone vector SVG for Smith Chart and load reflection.
+
+    Contract (SIG-GAP-02): Γ = (z − 1)/(z + 1) is plotted at its true value
+    (``class="data-gamma"``) with |Γ| reported unclipped; constant-r circles
+    and constant-x arcs are labelled (``class="r-label"`` / ``"x-label"``)
+    and clipped to the unit circle (``class="unit-circle"``); the
+    normalised admittance point is −Γ (``class="data-y"``); passive loads
+    report VSWR (∞ at |Γ| = 1); active loads (|Γ| > 1) are clipped to the
+    chart frame and flagged in a note; z = −1 (Γ undefined) and non-finite z
+    draw no point and say why.
+    """
     ml, mr, mt, mb = 35, 35, 34, 28
     w, h = width - ml - mr, height - mt - mb
     side = min(w, h)
     cx, cy = ml + w / 2.0, mt + h / 2.0
     r_unit = side / 2.0 - 6.0
 
-    gamma = (z_load_norm - 1.0) / (z_load_norm + 1.0) if abs(z_load_norm + 1.0) > 1e-12 else complex(1.0, 0.0)
-    mag_g = min(1.0, abs(gamma))
-    vswr = (1.0 + mag_g) / max(1e-4, 1.0 - mag_g) if mag_g < 0.9999 else 99.9
+    z = complex(z_load_norm)
+    note = ""
+    gamma = None
+    if not (is_finite(z.real) and is_finite(z.imag)):
+        note = "z_L no finita: sin punto"
+    elif abs(z + 1.0) < 1e-12:
+        note = "z_L = −1: Γ no definido"
+    else:
+        gamma = (z - 1.0) / (z + 1.0)
+    mag_g = abs(gamma) if gamma is not None else float("nan")
+    if gamma is not None and mag_g > 1.0 + 1e-12:
+        note = f"Carga activa: |Γ| = {mag_g:.3f} &gt; 1 (fuera de la carta)"
 
-    u_px = cx + gamma.real * r_unit
-    v_px = cy - gamma.imag * r_unit
-
-    zl_actual = z_load_norm * z0
-    sign_str = "+" if zl_actual.imag >= 0 else "-"
-    badge_txt = f"Z_L={zl_actual.real:.1f}{sign_str}j{abs(zl_actual.imag):.1f} Ω | |Γ|={mag_g:.3f} | ROE={vswr:.2f}"
+    zl_actual = z * z0
+    if gamma is None:
+        badge_txt = "Z_L no válida"
+    else:
+        sign_str = "+" if zl_actual.imag >= 0 else "-"
+        if mag_g < 1.0 - 1e-12:
+            vswr_txt = f"{(1.0 + mag_g) / (1.0 - mag_g):.2f}"
+        elif mag_g <= 1.0 + 1e-12:
+            vswr_txt = "∞"
+        else:
+            vswr_txt = "—"
+        badge_txt = f"Z_L={zl_actual.real:.1f}{sign_str}j{abs(zl_actual.imag):.1f} Ω | |Γ|={mag_g:.3f} | ROE={vswr_txt}"
     bw = 270
     badge_x = width - bw - 12
+    fx, fy = cx - side / 2.0, cy - side / 2.0
 
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:{_C.card}; font-family:sans-serif;">',
         f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="6" ry="6" fill="{_C.card}" stroke="{_C.hairline}" stroke-width="1"/>',
         f'<text x="12" y="22" fill="{_C.ink}" font-size="11" font-weight="bold">Carta de Smith (Líneas de Transmisión)</text>',
         f'<rect x="{badge_x}" y="8" width="{bw}" height="20" rx="4" ry="4" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
-        f'<text x="{badge_x + bw/2.0:.1f}" y="22" fill="{_C.accent}" font-size="9" font-weight="bold" text-anchor="middle">{badge_txt}</text>',
-        f'<rect x="{cx - side/2.0:.1f}" y="{cy - side/2.0:.1f}" width="{side:.1f}" height="{side:.1f}" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<text class="badge" x="{badge_x + bw/2.0:.1f}" y="22" fill="{_C.accent}" font-size="9" font-weight="bold" text-anchor="middle">{badge_txt}</text>',
+        f'<rect x="{fx:.1f}" y="{fy:.1f}" width="{side:.1f}" height="{side:.1f}" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
         f'<defs><clipPath id="smith-clip"><circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_unit:.1f}"/></clipPath></defs>',
-        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_unit:.1f}" fill="none" stroke="{_C.hairline}" stroke-width="1.5"/>',
+        svg_clip_def("smith-frame", fx, fy, side, side),
+        f'<circle class="unit-circle" cx="{cx:.1f}" cy="{cy:.1f}" r="{r_unit:.1f}" fill="none" stroke="{_C.hairline}" stroke-width="1.5"/>',
         f'<line x1="{cx - r_unit:.1f}" y1="{cy:.1f}" x2="{cx + r_unit:.1f}" y2="{cy:.1f}" stroke="{_C.secondary}"/>',
     ]
 
-    r_values = [0.2, 0.5, 1.0, 2.0, 5.0]
-    for r_val in r_values:
+    for r_val in [0.2, 0.5, 1.0, 2.0, 5.0]:
         uc = r_val / (r_val + 1.0)
         rho = 1.0 / (r_val + 1.0)
         svg.append(f'<circle cx="{cx + uc * r_unit:.1f}" cy="{cy:.1f}" r="{rho * r_unit:.1f}" fill="none" stroke="{_C.hairline}" stroke-dasharray="2,2"/>')
         u_tick = (r_val - 1.0) / (r_val + 1.0)
-        tx = cx + u_tick * r_unit
-        svg.append(f'<text x="{tx:.1f}" y="{cy - 3:.1f}" fill="{_C.secondary}" font-size="7" text-anchor="middle">{r_val}</text>')
-
+        svg.append(f'<text class="r-label" x="{cx + u_tick * r_unit:.1f}" y="{cy - 3:.1f}" fill="{_C.secondary}" font-size="7" text-anchor="middle">{r_val:g}</text>')
     svg.append(f'<text x="{cx + r_unit - 3:.1f}" y="{cy - 3:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="end">∞</text>')
 
     for x_val in [0.2, 0.5, 1.0, 2.0]:
@@ -311,20 +339,27 @@ def export_smith_chart_svg(
             c_y = cy - (1.0 / x_signed) * r_unit
             rad_px = (1.0 / abs(x_signed)) * r_unit
             svg.append(f'<circle cx="{c_x:.1f}" cy="{c_y:.1f}" r="{rad_px:.1f}" fill="none" stroke="{_C.hairline}" stroke-dasharray="2,2" clip-path="url(#smith-clip)"/>')
+            g_edge = (complex(0.0, x_signed) - 1.0) / (complex(0.0, x_signed) + 1.0)
+            lx = cx + g_edge.real * (r_unit + 9.0)
+            ly = cy - g_edge.imag * (r_unit + 9.0) + 3.0
+            svg.append(f'<text class="x-label" x="{lx:.1f}" y="{ly:.1f}" fill="{_C.secondary}" font-size="7" text-anchor="middle">{"+" if sign > 0 else "−"}j{x_val:g}</text>')
 
-    if mag_g > 1e-4:
-        svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{mag_g * r_unit:.1f}" fill="none" stroke="{_C.accent}" stroke-dasharray="4,3"/>')
-
-    svg.append(f'<line x1="{cx:.1f}" y1="{cy:.1f}" x2="{u_px:.1f}" y2="{v_px:.1f}" stroke="{_C.error_ink}" stroke-width="1.8"/>')
-    svg.append(f'<circle cx="{u_px:.1f}" cy="{v_px:.1f}" r="4.5" fill="{_C.error_ink}" stroke="{_C.card}" stroke-width="1.5"/>')
-    svg.append(f'<text x="{u_px + 8:.1f}" y="{v_px - 4:.1f}" fill="{_C.error_ink}" font-size="9" font-weight="bold">z_L</text>')
-
-    y_u_px = cx - gamma.real * r_unit
-    y_v_px = cy + gamma.imag * r_unit
-    svg.append(f'<circle cx="{y_u_px:.1f}" cy="{y_v_px:.1f}" r="4" fill="{_C.success_ink}" stroke="{_C.card}" stroke-width="1.2"/>')
-    svg.append(f'<text x="{y_u_px + 8:.1f}" y="{y_v_px - 4:.1f}" fill="{_C.success_ink}" font-size="9" font-weight="bold">y_L</text>')
+    if gamma is not None:
+        u_px = cx + gamma.real * r_unit
+        v_px = cy - gamma.imag * r_unit
+        svg.append('<g clip-path="url(#smith-frame)">')
+        if 1e-4 < mag_g <= 1.0 + 1e-12:
+            svg.append(f'<circle class="vswr-circle" cx="{cx:.1f}" cy="{cy:.1f}" r="{mag_g * r_unit:.1f}" fill="none" stroke="{_C.accent}" stroke-dasharray="4,3"/>')
+        svg.append(f'<line x1="{cx:.1f}" y1="{cy:.1f}" x2="{u_px:.1f}" y2="{v_px:.1f}" stroke="{_C.error_ink}" stroke-width="1.8"/>')
+        svg.append(f'<circle class="data-gamma" cx="{u_px:.1f}" cy="{v_px:.1f}" r="4.5" fill="{_C.error_ink}" stroke="{_C.card}" stroke-width="1.5"/>')
+        svg.append(f'<text x="{u_px + 8:.1f}" y="{v_px - 4:.1f}" fill="{_C.error_ink}" font-size="9" font-weight="bold">z_L</text>')
+        y_u_px = cx - gamma.real * r_unit
+        y_v_px = cy + gamma.imag * r_unit
+        svg.append(f'<circle class="data-y" cx="{y_u_px:.1f}" cy="{y_v_px:.1f}" r="4" fill="{_C.success_ink}" stroke="{_C.card}" stroke-width="1.2"/>')
+        svg.append(f'<text x="{y_u_px + 8:.1f}" y="{y_v_px - 4:.1f}" fill="{_C.success_ink}" font-size="9" font-weight="bold">y_L</text>')
+        svg.append('</g>')
+    if note:
+        svg.append(f'<text class="note" x="12" y="{height - 8}" fill="{_C.error_ink}" font-size="8">{note}</text>')
 
     svg.append("</svg>")
     return "\n".join(svg)
-
-

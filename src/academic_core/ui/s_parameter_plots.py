@@ -11,6 +11,10 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 from academic_core.ui.theme import live as _C
+from academic_core.ui.signals_plot_common import (  # svg_helpers_marker
+    _rgba, svg_text, is_finite, finite_values, finite_runs, svg_polylines, svg_clip_def,
+    clamp, nice_ticks, fmt_tick, svg_y_ticks, svg_x_ticks, svg_empty,
+)
 from academic_core.ui.theme import current_tokens
 
 # ---------------------------------------------------------------------------
@@ -272,70 +276,85 @@ def export_s_parameters_svg(
     width: int = 500,
     height: int = 280,
 ) -> str:
-    """Generate standalone vector SVG for S-Parameters Cartesian response (|S11| and |S21|)."""
+    """Generate standalone vector SVG for S-Parameters Cartesian response (|S11| and |S21|).
+
+    Contract (SIG-GAP-02): the dB axis auto-ranges over both traces (at
+    least −60…+5 dB, floor −120 dB; deeper samples are clipped and counted
+    in a note) with labelled ticks (``tick-y``); frequency ticks
+    (``tick-x``) are numbers in the unit shown by ``class="axis-unit"``
+    (Hz/MHz/GHz); traces are ``class="data-s11"`` / ``"data-s21"``, paired
+    point-by-point with the frequencies (a length mismatch uses the common
+    prefix and is reported in a note instead of dropping the trace); a
+    legend (``class="legend"``) names each trace with a distinct dash
+    pattern, so colour is not the only channel.
+    """
     ml, mr, mt, mb = 55, 20, 36, 30
     pw = max(10, width - ml - mr)
     ph = max(10, height - mt - mb)
-
-    f_min = min(frequencies_hz) if frequencies_hz else 1e9
-    f_max = max(frequencies_hz) if frequencies_hz else 2e9
+    f_ok = finite_values(frequencies_hz)
+    if not f_ok:
+        return svg_empty(width, height)
+    f_min, f_max = min(f_ok), max(f_ok)
     if abs(f_max - f_min) < 1e-6:
         f_max = f_min + 1.0
-
-    y_min_db = -60.0
-    y_max_db = 5.0
+    runs11 = finite_runs(frequencies_hz, s11_db or [])
+    runs21 = finite_runs(frequencies_hz, s21_db or [])
+    vals = [v for r in runs11 + runs21 for _, v in r]
+    y_min_db = min(-60.0, (min(vals) - 5.0) if vals else -60.0)
+    y_min_db = max(-120.0, y_min_db)
+    y_max_db = max(5.0, (max(vals) + 3.0) if vals else 5.0)
+    n_below = sum(1 for v in vals if v < y_min_db)
+    mismatch = [nm for nm, tr in (("S11", s11_db), ("S21", s21_db)) if tr and len(tr) != len(frequencies_hz)]
 
     def sx(freq: float) -> float:
         return ml + ((freq - f_min) / (f_max - f_min)) * pw
 
     def sy(db_val: float) -> float:
-        clamped = max(y_min_db, min(y_max_db, db_val))
-        return mt + ph - ((clamped - y_min_db) / (y_max_db - y_min_db)) * ph
+        return mt + ph - ((db_val - y_min_db) / (y_max_db - y_min_db)) * ph
 
-    dip_text = f"Dip: {min_s11_point[1]:.1f} dB" if min_s11_point else ""
+    dip_ok = bool(min_s11_point) and all(is_finite(v) for v in min_s11_point)
+    dip_text = f"Dip: {min_s11_point[1]:.1f} dB" if dip_ok else ""
     bw = 200
     badge_x = width - bw - 12
+    f_div = 1e9 if f_max >= 1e9 else (1e6 if f_max >= 1e6 else 1.0)
+    f_unit = "GHz" if f_max >= 1e9 else ("MHz" if f_max >= 1e6 else "Hz")
 
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:{_C.card}; font-family:sans-serif;">',
+        svg_clip_def("sp-clip", ml, mt, pw, ph),
         f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="6" ry="6" fill="{_C.card}" stroke="{_C.hairline}" stroke-width="1"/>',
         f'<text x="12" y="22" fill="{_C.ink}" font-size="11" font-weight="bold">Paràmetres S (S11 Reflexió &amp; S21 Transmissió)</text>',
         f'<rect x="{badge_x}" y="8" width="{bw}" height="20" rx="4" ry="4" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
         f'<text x="{badge_x + bw/2.0:.1f}" y="22" fill="{_C.accent}" font-size="9" font-weight="bold" text-anchor="middle">{dip_text}</text>',
         f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
     ]
+    svg += svg_y_ticks(nice_ticks(y_min_db, y_max_db, 6), sy, ml, ml + pw, color=_C.secondary, grid_color=_C.hairline)
+    if y_min_db <= -10.0 <= y_max_db:
+        svg.append(f'<line class="ref-10db" x1="{ml}" y1="{sy(-10.0):.1f}" x2="{ml + pw}" y2="{sy(-10.0):.1f}" stroke="{_C.error_ink}" stroke-dasharray="3,3" stroke-width="0.8"/>')
+    f_ticks = nice_ticks(f_min / f_div, f_max / f_div, 5)
+    svg += svg_x_ticks(f_ticks, lambda t: sx(t * f_div), mt, mt + ph, color=_C.secondary, grid_color=_C.hairline)
+    svg.append(f'<text class="axis-unit" data-scale="{f_div:g}" x="{ml + pw:.1f}" y="{mt + ph + 26:.1f}" fill="{_C.secondary}" font-size="7.5" text-anchor="end">f [{f_unit}]</text>')
+    svg.append(f'<text x="{ml - 8}" y="{mt - 4}" fill="{_C.secondary}" font-size="7.5" text-anchor="end">dB</text>')
 
-    for db_lvl in (-50.0, -40.0, -30.0, -20.0, -10.0, 0.0):
-        yg = sy(db_lvl)
-        stroke_color = f"{_C.error_ink}" if db_lvl == -10.0 else (f"{_C.secondary}" if db_lvl == 0.0 else f"{_C.hairline}")
-        dash = ' stroke-dasharray="3,3"' if db_lvl != 0.0 else ""
-        svg.append(f'<line x1="{ml}" y1="{yg:.1f}" x2="{ml + pw}" y2="{yg:.1f}" stroke="{stroke_color}"{dash}/>')
-        svg.append(f'<text x="{ml - 8}" y="{yg + 3:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="end">{int(db_lvl)} dB</text>')
-
-    f_div = 1e9 if f_max >= 1e9 else (1e6 if f_max >= 1e6 else 1.0)
-    f_unit = "GHz" if f_max >= 1e9 else ("MHz" if f_max >= 1e6 else "Hz")
-
-    for i in range(5):
-        frac = i / 4.0
-        fc = f_min + frac * (f_max - f_min)
-        xg = ml + frac * pw
-        svg.append(f'<line x1="{xg:.1f}" y1="{mt}" x2="{xg:.1f}" y2="{mt + ph}" stroke="{_C.hairline}" stroke-dasharray="2,2"/>')
-        svg.append(f'<text x="{xg:.1f}" y="{mt + ph + 16:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="middle">{fc / f_div:.2f} {f_unit}</text>')
-
-    if s21_db and len(s21_db) == len(frequencies_hz):
-        pts21 = " ".join(f"{sx(f):.1f},{sy(v):.1f}" for f, v in zip(frequencies_hz, s21_db))
-        svg.append(f'<polyline points="{pts21}" fill="none" stroke="{_C.warning_ink}" stroke-width="1.8"/>')
-
-    if s11_db and len(s11_db) == len(frequencies_hz):
-        pts11 = " ".join(f"{sx(f):.1f},{sy(v):.1f}" for f, v in zip(frequencies_hz, s11_db))
-        svg.append(f'<polyline points="{pts11}" fill="none" stroke="{_C.accent}" stroke-width="2.2"/>')
-
-    if min_s11_point:
-        xd = sx(min_s11_point[0])
-        yd = sy(min_s11_point[1])
-        svg.append(f'<circle cx="{xd:.1f}" cy="{yd:.1f}" r="4" fill="{_C.accent}" stroke="{_C.card}" stroke-width="1.5"/>')
+    svg.append('<g clip-path="url(#sp-clip)">')
+    svg += svg_polylines(runs21, sx, sy, f'class="data-s21" fill="none" stroke="{_C.warning_ink}" stroke-width="1.8" stroke-dasharray="6,3"')
+    svg += svg_polylines(runs11, sx, sy, f'class="data-s11" fill="none" stroke="{_C.accent}" stroke-width="2.2"')
+    if dip_ok:
+        svg.append(f'<circle class="dip" cx="{sx(min_s11_point[0]):.1f}" cy="{sy(min_s11_point[1]):.1f}" r="4" fill="{_C.accent}" stroke="{_C.card}" stroke-width="1.5"/>')
+    svg.append('</g>')
+    lx, ly = ml + 8, mt + 10
+    svg.append(f'<g class="legend"><rect x="{lx - 4}" y="{ly - 8}" width="92" height="26" rx="3" fill="{_C.card}" fill-opacity="0.85" stroke="{_C.hairline}"/>'
+               f'<line x1="{lx}" y1="{ly - 2}" x2="{lx + 22}" y2="{ly - 2}" stroke="{_C.accent}" stroke-width="2.2"/>'
+               f'<text x="{lx + 27}" y="{ly + 1}" fill="{_C.ink}" font-size="8">|S11| [dB]</text>'
+               f'<line x1="{lx}" y1="{ly + 9}" x2="{lx + 22}" y2="{ly + 9}" stroke="{_C.warning_ink}" stroke-width="1.8" stroke-dasharray="6,3"/>'
+               f'<text x="{lx + 27}" y="{ly + 12}" fill="{_C.ink}" font-size="8">|S21| [dB]</text></g>')
+    notes = []
+    if n_below:
+        notes.append(f"{n_below} muestra(s) &lt; {y_min_db:.0f} dB fuera de escala")
+    if mismatch:
+        notes.append("longitud distinta de f: " + ", ".join(mismatch) + " (prefijo común)")
+    if notes:
+        svg.append(f'<text class="note" x="{ml + pw:.1f}" y="{mt - 4}" fill="{_C.error_ink}" font-size="7.5" text-anchor="end">{"; ".join(notes)}</text>')
 
     svg.append("</svg>")
     return "\n".join(svg)
-
-

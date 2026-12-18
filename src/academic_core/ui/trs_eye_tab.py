@@ -188,8 +188,8 @@ class TrsEyeTabMixin:
         html_out = [
             f"<h3>Diagrama de Ojo DSO e Instrumentación Temporal: {code_str}</h3>",
             f"<p><b>Prueba de Conformidad de Máscara ITU-T G.957</b>: <span style='color: {mask_color}; font-weight: bold; font-size: 14px;'>{mask_text}</span></p>",
-            f"<p><b>Apertura Vertical del Ojo (Margen de Ruido)</b>: <span style='color: {_C.success_ink}; font-weight: bold; font-size: 15px;'>{p_data.eye_height * 100:.1f}%</span> | <b>Apertura Horizontal</b>: <b>{p_data.eye_width * 100:.1f}%</b></p>",
-            f"<p><b>Jitter RMS</b>: <b>{p_data.jitter_rms_sec * 1000.0:.2f} ps</b> | <b>Jitter Peak-to-Peak</b>: <b>{p_data.jitter_pp_sec * 1000.0:.2f} ps</b> (Tb = {tb_ns:.1f} ns)</p>",
+            f"<p><b>Apertura Vertical del Ojo (Margen de Ruido)</b>: <span style='color: {_C.success_ink}; font-weight: bold; font-size: 15px;'>{p_data.eye_height:.3f}</span> (amplitud normalizada; {p_data.eye_height / 2.0 * 100:.1f}% del ojo ideal ±1) | <b>Apertura Horizontal</b>: <b>{p_data.eye_width * 100:.1f}% de Tb</b></p>",
+            f"<p><b>Jitter RMS</b>: <b>{p_data.jitter_rms_sec * tb_ns * 1000.0:.2f} ps</b> ({p_data.jitter_rms_sec:.3f} UI) | <b>Jitter Peak-to-Peak</b>: <b>{p_data.jitter_pp_sec * tb_ns * 1000.0:.2f} ps</b> ({p_data.jitter_pp_sec:.3f} UI) (Tb = {tb_ns:.1f} ns)</p>",
             f"<p><b>Factor de Calidad Q</b>: <b>{p_data.q_factor:.2f}</b> | <b>BER Estimado por Flancos</b>: <b>{p_data.equivalent_ber:.2e}</b></p>",
             f"<p><b>Ancho de Banda de Transmisión B</b>: <b>{bw_nyquist / 1000.0:.2f} kHz</b> (Nyquist mínimo: {bw_min / 1000.0:.2f} kHz con α={alpha:.2f})</p>",
             "<hr>",

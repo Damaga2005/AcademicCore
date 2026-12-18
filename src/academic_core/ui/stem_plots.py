@@ -13,7 +13,10 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QWidget
 from academic_core.ui.theme import live as _C
 from academic_core.ui.theme import current_tokens
-from academic_core.ui.signals_plot_common import _rgba, _tok
+from academic_core.ui.signals_plot_common import (
+    _rgba, _tok, svg_text, is_finite, finite_runs, svg_polylines, svg_clip_def,
+    nice_ticks, svg_y_ticks, svg_x_ticks, svg_empty,
+)
 
 # ---------------------------------------------------------------------------
 # 2. StemPlotWidget (Multi-Series Discrete Time DSP Plot)
@@ -156,16 +159,28 @@ def export_stem_svg(
     width: int = 500,
     height: int = 250,
 ) -> str:
-    """Generate scalable vector SVG for discrete stem plot."""
+    """Generate scalable vector SVG for discrete stem plot.
+
+    Contract (SIG-GAP-02): text is XML-escaped; samples with a non-finite
+    index or value are omitted (counted in a visible note); the y axis has
+    numeric labels (``class="tick-y"``) on the same linear map as the stems
+    (``class="data-stem"`` circles, one per finite sample); x labels
+    (``class="tick-x"``) are decimated to at most ~10 to stay legible; the
+    envelope and the stems are clipped to the plot area.
+    """
     ml, mr, mt, mb = 45, 20, 32, 28
     pw, ph = width - ml - mr, height - mt - mb
-    if not n_indices or not values:
-        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="{_C.secondary}">Sin datos</text></svg>'
+    pts = [(int(n), float(y)) for n, y in zip(n_indices, values) if is_finite(n) and is_finite(y)]
+    if not pts:
+        return svg_empty(width, height)
+    dropped = min(len(n_indices), len(values)) - len(pts)
 
-    min_n, max_n = min(n_indices), max(n_indices)
+    ns = [n for n, _ in pts]
+    ys = [y for _, y in pts]
+    min_n, max_n = min(ns), max(ns)
     span_n = max(1, max_n - min_n)
-    min_y = min(0.0, min(values))
-    max_y = max(0.0, max(values))
+    min_y = min(0.0, min(ys))
+    max_y = max(0.0, max(ys))
     span_y = max(1e-6, max_y - min_y) * 1.15
 
     def sx(n: float) -> float:
@@ -177,34 +192,30 @@ def export_stem_svg(
     y0 = sy(0.0)
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:{_C.card}; font-family:sans-serif;">',
+        svg_clip_def("stem-clip", ml, mt, pw, ph),
         f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
-        f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{title}</text>',
+        f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{svg_text(title)}</text>',
         f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
     ]
-
-    # Horizontal zero baseline & grid lines
+    svg += svg_y_ticks(nice_ticks(min_y, max_y), sy, ml, ml + pw, color=_C.secondary, grid_color=_C.hairline)
     svg.append(f'<line x1="{ml}" y1="{y0:.1f}" x2="{ml + pw}" y2="{y0:.1f}" stroke="{_C.secondary}" stroke-width="1.2"/>')
 
-    # Y-axis ticks
-    for y_tick in (max_y, max_y / 2.0, 0.0, min_y / 2.0, min_y):
-        if abs(y_tick) > 1e-6 or y_tick == 0.0:
-            yp = sy(y_tick)
-            svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.7"/>')
-            svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="end">{y_tick:.2g}</text>')
+    x_ticks = [t for t in nice_ticks(min_n, max_n, 8) if float(t).is_integer()] or [min_n, max_n]
+    svg += svg_x_ticks(x_ticks, sx, mt, mt + ph, color=_C.secondary, grid_color=_C.hairline,
+                       labels=[str(int(t)) for t in x_ticks], grid=False)
 
+    svg.append('<g clip-path="url(#stem-clip)">')
     if envelope_curve:
-        xs, ys = envelope_curve
-        pts = " ".join(f"{sx(x):.1f},{sy(y):.1f}" for x, y in zip(xs, ys))
-        svg.append(f'<polyline points="{pts}" fill="none" stroke="{_rgba("error_ink", 0.7)}" stroke-dasharray="3,3" stroke-width="1.5"/>')
-
-    # Stems and points
-    for n, y in zip(n_indices, values):
+        xs, yv = envelope_curve
+        svg += svg_polylines(finite_runs(xs, yv), sx, sy,
+                             f'fill="none" stroke="{_rgba("error_ink", 0.7)}" stroke-dasharray="3,3" stroke-width="1.5"')
+    for n, y in pts:
         xn, yn = sx(n), sy(y)
         svg.append(f'<line x1="{xn:.1f}" y1="{y0:.1f}" x2="{xn:.1f}" y2="{yn:.1f}" stroke="{_C.accent}" stroke-width="1.8"/>')
-        svg.append(f'<circle cx="{xn:.1f}" cy="{yn:.1f}" r="4" fill="{_C.accent}" stroke="{_C.ground}" stroke-width="1"/>')
-        svg.append(f'<text x="{xn:.1f}" y="{mt + ph + 15:.1f}" fill="{_C.secondary}" font-size="8" text-anchor="middle">{n}</text>')
+        svg.append(f'<circle class="data-stem" cx="{xn:.1f}" cy="{yn:.1f}" r="4" fill="{_C.accent}" stroke="{_C.ground}" stroke-width="1"/>')
+    svg.append('</g>')
+    if dropped:
+        svg.append(f'<text class="note" x="{ml + pw:.1f}" y="22" fill="{_C.error_ink}" font-size="8" text-anchor="end">{dropped} muestra(s) no finitas omitidas</text>')
 
     svg.append("</svg>")
     return "\n".join(svg)
-
-
