@@ -149,9 +149,11 @@ class BodePlotWidget(QWidget):
         p.drawText(QRectF(plot_mag.right() - 80, plot_mag.top() + 4, 76, 14), int(Qt.AlignmentFlag.AlignRight), "|H(f)| [dB]")
 
         # 2. Phase or Group Delay Subplot
-        if self.show_group_delay and self.group_delay_samples:
-            min_gd = min(0.0, min(self.group_delay_samples) - 0.5)
-            max_gd = max(4.0, max(self.group_delay_samples) + 0.5)
+        gd_fin = finite_values(self.group_delay_samples or [])
+        if self.show_group_delay and gd_fin:
+            # NaN = undefined delay (zero/pole on the unit circle): gap in the curve
+            min_gd = min(0.0, min(gd_fin) - 0.5)
+            max_gd = max(4.0, max(gd_fin) + 0.5)
             span_gd = max(1.0, max_gd - min_gd)
 
             def sy_gd(g: float) -> float:
@@ -163,9 +165,10 @@ class BodePlotWidget(QWidget):
                 p.setPen(QPen(QColor(tk.hairline), 1, Qt.PenStyle.DashLine))
                 p.drawLine(QPointF(plot_pha.left(), y_zero_gd), QPointF(plot_pha.right(), y_zero_gd))
 
-            gd_pts = [QPointF(sx(f), sy_gd(g)) for f, g in zip(self.freqs, self.group_delay_samples)]
             p.setPen(QPen(_tok("success_ink"), 1.8))
-            p.drawPolyline(QPolygonF(gd_pts))
+            for run in finite_runs(self.freqs, self.group_delay_samples):
+                if len(run) >= 2:
+                    p.drawPolyline(QPolygonF([QPointF(sx(f), sy_gd(g)) for f, g in run]))
 
             # Y-axis ticks in samples
             p.setFont(QFont(p.font().family(), 7))
@@ -230,7 +233,7 @@ class BodePlotWidget(QWidget):
                     p.drawLine(QPointF(xp, plot_mag.top()), QPointF(xp, plot_mag.bottom()))
                     p.drawLine(QPointF(xp, plot_pha.top()), QPointF(xp, plot_pha.bottom()))
                     p.setPen(QColor(tk.secondary))
-                    lbl = f"10^{dec}" if dec != 0 else "1"
+                    lbl = f"10^{dec}"  # same format as the exporter (decade 0 = "10^0")
                     p.drawText(QRectF(xp - 20, plot_pha.bottom() + 4, 40, 16), int(Qt.AlignmentFlag.AlignCenter), lbl)
         else:
             for f_val in nice_ticks(min_f, min_f + span_f, 6):

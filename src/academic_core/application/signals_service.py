@@ -1292,6 +1292,58 @@ class SignalsService:
         return rls_filter(x, d, filter_len, forgetting_factor=forgetting_factor)
 
     @staticmethod
+    def learning_curve_mse(errors, window: int = 128) -> list:
+        """Curva de aprendizaje: MSE suavizada por ventana (SIG-GAP-01, renderer §19)."""
+        from academic_core.domain.signals.adaptive_filtering import learning_curve_mse
+        return learning_curve_mse(errors, window=window)
+
+    @staticmethod
+    def amplitude_estimation_mc(template, amplitude: float, sigma: float, n_trials: int, seed: int):
+        """Monte Carlo del estimador ML de amplitud (curva de error frente a la CRB)."""
+        from academic_core.domain.signals.parameter_estimation import amplitude_estimation_mc
+        return amplitude_estimation_mc(template, amplitude, sigma, n_trials, seed)
+
+    @staticmethod
+    def crlb_amplitude(template, sigma: float) -> float:
+        """Cota de Cramér-Rao de la amplitud."""
+        from academic_core.domain.signals.parameter_estimation import crlb_amplitude
+        return crlb_amplitude(template, sigma)
+
+    @staticmethod
+    def adaptive_lms_trajectory(x, d, filter_len: int, step_size: float, algorithm: str = "lms", snapshot_every: int = 1):
+        """LMS/NLMS con instantáneas de coeficientes (trayectoria sobre la superficie de error)."""
+        return lms_filter(x, d, filter_len, step_size, algorithm=algorithm, snapshot_every=snapshot_every)
+
+    @staticmethod
+    def error_surface(R, p, r_dd: float, levels, num_points: int = 128):
+        """Contornos J(w) = nivel de la superficie MSE de 2 coeficientes (error_surface)."""
+        from academic_core.domain.signals.error_surface import error_surface_contours
+        return error_surface_contours(R, p, r_dd, levels, num_points=num_points)
+
+    @staticmethod
+    def sample_mse_statistics(x, d, n_taps: int):
+        """(R, p, r_dd) muestrales con las convenciones del Wiener empírico."""
+        from academic_core.domain.signals.error_surface import sample_mse_statistics
+        return sample_mse_statistics(x, d, n_taps)
+
+    @staticmethod
+    def histogram_density(values, n_bins: int, lo: float, hi: float):
+        """Histograma normalizado como densidad (empirical_distribution)."""
+        from academic_core.domain.signals.empirical_distribution import histogram_density
+        return histogram_density(values, n_bins, lo, hi)
+
+    @staticmethod
+    def gaussian_pdf(x: float, mean: float, variance: float) -> float:
+        from academic_core.domain.signals.empirical_distribution import gaussian_pdf
+        return gaussian_pdf(x, mean, variance)
+
+    @staticmethod
+    def group_delay(b, a, num_points: int = 256):
+        """(F, τ_g [muestras], τ_p [muestras]) de B(z)/A(z) (biquad_sos.group_delay)."""
+        from academic_core.domain.signals.biquad_sos import group_delay
+        return group_delay(b, a, num_points=num_points)
+
+    @staticmethod
     def adaptive_noise_cancellation(primary, reference, filter_len: int, step_size: float = 0.2, algorithm: str = "nlms") -> AdaptiveFilterResult:
         """Cancelacion adaptativa de ruido con referencia."""
         return _adaptive_noise_cancellation(primary, reference, filter_len, step_size, algorithm=algorithm)

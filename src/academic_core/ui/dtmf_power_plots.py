@@ -110,7 +110,8 @@ class DTMFPowerPlotWidget(QWidget):
             p.drawLine(QPointF(ml, th_y), QPointF(ml + pw, th_y))
             p.setFont(QFont(p.font().family(), 7))
             p.setPen(QColor(f"{_C.warning_ink}"))
-            p.drawText(QRectF(ml + 4, th_y - 12, 100, 12), int(Qt.AlignmentFlag.AlignLeft), "Umbral")
+            # in the left margin: inside the plot the first bar covered it
+            p.drawText(QRectF(2, th_y - 6, ml - 4, 12), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), "Umbral")
 
         # Group separator line
         sep_x = ml + pw / 2.0
@@ -137,7 +138,9 @@ class DTMFPowerPlotWidget(QWidget):
                 p.setPen(QColor(tk.secondary))
                 p.drawText(QRectF(cx - col_w / 2.0, mt + ph + 4, col_w, 14), int(Qt.AlignmentFlag.AlignCenter), f"{int(f)}")
                 continue
-            bar_h = max(2.0, (mag / max_val) * ph)
+            # Proportional height, no minimum: a zero power draws no bar (a 2 px
+            # floor made P = 0 look like P ≈ 0.01; SIG-GAP-01, 2026-12-18).
+            bar_h = max(0.0, (mag / max_val) * ph)
             by = mt + ph - bar_h
 
             is_active = (i < 4 and f == best_low_f and mag >= self.threshold) or (i >= 4 and f == best_high_f and mag >= self.threshold)
@@ -148,9 +151,10 @@ class DTMFPowerPlotWidget(QWidget):
                 fill_col = QColor(f"{_C.field}")
                 border_col = QColor(f"{_C.hairline}")
 
-            p.fillRect(QRectF(cx - bar_w / 2.0, by, bar_w, bar_h), fill_col)
-            p.setPen(QPen(border_col, 1))
-            p.drawRect(QRectF(cx - bar_w / 2.0, by, bar_w, bar_h))
+            if bar_h > 0.0:
+                p.fillRect(QRectF(cx - bar_w / 2.0, by, bar_w, bar_h), fill_col)
+                p.setPen(QPen(border_col, 1))
+                p.drawRect(QRectF(cx - bar_w / 2.0, by, bar_w, bar_h))
 
             # Value text on top
             if mag > 0.005:

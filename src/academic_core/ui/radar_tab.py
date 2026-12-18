@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import List
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QComboBox,
     QDoubleSpinBox,
     QGroupBox,
     QHBoxLayout,
@@ -18,6 +19,9 @@ from PySide6.QtWidgets import (
 from academic_core.ui.workspace import Tabs
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.signals.stft import compute_spectrogram
+from academic_core.ui.xy_curve_plots import XYCurvePlotWidget
+from academic_core.ui.signals_curve_specs import welch_psd_spec
+from academic_core.ui.signals_plot_common import SPECTROGRAM_COLORMAPS
 from academic_core.ui.signals_plots import (
     CorrelationRadarPlotWidget,
     SpectrogramPlotWidget,
@@ -53,6 +57,14 @@ class RadarTabMixin:
         self.spin_radar_fs.setValue(100.0)
         ctrl_lay.addWidget(self.spin_radar_fs)
 
+        # §19.2 (SIG-GAP-01): colour-map alternatives for the spectrogram.
+        ctrl_lay.addWidget(QLabel("Mapa de color del espectrograma:"))
+        self.combo_spec_cmap = QComboBox()
+        self.combo_spec_cmap.setAccessibleName("Mapa de color del espectrograma")
+        for key, (label, _fn) in SPECTROGRAM_COLORMAPS.items():
+            self.combo_spec_cmap.addItem(label, key)
+        ctrl_lay.addWidget(self.combo_spec_cmap)
+
         btn_radar = QPushButton("Simular eco y detección de retardo")
         btn_radar.setProperty("class", "primary")
         btn_radar.clicked.connect(self._run_radar_detection)
@@ -66,6 +78,12 @@ class RadarTabMixin:
         self.plot_spectrogram = SpectrogramPlotWidget("Espectrograma STFT del Eco Radar")
         self.graph_tabs_radar.addTab(self.plot_radar, "Correlación r_xy[τ]")
         self.graph_tabs_radar.addTab(self.plot_spectrogram, "Espectrograma STFT")
+        self.combo_spec_cmap.currentIndexChanged.connect(
+            lambda _i: self.plot_spectrogram.set_colormap(self.combo_spec_cmap.currentData())
+        )
+        # §19 (SIG-GAP-01): Welch PSD of the received echo.
+        self.plot_radar_psd = XYCurvePlotWidget("PSD del eco recibido (Welch)")
+        self.graph_tabs_radar.addTab(self.plot_radar_psd, "PSD Welch")
 
         self.txt_radar_res = QTextBrowser()
         right_splitter.addWidget(self.graph_tabs_radar)
@@ -134,6 +152,10 @@ class RadarTabMixin:
                 peak_delay=report.sample_delay,
                 threshold=th_val,
             )
+
+        if hasattr(self, "plot_radar_psd"):
+            seg = max(8, min(32, len(rx_vals) // 2))
+            self.plot_radar_psd.set_spec(welch_psd_spec(self.svc.estimate_psd_welch(rx, segment_length=seg)))
 
         if hasattr(self, "plot_spectrogram"):
             spec_data = compute_spectrogram(rx, window_length=min(16, len(rx_vals)), hop_size=4)

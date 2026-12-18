@@ -16,6 +16,9 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from academic_core.ui.workspace import Tabs
+from academic_core.ui.xy_curve_plots import XYCurvePlotWidget
+from academic_core.ui.signals_curve_specs import ber_vs_snr_spec, iq_time_spec, snr_grid
 from academic_core.ui.signals_plots import (
     StemPlotWidget,
 )
@@ -51,8 +54,15 @@ class OfdmTabMixin:
         ctrl_lay.addStretch(1)
         right = QSplitter(Qt.Orientation.Vertical)
         self.plot_ofdm = StemPlotWidget("|Forma de onda OFDM| (primeros simbolos)")
+        # §19 (SIG-GAP-01): complex I/Q trace in time and BER against SNR.
+        self.plot_ofdm_iq = XYCurvePlotWidget("Forma de onda OFDM compleja I/Q")
+        self.plot_ofdm_ber = XYCurvePlotWidget("BER OFDM frente a SNR")
+        self.graph_tabs_ofdm = Tabs()
+        self.graph_tabs_ofdm.addTab(self.plot_ofdm, "|x[n]|")
+        self.graph_tabs_ofdm.addTab(self.plot_ofdm_iq, "I/Q en el tiempo")
+        self.graph_tabs_ofdm.addTab(self.plot_ofdm_ber, "BER vs SNR")
         self.txt_ofdm_res = QTextBrowser()
-        right.addWidget(self.plot_ofdm)
+        right.addWidget(self.graph_tabs_ofdm)
         right.addWidget(self.txt_ofdm_res)
         right.setStretchFactor(0, 1)
         right.setStretchFactor(1, 1)
@@ -74,6 +84,13 @@ class OfdmTabMixin:
             wave = self.svc.ofdm_modulate(syms, 4)
             mags = [abs(v) for v in wave[:256]]
             self.plot_ofdm.set_discrete_series("|wave|", list(range(len(mags))), mags)
+            self.plot_ofdm_iq.set_spec(iq_time_spec(wave[:256]))
+            snrs = snr_grid(0.0, 30.0, 5.0)
+            bers = [self.svc.simulate_ofdm_ber(kind=kind, n_sub=64, cp_len=16, channel_taps=[1.0, 0.4j, 0.2],
+                                               snr_db=v, n_symbols=40, seed=5, csi=csi).ber for v in snrs]
+            self.plot_ofdm_ber.set_spec(ber_vs_snr_spec(
+                snrs, bers, f"OFDM {kind}, CSI={csi}",
+                status="64 subport., CP 16, canal [1, 0.4j, 0.2] · 40 símbolos, semilla 5"))
             self.txt_ofdm_res.setHtml(
                 "<b>OFDM " + html.escape(kind) + "</b> SNR=" + html.escape(str(snr)) + " dB, CSI=" + html.escape(csi) + "<br/>"
                 + "BER=" + html.escape(f"{result.ber:.5f}") + ", SER=" + html.escape(f"{result.ser:.5f}") + ", PAPR medio=" + html.escape(f"{result.papr_mean_db:.2f}") + " dB<br/>"

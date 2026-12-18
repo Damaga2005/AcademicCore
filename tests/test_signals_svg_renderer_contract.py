@@ -50,6 +50,7 @@ from academic_core.ui.smith_chart_plots import export_smith_chart_svg
 from academic_core.ui.spectrogram_plots import export_spectrogram_svg
 from academic_core.ui.fdm_spectrum_plots import export_fdm_spectrum_svg
 from academic_core.ui.ber_waterfall_plots import export_ber_waterfall_svg
+from academic_core.ui.xy_curve_plots import CurvePlotSpec, RefLine, curve_series, export_xy_curves_svg
 
 NAN = float("nan")
 INF = float("inf")
@@ -769,11 +770,15 @@ CONSUMER_CASES = {
     "spectrogram": lambda: export_spectrogram_svg([0, 1], [0, 10], [[0, -10], [-5, -15]], layout="freq_time"),
     "fdm": lambda: export_fdm_spectrum_svg([("A", 10.0, 2.0), ("B", 20.0, 2.0)]),
     "ber": lambda: export_ber_waterfall_svg({"BPSK": ([0, 5, 10], [0.08, 6e-3, 4e-6], "#1f77b4")}),
+    "xy_curves": lambda: export_xy_curves_svg(CurvePlotSpec(
+        "ROC", "P_FA", "P_D", (curve_series("ROC", [0.0, 0.1, 0.5, 1.0], [0.0, 0.6, 0.9, 1.0], markers=True),
+                               curve_series("Azar", [0.0, 1.0], [0.0, 1.0])),
+        x_range=(0.0, 1.0), y_range=(0.0, 1.0), ref_lines=(RefLine("y", 0.5, "ref"),))),
 }
 
 
-def test_consumer_inventory_covers_all_seventeen_exporters():
-    assert len(CONSUMER_CASES) == 17
+def test_consumer_inventory_covers_all_eighteen_exporters():
+    assert len(CONSUMER_CASES) == 18
 
 
 @pytest.mark.parametrize("name", sorted(CONSUMER_CASES))

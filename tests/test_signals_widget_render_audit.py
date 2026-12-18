@@ -69,6 +69,7 @@ def _cases():
     from academic_core.ui.dtmf_power_plots import DTMFPowerPlotWidget
     from academic_core.ui.gibbs_oscilloscope_plots import GibbsOscilloscopeWidget
     from academic_core.ui.convolution_regime_plots import ConvolutionRegimesPlotWidget
+    from academic_core.ui.xy_curve_plots import XYCurvePlotWidget, CurvePlotSpec, RefLine, curve_series
 
     f_log = [10 ** (k / 10) for k in range(0, 31)]
     mag = [-20 * math.log10(math.sqrt(1 + (f / 100.0) ** 2)) for f in f_log]
@@ -191,6 +192,15 @@ def _cases():
             "empty": lambda w: w.set_empty(),
             "nonfinite": lambda w: w.set_powers({697.0: NAN}, {1209.0: INF}, None, NAN, False),
         }),
+        "XYCurve": (lambda: XYCurvePlotWidget("Curva"), {
+            "normal": lambda w: w.set_spec(CurvePlotSpec(
+                "Aprendizaje", "n [muestras]", "MSE", (curve_series("NLMS", range(50), [0.01 + math.exp(-k / 8) for k in range(50)]),
+                                                     curve_series("RLS", range(50), [0.01 + math.exp(-k / 3) for k in range(50)])),
+                y_log=True, ref_lines=(RefLine("y", 0.01, "J_min"),))),
+            "empty": lambda w: w.set_spec(CurvePlotSpec("Vacía", "x", "y")),
+            "nonfinite": lambda w: w.set_spec(CurvePlotSpec(
+                "NaN", "x", "y", (curve_series("s", [0, 1, 2, 3], [1.0, NAN, INF, -1.0]),), y_log=True)),
+        }),
     }
 
 
@@ -199,7 +209,7 @@ CASE_NAMES = [
     "FrequencyResponse", "SamplingSpectrum", "Bode", "WindowedSpectrum", "Quantization",
     "FDMSpectrum", "CorrelationRadar", "Spectrogram", "AudioSpectrum", "HarmonicBar",
     "Constellation", "EyeDiagram", "BERWaterfall", "SmithChart", "SParameter", "LinkBudget",
-    "DTMFPower",
+    "DTMFPower", "XYCurve",
 ]
 
 
@@ -243,8 +253,8 @@ def render(qapp, factory, setter, mode, settings, size=(560, 300)):
     return img, errors, T.current_tokens()
 
 
-def test_inventory_has_all_22_widgets():
-    assert len(CASE_NAMES) == 22 and set(CASE_NAMES) == set(_cases())
+def test_inventory_has_all_23_widgets():
+    assert len(CASE_NAMES) == 23 and set(CASE_NAMES) == set(_cases())
 
 
 @pytest.mark.parametrize("mode", ["light", "dark"])

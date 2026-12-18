@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 import html
+import math
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDoubleSpinBox,
@@ -17,6 +18,9 @@ from PySide6.QtWidgets import (
 from academic_core.ui.signals_plots import (
     StemPlotWidget,
 )
+from academic_core.ui.workspace import Tabs
+from academic_core.ui.xy_curve_plots import XYCurvePlotWidget
+from academic_core.ui.signals_curve_specs import estimator_error_spec, histogram_spec, roc_curve_spec, roc_operating_point, snr_grid
 
 
 class StochasticTabMixin:
@@ -45,8 +49,18 @@ class StochasticTabMixin:
         ctrl_lay.addStretch(1)
         right = QSplitter(Qt.Orientation.Vertical)
         self.plot_stochastic = StemPlotWidget("Proceso AR(1) y autocorrelacion (teoria vs estimada)")
+        # §19 curve plots (SIG-GAP-01): ROC of the binary detector and the
+        # ML amplitude estimator's variance against the CRB.
+        self.plot_stochastic_roc = XYCurvePlotWidget("Curva ROC del detector óptimo")
+        self.plot_stochastic_crb = XYCurvePlotWidget("Varianza del estimador frente a la CRB")
+        self.graph_tabs_stochastic = Tabs()
+        self.graph_tabs_stochastic.addTab(self.plot_stochastic, "Proceso y autocorrelación")
+        self.graph_tabs_stochastic.addTab(self.plot_stochastic_roc, "ROC")
+        self.graph_tabs_stochastic.addTab(self.plot_stochastic_crb, "Error vs CRB")
+        self.plot_stochastic_hist = XYCurvePlotWidget("Histograma del proceso AR(1)")
+        self.graph_tabs_stochastic.addTab(self.plot_stochastic_hist, "Histograma")
         self.txt_stochastic_res = QTextBrowser()
-        right.addWidget(self.plot_stochastic)
+        right.addWidget(self.graph_tabs_stochastic)
         right.addWidget(self.txt_stochastic_res)
         right.setStretchFactor(0, 1)
         right.setStretchFactor(1, 1)
@@ -64,6 +78,28 @@ class StochasticTabMixin:
             self.plot_stochastic.set_discrete_series("AR(1)", list(range(len(series))), series)
             self.plot_stochastic.add_series("r teoria", scene.autocorr_lags, scene.autocorr_theory)
             self.plot_stochastic.add_series("r sesgada", scene.autocorr_lags, scene.autocorr_biased)
+            pfa_grid = [10 ** (-4 + 4 * k / 40) for k in range(40)] + [0.5 + 0.49 * k / 10 for k in range(1, 11)]
+            roc = self.svc.roc_binary([0.0] * 8, [1.0] * 8, sigma, sorted(set(pfa_grid)))
+            self.plot_stochastic_roc.set_spec(roc_operating_point(roc_curve_spec(
+                roc, status=f"8 muestras, σ={sigma:.3g}: Pd={perf.pd:.3f} @ Pfa={perf.pfa:.3f}"), perf.pfa, perf.pd))
+            # §19.2 histogram: AR(1) samples against N(0, σ_w²/(1-a²)) (stationary variance)
+            samples = self.svc.generate_ar1(a, 1.0, 8192, seed=12345)
+            var = 1.0 / (1.0 - a * a)
+            half = 4.0 * math.sqrt(var)
+            hist = self.svc.histogram_density(samples, 40, -half, half)
+            xs_th = [-half + 2 * half * k / 200 for k in range(201)]
+            self.plot_stochastic_hist.set_spec(histogram_spec(
+                hist, (xs_th, [self.svc.gaussian_pdf(v, 0.0, var) for v in xs_th], f"N(0, {var:.3g}) teórica"),
+                title="Histograma del proceso AR(1)", x_label="x[n]", status=f"a={a:g}, σ_w=1 · 8192 muestras, semilla 12345"))
+            template = [1.0] * 8
+            snrs = snr_grid(-10.0, 20.0, 5.0)
+            mc_var, crb = [], []
+            for snr in snrs:
+                sig_n = math.sqrt(1.0 / 10 ** (snr / 10.0))  # SNR = A²/σ² per sample, A = 1
+                mc_var.append(self.svc.amplitude_estimation_mc(template, 1.0, sig_n, 400, seed=7).variance)
+                crb.append(self.svc.crlb_amplitude(template, sig_n))
+            self.plot_stochastic_crb.set_spec(estimator_error_spec(
+                snrs, mc_var, crb, status="ML de amplitud, 8 muestras · MC 400 ensayos, semilla 7"))
             self.txt_stochastic_res.setHtml(
                 "<b>Escena AR(1)</b> a=" + html.escape(str(a)) + "<br/>"
                 + "r[1] teoria=" + html.escape(f"{scene.autocorr_theory[1]:.4f}") + " estimada (sesgada)=" + html.escape(f"{scene.autocorr_biased[1]:.4f}") + "<br/>"

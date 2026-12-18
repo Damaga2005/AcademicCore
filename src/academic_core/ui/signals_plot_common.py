@@ -27,21 +27,114 @@ def _rgba(name: str, alpha: float) -> str:
     return f"rgba({c.red()},{c.green()},{c.blue()},{alpha:g})"
 
 
-def _colormap_inferno(val: float) -> QColor:
-    """Perceptual thermal colormap (val in [0.0, 1.0])."""
+def _rgb_inferno(val: float):
+    """Continuous RGB (floats, 0..255) of the thermal map; see ``_colormap_inferno``."""
     v = max(0.0, min(1.0, val))
     if v < 0.25:
         t = v / 0.25
-        return QColor(int(15 + 40 * t), int(10 + 20 * t), int(50 + 120 * t))
+        return (15 + 40 * t, 10 + 20 * t, 50 + 120 * t)
     elif v < 0.5:
         t = (v - 0.25) / 0.25
-        return QColor(int(55 + 130 * t), int(30 + 30 * t), int(170 - 70 * t))
+        return (55 + 130 * t, 30 + 30 * t, 170 - 70 * t)
     elif v < 0.75:
         t = (v - 0.5) / 0.25
-        return QColor(int(185 + 50 * t), int(60 + 80 * t), int(100 - 80 * t))
+        return (185 + 50 * t, 60 + 80 * t, 100 - 80 * t)
     else:
         t = (v - 0.75) / 0.25
-        return QColor(int(235 + 20 * t), int(140 + 100 * t), int(20 + 180 * t))
+        return (235 + 20 * t, 140 + 100 * t, 20 + 180 * t)
+
+
+def _colormap_inferno(val: float) -> QColor:
+    """Perceptual thermal colormap (val in [0.0, 1.0])."""
+    return QColor(*(int(c) for c in _rgb_inferno(val)))
+
+
+def _srgb_to_linear(c: float) -> float:
+    c = c / 255.0
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def _linear_to_srgb(x: float) -> float:
+    x = max(0.0, min(1.0, x))
+    return 255.0 * (12.92 * x if x <= 0.0031308 else 1.055 * x ** (1 / 2.4) - 0.055)
+
+
+def _anchor_rgb(anchors, val: float):
+    """Continuous RGB between ``(v, (r, g, b))`` anchors, interpolated in
+    linear light: relative luminance is linear in ``v`` inside each segment,
+    hence monotonic whenever the anchors' luminances increase."""
+    v = max(0.0, min(1.0, val))
+    for (v0, c0), (v1, c1) in zip(anchors, anchors[1:]):
+        if v <= v1:
+            t = (v - v0) / (v1 - v0)
+            out = []
+            for a, b in zip(c0, c1):
+                la, lb = _srgb_to_linear(a), _srgb_to_linear(b)
+                out.append(_linear_to_srgb(la + (lb - la) * t))
+            return tuple(out)
+    return tuple(float(c) for c in anchors[-1][1])
+
+
+
+# Selectable spectrogram colour maps (SIG-GAP-01 §19.2 "alternativas de
+# color", 2026-12-18).  Each map takes v in [0, 1] and returns a QColor; its
+# continuous form has relative luminance increasing monotonically with v
+# (checked by tests; the 8-bit output may dip by less than its own rounding
+# error), so the
+# heat map stays readable in grey-scale prints and for colour-vision
+# deficiencies.  "inferno" is the pre-existing hand-tuned thermal ramp
+# (unchanged); "viridis" interpolates in linear light between five anchor
+# colours of matplotlib's viridis (an approximation, not the 256-entry
+# table); "grises" is a linear grey ramp.
+_VIRIDIS_ANCHORS = (
+    (0.00, (0x44, 0x01, 0x54)),
+    (0.25, (0x3B, 0x52, 0x8B)),
+    (0.50, (0x21, 0x91, 0x8C)),
+    (0.75, (0x5E, 0xC9, 0x62)),
+    (1.00, (0xFD, 0xE7, 0x25)),
+)
+
+
+def _rgb_viridis(val: float):
+    return _anchor_rgb(_VIRIDIS_ANCHORS, val)
+
+
+def _colormap_viridis(val: float) -> QColor:
+    """Approximate viridis (val in [0.0, 1.0]); see ``_VIRIDIS_ANCHORS``."""
+    return QColor(*(int(round(c)) for c in _rgb_viridis(val)))
+
+
+def _rgb_grey(val: float):
+    g = 255.0 * max(0.0, min(1.0, val))
+    return (g, g, g)
+
+
+def _colormap_grey(val: float) -> QColor:
+    """Linear grey ramp, black (0) to white (1)."""
+    return QColor(*(int(round(c)) for c in _rgb_grey(val)))
+
+
+# key -> (display label, QColor map, continuous float-RGB map)
+SPECTROGRAM_COLORMAPS = {
+    "inferno": ("Inferno", _colormap_inferno),
+    "viridis": ("Viridis", _colormap_viridis),
+    "grises": ("Grises", _colormap_grey),
+}
+SPECTROGRAM_COLORMAPS_CONTINUOUS = {
+    "inferno": _rgb_inferno,
+    "viridis": _rgb_viridis,
+    "grises": _rgb_grey,
+}
+
+
+def spectrogram_colormap(name: str):
+    """Return ``(display_label, fn)`` for a colour-map key; ValueError if unknown."""
+    try:
+        return SPECTROGRAM_COLORMAPS[name]
+    except KeyError:
+        raise ValueError(
+            f"mapa de color desconocido {name!r}; opciones: {sorted(SPECTROGRAM_COLORMAPS)}"
+        ) from None
 
 
 

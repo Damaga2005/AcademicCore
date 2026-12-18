@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Second, full-SVG-1.1 consumer for the 17 SignalsLab exporters (SIG-GAP-02).
+"""Second, full-SVG-1.1 consumer for the 18 SignalsLab exporters (SIG-GAP-02).
 
 Qt's ``QSvgRenderer`` (``test_signals_svg_renderer_contract``) implements
 SVG Tiny 1.2: it ignores ``clipPath`` and rejects nested ``<svg>``, so it
@@ -131,3 +131,43 @@ def test_chromium_draws_portable_and_clipped(browser_render, name):
                 continue
             bad = [y for y in range(int(cy) + 2, int(cy + ch) - 2, 2) if px(x, y) != card]
             assert not bad, f"{name}/{mode}: datos fuera del recorte '{cid}' en x={x}, y={bad[:3]}"
+
+
+def test_chromium_draws_every_ui_exported_widget_svg(qapp, tmp_path):
+    """SVG written by the UI action «Exportar SVG…» (QSvgGenerator) for one
+    widget of each of the 23 plot types, drawn by Chromium."""
+    from PySide6.QtCore import QSize
+    from PySide6.QtGui import QColor, QImage
+    from academic_core.ui.plot_svg_export import widget_to_svg
+    from academic_core.ui.signals_lab import SignalsLabPanel
+
+    panel = SignalsLabPanel()
+    seen, html, y, layout = set(), [], 0, {}
+    for w in panel.svg_export_widgets:
+        name = type(w).__name__
+        if name in seen:
+            continue
+        seen.add(name)
+        svg = widget_to_svg(w, QSize(560, 300))
+        vb = [float(v) for v in ET.fromstring(svg.encode("utf-8")).get("viewBox").split()]
+        ww, hh = int(vb[2]), int(vb[3])
+        assert (ww, hh) == (w.width(), w.height()), f"{name}: viewBox ≠ tamaño pintado"
+        (tmp_path / f"{name}.svg").write_text(svg, encoding="utf-8")
+        html.append(f'<img src="{name}.svg" style="position:absolute;left:0;top:{y}px;width:{ww}px;height:{hh}px">')
+        layout[name] = (y, ww, hh)
+        y += hh + 10
+    assert len(seen) == 23
+    page = tmp_path / "page.html"
+    page.write_text('<html><body style="margin:0;background:#ff00ff">' + "".join(html) + "</body></html>", encoding="utf-8")
+    png = tmp_path / "shot.png"
+    subprocess.run([CHROME, "--headless", "--no-sandbox", "--disable-gpu", "--hide-scrollbars",
+                    "--force-device-scale-factor=1", f"--window-size={max(v[1] for v in layout.values()) + 20},{y}",
+                    "--allow-file-access-from-files", f"--screenshot={png}", page.as_uri()],
+                   check=True, capture_output=True, timeout=120)
+    img = QImage(str(png))
+    assert not img.isNull()
+    for name, (y0, ww, hh) in layout.items():
+        px = [QColor.fromRgba(img.pixel(x, y0 + yy)).getRgb()[:3] for x in range(0, ww, 6) for yy in range(0, hh, 6)]
+        magenta = sum(1 for c in px if c == (255, 0, 255)) / len(px)
+        assert len(set(px)) > 4, f"{name}: Chromium no dibuja el SVG exportado"
+        assert magenta < 0.05, f"{name}: {magenta:.0%} del área sin pintar (fondo de la página visible)"

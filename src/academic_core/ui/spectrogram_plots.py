@@ -18,7 +18,8 @@ from academic_core.ui.signals_plot_common import (  # svg_helpers_marker
     clamp, nice_ticks, fmt_tick, svg_y_ticks, svg_x_ticks, svg_empty,
 )
 from academic_core.ui.theme import current_tokens
-from academic_core.ui.signals_plot_common import _colormap_inferno
+from academic_core.ui.signals_plot_common import _colormap_inferno  # noqa: F401 (compat)
+from academic_core.ui.signals_plot_common import SPECTROGRAM_COLORMAPS, spectrogram_colormap
 
 # ---------------------------------------------------------------------------
 # 11. SpectrogramPlotWidget (2D Time-Frequency STFT Heatmap)
@@ -33,8 +34,15 @@ class SpectrogramPlotWidget(QWidget):
         self.times: List[float] = []
         self.freqs: List[float] = []
         self.matrix_db: List[List[float]] = []  # shape: [n_freqs, n_times]
+        self.colormap = "inferno"
         self.setMinimumHeight(200)
         self.setAccessibleName(title)
+
+    def set_colormap(self, name: str) -> None:
+        """Select the heat-map colours: ``inferno`` (default), ``viridis`` or ``grises``."""
+        spectrogram_colormap(name)  # validates
+        self.colormap = name
+        self.update()
 
     def set_spectrogram(
         self,
@@ -92,7 +100,8 @@ class SpectrogramPlotWidget(QWidget):
         p.setPen(QPen(QColor(tk.hairline), 1))
         p.drawRoundedRect(badge_rect, 4.0, 4.0)
         p.setPen(QColor(tk.accent))
-        p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), f"Malla STFT: {n_t}×{n_f} (Inferno)")
+        cmap_label, cmap = spectrogram_colormap(self.colormap)
+        p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), f"Malla STFT: {n_t}×{n_f} ({cmap_label})")
 
         # Render thermal image
         img = QImage(n_t, n_f, QImage.Format.Format_RGB32)
@@ -109,7 +118,7 @@ class SpectrogramPlotWidget(QWidget):
                 val_db = self.matrix_db[row_idx][col_idx]
                 if is_finite(val_db):
                     norm_val = clamp((val_db - min_db) / 80.0, 0.0, 1.0)
-                    colr = _colormap_inferno(norm_val)
+                    colr = cmap(norm_val)
                 else:
                     colr = nan_col
                 # Lowest frequency at the bottom row
@@ -141,11 +150,16 @@ class SpectrogramPlotWidget(QWidget):
             p.drawText(QRectF(xp - 22, plot.bottom() + 4, 44, 16), int(Qt.AlignmentFlag.AlignCenter), fmt_tick(t_val) + "s")
 
         # Colorbar on right
+        # One opaque pixel row per level (an image, like the heat map): the
+        # former 1-px antialiased lines straddled two pixel rows and let ~25 %
+        # of the card background through, so the bar did not show the map's
+        # colours (regression: test_signals_spectrogram_colormaps).
         cbar_rect = QRectF(plot.right() + 8, plot.top(), 12, plot.height())
-        for y_pix in range(int(plot.height())):
-            frac = 1.0 - (y_pix / float(plot.height()))
-            p.setPen(QPen(_colormap_inferno(frac), 1))
-            p.drawLine(QPointF(cbar_rect.left(), plot.top() + y_pix), QPointF(cbar_rect.right(), plot.top() + y_pix))
+        n_rows = max(1, int(plot.height()))
+        cbar_img = QImage(1, n_rows, QImage.Format.Format_RGB32)
+        for y_pix in range(n_rows):
+            cbar_img.setPixelColor(0, y_pix, cmap(1.0 - y_pix / float(n_rows)))
+        p.drawImage(cbar_rect, cbar_img)
 
         p.setPen(QPen(QColor(tk.hairline), 1))
         p.setBrush(Qt.BrushStyle.NoBrush)
@@ -214,8 +228,12 @@ def export_spectrogram_svg(
     height: int = 250,
     layout: str = "auto",
     dynamic_range_db: float = 80.0,
+    colormap: str = "inferno",
 ) -> str:
     """Generate scalable vector SVG for 2D STFT spectrogram heatmap.
+
+    ``colormap`` selects ``inferno`` (default), ``viridis`` or ``grises``
+    (all with monotonic luminance); unknown names raise ValueError.
 
     Contract (SIG-GAP-02): orientation from :func:`orient_spectrogram`
     (explicit ``layout`` recommended); axes span the cell edges so every
@@ -226,6 +244,7 @@ def export_spectrogram_svg(
     (``class="cell-nan"``) and counted in a note instead of taking the
     hottest colour; cells are ``class="cell"`` with ``data-db``.
     """
+    cmap_label, cmap = spectrogram_colormap(colormap)
     ml, mr, mt, mb = 56, 56, 34, 28
     pw, ph = width - ml - mr, height - mt - mb
     mat = orient_spectrogram(times, freqs, matrix_db, layout) if times and freqs and matrix_db else None
@@ -256,7 +275,7 @@ def export_spectrogram_svg(
         f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
         f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{svg_text(title)}</text>',
         f'<rect x="{width - 215}" y="8" width="205" height="18" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
-        f'<text x="{width - 112}" y="21" fill="{_C.accent}" font-size="8.5" font-weight="bold" text-anchor="middle">Malla STFT: {nt}×{nf} (Inferno)</text>',
+        f'<text x="{width - 112}" y="21" fill="{_C.accent}" font-size="8.5" font-weight="bold" text-anchor="middle">Malla STFT: {nt}×{nf} ({cmap_label})</text>',
         '<g clip-path="url(#spec-clip)">',
     ]
     # Cell edges: midpoints between sorted neighbouring centres.
@@ -276,7 +295,7 @@ def export_spectrogram_svg(
             y0, y1 = sy(fb), sy(fa)
             if is_finite(val):
                 norm = clamp((val - min_db) / rng, 0.0, 1.0)
-                col = _colormap_inferno(norm)
+                col = cmap(norm)
                 fill = f"#{col.red():02x}{col.green():02x}{col.blue():02x}"
                 cls = f'class="cell" data-db="{float(val)!r}"'
             else:
@@ -287,11 +306,13 @@ def export_spectrogram_svg(
 
     cbar_x = ml + pw + 8
     cbar_w = 12
+    # Opaque abutting 1-unit rows (class="cbar"): stroked 1-px lines centred
+    # on integer y straddled two pixel rows and let the background through.
     for y_pix in range(int(ph)):
         frac = 1.0 - (y_pix / float(ph))
-        col = _colormap_inferno(frac)
+        col = cmap(frac)
         hex_col = f"#{col.red():02x}{col.green():02x}{col.blue():02x}"
-        svg.append(f'<line x1="{cbar_x}" y1="{mt + y_pix}" x2="{cbar_x + cbar_w}" y2="{mt + y_pix}" stroke="{hex_col}" stroke-width="1"/>')
+        svg.append(f'<rect class="cbar" x="{cbar_x}" y="{mt + y_pix}" width="{cbar_w}" height="1.05" fill="{hex_col}"/>')
     svg.append(f'<rect x="{cbar_x}" y="{mt}" width="{cbar_w}" height="{ph}" fill="none" stroke="{_C.hairline}" stroke-width="1"/>')
     svg.append(f'<text x="{cbar_x + cbar_w / 2.0:.1f}" y="{mt - 4}" fill="{_C.secondary}" font-size="7" font-weight="bold" text-anchor="middle">dB</text>')
     for db_val in nice_ticks(min_db, max_db, 4):

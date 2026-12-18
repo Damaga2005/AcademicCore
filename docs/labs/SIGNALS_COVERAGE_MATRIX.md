@@ -3,7 +3,7 @@
 **Fecha de verificacion:** ejecucion local de la suite de señales sobre esta rama
 (`python -m pytest tests -k "test_signals or test_circuits_trs2" -q`, QT offscreen para UI):
 **520 tests, 0 fallos, 0 errores, 2 skipped** (conteo JUnit), salida limpia en ~43 s tras la auditoria de rendimiento (correccion de la tolerancia de la fraccion continua en comms.metrics, cache de pulsos/taps del ojo y gram de Wiener por prefijos de retardo; la suite SIGUE pasando sin SciPy por los importorskip).
-> **Actualización 2026-12-18 (rama `claude/modest-heisenberg-2ash32`, ejecución local, sin CI):** el mismo comando da **1027 tests, 0 fallos, 0 errores, 3 skips**. El aumento se debe a la auditoría de renderers SIG-GAP-01/02 (`test_signals_svg_renderer_contract.py`, `test_signals_widget_render_audit.py`, `test_signals_svg_browser_consumer.py`). Evidencia y límites en [SIGNALS_RENDERER_AUDIT.md](SIGNALS_RENDERER_AUDIT.md). La cifra de 520 de arriba es histórica.
+> **Actualización 2026-12-18 (rama `claude/modest-heisenberg-2ash32`, ejecución local, sin CI):** el mismo comando da **1271 tests, 0 fallos, 0 errores, 3 skips** (3 skips de colección ajenos a Signals). El aumento se debe a la auditoría de renderers SIG-GAP-01/02 (`test_signals_svg_renderer_contract.py`, `test_signals_widget_render_audit.py`, `test_signals_svg_browser_consumer.py`, `test_signals_curve_renderers.py`, `test_signals_widget_label_inversion.py`, `test_signals_spectrogram_colormaps.py`). Evidencia y límites en [SIGNALS_RENDERER_AUDIT.md](SIGNALS_RENDERER_AUDIT.md). La cifra de 520 de arriba es histórica.
 
 Esta matriz distingue *implementado y contrastado en tests nombrados* de
 *oraculo analitico independiente* (formula cerrada, fuerza bruta, SciPy/NumPy si estan

@@ -116,3 +116,7 @@ class SignalsLabPanel(SamplingTabMixin, LtiZplaneTabMixin, ConvolutionTabMixin, 
         self._run_transforms()
         self._run_ofdm()
         self._run_sync_sensors()
+
+        # SIG-GAP-01: exportación vectorial (SVG) desde la UI en cada gráfica.
+        from academic_core.ui.plot_svg_export import install_svg_export
+        self.svg_export_widgets = install_svg_export(self)

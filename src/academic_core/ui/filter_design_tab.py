@@ -23,6 +23,8 @@ from academic_core.domain.signals.errors import SignalsError
 from academic_core.domain.signals.spectrum import compute_spectrum
 from academic_core.domain.signals.template import FilterTemplate, FilterType
 from academic_core.domain.signals.windows import WindowKind, get_window_samples
+from academic_core.ui.xy_curve_plots import XYCurvePlotWidget
+from academic_core.ui.signals_curve_specs import group_delay_spec
 from academic_core.ui.signals_plots import (
     FrequencyResponsePlotWidget,
     WindowedSpectrumPlotWidget,
@@ -79,6 +81,9 @@ class FilterDesignTabMixin:
         self.plot_window_spec = WindowedSpectrumPlotWidget("Lectura Espectral de Ventana (Lóbulos y Atenuación)")
         self.graph_tabs_filter.addTab(self.plot_filter, "Plantilla |H(F)|")
         self.graph_tabs_filter.addTab(self.plot_window_spec, "Ventana Espectral")
+        # §19 (SIG-GAP-01): group delay of the designed FIR and IIR filters.
+        self.plot_group_delay = XYCurvePlotWidget("Retardo de grupo τ_g(F) — FIR vs IIR")
+        self.graph_tabs_filter.addTab(self.plot_group_delay, "Retardo de grupo")
 
         self.txt_filter_res = QTextBrowser()
         right_splitter.addWidget(self.graph_tabs_filter)
@@ -151,6 +156,13 @@ class FilterDesignTabMixin:
                 mag_db=mag_db,
                 template_bounds=(fp, fa, ap, aa),
             )
+
+        if hasattr(self, "plot_group_delay"):
+            f_fir, gd_fir, _ = self.svc.group_delay(fir_res.b_coefficients, [1.0], num_points=256)
+            f_iir, gd_iir, _ = self.svc.group_delay(iir_res.b_poly, iir_res.a_poly, num_points=256)
+            self.plot_group_delay.set_spec(group_delay_spec(
+                {f"FIR Hamming (L={fir_res.length_L})": (f_fir, gd_fir),
+                 f"IIR Butterworth (M={iir_res.order_M})": (f_iir, gd_iir)}))
 
         if hasattr(self, "plot_window_spec"):
             L_win = max(1, fir_res.length_L)

@@ -105,6 +105,19 @@ class QuantizationReport:
     quantized_poles: List[complex]
 
 
+def polynomial_group_delay(coeffs: Sequence[float], w: float) -> float:
+    """Exact group delay [samples] of C(z) = sum_k c_k z^-k at w [rad/sample].
+
+    tau_C(w) = Re{ sum_k k c_k e^{-jwk} / C(e^{jw}) }. NaN where
+    |C(e^{jw})| < 1e-12 * sum|c_k| (the phase is undefined at a zero).
+    """
+    e = [cmath.exp(-1j * w * k) for k in range(len(coeffs))]
+    c = sum(ck * ek for ck, ek in zip(coeffs, e))
+    if abs(c) < 1e-12 * max(1.0, sum(abs(ck) for ck in coeffs)):
+        return float("nan")
+    return (sum(k * ck * ek for k, (ck, ek) in enumerate(zip(coeffs, e))) / c).real
+
+
 class BiquadCascade:
     """Cascade of Second-Order Sections: H(z) = g * prod(H_k(z))."""
 
@@ -254,6 +267,15 @@ class BiquadCascade:
 
             sections.append(BiquadSection(b0=b0, b1=b1, b2=b2, a1=a1, a2=a2))
 
+        # Zero pairs left without a pole pair (FIR, or more zeros than
+        # poles) become all-zero sections (poles at the origin). Before
+        # 2026-12-18 they were silently dropped: from_tf(b, [1]) returned an
+        # empty cascade H(z) = gain (SIG-GAP-01, found by the group-delay plot).
+        for k in range(len(z_pairs)):
+            if not z_paired[k]:
+                z1, z2 = z_pairs[k]
+                sections.append(BiquadSection(b0=1.0, b1=-(z1 + z2).real, b2=(z1 * z2).real, a1=0.0, a2=0.0))
+
         # Order sections by increasing Q-factor for optimal SNR
         sections.sort(key=lambda s: s.q_factor)
 
@@ -343,25 +365,25 @@ class BiquadCascade:
             diff = (diff + math.pi) % (2.0 * math.pi) - math.pi
             unwrapped.append(unwrapped[-1] + diff)
 
-        # Numerical differentiation for Group Delay
+        # Exact group delay (SIG-GAP-01, 2026-12-18): for a polynomial
+        # C(z) = sum c_k z^-k, tau_C(w) = Re{ sum k c_k e^{-jwk} / C(e^{jw}) };
+        # numerators add, denominators subtract. The former numerical
+        # derivative of the unwrapped phase produced spikes at zeros on the
+        # unit circle (a unit-circle zero contributes exactly 1/2 sample
+        # everywhere except at its own frequency, where tau is undefined and
+        # NaN is returned instead of a spurious finite value).
+        _tau = polynomial_group_delay
+
         group_delays = []
         phase_delays = []
-        df = f_norm[1] - f_norm[0] if len(f_norm) > 1 else 1e-4
-
-        for i in range(len(f_norm)):
-            # Group delay tau_g = -1/(2*pi) * d(phi)/dF
-            if i == 0:
-                dphi_df = (unwrapped[1] - unwrapped[0]) / df
-            elif i == len(f_norm) - 1:
-                dphi_df = (unwrapped[-1] - unwrapped[-2]) / df
-            else:
-                dphi_df = (unwrapped[i + 1] - unwrapped[i - 1]) / (2.0 * df)
-
-            tg = -dphi_df / (2.0 * math.pi)
+        for i, F in enumerate(f_norm):
+            w = 2.0 * math.pi * F
+            tg = 0.0
+            for sec in self.sections:
+                tg += _tau((sec.b0, sec.b1, sec.b2), w) - _tau((1.0, sec.a1, sec.a2), w)
             group_delays.append(tg)
 
             # Phase delay tau_p = -phi / w
-            w = 2.0 * math.pi * f_norm[i]
             if abs(w) > 1e-6:
                 tp = -unwrapped[i] / w
             else:
@@ -425,7 +447,15 @@ def group_delay(
 ) -> Tuple[List[float], List[float], List[float]]:
     """Compute normalized frequencies, group delay in samples, and phase delay for rational transfer function B(z)/A(z)."""
     cascade = BiquadCascade.from_tf(b=b, a=a, fm_hz=fm_hz)
-    return cascade.group_delay(num_points=num_points)
+    f_norm, _, phase_delays = cascade.group_delay(num_points=num_points)
+    # tau_g straight from B and A (no root finding): a multiple zero on the unit
+    # circle factored numerically lands ~eps^(1/m) off the circle and would
+    # give a huge finite spike at its frequency instead of NaN (SIG-GAP-01).
+    b_r = [float(x.real if isinstance(x, complex) else x) for x in b]
+    a_r = [float(x.real if isinstance(x, complex) else x) for x in a]
+    group_delays = [polynomial_group_delay(b_r, 2.0 * math.pi * F) - polynomial_group_delay(a_r, 2.0 * math.pi * F)
+                    for F in f_norm]
+    return f_norm, group_delays, phase_delays
 
 
 # ---------------------------------------------------------------------------

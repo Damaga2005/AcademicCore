@@ -126,7 +126,7 @@ class BERWaterfallPlotWidget(QWidget):
             p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
             p.drawLine(QPointF(ml, y_pos), QPointF(ml + pw, y_pos))
             p.setPen(QColor(tk.secondary))
-            lbl = f"10^{exp}" if exp != 0 else "1.0"
+            lbl = f"10^{exp}"  # uniform decade labels, as the exporter
             p.drawText(QRectF(ml - 48, y_pos - 7, 44, 14), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), lbl)
 
         # X-axis ticks

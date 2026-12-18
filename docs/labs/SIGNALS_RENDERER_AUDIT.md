@@ -10,22 +10,25 @@
 | Elemento | Recuento | Fuente del inventario |
 |---|---:|---|
 | Pestañas SignalsLab | 17 | `ui/signals_lab.py` (`addTab` 1…17) |
-| Widgets de gráfica instanciados por esas pestañas | 22 | `grep "= …Widget(" ui/*_tab.py` (§2); todos están en `CASE_NAMES` de `tests/test_signals_widget_render_audit.py` |
-| Exportadores SVG `export_*_svg` | 17 | `ui/*_plots.py`; todos en `CONSUMER_CASES` de `tests/test_signals_svg_renderer_contract.py` (el test falla si no son 17) |
+| Instancias de widgets de gráfica en las pestañas | 38 | `grep "= …Widget(" ui/*_tab.py` (§2) |
+| Tipos (clases) de widget de gráfica | 23 | `plot_svg_export.plot_widget_types()`; los 23 están en `CASE_NAMES` de `tests/test_signals_widget_render_audit.py` (el test falla si no son 23) |
+| Exportadores SVG `export_*_svg` | 18 | 17 en `ui/*_plots.py` + `export_xy_curves_svg` (`ui/xy_curve_plots.py`); todos en `CONSUMER_CASES` de `tests/test_signals_svg_renderer_contract.py` (el test falla si no son 18) |
+| Exportación SVG desde la UI | 23 tipos / 38 instancias | `plot_svg_export.install_svg_export(panel)`: acción de menú contextual «Exportar SVG…» en cada widget de gráfica; graba el `paintEvent` real con `QSvgGenerator` |
 | Variantes de tema | 8 | `theme.VARIANTES`: claro/oscuro × contraste normal/alto × visión normal/daltonismo |
-| Consumidores SVG probados | 2 | Qt `QSvgRenderer` (SVG Tiny 1.2) y Chromium headless (SVG 1.1 completo) |
+| Consumidores SVG probados | 3 | Qt `QSvgRenderer` (SVG Tiny 1.2), Chromium headless (SVG 1.1) y el lector SVG propio de los tests (inversión de etiquetas sobre la salida de `QSvgGenerator`) |
+| Mapas de color del espectrograma | 3 | `signals_plot_common.SPECTROGRAM_COLORMAPS`: inferno (por defecto), viridis, grises; selector en la pestaña 5 |
 
-**Hallazgo de alcance:** ninguna pestaña ni servicio llama a los 17 exportadores SVG; solo se reexportan en `ui/signals_plots.py` y los usan los tests. Los exportadores están verificados como funciones de biblioteca, pero **no hay ruta de exportación vectorial para el usuario** en SignalsLab (pendiente funcional, §6).
+**Cambio de alcance respecto al corte anterior:** antes ninguna pestaña llamaba a los exportadores (no había ruta de exportación vectorial para el usuario). Ahora `SignalsLabPanel._init_ui` instala la acción «Exportar SVG…» en todos los widgets de gráfica (`self.svg_export_widgets`). Los 17 `export_*_svg` históricos siguen siendo funciones de biblioteca; la exportación de la UI usa el pintado del propio widget, de modo que lo exportado es lo que se ve.
 
 ## 2. Pestaña → widgets
 
 | Pestaña | Widgets |
 |---|---|
 | 1 Muestreo y aliasing | SamplingSpectrumPlotWidget, StemPlotWidget |
-| 2 LTI y plano Z | PoleZeroPlotWidget, BodePlotWidget |
+| 2 LTI y plano Z | PoleZeroPlotWidget, BodePlotWidget (módulo, fase y retardo de grupo) |
 | 3 Convolución | ConvolutionRegimesPlotWidget, StemPlotWidget |
-| 4 Diseño de filtros | FrequencyResponsePlotWidget, WindowedSpectrumPlotWidget |
-| 5 Radar / filtro adaptado | CorrelationRadarPlotWidget, SpectrogramPlotWidget |
+| 4 Diseño de filtros | FrequencyResponsePlotWidget, WindowedSpectrumPlotWidget, **XYCurvePlotWidget** (retardo de grupo FIR vs IIR) |
+| 5 Radar / filtro adaptado | CorrelationRadarPlotWidget, SpectrogramPlotWidget (selector de mapa de color), **XYCurvePlotWidget** (PSD de Welch) |
 | 6 Cuantización | QuantizationPlotWidget |
 | 7 Modulación y FDM | FDMSpectrumPlotWidget |
 | 8 TRS constelaciones y BER | ConstellationPlotWidget, BERWaterfallPlotWidget |
@@ -33,44 +36,60 @@
 | 10 TRS ruido y enlace RF | LinkBudgetPlotWidget, SParameterPlotWidget, SmithChartPlotWidget |
 | 11 Audio | AudioOscilloscopeWidget, AudioSpectrumPlotWidget, DTMFPowerPlotWidget |
 | 12 Fourier y Gibbs | GibbsOscilloscopeWidget, HarmonicBarPlotWidget |
-| 13–17 (procesos, Wiener, transformadas, OFDM/FEC/MIMO, sincronización/sensores/punto fijo) | solo StemPlotWidget |
+| 13 Procesos/detección/estimación | StemPlotWidget, **XYCurvePlotWidget** ×3 (ROC con punto de operación, varianza vs CRB, histograma vs pdf teórica) |
+| 14 Wiener y adaptativo | StemPlotWidget, **XYCurvePlotWidget** ×2 (curvas de aprendizaje NLMS/RLS, superficie de error J(w) con trayectoria LMS) |
+| 15 Transformadas | StemPlotWidget |
+| 16 OFDM/FEC/MIMO | StemPlotWidget, **XYCurvePlotWidget** ×2 (I/Q complejo en el tiempo, BER vs SNR) |
+| 17 Sincronización/sensores/punto fijo | StemPlotWidget |
 
-Las pestañas 13–17 representan sus resultados con `StemPlotWidget` (secuencias o varias superpuestas). Los tipos de gráfica del catálogo §19 como ROC, PSD de Welch, curvas de aprendizaje LMS/RLS, retardo de grupo o curvas de error **no tienen un renderer dedicado**: siguen pendientes (§6).
+`XYCurvePlotWidget` / `export_xy_curves_svg` (`ui/xy_curve_plots.py`) es un renderer genérico de curvas: una función pura `xy_curve_layout` calcula la geometría y la comparten el widget y el exportador. Los constructores de especificación están en `ui/signals_curve_specs.py` y solo remodelan la salida del motor (sin cálculo propio): `roc_curve_spec`, `roc_operating_point`, `welch_psd_spec`, `learning_curve_spec`, `group_delay_spec`, `estimator_error_spec`, `ber_vs_snr_spec`, `iq_time_spec`, `error_surface_spec`, `histogram_spec`. Las magnitudes nuevas del motor son `domain/signals/error_surface.py` (contornos de J(w), estadísticos muestrales) y `domain/signals/empirical_distribution.py` (histograma de densidad), expuestas en `application/signals_service.py`.
 
 ## 3. Evidencia por renderer
 
 Leyenda de las columnas:
-- **C** — contrato SVG: XML válido, viewBox, atributos finitos, elementos no recortados dentro del lienzo, `url(#id)` resueltos, escape de texto y 44 entradas degeneradas.
-- **F** — fidelidad de datos: las marcas `data-*` se invierten a través de las etiquetas visibles de los ejes y se comparan con un oráculo independiente.
+- **C** — contrato SVG: XML válido, viewBox, atributos finitos, elementos no recortados dentro del lienzo, `url(#id)` resueltos, escape de texto y entradas degeneradas.
+- **F** — fidelidad de datos del exportador: las marcas `data-*` se invierten a través de las etiquetas visibles de los ejes y se comparan con un oráculo independiente.
+- **WI** — inversión de etiquetas del **widget**: se graba su `paintEvent` con `QSvgGenerator`, se emparejan las etiquetas numéricas con sus marcas/rejilla, se ajusta valor→píxel (colinealidad ≤ 0,75 px) y se leen las marcas de datos (identificadas por el color del token) contra los datos o el motor (`tests/test_signals_widget_label_inversion.py`).
 - **Q** — Qt QSvgRenderer: el documento es válido, dibuja y no contiene bloques #000000.
-- **B** — Chromium: dibuja, sin bloques #000000, y el recorte se respeta en ambos temas.
-- **W** — widget: pinta sin excepción en los casos normal, vacío y no finito, en claro y oscuro y en las 8 variantes de accesibilidad.
+- **B** — Chromium: dibuja, sin bloques #000000, y el recorte se respeta en ambos temas; además, el SVG exportado desde la UI de los 23 tipos dibuja con viewBox igual al tamaño pintado.
+- **W** — widget: pinta sin excepción en los casos normal, vacío y no finito, en claro y oscuro y en las 8 variantes; a 3 tamaños (§5).
 - **V** — inspección visual humana de la galería PNG.
 
-| Renderer (widget / exportador) | C | F (oráculo) | Q | B | W | V | Defectos corregidos en esta rama | Estado / límites |
-|---|---|---|---|---|---|---|---|---|
-| Stem | ✔ | ✔ etiquetas→datos | ✔ | ✔ | ✔ | ✔ | ticks `:.1g` erróneos (3,5→"4"); NaN al painter; series superpuestas del mismo color y sin leyenda | Verificado en casos nombrados. El mutante «stem sy offset» sobrevive porque es equivalente (ticks y datos comparten la misma escala) |
-| Polos/ceros | ✔ | ✔ escala igual, multiplicidad, |p|<1 | ✔ | ✔ | ✔ | ✔ | (exportador) multiplicidad, ROC recortada, criterio de estabilidad | Verificado en casos nombrados |
-| Bode | ✔ | ✔ eje log por décadas, fase desenrollada | ✔ | ✔ | ✔ | ✔ | (exportador) rango de fase fijo; (widget) ticks lineales arbitrarios y `:.2g` | El widget no tiene test de inversión de etiquetas |
-| Respuesta en frecuencia | ✔ | ✔ plantilla sobre el span real | ✔ | ✔ | ✔ | ✔ | plantilla fijada a 0,5; `rgba()` en negro en Qt | El widget solo tiene inspección visual |
-| Espectro enventanado | ✔ | ✔ pico sin normalizar no recortado | ✔ | ✔ | ✔ | ✔ | rango dB fijo; `rgba()` | Ídem |
-| Espectro de muestreo | ✔ | ✔ réplicas k que cubren la banda visible | ✔ | ✔ | ✔ | ✔ | réplicas fijas k=−2..2 (exportador y widget); widget sin recorte; parámetros no válidos | Qt no recorta (§4) |
-| Cuantización | ✔ | ✔ escalera = motor `uniform_quantize`; niveles en forma cerrada | ✔ | ✔ | ✔ | ✔ | el widget reimplementaba el cuantizador (en mid-rise los niveles de sobrecarga ±V_max no existen); risers inclinados; etiquetas redondeadas | Widget: test de niveles contra forma cerrada |
-| Constelación I/Q | ✔ | ✔ puntos, bits y fronteras de decisión desde la geometría | ✔ | ✔ | ✔ | ✔ | bits en `accent_ink` (invisibles); NaN en el painter | Verificado en QPSK/PSK/irregular |
-| Diagrama de ojo | ✔ | ✔ trazas, apertura absoluta | ✔ | ✔ | ✔ | ✔ | «%» falso en la apertura; jitter ×1000 sin unidad | La anchura de ojo del motor es heurística (fuera de alcance) |
-| Balance de enlace | ✔ | ✔ niveles; suelo y sensibilidad solo si se dan | ✔ | ✔ | ✔ | ✔ | suelo −110 y sensibilidad −95 dBm inventados; el widget fallaba con NaN; barras que invadían la cabecera | Paso «Entrada Rx» sin pérdidas misc. (motor/tab, fuera de alcance) |
-| Radar (correlación) | ✔ | ✔ umbral en el rango, pico solo si está en los lags | ✔ | ✔ | ✔ | ✔ | umbral fuera del eje; pico inventado; save/restore desequilibrado | Verificado en casos nombrados |
-| Regímenes de convolución | ✔ | ✔ regímenes del motor que particionan las muestras | ✔ | ✔ | ✔ | ✔ | regímenes calculados en la UI; bandas negras en Qt (`rgba()`); ticks `:.2g` | Verificado en casos nombrados |
-| Parámetros S | ✔ | ✔ ganancia no recortada, leyenda, longitudes distintas | ✔ | ✔ | ✔ | ✔ | widget: S21 fijado a +5 dB; BW «0 Hz» inventado; S11/S21 distinguibles solo por color | BW solo viene del motor (`set_sweep`) |
-| Carta de Smith | ✔ | ✔ Γ=(z−1)/(z+1) exacto, admitancia −Γ | ✔ | ✔ | ✔ | ✔ | widget: NaN convertido en cortocircuito, r<0 recortado, ROE centinela 99,9; título tapado | Carga activa anunciada, sin punto |
-| Espectrograma | ✔ | ✔ matriz cuadrada sin transponer, celdas bajo etiquetas, escala calibrada | ✔ | ✔ | ✔ | ✔ | escala fija, medio-celda, NaN | Mapa de color fijo (inferno), no depende del tema |
-| FDM | ✔ | ✔ bandas = motor `fdm_occupied_band`; solape = `check_fdm_spectral_overlap` | ✔ | ✔ | ✔ | ✔ | regla B/2 propia del widget | El eje solo etiqueta las fc |
-| BER waterfall | ✔ | ✔ eje log por décadas, BER≤0 corta la curva | ✔ | ✔ | ✔ | ✔ | recorte a 1e-12 inventado | Verificado en casos nombrados |
-| Osciloscopio de Gibbs (solo widget) | — | ✔ límite = meseta + 8,949 %·salto (Si(π) por Simpson) | — | — | ✔ | ✔ | límite dibujado en meseta·1,0895 (erróneo con salto 2A); sin ejes; título solapado; forma ideal invisible en claro | Motor: `GibbsAnalysisReport` expone `nominal_plateau`, `step_jump`, `has_discontinuity` |
-| Barras de armónicos (solo widget) | — | — | — | — | ✔ | ✔ | etiquetas 0,075→"0,08"; valores en `accent_ink` invisibles; «W» sin base física | Solo inspección visual |
-| Potencias DTMF (solo widget) | — | — | — | — | ✔ | ✔ | etiquetas invisibles; NaN; etiqueta fuera del área | Solo inspección visual |
-| Osciloscopio de audio (solo widget) | — | — | — | — | ✔ | ✔ | — | Solo inspección visual |
-| Espectro de audio (solo widget) | — | — | — | — | ✔ | ✔ | — | Solo inspección visual |
+En las filas de curvas concretas (ROC, CRB, histograma, aprendizaje, superficie, retardo de grupo, PSD, I/Q, BER OFDM), las columnas C/WI/Q/B/W se heredan del renderer XY (mismo código), probado con especificaciones genéricas y con el panel real; la columna F es específica de cada curva y usa los datos producidos por el motor.
+
+| Renderer (widget / exportador) | C | F (oráculo) | WI | Q | B | W | V | Defectos corregidos en esta rama | Estado / límites |
+|---|---|---|---|---|---|---|---|---|---|
+| Stem | ✔ | ✔ etiquetas→datos | ✔ cabezas = muestras | ✔ | ✔ | ✔ | ✔ | ticks `:.1g` erróneos (3,5→"4"); NaN al painter; series superpuestas del mismo color y sin leyenda | Verificado en casos nombrados. El mutante «stem sy offset» sobrevive porque es equivalente (ticks y datos comparten la misma escala) |
+| Polos/ceros | ✔ | ✔ escala igual, multiplicidad, \|p\|<1 | ✔ círculo unidad, ceros ±1, polos, ROC 0,8 | ✔ | ✔ | ✔ | ✔ | (exportador) multiplicidad, ROC recortada, criterio de estabilidad | Verificado en casos nombrados |
+| Bode | ✔ | ✔ eje log por décadas, fase desenrollada | ✔ log x por décadas; dB y ° ajustados por separado | ✔ | ✔ | ✔ | ✔ | (exportador) rango de fase fijo; (widget) ticks lineales arbitrarios y `:.2g`; etiqueta de década 0 «1» mezclada con «10^k»; retardo de grupo con NaN | Verificado en casos nombrados |
+| Respuesta en frecuencia | ✔ | ✔ plantilla sobre el span real | ✔ | ✔ | ✔ | ✔ | ✔ | plantilla fijada a 0,5; `rgba()` en negro en Qt | Verificado en casos nombrados |
+| Espectro enventanado | ✔ | ✔ pico sin normalizar no recortado | ✔ | ✔ | ✔ | ✔ | ✔ | rango dB fijo; `rgba()` | Verificado en casos nombrados |
+| Espectro de muestreo | ✔ | ✔ réplicas k que cubren la banda visible | ✔ eje f; bandas de solape [−100,−50] y [50,100] | ✔ | ✔ | ✔ | ✔ | réplicas fijas k=−2..2 (exportador y widget); widget sin recorte; parámetros no válidos | Qt no recorta (§4) |
+| Cuantización | ✔ | ✔ escalera = motor `uniform_quantize`; niveles en forma cerrada | ✔ escalera = motor `uniform_quantize` | ✔ | ✔ | ✔ | ✔ | el widget reimplementaba el cuantizador (en mid-rise los niveles de sobrecarga ±V_max no existen); risers inclinados; etiquetas redondeadas | Widget: test de niveles contra forma cerrada |
+| Constelación I/Q | ✔ | ✔ puntos, bits y fronteras de decisión desde la geometría | ✔ escala igual en I y Q | ✔ | ✔ | ✔ | ✔ | bits en `accent_ink` (invisibles); NaN en el painter | Verificado en QPSK/PSK/irregular |
+| Diagrama de ojo | ✔ | ✔ trazas, apertura absoluta | parcial: solo eje de amplitud (el eje x es simbólico) | ✔ | ✔ | ✔ | ✔ | «%» falso en la apertura; jitter ×1000 sin unidad | La anchura de ojo del motor es heurística (fuera de alcance) |
+| Balance de enlace | ✔ | ✔ niveles; suelo y sensibilidad solo si se dan | ✔ extremos de barra = niveles dBm | ✔ | ✔ | ✔ | ✔ | suelo −110 y sensibilidad −95 dBm inventados; el widget fallaba con NaN; barras que invadían la cabecera | Paso «Entrada Rx» sin pérdidas misc. (motor/tab, fuera de alcance) |
+| Radar (correlación) | ✔ | ✔ umbral en el rango, pico solo si está en los lags | ✔ | ✔ | ✔ | ✔ | ✔ | umbral fuera del eje; pico inventado; save/restore desequilibrado | Verificado en casos nombrados |
+| Regímenes de convolución | ✔ | ✔ regímenes del motor que particionan las muestras | ✔ | ✔ | ✔ | ✔ | ✔ | regímenes calculados en la UI; bandas negras en Qt (`rgba()`); ticks `:.2g` | Verificado en casos nombrados |
+| Parámetros S | ✔ | ✔ ganancia no recortada, leyenda, longitudes distintas | ✔ | ✔ | ✔ | ✔ | ✔ | widget: S21 fijado a +5 dB; BW «0 Hz» inventado; S11/S21 distinguibles solo por color | BW solo viene del motor (`set_sweep`) |
+| Carta de Smith | ✔ | ✔ Γ=(z−1)/(z+1) exacto, admitancia −Γ | ✔ Γ y círculos de r constante | ✔ | ✔ | ✔ | ✔ | widget: NaN convertido en cortocircuito, r<0 recortado, ROE centinela 99,9; título tapado | Carga activa anunciada, sin punto |
+| Espectrograma | ✔ | ✔ matriz cuadrada sin transponer, celdas bajo etiquetas, escala calibrada | ✔ ejes lineales; colores = mapa elegido (sondeo de píxeles) | ✔ | ✔ | ✔ | ✔ | escala fija, medio-celda, NaN; barra de color con líneas antialiasadas de 1 px que dejaban pasar ~25 % del fondo (widget) — ahora filas opacas en widget y SVG | Mapas inferno/viridis/grises con luminancia monótona (forma continua); viridis es una aproximación de 5 anclas |
+| FDM | ✔ | ✔ bandas = motor `fdm_occupied_band`; solape = `check_fdm_spectral_overlap` | ✔ bandas y solape = motor | ✔ | ✔ | ✔ | ✔ | regla B/2 propia del widget | El eje solo etiqueta las fc |
+| BER waterfall | ✔ | ✔ eje log por décadas, BER≤0 corta la curva | ✔ décadas | ✔ | ✔ | ✔ | ✔ | recorte a 1e-12 inventado; década 0 rotulada «1.0» | Verificado en casos nombrados |
+| Osciloscopio de Gibbs (solo widget) | — | ✔ límite = meseta + 8,949 %·salto (Si(π) por Simpson) | ✔ forma = síntesis del motor | — | — | ✔ | ✔ | límite dibujado en meseta·1,0895 (erróneo con salto 2A); sin ejes; título solapado; forma ideal invisible en claro | Motor: `GibbsAnalysisReport` expone `nominal_plateau`, `step_jump`, `has_discontinuity` |
+| Barras de armónicos (solo widget) | — | — | ✔ alturas = \|c_k\| | — | — | ✔ | ✔ | etiquetas 0,075→"0,08"; valores en `accent_ink` invisibles; «W» sin base física | Verificado en casos nombrados |
+| Potencias DTMF (solo widget) | — | — | ✔ barras ∝ potencia; P=0 sin barra | — | — | ✔ | ✔ | etiquetas invisibles; NaN; etiqueta fuera del área; P=0 dibujada como barra de 2 px; rótulo «Umbral» oculto | Verificado en casos nombrados |
+| Osciloscopio de audio (solo widget) | — | — | ✔ amplitud y tiempo (ms); envolvente mín/máx | — | — | ✔ | ✔ | escala de traza distinta de la de las etiquetas (0,8 se leía 0,744); sin eje de tiempo; recorte silencioso | Verificado en casos nombrados |
+| Espectro de audio (solo widget) | — | — | ✔ seno 0,8 → dBFS en 500/437,5/1000 Hz | — | — | ✔ | ✔ | Goertzel propio del widget con amplitud errónea (seno 0,8 a 500 Hz leído −77,7 dB) — ahora espectro del motor (Hann, 2\|X\|/Σw); etiqueta de borde recortada | Verificado en casos nombrados |
+| **Curvas XY** (`XYCurvePlotWidget` / `export_xy_curves_svg`) | ✔ | ✔ cada vértice, ejes lineales y log, líneas de referencia, NaN/≤0 en log cortan y se anuncian | ✔ | ✔ | ✔ | ✔ | ✔ | eje micro en serie casi constante; rótulo de referencia tapado por las curvas | Layout compartido widget/SVG verificado |
+| ROC (pestaña 13) | ✔ | ✔ Pd = Q(Q⁻¹(Pfa) − d), d=√8 (forma cerrada); punto de operación | ✔ | ✔ | ✔ | ✔ | ✔ | nuevo | Sin áreas sombreadas Pfa/Pd (§6) |
+| Varianza vs CRB (pestaña 13) | ✔ | ✔ varianza MC ≈ σ²/N (CRB) | ✔ | ✔ | ✔ | ✔ | ✔ | nuevo | MC con semilla 7, 400 ensayos (tolerancia estadística documentada en el test) |
+| Histograma vs pdf (pestaña 13) | ✔ | ✔ recuentos exactos, ∫=1, escalera exacta; fuera de rango y no finitos anunciados | ✔ | ✔ | ✔ | ✔ | ✔ | nuevo | Comparación con N(0, 1/(1−a²)) solo visual (no es un test de bondad de ajuste) |
+| Curvas de aprendizaje NLMS/RLS (pestaña 14) | ✔ | ✔ suelo NLMS ≈ σ²(1+μ/(2−μ)) | ✔ | ✔ | ✔ | ✔ | ✔ | nuevo | Oráculo de desajuste aproximado (independencia); tolerancia en el test |
+| Superficie de error J(w) + trayectoria LMS (pestaña 14) | ✔ | ✔ cada vértice de contorno cumple J(w)=c; mínimo = Wiener empírico; ejes iguales | ✔ | ✔ | ✔ | ✔ | ✔ | nuevo | Solo 2 coeficientes (R simétrica definida positiva; si no, error) |
+| Retardo de grupo FIR vs IIR (pestaña 4) | ✔ | ✔ FIR de fase lineal = (N−1)/2; paso todo de 1.er orden en forma cerrada; cero en el círculo unidad → NaN | ✔ | ✔ | ✔ | ✔ | ✔ | motor: `from_tf` descartaba ceros (τ_g FIR = 0); derivada numérica con picos; raíces múltiples perturbadas (−456056 en [1,3,3,1]) — ahora τ_g exacto desde los polinomios | Tolerancia 1e-6 documentada en el test |
+| PSD de Welch (pestaña 5) | ✔ | ✔ pico en la frecuencia del seno | ✔ | ✔ | ✔ | ✔ | ✔ | nuevo | Estado con segmentos, fs y potencia |
+| I/Q complejo y BER vs SNR OFDM (pestaña 16) | ✔ | ✔ remodelado exacto de la salida del motor; BER=0 anunciada | ✔ | ✔ | ✔ | ✔ | ✔ | nuevo | Semilla y parámetros en el estado |
 
 ## 4. Consumidores SVG
 
@@ -83,31 +102,44 @@ Leyenda de las columnas:
   - El test comprueba que los márgenes laterales junto a cada clip rectangular conservan el color `card`.
   - Si se elimina `clip-path` del exportador de muestreo, el test falla en ambos temas.
   - Si no hay Chromium, el módulo se marca como *skipped* y no cuenta como evidencia.
+  - `test_chromium_draws_every_ui_exported_widget_svg`: el SVG que produce «Exportar SVG…» para cada uno de los 23 tipos de widget dibuja en Chromium, con viewBox igual al tamaño pintado y menos de un 5 % de píxeles sin pintar (fondo magenta de control).
+- **QSvgGenerator (exportación de la UI):** `plot_svg_export.widget_to_svg` graba `widget.render(gen)` y repite hasta que el tamaño es estable (un layout podía redimensionar el widget durante el render y el viewBox no coincidía con lo pintado; corregido con test de regresión). El lector SVG de `tests/test_signals_widget_label_inversion.py` consume esa salida para la inversión de etiquetas de los widgets.
+
 
 ## 5. Ejecuciones (2026-12-18, local; no es CI)
 
 | Comando | Resultado |
 |---|---|
-| `QT_QPA_PLATFORM=offscreen python -m pytest tests/test_signals_svg_renderer_contract.py` | 150 tests, 0 fallos, 0 errores, 0 skips |
-| `QT_QPA_PLATFORM=offscreen python -m pytest tests/test_signals_widget_render_audit.py` | 321 tests, 0 fallos, 0 errores, 0 skips |
-| `QT_QPA_PLATFORM=offscreen python -m pytest tests/test_signals_svg_browser_consumer.py` | 34 tests, 0 fallos, 0 errores, 0 skips |
-| `QT_QPA_PLATFORM=offscreen python -m pytest tests -k "test_signals or test_circuits_trs2"` | 1027 tests, 0 fallos, 0 errores, 3 skips (los tres de colección: `test_aero_sgp4` y 2 módulos touchstone de CircuitsLab); antes de esta rama eran 522 |
-| Script de mutación (25 mutantes sobre exportadores, widgets, motor y helpers; ejecuta los tres ficheros) | 24 muertos, 1 superviviente equivalente («stem sy offset») |
+| `QT_QPA_PLATFORM=offscreen python -m pytest tests -k "test_signals or test_circuits_trs2" -q -p no:cacheprovider --junitxml=…` | **1271 tests, 0 fallos, 0 errores, 3 skips** (los tres de colección, ajenos: `test_aero_sgp4` y 2 módulos touchstone de CircuitsLab). Recuentos leídos del XML JUnit |
+| ↳ `tests/test_signals_svg_renderer_contract.py` | 152 tests, todos pasan |
+| ↳ `tests/test_signals_widget_render_audit.py` | 335 tests, todos pasan |
+| ↳ `tests/test_signals_svg_browser_consumer.py` | 37 tests, todos pasan; Chromium ejecutado (0 skips) |
+| ↳ `tests/test_signals_curve_renderers.py` | 182 tests, todos pasan |
+| ↳ `tests/test_signals_widget_label_inversion.py` | 28 tests, todos pasan |
+| ↳ `tests/test_signals_spectrogram_colormaps.py` | 15 tests, todos pasan |
+| Mutación, lote 1 (25 mutantes: exportadores, widgets, motor, helpers) | 24 muertos, 1 superviviente equivalente («stem sy offset») |
+| Mutación, lote 2 (27 mutantes: biquad/τ_g, XY layout, specs, exportación UI, superficie, histograma, ejes iguales, punto de operación, descripción accesible) | 27/27 muertos |
+| Mutación, lote 3 (11 mutantes de mapeo etiqueta/datos en widgets) | 11/11 muertos |
+| Mutación, lote 4 (11 mutantes: mapas de color, barra de color, selector de la pestaña 5) | 11/11 muertos (el mutante «interpolación sRGB en viridis» sobrevivió hasta añadir `test_viridis_luminance_is_linear_inside_each_segment`) |
+| Contraste WCAG en las 8 variantes (`test_plot_text_and_series_tokens_meet_wcag`) | texto ≥ 4,5:1 (≥ 7:1 en alto contraste), series ≥ 3:1 contra el fondo; ningún color literal en `ui/*plots*.py` |
+| Barrido de tamaños | 23 widgets × 3 tamaños, exportador XY × 3, 18 exportadores × 3 |
 | `python tools/signals_cert_gate.py` | exit 0, «CERTIFICADO en esta estructura». Es solo inventario y estructura: no ejecuta estos tests ni conoce SIG-GAP-01/02 |
-| `QT_QPA_PLATFORM=offscreen python tools/signals_render_gallery.py --out <dir>` | 166 PNG: 22 widgets × 3 casos × 2 temas + 17 SVG × 2 temas, más hojas de contacto. Inspeccionados a mano: hojas «normal» de claro y oscuro, «no finito» y SVG de claro y oscuro |
+| `QT_QPA_PLATFORM=offscreen python tools/signals_render_gallery.py --out <dir>` | 174 PNG + hojas de contacto. Inspección humana de curvas nuevas, widgets modificados (claro y oscuro, casos no finitos) y de los tres mapas de color del espectrograma |
+| `tests/test_visual_shell_5c.py` (fuera de Signals) | 1 fallo preexistente y ajeno: `test_no_pictographs_in_buttons[learn/physics]` («▶ Reproducir») |
 
 La inspección visual es humana y no es reproducible como test. Sus hallazgos están convertidos en tests de regresión cuando existe un oráculo, y si no, documentados en la tabla del §3.
 
+**Regla 11:** los cambios de motor de esta rama (τ_g exacto en `biquad_sos`, `error_surface`, `empirical_distribution`) están validados con formas cerradas, identidades e invariantes; **no hay caso oficial resuelto** que los cubra. Queda como hueco de SIG-GAP-04; no se han citado valores de libros de memoria.
+
 ## 6. Lo que NO está verificado (pendiente)
 
-1. **Catálogo §19 completo.** No hay renderer para ROC, PSD de Welch, curvas de aprendizaje LMS/RLS, retardo de grupo, I/Q complejo en el tiempo ni curvas de error. Las pestañas 13–17 dibujan solo `StemPlotWidget`, sin ejes con unidades del dominio.
-2. **Exportación vectorial desde la UI.** Ninguna pestaña invoca los exportadores.
-3. **Mapeo de datos de los widgets.** Solo los exportadores tienen tests sistemáticos de inversión de etiquetas. En los widgets hay tests de regresión puntuales (Gibbs, Smith, S-param, cuantizador, stem) y el resto es inspección visual.
-4. **Accesibilidad.**
-   - Las 8 variantes se pintan y su fondo se comprueba contra los tokens. Solo se inspeccionó a ojo claro/oscuro normal y un caso de alto contraste + daltonismo (cuantizador y stem).
-   - No se midió el contraste texto/fondo de cada etiqueta de las gráficas.
-   - No se probaron lectores de pantalla.
-   - El espectrograma usa un mapa de color fijo.
-5. **Tamaños.** Widgets solo a 560×300 y exportadores a su tamaño por defecto; no hay barrido de tamaños ni de DPI.
-6. **Otros consumidores.** No se probaron Firefox/Safari, Inkscape, LaTeX/PDF ni impresión.
-7. **CI.** Ninguno de estos resultados se ha observado en CI.
+1. **Interacción §19.3:** no hay zoom ni desplazamiento, cursores con Δ, marcadores, animaciones, exportación PNG/CSV ni sincronización de ejes entre vistas. La única exportación implementada es SVG.
+2. **Accesibilidad §19.7:** cada widget tiene nombre y descripción accesibles (en las curvas nuevas, con parámetros y, si hay aleatoriedad, la semilla), pero no hay **tabla de valores navegable** y **no se probó con un lector de pantalla real**. El contraste se mide sobre los tokens del tema, no píxel a píxel sobre cada etiqueta renderizada.
+3. **§19.2, detalles no implementados:** áreas sombreadas en histogramas/ROC (Pfa, Pd); convolución animada; cursor y ventana teórica superpuesta en el espectro; envolvente mín/máx implementada y verificada solo en el osciloscopio de audio (`XYCurvePlotWidget` y `StemPlotWidget` dibujan todos los puntos).
+4. **Mapas de color:** viridis es una aproximación de 5 anclas, no la tabla de 256 entradas; solo se comprueba la luminancia monótona, no la uniformidad perceptual. El mapa no depende del tema.
+5. **Diagrama de ojo:** el eje x es simbólico (sin inversión numérica).
+6. **Pestañas 13–17:** las gráficas `StemPlotWidget` heredadas no muestran semilla ni parámetros en su descripción. Las curvas nuevas sí los muestran.
+7. **Tamaños y DPI:** 3 tamaños por widget/exportador; no hay barrido de DPI ni de escalado de pantalla.
+8. **Otros consumidores:** no se probaron Firefox/Safari, Inkscape, LaTeX/PDF ni impresión. Qt ignora `clipPath` (limitación del consumidor).
+9. **CI:** ninguno de estos resultados se ha observado en CI.
+10. **Regla 11:** sin casos oficiales para retardo de grupo, superficie de error ni histograma (ver §5).

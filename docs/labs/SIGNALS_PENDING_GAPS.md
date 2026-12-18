@@ -1,6 +1,6 @@
 # Registro consolidado de pendientes — SignalsLab
 
-**Corte documental:** 2026-12-16.  
+**Corte documental:** 2026-12-18 (SIG-GAP-01/02 actualizados).  
 **Base de auditoría:** `main` en `fec4f921821d69689ed9a13e2e6f5e0c64f2279b`; seguimiento de auditoría/renderers en `audit/signals-traceability`.  
 **Fuentes:** [SIGNALS_LAB.md](SIGNALS_LAB.md) §§34–41, [SIGNALS_COVERAGE_MATRIX.md](SIGNALS_COVERAGE_MATRIX.md), [SIGNALS_TRACEABILITY_AUDIT.md](SIGNALS_TRACEABILITY_AUDIT.md), [SIGNALS_LAB_README.md](SIGNALS_LAB_README.md), [SIGNALS_LAB_AUDIT_2026-12-11.md](SIGNALS_LAB_AUDIT_2026-12-11.md).
 
@@ -16,44 +16,72 @@ Las fases SG-18…SG-25 aparecen como implementadas en el alcance declarado en `
 
 ### SIG-GAP-01 — Auditoría de fidelidad visual por requisito
 
-**Estado (2026-12-18): PARCIAL.** Detalle y evidencia en [SIGNALS_RENDERER_AUDIT.md](SIGNALS_RENDERER_AUDIT.md).
+**Estado (2026-12-18): VERIFICADO en los casos nombrados para cada punto de la lista de este hueco, con los residuales explícitos de abajo.** No es una certificación universal de todas las gráficas posibles. Detalle, comandos y recuentos en [SIGNALS_RENDERER_AUDIT.md](SIGNALS_RENDERER_AUDIT.md).
 
-Hecho, con evidencia:
-- Inventario: las 17 pestañas usan 22 widgets, y hay 17 exportadores SVG.
-- Los 22 widgets se pintan en los casos normal, vacío y no finito, en claro y oscuro y en las 8 variantes de contraste y visión, con el fondo comprobado contra los tokens.
-- Galería PNG inspeccionada a mano.
-- Defectos de fidelidad corregidos, con test de regresión cuando hay oráculo:
-  - Gibbs: límite relativo al salto, ejes, título solapado.
-  - Smith: NaN tratado como cortocircuito, r<0 recortado, ROE 99,9.
-  - Parámetros S: BW «0 Hz» inventado, S21 recortado.
-  - Stem: etiquetas redondeadas; series sin leyenda y del mismo color.
-  - Cuantizador: reimplementado con niveles de sobrecarga erróneos.
-  - Balance de enlace: fallo con NaN.
-  - Muestreo: réplicas fijas y sin recorte.
-  - Armónicos y DTMF: etiquetas invisibles y redondeadas.
-  - Radar: umbral fuera del eje y pico inventado.
+Lista del hueco → evidencia:
 
-Sigue pendiente:
-- Renderers para los tipos §19 que no existen: ROC, PSD de Welch, curvas LMS/RLS, retardo de grupo, I/Q complejo y curvas de error. Las pestañas 13–17 solo usan `StemPlotWidget`.
-- Tests de inversión de etiquetas en los widgets. Hoy solo los tienen los exportadores; en los widgets hay regresiones puntuales e inspección visual.
-- Medición de contraste por etiqueta, lectores de pantalla, barrido de tamaños y DPI.
-- Exportación vectorial desde la UI: ninguna pestaña llama a `export_*_svg`.
+| Requisito | Renderer en la UI | Evidencia (tests nombrados en SIGNALS_RENDERER_AUDIT.md §3) |
+|---|---|---|
+| Señales reales | Stem, osciloscopios de Gibbs y audio | inversión de etiquetas del widget contra datos o el motor |
+| Señales complejas I/Q | XY «Forma de onda OFDM compleja I/Q» (pestaña 16), constelación | remodelado exacto de la salida del motor; escala igual en I/Q |
+| Espectros lineales y en dB | respuesta en frecuencia, espectro enventanado, espectro de audio (dBFS), armónicos | inversión de etiquetas; seno 0,8 → dBFS |
+| Fase y retardo de grupo | Bode (fase y τ_g), XY «Retardo de grupo FIR vs IIR» (pestaña 4) | FIR de fase lineal, paso todo y ceros en el círculo unidad en forma cerrada |
+| PSD | XY «PSD de Welch» (pestaña 5) | pico en la frecuencia del seno |
+| Espectrogramas calibrados | espectrograma (pestaña 5) | escala calibrada, celdas bajo etiquetas, mapas de color alternativos con luminancia monótona |
+| Correlación | radar | umbral y pico |
+| ROC | XY ROC con punto de operación (pestaña 13) | forma cerrada Q(Q⁻¹(Pfa) − d) |
+| Curvas de error | varianza vs CRB, BER (waterfall y OFDM), superficie J(w) | CRB σ²/N; identidad J(w)=c en los contornos |
+| LMS/RLS | curvas de aprendizaje y trayectoria LMS (pestaña 14) | suelo NLMS; mínimo = Wiener empírico |
+| Filtros, polos/ceros | respuesta en frecuencia, Bode, plano Z | inversión de etiquetas y geometría |
+| Ojo, constelaciones | ojo, constelación | ojo: solo eje de amplitud |
+| Cadenas de transmisión | balance de enlace, parámetros S, Smith | extremos de barra = niveles; Γ en forma cerrada |
+| Ejes, unidades, normalización, ventana, fs, semilla, parámetros | todas las curvas nuevas | estado/descripción accesible con fs, ventana, segmentos, semilla y parámetros (tests de descripción) |
+| Recorte, leyendas, escalas, ticks, legibilidad, precisión | todos | contrato SVG, leyendas con trazos distintos, décadas en log, regresión de rótulos tapados y de eje micro |
+| Claro/oscuro y accesibilidad | todos | 8 variantes; contraste WCAG de tokens; nombres y descripciones accesibles |
+| Contraste renderer ↔ datos estructurados | 23 tipos de widget, 18 exportadores | inversión de etiquetas en widgets y exportadores |
+| Exportación vectorial | 23 tipos / 38 instancias | «Exportar SVG…» en la UI; SVG válido en Qt y Chromium |
+| Comparación sincronizada con datos reproducibles | curvas superpuestas en los mismos ejes (FIR vs IIR, NLMS vs RLS, simulación vs teoría, histograma vs pdf) con semilla en el estado | tests de cada curva |
+
+Defectos reales encontrados y corregidos en esta rama (con test de regresión):
+- Motor: `from_tf` descartaba ceros (τ_g FIR = 0); τ_g por derivación numérica con picos; raíces múltiples en el círculo unidad perturbadas.
+- Osciloscopio de audio con escala de traza distinta de la de las etiquetas.
+- Espectro de audio con amplitud errónea.
+- DTMF con P=0 dibujada como barra de 2 px.
+- Etiquetas de década 0 inconsistentes en Bode y BER.
+- Barra de color del espectrograma con colores desvaídos por antialiasing.
+- Exportación SVG con viewBox distinto de lo pintado.
+- Eje micro en series casi constantes.
+- Rótulos de referencia tapados.
+- Más los de la tabla anterior: Gibbs, Smith, parámetros S, stem, cuantizador, enlace, muestreo, armónicos, DTMF y radar.
+
+Residuales (no cerrados; ver SIGNALS_RENDERER_AUDIT.md §6):
+- Interacción §19.3: zoom, cursores, marcadores, animación, exportación PNG/CSV y sincronización de ejes entre vistas.
+- Tabla de valores navegable (§19.7) y prueba con lector de pantalla real.
+- Áreas sombreadas en ROC e histogramas.
+- Eje x simbólico en el ojo.
+- Gráficas stem heredadas de las pestañas 13–17 sin semilla ni parámetros visibles.
+- DPI.
+- Regla 11 sin casos oficiales para τ_g, superficie de error e histograma.
+- CI no observada.
 
 ### SIG-GAP-02 — Certificación visual SVG/renderer
 
-**Estado (2026-12-18): VERIFICADO para los 17 exportadores en los casos y consumidores nombrados; no es una certificación universal.** Ver [SIGNALS_RENDERER_AUDIT.md](SIGNALS_RENDERER_AUDIT.md) §§3–5.
+**Estado (2026-12-18): VERIFICADO para los 18 exportadores y los 23 tipos de widget en los casos, tamaños y consumidores nombrados; no es una certificación universal.** Ver [SIGNALS_RENDERER_AUDIT.md](SIGNALS_RENDERER_AUDIT.md) §§3–5.
 
 Hecho, con evidencia:
-- Contrato de documento: XML, viewBox, atributos finitos, nada fuera del lienzo, referencias resueltas, escape de texto y 44 entradas degeneradas.
-- Fidelidad de datos: las marcas se invierten a través de las etiquetas de los ejes y se comparan con oráculos independientes (forma cerrada o motor).
-- Consumidor Qt `QSvgRenderer` y consumidor Chromium, este con comprobación del recorte.
-- 25 mutantes: 24 muertos y 1 equivalente.
-- Defecto de portabilidad corregido: `rgba()` se pintaba negro en Qt en 7 exportadores.
+- Contrato de documento: XML, viewBox, atributos finitos, nada fuera del lienzo, referencias resueltas, escape de texto y entradas degeneradas.
+- Fidelidad de datos de exportadores y widgets: las marcas se invierten a través de las etiquetas de los ejes y se comparan con oráculos independientes (forma cerrada o motor).
+- Consumidores: Qt `QSvgRenderer`, Chromium (con comprobación del recorte y de los SVG exportados desde la UI) y el lector de los tests sobre la salida de `QSvgGenerator`.
+- Geometría: ejes hacia arriba/derecha, escala igual donde se exige (plano Z, constelación, Smith, superficie de error).
+- Tamaños: 3 por widget y por exportador.
+- Temas: 8 variantes.
+- Mutación: 74 mutantes en 4 lotes; 73 muertos y 1 equivalente.
+- Defecto de portabilidad corregido: `rgba()` se pintaba negro en Qt.
 
 Sigue pendiente:
 - Otros consumidores: Firefox, Inkscape, PDF/LaTeX.
-- Tamaños distintos del de por defecto.
-- Qt ignora `clipPath` (SVG Tiny 1.2), así que en Qt la geometría recortada desborda el marco. Es una limitación del consumidor documentada, no corregida en los documentos.
+- DPI.
+- Qt ignora `clipPath` (SVG Tiny 1.2): es una limitación del consumidor, documentada.
 - Ejecución en CI.
 
 ### SIG-GAP-03 — UI, pestañas y documentación contradictoria
@@ -118,12 +146,17 @@ Rama `claude/modest-heisenberg-2ash32` (2026-12-18), con ejecución local y sin 
 - Consumidor Chromium.
 - Galería `tools/signals_render_gallery.py`.
 - Correcciones de fidelidad listadas en SIG-GAP-01.
+- Renderer de curvas XY y curvas §19: ROC, PSD de Welch, LMS/RLS, retardo de grupo, I/Q, BER OFDM, CRB, histograma y superficie de error.
+- Exportación SVG desde la UI en los 23 tipos de widget.
+- Inversión de etiquetas en los widgets.
+- Mapas de color del espectrograma.
+- τ_g exacto en el motor.
 
 Comandos y recuentos en [SIGNALS_RENDERER_AUDIT.md](SIGNALS_RENDERER_AUDIT.md) §5.
 
 ## 4. Orden recomendado
 
-1. SIG-GAP-01/02: renderers §19 que faltan (ROC, PSD, LMS/RLS, retardo de grupo), exportación SVG desde la UI e inversión de etiquetas en los widgets (los 17 exportadores ya están verificados; ver SIGNALS_RENDERER_AUDIT.md).
+1. SIG-GAP-01/02, residuales: interacción §19.3, tabla navegable y lector de pantalla (§19.7), áreas sombreadas ROC/histograma, CI y otros consumidores (ver SIGNALS_RENDERER_AUDIT.md §6).
 2. SIG-GAP-03: fijar pestañas y reconciliar la documentación/UI.
 3. SIG-GAP-04/05: completar oráculos, corpus y reproducibilidad.
 4. SIG-GAP-06: límites de conformidad multimedia.

@@ -51,42 +51,36 @@ class AudioSpectrumPlotWidget(QWidget):
             self.update()
             return
 
-        window_len = min(n_samples, 1024)
-        x = list(samples[:window_len])
-        two_pi = 2.0 * math.pi
-        w_hann = [0.5 * (1.0 - math.cos(two_pi * n / (window_len - 1))) for n in range(window_len)]
-        x_w = [x[n] * w_hann[n] for n in range(window_len)]
+        # Engine DFT (spectrum.compute_spectrum) with a Hann window. Amplitude
+        # in dBFS, single-sided and corrected for the window's coherent gain:
+        # A_k = 2|X[k]| / sum(w) (k = 0 and k = N/2: |X[k]| / sum(w)), so a
+        # full-scale on-bin sine reads 0 dBFS. (SIG-GAP-01, 2026-12-18: the
+        # former in-widget Goertzel sampled 128 fractional bins at (k+0.5)
+        # and ignored the window gain: a 0.8 sine at 500 Hz read -77.7 dB.)
+        from academic_core.domain.signals.model import Axis, Signal, SignalKind
+        from academic_core.domain.signals.spectrum import compute_spectrum
+        from academic_core.domain.signals.windows import WindowKind, get_window_samples
 
-        n_bins = 128
-        nyquist = self.sample_rate / 2.0
+        window_len = min(n_samples, 1024)
+        x = [float(v) if is_finite(v) else 0.0 for v in samples[:window_len]]
+        self.nonfinite_count = sum(1 for v in samples[:window_len] if not is_finite(v))
+        sig = Signal(kind=SignalKind.DIGITAL, axis=Axis(origin=0.0, step=1.0 / self.sample_rate, count=window_len, unit="s"),
+                     values=tuple(x), fm=float(self.sample_rate))
+        spec = compute_spectrum(sig, window=WindowKind.HANN)
+        gain = sum(get_window_samples(WindowKind.HANN, window_len)) or 1.0
+        half = window_len // 2
         freqs: List[float] = []
         mags_db: List[float] = []
-
-        best_mag = -999.0
-        best_f = 0.0
-
-        for k in range(n_bins):
-            f = (k + 0.5) * (nyquist / n_bins)
-            # Goertzel power calculation
-            N = len(x_w)
-            k_bin = f / self.sample_rate * N
-            omega = 2.0 * math.pi * k_bin / N
-            coeff = 2.0 * math.cos(omega)
-            s_prev, s_prev2 = 0.0, 0.0
-            for val in x_w:
-                s = val + coeff * s_prev - s_prev2
-                s_prev2 = s_prev
-                s_prev = s
-            pwr = s_prev * s_prev + s_prev2 * s_prev2 - coeff * s_prev * s_prev2
-            mag = math.sqrt(max(0.0, pwr)) / N
-
-            db = 20.0 * math.log10(max(1e-6, mag * 2.0))
-            db = max(-100.0, min(10.0, db))
+        best_mag, best_f = -999.0, 0.0
+        for k in range(half + 1):
+            edge = k == 0 or (window_len % 2 == 0 and k == half)
+            amp = spec.magnitudes[k] / gain * (1.0 if edge else 2.0)
+            db = 20.0 * math.log10(max(1e-6, amp))
+            f = k * self.sample_rate / window_len
             freqs.append(f)
             mags_db.append(db)
             if db > best_mag:
-                best_mag = db
-                best_f = f
+                best_mag, best_f = db, f
 
         self.freqs = freqs
         self.mags_db = mags_db
@@ -138,9 +132,14 @@ class AudioSpectrumPlotWidget(QWidget):
             p.drawText(QRectF(ml - 38, gy - 6, 32, 12), int(Qt.AlignmentFlag.AlignRight), f"{int(db)}")
 
         if not self.freqs or not self.mags_db:
+            p.setFont(QFont(p.font().family(), 8))
+            p.setPen(QColor(tk.secondary))
+            p.drawText(QRectF(ml, mt, pw, ph), int(Qt.AlignmentFlag.AlignCenter), "Sin señal (se necesitan ≥ 16 muestras)")
             return
 
         nyquist = self.sample_rate / 2.0
+        p.save()
+        p.setClipRect(QRectF(ml, mt, pw, ph))  # > 0 dBFS or < -100 dB is cut at the frame, not drawn outside
         poly_pts = [QPointF(ml, mt + ph)]
         line_pts = []
         for f, db in zip(self.freqs, self.mags_db):
@@ -162,12 +161,22 @@ class AudioSpectrumPlotWidget(QWidget):
         for k in range(len(line_pts) - 1):
             p.drawLine(line_pts[k], line_pts[k + 1])
 
-        # Frequency axis labels
-        p.setFont(QFont(p.font().family(), 7.5))
-        p.setPen(QColor(f"{_C.secondary}"))
-        p.drawText(QRectF(ml, mt + ph + 4, 60, 14), int(Qt.AlignmentFlag.AlignLeft), "0 Hz")
-        p.drawText(QRectF(ml + pw / 2.0 - 40, mt + ph + 4, 80, 14), int(Qt.AlignmentFlag.AlignCenter), f"{int(nyquist/2)} Hz")
-        p.drawText(QRectF(ml + pw - 90, mt + ph + 4, 86, 14), int(Qt.AlignmentFlag.AlignRight), f"Nyquist {int(nyquist)} Hz")
+        p.restore()
+
+        # Frequency axis: ticks at nice values in Hz (label = exact tick value)
+        p.setFont(QFont(p.font().family(), 7))
+        for fv in nice_ticks(0.0, nyquist, 6):
+            if not (0.0 <= fv <= nyquist + 1e-9):
+                continue
+            gx = ml + (fv / nyquist) * pw
+            p.setPen(QPen(QColor(tk.secondary), 1))
+            p.drawLine(QPointF(gx, mt + ph), QPointF(gx, mt + ph + 4))
+            lx = min(max(gx - 30, 2.0), w - 62.0)  # keep the edge labels inside the card
+            p.drawText(QRectF(lx, mt + ph + 5, 60, 12), int(Qt.AlignmentFlag.AlignHCenter), f"{fmt_tick(fv)} Hz")
+        if getattr(self, "nonfinite_count", 0):
+            p.setPen(QColor(tk.warning_ink))
+            p.drawText(QRectF(ml + 4, mt + 2, pw - 8, 12), int(Qt.AlignmentFlag.AlignLeft),
+                       f"{self.nonfinite_count} muestra(s) no finitas tratadas como 0")
 
 
 # ---------------------------------------------------------------------------
