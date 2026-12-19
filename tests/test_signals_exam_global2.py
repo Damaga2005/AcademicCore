@@ -164,6 +164,21 @@ def test_es143_utaustin_f24_p2_convoluciones():
     assert interior == pytest.approx([0.0] * len(interior), abs=1e-12)
 
 
+def test_es143a_por_fotogramas_de_la_animacion():
+    """ES-143(a) por la entrada de la animación de convolución (§19.3):
+    x1=[1,-1,1,-1], h=[1,1,1,1] (n=0..3). Oficial y=[1,0,1,0,-1,0,-1] (n=0..6).
+    El motor (convolution_frames) da un fotograma por n con y[n]; el test solo
+    transcribe enunciado y respuesta oficial y compara (tolerancia 1e-12:
+    aritmética exacta de enteros en coma flotante).
+    """
+    from academic_core.domain.signals.conv_view import convolution_frames
+
+    frames = convolution_frames([1.0, -1.0, 1.0, -1.0], [1.0, 1.0, 1.0, 1.0])
+    oficial = [1.0, 0.0, 1.0, 0.0, -1.0, 0.0, -1.0]
+    assert [f.n for f in frames] == list(range(7))
+    assert [f.y_n for f in frames] == pytest.approx(oficial, abs=1e-12)
+
+
 def test_es144_utaustin_f23_p4_polocero():
     """UT Austin EE313 Fall 2023 P4: senal 1-3 Hz, fs=20 Hz, fc=2 Hz.
     Oficial: ceros en z=1 (0 Hz) y z=-1 (pi rad/sample); polos 0.9 e^{+-j pi/5}

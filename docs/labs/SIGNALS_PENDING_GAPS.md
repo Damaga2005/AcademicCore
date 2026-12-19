@@ -59,13 +59,21 @@ Defectos reales encontrados y corregidos en esta rama (con test de regresión):
 
 Cerrados en esta rama desde el corte anterior (con tests): interacción §19.3 en XY y espectrograma, sincronía PSD↔espectrograma, animación de la convolución, exportación PNG/CSV, tabla navegable con árbol de accesibilidad, foco de teclado en todas las gráficas, sombreado de ROC e histograma, parámetros y semilla en las stem de las pestañas 13–17, barrido de DPI.
 
+Cerrados después, también con tests (2026-12-19, suite local de 1603 tests):
+- Sesión real de Orca 46.1 sobre AT-SPI: nombre, descripción, menú, tabla y navegación por pestañas. Se corrigieron 3 defectos: Shift+F10, foco del diálogo y 53 controles sin nombre.
+- Zoom del eje y en el XY.
+- Lupa y cursores de datos en los 21 widgets heredados.
+- Regiones P_FA/P_D.
+- Animaciones del barrido de f_m y de F sobre el círculo unidad.
+- Viridis exacto.
+- Eje x del ojo calculado de los datos.
+- ES-143(a) por `convolution_frames`.
+
 Residuales (no cerrados; ver SIGNALS_RENDERER_AUDIT.md §6):
-- Locución de un lector de pantalla real (solo se verifica el árbol QAccessible).
-- Zoom en el eje y; interacción en los 21 widgets heredados (solo exportación y tabla).
-- Animación solo de la convolución.
-- Eje x simbólico en el ojo; viridis aproximado.
-- Regla 11 sin casos oficiales para τ_g, superficie de error, histograma y fotogramas de convolución.
-- CI no observada.
+- CI bloqueada por la facturación de GitHub (ejecución 50467476361): no hay resultado de CI.
+- Lector de pantalla: solo el texto generado por Orca, sin audio, una página y un recorrido; NVDA/JAWS/VoiceOver sin probar.
+- La lupa de los widgets heredados amplía la imagen; no es un reescalado de ejes.
+- Regla 11 sin casos oficiales para τ_g, superficie de error, histograma, densidades P_FA/P_D y barridos.
 
 ### SIG-GAP-02 — Certificación visual SVG/renderer
 
@@ -80,13 +88,13 @@ Hecho, con evidencia:
 - Geometría: ejes hacia arriba/derecha, escala igual donde se exige (plano Z, constelación, Smith, superficie de error).
 - Tamaños: 3 por widget y por exportador.
 - Temas: 8 variantes.
-- Mutación: 110 mutantes en 6 lotes; 109 muertos y 1 equivalente.
+- Mutación: 150 mutantes en 9 lotes; 149 muertos y 1 equivalente.
 - Defecto de portabilidad corregido: `rgba()` se pintaba negro en Qt.
 
 Sigue pendiente:
 - Otros consumidores: Firefox, Inkscape, PDF/LaTeX.
 - Qt ignora `clipPath` (SVG Tiny 1.2): es una limitación del consumidor, documentada.
-- Ejecución en CI.
+- Ejecución en CI: bloqueada por la facturación de la cuenta de GitHub. Hace falta que el propietario la resuelva.
 
 ### SIG-GAP-03 — UI, pestañas y documentación contradictoria
 
@@ -156,12 +164,13 @@ Rama `claude/modest-heisenberg-2ash32` (2026-12-18), con ejecución local y sin 
 - Mapas de color del espectrograma.
 - τ_g exacto en el motor.
 - Tablas de valores, PNG/CSV, zoom/cursores/sincronía, convolución animada, consumidor Cairo, DPI, sombreado y procedencia en las stem (2026-12-19; suite local: 1526 tests, 0 fallos).
+- Orca/AT-SPI, nombres accesibles, Shift+F10, zoom y, lupa con cursores en los widgets heredados, P_FA/P_D, animaciones de f_m y del círculo unidad, viridis exacto, eje del ojo y ES-143(a) por fotogramas (2026-12-19; suite local: 1603 tests, 0 fallos).
 
 Comandos y recuentos en [SIGNALS_RENDERER_AUDIT.md](SIGNALS_RENDERER_AUDIT.md) §5.
 
 ## 4. Orden recomendado
 
-1. SIG-GAP-01/02, residuales: CI, lector de pantalla real, zoom en y, animaciones restantes y otros consumidores (ver SIGNALS_RENDERER_AUDIT.md §6).
+1. SIG-GAP-01/02, residuales: CI (bloqueo de facturación), otros lectores de pantalla y consumidores, y casos oficiales de la regla 11 (ver SIGNALS_RENDERER_AUDIT.md §6).
 2. SIG-GAP-03: fijar pestañas y reconciliar la documentación/UI.
 3. SIG-GAP-04/05: completar oráculos, corpus y reproducibilidad.
 4. SIG-GAP-06: límites de conformidad multimedia.

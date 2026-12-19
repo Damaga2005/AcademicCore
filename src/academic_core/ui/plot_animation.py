@@ -82,3 +82,29 @@ class FrameAnimator(QObject):
         self.go_to(self.index + 1)
         if self.index >= self.n_frames - 1:
             self.pause()
+
+
+class AnimationControls:
+    """Back / play-pause / forward buttons and a frame label driving a
+    :class:`FrameAnimator` (no pictographs: text buttons, accessible names)."""
+
+    def __init__(self, purpose: str, on_frame, interval_ms: int = 400, parent=None):
+        from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton
+
+        self.row = QHBoxLayout()
+        self.back = QPushButton("Paso atrás")
+        self.play = QPushButton("Reproducir")
+        self.fwd = QPushButton("Paso adelante")
+        for b in (self.back, self.play, self.fwd):
+            b.setAccessibleName(f"{b.text()} ({purpose})")
+            self.row.addWidget(b)
+        self.label = QLabel("")
+        self.label.setAccessibleName(f"Fotograma ({purpose})")
+        self.row.addWidget(self.label, 1)
+        self.animator = FrameAnimator(on_frame, interval_ms=interval_ms, parent=parent)
+        self.animator.state_changed.connect(
+            lambda playing: (self.play.setText("Pausa" if playing else "Reproducir"),
+                             self.play.setAccessibleName(f"{'Pausa' if playing else 'Reproducir'} ({purpose})")))
+        self.play.clicked.connect(self.animator.toggle)
+        self.back.clicked.connect(lambda: self.animator.step(-1))
+        self.fwd.clicked.connect(lambda: self.animator.step(1))

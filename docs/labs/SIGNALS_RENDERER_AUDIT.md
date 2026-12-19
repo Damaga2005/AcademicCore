@@ -115,23 +115,33 @@ En las filas de curvas concretas (ROC, CRB, histograma, aprendizaje, superficie,
 
 | Comando | Resultado |
 |---|---|
-| `QT_QPA_PLATFORM=offscreen python -m pytest tests -k "test_signals or test_circuits_trs2" -q -p no:cacheprovider --junitxml=…` | **1526 tests, 0 fallos, 0 errores, 3 skips** (los tres de colección, ajenos: `test_aero_sgp4` y 2 módulos touchstone de CircuitsLab). Recuentos leídos del XML JUnit |
+| `QT_QPA_PLATFORM=offscreen python -m pytest tests -k "test_signals or test_circuits_trs2" -q -p no:cacheprovider --junitxml=…` | **1603 tests, 0 fallos, 0 errores, 3 skips** (los tres de colección, ajenos: `test_aero_sgp4` y 2 módulos touchstone de CircuitsLab; 147 s). Recuentos leídos del XML JUnit. La cifra anterior, 1526, es de la confirmación 18a2c9c |
 | ↳ `test_signals_svg_renderer_contract.py` | 152, todos pasan |
 | ↳ `test_signals_widget_render_audit.py` | 335, todos pasan |
 | ↳ `test_signals_svg_browser_consumer.py` | 37, todos pasan; Chromium ejecutado (0 skips) |
 | ↳ `test_signals_svg_cairo_consumer.py` | 53, todos pasan; CairoSVG 2.9.1 instalado localmente (0 skips) |
 | ↳ `test_signals_curve_renderers.py` | 183, todos pasan |
 | ↳ `test_signals_widget_label_inversion.py` | 28, todos pasan |
-| ↳ `test_signals_spectrogram_colormaps.py` | 15, todos pasan |
+| ↳ `test_signals_spectrogram_colormaps.py` | 16, todos pasan (viridis igual a la tabla de matplotlib 3.11.2, instalado localmente como oráculo) |
 | ↳ `test_signals_plot_data_tables.py` | 78, todos pasan |
-| ↳ `test_signals_plot_interaction.py` | 21, todos pasan |
+| ↳ `test_signals_plot_interaction.py` | 24, todos pasan (incluye zoom y desplazamiento del eje y) |
 | ↳ `test_signals_convolution_animation.py` | 17, todos pasan |
-| ↳ `test_signals_plot_accessibility_tree.py` | 3, todos pasan |
+| ↳ `test_signals_plot_accessibility_tree.py` | 6, todos pasan (Shift+F10; ningún control de las 17 páginas alcanzable con Tab queda sin nombre) |
+| ↳ `test_signals_screen_reader_orca.py` | 5, todos pasan; sesión real con Orca 46.1 sobre AT-SPI (ver §5.1) |
+| ↳ `test_signals_plot_magnifier.py` | 32, todos pasan (lupa y cursores de datos en los 21 widgets heredados) |
+| ↳ `test_signals_detection_densities.py` | 8, todos pasan (P_FA/P_D contra integración y Monte Carlo) |
+| ↳ `test_signals_sweep_animations.py` | 11, todos pasan (barrido de f_m y F sobre el círculo unidad) |
+| ↳ `test_signals_eye_axis.py` | 13, todos pasan (eje del ojo en múltiplos de Tb calculados de los datos) |
+| ↳ `test_signals_exam_global2.py::…es143a_por_fotogramas…` | pasa; regla 11, UT Austin ECE313 F24 P2(a) por `convolution_frames` |
 | ↳ `test_signals_plot_dpi.py` | 70, todos pasan (23 widgets × 3 DPI + control negativo de 2 px) |
 | ↳ `test_signals_plot_provenance_and_fill.py` | 12, todos pasan |
 | Mutación, lotes 1–4 (74 mutantes) | 73 muertos, 1 equivalente («stem sy offset») |
 | Mutación, lote 5 (26 mutantes: zoom, desplazamiento, interpolación, enlace de ejes, vista del espectrograma, fotogramas de convolución, animador, tablas/CSV/PNG, foco) | 26/26 muertos tras reforzar 3 tests (PNG a 2×, idempotencia, parada en el último fotograma) |
 | Mutación, lote 6 (10 mutantes: relleno, línea base, estado en cabecera, tooltip, mm a 72 ppp) | 10/10 muertos tras añadir 2 tests (línea base en rango con signo, estado sobre el área) |
+| Mutación, lote 7 (10 mutantes: Shift+F10, activación del diálogo de tabla, nombres accesibles) | 10/10 muertos |
+| Mutación, lote 8 (16 mutantes: lupa, cursores, reasignación del ratón, refresco antes de exportar) | 16/16 muertos tras reforzar 2 tests |
+| Mutación, lote 9 (14 mutantes: densidades P_FA/P_D, rejilla de f_m, barrido del círculo) | 14/14 muertos |
+| **Total de mutación** | **150 mutantes, 149 muertos, 1 equivalente** |
 | Contraste WCAG en las 8 variantes | texto ≥ 4,5:1 (≥ 7:1 en alto contraste), series ≥ 3:1; ningún color literal en `ui/*plots*.py` |
 | Barrido de tamaños y DPI | 23 widgets × 3 tamaños; 18 exportadores × 3; 23 widgets × DPI 1,5/2/3 (alineación 0 px); Cairo ×2/×3 |
 | `python tools/signals_cert_gate.py` | exit 0, «CERTIFICADO en esta estructura». Solo inventario y estructura |
@@ -142,14 +152,40 @@ La inspección visual es humana y no es reproducible como test. Sus hallazgos es
 
 **Regla 11:** los cambios de motor de esta rama (τ_g exacto en `biquad_sos`, `error_surface`, `empirical_distribution`) están validados con formas cerradas, identidades e invariantes; **no hay caso oficial resuelto** que los cubra. Queda como hueco de SIG-GAP-04; no se han citado valores de libros de memoria.
 
+### 5.1 Lector de pantalla real (Orca sobre AT-SPI)
+
+Montaje en el contenedor: Xvfb → `dbus-run-session` → `at-spi-bus-launcher` → panel real con `QT_QPA_PLATFORM=xcb QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1` → Orca 46.1 (`python3.12`). No hay dispositivo de audio: la salida de voz de speech-dispatcher se anula y la evidencia son las líneas `SPEECH OUTPUT` del registro de depuración de Orca, es decir, el texto que Orca genera para hablar. El guion `tools/signals_screen_reader_session.py` pulsa teclas con xdotool sobre la pestaña 12. El test `tests/test_signals_screen_reader_orca.py` se marca *integration/slow* y se omite si falta algún requisito; en esta ejecución **no se omitió**.
+
+Lo que Orca dijo, y el test exige:
+- nombre de la gráfica y descripción con los parámetros («semilla 12345»);
+- los cuatro elementos del menú contextual en orden, abierto con Shift+F10;
+- «table with 222 rows 3 columns» en la tabla de valores, con celdas iguales a `widget_data_table` y la cabecera de columna;
+- Ctrl+Tab lleva a la página ROC y anuncia «Curva ROC del detector óptimo»; Tab llega a «Resultados — Procesos, Deteccion y Estimacion».
+
+Defectos reales encontrados con esta sesión y corregidos con test de regresión:
+- Shift+F10 no abría el menú de las gráficas (Qt solo responde a la tecla Menú).
+- El diálogo de la tabla no tomaba el foco.
+- 53 de 265 controles alcanzables con Tab no tenían nombre accesible. Ahora `ui/signals_accessibility.py` nombra cada control con su etiqueta precedente y la convierte en su *buddy*.
+
+### 5.2 Novedades de interacción y §19.3 de esta tanda
+
+- **Zoom del eje y** en el renderer XY: Ctrl+«+»/«−», flechas arriba/abajo, Ctrl+rueda; «0» restablece ambos ejes. La descripción accesible anuncia la vista.
+- **Lupa y cursores de datos en los 21 widgets heredados** (`ui/plot_magnifier.py`): zoom ×2…×16 con teclado o rueda, desplazamiento y cursores A/B sobre las filas de la tabla de valores con lectura de valores y diferencias. Oráculo: render de Qt a 2× recortado; control negativo con desplazamiento de 1,5 px. **Es una ampliación de la imagen, no un reescalado de ejes**, y los cursores se leen en el recuadro, no se dibujan sobre las marcas.
+- **Regiones P_FA/P_D** bajo las pdf condicionadas (pestaña 13, página «Pfa y Pd»); motor `binary_statistic_densities`.
+- **Animación del barrido de f_m** (pestaña 1) y de **F sobre el círculo unidad** con vectores a ceros y polos (pestaña 2); motores `fm_sweep_frames` y `unit_circle_sweep`.
+- **Viridis** es ahora la tabla exacta de 256 entradas de matplotlib, interpolada en luz lineal.
+- **Eje x del ojo**: etiquetas en múltiplos de Tb calculadas de los datos (antes eran texto fijo, defecto latente).
+
+### 5.3 CI
+
+Lancé `ci.yml` por `workflow_dispatch` sobre la rama: ejecución 50467476361. Ningún job llegó a arrancar. GitHub anota: «The job was not started because recent account payments have failed or your spending limit needs to be increased». Es un bloqueo de facturación de la cuenta, ajeno al código. Todo lo anterior es **ejecución local**.
+
 ## 6. Lo que NO está verificado (pendiente)
 
-1. **Lector de pantalla real:** se verifica el árbol `QAccessible` que Qt entrega a los puentes de plataforma (nombre, descripción, foco, tabla con cabeceras y celdas), pero no la locución de Orca/NVDA/VoiceOver: no hay lector de pantalla ni bus AT-SPI utilizable en este contenedor sin pantalla.
-2. **CI:** el workflow `ci.yml` solo se ejecuta en push a `main` o en PR contra `main`; ninguno de estos resultados se ha observado en CI.
-3. **Zoom en el eje y:** el zoom y la sincronización actúan sobre el eje x (tiempo/frecuencia) del renderer XY y sobre el eje f del espectrograma; el eje y sigue en autoescala. La interacción no está en los 21 widgets heredados (solo exportación y tabla).
-4. **Animaciones:** solo la convolución está animada; el barrido de `f_m` y `F` sobre el círculo de `H(z)` (§19.3) no lo están.
-5. **Áreas sombreadas:** sombreado bajo la ROC y en el histograma; no hay sombreado de regiones Pfa/Pd bajo las pdf condicionadas.
-6. **Mapas de color:** viridis es una aproximación de 5 anclas; solo se comprueba la luminancia monótona.
-7. **Diagrama de ojo:** eje x simbólico.
-8. **Otros consumidores:** Firefox/Safari, Inkscape, LaTeX/PDF e impresión no probados. CairoSVG no está en los requisitos del repositorio: en otra máquina sin él, su módulo se omite.
-9. **Regla 11:** sin casos oficiales para retardo de grupo, superficie de error, histograma ni fotogramas de convolución (validados con formas cerradas, `numpy.convolve` e identidades).
+1. **CI:** bloqueada por la facturación de GitHub (ejecución 50467476361, ningún job arrancó). No hay resultado de CI para esta rama.
+2. **Lector de pantalla:** solo Orca 46.1 y solo el texto generado, sin audio; una página (la 12) y un recorrido de teclas. NVDA, JAWS, VoiceOver y Narrador no se han probado.
+3. **Lupa de los 21 widgets heredados:** amplía la imagen; no reescala ejes ni dibuja los cursores sobre las marcas. El zoom de ejes real solo existe en el XY y en el espectrograma.
+4. **Otros consumidores:** Firefox/Safari, Inkscape, LaTeX/PDF e impresión no probados.
+5. **Dependencias locales:** CairoSVG 2.9.1 y matplotlib 3.11.2 se instalaron con pip solo para los tests y no están en los requisitos; en otra máquina sin ellos, esos tests se omiten. Orca y AT-SPI se instalaron con apt en este contenedor; la CI no los tiene y allí el test de Orca se omite.
+6. **Regla 11:** el único caso oficial añadido es ES-143(a), por los fotogramas de la convolución. Siguen sin caso oficial: retardo de grupo, superficie de error, histograma, densidades P_FA/P_D, barrido de f_m y barrido del círculo unidad. Están validados con formas cerradas, Monte Carlo, `numpy` e identidades. No se han inventado valores oficiales.
+7. **Qt ignora `clipPath`** (SVG Tiny 1.2): limitación del consumidor, documentada.

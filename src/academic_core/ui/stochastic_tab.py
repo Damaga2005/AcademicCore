@@ -20,7 +20,7 @@ from academic_core.ui.signals_plots import (
 )
 from academic_core.ui.workspace import Tabs
 from academic_core.ui.xy_curve_plots import XYCurvePlotWidget
-from academic_core.ui.signals_curve_specs import estimator_error_spec, histogram_spec, roc_curve_spec, roc_operating_point, snr_grid
+from academic_core.ui.signals_curve_specs import estimator_error_spec, histogram_spec, roc_curve_spec, detection_densities_spec, roc_operating_point, snr_grid
 
 
 class StochasticTabMixin:
@@ -59,6 +59,8 @@ class StochasticTabMixin:
         self.graph_tabs_stochastic.addTab(self.plot_stochastic_crb, "Error vs CRB")
         self.plot_stochastic_hist = XYCurvePlotWidget("Histograma del proceso AR(1)")
         self.graph_tabs_stochastic.addTab(self.plot_stochastic_hist, "Histograma")
+        self.plot_stochastic_pdfs = XYCurvePlotWidget("Densidades condicionadas del estadístico")
+        self.graph_tabs_stochastic.addTab(self.plot_stochastic_pdfs, "Pfa y Pd")
         self.txt_stochastic_res = QTextBrowser()
         right.addWidget(self.graph_tabs_stochastic)
         right.addWidget(self.txt_stochastic_res)
@@ -84,6 +86,11 @@ class StochasticTabMixin:
             roc = self.svc.roc_binary([0.0] * 8, [1.0] * 8, sigma, sorted(set(pfa_grid)))
             self.plot_stochastic_roc.set_spec(roc_operating_point(roc_curve_spec(
                 roc, status=f"8 muestras, σ={sigma:.3g}: Pd={perf.pd:.3f} @ Pfa={perf.pfa:.3f}"), perf.pfa, perf.pd))
+            # §19.2 shaded Pfa/Pd: areas of p(z|H0), p(z|H1) above the threshold
+            dens = self.svc.binary_statistic_densities([0.0] * 8, [1.0] * 8, sigma)
+            self.plot_stochastic_pdfs.set_spec(detection_densities_spec(
+                dens, self.svc.gaussian_pdf,
+                status=f"8 muestras, σ={sigma:.3g}, P(H1)=0,5 · umbral z={dens.threshold_z:.3g}"))
             # §19.2 histogram: AR(1) samples against N(0, σ_w²/(1-a²)) (stationary variance)
             samples = self.svc.generate_ar1(a, 1.0, 8192, seed=12345)
             var = 1.0 / (1.0 - a * a)

@@ -248,6 +248,7 @@ class XYCurvePlotWidget(QWidget):
         self.spec = CurvePlotSpec(title=title, x_label="", y_label="")
         # §19.3 interaction state (see ui/plot_interaction.py)
         self.view_x: Optional[Tuple[float, float]] = None
+        self.view_y: Optional[Tuple[float, float]] = None
         self.cursors: List[Optional[float]] = [None, None]
         self._last_cursor = 0
         self.setMinimumHeight(200)
@@ -259,6 +260,7 @@ class XYCurvePlotWidget(QWidget):
         self.cursors = [None, None]
         reset = self.view_x is not None
         self.view_x = None
+        self.view_y = None
         self.setAccessibleName(spec.title)
         self._refresh_description()
         self.setToolTip(spec.status)  # full text when the status line is elided
@@ -273,6 +275,8 @@ class XYCurvePlotWidget(QWidget):
             desc += " Cursores: " + self.cursor_readout().text(fmt_tick) + "."
         if self.view_x is not None:
             desc += f" Vista x: {fmt_tick(self.view_x[0])} a {fmt_tick(self.view_x[1])}."
+        if self.view_y is not None:
+            desc += f" Vista y: {fmt_tick(self.view_y[0])} a {fmt_tick(self.view_y[1])}."
         self.setAccessibleDescription(desc)
 
     def current_x_range(self) -> Tuple[float, float]:
@@ -298,6 +302,34 @@ class XYCurvePlotWidget(QWidget):
 
         self.set_x_view(pan_range(self.current_x_range(), fraction, self.spec.x_log), notify=True)
 
+    def current_y_range(self) -> Tuple[float, float]:
+        lay = self.layout_for_size()
+        return (lay.y_lo, lay.y_hi)
+
+    def set_y_view(self, r: Optional[Tuple[float, float]]) -> None:
+        """Show y in ``r`` (None = automatic range)."""
+        self.view_y = None if r is None else (float(r[0]), float(r[1]))
+        self._refresh_description()
+        self.update()
+
+    def zoom_y(self, factor: float, centre: Optional[float] = None) -> None:
+        from academic_core.ui.plot_interaction import zoom_range
+
+        self.set_y_view(zoom_range(self.current_y_range(), factor, centre, self.spec.y_log))
+
+    def pan_y(self, fraction: float) -> None:
+        from academic_core.ui.plot_interaction import pan_range
+
+        self.set_y_view(pan_range(self.current_y_range(), fraction, self.spec.y_log))
+
+    def y_at_pixel(self, py: float) -> float:
+        lay = self.layout_for_size()
+        _, y0, _, h = lay.plot
+        log = self.spec.y_log
+        a, b = lay._t(lay.y_lo, log), lay._t(lay.y_hi, log)
+        v = a + (y0 + h - py) / h * (b - a)
+        return 10.0 ** v if log else v
+
     def set_cursor(self, which: int, x: Optional[float]) -> None:
         self.cursors[which] = None if x is None else float(x)
         self._last_cursor = which
@@ -321,12 +353,18 @@ class XYCurvePlotWidget(QWidget):
         from academic_core.ui.plot_interaction import CURSOR_STEP, PAN_FRACTION, ZOOM_FACTOR
 
         k = ev.key()
+        ctrl = bool(ev.modifiers() & Qt.KeyboardModifier.ControlModifier)
         if k in (Qt.Key.Key_Plus, Qt.Key.Key_Equal):
-            self.zoom_x(ZOOM_FACTOR)
+            (self.zoom_y if ctrl else self.zoom_x)(ZOOM_FACTOR)
         elif k == Qt.Key.Key_Minus:
-            self.zoom_x(1.0 / ZOOM_FACTOR)
+            (self.zoom_y if ctrl else self.zoom_x)(1.0 / ZOOM_FACTOR)
         elif k == Qt.Key.Key_0:
+            self.set_y_view(None)
             self.set_x_view(None, notify=True)
+        elif k == Qt.Key.Key_Up:
+            self.pan_y(PAN_FRACTION)
+        elif k == Qt.Key.Key_Down:
+            self.pan_y(-PAN_FRACTION)
         elif k == Qt.Key.Key_Left:
             self.pan_x(-PAN_FRACTION)
         elif k == Qt.Key.Key_Right:
@@ -346,7 +384,9 @@ class XYCurvePlotWidget(QWidget):
         from academic_core.ui.plot_interaction import ZOOM_FACTOR
 
         dy = ev.angleDelta().y()
-        if dy:
+        if dy and ev.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            self.zoom_y(ZOOM_FACTOR ** (dy / 240.0), self.y_at_pixel(ev.position().y()))
+        elif dy:
             self.zoom_x(ZOOM_FACTOR ** (dy / 240.0), self.x_at_pixel(ev.position().x()))
         ev.accept()
 
@@ -358,7 +398,11 @@ class XYCurvePlotWidget(QWidget):
         super().mousePressEvent(ev)
 
     def layout_for_size(self) -> CurveLayout:
-        spec = self.spec if self.view_x is None else replace(self.spec, x_range=self.view_x)
+        spec = self.spec
+        if self.view_x is not None:
+            spec = replace(spec, x_range=self.view_x)
+        if self.view_y is not None:
+            spec = replace(spec, y_range=self.view_y)
         return xy_curve_layout(spec, self.width(), self.height())
 
     def paintEvent(self, _event) -> None:  # noqa: N802

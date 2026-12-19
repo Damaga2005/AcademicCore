@@ -81,10 +81,26 @@ class SamplingTabMixin:
         self.graph_tabs_sampling.addTab(self.plot_sampling, "Muestras x[n]")
         self.graph_tabs_sampling.addTab(self.plot_sampling_spec, "Espectro Réplicas Xs(f)")
 
+        # §19.3 animation: sweep of the sampling rate f_m (engine frames)
+        from academic_core.ui.plot_animation import AnimationControls
+
+        self.btn_fm_sweep = QPushButton("Preparar barrido de f_m")
+        self.btn_fm_sweep.setToolTip("Recorre f_m de 0,6 a 3 veces la tasa de Nyquist 2·f_max; "
+                                     "cada paso recalcula el muestreo con esa f_m.")
+        self.btn_fm_sweep.clicked.connect(self._prepare_fm_sweep)
+        ctrl_lay.insertWidget(ctrl_lay.indexOf(btn_eval_sampling) + 1, self.btn_fm_sweep)
+        self.fm_controls = AnimationControls("barrido de f_m", self._show_fm_frame, interval_ms=450, parent=w)
+        self.fm_sweep = []
+
         self.txt_sampling_res = QTextBrowser()
         self.txt_sampling_res.setOpenExternalLinks(True)
 
-        right_splitter.addWidget(self.graph_tabs_sampling)
+        graphs = QWidget()
+        graphs_lay = QVBoxLayout(graphs)
+        graphs_lay.setContentsMargins(0, 0, 0, 0)
+        graphs_lay.addWidget(self.graph_tabs_sampling, 1)
+        graphs_lay.addLayout(self.fm_controls.row)
+        right_splitter.addWidget(graphs)
         right_splitter.addWidget(self.txt_sampling_res)
         right_splitter.setStretchFactor(0, 1)
         right_splitter.setStretchFactor(1, 1)
@@ -92,6 +108,23 @@ class SamplingTabMixin:
         lay.addWidget(ctrl_box, 1)
         lay.addWidget(right_splitter, 2)
         return w
+
+    def _prepare_fm_sweep(self) -> None:
+        f1, f2 = self.spin_f1.value(), self.spin_f2.value()
+        freqs = [f1] if f2 <= 0 else [f1, f2]
+        self.fm_sweep = self.svc.fm_sweep_frames(freqs, n_frames=41, resolution_hz=10.0 ** -self.spin_fs.decimals())
+        self.fm_controls.animator.set_frame_count(len(self.fm_sweep))
+
+    def _show_fm_frame(self, i: int) -> None:
+        if not self.fm_sweep:
+            return
+        fr = self.fm_sweep[i]
+        self.spin_fs.setValue(fr.fm_hz)
+        self._run_sampling_analysis()
+        app = ", ".join(f"{f:g} → {a:.4g} Hz" for f, a in fr.apparent)
+        self.fm_controls.label.setText(
+            f"f_m = {fr.fm_hz:.4g} Hz = {fr.fm_hz / fr.nyquist_rate_hz:.3g}·2f_max ({i + 1}/{len(self.fm_sweep)}) · "
+            f"{'sin aliasing' if fr.is_clean else 'con aliasing'} · {app}")
 
     def _run_sampling_analysis(self) -> None:
         f1 = self.spin_f1.value()

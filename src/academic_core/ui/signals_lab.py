@@ -85,6 +85,10 @@ class SignalsLabPanel(SamplingTabMixin, LtiZplaneTabMixin, ConvolutionTabMixin, 
         self.tabs.addTab(self._create_transforms_tab(), "15. Transformadas y Compresion")
         self.tabs.addTab(self._create_ofdm_tab(), "16. OFDM, FEC y MIMO")
         self.tabs.addTab(self._create_sync_sensors_tab(), "17. Sincronizacion, Sensores y Punto Fijo")
+        # §19.7: nombres accesibles para los controles alcanzables con Tab
+        from academic_core.ui.signals_accessibility import name_page_controls
+        for i in range(self.tabs.count()):
+            name_page_controls(self.tabs.widget(i), self.tabs.tabText(i))
 
         practicas = Panel("Prácticas")
         practicas.add(self.lista_practicas, 1)

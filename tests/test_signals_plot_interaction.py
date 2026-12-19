@@ -11,8 +11,11 @@ Evidence:
 * tab 5: a zoom of the Welch PSD moves the spectrogram frequency axis and
   vice versa, with no feedback loop; new data resets both.
 
-Not covered: animation (test_signals_convolution_animation.py), y-axis zoom
-(x only by design: the synchronised axes are time/frequency).
+* y-axis zoom/pan (Ctrl+«+»/«−», Ctrl+wheel, ↑/↓): span ÷ factor around the
+  centre, painted y labels follow, samples outside are clipped and announced.
+
+Not covered here: animation (test_signals_convolution_animation.py). The y view
+is not linked between views (the synchronised axes are time/frequency).
 """
 from __future__ import annotations
 
@@ -310,3 +313,59 @@ def test_readout_box_does_not_cover_the_note_and_edge_labels_stay_inside(qapp):
     assert note and ro and ro[0][1] < note[0][1] - 10
     lbl = [x for t, x, y, _ in d.texts if t == "ruptura larga"]
     assert lbl and lbl[0] < x0 + pw
+
+
+def test_y_zoom_pan_and_reset_from_the_keyboard(qapp):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    w = _xy(qapp)
+    seen = []
+    w.x_view_changed.connect(seen.append)
+    lo, hi = w.current_y_range()
+    QTest.keyClick(w, Qt.Key.Key_Plus, Qt.KeyboardModifier.ControlModifier)
+    a, b = w.view_y
+    assert math.isclose(b - a, (hi - lo) / 2, rel_tol=1e-12)
+    assert math.isclose((a + b) / 2, (lo + hi) / 2, rel_tol=1e-12)
+    assert w.view_x is None and seen == []  # x untouched, nothing linked
+    QTest.keyClick(w, Qt.Key.Key_Up)
+    assert math.isclose(w.view_y[0], a + 0.1 * (b - a), rel_tol=1e-12)
+    QTest.keyClick(w, Qt.Key.Key_Down)
+    assert math.isclose(w.view_y[0], a, rel_tol=1e-9)
+    QTest.keyClick(w, Qt.Key.Key_Minus, Qt.KeyboardModifier.ControlModifier)
+    assert math.isclose(w.view_y[1] - w.view_y[0], hi - lo, rel_tol=1e-12)
+    assert "Vista y:" in w.accessibleDescription()
+    QTest.keyClick(w, Qt.Key.Key_Plus)  # plain + still zooms x only
+    assert w.view_x == (25.0, 75.0)
+    QTest.keyClick(w, Qt.Key.Key_0)
+    assert w.view_x is None and w.view_y is None
+    assert w.current_y_range() == (lo, hi)
+
+
+def test_painted_y_labels_follow_the_y_view_and_outside_is_clipped(qapp):
+    w = _xy(qapp)
+    w.set_y_view((50.0, 100.0))
+    d = _doc(w)
+    yv, _, sy = axis(d, "y")
+    _, y0, _, ph = w.layout_for_size().plot
+    assert abs(yv(y0 + ph) - 50.0) <= 1 / sy and abs(yv(y0) - 100.0) <= 1 / sy
+    # y = 2x+1 crosses the view for x in [24.5, 49.5]: the rest is clipped and said
+    lay = w.layout_for_size()
+    assert any("fuera del rango mostrado" in n for n in lay.notes)
+    assert "Vista y: 50 a 100" in w.accessibleDescription()
+    w.set_spec(w.spec)  # new data resets the y view too
+    assert w.view_y is None
+
+
+def test_ctrl_wheel_zooms_y_around_the_pointer(qapp):
+    from PySide6.QtCore import QPoint, QPointF, Qt
+    from PySide6.QtGui import QWheelEvent
+
+    w = _xy(qapp)
+    py = 120.0
+    y_before = w.y_at_pixel(py)
+    ev = QWheelEvent(QPointF(200, py), QPointF(200, py), QPoint(0, 0), QPoint(0, 240),
+                     Qt.MouseButton.NoButton, Qt.KeyboardModifier.ControlModifier, Qt.ScrollPhase.NoScrollPhase, False)
+    w.wheelEvent(ev)
+    assert w.view_x is None and w.view_y is not None
+    assert math.isclose(w.y_at_pixel(py), y_before, rel_tol=1e-9)

@@ -158,3 +158,53 @@ def convolution_animation_specs(frames, index: int) -> Tuple[CurvePlotSpec, Curv
         series=(curve_series("y[m], m ≤ n", f.n_out, f.y_partial, markers=True),),
         x_range=(n_lo - 0.5, n_hi + 0.5), y_range=rng(list(y_all)), ref_lines=refs, status=status)
     return top, bottom
+
+
+def detection_densities_spec(dens, pdf, n: int = 241,
+                             title: str = "Densidades condicionadas del estadístico",
+                             status: str = "") -> CurvePlotSpec:
+    """§19.2: p(z|H0), p(z|H1) with the threshold; the area of each law above
+    the threshold is shaded (P_FA under H0, P_D under H1).
+
+    ``dens``: engine ``BinaryStatisticDensities``; ``pdf(x, mean, var)``: the
+    engine Gaussian density. Grid: both means ± 4 σ, ``n`` points, plus the
+    threshold itself so each shaded tail starts exactly at it.
+    """
+    lo = min(dens.mean_h0, dens.mean_h1) - 4.0 * dens.std
+    hi = max(dens.mean_h0, dens.mean_h1) + 4.0 * dens.std
+    var = dens.std ** 2
+    xs = [lo + (hi - lo) * k / (n - 1) for k in range(n)]
+    thr = dens.threshold_z
+    tail = [thr] + [x for x in xs if x > thr]
+    return CurvePlotSpec(
+        title=title, x_label="z (estadístico suficiente)", y_label="densidad p(z)",
+        series=(curve_series("p(z|H0)", xs, [pdf(x, dens.mean_h0, var) for x in xs]),
+                curve_series("p(z|H1)", xs, [pdf(x, dens.mean_h1, var) for x in xs]),
+                curve_series(f"P_FA = {dens.pfa:.4g} (área bajo H0)", tail,
+                             [pdf(x, dens.mean_h0, var) for x in tail], fill=True),
+                curve_series(f"P_D = {dens.pd:.4g} (área bajo H1)", tail,
+                             [pdf(x, dens.mean_h1, var) for x in tail], fill=True)),
+        ref_lines=(RefLine("x", thr, "umbral"),),
+        x_range=(lo, hi), status=status)
+
+
+def unit_circle_sweep_spec(sweep, index: int, floor_db: float = 80.0) -> CurvePlotSpec:
+    """§19.3: |H(e^(j2πF))| in dB traced up to frame ``index`` (F on the
+    unit circle), fixed axes so the trace grows in place. Values below
+    max − ``floor_db`` dB (or −∞ at a zero on the circle) are clipped and
+    announced by the renderer."""
+    frames = sweep.frames
+    index = max(0, min(index, len(frames) - 1))
+    finite = [f.mag_db for f in frames if math.isfinite(f.mag_db)]
+    top = max(finite) if finite else 0.0
+    lo = max(min(finite), top - floor_db) if finite else -floor_db
+    pad = max(1.0, 0.06 * (top - lo))
+    f = frames[index]
+    done = frames[: index + 1]
+    return CurvePlotSpec(
+        title="|H(e^(j2πF))| al recorrer el círculo unidad",
+        x_label="F (frecuencia normalizada)", y_label="|H| (dB)",
+        series=(curve_series("|H| recorrido", [g.F for g in done], [g.mag_db for g in done]),),
+        ref_lines=(RefLine("x", f.F, f"F = {f.F:.3f}"),),
+        x_range=(0.0, frames[-1].F), y_range=(lo - pad, top + pad),
+        status=f"F = {f.F:.3f}: |H| = {f.mag_db:.4g} dB, fase = {math.degrees(f.phase_rad):.4g}° · {len(frames)} fotogramas")

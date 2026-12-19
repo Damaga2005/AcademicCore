@@ -14,8 +14,8 @@ from __future__ import annotations
 
 from typing import List, Optional, Tuple, Type
 
-from PySide6.QtCore import QBuffer, QIODevice, QRect, QSize, Qt
-from PySide6.QtGui import QAction
+from PySide6.QtCore import QBuffer, QEvent, QIODevice, QObject, QRect, QSize, Qt
+from PySide6.QtGui import QAction, QContextMenuEvent
 from PySide6.QtSvg import QSvgGenerator
 from PySide6.QtWidgets import QFileDialog, QWidget
 
@@ -49,6 +49,14 @@ def plot_widget_types() -> Tuple[Type[QWidget], ...]:
     )
 
 
+def _AXIS_ZOOM_TYPES() -> Tuple[Type[QWidget], ...]:  # noqa: N802
+    """Widgets with a real axis zoom of their own (no magnifier)."""
+    from academic_core.ui.spectrogram_plots import SpectrogramPlotWidget
+    from academic_core.ui.xy_curve_plots import XYCurvePlotWidget
+
+    return (XYCurvePlotWidget, SpectrogramPlotWidget)
+
+
 def widget_to_svg(widget: QWidget, size: Optional[QSize] = None) -> str:
     """SVG text of ``widget`` painted at ``size`` (default: its current size)."""
     sz = size or widget.size()
@@ -59,7 +67,10 @@ def widget_to_svg(widget: QWidget, size: Optional[QSize] = None) -> str:
     # A widget inside a layout may be given another geometry when it is
     # polished/rendered: the document must declare the size it really paints
     # at, so render again until the declared and painted sizes agree.
+    from academic_core.ui.plot_magnifier import refresh_if_magnified
+
     for _ in range(3):
+        refresh_if_magnified(widget)  # export what is shown (magnifier view)
         sz = widget.size()
         buf = QBuffer()
         buf.open(QIODevice.OpenModeFlag.WriteOnly)
@@ -109,6 +120,10 @@ def open_value_table(widget: QWidget):
 
     dlg = ValueTableDialog(widget)
     dlg.show()
+    # take keyboard focus: a screen reader announces the table at once
+    # (Orca on AT-SPI: without this the new window stayed unfocused)
+    dlg.raise_()
+    dlg.activateWindow()
     return dlg
 
 
@@ -123,6 +138,37 @@ def _plot_actions(w: QWidget):
          lambda: _ask_and_save_as(w, CSV_ACTION_TEXT, "grafica.csv", "CSV (*.csv)", ".csv", save_widget_csv)),
         (TABLE_ACTION_TEXT, "value_table_action", lambda: open_value_table(w)),
     )
+
+
+class _KeyboardContextMenu(QObject):
+    """Shift+F10 opens the plot context menu, as the Menu key does.
+
+    Qt maps only the Menu key to a keyboard ``QContextMenuEvent``; Shift+F10
+    is the usual shortcut on keyboards without that key (found with Orca on
+    a real AT-SPI session: Shift+F10 on a plot did nothing).
+    """
+
+    def eventFilter(self, obj, event):  # noqa: N802 (Qt API)
+        if (event.type() == QEvent.Type.KeyPress and event.key() == Qt.Key.Key_F10
+                and event.modifiers() == Qt.KeyboardModifier.ShiftModifier
+                and isinstance(obj, QWidget)):
+            centre = obj.rect().center()
+            ev = QContextMenuEvent(QContextMenuEvent.Reason.Keyboard, centre, obj.mapToGlobal(centre))
+            # QWidget.event dispatches the context-menu event to the
+            # ActionsContextMenu policy (shows a QMenu with the actions)
+            obj.event(ev)
+            return True
+        return False
+
+
+_KEYBOARD_MENU_FILTER: Optional[_KeyboardContextMenu] = None
+
+
+def _keyboard_menu_filter() -> _KeyboardContextMenu:
+    global _KEYBOARD_MENU_FILTER
+    if _KEYBOARD_MENU_FILTER is None:
+        _KEYBOARD_MENU_FILTER = _KeyboardContextMenu()
+    return _KEYBOARD_MENU_FILTER
 
 
 def install_svg_export(root: QWidget) -> List[QWidget]:
@@ -147,6 +193,14 @@ def install_svg_export(root: QWidget) -> List[QWidget]:
         # on a focusable widget
         if w.focusPolicy() == Qt.FocusPolicy.NoFocus:
             w.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        if not w.property("_kbd_context_menu"):
+            w.installEventFilter(_keyboard_menu_filter())
+            w.setProperty("_kbd_context_menu", True)
+        if not isinstance(w, _AXIS_ZOOM_TYPES()):
+            # legacy painters: vector magnifier + data cursors (plot_magnifier)
+            from academic_core.ui.plot_magnifier import install_magnifier
+
+            install_magnifier(w)
         if not w.accessibleDescription():
             w.setAccessibleDescription(
                 "Gráfica. Menú contextual: exportar SVG, PNG o CSV y tabla de valores navegable.")

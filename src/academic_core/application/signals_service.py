@@ -1194,6 +1194,27 @@ class SignalsService:
         return binary_performance_analytic(s0, s1, sigma, prior1=prior1)
 
     @staticmethod
+    def fm_sweep_frames(signal_frequencies, n_frames: int = 41, resolution_hz=None):
+        """Frames of the f_m sweep animation (§19.3)."""
+        from academic_core.domain.signals.sampling import fm_sweep_frames
+
+        return fm_sweep_frames(signal_frequencies, n_frames, resolution_hz=resolution_hz)
+
+    @staticmethod
+    def unit_circle_sweep(b, a, n_frames: int = 61, whole: bool = False):
+        """Frames of F around the unit circle of H(z) (§19.3)."""
+        from academic_core.domain.signals.unit_circle_sweep import unit_circle_sweep
+
+        return unit_circle_sweep(b, a, n_frames, whole)
+
+    @staticmethod
+    def binary_statistic_densities(s0, s1, sigma: float, prior1: float = 0.5):
+        """Laws of the detector statistic under H0/H1 and the threshold (§19.2)."""
+        from academic_core.domain.signals.signal_detection import binary_statistic_densities
+
+        return binary_statistic_densities(s0, s1, sigma, prior1)
+
+    @staticmethod
     def roc_binary(s0, s1, sigma: float, pfa_values) -> list:
         """Curva ROC analitica binaria."""
         return roc_binary(s0, s1, sigma, pfa_values)

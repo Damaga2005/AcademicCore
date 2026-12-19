@@ -39,6 +39,9 @@ class PoleZeroPlotWidget(QWidget):
         self.is_z_plane: bool = True
         self.sigma_cut: float = 0.0  # s-plane: Re(s) > sigma_cut
         self.interactive: bool = True
+        # §19.3 animation: a point on the unit circle with its zero/pole vectors
+        self.probe: Optional[complex] = None
+        self.probe_label: str = ""
         self.conjugate_lock: bool = True
         self._dragged_kind: Optional[str] = None  # 'pole' or 'zero'
         self._dragged_idx: Optional[int] = None
@@ -68,6 +71,12 @@ class PoleZeroPlotWidget(QWidget):
         self.roc_inner = float(roc_inner)
         self.is_z_plane = is_z_plane
         self.sigma_cut = float(sigma_cut)
+        self.update()
+
+    def set_probe(self, z: Optional[complex], label: str = "") -> None:
+        """Mark ``z`` (e.g. e^{j2πF}) with the vectors from every zero and pole."""
+        self.probe = None if z is None else complex(z)
+        self.probe_label = label
         self.update()
 
     def _screen_to_complex(self, pt: QPointF) -> complex:
@@ -309,6 +318,27 @@ class PoleZeroPlotWidget(QWidget):
             if mult > 1:
                 p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
                 p.drawText(QPointF(pt.x() + 6, pt.y() - 4), f"({mult})")
+
+        # Probe on the unit circle: vectors z − z_i (zeros) and z − p_k (poles)
+        if self.probe is not None:
+            pz = to_screen(self.probe)
+            p.setPen(QPen(_tok("series0"), 1.2, Qt.PenStyle.DashLine))
+            for z in self.zeros:
+                p.drawLine(to_screen(z), pz)
+            p.setPen(QPen(_tok("error_ink"), 1.2, Qt.PenStyle.DotLine))
+            for pol in self.poles:
+                p.drawLine(to_screen(pol), pz)
+            p.setPen(QPen(QColor(tk.ink), 1.2))
+            p.setBrush(QBrush(QColor(tk.accent)))
+            p.drawEllipse(pz, 4.5, 4.5)
+            if self.probe_label:
+                p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
+                fm = p.fontMetrics()
+                tw = fm.horizontalAdvance(self.probe_label)
+                tx = pz.x() + 8 if pz.x() + 8 + tw < plot_rect.right() - 4 else pz.x() - 8 - tw
+                ty = pz.y() - 8 if pz.y() - 8 - fm.ascent() > plot_rect.top() + 2 else pz.y() + 8 + fm.ascent()
+                p.setPen(QColor(tk.ink))
+                p.drawText(QPointF(tx, ty), self.probe_label)
 
         # Status badge
         leg_rect = QRectF(12, h - 25, w - 24, 20)

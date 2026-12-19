@@ -112,6 +112,25 @@ class LtiZplaneTabMixin:
         self.graph_tabs_lti.addTab(self.plot_lti_zplane, "Plano Z (Interactivo)")
         self.graph_tabs_lti.addTab(self.plot_bode, "Diagrama de Bode")
 
+        # §19.3 animation: F around the unit circle of H(z)
+        from academic_core.ui.plot_animation import AnimationControls
+        from academic_core.ui.xy_curve_plots import XYCurvePlotWidget
+
+        circle_page = QWidget()
+        circle_lay = QVBoxLayout(circle_page)
+        plots_row = QHBoxLayout()
+        self.plot_lti_circle = PoleZeroPlotWidget("F sobre el círculo unidad de H(z)")
+        self.plot_lti_circle.interactive = False
+        self.plot_lti_circle_mag = XYCurvePlotWidget("|H(e^(j2πF))| al recorrer el círculo unidad")
+        plots_row.addWidget(self.plot_lti_circle, 1)
+        plots_row.addWidget(self.plot_lti_circle_mag, 1)
+        circle_lay.addLayout(plots_row, 1)
+        self.circle_controls = AnimationControls("F sobre el círculo unidad", self._show_circle_frame,
+                                                 interval_ms=150, parent=circle_page)
+        circle_lay.addLayout(self.circle_controls.row)
+        self.graph_tabs_lti.addTab(circle_page, "F sobre el círculo")
+        self.circle_sweep = None
+
         self.txt_lti_res = QTextBrowser()
         self.txt_lti_res.setOpenExternalLinks(True)
         right_splitter.addWidget(self.graph_tabs_lti)
@@ -122,6 +141,17 @@ class LtiZplaneTabMixin:
         lay.addWidget(ctrl_box, 1)
         lay.addWidget(right_splitter, 2)
         return w
+
+    def _show_circle_frame(self, i: int) -> None:
+        from academic_core.ui.signals_curve_specs import unit_circle_sweep_spec
+
+        if not self.circle_sweep:
+            return
+        f = self.circle_sweep.frames[i]
+        self.plot_lti_circle.set_probe(f.z, f"F = {f.F:.3f}")
+        self.plot_lti_circle_mag.set_spec(unit_circle_sweep_spec(self.circle_sweep, i))
+        self.circle_controls.label.setText(
+            f"F = {f.F:.3f} ({i + 1}/{len(self.circle_sweep.frames)}) · |H| = {f.mag_db:.4g} dB")
 
     def _toggle_group_delay(self) -> None:
         """Toggle between Phase in degrees and Group Delay in samples on the Bode plot."""
@@ -299,6 +329,14 @@ class LtiZplaneTabMixin:
                 roc_radius=roc,
                 is_z_plane=True,
             )
+
+        # F around the unit circle (engine frames), shown from F = 0
+        if hasattr(self, "plot_lti_circle"):
+            self.circle_controls.animator.pause()
+            self.circle_sweep = self.svc.unit_circle_sweep(b_vals, a_vals, n_frames=61)
+            self.plot_lti_circle.set_data(poles=self.circle_sweep.poles, zeros=self.circle_sweep.zeros,
+                                          roc_radius=roc, is_z_plane=True)
+            self.circle_controls.animator.set_frame_count(len(self.circle_sweep.frames))
 
         # Update Bode plot with both phase and group delay
         if hasattr(self, "plot_bode"):

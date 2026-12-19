@@ -76,8 +76,11 @@ def test_luminance_is_monotonic_with_usable_span(name):
         v = k / 1000.0
         l8 = _lum(*_rgb(fn(v)))
         err = abs(l8 - _lum(*cont(v)))
-        # 8-bit colour equals the continuous one up to one code per channel
-        assert all(abs(a - b) <= 1.0 + 1e-9 for a, b in zip(_rgb(fn(v)), cont(v)))
+        # 8-bit colour equals the continuous one up to one code per channel;
+        # viridis is matplotlib's step lookup (256 cells): up to half the
+        # largest step between adjacent table entries (3 codes) plus rounding
+        bound = 1.0 if name != "viridis" else 1.5 + 0.5
+        assert all(abs(a - b) <= bound + 1e-9 for a, b in zip(_rgb(fn(v)), cont(v)))
         if prev is not None and l8 < prev[0]:
             assert prev[0] - l8 <= prev[1] + err + 1e-12, (name, v)
         prev = (l8, err)
@@ -94,16 +97,26 @@ def test_grey_and_viridis_endpoints():
     assert _rgb(vir(1.0)) == (0xFD, 0xE7, 0x25)
 
 
-def test_viridis_luminance_is_linear_inside_each_segment():
-    """Documented construction: interpolation in linear light, so luminance
-    is the linear blend of the anchors' luminances inside each segment."""
-    from academic_core.ui.signals_plot_common import _VIRIDIS_ANCHORS
+def test_viridis_published_values():
+    """Literal values of the published viridis table (no matplotlib needed)."""
+    _, vir = spectrogram_colormap("viridis")
+    assert _rgb(vir(0.5)) == (0x21, 0x91, 0x8C)
+    assert _rgb(vir(0.25)) == (0x3B, 0x52, 0x8B)
+    assert _rgb(vir(0.75)) == (0x5E, 0xC9, 0x62)
 
-    cont = SPECTROGRAM_COLORMAPS_CONTINUOUS["viridis"]
-    for (v0, c0), (v1, c1) in zip(_VIRIDIS_ANCHORS, _VIRIDIS_ANCHORS[1:]):
-        for t in (0.25, 0.5, 0.75):
-            want = (1 - t) * _lum(*c0) + t * _lum(*c1)
-            assert abs(_lum(*cont(v0 + t * (v1 - v0))) - want) < 1e-9
+
+def test_viridis_equals_matplotlib_exactly():
+    """Independent oracle: matplotlib's own viridis, same lookup rule, every
+    value of a fine grid and the cell edges."""
+    mpl = pytest.importorskip("matplotlib")
+    from matplotlib import colormaps
+
+    ref = colormaps["viridis"]
+    _, vir = spectrogram_colormap("viridis")
+    vals = [k / 4000 for k in range(4001)] + [i / 256 for i in range(257)] + [i / 256 - 1e-9 for i in range(1, 257)]
+    for v in vals:
+        want = tuple(int(round(c * 255)) for c in ref(min(v, 1.0))[:3])
+        assert _rgb(vir(v)) == want, (v, mpl.__version__)
 
 
 def test_unknown_map_fails_closed(qapp):

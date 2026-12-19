@@ -333,6 +333,9 @@ def save_widget_png(widget: QWidget, path: str, scale: float = 2.0) -> bool:
     img = QImage(int(w * scale), int(h * scale), QImage.Format.Format_ARGB32)
     img.setDevicePixelRatio(scale)
     img.fill(0)
+    from academic_core.ui.plot_magnifier import refresh_if_magnified
+
+    refresh_if_magnified(widget)  # export what is shown (magnifier view)
     widget.render(img)
     return img.save(path, "PNG")
 

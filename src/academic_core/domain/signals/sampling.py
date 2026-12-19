@@ -160,3 +160,45 @@ def reconstruct_continuous(
         unit=discrete_signal.unit,
         name=f"reconstructed_{reconstructor.value}_{discrete_signal.name}",
     )
+
+
+@dataclass(frozen=True)
+class FmSweepFrame:
+    """One frame of the f_m sweep animation (§19.3)."""
+
+    fm_hz: float
+    is_clean: bool
+    nyquist_rate_hz: float
+    apparent: List[Tuple[float, float]]  # (original_hz, apparent_hz) for every tone
+
+
+def fm_sweep_frames(
+    signal_frequencies: List[float], n_frames: int = 41, lo_ratio: float = 0.6, hi_ratio: float = 3.0,
+    resolution_hz: Optional[float] = None,
+) -> List[FmSweepFrame]:
+    """Sweep the sampling rate f_m geometrically from ``lo_ratio`` to
+    ``hi_ratio`` × the Nyquist rate 2·f_max, the Nyquist rate itself always
+    being one of the frames; each frame carries the verdict and the apparent
+    frequency of every tone (``apparent_frequency``). ``resolution_hz`` rounds
+    every f_m to that step (e.g. what a spin box can hold), so a UI that shows
+    the frame and re-runs the analysis with the same f_m sees the same values."""
+    freqs = [abs(float(f)) for f in signal_frequencies if f is not None]
+    if not freqs or max(freqs) <= 0 or any(not math.isfinite(f) for f in freqs):
+        raise SignalsError(SignalsStatus.INVALID, "Se necesita al menos un tono finito > 0")
+    if n_frames < 2 or not (0 < lo_ratio < 1.0 < hi_ratio) or not math.isfinite(hi_ratio):
+        raise SignalsError(SignalsStatus.INVALID, "Barrido inválido: n ≥ 2 y 0 < lo < 1 < hi")
+    nyq = 2.0 * max(freqs)
+    ratios = [lo_ratio * (hi_ratio / lo_ratio) ** (k / (n_frames - 1)) for k in range(n_frames)]
+    k1 = min(range(n_frames), key=lambda k: abs(math.log(ratios[k])))
+    ratios[k1] = 1.0  # the boundary case is shown exactly
+    frames = []
+    if resolution_hz is not None and not (resolution_hz > 0 and math.isfinite(resolution_hz)):
+        raise SignalsError(SignalsStatus.INVALID, "resolution_hz debe ser > 0")
+    for r in ratios:
+        fm = nyq * r
+        if resolution_hz:
+            fm = max(resolution_hz, round(fm / resolution_hz) * resolution_hz)
+        v = evaluate_sampling_nyquist(freqs, fm)
+        frames.append(FmSweepFrame(fm_hz=fm, is_clean=v.is_clean, nyquist_rate_hz=nyq,
+                                   apparent=[(f, apparent_frequency(f, fm)) for f in freqs]))
+    return frames

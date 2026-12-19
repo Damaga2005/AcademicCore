@@ -73,7 +73,7 @@ Tests nuevos: `tests/test_signals_exam_global2.py` (**ES-137..ES-148**, 12 tests
 | Fuente | Examen | Cobertura |
 |---|---|---|
 | UC Berkeley EE120 Spring 2021 (vía TBP, tbp.studentorg.berkeley.edu) | Midterm 1 + soluciones mecanografiadas | ES-137 (P1 periodos), ES-138 (P2 clasificacion), ES-139 (P4.3 DSF), ES-140 (P4.6a pesos), ES-141 (P4.2 eco), ES-142 (P5 RL) |
-| UT Austin EE313 (Bevans, users.ece.utexas.edu oficial) | Finales Fall 2024 y Fall 2023 + soluciones | ES-143 (F24 P2 convoluciones), ES-144 (F23 P4 polo-cero), ES-145 (F24 P1 clasificacion), ES-146 (F24 P6b cubo) |
+| UT Austin EE313 (Bevans, users.ece.utexas.edu oficial) | Finales Fall 2024 y Fall 2023 + soluciones | ES-143 (F24 P2 convoluciones; el apartado (a) se pasa también por `convolution_frames`, la entrada de la animación, 2026-12-19), ES-144 (F23 P4 polo-cero), ES-145 (F24 P1 clasificacion), ES-146 (F24 P6b cubo) |
 | Tsinghua (China) vía espejo GitHub de estudiantes | Finales 2019 y 2006 (solo enunciados, sin soluciones) | ES-147 (2019 Q2 circular/lineal), ES-148 (2019 Q3 Z bilateral) — **derivados, no oficiales** |
 
 Notas de la segunda pasada:

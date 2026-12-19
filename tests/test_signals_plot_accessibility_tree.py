@@ -91,3 +91,92 @@ def test_xy_description_announces_cursors_and_view(panel):
     d = _iface(w).text(QAccessible.Text.Description)
     assert "Cursores: A: x=" in d and "Vista x:" in d
     w.set_x_view(None)
+
+
+def test_shift_f10_opens_the_plot_context_menu_like_the_menu_key():
+    """Regression (found with Orca on AT-SPI): Shift+F10 on a plot did
+    nothing; only the Menu key opened the context menu."""
+    from PySide6.QtCore import Qt, QTimer
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QMenu, QVBoxLayout, QWidget
+    from academic_core.ui.plot_svg_export import PLOT_ACTION_TEXTS, install_svg_export
+    from academic_core.ui.stem_plots import StemPlotWidget
+
+    QApplication.instance() or QApplication([])
+    root = QWidget(); lay = QVBoxLayout(root)
+    st = StemPlotWidget(); lay.addWidget(st)
+    st.set_discrete_series("x[n]", [0, 1], [1.0, 0.5])
+    install_svg_export(root); install_svg_export(root)  # idempotent filter
+    root.show(); st.setFocus()
+    seen = []
+
+    def grab():
+        m = QApplication.activePopupWidget()
+        if isinstance(m, QMenu):
+            seen.append([a.text() for a in m.actions()])
+            m.close()
+        elif len(seen) == 0 and grab.tries < 50:
+            grab.tries += 1
+            QTimer.singleShot(20, grab)
+    grab.tries = 0
+    QTimer.singleShot(20, grab)
+    QTest.keyClick(st, Qt.Key.Key_F10, Qt.KeyboardModifier.ShiftModifier)
+    assert seen == [list(PLOT_ACTION_TEXTS)]
+    # plain F10 and Ctrl+F10 are not context-menu keys
+    for mods in (Qt.KeyboardModifier.NoModifier, Qt.KeyboardModifier.ControlModifier):
+        grab.tries = 0
+        QTimer.singleShot(20, grab)
+        QTest.keyClick(st, Qt.Key.Key_F10, mods)
+        QTest.qWait(150)
+    assert len(seen) == 1
+    root.close()
+
+
+def test_every_tab_reachable_control_of_the_17_pages_has_a_name():
+    """Regression (found with Orca + the Qt tree): 53 of 265 controls had no
+    accessible name (results browsers, graph tabs, label-less spin boxes)."""
+    from PySide6.QtWidgets import QApplication
+    from academic_core.ui.signals_accessibility import accessible_name, tab_reachable_controls
+    from academic_core.ui.signals_lab import SignalsLabPanel
+
+    QApplication.instance() or QApplication([])
+    p = SignalsLabPanel()
+    assert p.tabs.count() == 17
+    total, unnamed = 0, []
+    for i in range(p.tabs.count()):
+        for w in tab_reachable_controls(p.tabs.widget(i)):
+            total += 1
+            if not accessible_name(w):
+                unnamed.append((p.tabs.tabText(i), type(w).__name__, w.objectName()))
+    assert total >= 250  # the inventory is not trivially empty
+    assert unnamed == []
+    # names come from the visible labels, not invented text
+    assert accessible_name(p.spin_trs_ptx) == "Potencia Tx (dBm)"
+    assert p.spin_trs_ptx.parentWidget() is not None
+    assert accessible_name(p.spin_dtmf_tone_dur) == "Duración de tono / pausa (ms) (1 de 2)"
+    assert accessible_name(p.spin_dtmf_pause_dur) == "Duración de tono / pausa (ms) (2 de 2)"
+    names = {accessible_name(w) for w in tab_reachable_controls(p.tabs.widget(12))}
+    assert "Resultados — Procesos, Deteccion y Estimacion" in names
+    assert "Gráficas — Procesos, Deteccion y Estimacion" in names
+
+
+def test_label_becomes_buddy_and_named_controls_are_untouched():
+    from PySide6.QtWidgets import QApplication, QDoubleSpinBox, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+    from academic_core.ui.signals_accessibility import accessible_name, name_page_controls
+
+    QApplication.instance() or QApplication([])
+    page = QWidget(); lay = QVBoxLayout(page)
+    l1 = QLabel("Ganancia (dB):"); s1 = QDoubleSpinBox()
+    l2 = QLabel("Otro:"); s2 = QDoubleSpinBox(); s2.setAccessibleName("ya nombrado")
+    s3 = QDoubleSpinBox()  # no label before it
+    row = QHBoxLayout(); a = QDoubleSpinBox(); b = QDoubleSpinBox()
+    l3 = QLabel("Min / max:")
+    for w in (l1, s1, l2, s2, s3, l3):
+        lay.addWidget(w)
+    row.addWidget(a); row.addWidget(b); lay.addLayout(row)
+    name_page_controls(page, "7. Página")
+    assert accessible_name(s1) == "Ganancia (dB)" and l1.buddy() is s1
+    assert accessible_name(s2) == "ya nombrado" and l2.buddy() is None
+    assert accessible_name(s3) == ""  # never invented
+    assert (accessible_name(a), accessible_name(b)) == ("Min / max (1 de 2)", "Min / max (2 de 2)")
+    assert l3.buddy() is a

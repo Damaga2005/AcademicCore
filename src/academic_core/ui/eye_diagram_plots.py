@@ -26,6 +26,20 @@ from academic_core.ui.signals_plot_common import _tok
 # 13. EyeDiagramPlotWidget (TRS: Baseband Eye Diagram & Synchronized Traces)
 # ---------------------------------------------------------------------------
 
+def tb_label(v: float) -> str:
+    """Tick label of t = v·Tb: «0», «+Tb/2», «−3Tb/2», «+2Tb», else «+0.37Tb»."""
+    n = round(2 * v)
+    if abs(2 * v - n) > 1e-9:
+        return f"{v:+.3g}Tb"
+    if n == 0:
+        return "0"
+    sign = "+" if n > 0 else "-"
+    n = abs(n)
+    if n % 2 == 0:
+        return f"{sign}Tb" if n == 2 else f"{sign}{n // 2}Tb"
+    return f"{sign}Tb/2" if n == 1 else f"{sign}{n}Tb/2"
+
+
 class EyeDiagramPlotWidget(QWidget):
     """Diagrama d'Ull (Eye Diagram) amb superposició de traces temporals, mapa de calor de persistència DSO i màscara ITU-T."""
 
@@ -44,6 +58,9 @@ class EyeDiagramPlotWidget(QWidget):
         self.show_mask: bool = True
         self.setMinimumHeight(240)
         self.setAccessibleName(title)
+
+    #: bit period in the units of ``t_trace`` (the tab uses t_sym = 1)
+    t_sym: float = 1.0
 
     def set_eye_data(
         self,
@@ -202,7 +219,7 @@ class EyeDiagramPlotWidget(QWidget):
             p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
             p.drawLine(QPointF(xp, mt), QPointF(xp, mt + ph))
             p.setPen(QColor(tk.secondary))
-            lbl = "-Tb" if i == 0 else ("-Tb/2" if i == 1 else ("0" if i == 2 else ("+Tb/2" if i == 3 else "+Tb")))
+            lbl = tb_label(t_val / self.t_sym)
             p.drawText(QRectF(xp - 20, mt + ph + 4, 40, 16), int(Qt.AlignmentFlag.AlignCenter), lbl)
 
         # Baseline y = 0

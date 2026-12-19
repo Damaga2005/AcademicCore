@@ -174,6 +174,38 @@ def binary_performance_analytic(
     )
 
 
+@dataclass(frozen=True)
+class BinaryStatisticDensities:
+    """Conditional laws of the sufficient statistic z of the optimal binary
+    detector: z | H0 ~ N(mean_h0, std²), z | H1 ~ N(mean_h1, std²); decide H1
+    if z > threshold_z. ``pfa``/``pd`` are the areas of each law above the
+    threshold (§19.2: the shaded regions under the conditional pdfs)."""
+
+    mean_h0: float
+    mean_h1: float
+    std: float
+    threshold_z: float
+    pfa: float
+    pd: float
+
+
+def binary_statistic_densities(
+    s0: Sequence[float],
+    s1: Sequence[float],
+    sigma: float,
+    prior1: float = 0.5,
+    cost_false_alarm: float = 1.0,
+    cost_miss: float = 1.0,
+) -> BinaryStatisticDensities:
+    """Laws of z = 2 (s1-s0)·x − (‖s1‖² − ‖s0‖²) under H0/H1 and the Bayes threshold."""
+    rep = binary_performance_analytic(s0, s1, sigma, prior1, cost_false_alarm, cost_miss)
+    d2 = rep.distance_squared
+    std = 2.0 * sigma * math.sqrt(d2)
+    return BinaryStatisticDensities(
+        mean_h0=-d2, mean_h1=d2, std=std, threshold_z=rep.threshold_z,
+        pfa=q_func((rep.threshold_z + d2) / std), pd=q_func((rep.threshold_z - d2) / std))
+
+
 def roc_binary(s0: Sequence[float], s1: Sequence[float], sigma: float, pfa_values: Sequence[float]) -> List[RocPoint]:
     """Curva ROC analitica: para cada Pfa, el Pd del detector optimo."""
     if sigma <= 0:
