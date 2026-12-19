@@ -108,6 +108,16 @@ En las filas de curvas concretas (ROC, CRB, histograma, aprendizaje, superficie,
   - Si no hay Chromium, el módulo se marca como *skipped* y no cuenta como evidencia.
   - `test_chromium_draws_every_ui_exported_widget_svg`: el SVG que produce «Exportar SVG…» para cada uno de los 23 tipos de widget dibuja en Chromium, con viewBox igual al tamaño pintado y menos de un 5 % de píxeles sin pintar (fondo magenta de control).
 - **Cairo (CairoSVG 2.9.1, `tests/test_signals_svg_cairo_consumer.py`):** tercer motor SVG 1.1, independiente de Qt y de Chromium. Dibuja los 18 exportadores en claro y oscuro, sin bloques negros y respetando el recorte; escala ×2/×3 con la misma geometría; y dibuja los SVG exportados desde la UI de los 23 tipos con ≥ 95 % del área pintada. **Defecto encontrado con Cairo:** `QSvgGenerator` escribía `width`/`height` en mm a 72 ppp, así que fuera de Qt la exportación salía 4/3 más grande (Chromium no lo mostraba porque la prueba fijaba el tamaño del `<img>`). Corregido con `setResolution(96)` y test de regresión no omitible. Si `cairosvg` no está instalado, el módulo se omite y no cuenta como evidencia; **no está en los requisitos del repositorio** (instalado localmente con pip).
+- **Inkscape 1.2.2, librsvg (`rsvg-convert`), Firefox ESR 153.9 (Gecko) y PDF** (`tests/test_signals_svg_external_consumers.py`, 2026-12-19). El PDF lo producen CairoSVG, Inkscape y librsvg, y se rasteriza con poppler (`pdftoppm`, 96 ppp).
+  - **Exportadores:** los 18, en claro y oscuro, en los 6 consumidores (216 casos). Cada uno se dibuja al tamaño declarado, sin bloques negros y con el color `card` junto a cada recorte.
+  - **Geometría:** el desplazamiento 2D que mejor alinea el raster con el de un motor independiente (CairoSVG) debe ser (0,0). El control negativo detecta un documento movido 1–2 px en stem, Bode y Smith.
+  - **Diferencias groseras:** menos del 4 % de píxeles distintos en más de 96 niveles; el peor caso medido es un 2,2 % (espectrograma en PDF).
+  - **PDF:** página exacta de `width × 0,75` pt y ≥ 80 % de los textos conservados como texto (`pdftotext`).
+  - **Firefox:** cada SVG se muestra en un `<img>` a su tamaño natural sobre fondo magenta, así que un tamaño intrínseco erróneo se ve.
+  - **SVG exportados desde la UI** (23 tipos, con el panel mostrado a 1400×900 y la página de cada gráfica visible): ≥ 95 % pintado en los 6 consumidores y tamaño declarado igual al viewBox.
+  - **Defecto encontrado con librsvg y los PDF:** `QSvgGenerator` escribe el tamaño en mm con 6 cifras (560 px → «148.167mm» = 560,0012 px), y librsvg y Cairo redondeaban hacia arriba, a 561 px. Ahora `widget_to_svg` declara el tamaño en px exactos, con test de regresión.
+  - **Límite de extracción:** en el PDF de Inkscape, `pdftotext` pierde algún signo como «(» o «-» aunque el glifo se dibuja; el texto se compara sobre letras y dígitos ASCII.
+  - Ninguno de estos programas está en los requisitos: se instalaron con apt (Inkscape, librsvg, poppler) y Firefox desde el tar de Mozilla. Si faltan, el test se omite y no cuenta como evidencia.
 - **QSvgGenerator (exportación de la UI):** `plot_svg_export.widget_to_svg` graba `widget.render(gen)` y repite hasta que el tamaño es estable (un layout podía redimensionar el widget durante el render y el viewBox no coincidía con lo pintado; corregido con test de regresión). El lector SVG de `tests/test_signals_widget_label_inversion.py` consume esa salida para la inversión de etiquetas de los widgets.
 
 
@@ -115,7 +125,7 @@ En las filas de curvas concretas (ROC, CRB, histograma, aprendizaje, superficie,
 
 | Comando | Resultado |
 |---|---|
-| `QT_QPA_PLATFORM=offscreen python -m pytest tests -k "test_signals or test_circuits_trs2" -q -p no:cacheprovider --junitxml=…` | **1603 tests, 0 fallos, 0 errores, 3 skips** (los tres de colección, ajenos: `test_aero_sgp4` y 2 módulos touchstone de CircuitsLab; 147 s). Recuentos leídos del XML JUnit. La cifra anterior, 1526, es de la confirmación 18a2c9c |
+| `QT_QPA_PLATFORM=offscreen python -m pytest tests -k "test_signals or test_circuits_trs2" -q -p no:cacheprovider --junitxml=…` | **1834 tests, 0 fallos, 0 errores, 3 skips** (los tres de colección, ajenos: `test_aero_sgp4` y 2 módulos touchstone de CircuitsLab; 215 s). Recuentos leídos del XML JUnit. Cifras anteriores: 1526 (18a2c9c) y 1603 (72c6a0e) |
 | ↳ `test_signals_svg_renderer_contract.py` | 152, todos pasan |
 | ↳ `test_signals_widget_render_audit.py` | 335, todos pasan |
 | ↳ `test_signals_svg_browser_consumer.py` | 37, todos pasan; Chromium ejecutado (0 skips) |
@@ -133,6 +143,7 @@ En las filas de curvas concretas (ROC, CRB, histograma, aprendizaje, superficie,
 | ↳ `test_signals_sweep_animations.py` | 11, todos pasan (barrido de f_m y F sobre el círculo unidad) |
 | ↳ `test_signals_eye_axis.py` | 13, todos pasan (eje del ojo en múltiplos de Tb calculados de los datos) |
 | ↳ `test_signals_exam_global2.py::…es143a_por_fotogramas…` | pasa; regla 11, UT Austin ECE313 F24 P2(a) por `convolution_frames` |
+| ↳ `test_signals_svg_external_consumers.py` | 231, todos pasan, 0 skips (Inkscape, librsvg, Firefox y 3 productores de PDF + poppler) |
 | ↳ `test_signals_plot_dpi.py` | 70, todos pasan (23 widgets × 3 DPI + control negativo de 2 px) |
 | ↳ `test_signals_plot_provenance_and_fill.py` | 12, todos pasan |
 | Mutación, lotes 1–4 (74 mutantes) | 73 muertos, 1 equivalente («stem sy offset») |
@@ -141,7 +152,8 @@ En las filas de curvas concretas (ROC, CRB, histograma, aprendizaje, superficie,
 | Mutación, lote 7 (10 mutantes: Shift+F10, activación del diálogo de tabla, nombres accesibles) | 10/10 muertos |
 | Mutación, lote 8 (16 mutantes: lupa, cursores, reasignación del ratón, refresco antes de exportar) | 16/16 muertos tras reforzar 2 tests |
 | Mutación, lote 9 (14 mutantes: densidades P_FA/P_D, rejilla de f_m, barrido del círculo) | 14/14 muertos |
-| **Total de mutación** | **150 mutantes, 149 muertos, 1 equivalente** |
+| Mutación, lote 10 (7 mutantes: tamaño en mm sin corregir, en mm enteros y +1 px; recorte eliminado; `rgba()` sin portar; búsqueda de desplazamiento anulada) | 6 muertos. `rgba()` sin portar sobrevive porque estos consumidores sí entienden `rgba()`; lo detectan los tests de Qt |
+| **Total de mutación** | **157 mutantes, 155 muertos, 1 equivalente, 1 que solo detecta otro módulo (el de Qt)** |
 | Contraste WCAG en las 8 variantes | texto ≥ 4,5:1 (≥ 7:1 en alto contraste), series ≥ 3:1; ningún color literal en `ui/*plots*.py` |
 | Barrido de tamaños y DPI | 23 widgets × 3 tamaños; 18 exportadores × 3; 23 widgets × DPI 1,5/2/3 (alineación 0 px); Cairo ×2/×3 |
 | `python tools/signals_cert_gate.py` | exit 0, «CERTIFICADO en esta estructura». Solo inventario y estructura |
@@ -185,7 +197,7 @@ Lancé `ci.yml` por `workflow_dispatch` sobre la rama: ejecución 50467476361. N
 1. **CI:** bloqueada por la facturación de GitHub (ejecución 50467476361, ningún job arrancó). No hay resultado de CI para esta rama.
 2. **Lector de pantalla:** solo Orca 46.1 y solo el texto generado, sin audio; una página (la 12) y un recorrido de teclas. NVDA, JAWS, VoiceOver y Narrador no se han probado.
 3. **Lupa de los 21 widgets heredados:** amplía la imagen; no reescala ejes ni dibuja los cursores sobre las marcas. El zoom de ejes real solo existe en el XY y en el espectrograma.
-4. **Otros consumidores:** Firefox/Safari, Inkscape, LaTeX/PDF e impresión no probados.
-5. **Dependencias locales:** CairoSVG 2.9.1 y matplotlib 3.11.2 se instalaron con pip solo para los tests y no están en los requisitos; en otra máquina sin ellos, esos tests se omiten. Orca y AT-SPI se instalaron con apt en este contenedor; la CI no los tiene y allí el test de Orca se omite.
+4. **Otros consumidores:** Inkscape, librsvg, Firefox y PDF (3 productores + poppler) están probados. Siguen sin probar Safari, Illustrator, la inclusión en LaTeX y la impresión física.
+5. **Dependencias locales:** CairoSVG 2.9.1 y matplotlib 3.11.2 (pip), Inkscape 1.2.2, librsvg y poppler (apt) y Firefox ESR 153.9 (tar de Mozilla) se instalaron solo para los tests y no están en los requisitos; en otra máquina sin ellos, esos tests se omiten. Orca y AT-SPI se instalaron con apt en este contenedor; la CI no los tiene y allí el test de Orca se omite.
 6. **Regla 11:** el único caso oficial añadido es ES-143(a), por los fotogramas de la convolución. Siguen sin caso oficial: retardo de grupo, superficie de error, histograma, densidades P_FA/P_D, barrido de f_m y barrido del círculo unidad. Están validados con formas cerradas, Monte Carlo, `numpy` e identidades. No se han inventado valores oficiales.
 7. **Qt ignora `clipPath`** (SVG Tiny 1.2): limitación del consumidor, documentada.

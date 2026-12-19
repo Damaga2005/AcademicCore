@@ -690,7 +690,9 @@ def test_panel_wires_histogram_surface_and_operating_point(panel):
 def test_ui_svg_physical_size_is_one_css_px_per_widget_px(qapp):
     """Regression (found with the Cairo consumer): QSvgGenerator wrote
     width/height in mm at 72 dpi, so SVG/CSS consumers (96 px/in) showed the
-    exported plot 4/3 too large."""
+    exported plot 4/3 too large. Then (found with librsvg and the PDF
+    consumers): six-digit mm (148.167mm = 560.0012 px) rounded up to 561 px,
+    so the root size is now written in exact px."""
     from PySide6.QtCore import QSize
     from academic_core.ui.plot_svg_export import widget_to_svg
     from academic_core.ui.xy_curve_plots import XYCurvePlotWidget
@@ -700,5 +702,5 @@ def test_ui_svg_physical_size_is_one_css_px_per_widget_px(qapp):
     vb = [float(v) for v in root.get("viewBox").split()]
     for attr, n in (("width", vb[2]), ("height", vb[3])):
         v = root.get(attr)
-        assert v.endswith("mm")
-        assert abs(float(v[:-2]) / 25.4 * 96.0 - n) < 0.05, (attr, v, n)
+        assert v == str(int(n)), (attr, v, n)
+    assert (int(vb[2]), int(vb[3])) == (w.width(), w.height())

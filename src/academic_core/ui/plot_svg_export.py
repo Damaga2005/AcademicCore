@@ -12,6 +12,8 @@ mark-annotated route; this module is the interactive route.
 """
 from __future__ import annotations
 
+import re
+
 from typing import List, Optional, Tuple, Type
 
 from PySide6.QtCore import QBuffer, QEvent, QIODevice, QObject, QRect, QSize, Qt
@@ -90,7 +92,23 @@ def widget_to_svg(widget: QWidget, size: Optional[QSize] = None) -> str:
             break
     else:
         raise RuntimeError("el widget cambia de tamaño en cada render; SVG no fiable")
-    return bytes(buf.data()).decode("utf-8")
+    return _exact_px_size(bytes(buf.data()).decode("utf-8"), sz)
+
+
+_ROOT_SIZE = re.compile(r'(<svg\b[^>]*?)\swidth="[^"]*"\s+height="[^"]*"', re.S)
+
+
+def _exact_px_size(svg: str, sz: QSize) -> str:
+    """Declare the root size in exact CSS px.
+
+    QSvgGenerator writes it in mm with six significant digits (560 px →
+    "148.167mm" = 560.0012 px); librsvg and Cairo round that up, so the
+    export came out 1 px wider than the widget there (found with librsvg
+    and the PDF consumers, 2026-12-19)."""
+    out, n = _ROOT_SIZE.subn(rf'\1 width="{sz.width()}" height="{sz.height()}"', svg, count=1)
+    if n != 1:
+        raise RuntimeError("cabecera SVG inesperada de QSvgGenerator")
+    return out
 
 
 def save_widget_svg(widget: QWidget, path: str) -> None:

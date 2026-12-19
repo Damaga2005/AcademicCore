@@ -14,7 +14,8 @@ written by «Exportar SVG…» for each of the 23 widget types:
   ×2/×3 rasters downsampled to ×1 match the ×1 raster.
 
 Skipped (reported as skipped, not evidence) when ``cairosvg`` is not
-installed. Not established: Inkscape/Illustrator import, PDF/print.
+installed. Inkscape, librsvg, Firefox and PDF are covered by
+test_signals_svg_external_consumers.py; not established: Illustrator, print.
 """
 from __future__ import annotations
 
