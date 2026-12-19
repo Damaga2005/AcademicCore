@@ -187,6 +187,15 @@ class BinaryStatisticDensities:
     threshold_z: float
     pfa: float
     pd: float
+    pm: float = float("nan")
+
+
+def binary_performance_ml(s0: Sequence[float], s1: Sequence[float], sigma: float) -> BinaryPerformanceReport:
+    """Maximum-likelihood rule: decide H1 when p(x|H1) > p(x|H0), i.e. the
+    likelihood-ratio threshold is 1 (no priors, no costs). Same exact
+    Pd/Pfa/Pm as the optimal detector with log-ratio threshold 0; ``pe`` is
+    reported for equally likely hypotheses."""
+    return binary_performance_analytic(s0, s1, sigma, prior1=0.5, cost_false_alarm=1.0, cost_miss=1.0)
 
 
 def binary_statistic_densities(
@@ -203,7 +212,8 @@ def binary_statistic_densities(
     std = 2.0 * sigma * math.sqrt(d2)
     return BinaryStatisticDensities(
         mean_h0=-d2, mean_h1=d2, std=std, threshold_z=rep.threshold_z,
-        pfa=q_func((rep.threshold_z + d2) / std), pd=q_func((rep.threshold_z - d2) / std))
+        pfa=q_func((rep.threshold_z + d2) / std), pd=q_func((rep.threshold_z - d2) / std),
+        pm=q_func((d2 - rep.threshold_z) / std))
 
 
 def roc_binary(s0: Sequence[float], s1: Sequence[float], sigma: float, pfa_values: Sequence[float]) -> List[RocPoint]:

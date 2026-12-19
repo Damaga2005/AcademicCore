@@ -331,3 +331,17 @@ Imperial intranet inalcanzable, Stanford EE102A tras SUNet SSO, China sin
 examen+solución en dominio oficial) quedan inventariadas como **fuera del
 alcance certificado**, no como resueltas. Reapertura solo con nuevas fuentes
 oficiales aportadas (p. ej. ficheros UIUC descargados por el usuario).
+
+
+## Pasada de renderers (2026-12-19): retardo de grupo y regiones P_FA/P_D (ES-172..ES-174)
+
+Casos en `tests/test_signals_exam_group_delay_detection.py`, resueltos por el motor (`SignalsService.group_delay`, `binary_performance_ml`, `binary_statistic_densities`). Las respuestas oficiales son cualitativas; el test transcribe el sistema y compara la propiedad oficial.
+
+| Caso | Fuente oficial | Enunciado transcrito | Respuesta oficial | Motor | Resultado |
+|---|---|---|---|---|---|
+| ES-172 | MIT OCW 6.341 F05 PS2 2.2(a) + soluciones (ocw.mit.edu) | B(z) = 1 − ½ z⁻¹ (causal) | FALSO: τ(ω) negativo cerca de ω = 0 | τ_g(0) = −1 < 0 | coincide |
+| ES-173 | MIT OCW 6.341 F05 PS2 2.2(b) + soluciones | H(z) = 1 + 2z⁻¹ + z⁻² | FALSO: τ entero positivo constante sin ser retardo puro | τ_g constante = 1 en F < 0,5 (variación < 1e-9) | coincide |
+| ES-174 | UIUC ECE 313 FA2017 Final 11(d) con soluciones (courses.physics.illinois.edu) | H0: N(0,1), H1: N(1,1), regla ML | TRUE: P_FA = P_miss | P_FA = P_miss = 0,30854 (\|Δ\| < 1e-12) | coincide |
+
+Revisadas sin caso utilizable: UIUC ECE313 SP2024 Midterm 2 (detección discreta, no gaussiana), SP2009 Hour Exam II (sin soluciones), segunda afirmación de FA2017 11(d) (es una fórmula, no un cálculo del motor). Siguen sin caso oficial: superficie de error, histograma, barrido de f_m y barrido del círculo unidad.
+

@@ -464,3 +464,63 @@ def test_external_consumer_draws_every_ui_exported_widget(ui_svgs, tmp_path_fact
             pts = [c[:3] for c in pts]
         assert len(set(pts)) > 4, f"{name}/{consumer}: no dibuja"
         assert painted > 0.95, f"{name}/{consumer}: {1 - painted:.0%} sin pintar"
+
+
+LATEX_PREAMBLE = r"""\documentclass{article}
+\usepackage{graphicx}
+\newsavebox\fig
+\newcommand\figpage[1]{\savebox\fig{\includegraphics{#1}}%
+  \pdfpagewidth=\wd\fig \pdfpageheight=\ht\fig
+  \shipout\vbox{\kern-1in\hbox{\kern-1in\usebox\fig}}}
+\begin{document}
+"""
+
+
+@pytest.mark.parametrize("producer", ["cairosvg", "inkscape", "rsvg"])
+def test_latex_includes_every_exporter_pdf_unchanged(themed, tmp_path, producer):
+    """LaTeX inclusion: the 18 exporters' PDFs go into one pdfLaTeX document
+    with \\includegraphics at natural size, one figure per page whose size is
+    the figure's. Each page must keep the figure's size (TeX's sp rounding:
+    ±0.01 pt) and rasterise like the PDF it includes at 384 dpi (same size, alignment
+    (0, 0), < 0.5 % of pixels differing by more than 96)."""
+    _need("pdflatex", "pdftoppm", "pdfinfo")
+    if producer == "inkscape":
+        _need("inkscape")
+    if producer == "rsvg":
+        _need("rsvg-convert")
+    mode, docs, _ = themed
+    names = sorted(docs)
+    body = []
+    for i, name in enumerate(names):
+        sub = tmp_path / f"f{i}"
+        sub.mkdir()
+        pdf = _pdf(docs[name], sub, producer)
+        target = tmp_path / f"fig{i}.pdf"
+        target.write_bytes(pdf.read_bytes())
+        body.append(rf"\figpage{{fig{i}.pdf}}")
+    tex = tmp_path / "doc.tex"
+    tex.write_text(LATEX_PREAMBLE + "\n".join(body) + "\n\\end{document}\n", encoding="utf-8")
+    _run(["pdflatex", "-interaction=nonstopmode", "-halt-on-error", tex.name], cwd=tmp_path)
+    out = tmp_path / "doc.pdf"
+    info = _run(["pdfinfo", "-f", "1", "-l", str(len(names)), str(out)]).stdout
+    assert re.search(r"Pages:\s+(\d+)", info).group(1) == str(len(names))
+    sizes = [(float(a), float(b)) for a, b in re.findall(r"Page\s+\d+ size:\s+([\d.]+) x ([\d.]+) pts", info)]
+    assert len(sizes) == len(names), info
+    for i, name in enumerate(names):
+        label = f"{name}/{mode}/latex-{producer}"
+        src = tmp_path / f"fig{i}.pdf"
+        sw, sh = _pdf_page_pts(src)
+        assert abs(sizes[i][0] - sw) <= 0.01 and abs(sizes[i][1] - sh) <= 0.01, f"{label}: {sizes[i]} ≠ {(sw, sh)}"
+        # compared at 384 dpi (×4): at 96 dpi TeX's 0.001 pt shorter page
+        # flips poppler's pixel snapping by one row, a quantisation artefact
+        # (measured: shift 0 at 384 dpi); ×4 bounds the real offset below
+        # 0.5 px at 384 dpi ≈ 0.03 mm.
+        stem, lone = tmp_path / f"page{i}", tmp_path / f"alone{i}"
+        _run(["pdftoppm", "-png", "-r", "384", "-f", str(i + 1), "-l", str(i + 1), "-singlefile", str(out), str(stem)])
+        _run(["pdftoppm", "-png", "-r", "384", "-singlefile", str(src), str(lone)])
+        page, alone = _View(_load(stem.with_suffix(".png"))), _View(_load(lone.with_suffix(".png")))
+        w, h = (4 * v for v in _size(docs[name]))
+        assert (page.img.width(), page.img.height()) == (w, h), label
+        assert _best_shift(alone, page, w, h) == (0, 0), label
+        frac = _agreement(page, alone, w, h)
+        assert frac < 0.005, f"{label}: {frac:.2%} distinto del PDF incluido"

@@ -1208,6 +1208,13 @@ class SignalsService:
         return unit_circle_sweep(b, a, n_frames, whole)
 
     @staticmethod
+    def binary_performance_ml(s0, s1, sigma: float) -> BinaryPerformanceReport:
+        """Pd/Pfa/Pm of the maximum-likelihood rule (likelihood-ratio threshold 1)."""
+        from academic_core.domain.signals.signal_detection import binary_performance_ml
+
+        return binary_performance_ml(s0, s1, sigma)
+
+    @staticmethod
     def binary_statistic_densities(s0, s1, sigma: float, prior1: float = 0.5):
         """Laws of the detector statistic under H0/H1 and the threshold (§19.2)."""
         from academic_core.domain.signals.signal_detection import binary_statistic_densities
