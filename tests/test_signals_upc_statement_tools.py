@@ -265,3 +265,51 @@ def test_fdm_guard_bands_independent_intervals():
     assert fdm_guard_bands_hz([FDMChannel("x", 2.0, 10.0), FDMChannel("y", 2.0, 13.0)]) == pytest.approx([-1.0])
     with pytest.raises(SignalsError):
         fdm_guard_bands_hz([FDMChannel("x", 2.0, 10.0)])
+
+
+# --- ecuaciones diferenciales en TransferFunctionS -----------------------------
+
+def test_ode_transfer_function_and_response_vs_scipy():
+    import math
+    import numpy as np
+    from scipy import signal as sps
+    from academic_core.domain.signals.transfer_function import TransferFunctionS
+    # y'' + 3y' + 2y = x' + 5x ; entrada e^{-3t}u(t)
+    h = TransferFunctionS.from_differential_equation([1.0, 3.0, 2.0], [1.0, 5.0])
+    for s in (0.3 + 1j, -0.2 + 2j, 4.0):
+        assert h.evaluate_s(s) == pytest.approx((s + 5) / (s * s + 3 * s + 2))
+    y = h.response_to(TransferFunctionS.from_exponential_impulse(1.0, 1.0 / 3.0))
+    t = np.linspace(0.0, 6.0, 6001)
+    _, yo, _ = sps.lsim(([1.0, 5.0], [1.0, 3.0, 2.0]), np.exp(-3 * t), t)
+    for i in (500, 1500, 3000, 6000):
+        assert y.inverse_laplace_at(float(t[i])) == pytest.approx(yo[i], abs=2e-3)
+    with pytest.raises(Exception):
+        TransferFunctionS.from_differential_equation([0.0], [1.0])
+    assert math.isfinite(y.inverse_laplace_at(1.0))
+
+
+def test_as_differential_equation_integer_scaling():
+    from academic_core.domain.signals.errors import SignalsError
+    from academic_core.domain.signals.transfer_function import TransferFunctionS
+    assert TransferFunctionS(num=[0.5, -0.25], den=[1.5, 0.75]).as_differential_equation() == ([6, 3], [2, -1])
+    assert TransferFunctionS(num=[3.0], den=[-2.0, 4.0]).as_differential_equation() == ([2, -4], [-3])  # principal positivo
+    with pytest.raises(SignalsError):
+        TransferFunctionS(num=[2 ** 0.5], den=[1.0, 1.0]).as_differential_equation(max_denominator=1000)
+
+
+def test_as_differential_equation_random_rationals_coprime_and_proportional():
+    import random
+    from fractions import Fraction
+    from math import gcd
+    from functools import reduce
+    from academic_core.domain.signals.transfer_function import TransferFunctionS
+    rng = random.Random(3)
+    for _ in range(200):
+        den = [Fraction(rng.choice([-1, 1]) * rng.randint(1, 30), rng.randint(1, 12)) for _ in range(rng.randint(1, 4))]
+        num = [Fraction(rng.randint(-30, 30), rng.randint(1, 12)) for _ in range(rng.randint(1, len(den)))]
+        y, x = TransferFunctionS(num=[float(c) for c in num], den=[float(c) for c in den]).as_differential_equation()
+        assert y[0] > 0
+        assert reduce(gcd, [abs(v) for v in y + x]) == 1
+        r = Fraction(y[0]) / den[0]
+        assert [Fraction(v) for v in y] == [c * r for c in den]
+        assert [Fraction(v) for v in x] == [c * r for c in num]

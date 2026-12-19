@@ -291,19 +291,28 @@ def test_es122_mit_s10_q5_fourier_inversa():
 
 
 def test_es123_mit_f09_q1_estabilidad_feedback():
-    """MIT 6.003 Fall 2009 Q1c: G(s)=(s-1)/(s+1) en lazo con ganancia K.
-    Oficial: H(s)=K(s-1)/((K+1)s-(K-1)); estable si y solo si -1<K<1.
+    """MIT 6.003 Final Fall 2009 (17-12-2009) Ej1 «CT System with Feedback»
+    (OCW MIT6_003F11_F09final_sol.pdf): G causal con dy/dt + y = dx/dt - x.
+    a) entrada x1 = e^{-t} (t>=0): oficial y1 = (1 - 2t) e^{-t} u(t).
+    b) lazo w -> (+/-) -> K -> G -> y con realimentacion unitaria negativa, K=10:
+       oficial 11 dy/dt - 9 y = 10 dw/dt - 10 w.
+    c) estable si y solo si -1 < K < 1.
 
-    Regla 11 (2026-12-19): el motor cierra el lazo (``feedback``) y calcula el
-    rango estable (``stable_gain_intervals``: cruces del eje jw y anulacion del
-    coeficiente principal); la prueba ya no muestrea K ni escribe H. Q1a
-    (y1=(1-2t)e^{-t}u(t)) sigue sin transcribir: no soportada.
+    Regla 11 (2026-12-19, revisada con el PDF oficial): la prueba transcribe la
+    ecuacion diferencial, la entrada (exponencial causal de amplitud 1 y tau=1)
+    y K=10 del enunciado (antes usaba K=0.5, que el enunciado no da). El motor
+    da y1 (``response_to`` + ``inverse_laplace_at``; la forma cerrada oficial se
+    evalua en t como transcripcion, tolerancia 1e-9), la ecuacion del lazo
+    (``feedback`` + ``as_differential_equation``) y el rango estable.
     """
-    g = TransferFunctionS(num=[1.0, -1.0], den=[1.0, 1.0])
-    h = g.feedback(0.5)
-    oficial = TransferFunctionS(num=[0.5, -0.5], den=[1.5, 0.5])
-    assert list(h.num) == pytest.approx(list(oficial.num))
-    assert list(h.den) == pytest.approx(list(oficial.den))
+    g = TransferFunctionS.from_differential_equation(y_coeffs=[1.0, 1.0], x_coeffs=[1.0, -1.0])
+    x1 = TransferFunctionS.from_exponential_impulse(A=1.0, tau=1.0)
+    y1 = g.response_to(x1)
+    for t in (0.0, 0.25, 0.5, 1.0, 2.0, 4.0):
+        assert y1.inverse_laplace_at(t) == pytest.approx((1.0 - 2.0 * t) * math.exp(-t), abs=1e-9)
+    assert y1.inverse_laplace_at(-0.5) == 0.0
+    y_coef, w_coef = g.feedback(10.0).as_differential_equation()
+    assert (y_coef, w_coef) == ([11, -9], [10, -10])
     (lo, hi), = g.stable_gain_intervals(-100.0, 100.0)
     assert lo == pytest.approx(-1.0, abs=1e-9)
     assert hi == pytest.approx(1.0, abs=1e-9)

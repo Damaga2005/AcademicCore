@@ -1094,6 +1094,52 @@ class TransferFunctionS:
             total += c * tt ** (j - 1) / math.factorial(j - 1) * cmath.exp(p * tt)
         return float(total.real)
 
+    # ------------------------------------------------------- differential equations
+    @classmethod
+    def from_differential_equation(cls, y_coeffs: Sequence[float],
+                                   x_coeffs: Sequence[float]) -> "TransferFunctionS":
+        """H(s) of sum a_i d^i y/dt^i = sum b_i d^i x/dt^i, coefficients given from
+        the highest derivative down (as the statement writes them), zero initial
+        conditions: H = (sum b_i s^i) / (sum a_i s^i)."""
+        a = [_finite_frequency(c, "y coefficient") for c in y_coeffs]
+        b = [_finite_frequency(c, "x coefficient") for c in x_coeffs]
+        a = _trim_leading(a)
+        if not a:
+            raise SignalsError(SignalsStatus.INVALID, "the y side cannot be identically zero")
+        return cls(num=b, den=a)
+
+    def response_to(self, input_laplace: "TransferFunctionS") -> "TransferFunctionS":
+        """Y(s) = H(s) X(s) for an input given by its Laplace transform (zero state)."""
+        num = _poly_mul_asc(list(reversed(self.num)), list(reversed(input_laplace.num)))
+        den = _poly_mul_asc(list(reversed(self.den)), list(reversed(input_laplace.den)))
+        return TransferFunctionS(num=list(reversed(num)), den=list(reversed(den)))
+
+    def as_differential_equation(self, max_denominator: int = 10**6) -> Tuple[List[int], List[int]]:
+        """(y coefficients, x coefficients), highest derivative first, scaled to the
+        smallest integers with a positive leading y coefficient.  Raises when a
+        coefficient is not (close to) real and rational."""
+        from fractions import Fraction
+        from math import gcd
+
+        fr = []
+        for c in list(self.den) + list(self.num):
+            if abs(complex(c).imag) > 1e-12:
+                raise SignalsError(SignalsStatus.INVALID, "complex coefficient: no real differential equation")
+            f = Fraction(complex(c).real).limit_denominator(max_denominator)
+            if abs(float(f) - complex(c).real) > 1e-9 * max(1.0, abs(complex(c).real)):
+                raise SignalsError(SignalsStatus.NOT_FOUND, "coefficient is not rational within max_denominator")
+            fr.append(f)
+        lcm = 1
+        for f in fr:
+            lcm = lcm * f.denominator // gcd(lcm, f.denominator)
+        # The constructor normalizes den[0] = 1, so ints[0] = lcm > 0, and the
+        # integers are already coprime: for each prime p | lcm, the coefficient
+        # whose denominator carries the highest power of p gives an integer not
+        # divisible by p.  No further gcd/sign step is needed.
+        ints = [int(f * lcm) for f in fr]
+        nd = len(self.den)
+        return ints[:nd], ints[nd:]
+
     # ------------------------------------------------------------------ feedback
     def feedback(self, gain: float = 1.0) -> "TransferFunctionS":
         """Closed loop with gain K in the forward path and unity negative feedback:
