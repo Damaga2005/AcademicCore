@@ -153,7 +153,7 @@ REVISADOS: dict = {
     "test_es17_exam_2023_01_19_final_sinc_zeros_and_reverberator": ("cumple", "ceros por fourier_transform_at_hz; polos del reverberador"),
     "test_es18_exam_2023_12_20_radar_pulse_compression": ("excluido", "sin fuente: el parcial del 20-12-2023 no tiene ejercicio de radar; datos D y alfa elegidos por la prueba"),
     "test_es19_exam_2020_01_10_final_musical_tremolo_am": ("cumple", "apartados 1-8 desde el enunciado real (z0 triangular): verify_continuous_system_properties, analyze_signal(triangle_wave_t), modulated_rect_harmonic_selector, through_impulse_response, max_input_bandwidth_after_product_hz; errata oficial x2 en las rayas 390/410 Hz asertada con el valor correcto"),
-    "test_es20_exam_solucions_p3_sst_dtmf_tone_separation_and_power": ("cumple", "par de tonos de la tecla 6 por DTMF_KEYPAD"),
+    "test_es20_exam_solucions_p3_sst_dtmf_tone_separation_and_power": ("cumple", "teclado DTMF del motor; espectro de rayas, cota B_h<707 Hz, salida y potencia por line_spectrum.LineSpectrum (PDF oficial Solucions P3 SST, parcial 30/10/2024)"),
     "test_es23_exam_segon_parcial_2024_radar_doppler_velocity": ("cumple", "doppler_shift_hz y radial_velocity_from_doppler"),
     "test_es24_exam_final_2025_fdm_three_carrier_channel_allocation": ("cumple", "separación por fdm_min_carrier_spacing_hz"),
     "test_es111_tudelft_q3_dsf_exp_y_parseval": ("cumple", "coeficientes y Px por el analizador; sum 1/(1+k^2)=pi coth(pi) por parseval_series_sum (errata oficial pi tanh(pi) asertada fuera de tolerancia)"),
@@ -405,7 +405,6 @@ def senales(ruta: Path) -> list:
 #: subpreguntas que el motor no resuelve, quitadas de la prueba (regla 11: «unsupported»):
 #: nombre de la prueba → lista de subpreguntas. Se cuentan aparte en el informe.
 NO_SOPORTADAS: dict = {
-    "test_es20_exam_solucions_p3_sst_dtmf_tone_separation_and_power": ["ES-20: filtro separador y potencia media (amplitudes no localizadas en la fuente)"],
 }
 
 #: Subpreguntas cuya respuesta oficial es una de infinitas válidas (la solución la
@@ -506,9 +505,9 @@ def informe() -> str:
                         "- Fuentes buscadas para las subpreguntas no soportadas (lotes de PDF UPC aportados por el "
                         "usuario el 2026-12-19): con ellos se cerraron ES-48 ap. f (Final 16-1-2024), ES-03 "
                         "(2on control grup 40, 25-05-2021), ES-10 ej. 2 (1er control 24-03-2023), ES-70 Ej1.1 "
-                        "(Segon control 21-12-2021) y ES-82 B/C (Segon Parcial 18-12-2024). ES-20 sigue sin "
-                        "fuente: el único PDF con DTMF (Primer parcial 230913 del 30-10-2024) es solo enunciado, "
-                        "sin solución, y no es el examen de las «Solucions P3 SST». Tampoco aparecieron las "
+                        "(Segon control 21-12-2021), ES-82 B/C (Segon Parcial 18-12-2024) y ES-20 (Solucions P3 SST, "
+                        "parcial 30/10/2024). "
+                        "No aparecieron (ni en el último lote) las "
                         "soluciones oficiales de las pruebas excluidas ES-11/100/101 (1er control G10 26-10-2022: "
                         "el PDF G10 con solución es de 28-10-2021), ES-14 ni ES-80 (el parcial 20-12-2023 solo "
                         "resuelve los ejercicios 1 y 3).",

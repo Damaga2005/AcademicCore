@@ -50,6 +50,7 @@ from academic_core.domain.signals.memoryless_systems import (
     half_wave_rectify,
 )
 from academic_core.domain.signals.dtmf import DTMF_KEYPAD
+from academic_core.domain.signals.line_spectrum import LineSpectrum
 from academic_core.domain.signals.radar_doppler import (
     doppler_shift_hz,
     radial_velocity_from_doppler,
@@ -787,14 +788,32 @@ def test_es19_exam_2020_01_10_final_musical_tremolo_am():
 # ---------------------------------------------------------------------------
 
 def test_es20_exam_solucions_p3_sst_dtmf_tone_separation_and_power():
-    """Problema 3: DTMF key '6' -> f_L = 770 Hz, f_H = 1477 Hz (official).
+    """Solucions P3 SST, examen parcial 30/10/2024 (Tardor 2024), Problema 3.1
+    (PDF oficial aportado por el usuario).
 
-    The engine's ITU-T Q.23 keypad gives the tone pair. Catalogued as
-    unsupported/unsourced (2026-12-19): the separation filter and the average
-    power need the tone amplitudes, which were not found in the source (the test
-    used to assume A = 2).
+    Enunciado: x_d(t) = (cos(2pi f_f t) + cos(2pi f_c t)) Pi(t/T), T -> inf,
+    digito 6 (tabla DTMF: f_f = 770 Hz, f_c = 1477 Hz); x_i = x_d cos(2pi f_i t)
+    con f_i = 1477 Hz; h(t) paso bajo ideal de ancho de banda B_h.
+    Oficial: X_i(f) = (1/2)delta(f) + (1/4)[delta(f+-707) + delta(f+-2247) +
+    delta(f+-2954)]; B_h < 707 Hz; Y_i(f) = (1/2)delta(f); P_yi = 1/4.
+
+    Regla 11 (2026-12-19): antes subpregunta no soportada (sin fuente). El motor
+    (``line_spectrum``) multiplica las rayas, da la cota de B_h, la salida y la
+    potencia. Rayas y frecuencias exactas (Fraction); tolerancia 1e-12.
     """
-    assert DTMF_KEYPAD["6"] == (770.0, 1477.0)
+    f_f, f_c = DTMF_KEYPAD["6"]
+    assert (f_f, f_c) == (770.0, 1477.0)
+    x_d = LineSpectrum.from_tones([(1.0, f_f, "cos"), (1.0, f_c, "cos")])
+    x_i = x_d.times(LineSpectrum.from_tones([(1.0, 1477.0, "cos")]))
+    assert x_i.dc == pytest.approx(0.5, abs=1e-12)
+    for f in (707, 2247, 2954):
+        assert x_i.coefficient_at(f) == pytest.approx(0.25, abs=1e-12)
+        assert x_i.coefficient_at(-f) == pytest.approx(0.25, abs=1e-12)
+    assert len(x_i.lines) == 7
+    assert x_i.max_dc_only_lowpass_bandwidth() == 707  # B_h < 707 Hz
+    y_i = x_i.dc_only()
+    assert y_i.lines == ((0, pytest.approx(0.5, abs=1e-12)),)
+    assert y_i.average_power == pytest.approx(0.25, abs=1e-12)
 
 
 # ---------------------------------------------------------------------------

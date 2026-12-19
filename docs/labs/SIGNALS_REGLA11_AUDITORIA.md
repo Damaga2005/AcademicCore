@@ -2,17 +2,17 @@
 
 Generado por `python tools/signals_regla11_audit.py --write`. Heurística sintáctica: ver el docstring de la herramienta para qué señala y sus límites. Una señal es una pista para revisar a mano, no una condena; la ausencia de señales no prueba el cumplimiento.
 
-Totales: 165 pruebas en los ficheros de examen; 73 con señales graves; 73 de ellas revisadas a mano.
+Totales: 165 pruebas en los ficheros de examen; 72 con señales graves; 72 de ellas revisadas a mano.
 
 Veredictos a mano (señaladas + vistas al leer): cumple: 149, no soportado: 0, excluido: 16, discrepancia: 0, parcial: 0, derivado: 0, sin motor: 0.
 
-Conteo de la regla 11: en ámbito 149 pruebas (excluidas con motivo: 16); resueltas por el motor y coincidentes con la oficial («cumple»): 149; discrepantes: 0; no soportadas (prueba entera): 0; subpreguntas no soportadas quitadas de pruebas «cumple»: 1; subpreguntas excluidas por respuesta no única: 2; estados heredados sin cerrar («parcial», «derivado», «sin motor»): 0. Solo «cumple» cuenta como resuelto por el motor.
+Conteo de la regla 11: en ámbito 149 pruebas (excluidas con motivo: 16); resueltas por el motor y coincidentes con la oficial («cumple»): 149; discrepantes: 0; no soportadas (prueba entera): 0; subpreguntas no soportadas quitadas de pruebas «cumple»: 0; subpreguntas excluidas por respuesta no única: 2; estados heredados sin cerrar («parcial», «derivado», «sin motor»): 0. Solo «cumple» cuenta como resuelto por el motor.
 
 Pruebas sin señales y sin revisión a mano: 0 (no auditadas a mano: su cumplimiento NO está verificado).
 
 | Fichero | Pruebas | Con señales graves | Revisadas | Señales por fórmula (informativas) |
 |---|---|---|---|---|
-| `test_signals_exam_acceptance.py` | 24 | 6 | 6 | 4 |
+| `test_signals_exam_acceptance.py` | 24 | 5 | 5 | 4 |
 | `test_signals_exam_global.py` | 27 | 12 | 12 | 11 |
 | `test_signals_exam_global2.py` | 36 | 18 | 18 | 21 |
 | `test_signals_exam_group_delay_detection.py` | 9 | 1 | 1 | 0 |
@@ -24,12 +24,11 @@ Pruebas sin señales y sin revisión a mano: 0 (no auditadas a mano: su cumplimi
 
 | Fichero | Prueba | Tipo | Líneas | Revisión |
 |---|---|---|---|---|
-| `test_signals_exam_acceptance.py` | `test_es02_exam_2019_radar_propagation_delay_dft` | cuenta sobre la salida | 142, 143, 145 | cumple: fm, longitudes, Nmin por delay_estimation_plan; t0=pos/fm por delay_from_peak_index; método de 4 pasos por correlate_via_dft_flip |
-| `test_signals_exam_acceptance.py` | `test_es09_exam_2024_accumulator_regimes_and_dtmf` | búsqueda | 390 | cumple: tonos en Hz por sample_tones y bins por bin_of_hz (migrado) |
-| `test_signals_exam_acceptance.py` | `test_es14_exam_2022_cascade_delay_exponential_convolution` | búsqueda | 587 | excluido: solución oficial no localizada: la forma cerrada no se puede atribuir a la fuente |
-| `test_signals_exam_acceptance.py` | `test_es18_exam_2023_12_20_radar_pulse_compression` | dato calculado | 695 | excluido: sin fuente: el parcial del 20-12-2023 no tiene ejercicio de radar; datos D y alfa elegidos por la prueba |
-| `test_signals_exam_acceptance.py` | `test_es19_exam_2020_01_10_final_musical_tremolo_am` | cuenta sobre la salida | 750, 758 | cumple: apartados 1-8 desde el enunciado real (z0 triangular): verify_continuous_system_properties, analyze_signal(triangle_wave_t), modulated_rect_harmonic_selector, through_impulse_response, max_input_bandwidth_after_product_hz; errata oficial x2 en las rayas 390/410 Hz asertada con el valor correcto |
-| `test_signals_exam_acceptance.py` | `test_es20_exam_solucions_p3_sst_dtmf_tone_separation_and_power` | sin motor | 789 | cumple: par de tonos de la tecla 6 por DTMF_KEYPAD |
+| `test_signals_exam_acceptance.py` | `test_es02_exam_2019_radar_propagation_delay_dft` | cuenta sobre la salida | 143, 144, 146 | cumple: fm, longitudes, Nmin por delay_estimation_plan; t0=pos/fm por delay_from_peak_index; método de 4 pasos por correlate_via_dft_flip |
+| `test_signals_exam_acceptance.py` | `test_es09_exam_2024_accumulator_regimes_and_dtmf` | búsqueda | 391 | cumple: tonos en Hz por sample_tones y bins por bin_of_hz (migrado) |
+| `test_signals_exam_acceptance.py` | `test_es14_exam_2022_cascade_delay_exponential_convolution` | búsqueda | 588 | excluido: solución oficial no localizada: la forma cerrada no se puede atribuir a la fuente |
+| `test_signals_exam_acceptance.py` | `test_es18_exam_2023_12_20_radar_pulse_compression` | dato calculado | 696 | excluido: sin fuente: el parcial del 20-12-2023 no tiene ejercicio de radar; datos D y alfa elegidos por la prueba |
+| `test_signals_exam_acceptance.py` | `test_es19_exam_2020_01_10_final_musical_tremolo_am` | cuenta sobre la salida | 751, 759 | cumple: apartados 1-8 desde el enunciado real (z0 triangular): verify_continuous_system_properties, analyze_signal(triangle_wave_t), modulated_rect_harmonic_selector, through_impulse_response, max_input_bandwidth_after_product_hz; errata oficial x2 en las rayas 390/410 Hz asertada con el valor correcto |
 | `test_signals_exam_global.py` | `test_es111_tudelft_q3_dsf_exp_y_parseval` | búsqueda, dato calculado | 119, 121, 122, 123, 125, 126, 128 | cumple: coeficientes y Px por el analizador; sum 1/(1+k^2)=pi coth(pi) por parseval_series_sum (errata oficial pi tanh(pi) asertada fuera de tolerancia) |
 | `test_signals_exam_global.py` | `test_es114_tudelft_q6_polos_realizacion` | dato calculado | 177 | cumple: esperado = raíces cerradas (errata oficial documentada); conclusión «inestable» oficial |
 | `test_signals_exam_global.py` | `test_es115_mit_f11_q1_z_transform` | cuenta sobre la salida | 199, 200, 201, 202 | cumple: a simbólico: X(z) por z_transform de un sumatorio de impulsos; igualdad exacta con las dos formas oficiales |
@@ -116,6 +115,7 @@ Pruebas sin señales y sin revisión a mano: 0 (no auditadas a mano: su cumplimi
 | `test_signals_exam_acceptance.py` | `test_es15_exam_2021_10_28_continuous_exponential_filtering` | cumple: reescrito: H(0), cutoff_hz(60), half_power_hz, first_time_below e y=x*h del motor |
 | `test_signals_exam_acceptance.py` | `test_es16_exam_2014_10_22_echo_system_and_inverse_canceler` | cumple: a, M del enunciado; |p| oficial |
 | `test_signals_exam_acceptance.py` | `test_es17_exam_2023_01_19_final_sinc_zeros_and_reverberator` | cumple: ceros por fourier_transform_at_hz; polos del reverberador |
+| `test_signals_exam_acceptance.py` | `test_es20_exam_solucions_p3_sst_dtmf_tone_separation_and_power` | cumple: teclado DTMF del motor; espectro de rayas, cota B_h<707 Hz, salida y potencia por line_spectrum.LineSpectrum (PDF oficial Solucions P3 SST, parcial 30/10/2024) |
 | `test_signals_exam_acceptance.py` | `test_es21_exam_primer_parcial_c1_g10_system_properties` | cumple: verificadores continuo (x², x(2t), con memoria) y discreto ((−1)^n) |
 | `test_signals_exam_acceptance.py` | `test_es22_exam_segon_parcial_chebyshev_and_cauer_order_estimation` | cumple: plantilla transcrita |
 | `test_signals_exam_acceptance.py` | `test_es23_exam_segon_parcial_2024_radar_doppler_velocity` | cumple: doppler_shift_hz y radial_velocity_from_doppler |
@@ -201,7 +201,6 @@ Quitadas de la prueba porque el motor no las produce desde el enunciado transcri
 
 | Prueba | Subpregunta |
 |---|---|
-| `test_es20_exam_solucions_p3_sst_dtmf_tone_separation_and_power` | ES-20: filtro separador y potencia media (amplitudes no localizadas en la fuente) |
 
 ## Subpreguntas excluidas (respuesta oficial no única)
 
@@ -218,7 +217,7 @@ La solución oficial da una de infinitas respuestas válidas; no se deduce del e
 - Los veredictos son revisión a mano de una persona/agente: criterio, no prueba formal. Criterios aplicados y discutibles: evaluar en k (o en t, s) una respuesta oficial cerrada se trata como transcripción; tomar T0=1 o w0=1 como unidad de tiempo solo se admite cuando la respuesta pedida no depende de esa escala (si depende, la prueba es «excluido»); escribir el sistema del enunciado como función (lambda) es transcripción.
 - Los verificadores de propiedades (discreto y continuo) son empíricos: un «no» es un contraejemplo; un «sí» es evidencia en los ensayos, no una demostración.
 - Las fuentes de los ejercicios de aceptación (ES-01..ES-24) se transcribieron en sesiones anteriores; sus PDF no están en el repositorio y no se han vuelto a cotejar en esta pasada.
-- Fuentes buscadas para las subpreguntas no soportadas (lotes de PDF UPC aportados por el usuario el 2026-12-19): con ellos se cerraron ES-48 ap. f (Final 16-1-2024), ES-03 (2on control grup 40, 25-05-2021), ES-10 ej. 2 (1er control 24-03-2023), ES-70 Ej1.1 (Segon control 21-12-2021) y ES-82 B/C (Segon Parcial 18-12-2024). ES-20 sigue sin fuente: el único PDF con DTMF (Primer parcial 230913 del 30-10-2024) es solo enunciado, sin solución, y no es el examen de las «Solucions P3 SST». Tampoco aparecieron las soluciones oficiales de las pruebas excluidas ES-11/100/101 (1er control G10 26-10-2022: el PDF G10 con solución es de 28-10-2021), ES-14 ni ES-80 (el parcial 20-12-2023 solo resuelve los ejercicios 1 y 3).
+- Fuentes buscadas para las subpreguntas no soportadas (lotes de PDF UPC aportados por el usuario el 2026-12-19): con ellos se cerraron ES-48 ap. f (Final 16-1-2024), ES-03 (2on control grup 40, 25-05-2021), ES-10 ej. 2 (1er control 24-03-2023), ES-70 Ej1.1 (Segon control 21-12-2021), ES-82 B/C (Segon Parcial 18-12-2024) y ES-20 (Solucions P3 SST, parcial 30/10/2024). No aparecieron (ni en el último lote) las soluciones oficiales de las pruebas excluidas ES-11/100/101 (1er control G10 26-10-2022: el PDF G10 con solución es de 28-10-2021), ES-14 ni ES-80 (el parcial 20-12-2023 solo resuelve los ejercicios 1 y 3).
 - El heurístico es sintáctico: no ve cuentas dentro de auxiliares de módulo ni distingue transcripción de deducción; por eso toda prueba lleva veredicto a mano.
 - «no soportado», las subpreguntas no soportadas y los estados heredados que queden siguen sin resolver por el motor: son huecos, no éxitos. «excluido» queda fuera de la regla 11 con su motivo; esas pruebas son pruebas de regresión, no validación oficial.
 - Las erratas oficiales asertadas con el valor correcto (ES-41, ES-81, ES-92, ES-114, ES-157...) dependen del análisis de la errata hecho en la prueba; están documentadas, no confirmadas por los autores de la solución.
