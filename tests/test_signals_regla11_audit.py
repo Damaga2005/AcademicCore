@@ -59,6 +59,12 @@ def test_report_counts_unsupported_subquestions_and_exclusions():
     txt = mod.informe()
     n_subq = sum(len(v) for v in mod.NO_SOPORTADAS.values())
     assert f"subpreguntas no soportadas quitadas de pruebas «cumple»: {n_subq}" in txt
+    n_subx = sum(len(v) for v in mod.SUBPREGUNTAS_EXCLUIDAS.values())
+    assert f"subpreguntas excluidas por respuesta no única: {n_subx}" in txt
+    for nombre, subs in mod.SUBPREGUNTAS_EXCLUIDAS.items():
+        assert mod.REVISADOS.get(nombre, ("",))[0] == "cumple", nombre
+        assert nombre not in mod.NO_SOPORTADAS, nombre
+        assert subs and all(q.strip() for q in subs), nombre
     n_excl = sum(1 for v, _ in mod.REVISADOS.values() if v == "excluido")
     assert f"(excluidas con motivo: {n_excl})" in txt
 

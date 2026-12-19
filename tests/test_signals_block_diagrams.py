@@ -145,10 +145,10 @@ def test_second_order_bandpass_iir_and_frequency_placement():
     assert abs(h[0]) < 1e-12 and abs(h[1]) < 1e-12 and abs(h[2]) > 1.0
     assert all(abs(abs(p) - 0.8) < 1e-12 for p in tf.poles())
     # interior stopband -> conjugate pair at its centre
-    tf2 = TransferFunctionZ.second_order_bandpass_iir(48.0, 6.0, [(14.0, 18.0)])
+    tf2 = TransferFunctionZ.second_order_bandpass_iir(48.0, 6.0, [(14.0, 18.0)], pole_radius=0.9)
     assert abs(_freq_z(tf2, [2 * math.pi * 16.0 / 48.0])[0]) < 1e-12
     with pytest.raises(SignalsError):
-        TransferFunctionZ.second_order_bandpass_iir(48.0, 6.0, [(14.0, 18.0), (0.0, 1.0)])
+        TransferFunctionZ.second_order_bandpass_iir(48.0, 6.0, [(14.0, 18.0), (0.0, 1.0)], pole_radius=0.9)
     with pytest.raises(SignalsError):
         TransferFunctionZ.from_frequency_placement(48.0, [6.0], [], pole_radius=1.0)
     with pytest.raises(SignalsError):

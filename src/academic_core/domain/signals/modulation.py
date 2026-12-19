@@ -137,6 +137,18 @@ def fdm_total_bandwidth_hz(channels: List[FDMChannel]) -> float:
     return top
 
 
+def fdm_guard_bands_hz(channels: List[FDMChannel]) -> List[float]:
+    """Gaps between consecutive occupied bands (sorted by carrier), in Hz.
+
+    A negative value is an overlap.  Used to check a proposed carrier plan
+    against a minimum guard band.
+    """
+    if len(channels) < 2:
+        raise SignalsError(SignalsStatus.INVALID, "need at least two channels")
+    bands = sorted(fdm_occupied_band(float(c.carrier_hz), float(c.bandwidth_hz)) for c in channels)
+    return [bands[i + 1][0] - bands[i][1] for i in range(len(bands) - 1)]
+
+
 def sampled_spectrum_period_hz(fm_hz: float) -> float:
     """Ideal sampling z_m(t) = sum z(nT) delta(t - nT) gives Z_m(f) = fm sum_n Z(f - n fm):
     periodic in f with period fm (whatever z is)."""

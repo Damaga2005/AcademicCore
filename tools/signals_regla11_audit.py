@@ -156,7 +156,7 @@ REVISADOS: dict = {
     "test_es20_exam_solucions_p3_sst_dtmf_tone_separation_and_power": ("cumple", "par de tonos de la tecla 6 por DTMF_KEYPAD"),
     "test_es23_exam_segon_parcial_2024_radar_doppler_velocity": ("cumple", "doppler_shift_hz y radial_velocity_from_doppler"),
     "test_es24_exam_final_2025_fdm_three_carrier_channel_allocation": ("cumple", "separación por fdm_min_carrier_spacing_hz"),
-    "test_es111_tudelft_q3_dsf_exp_y_parseval": ("cumple", "c_k y Px por FourierSeriesAnalyzer (total_power_parseval)"),
+    "test_es111_tudelft_q3_dsf_exp_y_parseval": ("cumple", "coeficientes y Px por el analizador; sum 1/(1+k^2)=pi coth(pi) por parseval_series_sum (errata oficial pi tanh(pi) asertada fuera de tolerancia)"),
     "test_es112_tudelft_q2_polos_laplace_inversas": ("cumple", "antitransformadas por inverse_laplace_at (fracciones simples)"),
     "test_es114_tudelft_q6_polos_realizacion": ("cumple", "esperado = raíces cerradas (errata oficial documentada); conclusión «inestable» oficial"),
     "test_es115_mit_f11_q1_z_transform": ("excluido", "solución oficial simbólica; la instancia numérica la elige la prueba: instancia a=0.5 elegida por el test (enunciado simbólico)"),
@@ -175,7 +175,7 @@ REVISADOS: dict = {
     "test_es130_gate_q13_convolucion_laplace": ("cumple", "convolve + laplace_transform_at contra la clave en s"),
     "test_es131_gate_q15_muestreo_aliasing_identico": ("cumple", "muestras por sample_tones con fm del enunciado (migrado)"),
     "test_es132_gate_q16_polos_estable_causal": ("cumple", "coeficientes 5/6, 1/6, 1/3 transcritos del enunciado"),
-    "test_es133_gate_q37_q43_antisimetria_energia": ("cumple", "Q43 por affine_time + energy_ratio"),
+    "test_es133_gate_q37_q43_antisimetria_energia": ("cumple", "Q43 por affine_time/energy_ratio; Q37 a_{2m}=0 por harmonics_from_shift_symmetry (teorema del desplazamiento, exacto para toda x)"),
     "test_es134_gate_q46_ancho_99pct_energia": ("cumple", "B por energy_bandwidth_hz dentro del intervalo oficial (migrado)"),
     "test_es135_gate_q58_ortogonalidad": ("excluido", "solución oficial simbólica; la instancia numérica la elige la prueba: instancia n=1 elegida (oficial simbólico en n); producto interno por polarización en el test"),
     "test_es137_berkeley_sp21_p1_periodos_discretos": ("cumple", "periodos por fundamental_period_samples (sin periodo ≤60 en el registro)"),
@@ -405,17 +405,23 @@ def senales(ruta: Path) -> list:
 #: subpreguntas que el motor no resuelve, quitadas de la prueba (regla 11: «unsupported»):
 #: nombre de la prueba → lista de subpreguntas. Se cuentan aparte en el informe.
 NO_SOPORTADAS: dict = {
-    "test_es144_utaustin_f23_p4_polocero": ["ES-144: radio 0.9 de los polos (elección de diseño de la solución, no deducible del enunciado)"],
     "test_es82_segundo_parcial_2024_fdm_lectura_figura": ["ES-82: amplitudes B=4, C=2 (asignacion de las rayas |Y|=100 depende de la modulacion)"],
     "test_es70_control_2021_12_edificio_identificacion": ["ES-70 Ej1.1: fxmax≤500 kHz → P=5 pisos → 12 habitatges"],
     "test_es48_final_2024q1_muestreo_convolucion_triangular": ["ES-48 ap. f: y(t) muestreada a Tm=T/4 → p5[n] (lo hacía la prueba)"],
-    "test_es133_gate_q37_q43_antisimetria_energia": ["ES-133 Q37: a_{2m}=0 para toda x antisimétrica (propiedad simbólica; una instancia no la valida)"],
     "test_es123_mit_f09_q1_estabilidad_feedback": ["ES-123 Q1a: respuesta y1=(1−2t)e^{−t}u(t) (entrada no transcrita)"],
-    "test_es111_tudelft_q3_dsf_exp_y_parseval": ["ES-111: identidad Σ1/(1+k²) = π·coth(π) (consecuencia matemática, no la produce el motor)"],
-    "test_es24_exam_final_2025_fdm_three_carrier_channel_allocation": ["ES-24: portadoras concretas 50/60/70 kHz (elección de la solución)"],
     "test_es20_exam_solucions_p3_sst_dtmf_tone_separation_and_power": ["ES-20: filtro separador y potencia media (amplitudes no localizadas en la fuente)"],
     "test_es10_exam_2023_integrator_nulls_and_iir_modulation": ["ES-10 ej. 2: paso a paso-altos por (−1)^n (el filtro del enunciado no está transcrito)"],
     "test_es03_exam_2020_2021_triangular_window_reading": ["ES-03: amplitudes A1=5, A2=3 y Px=17 W (el motor lee M=25 del cero en k=680; la oficial usa M=50)"],
+}
+
+#: Subpreguntas cuya respuesta oficial es una de infinitas válidas (la solución la
+#: declara elección de diseño o la da como «p. ej.»): no se pueden deducir del
+#: enunciado, así que quedan fuera de la regla 11 con motivo; el motor solo
+#: comprueba que la elección oficial cumple el enunciado. No cuentan como
+#: resueltas por el motor.
+SUBPREGUNTAS_EXCLUIDAS: dict = {
+    "test_es24_exam_final_2025_fdm_three_carrier_channel_allocation": ["ES-24: portadoras 50/60/70 kHz (la oficial dice «p. ej.»: no única; el motor verifica guardas de 2 kHz)"],
+    "test_es144_utaustin_f23_p4_polocero": ["ES-144: radio 0.9 de los polos (elección de diseño declarada; el motor verifica estabilidad y selectividad con 0.9)"],
 }
 
 VEREDICTOS = ("cumple", "no soportado", "excluido", "discrepancia", "parcial", "derivado", "sin motor")
@@ -459,6 +465,8 @@ def informe() -> str:
     n_abiertos = sum(veredictos.get(k, 0) for k in ("parcial", "derivado", "sin motor"))
     n_subq = sum(len(v) for v in NO_SOPORTADAS.values())
     subq = [f"| `{n}` | {q} |" for n in sorted(NO_SOPORTADAS) for q in NO_SOPORTADAS[n]]
+    n_subx = sum(len(v) for v in SUBPREGUNTAS_EXCLUIDAS.values())
+    subx = [f"| `{n}` | {q} |" for n in sorted(SUBPREGUNTAS_EXCLUIDAS) for q in SUBPREGUNTAS_EXCLUIDAS[n]]
     cab = ["# SignalsLab: auditoría estática de la regla 11 («el motor resuelve, la prueba comprueba»)", "",
            "Generado por `python tools/signals_regla11_audit.py --write`. Heurística sintáctica: ver el "
            "docstring de la herramienta para qué señala y sus límites. Una señal es una pista para revisar "
@@ -470,7 +478,7 @@ def informe() -> str:
            f"resueltas por el motor y coincidentes con la oficial («cumple»): {veredictos.get('cumple', 0)}; "
            f"discrepantes: {veredictos.get('discrepancia', 0)}; no soportadas (prueba entera): "
            f"{veredictos.get('no soportado', 0)}; subpreguntas no soportadas quitadas de pruebas «cumple»: "
-           f"{n_subq}; estados heredados sin cerrar («parcial», «derivado», «sin motor»): {n_abiertos}. "
+           f"{n_subq}; subpreguntas excluidas por respuesta no única: {n_subx}; estados heredados sin cerrar («parcial», «derivado», «sin motor»): {n_abiertos}. "
            "Solo «cumple» cuenta como resuelto por el motor.", "",
            f"Pruebas sin señales y sin revisión a mano: {sin_rev_sin_senal} (no auditadas a mano: "
            "su cumplimiento NO está verificado).", "",
@@ -485,6 +493,10 @@ def informe() -> str:
                         "(regla 11: se catalogan, no se resuelven en la prueba). Son huecos del motor o de la "
                         "transcripción, no éxitos.", "",
                         "| Prueba | Subpregunta |", "|---|---|"] + subq
+                     + ["", "## Subpreguntas excluidas (respuesta oficial no única)", "",
+                        "La solución oficial da una de infinitas respuestas válidas; no se deduce del enunciado. "
+                        "El motor solo comprueba que la elección oficial cumple el enunciado: no cuentan como "
+                        "resueltas.", "", "| Prueba | Subpregunta |", "|---|---|"] + subx
                      + ["", "## Qué no está demostrado", "",
                         "- Un veredicto «cumple» valida solo ese ejercicio con ese enunciado y esa respuesta "
                         "oficial (reglas 1-2); no prueba la corrección general del motor.",

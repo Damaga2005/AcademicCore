@@ -101,6 +101,13 @@ def test_es65_control_2019_lectura_kg_frecuencias_amplitudes():
     assert window_duration_s(inv.L, 500.0) == pytest.approx(0.1, abs=5e-3)
     assert inv.tones[0].amplitude == pytest.approx(4.0)
     assert inv.tones[1].amplitude == pytest.approx(2.0)
+    # Coherencia de la lectura de figura (evidencia, no prueba de la lectura):
+    # con la respuesta oficial el modelo directo del motor reproduce los picos
+    # citados y el nulo en k=220.
+    directo = compute_spectrum(sample_tones([Tone(4.0, 100.0), Tone(2.0, 120.0)], 500.0, 50), N=1000)
+    assert directo.magnitudes[200] == pytest.approx(100.0)
+    assert directo.magnitudes[240] == pytest.approx(50.0)
+    assert directo.magnitudes[220] == pytest.approx(0.0, abs=1e-9)
 
 
 def test_es66_control_2019_radar_n_minimo_y_muestreo():

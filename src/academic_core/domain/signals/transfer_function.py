@@ -721,7 +721,7 @@ class TransferFunctionZ:
     @classmethod
     def second_order_bandpass_iir(cls, fs_hz: float, center_hz: float,
                                   stopbands_hz: Sequence[Tuple[float, float]],
-                                  pole_radius: float = 0.9) -> "TransferFunctionZ":
+                                  *, pole_radius: float) -> "TransferFunctionZ":
         """Second-order real IIR band-pass by pole-zero placement from band edges.
 
         Poles: r e^{+-j w_c}, w_c = 2 pi center/fs.  Zeros (two in total, real
@@ -729,7 +729,8 @@ class TransferFunctionZ:
         containing fs/2 the real zero z = -1, and any other stopband needs a
         conjugate pair on the unit circle at its centre.  Raises when the stopbands
         need more than two zeros (a second-order filter cannot null them all).
-        ``pole_radius`` is a free design parameter (0 < r < 1).
+        ``pole_radius`` is a free design parameter (0 < r < 1) with no default:
+        the statement does not fix it, so the caller must state its choice.
         """
         fs = _finite_frequency(fs_hz, "fs_hz")
         if fs <= 0.0:

@@ -204,3 +204,64 @@ def test_time_unit_from_fundamental():
         time_unit_from_fundamental(0.0, 3.0)
     with pytest.raises(SignalsError):
         time_unit_from_fundamental(10.0, -1.0)
+
+
+# --- fourier_series_identities (oráculos independientes) -------------------
+
+def test_shift_symmetry_matches_numeric_coefficients_of_random_signals():
+    import cmath, random
+    from fractions import Fraction
+    from academic_core.domain.signals.fourier_series_identities import harmonics_from_shift_symmetry
+    rng = random.Random(7)
+    for s, sign in [(Fraction(1, 2), -1), (Fraction(1, 2), 1), (Fraction(1, 3), 1), (Fraction(1, 4), -1), (Fraction(2, 5), 1)]:
+        rule = harmonics_from_shift_symmetry(s, sign)
+        M = 120  # muestras por periodo; multiplo de los denominadores
+        shift = int(s * M)
+        # construir x con la simetria: x[n - shift] = sign x[n] (proyeccion de una senal aleatoria)
+        base = [rng.uniform(-1, 1) for _ in range(M)]
+        q = s.denominator
+        reps = q if sign == 1 else 2 * q
+        x = [sum((sign ** j) * base[(n - j * shift) % M] for j in range(reps)) / reps for n in range(M)]
+        for n in range(M):
+            assert x[(n - shift) % M] == pytest.approx(sign * x[n], abs=1e-12)
+        for k in range(12):
+            ak = sum(x[n] * cmath.exp(-2j * cmath.pi * k * n / M) for n in range(M)) / M
+            if rule.forced_zero(k):
+                assert abs(ak) < 1e-12
+            else:
+                assert abs(ak) > 1e-6  # genérica: los no forzados no se anulan
+
+
+def test_shift_symmetry_rejects_bad_sign():
+    from academic_core.domain.signals.errors import SignalsError
+    from academic_core.domain.signals.fourier_series_identities import harmonics_from_shift_symmetry
+    with pytest.raises(SignalsError):
+        harmonics_from_shift_symmetry(0.5, 0)
+
+
+def test_parseval_series_sum_known_series_and_fail_closed():
+    import math
+    from academic_core.domain.signals.errors import SignalsError
+    from academic_core.domain.signals.fourier_series_identities import parseval_series_sum
+    # onda triangular par: a_k^2 ∝ 1/k^4 solo en impares -> no proporcional en k=0: debe cerrarse
+    # diente de sierra x=t en (-pi,pi): |a_k|^2 = 1/k^2 (k!=0), a_0 = 0 -> term(0)=0 rechazado
+    with pytest.raises(SignalsError):
+        parseval_series_sum(lambda t: t, 2 * math.pi, lambda k: 0.0 if k == 0 else 1 / k**2, t_start=-math.pi)
+    # x = e^{at} en (-pi,pi), a=2: sum 1/(a^2+k^2) = (pi/a) coth(pi a)  (identidad de Mittag-Leffler)
+    a = 2.0
+    r = parseval_series_sum(lambda t: math.exp(a * t), 2 * math.pi, lambda k: 1 / (a * a + k * k), t_start=-math.pi)
+    assert r.value == pytest.approx(math.pi / (a * math.tanh(math.pi * a)), rel=1e-6)
+    # proporcionalidad falsa -> NOT_FOUND
+    with pytest.raises(SignalsError):
+        parseval_series_sum(math.exp, 2 * math.pi, lambda k: 1 / (1 + k**4), t_start=-math.pi)
+
+
+def test_fdm_guard_bands_independent_intervals():
+    from academic_core.domain.signals.errors import SignalsError
+    from academic_core.domain.signals.modulation import FDMChannel, fdm_guard_bands_hz
+    ch = [FDMChannel("c", 3.0, 20.0), FDMChannel("a", 2.0, 0.0), FDMChannel("b", 1.0, 8.0)]
+    # bandas [0,2], [7,9], [17,23] -> huecos 5 y 8 (orden por portadora, no por lista)
+    assert fdm_guard_bands_hz(ch) == pytest.approx([5.0, 8.0])
+    assert fdm_guard_bands_hz([FDMChannel("x", 2.0, 10.0), FDMChannel("y", 2.0, 13.0)]) == pytest.approx([-1.0])
+    with pytest.raises(SignalsError):
+        fdm_guard_bands_hz([FDMChannel("x", 2.0, 10.0)])

@@ -65,6 +65,8 @@ from academic_core.domain.signals.matched import (
 from academic_core.domain.signals.harmonic_selection import modulated_rect_harmonic_selector
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.signals.modulation import (
+    FDMChannel,
+    fdm_guard_bands_hz,
     fdm_min_carrier_spacing_hz,
     fdm_min_sampling_hz,
     pack_fdm_channels,
@@ -839,11 +841,16 @@ def test_es24_exam_final_2025_fdm_three_carrier_channel_allocation():
 
     Official: minimum carrier separation 2B + B_g = 10 kHz (e.g. 50/60/70 kHz).
 
-    The engine gives the separation. Catalogued as unsupported (2026-12-19):
-    the particular first carrier (50 kHz) is a choice of the solution, not a
-    consequence of the statement as transcribed.
+    The engine gives the separation. The particular carriers are not unique
+    ("e.g." in the official answer): sub-question excluded as non-unique; the
+    engine checks that the official example meets the statement (guards of
+    2 kHz between consecutive bands) and that a closer plan does not.
     """
     assert fdm_min_carrier_spacing_hz(4000.0, 2000.0) == pytest.approx(10000.0)
+    oficial = [FDMChannel(n, 4000.0, fc) for n, fc in (("1", 50e3), ("2", 60e3), ("3", 70e3))]
+    assert min(fdm_guard_bands_hz(oficial)) >= 2000.0
+    junto = [FDMChannel(n, 4000.0, fc) for n, fc in (("1", 50e3), ("2", 59e3), ("3", 70e3))]
+    assert min(fdm_guard_bands_hz(junto)) < 2000.0
 
 
 

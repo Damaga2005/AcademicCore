@@ -29,6 +29,10 @@ from academic_core.domain.signals.block_diagrams import (
     z_series,
     z_stable_gain_intervals,
 )
+from academic_core.domain.signals.fourier_series_identities import (
+    harmonics_from_shift_symmetry,
+    parseval_series_sum,
+)
 from academic_core.domain.signals.inverse_dtft import inverse_dtft_polar
 from academic_core.domain.signals.lti import verify_discrete_system_properties
 from academic_core.domain.signals.library import Tone, sample_tones
@@ -89,9 +93,11 @@ def test_es111_tudelft_q3_dsf_exp_y_parseval():
     analizador; serie truncada en |k|<=60, cuya cola 1/k^2 explica el 2 %).
 
     Regla 11 (2026-12-19): Px la da el motor (``total_power_parseval``); la
-    prueba ya no suma |c_k|^2. La identidad sum 1/(1+k^2) = pi coth(pi) (con la
-    errata oficial 'pi tanh(pi)') es una consecuencia matematica que el motor no
-    produce: subpregunta catalogada como no soportada.
+    prueba ya no suma |c_k|^2. La suma sum_k 1/(1+k^2) la da el motor por
+    Parseval (``parseval_series_sum``: Px integrada en el tiempo dividida por la
+    constante |a_k|^2(1+k^2), comprobada en k=0..6). Oficial: pi coth(pi); la
+    solucion escribe 'pi tanh(pi)' (errata oficial, 0,7 % menor): la prueba
+    comprueba el valor correcto y que la errata queda fuera de tolerancia.
     """
     def ef(t):
         tt = (t + math.pi) % (2.0 * math.pi) - math.pi
@@ -103,6 +109,9 @@ def test_es111_tudelft_q3_dsf_exp_y_parseval():
     oficial_px = (math.exp(2.0 * math.pi) - math.exp(-2.0 * math.pi)) / (4.0 * math.pi)
     rep = FourierSeriesAnalyzer(2.0 * math.pi).analyze_function(ef, max_harmonic_K=60)
     assert rep.total_power_parseval == pytest.approx(oficial_px, rel=0.02)
+    suma = parseval_series_sum(ef, 2.0 * math.pi, lambda k: 1.0 / (1.0 + k * k), t_start=-math.pi)
+    assert suma.value == pytest.approx(math.pi / math.tanh(math.pi), rel=1e-6)
+    assert suma.value != pytest.approx(math.pi * math.tanh(math.pi), rel=1e-3)  # errata oficial
 
 
 def test_es112_tudelft_q2_polos_laplace_inversas():
@@ -453,10 +462,13 @@ def test_es133_gate_q37_q43_antisimetria_energia():
     Regla 11 (2026-12-19): el motor transforma la senal (``affine_time``) y da
     el cociente de energias (``energy_ratio``); tolerancia 0.01 por el muestreo
     dt=0.001 de los bordes del pulso. Q37 (x(t-T/2)=-x(t) => a_{2m}=0, clave
-    (A)) es una propiedad simbolica para toda x: una instancia elegida no la
-    valida; subpregunta catalogada como no soportada (se quito la onda cuadrada
-    que elegia la prueba).
+    (A)): el motor aplica el teorema del desplazamiento de forma exacta
+    (``harmonics_from_shift_symmetry``, aritmetica racional sobre k mod q), lo
+    que vale para toda x con esa simetria, sin instancia elegida.
     """
+    q37 = harmonics_from_shift_symmetry(0.5, -1)
+    assert q37.modulus == 2 and q37.zero_residues == (0,)  # a_{2m} = 0
+    assert q37.nonzero_residues == (1,)  # los impares no quedan forzados
     dt = 0.001
     xs = _sig([2.0 if 0.0 <= i * dt < 1.0 else 0.0 for i in range(2000)], step=dt, kind=SignalKind.ANALOG_MODEL)
     ys = xs.affine_time(-3.0, 5.0, gain=3.0)

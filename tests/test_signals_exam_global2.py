@@ -195,16 +195,24 @@ def test_es144_utaustin_f23_p4_polocero():
     0.9 es eleccion de diseno), ceros en z = 1 (0 Hz) y z = -1 (10 Hz).
 
     Regla 11 (2026-12-19): el test transcribe fs, fc y las bandas eliminadas
-    (DC como [0, 0] y 4-10 Hz); el motor coloca polos y ceros. El radio 0.9
-    no se deduce del enunciado (parametro libre): queda como subpregunta.
+    (DC como [0, 0] y 4-10 Hz); el motor coloca polos y ceros. El radio no es
+    unico (la oficial lo declara eleccion de diseno; el motor ya no trae 0.9 por
+    defecto): subpregunta excluida por no unica. Se transcribe la eleccion
+    oficial 0.9 y el motor comprueba que cumple el enunciado: estable, nulos en
+    0 y 10 Hz y ganancia en fc mayor que en la banda eliminada 4-10 Hz.
     """
     tf = TransferFunctionZ.second_order_bandpass_iir(fs_hz=20.0, center_hz=2.0,
-                                                     stopbands_hz=[(0.0, 0.0), (4.0, 10.0)])
+                                                     stopbands_hz=[(0.0, 0.0), (4.0, 10.0)],
+                                                     pole_radius=0.9)
     zeros = sorted(z.real for z in tf.zeros())
     assert zeros == pytest.approx([-1.0, 1.0], abs=1e-9)
     for p in tf.poles():
         assert abs(abs(cmath.phase(p)) - math.pi / 5.0) < 1e-9
+        assert abs(p) == pytest.approx(0.9)
     assert tf.is_stable is True
+    fc = tf.response_at(2.0 / 20.0).magnitude
+    for f in (4.0, 6.0, 8.0, 10.0):
+        assert tf.response_at(f / 20.0).magnitude < fc
 
 
 def test_es145_utaustin_f24_p1_clasificacion():
