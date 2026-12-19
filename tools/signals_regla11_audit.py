@@ -511,6 +511,13 @@ def informe() -> str:
                         "soluciones oficiales de las pruebas excluidas ES-11/100/101 (1er control G10 26-10-2022: "
                         "el PDF G10 con solución es de 28-10-2021), ES-14 ni ES-80 (el parcial 20-12-2023 solo "
                         "resuelve los ejercicios 1 y 3).",
+                        "- Decisión del usuario (2026-12-19): lo que sigue sin demostrar queda cerrado como límite "
+                        "documentado, no como resuelto: las 16 pruebas excluidas (sin solución oficial utilizable), "
+                        "la validación solo local (CI bloqueada por la facturación de GitHub), SymPy fuera de las "
+                        "dependencias declaradas y las lecturas de figura hechas por el agente (ES-03, ES-13, ES-65, "
+                        "ES-75, ES-82). Los fallos previos de otros laboratorios vistos en esta pasada (CI-16 "
+                        "distribución/glosario/rendimiento/escalado, snapshots de física, pictogramas de "
+                        "learn/physics) se dejan fuera del alcance por decisión del usuario.",
                         "- El heurístico es sintáctico: no ve cuentas dentro de auxiliares de módulo ni distingue "
                         "transcripción de deducción; por eso toda prueba lleva veredicto a mano.",
                         "- «no soportado», las subpreguntas no soportadas y los estados heredados que queden "
