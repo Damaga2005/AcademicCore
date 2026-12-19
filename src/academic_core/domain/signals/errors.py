@@ -18,6 +18,7 @@ class SignalsStatus(str, Enum):
     NOT_FOUND = "NOT_FOUND"
     INCONSISTENT = "INCONSISTENT"
     EMPTY = "EMPTY"
+    UNAVAILABLE = "UNAVAILABLE"  # optional backend (e.g. SymPy) not installed
 
 
 class SignalsError(Exception):

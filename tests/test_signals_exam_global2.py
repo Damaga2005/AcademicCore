@@ -18,6 +18,13 @@ import cmath
 import math
 
 import pytest
+from academic_core.domain.signals.symbolic_systems import (
+    magnitude_squared_jw,
+    proves_magnitude_below_one,
+    sensitivity_functions,
+)
+from academic_core.domain.signals.symbolic_core import equivalent
+import sympy as sp
 
 from academic_core.domain.signals.conv_view import (
     circular_convolve_discrete,
@@ -602,18 +609,22 @@ def test_es167_liu2025_p1a_ganancia_tau():
 
 
 def test_es168_liu2025_p5_sensibilidad():
-    """Linkoping TSRT12 22-8-2025 P5: G(s)=1/(s+1), S(s)=(s+1)/(s+1+K),
-    T(s)=K/(s+1+K). Oficial: |S(iw)|=sqrt(1+w^2)/sqrt((1+K)^2+w^2) < 1
-    para todo w, K>0. Instancia K=2: |S(0)|=1/3, |T(0)|=2/3, S+T=1 en s=0.
+    """Linkoping TSRT12 22-8-2025 P5: G(s)=1/(s+1) con regulador K>0 y
+    realimentacion unitaria. Oficial: S(s)=(s+1)/(s+1+K), T(s)=K/(s+1+K);
+    |S(iw)|=sqrt(1+w^2)/sqrt((1+K)^2+w^2) < 1 para todo w, K>0.
+
+    Regla 11 (2026-12-19, motor simbolico): K simbolico positivo (antes K=2
+    elegido). El motor da S y T (``sensitivity_functions``), |S(jw)|^2 y
+    prueba |S(jw)|<1 para todo w real (``proves_magnitude_below_one``).
     """
-    S = TransferFunctionS(num=[1.0, 1.0], den=[1.0, 3.0])
-    T = TransferFunctionS(num=[2.0], den=[1.0, 3.0])
-    for w in (0.0, 1.0, 10.0):
-        assert abs(S.evaluate_s(complex(0.0, w))) == pytest.approx(
-            math.sqrt(1.0 + w * w) / math.sqrt(9.0 + w * w), rel=1e-9)
-        assert abs(T.evaluate_s(complex(0.0, w))) == pytest.approx(2.0 / math.sqrt(9.0 + w * w), rel=1e-9)
-        assert abs(S.evaluate_s(complex(0.0, w))) < 1.0
-    assert S.evaluate_s(0j) + T.evaluate_s(0j) == pytest.approx(complex(1.0, 0.0))
+    s = sp.Symbol("s")
+    w = sp.Symbol("omega", real=True)
+    K = sp.Symbol("K", positive=True)
+    st = sensitivity_functions(plant=1 / (s + 1), controller=K, s=s)
+    assert equivalent(st.S, (s + 1) / (s + 1 + K))
+    assert equivalent(st.T, K / (s + 1 + K))
+    assert equivalent(sp.sqrt(magnitude_squared_jw(st.S, s, w)), sp.sqrt(1 + w ** 2) / sp.sqrt((1 + K) ** 2 + w ** 2))
+    assert proves_magnitude_below_one(st.S, s, w) is True
 
 
 # --------------------------------------------------------------- Columbia (navegador)

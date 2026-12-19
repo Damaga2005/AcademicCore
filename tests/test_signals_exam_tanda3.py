@@ -17,6 +17,13 @@ import cmath
 import math
 
 import pytest
+from academic_core.domain.signals.symbolic_piecewise import PiecewiseSignal
+from academic_core.domain.signals.symbolic_core import equivalent
+import sympy as sp
+
+from academic_core.domain.signals.symbolic_sequences import (
+    SymbolicSequence,
+)
 
 from academic_core.domain.signals.conv_view import (
     continuous_convolution_rect_pulses,
@@ -59,17 +66,24 @@ def _lam(u):
 def test_es87_parcial2022_cascada_h1_delta5_h1():
     """Primer Parcial 28-10-2022 Ej1 (solo viene el Ej1): h=h1*delta[n-5]*h1,
     h1[n]=e^{-alpha n}u[n]. Oficial e/f: h2=h1*h1, h2[n]=e^{-alpha n}(n+1)u[n];
-    h[n]=e^{-alpha(n-5)}(n-4)u[n-5] (primer no nulo en n=2n0+5=5 si n0=0);
+    h[n]=e^{-alpha(n-5)}(n-4)u[n-5] (primer no nulo en n=5);
     x[n]=-delta[n-4] => y[n]=-h[n-4]=-e^{-alpha(n-9)}(n-8)u[n-9].
-    Instancia alpha=0.5 (oficial simbolico en alpha).
+
+    Regla 11 (2026-12-19, motor simbolico): alpha queda simbolico (antes la
+    prueba elegia alpha=0.5). El motor convoluciona (``SymbolicSequence``:
+    sumas cerradas de SymPy) y la igualdad con la oficial es exacta
+    (``equals``: por tramos entre inicios y en cada inicio).
     """
-    alpha = 0.5
-    h1 = _sig([math.exp(-alpha * n) for n in range(60)])
-    d5 = _sig([0.0] * 5 + [1.0])
-    h = linear_convolve_discrete(linear_convolve_discrete(h1, d5).signal, h1).signal
-    for n in range(5, 16):
-        assert _at(h, float(n)) == pytest.approx(math.exp(-alpha * (n - 5)) * (n - 4), abs=1e-9)
-    assert _at(h, 4.0) == pytest.approx(0.0, abs=1e-12)  # causal: onset en n=5
+    n = sp.Symbol("n", integer=True)
+    alpha = sp.Symbol("alpha", positive=True)
+    h1 = SymbolicSequence.causal(sp.exp(-alpha * n), n, start=0)
+    h2 = h1.convolve(h1)
+    assert h2.equals(SymbolicSequence.causal(sp.exp(-alpha * n) * (n + 1), n, start=0))
+    h = h1.convolve(SymbolicSequence.impulse(n, coef=1, at=5)).convolve(h1)
+    assert h.equals(SymbolicSequence.causal(sp.exp(-alpha * (n - 5)) * (n - 4), n, start=5))
+    assert h.first_nonzero_index() == 5
+    y = SymbolicSequence.impulse(n, coef=-1, at=4).convolve(h)
+    assert y.equals(SymbolicSequence.causal(-sp.exp(-alpha * (n - 9)) * (n - 8), n, start=9))
 
 
 # --------------------------------------------------------------- 2023-03-24
@@ -459,17 +473,18 @@ def test_es105_parcial2024_dtmf_recursivo_maximo10():
 
 def test_es106_g30_2014_eco_triangular_energias():
     """1er control G30 22-10-2014 Ej3/4: y=x(t)+a x(t-To), a=1/2,
-    x(t)=2Lambda(2t/To). Oficial (To=1 unidad aqui): Ex=4To/3, Ey=5To/3,
-    Px=Py=0 (soporte finito). Muestreo dt=0.002, retardo 500 muestras.
+    x(t)=2Lambda(2t/To). Oficial: Ex=4To/3, Ey=5To/3, Px=Py=0 (soporte finito).
+
+    Regla 11 (2026-12-19, motor simbolico): To simbolico (antes To=1 elegido
+    por la prueba). Energias por integracion exacta de ``PiecewiseSignal``.
     """
-    dt = 0.002
-    origin = -1.0
-    xv = [2.0 * _lam(2.0 * (origin + i * dt)) for i in range(1500)]
-    xs = _sig(xv, origin=origin, step=dt, kind=SignalKind.ANALOG_MODEL)
-    assert xs.energy() == pytest.approx(4.0 / 3.0, abs=2e-3)
-    yv = EchoFIR(a=0.5, L=500).process(xv)
-    ys = _sig(yv, origin=origin, step=dt, kind=SignalKind.ANALOG_MODEL)
-    assert ys.energy() == pytest.approx(5.0 / 3.0, abs=2e-3)
+    t = sp.Symbol("t", real=True)
+    To = sp.Symbol("T_o", positive=True)
+    x = PiecewiseSignal.triangle(2, center=0, half_width=To / 2, t=t, scale=To)
+    y = x + x.delayed(To).scaled(sp.Rational(1, 2))
+    assert equivalent(x.energy(), 4 * To / 3)
+    assert equivalent(y.energy(), 5 * To / 3)
+    assert x.average_power() == 0 and y.average_power() == 0
 
 
 def test_es107_g30_2014_cancelador_digital_y_a_menos2():

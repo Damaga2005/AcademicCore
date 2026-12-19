@@ -19,6 +19,22 @@ dominio universitario publico. Catalogo: docs/labs/SIGNALS_EXAMENES_GLOBAL.md.
 import math
 
 import pytest
+from academic_core.domain.signals.symbolic_systems import (
+    bandlimited_sampled_energy_factor,
+    is_harmonic_of,
+    orthogonality_report,
+)
+from academic_core.domain.signals.symbolic_piecewise import (
+    fourier_series_multiplier,
+    moving_average_kernel,
+)
+import sympy as sp
+
+from academic_core.domain.signals.symbolic_core import equivalent
+from academic_core.domain.signals.symbolic_sequences import (
+    roc_radius,
+    z_transform,
+)
 
 from academic_core.domain.signals.block_diagrams import (
     open_loop_from_closed_loop,
@@ -167,16 +183,23 @@ def test_es114_tudelft_q6_polos_realizacion():
 # --------------------------------------------------------------- MIT 6.003
 
 def test_es115_mit_f11_q1_z_transform():
-    """MIT 6.003 Fall 2011 final Q1: x[n]=suma a^k delta[n-5k]. Oficial:
-    X(z)=1/(1-a z^{-5}) (forma z^5/(z^5-a)). Instancia a=0.5: respuesta al
-    impulso 1 en n=0, 0.5 en n=5, 0.25 en n=10; polos |z|=a^{1/5}=0.8706.
+    """MIT 6.003 Fall 2011 final Q1: x[n]=sum_{k>=0} a^k delta[n-5k]. Oficial:
+    X(z)=1/(1-a z^{-5}) = z^5/(z^5-a).
+
+    Regla 11 (2026-12-19, motor simbolico): a queda simbolico (antes la prueba
+    elegia a=0.5). El motor intercambia sumas (``z_transform`` de un sumatorio
+    de impulsos desplazados) y da la serie geometrica cerrada; igualdad exacta
+    con las dos formas oficiales. El radio |z|>a^{1/5} es la condicion de
+    convergencia que adjunta el motor (la oficial no da la ROC).
     """
-    tf = TransferFunctionZ(b=[1.0], a=[1.0, 0.0, 0.0, 0.0, 0.0, -0.5])
-    h = tf.impulse_response(12)
-    assert h[0] == pytest.approx(1.0)
-    assert h[5] == pytest.approx(0.5)
-    assert h[10] == pytest.approx(0.25)
-    assert abs(tf.poles()[0]) == pytest.approx(0.5 ** 0.2, rel=1e-6)
+    n = sp.Symbol("n", integer=True)
+    k = sp.Symbol("k", integer=True)
+    a = sp.Symbol("a", positive=True)
+    z = sp.Symbol("z")
+    X = z_transform(sp.Sum(a ** k * sp.KroneckerDelta(n, 5 * k), (k, 0, sp.oo)), n, z)
+    assert equivalent(X.expr, 1 / (1 - a * z ** -5))
+    assert equivalent(X.expr, z ** 5 / (z ** 5 - a))
+    assert equivalent(roc_radius(X.roc, z), a ** sp.Rational(1, 5))
 
 
 def test_es116_mit_f11_q2_rango_K_estable():
@@ -231,12 +254,17 @@ def test_es118_mit_f11_q6_filtro_delta_menos_delta3():
 def test_es119_mit_s10_q1_z_escalonada():
     """MIT 6.003 Spring 2010 Q1: x[n]=alpha^{floor(n/3)}u[n]. Oficial:
     X(z)=(1+z^{-1}+z^{-2})/(1-alpha z^{-3}), ROC |z|>alpha^{1/3}.
-    Instancia alpha=0.5: escalera 1,1,1,0.5,0.5,0.5,0.25,...; |polos|=0.7937.
+
+    Regla 11 (2026-12-19, motor simbolico): alpha simbolico (antes 0.5 elegido).
+    El motor separa en fases n=3m+r para quitar floor() y suma las series
+    geometricas; igualdad exacta con la X(z) oficial y radio de la ROC.
     """
-    tf = TransferFunctionZ(b=[1.0, 1.0, 1.0], a=[1.0, 0.0, 0.0, -0.5])
-    assert list(tf.impulse_response(10)) == pytest.approx(
-        [1.0, 1.0, 1.0, 0.5, 0.5, 0.5, 0.25, 0.25, 0.25, 0.125])
-    assert abs(tf.poles()[0]) == pytest.approx(0.5 ** (1.0 / 3.0), rel=1e-6)
+    n = sp.Symbol("n", integer=True)
+    alpha = sp.Symbol("alpha", positive=True)
+    z = sp.Symbol("z")
+    X = z_transform(alpha ** sp.floor(n / 3), n, z)
+    assert equivalent(X.expr, (1 + z ** -1 + z ** -2) / (1 - alpha * z ** -3))
+    assert equivalent(roc_radius(X.roc, z), alpha ** sp.Rational(1, 3))
 
 
 def test_es120_mit_s10_q2_diseno_ct():
@@ -323,33 +351,30 @@ def test_es123_mit_f09_q1_estabilidad_feedback():
 def test_es124_stanford2006_q1_operador_promedio():
     """Stanford EE261 Fall 2006 Q1: f periodica periodo 1, Ah f(x) =
     (1/2h)int_{x-h}^{x+h} f. Oficial: la serie de Ah f multiplica cada
-    coeficiente cn por sinc(2nh). Instancia f=cos(2pi t), h=0.25:
-    Ah f = sinc(0.5)cos(2pi x) = (2/pi)cos(2pi x). Convolucion muestreada.
+    coeficiente cn por sinc(2nh) (sinc normalizado).
+
+    Regla 11 (2026-12-19, motor simbolico): h y n simbolicos (antes la prueba
+    elegia f=cos y h=0.25). El motor da el nucleo del operador
+    (``moving_average_kernel``) y el factor sobre c_n
+    (``fourier_series_multiplier``), igual a sin(2 pi n h)/(2 pi n h).
     """
-    dt = 0.001
-    h = 0.25
-    f = _sig([math.cos(2.0 * math.pi * (-1.0 + i * dt)) for i in range(3000)],
-             origin=-1.0, step=dt, kind=SignalKind.ANALOG_MODEL)
-    kern = _sig([1.0 / (2.0 * h)] * 500, origin=-h, step=dt, kind=SignalKind.ANALOG_MODEL)
-    y = f.convolve(kern)
-    for t in (0.1, 0.3, 0.77):
-        assert _at(y, t) == pytest.approx((2.0 / math.pi) * math.cos(2.0 * math.pi * t), abs=0.01)
+    t = sp.Symbol("t", real=True)
+    h = sp.Symbol("h", positive=True)
+    n = sp.Symbol("n", integer=True, nonzero=True)
+    m = fourier_series_multiplier(moving_average_kernel(h, t), n, period=1)
+    assert equivalent(m, sp.sin(sp.pi * 2 * n * h) / (sp.pi * 2 * n * h))
 
 
 def test_es125_stanford2006_q2_energia_muestreo():
     """Stanford EE261 Fall 2006 Q2: g con Fg(s)=0 para |s|>=1/2. Oficial:
-    energia int|g|^2 = suma_n |g(n)|^2 (Parseval/Rayleigh). Instancia
-    g=sinc(t) (FT rectangular |s|<1/2): energia 1 y muestras delta en n.
+    energia int|g|^2 = suma_n |g(n)|^2 (Parseval/Rayleigh).
+
+    Regla 11 (2026-12-19, motor simbolico): sin instancia elegida (antes
+    g=sinc). El motor aplica el teorema de muestreo y Parseval a toda g de
+    banda |f|<1/2 muestreada con T=1 (``bandlimited_sampled_energy_factor``:
+    factor T, con T<=1/(2B) probado); el factor oficial es 1.
     """
-    dt = 0.001
-
-    def sinc(t):
-        return 1.0 if abs(t) < 1e-12 else math.sin(math.pi * t) / (math.pi * t)
-
-    gs = _sig([sinc(-30.0 + i * dt) for i in range(60001)], origin=-30.0, step=dt, kind=SignalKind.ANALOG_MODEL)
-    assert gs.energy() == pytest.approx(1.0, abs=0.01)
-    assert [sinc(float(n)) for n in range(-3, 4)] == pytest.approx([0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0], abs=1e-12)
-    assert sum(sinc(float(n)) ** 2 for n in range(-300, 301)) == pytest.approx(1.0)
+    assert bandlimited_sampled_energy_factor(band_limit=sp.Rational(1, 2), period=1) == 1
 
 
 # --------------------------------------------------------------- ETH Zurich 2014
@@ -500,28 +525,29 @@ def test_es134_gate_q46_ancho_99pct_energia():
 
 
 def test_es135_gate_q58_ortogonalidad():
-    """GATE EC 2026 Q58: x1=cos(2pi n t), x2=2sin(4pi n t) (n=1 aqui).
-    Answer key MSQ oficial: (A) ortogonales en [0,1/n]; (C) x2 es armonico
-    de x1; (D) no ortogonales en [0,1/(2n)]. (B) oronormal es falsa:
-    int_0^1 x1^2 = 0.5 != 1. Productos internos por energias del motor:
-    <x1,x2> = (E[x1+x2]-E[x1]-E[x2])/2 = 0 en [0,1] y 4/(3pi) en [0,0.5].
+    """GATE EC 2026 Q58 (paper EC.pdf p. 55 y EC_Keys.pdf, gate2026.iitg.ac.in):
+    x1=cos(2 pi n t), x2=2 sin(4 pi n t), n entero positivo.
+    (A) ortogonales en 0<=t<1/n; (B) ortonormales en 0<=t<1/n; (C) x2 es
+    armonico de x1; (D) no ortogonales en 0<=t<1/(2n). Clave MSQ oficial: A;C;D.
+
+    Regla 11 (2026-12-19, motor simbolico): n simbolico (antes n=1 elegido y
+    producto interno por polarizacion en la prueba). El motor integra
+    exactamente (``orthogonality_report``) y decide el armonico
+    (``is_harmonic_of``); la prueba compara con la clave A;C;D.
     """
-    dt = 1.0 / 8000.0
-
-    def energies(tmax):
-        cnt = round(tmax / dt)
-        x1 = [math.cos(2.0 * math.pi * i * dt) for i in range(cnt)]
-        x2 = [2.0 * math.sin(4.0 * math.pi * i * dt) for i in range(cnt)]
-        e1 = _sig(x1, step=dt, kind=SignalKind.ANALOG_MODEL).energy()
-        e2 = _sig(x2, step=dt, kind=SignalKind.ANALOG_MODEL).energy()
-        es = _sig([a + b for a, b in zip(x1, x2)], step=dt, kind=SignalKind.ANALOG_MODEL).energy()
-        return e1, e2, (es - e1 - e2) / 2.0
-
-    e1, _e2, ip = energies(1.0)
-    assert ip == pytest.approx(0.0, abs=1e-3)
-    assert e1 == pytest.approx(0.5, abs=0.01)
-    _, _, ip2 = energies(0.5)
-    assert ip2 == pytest.approx(4.0 / (3.0 * math.pi), abs=0.01)
+    t = sp.Symbol("t", real=True)
+    n = sp.Symbol("n", positive=True, integer=True)
+    x1 = sp.cos(2 * sp.pi * n * t)
+    x2 = 2 * sp.sin(4 * sp.pi * n * t)
+    full = orthogonality_report(x1, x2, t, 0, 1 / n)
+    half = orthogonality_report(x1, x2, t, 0, 1 / (2 * n))
+    respuestas = {
+        "A": full.orthogonal,
+        "B": full.orthonormal,
+        "C": is_harmonic_of(x1, x2, t),
+        "D": half.not_orthogonal,
+    }
+    assert {k for k, v in respuestas.items() if v} == {"A", "C", "D"}
 
 
 # --------------------------------------------------------------- Corea CNU (derivado)

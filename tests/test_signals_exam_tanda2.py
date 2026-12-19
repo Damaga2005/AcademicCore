@@ -14,6 +14,19 @@ Catalogo trazable: docs/labs/SIGNALS_EXAMENES_TANDA2.md.
 import math
 
 import pytest
+from academic_core.domain.signals.symbolic_systems import (
+    tdm_timing,
+)
+from academic_core.domain.signals.symbolic_piecewise import (
+    PiecewiseSignal,
+)
+import sympy as sp
+
+from academic_core.domain.signals.symbolic_core import equivalent
+from academic_core.domain.signals.symbolic_sequences import (
+    estimate_rect_channel,
+    pulse_length_for_energy,
+)
 
 from academic_core.application.signals_service import SignalsService as Svc
 from academic_core.domain.signals.library import Tone, sample_tones
@@ -22,7 +35,6 @@ from academic_core.domain.signals.matched import (
     delay_estimation_plan,
     auto_correlation,
     cross_correlation,
-    estimate_channel_delay,
 )
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.signals.periodicity import time_unit_from_fundamental
@@ -129,26 +141,23 @@ def test_es66_control_2019_radar_n_minimo_y_muestreo():
 def test_es67_control_2020_12_retardo_instancia_parametrica():
     """Control 2 22-12-2020 Q1-Q5 (parametrizado por Eid del alumno):
     xa[n]=(1/2)pLx[n] con Exa=Eid -> Lx=4*Eid; x[n]=3pLx[n]: rxmax=rx[0]=Ex=9Lx;
-    canal h[n]=b*delta[n-n0] con salida pLx[n-Lx]: ryx maximo en n=Lx con valor
-    3Lx; de ahi n0=Lx y b=ryx[Lx]/rx[0]=1/3; con fm=1000 Hz, t0=Lx/1000.
-    Instancia del enunciado parametrico con Lx=7 (cualquier Lx vale; Eid=7/4).
+    canal con salida pLx[n-Lx]: ryx maximo en n=Lx con valor 3Lx; de ahi n0=Lx
+    y b=ryx[Lx]/rx[0]=1/3; con fm=1000 Hz, t0=Lx/1000.
 
-    OJO al convenio: la estimacion del motor supone y = b * x[n-n0] DESPLAZADO
-    sin truncar, mientras que el enunciado pone la salida pLx[n-Lx] de
-    AMPLITUD 1 (es decir y = x/3 desplazado). Con esa definicion la atenuacion
-    que devuelve estimate_channel_delay es 1/3, como se aserta.
+    Regla 11 (2026-12-19, motor simbolico): Eid y Lx quedan simbolicos (antes la
+    prueba elegia Lx=7 y sintetizaba la recibida). El motor da Lx desde la
+    energia (``pulse_length_for_energy``) y n0, b, t0 y los maximos de las
+    correlaciones (``estimate_rect_channel``).
     """
-    Lx = 7
-    x = _sig([3.0] * Lx)
-    y = _sig([0.0] * Lx + [3.0] * Lx)  # y[n]=x[n-Lx] antes del factor b del canal
-    # Salida segun el enunciado: p_Lx[n-Lx] (amplitud 1) = (1/3) * x[n-Lx]
-    y_out = _sig([float(v) / 3.0 for v in y.values])
-    r = estimate_channel_delay(x, y_out, fm=1000.0)
-    assert r.delay_samples == Lx
-    assert r.delay_seconds == pytest.approx(Lx / 1000.0)
-    assert r.attenuation_factor == pytest.approx(1.0 / 3.0)
-    ac = auto_correlation(x)
-    assert _at(ac, 0.0) == pytest.approx(9.0 * Lx)
+    Eid = sp.Symbol("E_id", positive=True)
+    Lx = sp.Symbol("L_x", positive=True, integer=True)
+    assert equivalent(pulse_length_for_energy(sp.Rational(1, 2), Eid, Lx), 4 * Eid)
+    est = estimate_rect_channel(x_amp=3, x_start=0, y_amp=1, y_start=Lx, length=Lx, fm=1000)
+    assert equivalent(est.rx_peak, 9 * Lx)
+    assert equivalent(est.ryx_peak, 3 * Lx)
+    assert equivalent(est.delay_samples, Lx)
+    assert equivalent(est.attenuation, sp.Rational(1, 3))
+    assert equivalent(est.delay_seconds, Lx / 1000)
 
 
 def test_es68_control_2020_12_periodicidad_ventana_triangular():
@@ -426,26 +435,40 @@ def test_es78_parcial_2023_dft_1000_y_aliasing_8k():
 
 
 def test_es79_parcial_2023_correlaciones_pulsos_rect():
-    """Examen Parcial 20-12-2023 Ej3: p(t)=Pi((t-T/4)/(T/2)) (rect [0,T/2] con T=2),
-    x1(t)=A*p(t)+A*p(t-T/2), x2(t)=B*p(t)-B*p(t-T/2). Oficial (A=B=1 aqui):
-    rp(tau)=(T/2)Lambda(tau/(T/2)); rx1x2(tau)=(T/2)[Lambda((tau-T/2)/(T/2))
-    -Lambda((tau+T/2)/(T/2))] -> rx1x2(0)=0 (ortogonales); Y(f)=Sx1x2(f).
+    """Examen Parcial 20-12-2023 Ej3 (PDF oficial e1bb5f42): p(t)=Pi((t-T/4)/(T/2)),
+    x1(t)=A p(t)+A p(t-T/2), x2(t)=B p(t)-B p(t-T/2), filtro h(t)=x2(-t).
+    Oficial: rp(tau)=(T/2)Lambda(tau/(T/2)); rx1x2(tau)=AB(T/2)[Lambda((tau-T/2)/(T/2))
+    -Lambda((tau+T/2)/(T/2))] -> rx1x2(0)=0 (ortogonales); y(t)=rx1x2(t);
+    Y(f)=Sx1x2(f)=-jAB(T^2/2)sinc^2(fT/2)sin(pi f T).
+
+    Regla 11 (2026-12-19, motor simbolico): A, B y T simbolicos (antes A=B=1 y
+    T=2 elegidos). El motor correla/convoluciona exactamente
+    (``PiecewiseSignal``), descompone en triangulos y da Y(f); las
+    comparaciones son igualdades exactas.
     """
-    dt = 0.01
-    ts = [-1.0 + i * dt for i in range(401)]
-    pv = tuple(1.0 if 0.0 <= t < 1.0 else 0.0 for t in ts)
-    x1v = tuple(1.0 if 0.0 <= t < 2.0 else 0.0 for t in ts)
-    x2v = tuple(1.0 if 0.0 <= t < 1.0 else (-1.0 if 1.0 <= t < 2.0 else 0.0) for t in ts)
-    P = _sig(pv, origin=-1.0, step=dt, kind=SignalKind.ANALOG_MODEL)
-    X1 = _sig(x1v, origin=-1.0, step=dt, kind=SignalKind.ANALOG_MODEL)
-    X2 = _sig(x2v, origin=-1.0, step=dt, kind=SignalKind.ANALOG_MODEL)
-    rp = auto_correlation(P)
-    assert _at(rp, 0.0) == pytest.approx(1.0, abs=0.02)   # T/2 con T=2
-    assert _at(rp, 0.5) == pytest.approx(0.5, abs=0.02)
-    rx = cross_correlation(X1, X2)
-    assert _at(rx, 0.0) == pytest.approx(0.0, abs=0.02)
-    assert _at(rx, 1.0) == pytest.approx(1.0, abs=0.02)
-    assert _at(rx, -1.0) == pytest.approx(-1.0, abs=0.02)
+    t = sp.Symbol("t", real=True)
+    f = sp.Symbol("f", real=True)
+    T = sp.Symbol("T", positive=True)
+    A, B = sp.symbols("A B", real=True)
+    p = PiecewiseSignal.rect(1, center=T / 4, width=T / 2, t=t, scale=T)
+    x1 = p.scaled(A) + p.delayed(T / 2).scaled(A)
+    x2 = p.scaled(B) - p.delayed(T / 2).scaled(B)
+    rp = p.correlate(p).as_triangle_sum()
+    assert equivalent(rp.step, T / 2) and set(rp.coeffs) == {0}
+    assert equivalent(rp.coeffs[0], T / 2)
+    rx = x1.correlate(x2)
+    tri = rx.as_triangle_sum()
+    assert equivalent(tri.step, T / 2) and set(tri.coeffs) == {1, -1}
+    assert equivalent(tri.coeffs[1], A * B * T / 2)
+    assert equivalent(tri.coeffs[-1], -A * B * T / 2)
+    assert rx.value_at(0) == 0
+    y = x1.convolve(x2.reflected())  # salida del filtro h(t) = x2(-t)
+    assert y.as_triangle_sum() == tri
+
+    def sinc(u):
+        return sp.sin(sp.pi * u) / (sp.pi * u)
+
+    assert equivalent(y.fourier_transform(f), -sp.I * A * B * T ** 2 / 2 * sinc(f * T / 2) ** 2 * sp.sin(sp.pi * f * T))
 
 
 def test_es80_parcial_2023_onda_cuadrada_dk():
@@ -610,11 +633,16 @@ def test_es86_control_2018_tdm_recuperacion_muestreo():
     """2on control 23-05-2018 Ej1c/f: N senales de banda B en TDM.
     Oficial: Tm<=1/(2B), D=Tm/N<=1/(2BN); para almacenar el multiplex,
     fm=N/Tm=N*fm1 (una muestra de cada senal cada Tm).
-    Se contrasta la condicion de Nyquist del motor en el caso limite.
+
+    Regla 11 (2026-12-19, motor simbolico): B, N y Tm simbolicos (antes B=4 kHz
+    y N=4 elegidos). El motor (``tdm_timing``) da las cotas y la tasa.
     """
-    B = 4000.0
-    N = 4
-    Tm = 1.0 / (2.0 * B)
-    fm_total = N / Tm
-    assert Svc.check_sampling(f_max=B, fm=2.0 * B).has_aliasing is False
-    assert Svc.check_sampling(f_max=fm_total / 2.0, fm=fm_total).has_aliasing is False
+    B = sp.Symbol("B", positive=True)
+    N = sp.Symbol("N", positive=True, integer=True)
+    Tm = sp.Symbol("T_m", positive=True)
+    lim = tdm_timing(B, N)
+    assert equivalent(lim.max_sampling_period, 1 / (2 * B))
+    assert equivalent(lim.max_slot, 1 / (2 * B * N))
+    gen = tdm_timing(B, N, sampling_period=Tm)
+    assert equivalent(gen.slot, Tm / N)
+    assert equivalent(gen.multiplex_rate, N / Tm)
