@@ -313,3 +313,88 @@ def test_as_differential_equation_random_rationals_coprime_and_proportional():
         r = Fraction(y[0]) / den[0]
         assert [Fraction(v) for v in y] == [c * r for c in den]
         assert [Fraction(v) for v in x] == [c * r for c in num]
+
+
+def test_sample_rect_train_vs_direct_evaluation_and_edges():
+    import random
+    from fractions import Fraction as Fr
+    from academic_core.domain.signals.errors import SignalsError
+    from academic_core.domain.signals.sampling import sample_rect_train
+    rng = random.Random(11)
+    for _ in range(300):
+        N = rng.randint(2, 40)
+        h = Fr(rng.randint(1, 7), rng.randint(1, 7))
+        P = N * h
+        w = Fr(rng.randint(1, 4 * N), 4) * h / 1
+        if w > P:
+            w = P / 2
+        s = Fr(rng.randint(-50, 50), rng.randint(1, 9))
+        for closed in (True, False):
+            r = sample_rect_train(s, w, P, h, closed=closed)
+            assert r.period_samples == N
+            ref = []
+            for n in range(N):
+                t = n * h
+                # distance to the pulse start, mapped into [0, P): independent formula
+                k = (t - s) / P
+                d = t - s - P * (k.numerator // k.denominator)
+                if (closed and 0 <= d <= w) or (not closed and 0 < d < w):
+                    ref.append(n)
+            assert r.ones == tuple(ref)
+    # edges: closed counts both ends, open none
+    assert sample_rect_train(0, 1, 4, Fr(1, 4)).ones == (0, 1, 2, 3, 4)
+    assert sample_rect_train(0, 1, 4, Fr(1, 4), closed=False).ones == (1, 2, 3)
+    assert sample_rect_train(Fr(-1, 2), 1, 4, Fr(1, 4)).as_pulse is not None
+    with pytest.raises(SignalsError):
+        sample_rect_train(Fr(-1, 2), 1, 4, Fr(1, 4)).as_pulse()  # wraps: not one block in 0..N-1
+    with pytest.raises(SignalsError):
+        sample_rect_train(0, 1, 4, Fr(3, 10))  # 4 / 0.3 not an integer
+    with pytest.raises(SignalsError):
+        sample_rect_train(0, 5, 4, 1)  # width > period
+
+
+def test_triangular_length_convention_vs_numpy_window():
+    """Oracle: w = p_M * p_M / M built with numpy (2M-1 nonzero samples),
+    tones windowed and FFT'd here; the engine reads M from the 2nd zero and
+    reports L in both conventions with the same amplitudes."""
+    import numpy as np
+
+    from academic_core.domain.signals.spectral_read import solve_inverse_spectrum
+    from academic_core.domain.signals.windows import WindowKind
+
+    N, M = 1000, 25
+    w = np.convolve(np.ones(M), np.ones(M)) / M
+    assert len(w) == 2 * M - 1 and w.sum() == pytest.approx(M)
+    n = np.arange(len(w))
+    x = (4.0 * np.cos(2 * np.pi * 100 / N * n) + 2.0 * np.cos(2 * np.pi * 300 / N * n)) * w
+    X = np.abs(np.fft.fft(x, N))
+    k0 = 300 + 2 * N // M  # 2nd zero to the right of k=300
+    assert X[k0] < 1e-9 and X[300 + N // M] < 1e-9
+    peaks = [(100, float(X[100])), (300, float(X[300]))]
+    for off, L in ((-1, 2 * M - 1), (1, 2 * M + 1)):
+        r = solve_inverse_spectrum(N=N, peaks=peaks, nulls=[k0], null_order=2,
+                                   window_hint=WindowKind.TRIANGULAR, triangular_length_offset=off)
+        assert r.L == L and r.L_interval == (L, L)
+        assert [t.amplitude for t in r.tones] == pytest.approx([4.0, 2.0], rel=1e-9)
+    with pytest.raises(SignalsError):
+        solve_inverse_spectrum(N=N, peaks=peaks, nulls=[k0], null_order=2,
+                               window_hint=WindowKind.TRIANGULAR, triangular_length_offset=0)
+
+
+def test_frequency_code_capacity_vs_brute_force():
+    """Oracle: enumerate i*step and keep those with 2*f <= fm (no aliasing)."""
+    from fractions import Fraction
+
+    from academic_core.domain.signals.sampling import frequency_code_capacity
+
+    for fm, step, per, first in [(1e6, 0.1e6, 2, 0), (1e6, 0.3e6, 1, 1), (48000, 1000, 3, 2),
+                                 (1e6, 0.15e6, 2, 0), ("999999", "100000", 2, 0), (8000, 4000, 1, 0)]:
+        F, S = Fraction(str(fm)), Fraction(str(step))
+        ok = [i for i in range(first, 10000) if 2 * i * S <= F]
+        cap = frequency_code_capacity(fm, step, per, first)
+        assert cap.max_index == max(ok) and cap.levels == len(ok) and cap.codes == per * len(ok)
+    for bad in [dict(fm_hz=0, step_hz=1), dict(fm_hz=1, step_hz=-1), dict(fm_hz=10, step_hz=1, codes_per_index=0),
+                dict(fm_hz=10, step_hz=1, first_index=-1), dict(fm_hz=10, step_hz=1, codes_per_index=1.5),
+                dict(fm_hz=10, step_hz=4, first_index=2)]:
+        with pytest.raises(SignalsError):
+            frequency_code_capacity(**bad)

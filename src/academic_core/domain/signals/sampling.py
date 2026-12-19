@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from fractions import Fraction
 from enum import Enum
 from typing import List, Optional, Tuple, Sequence
 
@@ -247,3 +248,79 @@ def max_input_bandwidth_after_product_hz(fm_hz: float, modulator_max_hz: float) 
     if b <= 0.0:
         raise SignalsError(SignalsStatus.NOT_FOUND, "the modulator alone already exceeds fm/2")
     return b
+
+
+@dataclass(frozen=True)
+class SampledRectTrain:
+    """Samples of a periodic train of rectangular pulses: x[n] = 1 for n mod
+    ``period_samples`` in ``ones``, 0 otherwise (one period, n = 0..N-1)."""
+
+    period_samples: int
+    ones: Tuple[int, ...]
+
+    def as_pulse(self) -> Tuple[int, int]:
+        """(n0, L) if the ones of a period form one block n0..n0+L-1 (a p_L
+        shifted by n0); raises otherwise."""
+        if not self.ones:
+            raise SignalsError(SignalsStatus.EMPTY, "no non-zero sample in a period")
+        n0, L = self.ones[0], len(self.ones)
+        if self.ones != tuple(range(n0, n0 + L)):
+            raise SignalsError(SignalsStatus.NOT_FOUND, "the samples of a period are not one block")
+        return n0, L
+
+
+def sample_rect_train(start, width, period, step, closed: bool = True) -> SampledRectTrain:
+    """Sample the T0-periodic train of ``Pi((t - start - width/2)/width)`` at t = n*step.
+
+    All arguments are exact rationals in the statement's time unit (they may be
+    given in units of T, e.g. width=1, period=4, step=1/4).  ``closed=True``
+    follows the definition Pi(t/T) = 1 for |t| <= T/2, so a sample that falls
+    exactly on an edge counts as 1 (``closed=False``: open edges, value 0).
+    ``period/step`` must be an integer number of samples.
+    """
+    s, w, P, h = (Fraction(str(v)) if not isinstance(v, Fraction) else v for v in (start, width, period, step))
+    if w <= 0 or P <= 0 or h <= 0 or w > P:
+        raise SignalsError(SignalsStatus.INVALID, "need 0 < width <= period and step > 0")
+    N = P / h
+    if N.denominator != 1:
+        raise SignalsError(SignalsStatus.INVALID, "period is not an integer number of samples")
+    ones = []
+    for n in range(int(N)):
+        d = (n * h - s) % P  # position inside the period relative to the pulse start
+        inside = (0 <= d <= w) if closed else (0 < d < w)
+        if inside:
+            ones.append(n)
+    return SampledRectTrain(int(N), tuple(ones))
+
+
+@dataclass(frozen=True)
+class FrequencyCodeCapacity:
+    """Capacity of a code that assigns f_i = i * step (i = first_index, ...)."""
+
+    max_index: int
+    levels: int  # indices first_index..max_index
+    codes: int  # levels * codes_per_index
+
+
+def frequency_code_capacity(fm_hz, step_hz, codes_per_index: int = 1, first_index: int = 0) -> FrequencyCodeCapacity:
+    """How many codes f_i = i * step_hz survive sampling at fm without aliasing.
+
+    Same Nyquist convention as ``evaluate_sampling_nyquist``: a tone is clean
+    while f <= fm/2 (fm >= 2 f). Each frequency index carries
+    ``codes_per_index`` codes (e.g. 2 doors per floor distinguished by
+    amplitude). Exact rational arithmetic on the given decimal values.
+    Added 2026-12-19 (ES-70 Ej1.1).
+    """
+    fm = fm_hz if isinstance(fm_hz, Fraction) else Fraction(str(fm_hz))
+    step = step_hz if isinstance(step_hz, Fraction) else Fraction(str(step_hz))
+    if fm <= 0 or step <= 0:
+        raise SignalsError(SignalsStatus.INVALID, "fm and step must be positive")
+    if int(codes_per_index) != codes_per_index or codes_per_index < 1:
+        raise SignalsError(SignalsStatus.INVALID, "codes_per_index must be an integer >= 1")
+    if int(first_index) != first_index or first_index < 0:
+        raise SignalsError(SignalsStatus.INVALID, "first_index must be an integer >= 0")
+    max_index = (fm / 2) // step  # floor: largest i with i*step <= fm/2
+    if max_index < first_index:
+        raise SignalsError(SignalsStatus.EMPTY, "no code frequency lies below fm/2")
+    levels = int(max_index) - int(first_index) + 1
+    return FrequencyCodeCapacity(int(max_index), levels, levels * int(codes_per_index))

@@ -78,7 +78,7 @@ from academic_core.domain.signals.sampling import (
 from academic_core.domain.signals.spectral_read import solve_inverse_spectrum
 from academic_core.domain.signals.spectrum import compute_spectrum
 from academic_core.domain.signals.template import FilterTemplate, FilterType
-from academic_core.domain.signals.transfer_function import FourierSeriesAnalyzer, TransferFunctionS, fourier_series_t
+from academic_core.domain.signals.transfer_function import FourierSeriesAnalyzer, TransferFunctionS, TransferFunctionZ, fourier_series_t
 from academic_core.domain.signals.windows import WindowKind
 
 
@@ -150,30 +150,37 @@ def test_es02_exam_2019_radar_propagation_delay_dft():
 # ---------------------------------------------------------------------------
 
 def test_es03_exam_2020_2021_triangular_window_reading():
-    """Inverse reading of harmonic tones windowed by triangle.
+    """2on control grup 40, 25-05-2021 (230088), Exercici 1 (PDF oficial
+    aportado por el usuario; mismo ejercicio en el Control 2 de 230913).
 
-    N = 2000, peaks at k=400 (|X|=125), k=600 (|X|=75), null at k=680.
-    With fm = 500 Hz (official):
-    - f1 = 100 Hz, f2 = 150 Hz -> f0 = 50 Hz, T0 = 20 ms
-    - A1 = 5, A2 = 3, Px = 17 W (official, with M = 50)
+    Enunciado: ventana triangular w_L[n] = p_L1[n] * p_L1[n] / L1 con
+    L = 2 L1 - 1; DFT N = 2000; figura |X[k]|: k=400 |X|=125, k=600 |X|=75,
+    k=680 |X|=0, con un lobulo secundario dibujado entre el lobulo de k=600
+    y el cero de k=680 (k=680 es el 2.o cero: ``null_order=2``, lectura de la
+    figura); fm = 500 Hz.
+    Oficial: f1=100 Hz, f2=150 Hz, f0=50 Hz; L1=50, L=99; A1=5, A2=3; Px=17.
 
-    Rule 11 (2026-12-19): the window length is no longer passed as a hint (the
-    old ``L_hint=101`` was the answer). From the transcribed readings the engine
-    takes the null at k=680 as the first null (M = 25) and reads A = 10, 6; the
-    official answer uses M = 50 (k=680 is the second null), which the transcribed
-    data do not single out. Amplitudes and power are catalogued as unsupported
-    sub-questions; only the frequencies are checked here.
+    Regla 11 (2026-12-19): antes A1, A2 y Px eran subpregunta no soportada
+    (el motor tomaba k=680 como primer cero). Con el PDF se transcribe el
+    orden del cero y la convencion de longitud del enunciado
+    (``triangular_length_offset=-1``: L = 2 L1 - 1); el motor da todo.
     """
     res = solve_inverse_spectrum(
         N=2000,
         peaks=[(400, 125.0), (600, 75.0)],
         nulls=[680],
+        null_order=2,
         fm=500.0,
         window_hint=WindowKind.TRIANGULAR,
+        triangular_length_offset=-1,
     )
     assert res.tones[0].f_hz == pytest.approx(100.0)
     assert res.tones[1].f_hz == pytest.approx(150.0)
     assert res.fundamental_hz == pytest.approx(50.0)
+    assert res.L == 99
+    assert res.tones[0].amplitude == pytest.approx(5.0)
+    assert res.tones[1].amplitude == pytest.approx(3.0)
+    assert res.average_power == pytest.approx(17.0)
 
 
 # ---------------------------------------------------------------------------
@@ -412,21 +419,48 @@ def test_es09_exam_2024_accumulator_regimes_and_dtmf():
 # ---------------------------------------------------------------------------
 
 def test_es10_exam_2023_integrator_nulls_and_iir_modulation():
-    """Exercici 1: Moving average continuous integrator h(t) = (1/T) * Pi((t - T/2)/T).
+    """1er control 24-03-2023 (230088), PDF oficial aportado por el usuario.
 
-    - |H(0)| = 1 (0 dB); with T = 20 ms the 50 Hz noise and its harmonics are
-      nulled: f_k = k / T.
+    Ej1: y(t) = (1/T) int_{-T/2}^{T/2} x(t - tau) d tau, T = 20 ms ->
+    h(t) = (1/T) Pi(t/T); oficial H(f) = sinc(fT): |H(0)| = 1, ceros en
+    f = k/T (50 Hz y armonicos). (Antes la prueba usaba la version causal
+    (t - T/2); el enunciado es la centrada.)
 
-    The engine evaluates H(f) = integral h(t) e^{-j2pi f t} dt of the sampled
-    pulse (``Signal.fourier_transform_at_hz``); the test no longer writes |sinc|.
-    The (-1)^n highpass sub-question is catalogued as unsupported: the statement's
-    lowpass filter is not transcribed, and the test used to design one of its own.
+    Ej2 (antes subpregunta no soportada): figura y[n] = x[n] + a y[n-1],
+    a = -1/2. Oficial: h[n] = (-1/2)^n u[n]; |H|^2 = 4/(5 + 4 cos 2piF):
+    |H(0)|^2 = 4/9, |H(0.25)|^2 = 4/5, |H(0.5)|^2 = 4 -> pasa-altos;
+    x[n] = 6 - 2 sin(2pi n/2) -> y[n] = 4. h1[n] = h[n] cos(2pi n/2):
+    |H1|^2 = 4/(5 - 4 cos 2piF) (4, 4/5, 4/9) -> pasa-bajos; sin modulador:
+    y[n] = x[n] + (1/2) y[n-1] (b = 1/2); x[n] = 2 + 6 cos(2pi n/2) ->
+    y[n] = 4 + 4 cos(pi n) = 8 sum delta[n - 2k].
+    El motor: ``from_difference_equation``, ``impulse_response``,
+    ``response_at``, ``passband_character``, ``modulated_by_cosine``,
+    ``response_to_tones``. Tolerancia 1e-12 (aritmetica en coma flotante).
     """
     T = 0.02
-    h = rect_pulse_t(A=1.0 / T, t0=T / 2.0, T=T, dt=1e-5)
+    h = rect_pulse_t(A=1.0 / T, t0=0.0, T=T, dt=1e-5)
     assert abs(h.fourier_transform_at_hz(0.0)) == pytest.approx(1.0, abs=1e-9)
     for f in (50.0, 100.0, 150.0, 200.0):
         assert abs(h.fourier_transform_at_hz(f)) == pytest.approx(0.0, abs=1e-9)
+
+    H = TransferFunctionZ.from_difference_equation("y[n] = x[n] - 0.5*y[n-1]")  # figura con a = -1/2
+    assert H.impulse_response(5) == pytest.approx([1.0, -0.5, 0.25, -0.125, 0.0625], abs=1e-12)
+    assert H.response_at(0.0).mag_squared == pytest.approx(4 / 9, abs=1e-12)
+    assert H.response_at(0.25).mag_squared == pytest.approx(4 / 5, abs=1e-12)
+    assert H.response_at(0.5).mag_squared == pytest.approx(4.0, abs=1e-12)
+    assert H.passband_character() == "highpass"
+    y3 = H.response_to_tones([(6.0, 0.0, "cos"), (-2.0, 1 / 2, "sin")])
+    assert [y3.value_at(n) for n in range(6)] == pytest.approx([4.0] * 6, abs=1e-12)
+
+    H1 = H.modulated_by_cosine(1 / 2)
+    assert H1.response_at(0.0).mag_squared == pytest.approx(4.0, abs=1e-12)
+    assert H1.response_at(0.25).mag_squared == pytest.approx(4 / 5, abs=1e-12)
+    assert H1.response_at(0.5).mag_squared == pytest.approx(4 / 9, abs=1e-12)
+    assert H1.passband_character() == "lowpass"
+    assert len(H1.a) == 2 and H1.a[1] == pytest.approx(-0.5, abs=1e-12)  # y[n] = x[n] + (1/2) y[n-1]
+    assert len(H1.b) == 1
+    y6 = H1.response_to_tones([(2.0, 0.0, "cos"), (6.0, 1 / 2, "cos")])
+    assert [y6.value_at(n) for n in range(6)] == pytest.approx([8.0, 0.0] * 3, abs=1e-12)
 
 
 # ---------------------------------------------------------------------------

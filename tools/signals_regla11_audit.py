@@ -93,7 +93,7 @@ REVISADOS: dict = {
     "test_es102_parcial2024_suma_11_terminos": ("cumple", "H(0) y ceros k/11 con response_at; salidas oficiales"),
     "test_es103_parcial2024_signo_y_filtro_rect_modulado": ("cumple", "signum + generadores + through_impulse_response"),
     # revisión a mano de las pruebas sin señales (2026-12-19, segunda pasada)
-    "test_es03_exam_2020_2021_triangular_window_reading": ("cumple", "f1, f2, f0 por solve_inverse_spectrum sin L_hint"),
+    "test_es03_exam_2020_2021_triangular_window_reading": ("cumple", "f, f0, L=99, A1, A2 y Px por solve_inverse_spectrum (2.o cero en k=680 leído de la figura; convención L=2L1−1 del enunciado vía triangular_length_offset=-1); PDF oficial 2on control grup 40 25-05-2021"),
     "test_es04_exam_2021_rf_access_identification": ("cumple", "N, L, fm y picos transcritos de la figura"),
     "test_es05_exam_2023_aliasing_and_frequency_folding": ("cumple", "tonos y fm del enunciado"),
     "test_es06_exam_2023_orthogonal_signals_and_matched_filter": ("cumple", "pulsos transcritos"),
@@ -111,7 +111,7 @@ REVISADOS: dict = {
     "test_es42_final_2025_rectificador_puerta_y_potencias": ("cumple", "half_wave_rectify, average_power, fundamental_period; puerta centrada con su Ty"),
     "test_es43_final_2025_fdm_criterio_oficial_vs_bandas_completas": ("cumple", "Ej3.4 por fdm_dsb_sampling_check/fdm_min_sampling_hz (banda superior centrada en fm/2 se pliega sobre sí misma); Ej3.9 L oficial 55 dentro de [55,57]"),
     "test_es46_final_2023q2_lectura_espectral_fundamental": ("cumple", "N, fm y pico de la figura"),
-    "test_es48_final_2024q1_muestreo_convolucion_triangular": ("cumple", "reflect, convolución, DFT y absolute_sum del motor"),
+    "test_es48_final_2024q1_muestreo_convolucion_triangular": ("cumple", "ap. f por sampling.sample_rect_train (tren de Π cerrado muestreado a Tm=T/4 → N0=16, p5[n]; enunciado del PDF oficial 230088 Final 2024 Q1, cabecera 16/01/2023 errata); reflect, convolución, DFT y absolute_sum del motor"),
     "test_es52_final_2021_06_identificacion_dos_tonos": ("cumple", "N, L, fs y picos de la figura"),
     "test_es53_final_2022_usuarios_dft_y_umbrales": ("cumple", "tonos en Hz por sample_tones (migrado)"),
     "test_es55_final_2020_01_10_tremolo_dft_pico": ("cumple", "z(t) del motor desde el enunciado; Ty por fundamental_period; pico por positive_frequency_peak"),
@@ -124,7 +124,7 @@ REVISADOS: dict = {
     "test_es65_control_2019_lectura_kg_frecuencias_amplitudes": ("cumple", "Frecuencias, L, T1 y amplitudes por solve_inverse_spectrum; el nulo k=220 es la lectura de figura citada por la solucion oficial (L=1000/20)."),
     "test_es66_control_2019_radar_n_minimo_y_muestreo": ("cumple", "fm, longitudes y Nmin por delay_estimation_plan"),
     "test_es68_control_2020_12_periodicidad_ventana_triangular": ("cumple", "frecuencias por el motor; amplitud discrepante registrada, no asertada"),
-    "test_es70_control_2021_12_edificio_identificacion": ("cumple", "frecuencias y amplitudes por solve_inverse_spectrum (L del enunciado)"),
+    "test_es70_control_2021_12_edificio_identificacion": ("cumple", "solve_inverse_spectrum (picos de la figura); Ej1.1 por sampling.frequency_code_capacity (f_i=i·0.1 MHz, 2 habitatges por piso, fm=1 MHz; PDF oficial Segon control 21-12-2021); Ac en Nyquist: discrepancia registrada, no asertada"),
     "test_es71_parcial_2021_12_usuarios_sincronizados_y_desincronizados": ("cumple", "tonos en Hz y usuario desincronizado por sample_tones (migrado)"),
     "test_es74_control_2023g10_pulsos_correlacion_continua": ("cumple", "pulsos de la figura transcritos"),
     "test_es76_parcial_2022_senoidal_dft_100_y_10": ("cumple", "tonos en Hz y alias por sample_tones (migrado)"),
@@ -132,7 +132,7 @@ REVISADOS: dict = {
     "test_es78_parcial_2023_dft_1000_y_aliasing_8k": ("cumple", "muestreo a 16 y 8 kHz por sample_tones; el alias lo produce el motor (migrado)"),
     "test_es79_parcial_2023_correlaciones_pulsos_rect": ("cumple", "A, B, T simbólicos: correlaciones y salida por PiecewiseSignal, descomposición en triángulos y Y(f) exactas"),
     "test_es81_segundo_parcial_2024_fir_eco20": ("cumple", "errata oficial (10F por 20F) documentada y asertada; ceros oficiales 0.9659 confirman L=20"),
-    "test_es82_segundo_parcial_2024_fdm_lectura_figura": ("cumple", "frecuencias, L (5.o cero, null_order=5) y A por solve_inverse_spectrum"),
+    "test_es82_segundo_parcial_2024_fdm_lectura_figura": ("cumple", "L por solve_inverse_spectrum (5.o cero en k=0 transcrito); A, B, C por fdm_dft_reading.solve_fdm_branch_gains con el esquema del PDF oficial Segon Parcial 18-12-2024 (ramas A, B cos(2πn/4), C(−1)^n; H(f)=Π(f/16000))"),
     "test_es84_segundo_parcial_2025_fir_eco10": ("cumple", "H(z) y p5[n+2] transcritos"),
     "test_es104_parcial2024_dtmf_digital_pulsos": ("cumple", "pulsos p1000, p100 del enunciado"),
     "test_es105_parcial2024_dtmf_recursivo_maximo10": ("cumple", "recurrencia del enunciado"),
@@ -144,7 +144,7 @@ REVISADOS: dict = {
     "test_es02_exam_2019_radar_propagation_delay_dft": ("cumple", "fm, longitudes, Nmin por delay_estimation_plan; t0=pos/fm por delay_from_peak_index; método de 4 pasos por correlate_via_dft_flip"),
     "test_es08_filter_order_estimates_slides": ("cumple", "plantilla en Hz por FilterTemplate.from_hz; órdenes por igualdad exacta (60/61, 9, 5, 4)"),
     "test_es09_exam_2024_accumulator_regimes_and_dtmf": ("cumple", "tonos en Hz por sample_tones y bins por bin_of_hz (migrado)"),
-    "test_es10_exam_2023_integrator_nulls_and_iir_modulation": ("cumple", "H(f) del integrador por fourier_transform_at_hz"),
+    "test_es10_exam_2023_integrator_nulls_and_iir_modulation": ("cumple", "Ej1 H(f) por fourier_transform_at_hz del h(t) centrado del enunciado; Ej2 por TransferFunctionZ (from_difference_equation, response_at, passband_character, modulated_by_cosine, response_to_tones); PDF oficial 1er control 24-03-2023"),
     "test_es11_exam_2022_spectral_inversion_and_matched_filter": ("excluido", "sin solución oficial: el enunciado de inversión (1er control 26-10-2022) viene sin solución y el filtro adaptado antipodal no aparece en los PDF aportados"),
     "test_es12_exam_2025_half_wave_rectifier_properties_and_power": ("cumple", "half_wave_rectify + verificador + serie de Fourier (DC, fundamental, potencia)"),
     "test_es13_exam_2022_exponential_channel_effective_duration_and_delay": ("cumple", "ganancias, duraciones y retardo T=250 s / t3 por delay_from_correlation_onset desde el inicio de r_yx de la figura (t1=150 s)"),
@@ -405,12 +405,7 @@ def senales(ruta: Path) -> list:
 #: subpreguntas que el motor no resuelve, quitadas de la prueba (regla 11: «unsupported»):
 #: nombre de la prueba → lista de subpreguntas. Se cuentan aparte en el informe.
 NO_SOPORTADAS: dict = {
-    "test_es82_segundo_parcial_2024_fdm_lectura_figura": ["ES-82: amplitudes B=4, C=2 (asignacion de las rayas |Y|=100 depende de la modulacion)"],
-    "test_es70_control_2021_12_edificio_identificacion": ["ES-70 Ej1.1: fxmax≤500 kHz → P=5 pisos → 12 habitatges"],
-    "test_es48_final_2024q1_muestreo_convolucion_triangular": ["ES-48 ap. f: y(t) muestreada a Tm=T/4 → p5[n] (lo hacía la prueba)"],
     "test_es20_exam_solucions_p3_sst_dtmf_tone_separation_and_power": ["ES-20: filtro separador y potencia media (amplitudes no localizadas en la fuente)"],
-    "test_es10_exam_2023_integrator_nulls_and_iir_modulation": ["ES-10 ej. 2: paso a paso-altos por (−1)^n (el filtro del enunciado no está transcrito)"],
-    "test_es03_exam_2020_2021_triangular_window_reading": ["ES-03: amplitudes A1=5, A2=3 y Px=17 W (el motor lee M=25 del cero en k=680; la oficial usa M=50)"],
 }
 
 #: Subpreguntas cuya respuesta oficial es una de infinitas válidas (la solución la
@@ -508,6 +503,15 @@ def informe() -> str:
                         "contraejemplo; un «sí» es evidencia en los ensayos, no una demostración.",
                         "- Las fuentes de los ejercicios de aceptación (ES-01..ES-24) se transcribieron en sesiones "
                         "anteriores; sus PDF no están en el repositorio y no se han vuelto a cotejar en esta pasada.",
+                        "- Fuentes buscadas para las subpreguntas no soportadas (lotes de PDF UPC aportados por el "
+                        "usuario el 2026-12-19): con ellos se cerraron ES-48 ap. f (Final 16-1-2024), ES-03 "
+                        "(2on control grup 40, 25-05-2021), ES-10 ej. 2 (1er control 24-03-2023), ES-70 Ej1.1 "
+                        "(Segon control 21-12-2021) y ES-82 B/C (Segon Parcial 18-12-2024). ES-20 sigue sin "
+                        "fuente: el único PDF con DTMF (Primer parcial 230913 del 30-10-2024) es solo enunciado, "
+                        "sin solución, y no es el examen de las «Solucions P3 SST». Tampoco aparecieron las "
+                        "soluciones oficiales de las pruebas excluidas ES-11/100/101 (1er control G10 26-10-2022: "
+                        "el PDF G10 con solución es de 28-10-2021), ES-14 ni ES-80 (el parcial 20-12-2023 solo "
+                        "resuelve los ejercicios 1 y 3).",
                         "- El heurístico es sintáctico: no ve cuentas dentro de auxiliares de módulo ni distingue "
                         "transcripción de deducción; por eso toda prueba lleva veredicto a mano.",
                         "- «no soportado», las subpreguntas no soportadas y los estados heredados que queden "

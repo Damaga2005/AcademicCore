@@ -18,7 +18,11 @@ Numeracion nueva ES-41..: no se renumera ES-01..ES-40 existente.
 import cmath
 import math
 
+from fractions import Fraction
+
 import pytest
+
+from academic_core.domain.signals.sampling import sample_rect_train
 
 from academic_core.application.signals_service import SignalsService as Svc
 from academic_core.domain.signals.conv import fold_frequency
@@ -242,14 +246,21 @@ def test_es47_final_2024q1_coeficientes_fourier_periodicas():
 
 
 def test_es48_final_2024q1_muestreo_convolucion_triangular():
-    """Final 16-1-2024 Ej2 Parte II (g-h): h[n]=p5[-n] no causal y estable
-    (suma|h|=5); zb[n]=p5*p5[-n] triangular [1,2,3,4,5,4,3,2,1] en n=-4..4;
-    G[0]=5 con N=16.
+    """Final 16-1-2024 Ej2 Parte II f-h (PDF oficial 230088 SSIS 2023-24 Q1; la
+    cabecera dice 16/01/2023, errata de año). y(t) periodica de periodo Ty=4T con
+    pulso basico Pi((t-T/2)/T) (lectura de la figura que da la solucion), Pi
+    cerrado (|t|<=T/2, NOTA DE AYUDA), muestreada a Tm=T/4; z[n]=sum_{l=0}^{4}
+    y[n+l]. Oficial: f) y[n]=sum_m p5[n-16m]; g) h[n]=p5[-n], no causal, estable
+    (suma|h|=5); h) zb[n]=p5[n]*p5[-n]=[1,2,3,4,5,4,3,2,1] en n=-4..4, N0=16;
+    i) G[0]=5 con N=16.
 
-    Regla 11 (2026-12-19): h[n] la refleja el motor (``reflect``) y suma|h| es
-    ``absolute_sum``. El apartado f (y(t) muestreada a Tm=T/4 -> p5[n]) lo hacia
-    la prueba: subpregunta no soportada.
+    Regla 11 (2026-12-19): el apartado f lo hace ahora el motor
+    (``sample_rect_train`` con aritmetica racional en unidades de T: la
+    respuesta no depende de T). h[n] la refleja el motor (``reflect``).
     """
+    tren = sample_rect_train(start=0, width=1, period=4, step=Fraction(1, 4), closed=True)
+    assert tren.period_samples == 16
+    assert tren.as_pulse() == (0, 5)  # p5[n] en cada periodo de 16 muestras
     p5 = pulse_pL(5, n0=0)
     hb = p5.reflect()
     res = linear_convolve_discrete(p5, hb)
@@ -259,6 +270,7 @@ def test_es48_final_2024q1_muestreo_convolucion_triangular():
     )
     assert compute_spectrum(hb, N=16).magnitudes[0] == pytest.approx(5.0)
     assert hb.absolute_sum() == pytest.approx(5.0)
+    assert hb.axis.origin < 0  # h[n] != 0 para n<0: no causal
 
 
 def test_es49_final_2024q1_sistema_01n_salidas_y_z():

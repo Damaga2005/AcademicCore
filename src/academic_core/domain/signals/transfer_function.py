@@ -167,6 +167,20 @@ class AbsImpulseSumReport:
 
 
 @dataclass(frozen=True)
+class ToneResponse:
+    """Output tones (amplitude, F, 'cos'|'sin', phase rad) of ``response_to_tones``."""
+
+    tones: Tuple[Tuple[float, float, str, float], ...]
+
+    def value_at(self, n: int) -> float:
+        total = 0.0
+        for A, F, kind, ph in self.tones:
+            arg = 2.0 * math.pi * F * n + ph
+            total += A * (math.cos(arg) if kind == "cos" else math.sin(arg))
+        return total
+
+
+@dataclass(frozen=True)
 class FrequencyExtremaReport:
     """Extremos exactos de |H(F)| (SS-7) via raices de la derivada."""
 
@@ -449,6 +463,71 @@ class TransferFunctionZ:
         """H(e^{j 2pi F}) at normalized frequency F (cycles/sample)."""
         F = _finite_frequency(F, "F")
         return FrequencyPoint(F, "cycles/sample", self.evaluate_z(cmath.exp(complex(0.0, 2.0 * math.pi * F))))
+
+    def modulated_by_cosine(self, F0: float) -> "TransferFunctionZ":
+        """System with impulse response h1[n] = h[n] cos(2 pi F0 n).
+
+        H1(z) = (H(z e^{-j2pi F0}) + H(z e^{j2pi F0})) / 2 (each rotation scales
+        the k-th coefficient by e^{+-j2pi F0 k}). When 2*F0 is an integer the
+        cosine is exactly (+-1)^n and the coefficients are scaled by
+        (+-1)^k without doubling the order. Added 2026-12-19 (ES-10).
+        """
+        F0 = _finite_frequency(F0, "F0")
+        twice = 2.0 * F0
+        if abs(twice - round(twice)) < 1e-12:
+            sign = -1.0 if int(round(twice)) % 2 else 1.0
+            b = [c * sign ** k for k, c in enumerate(self.b)]
+            a = [c * sign ** k for k, c in enumerate(self.a)]
+            return TransferFunctionZ(b=b, a=a, fm_hz=self.fm_hz)
+
+        def rotated(sgn: float) -> "TransferFunctionZ":
+            w = [cmath.exp(complex(0.0, sgn * 2.0 * math.pi * F0 * k)) for k in range(max(len(self.b), len(self.a)))]
+            return TransferFunctionZ(b=[0.5 * c * w[k] for k, c in enumerate(self.b)],
+                                     a=[c * w[k] for k, c in enumerate(self.a)], fm_hz=self.fm_hz)
+
+        out = rotated(1.0).parallel(rotated(-1.0))
+        scale = max([abs(c) for c in out.b + out.a] + [1.0])
+        if all(abs(c.imag) <= 1e-12 * scale for c in out.b + out.a):
+            out = TransferFunctionZ(b=[c.real for c in out.b], a=[c.real for c in out.a], fm_hz=self.fm_hz)
+        return out
+
+    def passband_character(self) -> str:
+        """'lowpass' if |H(F)| on [0, 0.5] is largest at F=0 and smallest at
+        F=0.5, 'highpass' for the reverse, 'other' otherwise (band-pass/stop,
+        flat). Uses the exact extrema of ``frequency_response_extrema``."""
+        ext = self.frequency_response_extrema()
+        # Flat guard: rounding could place max at 0.5 and min at 0 for an
+        # all-pass; in the cases tested the tie-breaking already yields
+        # 'other' (mutating this guard survives), kept as explicit intent.
+        if abs(ext.max_magnitude - ext.min_magnitude) <= 1e-12 * max(ext.max_magnitude, 1.0):
+            return "other"
+        if ext.max_F == 0.0 and ext.min_F == 0.5:
+            return "lowpass"
+        if ext.max_F == 0.5 and ext.min_F == 0.0:
+            return "highpass"
+        return "other"
+
+    def response_to_tones(self, tones: Sequence[Tuple[float, float, str]]) -> "ToneResponse":
+        """Steady-state output to x[n] = sum A cos(2 pi F n) / A sin(2 pi F n).
+
+        ``tones`` are ``(A, F, 'cos' | 'sin')`` as the statement writes them
+        (a constant c is ``(c, 0, 'cos')``). Each tone is an eigenfunction of
+        a stable LTI system with real coefficients: the output tone is
+        A |H(F)| cos/sin(2 pi F n + arg H(F)). Raises UNSTABLE if the system
+        is not BIBO stable (no steady state) and INVALID for complex
+        coefficients. Added 2026-12-19 (ES-10).
+        """
+        if any(abs(c.imag) > 1e-12 for c in self.b + self.a):
+            raise SignalsError(SignalsStatus.INVALID, "response_to_tones needs real coefficients")
+        if not self.is_stable:
+            raise SignalsError(SignalsStatus.UNSTABLE, "no steady state: the system is not BIBO stable")
+        out = []
+        for A, F, kind in tones:
+            if kind not in ("cos", "sin"):
+                raise SignalsError(SignalsStatus.INVALID, f"tone kind must be 'cos' or 'sin', got {kind!r}")
+            H = self.response_at(F).value
+            out.append((float(A) * abs(H), float(F), kind, cmath.phase(H) if abs(H) > 0 else 0.0))
+        return ToneResponse(tuple(out))
 
     def mirrored_sum(self, F: float) -> complex:
         """H(F) + H(1 - F): real for a real impulse response (H(1-F) = conj H(F))."""

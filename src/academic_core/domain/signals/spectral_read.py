@@ -58,13 +58,22 @@ def solve_inverse_spectrum(
     window_hint: Optional[WindowKind] = None,
     L_hint: Optional[int] = None,
     null_order: int = 1,
+    triangular_length_offset: int = 1,
 ) -> InverseReadingResult:
     """Perform deterministic inverse reading from DFT peak and null measurements.
 
     ``null_order`` says which null the given ``nulls`` are, counted from the
     nearest peak (1 = first null; e.g. "the 5th zero falls at k=0" is
     ``null_order=5``): the per-null spacing is then Delta_k / null_order.
+
+    ``triangular_length_offset`` fixes the length convention of the triangular
+    window ``w[n] = p_M[n] * p_M[n] / M``: ``L = 2M + 1`` (default, counting the
+    two zero end samples) or ``L = 2M - 1`` (only the nonzero samples, as
+    statements that write "L = 2 L1 - 1" define it). The coherent gain is
+    ``M`` in both conventions.
     """
+    if triangular_length_offset not in (1, -1):
+        raise SignalsError(SignalsStatus.INVALID, "triangular_length_offset must be +1 or -1")
     if int(null_order) != null_order or null_order < 1:
         raise SignalsError(SignalsStatus.INVALID, "null_order must be an integer >= 1")
     if N <= 0:
@@ -117,9 +126,10 @@ def solve_inverse_spectrum(
                 M = float(N) / delta_k
                 # In UPC triangular: w[n] = p_M * p_M / M, L = 2M + 1 (or 2M - 1)
                 M_int = int(round(M))
-                L = 2 * M_int + 1
+                L = 2 * M_int + triangular_length_offset
                 steps.append(
-                    f"   Para triangular, Delta_F = 1/M -> M = {M_int} muestras -> L = 2*M + 1 = {L} muestras"
+                    f"   Para triangular, Delta_F = 1/M -> M = {M_int} muestras -> "
+                    f"L = 2*M {'+' if triangular_length_offset > 0 else '-'} 1 = {L} muestras"
                 )
             elif window_kind in (WindowKind.HANN, WindowKind.HAMMING):
                 L = int(round(2.0 * float(N) / delta_k))
@@ -136,8 +146,8 @@ def solve_inverse_spectrum(
             if window_kind == WindowKind.RECTANGULAR:
                 lo_f, hi_f = N / (dk + hb), (N / (dk - hb) if dk > hb else float(N))
             elif window_kind == WindowKind.TRIANGULAR:
-                lo_f = 2 * (N / (dk + hb)) + 1
-                hi_f = 2 * (N / (dk - hb) if dk > hb else float(N)) + 1
+                lo_f = 2 * (N / (dk + hb)) + triangular_length_offset
+                hi_f = 2 * (N / (dk - hb) if dk > hb else float(N)) + triangular_length_offset
             elif window_kind in (WindowKind.HANN, WindowKind.HAMMING):
                 lo_f, hi_f = 2.0 * N / (dk + hb), (2.0 * N / (dk - hb) if dk > hb else 2.0 * float(N))
             else:
@@ -154,7 +164,7 @@ def solve_inverse_spectrum(
     if window_kind == WindowKind.RECTANGULAR:
         sum_w = float(L)
     elif window_kind == WindowKind.TRIANGULAR:
-        M = (L - 1) / 2.0
+        M = (L - triangular_length_offset) / 2.0
         sum_w = M if M > 0 else float(L)
     elif window_kind == WindowKind.HANN:
         sum_w = float(L) / 2.0
