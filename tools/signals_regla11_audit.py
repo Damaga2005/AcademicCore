@@ -514,10 +514,17 @@ def informe() -> str:
                         "- Decisión del usuario (2026-12-19): lo que sigue sin demostrar queda cerrado como límite "
                         "documentado, no como resuelto: las 16 pruebas excluidas (sin solución oficial utilizable), "
                         "la validación solo local (CI bloqueada por la facturación de GitHub), SymPy fuera de las "
-                        "dependencias declaradas y las lecturas de figura hechas por el agente (ES-03, ES-13, ES-65, "
-                        "ES-75, ES-82). Los fallos previos de otros laboratorios vistos en esta pasada (CI-16 "
+                        "dependencias declaradas. Los fallos previos de otros laboratorios vistos en esta pasada (CI-16 "
                         "distribución/glosario/rendimiento/escalado, snapshots de física, pictogramas de "
                         "learn/physics) se dejan fuera del alcance por decisión del usuario.",
+                        "- Lecturas de figura (revisadas el 2026-12-19): ninguna descansa solo en la vista del agente. "
+                        "ES-13 (t1 = 150 s) está rotulado en la figura del enunciado; ES-65 (20 muestras hasta el "
+                        "primer nulo), ES-75 (|X[0]| = 268.65), ES-82 («cinquè valor zero» en k = 0) y ES-03 "
+                        "(680 − 600 = 2N/L1, segundo cero) los cita el texto de la solución oficial. Para ES-03 y "
+                        "ES-82 un digitalizador de píxeles sobre la figura del PDF (script fuera del repositorio; "
+                        "los PDF no se versionan) lo confirma: ES-03, primer cero tras k=600 en k≈642-646 y "
+                        "lóbulo en k≈660 antes de k=680; ES-82, mínimos en k≈400, 300, 200, 100 y 0 a la "
+                        "izquierda del pico k=500. Es una comprobación de lectura, no de la solución.",
                         "- El heurístico es sintáctico: no ve cuentas dentro de auxiliares de módulo ni distingue "
                         "transcripción de deducción; por eso toda prueba lleva veredicto a mano.",
                         "- «no soportado», las subpreguntas no soportadas y los estados heredados que queden "
