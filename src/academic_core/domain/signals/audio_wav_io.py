@@ -106,6 +106,13 @@ def load_wav_bytes(wav_bytes: bytes) -> Tuple[List[float], int]:
     return samples, sample_rate
 
 
+def duration_seconds(n_samples: int, sample_rate: int) -> float:
+    """Duration N/fs of a buffer (2026-12-19, SIG-GAP-03: the audio tab computed it)."""
+    if n_samples < 0 or not sample_rate or sample_rate <= 0:
+        raise SignalsError(SignalsStatus.INVALID, "n_samples >= 0 and sample_rate > 0 required")
+    return n_samples / float(sample_rate)
+
+
 def load_wav_file(file_path: str) -> Tuple[List[float], int]:
     """Load WAV file from disk and return mono samples and sample rate."""
     with open(file_path, "rb") as f:

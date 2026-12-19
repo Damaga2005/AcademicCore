@@ -151,9 +151,7 @@ class FourierSynthTabMixin:
         a0, harmonics = self.svc.fourier_preset_harmonics(preset, f0=f0, max_harmonics_K=K, amplitude=1.0)
         report = self.svc.fourier_analyze_gibbs(preset, f0=f0, num_harmonics_K=K, amplitude=1.0, smoothing=smoothing)
 
-        t0 = 1.0 / f0
-        num_pts = 500
-        t_points = [i * (2.0 * t0) / float(num_pts) for i in range(num_pts + 1)]
+        t0, t_points = self.svc.fourier_period_grid(f0, n_periods=2.0, num_points=500)
 
         y_truncated = self.svc.fourier_evaluate_waveform(a0, harmonics, f0, t_points, smoothing=SmoothingWindow.NONE)
         y_smoothed = self.svc.fourier_evaluate_waveform(a0, harmonics, f0, t_points, smoothing=smoothing)

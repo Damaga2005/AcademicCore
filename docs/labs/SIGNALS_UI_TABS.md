@@ -45,8 +45,8 @@ Leyenda de columnas:
 | 8 | 8. TRS: Constelaciones I/Q y BER | `_create_trs_constellation_tab` | `_run_trs_constellation`, `_run_monte_carlo_ber` | `trs_constellation_tab` | `advanced_apply_impairments`, `advanced_apsk16_points`, `advanced_evm_mer`, `advanced_monte_carlo_ber`, `advanced_qam256_points`, `bits_per_symbol_by_name`, `es_n0_db_from_eb_n0`, `shannon_spectral_efficiency`, `theoretical_ber_by_name`, `trs_ber_curve`, `trs_constellation_ideal` | `trs_advanced`, `trs_digital` | Constelaciones con canal no ideal, EVM/MER, BER teórica, curvas BER y Monte Carlo con IC de Wilson |
 | 9 | 9. TRS: Banda Base y Ojo | `_create_trs_eye_tab` | `_run_trs_eye` | `trs_eye_tab` | `raised_cosine_bandwidth`, `trs_eye_diagram`, `trs_eye_persistence`, `trs_line_code`, `trs_standard_eye_mask` | `trs_digital` | Códigos de línea, diagrama de ojo con persistencia, máscara, jitter y ancho de banda de coseno alzado |
 | 10 | 10. TRS: Ruido y Enlace RF | `_create_trs_noise_link_tab` | `_run_trs_noise_link`, `_run_trs_stub_matching`, `_run_trs_stub_sweep` | `trs_link_budget_tab`, `trs_stub_matching_tab` | `fractional_bandwidth_pct`, `normalized_impedance`, `phase_velocity_from_velocity_factor`, `reflection_polar_deg`, `return_loss_db`, `trs_friis_cascade`, `trs_link_budget`, `trs_rf_export_s2p`, `trs_rf_parse_s2p`, `trs_rf_simulate_stub_network`, `trs_rf_single_stub` | `rf_lines`, `trs_noise_link` | Balance de enlace y Friis, adaptación con stub simple, carta de Smith, barrido de parámetros S y Touchstone |
-| 11 | 11. Laboratorio Acústico y Audio Real | `_create_audio_lab_tab` | `_run_audio_lab_analysis`, `_run_dtmf_sequence_analysis`, `_run_aliasing_audio_analysis`, `_run_dither_audio_analysis`, `_run_filter_audio_analysis` | `audio_synthesis_tab`, `dtmf_sequence_tab`, `audio_effects_tab` | `audio_chirp`, `audio_dither_quantize`, `audio_filter`, `audio_multitone`, `audio_pink_noise`, `audio_sine`, `audio_white_noise`, `decode_dtmf_stream`, `detect_dtmf`, `dial_dtmf_sequence`, `dtmf_key_frequencies`, `generate_dtmf`, `load_wav`, `play_audio`, `save_wav`, `simulate_acoustic_aliasing`, `stop_audio` | `audio_lab`, `model` | Síntesis y osciloscopio, DTMF (Goertzel), aliasing audible, dither y filtrado de audio |
-| 12 | 12. Síntesis de Fourier y Fenómeno de Gibbs | `_create_fourier_synth_tab` | `_run_fourier_synth_analysis` | `fourier_synth_tab` | `fourier_analyze_gibbs`, `fourier_audio_timbre`, `fourier_evaluate_waveform`, `fourier_ideal_waveform`, `fourier_partial_power`, `fourier_preset_harmonics`, `gabor_uncertainty`, `play_audio`, `stop_audio` | `fourier_synth` | Serie truncada frente a forma de onda ideal, sobreoscilación de Gibbs, suavizado, potencia de Parseval y Gabor |
+| 11 | 11. Laboratorio Acústico y Audio Real | `_create_audio_lab_tab` | `_run_audio_lab_analysis`, `_run_dtmf_sequence_analysis`, `_run_aliasing_audio_analysis`, `_run_dither_audio_analysis`, `_run_filter_audio_analysis` | `audio_synthesis_tab`, `dtmf_sequence_tab`, `audio_effects_tab` | `audio_chirp`, `audio_dither_quantize`, `audio_duration_s`, `audio_filter`, `audio_multitone`, `audio_pink_noise`, `audio_sine`, `audio_white_noise`, `decode_dtmf_stream`, `detect_dtmf`, `dial_dtmf_sequence`, `dtmf_key_frequencies`, `generate_dtmf`, `load_wav`, `play_audio`, `save_wav`, `simulate_acoustic_aliasing`, `stop_audio` | `audio_lab`, `model` | Síntesis y osciloscopio, DTMF (Goertzel), aliasing audible, dither y filtrado de audio |
+| 12 | 12. Síntesis de Fourier y Fenómeno de Gibbs | `_create_fourier_synth_tab` | `_run_fourier_synth_analysis` | `fourier_synth_tab` | `fourier_analyze_gibbs`, `fourier_audio_timbre`, `fourier_evaluate_waveform`, `fourier_ideal_waveform`, `fourier_partial_power`, `fourier_period_grid`, `fourier_preset_harmonics`, `gabor_uncertainty`, `play_audio`, `stop_audio` | `fourier_synth` | Serie truncada frente a forma de onda ideal, sobreoscilación de Gibbs, suavizado, potencia de Parseval y Gabor |
 | 13 | 13. Procesos, Deteccion y Estimacion | `_create_stochastic_tab` | `_run_stochastic` | `stochastic_tab` | `amplitude_estimation_mc`, `binary_performance`, `binary_statistic_densities`, `crlb_amplitude`, `gaussian_pdf`, `generate_ar1`, `histogram_density`, `noise_sigma_for_snr_db`, `roc_binary`, `stochastic_scene_ar1` | — | AR(1): autocorrelación, PSD e histograma; detección binaria con ROC y Pfa/Pd; estimación ML frente a la CRB |
 | 14 | 14. Wiener y Filtrado Adaptativo | `_create_wiener_tab` | `_run_wiener` | `wiener_tab` | `adaptive_lms`, `adaptive_lms_trajectory`, `adaptive_rls`, `design_wiener`, `error_surface`, `generate_ar1`, `learning_curve_mse`, `sample_mse_statistics`, `steady_state_mse` | — | Filtro de Wiener, NLMS/RLS, curvas de aprendizaje, superficie de error y trayectoria LMS |
 | 15 | 15. Transformadas y Compresion | `_create_transforms_tab` | `_run_transforms` | `transforms_tab` | `compress_image_grayscale`, `dct_transform`, `lpc_encode`, `reconstruction_max_abs_error`, `sample_tones`, `wavelet_dwt`, `wavelet_idwt` | `library` | DWT/IDWT y error de reconstrucción, DCT, compresión de imagen y LPC |
@@ -98,26 +98,45 @@ La lista blanca contiene solo esto:
 | `fourier_synth_tab` | `math.exp` | ventana gaussiana de prueba para la demostración de incertidumbre de Gabor (estímulo, no resultado) |
 | `sync_sensors_tab` | `cmath.exp`, `math.radians` | fasor de prueba con ruido sembrado que excita el estimador de CFO (estímulo), y conversión de grados a rad |
 
-**Inventario exhaustivo de la aritmética con operadores.** Desde el 2026-12-19 la prueba
+**Inventario exhaustivo de la aritmética con operadores.** La prueba
 `test_arithmetic_inventory_is_exhaustive_and_current` recorre el AST de los 20 mixins y extrae
 cada expresión aritmética más externa (`+ - * / // % **`, sin contar la concatenación de
-cadenas). Ese multiconjunto debe coincidir **exactamente** con `ARITHMETIC_INVENTORY` de la
-prueba: hoy, **89 expresiones distintas y 98 apariciones**. Una expresión nueva o modificada que
-no esté inventariada hace fallar la prueba, y también una entrada que ya no esté en el código.
-Cada entrada lleva una categoría:
+cadenas). Ese multiconjunto debe coincidir **exactamente** con `ARITHMETIC_INVENTORY`: hoy,
+**83 expresiones distintas y 92 apariciones**. Una expresión nueva, modificada o retirada sin
+actualizar el inventario hace fallar la prueba.
 
-| Categoría | Significado | Entradas |
+**Las categorías se comprueban con reglas mecánicas** (`test_arithmetic_categories_hold_mechanically`,
+2026-12-19). Cada regla mira solo la forma de la expresión o por dónde fluye su valor, no la
+etiqueta:
+
+| Categoría | Regla que debe cumplir | Entradas |
 |---|---|---|
-| U | conversión de unidades para mostrar (kHz, ms, µs, ps, %, dB→texto) | 40 |
-| I | índices, recuentos y montaje de listas | 22 |
-| G | rejilla de evaluación, rango de ejes, umbral o nivel de dibujo (p. ej. `freqs_F`, ±4σ, 0,5·máx del radar) | 14 |
-| E | estímulo de demostración con semilla o parámetro de escena (pulso del radar, ruido de Wiener, imagen de la pestaña 15) | 8 |
-| D | definición que el informe muestra junto a su fórmula (duración = N/fs, fs/2 del interpolador, Ts/2 del ZOH, f_m/f_Nyquist, porcentaje de apertura del ojo) | 5 |
+| U | escalado por potencias de diez (\|k\| ≥ 2) de **una sola** magnitud que no es aritmética: `x/1000`, `x*1e6`, `x*100` | 42 |
+| I | aritmética entera (`+ - // %`, constantes enteras, sin `float(...)`; producto solo como `len(...)·n`) o montaje de listas/cadenas | 19 |
+| G | rejilla, rango, ventana, umbral o nivel: **nunca aparece como número en un texto** | 13 |
+| E | estímulo de demostración o construcción de entradas: **nunca aparece como número en un texto** | 9 |
 
-**Límite.** La prueba garantiza que el inventario está completo y al día; **no** garantiza que la
-categoría asignada sea correcta. Clasificar cada expresión como presentación y no como solución
-es un juicio humano, hecho el 2026-12-19. Las 5 entradas D son cálculos de una operación que el
-informe enseña con su fórmula; no se han trasladado al motor.
+Además, la prueba hace un análisis de flujo por método: todo número que aparece en un texto
+(f-string del informe, etiqueta o título), directamente o a través de una variable local, solo
+puede venir del motor o de aritmética U/I. Una variable calculada en la pestaña con otra
+aritmética «contamina» a las que se derivan de ella, salvo que pase por una llamada a
+`self.svc` (entonces es resultado del motor). Las reglas están probadas con 18 ejemplos
+positivos y negativos y con un módulo de prueba que contiene los casos que se retiraron
+(`fs/2`, `t0 = 1/f0` mostrado en ms).
+
+**Las 5 definiciones (D) se trasladaron al motor.** Se eliminó la categoría:
+
+| Pestaña | Antes en la UI | Ahora |
+|---|---|---|
+| 1 | `fs/2`, `0.5/fs*1000`, `fm/f_Nyquist` | `SamplingVerdict.nyquist_frequency_hz`, `zoh_delay_s`; `FmSweepFrame.rate_ratio` |
+| 9 | `eye_height/2·100`, y jitter en ps como `jitter·Tb_ns·1000` (válido solo con t_sym = 1) | `EyePersistenceData.eye_height_fraction_of_polar_ideal`, `eye_width_fraction`, `jitter_*_ui`, `jitter_*_seconds(Tb)` (nuevo campo `t_sym`) |
+| 11 | duración `len(muestras)/fs` | `audio_wav_io.duration_seconds` (`SignalsService.audio_duration_s`) |
+| 12 | `T0 = 1/f0` y su rejilla temporal (era G pero se mostraba en ms: la comprobación de flujo lo detectó) | `FourierSeriesSynthesizer.period_grid` (`fourier_period_grid`) |
+
+**Límites.** Las reglas son sintácticas y de flujo dentro de cada método. No distinguen G de E
+entre sí (ambas solo exigen no mostrarse). Una suma entera `a + b` cumple la regla I aunque
+fuera un cálculo de la materia con enteros; no hay ninguna así hoy, pero la regla no lo
+impediría. El flujo no sigue valores guardados en atributos (`self.x`) ni entre métodos.
 
 **Valor corregido al delegar.** La pestaña 4 escribía a mano el lóbulo secundario de Hamming
 (−42,7 dB) y el primer nulo (2/L). Ahora los lee de `SignalsService.window_reference`
@@ -148,8 +167,29 @@ Lo que la UI sí hace, y se admite:
 defecto 2,0, distinto del valor DVB-S2 del dominio (2,6) que usaba la pestaña. Ahora el servicio
 usa 2,6.
 
-**Límite.** La prueba solo ve imports estáticos; no detecta un acceso dinámico (`importlib`,
-`getattr` sobre un módulo). No hay ninguno en los mixins (búsqueda del 2026-12-19).
+**Comprobación en tiempo de ejecución (2026-12-19).** La comprobación estática no vería un
+import dinámico. Por eso `test_no_tab_calls_domain_functions_at_run_time` y
+`test_secondary_actions_run_without_error` instalan un perfilador (`sys.setprofile` y
+`threading.setprofile`) mientras se ejecutan las 17 acciones primarias y las 19 secundarias más
+las 4 exportaciones de código. Registran cada llamada a código de `academic_core/domain` hecha
+desde un marco de los mixins o de `signals_lab.py` y exigen que:
+
+- sea un método o propiedad de una clase (ninguna función de módulo del dominio llamada
+  directamente);
+- si construye un objeto (`__init__`, `__new__`, `__post_init__`), sea una dataclass o un tipo
+  de la lista.
+
+En la ejecución del 2026-12-19 vio 22 llamadas distintas desde las pestañas, todas métodos o
+propiedades de objetos de resultado (`TransferFunctionZ`, `BiquadCascade`, `BiquadSection`,
+`EyePersistenceData`, `SamplingVerdict`, `WindowSpec`, `FilterTemplate`). Una prueba de control
+ejecuta una llamada directa compilada con el nombre de archivo de una pestaña y comprueba que se
+registra y se rechaza. Otra prohíbe `importlib`, `__import__`, `sys.modules`, `eval(` y `exec(`
+en los mixins.
+
+**Límites.** El perfilador solo ve lo que se ejecuta en las acciones recorridas; una rama que
+ninguna acción alcanza no queda comprobada en ejecución (sí estáticamente). Los widgets de
+gráficas no son mixins de pestaña y quedan fuera: `audio_spectrum_plots.py` llama directamente
+a `compute_spectrum` y `get_window_samples` del dominio (el cálculo es del motor).
 
 ## 4. Recuentos históricos
 

@@ -1904,6 +1904,18 @@ class SignalsService:
         return load_wav_file(path)
 
     @staticmethod
+    def audio_duration_s(n_samples: int, sample_rate: int) -> float:
+        """Duración N/fs de un buffer de audio."""
+        from academic_core.domain.signals.audio_wav_io import duration_seconds
+        return duration_seconds(n_samples, sample_rate)
+
+    @staticmethod
+    def fourier_period_grid(f0: float, n_periods: float = 2.0, num_points: int = 500):
+        """(T0, instantes) que cubren n_periods periodos."""
+        from academic_core.domain.signals.fourier_synth import FourierSeriesSynthesizer
+        return FourierSeriesSynthesizer.period_grid(f0, n_periods, num_points)
+
+    @staticmethod
     def save_wav(path: str, samples, sample_rate: int) -> None:
         """Escribe un WAV."""
         from academic_core.domain.signals.audio_lab import save_wav_file

@@ -11,14 +11,21 @@ mixins, service methods, domain types). What the static checks establish:
   (enums, dataclasses, exceptions) of a fixed whitelist: no domain function or
   engine class is reachable from a tab except through ``self.svc``;
 * no ``math``/``cmath`` call outside a 4-call allowlist, no NumPy/SciPy;
-* every arithmetic ``BinOp`` in the tab mixins (89 distinct expressions, 98 occurrences) equals the
+* every arithmetic ``BinOp`` in the tab mixins (83 distinct expressions, 92 occurrences) equals the
   inventory below, each with a category; a new or changed expression fails
-  until it is classified here. The category is a human judgement: the check
-  guarantees completeness of the inventory, not the correctness of the label.
+  until it is classified here;
+* each category label holds by a mechanical rule independent of the label, and
+  no number shown in a report comes from tab arithmetic other than
+  power-of-ten scaling or integer index arithmetic (taint check per method);
+* at run time no tab calls a domain module-level function or builds a domain
+  engine object directly (profiler over every primary and secondary action).
 """
 from __future__ import annotations
 
 import ast
+import math
+import sys
+import threading
 import re
 import uuid
 from pathlib import Path
@@ -41,16 +48,19 @@ DOMAIN_TYPES = {
 
 #: Every arithmetic expression (outermost BinOp, string concatenation excluded)
 #: in the tab mixins: (module, source) -> (count, category).
-#: U = unit conversion for display; I = index/count/list assembly;
-#: G = display grid, range, threshold or contour level; E = seeded demo
-#: stimulus or scene parameter; D = definition read out next to its formula.
+#: U = power-of-ten scaling of one quantity (unit conversion, %);
+#: I = integer index/count arithmetic or list/string assembly;
+#: G = grid, range, window, threshold or contour level, never shown as a number;
+#: E = demo stimulus or input construction, never shown as a number.
+#: test_arithmetic_categories_hold_mechanically checks each label with a rule
+#: that does not depend on the label (see _is_unit_scaling, _is_index_or_assembly,
+#: _shown_in_text); the G/E split itself is not checked.
 ARITHMETIC_INVENTORY = {
     ('audio_effects', 'len(d_kinds) - 1'): (1, 'I'),
-    ('audio_effects', 'len(samples) / float(fs)'): (1, 'D'),
     ('convolution', 'i + 1'): (1, 'I'),
     ('convolution', 'res.n_ini + k'): (1, 'I'),
-    ('dtmf_sequence', '1.0 / fm'): (1, 'I'),
-    ('dtmf_sequence', 'fm * (t_dur / 1000.0 + 0.05)'): (1, 'I'),
+    ('dtmf_sequence', '1.0 / fm'): (1, 'E'),
+    ('dtmf_sequence', 'fm * (t_dur / 1000.0 + 0.05)'): (1, 'G'),
     ('dtmf_sequence', 'self.spin_dtmf_tone_dur.value() / 1000.0'): (1, 'U'),
     ('fdm', 'c1.bandwidth_hz/1000.0'): (1, 'U'),
     ('fdm', 'c1.carrier_hz/1000.0'): (1, 'U'),
@@ -69,10 +79,7 @@ ARITHMETIC_INVENTORY = {
     ('filter_design', 'i * 0.5 / (num_eval - 1)'): (1, 'G'),
     ('filter_design', 'len(spec_w.F_frequencies) // 2 + 1'): (1, 'I'),
     ('fourier_synth', '-0.5 * ((i - 32) / 10.0) ** 2'): (1, 'E'),
-    ('fourier_synth', '1.0 / f0'): (1, 'G'),
     ('fourier_synth', 'gabor_rep.delta_t_sec*1000'): (1, 'U'),
-    ('fourier_synth', 'i * (2.0 * t0) / float(num_pts)'): (1, 'G'),
-    ('fourier_synth', 'num_pts + 1'): (1, 'I'),
     ('fourier_synth', 'report.measured_peak_time_sec*1000'): (1, 'U'),
     ('fourier_synth', 'report.theoretical_peak_time_sec*1000'): (1, 'U'),
     ('fourier_synth', 't0*1000'): (1, 'U'),
@@ -87,12 +94,9 @@ ARITHMETIC_INVENTORY = {
     ('radar', 'len(rx_vals) // 2'): (1, 'I'),
     ('radar', 'report.distance_meters/1000.0'): (1, 'U'),
     ('radar', 'report.time_delay_seconds * 1e6'): (1, 'U'),
-    ('sampling', '0.5/fs*1000'): (1, 'D'),
     ('sampling', '10.0 ** -self.spin_fs.decimals()'): (1, 'G'),
     ('sampling', '[Tone(1.0, f1)] + ([Tone(0.5, f2)] if f2 > 0 else [])'): (1, 'I'),
     ('sampling', 'ctrl_lay.indexOf(btn_eval_sampling) + 1'): (1, 'I'),
-    ('sampling', 'fr.fm_hz / fr.nyquist_rate_hz'): (1, 'D'),
-    ('sampling', 'fs/2'): (1, 'D'),
     ('sampling', 'i * (n_pts - 1) / 200.0'): (1, 'G'),
     ('sampling', 'i + 1'): (1, 'I'),
     ('stochastic', '-half + 2 * half * k / 200'): (1, 'G'),
@@ -109,10 +113,6 @@ ARITHMETIC_INVENTORY = {
     ('trs_eye', 'bw_min / 1000.0'): (1, 'U'),
     ('trs_eye', 'bw_nyquist / 1000.0'): (1, 'U'),
     ('trs_eye', 'len(test_bits) * 16'): (2, 'I'),
-    ('trs_eye', 'p_data.eye_height / 2.0 * 100'): (1, 'D'),
-    ('trs_eye', 'p_data.eye_width * 100'): (1, 'U'),
-    ('trs_eye', 'p_data.jitter_pp_sec * tb_ns * 1000.0'): (1, 'U'),
-    ('trs_eye', 'p_data.jitter_rms_sec * tb_ns * 1000.0'): (1, 'U'),
     ('trs_eye', 'rb_kbps * 1000.0'): (1, 'U'),
     ('trs_eye', 'rc_bw.symbol_period_s * 1e9'): (1, 'U'),
     ('trs_link_budget', 'self.spin_trs_bw.value() * 1e6'): (1, 'U'),
@@ -134,8 +134,13 @@ ARITHMETIC_INVENTORY = {
     ('wiener', '[[0.0, 0.0]] + [list(w) for w in traj.weight_snapshots]'): (1, 'I'),
     ('wiener', 'surf0.j_min * f'): (1, 'G'),
     ('wiener', 'v + rng.gauss(0, 0.5)'): (1, 'E'),
+    ('sampling', 'verdict.zoh_delay_s * 1000'): (1, 'U'),
+    ('trs_eye', 'p_data.eye_height_fraction_of_polar_ideal * 100'): (1, 'U'),
+    ('trs_eye', 'p_data.eye_width_fraction * 100'): (1, 'U'),
+    ('trs_eye', 'p_data.jitter_pp_seconds(rc_bw.symbol_period_s) * 1e12'): (1, 'U'),
+    ('trs_eye', 'p_data.jitter_rms_seconds(rc_bw.symbol_period_s) * 1e12'): (1, 'U'),
 }
-ARITHMETIC_CATEGORIES = {"U", "I", "G", "E", "D"}
+ARITHMETIC_CATEGORIES = {"U", "I", "G", "E"}
 
 ALLOWED_MATH_CALLS = {
     "lti_zplane_tab": {"math.degrees"},
@@ -412,7 +417,7 @@ def test_arithmetic_inventory_is_exhaustive_and_current():
     assert not unlisted, f"unclassified arithmetic in a tab: {dict(unlisted)}"
     assert not stale, f"inventory entries no longer in the code: {dict(stale)}"
     assert {c for _, c in ARITHMETIC_INVENTORY.values()} <= ARITHMETIC_CATEGORIES
-    assert len(ARITHMETIC_INVENTORY) == 89 and sum(listed.values()) == 98
+    assert len(ARITHMETIC_INVENTORY) == 83 and sum(listed.values()) == 92
 
 
 def test_arithmetic_extractor_sees_operator_arithmetic():
@@ -493,7 +498,7 @@ def test_report_stylesheet_is_built_from_the_live_theme(qapp, isolated_theme):
     assert S.status_class(True) == "ok" and S.status_class(False) == "err"
 
 
-def test_secondary_actions_run_without_error(qapp, isolated_theme, tmp_path, monkeypatch):
+def test_secondary_actions_run_without_error(qapp, isolated_theme, tmp_path, monkeypatch, domain_call_log):
     """Smoke test of the non-primary actions (audio, DTMF, export/import,
     Monte Carlo, stub matching, interactive pole move), with audio output and
     file dialogs patched."""
@@ -549,3 +554,270 @@ def test_secondary_actions_run_without_error(qapp, isolated_theme, tmp_path, mon
     assert s2p.exists() and "#" in s2p.read_text(encoding="utf-8")
     assert played, "no audio action reached the playback service"
     panel.deleteLater()
+    # run-time delegation over the secondary actions too (see _assert_only_result_methods)
+    _assert_only_result_methods(domain_call_log)
+
+
+# --- mechanical check of the arithmetic categories (2026-12-19) -------------
+
+
+def _flatten_muldiv(n):
+    """[(op, leaf)] of a left-associated chain of * and /; None if other ops."""
+    if isinstance(n, ast.BinOp) and isinstance(n.op, (ast.Mult, ast.Div)):
+        left = _flatten_muldiv(n.left) or [(None, n.left)]
+        if isinstance(n.right, ast.BinOp):
+            return None
+        return left + [(type(n.op), n.right)]
+    return None
+
+
+def _power_of_ten(c) -> bool:
+    if not (isinstance(c, ast.Constant) and isinstance(c.value, (int, float))) or c.value == 0:
+        return False
+    k = math.log10(abs(c.value))
+    return abs(k - round(k)) < 1e-12 and abs(round(k)) >= 2
+
+
+def _is_unit_scaling(n) -> bool:
+    """x·10^k or x/10^k (|k| >= 2, one or more factors) of exactly one
+    non-constant quantity x that is not itself arithmetic."""
+    chain = _flatten_muldiv(n)
+    if not chain:
+        return False
+    consts = [(op, leaf) for op, leaf in chain if isinstance(leaf, ast.Constant)]
+    others = [(op, leaf) for op, leaf in chain if not isinstance(leaf, ast.Constant)]
+    return (len(others) == 1 and consts and all(_power_of_ten(c) for _, c in consts)
+            and others[0][0] in (None, ast.Mult) and not isinstance(others[0][1], ast.BinOp))
+
+
+def _is_index_or_assembly(n) -> bool:
+    """Integer arithmetic (+ - * // %, integer constants only, no float leaf)
+    or list/string assembly (a list display, comprehension or str.join)."""
+    def leaves(x):
+        if isinstance(x, ast.BinOp):
+            return leaves(x.left) + leaves(x.right)
+        return [x]
+    def ops(x):
+        return [x.op] + ops(x.left) + ops(x.right) if isinstance(x, ast.BinOp) else []
+    ls = leaves(n)
+    if any(isinstance(x, (ast.List, ast.ListComp)) or (isinstance(x, ast.Call) and isinstance(x.func, ast.Attribute)
+                                                       and x.func.attr == "join") for x in ls):
+        return all(isinstance(o, (ast.Add, ast.Mult)) for o in ops(n))
+    def mults_ok(x):  # a product is a count only as len(...) * int
+        if not isinstance(x, ast.BinOp):
+            return True
+        if isinstance(x.op, ast.Mult) and not any(
+                isinstance(y, ast.Call) and isinstance(y.func, ast.Name) and y.func.id == "len" for y in (x.left, x.right)):
+            return False
+        return mults_ok(x.left) and mults_ok(x.right)
+    return (mults_ok(n) and all(isinstance(o, (ast.Add, ast.Sub, ast.Mult, ast.FloorDiv, ast.Mod)) for o in ops(n))
+            and all(not isinstance(x, ast.Constant) or type(x.value) is int for x in ls)
+            and not any(isinstance(x, ast.Call) and isinstance(x.func, ast.Name) and x.func.id == "float" for x in ls))
+
+
+def _outer_binops(node):
+    out = []
+    def visit(n, inside=False):
+        is_b = isinstance(n, ast.BinOp) and isinstance(n.op, _OPS) and not _is_str(n)
+        if is_b and not inside:
+            out.append(n)
+        for c in ast.iter_child_nodes(n):
+            visit(c, inside or is_b)
+    visit(node)
+    return out
+
+
+def _is_svc_call(n) -> bool:
+    return (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+            and isinstance(n.func.value, ast.Attribute) and n.func.value.attr == "svc"
+            and isinstance(n.func.value.value, ast.Name) and n.func.value.value.id == "self")
+
+
+def _report_flow(module: str):
+    """Per method: the arithmetic shown in text (inside an f-string, directly or
+    through a local name assigned from it) and the names it taints."""
+    src = (UI / f"{module}.py").read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    shown, violations = set(), []
+    for fn in [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)]:
+        assigns = []
+        for n in ast.walk(fn):
+            if isinstance(n, ast.Assign):
+                names = {t.id for tgt in n.targets for t in ast.walk(tgt) if isinstance(t, ast.Name)}
+                assigns.append((names, n.value))
+        tainted: set[str] = set()
+        changed = True
+        while changed:  # names whose value involves arithmetic other than U or I
+            changed = False
+            for names, value in assigns:
+                if _is_svc_call(value):  # the engine computed it (its inputs may be tab grids/stimuli)
+                    continue
+                bad = any(not (_is_unit_scaling(b) or _is_index_or_assembly(b)) for b in _outer_binops(value))
+                uses = {x.id for x in ast.walk(value) if isinstance(x, ast.Name)} & tainted
+                if (bad or uses) and not names <= tainted:
+                    tainted |= names
+                    changed = True
+        for fv in [n for n in ast.walk(fn) if isinstance(n, ast.FormattedValue)]:
+            for b in _outer_binops(fv.value):
+                seg = " ".join(ast.get_source_segment(src, b).split())
+                shown.add(seg)
+                if not (_is_unit_scaling(b) or _is_index_or_assembly(b)):
+                    violations.append((fn.name, seg))
+            for x in ast.walk(fv.value):
+                if isinstance(x, ast.Name) and x.id in tainted:
+                    violations.append((fn.name, x.id))
+    return shown, violations
+
+
+def test_arithmetic_categories_hold_mechanically():
+    shown = {}
+    for module in TAB_MODULES:
+        s, violations = _report_flow(module)
+        assert not violations, (module, violations)
+        shown[module[:-4]] = s
+    for (module, seg), (_, cat) in ARITHMETIC_INVENTORY.items():
+        node = ast.parse(seg, mode="eval").body
+        if cat == "U":
+            assert _is_unit_scaling(node), (module, seg)
+        elif cat == "I":
+            assert _is_index_or_assembly(node), (module, seg)
+        else:  # G, E: never shown as a number
+            assert seg not in shown[module], (module, seg)
+            assert not _is_unit_scaling(node), (module, seg, "is a unit scaling: label U")
+
+
+@pytest.mark.parametrize("seg,unit,index", [
+    ("x / 1000.0", True, False), ("self.a.value() * 1e6", True, False), ("x * 100", True, False),
+    ("1.0 / x", False, False), ("x / 2.0", False, False), ("x * y * 1000.0", False, False), ("len(b) * 16", False, True), ("r * 4 + 1", False, False),
+    ("0.5 / fs * 1000", False, False), ("1e3 / x", False, False), ("x * 10", False, False),
+    ("i + 1", False, True), ("len(a) // 2 + 1", False, True), ("[0.0] * 8", False, True),
+    ("a + ''.join(b)", False, True), ("n / 2", False, False), ("len(a) / float(fs)", False, False),
+    ("x - 1.0", False, False),
+])
+def test_category_rules_on_known_examples(seg, unit, index):
+    node = ast.parse(seg, mode="eval").body
+    assert _is_unit_scaling(node) is unit
+    assert _is_index_or_assembly(node) is index
+
+
+def test_taint_check_catches_a_derived_number_in_a_report(tmp_path, monkeypatch):
+    """A definition computed in the tab and shown (the kind moved to the engine
+    on 2026-12-19) is a violation, directly or through a local name."""
+    mod = tmp_path / "fake_tab.py"
+    mod.write_text(
+        "class M:\n"
+        "    def a(self, fs):\n"
+        "        return f'{fs / 2:.1f}'\n"
+        "    def b(self, f0):\n"
+        "        t0 = 1.0 / f0\n"
+        "        return f'{t0 * 1000:.2f} ms'\n"
+        "    def c(self, r):\n"
+        "        return f'{r.delay_s * 1000:.2f} ms {len(r.x) + 1}'\n", encoding="utf-8")
+    monkeypatch.setattr(sys.modules[__name__], "UI", tmp_path)
+    _, violations = _report_flow("fake_tab")
+    assert ("a", "fs / 2") in violations and ("b", "t0") in violations
+    assert not [v for v in violations if v[0] == "c"]
+
+
+# --- run-time delegation check (2026-12-19) ---------------------------------
+
+
+@pytest.fixture
+def domain_call_log():
+    """Records every call made from a tab/panel frame into domain code."""
+    domain_dir = str(ROOT / "src" / "academic_core" / "domain")
+    ui_files = {str(UI / f"{m}.py") for m in TAB_MODULES} | {str(UI / "signals_lab.py")}
+    seen = set()
+
+    def prof(frame, event, arg):
+        if event == "call" and frame.f_code.co_filename.startswith(domain_dir):
+            caller = frame.f_back
+            if caller is not None and caller.f_code.co_filename in ui_files:
+                seen.add((frame.f_code.co_qualname, frame.f_code.co_filename.rsplit("/", 1)[1],
+                          caller.f_code.co_filename.rsplit("/", 1)[1]))
+    sys.setprofile(prof)
+    threading.setprofile(prof)
+    try:
+        yield seen
+    finally:
+        sys.setprofile(None)
+        threading.setprofile(None)
+
+
+def _assert_only_result_methods(seen):
+    import dataclasses
+    import importlib
+
+    for qualname, filename, caller in seen:
+        # a domain function called straight from a tab has no class in its name
+        assert "." in qualname and "<locals>" not in qualname, (caller, filename, qualname)
+        cls_name, meth = qualname.split(".")[0], qualname.split(".")[-1]
+        mod = importlib.import_module("academic_core.domain.signals." + filename[:-3])
+        cls = getattr(mod, cls_name)
+        # building an engine object in the tab: only data types may be built
+        if meth in ("__init__", "__new__", "__post_init__"):
+            assert dataclasses.is_dataclass(cls) or cls_name in DOMAIN_TYPES, (caller, qualname)
+
+
+def test_no_tab_calls_domain_functions_at_run_time(qapp, isolated_theme, domain_call_log):
+    """Dynamic imports (importlib, getattr on a module) would not show in the
+    static check; this traces what the tabs actually call while the panel runs
+    its 17 primary actions."""
+    from academic_core.ui.signals_lab import SignalsLabPanel
+
+    panel = SignalsLabPanel()
+    panel.deleteLater()
+    assert domain_call_log, "the profiler saw no call: the check would be vacuous"
+    _assert_only_result_methods(domain_call_log)
+
+
+def test_runtime_delegation_check_rejects_a_direct_domain_call(domain_call_log):
+    """The tracer is not vacuous: a direct call from a tab frame is recorded and rejected."""
+    code = compile("from academic_core.domain.signals.conv import apparent_frequency\n"
+                   "apparent_frequency(300.0, 400.0)\n", str(UI / "sampling_tab.py"), "exec")
+    exec(code, {})
+    assert any(q == "apparent_frequency" for q, _, _ in domain_call_log)
+    with pytest.raises(AssertionError):
+        _assert_only_result_methods(domain_call_log)
+
+
+def test_tabs_have_no_dynamic_import_or_eval():
+    for module in TAB_MODULES:
+        src = (UI / f"{module}.py").read_text(encoding="utf-8")
+        assert not re.search(r"\bimportlib\b|__import__|sys\.modules|\beval\(|\bexec\(", src), module
+
+
+def test_reports_regenerate_on_palette_change_only(qapp, isolated_theme, monkeypatch):
+    """Kills the PaletteChange -> FontChange mutant of changeEvent, which
+    test_reports_follow_theme_switch cannot see because apply_theme emits both
+    events: here each event is sent alone. The theme tokens are read live from
+    the settings, so saving the mode and sending PaletteChange is what a palette
+    switch delivers to the panel."""
+    from PySide6.QtCore import QEvent
+    from PySide6.QtWidgets import QApplication
+
+    T = isolated_theme
+    from academic_core.ui.signals_lab import SignalsLabPanel
+
+    T.save_mode("light")
+    panel = SignalsLabPanel()
+    panel.spin_fs.setValue(500.0)
+    panel.spin_f1.setValue(400.0)
+    panel._run_sampling_analysis()
+    light = T.tokens_de("light", "normal", "normal").error_ink.lower()
+    dark = T.tokens_de("dark", "normal", "normal").error_ink.lower()
+    runs = []
+    original = panel._run_all_reports
+    monkeypatch.setattr(panel, "_run_all_reports", lambda: (runs.append(1), original()))
+    try:
+        T.save_mode("dark")
+        for other in (QEvent.Type.FontChange, QEvent.Type.StyleChange, QEvent.Type.LanguageChange):
+            QApplication.sendEvent(panel, QEvent(other))
+        assert runs == [] and light in panel.txt_sampling_res.toHtml().lower()
+        QApplication.sendEvent(panel, QEvent(QEvent.Type.PaletteChange))
+        assert runs == [1]
+        html = panel.txt_sampling_res.toHtml().lower()
+        assert dark in html and light not in html
+    finally:
+        T.save_mode("light")
+        panel.deleteLater()

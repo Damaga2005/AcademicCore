@@ -40,6 +40,18 @@ class SamplingVerdict:
     has_aliasing: bool
     aliased_tones: List[Tuple[float, float]]  # (original_hz, apparent_hz)
 
+    @property
+    def nyquist_frequency_hz(self) -> float:
+        """fm/2: cut-off of the ideal sinc interpolator (2026-12-19, SIG-GAP-03:
+        the sampling tab computed it)."""
+        return self.actual_rate_hz / 2.0
+
+    @property
+    def zoh_delay_s(self) -> float:
+        """Ts/2 = 1/(2 fm): group delay of the zero-order hold (2026-12-19,
+        SIG-GAP-03: the sampling tab computed it)."""
+        return 0.5 / self.actual_rate_hz
+
 
 def nyquist_max_period_s(frequencies: Sequence[float], unit: str = "Hz") -> float:
     """Largest sampling period without aliasing, Ts < 1 / (2 f_max) (strict bound).
@@ -193,6 +205,11 @@ class FmSweepFrame:
     is_clean: bool
     nyquist_rate_hz: float
     apparent: List[Tuple[float, float]]  # (original_hz, apparent_hz) for every tone
+
+    @property
+    def rate_ratio(self) -> float:
+        """fm / (2 f_max) (2026-12-19, SIG-GAP-03: the sampling tab computed it)."""
+        return self.fm_hz / self.nyquist_rate_hz
 
 
 def fm_sweep_frames(

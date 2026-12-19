@@ -117,7 +117,7 @@ class SamplingTabMixin:
         self._run_sampling_analysis()
         app = ", ".join(f"{f:g} → {a:.4g} Hz" for f, a in fr.apparent)
         self.fm_controls.label.setText(
-            f"f_m = {fr.fm_hz:.4g} Hz = {fr.fm_hz / fr.nyquist_rate_hz:.3g}·2f_max ({i + 1}/{len(self.fm_sweep)}) · "
+            f"f_m = {fr.fm_hz:.4g} Hz = {fr.rate_ratio:.3g}·2f_max ({i + 1}/{len(self.fm_sweep)}) · "
             f"{'sin aliasing' if fr.is_clean else 'con aliasing'} · {app}")
 
     def _run_sampling_analysis(self) -> None:
@@ -160,8 +160,8 @@ class SamplingTabMixin:
 
         html_out.append("</ul>")
         html_out.append("<h4>Reconstrucción Continua:</h4>")
-        html_out.append(f"<p>• <b>Interpolador Sinc Ideal</b>: Filtro paso bajo de corte fc = fs/2 = {fs/2:.1f} Hz.<br>")
-        html_out.append(f"• <b>Retentor de Orden Cero (ZOH)</b>: Respuesta H(f) = Ts · sinc(f · Ts) · exp(-j π f Ts) con atenuación y retardo Ts/2 = {0.5/fs*1000:.3f} ms.</p>")
+        html_out.append(f"<p>• <b>Interpolador Sinc Ideal</b>: Filtro paso bajo de corte fc = fs/2 = {verdict.nyquist_frequency_hz:.1f} Hz.<br>")
+        html_out.append(f"• <b>Retentor de Orden Cero (ZOH)</b>: Respuesta H(f) = Ts · sinc(f · Ts) · exp(-j π f Ts) con atenuación y retardo Ts/2 = {verdict.zoh_delay_s * 1000:.3f} ms.</p>")
 
         self.txt_sampling_res.setHtml("".join(html_out))
 

@@ -53,6 +53,37 @@ class EyePersistenceData:
     equivalent_ber: float
     mask_violations_count: int
     mask_pass: bool
+    #: symbol period in the units of ``t_trace`` (jitter and eye width are in those units)
+    t_sym: float = 1.0
+
+    # Derived quantities the eye tab used to compute (2026-12-19, SIG-GAP-03).
+    @property
+    def eye_width_fraction(self) -> float:
+        """Horizontal opening as a fraction of the symbol period."""
+        return self.eye_width / self.t_sym
+
+    @property
+    def eye_height_fraction_of_polar_ideal(self) -> float:
+        """Vertical opening relative to the ideal opening 2 of polar levels ±1."""
+        return self.eye_height / 2.0
+
+    @property
+    def jitter_rms_ui(self) -> float:
+        """RMS jitter in unit intervals (symbol periods)."""
+        return self.jitter_rms_sec / self.t_sym
+
+    @property
+    def jitter_pp_ui(self) -> float:
+        """Peak-to-peak jitter in unit intervals."""
+        return self.jitter_pp_sec / self.t_sym
+
+    def jitter_rms_seconds(self, symbol_period_s: float) -> float:
+        """RMS jitter in seconds for a physical symbol period."""
+        return self.jitter_rms_ui * float(symbol_period_s)
+
+    def jitter_pp_seconds(self, symbol_period_s: float) -> float:
+        """Peak-to-peak jitter in seconds for a physical symbol period."""
+        return self.jitter_pp_ui * float(symbol_period_s)
 
 
 def generate_eye_persistence(
@@ -79,6 +110,7 @@ def generate_eye_persistence(
             equivalent_ber=0.5,
             mask_violations_count=0,
             mask_pass=False,
+            t_sym=t_sym,
         )
 
     min_t, max_t = min(t_trace), max(t_trace)
@@ -218,6 +250,7 @@ def generate_eye_persistence(
         equivalent_ber=eq_ber,
         mask_violations_count=violations,
         mask_pass=mask_pass,
+        t_sym=t_sym,
     )
 
 

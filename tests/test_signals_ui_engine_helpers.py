@@ -364,3 +364,77 @@ def test_window_reference_rejects_short_window():
 
     with pytest.raises((SignalsError, ValueError)):
         S.window_reference(WindowKind.HAMMING, 0)
+
+
+# --- definitions the tabs computed and now read from the engine (2026-12-19) --
+
+
+@pytest.mark.parametrize("fm", [400.0, 44100.0, 1.0])
+def test_sampling_verdict_reconstruction_quantities(fm):
+    v = S.evaluate_sampling([100.0, 250.0], fm=fm)
+    assert v.nyquist_frequency_hz == pytest.approx(fm / 2, rel=1e-15)
+    assert v.zoh_delay_s == pytest.approx(1 / (2 * fm), rel=1e-15)
+    # independent: the ZOH impulse response is a box of width Ts; its centroid is Ts/2
+    ts = 1 / fm
+    t = np.linspace(0, ts, 10001)
+    assert np.trapezoid(t, t) / ts == pytest.approx(v.zoh_delay_s, rel=1e-9)
+
+
+def test_fm_sweep_rate_ratio_includes_the_nyquist_frame():
+    frames = S.fm_sweep_frames([100.0, 250.0], n_frames=11)
+    for fr in frames:
+        assert fr.rate_ratio == pytest.approx(fr.fm_hz / 500.0, rel=1e-12)
+    assert any(fr.rate_ratio == pytest.approx(1.0, abs=1e-12) for fr in frames)
+
+
+def test_eye_metrics_are_relative_to_the_symbol_period():
+    from academic_core.domain.signals.eye_diagram_persistence import generate_eye_persistence
+
+    rng = random.Random(3)
+    t_sym = 2.5
+    t = [k * t_sym / 32 for k in range(-32, 33)]
+    traces = []
+    for _ in range(60):
+        a, b = rng.choice((-1.0, 1.0)), rng.choice((-1.0, 1.0))
+        d = rng.gauss(0, 0.03 * t_sym)
+        traces.append([a if x < -0.5 * t_sym + d else (b if x > 0.5 * t_sym + d else (a + b) / 2 + 0.05 * rng.gauss(0, 1))
+                       for x in t])
+    p1 = generate_eye_persistence(traces, t, t_sym=t_sym)
+    # same eye with the time axis in symbol periods: every relative metric must match
+    p2 = generate_eye_persistence(traces, [x / t_sym for x in t], t_sym=1.0)
+    assert p1.t_sym == t_sym and p2.t_sym == 1.0
+    assert p1.jitter_rms_ui == pytest.approx(p2.jitter_rms_ui, rel=1e-9, abs=1e-12)
+    assert p1.jitter_pp_ui == pytest.approx(p2.jitter_pp_ui, rel=1e-9, abs=1e-12)
+    assert p1.eye_width_fraction == pytest.approx(p2.eye_width_fraction, rel=1e-9)
+    assert p1.eye_height_fraction_of_polar_ideal == pytest.approx(p1.eye_height / 2.0)
+    tb = 1e-6
+    assert p1.jitter_rms_seconds(tb) == pytest.approx(p1.jitter_rms_sec / t_sym * tb, rel=1e-12)
+    assert p1.jitter_pp_seconds(tb) == pytest.approx(p1.jitter_pp_sec / t_sym * tb, rel=1e-12)
+
+
+@pytest.mark.parametrize("n,fs,expected", [(44100, 44100, 1.0), (0, 8000, 0.0), (8001, 8000, 1.000125)])
+def test_audio_duration(n, fs, expected):
+    assert S.audio_duration_s(n, fs) == pytest.approx(expected, rel=1e-15)
+
+
+@pytest.mark.parametrize("n,fs", [(-1, 8000), (10, 0), (10, -8000)])
+def test_audio_duration_rejects_invalid(n, fs):
+    with pytest.raises(SignalsError):
+        S.audio_duration_s(n, fs)
+
+
+def test_fourier_period_grid():
+    t0, t = S.fourier_period_grid(440.0, n_periods=2.0, num_points=500)
+    assert t0 == pytest.approx(1 / 440.0, rel=1e-15)
+    assert len(t) == 501 and t[0] == 0.0 and t[-1] == pytest.approx(2 / 440.0, rel=1e-12)
+    assert np.allclose(np.diff(t), 2 / 440.0 / 500, rtol=1e-9)
+    for bad in [(0.0, 2.0, 10), (math.inf, 2.0, 10), (440.0, 0.0, 10), (440.0, 2.0, 0)]:
+        with pytest.raises(ValueError):
+            S.fourier_period_grid(*bad)
+
+
+def test_eye_metrics_keep_t_sym_for_an_empty_capture():
+    from academic_core.domain.signals.eye_diagram_persistence import generate_eye_persistence
+
+    p = generate_eye_persistence([], [], t_sym=2.0)
+    assert p.t_sym == 2.0 and p.jitter_rms_ui == 0.0 and p.eye_width_fraction == 0.0

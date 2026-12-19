@@ -91,7 +91,7 @@ class AudioEffectsTabMixin:
             samples, fs = self.svc.load_wav(path)
             self._current_audio_buffer = samples
             self._current_audio_fs = fs
-            dur_s = len(samples) / float(fs)
+            dur_s = self.svc.audio_duration_s(len(samples), fs)
             self.lbl_wav_info.setText(f"Cargado: {dur_s:.2f} s, {fs} Hz ({len(samples)} muestras)")
             self.plot_audio_osc.set_audio(samples, sample_rate=fs, title=f"WAV: {path}")
             self.plot_audio_spec.set_audio(samples, sample_rate=fs)

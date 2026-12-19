@@ -297,6 +297,17 @@ class FourierSeriesSynthesizer:
         return out
 
     @staticmethod
+    def period_grid(f0: float, n_periods: float = 2.0, num_points: int = 500) -> Tuple[float, List[float]]:
+        """(T0, t) with T0 = 1/f0 and ``num_points + 1`` instants evenly covering
+        [0, n_periods·T0] (2026-12-19, SIG-GAP-03: the Fourier tab built it)."""
+        f0 = float(f0)
+        if not math.isfinite(f0) or f0 <= 0.0 or not (n_periods > 0) or int(num_points) < 1:
+            raise ValueError("f0 > 0, n_periods > 0 and num_points >= 1 required")
+        t0 = 1.0 / f0
+        n = int(num_points)
+        return t0, [i * (n_periods * t0) / float(n) for i in range(n + 1)]
+
+    @staticmethod
     def partial_power(a0: float, harmonics: Sequence[HarmonicComponent]) -> float:
         """Parseval truncado: P_K = a0^2 + sum_k (a_k^2 + b_k^2)/2.
 
