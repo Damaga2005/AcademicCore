@@ -72,3 +72,18 @@ No se renumera ES-01..ES-86. Los PDF no se commitean; el repo guarda transcripci
   intervalo B_h de QT-2025 Ej2.7, código MATLAB de 2014 Ej10, α simbólico de 2022.
 - SS-17 seguía **en curso** en esa fecha (cerrado el 2026-12-14 por decisión del usuario; ver nota de cierre en `SIGNALS_EXAMENES_GLOBAL.md`): pendiente lo que aporten siguientes tandas y los
   parciales inventariados en los catálogos de las tres tandas.
+
+## Auditoría estricta de la regla 11 (2026-12-19)
+
+Revisión a mano, prueba a prueba, de si el motor resuelve el ejercicio y la prueba solo
+transcribe enunciado y respuesta oficial (detalle y criterios en
+[`SIGNALS_REGLA11_AUDITORIA.md`](SIGNALS_REGLA11_AUDITORIA.md), generado por
+`python tools/signals_regla11_audit.py --write`). **Esta auditoría corrige a la baja los
+recuentos de «resuelto por el motor» de las secciones anteriores**: solo «cumple» cuenta
+como resuelto por el motor; «parcial» (la prueba hace parte de la solución: entradas
+deducidas, cuentas sobre la salida, barridos de un parámetro, fórmulas del valor pedido),
+«derivado» (la entrada es la respuesta oficial o una instancia elegida por la prueba) y
+«sin motor» no cuentan. Las pruebas «sin revisión a mano» no tienen señales del heurístico,
+pero eso no prueba que cumplan.
+
+- `test_signals_exam_tanda3.py` (23 pruebas): **derivado** 3 (ES-87, ES-100, ES-101); **parcial** 9 (ES-88, ES-91, ES-92, ES-94, ES-95, ES-96, ES-99, ES-103, ES-109); **cumple** 6 (ES-89, ES-90, ES-93, ES-97, ES-98, ES-102); sin revisión a mano 5 (ES-104, ES-105, ES-106, ES-107, ES-108).

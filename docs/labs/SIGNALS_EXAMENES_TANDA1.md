@@ -126,3 +126,18 @@ Inventario por PDF (E = enunciado presente, S = solución oficial presente en el
   apartados c-e de 2021-2, apartados a-f de 2021-3, Ej1c/Ej2c-e/Ej3e-g de 2023 Q1.
 - SS-17 **no se cierra** con esta tanda: quedan los exámenes de siguientes tandas y
   los parciales de arriba pendientes de lectura de figuras/manuscritos.
+
+## Auditoría estricta de la regla 11 (2026-12-19)
+
+Revisión a mano, prueba a prueba, de si el motor resuelve el ejercicio y la prueba solo
+transcribe enunciado y respuesta oficial (detalle y criterios en
+[`SIGNALS_REGLA11_AUDITORIA.md`](SIGNALS_REGLA11_AUDITORIA.md), generado por
+`python tools/signals_regla11_audit.py --write`). **Esta auditoría corrige a la baja los
+recuentos de «resuelto por el motor» de las secciones anteriores**: solo «cumple» cuenta
+como resuelto por el motor; «parcial» (la prueba hace parte de la solución: entradas
+deducidas, cuentas sobre la salida, barridos de un parámetro, fórmulas del valor pedido),
+«derivado» (la entrada es la respuesta oficial o una instancia elegida por la prueba) y
+«sin motor» no cuentan. Las pruebas «sin revisión a mano» no tienen señales del heurístico,
+pero eso no prueba que cumplan.
+
+- `test_signals_exam_tanda1.py` (22 pruebas): **cumple** 5 (ES-41, ES-44, ES-47, ES-54, ES-59); **parcial** 5 (ES-45, ES-49, ES-50, ES-51, ES-58); sin revisión a mano 12 (ES-42, ES-43, ES-46, ES-48, ES-52, ES-53, ES-55, ES-56, ES-57, ES-60, ES-61, ES-62).

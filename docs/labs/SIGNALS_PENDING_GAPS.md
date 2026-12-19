@@ -75,6 +75,7 @@ Residuales (no cerrados; ver SIGNALS_RENDERER_AUDIT.md §6):
 - La lupa de los widgets heredados amplía la imagen; no es un reescalado de ejes.
 - Consumidores SVG sin probar: Safari como aplicación de macOS, Illustrator y una impresora física. Probados: WebKit (el motor de Safari), LaTeX y la ruta de impresión CUPS con impresora virtual.
 - Regla 11: un caso oficial por gráfica (ES-143a, ES-172..178, ES-66/76 por barrido); cobertura mínima, no general.
+- **SIG-GAP regla 11, auditoría estricta de la regla 11 (2026-12-19)**: revisión a mano prueba a prueba en [`SIGNALS_REGLA11_AUDITORIA.md`](SIGNALS_REGLA11_AUDITORIA.md) (herramienta `tools/signals_regla11_audit.py`). De 166 pruebas de examen: 36 cumplen (el motor resuelve y la prueba solo compara), 49 parciales, 27 derivadas, 7 sin motor y 47 sin revisión a mano (sin señales del heurístico, cumplimiento no verificado). Corrige a la baja los recuentos «resuelto por el motor» de las tandas y del corpus global; desglose por fichero al final de cada catálogo `SIGNALS_EXAMENES_*.md`. Pendiente: extender el motor para que las 49 parciales y las 7 sin motor pasen a «cumple», o rebajarlas en los catálogos; revisar a mano las 47 no revisadas.
 
 ### SIG-GAP-02 — Certificación visual SVG/renderer
 

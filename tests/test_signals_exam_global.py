@@ -124,8 +124,8 @@ def test_es113_tudelft_q4_autocorrelacion_y_H():
     assert r.axis.origin == pytest.approx(-2.0)
     assert [float(v) for v in r.values] == pytest.approx([3.0, 8.0, 14.0, 8.0, 3.0])
     tf = TransferFunctionZ(b=[1.0, 1.0], a=[1.0, -0.5])
-    assert tf.evaluate_z(1.0 + 0j) == pytest.approx(complex(4.0, 0.0))
-    assert tf.evaluate_z(-1.0 + 0j) == pytest.approx(0.0j, abs=1e-12)
+    assert tf.response_at_omega(0.0).value == pytest.approx(complex(4.0, 0.0))
+    assert tf.response_at_omega(math.pi).value == pytest.approx(0.0j, abs=1e-12)
 
 
 def test_es114_tudelft_q6_polos_realizacion():
@@ -192,7 +192,7 @@ def test_es118_mit_f11_q6_filtro_delta_menos_delta3():
     """
     tf = TransferFunctionZ(b=[1.0, 0.0, 0.0, -1.0], a=[1.0])
     for Om in (0.0, math.pi / 3.0, 2.0 * math.pi / 3.0, math.pi, 1.0):
-        assert abs(tf.evaluate_z(cmath.exp(1j * Om))) == pytest.approx(2.0 * abs(math.sin(1.5 * Om)), abs=1e-9)
+        assert tf.response_at_omega(Om).magnitude == pytest.approx(2.0 * abs(math.sin(1.5 * Om)), abs=1e-9)
 
 
 def test_es119_mit_s10_q1_z_escalonada():
@@ -298,9 +298,9 @@ def test_es126_eth_p1_tono_por_recursivo():
     """
     a = -math.sqrt(3.0) / 3.0
     tf = TransferFunctionZ(b=[1.0], a=[1.0, -a])
-    hv = tf.evaluate_z(cmath.exp(1j * math.pi / 2.0))
-    assert abs(hv) == pytest.approx(math.sqrt(3.0) / 2.0)
-    assert cmath.phase(hv) == pytest.approx(math.pi / 6.0)
+    hv = tf.response_at_omega(math.pi / 2.0)
+    assert hv.magnitude == pytest.approx(math.sqrt(3.0) / 2.0)
+    assert hv.phase_rad == pytest.approx(math.pi / 6.0)
     y = tf.filter([2.0 * math.cos(math.pi * n / 2.0 + math.pi / 3.0) for n in range(200)])
     for n in range(150, 160):
         assert y[n] == pytest.approx(math.sqrt(3.0) * math.cos(math.pi * n / 2.0 + math.pi / 2.0), abs=1e-9)

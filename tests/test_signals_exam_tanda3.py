@@ -107,10 +107,9 @@ def test_es89_control2023_recursivo_menos_medio():
     x[n]=6-2sin(pi n)=6 => y=4 en regimen permanente.
     """
     tf = TransferFunctionZ(b=[1.0], a=[1.0, 0.5])
-    assert tf.evaluate_z(1.0 + 0j) == pytest.approx(complex(2.0 / 3.0, 0.0))
-    assert tf.evaluate_z(-1.0 + 0j) == pytest.approx(complex(2.0, 0.0))
-    h25 = tf.evaluate_z(complex(0.0, 1.0))
-    assert abs(h25) ** 2 == pytest.approx(0.8)
+    assert tf.response_at(0.0).mag_squared == pytest.approx(4.0 / 9.0)
+    assert tf.response_at(0.5).value == pytest.approx(complex(2.0, 0.0))
+    assert tf.response_at(0.25).mag_squared == pytest.approx(0.8)
     assert list(tf.impulse_response(4)) == pytest.approx([1.0, -0.5, 0.25, -0.125])
     y = tf.filter([6.0 - 2.0 * math.sin(math.pi * n) for n in range(50)])
     assert y[-1] == pytest.approx(4.0, abs=1e-6)
@@ -125,9 +124,9 @@ def test_es90_control2023_filtro_modulado_paso_bajas():
     correcta es y[n]=x[n]+b*y[n-1] (la que valida el motor).
     """
     tf = TransferFunctionZ(b=[1.0], a=[1.0, -0.5])
-    assert tf.evaluate_z(1.0 + 0j) == pytest.approx(complex(2.0, 0.0))
-    assert tf.evaluate_z(-1.0 + 0j) == pytest.approx(complex(2.0 / 3.0, 0.0))
-    assert abs(tf.evaluate_z(complex(0.0, 1.0))) ** 2 == pytest.approx(0.8)
+    assert tf.response_at(0.0).value == pytest.approx(complex(2.0, 0.0))
+    assert tf.response_at(0.5).value == pytest.approx(complex(2.0 / 3.0, 0.0))
+    assert tf.response_at(0.25).mag_squared == pytest.approx(0.8)
     assert list(tf.impulse_response(4)) == pytest.approx([1.0, 0.5, 0.25, 0.125])
     y = tf.filter([2.0 + 6.0 * math.cos(math.pi * n) for n in range(50)])
     assert y[44:50] == pytest.approx([8.0, 0.0, 8.0, 0.0, 8.0, 0.0], abs=1e-6)
@@ -175,9 +174,9 @@ def test_es92_g10_2021_exponencial_h_y_f3db():
     tf = TransferFunctionS(num=[1.0], den=[1.0, 0.5])
     assert tf.poles()[0] == pytest.approx(complex(-0.5, 0.0))
     assert tf.evaluate_s(0j) == pytest.approx(complex(2.0, 0.0))
-    assert abs(tf.evaluate_s(complex(0.0, 2.0 * math.pi * 79.58))) == pytest.approx(0.002, abs=1e-6)
-    f3 = 1.0 / (4.0 * math.pi)
-    assert abs(tf.evaluate_s(complex(0.0, 2.0 * math.pi * f3))) ** 2 == pytest.approx(2.0)
+    assert tf.response_at_hz(79.58).magnitude == pytest.approx(0.002, abs=1e-6)
+    f3 = 1.0 / (4.0 * math.pi)  # PARCIAL: f3dB corregida por el test (errata oficial 0.796)
+    assert tf.response_at_hz(f3).mag_squared == pytest.approx(2.0)
     hs = exponential_t(A=1.0, tau=2.0, dt=0.001, t_start=0.0, t_end=12.0)
     mx = max(hs.values)
     tc = next(hs.axis.origin + i * hs.axis.step for i, v in enumerate(hs.values) if float(v) <= mx / 100.0)
@@ -214,7 +213,7 @@ def test_es94_g10_2021_modulador_filtrado_aprox6():
     """
     tf = TransferFunctionS(num=[1.0], den=[1.0, 0.5])
     for f, exp in ((100.0, 0.0016), (150.0, 0.0011), (250.0, 0.0006)):
-        assert abs(tf.evaluate_s(complex(0.0, 2.0 * math.pi * f))) == pytest.approx(exp, abs=6e-5)
+        assert tf.response_at_hz(f).magnitude == pytest.approx(exp, abs=6e-5)
     assert abs(tf.evaluate_s(0j)) * 3.0 == pytest.approx(6.0)
 
 
@@ -254,9 +253,8 @@ def test_es96_g20_2021_exponencial_h_y_f3db():
     tf = TransferFunctionS(num=[100.0], den=[1.0, 200.0])
     assert tf.poles()[0] == pytest.approx(complex(-200.0, 0.0))
     assert tf.evaluate_s(0j) == pytest.approx(complex(0.5, 0.0))
-    assert abs(tf.evaluate_s(complex(0.0, 2.0 * math.pi * 31831.0))) == pytest.approx(0.0005, abs=2e-7)
-    f3 = 100.0 / math.pi
-    assert abs(tf.evaluate_s(complex(0.0, 2.0 * math.pi * f3))) ** 2 == pytest.approx(0.125)
+    assert tf.response_at_hz(31831.0).magnitude == pytest.approx(0.0005, abs=2e-7)
+    assert tf.response_at_hz(100.0 / math.pi).mag_squared == pytest.approx(0.125)  # f3dB oficial 100/pi
     hs = exponential_t(A=100.0, tau=0.005, dt=0.005 / 2000.0, t_start=0.0, t_end=0.03)
     mx = max(hs.values)
     tc = next(hs.axis.origin + i * hs.axis.step for i, v in enumerate(hs.values) if float(v) <= mx / 100.0)
@@ -293,9 +291,9 @@ def test_es98_g20_2021_modulador_filtrado_casi_nulo():
     """
     tf = TransferFunctionS(num=[100.0], den=[1.0, 200.0])
     for f, exp in ((32000.0, 0.4973e-3), (34000.0, 0.4681e-3), (66000.0, 0.2411e-3)):
-        hv = tf.evaluate_s(complex(0.0, 2.0 * math.pi * f))
-        assert abs(hv) == pytest.approx(exp, abs=6e-7)
-        assert abs(hv) < 5e-4
+        hv = tf.response_at_hz(f)
+        assert hv.magnitude == pytest.approx(exp, abs=6e-7)
+        assert hv.magnitude < 5e-4
 
 
 def test_es99_g20_2021_ecualizador_bandas_intercambiadas():
@@ -369,8 +367,9 @@ def test_es102_parcial2024_suma_11_terminos():
     """
     tf = TransferFunctionZ(b=[1.0] * 11, a=[1.0])
     assert list(tf.impulse_response(12)) == pytest.approx([1.0] * 11 + [0.0])
-    assert tf.evaluate_z(1.0 + 0j) == pytest.approx(complex(11.0, 0.0))
-    assert abs(tf.evaluate_z(cmath.exp(2j * math.pi / 11.0))) < 1e-9
+    assert tf.response_at(0.0).value == pytest.approx(complex(11.0, 0.0))
+    for k in (1, 2, 5):  # ceros oficiales en F = k/11
+        assert tf.response_at(k / 11).magnitude < 1e-9
     y = tf.filter([0.5 ** n for n in range(60)])
     assert y[0] == pytest.approx(1.0)
     assert y[10] == pytest.approx(2.0 * (1.0 - 0.5 ** 11))

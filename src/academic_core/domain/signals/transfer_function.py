@@ -266,6 +266,52 @@ def _poly_derivative_asc(p: Sequence[float]) -> List[float]:
         return [0.0]
     return [i * p[i] for i in range(1, len(p))]
 
+@dataclass(frozen=True)
+class FrequencyPoint:
+    """H evaluated at one frequency given in the statement's own units.
+
+    ``value`` is the complex response; the derived readings (modulus, squared
+    modulus, phase in rad/deg, gain in dB re 1) are computed here by the engine
+    so that a caller never has to do arithmetic on the response itself.
+    ``gain_db`` is -inf for an exact zero of transmission.
+    """
+
+    frequency: float
+    unit: str
+    value: complex
+
+    @property
+    def magnitude(self) -> float:
+        return abs(self.value)
+
+    @property
+    def mag_squared(self) -> float:
+        return abs(self.value) ** 2
+
+    @property
+    def phase_rad(self) -> float:
+        return cmath.phase(self.value)
+
+    @property
+    def phase_deg(self) -> float:
+        return math.degrees(cmath.phase(self.value))
+
+    @property
+    def gain_db(self) -> float:
+        m = abs(self.value)
+        return 20.0 * math.log10(m) if m > 0.0 else float("-inf")
+
+
+def _finite_frequency(x: float, name: str) -> float:
+    try:
+        v = float(x)
+    except (TypeError, ValueError) as exc:
+        raise SignalsError(SignalsStatus.INVALID, f"{name} must be a real number") from exc
+    if not math.isfinite(v):
+        raise SignalsError(SignalsStatus.INVALID, f"{name} must be finite")
+    return v
+
+
 class TransferFunctionZ:
     """Discrete-time LTI transfer function H(z) = sum(b_k * z^-k) / sum(a_k * z^-k).
 
@@ -345,6 +391,16 @@ class TransferFunctionZ:
         if abs(den) < 1e-15:
             return complex(float("inf"), 0.0)
         return num / den
+
+    def response_at(self, F: float) -> FrequencyPoint:
+        """H(e^{j 2pi F}) at normalized frequency F (cycles/sample)."""
+        F = _finite_frequency(F, "F")
+        return FrequencyPoint(F, "cycles/sample", self.evaluate_z(cmath.exp(complex(0.0, 2.0 * math.pi * F))))
+
+    def response_at_omega(self, omega: float) -> FrequencyPoint:
+        """H(e^{j omega}) at digital angular frequency omega (rad/sample)."""
+        omega = _finite_frequency(omega, "omega")
+        return FrequencyPoint(omega, "rad/sample", self.evaluate_z(cmath.exp(complex(0.0, omega))))
 
     def frequency_response(
         self, num_points: int = 512, whole_circle: bool = False
@@ -677,6 +733,16 @@ class TransferFunctionS:
         if abs(den_val) < 1e-15:
             return complex(float("inf"), 0.0)
         return num_val / den_val
+
+    def response_at_hz(self, f: float) -> FrequencyPoint:
+        """H(j 2pi f) at frequency f in Hz."""
+        f = _finite_frequency(f, "f")
+        return FrequencyPoint(f, "Hz", self.evaluate_s(complex(0.0, 2.0 * math.pi * f)))
+
+    def response_at_omega(self, omega: float) -> FrequencyPoint:
+        """H(j omega) at angular frequency omega in rad/s."""
+        omega = _finite_frequency(omega, "omega")
+        return FrequencyPoint(omega, "rad/s", self.evaluate_s(complex(0.0, omega)))
 
     def frequency_response(
         self, omega_min: float = 0.1, omega_max: float = 1000.0, num_points: int = 500

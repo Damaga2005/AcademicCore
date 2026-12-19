@@ -351,3 +351,19 @@ Casos en `tests/test_signals_exam_group_delay_detection.py`, resueltos por el mo
 
 Revisadas sin caso utilizable: UIUC ECE313 SP2024 Midterm 2 (detección discreta, no gaussiana), SP2009 Hour Exam II (sin soluciones), segunda afirmación de FA2017 11(d) (es una fórmula, no un cálculo del motor). Motor ampliado para que el test no haga parte de la solución: `binary_performance_ml`, P_miss en las densidades, `autocorrelation_mse_statistics`, `minimum_phase_allpass` (módulo nuevo `minimum_phase.py`), `fm_values` en el barrido de f_m y `histogram_equalization`. Recuento de esta pasada: 9 casos en alcance, 9 resueltos por el motor y coincidentes, 0 discrepantes, 0 no soportados. Las respuestas de ES-172..174 son cualitativas. Estos casos validan solo esos ejercicios, no la corrección general.
 
+## Auditoría estricta de la regla 11 (2026-12-19)
+
+Revisión a mano, prueba a prueba, de si el motor resuelve el ejercicio y la prueba solo
+transcribe enunciado y respuesta oficial (detalle y criterios en
+[`SIGNALS_REGLA11_AUDITORIA.md`](SIGNALS_REGLA11_AUDITORIA.md), generado por
+`python tools/signals_regla11_audit.py --write`). **Esta auditoría corrige a la baja los
+recuentos de «resuelto por el motor» de las secciones anteriores**: solo «cumple» cuenta
+como resuelto por el motor; «parcial» (la prueba hace parte de la solución: entradas
+deducidas, cuentas sobre la salida, barridos de un parámetro, fórmulas del valor pedido),
+«derivado» (la entrada es la respuesta oficial o una instancia elegida por la prueba) y
+«sin motor» no cuentan. Las pruebas «sin revisión a mano» no tienen señales del heurístico,
+pero eso no prueba que cumplan.
+
+- `test_signals_exam_global.py` (27 pruebas): **parcial** 9 (ES-111, ES-112, ES-116, ES-123, ES-127, ES-130, ES-133, ES-134, ES-135); **cumple** 5 (ES-113, ES-114, ES-118, ES-126, ES-132); **derivado** 9 (ES-115, ES-119, ES-120, ES-121, ES-122, ES-124, ES-125, ES-128, ES-136); **sin motor** 1 (ES-131); sin revisión a mano 3 (ES-110, ES-117, ES-129).
+- `test_signals_exam_global2.py` (36 pruebas): **sin motor** 2 (ES-137, ES-163); **cumple** 7 (ES-138, ES-139, ES-143, ES-143A, ES-149, ES-156, ES-161); **parcial** 12 (ES-140, ES-141, ES-146, ES-150, ES-154, ES-155, ES-158, ES-159, ES-160, ES-162, ES-164, ES-165); **derivado** 10 (ES-144, ES-147, ES-148, ES-151, ES-152, ES-166, ES-167, ES-168, ES-169, ES-170); sin revisión a mano 5 (ES-142, ES-145, ES-153, ES-157, ES-171).
+- `test_signals_exam_group_delay_detection.py` (10 pruebas): **cumple** 9 (ES-172, ES-173, ES-174, ES-175, ES-176, ES-177, ES-66, ES-76, ES-178); sin revisión a mano 1 (AUTOCORRELATION).

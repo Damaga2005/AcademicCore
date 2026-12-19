@@ -83,3 +83,18 @@ Fecha de proceso: 2026-12-14. Fuente: 11 PDF de controles/parciales aportados po
   2025 Ej1.7 en parte), símbolos α/td (2022 Ej2.3-6), Sp(f)/rx(f) dibujados.
 - SS-17 seguía **en curso** en esa fecha (cerrado el 2026-12-14 por decisión del usuario; ver nota de cierre en `SIGNALS_EXAMENES_GLOBAL.md`): pendiente lo que aporten siguientes tandas y los
   parciales anteriores de la primera tanda.
+
+## Auditoría estricta de la regla 11 (2026-12-19)
+
+Revisión a mano, prueba a prueba, de si el motor resuelve el ejercicio y la prueba solo
+transcribe enunciado y respuesta oficial (detalle y criterios en
+[`SIGNALS_REGLA11_AUDITORIA.md`](SIGNALS_REGLA11_AUDITORIA.md), generado por
+`python tools/signals_regla11_audit.py --write`). **Esta auditoría corrige a la baja los
+recuentos de «resuelto por el motor» de las secciones anteriores**: solo «cumple» cuenta
+como resuelto por el motor; «parcial» (la prueba hace parte de la solución: entradas
+deducidas, cuentas sobre la salida, barridos de un parámetro, fórmulas del valor pedido),
+«derivado» (la entrada es la respuesta oficial o una instancia elegida por la prueba) y
+«sin motor» no cuentan. Las pruebas «sin revisión a mano» no tienen señales del heurístico,
+pero eso no prueba que cumplan.
+
+- `test_signals_exam_tanda2.py` (24 pruebas): **parcial** 4 (ES-63, ES-73, ES-75, ES-86); **derivado** 2 (ES-67, ES-80); **cumple** 4 (ES-69, ES-72, ES-83, ES-85); sin revisión a mano 14 (ES-64, ES-65, ES-66, ES-68, ES-70, ES-71, ES-74, ES-76, ES-77, ES-78, ES-79, ES-81, ES-82, ES-84).

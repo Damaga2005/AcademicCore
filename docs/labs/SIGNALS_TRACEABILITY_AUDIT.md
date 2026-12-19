@@ -157,3 +157,8 @@ La prueba XML más estricta descubrió un defecto real transversal: numerosos ex
 - parámetros S, carta de Smith, espectrograma, espectro FDM y waterfall BER.
 
 También se ha sustituido una entidad HTML \`&ge;\` por una referencia de carácter XML válida. La regresión ahora parsea los 18 documentos de renderizado ejercitados y comprueba raíz SVG, viewBox, dimensiones positivas y finitud de coordenadas numéricas. Esto no sustituye una inspección visual de clipping, legibilidad, escala ni correspondencia con los datos.
+
+## Regla 11 estricta (2026-12-19)
+
+- **Auditoría estricta de la regla 11 (2026-12-19)**: revisión a mano prueba a prueba en [`SIGNALS_REGLA11_AUDITORIA.md`](SIGNALS_REGLA11_AUDITORIA.md) (herramienta `tools/signals_regla11_audit.py`). De 166 pruebas de examen: 36 cumplen (el motor resuelve y la prueba solo compara), 49 parciales, 27 derivadas, 7 sin motor y 47 sin revisión a mano (sin señales del heurístico, cumplimiento no verificado). Corrige a la baja los recuentos «resuelto por el motor» de las tandas y del corpus global; desglose por fichero al final de cada catálogo `SIGNALS_EXAMENES_*.md`. Acceptance:
+  `test_signals_exam_acceptance.py` (24 pruebas): **parcial** 10 (ES-01, ES-08, ES-09, ES-10, ES-12, ES-13, ES-14, ES-17, ES-23, ES-24); **derivado** 3 (ES-02, ES-11, ES-18); **sin motor** 3 (ES-15, ES-19, ES-20); sin revisión a mano 8 (ES-03, ES-04, ES-05, ES-06, ES-07, ES-16, ES-21, ES-22).

@@ -158,8 +158,8 @@ def test_es44_final_2023q2_eco_fir_y_compensador():
     for n in (40, 41, 42, 43):
         assert y[n] == pytest.approx(-3.0 + 3.0 * math.cos(2.0 * math.pi * n / 4.0), abs=1e-9)
     comp = ReverberatorIIR(a=-0.5, L=10)  # H1(z)=1/(1+0.5 z^-10)=2/(2+z^-10)
-    assert abs(comp.freq_response(0.0)) ** 2 == pytest.approx(4.0 / 9.0)
-    assert abs(comp.freq_response(0.25)) ** 2 == pytest.approx(4.0)
+    assert comp.mag_squared(0.0) == pytest.approx(4.0 / 9.0)
+    assert comp.mag_squared(0.25) == pytest.approx(4.0)
     z = comp.process(y)
     assert max(abs(z[i] - x[i]) for i in range(60, 80)) < 1e-4
 
@@ -254,8 +254,8 @@ def test_es49_final_2024q1_sistema_01n_salidas_y_z():
     assert ext.min_F == pytest.approx(0.5)
     assert ext.min_magnitude == pytest.approx(1.0 / 1.1)
     for F in (0.0, 0.25, 0.5, 0.13):
-        H = tz.evaluate_z(cmath.exp(complex(0.0, 2.0 * math.pi * F)))
-        assert abs(H) ** 2 == pytest.approx(1.0 / (1.01 - 0.2 * math.cos(2.0 * math.pi * F)), abs=1e-9)
+        H = tz.response_at(F).value
+        assert tz.response_at(F).mag_squared == pytest.approx(1.0 / (1.01 - 0.2 * math.cos(2.0 * math.pi * F)), abs=1e-9)
         H1mF = tz.evaluate_z(cmath.exp(complex(0.0, 2.0 * math.pi * (1.0 - F))))
         assert (H + H1mF).imag == pytest.approx(0.0, abs=1e-12)
     y_alt = tz.filter([(-1.0) ** n for n in range(40)])
@@ -373,9 +373,10 @@ def test_es54_final_2022_canal_exponencial_db_y_duracion():
     tf = TransferFunctionS(num=[10.0], den=[10.0, 1.0])  # 10/(10s+1)
     assert tf.evaluate_s(0j) == pytest.approx(10.0, abs=1e-12)
     assert Svc.calculate_db(10.0).db_amplitude == pytest.approx(20.0)
-    H = tf.evaluate_s(complex(0.0, 2.0 * math.pi * 0.2))
-    assert abs(H) == pytest.approx(0.7933, abs=1e-4)
-    assert math.degrees(cmath.phase(H)) == pytest.approx(-85.45, abs=0.1)  # -1.4914 rad
+    H = tf.response_at_hz(0.2)  # f = 0.2 Hz del enunciado
+    assert H.magnitude == pytest.approx(0.7933, abs=1e-4)
+    assert H.phase_rad == pytest.approx(-1.4914, abs=1e-4)  # fase oficial en rad
+    assert H.gain_db == pytest.approx(-2.0, abs=0.05)  # -2 dB ref 1 (oficial)
 
 
 # --------------------------------------------------------------------- 2020-01-10
