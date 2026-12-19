@@ -1,7 +1,7 @@
 """Widget de espectrograma tiempo-frecuencia y su exportador SVG."""
 from __future__ import annotations
 from typing import List, Optional, Sequence
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import (
     QBrush,
     QColor,
@@ -35,8 +35,46 @@ class SpectrogramPlotWidget(QWidget):
         self.freqs: List[float] = []
         self.matrix_db: List[List[float]] = []  # shape: [n_freqs, n_times]
         self.colormap = "inferno"
+        # §19.3: visible frequency range (None = all bins), linkable with
+        # other frequency axes through plot_interaction.AxisLink.
+        self.view_f: Optional[tuple] = None
         self.setMinimumHeight(200)
         self.setAccessibleName(title)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+
+    #: emitted with the new frequency view (or None on reset) after a user zoom/pan
+    f_view_changed = Signal(object)
+
+    def full_f_range(self):
+        return _cell_edges(list(self.freqs)) if self.freqs else (0.0, 1.0)
+
+    def current_f_range(self):
+        return self.view_f or self.full_f_range()
+
+    def set_freq_view(self, r, notify: bool = False) -> None:
+        """Show frequencies in ``r`` = (lo, hi) Hz (None = all bins)."""
+        self.view_f = None if r is None else (float(r[0]), float(r[1]))
+        self.update()
+        if notify:
+            self.f_view_changed.emit(self.view_f)
+
+    def keyPressEvent(self, ev) -> None:  # noqa: N802
+        from academic_core.ui.plot_interaction import PAN_FRACTION, ZOOM_FACTOR, pan_range, zoom_range
+
+        k = ev.key()
+        if not self.freqs:
+            return super().keyPressEvent(ev)
+        if k in (Qt.Key.Key_Plus, Qt.Key.Key_Equal):
+            self.set_freq_view(zoom_range(self.current_f_range(), ZOOM_FACTOR), notify=True)
+        elif k == Qt.Key.Key_Minus:
+            self.set_freq_view(zoom_range(self.current_f_range(), 1.0 / ZOOM_FACTOR), notify=True)
+        elif k == Qt.Key.Key_0:
+            self.set_freq_view(None, notify=True)
+        elif k in (Qt.Key.Key_Up, Qt.Key.Key_Down):
+            frac = PAN_FRACTION if k == Qt.Key.Key_Up else -PAN_FRACTION
+            self.set_freq_view(pan_range(self.current_f_range(), frac), notify=True)
+        else:
+            super().keyPressEvent(ev)
 
     def set_colormap(self, name: str) -> None:
         """Select the heat-map colours: ``inferno`` (default), ``viridis`` or ``grises``."""
@@ -57,6 +95,10 @@ class SpectrogramPlotWidget(QWidget):
         # Orientation via the shared rule (square matrices are canonical
         # [n_freqs][n_times]); inconsistent shapes show "Sin datos".
         self.matrix_db = orient_spectrogram(self.times, self.freqs, matrix_db, layout) or []
+        reset = self.view_f is not None
+        self.view_f = None
+        if reset:
+            self.f_view_changed.emit(None)
         self.update()
 
     def paintEvent(self, _event) -> None:  # noqa: N802
@@ -124,18 +166,31 @@ class SpectrogramPlotWidget(QWidget):
                 # Lowest frequency at the bottom row
                 img.setPixelColor(col_idx, n_f - 1 - rank, colr)
 
-        p.drawImage(plot, img)
+        # Frequency view: the full image spans the cell edges [f_lo, f_hi];
+        # it is placed so the view range fills the plot, clipped to it.
+        f_full_lo, f_full_hi = _cell_edges(list(self.freqs))
+        fv_lo, fv_hi = self.current_f_range()
+        k_f = plot.height() / max(1e-300, fv_hi - fv_lo)
+        img_rect = QRectF(plot.left(), plot.bottom() - (f_full_hi - fv_lo) * k_f,
+                          plot.width(), (f_full_hi - f_full_lo) * k_f)
+        p.save()
+        p.setClipRect(plot)
+        p.drawImage(img_rect, img)
+        p.restore()
 
         p.setPen(QPen(QColor(tk.hairline), 1))
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawRect(plot)
 
         # Cell-edge axis maps: each bin centre lies under its label.
-        f_lo, f_hi = _cell_edges(list(self.freqs))
+        f_lo, f_hi = fv_lo, fv_hi
         t_lo, t_hi = _cell_edges(list(self.times))
 
         p.setFont(QFont(p.font().family(), 7))
-        for f_val in nice_ticks(min(self.freqs), max(self.freqs), 4):
+        tick_lo, tick_hi = ((min(self.freqs), max(self.freqs)) if self.view_f is None else (fv_lo, fv_hi))
+        for f_val in nice_ticks(tick_lo, tick_hi, 4):
+            if not (fv_lo - 1e-9 * (fv_hi - fv_lo) <= f_val <= fv_hi + 1e-9 * (fv_hi - fv_lo)):
+                continue
             yp = plot.bottom() - (f_val - f_lo) / max(1e-300, f_hi - f_lo) * plot.height()
             p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
             p.drawLine(QPointF(plot.left(), yp), QPointF(plot.right(), yp))

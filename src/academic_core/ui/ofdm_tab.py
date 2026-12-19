@@ -84,7 +84,9 @@ class OfdmTabMixin:
             wave = self.svc.ofdm_modulate(syms, 4)
             mags = [abs(v) for v in wave[:256]]
             self.plot_ofdm.set_discrete_series("|wave|", list(range(len(mags))), mags)
-            self.plot_ofdm_iq.set_spec(iq_time_spec(wave[:256]))
+            self.plot_ofdm.set_status("4 símbolos × 16 subport. QPSK, semilla 2 · CP 4 · primeras 256 muestras")
+            self.plot_ofdm_iq.set_spec(iq_time_spec(
+                wave[:256], status="4 símbolos × 16 subport. QPSK, semilla 2 · CP 4 · primeras 256 muestras"))
             snrs = snr_grid(0.0, 30.0, 5.0)
             bers = [self.svc.simulate_ofdm_ber(kind=kind, n_sub=64, cp_len=16, channel_taps=[1.0, 0.4j, 0.2],
                                                snr_db=v, n_symbols=40, seed=5, csi=csi).ber for v in snrs]

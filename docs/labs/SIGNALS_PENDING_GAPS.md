@@ -1,6 +1,6 @@
 # Registro consolidado de pendientes — SignalsLab
 
-**Corte documental:** 2026-12-18 (SIG-GAP-01/02 actualizados).  
+**Corte documental:** 2026-12-19 (SIG-GAP-01/02 actualizados).  
 **Base de auditoría:** `main` en `fec4f921821d69689ed9a13e2e6f5e0c64f2279b`; seguimiento de auditoría/renderers en `audit/signals-traceability`.  
 **Fuentes:** [SIGNALS_LAB.md](SIGNALS_LAB.md) §§34–41, [SIGNALS_COVERAGE_MATRIX.md](SIGNALS_COVERAGE_MATRIX.md), [SIGNALS_TRACEABILITY_AUDIT.md](SIGNALS_TRACEABILITY_AUDIT.md), [SIGNALS_LAB_README.md](SIGNALS_LAB_README.md), [SIGNALS_LAB_AUDIT_2026-12-11.md](SIGNALS_LAB_AUDIT_2026-12-11.md).
 
@@ -16,7 +16,7 @@ Las fases SG-18…SG-25 aparecen como implementadas en el alcance declarado en `
 
 ### SIG-GAP-01 — Auditoría de fidelidad visual por requisito
 
-**Estado (2026-12-18): VERIFICADO en los casos nombrados para cada punto de la lista de este hueco, con los residuales explícitos de abajo.** No es una certificación universal de todas las gráficas posibles. Detalle, comandos y recuentos en [SIGNALS_RENDERER_AUDIT.md](SIGNALS_RENDERER_AUDIT.md).
+**Estado (2026-12-19): VERIFICADO en los casos nombrados para cada punto de la lista de este hueco, con los residuales explícitos de abajo.** No es una certificación universal de todas las gráficas posibles. Detalle, comandos y recuentos en [SIGNALS_RENDERER_AUDIT.md](SIGNALS_RENDERER_AUDIT.md).
 
 Lista del hueco → evidencia:
 
@@ -39,8 +39,11 @@ Lista del hueco → evidencia:
 | Recorte, leyendas, escalas, ticks, legibilidad, precisión | todos | contrato SVG, leyendas con trazos distintos, décadas en log, regresión de rótulos tapados y de eje micro |
 | Claro/oscuro y accesibilidad | todos | 8 variantes; contraste WCAG de tokens; nombres y descripciones accesibles |
 | Contraste renderer ↔ datos estructurados | 23 tipos de widget, 18 exportadores | inversión de etiquetas en widgets y exportadores |
-| Exportación vectorial | 23 tipos / 38 instancias | «Exportar SVG…» en la UI; SVG válido en Qt y Chromium |
-| Comparación sincronizada con datos reproducibles | curvas superpuestas en los mismos ejes (FIR vs IIR, NLMS vs RLS, simulación vs teoría, histograma vs pdf) con semilla en el estado | tests de cada curva |
+| Exportación vectorial | 23 tipos / 40 instancias | «Exportar SVG…» en la UI; SVG válido en Qt, Chromium y Cairo, con tamaño físico de 1 px CSS por px del widget; además PNG 2×, CSV con procedencia y tabla de valores |
+| Comparación sincronizada con datos reproducibles | curvas superpuestas en los mismos ejes (FIR vs IIR, NLMS vs RLS, simulación vs teoría, histograma vs pdf) con semilla en el estado; eje f de la PSD ↔ espectrograma enlazados (pestaña 5) | tests de cada curva; `test_signals_plot_interaction.py` (sincronía y reinicio) |
+| Interacción §19.3 | XY (zoom/desplazamiento x, cursores A/B con Δ), espectrograma (zoom f), convolución animada (pestaña 3) | `test_signals_plot_interaction.py`, `test_signals_convolution_animation.py` (fotogramas vs `numpy.convolve`) |
+| Tabla de valores §19.7 | los 23 tipos («Tabla de valores…», navegable por teclado) | `test_signals_plot_data_tables.py`, `test_signals_plot_accessibility_tree.py` (árbol QAccessible) |
+| Áreas sombreadas | ROC e histograma | `test_signals_plot_provenance_and_fill.py` |
 
 Defectos reales encontrados y corregidos en esta rama (con test de regresión):
 - Motor: `from_tf` descartaba ceros (τ_g FIR = 0); τ_g por derivación numérica con picos; raíces múltiples en el círculo unidad perturbadas.
@@ -54,33 +57,34 @@ Defectos reales encontrados y corregidos en esta rama (con test de regresión):
 - Rótulos de referencia tapados.
 - Más los de la tabla anterior: Gibbs, Smith, parámetros S, stem, cuantizador, enlace, muestreo, armónicos, DTMF y radar.
 
+Cerrados en esta rama desde el corte anterior (con tests): interacción §19.3 en XY y espectrograma, sincronía PSD↔espectrograma, animación de la convolución, exportación PNG/CSV, tabla navegable con árbol de accesibilidad, foco de teclado en todas las gráficas, sombreado de ROC e histograma, parámetros y semilla en las stem de las pestañas 13–17, barrido de DPI.
+
 Residuales (no cerrados; ver SIGNALS_RENDERER_AUDIT.md §6):
-- Interacción §19.3: zoom, cursores, marcadores, animación, exportación PNG/CSV y sincronización de ejes entre vistas.
-- Tabla de valores navegable (§19.7) y prueba con lector de pantalla real.
-- Áreas sombreadas en ROC e histogramas.
-- Eje x simbólico en el ojo.
-- Gráficas stem heredadas de las pestañas 13–17 sin semilla ni parámetros visibles.
-- DPI.
-- Regla 11 sin casos oficiales para τ_g, superficie de error e histograma.
+- Locución de un lector de pantalla real (solo se verifica el árbol QAccessible).
+- Zoom en el eje y; interacción en los 21 widgets heredados (solo exportación y tabla).
+- Animación solo de la convolución.
+- Eje x simbólico en el ojo; viridis aproximado.
+- Regla 11 sin casos oficiales para τ_g, superficie de error, histograma y fotogramas de convolución.
 - CI no observada.
 
 ### SIG-GAP-02 — Certificación visual SVG/renderer
 
-**Estado (2026-12-18): VERIFICADO para los 18 exportadores y los 23 tipos de widget en los casos, tamaños y consumidores nombrados; no es una certificación universal.** Ver [SIGNALS_RENDERER_AUDIT.md](SIGNALS_RENDERER_AUDIT.md) §§3–5.
+**Estado (2026-12-19): VERIFICADO para los 18 exportadores y los 23 tipos de widget en los casos, tamaños y consumidores nombrados; no es una certificación universal.** Ver [SIGNALS_RENDERER_AUDIT.md](SIGNALS_RENDERER_AUDIT.md) §§3–5.
 
 Hecho, con evidencia:
 - Contrato de documento: XML, viewBox, atributos finitos, nada fuera del lienzo, referencias resueltas, escape de texto y entradas degeneradas.
 - Fidelidad de datos de exportadores y widgets: las marcas se invierten a través de las etiquetas de los ejes y se comparan con oráculos independientes (forma cerrada o motor).
-- Consumidores: Qt `QSvgRenderer`, Chromium (con comprobación del recorte y de los SVG exportados desde la UI) y el lector de los tests sobre la salida de `QSvgGenerator`.
+- Consumidores: Qt `QSvgRenderer`, Chromium (con comprobación del recorte y de los SVG exportados desde la UI), Cairo (CairoSVG 2.9.1, instalado localmente y no en los requisitos) y el lector de los tests sobre la salida de `QSvgGenerator`.
+- DPI: 23 widgets a 1,5/2/3, alineación 0 px y control negativo; Cairo ×2/×3.
+- Defecto corregido: el SVG de la UI salía 4/3 más grande fuera de Qt (mm a 72 ppp).
 - Geometría: ejes hacia arriba/derecha, escala igual donde se exige (plano Z, constelación, Smith, superficie de error).
 - Tamaños: 3 por widget y por exportador.
 - Temas: 8 variantes.
-- Mutación: 74 mutantes en 4 lotes; 73 muertos y 1 equivalente.
+- Mutación: 110 mutantes en 6 lotes; 109 muertos y 1 equivalente.
 - Defecto de portabilidad corregido: `rgba()` se pintaba negro en Qt.
 
 Sigue pendiente:
 - Otros consumidores: Firefox, Inkscape, PDF/LaTeX.
-- DPI.
 - Qt ignora `clipPath` (SVG Tiny 1.2): es una limitación del consumidor, documentada.
 - Ejecución en CI.
 
@@ -151,12 +155,13 @@ Rama `claude/modest-heisenberg-2ash32` (2026-12-18), con ejecución local y sin 
 - Inversión de etiquetas en los widgets.
 - Mapas de color del espectrograma.
 - τ_g exacto en el motor.
+- Tablas de valores, PNG/CSV, zoom/cursores/sincronía, convolución animada, consumidor Cairo, DPI, sombreado y procedencia en las stem (2026-12-19; suite local: 1526 tests, 0 fallos).
 
 Comandos y recuentos en [SIGNALS_RENDERER_AUDIT.md](SIGNALS_RENDERER_AUDIT.md) §5.
 
 ## 4. Orden recomendado
 
-1. SIG-GAP-01/02, residuales: interacción §19.3, tabla navegable y lector de pantalla (§19.7), áreas sombreadas ROC/histograma, CI y otros consumidores (ver SIGNALS_RENDERER_AUDIT.md §6).
+1. SIG-GAP-01/02, residuales: CI, lector de pantalla real, zoom en y, animaciones restantes y otros consumidores (ver SIGNALS_RENDERER_AUDIT.md §6).
 2. SIG-GAP-03: fijar pestañas y reconciliar la documentación/UI.
 3. SIG-GAP-04/05: completar oráculos, corpus y reproducibilidad.
 4. SIG-GAP-06: límites de conformidad multimedia.

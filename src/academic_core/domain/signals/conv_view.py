@@ -269,3 +269,70 @@ def periodic_rect_autocorrelation(
             total_overlap += max(0.0, hi - lo)
         out.append(amplitude * amplitude * total_overlap / period)
     return out
+
+# ---------------------------------------------------------------------------
+# Animated convolution frames (§19.2 "Convolución animada", SIG-GAP-01,
+# 2026-12-18)
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class ConvolutionFrame:
+    """One step ``n`` of y[n] = Σ_k x[k] h[n−k] (the sliding-sum picture).
+
+    ``k`` spans the union of the supports of x[k] and h[n−k]; ``x_k``,
+    ``h_flip`` (= h[n−k]) and ``product`` are aligned with it (0 outside each
+    support). ``y_partial`` holds y[m] for m = n_ini … n (the output drawn so
+    far) and ``y_n`` = Σ product.
+    """
+
+    n: int
+    k: Tuple[int, ...]
+    x_k: Tuple[float, ...]
+    h_flip: Tuple[float, ...]
+    product: Tuple[float, ...]
+    y_n: float
+    n_out: Tuple[int, ...]
+    y_partial: Tuple[float, ...]
+    breakpoints: Tuple[int, ...]  # n where the overlap starts/ends changing regime
+
+
+def convolution_frames(x_vals: Sequence[float], h_vals: Sequence[float],
+                       x_origin: int = 0, h_origin: int = 0) -> List[ConvolutionFrame]:
+    """All frames n = n_ini … n_fin of the linear convolution of finite
+    real sequences ``x`` (starting at ``x_origin``) and ``h`` (``h_origin``).
+
+    Breakpoints are the n at which an edge of h[n−k] crosses an edge of
+    x[k]: n_ini, n_ini + min(Lx, Lh) − 1, n_ini + max(Lx, Lh) − 1, n_fin.
+    """
+    xs = [float(v) for v in x_vals]
+    hs = [float(v) for v in h_vals]
+    if not xs or not hs:
+        raise SignalsError(SignalsStatus.INVALID, "x y h deben tener al menos una muestra")
+    if not all(v == v and abs(v) != float("inf") for v in xs + hs):
+        raise SignalsError(SignalsStatus.INVALID, "x y h deben ser finitas")
+    lx, lh = len(xs), len(hs)
+    n_ini, n_fin, _ = linear_conv_bounds(int(x_origin), lx, int(h_origin), lh)
+    bps = tuple(sorted({n_ini, n_ini + min(lx, lh) - 1, n_ini + max(lx, lh) - 1, n_fin}))
+
+    def x_at(k: int) -> float:
+        i = k - x_origin
+        return xs[i] if 0 <= i < lx else 0.0
+
+    def h_at(m: int) -> float:
+        i = m - h_origin
+        return hs[i] if 0 <= i < lh else 0.0
+
+    frames: List[ConvolutionFrame] = []
+    y_hist: List[float] = []
+    for n in range(n_ini, n_fin + 1):
+        k_lo = min(x_origin, n - (h_origin + lh - 1))
+        k_hi = max(x_origin + lx - 1, n - h_origin)
+        ks = tuple(range(k_lo, k_hi + 1))
+        xk = tuple(x_at(k) for k in ks)
+        hf = tuple(h_at(n - k) for k in ks)
+        prod = tuple(a * b for a, b in zip(xk, hf))
+        y_n = float(sum(prod))
+        y_hist.append(y_n)
+        frames.append(ConvolutionFrame(n, ks, xk, hf, prod, y_n,
+                                       tuple(range(n_ini, n + 1)), tuple(y_hist), bps))
+    return frames

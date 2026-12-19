@@ -79,6 +79,8 @@ class SyncSensorsTabMixin:
             sensor_sigs = [delayed(p) for p in positions]
             y = self.svc.delay_and_sum_beamform(sensor_sigs, positions, ang, wave_speed, dt)
             self.plot_sync.set_discrete_series("DAS", list(range(256)), y[:256])
+            self.plot_sync.set_status(
+                f"DAS, 4 sensores (cuadrado 0,5 m), c=343 m/s, fs 8000 Hz, θ={angle_deg:g}° · seno 440 Hz, 256 muestras")
             from academic_core.domain.signals.fixed_point_dsp import FixedPointFormat
 
             fmt = FixedPointFormat(16, 14)

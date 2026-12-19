@@ -68,6 +68,8 @@ class TransformsTabMixin:
             dct_sig = self.svc.dct_transform(sig[:64])
             lpc = self.svc.lpc_encode(sig, 4)
             self.plot_transforms.set_discrete_series("DWT", list(range(len(coeffs))), coeffs)
+            self.plot_transforms.set_status(
+                f"{wavelet}, {levels} niveles · x = sen 440 Hz + 0,5·sen 880 Hz · 512 muestras, fs 8000 Hz")
             self.txt_transforms_res.setHtml(
                 "<b>Wavelet " + html.escape(wavelet) + "</b> niveles=" + html.escape(str(levels)) + ", error max de reconstruccion=" + html.escape(f"{err_max:.2e}") + "<br/>"
                 + "<b>Imagen DCT</b>: PSNR=" + html.escape(f"{comp.psnr_db:.2f}") + " dB, ratio=" + html.escape(f"{comp.compression_ratio:.1f}") + "x, bytes estimados=" + html.escape(str(comp.estimated_bytes)) + "<br/>"

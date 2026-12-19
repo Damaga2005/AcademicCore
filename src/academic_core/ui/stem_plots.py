@@ -31,8 +31,17 @@ class StemPlotWidget(QWidget):
         self.title = title
         self.series: List[Tuple[str, List[int], List[float], QColor]] = []
         self.envelope_curve: Optional[Tuple[List[float], List[float]]] = None
+        self.status = ""
         self.setMinimumHeight(180)
         self.setAccessibleName(title)
+
+    def set_status(self, status: str) -> None:
+        """Generation parameters (fs, lengths, seed…) shown in the header,
+        tooltip and accessible description, for reproducibility (§19, SIG-GAP-01)."""
+        self.status = str(status)
+        self.setToolTip(self.status)
+        self.setAccessibleDescription(f"Gráfica de secuencias discretas. Parámetros: {self.status}." if self.status else "")
+        self.update()
 
     def set_discrete_series(
         self,
@@ -74,7 +83,7 @@ class StemPlotWidget(QWidget):
         p.setPen(QPen(QColor(tk.hairline), 1))
         p.drawRoundedRect(QRectF(0.5, 0.5, w - 1.0, h - 1.0), 6, 6)
 
-        ml, mr, mt, mb = 48, 20, 30, 26
+        ml, mr, mt, mb = 48, 20, (42 if self.status else 30), 26
         plot = QRectF(ml, mt, w - ml - mr, h - mt - mb)
 
         # Inner Plot Canvas (Double-Bezel Architecture)
@@ -85,7 +94,13 @@ class StemPlotWidget(QWidget):
         # Header Title
         p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
         p.setPen(QColor(tk.ink))
-        p.drawText(QRectF(12, 8, w - 24, 18), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+        p.drawText(QRectF(12, 8, w - 24, 18), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+                   p.fontMetrics().elidedText(self.title, Qt.TextElideMode.ElideRight, int(w - 24)))
+        if self.status:  # own line, full width (the seed must stay visible)
+            p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
+            p.setPen(QColor(tk.accent_text))
+            p.drawText(QRectF(12, 25, w - 24, 14), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+                       p.fontMetrics().elidedText(self.status, Qt.TextElideMode.ElideRight, int(w - 24)))
 
         if not self.series:
             p.setPen(QColor(tk.secondary))

@@ -84,6 +84,16 @@ class RadarTabMixin:
         # §19 (SIG-GAP-01): Welch PSD of the received echo.
         self.plot_radar_psd = XYCurvePlotWidget("PSD del eco recibido (Welch)")
         self.graph_tabs_radar.addTab(self.plot_radar_psd, "PSD Welch")
+        # §19.3 (SIG-GAP-01): synchronised frequency axes (PSD f ↔ spectrogram f, both Hz).
+        from academic_core.ui.plot_interaction import AxisLink
+
+        self.radar_f_link = AxisLink()
+        self.radar_f_link.add(self.plot_radar_psd, self.plot_radar_psd.set_x_view)
+        self.radar_f_link.add(self.plot_spectrogram, self.plot_spectrogram.set_freq_view)
+        self.plot_radar_psd.x_view_changed.connect(
+            lambda r: self.radar_f_link.changed(self.plot_radar_psd, r))
+        self.plot_spectrogram.f_view_changed.connect(
+            lambda r: self.radar_f_link.changed(self.plot_spectrogram, r))
 
         self.txt_radar_res = QTextBrowser()
         right_splitter.addWidget(self.graph_tabs_radar)

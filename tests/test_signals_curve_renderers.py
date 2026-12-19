@@ -685,3 +685,20 @@ def test_panel_wires_histogram_surface_and_operating_point(panel):
     assert hist.series[0].name.startswith("Histograma") and "semilla 12345" in hist.status
     surf = panel.plot_wiener_surface.spec
     assert surf.equal_aspect and any(s.name == "Trayectoria LMS" for s in surf.series)
+
+
+def test_ui_svg_physical_size_is_one_css_px_per_widget_px(qapp):
+    """Regression (found with the Cairo consumer): QSvgGenerator wrote
+    width/height in mm at 72 dpi, so SVG/CSS consumers (96 px/in) showed the
+    exported plot 4/3 too large."""
+    from PySide6.QtCore import QSize
+    from academic_core.ui.plot_svg_export import widget_to_svg
+    from academic_core.ui.xy_curve_plots import XYCurvePlotWidget
+
+    w = XYCurvePlotWidget("t")
+    root = ET.fromstring(widget_to_svg(w, QSize(560, 300)).encode("utf-8"))
+    vb = [float(v) for v in root.get("viewBox").split()]
+    for attr, n in (("width", vb[2]), ("height", vb[3])):
+        v = root.get(attr)
+        assert v.endswith("mm")
+        assert abs(float(v[:-2]) / 25.4 * 96.0 - n) < 0.05, (attr, v, n)

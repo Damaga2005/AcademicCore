@@ -78,6 +78,8 @@ class StochasticTabMixin:
             self.plot_stochastic.set_discrete_series("AR(1)", list(range(len(series))), series)
             self.plot_stochastic.add_series("r teoria", scene.autocorr_lags, scene.autocorr_theory)
             self.plot_stochastic.add_series("r sesgada", scene.autocorr_lags, scene.autocorr_biased)
+            self.plot_stochastic.set_status(
+                f"AR(1) a={a:g}, σ_w=1 · 200 muestras, semilla 12345 · r[k]: 8192 muestras, retardo ≤ 10")
             pfa_grid = [10 ** (-4 + 4 * k / 40) for k in range(40)] + [0.5 + 0.49 * k / 10 for k in range(1, 11)]
             roc = self.svc.roc_binary([0.0] * 8, [1.0] * 8, sigma, sorted(set(pfa_grid)))
             self.plot_stochastic_roc.set_spec(roc_operating_point(roc_curve_spec(

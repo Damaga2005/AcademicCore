@@ -162,7 +162,8 @@ class FilterDesignTabMixin:
             f_iir, gd_iir, _ = self.svc.group_delay(iir_res.b_poly, iir_res.a_poly, num_points=256)
             self.plot_group_delay.set_spec(group_delay_spec(
                 {f"FIR Hamming (L={fir_res.length_L})": (f_fir, gd_fir),
-                 f"IIR Butterworth (M={iir_res.order_M})": (f_iir, gd_iir)}))
+                 f"IIR Butterworth (M={iir_res.order_M})": (f_iir, gd_iir)},
+                status=f"plantilla Fp={fp:g}, Fa={fa:g}, ap={ap:g} dB, aa={aa:g} dB · 256 frecuencias"))
 
         if hasattr(self, "plot_window_spec"):
             L_win = max(1, fir_res.length_L)

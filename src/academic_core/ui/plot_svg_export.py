@@ -20,6 +20,11 @@ from PySide6.QtSvg import QSvgGenerator
 from PySide6.QtWidgets import QFileDialog, QWidget
 
 EXPORT_ACTION_TEXT = "Exportar SVG…"
+PNG_ACTION_TEXT = "Exportar PNG…"
+CSV_ACTION_TEXT = "Exportar CSV…"
+TABLE_ACTION_TEXT = "Tabla de valores…"
+#: context actions installed on every plot widget, in menu order
+PLOT_ACTION_TEXTS = (EXPORT_ACTION_TEXT, PNG_ACTION_TEXT, CSV_ACTION_TEXT, TABLE_ACTION_TEXT)
 
 
 def plot_widget_types() -> Tuple[Type[QWidget], ...]:
@@ -61,6 +66,10 @@ def widget_to_svg(widget: QWidget, size: Optional[QSize] = None) -> str:
         gen = QSvgGenerator()
         gen.setOutputDevice(buf)
         gen.setSize(sz)
+        # Qt writes width/height in mm from this resolution (default 72 dpi);
+        # SVG/CSS consumers map mm at 96 px/in, so 72 made every export 4/3
+        # too large outside Qt (found with Cairo). 96 → 1 widget px = 1 CSS px.
+        gen.setResolution(96)
         gen.setViewBox(QRect(0, 0, sz.width(), sz.height()))
         gen.setTitle(widget.accessibleName() or widget.objectName() or type(widget).__name__)
         gen.setDescription("AcademicCore · SignalsLab")
@@ -86,21 +95,59 @@ def _ask_and_save(widget: QWidget) -> None:
         save_widget_svg(widget, path)
 
 
-def install_svg_export(root: QWidget) -> List[QWidget]:
-    """Add the «Exportar SVG…» context action to every plot widget under ``root``.
+def _ask_and_save_as(widget: QWidget, title: str, default: str, filt: str, ext: str, saver) -> None:
+    path, _ = QFileDialog.getSaveFileName(widget, title, default, filt)
+    if path:
+        if not path.lower().endswith(ext):
+            path += ext
+        saver(widget, path)
 
-    Idempotent. Returns the widgets that carry the action.
+
+def open_value_table(widget: QWidget):
+    """Show the navigable value table of ``widget`` (non-modal); returns the dialog."""
+    from academic_core.ui.plot_data_tables import ValueTableDialog
+
+    dlg = ValueTableDialog(widget)
+    dlg.show()
+    return dlg
+
+
+def _plot_actions(w: QWidget):
+    from academic_core.ui.plot_data_tables import save_widget_csv, save_widget_png
+
+    return (
+        (EXPORT_ACTION_TEXT, "export_svg_action", lambda: _ask_and_save(w)),
+        (PNG_ACTION_TEXT, "export_png_action",
+         lambda: _ask_and_save_as(w, PNG_ACTION_TEXT, "grafica.png", "PNG (*.png)", ".png", save_widget_png)),
+        (CSV_ACTION_TEXT, "export_csv_action",
+         lambda: _ask_and_save_as(w, CSV_ACTION_TEXT, "grafica.csv", "CSV (*.csv)", ".csv", save_widget_csv)),
+        (TABLE_ACTION_TEXT, "value_table_action", lambda: open_value_table(w)),
+    )
+
+
+def install_svg_export(root: QWidget) -> List[QWidget]:
+    """Add the plot context actions (SVG, PNG, CSV, value table) to every
+    plot widget under ``root``.
+
+    Idempotent. Returns the widgets that carry the actions.
     """
     types = plot_widget_types()
     found = [w for w in root.findChildren(QWidget) if isinstance(w, types)]
     for w in found:
-        if any(a.text() == EXPORT_ACTION_TEXT for a in w.actions()):
-            continue
-        act = QAction(EXPORT_ACTION_TEXT, w)
-        act.setObjectName("export_svg_action")
-        act.triggered.connect(lambda _checked=False, ww=w: _ask_and_save(ww))
-        w.addAction(act)
+        have = {a.text() for a in w.actions()}
+        for text, name, fn in _plot_actions(w):
+            if text in have:
+                continue
+            act = QAction(text, w)
+            act.setObjectName(name)
+            act.triggered.connect(lambda _checked=False, f=fn: f())
+            w.addAction(act)
         w.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
+        # keyboard users reach the context menu (Menu key / Shift+F10) only
+        # on a focusable widget
+        if w.focusPolicy() == Qt.FocusPolicy.NoFocus:
+            w.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         if not w.accessibleDescription():
-            w.setAccessibleDescription(f"Gráfica. Menú contextual: «{EXPORT_ACTION_TEXT}» guarda la vista como SVG.")
+            w.setAccessibleDescription(
+                "Gráfica. Menú contextual: exportar SVG, PNG o CSV y tabla de valores navegable.")
     return found

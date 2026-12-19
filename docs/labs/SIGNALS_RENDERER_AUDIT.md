@@ -10,13 +10,17 @@
 | Elemento | Recuento | Fuente del inventario |
 |---|---:|---|
 | Pestañas SignalsLab | 17 | `ui/signals_lab.py` (`addTab` 1…17) |
-| Instancias de widgets de gráfica en las pestañas | 38 | `grep "= …Widget(" ui/*_tab.py` (§2) |
+| Instancias de widgets de gráfica en las pestañas | 40 | `grep "= …Widget(" ui/*_tab.py` (§2) |
 | Tipos (clases) de widget de gráfica | 23 | `plot_svg_export.plot_widget_types()`; los 23 están en `CASE_NAMES` de `tests/test_signals_widget_render_audit.py` (el test falla si no son 23) |
 | Exportadores SVG `export_*_svg` | 18 | 17 en `ui/*_plots.py` + `export_xy_curves_svg` (`ui/xy_curve_plots.py`); todos en `CONSUMER_CASES` de `tests/test_signals_svg_renderer_contract.py` (el test falla si no son 18) |
-| Exportación SVG desde la UI | 23 tipos / 38 instancias | `plot_svg_export.install_svg_export(panel)`: acción de menú contextual «Exportar SVG…» en cada widget de gráfica; graba el `paintEvent` real con `QSvgGenerator` |
+| Exportación SVG desde la UI | 23 tipos / 40 instancias | `plot_svg_export.install_svg_export(panel)`: acción de menú contextual «Exportar SVG…» en cada widget de gráfica; graba el `paintEvent` real con `QSvgGenerator` |
 | Variantes de tema | 8 | `theme.VARIANTES`: claro/oscuro × contraste normal/alto × visión normal/daltonismo |
-| Consumidores SVG probados | 3 | Qt `QSvgRenderer` (SVG Tiny 1.2), Chromium headless (SVG 1.1) y el lector SVG propio de los tests (inversión de etiquetas sobre la salida de `QSvgGenerator`) |
+| Consumidores SVG probados | 4 | Qt `QSvgRenderer` (SVG Tiny 1.2), Chromium headless (Skia), Cairo vía CairoSVG 2.9.1 y el lector SVG propio de los tests (inversión de etiquetas sobre la salida de `QSvgGenerator`) |
 | Mapas de color del espectrograma | 3 | `signals_plot_common.SPECTROGRAM_COLORMAPS`: inferno (por defecto), viridis, grises; selector en la pestaña 5 |
+| Acciones de cada gráfica (menú contextual, también por teclado) | 4 | `plot_svg_export.PLOT_ACTION_TEXTS`: «Exportar SVG…», «Exportar PNG…» (2×), «Exportar CSV…» (precisión completa, cabecera con parámetros/semilla), «Tabla de valores…» (tabla navegable) |
+| Adaptadores de tabla de valores | 23 | `plot_data_tables.ADAPTERS`, uno por tipo de widget; leen el estado guardado por `set_*` |
+| Interacción §19.3 | XY y espectrograma | `plot_interaction`: zoom/desplazamiento (teclado `+ − 0 ←→`, rueda), cursores A/B con Δx/Δy (clic, Mayús+clic, teclas `A B , .`), `AxisLink`; pestaña 5: eje f de la PSD ↔ eje f del espectrograma |
+| Animación | convolución (pestaña 3) | `conv_view.convolution_frames` (motor) + `plot_animation.FrameAnimator` (Reproducir/Pausa/Paso) + `convolution_animation_specs` |
 
 **Cambio de alcance respecto al corte anterior:** antes ninguna pestaña llamaba a los exportadores (no había ruta de exportación vectorial para el usuario). Ahora `SignalsLabPanel._init_ui` instala la acción «Exportar SVG…» en todos los widgets de gráfica (`self.svg_export_widgets`). Los 17 `export_*_svg` históricos siguen siendo funciones de biblioteca; la exportación de la UI usa el pintado del propio widget, de modo que lo exportado es lo que se ve.
 
@@ -26,7 +30,7 @@
 |---|---|
 | 1 Muestreo y aliasing | SamplingSpectrumPlotWidget, StemPlotWidget |
 | 2 LTI y plano Z | PoleZeroPlotWidget, BodePlotWidget (módulo, fase y retardo de grupo) |
-| 3 Convolución | ConvolutionRegimesPlotWidget, StemPlotWidget |
+| 3 Convolución | ConvolutionRegimesPlotWidget, StemPlotWidget, **XYCurvePlotWidget** ×2 (convolución animada: x[k], h[n−k], producto; y[n] acumulada con rupturas) |
 | 4 Diseño de filtros | FrequencyResponsePlotWidget, WindowedSpectrumPlotWidget, **XYCurvePlotWidget** (retardo de grupo FIR vs IIR) |
 | 5 Radar / filtro adaptado | CorrelationRadarPlotWidget, SpectrogramPlotWidget (selector de mapa de color), **XYCurvePlotWidget** (PSD de Welch) |
 | 6 Cuantización | QuantizationPlotWidget |
@@ -103,29 +107,36 @@ En las filas de curvas concretas (ROC, CRB, histograma, aprendizaje, superficie,
   - Si se elimina `clip-path` del exportador de muestreo, el test falla en ambos temas.
   - Si no hay Chromium, el módulo se marca como *skipped* y no cuenta como evidencia.
   - `test_chromium_draws_every_ui_exported_widget_svg`: el SVG que produce «Exportar SVG…» para cada uno de los 23 tipos de widget dibuja en Chromium, con viewBox igual al tamaño pintado y menos de un 5 % de píxeles sin pintar (fondo magenta de control).
+- **Cairo (CairoSVG 2.9.1, `tests/test_signals_svg_cairo_consumer.py`):** tercer motor SVG 1.1, independiente de Qt y de Chromium. Dibuja los 18 exportadores en claro y oscuro, sin bloques negros y respetando el recorte; escala ×2/×3 con la misma geometría; y dibuja los SVG exportados desde la UI de los 23 tipos con ≥ 95 % del área pintada. **Defecto encontrado con Cairo:** `QSvgGenerator` escribía `width`/`height` en mm a 72 ppp, así que fuera de Qt la exportación salía 4/3 más grande (Chromium no lo mostraba porque la prueba fijaba el tamaño del `<img>`). Corregido con `setResolution(96)` y test de regresión no omitible. Si `cairosvg` no está instalado, el módulo se omite y no cuenta como evidencia; **no está en los requisitos del repositorio** (instalado localmente con pip).
 - **QSvgGenerator (exportación de la UI):** `plot_svg_export.widget_to_svg` graba `widget.render(gen)` y repite hasta que el tamaño es estable (un layout podía redimensionar el widget durante el render y el viewBox no coincidía con lo pintado; corregido con test de regresión). El lector SVG de `tests/test_signals_widget_label_inversion.py` consume esa salida para la inversión de etiquetas de los widgets.
 
 
-## 5. Ejecuciones (2026-12-18, local; no es CI)
+## 5. Ejecuciones (2026-12-18/19, local; no es CI)
 
 | Comando | Resultado |
 |---|---|
-| `QT_QPA_PLATFORM=offscreen python -m pytest tests -k "test_signals or test_circuits_trs2" -q -p no:cacheprovider --junitxml=…` | **1271 tests, 0 fallos, 0 errores, 3 skips** (los tres de colección, ajenos: `test_aero_sgp4` y 2 módulos touchstone de CircuitsLab). Recuentos leídos del XML JUnit |
-| ↳ `tests/test_signals_svg_renderer_contract.py` | 152 tests, todos pasan |
-| ↳ `tests/test_signals_widget_render_audit.py` | 335 tests, todos pasan |
-| ↳ `tests/test_signals_svg_browser_consumer.py` | 37 tests, todos pasan; Chromium ejecutado (0 skips) |
-| ↳ `tests/test_signals_curve_renderers.py` | 182 tests, todos pasan |
-| ↳ `tests/test_signals_widget_label_inversion.py` | 28 tests, todos pasan |
-| ↳ `tests/test_signals_spectrogram_colormaps.py` | 15 tests, todos pasan |
-| Mutación, lote 1 (25 mutantes: exportadores, widgets, motor, helpers) | 24 muertos, 1 superviviente equivalente («stem sy offset») |
-| Mutación, lote 2 (27 mutantes: biquad/τ_g, XY layout, specs, exportación UI, superficie, histograma, ejes iguales, punto de operación, descripción accesible) | 27/27 muertos |
-| Mutación, lote 3 (11 mutantes de mapeo etiqueta/datos en widgets) | 11/11 muertos |
-| Mutación, lote 4 (11 mutantes: mapas de color, barra de color, selector de la pestaña 5) | 11/11 muertos (el mutante «interpolación sRGB en viridis» sobrevivió hasta añadir `test_viridis_luminance_is_linear_inside_each_segment`) |
-| Contraste WCAG en las 8 variantes (`test_plot_text_and_series_tokens_meet_wcag`) | texto ≥ 4,5:1 (≥ 7:1 en alto contraste), series ≥ 3:1 contra el fondo; ningún color literal en `ui/*plots*.py` |
-| Barrido de tamaños | 23 widgets × 3 tamaños, exportador XY × 3, 18 exportadores × 3 |
-| `python tools/signals_cert_gate.py` | exit 0, «CERTIFICADO en esta estructura». Es solo inventario y estructura: no ejecuta estos tests ni conoce SIG-GAP-01/02 |
-| `QT_QPA_PLATFORM=offscreen python tools/signals_render_gallery.py --out <dir>` | 174 PNG + hojas de contacto. Inspección humana de curvas nuevas, widgets modificados (claro y oscuro, casos no finitos) y de los tres mapas de color del espectrograma |
-| `tests/test_visual_shell_5c.py` (fuera de Signals) | 1 fallo preexistente y ajeno: `test_no_pictographs_in_buttons[learn/physics]` («▶ Reproducir») |
+| `QT_QPA_PLATFORM=offscreen python -m pytest tests -k "test_signals or test_circuits_trs2" -q -p no:cacheprovider --junitxml=…` | **1526 tests, 0 fallos, 0 errores, 3 skips** (los tres de colección, ajenos: `test_aero_sgp4` y 2 módulos touchstone de CircuitsLab). Recuentos leídos del XML JUnit |
+| ↳ `test_signals_svg_renderer_contract.py` | 152, todos pasan |
+| ↳ `test_signals_widget_render_audit.py` | 335, todos pasan |
+| ↳ `test_signals_svg_browser_consumer.py` | 37, todos pasan; Chromium ejecutado (0 skips) |
+| ↳ `test_signals_svg_cairo_consumer.py` | 53, todos pasan; CairoSVG 2.9.1 instalado localmente (0 skips) |
+| ↳ `test_signals_curve_renderers.py` | 183, todos pasan |
+| ↳ `test_signals_widget_label_inversion.py` | 28, todos pasan |
+| ↳ `test_signals_spectrogram_colormaps.py` | 15, todos pasan |
+| ↳ `test_signals_plot_data_tables.py` | 78, todos pasan |
+| ↳ `test_signals_plot_interaction.py` | 21, todos pasan |
+| ↳ `test_signals_convolution_animation.py` | 17, todos pasan |
+| ↳ `test_signals_plot_accessibility_tree.py` | 3, todos pasan |
+| ↳ `test_signals_plot_dpi.py` | 70, todos pasan (23 widgets × 3 DPI + control negativo de 2 px) |
+| ↳ `test_signals_plot_provenance_and_fill.py` | 12, todos pasan |
+| Mutación, lotes 1–4 (74 mutantes) | 73 muertos, 1 equivalente («stem sy offset») |
+| Mutación, lote 5 (26 mutantes: zoom, desplazamiento, interpolación, enlace de ejes, vista del espectrograma, fotogramas de convolución, animador, tablas/CSV/PNG, foco) | 26/26 muertos tras reforzar 3 tests (PNG a 2×, idempotencia, parada en el último fotograma) |
+| Mutación, lote 6 (10 mutantes: relleno, línea base, estado en cabecera, tooltip, mm a 72 ppp) | 10/10 muertos tras añadir 2 tests (línea base en rango con signo, estado sobre el área) |
+| Contraste WCAG en las 8 variantes | texto ≥ 4,5:1 (≥ 7:1 en alto contraste), series ≥ 3:1; ningún color literal en `ui/*plots*.py` |
+| Barrido de tamaños y DPI | 23 widgets × 3 tamaños; 18 exportadores × 3; 23 widgets × DPI 1,5/2/3 (alineación 0 px); Cairo ×2/×3 |
+| `python tools/signals_cert_gate.py` | exit 0, «CERTIFICADO en esta estructura». Solo inventario y estructura |
+| `tools/signals_render_gallery.py` | 174 PNG + hojas; inspección humana de curvas, mapas de color, interacción (zoom/cursores), animación, rellenos y cabeceras |
+| `tests/test_visual_shell_5c.py` (fuera de Signals) | 1 fallo preexistente y ajeno: `test_no_pictographs_in_buttons[learn/physics]`; los botones nuevos de la pestaña 3 no tienen pictogramas |
 
 La inspección visual es humana y no es reproducible como test. Sus hallazgos están convertidos en tests de regresión cuando existe un oráculo, y si no, documentados en la tabla del §3.
 
@@ -133,13 +144,12 @@ La inspección visual es humana y no es reproducible como test. Sus hallazgos es
 
 ## 6. Lo que NO está verificado (pendiente)
 
-1. **Interacción §19.3:** no hay zoom ni desplazamiento, cursores con Δ, marcadores, animaciones, exportación PNG/CSV ni sincronización de ejes entre vistas. La única exportación implementada es SVG.
-2. **Accesibilidad §19.7:** cada widget tiene nombre y descripción accesibles (en las curvas nuevas, con parámetros y, si hay aleatoriedad, la semilla), pero no hay **tabla de valores navegable** y **no se probó con un lector de pantalla real**. El contraste se mide sobre los tokens del tema, no píxel a píxel sobre cada etiqueta renderizada.
-3. **§19.2, detalles no implementados:** áreas sombreadas en histogramas/ROC (Pfa, Pd); convolución animada; cursor y ventana teórica superpuesta en el espectro; envolvente mín/máx implementada y verificada solo en el osciloscopio de audio (`XYCurvePlotWidget` y `StemPlotWidget` dibujan todos los puntos).
-4. **Mapas de color:** viridis es una aproximación de 5 anclas, no la tabla de 256 entradas; solo se comprueba la luminancia monótona, no la uniformidad perceptual. El mapa no depende del tema.
-5. **Diagrama de ojo:** el eje x es simbólico (sin inversión numérica).
-6. **Pestañas 13–17:** las gráficas `StemPlotWidget` heredadas no muestran semilla ni parámetros en su descripción. Las curvas nuevas sí los muestran.
-7. **Tamaños y DPI:** 3 tamaños por widget/exportador; no hay barrido de DPI ni de escalado de pantalla.
-8. **Otros consumidores:** no se probaron Firefox/Safari, Inkscape, LaTeX/PDF ni impresión. Qt ignora `clipPath` (limitación del consumidor).
-9. **CI:** ninguno de estos resultados se ha observado en CI.
-10. **Regla 11:** sin casos oficiales para retardo de grupo, superficie de error ni histograma (ver §5).
+1. **Lector de pantalla real:** se verifica el árbol `QAccessible` que Qt entrega a los puentes de plataforma (nombre, descripción, foco, tabla con cabeceras y celdas), pero no la locución de Orca/NVDA/VoiceOver: no hay lector de pantalla ni bus AT-SPI utilizable en este contenedor sin pantalla.
+2. **CI:** el workflow `ci.yml` solo se ejecuta en push a `main` o en PR contra `main`; ninguno de estos resultados se ha observado en CI.
+3. **Zoom en el eje y:** el zoom y la sincronización actúan sobre el eje x (tiempo/frecuencia) del renderer XY y sobre el eje f del espectrograma; el eje y sigue en autoescala. La interacción no está en los 21 widgets heredados (solo exportación y tabla).
+4. **Animaciones:** solo la convolución está animada; el barrido de `f_m` y `F` sobre el círculo de `H(z)` (§19.3) no lo están.
+5. **Áreas sombreadas:** sombreado bajo la ROC y en el histograma; no hay sombreado de regiones Pfa/Pd bajo las pdf condicionadas.
+6. **Mapas de color:** viridis es una aproximación de 5 anclas; solo se comprueba la luminancia monótona.
+7. **Diagrama de ojo:** eje x simbólico.
+8. **Otros consumidores:** Firefox/Safari, Inkscape, LaTeX/PDF e impresión no probados. CairoSVG no está en los requisitos del repositorio: en otra máquina sin él, su módulo se omite.
+9. **Regla 11:** sin casos oficiales para retardo de grupo, superficie de error, histograma ni fotogramas de convolución (validados con formas cerradas, `numpy.convolve` e identidades).

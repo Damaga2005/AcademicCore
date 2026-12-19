@@ -17,7 +17,7 @@ def roc_curve_spec(points, title: str = "Curva ROC del detector óptimo", status
     pts = sorted(points, key=lambda r: r.pfa)
     return CurvePlotSpec(
         title=title, x_label="P_FA (probabilidad de falsa alarma)", y_label="P_D (probabilidad de detección)",
-        series=(curve_series("ROC (teórica)", [r.pfa for r in pts], [r.pd for r in pts], markers=True),
+        series=(curve_series("ROC (teórica)", [r.pfa for r in pts], [r.pd for r in pts], markers=True, fill=True),
                 curve_series("Azar (P_D = P_FA)", [0.0, 1.0], [0.0, 1.0])),
         x_range=(0.0, 1.0), y_range=(0.0, 1.0), status=status)
 
@@ -43,11 +43,11 @@ def learning_curve_spec(curves: Dict[str, Sequence[float]], reference: Optional[
 
 
 def group_delay_spec(curves: Dict[str, Tuple[Sequence[float], Sequence[float]]],
-                     title: str = "Retardo de grupo τ_g(F)") -> CurvePlotSpec:
+                     title: str = "Retardo de grupo τ_g(F)", status: str = "") -> CurvePlotSpec:
     """``curves``: name -> (F normalised [ciclos/muestra], τ_g [muestras]) from ``biquad_sos``."""
     series = tuple(curve_series(name, f, g) for name, (f, g) in curves.items())
     return CurvePlotSpec(title=title, x_label="F [ciclos/muestra]", y_label="τ_g [muestras]",
-                         series=series, x_range=(0.0, 0.5))
+                         series=series, x_range=(0.0, 0.5), status=status)
 
 
 def estimator_error_spec(snr_db: Sequence[float], mc_variance: Sequence[float], crb: Sequence[float],
@@ -64,12 +64,12 @@ def ber_vs_snr_spec(snr_db: Sequence[float], ber: Sequence[float], name: str,
                          series=(curve_series(name, snr_db, ber, markers=True),), y_log=True, status=status)
 
 
-def iq_time_spec(samples: Sequence[complex], title: str = "Forma de onda compleja I/Q") -> CurvePlotSpec:
+def iq_time_spec(samples: Sequence[complex], title: str = "Forma de onda compleja I/Q", status: str = "") -> CurvePlotSpec:
     n = list(range(len(samples)))
     return CurvePlotSpec(
         title=title, x_label="n [muestras]", y_label="amplitud",
         series=(curve_series("I = Re{x[n]}", n, [complex(v).real for v in samples]),
-                curve_series("Q = Im{x[n]}", n, [complex(v).imag for v in samples])))
+                curve_series("Q = Im{x[n]}", n, [complex(v).imag for v in samples])), status=status)
 
 
 def snr_grid(lo: float, hi: float, step: float):
@@ -108,7 +108,7 @@ def histogram_spec(hist, theory: Optional[Tuple[Sequence[float], Sequence[float]
     for k, dval in enumerate(hist.density):
         xs += [hist.edges[k], hist.edges[k + 1]]
         ys += [dval, dval]
-    series = [curve_series(f"Histograma (n={hist.n_in})", [hist.edges[0]] + xs + [hist.edges[-1]], [0.0] + ys + [0.0])]
+    series = [curve_series(f"Histograma (n={hist.n_in})", [hist.edges[0]] + xs + [hist.edges[-1]], [0.0] + ys + [0.0], fill=True)]
     if theory:
         series.append(curve_series(theory[2], theory[0], theory[1]))
     extra = []
@@ -119,3 +119,42 @@ def histogram_spec(hist, theory: Optional[Tuple[Sequence[float], Sequence[float]
     st = " · ".join([status] + extra) if extra else status
     return CurvePlotSpec(title=title, x_label=x_label, y_label="densidad de probabilidad", series=tuple(series),
                          status=st)
+
+
+def convolution_animation_specs(frames, index: int) -> Tuple[CurvePlotSpec, CurvePlotSpec]:
+    """Two panels of the animated convolution at frame ``index``
+    (§19.2 "Convolución animada"; frames from ``conv_view.convolution_frames``).
+
+    Top (axis k): x[k], h[n−k] and their product. Bottom (axis n): y[m] for
+    m ≤ n, the current n and the breakpoints of the overlap. Axis ranges are
+    fixed over all frames so the picture does not jump while animating.
+    Pure reshaping of the engine frames (no arithmetic on them).
+    """
+    if not frames:
+        raise ValueError("sin fotogramas")
+    f = frames[max(0, min(index, len(frames) - 1))]
+    k_lo = min(fr.k[0] for fr in frames)
+    k_hi = max(fr.k[-1] for fr in frames)
+    top_vals = [v for fr in frames for v in fr.x_k + fr.h_flip + fr.product]
+    y_all = frames[-1].y_partial
+    n_lo, n_hi = frames[0].n, frames[-1].n
+
+    def rng(vals):
+        lo, hi = min(min(vals), 0.0), max(max(vals), 0.0)
+        pad = 0.08 * ((hi - lo) or 1.0)
+        return (lo - pad, hi + pad)
+
+    status = f"n = {f.n} · y[{f.n}] = Σ_k x[k]·h[{f.n}−k] = {f.y_n:.6g} · fotograma {frames.index(f) + 1}/{len(frames)}"
+    top = CurvePlotSpec(
+        title="x[k], h[n−k] y producto", x_label="k [muestras]", y_label="amplitud",
+        series=(curve_series("x[k]", f.k, f.x_k, markers=True, line=False),
+                curve_series(f"h[{f.n}−k]", f.k, f.h_flip, markers=True, line=False),
+                curve_series("x[k]·h[n−k]", f.k, f.product, markers=True)),
+        x_range=(k_lo - 0.5, k_hi + 0.5), y_range=rng(top_vals), status=status)
+    refs = (RefLine("x", float(f.n), f"n = {f.n}"),) + tuple(
+        RefLine("x", float(b), "ruptura") for b in f.breakpoints if b != f.n)
+    bottom = CurvePlotSpec(
+        title="Salida y[n] acumulada", x_label="n [muestras]", y_label="y[n]",
+        series=(curve_series("y[m], m ≤ n", f.n_out, f.y_partial, markers=True),),
+        x_range=(n_lo - 0.5, n_hi + 0.5), y_range=rng(list(y_all)), ref_lines=refs, status=status)
+    return top, bottom

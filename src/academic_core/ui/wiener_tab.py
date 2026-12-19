@@ -93,6 +93,7 @@ class WienerTabMixin:
                 surf, path, status="L=2 · LMS μ=0.01 desde w=0, cada 16 muestras · AR(1) semilla 8, ruido semilla 11"))
             self.plot_wiener.set_discrete_series("Wiener", list(range(min(128, len(wien.output)))), wien.output[:128])
             self.plot_wiener.add_series("deseada", list(range(min(128, len(wien.output)))), s[L - 1:L - 1 + 128])
+            self.plot_wiener.set_status(f"AR(1) a=0.7, semilla 8 · ruido semilla 11 · L={L} · 128 primeras muestras")
             self.txt_wiener_res.setHtml(
                 "<b>Wiener</b> MMSE=" + html.escape(f"{wien.mmse_empirical:.4f}") + " (ruido de entrada 0.25)<br/>"
                 + "Coeficientes: " + html.escape(", ".join(f"{c:.3f}" for c in wien.coeffs[:6])) + "<br/>"

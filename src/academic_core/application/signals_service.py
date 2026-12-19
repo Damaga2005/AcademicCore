@@ -1338,6 +1338,13 @@ class SignalsService:
         return gaussian_pdf(x, mean, variance)
 
     @staticmethod
+    def convolution_frames(x_vals, h_vals, x_origin: int = 0, h_origin: int = 0):
+        """Frames of the animated linear convolution (domain ``conv_view``)."""
+        from academic_core.domain.signals.conv_view import convolution_frames
+
+        return convolution_frames(x_vals, h_vals, x_origin, h_origin)
+
+    @staticmethod
     def group_delay(b, a, num_points: int = 256):
         """(F, τ_g [muestras], τ_p [muestras]) de B(z)/A(z) (biquad_sos.group_delay)."""
         from academic_core.domain.signals.biquad_sos import group_delay

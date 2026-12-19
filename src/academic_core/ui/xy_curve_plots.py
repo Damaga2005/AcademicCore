@@ -24,10 +24,10 @@ Contract:
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Callable, List, Optional, Sequence, Tuple
 
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QWidget
 
@@ -50,6 +50,7 @@ class CurveSeries:
     ys: Tuple[float, ...]
     markers: bool = False
     line: bool = True
+    fill: bool = False  # shade the area between the curve and the baseline (§19.2 "áreas sombreadas")
 
 
 @dataclass(frozen=True)
@@ -109,6 +110,16 @@ class CurveLayout:
         return lambda v: y0 + h - (self._t(v, log) - a) / (b - a) * h
 
 
+def fill_polygons(lay: "CurveLayout", spec: "CurvePlotSpec", k: int) -> List[List[Tuple[float, float]]]:
+    """Data-space polygons shading series ``k`` down to the baseline: y = 0
+    when it is inside the visible y range, else the nearest range edge (the
+    bottom edge on a log axis). One polygon per unbroken run."""
+    if not spec.series[k].fill:
+        return []
+    base = lay.y_lo if spec.y_log else min(max(0.0, lay.y_lo), lay.y_hi)
+    return [run + [(run[-1][0], base), (run[0][0], base)] for run in lay.runs[k] if len(run) >= 2]
+
+
 def _decade_ticks(lo: float, hi: float) -> Tuple[List[float], List[str]]:
     k0, k1 = int(math.floor(math.log10(lo) + 1e-9)), int(math.ceil(math.log10(hi) - 1e-9))
     step = max(1, (k1 - k0 + 7) // 8)
@@ -143,7 +154,9 @@ def _axis(values: List[float], fixed: Optional[Tuple[float, float]], log: bool, 
 
 def xy_curve_layout(spec: CurvePlotSpec, width: int, height: int) -> CurveLayout:
     """Ranges, ticks, maps, polyline runs and notes shared by widget and SVG."""
-    ml, mr, mt, mb = 60, 16, 34, 42
+    # the status (parameters, fs, seed) gets its own header line, full width:
+    # sharing the title line elided both (the seed was cut off)
+    ml, mr, mt, mb = 60, 16, (48 if spec.status else 34), 42
     plot = (float(ml), float(mt), float(max(10, width - ml - mr)), float(max(10, height - mt - mb)))
     n_nonfinite = n_nonpos = n_out = 0
     pts_all: List[List[Tuple[float, float]]] = []
@@ -227,21 +240,126 @@ def describe_spec(spec: CurvePlotSpec) -> str:
 class XYCurvePlotWidget(QWidget):
     """Widget for any :class:`CurvePlotSpec` (ROC, PSD, learning curves, ...)."""
 
+    #: emitted with the new x view range (or None on reset) after a user zoom/pan
+    x_view_changed = Signal(object)
+
     def __init__(self, title: str = "Curva", parent: Optional[QWidget] = None):
         super().__init__(parent)
         self.spec = CurvePlotSpec(title=title, x_label="", y_label="")
+        # §19.3 interaction state (see ui/plot_interaction.py)
+        self.view_x: Optional[Tuple[float, float]] = None
+        self.cursors: List[Optional[float]] = [None, None]
+        self._last_cursor = 0
         self.setMinimumHeight(200)
         self.setAccessibleName(title)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
     def set_spec(self, spec: CurvePlotSpec) -> None:
         self.spec = spec
+        self.cursors = [None, None]
+        reset = self.view_x is not None
+        self.view_x = None
         self.setAccessibleName(spec.title)
-        self.setAccessibleDescription(describe_spec(spec))
-        self.setToolTip(spec.status)  # full text when the header badge is elided
+        self._refresh_description()
+        self.setToolTip(spec.status)  # full text when the status line is elided
+        if reset:
+            self.x_view_changed.emit(None)
         self.update()
 
+    # -- interaction -------------------------------------------------------
+    def _refresh_description(self) -> None:
+        desc = describe_spec(self.spec)
+        if any(c is not None for c in self.cursors):
+            desc += " Cursores: " + self.cursor_readout().text(fmt_tick) + "."
+        if self.view_x is not None:
+            desc += f" Vista x: {fmt_tick(self.view_x[0])} a {fmt_tick(self.view_x[1])}."
+        self.setAccessibleDescription(desc)
+
+    def current_x_range(self) -> Tuple[float, float]:
+        lay = self.layout_for_size()
+        return (lay.x_lo, lay.x_hi)
+
+    def set_x_view(self, r: Optional[Tuple[float, float]], notify: bool = False) -> None:
+        """Show x in ``r`` (None = automatic range). ``notify`` emits
+        :attr:`x_view_changed` (used for user actions, not for linked updates)."""
+        self.view_x = None if r is None else (float(r[0]), float(r[1]))
+        self._refresh_description()
+        self.update()
+        if notify:
+            self.x_view_changed.emit(self.view_x)
+
+    def zoom_x(self, factor: float, centre: Optional[float] = None) -> None:
+        from academic_core.ui.plot_interaction import zoom_range
+
+        self.set_x_view(zoom_range(self.current_x_range(), factor, centre, self.spec.x_log), notify=True)
+
+    def pan_x(self, fraction: float) -> None:
+        from academic_core.ui.plot_interaction import pan_range
+
+        self.set_x_view(pan_range(self.current_x_range(), fraction, self.spec.x_log), notify=True)
+
+    def set_cursor(self, which: int, x: Optional[float]) -> None:
+        self.cursors[which] = None if x is None else float(x)
+        self._last_cursor = which
+        self._refresh_description()
+        self.update()
+
+    def cursor_readout(self):
+        from academic_core.ui.plot_interaction import cursor_readout
+
+        return cursor_readout([(s.name, s.xs, s.ys) for s in self.spec.series], self.cursors[0], self.cursors[1])
+
+    def x_at_pixel(self, px: float) -> float:
+        lay = self.layout_for_size()
+        x0, _, w, _ = lay.plot
+        log = self.spec.x_log
+        a, b = lay._t(lay.x_lo, log), lay._t(lay.x_hi, log)
+        v = a + (px - x0) / w * (b - a)
+        return 10.0 ** v if log else v
+
+    def keyPressEvent(self, ev) -> None:  # noqa: N802
+        from academic_core.ui.plot_interaction import CURSOR_STEP, PAN_FRACTION, ZOOM_FACTOR
+
+        k = ev.key()
+        if k in (Qt.Key.Key_Plus, Qt.Key.Key_Equal):
+            self.zoom_x(ZOOM_FACTOR)
+        elif k == Qt.Key.Key_Minus:
+            self.zoom_x(1.0 / ZOOM_FACTOR)
+        elif k == Qt.Key.Key_0:
+            self.set_x_view(None, notify=True)
+        elif k == Qt.Key.Key_Left:
+            self.pan_x(-PAN_FRACTION)
+        elif k == Qt.Key.Key_Right:
+            self.pan_x(PAN_FRACTION)
+        elif k in (Qt.Key.Key_A, Qt.Key.Key_B):
+            lo, hi = self.current_x_range()
+            mid = math.sqrt(lo * hi) if self.spec.x_log else (lo + hi) / 2.0
+            self.set_cursor(0 if k == Qt.Key.Key_A else 1, mid)
+        elif k in (Qt.Key.Key_Comma, Qt.Key.Key_Period) and self.cursors[self._last_cursor] is not None:
+            lo, hi = self.current_x_range()
+            step = (hi - lo) * CURSOR_STEP * (1 if k == Qt.Key.Key_Period else -1)
+            self.set_cursor(self._last_cursor, self.cursors[self._last_cursor] + step)
+        else:
+            super().keyPressEvent(ev)
+
+    def wheelEvent(self, ev) -> None:  # noqa: N802
+        from academic_core.ui.plot_interaction import ZOOM_FACTOR
+
+        dy = ev.angleDelta().y()
+        if dy:
+            self.zoom_x(ZOOM_FACTOR ** (dy / 240.0), self.x_at_pixel(ev.position().x()))
+        ev.accept()
+
+    def mousePressEvent(self, ev) -> None:  # noqa: N802
+        if ev.button() == Qt.MouseButton.LeftButton:
+            self.setFocus()
+            which = 1 if ev.modifiers() & Qt.KeyboardModifier.ShiftModifier else 0
+            self.set_cursor(which, self.x_at_pixel(ev.position().x()))
+        super().mousePressEvent(ev)
+
     def layout_for_size(self) -> CurveLayout:
-        return xy_curve_layout(self.spec, self.width(), self.height())
+        spec = self.spec if self.view_x is None else replace(self.spec, x_range=self.view_x)
+        return xy_curve_layout(spec, self.width(), self.height())
 
     def paintEvent(self, _event) -> None:  # noqa: N802
         spec = self.spec
@@ -258,18 +376,15 @@ class XYCurvePlotWidget(QWidget):
         x0, y0, pw, ph = lay.plot
         plot = QRectF(x0, y0, pw, ph)
 
-        p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
-        fm = p.fontMetrics()
-        badge_w = min(w * 0.5, fm.horizontalAdvance(spec.status) + 12) if spec.status else 0.0
-        if spec.status:
-            p.setPen(QColor(tk.accent_text))
-            p.drawText(QRectF(w - 12 - badge_w, 6, badge_w, 22), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
-                       fm.elidedText(spec.status, Qt.TextElideMode.ElideRight, int(badge_w)))
         p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
         p.setPen(QColor(tk.ink))
-        tw = max(10.0, w - 24 - badge_w - 8)
-        p.drawText(QRectF(12, 6, tw, 22), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-                   p.fontMetrics().elidedText(spec.title, Qt.TextElideMode.ElideRight, int(tw)))
+        p.drawText(QRectF(12, 6, w - 24, 20), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+                   p.fontMetrics().elidedText(spec.title, Qt.TextElideMode.ElideRight, int(w - 24)))
+        if spec.status:
+            p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
+            p.setPen(QColor(tk.accent_text))
+            p.drawText(QRectF(12, 25, w - 24, 16), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+                       p.fontMetrics().elidedText(spec.status, Qt.TextElideMode.ElideRight, int(w - 24)))
 
         p.fillRect(plot, QColor(tk.field))
         p.setPen(QPen(QColor(tk.hairline), 1))
@@ -317,6 +432,13 @@ class XYCurvePlotWidget(QWidget):
             else:
                 xp = sx(r.value)
                 p.drawLine(QPointF(xp, y0), QPointF(xp, y0 + ph))
+        for k in range(len(spec.series)):  # shaded areas first, under every curve
+            fcol = QColor(_tok(f"series{k % 6}"))
+            fcol.setAlphaF(0.18)
+            for poly in fill_polygons(lay, spec, k):
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(QBrush(fcol))
+                p.drawPolygon(QPolygonF([QPointF(sx(x), sy(y)) for x, y in poly]))
         for k, (s, runs) in enumerate(zip(spec.series, lay.runs)):
             col = _tok(f"series{k % 6}")
             pen = QPen(col, 2.0)
@@ -343,12 +465,38 @@ class XYCurvePlotWidget(QWidget):
             tw = fm.horizontalAdvance(r.label) + 6
             box = (QRectF(x0 + 4, sy(r.value) - 14, tw, 12) if r.axis == "y"
                    else QRectF(sx(r.value) + 3, y0 + 2, tw, 12))
+            if r.axis == "x" and box.right() > x0 + pw:  # near the right edge: label on the left of the line
+                box.moveRight(sx(r.value) - 3)
             p.setPen(QPen(QColor(tk.warning_ink), 0.8))
             p.setBrush(QBrush(QColor(tk.card)))
             p.drawRect(box)
             p.setPen(QColor(tk.warning_ink))
             p.drawText(box, int(Qt.AlignmentFlag.AlignCenter), r.label)
+        # §19.3 cursors A/B (accent, solid/dashed) with their x read-out
+        for i, cx in enumerate(self.cursors):
+            if cx is None or not is_finite(cx) or (spec.x_log and cx <= 0):
+                continue
+            xp = sx(cx)
+            pen = QPen(QColor(tk.accent), 1.2)
+            if i == 1:
+                pen.setStyle(Qt.PenStyle.DashLine)
+            p.setPen(pen)
+            p.drawLine(QPointF(xp, y0), QPointF(xp, y0 + ph))
+            p.setPen(QColor(tk.accent_text))
+            p.drawText(QRectF(xp + 2, y0 + 16, 12, 12), int(Qt.AlignmentFlag.AlignCenter), "AB"[i])
         p.restore()
+        if any(c is not None for c in self.cursors):
+            ro = self.cursor_readout()
+            txt = ro.text(fmt_tick)
+            p.setFont(QFont(p.font().family(), 7))
+            fmr = p.fontMetrics()
+            # above the bottom note line (notes sit at y0 + ph − 14), never over it
+            box = QRectF(x0 + 4, y0 + ph - (36 if lay.notes else 20), min(pw - 8, fmr.horizontalAdvance(txt) + 8), 16)
+            p.setPen(QPen(QColor(tk.hairline), 0.8))
+            p.setBrush(QBrush(QColor(tk.card)))
+            p.drawRect(box)
+            p.setPen(QColor(tk.ink))
+            p.drawText(box, int(Qt.AlignmentFlag.AlignCenter), fmr.elidedText(txt, Qt.TextElideMode.ElideRight, int(box.width()) - 4))
 
         if len(spec.series) > 1:
             p.setFont(QFont(p.font().family(), 7))
@@ -398,7 +546,7 @@ def export_xy_curves_svg(spec: CurvePlotSpec, width: int = 560, height: int = 30
         f'<text x="12" y="22" fill="{_C.ink}" font-size="11" font-weight="bold">{svg_text(spec.title)}</text>',
     ]
     if spec.status:
-        svg.append(f'<text class="status" x="{width - 12}" y="22" fill="{_C.accent_text}" font-size="9" font-weight="bold" text-anchor="end">{svg_text(spec.status)}</text>')
+        svg.append(f'<text class="status" x="12" y="37" fill="{_C.accent_text}" font-size="8" font-weight="bold">{svg_text(spec.status)}</text>')
     svg.append(f'<rect x="{x0}" y="{y0}" width="{pw}" height="{ph}" fill="{_C.field}" stroke="{_C.hairline}"/>')
     if lay.empty_reason:
         svg.append(f'<text class="note" x="{x0 + pw / 2:.1f}" y="{y0 + ph / 2:.1f}" fill="{_C.secondary}" font-size="10" text-anchor="middle">{svg_text(lay.empty_reason)}</text>')
@@ -420,6 +568,10 @@ def export_xy_curves_svg(spec: CurvePlotSpec, width: int = 560, height: int = 30
         else:
             xp = sx(r.value)
             svg.append(f'<line class="ref-line" data-axis="x" data-value="{r.value:.6g}" x1="{xp:.2f}" y1="{y0}" x2="{xp:.2f}" y2="{y0 + ph}" stroke="{_C.warning_ink}" stroke-dasharray="5,3" stroke-width="1.2"/>')
+    for k in range(len(spec.series)):
+        for poly in fill_polygons(lay, spec, k):
+            pts = " ".join(f"{sx(x):.2f},{sy(y):.2f}" for x, y in poly)
+            svg.append(f'<polygon class="data-fill" data-slot="{k}" points="{pts}" fill="{getattr(_C, f"series{k % 6}")}" fill-opacity="0.18" stroke="none"/>')
     for k, (s, runs) in enumerate(zip(spec.series, lay.runs)):
         col = getattr(_C, f"series{k % 6}")
         dash = _DASH_SVG[k % len(_DASH_SVG)]
@@ -437,6 +589,8 @@ def export_xy_curves_svg(spec: CurvePlotSpec, width: int = 560, height: int = 30
             continue
         tw = 5.0 * len(r.label) + 6
         bx, by = (x0 + 4, sy(r.value) - 14) if r.axis == "y" else (sx(r.value) + 3, y0 + 2)
+        if r.axis == "x" and bx + tw > x0 + pw:  # same rule as the widget: flip left at the right edge
+            bx = sx(r.value) - 3 - tw
         svg.append(f'<g class="ref-label" data-axis="{r.axis}"><rect x="{bx:.1f}" y="{by:.1f}" width="{tw:.1f}" height="12" fill="{_C.card}" stroke="{_C.warning_ink}" stroke-width="0.8"/>'
                    f'<text x="{bx + 3:.1f}" y="{by + 9:.1f}" fill="{_C.warning_ink}" font-size="8" font-weight="bold">{svg_text(r.label)}</text></g>')
     svg.append("</g>")
