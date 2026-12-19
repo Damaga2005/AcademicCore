@@ -13,19 +13,13 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from academic_core.ui.theme import live as _C
 from academic_core.ui.workspace import Tabs, button_icon
-from academic_core.domain.signals.audio_lab import (
-    AcousticAliasingEngine,
-    AudioPlaybackService,
-)
-from academic_core.domain.signals.conv import f_to_F
 from academic_core.domain.signals.library import Tone
-from academic_core.domain.signals.sampling import evaluate_sampling_nyquist
 from academic_core.ui.signals_plots import (
     SamplingSpectrumPlotWidget,
     StemPlotWidget,
 )
+from academic_core.ui.signals_report_style import status_class
 
 
 class SamplingTabMixin:
@@ -68,7 +62,7 @@ class SamplingTabMixin:
         ctrl_lay.addWidget(btn_play_alias)
 
         btn_stop_audio = button_icon(QPushButton("Detener audio"), "square")
-        btn_stop_audio.clicked.connect(AudioPlaybackService.stop)
+        btn_stop_audio.clicked.connect(self.svc.stop_audio)
         ctrl_lay.addWidget(btn_stop_audio)
         ctrl_lay.addStretch(1)
 
@@ -132,7 +126,7 @@ class SamplingTabMixin:
         fs = self.spin_fs.value()
 
         freqs = [f1] if f2 <= 0 else [f1, f2]
-        verdict = evaluate_sampling_nyquist(freqs, fm_hz=fs)
+        verdict = self.svc.evaluate_sampling(freqs, fm=fs)
 
         f_max = max(freqs)
         nyq_rate = verdict.nyquist_rate_hz
@@ -143,21 +137,20 @@ class SamplingTabMixin:
             f"<p><b>Frecuencia máxima de entrada (f_max)</b>: {f_max:.1f} Hz<br>",
             f"<b>Tasa de Nyquist requerida (2 * f_max)</b>: {nyq_rate:.1f} Hz</p>",
             f"<p><b>Criterio de Nyquist cumplido</b>: "
-            f"<span style='color: {f'{_C.success_ink}' if is_clean else f'{_C.error_ink}'}; font-weight: bold;'>"
+            f"<span class='{status_class(is_clean)} b'>"
             f"{'SÍ (Sin Aliasing)' if is_clean else 'NO (Existe Aliasing)'}</span></p>",
             "<hr>",
             "<h4>Desglose por Frecuencia de Entrada:</h4>",
             "<ul>",
         ]
 
-        from academic_core.domain.signals.conv import apparent_frequency
         for f_orig in freqs:
-            f_app = apparent_frequency(f_orig, fs)
-            F_norm = f_to_F(f_app, fs)
+            f_app = self.svc.apparent_frequency(f_orig, fs)
+            F_norm = self.svc.f_to_F(f_app, fs)
             aliased = any(abs(f_orig) == o for o, _ in verdict.aliased_tones)  # veredicto del motor
             # sin comillas escapadas dentro del f-string: Python 3.11 no las admite
-            etiqueta = (f'<span style="color:{_C.error_ink};">(Repliegue)</span>' if aliased
-                        else f'<span style="color:{_C.success_ink};">(Exacta)</span>')
+            etiqueta = ("<span class='err'>(Repliegue)</span>" if aliased
+                        else "<span class='ok'>(Exacta)</span>")
             html_out.append(
                 f"<li><b>Frecuencia original {f_orig:.1f} Hz</b>: "
                 f"Frecuencia aparente = <b>{f_app:.2f} Hz</b> | "
@@ -196,8 +189,8 @@ class SamplingTabMixin:
         """Synthesize and play audio demonstrating acoustic aliasing."""
         f1 = self.spin_f1.value()
         fs = self.spin_fs.value()
-        res = AcousticAliasingEngine.simulate_aliasing(
+        res = self.svc.simulate_acoustic_aliasing(
             f0=f1, fs_decimated=int(max(1000, fs)), fs_nominal=44100, duration_s=1.0
         )
-        AudioPlaybackService.play_samples(res.aliased_playback_samples, sample_rate=44100)
+        self.svc.play_audio(res.aliased_playback_samples, sample_rate=44100)
 

@@ -36,6 +36,15 @@ def reflection_polar_deg(gamma: complex) -> Tuple[float, float]:
     return abs(g), math.degrees(cmath.phase(g))
 
 
+def normalized_impedance(z: complex, z0: float) -> complex:
+    """z = Z / Z0 (Smith-chart coordinates). Added 2026-12-19 (SIG-GAP-03)."""
+    z = complex(z)
+    z0 = float(z0)
+    if not (math.isfinite(z.real) and math.isfinite(z.imag)) or not math.isfinite(z0) or z0 <= 0.0:
+        raise ValueError("Z must be finite and Z0 finite and > 0.")
+    return z / z0
+
+
 def fractional_bandwidth_pct(bandwidth_hz: float, center_hz: float) -> float:
     """100 * B / f0. Added 2026-12-19 (SIG-GAP-03: was in the UI)."""
     b, f0 = float(bandwidth_hz), float(center_hz)

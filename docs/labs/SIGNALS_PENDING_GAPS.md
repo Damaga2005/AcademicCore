@@ -107,11 +107,11 @@ Los documentos históricos contienen recuentos incompatibles de pestañas (10, 1
 - Auditar estilos locales, colores de error y fondos de gráficas en tema oscuro/claro (hallazgos de 2026-11-20).
 - Confirmar que todas las pestañas delegan en servicios y que la UI no contiene lógica de solver.
 
-**Estado (2026-12-19): PARCIAL — tres puntos verificados y uno con desviación documentada.** El detalle está en [SIGNALS_UI_TABS.md](SIGNALS_UI_TABS.md).
+**Estado (2026-12-19): VERIFICADO en las pruebas nombradas — los cuatro puntos; residual: un mutante equivalente.** El detalle está en [SIGNALS_UI_TABS.md](SIGNALS_UI_TABS.md).
 
 - **Catálogo — verificado.** Hay 17 pestañas en la ruta `engineering/signals`, formadas por 20 mixins. El catálogo recoge, para cada pestaña:
   - etiqueta y constructor;
-  - acciones, mixins, métodos del servicio y dominio directo;
+  - acciones, mixins, métodos del servicio y tipos del dominio;
   - responsabilidad.
 
   `tests/test_signals_ui_tab_catalogue.py` lo compara con el AST de `signals_lab.py` y con los mixins, de modo que falla si el documento y el código divergen.
@@ -129,10 +129,13 @@ Los documentos históricos contienen recuentos incompatibles de pestañas (10, 1
   - una raíz compleja sin pareja producía en silencio coeficientes b/a de otro sistema; ahora el motor falla de forma explícita;
   - la BER de 16-APSK salía de un factor inventado ×1,15; ahora se indica «sin forma cerrada» y se remite a la estimación Monte Carlo.
 
-Residuales (abiertos):
-- **Delegación en `SignalsService`.** Las pestañas 7, 9, 10 y 11 no usan el servicio y llaman directamente al dominio. Otras 9 pestañas son mixtas. El cálculo es del motor, pero la capa de servicio está incompleta (SIGNALS_UI_TABS.md §3).
-- **Aritmética con operadores.** La comprobación estática no la detecta. Queda cubierta solo por la revisión manual del 2026-12-19.
-- **Informes HTML.** Siguen usando estilos `style=` en línea con valores de token, y no se ha hecho una inspección visual humana de cada informe en tema oscuro.
+Residuales cerrados el 2026-12-19 (segunda pasada):
+- **Delegación en `SignalsService` — cerrado.** Las 17 pestañas calculan solo a través de `self.svc`; se añadieron fachadas finas al servicio (audio, DTMF, muestreo, LTI/biquads, plantillas/ventanas, TRS, RF, Fourier). Las pestañas solo importan del dominio 21 tipos de datos, y `test_tab_domain_imports_are_data_types_only` exige que cada uno sea enumeración, dataclass o excepción. Al delegar, la pestaña 4 pasa a mostrar el lóbulo secundario de Hamming del motor (−43,0 dB) en lugar del −42,7 dB escrito a mano, y el radio APSK por defecto del servicio se alinea con el del dominio (2,6).
+- **Aritmética con operadores — cerrado como inventario exhaustivo.** `test_arithmetic_inventory_is_exhaustive_and_current` exige que las expresiones aritméticas de los 20 mixins coincidan exactamente con un inventario de 89 expresiones (98 apariciones) clasificadas en 5 categorías (U, I, G, E, D). La completitud la garantiza la prueba; la **categoría** sigue siendo un juicio humano.
+- **Informes HTML — cerrado.** 0 `style=`; 12 clases generadas desde el tema e instaladas en los 17 informes; contraste ≥ 4,5:1 en 16 pares × 8 variantes (mínimo 5,33:1). Se corrigió `acc` (`accent` sobre `selection`: 4,07:1 en claro). Revisión visual de los 17 informes en oscuro y en claro sobre capturas offscreen (SIGNALS_UI_TABS.md §5); no la ha hecho un usuario humano.
+- **Acciones secundarias.** `test_secondary_actions_run_without_error` ejecuta 19 acciones no primarias (audio, DTMF, Monte Carlo, adaptación con stub, exportar/importar WAV y Touchstone, movimiento interactivo de polos) y las 4 exportaciones de código, con audio y diálogos simulados.
+
+Residual (abierto):
 - **Mutante equivalente en este entorno.** Cambiar `PaletteChange` por `FontChange` en `changeEvent` sobrevive, porque `apply_theme` también emite `FontChange` al aplicar la hoja de estilos.
 
 ### SIG-GAP-04 — Corpus académico y oráculos
@@ -206,7 +209,7 @@ Comandos y recuentos en [SIGNALS_RENDERER_AUDIT.md](SIGNALS_RENDERER_AUDIT.md) �
 ## 4. Orden recomendado
 
 1. SIG-GAP-01/02, residuales: CI (bloqueo de facturación), otros lectores de pantalla y consumidores, y casos oficiales de la regla 11 (ver SIGNALS_RENDERER_AUDIT.md §6).
-2. SIG-GAP-03, residuales: fachadas de servicio para las pestañas 7, 9, 10 y 11 y las llamadas mixtas (SIGNALS_UI_TABS.md §3).
+2. SIG-GAP-03: sin residuales de implementación; queda el mutante equivalente y la revisión visual por un usuario humano (SIGNALS_UI_TABS.md §5).
 3. SIG-GAP-04/05: completar oráculos, corpus y reproducibilidad.
 4. SIG-GAP-06: límites de conformidad multimedia.
 5. SIG-GAP-07: contratos canónicos entre Labs.

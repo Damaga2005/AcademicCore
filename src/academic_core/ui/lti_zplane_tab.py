@@ -18,19 +18,13 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from academic_core.ui.theme import live as _C
 from academic_core.ui.workspace import Tabs
-from academic_core.domain.signals.biquad_sos import (
-    BiquadCascade,
-    CodeGenerator,
-    FixedPointQuantizer,
-)
 from academic_core.domain.signals.errors import SignalsError
-from academic_core.domain.signals.transfer_function import TransferFunctionZ
 from academic_core.ui.signals_plots import (
     BodePlotWidget,
     PoleZeroPlotWidget,
 )
+from academic_core.ui.signals_report_style import status_class
 
 
 class LtiZplaneTabMixin:
@@ -166,14 +160,14 @@ class LtiZplaneTabMixin:
     def _on_pole_zero_interactively_moved(self, poles: List[complex], zeros: List[complex]) -> None:
         """Invoked when the user drags a pole or zero interactively in the complex Z-plane."""
         fs = self.spin_lti_fs.value() if self.spin_lti_fs.value() > 0 else None
-        cascade = BiquadCascade.from_poles_zeros(poles, zeros, gain=1.0, fm_hz=fs)
+        cascade = self.svc.biquad_cascade_from_poles_zeros(poles, zeros, gain=1.0, fm_hz=fs)
 
         # Polinomios B(z), A(z) y ROC: los calcula el motor (falla si las raíces
         # complejas no van en pares conjugados en vez de quedarse con la parte real).
         try:
             tf_drag = self.svc.tf_from_poles_zeros(poles, zeros, 1.0, fs)
         except SignalsError as exc:
-            self.txt_lti_res.setHtml(f"<p style='color:{_C.error_ink};'>{html.escape(str(exc))}</p>")
+            self.txt_lti_res.setHtml(f"<p class='err'>{html.escape(str(exc))}</p>")
             return
         b_poly, a_poly = list(tf_drag.b), list(tf_drag.a)
 
@@ -198,14 +192,14 @@ class LtiZplaneTabMixin:
         is_stable = cascade.is_stable
         roc = tf_drag.roc_infimum
         status = "ESTABLE BIBO" if is_stable else "INESTABLE"
-        color = f"{_C.success_ink}" if is_stable else f"{_C.error_ink}"
+        stab_cls = status_class(is_stable)
 
         html_out = [
-            f"<h3>Diseño Interactivo de Filtro LTI (Tiempo Real)</h3>",
-            f"<p><b>Estado del Sistema</b>: <span style='color:{color}; font-weight:bold;'>{status}</span> | <b>Radio ROC</b>: {{z : |z| &gt; {roc:.4f}}}</p>",
+            "<h3>Diseño Interactivo de Filtro LTI (Tiempo Real)</h3>",
+            f"<p><b>Estado del Sistema</b>: <span class='{stab_cls} b'>{status}</span> | <b>Radio ROC</b>: {{z : |z| &gt; {roc:.4f}}}</p>",
             f"<p><b>Polos actuales ({len(poles)})</b>: " + ", ".join(f"{p.real:.4f} + {p.imag:.4f}j (|p|={abs(p):.4f})" for p in poles) + "<br>",
             f"<b>Ceros actuales ({len(zeros)})</b>: " + (", ".join(f"{z.real:.4f} + {z.imag:.4f}j" for z in zeros) if zeros else "Ninguno") + "</p>",
-            f"<p><i>Arrastra cualquier polo o cero para esculpir la respuesta en frecuencia de inmediato. Doble clic añade polo; Shift+Doble clic añade cero.</i></p>",
+            "<p><i>Arrastra cualquier polo o cero para esculpir la respuesta en frecuencia de inmediato. Doble clic añade polo; Shift+Doble clic añade cero.</i></p>",
         ]
         self.txt_lti_res.setHtml("".join(html_out))
 
@@ -215,30 +209,30 @@ class LtiZplaneTabMixin:
             b_vals = [float(x.strip()) for x in self.edit_b.text().split(",") if x.strip()]
             a_vals = [float(x.strip()) for x in self.edit_a.text().split(",") if x.strip()]
         except ValueError:
-            self.txt_lti_res.setHtml(f"<p style='color:{_C.error_ink};'>Error de formato en coeficientes para exportación.</p>")
+            self.txt_lti_res.setHtml("<p class='err'>Error de formato en coeficientes para exportación.</p>")
             return
 
         fs = self.spin_lti_fs.value() if self.spin_lti_fs.value() > 0 else None
-        cascade = BiquadCascade.from_tf(b=b_vals, a=a_vals, fm_hz=fs)
+        cascade = self.svc.biquad_cascade_from_tf(b=b_vals, a=a_vals, fm_hz=fs)
 
         if kind == "cmsis":
-            code = CodeGenerator.generate_c_cmsis_dsp(cascade, "academic_biquad")
+            code = self.svc.biquad_generate_code(cascade, "c_cmsis", "academic_biquad")
             lang = "C (ARM CMSIS-DSP)"
         elif kind == "c_std":
-            code = CodeGenerator.generate_c_standalone(cascade, "academic_biquad")
+            code = self.svc.biquad_generate_code(cascade, "c_standalone", "academic_biquad")
             lang = "C (Standalone TDF2)"
         elif kind == "python":
-            code = CodeGenerator.generate_python_scipy(cascade)
+            code = self.svc.biquad_generate_code(cascade, "python")
             lang = "Python (SciPy sosfilt)"
         else:
-            code = CodeGenerator.generate_matlab(cascade)
+            code = self.svc.biquad_generate_code(cascade, "matlab")
             lang = "MATLAB (freqz / SOS)"
 
         escaped = html.escape(code)
         html_out = [
             f"<h3>Código de Implementación Generado: {lang}</h3>",
-            f"<p>Copia y pega este bloque en tu proyecto embebido o entorno de simulación:</p>",
-            f"<pre style='background:{_C.ground}; color:{_C.accent_text}; padding:10px; border-radius:4px; font-family:monospace;'>{escaped}</pre>",
+            "<p>Copia y pega este bloque en tu proyecto embebido o entorno de simulación:</p>",
+            f"<pre class='code'>{escaped}</pre>",
         ]
         self.txt_lti_res.setHtml("".join(html_out))
 
@@ -247,12 +241,12 @@ class LtiZplaneTabMixin:
             b_vals = [float(x.strip()) for x in self.edit_b.text().split(",") if x.strip()]
             a_vals = [float(x.strip()) for x in self.edit_a.text().split(",") if x.strip()]
         except ValueError:
-            self.txt_lti_res.setHtml(f"<p style='color:{_C.error_ink};'>Error de formato en coeficientes numéricos.</p>")
+            self.txt_lti_res.setHtml("<p class='err'>Error de formato en coeficientes numéricos.</p>")
             return
 
         fs = self.spin_lti_fs.value() if self.spin_lti_fs.value() > 0 else None
-        tf = TransferFunctionZ(b=b_vals, a=a_vals, fm_hz=fs)
-        cascade = BiquadCascade.from_tf(b=b_vals, a=a_vals, fm_hz=fs)
+        tf = self.svc.transfer_function_z(b=b_vals, a=a_vals, fm_hz=fs)
+        cascade = self.svc.biquad_cascade_from_tf(b=b_vals, a=a_vals, fm_hz=fs)
 
         poles = tf.poles()
         zeros = tf.zeros()
@@ -266,20 +260,19 @@ class LtiZplaneTabMixin:
         q_bits_map = {1: 8, 2: 12, 3: 16, 4: 24, 5: 32}
         q_report = None
         if q_idx in q_bits_map:
-            quantizer = FixedPointQuantizer(bits=q_bits_map[q_idx])
-            _, q_report = quantizer.quantize_cascade(cascade)
+            _, q_report = self.svc.quantize_biquad_cascade(cascade, q_bits_map[q_idx])
 
         html_out = [
-            f"<h3>Análisis de Sistema Discreto H(z) y Biquads SOS</h3>",
+            "<h3>Análisis de Sistema Discreto H(z) y Biquads SOS</h3>",
             f"<p><b>Orden Numerador M</b>: {tf.order_M} | <b>Orden Denominador N</b>: {tf.order_N} | <b>Secciones de 2º Orden (SOS)</b>: {cascade.num_sections}</p>",
-            f"<p><b>Estabilidad BIBO</b>: <span style='color: {f'{_C.success_ink}' if is_stable else f'{_C.error_ink}'}; font-weight: bold;'>"
+            f"<p><b>Estabilidad BIBO</b>: <span class='{status_class(is_stable)} b'>"
             f"{'ESTABLE (Todos los polos dentro del círculo unidad |p| < 1)' if is_stable else 'INESTABLE (Existen polos fuera o sobre |z| = 1)'}</span><br>",
             f"<b>Región de Convergencia Causal (ROC)</b>: {{z : |z| &gt; {roc:.4f}}}</p>",
             "<hr>",
             "<h4>Descomposición Óptima en Secciones de Segundo Orden (Biquads SOS):</h4>",
             f"<p><b>Ganancia Global g</b>: {cascade.gain:.6f}</p>",
-            f"<table border='1' cellspacing='0' cellpadding='5' style='border-color:{_C.hairline}; border-collapse:collapse; width:100%; font-size:11px;'>",
-            f"<tr style='background:{_C.card}; color:{_C.ink};'><th>Sección</th><th>Numerador (b0, b1, b2)</th><th>Denominador (1, a1, a2)</th><th>Factor Q</th><th>F0 normalizada</th></tr>",
+            "<table class='tbl' border='1' cellspacing='0' cellpadding='5'>",
+            "<tr class='th'><th>Sección</th><th>Numerador (b0, b1, b2)</th><th>Denominador (1, a1, a2)</th><th>Factor Q</th><th>F0 normalizada</th></tr>",
         ]
 
         for idx, sec in enumerate(cascade.sections):
@@ -293,13 +286,13 @@ class LtiZplaneTabMixin:
         html_out.append("</table>")
 
         if q_report is not None:
-            q_color = f"{_C.success_ink}" if q_report.is_stable_quantized else f"{_C.error_ink}"
+            q_cls = status_class(q_report.is_stable_quantized)
             q_stat = "ESTABLE" if q_report.is_stable_quantized else "INESTABLE (Desbordamiento de polos)"
-            lc_str = f"<span style='color:{_C.error_ink}; font-weight:bold;'>DETECTADO (Amplitud = {q_report.limit_cycle_amplitude:.4f})</span>" if q_report.limit_cycle_detected else f"<span style='color:{_C.success_ink};'>No detectado (Decaimiento a 0)</span>"
+            lc_str = f"<span class='err b'>DETECTADO (Amplitud = {q_report.limit_cycle_amplitude:.4f})</span>" if q_report.limit_cycle_detected else "<span class='ok'>No detectado (Decaimiento a 0)</span>"
             html_out.extend([
                 "<hr>",
                 f"<h4>Efectos de Cuantización en Punto Fijo ({q_report.bits} bits / Q{q_report.fractional_bits}):</h4>",
-                f"<p>• <b>Estabilidad tras cuantización</b>: <span style='color:{q_color}; font-weight:bold;'>{q_stat}</span><br>",
+                f"<p>• <b>Estabilidad tras cuantización</b>: <span class='{q_cls} b'>{q_stat}</span><br>",
                 f"• <b>Deriva máxima de polos (Δr)</b>: {q_report.max_pole_drift:.6f}<br>",
                 f"• <b>Ciclo límite de oscilación autónoma (Zero-Input)</b>: {lc_str}</p>",
             ])

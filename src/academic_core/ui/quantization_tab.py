@@ -15,12 +15,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from academic_core.ui.theme import live as _C
 from academic_core.ui.workspace import button_icon
 from academic_core.domain.signals.audio_lab import (
-    AudioDitherQuantizer,
-    AudioPlaybackService,
-    AudioSynthesizer,
     DitherKind,
 )
 from academic_core.ui.signals_plots import (
@@ -72,7 +68,7 @@ class QuantizationTabMixin:
         ctrl_lay.addWidget(btn_play_q)
 
         btn_stop_q = button_icon(QPushButton("Detener audio"), "square")
-        btn_stop_q.clicked.connect(AudioPlaybackService.stop)
+        btn_stop_q.clicked.connect(self.svc.stop_audio)
         ctrl_lay.addWidget(btn_stop_q)
         ctrl_lay.addStretch(1)
 
@@ -103,7 +99,7 @@ class QuantizationTabMixin:
             f"<p><b>Paso de cuantización (Delta)</b>: <b>{delta:.6f} V</b><br>",
             f"<b>Número de niveles de cuantización (2^B)</b>: <b>{q_par.num_levels} niveles</b><br>",
             f"<b>Potencia de ruido de cuantización (sigma_e^2 = Delta^2 / 12)</b>: {noise_power:.8f} V²</p>",
-            f"<p><b>Relación Señal a Ruido Teórica (SQNR)</b>: <span style='color:{_C.success_ink}; font-weight:bold; font-size:14px;'>"
+            f"<p><b>Relación Señal a Ruido Teórica (SQNR)</b>: <span class='ok b lg'>"
             f"SQNR ≈ 6.02·B + 1.76 = {sqnr_db:.2f} dB</span></p>",
             "<hr>",
             "<p><i>Propiedades de Examen:</i><br>",
@@ -123,7 +119,7 @@ class QuantizationTabMixin:
         dither_modes = [DitherKind.NONE, DitherKind.RPDF, DitherKind.TPDF, DitherKind.NOISE_SHAPING]
         dither_kind = dither_modes[min(dither_idx, len(dither_modes) - 1)]
 
-        tone = AudioSynthesizer.generate_sine(freq=440.0, duration_s=1.2, sample_rate=44100, amplitude=0.7)
-        res = AudioDitherQuantizer.quantize(tone, bits=num_bits, dither_kind=dither_kind)
-        AudioPlaybackService.play_samples(res.quantized_samples, sample_rate=44100)
+        tone = self.svc.audio_sine(freq=440.0, duration_s=1.2, sample_rate=44100, amplitude=0.7)
+        res = self.svc.audio_dither_quantize(tone, bits=num_bits, dither_kind=dither_kind)
+        self.svc.play_audio(res.quantized_samples, sample_rate=44100)
 

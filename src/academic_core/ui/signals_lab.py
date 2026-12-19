@@ -59,14 +59,27 @@ class SignalsLabPanel(SamplingTabMixin, LtiZplaneTabMixin, ConvolutionTabMixin, 
         "_run_ofdm", "_run_sync_sensors",
     )
 
+    # Navegadores de informe de las 17 prácticas (uno por pestaña, en orden).
+    REPORT_BROWSERS = (
+        "txt_sampling_res", "txt_lti_res", "txt_conv_res", "txt_filter_res", "txt_radar_res",
+        "txt_quant_res", "txt_fdm_res", "txt_trs_const_res", "txt_trs_eye_res", "txt_trs_link_res",
+        "txt_audio_res", "txt_fourier_res", "txt_stochastic_res", "txt_wiener_res",
+        "txt_transforms_res", "txt_ofdm_res", "txt_sync_res",
+    )
+
+    def _install_report_style(self) -> None:
+        from academic_core.ui.signals_report_style import install_report_style
+        install_report_style(getattr(self, name) for name in self.REPORT_BROWSERS)
+
     def _run_all_reports(self) -> None:
+        self._install_report_style()
         for name in self.PRIMARY_RUNS:
             getattr(self, name)()
 
     def changeEvent(self, event) -> None:  # noqa: N802 - Qt override
-        """SIG-GAP-03: los informes HTML llevan colores del tema activo
-        (tokens leídos al generarlos); al cambiar la paleta se regeneran para
-        que no queden colores del tema anterior."""
+        """SIG-GAP-03: los informes usan clases cuya hoja se genera con los
+        tokens del tema activo; Qt resuelve el CSS al analizar el HTML, así que
+        al cambiar la paleta se reinstala la hoja y se regeneran los informes."""
         super().changeEvent(event)
         if (event.type() == QEvent.Type.PaletteChange and hasattr(self, "tabs")
                 and not getattr(self, "_regenerating_reports", False)):

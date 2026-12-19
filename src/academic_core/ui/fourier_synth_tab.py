@@ -16,14 +16,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from academic_core.ui.theme import live as _C
 from academic_core.ui.workspace import Tabs, button_icon
-from academic_core.domain.signals.audio_lab import (
-    AudioPlaybackService,
-)
 from academic_core.domain.signals.fourier_synth import (
-    FourierSeriesSynthesizer,
-    GaborUncertaintyEngine,
     SmoothingWindow,
     WaveformPreset,
 )
@@ -31,6 +25,7 @@ from academic_core.ui.signals_plots import (
     GibbsOscilloscopeWidget,
     HarmonicBarPlotWidget,
 )
+from academic_core.ui.signals_report_style import status_class
 
 
 class FourierSynthTabMixin:
@@ -99,7 +94,7 @@ class FourierSynthTabMixin:
         ctrl_lay.addWidget(btn_play_smoothed)
 
         btn_stop_fourier = button_icon(QPushButton("Detener audio"), "square")
-        btn_stop_fourier.clicked.connect(AudioPlaybackService.stop)
+        btn_stop_fourier.clicked.connect(self.svc.stop_audio)
         ctrl_lay.addWidget(btn_stop_fourier)
         ctrl_lay.addStretch(1)
 
@@ -153,15 +148,15 @@ class FourierSynthTabMixin:
         }
         smoothing = smooth_map.get(smooth_idx, SmoothingWindow.NONE)
 
-        a0, harmonics = FourierSeriesSynthesizer.get_preset_harmonics(preset, f0=f0, max_harmonics_K=K, amplitude=1.0)
-        report = FourierSeriesSynthesizer.analyze_gibbs(preset, f0=f0, num_harmonics_K=K, amplitude=1.0, smoothing=smoothing)
+        a0, harmonics = self.svc.fourier_preset_harmonics(preset, f0=f0, max_harmonics_K=K, amplitude=1.0)
+        report = self.svc.fourier_analyze_gibbs(preset, f0=f0, num_harmonics_K=K, amplitude=1.0, smoothing=smoothing)
 
         t0 = 1.0 / f0
         num_pts = 500
         t_points = [i * (2.0 * t0) / float(num_pts) for i in range(num_pts + 1)]
 
-        y_truncated = FourierSeriesSynthesizer.evaluate_waveform(a0, harmonics, f0, t_points, smoothing=SmoothingWindow.NONE)
-        y_smoothed = FourierSeriesSynthesizer.evaluate_waveform(a0, harmonics, f0, t_points, smoothing=smoothing)
+        y_truncated = self.svc.fourier_evaluate_waveform(a0, harmonics, f0, t_points, smoothing=SmoothingWindow.NONE)
+        y_smoothed = self.svc.fourier_evaluate_waveform(a0, harmonics, f0, t_points, smoothing=smoothing)
 
         # Forma de onda ideal: la da el motor, coherente con sus coeficientes.
         y_ideal = self.svc.fourier_ideal_waveform(preset, f0, t_points, 1.0)
@@ -186,18 +181,18 @@ class FourierSynthTabMixin:
             self.plot_fourier_bars.set_harmonics(h_data, a0=a0, f0=f0)
 
         win_test = [math.exp(-0.5 * ((i - 32) / 10.0) ** 2) for i in range(65)]
-        gabor_rep = GaborUncertaintyEngine.calculate_uncertainty(win_test, sample_rate=44100.0)
+        gabor_rep = self.svc.gabor_uncertainty(win_test, sample_rate=44100.0)
 
         total_p = self.svc.fourier_partial_power(a0, harmonics)
         smooth_str = self.combo_fourier_smooth.currentText()
-        gibbs_col = f"{_C.error_ink}" if report.has_gibbs_ripple else f"{_C.success_ink}"
+        gibbs_cls = status_class(not report.has_gibbs_ripple)
 
         html_out = [
             f"<h3>Síntesis de Fourier y Análisis del Fenómeno de Gibbs (K = {K})</h3>",
             f"<p><b>Forma de Onda</b>: {self.combo_fourier_preset.currentText()} | <b>Frecuencia f0</b>: {f0:.1f} Hz (T0 = {t0*1000:.2f} ms)</p>",
-            f"<p><b>Sobreoscilación Medida</b>: <span style='color:{gibbs_col}; font-weight:bold; font-size:14px;'>+{report.measured_overshoot_pct:.2f}%</span> (Límite teórico de Wilbraham-Gibbs: <b>+8.949%</b>)<br>",
+            f"<p><b>Sobreoscilación Medida</b>: <span class='{gibbs_cls} b lg'>+{report.measured_overshoot_pct:.2f}%</span> (Límite teórico de Wilbraham-Gibbs: <b>+8.949%</b>)<br>",
             f"<b>Instante del primer pico</b>: t_peak = {report.measured_peak_time_sec*1000:.3f} ms (Teórico T0/(2K) = {report.theoretical_peak_time_sec*1000:.3f} ms)<br>",
-            f"<b>Atenuación de Rizado</b>: <span style='color:{_C.success_ink}; font-weight:bold;'>{report.attenuation_at_peak_pct:.1f}%</span> con filtro: <i>{smooth_str}</i></p>",
+            f"<b>Atenuación de Rizado</b>: <span class='ok b'>{report.attenuation_at_peak_pct:.1f}%</span> con filtro: <i>{smooth_str}</i></p>",
             "<hr>",
             "<h4>Balance de Potencia (Teorema de Parseval):</h4>",
             f"<p>Potencia en los primeros {K} armónicos: <b>{total_p:.4f} W</b> | Componente continua a0: <b>{a0:.4f} V</b></p>",
@@ -227,9 +222,9 @@ class FourierSynthTabMixin:
         K = self.spin_fourier_k.value()
         smooth_kind = SmoothingWindow.LANCZOS_SIGMA if smoothed else SmoothingWindow.NONE
 
-        a0, harmonics = FourierSeriesSynthesizer.get_preset_harmonics(preset, f0=f0, max_harmonics_K=K, amplitude=1.0)
-        audio = FourierSeriesSynthesizer.synthesize_audio_timbre(
+        a0, harmonics = self.svc.fourier_preset_harmonics(preset, f0=f0, max_harmonics_K=K, amplitude=1.0)
+        audio = self.svc.fourier_audio_timbre(
             a0, harmonics, f0=f0, duration_s=1.2, sample_rate=44100, smoothing=smooth_kind
         )
-        AudioPlaybackService.play_samples(audio, sample_rate=44100)
+        self.svc.play_audio(audio, sample_rate=44100)
 

@@ -8,7 +8,9 @@ falla si dejan de coincidir. Lo que se comprueba:
 - el constructor y las acciones de cada pestaña;
 - los módulos mixin que la forman;
 - los métodos de `SignalsService` que usa;
-- los módulos de dominio que importa directamente.
+- los módulos de dominio de los que importa tipos de datos (y que solo importa tipos, §3);
+- el inventario de aritmética con operadores que queda en las pestañas (§2);
+- que los informes usan solo clases de la hoja del tema, sin `style=` (§5).
 
 **Ruta.** La aplicación abre el laboratorio en la ruta `engineering/signals` (`ui/routes.py`).
 Cada práctica se elige en el panel «Prácticas»: una lista (`ListStack`) con las 17 entradas
@@ -26,24 +28,25 @@ Leyenda de columnas:
 - **Acciones:** son los métodos `_run_*` que recalculan la pestaña. La primera es la acción
   primaria que se ejecuta al abrir la UI y al cambiar de tema.
 - **Servicio:** son los métodos de `SignalsService` (`self.svc`) que usa.
-- **Dominio directo:** son los módulos de `academic_core.domain.signals` que la pestaña importa
-  sin pasar por el servicio (véase §3).
+- **Tipos del dominio:** son los módulos de `academic_core.domain.signals` de los que la pestaña
+  importa **tipos de datos** (enumeraciones, dataclasses, excepciones) para construir entradas o
+  leer resultados. Ninguna pestaña importa funciones ni clases de cálculo del dominio (véase §3).
 
 <!-- catalogue:start -->
-| # | Etiqueta | Constructor | Acciones | Mixins | Servicio | Dominio directo | Responsabilidad |
+| # | Etiqueta | Constructor | Acciones | Mixins | Servicio | Tipos del dominio | Responsabilidad |
 |---|---|---|---|---|---|---|---|
-| 1 | 1. Muestreo y Aliasing | `_create_sampling_tab` | `_run_sampling_analysis` | `sampling_tab` | `evaluate_tones`, `fm_sweep_frames`, `sample_tones` | `audio_lab`, `conv`, `library`, `sampling` | Criterio de Nyquist, frecuencias aparentes, x[n] y su envolvente, barrido animado de f_m, audio de aliasing |
-| 2 | 2. Sistemas LTI y Plano Z | `_create_lti_zplane_tab` | `_run_lti_analysis` | `lti_zplane_tab` | `tf_from_poles_zeros`, `unit_circle_sweep` | `biquad_sos`, `errors`, `transfer_function` | H(z) desde b/a, polos y ceros arrastrables, ROC, estabilidad, Bode y retardo de grupo, recorrido de la circunferencia unidad, exportación de código biquad |
+| 1 | 1. Muestreo y Aliasing | `_create_sampling_tab` | `_run_sampling_analysis` | `sampling_tab` | `apparent_frequency`, `evaluate_sampling`, `evaluate_tones`, `f_to_F`, `fm_sweep_frames`, `play_audio`, `sample_tones`, `simulate_acoustic_aliasing`, `stop_audio` | `library` | Criterio de Nyquist, frecuencias aparentes, x[n] y su envolvente, barrido animado de f_m, audio de aliasing |
+| 2 | 2. Sistemas LTI y Plano Z | `_create_lti_zplane_tab` | `_run_lti_analysis` | `lti_zplane_tab` | `biquad_cascade_from_poles_zeros`, `biquad_cascade_from_tf`, `biquad_generate_code`, `quantize_biquad_cascade`, `tf_from_poles_zeros`, `transfer_function_z`, `unit_circle_sweep` | `errors` | H(z) desde b/a, polos y ceros arrastrables, ROC, estabilidad, Bode y retardo de grupo, recorrido de la circunferencia unidad, exportación de código biquad |
 | 3 | 3. Convolución | `_create_convolution_tab` | `_run_convolution` | `convolution_tab` | `convolution_frames`, `convolve_discrete` | `model` | Convolución discreta, regímenes y animación paso a paso |
-| 4 | 4. Diseño de Filtros | `_create_filter_design_tab` | `_run_filter_design` | `filter_design_tab` | `design_fir`, `design_iir_butterworth`, `estimate_filter_orders`, `fir_magnitude_db`, `group_delay` | `errors`, `model`, `spectrum`, `template`, `windows` | Plantilla paso bajo, órdenes FIR/IIR, FIR Hamming e IIR Butterworth, respuesta, retardo de grupo y espectro de ventana |
-| 5 | 5. Radar y Filtro Adaptado | `_create_radar_tab` | `_run_radar_detection` | `radar_tab` | `cross_correlation_at_lags`, `estimate_psd_welch`, `estimate_radar` | `model`, `stft` | Retardo y distancia por correlación cruzada, PSD de Welch y espectrograma del eco |
-| 6 | 6. Cuantización ADC | `_create_quantization_tab` | `_run_quantization` | `quantization_tab` | `quantizer_parameters` | `audio_lab` | Paso Δ, potencia de ruido Δ²/12, SQNR teórica, curva Q(x) y audio con dither |
-| 7 | 7. Modulación y FDM | `_create_fdm_tab` | `_run_fdm` | `fdm_tab` | — | `modulation` | Plan FDM de tres canales, solapes y ancho de banda total |
-| 8 | 8. TRS: Constelaciones I/Q y BER | `_create_trs_constellation_tab` | `_run_trs_constellation`, `_run_monte_carlo_ber` | `trs_constellation_tab` | `bits_per_symbol_by_name`, `es_n0_db_from_eb_n0`, `theoretical_ber_by_name` | `trs_advanced`, `trs_digital` | Constelaciones con canal no ideal, EVM/MER, BER teórica, curvas BER y Monte Carlo con IC de Wilson |
-| 9 | 9. TRS: Banda Base y Ojo | `_create_trs_eye_tab` | `_run_trs_eye` | `trs_eye_tab` | — | `trs_advanced`, `trs_digital` | Códigos de línea, diagrama de ojo con persistencia, máscara, jitter y ancho de banda de coseno alzado |
-| 10 | 10. TRS: Ruido y Enlace RF | `_create_trs_noise_link_tab` | `_run_trs_noise_link`, `_run_trs_stub_matching`, `_run_trs_stub_sweep` | `trs_link_budget_tab`, `trs_stub_matching_tab` | — | `rf_lines`, `trs_noise_link` | Balance de enlace y Friis, adaptación con stub simple, carta de Smith, barrido de parámetros S y Touchstone |
-| 11 | 11. Laboratorio Acústico y Audio Real | `_create_audio_lab_tab` | `_run_audio_lab_analysis`, `_run_dtmf_sequence_analysis`, `_run_aliasing_audio_analysis`, `_run_dither_audio_analysis`, `_run_filter_audio_analysis` | `audio_synthesis_tab`, `dtmf_sequence_tab`, `audio_effects_tab` | — | `audio_lab`, `dtmf`, `model` | Síntesis y osciloscopio, DTMF (Goertzel), aliasing audible, dither y filtrado de audio |
-| 12 | 12. Síntesis de Fourier y Fenómeno de Gibbs | `_create_fourier_synth_tab` | `_run_fourier_synth_analysis` | `fourier_synth_tab` | `fourier_ideal_waveform`, `fourier_partial_power` | `audio_lab`, `fourier_synth` | Serie truncada frente a forma de onda ideal, sobreoscilación de Gibbs, suavizado, potencia de Parseval y Gabor |
+| 4 | 4. Diseño de Filtros | `_create_filter_design_tab` | `_run_filter_design` | `filter_design_tab` | `compute_spectrum`, `design_fir`, `design_iir_butterworth`, `estimate_filter_orders`, `filter_template_from_db`, `fir_magnitude_db`, `group_delay`, `window_reference`, `window_samples` | `errors`, `model`, `template`, `windows` | Plantilla paso bajo, órdenes FIR/IIR, FIR Hamming e IIR Butterworth, respuesta, retardo de grupo y espectro de ventana |
+| 5 | 5. Radar y Filtro Adaptado | `_create_radar_tab` | `_run_radar_detection` | `radar_tab` | `compute_spectrogram`, `cross_correlation_at_lags`, `estimate_psd_welch`, `estimate_radar` | `model` | Retardo y distancia por correlación cruzada, PSD de Welch y espectrograma del eco |
+| 6 | 6. Cuantización ADC | `_create_quantization_tab` | `_run_quantization` | `quantization_tab` | `audio_dither_quantize`, `audio_sine`, `play_audio`, `quantizer_parameters`, `stop_audio` | `audio_lab` | Paso Δ, potencia de ruido Δ²/12, SQNR teórica, curva Q(x) y audio con dither |
+| 7 | 7. Modulación y FDM | `_create_fdm_tab` | `_run_fdm` | `fdm_tab` | `check_fdm_overlap` | `modulation` | Plan FDM de tres canales, solapes y ancho de banda total |
+| 8 | 8. TRS: Constelaciones I/Q y BER | `_create_trs_constellation_tab` | `_run_trs_constellation`, `_run_monte_carlo_ber` | `trs_constellation_tab` | `advanced_apply_impairments`, `advanced_apsk16_points`, `advanced_evm_mer`, `advanced_monte_carlo_ber`, `advanced_qam256_points`, `bits_per_symbol_by_name`, `es_n0_db_from_eb_n0`, `shannon_spectral_efficiency`, `theoretical_ber_by_name`, `trs_ber_curve`, `trs_constellation_ideal` | `trs_advanced`, `trs_digital` | Constelaciones con canal no ideal, EVM/MER, BER teórica, curvas BER y Monte Carlo con IC de Wilson |
+| 9 | 9. TRS: Banda Base y Ojo | `_create_trs_eye_tab` | `_run_trs_eye` | `trs_eye_tab` | `raised_cosine_bandwidth`, `trs_eye_diagram`, `trs_eye_persistence`, `trs_line_code`, `trs_standard_eye_mask` | `trs_digital` | Códigos de línea, diagrama de ojo con persistencia, máscara, jitter y ancho de banda de coseno alzado |
+| 10 | 10. TRS: Ruido y Enlace RF | `_create_trs_noise_link_tab` | `_run_trs_noise_link`, `_run_trs_stub_matching`, `_run_trs_stub_sweep` | `trs_link_budget_tab`, `trs_stub_matching_tab` | `fractional_bandwidth_pct`, `normalized_impedance`, `phase_velocity_from_velocity_factor`, `reflection_polar_deg`, `return_loss_db`, `trs_friis_cascade`, `trs_link_budget`, `trs_rf_export_s2p`, `trs_rf_parse_s2p`, `trs_rf_simulate_stub_network`, `trs_rf_single_stub` | `rf_lines`, `trs_noise_link` | Balance de enlace y Friis, adaptación con stub simple, carta de Smith, barrido de parámetros S y Touchstone |
+| 11 | 11. Laboratorio Acústico y Audio Real | `_create_audio_lab_tab` | `_run_audio_lab_analysis`, `_run_dtmf_sequence_analysis`, `_run_aliasing_audio_analysis`, `_run_dither_audio_analysis`, `_run_filter_audio_analysis` | `audio_synthesis_tab`, `dtmf_sequence_tab`, `audio_effects_tab` | `audio_chirp`, `audio_dither_quantize`, `audio_filter`, `audio_multitone`, `audio_pink_noise`, `audio_sine`, `audio_white_noise`, `decode_dtmf_stream`, `detect_dtmf`, `dial_dtmf_sequence`, `dtmf_key_frequencies`, `generate_dtmf`, `load_wav`, `play_audio`, `save_wav`, `simulate_acoustic_aliasing`, `stop_audio` | `audio_lab`, `model` | Síntesis y osciloscopio, DTMF (Goertzel), aliasing audible, dither y filtrado de audio |
+| 12 | 12. Síntesis de Fourier y Fenómeno de Gibbs | `_create_fourier_synth_tab` | `_run_fourier_synth_analysis` | `fourier_synth_tab` | `fourier_analyze_gibbs`, `fourier_audio_timbre`, `fourier_evaluate_waveform`, `fourier_ideal_waveform`, `fourier_partial_power`, `fourier_preset_harmonics`, `gabor_uncertainty`, `play_audio`, `stop_audio` | `fourier_synth` | Serie truncada frente a forma de onda ideal, sobreoscilación de Gibbs, suavizado, potencia de Parseval y Gabor |
 | 13 | 13. Procesos, Deteccion y Estimacion | `_create_stochastic_tab` | `_run_stochastic` | `stochastic_tab` | `amplitude_estimation_mc`, `binary_performance`, `binary_statistic_densities`, `crlb_amplitude`, `gaussian_pdf`, `generate_ar1`, `histogram_density`, `noise_sigma_for_snr_db`, `roc_binary`, `stochastic_scene_ar1` | — | AR(1): autocorrelación, PSD e histograma; detección binaria con ROC y Pfa/Pd; estimación ML frente a la CRB |
 | 14 | 14. Wiener y Filtrado Adaptativo | `_create_wiener_tab` | `_run_wiener` | `wiener_tab` | `adaptive_lms`, `adaptive_lms_trajectory`, `adaptive_rls`, `design_wiener`, `error_surface`, `generate_ar1`, `learning_curve_mse`, `sample_mse_statistics`, `steady_state_mse` | — | Filtro de Wiener, NLMS/RLS, curvas de aprendizaje, superficie de error y trayectoria LMS |
 | 15 | 15. Transformadas y Compresion | `_create_transforms_tab` | `_run_transforms` | `transforms_tab` | `compress_image_grayscale`, `dct_transform`, `lpc_encode`, `reconstruction_max_abs_error`, `sample_tones`, `wavelet_dwt`, `wavelet_idwt` | `library` | DWT/IDWT y error de reconstrucción, DCT, compresión de imagen y LPC |
@@ -95,34 +98,58 @@ La lista blanca contiene solo esto:
 | `fourier_synth_tab` | `math.exp` | ventana gaussiana de prueba para la demostración de incertidumbre de Gabor (estímulo, no resultado) |
 | `sync_sensors_tab` | `cmath.exp`, `math.radians` | fasor de prueba con ruido sembrado que excita el estimador de CFO (estímulo), y conversión de grados a rad |
 
-**Lo que queda en la UI y se considera presentación.** No son soluciones de la materia:
+**Inventario exhaustivo de la aritmética con operadores.** Desde el 2026-12-19 la prueba
+`test_arithmetic_inventory_is_exhaustive_and_current` recorre el AST de los 20 mixins y extrae
+cada expresión aritmética más externa (`+ - * / // % **`, sin contar la concatenación de
+cadenas). Ese multiconjunto debe coincidir **exactamente** con `ARITHMETIC_INVENTORY` de la
+prueba: hoy, **89 expresiones distintas y 98 apariciones**. Una expresión nueva o modificada que
+no esté inventariada hace fallar la prueba, y también una entrada que ya no esté en el código.
+Cada entrada lleva una categoría:
 
-- conversiones de unidades para mostrar (kHz, ms, µs, ps, %);
-- rejillas de evaluación y rangos de ejes (por ejemplo `freqs_F`, ±4σ, la rejilla de Pfa);
-- el umbral de dibujo del radar (0,5·máx);
-- los estímulos de demostración con semilla fija (pulso del radar, ruido gaussiano de Wiener,
-  imagen sintética de la pestaña 15).
+| Categoría | Significado | Entradas |
+|---|---|---|
+| U | conversión de unidades para mostrar (kHz, ms, µs, ps, %, dB→texto) | 40 |
+| I | índices, recuentos y montaje de listas | 22 |
+| G | rejilla de evaluación, rango de ejes, umbral o nivel de dibujo (p. ej. `freqs_F`, ±4σ, 0,5·máx del radar) | 14 |
+| E | estímulo de demostración con semilla o parámetro de escena (pulso del radar, ruido de Wiener, imagen de la pestaña 15) | 8 |
+| D | definición que el informe muestra junto a su fórmula (duración = N/fs, fs/2 del interpolador, Ts/2 del ZOH, f_m/f_Nyquist, porcentaje de apertura del ojo) | 5 |
 
-**Límite.** La comprobación estática no detecta aritmética escrita con operadores (`*`, `/`,
-`**`). Esa parte se cubrió solo con la revisión manual descrita arriba, en la fecha indicada.
+**Límite.** La prueba garantiza que el inventario está completo y al día; **no** garantiza que la
+categoría asignada sea correcta. Clasificar cada expresión como presentación y no como solución
+es un juicio humano, hecho el 2026-12-19. Las 5 entradas D son cálculos de una operación que el
+informe enseña con su fórmula; no se han trasladado al motor.
 
-## 3. Delegación en servicios: estado real (desviación documentada)
+**Valor corregido al delegar.** La pestaña 4 escribía a mano el lóbulo secundario de Hamming
+(−42,7 dB) y el primer nulo (2/L). Ahora los lee de `SignalsService.window_reference`
+(`analyze_window`): −43,0 dB y `WindowSpec.first_null_F`. La prueba
+`test_window_reference_first_null_and_sidelobe_match_measured_spectrum` contrasta ambos valores
+con el espectro medido de la ventana de SciPy (FFT con relleno de ceros; tolerancias de 12 % en
+el nulo y 1,5 dB en el lóbulo, porque son valores de referencia de libro y los medidos dependen
+de L).
 
-Todas las pestañas delegan el cálculo en el **motor**. Sin embargo, no todas lo hacen a través de
-`SignalsService`:
+## 3. Delegación en el servicio
 
-- **Sin uso de `self.svc`:** las pestañas 7, 9, 10 y 11. Llaman directamente a funciones de
-  `academic_core.domain.signals` (`modulation`, `trs_digital`, `trs_advanced`, `rf_lines`,
-  `trs_noise_link`, `audio_lab`, `dtmf`).
-- **Mixtas:** las pestañas 1, 2, 4, 5, 6, 8, 12, 15 y 17 usan el servicio para parte del cálculo
-  y el dominio directamente para otra parte. La columna «Dominio directo» del catálogo lo
-  detalla. Algunas de esas importaciones son solo tipos (`model`, `errors`, `template`,
-  `windows`, `library.Tone`).
-- **Solo servicio:** las pestañas 3, 13, 14 y 16.
+Desde el 2026-12-19 las **17 pestañas** calculan solo a través de `SignalsService` (`self.svc`):
+ninguna llama a funciones ni instancia clases de cálculo del dominio. Se añadieron al servicio
+fachadas finas para las llamadas que antes iban directas: audio (reproducir, parar, WAV), síntesis
+y efectos, DTMF, muestreo, LTI y biquads (incluida la cuantización en punto fijo), plantillas y
+ventanas, TRS, RF (incluida `normalized_impedance` para la carta de Smith) y Fourier.
 
-Esto **no** es lógica de solver en la UI, pero sí es una capa de servicio incompleta. Queda
-abierto como residuo de SIG-GAP-03: añadir fachadas de servicio para esas llamadas y estrechar
-esta tabla.
+Lo que la UI sí hace, y se admite:
+
+- **importar tipos de datos** del dominio para construir entradas y leer resultados. La prueba
+  `test_tab_domain_imports_are_data_types_only` exige que cada nombre importado de
+  `academic_core.domain` (en el módulo o dentro de un método) esté en la lista `DOMAIN_TYPES`
+  (21 nombres) y que sea una enumeración, una dataclass o una excepción;
+- **llamar a métodos de los objetos de resultado** que devuelve el servicio (por ejemplo
+  `tf.impulse_response`, `cascade.group_delay`). Ese cálculo es del motor.
+
+**Cambio de valor por defecto.** `SignalsService.advanced_apsk16_points` tenía como radio por
+defecto 2,0, distinto del valor DVB-S2 del dominio (2,6) que usaba la pestaña. Ahora el servicio
+usa 2,6.
+
+**Límite.** La prueba solo ve imports estáticos; no detecta un acceso dinámico (`importlib`,
+`getattr` sobre un módulo). No hay ninguno en los mixins (búsqueda del 2026-12-19).
 
 ## 4. Recuentos históricos
 
@@ -149,7 +176,27 @@ Estado de los tres hallazgos de la revisión del 2026-11-20:
 | Fondo blanco de las gráficas en tema oscuro | Los 23 widgets pintan el fondo con el token `card` en claro, en oscuro y en las 8 variantes de accesibilidad, sin bloques casi blancos en oscuro | `tests/test_signals_widget_render_audit.py` |
 | (Nuevo, 2026-12-19) Informes HTML con colores del tema anterior tras cambiar de tema | **Corregido.** `SignalsLabPanel.changeEvent` regenera los 17 informes cuando cambia la paleta | `test_signals_ui_tab_catalogue.py::test_reports_follow_theme_switch` |
 
-**No establecido.** Los informes siguen usando estilos `style=` en línea, aunque con valores de
-token. No se ha hecho una inspección visual humana de cada informe en tema oscuro. El contraste
-de los colores de los informes sobre el fondo de `QTextBrowser` solo está cubierto por los pares
-del Anexo A (`tests/test_theme_contrast.py`).
+| (Nuevo, 2026-12-19) Informes con estilos `style=` en línea | **Sustituidos por clases.** `ui/signals_report_style.py` genera una hoja CSS con los tokens del tema activo (12 clases: `ok`, `err`, `acc`, `b`, `lg`, `xl`, `tbl`, `grid`, `th`, `th-acc`, `code`, `note`). `SignalsLabPanel` la instala en los 17 navegadores de informe antes de generarlos y la reinstala al cambiar de tema | `test_reports_use_theme_classes_not_inline_styles` (0 `style=`; cada `class=` dentro de las 12), `test_report_stylesheet_is_built_from_the_live_theme`, `test_reports_follow_theme_switch` |
+| (Nuevo, 2026-12-19) Texto de acento sobre la nota Monte Carlo | **Corregido.** `accent` sobre `selection` daba 4,07:1 en claro (< 4,5). La clase `acc` usa ahora `accent_text` (5,79:1) | `test_report_classes_reach_wcag_aa_in_every_theme_variant` |
+
+**Contraste.** Se comprueban los 16 pares de texto (`success_ink`, `error_ink`, `accent_text`,
+`ink`) × fondo (`field`, `card`, `selection`, `ground`) en las 8 variantes del tema: todos ≥ 4,5:1;
+el mínimo es 5,33:1 (`error_ink` sobre `selection`). Además, la prueba lee la hoja generada en
+claro y en oscuro y exige que cada color de texto y de fondo que use esté en esos conjuntos.
+
+**Revisión visual (2026-12-19).** Se renderizaron los 17 informes en tema oscuro y en tema claro
+(34 capturas, dos hojas por tema; el informe de la pestaña 11 tras decodificar DTMF y el de la 8
+tras Monte Carlo) y se miraron uno a uno. Resultado: texto legible en todos; los colores de
+estado (verde/rojo) y de acento se distinguen del texto normal; las tablas mantienen los bordes;
+no hay fondos claros en oscuro. Observaciones que no son de estilo y quedan anotadas:
+
+- Qt no pinta `border-left` en un `div`, así que la nota Monte Carlo se ve como bandas de fondo
+  por párrafo, sin la línea lateral;
+- el informe de la pestaña 10 usa títulos en catalán («Balanç d'Enllaç»), como otras etiquetas
+  de esa pestaña: es anterior y no se ha cambiado;
+- con ruido nulo, el informe del ojo muestra Q = 10000 (valor de saturación del motor) y el
+  jitter en ps con muchas cifras.
+
+**No establecido.** La revisión visual la hice yo, sobre capturas offscreen; no la ha hecho un
+usuario humano en pantalla. No se probaron las variantes de alto contraste ni daltonismo de forma
+visual (solo por cálculo de contraste).

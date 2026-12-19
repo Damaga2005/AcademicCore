@@ -13,7 +13,6 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from academic_core.ui.theme import live as _C
 from academic_core.ui.workspace import Tabs
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.ui.signals_plots import (
@@ -99,7 +98,7 @@ class ConvolutionTabMixin:
             x_vals = [float(v.strip()) for v in self.edit_conv_x.text().split(",") if v.strip()]
             h_vals = [float(v.strip()) for v in self.edit_conv_h.text().split(",") if v.strip()]
         except ValueError:
-            self.txt_conv_res.setHtml(f"<p style='color:{_C.error_ink};'>Error de formato en las muestras.</p>")
+            self.txt_conv_res.setHtml("<p class='err'>Error de formato en las muestras.</p>")
             return
 
         sig_x = Signal(
@@ -124,10 +123,10 @@ class ConvolutionTabMixin:
         N_circ = circ_res.N
 
         html_out = [
-            f"<h3>Resultados de Convolución Discreta</h3>",
+            "<h3>Resultados de Convolución Discreta</h3>",
             f"<p><b>Longitud de x[n]</b>: {len(x_vals)} | <b>Longitud de h[n]</b>: {len(h_vals)}</p>",
             f"<p><b>Longitud de convolución lineal</b>: L_y = L_x + L_h - 1 = <b>{L_lin} muestras</b></p>",
-            f"<h4>Salida Lineal y[n] = x[n] * h[n]:</h4>",
+            "<h4>Salida Lineal y[n] = x[n] * h[n]:</h4>",
             f"<p><code>{y_lin}</code></p>",
             f"<h4>Convolución Circular (N = {N_circ}):</h4>",
             f"<p><code>{circ_vals}</code></p>",

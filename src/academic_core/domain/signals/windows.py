@@ -40,6 +40,12 @@ class WindowSpec:
     enbw: float           # Equivalent Noise Bandwidth: L * sum(w^2) / (sum(w))^2
     beta: Optional[float] = None
 
+    @property
+    def first_null_F(self) -> float:
+        """First null of the main lobe in cycles/sample: null_F_factor / L.
+        Added 2026-12-19 (SIG-GAP-03: the filter tab wrote 2/L by hand)."""
+        return self.null_F_factor / float(self.L)
+
 
 def bessel_i0(x: float, terms: int = 25) -> float:
     """Zeroth order modified Bessel function of the first kind I0(x)."""

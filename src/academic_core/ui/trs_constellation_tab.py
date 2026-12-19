@@ -16,23 +16,14 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from academic_core.ui.theme import live as _C
 from academic_core.ui.signals_plots import _tok
 from academic_core.ui.workspace import Tabs
 from academic_core.domain.signals.trs_digital import (
     ModulationKind,
-    compute_ber_curve,
-    get_constellation_ideal_points,
-    shannon_spectral_efficiency,
 )
 from academic_core.domain.signals.trs_advanced import (
     ChannelImpairments,
     MappingScheme,
-    apply_channel_impairments,
-    calculate_evm_mer,
-    generate_apsk16_points,
-    generate_qam256_points,
-    simulate_monte_carlo_ber,
 )
 from academic_core.ui.signals_plots import (
     BERWaterfallPlotWidget,
@@ -164,13 +155,13 @@ class TrsConstellationTabMixin:
 
         # Ideal points resolution
         if mod_str == "256-QAM":
-            adv_pts = generate_qam256_points()
+            adv_pts = self.svc.advanced_qam256_points()
             ideal_pts_tuples = [
                 (p.gray_bits if use_gray else p.natural_bits, p.i, p.q)
                 for p in adv_pts
             ]
         elif mod_str == "16-APSK":
-            adv_pts = generate_apsk16_points()
+            adv_pts = self.svc.advanced_apsk16_points()
             ideal_pts_tuples = [
                 (p.gray_bits if use_gray else p.natural_bits, p.i, p.q)
                 for p in adv_pts
@@ -185,7 +176,7 @@ class TrsConstellationTabMixin:
                 "BFSK": ModulationKind.BFSK,
             }
             kind = kind_map.get(mod_str, ModulationKind.QPSK)
-            ideal_pts = get_constellation_ideal_points(kind)
+            ideal_pts = self.svc.trs_constellation_ideal(kind)
             ideal_pts_tuples = [(p.bits, p.i, p.q) for p in ideal_pts]
             mod_str = kind.value
         # Bits/símbolo y BER teórica: las calcula el motor (16-APSK no tiene
@@ -198,10 +189,10 @@ class TrsConstellationTabMixin:
         rng = random.Random(42)
         tx_sample_indices = [rng.randrange(len(ideal_pts_tuples)) for _ in range(n_syms)]
         tx_symbols = [(ideal_pts_tuples[idx][1], ideal_pts_tuples[idx][2]) for idx in tx_sample_indices]
-        noisy_pts = apply_channel_impairments(tx_symbols, impairments, bits_per_symbol=k_bits, seed=42)
+        noisy_pts = self.svc.advanced_apply_impairments(tx_symbols, impairments, bits_per_symbol=k_bits, seed=42)
 
         # Calculate EVM and MER
-        evm_rep = calculate_evm_mer(tx_symbols, noisy_pts)
+        evm_rep = self.svc.advanced_evm_mer(tx_symbols, noisy_pts)
 
         # Update Constellation Plot
         if hasattr(self, "plot_trs_constellation"):
@@ -226,12 +217,12 @@ class TrsConstellationTabMixin:
                 ModulationKind.BFSK: ("BFSK", _tok("success_ink")),
             }
             for m_k, (nm, col) in colors.items():
-                curve_ber = compute_ber_curve(m_k, eb_range)
+                curve_ber = self.svc.trs_ber_curve(m_k, eb_range)
                 self.plot_trs_ber.set_curve(nm, eb_range, curve_ber, col)
             self.plot_trs_ber.set_active_operating_point(mod_str, ebn0_db)
 
         es_n0_db = self.svc.es_n0_db_from_eb_n0(ebn0_db, k_bits)
-        shannon_eta = shannon_spectral_efficiency(ebn0_db)
+        shannon_eta = self.svc.shannon_spectral_efficiency(ebn0_db)
         pb_txt = (
             f"{pb_or_none:.3e}" if pb_or_none is not None
             else "sin forma cerrada en el motor; estimación Monte Carlo (EVM/MER) arriba"
@@ -239,8 +230,8 @@ class TrsConstellationTabMixin:
 
         html_out = [
             f"<h3>Análisis de Modulación Digital y Canal Físico: {mod_str}</h3>",
-            f"<p><b>Métricas Vectoriales IEEE/ETSI</b>: <b>EVM = <span style='color: {_C.accent}; font-size: 15px;'>{evm_rep.evm_rms_pct:.2f}% RMS</span></b> ({evm_rep.evm_db:.1f} dB) | <b>MER = <span style='color: {_C.success_ink}; font-size: 15px;'>{evm_rep.mer_db:.1f} dB</span></b></p>",
-            f"<p><b>Probabilidad de Error Teórica (Pb / BER)</b>: <span style='color: {_C.error_ink}; font-weight: bold;'>{pb_txt}</span> | <b>Eficiencia Espectral</b>: <b>{k_bits} bit/s/Hz</b> (Es/N0 = {es_n0_db:.2f} dB)</p>",
+            f"<p><b>Métricas Vectoriales IEEE/ETSI</b>: <b>EVM = <span class='acc xl'>{evm_rep.evm_rms_pct:.2f}% RMS</span></b> ({evm_rep.evm_db:.1f} dB) | <b>MER = <span class='ok xl'>{evm_rep.mer_db:.1f} dB</span></b></p>",
+            f"<p><b>Probabilidad de Error Teórica (Pb / BER)</b>: <span class='err b'>{pb_txt}</span> | <b>Eficiencia Espectral</b>: <b>{k_bits} bit/s/Hz</b> (Es/N0 = {es_n0_db:.2f} dB)</p>",
             f"<p><b>Capacidad de Shannon Teórica</b>: <b>{shannon_eta:.2f} bit/s/Hz</b> a Eb/N0 = {ebn0_db:.1f} dB</p>",
             "<hr>",
             "<h4>No-Idealidades de Hardware y Canal Simuladas:</h4>",
@@ -276,7 +267,7 @@ class TrsConstellationTabMixin:
             phase_jitter_deg=jitter_deg,
         )
 
-        res = simulate_monte_carlo_ber(
+        res = self.svc.advanced_monte_carlo_ber(
             kind_str=mod_str,
             impairments=impairments,
             mapping=mapping_enum,
@@ -296,9 +287,9 @@ class TrsConstellationTabMixin:
 
         curr_html = self.txt_trs_const_res.toHtml()
         mc_block = [
-            f"<div style='background: {_C.selection}; border-left: 4px solid {_C.accent}; padding: 8px; margin-top: 10px; border-radius: 4px;'>",
+            "<div class='note'>",
             "<h4>Resultado Simulación Empírica de Monte Carlo:</h4>",
-            f"<p><b>BER Medido</b>: <span style='color: {_C.accent}; font-weight: bold; font-size: 15px;'>{res.ber_emp:.3e}</span> ({res.bit_errors} errores en {res.num_bits} bits)</p>",
+            f"<p><b>BER Medido</b>: <span class='acc b xl'>{res.ber_emp:.3e}</span> ({res.bit_errors} errores en {res.num_bits} bits)</p>",
             f"<p><b>Intervalo de Confianza Asintótico de Wilson (95%)</b>: <b>[{res.ber_ci_lower_95:.3e}, {res.ber_ci_upper_95:.3e}]</b></p>",
             f"<p><b>Tasa de Error de Símbolo (SER)</b>: <b>{res.ser_emp:.3e}</b> ({res.symbol_errors} símbolos erróneos de {res.num_symbols})</p>",
             "</div>",

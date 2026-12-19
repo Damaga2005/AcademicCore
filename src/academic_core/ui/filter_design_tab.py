@@ -14,13 +14,11 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from academic_core.ui.theme import live as _C
 from academic_core.ui.workspace import Tabs
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.signals.errors import SignalsError
-from academic_core.domain.signals.spectrum import compute_spectrum
-from academic_core.domain.signals.template import FilterTemplate, FilterType
-from academic_core.domain.signals.windows import WindowKind, get_window_samples
+from academic_core.domain.signals.template import FilterType
+from academic_core.domain.signals.windows import WindowKind
 from academic_core.ui.xy_curve_plots import XYCurvePlotWidget
 from academic_core.ui.signals_curve_specs import group_delay_spec
 from academic_core.ui.signals_plots import (
@@ -100,11 +98,11 @@ class FilterDesignTabMixin:
         aa = self.spin_aa.value()
 
         if fa <= fp:
-            self.txt_filter_res.setHtml(f"<p style='color:{_C.error_ink};'>Error: Fa debe ser mayor que Fp para paso bajo.</p>")
+            self.txt_filter_res.setHtml("<p class='err'>Error: Fa debe ser mayor que Fp para paso bajo.</p>")
             return
 
         try:
-            tmpl = FilterTemplate.from_db(
+            tmpl = self.svc.filter_template_from_db(
                 filter_type=FilterType.LOWPASS,
                 Fp=fp,
                 Fa=fa,
@@ -115,7 +113,7 @@ class FilterDesignTabMixin:
             fir_res = self.svc.design_fir(tmpl, window_kind=WindowKind.HAMMING)
             iir_res = self.svc.design_iir_butterworth(tmpl)
         except SignalsError as err:
-            self.txt_filter_res.setHtml(f"<p style='color:{_C.error_ink};'>Error al diseñar filtros: {err.message}</p>")
+            self.txt_filter_res.setHtml(f"<p class='err'>Error al diseñar filtros: {err.message}</p>")
             return
 
         html_out = [
@@ -158,19 +156,20 @@ class FilterDesignTabMixin:
 
         if hasattr(self, "plot_window_spec"):
             L_win = max(1, fir_res.length_L)
-            w_samples = get_window_samples(kind=WindowKind.HAMMING, L=L_win, symmetric=True)
+            w_samples = self.svc.window_samples(kind=WindowKind.HAMMING, L=L_win, symmetric=True)
+            win_info = self.svc.window_reference(WindowKind.HAMMING, L_win)
             w_sig = Signal(
                 kind=SignalKind.DIGITAL,
                 axis=Axis(origin=0.0, step=1.0, count=len(w_samples), unit="samples"),
                 values=tuple(w_samples),
             )
-            spec_w = compute_spectrum(w_sig, N=512)
+            spec_w = self.svc.compute_spectrum(w_sig, N=512)
             half_len = len(spec_w.F_frequencies) // 2 + 1
             self.plot_window_spec.set_window_spectrum(
                 freqs_F=spec_w.F_frequencies[:half_len],
                 mag_db=spec_w.magnitudes_db[:half_len],
                 window_name="Hamming",
-                sidelobe_db=-42.7,
-                null_F=2.0 / L_win,
+                sidelobe_db=win_info.sidelobe_db,  # motor: nivel de lóbulo secundario de referencia
+                null_F=win_info.first_null_F,      # motor: primer nulo del lóbulo principal
             )
 

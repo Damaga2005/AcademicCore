@@ -1651,7 +1651,7 @@ class SignalsService:
         return generate_qam256_points()
 
     @staticmethod
-    def advanced_apsk16_points(radius_ratio_gamma: float = 2.0):
+    def advanced_apsk16_points(radius_ratio_gamma: float = 2.6):  # mismo valor por defecto que el dominio (DVB-S2)
         """Constelacion APSK-16 avanzada."""
         return generate_apsk16_points(radius_ratio_gamma)
 
@@ -1706,13 +1706,15 @@ class SignalsService:
         return BiquadCascade.from_tf(b, a, fm_hz)
 
     @staticmethod
-    def biquad_generate_code(cascade: BiquadCascade, target: str = "c_standalone") -> str:
+    def biquad_generate_code(cascade: BiquadCascade, target: str = "c_standalone",
+                             filter_name: Optional[str] = None) -> str:
         """Genera codigo para una cascada biquad (C/MATLAB/Python)."""
         t = target.lower()
+        named = {} if filter_name is None else {"filter_name": filter_name}
         if t == "c_standalone":
-            return CodeGenerator.generate_c_standalone(cascade)
+            return CodeGenerator.generate_c_standalone(cascade, **named)
         if t == "c_cmsis":
-            return CodeGenerator.generate_c_cmsis_dsp(cascade)
+            return CodeGenerator.generate_c_cmsis_dsp(cascade, **named)
         if t == "matlab":
             return CodeGenerator.generate_matlab(cascade)
         if t == "python":
@@ -1877,3 +1879,198 @@ class SignalsService:
     def tf_from_poles_zeros(poles, zeros=(), gain: float = 1.0, fm_hz: Optional[float] = None) -> TransferFunctionZ:
         """H(z) desde polos y ceros (falla si las raíces no son conjugadas)."""
         return TransferFunctionZ.from_poles_zeros(poles, zeros, gain, fm_hz)
+
+
+    # ---- SIG-GAP-03 (residual): fachada para lo que las pestañas 1-12 llamaban
+    # directamente en el dominio. Delegación fina: mismos argumentos, mismo resultado.
+
+    # Reproducción y ficheros de audio (E/S, no cálculo)
+    @staticmethod
+    def play_audio(samples, sample_rate: int) -> bool:
+        """Reproduce muestras de audio (servicio de reproducción del dominio)."""
+        from academic_core.domain.signals.audio_lab import AudioPlaybackService
+        return AudioPlaybackService.play_samples(samples, sample_rate=sample_rate)
+
+    @staticmethod
+    def stop_audio(*_ignored) -> None:
+        """Detiene la reproducción de audio en curso."""
+        from academic_core.domain.signals.audio_lab import AudioPlaybackService
+        AudioPlaybackService.stop()
+
+    @staticmethod
+    def load_wav(path: str):
+        """Lee un WAV: (muestras, fs)."""
+        from academic_core.domain.signals.audio_lab import load_wav_file
+        return load_wav_file(path)
+
+    @staticmethod
+    def save_wav(path: str, samples, sample_rate: int) -> None:
+        """Escribe un WAV."""
+        from academic_core.domain.signals.audio_lab import save_wav_file
+        save_wav_file(path, samples, sample_rate=sample_rate)
+
+    # Síntesis y efectos de audio
+    @staticmethod
+    def audio_chirp(f_start: float, f_end: float, duration_s: float, sample_rate: int, amplitude: float):
+        from academic_core.domain.signals.audio_lab import AudioSynthesizer
+        return AudioSynthesizer.generate_chirp(f_start, f_end, duration_s=duration_s, sample_rate=sample_rate, amplitude=amplitude)
+
+    @staticmethod
+    def audio_pink_noise(duration_s: float, sample_rate: int, amplitude: float):
+        from academic_core.domain.signals.audio_lab import AudioSynthesizer
+        return AudioSynthesizer.generate_pink_noise(duration_s=duration_s, sample_rate=sample_rate, amplitude=amplitude)
+
+    @staticmethod
+    def audio_white_noise(duration_s: float, sample_rate: int, amplitude: float):
+        from academic_core.domain.signals.audio_lab import AudioSynthesizer
+        return AudioSynthesizer.generate_white_noise(duration_s=duration_s, sample_rate=sample_rate, amplitude=amplitude)
+
+    @staticmethod
+    def audio_multitone(freqs, amplitudes, duration_s: float, sample_rate: int):
+        from academic_core.domain.signals.audio_lab import AudioSynthesizer
+        return AudioSynthesizer.generate_multitone(freqs, amplitudes, duration_s=duration_s, sample_rate=sample_rate)
+
+    @staticmethod
+    def audio_dither_quantize(samples, bits: int, dither_kind):
+        """Recuantiza audio a ``bits`` con el dither indicado."""
+        from academic_core.domain.signals.audio_lab import AudioDitherQuantizer
+        return AudioDitherQuantizer.quantize(samples, bits=bits, dither_kind=dither_kind)
+
+    @staticmethod
+    def simulate_acoustic_aliasing(f0: float, fs_decimated: int, fs_nominal: int = 44100, duration_s: float = 1.0):
+        """Aliasing audible de un tono f0 al diezmar a fs_decimated."""
+        from academic_core.domain.signals.audio_lab import AcousticAliasingEngine
+        return AcousticAliasingEngine.simulate_aliasing(f0=f0, fs_decimated=fs_decimated, fs_nominal=fs_nominal, duration_s=duration_s)
+
+    # DTMF
+    @staticmethod
+    def dtmf_key_frequencies(key: str):
+        """(f_baja, f_alta) de una tecla DTMF; (0, 0) si no existe."""
+        from academic_core.domain.signals.dtmf import DTMF_KEYPAD
+        return DTMF_KEYPAD.get(key, (0.0, 0.0))
+
+    @staticmethod
+    def dial_dtmf_sequence(*args, **kwargs):
+        """Marca una secuencia DTMF (audio continuo)."""
+        from academic_core.domain.signals.audio_lab import DTMFSequenceDialer
+        return DTMFSequenceDialer.dial_sequence(*args, **kwargs)
+
+    @staticmethod
+    def decode_dtmf_stream(audio, sample_rate: float):
+        """Decodifica las ráfagas DTMF de un flujo de audio."""
+        from academic_core.domain.signals.audio_lab import DTMFStreamDecoder
+        return DTMFStreamDecoder.decode_stream(audio, sample_rate=sample_rate)
+
+    # Muestreo
+    @staticmethod
+    def apparent_frequency(f_hz: float, fm_hz: float) -> float:
+        """Frecuencia aparente tras muestrear a fm (plegado en [0, fm/2])."""
+        from academic_core.domain.signals.conv import apparent_frequency
+        return apparent_frequency(f_hz, fm_hz)
+
+    @staticmethod
+    def f_to_F(f_hz: float, fm_hz: float) -> float:
+        """Frecuencia normalizada F = f / fm."""
+        from academic_core.domain.signals.conv import f_to_F
+        return f_to_F(f_hz, fm_hz)
+
+    # LTI / biquads
+    @staticmethod
+    def transfer_function_z(b, a, fm_hz: Optional[float] = None) -> TransferFunctionZ:
+        """H(z) = B(z)/A(z)."""
+        return TransferFunctionZ(b=b, a=a, fm_hz=fm_hz)
+
+    @staticmethod
+    def biquad_cascade_from_poles_zeros(poles, zeros, gain: float = 1.0, fm_hz: Optional[float] = None) -> BiquadCascade:
+        """Cascada de biquads desde polos y ceros."""
+        return BiquadCascade.from_poles_zeros(poles, zeros, gain=gain, fm_hz=fm_hz)
+
+    @staticmethod
+    def quantize_biquad_cascade(cascade: BiquadCascade, bits: int):
+        """Cuantiza los coeficientes de una cascada a ``bits``: (cascada, informe)."""
+        from academic_core.domain.signals.biquad_sos import FixedPointQuantizer
+        return FixedPointQuantizer(bits=bits).quantize_cascade(cascade)
+
+    # Filtros
+    @staticmethod
+    def filter_template_from_db(**kwargs) -> FilterTemplate:
+        """Plantilla de filtro desde especificaciones en dB."""
+        return FilterTemplate.from_db(**kwargs)
+
+    @staticmethod
+    def window_samples(kind: WindowKind, L: int, symmetric: bool = True):
+        """Muestras de una ventana de longitud L."""
+        from academic_core.domain.signals.windows import get_window_samples
+        return get_window_samples(kind=kind, L=L, symmetric=symmetric)
+
+    # TRS: constelaciones, ojo
+    @staticmethod
+    def shannon_spectral_efficiency(eb_n0_db: float) -> float:
+        """Eficiencia espectral de Shannon a una Eb/N0 dada."""
+        from academic_core.domain.signals.trs_digital import shannon_spectral_efficiency
+        return shannon_spectral_efficiency(eb_n0_db)
+
+    @staticmethod
+    def raised_cosine_bandwidth(symbol_rate_hz: float, alpha: float):
+        """B = (1+α)Rs/2, Rs/2 y Ts."""
+        from academic_core.domain.signals.trs_digital import raised_cosine_bandwidth
+        return raised_cosine_bandwidth(symbol_rate_hz, alpha)
+
+    @staticmethod
+    def trs_standard_eye_mask():
+        """Máscara de ojo normalizada."""
+        from academic_core.domain.signals.trs_advanced import get_standard_eye_mask
+        return get_standard_eye_mask()
+
+    @staticmethod
+    def trs_eye_persistence(**kwargs):
+        """Mapa de persistencia 2D del ojo con jitter, Q y máscara."""
+        from academic_core.domain.signals.trs_advanced import generate_eye_persistence
+        return generate_eye_persistence(**kwargs)
+
+    # RF
+    @staticmethod
+    def phase_velocity_from_velocity_factor(vf: float) -> float:
+        from academic_core.domain.signals.rf_lines import phase_velocity_from_velocity_factor
+        return phase_velocity_from_velocity_factor(vf)
+
+    @staticmethod
+    def reflection_polar_deg(gamma: complex):
+        from academic_core.domain.signals.rf_lines import reflection_polar_deg
+        return reflection_polar_deg(gamma)
+
+    @staticmethod
+    def return_loss_db(gamma: complex) -> float:
+        from academic_core.domain.signals.rf_lines import calculate_return_loss_db
+        return calculate_return_loss_db(gamma)
+
+    @staticmethod
+    def fractional_bandwidth_pct(bandwidth_hz: float, center_hz: float) -> float:
+        from academic_core.domain.signals.rf_lines import fractional_bandwidth_pct
+        return fractional_bandwidth_pct(bandwidth_hz, center_hz)
+
+    # Fourier
+    @staticmethod
+    def fourier_evaluate_waveform(a0, harmonics, f0: float, t_points, smoothing=None):
+        """Serie de Fourier truncada (con suavizado opcional) en t_points."""
+        from academic_core.domain.signals.fourier_synth import FourierSeriesSynthesizer, SmoothingWindow
+        return FourierSeriesSynthesizer.evaluate_waveform(a0, harmonics, f0, t_points,
+                                                          smoothing=SmoothingWindow.NONE if smoothing is None else smoothing)
+
+    @staticmethod
+    def fourier_audio_timbre(*args, **kwargs):
+        """Audio de la serie armónica."""
+        from academic_core.domain.signals.fourier_synth import FourierSeriesSynthesizer
+        return FourierSeriesSynthesizer.synthesize_audio_timbre(*args, **kwargs)
+
+    @staticmethod
+    def normalized_impedance(z: complex, z0: float) -> complex:
+        """Impedancia normalizada z = Z/Z0."""
+        from academic_core.domain.signals.rf_lines import normalized_impedance
+        return normalized_impedance(z, z0)
+
+    @staticmethod
+    def window_reference(kind: WindowKind, L: int, symmetric: bool = True):
+        """Propiedades de referencia de una ventana (lóbulo secundario, primer nulo, ENBW)."""
+        from academic_core.domain.signals.windows import analyze_window
+        return analyze_window(kind=kind, L=L, symmetric=symmetric)

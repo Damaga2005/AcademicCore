@@ -308,3 +308,59 @@ def test_rf_display_quantities():
     for b, f in ((1.0, 0.0), (-1.0, 1.0), (float("nan"), 1.0)):
         with pytest.raises(ValueError):
             fractional_bandwidth_pct(b, f)
+
+
+# --- normalized_impedance / WindowSpec.first_null_F (SIG-GAP-03, Smith chart and
+# filter-tab window reference, which the tabs used to compute by hand) ---------
+
+
+@pytest.mark.parametrize("z,z0", [(75 + 25j, 50.0), (0j, 50.0), (10 - 300j, 75.0), (1e6 + 0j, 1.0)])
+def test_normalized_impedance_matches_division_and_reflection_identity(z, z0):
+    zn = S.normalized_impedance(z, z0)
+    assert zn == pytest.approx(complex(z) / z0, rel=1e-15, abs=1e-15)
+    # independent identity: Gamma = (Z - Z0)/(Z + Z0) == (z - 1)/(z + 1)
+    gamma_ref = (complex(z) - z0) / (complex(z) + z0)
+    assert (zn - 1) / (zn + 1) == pytest.approx(gamma_ref, rel=1e-12, abs=1e-12)
+
+
+@pytest.mark.parametrize("z,z0", [(complex(math.inf, 0), 50.0), (complex(0, math.nan), 50.0),
+                                  (50 + 0j, 0.0), (50 + 0j, -50.0), (50 + 0j, math.nan), (50 + 0j, math.inf)])
+def test_normalized_impedance_rejects_invalid_inputs(z, z0):
+    with pytest.raises(ValueError):
+        S.normalized_impedance(z, z0)
+
+
+def _measured_window_lobes(w: np.ndarray, pad: int = 1 << 16):
+    """First null (cycles/sample) and peak sidelobe (dB) of a window measured on
+    a zero-padded FFT: an oracle independent of the engine's reference table."""
+    mag = np.abs(np.fft.rfft(w, pad))
+    mag = mag / mag[0]
+    k = 1
+    while mag[k + 1] < mag[k]:
+        k += 1
+    return k / pad, 20 * np.log10(mag[k:].max())
+
+
+@pytest.mark.parametrize("kind,L", [("RECTANGULAR", 64), ("HANN", 64), ("HAMMING", 64), ("HAMMING", 31),
+                                    ("BLACKMAN", 128)])
+def test_window_reference_first_null_and_sidelobe_match_measured_spectrum(kind, L):
+    from scipy.signal import get_window
+
+    from academic_core.domain.signals.windows import WindowKind
+
+    spec = S.window_reference(getattr(WindowKind, kind), L, symmetric=True)
+    assert spec.first_null_F == pytest.approx(spec.null_F_factor / L, rel=1e-15)
+    w = get_window(kind.lower() if kind != "RECTANGULAR" else "boxcar", L, fftbins=False)
+    null_meas, sidelobe_meas = _measured_window_lobes(w)
+    # symmetric windows of finite L put the first null slightly beyond factor/L
+    # (it tends to factor/L as L grows); 12 % covers L >= 31 for these kinds
+    assert null_meas == pytest.approx(spec.first_null_F, rel=0.12), (kind, L, null_meas)
+    # the table is a textbook reference level; the measured one depends on L
+    assert abs(sidelobe_meas - spec.sidelobe_db) < 1.5, (kind, L, sidelobe_meas)
+
+
+def test_window_reference_rejects_short_window():
+    from academic_core.domain.signals.windows import WindowKind
+
+    with pytest.raises((SignalsError, ValueError)):
+        S.window_reference(WindowKind.HAMMING, 0)

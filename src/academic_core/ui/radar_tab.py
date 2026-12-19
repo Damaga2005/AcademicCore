@@ -18,7 +18,6 @@ from PySide6.QtWidgets import (
 )
 from academic_core.ui.workspace import Tabs
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.signals.stft import compute_spectrogram
 from academic_core.ui.xy_curve_plots import XYCurvePlotWidget
 from academic_core.ui.signals_curve_specs import welch_psd_spec
 from academic_core.ui.signals_plot_common import SPECTROGRAM_COLORMAPS
@@ -161,7 +160,7 @@ class RadarTabMixin:
             self.plot_radar_psd.set_spec(welch_psd_spec(self.svc.estimate_psd_welch(rx, segment_length=seg)))
 
         if hasattr(self, "plot_spectrogram"):
-            spec_data = compute_spectrogram(rx, window_length=min(16, len(rx_vals)), hop_size=4)
+            spec_data = self.svc.compute_spectrogram(rx, window_length=min(16, len(rx_vals)), hop_size=4)
             n_frames = len(spec_data.power_db_matrix)
             n_freqs = len(spec_data.freqs_hz)
             mat_f_t = [
