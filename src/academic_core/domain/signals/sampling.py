@@ -12,7 +12,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from enum import Enum
-from typing import List, Optional, Tuple
+from typing import List, Optional, Tuple, Sequence
 
 from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.conv import apparent_frequency, sinc
@@ -174,23 +174,30 @@ class FmSweepFrame:
 
 def fm_sweep_frames(
     signal_frequencies: List[float], n_frames: int = 41, lo_ratio: float = 0.6, hi_ratio: float = 3.0,
-    resolution_hz: Optional[float] = None,
+    resolution_hz: Optional[float] = None, fm_values: Optional[Sequence[float]] = None,
 ) -> List[FmSweepFrame]:
     """Sweep the sampling rate f_m geometrically from ``lo_ratio`` to
     ``hi_ratio`` × the Nyquist rate 2·f_max, the Nyquist rate itself always
     being one of the frames; each frame carries the verdict and the apparent
     frequency of every tone (``apparent_frequency``). ``resolution_hz`` rounds
     every f_m to that step (e.g. what a spin box can hold), so a UI that shows
-    the frame and re-runs the analysis with the same f_m sees the same values."""
+    the frame and re-runs the analysis with the same f_m sees the same values.
+    ``fm_values`` replaces the geometric grid by explicit rates (same frame
+    builder), e.g. the rate stated in an exercise (rule 11, 2026-12-19)."""
     freqs = [abs(float(f)) for f in signal_frequencies if f is not None]
     if not freqs or max(freqs) <= 0 or any(not math.isfinite(f) for f in freqs):
         raise SignalsError(SignalsStatus.INVALID, "Se necesita al menos un tono finito > 0")
     if n_frames < 2 or not (0 < lo_ratio < 1.0 < hi_ratio) or not math.isfinite(hi_ratio):
         raise SignalsError(SignalsStatus.INVALID, "Barrido inválido: n ≥ 2 y 0 < lo < 1 < hi")
     nyq = 2.0 * max(freqs)
-    ratios = [lo_ratio * (hi_ratio / lo_ratio) ** (k / (n_frames - 1)) for k in range(n_frames)]
-    k1 = min(range(n_frames), key=lambda k: abs(math.log(ratios[k])))
-    ratios[k1] = 1.0  # the boundary case is shown exactly
+    if fm_values is not None:
+        if not fm_values or any(not (math.isfinite(float(v)) and float(v) > 0) for v in fm_values):
+            raise SignalsError(SignalsStatus.INVALID, "fm_values: lista no vacía de frecuencias finitas > 0")
+        ratios = [float(v) / nyq for v in fm_values]
+    else:
+        ratios = [lo_ratio * (hi_ratio / lo_ratio) ** (k / (n_frames - 1)) for k in range(n_frames)]
+        k1 = min(range(n_frames), key=lambda k: abs(math.log(ratios[k])))
+        ratios[k1] = 1.0  # the boundary case is shown exactly
     frames = []
     if resolution_hz is not None and not (resolution_hz > 0 and math.isfinite(resolution_hz)):
         raise SignalsError(SignalsStatus.INVALID, "resolution_hz debe ser > 0")

@@ -195,3 +195,15 @@ def test_tab2_probe_vectors_one_per_root(panel):
     d = Doc(widget_to_svg(w))
     assert len(d.polys) - n0 == len(w.zeros) + len(w.poles)
     assert any("F = 0.250" in t for t, *_ in d.texts)
+
+
+def test_fm_values_explicit_grid_and_invalid_values():
+    from academic_core.domain.signals.errors import SignalsError
+    from academic_core.domain.signals.sampling import fm_sweep_frames
+
+    frames = fm_sweep_frames([100.0], fm_values=[150.0, 200.0, 250.0])
+    assert [f.fm_hz for f in frames] == [150.0, 200.0, 250.0]
+    assert [f.is_clean for f in frames] == [False, True, True]
+    for bad in ([], [0.0], [-1.0], [float("inf")]):
+        with pytest.raises(SignalsError):
+            fm_sweep_frames([100.0], fm_values=bad)

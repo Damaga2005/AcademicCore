@@ -97,3 +97,29 @@ def sample_mse_statistics(x: Sequence[float], d: Sequence[float], n_taps: int):
     p = [sum(xc[t - k] * dc[t] for t in idx) / m for k in range(n_taps)]
     r_dd = sum(dc[t] * dc[t] for t in idx) / m
     return R, p, r_dd
+
+
+def autocorrelation_mse_statistics(r: Sequence[float], input_lags: Sequence[int], target_lead: int):
+    """(R, p, r_dd) of a linear predictor of a real WSS process u(n) from its
+    autocorrelation: regressors u(n - input_lags[i]), desired d = u(n + target_lead).
+
+    ``r`` lists r(0), r(1), ..., r(K); r(-k) = r(k) and r(k) = 0 for k > K
+    (an MA-type sequence given by its non-zero lags). Then
+    R[i][j] = r(lag_i - lag_j), p[i] = E[u(n - lag_i) u(n + lead)] = r(lead + lag_i),
+    r_dd = r(0). Added (2026-12-19) so an exercise stated by r(k) and the
+    filter inputs is solved by the engine (rule 11), not by the test."""
+    if not r or any(not math.isfinite(float(v)) for v in r):
+        raise SignalsError(SignalsStatus.INVALID, "r debe ser una lista finita no vacía (r(0), r(1), ...)")
+    if float(r[0]) <= 0:
+        raise SignalsError(SignalsStatus.INVALID, "r(0) debe ser > 0")
+    if not input_lags or len(set(input_lags)) != len(input_lags):
+        raise SignalsError(SignalsStatus.INVALID, "input_lags debe ser no vacío y sin repeticiones")
+
+    def rk(k: int) -> float:
+        k = abs(int(k))
+        return float(r[k]) if k < len(r) else 0.0
+
+    R = [[rk(li - lj) for lj in input_lags] for li in input_lags]
+    p = [rk(target_lead + li) for li in input_lags]
+    return R, p, rk(0)
+

@@ -125,7 +125,7 @@ En las filas de curvas concretas (ROC, CRB, histograma, aprendizaje, superficie,
 
 | Comando | Resultado |
 |---|---|
-| `QT_QPA_PLATFORM=offscreen python -m pytest tests -k "test_signals or test_circuits_trs2" -q -p no:cacheprovider --junitxml=…` | **1843 tests, 0 fallos, 0 errores, 3 skips** (los tres de colección, ajenos: `test_aero_sgp4` y 2 módulos touchstone de CircuitsLab; 308 s). Recuentos leídos del XML JUnit. Cifras anteriores: 1526 (18a2c9c), 1603 (72c6a0e) y 1834 (98b9bef) |
+| `QT_QPA_PLATFORM=offscreen python -m pytest tests -k "test_signals or test_circuits_trs2" -q -p no:cacheprovider --junitxml=…` | **1857 tests, 0 fallos, 0 errores, 3 skips** (los tres de colección, ajenos: `test_aero_sgp4` y 2 módulos touchstone de CircuitsLab; 310 s). Recuentos leídos del XML JUnit. Cifras anteriores: 1526 (18a2c9c), 1603 (72c6a0e), 1834 (98b9bef) y 1843 (ff71895) |
 | ↳ `test_signals_svg_renderer_contract.py` | 152, todos pasan |
 | ↳ `test_signals_widget_render_audit.py` | 335, todos pasan |
 | ↳ `test_signals_svg_browser_consumer.py` | 37, todos pasan; Chromium ejecutado (0 skips) |
@@ -144,7 +144,8 @@ En las filas de curvas concretas (ROC, CRB, histograma, aprendizaje, superficie,
 | ↳ `test_signals_eye_axis.py` | 13, todos pasan (eje del ojo en múltiplos de Tb calculados de los datos) |
 | ↳ `test_signals_exam_global2.py::…es143a_por_fotogramas…` | pasa; regla 11, UT Austin ECE313 F24 P2(a) por `convolution_frames` |
 | ↳ `test_signals_svg_external_consumers.py` | 237, todos pasan, 0 skips (Inkscape, librsvg, Firefox, 3 productores de PDF + poppler e inclusión en pdfLaTeX) |
-| ↳ `test_signals_exam_group_delay_detection.py` | 3, todos pasan; regla 11 ES-172..ES-174 (MIT 6.341 PS2 2.2(a)/(b), UIUC ECE313 FA2017 Final 11(d)) |
+| ↳ `test_signals_exam_group_delay_detection.py` | 10, todos pasan; regla 11 ES-172..ES-178 y ES-66/ES-76 por el barrido de f_m (MIT 6.341, UIUC ECE313, UMD ENEE630, UPC, UNR CS474) |
+| ↳ `test_signals_minimum_phase.py` | 5, todos pasan (H_min·H_ap = H, \|H_ap\| = 1, ceros dentro; inestables rechazados) |
 | ↳ `test_signals_plot_dpi.py` | 70, todos pasan (23 widgets × 3 DPI + control negativo de 2 px) |
 | ↳ `test_signals_plot_provenance_and_fill.py` | 12, todos pasan |
 | Mutación, lotes 1–4 (74 mutantes) | 73 muertos, 1 equivalente («stem sy offset») |
@@ -155,7 +156,8 @@ En las filas de curvas concretas (ROC, CRB, histograma, aprendizaje, superficie,
 | Mutación, lote 9 (14 mutantes: densidades P_FA/P_D, rejilla de f_m, barrido del círculo) | 14/14 muertos |
 | Mutación, lote 10 (7 mutantes: tamaño en mm sin corregir, en mm enteros y +1 px; recorte eliminado; `rgba()` sin portar; búsqueda de desplazamiento anulada) | 6 muertos. `rgba()` sin portar sobrevive porque estos consumidores sí entienden `rgba()`; lo detectan los tests de Qt |
 | Mutación, lote 11 (3 mutantes: figura desplazada 0,01 in en LaTeX, signo de τ_g, P_miss de las densidades) | 3/3 muertos |
-| **Total de mutación** | **160 mutantes, 158 muertos, 1 equivalente, 1 que solo detecta otro módulo (el de Qt)** |
+| Mutación, lote 12 (11 mutantes: p del predictor, reflexión, cancelación y ganancia del paso todo, fotograma de Nyquist, plegado de f_m, redondeo y acumulado de la ecualización) | 11 muertos; el plegado de f_m solo lo detecta `test_signals_sweep_animations.py` (en ES-76, 2000 mod 1000 coincide) |
+| **Total de mutación** | **171 mutantes, 169 muertos, 1 equivalente, 1 que solo detecta otro módulo (el de Qt)** |
 | Contraste WCAG en las 8 variantes | texto ≥ 4,5:1 (≥ 7:1 en alto contraste), series ≥ 3:1; ningún color literal en `ui/*plots*.py` |
 | Barrido de tamaños y DPI | 23 widgets × 3 tamaños; 18 exportadores × 3; 23 widgets × DPI 1,5/2/3 (alineación 0 px); Cairo ×2/×3 |
 | `python tools/signals_cert_gate.py` | exit 0, «CERTIFICADO en esta estructura». Solo inventario y estructura |
@@ -201,5 +203,5 @@ Lancé `ci.yml` por `workflow_dispatch` sobre la rama: ejecución 50467476361. N
 3. **Lupa de los 21 widgets heredados:** amplía la imagen; no reescala ejes ni dibuja los cursores sobre las marcas. El zoom de ejes real solo existe en el XY y en el espectrograma.
 4. **Otros consumidores:** Inkscape, librsvg, Firefox, PDF (3 productores + poppler) y la inclusión en pdfLaTeX (`\\includegraphics`, página y raster a 384 ppp iguales al PDF incluido) están probados. Siguen sin probar Safari, Illustrator (no se ejecutan en Linux) y la impresión física.
 5. **Dependencias locales:** CairoSVG 2.9.1 y matplotlib 3.11.2 (pip), Inkscape 1.2.2, librsvg y poppler (apt) y Firefox ESR 153.9 (tar de Mozilla) se instalaron solo para los tests y no están en los requisitos; en otra máquina sin ellos, esos tests se omiten. Orca y AT-SPI se instalaron con apt en este contenedor; la CI no los tiene y allí el test de Orca se omite.
-6. **Regla 11:** casos oficiales añadidos: ES-143(a) por los fotogramas de la convolución; ES-172/ES-173 para el retardo de grupo (MIT 6.341); ES-174 para P_FA/P_miss de las densidades (UIUC ECE313). Sus respuestas oficiales son cualitativas (signo, constancia, igualdad). Siguen sin caso oficial: superficie de error, histograma, barrido de f_m y barrido del círculo unidad. Están validados con formas cerradas, Monte Carlo, `numpy` e identidades. No se han inventado valores oficiales.
+6. **Regla 11:** cada gráfica que figuraba como hueco tiene ya al menos un caso oficial resuelto por el motor: convolución animada (ES-143a), retardo de grupo (ES-172/173), P_FA/P_D (ES-174), superficie de error (ES-175/176), barrido del círculo unidad (ES-177), barrido de f_m (ES-66/76) e histograma (ES-178). Límites: son uno o dos ejercicios por gráfica; las respuestas de ES-172..174 son cualitativas; ES-178 sale de una solución manuscrita leída a ojo. No prueban la corrección general. Están validados con formas cerradas, Monte Carlo, `numpy` e identidades. No se han inventado valores oficiales.
 7. **Qt ignora `clipPath`** (SVG Tiny 1.2): limitación del consumidor, documentada.

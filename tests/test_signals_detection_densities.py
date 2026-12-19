@@ -130,3 +130,19 @@ def test_tab13_page_shows_engine_values():
     assert "σ=" in spec.status and "umbral" in spec.status
     tabs = p.graph_tabs_stochastic
     assert any(tabs.tabText(i) == "Pfa y Pd" for i in range(tabs.count()))
+
+
+def test_histogram_equalization_properties_and_invalid_input():
+    """Mapping is monotone non-decreasing, ends at L-1, p sums to 1, and the
+    equalized values are the mapping applied pointwise; invalid inputs raise."""
+    from academic_core.domain.signals.empirical_distribution import histogram_equalization
+    from academic_core.domain.signals.errors import SignalsError
+
+    vals = [0, 0, 1, 3, 3, 3, 2, 7, 5, 5, 4, 0]
+    eq = histogram_equalization(vals, 8)
+    assert sum(eq.p) == pytest.approx(1.0, abs=1e-12)
+    assert all(a <= b for a, b in zip(eq.mapping, eq.mapping[1:])) and eq.mapping[-1] == 7
+    assert eq.equalized == [eq.mapping[v] for v in vals]
+    for bad, L in (([], 8), ([8], 8), ([-1], 8), ([1.5], 8), ([float("nan")], 8), ([0], 1)):
+        with pytest.raises(SignalsError):
+            histogram_equalization(bad, L)

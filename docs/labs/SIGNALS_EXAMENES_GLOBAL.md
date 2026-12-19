@@ -333,7 +333,7 @@ alcance certificado**, no como resueltas. Reapertura solo con nuevas fuentes
 oficiales aportadas (p. ej. ficheros UIUC descargados por el usuario).
 
 
-## Pasada de renderers (2026-12-19): retardo de grupo y regiones P_FA/P_D (ES-172..ES-174)
+## Pasada de renderers (2026-12-19): retardo de grupo, P_FA/P_D, superficie de error, barridos e histograma (ES-172..ES-178)
 
 Casos en `tests/test_signals_exam_group_delay_detection.py`, resueltos por el motor (`SignalsService.group_delay`, `binary_performance_ml`, `binary_statistic_densities`). Las respuestas oficiales son cualitativas; el test transcribe el sistema y compara la propiedad oficial.
 
@@ -342,6 +342,12 @@ Casos en `tests/test_signals_exam_group_delay_detection.py`, resueltos por el mo
 | ES-172 | MIT OCW 6.341 F05 PS2 2.2(a) + soluciones (ocw.mit.edu) | B(z) = 1 − ½ z⁻¹ (causal) | FALSO: τ(ω) negativo cerca de ω = 0 | τ_g(0) = −1 < 0 | coincide |
 | ES-173 | MIT OCW 6.341 F05 PS2 2.2(b) + soluciones | H(z) = 1 + 2z⁻¹ + z⁻² | FALSO: τ entero positivo constante sin ser retardo puro | τ_g constante = 1 en F < 0,5 (variación < 1e-9) | coincide |
 | ES-174 | UIUC ECE 313 FA2017 Final 11(d) con soluciones (courses.physics.illinois.edu) | H0: N(0,1), H1: N(1,1), regla ML | TRUE: P_FA = P_miss | P_FA = P_miss = 0,30854 (\|Δ\| < 1e-12) | coincide |
+| ES-175 | UMD ENEE630 F12, Recitación II «w/ solution», P7(b2) (ece.umd.edu) | r(0)=1,25, r(±1)=0,5, r(k)=0 si \|k\|≥2; predecir u(n+1) con u(n), u(n−1) | w = (10/21, −4/21), MSE = 1,25 − 5/21 | `autocorrelation_mse_statistics` + `error_surface`: w_o y J_min iguales (1e-12) | coincide |
+| ES-176 | UMD ENEE630 F12, Recitación II, P7(b3) | igual, con u(n), u(n−2) | w = (2/5, 0), MSE = 1,05 | w_o = (0,4, 0), J_min = 1,05 | coincide |
+| ES-177 | MIT OCW 6.341 F05 PS2 2.3(a) + soluciones | H(z) = (1−2z⁻¹)(1−0,75z⁻¹)/(z⁻¹(1−0,5z⁻¹)) = fase mínima × paso todo de ganancia unidad | fase mínima: cero en 3/4; paso todo: cero en 2, polo en 1/2 y polo en ∞; única salvo escala | `minimum_phase_allpass`: mismas raíces; barrido §19.3 del paso todo con \|H_ap\| = 0 dB (< 1e-9 dB) en 61 fotogramas | coincide |
+| ES-66 (barrido) | UPC control 29-05-2019 Ej2b (ya en el corpus) | espectro hasta 1 kHz | f_m ≥ 2000 | fotograma de Nyquist del barrido: f_m = 2000, sin aliasing; el anterior, con aliasing | coincide |
+| ES-76 (barrido) | UPC parcial 20-12-2022 Ej1, ap. 6-8 (ya en el corpus) | 4cos(2π·2 kHz·t), f_m = 1 kHz | salida constante: alias en 0 Hz | fotograma con `fm_values=[1000]`: aliasing, 2000 → 0 Hz | coincide |
+| ES-178 | UNR CS474 Sample Midterm Solutions, P5 (cse.unr.edu; solución manuscrita, página 6) | imagen 3×3 [[3,1,1],[1,7,6],[0,2,1]], niveles 0..7 | n_r = 1,4,1,1,0,0,1,1; s = 1,4,5,5,5,5,6,7; ecualizada [[5,4,4],[4,7,6],[1,5,4]] | `histogram_equalization` (histograma de `histogram_density`): todo igual | coincide |
 
-Revisadas sin caso utilizable: UIUC ECE313 SP2024 Midterm 2 (detección discreta, no gaussiana), SP2009 Hour Exam II (sin soluciones), segunda afirmación de FA2017 11(d) (es una fórmula, no un cálculo del motor). Siguen sin caso oficial: superficie de error, histograma, barrido de f_m y barrido del círculo unidad.
+Revisadas sin caso utilizable: UIUC ECE313 SP2024 Midterm 2 (detección discreta, no gaussiana), SP2009 Hour Exam II (sin soluciones), segunda afirmación de FA2017 11(d) (es una fórmula, no un cálculo del motor). Motor ampliado para que el test no haga parte de la solución: `binary_performance_ml`, P_miss en las densidades, `autocorrelation_mse_statistics`, `minimum_phase_allpass` (módulo nuevo `minimum_phase.py`), `fm_values` en el barrido de f_m y `histogram_equalization`. Recuento de esta pasada: 9 casos en alcance, 9 resueltos por el motor y coincidentes, 0 discrepantes, 0 no soportados. Las respuestas de ES-172..174 son cualitativas. Estos casos validan solo esos ejercicios, no la corrección general.
 

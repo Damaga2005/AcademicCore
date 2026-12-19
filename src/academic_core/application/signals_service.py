@@ -1194,11 +1194,11 @@ class SignalsService:
         return binary_performance_analytic(s0, s1, sigma, prior1=prior1)
 
     @staticmethod
-    def fm_sweep_frames(signal_frequencies, n_frames: int = 41, resolution_hz=None):
-        """Frames of the f_m sweep animation (§19.3)."""
+    def fm_sweep_frames(signal_frequencies, n_frames: int = 41, resolution_hz=None, fm_values=None):
+        """Frames of the f_m sweep animation (§19.3); ``fm_values``: explicit rates."""
         from academic_core.domain.signals.sampling import fm_sweep_frames
 
-        return fm_sweep_frames(signal_frequencies, n_frames, resolution_hz=resolution_hz)
+        return fm_sweep_frames(signal_frequencies, n_frames, resolution_hz=resolution_hz, fm_values=fm_values)
 
     @staticmethod
     def unit_circle_sweep(b, a, n_frames: int = 61, whole: bool = False):
@@ -1353,6 +1353,24 @@ class SignalsService:
         """(R, p, r_dd) muestrales con las convenciones del Wiener empírico."""
         from academic_core.domain.signals.error_surface import sample_mse_statistics
         return sample_mse_statistics(x, d, n_taps)
+
+    @staticmethod
+    def minimum_phase_allpass(numerator_factors, denominator_factors):
+        """H = H_min · H_ap (unity-gain all-pass) from z⁻¹ factors (minimum_phase)."""
+        from academic_core.domain.signals.minimum_phase import minimum_phase_allpass
+        return minimum_phase_allpass(numerator_factors, denominator_factors)
+
+    @staticmethod
+    def autocorrelation_mse_statistics(r, input_lags, target_lead: int):
+        """(R, p, r_dd) of a predictor from the autocorrelation r(0), r(1), ... (error_surface)."""
+        from academic_core.domain.signals.error_surface import autocorrelation_mse_statistics
+        return autocorrelation_mse_statistics(r, input_lags, target_lead)
+
+    @staticmethod
+    def histogram_equalization(values, n_levels: int):
+        """Level histogram p_r, mapping s_k and equalized values (empirical_distribution)."""
+        from academic_core.domain.signals.empirical_distribution import histogram_equalization
+        return histogram_equalization(values, n_levels)
 
     @staticmethod
     def histogram_density(values, n_bins: int, lo: float, hi: float):
