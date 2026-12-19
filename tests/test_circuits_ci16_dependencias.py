@@ -13,6 +13,10 @@ los 900 módulos de `academic_core` (`circuits_sin_cientificas.py`). Hallazgos d
   con `ModuleNotFoundError`. Ahora falla cerrado: el factor queda sin separar y se rehúsa con
   `EntradaInvalida`, el mismo camino que cuando las raíces no salen.
 
+* 2026-12-19 (autorizado por el usuario): `physics.simulacion` y `physics.gravitacio_i_fluids`
+  importaban numpy al cargarse y rompían la importación de `physics` y `ui.physics_lab`; ahora lo
+  cargan al llamar y, sin numpy, esas simulaciones se rehúsan con UNSUPPORTED.
+
 Qué **no** cubre: que cada función de `src` funcione sin ellas (solo la importación y el caso de
 Laplace); las importaciones de `signals/` y `physics/` son de otros laboratorios (`signals` ya tiene
 su respaldo sin numpy).
@@ -129,3 +133,25 @@ def test_con_mpmath_el_mismo_cuartico_se_separa():
     from academic_core.domain.circuits.circuits import laplace as L
     lin, cuads = L.factoriza_completa(tuple(F(x) for x in (2, 1, 7, 1, 5)))
     assert lin == [] and len(cuads) == 2
+
+
+def test_simulaciones_de_fisica_sin_numpy_rehusan_en_vez_de_romper():
+    """2026-12-19: `physics.simulacion` y `physics.gravitacio_i_fluids` importaban numpy al cargarse
+    (rompían la importación de `physics` y `ui.physics_lab` sin numpy). Ahora lo cargan al llamar:
+    sin numpy, las tres simulaciones que lo usan se rehúsan con UNSUPPORTED."""
+    codigo = """
+import circuits_sin_cientificas as B
+B.instala()
+from academic_core.domain.circuits.mathlab.trace import Trace
+from academic_core.domain.circuits.physics import simulacion as S, gravitacio_i_fluids as G
+from academic_core.domain.circuits.physics.contrato import UnsupportedError
+for f in (S.simulacion_calor_1d_explicita, S.simulacion_calor_2d_explicita, G.navier_stokes_canal_2d):
+    try:
+        f({}, Trace())
+    except UnsupportedError as e:
+        print("rehusa:", f.__name__, e)
+    else:
+        raise SystemExit(f.__name__ + " sin numpy debia rehusar")
+"""
+    salida = _subproceso(codigo=codigo)
+    assert salida.count("rehusa:") == 3 and "numpy" in salida, salida

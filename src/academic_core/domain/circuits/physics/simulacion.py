@@ -12,14 +12,22 @@ from __future__ import annotations
 import math
 from typing import Any
 
-import numpy as np
-
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED, Seal
-from academic_core.domain.circuits.physics.contrato import error, num, req
+from academic_core.domain.circuits.physics.contrato import error, num, req, unsupported
 from academic_core.domain.circuits.physics.graficas import grafica_xy as _grafica_xy
 from academic_core.domain.circuits.physics.graficas import muestrear as _muestrear
 from academic_core.domain.circuits.physics.graficas import serie_xy as _serie_xy
+
+
+def _numpy():
+    """numpy al llamar, no al importar (CI-16 D10: numpy solo como dependencia
+    opcional). Sin numpy la operación se rehúsa con UNSUPPORTED en vez de romper."""
+    try:
+        import numpy
+    except ImportError as exc:  # pragma: no cover - depende del entorno
+        raise unsupported("esta simulación necesita numpy, que no está instalado") from exc
+    return numpy
 
 
 def _validar_n_pasos(entrada: dict[str, Any]) -> int:
@@ -147,6 +155,7 @@ def simulacion_calor_1d_explicita(entrada: dict[str, Any], traza: Trace) -> dict
     comparacion en el centro; ademas, contraste con el perfil lineal
     estacionario en el centro.
     """
+    np = _numpy()
     alfa = num(entrada, "difusividad_m2_s")
     longitud = num(entrada, "longitud_m")
     n_raw = req(entrada, "n_puntos")
@@ -221,6 +230,7 @@ def simulacion_calor_2d_explicita(entrada: dict[str, Any], traza: Trace) -> dict
     con doble resolución espacial (2Nx-1, 2Ny-1) y comparación en el centro;
     límite declarado de pasos (< 200000) para no explotar en runtime.
     """
+    np = _numpy()
     alfa = num(entrada, "difusividad_m2_s")
     lx = num(entrada, "longitud_x_m")
     ly = num(entrada, "longitud_y_m")

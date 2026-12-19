@@ -28,6 +28,7 @@ from academic_core.domain.circuits.physics.contrato import (
     Trace,
     error,
     num,
+    unsupported,
 )
 
 # Constantes físicas universales
@@ -410,7 +411,6 @@ def calculadora_hidrodinamica_bernoulli_poiseuille(entrada: dict[str, Any], traz
         "hipotesis": (("fluido_incompresible_flujo_estacionario", "cumplida"),),
     }
 
-import numpy as _np
 
 
 def navier_stokes_canal_2d(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -430,6 +430,10 @@ def navier_stokes_canal_2d(entrada: dict[str, Any], traza: Trace) -> dict[str, A
     de perfil <= 0.02 y divergencia residual pequena (si el tiempo
     integrado no alcanza el estacionario, DISCREPANT declarado).
     """
+    try:  # numpy al llamar, no al importar (CI-16 D10)
+        import numpy as _np
+    except ImportError as exc:  # pragma: no cover - depende del entorno
+        raise unsupported("Navier-Stokes 2D necesita numpy, que no está instalado") from exc
     from academic_core.domain.circuits.physics.contrato import req as _req
     modo = _req(entrada, "modo")
     if modo not in ("couette", "poiseuille"):
