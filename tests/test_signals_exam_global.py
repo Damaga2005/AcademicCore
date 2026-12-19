@@ -66,9 +66,9 @@ def test_es110_tudelft_q1_energia_soporte_laplace():
     xc = _sig([math.exp(-t) if 5.0 <= t < 6.0 else 0.0 for t in (i * dt2 for i in range(1400))],
               step=dt2, kind=SignalKind.ANALOG_MODEL)
     z = xc.convolve(xc)
-    nz = [i * dt2 for i, v in enumerate(z.values) if float(v) > 1e-9]
-    assert min(nz) == pytest.approx(10.0, abs=0.02)
-    assert max(nz) == pytest.approx(12.0, abs=0.03)
+    lo, hi = z.support(tol=1e-9)
+    assert lo == pytest.approx(10.0, abs=0.02)
+    assert hi == pytest.approx(12.0, abs=0.03)
 
 
 def test_es111_tudelft_q3_dsf_exp_y_parseval():
@@ -430,20 +430,10 @@ def test_es134_gate_q46_ancho_99pct_energia():
     dt = 0.001
     N = 8192
     sig = _sig([math.exp(-2.0 * i * dt) for i in range(N)], step=dt, kind=SignalKind.ANALOG_MODEL)
-    sp = compute_spectrum(sig, N=N)
-    mags2 = [m * m for m in sp.magnitudes]
-    tot = sum(mags2)
-    df = (1.0 / dt) / N
+    from academic_core.domain.signals.spectrum import energy_bandwidth_hz
 
-    def frac(B):
-        kb = int(B / df)
-        return sum(mags2[k] for k in range(N) if min(k, N - k) <= kb) / tot
-
-    flo = frac(63.0 / math.pi)
-    fhi = frac(64.0 / math.pi)
-    assert flo == pytest.approx(0.99, abs=2e-3)
-    assert fhi == pytest.approx(0.99, abs=2e-3)
-    assert flo <= fhi
+    B = energy_bandwidth_hz(sig, 0.99)  # resolucion 1/(8N dt) ~ 0.015 Hz
+    assert 63.0 / math.pi < B < 64.0 / math.pi  # opcion (B) oficial
 
 
 def test_es135_gate_q58_ortogonalidad():

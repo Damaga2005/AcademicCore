@@ -77,14 +77,18 @@ def test_es01_exam_2018_tdm_and_windowed_sinusoid():
     """Exercici 1 & 2: TDM coefficient ratios and DFT of pure windowed sinusoid."""
     # Exercici 1: TDM coefficient ratio a1 / a0
     # For N=2: a0 = 0.5, a1 = 1/2 * sinc(1/2) = 1/pi -> a1/a0 = 2/pi = 0.6366
-    a0_2 = 0.5
-    a1_2 = 0.5 * (math.sin(math.pi * 0.5) / (math.pi * 0.5))
-    ratio_N2 = a1_2 / a0_2
-    assert ratio_N2 == pytest.approx(0.6366, abs=1e-3)
+    # Puerta TDM de anchura D=1 y periodo N*D: a1/a0 por el analizador del motor
+    from academic_core.domain.signals.transfer_function import FourierSeriesAnalyzer
+
+    def gate(t):
+        return 1.0 if 0.0 <= t < 1.0 else 0.0
+
+    rep2 = FourierSeriesAnalyzer(2.0).analyze_function(gate, max_harmonic_K=1, quad_points=20000)
+    assert rep2.relative_magnitude(1, 0) == pytest.approx(0.6366, abs=1e-3)
 
     # For N=3: a0 = 1/3, a1 = 1/3 * sinc(1/3) -> a1/a0 = sinc(1/3) = sin(pi/3)/(pi/3) = 0.8270
-    sinc_third = math.sin(math.pi / 3.0) / (math.pi / 3.0)
-    assert sinc_third == pytest.approx(0.8270, abs=1e-3)
+    rep3 = FourierSeriesAnalyzer(3.0).analyze_function(gate, max_harmonic_K=1, quad_points=30000)
+    assert rep3.relative_magnitude(1, 0) == pytest.approx(0.8270, abs=1e-3)
 
     # Exercici 2: Sinusoid x[n] = 3*cos(2*pi*0.2*n) * p_10[n] (A=3, Fx=0.2, L=10)
     # When computed with N = L = 10, kx = 10 * 0.2 = 2.

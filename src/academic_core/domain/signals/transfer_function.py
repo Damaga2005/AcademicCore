@@ -875,6 +875,16 @@ class FourierSeriesReport:
     total_power_parseval: float
     dc_component: float
 
+    def relative_magnitude(self, k: int, ref_k: int = 0) -> float:
+        """|c_k| / |c_ref_k| (e.g. a1/a0 of a gating train). Raises if c_ref_k is ~0."""
+        ck = dict(self.c_k)
+        if k not in ck or ref_k not in ck:
+            raise SignalsError(SignalsStatus.INVALID, "harmonic not analysed")
+        ref = abs(ck[ref_k])
+        if ref <= 1e-12:
+            raise SignalsError(SignalsStatus.DIVERGENT, "reference coefficient is zero")
+        return abs(ck[k]) / ref
+
     def power_in_band(self, k_min: int, k_max: int) -> float:
         """Sum of |c_k|^2 for k_min <= |k| <= k_max: the average power left by an ideal
         filter that keeps exactly those harmonics (k_min=0 includes DC).

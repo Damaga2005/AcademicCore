@@ -420,7 +420,7 @@ def test_es159_kit_ws1920_a1g_y2_0():
     dt = 0.001
     xs = _sig([(math.cos(-math.pi / 2.0 + i * dt) ** 2 if abs(-math.pi / 2.0 + i * dt) <= math.pi / 2.0 else 0.0)
                for i in range(4000)], origin=-math.pi / 2.0, step=dt, kind=SignalKind.ANALOG_MODEL)
-    assert compute_spectrum(xs, N=4000).magnitudes[0] * dt == pytest.approx(math.pi / 2.0, abs=1e-4)
+    assert xs.integral() == pytest.approx(math.pi / 2.0, abs=1e-4)  # Y2(0) = area de y2
 
 
 def test_es160_kit_ws1920_a2_g1_polos():

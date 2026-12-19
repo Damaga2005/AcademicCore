@@ -212,3 +212,40 @@ def compute_spectrum(
 
 # Alias con nombre descriptivo (sv_trf es el nombre del curso de S. Vallverdu).
 dtft_evaluate = sv_trf
+
+
+def energy_bandwidth_hz(signal: Signal, fraction: float, n_fft: Optional[int] = None) -> float:
+    """Smallest B (Hz) such that ``fraction`` of the energy lies in |f| <= B.
+
+    For an analog-model signal sampled with step dt the spectrum is read from a
+    zero-padded DFT (resolution 1/(n_fft*dt)); the answer is the |f| of the bin
+    where the cumulative two-sided energy first reaches the fraction, so it is
+    quantized to that resolution, and energy beyond fs/2 (aliasing) or outside
+    the record is not seen. Added 2026-12-19 (Rule 11 audit).
+    """
+    from academic_core.domain.signals.model import SignalKind
+
+    if signal.kind != SignalKind.ANALOG_MODEL:
+        raise SignalsError(SignalsStatus.INVALID, "energy_bandwidth_hz needs an analog-model signal (step = dt)")
+    fr = float(fraction)
+    if not (0.0 < fr < 1.0):
+        raise SignalsError(SignalsStatus.INVALID, "fraction must lie in (0, 1)")
+    L = len(signal.values)
+    N = int(n_fft) if n_fft is not None else 1 << max(1, (8 * L - 1).bit_length())
+    if N < L:
+        raise SignalsError(SignalsStatus.INVALID, "n_fft must be >= the signal length")
+    X = backend.fft(list(signal.values) + [0.0] * (N - L), n=N)
+    e = [abs(v) ** 2 for v in X]
+    tot = sum(e)
+    if tot == 0.0:
+        raise SignalsError(SignalsStatus.INVALID, "zero-energy signal")
+    df = 1.0 / (N * signal.axis.step)
+    acc = e[0]
+    if acc >= fr * tot:
+        return 0.0
+    for k in range(1, N // 2 + 1):
+        acc += e[k] + (e[N - k] if N - k != k else 0.0)
+        if acc >= fr * tot:
+            return k * df
+    return (N // 2) * df
+

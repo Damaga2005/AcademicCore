@@ -199,3 +199,68 @@ def test_fourier_t_start_uses_the_stated_period_and_keeps_phase_reference():
 def test_fundamental_period_checks_the_whole_record():
     # periodic with N=2 at the start only: the whole record must agree
     assert fundamental_period_samples([1, 2, 1, 2, 1, 2, 7, 7], max_period=3) is None
+
+
+def _analog(vals, origin=0.0, dt=1e-3):
+    from academic_core.domain.signals.model import Axis, Signal, SignalKind
+
+    return Signal(kind=SignalKind.ANALOG_MODEL, axis=Axis(origin, dt, len(vals)), values=tuple(vals))
+
+
+def test_integral_support_inner_product_closed_forms():
+    from academic_core.domain.signals.model import Axis, Signal, SignalKind
+
+    dt = 1e-4
+    t = [i * dt for i in range(10000)]  # [0, 1)
+    s = _analog([math.sin(math.pi * x) for x in t], dt=dt)
+    assert s.integral() == pytest.approx(2.0 / math.pi, abs=1e-4)
+    d = Signal(kind=SignalKind.DIGITAL, axis=Axis(0.0, 1.0, 4), values=(1.0, 2.0, 3.0, 4.0))
+    assert d.integral() == 10.0
+    c = _analog([math.cos(2 * math.pi * x) for x in t], dt=dt)
+    c2 = _analog([math.cos(4 * math.pi * x) for x in t], dt=dt)
+    assert c.inner_product(c) == pytest.approx(0.5, abs=1e-4)
+    assert c.inner_product(c2) == pytest.approx(0.0, abs=1e-9)
+    z = _analog([1j * math.cos(2 * math.pi * x) for x in t], dt=dt)
+    assert z.inner_product(c) == pytest.approx(0.5j, abs=1e-4)  # x conj(y)
+    assert c.inner_product(z) == pytest.approx(-0.5j, abs=1e-4)  # conjugates the second argument
+    with pytest.raises(SignalsError):
+        c.inner_product(_analog([1.0] * 5, dt=dt))
+    p = _analog([0.0, 0.0, 1.0, 0.5, 0.0], origin=-1.0, dt=0.5)
+    assert p.support() == (0.0, 0.5)
+    with pytest.raises(SignalsError):
+        _analog([0.0, 1e-12]).support()
+
+
+def test_relative_magnitude_gate_train():
+    from academic_core.domain.signals.transfer_function import FourierSeriesAnalyzer
+
+    # puerta de anchura 1 y periodo N: |c1|/|c0| = |sinc(1/N)|
+    for N in (2.0, 3.0, 5.0):
+        rep = FourierSeriesAnalyzer(N).analyze_function(lambda t: 1.0 if 0.0 <= t < 1.0 else 0.0,
+                                                         max_harmonic_K=2, quad_points=50000)
+        assert rep.relative_magnitude(1) == pytest.approx(math.sin(math.pi / N) / (math.pi / N), abs=1e-3)
+    sq = FourierSeriesAnalyzer(1.0).analyze_function(lambda t: 1.0 if (t % 1.0) < 0.5 else -1.0, max_harmonic_K=3)
+    with pytest.raises(SignalsError):
+        sq.relative_magnitude(1, 0)  # c0 = 0
+    with pytest.raises(SignalsError):
+        sq.relative_magnitude(9, 1)
+
+
+def test_energy_bandwidth_closed_form_and_validation():
+    from academic_core.domain.signals.spectrum import energy_bandwidth_hz
+
+    # x = e^{-a t} u(t): fraccion bajo B = (2/pi) atan(2 pi B / a)
+    a, dt, n = 2.0, 1e-3, 8192
+    x = _analog([math.exp(-a * i * dt) for i in range(n)], dt=dt)
+    for fr in (0.5, 0.9, 0.99):
+        B = energy_bandwidth_hz(x, fr)
+        assert B == pytest.approx(a * math.tan(fr * math.pi / 2) / (2 * math.pi), abs=0.05 + 0.002 * B)
+    from academic_core.domain.signals.model import Axis, Signal, SignalKind
+
+    with pytest.raises(SignalsError):
+        energy_bandwidth_hz(Signal(kind=SignalKind.DIGITAL, axis=Axis(0, 1, 3), values=(1.0, 2.0, 3.0)), 0.9)
+    for bad in (0.0, 1.0):
+        with pytest.raises(SignalsError):
+            energy_bandwidth_hz(x, bad)
+    with pytest.raises(SignalsError):
+        energy_bandwidth_hz(x, 0.9, n_fft=10)

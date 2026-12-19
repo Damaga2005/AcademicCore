@@ -57,9 +57,9 @@ def test_es63_control_2018_tdm_coeficientes_n2_n3():
     N=3: a0=1/3=0.33, a1/a0=0.8270 (recuperacion mas exigente con N=3).
     """
     for N, ratio_exp in ((2.0, 0.6366), (3.0, 0.8270)):
-        c = _coeffs(N, lambda t: 1.0 if 0.0 <= t < 1.0 else 0.0, 1)
-        assert c[0] == pytest.approx(1.0 / N, abs=6e-3)
-        assert abs(c[1] / c[0]) == pytest.approx(ratio_exp, abs=6e-3)
+        rep = FourierSeriesAnalyzer(N).analyze_function(lambda t: 1.0 if 0.0 <= t < 1.0 else 0.0, max_harmonic_K=1)
+        assert dict(rep.c_k)[0] == pytest.approx(1.0 / N, abs=6e-3)
+        assert rep.relative_magnitude(1, 0) == pytest.approx(ratio_exp, abs=6e-3)
 
 
 def test_es64_control_2018_sinusoide_enventanada_dft():

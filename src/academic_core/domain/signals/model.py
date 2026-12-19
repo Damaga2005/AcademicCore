@@ -111,6 +111,39 @@ class Signal:
             return float(val_energy * self.axis.step)
         return float(val_energy)
 
+    def integral(self) -> float | complex:
+        """Area: sum(x)*dt for analog-model signals, sum(x) for digital ones."""
+        if len(self.values) == 0:
+            raise SignalsError(SignalsStatus.EMPTY, "empty signal has no integral")
+        total = sum(self.values)
+        if self.kind == SignalKind.ANALOG_MODEL:
+            total = total * self.axis.step
+        if isinstance(total, complex) and total.imag == 0.0:
+            return float(total.real)
+        return total
+
+    def support(self, tol: float = 1e-9) -> Tuple[float, float]:
+        """(first, last) axis coordinates where |x| > tol: the support read on the record."""
+        if not tol >= 0.0:
+            raise SignalsError(SignalsStatus.INVALID, "tol must be >= 0")
+        idx = [i for i, v in enumerate(self.values) if abs(v) > tol]
+        if not idx:
+            raise SignalsError(SignalsStatus.NOT_FOUND, "signal is below tol everywhere")
+        return (self.axis.origin + idx[0] * self.axis.step, self.axis.origin + idx[-1] * self.axis.step)
+
+    def inner_product(self, other: "Signal") -> float | complex:
+        """<x, y> = sum x conj(y) (times dt for analog-model signals), on a common axis."""
+        if not isinstance(other, Signal):
+            raise SignalsError(SignalsStatus.INVALID, "inner_product needs another Signal")
+        a, b = self.axis, other.axis
+        if a.count != b.count or abs(a.origin - b.origin) > 1e-9 * max(1.0, abs(a.step)) \
+                or abs(a.step - b.step) > 1e-12 * max(1.0, abs(a.step)) or self.kind != other.kind:
+            raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "signals must share kind and axis")
+        total = sum(complex(x) * complex(y).conjugate() for x, y in zip(self.values, other.values))
+        if self.kind == SignalKind.ANALOG_MODEL:
+            total *= a.step
+        return float(total.real) if total.imag == 0.0 else total
+
     def power(self, period_samples: Optional[int] = None) -> float:
         """Average power Px.
 
