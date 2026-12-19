@@ -17,7 +17,7 @@ import pytest
 
 from academic_core.application.signals_service import SignalsService as Svc
 from academic_core.domain.signals.conv import linear_conv_bounds
-from academic_core.domain.signals.library import cosine_n
+from academic_core.domain.signals.library import Tone, cosine_n, sample_tones
 from academic_core.domain.signals.lti import EchoFIR, ReverberatorIIR
 from academic_core.domain.signals.matched import (
     auto_correlation,
@@ -214,19 +214,12 @@ def test_es71_parcial_2021_12_usuarios_sincronizados_y_desincronizados():
     el usuario 2 solo esta la segunda mitad): su pico baja a 5 en k=6,14
     mientras el usuario 1 mantiene 10 en k=2,18.
     """
-    sync = tuple(
-        math.cos(2.0 * math.pi * 0.1 * n) + math.cos(2.0 * math.pi * 0.3 * n)
-        for n in range(20)
-    )
-    sp = compute_spectrum(_sig(sync), N=20)
+    sync = sample_tones([Tone(1.0, 0.1e6), Tone(1.0, 0.3e6)], fm_hz=1e6, count=20)
+    sp = compute_spectrum(sync, N=20)
     for k in (2, 6, 14, 18):
         assert sp.magnitudes[k] == pytest.approx(10.0, abs=1e-9)
-    desync = tuple(
-        math.cos(2.0 * math.pi * 0.1 * n)
-        + (math.cos(2.0 * math.pi * 0.3 * n) if n >= 10 else 0.0)
-        for n in range(20)
-    )
-    spd = compute_spectrum(_sig(desync), N=20)
+    desync = sample_tones([Tone(1.0, 0.1e6), Tone(1.0, 0.3e6, n_start=10)], fm_hz=1e6, count=20)
+    spd = compute_spectrum(desync, N=20)
     assert spd.magnitudes[2] == pytest.approx(10.0, abs=1e-9)
     assert spd.magnitudes[6] == pytest.approx(5.0, abs=1e-9)
     assert spd.magnitudes[14] == pytest.approx(5.0, abs=1e-9)
@@ -347,8 +340,9 @@ def test_es76_parcial_2022_senoidal_dft_100_y_10():
     X_10[k]!=X(k/10). Apartados 6-8 (fm=1 kHz, cos): Fx=2 -> x1[n]=4const,
     salida D/A y(t)=4 (aliasing por debajo de Nyquist).
     """
-    vals = tuple(4.0 * math.sin(2.0 * math.pi * 0.2 * n) for n in range(20))
-    sp100 = compute_spectrum(_sig(vals), N=100)
+    x = sample_tones([Tone(4.0, 2000.0, waveform="sin")], fm_hz=10000.0, count=20)
+    vals = x.values
+    sp100 = compute_spectrum(x, N=100)
     assert sp100.magnitudes[20] == pytest.approx(40.0, abs=1e-9)
     assert sp100.magnitudes[80] == pytest.approx(40.0, abs=1e-9)
     # DFT_10 del enunciado: suma sobre n=0..9 (el motor exige la secuencia de
@@ -356,7 +350,7 @@ def test_es76_parcial_2022_senoidal_dft_100_y_10():
     sp10 = compute_spectrum(_sig(vals[:10]), N=10)
     assert sp10.magnitudes[2] == pytest.approx(20.0, abs=1e-9)
     assert sp10.magnitudes[8] == pytest.approx(20.0, abs=1e-9)
-    alias = cosine_n(A=4.0, F=2000.0 / 1000.0, count=8)
+    alias = sample_tones([Tone(4.0, 2000.0)], fm_hz=1000.0, count=8)
     assert list(alias.values) == pytest.approx([4.0] * 8)
 
 
@@ -391,17 +385,14 @@ def test_es78_parcial_2023_dft_1000_y_aliasing_8k():
     Con fm=8 kHz (aliasing): x[n]=3cos(2pi n/4) y z(t)=3cos(2pi f1 t)
     con f1=2 kHz (no se recupera x(t)): picos DFT 1500 en k=250,750.
     """
-    vals = tuple(
-        2.0 * math.cos(2.0 * math.pi * n / 8.0) + math.cos(2.0 * math.pi * 3.0 * n / 8.0)
-        for n in range(1000)
-    )
-    sp = compute_spectrum(_sig(vals), N=1000)
+    x = sample_tones([Tone(2.0, 2000.0), Tone(1.0, 6000.0)], fm_hz=16000.0, count=1000)
+    sp = compute_spectrum(x, N=1000)
     assert sp.magnitudes[125] == pytest.approx(1000.0, abs=1e-6)
     assert sp.magnitudes[875] == pytest.approx(1000.0, abs=1e-6)
     assert sp.magnitudes[375] == pytest.approx(500.0, abs=1e-6)
     assert sp.magnitudes[625] == pytest.approx(500.0, abs=1e-6)
-    vals8 = tuple(3.0 * math.cos(2.0 * math.pi * n / 4.0) for n in range(1000))
-    sp8 = compute_spectrum(_sig(vals8), N=1000)
+    x8 = sample_tones([Tone(2.0, 2000.0), Tone(1.0, 6000.0)], fm_hz=8000.0, count=1000)
+    sp8 = compute_spectrum(x8, N=1000)
     assert sp8.magnitudes[250] == pytest.approx(1500.0, abs=1e-6)
     assert sp8.magnitudes[750] == pytest.approx(1500.0, abs=1e-6)
 
@@ -461,6 +452,10 @@ def test_es81_segundo_parcial_2024_fir_eco20():
     h[n]=delta[n]-(1/2)delta[n-20]; |H(F)|^2=5/4-cos(2pi*10F) (min 1/4 en
     F=0, max 9/4 en F=0.05); con x[n]=p5[n+2]: y=p5[n+2]-(1/2)p5[n-18];
     ry[n]: maximo 6.25 en 0, minimos -2.5, longitud 49 (N>=49).
+    ERRATA oficial: escribe |H(F)|^2=5/4-cos(2pi*10F) (maximo en F=0.05), pero
+    para H(z)=1-(1/2)z^-20 es 5/4-cos(2pi*20F), coherente con sus propios
+    ceros |z|=0.5^(1/20)=0.9659: maximo 9/4 en F=0.025+l/20, minimo 1/4 en
+    F=l/20. Se aserta el valor correcto y la discrepancia con la errata.
     """
     eco = EchoFIR(a=-0.5, L=20)
     zs = eco.zeros()
@@ -469,6 +464,7 @@ def test_es81_segundo_parcial_2024_fir_eco20():
     assert eco.mag_squared(0.0) == pytest.approx(0.25)
     assert eco.mag_squared(0.025) == pytest.approx(2.25)  # maximo en F=0.025+l/20
     assert eco.mag_squared(0.05) == pytest.approx(0.25)   # minimo en multiplos de 1/20
+    assert abs(eco.mag_squared(0.05) - 2.25) > 1.0  # discrepancia con la errata oficial (9/4 en 0.05)
     x = [1.0 if -2 <= n <= 2 else 0.0 for n in range(-5, 26)]
     y = eco.process(x)
     ys = _sig(y, origin=-5.0)

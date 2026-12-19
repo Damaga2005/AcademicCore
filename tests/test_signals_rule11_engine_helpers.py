@@ -1,0 +1,136 @@
+"""Piezas del motor añadidas en la auditoría de la regla 11 (2026-12-19).
+
+``sample_tones`` (tonos en Hz con la fm del enunciado), ``SpectrumResult.bin_of_hz`` /
+``magnitude_at_hz``, ``TransferFunctionS.cutoff_hz`` / ``half_power_hz`` /
+``from_exponential_impulse``, ``Signal.first_time_below`` y el módulo ``periodicity``.
+Evidencia independiente: formas cerradas (primer orden, decaimiento exponencial),
+identidades (aliasing f y f+fm dan las mismas muestras, DFT de un tono en bin exacto),
+contraejemplos y entradas inválidas que deben fallar cerrado.
+"""
+
+import cmath
+import math
+
+import pytest
+
+from academic_core.domain.signals.errors import SignalsError
+from academic_core.domain.signals.library import Tone, exponential_t, sample_tones
+from academic_core.domain.signals.periodicity import common_fundamental_hz, fundamental_period_samples
+from academic_core.domain.signals.spectrum import compute_spectrum
+from academic_core.domain.signals.transfer_function import TransferFunctionS
+
+
+@pytest.mark.parametrize("fm", [1000.0, 8000.0, 44100.0])
+def test_sample_tones_matches_definition_and_aliases(fm):
+    x = sample_tones([Tone(2.0, 300.0, 0.3), Tone(1.5, 1234.5, waveform="sin")], fm_hz=fm, count=64, n0=-3)
+    assert x.fm == fm and x.axis.origin == -3.0 and len(x.values) == 64
+    for i, n in enumerate(range(-3, 61)):
+        ref = 2.0 * math.cos(2 * math.pi * 300.0 * n / fm + 0.3) + 1.5 * math.sin(2 * math.pi * 1234.5 * n / fm)
+        assert x.values[i] == pytest.approx(ref, abs=1e-9)
+    # f and f + fm give identical samples (aliasing is produced, not hidden)
+    a = sample_tones([Tone(1.0, 300.0)], fm_hz=fm, count=32).values
+    b = sample_tones([Tone(1.0, 300.0 + fm)], fm_hz=fm, count=32).values
+    assert a == pytest.approx(b, abs=1e-6)
+
+
+def test_sample_tones_gating_and_invalid():
+    x = sample_tones([Tone(1.0, 100.0, n_start=5, n_end=8)], fm_hz=1000.0, count=10)
+    assert [v != 0.0 for v in x.values] == [False] * 5 + [True] * 3 + [False] * 2
+    for bad in (dict(fm_hz=0.0), dict(fm_hz=float("nan")), dict(count=0), dict(count=2.5)):
+        kw = dict(fm_hz=1000.0, count=10)
+        kw.update(bad)
+        with pytest.raises(SignalsError):
+            sample_tones([Tone(1.0, 100.0)], **kw)
+    with pytest.raises(SignalsError):
+        sample_tones([], fm_hz=1000.0, count=10)
+    with pytest.raises(SignalsError):
+        sample_tones([Tone(1.0, 100.0, waveform="tri")], fm_hz=1000.0, count=10)
+    with pytest.raises(SignalsError):
+        sample_tones([(1.0, 100.0)], fm_hz=1000.0, count=10)
+
+
+def test_bin_of_hz_on_exact_bins_and_errors():
+    fm, N = 8000.0, 800
+    x = sample_tones([Tone(1.0, 770.0)], fm_hz=fm, count=N)
+    sp = compute_spectrum(x, N=N)
+    assert sp.bin_of_hz(770.0) == 77 and sp.bin_of_hz(-770.0) == N - 77
+    assert sp.magnitude_at_hz(770.0) == pytest.approx(N / 2.0, abs=1e-6)
+    assert sp.bin_of_hz(fm) == 0  # wraps modulo N
+    sp_nofm = compute_spectrum(sample_tones([Tone(1.0, 1.0)], fm_hz=8.0, count=8).__class__(
+        kind=x.kind, axis=x.axis, values=x.values), N=N)
+    with pytest.raises(SignalsError):
+        sp_nofm.bin_of_hz(770.0)
+    with pytest.raises(SignalsError):
+        sp.bin_of_hz(float("inf"))
+
+
+@pytest.mark.parametrize("A,tau", [(1.0, 2.0), (100.0, 0.005), (3.0, 1e-4)])
+def test_first_order_cutoffs_match_closed_form(A, tau):
+    tf = TransferFunctionS.from_exponential_impulse(A, tau)
+    assert tf.poles()[0] == pytest.approx(complex(-1.0 / tau, 0.0))
+    assert tf.evaluate_s(0j) == pytest.approx(complex(A * tau, 0.0))
+    # |H(f)|^2 = (A tau)^2 / (1 + (2 pi f tau)^2): -3.0103 dB at 1/(2 pi tau)
+    assert tf.half_power_hz() == pytest.approx(1.0 / (2 * math.pi * tau), rel=1e-9)
+    # drop d dB: 1 + x^2 = 10^(d/10)
+    for d in (1.0, 20.0, 60.0):
+        assert tf.cutoff_hz(d) == pytest.approx(math.sqrt(10 ** (d / 10.0) - 1.0) / (2 * math.pi * tau), rel=1e-9)
+
+
+def test_cutoff_fails_closed():
+    with pytest.raises(SignalsError):
+        TransferFunctionS(num=[1.0, 0.0], den=[1.0, 1.0]).cutoff_hz(3.0)  # |H(0)| = 0
+    with pytest.raises(SignalsError):
+        TransferFunctionS(num=[1.0], den=[1.0, 0.0]).cutoff_hz(3.0)  # |H(0)| infinite
+    with pytest.raises(SignalsError):
+        TransferFunctionS(num=[1.0, 1.2], den=[1.0, 1.0]).cutoff_hz(3.0)  # |H| 1.2 -> 1: drops only 1.6 dB
+    with pytest.raises(SignalsError):
+        TransferFunctionS(num=[1.0], den=[1.0, 1.0]).cutoff_hz(-1.0)
+    with pytest.raises(SignalsError):
+        TransferFunctionS.from_exponential_impulse(1.0, 0.0)
+
+
+@pytest.mark.parametrize("tau,frac", [(2.0, 0.01), (0.005, 0.01), (1.0, 0.5)])
+def test_first_time_below_exponential(tau, frac):
+    dt = tau / 5000.0
+    h = exponential_t(A=7.0, tau=tau, dt=dt, t_start=0.0, t_end=10.0 * tau)
+    # h(0)=A/2 (u(0)=1/2): el maximo muestreado esta en t=dt, de ahi la tolerancia 2*dt
+    assert h.first_time_below(frac) == pytest.approx(-tau * math.log(frac), abs=2.0 * dt)
+    with pytest.raises(SignalsError):
+        h.first_time_below(1e-9)  # never reached inside the record
+    for bad in (0.0, 1.0, float("nan")):
+        with pytest.raises(SignalsError):
+            h.first_time_below(bad)
+
+
+def test_fundamental_period_samples():
+    assert fundamental_period_samples([1, 2, 3] * 10, max_period=10) == 3
+    assert fundamental_period_samples([cmath.exp(2j * math.pi * n / 7) for n in range(40)], max_period=20) == 7
+    assert fundamental_period_samples([math.cos(0.2 * n) for n in range(100)], max_period=50) is None
+    # a period equal to the bound is found; longer is reported as None (record-limited)
+    seq = [math.cos(2 * math.pi * n / 25) for n in range(200)]
+    assert fundamental_period_samples(seq, max_period=25) == 25
+    assert fundamental_period_samples(seq, max_period=24) is None
+    with pytest.raises(SignalsError):
+        fundamental_period_samples([1, 2, 3], max_period=2)  # fewer than two periods
+    with pytest.raises(SignalsError):
+        fundamental_period_samples([1.0, float("nan")] * 5, max_period=2)
+
+
+def test_common_fundamental():
+    cf = common_fundamental_hz([4000.0, 2500.0])
+    assert (cf.f0_hz, cf.harmonic_numbers) == (500.0, (8, 5))
+    assert common_fundamental_hz([0.3, 0.5]).f0_hz == pytest.approx(0.1)
+    assert common_fundamental_hz([440.0]).f0_hz == 440.0
+    assert common_fundamental_hz([1.0, math.sqrt(2.0)]) is None  # inconmensurables
+    for bad in ([], [0.0], [-1.0], [float("inf")]):
+        with pytest.raises(SignalsError):
+            common_fundamental_hz(bad)
+
+
+def test_first_time_below_ignores_samples_before_the_peak():
+    from academic_core.domain.signals.model import Axis, Signal, SignalKind
+
+    # rising edge starts at 0 (below any level): the decay instant is after the peak
+    s = Signal(kind=SignalKind.ANALOG_MODEL, axis=Axis(origin=-2.0, step=0.5, count=6, unit="s"),
+               values=(0.0, 0.4, 1.0, 0.3, 0.05, 0.001))
+    assert s.first_time_below(0.1) == pytest.approx(0.0)  # index 4 -> -2 + 4*0.5

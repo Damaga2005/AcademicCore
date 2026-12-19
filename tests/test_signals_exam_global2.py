@@ -29,6 +29,7 @@ from academic_core.domain.signals.lti import (
     verify_discrete_system_properties,
 )
 from academic_core.domain.signals.matched import auto_correlation
+from academic_core.domain.signals.periodicity import common_fundamental_hz, fundamental_period_samples
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.signals.spectrum import compute_spectrum
 from academic_core.domain.signals.transfer_function import (
@@ -47,10 +48,6 @@ def _coeffs(T0, fn, K):
     return dict(rep.c_k)
 
 
-def _is_period(seq, N, upto=200):
-    return all(abs(seq[n + N] - seq[n]) < 1e-9 for n in range(upto))
-
-
 # --------------------------------------------------------------- Berkeley EE120 SP21
 
 def test_es137_berkeley_sp21_p1_periodos_discretos():
@@ -58,18 +55,16 @@ def test_es137_berkeley_sp21_p1_periodos_discretos():
     sin(pi n^2/3 - 1) periodo fundamental 6; e^{jpi n/8}cos(pi n/3) periodo
     48 = lcm(16,6); sin(3n-1) y cos(pi+0.2n) aperiódicos (sin periodo <=60).
     """
+    # El periodo lo da el motor (registro de 400 muestras, candidatos hasta 60):
+    # "sin periodo <=60" es lo que se puede afirmar en un registro finito.
     s1 = [math.sin(math.pi * n * n / 3.0 - 1.0) for n in range(400)]
-    assert _is_period(s1, 6)
-    for d in (1, 2, 3):
-        assert not _is_period(s1, d)
+    assert fundamental_period_samples(s1, max_period=60) == 6
     s2 = [cmath.exp(1j * math.pi * n / 8.0) * math.cos(math.pi * n / 3.0) for n in range(400)]
-    assert _is_period(s2, 48)
-    for d in (16, 6, 24):
-        assert not _is_period(s2, d)
+    assert fundamental_period_samples(s2, max_period=60) == 48
     s3 = [math.sin(3.0 * n - 1.0) for n in range(400)]
-    assert not any(_is_period(s3, N, upto=60) for N in range(1, 61))
+    assert fundamental_period_samples(s3, max_period=60) is None
     s4 = [math.cos(math.pi + 0.2 * n) for n in range(400)]
-    assert not any(_is_period(s4, N, upto=60) for N in range(1, 61))
+    assert fundamental_period_samples(s4, max_period=60) is None
 
 
 def test_es138_berkeley_sp21_p2_clasificacion():
@@ -486,10 +481,10 @@ def test_es163_ilmenau_a6_periodicidad_gcd():
     muestreada escalada (dt=1/80 del periodo fundamental): periodo 80 muestras
     si, 40 y 16 no.
     """
-    seq = [math.cos(2.0 * math.pi * 8 * n / 80.0) + math.cos(2.0 * math.pi * 5 * n / 80.0) for n in range(400)]
-    assert all(abs(seq[n + 80] - seq[n]) < 1e-9 for n in range(240))
-    assert not all(abs(seq[n + 40] - seq[n]) < 1e-9 for n in range(240))
-    assert not all(abs(seq[n + 16] - seq[n]) < 1e-9 for n in range(240))
+    cf = common_fundamental_hz([4000.0, 2500.0])  # lineas del enunciado (Hz)
+    assert cf.f0_hz == pytest.approx(500.0)
+    assert cf.period_s == pytest.approx(2e-3)
+    assert cf.harmonic_numbers == (8, 5)
 
 
 # --------------------------------------------------------------- Meiji Univ. (Japon, OCR)

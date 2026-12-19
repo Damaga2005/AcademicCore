@@ -739,6 +739,65 @@ class TransferFunctionS:
         f = _finite_frequency(f, "f")
         return FrequencyPoint(f, "Hz", self.evaluate_s(complex(0.0, 2.0 * math.pi * f)))
 
+    @classmethod
+    def from_exponential_impulse(cls, A: float, tau: float) -> "TransferFunctionS":
+        """H(s) of h(t) = A e^{-t/tau} u(t): A / (s + 1/tau) (Laplace, ROC Re s > -1/tau).
+
+        Lets a statement that gives the impulse response be transcribed as it is.
+        tau must be finite and > 0 (causal, stable exponential).
+        """
+        a = _finite_frequency(A, "A")
+        t = _finite_frequency(tau, "tau")
+        if t <= 0.0:
+            raise SignalsError(SignalsStatus.INVALID, "tau must be > 0")
+        return cls(num=[a], den=[1.0, 1.0 / t])
+
+    def half_power_hz(self) -> float:
+        """f_3dB: lowest f > 0 with |H|^2 = |H(0)|^2 / 2 (drop of 10*log10(2) dB)."""
+        return self.cutoff_hz(drop_db=10.0 * math.log10(2.0))
+
+    def cutoff_hz(self, drop_db: float = 3.0, f_max_hz: float = 1e12) -> float:
+        """Lowest f > 0 (Hz) where |H(j2pi f)| falls drop_db below |H(0)|.
+
+        drop_db=3 gives the half-power frequency; drop_db=60 the "1000 times
+        below the maximum" frequency of a lowpass. Located by a log-spaced scan
+        for the first sample at or below the level, then bisection inside that
+        interval (relative precision ~1e-12). Fails closed (raises) when |H(0)| is
+        zero or infinite, or when the level is not reached below f_max_hz.
+        """
+        d = _finite_frequency(drop_db, "drop_db")
+        if d <= 0.0:
+            raise SignalsError(SignalsStatus.INVALID, "drop_db must be > 0")
+        ref = abs(self.evaluate_s(0j))
+        if not math.isfinite(ref) or ref == 0.0:
+            raise SignalsError(SignalsStatus.INVALID, "cutoff needs a finite, non-zero |H(0)|")
+        level = ref * 10.0 ** (-d / 20.0)
+
+        def mag(f: float) -> float:
+            return abs(self.evaluate_s(complex(0.0, 2.0 * math.pi * f)))
+
+        f_lo_scan = 1e-12
+        steps_per_decade = 200
+        n_steps = int(math.ceil(math.log10(f_max_hz / f_lo_scan) * steps_per_decade))
+        prev = f_lo_scan
+        if mag(prev) <= level:
+            raise SignalsError(SignalsStatus.INVALID, "level already reached at the lowest scanned frequency")
+        for i in range(1, n_steps + 1):
+            f = f_lo_scan * 10.0 ** (i / steps_per_decade)
+            if mag(f) <= level:
+                lo, hi = prev, f
+                for _ in range(200):
+                    mid = 0.5 * (lo + hi)
+                    if mag(mid) <= level:
+                        hi = mid
+                    else:
+                        lo = mid
+                    if hi - lo <= 1e-13 * hi:
+                        break
+                return 0.5 * (lo + hi)
+            prev = f
+        raise SignalsError(SignalsStatus.INVALID, f"|H| does not drop {d} dB below f_max_hz={f_max_hz}")
+
     def response_at_omega(self, omega: float) -> FrequencyPoint:
         """H(j omega) at angular frequency omega in rad/s."""
         omega = _finite_frequency(omega, "omega")

@@ -7,6 +7,7 @@ periodic pulse trains, and discrete sequences like p_L[n] with n0 != 0.
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 from typing import Optional
 
 from academic_core.domain.signals.conv import sinc
@@ -403,4 +404,69 @@ def sample_signal(
         fm=fm,
         unit=signal.unit,
         name=f"sampled_{signal.name}",
+    )
+
+
+# ---------------------------------------------------------------------------
+# Sampled sums of tones given in Hz (statement units) — 2026-12-19
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Tone:
+    """One analog tone A*cos(2*pi*f*t + phase) (or sin), as a statement gives it.
+
+    ``n_start``/``n_end`` (sample indices, end exclusive) gate the tone, e.g. a
+    user that is only present in the second half of the window.
+    """
+
+    amplitude: float
+    freq_hz: float
+    phase: float = 0.0
+    waveform: str = "cos"
+    n_start: Optional[int] = None
+    n_end: Optional[int] = None
+
+
+def sample_tones(tones, fm_hz: float, count: int, n0: int = 0) -> Signal:
+    """x[n] = sum_i A_i cos(2*pi*f_i*n/fm + phi_i), n = n0 .. n0+count-1.
+
+    The engine does the normalization F = f/fm (aliasing included: a tone above
+    fm/2 is sampled as it is, so it folds exactly as in the statement). The
+    returned signal carries ``fm`` so spectra read in Hz.
+    """
+    try:
+        fm = float(fm_hz)
+    except (TypeError, ValueError) as exc:
+        raise SignalsError(SignalsStatus.INVALID, "fm_hz must be a real number") from exc
+    if not math.isfinite(fm) or fm <= 0.0:
+        raise SignalsError(SignalsStatus.INVALID, "fm_hz must be finite and > 0")
+    if int(count) != count or count <= 0:
+        raise SignalsError(SignalsStatus.INVALID, "count must be a positive integer")
+    tones = list(tones)
+    if not tones:
+        raise SignalsError(SignalsStatus.INVALID, "at least one tone is required")
+    for t in tones:
+        if not isinstance(t, Tone):
+            raise SignalsError(SignalsStatus.INVALID, "tones must be Tone instances")
+        if t.waveform not in ("cos", "sin"):
+            raise SignalsError(SignalsStatus.INVALID, "waveform must be 'cos' or 'sin'")
+        if not all(math.isfinite(float(v)) for v in (t.amplitude, t.freq_hz, t.phase)):
+            raise SignalsError(SignalsStatus.INVALID, "tone parameters must be finite")
+    vals = []
+    for i in range(int(count)):
+        n = n0 + i
+        acc = 0.0
+        for t in tones:
+            if (t.n_start is not None and n < t.n_start) or (t.n_end is not None and n >= t.n_end):
+                continue
+            ph = t.phase - (math.pi / 2.0 if t.waveform == "sin" else 0.0)
+            acc += float(t.amplitude) * math.cos(2.0 * math.pi * float(t.freq_hz) * n / fm + ph)
+        vals.append(acc)
+    return Signal(
+        kind=SignalKind.DIGITAL,
+        axis=Axis(origin=float(n0), step=1.0, count=int(count), unit="samples"),
+        values=tuple(vals),
+        fm=fm,
+        name="sum of sampled tones",
     )

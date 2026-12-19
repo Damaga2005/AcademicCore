@@ -97,13 +97,6 @@ def test_es176_umd_enee630_p7_b3_wiener_con_u_n_menos_2():
     assert surf.j_min == pytest.approx(1.05, abs=1e-12)
 
 
-def test_autocorrelation_statistics_rejects_invalid_statements():
-    from academic_core.domain.signals.errors import SignalsError
-
-    for args in (([], [0], 1), ([0.0, 0.5], [0], 1), ([1.0, float("nan")], [0], 1), ([1.0], [], 1), ([1.0], [0, 0], 1)):
-        with pytest.raises(SignalsError):
-            SignalsService.autocorrelation_mse_statistics(*args)
-
 
 def test_es177_mit6341_ps2_3a_fase_minima_por_paso_todo_y_barrido():
     """MIT 6.341 F05 PS2, problema 2.3(a): H(z) = (1 − 2z⁻¹)(1 − 0.75z⁻¹) /
@@ -157,4 +150,3 @@ def test_es178_unr_cs474_ecualizacion_de_histograma_3x3():
     assert eq.p == pytest.approx([1 / 9, 4 / 9, 1 / 9, 1 / 9, 0, 0, 1 / 9, 1 / 9], abs=1e-12)
     assert eq.mapping == [1, 4, 5, 5, 5, 5, 6, 7]
     assert eq.equalized == [5, 4, 4, 4, 7, 6, 1, 5, 4]
-

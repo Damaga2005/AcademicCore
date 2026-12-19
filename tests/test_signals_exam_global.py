@@ -23,6 +23,7 @@ import pytest
 
 from academic_core.application.signals_service import SignalsService as Svc
 from academic_core.domain.signals.lti import verify_discrete_system_properties
+from academic_core.domain.signals.library import Tone, sample_tones
 from academic_core.domain.signals.matched import auto_correlation
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.signals.spectrum import compute_spectrum
@@ -381,8 +382,8 @@ def test_es131_gate_q15_muestreo_aliasing_identico():
     x2 son iguales. De hecho las 10 primeras muestras coinciden todas
     (cos(pi n/2) en ambos casos).
     """
-    x1 = [math.cos(20.0 * math.pi * n / 40.0) for n in range(10)]
-    x2 = [math.cos(100.0 * math.pi * n / 40.0) for n in range(10)]
+    x1 = sample_tones([Tone(1.0, 10.0)], fm_hz=40.0, count=10).values
+    x2 = sample_tones([Tone(1.0, 50.0)], fm_hz=40.0, count=10).values
     assert x1[3:7] == pytest.approx(x2[3:7], abs=1e-12)  # opcion D (oficial)
     assert x1 == pytest.approx(x2, abs=1e-12)
 

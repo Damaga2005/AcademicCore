@@ -228,6 +228,30 @@ class Signal:
             return self.values[idx]
         return default
 
+    def first_time_below(self, fraction: float) -> float:
+        """First axis coordinate after the peak where |x| <= fraction * max|x|.
+
+        Reads a decay instant (e.g. "h(t) 100 times below its maximum" is
+        ``fraction=0.01``) on the sampled signal: the answer is quantized to the
+        axis step. Raises if the signal never falls that low inside its support.
+        """
+        try:
+            fr = float(fraction)
+        except (TypeError, ValueError) as exc:
+            raise SignalsError(SignalsStatus.INVALID, "fraction must be a real number") from exc
+        if not (0.0 < fr < 1.0):
+            raise SignalsError(SignalsStatus.INVALID, "fraction must lie in (0, 1)")
+        mags = [abs(v) for v in self.values]
+        if not mags or max(mags) == 0.0:
+            raise SignalsError(SignalsStatus.INVALID, "signal is empty or identically zero")
+        i_max = mags.index(max(mags))
+        level = fr * mags[i_max]
+        for i in range(i_max + 1, len(mags)):
+            if mags[i] <= level:
+                return self.axis.origin + i * self.axis.step
+        raise SignalsError(SignalsStatus.NOT_FOUND,
+                           "the signal does not fall below the requested fraction inside its support")
+
     def is_even(self, tol: float = 1e-6) -> bool:
         """Check if x(-coord) == x(coord)."""
         pts = self.axis.points()

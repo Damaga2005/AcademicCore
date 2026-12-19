@@ -88,6 +88,23 @@ class SpectrumResult:
     phases: List[float]
     unwrapped_phases: List[float]
 
+    def bin_of_hz(self, f_hz: float) -> int:
+        """Index (0..N-1) of the DFT bin nearest to f_hz: k = round(f*N/fm) mod N.
+
+        Needs the sampling frequency (the signal's ``fm``); raises otherwise.
+        """
+        if self.fm is None or not self.fm > 0:
+            raise SignalsError(SignalsStatus.INVALID, "bin_of_hz needs a spectrum of a signal with fm")
+        f = float(f_hz)
+        if not math.isfinite(f):
+            raise SignalsError(SignalsStatus.INVALID, "f_hz must be finite")
+        return int(math.floor(f * self.N / self.fm + 0.5)) % self.N
+
+    def magnitude_at_hz(self, f_hz: float) -> float:
+        """|X[k]| at the bin nearest to f_hz (see ``bin_of_hz``)."""
+        k = self.bin_of_hz(f_hz)
+        return self.magnitudes[self.k_bins.index(k)]
+
     def find_peaks(
         self, threshold_fraction: float = 0.05, min_distance: int = 1
     ) -> List[Tuple[int, float]]:

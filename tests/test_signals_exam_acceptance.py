@@ -32,7 +32,10 @@ from academic_core.domain.signals.iir_design import (
     estimate_chebyshev1_order,
 )
 from academic_core.domain.signals.library import (
+    exponential_t,
+    Tone,
     cosine_n,
+    sample_tones,
     delta_n,
     exponential_n,
     pulse_pL,
@@ -62,6 +65,7 @@ from academic_core.domain.signals.sampling import (
 from academic_core.domain.signals.spectral_read import solve_inverse_spectrum
 from academic_core.domain.signals.spectrum import compute_spectrum
 from academic_core.domain.signals.template import FilterTemplate, FilterType
+from academic_core.domain.signals.transfer_function import TransferFunctionS
 from academic_core.domain.signals.windows import WindowKind
 
 
@@ -378,14 +382,12 @@ def test_es09_exam_2024_accumulator_regimes_and_dtmf():
     N = 800
     f_row = 770.0
     f_col = 1477.0
-    sig_row = cosine_n(A=1.0, F=f_row / fs, count=N)
-    sig_col = cosine_n(A=1.0, F=f_col / fs, count=N)
-    dtmf_key6 = sig_row + sig_col
+    dtmf_key6 = sample_tones([Tone(1.0, f_row), Tone(1.0, f_col)], fm_hz=fs, count=N)
 
     spec = compute_spectrum(dtmf_key6, N=N)
-    # Target bins
-    k_row = int(round(f_row * N / fs))  # 77
-    k_col = int(round(f_col * N / fs))  # 148
+    # Target bins (official k=77, k=148), located by the engine from the Hz values
+    k_row = spec.bin_of_hz(f_row)
+    k_col = spec.bin_of_hz(f_col)
     assert k_row == 77
     assert k_col == 148
 
@@ -395,8 +397,8 @@ def test_es09_exam_2024_accumulator_regimes_and_dtmf():
     assert mag_77 > 300.0
     assert mag_148 > 300.0
     # Other standard DTMF row frequencies (e.g., 697 Hz -> bin 70) should have negligible energy
-    k_other_row = int(round(697.0 * N / fs))  # 70
-    assert spec.magnitudes[k_other_row] < 20.0
+    assert spec.bin_of_hz(697.0) == 70
+    assert spec.magnitude_at_hz(697.0) < 20.0
 
 
 # ---------------------------------------------------------------------------
@@ -639,32 +641,22 @@ def test_es15_exam_2021_10_28_continuous_exponential_filtering():
         At t = 5: y(5) = 2 * (1 - exp(-5)) = 1.9865.
         For t > 5: y(t) = 2 * (exp(2.5) - exp(-2.5)) * exp(-t/2) = 24.195 * exp(-t/2).
     """
-    tau = 2.0
-    # 1. Gain and characteristic frequencies
-    H0 = tau
-    assert H0 == pytest.approx(2.0, abs=1e-12)
-
-    t1 = tau * math.log(100.0)
-    assert t1 == pytest.approx(9.2103, abs=1e-4)
-
-    f1 = math.sqrt(1e6 - 1.0) / (2.0 * math.pi * tau)
-    assert f1 == pytest.approx(79.58, abs=0.05)
-
-    f_3db = 1.0 / (2.0 * math.pi * tau)
-    assert f_3db == pytest.approx(0.07958, abs=1e-4)
-
-    # 2. Analytical convolution response values
-    # At t = 0:
-    y_0 = 2.0 * (1.0 - math.exp(-2.5))
-    assert y_0 == pytest.approx(1.8358, abs=1e-3)
-
-    # Permanent decay scale:
-    scale_decay = 2.0 * (math.exp(2.5) - math.exp(-2.5))
-    assert scale_decay == pytest.approx(24.195, abs=0.01)
-
-    # At t = 7:
-    y_7_expected = scale_decay * math.exp(-3.5)
-    assert y_7_expected == pytest.approx(0.7306, abs=1e-3)
+    # Transcripcion: h(t)=e^{-t/2}u(t); x(t)=Pi(t/10) (rectangulo [-5,5]).
+    # Todo lo pide el motor: H(0), t1 (h 100 veces bajo su maximo), f1 (|H| 1000
+    # veces bajo el maximo = -60 dB), f3dB (media potencia) e y = x*h muestreada
+    # (dt = 1 ms; tolerancia 5e-3 por el muestreo de la convolucion).
+    tf = TransferFunctionS.from_exponential_impulse(A=1.0, tau=2.0)
+    assert tf.response_at_hz(0.0).value == pytest.approx(complex(2.0, 0.0))
+    assert tf.cutoff_hz(drop_db=60.0) == pytest.approx(79.58, abs=0.01)
+    assert tf.half_power_hz() == pytest.approx(0.07958, abs=1e-5)
+    dt = 0.001
+    hs = exponential_t(A=1.0, tau=2.0, dt=dt, t_start=0.0, t_end=30.0)
+    assert hs.first_time_below(0.01) == pytest.approx(9.2103, abs=2e-3)
+    xs = rect_pulse_t(A=1.0, T=10.0, dt=dt)  # Pi(t/10), centrado en 0
+    y = xs.convolve(hs)
+    assert y.value_at(0.0) == pytest.approx(1.8358, abs=5e-3)
+    assert y.value_at(5.0) == pytest.approx(1.9865, abs=5e-3)
+    assert y.value_at(7.0) == pytest.approx(0.7306, abs=5e-3)
 
 
 # ---------------------------------------------------------------------------

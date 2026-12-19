@@ -171,16 +171,15 @@ def test_es92_g10_2021_exponencial_h_y_f3db():
     ERRATA oficial: f3dB impresa 0.796 Hz; 1/(4pi)=0.0796 Hz (el motor da
     |H(f3dB)|^2=2, mitad de 4: se aserta el correcto).
     """
-    tf = TransferFunctionS(num=[1.0], den=[1.0, 0.5])
+    tf = TransferFunctionS.from_exponential_impulse(A=1.0, tau=2.0)  # h=e^{-t/2}u(t)
     assert tf.poles()[0] == pytest.approx(complex(-0.5, 0.0))
     assert tf.evaluate_s(0j) == pytest.approx(complex(2.0, 0.0))
     assert tf.response_at_hz(79.58).magnitude == pytest.approx(0.002, abs=1e-6)
-    f3 = 1.0 / (4.0 * math.pi)  # PARCIAL: f3dB corregida por el test (errata oficial 0.796)
-    assert tf.response_at_hz(f3).mag_squared == pytest.approx(2.0)
+    # f3dB del motor: 0.0796 Hz; la oficial imprime 0.796 (errata x10, ver docstring)
+    assert tf.half_power_hz() == pytest.approx(0.0796, abs=1e-4)
+    assert tf.cutoff_hz(drop_db=60.0) == pytest.approx(79.58, abs=0.01)  # max/1000 (oficial)
     hs = exponential_t(A=1.0, tau=2.0, dt=0.001, t_start=0.0, t_end=12.0)
-    mx = max(hs.values)
-    tc = next(hs.axis.origin + i * hs.axis.step for i, v in enumerate(hs.values) if float(v) <= mx / 100.0)
-    assert tc == pytest.approx(9.2103, abs=0.01)
+    assert hs.first_time_below(0.01) == pytest.approx(9.2103, abs=0.002)
 
 
 def test_es93_g10_2021_exp_por_rectangulo():
@@ -211,7 +210,7 @@ def test_es94_g10_2021_modulador_filtrado_aprox6():
     |H(100)|=0.0016, |H(150)|=0.0011, |H(250)|=0.0006 (oficial).
     Oficial aproxima y(t)=6 constante; se asertan los |H| y el termino DC 6.
     """
-    tf = TransferFunctionS(num=[1.0], den=[1.0, 0.5])
+    tf = TransferFunctionS.from_exponential_impulse(A=1.0, tau=2.0)
     for f, exp in ((100.0, 0.0016), (150.0, 0.0011), (250.0, 0.0006)):
         assert tf.response_at_hz(f).magnitude == pytest.approx(exp, abs=6e-5)
     assert abs(tf.evaluate_s(0j)) * 3.0 == pytest.approx(6.0)
@@ -250,15 +249,14 @@ def test_es96_g20_2021_exponencial_h_y_f3db():
     causal, estable (integral |h|=H(0)=0.5), 1/100 del maximo en t1=23 ms;
     H(f)=100/(200+j2pif); f1 (max/1000) =31.831 kHz; f3dB=100/pi=31.83 Hz.
     """
-    tf = TransferFunctionS(num=[100.0], den=[1.0, 200.0])
+    tf = TransferFunctionS.from_exponential_impulse(A=100.0, tau=0.005)  # h=100e^{-200t}u(t)
     assert tf.poles()[0] == pytest.approx(complex(-200.0, 0.0))
     assert tf.evaluate_s(0j) == pytest.approx(complex(0.5, 0.0))
     assert tf.response_at_hz(31831.0).magnitude == pytest.approx(0.0005, abs=2e-7)
-    assert tf.response_at_hz(100.0 / math.pi).mag_squared == pytest.approx(0.125)  # f3dB oficial 100/pi
-    hs = exponential_t(A=100.0, tau=0.005, dt=0.005 / 2000.0, t_start=0.0, t_end=0.03)
-    mx = max(hs.values)
-    tc = next(hs.axis.origin + i * hs.axis.step for i, v in enumerate(hs.values) if float(v) <= mx / 100.0)
-    assert tc == pytest.approx(0.023, abs=2e-4)
+    assert tf.half_power_hz() == pytest.approx(31.83, abs=0.01)  # f3dB oficial 100/pi
+    assert tf.cutoff_hz(drop_db=60.0) == pytest.approx(31831.0, rel=1e-4)  # f1 oficial
+    hs = exponential_t(A=100.0, tau=0.005, dt=1e-6, t_start=0.0, t_end=0.03)
+    assert hs.first_time_below(0.01) == pytest.approx(0.023, abs=2e-4)
 
 
 def test_es97_g20_2021_exp_por_rectangulo():
@@ -289,7 +287,7 @@ def test_es98_g20_2021_modulador_filtrado_casi_nulo():
     (|H|<1/2000) con |H(32000)|=0.4973e-3, |H(34000)|=0.4681e-3,
     |H(66000)|=0.2411e-3 (se asertan los tres).
     """
-    tf = TransferFunctionS(num=[100.0], den=[1.0, 200.0])
+    tf = TransferFunctionS.from_exponential_impulse(A=100.0, tau=0.005)
     for f, exp in ((32000.0, 0.4973e-3), (34000.0, 0.4681e-3), (66000.0, 0.2411e-3)):
         hv = tf.response_at_hz(f)
         assert hv.magnitude == pytest.approx(exp, abs=6e-7)

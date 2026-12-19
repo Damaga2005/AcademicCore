@@ -26,7 +26,7 @@ from academic_core.domain.signals.conv_view import (
     continuous_convolution_rect_pulses,
     linear_convolve_discrete,
 )
-from academic_core.domain.signals.library import cosine_n, pulse_pL
+from academic_core.domain.signals.library import Tone, cosine_n, pulse_pL, sample_tones
 from academic_core.domain.signals.lti import (
     EchoFIR,
     ReverberatorIIR,
@@ -272,16 +272,14 @@ def test_es50_final_2021_06_exponencial_menos40db_y_muestreo():
     Oficial: H(f)=1/(1/T+j2pi f); G_dB(0)=-40dB; -60dB a fa=15.9kHz;
     fs>=32kHz, se elige 50kHz; alpha_digital=e^{-Tm/T}=0.9980.
     """
-    tf = TransferFunctionS(num=[1.0], den=[1.0, 100.0])  # 1/(s+100)
+    tf = TransferFunctionS.from_exponential_impulse(A=1.0, tau=0.01)  # h=e^{-t/T}, T=10 ms
     assert tf.poles()[0] == pytest.approx(-100.0)
     H0 = tf.evaluate_s(0j)
     assert abs(H0) == pytest.approx(0.01)
     assert Svc.calculate_db(0.01).db_amplitude == pytest.approx(-40.0)
-    fa = 15900.0  # valor oficial redondeado (15.9 kHz)
-    Hfa = tf.evaluate_s(complex(0.0, 2.0 * math.pi * fa))
-    ratio = abs(Hfa) / abs(H0)
-    assert ratio == pytest.approx(1.001e-3, rel=2e-3)  # -59.99 dB
-    assert Svc.calculate_db(ratio).db_amplitude == pytest.approx(-60.0, abs=0.05)
+    assert tf.response_at_hz(0.0).gain_db == pytest.approx(-40.0)  # G_dB(0) oficial
+    # -60 dB respecto al maximo: fa oficial 15.9 kHz (redondeo de 15.915 kHz)
+    assert tf.cutoff_hz(drop_db=60.0) == pytest.approx(15900.0, abs=50.0)
     # Version muestreada en Tm=1/50kHz: h(Tm)=e^{-Tm/T}=0.9980 (oficial alpha)
     from academic_core.domain.signals.library import exponential_t
 
@@ -351,11 +349,8 @@ def test_es53_final_2022_usuarios_dft_y_umbrales():
     Oficial Ej3.4: DFT N=80 con picos en k=10,20,60,70 de magnitudes
     A1*L/2=40 (k=10,70) y A2*L/2=20 (k=20,60); umbrales gamma1=20, gamma2=10.
     """
-    vals = tuple(
-        2.0 * math.cos(2.0 * math.pi * 0.125 * n) + 1.0 * math.cos(2.0 * math.pi * 0.25 * n)
-        for n in range(40)
-    )
-    sp = compute_spectrum(_sig(vals), N=80)
+    x = sample_tones([Tone(2.0, 2e6), Tone(1.0, 4e6)], fm_hz=16e6, count=40)  # L=40
+    sp = compute_spectrum(x, N=80)
     assert sp.magnitudes[10] == pytest.approx(40.0, abs=1e-9)
     assert sp.magnitudes[70] == pytest.approx(40.0, abs=1e-9)
     assert sp.magnitudes[20] == pytest.approx(20.0, abs=1e-9)
@@ -370,7 +365,7 @@ def test_es54_final_2022_canal_exponencial_db_y_duracion():
     se contrasta por convolucion muestreada en el catalogo.
     """
     assert Svc.effective_duration(10.0, 100.0) == pytest.approx(46.05, abs=0.02)
-    tf = TransferFunctionS(num=[10.0], den=[10.0, 1.0])  # 10/(10s+1)
+    tf = TransferFunctionS.from_exponential_impulse(A=1.0, tau=10.0)  # h=e^{-t/10}
     assert tf.evaluate_s(0j) == pytest.approx(10.0, abs=1e-12)
     assert Svc.calculate_db(10.0).db_amplitude == pytest.approx(20.0)
     H = tf.response_at_hz(0.2)  # f = 0.2 Hz del enunciado
@@ -438,9 +433,8 @@ def test_es57_final_2020_01_13_dos_tonos_ventana_66():
         for n in range(66)
     )
     sp = compute_spectrum(_sig(vals), N=66)
-    m = sp.magnitudes
-    assert max(range(33), key=lambda k: m[k]) == 7
-    assert max(range(12, 33), key=lambda k: m[k]) == 17
+    picos = sorted(k for k, _ in sp.find_peaks(threshold_fraction=0.5) if k <= 33)
+    assert picos == [7, 17]
 
 
 # --------------------------------------------------------------------- 2023-01-19

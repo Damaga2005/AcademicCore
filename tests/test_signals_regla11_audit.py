@@ -39,7 +39,7 @@ def test_verdicts_name_existing_tests_with_known_labels():
     existentes = _pruebas(mod)
     assert set(mod.REVISADOS) <= existentes, sorted(set(mod.REVISADOS) - existentes)
     for nombre, (veredicto, nota) in mod.REVISADOS.items():
-        assert veredicto in {"cumple", "parcial", "derivado", "sin motor"}, nombre
+        assert veredicto in {"cumple", "parcial", "derivado", "sin motor", "discrepancia"}, nombre
         assert nota.strip(), nombre
 
 

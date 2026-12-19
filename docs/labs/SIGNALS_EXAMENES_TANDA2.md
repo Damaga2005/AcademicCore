@@ -93,8 +93,7 @@ transcribe enunciado y respuesta oficial (detalle y criterios en
 recuentos de «resuelto por el motor» de las secciones anteriores**: solo «cumple» cuenta
 como resuelto por el motor; «parcial» (la prueba hace parte de la solución: entradas
 deducidas, cuentas sobre la salida, barridos de un parámetro, fórmulas del valor pedido),
-«derivado» (la entrada es la respuesta oficial o una instancia elegida por la prueba) y
-«sin motor» no cuentan. Las pruebas «sin revisión a mano» no tienen señales del heurístico,
-pero eso no prueba que cumplan.
+«derivado» (la entrada es la respuesta oficial o una instancia elegida por la prueba),
+«sin motor» y «discrepancia» (la prueba aserta el valor del motor y no el oficial) no cuentan. Todas las pruebas de examen tienen veredicto a mano.
 
-- `test_signals_exam_tanda2.py` (24 pruebas): **parcial** 4 (ES-63, ES-73, ES-75, ES-86); **derivado** 2 (ES-67, ES-80); **cumple** 4 (ES-69, ES-72, ES-83, ES-85); sin revisión a mano 14 (ES-64, ES-65, ES-66, ES-68, ES-70, ES-71, ES-74, ES-76, ES-77, ES-78, ES-79, ES-81, ES-82, ES-84).
+- `test_signals_exam_tanda2.py` (24 pruebas): **parcial** 8 (ES-63, ES-65, ES-66, ES-70, ES-73, ES-75, ES-82, ES-86); **cumple** 13 (ES-64, ES-68, ES-69, ES-71, ES-72, ES-74, ES-76, ES-77, ES-78, ES-81, ES-83, ES-84, ES-85); **derivado** 3 (ES-67, ES-79, ES-80).
