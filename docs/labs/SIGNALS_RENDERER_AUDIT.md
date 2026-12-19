@@ -117,7 +117,9 @@ En las filas de curvas concretas (ROC, CRB, histograma, aprendizaje, superficie,
   - **SVG exportados desde la UI** (23 tipos, con el panel mostrado a 1400×900 y la página de cada gráfica visible): ≥ 95 % pintado en los 6 consumidores y tamaño declarado igual al viewBox.
   - **Defecto encontrado con librsvg y los PDF:** `QSvgGenerator` escribe el tamaño en mm con 6 cifras (560 px → «148.167mm» = 560,0012 px), y librsvg y Cairo redondeaban hacia arriba, a 561 px. Ahora `widget_to_svg` declara el tamaño en px exactos, con test de regresión.
   - **Límite de extracción:** en el PDF de Inkscape, `pdftotext` pierde algún signo como «(» o «-» aunque el glifo se dibuja; el texto se compara sobre letras y dígitos ASCII.
-  - Ninguno de estos programas está en los requisitos: se instalaron con apt (Inkscape, librsvg, poppler) y Firefox desde el tar de Mozilla. Si faltan, el test se omite y no cuenta como evidencia.
+  - **WebKit** (WebKitGTK 2.52.6, el motor de Safari; `tools/signals_webkit_snapshot.py` bajo `xvfb-run`): la misma hoja magenta que Firefox; 18 exportadores × 2 temas y los 23 widgets. Detecta el recorte eliminado y un tamaño intrínseco erróneo (mutantes). Es WebKit, no Safari: no cubre la compilación de Safari en macOS, sus fuentes ni su compositor.
+  - **Ruta de impresión** (CUPS 2.4 + impresora virtual cups-pdf → Ghostscript): el PDF de cada exportador se imprime con `lp -o fit-to-page`. Debe salir una página A4 con la figura, que puede venir girada si es apaisada; se gira de vuelta y debe conservar la proporción (±1 %) y alinearse (0,0) con el PDF enviado. Control negativo: un documento movido 2 px se detecta. La cadena de CUPS convierte el texto en trazados, así que se compara como glifos dibujados. Configuración: `lpadmin -p SignalsPDF -E -v cups-pdf:/ -P /usr/share/ppd/cups-pdf/CUPS-PDF_opt.ppd` y `Out /var/spool/cups-pdf/out` en `cups-pdf.conf`. Sin esa cola, el test se omite.
+  - Ninguno de estos programas está en los requisitos: se instalaron con apt (Inkscape, librsvg, poppler, WebKitGTK, CUPS, cups-pdf, pdfTeX) y Firefox desde el tar de Mozilla. Si faltan, el test se omite y no cuenta como evidencia.
 - **QSvgGenerator (exportación de la UI):** `plot_svg_export.widget_to_svg` graba `widget.render(gen)` y repite hasta que el tamaño es estable (un layout podía redimensionar el widget durante el render y el viewBox no coincidía con lo pintado; corregido con test de regresión). El lector SVG de `tests/test_signals_widget_label_inversion.py` consume esa salida para la inversión de etiquetas de los widgets.
 
 
@@ -125,7 +127,7 @@ En las filas de curvas concretas (ROC, CRB, histograma, aprendizaje, superficie,
 
 | Comando | Resultado |
 |---|---|
-| `QT_QPA_PLATFORM=offscreen python -m pytest tests -k "test_signals or test_circuits_trs2" -q -p no:cacheprovider --junitxml=…` | **1857 tests, 0 fallos, 0 errores, 3 skips** (los tres de colección, ajenos: `test_aero_sgp4` y 2 módulos touchstone de CircuitsLab; 310 s). Recuentos leídos del XML JUnit. Cifras anteriores: 1526 (18a2c9c), 1603 (72c6a0e), 1834 (98b9bef) y 1843 (ff71895) |
+| `QT_QPA_PLATFORM=offscreen python -m pytest tests -k "test_signals or test_circuits_trs2" -q -p no:cacheprovider --junitxml=…` | **1897 tests, 0 fallos, 0 errores, 3 skips** (los tres de colección, ajenos: `test_aero_sgp4` y 2 módulos touchstone de CircuitsLab; 376 s). Recuentos leídos del XML JUnit. Cifras anteriores: 1526 (18a2c9c), 1603 (72c6a0e), 1834 (98b9bef), 1843 (ff71895) y 1857 (e6a2793) |
 | ↳ `test_signals_svg_renderer_contract.py` | 152, todos pasan |
 | ↳ `test_signals_widget_render_audit.py` | 335, todos pasan |
 | ↳ `test_signals_svg_browser_consumer.py` | 37, todos pasan; Chromium ejecutado (0 skips) |
@@ -143,7 +145,7 @@ En las filas de curvas concretas (ROC, CRB, histograma, aprendizaje, superficie,
 | ↳ `test_signals_sweep_animations.py` | 11, todos pasan (barrido de f_m y F sobre el círculo unidad) |
 | ↳ `test_signals_eye_axis.py` | 13, todos pasan (eje del ojo en múltiplos de Tb calculados de los datos) |
 | ↳ `test_signals_exam_global2.py::…es143a_por_fotogramas…` | pasa; regla 11, UT Austin ECE313 F24 P2(a) por `convolution_frames` |
-| ↳ `test_signals_svg_external_consumers.py` | 237, todos pasan, 0 skips (Inkscape, librsvg, Firefox, 3 productores de PDF + poppler e inclusión en pdfLaTeX) |
+| ↳ `test_signals_svg_external_consumers.py` | 277, todos pasan, 0 skips (Inkscape, librsvg, Firefox, WebKit, 3 productores de PDF + poppler, pdfLaTeX y ruta de impresión CUPS) |
 | ↳ `test_signals_exam_group_delay_detection.py` | 10, todos pasan; regla 11 ES-172..ES-178 y ES-66/ES-76 por el barrido de f_m (MIT 6.341, UIUC ECE313, UMD ENEE630, UPC, UNR CS474) |
 | ↳ `test_signals_minimum_phase.py` | 5, todos pasan (H_min·H_ap = H, \|H_ap\| = 1, ceros dentro; inestables rechazados) |
 | ↳ `test_signals_plot_dpi.py` | 70, todos pasan (23 widgets × 3 DPI + control negativo de 2 px) |
@@ -157,7 +159,8 @@ En las filas de curvas concretas (ROC, CRB, histograma, aprendizaje, superficie,
 | Mutación, lote 10 (7 mutantes: tamaño en mm sin corregir, en mm enteros y +1 px; recorte eliminado; `rgba()` sin portar; búsqueda de desplazamiento anulada) | 6 muertos. `rgba()` sin portar sobrevive porque estos consumidores sí entienden `rgba()`; lo detectan los tests de Qt |
 | Mutación, lote 11 (3 mutantes: figura desplazada 0,01 in en LaTeX, signo de τ_g, P_miss de las densidades) | 3/3 muertos |
 | Mutación, lote 12 (11 mutantes: p del predictor, reflexión, cancelación y ganancia del paso todo, fotograma de Nyquist, plegado de f_m, redondeo y acumulado de la ecualización) | 11 muertos; el plegado de f_m solo lo detecta `test_signals_sweep_animations.py` (en ES-76, 2000 mod 1000 coincide) |
-| **Total de mutación** | **171 mutantes, 169 muertos, 1 equivalente, 1 que solo detecta otro módulo (el de Qt)** |
+| Mutación, lote 13 (2 mutantes en WebKit: recorte eliminado y tamaño ×4/3) y control negativo de impresión (2 px) | 2/2 muertos; control detectado |
+| **Total de mutación** | **173 mutantes, 171 muertos, 1 equivalente, 1 que solo detecta otro módulo (el de Qt)** |
 | Contraste WCAG en las 8 variantes | texto ≥ 4,5:1 (≥ 7:1 en alto contraste), series ≥ 3:1; ningún color literal en `ui/*plots*.py` |
 | Barrido de tamaños y DPI | 23 widgets × 3 tamaños; 18 exportadores × 3; 23 widgets × DPI 1,5/2/3 (alineación 0 px); Cairo ×2/×3 |
 | `python tools/signals_cert_gate.py` | exit 0, «CERTIFICADO en esta estructura». Solo inventario y estructura |
@@ -198,10 +201,10 @@ Lancé `ci.yml` por `workflow_dispatch` sobre la rama: ejecución 50467476361. N
 
 ## 6. Lo que NO está verificado (pendiente)
 
-1. **CI:** bloqueada por la facturación de GitHub (ejecución 50467476361, ningún job arrancó). No hay resultado de CI para esta rama.
+1. **CI:** bloqueada por la facturación de GitHub. Ejecuciones 50467476361, 50473593819 y 50476795403 (esta última sobre e6a2793): ningún job arrancó («recent account payments have failed or your spending limit needs to be increased»). No hay resultado de CI para esta rama; resolverlo requiere que el propietario de la cuenta actúe.
 2. **Lector de pantalla:** solo Orca 46.1 y solo el texto generado, sin audio; una página (la 12) y un recorrido de teclas. NVDA, JAWS, VoiceOver y Narrador no se han probado.
 3. **Lupa de los 21 widgets heredados:** amplía la imagen; no reescala ejes ni dibuja los cursores sobre las marcas. El zoom de ejes real solo existe en el XY y en el espectrograma.
-4. **Otros consumidores:** Inkscape, librsvg, Firefox, PDF (3 productores + poppler) y la inclusión en pdfLaTeX (`\\includegraphics`, página y raster a 384 ppp iguales al PDF incluido) están probados. Siguen sin probar Safari, Illustrator (no se ejecutan en Linux) y la impresión física.
+4. **Otros consumidores:** probados Inkscape, librsvg, Firefox, WebKit (motor de Safari), PDF (3 productores + poppler), la inclusión en pdfLaTeX y la ruta de impresión CUPS hasta el PDF A4 de la impresora virtual. Sin probar: Safari como aplicación de macOS, Illustrator (ninguno se ejecuta en Linux) y una impresora física con papel.
 5. **Dependencias locales:** CairoSVG 2.9.1 y matplotlib 3.11.2 (pip), Inkscape 1.2.2, librsvg y poppler (apt) y Firefox ESR 153.9 (tar de Mozilla) se instalaron solo para los tests y no están en los requisitos; en otra máquina sin ellos, esos tests se omiten. Orca y AT-SPI se instalaron con apt en este contenedor; la CI no los tiene y allí el test de Orca se omite.
 6. **Regla 11:** cada gráfica que figuraba como hueco tiene ya al menos un caso oficial resuelto por el motor: convolución animada (ES-143a), retardo de grupo (ES-172/173), P_FA/P_D (ES-174), superficie de error (ES-175/176), barrido del círculo unidad (ES-177), barrido de f_m (ES-66/76) e histograma (ES-178). Límites: son uno o dos ejercicios por gráfica; las respuestas de ES-172..174 son cualitativas; ES-178 sale de una solución manuscrita leída a ojo. No prueban la corrección general. Están validados con formas cerradas, Monte Carlo, `numpy` e identidades. No se han inventado valores oficiales.
 7. **Qt ignora `clipPath`** (SVG Tiny 1.2): limitación del consumidor, documentada.

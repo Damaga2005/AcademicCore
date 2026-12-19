@@ -59,7 +59,7 @@ Defectos reales encontrados y corregidos en esta rama (con test de regresión):
 
 Cerrados en esta rama desde el corte anterior (con tests): interacción §19.3 en XY y espectrograma, sincronía PSD↔espectrograma, animación de la convolución, exportación PNG/CSV, tabla navegable con árbol de accesibilidad, foco de teclado en todas las gráficas, sombreado de ROC e histograma, parámetros y semilla en las stem de las pestañas 13–17, barrido de DPI.
 
-Cerrados después, también con tests (2026-12-19, suite local de 1857 tests):
+Cerrados después, también con tests (2026-12-19, suite local de 1897 tests):
 - Sesión real de Orca 46.1 sobre AT-SPI: nombre, descripción, menú, tabla y navegación por pestañas. Se corrigieron 3 defectos: Shift+F10, foco del diálogo y 53 controles sin nombre.
 - Zoom del eje y en el XY.
 - Lupa y cursores de datos en los 21 widgets heredados.
@@ -70,10 +70,10 @@ Cerrados después, también con tests (2026-12-19, suite local de 1857 tests):
 - ES-143(a) por `convolution_frames`.
 
 Residuales (no cerrados; ver SIGNALS_RENDERER_AUDIT.md §6):
-- CI bloqueada por la facturación de GitHub (ejecución 50467476361): no hay resultado de CI.
+- CI bloqueada por la facturación de GitHub (ejecuciones 50467476361, 50473593819 y 50476795403): no hay resultado de CI. Requiere que el propietario resuelva los pagos o el límite de gasto en «Billing & plans».
 - Lector de pantalla: solo el texto generado por Orca, sin audio, una página y un recorrido; NVDA/JAWS/VoiceOver sin probar.
 - La lupa de los widgets heredados amplía la imagen; no es un reescalado de ejes.
-- Consumidores SVG sin probar: Safari, Illustrator y la impresión (LaTeX probado).
+- Consumidores SVG sin probar: Safari como aplicación de macOS, Illustrator y una impresora física. Probados: WebKit (el motor de Safari), LaTeX y la ruta de impresión CUPS con impresora virtual.
 - Regla 11: un caso oficial por gráfica (ES-143a, ES-172..178, ES-66/76 por barrido); cobertura mínima, no general.
 
 ### SIG-GAP-02 — Certificación visual SVG/renderer
@@ -90,11 +90,11 @@ Hecho, con evidencia:
 - Geometría: ejes hacia arriba/derecha, escala igual donde se exige (plano Z, constelación, Smith, superficie de error).
 - Tamaños: 3 por widget y por exportador.
 - Temas: 8 variantes.
-- Mutación: 171 mutantes en 12 lotes; 169 muertos, 1 equivalente y 1 que solo detectan los tests de Qt.
+- Mutación: 173 mutantes en 13 lotes; 171 muertos, 1 equivalente y 1 que solo detectan los tests de Qt.
 - Defecto de portabilidad corregido: `rgba()` se pintaba negro en Qt.
 
 Sigue pendiente:
-- Otros consumidores: Safari, Illustrator y la impresión. Inkscape, librsvg, Firefox, PDF (CairoSVG/Inkscape/librsvg + poppler) y la inclusión en pdfLaTeX quedan probados desde el 2026-12-19.
+- Otros consumidores: Safari en macOS, Illustrator y una impresora física. Probados desde el 2026-12-19: Inkscape, librsvg, Firefox, WebKit, PDF (CairoSVG/Inkscape/librsvg + poppler), la inclusión en pdfLaTeX y la ruta de impresión CUPS.
 - Qt ignora `clipPath` (SVG Tiny 1.2): es una limitación del consumidor, documentada.
 - Ejecución en CI: bloqueada por la facturación de la cuenta de GitHub. Hace falta que el propietario la resuelva.
 
@@ -170,6 +170,7 @@ Rama `claude/modest-heisenberg-2ash32` (2026-12-18), con ejecución local y sin 
 - Consumidores Inkscape, librsvg, Firefox y PDF; tamaño SVG de la UI en px exactos (2026-12-19; suite local: 1834 tests, 0 fallos).
 - Inclusión en pdfLaTeX; regla 11 ES-172..ES-174 para τ_g y P_FA/P_miss (2026-12-19; suite local: 1843 tests, 0 fallos).
 - Regla 11 ES-175..ES-178 y ES-66/76 por barrido: superficie de error, círculo unidad, f_m e histograma (2026-12-19; suite local: 1857 tests, 0 fallos).
+- WebKit (motor de Safari) y ruta de impresión CUPS con impresora virtual (2026-12-19; suite local: 1897 tests, 0 fallos).
 
 Comandos y recuentos en [SIGNALS_RENDERER_AUDIT.md](SIGNALS_RENDERER_AUDIT.md) §5.
 

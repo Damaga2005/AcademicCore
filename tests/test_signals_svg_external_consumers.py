@@ -4,6 +4,8 @@
 
 * **Inkscape** (``inkscape --export-type=png``), the vector editor;
 * **librsvg** (``rsvg-convert``), the GNOME renderer;
+* **WebKit** (WebKitGTK 2.52, the engine of Safari; ``tools/signals_webkit_snapshot.py``
+  under ``xvfb-run``), same magenta page as Firefox — WebKit, not Safari;
 * **Firefox ESR** (Gecko, ``--headless --screenshot``), each SVG shown by an
   ``<img>`` at its *natural* size on a magenta page, so a wrong intrinsic
   size (the old mm-at-72-dpi defect) shows up as magenta or as overflow;
@@ -22,7 +24,8 @@ Each consumer is skipped (reported as skipped, never as evidence) when its
 program is missing. None of these programs is a repository requirement; in
 this container they were installed with apt (Inkscape 1.2.2, librsvg, poppler)
 and Firefox ESR from Mozilla's tarball (``FIREFOX_BIN`` or
-``/opt/ffesr/firefox/firefox``). Not established: Safari, Illustrator,
+``/opt/ffesr/firefox/firefox``), WebKitGTK from apt. Not established: Safari
+itself (macOS build/fonts), Illustrator,
 LaTeX inclusion, physical printing.
 """
 from __future__ import annotations
@@ -146,8 +149,23 @@ def _pdf_png(pdf: Path):
     return _load(stem.with_suffix(".png"))
 
 
-def _firefox_sheet(docs: dict[str, str], tmp: Path):
-    """One headless Firefox screenshot holding every SVG at its natural size.
+_WEBKIT_TOOL = Path(__file__).resolve().parents[1] / "tools" / "signals_webkit_snapshot.py"
+
+
+def _webkit_python():
+    """A system Python with the WebKit2 4.1 gi bindings, or None."""
+    for py in ("/usr/bin/python3.12", "/usr/bin/python3"):
+        if os.access(py, os.X_OK):
+            r = subprocess.run([py, "-c", "import gi; gi.require_version('WebKit2', '4.1'); "
+                                "from gi.repository import WebKit2"], capture_output=True, timeout=60)
+            if r.returncode == 0:
+                return py
+    return None
+
+
+def _firefox_sheet(docs: dict[str, str], tmp: Path, engine: str = "firefox"):
+    """One browser screenshot holding every SVG at its natural size: headless
+    Firefox (Gecko) or WebKitGTK (WebKit, Safari's engine; under xvfb-run).
 
     Returns {name: (image, x, y)} with the top-left corner of each <img>."""
     gap, width = 24, 0
@@ -163,11 +181,17 @@ def _firefox_sheet(docs: dict[str, str], tmp: Path):
     page = tmp / "sheet.html"
     page.write_text("<!DOCTYPE html><html><body style='margin:0;background:#ff00ff;"
                     f"width:{width}px;height:{y}px'>{''.join(parts)}</body></html>", encoding="utf-8")
-    prof = tmp / "ffprofile"
-    prof.mkdir(exist_ok=True)
     shot = tmp / "sheet.png"
-    _run([FIREFOX, "--headless", "--no-remote", "--profile", str(prof), f"--window-size={width},{y}",
-          "--screenshot", str(shot), page.as_uri()], env={**os.environ, "MOZ_DISABLE_CONTENT_SANDBOX": "1"})
+    if engine == "webkit":
+        cmd = [_webkit_python(), str(_WEBKIT_TOOL), str(page), str(shot), str(width), str(y)]
+        if not os.environ.get("DISPLAY"):
+            cmd = ["xvfb-run", "-a", "-s", "-screen 0 1600x1200x24"] + cmd
+        _run(cmd)
+    else:
+        prof = tmp / "ffprofile"
+        prof.mkdir(exist_ok=True)
+        _run([FIREFOX, "--headless", "--no-remote", "--profile", str(prof), f"--window-size={width},{y}",
+              "--screenshot", str(shot), page.as_uri()], env={**os.environ, "MOZ_DISABLE_CONTENT_SANDBOX": "1"})
     img = _load(shot)
     return {name: (img, x0, y0) for name, (x0, y0) in place.items()}
 
@@ -202,10 +226,10 @@ def themed(request, qapp):
 def ff_sheets(tmp_path_factory, qapp):
     cache = {}
 
-    def get(mode, docs):
-        if mode not in cache:
-            cache[mode] = _firefox_sheet(docs, tmp_path_factory.mktemp(f"ff-{mode}"))
-        return cache[mode]
+    def get(mode, docs, engine="firefox"):
+        if (mode, engine) not in cache:
+            cache[(mode, engine)] = _firefox_sheet(docs, tmp_path_factory.mktemp(f"{engine}-{mode}"), engine)
+        return cache[(mode, engine)]
 
     return get
 
@@ -331,6 +355,10 @@ def _view_for(consumer, svg, name, mode, tmp, ff_sheets, docs):
         _need(FIREFOX)
         img, x0, y0 = ff_sheets(mode, docs)[name]
         return _View(img, x0, y0)
+    if consumer == "webkit":
+        _need_webkit()
+        img, x0, y0 = ff_sheets(mode, docs, "webkit")[name]
+        return _View(img, x0, y0)
     producer = consumer.split("-")[1]
     _need("pdftoppm", "pdfinfo", "pdftotext")
     if producer == "inkscape":
@@ -354,7 +382,14 @@ def _view_for(consumer, svg, name, mode, tmp, ff_sheets, docs):
     return _View(_pdf_png(pdf))
 
 
-CONSUMERS = ["inkscape", "rsvg", "firefox", "pdf-cairosvg", "pdf-inkscape", "pdf-rsvg"]
+def _need_webkit():
+    if _webkit_python() is None:
+        pytest.skip("consumidor no instalado: WebKitGTK (gir1.2-webkit2-4.1, python3-gi)")
+    if not os.environ.get("DISPLAY"):
+        _need("xvfb-run")
+
+
+CONSUMERS = ["inkscape", "rsvg", "firefox", "webkit", "pdf-cairosvg", "pdf-inkscape", "pdf-rsvg"]
 
 
 @pytest.mark.parametrize("consumer", CONSUMERS)
@@ -441,9 +476,9 @@ def ui_svgs(qapp):
 def test_external_consumer_draws_every_ui_exported_widget(ui_svgs, tmp_path_factory, consumer):
     tmp = tmp_path_factory.mktemp(consumer)
     sheet = None
-    if consumer == "firefox":
-        _need(FIREFOX)
-        sheet = _firefox_sheet(ui_svgs, tmp)
+    if consumer in ("firefox", "webkit"):
+        _need(FIREFOX) if consumer == "firefox" else _need_webkit()
+        sheet = _firefox_sheet(ui_svgs, tmp, consumer)
     for name, svg in ui_svgs.items():
         w, h = _size(svg)
         vb = [float(v) for v in ET.fromstring(svg).get("viewBox").split()]
@@ -455,7 +490,7 @@ def test_external_consumer_draws_every_ui_exported_widget(ui_svgs, tmp_path_fact
             view = _View(img, x0, y0)
             pts = [view.rgb(x, y) for x in range(0, w, 6) for y in range(0, h, 6)]
             painted = sum(1 for c in pts if c != MAGENTA) / len(pts)
-            assert view.rgb(w + 6, h // 2) == MAGENTA, f"{name}/firefox: más ancho que {w}"
+            assert view.rgb(w + 6, h // 2) == MAGENTA, f"{name}/{consumer}: más ancho que {w}"
         else:
             view = _view_for(consumer, svg, name, "light", sub, None, None)
             assert (view.img.width(), view.img.height()) == (w, h), f"{name}/{consumer}: tamaño"
@@ -524,3 +559,112 @@ def test_latex_includes_every_exporter_pdf_unchanged(themed, tmp_path, producer)
         assert _best_shift(alone, page, w, h) == (0, 0), label
         frac = _agreement(page, alone, w, h)
         assert frac < 0.005, f"{label}: {frac:.2%} distinto del PDF incluido"
+
+
+PRINT_QUEUE = os.environ.get("SIGNALS_PRINT_QUEUE", "SignalsPDF")
+PRINT_OUT = Path(os.environ.get("SIGNALS_PRINT_OUT", "/var/spool/cups-pdf/out"))
+
+
+def _need_print_queue():
+    _need("lp", "lpstat", "pdftoppm", "pdfinfo", "pdftotext", "rsvg-convert")
+    r = subprocess.run(["lpstat", "-p", PRINT_QUEUE], capture_output=True, text=True, timeout=30)
+    if r.returncode != 0 or "enabled" not in r.stdout or not PRINT_OUT.is_dir():
+        pytest.skip(f"cola de impresión virtual '{PRINT_QUEUE}' (cups-pdf) no configurada")
+
+
+def _print_to_pdf(pdf: Path, title: str) -> Path:
+    for old in PRINT_OUT.glob(f"{title}*.pdf"):
+        old.unlink()
+    _run(["lp", "-d", PRINT_QUEUE, "-t", title, "-o", "fit-to-page", str(pdf)])
+    import time
+
+    for _ in range(120):
+        hits = sorted(PRINT_OUT.glob(f"*{title}*.pdf"))
+        if hits and hits[0].stat().st_size > 0:
+            time.sleep(0.3)
+            return hits[0]
+        time.sleep(0.25)
+    raise AssertionError(f"la cola {PRINT_QUEUE} no produjo el PDF de '{title}'")
+
+
+def _content_bbox(img, paper_rgb=(255, 255, 255), thr=12):
+    import numpy as np
+
+    c, _ = _arrays(_View(img), img.width(), img.height())
+    ink = np.abs(c - np.array(paper_rgb)).max(axis=2) > thr
+    ys, xs = np.nonzero(ink)
+    return int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1
+
+
+def _printed_view(page, alone, w: int, h: int, label: str):
+    """Crop the printed figure, turn it back if fit-to-page rotated it, scale
+    it to the document size and return (gross-difference fraction, view)."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QTransform
+
+    x0, y0, x1, y1 = _content_bbox(page)
+    crop = page.copy(x0, y0, x1 - x0, y1 - y0)
+    candidates = [crop]
+    if (crop.width() > crop.height()) != (w > h):
+        candidates = [crop.transformed(QTransform().rotate(a)) for a in (90, -90)]
+    best = None
+    for c in candidates:
+        pw, ph = c.width(), c.height()
+        assert abs(pw / ph - w / h) / (w / h) < 0.01, f"{label}: proporción {(pw, ph)} vs {w}×{h}"
+        v = _View(c.scaled(w, h, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation))
+        f = _agreement(v, _View(alone), w, h)
+        if best is None or f < best[0]:
+            best = (f, v)
+    return best
+
+
+def test_print_path_cups_keeps_every_exporter_figure(themed, tmp_path):
+    """Print path short of paper: each exporter's PDF (librsvg) is sent with
+    ``lp -o fit-to-page`` to a CUPS virtual printer (cups-pdf → Ghostscript).
+    The printed job must be one A4 page whose printed figure (turned back
+    if fit-to-page rotated a landscape figure) keeps the aspect ratio (±1 %), whose content, cropped and scaled back,
+    aligns with the PDF that was sent (2-D shift (0, 0), < 6 % gross pixel
+    differences after the double resampling; text is compared as drawn
+    glyphs: the CUPS filter chain converts it to outlines, as printing may).
+    Not established: a physical printer, paper, ink or a printer's own
+    rasteriser."""
+    _need_print_queue()
+    mode, docs, _ = themed
+    for name in sorted(docs):
+        label = f"{name}/{mode}/impresión"
+        sub = tmp_path / name
+        sub.mkdir()
+        sent = _pdf(docs[name], sub, "rsvg")
+        printed = _print_to_pdf(sent, f"sig-{mode}-{name}-{uuid.uuid4().hex[:6]}")
+        info = _run(["pdfinfo", str(printed)]).stdout
+        assert re.search(r"Pages:\s+1\b", info), f"{label}: {info}"
+        assert "595 x 842" in info, f"{label}: no es A4: {info}"
+        stem = sub / "printed"
+        _run(["pdftoppm", "-png", "-r", "150", "-singlefile", str(printed), str(stem)])
+        page = _load(stem.with_suffix(".png"))
+        w, h = _size(docs[name])
+        alone = _pdf_png(sent)
+        frac, view = _printed_view(page, alone, w, h, label)
+        assert _best_shift(_View(alone), view, w, h) == (0, 0), label
+        assert frac < 0.06, f"{label}: {frac:.1%} distinto tras imprimir"
+
+
+def test_negative_control_print_check_finds_a_moved_figure(qapp, tmp_path):
+    """The print comparison must report a figure moved by 2 px."""
+    _need_print_queue()
+    docs, _ = _themed_docs("light")
+    svg = docs["bode"]
+    end = svg.index(">", svg.index("<svg")) + 1
+    moved = svg[:end] + '<g transform="translate(2,0)">' + svg[end:].replace("</svg>", "</g></svg>")
+    (tmp_path / "m").mkdir()
+    sent = _pdf(svg, tmp_path, "rsvg")
+    printed = _print_to_pdf(sent, f"sig-neg-{uuid.uuid4().hex[:6]}")
+    stem = tmp_path / "printed"
+    _run(["pdftoppm", "-png", "-r", "150", "-singlefile", str(printed), str(stem)])
+    page = _load(stem.with_suffix(".png"))
+    w, h = _size(svg)
+    alone = _pdf_png(sent)
+    _, view = _printed_view(page, alone, w, h, "bode")
+    assert _best_shift(_View(alone), view, w, h) == (0, 0)
+    assert _best_shift(_View(_pdf_png(_pdf(moved, tmp_path / "m", "rsvg"))), view, w, h) == (2, 0)
+
