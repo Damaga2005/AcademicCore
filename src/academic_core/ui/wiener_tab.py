@@ -75,7 +75,7 @@ class WienerTabMixin:
             x = [v + rng.gauss(0, 0.5) for v in s]
             wien = self.svc.design_wiener(x, s, L)
             nlms = self.svc.adaptive_lms(x, s, L, mu, algorithm="nlms")
-            tail_mse = sum(e * e for e in nlms.error[-1000:]) / 1000
+            tail_mse = self.svc.steady_state_mse(nlms.error, 1000)
             rls = self.svc.adaptive_rls(x, s, L, forgetting_factor=0.995)
             self.plot_wiener_learning.set_spec(learning_curve_spec(
                 {f"NLMS μ={mu:g}": self.svc.learning_curve_mse(nlms.error, window=64),

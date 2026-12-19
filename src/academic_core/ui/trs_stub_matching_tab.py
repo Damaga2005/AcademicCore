@@ -1,8 +1,6 @@
 """Pestana 10 (parte stubs): adaptacion con stubs, barrido y Touchstone."""
 
 from __future__ import annotations
-import cmath
-import math
 from PySide6.QtWidgets import (
     QFileDialog,
 )
@@ -10,6 +8,9 @@ from academic_core.ui.theme import live as _C
 from academic_core.domain.signals.rf_lines import (
     calculate_return_loss_db,
     export_touchstone_s2p,
+    fractional_bandwidth_pct,
+    phase_velocity_from_velocity_factor,
+    reflection_polar_deg,
     parse_touchstone_s2p,
     simulate_stub_matched_network,
     solve_single_stub_matching,
@@ -61,7 +62,7 @@ class TrsStubMatchingTabMixin:
         f_mhz = self.spin_trs_rf_freq.value()
         f_hz = f_mhz * 1e6
         vf = self.spin_trs_vf.value()
-        vp = 299792458.0 * vf
+        vp = phase_velocity_from_velocity_factor(vf)
 
         top_str = "shunt" if self.combo_trs_topology.currentIndex() == 0 else "series"
         term_str = "short" if self.combo_trs_stub_term.currentIndex() == 0 else "open"
@@ -89,8 +90,7 @@ class TrsStubMatchingTabMixin:
 
         lam_mm = rep.wavelength_m * 1000.0
         gamma_l = rep.gamma_load
-        mag_gamma = abs(gamma_l)
-        ang_deg = math.degrees(cmath.phase(gamma_l))
+        mag_gamma, ang_deg = reflection_polar_deg(gamma_l)
         rl_db = calculate_return_loss_db(gamma_l)
 
         html_out = [
@@ -152,7 +152,7 @@ class TrsStubMatchingTabMixin:
         f_mhz = self.spin_trs_rf_freq.value()
         f_hz = f_mhz * 1e6
         vf = self.spin_trs_vf.value()
-        vp = 299792458.0 * vf
+        vp = phase_velocity_from_velocity_factor(vf)
 
         top_str = "shunt" if self.combo_trs_topology.currentIndex() == 0 else "series"
         term_str = "short" if self.combo_trs_stub_term.currentIndex() == 0 else "open"
@@ -184,7 +184,7 @@ class TrsStubMatchingTabMixin:
 
         f_dip, s11_dip = sweep.min_s11()
         flow, fhigh, bw_10db = sweep.bandwidth_below_threshold(-10.0)
-        bw_pct = (bw_10db / f_hz) * 100.0 if f_hz > 0 else 0.0
+        bw_pct = fractional_bandwidth_pct(bw_10db, f_hz)
 
         html_out = [
             "<h3>Simulació de Resposta en Freqüència i Paràmetres S</h3>",

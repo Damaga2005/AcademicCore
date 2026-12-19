@@ -1782,3 +1782,98 @@ class SignalsService:
     def infer_echo_from_dft(N: int, delta_k: float, mag_max: float, mag_min: float):
         """Infiere (a, L) del sistema eco desde lecturas DFT (SS-13)."""
         return infer_echo_parameters(N, delta_k, mag_max, mag_min)
+
+    # ---- SIG-GAP-03: delegaciones para que las pestañas no calculen ----
+
+    @staticmethod
+    def theoretical_ber_by_name(name: str, eb_n0_db: float) -> Optional[float]:
+        """BER teórica por nombre de modulación (None si no hay forma cerrada)."""
+        from academic_core.domain.signals.trs_digital import theoretical_ber_by_name
+        return theoretical_ber_by_name(name, eb_n0_db)
+
+    @staticmethod
+    def bits_per_symbol_by_name(name: str) -> int:
+        """Bits por símbolo de una modulación por nombre."""
+        from academic_core.domain.signals.trs_digital import bits_per_symbol_by_name
+        return bits_per_symbol_by_name(name)
+
+    @staticmethod
+    def es_n0_db_from_eb_n0(eb_n0_db: float, bits_per_symbol: int) -> float:
+        """Es/N0 [dB] = Eb/N0 [dB] + 10 log10(k)."""
+        from academic_core.domain.signals.trs_digital import es_n0_db_from_eb_n0
+        return es_n0_db_from_eb_n0(eb_n0_db, bits_per_symbol)
+
+    @staticmethod
+    def noise_sigma_for_snr_db(amplitude: float, snr_db: float) -> float:
+        """Desviación típica de ruido que da una SNR dada a una amplitud dada."""
+        from academic_core.domain.signals.parameter_estimation import noise_sigma_for_snr_db
+        return noise_sigma_for_snr_db(amplitude, snr_db)
+
+    @staticmethod
+    def apply_array_delays(signal, positions, angle_rad: float, wave_speed: float, dt: float):
+        """Señales de cada sensor para una onda plana incidente (interpoladas)."""
+        from academic_core.domain.signals.sensor_array_processing import apply_array_delays
+        return apply_array_delays(signal, positions, angle_rad, wave_speed, dt)
+
+    @staticmethod
+    def sample_tones(tones, fm_hz: float, n_samples: int):
+        """Muestrea una suma de tonos x[n] = Σ A cos(2π f n / fm + φ)."""
+        from academic_core.domain.signals.library import sample_tones
+        return sample_tones(tones, fm_hz, n_samples)
+
+    @staticmethod
+    def evaluate_tones(tones, fm_hz: float, n_values):
+        """Evalúa la suma de tonos en índices reales (envolvente continua)."""
+        from academic_core.domain.signals.library import evaluate_tones
+        return evaluate_tones(tones, fm_hz, n_values)
+
+    @staticmethod
+    def fir_magnitude_db(b, normalized_freqs, floor_db: float = -100.0) -> List[float]:
+        """|H(e^{j2πF})| en dB de un FIR b[k], con suelo de presentación floor_db."""
+        tf = TransferFunctionZ(list(b), [1.0])
+        out: List[float] = []
+        for F in normalized_freqs:
+            gain = tf.response_at(float(F)).gain_db
+            out.append(max(floor_db, gain))
+        return out
+
+    @staticmethod
+    def quantizer_parameters(num_bits: int, v_min: float = -1.0, v_max: float = 1.0):
+        """Δ, σ_e² = Δ²/12 y SQNR teórica de un cuantizador uniforme."""
+        from academic_core.domain.signals.quantize import uniform_quantizer_parameters
+        return uniform_quantizer_parameters(num_bits, v_min, v_max)
+
+    @staticmethod
+    def cross_correlation_at_lags(x: Signal, y: Signal, lags_samples) -> List[float]:
+        """r_xy[l] leída en los retardos enteros pedidos."""
+        from academic_core.domain.signals.matched import cross_correlation_at_lags
+        return cross_correlation_at_lags(x, y, lags_samples)
+
+    @staticmethod
+    def steady_state_mse(errors, tail: int) -> float:
+        """MSE de régimen permanente (media de e² en las últimas muestras)."""
+        from academic_core.domain.signals.adaptive_filtering import steady_state_mse
+        return steady_state_mse(errors, tail)
+
+    @staticmethod
+    def reconstruction_max_abs_error(original, reconstructed) -> float:
+        """max |x - x_rec| de una reconstrucción."""
+        from academic_core.domain.signals.discrete_transforms import reconstruction_max_abs_error
+        return reconstruction_max_abs_error(original, reconstructed)
+
+    @staticmethod
+    def fourier_partial_power(a0: float, harmonics) -> float:
+        """Potencia por Parseval truncado en K armónicos."""
+        from academic_core.domain.signals.fourier_synth import FourierSeriesSynthesizer
+        return FourierSeriesSynthesizer.partial_power(a0, harmonics)
+
+    @staticmethod
+    def fourier_ideal_waveform(preset, f0: float, t_points, amplitude: float = 1.0) -> List[float]:
+        """Forma de onda periódica exacta de un preset de síntesis de Fourier."""
+        from academic_core.domain.signals.fourier_synth import FourierSeriesSynthesizer
+        return FourierSeriesSynthesizer.ideal_waveform(preset, f0, t_points, amplitude)
+
+    @staticmethod
+    def tf_from_poles_zeros(poles, zeros=(), gain: float = 1.0, fm_hz: Optional[float] = None) -> TransferFunctionZ:
+        """H(z) desde polos y ceros (falla si las raíces no son conjugadas)."""
+        return TransferFunctionZ.from_poles_zeros(poles, zeros, gain, fm_hz)

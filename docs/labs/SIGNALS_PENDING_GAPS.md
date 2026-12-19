@@ -1,6 +1,6 @@
 # Registro consolidado de pendientes — SignalsLab
 
-**Corte documental:** 2026-12-19 (SIG-GAP-01/02 actualizados).  
+**Corte documental:** 2026-12-19 (SIG-GAP-01/02/03 actualizados).  
 **Base de auditoría:** `main` en `fec4f921821d69689ed9a13e2e6f5e0c64f2279b`; seguimiento de auditoría/renderers en `audit/signals-traceability`.  
 **Fuentes:** [SIGNALS_LAB.md](SIGNALS_LAB.md) §§34–41, [SIGNALS_COVERAGE_MATRIX.md](SIGNALS_COVERAGE_MATRIX.md), [SIGNALS_TRACEABILITY_AUDIT.md](SIGNALS_TRACEABILITY_AUDIT.md), [SIGNALS_LAB_README.md](SIGNALS_LAB_README.md), [SIGNALS_LAB_AUDIT_2026-12-11.md](SIGNALS_LAB_AUDIT_2026-12-11.md).
 
@@ -101,11 +101,39 @@ Sigue pendiente:
 
 ### SIG-GAP-03 — UI, pestañas y documentación contradictoria
 
-Los documentos históricos contienen recuentos incompatibles de pestañas (10, 12 y referencias posteriores a 17) y expectativas antiguas de pruebas UI. Pendiente:
+Los documentos históricos contienen recuentos incompatibles de pestañas (10, 12 y referencias posteriores a 17) y expectativas antiguas de pruebas UI. Pendiente original:
 - Inspeccionar la UI real de la rama canónica y fijar un único catálogo de pestañas con nombres, rutas y responsabilidades.
 - Reconciliar `test_signals_trs.py`, pruebas específicas de pestañas posteriores, `SIGNALS_LAB_README.md`, `SIGNALS_LAB.md` y `SIGNALS_COVERAGE_MATRIX.md`.
 - Auditar estilos locales, colores de error y fondos de gráficas en tema oscuro/claro (hallazgos de 2026-11-20).
 - Confirmar que todas las pestañas delegan en servicios y que la UI no contiene lógica de solver.
+
+**Estado (2026-12-19): PARCIAL — tres puntos verificados y uno con desviación documentada.** El detalle está en [SIGNALS_UI_TABS.md](SIGNALS_UI_TABS.md).
+
+- **Catálogo — verificado.** Hay 17 pestañas en la ruta `engineering/signals`, formadas por 20 mixins. El catálogo recoge, para cada pestaña:
+  - etiqueta y constructor;
+  - acciones, mixins, métodos del servicio y dominio directo;
+  - responsabilidad.
+
+  `tests/test_signals_ui_tab_catalogue.py` lo compara con el AST de `signals_lab.py` y con los mixins, de modo que falla si el documento y el código divergen.
+- **Reconciliación — verificada.**
+  - `test_signals_trs.py`: la prueba que se llamaba de 10 pestañas, afirmaba 17 y solo miraba 10 pasa a ser `test_signals_lab_panel_has_all_17_tabs`. Ahora comprueba las 17 etiquetas exactas y pinta las 17 páginas.
+  - Los recuentos de 10 y 12 en `SIGNALS_LAB.md` y `SIGNALS_LAB_README.md` quedan marcados como históricos, y la prueba lo exige.
+  - Se corrigió el comentario «12 prácticas» de `signals_lab.py`.
+- **Estilos y tema — verificado en las pruebas nombradas.**
+  - El título usa `PageHeader`.
+  - No hay colores literales en los 20 mixins (comprobación estática).
+  - El fondo `card` de los 23 widgets está verificado en claro, oscuro y 8 variantes (`test_signals_widget_render_audit.py`).
+  - **Defecto nuevo, corregido:** los informes HTML conservaban los colores del tema anterior. Ahora `SignalsLabPanel.changeEvent` regenera los 17 informes al cambiar la paleta, y lo cubre `test_reports_follow_theme_switch`.
+- **Lógica de solver en la UI — retirada lo que encontró la auditoría.** Se movieron al motor 14 cálculos de 13 pestañas (tabla en SIGNALS_UI_TABS.md §2). La comprobación estática prohíbe `math`/`cmath` fuera de una lista blanca de 4 llamadas de presentación o estímulo, y también NumPy/SciPy. Las funciones nuevas del motor tienen oráculos independientes y pruebas de borde en `tests/test_signals_ui_engine_helpers.py`. La auditoría encontró y corrigió tres defectos:
+  - la forma de onda ideal de Fourier no coincidía con la serie del motor (diente de sierra, triángulo y rectificadas);
+  - una raíz compleja sin pareja producía en silencio coeficientes b/a de otro sistema; ahora el motor falla de forma explícita;
+  - la BER de 16-APSK salía de un factor inventado ×1,15; ahora se indica «sin forma cerrada» y se remite a la estimación Monte Carlo.
+
+Residuales (abiertos):
+- **Delegación en `SignalsService`.** Las pestañas 7, 9, 10 y 11 no usan el servicio y llaman directamente al dominio. Otras 9 pestañas son mixtas. El cálculo es del motor, pero la capa de servicio está incompleta (SIGNALS_UI_TABS.md §3).
+- **Aritmética con operadores.** La comprobación estática no la detecta. Queda cubierta solo por la revisión manual del 2026-12-19.
+- **Informes HTML.** Siguen usando estilos `style=` en línea con valores de token, y no se ha hecho una inspección visual humana de cada informe en tema oscuro.
+- **Mutante equivalente en este entorno.** Cambiar `PaletteChange` por `FontChange` en `changeEvent` sobrevive, porque `apply_theme` también emite `FontChange` al aplicar la hoja de estilos.
 
 ### SIG-GAP-04 — Corpus académico y oráculos
 
@@ -178,7 +206,7 @@ Comandos y recuentos en [SIGNALS_RENDERER_AUDIT.md](SIGNALS_RENDERER_AUDIT.md) �
 ## 4. Orden recomendado
 
 1. SIG-GAP-01/02, residuales: CI (bloqueo de facturación), otros lectores de pantalla y consumidores, y casos oficiales de la regla 11 (ver SIGNALS_RENDERER_AUDIT.md §6).
-2. SIG-GAP-03: fijar pestañas y reconciliar la documentación/UI.
+2. SIG-GAP-03, residuales: fachadas de servicio para las pestañas 7, 9, 10 y 11 y las llamadas mixtas (SIGNALS_UI_TABS.md §3).
 3. SIG-GAP-04/05: completar oráculos, corpus y reproducibilidad.
 4. SIG-GAP-06: límites de conformidad multimedia.
 5. SIG-GAP-07: contratos canónicos entre Labs.

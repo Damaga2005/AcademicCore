@@ -798,6 +798,34 @@ class TransferFunctionZ:
         return cls(b=b, a=a, fm_hz=fs)
 
     @classmethod
+    def from_poles_zeros(cls, poles: Sequence[complex], zeros: Sequence[complex] = (),
+                         gain: float = 1.0, fm_hz: Optional[float] = None) -> "TransferFunctionZ":
+        """H(z) = g * prod(1 - z_i z^-1) / prod(1 - p_i z^-1) (coefficients in z^-1).
+
+        Fails closed (INCONSISTENT) when the roots are not closed under
+        conjugation, i.e. the expanded coefficients would be complex: silently
+        keeping the real part would describe a different system. Added
+        2026-12-19 (SIG-GAP-03: the LTI tab expanded the roots itself and kept
+        the real parts).
+        """
+        g = _finite_frequency(gain, "gain")
+
+        def expand(roots: Sequence[complex]) -> List[float]:
+            c: List[complex] = [complex(1.0)]
+            for r in roots:
+                r = complex(r)
+                if not (math.isfinite(r.real) and math.isfinite(r.imag)):
+                    raise SignalsError(SignalsStatus.INVALID, "poles and zeros must be finite")
+                c = _poly_mul_asc(c, [1.0, -r])
+            scale = max(1.0, max(abs(v) for v in c))
+            if any(abs(v.imag) > 1e-9 * scale for v in c):
+                raise SignalsError(SignalsStatus.INCONSISTENT,
+                                   "complex roots must come in conjugate pairs for real coefficients")
+            return [v.real for v in c]
+
+        return cls(b=[g * v for v in expand(zeros)], a=expand(poles), fm_hz=fm_hz)
+
+    @classmethod
     def second_order_bandpass_iir(cls, fs_hz: float, center_hz: float,
                                   stopbands_hz: Sequence[Tuple[float, float]],
                                   *, pole_radius: float) -> "TransferFunctionZ":

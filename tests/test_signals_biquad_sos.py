@@ -219,9 +219,20 @@ def test_signals_lab_panel_tab2_integration(qtbot):
     assert panel.btn_toggle_gd.text() == "Ver fase ∠H(f)"  # sentence case since visual-shell 5c (D17)
 
     # Test interactive root move callback
-    panel._on_pole_zero_interactively_moved([complex(0.3, 0.4), complex(0.3, -0.4)], [complex(0.0, 0.8)])
+    panel._on_pole_zero_interactively_moved([complex(0.3, 0.4), complex(0.3, -0.4)], [complex(0.0, 0.8), complex(0.0, -0.8)])
     html_moved = panel.txt_lti_res.toHtml()
     assert "Diseño Interactivo" in html_moved
+    # B(z) = 1 + 0.64 z^-2, A(z) = 1 - 0.6 z^-1 + 0.25 z^-2, ROC |z| > 0.5 (computed by the engine)
+    assert panel.edit_b.text() == "1.0000, 0.0000, 0.6400"
+    assert panel.edit_a.text() == "1.0000, -0.6000, 0.2500"
+    assert "0.5000" in html_moved
+
+    # SIG-GAP-03: an unpaired complex zero has no real-coefficient H(z). The tab
+    # used to keep the real parts silently (a different system); now the engine
+    # fails closed and the tab reports it without touching the coefficients.
+    panel._on_pole_zero_interactively_moved([complex(0.3, 0.4), complex(0.3, -0.4)], [complex(0.0, 0.8)])
+    assert "conjugate" in panel.txt_lti_res.toHtml()
+    assert panel.edit_b.text() == "1.0000, 0.0000, 0.6400"
 
     # Test code export generator
     panel._export_code("cmsis")

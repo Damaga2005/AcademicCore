@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 import html
-import math
+from academic_core.domain.signals.library import Tone
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QComboBox,
@@ -59,10 +59,10 @@ class TransformsTabMixin:
         try:
             wavelet = self.combo_wavelet.currentText()
             levels = self.spin_wave_levels.value()
-            sig = [math.sin(2 * math.pi * 440 * n / 8000.0) + 0.5 * math.sin(2 * math.pi * 880 * n / 8000.0) for n in range(512)]
+            sig = list(self.svc.sample_tones([Tone(1.0, 440.0, waveform="sin"), Tone(0.5, 880.0, waveform="sin")], 8000.0, 512).values)
             coeffs = self.svc.wavelet_dwt(sig, wavelet, levels)
             rec = self.svc.wavelet_idwt(coeffs, wavelet, levels, original_length=len(sig))
-            err_max = max(abs(a - b) for a, b in zip(sig, rec))
+            err_max = self.svc.reconstruction_max_abs_error(sig, rec)
             img = [[float((r * 4 + c * 2 + (30 if (r // 8 + c // 8) % 2 else 0)) % 256) for c in range(32)] for r in range(24)]
             comp = self.svc.compress_image_grayscale(img, 75)
             dct_sig = self.svc.dct_transform(sig[:64])

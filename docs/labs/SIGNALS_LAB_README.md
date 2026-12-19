@@ -13,7 +13,7 @@
 
 ## Auditoría documental 2026-12-11
 
-La especificación maestra §§34–41 reconcilia código, continuaciones UPC y fronteras entre Señales, TRS 230918, Comunicaciones, Circuitos y Aerospace. Las cifras de pruebas anteriores a esta rama (186 en 2026-10-23, 127 en 2026-10-16) son snapshots históricos fechados; el total vigente ejecutado en el cierre es de 373. La UI actual tiene 17 pestañas; los nombres internos de transmisión no deben confundirse con la asignatura oficial TRS (Tractament del Senyal).
+La especificación maestra §§34–41 reconcilia código, continuaciones UPC y fronteras entre Señales, TRS 230918, Comunicaciones, Circuitos y Aerospace. Las cifras de pruebas anteriores a esta rama (186 en 2026-10-23, 127 en 2026-10-16) son snapshots históricos fechados; el total vigente ejecutado en el cierre es de 373. La UI actual tiene 17 pestañas (catálogo canónico: `SIGNALS_UI_TABS.md`); los nombres internos de transmisión no deben confundirse con la asignatura oficial TRS (Tractament del Senyal).
 
 ## 1. Principios Arquitectónicos y Reglas de Implementación
 
@@ -428,7 +428,7 @@ Tras una auditoría integral línea a línea del código de dominio, aplicación
    - `ConstellationPlotWidget`, `EyeDiagramPlotWidget`, `BERWaterfallPlotWidget`, `SmithChartPlotWidget` y `LinkBudgetPlotWidget` utilizaban identificadores obsoletos (`bg_primary`, `bg_secondary`, `text_primary`, `text_secondary`, `border`, `danger`, `warning`, `success`).
    - Se migraron exhaustivamente a los tokens canónicos de `Tokens`: `card`, `field`, `ink`, `secondary`, `hairline`, `error_ink`, `warning_ink` y `success_ink`.
    - Se reemplazó la invocación inválida en PySide6/Qt6 `p.setRenderHint(QPainter.Antialiasing, True)` por `p.setRenderHint(QPainter.RenderHint.Antialiasing)`.
-   - Se añadió verificación de renderizado en tiempo de ejecución a `QPixmap` para todos los widgets y las 10 pestañas del panel interactivo.
+   - Se añadió verificación de renderizado en tiempo de ejecución a `QPixmap` para todos los widgets y las 10 pestañas del panel interactivo (recuento histórico de entonces; hoy son 17 y `test_signals_lab_panel_has_all_17_tabs` las pinta todas).
 2. **Definición de Estado de Error**:
    - Añadido el valor canónico `EMPTY = "EMPTY"` a `SignalsStatus` en `errors.py`.
 3. **Firmas y Parámetros en Espectro**:

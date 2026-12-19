@@ -93,14 +93,15 @@ class QuantizationTabMixin:
         v_max = self.spin_vmax.value()
         is_mid_tread = self.combo_q_type.currentIndex() == 0
 
-        delta = (2.0 * v_max) / (2.0 ** num_bits)
-        noise_power = (delta ** 2.0) / 12.0
-        sqnr_db = 6.02 * num_bits + 1.76
+        q_par = self.svc.quantizer_parameters(num_bits, -v_max, v_max)
+        delta = q_par.step_size_delta
+        noise_power = q_par.theoretical_noise_power
+        sqnr_db = q_par.theoretical_sqnr_db
 
         html_out = [
             f"<h3>Análisis de Cuantizador Uniforme (B = {num_bits} bits)</h3>",
             f"<p><b>Paso de cuantización (Delta)</b>: <b>{delta:.6f} V</b><br>",
-            f"<b>Número de niveles de cuantización (2^B)</b>: <b>{2 ** num_bits} niveles</b><br>",
+            f"<b>Número de niveles de cuantización (2^B)</b>: <b>{q_par.num_levels} niveles</b><br>",
             f"<b>Potencia de ruido de cuantización (sigma_e^2 = Delta^2 / 12)</b>: {noise_power:.8f} V²</p>",
             f"<p><b>Relación Señal a Ruido Teórica (SQNR)</b>: <span style='color:{_C.success_ink}; font-weight:bold; font-size:14px;'>"
             f"SQNR ≈ 6.02·B + 1.76 = {sqnr_db:.2f} dB</span></p>",

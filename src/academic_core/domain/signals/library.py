@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Optional
+from typing import List, Optional
 
 from academic_core.domain.signals.conv import sinc
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
@@ -574,3 +574,26 @@ def sample_tones(tones, fm_hz: float, count: int, n0: int = 0) -> Signal:
         fm=fm,
         name="sum of sampled tones",
     )
+
+
+def evaluate_tones(tones, fm_hz: float, n_values) -> List[float]:
+    """sum_i A_i cos(2 pi f_i n / fm + phi_i) at real-valued n (the continuous
+    envelope drawn behind ``sample_tones``). Same validation and conventions
+    as ``sample_tones``; gating by n_start/n_end applies. Added 2026-12-19
+    (SIG-GAP-03: the sampling tab built it by hand)."""
+    tones = list(tones)
+    ns = [float(v) for v in n_values]
+    if not ns or not all(math.isfinite(v) for v in ns):
+        raise SignalsError(SignalsStatus.INVALID, "n_values must be finite and non-empty")
+    sample_tones(tones, fm_hz, 1)  # validates tones and fm
+    fm = float(fm_hz)
+    out = []
+    for n in ns:
+        acc = 0.0
+        for t in tones:
+            if (t.n_start is not None and n < t.n_start) or (t.n_end is not None and n >= t.n_end):
+                continue
+            ph = t.phase - (math.pi / 2.0 if t.waveform == "sin" else 0.0)
+            acc += float(t.amplitude) * math.cos(2.0 * math.pi * float(t.freq_hz) * n / fm + ph)
+        out.append(acc)
+    return out

@@ -25,6 +25,7 @@ from academic_core.domain.signals.biquad_sos import (
     CodeGenerator,
     FixedPointQuantizer,
 )
+from academic_core.domain.signals.errors import SignalsError
 from academic_core.domain.signals.transfer_function import TransferFunctionZ
 from academic_core.ui.signals_plots import (
     BodePlotWidget,
@@ -167,24 +168,17 @@ class LtiZplaneTabMixin:
         fs = self.spin_lti_fs.value() if self.spin_lti_fs.value() > 0 else None
         cascade = BiquadCascade.from_poles_zeros(poles, zeros, gain=1.0, fm_hz=fs)
 
-        b_poly = [1.0]
-        for z in zeros:
-            new_b = [0.0] * (len(b_poly) + 1)
-            for i, c in enumerate(b_poly):
-                new_b[i] += c
-                new_b[i + 1] -= c * z
-            b_poly = new_b
+        # Polinomios B(z), A(z) y ROC: los calcula el motor (falla si las raíces
+        # complejas no van en pares conjugados en vez de quedarse con la parte real).
+        try:
+            tf_drag = self.svc.tf_from_poles_zeros(poles, zeros, 1.0, fs)
+        except SignalsError as exc:
+            self.txt_lti_res.setHtml(f"<p style='color:{_C.error_ink};'>{html.escape(str(exc))}</p>")
+            return
+        b_poly, a_poly = list(tf_drag.b), list(tf_drag.a)
 
-        a_poly = [1.0]
-        for p in poles:
-            new_a = [0.0] * (len(a_poly) + 1)
-            for i, c in enumerate(a_poly):
-                new_a[i] += c
-                new_a[i + 1] -= c * p
-            a_poly = new_a
-
-        b_str = ", ".join(f"{c.real:.4f}" for c in b_poly)
-        a_str = ", ".join(f"{c.real:.4f}" for c in a_poly)
+        b_str = ", ".join(f"{complex(c).real:.4f}" for c in b_poly)
+        a_str = ", ".join(f"{complex(c).real:.4f}" for c in a_poly)
         self.edit_b.blockSignals(True)
         self.edit_a.blockSignals(True)
         self.edit_b.setText(b_str)
@@ -202,7 +196,7 @@ class LtiZplaneTabMixin:
         )
 
         is_stable = cascade.is_stable
-        roc = max([abs(p) for p in poles] + [0.0])
+        roc = tf_drag.roc_infimum
         status = "ESTABLE BIBO" if is_stable else "INESTABLE"
         color = f"{_C.success_ink}" if is_stable else f"{_C.error_ink}"
 

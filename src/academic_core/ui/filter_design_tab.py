@@ -1,8 +1,6 @@
 """Pestana 4: diseno de filtros."""
 
 from __future__ import annotations
-import cmath
-import math
 from typing import List
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -121,7 +119,7 @@ class FilterDesignTabMixin:
             return
 
         html_out = [
-            f"<h3>Síntesis de Filtro Paso Bajo Digital</h3>",
+            "<h3>Síntesis de Filtro Paso Bajo Digital</h3>",
             f"<p><b>Banda de transición</b>: Delta_F = {tmpl.transition_band_F:.4f}<br>",
             f"<b>Tolerancias lineales</b>: delta_p = {tmpl.delta_p:.5f}, delta_a = {tmpl.delta_a:.5f}</p>",
             "<hr>",
@@ -132,23 +130,16 @@ class FilterDesignTabMixin:
             f"<li><b>IIR Chebyshev Tipo 1</b>: Orden M = <b>{orders['chebyshev1_order']}</b></li>",
             f"<li><b>IIR Cauer / Elíptico</b>: Orden M = <b>{orders['cauer_order']}</b></li>",
             "</ul>",
-            f"<h4>Filtro FIR Ventana Hamming Diseñado:</h4>",
+            "<h4>Filtro FIR Ventana Hamming Diseñado:</h4>",
             f"<p>Longitud L = {fir_res.length_L} muestras, retardo de grupo constante tau = {fir_res.group_delay_samples:.1f} muestras.</p>",
-            f"<h4>Filtro IIR Butterworth Diseñado:</h4>",
+            "<h4>Filtro IIR Butterworth Diseñado:</h4>",
             f"<p>Secciones SOS de segundo orden = {len(iir_res.sos)}, Polos z = {len(iir_res.poles)}.</p>",
         ]
         self.txt_filter_res.setHtml("".join(html_out))
 
         num_eval = 128
         freqs_F = [i * 0.5 / (num_eval - 1) for i in range(num_eval)]
-        mag_db: List[float] = []
-        b_fir = fir_res.b_coefficients
-        for F_val in freqs_F:
-            w_val = 2.0 * math.pi * F_val
-            H_val = sum(bk * cmath.exp(-1j * w_val * k) for k, bk in enumerate(b_fir))
-            mag = abs(H_val)
-            db = 20.0 * math.log10(max(1e-5, mag))
-            mag_db.append(db)
+        mag_db: List[float] = self.svc.fir_magnitude_db(fir_res.b_coefficients, freqs_F, floor_db=-100.0)
 
         if hasattr(self, "plot_filter"):
             self.plot_filter.set_response(

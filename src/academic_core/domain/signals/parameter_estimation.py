@@ -106,6 +106,14 @@ def estimate_amplitude_map(x: Sequence[float], template: Sequence[float], sigma:
     return AmplitudeEstimate(estimate=post_mean, method="MAP", posterior_or_crlb_variance=1.0 / (prec_data + prec_prior), is_unbiased=False)
 
 
+def noise_sigma_for_snr_db(amplitude: float, snr_db: float) -> float:
+    """sigma of white Gaussian noise for SNR = A^2 / sigma^2 per sample, in dB.
+    Added 2026-12-19 (SIG-GAP-03: was computed in the UI)."""
+    if not math.isfinite(amplitude) or amplitude == 0 or not math.isfinite(snr_db):
+        raise SignalsError(SignalsStatus.INVALID, "amplitude must be finite and nonzero, snr finite")
+    return abs(float(amplitude)) * 10.0 ** (-float(snr_db) / 20.0)
+
+
 def crlb_amplitude(template: Sequence[float], sigma: float) -> float:
     """Cota de Cramer-Rao: sigma^2 / ||s||^2."""
     ss = _norm2(template)

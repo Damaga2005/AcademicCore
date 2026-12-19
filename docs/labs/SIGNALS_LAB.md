@@ -187,7 +187,7 @@ La tabla de lagunas de la primera versión describía el estado previo a la inco
 | Comunicaciones | comms/, trs_analog.py, trs_digital.py, trs_advanced.py | Modulación, constelaciones, AWGN, BER, códigos de línea, ojo y deterioros existen; faltan sincronización, FEC, OFDM/MIMO y cadena extremo a extremo. |
 | TRS 230918 | §17 y MATH | La especificación de escenas existe, pero no se ha encontrado UI para las ocho escenas TRS-1…TRS-8. La pestaña de comunicaciones no las sustituye. |
 | RF y enlace | rf_lines.py, trs_noise_link.py | Hay código, pero solapa con Circuitos y Aerospace; falta fijar implementación canónica. |
-| UI y visualización | ui/signals_lab.py, ui/signals_plots.py | Hay 12 pestañas; el README describe 10. Falta reconciliar navegación y estilo con el sistema visual global. |
+| UI y visualización | ui/signals_lab.py, ui/signals_plots.py | (Recuento histórico de esta auditoría de 2026-12-11: 12 pestañas; el README describía 10). **Estado vigente (2026-12-19, SIG-GAP-03): 17 pestañas**, catálogo canónico verificado por prueba en `SIGNALS_UI_TABS.md`. |
 
 La auditoría fue estática y dirigida: módulos principales, fachada, UI, pruebas específicas y documentos de cobertura. **No se ha ejecutado la suite en este cambio**; no se declara un recuento actual de tests ni CI verde.
 
@@ -2419,9 +2419,9 @@ No se debe trasladar estos contenidos a las escenas de procesos, detección, est
 
 ## 39. Auditoría de UI y visualización
 
-La implementación actual de SignalsLabPanel construye **12 pestañas**: siete de señales/DSP, tres de comunicaciones y dos incorporadas después (laboratorio acústico/audio y síntesis de Fourier/Gibbs). El README antiguo describía diez y no reflejaba las dos últimas.
+Recuento histórico de la auditoría de 2026-12-11: SignalsLabPanel construía 12 pestañas (siete de señales/DSP, tres de comunicaciones, laboratorio acústico/audio y síntesis de Fourier/Gibbs) y el README describía diez. **Estado vigente (2026-12-19): 17 pestañas** (se añadieron las prácticas 13-17); el catálogo canónico con nombres, ruta, constructores, acciones, mixins, servicio y responsabilidades está en `SIGNALS_UI_TABS.md` y `tests/test_signals_ui_tab_catalogue.py` lo compara con el código.
 
-La revisión de fidelidad visual del 2026-11-20 ya registraba desviaciones en la pantalla de Señales: estilos locales en título y resultados, colores de error fijos y fondo blanco de gráfica en tema oscuro. Deben contrastarse de nuevo con la UI actual; no se deben dar por cerradas sin pruebas de tema claro/oscuro.
+La revisión de fidelidad visual del 2026-11-20 ya registraba desviaciones en la pantalla de Señales: estilos locales en título y resultados, colores de error fijos y fondo blanco de gráfica en tema oscuro. Recontrastadas el 2026-12-19 (SIG-GAP-03, `SIGNALS_UI_TABS.md` §5): título con `PageHeader`, colores solo por tokens (sin hexadecimales en los mixins), fondos de los 23 widgets con el token `card` en claro/oscuro (`test_signals_widget_render_audit.py`) e informes HTML regenerados al cambiar de tema (`test_reports_follow_theme_switch`). Queda sin inspección visual humana de cada informe en oscuro.
 
 La visualización científica obligatoria incluye señales multicanal y complejas I/Q, espectros lineales y dB, fase y retardo de grupo, PSD, espectrogramas calibrados, diagramas de ojo con persistencia, constelaciones, ROC, superficies de error, curvas LMS, respuestas de filtros, polos/ceros y cadenas de transmisión. Cada gráfica declara unidades, normalización, ventana, frecuencia de muestreo, semilla, parámetros y límites del modelo. Exportación vectorial y comparación sincronizada forman parte de la aceptación.
 

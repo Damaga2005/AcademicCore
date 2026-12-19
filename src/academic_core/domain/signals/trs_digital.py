@@ -26,6 +26,7 @@ from typing import List, Optional, Sequence, Tuple
 
 from decimal import Decimal
 from functools import lru_cache
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 
 from academic_core.domain.circuits.comms.constellation import (
     bpsk_constellation,
@@ -246,6 +247,31 @@ def _rc_cached(t: float, t_sym: float, alpha_c: float) -> float:
 @lru_cache(maxsize=16384)
 def _rrc_cached(t: float, t_sym: float, alpha_c: float) -> float:
     return float(_comms_root_raised_cosine(Decimal(str(t)), Decimal(str(t_sym)), Decimal(str(alpha_c))))
+
+
+@dataclass(frozen=True)
+class RaisedCosineBandwidth:
+    """Baseband bandwidth of a raised-cosine spectrum at symbol rate Rs."""
+
+    symbol_rate_hz: float
+    alpha: float
+    bandwidth_hz: float  # (1 + alpha) Rs / 2
+    nyquist_min_bandwidth_hz: float  # Rs / 2 (alpha = 0)
+    symbol_period_s: float  # 1 / Rs
+
+
+def raised_cosine_bandwidth(symbol_rate_hz: float, alpha: float) -> RaisedCosineBandwidth:
+    """B = (1 + alpha) Rs / 2, B_min = Rs / 2, Ts = 1 / Rs (0 <= alpha <= 1).
+
+    Added 2026-12-19 (SIG-GAP-03: the eye-diagram tab computed it by hand).
+    """
+    rs = float(symbol_rate_hz)
+    a = float(alpha)
+    if not math.isfinite(rs) or rs <= 0.0:
+        raise SignalsError(SignalsStatus.INVALID, "symbol_rate_hz must be finite and > 0")
+    if not math.isfinite(a) or not 0.0 <= a <= 1.0:
+        raise SignalsError(SignalsStatus.INVALID, "alpha must be in [0, 1]")
+    return RaisedCosineBandwidth(rs, a, (1.0 + a) * rs / 2.0, rs / 2.0, 1.0 / rs)
 
 
 def raised_cosine_pulse(t: float, t_sym: float, alpha: float) -> float:
@@ -501,6 +527,56 @@ def simulate_noisy_constellation(
 # ---------------------------------------------------------------------------
 # Càlcul Analític Exacte de BER ($P_b$) i SER ($P_s$)
 # ---------------------------------------------------------------------------
+
+def ber_square_qam(M: int, eb_n0_db: float) -> float:
+    """BER (Gray) of square M-QAM in AWGN with the same exact composition that
+    ``compute_ber`` uses for 16/64-QAM: per-axis error
+    p = 2 (1 - 1/sqrt(M)) Q(sqrt(3 k Eb/N0 / (M - 1))), P_S = 2p - p^2, BER = P_S / k.
+    Added 2026-12-19 (SIG-GAP-03: was hand-written in the UI for 256-QAM)."""
+    if isinstance(M, bool) or not isinstance(M, (int, float)) or not M >= 4:
+        raise SignalsError(SignalsStatus.INVALID, "M must be a square power of two >= 4")
+    root = int(round(math.sqrt(M)))
+    if root * root != M or root & (root - 1):
+        raise SignalsError(SignalsStatus.INVALID, "M must be a square power of two >= 4")
+    if not math.isfinite(float(eb_n0_db)):
+        raise SignalsError(SignalsStatus.INVALID, "eb_n0_db must be finite")
+    k = int(round(math.log2(M)))
+    lin = 10.0 ** (float(eb_n0_db) / 10.0)
+    p = 2.0 * (1.0 - 1.0 / root) * q_func(math.sqrt(3.0 * k * lin / (M - 1)))
+    return min(0.5, (2.0 * p - p * p) / k)
+
+
+_BITS_BY_NAME = {"BPSK": 1, "QPSK": 2, "8-PSK": 3, "16-QAM": 4, "64-QAM": 6, "256-QAM": 8,
+                 "16-APSK": 4, "BFSK": 1}
+
+
+def bits_per_symbol_by_name(name: str) -> int:
+    """Bits per symbol of the modulations offered by the TRS tab."""
+    try:
+        return _BITS_BY_NAME[name]
+    except KeyError as exc:
+        raise SignalsError(SignalsStatus.INVALID, f"unknown modulation {name!r}") from exc
+
+
+def theoretical_ber_by_name(name: str, eb_n0_db: float) -> Optional[float]:
+    """Analytic AWGN BER by display name; ``None`` when the engine has no
+    closed form (16-APSK: use the Monte Carlo estimate instead of a factor)."""
+    bits_per_symbol_by_name(name)
+    if name == "256-QAM":
+        return ber_square_qam(256, eb_n0_db)
+    if name == "16-APSK":
+        return None
+    return compute_ber(ModulationKind(name), eb_n0_db)
+
+
+def es_n0_db_from_eb_n0(eb_n0_db: float, bits_per_symbol: int) -> float:
+    """Es/N0 [dB] = Eb/N0 [dB] + 10 log10(k)."""
+    if int(bits_per_symbol) != bits_per_symbol or bits_per_symbol < 1:
+        raise SignalsError(SignalsStatus.INVALID, "bits_per_symbol must be an integer >= 1")
+    if not math.isfinite(float(eb_n0_db)):
+        raise SignalsError(SignalsStatus.INVALID, "eb_n0_db must be finite")
+    return float(eb_n0_db) + 10.0 * math.log10(bits_per_symbol)
+
 
 def compute_ber(kind: ModulationKind, eb_n0_db: float) -> float:
     """BER analitica delegada al motor canonico comms donde es exacta.

@@ -1,7 +1,6 @@
 """Pestana 8: constelaciones I/Q y BER."""
 
 from __future__ import annotations
-import math
 import random
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -22,7 +21,6 @@ from academic_core.ui.signals_plots import _tok
 from academic_core.ui.workspace import Tabs
 from academic_core.domain.signals.trs_digital import (
     ModulationKind,
-    compute_ber,
     compute_ber_curve,
     get_constellation_ideal_points,
     shannon_spectral_efficiency,
@@ -171,19 +169,12 @@ class TrsConstellationTabMixin:
                 (p.gray_bits if use_gray else p.natural_bits, p.i, p.q)
                 for p in adv_pts
             ]
-            k_bits = 8
-            # Exact BER calculation for 256-QAM
-            eb_n0_lin = 10.0 ** (ebn0_db / 10.0)
-            p_sqrt = 1.875 * 0.5 * math.erfc(math.sqrt((24.0 / 255.0) * eb_n0_lin) / math.sqrt(2.0))
-            pb = min(0.5, (2.0 * p_sqrt - p_sqrt**2) / 8.0)
         elif mod_str == "16-APSK":
             adv_pts = generate_apsk16_points()
             ideal_pts_tuples = [
                 (p.gray_bits if use_gray else p.natural_bits, p.i, p.q)
                 for p in adv_pts
             ]
-            k_bits = 4
-            pb = compute_ber(ModulationKind.QAM16, ebn0_db) * 1.15
         else:
             kind_map = {
                 "BPSK": ModulationKind.BPSK,
@@ -196,8 +187,12 @@ class TrsConstellationTabMixin:
             kind = kind_map.get(mod_str, ModulationKind.QPSK)
             ideal_pts = get_constellation_ideal_points(kind)
             ideal_pts_tuples = [(p.bits, p.i, p.q) for p in ideal_pts]
-            k_bits = {"BPSK": 1, "QPSK": 2, "8-PSK": 3, "16-QAM": 4, "64-QAM": 6, "BFSK": 1}.get(mod_str, 2)
-            pb = compute_ber(kind, ebn0_db)
+            mod_str = kind.value
+        # Bits/símbolo y BER teórica: las calcula el motor (16-APSK no tiene
+        # forma cerrada en el motor -> None; se muestra la estimación Monte Carlo).
+        k_bits = self.svc.bits_per_symbol_by_name(mod_str)
+        pb_or_none = self.svc.theoretical_ber_by_name(mod_str, ebn0_db)
+        pb = pb_or_none if pb_or_none is not None else 0.0
 
         # Transmit symbols and apply channel impairments
         rng = random.Random(42)
@@ -235,13 +230,17 @@ class TrsConstellationTabMixin:
                 self.plot_trs_ber.set_curve(nm, eb_range, curve_ber, col)
             self.plot_trs_ber.set_active_operating_point(mod_str, ebn0_db)
 
-        es_n0_db = ebn0_db + 10.0 * math.log10(k_bits)
+        es_n0_db = self.svc.es_n0_db_from_eb_n0(ebn0_db, k_bits)
         shannon_eta = shannon_spectral_efficiency(ebn0_db)
+        pb_txt = (
+            f"{pb_or_none:.3e}" if pb_or_none is not None
+            else "sin forma cerrada en el motor; estimación Monte Carlo (EVM/MER) arriba"
+        )
 
         html_out = [
             f"<h3>Análisis de Modulación Digital y Canal Físico: {mod_str}</h3>",
             f"<p><b>Métricas Vectoriales IEEE/ETSI</b>: <b>EVM = <span style='color: {_C.accent}; font-size: 15px;'>{evm_rep.evm_rms_pct:.2f}% RMS</span></b> ({evm_rep.evm_db:.1f} dB) | <b>MER = <span style='color: {_C.success_ink}; font-size: 15px;'>{evm_rep.mer_db:.1f} dB</span></b></p>",
-            f"<p><b>Probabilidad de Error Teórica (Pb / BER)</b>: <span style='color: {_C.error_ink}; font-weight: bold;'>{pb:.3e}</span> | <b>Eficiencia Espectral</b>: <b>{k_bits} bit/s/Hz</b> (Es/N0 = {es_n0_db:.2f} dB)</p>",
+            f"<p><b>Probabilidad de Error Teórica (Pb / BER)</b>: <span style='color: {_C.error_ink}; font-weight: bold;'>{pb_txt}</span> | <b>Eficiencia Espectral</b>: <b>{k_bits} bit/s/Hz</b> (Es/N0 = {es_n0_db:.2f} dB)</p>",
             f"<p><b>Capacidad de Shannon Teórica</b>: <b>{shannon_eta:.2f} bit/s/Hz</b> a Eb/N0 = {ebn0_db:.1f} dB</p>",
             "<hr>",
             "<h4>No-Idealidades de Hardware y Canal Simuladas:</h4>",
@@ -298,7 +297,7 @@ class TrsConstellationTabMixin:
         curr_html = self.txt_trs_const_res.toHtml()
         mc_block = [
             f"<div style='background: {_C.selection}; border-left: 4px solid {_C.accent}; padding: 8px; margin-top: 10px; border-radius: 4px;'>",
-            f"<h4>Resultado Simulación Empírica de Monte Carlo:</h4>",
+            "<h4>Resultado Simulación Empírica de Monte Carlo:</h4>",
             f"<p><b>BER Medido</b>: <span style='color: {_C.accent}; font-weight: bold; font-size: 15px;'>{res.ber_emp:.3e}</span> ({res.bit_errors} errores en {res.num_bits} bits)</p>",
             f"<p><b>Intervalo de Confianza Asintótico de Wilson (95%)</b>: <b>[{res.ber_ci_lower_95:.3e}, {res.ber_ci_upper_95:.3e}]</b></p>",
             f"<p><b>Tasa de Error de Símbolo (SER)</b>: <b>{res.ser_emp:.3e}</b> ({res.symbol_errors} símbolos erróneos de {res.num_symbols})</p>",

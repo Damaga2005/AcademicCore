@@ -1,7 +1,6 @@
 """Pestana 1: muestreo y aliasing."""
 
 from __future__ import annotations
-import math
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDoubleSpinBox,
@@ -21,6 +20,7 @@ from academic_core.domain.signals.audio_lab import (
     AudioPlaybackService,
 )
 from academic_core.domain.signals.conv import f_to_F
+from academic_core.domain.signals.library import Tone
 from academic_core.domain.signals.sampling import evaluate_sampling_nyquist
 from academic_core.ui.signals_plots import (
     SamplingSpectrumPlotWidget,
@@ -154,7 +154,7 @@ class SamplingTabMixin:
         for f_orig in freqs:
             f_app = apparent_frequency(f_orig, fs)
             F_norm = f_to_F(f_app, fs)
-            aliased = (f_orig > fs / 2.0)
+            aliased = any(abs(f_orig) == o for o, _ in verdict.aliased_tones)  # veredicto del motor
             # sin comillas escapadas dentro del f-string: Python 3.11 no las admite
             etiqueta = (f'<span style="color:{_C.error_ink};">(Repliegue)</span>' if aliased
                         else f'<span style="color:{_C.success_ink};">(Exacta)</span>')
@@ -176,15 +176,11 @@ class SamplingTabMixin:
         if hasattr(self, "plot_sampling"):
             n_pts = 25
             n_vals = list(range(n_pts))
-            discrete_vals = [
-                math.cos(2.0 * math.pi * (f1 / fs) * n) + (0.5 * math.cos(2.0 * math.pi * (f2 / fs) * n) if f2 > 0 else 0.0)
-                for n in n_vals
-            ]
+            # x[n] y su envolvente continua los evalúa el motor (suma de tonos).
+            tones = [Tone(1.0, f1)] + ([Tone(0.5, f2)] if f2 > 0 else [])
+            discrete_vals = list(self.svc.sample_tones(tones, fs, n_pts).values)
             t_cont_n = [i * (n_pts - 1) / 200.0 for i in range(201)]
-            y_cont = [
-                math.cos(2.0 * math.pi * (f1 / fs) * tn) + (0.5 * math.cos(2.0 * math.pi * (f2 / fs) * tn) if f2 > 0 else 0.0)
-                for tn in t_cont_n
-            ]
+            y_cont = self.svc.evaluate_tones(tones, fs, t_cont_n)
             self.plot_sampling.set_discrete_series(
                 "x[n]",
                 n_vals,

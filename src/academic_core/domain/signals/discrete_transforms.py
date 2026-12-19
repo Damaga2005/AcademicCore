@@ -193,6 +193,18 @@ WAVELET_FILTERS = {
 }
 
 
+def reconstruction_max_abs_error(original: Sequence[float], reconstructed: Sequence[float]) -> float:
+    """max_n |x[n] - x_rec[n]| (error de reconstruccion perfecta).
+
+    Added 2026-12-19 (SIG-GAP-03: la pestaña Transformadas lo calculaba a mano).
+    """
+    a = [float(v) for v in original]
+    b = [float(v) for v in reconstructed]
+    if not a or len(a) != len(b):
+        raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "original y reconstruida deben tener la misma longitud > 0")
+    return max(abs(x - y) for x, y in zip(a, b))
+
+
 def wavelet_dwt(values: Sequence[float], wavelet: str = "haar", levels: int = 1) -> List[float]:
     """DWT multinivel periodica: [aprox_L, detalle_L, ..., detalle_1]."""
     if wavelet not in WAVELET_FILTERS:

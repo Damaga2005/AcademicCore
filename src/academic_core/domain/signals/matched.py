@@ -278,3 +278,22 @@ def delay_from_correlation_onset(onset_s: float, transmitted: Signal, channel_h:
     t_eff = channel_h.first_time_below(decay_fraction)
     T = o - rx_start - h_start
     return CorrelationDelayReading(delay_s=T, correlation_start_s=o, effective_end_s=T + rx_end + t_eff)
+
+
+def cross_correlation_at_lags(x: Signal, y: Signal, lags_samples) -> list:
+    """r_xy[l] = sum_n x[n+l] y*[n] read at the requested integer lags.
+
+    Lags outside the support of the correlation read 0. Added 2026-12-19
+    (SIG-GAP-03: the radar tab summed the correlation by hand).
+    """
+    r = cross_correlation(x, y)
+    step = r.axis.step
+    if not step:
+        raise SignalsError(SignalsStatus.INVALID, "the correlation axis needs a non-zero step")
+    out = []
+    for lag in lags_samples:
+        if int(lag) != lag:
+            raise SignalsError(SignalsStatus.INVALID, "lags must be integers")
+        k = int(round((int(lag) * step - r.axis.origin) / step))
+        out.append(r.values[k] if 0 <= k < len(r.values) else 0.0)
+    return out

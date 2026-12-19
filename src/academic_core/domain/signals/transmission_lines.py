@@ -20,6 +20,30 @@ def calculate_wavelength(f_hz: float, vp: float = LIGHT_SPEED) -> float:
     return vp / f_hz
 
 
+def phase_velocity_from_velocity_factor(vf: float) -> float:
+    """vp = VF * c0 (0 < VF <= 1). Added 2026-12-19 (SIG-GAP-03: was in the UI)."""
+    vf = float(vf)
+    if not math.isfinite(vf) or not 0.0 < vf <= 1.0:
+        raise ValueError("Velocity factor must lie in (0, 1].")
+    return vf * LIGHT_SPEED
+
+
+def reflection_polar_deg(gamma: complex) -> Tuple[float, float]:
+    """(|Gamma|, angle in degrees in (-180, 180]). Added 2026-12-19 (SIG-GAP-03)."""
+    g = complex(gamma)
+    if not (math.isfinite(g.real) and math.isfinite(g.imag)):
+        raise ValueError("Gamma must be finite.")
+    return abs(g), math.degrees(cmath.phase(g))
+
+
+def fractional_bandwidth_pct(bandwidth_hz: float, center_hz: float) -> float:
+    """100 * B / f0. Added 2026-12-19 (SIG-GAP-03: was in the UI)."""
+    b, f0 = float(bandwidth_hz), float(center_hz)
+    if not (math.isfinite(b) and math.isfinite(f0)) or f0 <= 0.0 or b < 0.0:
+        raise ValueError("Bandwidth must be >= 0 and centre frequency > 0.")
+    return 100.0 * b / f0
+
+
 def calculate_propagation_constant(
     f_hz: float,
     vp: float = LIGHT_SPEED,

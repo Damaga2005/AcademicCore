@@ -179,6 +179,20 @@ def learning_curve_mse(errors: Sequence[float], window: int = 128) -> List[float
     return out
 
 
+def steady_state_mse(errors: Sequence[float], tail: int) -> float:
+    """MSE de régimen permanente: media de e^2 en las ultimas ``tail`` muestras.
+
+    Added 2026-12-19 (SIG-GAP-03: la pestaña Wiener lo calculaba a mano).
+    """
+    if int(tail) != tail or tail < 1:
+        raise SignalsError(SignalsStatus.INVALID, "tail debe ser un entero >= 1")
+    errs = [float(e) for e in errors]
+    if len(errs) < tail:
+        raise SignalsError(SignalsStatus.INVALID, "hay menos muestras de error que tail")
+    seg = errs[-int(tail):]
+    return sum(e * e for e in seg) / len(seg)
+
+
 def estimate_convergence_time(mse_curve: Sequence[float], steady_state: float, tolerance_fraction: float = 0.1) -> int:
     """Primera muestra desde la que la curva queda dentro de la tolerancia final."""
     if not mse_curve:

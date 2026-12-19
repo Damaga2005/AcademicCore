@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 import html
-import math
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDoubleSpinBox,
@@ -93,8 +92,8 @@ class StochasticTabMixin:
                 status=f"8 muestras, σ={sigma:.3g}, P(H1)=0,5 · umbral z={dens.threshold_z:.3g}"))
             # §19.2 histogram: AR(1) samples against N(0, σ_w²/(1-a²)) (stationary variance)
             samples = self.svc.generate_ar1(a, 1.0, 8192, seed=12345)
-            var = 1.0 / (1.0 - a * a)
-            half = 4.0 * math.sqrt(var)
+            var = scene.autocorr_theory[0]  # r[0] teórica del motor = σ_w²/(1-a²)
+            half = 4.0 * var ** 0.5  # rango de presentación: ±4σ
             hist = self.svc.histogram_density(samples, 40, -half, half)
             xs_th = [-half + 2 * half * k / 200 for k in range(201)]
             self.plot_stochastic_hist.set_spec(histogram_spec(
@@ -104,7 +103,7 @@ class StochasticTabMixin:
             snrs = snr_grid(-10.0, 20.0, 5.0)
             mc_var, crb = [], []
             for snr in snrs:
-                sig_n = math.sqrt(1.0 / 10 ** (snr / 10.0))  # SNR = A²/σ² per sample, A = 1
+                sig_n = self.svc.noise_sigma_for_snr_db(1.0, snr)  # SNR = A²/σ² por muestra, A = 1
                 mc_var.append(self.svc.amplitude_estimation_mc(template, 1.0, sig_n, 400, seed=7).variance)
                 crb.append(self.svc.crlb_amplitude(template, sig_n))
             self.plot_stochastic_crb.set_spec(estimator_error_spec(

@@ -145,14 +145,7 @@ class RadarTabMixin:
         self.txt_radar_res.setHtml("".join(html_out))
 
         tau_range = list(range(len(rx_vals)))
-        r_xy: List[float] = []
-        for tau in tau_range:
-            corr_val = sum(
-                rx_vals[tau + i] * s_vals[i]
-                for i in range(len(s_vals))
-                if tau + i < len(rx_vals)
-            )
-            r_xy.append(corr_val)
+        r_xy: List[float] = self.svc.cross_correlation_at_lags(rx, tx, tau_range)
 
         th_val = 0.5 * max(r_xy) if r_xy else 1.0
         if hasattr(self, "plot_radar"):

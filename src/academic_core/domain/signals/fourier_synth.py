@@ -258,6 +258,53 @@ class FourierSeriesSynthesizer:
         return a0, harmonics
 
     @staticmethod
+    def ideal_waveform(preset: WaveformPreset, f0: float, t_points: Sequence[float], amplitude: float = 1.0) -> List[float]:
+        """Exact periodic waveform whose Fourier series ``get_preset_harmonics`` gives.
+
+        With u = (t mod T0)/T0 in [0, 1):
+        square  A*sgn(sin) ; sawtooth  rising ramp 2A*u on [0, 1/2), 2A*(u-1) on [1/2, 1)
+        (sum of (2A/(pi k))(-1)^(k+1) sin) ; triangle (sine series) 4A*u, 2A-4A*u,
+        4A*(u-1) ; half-wave max(0, A sin) ; full-wave |A sin| ; pulse train A on
+        [0, 1/2), 0 after (also CUSTOM, which shares its coefficients).
+        Added 2026-12-19 (SIG-GAP-03): the Fourier tab drew its own "ideal" curve
+        and its sawtooth, triangle and rectified shapes disagreed with the series.
+        """
+        f0 = float(f0)
+        if not math.isfinite(f0) or f0 <= 0.0:
+            raise ValueError("f0 must be finite and > 0")
+        A = float(amplitude)
+        out: List[float] = []
+        for t in t_points:
+            u = (float(t) * f0) % 1.0
+            if preset == WaveformPreset.SQUARE:
+                v = A if u < 0.5 else -A
+            elif preset == WaveformPreset.SAWTOOTH:
+                v = 2.0 * A * u if u < 0.5 else 2.0 * A * (u - 1.0)
+            elif preset == WaveformPreset.TRIANGLE:
+                if u < 0.25:
+                    v = 4.0 * A * u
+                elif u < 0.75:
+                    v = 2.0 * A - 4.0 * A * u
+                else:
+                    v = 4.0 * A * (u - 1.0)
+            elif preset == WaveformPreset.HALF_WAVE_RECTIFIED:
+                v = max(0.0, A * math.sin(2.0 * math.pi * u))
+            elif preset == WaveformPreset.FULL_WAVE_RECTIFIED:
+                v = abs(A * math.sin(2.0 * math.pi * u))
+            else:
+                v = A if u < 0.5 else 0.0
+            out.append(v)
+        return out
+
+    @staticmethod
+    def partial_power(a0: float, harmonics: Sequence[HarmonicComponent]) -> float:
+        """Parseval truncado: P_K = a0^2 + sum_k (a_k^2 + b_k^2)/2.
+
+        Added 2026-12-19 (SIG-GAP-03: la pestaña Fourier lo sumaba a mano).
+        """
+        return float(a0) * float(a0) + sum(h.power for h in harmonics)
+
+    @staticmethod
     def get_smoothing_weight(k: int, K: int, window: SmoothingWindow) -> float:
         """Calculate harmonic damping factor w_k for Gibbs ripple smoothing."""
         if K <= 0 or window == SmoothingWindow.NONE:

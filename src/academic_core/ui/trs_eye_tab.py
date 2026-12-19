@@ -22,6 +22,7 @@ from academic_core.domain.signals.trs_digital import (
     LineCodeType,
     generate_eye_diagram_traces,
     generate_line_code_waveform,
+    raised_cosine_bandwidth,
 )
 from academic_core.domain.signals.trs_advanced import (
     generate_eye_persistence,
@@ -178,9 +179,10 @@ class TrsEyeTabMixin:
                 envelope_curve=(t_vals[:len(test_bits) * 16], v_vals[:len(test_bits) * 16]),
             )
 
-        bw_nyquist = (1.0 + alpha) * (rb_hz / 2.0)
-        bw_min = rb_hz / 2.0
-        tb_ns = (1.0 / rb_hz) * 1e9
+        rc_bw = raised_cosine_bandwidth(rb_hz, alpha)  # motor: B = (1+α)Rb/2
+        bw_nyquist = rc_bw.bandwidth_hz
+        bw_min = rc_bw.nyquist_min_bandwidth_hz
+        tb_ns = rc_bw.symbol_period_s * 1e9  # conversión de unidades para mostrar
 
         mask_color = f"{_C.success_ink}" if p_data.mask_pass else f"{_C.error_ink}"
         mask_text = "CONFORME (0 Violaciones de Máscara)" if p_data.mask_pass else f"NO CONFORME ({p_data.mask_violations_count} Violaciones detectadas)"

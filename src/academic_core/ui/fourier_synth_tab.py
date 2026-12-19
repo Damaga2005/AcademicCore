@@ -163,17 +163,8 @@ class FourierSynthTabMixin:
         y_truncated = FourierSeriesSynthesizer.evaluate_waveform(a0, harmonics, f0, t_points, smoothing=SmoothingWindow.NONE)
         y_smoothed = FourierSeriesSynthesizer.evaluate_waveform(a0, harmonics, f0, t_points, smoothing=smoothing)
 
-        y_ideal = []
-        for t in t_points:
-            t_rem = (t % t0) / t0
-            if preset == WaveformPreset.SQUARE:
-                y_ideal.append(1.0 if t_rem < 0.5 else -1.0)
-            elif preset == WaveformPreset.SAWTOOTH:
-                y_ideal.append(1.0 - 2.0 * t_rem)
-            elif preset == WaveformPreset.TRIANGLE:
-                y_ideal.append(1.0 - 4.0 * abs(t_rem - 0.5))
-            else:
-                y_ideal.append(1.0 if t_rem < 0.5 else 0.0)
+        # Forma de onda ideal: la da el motor, coherente con sus coeficientes.
+        y_ideal = self.svc.fourier_ideal_waveform(preset, f0, t_points, 1.0)
 
         if hasattr(self, "plot_fourier_gibbs"):
             self.plot_fourier_gibbs.set_data(
@@ -197,7 +188,7 @@ class FourierSynthTabMixin:
         win_test = [math.exp(-0.5 * ((i - 32) / 10.0) ** 2) for i in range(65)]
         gabor_rep = GaborUncertaintyEngine.calculate_uncertainty(win_test, sample_rate=44100.0)
 
-        total_p = a0 * a0 + sum(0.5 * h.magnitude * h.magnitude for h in harmonics)
+        total_p = self.svc.fourier_partial_power(a0, harmonics)
         smooth_str = self.combo_fourier_smooth.currentText()
         gibbs_col = f"{_C.error_ink}" if report.has_gibbs_ripple else f"{_C.success_ink}"
 
