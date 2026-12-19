@@ -20,6 +20,16 @@ import math
 
 import pytest
 
+from academic_core.domain.signals.block_diagrams import (
+    open_loop_from_closed_loop,
+    z_delay,
+    z_feedback_loop,
+    z_gain,
+    z_parallel,
+    z_series,
+    z_stable_gain_intervals,
+)
+from academic_core.domain.signals.inverse_dtft import inverse_dtft_polar
 from academic_core.domain.signals.lti import verify_discrete_system_properties
 from academic_core.domain.signals.library import Tone, sample_tones
 from academic_core.domain.signals.matched import auto_correlation
@@ -161,30 +171,42 @@ def test_es115_mit_f11_q1_z_transform():
 
 
 def test_es116_mit_f11_q2_rango_K_estable():
-    """MIT 6.003 Fall 2011 Q2: sistema DT con realimentacion (dibujo del
-    enunciado); solucion oficial: H(z)=K(z+1)/((1+K)z+K-10) en forma
-    equivalente, polo z_p=(10-K)/(1+K); estable (causal) si y solo si K>4.5.
-    (K=5: polo 5/6; K=4: polo 1.2 inestable; K=4.5: polo 1 marginal.)
+    """MIT 6.003 Fall 2011 Q2 (final, ocw.mit.edu): rango de K para que el
+    sistema DT del dibujo sea estable (y causal). Oficial: K > 4.5
+    (H = K(z+1)/((1+K)z + K - 10)).
+
+    Regla 11 (2026-12-19): el test transcribe el diagrama tal como esta
+    dibujado (X -> suma(-Y) -> K -> suma con 10*delay de su salida W2 ->
+    suma W2 + delay(W2) -> Y, realimentacion unitaria negativa); el motor
+    reduce el diagrama y calcula los intervalos estables exactos de K.
     """
-    for K, stable in ((5.0, True), (9.0, True), (4.0, False)):
-        tf = TransferFunctionZ(b=[K, K], a=[1.0 + K, K - 10.0])
-        p = tf.poles()[0]
-        assert p == pytest.approx(complex((10.0 - K) / (1.0 + K), 0.0))
-        assert (abs(p) < 1.0) is stable
-    tfm = TransferFunctionZ(b=[4.5, 4.5], a=[5.5, -5.5])
-    assert abs(tfm.poles()[0]) == pytest.approx(1.0)
+    d = z_delay(1)
+    w2_loop = z_feedback_loop(z_gain(1.0), z_series(z_gain(10.0), d), positive=True)
+    open_loop = z_series(w2_loop, z_parallel(z_gain(1.0), d))  # Y/W1 sin K
+    intervals = z_stable_gain_intervals(open_loop)
+    assert len(intervals) == 1
+    assert intervals[0][0] == pytest.approx(4.5, abs=1e-9)
+    assert intervals[0][1] == math.inf
 
 
 def test_es117_mit_f11_q4a_sistema_G():
-    """MIT 6.003 Fall 2011 Q4a: de los Bode de G(s) (solucion oficial):
-    G(s)=s/(s+10)^2, g(t)=(1-10t)e^{-10t}u(t); cero en 0, polo doble en -10,
-    |G(j10)|=0.05. (Q4b Bode de H con K=81: catalogo como grafico parcial.)
+    """MIT 6.003 Fall 2011 Q4 (final): Bode de G(s) dibujado; lazo K G con
+    realimentacion unitaria negativa. Oficial: (a) g(t)=(1-10t)e^{-10t}u(t)
+    (G=s/(s+10)^2); (b) con K=81, H=81s/((s+1)(s+100)).
+
+    Regla 11 (2026-12-19): se transcriben puntos de la figura: asintota +1
+    por (0.1, 0.001), asintota -1 por (1000, 0.001) y la curva real en
+    w=10 a la altura de la linea discontinua 0.05. El motor sintetiza G,
+    da g(t) por fracciones simples y cierra el lazo con K=81.
     """
-    tf = TransferFunctionS(num=[1.0, 0.0], den=[1.0, 20.0, 100.0])
-    assert tf.zeros()[0] == pytest.approx(0.0j, abs=1e-9)
-    for p in tf.poles():
-        assert p == pytest.approx(complex(-10.0, 0.0), abs=1e-6)
-    assert abs(tf.evaluate_s(complex(0.0, 10.0))) == pytest.approx(0.05)
+    G = TransferFunctionS.bandpass_from_bode_reading(low_point=(0.1, 0.001), high_point=(1000.0, 0.001),
+                                                    omega_ref=10.0, mag_at_ref=0.05)
+    for t in (0.0, 0.05, 0.1, 0.3, 1.0):
+        assert G.inverse_laplace_at(t) == pytest.approx((1.0 - 10.0 * t) * math.exp(-10.0 * t), abs=1e-9)
+    H = G.feedback(81.0)
+    assert list(H.num) == pytest.approx([81.0, 0.0])
+    assert sorted(p.real for p in H.poles()) == pytest.approx([-100.0, -1.0])
+    assert all(abs(p.imag) < 1e-9 for p in H.poles())
 
 
 def test_es118_mit_f11_q6_filtro_delta_menos_delta3():
@@ -228,26 +250,35 @@ def test_es120_mit_s10_q2_diseno_ct():
 
 
 def test_es121_mit_s10_q4_feedback_G():
-    """MIT 6.003 Spring 2010 Q4: H(s)=2(s+1)/((s+3)(s+9)) (de la recta Bode).
-    Oficial: una solucion G(s)=2(s+1)/(s+5)^2 con H=G/(1+G) (Black).
-    Se verifica la identidad de Black evaluando ambas en puntos s.
+    """MIT 6.003 Spring 2010 Q4 (final): |H(jw)| en rectas (H = G/(1+G));
+    nivel a baja frecuencia 2/27 (texto). Oficial: una solucion
+    G(s)=2(s+1)/(s+5)^2 (otras con cero en el semiplano derecho o signo).
+
+    Regla 11 (2026-12-19): se transcriben las esquinas de la figura
+    (verticales discontinuas en w=1 subida, w=3 y w=9 bajadas) y el nivel 2/27;
+    el motor construye H de fase minima y despeja G de la formula de Black.
     """
-    tg = TransferFunctionS(num=[2.0, 2.0], den=[1.0, 10.0, 25.0])
-    th = TransferFunctionS(num=[2.0, 2.0], den=[1.0, 12.0, 27.0])
-    for s in (0j, 1j, 10j, complex(2.0, 3.0)):
-        g = tg.evaluate_s(s)
-        assert g / (1.0 + g) == pytest.approx(th.evaluate_s(s), rel=1e-9, abs=1e-12)
+    H = TransferFunctionS.from_straight_line_magnitude(low_gain=2.0 / 27.0, zero_corners=[1.0],
+                                                       pole_corners=[3.0, 9.0])
+    G = open_loop_from_closed_loop(H)
+    assert list(G.num) == pytest.approx([2.0, 2.0])
+    assert list(G.den) == pytest.approx([1.0, 10.0, 25.0])
 
 
 def test_es122_mit_s10_q5_fourier_inversa():
-    """MIT 6.003 Spring 2010 Q5: |X(e^{jO})|=|sin(O/2)| con la fase de la
-    figura. Oficial: X(e^{jO})=-j*sin(O/2)*e^{-jO/2}=(e^{-jO}-1)/2, luego
-    x[n]=-0.5 delta[n]+0.5 delta[n-1]. Se aserta el modulo DFT en bins.
+    """MIT 6.003 Spring 2010 Q5 (final): |X(e^{jW})| = |sin(W/2)| y el angulo
+    dibujado (en 0<W<2pi recta desde -pi/2 con pendiente -1/2, envuelta).
+    Oficial: x[0] = -1/2, x[1] = 1/2, 0 en otro caso.
+
+    Regla 11 (2026-12-19): el test transcribe ambas graficas en un periodo
+    [0, 2pi); el motor hace la DTFT inversa.
     """
-    sp = compute_spectrum(_sig([-0.5, 0.5]), N=1024)
-    for k in (0, 128, 256, 512, 768):
-        Om = 2.0 * math.pi * k / 1024.0
-        assert sp.magnitudes[k] == pytest.approx(abs(math.sin(Om / 2.0)), abs=1e-9)
+    x = inverse_dtft_polar(lambda w: abs(math.sin(w / 2.0)), lambda w: -math.pi / 2.0 - w / 2.0,
+                           n_values=range(-4, 6))
+    for n, v in x.items():
+        expected = {0: -0.5, 1: 0.5}.get(n, 0.0)
+        assert v.real == pytest.approx(expected, abs=1e-9)
+        assert abs(v.imag) < 1e-9
 
 
 def test_es123_mit_f09_q1_estabilidad_feedback():

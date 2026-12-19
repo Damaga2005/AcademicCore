@@ -188,19 +188,23 @@ def test_es143a_por_fotogramas_de_la_animacion():
 
 
 def test_es144_utaustin_f23_p4_polocero():
-    """UT Austin EE313 Fall 2023 P4: senal 1-3 Hz, fs=20 Hz, fc=2 Hz.
-    Oficial: ceros en z=1 (0 Hz) y z=-1 (pi rad/sample); polos 0.9 e^{+-j pi/5}
-    (pi/5 = 2pi*2/20). Se asertan ceros/polos del TFZ construido desde el
-    enunciado y H(1)=H(-1)=0.
+    """UT Austin EE313 Final Fall 2023 P4 (Appendix M M-95, users.ece.utexas.edu
+    /~bevans): filtro IIR de 2.o orden BIBO estable; fs = 20 Hz, banda de paso
+    1-3 Hz con centro fc = 2 Hz, perturbaciones en DC y en 4-10 Hz.
+    Oficial: polos 0.9 e^{+-j pi/5} (radio "cerca pero dentro" del circulo:
+    0.9 es eleccion de diseno), ceros en z = 1 (0 Hz) y z = -1 (10 Hz).
+
+    Regla 11 (2026-12-19): el test transcribe fs, fc y las bandas eliminadas
+    (DC como [0, 0] y 4-10 Hz); el motor coloca polos y ceros. El radio 0.9
+    no se deduce del enunciado (parametro libre): queda como subpregunta.
     """
-    tf = TransferFunctionZ(b=[1.0, 0.0, -1.0], a=[1.0, -1.8 * math.cos(math.pi / 5.0), 0.81])
+    tf = TransferFunctionZ.second_order_bandpass_iir(fs_hz=20.0, center_hz=2.0,
+                                                     stopbands_hz=[(0.0, 0.0), (4.0, 10.0)])
     zeros = sorted(z.real for z in tf.zeros())
     assert zeros == pytest.approx([-1.0, 1.0], abs=1e-9)
     for p in tf.poles():
-        assert abs(abs(p) - 0.9) < 1e-9
         assert abs(abs(cmath.phase(p)) - math.pi / 5.0) < 1e-9
-    assert tf.evaluate_z(1.0 + 0j) == pytest.approx(0.0j, abs=1e-12)
-    assert tf.evaluate_z(-1.0 + 0j) == pytest.approx(0.0j, abs=1e-12)
+    assert tf.is_stable is True
 
 
 def test_es145_utaustin_f24_p1_clasificacion():
@@ -439,17 +443,26 @@ def test_es159_kit_ws1920_a1g_y2_0():
 
 
 def test_es160_kit_ws1920_a2_g1_polos():
-    """KIT WS19-20 Aufgabe 2a-d: G1(s)=3/(s^2+3s+7) (del espacio de estados dado;
-    sin ceros), polos -3/2 +- j sqrt(19)/2, G1(0)=3/7, Tiefpass, estable,
-    g(0+)=0 (denominador de orden 2 mayor). Se asertan polos y G1(0) del motor.
+    """KIT WS19-20 (Klausur 11-2-2020, IIIT, con Musterloesung; espejo
+    pasta.place) Aufgabe 2a-e: S1 dado en espacio de estados
+    A=[[1, -11/3], [3, -4]], B=[1, 0]^T, C=[0, 1], D=0.
+    Oficial: G1(s)=3/(s^2+3s+7), sin ceros, polos -3/2 +- j sqrt(19)/2,
+    G1(0)=3/7 (Tiefpass), estable, g(0+)=0.
+
+    Regla 11 (2026-12-19): el test transcribe las matrices del enunciado; el
+    motor calcula G1 = C(sI-A)^-1 B + D. g(0+) por fracciones simples.
     """
-    tf = TransferFunctionS(num=[3.0], den=[1.0, 3.0, 7.0])
+    tf = TransferFunctionS.from_state_space(A=[[1.0, -11.0 / 3.0], [3.0, -4.0]], B=[1.0, 0.0],
+                                            C=[0.0, 1.0], D=0.0)
+    assert list(tf.num) == pytest.approx([3.0])
+    assert list(tf.den) == pytest.approx([1.0, 3.0, 7.0])
     assert tf.zeros() == []
     poles = sorted(tf.poles(), key=lambda p: p.imag)
     assert poles[0] == pytest.approx(complex(-1.5, -math.sqrt(19.0) / 2.0), abs=1e-9)
     assert poles[1] == pytest.approx(complex(-1.5, math.sqrt(19.0) / 2.0), abs=1e-9)
     assert tf.evaluate_s(0j) == pytest.approx(complex(3.0 / 7.0, 0.0))
     assert tf.is_stable is True
+    assert tf.inverse_laplace_at(0.0) == pytest.approx(0.0, abs=1e-12)
 
 
 def test_es161_kit_ws1920_a2_g2_polos_ceros():

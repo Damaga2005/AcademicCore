@@ -2,19 +2,19 @@
 
 Generado por `python tools/signals_regla11_audit.py --write`. Heurística sintáctica: ver el docstring de la herramienta para qué señala y sus límites. Una señal es una pista para revisar a mano, no una condena; la ausencia de señales no prueba el cumplimiento.
 
-Totales: 165 pruebas en los ficheros de examen; 68 con señales graves; 68 de ellas revisadas a mano.
+Totales: 165 pruebas en los ficheros de examen; 67 con señales graves; 67 de ellas revisadas a mano.
 
-Veredictos a mano (señaladas + vistas al leer): cumple: 129, no soportado: 11, excluido: 25, discrepancia: 0, parcial: 0, derivado: 0, sin motor: 0.
+Veredictos a mano (señaladas + vistas al leer): cumple: 135, no soportado: 5, excluido: 25, discrepancia: 0, parcial: 0, derivado: 0, sin motor: 0.
 
-Conteo de la regla 11: en ámbito 140 pruebas (excluidas con motivo: 25); resueltas por el motor y coincidentes con la oficial («cumple»): 129; discrepantes: 0; no soportadas (prueba entera): 11; subpreguntas no soportadas quitadas de pruebas «cumple»: 14; estados heredados sin cerrar («parcial», «derivado», «sin motor»): 0. Solo «cumple» cuenta como resuelto por el motor.
+Conteo de la regla 11: en ámbito 140 pruebas (excluidas con motivo: 25); resueltas por el motor y coincidentes con la oficial («cumple»): 135; discrepantes: 0; no soportadas (prueba entera): 5; subpreguntas no soportadas quitadas de pruebas «cumple»: 15; estados heredados sin cerrar («parcial», «derivado», «sin motor»): 0. Solo «cumple» cuenta como resuelto por el motor.
 
 Pruebas sin señales y sin revisión a mano: 0 (no auditadas a mano: su cumplimiento NO está verificado).
 
 | Fichero | Pruebas | Con señales graves | Revisadas | Señales por fórmula (informativas) |
 |---|---|---|---|---|
 | `test_signals_exam_acceptance.py` | 24 | 6 | 6 | 5 |
-| `test_signals_exam_global.py` | 27 | 13 | 13 | 17 |
-| `test_signals_exam_global2.py` | 36 | 17 | 17 | 21 |
+| `test_signals_exam_global.py` | 27 | 11 | 11 | 17 |
+| `test_signals_exam_global2.py` | 36 | 18 | 18 | 21 |
 | `test_signals_exam_group_delay_detection.py` | 9 | 1 | 1 | 0 |
 | `test_signals_exam_tanda1.py` | 22 | 9 | 9 | 13 |
 | `test_signals_exam_tanda2.py` | 24 | 9 | 9 | 12 |
@@ -30,36 +30,35 @@ Pruebas sin señales y sin revisión a mano: 0 (no auditadas a mano: su cumplimi
 | `test_signals_exam_acceptance.py` | `test_es14_exam_2022_cascade_delay_exponential_convolution` | búsqueda | 533 | excluido: solución oficial no localizada: la forma cerrada no se puede atribuir a la fuente |
 | `test_signals_exam_acceptance.py` | `test_es18_exam_2023_12_20_radar_pulse_compression` | dato calculado | 640 | no soportado: el motor no produce lo pedido desde el enunciado: recibida sintetizada con D y alfa de la respuesta |
 | `test_signals_exam_acceptance.py` | `test_es20_exam_solucions_p3_sst_dtmf_tone_separation_and_power` | sin motor | 682 | cumple: par de tonos de la tecla 6 por DTMF_KEYPAD |
-| `test_signals_exam_global.py` | `test_es111_tudelft_q3_dsf_exp_y_parseval` | búsqueda, dato calculado | 87, 89, 90, 91, 93, 94 | cumple: c_k y Px por FourierSeriesAnalyzer (total_power_parseval) |
-| `test_signals_exam_global.py` | `test_es114_tudelft_q6_polos_realizacion` | dato calculado | 142 | cumple: esperado = raíces cerradas (errata oficial documentada); conclusión «inestable» oficial |
-| `test_signals_exam_global.py` | `test_es116_mit_f11_q2_rango_K_estable` | dato calculado | 170 | no soportado: H(z) tomada de la solución (el diagrama de bloques no se transcribe al motor); rango de K por muestreo |
-| `test_signals_exam_global.py` | `test_es118_mit_f11_q6_filtro_delta_menos_delta3` | dato calculado | 196 | cumple: |H| oficial 2|sin(3Ω/2)| en puntos; lectura con response_at_omega |
-| `test_signals_exam_global.py` | `test_es121_mit_s10_q4_feedback_G` | cuenta sobre la salida | 239 | no soportado: el motor no produce lo pedido desde el enunciado: G es la respuesta oficial; la identidad de Black la calcula el test |
-| `test_signals_exam_global.py` | `test_es122_mit_s10_q5_fourier_inversa` | dato calculado | 249 | no soportado: el motor no produce lo pedido desde el enunciado: la entrada es la x[n] de la respuesta; se comprueba el módulo del enunciado |
-| `test_signals_exam_global.py` | `test_es124_stanford2006_q1_operador_promedio` | dato calculado | 284 | excluido: solución oficial simbólica; la instancia numérica la elige la prueba: instancia f=cos, h=0.25 y núcleo elegidos por el test |
-| `test_signals_exam_global.py` | `test_es125_stanford2006_q2_energia_muestreo` | dato calculado | 298 | excluido: solución oficial simbólica; la instancia numérica la elige la prueba: instancia g=sinc elegida; muestras sinc(n) calculadas en el test |
-| `test_signals_exam_global.py` | `test_es126_eth_p1_tono_por_recursivo` | búsqueda, dato calculado | 314, 316, 320 | cumple: a=-√3/3 es dato; el bucle solo compara muestras con la salida oficial |
-| `test_signals_exam_global.py` | `test_es127_eth_p2_muestreo_periodo_dft` | dato calculado | 334, 335 | cumple: Ts por nyquist_max_period_s, N0 por fundamental_period_samples, x[n] por dfs_synthesis |
-| `test_signals_exam_global.py` | `test_es132_gate_q16_polos_estable_causal` | dato calculado | 412 | cumple: coeficientes 5/6, 1/6, 1/3 transcritos del enunciado |
-| `test_signals_exam_global.py` | `test_es134_gate_q46_ancho_99pct_energia` | dato calculado | 447 | cumple: B por energy_bandwidth_hz dentro del intervalo oficial (migrado) |
-| `test_signals_exam_global.py` | `test_es135_gate_q58_ortogonalidad` | cuenta sobre la salida, dato calculado | 460, 466 | excluido: solución oficial simbólica; la instancia numérica la elige la prueba: instancia n=1 elegida (oficial simbólico en n); producto interno por polarización en el test |
+| `test_signals_exam_global.py` | `test_es111_tudelft_q3_dsf_exp_y_parseval` | búsqueda, dato calculado | 97, 99, 100, 101, 103, 104 | cumple: c_k y Px por FourierSeriesAnalyzer (total_power_parseval) |
+| `test_signals_exam_global.py` | `test_es114_tudelft_q6_polos_realizacion` | dato calculado | 152 | cumple: esperado = raíces cerradas (errata oficial documentada); conclusión «inestable» oficial |
+| `test_signals_exam_global.py` | `test_es118_mit_f11_q6_filtro_delta_menos_delta3` | dato calculado | 218 | cumple: |H| oficial 2|sin(3Ω/2)| en puntos; lectura con response_at_omega |
+| `test_signals_exam_global.py` | `test_es121_mit_s10_q4_feedback_G` | dato calculado | 261 | cumple: H por from_straight_line_magnitude (esquinas 1, 3, 9 y 2/27 de la figura; fase mínima), G por open_loop_from_closed_loop; coincide con la 1.ª de las 4 soluciones oficiales |
+| `test_signals_exam_global.py` | `test_es124_stanford2006_q1_operador_promedio` | dato calculado | 315 | excluido: solución oficial simbólica; la instancia numérica la elige la prueba: instancia f=cos, h=0.25 y núcleo elegidos por el test |
+| `test_signals_exam_global.py` | `test_es125_stanford2006_q2_energia_muestreo` | dato calculado | 329 | excluido: solución oficial simbólica; la instancia numérica la elige la prueba: instancia g=sinc elegida; muestras sinc(n) calculadas en el test |
+| `test_signals_exam_global.py` | `test_es126_eth_p1_tono_por_recursivo` | búsqueda, dato calculado | 345, 347, 351 | cumple: a=-√3/3 es dato; el bucle solo compara muestras con la salida oficial |
+| `test_signals_exam_global.py` | `test_es127_eth_p2_muestreo_periodo_dft` | dato calculado | 365, 366 | cumple: Ts por nyquist_max_period_s, N0 por fundamental_period_samples, x[n] por dfs_synthesis |
+| `test_signals_exam_global.py` | `test_es132_gate_q16_polos_estable_causal` | dato calculado | 443 | cumple: coeficientes 5/6, 1/6, 1/3 transcritos del enunciado |
+| `test_signals_exam_global.py` | `test_es134_gate_q46_ancho_99pct_energia` | dato calculado | 478 | cumple: B por energy_bandwidth_hz dentro del intervalo oficial (migrado) |
+| `test_signals_exam_global.py` | `test_es135_gate_q58_ortogonalidad` | cuenta sobre la salida, dato calculado | 491, 497 | excluido: solución oficial simbólica; la instancia numérica la elige la prueba: instancia n=1 elegida (oficial simbólico en n); producto interno por polarización en el test |
 | `test_signals_exam_global2.py` | `test_es138_berkeley_sp21_p2_clasificacion` | dato calculado | 91 | cumple: delta transcrita; el verificador del motor clasifica |
 | `test_signals_exam_global2.py` | `test_es139_berkeley_sp21_p43_dsf_diente_sierra` | dato calculado | 101 | cumple: t mod 2 transcribe la periodicidad del enunciado |
 | `test_signals_exam_global2.py` | `test_es140_berkeley_sp21_p46_pesos_armonicos` | dato calculado | 120, 123 | cumple: through_impulse_train + ft_impulse_weight |
 | `test_signals_exam_global2.py` | `test_es141_berkeley_sp21_p42_eco_magnitud` | dato calculado | 134 | cumple: eco continuo por delta_train_response |
 | `test_signals_exam_global2.py` | `test_es143_utaustin_f24_p2_convoluciones` | dato calculado | 164 | cumple: h=[1,1,1,1] transcrita |
-| `test_signals_exam_global2.py` | `test_es144_utaustin_f23_p4_polocero` | dato calculado | 196, 201, 202, 203 | no soportado: el motor no produce lo pedido desde el enunciado: el denominador se construye con los polos de la respuesta |
-| `test_signals_exam_global2.py` | `test_es146_utaustin_f24_p6_cubo_espectral` | dato calculado | 232 | cumple: power_law + analyze_signal (amplitudes independientes de w0) |
-| `test_signals_exam_global2.py` | `test_es149_ntnu08_p2_respuesta_impulsional` | búsqueda, dato calculado | 275, 277 | cumple: coeficientes 5/6, 1/6 transcritos; bucle solo compara |
-| `test_signals_exam_global2.py` | `test_es150_ntnu08_p2d_p4a_autocorrelacion_prediccion` | dato calculado | 286 | cumple: a por levinson_durbin sobre r del motor (migrado) |
-| `test_signals_exam_global2.py` | `test_es154_purdue_f19_p4def_areas` | cuenta sobre la salida | 359, 363 | excluido: sin solución oficial utilizable: esperado por oráculo (oficial ilegible, clase ES-153); área DFT[0]·dt en el test |
-| `test_signals_exam_global2.py` | `test_es155_purdue_f19_p4gh_sinc_energia` | dato calculado | 376 | excluido: sin solución oficial utilizable: esperado por oráculo (oficial ilegible); se mide x, no y |
-| `test_signals_exam_global2.py` | `test_es156_purdue_f19_p2a_dirichlet_muestreo` | dato calculado | 390, 392, 393 | excluido: sin solución oficial utilizable: esperado por oráculo DTFT (oficial ilegible, clase ES-153) |
-| `test_signals_exam_global2.py` | `test_es159_kit_ws1920_a1g_y2_0` | dato calculado | 437 | cumple: Y2(0) por Signal.integral (migrado) |
-| `test_signals_exam_global2.py` | `test_es161_kit_ws1920_a2_g2_polos_ceros` | dato calculado | 465 | cumple: ceros cerrados oficiales |
-| `test_signals_exam_global2.py` | `test_es164_meiji2024_q1f_coeficientes` | dato calculado | 517, 519 | cumple: f en [-π,π) transcrita; t_start del analizador (migrado) |
-| `test_signals_exam_global2.py` | `test_es165_meiji2024_q1g_coeficientes_gibbs` | dato calculado | 536, 538, 543 | cumple: c_k por el analizador; salto por periodic_extension_jump |
-| `test_signals_exam_global2.py` | `test_es168_liu2025_p5_sensibilidad` | cuenta sobre la salida | 595 | excluido: solución oficial simbólica en K; la instancia K=2 la elige la prueba |
+| `test_signals_exam_global2.py` | `test_es144_utaustin_f23_p4_polocero` | dato calculado | 206 | cumple: polos y ceros por second_order_bandpass_iir desde fs, fc y las bandas eliminadas |
+| `test_signals_exam_global2.py` | `test_es146_utaustin_f24_p6_cubo_espectral` | dato calculado | 236 | cumple: power_law + analyze_signal (amplitudes independientes de w0) |
+| `test_signals_exam_global2.py` | `test_es149_ntnu08_p2_respuesta_impulsional` | búsqueda, dato calculado | 279, 281 | cumple: coeficientes 5/6, 1/6 transcritos; bucle solo compara |
+| `test_signals_exam_global2.py` | `test_es150_ntnu08_p2d_p4a_autocorrelacion_prediccion` | dato calculado | 290 | cumple: a por levinson_durbin sobre r del motor (migrado) |
+| `test_signals_exam_global2.py` | `test_es154_purdue_f19_p4def_areas` | cuenta sobre la salida | 363, 367 | excluido: sin solución oficial utilizable: esperado por oráculo (oficial ilegible, clase ES-153); área DFT[0]·dt en el test |
+| `test_signals_exam_global2.py` | `test_es155_purdue_f19_p4gh_sinc_energia` | dato calculado | 380 | excluido: sin solución oficial utilizable: esperado por oráculo (oficial ilegible); se mide x, no y |
+| `test_signals_exam_global2.py` | `test_es156_purdue_f19_p2a_dirichlet_muestreo` | dato calculado | 394, 396, 397 | excluido: sin solución oficial utilizable: esperado por oráculo DTFT (oficial ilegible, clase ES-153) |
+| `test_signals_exam_global2.py` | `test_es159_kit_ws1920_a1g_y2_0` | dato calculado | 441 | cumple: Y2(0) por Signal.integral (migrado) |
+| `test_signals_exam_global2.py` | `test_es160_kit_ws1920_a2_g1_polos` | dato calculado | 455 | cumple: G1 por from_state_space con las matrices del enunciado (Klausur WS19-20 A2) |
+| `test_signals_exam_global2.py` | `test_es161_kit_ws1920_a2_g2_polos_ceros` | dato calculado | 478 | cumple: ceros cerrados oficiales |
+| `test_signals_exam_global2.py` | `test_es164_meiji2024_q1f_coeficientes` | dato calculado | 530, 532 | cumple: f en [-π,π) transcrita; t_start del analizador (migrado) |
+| `test_signals_exam_global2.py` | `test_es165_meiji2024_q1g_coeficientes_gibbs` | dato calculado | 549, 551, 556 | cumple: c_k por el analizador; salto por periodic_extension_jump |
+| `test_signals_exam_global2.py` | `test_es168_liu2025_p5_sensibilidad` | cuenta sobre la salida | 608 | excluido: solución oficial simbólica en K; la instancia K=2 la elige la prueba |
 | `test_signals_exam_group_delay_detection.py` | `test_es173_mit6341_ps2_2b_retardo_constante_entero_sin_ser_retardo_puro` | cuenta sobre la salida | 55 | cumple: max−min comprueba la constancia oficial |
 | `test_signals_exam_tanda1.py` | `test_es41_final_2025_reverberator_errata_en_apartado_7` | dato calculado | 86 | cumple: 15+2/1.8 es el valor oficial corregido (errata documentada) |
 | `test_signals_exam_tanda1.py` | `test_es42_final_2025_rectificador_puerta_y_potencias` | dato calculado | 109 | cumple: half_wave_rectify, average_power, fundamental_period; puerta centrada con su Ty |
@@ -119,9 +118,11 @@ Pruebas sin señales y sin revisión a mano: 0 (no auditadas a mano: su cumplimi
 | `test_signals_exam_global.py` | `test_es112_tudelft_q2_polos_laplace_inversas` | cumple: antitransformadas por inverse_laplace_at (fracciones simples) |
 | `test_signals_exam_global.py` | `test_es113_tudelft_q4_autocorrelacion_y_H` | cumple: r[n] y H(0), H(π) por el motor (Q4b/c fuera, parciales) |
 | `test_signals_exam_global.py` | `test_es115_mit_f11_q1_z_transform` | excluido: solución oficial simbólica; la instancia numérica la elige la prueba: instancia a=0.5 elegida por el test (enunciado simbólico) |
-| `test_signals_exam_global.py` | `test_es117_mit_f11_q4a_sistema_G` | no soportado: el motor no produce lo pedido desde el enunciado: G(s) es la respuesta identificada del Bode |
+| `test_signals_exam_global.py` | `test_es116_mit_f11_q2_rango_K_estable` | cumple: diagrama transcrito con z_delay/z_gain/z_feedback_loop; K>4.5 por z_stable_gain_intervals (exacto, intervalo no acotado) |
+| `test_signals_exam_global.py` | `test_es117_mit_f11_q4a_sistema_G` | cumple: G por bandpass_from_bode_reading (puntos de la figura oficial), g(t) por inverse_laplace_at, H con K=81 por feedback |
 | `test_signals_exam_global.py` | `test_es119_mit_s10_q1_z_escalonada` | excluido: solución oficial simbólica; la instancia numérica la elige la prueba: instancia alpha=0.5 elegida por el test |
 | `test_signals_exam_global.py` | `test_es120_mit_s10_q2_diseno_ct` | cumple: H(s) sintetizada por bandpass_from_asymptotes desde los datos del enunciado (4, 100, w=5, 50) |
+| `test_signals_exam_global.py` | `test_es122_mit_s10_q5_fourier_inversa` | cumple: x[n] por inverse_dtft_polar desde |X| y el ángulo dibujados en un periodo |
 | `test_signals_exam_global.py` | `test_es123_mit_f09_q1_estabilidad_feedback` | cumple: H por feedback(K) y rango por stable_gain_intervals |
 | `test_signals_exam_global.py` | `test_es128_eth_p5_fir_psd` | cumple: b0, b1 por ma1_spectral_factors con H(π)=1 |
 | `test_signals_exam_global.py` | `test_es129_eth_p6_clasificacion_sistemas` | cumple: sistemas discretos del enunciado; clasifica el verificador |
@@ -140,7 +141,6 @@ Pruebas sin señales y sin revisión a mano: 0 (no auditadas a mano: su cumplimi
 | `test_signals_exam_global2.py` | `test_es153_purdue_f19_p4abc_energias` | excluido: sin solución oficial utilizable: esperado por oráculo Parseval: la solución oficial es ilegible |
 | `test_signals_exam_global2.py` | `test_es157_tuberlin_2013_dft_102` | cumple: magnitudes oficiales; signo de la oficial incoherente con su definición (errata documentada) |
 | `test_signals_exam_global2.py` | `test_es158_kit_ws1920_a1_periodo_fundamental` | cumple: T=1/2 por fundamental_period_samples (migrado) |
-| `test_signals_exam_global2.py` | `test_es160_kit_ws1920_a2_g1_polos` | no soportado: G1 tomada de la solución: las matrices del espacio de estados no están transcritas |
 | `test_signals_exam_global2.py` | `test_es162_ilmenau_a4_potencias_parseval` | cumple: fourier_series_t desde C(k); potencias, rms, peak_power y power_in_band del motor |
 | `test_signals_exam_global2.py` | `test_es163_ilmenau_a6_periodicidad_gcd` | cumple: f0 y T por common_fundamental_hz (migrado) |
 | `test_signals_exam_global2.py` | `test_es166_liu2026_p1a_primera_orden` | cumple: G identificada por first_order_from_step |
@@ -207,6 +207,7 @@ Quitadas de la prueba porque el motor no las produce desde el enunciado transcri
 | `test_es123_mit_f09_q1_estabilidad_feedback` | ES-123 Q1a: respuesta y1=(1−2t)e^{−t}u(t) (entrada no transcrita) |
 | `test_es133_gate_q37_q43_antisimetria_energia` | ES-133 Q37: a_{2m}=0 para toda x antisimétrica (propiedad simbólica; una instancia no la valida) |
 | `test_es13_exam_2022_exponential_channel_effective_duration_and_delay` | ES-13: retardo T=250 s (la señal recibida no está transcrita) |
+| `test_es144_utaustin_f23_p4_polocero` | ES-144: radio 0.9 de los polos (elección de diseño de la solución, no deducible del enunciado) |
 | `test_es19_exam_2020_01_10_final_musical_tremolo_am` | ES-19: linealidad/variancia del trémolo y bandas laterales 390/410 Hz (α, β no transcritos) |
 | `test_es20_exam_solucions_p3_sst_dtmf_tone_separation_and_power` | ES-20: filtro separador y potencia media (amplitudes no localizadas en la fuente) |
 | `test_es24_exam_final_2025_fdm_three_carrier_channel_allocation` | ES-24: portadoras concretas 50/60/70 kHz (elección de la solución) |

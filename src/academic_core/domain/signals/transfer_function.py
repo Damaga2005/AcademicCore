@@ -681,6 +681,84 @@ class TransferFunctionZ:
         )
 
     @classmethod
+    def from_frequency_placement(cls, fs_hz: float, pole_freqs_hz: Sequence[float] = (),
+                                 zero_freqs_hz: Sequence[float] = (),
+                                 pole_radius: float = 0.9) -> "TransferFunctionZ":
+        """Pole-zero placement design from frequencies in Hz (real-coefficient H(z)).
+
+        Each zero frequency f puts zeros on the unit circle at angle w = 2 pi f / fs
+        (a conjugate pair, or a single real zero at z = 1 for f = 0 and z = -1 for
+        f = fs/2) to null that band; each pole frequency puts poles at
+        ``pole_radius`` * e^{+-jw} (0 < r < 1 for BIBO stability) to pass it.
+        ``pole_radius`` is a free design parameter, not deduced from the data.
+        """
+        fs = _finite_frequency(fs_hz, "fs_hz")
+        r = _finite_frequency(pole_radius, "pole_radius")
+        if fs <= 0.0:
+            raise SignalsError(SignalsStatus.INVALID, "fs_hz must be > 0")
+        if not 0.0 < r < 1.0:
+            raise SignalsError(SignalsStatus.INVALID, "pole_radius must be in (0, 1) for a stable design")
+
+        def factor(f: float, radius: float) -> List[float]:
+            f = _finite_frequency(f, "frequency")
+            if not 0.0 <= f <= fs / 2.0:
+                raise SignalsError(SignalsStatus.INVALID, "frequencies must lie in [0, fs/2]")
+            if f == 0.0:
+                return [1.0, -radius]
+            if f == fs / 2.0:
+                return [1.0, radius]
+            w = 2.0 * math.pi * f / fs
+            return [1.0, -2.0 * radius * math.cos(w), radius * radius]
+
+        b: List[float] = [1.0]
+        a: List[float] = [1.0]
+        for f in zero_freqs_hz:
+            b = _poly_mul_asc(b, factor(f, 1.0))
+        for f in pole_freqs_hz:
+            a = _poly_mul_asc(a, factor(f, r))
+        return cls(b=b, a=a, fm_hz=fs)
+
+    @classmethod
+    def second_order_bandpass_iir(cls, fs_hz: float, center_hz: float,
+                                  stopbands_hz: Sequence[Tuple[float, float]],
+                                  pole_radius: float = 0.9) -> "TransferFunctionZ":
+        """Second-order real IIR band-pass by pole-zero placement from band edges.
+
+        Poles: r e^{+-j w_c}, w_c = 2 pi center/fs.  Zeros (two in total, real
+        coefficients): a stopband containing 0 Hz gets the real zero z = 1, one
+        containing fs/2 the real zero z = -1, and any other stopband needs a
+        conjugate pair on the unit circle at its centre.  Raises when the stopbands
+        need more than two zeros (a second-order filter cannot null them all).
+        ``pole_radius`` is a free design parameter (0 < r < 1).
+        """
+        fs = _finite_frequency(fs_hz, "fs_hz")
+        if fs <= 0.0:
+            raise SignalsError(SignalsStatus.INVALID, "fs_hz must be > 0")
+        zero_f: List[float] = []
+        used = 0
+        for lo_f, hi_f in stopbands_hz:
+            lo_f = _finite_frequency(lo_f, "stopband edge")
+            hi_f = _finite_frequency(hi_f, "stopband edge")
+            if not 0.0 <= lo_f <= hi_f <= fs / 2.0:
+                raise SignalsError(SignalsStatus.INVALID, "stopbands must satisfy 0 <= lo <= hi <= fs/2")
+            if lo_f == 0.0:
+                zero_f.append(0.0)
+                used += 1
+            elif hi_f == fs / 2.0:
+                zero_f.append(fs / 2.0)
+                used += 1
+            else:
+                zero_f.append(0.5 * (lo_f + hi_f))
+                used += 2
+        if used > 2:
+            raise SignalsError(SignalsStatus.NOT_FOUND,
+                               "these stopbands need more than two zeros: not a second-order design")
+        c = _finite_frequency(center_hz, "center_hz")
+        if not 0.0 < c < fs / 2.0:
+            raise SignalsError(SignalsStatus.INVALID, "center_hz must lie in (0, fs/2)")
+        return cls.from_frequency_placement(fs, [c], zero_f, pole_radius)
+
+    @classmethod
     def from_difference_equation(cls, text: str, fm_hz: Optional[float] = None) -> "TransferFunctionZ":
         """Construye H(z) desde una ecuación en diferencias en texto (SS-2).
 
@@ -847,6 +925,95 @@ class TransferFunctionS:
                                "no stable K s/(s^2+a s+b) meets these asymptotes and |H(j omega_ref)|")
         a = math.sqrt(disc) / w0
         return cls(num=[k, 0.0], den=[1.0, a, b])
+
+    @classmethod
+    def bandpass_from_bode_reading(cls, low_point: Tuple[float, float], high_point: Tuple[float, float],
+                                   omega_ref: float, mag_at_ref: float) -> "TransferFunctionS":
+        """As :meth:`bandpass_from_asymptotes`, reading the asymptotes as points of a Bode plot.
+
+        ``low_point = (w1, m1)`` lies on the +1-slope asymptote (|H| = c0 w, so
+        c0 = m1/w1); ``high_point = (w2, m2)`` on the -1-slope one (|H| = ci/w, so
+        ci = m2 w2); ``(omega_ref, mag_at_ref)`` is a point of the true curve.
+        """
+        w1, m1 = (_finite_frequency(v, "low_point") for v in low_point)
+        w2, m2 = (_finite_frequency(v, "high_point") for v in high_point)
+        if w1 <= 0.0 or m1 <= 0.0 or w2 <= 0.0 or m2 <= 0.0:
+            raise SignalsError(SignalsStatus.INVALID, "Bode points must be positive")
+        return cls.bandpass_from_asymptotes(m1 / w1, m2 * w2, omega_ref, mag_at_ref)
+
+    @classmethod
+    def from_straight_line_magnitude(cls, low_gain: float, zero_corners: Sequence[float] = (),
+                                     pole_corners: Sequence[float] = ()) -> "TransferFunctionS":
+        """Minimum-phase H(s) from a straight-line |H| plot.
+
+        ``low_gain`` is the asymptotic magnitude as w -> 0 (> 0), each corner in
+        ``zero_corners`` raises the slope by +1 and each in ``pole_corners`` lowers
+        it by 1.  Assumes real LHP zeros/poles and positive DC gain (the plot fixes
+        only the magnitude; other sign/RHP choices give the same |H|):
+        H(s) = low_gain * prod(s/z + 1) / prod(s/p + 1).
+        """
+        g = _finite_frequency(low_gain, "low_gain")
+        if g <= 0.0:
+            raise SignalsError(SignalsStatus.INVALID, "low_gain must be > 0")
+        # multiply by (s/c + 1) in descending powers of s
+        num, den = [g], [1.0]
+        for z in zero_corners:
+            z = _finite_frequency(z, "zero corner")
+            if z <= 0.0:
+                raise SignalsError(SignalsStatus.INVALID, "corners must be > 0")
+            num = [a + b for a, b in zip([c / z for c in num] + [0.0], [0.0] + num)]
+        for p in pole_corners:
+            p = _finite_frequency(p, "pole corner")
+            if p <= 0.0:
+                raise SignalsError(SignalsStatus.INVALID, "corners must be > 0")
+            den = [a + b for a, b in zip([c / p for c in den] + [0.0], [0.0] + den)]
+        lead = den[0]
+        return cls(num=[c / lead for c in num], den=[c / lead for c in den])
+
+    @classmethod
+    def from_state_space(cls, A: Sequence[Sequence[float]], B: Sequence[float],
+                         C: Sequence[float], D: float = 0.0) -> "TransferFunctionS":
+        """SISO G(s) = C (sI - A)^-1 B + D from a state-space model.
+
+        Uses the Faddeev-LeVerrier recursion: det(sI - A) = sum c_k s^k and
+        adj(sI - A) = sum_{k=1..n} M_k s^(n-k), with M_1 = I,
+        M_k = A M_(k-1) + c_(n-k+1) I, c_(n-k) = -tr(A M_k)/k.  No pole-zero
+        cancellation is performed (the order stays n).
+        """
+        n = len(A)
+        if n == 0 or any(len(row) != n for row in A):
+            raise SignalsError(SignalsStatus.INVALID, "A must be a non-empty square matrix")
+        if len(B) != n or len(C) != n:
+            raise SignalsError(SignalsStatus.INVALID, "B and C must have n entries (SISO)")
+        Am = [[_finite_frequency(x, "A") for x in row] for row in A]
+        Bv = [_finite_frequency(x, "B") for x in B]
+        Cv = [_finite_frequency(x, "C") for x in C]
+        d = _finite_frequency(D, "D")
+
+        def matmul(X, Y):
+            return [[sum(X[i][k] * Y[k][j] for k in range(n)) for j in range(n)] for i in range(n)]
+
+        eye = [[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)]
+        c = [0.0] * (n + 1)  # c[k] multiplies s^k
+        c[n] = 1.0
+        Ms = []
+        M = eye
+        for k in range(1, n + 1):
+            if k > 1:
+                AM = matmul(Am, M)
+                M = [[AM[i][j] + (c[n - k + 1] if i == j else 0.0) for j in range(n)] for i in range(n)]
+            Ms.append(M)
+            AMk = matmul(Am, M)
+            c[n - k] = -sum(AMk[i][i] for i in range(n)) / k
+        den = [c[k] for k in range(n, -1, -1)]  # descending
+        num = [0.0] * (n + 1)
+        for k, Mk in enumerate(Ms, start=1):  # Mk multiplies s^(n-k)
+            val = sum(Cv[i] * sum(Mk[i][j] * Bv[j] for j in range(n)) for i in range(n))
+            num[k] += val  # index k in descending list <-> power n-k
+        num = [x + d * y for x, y in zip(num, den)]
+        while len(num) > 1 and abs(num[0]) < 1e-14:
+            num.pop(0)
+        return cls(num=num, den=den)
 
     @classmethod
     def first_order_from_gain_tau(cls, static_gain: float, tau: float) -> "TransferFunctionS":
