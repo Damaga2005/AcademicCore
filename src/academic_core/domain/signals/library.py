@@ -221,6 +221,52 @@ def cosine_t(
     )
 
 
+def square_wave_t(
+    A: float = 1.0,
+    T0: float = 1.0,
+    dt: float = 0.001,
+    duration: Optional[float] = None,
+    t_start: float = 0.0,
+    duty: float = 0.5,
+    bipolar: bool = True,
+) -> Signal:
+    """Periodic square wave of period T0: +A for 0 <= (t mod T0) < duty*T0, else -A (or 0 if not bipolar).
+
+    Samples falling exactly on a transition take the midpoint value (as the
+    Fourier series converges there). ``duration`` defaults to one period.
+    """
+    if T0 <= 0 or dt <= 0:
+        raise SignalsError(SignalsStatus.INVALID, "T0 and dt must be > 0")
+    if not (0.0 < duty < 1.0):
+        raise SignalsError(SignalsStatus.INVALID, "duty must lie in (0, 1)")
+    dur = T0 if duration is None else duration
+    if dur <= 0:
+        raise SignalsError(SignalsStatus.INVALID, "duration must be > 0")
+    count = int(round(dur / dt))
+    axis = Axis(origin=t_start, step=dt, count=count, unit="s")
+    high = float(A)
+    low = -float(A) if bipolar else 0.0
+    edge_tol = 1e-9 * T0
+    vals = []
+    for t in axis.points():
+        ph = math.fmod(t, T0)
+        if ph < 0:
+            ph += T0
+        if min(abs(ph), abs(ph - T0), abs(ph - duty * T0)) <= edge_tol:
+            vals.append(0.5 * (high + low))
+        elif ph < duty * T0:
+            vals.append(high)
+        else:
+            vals.append(low)
+    return Signal(
+        kind=SignalKind.ANALOG_MODEL,
+        axis=axis,
+        values=tuple(vals),
+        fm=1.0 / dt,
+        name=f"square({A}, T0={T0}, duty={duty})",
+    )
+
+
 def sine_t(
     A: float = 1.0,
     f: float = 100.0,

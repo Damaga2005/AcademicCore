@@ -16,10 +16,10 @@ import math
 import pytest
 
 from academic_core.application.signals_service import SignalsService as Svc
-from academic_core.domain.signals.conv import linear_conv_bounds
-from academic_core.domain.signals.library import Tone, cosine_n, sample_tones
+from academic_core.domain.signals.library import Tone, sample_tones
 from academic_core.domain.signals.lti import EchoFIR, ReverberatorIIR
 from academic_core.domain.signals.matched import (
+    delay_estimation_plan,
     auto_correlation,
     cross_correlation,
     estimate_channel_delay,
@@ -80,28 +80,30 @@ def test_es64_control_2018_sinusoide_enventanada_dft():
 def test_es65_control_2019_lectura_kg_frecuencias_amplitudes():
     """2on control 29-05-2019 Ej1d-f (solo se conserva la solucion; datos de la
     figura DFT con N=1000: picos k=200 |X|=100 y k=240 |X|=50; fm=500 Hz).
-    Oficial: f1=100 Hz, f2=120 Hz; L=50 mostres (T1=(L-1)/fm~=0.1 s);
-    A1=4, A2=2. El motor lee los tonos desde los datos de la figura.
+    Oficial: f1=100 Hz, f2=120 Hz; L=50 mostres; A1=4, A2=2.
+
+    Regla 11 (2026-12-19): sin ``L_hint`` (L=50 era la respuesta). Las
+    frecuencias solo dependen de k, N y fm y las da el motor; L y las amplitudes
+    necesitan datos de la figura que no estan transcritos (sin nulos): subpregunta
+    no soportada.
     """
-    inv = solve_inverse_spectrum(
-        N=1000, peaks=[(200, 100.0), (240, 50.0)], fm=500.0, L_hint=50
-    )
-    t1, t2 = inv.tones[0], inv.tones[1]
-    assert (t1.amplitude, t1.f_hz) == pytest.approx((4.0, 100.0))
-    assert (t2.amplitude, t2.f_hz) == pytest.approx((2.0, 120.0))
-    assert inv.L == 50
+    inv = solve_inverse_spectrum(N=1000, peaks=[(200, 100.0), (240, 50.0)], fm=500.0)
+    assert inv.tones[0].f_hz == pytest.approx(100.0)
+    assert inv.tones[1].f_hz == pytest.approx(120.0)
 
 
 def test_es66_control_2019_radar_n_minimo_y_muestreo():
     """2on control 29-05-2019 Ej2b/c/e/f: x(t) de 1 s y espectro hasta 1 kHz;
     retardo maximo 1 s. Oficial: fm>=2000 (se toma 2000); x: 2000 mostres,
-    y: 4000 mostres; Nmin=5999 para que la convolucion circular equivalga a la
-    lineal en la correlacion; t0 = posicion_del_maximo/2000.
-    (La estimacion del retardo en si ya esta en test_es02 de aceptacion.)
+    y: 4000 mostres; Nmin=5999.
+
+    Regla 11 (2026-12-19): fm, longitudes y Nmin los da el motor desde los datos
+    del enunciado (``delay_estimation_plan``); la prueba ya no deduce 2000/4000.
     """
-    assert linear_conv_bounds(0, 2000, 0, 4000) == (0, 5998, 5999)
-    assert Svc.check_sampling(f_max=1000.0, fm=2000.0).has_aliasing is False
-    assert Svc.check_sampling(f_max=1000.0, fm=1900.0).has_aliasing is True
+    plan = delay_estimation_plan(transmitted_duration_s=1.0, max_delay_s=1.0, bandwidth_hz=1000.0)
+    assert plan.fm_hz == pytest.approx(2000.0)
+    assert (plan.transmitted_samples, plan.received_samples) == (2000, 4000)
+    assert plan.min_dft_N == 5999
 
 
 # --------------------------------------------------------------- 2020-12-22
@@ -180,27 +182,24 @@ def test_es69_control_2021_05_reverberacion_sala():
 # --------------------------------------------------------------- 2021-12-21
 
 def test_es70_control_2021_12_edificio_identificacion():
-    """Segon control 21-12-2021 Ej1.1/1.5: fm=1 MHz, fi=i*100 kHz (i=piso),
-    Ai=10+5*l (l=+-1 puerta). Oficial: fxmax<=500 kHz -> P=5 -> 12 habitatges;
-    figura DFT N=2000 con picos k=397 |X|=150.267 y k=627 |X|=60.2532
-    (L=20): fa=198.5 kHz -> piso 2, Aa=15.03 -> puerta par (2-2);
-    fb=313.5 kHz -> piso 3, Ab=6.03 -> puerta senar (3-1).
-    Ej1.6: pico unico k=1000 |X|=400 -> 500 kHz (5o piso); amplitud oficial
-    Ac=20 (=15+5, ambos vecinos 5-1 y 5-2) usando el convenio de Nyquist
-    |X|=A*L. El motor devuelve A=2|X|/L=40 en el bin de Nyquist (no distingue
-    que las dos bandas laterales se solapan): discrepancia registrada; aqui
-    solo se aserta la frecuencia del tono.
+    """Segon control 21-12-2021 Ej1.5/1.6: fm=1 MHz, figura DFT N=2000 con picos
+    k=397 |X|=150.267 y k=627 |X|=60.2532 (L=20). Oficial: fa=198.5 kHz,
+    Aa=15.03; fb=313.5 kHz, Ab=6.03. Ej1.6: pico unico k=1000 -> 500 kHz.
+    (Amplitud oficial Ac=20 con el convenio de Nyquist |X|=A*L; el motor da
+    A=2|X|/L=40 en el bin de Nyquist: discrepancia registrada, no asertada.)
+
+    Regla 11 (2026-12-19): se quitaron las f_max de prueba (500/600 kHz) que
+    elegia la prueba. Ej1.1 (fxmax<=500 kHz -> P=5 pisos -> 12 habitatges) queda
+    como subpregunta no soportada.
     """
-    assert Svc.check_sampling(f_max=500000.0, fm=1000000.0).has_aliasing is False
-    assert Svc.check_sampling(f_max=600000.0, fm=1000000.0).has_aliasing is True
     inv = solve_inverse_spectrum(
         N=2000, peaks=[(397, 150.267), (627, 60.2532)], fm=1000000.0, L_hint=20
     )
     t1, t2 = inv.tones[0], inv.tones[1]
     assert t1.f_hz == pytest.approx(198500.0)
-    assert t1.amplitude == pytest.approx(15.0267, abs=1e-3)
+    assert t1.amplitude == pytest.approx(15.03, abs=5e-3)
     assert t2.f_hz == pytest.approx(313500.0)
-    assert t2.amplitude == pytest.approx(6.0253, abs=1e-3)
+    assert t2.amplitude == pytest.approx(6.03, abs=5e-3)
     inv6 = solve_inverse_spectrum(N=2000, peaks=[(1000, 400.0)], fm=1000000.0, L_hint=20)
     assert inv6.tones[0].f_hz == pytest.approx(500000.0)
 
@@ -310,25 +309,25 @@ def test_es74_control_2023g10_pulsos_correlacion_continua():
 
 def test_es75_control_2023g10_tren_triangular_y_lectura():
     """2on control G10 23-05-2023 Ej2: x(t)=suma 2Lambda((t-3kT)/(2T)), Tx=3T.
-    Oficial: ak=(4/3)sinc^2(2k/3); filtro en 2fx -> y(t)=2a2cos(2pi*2fx*t)
-    con a2=0.0570; r_yx(t)=|a2|^2 cos(2pi*2fx*t). Ej2.6 (figura DFT,
-    N=1500, fm=1200 Hz, picos k=0 |X|=268.65, k=76 |X|=49.6316):
-    fx=60.8 Hz; Lx=201 (268.65/a0 con a0=4/3); Tw=166.7 ms; T=5.5 ms.
+    Oficial: ak=(4/3)sinc^2(2k/3) (a0=4/3); a2=0.0570. Ej2.6 (figura DFT,
+    N=1500, fm=1200 Hz, pico k=76 |X|=49.6316): fx=60.8 Hz.
+    T = 1 s como unidad de tiempo (los ak no dependen de T).
+
+    Regla 11 (2026-12-19): la formula oficial de ak se evalua en k=1 como
+    transcripcion de la respuesta. Lx=201, Tw=166.7 ms y T=5.5 ms no los da el
+    motor (la prueba no los calcula): subpregunta no soportada.
     """
     def xfun(t):
         t = t % 3.0
-        # suma de dos triangulos solapados de base 2T=2 (T=1), altura 2
         def lam(u):
             return max(0.0, 1.0 - abs(u))
         return 2.0 * (lam(t / 2.0) + lam((t - 3.0) / 2.0) + lam((t + 3.0) / 2.0))
-
     c = _coeffs(3.0, xfun, 2)
     assert c[0] == pytest.approx(4.0 / 3.0, abs=6e-3)
-    assert abs(c[1]) == pytest.approx((4.0 / 3.0) * (math.sin(2.0 * math.pi / 3.0) / (2.0 * math.pi / 3.0)) ** 2, abs=6e-3)
+    oficial_a1 = (4.0 / 3.0) * (math.sin(2.0 * math.pi / 3.0) / (2.0 * math.pi / 3.0)) ** 2
+    assert abs(c[1]) == pytest.approx(oficial_a1, abs=6e-3)
     assert abs(c[2]) == pytest.approx(0.0570, abs=6e-3)
-    inv = solve_inverse_spectrum(
-        N=1500, peaks=[(76, 49.6316)], fm=1200.0
-    )
+    inv = solve_inverse_spectrum(N=1500, peaks=[(76, 49.6316)], fm=1200.0)
     assert inv.tones[0].f_hz == pytest.approx(60.8, abs=0.05)
 
 
@@ -480,27 +479,18 @@ def test_es81_segundo_parcial_2024_fir_eco20():
 
 
 def test_es82_segundo_parcial_2024_fdm_lectura_figura():
-    """Segon Parcial 18-12-2024 Ej1.5/6: figura DFT N=10000, fm=80 kHz tras
-    limitar Bxi=8 kHz; entradas cos(2pi*4000t)+cos(2pi*9000t) (el filtro
-    elimina 9 kHz). Picos: k=500 |Y|=300; k=2000,3000,4500,5500,7000,8000
-    |Y|=100; k=9500 |Y|=300. Oficial: L=100 (5o cero a k=0 desde k=500);
-    A=6 (de A/2*L=300), B=4 (de B/4*L=100), C=2 (de C/2*L=100).
-    El motor lee las frecuencias 4/16/36 kHz y las amplitudes de tono
-    6/2/2: la de B difiere por el factor 1/2 de la modulacion cos (el motor
-    no conoce la estructura del multiplexor); se aserta frecuencia y A, y
-    se registra B como parcial. L se cubre en ES-83 (2025, mismo metodo).
+    """Segon Parcial 18-12-2024 Ej1.5/6: figura DFT N=10000, fm=80 kHz.
+    Picos: k=500 |Y|=300; k=2000, 4500 |Y|=100. Oficial: tonos en 4/16/36 kHz;
+    L=100; A=6, B=4, C=2.
+
+    Regla 11 (2026-12-19): sin ``L_hint`` (L=100 era la respuesta). Las
+    frecuencias las da el motor; L (leida del 5.o cero, que el lector no
+    interpreta) y las amplitudes A, B, C quedan como subpregunta no soportada.
     """
-    inv = Svc.solve_inverse_spectrum(
-        N=10000, peaks=[(500, 300.0), (2000, 100.0), (4500, 100.0)],
-        fm=80000.0, L_hint=100,
-    ) if hasattr(Svc, "solve_inverse_spectrum") else None
-    if inv is None:
-        inv = solve_inverse_spectrum(
-            N=10000, peaks=[(500, 300.0), (2000, 100.0), (4500, 100.0)],
-            fm=80000.0, L_hint=100,
-        )
+    inv = solve_inverse_spectrum(
+        N=10000, peaks=[(500, 300.0), (2000, 100.0), (4500, 100.0)], fm=80000.0,
+    )
     assert inv.tones[0].f_hz == pytest.approx(4000.0)
-    assert inv.tones[0].amplitude == pytest.approx(6.0, abs=1e-6)
     assert inv.tones[1].f_hz == pytest.approx(16000.0)
     assert inv.tones[2].f_hz == pytest.approx(36000.0)
 

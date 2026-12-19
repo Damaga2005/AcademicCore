@@ -40,6 +40,28 @@ class SamplingVerdict:
     aliased_tones: List[Tuple[float, float]]  # (original_hz, apparent_hz)
 
 
+def nyquist_max_period_s(frequencies: Sequence[float], unit: str = "Hz") -> float:
+    """Largest sampling period without aliasing, Ts < 1 / (2 f_max) (strict bound).
+
+    ``frequencies`` are the tone frequencies of the statement, in Hz or, with
+    ``unit="rad/s"``, as the angular frequencies written in the cosines.
+    """
+    if unit not in ("Hz", "rad/s"):
+        raise SignalsError(SignalsStatus.INVALID, "unit must be 'Hz' or 'rad/s'")
+    fs = [abs(float(f)) for f in frequencies]
+    if not fs or not all(math.isfinite(f) for f in fs):
+        raise SignalsError(SignalsStatus.INVALID, "need finite frequencies")
+    f_max = max(fs) / (2.0 * math.pi) if unit == "rad/s" else max(fs)
+    if f_max <= 0.0:
+        raise SignalsError(SignalsStatus.INVALID, "a constant signal has no Nyquist bound")
+    return 1.0 / (2.0 * f_max)
+
+
+def nyquist_min_rate_hz(frequencies: Sequence[float], unit: str = "Hz") -> float:
+    """Minimum sampling rate 2 f_max (the bound the statements take as "fm >= 2 f_max")."""
+    return 1.0 / nyquist_max_period_s(frequencies, unit)
+
+
 def evaluate_sampling_nyquist(
     signal_frequencies: List[float], fm_hz: float
 ) -> SamplingVerdict:

@@ -22,13 +22,15 @@ from academic_core.domain.signals.conv_view import (
     continuous_convolution_rect_pulses,
     linear_convolve_discrete,
 )
-from academic_core.domain.signals.library import exponential_t, pulse_pL
+from academic_core.domain.signals.library import cosine_t, exponential_t, pulse_pL, rect_pulse_t
+from academic_core.domain.signals.memoryless_systems import signum
 from academic_core.domain.signals.lti import EchoFIR, ReverberatorIIR
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.signals.transfer_function import (
     FourierSeriesAnalyzer,
     TransferFunctionS,
     TransferFunctionZ,
+    delta_train_response,
 )
 
 
@@ -76,28 +78,34 @@ def test_es88_control2023_media_movil_tonos_y_trapecio():
     """1er control 24-03-2023 Ej1 (T=20 ms): h(t)=(1/T)Pi(t/T), H(f)=sinc(Tf),
     ceros en k*50 Hz (k!=0), H(0)=1, H(25)=0.6366, H(150)=0. Oficial Ej1.5:
     x=-2+4cos(2pi150t)+2sin(2pi25t) => y=-2+1.2732sin(2pi25t). Ej1.6:
-    x=5Pi((t-T)/(2T)) => trapecio 0/2.5/5/5/2.5/0 y energia Ey=0.833, Py=0.
-    Convolucion muestreada dt=1e-4 (error <=0.01, tolerancia 0.02).
+    x=5Pi((t-T)/(2T)) => trapecio 0/2.5/5/5/2.5/0 y energia Ey=0.833.
+
+    Regla 11 (2026-12-19): el nucleo lo genera el motor (``rect_pulse_t``), H(f)
+    sale de ``fourier_transform_at_hz`` y la salida del Ej1.5 de filtrar la serie
+    de x (``through_impulse_response``); la prueba ya no discretiza h ni escribe
+    y(t). Py=0 queda como subpregunta no soportada.
     """
     T = 0.02
-    dt = 0.0001
-
-    def xtone(t):
-        return -2.0 + 4.0 * math.cos(2.0 * math.pi * 150.0 * t) + 2.0 * math.sin(2.0 * math.pi * 25.0 * t)
-
-    x = _sig([xtone(i * dt) for i in range(4000)], step=dt, kind=SignalKind.ANALOG_MODEL)
-    h = _sig([1.0 / T] * 200, origin=-T / 2.0, step=dt, kind=SignalKind.ANALOG_MODEL)
-    y = x.convolve(h)
-    for t in (0.1, 0.1234, 0.2, 0.31):
-        exp = -2.0 + (4.0 / math.pi) * math.sin(2.0 * math.pi * 25.0 * t)
-        assert _at(y, t) == pytest.approx(exp, abs=0.02)
+    h = rect_pulse_t(A=1.0 / T, t0=0.0, T=T, dt=1e-5)
+    assert abs(h.fourier_transform_at_hz(0.0)) == pytest.approx(1.0, abs=1e-9)
+    assert abs(h.fourier_transform_at_hz(25.0)) == pytest.approx(0.6366, abs=1e-4)
+    for f in (50.0, 100.0, 150.0):
+        assert abs(h.fourier_transform_at_hz(f)) == pytest.approx(0.0, abs=1e-9)
+    xs = FourierSeriesAnalyzer(1.0 / 25.0).analyze_function(
+        lambda t: -2.0 + 4.0 * math.cos(2.0 * math.pi * 150.0 * t) + 2.0 * math.sin(2.0 * math.pi * 25.0 * t),
+        max_harmonic_K=6)
+    ys = xs.through_impulse_response(h)
+    assert ys.dc_component == pytest.approx(-2.0, abs=1e-9)
+    assert ys.amplitude(1) == pytest.approx(1.2732, abs=1e-4)
+    assert ys.amplitude(6) == pytest.approx(0.0, abs=1e-9)
     ts = [-0.02, 0.0, 0.01, 0.02, 0.03, 0.04, 0.05]
     trap = continuous_convolution_rect_pulses(ts, (5.0, 0.0, 2 * T), (1.0 / T, -T / 2.0, T / 2.0))
     assert trap == pytest.approx([0.0, 2.5, 5.0, 5.0, 5.0, 2.5, 0.0], abs=1e-9)
+    dt = 0.0001
     dense = [-0.02 + i * dt for i in range(801)]
     yv = continuous_convolution_rect_pulses(dense, (5.0, 0.0, 2 * T), (1.0 / T, -T / 2.0, T / 2.0))
     esig = _sig(yv, origin=-0.02, step=dt, kind=SignalKind.ANALOG_MODEL)
-    assert esig.energy() == pytest.approx(0.8333, abs=2e-3)
+    assert esig.energy() == pytest.approx(0.833, abs=2e-3)
 
 
 def test_es89_control2023_recursivo_menos_medio():
@@ -133,33 +141,33 @@ def test_es90_control2023_filtro_modulado_paso_bajas():
 
 
 def test_es91_control2023_tren_triangular_dsf_y_constante():
-    """1er control 24-03-2023 Ej3: x(t)=suma 2Lambda((t-3kT)/(2T)), T=5/3 ms,
-    periodo Tp=3T=5 ms, fp=200 Hz. Oficial: Ck=(4/3)sinc^2(2k/3): C0=4/3,
-    C1=0.2280, C2=0.0570, C3=0, C4=0.0142, C5=0.0091 (nulos si 3|k).
+    """1er control 24-03-2023 Ej3: x(t)=suma 2Lambda((t-3kT)/(2T)), T=5/3 ms
+    (periodo 3T del sumatorio, fp=200 Hz). Oficial: Ck=(4/3)sinc^2(2k/3):
+    C0=4/3, C1=0.2280, C2=0.0570, C3=0, C4=0.0142, C5=0.0091.
     Filtro h=600Pi(200(t-1/400)): H(f)=3sinc(f/200)e^{-jpi f/200}; H(k*200)=0
-    para k!=0 y H(0)=3 => y(t)=4 constante (convolucion muestreada).
+    para k!=0 y H(0)=3 => y(t)=4 constante.
+
+    Regla 11 (2026-12-19): x con su T real; H por ``fourier_transform_at_hz``
+    del pulso del enunciado y y(t) por ``through_impulse_response`` (componente
+    continua 4 y armonicos nulos); la prueba ya no reescala ni convoluciona.
     """
-    def xfun(t):
-        tt = t % 3.0
-        return 2.0 * (_lam(tt / 2.0) + _lam((tt - 3.0) / 2.0))
-
-    c = _coeffs(3.0, xfun, 10)
-    tabla = {0: 1.3333, 1: 0.2280, 2: 0.0570, 3: 0.0, 4: 0.0142, 5: 0.0091, 6: 0.0}
-    for k, exp in tabla.items():
-        assert abs(c[k]) == pytest.approx(exp, abs=6e-3)
     T = (5.0 / 3.0) * 1e-3
-    Tp = 3.0 * T
-    dt = 5e-6
-
     def xt(t):
-        tt = t % Tp
-        return 2.0 * (_lam(tt / (2.0 * T)) + _lam((tt - Tp) / (2.0 * T)))
-
-    xs = _sig([xt(i * dt) for i in range(3000)], step=dt, kind=SignalKind.ANALOG_MODEL)
-    hs = _sig([600.0] * 1000, step=dt, kind=SignalKind.ANALOG_MODEL)
-    y = xs.convolve(hs)
-    for t in (0.0075, 0.01, 0.0125):
-        assert _at(y, t) == pytest.approx(4.0, abs=0.02)
+        tt = t % (3.0 * T)
+        return 2.0 * (_lam(tt / (2.0 * T)) + _lam((tt - 3.0 * T) / (2.0 * T)))
+    rep = FourierSeriesAnalyzer(3.0 * T).analyze_function(xt, max_harmonic_K=6, quad_points=3000)
+    c = dict(rep.c_k)
+    tabla = {0: 1.3333, 1: 0.2280, 2: 0.0570, 3: 0.0, 4: 0.0142, 5: 0.0091, 6: 0.0}
+    for k, oficial in tabla.items():
+        assert abs(c[k]) == pytest.approx(oficial, abs=6e-3)
+    h = rect_pulse_t(A=600.0, t0=1.0 / 400.0, T=1.0 / 200.0, dt=1e-6)
+    assert abs(h.fourier_transform_at_hz(0.0)) == pytest.approx(3.0, abs=1e-9)
+    for k in range(1, 6):
+        assert abs(h.fourier_transform_at_hz(200.0 * k)) == pytest.approx(0.0, abs=1e-9)
+    y = rep.through_impulse_response(h)
+    assert y.dc_component == pytest.approx(4.0, abs=1e-3)
+    for k in range(1, 7):
+        assert y.amplitude(k) == pytest.approx(0.0, abs=1e-9)
 
 
 # --------------------------------------------------------------- G10 2021-10-28
@@ -206,14 +214,24 @@ def test_es93_g10_2021_exp_por_rectangulo():
 
 def test_es94_g10_2021_modulador_filtrado_aprox6():
     """1er control G10 28-10-2021 Ej1.6/7: x=6cos(2pi50t)+4sin(2pi200t),
-    fo=50 Hz. Tras modular: tonos en 0 (amp. 3), 100, 150, 250 Hz; H(0)=2 y
-    |H(100)|=0.0016, |H(150)|=0.0011, |H(250)|=0.0006 (oficial).
-    Oficial aproxima y(t)=6 constante; se asertan los |H| y el termino DC 6.
+    modulada por cos(2pi fo t), fo=50 Hz, y filtrada por h(t)=e^{-t/2}u(t).
+    Oficial: tonos en 0 (amp. 3), 100, 150, 250 Hz; H(0)=2 y |H(100)|=0.0016,
+    |H(150)|=0.0011, |H(250)|=0.0006; y(t) ~ 6 constante.
+
+    Regla 11 (2026-12-19): el motor descompone la senal modulada (serie de
+    Fourier de x(t)cos(2pi fo t), sistema del enunciado) y la filtra
+    (``through_transfer_function``); la prueba ya no calcula 3*H(0).
     """
     tf = TransferFunctionS.from_exponential_impulse(A=1.0, tau=2.0)
-    for f, exp in ((100.0, 0.0016), (150.0, 0.0011), (250.0, 0.0006)):
-        assert tf.response_at_hz(f).magnitude == pytest.approx(exp, abs=6e-5)
-    assert abs(tf.evaluate_s(0j)) * 3.0 == pytest.approx(6.0)
+    for f, oficial in ((100.0, 0.0016), (150.0, 0.0011), (250.0, 0.0006)):
+        assert tf.response_at_hz(f).magnitude == pytest.approx(oficial, abs=6e-5)
+    v = FourierSeriesAnalyzer(1.0 / 50.0).analyze_function(
+        lambda t: (6.0 * math.cos(2.0 * math.pi * 50.0 * t) + 4.0 * math.sin(2.0 * math.pi * 200.0 * t))
+        * math.cos(2.0 * math.pi * 50.0 * t), max_harmonic_K=5)
+    assert v.dc_component == pytest.approx(3.0, abs=1e-9)
+    assert v.nonzero_harmonic_frequencies_hz() == pytest.approx([100.0, 150.0, 250.0])
+    y = v.through_transfer_function(tf)
+    assert y.dc_component == pytest.approx(6.0, abs=1e-9)
 
 
 def test_es95_g10_2021_ecualizador_dos_bandas():
@@ -381,27 +399,25 @@ def test_es102_parcial2024_suma_11_terminos():
 def test_es103_parcial2024_signo_y_filtro_rect_modulado():
     """Parcial 30-10-2024 Ej2 (solucion SST Ej2): z=sign(x),
     x(t)=10cos(2pi*2k t) => z(t) cuadrada +-1 de periodo 0.5 ms.
-    h(t)=2Pi((t-T/2)/T)cos(2pi(2/T)t), T=1 ms: causal (soporte [0,T]) y
-    estable. Cadena completa (entrada x del ap.2): H(2kHz)=1e-3 y el
-    resto de armonicos impares cae en ceros de H =>
-    y(t)=(4/pi)1e-3 cos(2pi2000t). La solucion muestra tambien la
-    variante con entrada directa x al filtro: y=10e-3 cos(2pi2000t)
-    (se aserta). Convolucion muestreada dt=1us.
+    h(t)=2Pi((t-T/2)/T)cos(2pi(2/T)t), T=1 ms. Oficial: H(2kHz)=1e-3 y el
+    resto de armonicos impares cae en ceros de H => y(t)=(4/pi)1e-3
+    cos(2pi2000t); con entrada directa x: y=10e-3 cos(2pi2000t).
+
+    Regla 11 (2026-12-19): el motor aplica sign (``signum``), construye h con
+    sus generadores y filtra la serie (``through_impulse_response``).
+    Tolerancias: 1e-8 en amplitud (muestreo dt=1 us de la cuadrada y de h).
     """
+    T = 1e-3
     dt = 1e-6
-    T = 0.001
-    zv = [1.0 if math.cos(2.0 * math.pi * 2000.0 * i * dt) >= 0 else -1.0 for i in range(3000)]
-    assert zv[100] == 1.0 and zv[300] == -1.0  # mesetas + en 0.1 ms, - en 0.3 ms
-    hv = [2.0 * math.cos(2.0 * math.pi * (2.0 / T) * (i * dt)) for i in range(1000)]
-    hs = _sig(hv, step=dt, kind=SignalKind.ANALOG_MODEL)
-    yz = _sig(zv, step=dt, kind=SignalKind.ANALOG_MODEL).convolve(hs)
-    ampz = (4.0 / math.pi) * 1e-3
-    for t in (0.0012, 0.0015, 0.00175, 0.0019, 0.00225):
-        assert _at(yz, t) == pytest.approx(ampz * math.cos(2.0 * math.pi * 2000.0 * t), abs=5e-5)
-    xv = [10.0 * math.cos(2.0 * math.pi * 2000.0 * i * dt) for i in range(3000)]
-    yx = _sig(xv, step=dt, kind=SignalKind.ANALOG_MODEL).convolve(hs)
-    for t in (0.0015, 0.002, 0.00225):
-        assert _at(yx, t) == pytest.approx(0.01 * math.cos(2.0 * math.pi * 2000.0 * t), abs=5e-4)
+    rect = rect_pulse_t(A=2.0, t0=T / 2.0, T=T, dt=dt)
+    h = rect * cosine_t(A=1.0, f=2.0 / T, dt=dt, duration=rect.axis.count * dt, t_start=rect.axis.origin)
+    x = cosine_t(A=10.0, f=2000.0, dt=dt, duration=0.0005)
+    yz = FourierSeriesAnalyzer(0.0005).analyze_signal(signum(x), max_harmonic_K=9).through_impulse_response(h)
+    assert yz.amplitude(1) == pytest.approx((4.0 / math.pi) * 1e-3, abs=1e-8)
+    for k in (0, 2, 3, 4, 5, 6, 7, 8, 9):
+        assert yz.amplitude(k) == pytest.approx(0.0, abs=1e-8)
+    yx = FourierSeriesAnalyzer(0.0005).analyze_signal(x, max_harmonic_K=3).through_impulse_response(h)
+    assert yx.amplitude(1) == pytest.approx(10e-3, abs=1e-8)
 
 
 def test_es104_parcial2024_dtmf_digital_pulsos():
@@ -459,45 +475,39 @@ def test_es107_g30_2014_cancelador_digital_y_a_menos2():
     """1er control G30 22-10-2014 Ej6/8/9: inverso b=-a=-1/2, T1=To;
     digital fm=200 Hz, To=1/2 s => D=100, hd[n]=suma (-1/2)^k delta[n-100k];
     hd[1000]=1/1024<0.001. Con a=-2 (b=2) el cancelador es inestable.
-    Recuperacion exacta de la secuencia del Ej3 (instancia escalada
-    To=1, D=500) a traves del motor.
+
+    Regla 11 (2026-12-19): D lo da el motor desde To y fm (``from_delay``); se
+    quito la recuperacion con la instancia To=1 elegida por la prueba.
     """
-    rev = ReverberatorIIR(a=-0.5, L=100)
+    rev = ReverberatorIIR.from_delay(-0.5, delay_s=0.5, fm_hz=200.0)
+    assert rev.L == 100
     assert rev.is_stable is True
     hd = rev.impulse_response(1001).values
     assert hd[0] == pytest.approx(1.0)
     assert hd[100] == pytest.approx(-0.5)
     assert hd[1000] == pytest.approx(1.0 / 1024.0)
-    assert ReverberatorIIR(a=2.0, L=100).is_stable is False
-    dt = 0.002
-    origin = -1.0
-    xv = [2.0 * _lam(2.0 * (origin + i * dt)) for i in range(1500)]
-    yv = EchoFIR(a=0.5, L=500).process(xv)
-    zv = ReverberatorIIR(a=-0.5, L=500).process(yv)
-    assert max(abs(a - b) for a, b in zip(zv, xv)) < 1e-9
+    assert ReverberatorIIR.from_delay(2.0, delay_s=0.5, fm_hz=200.0).is_stable is False
 
 
 def test_es108_qt2025_eco_rectangular_y_H():
     """Examen Parcial QT 3-11-2025 Ej1.3/4/5: y=x+ax(t-To), a=1/2,
-    x(t)=2Pi(t/To). Oficial: Ex=4To, Ey=5To, Px=Py=0;
-    H1(f)=1+(1/2)e^{-j2piTo f}, |H1|^2=5/4+cos(2piTo f); con To=1 ms:
-    max 1.5 en f=1000M Hz, min 0.5 en f=500+1000M Hz.
-    Energias con To=1 (unidad) muestreado; H via EchoFIR escalado
-    F=f*To (F=0.5 <=> f=1/(2To)).
+    x(t)=2Pi(t/To). Oficial: H1(f)=1+(1/2)e^{-j2piTo f}, |H1|^2=5/4+cos(2piTo f);
+    con To=1 ms: max 1.5 en f=1000M Hz, min 0.5 en f=500+1000M Hz.
+
+    Regla 11 (2026-12-19): H1 la evalua el motor sobre el eco continuo
+    (``delta_train_response`` con To=1 ms del enunciado). Ex=4To, Ey=5To
+    (simbolicas en To) quedan como subpregunta no soportada: la prueba ya no
+    elige To=1.
     """
-    dt = 0.002
-    origin = -1.0
-    xv = [2.0 if abs(origin + i * dt) < 0.5 else 0.0 for i in range(1500)]
-    xs = _sig(xv, origin=origin, step=dt, kind=SignalKind.ANALOG_MODEL)
-    assert xs.energy() == pytest.approx(4.0, abs=0.02)
-    yv = EchoFIR(a=0.5, L=500).process(xv)
-    ys = _sig(yv, origin=origin, step=dt, kind=SignalKind.ANALOG_MODEL)
-    assert ys.energy() == pytest.approx(5.0, abs=0.02)
-    eco = EchoFIR(a=0.5, L=1)
-    assert eco.freq_response(0.0) == pytest.approx(complex(1.5, 0.0))
-    assert eco.freq_response(0.5) == pytest.approx(complex(0.5, 0.0), abs=1e-12)
-    assert eco.freq_response(1.0) == pytest.approx(complex(1.5, 0.0))
-    assert eco.mag_squared(0.25) == pytest.approx(1.25)
+    To = 1e-3
+    taps = [(1.0, 0.0), (0.5, To)]
+    for f in (0.0, 1000.0, 3000.0):
+        assert abs(delta_train_response(taps, 2.0 * math.pi * f)) == pytest.approx(1.5, abs=1e-12)
+    for f in (500.0, 1500.0):
+        assert abs(delta_train_response(taps, 2.0 * math.pi * f)) == pytest.approx(0.5, abs=1e-12)
+    for f in (250.0, 123.0):
+        oficial_mod2 = 1.25 + math.cos(2.0 * math.pi * To * f)
+        assert abs(delta_train_response(taps, 2.0 * math.pi * f)) == pytest.approx(math.sqrt(oficial_mod2), abs=1e-12)
 
 
 def test_es109_qt2025_cuadrada_dsf_y_fundamental():

@@ -39,8 +39,28 @@ def test_verdicts_name_existing_tests_with_known_labels():
     existentes = _pruebas(mod)
     assert set(mod.REVISADOS) <= existentes, sorted(set(mod.REVISADOS) - existentes)
     for nombre, (veredicto, nota) in mod.REVISADOS.items():
-        assert veredicto in {"cumple", "parcial", "derivado", "sin motor", "discrepancia"}, nombre
+        assert veredicto in set(mod.VEREDICTOS), nombre
         assert nota.strip(), nombre
+
+
+def test_unsupported_subquestions_are_listed_only_for_reviewed_tests():
+    mod = _audit()
+    existentes = _pruebas(mod)
+    for nombre, subs in mod.NO_SOPORTADAS.items():
+        assert nombre in existentes, nombre
+        # una prueba entera «no soportado» o «excluido» no lleva subpreguntas sueltas:
+        # se quitan de pruebas que, por lo demás, cumplen
+        assert mod.REVISADOS.get(nombre, ("",))[0] == "cumple", nombre
+        assert subs and all(q.strip() for q in subs), nombre
+
+
+def test_report_counts_unsupported_subquestions_and_exclusions():
+    mod = _audit()
+    txt = mod.informe()
+    n_subq = sum(len(v) for v in mod.NO_SOPORTADAS.values())
+    assert f"subpreguntas no soportadas quitadas de pruebas «cumple»: {n_subq}" in txt
+    n_excl = sum(1 for v, _ in mod.REVISADOS.values() if v == "excluido")
+    assert f"(excluidas con motivo: {n_excl})" in txt
 
 
 def test_tests_declared_derived_by_name_are_not_counted_as_compliant():
@@ -48,7 +68,7 @@ def test_tests_declared_derived_by_name_are_not_counted_as_compliant():
     for nombre, (veredicto, _) in mod.REVISADOS.items():
         # «parcial» en el nombre suele ser el tipo de examen; «_derivado(s)» declara la clase
         if nombre.endswith(("_derivado", "_derivados")):
-            assert veredicto != "cumple", nombre
+            assert veredicto in {"excluido", "derivado"}, nombre
 
 
 def test_heuristic_flags_known_violation_shapes(tmp_path, monkeypatch):

@@ -7,10 +7,12 @@ and radar/propagation delay estimation via DFT.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Optional
 
 from academic_core.domain.signals.backend import backend
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Signal
 
 
@@ -163,3 +165,36 @@ def matched_filter_detect(
         energy_symbol=E0,
         detected_bit=detected,
     )
+
+
+@dataclass(frozen=True)
+class DelayEstimationPlan:
+    """Record lengths for a correlation delay estimate (radar/echo statements)."""
+
+    fm_hz: float
+    transmitted_samples: int
+    received_samples: int
+    min_dft_N: int
+
+
+def delay_estimation_plan(transmitted_duration_s: float, max_delay_s: float, bandwidth_hz: float,
+                          fm_hz: Optional[float] = None) -> DelayEstimationPlan:
+    """Lengths for estimating a delay by correlation through the DFT.
+
+    fm defaults to the Nyquist rate 2B. The transmitted record holds
+    fm * duration samples; the received one must also cover the largest delay,
+    fm * (duration + max_delay). The DFT size that makes the circular
+    correlation equal to the linear one is Lx + Ly - 1.
+    """
+    from academic_core.domain.signals.sampling import nyquist_min_rate_hz
+    for name, v in (("transmitted_duration_s", transmitted_duration_s), ("max_delay_s", max_delay_s)):
+        if not (math.isfinite(float(v)) and float(v) >= 0.0):
+            raise SignalsError(SignalsStatus.INVALID, f"{name} must be finite and >= 0")
+    fm = nyquist_min_rate_hz([bandwidth_hz]) if fm_hz is None else float(fm_hz)
+    if not (math.isfinite(fm) and fm > 0.0):
+        raise SignalsError(SignalsStatus.INVALID, "fm must be finite and > 0")
+    lx = int(round(fm * float(transmitted_duration_s)))
+    ly = int(round(fm * (float(transmitted_duration_s) + float(max_delay_s))))
+    if lx <= 0:
+        raise SignalsError(SignalsStatus.INVALID, "the transmitted record has no samples")
+    return DelayEstimationPlan(fm_hz=fm, transmitted_samples=lx, received_samples=ly, min_dft_N=lx + ly - 1)

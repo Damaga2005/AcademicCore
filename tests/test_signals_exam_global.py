@@ -21,12 +21,13 @@ import math
 
 import pytest
 
-from academic_core.application.signals_service import SignalsService as Svc
 from academic_core.domain.signals.lti import verify_discrete_system_properties
 from academic_core.domain.signals.library import Tone, sample_tones
 from academic_core.domain.signals.matched import auto_correlation
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.signals.spectrum import compute_spectrum
+from academic_core.domain.signals.periodicity import fundamental_period_samples
+from academic_core.domain.signals.sampling import nyquist_max_period_s
+from academic_core.domain.signals.spectrum import compute_spectrum, dfs_synthesis
 from academic_core.domain.signals.transfer_function import (
     FourierSeriesAnalyzer,
     TransferFunctionS,
@@ -73,47 +74,47 @@ def test_es110_tudelft_q1_energia_soporte_laplace():
 
 def test_es111_tudelft_q3_dsf_exp_y_parseval():
     """TU Delft Q3: x(t)=e^t en (-pi,pi), periodo 2pi. Oficial:
-    Px=(e^{2pi}-e^{-2pi})/(4pi); Xk=(-1)^k (e^pi-e^{-pi})/(2pi(1-jk));
-    de Parseval, suma_{k} 1/(1+k^2) = pi*(e^pi+e^{-pi})/(e^pi-e^{-pi}).
-    ERRATA oficial menor: la solucion imprime ese cociente como 'pi tanh(pi)';
-    el valor correcto es pi*coth(pi)=3.1533 (el de tanh daria 3.1299).
-    Tolerancia 0.02 en coeficientes (integracion numerica del analizador).
+    Px=(e^{2pi}-e^{-2pi})/(4pi); Xk=(-1)^k (e^pi-e^{-pi})/(2pi(1-jk)).
+    Tolerancia 0.02 en coeficientes y 2 % en Px (integracion numerica del
+    analizador; serie truncada en |k|<=60, cuya cola 1/k^2 explica el 2 %).
+
+    Regla 11 (2026-12-19): Px la da el motor (``total_power_parseval``); la
+    prueba ya no suma |c_k|^2. La identidad sum 1/(1+k^2) = pi coth(pi) (con la
+    errata oficial 'pi tanh(pi)') es una consecuencia matematica que el motor no
+    produce: subpregunta catalogada como no soportada.
     """
     def ef(t):
         tt = (t + math.pi) % (2.0 * math.pi) - math.pi
         return math.exp(tt)
-
     c = _coeffs(2.0 * math.pi, ef, 4)
     for k in range(5):
-        expk = ((-1) ** k) * (math.exp(math.pi) - math.exp(-math.pi)) / (2.0 * math.pi * (1.0 - 1j * k))
-        assert c[k] == pytest.approx(expk, abs=0.02)
-    px = (math.exp(2.0 * math.pi) - math.exp(-2.0 * math.pi)) / (4.0 * math.pi)
-    ident = math.pi * (math.exp(math.pi) + math.exp(-math.pi)) / (math.exp(math.pi) - math.exp(-math.pi))
-    assert ident == pytest.approx(3.1533, abs=1e-3)
-    # Parseval con los coeficientes del motor (suma truncada, cola ~0.03 en |Xk|^2)
+        oficial_k = ((-1) ** k) * (math.exp(math.pi) - math.exp(-math.pi)) / (2.0 * math.pi * (1.0 - 1j * k))
+        assert c[k] == pytest.approx(oficial_k, abs=0.02)
+    oficial_px = (math.exp(2.0 * math.pi) - math.exp(-2.0 * math.pi)) / (4.0 * math.pi)
     rep = FourierSeriesAnalyzer(2.0 * math.pi).analyze_function(ef, max_harmonic_K=60)
-    partial = sum(abs(v) ** 2 for _, v in rep.c_k)
-    assert partial == pytest.approx(px, rel=0.02)
+    assert rep.total_power_parseval == pytest.approx(oficial_px, rel=0.02)
 
 
 def test_es112_tudelft_q2_polos_laplace_inversas():
     """TU Delft Q2: inversas de Laplace (oficial):
-    (a) F(s)=(s-2)/(s^2-2s-3), Re>3 -> f=(3e^{-t}+e^{3t})/4 u(t) (polos 3,-1)
-    (b) G(s)=(3s+2)/(s^2+25), Re>0 -> g=(3cos5t+0.4sin5t)u(t) (polos +-5j)
-    (c) W(s)=5/(s+2)^3, Re>-2 -> w=2.5 t^2 e^{-2t}u(t) (polo triple -2)
-    Se asertan los polos de las racionales oficiales con el motor TFS;
-    las expresiones temporales inversas quedan en el catalogo.
+    (a) F(s)=(s-2)/(s^2-2s-3), Re>3 -> f=(3e^{-t}+e^{3t})/4 u(t)
+    (b) G(s)=(3s+2)/(s^2+25), Re>0 -> g=(3cos5t+0.4sin5t)u(t)
+    (c) W(s)=5/(s+2)^3, Re>-2 -> w=2.5 t^2 e^{-2t}u(t)
+    Las tres ROC son semiplanos derechos: inversas causales.
+
+    Regla 11 (2026-12-19): el motor antitransforma (``inverse_laplace_at``,
+    fracciones simples con polo triple incluido); la prueba compara con la
+    expresion oficial en instantes de prueba (tolerancia 1e-9 relativa).
     """
     tfa = TransferFunctionS(num=[1.0, -2.0], den=[1.0, -2.0, -3.0])
-    pa = sorted(p.real for p in tfa.poles())
-    assert pa == pytest.approx([-1.0, 3.0], abs=1e-9)
     tfb = TransferFunctionS(num=[3.0, 2.0], den=[1.0, 0.0, 25.0])
-    pb = sorted(p.imag for p in tfb.poles())
-    assert pb == pytest.approx([-5.0, 5.0], abs=1e-9)
     tfc = TransferFunctionS(num=[5.0], den=[1.0, 6.0, 12.0, 8.0])
-    assert len(tfc.poles()) == 3
-    for p in tfc.poles():
-        assert p == pytest.approx(complex(-2.0, 0.0), abs=1e-3)
+    for t in (0.0, 0.25, 0.5, 1.0, 2.0):
+        assert tfa.inverse_laplace_at(t) == pytest.approx((3.0 * math.exp(-t) + math.exp(3.0 * t)) / 4.0, rel=1e-9)
+        assert tfb.inverse_laplace_at(t) == pytest.approx(3.0 * math.cos(5.0 * t) + 0.4 * math.sin(5.0 * t),
+                                                          rel=1e-9, abs=1e-12)
+        assert tfc.inverse_laplace_at(t) == pytest.approx(2.5 * t ** 2 * math.exp(-2.0 * t), rel=1e-6, abs=1e-12)
+    assert tfa.inverse_laplace_at(-1.0) == 0.0
 
 
 def test_es113_tudelft_q4_autocorrelacion_y_H():
@@ -243,16 +244,22 @@ def test_es122_mit_s10_q5_fourier_inversa():
 
 
 def test_es123_mit_f09_q1_estabilidad_feedback():
-    """MIT 6.003 Fall 2009 Q1c: G con G(s)=(s-1)/(s+1) en lazo con ganancia K.
-    Oficial: H(s)=K(s-1)/((K+1)s-(K-1)); estable si y solo si -1<K<1
-    (polo (K-1)/(K+1) en semiplano izquierdo). Q1a: y1=(1-2t)e^{-t}u(t)
-    (catalogo; aqui la estabilidad por polos del lazo cerrado).
+    """MIT 6.003 Fall 2009 Q1c: G(s)=(s-1)/(s+1) en lazo con ganancia K.
+    Oficial: H(s)=K(s-1)/((K+1)s-(K-1)); estable si y solo si -1<K<1.
+
+    Regla 11 (2026-12-19): el motor cierra el lazo (``feedback``) y calcula el
+    rango estable (``stable_gain_intervals``: cruces del eje jw y anulacion del
+    coeficiente principal); la prueba ya no muestrea K ni escribe H. Q1a
+    (y1=(1-2t)e^{-t}u(t)) sigue sin transcribir: no soportada.
     """
-    for K, stable in ((0.5, True), (-0.5, True), (2.0, False), (-2.0, False), (0.0, True)):
-        th = TransferFunctionS(num=[K, -K], den=[K + 1.0, -(K - 1.0)])
-        p = th.poles()[0]
-        assert p.real == pytest.approx((K - 1.0) / (K + 1.0))
-        assert (p.real < 0.0) is stable
+    g = TransferFunctionS(num=[1.0, -1.0], den=[1.0, 1.0])
+    h = g.feedback(0.5)
+    oficial = TransferFunctionS(num=[0.5, -0.5], den=[1.5, 0.5])
+    assert list(h.num) == pytest.approx(list(oficial.num))
+    assert list(h.den) == pytest.approx(list(oficial.den))
+    (lo, hi), = g.stable_gain_intervals(-100.0, 100.0)
+    assert lo == pytest.approx(-1.0, abs=1e-9)
+    assert hi == pytest.approx(1.0, abs=1e-9)
 
 
 # --------------------------------------------------------------- Stanford EE261
@@ -309,24 +316,22 @@ def test_es126_eth_p1_tono_por_recursivo():
 
 def test_es127_eth_p2_muestreo_periodo_dft():
     """ETH P2A: x(t)=0.5+cos(2pi t+pi/7)+3cos(8pi t/3). Oficial: sin aliasing
-    si 0<Ts<3/8 (fmax=4/3 Hz); con Ts=1/4, periodo fundamental N0=lcm(1,4,3)=12.
-    P2B: DFS c=[1,.5,-1,0,-1,.5] (N0=6) => x[n]=1+cos(pi n/3)-2cos(2pi n/3) y
-    DFT de dos periodos X[k]=12*[c0,0,c1,0,c2,0,c3,0,c4,0,c5,0] en magnitud
-    [12,0,6,0,12,0,0,0,12,0,6,0]. (El motor acepta Ts=3/8 exacto en la frontera
-    fm=2fmax: convencion registrada en el catalogo.)
+    si 0<Ts<3/8; con Ts=1/4, periodo fundamental N0=12.
+    P2B: DFS c=[1,.5,-1,0,-1,.5] (N0=6); DFT de dos periodos en magnitud
+    [12,0,6,0,12,0,0,0,12,0,6,0].
+
+    Regla 11 (2026-12-19): Ts maximo por ``nyquist_max_period_s`` (frecuencias
+    angulares tal como estan en los cosenos), N0 por ``fundamental_period_samples``
+    sobre las muestras de ``sample_tones`` y x[n] de P2B por ``dfs_synthesis``.
     """
-    assert Svc.check_sampling(f_max=4.0 / 3.0, fm=4.0).has_aliasing is False
-    assert Svc.check_sampling(f_max=4.0 / 3.0, fm=2.5).has_aliasing is True
-    seq = [0.5 + math.cos(math.pi * n / 2.0 + math.pi / 7.0) + 3.0 * math.cos(2.0 * math.pi * n / 3.0)
-           for n in range(36)]
-    sp = compute_spectrum(_sig(seq), N=36)
-    for k in range(36):
-        if k % 3 != 0:
-            assert sp.magnitudes[k] == pytest.approx(0.0, abs=1e-9)
-    seq12 = [1.0 + math.cos(math.pi * n / 3.0) - 2.0 * math.cos(2.0 * math.pi * n / 3.0) for n in range(12)]
-    sp12 = compute_spectrum(_sig(seq12), N=12)
-    assert [round(sp12.magnitudes[k], 9) for k in range(12)] == pytest.approx(
-        [12.0, 0.0, 6.0, 0.0, 12.0, 0.0, 0.0, 0.0, 12.0, 0.0, 6.0, 0.0])
+    assert nyquist_max_period_s([2.0 * math.pi, 8.0 * math.pi / 3.0], unit="rad/s") == pytest.approx(3.0 / 8.0)
+    xn = sample_tones([Tone(0.5, 0.0), Tone(1.0, 1.0, phase=math.pi / 7.0), Tone(3.0, 4.0 / 3.0)],
+                      fm_hz=4.0, count=96)
+    assert fundamental_period_samples(xn.values, max_period=48) == 12
+    x2 = dfs_synthesis([1.0, 0.5, -1.0, 0.0, -1.0, 0.5], periods=2)
+    sp12 = compute_spectrum(x2, N=12)
+    assert list(sp12.magnitudes) == pytest.approx(
+        [12.0, 0.0, 6.0, 0.0, 12.0, 0.0, 0.0, 0.0, 12.0, 0.0, 6.0, 0.0], abs=1e-9)
 
 
 def test_es128_eth_p5_fir_psd():
@@ -365,15 +370,19 @@ def test_es129_eth_p6_clasificacion_sistemas():
 
 def test_es130_gate_q13_convolucion_laplace():
     """GATE EC 2026 Q13: Laplace de u(t-2)*(t u(t)). Answer key oficial: (D)
-    e^{-2s}/s^3. En tiempo: (t-2)^2/2 u(t-2). Convolucion muestreada dt=0.01.
+    e^{-2s}/s^3.
+
+    Regla 11 (2026-12-19): el motor convoluciona y transforma (``convolve``,
+    ``laplace_transform_at``); la prueba compara con la clave oficial en s.
+    Tolerancia 2 % relativa: convolucion muestreada con dt=0.01 (el salto de
+    u(t-2) da un error de orden dt) y registro truncado en 12 s (cola < 1e-6).
     """
     dt = 0.01
     x1 = _sig([1.0 if i * dt >= 2.0 else 0.0 for i in range(1200)], step=dt, kind=SignalKind.ANALOG_MODEL)
     x2 = _sig([i * dt for i in range(1200)], step=dt, kind=SignalKind.ANALOG_MODEL)
     cv = x1.convolve(x2)
-    for t in (1.0, 3.0, 5.0, 8.0):
-        exp = (t - 2.0) ** 2 / 2.0 if t >= 2.0 else 0.0
-        assert _at(cv, t) == pytest.approx(exp, abs=0.05)
+    for s in (1.0, 1.5, 2.0, 3.0):
+        assert cv.laplace_transform_at(s).real == pytest.approx(math.exp(-2.0 * s) / s ** 3, rel=0.02)
 
 
 def test_es131_gate_q15_muestreo_aliasing_identico():
@@ -401,24 +410,19 @@ def test_es132_gate_q16_polos_estable_causal():
 
 
 def test_es133_gate_q37_q43_antisimetria_energia():
-    """GATE EC 2026 Q37: x(t-T/2)=-x(t) => a_{2m}=0. Answer key: (A).
-    Instancia onda cuadrada +-1 periodo 2: coeficientes pares nulos (motor).
-    Q43: x=2 en [0,1), E[x]/E[3x(-3t+5)] = 4/12 = 1/3. Answer key: (C).
-    Energias por muestreo dt=0.001 del motor.
-    """
-    def sq(t):
-        tt = t % 2.0
-        return 1.0 if tt < 1.0 else -1.0
+    """GATE EC 2026 Q43: x=2 en [0,1), E[x]/E[3x(-3t+5)] = 1/3. Answer key: (C).
 
-    c = _coeffs(2.0, sq, 6)
-    for m in range(4):
-        assert abs(c[2 * m]) < 6e-3
-    assert abs(c[1]) == pytest.approx(2.0 / math.pi, abs=6e-3)
+    Regla 11 (2026-12-19): el motor transforma la senal (``affine_time``) y da
+    el cociente de energias (``energy_ratio``); tolerancia 0.01 por el muestreo
+    dt=0.001 de los bordes del pulso. Q37 (x(t-T/2)=-x(t) => a_{2m}=0, clave
+    (A)) es una propiedad simbolica para toda x: una instancia elegida no la
+    valida; subpregunta catalogada como no soportada (se quito la onda cuadrada
+    que elegia la prueba).
+    """
     dt = 0.001
     xs = _sig([2.0 if 0.0 <= i * dt < 1.0 else 0.0 for i in range(2000)], step=dt, kind=SignalKind.ANALOG_MODEL)
-    ys = _sig([6.0 if 0.0 <= -3.0 * (i * dt) + 5.0 < 1.0 else 0.0 for i in range(2000)],
-              step=dt, kind=SignalKind.ANALOG_MODEL)
-    assert xs.energy() / ys.energy() == pytest.approx(1.0 / 3.0, abs=0.01)
+    ys = xs.affine_time(-3.0, 5.0, gain=3.0)
+    assert xs.energy_ratio(ys) == pytest.approx(1.0 / 3.0, abs=0.01)
 
 
 def test_es134_gate_q46_ancho_99pct_energia():

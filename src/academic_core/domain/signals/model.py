@@ -6,6 +6,7 @@ energy, power, mean, RMS, symmetries, transformations (shift, reflect, scale).
 
 from __future__ import annotations
 
+import cmath
 import math
 from dataclasses import dataclass
 from enum import Enum
@@ -143,6 +144,178 @@ class Signal:
         if self.kind == SignalKind.ANALOG_MODEL:
             total *= a.step
         return float(total.real) if total.imag == 0.0 else total
+
+    def fourier_transform_at_hz(self, f_hz: float) -> complex:
+        """X(f) = integral x(t) exp(-j 2 pi f t) dt of an analog-model signal, by the trapezoid rule.
+
+        The record is taken as the whole support (x = 0 outside it). The answer is
+        a quadrature of the sampled signal: exact for a pulse whose edges sit on
+        samples at frequencies k/(record span); otherwise accurate to O(dt^2).
+        """
+        if self.kind != SignalKind.ANALOG_MODEL:
+            raise SignalsError(SignalsStatus.INVALID, "fourier_transform_at_hz needs an analog-model signal")
+        try:
+            f = float(f_hz)
+        except (TypeError, ValueError) as exc:
+            raise SignalsError(SignalsStatus.INVALID, "f_hz must be a real number") from exc
+        if not math.isfinite(f):
+            raise SignalsError(SignalsStatus.INVALID, "f_hz must be finite")
+        n = len(self.values)
+        if n == 0:
+            raise SignalsError(SignalsStatus.EMPTY, "empty signal has no Fourier transform")
+        dt = self.axis.step
+        terms = [complex(v) * cmath.exp(-2j * math.pi * f * (self.axis.origin + i * dt))
+                 for i, v in enumerate(self.values)]
+        if n == 1:
+            return terms[0] * dt
+        return dt * (sum(terms) - 0.5 * (terms[0] + terms[-1]))
+
+    def laplace_transform_at(self, s: complex) -> complex:
+        """X(s) = integral x(t) e^{-s t} dt over the record (trapezoid), analog-model signals.
+
+        The record stands for the whole signal: use it where the omitted tail is
+        negligible for the given s (e.g. Re s > 0 and a long enough record).
+        """
+        if self.kind != SignalKind.ANALOG_MODEL:
+            raise SignalsError(SignalsStatus.INVALID, "laplace_transform_at needs an analog-model signal")
+        sc = complex(s)
+        if not (math.isfinite(sc.real) and math.isfinite(sc.imag)):
+            raise SignalsError(SignalsStatus.INVALID, "s must be finite")
+        n = len(self.values)
+        if n < 2:
+            raise SignalsError(SignalsStatus.INVALID, "need at least two samples")
+        dt = self.axis.step
+        terms = [complex(v) * cmath.exp(-sc * (self.axis.origin + i * dt)) for i, v in enumerate(self.values)]
+        return dt * (sum(terms) - 0.5 * (terms[0] + terms[-1]))
+
+    def affine_time(self, a: float, b: float = 0.0, gain: float = 1.0) -> "Signal":
+        """y(t) = gain * x(a t + b) on a grid of the same step covering the new support.
+
+        Values are read from x by linear interpolation (x = 0 outside its record).
+        """
+        try:
+            a_, b_, g_ = float(a), float(b), complex(gain)
+        except (TypeError, ValueError) as exc:
+            raise SignalsError(SignalsStatus.INVALID, "a, b and gain must be numbers") from exc
+        if a_ == 0.0 or not (math.isfinite(a_) and math.isfinite(b_)):
+            raise SignalsError(SignalsStatus.INVALID, "a must be finite and non-zero; b finite")
+        n = len(self.values)
+        if n == 0:
+            raise SignalsError(SignalsStatus.EMPTY, "empty signal")
+        dt = self.axis.step
+        t0, t1 = self.axis.origin, self.axis.origin + (n - 1) * dt
+        u0, u1 = sorted(((t0 - b_) / a_, (t1 - b_) / a_))
+        k0 = math.floor(u0 / dt) - 1
+        k1 = math.ceil(u1 / dt) + 1
+
+        def x_at(t: float) -> complex:
+            pos = (t - t0) / dt
+            i = math.floor(pos)
+            if i < 0 or i > n - 1 or (i == n - 1 and pos > i):
+                return 0j if not (i == n - 1 and abs(pos - i) < 1e-12) else complex(self.values[-1])
+            fr = pos - i
+            if i == n - 1:
+                return complex(self.values[i])
+            return complex(self.values[i]) * (1.0 - fr) + complex(self.values[i + 1]) * fr
+
+        vals = [g_ * x_at(a_ * (k * dt) + b_) for k in range(k0, k1 + 1)]
+        if all(v.imag == 0.0 for v in vals):
+            vals = [v.real for v in vals]
+        return Signal(kind=self.kind, axis=Axis(origin=k0 * dt, step=dt, count=len(vals), unit=self.axis.unit),
+                      values=tuple(vals), fm=self.fm, name=f"{g_}*x({a_}t+{b_})")
+
+    def absolute_sum(self) -> float:
+        """sum |x| (times dt for analog-model signals): finite for a BIBO-stable impulse response."""
+        if len(self.values) == 0:
+            raise SignalsError(SignalsStatus.EMPTY, "empty signal")
+        total = sum(abs(v) for v in self.values)
+        return float(total * self.axis.step) if self.kind == SignalKind.ANALOG_MODEL else float(total)
+
+    def fundamental_period(self, max_period_samples: int, tol: float = 1e-9) -> float:
+        """Fundamental period in axis units (samples x step), checked on the whole record.
+
+        Uses :func:`periodicity.fundamental_period_samples`; raises NOT_FOUND when
+        the record shows no period up to ``max_period_samples``.
+        """
+        from academic_core.domain.signals.periodicity import fundamental_period_samples
+        p = fundamental_period_samples(self.values, max_period_samples, tol)
+        if p is None:
+            raise SignalsError(SignalsStatus.NOT_FOUND, "no period found on the record")
+        return p * self.axis.step
+
+    def periodize(self, N: int) -> "Signal":
+        """N-periodic extension sum_r x[n - rN], one period on n = 0..N-1 (DFT input).
+
+        Samples are wrapped by their axis coordinate modulo N (integer, unit-step axis).
+        """
+        if int(N) != N or N <= 0:
+            raise SignalsError(SignalsStatus.INVALID, "N must be a positive integer")
+        if abs(self.axis.step - 1.0) > 1e-12 or abs(self.axis.origin - round(self.axis.origin)) > 1e-12:
+            raise SignalsError(SignalsStatus.INVALID, "periodize needs a sequence on an integer axis")
+        out = [0j] * int(N)
+        n0 = int(round(self.axis.origin))
+        for i, v in enumerate(self.values):
+            out[(n0 + i) % int(N)] += complex(v)
+        vals = tuple(v.real for v in out) if all(v.imag == 0.0 for v in out) else tuple(out)
+        return Signal(kind=self.kind, axis=Axis(origin=0.0, step=1.0, count=int(N), unit=self.axis.unit),
+                      values=vals, fm=self.fm, name=f"periodized({N})")
+
+    def peak_power(self) -> float:
+        """max |x|^2 over the record (instantaneous peak power on a 1-ohm load)."""
+        if len(self.values) == 0:
+            raise SignalsError(SignalsStatus.EMPTY, "empty signal")
+        return float(max(abs(v) for v in self.values) ** 2)
+
+    def periodic_extension_jump(self) -> float | complex:
+        """x(t_start + T0^-) - x(t_start^+) for a record that spans exactly one period
+        [t_start, t_start + T0] with both ends sampled: the jump the periodic extension
+        has at t_start (0 for a continuous extension, the Gibbs case when non-zero).
+        The end samples must be the one-sided limits (sample the formula of the period)."""
+        if len(self.values) < 2:
+            raise SignalsError(SignalsStatus.INVALID, "need at least two samples")
+        d = self.values[-1] - self.values[0]
+        if isinstance(d, complex) and d.imag == 0.0:
+            return float(d.real)
+        return d
+
+    def energy_ratio(self, other: "Signal") -> float:
+        """E[self] / E[other] (each by :meth:`energy`). Raises if E[other] is zero."""
+        if not isinstance(other, Signal):
+            raise SignalsError(SignalsStatus.INVALID, "energy_ratio needs another Signal")
+        e2 = other.energy()
+        if e2 == 0.0:
+            raise SignalsError(SignalsStatus.DIVERGENT, "the reference signal has zero energy")
+        return self.energy() / e2
+
+    def time_to_energy_fraction(self, fraction: float) -> float:
+        """Axis coordinate where the energy accumulated from the record start reaches ``fraction``.
+
+        Reads an "effective duration" (e.g. the instant holding 99 % of the energy,
+        ``fraction=0.99``). The running energy uses the trapezoid rule on |x|^2 and
+        the crossing is interpolated linearly inside the step.
+        """
+        try:
+            fr = float(fraction)
+        except (TypeError, ValueError) as exc:
+            raise SignalsError(SignalsStatus.INVALID, "fraction must be a real number") from exc
+        if not (0.0 < fr < 1.0):
+            raise SignalsError(SignalsStatus.INVALID, "fraction must lie in (0, 1)")
+        p = [abs(v) ** 2 for v in self.values]
+        if len(p) < 2:
+            raise SignalsError(SignalsStatus.INVALID, "need at least two samples")
+        cum = [0.0]
+        for i in range(1, len(p)):
+            cum.append(cum[-1] + 0.5 * (p[i - 1] + p[i]))
+        total = cum[-1]
+        if total <= 0.0:
+            raise SignalsError(SignalsStatus.INVALID, "signal has zero energy")
+        target = fr * total
+        for i in range(1, len(cum)):
+            if cum[i] >= target:
+                seg = cum[i] - cum[i - 1]
+                frac = 0.0 if seg == 0.0 else (target - cum[i - 1]) / seg
+                return self.axis.origin + (i - 1 + frac) * self.axis.step
+        raise SignalsError(SignalsStatus.NOT_FOUND, "energy fraction not reached")  # pragma: no cover
 
     def power(self, period_samples: Optional[int] = None) -> float:
         """Average power Px.

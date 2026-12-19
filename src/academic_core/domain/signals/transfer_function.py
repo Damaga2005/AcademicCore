@@ -253,6 +253,40 @@ def _mag2_cos_polynomial(coeffs: Sequence[complex]) -> List[float]:
     return poly
 
 
+
+def _trim_leading(c: List) -> List:
+    """Drop (numerically) zero leading coefficients of a descending polynomial."""
+    i = 0
+    while i < len(c) - 1 and abs(c[i]) < 1e-15:
+        i += 1
+    return list(c[i:])
+
+
+def _poly_add_desc(p: List, q: List) -> List:
+    n = max(len(p), len(q))
+    p = [0.0] * (n - len(p)) + list(p)
+    q = [0.0] * (n - len(q)) + list(q)
+    return [a + b for a, b in zip(p, q)]
+
+
+def _solve_complex(A: List[List[complex]], b: List[complex]) -> List[complex]:
+    """Gaussian elimination with partial pivoting (small dense complex systems)."""
+    n = len(b)
+    M = [list(map(complex, row)) + [complex(v)] for row, v in zip(A, b)]
+    for col in range(n):
+        piv = max(range(col, n), key=lambda r: abs(M[r][col]))
+        if abs(M[piv][col]) < 1e-300:
+            raise SignalsError(SignalsStatus.DIVERGENT, "singular partial-fraction system")
+        M[col], M[piv] = M[piv], M[col]
+        for r in range(col + 1, n):
+            f = M[r][col] / M[col][col]
+            for c in range(col, n + 1):
+                M[r][c] -= f * M[col][c]
+    x = [0j] * n
+    for r in range(n - 1, -1, -1):
+        x[r] = (M[r][n] - sum(M[r][c] * x[c] for c in range(r + 1, n))) / M[r][r]
+    return x
+
 def _poly_mul_asc(p: Sequence[float], q: Sequence[float]) -> List[float]:
     out = [0.0] * (len(p) + len(q) - 1)
     for i, a in enumerate(p):
@@ -771,6 +805,175 @@ class TransferFunctionS:
             raise SignalsError(SignalsStatus.INVALID, "tau must be > 0")
         return cls(num=[a], den=[1.0, 1.0 / t])
 
+    @classmethod
+    def rl_lowpass(cls, R: float, L: float) -> "TransferFunctionS":
+        """Series R-L driven by a voltage source, output across R: H(s) = R / (R + s L)."""
+        r = _finite_frequency(R, "R")
+        l_ = _finite_frequency(L, "L")
+        if r <= 0.0 or l_ <= 0.0:
+            raise SignalsError(SignalsStatus.INVALID, "R and L must be > 0")
+        return cls(num=[r], den=[l_, r])
+
+    @classmethod
+    def first_order_from_gain_tau(cls, static_gain: float, tau: float) -> "TransferFunctionS":
+        """G(s) = K / (tau s + 1), written monic: (K/tau) / (s + 1/tau). tau finite and > 0."""
+        k = _finite_frequency(static_gain, "static_gain")
+        t = _finite_frequency(tau, "tau")
+        if t <= 0.0:
+            raise SignalsError(SignalsStatus.INVALID, "tau must be > 0")
+        return cls(num=[k / t], den=[1.0, 1.0 / t])
+
+    @classmethod
+    def first_order_from_step(cls, step_amplitude: float, final_value: float,
+                              t63: float) -> "TransferFunctionS":
+        """Identify G(s) = b / (s + a) from a step response read off a plot.
+
+        A step of height ``step_amplitude`` settles at ``final_value`` and reaches
+        63 % of it at ``t63`` (= the time constant): K = final / step, tau = t63.
+        """
+        u = _finite_frequency(step_amplitude, "step_amplitude")
+        if u == 0.0:
+            raise SignalsError(SignalsStatus.INVALID, "step_amplitude must be non-zero")
+        return cls.first_order_from_gain_tau(_finite_frequency(final_value, "final_value") / u, t63)
+
+    def step_final_value(self, amplitude: float = 1.0) -> float:
+        """lim y(t) for a step of the given height: amplitude * H(0) (final value theorem).
+
+        Fails closed when a pole lies on or right of the imaginary axis (the limit
+        does not exist or is not given by the theorem).
+        """
+        a = _finite_frequency(amplitude, "amplitude")
+        if any(p.real >= -1e-12 for p in self.poles()):
+            raise SignalsError(SignalsStatus.DIVERGENT, "final value theorem needs all poles in Re s < 0")
+        h0 = self.evaluate_s(0j)
+        return float((a * h0).real)
+
+    # ------------------------------------------------------------------ inverse Laplace
+    def _pole_clusters(self, rel_tol: float = 1e-4) -> List[Tuple[complex, int]]:
+        """Poles grouped by proximity (numerical roots of a repeated pole spread out)."""
+        clusters: List[List[complex]] = []
+        for p in self.poles():
+            for c in clusters:
+                ref = sum(c) / len(c)
+                if abs(p - ref) <= rel_tol * max(1.0, abs(ref)) * 10.0:
+                    c.append(p)
+                    break
+            else:
+                clusters.append([p])
+        return [(sum(c) / len(c), len(c)) for c in clusters]
+
+    def partial_fractions(self) -> List[Tuple[complex, int, complex]]:
+        """Partial-fraction expansion of a strictly proper H(s): [(p, j, c)] with
+        H(s) = sum c / (s - p)^j. Coefficients come from a linear system on
+        sample points (robust to the spread of repeated numerical roots)."""
+        num = _trim_leading(list(self.num))
+        den = _trim_leading(list(self.den))
+        if len(num) >= len(den):
+            raise SignalsError(SignalsStatus.INVALID,
+                               "inverse Laplace here needs a strictly proper H(s) (no impulses)")
+        clusters = self._pole_clusters()
+        unknowns = [(p, j) for p, m in clusters for j in range(1, m + 1)]
+        n = len(unknowns)
+        scale = max([1.0] + [abs(p) for p, _ in clusters])
+        pts = [scale * (1.5 + 0.37 * k) * cmath.exp(1j * (0.3 + 2.1 * k)) for k in range(n)]
+        A = [[1.0 / (s_k - p) ** j for p, j in unknowns] for s_k in pts]
+        rhs = [self.evaluate_s(s_k) for s_k in pts]
+        coeffs = _solve_complex(A, rhs)
+        return [(p, j, c) for (p, j), c in zip(unknowns, coeffs)]
+
+    def inverse_laplace_at(self, t: float) -> float:
+        """h(t) for the right-sided (causal) inverse of a strictly proper H(s):
+        sum c t^(j-1)/(j-1)! e^(p t) for t >= 0, 0 for t < 0. Real for real coefficients."""
+        tt = _finite_frequency(t, "t")
+        if tt < 0.0:
+            return 0.0
+        total = 0j
+        for p, j, c in self.partial_fractions():
+            total += c * tt ** (j - 1) / math.factorial(j - 1) * cmath.exp(p * tt)
+        return float(total.real)
+
+    # ------------------------------------------------------------------ feedback
+    def feedback(self, gain: float = 1.0) -> "TransferFunctionS":
+        """Closed loop with gain K in the forward path and unity negative feedback:
+        K G / (1 + K G) = K N / (D + K N)."""
+        k = _finite_frequency(gain, "gain")
+        num = [k * c for c in self.num]
+        den = _poly_add_desc(list(self.den), num)
+        den = _trim_leading(den)
+        if not den or abs(den[0]) < 1e-15:
+            raise SignalsError(SignalsStatus.DIVERGENT, "closed loop is degenerate for this gain")
+        return TransferFunctionS(num=num, den=den)
+
+    def stable_gain_intervals(self, k_min: float = -1e6, k_max: float = 1e6) -> List[Tuple[float, float]]:
+        """Open intervals of K in [k_min, k_max] for which D + K N is Hurwitz (feedback stable).
+
+        Candidates for a change of stability are the K that put a closed-loop root
+        on the imaginary axis (K = -D(jw)/N(jw) at the real roots of
+        Im[D(jw) conj N(jw)]) and the K that cancel the leading coefficient; each
+        open sub-interval is then classified at its midpoint. Fails closed when the
+        candidate polynomial is identically zero (e.g. N proportional to D).
+        """
+        lo = _finite_frequency(k_min, "k_min")
+        hi = _finite_frequency(k_max, "k_max")
+        if not lo < hi:
+            raise SignalsError(SignalsStatus.INVALID, "need k_min < k_max")
+        D = list(self.den)
+        N = list(self.num)
+        n = max(len(D), len(N))
+        D = [0.0] * (n - len(D)) + D
+        N = [0.0] * (n - len(N)) + N
+        cands = set()
+        # leading-coefficient cancellation(s)
+        if abs(N[0]) > 1e-15:
+            cands.add(-D[0].real / N[0].real if isinstance(D[0], complex) else -D[0] / N[0])
+        # imaginary-axis crossings
+        def jw_poly(c):  # descending in s -> ascending in w with complex coefficients
+            deg = len(c) - 1
+            return [complex(c[deg - m]) * (1j ** m) for m in range(deg + 1)]
+        Dw, Nw = jw_poly(D), [x.conjugate() for x in jw_poly(N)]
+        prod = [0j] * (len(Dw) + len(Nw) - 1)
+        for i, a in enumerate(Dw):
+            for j, b in enumerate(Nw):
+                prod[i + j] += a * b
+        im = [c.imag for c in prod]
+        while im and abs(im[-1]) < 1e-14:
+            im.pop()
+        if not im:
+            raise SignalsError(SignalsStatus.DIVERGENT, "N and D are proportional on the jw axis")
+        if len(im) == 1:
+            roots_w: List[complex] = []
+        else:
+            roots_w = find_polynomial_roots(list(reversed(im)))
+        for w in roots_w:
+            if abs(w.imag) > 1e-7 * max(1.0, abs(w)):
+                continue
+            s_ = complex(0.0, w.real)
+            nv = sum(c * s_ ** (n - 1 - i) for i, c in enumerate(N))
+            if abs(nv) < 1e-12:
+                continue
+            dv = sum(c * s_ ** (n - 1 - i) for i, c in enumerate(D))
+            kc = -dv / nv
+            if abs(kc.imag) <= 1e-7 * max(1.0, abs(kc)):
+                cands.add(kc.real)
+        pts = sorted({lo, hi} | {c for c in cands if lo < c < hi})
+
+        def stable(k: float) -> bool:
+            ch = _trim_leading([d + k * m for d, m in zip(D, N)])
+            if len(ch) < n or abs(ch[0]) < 1e-12:
+                return False  # order drop: a root escaped to infinity
+            if len(ch) == 1:
+                return True
+            return all(r.real < -1e-9 for r in find_polynomial_roots(ch))
+
+        out: List[Tuple[float, float]] = []
+        for a_, b_ in zip(pts[:-1], pts[1:]):
+            if stable(0.5 * (a_ + b_)):
+                if out and abs(out[-1][1] - a_) < 1e-15:
+                    out[-1] = (out[-1][0], b_)
+                else:
+                    out.append((a_, b_))
+        return out
+
     def half_power_hz(self) -> float:
         """f_3dB: lowest f > 0 with |H|^2 = |H(0)|^2 / 2 (drop of 10*log10(2) dB)."""
         return self.cutoff_hz(drop_db=10.0 * math.log10(2.0))
@@ -864,6 +1067,49 @@ class TransferFunctionS:
 # Fourier Series Decomposition
 # ---------------------------------------------------------------------------
 
+def delta_train_response(taps, omega: float) -> complex:
+    """H(w) = sum g exp(-j w d) of the continuous impulse train h(t) = sum g delta(t - d).
+
+    ``taps``: iterable of (gain g, delay d in seconds). Echo/multipath channels of
+    the statements (e.g. h(t) = delta(t) + delta(t - 2)) are transcribed as taps.
+    """
+    w = _finite_frequency(omega, "omega")
+    total = 0j
+    n = 0
+    for g, d in taps:
+        gg = complex(g)
+        dd = _finite_frequency(d, "delay")
+        total += gg * cmath.exp(-1j * w * dd)
+        n += 1
+    if n == 0:
+        raise SignalsError(SignalsStatus.INVALID, "at least one tap is required")
+    return total
+
+
+def fourier_series_t(coeffs, T0: float, dt: float, periods: int = 1):
+    """x(t) = sum_k c_k exp(j 2 pi k t / T0) sampled on [0, periods*T0) with step dt.
+
+    ``coeffs``: mapping k -> c_k (give both k and -k for a real signal). Returns an
+    analog-model Signal (real when every imaginary part is below 1e-12 max|c_k|).
+    """
+    from academic_core.domain.signals.model import Axis as _Axis, Signal as _Signal, SignalKind as _Kind
+    T = _finite_frequency(T0, "T0")
+    h = _finite_frequency(dt, "dt")
+    if T <= 0.0 or h <= 0.0:
+        raise SignalsError(SignalsStatus.INVALID, "T0 and dt must be > 0")
+    if int(periods) != periods or periods <= 0:
+        raise SignalsError(SignalsStatus.INVALID, "periods must be a positive integer")
+    items = [(int(k), complex(c)) for k, c in dict(coeffs).items()]
+    if not items:
+        raise SignalsError(SignalsStatus.INVALID, "need at least one coefficient")
+    count = int(round(periods * T / h))
+    vals = [sum(c * cmath.exp(2j * math.pi * k * (i * h) / T) for k, c in items) for i in range(count)]
+    tol = 1e-12 * max(1.0, max(abs(c) for _, c in items))
+    out = tuple(v.real for v in vals) if all(abs(v.imag) <= tol for v in vals) else tuple(vals)
+    return _Signal(kind=_Kind.ANALOG_MODEL, axis=_Axis(origin=0.0, step=h, count=count, unit="s"),
+                   values=out, fm=1.0 / h, name="Fourier series synthesis")
+
+
 @dataclass(frozen=True)
 class FourierSeriesReport:
     """Coefficients and spectral distribution for periodic signal."""
@@ -884,6 +1130,63 @@ class FourierSeriesReport:
         if ref <= 1e-12:
             raise SignalsError(SignalsStatus.DIVERGENT, "reference coefficient is zero")
         return abs(ck[k]) / ref
+
+    def amplitude(self, k: int) -> float:
+        """Amplitude of harmonic k of a real signal: |c_0| for k = 0, 2|c_k| for k >= 1."""
+        if int(k) != k or k < 0:
+            raise SignalsError(SignalsStatus.INVALID, "k must be an integer >= 0")
+        ck = dict(self.c_k)
+        if int(k) not in ck:
+            raise SignalsError(SignalsStatus.INVALID, "harmonic not analysed")
+        return abs(ck[int(k)]) if k == 0 else 2.0 * abs(ck[int(k)])
+
+    def nonzero_harmonics(self, rel_tol: float = 1e-6) -> List[int]:
+        """Indices k >= 1 whose |c_k| exceeds ``rel_tol`` times the largest |c_k| (k >= 1)."""
+        if not rel_tol > 0.0:
+            raise SignalsError(SignalsStatus.INVALID, "rel_tol must be > 0")
+        pos = [(k, abs(c)) for k, c in self.c_k if k >= 1]
+        top = max((m for _, m in pos), default=0.0)
+        if top == 0.0:
+            return []
+        return sorted(k for k, m in pos if m > rel_tol * top)
+
+    def nonzero_harmonic_frequencies_hz(self, rel_tol: float = 1e-6) -> List[float]:
+        """k * f0 for every harmonic returned by :meth:`nonzero_harmonics`."""
+        return [k * self.f0 for k in self.nonzero_harmonics(rel_tol)]
+
+    def ft_impulse_weight(self, k: int) -> float:
+        """Area 2*pi*|c_k| of the Dirac at w = k*w0 in |X(w)| of the periodic signal."""
+        ck = dict(self.c_k)
+        if int(k) != k or int(k) not in ck:
+            raise SignalsError(SignalsStatus.INVALID, "harmonic not analysed")
+        return 2.0 * math.pi * abs(ck[int(k)])
+
+    def through_transfer_function(self, tf) -> "FourierSeriesReport":
+        """Series of the output of a continuous LTI system H(s): c_k^y = c_k H(j 2 pi k f0)."""
+        new_c = [(k, c * tf.evaluate_s(complex(0.0, 2.0 * math.pi * k * self.f0))) for k, c in self.c_k]
+        powers = [(k, abs(c) ** 2) for k, c in new_c]
+        return FourierSeriesReport(T0=self.T0, f0=self.f0, c_k=new_c, harmonic_powers=powers,
+                                   total_power_parseval=sum(p for _, p in powers),
+                                   dc_component=dict(new_c)[0].real if 0 in dict(new_c) else 0.0)
+
+    def through_impulse_response(self, h) -> "FourierSeriesReport":
+        """Series of y = x * h for a sampled analog impulse response h (a Signal):
+        c_k^y = c_k H(k f0), with H from ``h.fourier_transform_at_hz``."""
+        new_c = [(k, c * h.fourier_transform_at_hz(k * self.f0)) for k, c in self.c_k]
+        powers = [(k, abs(c) ** 2) for k, c in new_c]
+        return FourierSeriesReport(T0=self.T0, f0=self.f0, c_k=new_c, harmonic_powers=powers,
+                                   total_power_parseval=sum(p for _, p in powers),
+                                   dc_component=dict(new_c)[0].real if 0 in dict(new_c) else 0.0)
+
+    def through_impulse_train(self, taps) -> "FourierSeriesReport":
+        """Series of y = x * h for h(t) = sum g delta(t - d): c_k^y = c_k H(k w0),
+        with H(w) = :func:`delta_train_response`."""
+        w0 = 2.0 * math.pi * self.f0
+        new_c = [(k, c * delta_train_response(taps, k * w0)) for k, c in self.c_k]
+        powers = [(k, abs(c) ** 2) for k, c in new_c]
+        return FourierSeriesReport(T0=self.T0, f0=self.f0, c_k=new_c, harmonic_powers=powers,
+                                   total_power_parseval=sum(p for _, p in powers),
+                                   dc_component=dict(new_c)[0].real if 0 in dict(new_c) else 0.0)
 
     def power_in_band(self, k_min: int, k_max: int) -> float:
         """Sum of |c_k|^2 for k_min <= |k| <= k_max: the average power left by an ideal
@@ -963,6 +1266,45 @@ class FourierSeriesAnalyzer:
             c_k=c_k_list,
             harmonic_powers=powers,
             total_power_parseval=total_power,
+            dc_component=c0,
+        )
+
+    def analyze_signal(self, signal, max_harmonic_K: int = 10) -> FourierSeriesReport:
+        """Fourier series of a sampled analog-model signal over its first period.
+
+        The record must start one period's worth of samples: T0 / dt must be an
+        integer P and the signal must hold at least P samples; c_k is the
+        rectangle (= trapezoid, by periodicity) rule over those P samples, with
+        the phase reference at t = 0.
+        """
+        from academic_core.domain.signals.model import Signal as _Signal, SignalKind as _Kind
+        if not isinstance(signal, _Signal) or signal.kind != _Kind.ANALOG_MODEL:
+            raise SignalsError(SignalsStatus.INVALID, "analyze_signal needs an analog-model Signal")
+        if int(max_harmonic_K) != max_harmonic_K or max_harmonic_K < 0:
+            raise SignalsError(SignalsStatus.INVALID, "max_harmonic_K must be an integer >= 0")
+        dt = signal.axis.step
+        P_real = self.T0 / dt
+        P = int(round(P_real))
+        if P < 2 or abs(P_real - P) > 1e-6 * max(1.0, P_real):
+            raise SignalsError(SignalsStatus.INVALID, "T0 must be an integer number (>= 2) of sampling steps")
+        if len(signal.values) < P:
+            raise SignalsError(SignalsStatus.INVALID, "the record is shorter than one period")
+        vals = [complex(v) for v in signal.values[:P]]
+        t0 = signal.axis.origin
+        c_k_list = []
+        powers = []
+        for k in range(-int(max_harmonic_K), int(max_harmonic_K) + 1):
+            w = -2j * math.pi * k * self.f0
+            ck = sum(v * cmath.exp(w * (t0 + i * dt)) for i, v in enumerate(vals)) / P
+            c_k_list.append((k, ck))
+            powers.append((k, abs(ck) ** 2))
+        c0 = dict(c_k_list)[0].real
+        return FourierSeriesReport(
+            T0=self.T0,
+            f0=self.f0,
+            c_k=c_k_list,
+            harmonic_powers=powers,
+            total_power_parseval=sum(p for _, p in powers),
             dc_component=c0,
         )
 

@@ -17,7 +17,7 @@ from typing import List, Optional, Tuple, Union
 from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.conv import F_to_f, mag_to_db
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.signals.model import Signal
+from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.signals.windows import WindowKind, get_window_samples
 
 
@@ -249,3 +249,26 @@ def energy_bandwidth_hz(signal: Signal, fraction: float, n_fft: Optional[int] = 
             return k * df
     return (N // 2) * df
 
+
+
+def dfs_synthesis(coeffs, periods: int = 1) -> Signal:
+    """x[n] = sum_k c_k exp(j 2 pi k n / N0), N0 = len(coeffs), over ``periods`` periods.
+
+    Synthesis from the discrete Fourier series coefficients of the statement
+    (added 2026-12-19 for rule 11). The result is real when every imaginary part
+    is below 1e-12 times the largest |c_k|.
+    """
+    c = [complex(v) for v in coeffs]
+    if not c:
+        raise SignalsError(SignalsStatus.INVALID, "need at least one coefficient")
+    if not all(math.isfinite(v.real) and math.isfinite(v.imag) for v in c):
+        raise SignalsError(SignalsStatus.INVALID, "coefficients must be finite")
+    if int(periods) != periods or periods <= 0:
+        raise SignalsError(SignalsStatus.INVALID, "periods must be a positive integer")
+    N0 = len(c)
+    one = [sum(ck * cmath.exp(2j * math.pi * k * n / N0) for k, ck in enumerate(c)) for n in range(N0)]
+    vals = one * int(periods)
+    tol = 1e-12 * max(1.0, max(abs(v) for v in c))
+    out = tuple(v.real for v in vals) if all(abs(v.imag) <= tol for v in vals) else tuple(vals)
+    return Signal(kind=SignalKind.DIGITAL, axis=Axis(origin=0.0, step=1.0, count=len(out), unit="samples"),
+                  values=out, name="DFS synthesis")

@@ -26,7 +26,8 @@ from academic_core.domain.signals.conv_view import (
     continuous_convolution_rect_pulses,
     linear_convolve_discrete,
 )
-from academic_core.domain.signals.library import Tone, cosine_n, pulse_pL, sample_tones
+from academic_core.domain.signals.library import Tone, cosine_t, pulse_pL, rect_pulse_t, sample_tones
+from academic_core.domain.signals.memoryless_systems import half_wave_rectify
 from academic_core.domain.signals.lti import (
     EchoFIR,
     ReverberatorIIR,
@@ -90,26 +91,25 @@ def test_es41_final_2025_reverberator_errata_en_apartado_7():
 
 def test_es42_final_2025_rectificador_puerta_y_potencias():
     """Final 9-1-2025 Ej2: x(t)=8cos(2pi*5000t), rectificador de media onda.
-
     Oficial: Px=32, Py=16, Ty=200us; puerta p(t) de periodo Ty con T1=Ty/2:
     a0=1/2, ak=0 (k par != 0), ak=(1/2)sinc(k/2) (k impar).
+
+    Regla 11 (2026-12-19): el motor rectifica (``half_wave_rectify``), mide
+    potencias y periodo (``average_power``, ``fundamental_period``) en tiempo
+    continuo (dt = Ty/1000) y analiza la puerta, centrada como en la expresion
+    real oficial de ak, con su periodo real Ty.
     """
-    # Coeficientes de la puerta (escala Ty=2 s: solo importan las razones)
-    c = _coeffs(2.0, lambda t: 1.0 if 0.0 <= t < 1.0 else 0.0, 3)
+    Ty = 200e-6
+    c = _coeffs(Ty, lambda t: 1.0 if (t % Ty) < Ty / 4.0 or (t % Ty) >= 3.0 * Ty / 4.0 else 0.0, 3)
     assert c[0] == pytest.approx(0.5, abs=3e-3)
-    assert c[1] == pytest.approx(complex(0.0, -1.0 / math.pi), abs=3e-3)
+    for k in (1, 3):
+        assert c[k] == pytest.approx(0.5 * math.sin(math.pi * k / 2.0) / (math.pi * k / 2.0), abs=3e-3)
     assert abs(c[2]) < 3e-3
-    assert c[3] == pytest.approx(complex(0.0, -1.0 / (3.0 * math.pi)), abs=3e-3)
-    # Potencias con el muestreo del enunciado (fs=1 MHz, 200 muestras/periodo)
-    x = cosine_n(A=8.0, F=5000.0 / 1_000_000.0, count=20000)
-    assert x.average_power == pytest.approx(32.0, abs=0.05)
-    y = Signal(
-        kind=x.kind,
-        axis=x.axis,
-        values=tuple(max(0.0, float(v)) for v in x.values),
-    )
-    assert y.average_power == pytest.approx(16.0, abs=0.05)
-    assert y.mean() == pytest.approx(8.0 / math.pi, abs=0.03)
+    x = cosine_t(A=8.0, f=5000.0, dt=Ty / 1000.0, duration=4.0 * Ty)
+    assert x.average_power == pytest.approx(32.0, abs=1e-6)
+    y = half_wave_rectify(x)
+    assert y.average_power == pytest.approx(16.0, abs=1e-3)
+    assert y.fundamental_period(max_period_samples=2000, tol=1e-6) == pytest.approx(Ty, rel=1e-9)
 
 
 def test_es43_final_2025_fdm_criterio_oficial_vs_bandas_completas():
@@ -166,33 +166,32 @@ def test_es44_final_2023q2_eco_fir_y_compensador():
 
 def test_es45_final_2023q2_pulso_rectangular_h_y_salida():
     """Final 31-5-2023 Ej1: T=25ms, h(t)=2Pi((t-T/2)/T), x(t)=20Pi(t/(2T)).
-
     Oficial: H(f)=2T sinc(Tf)e^{-j pi f T}, |H(0)|=0.05, ceros en k*40Hz;
     x=5+4cos(2pi*80t) -> y=0.25; con x(t)=20Pi(t/(2T)):
-    y(t)=Lambda(t/T)+Lambda((t-T)/T), Ey=0.0417, Py=0.
-    (La H(f) se contrasta por DTFT del pulso muestreado, con tolerancia de
-    muestreo dt=T/1000 declarada; la convolucion es la exacta SS-10 del motor.)
+    y(t)=Lambda(t/T)+Lambda((t-T)/T), Ey=0.0417.
+
+    Regla 11 (2026-12-19): H(f) la evalua el motor sobre h(t) muestreado
+    (``fourier_transform_at_hz``, sin factor de escala en la prueba) y la salida
+    para x=5+4cos(2pi 80t) sale de filtrar su serie (``through_impulse_response``).
+    Py=0 (senal de energia) queda como subpregunta no soportada.
     """
     T = 0.025
     ts = [-T, -0.5 * T, 0.0, 0.5 * T, T, 1.5 * T, 2.0 * T, 2.5 * T]
     got = continuous_convolution_rect_pulses(ts, (2.0, 0.0, T), (20.0, -T, T))
     assert got == pytest.approx([0.0, 0.5, 1.0, 1.0, 1.0, 0.5, 0.0, 0.0], abs=1e-12)
-    # Energia de la salida evaluada por el motor sobre una rejilla fina (dt=0.1ms)
     fine = [-2.0 * T + i * 0.0001 for i in range(1001)]
     yfine = continuous_convolution_rect_pulses(fine, (2.0, 0.0, T), (20.0, -T, T))
     ysig = _sig(yfine, origin=fine[0], step=0.0001, kind=SignalKind.ANALOG_MODEL)
-    assert ysig.energy() == pytest.approx(1.0 / 24.0, abs=3e-3)
-    # H(f) oficial por DTFT del pulso h muestreado por el motor
-    from academic_core.domain.signals import dtft_evaluate
-
-    dt = T / 1000.0
-    hsamp = [2.0] * 1001
-    nidx = list(range(1001))
-    H = dtft_evaluate(hsamp, [0.0, 80.0 * dt, 40.0 * dt], nidx)  # dto: F normalizada = f*dt
-    scale = dt  # conversion suma de Riemann -> integral (definicion del muestreo)
-    assert abs(H[0]) * scale == pytest.approx(0.05, abs=1e-4)
-    assert abs(H[1]) * scale < 3e-4  # cero en 80 Hz = 2/T
-    assert abs(H[2]) * scale < 3e-4  # primer cero en 40 Hz = 1/T
+    assert ysig.energy() == pytest.approx(0.0417, abs=3e-3)
+    h = rect_pulse_t(A=2.0, t0=T / 2.0, T=T, dt=T / 1000.0)
+    assert abs(h.fourier_transform_at_hz(0.0)) == pytest.approx(0.05, abs=1e-12)
+    for f in (40.0, 80.0, 120.0):
+        assert abs(h.fourier_transform_at_hz(f)) == pytest.approx(0.0, abs=1e-12)
+    xs = FourierSeriesAnalyzer(1.0 / 80.0).analyze_function(
+        lambda t: 5.0 + 4.0 * math.cos(2.0 * math.pi * 80.0 * t), max_harmonic_K=2)
+    ys = xs.through_impulse_response(h)
+    assert ys.dc_component == pytest.approx(0.25, abs=1e-9)
+    assert ys.amplitude(1) == pytest.approx(0.0, abs=1e-9)
 
 
 def test_es46_final_2023q2_lectura_espectral_fundamental():
@@ -226,42 +225,47 @@ def test_es47_final_2024q1_coeficientes_fourier_periodicas():
 
 
 def test_es48_final_2024q1_muestreo_convolucion_triangular():
-    """Final 16-1-2024 Ej2 Parte II (f-h): y(t) muestreada a Tm=T/4 (N0=16),
-    h[n]=p5[-n] no causal y estable (suma|h|=5); zb[n]=p5*p5[-n] triangular
-    [1,2,3,4,5,4,3,2,1] en n=-4..4; G[0]=5 con N=16.
+    """Final 16-1-2024 Ej2 Parte II (g-h): h[n]=p5[-n] no causal y estable
+    (suma|h|=5); zb[n]=p5*p5[-n] triangular [1,2,3,4,5,4,3,2,1] en n=-4..4;
+    G[0]=5 con N=16.
+
+    Regla 11 (2026-12-19): h[n] la refleja el motor (``reflect``) y suma|h| es
+    ``absolute_sum``. El apartado f (y(t) muestreada a Tm=T/4 -> p5[n]) lo hacia
+    la prueba: subpregunta no soportada.
     """
-    yb = pulse_pL(5, n0=0)    # un periodo de y[n]: 1 en n=0..4
-    hb = pulse_pL(5, n0=-4)   # h[n]=p5[-n]: 1 en n=-4..0
-    res = linear_convolve_discrete(yb, hb)
+    p5 = pulse_pL(5, n0=0)
+    hb = p5.reflect()
+    res = linear_convolve_discrete(p5, hb)
     assert res.signal.axis.origin == -4.0
     assert [float(v) for v in res.signal.values] == pytest.approx(
         [1.0, 2.0, 3.0, 4.0, 5.0, 4.0, 3.0, 2.0, 1.0]
     )
     assert compute_spectrum(hb, N=16).magnitudes[0] == pytest.approx(5.0)
-    assert sum(abs(float(v)) for v in hb.values) == 5.0
+    assert hb.absolute_sum() == pytest.approx(5.0)
 
 
 def test_es49_final_2024q1_sistema_01n_salidas_y_z():
     """Final 16-1-2024 Ej3: h[n]=0.1^n u[n].
-
     Oficial: |H(F)|^2=1/(1.01-0.2cos(2piF)); minimo en F=1/2+k, H(1/2)=1/1.1;
-    x[n]=cos(pi n)e^{j2piF0n}: F0=0 -> (-1)^n/1.1; F0=1/2 -> 1/0.9;
-    Z(F)=Im{H(F)+H(1-F)}=0. (El texto oficial escribe por errata "Fmin=0" y
-    "H(Fmin)=0" tras calcular 1/2 y 1/1.1; los valores asertados son los suyos.)
+    x[n]=cos(pi n)e^{j2piF0n}: F0=0 -> (-1)^n/1.1; F0=1/2 -> 1/0.9.
+    (El texto oficial escribe por errata "Fmin=0" y "H(Fmin)=0" tras calcular
+    1/2 y 1/1.1; los valores asertados son los suyos.)
+
+    Regla 11 (2026-12-19): x[n] se transcribe tal cual (cos(pi n)e^{j2piF0 n});
+    la prueba ya no la simplifica. Z(F)=Im{H(F)+H(1-F)}=0 queda como
+    subpregunta no soportada (la prueba sumaba H(F)+H(1-F)).
     """
     tz = TransferFunctionZ(b=[1.0], a=[1.0, -0.1])
     ext = tz.frequency_response_extrema()
     assert ext.min_F == pytest.approx(0.5)
     assert ext.min_magnitude == pytest.approx(1.0 / 1.1)
     for F in (0.0, 0.25, 0.5, 0.13):
-        H = tz.response_at(F).value
-        assert tz.response_at(F).mag_squared == pytest.approx(1.0 / (1.01 - 0.2 * math.cos(2.0 * math.pi * F)), abs=1e-9)
-        H1mF = tz.evaluate_z(cmath.exp(complex(0.0, 2.0 * math.pi * (1.0 - F))))
-        assert (H + H1mF).imag == pytest.approx(0.0, abs=1e-12)
-    y_alt = tz.filter([(-1.0) ** n for n in range(40)])
-    assert y_alt[39] == pytest.approx(-1.0 / 1.1, abs=1e-6)
-    y_const = tz.filter([1.0] * 40)
-    assert y_const[39] == pytest.approx(1.0 / 0.9, abs=1e-6)
+        assert tz.response_at(F).mag_squared == pytest.approx(
+            1.0 / (1.01 - 0.2 * math.cos(2.0 * math.pi * F)), abs=1e-9)
+    for F0, oficial_n39 in ((0.0, -1.0 / 1.1), (0.5, 1.0 / 0.9)):
+        xn = [math.cos(math.pi * n) * cmath.exp(2j * math.pi * F0 * n) for n in range(40)]
+        y = tz.filter(xn)
+        assert complex(y[39]) == pytest.approx(complex(oficial_n39, 0.0), abs=1e-6)
 
 
 # --------------------------------------------------------------------- 2021-06-16
@@ -289,12 +293,16 @@ def test_es50_final_2021_06_exponencial_menos40db_y_muestreo():
 
 def test_es51_final_2021_06_tren_alternado_coeficientes():
     """Final 16-06-2021 Ej2: x(t)=suma (-1)^n Pi((t-2nT0)/T0), periodo 4T0.
-
     Oficial: Px=1/2; ak=(1/2)sinc(k/4) (k impar), 0 (k par):
     a1=0.4502, a3=0.1501, a5=0.0900, a7=0.0643 (magnitudes).
     Tras h1=(1/T0)Pi(t/T0): bk=(1/2)sinc^2(k/4) segun su propia formula, pero
     la lista impresa oficial (0.2026, 0.0225, ...) vale la mitad: errata por
     factor 2 que el motor pone de manifiesto (b1 correcto = 0.4053).
+
+    Regla 11 (2026-12-19): y = x*h1 la hace el motor filtrando la serie por h1
+    muestreada (``through_impulse_response``); la prueba ya no escribe y(t)
+    como suma de triangulos. T0 = 1 s como unidad de tiempo (las magnitudes no
+    dependen de T0).
     """
     def xb(t):
         t = t % 4.0
@@ -303,24 +311,16 @@ def test_es51_final_2021_06_tren_alternado_coeficientes():
         if 1.5 <= t < 2.5:
             return -1.0
         return 0.0
-
-    c = _coeffs(4.0, xb, 7)
+    rep = FourierSeriesAnalyzer(4.0).analyze_function(xb, max_harmonic_K=7, quad_points=4000)
+    c = dict(rep.c_k)
     assert abs(c[0]) < 3e-3
-    for k, exp in ((1, 0.4502), (3, 0.1501), (5, 0.0900), (7, 0.0643)):
-        assert abs(c[k]) == pytest.approx(exp, abs=3e-3)
+    for k, oficial in ((1, 0.4502), (3, 0.1501), (5, 0.0900), (7, 0.0643)):
+        assert abs(c[k]) == pytest.approx(oficial, abs=3e-3)
     assert abs(c[2]) < 3e-3 and abs(c[4]) < 3e-3
-
-    def lam(u):
-        return max(0.0, 1.0 - abs(u))
-
-    def yb(t):
-        t = t % 4.0
-        return lam(t) + lam(t - 4.0) - lam(t - 2.0)
-
-    b = _coeffs(4.0, yb, 7)
-    for k, exp in ((1, 0.4053), (3, 0.0450), (5, 0.0162), (7, 0.0083)):
-        assert abs(b[k]) == pytest.approx(exp, abs=3e-3)
-    # Potencia media de x (Px=1/2 oficial) sobre un periodo muestreado
+    h1 = rect_pulse_t(A=1.0, t0=0.0, T=1.0, dt=1e-4)
+    b = dict(rep.through_impulse_response(h1).c_k)
+    for k, correcto in ((1, 0.4053), (3, 0.0450), (5, 0.0162), (7, 0.0083)):
+        assert abs(b[k]) == pytest.approx(correcto, abs=3e-3)
     dt = 0.001
     xs = _sig([xb(i * dt) for i in range(4000)], step=dt)
     assert xs.average_power == pytest.approx(0.5, abs=2e-3)
@@ -396,28 +396,22 @@ def test_es55_final_2020_01_10_tremolo_dft_pico():
 
 def test_es56_final_2020_01_10_pulsos_ortogonales_discreto():
     """Final 10-1-2020 Ej2.6-9: secuencias muestreadas p1[n]={1,0,1},
-    p2[n]={-1,0,1} (n=-1,0,1); h2[n]=p2[-n] periodificada con N=8:
-    {0,-1,0,0,0,0,0,1}. Oficial: H2[k]=2j sin(pi k/4); si s=p2[n],
-    A=8*R_{p2p1}(0)=0 y B=8*R_{p2p2}(0)=16 (decision ortogonal/energia=2).
+    p2[n]={-1,0,1} (n=-1,0,1); h2[n]=p2[-n] periodificada con N=8.
+    Oficial: H2[k]=2j sin(pi k/4); si s=p2[n], A=8*R_{p2p1}(0)=0 y
+    B=8*R_{p2p2}(0)=16 (R(0)=0 y 2). La correlacion continua de Ej2.2 tiene
+    opciones oficiales que no coinciden entre si (errata conocida ES-35): aqui
+    solo se aserta la parte discreta.
 
-    La correlacion continua R_{p1p2}(tau) de Ej2.2 tiene opciones oficiales
-    que no coinciden entre si (errata conocida ES-35): aqui solo se aserta la
-    parte discreta, inequívoca en la solucion.
+    Regla 11 (2026-12-19): reflexion y periodificacion por el motor
+    (``reflect``, ``periodize``); R(0) leida con ``value_at(0)``.
     """
     p1 = _sig([1.0, 0.0, 1.0], origin=-1.0)
     p2 = _sig([-1.0, 0.0, 1.0], origin=-1.0)
-    r12 = cross_correlation(p2, p1)
-    r22 = cross_correlation(p2, p2)
-    i0 = round(-r12.axis.origin)
-    assert float(r12.values[i0]) == pytest.approx(0.0, abs=1e-12)
-    assert float(r22.values[i0]) == pytest.approx(2.0, abs=1e-12)
-    h2per = _sig([0.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0])
-    sp = compute_spectrum(h2per, N=8)
-    expect_mag = [0.0, math.sqrt(2.0), 2.0, math.sqrt(2.0), 0.0,
-                  math.sqrt(2.0), 2.0, math.sqrt(2.0)]
-    assert list(sp.magnitudes) == pytest.approx(expect_mag, abs=1e-9)
-    assert sp.values[1] == pytest.approx(complex(0.0, math.sqrt(2.0)), abs=1e-9)
-    assert sp.values[2] == pytest.approx(complex(0.0, 2.0), abs=1e-9)
+    assert float(cross_correlation(p2, p1).value_at(0.0)) == pytest.approx(0.0, abs=1e-12)
+    assert float(cross_correlation(p2, p2).value_at(0.0)) == pytest.approx(2.0, abs=1e-12)
+    sp = compute_spectrum(p2.reflect().periodize(8), N=8)
+    for k in range(8):
+        assert sp.values[k] == pytest.approx(2j * math.sin(math.pi * k / 4.0), abs=1e-9)
 
 
 # --------------------------------------------------------------------- 2020-01-13

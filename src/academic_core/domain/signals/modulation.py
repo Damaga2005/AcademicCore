@@ -119,6 +119,36 @@ def fdm_occupied_band(carrier_hz: float, bandwidth_hz: float) -> Tuple[float, fl
     return carrier_hz - bandwidth_hz, carrier_hz + bandwidth_hz
 
 
+def fdm_min_carrier_spacing_hz(bandwidth_hz: float, guard_hz: float = 0.0) -> float:
+    """Minimum separation between adjacent DSB carriers: 2B + guard band.
+
+    Each DSB channel occupies [f_c - B, f_c + B]; two neighbours do not overlap
+    and keep ``guard_hz`` between them when f_c2 - f_c1 >= 2B + guard.
+    """
+    try:
+        b = float(bandwidth_hz)
+        g = float(guard_hz)
+    except (TypeError, ValueError) as exc:
+        raise SignalsError(SignalsStatus.INVALID, "bandwidth and guard must be real numbers") from exc
+    if not (math.isfinite(b) and b > 0.0):
+        raise SignalsError(SignalsStatus.INVALID, "bandwidth_hz must be finite and > 0")
+    if not (math.isfinite(g) and g >= 0.0):
+        raise SignalsError(SignalsStatus.INVALID, "guard_hz must be finite and >= 0")
+    return 2.0 * b + g
+
+
+def allocate_fdm_carriers(first_carrier_hz: float, count: int, bandwidth_hz: float,
+                          guard_hz: float = 0.0) -> List[float]:
+    """Carriers f_c1, f_c1 + d, ..., with d = :func:`fdm_min_carrier_spacing_hz`."""
+    if int(count) != count or count <= 0:
+        raise SignalsError(SignalsStatus.INVALID, "count must be a positive integer")
+    d = fdm_min_carrier_spacing_hz(bandwidth_hz, guard_hz)
+    f1 = float(first_carrier_hz)
+    if not (math.isfinite(f1) and f1 >= float(bandwidth_hz)):
+        raise SignalsError(SignalsStatus.INVALID, "first carrier must be finite and >= B (no negative frequencies)")
+    return [f1 + i * d for i in range(int(count))]
+
+
 def check_fdm_spectral_overlap(
     channels: List[FDMChannel], fm_hz: float
 ) -> FDMReport:

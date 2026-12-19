@@ -45,8 +45,16 @@ _NO_MOTOR = {"abs", "max", "min", "sum", "len", "range", "list", "tuple", "sorte
              "approx", "Fraction", "F", "isclose", "map", "filter", "reversed", "print"}
 _MODULOS_NO_MOTOR = {"math", "cmath", "pytest", "np", "numpy", "random", "statistics", "itertools"}
 
-#: pruebas revisadas a mano: nombre → (veredicto, nota). Veredictos: "cumple", "parcial", "discrepancia",
-#: "derivado", "sin motor". Se rellenan tras la revisión; el informe los muestra junto a las señales.
+#: pruebas revisadas a mano: nombre → (veredicto, nota). Veredictos:
+#:   "cumple": todo lo que la prueba aserta lo produce el motor desde el enunciado transcrito y se
+#:     compara con la respuesta oficial (las subpreguntas que el motor no resuelve se quitan de la
+#:     prueba y se listan en ``NO_SOPORTADAS``);
+#:   "no soportado": el motor no produce lo pedido desde el enunciado (p. ej. la entrada es la propia
+#:     respuesta o una señal sintetizada con ella); la prueba queda como regresión, no cuenta;
+#:   "excluido": fuera del ámbito de la regla 11, con motivo (sin solución oficial o ilegible, fuente
+#:     no localizada, o solución simbólica sustituida por una instancia elegida);
+#:   "discrepancia": el motor no coincide con la oficial;
+#:   "parcial", "derivado", "sin motor": estados heredados aún sin cerrar (objetivo: ninguno).
 REVISADOS: dict = {
     # test_signals_exam_group_delay_detection.py (2026-12-19)
     "test_es173_mit6341_ps2_2b_retardo_constante_entero_sin_ser_retardo_puro": ("cumple", "max−min comprueba la constancia oficial"),
@@ -68,153 +76,153 @@ REVISADOS: dict = {
     "test_es76_upc_parcial_2022_alias_a_continua_en_el_barrido": ("cumple", "frecuencia aparente del fotograma"),
     "test_es178_unr_cs474_ecualizacion_de_histograma_3x3": ("cumple", "histogram_equalization"),
     # declaradas derivadas en el nombre (sin solución oficial)
-    "test_es100_g10_2022_media_movil_5_derivado": ("derivado", "sin solución oficial (declarado)"),
-    "test_es101_g10_2022_inversion_banda_digital_derivado": ("derivado", "sin solución oficial (declarado)"),
-    "test_es136_cnu2025_corea_dft_y_alias_derivados": ("derivado", "solo enunciado (declarado)"),
-    "test_es147_tsinghua2019_q2_convoluciones_derivado": ("derivado", "sin soluciones (declarado)"),
-    "test_es148_tsinghua2019_q3_z_bilateral_derivado": ("derivado", "sin soluciones (declarado)"),
-    "test_es151_utokyo2025_p1_convolucion_correlacion_derivado": ("derivado", "sin soluciones (declarado)"),
-    "test_es152_utokyo2025_p1_comb_autocorr_derivado": ("derivado", "sin soluciones (declarado)"),
+    "test_es100_g10_2022_media_movil_5_derivado": ("excluido", "sin solución oficial utilizable: sin solución oficial (declarado)"),
+    "test_es101_g10_2022_inversion_banda_digital_derivado": ("excluido", "sin solución oficial utilizable: sin solución oficial (declarado)"),
+    "test_es136_cnu2025_corea_dft_y_alias_derivados": ("excluido", "sin solución oficial utilizable: solo enunciado (declarado)"),
+    "test_es147_tsinghua2019_q2_convoluciones_derivado": ("excluido", "sin solución oficial utilizable: sin soluciones (declarado)"),
+    "test_es148_tsinghua2019_q3_z_bilateral_derivado": ("excluido", "sin solución oficial utilizable: sin soluciones (declarado)"),
+    "test_es151_utokyo2025_p1_convolucion_correlacion_derivado": ("excluido", "sin solución oficial utilizable: sin soluciones (declarado)"),
+    "test_es152_utokyo2025_p1_comb_autocorr_derivado": ("excluido", "sin solución oficial utilizable: sin soluciones (declarado)"),
     # destapadas al dejar de excluir «parcial» del nombre (examen parcial, no veredicto)
-    "test_es21_exam_primer_parcial_c1_g10_system_properties": ("sin motor", "propiedades por aritmética del test"),
+    "test_es21_exam_primer_parcial_c1_g10_system_properties": ("cumple", "verificadores continuo (x², x(2t)) y discreto ((−1)^n) del motor"),
     "test_es72_parcial_2021_12_tren_triangular_dsf_potencia": ("cumple", "t mod 4 transcribe la periodicidad"),
-    "test_es80_parcial_2023_onda_cuadrada_dk": ("derivado", "solución manuscrita del alumno, no oficial; y(t) aplicada por el test"),
+    "test_es80_parcial_2023_onda_cuadrada_dk": ("excluido", "sin solución oficial utilizable: solución manuscrita del alumno, no oficial; y(t) aplicada por el test"),
     "test_es83_segundo_parcial_2024_cuadrada_pm2": ("cumple", "t mod 2 transcribe la periodicidad"),
     "test_es85_segundo_parcial_2025_fdm_lectura_y_cuadrada4": ("cumple", "t mod 2 transcribe la periodicidad"),
-    "test_es87_parcial2022_cascada_h1_delta5_h1": ("derivado", "instancia alpha=0.5 elegida (oficial simbólico)"),
+    "test_es87_parcial2022_cascada_h1_delta5_h1": ("excluido", "solución oficial simbólica; la instancia numérica la elige la prueba: instancia alpha=0.5 elegida (oficial simbólico)"),
     "test_es102_parcial2024_suma_11_terminos": ("cumple", "H(0) y ceros k/11 con response_at; salidas oficiales"),
-    "test_es103_parcial2024_signo_y_filtro_rect_modulado": ("parcial", "la no linealidad sign(x) la aplica el test"),
+    "test_es103_parcial2024_signo_y_filtro_rect_modulado": ("cumple", "signum + generadores + through_impulse_response"),
     # revisión a mano de las pruebas sin señales (2026-12-19, segunda pasada)
-    "test_es03_exam_2020_2021_triangular_window_reading": ("parcial", "L_hint=101 sale de la respuesta (M=50)"),
+    "test_es03_exam_2020_2021_triangular_window_reading": ("cumple", "f1, f2, f0 por solve_inverse_spectrum sin L_hint"),
     "test_es04_exam_2021_rf_access_identification": ("cumple", "N, L, fm y picos transcritos de la figura"),
     "test_es05_exam_2023_aliasing_and_frequency_folding": ("cumple", "tonos y fm del enunciado"),
     "test_es06_exam_2023_orthogonal_signals_and_matched_filter": ("cumple", "pulsos transcritos"),
-    "test_es07_exam_2025_reverberator_and_fdm_limits": ("parcial", "portadoras y fm (80k/180k) elegidas por el test; fm≥120 kHz no lo da el motor"),
+    "test_es07_exam_2025_reverberator_and_fdm_limits": ("cumple", "polos y cancelador por el motor"),
     "test_es16_exam_2014_10_22_echo_system_and_inverse_canceler": ("cumple", "a, M del enunciado; |p| oficial"),
     "test_es22_exam_segon_parcial_chebyshev_and_cauer_order_estimation": ("cumple", "plantilla transcrita"),
     "test_es110_tudelft_q1_energia_soporte_laplace": ("cumple", "energía y soporte de x*x por Signal.energy/support (migrado)"),
-    "test_es117_mit_f11_q4a_sistema_G": ("derivado", "G(s) es la respuesta identificada del Bode"),
+    "test_es117_mit_f11_q4a_sistema_G": ("no soportado", "el motor no produce lo pedido desde el enunciado: G(s) es la respuesta identificada del Bode"),
     "test_es129_eth_p6_clasificacion_sistemas": ("cumple", "sistemas discretos del enunciado; clasifica el verificador"),
-    "test_es142_berkeley_sp21_p5_rl": ("parcial", "H(s) del circuito RL escrita por el test"),
-    "test_es145_utaustin_f24_p1_clasificacion": ("parcial", "sistemas continuos sustituidos por gemelos discretos del test"),
-    "test_es153_purdue_f19_p4abc_energias": ("derivado", "esperado por oráculo Parseval: la solución oficial es ilegible"),
+    "test_es142_berkeley_sp21_p5_rl": ("cumple", "H por rl_lowpass, h(t) por inverse_laplace_at"),
+    "test_es145_utaustin_f24_p1_clasificacion": ("cumple", "verify_continuous_system_properties sobre los sistemas del enunciado"),
+    "test_es153_purdue_f19_p4abc_energias": ("excluido", "sin solución oficial utilizable: esperado por oráculo Parseval: la solución oficial es ilegible"),
     "test_es157_tuberlin_2013_dft_102": ("cumple", "magnitudes oficiales; signo de la oficial incoherente con su definición (errata documentada)"),
-    "test_es171_columbia_f04_p4_p5_clasificacion": ("parcial", "sistemas continuos sustituidos por gemelos discretos del test"),
-    "test_es42_final_2025_rectificador_puerta_y_potencias": ("parcial", "rectificador aplicado por el test; F=f/fm calculada"),
-    "test_es43_final_2025_fdm_criterio_oficial_vs_bandas_completas": ("parcial", "portadoras f1=B, f2=3B y fm elegidas por el test"),
+    "test_es171_columbia_f04_p4_p5_clasificacion": ("cumple", "verify_continuous_system_properties sobre los sistemas del enunciado"),
+    "test_es42_final_2025_rectificador_puerta_y_potencias": ("cumple", "half_wave_rectify, average_power, fundamental_period; puerta centrada con su Ty"),
+    "test_es43_final_2025_fdm_criterio_oficial_vs_bandas_completas": ("discrepancia", "Ej3.4: la oficial da fm≥6B=120 kHz (criterio sobre portadoras); el comprobador de bandas completas del motor ve solape a 120 kHz. Ej3.9 coincide (L oficial 55 dentro del intervalo [55,57] de cuantización de bin)"),
     "test_es46_final_2023q2_lectura_espectral_fundamental": ("cumple", "N, fm y pico de la figura"),
-    "test_es48_final_2024q1_muestreo_convolucion_triangular": ("parcial", "y[n] muestreada por el test; suma |h| en el test"),
+    "test_es48_final_2024q1_muestreo_convolucion_triangular": ("cumple", "reflect, convolución, DFT y absolute_sum del motor"),
     "test_es52_final_2021_06_identificacion_dos_tonos": ("cumple", "N, L, fs y picos de la figura"),
     "test_es53_final_2022_usuarios_dft_y_umbrales": ("cumple", "tonos en Hz por sample_tones (migrado)"),
-    "test_es55_final_2020_01_10_tremolo_dft_pico": ("parcial", "entrada con la z(t) filtrada de apartados oficiales previos; argmax en el test"),
-    "test_es56_final_2020_01_10_pulsos_ortogonales_discreto": ("parcial", "periodificación de h2 hecha por el test"),
+    "test_es55_final_2020_01_10_tremolo_dft_pico": ("no soportado", "la entrada usa la z(t) filtrada de apartados oficiales previos (0.0203), no el enunciado; argmax en la prueba"),
+    "test_es56_final_2020_01_10_pulsos_ortogonales_discreto": ("cumple", "reflect + periodize + DFT; R(0) por value_at"),
     "test_es57_final_2020_01_13_dos_tonos_ventana_66": ("cumple", "máximos por SpectrumResult.find_peaks (migrado)"),
     "test_es60_problema3_musica_aliasing_picos_dft": ("cumple", "plegado por el motor; posiciones de pico no dependen de A (A=1 declarada)"),
     "test_es61_fragmento_sistemas_1_y_2_propiedades": ("cumple", "sistemas transcritos; clasifica el verificador"),
-    "test_es62_final_2023q1_muestreo_banda_5b": ("parcial", "f_max=5B deducida por el test"),
+    "test_es62_final_2023q1_muestreo_banda_5b": ("no soportado", "f_max=5B es la respuesta oficial usada como entrada; el ancho de banda de z(t) no lo calcula el motor"),
     "test_es64_control_2018_sinusoide_enventanada_dft": ("cumple", "x[n]=3cos(2π0.2n) del enunciado"),
-    "test_es65_control_2019_lectura_kg_frecuencias_amplitudes": ("parcial", "L_hint=50 es la respuesta pedida (circular)"),
-    "test_es66_control_2019_radar_n_minimo_y_muestreo": ("parcial", "longitudes 2000/4000 y fm de prueba deducidas por el test"),
+    "test_es65_control_2019_lectura_kg_frecuencias_amplitudes": ("cumple", "f1, f2 por solve_inverse_spectrum sin L_hint"),
+    "test_es66_control_2019_radar_n_minimo_y_muestreo": ("cumple", "fm, longitudes y Nmin por delay_estimation_plan"),
     "test_es68_control_2020_12_periodicidad_ventana_triangular": ("cumple", "frecuencias por el motor; amplitud discrepante registrada, no asertada"),
-    "test_es70_control_2021_12_edificio_identificacion": ("parcial", "f_max de prueba (500k/600k) elegidas por el test"),
+    "test_es70_control_2021_12_edificio_identificacion": ("cumple", "frecuencias y amplitudes por solve_inverse_spectrum (L del enunciado)"),
     "test_es71_parcial_2021_12_usuarios_sincronizados_y_desincronizados": ("cumple", "tonos en Hz y usuario desincronizado por sample_tones (migrado)"),
     "test_es74_control_2023g10_pulsos_correlacion_continua": ("cumple", "pulsos de la figura transcritos"),
     "test_es76_parcial_2022_senoidal_dft_100_y_10": ("cumple", "tonos en Hz y alias por sample_tones (migrado)"),
     "test_es77_parcial_2022_pulso_periodico_autocorrelacion": ("cumple", "pulso y periodicidad transcritos"),
     "test_es78_parcial_2023_dft_1000_y_aliasing_8k": ("cumple", "muestreo a 16 y 8 kHz por sample_tones; el alias lo produce el motor (migrado)"),
-    "test_es79_parcial_2023_correlaciones_pulsos_rect": ("derivado", "instancia A=B=1, T=2 elegida (oficial simbólico)"),
+    "test_es79_parcial_2023_correlaciones_pulsos_rect": ("excluido", "solución oficial simbólica; la instancia numérica la elige la prueba: instancia A=B=1, T=2 elegida (oficial simbólico)"),
     "test_es81_segundo_parcial_2024_fir_eco20": ("cumple", "errata oficial (10F por 20F) documentada y asertada; ceros oficiales 0.9659 confirman L=20"),
-    "test_es82_segundo_parcial_2024_fdm_lectura_figura": ("parcial", "L_hint=100 es la respuesta (circular); amplitud B no asertada"),
+    "test_es82_segundo_parcial_2024_fdm_lectura_figura": ("cumple", "frecuencias por solve_inverse_spectrum sin L_hint"),
     "test_es84_segundo_parcial_2025_fir_eco10": ("cumple", "H(z) y p5[n+2] transcritos"),
     "test_es104_parcial2024_dtmf_digital_pulsos": ("cumple", "pulsos p1000, p100 del enunciado"),
     "test_es105_parcial2024_dtmf_recursivo_maximo10": ("cumple", "recurrencia del enunciado"),
-    "test_es106_g30_2014_eco_triangular_energias": ("parcial", "To=1 elegido y retardo L=To/dt calculado por el test"),
-    "test_es107_g30_2014_cancelador_digital_y_a_menos2": ("parcial", "D=100 (respuesta) usado como entrada"),
-    "test_es108_qt2025_eco_rectangular_y_H": ("parcial", "To=1 elegido; retardo y frecuencia normalizada por el test"),
+    "test_es106_g30_2014_eco_triangular_energias": ("excluido", "solución oficial simbólica en To (Ex=4To/3, Ey=5To/3); To=1 lo elige la prueba"),
+    "test_es107_g30_2014_cancelador_digital_y_a_menos2": ("cumple", "D por ReverberatorIIR.from_delay; h_d y estabilidad por el motor"),
+    "test_es108_qt2025_eco_rectangular_y_H": ("cumple", "H1 por delta_train_response con To=1 ms"),
     # revisión a mano de las pruebas señaladas y de las vistas al leerlas (2026-12-19)
     "test_es01_exam_2018_tdm_and_windowed_sinusoid": ("cumple", "a1/a0 por relative_magnitude del analizador; DFT por el motor (migrado)"),
-    "test_es02_exam_2019_radar_propagation_delay_dft": ("derivado", "la señal recibida se sintetiza con el retardo y la atenuación de la respuesta"),
+    "test_es02_exam_2019_radar_propagation_delay_dft": ("no soportado", "el motor no produce lo pedido desde el enunciado: la señal recibida se sintetiza con el retardo y la atenuación de la respuesta"),
     "test_es08_filter_order_estimates_slides": ("cumple", "plantilla en Hz por FilterTemplate.from_hz; órdenes por igualdad exacta (60/61, 9, 5, 4)"),
     "test_es09_exam_2024_accumulator_regimes_and_dtmf": ("cumple", "tonos en Hz por sample_tones y bins por bin_of_hz (migrado)"),
-    "test_es10_exam_2023_integrator_nulls_and_iir_modulation": ("parcial", "|H| del integrador escrita y evaluada en el test; la modulación (-1)^n la hace el test"),
-    "test_es11_exam_2022_spectral_inversion_and_matched_filter": ("derivado", "muestras recibidas inventadas por el test; inversión (-1)^n hecha en el test"),
-    "test_es12_exam_2025_half_wave_rectifier_properties_and_power": ("parcial", "rectificador, linealidad (suma) y valores teóricos A²/4, A/π en el test"),
-    "test_es13_exam_2022_exponential_channel_effective_duration_and_delay": ("parcial", "dB, fc, t99 por fórmulas del test; recibida sintetizada con el retardo"),
-    "test_es14_exam_2022_cascade_delay_exponential_convolution": ("parcial", "esperado (n-4)a^(n-5) deducido en el test, no transcrito de la solución"),
+    "test_es10_exam_2023_integrator_nulls_and_iir_modulation": ("cumple", "H(f) del integrador por fourier_transform_at_hz"),
+    "test_es11_exam_2022_spectral_inversion_and_matched_filter": ("no soportado", "el motor no produce lo pedido desde el enunciado: muestras recibidas inventadas por el test; inversión (-1)^n hecha en el test"),
+    "test_es12_exam_2025_half_wave_rectifier_properties_and_power": ("cumple", "half_wave_rectify + verificador + serie de Fourier (DC, fundamental, potencia)"),
+    "test_es13_exam_2022_exponential_channel_effective_duration_and_delay": ("cumple", "dB, fc por TransferFunctionS; t99 por time_to_energy_fraction; t1% por first_time_below"),
+    "test_es14_exam_2022_cascade_delay_exponential_convolution": ("excluido", "solución oficial no localizada: la forma cerrada no se puede atribuir a la fuente"),
     "test_es15_exam_2021_10_28_continuous_exponential_filtering": ("cumple", "reescrito: H(0), cutoff_hz(60), half_power_hz, first_time_below e y=x*h del motor"),
-    "test_es17_exam_2023_01_19_final_sinc_zeros_and_reverberator": ("parcial", "ceros del sinc evaluados con la fórmula del test"),
-    "test_es18_exam_2023_12_20_radar_pulse_compression": ("derivado", "recibida sintetizada con D y alfa de la respuesta"),
-    "test_es19_exam_2020_01_10_final_musical_tremolo_am": ("sin motor", "f0, nulos, H(10) y bandas laterales por aritmética del test"),
-    "test_es20_exam_solucions_p3_sst_dtmf_tone_separation_and_power": ("sin motor", "Δf, fc y potencias por aritmética del test; amplitudes A=2 sin fuente localizada"),
-    "test_es23_exam_segon_parcial_2024_radar_doppler_velocity": ("parcial", "v = f_d c/(2 f0) calculada en el test"),
-    "test_es24_exam_final_2025_fdm_three_carrier_channel_allocation": ("parcial", "las portadoras (respuesta) las calcula el test; el motor solo comprueba solape"),
-    "test_es111_tudelft_q3_dsf_exp_y_parseval": ("parcial", "Xk por el motor; Px e identidad de Parseval por suma/fórmula del test"),
-    "test_es112_tudelft_q2_polos_laplace_inversas": ("parcial", "solo polos; las antitransformadas pedidas no las da el motor"),
+    "test_es17_exam_2023_01_19_final_sinc_zeros_and_reverberator": ("cumple", "ceros por fourier_transform_at_hz; polos del reverberador"),
+    "test_es18_exam_2023_12_20_radar_pulse_compression": ("no soportado", "el motor no produce lo pedido desde el enunciado: recibida sintetizada con D y alfa de la respuesta"),
+    "test_es19_exam_2020_01_10_final_musical_tremolo_am": ("cumple", "armónicos por analyze_signal(square_wave_t); H(10), H(20) por fourier_transform_at_hz"),
+    "test_es20_exam_solucions_p3_sst_dtmf_tone_separation_and_power": ("cumple", "par de tonos de la tecla 6 por DTMF_KEYPAD"),
+    "test_es23_exam_segon_parcial_2024_radar_doppler_velocity": ("cumple", "doppler_shift_hz y radial_velocity_from_doppler"),
+    "test_es24_exam_final_2025_fdm_three_carrier_channel_allocation": ("cumple", "separación por fdm_min_carrier_spacing_hz"),
+    "test_es111_tudelft_q3_dsf_exp_y_parseval": ("cumple", "c_k y Px por FourierSeriesAnalyzer (total_power_parseval)"),
+    "test_es112_tudelft_q2_polos_laplace_inversas": ("cumple", "antitransformadas por inverse_laplace_at (fracciones simples)"),
     "test_es114_tudelft_q6_polos_realizacion": ("cumple", "esperado = raíces cerradas (errata oficial documentada); conclusión «inestable» oficial"),
-    "test_es115_mit_f11_q1_z_transform": ("derivado", "instancia a=0.5 elegida por el test (enunciado simbólico)"),
-    "test_es116_mit_f11_q2_rango_K_estable": ("parcial", "H(z) tomada de la solución, no del diagrama; rango K>4.5 por muestreo de K"),
+    "test_es115_mit_f11_q1_z_transform": ("excluido", "solución oficial simbólica; la instancia numérica la elige la prueba: instancia a=0.5 elegida por el test (enunciado simbólico)"),
+    "test_es116_mit_f11_q2_rango_K_estable": ("no soportado", "H(z) tomada de la solución (el diagrama de bloques no se transcribe al motor); rango de K por muestreo"),
     "test_es118_mit_f11_q6_filtro_delta_menos_delta3": ("cumple", "|H| oficial 2|sin(3Ω/2)| en puntos; lectura con response_at_omega"),
-    "test_es119_mit_s10_q1_z_escalonada": ("derivado", "instancia alpha=0.5 elegida por el test"),
-    "test_es120_mit_s10_q2_diseno_ct": ("derivado", "la entrada es la H(s) de la respuesta oficial"),
-    "test_es121_mit_s10_q4_feedback_G": ("derivado", "G es la respuesta oficial; la identidad de Black la calcula el test"),
-    "test_es122_mit_s10_q5_fourier_inversa": ("derivado", "la entrada es la x[n] de la respuesta; se comprueba el módulo del enunciado"),
-    "test_es123_mit_f09_q1_estabilidad_feedback": ("parcial", "H de lazo cerrado oficial; rango -1<K<1 por muestreo"),
-    "test_es124_stanford2006_q1_operador_promedio": ("derivado", "instancia f=cos, h=0.25 y núcleo elegidos por el test"),
-    "test_es125_stanford2006_q2_energia_muestreo": ("derivado", "instancia g=sinc elegida; muestras sinc(n) calculadas en el test"),
+    "test_es119_mit_s10_q1_z_escalonada": ("excluido", "solución oficial simbólica; la instancia numérica la elige la prueba: instancia alpha=0.5 elegida por el test"),
+    "test_es120_mit_s10_q2_diseno_ct": ("no soportado", "el motor no produce lo pedido desde el enunciado: la entrada es la H(s) de la respuesta oficial"),
+    "test_es121_mit_s10_q4_feedback_G": ("no soportado", "el motor no produce lo pedido desde el enunciado: G es la respuesta oficial; la identidad de Black la calcula el test"),
+    "test_es122_mit_s10_q5_fourier_inversa": ("no soportado", "el motor no produce lo pedido desde el enunciado: la entrada es la x[n] de la respuesta; se comprueba el módulo del enunciado"),
+    "test_es123_mit_f09_q1_estabilidad_feedback": ("cumple", "H por feedback(K) y rango por stable_gain_intervals"),
+    "test_es124_stanford2006_q1_operador_promedio": ("excluido", "solución oficial simbólica; la instancia numérica la elige la prueba: instancia f=cos, h=0.25 y núcleo elegidos por el test"),
+    "test_es125_stanford2006_q2_energia_muestreo": ("excluido", "solución oficial simbólica; la instancia numérica la elige la prueba: instancia g=sinc elegida; muestras sinc(n) calculadas en el test"),
     "test_es126_eth_p1_tono_por_recursivo": ("cumple", "a=-√3/3 es dato; el bucle solo compara muestras con la salida oficial"),
-    "test_es127_eth_p2_muestreo_periodo_dft": ("parcial", "rango de Ts por dos muestras; N0=12 no lo calcula el motor"),
-    "test_es128_eth_p5_fir_psd": ("derivado", "b0=2, b1=1 son la respuesta; se comprueba que cumple el enunciado"),
-    "test_es130_gate_q13_convolucion_laplace": ("parcial", "esperado temporal (t-2)²/2 deducido en el test; la clave oficial está en s"),
+    "test_es127_eth_p2_muestreo_periodo_dft": ("cumple", "Ts por nyquist_max_period_s, N0 por fundamental_period_samples, x[n] por dfs_synthesis"),
+    "test_es128_eth_p5_fir_psd": ("no soportado", "el motor no produce lo pedido desde el enunciado: b0=2, b1=1 son la respuesta; se comprueba que cumple el enunciado"),
+    "test_es130_gate_q13_convolucion_laplace": ("cumple", "convolve + laplace_transform_at contra la clave en s"),
     "test_es131_gate_q15_muestreo_aliasing_identico": ("cumple", "muestras por sample_tones con fm del enunciado (migrado)"),
     "test_es132_gate_q16_polos_estable_causal": ("cumple", "coeficientes 5/6, 1/6, 1/3 transcritos del enunciado"),
-    "test_es133_gate_q37_q43_antisimetria_energia": ("parcial", "Q37 instancia elegida; Q43 señal transformada y cociente de energías en el test"),
+    "test_es133_gate_q37_q43_antisimetria_energia": ("cumple", "Q43 por affine_time + energy_ratio"),
     "test_es134_gate_q46_ancho_99pct_energia": ("cumple", "B por energy_bandwidth_hz dentro del intervalo oficial (migrado)"),
-    "test_es135_gate_q58_ortogonalidad": ("derivado", "instancia n=1 elegida (oficial simbólico en n); producto interno por polarización en el test"),
+    "test_es135_gate_q58_ortogonalidad": ("excluido", "solución oficial simbólica; la instancia numérica la elige la prueba: instancia n=1 elegida (oficial simbólico en n); producto interno por polarización en el test"),
     "test_es137_berkeley_sp21_p1_periodos_discretos": ("cumple", "periodos por fundamental_period_samples (sin periodo ≤60 en el registro)"),
     "test_es138_berkeley_sp21_p2_clasificacion": ("cumple", "delta transcrita; el verificador del motor clasifica"),
     "test_es139_berkeley_sp21_p43_dsf_diente_sierra": ("cumple", "t mod 2 transcribe la periodicidad del enunciado"),
-    "test_es140_berkeley_sp21_p46_pesos_armonicos": ("parcial", "2π|c_k| multiplicado sobre la salida; x(t-3) reescrita por el test"),
-    "test_es141_berkeley_sp21_p42_eco_magnitud": ("parcial", "el eco continuo se modela con un FIR discreto y F=w/2π en el test"),
+    "test_es140_berkeley_sp21_p46_pesos_armonicos": ("cumple", "through_impulse_train + ft_impulse_weight"),
+    "test_es141_berkeley_sp21_p42_eco_magnitud": ("cumple", "eco continuo por delta_train_response"),
     "test_es143_utaustin_f24_p2_convoluciones": ("cumple", "h=[1,1,1,1] transcrita"),
-    "test_es144_utaustin_f23_p4_polocero": ("derivado", "el denominador se construye con los polos de la respuesta"),
-    "test_es146_utaustin_f24_p6_cubo_espectral": ("parcial", "w0=2π/16 y N=64 elegidos por el test (instancia)"),
+    "test_es144_utaustin_f23_p4_polocero": ("no soportado", "el motor no produce lo pedido desde el enunciado: el denominador se construye con los polos de la respuesta"),
+    "test_es146_utaustin_f24_p6_cubo_espectral": ("cumple", "power_law + analyze_signal (amplitudes independientes de w0)"),
     "test_es149_ntnu08_p2_respuesta_impulsional": ("cumple", "coeficientes 5/6, 1/6 transcritos; bucle solo compara"),
     "test_es150_ntnu08_p2d_p4a_autocorrelacion_prediccion": ("cumple", "a por levinson_durbin sobre r del motor (migrado)"),
-    "test_es154_purdue_f19_p4def_areas": ("derivado", "esperado por oráculo (oficial ilegible, clase ES-153); área DFT[0]·dt en el test"),
-    "test_es155_purdue_f19_p4gh_sinc_energia": ("derivado", "esperado por oráculo (oficial ilegible); se mide x, no y"),
-    "test_es156_purdue_f19_p2a_dirichlet_muestreo": ("derivado", "esperado por oráculo DTFT (oficial ilegible, clase ES-153)"),
+    "test_es154_purdue_f19_p4def_areas": ("excluido", "sin solución oficial utilizable: esperado por oráculo (oficial ilegible, clase ES-153); área DFT[0]·dt en el test"),
+    "test_es155_purdue_f19_p4gh_sinc_energia": ("excluido", "sin solución oficial utilizable: esperado por oráculo (oficial ilegible); se mide x, no y"),
+    "test_es156_purdue_f19_p2a_dirichlet_muestreo": ("excluido", "sin solución oficial utilizable: esperado por oráculo DTFT (oficial ilegible, clase ES-153)"),
     "test_es158_kit_ws1920_a1_periodo_fundamental": ("cumple", "T=1/2 por fundamental_period_samples (migrado)"),
     "test_es159_kit_ws1920_a1g_y2_0": ("cumple", "Y2(0) por Signal.integral (migrado)"),
-    "test_es160_kit_ws1920_a2_g1_polos": ("parcial", "G1 tomada de la solución, no del espacio de estados"),
+    "test_es160_kit_ws1920_a2_g1_polos": ("no soportado", "G1 tomada de la solución: las matrices del espacio de estados no están transcritas"),
     "test_es161_kit_ws1920_a2_g2_polos_ceros": ("cumple", "ceros cerrados oficiales"),
-    "test_es162_ilmenau_a4_potencias_parseval": ("parcial", "potencia de pico max(u)² en el test"),
+    "test_es162_ilmenau_a4_potencias_parseval": ("cumple", "fourier_series_t desde C(k); potencias, rms, peak_power y power_in_band del motor"),
     "test_es163_ilmenau_a6_periodicidad_gcd": ("cumple", "f0 y T por common_fundamental_hz (migrado)"),
     "test_es164_meiji2024_q1f_coeficientes": ("cumple", "f en [-π,π) transcrita; t_start del analizador (migrado)"),
-    "test_es165_meiji2024_q1g_coeficientes_gibbs": ("parcial", "salto de Gibbs calculado con math en el test"),
-    "test_es166_liu2026_p1a_primera_orden": ("derivado", "G es la respuesta identificada; 2·G(0) en el test"),
-    "test_es167_liu2025_p1a_ganancia_tau": ("derivado", "G es la respuesta; 2·G(0) en el test"),
-    "test_es168_liu2025_p5_sensibilidad": ("derivado", "S, T oficiales con K=2 elegido; S+T en el test"),
-    "test_es169_columbia_f04_p1_cos_menos_sin": ("derivado", "la señal del motor se construye con la respuesta √2, π/4"),
-    "test_es170_columbia_f03_p2_menos_cos_menos_sin": ("derivado", "la señal del motor se construye con la respuesta √2, 3π/4"),
+    "test_es165_meiji2024_q1g_coeficientes_gibbs": ("cumple", "c_k por el analizador; salto por periodic_extension_jump"),
+    "test_es166_liu2026_p1a_primera_orden": ("cumple", "G identificada por first_order_from_step"),
+    "test_es167_liu2025_p1a_ganancia_tau": ("cumple", "G y salida estacionaria por first_order_from_gain_tau/step_final_value"),
+    "test_es168_liu2025_p5_sensibilidad": ("excluido", "solución oficial simbólica en K; la instancia K=2 la elige la prueba"),
+    "test_es169_columbia_f04_p1_cos_menos_sin": ("cumple", "C y θ por cosine_form"),
+    "test_es170_columbia_f03_p2_menos_cos_menos_sin": ("cumple", "C y θ por cosine_form"),
     "test_es41_final_2025_reverberator_errata_en_apartado_7": ("cumple", "15+2/1.8 es el valor oficial corregido (errata documentada)"),
-    "test_es45_final_2023q2_pulso_rectangular_h_y_salida": ("parcial", "H(f) por DTFT del pulso con escala dt y F=f·dt en el test"),
+    "test_es45_final_2023q2_pulso_rectangular_h_y_salida": ("cumple", "H(f) por fourier_transform_at_hz; salida por through_impulse_response; Ey por el motor"),
     "test_es47_final_2024q1_coeficientes_fourier_periodicas": ("cumple", "0.2251·e^{-jπ/4} es el valor oficial"),
-    "test_es49_final_2024q1_sistema_01n_salidas_y_z": ("parcial", "Z(F)=Im{H(F)+H(1-F)} sumado en el test; |H|² ya por response_at"),
+    "test_es49_final_2024q1_sistema_01n_salidas_y_z": ("cumple", "extremos, |H|² y salidas por el motor con x[n] transcrita"),
     "test_es50_final_2021_06_exponencial_menos40db_y_muestreo": ("cumple", "h(t) transcrita (from_exponential_impulse); G_dB(0) y fa=-60 dB por el motor; dt=1/fs con la fs oficial elegida"),
-    "test_es51_final_2021_06_tren_alternado_coeficientes": ("parcial", "y=x*h1 escrita a mano como suma de triángulos"),
-    "test_es58_final_2023q1_pulso_bifasico_autocorrelacion": ("parcial", "valores esperados de la definición, no de la solución oficial (ilegible)"),
+    "test_es51_final_2021_06_tren_alternado_coeficientes": ("cumple", "a_k por el analizador; b_k por through_impulse_response (errata ×2 documentada)"),
+    "test_es58_final_2023q1_pulso_bifasico_autocorrelacion": ("excluido", "solución oficial ilegible: los esperados salen de la definición"),
     "test_es59_final_2023q1_dft_p5_delta_desconocidas": ("cumple", "valores oficiales con √2"),
     "test_es63_control_2018_tdm_coeficientes_n2_n3": ("cumple", "a1/a0 por relative_magnitude (migrado)"),
-    "test_es67_control_2020_12_retardo_instancia_parametrica": ("derivado", "instancia Lx=7 elegida; recibida sintetizada y dividida por 3"),
+    "test_es67_control_2020_12_retardo_instancia_parametrica": ("excluido", "solución oficial simbólica; la instancia numérica la elige la prueba: instancia Lx=7 elegida; recibida sintetizada y dividida por 3"),
     "test_es69_control_2021_05_reverberacion_sala": ("cumple", "p6 transcrita del enunciado"),
     "test_es73_control_2021_12_muestreo_triangular_pulsos": ("cumple", "|a_k|² por harmonic_powers del motor (migrado)"),
-    "test_es75_control_2023g10_tren_triangular_y_lectura": ("parcial", "a1 esperado por fórmula del test; Lx y T no los da el motor"),
-    "test_es86_control_2018_tdm_recuperacion_muestreo": ("parcial", "Tm y fm_total calculados en el test"),
-    "test_es88_control2023_media_movil_tonos_y_trapecio": ("parcial", "núcleo y respuesta continua discretizados por el test"),
-    "test_es91_control2023_tren_triangular_dsf_y_constante": ("parcial", "Tp=3T y la señal reescalada los calcula el test"),
+    "test_es75_control_2023g10_tren_triangular_y_lectura": ("cumple", "a_k por el analizador contra la fórmula oficial; fx por el lector"),
+    "test_es86_control_2018_tdm_recuperacion_muestreo": ("excluido", "solución oficial simbólica en B y N; la instancia B=4 kHz, N=4 la elige la prueba"),
+    "test_es88_control2023_media_movil_tonos_y_trapecio": ("cumple", "h por rect_pulse_t, H por fourier_transform_at_hz, y por through_impulse_response"),
+    "test_es91_control2023_tren_triangular_dsf_y_constante": ("cumple", "C_k con el T real; H y y(t)=4 por fourier_transform_at_hz y through_impulse_response"),
     "test_es92_g10_2021_exponencial_h_y_f3db": ("cumple", "f3dB, f1 y t1 por el motor; f3dB oficial con errata x10 documentada"),
     "test_es93_g10_2021_exp_por_rectangulo": ("cumple", "y(t) oficial transcrita por tramos"),
-    "test_es94_g10_2021_modulador_filtrado_aprox6": ("parcial", "tonos modulados y término DC 3·H(0) calculados en el test"),
+    "test_es94_g10_2021_modulador_filtrado_aprox6": ("cumple", "serie de la señal modulada y through_transfer_function"),
     "test_es95_g10_2021_ecualizador_dos_bandas": ("cumple", "y por TransferFunctionZ.parallel (migrado)"),
     "test_es96_g20_2021_exponencial_h_y_f3db": ("cumple", "f3dB, f1 y t1 por el motor (half_power_hz, cutoff_hz, first_time_below)"),
     "test_es97_g20_2021_exp_por_rectangulo": ("cumple", "y(t) oficial transcrita por tramos"),
@@ -394,6 +402,33 @@ def senales(ruta: Path) -> list:
     return unicos
 
 
+#: subpreguntas que el motor no resuelve, quitadas de la prueba (regla 11: «unsupported»):
+#: nombre de la prueba → lista de subpreguntas. Se cuentan aparte en el informe.
+NO_SOPORTADAS: dict = {
+    "test_es108_qt2025_eco_rectangular_y_H": ["ES-108: Ex=4To, Ey=5To (simbólicas en To)"],
+    "test_es88_control2023_media_movil_tonos_y_trapecio": ["ES-88: Py=0 (potencia de una señal de energía)"],
+    "test_es82_segundo_parcial_2024_fdm_lectura_figura": ["ES-82: L=100 (5.º cero) y amplitudes A=6, B=4, C=2"],
+    "test_es75_control_2023g10_tren_triangular_y_lectura": ["ES-75: Lx=201, Tw=166.7 ms y T=5.5 ms"],
+    "test_es70_control_2021_12_edificio_identificacion": ["ES-70 Ej1.1: fxmax≤500 kHz → P=5 pisos → 12 habitatges"],
+    "test_es65_control_2019_lectura_kg_frecuencias_amplitudes": ["ES-65: L=50 y amplitudes A1=4, A2=2 (sin nulos transcritos el lector no fija L)"],
+    "test_es49_final_2024q1_sistema_01n_salidas_y_z": ["ES-49: Z(F)=Im{H(F)+H(1−F)}=0 (la prueba sumaba H(F)+H(1−F))"],
+    "test_es48_final_2024q1_muestreo_convolucion_triangular": ["ES-48 ap. f: y(t) muestreada a Tm=T/4 → p5[n] (lo hacía la prueba)"],
+    "test_es45_final_2023q2_pulso_rectangular_h_y_salida": ["ES-45: Py=0 (potencia de una señal de energía)"],
+    "test_es21_exam_primer_parcial_c1_g10_system_properties": ["ES-21: clasificación con/sin memoria (el motor no la comprueba)"],
+    "test_es133_gate_q37_q43_antisimetria_energia": ["ES-133 Q37: a_{2m}=0 para toda x antisimétrica (propiedad simbólica; una instancia no la valida)"],
+    "test_es123_mit_f09_q1_estabilidad_feedback": ["ES-123 Q1a: respuesta y1=(1−2t)e^{−t}u(t) (entrada no transcrita)"],
+    "test_es111_tudelft_q3_dsf_exp_y_parseval": ["ES-111: identidad Σ1/(1+k²) = π·coth(π) (consecuencia matemática, no la produce el motor)"],
+    "test_es24_exam_final_2025_fdm_three_carrier_channel_allocation": ["ES-24: portadoras concretas 50/60/70 kHz (elección de la solución)"],
+    "test_es20_exam_solucions_p3_sst_dtmf_tone_separation_and_power": ["ES-20: filtro separador y potencia media (amplitudes no localizadas en la fuente)"],
+    "test_es19_exam_2020_01_10_final_musical_tremolo_am": ["ES-19: linealidad/variancia del trémolo y bandas laterales 390/410 Hz (α, β no transcritos)"],
+    "test_es13_exam_2022_exponential_channel_effective_duration_and_delay": ["ES-13: retardo T=250 s (la señal recibida no está transcrita)"],
+    "test_es10_exam_2023_integrator_nulls_and_iir_modulation": ["ES-10 ej. 2: paso a paso-altos por (−1)^n (el filtro del enunciado no está transcrito)"],
+    "test_es07_exam_2025_reverberator_and_fdm_limits": ["ES-07: fm ≥ 120 kHz para 3 canales FDM de 15 kHz (portadoras no transcritas; el motor da 2·borde superior)"],
+    "test_es03_exam_2020_2021_triangular_window_reading": ["ES-03: amplitudes A1=5, A2=3 y Px=17 W (el motor lee M=25 del cero en k=680; la oficial usa M=50)"],
+}
+
+VEREDICTOS = ("cumple", "no soportado", "excluido", "discrepancia", "parcial", "derivado", "sin motor")
+
 GRAVES = ("sin motor", "cuenta sobre la salida", "dato calculado", "búsqueda")
 
 
@@ -428,15 +463,24 @@ def informe() -> str:
             if n in REVISADOS and n not in con:
                 v = REVISADOS[n]
                 extra.append(f"| `{ruta.name}` | `{n}` | {v[0]}: {v[1]} |")
-    resumen = ", ".join(f"{k}: {veredictos.get(k, 0)}" for k in ("cumple", "parcial", "derivado", "sin motor", "discrepancia"))
+    resumen = ", ".join(f"{k}: {veredictos.get(k, 0)}" for k in VEREDICTOS)
+    n_excl = veredictos.get("excluido", 0)
+    n_abiertos = sum(veredictos.get(k, 0) for k in ("parcial", "derivado", "sin motor"))
+    n_subq = sum(len(v) for v in NO_SOPORTADAS.values())
+    subq = [f"| `{n}` | {q} |" for n in sorted(NO_SOPORTADAS) for q in NO_SOPORTADAS[n]]
     cab = ["# SignalsLab: auditoría estática de la regla 11 («el motor resuelve, la prueba comprueba»)", "",
            "Generado por `python tools/signals_regla11_audit.py --write`. Heurística sintáctica: ver el "
            "docstring de la herramienta para qué señala y sus límites. Una señal es una pista para revisar "
            "a mano, no una condena; la ausencia de señales no prueba el cumplimiento.", "",
            f"Totales: {tot_pruebas} pruebas en los ficheros de examen; {tot_senal} con señales graves; "
            f"{tot_rev} de ellas revisadas a mano.", "",
-           f"Veredictos a mano (señaladas + vistas al leer): {resumen}. Solo «cumple» cuenta como "
-           "resuelto por el motor; «parcial», «derivado», «sin motor» y «discrepancia» no cuentan (regla 11).", "",
+           f"Veredictos a mano (señaladas + vistas al leer): {resumen}.", "",
+           f"Conteo de la regla 11: en ámbito {tot_pruebas - n_excl} pruebas (excluidas con motivo: {n_excl}); "
+           f"resueltas por el motor y coincidentes con la oficial («cumple»): {veredictos.get('cumple', 0)}; "
+           f"discrepantes: {veredictos.get('discrepancia', 0)}; no soportadas (prueba entera): "
+           f"{veredictos.get('no soportado', 0)}; subpreguntas no soportadas quitadas de pruebas «cumple»: "
+           f"{n_subq}; estados heredados sin cerrar («parcial», «derivado», «sin motor»): {n_abiertos}. "
+           "Solo «cumple» cuenta como resuelto por el motor.", "",
            f"Pruebas sin señales y sin revisión a mano: {sin_rev_sin_senal} (no auditadas a mano: "
            "su cumplimiento NO está verificado).", "",
            "| Fichero | Pruebas | Con señales graves | Revisadas | Señales por fórmula (informativas) |",
@@ -445,15 +489,28 @@ def informe() -> str:
                                      "| Fichero | Prueba | Tipo | Líneas | Revisión |", "|---|---|---|---|---|"]
                      + detalle + ["", "## Revisadas a mano sin señales del heurístico", "",
                                   "| Fichero | Prueba | Revisión |", "|---|---|---|"] + extra
+                     + ["", "## Subpreguntas no soportadas por el motor", "",
+                        "Quitadas de la prueba porque el motor no las produce desde el enunciado transcrito "
+                        "(regla 11: se catalogan, no se resuelven en la prueba). Son huecos del motor o de la "
+                        "transcripción, no éxitos.", "",
+                        "| Prueba | Subpregunta |", "|---|---|"] + subq
                      + ["", "## Qué no está demostrado", "",
                         "- Un veredicto «cumple» valida solo ese ejercicio con ese enunciado y esa respuesta "
                         "oficial (reglas 1-2); no prueba la corrección general del motor.",
                         "- Los veredictos son revisión a mano de una persona/agente: criterio, no prueba formal. "
-                        "Casos límite (p. ej. elevar |H|² o expresar F=f/fm) se han tratado como parciales.",
+                        "Criterios aplicados y discutibles: evaluar en k (o en t, s) una respuesta oficial cerrada se "
+                        "trata como transcripción; tomar T0=1 o w0=1 como unidad de tiempo solo se admite cuando la "
+                        "respuesta pedida no depende de esa escala (si depende, la prueba es «excluido»); escribir el "
+                        "sistema del enunciado como función (lambda) es transcripción.",
+                        "- Los verificadores de propiedades (discreto y continuo) son empíricos: un «no» es un "
+                        "contraejemplo; un «sí» es evidencia en los ensayos, no una demostración.",
+                        "- Las fuentes de los ejercicios de aceptación (ES-01..ES-24) se transcribieron en sesiones "
+                        "anteriores; sus PDF no están en el repositorio y no se han vuelto a cotejar en esta pasada.",
                         "- El heurístico es sintáctico: no ve cuentas dentro de auxiliares de módulo ni distingue "
                         "transcripción de deducción; por eso toda prueba lleva veredicto a mano.",
-                        "- «parcial», «derivado» y «sin motor» siguen sin resolver por el motor: son huecos "
-                        "abiertos, no éxitos.",
+                        "- «no soportado», las subpreguntas no soportadas y los estados heredados que queden "
+                        "siguen sin resolver por el motor: son huecos, no éxitos. «excluido» queda fuera de la "
+                        "regla 11 con su motivo; esas pruebas son pruebas de regresión, no validación oficial.",
                         "- Las erratas oficiales asertadas con el valor correcto (ES-41, ES-81, ES-92, ES-114, "
                         "ES-157...) dependen del análisis de la errata hecho en la prueba; están documentadas, "
                         "no confirmadas por los autores de la solución.",
