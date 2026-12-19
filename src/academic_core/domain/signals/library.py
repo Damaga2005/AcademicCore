@@ -267,6 +267,64 @@ def square_wave_t(
     )
 
 
+def triangle_wave_t(
+    A: float = 1.0,
+    T0: float = 1.0,
+    dt: float = 0.001,
+    duration: Optional[float] = None,
+    t_start: float = 0.0,
+) -> Signal:
+    """Periodic symmetric triangle wave of period T0 between +A and -A.
+
+    Maximum +A at t = 0 (mod T0), minimum -A at t = T0/2, straight lines between
+    (i.e. A*[Lambda(t/(T0/4)) - Lambda((t-T0/2)/(T0/4))] repeated, shifted to fill
+    the period).  ``duration`` defaults to one period.
+    """
+    if T0 <= 0 or dt <= 0:
+        raise SignalsError(SignalsStatus.INVALID, "T0 and dt must be > 0")
+    dur = T0 if duration is None else duration
+    if dur <= 0:
+        raise SignalsError(SignalsStatus.INVALID, "duration must be > 0")
+    count = int(round(dur / dt))
+    axis = Axis(origin=t_start, step=dt, count=count, unit="s")
+    vals = []
+    for t in axis.points():
+        ph = math.fmod(t, T0)
+        if ph < 0:
+            ph += T0
+        d = min(ph, T0 - ph)  # distance to the nearest maximum, in [0, T0/2]
+        vals.append(float(A) * (1.0 - 4.0 * d / T0))
+    return Signal(
+        kind=SignalKind.ANALOG_MODEL,
+        axis=axis,
+        values=tuple(vals),
+        fm=1.0 / dt,
+        name=f"triangle({A}, T0={T0})",
+    )
+
+
+def modulated_rect_t(
+    T: float,
+    f: float,
+    dt: float = 1e-5,
+    A: float = 1.0,
+) -> Signal:
+    """h(t) = A * Pi(t/T) * cos(2 pi f t) on [-T, T] (pulse plus margin), one axis."""
+    if T <= 0 or dt <= 0:
+        raise SignalsError(SignalsStatus.INVALID, "T and dt must be > 0")
+    rect = rect_pulse_t(A=A, t0=0.0, T=T, dt=dt)
+    pts = list(rect.axis.points())
+    carrier = Signal(
+        kind=SignalKind.ANALOG_MODEL,
+        axis=rect.axis,
+        values=tuple(math.cos(2.0 * math.pi * f * t) for t in pts),
+        fm=1.0 / dt,
+    )
+    out = rect * carrier
+    return Signal(kind=SignalKind.ANALOG_MODEL, axis=out.axis, values=out.values, fm=1.0 / dt,
+                  name=f"{A}*Pi(t/{T})*cos(2*pi*{f}*t)")
+
+
 def sine_t(
     A: float = 1.0,
     f: float = 100.0,

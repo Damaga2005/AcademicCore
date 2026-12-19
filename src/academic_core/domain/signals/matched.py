@@ -176,6 +176,12 @@ class DelayEstimationPlan:
     received_samples: int
     min_dft_N: int
 
+    def delay_from_peak_index(self, n: int) -> float:
+        """t0 = n / fm: the lag (in samples) of the correlation peak, in seconds."""
+        if int(n) != n or n < 0:
+            raise SignalsError(SignalsStatus.INVALID, "peak index must be an integer >= 0")
+        return int(n) / self.fm_hz
+
 
 def delay_estimation_plan(transmitted_duration_s: float, max_delay_s: float, bandwidth_hz: float,
                           fm_hz: Optional[float] = None) -> DelayEstimationPlan:
@@ -198,3 +204,77 @@ def delay_estimation_plan(transmitted_duration_s: float, max_delay_s: float, ban
     if lx <= 0:
         raise SignalsError(SignalsStatus.INVALID, "the transmitted record has no samples")
     return DelayEstimationPlan(fm_hz=fm, transmitted_samples=lx, received_samples=ly, min_dft_N=lx + ly - 1)
+
+
+@dataclass(frozen=True)
+class DftFlipCorrelation:
+    """Result of the statement's 4-step DFT correlation (see :func:`correlate_via_dft_flip`)."""
+
+    N: int
+    z: tuple
+    peak_index: int
+    circular_equals_linear: bool
+
+
+def correlate_via_dft_flip(x, y, N: int) -> DftFlipCorrelation:
+    """R_yx by the DFT procedure of the radar/echo statements.
+
+    1. X[k], Y[k]: N-point DFTs of x and y (zero padded);
+    2. G[0] = X[0], G[k] = X[N - k] (k = 1..N-1): the DFT of x[(-n) mod N],
+       i.e. the circularly flipped x (for real x, G = conj X);
+    3. Z[k] = Y[k] G[k], z[n] = IDFT{Z}: circular correlation of y and x;
+    4. peak position of z.
+    The circular result equals the linear R_yx[m] (m >= 0 on n = m) when
+    N >= Lx + Ly - 1, which ``circular_equals_linear`` reports.
+    """
+    xv = [complex(v) for v in (x.values if isinstance(x, Signal) else x)]
+    yv = [complex(v) for v in (y.values if isinstance(y, Signal) else y)]
+    if int(N) != N or N <= 0:
+        raise SignalsError(SignalsStatus.INVALID, "N must be a positive integer")
+    N = int(N)
+    if len(xv) > N or len(yv) > N:
+        raise SignalsError(SignalsStatus.INVALID, "N must be >= both record lengths")
+    if not xv or not yv:
+        raise SignalsError(SignalsStatus.INVALID, "empty record")
+
+    X = backend.fft(xv, n=N)
+    Y = backend.fft(yv, n=N)
+    G = [X[0]] + [X[N - k] for k in range(1, N)]
+    Z = [a * b for a, b in zip(Y, G)]
+    z = [complex(v) for v in backend.ifft(Z, n=N)]
+    if all(abs(v.imag) <= 1e-9 * max(1.0, max(abs(w) for w in z)) for v in z):
+        z = [v.real for v in z]
+    peak = max(range(N), key=lambda n: abs(z[n]))
+    return DftFlipCorrelation(N=N, z=tuple(z), peak_index=peak,
+                              circular_equals_linear=N >= len(xv) + len(yv) - 1)
+
+
+@dataclass(frozen=True)
+class CorrelationDelayReading:
+    """Delay read from where a cross-correlation r_yx starts (see function below)."""
+
+    delay_s: float
+    correlation_start_s: float
+    effective_end_s: float
+
+
+def delay_from_correlation_onset(onset_s: float, transmitted: Signal, channel_h: Signal,
+                                 decay_fraction: float = 0.01) -> CorrelationDelayReading:
+    """Channel y = (x * h)(t - T): r_yx = r_x * h(t - T) starts at T + start(r_x) + start(h).
+
+    Given the instant where the plotted r_yx starts (``onset_s``), the transmitted
+    pulse x and the channel response h (both as sampled records), returns
+    T = onset - start(r_x) - start(h), and the effective end of r_yx,
+    T + end(r_x) + t_eff(h), with t_eff the first instant where |h| falls to
+    ``decay_fraction`` of its peak (effective duration). The supports are read
+    on the records, so the result is quantized to their axis steps.
+    """
+    o = float(onset_s)
+    if not math.isfinite(o):
+        raise SignalsError(SignalsStatus.INVALID, "onset_s must be finite")
+    rx = transmitted.correlate(transmitted)
+    rx_start, rx_end = rx.support(tol=1e-9 * max(abs(v) for v in rx.values))
+    h_start, _ = channel_h.support()
+    t_eff = channel_h.first_time_below(decay_fraction)
+    T = o - rx_start - h_start
+    return CorrelationDelayReading(delay_s=T, correlation_start_s=o, effective_end_s=T + rx_end + t_eff)

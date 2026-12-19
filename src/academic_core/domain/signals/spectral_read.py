@@ -289,3 +289,29 @@ def infer_echo_from_dft_magnitudes(magnitudes: Sequence[float], N: int) -> EchoI
     delta_k = (peaks[-1] - peaks[0]) / (len(peaks) - 1)
     mag_min = min(mags[1:])
     return infer_echo_parameters(N, delta_k, gmax, mag_min)
+
+def rect_window_length_from_line(peak_magnitude: float, line_coefficient: complex) -> int:
+    """L of a rectangular window from one bin-aligned DFT line.
+
+    A periodic signal with Fourier coefficient c at the line's frequency, windowed
+    by L samples (rectangular) and with the line on a DFT bin, gives |X[k]| = L |c|
+    (P_L(0) = L). So L = round(|X[k]| / |c|).
+    """
+    m = float(peak_magnitude)
+    c = abs(complex(line_coefficient))
+    if not (math.isfinite(m) and m > 0.0) or not (math.isfinite(c) and c > 0.0):
+        raise SignalsError(SignalsStatus.INVALID, "peak magnitude and |c| must be finite and > 0")
+    L = int(round(m / c))
+    if L < 1:
+        raise SignalsError(SignalsStatus.NOT_FOUND, "the reading gives no window sample")
+    return L
+
+
+def window_duration_s(L: int, fm_hz: float) -> float:
+    """Duration spanned by L samples at fm: Tw = (L - 1) / fm (first to last sample)."""
+    if int(L) != L or L < 1:
+        raise SignalsError(SignalsStatus.INVALID, "L must be an integer >= 1")
+    fm = float(fm_hz)
+    if not (math.isfinite(fm) and fm > 0.0):
+        raise SignalsError(SignalsStatus.INVALID, "fm must be finite and > 0")
+    return (int(L) - 1) / fm

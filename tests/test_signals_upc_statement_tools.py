@@ -1,0 +1,206 @@
+"""Property tests for the engine pieces added to solve UPC statements from their text.
+
+Oracles: closed-form Fourier coefficients of the triangle wave (8/(pi^2 k^2) for
+odd k), an independent sinc evaluation of H(f) for Pi(t/Tr)cos(2 pi fh t),
+numpy.correlate for the DFT-flip correlation, and direct band-edge reasoning.
+"""
+
+import math
+
+import numpy as np
+import pytest
+
+from academic_core.domain.signals.errors import SignalsError
+from academic_core.domain.signals.harmonic_selection import modulated_rect_harmonic_selector
+from academic_core.domain.signals.library import modulated_rect_t, triangle_wave_t
+from academic_core.domain.signals.matched import correlate_via_dft_flip, delay_estimation_plan
+from academic_core.domain.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.signals.modulation import (
+    FDMChannel,
+    fdm_total_bandwidth_hz,
+    sampled_spectrum_period_hz,
+)
+from academic_core.domain.signals.sampling import max_input_bandwidth_after_product_hz
+from academic_core.domain.signals.spectrum import compute_spectrum
+from academic_core.domain.signals.transfer_function import FourierSeriesAnalyzer
+
+
+@pytest.mark.parametrize("A,T0", [(1.0, 0.1), (2.5, 1.0), (0.3, 4.0)])
+def test_triangle_wave_coefficients_match_closed_form(A, T0):
+    x = triangle_wave_t(A=A, T0=T0, dt=T0 / 20000.0)
+    assert x.values[0] == pytest.approx(A)
+    assert min(x.values) == pytest.approx(-A, abs=1e-3 * A)
+    c = dict(FourierSeriesAnalyzer(T0=T0).analyze_signal(x, max_harmonic_K=7).c_k)
+    for k in range(0, 8):
+        expected = 0.0 if k % 2 == 0 else A * 8.0 / (math.pi ** 2 * k ** 2) / 2.0
+        assert c[k].real == pytest.approx(expected, abs=1e-6 * max(1.0, A))
+        assert abs(c[k].imag) < 1e-6 * max(1.0, A)
+
+
+def test_triangle_wave_invalid():
+    with pytest.raises(SignalsError):
+        triangle_wave_t(T0=0.0)
+    with pytest.raises(SignalsError):
+        triangle_wave_t(duration=-1.0)
+
+
+def _H(Tr, fh, f):
+    def sinc(u):
+        return 1.0 if u == 0 else math.sin(math.pi * u) / (math.pi * u)
+    return Tr / 2.0 * (sinc(Tr * (f - fh)) + sinc(Tr * (f + fh)))
+
+
+@pytest.mark.parametrize("present,keep", [
+    ([10.0, 30.0, 50.0, 70.0, 90.0], 10.0),     # odd harmonics, keep fundamental
+    ([5.0, 10.0, 15.0, 20.0], 10.0),            # all harmonics, keep the 2nd
+    ([3.0, 9.0, 15.0], 9.0),
+    ([10.0, 25.0], 10.0),                       # needs the f + keep distances (gcd 5, not 15)
+])
+def test_harmonic_selector_nulls_other_lines_and_keeps_target(present, keep):
+    d = modulated_rect_harmonic_selector(present, keep)
+    assert d.fh_hz == pytest.approx(keep)
+    for f in present:
+        val = _H(d.Tr_s, d.fh_hz, f)
+        if abs(f - keep) < 1e-9:
+            assert val == pytest.approx(d.gain_at_kept) and abs(val) > 1e-6
+        else:
+            assert abs(val) < 1e-12
+    h = modulated_rect_t(T=d.Tr_s, f=d.fh_hz, dt=d.Tr_s / 4000.0)
+    for f in present:
+        assert abs(h.fourier_transform_at_hz(f)) == pytest.approx(abs(_H(d.Tr_s, d.fh_hz, f)), abs=1e-7)
+
+
+def test_harmonic_selector_invalid():
+    with pytest.raises(SignalsError):
+        modulated_rect_harmonic_selector([10.0, 30.0], 20.0)  # keep not present
+    with pytest.raises(SignalsError):
+        modulated_rect_harmonic_selector([10.0, -30.0], 10.0)
+    with pytest.raises(SignalsError):
+        modulated_rect_harmonic_selector([10.0], 0.0)
+
+
+def test_max_input_bandwidth_after_product():
+    assert max_input_bandwidth_after_product_hz(8000.0, 10.0) == pytest.approx(3990.0)
+    assert max_input_bandwidth_after_product_hz(100.0, 0.0) == pytest.approx(50.0)
+    with pytest.raises(SignalsError):
+        max_input_bandwidth_after_product_hz(100.0, 60.0)
+    with pytest.raises(SignalsError):
+        max_input_bandwidth_after_product_hz(-1.0, 1.0)
+
+
+def test_fdm_total_bandwidth_and_spectrum_period():
+    ch = [FDMChannel("a", 1000.0, 0.0), FDMChannel("b", 2000.0, 3000.0), FDMChannel("c", 500.0, 1200.0)]
+    assert fdm_total_bandwidth_hz(ch) == pytest.approx(5000.0)
+    assert fdm_total_bandwidth_hz([FDMChannel("a", 700.0, 0.0)]) == pytest.approx(700.0)
+    with pytest.raises(SignalsError):
+        fdm_total_bandwidth_hz([])
+    with pytest.raises(SignalsError):
+        fdm_total_bandwidth_hz([FDMChannel("a", -1.0, 0.0)])
+    assert sampled_spectrum_period_hz(10000.0) == 10000.0
+    with pytest.raises(SignalsError):
+        sampled_spectrum_period_hz(0.0)
+
+
+@pytest.mark.parametrize("lx,ly,delay,alpha", [(20, 45, 12, 0.7), (7, 7, 0, 1.0), (16, 60, 31, -0.4)])
+def test_correlate_via_dft_flip_matches_numpy_linear_correlation(lx, ly, delay, alpha):
+    rng = np.random.default_rng(lx * 100 + ly)
+    x = rng.normal(size=lx)
+    y = np.zeros(ly)
+    seg = alpha * x[: max(0, min(lx, ly - delay))]
+    y[delay:delay + len(seg)] = seg
+    N = lx + ly - 1
+    res = correlate_via_dft_flip(list(x), list(y), N)
+    assert res.circular_equals_linear is True
+    full = np.correlate(y, x, mode="full")  # lags -(lx-1)..(ly-1)
+    for m in range(ly):
+        assert res.z[m] == pytest.approx(full[m + lx - 1], abs=1e-9)
+    if alpha != 0 and delay + lx <= ly:
+        assert res.peak_index == delay
+    short = correlate_via_dft_flip(list(x), list(y), max(lx, ly))
+    assert short.circular_equals_linear is (max(lx, ly) >= N)
+
+
+def test_correlate_via_dft_flip_invalid_and_plan_index():
+    with pytest.raises(SignalsError):
+        correlate_via_dft_flip([1.0, 2.0], [1.0], 1)
+    with pytest.raises(SignalsError):
+        correlate_via_dft_flip([], [1.0], 4)
+    plan = delay_estimation_plan(1.0, 1.0, 1000.0)
+    assert plan.delay_from_peak_index(500) == pytest.approx(0.25)
+    with pytest.raises(SignalsError):
+        plan.delay_from_peak_index(-1)
+
+
+def test_positive_frequency_peak_ignores_mirror_and_prefers_low_k():
+    n = np.arange(64)
+    x = np.cos(2 * np.pi * 5 * n / 64) + 0.2 * np.cos(2 * np.pi * 20 * n / 64)
+    s = Signal(kind=SignalKind.DIGITAL, axis=Axis(0.0, 1.0, 64, "samples"), values=tuple(x), fm=64.0)
+    k, mag = compute_spectrum(s, N=64).positive_frequency_peak()
+    assert k == 5 and mag == pytest.approx(32.0)
+    y = np.cos(2 * np.pi * 50 * n / 64)  # alias: line at k=14 and its mirror 50
+    s2 = Signal(kind=SignalKind.DIGITAL, axis=Axis(0.0, 1.0, 64, "samples"), values=tuple(y), fm=64.0)
+    assert compute_spectrum(s2, N=64).positive_frequency_peak()[0] == 14
+    tie = np.cos(2 * np.pi * 5 * n / 64) + np.cos(2 * np.pi * 20 * n / 64)
+    s3 = Signal(kind=SignalKind.DIGITAL, axis=Axis(0.0, 1.0, 64, "samples"), values=tuple(tie), fm=64.0)
+    assert compute_spectrum(s3, N=64).positive_frequency_peak()[0] == 5
+
+
+# --- correlation onset, window length from a line, time unit ----------------------
+
+def test_delay_from_correlation_onset_matches_numpy_support():
+    from academic_core.domain.signals.library import exponential_t, rect_pulse_t
+    from academic_core.domain.signals.matched import delay_from_correlation_onset
+    dt = 0.5
+    x = rect_pulse_t(A=1.0, t0=25.0, T=100.0, dt=dt)
+    h = exponential_t(A=1.0, tau=10.0, dt=dt, t_start=0.0, t_end=200.0)
+    for T in (0.0, 37.5, 250.0):
+        # independent oracle: build y = (x*h)(t-T) with numpy and read where r_yx starts
+        xv = np.array(x.values)
+        hv = np.array(h.values)
+        z = np.convolve(xv, hv) * dt
+        z0 = x.axis.origin + h.axis.origin + T
+        ryx = np.correlate(z, xv, mode="full") * dt
+        lag0 = z0 - (x.axis.origin + (len(xv) - 1) * dt)
+        nz = np.nonzero(np.abs(ryx) > 1e-9 * np.abs(ryx).max())[0]
+        onset = lag0 + nz[0] * dt
+        r = delay_from_correlation_onset(onset, x, h)
+        assert r.delay_s == pytest.approx(T, abs=1e-9)
+        assert r.effective_end_s == pytest.approx(T + 100.0 + h.first_time_below(0.01), abs=1e-9)
+    # channel response that starts late (support from t = 5 s): the onset moves by 5 s
+    from academic_core.domain.signals.model import Axis as _Ax, Signal as _Sig, SignalKind as _K
+    hl = _Sig(kind=_K.ANALOG_MODEL, axis=_Ax(0.0, dt, 401, "s"),
+              values=tuple(0.0 if i * dt < 5.0 else math.exp(-(i * dt - 5.0) / 10.0) for i in range(401)), fm=1 / dt)
+    r = delay_from_correlation_onset(150.0 + 5.0, x, hl)
+    assert r.delay_s == pytest.approx(250.0, abs=1e-9)
+    with pytest.raises(SignalsError):
+        delay_from_correlation_onset(math.nan, x, h)
+
+
+def test_rect_window_length_from_line_on_bin_aligned_tone():
+    from academic_core.domain.signals.spectral_read import rect_window_length_from_line, window_duration_s
+    N, L = 256, 64
+    n = np.arange(L)
+    for amp in (1.0, 3.0):
+        x = amp * np.cos(2 * np.pi * 16 * n / N)  # c = amp/2 at k = 16 (bin aligned, 4 periods)
+        X = np.abs(np.fft.fft(x, N))
+        assert rect_window_length_from_line(X[16], amp / 2.0) == L
+        assert rect_window_length_from_line(np.abs(np.sum(x + 2.0)), 2.0) == L  # DC line
+    assert window_duration_s(201, 1200.0) == pytest.approx(200.0 / 1200.0)
+    assert window_duration_s(1, 10.0) == 0.0
+    for bad in ((0.0, 1.0), (1.0, 0.0), (math.inf, 1.0)):
+        with pytest.raises(SignalsError):
+            rect_window_length_from_line(*bad)
+    with pytest.raises(SignalsError):
+        window_duration_s(0, 10.0)
+    with pytest.raises(SignalsError):
+        window_duration_s(5, -1.0)
+
+
+def test_time_unit_from_fundamental():
+    from academic_core.domain.signals.periodicity import time_unit_from_fundamental
+    assert time_unit_from_fundamental(60.8, 3.0) == pytest.approx(1.0 / 182.4)
+    assert time_unit_from_fundamental(10.0, 1.0) == pytest.approx(0.1)
+    with pytest.raises(SignalsError):
+        time_unit_from_fundamental(0.0, 3.0)
+    with pytest.raises(SignalsError):
+        time_unit_from_fundamental(10.0, -1.0)

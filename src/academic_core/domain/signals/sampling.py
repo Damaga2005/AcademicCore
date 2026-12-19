@@ -231,3 +231,19 @@ def fm_sweep_frames(
         frames.append(FmSweepFrame(fm_hz=fm, is_clean=v.is_clean, nyquist_rate_hz=nyq,
                                    apparent=[(f, apparent_frequency(f, fm)) for f in freqs]))
     return frames
+
+
+def max_input_bandwidth_after_product_hz(fm_hz: float, modulator_max_hz: float) -> float:
+    """Largest input bandwidth B so that y = m(t) x(t) is sampled without aliasing.
+
+    The product widens the spectrum by the modulator's highest frequency:
+    B_y = B + f_mod, and Nyquist needs B_y <= fm/2, so B <= fm/2 - f_mod.
+    """
+    fm = float(fm_hz)
+    fmod = float(modulator_max_hz)
+    if not (math.isfinite(fm) and math.isfinite(fmod)) or fm <= 0.0 or fmod < 0.0:
+        raise SignalsError(SignalsStatus.INVALID, "fm must be > 0 and modulator_max_hz >= 0")
+    b = fm / 2.0 - fmod
+    if b <= 0.0:
+        raise SignalsError(SignalsStatus.NOT_FOUND, "the modulator alone already exceeds fm/2")
+    return b

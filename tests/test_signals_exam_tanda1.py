@@ -26,7 +26,16 @@ from academic_core.domain.signals.conv_view import (
     continuous_convolution_rect_pulses,
     linear_convolve_discrete,
 )
-from academic_core.domain.signals.library import Tone, cosine_t, pulse_pL, rect_pulse_t, sample_tones
+from academic_core.domain.signals.harmonic_selection import modulated_rect_harmonic_selector
+from academic_core.domain.signals.library import (
+    Tone,
+    cosine_t,
+    modulated_rect_t,
+    pulse_pL,
+    rect_pulse_t,
+    sample_tones,
+    triangle_wave_t,
+)
 from academic_core.domain.signals.memoryless_systems import half_wave_rectify
 from academic_core.domain.signals.lti import (
     EchoFIR,
@@ -40,8 +49,11 @@ from academic_core.domain.signals.matched import (
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.signals.modulation import (
     FDMChannel,
+    check_fdm_spectral_overlap,
     fdm_dsb_sampling_check,
     fdm_min_sampling_hz,
+    fdm_total_bandwidth_hz,
+    sampled_spectrum_period_hz,
 )
 from academic_core.domain.signals.spectral_read import solve_inverse_spectrum
 from academic_core.domain.signals.spectrum import compute_spectrum
@@ -49,6 +61,7 @@ from academic_core.domain.signals.transfer_function import (
     FourierSeriesAnalyzer,
     TransferFunctionS,
     TransferFunctionZ,
+    fourier_series_t,
 )
 
 
@@ -380,22 +393,48 @@ def test_es54_final_2022_canal_exponencial_db_y_duracion():
 
 # --------------------------------------------------------------------- 2020-01-10
 
-def test_es55_final_2020_01_10_tremolo_dft_pico():
-    """Final 10-1-2020 Ej1.9-10 (fuente: solucion oficial del PDF).
+def _tremolo_2020_statement_chain():
+    """UPC Final 10-1-2020 Ej1, transcrito del enunciado: y=(alpha+beta z)x,
+    beta=alpha-1, alpha=0.5, x=cos(2pi 400 t), z=z0*h, z0 triangular de
+    periodo To=0.1 s entre +1 (t=0) y -1 (t=To/2), h=Pi(t/Tr)cos(2pi fh t)
+    con Tr, fh a elegir para quitar las componentes de z0 por encima de 20 Hz
+    (se conserva la fundamental). Solo encadena llamadas al motor."""
+    alpha, To, fx = 0.5, 0.1, 400.0
+    z0 = triangle_wave_t(A=1.0, T0=To, dt=1e-5)
+    z0_rep = FourierSeriesAnalyzer(T0=To).analyze_signal(z0, max_harmonic_K=9)
+    design = modulated_rect_harmonic_selector(z0_rep.nonzero_harmonic_frequencies_hz(rel_tol=1e-4),
+                                              keep_hz=z0_rep.f0)
+    h = modulated_rect_t(T=design.Tr_s, f=design.fh_hz, dt=1e-5)
+    z_rep = z0_rep.through_impulse_response(h)
 
-    y(t)=(1/2)(1-z(t))cos(2pi*400t) con z(t)=0.0203cos(2pi*10t) ya filtrada
-    (apartados 5-6 oficiales); fs=8kHz; segmento de 10 periodos (L=8000),
-    DFT N=5L=40000. Oficial: maximo en k=2000 con valor 2000.
+    def tremolo(z_signal, kind, fm):
+        pts = list(z_signal.axis.points())
+        vals = tuple((alpha + (alpha - 1.0) * v) * math.cos(2.0 * math.pi * fx * t)
+                     for v, t in zip(z_signal.values, pts))
+        return Signal(kind=kind, axis=z_signal.axis, values=vals, fm=fm)
+
+    return alpha, To, z0_rep, design, h, z_rep, dict(z_rep.c_k), tremolo
+
+def test_es55_final_2020_01_10_tremolo_dft_pico():
+    """UPC Final 10-1-2020 Ej1.9-10 (PDF oficial con solucion): implementacion
+    digital a fm=8 kHz; segmento de 10 periodos de y(t). Oficial: Ly=8000;
+    con DFT de N=5Ly el maximo esta en k=2000 con valor Ly/4=2000.
+
+    Regla 11 (2026-12-19): z(t) ya no se copia de los apartados oficiales
+    (0.0203): sale del motor desde el enunciado (z0 triangular, filtro
+    disenado por el motor), igual que en ES-19; Ty lo da el motor y el pico
+    lo localiza ``positive_frequency_peak`` (antes argmax en la prueba).
     """
-    Ly = 8000
-    yvals = tuple(
-        0.5 * (1.0 - 0.0203 * math.cos(2.0 * math.pi * 10.0 * n / 8000.0))
-        * math.cos(2.0 * math.pi * 400.0 * n / 8000.0)
-        for n in range(Ly)
-    )
-    sp = compute_spectrum(_sig(yvals), N=40000)
-    assert sp.magnitudes[2000] == pytest.approx(2000.0, abs=1e-6)
-    assert max(range(1900, 2101), key=lambda k: sp.magnitudes[k]) == 2000
+    _alpha, To, _z0, _design, _h, _z_rep, zc, tremolo = _tremolo_2020_statement_chain()
+    fm = 8000.0
+    y3 = tremolo(fourier_series_t(zc, T0=To, dt=1.0 / fm, periods=3), SignalKind.DIGITAL, fm)
+    Ty = y3.fundamental_period(max_period_samples=1200)
+    y10 = tremolo(fourier_series_t(zc, T0=Ty, dt=1.0 / fm, periods=10), SignalKind.DIGITAL, fm)
+    Ly = y10.axis.count
+    assert Ly == 8000
+    k_max, peak = compute_spectrum(y10, N=5 * Ly).positive_frequency_peak()
+    assert k_max == 2000
+    assert peak == pytest.approx(2000.0, abs=1e-6)
 
 
 def test_es56_final_2020_01_10_pulsos_ortogonales_discreto():
@@ -536,12 +575,19 @@ def test_es61_fragmento_sistemas_1_y_2_propiedades():
 
 
 def test_es62_final_2023q1_muestreo_banda_5b():
-    """Final 19-1-2023 Ej2a/b: z(t)=x(t)+y(t)cos(2pi*3Bt), B=1kHz.
+    """UPC Final 19-1-2023 Ej2a/b (PDF oficial con solucion): x(t) de banda B,
+    y(t) de banda 2B, z(t)=x(t)+y(t)cos(2pi 3B t), B=1 kHz; muestreo ideal a
+    fm=10 kHz. Oficial: ancho de banda de z = 5B = 5 kHz; Z_m(f) periodica de
+    periodo fm = 10 kHz.
 
-    Oficial: ancho de banda de z(t) = 5B = 5kHz; muestreada a fm=10kHz la
-    transformada Z_m(f) es periodica de periodo fm=10kHz (sin aliasing).
-    Se contrasta la condicion de Nyquist del motor para fmax=5kHz a fm=10kHz
-    y que a fm=9kHz si hay aliasing.
+    Regla 11 (2026-12-19): el test transcribe B, 2B, la portadora 3B y fm;
+    el motor da el ancho de banda del multiplex, el periodo de Z_m y que a
+    10 kHz no hay solapamiento (a 9 kHz si).
     """
-    assert Svc.check_sampling(f_max=5000.0, fm=10000.0).has_aliasing is False
-    assert Svc.check_sampling(f_max=5000.0, fm=9000.0).has_aliasing is True
+    B = 1000.0
+    channels = [FDMChannel(name="x", bandwidth_hz=B, carrier_hz=0.0),
+                FDMChannel(name="y", bandwidth_hz=2.0 * B, carrier_hz=3.0 * B)]
+    assert fdm_total_bandwidth_hz(channels) == pytest.approx(5000.0)
+    assert sampled_spectrum_period_hz(10000.0) == pytest.approx(10000.0)
+    assert check_fdm_spectral_overlap(channels, 10000.0).is_valid is True
+    assert check_fdm_spectral_overlap(channels, 9000.0).is_valid is False

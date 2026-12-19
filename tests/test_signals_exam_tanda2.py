@@ -25,7 +25,12 @@ from academic_core.domain.signals.matched import (
     estimate_channel_delay,
 )
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.signals.spectral_read import solve_inverse_spectrum
+from academic_core.domain.signals.periodicity import time_unit_from_fundamental
+from academic_core.domain.signals.spectral_read import (
+    rect_window_length_from_line,
+    solve_inverse_spectrum,
+    window_duration_s,
+)
 from academic_core.domain.signals.spectrum import compute_spectrum
 from academic_core.domain.signals.transfer_function import (
     FourierSeriesAnalyzer,
@@ -80,16 +85,22 @@ def test_es64_control_2018_sinusoide_enventanada_dft():
 def test_es65_control_2019_lectura_kg_frecuencias_amplitudes():
     """2on control 29-05-2019 Ej1d-f (solo se conserva la solucion; datos de la
     figura DFT con N=1000: picos k=200 |X|=100 y k=240 |X|=50; fm=500 Hz).
-    Oficial: f1=100 Hz, f2=120 Hz; L=50 mostres; A1=4, A2=2.
+    Oficial: f1=100 Hz, f2=120 Hz; L=50 mostres, T1=(L-1)Tm~0.1 s; A1=4, A2=2.
 
-    Regla 11 (2026-12-19): sin ``L_hint`` (L=50 era la respuesta). Las
-    frecuencias solo dependen de k, N y fm y las da el motor; L y las amplitudes
-    necesitan datos de la figura que no estan transcritos (sin nulos): subpregunta
-    no soportada.
+    Regla 11 (2026-12-19): sin ``L_hint``. La solucion oficial cita de la figura
+    la anchura del lobulo principal hasta el primer nulo, 20 muestras DFT
+    (``L = 1000/20``): se transcribe como el nulo leido en k=220. L, T1 y las
+    amplitudes las calcula el motor a partir de esa lectura.
     """
-    inv = solve_inverse_spectrum(N=1000, peaks=[(200, 100.0), (240, 50.0)], fm=500.0)
+    inv = solve_inverse_spectrum(
+        N=1000, peaks=[(200, 100.0), (240, 50.0)], nulls=[220], fm=500.0
+    )
     assert inv.tones[0].f_hz == pytest.approx(100.0)
     assert inv.tones[1].f_hz == pytest.approx(120.0)
+    assert inv.L == 50
+    assert window_duration_s(inv.L, 500.0) == pytest.approx(0.1, abs=5e-3)
+    assert inv.tones[0].amplitude == pytest.approx(4.0)
+    assert inv.tones[1].amplitude == pytest.approx(2.0)
 
 
 def test_es66_control_2019_radar_n_minimo_y_muestreo():
@@ -314,8 +325,14 @@ def test_es75_control_2023g10_tren_triangular_y_lectura():
     T = 1 s como unidad de tiempo (los ak no dependen de T).
 
     Regla 11 (2026-12-19): la formula oficial de ak se evalua en k=1 como
-    transcripcion de la respuesta. Lx=201, Tw=166.7 ms y T=5.5 ms no los da el
-    motor (la prueba no los calcula): subpregunta no soportada.
+    transcripcion de la respuesta. Ej2.6b/c (PDF oficial, 2026-12-19): la
+    solucion cita la lectura de la figura en DC, |X[0]| = 268.65 (= Lx a0);
+    oficial Lx = 201, Tw = (Lx-1)/fm = 166.7 ms y T = Tx/3 = 1/(3 fx) = 5.5 ms.
+    El motor da Lx (``rect_window_length_from_line`` con a0 de su serie), Tw
+    (``window_duration_s``) y T (``time_unit_from_fundamental``, periodo 3T del
+    enunciado). El pico de k=76 no sirve para Lx: la ventana no abarca un numero
+    entero de periodos y esa raya recoge fugas (daria 218). Tolerancia de T:
+    0.05 ms (la oficial redondea 5.48 a 5.5 ms).
     """
     def xfun(t):
         t = t % 3.0
@@ -329,6 +346,10 @@ def test_es75_control_2023g10_tren_triangular_y_lectura():
     assert abs(c[2]) == pytest.approx(0.0570, abs=6e-3)
     inv = solve_inverse_spectrum(N=1500, peaks=[(76, 49.6316)], fm=1200.0)
     assert inv.tones[0].f_hz == pytest.approx(60.8, abs=0.05)
+    Lx = rect_window_length_from_line(peak_magnitude=268.65, line_coefficient=c[0])
+    assert Lx == 201
+    assert window_duration_s(Lx, 1200.0) == pytest.approx(0.1667, abs=5e-5)
+    assert time_unit_from_fundamental(inv.tones[0].f_hz, period_in_units=3.0) == pytest.approx(5.5e-3, abs=5e-5)
 
 
 # --------------------------------------------------------------- 2022-12-20

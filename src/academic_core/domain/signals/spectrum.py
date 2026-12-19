@@ -105,6 +105,18 @@ class SpectrumResult:
         k = self.bin_of_hz(f_hz)
         return self.magnitudes[self.k_bins.index(k)]
 
+    def positive_frequency_peak(self) -> Tuple[int, float]:
+        """(k, |X[k]|) of the largest magnitude over 0 <= k <= N/2 (non-negative
+        frequencies; for a real signal the other half is its mirror). Ties go to the
+        lowest k."""
+        best_k, best = None, -1.0
+        for k, m in zip(self.k_bins, self.magnitudes):
+            if 0 <= k <= self.N // 2 and m > best:
+                best_k, best = k, m
+        if best_k is None:
+            raise SignalsError(SignalsStatus.NOT_FOUND, "empty spectrum")
+        return best_k, best
+
     def find_peaks(
         self, threshold_fraction: float = 0.05, min_distance: int = 1
     ) -> List[Tuple[int, float]]:

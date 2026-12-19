@@ -73,3 +73,13 @@ def common_fundamental_hz(freqs_hz: Sequence[float], max_denominator: int = 10**
     f0 = Fraction(num, den)
     return CommonFundamental(f0_hz=float(f0), period_s=float(1 / f0),
                              harmonic_numbers=tuple(int(q / f0) for q in fr))
+
+
+def time_unit_from_fundamental(f0_hz: float, period_in_units: float) -> float:
+    """Value of the statement's time unit T when the period is ``period_in_units`` * T
+    and the measured fundamental is f0: T = 1 / (f0 * period_in_units)."""
+    f0 = float(f0_hz)
+    p = float(period_in_units)
+    if not (math.isfinite(f0) and f0 > 0.0 and math.isfinite(p) and p > 0.0):
+        raise SignalsError(SignalsStatus.INVALID, "f0 and period_in_units must be finite and > 0")
+    return 1.0 / (f0 * p)

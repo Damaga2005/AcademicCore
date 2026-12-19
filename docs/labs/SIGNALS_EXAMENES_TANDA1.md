@@ -139,4 +139,4 @@ deducidas, cuentas sobre la salida, barridos de un parámetro, fórmulas del val
 «derivado» (la entrada es la respuesta oficial o una instancia elegida por la prueba),
 «sin motor» y «discrepancia» (la prueba aserta el valor del motor y no el oficial) no cuentan. Todas las pruebas de examen tienen veredicto a mano.
 
-- `test_signals_exam_tanda1.py` (22 pruebas): **cumple** 19 (ES-41, ES-42, ES-43, ES-44, ES-45, ES-46, ES-47, ES-48, ES-49, ES-50, ES-51, ES-52, ES-53, ES-54, ES-56, ES-57, ES-59, ES-60, ES-61); **no soportado** 2 (ES-55, ES-62); **excluido** 1 (ES-58).
+- `test_signals_exam_tanda1.py` (22 pruebas): **cumple** 21 (ES-41, ES-42, ES-43, ES-44, ES-45, ES-46, ES-47, ES-48, ES-49, ES-50, ES-51, ES-52, ES-53, ES-54, ES-55, ES-56, ES-57, ES-59, ES-60, ES-61, ES-62); **excluido** 1 (ES-58).

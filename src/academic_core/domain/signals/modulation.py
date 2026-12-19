@@ -119,6 +119,33 @@ def fdm_occupied_band(carrier_hz: float, bandwidth_hz: float) -> Tuple[float, fl
     return carrier_hz - bandwidth_hz, carrier_hz + bandwidth_hz
 
 
+def fdm_total_bandwidth_hz(channels: List[FDMChannel]) -> float:
+    """Bandwidth of the multiplex z = sum of channels (one-sided, Hz).
+
+    Baseband channels occupy [0, B]; a DSB channel on f_c occupies [f_c - B, f_c + B]
+    (:func:`fdm_occupied_band`). The multiplex is band-limited to the highest edge.
+    """
+    if not channels:
+        raise SignalsError(SignalsStatus.INVALID, "need at least one channel")
+    top = 0.0
+    for c in channels:
+        b = float(c.bandwidth_hz)
+        fc = float(c.carrier_hz)
+        if not (math.isfinite(b) and b > 0.0 and math.isfinite(fc) and fc >= 0.0):
+            raise SignalsError(SignalsStatus.INVALID, "bandwidth must be > 0 and carrier >= 0")
+        top = max(top, fdm_occupied_band(fc, b)[1])
+    return top
+
+
+def sampled_spectrum_period_hz(fm_hz: float) -> float:
+    """Ideal sampling z_m(t) = sum z(nT) delta(t - nT) gives Z_m(f) = fm sum_n Z(f - n fm):
+    periodic in f with period fm (whatever z is)."""
+    fm = float(fm_hz)
+    if not (math.isfinite(fm) and fm > 0.0):
+        raise SignalsError(SignalsStatus.INVALID, "fm must be finite and > 0")
+    return fm
+
+
 def fdm_min_carrier_spacing_hz(bandwidth_hz: float, guard_hz: float = 0.0) -> float:
     """Minimum separation between adjacent DSB carriers: 2B + guard band.
 
