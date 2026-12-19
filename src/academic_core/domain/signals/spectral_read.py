@@ -57,8 +57,16 @@ def solve_inverse_spectrum(
     fm: Optional[float] = None,
     window_hint: Optional[WindowKind] = None,
     L_hint: Optional[int] = None,
+    null_order: int = 1,
 ) -> InverseReadingResult:
-    """Perform deterministic inverse reading from DFT peak and null measurements."""
+    """Perform deterministic inverse reading from DFT peak and null measurements.
+
+    ``null_order`` says which null the given ``nulls`` are, counted from the
+    nearest peak (1 = first null; e.g. "the 5th zero falls at k=0" is
+    ``null_order=5``): the per-null spacing is then Delta_k / null_order.
+    """
+    if int(null_order) != null_order or null_order < 1:
+        raise SignalsError(SignalsStatus.INVALID, "null_order must be an integer >= 1")
     if N <= 0:
         raise SignalsError(SignalsStatus.INVALID, "DFT size N must be positive")
     if not peaks:
@@ -96,7 +104,7 @@ def solve_inverse_spectrum(
     L = L_hint or N
     if nulls and L_hint is None:
         # Find distance between first null and closest peak
-        delta_k = min(abs(n - p[0]) for n in nulls for p in peaks)
+        delta_k = min(abs(n - p[0]) for n in nulls for p in peaks) / float(null_order)
         if delta_k > 0:
             delta_F = delta_k / float(N)
             steps.append(
@@ -121,16 +129,17 @@ def solve_inverse_spectrum(
     L_interval = (L, L)
     delta_k_used = None
     if nulls:
-        delta_k_used = min(abs(n - p[0]) for n in nulls for p in peaks)
+        delta_k_used = min(abs(n - p[0]) for n in nulls for p in peaks) / float(null_order)
         if delta_k_used and delta_k_used > 0:
             dk = float(delta_k_used)
+            hb = 0.5 / float(null_order)
             if window_kind == WindowKind.RECTANGULAR:
-                lo_f, hi_f = N / (dk + 0.5), (N / (dk - 0.5) if dk > 0.5 else float(N))
+                lo_f, hi_f = N / (dk + hb), (N / (dk - hb) if dk > hb else float(N))
             elif window_kind == WindowKind.TRIANGULAR:
-                lo_f = 2 * (N / (dk + 0.5)) + 1
-                hi_f = 2 * (N / (dk - 0.5) if dk > 0.5 else float(N)) + 1
+                lo_f = 2 * (N / (dk + hb)) + 1
+                hi_f = 2 * (N / (dk - hb) if dk > hb else float(N)) + 1
             elif window_kind in (WindowKind.HANN, WindowKind.HAMMING):
-                lo_f, hi_f = 2.0 * N / (dk + 0.5), (2.0 * N / (dk - 0.5) if dk > 0.5 else 2.0 * float(N))
+                lo_f, hi_f = 2.0 * N / (dk + hb), (2.0 * N / (dk - hb) if dk > hb else 2.0 * float(N))
             else:
                 lo_f, hi_f = float(L), float(L)
             import math as _math

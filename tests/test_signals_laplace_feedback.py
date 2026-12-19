@@ -108,3 +108,36 @@ def test_rl_lowpass_half_power_at_r_over_l():
 
 def test_rl_lowpass_unit_dc_gain():
     assert TransferFunctionS.rl_lowpass(R=2.0, L=0.5).evaluate_s(0j) == pytest.approx(1.0)
+
+
+# --- bandpass_from_asymptotes: el sistema sintetizado reproduce los datos ----------
+# Oraculo independiente: scipy.signal.freqs evalua |H(jw)| y las raices del
+# denominador (numpy) dan la estabilidad; los datos se reconstruyen desde H.
+
+@pytest.mark.parametrize("c0,ci,w0,m", [(4.0, 100.0, 5.0, 50.0), (0.5, 3.0, 2.0, 1.0),
+                                        (10.0, 1.0, 0.1, 0.5), (2.0, 8.0, 7.0, 1.1)])
+def test_bandpass_from_asymptotes_reproduces_statement_data(c0, ci, w0, m):
+    import numpy as np
+    from scipy.signal import freqs
+    from academic_core.domain.signals.transfer_function import TransferFunctionS
+
+    tf = TransferFunctionS.bandpass_from_asymptotes(c0, ci, w0, m)
+    num, den = list(tf.num), list(tf.den)
+    assert all(r.real < 0 for r in np.roots(den))
+    _, h = freqs(num, den, worN=[w0, 1e-6, 1e9])
+    assert abs(h[0]) == pytest.approx(m, rel=1e-9)
+    assert abs(h[1]) / 1e-6 == pytest.approx(c0, rel=1e-5)
+    assert abs(h[2]) * 1e9 == pytest.approx(ci, rel=1e-5)
+
+
+def test_bandpass_from_asymptotes_rejects_infeasible():
+    from academic_core.domain.signals.errors import SignalsError
+    from academic_core.domain.signals.transfer_function import TransferFunctionS
+
+    # peak value K/a must exceed |H| anywhere; at w0=sqrt(b) |H|=K/a: asking more than
+    # the asymptotic bound at an off-resonance point with a->0 is impossible
+    with pytest.raises(SignalsError):
+        TransferFunctionS.bandpass_from_asymptotes(4.0, 100.0, 1.0, 1000.0)
+    for bad in ((0.0, 1.0, 1.0, 1.0), (1.0, -1.0, 1.0, 1.0), (1.0, 1.0, 0.0, 1.0), (1.0, 1.0, 1.0, 0.0)):
+        with pytest.raises(SignalsError):
+            TransferFunctionS.bandpass_from_asymptotes(*bad)

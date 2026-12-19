@@ -483,13 +483,18 @@ def test_es82_segundo_parcial_2024_fdm_lectura_figura():
     Picos: k=500 |Y|=300; k=2000, 4500 |Y|=100. Oficial: tonos en 4/16/36 kHz;
     L=100; A=6, B=4, C=2.
 
-    Regla 11 (2026-12-19): sin ``L_hint`` (L=100 era la respuesta). Las
-    frecuencias las da el motor; L (leida del 5.o cero, que el lector no
-    interpreta) y las amplitudes A, B, C quedan como subpregunta no soportada.
+    Regla 11 (2026-12-19): sin ``L_hint`` (L=100 era la respuesta). El
+    enunciado/figura situa el 5.o cero del lobulo de k=500 en k=0: se
+    transcribe como ``nulls=[0], null_order=5`` y el motor deduce L. Las
+    amplitudes B y C dependen de la estructura de modulacion del enunciado
+    (las dos rayas de |Y|=100 no se asignan sin ella): subpregunta no soportada.
     """
     inv = solve_inverse_spectrum(
         N=10000, peaks=[(500, 300.0), (2000, 100.0), (4500, 100.0)], fm=80000.0,
+        nulls=[0], null_order=5,
     )
+    assert inv.L == 100
+    assert inv.tones[0].amplitude == pytest.approx(6.0)  # A
     assert inv.tones[0].f_hz == pytest.approx(4000.0)
     assert inv.tones[1].f_hz == pytest.approx(16000.0)
     assert inv.tones[2].f_hz == pytest.approx(36000.0)

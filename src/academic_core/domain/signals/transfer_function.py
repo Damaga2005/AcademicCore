@@ -820,6 +820,35 @@ class TransferFunctionS:
         return cls(num=[r], den=[l_, r])
 
     @classmethod
+    def bandpass_from_asymptotes(cls, low_coeff: float, high_coeff: float,
+                                 omega_ref: float, mag_at_ref: float) -> "TransferFunctionS":
+        """Causal, stable H(s) = K s / (s^2 + a s + b) from magnitude asymptotes.
+
+        Data as a statement gives them: |H(jw)| ~ ``low_coeff`` * w as w -> 0,
+        |H(jw)| ~ ``high_coeff`` / w as w -> inf, and |H(j omega_ref)| = ``mag_at_ref``.
+        Slope +1 at low frequency forces a single zero at s = 0; slope -1 at high
+        frequency forces relative degree 1, so the lowest-order rational form is
+        K s / (s^2 + a s + b) (assumption: no extra pole/zero pairs).  Then
+        K = high_coeff, b = K / low_coeff and, from the reference point,
+        a = sqrt((K w0 / M)^2 - (b - w0^2)^2) / w0, taking a > 0 (stable).
+        Raises INVALID when the data admit no such stable system.
+        """
+        c0 = _finite_frequency(low_coeff, "low_coeff")
+        ci = _finite_frequency(high_coeff, "high_coeff")
+        w0 = _finite_frequency(omega_ref, "omega_ref")
+        m = _finite_frequency(mag_at_ref, "mag_at_ref")
+        if c0 <= 0.0 or ci <= 0.0 or w0 <= 0.0 or m <= 0.0:
+            raise SignalsError(SignalsStatus.INVALID, "asymptote coefficients, omega_ref and mag_at_ref must be > 0")
+        k = ci
+        b = k / c0
+        disc = (k * w0 / m) ** 2 - (b - w0 * w0) ** 2
+        if disc <= 0.0:
+            raise SignalsError(SignalsStatus.INVALID,
+                               "no stable K s/(s^2+a s+b) meets these asymptotes and |H(j omega_ref)|")
+        a = math.sqrt(disc) / w0
+        return cls(num=[k, 0.0], den=[1.0, a, b])
+
+    @classmethod
     def first_order_from_gain_tau(cls, static_gain: float, tau: float) -> "TransferFunctionS":
         """G(s) = K / (tau s + 1), written monic: (K/tau) / (s + 1/tau). tau finite and > 0."""
         k = _finite_frequency(static_gain, "static_gain")

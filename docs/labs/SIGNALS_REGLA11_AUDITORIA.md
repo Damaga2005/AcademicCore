@@ -4,9 +4,9 @@ Generado por `python tools/signals_regla11_audit.py --write`. Heurística sintá
 
 Totales: 165 pruebas en los ficheros de examen; 68 con señales graves; 68 de ellas revisadas a mano.
 
-Veredictos a mano (señaladas + vistas al leer): cumple: 128, no soportado: 12, excluido: 25, discrepancia: 0, parcial: 0, derivado: 0, sin motor: 0.
+Veredictos a mano (señaladas + vistas al leer): cumple: 129, no soportado: 11, excluido: 25, discrepancia: 0, parcial: 0, derivado: 0, sin motor: 0.
 
-Conteo de la regla 11: en ámbito 140 pruebas (excluidas con motivo: 25); resueltas por el motor y coincidentes con la oficial («cumple»): 128; discrepantes: 0; no soportadas (prueba entera): 12; subpreguntas no soportadas quitadas de pruebas «cumple»: 14; estados heredados sin cerrar («parcial», «derivado», «sin motor»): 0. Solo «cumple» cuenta como resuelto por el motor.
+Conteo de la regla 11: en ámbito 140 pruebas (excluidas con motivo: 25); resueltas por el motor y coincidentes con la oficial («cumple»): 129; discrepantes: 0; no soportadas (prueba entera): 11; subpreguntas no soportadas quitadas de pruebas «cumple»: 14; estados heredados sin cerrar («parcial», «derivado», «sin motor»): 0. Solo «cumple» cuenta como resuelto por el motor.
 
 Pruebas sin señales y sin revisión a mano: 0 (no auditadas a mano: su cumplimiento NO está verificado).
 
@@ -34,15 +34,15 @@ Pruebas sin señales y sin revisión a mano: 0 (no auditadas a mano: su cumplimi
 | `test_signals_exam_global.py` | `test_es114_tudelft_q6_polos_realizacion` | dato calculado | 142 | cumple: esperado = raíces cerradas (errata oficial documentada); conclusión «inestable» oficial |
 | `test_signals_exam_global.py` | `test_es116_mit_f11_q2_rango_K_estable` | dato calculado | 170 | no soportado: H(z) tomada de la solución (el diagrama de bloques no se transcribe al motor); rango de K por muestreo |
 | `test_signals_exam_global.py` | `test_es118_mit_f11_q6_filtro_delta_menos_delta3` | dato calculado | 196 | cumple: |H| oficial 2|sin(3Ω/2)| en puntos; lectura con response_at_omega |
-| `test_signals_exam_global.py` | `test_es121_mit_s10_q4_feedback_G` | cuenta sobre la salida | 232 | no soportado: el motor no produce lo pedido desde el enunciado: G es la respuesta oficial; la identidad de Black la calcula el test |
-| `test_signals_exam_global.py` | `test_es122_mit_s10_q5_fourier_inversa` | dato calculado | 242 | no soportado: el motor no produce lo pedido desde el enunciado: la entrada es la x[n] de la respuesta; se comprueba el módulo del enunciado |
-| `test_signals_exam_global.py` | `test_es124_stanford2006_q1_operador_promedio` | dato calculado | 277 | excluido: solución oficial simbólica; la instancia numérica la elige la prueba: instancia f=cos, h=0.25 y núcleo elegidos por el test |
-| `test_signals_exam_global.py` | `test_es125_stanford2006_q2_energia_muestreo` | dato calculado | 291 | excluido: solución oficial simbólica; la instancia numérica la elige la prueba: instancia g=sinc elegida; muestras sinc(n) calculadas en el test |
-| `test_signals_exam_global.py` | `test_es126_eth_p1_tono_por_recursivo` | búsqueda, dato calculado | 307, 309, 313 | cumple: a=-√3/3 es dato; el bucle solo compara muestras con la salida oficial |
-| `test_signals_exam_global.py` | `test_es127_eth_p2_muestreo_periodo_dft` | dato calculado | 327, 328 | cumple: Ts por nyquist_max_period_s, N0 por fundamental_period_samples, x[n] por dfs_synthesis |
-| `test_signals_exam_global.py` | `test_es132_gate_q16_polos_estable_causal` | dato calculado | 405 | cumple: coeficientes 5/6, 1/6, 1/3 transcritos del enunciado |
-| `test_signals_exam_global.py` | `test_es134_gate_q46_ancho_99pct_energia` | dato calculado | 440 | cumple: B por energy_bandwidth_hz dentro del intervalo oficial (migrado) |
-| `test_signals_exam_global.py` | `test_es135_gate_q58_ortogonalidad` | cuenta sobre la salida, dato calculado | 453, 459 | excluido: solución oficial simbólica; la instancia numérica la elige la prueba: instancia n=1 elegida (oficial simbólico en n); producto interno por polarización en el test |
+| `test_signals_exam_global.py` | `test_es121_mit_s10_q4_feedback_G` | cuenta sobre la salida | 239 | no soportado: el motor no produce lo pedido desde el enunciado: G es la respuesta oficial; la identidad de Black la calcula el test |
+| `test_signals_exam_global.py` | `test_es122_mit_s10_q5_fourier_inversa` | dato calculado | 249 | no soportado: el motor no produce lo pedido desde el enunciado: la entrada es la x[n] de la respuesta; se comprueba el módulo del enunciado |
+| `test_signals_exam_global.py` | `test_es124_stanford2006_q1_operador_promedio` | dato calculado | 284 | excluido: solución oficial simbólica; la instancia numérica la elige la prueba: instancia f=cos, h=0.25 y núcleo elegidos por el test |
+| `test_signals_exam_global.py` | `test_es125_stanford2006_q2_energia_muestreo` | dato calculado | 298 | excluido: solución oficial simbólica; la instancia numérica la elige la prueba: instancia g=sinc elegida; muestras sinc(n) calculadas en el test |
+| `test_signals_exam_global.py` | `test_es126_eth_p1_tono_por_recursivo` | búsqueda, dato calculado | 314, 316, 320 | cumple: a=-√3/3 es dato; el bucle solo compara muestras con la salida oficial |
+| `test_signals_exam_global.py` | `test_es127_eth_p2_muestreo_periodo_dft` | dato calculado | 334, 335 | cumple: Ts por nyquist_max_period_s, N0 por fundamental_period_samples, x[n] por dfs_synthesis |
+| `test_signals_exam_global.py` | `test_es132_gate_q16_polos_estable_causal` | dato calculado | 412 | cumple: coeficientes 5/6, 1/6, 1/3 transcritos del enunciado |
+| `test_signals_exam_global.py` | `test_es134_gate_q46_ancho_99pct_energia` | dato calculado | 447 | cumple: B por energy_bandwidth_hz dentro del intervalo oficial (migrado) |
+| `test_signals_exam_global.py` | `test_es135_gate_q58_ortogonalidad` | cuenta sobre la salida, dato calculado | 460, 466 | excluido: solución oficial simbólica; la instancia numérica la elige la prueba: instancia n=1 elegida (oficial simbólico en n); producto interno por polarización en el test |
 | `test_signals_exam_global2.py` | `test_es138_berkeley_sp21_p2_clasificacion` | dato calculado | 91 | cumple: delta transcrita; el verificador del motor clasifica |
 | `test_signals_exam_global2.py` | `test_es139_berkeley_sp21_p43_dsf_diente_sierra` | dato calculado | 101 | cumple: t mod 2 transcribe la periodicidad del enunciado |
 | `test_signals_exam_global2.py` | `test_es140_berkeley_sp21_p46_pesos_armonicos` | dato calculado | 120, 123 | cumple: through_impulse_train + ft_impulse_weight |
@@ -76,9 +76,9 @@ Pruebas sin señales y sin revisión a mano: 0 (no auditadas a mano: su cumplimi
 | `test_signals_exam_tanda2.py` | `test_es73_control_2021_12_muestreo_triangular_pulsos` | dato calculado | 258, 259, 260 | cumple: |a_k|² por harmonic_powers del motor (migrado) |
 | `test_signals_exam_tanda2.py` | `test_es75_control_2023g10_tren_triangular_y_lectura` | dato calculado | 321, 323, 324, 327 | cumple: a_k por el analizador contra la fórmula oficial; fx por el lector |
 | `test_signals_exam_tanda2.py` | `test_es80_parcial_2023_onda_cuadrada_dk` | dato calculado | 433, 441 | excluido: sin solución oficial utilizable: solución manuscrita del alumno, no oficial; y(t) aplicada por el test |
-| `test_signals_exam_tanda2.py` | `test_es83_segundo_parcial_2024_cuadrada_pm2` | dato calculado | 506 | cumple: t mod 2 transcribe la periodicidad |
-| `test_signals_exam_tanda2.py` | `test_es85_segundo_parcial_2025_fdm_lectura_y_cuadrada4` | dato calculado | 564 | cumple: t mod 2 transcribe la periodicidad |
-| `test_signals_exam_tanda2.py` | `test_es86_control_2018_tdm_recuperacion_muestreo` | dato calculado | 584, 585, 586, 587 | excluido: solución oficial simbólica en B y N; la instancia B=4 kHz, N=4 la elige la prueba |
+| `test_signals_exam_tanda2.py` | `test_es83_segundo_parcial_2024_cuadrada_pm2` | dato calculado | 511 | cumple: t mod 2 transcribe la periodicidad |
+| `test_signals_exam_tanda2.py` | `test_es85_segundo_parcial_2025_fdm_lectura_y_cuadrada4` | dato calculado | 569 | cumple: t mod 2 transcribe la periodicidad |
+| `test_signals_exam_tanda2.py` | `test_es86_control_2018_tdm_recuperacion_muestreo` | dato calculado | 589, 590, 591, 592 | excluido: solución oficial simbólica en B y N; la instancia B=4 kHz, N=4 la elige la prueba |
 | `test_signals_exam_tanda3.py` | `test_es100_g10_2022_media_movil_5_derivado` | dato calculado | 354, 356, 357, 358 | excluido: sin solución oficial utilizable: sin solución oficial (declarado) |
 | `test_signals_exam_tanda3.py` | `test_es101_g10_2022_inversion_banda_digital_derivado` | sin motor | 361 | excluido: sin solución oficial utilizable: sin solución oficial (declarado) |
 | `test_signals_exam_tanda3.py` | `test_es102_parcial2024_suma_11_terminos` | dato calculado | 387, 391 | cumple: H(0) y ceros k/11 con response_at; salidas oficiales |
@@ -121,7 +121,7 @@ Pruebas sin señales y sin revisión a mano: 0 (no auditadas a mano: su cumplimi
 | `test_signals_exam_global.py` | `test_es115_mit_f11_q1_z_transform` | excluido: solución oficial simbólica; la instancia numérica la elige la prueba: instancia a=0.5 elegida por el test (enunciado simbólico) |
 | `test_signals_exam_global.py` | `test_es117_mit_f11_q4a_sistema_G` | no soportado: el motor no produce lo pedido desde el enunciado: G(s) es la respuesta identificada del Bode |
 | `test_signals_exam_global.py` | `test_es119_mit_s10_q1_z_escalonada` | excluido: solución oficial simbólica; la instancia numérica la elige la prueba: instancia alpha=0.5 elegida por el test |
-| `test_signals_exam_global.py` | `test_es120_mit_s10_q2_diseno_ct` | no soportado: el motor no produce lo pedido desde el enunciado: la entrada es la H(s) de la respuesta oficial |
+| `test_signals_exam_global.py` | `test_es120_mit_s10_q2_diseno_ct` | cumple: H(s) sintetizada por bandpass_from_asymptotes desde los datos del enunciado (4, 100, w=5, 50) |
 | `test_signals_exam_global.py` | `test_es123_mit_f09_q1_estabilidad_feedback` | cumple: H por feedback(K) y rango por stable_gain_intervals |
 | `test_signals_exam_global.py` | `test_es128_eth_p5_fir_psd` | cumple: b0, b1 por ma1_spectral_factors con H(π)=1 |
 | `test_signals_exam_global.py` | `test_es129_eth_p6_clasificacion_sistemas` | cumple: sistemas discretos del enunciado; clasifica el verificador |
@@ -182,7 +182,7 @@ Pruebas sin señales y sin revisión a mano: 0 (no auditadas a mano: su cumplimi
 | `test_signals_exam_tanda2.py` | `test_es78_parcial_2023_dft_1000_y_aliasing_8k` | cumple: muestreo a 16 y 8 kHz por sample_tones; el alias lo produce el motor (migrado) |
 | `test_signals_exam_tanda2.py` | `test_es79_parcial_2023_correlaciones_pulsos_rect` | excluido: solución oficial simbólica; la instancia numérica la elige la prueba: instancia A=B=1, T=2 elegida (oficial simbólico) |
 | `test_signals_exam_tanda2.py` | `test_es81_segundo_parcial_2024_fir_eco20` | cumple: errata oficial (10F por 20F) documentada y asertada; ceros oficiales 0.9659 confirman L=20 |
-| `test_signals_exam_tanda2.py` | `test_es82_segundo_parcial_2024_fdm_lectura_figura` | cumple: frecuencias por solve_inverse_spectrum sin L_hint |
+| `test_signals_exam_tanda2.py` | `test_es82_segundo_parcial_2024_fdm_lectura_figura` | cumple: frecuencias, L (5.o cero, null_order=5) y A por solve_inverse_spectrum |
 | `test_signals_exam_tanda2.py` | `test_es84_segundo_parcial_2025_fir_eco10` | cumple: H(z) y p5[n+2] transcritos |
 | `test_signals_exam_tanda3.py` | `test_es89_control2023_recursivo_menos_medio` | cumple: |H|² en F=0, 1/4 y H(1/2) con response_at |
 | `test_signals_exam_tanda3.py` | `test_es90_control2023_filtro_modulado_paso_bajas` | cumple: H en F=0, 1/2 y |H(1/4)|² con response_at |
@@ -214,7 +214,7 @@ Quitadas de la prueba porque el motor no las produce desde el enunciado transcri
 | `test_es65_control_2019_lectura_kg_frecuencias_amplitudes` | ES-65: L=50 y amplitudes A1=4, A2=2 (sin nulos transcritos el lector no fija L) |
 | `test_es70_control_2021_12_edificio_identificacion` | ES-70 Ej1.1: fxmax≤500 kHz → P=5 pisos → 12 habitatges |
 | `test_es75_control_2023g10_tren_triangular_y_lectura` | ES-75: Lx=201, Tw=166.7 ms y T=5.5 ms |
-| `test_es82_segundo_parcial_2024_fdm_lectura_figura` | ES-82: L=100 (5.º cero) y amplitudes A=6, B=4, C=2 |
+| `test_es82_segundo_parcial_2024_fdm_lectura_figura` | ES-82: amplitudes B=4, C=2 (asignacion de las rayas |Y|=100 depende de la modulacion) |
 
 ## Qué no está demostrado
 

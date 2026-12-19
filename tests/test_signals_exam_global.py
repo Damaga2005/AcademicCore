@@ -212,8 +212,15 @@ def test_es120_mit_s10_q2_diseno_ct():
     """MIT 6.003 Spring 2010 Q2: sistema causal estable con |H|~4w (w->0) y
     ~100/w (w->inf) y |H(j5)|=50. Oficial: si, H(s)=100s/(s^2+2s+25),
     polos -1+-j*sqrt(24).
+
+    Regla 11 (2026-12-19): el test transcribe solo los tres datos del
+    enunciado (4, 100, w=5, 50); el motor sintetiza H(s) (forma de menor orden
+    compatible con las pendientes +1/-1, supuesto documentado en el motor).
     """
-    tf = TransferFunctionS(num=[100.0, 0.0], den=[1.0, 2.0, 25.0])
+    tf = TransferFunctionS.bandpass_from_asymptotes(low_coeff=4.0, high_coeff=100.0,
+                                                    omega_ref=5.0, mag_at_ref=50.0)
+    assert list(tf.num) == pytest.approx([100.0, 0.0])
+    assert list(tf.den) == pytest.approx([1.0, 2.0, 25.0])
     poles = sorted(tf.poles(), key=lambda p: p.imag)
     assert poles[0] == pytest.approx(complex(-1.0, -math.sqrt(24.0)), abs=1e-9)
     assert poles[1] == pytest.approx(complex(-1.0, math.sqrt(24.0)), abs=1e-9)

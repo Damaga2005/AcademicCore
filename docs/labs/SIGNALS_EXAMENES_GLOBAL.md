@@ -363,6 +363,6 @@ deducidas, cuentas sobre la salida, barridos de un parámetro, fórmulas del val
 «derivado» (la entrada es la respuesta oficial o una instancia elegida por la prueba),
 «sin motor» y «discrepancia» (la prueba aserta el valor del motor y no el oficial) no cuentan. Todas las pruebas de examen tienen veredicto a mano.
 
-- `test_signals_exam_global.py` (27 pruebas): **cumple** 16 (ES-110, ES-111, ES-112, ES-113, ES-114, ES-118, ES-123, ES-126, ES-127, ES-128, ES-129, ES-130, ES-131, ES-132, ES-133, ES-134); **excluido** 6 (ES-115, ES-119, ES-124, ES-125, ES-135, ES-136); **no soportado** 5 (ES-116, ES-117, ES-120, ES-121, ES-122).
+- `test_signals_exam_global.py` (27 pruebas): **cumple** 17 (ES-110, ES-111, ES-112, ES-113, ES-114, ES-118, ES-120, ES-123, ES-126, ES-127, ES-128, ES-129, ES-130, ES-131, ES-132, ES-133, ES-134); **excluido** 6 (ES-115, ES-119, ES-124, ES-125, ES-135, ES-136); **no soportado** 4 (ES-116, ES-117, ES-121, ES-122).
 - `test_signals_exam_global2.py` (36 pruebas): **cumple** 25 (ES-137, ES-138, ES-139, ES-140, ES-141, ES-142, ES-143, ES-143A, ES-145, ES-146, ES-149, ES-150, ES-157, ES-158, ES-159, ES-161, ES-162, ES-163, ES-164, ES-165, ES-166, ES-167, ES-169, ES-170, ES-171); **no soportado** 2 (ES-144, ES-160); **excluido** 9 (ES-147, ES-148, ES-151, ES-152, ES-153, ES-154, ES-155, ES-156, ES-168).
 - `test_signals_exam_group_delay_detection.py` (9 pruebas): **cumple** 9 (ES-172, ES-173, ES-174, ES-175, ES-176, ES-177, ES-66, ES-76, ES-178).

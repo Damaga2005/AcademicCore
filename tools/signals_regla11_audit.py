@@ -132,7 +132,7 @@ REVISADOS: dict = {
     "test_es78_parcial_2023_dft_1000_y_aliasing_8k": ("cumple", "muestreo a 16 y 8 kHz por sample_tones; el alias lo produce el motor (migrado)"),
     "test_es79_parcial_2023_correlaciones_pulsos_rect": ("excluido", "solución oficial simbólica; la instancia numérica la elige la prueba: instancia A=B=1, T=2 elegida (oficial simbólico)"),
     "test_es81_segundo_parcial_2024_fir_eco20": ("cumple", "errata oficial (10F por 20F) documentada y asertada; ceros oficiales 0.9659 confirman L=20"),
-    "test_es82_segundo_parcial_2024_fdm_lectura_figura": ("cumple", "frecuencias por solve_inverse_spectrum sin L_hint"),
+    "test_es82_segundo_parcial_2024_fdm_lectura_figura": ("cumple", "frecuencias, L (5.o cero, null_order=5) y A por solve_inverse_spectrum"),
     "test_es84_segundo_parcial_2025_fir_eco10": ("cumple", "H(z) y p5[n+2] transcritos"),
     "test_es104_parcial2024_dtmf_digital_pulsos": ("cumple", "pulsos p1000, p100 del enunciado"),
     "test_es105_parcial2024_dtmf_recursivo_maximo10": ("cumple", "recurrencia del enunciado"),
@@ -163,7 +163,7 @@ REVISADOS: dict = {
     "test_es116_mit_f11_q2_rango_K_estable": ("no soportado", "H(z) tomada de la solución (el diagrama de bloques no se transcribe al motor); rango de K por muestreo"),
     "test_es118_mit_f11_q6_filtro_delta_menos_delta3": ("cumple", "|H| oficial 2|sin(3Ω/2)| en puntos; lectura con response_at_omega"),
     "test_es119_mit_s10_q1_z_escalonada": ("excluido", "solución oficial simbólica; la instancia numérica la elige la prueba: instancia alpha=0.5 elegida por el test"),
-    "test_es120_mit_s10_q2_diseno_ct": ("no soportado", "el motor no produce lo pedido desde el enunciado: la entrada es la H(s) de la respuesta oficial"),
+    "test_es120_mit_s10_q2_diseno_ct": ("cumple", "H(s) sintetizada por bandpass_from_asymptotes desde los datos del enunciado (4, 100, w=5, 50)"),
     "test_es121_mit_s10_q4_feedback_G": ("no soportado", "el motor no produce lo pedido desde el enunciado: G es la respuesta oficial; la identidad de Black la calcula el test"),
     "test_es122_mit_s10_q5_fourier_inversa": ("no soportado", "el motor no produce lo pedido desde el enunciado: la entrada es la x[n] de la respuesta; se comprueba el módulo del enunciado"),
     "test_es123_mit_f09_q1_estabilidad_feedback": ("cumple", "H por feedback(K) y rango por stable_gain_intervals"),
@@ -405,7 +405,7 @@ def senales(ruta: Path) -> list:
 #: subpreguntas que el motor no resuelve, quitadas de la prueba (regla 11: «unsupported»):
 #: nombre de la prueba → lista de subpreguntas. Se cuentan aparte en el informe.
 NO_SOPORTADAS: dict = {
-    "test_es82_segundo_parcial_2024_fdm_lectura_figura": ["ES-82: L=100 (5.º cero) y amplitudes A=6, B=4, C=2"],
+    "test_es82_segundo_parcial_2024_fdm_lectura_figura": ["ES-82: amplitudes B=4, C=2 (asignacion de las rayas |Y|=100 depende de la modulacion)"],
     "test_es75_control_2023g10_tren_triangular_y_lectura": ["ES-75: Lx=201, Tw=166.7 ms y T=5.5 ms"],
     "test_es70_control_2021_12_edificio_identificacion": ["ES-70 Ej1.1: fxmax≤500 kHz → P=5 pisos → 12 habitatges"],
     "test_es65_control_2019_lectura_kg_frecuencias_amplitudes": ["ES-65: L=50 y amplitudes A1=4, A2=2 (sin nulos transcritos el lector no fija L)"],
