@@ -40,7 +40,8 @@ from academic_core.domain.signals.matched import (
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.signals.modulation import (
     FDMChannel,
-    check_fdm_spectral_overlap,
+    fdm_dsb_sampling_check,
+    fdm_min_sampling_hz,
 )
 from academic_core.domain.signals.spectral_read import solve_inverse_spectrum
 from academic_core.domain.signals.spectrum import compute_spectrum
@@ -116,9 +117,11 @@ def test_es43_final_2025_fdm_criterio_oficial_vs_bandas_completas():
     """Final 9-1-2025 Ej3.4/3.9: Bxi=20kHz, f1>=B, f2>=3B (figura 3.1).
 
     Oficial Ej3.4: fm>=6B=120kHz (condicion 3B/fm<=1/2 sobre portadoras).
-    El comprobador de bandas completas del motor exige tambien que la banda
-    superior f2+B quepa bajo Nyquist: fm=120kHz solapa por aliasing y
-    fm=160kHz es valida. Se documenta la discrepancia, no se fuerza la oficial.
+    Regla 11 (2026-12-19): el criterio DSB del motor (``fdm_dsb_sampling_check``:
+    con la portadora superior en fm/2 su banda se pliega sobre si misma y el
+    mensaje se recupera, x[n]=m[n](-1)^n) reproduce la oficial y da fm minima
+    120 kHz (``fdm_min_sampling_hz``). El comprobador conservador de banda
+    completa (que la rechaza) sigue disponible y aqui se deja constancia.
     Ej3.9: del nulo k=789 al maximo k=771 (N=1000) el motor lee L en [55,57]:
     la oficial aproxima L=55.
     """
@@ -126,8 +129,8 @@ def test_es43_final_2025_fdm_criterio_oficial_vs_bandas_completas():
         FDMChannel("x1", bandwidth_hz=20000.0, carrier_hz=20000.0),
         FDMChannel("x2", bandwidth_hz=20000.0, carrier_hz=60000.0),
     ]
-    assert check_fdm_spectral_overlap(chs, fm_hz=120000.0).is_valid is False
-    assert check_fdm_spectral_overlap(chs, fm_hz=160000.0).is_valid is True
+    assert fdm_dsb_sampling_check(chs, fm_hz=120000.0).is_valid is True
+    assert fdm_min_sampling_hz(chs) == pytest.approx(120000.0)
     inv = solve_inverse_spectrum(
         N=1000,
         peaks=[(104, 54.0), (230, 54.0), (771, 54.0), (896, 54.0)],
@@ -173,7 +176,7 @@ def test_es45_final_2023q2_pulso_rectangular_h_y_salida():
     Regla 11 (2026-12-19): H(f) la evalua el motor sobre h(t) muestreado
     (``fourier_transform_at_hz``, sin factor de escala en la prueba) y la salida
     para x=5+4cos(2pi 80t) sale de filtrar su serie (``through_impulse_response``).
-    Py=0 (senal de energia) queda como subpregunta no soportada.
+    Py=0 por ``asymptotic_average_power`` (soporte finito).
     """
     T = 0.025
     ts = [-T, -0.5 * T, 0.0, 0.5 * T, T, 1.5 * T, 2.0 * T, 2.5 * T]
@@ -183,6 +186,7 @@ def test_es45_final_2023q2_pulso_rectangular_h_y_salida():
     yfine = continuous_convolution_rect_pulses(fine, (2.0, 0.0, T), (20.0, -T, T))
     ysig = _sig(yfine, origin=fine[0], step=0.0001, kind=SignalKind.ANALOG_MODEL)
     assert ysig.energy() == pytest.approx(0.0417, abs=3e-3)
+    assert ysig.asymptotic_average_power() == 0.0
     h = rect_pulse_t(A=2.0, t0=T / 2.0, T=T, dt=T / 1000.0)
     assert abs(h.fourier_transform_at_hz(0.0)) == pytest.approx(0.05, abs=1e-12)
     for f in (40.0, 80.0, 120.0):
@@ -252,8 +256,7 @@ def test_es49_final_2024q1_sistema_01n_salidas_y_z():
     1/2 y 1/1.1; los valores asertados son los suyos.)
 
     Regla 11 (2026-12-19): x[n] se transcribe tal cual (cos(pi n)e^{j2piF0 n});
-    la prueba ya no la simplifica. Z(F)=Im{H(F)+H(1-F)}=0 queda como
-    subpregunta no soportada (la prueba sumaba H(F)+H(1-F)).
+    la prueba ya no la simplifica. Z(F)=Im{H(F)+H(1-F)}=0 con ``mirrored_sum``.
     """
     tz = TransferFunctionZ(b=[1.0], a=[1.0, -0.1])
     ext = tz.frequency_response_extrema()
@@ -262,6 +265,7 @@ def test_es49_final_2024q1_sistema_01n_salidas_y_z():
     for F in (0.0, 0.25, 0.5, 0.13):
         assert tz.response_at(F).mag_squared == pytest.approx(
             1.0 / (1.01 - 0.2 * math.cos(2.0 * math.pi * F)), abs=1e-9)
+        assert tz.mirrored_sum(F).imag == pytest.approx(0.0, abs=1e-12)
     for F0, oficial_n39 in ((0.0, -1.0 / 1.1), (0.5, 1.0 / 0.9)):
         xn = [math.cos(math.pi * n) * cmath.exp(2j * math.pi * F0 * n) for n in range(40)]
         y = tz.filter(xn)

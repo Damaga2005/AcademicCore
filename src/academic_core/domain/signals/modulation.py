@@ -12,7 +12,7 @@ from collections.abc import Sequence
 
 import math
 from dataclasses import dataclass
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 from academic_core.domain.signals.conv import f_to_F
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
@@ -147,6 +147,61 @@ def allocate_fdm_carriers(first_carrier_hz: float, count: int, bandwidth_hz: flo
     if not (math.isfinite(f1) and f1 >= float(bandwidth_hz)):
         raise SignalsError(SignalsStatus.INVALID, "first carrier must be finite and >= B (no negative frequencies)")
     return [f1 + i * d for i in range(int(count))]
+
+
+def fdm_dsb_sampling_check(channels: List[FDMChannel], fm_hz: float, tol_hz: float = 1e-6) -> FDMReport:
+    """Like :func:`check_fdm_spectral_overlap`, but a DSB channel whose carrier sits
+    exactly at fm/2 may cross Nyquist: its upper sideband folds onto its own lower
+    one (x[n] = m[n] cos(pi n) = m[n] (-1)^n), so the message is still recoverable.
+
+    Assumes a cosine carrier in phase with the sampling instants (a sine carrier
+    at fm/2 would be sampled at its zeros). This is the criterion of the UPC
+    statements (fm >= 2 * highest carrier); the plain checker is the conservative
+    whole-band rule.
+    """
+    base = check_fdm_spectral_overlap(channels, fm_hz)
+    nyq = fm_hz / 2.0
+    selffold = {c.name for c in channels if c.carrier_hz > 0.0 and abs(c.carrier_hz - nyq) <= tol_hz}
+    kept = [o for o in base.overlaps if not (o[1] == "nyquist" and o[0] in selffold)]
+    try:
+        min_fm = fdm_min_sampling_hz(channels) if channels else 0.0
+    except SignalsError:
+        min_fm = float("inf")  # neighbours overlap at every rate: no fm is enough
+    return FDMReport(is_valid=not kept, fm_hz=fm_hz, channels_count=len(channels),
+                     min_required_fm=min_fm, overlaps=kept)
+
+
+def fdm_min_sampling_hz(channels: List[FDMChannel]) -> float:
+    """Smallest fm accepted by :func:`fdm_dsb_sampling_check` among the candidates
+    2 * (highest carrier) [self-folding top DSB channel] and 2 * (highest band edge)."""
+    if not channels:
+        raise SignalsError(SignalsStatus.INVALID, "need at least one channel")
+    top = max(channels, key=lambda c: c.carrier_hz + c.bandwidth_hz)
+    cands = sorted({2.0 * (top.carrier_hz + top.bandwidth_hz)} | ({2.0 * top.carrier_hz} if top.carrier_hz > 0 else set()))
+    for fm in cands:
+        base = check_fdm_spectral_overlap(channels, fm)
+        nyq = fm / 2.0
+        rest = [o for o in base.overlaps
+                if not (o[1] == "nyquist" and any(c.name == o[0] and c.carrier_hz > 0 and abs(c.carrier_hz - nyq) <= 1e-6
+                                                  for c in channels))]
+        if not rest:
+            return fm
+    raise SignalsError(SignalsStatus.NOT_FOUND, "channels overlap at every candidate fm")
+
+
+def pack_fdm_channels(bandwidths_hz: Sequence[float], names: Optional[Sequence[str]] = None) -> List[FDMChannel]:
+    """Contiguous allocation: the first channel in baseband [0, B1], each next DSB
+    channel right above the previous one (carrier = previous top edge + B)."""
+    bws = [float(b) for b in bandwidths_hz]
+    if not bws or not all(math.isfinite(b) and b > 0.0 for b in bws):
+        raise SignalsError(SignalsStatus.INVALID, "bandwidths must be finite and > 0")
+    names = list(names) if names is not None else [f"x{i + 1}" for i in range(len(bws))]
+    out = [FDMChannel(names[0], bandwidth_hz=bws[0], carrier_hz=0.0)]
+    edge = bws[0]
+    for nm, b in zip(names[1:], bws[1:]):
+        out.append(FDMChannel(nm, bandwidth_hz=b, carrier_hz=edge + b))
+        edge += 2.0 * b
+    return out
 
 
 def check_fdm_spectral_overlap(

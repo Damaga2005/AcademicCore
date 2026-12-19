@@ -450,6 +450,11 @@ class TransferFunctionZ:
         F = _finite_frequency(F, "F")
         return FrequencyPoint(F, "cycles/sample", self.evaluate_z(cmath.exp(complex(0.0, 2.0 * math.pi * F))))
 
+    def mirrored_sum(self, F: float) -> complex:
+        """H(F) + H(1 - F): real for a real impulse response (H(1-F) = conj H(F))."""
+        F = _finite_frequency(F, "F")
+        return self.response_at(F).value + self.response_at(1.0 - F).value
+
     def response_at_omega(self, omega: float) -> FrequencyPoint:
         """H(e^{j omega}) at digital angular frequency omega (rad/sample)."""
         omega = _finite_frequency(omega, "omega")
@@ -1518,4 +1523,32 @@ def fourier_coeffs_closed_form(
             out[k] = (1.0 / period) * (1.0 - math.exp(-period / tau)) / (1.0 / tau + complex(0.0, k * w0))
         else:
             raise SignalsError(SignalsStatus.INVALID, f"Tipo de señal base desconocido: {kind!r} (rect_pulse, triangular, sawtooth, exponential)")
+    return out
+
+def ma1_spectral_factors(constant: float, cos_coeff: float, response_at_pi: Optional[float] = None,
+                         tol: float = 1e-9) -> List[Tuple[float, float]]:
+    """Real first-order FIR factors b0 + b1 e^{-jW} of S(W) = constant + cos_coeff cos(W).
+
+    |H|^2 = b0^2 + b1^2 + 2 b0 b1 cos W, so b0^2 + b1^2 = constant and
+    2 b0 b1 = cos_coeff. Returns the real solutions with b0 > 0 (minimum and
+    maximum phase), optionally only those with H(pi) = b0 - b1 = response_at_pi.
+    Empty when S is not a valid (non-negative) spectrum of that form.
+    """
+    a = _finite_frequency(constant, "constant")
+    c = _finite_frequency(cos_coeff, "cos_coeff")
+    # (b0 + b1)^2 = a + c ; (b0 - b1)^2 = a - c
+    if a + c < -tol or a - c < -tol:
+        return []
+    sp = math.sqrt(max(a + c, 0.0))
+    sm = math.sqrt(max(a - c, 0.0))
+    sols = set()
+    for p_ in (sp, -sp):
+        for m_ in (sm, -sm):
+            b0, b1 = (p_ + m_) / 2.0, (p_ - m_) / 2.0
+            if b0 > tol:
+                sols.add((round(b0, 12), round(b1, 12)))
+    out = sorted(sols, reverse=True)
+    if response_at_pi is not None:
+        r = _finite_frequency(response_at_pi, "response_at_pi")
+        out = [(b0, b1) for b0, b1 in out if abs((b0 - b1) - r) <= 1e-9 * max(1.0, abs(r))]
     return out

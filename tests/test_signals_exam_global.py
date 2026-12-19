@@ -16,7 +16,6 @@ Imperial (servidor caido), Georgia Tech (solo enunciado), China/Japon sin
 dominio universitario publico. Catalogo: docs/labs/SIGNALS_EXAMENES_GLOBAL.md.
 """
 
-import cmath
 import math
 
 import pytest
@@ -32,6 +31,7 @@ from academic_core.domain.signals.transfer_function import (
     FourierSeriesAnalyzer,
     TransferFunctionS,
     TransferFunctionZ,
+    ma1_spectral_factors,
 )
 
 
@@ -336,12 +336,12 @@ def test_es127_eth_p2_muestreo_periodo_dft():
 
 def test_es128_eth_p5_fir_psd():
     """ETH P5: H(O)=b0+b1 e^{-jO} con H(pi)=1 y Syy=5+4cos(O) para ruido
-    blanco unidad. Oficial: b0=2, b1=1 (b0>0); |H|^2=b0^2+b1^2+2b0b1cos(O).
+    blanco unidad. Oficial: b0=2, b1=1 (b0>0).
+
+    Regla 11 (2026-12-19): el motor factoriza el espectro con la condicion
+    H(pi)=1 (``ma1_spectral_factors``); la prueba ya no parte de la respuesta.
     """
-    tf = TransferFunctionZ(b=[2.0, 1.0], a=[1.0])
-    assert tf.evaluate_z(-1.0 + 0j) == pytest.approx(complex(1.0, 0.0))
-    for Om in (0.0, math.pi / 2.0, math.pi, 2.0):
-        assert abs(tf.evaluate_z(cmath.exp(1j * Om))) ** 2 == pytest.approx(5.0 + 4.0 * math.cos(Om), abs=1e-9)
+    assert ma1_spectral_factors(5.0, 4.0, response_at_pi=1.0) == [(2.0, 1.0)]
 
 
 def test_es129_eth_p6_clasificacion_sistemas():

@@ -260,6 +260,19 @@ class Signal:
         return Signal(kind=self.kind, axis=Axis(origin=0.0, step=1.0, count=int(N), unit=self.axis.unit),
                       values=vals, fm=self.fm, name=f"periodized({N})")
 
+    def asymptotic_average_power(self, tol: float = 1e-12) -> float:
+        """lim (1/2T) integral_{-T}^{T} |x|^2 for a signal of finite support: 0.
+
+        The record must stand for the whole signal (|x| <= tol at both ends and
+        zero outside, as the engine models it); raises otherwise, since a record
+        cut from a periodic or persistent signal says nothing about its power.
+        """
+        if len(self.values) == 0:
+            raise SignalsError(SignalsStatus.EMPTY, "empty signal")
+        if abs(self.values[0]) > tol or abs(self.values[-1]) > tol:
+            raise SignalsError(SignalsStatus.INVALID, "the record does not end at zero: support not finite")
+        return 0.0
+
     def peak_power(self) -> float:
         """max |x|^2 over the record (instantaneous peak power on a 1-ohm load)."""
         if len(self.values) == 0:

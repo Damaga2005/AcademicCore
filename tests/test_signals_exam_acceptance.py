@@ -60,6 +60,8 @@ from academic_core.domain.signals.matched import (
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.signals.modulation import (
     fdm_min_carrier_spacing_hz,
+    fdm_min_sampling_hz,
+    pack_fdm_channels,
 )
 from academic_core.domain.signals.sampling import (
     evaluate_sampling_nyquist,
@@ -267,11 +269,14 @@ def test_es07_exam_2025_reverberator_and_fdm_limits():
     - 50 poles at magnitude |p| = 0.8^(1/50) = 0.99554
     - FIR canceler b = -0.8, M = 50 cancels reverberation exactly.
 
-    The FDM sub-question (3 channels of 15 kHz need fm >= 120 kHz) is catalogued
-    as unsupported (rule 11, 2026-12-19): the carriers are not in the transcribed
-    statement and the engine's minimum fm for a given allocation (2 * top edge)
-    does not reproduce the official 120 kHz; the carriers/fm the test used to
-    choose were removed.
+    - FDM of 3 channels of 15 kHz requires fm >= 120 kHz.
+
+    FDM (2026-12-19): the engine packs the three channels contiguously
+    (``pack_fdm_channels``: baseband, then DSB right above) and gives the
+    minimum fm with the self-folding DSB criterion of the course
+    (``fdm_min_sampling_hz``: top carrier at fm/2). The contiguous packing is
+    the engine's reading of "3 channels of 15 kHz"; the figure of the source was
+    not re-checked.
     """
     reverb = ReverberatorIIR(a=0.8, L=50)
     assert reverb.is_stable is True
@@ -281,6 +286,8 @@ def test_es07_exam_2025_reverberator_and_fdm_limits():
     assert is_stable is True
     assert canceler.a == -0.8
     assert canceler.L == 50
+
+    assert fdm_min_sampling_hz(pack_fdm_channels([15000.0, 15000.0, 15000.0])) == pytest.approx(120000.0)
 
 
 # ---------------------------------------------------------------------------
@@ -697,14 +704,13 @@ def test_es21_exam_primer_parcial_c1_g10_system_properties():
     The engine verifiers run on the systems as the statement defines them
     (``verify_continuous_system_properties`` for 1-2; ``verify_discrete_system_properties``
     on ``alternate_sign`` for 3). A "False" is a counterexample; a "True" is
-    evidence on the trials, not a proof. Catalogued as unsupported (2026-12-19):
-    the memory/memoryless classification (no engine check).
+    evidence on the trials, not a proof (memory included: ``is_memoryless``).
     """
     p1 = verify_continuous_system_properties(lambda x: (lambda t: x(t) ** 2))
-    assert (p1.is_linear, p1.is_time_invariant, p1.is_causal) == (False, True, True)
+    assert (p1.is_linear, p1.is_time_invariant, p1.is_causal, p1.is_memoryless) == (False, True, True, True)
 
     p2 = verify_continuous_system_properties(lambda x: (lambda t: x(2.0 * t)))
-    assert (p2.is_linear, p2.is_time_invariant, p2.is_causal) == (True, False, False)
+    assert (p2.is_linear, p2.is_time_invariant, p2.is_causal, p2.is_memoryless) == (True, False, False, False)
 
     p3 = verify_discrete_system_properties(alternate_sign)
     assert p3.is_linear is True

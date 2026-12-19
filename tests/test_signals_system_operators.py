@@ -113,3 +113,61 @@ def test_nyquist_plans_and_delay_conversion():
         delay_in_samples(0.0012, 1000.0)
     assert EchoFIR.from_delay(0.5, 0.01, 1000.0).L == 10
     assert ReverberatorIIR.from_delay(0.5, 0.01, 1000.0).L == 10
+
+
+def test_dsb_self_folding_criterion_recovers_message_and_min_fm():
+    from academic_core.domain.signals.modulation import (
+        FDMChannel, check_fdm_spectral_overlap, fdm_dsb_sampling_check, fdm_min_sampling_hz, pack_fdm_channels)
+    # independent check of the physics: carrier at fm/2 -> x[n] = m[n] (-1)^n
+    fm, fc = 100.0, 50.0
+    m = [math.cos(2 * math.pi * 7.0 * n / fm) + 0.3 for n in range(64)]
+    x = [m[n] * math.cos(2 * math.pi * fc * n / fm) for n in range(64)]
+    assert [v * (-1) ** n for n, v in enumerate(x)] == pytest.approx(m, abs=1e-12)
+    # a sine carrier at fm/2 is sampled at its zeros (assumption of the criterion)
+    assert max(abs(math.sin(2 * math.pi * fc * n / fm)) for n in range(64)) < 1e-12
+    chs = [FDMChannel("a", 10.0, 0.0), FDMChannel("b", 10.0, 30.0)]
+    assert check_fdm_spectral_overlap(chs, 60.0).is_valid is False
+    assert fdm_dsb_sampling_check(chs, 60.0).is_valid is True
+    assert fdm_dsb_sampling_check(chs, 58.0).is_valid is False
+    assert fdm_min_sampling_hz(chs) == pytest.approx(60.0)
+    # overlapping neighbours are never rescued by the criterion
+    bad = [FDMChannel("a", 10.0, 0.0), FDMChannel("b", 10.0, 15.0)]
+    assert fdm_dsb_sampling_check(bad, 30.0).is_valid is False
+    assert [c.carrier_hz for c in pack_fdm_channels([4.0, 3.0, 5.0])] == [0.0, 7.0, 15.0]
+    with pytest.raises(SignalsError):
+        pack_fdm_channels([])
+
+
+def test_continuous_verifier_memory():
+    assert verify_continuous_system_properties(lambda x: (lambda t: 2.0 * x(t) ** 3)).is_memoryless is True
+    assert verify_continuous_system_properties(lambda x: (lambda t: x(t - 0.5))).is_memoryless is False
+
+
+def test_asymptotic_power_mirrored_sum_and_ma1_factors():
+    from academic_core.domain.signals.transfer_function import TransferFunctionZ, ma1_spectral_factors
+    pulse = Signal(kind=SignalKind.ANALOG_MODEL, axis=Axis(0, 0.1, 4), values=(0.0, 1.0, 1.0, 0.0))
+    assert pulse.asymptotic_average_power() == 0.0
+    with pytest.raises(SignalsError):
+        Signal(kind=SignalKind.ANALOG_MODEL, axis=Axis(0, 0.1, 2), values=(1.0, 1.0)).asymptotic_average_power()
+    tz = TransferFunctionZ(b=[1.0, 0.4], a=[1.0, -0.3])
+    for F in (0.1, 0.37):
+        assert tz.mirrored_sum(F) == pytest.approx(2.0 * tz.response_at(F).value.real, abs=1e-12)
+    for b0, b1 in ma1_spectral_factors(3.25, 3.0):
+        tf = TransferFunctionZ(b=[b0, b1], a=[1.0])
+        for W in (0.0, 1.0, 2.5):
+            assert tf.response_at_omega(W).mag_squared == pytest.approx(3.25 + 3.0 * math.cos(W), abs=1e-9)
+    assert ma1_spectral_factors(1.0, 3.0) == []
+
+
+def test_min_sampling_fails_closed_for_overlapping_neighbours():
+    from academic_core.domain.signals.modulation import FDMChannel, fdm_dsb_sampling_check, fdm_min_sampling_hz
+    bad = [FDMChannel("a", 10.0, 0.0), FDMChannel("b", 10.0, 15.0)]
+    with pytest.raises(SignalsError):
+        fdm_min_sampling_hz(bad)
+    assert fdm_dsb_sampling_check(bad, 100.0).min_required_fm == float("inf")
+
+
+def test_self_folding_does_not_excuse_negative_frequency_spill():
+    from academic_core.domain.signals.modulation import FDMChannel, fdm_dsb_sampling_check
+    wide = [FDMChannel("w", 40.0, 30.0)]  # band [-10, 70], carrier at fm/2 = 30
+    assert fdm_dsb_sampling_check(wide, 60.0).is_valid is False

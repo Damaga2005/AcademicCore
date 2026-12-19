@@ -83,7 +83,7 @@ def test_es88_control2023_media_movil_tonos_y_trapecio():
     Regla 11 (2026-12-19): el nucleo lo genera el motor (``rect_pulse_t``), H(f)
     sale de ``fourier_transform_at_hz`` y la salida del Ej1.5 de filtrar la serie
     de x (``through_impulse_response``); la prueba ya no discretiza h ni escribe
-    y(t). Py=0 queda como subpregunta no soportada.
+    y(t). Py=0 por ``asymptotic_average_power`` (soporte finito).
     """
     T = 0.02
     h = rect_pulse_t(A=1.0 / T, t0=0.0, T=T, dt=1e-5)
@@ -106,6 +106,7 @@ def test_es88_control2023_media_movil_tonos_y_trapecio():
     yv = continuous_convolution_rect_pulses(dense, (5.0, 0.0, 2 * T), (1.0 / T, -T / 2.0, T / 2.0))
     esig = _sig(yv, origin=-0.02, step=dt, kind=SignalKind.ANALOG_MODEL)
     assert esig.energy() == pytest.approx(0.833, abs=2e-3)
+    assert esig.asymptotic_average_power() == 0.0
 
 
 def test_es89_control2023_recursivo_menos_medio():
@@ -495,11 +496,18 @@ def test_es108_qt2025_eco_rectangular_y_H():
     con To=1 ms: max 1.5 en f=1000M Hz, min 0.5 en f=500+1000M Hz.
 
     Regla 11 (2026-12-19): H1 la evalua el motor sobre el eco continuo
-    (``delta_train_response`` con To=1 ms del enunciado). Ex=4To, Ey=5To
-    (simbolicas en To) quedan como subpregunta no soportada: la prueba ya no
-    elige To=1.
+    (``delta_train_response`` con To=1 ms del enunciado). Ex=4To y Ey=5To se
+    comparan con To=1 ms (dato del enunciado): x con ``rect_pulse_t`` y el eco
+    con ``EchoFIR.from_delay``; Px=Py=0 por ``asymptotic_average_power``.
+    Tolerancia 0.2 % (bordes del pulso muestreados con dt=To/1000).
     """
     To = 1e-3
+    x = rect_pulse_t(A=2.0, t0=0.0, T=To, dt=To / 1000.0, t_start=-To, t_end=3.0 * To)
+    y = _sig(EchoFIR.from_delay(0.5, delay_s=To, fm_hz=1000.0 / To).process(list(x.values)),
+             origin=x.axis.origin, step=x.axis.step, kind=SignalKind.ANALOG_MODEL)
+    assert x.energy() == pytest.approx(4.0 * To, rel=2e-3)
+    assert y.energy() == pytest.approx(5.0 * To, rel=2e-3)
+    assert x.asymptotic_average_power() == 0.0 and y.asymptotic_average_power() == 0.0
     taps = [(1.0, 0.0), (0.5, To)]
     for f in (0.0, 1000.0, 3000.0):
         assert abs(delta_train_response(taps, 2.0 * math.pi * f)) == pytest.approx(1.5, abs=1e-12)

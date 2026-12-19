@@ -122,6 +122,8 @@ class ContinuousSystemPropertiesReport:
     linearity_error: float
     invariance_error: float
     causality_error: float
+    is_memoryless: bool = False
+    memory_error: float = 0.0
 
 
 def verify_continuous_system_properties(
@@ -135,7 +137,8 @@ def verify_continuous_system_properties(
     ``system`` maps an input function x(t) to the output function y(t) (the
     statement's definition, e.g. ``lambda x: (lambda t: x(2 * t))``). Inputs are
     random sums of three sinusoids (amplitudes <= 0.3); outputs are compared at
-    random instants. A failed check is a counterexample (a proof that the property
+    random instants. Memory: y(t) must not change when x changes everywhere
+    except in a 1e-3 neighbourhood of t. A failed check is a counterexample (a proof that the property
     fails); a passed check is evidence on those trials only, not a proof.
     """
     if int(trials) != trials or trials <= 0:
@@ -146,7 +149,7 @@ def verify_continuous_system_properties(
         comps = [(rng.uniform(0.05, 0.3), rng.uniform(0.2, 3.0), rng.uniform(-math.pi, math.pi)) for _ in range(3)]
         return lambda t: sum(a * math.cos(w * t + ph) for a, w, ph in comps)
 
-    lin = inv = cau = 0.0
+    lin = inv = cau = mem = 0.0
     for _trial in range(int(trials)):
         x1, x2 = rand_input(), rand_input()
         a, b = rng.uniform(0.5, 2.0), rng.uniform(-2.0, -0.5)
@@ -166,6 +169,10 @@ def verify_continuous_system_properties(
         for delta in (0.01, 0.1, 0.4, 1.0, 2.5):
             tc = t0 - delta
             cau = max(cau, abs(yb(tc) - y1(tc)) / (1.0 + abs(y1(tc))))
+        # memory: change x everywhere except a small neighbourhood of tm
+        for tm in (t0, -0.6 * t0 + 0.3, 1.7):
+            away = (lambda f, c: (lambda t: f(t) + (0.0 if abs(t - c) <= 1e-3 else 1.0)))(x1, tm)
+            mem = max(mem, abs(system(away)(tm) - y1(tm)) / (1.0 + abs(y1(tm))))
     return ContinuousSystemPropertiesReport(
         is_linear=lin < tol,
         is_time_invariant=inv < tol,
@@ -173,6 +180,8 @@ def verify_continuous_system_properties(
         linearity_error=lin,
         invariance_error=inv,
         causality_error=cau,
+        is_memoryless=mem < tol,
+        memory_error=mem,
     )
 
 
