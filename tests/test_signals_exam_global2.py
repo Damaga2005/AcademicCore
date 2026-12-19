@@ -271,15 +271,13 @@ def test_es150_ntnu08_p2d_p4a_autocorrelacion_prediccion():
     tf = TransferFunctionZ(b=[0.5], a=[1.0, -5.0 / 6.0, 1.0 / 6.0])
     r = auto_correlation(_sig(tf.impulse_response(120)))
 
-    def rat(m):
-        vals = [float(v) for v in r.values]
-        lags = [r.axis.origin + i * r.axis.step for i in range(len(vals))]
-        i = min(range(len(lags)), key=lambda j: abs(lags[j] - float(m)))
-        return vals[i]
-
     for m in (0, 1, 2, 5):
-        assert rat(m) == pytest.approx(1.2 * (0.5 ** m) - 0.675 * (1.0 / 3.0) ** m, abs=1e-9)
-    assert -rat(1) / rat(0) == pytest.approx(-5.0 / 7.0, abs=1e-12)
+        assert float(r.value_at(float(m))) == pytest.approx(1.2 * (0.5 ** m) - 0.675 * (1.0 / 3.0) ** m, abs=1e-9)
+    # P4a: predictor de orden 1 con A(z)=1+a z^-1 por Levinson del motor: a = kappa_1
+    from academic_core.domain.signals.parameter_estimation import levinson_durbin
+
+    lev = levinson_durbin([float(r.value_at(0.0)), float(r.value_at(1.0))], order=1)
+    assert lev.reflection_coeffs[0] == pytest.approx(-5.0 / 7.0, abs=1e-12)
 
 
 # --------------------------------------------------------------- UTokyo (derivado OCR)
@@ -408,8 +406,9 @@ def test_es158_kit_ws1920_a1_periodo_fundamental():
     assert c[1] == pytest.approx(complex(2.0 / (3.0 * math.pi), 0.0), abs=6e-3)
     assert c[-1] == pytest.approx(complex(2.0 / (3.0 * math.pi), 0.0), abs=6e-3)
     assert c[0] == pytest.approx(complex(2.0 / math.pi, 0.0), abs=6e-3)
-    # Periodo 1/2: un periodo mas senala la misma funcion (muestreo de control)
-    assert abs(math.cos(2.0 * math.pi * 0.13)) == pytest.approx(abs(math.cos(2.0 * math.pi * 0.63)), abs=1e-12)
+    # Periodo T=1/2 por el motor sobre y1 muestreada (paso 1/100; registro de 2 s)
+    y1 = [abs(math.cos(2.0 * math.pi * n / 100.0)) for n in range(200)]
+    assert fundamental_period_samples(y1, max_period=100) == 50  # 50 muestras de 1/100 = 1/2
 
 
 def test_es159_kit_ws1920_a1g_y2_0():
@@ -497,11 +496,10 @@ def test_es164_meiji2024_q1f_coeficientes():
     |c1|=bn/2=(pi^2-4)/(2pi) y |c2|=pi/4. El analizador del motor integra en
     [0,2pi): se mapea t->x=t-pi (las magnitudes no cambian).
     """
-    def f_meiji(t):
-        x = t - math.pi
+    def f_meiji(x):  # f(x)=(1/2)x|x| en [-pi, pi), el periodo del enunciado
         return 0.5 * x * abs(x)
 
-    c = _coeffs(2.0 * math.pi, f_meiji, 3)
+    c = dict(FourierSeriesAnalyzer(2.0 * math.pi).analyze_function(f_meiji, max_harmonic_K=3, t_start=-math.pi).c_k)
     assert abs(c[0]) < 6e-3
     assert abs(c[1]) == pytest.approx((math.pi ** 2 - 4.0) / (2.0 * math.pi), abs=6e-3)
     assert abs(c[2]) == pytest.approx(math.pi / 4.0, abs=6e-3)

@@ -134,3 +134,68 @@ def test_first_time_below_ignores_samples_before_the_peak():
     s = Signal(kind=SignalKind.ANALOG_MODEL, axis=Axis(origin=-2.0, step=0.5, count=6, unit="s"),
                values=(0.0, 0.4, 1.0, 0.3, 0.05, 0.001))
     assert s.first_time_below(0.1) == pytest.approx(0.0)  # index 4 -> -2 + 4*0.5
+
+
+def test_parallel_equals_sum_of_outputs_and_closed_form():
+    from academic_core.domain.signals.transfer_function import TransferFunctionZ
+
+    h1 = TransferFunctionZ(b=[1.0], a=[1.0, -0.5])
+    h2 = TransferFunctionZ(b=[2.0, 1.0], a=[1.0, 0.25])
+    hp = h1.parallel(h2)
+    x = [math.sin(0.3 * n) + (1.0 if n == 0 else 0.0) for n in range(60)]
+    ys = [a + b for a, b in zip(h1.filter(x), h2.filter(x))]
+    assert hp.filter(x) == pytest.approx(ys, abs=1e-12)
+    for F in (0.0, 0.1, 0.37):
+        assert hp.response_at(F).value == pytest.approx(h1.response_at(F).value + h2.response_at(F).value, abs=1e-12)
+    with pytest.raises(SignalsError):
+        h1.parallel([1.0])
+
+
+def test_power_in_band_matches_closed_form_square_wave():
+    from academic_core.domain.signals.transfer_function import FourierSeriesAnalyzer
+
+    # onda cuadrada +-1, periodo 1: |c_k| = 2/(pi k) (k impar) => potencia k=+-1: 8/pi^2
+    rep = FourierSeriesAnalyzer(1.0).analyze_function(lambda t: 1.0 if (t % 1.0) < 0.5 else -1.0, max_harmonic_K=5)
+    assert rep.power_in_band(1, 1) == pytest.approx(8.0 / math.pi ** 2, abs=2e-3)
+    assert rep.power_in_band(0, 0) == pytest.approx(0.0, abs=1e-6)
+    assert rep.power_in_band(1, 5) == pytest.approx(8.0 / math.pi ** 2 * (1 + 1 / 9 + 1 / 25), abs=3e-3)
+    for bad in ((-1, 1), (2, 1), (0, 6), (0.5, 1)):
+        with pytest.raises(SignalsError):
+            rep.power_in_band(*bad)
+
+
+def test_filter_template_from_hz_normalizes_and_validates():
+    from academic_core.domain.signals.template import FilterTemplate, FilterType
+
+    t = FilterTemplate.from_hz(filter_type=FilterType.LOWPASS, fp_hz=3000.0, fa_hz=4000.0, fm_hz=12000.0,
+                               alpha_p_db=3.0, alpha_a_db=40.0)
+    ref = FilterTemplate.from_db(filter_type=FilterType.LOWPASS, Fp=0.25, Fa=1.0 / 3.0, alpha_p_db=3.0, alpha_a_db=40.0)
+    assert (t.Fp, t.Fa, t.delta_p, t.delta_a) == pytest.approx((ref.Fp, ref.Fa, ref.delta_p, ref.delta_a))
+    for kw in (dict(fm_hz=0.0), dict(fm_hz=float("nan")), dict(fa_hz=float("inf")), dict(fa_hz=7000.0)):
+        args = dict(filter_type=FilterType.LOWPASS, fp_hz=3000.0, fa_hz=4000.0, fm_hz=12000.0, alpha_p_db=3.0, alpha_a_db=40.0)
+        args.update(kw)
+        with pytest.raises(SignalsError):
+            FilterTemplate.from_hz(**args)
+
+
+def test_fourier_t_start_uses_the_stated_period_and_keeps_phase_reference():
+    from academic_core.domain.signals.transfer_function import FourierSeriesAnalyzer
+
+    an = FourierSeriesAnalyzer(2.0 * math.pi)
+    # f(x)=x en [-pi, pi): c_k = j(-1)^k / k (k != 0), c_0 = 0 (forma cerrada)
+    c = dict(an.analyze_function(lambda x: x, max_harmonic_K=3, t_start=-math.pi, quad_points=20000).c_k)
+    for k in (1, 2, 3):
+        assert c[k] == pytest.approx(1j * (-1) ** k / k, abs=2e-3)
+    # una funcion periodica bien definida da los mismos c_k con cualquier t_start
+    g = lambda t: math.cos(t) + 0.5 * math.sin(2 * t)  # noqa: E731
+    c0 = dict(an.analyze_function(g, max_harmonic_K=2).c_k)
+    c1 = dict(an.analyze_function(g, max_harmonic_K=2, t_start=-1.234).c_k)
+    for k in range(-2, 3):
+        assert c1[k] == pytest.approx(c0[k], abs=1e-9)
+    with pytest.raises(SignalsError):
+        an.analyze_function(g, t_start=float("nan"))
+
+
+def test_fundamental_period_checks_the_whole_record():
+    # periodic with N=2 at the start only: the whole record must agree
+    assert fundamental_period_samples([1, 2, 1, 2, 1, 2, 7, 7], max_period=3) is None

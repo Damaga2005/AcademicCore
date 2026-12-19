@@ -224,8 +224,9 @@ def test_es95_g10_2021_ecualizador_dos_bandas():
     y=3.2+1.1662sin(pi n/2-0.5404)+1.6cos(pi n).
     """
     x = [2.0 + math.sin(math.pi * n / 2.0) + 4.0 * math.cos(math.pi * n) for n in range(40)]
-    y1 = TransferFunctionZ(b=[0.8, 0.8], a=[1.0]).filter(x)
-    y2 = TransferFunctionZ(b=[0.2, -0.2], a=[1.0]).filter(x)
+    h1 = TransferFunctionZ(b=[0.8, 0.8], a=[1.0])
+    h2 = TransferFunctionZ(b=[0.2, -0.2], a=[1.0])
+    y1, y2, y = h1.filter(x), h2.filter(x), h1.parallel(h2).filter(x)
 
     def e1(n):
         return 3.2 + 1.1314 * math.sin(math.pi * n / 2.0 - math.pi / 4.0)
@@ -239,7 +240,7 @@ def test_es95_g10_2021_ecualizador_dos_bandas():
     for n in range(5, 40):
         assert y1[n] == pytest.approx(e1(n), abs=2e-3)
         assert y2[n] == pytest.approx(e2(n), abs=2e-3)
-        assert y1[n] + y2[n] == pytest.approx(ey(n), abs=2e-3)
+        assert y[n] == pytest.approx(ey(n), abs=2e-3)
 
 
 # --------------------------------------------------------------- G20 2021-11-02
@@ -303,8 +304,9 @@ def test_es99_g20_2021_ecualizador_bandas_intercambiadas():
     redondeo oficial de 1.6sqrt2=2.2627 y 0.4sqrt2=0.5657.)
     """
     x = [1.0 + 2.0 * math.sin(math.pi * n / 2.0) + math.cos(math.pi * n) for n in range(40)]
-    y1 = TransferFunctionZ(b=[0.8, -0.8], a=[1.0]).filter(x)
-    y2 = TransferFunctionZ(b=[0.2, 0.2], a=[1.0]).filter(x)
+    h1 = TransferFunctionZ(b=[0.8, -0.8], a=[1.0])
+    h2 = TransferFunctionZ(b=[0.2, 0.2], a=[1.0])
+    y1, y2, y = h1.filter(x), h2.filter(x), h1.parallel(h2).filter(x)
 
     def e1(n):
         return 2.2627 * math.sin(math.pi * n / 2.0 + math.pi / 4.0) + 1.6 * math.cos(math.pi * n)
@@ -318,7 +320,7 @@ def test_es99_g20_2021_ecualizador_bandas_intercambiadas():
     for n in range(5, 40):
         assert y1[n] == pytest.approx(e1(n), abs=2e-3)
         assert y2[n] == pytest.approx(e2(n), abs=2e-3)
-        assert y1[n] + y2[n] == pytest.approx(ey(n), abs=2e-3)
+        assert y[n] == pytest.approx(ey(n), abs=2e-3)
 
 
 # --------------------------------------------------------------- 2022 G10 (solo enunciado)
@@ -516,4 +518,5 @@ def test_es109_qt2025_cuadrada_dsf_y_fundamental():
     dt = 0.002
     xs = _sig([xfun(i * dt) for i in range(2000)], step=dt, kind=SignalKind.ANALOG_MODEL)
     assert xs.average_power == pytest.approx(4.0, abs=2e-3)
-    assert 2.0 * abs(c[1]) ** 2 == pytest.approx(3.2423, abs=6e-3)
+    rep = FourierSeriesAnalyzer(4.0).analyze_function(xfun, max_harmonic_K=8)
+    assert rep.power_in_band(1, 1) == pytest.approx(3.2423, abs=6e-3)  # Py: paso-bajos ideal con solo k=+-1

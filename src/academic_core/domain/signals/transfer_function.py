@@ -392,6 +392,25 @@ class TransferFunctionZ:
             return complex(float("inf"), 0.0)
         return num / den
 
+    def parallel(self, other: "TransferFunctionZ") -> "TransferFunctionZ":
+        """H1(z) + H2(z) (systems in parallel, outputs added): b = b1*a2 + b2*a1, a = a1*a2."""
+        def mul(p, q):
+            out = [0.0] * (len(p) + len(q) - 1)
+            for i, x in enumerate(p):
+                for j, y in enumerate(q):
+                    out[i + j] += x * y
+            return out
+
+        def add(p, q):
+            n = max(len(p), len(q))
+            return [(p[i] if i < len(p) else 0.0) + (q[i] if i < len(q) else 0.0) for i in range(n)]
+
+        if not isinstance(other, TransferFunctionZ):
+            raise SignalsError(SignalsStatus.INVALID, "parallel needs another TransferFunctionZ")
+        b = add(mul(list(self.b), list(other.a)), mul(list(other.b), list(self.a)))
+        a = mul(list(self.a), list(other.a))
+        return TransferFunctionZ(b=b, a=a, fm_hz=self.fm_hz)
+
     def response_at(self, F: float) -> FrequencyPoint:
         """H(e^{j 2pi F}) at normalized frequency F (cycles/sample)."""
         F = _finite_frequency(F, "F")
@@ -856,6 +875,19 @@ class FourierSeriesReport:
     total_power_parseval: float
     dc_component: float
 
+    def power_in_band(self, k_min: int, k_max: int) -> float:
+        """Sum of |c_k|^2 for k_min <= |k| <= k_max: the average power left by an ideal
+        filter that keeps exactly those harmonics (k_min=0 includes DC).
+
+        Raises if the band asks for harmonics beyond the analysed ones.
+        """
+        if int(k_min) != k_min or int(k_max) != k_max or k_min < 0 or k_max < k_min:
+            raise SignalsError(SignalsStatus.INVALID, "need integers 0 <= k_min <= k_max")
+        kmax_avail = max(abs(k) for k, _ in self.harmonic_powers)
+        if k_max > kmax_avail:
+            raise SignalsError(SignalsStatus.INVALID, f"harmonics analysed only up to |k|={kmax_avail}")
+        return sum(p for k, p in self.harmonic_powers if k_min <= abs(k) <= k_max)
+
 
 class FourierSeriesAnalyzer:
     """Fourier series decomposition of periodic continuous functions."""
@@ -871,16 +903,24 @@ class FourierSeriesAnalyzer:
         func: Callable[[float], float],
         max_harmonic_K: int = 10,
         quad_points: int = 1000,
+        t_start: float = 0.0,
     ) -> FourierSeriesReport:
-        """Compute complex Fourier coefficients c_k = (1/T0) * int_0^T0 f(t) * e^{-j 2pi k f0 t} dt."""
+        """Compute c_k = (1/T0) * int_{t_start}^{t_start+T0} f(t) e^{-j 2pi k f0 t} dt.
+
+        ``t_start`` lets the period be the one the statement writes (e.g. [-pi, pi)),
+        so ``func`` only needs to be defined there; the phase reference stays t = 0.
+        """
         if max_harmonic_K < 0:
             max_harmonic_K = 0
+        t_start = float(t_start)
+        if not math.isfinite(t_start):
+            raise SignalsError(SignalsStatus.INVALID, "t_start must be finite")
 
         dt = self.T0 / quad_points
 
         if backend.has_numpy:
             import numpy as np  # type: ignore
-            t_samples = [i * dt for i in range(quad_points)]
+            t_samples = [t_start + i * dt for i in range(quad_points)]
             f_samples = [func(t) for t in t_samples]
             t_arr = np.asarray(t_samples, dtype=float)
             f_arr = np.asarray(f_samples, dtype=float)
@@ -891,7 +931,7 @@ class FourierSeriesAnalyzer:
             c_k_list = [(int(k), complex(c)) for k, c in zip(k_arr, ck_arr)]
             powers = [(int(k), float(abs(c) ** 2)) for k, c in zip(k_arr, ck_arr)]
         else:
-            t_samples = [i * dt for i in range(quad_points)]
+            t_samples = [t_start + i * dt for i in range(quad_points)]
             f_samples = [func(t) for t in t_samples]
             c_k_list = []
             powers = []

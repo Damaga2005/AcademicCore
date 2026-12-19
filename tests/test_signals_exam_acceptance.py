@@ -317,14 +317,14 @@ def test_es08_filter_order_estimates_slides():
         alpha_a_db=60.0,
     )
     M_fir, L_fir = estimate_firpm_order(tmpl_fir)
-    assert M_fir == pytest.approx(60, abs=2)
-    assert L_fir == pytest.approx(61, abs=2)
+    assert (M_fir, L_fir) == (60, 61)
 
     # 2. IIR Classical Prototypes (Topic 11, slide 5)
-    tmpl_iir = FilterTemplate.from_db(
+    tmpl_iir = FilterTemplate.from_hz(
         filter_type=FilterType.LOWPASS,
-        Fp=3000.0 / 12000.0,  # 0.25
-        Fa=4000.0 / 12000.0,  # 0.333333
+        fp_hz=3000.0,
+        fa_hz=4000.0,
+        fm_hz=12000.0,
         alpha_p_db=3.0,
         alpha_a_db=40.0,
     )
@@ -335,7 +335,7 @@ def test_es08_filter_order_estimates_slides():
     assert M_cheb == 5
 
     M_cauer = estimate_cauer_order(tmpl_iir)
-    assert M_cauer <= 4
+    assert M_cauer == 4
 
 
 # ---------------------------------------------------------------------------

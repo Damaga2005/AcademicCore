@@ -44,6 +44,23 @@ class FilterTemplate:
         return abs(self.Fa - self.Fp)
 
     @classmethod
+    def from_hz(
+        cls,
+        filter_type: FilterType,
+        fp_hz: float,
+        fa_hz: float,
+        fm_hz: float,
+        alpha_p_db: float,
+        alpha_a_db: float,
+    ) -> FilterTemplate:
+        """Template from edges in Hz and the sampling frequency: Fp=fp/fm, Fa=fa/fm."""
+        vals = [float(v) for v in (fp_hz, fa_hz, fm_hz)]
+        if not all(math.isfinite(v) for v in vals) or vals[2] <= 0.0:
+            raise SignalsError(SignalsStatus.INVALID, "fp, fa, fm must be finite and fm > 0")
+        return cls.from_db(filter_type=filter_type, Fp=vals[0] / vals[2], Fa=vals[1] / vals[2],
+                           alpha_p_db=alpha_p_db, alpha_a_db=alpha_a_db, fm_hz=vals[2])
+
+    @classmethod
     def from_db(
         cls,
         filter_type: FilterType,

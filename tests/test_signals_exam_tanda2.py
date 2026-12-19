@@ -265,8 +265,9 @@ def test_es73_control_2021_12_muestreo_triangular_pulsos():
              5: 0.0324, 6: 0.0450, 7: 0.0165, 8: 0.0}
     for k, exp in tabla.items():
         assert abs(c[k]) == pytest.approx(exp, abs=6e-3)
-    assert abs(c[1]) ** 2 == pytest.approx(0.657, abs=6e-3)
-    assert abs(c[2]) ** 2 == pytest.approx(0.1643, abs=6e-3)
+    hp = dict(FourierSeriesAnalyzer(4.0).analyze_function(pfun, max_harmonic_K=8).harmonic_powers)
+    assert hp[1] == pytest.approx(0.657, abs=6e-3)  # |a_1|^2 oficial
+    assert hp[2] == pytest.approx(0.1643, abs=6e-3)
     dt = 0.002
     xs = _sig([pfun(i * dt) for i in range(2000)], step=dt, kind=SignalKind.ANALOG_MODEL)
     assert xs.average_power == pytest.approx(8.0 / 3.0, abs=2e-3)
