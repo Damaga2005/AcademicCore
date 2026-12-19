@@ -517,8 +517,11 @@ def informe() -> str:
                         "ES-157...) dependen del análisis de la errata hecho en la prueba; están documentadas, "
                         "no confirmadas por los autores de la solución.",
                         "- Las pruebas resueltas por el motor simbólico (módulos `symbolic_*`, decisión D3b) dependen "
-                        "de la corrección de SymPy (sumas, integrales, simplificación); una igualdad no probada cuenta "
-                        "como fallo (fallo cerrado), pero una igualdad que SymPy declare por error no se detectaría. "
+                        "de la corrección de SymPy (sumas, integrales, simplificación). Cada igualdad exige que SymPy "
+                        "la pruebe y además se confirma evaluando la diferencia con mpmath en puntos que respetan las "
+                        "hipótesis de los símbolos (``numerically_zero``); eso detecta un falso cero del simplificador "
+                        "en esos puntos, pero no un error de SymPy al *construir* la expresión que también cumpla la "
+                        "oficial por casualidad, ni prueba la igualdad fuera de los puntos evaluados. "
                         "Las pruebas de propiedades contrastan esos módulos con oráculos numéricos en instancias, "
                         "lo que es evidencia, no demostración. Sin SymPy instalado esas pruebas fallan (no se omiten).",
                         "- Resultados locales: la CI no se ha ejecutado (bloqueo de facturación de GitHub)."]) + "\n"

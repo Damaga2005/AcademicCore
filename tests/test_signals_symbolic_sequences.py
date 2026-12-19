@@ -163,3 +163,35 @@ def test_equals_differences_away_from_knots():
     bump = SymbolicSequence.causal(1 + n * (n - 10), n, 0) + SymbolicSequence.causal(-1 - n * (n - 10), n, 10)
     assert not box.equals(bump)
     assert box.equals(SymbolicSequence(n, box.terms[::-1]))
+
+
+def test_numeric_confirmation_of_symbolic_zero():
+    from academic_core.domain.signals.symbolic_core import numerically_zero
+    xp = sp.Symbol("x", positive=True)
+    xr = sp.Symbol("x", real=True)
+    # depends on the assumptions: |x| - x is zero only for x > 0
+    assert numerically_zero(sp.sqrt(xp ** 2) - xp)
+    assert not numerically_zero(sp.Abs(xr) - xr)
+    assert not numerically_zero(sp.sin(xr) ** 2 - sp.cos(xr) ** 2)  # not an identity
+    assert numerically_zero(sp.sin(xr) ** 2 + sp.cos(xr) ** 2 - 1)
+    m = sp.Symbol("m", integer=True, positive=True)
+    assert numerically_zero(sp.sin(sp.pi * m))
+    assert not numerically_zero(sp.sin(sp.pi * m / 2) - 1)  # m = 2 -> -1, m = 4 -> -1...
+    # nothing evaluates -> fail closed
+    assert not numerically_zero(sp.zoo * xp)
+    # constant expressions
+    assert numerically_zero(sp.pi - sp.pi) and not numerically_zero(sp.Rational(1, 10**6))
+
+
+def test_equivalent_rejects_a_false_symbolic_zero(monkeypatch):
+    import academic_core.domain.signals.symbolic_core as core
+    xr = sp.Symbol("x", real=True)
+    monkeypatch.setattr(core, "is_zero", lambda e: True)  # simulated simplifier bug
+    assert core.equivalent(xr + 1, xr + 1)
+    assert not core.equivalent(xr, xr + 1)
+
+
+def test_numeric_confirmation_needs_evaluable_points():
+    from academic_core.domain.signals.symbolic_core import numerically_zero
+    g = sp.Function("signals_undefined_probe_fn")
+    assert not numerically_zero(g(sp.Symbol("x", positive=True)))  # never evaluates
