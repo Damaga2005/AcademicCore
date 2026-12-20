@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 import html
+
+from academic_core.ui.plot_data_tables import attach_record
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDoubleSpinBox,
@@ -81,6 +83,8 @@ class StochasticTabMixin:
             self.plot_stochastic.add_series("r sesgada", scene.autocorr_lags, scene.autocorr_biased)
             self.plot_stochastic.set_status(
                 f"AR(1) a={a:g}, σ_w=1 · 200 muestras, semilla 12345 · r[k]: 8192 muestras, retardo ≤ 10")
+            attach_record(self.plot_stochastic, self.svc.experiment_record(  # SIG-GAP-05
+                "stochastic_processes.generate_ar1_process", series, a=a, sigma=1.0, n_samples=200, seed=12345))
             pfa_grid = [10 ** (-4 + 4 * k / 40) for k in range(40)] + [0.5 + 0.49 * k / 10 for k in range(1, 11)]
             roc = self.svc.roc_binary([0.0] * 8, [1.0] * 8, sigma, sorted(set(pfa_grid)))
             self.plot_stochastic_roc.set_spec(roc_operating_point(roc_curve_spec(
@@ -99,6 +103,8 @@ class StochasticTabMixin:
             self.plot_stochastic_hist.set_spec(histogram_spec(
                 hist, (xs_th, [self.svc.gaussian_pdf(v, 0.0, var) for v in xs_th], f"N(0, {var:.3g}) teórica"),
                 title="Histograma del proceso AR(1)", x_label="x[n]", status=f"a={a:g}, σ_w=1 · 8192 muestras, semilla 12345"))
+            attach_record(self.plot_stochastic_hist, self.svc.experiment_record(
+                "stochastic_processes.generate_ar1_process", samples, a=a, sigma=1.0, n_samples=8192, seed=12345))
             template = [1.0] * 8
             snrs = snr_grid(-10.0, 20.0, 5.0)
             mc_var, crb = [], []

@@ -40,7 +40,9 @@ class AudioSpectrumPlotWidget(QWidget):
         thd_pct: Optional[float] = None,
         peak_freq: Optional[float] = None,
     ) -> None:
-        self.sample_rate = max(1000, sample_rate)
+        if not sample_rate or not sample_rate > 0:  # SIG-GAP-05: no silent clamp to 1000 Hz
+            raise ValueError("sample_rate must be > 0")
+        self.sample_rate = sample_rate
         self.thd_pct = thd_pct
         self.peak_freq = peak_freq
 

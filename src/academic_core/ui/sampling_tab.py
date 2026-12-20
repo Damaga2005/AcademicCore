@@ -190,7 +190,7 @@ class SamplingTabMixin:
         f1 = self.spin_f1.value()
         fs = self.spin_fs.value()
         res = self.svc.simulate_acoustic_aliasing(
-            f0=f1, fs_decimated=int(max(1000, fs)), fs_nominal=44100, duration_s=1.0
+            f0=f1, fs_decimated=fs, fs_nominal=44100, duration_s=1.0  # SIG-GAP-05: the shown fs, unclamped
         )
         self.svc.play_audio(res.aliased_playback_samples, sample_rate=44100)
 

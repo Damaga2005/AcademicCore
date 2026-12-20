@@ -34,7 +34,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 # Metodos representativos de la fachada por familia (todos deben existir).
 SERVICE_METHODS = [
-    "analyze_signal", "compute_spectrum", "solve_inverse_spectrum",
+    "analyze_signal", "experiment_record", "save_wav", "load_wav", "compute_spectrum", "solve_inverse_spectrum",
     "design_fir_parks_mcclellan", "find_minimal_parks_mcclellan",
     "design_iir_family", "design_iir_digital", "stft_roundtrip",
     "downsample_polyphase", "stochastic_scene_ar1", "binary_performance",

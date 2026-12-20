@@ -293,8 +293,17 @@ def _csv_cell(v: Cell) -> str:
     return str(v)
 
 
-def table_to_csv(table: DataTable, provenance: str = "") -> str:
-    """CSV text: '#' comment lines (title, provenance, notes), header, rows."""
+def table_to_csv(table: DataTable, provenance: str = "", record=None) -> str:
+    """CSV text: '#' comment lines (title, provenance, notes, then the engine's
+    provenance lines: version, SHA-256 of the header-and-rows text and, when given,
+    the one-line JSON experiment record), header, rows (SIG-GAP-05, 2026-12-20)."""
+    from academic_core.application.signals_service import SignalsService
+
+    body = io.StringIO()
+    wr = csv.writer(body, lineterminator="\n")
+    wr.writerow(table.columns)
+    for r in table.rows:
+        wr.writerow([_csv_cell(v) for v in r])
     out = io.StringIO()
     out.write(f"# {table.title}\n")
     if provenance:
@@ -303,11 +312,20 @@ def table_to_csv(table: DataTable, provenance: str = "") -> str:
     for n in table.notes:
         out.write(f"# {n}\n")
     out.write("# AcademicCore · SignalsLab\n")
-    wr = csv.writer(out, lineterminator="\n")
-    wr.writerow(table.columns)
-    for r in table.rows:
-        wr.writerow([_csv_cell(v) for v in r])
+    for line in SignalsService.export_provenance_lines(body.getvalue(), record):
+        out.write(f"# {line}\n")
+    out.write(body.getvalue())
     return out.getvalue()
+
+
+def attach_record(widget: QWidget, record) -> None:
+    """Attach an ExperimentRecord to a plot widget: its CSV, SVG and PNG exports
+    then embed it (None detaches)."""
+    widget._signals_experiment_record = record
+
+
+def widget_record(widget: QWidget):
+    return getattr(widget, "_signals_experiment_record", None)
 
 
 def parse_csv(text: str) -> Tuple[Tuple[str, ...], List[Tuple[str, ...]]]:
@@ -317,7 +335,7 @@ def parse_csv(text: str) -> Tuple[Tuple[str, ...], List[Tuple[str, ...]]]:
 
 
 def widget_to_csv(widget: QWidget) -> str:
-    return table_to_csv(widget_data_table(widget), widget.accessibleDescription())
+    return table_to_csv(widget_data_table(widget), widget.accessibleDescription(), widget_record(widget))
 
 
 def save_widget_csv(widget: QWidget, path: str) -> None:
@@ -337,6 +355,14 @@ def save_widget_png(widget: QWidget, path: str, scale: float = 2.0) -> bool:
 
     refresh_if_magnified(widget)  # export what is shown (magnifier view)
     widget.render(img)
+    # SIG-GAP-05: PNG text chunks (engine version and record, title, description)
+    from academic_core.application.signals_service import SignalsService
+
+    info = SignalsService.export_description(widget_record(widget)).split("\n")
+    img.setText("Software", info[0])
+    img.setText("ExperimentRecord", "\n".join(info[1:]))
+    img.setText("Title", widget.accessibleName())
+    img.setText("Description", widget.accessibleDescription())
     return img.save(path, "PNG")
 
 

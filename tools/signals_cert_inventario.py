@@ -36,6 +36,7 @@ ITEMS = [
     ("COM-3", "COMMS", "OFDM: IFFT/CP, multipath, pilotos, CFO, PAPR y BER", "IMPLEMENTADO", "tests/test_signals_ofdm_modulation.py"),
     ("COM-4", "COMMS", "MIMO: capacidad, precodificacion, Alamouti y diversidad", "IMPLEMENTADO", "tests/test_signals_mimo_communications.py"),
     ("COM-5", "COMMS", "Deterioros avanzados, EVM/MER y Monte Carlo BER", "IMPLEMENTADO", "tests/test_signals_trs_advanced.py"),
+    ("X-05", "TRANSVERSAL", "Contrato de adquisicion y procedencia: registro/replay, WAV con metadatos, exportaciones con version y digest, incertidumbre separada de la discrepancia (SIG-GAP-05)", "IMPLEMENTADO", "tests/test_signals_data_contract.py"),
     ("SG23-RF1", "SG23", "Conversiones S/ABCD/Z/Y y cascada delegadas a rf.sparams/rf.networks (Decimal canonico)", "IMPLEMENTADO", "tests/test_signals_sg23_delegation.py"),
     ("SG23-RF2", "SG23", "Touchstone delegada a circuits.touchstone (v1/v2, conversion Y/Z/H/G a S)", "IMPLEMENTADO", "tests/test_signals_sg23_delegation.py"),
     ("SG23-RF3", "SG23", "Stub matching (simple/doble) validado contra el cascado canonico y calc_doble_stub", "IMPLEMENTADO", "tests/test_signals_sg23_delegation.py"),

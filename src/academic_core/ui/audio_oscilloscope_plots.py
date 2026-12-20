@@ -72,7 +72,9 @@ class AudioOscilloscopeWidget(QWidget):
             self.title = title
         self.orig_samples = list(orig_samples)
         self.proc_samples = list(proc_samples) if proc_samples is not None else []
-        self.sample_rate = max(1000, sample_rate)
+        if not sample_rate or not sample_rate > 0:  # SIG-GAP-05: no silent clamp to 1000 Hz
+            raise ValueError("sample_rate must be > 0")
+        self.sample_rate = sample_rate
         self.update()
 
     def paintEvent(self, _event) -> None:  # noqa: N802

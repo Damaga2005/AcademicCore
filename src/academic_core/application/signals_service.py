@@ -1666,6 +1666,25 @@ class SignalsService:
         return generate_apsk16_points(radius_ratio_gamma)
 
     @staticmethod
+    def export_provenance_lines(data_text: str, record=None):
+        """Líneas de procedencia de una exportación de datos (versión, digest, registro)."""
+        from academic_core.domain.signals.experiment_record import export_provenance_lines
+        return export_provenance_lines(data_text, record)
+
+    @staticmethod
+    def export_description(record=None) -> str:
+        """Descripción de una figura exportada (versión del motor y registro)."""
+        from academic_core.domain.signals.experiment_record import export_description
+        return export_description(record)
+
+    @staticmethod
+    def experiment_record(function: str, result, **params):
+        """Registro reproducible (SIG-GAP-05) de ``result``, ya calculado por la función del
+        motor ``function`` ("modulo.nombre") con ``params``; ``replay`` lo comprueba."""
+        from academic_core.domain.signals.experiment_record import record_result, resolve_engine_name
+        return record_result(resolve_engine_name(function), result, **params)
+
+    @staticmethod
     def advanced_apply_impairments(tx_iq, impairments: ChannelImpairments, bits_per_symbol: int, seed: int = 0):
         """Aplica la cadena de deterioros avanzada a simbolos IQ."""
         return apply_channel_impairments(tx_iq, impairments, bits_per_symbol, seed)
@@ -1909,9 +1928,10 @@ class SignalsService:
 
     @staticmethod
     def load_wav(path: str):
-        """Lee un WAV: (muestras, fs)."""
-        from academic_core.domain.signals.audio_lab import load_wav_file
-        return load_wav_file(path)
+        """Lee un WAV conservando la adquisición (SIG-GAP-05): ``WavData`` con muestras
+        mono, fs, canales, bits, si hubo mezcla a mono, campos INFO y registro embebido."""
+        from academic_core.domain.signals.audio_wav_io import load_wav_file_with_acquisition
+        return load_wav_file_with_acquisition(path)
 
     @staticmethod
     def load_reflection_summary(z_norm: complex):
@@ -1986,10 +2006,10 @@ class SignalsService:
         return FourierSeriesSynthesizer.period_grid(f0, n_periods, num_points)
 
     @staticmethod
-    def save_wav(path: str, samples, sample_rate: int) -> None:
-        """Escribe un WAV."""
+    def save_wav(path: str, samples, sample_rate: int, record=None):
+        """Escribe un WAV y devuelve el informe de codificación (ganancia, recorte, fs)."""
         from academic_core.domain.signals.audio_lab import save_wav_file
-        save_wav_file(path, samples, sample_rate=sample_rate)
+        return save_wav_file(path, samples, sample_rate=sample_rate, record=record)
 
     # Síntesis y efectos de audio
     @staticmethod

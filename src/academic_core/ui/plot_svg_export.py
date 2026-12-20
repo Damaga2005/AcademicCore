@@ -85,7 +85,12 @@ def widget_to_svg(widget: QWidget, size: Optional[QSize] = None) -> str:
         gen.setResolution(96)
         gen.setViewBox(QRect(0, 0, sz.width(), sz.height()))
         gen.setTitle(widget.accessibleName() or widget.objectName() or type(widget).__name__)
-        gen.setDescription("AcademicCore · SignalsLab")
+        # SIG-GAP-05: engine version and attached record (the accessible description is
+        # live UI state, e.g. cursor read-outs, and is refreshed only while painting)
+        from academic_core.application.signals_service import SignalsService
+        from academic_core.ui.plot_data_tables import widget_record
+
+        gen.setDescription(SignalsService.export_description(widget_record(widget)))
         widget.render(gen)  # the widget's own paintEvent, redirected to the SVG device
         buf.close()
         if widget.size() == sz:

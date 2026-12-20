@@ -1,6 +1,8 @@
 """Pestana 11 (parte efectos): dither, filtros, WAV y reproduccion."""
 
 from __future__ import annotations
+
+import html
 from PySide6.QtWidgets import (
     QFileDialog,
 )
@@ -88,14 +90,18 @@ class AudioEffectsTabMixin:
         if not path:
             return
         try:
-            samples, fs = self.svc.load_wav(path)
+            data = self.svc.load_wav(path)
+            samples, fs = list(data.samples), data.sample_rate
             self._current_audio_buffer = samples
             self._current_audio_fs = fs
             dur_s = self.svc.audio_duration_s(len(samples), fs)
-            self.lbl_wav_info.setText(f"Cargado: {dur_s:.2f} s, {fs} Hz ({len(samples)} muestras)")
+            self.lbl_wav_info.setText(f"Cargado: {data.summary()}")
             self.plot_audio_osc.set_audio(samples, sample_rate=fs, title=f"WAV: {path}")
             self.plot_audio_spec.set_audio(samples, sample_rate=fs)
-            self.txt_audio_res.setHtml(f"<h3>Archivo WAV Cargado con Éxito</h3><p>Ruta: <code>{path}</code><br>Frecuencia de muestreo: <b>{fs} Hz</b> | Duración: <b>{dur_s:.2f} s</b></p>")
+            self.txt_audio_res.setHtml(
+                f"<h3>Archivo WAV Cargado con Éxito</h3><p>Ruta: <code>{html.escape(path)}</code><br>"
+                f"Frecuencia de muestreo: <b>{fs} Hz</b> | Duración: <b>{dur_s:.2f} s</b><br>"
+                f"{html.escape(data.summary())}</p>")
         except Exception as e:
             self.txt_audio_res.setHtml(f"<p class='err'>Error al cargar archivo WAV: {e}</p>")
 
@@ -107,8 +113,9 @@ class AudioEffectsTabMixin:
         if not path:
             return
         try:
-            self.svc.save_wav(path, self._current_audio_buffer, sample_rate=self._current_audio_fs)
-            self.txt_audio_res.setHtml(f"<h3>Archivo WAV Exportado con Éxito</h3><p>Guardado en: <code>{path}</code></p>")
+            rep = self.svc.save_wav(path, self._current_audio_buffer, sample_rate=self._current_audio_fs)
+            self.txt_audio_res.setHtml(f"<h3>Archivo WAV Exportado con Éxito</h3><p>Guardado en: <code>{html.escape(path)}</code>"
+                                       f"<br>{html.escape(rep.summary())}</p>")
         except Exception as e:
             self.txt_audio_res.setHtml(f"<p class='err'>Error al exportar archivo WAV: {e}</p>")
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 import random
+
+from academic_core.ui.plot_data_tables import attach_record
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QComboBox,
@@ -205,6 +207,9 @@ class TrsConstellationTabMixin:
                 evm_report=evm_rep,
                 mapping_scheme="gray" if use_gray else "natural",
             )
+            attach_record(self.plot_trs_constellation, self.svc.experiment_record(  # SIG-GAP-05
+                "channel_impairments.apply_channel_impairments", noisy_pts, tx_iq=tx_symbols,
+                impairments=impairments, bits_per_symbol=k_bits, seed=42))
 
         # Update BER Waterfall Plot
         if hasattr(self, "plot_trs_ber"):
