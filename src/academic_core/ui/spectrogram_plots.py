@@ -152,7 +152,6 @@ class SpectrogramPlotWidget(QWidget):
         finite = [v for row in self.matrix_db for v in row if is_finite(v)]
         max_db = max(finite) if finite else 0.0
         min_db = max_db - 80.0
-        self._color_scale_db = (min_db, max_db)
         nan_col = QColor(tk.secondary)
         f_rank = sorted(range(n_f), key=lambda r: self.freqs[r])
         for rank, row_idx in enumerate(f_rank):

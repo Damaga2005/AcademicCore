@@ -32,8 +32,16 @@ Rules checked here:
 What this does not establish: the pixel arithmetic (G) is classified by
 destination, not checked value by value; whether what is drawn matches the
 engine is the job of the label-inversion tests named in rule 3, which cover
-the cases they render, not every input. D values are classified, not
-reviewed for meaning.
+the cases they render, not every input (test_signals_widget_random_inversion.py
+extends this to every vertex of seeded random datasets). D values are
+reviewed endpoint by endpoint in test_signals_widget_handoff_values.py.
+
+2026-12-20 (fourth pass): the classifier no longer taints ``self`` when a value
+is stored in ``self.a[i]`` or ``x.attr`` (that over-approximation made the
+pole-zero mouse mapping and the spectrogram colour-bar floor look like text);
+functions handed by name to the SVG mapping helpers, ``svg_clip_def``,
+``svg_polylines``, Qt size/layout calls and ``isinstance/all/any`` count as
+geometry/control; ``set`` and ``finite_values`` pass a value through.
 """
 from __future__ import annotations
 
@@ -86,14 +94,6 @@ REVIEWED_TEXT = {
     ("frequency_response_plots", "_db_axis_range", "max_db - 10.0"): AXIS,
     ("link_budget_plots", "paintEvent", "min(all_vals) - 10.0"): AXIS,
     ("link_budget_plots", "paintEvent", "math.ceil(min_p / step_grid) * step_grid"): AXIS,
-    ("pole_zero_plots", "_screen_to_complex", "(pt.x() - self._last_cx) / max(1e-4, self._last_scale)"):
-        "inverse pixel->plane mapping of the mouse position for the probe label",
-    ("pole_zero_plots", "_screen_to_complex", "-(pt.y() - self._last_cy) / max(1e-4, self._last_scale)"):
-        "inverse pixel->plane mapping of the mouse position for the probe label",
-    ("pole_zero_plots", "paintEvent", "w / 2.0"): "plot centre (pixels), reused by the probe mapping",
-    ("pole_zero_plots", "paintEvent", "h / 2.0 + 6.0"): "plot centre (pixels), reused by the probe mapping",
-    ("pole_zero_plots", "paintEvent", "max(all_pts) * 1.25"): AXIS,
-    ("pole_zero_plots", "paintEvent", "(side / 2.0) / max_coord"): "pixels per unit, reused by the probe mapping",
     ("quantization_plots", "paintEvent", "delta / 2.0"): AXIS + " (error axis at ±Δ/2; Δ from the engine)",
     ("quantization_plots", "paintEvent", "-delta / 2.0"): AXIS + " (error axis at ±Δ/2; Δ from the engine)",
     ("radar_plots", "paintEvent", "max(span_vals) * 1.15"): AXIS,
@@ -102,7 +102,6 @@ REVIEWED_TEXT = {
     ("s_parameter_plots", "paintEvent", "f_min + frac * (f_max - f_min)"): AXIS,
     ("s_parameter_plots", "paintEvent", "f_curr / f_div"): AXIS + " (tick value in the axis unit Hz/kHz/MHz/GHz)",
     ("s_parameter_plots", "export_s_parameters_svg", "min(vals) - 5.0"): AXIS,
-    ("spectrogram_plots", "paintEvent", "max_db - 80.0"): AXIS + " (colour-bar floor: 80 dB display range)",
     ("spectrogram_plots", "export_spectrogram_svg", "nf * nt - len(finite)"):
         "count of non-finite cells reported in a note",
     ("windowed_spectrum_plots", "paintEvent", "span_F / (num_ticks - 1)"): AXIS,

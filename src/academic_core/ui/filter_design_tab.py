@@ -1,6 +1,8 @@
 """Pestana 4: diseno de filtros."""
 
 from __future__ import annotations
+
+import html
 from typing import List
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -110,11 +112,19 @@ class FilterDesignTabMixin:
                 alpha_a_db=aa,
             )
             orders = self.svc.estimate_filter_orders(tmpl)
-            fir_res = self.svc.design_fir(tmpl, window_kind=WindowKind.HAMMING)
             iir_res = self.svc.design_iir_butterworth(tmpl)
         except SignalsError as err:
             self.txt_filter_res.setHtml(f"<p class='err'>Error al diseñar filtros: {err.message}</p>")
             return
+        # window method sized for the template (the PM length does not meet it);
+        # if Hamming cannot reach the template the engine says so (fails closed)
+        try:
+            fir_rep = self.svc.design_fir_window_for_template(tmpl, window_kind=WindowKind.HAMMING)
+            fir_res = fir_rep.design
+            fir_err = None
+        except SignalsError as err:
+            fir_rep = fir_res = None
+            fir_err = err.message
 
         html_out = [
             "<h3>Síntesis de Filtro Paso Bajo Digital</h3>",
@@ -129,11 +139,20 @@ class FilterDesignTabMixin:
             f"<li><b>IIR Cauer / Elíptico</b>: Orden M = <b>{orders['cauer_order']}</b></li>",
             "</ul>",
             "<h4>Filtro FIR Ventana Hamming Diseñado:</h4>",
-            f"<p>Longitud L = {fir_res.length_L} muestras, retardo de grupo constante tau = {fir_res.group_delay_samples:.1f} muestras.</p>",
+            (f"<p class='err'>Sin diseño FIR con ventana Hamming: {html.escape(fir_err)}</p>" if fir_res is None else
+             f"<p>Longitud L = {fir_res.length_L} muestras (desde L = {fir_rep.start_length} por la anchura de transición de la ventana), "
+             f"retardo de grupo constante tau = {fir_res.group_delay_samples:.1f} muestras.<br>"
+             f"Medido: rizado de paso {fir_rep.passband_error:.5f} (≤ δp = {tmpl.delta_p:.5f}), "
+             f"atenuación de parada {fir_rep.stopband_attenuation_db:.1f} dB (pedida {aa:.1f} dB): "
+             f"{'cumple la plantilla' if fir_rep.meets_template else 'NO cumple la plantilla'}.</p>"),
             "<h4>Filtro IIR Butterworth Diseñado:</h4>",
             f"<p>Secciones SOS de segundo orden = {len(iir_res.sos)}, Polos z = {len(iir_res.poles)}.</p>",
         ]
         self.txt_filter_res.setHtml("".join(html_out))
+        if fir_res is None:
+            if hasattr(self, "plot_filter"):  # no stale curve next to the message: template only
+                self.plot_filter.set_response(freqs_F=[], mag_db=[], template_bounds=(fp, fa, ap, aa))
+            return
 
         num_eval = 128
         freqs_F = [i * 0.5 / (num_eval - 1) for i in range(num_eval)]

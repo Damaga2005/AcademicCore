@@ -38,7 +38,7 @@ Leyenda de columnas:
 | 1 | 1. Muestreo y Aliasing | `_create_sampling_tab` | `_run_sampling_analysis` | `sampling_tab` | `apparent_frequency`, `evaluate_sampling`, `evaluate_tones`, `f_to_F`, `fm_sweep_frames`, `play_audio`, `sample_tones`, `simulate_acoustic_aliasing`, `stop_audio` | `library` | Criterio de Nyquist, frecuencias aparentes, x[n] y su envolvente, barrido animado de f_m, audio de aliasing |
 | 2 | 2. Sistemas LTI y Plano Z | `_create_lti_zplane_tab` | `_run_lti_analysis` | `lti_zplane_tab` | `biquad_cascade_from_poles_zeros`, `biquad_cascade_from_tf`, `biquad_generate_code`, `quantize_biquad_cascade`, `tf_from_poles_zeros`, `transfer_function_z`, `unit_circle_sweep` | `errors` | H(z) desde b/a, polos y ceros arrastrables, ROC, estabilidad, Bode y retardo de grupo, recorrido de la circunferencia unidad, exportación de código biquad |
 | 3 | 3. Convolución | `_create_convolution_tab` | `_run_convolution` | `convolution_tab` | `convolution_frames`, `convolve_discrete` | `model` | Convolución discreta, regímenes y animación paso a paso |
-| 4 | 4. Diseño de Filtros | `_create_filter_design_tab` | `_run_filter_design` | `filter_design_tab` | `compute_spectrum`, `design_fir`, `design_iir_butterworth`, `estimate_filter_orders`, `filter_template_from_db`, `fir_magnitude_db`, `group_delay`, `window_reference`, `window_samples` | `errors`, `model`, `template`, `windows` | Plantilla paso bajo, órdenes FIR/IIR, FIR Hamming e IIR Butterworth, respuesta, retardo de grupo y espectro de ventana |
+| 4 | 4. Diseño de Filtros | `_create_filter_design_tab` | `_run_filter_design` | `filter_design_tab` | `compute_spectrum`, `design_fir_window_for_template`, `design_iir_butterworth`, `estimate_filter_orders`, `filter_template_from_db`, `fir_magnitude_db`, `group_delay`, `window_reference`, `window_samples` | `errors`, `model`, `template`, `windows` | Plantilla paso bajo, órdenes FIR/IIR, FIR Hamming e IIR Butterworth, respuesta, retardo de grupo y espectro de ventana |
 | 5 | 5. Radar y Filtro Adaptado | `_create_radar_tab` | `_run_radar_detection` | `radar_tab` | `compute_spectrogram`, `cross_correlation_at_lags`, `estimate_psd_welch`, `estimate_radar` | `model` | Retardo y distancia por correlación cruzada, PSD de Welch y espectrograma del eco |
 | 6 | 6. Cuantización ADC | `_create_quantization_tab` | `_run_quantization` | `quantization_tab` | `audio_dither_quantize`, `audio_sine`, `play_audio`, `quantizer_parameters`, `stop_audio` | `audio_lab` | Paso Δ, potencia de ruido Δ²/12, SQNR teórica, curva Q(x) y audio con dither |
 | 7 | 7. Modulación y FDM | `_create_fdm_tab` | `_run_fdm` | `fdm_tab` | `check_fdm_overlap`, `fdm_evaluation_rate_hz` | `modulation` | Plan FDM de tres canales, solapes y ancho de banda total |
@@ -167,7 +167,8 @@ radar, pero la UI admite retardo 0) y se corrigió la propiedad, no la UI.
 **Límites.** Las reglas de forma y el flujo son estáticos. Que un estímulo sea el adecuado para
 la lección es un juicio docente: las propiedades hacen falsable el propósito declarado, no
 sustituyen la revisión de un profesor. El barrido es de fronteras más muestras aleatorias, no
-exhaustivo.
+exhaustivo. (Ampliado en la cuarta pasada: comprobación del fenómeno en la salida del motor y
+dominios exhaustivos dentro de un alcance finito declarado; véase §3.)
 
 **Valor corregido al delegar.** La pestaña 4 escribía a mano el lóbulo secundario de Hamming
 (−42,7 dB) y el primer nulo (2/L). Ahora los lee de `SignalsService.window_reference`
@@ -279,19 +280,62 @@ próximo por fuerza bruta):
 clasifican por destino, con reglas que no leen etiquetas: G (geometría, estilo o control), T
 (etiqueta de tick), X (otro texto visible) y D (valor que sale del módulo). Los recuentos por
 módulo están fijados. Un número mostrado como texto (X) tiene que ser escalado U, aritmética I,
-una variable de tick o una de las 32 expresiones revisadas de `REVIEWED_TEXT` (extensión de ejes,
+una variable de tick o una de las 25 expresiones revisadas de `REVIEWED_TEXT` (32 hasta la cuarta pasada) (extensión de ejes,
 paso de ticks, sonda del ratón, recuento de celdas no finitas), con coincidencia exacta. Cada
 clase que pinta datos (23) tiene una prueba de inversión por etiquetas o de invariante
 geométrico, y los 18 exportadores SVG se llaman desde alguna prueba.
 
+**Cuarta pasada (2026-12-20).**
+
+- **Geometría, vértice a vértice** (`tests/test_signals_widget_random_inversion.py`). Para 12
+  widgets de datos (stem, convolución, respuesta en frecuencia, Bode, espectro con ventana,
+  correlación de radar, parámetros S, constelación, Gibbs, barras armónicas, osciloscopio de audio
+  y cuantificador), cada vértice dibujado se invierte por las etiquetas de los ejes hasta el dato
+  de entrada. Se usan 6 conjuntos aleatorios sembrados por widget, con tolerancia de un píxel
+  (escala de un tick por píxel). La escalera del cuantificador se compara con la del motor. La
+  geometría de maquetación, que no tiene valor de dato, se comprueba con un invariante en 23
+  widgets × 3 tamaños (320×200, 560×300, 1100×640): nada se pinta fuera del widget. Como
+  QSvgGenerator descarta el recorte, en los 6 widgets que recortan se comprueba que cada región
+  de recorte queda dentro del widget. Son 141 casos.
+- **Valores D, revisados por punto de salida** (`tests/test_signals_widget_handoff_values.py`).
+  El clasificador registra dónde sale cada valor D: llamada, retorno, atributo, campo o función
+  entregada por nombre. Las 125 expresiones salen por 38 puntos, y cada uno tiene en
+  `HANDOFF_REVIEW` qué es el valor y una prueba existente que lo ejercita, con coincidencia exacta.
+  - Se corrigieron dos sobreaproximaciones del clasificador. Guardar en `self.a[i]` contaminaba
+    el `self` entero, y eso hacía pasar por texto el mapeo del ratón de polos y ceros y el suelo
+    de la barra de color. Además, las funciones entregadas por nombre a los ayudantes SVG no se
+    resolvían. Con ello `REVIEWED_TEXT` baja de 32 a 25 entradas.
+  - Se retiró un valor guardado y nunca leído (`SpectrogramWidget._color_scale_db`).
+  - Tres puntos no tenían prueba propia y ahora la tienen: arrastre real de polos con QTest
+    (ida y vuelta píxel→plano→píxel, conjugado y ROC), doble clic con conjugado, y punto de
+    operación de la ROC.
+- **Dominios de valores** (`tests/test_signals_ui_value_domains.py`, unos 3 min):
+  - producto cartesiano completo de combos y casillas de cada acción (160 ejecuciones);
+  - cada valor de cada control entero, de uno en uno (441 ejecuciones). La excepción declarada
+    es `spin_trs_syms`: 199 de sus 1901 valores (los 64 primeros, los 64 últimos y los
+    múltiplos de 25);
+  - para los 56 controles reales, cobertura por pares de clases frontera (mín, mín+paso, defecto,
+    punto medio, máx−paso, máx), con un generador voraz verificado contra la lista completa de
+    pares.
+  Las propiedades EN se comprueban en cada ejecución por separado. Un mutante que falla solo con
+  13 bits sobrevive al barrido anterior y lo mata este.
+- **Resultados de los estímulos** (`tests/test_signals_stimulus_outcomes.py`, revisión en
+  [SIGNALS_STIMULUS_REVIEW.md](SIGNALS_STIMULUS_REVIEW.md)). Las 21 expresiones EN tienen una
+  comprobación del fenómeno en la salida del motor. Encontró que el FIR de Hamming de la pestaña
+  de filtros no cumplía su plantilla (−15,6 dB frente a 40 dB). Ahora usa
+  `design_fir_window_for_template`, que falla de forma explícita si la ventana no alcanza αa.
+
 **Límites.**
 
-- La geometría en píxeles (G) está clasificada por destino, no comprobada valor a valor. Que lo
-  dibujado coincide con el motor lo cubren las pruebas de inversión por etiquetas de SIG-GAP-01,
-  en los casos que dibujan.
-- Los valores D (que salen del módulo) están clasificados pero no revisados uno a uno.
-- La cobertura de sentencias es completa y la de valores es de fronteras más muestras
-  aleatorias sembradas, no exhaustiva.
+- La inversión vértice a vértice cubre 12 widgets de datos con 6 conjuntos aleatorios cada uno.
+  Son muestras, no todas las entradas. Los otros 11 tienen prueba de inversión por etiquetas en
+  casos fijos o solo el invariante de maquetación.
+- En los widgets que recortan se comprueba la región de recorte, no cada vértice.
+- La revisión D es por punto de salida (38); cada prueba citada cubre las entradas que usa.
+- Los dominios son exhaustivos solo dentro del alcance finito indicado (combinaciones discretas
+  con los controles reales en su valor por defecto; cada entero por separado). Los reales tienen
+  cobertura por clases y pares, no por valor.
+- La adecuación docente de los estímulos está pendiente de firma (SIGNALS_STIMULUS_REVIEW.md).
 
 ## 4. Recuentos históricos
 

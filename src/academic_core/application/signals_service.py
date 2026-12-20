@@ -512,8 +512,18 @@ class SignalsService:
 
     @staticmethod
     def design_fir(template: FilterTemplate, window_kind: WindowKind = WindowKind.HAMMING) -> FIRDesignResult:
-        """Design FIR filter using window method."""
+        """Design FIR filter using window method, with the Parks-McClellan length
+        estimate (an equiripple length: a windowed filter of that length need
+        not meet the template; see design_fir_window_for_template)."""
         return design_fir_window(template, window_kind=window_kind)
+
+    @staticmethod
+    def design_fir_window_for_template(template: FilterTemplate, window_kind: WindowKind = WindowKind.HAMMING,
+                                       max_taps: int = 1025):
+        """Window-method FIR sized from the window's transition width and grown
+        until the measured ripples meet the template (fails closed otherwise)."""
+        from academic_core.domain.signals.fir_window_template import design_fir_window_for_template
+        return design_fir_window_for_template(template, window_kind=window_kind, max_taps=max_taps)
 
     @staticmethod
     def design_fir_window(

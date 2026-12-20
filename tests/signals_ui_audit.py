@@ -98,6 +98,10 @@ class _Wrap(ast.NodeTransformer):
         return self.visit(n)
 
 
+#: values kept per arithmetic expression by the recorder
+VALUE_CAP = 8192  # one Wiener run records a 4096-sample observation
+
+
 def install_instrumented_mixins(monkeypatch, record):
     """Replace every method of the 20 mixin classes by an instrumented copy."""
     import importlib
@@ -107,7 +111,7 @@ def install_instrumented_mixins(monkeypatch, record):
     def rec(module, seg, value):
         record.setdefault((module, seg), set()).add(type(value).__name__)
         vs = values.setdefault((module, seg), [])
-        if len(vs) < 4000:  # enough for grids of a few hundred points per call
+        if len(vs) < VALUE_CAP:  # enough for grids of a few hundred points per call
             vs.append(list(value) if isinstance(value, (list, tuple)) else value)
         return value
 
@@ -253,6 +257,8 @@ ACTIONS = [
     ("convolution restored", [("edit_conv_x", "1.0, 2.0, 3.0, 2.0, 1.0")], "_run_convolution", ()),
     ("Fa <= Fp", [("spin_fa", 0.10), ("spin_fp", 0.20)], "_run_filter_design", ()),
     ("template restored", [("spin_fp", 0.15), ("spin_fa", 0.25)], "_run_filter_design", ()),
+    ("template Hamming cannot reach", [("spin_aa", 80.0)], "_run_filter_design", ()),
+    ("attenuation restored", [("spin_aa", 40.0)], "_run_filter_design", ()),
     ("bad LTI coefficients", [("edit_b", "1, x")], "_run_lti_analysis", ()),
     ("bad export coefficients", [], "_export_code", ("python",)),
     ("LTI restored", [("edit_b", "1.0, 0.0, -0.6")], "_run_lti_analysis", ()),
@@ -674,8 +680,13 @@ GEOMETRY_CALLS = {
     "setBottom", "setLeft", "setRight", "setDashPattern", "setDashOffset", "horizontalAdvance", "elidedText",
     "setStretch", "setSpacing", "setContentsMargins", "move", "setCursor", "update", "scroll", "setPixel",
     "setPixelColor", "rgba", "_rgba", "_tok", "fill", "setRenderHint", "setValue", "setRange", "setSingleStep",
-    "setPageStep", "sleep", "start", "setInterval", "singleShot",
+    "setPageStep", "sleep", "start", "setInterval", "singleShot", "svg_clip_def", "svg_polylines", "contains",
+    "setMaximumHeight", "setMaximumWidth", "addWidget", "heightForWidth", "moveRight",
+    "isinstance", "all", "any",
 }
+#: SVG helpers that receive a local value->pixel mapping as an argument and
+#: use its result only as a coordinate (signals_plot_common).
+MAPPER_SINKS = {"svg_polylines", "svg_y_ticks", "svg_x_ticks"}
 #: Calls whose argument becomes visible text.
 TEXT_CALLS = {"drawText", "svg_text", "setToolTip", "setText", "setAccessibleName", "setAccessibleDescription",
               "setStatusTip", "setHtml", "setPlainText", "setWindowTitle", "showText"}
@@ -686,7 +697,7 @@ TICK_CALLS = {"fmt_tick", "svg_x_ticks", "svg_y_ticks", "nice_ticks", "tb_label"
 PASS_THROUGH = {"min", "max", "abs", "int", "float", "round", "clamp", "sorted", "sum", "list", "tuple",
                 "floor", "ceil", "isfinite", "is_finite", "hypot", "sqrt", "log10", "exp", "cos", "sin", "atan2",
                 "radians", "degrees", "copysign", "fmod", "trunc", "complex", "divmod", "pow", "join", "str",
-                "format"}
+                "format", "set", "finite_values"}
 CONTROL = (ast.Compare, ast.If, ast.While, ast.IfExp, ast.Assert, ast.BoolOp, ast.UnaryOp)
 
 
@@ -727,6 +738,23 @@ class WidgetModule:
                 self.parent[c] = p
         self.local_defs = {n.name for n in ast.walk(self.tree) if isinstance(n, (ast.FunctionDef, ast.Lambda))
                            and isinstance(n, ast.FunctionDef)}
+        self._ep = None  # when a set: D endpoints reached are recorded here
+
+    def _d(self, kind, what):
+        if self._ep is not None:
+            self._ep.add((kind, what))
+        return {"D"}
+
+    def d_endpoints(self, node) -> set[tuple[str, str]]:
+        """Where a D value of ``node`` leaves the module: ("call", callee),
+        ("return", function), ("attr", self attribute never read in the
+        module), ("yield", function), ("container", receiver)."""
+        self._ep = set()
+        try:
+            self.sinks(node)
+            return self._ep
+        finally:
+            self._ep = None
 
     def enclosing_fn(self, n):
         while n is not None and not isinstance(n, (ast.FunctionDef, ast.Lambda)):
@@ -788,7 +816,7 @@ class WidgetModule:
                 return {"G"}
             if name in ("append", "extend", "insert") and isinstance(p.func, ast.Attribute):
                 return self._uses_of_container(p.func.value, depth, seen)
-            return {"D"}
+            return self._d("call", ast.unparse(p.func))
         if isinstance(p, ast.FormattedValue):
             js = self.parent.get(p)
             if not any(isinstance(v, ast.Constant) and "<" in str(v.value) for v in js.values):
@@ -798,12 +826,32 @@ class WidgetModule:
         if isinstance(p, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
             targets = p.targets if isinstance(p, ast.Assign) else [p.target]
             out = set()
+
+            def bound(t):
+                # the names an assignment binds: x, (a, b), *c, self.attr; for
+                # x[i] = v / self.a[i] = v the container x / self.a (never the
+                # bare ``self`` of an attribute target)
+                if isinstance(t, (ast.Tuple, ast.List)):
+                    for e in t.elts:
+                        yield from bound(e)
+                elif isinstance(t, ast.Starred):
+                    yield from bound(t.value)
+                elif isinstance(t, ast.Subscript):
+                    yield from bound(t.value)
+                elif isinstance(t, ast.Name):
+                    yield ("name", t.id)
+                elif isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and t.value.id == "self":
+                    yield ("attr", t.attr)
+                elif isinstance(t, ast.Attribute):
+                    yield ("other", ast.unparse(t))
             for t in targets:
-                for x in ast.walk(t):
-                    if isinstance(x, ast.Name):
-                        out |= self._uses_of_name(x.id, p, depth, seen)
-                    elif isinstance(x, ast.Attribute) and isinstance(x.value, ast.Name) and x.value.id == "self":
-                        out |= self._uses_of_attr(x.attr, depth, seen)
+                for kind, what in bound(t):
+                    if kind == "name":
+                        out |= self._uses_of_name(what, p, depth, seen)
+                    elif kind == "attr":
+                        out |= self._uses_of_attr(what, depth, seen)
+                    else:
+                        out |= self._d("store", what)
             return out or {"G"}  # assigned and never read
         if isinstance(p, ast.Return):
             fn = self.enclosing_fn(p)
@@ -815,8 +863,14 @@ class WidgetModule:
                 out = set()
                 for c in calls:
                     out |= self.sinks(c, depth + 1, seen)
-                return out or {"D"}  # returned to code outside the module
-            return {"D"}
+                passed = [c for c in ast.walk(where) if isinstance(c, ast.Call) and any(
+                    isinstance(x, ast.Name) and x.id == fn.name for x in list(c.args) + [k.value for k in c.keywords])]
+                for c in passed:  # the function handed to a helper by name
+                    out |= {"G"} if _fname(c) in MAPPER_SINKS else self._d("passed", f"{fn.name}->{_fname(c)}")
+                if calls or passed:
+                    return out  # empty only when every use was already visited on this path
+                return self._d("return", fn.name)  # returned to code outside the module
+            return self._d("return", "<lambda>")
         if isinstance(p, (ast.For, ast.Yield)):
             if isinstance(p, ast.For) and n is p.iter:
                 out = set()
@@ -824,7 +878,7 @@ class WidgetModule:
                     if isinstance(x, ast.Name):
                         out |= self._uses_of_name(x.id, p, depth, seen)
                 return out or {"G"}
-            return {"D"}
+            return self._d("yield", getattr(self._scope(p), "name", "<module>"))
         if isinstance(p, ast.Expr):
             return {"G"}
         return {"?"}
@@ -849,14 +903,14 @@ class WidgetModule:
             if (isinstance(x, ast.Attribute) and x.attr == attr and isinstance(x.value, ast.Name)
                     and x.value.id == "self" and isinstance(x.ctx, ast.Load)):
                 out |= self.sinks(x, depth + 1, seen)
-        return out or {"D"}  # stored for code outside the module (tables, tests)
+        return out or self._d("attr", attr)  # stored for code outside the module (tables, tests)
 
     def _uses_of_container(self, recv, depth, seen):
         if isinstance(recv, ast.Name):
             return self._uses_of_name(recv.id, recv, depth, seen) or {"G"}
         if isinstance(recv, ast.Attribute) and isinstance(recv.value, ast.Name) and recv.value.id == "self":
             return self._uses_of_attr(recv.attr, depth, seen)
-        return {"D"}
+        return self._d("container", ast.unparse(recv))
 
     def outer_arith(self):
         found = []
@@ -904,4 +958,20 @@ def widget_arithmetic(modules=None):
             fname = fn.name if isinstance(fn, ast.FunctionDef) else "<module>"
             ticks = wm.tick_names(fn if isinstance(fn, ast.FunctionDef) else None)
             out.append((module, fname, seg_of(wm.src, b), wm.sinks(b), bool(_names(b) & ticks), b))
+    return out
+
+
+def widget_d_endpoints(modules=None):
+    """[(module, function, segment, endpoints)] for every outermost widget
+    arithmetic expression whose value is handed on (sink kind D); each
+    endpoint names where the value leaves the module (see d_endpoints)."""
+    out = []
+    for module in (modules or signals_widget_modules()):
+        wm = WidgetModule(module)
+        for b in wm.outer_arith():
+            if "D" not in wm.sinks(b):
+                continue
+            fn = wm._scope(b)
+            fname = fn.name if isinstance(fn, ast.FunctionDef) else "<module>"
+            out.append((module, fname, seg_of(wm.src, b), wm.d_endpoints(b)))
     return out

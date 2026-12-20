@@ -1,0 +1,114 @@
+"""Window-method FIR sized for a template (fir_window_template, 2026-12-20).
+
+Independent checks: the ripples are re-measured with a 32768-point numpy FFT
+(the engine measures on its own 1024-point band grids); minimality is checked
+by designing L - 2 with the same window and cut-off; the Kaiser β is compared
+with scipy.signal.kaiser_beta; the windowed taps are compared with
+scipy.signal.firwin where the window definitions coincide.
+"""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import pytest
+
+from academic_core.application.signals_service import SignalsService as S
+from academic_core.domain.signals.errors import SignalsError
+from academic_core.domain.signals.fir_design import design_fir_window
+from academic_core.domain.signals.fir_window_template import (
+    WINDOW_DESIGN_TABLE, design_fir_window_for_template, kaiser_beta)
+from academic_core.domain.signals.template import FilterTemplate, FilterType
+from academic_core.domain.signals.windows import WindowKind
+
+
+def tmpl(fp, fa, ap, aa, kind=FilterType.LOWPASS):
+    return FilterTemplate.from_db(filter_type=kind, Fp=fp, Fa=fa, alpha_p_db=ap, alpha_a_db=aa)
+
+
+def errors(b, t, n=1 << 15):
+    H = np.abs(np.fft.rfft(np.asarray(b, dtype=float), n))
+    F = np.arange(len(H)) / n
+    if t.filter_type == FilterType.LOWPASS:
+        pas, stop = F <= t.Fp, F >= t.Fa
+    else:
+        pas, stop = F >= t.Fp, F <= t.Fa
+    return float(np.max(np.abs(H[pas] - 1.0))), float(np.max(H[stop]))
+
+
+CASES = [
+    (tmpl(0.15, 0.25, 0.5, 40.0), WindowKind.HAMMING),
+    (tmpl(0.15, 0.25, 0.5, 40.0), WindowKind.HANN),
+    (tmpl(0.1, 0.15, 0.1, 60.0), WindowKind.BLACKMAN),
+    (tmpl(0.2, 0.23, 0.2, 50.0), WindowKind.HAMMING),
+    (tmpl(0.1, 0.2, 1.0, 70.0), WindowKind.KAISER),
+    (tmpl(0.3, 0.2, 0.5, 45.0, FilterType.HIGHPASS), WindowKind.HAMMING),
+    (tmpl(0.15, 0.2, 0.05, 52.0), WindowKind.HAMMING),
+    (tmpl(0.12, 0.2, 0.3, 43.0), WindowKind.HANN),
+]
+
+
+@pytest.mark.parametrize("t,win", CASES)
+def test_design_meets_the_template_on_an_independent_grid(t, win):
+    r = design_fir_window_for_template(t, win)
+    assert r.meets_template
+    p_err, s_lvl = errors(r.design.b_coefficients, t)
+    assert p_err <= t.delta_p * 1.001 and s_lvl <= t.delta_a * 1.001, (p_err, t.delta_p, s_lvl, t.delta_a)
+    assert r.design.length_L % 2 == 1 and r.design.length_L >= r.start_length
+
+
+@pytest.mark.parametrize("t,win", CASES)
+def test_two_taps_shorter_does_not_meet_it(t, win):
+    """Minimal from the table start: either the table length already meets the
+    template, or L - 2 (same window and cut-off) does not."""
+    r = design_fir_window_for_template(t, win)
+    L = r.design.length_L
+    if L == r.start_length:
+        return
+    cutoff = (t.Fp + t.Fa) / 2
+    shorter = design_fir_window(cutoff, L - 2, win, t.filter_type, r.beta if r.beta is not None else 5.0)
+    p_err, s_lvl = errors(shorter.b_coefficients, t)
+    assert p_err > t.delta_p or s_lvl > t.delta_a
+
+
+def test_minimality_is_exercised_on_several_cases():
+    grown = [(t, w) for t, w in CASES
+             if design_fir_window_for_template(t, w).design.length_L > design_fir_window_for_template(t, w).start_length]
+    assert len(grown) >= 3
+
+
+@pytest.mark.parametrize("win", [WindowKind.RECTANGULAR, WindowKind.HANN, WindowKind.HAMMING, WindowKind.BLACKMAN])
+def test_start_length_follows_the_window_table(win):
+    t = tmpl(0.15, 0.25, 3.0, 20.0)  # loose enough for every window (needs ~20 dB)
+    r = design_fir_window_for_template(t, win)
+    k = WINDOW_DESIGN_TABLE[win][0]
+    L0 = math.ceil(k / 0.1)
+    assert r.start_length == (L0 if L0 % 2 else L0 + 1)
+
+
+def test_window_that_cannot_reach_the_attenuation_is_refused():
+    with pytest.raises(SignalsError, match="21 dB"):
+        design_fir_window_for_template(tmpl(0.15, 0.25, 0.5, 40.0), WindowKind.RECTANGULAR)
+    with pytest.raises(SignalsError, match="53 dB"):
+        design_fir_window_for_template(tmpl(0.15, 0.25, 0.5, 80.0), WindowKind.HAMMING)
+
+
+def test_invalid_templates_fail_closed():
+    with pytest.raises(SignalsError):
+        design_fir_window_for_template(tmpl(0.15, 0.25, 0.5, 40.0), WindowKind.HAMMING, max_taps=21)
+
+
+@pytest.mark.parametrize("A", [10.0, 21.0, 30.0, 45.0, 50.0, 50.01, 60.0, 90.0])
+def test_kaiser_beta_matches_scipy(A):
+    from scipy.signal import kaiser_beta as ref
+    assert kaiser_beta(A) == pytest.approx(ref(A), rel=1e-12, abs=1e-12)
+
+
+def test_default_tab_template_now_meets_and_the_pm_length_did_not():
+    t = tmpl(0.15, 0.25, 0.5, 40.0)
+    old = S.design_fir(t, WindowKind.HAMMING)  # the PM length, as the tab used to do
+    assert old.length_L == 15
+    p_err, s_lvl = errors(old.b_coefficients, t)
+    assert s_lvl > t.delta_a  # -15.6 dB against -40 dB
+    new = S.design_fir_window_for_template(t, WindowKind.HAMMING)
+    assert new.design.length_L == 33 and new.meets_template
