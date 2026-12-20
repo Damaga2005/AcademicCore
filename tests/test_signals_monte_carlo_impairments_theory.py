@@ -227,8 +227,10 @@ def test_gaussian_phase_jitter_on_16qam_inside_the_interval():
 
 
 # ------------------------------------------------------------------ 16-APSK (malla)
-def _grid_confusion(points, sigma, step=25, span=7.0):
+def _grid_confusion(points, sigma, step=25, span=7.0, means=None):
+    """P(decidir j | transmitido i); ``means`` (opcional): media recibida de cada i."""
     pts = np.array([[p[0], p[1]] for p in points])
+    mus = pts if means is None else np.array([[m[0], m[1]] for m in means])
     h = sigma / step
     # rejilla desplazada 0,37·h para que ningún nodo caiga sobre una frontera de decisión
     ax = np.arange(-span * sigma, span * sigma, h) + 0.37 * h
@@ -240,7 +242,7 @@ def _grid_confusion(points, sigma, step=25, span=7.0):
     w = np.exp(-(gx ** 2 + gy ** 2) / (2 * sigma ** 2)).ravel()
     w /= w.sum()
     conf = np.zeros((len(pts), len(pts)))
-    for i, (pi, pq) in enumerate(pts):
+    for i, (pi, pq) in enumerate(mus):
         x = pi + gx.ravel()
         y = pq + gy.ravel()
         d = (x[:, None] - pts[None, :, 0]) ** 2 + (y[:, None] - pts[None, :, 1]) ** 2
@@ -279,7 +281,8 @@ def test_16apsk_ser_and_ber_inside_the_grid_oracle_interval(ebn0):
 
 
 # ------------------------------------------------------------------ trs_digital: nubes
-@pytest.mark.parametrize("kind,k", [(ModulationKind.PSK8, 3), (ModulationKind.QAM16, 4), (ModulationKind.QAM64, 6)])
+@pytest.mark.parametrize("kind,k", [(ModulationKind.BPSK, 1), (ModulationKind.BFSK, 1), (ModulationKind.PSK8, 3),
+                                    (ModulationKind.QAM16, 4), (ModulationKind.QAM64, 6)])
 def test_noisy_constellation_noise_variance_for_other_constellations(kind, k):
     """Eb/N0 = 30 dB: ninguna muestra cruza una frontera (≥ 17σ), σ² = 1/(2·k·1000)."""
     ideal = [complex(p.i, p.q) for p in get_constellation_ideal_points(kind)]
@@ -463,20 +466,287 @@ def _calibration(counts, n, p, rng_seed):
     assert stats.kstest(pit, "uniform").pvalue > ALPHA, ("KS", pit)
 
 
-def test_qpsk_ber_is_calibrated_across_40_seeds():
+def test_qpsk_ber_is_calibrated_across_200_seeds():
     """QPSK Gray: los dos bits dependen de ruidos independientes, así que el recuento por
     semilla es binomial(2·Nsym, Q(√(2Eb/N0))) exacto."""
     counts = [MC.simulate_monte_carlo_ber("QPSK", ChannelImpairments(eb_n0_db=4.0), num_symbols=2000, seed=s).bit_errors
-              for s in range(1000, 1040)]
+              for s in range(1000, 1200)]
     _calibration(counts, 4000, float(Q(math.sqrt(2 * 10 ** 0.4))), 1)
 
 
-def test_binary_detection_is_calibrated_across_40_seeds():
-    counts = [simulate_detection_mc([[-1.0], [1.0]], 1.0, 2000, seed=s).confusion[0][1] for s in range(2000, 2040)]
+def test_binary_detection_is_calibrated_across_200_seeds():
+    counts = [simulate_detection_mc([[-1.0], [1.0]], 1.0, 2000, seed=s).confusion[0][1] for s in range(2000, 2200)]
     _calibration(counts, 2000, float(Q(1.0)), 2)
 
 
-def test_ofdm_qpsk_is_calibrated_across_30_seeds():
+def test_ofdm_qpsk_is_calibrated_across_100_seeds():
     snr_db = 6.0
-    counts = [simulate_ofdm_ber(kind="qpsk", snr_db=snr_db, n_symbols=20, seed=s).bit_errors for s in range(4000, 4030)]
+    counts = [simulate_ofdm_ber(kind="qpsk", snr_db=snr_db, n_symbols=20, seed=s).bit_errors for s in range(4000, 4100)]
     _calibration(counts, 64 * 20 * 2, float(Q(math.sqrt(10 ** (snr_db / 10)))), 3)
+
+
+# ================================================================== ampliación (2026-12-20, 3.ª pasada)
+def _qam256_square():
+    pts = MC.generate_qam256_points()
+    lv = sorted({round(p.i, 12) for p in pts})
+    lab = {(lv.index(round(p.i, 12)), lv.index(round(p.q, 12))): p.gray_bits for p in pts}
+    assert len(lab) == 256
+    return SquareQam(lv, lambda c, r: lab[(c, r)])
+
+
+@pytest.mark.parametrize("name", ["iq", "dc", "rapp", "todo"])
+def test_static_impairments_on_256qam_inside_the_exact_interval(name):
+    """Mismo oráculo por ejes que en 16-QAM; etiquetas tomadas del generador (definición)."""
+    base = IMPAIRMENTS[name]
+    imp = ChannelImpairments(**{**base.__dict__, "eb_n0_db": 20.0})
+    sq = _qam256_square()
+    r = MC.simulate_monte_carlo_ber("256-QAM", imp, num_symbols=N_SYM, seed=213)
+    sm, sv, bm, bv = sq.moments(_distortion(imp), _sigma(8, imp.eb_n0_db))
+    _assert_normal(r.symbol_errors, N_SYM * sm, N_SYM * sv, f"SER 256 {name}")
+    _assert_normal(r.bit_errors, N_SYM * bm, N_SYM * bv, f"BER 256 {name}")
+
+
+def test_phase_jitter_on_256qam_inside_the_interval():
+    imp = ChannelImpairments(eb_n0_db=22.0, phase_jitter_deg=1.0)
+    sq = _qam256_square()
+    r = MC.simulate_monte_carlo_ber("256-QAM", imp, num_symbols=N_SYM, seed=214)
+    x, w = np.polynomial.hermite_e.hermegauss(40)
+    w = w / w.sum()
+    mom = [sq.moments(_distortion(imp, math.radians(1.0) * xi), _sigma(8, imp.eb_n0_db)) for xi in x]
+    sm = sum(wi * m[0] for wi, m in zip(w, mom))
+    bm = sum(wi * m[2] for wi, m in zip(w, mom))
+    s2 = sum(wi * (m[1] + m[0] ** 2) for wi, m in zip(w, mom)) - sm ** 2
+    b2 = sum(wi * (m[3] + m[2] ** 2) for wi, m in zip(w, mom)) - bm ** 2
+    _assert_normal(r.symbol_errors, N_SYM * sm, N_SYM * s2, "SER 256 jitter")
+    _assert_normal(r.bit_errors, N_SYM * bm, N_SYM * b2, "BER 256 jitter")
+
+
+@pytest.mark.parametrize("name", ["iq", "dc", "rapp", "todo"])
+def test_static_impairments_on_16apsk_inside_the_grid_oracle_interval(name):
+    """16-APSK: malla sobre las regiones de Voronoi de los puntos ideales con la media
+    recibida distorsionada por el modelo transcrito."""
+    imp = IMPAIRMENTS[name]
+    pts = generate_apsk16_points()
+    f = _distortion(imp)
+    conf = _grid_confusion([(p.i, p.q) for p in pts], _sigma(4, imp.eb_n0_db), means=[f(p.i, p.q) for p in pts])
+    sm, sv, bm, bv = _moments_from_confusion(conf, [p.gray_bits for p in pts])
+    r = MC.simulate_monte_carlo_ber("16-APSK", imp, num_symbols=N_SYM, seed=215)
+    _assert_normal(r.symbol_errors, N_SYM * sm, N_SYM * sv + (5e-3 * N_SYM * sm) ** 2, f"SER APSK {name}")
+    _assert_normal(r.bit_errors, N_SYM * bm, N_SYM * bv + (5e-3 * N_SYM * bm) ** 2, f"BER APSK {name}")
+
+
+def test_phase_jitter_on_16apsk_inside_the_grid_oracle_interval():
+    imp = ChannelImpairments(eb_n0_db=11.0, phase_jitter_deg=5.0)
+    pts = generate_apsk16_points()
+    labels = [p.gray_bits for p in pts]
+    x, w = np.polynomial.hermite_e.hermegauss(20)
+    w = w / w.sum()
+    mom = []
+    for xi in x:
+        f = _distortion(imp, math.radians(5.0) * xi)
+        conf = _grid_confusion([(p.i, p.q) for p in pts], _sigma(4, 11.0), step=15, means=[f(p.i, p.q) for p in pts])
+        mom.append(_moments_from_confusion(conf, labels))
+    sm = sum(wi * m[0] for wi, m in zip(w, mom))
+    bm = sum(wi * m[2] for wi, m in zip(w, mom))
+    s2 = sum(wi * (m[1] + m[0] ** 2) for wi, m in zip(w, mom)) - sm ** 2
+    b2 = sum(wi * (m[3] + m[2] ** 2) for wi, m in zip(w, mom)) - bm ** 2
+    r = MC.simulate_monte_carlo_ber("16-APSK", imp, num_symbols=N_SYM, seed=216)
+    # malla más gruesa (σ/15): tolerancia del oráculo 1 % relativa sumada al IC
+    _assert_normal(r.symbol_errors, N_SYM * sm, N_SYM * s2 + (1e-2 * N_SYM * sm) ** 2, "SER APSK jitter")
+    _assert_normal(r.bit_errors, N_SYM * bm, N_SYM * b2 + (1e-2 * N_SYM * bm) ** 2, "BER APSK jitter")
+
+
+# ------------------------------------------------------------------ OFDM: pilotos con multitrayecto
+def _pilot_ls_multipath_qpsk_ber(taps, snr_db, n_sub=64, spacing=8):
+    """QPSK con pilotos LS e interpolación lineal sobre un canal selectivo.
+
+    Ĥ_k = (1 − w)·H_p + w·H_{p'} + e, e ~ CN(0, ((1 − w)² + w²)·N0) (fuera del último
+    piloto: Ĥ_k = H_p + e, varianza N0); H_k por FFT de numpy. Con y = H_k s + n, la
+    MMSE escala conj(Ĥ)·y por un real positivo: el bit de I de s falla con probabilidad
+    Q(sgn(Re s)·Re(conj(Ĥ) H_k s)/(|Ĥ| √(N0/2))). Promedio sobre s y sobre e (Gauss-Hermite)."""
+    n0 = 10 ** (-snr_db / 10)
+    H = np.fft.fft(np.array(list(taps) + [0] * (n_sub - len(taps))))
+    pil = list(range(0, n_sub, spacing))
+    x, w = np.polynomial.hermite_e.hermegauss(30)
+    w = w / w.sum()
+    ww = np.outer(w, w)
+    c = 1 / math.sqrt(2)
+    syms = [complex(a, b) * c for a in (1, -1) for b in (1, -1)]
+    total, count = 0.0, 0
+    for k in range(n_sub):
+        if k in pil:
+            continue
+        if k > pil[-1]:
+            mean, v = H[pil[-1]], 1.0
+        else:
+            i = max(j for j in range(len(pil)) if pil[j] <= k)
+            fr = (k - pil[i]) / spacing
+            mean, v = (1 - fr) * H[pil[i]] + fr * H[pil[i + 1]], (1 - fr) ** 2 + fr ** 2
+        sd = math.sqrt(v * n0 / 2)
+        er, ei = np.meshgrid(sd * x, sd * x)
+        Hh = mean + er + 1j * ei
+        for s in syms:
+            z = np.conj(Hh) * H[k] * s
+            den = np.abs(Hh) * math.sqrt(n0 / 2)
+            pI = Q(np.sign(s.real) * z.real / den)
+            pQ = Q(np.sign(s.imag) * z.imag / den)
+            total += float(np.sum(ww * (pI + pQ) / 2)) / 4
+        count += 1
+    return total / count
+
+
+def test_ofdm_pilot_ls_on_multipath_inside_the_replicate_interval():
+    taps = [1.0, 0.4 * complex(math.cos(1.1), math.sin(1.1)), 0.2]
+    snr_db = 12.0
+    per = [simulate_ofdm_ber(kind="qpsk", channel_taps=taps, snr_db=snr_db, n_symbols=4, seed=5000 + s,
+                             csi="pilot_ls").ber for s in range(300)]
+    m, sd = float(np.mean(per)), float(np.std(per, ddof=1))
+    theory = _pilot_ls_multipath_qpsk_ber(taps, snr_db)
+    assert abs(m - theory) <= Z * sd / math.sqrt(len(per))
+    # discrimina frente al canal plano con pilotos
+    assert abs(_pilot_ls_qpsk_ber(snr_db) - theory) > Z * sd / math.sqrt(len(per))
+
+
+# ------------------------------------------------------------------ OFDM: CP más corto que el canal
+def _np_ofdm_chain(X, taps, cp):
+    """Cadena independiente en numpy: IFFT unitaria, CP, convolución lineal truncada, FFT."""
+    N = X.shape[1]
+    t = np.fft.ifft(X, axis=1) * math.sqrt(N)
+    tx = np.concatenate([t[:, N - cp:], t], axis=1).ravel() if cp else t.ravel()
+    rx = np.convolve(tx, np.asarray(taps, dtype=complex))[: len(tx)]
+    blocks = rx.reshape(X.shape[0], N + cp)[:, cp:]
+    return np.fft.fft(blocks, axis=1) / math.sqrt(N)
+
+
+def test_ofdm_chain_with_short_cp_matches_an_independent_linear_model():
+    """Sin ruido, la cadena del motor (modulación, canal, demodulación) coincide muestra a
+    muestra con la cadena numpy, también con CP < longitud del canal (ISI + ICI)."""
+    from academic_core.domain.signals.ofdm_modulation import apply_multipath_channel, ofdm_demodulate, ofdm_modulate
+    g = np.random.default_rng(7)
+    X = (g.choice([-1, 1], (5, 16)) + 1j * g.choice([-1, 1], (5, 16))) / math.sqrt(2)
+    taps = [1.0, 0.5j, 0.3, -0.2]
+    for cp in (0, 1, 3, 4):
+        eng = np.array(ofdm_demodulate(apply_multipath_channel(ofdm_modulate(X.tolist(), cp), taps), 16, cp))
+        assert np.allclose(eng, _np_ofdm_chain(X, taps, cp), atol=1e-12)
+
+
+def test_ofdm_short_cp_ber_matches_an_independent_numpy_simulation():
+    """CP = 1 < 3 retardos: la BER con ISI/ICI no tiene forma cerrada sencilla; el oráculo es
+    una simulación independiente (numpy, otro generador, 4000 símbolos OFDM) de la misma
+    cadena con CSI perfecta y MMSE. IC: réplicas del motor (200 semillas) y error típico
+    del oráculo, normal al 99,9 %."""
+    taps = [1.0, 0.7j, 0.6, -0.5]
+    cp, N, snr_db = 1, 64, 14.0
+    n0 = 10 ** (-snr_db / 10)
+    g = np.random.default_rng(11)
+    nsym = 4000
+    bits = g.integers(0, 2, (nsym, N, 2))
+    X = ((2 * bits[..., 0] - 1) + 1j * (2 * bits[..., 1] - 1)) / math.sqrt(2)
+    Y = _np_ofdm_chain(X, taps, cp)
+    # ruido en el tiempo (varianza N0 por muestra) → por subportadora CN(0, N0)
+    Y = Y + (g.normal(size=Y.shape) + 1j * g.normal(size=Y.shape)) * math.sqrt(n0 / 2)
+    H = np.fft.fft(np.array(taps + [0] * (N - len(taps))))
+    Zeq = np.conj(H) * Y / (np.abs(H) ** 2 + n0)
+    err = ((Zeq.real > 0) != (bits[..., 0] == 1)).astype(int) + ((Zeq.imag > 0) != (bits[..., 1] == 1)).astype(int)
+    per_sym = err.sum(axis=1) / (2 * N)
+    oracle, oracle_se = float(per_sym.mean()), float(per_sym.std(ddof=1) / math.sqrt(nsym))
+    eng = [simulate_ofdm_ber(kind="qpsk", channel_taps=taps, cp_len=cp, snr_db=snr_db, n_symbols=5,
+                             seed=6000 + s).ber for s in range(200)]
+    m, se = float(np.mean(eng)), float(np.std(eng, ddof=1) / math.sqrt(len(eng)))
+    assert abs(m - oracle) <= Z * math.hypot(se, oracle_se)
+    # el CP corto empeora la BER frente al CP suficiente (la prueba discrimina)
+    ok = [simulate_ofdm_ber(kind="qpsk", channel_taps=taps, cp_len=16, snr_db=snr_db, n_symbols=5,
+                            seed=6000 + s).ber for s in range(200)]
+    assert m - float(np.mean(ok)) > Z * math.hypot(se, float(np.std(ok, ddof=1) / math.sqrt(len(ok))))
+
+
+# ------------------------------------------------------------------ OFDM: CFO estimado con ruido
+def test_cp_cfo_estimator_variance_matches_its_first_order_theory():
+    """Estimador por CP con ruido (señal generada en numpy). Condicionado a S = Σ|x_n|²
+    sobre el CP, var(fase) ≈ (2·N0·S + cp·N0²)/(2·S²) a primer orden; var(F̂) = var(fase)/(2πN)².
+    Tolerancia: IC χ² al 99,9 % ensanchado un 5 % por la aproximación de primer orden."""
+    from academic_core.domain.signals.ofdm_modulation import estimate_ofdm_cfo_cp
+    N, cp, snr_db, f0 = 64, 16, 15.0, 0.003
+    n0 = 10 ** (-snr_db / 10)
+    g = np.random.default_rng(13)
+    est, cond = [], []
+    for _ in range(3000):
+        X = (g.choice([-1, 1], N) + 1j * g.choice([-1, 1], N)) / math.sqrt(2)
+        t = np.fft.ifft(X) * math.sqrt(N)
+        x = np.concatenate([t[N - cp:], t])
+        S = float(np.sum(np.abs(x[:cp]) ** 2))
+        y = x * np.exp(2j * math.pi * f0 * np.arange(N + cp))
+        y = y + (g.normal(size=N + cp) + 1j * g.normal(size=N + cp)) * math.sqrt(n0 / 2)
+        est.append(estimate_ofdm_cfo_cp(y.tolist(), N, cp))
+        cond.append((2 * n0 * S + cp * n0 ** 2) / (2 * S ** 2))
+    est = np.array(est)
+    theory = float(np.mean(cond)) / (2 * math.pi * N) ** 2
+    n = len(est)
+    sv = float(np.var(est, ddof=1))
+    lo = (n - 1) * sv / stats.chi2.ppf(1 - ALPHA / 2, n - 1) / 1.05
+    hi = (n - 1) * sv / stats.chi2.ppf(ALPHA / 2, n - 1) * 1.05
+    assert lo <= theory <= hi
+    assert abs(est.mean() - f0) <= Z * math.sqrt(sv / n)  # insesgado a primer orden
+
+
+def _np_noisy_cfo_ber(snr_db, f0, nsym_blocks, rng_seed, N=64, cp=16, blk=10):
+    """Simulación numpy independiente del modo 'noisy': bloques de ``blk`` símbolos OFDM,
+    CFO f0, ruido, estimación por CP con el primer símbolo del bloque, corrección, FFT."""
+    n0 = 10 ** (-snr_db / 10)
+    g = np.random.default_rng(rng_seed)
+    out = []
+    for _ in range(nsym_blocks):
+        bits = g.integers(0, 2, (blk, N, 2))
+        X = ((2 * bits[..., 0] - 1) + 1j * (2 * bits[..., 1] - 1)) / math.sqrt(2)
+        t = np.fft.ifft(X, axis=1) * math.sqrt(N)
+        tx = np.concatenate([t[:, N - cp:], t], axis=1).ravel()
+        n = np.arange(len(tx))
+        y = tx * np.exp(2j * math.pi * f0 * n) + (g.normal(size=len(tx)) + 1j * g.normal(size=len(tx))) * math.sqrt(n0 / 2)
+        R = np.sum(y[:cp] * np.conj(y[N:N + cp]))
+        fh = -np.angle(R) / (2 * math.pi * N)
+        y = y * np.exp(-2j * math.pi * fh * n)
+        Yf = np.fft.fft(y.reshape(blk, N + cp)[:, cp:], axis=1) / math.sqrt(N)
+        Zeq = Yf / (1 + n0)
+        e = ((Zeq.real > 0) != (bits[..., 0] == 1)).sum() + ((Zeq.imag > 0) != (bits[..., 1] == 1)).sum()
+        out.append(e / (blk * N * 2))
+    return np.array(out)
+
+
+def test_ofdm_noisy_cfo_estimation_ber_matches_an_independent_numpy_simulation():
+    snr_db, f0 = 8.0, 0.006
+    eng = [simulate_ofdm_ber(kind="qpsk", snr_db=snr_db, n_symbols=10, seed=7000 + s, cfo_norm=f0,
+                             cfo_estimation="noisy").ber for s in range(150)]
+    ora = _np_noisy_cfo_ber(snr_db, f0, 1500, 17)
+    m, se = float(np.mean(eng)), float(np.std(eng, ddof=1) / math.sqrt(len(eng)))
+    mo, seo = float(ora.mean()), float(ora.std(ddof=1) / math.sqrt(len(ora)))
+    assert abs(m - mo) <= Z * math.hypot(se, seo)
+    # el CFO residual cuesta BER frente a la estimación sin ruido (la prueba discrimina)
+    ideal = float(Q(math.sqrt(10 ** (snr_db / 10))))
+    assert m - ideal > Z * se
+
+
+def test_ofdm_cfo_estimation_mode_is_validated_and_reported():
+    r = simulate_ofdm_ber(kind="qpsk", snr_db=60.0, n_symbols=2, seed=1, cfo_norm=0.004, cfo_estimation="noisy")
+    assert r.cfo_estimate == pytest.approx(0.004, abs=1e-5) and r.bit_errors == 0
+    assert simulate_ofdm_ber(kind="qpsk", snr_db=10.0, n_symbols=2, seed=1).cfo_estimate is None
+    with pytest.raises(SignalsError, match="cfo_estimation"):
+        simulate_ofdm_ber(kind="qpsk", snr_db=10.0, n_symbols=2, seed=1, cfo_norm=0.001, cfo_estimation="x")
+
+
+def test_pilot_ls_estimator_follows_the_model_used_by_the_oracle():
+    """Sin ruido, Ĥ del motor en cada subportadora es la interpolación lineal entre pilotos
+    y, tras el último piloto, el valor de ese piloto: el modelo que supone el oráculo."""
+    from academic_core.domain.signals.ofdm_modulation import estimate_channel_ls_pilots
+    taps = [1.0, 0.4 * complex(math.cos(1.1), math.sin(1.1)), 0.2]
+    N, sp = 64, 8
+    H = np.fft.fft(np.array(taps + [0] * (N - len(taps))))
+    pil = list(range(0, N, sp))
+    est = np.array(estimate_channel_ls_pilots(list(H), pil, [1.0] * len(pil)))
+    for k in range(N):
+        if k >= pil[-1]:
+            ref = H[pil[-1]]
+        else:
+            i = k // sp
+            fr = (k - pil[i]) / sp
+            ref = (1 - fr) * H[pil[i]] + fr * H[pil[i + 1]]
+        assert abs(est[k] - ref) < 1e-12

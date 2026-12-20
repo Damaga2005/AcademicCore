@@ -41,13 +41,19 @@ CLASIFICACION = {
         "test_cfo_rotation_on_16qam_inside_the_exact_interval",
         "test_gaussian_phase_jitter_on_16qam_inside_the_interval",
         "test_16apsk_ser_and_ber_inside_the_grid_oracle_interval",
-        "test_qpsk_ber_is_calibrated_across_40_seeds"],
-        "alcance: QPSK, 16/64/256-QAM, 16-APSK, mapeo Gray y natural; cada deterioro (IQ, DC, Rapp, CFO, jitter) y una combinación, sobre 16-QAM; otras combinaciones constelación × deterioro no se contrastan"),
+        "test_static_impairments_on_256qam_inside_the_exact_interval",
+        "test_phase_jitter_on_256qam_inside_the_interval",
+        "test_static_impairments_on_16apsk_inside_the_grid_oracle_interval",
+        "test_phase_jitter_on_16apsk_inside_the_grid_oracle_interval",
+        "test_qpsk_ber_is_calibrated_across_200_seeds"],
+        "alcance: QPSK, 16/64/256-QAM, 16-APSK, mapeo Gray y natural; IQ, DC, Rapp, jitter y una combinación sobre 16-QAM, 256-QAM y 16-APSK; CFO sobre 16-QAM; no se contrastan deterioros sobre QPSK/64-QAM ni CFO sobre 256-QAM/16-APSK"),
     "channel_impairments.apply_channel_impairments": ("teoría", [
         "test_qpsk_ber_inside_the_theory_interval", "test_square_qam_ser_inside_the_exact_interval",
         "test_static_impairments_on_16qam_inside_the_exact_interval",
         "test_cfo_rotation_on_16qam_inside_the_exact_interval",
-        "test_gaussian_phase_jitter_on_16qam_inside_the_interval"],
+        "test_gaussian_phase_jitter_on_16qam_inside_the_interval",
+        "test_static_impairments_on_256qam_inside_the_exact_interval",
+        "test_static_impairments_on_16apsk_inside_the_grid_oracle_interval"],
         "contrastada a través de la BER/SER de simulate_monte_carlo_ber (la distorsión se transcribe del modelo documentado)"),
     "ofdm_modulation.simulate_ofdm_ber": ("teoría", [
         "test_ofdm_awgn_qpsk_ber_inside_the_theory_interval",
@@ -56,21 +62,27 @@ CLASIFICACION = {
         "test_ofdm_multipath_without_equalisation_inside_the_exact_interval",
         "test_ofdm_cfo_inside_the_estimator_range_matches_the_awgn_theory",
         "test_ofdm_pilot_ls_ber_inside_the_replicate_interval",
-        "test_ofdm_qpsk_is_calibrated_across_30_seeds"],
-        "alcance: QPSK y 16QAM; CSI perfecta, por pilotos (canal plano) y sin ecualizar; CFO dentro del rango (estimado sin ruido: idealización del motor); no se contrastan pilotos con multitrayecto ni CP más corto que el canal"),
+        "test_ofdm_pilot_ls_on_multipath_inside_the_replicate_interval",
+        "test_pilot_ls_estimator_follows_the_model_used_by_the_oracle",
+        "test_ofdm_chain_with_short_cp_matches_an_independent_linear_model",
+        "test_ofdm_short_cp_ber_matches_an_independent_numpy_simulation",
+        "test_cp_cfo_estimator_variance_matches_its_first_order_theory",
+        "test_ofdm_noisy_cfo_estimation_ber_matches_an_independent_numpy_simulation",
+        "test_ofdm_qpsk_is_calibrated_across_100_seeds"],
+        "alcance: QPSK y 16QAM; CSI perfecta, por pilotos (plano y multitrayecto) y sin ecualizar; CP corto (oráculo: simulación numpy independiente, no forma cerrada); CFO sin ruido ('noiseless', idealización por defecto) y con ruido ('noisy', oráculo numpy independiente y varianza del estimador a primer orden); 16QAM solo con AWGN"),
     "mimo_communications.simulate_diversity_ber": ("teoría", ["test_diversity_ber_inside_the_theory_interval"], ""),
     "mimo_communications.generate_rayleigh_channel": ("teoría", ["test_rayleigh_channel_has_unit_mean_power"], ""),
     "signal_detection.simulate_detection_mc": ("teoría", [
         "test_binary_detection_error_inside_the_theory_interval",
         "test_ternary_detection_inner_symbol_inside_the_theory_interval",
-        "test_binary_detection_is_calibrated_across_40_seeds"], ""),
+        "test_binary_detection_is_calibrated_across_200_seeds"], ""),
     "parameter_estimation.estimator_mc": ("teoría", ["test_estimator_mc_on_the_sample_mean"], ""),
     "parameter_estimation.amplitude_estimation_mc": ("teoría", ["test_amplitude_ml_is_unbiased_and_attains_the_crlb"], ""),
     "trs_digital.simulate_noisy_constellation": ("teoría", [
         "test_noisy_constellation_noise_variance",
         "test_noisy_constellation_noise_variance_for_other_constellations",
         "test_noisy_constellation_phase_jitter_variance_on_8psk"],
-        "alcance: QPSK, 8-PSK, 16-QAM y 64-QAM; jitter sobre 8-PSK; BPSK y BFSK no se contrastan"),
+        "alcance: BPSK, BFSK, QPSK, 8-PSK, 16-QAM y 64-QAM (ruido); jitter solo sobre 8-PSK"),
     "stochastic_processes.generate_ar1_process": ("teoría", ["test_ar1_variance_and_lag1_correlation"], ""),
     "stochastic_processes.generate_ma_process": ("teoría", ["test_ma_and_arma_variance"], ""),
     "stochastic_processes.generate_arma_process": ("teoría", ["test_ma_and_arma_variance"], ""),
@@ -129,13 +141,15 @@ def informe() -> str:
            "distorsionada (decisión por ejes) para mapeo natural, desequilibrio IQ, DC, Rapp, CFO y, con "
            "Gauss-Hermite, jitter de fase; integración en malla girada sobre regiones de Voronoi para 16-APSK "
            "(validada contra el oráculo exacto de 16-QAM); BER de QPSK con estimación LS por pilotos "
-           "(Gauss-Hermite 2-D); BER media Rayleigh/MRC de Proakis (13.4-15); varianzas de AR/MA/ARMA por la "
+           "(Gauss-Hermite 2-D), también sobre canal selectivo; CP corto y CFO estimado con ruido contra "
+           "simulaciones numpy independientes (otra implementación y otro generador; no es forma cerrada); "
+           "varianza del estimador de CFO por CP a primer orden; BER media Rayleigh/MRC de Proakis (13.4-15); varianzas de AR/MA/ARMA por la "
            "respuesta impulsional con `scipy.signal.lfilter`; ruido de dither Δ²/12 + var(d) y, con modelado, "
            "e_q(1 − z⁻¹) (varianza Δ²/2, ρ(1) = −½, DEP 4 sen²(πF)·Δ²/4). Intervalos: Clopper-Pearson exacto "
            "(`scipy.stats.beta`) para proporciones binomiales, normal con la varianza exacta del oráculo "
            "para sumas de errores por símbolo, media entre réplicas cuando hay correlación (pilotos) y χ² "
-           "para varianzas, todos al 99,9 %. Calibración con varias semillas (QPSK, detección binaria, "
-           "OFDM): recuento conjunto en el IC, dispersión χ² entre semillas y PIT aleatorizado uniforme (KS).", "",
+           "para varianzas, todos al 99,9 %. Calibración con varias semillas (QPSK y detección binaria con "
+           "200, OFDM con 100): recuento conjunto en el IC, dispersión χ² entre semillas y PIT aleatorizado uniforme (KS).", "",
            "Defectos encontrados al escribir estas comparaciones (corregidos el 2026-12-20): "
            "`generate_arma_process` normalizaba `a` por `a[0]` pero no `b` (proceso escalado por `a[0]` "
            "cuando `a[0] ≠ 1`); `simulate_diversity_ber` radiaba 2·Es con Alamouti (sin el 1/√2), con lo "
@@ -153,11 +167,13 @@ def informe() -> str:
     lin += ["", "## Qué no está demostrado", "",
             "- Cada comparación usa semillas fijas: el IC dice que ese resultado es compatible con la teoría; "
             "no garantiza que lo sea para toda semilla (con unas 70 comparaciones al 99,9 % se espera un "
-            "falso fallo cada ~15 cambios de semilla). Las pruebas de calibración con 30-40 semillas "
+            "falso fallo cada ~10 cambios de semilla). Las pruebas de calibración con 100-200 semillas "
             "amplían la evidencia a esas semillas, no a todas.",
             "- Solo se contrastan los subcasos nombrados en «Pruebas» y en el alcance de cada fila; las "
-            "combinaciones no citadas (p. ej. deterioros sobre 256-QAM o 16-APSK, pilotos con "
-            "multitrayecto) no tienen comparación con teoría.",
+            "combinaciones no citadas (p. ej. CFO sobre 256-QAM o 16-APSK, 16QAM-OFDM con pilotos) no "
+            "tienen comparación con teoría.",
+            "- Los oráculos de CP corto y de CFO con ruido son simulaciones independientes, no fórmulas: "
+            "un error común a ambas implementaciones (p. ej. del modelo físico) no se detectaría.",
             "- El oráculo de 16-APSK es una integración numérica (malla σ/25, ±7σ) con error relativo "
             "< 0,5 % comprobado sobre 16-QAM; su tolerancia se suma al IC.",
             "- Las fórmulas de referencia suponen los convenios del motor (Es = 1, SNR = Es/N0 por antena o "

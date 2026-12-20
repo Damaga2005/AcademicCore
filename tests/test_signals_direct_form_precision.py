@@ -198,3 +198,63 @@ def test_flag_threshold_is_the_unit_circle():
             near_below += 1
             assert not d.may_be_unstable
     assert near_above >= 1 and near_below >= 1
+
+
+def _random_pole_sets(n_sets=400, seed=2026):
+    """Conjuntos de polos estables sembrados (no Butterworth): 2-24 pares conjugados con
+    radios en [0,6, 0,999] y ángulos en una banda (0, w] de anchura aleatoria (agrupados
+    cuando w es pequeño), con un polo real la mitad de las veces."""
+    g = np.random.default_rng(seed)
+    for _ in range(n_sets):
+        npairs = int(g.integers(2, 25))
+        w = float(g.uniform(0.02, math.pi))
+        r = g.uniform(0.6, 0.999, npairs)
+        th = g.uniform(0.001, w, npairs)
+        poles = [complex(a * math.cos(b), a * math.sin(b)) for a, b in zip(r, th)]
+        poles += [p.conjugate() for p in poles]
+        if g.random() < 0.5:
+            poles.append(complex(float(g.uniform(-0.99, 0.99)), 0.0))
+        yield poles
+
+
+def test_no_realised_instability_is_missed_on_random_pole_sets():
+    """Fuera de la familia Butterworth: 400 conjuntos aleatorios; todo conjunto cuyo
+    polinomio expandido en doble precisión (``coefficients``) tiene raíces con |z| > 1
+    (NumPy) queda avisado."""
+    n = unstable = flagged = 0
+    for poles in _random_pole_sets():
+        d = analyze_direct_form_precision(poles)
+        realised = max(abs(np.roots(d.coefficients))) > 1.0
+        assert not (realised and not d.may_be_unstable), poles
+        n += 1
+        unstable += realised
+        flagged += d.may_be_unstable
+    assert n == 400 and unstable >= 50 and flagged >= unstable
+
+
+def test_coefficient_bound_holds_on_random_pole_sets():
+    """Los coeficientes expandidos por el analizador difieren del producto exacto (mpmath,
+    60 dígitos) de sus propios factores reales como mucho en la cota declarada."""
+    mpmath = pytest.importorskip("mpmath")
+    mpmath.mp.dps = 60
+    for idx, poles in enumerate(_random_pole_sets(n_sets=60, seed=77)):
+        d = analyze_direct_form_precision(poles)
+        exact = [mpmath.mpf(1)]
+        done = []
+        for p in poles:
+            if abs(p.imag) <= 1e-9 * max(1.0, abs(p)):
+                f = [mpmath.mpf(1), -mpmath.mpf(p.real)]
+            elif any(abs(q - p.conjugate()) < 1e-12 for q in done):
+                continue
+            else:
+                # factor tal como se redondea al construirlo (primer polo de cada par); la
+                # cota cubre entonces el error de las convoluciones sucesivas
+                f = [mpmath.mpf(1), mpmath.mpf(-2.0 * p.real), mpmath.mpf(abs(p) ** 2)]
+            done.append(p)
+            out = [mpmath.mpf(0)] * (len(exact) + len(f) - 1)
+            for i, x in enumerate(exact):
+                for j, y in enumerate(f):
+                    out[i + j] += x * y
+            exact = out
+        for c, e, b in zip(d.coefficients, exact, d.coefficient_error_bounds):
+            assert abs(mpmath.mpf(c) - e) <= b, idx

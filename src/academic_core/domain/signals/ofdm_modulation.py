@@ -230,6 +230,8 @@ class OfdmBerResult:
     papr_mean_db: float
     papr_max_db: float
     csi_quality: str
+    #: CFO estimado por el CP (ciclos/muestra); None si no se aplicó CFO.
+    cfo_estimate: Optional[float] = None
 
 
 def simulate_ofdm_ber(
@@ -243,6 +245,7 @@ def simulate_ofdm_ber(
     csi: str = "perfect",
     pilot_spacing: int = 8,
     cfo_norm: float = 0.0,
+    cfo_estimation: str = "noiseless",
 ) -> OfdmBerResult:
     """Cadena OFDM sembrada completa y medida de BER/SER/PAPR.
 
@@ -254,8 +257,13 @@ def simulate_ofdm_ber(
     ``cfo_norm`` (ciclos/muestra) debe cumplir |cfo_norm| < 1/(2·n_sub): fuera de ese
     rango la fase de la correlación CP se pliega y el estimador devuelve otro CFO; antes
     se aceptaba y la BER se disparaba sin aviso (corregido el 2026-12-20, SIG-GAP-04).
-    La estimación se hace antes de sumar el ruido (estimación sin ruido: idealización).
+    ``cfo_estimation``: 'noiseless' (por defecto, histórico) estima el CFO antes de sumar
+    el ruido, una idealización que corrige el CFO exactamente; 'noisy' (añadido el
+    2026-12-20, SIG-GAP-04) suma el ruido antes de estimar, como un receptor real, y el
+    CFO residual produce ICI. El ruido es la misma secuencia en ambos modos.
     """
+    if cfo_estimation not in ("noiseless", "noisy"):
+        raise SignalsError(SignalsStatus.INVALID, "cfo_estimation debe ser 'noiseless' o 'noisy'")
     if cfo_norm != 0.0 and (not math.isfinite(cfo_norm) or abs(cfo_norm) >= 1.0 / (2.0 * n_sub)):
         raise SignalsError(SignalsStatus.INVALID,
                            f"cfo_norm fuera del rango identificable por el CP: |F| < 1/(2·n_sub) = {1.0 / (2.0 * n_sub):.6g}")
@@ -293,13 +301,19 @@ def simulate_ofdm_ber(
     for s_idx in range(n_symbols):
         paprs.append(papr_db(wave[s_idx * block:(s_idx + 1) * block]))
     received_wave = apply_multipath_channel(wave, taps)
+    noise = [complex(rng.gauss(0, math.sqrt(n0 / 2.0)), rng.gauss(0, math.sqrt(n0 / 2.0))) for _ in received_wave]
+    cfo_est: Optional[float] = None
     if cfo_norm != 0.0:
         received_wave = apply_cfo(received_wave, cfo_norm)
-        cfo_est = estimate_ofdm_cfo_cp(received_wave, n_sub, cp_len)
-        received_wave = correct_cfo(received_wave, cfo_est)
-    noisy: List[complex] = []
-    for v in received_wave:
-        noisy.append(v + complex(rng.gauss(0, math.sqrt(n0 / 2.0)), rng.gauss(0, math.sqrt(n0 / 2.0))))
+        if cfo_estimation == "noisy":
+            received_wave = [v + w for v, w in zip(received_wave, noise)]
+            cfo_est = estimate_ofdm_cfo_cp(received_wave, n_sub, cp_len)
+            noisy = correct_cfo(received_wave, cfo_est)
+        else:
+            cfo_est = estimate_ofdm_cfo_cp(received_wave, n_sub, cp_len)
+            received_wave = correct_cfo(received_wave, cfo_est)
+    if cfo_norm == 0.0 or cfo_estimation == "noiseless":
+        noisy = [v + w for v, w in zip(received_wave, noise)]
     freq_symbols = ofdm_demodulate(noisy, n_sub, cp_len)
     H_true = channel_frequency_response(taps, n_sub)
     bit_errors = 0
@@ -336,4 +350,5 @@ def simulate_ofdm_ber(
         papr_mean_db=sum(paprs) / len(paprs) if paprs else 0.0,
         papr_max_db=max(paprs) if paprs else 0.0,
         csi_quality=csi,
+        cfo_estimate=cfo_est,
     )
