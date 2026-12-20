@@ -100,6 +100,47 @@ def friis_temperature(stages: object) -> Decimal:
     return total
 
 
+MAX_FRIIS_FACTOR_STAGES = 64
+
+
+def friis_noise_factor(stages: object) -> Decimal:
+    """Friis cascade in noise-factor form: F = F1 + (F2 − 1)/G1 + (F3 − 1)/(G1·G2) + …
+
+    Each stage is (F_linear >= 1, G_linear > 0), both Decimal, with 1..64
+    stages.  It is the same cascade as ``friis_temperature``, since
+    Te = T0·(F − 1), but at a declared reference T0 rather than per stage.
+    A noiseless stage (F = 1) and passive attenuators (F = L, G = 1/L at T0)
+    are therefore admitted.  ``friis_temperature`` keeps its link-leg budget:
+    8 stages, T > 0.  Added 2026-12-20 (AE-12) as the single cascade engine
+    for CircuitsLab ``rf_sistemas.calc_ruido_rf`` and SignalsLab
+    ``trs_noise_link``.
+    """
+    if not isinstance(stages, (tuple, list)) or len(stages) == 0:
+        raise _fail(ControlStatus.INVALID, "Friis cascade needs 1..64 stages")
+    if len(stages) > MAX_FRIIS_FACTOR_STAGES:
+        raise _fail(ControlStatus.INVALID, "Friis budget exceeded (64 stages max)")
+    ctx = make_context()
+    total = None
+    gain_product = Decimal(1)
+    for stage in stages:
+        if not isinstance(stage, (tuple, list)) or len(stage) != 2:
+            raise _fail(ControlStatus.INVALID, "Friis stage must be (noise_factor, gain)")
+        factor, gain = stage
+        for label, val in (("noise factor", factor), ("gain", gain)):
+            if isinstance(val, bool) or not isinstance(val, Decimal) or not val.is_finite():
+                raise _fail(ControlStatus.INVALID, f"Friis {label} must be finite Decimal (linear)")
+        if factor < 1:
+            raise _fail(ControlStatus.INVALID, "Friis noise factor must be >= 1 (NF >= 0 dB)")
+        if gain <= 0:
+            raise _fail(ControlStatus.INVALID, "Friis gain must be > 0")
+        if total is None:
+            total = factor
+        else:
+            total = ctx.add(total, ctx.divide(ctx.subtract(factor, 1), gain_product))
+        gain_product = ctx.multiply(gain_product, gain)
+    return total
+
+
 def g_over_t_dbk(gain_dbi: Decimal, system_temp_k: object) -> Decimal:
     """G/T = Grx(dBi) - 10*log10(Tsys) (dB/K)."""
     if isinstance(gain_dbi, bool) or not isinstance(gain_dbi, Decimal):

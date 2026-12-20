@@ -331,6 +331,67 @@ La arquitectura documenta ownership compartido y varias convergencias ya realiza
 
    Mutaciones: 10. Al principio sobrevivieron 2: el orden histórico de QPSK, que la prueba leía de la propia tabla, y el empate al par, que las muestras aleatorias nunca tocaban. Se añadieron pruebas independientes y ahora se detectan las 10. Pruebas de frontera y verificador: 53 (48 + 5), todas pasan. Ítem X-07 en el gate; FR-RF y FR-COMMS actualizados. Suite local de SignalsLab (`pytest tests -k "test_signals or test_circuits_trs2"`): 3451 pruebas, 0 fallos, 0 errores, 3 omitidas (2158 s). Gate: CERTIFICADO. Fuera de la suite, `test_e04_explainable_engineering_deep.py::test_e04_z03_security_and_layering` falla antes y después de este cambio porque busca `circuits/dsp/dft.py`, que ya no existe en HEAD (separación S-3); no se toca.
 
+**Ampliación 2026-12-20 (misma rama, verificación local, sin CI). Límites anteriores tratados, incluidos otros Labs por decisión del usuario.**
+
+1. **AE-1, G/T de satcom.**
+   - Se corrige el código, no el docstring, porque la especificación del módulo y la de la función dicen G/T = Grx − Lrx − 10·log10 Tsys. `satcom.link.g_over_t_dbk` resta ahora Lrx.
+   - `tests/test_satcom_friis_gt_contract.py` pasa por el motor el ejemplo de AE-1 en `PENDIENTES_MOTOR_REDISENO_UI.md`: C/N0 = 94,21 / 91,21 / 84,21 dBHz con Lrx = 0 / 3 / 10 dB.
+2. **AE-12, cascada única.**
+   - Nuevo `satcom.noise.friis_noise_factor`, para 1..64 etapas, con F ≥ 1 y G > 0. Lo usan `rf_sistemas.calc_ruido_rf` (CircuitsLab, antes Friis en float) y `trs_noise_link.compute_friis_cascade`. El límite pasa de 8 etapas ruidosas a 64.
+   - FSPL única en `satcom.link.free_space_path_loss_db`, que usan `fspl_db`, `link_problems` y `link_diagram`.
+   - `link_problems` deja de usar `math.comb`; ahora usa un binomial entero exacto. Eso arregla p5037 y p5038 de `test_f8p5_satcom`, que fallaban en HEAD.
+3. **Corrección de la cita anterior.** `execution/linkbudget.py` y `orbital/system_model.py` **no** son duplicados:
+   - el primero es una traza E0 de `statement_link_budget`, con un segundo camino de comprobación deliberado;
+   - el segundo solo consume el margen de enlace.
+   - El verificador lo registra con su huella de código.
+4. **RF.**
+   - El doble stub delega en `circuits.rf_lineas.calc_doble_stub`, que ya existía; la cita anterior decía que no había forma cerrada.
+     - La separación se toma mod λ/2.
+     - λ/4 y los múltiplos de λ/2 se rechazan.
+   - Los atenuadores T y π delegan en el nuevo motor canónico `circuits.rf.attenuators.resistive_pad`, Decimal con un límite exacto en 0 dB.
+   - La sección de línea delega en `rf.networks.line_abcd`.
+5. **Barrido del stub.**
+   - Ahora es una red real de dos puertas: stub, línea y la S generalizada de Kurokawa (`rf.sparams.abcd_to_s_generalized` / `s_generalized_to_abcd`), con referencias Z0 | Z_L.
+   - Se validó contra Frickey (1994), contra `abcd_to_s` con referencias iguales y con la ida y vuelta.
+   - `SMatrix` lleva `z0_port2` y `renormalized()`.
+   - La exportación Touchstone renormaliza a R_ref. Antes etiquetaba mal las matrices de referencia mixta.
+6. **Precisión float ↔ Decimal.**
+   - La entrada es exacta, `Decimal(float)`. Antes era `Decimal(repr)`, que movía la entrada hasta 0,5 ulp y que, amplificado por el número de condición, daba 436 ulp en Q y 453 ulp en Zin.
+   - `tests/test_signals_boundary_precision.py` mide ≤ 1 ulp frente a mpmath a 80 dígitos, en 400 entradas sembradas por operación: Γ, VSWR/RL/ML, Zin, FSPL, Friis y Q en [0, 30]. Incluye la VSWR mal condicionada.
+   - `UNIT_GAMMA_TOL` baja de 1e-12 a 8ε, porque antes informaba como ∞ VSWR finitas de hasta unos 2e12.
+7. **Punto fijo.**
+   - Hay oráculos independientes en `tests/test_signals_fixed_point_oracles.py`: Fraction exacta, casts de numpy int8/16/32 e `iinfo`, patrón de bits con `int.to_bytes`, `numpy.clip` y `numpy.convolve` int64.
+   - Encontraron dos defectos, ya corregidos:
+     - `nearest_away` usaba floor(v + 0.5) en float: −0,49999999999999994 daba −1, y 4503599627370495,5 en Q.1 daba un código erróneo;
+     - NaN e ±inf no se rechazaban.
+   - El redondeo es ahora exacto, con Fraction.
+8. **Verificador.**
+   - Cada DELEGA debe justificar, con motivo, toda llamada math/cmath/numpy no trivial de su cuerpo directo. Hay 6 justificadas: conversión dB→Np, guarda del doble stub, geometría APSK y σ del ojo.
+   - Huellas nuevas en los módulos frontera: `Decimal(repr/str)`, Γ propia, √(1 − |Γ|²) y tan/cosh/sinh de línea. La serialización Touchstone está permitida con motivo.
+   - Los otros Labs se verifican con huella de código obligatoria.
+   - La prueba de no vacuidad detectó una regex de Γ que no podía coincidir, y se corrigió.
+   - Inventario: 71 nombres, de los que 43 son DELEGA, 13 PROPIO y 15 DATOS. Problemas: 0.
+9. **Mutaciones.** Se probaron 27 mutantes efectivos sobre el código nuevo o cambiado (un 28.º no cambiaba el fichero y no cuenta). Se detectan 25.
+   - Uno de los que sobrevivieron al principio, el producto de ganancias de Friis, no tenía prueba. Se añadió y ahora se detecta.
+   - Quedan 2 mutantes **equivalentes** sin detectar:
+     - `min` → `max` en `_binomial`, porque C(n, k) = C(n, n − k);
+     - 2√R → √R en las ondas, porque el factor común 1/2 se cancela en S = b/a.
+   - El mutante que quita √R sí se detecta.
+
+**Sigue sin demostrar (límites, no éxitos):**
+- **Precisión.** ≤ 1 ulp es una medida en muestras sembradas, no una cota demostrada para toda entrada.
+  - |Γ| a menos de 8 ulp de 1 se informa como reflexión total.
+  - `trs_digital`, con el coseno alzado y la eficiencia espectral, convierte todavía con `Decimal(str)` hacia comms. Está fuera del inventario RF y no se ha tocado.
+- **Punto fijo.** DL-20 no existe, así que no hay contraste con un segundo motor del proyecto ni con HDL. Los oráculos cubren entradas sembradas y bordes nombrados.
+- **Motores nuevos.** `rf.attenuators` y la S generalizada se validan con fórmulas cerradas, Frickey y análisis de circuito, no con problemas oficiales resueltos (regla 11).
+- **Pantalla Balance de enlace.** No se ha vuelto a inspeccionar a mano tras AE-1.
+- **DELEGA.** El análisis mira las llamadas del cuerpo directo, no los operadores ni los helpers privados.
+- **Búsqueda de huellas.** Sigue detectando solo patrones conocidos.
+- **CI.** Resultados solo locales: la CI está bloqueada por la facturación de GitHub.
+- **Prueba previa ajena.** `test_e04_explainable_engineering_deep.py::test_e04_z03_security_and_layering` sigue fallando por `circuits/dsp/dft.py`, ausente desde S-3; no se toca.
+
+<details><summary>Límites tal como se registraron al cerrar SIG-GAP-07 (histórico, sustituido por la ampliación)</summary>
+
 **Sigue sin demostrar (límites, no éxitos):**
 - **Otros Labs (no unificados).** Son duplicidades de otros Labs y requieren su propio alcance:
   - la calculadora `rf_sistemas.calc_ruido_rf` de CircuitsLab;
@@ -343,6 +404,8 @@ La arquitectura documenta ownership compartido y varias convergencias ya realiza
 - **Búsqueda de huellas.** Sólo detecta patrones conocidos.
 - **DELEGA.** La clasificación comprueba que el motor canónico se alcanza, no que toda la aritmética pase por él.
 - **CI.** Resultados solo locales: la CI está bloqueada por la facturación de GitHub.
+
+</details>
 
 ## 3. Correcciones de esta rama que no deben volver a figurar como pendientes
 
@@ -380,7 +443,7 @@ Comandos y recuentos en [SIGNALS_RENDERER_AUDIT.md](SIGNALS_RENDERER_AUDIT.md) �
 2. SIG-GAP-03: sin residuales de implementación; queda la revisión visual por un usuario humano (SIGNALS_UI_TABS.md §5).
 3. SIG-GAP-04: cerrado dentro del alcance declarado (ver su sección: límites restantes). SIG-GAP-05: cerrado dentro del alcance declarado (ver su sección: límites restantes).
 4. SIG-GAP-06: cerrado dentro del alcance declarado (perfiles en SIGNALS_MEDIA_PROFILES.md; ver su sección: límites restantes).
-5. SIG-GAP-07: cerrado dentro de SignalsLab (inventario en SIGNALS_LAB_BOUNDARIES.md); quedan las duplicidades de otros Labs (rf_sistemas, execution/linkbudget, orbital/system_model, AE-12) y la discrepancia G/T de satcom, que corresponden a sus Labs.
+5. SIG-GAP-07: cerrado (inventario en SIGNALS_LAB_BOUNDARIES.md). Ampliación 2026-12-20: AE-1 (G/T con Lrx) y AE-12 (cascada única `friis_noise_factor`) resueltos; execution/linkbudget y orbital/system_model revisados, no son duplicados; doble stub, atenuadores y barrido de dos puertas delegados; quedan los límites listados en la sección (precisión medida y no demostrada, DL-20 inexistente, sin CI).
 
 ## 5. Regla de estado
 

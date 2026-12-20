@@ -811,7 +811,7 @@ Pantallas del rediseño:
 
 | Id | Tipo | Punto | Estado |
 |---|---|---|---|
-| AE-1 | Fallo del motor | C/N₀ y G/T no restan L_rx | pendiente |
+| AE-1 | Fallo del motor | C/N₀ y G/T no restan L_rx | resuelto (2026-12-20) |
 | AE-2 | Falta | Propagar la órbita en el tiempo | pendiente |
 | AE-3 | Falta | Órbita desde a y e o desde el periodo | pendiente |
 | AE-4 | Falta | Maniobras: Hohmann, cambio de plano y cohete | pendiente |
@@ -822,7 +822,7 @@ Pantallas del rediseño:
 | AE-9 | Falta | Balance con plato, NF y cascada | pendiente |
 | AE-10 | Falta | Pasos del balance de enlace (traza E0) | pendiente |
 | AE-11 | Existe · falta conectarlo | Servicio de aplicación aeroespacial | pendiente |
-| AE-12 | Existe · falta conectarlo | Unificar los tres balances de enlace | pendiente |
+| AE-12 | Existe · falta conectarlo | Unificar los tres balances de enlace | resuelto (2026-12-20) |
 | AE-13 | Fuera del alcance de esta fase | Lluvia, gases y ruido de cielo según la UIT | pendiente |
 | AE-14 | Validar | Validar con problemas resueltos oficiales | pendiente |
 
@@ -831,7 +831,7 @@ Pantallas del rediseño:
 - **Tipo:** Fallo del motor
 - **Qué hay que hacer:** satcom.link.g_over_t_dbk llama a la G/T de noise.py sin restar lrx_db, aunque el docstring del módulo y de la función dicen G/T = Grx − Lrx − 10log Tsys. received_power_dbw sí resta Lrx, así que C/N₀ ≠ C − N₀ cuando Lrx > 0. Los tests de satcom solo usan lrx_db = 0, por eso no lo detectan. Arreglar y añadir un test con Lrx ≠ 0 (C/N₀ debe bajar dB a dB con Lrx).
 - **Evidencia / dónde:** src/academic_core/domain/circuits/satcom/link.py:217-221. Ejemplo: Ptx 100 W, Gtx 34 dBi, Ltx 1 dB, 12 GHz, 38 000 km, Grx 40 dBi, Tsys 150 K: con Lrx = 0, 3 y 10 dB el motor da C/N₀ = 94,21 dBHz las tres veces, mientras que C − N₀ = 94,21 / 91,21 / 84,21. Pantalla Balance de enlace: con el ejemplo por defecto (Lrx 0,5 dB) G/T, C/N₀ y Eb/N₀ difieren 0,5 dB del motor, y el C/N₀ total del transpondedor 0,29 dB.
-- **Estado:** pendiente
+- **Estado:** resuelto el 2026-12-20 (rama `claude/modest-heisenberg-2ash32`, verificación local, sin CI). Se corrige el código, no el docstring, porque la especificación del módulo y la de la función dicen G/T = Grx − Lrx − 10·log10 Tsys: `g_over_t_dbk` resta ahora `leg.lrx_db`. `tests/test_satcom_friis_gt_contract.py` pasa el ejemplo de arriba por el motor y obtiene C/N₀ = 94,21 / 91,21 / 84,21 dBHz con Lrx = 0 / 3 / 10 dB, igual a la forma cerrada y a C − N₀. No se ha vuelto a inspeccionar a mano la pantalla Balance de enlace.
 
 #### AE-2 · Propagar la órbita en el tiempo
 
@@ -908,7 +908,16 @@ Pantallas del rediseño:
 - **Tipo:** Existe · falta conectarlo
 - **Qué hay que hacer:** Hay tres implementaciones de balance o cascada de ruido: satcom (Decimal), signals/trs_noise_link.py (float: compute_friis_cascade, compute_link_budget, compute_free_space_path_loss) y circuits/rf_sistemas.calc_ruido_rf (etapas con NF). Decidir cuál es la canónica y que las otras la reutilicen, comprobando que dan lo mismo.
 - **Evidencia / dónde:** src/academic_core/domain/signals/trs_noise_link.py:73-172; src/academic_core/domain/circuits/circuits/rf_sistemas.py:274.
-- **Estado:** pendiente
+- **Estado:** resuelto el 2026-12-20 (verificación local, sin CI). La canónica es satcom, que es Decimal.
+  - Hay un único motor de cascada en forma de factor de ruido: `satcom.noise.friis_noise_factor`, para 1..64 etapas, con F ≥ 1 y G > 0. Lo usan `rf_sistemas.calc_ruido_rf`, que antes tenía su Friis en float, y `trs_noise_link.compute_friis_cascade`.
+  - La FSPL única es `satcom.link.free_space_path_loss_db`. La usan `fspl_db`, `link_problems` y `link_diagram`.
+  - `trs_noise_link` delega además EIRP, Prx, G/T y kTB desde SIG-GAP-07.
+  - Pruebas:
+    - `tests/test_satcom_friis_gt_contract.py`: `friis_noise_factor` frente a `friis_temperature` y frente a la forma cerrada, a 60 dígitos; comprobación AST de que `rf_sistemas` usa el motor; sello VERIFICADO.
+    - `tests/test_signals_lab_boundaries.py`: contraste de Signals, satcom y `rf_sistemas`.
+  - Revisados y **no** duplicados:
+    - `execution/linkbudget.py` es una traza E0 de `link_problems.statement_link_budget`, con un segundo camino de comprobación deliberado;
+    - `orbital/system_model.py` solo consume el margen del enlace.
 
 #### AE-13 · Lluvia, gases y ruido de cielo según la UIT
 

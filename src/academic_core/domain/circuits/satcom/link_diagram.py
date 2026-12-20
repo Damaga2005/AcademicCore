@@ -203,8 +203,9 @@ def _delta(b: Block, ctx) -> Decimal:
         if d <= 0 or f <= 0:
             raise _fail(ControlStatus.INVALID, f"{b.id}: distancia y frecuencia > 0")
         lam = wavelength_m(ctx.multiply(f, _GHZ))
-        return ctx.minus(ctx.multiply(20, ctx.log10(ctx.divide(ctx.multiply(ctx.multiply(4, decimal_pi()),
-                                                                            ctx.multiply(d, _KM)), lam))))
+        from academic_core.domain.circuits.satcom.link import free_space_path_loss_db
+
+        return ctx.minus(free_space_path_loss_db(ctx.multiply(d, _KM), lam))  # canonical kernel (AE-12)
     if b.kind == "rx_antenna_aperture":
         a = _dec(p.get("area_m2"), f"{b.id}.area_m2")
         f = _dec(p.get("frequency_ghz"), f"{b.id}.frequency_ghz")

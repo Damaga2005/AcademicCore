@@ -10,6 +10,7 @@ from academic_core.domain.circuits.circuits.touchstone import (
     escribe_touchstone,
     lee_touchstone,
 )
+from academic_core.domain.circuits.math import DecimalComplex as _DC
 from academic_core.domain.circuits.rf import lines as _rf_lines
 from academic_core.domain.signals.s_parameters import (
     SMatrix,
@@ -108,17 +109,32 @@ def simulate_stub_matched_network(
     topology: str = "shunt",
     stub_type: str = "short",
 ) -> SParameterSweep:
-    """Simulate complete broadband frequency response of single-stub matched network.
+    """Broadband S-parameters of the single-stub matching network, as a true two-port.
 
-    SIG-GAP-07: the line section and the stub are solved by Circuits'
-    canonical ``rf.lines`` (Decimal) with tagged open/short loads.  The old
-    float solver replaced poles with 1e9 sentinels and Γ = 1 fallbacks.
-    Now an open circuit at the node (stub or parallel resonance) gives
-    Γ = +1 exactly, and a short circuit gives Γ = −1 exactly.  What stays
-    SignalsLab-specific is the presentation model of the sweep: the network
-    is lossless, so S21 = S12 = sqrt(1 − |Γ|²) (real phase, not modelled),
-    and S22 = S11.
+    SIG-GAP-07: the network (stub at the node, then the line section d to the
+    load) is built from Circuits' canonical engine:
+    * the stub is ``rf.lines.input_impedance`` with a tagged short/open load;
+    * the line section is ``rf.networks.line_abcd``;
+    * the cascade is ``rf.networks.cascade_abcd``;
+    * ``rf.sparams.abcd_to_s_generalized`` converts it with Kurokawa
+      references Z0 at port 1 (generator) and Z_L at port 2 (load).
+
+    Hence S11 is exactly the input reflection of the network terminated in
+    Z_L, |S21|² is the transducer gain, and S12 and S22 are the network's own
+    values.  The old presentation model (S21 = sqrt(1 − |Γ|²) with real phase,
+    S22 = S11, 1e9 sentinels) is gone.  Each matrix carries
+    ``z0_port2 = Z_L``.  ``export_touchstone_s2p`` renormalises to a single
+    reference, giving the matching network's file.
+
+    Exact limits, without sentinels:
+    * a stub that presents an exact short in shunt (or an exact open in
+      series) cuts the path, so S21 = S12 = 0 and S11 = −1 (or +1);
+    * S22 is then the line section terminated in that short or open, seen
+      from Z_L.
     """
+    from academic_core.domain.circuits.rf import networks as _rf_net
+    from academic_core.domain.circuits.rf import sparams as _rf_sp
+
     if isinstance(n_points, bool) or not isinstance(n_points, int) or n_points < 2:
         raise ValueError("n_points must be an integer >= 2")
     if topology not in ("shunt", "series"):
@@ -128,51 +144,54 @@ def simulate_stub_matched_network(
     for name, v in (("f_start_hz", f_start_hz), ("f_stop_hz", f_stop_hz), ("vp", vp), ("z0", z0)):
         if not (isinstance(v, (int, float)) and math.isfinite(v) and v > 0):
             raise ValueError(f"{name} must be finite and > 0")
+    zl = complex(z_load)
+    if not (math.isfinite(zl.real) and math.isfinite(zl.imag)) or zl.real <= 0:
+        raise ValueError("z_load must be finite with Re{Z_L} > 0 (power-wave reference at port 2)")
     step = (f_stop_hz - f_start_hz) / (n_points - 1)
     freqs: List[float] = [f_start_hz + i * step for i in range(n_points)]
     matrices: List[SMatrix] = []
 
-    z0_dc = _dc(z0)
-    load = _rf_lines.load_impedance(_dc(z_load))
+    z0_dc, zl_dc = _dc(z0), _dc(zl)
+    one, zero = _DC.one(), _DC.zero()
     stub_load = _rf_lines.load_short() if stub_type == "short" else _rf_lines.load_open()
 
-    def _zin(length_m: float, f: float, end_load):
+    def _line(length_m: float, f: float):
         beta = calculate_propagation_constant(f_hz=f, vp=vp).imag
-        line = _rf_lines.LineZGamma(z0_dc, _rf_lines.PropagationConstant(Decimal(0), Decimal(repr(beta))),
-                                    Decimal(repr(float(length_m))))
-        res = _rf_lines.input_impedance(line, end_load)
+        return _rf_lines.LineZGamma(z0_dc, _rf_lines.PropagationConstant(Decimal(0), Decimal(float(beta))),
+                                    Decimal(float(length_m)))
+
+    def _kurokawa_reflection(load, zref):
+        # Γ of a one-port seen from a Kurokawa reference zref: (Z − zref*)/(Z + zref)
+        res = _rf_lines.input_impedance(load[0], load[1]) if isinstance(load, tuple) else load
+        if res.status == "INFINITE":
+            return 1 + 0j
         if res.status == "SINGULAR":
-            raise ZeroDivisionError("canonical rf.lines: singular input impedance")
-        return None if res.status == "INFINITE" else res.value  # None = open circuit
+            raise ZeroDivisionError("canonical rf.lines: singular impedance")
+        z = res.value
+        return _cx((z - zref.conjugate()) / (z + zref))
 
     for f in freqs:
-        z_line = _zin(solution.distance_m, f, load)
-        z_stub = _zin(solution.stub_length_m, f, stub_load)
+        stub = _rf_lines.input_impedance(_line(solution.stub_length_m, f), stub_load)
+        if stub.status == "SINGULAR":
+            raise ZeroDivisionError("canonical rf.lines: singular stub impedance")
+        line = _line(solution.distance_m, f)
+        cut_short = topology == "shunt" and stub.status == "FINITE" and stub.value.is_zero_exact()
+        cut_open = topology == "series" and stub.status == "INFINITE"
+        if cut_short or cut_open:
+            end = _rf_lines.load_short() if cut_short else _rf_lines.load_open()
+            s22 = _kurokawa_reflection((line, end), zl_dc)
+            g1 = -1 + 0j if cut_short else 1 + 0j
+            matrices.append(SMatrix(s11=g1, s21=0j, s12=0j, s22=s22, z0=z0, z0_port2=zl))
+            continue
         if topology == "shunt":
-            if z_line is None or z_stub is None:
-                z_in = z_stub if z_line is None else z_line
-            else:
-                den = z_line + z_stub
-                z_in = None if den.is_zero_exact() else (z_line * z_stub) / den
+            y = zero if stub.status == "INFINITE" else one / stub.value
+            element = _rf_net.make_abcd(one, zero, y, one)
         else:
-            z_in = None if (z_line is None or z_stub is None) else z_line + z_stub
-        node = _rf_lines.load_open() if z_in is None else _rf_lines.load_impedance(z_in)
-        res = _rf_lines.reflection_coefficient(node, z0_dc)
-        if res.status != "FINITE":
-            raise ZeroDivisionError("canonical rf.lines: singular reflection coefficient")
-        gamma_in = _cx(res.value)
-
-        p_trans = 1.0 - abs(gamma_in) ** 2
-        s21_eff = complex(math.sqrt(p_trans), 0.0) if p_trans > 0 else 0j
-
-        mat = SMatrix(
-            s11=gamma_in,
-            s21=s21_eff,
-            s12=s21_eff,
-            s22=gamma_in,
-            z0=z0,
-        )
-        matrices.append(mat)
+            element = _rf_net.make_abcd(one, stub.value, zero, one)
+        network = _rf_net.cascade_abcd((element, _rf_net.line_abcd(line)))
+        gs = _rf_sp.abcd_to_s_generalized(network, z0_dc, zl_dc)
+        matrices.append(SMatrix(s11=_cx(gs.s11), s21=_cx(gs.s21), s12=_cx(gs.s12), s22=_cx(gs.s22),
+                                z0=z0, z0_port2=zl))
 
     return SParameterSweep(frequencies_hz=freqs, s_matrices=matrices)
 
@@ -226,9 +245,18 @@ def export_touchstone_s2p(
     if not sweep.frequencies_hz or len(sweep.frequencies_hz) != len(sweep.s_matrices):
         raise ValueError("El barrido necesita frecuencias y matrices alineados no vacios.")
     r_d = Decimal(str(r_ref))
+    # SIG-GAP-07: Touchstone v1 has one real reference for every port.
+    # Matrices at another Z0, or with a per-port reference such as the stub
+    # sweep (port 2 = Z_L), are renormalised to r_ref by the canonical engine.
+    # Before, the file was labelled R r_ref whatever the matrices' reference was.
+    norm = [m if (not m.mixed_reference and float(m.z0) == float(r_ref)) else m.renormalized(float(r_ref))
+            for m in sweep.s_matrices]
+    def _txt(z: complex) -> _DC:  # serialisation: shortest round-trip text, not a computation
+        return _DC(Decimal(repr(z.real)), Decimal(repr(z.imag)))
+
     matrices = tuple(
-        ((_dc(m.s11), _dc(m.s12)), (_dc(m.s21), _dc(m.s22)))
-        for m in sweep.s_matrices
+        ((_txt(m.s11), _txt(m.s12)), (_txt(m.s21), _txt(m.s22)))
+        for m in norm
     )
     red = RedTouchstone(
         puertos=2,

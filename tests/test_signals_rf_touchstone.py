@@ -441,6 +441,12 @@ def test_touchstone_export_and_parse_roundtrip():
         solution=rep.solutions[0],
     )
 
+    # SIG-GAP-07: the sweep is referred to Z0 at port 1 and Z_L at port 2; a
+    # Touchstone v1 file has one reference, so it holds the matching network
+    # renormalised to 50 ohm on both ports (canonical rf.sparams).
+    assert all(m.mixed_reference for m in sweep_orig.s_matrices)
+    file_ref = [m.renormalized(50.0) for m in sweep_orig.s_matrices]
+
     # 1. DB format roundtrip
     s2p_db = export_touchstone_s2p(sweep_orig, freq_unit="GHZ", format_type="DB", r_ref=50.0)
     assert "# GHZ S DB R 50.0" in s2p_db
@@ -448,7 +454,7 @@ def test_touchstone_export_and_parse_roundtrip():
     assert len(parsed_db.frequencies_hz) == len(sweep_orig.frequencies_hz)
     for orig_f, parsed_f in zip(sweep_orig.frequencies_hz, parsed_db.frequencies_hz):
         assert parsed_f == pytest.approx(orig_f, rel=1e-5)
-    for m_orig, m_parsed in zip(sweep_orig.s_matrices, parsed_db.s_matrices):
+    for m_orig, m_parsed in zip(file_ref, parsed_db.s_matrices):
         assert abs(m_parsed.s11) == pytest.approx(abs(m_orig.s11), abs=1e-5)
         assert abs(m_parsed.s21) == pytest.approx(abs(m_orig.s21), abs=1e-5)
 
@@ -456,7 +462,7 @@ def test_touchstone_export_and_parse_roundtrip():
     s2p_ri = export_touchstone_s2p(sweep_orig, freq_unit="MHZ", format_type="RI", r_ref=50.0)
     assert "# MHZ S RI R 50.0" in s2p_ri
     parsed_ri = parse_touchstone_s2p(s2p_ri)
-    for m_orig, m_parsed in zip(sweep_orig.s_matrices, parsed_ri.s_matrices):
+    for m_orig, m_parsed in zip(file_ref, parsed_ri.s_matrices):
         assert m_parsed.s11.real == pytest.approx(m_orig.s11.real, abs=1e-4)
         assert m_parsed.s11.imag == pytest.approx(m_orig.s11.imag, abs=1e-4)
 
@@ -464,7 +470,7 @@ def test_touchstone_export_and_parse_roundtrip():
     s2p_ma = export_touchstone_s2p(sweep_orig, freq_unit="HZ", format_type="MA", r_ref=50.0)
     assert "# HZ S MA R 50.0" in s2p_ma
     parsed_ma = parse_touchstone_s2p(s2p_ma)
-    for m_orig, m_parsed in zip(sweep_orig.s_matrices, parsed_ma.s_matrices):
+    for m_orig, m_parsed in zip(file_ref, parsed_ma.s_matrices):
         assert abs(m_parsed.s11) == pytest.approx(abs(m_orig.s11), abs=1e-5)
 
 

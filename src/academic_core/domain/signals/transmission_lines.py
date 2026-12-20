@@ -19,6 +19,7 @@ Antes se devolvian 999, 120 dB, 40 dB, 1e9 ohm y Gamma = 1.
 from __future__ import annotations
 import cmath
 import math
+import sys
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import List, Tuple
@@ -31,12 +32,16 @@ from academic_core.domain.circuits.rf import matching as _rf_matching
 from academic_core.domain.circuits.rf import primitives as _rf_primitives
 from academic_core.domain.circuits.rf import smith as _rf_smith
 
-#: |1 - |Gamma|| below this is total reflection (float inputs cannot resolve more)
-UNIT_GAMMA_TOL = 1e-12
+#: |1 - |Gamma|| at or below this is total reflection.  It is 8 machine epsilons,
+#: the rounding of |Γ| for a reactive load computed in float (a few ulp).  It
+#: was 1e-12 (~4500 ulp) until 2026-12-20, which reported finite VSWR up to
+#: ~2e12 as inf (found by tests/test_signals_boundary_precision.py).
+UNIT_GAMMA_TOL = 8 * sys.float_info.epsilon
 
 
 def _d(x: float) -> Decimal:
-    return Decimal(repr(float(x)))
+    # exact binary value of the float (Decimal(repr(x)) would move it by up to 0.5 ulp)
+    return Decimal(float(x))
 
 
 def _dc(z: complex) -> DecimalComplex:
@@ -510,107 +515,66 @@ def solve_double_stub_matching(
     spacing_lambda: float = 0.375,  # 3*lambda/8 standard
     stub_type: str = "short",
 ) -> DoubleStubReport:
-    """Solve analytical double-stub impedance matching.
+    """Double-stub matching delegated to CircuitsLab ``rf_lineas.calc_doble_stub``.
 
-    Spacing d12 is fixed (typically 3*lambda/8 or lambda/8).
-    Returns stub lengths l1 and l2 in fractions of lambda.
+    The canonical engine is Decimal, gives both branches and verifies each
+    solution by an exact cascade.  The adapter keeps the historic report:
+    lengths l1, l2 in λ for the requested stub type, ordered by the first
+    stub's susceptance (ascending), and the forbidden conductance 1/sin²(βd).
+    It used to be a float solver of its own (SIG-GAP-07, 2026-12-20).
+
+    Domain:
+    * the spacing is taken modulo λ/2, since the closed form depends on
+      tan(βd);
+    * d ≡ 0 or λ/4 (mod λ/2) is rejected;
+    * a short load (Z_L = 0, infinite conductance) is reported as not
+      matchable;
+    * Re{Z_L} <= 0 is rejected.
     """
+    from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+    from academic_core.domain.circuits.circuits.rf_lineas import calc_doble_stub
+
     if z0 <= 0.0 or f_hz <= 0.0 or vp <= 0.0:
         raise ValueError("Parameters must be strictly positive.")
     if stub_type not in ("short", "open"):
         raise ValueError("stub_type must be 'short' or 'open'")
     if not math.isfinite(spacing_lambda) or spacing_lambda <= 0.0:
         raise ValueError("spacing_lambda must be finite and > 0")
-    if math.sin(2.0 * math.pi * spacing_lambda) ** 2 <= 1e-9:
-        # d = n·λ/2: both stubs sit at the same admittance, so the
-        # problem degenerates (sin θ = 0 in the closed form).
+    d_mod = _d(spacing_lambda) % Decimal("0.5")
+    if d_mod == 0 or math.sin(2.0 * math.pi * float(d_mod)) ** 2 <= 1e-9:
+        # d = n·λ/2: both stubs sit at the same admittance (sin θ = 0).
         raise ValueError("double-stub spacing must not be a multiple of lambda/2")
-
-    # Normalized load admittance.  SIG-GAP-07: a short load (Z_L = 0) has
-    # infinite conductance and is therefore not matchable; this used to be
-    # reached through a 1e9 sentinel.
-    z_norm = complex(z_load) / z0
-    if z_norm == 0:
-        g_l, b_l = math.inf, 0.0
-    else:
-        y_load = 1.0 / z_norm
-        g_l = y_load.real
-        b_l = y_load.imag
-
-    # For spacing d, forbidden region in conductance:
-    # g_L > 1 / sin^2(beta * d)
-    theta = 2.0 * math.pi * spacing_lambda
-    sin_theta = math.sin(theta)
-    cos_theta = math.cos(theta)
-    sin2 = sin_theta ** 2
-    g_limit = 1.0 / sin2 if sin2 > 1e-9 else float("inf")
-
-    if g_l > g_limit:
-        return DoubleStubReport(
-            z_load=z_load,
-            z0=z0,
-            frequency_hz=f_hz,
-            spacing_lambda=spacing_lambda,
-            stub_type=stub_type,
-            is_matchable=False,
-            forbidden_conductance_limit=g_limit,
-            solutions=[],
-        )
-
-    if z_load.real <= 1e-9:
+    z = complex(z_load)
+    if not (math.isfinite(z.real) and math.isfinite(z.imag)):
+        raise ValueError("z_load must be finite")
+    if z == 0:
+        return DoubleStubReport(z_load=z_load, z0=z0, frequency_hz=f_hz, spacing_lambda=spacing_lambda,
+                                stub_type=stub_type, is_matchable=False,
+                                forbidden_conductance_limit=1.0 / math.sin(2.0 * math.pi * float(d_mod)) ** 2,
+                                solutions=[])
+    if z.real <= 0.0:
         raise ValueError(
-            f"Load impedance Re{{Z_L}} = {z_load.real:.4f} must be strictly positive (passive load with dissipation) for double-stub matching."
+            f"Load impedance Re{{Z_L}} = {z.real:.4f} must be strictly positive (passive load with dissipation) for double-stub matching."
         )
-
-    # Standard analytical solution (Pozar Microwave Engineering Eq 5.16-5.17)
-    # y1 = g_L + j*(b_L + b1)
-    # After distance d: Re{y2} = 1
-    # Solves for b1:
-    radicand = max(0.0, g_l * (1.0 - g_l * sin2))
-    term = math.sqrt(radicand)
-    # Two values of b1:
-    b1_sol = [
-        -b_l + (cos_theta - term) / sin_theta,
-        -b_l + (cos_theta + term) / sin_theta,
-    ]
-
-    sols: List[Tuple[float, float]] = []
-    for b1 in b1_sol:
-        # Then calculate b2 from matching condition at stub 2
-        y1 = complex(g_l, b_l + b1)
-        # Transform y1 across line of length d:
-        # y2 = (y1 + j*tan(theta)) / (1 + j*y1*tan(theta))
-        tan_th = math.tan(theta)
-        num = y1 + complex(0.0, tan_th)
-        den = 1.0 + complex(0.0, tan_th) * y1
-        y2 = num / den  # den != 0: Im(den) = tan(θ)·g_L with g_L > 0, θ ≠ nπ
-        b2 = -y2.imag
-
-        # Convert b1 and b2 to stub lengths l1 and l2
-        def b_to_l(b_val: float) -> float:
-            if stub_type == "short":
-                # y_stub = -j*cot(beta*l) = j*b_val => tan(beta*l) = -1/b_val
-                beta_l = math.atan(-1.0 / b_val) if abs(b_val) > 1e-9 else math.pi / 2.0
-            else:
-                # y_stub = j*tan(beta*l) = j*b_val => tan(beta*l) = b_val
-                beta_l = math.atan(b_val)
-            if beta_l < 0.0:
-                beta_l += math.pi
-            return (beta_l / (2.0 * math.pi)) % 0.5
-
-        l1 = b_to_l(b1)
-        l2 = b_to_l(b2)
-        sols.append((l1, l2))
-
+    sign = "+" if z.imag >= 0 else "-"
+    zl_txt = f"{_d(z.real)}{sign}{_d(abs(z.imag))}j"
+    try:
+        res = calc_doble_stub(zl_txt, f"{_d(z0)} ohm", str(d_mod))
+    except EntradaInvalida as exc:
+        raise ValueError(str(exc)) from exc
+    out = res.valor
+    kind = "corto" if stub_type == "short" else "abierto"
+    sols = sorted(((s["bs1"], float(s["l1"]), float(s["l2"])) for s in out["soluciones"] if s["tipo"] == kind),
+                  key=lambda t: t[0])
     return DoubleStubReport(
         z_load=z_load,
         z0=z0,
         frequency_hz=f_hz,
         spacing_lambda=spacing_lambda,
         stub_type=stub_type,
-        is_matchable=True,
-        forbidden_conductance_limit=g_limit,
-        solutions=sols,
+        is_matchable=not out["zona_prohibida"],
+        forbidden_conductance_limit=float(out["g_max"]),
+        solutions=[(l1, l2) for _, l1, l2 in sols],
     )
 
 

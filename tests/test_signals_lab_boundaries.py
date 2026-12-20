@@ -44,7 +44,7 @@ C0 = 299792458.0
 
 
 def D(x):
-    return Decimal(repr(float(x)))
+    return Decimal(float(x))  # exact binary value, as the adapters convert
 
 
 def DC(z):
@@ -265,6 +265,9 @@ def test_friis_three_way_signals_satcom_rf_sistemas(chain):
     assert rep.cascade_equivalent_temp_k == pytest.approx(float(circ["Te"]), rel=1e-12)
     assert rep.cascade_noise_figure_db == pytest.approx(float(circ["NF"]), rel=1e-12)
     assert sum(10 ** (c / 10) for c in rep.stage_contributions_db) == pytest.approx(rep.cascade_noise_factor, rel=1e-12)
+    gains = [10 ** (g / 10) for _, g, _ in chain]
+    assert rep.total_gain_linear == pytest.approx(math.prod(gains), rel=1e-14)
+    assert rep.total_gain_db == pytest.approx(sum(g for _, g, _ in chain), abs=1e-12)
 
 
 def test_friis_noiseless_stage_folding_is_exact():
@@ -276,8 +279,14 @@ def test_friis_noiseless_stage_folding_is_exact():
 
 
 def test_friis_canonical_limits_are_enforced():
+    chain = [StageNoise(str(k), 10.0, 3.0) for k in range(12)]  # > 8 stages: factor form admits them
+    f = 10 ** 0.3
+    expect = sum((f - (1 if k else 0)) / 10 ** k for k in range(12))
+    assert compute_friis_cascade(chain).cascade_noise_factor == pytest.approx(expect, rel=1e-14)
     with pytest.raises(ValueError):
-        compute_friis_cascade([StageNoise(str(k), 10.0, 3.0) for k in range(9)])  # > 8 noisy stages
+        compute_friis_cascade([StageNoise(str(k), 10.0, 3.0) for k in range(65)])  # > 64 stages
+    with pytest.raises(ValueError):
+        compute_friis_cascade([StageNoise("bad", 10.0, -1.0)])  # NF < 0 dB
 
 
 @pytest.mark.parametrize("d_km,f_mhz", [(1.0, 1000.0), (10.0, 2400.0), (36000.0, 12000.0), (0.1, 50.0)])
@@ -308,8 +317,8 @@ def test_link_budget_equals_a_canonical_leg_built_here():
     assert rep.prx_dbm == pytest.approx(float(sat_link.received_power_dbw(leg).value) + 30, abs=1e-12)
     assert rep.g_over_t_dbk == pytest.approx(float(sat_link.g_over_t_dbk(leg).value), abs=1e-12)
     # closed forms
-    # canonical code: G/T = Grx - 10 log Tsys (its docstring says -Lrx; finding recorded, AerospaceLab scope)
-    assert rep.g_over_t_dbk == pytest.approx(12 - 10 * math.log10(tsys), abs=1e-12)
+    # G/T at the LNA input includes the feed loss (AE-1 fixed in satcom)
+    assert rep.g_over_t_dbk == pytest.approx(12 - 2 - 10 * math.log10(tsys), abs=1e-12)
     assert rep.thermal_noise_floor_dbm == pytest.approx(10 * math.log10(1.380649e-23 * tsys * 1e6) + 30, abs=1e-12)
     assert rep.prx_dbm == pytest.approx(30 + 15 - 1 - rep.free_space_loss_db - 0.5 - 2 + 12, abs=1e-12)
     from academic_core.domain.circuits.satcom.constants import boltzmann_k
@@ -378,7 +387,7 @@ def test_q_function_has_one_engine():
         ref = 0.5 * math.erfc(x / math.sqrt(2))
         assert gaussian_q.q_func(x) == pytest.approx(ref, rel=1e-14)
         if x >= 0:
-            assert gaussian_q.q_func(x) == float(comms_q(Decimal(str(x))))
+            assert gaussian_q.q_func(x) == float(comms_q(Decimal(float(x))))
 
 
 def test_eye_q_factor_ber_uses_the_canonical_q():
@@ -555,3 +564,131 @@ def test_resistive_pads_are_matched_and_reject_negative_attenuation():
         for fn in (design_t_attenuator, design_pi_attenuator):
             with pytest.raises(ValueError):
                 fn(bad)
+
+
+# =========================================================================== SIG-GAP-07 residuals (2026-12-20)
+
+def _abcd_float(topology, stub, zl, f, vp, d, l, z0=50.0):
+    beta = 2 * math.pi * f / vp
+    zs = 1j * z0 * math.tan(beta * l) if stub == "short" else -1j * z0 / math.tan(beta * l)
+    el = ((1, 0), (1 / zs, 1)) if topology == "shunt" else ((1, zs), (0, 1))
+    c, s_ = math.cos(beta * d), math.sin(beta * d)
+    ln = ((c, 1j * z0 * s_), (1j * s_ / z0, c))
+    return tuple(tuple(sum(el[i][k] * ln[k][j] for k in range(2)) for j in range(2)) for i in range(2))
+
+
+def _frickey(m, z1, z2):
+    (a, b), (c, d) = m
+    den = a * z2 + b + c * z1 * z2 + d * z1
+    r = math.sqrt(z1.real * z2.real)
+    return ((a * z2 + b - c * z1.conjugate() * z2 - d * z1.conjugate()) / den, 2 * (a * d - b * c) * r / den,
+            2 * r / den, (-a * z2.conjugate() + b - c * z1 * z2.conjugate() + d * z1) / den)
+
+
+def test_generalized_s_is_canonical_and_matches_frickey():
+    from academic_core.domain.circuits.control.errors import ControlError
+    from academic_core.domain.circuits.rf.networks import make_abcd
+    from academic_core.domain.circuits.rf import sparams as sp
+
+    rng = random.Random(9)
+    for _ in range(20):
+        m = tuple(complex(rng.uniform(-2, 2), rng.uniform(-2, 2)) for _ in range(4))
+        m = (m[0], m[1] * 50, m[2] / 50, m[3])
+        z2 = complex(rng.uniform(5, 200), rng.uniform(-150, 150))
+        g = sp.abcd_to_s_generalized(make_abcd(*map(DC, m)), DC(50), DC(z2))
+        ref = _frickey(((m[0], m[1]), (m[2], m[3])), 50 + 0j, z2)
+        for got, exp in zip((g.s11, g.s12, g.s21, g.s22), ref):
+            assert complex(float(got.re), float(got.im)) == pytest.approx(exp, rel=1e-12, abs=1e-12)
+        back = sp.s_generalized_to_abcd(g)
+        for got, exp in zip((back.a11, back.a12, back.a21, back.a22), m):
+            assert complex(float(got.re), float(got.im)) == pytest.approx(exp, rel=1e-12, abs=1e-12)
+        same = sp.abcd_to_s_generalized(make_abcd(*map(DC, m)), DC(50), DC(50))
+        single = sp.abcd_to_s(make_abcd(*map(DC, m)), DC(50))
+        assert abs(same.s21.re - single.s21.re) < Decimal("1e-40") and abs(same.s11.im - single.s11.im) < Decimal("1e-40")
+    with pytest.raises(ControlError):
+        sp.abcd_to_s_generalized(make_abcd(DC(1), DC(0), DC(0), DC(1)), DC(50), DC(complex(-5, 3)))
+
+
+@pytest.mark.parametrize("topology", ["shunt", "series"])
+@pytest.mark.parametrize("stub", ["short", "open"])
+def test_stub_sweep_is_a_true_two_port_with_load_reference(topology, stub):
+    from academic_core.domain.signals.touchstone_io import simulate_stub_matched_network
+
+    zl, f0, vp = complex(73.0, 42.5), 2.4e9, 2e8
+    sol = tl.solve_single_stub_matching(zl, 50.0, f0, vp, topology, stub).solutions[0]
+    sw = simulate_stub_matched_network(1.8e9, 3.0e9, 13, zl, 50.0, vp, sol, topology, stub)
+    for f, m in zip(sw.frequencies_hz, sw.s_matrices):
+        ref = _frickey(_abcd_float(topology, stub, zl, f, vp, sol.distance_m, sol.stub_length_m), 50 + 0j, zl)
+        assert (m.s11, m.s12, m.s21, m.s22) == pytest.approx(ref, abs=1e-9)
+        assert m.z0_port2 == zl and m.mixed_reference
+        # lossless network, matched source: transducer gain = 1 - |Γin|²
+        assert abs(m.s21) ** 2 == pytest.approx(1 - abs(m.s11) ** 2, abs=1e-12)
+    # S21 now carries the real phase; the old model forced it real and positive
+    assert any(abs(m.s21.imag) > 1e-3 for m in sw.s_matrices)
+    assert any(abs(m.s22 - m.s11) > 1e-3 for m in sw.s_matrices)  # S22 is no longer a copy of S11
+
+
+def test_touchstone_export_renormalises_instead_of_mislabelling():
+    from academic_core.domain.signals.s_parameters import s_matrix_series_z
+    from academic_core.domain.signals.touchstone_io import SParameterSweep, export_touchstone_s2p, parse_touchstone_s2p
+
+    z = complex(20, 35)
+    at75 = SParameterSweep([1e9], [s_matrix_series_z(z, z0=75.0)])
+    parsed = parse_touchstone_s2p(export_touchstone_s2p(at75, format_type="RI", r_ref=50.0))
+    expect = s_matrix_series_z(z, z0=50.0)
+    assert parsed.s_matrices[0].s11 == pytest.approx(expect.s11, abs=1e-6)
+    assert parsed.s_matrices[0].s21 == pytest.approx(expect.s21, abs=1e-6)
+
+
+def test_mixed_reference_conversions_renormalise_first():
+    from academic_core.domain.signals.s_parameters import SMatrix, s_to_abcd
+
+    zl = complex(73, 42.5)
+    ref = _frickey(((0.6 + 0.1j, 30 + 12j), (0.004 - 0.002j, 1.2 + 0.05j)), 50 + 0j, zl)
+    m = SMatrix(ref[0], ref[2], ref[1], ref[3], z0=50.0, z0_port2=zl)
+    a = s_to_abcd(m)
+    assert a == pytest.approx((0.6 + 0.1j, 30 + 12j, 0.004 - 0.002j, 1.2 + 0.05j), abs=1e-9)
+    assert s_to_abcd(m.renormalized(50.0)) == pytest.approx(a, abs=1e-9)
+
+
+def test_double_stub_delegates_to_circuits_calc_doble_stub():
+    from academic_core.domain.circuits.circuits.rf_lineas import calc_doble_stub
+
+    for zl, d in ((complex(75, 40), 0.375), (complex(30, -20), 0.125), (complex(100, 50), 0.125)):
+        for stub, tipo in (("short", "corto"), ("open", "abierto")):
+            ours = tl.solve_double_stub_matching(zl, 50.0, 1e9, 2e8, d, stub)
+            canon = calc_doble_stub(f"{zl.real}{'+' if zl.imag >= 0 else '-'}{abs(zl.imag)}j", "50 ohm", str(d)).valor
+            assert ours.is_matchable == (not canon["zona_prohibida"])
+            exp = sorted((s["bs1"], float(s["l1"]), float(s["l2"])) for s in canon["soluciones"] if s["tipo"] == tipo)
+            assert ours.solutions == [(a, b) for _, a, b in exp]
+            assert ours.forbidden_conductance_limit == pytest.approx(1 / math.sin(2 * math.pi * d) ** 2, rel=1e-12)
+    # spacing taken modulo lambda/2 (the closed form depends on tan(beta d))
+    assert tl.solve_double_stub_matching(complex(30, 20), spacing_lambda=0.875).solutions == \
+        tl.solve_double_stub_matching(complex(30, 20), spacing_lambda=0.375).solutions
+    with pytest.raises(ValueError):
+        tl.solve_double_stub_matching(complex(30, 20), spacing_lambda=0.25)  # tan(beta d) undefined
+    with pytest.raises(ValueError):
+        tl.solve_double_stub_matching(complex(-5, 20))
+
+
+def test_resistive_pads_come_from_the_canonical_rf_attenuators():
+    """Canonical Decimal pad design, checked through the canonical network engine (cascade -> S)."""
+    from academic_core.domain.circuits.control.errors import ControlError
+    from academic_core.domain.circuits.rf.attenuators import pad_abcd, resistive_pad
+    from academic_core.domain.circuits.rf.sparams import abcd_to_s
+    from academic_core.domain.signals.s_parameters import design_pi_attenuator, design_t_attenuator
+
+    for a in ("0", "0.5", "3", "6", "10", "20", "40", "120"):
+        for top, ours in (("T", design_t_attenuator), ("pi", design_pi_attenuator)):
+            pad = resistive_pad(top, Decimal(a), Decimal(50))
+            s = abcd_to_s(pad_abcd(pad), DC(50))
+            k = 10 ** (-float(a) / 20)
+            assert abs(s.s11.re) < Decimal("1e-40") and abs(s.s11.im) < Decimal("1e-40")  # matched
+            assert float(s.s21.re) == pytest.approx(k, rel=1e-15) and abs(s.s21.im) < Decimal("1e-40")
+            r1, r3 = ours(float(a), 50.0)
+            assert (r1, r3) == tuple(math.inf if r is None else float(r) for r in (pad.r1, pad.r3))
+    for bad in (Decimal(-1), Decimal(201), Decimal("NaN"), 3.0):
+        with pytest.raises(ControlError):
+            resistive_pad("T", bad, Decimal(50))
+    with pytest.raises(ControlError):
+        resistive_pad("L", Decimal(3), Decimal(50))

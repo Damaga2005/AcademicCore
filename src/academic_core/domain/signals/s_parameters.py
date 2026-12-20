@@ -1,10 +1,9 @@
 """Parametros S 2 puertas: conversiones canonicas delegadas y redes generadoras."""
 from __future__ import annotations
-import cmath
 import math
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Tuple
+from typing import Optional, Tuple
 from academic_core.domain.circuits.control.errors import ControlError
 from academic_core.domain.circuits.math import DecimalComplex
 from academic_core.domain.circuits.rf.networks import cascade_abcd as _canon_cascade_abcd
@@ -23,7 +22,10 @@ from academic_core.domain.signals.transmission_lines import (
 from academic_core.domain.circuits.rf.sparams import abcd_to_s as _canon_abcd_to_s
 from academic_core.domain.circuits.rf.sparams import s_to_abcd as _canon_s_to_abcd
 from academic_core.domain.circuits.rf.margins import rollett_stability as _canon_rollett
+from academic_core.domain.circuits.rf.sparams import GeneralizedSParameters as _CanonGenS
+from academic_core.domain.circuits.rf.sparams import s_generalized_to_abcd as _canon_gs_to_abcd
 from academic_core.domain.circuits.rf import lines as _rf_lines
+from academic_core.domain.circuits.rf.networks import line_abcd as _canon_line_abcd
 from academic_core.domain.signals.transmission_lines import (
     LIGHT_SPEED,
     calculate_insertion_loss_db,
@@ -36,13 +38,38 @@ from academic_core.domain.signals.transmission_lines import (
 
 @dataclass(frozen=True)
 class SMatrix:
-    """Two-Port Scattering Matrix [S11, S12; S21, S22] with reference impedance Z0."""
+    """Two-Port Scattering Matrix [S11, S12; S21, S22] with reference impedance Z0.
+
+    ``z0_port2`` (SIG-GAP-07): an optional, possibly complex, Kurokawa
+    reference for port 2, for example a load Z_L.  ``None`` means the same Z0
+    on both ports.  A matrix with mixed references is renormalised to Z0
+    through Circuits' ``rf.sparams`` before any single-reference conversion
+    (ABCD/Z/Y, cascade, Rollett), so those conversions never mix references.
+    """
 
     s11: complex
     s21: complex
     s12: complex
     s22: complex
     z0: float = 50.0
+    z0_port2: Optional[complex] = None
+
+    @property
+    def mixed_reference(self) -> bool:
+        return self.z0_port2 is not None and complex(self.z0_port2) != complex(self.z0)
+
+    def renormalized(self, z_ref: float) -> "SMatrix":
+        """The same network with real reference ``z_ref`` on both ports (canonical Kurokawa algebra)."""
+        if not (math.isfinite(z_ref) and z_ref > 0):
+            raise ValueError("z_ref must be finite and > 0")
+        ref2 = self.z0 if self.z0_port2 is None else self.z0_port2
+        if complex(self.s21) == 0:
+            raise ZeroDivisionError("S21 == 0: the network has no ABCD, cannot renormalise")
+        g = _CanonGenS(_dc(self.s11), _dc(self.s12), _dc(self.s21), _dc(self.s22),
+                       _dc(self.z0), _dc(ref2))
+        m = _canon_call(_canon_gs_to_abcd, g)
+        sp = _canon_call(_canon_abcd_to_s, m, _dc(z_ref))
+        return _from_canon_s(sp, z_ref)
 
     @property
     def return_loss_port1_db(self) -> float:
@@ -113,7 +140,8 @@ class SMatrix:
 
 def _dc(z: complex) -> DecimalComplex:
     zc = complex(z)
-    return DecimalComplex(Decimal(str(zc.real)), Decimal(str(zc.imag)))
+    # exact binary value of the float (Decimal(repr(x)) would move it by up to 0.5 ulp)
+    return DecimalComplex(Decimal(zc.real), Decimal(zc.imag))
 
 
 def _cx(dc: DecimalComplex) -> complex:
@@ -121,9 +149,11 @@ def _cx(dc: DecimalComplex) -> complex:
 
 
 def _canon_s(s: SMatrix) -> _CanonSParameters:
+    if s.mixed_reference:
+        s = s.renormalized(float(s.z0))
     return _CanonSParameters(
         _dc(s.s11), _dc(s.s12), _dc(s.s21), _dc(s.s22),
-        DecimalComplex(Decimal(str(s.z0)), Decimal(0)),
+        DecimalComplex(Decimal(float(s.z0)), Decimal(0)),
     )
 
 
@@ -162,7 +192,7 @@ def abcd_to_s(a: complex, b: complex, c: complex, d: complex, z0: float = 50.0) 
     denom = complex(a) + complex(b) / z0 + complex(c) * z0 + complex(d)
     if denom == 0:
         raise ZeroDivisionError("Denominador ABCD->S nulo")
-    ref = DecimalComplex(Decimal(str(z0)), Decimal(0))
+    ref = DecimalComplex(Decimal(float(z0)), Decimal(0))
     sp = _canon_call(_canon_abcd_to_s, _abcd_tp((a, b, c, d)), ref)
     return _from_canon_s(sp, z0)
 
@@ -205,7 +235,7 @@ def cascade_abcd(
 
 
 def cascade_s_matrices(s1: SMatrix, s2: SMatrix) -> SMatrix:
-    """Cascada de redes S via ABCD canonicos."""
+    """Cascada de redes S via ABCD canonicos (referencias mixtas renormalizadas antes)."""
     abcd_total = cascade_abcd(s_to_abcd(s1), s_to_abcd(s2))
     return abcd_to_s(*abcd_total, z0=s1.z0)
 
@@ -218,16 +248,22 @@ def s_matrix_transmission_line(
     alpha_db_m: float = 0.0,
     z0: float = 50.0,
 ) -> SMatrix:
-    """Generate S-matrix for a uniform transmission line section."""
+    """S-matrix of a uniform line section: canonical ``rf.networks.line_abcd``
+    (exact Decimal cosh/sinh) and canonical ``abcd_to_s``.  It used a float
+    cmath.cosh/sinh ABCD of its own until 2026-12-20."""
+    if not (math.isfinite(zc) and zc > 0.0):
+        raise ValueError("Characteristic impedance zc must be finite and > 0.")
+    if not math.isfinite(length_m) or length_m < 0.0:
+        raise ValueError("Line length must be finite and >= 0.")
+    if not math.isfinite(z0) or z0 <= 0.0:
+        raise ValueError("Reference impedance z0 must be finite and > 0.")
     gamma = calculate_propagation_constant(f_hz, vp, alpha_db_m)
-    gd = gamma * length_m
-    ch = cmath.cosh(gd)
-    sh = cmath.sinh(gd)
-    a = ch
-    b = zc * sh
-    c = (1.0 / zc) * sh
-    d = ch
-    return abcd_to_s(a, b, c, d, z0=z0)
+    line = _canon_call(_rf_lines.LineZGamma, _dc(zc),
+                       _rf_lines.PropagationConstant(Decimal(gamma.real), Decimal(gamma.imag)),
+                       Decimal(float(length_m)))
+    abcd = _canon_call(_canon_line_abcd, line)
+    sp = _canon_call(_canon_abcd_to_s, abcd, DecimalComplex(Decimal(float(z0)), Decimal(0)))
+    return _from_canon_s(sp, z0)
 
 
 def s_matrix_series_z(z: complex, z0: float = 50.0) -> SMatrix:
@@ -265,37 +301,37 @@ def s_matrix_attenuator(attenuation_db: float, z0: float = 50.0) -> SMatrix:
 def design_t_attenuator(attenuation_db: float, z0: float = 50.0) -> Tuple[float, float]:
     """Design a symmetric T-pad resistive attenuator. Returns (R1, R3).
 
-    0 dB gives the exact limit pad.  SIG-GAP-07: negative or non-finite
-    attenuation is now rejected, as ``s_matrix_attenuator`` does.  It used to
-    return the 0 dB pad silently.  There is no canonical pad design in
-    ``circuits.rf``, so this stays SignalsLab's own closed form.
+    Delegated to CircuitsLab ``rf.attenuators.resistive_pad`` (Decimal,
+    SIG-GAP-07).  At 0 dB the open element is returned as ``inf``.
+    Negative, non-finite or > 200 dB attenuation is rejected, as is z0 <= 0.
     """
-    if not math.isfinite(attenuation_db) or attenuation_db < 0.0 or not math.isfinite(z0) or z0 <= 0.0:
-        raise ValueError("attenuation_db must be finite and >= 0, z0 finite and > 0")
-    if attenuation_db == 0.0:
-        return 0.0, float("inf")
-    k = 10.0 ** (-attenuation_db / 20.0)
-    r1 = z0 * (1.0 - k) / (1.0 + k)
-    r3 = z0 * (2.0 * k) / (1.0 - k**2)
-    return r1, r3
+    from academic_core.domain.circuits.rf.attenuators import resistive_pad
+
+    if not math.isfinite(attenuation_db) or not math.isfinite(z0):
+        raise ValueError("attenuation_db and z0 must be finite")
+    try:
+        pad = resistive_pad("T", Decimal(float(attenuation_db)), Decimal(float(z0)))
+    except ControlError as exc:
+        raise ValueError(str(exc)) from exc
+    return tuple(math.inf if r is None else float(r) for r in (pad.r1, pad.r3))
 
 
 def design_pi_attenuator(attenuation_db: float, z0: float = 50.0) -> Tuple[float, float]:
     """Design a symmetric Pi-pad resistive attenuator. Returns (R1, R3).
 
-    0 dB gives the exact limit pad.  SIG-GAP-07: negative or non-finite
-    attenuation is now rejected, as ``s_matrix_attenuator`` does.  It used to
-    return the 0 dB pad silently.  There is no canonical pad design in
-    ``circuits.rf``, so this stays SignalsLab's own closed form.
+    Delegated to CircuitsLab ``rf.attenuators.resistive_pad`` (Decimal,
+    SIG-GAP-07).  At 0 dB the open element is returned as ``inf``.
+    Negative, non-finite or > 200 dB attenuation is rejected, as is z0 <= 0.
     """
-    if not math.isfinite(attenuation_db) or attenuation_db < 0.0 or not math.isfinite(z0) or z0 <= 0.0:
-        raise ValueError("attenuation_db must be finite and >= 0, z0 finite and > 0")
-    if attenuation_db == 0.0:
-        return float("inf"), 0.0
-    k = 10.0 ** (-attenuation_db / 20.0)
-    r1 = z0 * (1.0 + k) / (1.0 - k)
-    r3 = z0 * (1.0 - k**2) / (2.0 * k)
-    return r1, r3
+    from academic_core.domain.circuits.rf.attenuators import resistive_pad
+
+    if not math.isfinite(attenuation_db) or not math.isfinite(z0):
+        raise ValueError("attenuation_db and z0 must be finite")
+    try:
+        pad = resistive_pad("pi", Decimal(float(attenuation_db)), Decimal(float(z0)))
+    except ControlError as exc:
+        raise ValueError(str(exc)) from exc
+    return tuple(math.inf if r is None else float(r) for r in (pad.r1, pad.r3))
 
 
 def s_matrix_stub(
@@ -321,8 +357,8 @@ def s_matrix_stub(
     if stub_type not in ("short", "open"):
         raise ValueError("stub_type must be 'short' or 'open'")
     beta = calculate_propagation_constant(f_hz, vp).imag
-    line = _rf_lines.LineZGamma(_dc(zc), _rf_lines.PropagationConstant(Decimal(0), Decimal(repr(beta))),
-                                Decimal(repr(float(length_m))))
+    line = _rf_lines.LineZGamma(_dc(zc), _rf_lines.PropagationConstant(Decimal(0), Decimal(float(beta))),
+                                Decimal(float(length_m)))
     end = _rf_lines.load_short() if stub_type == "short" else _rf_lines.load_open()
     res = _rf_lines.input_impedance(line, end)
     if res.status == "SINGULAR":

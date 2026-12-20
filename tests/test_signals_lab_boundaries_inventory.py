@@ -59,8 +59,32 @@ def test_verifier_is_not_vacuous(monkeypatch):
     assert any("huella de reimplementación" in p for p in m.problemas())
     monkeypatch.setattr(m, "COMUNICACIONES", m.COMUNICACIONES + ("error_surface",))
     assert any("importación cruzada no permitida: error_surface" in p for p in m.problemas())
-    monkeypatch.setattr(m, "FUERA_DE_ALCANCE", (("no/existe.py", "x"),))
+    monkeypatch.setattr(m, "FUERA_DE_ALCANCE", (("no/existe.py", "X", "x", None),))
     assert any("ruta citada inexistente" in p for p in m.problemas())
+    ruta = "src/academic_core/domain/circuits/satcom/link.py"
+    monkeypatch.setattr(m, "FUERA_DE_ALCANCE", ((ruta, "RESUELTO", "x", "huella que no está"),))
+    assert any(f"{ruta}: estado RESUELTO sin la huella" in p for p in m.problemas())
+
+
+def test_local_arithmetic_and_frontier_fingerprints_are_enforced(monkeypatch):
+    m = _mod()
+    sin_motivo = dict(m.ARITMETICA_LOCAL)
+    del sin_motivo[("transmission_lines.calculate_propagation_constant", "math.log")]
+    sin_motivo[("transmission_lines.calculate_vswr", "math.sqrt")] = "obsoleto"
+    monkeypatch.setattr(m, "ARITMETICA_LOCAL", sin_motivo)
+    probs = m.problemas()
+    assert any("calculate_propagation_constant: DELEGA con aritmética float local no justificada (math.log)" in p
+               for p in probs)
+    assert any("justificada pero ausente: transmission_lines.calculate_vswr (math.sqrt)" in p for p in probs)
+    monkeypatch.setattr(m, "ARITMETICA_LOCAL", dict(m.ARITMETICA_LOCAL))
+    monkeypatch.setattr(m, "HUELLAS_PERMITIDAS", {})
+    assert any("touchstone_io.py (conversión inexacta" in p for p in m.problemas())
+    # frontier fingerprints catch the historic forms they replaced
+    import re
+    codigo = m._solo_codigo("g = (zl - z0) / (zl + z0)\nm = math.sqrt(1 - abs(g) ** 2)\n"
+                            "x = Decimal(repr(v))\nz = cmath.tan(b)\n")
+    for patron in m.HUELLAS_FRONTERA.values():
+        assert re.search(patron, codigo), patron
 
 
 def test_transitive_analysis_sees_through_local_imports_and_reexports():
@@ -69,4 +93,5 @@ def test_transitive_analysis_sees_through_local_imports_and_reexports():
     assert a["trs_digital.q_func"]  # re-export of gaussian_q
     assert a["biquad_sos.FixedPointQuantizer"]  # fixed-point engine shared with DigitalLab
     assert not a["fixed_point_dsp.quantize_fixed_point"]  # the engine itself is not a delegator
-    assert not a["transmission_lines.solve_double_stub_matching"]
+    assert a["transmission_lines.solve_double_stub_matching"]  # local import of rf_lineas.calc_doble_stub
+    assert a["s_parameters.design_t_attenuator"] and a["s_parameters.design_pi_attenuator"]

@@ -20,6 +20,7 @@ motor de punto fijo en el dominio.
 from __future__ import annotations
 
 import math
+from fractions import Fraction
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
@@ -92,15 +93,28 @@ class FixedPointValue:
     overflowed: bool
 
 
-def _round_real_to_int(v: float, mode: str) -> int:
-    if mode == "nearest_even":
-        return int(round(v))
-    if mode == "nearest_away":
-        return int(math.floor(v + 0.5)) if v >= 0 else -int(math.floor(-v + 0.5))
-    if mode == "truncation":
-        return int(v)
+def _round_real_to_int(v, mode: str) -> int:
+    """Round an exact rational ``v`` (``Fraction``) to an integer.
+
+    Exact by construction: until 2026-12-20 the input was the float v/step and
+    nearest_away used floor(v + 0.5), whose float sum rounds: −0.49999999999999994
+    gave −1 instead of 0, and 4503599627370495.5 in Q.1 gave code 2^53 instead of
+    2^53 − 1 (found by the Fraction oracle in tests/test_signals_fixed_point_oracles.py)."""
+    fl = math.floor(v)
+    rem = v - fl  # exact, in [0, 1)
+    half = Fraction(1, 2)
     if mode == "floor":
-        return int(math.floor(v))
+        return fl
+    if mode == "truncation":
+        return fl if (v >= 0 or rem == 0) else fl + 1
+    if mode == "nearest_even":
+        if rem != half:
+            return fl + 1 if rem > half else fl
+        return fl if fl % 2 == 0 else fl + 1
+    if mode == "nearest_away":
+        if rem != half:
+            return fl + 1 if rem > half else fl
+        return fl + 1 if v > 0 else fl
     raise SignalsError(SignalsStatus.INVALID, f"Modo de redondeo desconocido: {mode!r}")
 
 
@@ -122,7 +136,10 @@ def quantize_fixed_point(value: float, fmt: FixedPointFormat, rounding: str = "n
         raise SignalsError(SignalsStatus.INVALID, f"rounding debe ser uno de {ROUNDING_MODES}")
     if overflow not in OVERFLOW_MODES:
         raise SignalsError(SignalsStatus.INVALID, f"overflow debe ser uno de {OVERFLOW_MODES}")
-    code_raw = _round_real_to_int(float(value) / fmt.step, rounding)
+    v = float(value)
+    if not math.isfinite(v):
+        raise SignalsError(SignalsStatus.INVALID, "el valor a cuantizar debe ser finito")
+    code_raw = _round_real_to_int(Fraction(v) * (1 << fmt.frac_bits), rounding)
     code, ovf = _apply_overflow(code_raw, fmt, overflow)
     return FixedPointValue(value=code * fmt.step, code=code, overflowed=ovf)
 

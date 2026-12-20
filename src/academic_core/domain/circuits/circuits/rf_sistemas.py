@@ -21,7 +21,9 @@ from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
 from academic_core.domain.circuits.math.trig import (
     decimal_atan2, decimal_cos, decimal_pi, decimal_sin, decimal_sqrt,
 )
+from academic_core.domain.circuits.control.errors import ControlError
 from academic_core.domain.circuits.rf.matching import lc_match
+from academic_core.domain.circuits.satcom.noise import friis_noise_factor as _friis_noise_factor
 from academic_core.domain.circuits.rf.margins import (
     SParametersLike, input_reflection_loaded, rollett_stability, transducer_gain,
 )
@@ -291,11 +293,16 @@ def calc_ruido_rf(etapas: list, b: str = "1 Hz", snr_min: str = "0 dB", p1db: st
             if nf_db < 0:
                 raise EntradaInvalida("NF < 0 dB: una etapa no puede tener figura de ruido menor que 1")
             Fs.append(Decimal(10) ** (nf_db / 10)); Gs.append(Decimal(10) ** (g_db / 10))
-        F, acc = Fs[0], Gs[0]
-        for Fi, Gi in zip(Fs[1:], Gs[1:]):
-            F += (Fi - 1) / acc
-            acc *= Gi
-        Gtot = acc
+        # AE-12 (2026-12-20): one cascade engine, satcom.noise.friis_noise_factor.
+        # The two checks below (Te cascade, noise-power propagation) stay as
+        # independent second paths.
+        try:
+            F = _friis_noise_factor(list(zip(Fs, Gs)))
+        except ControlError as exc:
+            raise EntradaInvalida(str(exc)) from exc
+        Gtot = Decimal(1)
+        for Gi in Gs:
+            Gtot *= Gi
         NF = _db(F)
         Te = T0 * (F - 1)
         snr = _num(snr_min.replace("dB", "").strip(), "SNRmin")

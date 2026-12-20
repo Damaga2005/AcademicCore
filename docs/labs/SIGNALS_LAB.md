@@ -2419,17 +2419,39 @@ No se debe trasladar estos contenidos a las escenas de procesos, detección, est
 
 ### 38.1 Duplicidades: estado tras SIG-GAP-07 (2026-12-20)
 
-El inventario completo está en `docs/labs/SIGNALS_LAB_BOUNDARIES.md`: 71 nombres frontera clasificados por AST, búsqueda de huellas de reimplementación y fuera de alcance. Resumen:
+El inventario completo está en `docs/labs/SIGNALS_LAB_BOUNDARIES.md`: 71 nombres frontera clasificados por AST, aritmética float local de los DELEGA justificada, búsqueda de huellas de reimplementación y otros Labs revisados con huella de código. Resumen:
 
-- **Friis, ruido y presupuesto de enlace.** El contrato canónico es satcom (AerospaceLab, Decimal). `trs_noise_link` delega en él la cascada (`friis_temperature`), la FSPL exacta (antes 32.44, con una desviación de 0,0078 dB), EIRP, Prx, G/T y kTB. Hereda también sus rechazos: pérdidas negativas, más de 8 etapas ruidosas y Tsys ≤ 0.
-  - La contrastación se hace a tres bandas: Signals, satcom y `rf_sistemas.calc_ruido_rf`.
-  - `rf_sistemas.py` (CircuitsLab) y los modelos de Aerospace (AE-12) **no** se unifican aquí, porque son otros Labs.
-  - Hallazgo para AerospaceLab: el docstring de `satcom.link.g_over_t_dbk` incluye −Lrx, pero el código no lo resta.
-- **RF.** Signals delega en `circuits.rf` y `circuits.touchstone`: Γ, Zin, Smith, VSWR/RL/ML/IL, stub simple, stubs reactivos, barrido del stub, conversiones S/ABCD/Z/Y, Rollett y Touchstone.
-  - Desaparecen los centinelas silenciosos: 999, 120 dB, 40 dB, 1e9 Ω y Γ = 1.
-  - Siguen siendo propios, con validación independiente: el doble stub, porque `rf.matching` no tiene forma cerrada, y el diseño de atenuadores T y π.
+- **Friis, ruido y presupuesto de enlace.** El contrato canónico es satcom (AerospaceLab, Decimal).
+  - `trs_noise_link` delega en él:
+    - la cascada, en `friis_noise_factor`;
+    - la FSPL exacta, en `free_space_path_loss_db` (antes 32.44, con una desviación de 0,0078 dB);
+    - EIRP, Prx, G/T y kTB.
+  - Hereda también sus rechazos: pérdidas negativas, más de 64 etapas, NF < 0 y Tsys ≤ 0.
+  - Ampliación del 2026-12-20:
+    - **AE-12 unificado.** `rf_sistemas.calc_ruido_rf` (CircuitsLab) usa el mismo `friis_noise_factor`.
+    - **AE-1 corregido en el código.** `g_over_t_dbk` resta Lrx, como dice su especificación, y C/N0 ya no sale sobrestimado en Lrx.
+    - **Revisados y no duplicados:** `execution/linkbudget.py` (traza E0) y `orbital/system_model.py` (solo consume el margen).
+  - Pruebas: `tests/test_satcom_friis_gt_contract.py`.
+- **RF.** Signals delega en `circuits.rf` y `circuits.touchstone`. Desaparecen los centinelas silenciosos: 999, 120 dB, 40 dB, 1e9 Ω y Γ = 1.
+  - Delegaciones existentes: Γ, Zin, Smith, VSWR/RL/ML/IL, stub simple, stubs reactivos, conversiones S/ABCD/Z/Y, Rollett y Touchstone.
+  - Delegaciones nuevas del 2026-12-20:
+    - el doble stub, en `circuits.rf_lineas.calc_doble_stub`;
+    - los atenuadores T y π, en un motor canónico nuevo, `circuits.rf.attenuators.resistive_pad`;
+    - la sección de línea, en `rf.networks.line_abcd`.
+  - **Barrido del stub.** Es una red real de dos puertas: stub, línea, `cascade_abcd` y la S generalizada de Kurokawa `rf.sparams.abcd_to_s_generalized`, con referencias Z0 en la puerta 1 y Z_L en la 2. Sustituye al antiguo modelo de presentación S21 = √(1 − |Γ|²) con fase real.
+  - **Touchstone.** La exportación renormaliza a R_ref las matrices de referencia mixta. Antes las etiquetaba mal.
+  - **Conversión float ↔ Decimal exacta.** Se usa `Decimal(float)`, no `Decimal(repr)`. La precisión se mide en ≤ 1 ulp frente a mpmath en muestras sembradas (`tests/test_signals_boundary_precision.py`); es una medida, no una cota demostrada.
 - **Comunicaciones.** La Q gaussiana tiene un único motor (`comms.metrics.q_function`, a través de `gaussian_q`). Las constelaciones BPSK/QPSK/16QAM de OFDM, la 256QAM y el código Gray salen de `comms.constellation`, con etiquetas y orden históricos en el adaptador. `trs_digital` queda como adaptador que reexporta `q_func`.
 - **Punto fijo.** `FixedPointQuantizer` (biquad) delega en `fixed_point_dsp.quantize_fixed_point`. El contrato `FIXED_POINT_CONVENTIONS` documenta las convenciones que ha de compartir DigitalLab (DL-20, todavía sin realización). En el dominio no hay un segundo motor Q.
+  - DL-20 no existe, así que el contrato se contrasta con oráculos independientes (`tests/test_signals_fixed_point_oracles.py`):
+    - aritmética racional exacta;
+    - casts de complemento a dos de numpy y `numpy.iinfo`;
+    - patrón de bits con `int.to_bytes`;
+    - `numpy.clip` y `numpy.convolve` int64.
+  - Esos oráculos encontraron dos defectos, ya corregidos el 2026-12-20:
+    - `nearest_away` usaba floor(v + 0.5) con redondeo float;
+    - la entrada no finita no se rechazaba.
+  - No hay contraste con HDL ni con un segundo motor del proyecto.
 - La separación de paquetes a `domain/signals/` (con `dsp/` dentro) se ejecutó el 2026-12-14 como S-3 (opción A de D-S3 aceptada explícitamente; ciclo de paquete Signals↔Circuitos.control/dsp.fft documentado en `docs/gates/GATE-SEPARACION-S3.md`).
 
 ## 39. Auditoría de UI y visualización

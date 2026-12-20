@@ -13,7 +13,6 @@ apertura efectiva) lo dicen en su docstring.
 from __future__ import annotations
 
 from dataclasses import dataclass
-import math
 from decimal import Decimal
 
 from academic_core.domain.circuits.comms.metrics import ber_bfsk, ber_bpsk, ber_ook, ber_qpsk, from_db10, shannon_capacity, to_db10
@@ -64,11 +63,22 @@ def _nonneg(value: object, label: str) -> Decimal:
     return v
 
 
+def _binomial(n: int, k: int) -> int:
+    """Exact integer C(n, k) (no ``math``: satcom is Decimal/integer only, P5-037)."""
+    if k < 0 or k > n:
+        return 0
+    k = min(k, n - k)
+    out = 1
+    for i in range(1, k + 1):
+        out = out * (n - k + i) // i
+    return out
+
+
 def _fspl_db(distance_m: Decimal, freq_hz: Decimal) -> Decimal:
-    """20·log10(4πd/λ)."""
-    ctx = make_context()
-    lam = wavelength_m(freq_hz)
-    return ctx.multiply(20, ctx.log10(ctx.divide(ctx.multiply(ctx.multiply(4, decimal_pi()), distance_m), lam)))
+    """20·log10(4πd/λ), from the canonical ``satcom.link.free_space_path_loss_db`` (AE-12)."""
+    from academic_core.domain.circuits.satcom.link import free_space_path_loss_db
+
+    return free_space_path_loss_db(distance_m, wavelength_m(freq_hz))
 
 
 # --- Antenas y PIRE -------------------------------------------------------------------------
@@ -1378,13 +1388,11 @@ def block_decoder_failure_probability(*, block_length: int, correction_capabilit
     p = _dec(crossover_probability, "probabilidad de cruce")
     if p < 0 or p > 1:
         raise _fail(ControlStatus.INVALID, "la probabilidad de cruce debe estar en [0, 1]")
-    from math import comb as _comb
-
     ctx = make_context()
     q = ctx.subtract(1, p)
     total = _D(0)
     for i in range(correction_capability + 1, block_length + 1):
-        term = ctx.multiply(_D(_comb(block_length, i)),
+        term = ctx.multiply(_D(_binomial(block_length, i)),
                             ctx.multiply(ctx.power(p, _D(i)), ctx.power(q, _D(block_length - i))))
         total = ctx.add(total, term)
     return total
@@ -1603,7 +1611,7 @@ def repetition_code_ber(*, crossover_probability: object, repetitions: object) -
         return _D(1) if exp == 0 else ctx.power(base, exp)
 
     for k in range(repetitions // 2 + 1, repetitions + 1):
-        term = ctx.multiply(Decimal(math.comb(repetitions, k)),
+        term = ctx.multiply(Decimal(_binomial(repetitions, k)),
                             ctx.multiply(_pow_int(p, k), _pow_int(q, repetitions - k)))
         total = ctx.add(total, term)
     return total
@@ -2329,7 +2337,6 @@ def optical_antenna_gain_db(*, diameter_m: object, wavelength_um: object,
     if not (0 < eff <= 1):
         raise _fail(ControlStatus.INVALID, "eficiencia en (0, 1]")
     lam = ctx_mul_um(_pos(wavelength_um, "longitud de onda"))
-    ctx = make_context()
     area = circular_area_m2(diam)
     return to_db10(gain_linear_from_aperture(area, lam, eff))
 
@@ -2374,7 +2381,9 @@ def fsoc_received_power_dbw(*, tx_power_dbw: object, tx_diameter_m: object,
                                   wavelength_um=wavelength_um)
     lam = ctx_mul_um(_pos(wavelength_um, "longitud de onda"))
     d = ctx.multiply(_pos(distance_km, "distancia"), _KM)
-    fspl = ctx.multiply(20, ctx.log10(ctx.divide(ctx.multiply(ctx.multiply(4, decimal_pi()), d), lam)))  # 20log10(4πd/λ) > 0
+    from academic_core.domain.circuits.satcom.link import free_space_path_loss_db
+
+    fspl = free_space_path_loss_db(d, lam)  # 20log10(4πd/λ) > 0 (canonical kernel, AE-12)
     losses = _sum_losses((tx_pointing_loss_db, rx_pointing_loss_db, atmospheric_loss_db,
                           tx_optics_loss_db, rx_optics_loss_db), "pérdida FSOC")
     return ctx.subtract(ctx.add(ctx.add(_dec(tx_power_dbw, "potencia TX"), gt), gr),

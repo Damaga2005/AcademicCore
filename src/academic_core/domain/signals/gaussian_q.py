@@ -19,7 +19,9 @@ from academic_core.domain.circuits.comms.metrics import q_function as _comms_q_f
 
 @lru_cache(maxsize=8192)
 def _q_func_cached(x: float) -> float:
-    return float(_comms_q_function(Decimal(str(x))))
+    # exact binary value of x: Q has condition number ~x², so Decimal(str(x))
+    # (up to 0.5 ulp away) cost hundreds of ulp near x = 30
+    return float(_comms_q_function(Decimal(x)))
 
 
 def q_func(x: float) -> float:

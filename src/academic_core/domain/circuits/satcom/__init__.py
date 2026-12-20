@@ -63,6 +63,7 @@ from academic_core.domain.circuits.satcom.metrics import (
 )
 from academic_core.domain.circuits.satcom.noise import (
     MAX_FRIIS_STAGES,
+    friis_noise_factor,
     friis_temperature,
     g_over_t_dbk as noise_g_over_t_dbk,
     noise_power_w,
@@ -134,6 +135,7 @@ __all__ = [
     "gain_kind_result",
     "noise_psd_w_hz",
     "noise_power_w",
+    "friis_noise_factor",
     "friis_temperature",
     "noise_g_over_t_dbk",
     "g_over_t_dbk",
