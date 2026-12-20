@@ -38,7 +38,6 @@ from academic_core.domain.circuits.comms.metrics import (
     ber_bfsk,
     ber_bpsk,
     ber_qpsk,
-    q_function as _comms_q_function,
     ser_mpsk_approx,
     spectral_efficiency as _comms_spectral_efficiency,
 )
@@ -51,21 +50,8 @@ from academic_core.domain.signals.conv import sinc
 # Q-Function & Statistical Utilities
 # ---------------------------------------------------------------------------
 
-@lru_cache(maxsize=8192)
-def _q_func_cached(x: float) -> float:
-    return float(_comms_q_function(Decimal(str(x))))
-
-
-def q_func(x: float) -> float:
-    """Función Q gaussiana delegada al motor canónico comms (Decimal).
-
-    Misma definición Q(x) = 0.5*erfc(x/sqrt(2)) que el motor Decimal de
-    Circuits (`comms.metrics.q_function`); la simetría para x<0 se
-    conserva en este adaptador flotante.
-    """
-    if x < 0:
-        return 1.0 - q_func(-x)
-    return _q_func_cached(float(x))
+# q_func moved to gaussian_q.py (SIG-GAP-07); re-exported here for compatibility.
+from academic_core.domain.signals.gaussian_q import q_func  # noqa: E402,F401
 
 
 # ---------------------------------------------------------------------------

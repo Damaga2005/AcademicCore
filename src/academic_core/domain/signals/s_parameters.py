@@ -19,11 +19,16 @@ from academic_core.domain.circuits.rf.sparams import SParameters as _CanonSParam
 from academic_core.domain.signals.transmission_lines import (
     calculate_propagation_constant,
     calculate_vswr,
-    calculate_wavelength,
 )
 from academic_core.domain.circuits.rf.sparams import abcd_to_s as _canon_abcd_to_s
 from academic_core.domain.circuits.rf.sparams import s_to_abcd as _canon_s_to_abcd
-from academic_core.domain.signals.transmission_lines import LIGHT_SPEED, calculate_return_loss_db
+from academic_core.domain.circuits.rf.margins import rollett_stability as _canon_rollett
+from academic_core.domain.circuits.rf import lines as _rf_lines
+from academic_core.domain.signals.transmission_lines import (
+    LIGHT_SPEED,
+    calculate_insertion_loss_db,
+    calculate_return_loss_db,
+)
 
 # ---------------------------------------------------------------------------
 # 3. Two-Port S-Parameters & Matrix Conversions
@@ -51,14 +56,13 @@ class SMatrix:
 
     @property
     def insertion_loss_db(self) -> float:
-        """Insertion loss / forward transmission: IL = -20*log10(|S21|)."""
-        return calculate_return_loss_db(self.s21)
+        """Insertion loss IL = -20*log10(|S21|) (``rf.margins.insertion_loss_db``; S21 = 0 -> inf)."""
+        return calculate_insertion_loss_db(self.s21)
 
     @property
     def forward_gain_db(self) -> float:
-        """Forward gain in dB = 20*log10(|S21|)."""
-        mag = abs(self.s21)
-        return 20.0 * math.log10(max(1e-12, mag))
+        """Forward gain 20*log10(|S21|) = -IL (S21 = 0 -> -inf; it was floored at -240 dB)."""
+        return -self.insertion_loss_db
 
     @property
     def vswr_port1(self) -> float:
@@ -95,12 +99,14 @@ class SMatrix:
 
     @property
     def stability_k_factor(self) -> float:
-        """Rollett stability factor K = (1 - |S11|^2 - |S22|^2 + |Delta|^2) / (2*|S12*S21|)."""
-        prod = 2.0 * abs(self.s12 * self.s21)
-        if prod < 1e-12:
-            return 999.0
-        num = 1.0 - abs(self.s11)**2 - abs(self.s22)**2 + abs(self.delta)**2
-        return num / prod
+        """Rollett K from ``rf.margins.rollett_stability``.
+
+        S12*S21 = 0 makes K undefined (0 in the denominator): nan.  Before
+        SIG-GAP-07 a 999 sentinel was returned below 1e-12."""
+        try:
+            return float(_canon_rollett(_canon_s(self)).k)
+        except ControlError:
+            return math.nan
 
 
 # Conversions between S, ABCD, Z, Y matrices
@@ -257,8 +263,16 @@ def s_matrix_attenuator(attenuation_db: float, z0: float = 50.0) -> SMatrix:
 
 
 def design_t_attenuator(attenuation_db: float, z0: float = 50.0) -> Tuple[float, float]:
-    """Design a symmetric T-pad resistive attenuator. Returns (R1, R3)."""
-    if attenuation_db <= 0.0:
+    """Design a symmetric T-pad resistive attenuator. Returns (R1, R3).
+
+    0 dB gives the exact limit pad.  SIG-GAP-07: negative or non-finite
+    attenuation is now rejected, as ``s_matrix_attenuator`` does.  It used to
+    return the 0 dB pad silently.  There is no canonical pad design in
+    ``circuits.rf``, so this stays SignalsLab's own closed form.
+    """
+    if not math.isfinite(attenuation_db) or attenuation_db < 0.0 or not math.isfinite(z0) or z0 <= 0.0:
+        raise ValueError("attenuation_db must be finite and >= 0, z0 finite and > 0")
+    if attenuation_db == 0.0:
         return 0.0, float("inf")
     k = 10.0 ** (-attenuation_db / 20.0)
     r1 = z0 * (1.0 - k) / (1.0 + k)
@@ -267,8 +281,16 @@ def design_t_attenuator(attenuation_db: float, z0: float = 50.0) -> Tuple[float,
 
 
 def design_pi_attenuator(attenuation_db: float, z0: float = 50.0) -> Tuple[float, float]:
-    """Design a symmetric Pi-pad resistive attenuator. Returns (R1, R3)."""
-    if attenuation_db <= 0.0:
+    """Design a symmetric Pi-pad resistive attenuator. Returns (R1, R3).
+
+    0 dB gives the exact limit pad.  SIG-GAP-07: negative or non-finite
+    attenuation is now rejected, as ``s_matrix_attenuator`` does.  It used to
+    return the 0 dB pad silently.  There is no canonical pad design in
+    ``circuits.rf``, so this stays SignalsLab's own closed form.
+    """
+    if not math.isfinite(attenuation_db) or attenuation_db < 0.0 or not math.isfinite(z0) or z0 <= 0.0:
+        raise ValueError("attenuation_db must be finite and >= 0, z0 finite and > 0")
+    if attenuation_db == 0.0:
         return float("inf"), 0.0
     k = 10.0 ** (-attenuation_db / 20.0)
     r1 = z0 * (1.0 + k) / (1.0 - k)
@@ -285,32 +307,35 @@ def s_matrix_stub(
     vp: float = LIGHT_SPEED,
     z0: float = 50.0,
 ) -> SMatrix:
-    """Generate 2-port S-matrix for a reactive stub connected to the transmission line."""
-    lam = calculate_wavelength(f_hz, vp)
-    beta = 2.0 * math.pi / lam
-    bl = beta * length_m
-    tan_bl = math.tan(bl)
+    """Generate 2-port S-matrix for a reactive stub connected to the transmission line.
 
+    SIG-GAP-07: the stub input impedance comes from Circuits' canonical
+    ``rf.lines.input_impedance`` with tagged short/open loads.  Before, the
+    poles were replaced by a 1e9 sentinel.  A shunt stub that presents a
+    short gives S11 = S22 = −1 and S21 = 0 exactly.  A shunt stub that
+    presents an open is a through connection.  A series stub that presents
+    an open gives S11 = S22 = +1 and S21 = 0.
+    """
+    if topology not in ("shunt", "series"):
+        raise ValueError("topology must be 'shunt' or 'series'")
+    if stub_type not in ("short", "open"):
+        raise ValueError("stub_type must be 'short' or 'open'")
+    beta = calculate_propagation_constant(f_hz, vp).imag
+    line = _rf_lines.LineZGamma(_dc(zc), _rf_lines.PropagationConstant(Decimal(0), Decimal(repr(beta))),
+                                Decimal(repr(float(length_m))))
+    end = _rf_lines.load_short() if stub_type == "short" else _rf_lines.load_open()
+    res = _rf_lines.input_impedance(line, end)
+    if res.status == "SINGULAR":
+        raise ZeroDivisionError("canonical rf.lines: singular stub impedance")
+    z_stub = None if res.status == "INFINITE" else res.value
     if topology == "shunt":
-        if stub_type == "short":
-            # Y_stub = -j * cot(beta * l) / zc
-            if abs(tan_bl) < 1e-12:
-                y_stub = complex(0.0, -1e9)  # Short circuit
-            else:
-                y_stub = complex(0.0, -1.0 / (zc * tan_bl))
-        else:  # open
-            # Y_stub = j * tan(beta * l) / zc
-            y_stub = complex(0.0, tan_bl / zc)
-        return s_matrix_shunt_y(y_stub, z0=z0)
-    else:  # series
-        if stub_type == "short":
-            # Z_stub = j * zc * tan(beta * l)
-            z_stub = complex(0.0, zc * tan_bl)
-        else:  # open
-            if abs(tan_bl) < 1e-12:
-                z_stub = complex(0.0, -1e9)
-            else:
-                z_stub = complex(0.0, -zc / tan_bl)
-        return s_matrix_series_z(z_stub, z0=z0)
+        if z_stub is None:
+            return SMatrix(0j, 1 + 0j, 1 + 0j, 0j, z0=z0)
+        if z_stub.is_zero_exact():
+            return SMatrix(-1 + 0j, 0j, 0j, -1 + 0j, z0=z0)
+        return s_matrix_shunt_y(1.0 / _cx(z_stub), z0=z0)
+    if z_stub is None:
+        return SMatrix(1 + 0j, 0j, 0j, 1 + 0j, z0=z0)
+    return s_matrix_series_z(_cx(z_stub), z0=z0)
 
 

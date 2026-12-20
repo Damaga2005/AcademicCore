@@ -64,6 +64,7 @@ DOMAIN_MODULES = [
     "media_profiles", "fixed_point_dsp", "channel_coding",
     "carrier_symbol_synchronization", "ofdm_modulation",
     "mimo_communications", "sensor_array_processing",
+    "gaussian_q", "transmission_lines", "s_parameters", "touchstone_io", "trs_noise_link",
 ]
 
 

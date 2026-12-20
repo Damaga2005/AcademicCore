@@ -197,27 +197,38 @@ def equalize_symbol(received: Sequence[complex], channel_est: Sequence[complex],
     return out
 
 
+#: SignalsLab's historic bit labels of the OFDM/MIMO constellations, in their
+#: historic order (the seeded simulations draw indices from this order), and the
+#: canonical ``comms`` label of the same point.  BPSK and QPSK use a different
+#: labelling from comms (bit 1 -> positive axis); 16-QAM labels coincide.
+_HISTORIC_LABELS = {
+    "bpsk": [((0,), (1,)), ((1,), (0,))],
+    "qpsk": [((0, 0), (1, 1)), ((0, 1), (0, 1)), ((1, 1), (0, 0)), ((1, 0), (1, 0))],
+    "16qam": [(a + b, a + b) for a in ((0, 0), (0, 1), (1, 1), (1, 0))
+              for b in ((0, 0), (0, 1), (1, 1), (1, 0))],
+}
+
+
 def constellation_points(kind: str) -> List[Tuple[complex, Tuple[int, ...]]]:
-    """Constelacion con bits asociados (Gray en QPSK/16QAM). Forma (punto, bits)."""
+    """Constelación con bits asociados (Gray en QPSK/16QAM). Forma (punto, bits).
+
+    Geometría del motor canónico ``comms`` (bpsk/qpsk/mqam(16), Decimal,
+    Es = 1; SIG-GAP-07).  El adaptador conserva las etiquetas y el orden
+    históricos (``_HISTORIC_LABELS``).  QPSK se separa 1 ulp de la versión
+    flotante anterior (comms da 1/sqrt(2) redondeado correctamente)."""
+    from academic_core.domain.circuits.comms.constellation import (
+        bpsk_constellation,
+        mqam_constellation,
+        qpsk_constellation,
+    )
+
     k = kind.lower().strip()
-    if k == "bpsk":
-        return [(-1.0 + 0j, (0,)), (1.0 + 0j, (1,))]
-    if k == "qpsk":
-        pts = []
-        for bits in [(0, 0), (0, 1), (1, 1), (1, 0)]:
-            i_g = 1.0 if bits[0] else -1.0
-            q_g = 1.0 if bits[1] else -1.0
-            pts.append((complex(i_g, q_g) / math.sqrt(2.0), bits))
-        return pts
-    if k == "16qam":
-        levels = [-3.0, -1.0, 1.0, 3.0]
-        gray = [(0, 0), (0, 1), (1, 1), (1, 0)]
-        pts = []
-        for bi, bbits in enumerate(gray):
-            for bq, qbits in enumerate(gray):
-                pts.append((complex(levels[bi], levels[bq]) / math.sqrt(10.0), bbits + qbits))
-        return pts
-    raise SignalsError(SignalsStatus.INVALID, f"Constelacion desconocida: {kind!r}")
+    builders = {"bpsk": bpsk_constellation, "qpsk": qpsk_constellation, "16qam": lambda: mqam_constellation(16)}
+    if k not in builders:
+        raise SignalsError(SignalsStatus.INVALID, f"Constelacion desconocida: {kind!r}")
+    by_label = {tuple(p.label): complex(float(p.coordinate.re), float(p.coordinate.im))
+                for p in builders[k]().points}
+    return [(by_label[canon], hist) for hist, canon in _HISTORIC_LABELS[k]]
 
 
 def _nearest_point(value: complex, constellation: Sequence[Tuple[complex, Tuple[int, ...]]]) -> Tuple[complex, Tuple[int, ...]]:

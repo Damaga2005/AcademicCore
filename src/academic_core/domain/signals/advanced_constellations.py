@@ -5,6 +5,9 @@ import math
 from dataclasses import dataclass
 from typing import List
 
+from academic_core.domain.circuits.comms.constellation import gray_code as _comms_gray_code
+from academic_core.domain.circuits.comms.constellation import mqam_constellation as _comms_mqam
+
 # ---------------------------------------------------------------------------
 # 1. Modulaciones y Mapeos Avanzados
 # ---------------------------------------------------------------------------
@@ -26,39 +29,37 @@ class AdvancedConstellationPoint:
 
 
 def get_gray_code_table(num_bits: int) -> List[str]:
-    """Genera la secuencia reflejada estándar de Gray de longitud 2^num_bits."""
+    """Secuencia reflejada de Gray de longitud 2^num_bits, delegada en
+    ``comms.constellation.gray_code`` (SIG-GAP-07)."""
     if num_bits <= 0:
         return [""]
-    if num_bits == 1:
-        return ["0", "1"]
-    sub = get_gray_code_table(num_bits - 1)
-    return ["0" + s for s in sub] + ["1" + s for s in reversed(sub)]
+    return ["".join(str(b) for b in _comms_gray_code(k, num_bits)) for k in range(1 << num_bits)]
 
 
 def generate_qam256_points() -> List[AdvancedConstellationPoint]:
-    """Genera la constelación 256-QAM rectangular (16x16) normalizada a Es=1."""
-    # Niveles 1D: -15, -13, -11, ..., +15
-    # Potencia media 1D: E[x^2] = (16^2 - 1) / 3 = 255 / 3 = 85.
-    # Potencia media 2D: Es = 85 + 85 = 170.
-    norm = 1.0 / math.sqrt(170.0)
-    levels = [(-15.0 + 2.0 * k) * norm for k in range(16)]
+    """Constelación 256-QAM rectangular (16x16) normalizada a Es=1.
 
+    Geometría y etiquetas Gray del motor canónico ``comms.mqam_constellation(256)``
+    (SIG-GAP-07).  El adaptador conserva el orden histórico de SignalsLab
+    (índice = fila_Q·16 + columna_I) y añade la etiqueta binaria natural.
+    """
+    con = _comms_mqam(256)
+    by_label = {"".join(str(b) for b in p.label): p for p in con.points}
     gray_4 = get_gray_code_table(4)
     nat_4 = [f"{k:04b}" for k in range(16)]
-
     pts: List[AdvancedConstellationPoint] = []
     s_idx = 0
-    for r_idx, q_val in enumerate(levels):
-        for c_idx, i_val in enumerate(levels):
+    for r_idx in range(16):
+        for c_idx in range(16):
             g_bits = gray_4[c_idx] + gray_4[r_idx]
-            n_bits = nat_4[c_idx] + nat_4[r_idx]
+            p = by_label[g_bits]
             pts.append(
                 AdvancedConstellationPoint(
                     symbol_index=s_idx,
                     gray_bits=g_bits,
-                    natural_bits=n_bits,
-                    i=i_val,
-                    q=q_val,
+                    natural_bits=nat_4[c_idx] + nat_4[r_idx],
+                    i=float(p.coordinate.re),
+                    q=float(p.coordinate.im),
                 )
             )
             s_idx += 1
@@ -72,7 +73,10 @@ def generate_apsk16_points(radius_ratio_gamma: float = 2.6) -> List[AdvancedCons
     - Anillo interno: 4 puntos a R1 con ángulos pi/4, 3pi/4, 5pi/4, 7pi/4.
     - Anillo externo: 12 puntos a R2 = gamma * R1 con espaciado uniforme pi/6.
     """
-    gamma = max(1.5, min(4.0, radius_ratio_gamma))
+    gamma = float(radius_ratio_gamma)
+    if not (math.isfinite(gamma) and 1.5 <= gamma <= 4.0):
+        # SIG-GAP-07: antes se recortaba en silencio a [1.5, 4.0]
+        raise ValueError("radius_ratio_gamma debe estar en [1.5, 4.0] (DVB-S2 usa 2.57-3.15)")
     # Potencia media Es = (4*R1^2 + 12*R2^2)/16 = R1^2 * (4 + 12*gamma^2)/16 = 1
     r1 = math.sqrt(16.0 / (4.0 + 12.0 * (gamma ** 2)))
     r2 = gamma * r1

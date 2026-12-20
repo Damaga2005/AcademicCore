@@ -2393,10 +2393,17 @@ El nombre TRS se reserva en la documentación académica para **Tractament del S
 | trs_analog.py | AM, DSB, SSB, VSB, FM/PM, Bessel, Carson y pre/de-énfasis | Comunicaciones analógicas |
 | trs_digital.py | Códigos de línea, pulsos Nyquist, constelaciones y BER | Comunicaciones digitales |
 | trs_advanced.py | Deterioros de canal, EVM/MER, ojo y Monte Carlo | Comunicaciones digitales avanzadas |
-| trs_noise_link.py | AWGN, Friis y presupuesto de enlace RF | Ruido de receptor/enlace; ownership por resolver |
+| trs_noise_link.py | AWGN, Friis y presupuesto de enlace RF | Ruido de receptor/enlace; adaptador del contrato canónico satcom (SIG-GAP-07) |
 | rf_lines.py | Líneas, adaptación, S, ABCD y Touchstone v1.1 | Circuitos RF, no TRS estadístico |
 
 No se debe trasladar estos contenidos a las escenas de procesos, detección, estimación y Wiener por coincidencia del acrónimo. La migración de nombres debe preservar imports, API pública, datos serializados y pruebas.
+
+**Verificación 2026-12-20 (SIG-GAP-07).** La separación se comprueba con la matriz de importaciones de `docs/labs/SIGNALS_LAB_BOUNDARIES.md` §4, que genera `tools/signals_lab_boundaries.py` y comprueba `tests/test_signals_lab_boundaries_inventory.py`:
+- los cinco módulos TRS 230918 no importan ningún módulo del bloque de comunicaciones;
+- `signal_detection` obtiene la Q gaussiana de `gaussian_q`, que es neutral, y ya no de `trs_digital`;
+- el bloque de comunicaciones no importa TRS 230918, con una excepción documentada: `mimo_communications` usa `symmetric_eigen_decomposition`, una utilidad de álgebra lineal.
+
+`trs_noise_link` tiene ya contrato canónico: satcom (§38.1).
 
 ## 38. Ownership e integración con los demás laboratorios
 
@@ -2410,11 +2417,19 @@ No se debe trasladar estos contenidos a las escenas de procesos, detección, est
 | Fotónica/materiales de detectores y emisores | PhysicsLab | Signals consume características de canal/dispositivo, no duplica el modelo físico de material. |
 | DSP implementado en lógica, FPGA y sistemas embebidos | DigitalLab / CircuitsLab | Compartir coeficientes, formatos de punto fijo, cuantización y vectores de conformidad. |
 
-### 38.1 Duplicidades que deben cerrarse antes de ampliar
+### 38.1 Duplicidades: estado tras SIG-GAP-07 (2026-12-20)
 
-- Hay tres rutas de Friis/ruido y presupuesto de enlace: signals/trs_noise_link.py, circuits/rf_sistemas.py y motores satcom de Aerospace. El pendiente AE-12 de PENDIENTES_MOTOR_REDISENO_UI.md ya reconoce la duplicidad. Debe elegirse contrato canónico y contrastar resultados.
-- signals/rf_lines.py implementa un subconjunto RF y Touchstone v1.1 de dos puertos, mientras Circuits dispone de RF, S-parámetros, n-puertos y Touchstone v1/v2 más amplios. Signals debe delegar.
-- domain/circuits/comms/ y signals/trs_digital.py se solapan en modulación, detección, canal y BER. Deben converger en un motor único.
+El inventario completo está en `docs/labs/SIGNALS_LAB_BOUNDARIES.md`: 71 nombres frontera clasificados por AST, búsqueda de huellas de reimplementación y fuera de alcance. Resumen:
+
+- **Friis, ruido y presupuesto de enlace.** El contrato canónico es satcom (AerospaceLab, Decimal). `trs_noise_link` delega en él la cascada (`friis_temperature`), la FSPL exacta (antes 32.44, con una desviación de 0,0078 dB), EIRP, Prx, G/T y kTB. Hereda también sus rechazos: pérdidas negativas, más de 8 etapas ruidosas y Tsys ≤ 0.
+  - La contrastación se hace a tres bandas: Signals, satcom y `rf_sistemas.calc_ruido_rf`.
+  - `rf_sistemas.py` (CircuitsLab) y los modelos de Aerospace (AE-12) **no** se unifican aquí, porque son otros Labs.
+  - Hallazgo para AerospaceLab: el docstring de `satcom.link.g_over_t_dbk` incluye −Lrx, pero el código no lo resta.
+- **RF.** Signals delega en `circuits.rf` y `circuits.touchstone`: Γ, Zin, Smith, VSWR/RL/ML/IL, stub simple, stubs reactivos, barrido del stub, conversiones S/ABCD/Z/Y, Rollett y Touchstone.
+  - Desaparecen los centinelas silenciosos: 999, 120 dB, 40 dB, 1e9 Ω y Γ = 1.
+  - Siguen siendo propios, con validación independiente: el doble stub, porque `rf.matching` no tiene forma cerrada, y el diseño de atenuadores T y π.
+- **Comunicaciones.** La Q gaussiana tiene un único motor (`comms.metrics.q_function`, a través de `gaussian_q`). Las constelaciones BPSK/QPSK/16QAM de OFDM, la 256QAM y el código Gray salen de `comms.constellation`, con etiquetas y orden históricos en el adaptador. `trs_digital` queda como adaptador que reexporta `q_func`.
+- **Punto fijo.** `FixedPointQuantizer` (biquad) delega en `fixed_point_dsp.quantize_fixed_point`. El contrato `FIXED_POINT_CONVENTIONS` documenta las convenciones que ha de compartir DigitalLab (DL-20, todavía sin realización). En el dominio no hay un segundo motor Q.
 - La separación de paquetes a `domain/signals/` (con `dsp/` dentro) se ejecutó el 2026-12-14 como S-3 (opción A de D-S3 aceptada explícitamente; ciclo de paquete Signals↔Circuitos.control/dsp.fft documentado en `docs/gates/GATE-SEPARACION-S3.md`).
 
 ## 39. Auditoría de UI y visualización

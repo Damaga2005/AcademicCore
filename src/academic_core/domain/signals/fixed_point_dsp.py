@@ -7,8 +7,14 @@ desbordamiento (saturacion, wrap en complemento a dos), crecimiento de
 palabra en el acumulador, filtrado FIR con acumulacion entera exacta,
 biquad DF1 con estados cuantizados y deteccion de ciclos limite, ruido
 de cuantizacion y modelo de coste (multiplicadores, memoria, latencia).
-Complementa (no duplica) a ``biquad_sos.FixedPointQuantizer``, limitado
-a coeficientes biquad con redondeo unico.
+``biquad_sos.FixedPointQuantizer`` delega su aritmetica aqui (SIG-GAP-07).
+
+Contrato con DigitalLab (DIGITAL_DESIGN_LAB §22.6, fase DL-20, aun sin
+implementar): este modulo es el motor de punto fijo y cuantizacion del
+proyecto. La realizacion hardware debe consumir ``FixedPointFormat`` y
+``quantize_fixed_point`` con las convenciones de ``FIXED_POINT_CONVENTIONS``,
+no definir otro formato Q. Una prueba de fronteras falla si aparece otro
+motor de punto fijo en el dominio.
 """
 
 from __future__ import annotations
@@ -21,6 +27,20 @@ from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 
 ROUNDING_MODES = ("nearest_even", "nearest_away", "truncation", "floor")
 OVERFLOW_MODES = ("saturate", "wrap")
+
+#: Convenciones compartidas con DigitalLab (contrato SIG-GAP-07).
+FIXED_POINT_CONVENTIONS = {
+    "representation": "two's complement",
+    "format": "FixedPointFormat(total_bits=B, frac_bits=F): Q(B-F).F, the integer part includes the sign bit",
+    "value": "value = code / 2**F, code in [-2**(B-1), 2**(B-1) - 1]",
+    "total_bits": "2..64",
+    "rounding": ROUNDING_MODES,
+    "default_rounding": "nearest_even",
+    "overflow": OVERFLOW_MODES,
+    "default_overflow": "saturate",
+    "product": "frac(a*b) = Fa + Fb; accumulator growth ceil(log2(N)) bits (accumulator_format)",
+    "noise_model": "uniform, step**2 / 12 (quantization_noise_power)",
+}
 
 
 @dataclass(frozen=True)

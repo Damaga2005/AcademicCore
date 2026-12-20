@@ -466,29 +466,34 @@ class FixedPointQuantizer:
     """Simulates B-bit integer / fixed-point coefficient and state quantization."""
 
     def __init__(self, bits: int = 16, fractional_bits: Optional[int] = None):
-        self.bits = max(4, min(32, int(bits)))
+        """Format Q(bits, fractional_bits) in two's complement.
+
+        SIG-GAP-07: the arithmetic is ``fixed_point_dsp.quantize_fixed_point``
+        (one convention for SignalsLab and the future DigitalLab realisation).
+        ``bits`` outside [4, 32] and unknown overflow modes are rejected; they
+        were silently clamped / treated as wrap before.
+        """
+        from academic_core.domain.signals.fixed_point_dsp import FixedPointFormat
+
+        if isinstance(bits, bool) or not isinstance(bits, int) or not 4 <= bits <= 32:
+            raise ValueError("bits must be an integer in [4, 32]")
+        self.bits = bits
         # For standard IIR biquad sections, denominator coefficients satisfy |a1| < 2.
         # Default fractional bits = bits - 2 ensures dynamic range [-2.0, 2.0) without clipping stable poles.
         self.fractional_bits = (
             fractional_bits if fractional_bits is not None else max(1, self.bits - 2)
         )
+        self.format = FixedPointFormat(total_bits=self.bits, frac_bits=self.fractional_bits)
         self.scale = 2.0 ** self.fractional_bits
-        self.max_int = (1 << (self.bits - 1)) - 1
-        self.min_int = -(1 << (self.bits - 1))
+        self.max_int = self.format.max_code
+        self.min_int = self.format.min_code
 
     def quantize_val(self, val: float, overflow_mode: str = "saturate") -> float:
-        """Quantize floating point value to B-bit fixed-point representation."""
-        scaled = round(val * self.scale)
-        if overflow_mode == "saturate":
-            if scaled > self.max_int:
-                scaled = self.max_int
-            elif scaled < self.min_int:
-                scaled = self.min_int
-        else:
-            # Two's complement wrap-around
-            span = 1 << self.bits
-            scaled = ((scaled - self.min_int) % span) + self.min_int
-        return scaled / self.scale
+        """Quantize to the B-bit format: round to nearest (ties to even), then
+        saturate or wrap (``fixed_point_dsp.quantize_fixed_point``)."""
+        from academic_core.domain.signals.fixed_point_dsp import quantize_fixed_point
+
+        return quantize_fixed_point(val, self.format, rounding="nearest_even", overflow=overflow_mode).value
 
     def quantize_cascade(
         self, cascade: BiquadCascade, overflow_mode: str = "saturate"

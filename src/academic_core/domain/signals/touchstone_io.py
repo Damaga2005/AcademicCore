@@ -10,6 +10,7 @@ from academic_core.domain.circuits.circuits.touchstone import (
     escribe_touchstone,
     lee_touchstone,
 )
+from academic_core.domain.circuits.rf import lines as _rf_lines
 from academic_core.domain.signals.s_parameters import (
     SMatrix,
     _cx,
@@ -18,7 +19,6 @@ from academic_core.domain.signals.s_parameters import (
 from academic_core.domain.signals.transmission_lines import (
     StubSolution,
     calculate_propagation_constant,
-    input_impedance_line,
 )
 
 # ---------------------------------------------------------------------------
@@ -108,47 +108,62 @@ def simulate_stub_matched_network(
     topology: str = "shunt",
     stub_type: str = "short",
 ) -> SParameterSweep:
-    """Simulate complete broadband frequency response of single-stub matched network."""
-    if n_points < 2:
-        n_points = 2
+    """Simulate complete broadband frequency response of single-stub matched network.
+
+    SIG-GAP-07: the line section and the stub are solved by Circuits'
+    canonical ``rf.lines`` (Decimal) with tagged open/short loads.  The old
+    float solver replaced poles with 1e9 sentinels and Γ = 1 fallbacks.
+    Now an open circuit at the node (stub or parallel resonance) gives
+    Γ = +1 exactly, and a short circuit gives Γ = −1 exactly.  What stays
+    SignalsLab-specific is the presentation model of the sweep: the network
+    is lossless, so S21 = S12 = sqrt(1 − |Γ|²) (real phase, not modelled),
+    and S22 = S11.
+    """
+    if isinstance(n_points, bool) or not isinstance(n_points, int) or n_points < 2:
+        raise ValueError("n_points must be an integer >= 2")
+    if topology not in ("shunt", "series"):
+        raise ValueError("topology must be 'shunt' or 'series'")
+    if stub_type not in ("short", "open"):
+        raise ValueError("stub_type must be 'short' or 'open'")
+    for name, v in (("f_start_hz", f_start_hz), ("f_stop_hz", f_stop_hz), ("vp", vp), ("z0", z0)):
+        if not (isinstance(v, (int, float)) and math.isfinite(v) and v > 0):
+            raise ValueError(f"{name} must be finite and > 0")
     step = (f_stop_hz - f_start_hz) / (n_points - 1)
     freqs: List[float] = [f_start_hz + i * step for i in range(n_points)]
     matrices: List[SMatrix] = []
 
-    d_m = solution.distance_m
-    l_m = solution.stub_length_m
+    z0_dc = _dc(z0)
+    load = _rf_lines.load_impedance(_dc(z_load))
+    stub_load = _rf_lines.load_short() if stub_type == "short" else _rf_lines.load_open()
+
+    def _zin(length_m: float, f: float, end_load):
+        beta = calculate_propagation_constant(f_hz=f, vp=vp).imag
+        line = _rf_lines.LineZGamma(z0_dc, _rf_lines.PropagationConstant(Decimal(0), Decimal(repr(beta))),
+                                    Decimal(repr(float(length_m))))
+        res = _rf_lines.input_impedance(line, end_load)
+        if res.status == "SINGULAR":
+            raise ZeroDivisionError("canonical rf.lines: singular input impedance")
+        return None if res.status == "INFINITE" else res.value  # None = open circuit
 
     for f in freqs:
-        gamma_prop = calculate_propagation_constant(f_hz=f, vp=vp)
-        z_line = input_impedance_line(z_load=z_load, z0=z0, gamma_prop=gamma_prop, distance_m=d_m)
-
-        lam_f = vp / f
-        beta_f = 2.0 * math.pi / lam_f
-        bl_f = beta_f * l_m
-        tan_bl = math.tan(bl_f)
-
+        z_line = _zin(solution.distance_m, f, load)
+        z_stub = _zin(solution.stub_length_m, f, stub_load)
         if topology == "shunt":
-            y_line = 1.0 / z_line if abs(z_line) > 1e-12 else complex(1e9, 0.0)
-            if stub_type == "short":
-                y_stub = complex(0.0, -1.0 / (z0 * tan_bl)) if abs(tan_bl) > 1e-12 else complex(0.0, -1e9)
-            else:  # open
-                y_stub = complex(0.0, tan_bl / z0)
-            y_in = y_line + y_stub
-            z_in = 1.0 / y_in if abs(y_in) > 1e-12 else complex(1e9, 0.0)
-        else:  # series
-            if stub_type == "short":
-                z_stub = complex(0.0, z0 * tan_bl)
-            else:  # open
-                z_stub = complex(0.0, -z0 / tan_bl) if abs(tan_bl) > 1e-12 else complex(0.0, -1e9)
-            z_in = z_line + z_stub
+            if z_line is None or z_stub is None:
+                z_in = z_stub if z_line is None else z_line
+            else:
+                den = z_line + z_stub
+                z_in = None if den.is_zero_exact() else (z_line * z_stub) / den
+        else:
+            z_in = None if (z_line is None or z_stub is None) else z_line + z_stub
+        node = _rf_lines.load_open() if z_in is None else _rf_lines.load_impedance(z_in)
+        res = _rf_lines.reflection_coefficient(node, z0_dc)
+        if res.status != "FINITE":
+            raise ZeroDivisionError("canonical rf.lines: singular reflection coefficient")
+        gamma_in = _cx(res.value)
 
-        # Overall reflection coefficient looking into the matched network
-        den_g = z_in + z0
-        gamma_in = (z_in - z0) / den_g if abs(den_g) > 1e-12 else complex(1.0, 0.0)
-
-        # Forward transmission into matched load: S21_total
-        p_trans = max(0.0, 1.0 - abs(gamma_in)**2)
-        s21_eff = complex(math.sqrt(p_trans), 0.0)
+        p_trans = 1.0 - abs(gamma_in) ** 2
+        s21_eff = complex(math.sqrt(p_trans), 0.0) if p_trans > 0 else 0j
 
         mat = SMatrix(
             s11=gamma_in,

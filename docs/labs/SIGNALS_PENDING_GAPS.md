@@ -269,6 +269,81 @@ La arquitectura documenta ownership compartido y varias convergencias ya realiza
 - Punto fijo y cuantización deben compartir convenciones con Digital Design para coeficientes y hardware, sin duplicar el motor.
 - Mantener la separación entre TRS 230918 (procesos, detección, estimación, Wiener y adaptativo) y módulos de comunicaciones históricamente llamados TRS.
 
+**Estado a 2026-12-20 (rama `claude/modest-heisenberg-2ash32`, verificación local, sin CI).** Cerrado **dentro de SignalsLab**: los cálculos frontera de Signals delegan en el motor canónico o están clasificados como propios con motivo y validación independiente. Las duplicidades de **otros Labs** no se unifican (ver límites). Inventario generado: [SIGNALS_LAB_BOUNDARIES.md](SIGNALS_LAB_BOUNDARIES.md).
+
+1. **RF → CircuitsLab (`circuits.rf`, `circuits.touchstone`).**
+   - `transmission_lines` delega:
+     - λ y β en `rf.primitives`;
+     - Γ y Zin en `rf.lines`, con cargas abierta y corta etiquetadas;
+     - la rotación y la normalización en `rf.smith`;
+     - VSWR, RL, IL y ML en `rf.margins`;
+     - el stub simple en `rf.matching`, conservando el orden histórico.
+   - `s_parameters.s_matrix_stub` y `touchstone_io.simulate_stub_matched_network` resuelven el stub y la línea con `rf.lines`. `SMatrix` toma K de `rf.margins.rollett_stability`.
+   - **Centinelas silenciosos eliminados:**
+     - VSWR 999 → ∞ para |Γ| = 1 y nan para |Γ| > 1;
+     - RL 120 dB → ∞; RL 0 → negativa;
+     - ML 40 dB → ∞ o nan;
+     - Zin de 1e9 Ω → polo real o `ZeroDivisionError` si es singular;
+     - Γ = 1 para ZL = −Z0 → error;
+     - K = 999 → nan;
+     - stubs con ±1e9 S/Ω → S exacta en los polos;
+     - doble stub con y = 1e9 → carga en cortocircuito no adaptable.
+   - **Rechazos nuevos:**
+     - α < 0, que antes se tomaba como 0;
+     - atenuación negativa en los atenuadores, que antes daba el atenuador de 0 dB;
+     - separación del doble stub múltiplo de λ/2, donde sin θ = 0;
+     - topología o tipo de stub desconocidos;
+     - `n_points` < 2, que antes se forzaba a 2.
+   - Siguen siendo **propios**, con comprobación independiente: el doble stub (`rf.matching` no tiene forma cerrada; se comprueba que la admitancia final es 1) y el diseño de atenuadores T y π (análisis de circuito: adaptación y atenuación).
+2. **Friis, ruido y enlace → contrato canónico satcom (AerospaceLab, SIGNALS_LAB §38).**
+   - `trs_noise_link` delega:
+     - la cascada en `satcom.noise.friis_temperature`;
+     - la FSPL exacta en `satcom.link.fspl_db` (la fórmula con 32.44 se desviaba 0,0078 dB);
+     - EIRP, Prx y G/T en un `LinkLeg` canónico;
+     - kTB en `noise_power_w`;
+     - `BOLTZMANN_K` en `satcom.constants`.
+   - Las etapas sin ruido (Te = 0) se pliegan de forma exacta, y su contribución es −∞ (antes −120 dB).
+   - Hereda los rechazos del canónico: más de 8 etapas ruidosas, pérdidas negativas y Tsys ≤ 0.
+   - Contraste a tres bandas en 4 cadenas: Signals, satcom y `rf_sistemas.calc_ruido_rf` de CircuitsLab, que no se modifica.
+   - **Hallazgo para AerospaceLab:** el docstring de `satcom.link.g_over_t_dbk` dice Grx − Lrx − 10·log Tsys, pero el código no resta Lrx. Signals usa el valor del código, que coincide con su valor histórico. Queda registrado, no corregido: es otro Lab.
+3. **Comunicaciones → `circuits.comms`.**
+   - La Q gaussiana tiene un único motor: el nuevo módulo neutral `gaussian_q`, que delega en `comms.metrics.q_function`. `trs_digital.q_func` es su reexportación.
+   - `signal_detection` (TRS 230918) ya no importa `trs_digital`.
+   - La BER equivalente del ojo usa esa Q (antes `math.erfc` propia).
+   - Las constelaciones BPSK/QPSK/16QAM de OFDM, la 256QAM y la tabla Gray salen de `comms.constellation`. El adaptador conserva etiquetas y orden históricos, y QPSK cambia en 1 ulp.
+   - Una γ de APSK fuera de [1,5; 4] se rechaza (antes se recortaba en silencio).
+4. **Punto fijo, compartido con DigitalLab.**
+   - `biquad_sos.FixedPointQuantizer` delega en `fixed_point_dsp.quantize_fixed_point`, con empates al par. Antes recortaba `bits` fuera de [4, 32] y aceptaba modos de desbordamiento desconocidos; ahora los rechaza.
+   - `FIXED_POINT_CONVENTIONS` documenta el contrato: complemento a dos, Q(B−F).F, redondeos, desbordamientos, crecimiento del acumulador y ruido Δ²/12.
+   - Un escaneo AST comprueba que el dominio no tiene un segundo motor Q.
+5. **Separación TRS 230918 ↔ comunicaciones.**
+   - Una matriz de importaciones generada comprueba los 5 módulos TRS 230918 y los 12 de comunicaciones.
+   - Hay una única excepción documentada: `mimo_communications` usa `symmetric_eigen_decomposition`, una utilidad de álgebra lineal.
+6. **Verificador.** `tools/signals_lab_boundaries.py` genera el inventario y `tests/test_signals_lab_boundaries_inventory.py` lo verifica, con pruebas de no vacuidad.
+   - Inventario: 71 nombres públicos frontera, descubiertos por AST, de los que 40 son DELEGA, 16 PROPIO y 15 DATOS.
+   - Cada DELEGA se comprueba con un análisis AST transitivo que atraviesa auxiliares, imports locales y reexportaciones.
+   - Todos los nombres tienen al menos una prueba que los referencia.
+   - Busca huellas de reimplementación (`erfc`, 32.44, literal de Boltzmann, centinelas 1e9 y 999) en el código de todo el dominio Signals, sin cadenas ni comentarios. Resultado: 0.
+7. **Pruebas.** `tests/test_signals_lab_boundaries.py` cubre las tres comprobaciones siguientes:
+   - adaptador frente a llamada canónica directa;
+   - adaptador frente a forma cerrada escrita en la prueba, sobre cargas generadas con semilla;
+   - regresiones de cada centinela y rechazo.
+
+   Mutaciones: 10. Al principio sobrevivieron 2: el orden histórico de QPSK, que la prueba leía de la propia tabla, y el empate al par, que las muestras aleatorias nunca tocaban. Se añadieron pruebas independientes y ahora se detectan las 10. Pruebas de frontera y verificador: 53 (48 + 5), todas pasan. Ítem X-07 en el gate; FR-RF y FR-COMMS actualizados. Suite local de SignalsLab (`pytest tests -k "test_signals or test_circuits_trs2"`): 3451 pruebas, 0 fallos, 0 errores, 3 omitidas (2158 s). Gate: CERTIFICADO. Fuera de la suite, `test_e04_explainable_engineering_deep.py::test_e04_z03_security_and_layering` falla antes y después de este cambio porque busca `circuits/dsp/dft.py`, que ya no existe en HEAD (separación S-3); no se toca.
+
+**Sigue sin demostrar (límites, no éxitos):**
+- **Otros Labs (no unificados).** Son duplicidades de otros Labs y requieren su propio alcance:
+  - la calculadora `rf_sistemas.calc_ruido_rf` de CircuitsLab;
+  - `domain/execution/linkbudget.py`;
+  - `circuits/orbital/system_model.py` (AE-12 de Aerospace).
+- **Discrepancia G/T.** La de docstring frente a código en `satcom.link.g_over_t_dbk` queda sin resolver.
+- **Precisión float ↔ Decimal.** No hay una cota de error general: la equivalencia se prueba en casos generados con tolerancias de 1e-9 a 1e-15.
+- **Barrido S.** El modelo de presentación del barrido del stub (S21 = sqrt(1 − |Γ|²), fase real, S22 = S11) no es un cálculo de dos puertas completo.
+- **Punto fijo.** DigitalLab DL-20 no existe todavía, así que el contrato de punto fijo es unilateral y no se ha contrastado con hardware.
+- **Búsqueda de huellas.** Sólo detecta patrones conocidos.
+- **DELEGA.** La clasificación comprueba que el motor canónico se alcanza, no que toda la aritmética pase por él.
+- **CI.** Resultados solo locales: la CI está bloqueada por la facturación de GitHub.
+
 ## 3. Correcciones de esta rama que no deben volver a figurar como pendientes
 
 - Reparación de 17 renderers SVG que emitían una `f` sobrante en atributos numéricos.
@@ -305,7 +380,7 @@ Comandos y recuentos en [SIGNALS_RENDERER_AUDIT.md](SIGNALS_RENDERER_AUDIT.md) �
 2. SIG-GAP-03: sin residuales de implementación; queda la revisión visual por un usuario humano (SIGNALS_UI_TABS.md §5).
 3. SIG-GAP-04: cerrado dentro del alcance declarado (ver su sección: límites restantes). SIG-GAP-05: cerrado dentro del alcance declarado (ver su sección: límites restantes).
 4. SIG-GAP-06: cerrado dentro del alcance declarado (perfiles en SIGNALS_MEDIA_PROFILES.md; ver su sección: límites restantes).
-5. SIG-GAP-07: contratos canónicos entre Labs.
+5. SIG-GAP-07: cerrado dentro de SignalsLab (inventario en SIGNALS_LAB_BOUNDARIES.md); quedan las duplicidades de otros Labs (rf_sistemas, execution/linkbudget, orbital/system_model, AE-12) y la discrepancia G/T de satcom, que corresponden a sus Labs.
 
 ## 5. Regla de estado
 

@@ -4,6 +4,8 @@ import math
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
+from academic_core.domain.signals.gaussian_q import q_func
+
 # ---------------------------------------------------------------------------
 # 4. Diagrama de Ojo con Persistencia Térmica tipo DSO (Phosphor / Inferno)
 # ---------------------------------------------------------------------------
@@ -170,8 +172,9 @@ def generate_eye_persistence(
     std0 = max(1e-4, std0)
 
     q_factor = max(0.0, (mu1 - mu0) / (std1 + std0))
-    # BER equivalente = 0.5 * erfc(Q / sqrt(2))
-    eq_ber = 0.5 * math.erfc(q_factor / math.sqrt(2.0))
+    # BER equivalente = Q(factor Q), con la Q del motor canónico comms
+    # (vía el adaptador trs_digital.q_func; SIG-GAP-07: antes erfc propia)
+    eq_ber = q_func(q_factor)
 
     # Apertura vertical (Eye Height) = (mu1 - 3*sigma1) - (mu0 + 3*sigma0)
     eye_h = max(0.0, (mu1 - 2.5 * std1) - (mu0 + 2.5 * std0))
