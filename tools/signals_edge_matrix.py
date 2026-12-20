@@ -93,9 +93,7 @@ NO_APLICA = {
     ("stft", "mal_condicionado"): "la ISTFT con COLA no invierte matrices; la no-COLA se cubre en «ventana»",
     ("multirrate", "polos"): "filtros antialias FIR",
     ("multirrate", "mal_condicionado"): "sin sistemas que resolver",
-    ("multirrate", "ventana"): "los filtros antialias son internos; la ventana degenerada se cubre en «fir»",
     ("procesos", "aliasing"): "modelos en tiempo discreto; sin muestreo",
-    ("procesos", "ventana"): "las estimaciones de autocorrelación no usan ventana",
     ("deteccion", "nyquist"): "detección sobre vectores de muestras, sin eje de frecuencia",
     ("deteccion", "aliasing"): "sin muestreo",
     ("deteccion", "polos"): "sin sistemas recursivos",
@@ -195,6 +193,12 @@ def informe() -> str:
            "Muestreo en f_m = 2·f exacto: `evaluate_sampling_nyquist` mantiene el convenio del curso "
            "(f_m ≥ 2·f_max, sin aliasing) y desde el 2026-12-20 lo marca como muestreo crítico "
            "(`critical_tones`, `critical_warning`: un seno en F = ½ se anula).", "",
+           "Motivos genéricos comprobados en el código (2026-12-20): para las celdas «ventana», «ber_baja» y "
+           "«cuantizacion» con motivo genérico, el verificador revisa por AST que los módulos de la familia no "
+           "importan ni usan ventanas, funciones de BER/erfc ni cuantificadores. Esa revisión destapó cuatro "
+           "celdas mal clasificadas (modulación sí calcula BER; multirrate, procesos y adaptativo sí usan "
+           "ventanas), que ahora tienen prueba. Es una comprobación sintáctica: un cálculo equivalente con "
+           "otros nombres no se vería; los demás motivos siguen siendo juicio razonado.", "",
            "| Familia | " + " | ".join(DIMENSIONES.values()) + " |",
            "|---|" + "---|" * len(DIMENSIONES)]
     for fam, (nombre, _) in FAMILIAS.items():

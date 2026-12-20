@@ -357,10 +357,11 @@ def test_ofdm_multipath_without_equalisation_inside_the_exact_interval():
 
 
 def test_ofdm_cfo_inside_the_estimator_range_matches_the_awgn_theory():
-    """El CFO se estima y corrige antes de sumar el ruido (idealización del motor), así
+    """Modo 'noiseless': el CFO se estima y corrige antes de sumar el ruido (idealización), así
     que la BER es la de AWGN: Q(√SNR) para QPSK con SNR = Es/N0."""
     snr_db = 6.0
-    r = simulate_ofdm_ber(kind="qpsk", snr_db=snr_db, n_symbols=200, seed=210, cfo_norm=0.005)
+    r = simulate_ofdm_ber(kind="qpsk", snr_db=snr_db, n_symbols=200, seed=210, cfo_norm=0.005,
+                          cfo_estimation="noiseless")
     p = float(Q(math.sqrt(10 ** (snr_db / 10))))
     bits = 64 * 200 * 2
     lo = stats.beta.ppf(ALPHA / 2, r.bit_errors, bits - r.bit_errors + 1)
@@ -691,7 +692,7 @@ def test_cp_cfo_estimator_variance_matches_its_first_order_theory():
 
 def _np_noisy_cfo_ber(snr_db, f0, nsym_blocks, rng_seed, N=64, cp=16, blk=10):
     """Simulación numpy independiente del modo 'noisy': bloques de ``blk`` símbolos OFDM,
-    CFO f0, ruido, estimación por CP con el primer símbolo del bloque, corrección, FFT."""
+    CFO f0, ruido, estimación por CP sumando los CP de los ``blk`` símbolos, corrección, FFT."""
     n0 = 10 ** (-snr_db / 10)
     g = np.random.default_rng(rng_seed)
     out = []
@@ -702,7 +703,8 @@ def _np_noisy_cfo_ber(snr_db, f0, nsym_blocks, rng_seed, N=64, cp=16, blk=10):
         tx = np.concatenate([t[:, N - cp:], t], axis=1).ravel()
         n = np.arange(len(tx))
         y = tx * np.exp(2j * math.pi * f0 * n) + (g.normal(size=len(tx)) + 1j * g.normal(size=len(tx))) * math.sqrt(n0 / 2)
-        R = np.sum(y[:cp] * np.conj(y[N:N + cp]))
+        yb = y.reshape(blk, N + cp)
+        R = np.sum(yb[:, :cp] * np.conj(yb[:, N:N + cp]))  # estimador de trama (todos los CP)
         fh = -np.angle(R) / (2 * math.pi * N)
         y = y * np.exp(-2j * math.pi * fh * n)
         Yf = np.fft.fft(y.reshape(blk, N + cp)[:, cp:], axis=1) / math.sqrt(N)
@@ -725,8 +727,33 @@ def test_ofdm_noisy_cfo_estimation_ber_matches_an_independent_numpy_simulation()
     assert m - ideal > Z * se
 
 
+def test_frame_cfo_estimator_variance_shrinks_with_the_number_of_blocks():
+    """Sumar las correlaciones de K bloques divide la varianza del estimador por ~K
+    (bloques independientes): con K = 8 la razón de varianzas queda en el IC F al 99,9 %
+    de 1/8 frente a K = 1."""
+    from academic_core.domain.signals.ofdm_modulation import estimate_ofdm_cfo_cp
+    N, cp, K, n0, f0 = 64, 16, 8, 10 ** (-1.0), 0.002
+    g = np.random.default_rng(19)
+    e1, eK = [], []
+    for _ in range(1500):
+        X = (g.choice([-1, 1], (K, N)) + 1j * g.choice([-1, 1], (K, N))) / math.sqrt(2)
+        t = np.fft.ifft(X, axis=1) * math.sqrt(N)
+        x = np.concatenate([t[:, N - cp:], t], axis=1).ravel()
+        y = x * np.exp(2j * math.pi * f0 * np.arange(len(x)))
+        y = (y + (g.normal(size=len(x)) + 1j * g.normal(size=len(x))) * math.sqrt(n0 / 2)).tolist()
+        e1.append(estimate_ofdm_cfo_cp(y, N, cp))
+        eK.append(estimate_ofdm_cfo_cp(y, N, cp, n_blocks=K))
+    ratio = float(np.var(eK, ddof=1) / np.var(e1, ddof=1))
+    n = len(e1)
+    lo = ratio / stats.f.ppf(1 - ALPHA / 2, n - 1, n - 1)
+    hi = ratio / stats.f.ppf(ALPHA / 2, n - 1, n - 1)
+    assert lo <= 1 / K <= hi
+    with pytest.raises(SignalsError):
+        estimate_ofdm_cfo_cp(y, N, cp, n_blocks=K + 1)
+
+
 def test_ofdm_cfo_estimation_mode_is_validated_and_reported():
-    r = simulate_ofdm_ber(kind="qpsk", snr_db=60.0, n_symbols=2, seed=1, cfo_norm=0.004, cfo_estimation="noisy")
+    r = simulate_ofdm_ber(kind="qpsk", snr_db=60.0, n_symbols=2, seed=1, cfo_norm=0.004)  # 'noisy' por defecto
     assert r.cfo_estimate == pytest.approx(0.004, abs=1e-5) and r.bit_errors == 0
     assert simulate_ofdm_ber(kind="qpsk", snr_db=10.0, n_symbols=2, seed=1).cfo_estimate is None
     with pytest.raises(SignalsError, match="cfo_estimation"):
@@ -750,3 +777,180 @@ def test_pilot_ls_estimator_follows_the_model_used_by_the_oracle():
             fr = (k - pil[i]) / sp
             ref = (1 - fr) * H[pil[i]] + fr * H[pil[i + 1]]
         assert abs(est[k] - ref) < 1e-12
+
+
+# ================================================================== ampliación (4.ª pasada)
+@pytest.mark.parametrize("kind,k,ebn0", [("QPSK", 2, 6.0), ("64-QAM", 6, 16.0)])
+@pytest.mark.parametrize("name", ["iq", "dc", "rapp", "todo"])
+def test_static_impairments_on_qpsk_and_64qam_inside_the_exact_interval(kind, k, ebn0, name):
+    imp = ChannelImpairments(**{**IMPAIRMENTS[name].__dict__, "eb_n0_db": ebn0})
+    sq, _ = _engine_square(kind, MappingScheme.GRAY)
+    r = MC.simulate_monte_carlo_ber(kind, imp, num_symbols=N_SYM, seed=217)
+    sm, sv, bm, bv = sq.moments(_distortion(imp), _sigma(k, ebn0))
+    _assert_normal(r.symbol_errors, N_SYM * sm, N_SYM * sv, f"SER {kind} {name}")
+    _assert_normal(r.bit_errors, N_SYM * bm, N_SYM * bv, f"BER {kind} {name}")
+
+
+def _binned_cfo_moments(moments_at_phase, nsym, dphi, bins):
+    """Suma de momentos sobre n = 0..nsym−1 agrupando en ``bins`` tramos con la fase del
+    centro de cada tramo (la fase varía < dphi·nsym/bins dentro del tramo)."""
+    per = nsym // bins
+    S = Sv = B = Bv = 0.0
+    for b in range(bins):
+        sm, sv, bm, bv = moments_at_phase(dphi * (b * per + (per - 1) / 2))
+        S, Sv, B, Bv = S + per * sm, Sv + per * sv, B + per * bm, Bv + per * bv
+    return S, Sv, B, Bv
+
+
+def test_cfo_rotation_on_256qam_inside_the_interval():
+    """Rotación de 0 a 3° en 4000 símbolos; 200 tramos (0,015° por tramo). La discretización
+    se acota comparando con 400 tramos (diferencia relativa < 1e-3)."""
+    nsym, rs = 4000, 1000.0
+    cfo = 3.0 / 360.0 / nsym * rs
+    imp = ChannelImpairments(eb_n0_db=20.0, cfo_hz=cfo, symbol_rate_hz=rs)
+    sq, sig = _qam256_square(), _sigma(8, 20.0)
+    dphi = 2 * math.pi * cfo / rs
+    mom = lambda ph: sq.moments(_distortion(imp, ph), sig)  # noqa: E731
+    S, Sv, B, Bv = _binned_cfo_moments(mom, nsym, dphi, 200)
+    S2, _, B2, _ = _binned_cfo_moments(mom, nsym, dphi, 400)
+    assert abs(B2 - B) <= 1e-3 * B and abs(S2 - S) <= 1e-3 * S
+    r = MC.simulate_monte_carlo_ber("256-QAM", imp, num_symbols=nsym, seed=218)
+    _assert_normal(r.symbol_errors, S, Sv, "SER 256 CFO")
+    _assert_normal(r.bit_errors, B, Bv, "BER 256 CFO")
+    s0, _, b0, _ = sq.moments(_distortion(ChannelImpairments(eb_n0_db=20.0)), sig)
+    assert B - nsym * b0 > Z * math.sqrt(Bv)  # el CFO se nota (la prueba discrimina)
+
+
+def test_cfo_rotation_on_16apsk_inside_the_grid_oracle_interval():
+    nsym, rs = 8000, 1000.0
+    cfo = 20.0 / 360.0 / nsym * rs
+    imp = ChannelImpairments(eb_n0_db=11.0, cfo_hz=cfo, symbol_rate_hz=rs)
+    pts = generate_apsk16_points()
+    labels = [p.gray_bits for p in pts]
+
+    def mom(ph):
+        f = _distortion(imp, ph)
+        conf = _grid_confusion([(p.i, p.q) for p in pts], _sigma(4, 11.0), means=[f(p.i, p.q) for p in pts])
+        return _moments_from_confusion(conf, labels)
+
+    S, Sv, B, Bv = _binned_cfo_moments(mom, nsym, 2 * math.pi * cfo / rs, 40)
+    r = MC.simulate_monte_carlo_ber("16-APSK", imp, num_symbols=nsym, seed=219)
+    _assert_normal(r.symbol_errors, S, Sv + (5e-3 * S) ** 2, "SER APSK CFO")
+    _assert_normal(r.bit_errors, B, Bv + (5e-3 * B) ** 2, "BER APSK CFO")
+
+
+def _pilot_ls_16qam_moments(snr_db, n_sub=64, spacing=8, nodes=16):
+    """16QAM con pilotos LS sobre canal plano: condicionado a Ĥ = 1 + e, la MMSE da
+    z = conj(Ĥ)(s + n)/(|Ĥ|² + N0): media c·conj(Ĥ)·s y ruido por eje c·|Ĥ|·√(N0/2), con
+    c = 1/(|Ĥ|² + N0); decisión por ejes frente a la constelación ideal. Gauss-Hermite 2-D
+    sobre e ~ CN(0, v·N0) para cada varianza v de la interpolación."""
+    n0 = 10 ** (-snr_db / 10)
+    const = constellation_points("16qam")
+    lv = sorted({p.real for p, _ in const})
+    lab = {(round(p.real, 12), round(p.imag, 12)): "".join(map(str, b)) for p, b in const}
+    sq = SquareQam(lv, lambda c, r: lab[(round(lv[c], 12), round(lv[r], 12))])
+    pil = list(range(0, n_sub, spacing))
+    vs = []
+    for k in range(n_sub):
+        if k in pil:
+            continue
+        if k > pil[-1]:
+            vs.append(1.0)
+        else:
+            fr = (k % spacing) / spacing
+            vs.append((1 - fr) ** 2 + fr ** 2)
+    x, w = np.polynomial.hermite_e.hermegauss(nodes)
+    w = w / w.sum()
+    cache = {}
+    tot_b = tot_s = 0.0
+    for v in vs:
+        if v not in cache:
+            sd = math.sqrt(v * n0 / 2)
+            b = s = 0.0
+            for xi, wi in zip(x, w):
+                for xj, wj in zip(x, w):
+                    Hh = complex(1 + sd * xi, sd * xj)
+                    c = 1.0 / (abs(Hh) ** 2 + n0)
+                    g = c * Hh.conjugate()
+
+                    def f(i, q, g=g):
+                        z = g * complex(i, q)
+                        return z.real, z.imag
+
+                    m = sq.moments(f, c * abs(Hh) * math.sqrt(n0 / 2))
+                    s += wi * wj * m[0]
+                    b += wi * wj * m[2]
+            cache[v] = (s, b)
+        tot_s += cache[v][0]
+        tot_b += cache[v][1]
+    return tot_s / len(vs), tot_b / (4 * len(vs))
+
+
+def test_ofdm_16qam_pilot_ls_inside_the_replicate_interval():
+    snr_db = 16.0
+    per = [simulate_ofdm_ber(kind="16qam", snr_db=snr_db, n_symbols=4, seed=8000 + s, csi="pilot_ls").ber
+           for s in range(300)]
+    m, sd = float(np.mean(per)), float(np.std(per, ddof=1))
+    _, ber = _pilot_ls_16qam_moments(snr_db)
+    assert abs(m - ber) <= Z * sd / math.sqrt(len(per))
+
+
+def _short_cp_exact_ber(taps, cp, N, snr_db, npts=4000):
+    """BER exacta de QPSK-OFDM con CSI perfecta y MMSE cuando el CP es más corto que el
+    canal. La salida es lineal: Y = A·X_actual + B·X_anterior + ruido, con A y B sacadas
+    de la cadena numpy (respuesta a cada subportadora unidad). En la subportadora k,
+    Re Z_k = μ + Σ α_m ε_m + ruido gaussiano, con ε_m = ±1 independientes; la probabilidad
+    de error sale de la fórmula de inversión de Gil-Pelaez,
+    P = ½ − (1/π) ∫₀^∞ sen(tμ)·Π cos(α_m t)·e^{−σ²t²/2}/t dt (integral numérica convergida
+    a < 1e-12). Devuelve (BER del primer símbolo, sin símbolo anterior; BER de los demás)."""
+    n0 = 10 ** (-snr_db / 10)
+    H = np.fft.fft(np.array(list(taps) + [0] * (N - len(taps))))
+    c = np.conj(H) / (np.abs(H) ** 2 + n0)
+    A = np.zeros((N, N), complex)
+    Bm = np.zeros((N, N), complex)
+    for j in range(N):
+        X = np.zeros((2, N), complex)
+        X[1, j] = 1
+        A[:, j] = _np_ofdm_chain(X, taps, cp)[1]
+        X = np.zeros((2, N), complex)
+        X[0, j] = 1
+        Bm[:, j] = _np_ofdm_chain(X, taps, cp)[1]
+    out = []
+    for with_prev in (False, True):
+        tot = 0.0
+        for k in range(N):
+            wv = c[k] * np.concatenate([A[k], Bm[k] if with_prev else np.zeros(N)])
+            L = len(wv)
+            sig = abs(c[k]) * math.sqrt(n0 / 2)
+            t = np.linspace(1e-9, math.sqrt(80.0) / sig, npts)
+            for alpha, idx in ((np.concatenate([wv.real, -wv.imag]) / math.sqrt(2), k),
+                               (np.concatenate([wv.imag, wv.real]) / math.sqrt(2), L + k)):
+                mu = alpha[idx]
+                rest = np.delete(alpha, idx)
+                rest = rest[np.abs(rest) > 1e-15]
+                phi = np.prod(np.cos(np.outer(t, rest)), axis=1) * np.exp(-(sig * t) ** 2 / 2)
+                tot += 0.5 - np.trapezoid(np.sin(t * mu) * phi / t, t) / math.pi
+        out.append(tot / (2 * N))
+    return out
+
+
+def test_ofdm_short_cp_ber_matches_the_exact_gil_pelaez_oracle():
+    """CP = 1 < 3 retardos, 5 símbolos por réplica (el primero sin ISI): BER esperada
+    (1/5)·BER₀ + (4/5)·BER₁ frente a 300 réplicas del motor (normal, 99,9 %)."""
+    taps = [1.0, 0.7j, 0.6, -0.5]
+    b0, b1 = _short_cp_exact_ber(taps, 1, 64, 14.0)
+    theory = 0.2 * b0 + 0.8 * b1
+    eng = [simulate_ofdm_ber(kind="qpsk", channel_taps=taps, cp_len=1, snr_db=14.0, n_symbols=5,
+                             seed=9000 + s).ber for s in range(300)]
+    m, se = float(np.mean(eng)), float(np.std(eng, ddof=1) / math.sqrt(len(eng)))
+    assert abs(m - theory) <= Z * se
+    # con CP suficiente el mismo oráculo da la BER de AWGN-MMSE por subportadora
+    c0, c1 = _short_cp_exact_ber(taps, 16, 64, 14.0)
+    assert c0 == pytest.approx(c1, rel=1e-9) and b1 > 3 * c1
+
+
+def test_ofdm_default_cfo_estimation_is_the_noisy_receiver():
+    kw = dict(kind="qpsk", snr_db=5.0, n_symbols=4, seed=3, cfo_norm=0.003)
+    d = simulate_ofdm_ber(**kw)
+    assert d.cfo_estimate == simulate_ofdm_ber(**kw, cfo_estimation="noisy").cfo_estimate
+    assert d.cfo_estimate != simulate_ofdm_ber(**kw, cfo_estimation="noiseless").cfo_estimate

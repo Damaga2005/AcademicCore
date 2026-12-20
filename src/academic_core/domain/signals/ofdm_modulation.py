@@ -118,18 +118,23 @@ def ofdm_clip(samples: Sequence[complex], clip_ratio: float) -> Tuple[List[compl
     return out, err
 
 
-def estimate_ofdm_cfo_cp(samples: Sequence[complex], n_sub: int, cp_len: int) -> float:
+def estimate_ofdm_cfo_cp(samples: Sequence[complex], n_sub: int, cp_len: int, n_blocks: int = 1) -> float:
     """CFO (ciclos/muestra) por correlacion CP-cola (metodo de Moose simplificado).
 
-    Usa solo el primer simbolo: R = sum_{n=0}^{cp-1} y[n] conj(y[n+N])
-    tiene fase -2 pi F_off N (el CP repite la cola del cuerpo), luego
-    F_off = -angle(R) / (2 pi N).
+    R = sum_b sum_{n=0}^{cp-1} y[bB + n] conj(y[bB + n + N]) sobre los ``n_blocks``
+    primeros simbolos (B = N + cp) tiene fase -2 pi F_off N (el CP repite la cola del
+    cuerpo), luego F_off = -angle(R) / (2 pi N). Con ``n_blocks`` = 1 usa solo el primer
+    simbolo (comportamiento historico); sumar los bloques reduce la varianza en 1/n_blocks
+    (añadido el 2026-12-20, SIG-GAP-04).
     """
-    if n_sub < 2 or cp_len < 1 or len(samples) < n_sub + cp_len:
+    if n_sub < 2 or cp_len < 1 or n_blocks < 1 or len(samples) < n_blocks * (n_sub + cp_len):
         raise SignalsError(SignalsStatus.INVALID, "Parametros invalidos para estimar CFO por CP")
     acc = 0.0j
-    for n in range(cp_len):
-        acc += complex(samples[n]) * complex(samples[n + n_sub]).conjugate()
+    block = n_sub + cp_len
+    for b in range(n_blocks):
+        base = b * block
+        for n in range(cp_len):
+            acc += complex(samples[base + n]) * complex(samples[base + n + n_sub]).conjugate()
     if acc == 0:
         raise SignalsError(SignalsStatus.NUMERICAL_ERROR, "Correlacion CP nula")
     return -cmath.phase(acc) / (2.0 * math.pi * n_sub)
@@ -245,7 +250,7 @@ def simulate_ofdm_ber(
     csi: str = "perfect",
     pilot_spacing: int = 8,
     cfo_norm: float = 0.0,
-    cfo_estimation: str = "noiseless",
+    cfo_estimation: str = "noisy",
 ) -> OfdmBerResult:
     """Cadena OFDM sembrada completa y medida de BER/SER/PAPR.
 
@@ -257,10 +262,11 @@ def simulate_ofdm_ber(
     ``cfo_norm`` (ciclos/muestra) debe cumplir |cfo_norm| < 1/(2·n_sub): fuera de ese
     rango la fase de la correlación CP se pliega y el estimador devuelve otro CFO; antes
     se aceptaba y la BER se disparaba sin aviso (corregido el 2026-12-20, SIG-GAP-04).
-    ``cfo_estimation``: 'noiseless' (por defecto, histórico) estima el CFO antes de sumar
-    el ruido, una idealización que corrige el CFO exactamente; 'noisy' (añadido el
-    2026-12-20, SIG-GAP-04) suma el ruido antes de estimar, como un receptor real, y el
-    CFO residual produce ICI. El ruido es la misma secuencia en ambos modos.
+    ``cfo_estimation``: 'noisy' (por defecto desde el 2026-12-20, SIG-GAP-04) suma el ruido
+    antes de estimar el CFO, como un receptor real (estimador de trama: correlación del CP
+    de todos los símbolos); el CFO residual produce ICI y deriva de fase.
+    'noiseless' (el comportamiento anterior) estima antes de sumar el ruido, una
+    idealización que corrige el CFO exactamente. El ruido es la misma secuencia en ambos.
     """
     if cfo_estimation not in ("noiseless", "noisy"):
         raise SignalsError(SignalsStatus.INVALID, "cfo_estimation debe ser 'noiseless' o 'noisy'")
@@ -307,7 +313,8 @@ def simulate_ofdm_ber(
         received_wave = apply_cfo(received_wave, cfo_norm)
         if cfo_estimation == "noisy":
             received_wave = [v + w for v, w in zip(received_wave, noise)]
-            cfo_est = estimate_ofdm_cfo_cp(received_wave, n_sub, cp_len)
+            # estimador de trama: suma las correlaciones del CP de todos los simbolos
+            cfo_est = estimate_ofdm_cfo_cp(received_wave, n_sub, cp_len, n_blocks=n_symbols)
             noisy = correct_cfo(received_wave, cfo_est)
         else:
             cfo_est = estimate_ofdm_cfo_cp(received_wave, n_sub, cp_len)

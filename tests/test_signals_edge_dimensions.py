@@ -603,3 +603,44 @@ def test_punto_fijo__polos():
     informe cuenta los desbordamientos."""
     r = FP.fixed_point_biquad_df1([1.0] + [0.0] * 10, [1.0, 0.0, 0.0], [1.0, -2.0, 1.0], F(16, 13))
     assert r.overflow_count > 0 and max(r.output) == pytest.approx(4 - 2 ** -13)
+
+
+# ============================================================ celdas antes «no aplica» (3.ª pasada)
+def test_modulacion__ber_baja():
+    """BER analítica de trs_digital en la cola (hasta ~1e-45) frente a erfc de mpmath a 50
+    dígitos: positiva, decreciente y con error relativo < 1e-9 (sin desbordamiento a 0)."""
+    mpmath = pytest.importorskip("mpmath")
+    mpmath.mp.dps = 50
+    from academic_core.domain.signals.trs_digital import ModulationKind, compute_ber
+    prev = 1.0
+    for ebn0 in (8.0, 12.0, 15.0, 20.0):
+        g = mpmath.mpf(10) ** (mpmath.mpf(ebn0) / 10)
+        ref = float(mpmath.erfc(mpmath.sqrt(g)) / 2)  # BPSK: Q(√(2Eb/N0)) = ½ erfc(√(Eb/N0))
+        b = compute_ber(ModulationKind.BPSK, ebn0)
+        assert 0.0 < b < prev and b == pytest.approx(ref, rel=1e-9)
+        prev = b
+    assert compute_ber(ModulationKind.BPSK, 20.0) < 1e-40
+
+
+def test_multirrate__ventana():
+    """El filtro antialias usa Hamming de L ≥ 9 (nunca degenerada): con M = 2 (L = 9) una
+    constante atraviesa el diezmador con ganancia 1 lejos de los bordes."""
+    y = MR.downsample(sig([1.0] * 64), 2).values
+    assert all(v == pytest.approx(1.0, abs=1e-12) for v in y[5:-5])
+
+
+def test_procesos__ventana():
+    """La escena AR(1) usa Welch con Hann de 256: n_samples < 256 se rechaza y en el
+    límite (256) la DEP es finita y positiva."""
+    with pytest.raises(SignalsError):
+        SPR.stochastic_scene_ar1(0.5, 1.0, n_samples=255)
+    sc = SPR.stochastic_scene_ar1(0.5, 1.0, n_samples=256)
+    assert all(math.isfinite(v) and v > 0 for v in sc.psd_welch_one_sided)
+
+
+def test_adaptativo__ventana():
+    """La única «ventana» es la media móvil de la curva de aprendizaje: window < 1 se
+    rechaza y window = 1 devuelve los errores al cuadrado."""
+    with pytest.raises(SignalsError):
+        AF.learning_curve_mse([1.0, 2.0], window=0)
+    assert AF.learning_curve_mse([1.0, -2.0, 3.0], window=1) == pytest.approx([1.0, 4.0, 9.0])

@@ -71,3 +71,51 @@ def test_family_modules_exist():
 def test_generated_document_is_current():
     m = _mod()
     assert m.SALIDA.read_text(encoding="utf-8") == m.informe(), "regenerar: python tools/signals_edge_matrix.py --write"
+
+
+def _hechos(modulo):
+    """Imports, nombres usados y funciones definidas en un módulo del motor (AST)."""
+    arbol = ast.parse((RAIZ / "src" / "academic_core" / "domain" / "signals" / modulo).read_text(encoding="utf-8"))
+    imps, nombres, funcs = set(), set(), set()
+    for n in ast.walk(arbol):
+        if isinstance(n, ast.ImportFrom) and n.module:
+            imps.add(n.module.split(".")[-1])
+            nombres |= {a.name for a in n.names}
+        elif isinstance(n, ast.Import):
+            imps |= {a.name.split(".")[-1] for a in n.names}
+        elif isinstance(n, ast.FunctionDef):
+            funcs.add(n.name)
+        elif isinstance(n, ast.Name):
+            nombres.add(n.id)
+        elif isinstance(n, ast.Attribute):
+            nombres.add(n.attr)
+    return imps, nombres, funcs
+
+
+def test_generic_not_applicable_reasons_hold_in_the_code():
+    """Los motivos genéricos (2026-12-20, 3.ª pasada) se comprueban en el código de los
+    módulos de la familia, no solo se afirman:
+    - «ventana»: ningún módulo importa windows/fir_window_template/welch/stft ni usa
+      get_window_samples/WindowKind;
+    - «ber_baja»: ninguna función se llama *ber*/*ser*/*bit_error*/*error_probability* y
+      no se usa erfc ni q_function;
+    - «cuantizacion»: ningún módulo importa quantize/fixed_point_dsp/audio_dither.
+    Es una comprobación sintáctica: un cálculo equivalente con otros nombres no se vería."""
+    import re
+    m = _mod()
+    reglas = {
+        "ventana": lambda i, n, f: (i & {"windows", "fir_window_template", "welch", "stft"})
+        | (n & {"get_window_samples", "WindowKind"}),
+        "ber_baja": lambda i, n, f: {x for x in f if re.search(r"(^|_)(ber|ser|bit_error|error_probability)(_|$)", x)}
+        | (n & {"erfc", "q_function"}),
+        "cuantizacion": lambda i, n, f: i & {"quantize", "fixed_point_dsp", "audio_dither"},
+    }
+    comprobadas = 0
+    for (fam, dim), (est, motivo) in m.matriz().items():
+        if est != "no aplica" or dim not in reglas or motivo != m.GENERICOS.get(dim):
+            continue
+        for nombre in m.FAMILIAS[fam][1].split(", "):
+            hallado = reglas[dim](*_hechos(nombre))
+            assert not hallado, (fam, dim, nombre, sorted(hallado))
+        comprobadas += 1
+    assert comprobadas >= 40

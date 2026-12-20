@@ -1585,9 +1585,9 @@ class SignalsService:
         return ofdm_demodulate(samples, n_sub, cp_len)
 
     @staticmethod
-    def simulate_ofdm_ber(kind: str = "qpsk", n_sub: int = 64, cp_len: int = 16, channel_taps=None, snr_db: float = 10.0, n_symbols: int = 40, seed: int = 1234, csi: str = "perfect", pilot_spacing: int = 8, cfo_norm: float = 0.0) -> OfdmBerResult:
+    def simulate_ofdm_ber(kind: str = "qpsk", n_sub: int = 64, cp_len: int = 16, channel_taps=None, snr_db: float = 10.0, n_symbols: int = 40, seed: int = 1234, csi: str = "perfect", pilot_spacing: int = 8, cfo_norm: float = 0.0, cfo_estimation: str = "noisy") -> OfdmBerResult:
         """Simulacion OFDM completa con BER/PAPR/CSI."""
-        return simulate_ofdm_ber(kind, n_sub, cp_len, channel_taps, snr_db, n_symbols, seed, csi, pilot_spacing, cfo_norm)
+        return simulate_ofdm_ber(kind, n_sub, cp_len, channel_taps, snr_db, n_symbols, seed, csi, pilot_spacing, cfo_norm, cfo_estimation)
 
     @staticmethod
     def estimate_ofdm_cfo(samples, n_sub: int, cp_len: int) -> float:

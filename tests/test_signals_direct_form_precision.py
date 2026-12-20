@@ -258,3 +258,17 @@ def test_coefficient_bound_holds_on_random_pole_sets():
             exact = out
         for c, e, b in zip(d.coefficients, exact, d.coefficient_error_bounds):
             assert abs(mpmath.mpf(c) - e) <= b, idx
+
+
+def test_es30_template_does_not_diverge_in_double_with_independent_expansions_either():
+    """Para la plantilla de ES-30 (orden 65) tampoco divergen otras expansiones en doble
+    precisión: numpy.poly de los polos del motor y scipy.signal.butter(output='ba')
+    (análogo a butter de MATLAB). Así, en ES-30 el aviso es de «puede» por naturaleza, no
+    por una debilidad del motor; el analizador sí avisa (cota de primer orden ≥ 1)."""
+    ss = pytest.importorskip("scipy.signal")
+    r = design_butterworth_iir(FilterTemplate.from_db(filter_type=FilterType.LOWPASS, Fp=3700 / 16000,
+                                                      Fa=4000 / 16000, alpha_p_db=1.0, alpha_a_db=60.0, fm_hz=16000.0))
+    assert r.order == 65 and r.direct_form_precision.may_be_unstable
+    assert max(abs(np.roots(np.poly(r.poles).real))) < 1.0
+    _, a = ss.butter(65, 2 * 3700 / 16000, output="ba")
+    assert max(abs(np.roots(a))) < 1.0

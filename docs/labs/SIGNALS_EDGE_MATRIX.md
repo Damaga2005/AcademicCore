@@ -2,9 +2,11 @@
 
 Generado por `python tools/signals_edge_matrix.py --write` (SIG-GAP-04 punto 3). `tests/test_signals_edge_matrix.py` falla si una celda queda sin clasificar, si una prueba citada no existe o si este fichero no coincide con el generado.
 
-Celdas: 198 (22 familias × 9 dimensiones). Con prueba: 78; no aplica (con motivo): 120; sin clasificar: 0.
+Celdas: 198 (22 familias × 9 dimensiones). Con prueba: 82; no aplica (con motivo): 116; sin clasificar: 0.
 
 Defectos encontrados al escribir estas pruebas (corregidos el 2026-12-20): las ventanas de Hann y Blackman de L = 2 son idénticamente nulas y se aceptaban (ENBW = 1 falso; ahora fallan con «degenerate window»); `simulate_monte_carlo_ber` sustituía `num_symbols <= 0` por 500 sin avisar (ahora falla); `AudioDitherQuantizer.quantize` recortaba `bits` a [1, 16] en silencio (ahora falla). Muestreo en f_m = 2·f exacto: `evaluate_sampling_nyquist` mantiene el convenio del curso (f_m ≥ 2·f_max, sin aliasing) y desde el 2026-12-20 lo marca como muestreo crítico (`critical_tones`, `critical_warning`: un seno en F = ½ se anula).
+
+Motivos genéricos comprobados en el código (2026-12-20): para las celdas «ventana», «ber_baja» y «cuantizacion» con motivo genérico, el verificador revisa por AST que los módulos de la familia no importan ni usan ventanas, funciones de BER/erfc ni cuantificadores. Esa revisión destapó cuatro celdas mal clasificadas (modulación sí calcula BER; multirrate, procesos y adaptativo sí usan ventanas), que ahora tienen prueba. Es una comprobación sintáctica: un cálculo equivalente con otros nombres no se vería; los demás motivos siguen siendo juicio razonado.
 
 | Familia | señal corta / vacía | Nyquist (F = ½, f_m = 2B) | aliasing | ventana degenerada | polos en la frontera |p| = 1 | cuantización extrema | canal/sistema mal condicionado | BER / probabilidad baja | semillas |
 |---|---|---|---|---|---|---|---|---|---|
@@ -12,16 +14,16 @@ Defectos encontrados al escribir estas pruebas (corregidos el 2026-12-20): las v
 | LTI, convolución, TF | ✔ | ✔ | n/a | n/a | ✔ | n/a | ✔ | n/a | ✔ |
 | Espectro, ventanas y DTMF | ✔ | ✔ | ✔ | ✔ | n/a | n/a | n/a | n/a | ✔ |
 | Muestreo y cuantización | ✔ | ✔ | ✔ | n/a | n/a | ✔ | n/a | n/a | ✔ |
-| Modulación y multiplexación | ✔ | ✔ | ✔ | n/a | n/a | n/a | n/a | n/a | ✔ |
+| Modulación y multiplexación | ✔ | ✔ | ✔ | n/a | n/a | n/a | n/a | ✔ | ✔ |
 | Filtros FIR | ✔ | ✔ | n/a | ✔ | n/a | n/a | n/a | n/a | n/a |
 | Filtros IIR | n/a | ✔ | n/a | n/a | ✔ | n/a | ✔ | n/a | n/a |
 | STFT / Welch | ✔ | ✔ | n/a | ✔ | n/a | n/a | n/a | n/a | n/a |
-| Multirrate | ✔ | ✔ | ✔ | n/a | n/a | n/a | n/a | n/a | n/a |
-| Procesos (TRS-1) | ✔ | ✔ | n/a | n/a | ✔ | n/a | ✔ | n/a | ✔ |
+| Multirrate | ✔ | ✔ | ✔ | ✔ | n/a | n/a | n/a | n/a | n/a |
+| Procesos (TRS-1) | ✔ | ✔ | n/a | ✔ | ✔ | n/a | ✔ | n/a | ✔ |
 | Detección (TRS-2) | ✔ | n/a | n/a | n/a | n/a | n/a | ✔ | ✔ | ✔ |
 | Estimación (TRS-3) | ✔ | ✔ | n/a | n/a | ✔ | n/a | ✔ | n/a | ✔ |
 | Wiener (TRS-4) | ✔ | n/a | n/a | n/a | n/a | n/a | ✔ | n/a | n/a |
-| Adaptativo (TRS-5) | ✔ | n/a | n/a | n/a | ✔ | n/a | ✔ | n/a | n/a |
+| Adaptativo (TRS-5) | ✔ | n/a | n/a | ✔ | ✔ | n/a | ✔ | n/a | n/a |
 | Transformadas y compresión | ✔ | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
 | Sensores | ✔ | n/a | ✔ | n/a | n/a | n/a | ✔ | n/a | n/a |
 | Sincronización | ✔ | ✔ | ✔ | n/a | n/a | n/a | n/a | n/a | n/a |
@@ -78,7 +80,7 @@ Defectos encontrados al escribir estas pruebas (corregidos el 2026-12-20): las v
 | Modulación y multiplexación | polos en la frontera |p| = 1 | no aplica | sin sistemas recursivos |
 | Modulación y multiplexación | cuantización extrema | no aplica | la familia trabaja en coma flotante; la cuantización extrema está en «muestreo» y «punto fijo» |
 | Modulación y multiplexación | canal/sistema mal condicionado | no aplica | sin sistemas que resolver |
-| Modulación y multiplexación | BER / probabilidad baja | no aplica | la familia no calcula probabilidades de error |
+| Modulación y multiplexación | BER / probabilidad baja | prueba | `test_signals_edge_dimensions.py::test_modulacion__ber_baja` |
 | Modulación y multiplexación | semillas | prueba | `test_signals_edge_dimensions.py::test_modulacion__semillas` |
 | Filtros FIR | señal corta / vacía | prueba | `test_signals_edge_dimensions.py::test_fir__corta` |
 | Filtros FIR | Nyquist (F = ½, f_m = 2B) | prueba | `test_signals_edge_dimensions.py::test_fir__nyquist` |
@@ -110,7 +112,7 @@ Defectos encontrados al escribir estas pruebas (corregidos el 2026-12-20): las v
 | Multirrate | señal corta / vacía | prueba | `test_signals_edge_dimensions.py::test_multirrate__corta` |
 | Multirrate | Nyquist (F = ½, f_m = 2B) | prueba | `test_signals_edge_dimensions.py::test_multirrate__nyquist` |
 | Multirrate | aliasing | prueba | `test_signals_edge_dimensions.py::test_multirrate__aliasing` |
-| Multirrate | ventana degenerada | no aplica | los filtros antialias son internos; la ventana degenerada se cubre en «fir» |
+| Multirrate | ventana degenerada | prueba | `test_signals_edge_dimensions.py::test_multirrate__ventana` |
 | Multirrate | polos en la frontera |p| = 1 | no aplica | filtros antialias FIR |
 | Multirrate | cuantización extrema | no aplica | la familia trabaja en coma flotante; la cuantización extrema está en «muestreo» y «punto fijo» |
 | Multirrate | canal/sistema mal condicionado | no aplica | sin sistemas que resolver |
@@ -119,7 +121,7 @@ Defectos encontrados al escribir estas pruebas (corregidos el 2026-12-20): las v
 | Procesos (TRS-1) | señal corta / vacía | prueba | `test_signals_edge_dimensions.py::test_procesos__corta` |
 | Procesos (TRS-1) | Nyquist (F = ½, f_m = 2B) | prueba | `test_signals_edge_dimensions.py::test_procesos__nyquist` |
 | Procesos (TRS-1) | aliasing | no aplica | modelos en tiempo discreto; sin muestreo |
-| Procesos (TRS-1) | ventana degenerada | no aplica | las estimaciones de autocorrelación no usan ventana |
+| Procesos (TRS-1) | ventana degenerada | prueba | `test_signals_edge_dimensions.py::test_procesos__ventana` |
 | Procesos (TRS-1) | polos en la frontera |p| = 1 | prueba | `test_signals_edge_dimensions.py::test_procesos__polos` |
 | Procesos (TRS-1) | cuantización extrema | no aplica | la familia trabaja en coma flotante; la cuantización extrema está en «muestreo» y «punto fijo» |
 | Procesos (TRS-1) | canal/sistema mal condicionado | prueba | `test_signals_edge_dimensions.py::test_procesos__mal_condicionado` |
@@ -155,7 +157,7 @@ Defectos encontrados al escribir estas pruebas (corregidos el 2026-12-20): las v
 | Adaptativo (TRS-5) | señal corta / vacía | prueba | `test_signals_edge_dimensions.py::test_adaptativo__corta` |
 | Adaptativo (TRS-5) | Nyquist (F = ½, f_m = 2B) | no aplica | algoritmos en el dominio del tiempo |
 | Adaptativo (TRS-5) | aliasing | no aplica | sin muestreo |
-| Adaptativo (TRS-5) | ventana degenerada | no aplica | la familia no recibe ni construye ventanas de análisis |
+| Adaptativo (TRS-5) | ventana degenerada | prueba | `test_signals_edge_dimensions.py::test_adaptativo__ventana` |
 | Adaptativo (TRS-5) | polos en la frontera |p| = 1 | prueba | `test_signals_edge_dimensions.py::test_adaptativo__polos` |
 | Adaptativo (TRS-5) | cuantización extrema | no aplica | la familia trabaja en coma flotante; la cuantización extrema está en «muestreo» y «punto fijo» |
 | Adaptativo (TRS-5) | canal/sistema mal condicionado | prueba | `test_signals_edge_dimensions.py::test_adaptativo__mal_condicionado` |
