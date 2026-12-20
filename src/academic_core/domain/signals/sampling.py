@@ -39,6 +39,24 @@ class SamplingVerdict:
     apparent_bandwidth_hz: float
     has_aliasing: bool
     aliased_tones: List[Tuple[float, float]]  # (original_hz, apparent_hz)
+    #: Tones exactly at f_m/2 (relative tolerance 1e-12). The verdict keeps the course
+    #: convention f_m >= 2 f_max (no aliasing, ``is_clean`` True), but this is critical
+    #: sampling: x[n] = A cos(pi n + phi) = A cos(phi) (-1)^n, so a sine (phi = -pi/2)
+    #: vanishes and the amplitude cannot be recovered without knowing the phase.
+    #: Added 2026-12-20 (SIG-GAP-04 residual: the boundary was documented, not flagged).
+    critical_tones: Tuple[float, ...] = ()
+
+    @property
+    def is_critical(self) -> bool:
+        """True when some tone sits exactly at f_m/2 (see ``critical_tones``)."""
+        return len(self.critical_tones) > 0
+
+    @property
+    def critical_warning(self) -> Optional[str]:
+        if not self.critical_tones:
+            return None
+        return ("muestreo crítico: tono en f_m/2 exacto; x[n] = A·cos(φ)·(−1)^n, un seno se anula "
+                "y la amplitud depende de la fase (use f_m > 2·f)")
 
     @property
     def nyquist_frequency_hz(self) -> float:
@@ -84,9 +102,13 @@ def evaluate_sampling_nyquist(
 
     nyquist_freq = fm_hz / 2.0
     aliased: List[Tuple[float, float]] = []
+    critical: List[float] = []
 
     for f in signal_frequencies:
         f_abs = abs(f)
+        if f_abs > 0 and abs(f_abs - nyquist_freq) <= 1e-12 * nyquist_freq:
+            critical.append(f_abs)
+            continue
         if f_abs > nyquist_freq:
             f_app = apparent_frequency(f_abs, fm_hz)
             aliased.append((f_abs, f_app))
@@ -103,6 +125,7 @@ def evaluate_sampling_nyquist(
         apparent_bandwidth_hz=apparent_bw,
         has_aliasing=has_aliasing,
         aliased_tones=aliased,
+        critical_tones=tuple(critical),
     )
 
 

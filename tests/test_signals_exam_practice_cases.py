@@ -14,7 +14,7 @@ repositorio). Las respuestas se copian aquí tal como están en esa tabla.
 Estado por caso (detalle en ``docs/labs/SIGNALS_ES_CASE_CATALOGUE.md``):
 
 * cumple (motor desde el enunciado frente a la oficial): ES-25, ES-27, ES-28 (salvo PM),
-  ES-29, ES-30 (salvo el aviso), ES-31, ES-32, ES-39;
+  ES-29, ES-30, ES-31, ES-32, ES-39;
 * excluidos con motivo (quedan como regresión, no cuentan): ES-26, ES-34, ES-36, ES-37,
   ES-38 (enunciado o valores «a confirmar», o fórmula general sin instancia numérica);
 * fuente inaccesible: ES-33 (audios de la práctica), ES-40 (``dm_serie.mp3``, privado);
@@ -122,12 +122,17 @@ def test_es29_p11_ordenes_de_las_cuatro_familias():
 
 
 def test_es30_p11_butterworth_65_en_sos_estable():
-    """Oficial: SOS estable con |p|max < 1. El «aviso de inestabilidad numérica en (b, a)»
-    no lo produce el motor (subpregunta no soportada, listada en la auditoría)."""
+    """Oficial: «aviso de inestabilidad numérica en (b, a)»; SOS estable; |p|max < 1.
+    El aviso lo emite el motor (cota de primer orden del error de redondeo de los
+    coeficientes de la forma directa); es un aviso de «puede», no una divergencia
+    observada: con el polinomio que guarda el motor la raíz máxima es ≈ 0,976."""
     r = design_butterworth_iir(_plantilla_p11())
     assert r.order == 65
     assert r.is_stable is True
     assert r.max_pole_modulus < 1
+    d = r.direct_form_precision
+    assert d.may_be_unstable is True
+    assert d.warning is not None and "inestable" in d.warning
 
 
 # ----------------------------------------------------------------- ES-31 / ES-32 (P5)

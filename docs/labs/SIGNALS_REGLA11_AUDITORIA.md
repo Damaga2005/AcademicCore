@@ -6,7 +6,7 @@ Totales: 178 pruebas en los ficheros de examen; 75 con señales graves; 75 de el
 
 Veredictos a mano (señaladas + vistas al leer): cumple: 157, no soportado: 0, excluido: 21, discrepancia: 0, parcial: 0, derivado: 0, sin motor: 0.
 
-Conteo de la regla 11: en ámbito 157 pruebas (excluidas con motivo: 21); resueltas por el motor y coincidentes con la oficial («cumple»): 157; discrepantes: 0; no soportadas (prueba entera): 0; subpreguntas no soportadas quitadas de pruebas «cumple»: 1; subpreguntas excluidas (respuesta no única o sin valor oficial): 3; estados heredados sin cerrar («parcial», «derivado», «sin motor»): 0. Solo «cumple» cuenta como resuelto por el motor.
+Conteo de la regla 11: en ámbito 157 pruebas (excluidas con motivo: 21); resueltas por el motor y coincidentes con la oficial («cumple»): 157; discrepantes: 0; no soportadas (prueba entera): 0; subpreguntas no soportadas quitadas de pruebas «cumple»: 0; subpreguntas excluidas (respuesta no única o sin valor oficial): 3; estados heredados sin cerrar («parcial», «derivado», «sin motor»): 0. Solo «cumple» cuenta como resuelto por el motor.
 
 Pruebas sin señales y sin revisión a mano: 0 (no auditadas a mano: su cumplimiento NO está verificado).
 
@@ -62,8 +62,8 @@ Pruebas sin señales y sin revisión a mano: 0 (no auditadas a mano: su cumplimi
 | `test_signals_exam_global2.py` | `test_es168_liu2025_p5_sensibilidad` | cuenta sobre la salida | 623, 624, 625, 626 | cumple: K simbólico: S, T por sensitivity_functions, |S(jw)| exacto y |S|<1 probado (proves_magnitude_below_one) |
 | `test_signals_exam_group_delay_detection.py` | `test_es173_mit6341_ps2_2b_retardo_constante_entero_sin_ser_retardo_puro` | cuenta sobre la salida | 55 | cumple: max−min comprueba la constancia oficial |
 | `test_signals_exam_practice_cases.py` | `test_es25_p4_dtft_de_a_elevado_n_maximo_y_minimo` | cuenta sobre la salida | 57, 60 | cumple: dtft_magnitude_extrema desde aⁿ (la señal de 57/60 es la potencia simbólica del enunciado) |
-| `test_signals_exam_practice_cases.py` | `test_es36_regresion_retardo_y_ganancia_por_correlacion_excluido` | cuenta sobre la salida, dato calculado | 186 | excluido: sin solución oficial utilizable: valores «a confirmar» en §22 |
-| `test_signals_exam_practice_cases.py` | `test_es39_tdm_de_n_canales_cotas_simbolicas` | cuenta sobre la salida | 214, 215, 216 | cumple: tdm_timing simbólico; 214-216 transcriben la oficial 1/(2B) y T/N |
+| `test_signals_exam_practice_cases.py` | `test_es36_regresion_retardo_y_ganancia_por_correlacion_excluido` | cuenta sobre la salida, dato calculado | 191 | excluido: sin solución oficial utilizable: valores «a confirmar» en §22 |
+| `test_signals_exam_practice_cases.py` | `test_es39_tdm_de_n_canales_cotas_simbolicas` | cuenta sobre la salida | 219, 220, 221 | cumple: tdm_timing simbólico; 214-216 transcriben la oficial 1/(2B) y T/N |
 | `test_signals_exam_tanda1.py` | `test_es41_final_2025_reverberator_errata_en_apartado_7` | dato calculado | 103 | cumple: 15+2/1.8 es el valor oficial corregido (errata documentada) |
 | `test_signals_exam_tanda1.py` | `test_es42_final_2025_rectificador_puerta_y_potencias` | dato calculado | 126 | cumple: half_wave_rectify, average_power, fundamental_period; puerta centrada con su Ty |
 | `test_signals_exam_tanda1.py` | `test_es45_final_2023q2_pulso_rectangular_h_y_salida` | dato calculado | 199, 207 | cumple: H(f), salida, Ey y Py=0 (asymptotic_average_power) por el motor |
@@ -169,7 +169,7 @@ Pruebas sin señales y sin revisión a mano: 0 (no auditadas a mano: su cumplimi
 | `test_signals_exam_practice_cases.py` | `test_es27_p10_tolerancias_de_la_plantilla` | cumple: alpha_to_delta |
 | `test_signals_exam_practice_cases.py` | `test_es28_p10_fir_por_ventanas_rectangular_hamming_y_kaiser` | cumple: design_fir_window_for_template: rectangular rechazada, Hamming mínima en [121,131], Kaiser β y L |
 | `test_signals_exam_practice_cases.py` | `test_es29_p11_ordenes_de_las_cuatro_familias` | cumple: estimadores de orden de las cuatro familias |
-| `test_signals_exam_practice_cases.py` | `test_es30_p11_butterworth_65_en_sos_estable` | cumple: is_stable y max_pole_modulus del diseño SOS |
+| `test_signals_exam_practice_cases.py` | `test_es30_p11_butterworth_65_en_sos_estable` | cumple: is_stable, max_pole_modulus del diseño SOS y aviso de la forma directa (direct_form_precision) |
 | `test_signals_exam_practice_cases.py` | `test_es31_p5_primer_cero_de_las_ventanas_continuas` | cumple: continuous_window_spectrum desde Π(t/T) y Λ(2t/T) |
 | `test_signals_exam_practice_cases.py` | `test_es32_p5_par_de_tonos_mas_proximo_frente_al_lobulo_del_triangulo` | cumple: closest_key_tone_pair y lóbulo de continuous_window_spectrum |
 | `test_signals_exam_practice_cases.py` | `test_es34_regresion_filtro_adaptado_por_dft_excluido` | excluido: sin solución oficial utilizable: fórmula general sin instancia numérica |
@@ -215,7 +215,6 @@ Quitadas de la prueba porque el motor no las produce desde el enunciado transcri
 
 | Prueba | Subpregunta |
 |---|---|
-| `test_es30_p11_butterworth_65_en_sos_estable` | ES-30: «aviso de inestabilidad numérica en (b, a)»: el motor no emite aviso (la guía dice que «pot derivar»; con el diseño del motor, las raíces de a calculadas con numpy dan |p|max ≈ 0,976, sin inestabilidad) |
 
 ## Subpreguntas excluidas (respuesta oficial no única)
 

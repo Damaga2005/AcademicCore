@@ -25,7 +25,7 @@ def test_every_seeded_function_is_classified():
 
 def test_states_have_their_evidence():
     m = _mod()
-    nombres = {n.name for n in ast.parse((RAIZ / "tests" / m.PRUEBAS).read_text(encoding="utf-8")).body
+    nombres = {n.name for f in m.PRUEBAS for n in ast.parse((RAIZ / "tests" / f).read_text(encoding="utf-8")).body
                if isinstance(n, ast.FunctionDef)}
     for f, (estado, pruebas, nota) in m.CLASIFICACION.items():
         assert estado in ("teoría", "teoría parcial", "no es estimación"), f

@@ -62,7 +62,7 @@ REVISADOS: dict = {
     "test_es27_p10_tolerancias_de_la_plantilla": ("cumple", "alpha_to_delta"),
     "test_es28_p10_fir_por_ventanas_rectangular_hamming_y_kaiser": ("cumple", "design_fir_window_for_template: rectangular rechazada, Hamming mínima en [121,131], Kaiser β y L"),
     "test_es29_p11_ordenes_de_las_cuatro_familias": ("cumple", "estimadores de orden de las cuatro familias"),
-    "test_es30_p11_butterworth_65_en_sos_estable": ("cumple", "is_stable y max_pole_modulus del diseño SOS"),
+    "test_es30_p11_butterworth_65_en_sos_estable": ("cumple", "is_stable, max_pole_modulus del diseño SOS y aviso de la forma directa (direct_form_precision)"),
     "test_es31_p5_primer_cero_de_las_ventanas_continuas": ("cumple", "continuous_window_spectrum desde Π(t/T) y Λ(2t/T)"),
     "test_es32_p5_par_de_tonos_mas_proximo_frente_al_lobulo_del_triangulo": ("cumple", "closest_key_tone_pair y lóbulo de continuous_window_spectrum"),
     "test_es34_regresion_filtro_adaptado_por_dft_excluido": ("excluido", "sin solución oficial utilizable: fórmula general sin instancia numérica"),
@@ -418,9 +418,7 @@ def senales(ruta: Path) -> list:
 
 #: subpreguntas que el motor no resuelve, quitadas de la prueba (regla 11: «unsupported»):
 #: nombre de la prueba → lista de subpreguntas. Se cuentan aparte en el informe.
-NO_SOPORTADAS: dict = {
-    "test_es30_p11_butterworth_65_en_sos_estable": ["ES-30: «aviso de inestabilidad numérica en (b, a)»: el motor no emite aviso (la guía dice que «pot derivar»; con el diseño del motor, las raíces de a calculadas con numpy dan |p|max ≈ 0,976, sin inestabilidad)"],
-}
+NO_SOPORTADAS: dict = {}
 
 #: Subpreguntas cuya respuesta oficial es una de infinitas válidas (la solución la
 #: declara elección de diseño o la da como «p. ej.»): no se pueden deducir del

@@ -250,7 +250,15 @@ def simulate_ofdm_ber(
     cada ``pilot_spacing`` subportadoras, LS + interpolacion, MMSE) o
     'none' (sin ecualizar). El CFO aplicado se corrige con el estimador
     CP antes de demodular cuando cfo_norm != 0.
+
+    ``cfo_norm`` (ciclos/muestra) debe cumplir |cfo_norm| < 1/(2·n_sub): fuera de ese
+    rango la fase de la correlación CP se pliega y el estimador devuelve otro CFO; antes
+    se aceptaba y la BER se disparaba sin aviso (corregido el 2026-12-20, SIG-GAP-04).
+    La estimación se hace antes de sumar el ruido (estimación sin ruido: idealización).
     """
+    if cfo_norm != 0.0 and (not math.isfinite(cfo_norm) or abs(cfo_norm) >= 1.0 / (2.0 * n_sub)):
+        raise SignalsError(SignalsStatus.INVALID,
+                           f"cfo_norm fuera del rango identificable por el CP: |F| < 1/(2·n_sub) = {1.0 / (2.0 * n_sub):.6g}")
     constellation = constellation_points(kind)
     bits_per_symbol = len(constellation[0][1])
     rng = random.Random(seed)

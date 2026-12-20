@@ -8,8 +8,10 @@ El inventario se descubre por AST: toda función o método público de
 ``src/academic_core/domain/signals`` con un parámetro ``seed`` o ``rng`` entra. Cada una
 debe estar en ``CLASIFICACION`` como:
 
-* ``teoría``: comparada con una fórmula cerrada independiente con IC en
-  ``tests/test_signals_monte_carlo_theory.py`` (se citan las pruebas);
+* ``teoría``: comparada con una fórmula cerrada (o una integración numérica validada)
+  independiente con IC en ``tests/test_signals_monte_carlo_theory.py`` o
+  ``tests/test_signals_monte_carlo_impairments_theory.py`` (se citan las pruebas; la nota,
+  si la hay, delimita el alcance cubierto);
 * ``teoría parcial``: los subcasos citados se comparan con teoría; los listados en
   ``sin_teoria`` no tienen fórmula cerrada aquí (quedan sin demostrar);
 * ``no es estimación``: el azar no estima ninguna magnitud (construcción aleatoria o
@@ -27,36 +29,55 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[1]
 MOTOR = RAIZ / "src" / "academic_core" / "domain" / "signals"
 SALIDA = RAIZ / "docs" / "labs" / "SIGNALS_MONTE_CARLO_INVENTORY.md"
-PRUEBAS = "test_signals_monte_carlo_theory.py"
+PRUEBAS = ("test_signals_monte_carlo_theory.py", "test_signals_monte_carlo_impairments_theory.py")
 
 CLASIFICACION = {
-    "monte_carlo_ber.simulate_monte_carlo_ber": ("teoría parcial", [
+    "monte_carlo_ber.simulate_monte_carlo_ber": ("teoría", [
         "test_qpsk_ber_inside_the_theory_interval", "test_square_qam_ser_inside_the_exact_interval",
-        "test_engine_wilson_interval_matches_the_closed_form"],
-        "16-APSK, mapeo natural y deterioros distintos del AWGN (CFO, IQ, fase, DC, compresión)"),
-    "channel_impairments.apply_channel_impairments": ("teoría parcial", [
-        "test_qpsk_ber_inside_the_theory_interval", "test_square_qam_ser_inside_the_exact_interval"],
-        "solo el ruido AWGN se contrasta (vía la BER); CFO, desequilibrio IQ, jitter, DC y compresión no tienen fórmula cerrada aquí"),
-    "ofdm_modulation.simulate_ofdm_ber": ("teoría parcial", [
+        "test_engine_wilson_interval_matches_the_closed_form",
+        "test_mapping_ber_and_ser_inside_the_exact_interval",
+        "test_natural_mapping_costs_more_bits_than_gray_on_the_same_symbols",
+        "test_static_impairments_on_16qam_inside_the_exact_interval",
+        "test_cfo_rotation_on_16qam_inside_the_exact_interval",
+        "test_gaussian_phase_jitter_on_16qam_inside_the_interval",
+        "test_16apsk_ser_and_ber_inside_the_grid_oracle_interval",
+        "test_qpsk_ber_is_calibrated_across_40_seeds"],
+        "alcance: QPSK, 16/64/256-QAM, 16-APSK, mapeo Gray y natural; cada deterioro (IQ, DC, Rapp, CFO, jitter) y una combinación, sobre 16-QAM; otras combinaciones constelación × deterioro no se contrastan"),
+    "channel_impairments.apply_channel_impairments": ("teoría", [
+        "test_qpsk_ber_inside_the_theory_interval", "test_square_qam_ser_inside_the_exact_interval",
+        "test_static_impairments_on_16qam_inside_the_exact_interval",
+        "test_cfo_rotation_on_16qam_inside_the_exact_interval",
+        "test_gaussian_phase_jitter_on_16qam_inside_the_interval"],
+        "contrastada a través de la BER/SER de simulate_monte_carlo_ber (la distorsión se transcribe del modelo documentado)"),
+    "ofdm_modulation.simulate_ofdm_ber": ("teoría", [
         "test_ofdm_awgn_qpsk_ber_inside_the_theory_interval",
-        "test_ofdm_multipath_perfect_csi_ber_inside_the_theory_interval"],
-        "CSI por pilotos (LS + interpolación), sin ecualizar, CFO y 16QAM"),
+        "test_ofdm_multipath_perfect_csi_ber_inside_the_theory_interval",
+        "test_ofdm_16qam_awgn_mmse_inside_the_exact_interval",
+        "test_ofdm_multipath_without_equalisation_inside_the_exact_interval",
+        "test_ofdm_cfo_inside_the_estimator_range_matches_the_awgn_theory",
+        "test_ofdm_pilot_ls_ber_inside_the_replicate_interval",
+        "test_ofdm_qpsk_is_calibrated_across_30_seeds"],
+        "alcance: QPSK y 16QAM; CSI perfecta, por pilotos (canal plano) y sin ecualizar; CFO dentro del rango (estimado sin ruido: idealización del motor); no se contrastan pilotos con multitrayecto ni CP más corto que el canal"),
     "mimo_communications.simulate_diversity_ber": ("teoría", ["test_diversity_ber_inside_the_theory_interval"], ""),
     "mimo_communications.generate_rayleigh_channel": ("teoría", ["test_rayleigh_channel_has_unit_mean_power"], ""),
     "signal_detection.simulate_detection_mc": ("teoría", [
         "test_binary_detection_error_inside_the_theory_interval",
-        "test_ternary_detection_inner_symbol_inside_the_theory_interval"], ""),
+        "test_ternary_detection_inner_symbol_inside_the_theory_interval",
+        "test_binary_detection_is_calibrated_across_40_seeds"], ""),
     "parameter_estimation.estimator_mc": ("teoría", ["test_estimator_mc_on_the_sample_mean"], ""),
     "parameter_estimation.amplitude_estimation_mc": ("teoría", ["test_amplitude_ml_is_unbiased_and_attains_the_crlb"], ""),
-    "trs_digital.simulate_noisy_constellation": ("teoría parcial", ["test_noisy_constellation_noise_variance"],
-        "solo QPSK sin jitter de fase; las demás constelaciones usan la misma fórmula de σ pero no se contrastan"),
+    "trs_digital.simulate_noisy_constellation": ("teoría", [
+        "test_noisy_constellation_noise_variance",
+        "test_noisy_constellation_noise_variance_for_other_constellations",
+        "test_noisy_constellation_phase_jitter_variance_on_8psk"],
+        "alcance: QPSK, 8-PSK, 16-QAM y 64-QAM; jitter sobre 8-PSK; BPSK y BFSK no se contrastan"),
     "stochastic_processes.generate_ar1_process": ("teoría", ["test_ar1_variance_and_lag1_correlation"], ""),
     "stochastic_processes.generate_ma_process": ("teoría", ["test_ma_and_arma_variance"], ""),
     "stochastic_processes.generate_arma_process": ("teoría", ["test_ma_and_arma_variance"], ""),
     "stochastic_processes.ergodicity_report": ("teoría", ["test_ergodicity_report_matches_the_ar1_theory"], ""),
     "stochastic_processes.stochastic_scene_ar1": ("teoría", ["test_stochastic_scene_autocorrelation_within_bartlett_bands"], ""),
-    "audio_dither.AudioDitherQuantizer.quantize": ("teoría parcial", ["test_dither_error_variance"],
-        "el modelado de ruido (NOISE_SHAPING) no se contrasta con su espectro teórico"),
+    "audio_dither.AudioDitherQuantizer.quantize": ("teoría", [
+        "test_dither_error_variance", "test_noise_shaping_error_is_first_difference_of_white_noise"], ""),
     "dtmf_sequences.DTMFSequenceDialer.dial_sequence": ("teoría", ["test_dtmf_dial_noise_power_matches_the_snr"], ""),
     "audio_synthesis.AudioSynthesizer.generate_white_noise": ("teoría", ["test_white_noise_is_uniform_with_variance_a2_over_3"], ""),
     "audio_synthesis.AudioSynthesizer.generate_pink_noise": ("teoría", ["test_pink_noise_halves_its_power_density_per_octave"], ""),
@@ -103,25 +124,42 @@ def informe() -> str:
            "clasificar o si este fichero no coincide con el generado.", "",
            f"Funciones sembradas: {len(desc)}. " + "; ".join(f"{k}: {v}" for k, v in sorted(cuenta.items()))
            + f". Sin clasificar: {len(sin)}.", "",
-           "Oráculos (en `tests/" + PRUEBAS + "`, sin reutilizar el motor): Q(x) = ½·erfc(x/√2); SER exacta "
-           "de M-QAM cuadrada; BER media Rayleigh/MRC de Proakis (13.4-15); varianzas de AR/MA/ARMA por la "
-           "respuesta impulsional con `scipy.signal.lfilter`; ruido de dither Δ²/12 + var(d). Intervalos: "
-           "Clopper-Pearson exacto (`scipy.stats.beta`) para proporciones, normal para medias y χ² para "
-           "varianzas, todos al 99,9 %.", "",
+           "Oráculos (en " + " y ".join(f"`tests/{p}`" for p in PRUEBAS) + ", sin reutilizar el motor): "
+           "Q(x) = ½·erfc(x/√2); SER exacta de M-QAM cuadrada; BER/SER exactas de QAM cuadrada con media "
+           "distorsionada (decisión por ejes) para mapeo natural, desequilibrio IQ, DC, Rapp, CFO y, con "
+           "Gauss-Hermite, jitter de fase; integración en malla girada sobre regiones de Voronoi para 16-APSK "
+           "(validada contra el oráculo exacto de 16-QAM); BER de QPSK con estimación LS por pilotos "
+           "(Gauss-Hermite 2-D); BER media Rayleigh/MRC de Proakis (13.4-15); varianzas de AR/MA/ARMA por la "
+           "respuesta impulsional con `scipy.signal.lfilter`; ruido de dither Δ²/12 + var(d) y, con modelado, "
+           "e_q(1 − z⁻¹) (varianza Δ²/2, ρ(1) = −½, DEP 4 sen²(πF)·Δ²/4). Intervalos: Clopper-Pearson exacto "
+           "(`scipy.stats.beta`) para proporciones binomiales, normal con la varianza exacta del oráculo "
+           "para sumas de errores por símbolo, media entre réplicas cuando hay correlación (pilotos) y χ² "
+           "para varianzas, todos al 99,9 %. Calibración con varias semillas (QPSK, detección binaria, "
+           "OFDM): recuento conjunto en el IC, dispersión χ² entre semillas y PIT aleatorizado uniforme (KS).", "",
            "Defectos encontrados al escribir estas comparaciones (corregidos el 2026-12-20): "
            "`generate_arma_process` normalizaba `a` por `a[0]` pero no `b` (proceso escalado por `a[0]` "
            "cuando `a[0] ≠ 1`); `simulate_diversity_ber` radiaba 2·Es con Alamouti (sin el 1/√2), con lo "
            "que Alamouti 2×1 igualaba a MRC2 en lugar de quedar 3 dB por debajo; "
-           "`AudioDitherQuantizer.quantize` recortaba `bits` a [1, 16] en silencio.", "",
+           "`AudioDitherQuantizer.quantize` recortaba `bits` a [1, 16] en silencio; con `NOISE_SHAPING` "
+           "realimentaba el error total (que ya incluye la realimentación previa): E(z)(1 + z⁻¹) = ruido "
+           "blanco, un polo en Nyquist y un error que crecía como un paseo aleatorio (varianza ~10⁴·Δ²/12 "
+           "tras 10⁵ muestras; ahora e_q(1 − z⁻¹), varianza Δ²/2); `simulate_ofdm_ber` aceptaba "
+           "|cfo_norm| ≥ 1/(2·n_sub), fuera del rango del estimador por CP, y la BER se disparaba sin aviso "
+           "(ahora falla).", "",
            "| Función | Estado | Pruebas | Sin teoría / motivo |", "|---|---|---|---|"]
     for d in desc:
         e, pr, nota = CLASIFICACION.get(d, ("SIN CLASIFICAR", [], ""))
         lin.append(f"| `{d}` | {e} | {'<br>'.join(f'`{p}`' for p in pr) or '—'} | {nota or '—'} |")
     lin += ["", "## Qué no está demostrado", "",
             "- Cada comparación usa semillas fijas: el IC dice que ese resultado es compatible con la teoría; "
-            "no garantiza que lo sea para toda semilla (con unas 40 comparaciones al 99,9 % se espera un "
-            "falso fallo cada ~25 cambios de semilla).",
-            "- Los subcasos de «teoría parcial» listados arriba no se contrastan con teoría.",
+            "no garantiza que lo sea para toda semilla (con unas 70 comparaciones al 99,9 % se espera un "
+            "falso fallo cada ~15 cambios de semilla). Las pruebas de calibración con 30-40 semillas "
+            "amplían la evidencia a esas semillas, no a todas.",
+            "- Solo se contrastan los subcasos nombrados en «Pruebas» y en el alcance de cada fila; las "
+            "combinaciones no citadas (p. ej. deterioros sobre 256-QAM o 16-APSK, pilotos con "
+            "multitrayecto) no tienen comparación con teoría.",
+            "- El oráculo de 16-APSK es una integración numérica (malla σ/25, ±7σ) con error relativo "
+            "< 0,5 % comprobado sobre 16-QAM; su tolerancia se suma al IC.",
             "- Las fórmulas de referencia suponen los convenios del motor (Es = 1, SNR = Es/N0 por antena o "
             "subportadora, ganancia media del canal 1); si el convenio cambia, el oráculo debe revisarse."]
     return "\n".join(lin) + "\n"

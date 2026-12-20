@@ -61,6 +61,14 @@ class IIRDesignResult:
             raise SignalsError(SignalsStatus.INVALID, "no poles")
         return max(abs(p) for p in self.poles)
 
+    @property
+    def direct_form_precision(self):
+        """Precision analysis of realising this design in direct form (b, a): see
+        :mod:`academic_core.domain.signals.direct_form_precision`."""
+        from academic_core.domain.signals.direct_form_precision import analyze_direct_form_precision
+
+        return analyze_direct_form_precision(self.poles)
+
 
 def estimate_butterworth_order(template: FilterTemplate) -> int:
     """Estimate minimum order M for Butterworth lowpass filter."""
@@ -166,7 +174,9 @@ def design_butterworth_iir(template: FilterTemplate) -> IIRDesignResult:
     # Decompose into Second-Order Sections (SOS)
     sos_list: List[SOSSection] = []
     # Sort poles into conjugate pairs
-    pos_im_poles = [p for p in z_poles if p.imag >= 0]
+    # A real pole may come out of the bilinear map with a tiny imaginary part of either
+    # sign; classify it as real first so it is never dropped (odd orders).
+    pos_im_poles = [p for p in z_poles if abs(p.imag) < 1e-9 or p.imag > 0]
     for p in pos_im_poles:
         if abs(p.imag) < 1e-9:
             # Real pole -> 1st order in 2nd order shell: (1 - p*z^-1)
@@ -188,9 +198,14 @@ def design_butterworth_iir(template: FilterTemplate) -> IIRDesignResult:
         b_poly = _poly_mul(b_poly, b_sec)
         a_poly = _poly_mul(a_poly, a_sec)
 
-    # Normalize DC gain to 1.0 at F = 0 (z = 1)
-    sum_b = sum(b_poly)
-    sum_a = sum(a_poly)
+    # Normalize DC gain to 1.0 at F = 0 (z = 1).  B(1) and A(1) are evaluated from the
+    # factored sections, not from the expanded polynomials: at high order the expanded
+    # sums cancel catastrophically (A(1) = prod(1 - p_i) is tiny) and the gain is lost.
+    sum_b = 1.0
+    sum_a = 1.0
+    for sec in sos_list:
+        sum_b *= sec.b[0] + sec.b[1] + sec.b[2]
+        sum_a *= sec.a[0] + sec.a[1] + sec.a[2]
     if abs(sum_b) > 1e-12:
         k_dc = sum_a / sum_b
         b_poly = [v * k_dc for v in b_poly]

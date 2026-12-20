@@ -2,7 +2,7 @@
 
 Generado por `python tools/signals_es_catalogue.py --write` (SIG-GAP-04, puntos 1 y 5). Los estados salen de la auditoría de la regla 11 (`tools/signals_regla11_audit.py`) y de las tablas del generador; `tests/test_signals_es_case_catalogue.py` falla si un caso queda sin clasificar, si una prueba citada no existe o si este fichero no coincide con el generado.
 
-Casos: 178. coincide: 142; errata de la fuente (motor correcto): 12; discrepa (defecto del motor): 0; parcial: 1; no soportado: 0; excluido: 21; fuente inaccesible: 2; sin clasificar: 0.
+Casos: 178. coincide: 143; errata de la fuente (motor correcto): 12; discrepa (defecto del motor): 0; parcial: 0; no soportado: 0; excluido: 21; fuente inaccesible: 2; sin clasificar: 0.
 
 Solo «coincide» y «errata de la fuente (motor correcto)» cuentan como resueltos por el motor y contrastados con la solución oficial. «parcial» tiene subpreguntas oficiales que el motor no produce; «excluido» y «fuente inaccesible» no validan nada (sus pruebas, si las hay, son de regresión).
 
@@ -39,7 +39,7 @@ Solo «coincide» y «errata de la fuente (motor correcto)» cuentan como resuel
 | ES-27 | coincide | `test_signals_exam_practice_cases.py::test_es27_p10_tolerancias_de_la_plantilla` | alpha_to_delta |
 | ES-28 | coincide | `test_signals_exam_practice_cases.py::test_es28_p10_fir_por_ventanas_rectangular_hamming_y_kaiser` | design_fir_window_for_template: rectangular rechazada, Hamming mínima en [121,131], Kaiser β y L |
 | ES-29 | coincide | `test_signals_exam_practice_cases.py::test_es29_p11_ordenes_de_las_cuatro_familias` | estimadores de orden de las cuatro familias |
-| ES-30 | parcial | `test_signals_exam_practice_cases.py::test_es30_p11_butterworth_65_en_sos_estable` | ES-30: «aviso de inestabilidad numérica en (b, a)»: el motor no emite aviso (la guía dice que «pot derivar»; con el diseño del motor, las raíces de a calculadas con numpy dan /p/max ≈ 0,976, sin inestabilidad) |
+| ES-30 | coincide | `test_signals_exam_practice_cases.py::test_es30_p11_butterworth_65_en_sos_estable` | is_stable, max_pole_modulus del diseño SOS y aviso de la forma directa (direct_form_precision) |
 | ES-31 | coincide | `test_signals_exam_practice_cases.py::test_es31_p5_primer_cero_de_las_ventanas_continuas` | continuous_window_spectrum desde Π(t/T) y Λ(2t/T) |
 | ES-32 | coincide | `test_signals_exam_practice_cases.py::test_es32_p5_par_de_tonos_mas_proximo_frente_al_lobulo_del_triangulo` | closest_key_tone_pair y lóbulo de continuous_window_spectrum |
 | ES-33 | fuente inaccesible | — | P6: la recuperación del canal 2 exige los audios de la práctica (material del usuario, fuera del repositorio) |

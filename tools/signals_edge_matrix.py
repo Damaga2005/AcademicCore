@@ -192,9 +192,9 @@ def informe() -> str:
            "Blackman de L = 2 son idénticamente nulas y se aceptaban (ENBW = 1 falso; ahora fallan con "
            "«degenerate window»); `simulate_monte_carlo_ber` sustituía `num_symbols <= 0` por 500 sin avisar "
            "(ahora falla); `AudioDitherQuantizer.quantize` recortaba `bits` a [1, 16] en silencio (ahora falla). "
-           "Convenio documentado, no corregido: `evaluate_sampling_nyquist` declara limpio "
-           "f_m = 2·f exacto (un seno en F = ½ se anula; la tabla de aliasing del motor lo trata como "
-           "frontera admitida).", "",
+           "Muestreo en f_m = 2·f exacto: `evaluate_sampling_nyquist` mantiene el convenio del curso "
+           "(f_m ≥ 2·f_max, sin aliasing) y desde el 2026-12-20 lo marca como muestreo crítico "
+           "(`critical_tones`, `critical_warning`: un seno en F = ½ se anula).", "",
            "| Familia | " + " | ".join(DIMENSIONES.values()) + " |",
            "|---|" + "---|" * len(DIMENSIONES)]
     for fam, (nombre, _) in FAMILIAS.items():

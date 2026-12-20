@@ -35,7 +35,7 @@ class DitherResult:
 
 
 class AudioDitherQuantizer:
-    """Simulates word-length reduction with RPDF, TPDF, and 1st-order Noise Shaping."""
+    """Simulates word-length reduction with RPDF, TPDF, and 1st-order Noise Shaping (error feedback 1 - z^-1)."""
 
     @staticmethod
     def quantize(
@@ -83,7 +83,13 @@ class AudioDitherQuantizer:
                 u2 = rng.uniform(-0.5 * q_step, 0.5 * q_step)
                 dither = u1 + u2
             elif dither_kind == DitherKind.NOISE_SHAPING:
-                # 1st-order error feedback: dither + previous error pushed to HF
+                # 1st-order error feedback with TPDF dither: v[n] = s[n] - e_q[n-1] is
+                # quantized with dither and e_q[n] = q[n] - v[n] (the quantizer's own error,
+                # dither included).  The total error is q - s = e_q[n] - e_q[n-1], i.e. white
+                # e_q shaped by (1 - z^-1): PSD 4 sin^2(w/2) * (D^2/12 + D^2/6).
+                # Fixed 2026-12-20 (SIG-GAP-04 residual): the total error q - s was fed back,
+                # which gives E(z)(1 + z^-1) = white noise, a pole at Nyquist, and an error that
+                # grew like a random walk (variance ~1e4 D^2/12 after 1e5 samples).
                 u1 = rng.uniform(-0.5 * q_step, 0.5 * q_step)
                 u2 = rng.uniform(-0.5 * q_step, 0.5 * q_step)
                 dither = (u1 + u2) - noise_shaping_err
@@ -101,7 +107,7 @@ class AudioDitherQuantizer:
 
             err = q_val - s
             if dither_kind == DitherKind.NOISE_SHAPING:
-                noise_shaping_err = err
+                noise_shaping_err = q_val - (s - noise_shaping_err)
 
             quantized.append(q_val)
             errors.append(err)

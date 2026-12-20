@@ -155,9 +155,22 @@ def test_muestreo__corta():
 
 
 def test_muestreo__nyquist():
-    """Convenio del motor: f_m = 2·f se declara limpio (sin aliasing); por debajo, no."""
-    assert SMP.evaluate_sampling_nyquist([1000.0], 2000.0).has_aliasing is False
+    """Convenio del curso (f_m ≥ 2·f_max): f_m = 2·f no es aliasing, pero el motor lo marca
+    como muestreo crítico. Comprobación independiente del aviso: las muestras de
+    sen(2π f n/f_m) con f_m = 2f son nulas y las de cos(2π f n/f_m + φ) valen cos φ·(−1)^n."""
+    v = SMP.evaluate_sampling_nyquist([300.0, 1000.0], 2000.0)
+    assert v.has_aliasing is False and v.is_clean is True
+    assert v.is_critical and v.critical_tones == (1000.0,)
+    assert v.critical_warning is not None and "f_m/2" in v.critical_warning
+    for fm in (1999.0, 2001.0):
+        w = SMP.evaluate_sampling_nyquist([1000.0], fm)
+        assert not w.is_critical and w.critical_warning is None
     assert SMP.evaluate_sampling_nyquist([1000.0], 1999.0).has_aliasing is True
+    assert SMP.evaluate_sampling_nyquist([0.0], 2000.0).is_critical is False
+    f, fm, phi = 1000.0, 2000.0, 0.7
+    assert max(abs(math.sin(2 * math.pi * f * n / fm)) for n in range(64)) < 1e-12
+    for n in range(64):
+        assert math.cos(2 * math.pi * f * n / fm + phi) == pytest.approx(math.cos(phi) * (-1) ** n, abs=1e-12)
 
 
 def test_muestreo__aliasing():

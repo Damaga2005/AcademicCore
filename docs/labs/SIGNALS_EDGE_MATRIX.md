@@ -4,7 +4,7 @@ Generado por `python tools/signals_edge_matrix.py --write` (SIG-GAP-04 punto 3).
 
 Celdas: 198 (22 familias × 9 dimensiones). Con prueba: 78; no aplica (con motivo): 120; sin clasificar: 0.
 
-Defectos encontrados al escribir estas pruebas (corregidos el 2026-12-20): las ventanas de Hann y Blackman de L = 2 son idénticamente nulas y se aceptaban (ENBW = 1 falso; ahora fallan con «degenerate window»); `simulate_monte_carlo_ber` sustituía `num_symbols <= 0` por 500 sin avisar (ahora falla); `AudioDitherQuantizer.quantize` recortaba `bits` a [1, 16] en silencio (ahora falla). Convenio documentado, no corregido: `evaluate_sampling_nyquist` declara limpio f_m = 2·f exacto (un seno en F = ½ se anula; la tabla de aliasing del motor lo trata como frontera admitida).
+Defectos encontrados al escribir estas pruebas (corregidos el 2026-12-20): las ventanas de Hann y Blackman de L = 2 son idénticamente nulas y se aceptaban (ENBW = 1 falso; ahora fallan con «degenerate window»); `simulate_monte_carlo_ber` sustituía `num_symbols <= 0` por 500 sin avisar (ahora falla); `AudioDitherQuantizer.quantize` recortaba `bits` a [1, 16] en silencio (ahora falla). Muestreo en f_m = 2·f exacto: `evaluate_sampling_nyquist` mantiene el convenio del curso (f_m ≥ 2·f_max, sin aliasing) y desde el 2026-12-20 lo marca como muestreo crítico (`critical_tones`, `critical_warning`: un seno en F = ½ se anula).
 
 | Familia | señal corta / vacía | Nyquist (F = ½, f_m = 2B) | aliasing | ventana degenerada | polos en la frontera |p| = 1 | cuantización extrema | canal/sistema mal condicionado | BER / probabilidad baja | semillas |
 |---|---|---|---|---|---|---|---|---|---|
