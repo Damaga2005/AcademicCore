@@ -204,6 +204,62 @@ Pendiente/limitación:
 - Delimitar con claridad los formatos, perfiles, tasas, calidad y métricas admitidos para audio, imagen y vídeo.
 - Añadir corpus externo de conformidad, pruebas de round-trip y métricas objetivas por perfil.
 
+**Estado a 2026-12-20 (rama `claude/modest-heisenberg-2ash32`, verificación local, sin CI).** Cerrado **dentro del alcance declarado**: seis perfiles delimitados, con lo que queda fuera rechazado con `SignalsError`. No equivale a compatibilidad con estándares de producción (ver límites).
+
+1. **JPEG baseline real** (`domain/signals/jpeg_baseline.py`). Antes, «tipo JPEG» era DCT más una cuantización y una tasa estimada, sin fichero. Ahora `compress_image_grayscale` escribe un fichero JFIF baseline en gris de 8 bits con este contenido:
+   - DQT en zigzag, SOF0, DHT con las tablas del anexo K.3 y SOS;
+   - inserción de bytes 0x00 tras 0xFF y relleno a 1;
+   - la reconstrucción y la PSNR salen de **decodificar ese fichero**.
+
+   `decode_jpeg_gray` acepta SOF0/SOF1 de 8 bits con una componente, cualquier DHT, y DRI/RSTn. Rechaza el resto: progresivo, sin pérdidas, aritmético, varias componentes, tablas de 16 bits, DNL y flujos truncados o malformados.
+
+   **Defectos corregidos:**
+   - la tabla de cuantización difería de libjpeg en 34 de las 100 calidades (escalado en coma flotante en vez de la regla entera IJG);
+   - la cuantización usaba `round()` de Python (empates al par) en vez del redondeo con empates alejados de cero;
+   - el residuo de la DCT en coma flotante convertía empates exactos en no empates: un bloque plano de 129 da DC = 7,999999999999998 en vez de 8. libjpeg (vía Pillow) decodifica ese bloque como 130 y el motor daba 128; ahora el motor da 130, igual que libjpeg.
+2. **Regla 11 — Wallace 1992**, «The JPEG Still Picture Compression Standard», figura 10 y §7.3. El motor resuelve los 8 casos; la prueba transcribe el bloque y las respuestas.
+   - Coinciden 8 de 8, 2 de ellos con tolerancia documentada: DCT ±0,05 por la impresión a un decimal, reconstrucción ±1 porque la IDCT no es única (T.81 A.3.3). Los 31 bits del flujo coinciden exactamente.
+   - **Errata de la fuente:** la figura 10(d) imprime 0 en (4,1), pero su (b) da −7,1 y su (c) da Q = 14: −0,506 se redondea a −1 por la ecuación (3) del propio artículo. SciPy confirma el valor exacto, −7,0816. (e) arrastra la misma errata.
+   - La tabla con fuente, respuesta oficial, respuesta del motor y estado está en `SIGNALS_MEDIA_PROFILES.md` §4. El motor genera sus respuestas al escribir el documento.
+3. **Corpus externo de conformidad con libjpeg** (Pillow 13.0.0), una implementación independiente:
+   - los ficheros del motor se decodifican en libjpeg a ±1 nivel (calidades 1, 10, 50, 75, 95 y 100);
+   - los ficheros de libjpeg se decodifican en el motor a ±1 nivel: calidades 5, 50, 60, 75, 90 y 100, tablas de Huffman estándar y optimizadas, marcadores de reinicio por bloques y por filas;
+   - las tablas de cuantización son idénticas a las de libjpeg en las 100 calidades;
+   - las tablas del anexo K son idénticas a las DHT que escribe libjpeg;
+   - imágenes: sintéticas y cinco reales de scikit-image 0.26.0 (camera, moon, coins, text, page; recortes de 96×96).
+4. **Compensación de movimiento** (`domain/signals/motion_compensation.py`). Búsqueda completa por bloques con vectores enteros, SAD, réplica de borde y desempate determinista. `compress_video_dct(..., motion_search=R)` la usa sobre el frame reconstruido y suma la entropía de los vectores a la tasa. Con `motion_search=0` se conserva la DPCM histórica.
+   - Evidencia: traslaciones sintéticas con vector exacto, una búsqueda exhaustiva independiente en NumPy, y en contenido en movimiento menos bytes que DPCM sin perder PSNR.
+   - La frontera FR-VIDEO se ha reescrito para MPEG/H.26x (medio píxel, frames B, flujo de bits).
+5. **Métricas objetivas** (`domain/signals/media_quality_metrics.py`):
+   - SSIM de Wang 2004: gaussiana 11×11 con σ = 1,5, coincide con scikit-image a 1e-9 en 6 casos;
+   - SNR segmental: tramas limitadas a [−10, 35] dB, contrastada con NumPy;
+   - PSNR de 8 bits;
+   - bits por píxel y bits por muestra.
+6. **Perfiles** (`domain/signals/media_profiles.py`, `docs/labs/SIGNALS_MEDIA_PROFILES.md`): `image.jpeg-baseline-gray8`, `video.dct-dpcm-gray`, `video.dct-mc-gray`, `audio.dct-topk`, `speech.lpc` y `audio.wav-pcm`. Cada perfil indica formato, parámetros y rangos, significado de la tasa (bytes reales o estimación), métricas, conformidad y rechazos.
+   - Matriz perfil × 5 dimensiones: 30 celdas, ✔ 26, n/a 4 (con motivo), ✘ 0.
+   - 33 nombres públicos descubiertos por AST, todos con pruebas.
+   - Verificador: `tests/test_signals_media_profiles_inventory.py`, que incluye pruebas de no vacuidad y un motor deliberadamente erróneo que debe fallar.
+   - Validaciones añadidas: LPC y DCT de audio rechazan muestras no finitas y órdenes o tramas no enteros; el lector WAV convierte en `SignalsError` lo que está fuera del PCM entero (float de formato 3, cabeceras rotas), donde antes escapaba un `wave.Error`.
+   - Oráculos: LPC contra `scipy.linalg.solve_toeplitz`; DCT de audio contra `scipy.fft.dct(norm="ortho")` y Parseval.
+7. **Pruebas**:
+   - `tests/test_signals_jpeg_baseline.py`
+   - `tests/test_signals_motion_compensation.py`
+   - `tests/test_signals_media_quality_metrics.py`
+   - `tests/test_signals_media_profiles.py`
+   - `tests/test_signals_media_profiles_inventory.py`
+
+   Junto con las 5 pruebas previas de `test_signals_media_compression.py` suman 149 pruebas, todas pasan. Mutaciones: 13 sobre los módulos nuevos y modificados; 12 detectadas y 1 equivalente (quitar el corte anticipado del SAD no cambia el resultado). Ítem X-06 en el gate. Oráculos fijados en `requirements-test-oracles.txt` (pillow, scikit-image). Suite local de SignalsLab: 3398 pruebas, 0 fallos, 0 errores, 3 omitidas. Gate: CERTIFICADO.
+
+**Sigue sin demostrar (límites, no éxitos):**
+- No están los flujos de conformidad de ITU-T T.83 / ISO/IEC 10918-2. El contraste es con libjpeg, que es una implementación independiente pero no la norma de ensayo.
+- La reconstrucción coincide a ±1 nivel, no bit a bit, porque la IDCT es de coma flotante.
+- Imagen en color, progresivo, sin pérdidas, jerárquico, aritmético y 12 bits: rechazados, no implementados.
+- Vídeo: no hay flujo de bits (`estimated_bytes` es una cota de entropía de orden 0). No hay medio píxel, frames B, varias referencias ni MPEG/H.26x/HEVC/AV1.
+- Audio DCT y LPC: no cuantizan, así que la tasa es un recuento de coeficientes. No hay códecs perceptuales ni de voz normalizados, ni métricas perceptuales (PESQ, VMAF).
+- La errata de Wallace no está confirmada por el autor.
+- Cada prueba cubre sus instancias, no todo el espacio de parámetros.
+- Resultados solo locales: la CI está bloqueada por la facturación de GitHub.
+
 ### SIG-GAP-07 — Fronteras con otros Labs
 
 La arquitectura documenta ownership compartido y varias convergencias ya realizadas; queda verificar que no reaparezcan duplicidades:
@@ -248,7 +304,7 @@ Comandos y recuentos en [SIGNALS_RENDERER_AUDIT.md](SIGNALS_RENDERER_AUDIT.md) �
 1. SIG-GAP-01/02, residuales: CI (bloqueo de facturación), otros lectores de pantalla y consumidores, y casos oficiales de la regla 11 (ver SIGNALS_RENDERER_AUDIT.md §6).
 2. SIG-GAP-03: sin residuales de implementación; queda la revisión visual por un usuario humano (SIGNALS_UI_TABS.md §5).
 3. SIG-GAP-04: cerrado dentro del alcance declarado (ver su sección: límites restantes). SIG-GAP-05: cerrado dentro del alcance declarado (ver su sección: límites restantes).
-4. SIG-GAP-06: límites de conformidad multimedia.
+4. SIG-GAP-06: cerrado dentro del alcance declarado (perfiles en SIGNALS_MEDIA_PROFILES.md; ver su sección: límites restantes).
 5. SIG-GAP-07: contratos canónicos entre Labs.
 
 ## 5. Regla de estado

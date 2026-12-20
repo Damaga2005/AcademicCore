@@ -41,6 +41,7 @@ SERVICE_METHODS = [
     "estimate_frequency_ml", "estimate_ar_model", "design_wiener",
     "adaptive_lms", "adaptive_rls", "wavelet_dwt", "klt_transform",
     "compress_image_grayscale", "compress_video_dct", "lpc_encode",
+    "decode_jpeg_gray", "estimate_motion", "image_ssim", "segmental_snr_db", "media_profiles",
     "quantize_fixed_point", "fixed_point_fir", "estimate_dsp_cost",
     "convolutional_encode", "viterbi_decode", "ldpc_encode", "ldpc_decode",
     "polar_encode", "turbo_decode", "estimate_cfo_kay", "simulate_pll",
@@ -59,7 +60,8 @@ DOMAIN_MODULES = [
     "fir_parks_mcclellan", "iir_prototypes", "polyphase_multirate",
     "stochastic_processes", "signal_detection", "parameter_estimation",
     "wiener_filtering", "adaptive_filtering", "discrete_transforms",
-    "media_compression", "fixed_point_dsp", "channel_coding",
+    "media_compression", "jpeg_baseline", "motion_compensation", "media_quality_metrics",
+    "media_profiles", "fixed_point_dsp", "channel_coding",
     "carrier_symbol_synchronization", "ofdm_modulation",
     "mimo_communications", "sensor_array_processing",
 ]

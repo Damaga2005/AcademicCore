@@ -228,12 +228,15 @@ def load_wav_with_acquisition(wav_bytes: bytes, source: str = "fichero WAV") -> 
 
     An ICMT field that does not parse as an engine record is kept in ``info`` and
     ``record`` is None (a comment written by another program is not an error)."""
-    with wave.open(io.BytesIO(wav_bytes), "rb") as wf:
-        n_channels = wf.getnchannels()
-        sampwidth = wf.getsampwidth()
-        sample_rate = wf.getframerate()
-        n_frames = wf.getnframes()
-        raw = wf.readframes(n_frames)
+    try:
+        with wave.open(io.BytesIO(wav_bytes), "rb") as wf:
+            n_channels = wf.getnchannels()
+            sampwidth = wf.getsampwidth()
+            sample_rate = wf.getframerate()
+            n_frames = wf.getnframes()
+            raw = wf.readframes(n_frames)
+    except (wave.Error, EOFError) as exc:  # float/compressed formats, truncated headers (SIG-GAP-06)
+        raise SignalsError(SignalsStatus.INVALID, f"WAV outside the PCM-integer profile: {exc}") from exc
     flat = _decode_frames(raw, sampwidth, n_frames * n_channels)
     chans = tuple(tuple(flat[c::n_channels]) for c in range(n_channels))
     mono = chans[0] if n_channels == 1 else tuple(

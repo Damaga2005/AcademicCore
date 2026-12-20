@@ -248,6 +248,10 @@ from academic_core.domain.signals.media_compression import (
     lpc_encode,
     lpc_synthesis,
 )
+from academic_core.domain.signals.jpeg_baseline import decode_jpeg_gray
+from academic_core.domain.signals.media_profiles import PROFILES as MEDIA_PROFILES
+from academic_core.domain.signals.media_quality_metrics import segmental_snr_db, ssim as media_ssim
+from academic_core.domain.signals.motion_compensation import estimate_motion
 from academic_core.domain.signals.mimo_communications import (
     DiversityBerResult,
     alamouti_decode_2x2,
@@ -1453,9 +1457,35 @@ class SignalsService:
         return compress_image_grayscale(image, quality)
 
     @staticmethod
-    def compress_video_dct(frames, quality: int = 75):
-        """Codec de video DCT/DPCM con PSNR y tasa estimadas."""
-        return compress_video_dct(frames, quality)
+    def compress_video_dct(frames, quality: int = 75, motion_search: int = 0):
+        """Codec de video DCT con prediccion DPCM (motion_search=0) o compensacion de
+        movimiento por bloques 8x8 (motion_search=R>0); PSNR y tasa estimada."""
+        return compress_video_dct(frames, quality, motion_search)
+
+    @staticmethod
+    def decode_jpeg_gray(data: bytes):
+        """Decodificador JPEG baseline en gris (perfil image.jpeg-baseline-gray8)."""
+        return decode_jpeg_gray(data)
+
+    @staticmethod
+    def estimate_motion(current, reference, block: int = 8, search_range: int = 4):
+        """Estimacion de movimiento por bloques, busqueda completa con vectores enteros."""
+        return estimate_motion(current, reference, block, search_range)
+
+    @staticmethod
+    def image_ssim(original, distorted, data_range: float = 255.0) -> float:
+        """SSIM medio (Wang 2004, ventana gaussiana 11x11, sigma 1,5)."""
+        return media_ssim(original, distorted, data_range)
+
+    @staticmethod
+    def segmental_snr_db(reference, processed, frame_len: int = 256) -> float:
+        """SNR segmental (tramas, cada una limitada a [-10, 35] dB)."""
+        return segmental_snr_db(reference, processed, frame_len)
+
+    @staticmethod
+    def media_profiles():
+        """Catalogo de perfiles multimedia admitidos (SIGNALS_MEDIA_PROFILES.md)."""
+        return MEDIA_PROFILES
 
     @staticmethod
     def lpc_encode(signal, order: int) -> LpcResult:
