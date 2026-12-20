@@ -89,23 +89,19 @@ class SamplingSpectrumPlotWidget(QWidget):
         p.setPen(QPen(QColor(tk.secondary), 1.2))
         p.drawLine(QPointF(plot.left(), y_zero), QPointF(plot.right(), y_zero))
 
-        # Nyquist rate and aliasing verdict
-        has_aliasing = self.fs < 2.0 * self.f_max
+        # Replicas and Nyquist verdict from the engine
+        # (sampling.sampled_spectrum_replicas via SignalsService, 2026-12-20)
+        from academic_core.application.signals_service import SignalsService
+
+        rep = SignalsService.sampled_spectrum_replicas(self.fs, self.f_max, f_range)
+        has_aliasing = rep.has_aliasing
 
         p.save()
         p.setClipRect(plot)
-        # Every replica k·fs whose band [k·fs - f_max, k·fs + f_max] meets the
-        # visible span (the old fixed k = -2..2 missed replicas when fs << f_max).
-        k_lo = math.floor((min_f - self.f_max) / self.fs)
-        k_hi = math.ceil((max_f + self.f_max) / self.fs)
-        for k in range(k_lo, k_hi + 1):
-            fc = k * self.fs
-            if fc - self.f_max > max_f or fc + self.f_max < min_f:
-                continue
-
-            pt_left = QPointF(sx(fc - self.f_max), y_zero)
+        for k, fc, f_lo, f_hi in rep.bands:
+            pt_left = QPointF(sx(f_lo), y_zero)
             pt_top = QPointF(sx(fc), sy(1.0))
-            pt_right = QPointF(sx(fc + self.f_max), y_zero)
+            pt_right = QPointF(sx(f_hi), y_zero)
             tri = QPolygonF([pt_left, pt_top, pt_right])
 
             if k == 0:
@@ -117,15 +113,14 @@ class SamplingSpectrumPlotWidget(QWidget):
             p.drawPolygon(tri)
 
         # Highlight Aliasing Overlap
-        if has_aliasing:
-            f_start = self.fs - self.f_max
-            f_end = self.f_max
+        if rep.alias_overlap is not None:
+            f_start, f_end = rep.alias_overlap
             if f_start < f_end:
                 x_a1 = sx(f_start)
                 x_a2 = sx(f_end)
                 p.fillRect(QRectF(x_a1, sy(0.85), x_a2 - x_a1, y_zero - sy(0.85)), _tok("error_ink", 70))
-                x_b1 = sx(-self.f_max)
-                x_b2 = sx(-self.fs + self.f_max)
+                x_b1 = sx(-f_end)  # mirror image of the overlap band
+                x_b2 = sx(-f_start)
                 p.fillRect(QRectF(x_b1, sy(0.85), x_b2 - x_b1, y_zero - sy(0.85)), _tok("error_ink", 70))
 
         # Reconstruction Filter Response
@@ -212,8 +207,10 @@ def export_sampling_spectrum_svg(
         return mt + ph - val * (ph * 0.8)
 
     y0 = mt + ph
-    has_aliasing = fs < 2.0 * f_max
-    nyq_rate = 2.0 * f_max
+    from academic_core.application.signals_service import SignalsService
+
+    rep = SignalsService.sampled_spectrum_replicas(fs, f_max, f_range)
+    has_aliasing, nyq_rate = rep.has_aliasing, rep.nyquist_rate_hz
     status_txt = f"Aliasing (fs &lt; 2·f_max={nyq_rate:.1f})" if has_aliasing else f"Nyquist OK (fs &#x2265; 2·f_max={nyq_rate:.1f})"
     status_col = f"{_C.error_ink}" if has_aliasing else f"{_C.success_ink}"
 
@@ -230,22 +227,17 @@ def export_sampling_spectrum_svg(
     svg.append(f'<line x1="{ml}" y1="{y0:.1f}" x2="{ml + pw}" y2="{y0:.1f}" stroke="{_C.secondary}" stroke-width="1.2"/>')
     svg.append('<g clip-path="url(#samp-clip)">')
 
-    k_lo = math.floor((min_f - f_max) / fs)
-    k_hi = math.ceil((max_f + f_max) / fs)
-    for k in range(k_lo, k_hi + 1):
-        fc = k * fs
-        if fc - f_max >= max_f or fc + f_max <= min_f:
-            continue
-        p1 = f"{sx(fc - f_max):.1f},{y0:.1f}"
+    for k, fc, f_lo, f_hi in rep.bands:
+        p1 = f"{sx(f_lo):.1f},{y0:.1f}"
         p2 = f"{sx(fc):.1f},{sy(1.0):.1f}"
-        p3 = f"{sx(fc + f_max):.1f},{y0:.1f}"
+        p3 = f"{sx(f_hi):.1f},{y0:.1f}"
         fill_col = _rgba("series0", 0.3) if k == 0 else _rgba("series5", 0.2)
         stroke_col = f"{_C.accent}" if k == 0 else f"{_C.series4}"
         svg.append(f'<polygon class="data-replica" data-k="{k}" points="{p1} {p2} {p3}" fill="{fill_col}" stroke="{stroke_col}" stroke-width="1.6"/>')
 
-    if has_aliasing:
-        x_a1 = sx(fs - f_max)
-        x_a2 = sx(f_max)
+    if rep.alias_overlap is not None:
+        x_a1 = sx(rep.alias_overlap[0])
+        x_a2 = sx(rep.alias_overlap[1])
         if x_a1 < x_a2:
             svg.append(f'<rect class="alias-overlap" x="{x_a1:.1f}" y="{sy(0.85):.1f}" width="{x_a2 - x_a1:.1f}" height="{y0 - sy(0.85):.1f}" fill="{_rgba("error_ink", 0.35)}"/>')
 

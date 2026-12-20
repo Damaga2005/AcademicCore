@@ -102,7 +102,7 @@ La lista blanca contiene solo esto:
 `test_arithmetic_inventory_is_exhaustive_and_current` recorre el AST de los 20 mixins y extrae
 cada expresión aritmética más externa (`+ - * / // % **`, sin contar la concatenación de
 cadenas). Ese multiconjunto debe coincidir **exactamente** con `ARITHMETIC_INVENTORY`: hoy,
-**83 expresiones distintas y 92 apariciones**. Una expresión nueva, modificada o retirada sin
+**81 expresiones distintas y 90 apariciones**. Una expresión nueva, modificada o retirada sin
 actualizar el inventario hace fallar la prueba.
 
 **Las categorías se deciden con reglas mecánicas** (2026-12-20). Ninguna regla lee la etiqueta;
@@ -111,11 +111,11 @@ la prueba exige que la etiqueta coincida con lo que deciden:
 | Categoría | Regla | Entradas |
 |---|---|---|
 | U | escalado por potencias de diez (\|k\| ≥ 2) de **una sola** magnitud que no es aritmética: `x/1000`, `x*1e6`, `x*100`; en ejecución, su valor es `float` o `int` | 42 |
-| I | aritmética entera (`+ - // %`, constantes enteras, producto solo `len(...)·n`) cuyos nombres son índices de bucle, parámetros anotados `int` o enteros leídos de un control (`.value()`, `.currentIndex()`), `len` o `int`; o montaje de listas/cadenas. En ejecución, su valor es `int`, `list` o `str` | 19 |
+| I | aritmética entera (`+ - // %`, constantes enteras, producto solo `len(...)·n`) cuyos nombres son índices de bucle, parámetros anotados `int` o enteros leídos de un control (`.value()`, `.currentIndex()`), `len` o `int`; o montaje de listas/cadenas. En ejecución, su valor es `int`, `list` o `str`. **Uso** (2026-12-20): un valor entero solo puede llegar a un índice o corte, a `range`/`enumerate`, a un *setter* de índice de Qt, a una comparación, o mostrarse como contador `i + 1` | 17 |
 | EN | entrada del motor: su valor llega (por variables locales, atributos `self.x`, valores de retorno o parámetros de otros métodos) a un argumento de una llamada a `self.svc` o de un constructor de tipo del dominio; nunca se muestra como número | 20 |
 | DR | solo dibujo: no se muestra y no llega al motor (umbral 0,5·máx del radar) | 1 |
 
-Hoy hay **82 expresiones distintas y 91 apariciones**. Las antiguas «rejilla» y «señal de prueba»
+Hoy hay **81 expresiones distintas y 90 apariciones**. Las antiguas «rejilla» y «señal de prueba»
 se sustituyen por EN/DR porque esta división sí es decidible: una rejilla de evaluación y un
 estímulo son ambos entradas del motor.
 
@@ -140,11 +140,34 @@ que elegía la pestaña 7 y fijaba el veredicto de Nyquist (`modulation.fdm_eval
 | 11 | duración `len(muestras)/fs` | `audio_wav_io.duration_seconds` (`SignalsService.audio_duration_s`) |
 | 12 | `T0 = 1/f0` y su rejilla temporal (era G pero se mostraba en ms: la comprobación de flujo lo detectó) | `FourierSeriesSynthesizer.period_grid` (`fourier_period_grid`) |
 
-**Límites.** Las reglas de forma y el flujo son estáticos. Una aritmética entera con nombres de
-índice que fuera una fórmula de la materia cumpliría la regla I. El flujo no sigue valores
-guardados en estructuras (listas, diccionarios) ni callbacks registrados con `connect`. Que un
-valor EN sea el estímulo adecuado para la lección no se comprueba: solo que es una entrada del
-motor y no un resultado mostrado.
+**Contenedores, `connect` y regla de uso de enteros** (2026-12-20). El flujo sigue también
+valores guardados en listas y diccionarios (`append`/`extend`/`insert`/`update`, asignación por
+índice, literales), argumentos por defecto de `lambda` y `functools.partial(self.m, ...)`, con
+controles negativos para cada vía. `test_tabs_carry_no_value_the_flow_cannot_see` fija que las
+pestañas no usan `getattr`/`setattr`/`exec`/`eval` ni `emit`, que el flujo no seguiría. La regla
+de uso de enteros (`test_integer_values_reach_only_index_sinks`) encontró dos casos que la forma
+dejaba pasar: el eje temporal de la convolución `res.n_ini + k` (pasó al motor como
+`DiscreteConvResult.n_axis`) y la longitud de segmento de Welch `len(rx_vals) // 2`, que llega al
+motor (reetiquetada EN).
+
+**Intención de los estímulos** (`tests/test_signals_ui_value_audit.py`). Cada expresión EN tiene en
+`EN_INTENT` un propósito y una propiedad, comprobada sobre los valores que tomó en la ejecución
+instrumentada: p. ej. la frecuencia de muestreo DTMF supera 2·1633 Hz, la rejilla de F cubre
+[0, ½], la rejilla de Pfa está en (0, 1), el barrido del stub va de f/2 a 3f/2, la rejilla de la
+fdp es simétrica en ±4σ, los niveles de contorno son 1,25/2/4/8·J_min. Hay controles negativos
+(un estímulo contrario al propósito hace fallar la propiedad).
+
+**Barrido de valores.** Cada acción primaria `_run_*` (las entradas se obtienen del AST, también
+a través de los métodos que llama) se ejecuta con todos sus controles en el mínimo, en el
+máximo y en tres combinaciones aleatorias sembradas. Invariantes: ninguna excepción sin
+capturar, ningún *traceback* en los informes, los tipos de U/I se mantienen y las propiedades
+EN también. El barrido encontró una propiedad mal escrita (exigía retardo ≥ 1 en el eco del
+radar, pero la UI admite retardo 0) y se corrigió la propiedad, no la UI.
+
+**Límites.** Las reglas de forma y el flujo son estáticos. Que un estímulo sea el adecuado para
+la lección es un juicio docente: las propiedades hacen falsable el propósito declarado, no
+sustituyen la revisión de un profesor. El barrido es de fronteras más muestras aleatorias, no
+exhaustivo.
 
 **Valor corregido al delegar.** La pestaña 4 escribía a mano el lóbulo secundario de Hamming
 (−42,7 dB) y el primer nulo (2/L). Ahora los lee de `SignalsService.window_reference`
@@ -238,13 +261,37 @@ Tres cálculos que hacían widgets pasaron al motor, con oráculos independiente
 
 Las funciones antiguas de los widgets quedan como envoltorios de compatibilidad.
 
+**Más cálculos de la materia movidos al motor** (2026-12-20), con oráculos en
+`tests/test_signals_widget_engine_moves.py` (formas cerradas, enumeración exhaustiva o vecino más
+próximo por fuerza bruta):
+
+| Widget | Antes | Ahora |
+|---|---|---|
+| `smith_chart_plots` (widget y SVG) | Γ, \|Γ\|, ∠Γ, ROE; Z = z·Z0 | `transmission_lines.load_reflection_summary`, `impedance_from_normalized` |
+| `iq_constellation_plots` | fronteras de decisión (rejilla, bisectrices PSK) | `advanced_constellations.constellation_decision_boundaries` |
+| `pole_zero_plots` (widget y SVG) | multiplicidad por `round(·,3)` / `< 1e-9` (el SVG separaba raíces dobles); estabilidad con tolerancias distintas | `transfer_function.group_root_multiplicities`, `poles_are_stable` |
+| `quantization_plots` (widget y SVG) | Δ y SQNR de la insignia | `quantize.uniform_quantizer_parameters` |
+| `gibbs_oscilloscope_plots` | nivel del límite de Gibbs | `GibbsAnalysisReport.theoretical_bound_level` |
+| `sampling_spectrum_plots` y su tabla | réplicas k·fs ± f_max (dos reglas de borde distintas) y veredicto de Nyquist | `sampling.sampled_spectrum_replicas` |
+
+**Inventario de la aritmética de dibujo** (`tests/test_signals_widget_arithmetic_audit.py`). Las
+1664 expresiones aritméticas más externas de los 33 módulos de widgets con aritmética se
+clasifican por destino, con reglas que no leen etiquetas: G (geometría, estilo o control), T
+(etiqueta de tick), X (otro texto visible) y D (valor que sale del módulo). Los recuentos por
+módulo están fijados. Un número mostrado como texto (X) tiene que ser escalado U, aritmética I,
+una variable de tick o una de las 32 expresiones revisadas de `REVIEWED_TEXT` (extensión de ejes,
+paso de ticks, sonda del ratón, recuento de celdas no finitas), con coincidencia exacta. Cada
+clase que pinta datos (23) tiene una prueba de inversión por etiquetas o de invariante
+geométrico, y los 18 exportadores SVG se llaman desde alguna prueba.
+
 **Límites.**
 
-- La cobertura es de sentencias, no de valores: cada línea se ejecuta al menos una vez, con las
-  entradas de `ACTIONS`.
-- La aritmética de dibujo de los widgets (geometría en píxeles, ticks) no está inventariada.
-  Que lo dibujado coincide con los datos del motor lo cubren las pruebas de fidelidad de datos
-  de SIG-GAP-01, no esta.
+- La geometría en píxeles (G) está clasificada por destino, no comprobada valor a valor. Que lo
+  dibujado coincide con el motor lo cubren las pruebas de inversión por etiquetas de SIG-GAP-01,
+  en los casos que dibujan.
+- Los valores D (que salen del módulo) están clasificados pero no revisados uno a uno.
+- La cobertura de sentencias es completa y la de valores es de fronteras más muestras
+  aleatorias sembradas, no exhaustiva.
 
 ## 4. Recuentos históricos
 

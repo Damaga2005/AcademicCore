@@ -55,7 +55,8 @@ def _gibbs_case(w):
     w.set_data(t, y, y_ideal=[1.0 if (x % 1.0) < 0.5 else -1.0 for x in t], peak_t=rep.measured_peak_time_sec,
                peak_val=rep.measured_peak_value, nominal_plateau=rep.nominal_plateau,
                overshoot_pct=rep.measured_overshoot_pct, num_harmonics_K=K,
-               step_jump=rep.step_jump, theoretical_overshoot_pct=rep.theoretical_overshoot_pct)
+               step_jump=rep.step_jump, theoretical_overshoot_pct=rep.theoretical_overshoot_pct,
+               bound_level=rep.theoretical_bound_level)
     return rep
 
 
@@ -299,7 +300,7 @@ def test_gibbs_engine_reference_levels_and_bound_follow_the_jump(qapp):
     rep = _gibbs_case(w)
     assert rep.step_jump == 2.0 and rep.nominal_plateau == 1.0 and rep.has_discontinuity
     assert abs(rep.theoretical_overshoot_pct / 100 - gibbs) < 5e-4
-    bound = w.nominal_plateau + w.theoretical_overshoot_pct / 100 * w.step_jump
+    bound = w.bound_level  # engine's theoretical_bound_level, checked against Si(pi)
     assert abs(bound - (1 + 2 * gibbs)) < 1e-3
     # measured K=15 peak sits within 1 % of the asymptotic bound (finite-K effect)
     assert abs(rep.measured_peak_value - bound) < 0.01 * bound

@@ -39,6 +39,14 @@ class DiscreteConvResult:
     sum_y: float
     sum_product_check: bool  # sum(y) == sum(x) * sum(h)
 
+    @property
+    def n_axis(self) -> List[int]:
+        """Sample indices n_ini, ..., n_fin of the output y[n].
+
+        Added 2026-12-20 (SIG-GAP-03: the convolution tab built this axis as
+        ``res.n_ini + k``)."""
+        return list(range(self.n_ini, self.n_ini + self.length))
+
 
 def linear_convolve_discrete(x: Signal, h: Signal) -> DiscreteConvResult:
     """Perform discrete linear convolution with exact support and verification."""

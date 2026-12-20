@@ -19,10 +19,17 @@ Closes four limits of the static checks in test_signals_ui_tab_catalogue.py:
    the spectrum, FDM band and quantizer-staircase computations moved to the
    engine have independent oracles below.
 
-What this does not establish: that the actions exercise every *value* (inputs
-other than the ones in ``ACTIONS``); the meaning of an EN value (a stimulus
-can be wrong for the lesson and still reach the engine); widget drawing
-arithmetic (pixel geometry) is not inventoried.
+2026-12-20 additions: the flow also follows values stored in containers
+(append/extend/insert/update, item assignment, literals), lambda default
+arguments and ``functools.partial(self.m, ...)``; integer (I) values may only
+reach index sinks (``test_integer_values_reach_only_index_sinks``). Stimulus
+intent and value sweeps are in test_signals_ui_value_audit.py; the widget
+drawing arithmetic is inventoried in test_signals_widget_arithmetic_audit.py.
+
+What this does not establish: flow through ``getattr``/``setattr`` with
+computed names, ``exec``, or Qt signals carrying computed values (the Signals
+tabs use none: signals here carry widget state); a value's meaning beyond the
+EN intent properties.
 """
 from __future__ import annotations
 
@@ -111,7 +118,7 @@ def test_flow_follows_attributes_returns_and_parameters(tmp_path, monkeypatch):
         "    def d(self, f0):\n"
         "        self.show(2.0 / f0)\n"
         "    def show(self, t):\n"
-        "        self.txt.setHtml('<b>%.3f</b>' % t)\n"
+        "        self.txt.setHtml(f'<b>{t:.3f}</b>')\n"
         "    def e(self):\n"
         "        r = self.svc.evaluate(self.spin.value() * 1000.0)\n"
         "        self.txt.setHtml(f'{r.delay_s * 1e6:.1f} us {len(r.x) + 1}')\n"
@@ -126,6 +133,54 @@ def test_flow_follows_attributes_returns_and_parameters(tmp_path, monkeypatch):
     assert "e" not in where
     assert reaches[("zz_fake", "1.0 / fs")] is True
     assert reaches[("zz_fake", "k * 0.5 / fs")] is False
+
+
+def test_flow_follows_containers_partial_and_lambda_defaults(tmp_path, monkeypatch):
+    """Negative controls (2026-12-20): a tab-computed definition stored in a
+    list or dict (append/extend/insert/update, item assignment, literal) and
+    read back for a report, or bound by ``functools.partial`` or by a lambda
+    default and shown by the slot, is caught. Engine results stored the same
+    way are not."""
+    violations, reaches = _fake_flow(tmp_path, monkeypatch, (
+        "import functools\n"
+        "class M:\n"
+        "    def a(self, fs):\n"
+        "        vals = []\n"
+        "        vals.append(fs / 2)\n"
+        "        self.lbl.setText(str(vals[0]))\n"
+        "    def b(self, fs):\n"
+        "        self.d = {}\n"
+        "        self.d['nyq'] = 0.5 * fs\n"
+        "    def c(self):\n"
+        "        self.lbl.setText(f\"{self.d['nyq']:.1f}\")\n"
+        "    def d(self, f0):\n"
+        "        self.btn.clicked.connect(lambda _=False, t=1.0 / f0: self.slot_l(t))\n"
+        "    def e(self, f0):\n"
+        "        self.btn.clicked.connect(functools.partial(self.slot_p, 2.0 / f0))\n"
+        "    def slot_l(self, t):\n"
+        "        self.txt.setHtml(f'{t:.3f}')\n"
+        "    def slot_p(self, t):\n"
+        "        self.txt.setHtml(f'{t:.3f}')\n"
+        "    def slot_clean(self, t):\n"
+        "        self.txt.setHtml(f'{t:.3f}')\n"
+        "    def wire(self):\n"
+        "        self.btn.clicked.connect(lambda _=False, t=self.svc.period(): self.slot_clean(t))\n"
+        "    def g(self, f0):\n"
+        "        rows = [[f0 / 3.0]]\n"
+        "        rows[0].extend([1])\n"
+        "        self.lbl.setText(repr(rows))\n"
+        "    def h(self):\n"
+        "        out = []\n"
+        "        out.append(self.svc.evaluate(1).delay_s)\n"
+        "        self.lbl.setText(f'{out[0] * 1000:.1f} ms')\n"
+        "    def k(self, fs):\n"
+        "        grid = {}\n"
+        "        grid.update(step=1.0 / fs)\n"
+        "        self.svc.analyse(grid['step'])\n"))
+    where = {v[1] for v in violations}
+    assert {"a", "c", "slot_l", "slot_p", "g"} <= where, violations
+    assert "h" not in where and "slot_clean" not in where
+    assert reaches[("zz_fake", "1.0 / fs")] is True
 
 
 # --- 2. integer rule, in context and at run time ----------------------------
@@ -177,6 +232,94 @@ def test_index_expressions_use_only_index_like_names():
         assert not bad, (key, bad)
         checked += 1
     assert checked >= 10
+
+
+#: Where an integer (I) value may go. Anything else (a plot data argument,
+#: an engine argument, a number in a report other than a 1-based counter)
+#: means the integer formula carries subject meaning and must come from the
+#: engine or be labelled EN. Added 2026-12-20.
+INDEX_SETTERS = {"setRange", "setMaximum", "setMinimum", "setCurrentIndex", "insertWidget", "setCurrentRow",
+                 "setRowCount", "setColumnCount", "insertTab", "setTabEnabled"}
+_WRAPPERS = {"min", "max", "abs", "int"}
+
+
+def _parents(fn) -> dict:
+    out = {}
+    for p in ast.walk(fn):
+        for c in ast.iter_child_nodes(p):
+            out[c] = p
+    return out
+
+
+def _index_sink_problems(fn, node, depth=0) -> list[str]:
+    """Empty when every use of ``node`` is an index sink: a subscript or slice
+    bound, a range()/enumerate() argument, a Qt index/size setter argument, a
+    comparison (a condition), a 1-based counter ``name + 1`` shown as text, or
+    a local name whose own uses are all index sinks."""
+    par = _parents(fn)
+    n, p = node, par.get(node)
+    while (isinstance(p, ast.Call) and isinstance(p.func, ast.Name) and p.func.id in _WRAPPERS and n in p.args) or (
+            A.is_arith(p)):  # an inner term: its outermost expression decides
+        n, p = p, par.get(p)
+        if n is not node and A.is_arith(n) and not A.is_arith(p):
+            node = n
+    if isinstance(p, ast.Slice) or (isinstance(p, ast.Subscript) and n is p.slice):
+        return []
+    if isinstance(p, ast.Call) and n in p.args:
+        if isinstance(p.func, ast.Name) and p.func.id in ("range", "enumerate"):
+            return []
+        if isinstance(p.func, ast.Attribute) and p.func.attr in INDEX_SETTERS:
+            return []
+    if isinstance(p, ast.Compare):
+        return []
+    if isinstance(p, ast.FormattedValue):
+        counter = (isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add)
+                   and isinstance(node.right, ast.Constant) and node.right.value == 1)
+        return [] if counter else ["shown as a number (not a 1-based counter)"]
+    if isinstance(p, ast.Assign) and len(p.targets) == 1 and isinstance(p.targets[0], ast.Name) and depth < 3:
+        name = p.targets[0].id
+        uses = [x for x in ast.walk(fn) if isinstance(x, ast.Name) and x.id == name and isinstance(x.ctx, ast.Load)]
+        probs = []
+        for u in uses:
+            probs += [f"{name}: {q}" for q in _index_sink_problems(fn, u, depth + 1)]
+        return probs if uses else [f"{name}: never used"]
+    return [f"used in {type(p).__name__}"]
+
+
+def test_integer_values_reach_only_index_sinks():
+    """An integer formula of the subject written with only integers and index
+    names (n_ini + k, a delay L - 1 used as data, a segment length) passes
+    the shape rule; this usage rule does not let it reach plot data, engine
+    input or a report. Regression: ``res.n_ini + k`` (the output time axis)
+    moved to ``DiscreteConvResult.n_axis``; ``len(rx_vals) // 2`` (Welch
+    segment length, an engine input) relabelled EN."""
+    checked = 0
+    for m, n in _occurrences():
+        key = (m.module[:-4], A.seg_of(m.src, n))
+        if CAT.ARITHMETIC_INVENTORY.get(key, (0, ""))[1] != "I":
+            continue
+        if any(isinstance(x, (ast.List, ast.ListComp, ast.JoinedStr)) for x in ast.walk(n)) or "join" in key[1]:
+            continue  # list/string assembly: not an integer formula
+        probs = _index_sink_problems(m.fn, n)
+        assert not probs, (key, probs)
+        checked += 1
+    assert checked >= 10
+
+
+@pytest.mark.parametrize("body,ok", [
+    ("y = x[:len(x) // 2 + 1]", True),
+    ("half = len(x) // 2\n        y = x[:half]", True),
+    ("self.lay.insertWidget(self.lay.indexOf(b) + 1, w)", True),
+    ("s = [1.0 if i % 2 == 0 else -1.0 for i in range(n)]", True),
+    ("self.lbl.setText(f'{i + 1}/{len(x)}')", True),
+    ("self.plot.set_data([n0 + k for k in range(len(x))])", False),
+    ("d = len(x) - 1\n        self.svc.analyse(x, delay=d)", False),
+    ("self.lbl.setText(f'{len(x) * 2}')", False),
+])
+def test_index_sink_rule_on_known_examples(body, ok):
+    fn = ast.parse(f"def f(self, x, n, n0, i, b, w):\n        {body}\n").body[0]
+    outer = [x for x in ast.walk(fn) if A.is_arith(x)][0]  # breadth-first: the outermost one
+    assert (not _index_sink_problems(fn, outer)) is ok, body
 
 
 def _is_call_receiver(root, name) -> bool:
@@ -375,3 +518,14 @@ def test_matched_load_stub_adds_nothing():
                 z = abs(math.tan(bl)) if stub == "short" else abs(1 / math.tan(bl))
                 assert z < 1e-12, (topology, stub, sol.stub_length_lambda)
             assert sol.stub_length_m == pytest.approx(sol.stub_length_lambda * rep.wavelength_m)
+
+
+def test_tabs_carry_no_value_the_flow_cannot_see():
+    """The flow analysis does not follow getattr/setattr with computed names,
+    exec/eval or values emitted on Qt signals; this pins that the 20 mixins
+    use none of them (2026-12-20)."""
+    import re
+
+    for module in A.TAB_MODULES:
+        src = (A.UI / f"{module}.py").read_text(encoding="utf-8")
+        assert not re.search(r"\b(getattr|setattr|exec|eval)\(|\.emit\(|__dict__", src), module

@@ -1,6 +1,5 @@
 """Widget de carta de Smith interactiva y su exportador SVG."""
 from __future__ import annotations
-import cmath
 import math
 from typing import Any, List, Optional, Sequence
 from PySide6.QtCore import QPointF, QRectF, Qt
@@ -46,24 +45,16 @@ class SmithChartPlotWidget(QWidget):
 
     def _recompute_reflection(self) -> None:
         # True reflection coefficient (SIG-GAP-01 audit): no clamping of |Γ|,
-        # no 99.9 sentinel. Γ is undefined for non-finite z or z = -1.
-        zl = self.z_load_norm
-        if not (math.isfinite(zl.real) and math.isfinite(zl.imag)) or abs(zl + 1.0) < 1e-12:
-            self.gamma = None
-            self.gamma_mag = float("nan")
-            self.gamma_ang_deg = float("nan")
-            self.vswr = float("nan")
-            return
-        gamma = (zl - 1.0) / (zl + 1.0)
-        self.gamma = gamma
-        self.gamma_mag = abs(gamma)
-        self.gamma_ang_deg = math.degrees(cmath.phase(gamma))
-        if self.gamma_mag < 1.0 - 1e-12:
-            self.vswr = (1.0 + self.gamma_mag) / (1.0 - self.gamma_mag)
-        elif self.gamma_mag <= 1.0 + 1e-12:
-            self.vswr = float("inf")  # lossless termination: total reflection
-        else:
-            self.vswr = float("nan")  # active load: VSWR not defined
+        # no 99.9 sentinel. Computed by the engine
+        # (transmission_lines.load_reflection_summary via SignalsService,
+        # SIG-GAP-03 2026-12-20).
+        from academic_core.application.signals_service import SignalsService
+
+        res = SignalsService.load_reflection_summary(self.z_load_norm)
+        self.gamma = res.gamma
+        self.gamma_mag = res.magnitude
+        self.gamma_ang_deg = res.angle_deg
+        self.vswr = res.vswr
 
     def set_load_impedance(self, r_norm: float, x_norm: float, z0: float = 50.0) -> None:
         """Set normalized load impedance z_L = r + j*x and reference Z0."""
@@ -113,11 +104,13 @@ class SmithChartPlotWidget(QWidget):
         p.drawText(QRectF(12, 6, w_full - 24, 22), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
 
         # Info badge at top right
-        zl_actual = self.z_load_norm * self.z0_system
-        sign_str = "+" if zl_actual.imag >= 0 else "-"
         if self.gamma is None:
             badge_text = "Z_L no válida: Γ no definido"
         else:
+            from academic_core.application.signals_service import SignalsService
+
+            zl_actual = SignalsService.impedance_from_normalized(self.z_load_norm, self.z0_system)
+            sign_str = "+" if zl_actual.imag >= 0 else "-"
             vswr_txt = (f"{self.vswr:.2f}" if math.isfinite(self.vswr)
                         else "∞" if self.vswr == float("inf") else "—")
             badge_text = f"Z_L={zl_actual.real:.1f}{sign_str}j{abs(zl_actual.imag):.1f} Ω | |Γ|={self.gamma_mag:.3f} ∠{self.gamma_ang_deg:.1f}° | ROE={vswr_txt}"
@@ -306,28 +299,30 @@ def export_smith_chart_svg(
 
     z = complex(z_load_norm)
     note = ""
-    gamma = None
+    # Γ, |Γ| and VSWR from the engine (transmission_lines.load_reflection_summary
+    # via SignalsService; the exporter computed them itself until 2026-12-20)
+    from academic_core.application.signals_service import SignalsService
+
+    refl = SignalsService.load_reflection_summary(z)
+    gamma, mag_g = refl.gamma, refl.magnitude
     if not (is_finite(z.real) and is_finite(z.imag)):
         note = "z_L no finita: sin punto"
-    elif abs(z + 1.0) < 1e-12:
+    elif gamma is None:
         note = "z_L = −1: Γ no definido"
-    else:
-        gamma = (z - 1.0) / (z + 1.0)
-    mag_g = abs(gamma) if gamma is not None else float("nan")
-    if gamma is not None and mag_g > 1.0 + 1e-12:
+    elif math.isnan(refl.vswr):
         note = f"Carga activa: |Γ| = {mag_g:.3f} &gt; 1 (fuera de la carta)"
 
-    zl_actual = z * z0
     if gamma is None:
         badge_txt = "Z_L no válida"
     else:
+        zl_actual = SignalsService.impedance_from_normalized(z, z0)
         sign_str = "+" if zl_actual.imag >= 0 else "-"
-        if mag_g < 1.0 - 1e-12:
-            vswr_txt = f"{(1.0 + mag_g) / (1.0 - mag_g):.2f}"
-        elif mag_g <= 1.0 + 1e-12:
+        if math.isinf(refl.vswr):
             vswr_txt = "∞"
-        else:
+        elif math.isnan(refl.vswr):
             vswr_txt = "—"
+        else:
+            vswr_txt = f"{refl.vswr:.2f}"
         badge_txt = f"Z_L={zl_actual.real:.1f}{sign_str}j{abs(zl_actual.imag):.1f} Ω | |Γ|={mag_g:.3f} | ROE={vswr_txt}"
     bw = 270
     badge_x = width - bw - 12

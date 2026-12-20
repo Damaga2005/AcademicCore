@@ -235,43 +235,13 @@ class ConstellationPlotWidget(QWidget):
 # ---------------------------------------------------------------------------
 
 def constellation_decision_boundaries(ideal_points):
-    """Minimum-distance decision boundaries for two exact geometries.
+    """Compatibility shim: the boundaries are computed by the engine
+    (``advanced_constellations.constellation_decision_boundaries`` via
+    ``SignalsService``; moved out of this widget module 2026-12-20,
+    SIG-GAP-03)."""
+    from academic_core.application.signals_service import SignalsService
 
-    * ``("grid", i_cuts, q_cuts)`` when the points are the full Cartesian
-      product of their distinct I and Q coordinates (square/rectangular QAM,
-      QPSK, BPSK): boundaries are the midpoints between consecutive values.
-    * ``("psk", angles)`` when all points share one radius (> 0) and there
-      are ≥ 3 of them: boundaries are the angular bisectors between
-      consecutive points.
-    * ``("none",)`` otherwise (no boundaries are drawn rather than wrong ones).
-    """
-    pts = [(float(i), float(q)) for _, i, q in ideal_points if is_finite(i) and is_finite(q)]
-    if len(pts) < 2:
-        return ("none",)
-
-    def _distinct(vals):
-        out = []
-        for v in sorted(vals):
-            if not out or abs(v - out[-1]) > 1e-9:
-                out.append(v)
-        return out
-
-    i_vals = _distinct(p[0] for p in pts)
-    q_vals = _distinct(p[1] for p in pts)
-    if len(i_vals) * len(q_vals) == len(pts) and all(
-        any(abs(i - a) < 1e-9 and abs(q - b) < 1e-9 for i, q in pts) for a in i_vals for b in q_vals
-    ):
-        cuts = lambda v: [0.5 * (v[k] + v[k + 1]) for k in range(len(v) - 1)]
-        return ("grid", cuts(i_vals), cuts(q_vals))
-    radii = [math.hypot(i, q) for i, q in pts]
-    if len(pts) >= 3 and radii[0] > 1e-12 and max(radii) - min(radii) < 1e-9 * max(1.0, radii[0]):
-        angs = sorted(math.atan2(q, i) % (2 * math.pi) for i, q in pts)
-        bis = []
-        for k, a in enumerate(angs):
-            b = angs[(k + 1) % len(angs)] + (2 * math.pi if k == len(angs) - 1 else 0.0)
-            bis.append(((a + b) / 2.0) % (2 * math.pi))
-        return ("psk", bis)
-    return ("none",)
+    return SignalsService.constellation_decision_boundaries(ideal_points)
 
 
 def export_constellation_svg(

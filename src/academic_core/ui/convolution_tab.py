@@ -145,7 +145,7 @@ class ConvolutionTabMixin:
             # Regimes come from the engine (ConvolutionRegime, inclusive
             # sample indices); the UI no longer recomputes their limits.
             self.plot_conv_regimes.set_convolution_data(
-                t_vals=[res.n_ini + k for k in range(len(y_lin))],
+                t_vals=res.n_axis,
                 y_vals=y_lin,
                 regimes=list(res.regimes),
             )

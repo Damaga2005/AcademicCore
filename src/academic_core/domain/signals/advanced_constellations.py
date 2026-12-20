@@ -110,3 +110,48 @@ def generate_apsk16_points(radius_ratio_gamma: float = 2.6) -> List[AdvancedCons
     return pts
 
 
+
+
+def constellation_decision_boundaries(ideal_points, tol: float = 1e-9):
+    """Minimum-distance decision boundaries for two exact geometries.
+
+    ``ideal_points`` is a sequence of ``(label, i, q)``.
+
+    * ``("grid", i_cuts, q_cuts)`` when the points are the full Cartesian
+      product of their distinct I and Q coordinates (square/rectangular QAM,
+      QPSK, BPSK): boundaries are the midpoints between consecutive values.
+    * ``("psk", angles)`` when all points share one radius (> 0) and there
+      are >= 3 of them: boundaries are the angular bisectors (rad, in
+      [0, 2pi)) between consecutive points.
+    * ``("none",)`` otherwise (no boundaries rather than wrong ones).
+
+    Moved here 2026-12-20 from ``ui/iq_constellation_plots`` (SIG-GAP-03).
+    """
+    pts = [(float(i), float(q)) for _, i, q in ideal_points if math.isfinite(i) and math.isfinite(q)]
+    if len(pts) < 2:
+        return ("none",)
+
+    def _distinct(vals):
+        out = []
+        for v in sorted(vals):
+            if not out or abs(v - out[-1]) > tol:
+                out.append(v)
+        return out
+
+    i_vals = _distinct(p[0] for p in pts)
+    q_vals = _distinct(p[1] for p in pts)
+    if len(i_vals) * len(q_vals) == len(pts) and all(
+        any(abs(i - a) < tol and abs(q - b) < tol for i, q in pts) for a in i_vals for b in q_vals
+    ):
+        def cuts(v):
+            return [0.5 * (v[k] + v[k + 1]) for k in range(len(v) - 1)]
+        return ("grid", cuts(i_vals), cuts(q_vals))
+    radii = [math.hypot(i, q) for i, q in pts]
+    if len(pts) >= 3 and radii[0] > 1e-12 and max(radii) - min(radii) < tol * max(1.0, radii[0]):
+        angs = sorted(math.atan2(q, i) % (2 * math.pi) for i, q in pts)
+        bis = []
+        for k, a in enumerate(angs):
+            b = angs[(k + 1) % len(angs)] + (2 * math.pi if k == len(angs) - 1 else 0.0)
+            bis.append(((a + b) / 2.0) % (2 * math.pi))
+        return ("psk", bis)
+    return ("none",)

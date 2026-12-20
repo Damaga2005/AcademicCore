@@ -51,10 +51,13 @@ class GibbsOscilloscopeWidget(QWidget):
         title: Optional[str] = None,
         step_jump: Optional[float] = None,
         theoretical_overshoot_pct: float = 8.949,
+        bound_level: Optional[float] = None,
     ) -> None:
         """``step_jump`` is the discontinuity the overshoot is measured
-        against (the engine's ``GibbsAnalysisReport.step_jump``); the
-        theoretical bound line is drawn only when it is given."""
+        against (the engine's ``GibbsAnalysisReport.step_jump``).
+        ``bound_level`` is the engine's ``theoretical_bound_level``; the
+        theoretical bound line is drawn only when it is given (the widget
+        no longer computes it: SIG-GAP-03, 2026-12-20)."""
         if title:
             self.title = title
         self.t_points = list(t_points)
@@ -68,6 +71,7 @@ class GibbsOscilloscopeWidget(QWidget):
         self.num_harmonics_K = num_harmonics_K
         self.step_jump = step_jump
         self.theoretical_overshoot_pct = theoretical_overshoot_pct
+        self.bound_level = bound_level if bound_level is not None and is_finite(bound_level) else None
         self.update()
 
     def paintEvent(self, _event) -> None:  # noqa: N802
@@ -118,9 +122,7 @@ class GibbsOscilloscopeWidget(QWidget):
         t_min, t_max = min(t_fin), max(t_fin)
         t_span = max(1e-12, t_max - t_min)
         plateau_ok = is_finite(self.nominal_plateau)
-        bound = None
-        if plateau_ok and is_finite(self.step_jump) and is_finite(self.theoretical_overshoot_pct):
-            bound = self.nominal_plateau + self.theoretical_overshoot_pct / 100.0 * self.step_jump
+        bound = self.bound_level
         refs = [v for v in (self.nominal_plateau if plateau_ok else None, bound) if v is not None]
         y_min = min(y_fin + refs + [0.0])
         y_max = max(y_fin + refs + [0.0])

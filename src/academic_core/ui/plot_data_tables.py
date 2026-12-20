@@ -95,13 +95,13 @@ def _sampling(w):
     fs, fm = w.fs, w.f_max
     if not (math.isfinite(fs) and math.isfinite(fm) and fs > 0 and fm > 0):
         return ("k", "f_c [Hz]", "f_inf [Hz]", "f_sup [Hz]"), [], ("parámetros no válidos",)
-    # same visible span and replica rule as the widget's paintEvent
-    span = max(fs * 1.8, fm * 2.5)
-    k_lo, k_hi = math.floor((-span - fm) / fs), math.ceil((span + fm) / fs)
-    rows = [(k, float(k * fs), float(k * fs - fm), float(k * fs + fm)) for k in range(k_lo, k_hi + 1)
-            if not (k * fs - fm > span or k * fs + fm < -span)]
+    # same visible span as the widget; replicas and verdict from the engine
+    from academic_core.application.signals_service import SignalsService
+
+    rep = SignalsService.sampled_spectrum_replicas(fs, fm, max(fs * 1.8, fm * 2.5))
+    rows = [(k, float(fc), float(lo), float(hi)) for k, fc, lo, hi in rep.bands]
     notes = (f"fs = {fs!r} Hz, f_max = {fm!r} Hz, reconstructor {w.reconstructor}; "
-             f"{'aliasing' if fs < 2 * fm else 'sin aliasing'}",)
+             f"{'aliasing' if rep.has_aliasing else 'sin aliasing'}",)
     return ("k", "f_c [Hz]", "f_inf [Hz]", "f_sup [Hz]"), rows, notes
 
 

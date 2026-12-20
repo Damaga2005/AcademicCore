@@ -107,6 +107,55 @@ def find_polynomial_roots(
 # Structured Graphical Data Payloads
 # ---------------------------------------------------------------------------
 
+def poles_are_stable(poles, z_plane: bool = True, tol: float = 1e-9) -> bool:
+    """BIBO stability read from the poles of a causal rational system.
+
+    z-plane: every pole strictly inside the unit circle, ``|p| < 1 - tol``;
+    s-plane: every pole strictly in the left half plane, ``Re(p) < -tol``.
+    A pole on the boundary (within ``tol``) or non-finite is unstable; no
+    poles (FIR / constant) is stable. Added 2026-12-20 (SIG-GAP-03: the
+    pole-zero widget decided this itself, with ``tol`` = 0 on screen and
+    1e-9 in its SVG export).
+    """
+    for p in poles:
+        z = complex(p)
+        if not cmath.isfinite(z):
+            return False
+        if (abs(z) >= 1.0 - tol) if z_plane else (z.real >= -tol):
+            return False
+    return True
+
+
+def group_root_multiplicities(roots, tol: float = 1e-3):
+    """Cluster numerically computed roots into (root, multiplicity) pairs.
+
+    Two roots belong to one cluster when ``|a - b| <= tol * max(1, |b|)``
+    against the cluster's first member; the reported root is the cluster
+    mean. The default 1e-3 absorbs the eps**(1/m) spread that root finders
+    give an m-fold root (about 1e-5 for m = 3 in double precision) while
+    keeping distinct roots apart when they differ by more than 0.1 %.
+    Non-finite roots are kept as singletons. Order of first appearance.
+
+    Added 2026-12-20 (SIG-GAP-03: the pole-zero widget grouped by
+    ``round(., 3)`` and its SVG exporter by ``|a - b| < 1e-9``, which split
+    double roots).
+    """
+    clusters: List[List[complex]] = []
+    for r in roots:
+        z = complex(r)
+        if cmath.isfinite(z):
+            for c in clusters:
+                ref = c[0]
+                if cmath.isfinite(ref) and abs(z - ref) <= tol * max(1.0, abs(ref)):
+                    c.append(z)
+                    break
+            else:
+                clusters.append([z])
+        else:
+            clusters.append([z])
+    return [(sum(c) / len(c) if len(c) > 1 else c[0], len(c)) for c in clusters]
+
+
 @dataclass(frozen=True)
 class PoleZeroPlotData:
     """Coordinates and properties for plotting Z-plane or S-plane pole-zero constellation."""

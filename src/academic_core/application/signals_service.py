@@ -1904,6 +1904,42 @@ class SignalsService:
         return load_wav_file(path)
 
     @staticmethod
+    def load_reflection_summary(z_norm: complex):
+        """Γ = (z−1)/(z+1), |Γ|, ∠Γ y ROE (inf si |Γ|=1, NaN si |Γ|>1)."""
+        from academic_core.domain.signals.transmission_lines import load_reflection_summary
+        return load_reflection_summary(z_norm)
+
+    @staticmethod
+    def impedance_from_normalized(z_norm: complex, z0: float) -> complex:
+        """Z = z·Z0 (inversa de la normalización de la carta de Smith)."""
+        from academic_core.domain.signals.transmission_lines import impedance_from_normalized
+        return impedance_from_normalized(z_norm, z0)
+
+    @staticmethod
+    def constellation_decision_boundaries(ideal_points):
+        """Fronteras de decisión de mínima distancia (rejilla o PSK)."""
+        from academic_core.domain.signals.advanced_constellations import constellation_decision_boundaries
+        return constellation_decision_boundaries(ideal_points)
+
+    @staticmethod
+    def root_multiplicities(roots, tol: float = 1e-3):
+        """Agrupa raíces calculadas en pares (raíz, multiplicidad)."""
+        from academic_core.domain.signals.transfer_function import group_root_multiplicities
+        return group_root_multiplicities(roots, tol)
+
+    @staticmethod
+    def poles_are_stable(poles, z_plane: bool = True):
+        """Estabilidad BIBO por polos (|p|<1 en z, Re p<0 en s)."""
+        from academic_core.domain.signals.transfer_function import poles_are_stable
+        return poles_are_stable(poles, z_plane)
+
+    @staticmethod
+    def sampled_spectrum_replicas(fs_hz: float, f_max_hz: float, span_hz: float):
+        """Réplicas k·fs ± f_max visibles y veredicto de Nyquist."""
+        from academic_core.domain.signals.sampling import sampled_spectrum_replicas
+        return sampled_spectrum_replicas(fs_hz, f_max_hz, span_hz)
+
+    @staticmethod
     def audio_spectrum_dbfs(samples, sample_rate: float, max_len: int = 1024):
         """Espectro de amplitud de una cara en dBFS (ventana de Hann)."""
         from academic_core.domain.signals.spectrum import single_sided_amplitude_dbfs

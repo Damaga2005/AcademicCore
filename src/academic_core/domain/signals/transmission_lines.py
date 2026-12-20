@@ -45,6 +45,16 @@ def normalized_impedance(z: complex, z0: float) -> complex:
     return z / z0
 
 
+def impedance_from_normalized(z_norm: complex, z0: float) -> complex:
+    """Z = z * Z0, the inverse of :func:`normalized_impedance`. Added
+    2026-12-20 (SIG-GAP-03: the Smith chart badge computed it)."""
+    z = complex(z_norm)
+    z0 = float(z0)
+    if not (math.isfinite(z.real) and math.isfinite(z.imag)) or not math.isfinite(z0) or z0 <= 0.0:
+        raise ValueError("z must be finite and Z0 finite and > 0.")
+    return z * z0
+
+
 def fractional_bandwidth_pct(bandwidth_hz: float, center_hz: float) -> float:
     """100 * B / f0. Added 2026-12-19 (SIG-GAP-03: was in the UI)."""
     b, f0 = float(bandwidth_hz), float(center_hz)
@@ -130,6 +140,42 @@ def calculate_vswr(gamma: complex) -> float:
     if mag >= 0.9999:
         return 999.0
     return (1.0 + mag) / (1.0 - mag)
+
+
+@dataclass(frozen=True)
+class ReflectionSummary:
+    """Gamma, |Gamma|, angle and VSWR of a normalized load z = Z_L/Z0.
+
+    ``gamma`` is None (and the reals NaN) when Gamma is undefined: non-finite
+    z or z = -1. VSWR is +inf for |Gamma| = 1 (lossless termination, total
+    reflection) and NaN for |Gamma| > 1 (active load: VSWR not defined).
+    """
+
+    gamma: object  # Optional[complex]
+    magnitude: float
+    angle_deg: float
+    vswr: float
+
+
+def load_reflection_summary(z_norm: complex, tol: float = 1e-12) -> ReflectionSummary:
+    """Gamma = (z - 1)/(z + 1) with no clamping and the VSWR classification.
+
+    Added 2026-12-20 (SIG-GAP-03: the Smith chart widget computed this);
+    unlike :func:`calculate_vswr` it has no 999 sentinel.
+    """
+    z = complex(z_norm)
+    nan = float("nan")
+    if not (math.isfinite(z.real) and math.isfinite(z.imag)) or abs(z + 1.0) < tol:
+        return ReflectionSummary(None, nan, nan, nan)
+    g = (z - 1.0) / (z + 1.0)
+    mag = abs(g)
+    if mag < 1.0 - tol:
+        vswr = (1.0 + mag) / (1.0 - mag)
+    elif mag <= 1.0 + tol:
+        vswr = float("inf")
+    else:
+        vswr = nan
+    return ReflectionSummary(g, mag, math.degrees(cmath.phase(g)), vswr)
 
 
 def calculate_return_loss_db(gamma: complex) -> float:

@@ -102,8 +102,13 @@ def install_instrumented_mixins(monkeypatch, record):
     """Replace every method of the 20 mixin classes by an instrumented copy."""
     import importlib
 
+    values = record.setdefault("__values__", {})
+
     def rec(module, seg, value):
         record.setdefault((module, seg), set()).add(type(value).__name__)
+        vs = values.setdefault((module, seg), [])
+        if len(vs) < 4000:  # enough for grids of a few hundred points per call
+            vs.append(list(value) if isinstance(value, (list, tuple)) else value)
         return value
 
     for module in TAB_MODULES:
@@ -389,7 +394,9 @@ def instrumented_run(qapp, monkeypatch, tmp_path, extra_actions=()):
         threading.setprofile(None)
     panel.close()
     panel.deleteLater()
-    return dict(types=record, lines=lines, calls=calls, done=done, played=played, panel_cls=SignalsLabPanel)
+    values = record.pop("__values__", {})
+    return dict(types=record, values=values, lines=lines, calls=calls, done=done, played=played,
+                panel_cls=SignalsLabPanel)
 
 
 def call_lines(module: str) -> dict[int, str]:
@@ -422,9 +429,50 @@ def _self_attrs(n) -> set[str]:
             and x.value.id == "self"}
 
 
+MUTATORS = {"append", "extend", "insert", "update", "setdefault", "add", "appendleft", "extendleft"}
+
+
+def _container_root(n) -> tuple[set[str], set[str]]:
+    """Root of a container expression: ``x`` in ``x[k][j]``, ``self.d`` in
+    ``self.d[k]`` -> (local names, self attributes)."""
+    while isinstance(n, ast.Subscript) or (isinstance(n, ast.Attribute) and not (
+            isinstance(n.value, ast.Name) and n.value.id == "self")):
+        n = n.value
+    if isinstance(n, ast.Name) and n.id != "self":
+        return {n.id}, set()
+    if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "self":
+        return set(), {n.attr}
+    return set(), set()
+
+
+def _partial_target(n):
+    """``partial(self.m, a, b)`` / ``functools.partial(self.m, ...)`` ->
+    a synthetic call ``self.m(a, b)`` (Qt then calls it from a signal)."""
+    f = n.func
+    if not ((isinstance(f, ast.Name) and f.id == "partial") or (isinstance(f, ast.Attribute) and f.attr == "partial")):
+        return None
+    if not n.args:
+        return None
+    tgt = n.args[0]
+    if isinstance(tgt, ast.Attribute) and isinstance(tgt.value, ast.Name) and tgt.value.id == "self":
+        return ast.Call(func=tgt, args=list(n.args[1:]), keywords=list(n.keywords))
+    return None
+
+
 def _self_calls(n) -> list[ast.Call]:
-    return [x for x in ast.walk(n) if isinstance(x, ast.Call) and isinstance(x.func, ast.Attribute)
-            and isinstance(x.func.value, ast.Name) and x.func.value.id == "self"]
+    """Calls ``self.m(...)`` (lambda bodies included, since ast.walk enters
+    them) and ``partial(self.m, ...)`` as if they were ``self.m(...)``."""
+    out = []
+    for x in ast.walk(n):
+        if isinstance(x, ast.Call):
+            if (isinstance(x.func, ast.Attribute) and isinstance(x.func.value, ast.Name)
+                    and x.func.value.id == "self"):
+                out.append(x)
+            else:
+                syn = _partial_target(x)
+                if syn is not None:
+                    out.append(syn)
+    return out
 
 
 def is_svc_call(n) -> bool:
@@ -457,6 +505,21 @@ class Method:
             elif isinstance(n, (ast.For, ast.comprehension)):
                 names = {x.id for x in ast.walk(n.target) if isinstance(x, ast.Name)}
                 self.assigns.append((names, set(), n.iter))
+            elif (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in MUTATORS):
+                # x.append(v), self.d.update(...), x[k].extend(v): the container
+                # (its root name or self attribute) holds v from now on
+                names, attrs = _container_root(n.func.value)
+                if names or attrs:
+                    self.assigns.append((names, attrs, ast.Tuple(elts=list(n.args) + [k.value for k in n.keywords],
+                                                                 ctx=ast.Load())))
+            elif isinstance(n, ast.Lambda):
+                # lambda _, v=expr: self.m(v): the default binds v
+                a = n.args
+                for arg, default in zip(a.args[len(a.args) - len(a.defaults):], a.defaults):
+                    self.assigns.append(({arg.arg}, set(), default))
+                for arg, default in zip(a.kwonlyargs, a.kw_defaults):
+                    if default is not None:
+                        self.assigns.append(({arg.arg}, set(), default))
         self.returns = [n.value for n in ast.walk(fn) if isinstance(n, ast.Return) and n.value is not None]
 
 
@@ -590,3 +653,255 @@ def flow_analysis(is_ok_arith, domain_types: set[str]):
                           for e in engine_input_exprs(mm, domain_types))
                 reaches[key] = reaches.get(key, False) or hit
     return violations, reaches
+
+
+# --------------------------------------------------------------------------
+# widget drawing arithmetic: every outermost arithmetic expression of the
+# Signals widget modules classified by where its value goes (2026-12-20)
+# --------------------------------------------------------------------------
+
+#: Qt/QPainter calls whose numeric arguments are pixel geometry or style.
+GEOMETRY_CALLS = {
+    "QRectF", "QRect", "QPointF", "QPoint", "QLineF", "QLine", "QSizeF", "QSize", "QPolygonF", "QColor", "QFont",
+    "QPen", "QBrush", "QLinearGradient", "QRadialGradient", "QPainterPath", "QImage", "QPixmap", "QTransform",
+    "drawLine", "drawLines", "drawRect", "drawRects", "drawEllipse", "drawRoundedRect", "drawPolyline", "drawPolygon",
+    "drawPath", "fillRect", "drawPoint", "drawPoints", "drawArc", "drawPie", "drawChord", "drawImage", "drawPixmap",
+    "setClipRect", "moveTo", "lineTo", "cubicTo", "quadTo", "addRect", "addEllipse", "addRoundedRect", "arcTo",
+    "addPolygon", "closeSubpath", "setColorAt", "lighter", "darker", "translate", "rotate", "scale", "setOpacity",
+    "setPointSize", "setPointSizeF", "setPixelSize", "setWidth", "setWidthF", "setAlpha", "setAlphaF", "fromRgbF",
+    "fromRgb", "fromHsvF", "fromHsv", "setRgb", "setRgbF", "setMinimumHeight", "setMinimumWidth", "setFixedHeight",
+    "setFixedWidth", "setMinimumSize", "resize", "setGeometry", "adjusted", "setX", "setY", "setHeight", "setTop",
+    "setBottom", "setLeft", "setRight", "setDashPattern", "setDashOffset", "horizontalAdvance", "elidedText",
+    "setStretch", "setSpacing", "setContentsMargins", "move", "setCursor", "update", "scroll", "setPixel",
+    "setPixelColor", "rgba", "_rgba", "_tok", "fill", "setRenderHint", "setValue", "setRange", "setSingleStep",
+    "setPageStep", "sleep", "start", "setInterval", "singleShot",
+}
+#: Calls whose argument becomes visible text.
+TEXT_CALLS = {"drawText", "svg_text", "setToolTip", "setText", "setAccessibleName", "setAccessibleDescription",
+              "setStatusTip", "setHtml", "setPlainText", "setWindowTitle", "showText"}
+#: Calls that format an axis tick label (value drawn at its own position:
+#: checked by the label-inversion tests, which fit value->pixel from them).
+TICK_CALLS = {"fmt_tick", "svg_x_ticks", "svg_y_ticks", "nice_ticks", "tb_label"}
+#: Numeric helpers that pass a value through unchanged in kind.
+PASS_THROUGH = {"min", "max", "abs", "int", "float", "round", "clamp", "sorted", "sum", "list", "tuple",
+                "floor", "ceil", "isfinite", "is_finite", "hypot", "sqrt", "log10", "exp", "cos", "sin", "atan2",
+                "radians", "degrees", "copysign", "fmod", "trunc", "complex", "divmod", "pow", "join", "str",
+                "format"}
+CONTROL = (ast.Compare, ast.If, ast.While, ast.IfExp, ast.Assert, ast.BoolOp, ast.UnaryOp)
+
+
+def _fname(call) -> str:
+    f = call.func
+    return f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", "")
+
+
+def _in_svg_text_content(js: ast.JoinedStr, field) -> bool:
+    """True when ``field`` of an f-string is markup text content (inside
+    <text>...</text> or <title>...</title>), or the f-string has no markup."""
+    parts = []
+    for v in js.values:
+        if isinstance(v, ast.Constant):
+            parts.append(str(v.value))
+        else:
+            parts.append("\x00F\x00" if v is field else "\x00")
+    s = "".join(parts)
+    if "<" not in s:
+        return True
+    pos = s.find("\x00F\x00")
+    before = s[:pos]
+    open_t = max(before.rfind("<text"), before.rfind("<title"), before.rfind("<tspan"))
+    close_t = max(before.rfind("</text"), before.rfind("</title"), before.rfind("</tspan"))
+    if open_t <= close_t:
+        return False
+    return ">" in before[open_t:]  # past the opening tag: content, not an attribute
+
+
+class WidgetModule:
+    def __init__(self, module: str):
+        self.module = module
+        self.src = (UI / f"{module}.py").read_text(encoding="utf-8")
+        self.tree = ast.parse(self.src)
+        self.parent = {}
+        for p in ast.walk(self.tree):
+            for c in ast.iter_child_nodes(p):
+                self.parent[c] = p
+        self.local_defs = {n.name for n in ast.walk(self.tree) if isinstance(n, (ast.FunctionDef, ast.Lambda))
+                           and isinstance(n, ast.FunctionDef)}
+
+    def enclosing_fn(self, n):
+        while n is not None and not isinstance(n, (ast.FunctionDef, ast.Lambda)):
+            n = self.parent.get(n)
+        return n
+
+    def sinks(self, node, depth=0, seen=None) -> set[str]:
+        """Kinds of place ``node``'s value reaches: G (geometry/style/control),
+        T (an axis tick label), X (other visible text), D (data handed on: another call, a return to a
+        caller outside the module, a stored attribute read elsewhere),
+        ? (not resolved)."""
+        seen = set() if seen is None else seen
+        if id(node) in seen or depth > 12:
+            return set()
+        seen.add(id(node))
+        n, p = node, self.parent.get(node)
+        while True:
+            if p is None:
+                return {"?"}
+            if is_arith(p) or isinstance(p, (ast.BinOp, ast.JoinedStr)) and n is not None and not isinstance(
+                    p, ast.JoinedStr) or isinstance(p, (ast.List, ast.Tuple, ast.Set, ast.Dict, ast.Starred, ast.ListComp,
+                                             ast.GeneratorExp, ast.comprehension, ast.keyword, ast.Attribute)):
+                if isinstance(p, ast.comprehension) and n is not p.iter:
+                    return {"G"}  # a filter: control
+                if isinstance(p, ast.Attribute):  # x.real, rect.width(): a property of the value
+                    pass
+                n, p = p, self.parent.get(p)
+                continue
+            if isinstance(p, ast.IfExp) and n is not p.test:
+                n, p = p, self.parent.get(p)
+                continue
+            if isinstance(p, ast.Call) and n is not p.func and _fname(p) in PASS_THROUGH:
+                n, p = p, self.parent.get(p)
+                continue
+            if isinstance(p, ast.Call) and n is not p.func and _fname(p) in self.local_defs - TICK_CALLS:
+                # local helper (sx, sy, to_screen, _map): its result carries on
+                n, p = p, self.parent.get(p)
+                continue
+            break
+        if isinstance(p, CONTROL) or isinstance(p, (ast.Slice, ast.Subscript)):
+            return {"G"}
+        if isinstance(p, ast.Lambda):
+            # a lambda in a widget module is a value->pixel mapping (sx_fn,
+            # svg tick mappers) or a sort/min key: its body is geometry/control
+            return {"G"}
+        if isinstance(p, ast.Call):
+            name = _fname(p)
+            if n is p.func:
+                return {"G"}
+            if name == "drawText":
+                return {"X"} if p.args and n is p.args[-1] else {"G"}
+            if name in TICK_CALLS:
+                return {"T"}
+            if name in TEXT_CALLS:
+                return {"X"}
+            if name in GEOMETRY_CALLS:
+                return {"G"}
+            if name in ("range", "enumerate", "zip", "len", "isnan", "isinf"):
+                return {"G"}
+            if name in ("append", "extend", "insert") and isinstance(p.func, ast.Attribute):
+                return self._uses_of_container(p.func.value, depth, seen)
+            return {"D"}
+        if isinstance(p, ast.FormattedValue):
+            js = self.parent.get(p)
+            if not any(isinstance(v, ast.Constant) and "<" in str(v.value) for v in js.values):
+                # a plain string ("x,y" pairs, a label): it goes where the string goes
+                return self.sinks(js, depth + 1, seen) or {"G"}
+            return {"X"} if _in_svg_text_content(js, p) else {"G"}
+        if isinstance(p, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+            targets = p.targets if isinstance(p, ast.Assign) else [p.target]
+            out = set()
+            for t in targets:
+                for x in ast.walk(t):
+                    if isinstance(x, ast.Name):
+                        out |= self._uses_of_name(x.id, p, depth, seen)
+                    elif isinstance(x, ast.Attribute) and isinstance(x.value, ast.Name) and x.value.id == "self":
+                        out |= self._uses_of_attr(x.attr, depth, seen)
+            return out or {"G"}  # assigned and never read
+        if isinstance(p, ast.Return):
+            fn = self.enclosing_fn(p)
+            if isinstance(fn, ast.FunctionDef):
+                outer = self.enclosing_fn(self.parent.get(fn))
+                where = outer if isinstance(outer, ast.FunctionDef) else self.tree  # nested helpers: own scope
+                calls = [c for c in ast.walk(where) if isinstance(c, ast.Call) and _fname(c) == fn.name
+                         and isinstance(c.func, ast.Name) == (where is not self.tree or isinstance(c.func, ast.Name))]
+                out = set()
+                for c in calls:
+                    out |= self.sinks(c, depth + 1, seen)
+                return out or {"D"}  # returned to code outside the module
+            return {"D"}
+        if isinstance(p, (ast.For, ast.Yield)):
+            if isinstance(p, ast.For) and n is p.iter:
+                out = set()
+                for x in ast.walk(p.target):
+                    if isinstance(x, ast.Name):
+                        out |= self._uses_of_name(x.id, p, depth, seen)
+                return out or {"G"}
+            return {"D"}
+        if isinstance(p, ast.Expr):
+            return {"G"}
+        return {"?"}
+
+    def _scope(self, node):
+        fn = self.enclosing_fn(node)
+        while isinstance(fn, ast.Lambda):
+            fn = self.enclosing_fn(self.parent.get(fn))
+        return fn or self.tree
+
+    def _uses_of_name(self, name, at, depth, seen):
+        scope = self._scope(at)
+        out = set()
+        for x in ast.walk(scope):
+            if isinstance(x, ast.Name) and x.id == name and isinstance(x.ctx, ast.Load):
+                out |= self.sinks(x, depth + 1, seen)
+        return out
+
+    def _uses_of_attr(self, attr, depth, seen):
+        out = set()
+        for x in ast.walk(self.tree):
+            if (isinstance(x, ast.Attribute) and x.attr == attr and isinstance(x.value, ast.Name)
+                    and x.value.id == "self" and isinstance(x.ctx, ast.Load)):
+                out |= self.sinks(x, depth + 1, seen)
+        return out or {"D"}  # stored for code outside the module (tables, tests)
+
+    def _uses_of_container(self, recv, depth, seen):
+        if isinstance(recv, ast.Name):
+            return self._uses_of_name(recv.id, recv, depth, seen) or {"G"}
+        if isinstance(recv, ast.Attribute) and isinstance(recv.value, ast.Name) and recv.value.id == "self":
+            return self._uses_of_attr(recv.attr, depth, seen)
+        return {"D"}
+
+    def outer_arith(self):
+        found = []
+
+        def visit(n, inside=False):
+            b = is_arith(n)
+            if b and not inside:
+                found.append(n)
+            for c in ast.iter_child_nodes(n):
+                visit(c, inside or b)
+        visit(self.tree)
+        return found
+
+    def tick_names(self, fn) -> set[str]:
+        """Loop variables over a tick generator (a call or name with 'tick'
+        in it) and while-loop tick counters: axis label values, verified by
+        the SIG-GAP-01 label-inversion tests where the widget is listed."""
+        out = set()
+        if fn is None:
+            return out
+        for n in ast.walk(fn):
+            if isinstance(n, (ast.For, ast.comprehension)):
+                names = [_fname(c) for c in ast.walk(n.iter) if isinstance(c, ast.Call)]
+                names += [x.id for x in ast.walk(n.iter) if isinstance(x, ast.Name)]
+                if any("tick" in s.lower() for s in names):
+                    out |= {x.id for x in ast.walk(n.target) if isinstance(x, ast.Name)}
+            if isinstance(n, ast.While):
+                tn = {x.id for x in ast.walk(n.test) if isinstance(x, ast.Name)}
+                for b in n.body:
+                    for x in ast.walk(b):
+                        if isinstance(x, (ast.Assign, ast.AugAssign)):
+                            ts = x.targets if isinstance(x, ast.Assign) else [x.target]
+                            out |= {t.id for t in ts if isinstance(t, ast.Name) and t.id in tn}
+        return out
+
+
+def widget_arithmetic(modules=None):
+    """[(module, function, segment, sinks, uses_tick_name)] for every
+    outermost arithmetic expression of the Signals widget modules."""
+    out = []
+    for module in (modules or signals_widget_modules()):
+        wm = WidgetModule(module)
+        for b in wm.outer_arith():
+            fn = wm._scope(b)
+            fname = fn.name if isinstance(fn, ast.FunctionDef) else "<module>"
+            ticks = wm.tick_names(fn if isinstance(fn, ast.FunctionDef) else None)
+            out.append((module, fname, seg_of(wm.src, b), wm.sinks(b), bool(_names(b) & ticks), b))
+    return out

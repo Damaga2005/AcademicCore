@@ -31,7 +31,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from enum import Enum
-from typing import List, Sequence, Tuple
+from typing import List, Optional, Sequence, Tuple
 
 from academic_core.domain.signals.conv import sinc
 
@@ -103,6 +103,19 @@ class GibbsAnalysisReport:
     nominal_plateau: float = 1.0
     step_jump: float = 2.0
     has_discontinuity: bool = True
+
+    @property
+    def theoretical_bound_level(self) -> Optional[float]:
+        """Level of the Wilbraham-Gibbs bound: plateau + pct/100 * jump.
+
+        Added 2026-12-20 (SIG-GAP-03: the Gibbs plot computed this level by
+        hand). ``None`` when the waveform has no discontinuity or a reference
+        is not finite (no bound is drawn rather than a wrong one).
+        """
+        vals = (self.nominal_plateau, self.step_jump, self.theoretical_overshoot_pct)
+        if not self.has_discontinuity or not all(math.isfinite(v) for v in vals):
+            return None
+        return self.nominal_plateau + self.theoretical_overshoot_pct / 100.0 * self.step_jump
 
 
 # ---------------------------------------------------------------------------

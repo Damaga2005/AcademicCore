@@ -61,10 +61,21 @@ class QuantizationPlotWidget(QWidget):
         p.setPen(QColor(tk.ink))
         p.drawText(QRectF(12, 6, w - 24, 22), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
 
-        delta = (2.0 * self.v_max) / (2.0 ** self.num_bits)
-        sqnr_db = 6.02 * self.num_bits + 1.76
+        # Δ and SQNR from the engine (quantize.uniform_quantizer_parameters via
+        # SignalsService; the badge computed them by hand until 2026-12-20).
+        from academic_core.application.signals_service import SignalsService
+
+        from academic_core.domain.signals.errors import SignalsError
+
         tread_str = "Mid-tread" if self.mid_tread else "Mid-rise"
-        badge_text = f"B={self.num_bits} bits | Δ={delta:.3f} V | SQNR≈{sqnr_db:.1f} dB ({tread_str})"
+        delta = float("nan")
+        try:
+            qp = SignalsService.quantizer_parameters(self.num_bits, -self.v_max, self.v_max)
+            delta = qp.step_size_delta
+            badge_text = (f"B={self.num_bits} bits | Δ={qp.step_size_delta:.3f} V | "
+                          f"SQNR≈{qp.theoretical_sqnr_db:.1f} dB ({tread_str})")
+        except SignalsError as exc:
+            badge_text = f"B={self.num_bits} bits | {exc}"
         p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
         badge_w = 260.0
         badge_rect = QRectF(w - badge_w - 12, 6, badge_w, 20)
@@ -73,6 +84,8 @@ class QuantizationPlotWidget(QWidget):
         p.drawRoundedRect(badge_rect, 4.0, 4.0)
         p.setPen(QColor(tk.accent))
         p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), badge_text)
+        if not is_finite(delta):
+            return  # invalid quantizer: the badge carries the engine's message
 
         ml, mr, mt, mb = 52, 20, 32, 28
         h_total = h - mt - mb
@@ -221,7 +234,9 @@ def export_quantization_svg(
         return svg_empty(width, height, "Parámetros no válidos: 1 ≤ B ≤ 24 y V_max > 0")
     delta, steps = quantizer_staircase(nb, v_max, mid_tread)
     x_min, x_max = -1.25 * v_max, 1.25 * v_max
-    sqnr_db = 6.02 * nb + 1.76
+    from academic_core.application.signals_service import SignalsService
+
+    sqnr_db = SignalsService.quantizer_parameters(nb, -v_max, v_max).theoretical_sqnr_db
     e_lim = 1.5 * delta
     top_q = mt
     top_e = mt + ph_sub + gap

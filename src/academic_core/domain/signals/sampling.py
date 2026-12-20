@@ -106,6 +106,42 @@ def evaluate_sampling_nyquist(
     )
 
 
+@dataclass(frozen=True)
+class SpectralReplicas:
+    """Replicas of a band [-f_max, f_max] sampled at fs, seen in [-span, span].
+
+    ``bands`` holds (k, k·fs, k·fs - f_max, k·fs + f_max) for every k whose
+    band overlaps the open interval (-span, span) by a positive length.
+    ``alias_overlap`` is the band [fs - f_max, f_max] where the baseband and
+    the first replica overlap (None without aliasing).
+    """
+
+    fs_hz: float
+    f_max_hz: float
+    nyquist_rate_hz: float
+    has_aliasing: bool
+    alias_overlap: Optional[Tuple[float, float]]
+    bands: Tuple[Tuple[int, float, float, float], ...]
+
+
+def sampled_spectrum_replicas(fs_hz: float, f_max_hz: float, span_hz: float) -> SpectralReplicas:
+    """X_s(f) = (1/Ts) sum_k X(f - k fs): which replicas fall in view, and the
+    Nyquist verdict fs < 2 f_max (aliasing). Added 2026-12-20 (SIG-GAP-03:
+    the sampling-spectrum widget, its SVG export and its data table each
+    computed the replicas, with two different edge rules)."""
+    vals = (fs_hz, f_max_hz, span_hz)
+    if not all(isinstance(v, (int, float)) and math.isfinite(v) and v > 0 for v in vals):
+        raise SignalsError(SignalsStatus.INVALID, "fs, f_max and span must be finite and > 0")
+    fs, fm, span = float(fs_hz), float(f_max_hz), float(span_hz)
+    k_lo = math.floor((-span - fm) / fs)
+    k_hi = math.ceil((span + fm) / fs)
+    bands = tuple((k, k * fs, k * fs - fm, k * fs + fm) for k in range(k_lo, k_hi + 1)
+                  if k * fs - fm < span and k * fs + fm > -span)
+    aliasing = fs < 2.0 * fm
+    overlap = (fs - fm, fm) if aliasing else None
+    return SpectralReplicas(fs, fm, 2.0 * fm, aliasing, overlap, bands)
+
+
 def reconstruct_continuous(
     discrete_signal: Signal,
     reconstructor: ReconstructorKind = ReconstructorKind.IDEAL_SINC,

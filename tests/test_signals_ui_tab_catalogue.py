@@ -60,7 +60,6 @@ DOMAIN_TYPES = {
 ARITHMETIC_INVENTORY = {
     ('audio_effects', 'len(d_kinds) - 1'): (1, 'I'),
     ('convolution', 'i + 1'): (1, 'I'),
-    ('convolution', 'res.n_ini + k'): (1, 'I'),
     ('dtmf_sequence', '1.0 / fm'): (1, 'EN'),
     ('dtmf_sequence', 'fm * (t_dur / 1000.0 + 0.05)'): (1, 'EN'),
     ('dtmf_sequence', 'self.spin_dtmf_tone_dur.value() / 1000.0'): (1, 'U'),
@@ -92,7 +91,7 @@ ARITHMETIC_INVENTORY = {
     ('radar', '[0.0] * D + [alpha * v for v in s_vals] + [0.0] * 20'): (1, 'EN'),
     ('radar', 'fs_khz * 1000.0'): (1, 'U'),
     ('radar', 'i % 2'): (1, 'I'),
-    ('radar', 'len(rx_vals) // 2'): (1, 'I'),
+    ('radar', 'len(rx_vals) // 2'): (1, 'EN'),  # Welch segment length (engine input), 2026-12-20
     ('radar', 'report.distance_meters/1000.0'): (1, 'U'),
     ('radar', 'report.time_delay_seconds * 1e6'): (1, 'U'),
     ('sampling', '10.0 ** -self.spin_fs.decimals()'): (1, 'EN'),
@@ -418,7 +417,7 @@ def test_arithmetic_inventory_is_exhaustive_and_current():
     assert not unlisted, f"unclassified arithmetic in a tab: {dict(unlisted)}"
     assert not stale, f"inventory entries no longer in the code: {dict(stale)}"
     assert {c for _, c in ARITHMETIC_INVENTORY.values()} <= ARITHMETIC_CATEGORIES
-    assert len(ARITHMETIC_INVENTORY) == 82 and sum(listed.values()) == 91
+    assert len(ARITHMETIC_INVENTORY) == 81 and sum(listed.values()) == 90
 
 
 def test_arithmetic_extractor_sees_operator_arithmetic():

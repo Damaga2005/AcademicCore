@@ -172,6 +172,7 @@ class FourierSynthTabMixin:
                 nominal_plateau=report.nominal_plateau,
                 step_jump=report.step_jump if report.has_discontinuity else None,
                 theoretical_overshoot_pct=report.theoretical_overshoot_pct,
+                bound_level=report.theoretical_bound_level,
             )
 
         if hasattr(self, "plot_fourier_bars"):

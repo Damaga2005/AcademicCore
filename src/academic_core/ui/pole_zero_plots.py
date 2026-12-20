@@ -1,7 +1,7 @@
 """Widget de polos/ceros y su exportador SVG."""
 from __future__ import annotations
 import math
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, List, Optional, Sequence, Tuple
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import (
     QBrush,
@@ -286,32 +286,28 @@ class PoleZeroPlotWidget(QWidget):
         p.drawText(QPointF(cx + side / 2.0 - 18, cy - 6), "Re" if self.is_z_plane else "σ")
         p.drawText(QPointF(cx + 6, cy - side / 2.0 + 14), "Im" if self.is_z_plane else "jω")
 
-        # Zeros 'O' with multiplicity detection
-        zero_counts: Dict[Tuple[float, float], int] = {}
-        for z in self.zeros:
-            key = (round(z.real, 3), round(z.imag, 3))
-            zero_counts[key] = zero_counts.get(key, 0) + 1
+        # Zeros 'O' with multiplicity (engine: transfer_function.group_root_multiplicities)
+        from academic_core.application.signals_service import SignalsService
+
+        zero_counts = SignalsService.root_multiplicities(self.zeros)
 
         zero_pen = QPen(_tok("series0"), 2.2)
         p.setPen(zero_pen)
         p.setBrush(Qt.BrushStyle.NoBrush)
-        for (zr, zi), mult in zero_counts.items():
-            pt = to_screen(complex(zr, zi))
+        for zc, mult in zero_counts:
+            pt = to_screen(zc)
             p.drawEllipse(pt, 5.0, 5.0)
             if mult > 1:
                 p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
                 p.drawText(QPointF(pt.x() + 6, pt.y() - 4), f"({mult})")
 
         # Poles 'X' with multiplicity detection
-        pole_counts: Dict[Tuple[float, float], int] = {}
-        for pol in self.poles:
-            key = (round(pol.real, 3), round(pol.imag, 3))
-            pole_counts[key] = pole_counts.get(key, 0) + 1
+        pole_counts = SignalsService.root_multiplicities(self.poles)
 
         pole_pen = QPen(_tok("error_ink"), 2.5)
         p.setPen(pole_pen)
-        for (pr, pi), mult in pole_counts.items():
-            pt = to_screen(complex(pr, pi))
+        for pc, mult in pole_counts:
+            pt = to_screen(pc)
             d = 5.0
             p.drawLine(QPointF(pt.x() - d, pt.y() - d), QPointF(pt.x() + d, pt.y() + d))
             p.drawLine(QPointF(pt.x() - d, pt.y() + d), QPointF(pt.x() + d, pt.y() - d))
@@ -346,12 +342,11 @@ class PoleZeroPlotWidget(QWidget):
         p.setBrush(QBrush(QColor(tk.field)))
         p.drawRoundedRect(leg_rect, 4, 4)
         p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
+        is_stable = SignalsService.poles_are_stable(self.poles, self.is_z_plane)  # engine verdict
         if self.is_z_plane:
-            is_stable = all(abs(p_val) < 1.0 for p_val in self.poles)
             status = "Estable BIBO (|p| < 1)" if is_stable else "Inestable (|p| >= 1)"
             status_col = QColor(tk.success_ink) if is_stable else QColor(tk.error_ink)
         else:
-            is_stable = all(p_val.real < 0.0 for p_val in self.poles)
             status = "Estable Hurwitz (Re(p) < 0)" if is_stable else "Inestable (Re(p) >= 0)"
             status_col = QColor(tk.success_ink) if is_stable else QColor(tk.error_ink)
         p.setPen(status_col)
@@ -413,22 +408,15 @@ def export_pole_zero_svg(
     def sy(im: float) -> float:
         return cy - im * scale
 
-    def _groups(pts: List[complex]) -> List[Tuple[complex, int]]:
-        out: List[Tuple[complex, int]] = []
-        for z in pts:
-            for k, (ref, m) in enumerate(out):
-                if abs(z - ref) < 1e-9:
-                    out[k] = (ref, m + 1)
-                    break
-            else:
-                out.append((z, 1))
-        return out
+    from academic_core.application.signals_service import SignalsService
 
+    def _groups(pts: List[complex]) -> List[Tuple[complex, int]]:
+        return SignalsService.root_multiplicities(pts)
+
+    is_stable = SignalsService.poles_are_stable(poles_c, is_z_plane)  # engine verdict
     if is_z_plane:
-        is_stable = all(abs(p) < 1.0 - 1e-9 for p in poles_c)
         stab_text = "BIBO Estable (|p| &lt; 1)" if is_stable else "Inestable (|p| &#x2265; 1)"
     else:
-        is_stable = all(p.real < -1e-9 for p in poles_c)
         stab_text = "Hurwitz Estable (Re &lt; 0)" if is_stable else "Inestable (Re &#x2265; 0)"
     stab_col = f"{_C.success_ink}" if is_stable else f"{_C.error_ink}"
 
