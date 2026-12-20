@@ -2,7 +2,9 @@
 
 Independent checks: the ripples are re-measured with a 32768-point numpy FFT
 (the engine measures on its own 1024-point band grids); minimality is checked
-by designing L - 2 with the same window and cut-off; the Kaiser β is compared
+by designing EVERY shorter odd length with the same window and cut-off and
+measuring it on that independent grid (a denser grid can only find larger
+errors, so a failure there is a real failure); the Kaiser β is compared
 with scipy.signal.kaiser_beta; the windowed taps are compared with
 scipy.signal.firwin where the window definitions coincide.
 """
@@ -54,27 +56,29 @@ def test_design_meets_the_template_on_an_independent_grid(t, win):
     assert r.meets_template
     p_err, s_lvl = errors(r.design.b_coefficients, t)
     assert p_err <= t.delta_p * 1.001 and s_lvl <= t.delta_a * 1.001, (p_err, t.delta_p, s_lvl, t.delta_a)
-    assert r.design.length_L % 2 == 1 and r.design.length_L >= r.start_length
+    assert r.design.length_L % 2 == 1
 
 
 @pytest.mark.parametrize("t,win", CASES)
-def test_two_taps_shorter_does_not_meet_it(t, win):
-    """Minimal from the table start: either the table length already meets the
-    template, or L - 2 (same window and cut-off) does not."""
+def test_every_shorter_odd_length_does_not_meet_it(t, win):
+    """True minimum: no odd length 3..L-2 (same window, cut-off and beta)
+    meets the template on the independent FFT grid."""
     r = design_fir_window_for_template(t, win)
     L = r.design.length_L
-    if L == r.start_length:
-        return
     cutoff = (t.Fp + t.Fa) / 2
-    shorter = design_fir_window(cutoff, L - 2, win, t.filter_type, r.beta if r.beta is not None else 5.0)
-    p_err, s_lvl = errors(shorter.b_coefficients, t)
-    assert p_err > t.delta_p or s_lvl > t.delta_a
+    beta = r.beta if r.beta is not None else 5.0
+    for Ls in range(3, L - 1, 2):
+        shorter = design_fir_window(cutoff, Ls, win, t.filter_type, beta)
+        p_err, s_lvl = errors(shorter.b_coefficients, t)
+        assert p_err > t.delta_p or s_lvl > t.delta_a, (Ls, L)
 
 
-def test_minimality_is_exercised_on_several_cases():
-    grown = [(t, w) for t, w in CASES
-             if design_fir_window_for_template(t, w).design.length_L > design_fir_window_for_template(t, w).start_length]
-    assert len(grown) >= 3
+def test_minimum_differs_from_the_table_estimate_in_both_directions():
+    """The table length is only an estimate: the measured minimum is below it
+    on some cases and above it on others (so the scan is exercised)."""
+    pairs = [(r.design.length_L, r.start_length)
+             for r in (design_fir_window_for_template(t, w) for t, w in CASES)]
+    assert any(L < s for L, s in pairs) and any(L > s for L, s in pairs)
 
 
 @pytest.mark.parametrize("win", [WindowKind.RECTANGULAR, WindowKind.HANN, WindowKind.HAMMING, WindowKind.BLACKMAN])
@@ -111,7 +115,7 @@ def test_default_tab_template_now_meets_and_the_pm_length_did_not():
     p_err, s_lvl = errors(old.b_coefficients, t)
     assert s_lvl > t.delta_a  # -15.6 dB against -40 dB
     new = S.design_fir_window_for_template(t, WindowKind.HAMMING)
-    assert new.design.length_L == 33 and new.meets_template
+    assert new.design.length_L == 31 and new.meets_template  # table estimate 33
 
 
 # Differential oracle (NOT rule 11: no official solved window-method exercise
@@ -146,4 +150,4 @@ def test_kaiser_start_length_and_beta_match_scipy_kaiserord(fp, fa, ap, aa):
     r = design_fir_window_for_template(t, WindowKind.KAISER)
     assert r.start_length == (N if N % 2 else N + 1)
     assert r.beta == pytest.approx(beta, rel=1e-12)
-    assert r.design.length_L >= r.start_length and r.meets_template
+    assert r.meets_template

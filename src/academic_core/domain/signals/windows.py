@@ -123,6 +123,13 @@ def get_window_samples(
         else:
             raise SignalsError(SignalsStatus.INVALID, f"Unknown window kind: {kind}")
 
+    # Degenerate window (2026-12-20, SIG-GAP-04 edge audit): the symmetric Hann and
+    # Blackman windows of length 2 are identically zero (both samples sit on the
+    # endpoints); weighting by them erases the signal and makes the coherent gain 0
+    # and the ENBW 0/0. Fail closed instead of returning a silent all-zero window.
+    if max(abs(v) for v in out) < 1e-12:
+        raise SignalsError(SignalsStatus.INVALID,
+                           f"degenerate window: {kind.value} of length {L} is identically zero")
     return out
 
 
@@ -156,7 +163,9 @@ def analyze_window(
     sum_w2 = sum(v ** 2 for v in vals)
 
     coherent_gain = sum_w / float(L)
-    enbw = float(L) * sum_w2 / (sum_w ** 2) if sum_w > 0 else 1.0
+    if sum_w <= 0:  # unreachable for the windows above once all-zero ones are refused
+        raise SignalsError(SignalsStatus.INVALID, f"window {kind.value} of length {L} has non-positive sum")
+    enbw = float(L) * sum_w2 / (sum_w ** 2)
 
     # Theoretical sidelobe levels and mainlobe null factors from course reference
     if kind == WindowKind.RECTANGULAR:

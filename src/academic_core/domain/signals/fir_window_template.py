@@ -12,10 +12,16 @@ starting length comes from the window's transition width ΔF·L ≈ k
 (rectangular 0.9, Hann 3.1, Hamming 3.3, Blackman 5.5; Kaiser from Kaiser's
 formula), the window must reach the stop-band attenuation (rectangular 21,
 Hann 44, Hamming 53, Blackman 74 dB; usual window-method tables), and the
-designed response is then measured on a dense grid. The length grows (in
-steps of 2, keeping Type I) until the measured ripples meet δp and δa. It
-fails closed when the window cannot reach αa or no length up to ``max_taps``
-meets the template.
+designed response is then measured on a dense grid. The table length is
+only reported (``start_length``): the returned length is the true minimum,
+found by measuring every odd length (Type I) from 3 upwards until the
+measured ripples meet δp and δa. It fails closed when the window cannot
+reach αa or no length up to ``max_taps`` meets the template.
+
+Correction of 2026-12-20 (GAP-04, rule-11 review of ES-28): the first
+version searched only upwards from the table length and returned 133 for
+the P10 template with Hamming; the minimum is 121, as the course solution
+states («L ≈ 121 a 131»).
 
 Template criterion (the same as ``find_minimal_parks_mcclellan_length``):
 | |H(F)| - 1 | <= δp in the pass band and |H(F)| <= δa in the stop band.
@@ -27,6 +33,7 @@ import math
 from dataclasses import dataclass
 from typing import Dict, Optional, Tuple
 
+from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.fir_design import FIRDesignResult, design_fir_window
 from academic_core.domain.signals.template import FilterTemplate, FilterType
@@ -80,13 +87,24 @@ def _magnitude(b, F: float) -> float:
 
 
 def measure_template_errors(b, template: FilterTemplate, points: int = 1024) -> Tuple[float, float]:
-    """(max | |H|-1 | in the pass band, max |H| in the stop band) on a dense grid."""
+    """(max | |H|-1 | in the pass band, max |H| in the stop band) on a dense grid
+    of ``points`` frequencies per band, band edges included."""
     lo_type = template.filter_type == FilterType.LOWPASS
     pass_band = (0.0, template.Fp) if lo_type else (template.Fp, 0.5)
     stop_band = (template.Fa, 0.5) if lo_type else (0.0, template.Fa)
 
     def grid(a, z):
         return [a + (z - a) * k / (points - 1) for k in range(points)]
+    if backend.has_numpy:  # same grid and formula, vectorised
+        import numpy as np
+
+        n = np.arange(len(b))
+        bb = np.asarray(b, dtype=float)
+
+        def mags(a, z):
+            F = np.asarray(grid(a, z))
+            return np.abs(np.exp(-2j * np.pi * np.outer(F, n)) @ bb)
+        return float(np.max(np.abs(mags(*pass_band) - 1.0))), float(np.max(mags(*stop_band)))
     p_err = max(abs(_magnitude(b, F) - 1.0) for F in grid(*pass_band))
     s_lvl = max(_magnitude(b, F) for F in grid(*stop_band))
     return p_err, s_lvl
@@ -94,8 +112,10 @@ def measure_template_errors(b, template: FilterTemplate, points: int = 1024) -> 
 
 def design_fir_window_for_template(template: FilterTemplate, window_kind: WindowKind = WindowKind.HAMMING,
                                    max_taps: int = 1025, grid_points: int = 1024) -> WindowTemplateDesign:
-    """Shortest odd-length window-method FIR (from the window's table length
-    upwards) whose measured ripples meet ``template``. Low-pass and high-pass."""
+    """Shortest odd-length window-method FIR whose measured ripples meet
+    ``template``: every odd length from 3 is measured, the first that meets
+    is returned (``start_length`` keeps the window-table estimate for
+    reference). Low-pass and high-pass."""
     if template.filter_type not in (FilterType.LOWPASS, FilterType.HIGHPASS):
         raise SignalsError(SignalsStatus.INVALID, "Método de ventanas con plantilla: solo paso bajo o paso alto")
     dF = abs(template.Fa - template.Fp)
@@ -122,6 +142,7 @@ def design_fir_window_for_template(template: FilterTemplate, window_kind: Window
         L += 1
     start = L
     cutoff = (template.Fp + template.Fa) / 2.0
+    L = 3
     while L <= max_taps:
         res = design_fir_window(cutoff, L, window_kind, template.filter_type, beta if beta is not None else 5.0)
         p_err, s_lvl = measure_template_errors(res.b_coefficients, template, grid_points)

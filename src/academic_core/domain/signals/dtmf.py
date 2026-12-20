@@ -43,6 +43,30 @@ DTMF_KEYPAD: Dict[str, Tuple[float, float]] = {
 
 
 @dataclass(frozen=True)
+class KeyTonePair:
+    """Key whose two tones (row, column) are closest in frequency."""
+
+    keys: Tuple[str, ...]  # every key attaining the minimum separation
+    f_low_hz: float
+    f_high_hz: float
+    separation_hz: float
+
+
+def closest_key_tone_pair(keypad: Optional[Dict[str, Tuple[float, float]]] = None) -> KeyTonePair:
+    """Smallest |f_high - f_low| over the keys of ``keypad`` (ITU-T Q.23 by
+    default): the hardest pair for a short window to resolve (P5, ES-32).
+    Added 2026-12-20 (SIG-GAP-04)."""
+    pad = DTMF_KEYPAD if keypad is None else keypad
+    if not pad:
+        raise SignalsError(SignalsStatus.INVALID, "empty keypad")
+    seps = {k: abs(hi - lo) for k, (lo, hi) in pad.items()}
+    best = min(seps.values())
+    keys = tuple(sorted(k for k, v in seps.items() if v == best))
+    lo, hi = sorted(pad[keys[0]])
+    return KeyTonePair(keys, lo, hi, best)
+
+
+@dataclass(frozen=True)
 class DTMFDetectionResult:
     """Outcome of DTMF tone detection."""
 

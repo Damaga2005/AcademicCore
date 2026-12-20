@@ -243,8 +243,16 @@ class DiversityBerResult:
     snr_db: float
 
 
+_ALAMOUTI_GAIN = 1.0 / math.sqrt(2.0)
+
+
 def simulate_diversity_ber(scheme: str, snr_db: float, kind: str = "qpsk", n_symbols: int = 4000, seed: int = 99) -> DiversityBerResult:
-    """BER sembrada sobre Rayleigh (bloque por simbolo/par) para esquemas comparados."""
+    """BER sembrada sobre Rayleigh (bloque por simbolo/par) para esquemas comparados.
+
+    Convenio: misma energía radiada por símbolo (Es = 1) en todos los esquemas; SNR = Es/N0
+    por antena receptora con ganancia media del canal 1. Alamouti reparte Es entre las dos
+    antenas transmisoras (1/sqrt(2) cada una).
+    """
     constellation = constellation_points(kind)
     bits_per = len(constellation[0][1])
     rng = random.Random(seed)
@@ -295,16 +303,21 @@ def simulate_diversity_ber(scheme: str, snr_db: float, kind: str = "qpsk", n_sym
             s1, s2 = constellation[i1][0], constellation[i2][0]
             slot1, slot2 = alamouti_encode(s1, s2)
             H = [[rayleigh(), rayleigh()] for _ in range(n_rx)]
+            # Misma potencia radiada total que SISO/MRC (Es = 1 por slot): cada antena
+            # transmite con 1/sqrt(2) (Alamouti 1998; de ahí los 3 dB frente a MRC 1x2).
+            # El receptor conoce el canal efectivo H/sqrt(2). Corregido el 2026-12-20
+            # (SIG-GAP-04): antes se radiaba 2·Es y Alamouti 2x1 igualaba a MRC2.
+            Heff = [[h * _ALAMOUTI_GAIN for h in row] for row in H]
             received: List[List[complex]] = []
             for slot in (slot1, slot2):
                 row = []
                 for rx in range(n_rx):
-                    row.append(H[rx][0] * slot[0] + H[rx][1] * slot[1] + noise())
+                    row.append(Heff[rx][0] * slot[0] + Heff[rx][1] * slot[1] + noise())
                 received.append(row)
             if n_rx == 1:
-                d1, d2 = alamouti_decode(received[0][0], received[1][0], H[0])
+                d1, d2 = alamouti_decode(received[0][0], received[1][0], Heff[0])
             else:
-                d1, d2 = alamouti_decode_2x2(received, H)
+                d1, d2 = alamouti_decode_2x2(received, Heff)
             bit_errors += sum(a != b for a, b in zip(constellation[decide(d1)][1], constellation[i1][1]))
             bit_errors += sum(a != b for a, b in zip(constellation[decide(d2)][1], constellation[i2][1]))
             total_bits += 2 * bits_per

@@ -36,7 +36,7 @@ Para auditar y revisar este laboratorio de forma rigurosa, se deben considerar l
 4. **Sistema de pruebas en tres niveles:**
    - **Nivel A — Pruebas Unitarias Aisladas** (`test_signals_domain_core.py`, 11 tests): validación de modelos de señal, ejes temporales/muestrales, generadores básicos y operaciones matemáticas elementales.
    - **Nivel B — Pruebas de Generalización e Inversión Paramétrica** (`test_signals_inverse_read_and_lti.py`, 10 tests; `test_signals_multirate_quantize_stft.py`, 8 tests; `test_signals_transfer_function_and_ui.py`, 8 tests; `test_signals_service.py`, 6 tests): comprobación de inversión espectral con parámetros libres, descomposición de fracciones parciales `residuez`, clasificación FIR Tipos I-IV, STFT, remuestreo racional y cuantización uniforme.
-   - **Nivel C — Casos representativos de exámenes oficiales** (`test_signals_exam_acceptance.py`, 24 casos `ES-01` a `ES-24`; `test_signals_calculators_dtmf_welch.py`, 16 casos `ES-25` a `ES-40` más 8 pruebas auxiliares DTMF/Welch/calculadoras): mezcla llamadas al motor con comprobaciones analíticas directas. No todos los casos son end-to-end del motor; la auditoría `SIGNALS_TRACEABILITY_AUDIT.md` identifica esa distinción. Los 40 casos proceden de 33 exámenes oficiales digitalizados (11 Primer Parcial, 10 Segundo Parcial, 12 Finales; 265 páginas y >271.000 caracteres de texto técnico analizado).
+   - **Nivel C — Casos representativos de exámenes oficiales** (`test_signals_exam_acceptance.py`, 24 casos `ES-01` a `ES-24`; `test_signals_exam_practice_cases.py`, casos `ES-25` a `ES-40` reescritos con la regla 11 el 2026-12-20 —antes en `test_signals_calculators_dtmf_welch.py`, que conserva las 8 pruebas auxiliares DTMF/Welch/calculadoras—; estado por caso en `SIGNALS_ES_CASE_CATALOGUE.md`): mezcla llamadas al motor con comprobaciones analíticas directas. No todos los casos son end-to-end del motor; la auditoría `SIGNALS_TRACEABILITY_AUDIT.md` identifica esa distinción. Los 40 casos proceden de 33 exámenes oficiales digitalizados (11 Primer Parcial, 10 Segundo Parcial, 12 Finales; 265 páginas y >271.000 caracteres de texto técnico analizado).
 
 ---
 
@@ -392,7 +392,7 @@ Las suites disponibles contienen casos de aceptación de exámenes, análisis de
 Para reproducir la verificación completa, ejecute el siguiente comando en el terminal:
 
 ```powershell
-python -m pytest tests/test_signals_domain_core.py tests/test_signals_inverse_read_and_lti.py tests/test_signals_exam_acceptance.py tests/test_signals_service.py tests/test_signals_transfer_function_and_ui.py tests/test_signals_multirate_quantize_stft.py tests/test_signals_calculators_dtmf_welch.py tests/test_signals_trs.py tests/test_signals_exhaustive_audit.py -v
+python -m pytest tests/test_signals_domain_core.py tests/test_signals_inverse_read_and_lti.py tests/test_signals_exam_acceptance.py tests/test_signals_service.py tests/test_signals_transfer_function_and_ui.py tests/test_signals_multirate_quantize_stft.py tests/test_signals_calculators_dtmf_welch.py tests/test_signals_exam_practice_cases.py tests/test_signals_trs.py tests/test_signals_exhaustive_audit.py -v
 ```
 
 ### Resultado de la Auditoría:

@@ -258,13 +258,17 @@ def generate_arma_process(a: Sequence[float], b: Sequence[float], sigma: float, 
         raise SignalsError(SignalsStatus.EMPTY, "b no puede estar vacio")
     if sigma < 0 or n_samples <= 0:
         raise SignalsError(SignalsStatus.INVALID, "sigma >= 0 y n_samples >= 1 requeridos")
+    # A(z) X = B(z) W con a[0] cualquiera: se normalizan a y b por a[0]. Corregido el
+    # 2026-12-20 (SIG-GAP-04): antes solo se dividía a, y con a[0] != 1 el proceso salía
+    # escalado por a[0].
     aa = [v / a[0] for v in a]
+    bb = [v / a[0] for v in b]
     rng = random.Random(seed)
     total = burn_in + n_samples
     w = [rng.gauss(0.0, sigma) for _ in range(total)]
     x = [0.0] * total
     for n in range(total):
-        val = sum(b[k] * w[n - k] for k in range(len(b)) if n - k >= 0)
+        val = sum(bb[k] * w[n - k] for k in range(len(bb)) if n - k >= 0)
         val -= sum(aa[i] * x[n - i] for i in range(1, len(aa)) if n - i >= 0)
         x[n] = val
     return x[burn_in:]

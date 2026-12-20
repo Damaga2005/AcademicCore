@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import List, Optional, Sequence
 
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+
 # ---------------------------------------------------------------------------
 # 4. Psychoacoustic Quantizer & Dithering Engine
 # ---------------------------------------------------------------------------
@@ -42,8 +44,14 @@ class AudioDitherQuantizer:
         dither_kind: DitherKind = DitherKind.NONE,
         seed: Optional[int] = 42,
     ) -> DitherResult:
-        """Quantize audio samples to B bits and compute SQNR and THD."""
-        b = max(1, min(16, int(bits)))
+        """Quantize audio samples to B bits (1 a 16) and compute SQNR and THD.
+
+        ``bits`` fuera de 1..16 o no entero se rechaza (antes se recortaba en silencio a
+        [1, 16]; corregido el 2026-12-20, auditoría de bordes SIG-GAP-04).
+        """
+        if isinstance(bits, bool) or not isinstance(bits, int) or not 1 <= bits <= 16:
+            raise SignalsError(SignalsStatus.INVALID, f"bits debe ser un entero en [1, 16] (recibido {bits!r})")
+        b = bits
         if not samples:
             return DitherResult(
                 bits=b,

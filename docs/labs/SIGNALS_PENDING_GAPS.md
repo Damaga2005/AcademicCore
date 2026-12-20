@@ -162,14 +162,17 @@ Sin residuales de implementación abiertos. Siguen sin establecer: la revisión 
 
 ### SIG-GAP-04 — Corpus académico y oráculos
 
-La regla 11 reconcilia ES-01…ES-171 con fuentes UPC y corpus global, pero no todas las familias tienen fuentes oficiales abiertas ni todos los oráculos cubren el espacio de parámetros.
+La regla 11 reconcilia ES-01…ES-178 con fuentes UPC y corpus global, pero no todas las familias tienen fuentes oficiales abiertas ni todos los oráculos cubren el espacio de parámetros.
 
-Pendiente:
-- Mantener un estado individual por caso: coincide, discrepa, parcial, no soportado o fuente inaccesible.
-- Ampliar fuentes oficiales de Tratamiento del Senyal cuando estén disponibles; documentar el bloqueo de P3/P8 y cualquier material no accesible sin afirmar que se ha revisado.
-- Añadir casos de borde y propiedades por familia (señales cortas, frecuencia de Nyquist, aliasing, ventanas degeneradas, polos en frontera, cuantización extrema, canales mal condicionados, baja BER y semillas).
-- Asegurar que simulaciones Monte Carlo comparan teoría e intervalos de confianza y que el oráculo no reutiliza la misma implementación.
-- Distinguir discrepancias de la fuente académica de defectos del motor.
+**Estado a 2026-12-20 (rama `claude/modest-heisenberg-2ash32`, verificación local, sin CI).** Los cinco puntos tienen artefacto y verificador que falla si algo queda sin clasificar. Esto es cierre **dentro del alcance declarado**, no una demostración de corrección general:
+
+1. **Estado individual por caso:** `docs/labs/SIGNALS_ES_CASE_CATALOGUE.md` (generado por `tools/signals_es_catalogue.py`, verificado por `tests/test_signals_es_case_catalogue.py`). ES-01..ES-178: coincide 142; errata de la fuente (motor correcto) 12; discrepa (defecto del motor) 0; parcial 1 (ES-30: el «aviso de inestabilidad de (b, a)» no lo produce el motor); no soportado 0; excluido 21; fuente inaccesible 2 (ES-33, ES-40). ES-25..ES-40 estaban fuera de la auditoría de la regla 11 (en `test_signals_calculators_dtmf_welch.py`; varias calculaban la respuesta a mano): se han movido a `tests/test_signals_exam_practice_cases.py` y reescrito con motor nuevo (`dtft_extrema.py`, `continuous_window_spectrum.py`, `dtmf.closest_key_tone_pair`, `IIRDesignResult.max_pole_modulus`). Los totales anteriores de la auditoría (149 «cumple», 16 excluidas) no incluían esos 16 casos; ahora son 157 «cumple» y 21 excluidas.
+2. **Fuentes:** inventario de fuentes accesibles e inaccesibles en `SIGNALS_EXAMENES_GLOBAL.md` (UIUC ECE210 HTTP 401, Stanford EE102A tras login SUNet, PDF escaneados de Berkeley/Tohoku/NTU sin capa de texto, Imperial caído, NUS con login de biblioteca). **P3 y P8 no tienen material** (D22: reservadas; se piden los enunciados al usuario, no se inventan): no generan casos ES ni se han revisado. Las respuestas oficiales de ES-01..ES-40 vienen de la tabla de §22 de `SIGNALS_LAB.md`, transcrita del material del usuario (fuera del repositorio); no se han vuelto a cotejar con los PDF. En esta pasada no se ha añadido ninguna fuente externa nueva.
+3. **Bordes por familia:** `docs/labs/SIGNALS_EDGE_MATRIX.md` (generado por `tools/signals_edge_matrix.py`, verificado por `tests/test_signals_edge_matrix.py`): 22 familias × 9 dimensiones = 198 celdas; 78 con prueba (`tests/test_signals_edge_dimensions.py` y una de Monte Carlo), 120 «no aplica» con motivo, 0 sin clasificar. El verificador comprueba que el motivo «sin aleatoriedad» es cierto (ningún módulo de la familia recibe `seed`/`rng`).
+4. **Monte Carlo frente a teoría con IC:** `docs/labs/SIGNALS_MONTE_CARLO_INVENTORY.md` (generado por `tools/signals_monte_carlo_inventory.py`, descubrimiento por AST de las 22 funciones sembradas; verificado por `tests/test_signals_monte_carlo_inventory.py`): teoría 13, teoría parcial 5 (subcasos sin fórmula cerrada listados: deterioros distintos del AWGN, 16-APSK, OFDM con pilotos/CFO/16QAM, constelaciones distintas de QPSK, modelado de ruido del dither), no es estimación 4. Oráculos independientes en `tests/test_signals_monte_carlo_theory.py` (erfc, SER exacta de M-QAM, Rayleigh/MRC de Proakis, `scipy.signal.lfilter`, `scipy.stats`), IC de Clopper-Pearson/normal/χ² al 99,9 %.
+5. **Fuente frente a motor:** el catálogo separa «errata de la fuente (motor correcto)» de «discrepa (defecto del motor)». Defectos del motor encontrados y corregidos en esta pasada: `design_fir_window_for_template` no devolvía la longitud mínima (Hamming 133 en ES-28; el mínimo es 121, dentro del «121 a 131» oficial); ventanas de Hann/Blackman de L = 2 idénticamente nulas aceptadas (ENBW = 1 falso); `simulate_monte_carlo_ber` sustituía `num_symbols <= 0` por 500; `AudioDitherQuantizer.quantize` recortaba `bits` en silencio; `generate_arma_process` no normalizaba `b` por `a[0]`; `simulate_diversity_ber` radiaba 2·Es con Alamouti (igualaba a MRC2 en lugar de quedar 3 dB por debajo). Cada corrección tiene una mutación que la deshace y que las pruebas detectan.
+
+**Sigue sin demostrar (límites, no éxitos):** ES-30 parcial; 21 casos excluidos y 2 con fuente inaccesible; P3/P8 sin material; subcasos de «teoría parcial»; las celdas «no aplica» son juicio razonado; cada prueba cubre sus instancias, no el espacio de parámetros; resultados solo locales (CI bloqueada por la facturación de GitHub).
 
 ### SIG-GAP-05 — Contratos de datos experimentales y reproducibilidad
 
@@ -232,7 +235,7 @@ Comandos y recuentos en [SIGNALS_RENDERER_AUDIT.md](SIGNALS_RENDERER_AUDIT.md) �
 
 1. SIG-GAP-01/02, residuales: CI (bloqueo de facturación), otros lectores de pantalla y consumidores, y casos oficiales de la regla 11 (ver SIGNALS_RENDERER_AUDIT.md §6).
 2. SIG-GAP-03: sin residuales de implementación; queda la revisión visual por un usuario humano (SIGNALS_UI_TABS.md §5).
-3. SIG-GAP-04/05: completar oráculos, corpus y reproducibilidad.
+3. SIG-GAP-04: cerrado dentro del alcance declarado (ver su sección: límites restantes). SIG-GAP-05: reproducibilidad.
 4. SIG-GAP-06: límites de conformidad multimedia.
 5. SIG-GAP-07: contratos canónicos entre Labs.
 

@@ -2,11 +2,11 @@
 
 Generado por `python tools/signals_regla11_audit.py --write`. Heurística sintáctica: ver el docstring de la herramienta para qué señala y sus límites. Una señal es una pista para revisar a mano, no una condena; la ausencia de señales no prueba el cumplimiento.
 
-Totales: 165 pruebas en los ficheros de examen; 72 con señales graves; 72 de ellas revisadas a mano.
+Totales: 178 pruebas en los ficheros de examen; 75 con señales graves; 75 de ellas revisadas a mano.
 
-Veredictos a mano (señaladas + vistas al leer): cumple: 149, no soportado: 0, excluido: 16, discrepancia: 0, parcial: 0, derivado: 0, sin motor: 0.
+Veredictos a mano (señaladas + vistas al leer): cumple: 157, no soportado: 0, excluido: 21, discrepancia: 0, parcial: 0, derivado: 0, sin motor: 0.
 
-Conteo de la regla 11: en ámbito 149 pruebas (excluidas con motivo: 16); resueltas por el motor y coincidentes con la oficial («cumple»): 149; discrepantes: 0; no soportadas (prueba entera): 0; subpreguntas no soportadas quitadas de pruebas «cumple»: 0; subpreguntas excluidas por respuesta no única: 2; estados heredados sin cerrar («parcial», «derivado», «sin motor»): 0. Solo «cumple» cuenta como resuelto por el motor.
+Conteo de la regla 11: en ámbito 157 pruebas (excluidas con motivo: 21); resueltas por el motor y coincidentes con la oficial («cumple»): 157; discrepantes: 0; no soportadas (prueba entera): 0; subpreguntas no soportadas quitadas de pruebas «cumple»: 1; subpreguntas excluidas (respuesta no única o sin valor oficial): 3; estados heredados sin cerrar («parcial», «derivado», «sin motor»): 0. Solo «cumple» cuenta como resuelto por el motor.
 
 Pruebas sin señales y sin revisión a mano: 0 (no auditadas a mano: su cumplimiento NO está verificado).
 
@@ -16,6 +16,7 @@ Pruebas sin señales y sin revisión a mano: 0 (no auditadas a mano: su cumplimi
 | `test_signals_exam_global.py` | 27 | 12 | 12 | 11 |
 | `test_signals_exam_global2.py` | 36 | 18 | 18 | 21 |
 | `test_signals_exam_group_delay_detection.py` | 9 | 1 | 1 | 0 |
+| `test_signals_exam_practice_cases.py` | 13 | 3 | 3 | 1 |
 | `test_signals_exam_tanda1.py` | 22 | 11 | 11 | 11 |
 | `test_signals_exam_tanda2.py` | 24 | 11 | 11 | 10 |
 | `test_signals_exam_tanda3.py` | 23 | 14 | 14 | 15 |
@@ -60,6 +61,9 @@ Pruebas sin señales y sin revisión a mano: 0 (no auditadas a mano: su cumplimi
 | `test_signals_exam_global2.py` | `test_es165_meiji2024_q1g_coeficientes_gibbs` | dato calculado | 564, 566, 571 | cumple: c_k por el analizador; salto por periodic_extension_jump |
 | `test_signals_exam_global2.py` | `test_es168_liu2025_p5_sensibilidad` | cuenta sobre la salida | 623, 624, 625, 626 | cumple: K simbólico: S, T por sensitivity_functions, |S(jw)| exacto y |S|<1 probado (proves_magnitude_below_one) |
 | `test_signals_exam_group_delay_detection.py` | `test_es173_mit6341_ps2_2b_retardo_constante_entero_sin_ser_retardo_puro` | cuenta sobre la salida | 55 | cumple: max−min comprueba la constancia oficial |
+| `test_signals_exam_practice_cases.py` | `test_es25_p4_dtft_de_a_elevado_n_maximo_y_minimo` | cuenta sobre la salida | 57, 60 | cumple: dtft_magnitude_extrema desde aⁿ (la señal de 57/60 es la potencia simbólica del enunciado) |
+| `test_signals_exam_practice_cases.py` | `test_es36_regresion_retardo_y_ganancia_por_correlacion_excluido` | cuenta sobre la salida, dato calculado | 186 | excluido: sin solución oficial utilizable: valores «a confirmar» en §22 |
+| `test_signals_exam_practice_cases.py` | `test_es39_tdm_de_n_canales_cotas_simbolicas` | cuenta sobre la salida | 214, 215, 216 | cumple: tdm_timing simbólico; 214-216 transcriben la oficial 1/(2B) y T/N |
 | `test_signals_exam_tanda1.py` | `test_es41_final_2025_reverberator_errata_en_apartado_7` | dato calculado | 103 | cumple: 15+2/1.8 es el valor oficial corregido (errata documentada) |
 | `test_signals_exam_tanda1.py` | `test_es42_final_2025_rectificador_puerta_y_potencias` | dato calculado | 126 | cumple: half_wave_rectify, average_power, fundamental_period; puerta centrada con su Ty |
 | `test_signals_exam_tanda1.py` | `test_es45_final_2023q2_pulso_rectangular_h_y_salida` | dato calculado | 199, 207 | cumple: H(f), salida, Ey y Py=0 (asymptotic_average_power) por el motor |
@@ -161,6 +165,16 @@ Pruebas sin señales y sin revisión a mano: 0 (no auditadas a mano: su cumplimi
 | `test_signals_exam_group_delay_detection.py` | `test_es66_upc_control_2019_fm_minima_en_el_fotograma_de_nyquist` | cumple: compara f_m del fotograma con la oficial |
 | `test_signals_exam_group_delay_detection.py` | `test_es76_upc_parcial_2022_alias_a_continua_en_el_barrido` | cumple: frecuencia aparente del fotograma |
 | `test_signals_exam_group_delay_detection.py` | `test_es178_unr_cs474_ecualizacion_de_histograma_3x3` | cumple: histogram_equalization |
+| `test_signals_exam_practice_cases.py` | `test_es26_p2_regresion_longitud_y_suma_de_la_convolucion_excluido` | excluido: sin solución oficial utilizable: parámetros «a confirmar» en §22 |
+| `test_signals_exam_practice_cases.py` | `test_es27_p10_tolerancias_de_la_plantilla` | cumple: alpha_to_delta |
+| `test_signals_exam_practice_cases.py` | `test_es28_p10_fir_por_ventanas_rectangular_hamming_y_kaiser` | cumple: design_fir_window_for_template: rectangular rechazada, Hamming mínima en [121,131], Kaiser β y L |
+| `test_signals_exam_practice_cases.py` | `test_es29_p11_ordenes_de_las_cuatro_familias` | cumple: estimadores de orden de las cuatro familias |
+| `test_signals_exam_practice_cases.py` | `test_es30_p11_butterworth_65_en_sos_estable` | cumple: is_stable y max_pole_modulus del diseño SOS |
+| `test_signals_exam_practice_cases.py` | `test_es31_p5_primer_cero_de_las_ventanas_continuas` | cumple: continuous_window_spectrum desde Π(t/T) y Λ(2t/T) |
+| `test_signals_exam_practice_cases.py` | `test_es32_p5_par_de_tonos_mas_proximo_frente_al_lobulo_del_triangulo` | cumple: closest_key_tone_pair y lóbulo de continuous_window_spectrum |
+| `test_signals_exam_practice_cases.py` | `test_es34_regresion_filtro_adaptado_por_dft_excluido` | excluido: sin solución oficial utilizable: fórmula general sin instancia numérica |
+| `test_signals_exam_practice_cases.py` | `test_regresion_simetria_de_la_correlacion_cruzada` | excluido: no es un ejercicio: regresión de propiedad (ES-35 está en tanda2) |
+| `test_signals_exam_practice_cases.py` | `test_es38_regresion_muestreo_en_frecuencia_excluido` | excluido: sin solución oficial utilizable: corte no dado, respuesta cualitativa |
 | `test_signals_exam_tanda1.py` | `test_es43_final_2025_fdm_criterio_oficial_vs_bandas_completas` | cumple: Ej3.4 por fdm_dsb_sampling_check/fdm_min_sampling_hz (banda superior centrada en fm/2 se pliega sobre sí misma); Ej3.9 L oficial 55 dentro de [55,57] |
 | `test_signals_exam_tanda1.py` | `test_es44_final_2023q2_eco_fir_y_compensador` | cumple: |H1|² con mag_squared del motor |
 | `test_signals_exam_tanda1.py` | `test_es46_final_2023q2_lectura_espectral_fundamental` | cumple: N, fm y pico de la figura |
@@ -201,6 +215,7 @@ Quitadas de la prueba porque el motor no las produce desde el enunciado transcri
 
 | Prueba | Subpregunta |
 |---|---|
+| `test_es30_p11_butterworth_65_en_sos_estable` | ES-30: «aviso de inestabilidad numérica en (b, a)»: el motor no emite aviso (la guía dice que «pot derivar»; con el diseño del motor, las raíces de a calculadas con numpy dan |p|max ≈ 0,976, sin inestabilidad) |
 
 ## Subpreguntas excluidas (respuesta oficial no única)
 
@@ -210,15 +225,17 @@ La solución oficial da una de infinitas respuestas válidas; no se deduce del e
 |---|---|
 | `test_es144_utaustin_f23_p4_polocero` | ES-144: radio 0.9 de los polos (elección de diseño declarada; el motor verifica estabilidad y selectividad con 0.9) |
 | `test_es24_exam_final_2025_fdm_three_carrier_channel_allocation` | ES-24: portadoras 50/60/70 kHz (la oficial dice «p. ej.»: no única; el motor verifica guardas de 2 kHz) |
+| `test_es28_p10_fir_por_ventanas_rectangular_hamming_y_kaiser` | ES-28: Parks-McClellan «≈ 53 a 54 (a medir)»: §22 no da valor oficial |
 
 ## Qué no está demostrado
 
 - Un veredicto «cumple» valida solo ese ejercicio con ese enunciado y esa respuesta oficial (reglas 1-2); no prueba la corrección general del motor.
 - Los veredictos son revisión a mano de una persona/agente: criterio, no prueba formal. Criterios aplicados y discutibles: evaluar en k (o en t, s) una respuesta oficial cerrada se trata como transcripción; tomar T0=1 o w0=1 como unidad de tiempo solo se admite cuando la respuesta pedida no depende de esa escala (si depende, la prueba es «excluido»); escribir el sistema del enunciado como función (lambda) es transcripción.
 - Los verificadores de propiedades (discreto y continuo) son empíricos: un «no» es un contraejemplo; un «sí» es evidencia en los ensayos, no una demostración.
-- Las fuentes de los ejercicios de aceptación (ES-01..ES-24) se transcribieron en sesiones anteriores; sus PDF no están en el repositorio y no se han vuelto a cotejar en esta pasada.
+- Las fuentes de los ejercicios de aceptación (ES-01..ES-24) se transcribieron en sesiones anteriores; sus PDF no están en el repositorio y no se han vuelto a cotejar en esta pasada. Lo mismo vale para ES-25..ES-40: las respuestas oficiales se toman de la tabla de §22 de SIGNALS_LAB.md (material de prácticas del usuario, fuera del repositorio).
+- Hasta el 2026-12-20 ES-25..ES-40 estaban en test_signals_calculators_dtmf_welch.py, fuera de esta auditoría: los totales anteriores (149 «cumple», 16 excluidas) no los incluían. Al moverlas a test_signals_exam_practice_cases.py y reescribirlas, ES-25/27/28/29/30/31/32/39 pasan a «cumple» (con motor nuevo: dtft_extrema, continuous_window_spectrum, closest_key_tone_pair, max_pole_modulus, y la corrección de la longitud mínima de fir_window_template, que devolvía 133 en lugar de 121 para ES-28) y ES-26/34/36/38 más una regresión de simetría quedan excluidas; ES-33, ES-37 y ES-40 no tienen prueba (fuente inaccesible o valores «a confirmar»; ver SIGNALS_ES_CASE_CATALOGUE.md).
 - Fuentes buscadas para las subpreguntas no soportadas (lotes de PDF UPC aportados por el usuario el 2026-12-19): con ellos se cerraron ES-48 ap. f (Final 16-1-2024), ES-03 (2on control grup 40, 25-05-2021), ES-10 ej. 2 (1er control 24-03-2023), ES-70 Ej1.1 (Segon control 21-12-2021), ES-82 B/C (Segon Parcial 18-12-2024) y ES-20 (Solucions P3 SST, parcial 30/10/2024). No aparecieron (ni en el último lote) las soluciones oficiales de las pruebas excluidas ES-11/100/101 (1er control G10 26-10-2022: el PDF G10 con solución es de 28-10-2021), ES-14 ni ES-80 (el parcial 20-12-2023 solo resuelve los ejercicios 1 y 3).
-- Decisión del usuario (2026-12-19): lo que sigue sin demostrar queda cerrado como límite documentado, no como resuelto: las 16 pruebas excluidas (sin solución oficial utilizable), la validación solo local (CI bloqueada por la facturación de GitHub), SymPy fuera de las dependencias declaradas. Los fallos previos de otros laboratorios vistos en esta pasada (CI-16 distribución/glosario/rendimiento/escalado, snapshots de física, pictogramas de learn/physics) se dejan fuera del alcance por decisión del usuario.
+- Decisión del usuario (2026-12-19): lo que sigue sin demostrar queda cerrado como límite documentado, no como resuelto: las pruebas excluidas (16 entonces; 21 desde el 2026-12-20, al entrar ES-25..ES-40 en la auditoría; sin solución oficial utilizable), la validación solo local (CI bloqueada por la facturación de GitHub), SymPy fuera de las dependencias declaradas. Los fallos previos de otros laboratorios vistos en esta pasada (CI-16 distribución/glosario/rendimiento/escalado, snapshots de física, pictogramas de learn/physics) se dejan fuera del alcance por decisión del usuario.
 - Lecturas de figura (revisadas el 2026-12-19): ninguna descansa solo en la vista del agente. ES-13 (t1 = 150 s) está rotulado en la figura del enunciado; ES-65 (20 muestras hasta el primer nulo), ES-75 (|X[0]| = 268.65), ES-82 («cinquè valor zero» en k = 0) y ES-03 (680 − 600 = 2N/L1, segundo cero) los cita el texto de la solución oficial. Para ES-03 y ES-82 un digitalizador de píxeles sobre la figura del PDF (script fuera del repositorio; los PDF no se versionan) lo confirma: ES-03, primer cero tras k=600 en k≈642-646 y lóbulo en k≈660 antes de k=680; ES-82, mínimos en k≈400, 300, 200, 100 y 0 a la izquierda del pico k=500. Es una comprobación de lectura, no de la solución.
 - El heurístico es sintáctico: no ve cuentas dentro de auxiliares de módulo ni distingue transcripción de deducción; por eso toda prueba lleva veredicto a mano.
 - «no soportado», las subpreguntas no soportadas y los estados heredados que queden siguen sin resolver por el motor: son huecos, no éxitos. «excluido» queda fuera de la regla 11 con su motivo; esas pruebas son pruebas de regresión, no validación oficial.

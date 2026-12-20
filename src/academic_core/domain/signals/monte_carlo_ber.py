@@ -5,6 +5,7 @@ from statistics import NormalDist
 import random
 from dataclasses import dataclass
 from typing import Optional, Tuple
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.advanced_constellations import (
     AdvancedConstellationPoint,
     MappingScheme,
@@ -59,7 +60,14 @@ def simulate_monte_carlo_ber(
     num_symbols: int = 5000,
     seed: Optional[int] = 42,
 ) -> MonteCarloResult:
-    """Ejecuta una simulación de Monte Carlo completa de transmisión y demodulación."""
+    """Ejecuta una simulación de Monte Carlo completa de transmisión y demodulación.
+
+    ``num_symbols`` se limita a [500, 100000] (el valor usado se devuelve en
+    ``MonteCarloResult.num_symbols``); un valor no entero o < 1 se rechaza (antes se
+    sustituía en silencio por 500; corregido el 2026-12-20, auditoría de bordes SIG-GAP-04).
+    """
+    if isinstance(num_symbols, bool) or not isinstance(num_symbols, int) or num_symbols < 1:
+        raise SignalsError(SignalsStatus.INVALID, f"num_symbols debe ser un entero >= 1 (recibido {num_symbols!r})")
     rng = random.Random(seed)
 
     # Identificar constelación

@@ -56,6 +56,20 @@ _MODULOS_NO_MOTOR = {"math", "cmath", "pytest", "np", "numpy", "random", "statis
 #:   "discrepancia": el motor no coincide con la oficial;
 #:   "parcial", "derivado", "sin motor": estados heredados aún sin cerrar (objetivo: ninguno).
 REVISADOS: dict = {
+    # test_signals_exam_practice_cases.py (ES-25..ES-40, reescritas el 2026-12-20, SIG-GAP-04)
+    "test_es25_p4_dtft_de_a_elevado_n_maximo_y_minimo": ("cumple", "dtft_magnitude_extrema desde aⁿ (la señal de 57/60 es la potencia simbólica del enunciado)"),
+    "test_es26_p2_regresion_longitud_y_suma_de_la_convolucion_excluido": ("excluido", "sin solución oficial utilizable: parámetros «a confirmar» en §22"),
+    "test_es27_p10_tolerancias_de_la_plantilla": ("cumple", "alpha_to_delta"),
+    "test_es28_p10_fir_por_ventanas_rectangular_hamming_y_kaiser": ("cumple", "design_fir_window_for_template: rectangular rechazada, Hamming mínima en [121,131], Kaiser β y L"),
+    "test_es29_p11_ordenes_de_las_cuatro_familias": ("cumple", "estimadores de orden de las cuatro familias"),
+    "test_es30_p11_butterworth_65_en_sos_estable": ("cumple", "is_stable y max_pole_modulus del diseño SOS"),
+    "test_es31_p5_primer_cero_de_las_ventanas_continuas": ("cumple", "continuous_window_spectrum desde Π(t/T) y Λ(2t/T)"),
+    "test_es32_p5_par_de_tonos_mas_proximo_frente_al_lobulo_del_triangulo": ("cumple", "closest_key_tone_pair y lóbulo de continuous_window_spectrum"),
+    "test_es34_regresion_filtro_adaptado_por_dft_excluido": ("excluido", "sin solución oficial utilizable: fórmula general sin instancia numérica"),
+    "test_regresion_simetria_de_la_correlacion_cruzada": ("excluido", "no es un ejercicio: regresión de propiedad (ES-35 está en tanda2)"),
+    "test_es36_regresion_retardo_y_ganancia_por_correlacion_excluido": ("excluido", "sin solución oficial utilizable: valores «a confirmar» en §22"),
+    "test_es38_regresion_muestreo_en_frecuencia_excluido": ("excluido", "sin solución oficial utilizable: corte no dado, respuesta cualitativa"),
+    "test_es39_tdm_de_n_canales_cotas_simbolicas": ("cumple", "tdm_timing simbólico; 214-216 transcriben la oficial 1/(2B) y T/N"),
     # test_signals_exam_group_delay_detection.py (2026-12-19)
     "test_es173_mit6341_ps2_2b_retardo_constante_entero_sin_ser_retardo_puro": ("cumple", "max−min comprueba la constancia oficial"),
     "test_es174_uiuc_ece313_fa17_final_11d_ml_pfa_igual_pmiss": ("cumple", "comparación de igualdad oficial"),
@@ -405,6 +419,7 @@ def senales(ruta: Path) -> list:
 #: subpreguntas que el motor no resuelve, quitadas de la prueba (regla 11: «unsupported»):
 #: nombre de la prueba → lista de subpreguntas. Se cuentan aparte en el informe.
 NO_SOPORTADAS: dict = {
+    "test_es30_p11_butterworth_65_en_sos_estable": ["ES-30: «aviso de inestabilidad numérica en (b, a)»: el motor no emite aviso (la guía dice que «pot derivar»; con el diseño del motor, las raíces de a calculadas con numpy dan |p|max ≈ 0,976, sin inestabilidad)"],
 }
 
 #: Subpreguntas cuya respuesta oficial es una de infinitas válidas (la solución la
@@ -413,6 +428,7 @@ NO_SOPORTADAS: dict = {
 #: comprueba que la elección oficial cumple el enunciado. No cuentan como
 #: resueltas por el motor.
 SUBPREGUNTAS_EXCLUIDAS: dict = {
+    "test_es28_p10_fir_por_ventanas_rectangular_hamming_y_kaiser": ["ES-28: Parks-McClellan «≈ 53 a 54 (a medir)»: §22 no da valor oficial"],
     "test_es24_exam_final_2025_fdm_three_carrier_channel_allocation": ["ES-24: portadoras 50/60/70 kHz (la oficial dice «p. ej.»: no única; el motor verifica guardas de 2 kHz)"],
     "test_es144_utaustin_f23_p4_polocero": ["ES-144: radio 0.9 de los polos (elección de diseño declarada; el motor verifica estabilidad y selectividad con 0.9)"],
 }
@@ -471,7 +487,7 @@ def informe() -> str:
            f"resueltas por el motor y coincidentes con la oficial («cumple»): {veredictos.get('cumple', 0)}; "
            f"discrepantes: {veredictos.get('discrepancia', 0)}; no soportadas (prueba entera): "
            f"{veredictos.get('no soportado', 0)}; subpreguntas no soportadas quitadas de pruebas «cumple»: "
-           f"{n_subq}; subpreguntas excluidas por respuesta no única: {n_subx}; estados heredados sin cerrar («parcial», «derivado», «sin motor»): {n_abiertos}. "
+           f"{n_subq}; subpreguntas excluidas (respuesta no única o sin valor oficial): {n_subx}; estados heredados sin cerrar («parcial», «derivado», «sin motor»): {n_abiertos}. "
            "Solo «cumple» cuenta como resuelto por el motor.", "",
            f"Pruebas sin señales y sin revisión a mano: {sin_rev_sin_senal} (no auditadas a mano: "
            "su cumplimiento NO está verificado).", "",
@@ -501,7 +517,17 @@ def informe() -> str:
                         "- Los verificadores de propiedades (discreto y continuo) son empíricos: un «no» es un "
                         "contraejemplo; un «sí» es evidencia en los ensayos, no una demostración.",
                         "- Las fuentes de los ejercicios de aceptación (ES-01..ES-24) se transcribieron en sesiones "
-                        "anteriores; sus PDF no están en el repositorio y no se han vuelto a cotejar en esta pasada.",
+                        "anteriores; sus PDF no están en el repositorio y no se han vuelto a cotejar en esta pasada. "
+                        "Lo mismo vale para ES-25..ES-40: las respuestas oficiales se toman de la tabla de §22 de "
+                        "SIGNALS_LAB.md (material de prácticas del usuario, fuera del repositorio).",
+                        "- Hasta el 2026-12-20 ES-25..ES-40 estaban en test_signals_calculators_dtmf_welch.py, fuera de "
+                        "esta auditoría: los totales anteriores (149 «cumple», 16 excluidas) no los incluían. Al "
+                        "moverlas a test_signals_exam_practice_cases.py y reescribirlas, ES-25/27/28/29/30/31/32/39 "
+                        "pasan a «cumple» (con motor nuevo: dtft_extrema, continuous_window_spectrum, "
+                        "closest_key_tone_pair, max_pole_modulus, y la corrección de la longitud mínima de "
+                        "fir_window_template, que devolvía 133 en lugar de 121 para ES-28) y ES-26/34/36/38 más una "
+                        "regresión de simetría quedan excluidas; ES-33, ES-37 y ES-40 no tienen prueba (fuente "
+                        "inaccesible o valores «a confirmar»; ver SIGNALS_ES_CASE_CATALOGUE.md).",
                         "- Fuentes buscadas para las subpreguntas no soportadas (lotes de PDF UPC aportados por el "
                         "usuario el 2026-12-19): con ellos se cerraron ES-48 ap. f (Final 16-1-2024), ES-03 "
                         "(2on control grup 40, 25-05-2021), ES-10 ej. 2 (1er control 24-03-2023), ES-70 Ej1.1 "
@@ -512,7 +538,7 @@ def informe() -> str:
                         "el PDF G10 con solución es de 28-10-2021), ES-14 ni ES-80 (el parcial 20-12-2023 solo "
                         "resuelve los ejercicios 1 y 3).",
                         "- Decisión del usuario (2026-12-19): lo que sigue sin demostrar queda cerrado como límite "
-                        "documentado, no como resuelto: las 16 pruebas excluidas (sin solución oficial utilizable), "
+                        "documentado, no como resuelto: las pruebas excluidas (16 entonces; 21 desde el 2026-12-20, al entrar ES-25..ES-40 en la auditoría; sin solución oficial utilizable), "
                         "la validación solo local (CI bloqueada por la facturación de GitHub), SymPy fuera de las "
                         "dependencias declaradas. Los fallos previos de otros laboratorios vistos en esta pasada (CI-16 "
                         "distribución/glosario/rendimiento/escalado, snapshots de física, pictogramas de "

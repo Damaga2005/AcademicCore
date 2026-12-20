@@ -54,6 +54,13 @@ class IIRDesignResult:
     def order(self) -> int:
         return self.order_M
 
+    @property
+    def max_pole_modulus(self) -> float:
+        """max |p| over the designed poles (the SOS poles); < 1 means stable."""
+        if not self.poles:
+            raise SignalsError(SignalsStatus.INVALID, "no poles")
+        return max(abs(p) for p in self.poles)
+
 
 def estimate_butterworth_order(template: FilterTemplate) -> int:
     """Estimate minimum order M for Butterworth lowpass filter."""

@@ -51,11 +51,14 @@ desplazamiento inyectado, la cota de Gabor 1/(4π), una DFT de numpy, SciPy (`er
   valores por defecto Fp = 0,15, Fa = 0,25, αp = 0,5 dB, αa = 40 dB). El resultado quedaba en
   −15,6 dB en la banda de parada, frente a los 40 dB pedidos, con una caída de 1,56 dB en el
   borde de paso. Ahora la pestaña usa `design_fir_window_for_template`
-  (`domain/signals/fir_window_template.py`). La longitud inicial sale de la anchura de transición
-  de la ventana (Hamming: ΔF·L ≈ 3,3, es decir L = 33) y la longitud crece hasta que los rizados
-  medidos cumplen δp y δa. El diseño falla de forma explícita si la ventana no alcanza αa (por
+  (`domain/signals/fir_window_template.py`). La longitud de tabla de la ventana (Hamming:
+  ΔF·L ≈ 3,3, es decir L = 33) se informa solo como estimación; la longitud devuelta es la mínima
+  impar cuyos rizados medidos cumplen δp y δa, buscada midiendo todas las longitudes impares desde 3
+  (para esta plantilla, L = 31). Corrección del 2026-12-20: la primera versión solo buscaba hacia
+  arriba desde la longitud de tabla y no daba el mínimo (en la plantilla de ES-28 devolvía 133 en
+  lugar de 121; la solución oficial dice «L ≈ 121 a 131»). El diseño falla de forma explícita si la ventana no alcanza αa (por
   ejemplo, Hamming con 80 dB). Lo comprueban `tests/test_signals_fir_window_template.py` (rejilla
-  FFT independiente, minimalidad L − 2, β de Kaiser contra SciPy) y la prueba de resultados.
+  FFT independiente, minimalidad: toda longitud impar menor falla, β de Kaiser contra SciPy) y la prueba de resultados.
   Desde la quinta pasada hay además un oráculo diferencial con scipy: coeficientes iguales a
   `firwin`, y longitud inicial y β iguales a `kaiserord`.
   **Sin validación regla 11:** el catálogo no tiene ningún ejercicio oficial resuelto por el
