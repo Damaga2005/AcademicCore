@@ -130,7 +130,7 @@ HANDOFF_REVIEW = {
         "viridis interpolation in linear light (sRGB transfer functions)",
         "test_signals_spectrogram_colormaps.py::test_viridis_equals_matplotlib_exactly"),
     ("signals_plot_common", "return", "nice_ticks"): (
-        "tick step and tick values (1-2-5 rule)",
+        "tick step and tick values (1-2-2.5-5 rule)",
         "test_signals_widget_handoff_values.py::test_nice_ticks_are_round_ordered_and_cover_the_range"),
     ("spectrogram_plots", "call", "cmap"): (
         "dB value normalised to the 80 dB display range, handed to the colour map",
@@ -286,7 +286,7 @@ def test_roc_operating_point_is_the_given_point_on_the_engine_roc():
 @pytest.mark.parametrize("lo,hi,target", [(0.0, 1.0, 5), (-3.7, 12.2, 6), (1e-3, 2.5e-3, 4), (-80.0, -1.0, 4),
                                           (5.0, 5.0, 4), (123.0, 9876.0, 8)])
 def test_nice_ticks_are_round_ordered_and_cover_the_range(lo, hi, target):
-    """Oracle: steps are 1, 2 or 5 times a power of ten; ticks are increasing,
+    """Oracle: steps are 1, 2, 2.5 or 5 times a power of ten; ticks are increasing,
     equally spaced multiples of the step inside [lo, hi]."""
     from academic_core.ui.signals_plot_common import nice_ticks
 
@@ -298,5 +298,5 @@ def test_nice_ticks_are_round_ordered_and_cover_the_range(lo, hi, target):
         step = steps[0]
         assert all(math.isclose(s, step, rel_tol=1e-9) for s in steps)
         mant = step / 10 ** math.floor(math.log10(step))
-        assert any(math.isclose(mant, m, rel_tol=1e-9) for m in (1.0, 2.0, 5.0, 10.0)), step
+        assert any(math.isclose(mant, m, rel_tol=1e-9) for m in (1.0, 2.0, 2.5, 5.0, 10.0)), step
         assert all(math.isclose(v / step, round(v / step), abs_tol=1e-6) for v in t)

@@ -160,6 +160,12 @@ class BERWaterfallPlotWidget(QWidget):
             p.setPen(QColor(tk.warning_ink))
             p.drawText(QRectF(ml + pw - 80, y_th - 14, 75, 12), int(Qt.AlignmentFlag.AlignRight), th_name)
 
+        # Curves, operating point and Monte Carlo points are clipped to the
+        # plot: BER below 10^-8 (BPSK beyond ~12 dB) used to be drawn under
+        # the frame and even outside the widget (SIG-GAP-03, 2026-12-20).
+        p.save()
+        p.setClipRect(plot_rect)
+
         # Draw BER Curves
         for name, (eb_vals, ber_vals, col) in self.curves.items():
             path = QPainterPath()
@@ -222,6 +228,8 @@ class BERWaterfallPlotWidget(QWidget):
             p.setBrush(QBrush(col))
             p.setPen(QPen(QColor(tk.card), 1.2))
             p.drawPolygon(diamond)
+
+        p.restore()
 
         # Legend Box (top right inside plot)
         if self.curves:

@@ -334,3 +334,61 @@ def test_wiener_contours_and_lms_descend_to_the_optimum(panel):
     js = [J(w) for w in traj.weight_snapshots]
     assert js[-1] < min(c.level for c in surf.contours)  # ends inside the innermost contour
     assert js[-1] < js[0]
+
+
+# --- Observation A (radar Welch 20.8 %), closed with evidence -----------------
+# The engine reports |∫S df - mean(x²)| / mean(x²). The tests below show the
+# gap is the definition of the Welch estimate, not an engine error:
+#  1. the engine PSD equals scipy.signal.welch with the same window, segment,
+#     hop and FFT size (independent implementation);
+#  2. ∫S df equals, exactly, the average over segments of Σ w²x² / Σ w²
+#     (window-weighted segment power; Parseval, minus the trapezoid's half
+#     end bins), so the 20.8 % is that weighted power vs the plain mean;
+#  3. on a stationary stimulus (long white noise) the same estimator agrees
+#     with the time power within a few percent.
+def _scipy_welch(x, fs, seg, res):
+    from scipy.signal import welch
+    from academic_core.domain.signals.windows import WindowKind, get_window_samples
+    w = np.asarray(get_window_samples(kind=WindowKind.HANN, L=seg, symmetric=True))
+    hop = max(1, int(round(seg * 0.5)))
+    n_fft = len(res.freqs_hz) * 2 - 2
+    f, p = welch(x, fs=fs, window=w, nperseg=seg, noverlap=seg - hop, nfft=n_fft,
+                 detrend=False, return_onesided=True, scaling="density")
+    return w, hop, n_fft, f, p
+
+
+def _weighted_segment_power(x, w, hop):
+    seg = len(w)
+    starts = range(0, len(x) - seg + 1, hop)
+    return float(np.mean([np.sum((w * x[s:s + seg]) ** 2) / np.sum(w ** 2) for s in starts]))
+
+
+@pytest.mark.parametrize("delay,plen", [(35, 16), (0, 4), (120, 64), (200, 128)])
+def test_radar_welch_gap_is_the_window_weighting_not_an_engine_error(panel, delay, plen):
+    svc = run(panel, "_run_radar_detection", spin_delay=delay, spin_pulse_len=plen)
+    ((a, k, psd),) = svc.of("estimate_psd_welch")
+    x = np.asarray(a[0].values, dtype=float)
+    seg = k.get("segment_length", psd.segment_length)
+    w, hop, n_fft, f, p = _scipy_welch(x, psd.fm_hz, seg, psd)
+    assert np.allclose(psd.freqs_hz, f, rtol=1e-12)
+    assert np.allclose(psd.psd_v2_per_hz, p, rtol=1e-9, atol=1e-15 * max(p))
+    df = psd.fm_hz / n_fft
+    rect = float(np.sum(p) * df)
+    trap = rect - 0.5 * (p[0] + p[-1]) * df
+    assert psd.integrated_power == pytest.approx(trap, rel=1e-9)
+    # Parseval: the rectangle sum is the window-weighted segment power.
+    assert rect == pytest.approx(_weighted_segment_power(x, w, hop), rel=1e-9)
+    assert psd.time_domain_power == pytest.approx(float(np.mean(x ** 2)), rel=1e-12)
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_welch_matches_time_power_on_a_stationary_stimulus(seed):
+    from academic_core.application.signals_service import SignalsService
+    from academic_core.domain.signals.model import Axis, Signal, SignalKind
+    rng = np.random.default_rng(seed)
+    x = rng.standard_normal(1 << 15)
+    sig = Signal(kind=SignalKind.DIGITAL, axis=Axis(origin=0.0, step=1e-3, count=len(x), unit="s"),
+                 values=tuple(float(v) for v in x), fm=1000.0)
+    res = SignalsService().estimate_psd_welch(sig, segment_length=32)
+    assert res.num_segments > 1000
+    assert res.power_discrepancy_percent < 5.0

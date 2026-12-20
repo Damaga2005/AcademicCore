@@ -56,13 +56,22 @@ desplazamiento inyectado, la cota de Gabor 1/(4π), una DFT de numpy, SciPy (`er
   medidos cumplen δp y δa. El diseño falla de forma explícita si la ventana no alcanza αa (por
   ejemplo, Hamming con 80 dB). Lo comprueban `tests/test_signals_fir_window_template.py` (rejilla
   FFT independiente, minimalidad L − 2, β de Kaiser contra SciPy) y la prueba de resultados.
+  Desde la quinta pasada hay además un oráculo diferencial con scipy: coeficientes iguales a
+  `firwin`, y longitud inicial y β iguales a `kaiserord`.
   **Sin validación regla 11:** el catálogo no tiene ningún ejercicio oficial resuelto por el
-  método de ventanas.
+  método de ventanas, y la búsqueda en fuentes públicas tampoco dio uno con solución numérica
+  oficial.
 - **Observación A (para el docente).** El estímulo del radar es un registro corto, casi todo
   ceros, con un eco breve. Con segmentos de medio registro, la potencia integrada de la PSD de
   Welch difiere un 20,8 % de la potencia temporal (el motor lo informa como
-  `power_discrepancy_percent`). Es el sesgo esperable de Welch sobre una señal no estacionaria.
-  Queda a criterio docente si la lección debe mostrarlo, explicarlo o evitarlo con otro estímulo.
+  `power_discrepancy_percent`). Ya está demostrado que no es un error del motor
+  (`test_radar_welch_gap_is_the_window_weighting_not_an_engine_error`, 4 estímulos):
+  - la PSD es igual a `scipy.signal.welch` con los mismos parámetros;
+  - ∫S df es exactamente la potencia de los segmentos ponderada por la ventana de Hann;
+  - con una señal estacionaria (ruido blanco largo) la discrepancia baja de 5 %
+    (`test_welch_matches_time_power_on_a_stationary_stimulus`).
+
+  El 20,8 % es, por tanto, la definición del estimador aplicada a un eco breve. Queda a criterio docente si la lección debe mostrarlo, explicarlo o evitarlo con otro estímulo.
 - **Observación B.** Con los valores por defecto, 1 de las 8192 muestras del AR(1) queda fuera de
   ±4σ; para una gaussiana se esperan 0,5. No es un defecto.
 

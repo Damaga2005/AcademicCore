@@ -255,9 +255,11 @@ def clamp(value: float, lo: float, hi: float) -> float:
 
 
 def nice_ticks(lo: float, hi: float, target: int = 5) -> list:
-    """Round tick values (1/2/5·10^k steps) inside [lo, hi]; at least the ends.
+    """Round tick values (1, 2, 2.5 or 5 ·10^k steps) inside [lo, hi].
 
-    Degenerate or non-finite ranges return the finite endpoints only.
+    The step is the smallest of those ≥ (hi − lo)/target, so a finite range
+    gets at least ⌊target/2⌋ ticks (and at least one). Degenerate or
+    non-finite ranges return the finite endpoints only.
     """
     if not (is_finite(lo) and is_finite(hi)):
         return [v for v in (lo, hi) if is_finite(v)]

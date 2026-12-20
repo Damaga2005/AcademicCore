@@ -151,7 +151,14 @@ Residuales cerrados el 2026-12-20 (cuarta pasada), detalle en SIGNALS_UI_TABS.md
 - **Cobertura de valores: exhaustiva en un alcance finito declarado.** Combinaciones discretas completas (160), cada entero (441, salvo `spin_trs_syms`: 199 de 1901) y pares de clases frontera para los 56 reales.
 - **Adecuación de estímulos: fenómeno comprobado; firma docente pendiente.** Las 21 expresiones EN tienen una comprobación de resultado en la salida del motor (SIGNALS_STIMULUS_REVIEW.md). La revisión encontró y corrigió que el FIR de Hamming de la pestaña de filtros no cumplía su plantilla (L de Parks-McClellan = 15, −15,6 dB frente a 40 dB). Ahora usa `design_fir_window_for_template`, con oráculos independientes. **Sin validación regla 11**: no hay ningún ejercicio oficial de diseño por ventanas en el catálogo.
 
-Sin residuales de implementación abiertos. Siguen sin establecer: la revisión visual de los informes por un usuario humano (SIGNALS_UI_TABS.md §5) y la firma docente de SIGNALS_STIMULUS_REVIEW.md.
+Residuales cerrados el 2026-12-20 (quinta pasada), detalle en SIGNALS_UI_TABS.md §3:
+- **Geometría: los 23 widgets vértice a vértice.** Los 11 que tenían casos fijos (XYCurve, BER, ojo, polos y ceros, Smith, DTMF, balance de enlace, FDM, muestreo, espectrograma por celda y espectro de audio contra numpy) tienen 6 conjuntos sembrados. El recorte se comprueba en ráster con datos fuera de rango. **Defecto corregido:** la cascada BER pintaba BER < 10⁻⁸ fuera del marco y del widget.
+- **Valores D: propiedades aleatorizadas** por grupo de punto de salida (300 entradas sembradas por propiedad). Se corrigió el docstring de `nice_ticks`, que no describía los pasos de 2,5 ni el número mínimo de marcas.
+- **Cobertura de valores:** `spin_trs_syms` completo (1901), los 8 reales con ≤ 300 valores completos (1009) y ternas de clases frontera (3-way, 3543 ejecuciones).
+- **Welch del radar:** el 20,8 % queda demostrado como ponderación de la ventana (PSD = scipy.welch; ∫S df = potencia ponderada de los segmentos; control estacionario < 5 %).
+- **FIR por ventanas:** oráculo diferencial con scipy (`firwin`, `kaiserord`). Sigue **sin regla 11**: se buscaron ejercicios oficiales resueltos de diseño por ventanas en los 46 PDF del curso, en GATE 2026 EC y en hojas públicas (EPFL hw8_r, UiO IN3190 week13), y ninguno trae una solución numérica oficial.
+
+Sin residuales de implementación abiertos. Siguen sin establecer: la revisión visual de los informes por un usuario humano (SIGNALS_UI_TABS.md §5), la firma docente de SIGNALS_STIMULUS_REVIEW.md y la validación regla 11 del FIR por ventanas (sin fuente oficial).
 
 ### SIG-GAP-04 — Corpus académico y oráculos
 

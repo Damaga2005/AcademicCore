@@ -325,16 +325,79 @@ geométrico, y los 18 exportadores SVG se llaman desde alguna prueba.
   de filtros no cumplía su plantilla (−15,6 dB frente a 40 dB). Ahora usa
   `design_fir_window_for_template`, que falla de forma explícita si la ventana no alcanza αa.
 
+**Quinta pasada (2026-12-20).**
+
+- **Geometría de los 23 widgets, vértice a vértice** (`tests/test_signals_widget_random_inversion.py`,
+  223 casos). Se añaden los 11 widgets que solo tenían casos fijos, con 6 conjuntos sembrados
+  cada uno:
+  - XYCurve (lineal y logarítmico), cascada BER (curva y puntos Monte Carlo) y diagrama de ojo
+    (cada vértice de cada traza; el eje temporal se lee de las etiquetas «±Tb/2»);
+  - polos y ceros, y Smith (Γ, admitancia −Γ, círculo de ROE, barrido y trayectoria de
+    adaptación). Se pintan a 800×800 para que un píxel sea una fracción pequeña de |z|;
+  - DTMF (todas las barras y el umbral con una sola constante), balance de enlace (cada nivel,
+    suelo de ruido y sensibilidad) y FDM (vértices y bordes de solape contra intersecciones
+    calculadas aparte);
+  - espectro de muestreo, contra las réplicas del motor y la curva ZOH |sinc|;
+  - espectrograma: cada celda de la imagen embebida tiene el color del viridis de matplotlib, y
+    los bordes de la imagen caen en los bordes de celda;
+  - espectro de audio, cada vértice contra un espectro numpy independiente.
+
+  Donde el widget recorta, cada vértice se invierte igualmente: el SVG conserva las coordenadas
+  sin recortar, y un vértice fuera del marco debe corresponder a un dato fuera del eje.
+- **Recorte comprobado en ráster.** `test_off_range_data_is_not_painted_outside_the_plot` pinta
+  en QImage, donde Qt sí aplica el recorte, con datos fuera de rango en cuatro widgets (BER,
+  espectro de audio, XYCurve con zoom y espectro de muestreo). Ningún píxel del color de datos
+  puede caer fuera del marco; el texto no se pinta, para que no haya píxeles que excusar.
+  - **Defecto encontrado y corregido:** la cascada BER pintaba BER < 10⁻⁸ bajo el marco e
+    incluso fuera del widget (y = 385 con un alto de 300). Es el caso de BPSK por encima de unos
+    12 dB. Ahora recorta curvas, punto de operación y puntos Monte Carlo al área del gráfico.
+- **Valores D, propiedades aleatorizadas** (`tests/test_signals_handoff_properties.py`, 33
+  casos, 300 entradas sembradas por propiedad). Cubre:
+  - zoom y desplazamiento (lineal y en décadas), con ida y vuelta;
+  - interpolación del cursor contra `numpy.interp`, en cada muestra, y devolviendo None junto a
+    un NaN; Δx y Δy;
+  - `nice_ticks`, la rejilla SNR y el zoom de la lupa;
+  - réplicas del muestreo contra una enumeración por fuerza bruta;
+  - tablas de valores con datos aleatorios;
+  - arrastre de polos a 16 destinos aleatorios con QTest.
+
+  El docstring de `nice_ticks` decía «1/2/5» y «al menos los extremos». En realidad usa también
+  pasos de 2,5 y da al menos ⌊objetivo/2⌋ marcas. El docstring se ha corregido.
+- **Dominios de valores** (`tests/test_signals_ui_value_domains.py`):
+  - `spin_trs_syms` se recorre entero (1901 valores);
+  - los 8 controles reales con ≤ 300 valores representables se recorren enteros (1009
+    ejecuciones);
+  - las clases frontera pasan de pares a **3-way**: cada terna de representantes de tres
+    entradas se ejecuta al menos una vez (3543 ejecuciones, con un generador verificado contra la
+    lista completa de ternas).
+- **FIR por ventanas.** No hay ejercicio oficial con solución, así que no hay validación de regla
+  11. Se añade un oráculo diferencial con scipy: los coeficientes son iguales a los de `firwin`
+  (5 ventanas × LP/HP × 5 longitudes, error < 1e-12), y la longitud inicial y la β de Kaiser son
+  iguales a las de `kaiserord`. El docstring anterior afirmaba la comparación con `firwin` sin
+  que hubiera prueba; ahora la hay.
+- **Welch del radar (20,8 %).** Ya no es un supuesto, está demostrado. La PSD del motor es igual
+  a `scipy.signal.welch` con los mismos parámetros. ∫S df es exactamente la potencia de los
+  segmentos ponderada por la ventana (Parseval, menos la mitad de los bins extremos del
+  trapecio). En una señal estacionaria el mismo estimador coincide con la potencia temporal
+  (< 5 %).
+
 **Límites.**
 
-- La inversión vértice a vértice cubre 12 widgets de datos con 6 conjuntos aleatorios cada uno.
-  Son muestras, no todas las entradas. Los otros 11 tienen prueba de inversión por etiquetas en
-  casos fijos o solo el invariante de maquetación.
-- En los widgets que recortan se comprueba la región de recorte, no cada vértice.
-- La revisión D es por punto de salida (38); cada prueba citada cubre las entradas que usa.
-- Los dominios son exhaustivos solo dentro del alcance finito indicado (combinaciones discretas
-  con los controles reales en su valor por defecto; cada entero por separado). Los reales tienen
-  cobertura por clases y pares, no por valor.
+- La inversión vértice a vértice usa 6 conjuntos aleatorios por widget: es una muestra, no todas
+  las entradas. La tolerancia es un píxel.
+- El recorte en ráster se comprueba en 4 widgets con datos fuera de rango. En el resto de los
+  widgets que recortan, la prueba de vértices muestra que el dato del vértice es correcto, y la
+  prueba de maquetación que la región de recorte queda dentro del widget.
+- Las propiedades D son muestras sembradas (300 por propiedad). Los puntos de salida de estilo o
+  de rutas de archivo (iconos, caché de glifos, color de serie) conservan solo su prueba citada.
+- Los dominios son exhaustivos solo dentro del alcance finito indicado:
+  - combinaciones discretas con los controles numéricos en su valor por defecto;
+  - cada entero por separado, `spin_trs_syms` incluido;
+  - los 8 reales pequeños por separado.
+
+  Los otros 48 reales, unos 71,6 millones de valores, tienen solo cobertura por clases en ternas.
+  No queda excluido un fallo que dependa de un real que no sea representante, o de cuatro o más
+  valores combinados.
 - La adecuación docente de los estímulos está pendiente de firma (SIGNALS_STIMULUS_REVIEW.md).
 
 ## 4. Recuentos históricos

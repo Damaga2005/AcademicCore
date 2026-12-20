@@ -112,3 +112,38 @@ def test_default_tab_template_now_meets_and_the_pm_length_did_not():
     assert s_lvl > t.delta_a  # -15.6 dB against -40 dB
     new = S.design_fir_window_for_template(t, WindowKind.HAMMING)
     assert new.design.length_L == 33 and new.meets_template
+
+
+# Differential oracle (NOT rule 11: no official solved window-method exercise
+# exists in the course catalogue or the sources searched; see
+# docs/labs/SIGNALS_PENDING_GAPS.md). scipy is an independent implementation.
+FIRWIN_NAMES = [(WindowKind.RECTANGULAR, "boxcar"), (WindowKind.HANN, "hann"),
+                (WindowKind.HAMMING, "hamming"), (WindowKind.BLACKMAN, "blackman"),
+                (WindowKind.KAISER, None)]
+
+
+@pytest.mark.parametrize("win,name", FIRWIN_NAMES)
+@pytest.mark.parametrize("ftype", [FilterType.LOWPASS, FilterType.HIGHPASS])
+@pytest.mark.parametrize("L,fc", [(3, 0.1), (15, 0.2), (33, 0.2), (61, 0.37), (101, 0.05)])
+def test_windowed_taps_match_scipy_firwin(win, name, ftype, L, fc):
+    from scipy.signal import firwin
+    beta = 5.65
+    ref = firwin(L, 2.0 * fc, window=("kaiser", beta) if name is None else name,
+                 scale=False, pass_zero=(ftype == FilterType.LOWPASS))
+    b = np.asarray(design_fir_window(fc, L, win, ftype, beta).b_coefficients)
+    assert np.max(np.abs(b - ref)) < 1e-12
+
+
+@pytest.mark.parametrize("fp,fa,ap,aa", [(0.1, 0.2, 1.0, 70.0), (0.15, 0.25, 0.5, 40.0),
+                                         (0.2, 0.23, 0.2, 50.0), (0.1, 0.12, 0.1, 80.0),
+                                         (0.3, 0.2, 0.5, 45.0)])
+def test_kaiser_start_length_and_beta_match_scipy_kaiserord(fp, fa, ap, aa):
+    from scipy.signal import kaiserord
+    kind = FilterType.HIGHPASS if fp > fa else FilterType.LOWPASS
+    t = tmpl(fp, fa, ap, aa, kind)
+    need = -20.0 * math.log10(min(t.delta_p, t.delta_a))
+    N, beta = kaiserord(need, 2.0 * abs(fa - fp))
+    r = design_fir_window_for_template(t, WindowKind.KAISER)
+    assert r.start_length == (N if N % 2 else N + 1)
+    assert r.beta == pytest.approx(beta, rel=1e-12)
+    assert r.design.length_L >= r.start_length and r.meets_template

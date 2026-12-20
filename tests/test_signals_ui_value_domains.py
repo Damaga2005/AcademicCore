@@ -1,5 +1,5 @@
-"""SIG-GAP-03 (2026-12-20, fourth pass): value coverage of the SignalsLab
-primary actions, by input domain.
+"""SIG-GAP-03 (2026-12-20, fourth and fifth passes): value coverage of the
+SignalsLab primary actions, by input domain.
 
 test_signals_ui_value_audit.py sweeps every primary action (``_run_*``) at
 its minimum, its maximum and three seeded random points. This file states
@@ -10,30 +10,33 @@ classes:
    of the values of the combo boxes and check boxes it reads (160 runs over
    the 21 actions), with the spin boxes at their defaults.
 2. Integer spin boxes, exhaustive one at a time. Every value of every integer
-   spin box an action reads, the other inputs at their defaults (441 runs).
-   Exception, stated and pinned: ``spin_trs_syms`` (100..2000, 1901 values,
-   about 0.1 s per run) is run on its first and last 64 values and on every
-   multiple of 25 in between (199 values), not on all 1901.
-3. Real-valued spin boxes, by classes. They hold 10^d·(max-min)+1 values each,
-   so they are not enumerated. Each one is split into boundary classes: min,
-   min+step, default, midpoint, max-step, max. A pairwise covering array over
-   all the inputs of the action, with combos and check boxes at all their
-   values and integer spin boxes at {min, default, max}, runs every pair of
-   class representatives of two inputs at least once. The array is built
-   greedily and checked against the full list of pairs before it runs.
+   spin box an action reads, the other inputs at their defaults: 441 values
+   of the small ones plus all 1901 values of ``spin_trs_syms`` (100..2000).
+2b. Real spin boxes with at most ``REAL_ENUM_MAX`` (300) representable values
+   (min + k·10^-decimals), exhaustive one at a time: 8 inputs, 1009 runs.
+3. Every real spin box, by classes. The larger ones hold up to 2·10^7 values
+   each (71.6 million over the 56 real inputs), so they are not enumerated.
+   Each one is split into boundary classes: min, min+step, default,
+   midpoint, max-step, max. A 3-way covering array over all the inputs of the
+   action, with combos and check boxes at all their values and integer spin
+   boxes at {min, default, max}, runs every triple (hence every pair) of
+   class representatives of three inputs at least once (3543 runs). The
+   array is built greedily and checked against the full list of triples
+   before it runs.
 
 The invariants checked on every run are those of the value audit: no
 uncaught exception, no traceback in any report text, the run-time types of
 the U/I arithmetic categories, and the EN stimulus intents.
 
-What this does not establish: (1) and (2) are exhaustive inside the stated
-finite domain (the discrete choices with spin boxes at their defaults, and
-each integer spin box with the rest at their defaults). They do not cover
-the joint product of every input. (3) is class coverage: a fault that needs
-a real value that is not a class representative, or a combination of three
-or more specific values, is not excluded. The checks are freedom from
-failure and the stated invariants; the meaning of the outputs is covered by
-the engine and rule-11 suites.
+What this does not establish: (1), (2) and (2b) are exhaustive inside the
+stated finite domain (one input varied, the rest at their defaults, or the
+discrete product with the spins at their defaults). They do not cover the
+joint product of every input. (3) is class coverage: a fault that needs a
+real value that is not a class representative (in the 48 real inputs with
+more than 300 values), or a combination of four or more specific values, is
+not excluded. The checks are freedom from failure and the stated
+invariants; the meaning of the outputs is covered by the engine and rule-11
+suites.
 """
 from __future__ import annotations
 
@@ -60,11 +63,9 @@ VA = _load("_value_audit_d", "test_signals_ui_value_audit.py")
 CAT = VA.CAT
 isolated_theme = VA.isolated_theme  # pytest fixture
 
-#: integer spin boxes too costly to enumerate in full: name -> values run
-STRATIFIED_INT = {
-    "spin_trs_syms": lambda lo, hi: sorted(set(range(lo, lo + 64)) | set(range(hi - 63, hi + 1))
-                                           | {v for v in range(lo, hi + 1) if v % 25 == 0}),
-}
+#: real spin boxes with at most this many representable values are enumerated
+#: in full (one at a time); the larger ones are covered by classes only
+REAL_ENUM_MAX = 300
 
 
 @pytest.fixture(scope="module")
@@ -224,63 +225,113 @@ def test_integer_spins_every_value(qapp, isolated_theme, monkeypatch, tmp_path):
     for action in sorted(h.actions):
         for n, w in h.inputs(action).items():
             if _kind(w) == "int":
-                lo, hi = w.minimum(), w.maximum()
-                plan[(action, n)] = STRATIFIED_INT[n](lo, hi) if n in STRATIFIED_INT else list(range(lo, hi + 1))
+                plan[(action, n)] = list(range(w.minimum(), w.maximum() + 1))
     for (action, n), vals in plan.items():
         for v in vals:
             h.run(action, {n: v})
-    exhaustive = sum(len(v) for (a, n), v in plan.items() if n not in STRATIFIED_INT)
-    assert exhaustive == 441 and h.runs == 441 + 199
-    assert set(n for _a, n in plan) >= set(STRATIFIED_INT)
+    # 441 values of the small integer spins + all 1901 of spin_trs_syms (100..2000)
+    assert sum(len(v) for v in plan.values()) == h.runs == 441 + 1901
+    assert any(n == "spin_trs_syms" for _a, n in plan)
+    h.finish()
+
+
+# --- 2b. small real spin boxes: every representable value, one at a time -------
+
+def real_values(w):
+    """Every value a QDoubleSpinBox can hold: min + k·10^-decimals."""
+    q = 10 ** -w.decimals()
+    count = round((w.maximum() - w.minimum()) / q) + 1
+    return [round(w.minimum() + k * q, w.decimals()) for k in range(count)]
+
+
+def test_small_real_spins_every_value(qapp, isolated_theme, monkeypatch, tmp_path):
+    h = Harness(qapp, monkeypatch, tmp_path)
+    plan, large = {}, set()
+    for action in sorted(h.actions):
+        for n, w in h.inputs(action).items():
+            if _kind(w) == "real":
+                vals = real_values(w)
+                assert vals[0] == w.minimum() and abs(vals[-1] - w.maximum()) < 1e-9
+                if len(vals) <= REAL_ENUM_MAX:
+                    plan[(action, n)] = vals
+                else:
+                    large.add((action, n))
+    for (action, n), vals in plan.items():
+        for v in vals:
+            h.run(action, {n: v})
+    names = sorted({n for _a, n in plan})
+    assert names == ["spin_fa", "spin_fp", "spin_stoch_a", "spin_stoch_sigma", "spin_sync_cfo", "spin_trs_alpha",
+                     "spin_trs_vf", "spin_wiener_mu"]
+    assert h.runs == sum(len(v) for v in plan.values()) == 1009
+    assert len(plan) + len(large) == 56  # every real input of every action is in one of the two groups
     h.finish()
 
 
 # --- 3. real spin boxes: pairwise coverage of boundary classes ----------------
 
-def all_pairs(axes):
-    """Every pair (i, a), (j, b), i < j, of values of two different axes."""
-    return {((i, a), (j, b)) for i, j in itertools.combinations(range(len(axes)), 2)
-            for a in range(len(axes[i])) for b in range(len(axes[j]))}
+def all_tuples(axes, t):
+    """Every t-tuple ((i1, a1), ..., (it, at)), i1 < ... < it, of values of t different axes."""
+    return {tuple(zip(c, v)) for c in itertools.combinations(range(len(axes)), t)
+            for v in itertools.product(*(range(len(axes[i])) for i in c))}
 
 
-def pairs_of(row):
-    return {((i, row[i]), (j, row[j])) for i, j in itertools.combinations(range(len(row)), 2)}
+def tuples_of(row, t):
+    return {tuple((i, row[i]) for i in c) for c in itertools.combinations(range(len(row)), t)}
 
 
-def pairwise_rows(axes):
-    """Greedy covering array: rows of value indices covering ``all_pairs``."""
-    if len(axes) < 2:
-        return [(a,) for a in range(len(axes[0]))] if axes else []
-    todo = all_pairs(axes)
+def covering_rows(axes, t):
+    """Greedy t-way covering array: rows of value indices covering ``all_tuples(axes, t)``.
+    With fewer than t axes it is their full product."""
+    if len(axes) < t:
+        return list(itertools.product(*(range(len(a)) for a in axes)))
+    todo = all_tuples(axes, t)
     rows = []
     while todo:
-        (i, a), (j, b) = min(todo)
         row = [None] * len(axes)
-        row[i], row[j] = a, b
+        for i, a in min(todo):
+            row[i] = a
         for k in range(len(axes)):
-            if row[k] is None:
-                row[k] = max(range(len(axes[k])), key=lambda v: sum(
-                    ((min(k, m), v if k < m else row[m]), (max(k, m), row[m] if k < m else v)) in todo
-                    for m in range(len(axes)) if row[m] is not None and m != k))
+            if row[k] is not None:
+                continue
+            fixed = [m for m in range(len(axes)) if row[m] is not None]
+
+            def gain(v):
+                row[k] = v
+                return sum(tuple((m, row[m]) for m in sorted(c + (k,))) in todo
+                           for c in itertools.combinations(fixed, t - 1))
+            row[k] = max(range(len(axes[k])), key=gain)
         rows.append(tuple(row))
-        todo -= pairs_of(row)
+        todo -= tuples_of(row, t)
     return rows
 
 
-def test_pairwise_generator_covers_every_pair_and_the_check_detects_a_gap():
-    axes = [[0, 1, 2], [0, 1], [0, 1, 2, 3], [0, 1, 2, 3, 4, 5]]
-    rows = pairwise_rows(axes)
-    covered = set().union(*(pairs_of(r) for r in rows))
-    assert covered == all_pairs(axes)
-    assert len(rows) < math.prod(len(a) for a in axes)  # a real reduction from 144
-    assert len(rows) >= 6 * 4  # lower bound: the two largest axes
-    covered_minus = set().union(*(pairs_of(r) for r in rows[:-1]))
-    assert covered_minus != all_pairs(axes)  # dropping a row leaves a pair uncovered
+def all_pairs(axes):
+    return all_tuples(axes, 2)
 
 
-def test_real_inputs_pairwise_over_boundary_classes(qapp, isolated_theme, monkeypatch, tmp_path):
+def pairs_of(row):
+    return tuples_of(row, 2)
+
+
+@pytest.mark.parametrize("t", [2, 3])
+def test_covering_generator_covers_every_tuple_and_the_check_detects_a_gap(t):
+    axes = [[0, 1, 2], [0, 1], [0, 1, 2, 3], [0, 1, 2, 3, 4, 5], [0, 1, 2]]
+    rows = covering_rows(axes, t)
+    covered = set().union(*(tuples_of(r, t) for r in rows))
+    assert covered == all_tuples(axes, t)
+    assert len(rows) < math.prod(len(a) for a in axes)  # a real reduction from 432
+    big = sorted((len(a) for a in axes), reverse=True)[:t]
+    assert len(rows) >= math.prod(big)  # lower bound: the t largest axes
+    assert set().union(*(tuples_of(r, t) for r in rows[:-1])) != all_tuples(axes, t)  # every row is needed
+    # t-way coverage implies (t-1)-way coverage
+    assert set().union(*(tuples_of(r, t - 1) for r in rows)) == all_tuples(axes, t - 1)
+
+
+def test_real_inputs_three_way_over_boundary_classes(qapp, isolated_theme, monkeypatch, tmp_path):
+    """Every triple of class representatives of three different inputs of an
+    action (and so every pair) runs at least once."""
     h = Harness(qapp, monkeypatch, tmp_path)
-    n_rows = n_pairs = n_real = 0
+    n_rows = n_triples = n_real = 0
     for action in sorted(h.actions):
         ins = h.inputs(action)
         names, axes = [], []
@@ -301,12 +352,17 @@ def test_real_inputs_pairwise_over_boundary_classes(qapp, isolated_theme, monkey
         if not axes:
             h.run(action, {})
             continue
-        rows = pairwise_rows([list(range(len(a))) for a in axes])
-        assert set().union(*(pairs_of(r) for r in rows)) == all_pairs(axes) if len(axes) > 1 else True
-        n_pairs += len(all_pairs(axes)) if len(axes) > 1 else 0
+        idx = [list(range(len(a))) for a in axes]
+        rows = covering_rows(idx, 3)
+        if len(axes) >= 3:
+            assert set().union(*(tuples_of(r, 3) for r in rows)) == all_tuples(idx, 3)
+            n_triples += len(all_tuples(idx, 3))
+        else:
+            assert sorted(rows) == sorted(itertools.product(*idx))  # full product
         for r in rows:
             h.run(action, {n: axes[i][r[i]] for i, n in enumerate(names)})
             n_rows += 1
     assert n_real == 56
-    assert n_rows > 0 and n_pairs > 0
+    assert n_rows == 3545 - 2  # the two actions without inputs run once each, outside the arrays
+    assert n_triples > 0
     h.finish()
