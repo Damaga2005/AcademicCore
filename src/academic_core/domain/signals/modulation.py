@@ -343,3 +343,52 @@ def tdm_demultiplex(mux: Sequence[float], n_channels: int, samples_per_channel: 
         for ch in range(n_channels):
             channels[ch].append(float(mux[frame * n_channels + ch]))
     return channels
+
+
+# moved from ui/fdm_spectrum_plots.py on 2026-12-19 (SIG-GAP-03)
+def fdm_band_layout(channels):
+    """Occupied bands and pairwise overlaps for the FDM renderers.
+
+    ``channels`` are ``(name, f_c, B, ...)`` with B the one-sided message
+    bandwidth; bands come from
+    :func:`fdm_occupied_band` so the plot always
+    agrees with :func:`check_fdm_spectral_overlap`. Returns
+    ``(bands, overlaps)`` with ``bands = [(name, lo, hi, f_c)]`` and
+    ``overlaps = [(lo, hi)]`` for every intersecting pair (all pairs, not
+    only adjacent ones). Non-finite or non-positive B entries are skipped.
+    """
+    bands = []
+    for ch in channels:
+        name, fc, bw = ch[0], ch[1], ch[2]
+        if not (_finite(fc) and _finite(bw)) or bw <= 0:
+            continue
+        lo, hi = fdm_occupied_band(float(fc), float(bw))
+        bands.append((str(name), lo, hi, float(fc)))
+    overlaps = []
+    for a in range(len(bands)):
+        for b in range(a + 1, len(bands)):
+            lo = max(bands[a][1], bands[b][1])
+            hi = min(bands[a][2], bands[b][2])
+            if hi > lo:
+                overlaps.append((lo, hi))
+    return bands, overlaps
+
+
+def _finite(value) -> bool:
+    try:
+        return math.isfinite(float(value))
+    except (TypeError, ValueError):
+        return False
+
+
+def fdm_evaluation_rate_hz(channels, oversampling: float = 1.25) -> float:
+    """Sampling rate at which an FDM plan is checked so that only the band
+    overlaps decide the verdict: ``oversampling`` × 2·max(f_c + B) (above the
+    Nyquist rate of the highest occupied frequency). 2026-12-20, SIG-GAP-03:
+    the FDM tab computed 2.5·max(f_c + B) itself."""
+    tops = [float(c.carrier_hz) + float(c.bandwidth_hz) for c in channels]
+    if not tops or not all(math.isfinite(t) for t in tops) or max(tops) <= 0.0:
+        raise ValueError("need channels with finite f_c + B > 0")
+    if not (math.isfinite(oversampling) and oversampling > 1.0):
+        raise ValueError("oversampling must be > 1")
+    return oversampling * 2.0 * max(tops)

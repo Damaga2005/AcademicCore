@@ -214,11 +214,14 @@ def test_single_stub_shunt_open_and_series():
 
 
 def test_single_stub_already_matched():
-    """Verify load equal to Z0 returns trivial match."""
+    """Verify load equal to Z0 returns trivial match: a stub that adds nothing.
+    Default topology is a shunt short stub, which adds zero susceptance at
+    lambda/4 (2026-12-20: this test expected length 0, a short circuit across
+    the line; see test_signals_ui_dataflow_audit::test_matched_load_stub_adds_nothing)."""
     rep = solve_single_stub_matching(complex(50.0, 0.0), z0=50.0)
     assert len(rep.solutions) == 1
     assert rep.solutions[0].distance_lambda == 0.0
-    assert rep.solutions[0].stub_length_lambda == 0.0
+    assert rep.solutions[0].stub_length_lambda == 0.25
     assert rep.vswr_unmatched == 1.0
 
 

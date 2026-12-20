@@ -14,7 +14,7 @@ from PySide6.QtWidgets import QWidget
 from academic_core.ui.theme import live as _C
 from academic_core.ui.signals_plot_common import svg_portable
 from academic_core.ui.signals_plot_common import (  # svg_helpers_marker
-    _rgba, svg_text, is_finite, finite_values, finite_runs, svg_polylines, svg_clip_def,
+    _rgba, svg_text, finite_values, finite_runs, svg_polylines, svg_clip_def,
     clamp, nice_ticks, fmt_tick, svg_y_ticks, svg_x_ticks, svg_empty,
 )
 from academic_core.ui.theme import current_tokens
@@ -152,33 +152,11 @@ class FDMSpectrumPlotWidget(QWidget):
 
 
 def fdm_band_layout(channels):
-    """Occupied bands and pairwise overlaps for the FDM renderers.
+    """Compatibility shim: bands and overlaps are computed by the engine
+    (``modulation.fdm_band_layout`` via ``SignalsService``)."""
+    from academic_core.application.signals_service import SignalsService
 
-    ``channels`` are ``(name, f_c, B, ...)`` with B the one-sided message
-    bandwidth; bands come from the engine's
-    :func:`domain.signals.modulation.fdm_occupied_band` so the plot always
-    agrees with :func:`check_fdm_spectral_overlap`. Returns
-    ``(bands, overlaps)`` with ``bands = [(name, lo, hi, f_c)]`` and
-    ``overlaps = [(lo, hi)]`` for every intersecting pair (all pairs, not
-    only adjacent ones). Non-finite or non-positive B entries are skipped.
-    """
-    from academic_core.domain.signals.modulation import fdm_occupied_band
-
-    bands = []
-    for ch in channels:
-        name, fc, bw = ch[0], ch[1], ch[2]
-        if not (is_finite(fc) and is_finite(bw)) or bw <= 0:
-            continue
-        lo, hi = fdm_occupied_band(float(fc), float(bw))
-        bands.append((str(name), lo, hi, float(fc)))
-    overlaps = []
-    for a in range(len(bands)):
-        for b in range(a + 1, len(bands)):
-            lo = max(bands[a][1], bands[b][1])
-            hi = min(bands[a][2], bands[b][2])
-            if hi > lo:
-                overlaps.append((lo, hi))
-    return bands, overlaps
+    return SignalsService.fdm_band_layout(channels)
 
 
 def export_fdm_spectrum_svg(

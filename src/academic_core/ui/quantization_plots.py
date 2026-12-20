@@ -1,6 +1,5 @@
 """Widget de curva de cuantizacion ADC y su exportador SVG."""
 from __future__ import annotations
-import math
 from typing import Optional
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (
@@ -182,33 +181,11 @@ class QuantizationPlotWidget(QWidget):
 
 
 def quantizer_staircase(num_bits: int, v_max: float = 1.0, mid_tread: bool = True):
-    """Exact staircase of the engine's uniform quantizer on [−v_max, v_max].
+    """Compatibility shim: the staircase is computed by the engine
+    (``quantize.uniform_quantizer_staircase`` via ``SignalsService``)."""
+    from academic_core.application.signals_service import SignalsService
 
-    Returns ``(delta, steps)`` with ``steps = [(x_lo, x_hi, level), ...]``:
-    the decision interval and output level of every code, obtained by
-    asking :func:`domain.signals.quantize.uniform_quantize` for the level
-    at the centre of each interval (the renderer contains no quantizer
-    logic). Decision thresholds are the midpoints between consecutive
-    engine levels; the first/last interval extend to ∓∞ (overload), here
-    returned as ∓inf.
-    """
-    from academic_core.domain.signals.model import Axis, Signal, SignalKind
-    from academic_core.domain.signals.quantize import uniform_quantize
-
-    n_levels = 1 << int(num_bits)
-    delta = 2.0 * v_max / n_levels
-    offset = 0.0 if mid_tread else 0.5
-    probes = [-v_max + (k + offset) * delta for k in range(n_levels)]
-    sig = Signal(kind=SignalKind.DIGITAL, axis=Axis(origin=0.0, step=1.0, count=n_levels),
-                 values=tuple(probes), name="probe")
-    res = uniform_quantize(sig, num_bits, v_min=-v_max, v_max=v_max, mid_tread=mid_tread)
-    levels = sorted(set(res.quantized_signal.values))
-    steps = []
-    for j, lv in enumerate(levels):
-        lo = float("-inf") if j == 0 else 0.5 * (levels[j - 1] + lv)
-        hi = float("inf") if j == len(levels) - 1 else 0.5 * (lv + levels[j + 1])
-        steps.append((lo, hi, lv))
-    return delta, steps
+    return SignalsService.quantizer_staircase(num_bits, v_max, mid_tread)
 
 
 def export_quantization_svg(

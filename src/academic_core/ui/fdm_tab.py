@@ -84,7 +84,7 @@ class FdmTabMixin:
         c2 = FDMChannel(name="Canal 2", carrier_hz=self.spin_fc2.value() * 1000.0, bandwidth_hz=self.spin_b2.value() * 1000.0)
         c3 = FDMChannel(name="Canal 3", carrier_hz=self.spin_fc3.value() * 1000.0, bandwidth_hz=self.spin_b3.value() * 1000.0)
 
-        fm_eval = max(c1.carrier_hz + c1.bandwidth_hz, c2.carrier_hz + c2.bandwidth_hz, c3.carrier_hz + c3.bandwidth_hz) * 2.5
+        fm_eval = self.svc.fdm_evaluation_rate_hz([c1, c2, c3])
         report = self.svc.check_fdm_overlap([c1, c2, c3], fm_hz=fm_eval)
         has_overlap = not report.is_valid
 

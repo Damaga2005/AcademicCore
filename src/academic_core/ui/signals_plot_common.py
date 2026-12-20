@@ -189,6 +189,7 @@ def spectrogram_colormap(name: str):
 # data marks inside the plot area through an explicit clip path.
 
 import math as _math
+import re as _re
 from xml.sax.saxutils import escape as _xml_escape
 
 
@@ -332,7 +333,7 @@ def svg_empty(width: int, height: int, message: str = "Sin datos") -> str:
     )
 
 
-_RGBA_ATTR = __import__("re").compile(
+_RGBA_ATTR = _re.compile(
     r'(fill|stroke)="rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([0-9.eE+-]+)\s*\)"')
 
 

@@ -284,3 +284,59 @@ def dfs_synthesis(coeffs, periods: int = 1) -> Signal:
     out = tuple(v.real for v in vals) if all(abs(v.imag) <= tol for v in vals) else tuple(vals)
     return Signal(kind=SignalKind.DIGITAL, axis=Axis(origin=0.0, step=1.0, count=len(out), unit="samples"),
                   values=out, name="DFS synthesis")
+
+
+@dataclass(frozen=True)
+class AmplitudeSpectrumDBFS:
+    """Single-sided amplitude spectrum in dBFS of an audio buffer."""
+
+    freqs_hz: List[float]
+    mags_db: List[float]
+    peak_hz: float
+    nonfinite_count: int
+
+
+def single_sided_amplitude_dbfs(samples, sample_rate: float, window: WindowKind = WindowKind.HANN,
+                                max_len: int = 1024, floor_amplitude: float = 1e-6) -> AmplitudeSpectrumDBFS:
+    """Single-sided amplitude spectrum in dBFS of the first ``max_len`` samples.
+
+    DFT by :func:`compute_spectrum` with ``window``, corrected for the window's
+    coherent gain: A_k = 2|X[k]| / sum(w) (k = 0 and, for even N, k = N/2:
+    |X[k]| / sum(w)), so a full-scale on-bin sine reads 0 dBFS. Non-finite
+    samples are replaced by 0 and counted. Frequencies f_k = k·fs/N.
+    (2026-12-19, SIG-GAP-03: moved from ui/audio_spectrum_plots.py.)
+    """
+    fs = float(sample_rate)
+    if not math.isfinite(fs) or fs <= 0.0:
+        raise SignalsError(SignalsStatus.INVALID, "sample_rate must be finite and > 0")
+    n = min(len(samples), int(max_len))
+    if n < 2:
+        raise SignalsError(SignalsStatus.INVALID, "need at least 2 samples")
+
+    def ok(v) -> bool:
+        try:
+            return math.isfinite(float(v))
+        except (TypeError, ValueError):
+            return False
+
+    head = list(samples[:n])
+    x = [float(v) if ok(v) else 0.0 for v in head]
+    bad = sum(1 for v in head if not ok(v))
+    sig = Signal(kind=SignalKind.DIGITAL, axis=Axis(origin=0.0, step=1.0 / fs, count=n, unit="s"),
+                 values=tuple(x), fm=fs)
+    spec = compute_spectrum(sig, window=window)
+    gain = sum(get_window_samples(window, n)) or 1.0
+    half = n // 2
+    freqs: List[float] = []
+    mags: List[float] = []
+    best_db, best_f = -math.inf, 0.0
+    for k in range(half + 1):
+        edge = k == 0 or (n % 2 == 0 and k == half)
+        amp = spec.magnitudes[k] / gain * (1.0 if edge else 2.0)
+        db = 20.0 * math.log10(max(floor_amplitude, amp))
+        f = k * fs / n
+        freqs.append(f)
+        mags.append(db)
+        if db > best_db:
+            best_db, best_f = db, f
+    return AmplitudeSpectrumDBFS(freqs, mags, best_f, bad)

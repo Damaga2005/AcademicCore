@@ -1,6 +1,5 @@
 """Widgets de espectro de audio y barras de armonicos."""
 from __future__ import annotations
-import math
 from typing import List, Optional, Sequence, Tuple
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (
@@ -51,36 +50,14 @@ class AudioSpectrumPlotWidget(QWidget):
             self.update()
             return
 
-        # Engine DFT (spectrum.compute_spectrum) with a Hann window. Amplitude
-        # in dBFS, single-sided and corrected for the window's coherent gain:
-        # A_k = 2|X[k]| / sum(w) (k = 0 and k = N/2: |X[k]| / sum(w)), so a
-        # full-scale on-bin sine reads 0 dBFS. (SIG-GAP-01, 2026-12-18: the
-        # former in-widget Goertzel sampled 128 fractional bins at (k+0.5)
-        # and ignored the window gain: a 0.8 sine at 500 Hz read -77.7 dB.)
-        from academic_core.domain.signals.model import Axis, Signal, SignalKind
-        from academic_core.domain.signals.spectrum import compute_spectrum
-        from academic_core.domain.signals.windows import WindowKind, get_window_samples
+        # Single-sided dBFS spectrum computed by the engine
+        # (spectrum.single_sided_amplitude_dbfs via SignalsService, 2026-12-19,
+        # SIG-GAP-03: the normalisation used to live in this widget).
+        from academic_core.application.signals_service import SignalsService
 
-        window_len = min(n_samples, 1024)
-        x = [float(v) if is_finite(v) else 0.0 for v in samples[:window_len]]
-        self.nonfinite_count = sum(1 for v in samples[:window_len] if not is_finite(v))
-        sig = Signal(kind=SignalKind.DIGITAL, axis=Axis(origin=0.0, step=1.0 / self.sample_rate, count=window_len, unit="s"),
-                     values=tuple(x), fm=float(self.sample_rate))
-        spec = compute_spectrum(sig, window=WindowKind.HANN)
-        gain = sum(get_window_samples(WindowKind.HANN, window_len)) or 1.0
-        half = window_len // 2
-        freqs: List[float] = []
-        mags_db: List[float] = []
-        best_mag, best_f = -999.0, 0.0
-        for k in range(half + 1):
-            edge = k == 0 or (window_len % 2 == 0 and k == half)
-            amp = spec.magnitudes[k] / gain * (1.0 if edge else 2.0)
-            db = 20.0 * math.log10(max(1e-6, amp))
-            f = k * self.sample_rate / window_len
-            freqs.append(f)
-            mags_db.append(db)
-            if db > best_mag:
-                best_mag, best_f = db, f
+        res = SignalsService.audio_spectrum_dbfs(samples, self.sample_rate)
+        freqs, mags_db, best_f = res.freqs_hz, res.mags_db, res.peak_hz
+        self.nonfinite_count = res.nonfinite_count
 
         self.freqs = freqs
         self.mags_db = mags_db

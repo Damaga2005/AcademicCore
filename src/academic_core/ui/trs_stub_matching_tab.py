@@ -1,9 +1,14 @@
 """Pestana 10 (parte stubs): adaptacion con stubs, barrido y Touchstone."""
 
 from __future__ import annotations
+
+import html
+
 from PySide6.QtWidgets import (
     QFileDialog,
 )
+
+from academic_core.domain.signals.errors import SignalsError
 
 
 class TrsStubMatchingTabMixin:
@@ -207,13 +212,28 @@ class TrsStubMatchingTabMixin:
             f"Topology: {self.combo_trs_topology.currentText()} - {self.combo_trs_stub_term.currentText()}\n"
             f"Z_load = {self.spin_trs_rl.value():.1f} + j{self.spin_trs_xl.value():.1f} Ohm, Z0 = {self.spin_trs_z0.value():.1f} Ohm"
         )
-        s2p_text = self.svc.trs_rf_export_s2p(
-            sweep=self.last_s_sweep,
-            freq_unit="GHZ",
-            format_type="DB",
-            r_ref=self.spin_trs_z0.value(),
-            comment_header=header_notes,
-        )
+        # dB cannot represent an exactly null parameter: the writer refuses it,
+        # and the export falls back to real/imaginary instead of crashing
+        # (2026-12-20, SIG-GAP-03: the error was uncaught).
+        s2p_text, fmt_used, first_error = None, None, None
+        for fmt in ("DB", "RI"):
+            try:
+                s2p_text = self.svc.trs_rf_export_s2p(
+                    sweep=self.last_s_sweep,
+                    freq_unit="GHZ",
+                    format_type=fmt,
+                    r_ref=self.spin_trs_z0.value(),
+                    comment_header=header_notes,
+                )
+                fmt_used = fmt
+                break
+            except (SignalsError, ValueError) as exc:
+                first_error = first_error or exc
+        if s2p_text is None:
+            self.txt_trs_link_res.append(f"<p class='err'><b>No s'ha pogut exportar el Touchstone:</b> {html.escape(str(first_error))}</p>")
+            return
+        if fmt_used != "DB":
+            self.txt_trs_link_res.append(f"<p class='acc'>Format RI en lloc de dB: {html.escape(str(first_error))}</p>")
 
         with open(filename, "w", encoding="utf-8") as f:
             f.write(s2p_text)

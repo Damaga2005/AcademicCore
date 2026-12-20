@@ -220,14 +220,19 @@ def solve_single_stub_matching(
     mag_gamma = abs(gamma_l)
     vswr_unmatched = calculate_vswr(gamma_l)
 
-    # Edge case: already matched
+    # Edge case: already matched. No stub is needed, i.e. a stub that adds
+    # nothing: zero susceptance (shunt) or zero reactance (series). A shorted
+    # shunt stub or an open series stub does that at lambda/4, not at length 0
+    # (2026-12-20, SIG-GAP-03: length 0 was returned, which for a shunt short
+    # stub is a short circuit across the line).
     if mag_gamma < 1e-5:
+        l_none = 0.25 if (topology, stub_type) in (("shunt", "short"), ("series", "open")) else 0.0
         sol = StubSolution(
             solution_index=1,
             distance_lambda=0.0,
             distance_m=0.0,
-            stub_length_lambda=0.0,
-            stub_length_m=0.0,
+            stub_length_lambda=l_none,
+            stub_length_m=l_none * lam,
             stub_susceptance=0.0,
             transformed_admittance=complex(1.0, 0.0),
             matched_input_z=complex(z0, 0.0),

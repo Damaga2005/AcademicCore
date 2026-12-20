@@ -1904,6 +1904,30 @@ class SignalsService:
         return load_wav_file(path)
 
     @staticmethod
+    def audio_spectrum_dbfs(samples, sample_rate: float, max_len: int = 1024):
+        """Espectro de amplitud de una cara en dBFS (ventana de Hann)."""
+        from academic_core.domain.signals.spectrum import single_sided_amplitude_dbfs
+        return single_sided_amplitude_dbfs(samples, sample_rate, max_len=max_len)
+
+    @staticmethod
+    def fdm_evaluation_rate_hz(channels, oversampling: float = 1.25) -> float:
+        """Frecuencia de evaluación de un plan FDM por encima de Nyquist."""
+        from academic_core.domain.signals.modulation import fdm_evaluation_rate_hz
+        return fdm_evaluation_rate_hz(channels, oversampling)
+
+    @staticmethod
+    def fdm_band_layout(channels):
+        """Bandas ocupadas y solapes por pares de un plan FDM."""
+        from academic_core.domain.signals.modulation import fdm_band_layout
+        return fdm_band_layout(channels)
+
+    @staticmethod
+    def quantizer_staircase(num_bits: int, v_max: float = 1.0, mid_tread: bool = True):
+        """Escalera exacta (Δ, intervalos de decisión y niveles) del cuantificador uniforme."""
+        from academic_core.domain.signals.quantize import uniform_quantizer_staircase
+        return uniform_quantizer_staircase(num_bits, v_max, mid_tread)
+
+    @staticmethod
     def audio_duration_s(n_samples: int, sample_rate: int) -> float:
         """Duración N/fs de un buffer de audio."""
         from academic_core.domain.signals.audio_wav_io import duration_seconds

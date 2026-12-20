@@ -11,7 +11,7 @@ mixins, service methods, domain types). What the static checks establish:
   (enums, dataclasses, exceptions) of a fixed whitelist: no domain function or
   engine class is reachable from a tab except through ``self.svc``;
 * no ``math``/``cmath`` call outside a 4-call allowlist, no NumPy/SciPy;
-* every arithmetic ``BinOp`` in the tab mixins (83 distinct expressions, 92 occurrences) equals the
+* every arithmetic ``BinOp`` in the tab mixins (82 distinct expressions, 91 occurrences) equals the
   inventory below, each with a category; a new or changed expression fails
   until it is classified here;
 * each category label holds by a mechanical rule independent of the label, and
@@ -50,17 +50,19 @@ DOMAIN_TYPES = {
 #: in the tab mixins: (module, source) -> (count, category).
 #: U = power-of-ten scaling of one quantity (unit conversion, %);
 #: I = integer index/count arithmetic or list/string assembly;
-#: G = grid, range, window, threshold or contour level, never shown as a number;
-#: E = demo stimulus or input construction, never shown as a number.
-#: test_arithmetic_categories_hold_mechanically checks each label with a rule
-#: that does not depend on the label (see _is_unit_scaling, _is_index_or_assembly,
-#: _shown_in_text); the G/E split itself is not checked.
+#: EN = engine input (grid, range, sample period, seeded stimulus): reaches an
+#:      argument of a self.svc call or of a domain data-type constructor and is
+#:      never shown as a number;
+#: DR = drawing only: never shown, never reaches the engine.
+#: Every label is decided by rules that do not read the label:
+#: test_arithmetic_categories_hold_mechanically (shape, display) here and
+#: test_signals_ui_dataflow_audit.py (cross-method flow, engine reach, runtime types).
 ARITHMETIC_INVENTORY = {
     ('audio_effects', 'len(d_kinds) - 1'): (1, 'I'),
     ('convolution', 'i + 1'): (1, 'I'),
     ('convolution', 'res.n_ini + k'): (1, 'I'),
-    ('dtmf_sequence', '1.0 / fm'): (1, 'E'),
-    ('dtmf_sequence', 'fm * (t_dur / 1000.0 + 0.05)'): (1, 'G'),
+    ('dtmf_sequence', '1.0 / fm'): (1, 'EN'),
+    ('dtmf_sequence', 'fm * (t_dur / 1000.0 + 0.05)'): (1, 'EN'),
     ('dtmf_sequence', 'self.spin_dtmf_tone_dur.value() / 1000.0'): (1, 'U'),
     ('fdm', 'c1.bandwidth_hz/1000.0'): (1, 'U'),
     ('fdm', 'c1.carrier_hz/1000.0'): (1, 'U'),
@@ -68,7 +70,6 @@ ARITHMETIC_INVENTORY = {
     ('fdm', 'c2.carrier_hz/1000.0'): (1, 'U'),
     ('fdm', 'c3.bandwidth_hz/1000.0'): (1, 'U'),
     ('fdm', 'c3.carrier_hz/1000.0'): (1, 'U'),
-    ('fdm', 'max(c1.carrier_hz + c1.bandwidth_hz, c2.carrier_hz + c2.bandwidth_hz, c3.carrier_hz + c3.bandwidth_hz) * 2.5'): (1, 'G'),
     ('fdm', 'report.min_required_fm / 1000.0'): (1, 'U'),
     ('fdm', 'self.spin_b1.value() * 1000.0'): (1, 'U'),
     ('fdm', 'self.spin_b2.value() * 1000.0'): (1, 'U'),
@@ -76,9 +77,9 @@ ARITHMETIC_INVENTORY = {
     ('fdm', 'self.spin_fc1.value() * 1000.0'): (1, 'U'),
     ('fdm', 'self.spin_fc2.value() * 1000.0'): (1, 'U'),
     ('fdm', 'self.spin_fc3.value() * 1000.0'): (1, 'U'),
-    ('filter_design', 'i * 0.5 / (num_eval - 1)'): (1, 'G'),
+    ('filter_design', 'i * 0.5 / (num_eval - 1)'): (1, 'EN'),
     ('filter_design', 'len(spec_w.F_frequencies) // 2 + 1'): (1, 'I'),
-    ('fourier_synth', '-0.5 * ((i - 32) / 10.0) ** 2'): (1, 'E'),
+    ('fourier_synth', '-0.5 * ((i - 32) / 10.0) ** 2'): (1, 'EN'),
     ('fourier_synth', 'gabor_rep.delta_t_sec*1000'): (1, 'U'),
     ('fourier_synth', 'report.measured_peak_time_sec*1000'): (1, 'U'),
     ('fourier_synth', 'report.theoretical_peak_time_sec*1000'): (1, 'U'),
@@ -86,29 +87,29 @@ ARITHMETIC_INVENTORY = {
     ('lti_zplane', 'i + 1'): (1, 'I'),
     ('lti_zplane', 'idx + 1'): (1, 'I'),
     ('quantization', 'len(dither_modes) - 1'): (1, 'I'),
-    ('radar', '0.5 * max(r_xy)'): (1, 'G'),
-    ('radar', '1.0 / fs_hz'): (2, 'E'),
-    ('radar', '[0.0] * D + [alpha * v for v in s_vals] + [0.0] * 20'): (1, 'E'),
+    ('radar', '0.5 * max(r_xy)'): (1, 'DR'),
+    ('radar', '1.0 / fs_hz'): (2, 'EN'),
+    ('radar', '[0.0] * D + [alpha * v for v in s_vals] + [0.0] * 20'): (1, 'EN'),
     ('radar', 'fs_khz * 1000.0'): (1, 'U'),
     ('radar', 'i % 2'): (1, 'I'),
     ('radar', 'len(rx_vals) // 2'): (1, 'I'),
     ('radar', 'report.distance_meters/1000.0'): (1, 'U'),
     ('radar', 'report.time_delay_seconds * 1e6'): (1, 'U'),
-    ('sampling', '10.0 ** -self.spin_fs.decimals()'): (1, 'G'),
+    ('sampling', '10.0 ** -self.spin_fs.decimals()'): (1, 'EN'),
     ('sampling', '[Tone(1.0, f1)] + ([Tone(0.5, f2)] if f2 > 0 else [])'): (1, 'I'),
     ('sampling', 'ctrl_lay.indexOf(btn_eval_sampling) + 1'): (1, 'I'),
-    ('sampling', 'i * (n_pts - 1) / 200.0'): (1, 'G'),
+    ('sampling', 'i * (n_pts - 1) / 200.0'): (1, 'EN'),
     ('sampling', 'i + 1'): (1, 'I'),
-    ('stochastic', '-half + 2 * half * k / 200'): (1, 'G'),
-    ('stochastic', '4.0 * var ** 0.5'): (1, 'G'),
+    ('stochastic', '-half + 2 * half * k / 200'): (1, 'EN'),
+    ('stochastic', '4.0 * var ** 0.5'): (1, 'EN'),
     ('stochastic', '[0.0] * 8'): (3, 'I'),
     ('stochastic', '[1.0] * 8'): (4, 'I'),
-    ('stochastic', '[10 ** (-4 + 4 * k / 40) for k in range(40)] + [0.5 + 0.49 * k / 10 for k in range(1, 11)]'): (1, 'G'),
-    ('sync_sensors', '1.0 / 8000.0'): (1, 'E'),
-    ('sync_sensors', '1.0 / dt'): (1, 'E'),
-    ('sync_sensors', 'cmath.exp(complex(0, 2 * math.pi * cfo_true * n + 0.5)) + complex(rng.gauss(0, 0.03), rng.gauss(0, 0.03))'): (1, 'E'),
-    ('transforms', '(r * 4 + c * 2 + (30 if (r // 8 + c // 8) % 2 else 0)) % 256'): (1, 'E'),
-    ('trs_constellation', '-2.0 + 0.5 * k'): (1, 'G'),
+    ('stochastic', '[10 ** (-4 + 4 * k / 40) for k in range(40)] + [0.5 + 0.49 * k / 10 for k in range(1, 11)]'): (1, 'EN'),
+    ('sync_sensors', '1.0 / 8000.0'): (1, 'EN'),
+    ('sync_sensors', '1.0 / dt'): (1, 'EN'),
+    ('sync_sensors', 'cmath.exp(complex(0, 2 * math.pi * cfo_true * n + 0.5)) + complex(rng.gauss(0, 0.03), rng.gauss(0, 0.03))'): (1, 'EN'),
+    ('transforms', '(r * 4 + c * 2 + (30 if (r // 8 + c // 8) % 2 else 0)) % 256'): (1, 'EN'),
+    ('trs_constellation', '-2.0 + 0.5 * k'): (1, 'EN'),
     ('trs_constellation', 'curr_html + "".join(mc_block)'): (1, 'I'),
     ('trs_eye', 'bw_min / 1000.0'): (1, 'U'),
     ('trs_eye', 'bw_nyquist / 1000.0'): (1, 'U'),
@@ -116,8 +117,8 @@ ARITHMETIC_INVENTORY = {
     ('trs_eye', 'rb_kbps * 1000.0'): (1, 'U'),
     ('trs_eye', 'rc_bw.symbol_period_s * 1e9'): (1, 'U'),
     ('trs_link_budget', 'self.spin_trs_bw.value() * 1e6'): (1, 'U'),
-    ('trs_stub_matching', '0.5 * f_hz'): (1, 'G'),
-    ('trs_stub_matching', '1.5 * f_hz'): (1, 'G'),
+    ('trs_stub_matching', '0.5 * f_hz'): (1, 'EN'),
+    ('trs_stub_matching', '1.5 * f_hz'): (1, 'EN'),
     ('trs_stub_matching', 'bw_10db / 1e6'): (1, 'U'),
     ('trs_stub_matching', 'f_dip / 1e6'): (2, 'U'),
     ('trs_stub_matching', 'f_max / 1e6'): (1, 'U'),
@@ -132,15 +133,15 @@ ARITHMETIC_INVENTORY = {
     ('wiener', 'L - 1'): (1, 'I'),
     ('wiener', 'L - 1 + 128'): (1, 'I'),
     ('wiener', '[[0.0, 0.0]] + [list(w) for w in traj.weight_snapshots]'): (1, 'I'),
-    ('wiener', 'surf0.j_min * f'): (1, 'G'),
-    ('wiener', 'v + rng.gauss(0, 0.5)'): (1, 'E'),
+    ('wiener', 'surf0.j_min * f'): (1, 'EN'),
+    ('wiener', 'v + rng.gauss(0, 0.5)'): (1, 'EN'),
     ('sampling', 'verdict.zoh_delay_s * 1000'): (1, 'U'),
     ('trs_eye', 'p_data.eye_height_fraction_of_polar_ideal * 100'): (1, 'U'),
     ('trs_eye', 'p_data.eye_width_fraction * 100'): (1, 'U'),
     ('trs_eye', 'p_data.jitter_pp_seconds(rc_bw.symbol_period_s) * 1e12'): (1, 'U'),
     ('trs_eye', 'p_data.jitter_rms_seconds(rc_bw.symbol_period_s) * 1e12'): (1, 'U'),
 }
-ARITHMETIC_CATEGORIES = {"U", "I", "G", "E"}
+ARITHMETIC_CATEGORIES = {"U", "I", "EN", "DR"}
 
 ALLOWED_MATH_CALLS = {
     "lti_zplane_tab": {"math.degrees"},
@@ -417,7 +418,7 @@ def test_arithmetic_inventory_is_exhaustive_and_current():
     assert not unlisted, f"unclassified arithmetic in a tab: {dict(unlisted)}"
     assert not stale, f"inventory entries no longer in the code: {dict(stale)}"
     assert {c for _, c in ARITHMETIC_INVENTORY.values()} <= ARITHMETIC_CATEGORIES
-    assert len(ARITHMETIC_INVENTORY) == 83 and sum(listed.values()) == 92
+    assert len(ARITHMETIC_INVENTORY) == 82 and sum(listed.values()) == 91
 
 
 def test_arithmetic_extractor_sees_operator_arithmetic():
@@ -681,7 +682,7 @@ def test_arithmetic_categories_hold_mechanically():
             assert _is_unit_scaling(node), (module, seg)
         elif cat == "I":
             assert _is_index_or_assembly(node), (module, seg)
-        else:  # G, E: never shown as a number
+        else:  # EN, DR: never shown as a number
             assert seg not in shown[module], (module, seg)
             assert not _is_unit_scaling(node), (module, seg, "is a unit scaling: label U")
 
