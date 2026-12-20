@@ -720,7 +720,10 @@ def test_audio_spectrum_every_vertex_against_numpy(tk, seed):
     segs = [pts for s, pts in d.polys if s == tk.accent_text.lower() and len(pts) == 2]
     assert len(segs) == len(amp) - 1
     verts = [segs[0][0]] + [b for _a, b in segs]
-    (_f, _x, py0, _w, ph), = [q for q in d.rects if q[0] == tk.ground.lower() and q[3] > 100]  # the plot frame
+    # the plot frame: the smallest ground-coloured rectangle (the card background can share the token)
+    _f, _x, py0, _w, ph = min((q for q in d.rects if q[0] == tk.ground.lower() and q[3] > 100 and q[4] > 100),
+                              key=lambda q: q[3] * q[4])
+    assert ph < 280, "marco del gráfico no encontrado"
     for (px, py), fk, db in zip(verts, f, want):
         close(xv(px), fk, 1 / sx, "f")
         close(yv(py), db, 1 / sy + 1e-6, "dBFS")
