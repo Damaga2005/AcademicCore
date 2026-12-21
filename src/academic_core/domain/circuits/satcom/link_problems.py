@@ -2189,7 +2189,7 @@ DVBS2_MODCOD_PROVENANCE = (
     "ETSI TR 102 376-1 V1.2.1 (2015-11), Table D.2: short FECFRAME, dynamic "
     "pre-distortion, implementation margin and channel degradations from [i.11]; "
     "spectral efficiency including all overhead (pilots included). Transcription "
-    "from the ETSI PDF (archived in docs/labs/sources/)."
+    "from the ETSI PDF (URL and sha256 in docs/labs/AEROSPACE_VALIDACION_OFICIAL.md)."
 )
 
 DVBS2_MODCODS: tuple = tuple(Modcod(name, Decimal(eff), Decimal(esno)) for name, eff, esno in (

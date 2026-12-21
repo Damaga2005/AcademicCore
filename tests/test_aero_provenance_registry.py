@@ -78,20 +78,19 @@ def test_hashes_conocidos_y_artefactos_verificados():
         assert len(data) == prov["bytes"]
 
 
-def test_fuentes_archivadas_en_repo():
+def test_fuentes_externas_citadas_por_hash_y_no_archivadas():
+    """Los PDF externos no viven en el repo: el registro conserva su sha256."""
     on_disk = json.loads((ROOT / "docs" / "labs"
                          / "AEROSPACE_PROVENANCE_REGISTRY.json")
                         .read_text(encoding="utf-8"))
     by_sha = {e["sha256"]: e for e in on_disk["entries"]}
-    src = ROOT / "docs" / "labs" / "sources"
-    files = sorted(p for p in src.rglob("*") if p.is_file())
-    assert len(files) >= 4
-    for p in files:
-        raw = p.read_bytes()
-        sha = hashlib.sha256(raw).hexdigest()
-        entry = by_sha[sha]
-        assert entry["in_repo"] is True
-        rel = p.relative_to(ROOT).as_posix()
-        assert any(a["path"] == rel and a["bytes"] == len(raw)
-                   for a in entry.get("archived", []))
-    assert on_disk["summary"]["archived_files"] == len(files)
+    text = (ROOT / "docs" / "labs" / "AEROSPACE_VALIDACION_OFICIAL.md"
+            ).read_text(encoding="utf-8")
+    cited = re.findall(r"^- `([^`]+\.pdf)` \((\d+) bytes\) sha256 `([0-9a-f]{64})`"
+                       r" — origen: https://\S+", text, re.M)
+    assert len(cited) == 9
+    for name, _size, sha in cited:
+        assert by_sha[sha]["in_repo"] is False, name
+        assert "archived" not in by_sha[sha], name
+    assert not (ROOT / "docs" / "labs" / "sources").exists()
+    assert on_disk["summary"]["archived_files"] == 0
