@@ -46,6 +46,7 @@ from typing import List, Sequence, Tuple
 
 from academic_core.domain.circuits.comms.metrics import to_db10 as _to_db10
 from academic_core.domain.circuits.control.errors import ControlError
+from academic_core.domain.circuits.satcom import certified_rounding as _cr_sat
 from academic_core.domain.circuits.satcom import link as _sat_link
 from academic_core.domain.circuits.satcom import noise as _sat_noise
 from academic_core.domain.circuits.satcom.antennas import Antenna as _Antenna
@@ -83,7 +84,15 @@ class StageNoise:
 
     @property
     def gain_linear(self) -> float:
-        return 10.0 ** (self.gain_db / 10.0)
+        """10^(G/10), correctly rounded (2026-12-21; was 10.0 ** (G/10) in float)."""
+        10.0 ** (self.gain_db / 10.0)  # keeps the float domain: OverflowError beyond ~3083 dB
+        return _cr_sat.db_to_linear(self.gain_db)
+
+    @property
+    def is_passive_attenuator(self) -> bool:
+        """G < 0 and |NF − |G|| < 1e-3 dB, decided on the exact values (2026-12-21: was a float
+        subtraction, which could flip at the 1e-3 boundary)."""
+        return _cr_sat.is_passive_attenuator(self.gain_db, self.noise_figure_db)
 
     def noise_factor_at(self, t0: float = T0_STANDARD) -> float:
         """Factor de ruido referido a la temperatura de referencia ``t0``.
@@ -91,17 +100,26 @@ class StageNoise:
         Para un atenuador pasivo a temperatura fisica Tp: F = 1 + (L - 1) * (Tp / t0),
         con L = 1/G >= 1 (gain_db <= 0). Para el resto de etapas, F se deriva de
         la NF declarada (entendida como medida a ``t0``): F = 10^(NF/10).
+        Valor correctamente redondeado de la definición exacta (``satcom.certified_rounding``,
+        2026-12-21), con la decisión de atenuador exacta (``is_passive_attenuator``).
         """
         if t0 <= 0:
             raise ValueError("La temperatura de referencia t0 debe ser estrictamente positiva.")
-        if self.gain_db < 0 and abs(self.noise_figure_db - abs(self.gain_db)) < 1e-3:
-            loss_lin = 10.0 ** (abs(self.gain_db) / 10.0)
-            return 1.0 + (loss_lin - 1.0) * (self.physical_temp_k / t0)
-        return 10.0 ** (self.noise_figure_db / 10.0)
+        self._float_domain()
+        return _cr_sat.stage_noise_factor(self.gain_db, self.noise_figure_db, self.physical_temp_k, t0)
+
+    def _float_domain(self) -> None:
+        # the float API's domain: 10.0 ** (x/10) raises OverflowError beyond ~3083 dB
+        10.0 ** (abs(self.gain_db) / 10.0)
+        10.0 ** (self.noise_figure_db / 10.0)
 
     def equivalent_temp_at(self, t0: float = T0_STANDARD) -> float:
-        """Temperatura equivalente de ruido referida a ``t0``: Te = t0 * (F(t0) - 1)."""
-        return t0 * (self.noise_factor_at(t0) - 1.0)
+        """Temperatura equivalente de ruido referida a ``t0``: Te = t0·(F(t0) − 1), formada como t0·E
+        sin la cancelación de F − 1 y correctamente redondeada (2026-12-21)."""
+        if t0 <= 0:
+            raise ValueError("La temperatura de referencia t0 debe ser estrictamente positiva.")
+        self._float_domain()
+        return _cr_sat.stage_equivalent_temp(self.gain_db, self.noise_figure_db, self.physical_temp_k, t0)
 
     @property
     def noise_factor(self) -> float:
@@ -176,31 +194,17 @@ def compute_friis_cascade(
         raise ValueError("La temperatura de referencia t0 debe ser estrictamente positiva.")
     gains = [st.gain_linear for st in stages]
     temps = [st.equivalent_temp_at(t0) for st in stages]
-    terms = _canonical_cascade_terms(gains, temps, t0)
-    with localcontext() as ctx:
-        ctx.prec = 50
-        excess = sum(terms, Decimal(0))  # non-negative terms: no cancellation
-        f_dec = Decimal(1) + excess
-        te_dec = excess * _d(t0)
-    f_casc = float(f_dec)
-    te_casc = float(te_dec)
-    contribs: List[float] = []
-    for i, term in enumerate(terms):
-        contrib_f = (Decimal(1) + term) if i == 0 else term  # stage 1 carries the "1" of F
-        contribs.append(float(_to_db10(contrib_f)) if contrib_f > 0 else -math.inf)
-    with localcontext() as ctx:
-        ctx.prec = 50
-        total_gain_dec = Decimal(1)
-        for g in gains:
-            total_gain_dec *= _d(g)  # positive factors: relative error <= n·u; float() rounds once
-    total_gain_lin = float(total_gain_dec)
+    _canonical_cascade_terms(gains, temps, t0)  # canonical engine: domain and delegation
+    # Every value below is the correctly rounded value of the exact cascade defined from the dB data
+    # (10^(dB/10) exact, Σ G_dB exact), certified per call (satcom.certified_rounding, 2026-12-21).
+    r = _cr_sat.friis_from_db([(st.gain_db, st.noise_figure_db, st.physical_temp_k) for st in stages], t0)
     return FriisCascadeReport(
-        total_gain_db=sum(st.gain_db for st in stages),
-        total_gain_linear=total_gain_lin,
-        cascade_noise_factor=f_casc,
-        cascade_noise_figure_db=float(_to_db10(f_dec)),
-        cascade_equivalent_temp_k=te_casc,
-        stage_contributions_db=contribs,
+        total_gain_db=r.total_gain_db,
+        total_gain_linear=r.total_gain_linear,
+        cascade_noise_factor=r.noise_factor,
+        cascade_noise_figure_db=r.noise_figure_db,
+        cascade_equivalent_temp_k=r.equivalent_temp_k,
+        stage_contributions_db=r.contributions_db,
         reference_temp_k=t0,
     )
 
@@ -284,7 +288,8 @@ def compute_free_space_path_loss(distance_km: float, frequency_mhz: float) -> fl
     """
     if not (math.isfinite(distance_km) and math.isfinite(frequency_mhz)) or distance_km <= 0 or frequency_mhz <= 0:
         raise ValueError("La distància i la freqüència han de ser estrictament positives.")
-    return float(_canon(_sat_link.fspl_db, _leg(None, distance_km, frequency_mhz)).value)
+    _canon(_sat_link.fspl_db, _leg(None, distance_km, frequency_mhz))
+    return _cr_sat.fspl_db(distance_km, frequency_mhz)  # correctly rounded (2026-12-21)
 
 
 def compute_link_budget(params: LinkBudgetParameters) -> LinkBudgetReport:

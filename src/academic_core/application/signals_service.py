@@ -152,8 +152,8 @@ from academic_core.domain.signals.rf_lines import (
     SingleStubReport,
     StubSolution,
     calculate_propagation_constant,
-    calculate_return_loss_db,
-    calculate_vswr,
+    calculate_return_loss_db_from_load,
+    calculate_vswr_from_load,
     calculate_wavelength,
     export_touchstone_s2p,
     input_impedance_line,
@@ -999,8 +999,10 @@ class SignalsService:
     def trs_rf_reflection(z_load: complex, z0: float = 50.0) -> Tuple[complex, float, float]:
         """Calculate load reflection coefficient Gamma, VSWR, and Return Loss (dB)."""
         gamma = load_reflection_coefficient(z_load=z_load, z0=z0)
-        vswr_val = calculate_vswr(gamma)
-        rl_db = calculate_return_loss_db(gamma)
+        # VSWR and RL from the exact Gamma of the load (2026-12-21): a reactive load is total
+        # reflection exactly, whatever the rounding of the Gamma returned
+        vswr_val = calculate_vswr_from_load(z_load, z0)
+        rl_db = calculate_return_loss_db_from_load(z_load, z0)
         return gamma, vswr_val, rl_db
 
     @staticmethod
@@ -2175,6 +2177,12 @@ class SignalsService:
     def return_loss_db(gamma: complex) -> float:
         from academic_core.domain.signals.rf_lines import calculate_return_loss_db
         return calculate_return_loss_db(gamma)
+
+    @staticmethod
+    def return_loss_db_from_load(z_load: complex, z0: float) -> float:
+        """RL from the exact Gamma of the load (a reactive load gives exactly 0 dB)."""
+        from academic_core.domain.signals.rf_lines import calculate_return_loss_db_from_load
+        return calculate_return_loss_db_from_load(z_load, z0)
 
     @staticmethod
     def fractional_bandwidth_pct(bandwidth_hz: float, center_hz: float) -> float:

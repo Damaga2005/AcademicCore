@@ -70,8 +70,9 @@ def test_friis_excess_form_has_no_subtraction():
     assert "subtract" not in _calls(N.friis_excess_terms)
     src = inspect.getsource(TNL.compute_friis_cascade)
     assert "friis_excess_terms" in inspect.getsource(TNL._canonical_cascade_terms)
-    assert " - " not in src.split("terms = _canonical_cascade_terms")[1].split("contribs")[0]
-    assert "ctx.prec = 50" in src and "ctx.prec = 50" in inspect.getsource(TNL._canonical_cascade_terms)
+    assert "ctx.prec = 50" in inspect.getsource(TNL._canonical_cascade_terms)
+    # 2026-12-21: the adapter still calls the engine, and returns the certified (correctly rounded) values
+    assert "_canonical_cascade_terms(" in src and "_cr_sat.friis_from_db(" in src
 
 
 def test_vswr_from_load_form_has_no_one_minus_gamma():
@@ -97,3 +98,55 @@ def test_results_do_not_depend_on_the_ambient_decimal_context():
         assert (rep.cascade_noise_factor, rep.cascade_equivalent_temp_k, rep.total_gain_linear) == (
             ref_f.cascade_noise_factor, ref_f.cascade_equivalent_temp_k, ref_f.total_gain_linear)
         assert TL.load_reflection_summary(complex(1e-30, 0.3)).vswr == ref_l
+
+
+# ----------------------------------------------------------------------------- Teorema C (2026-12-21)
+
+def test_h6_decimal_transcendentals_are_documented_correctly_rounded():
+    """H6: CPython documents exp, ln and log10 of Decimal as correctly rounded with ROUND_HALF_EVEN."""
+    for name in ("exp", "ln", "log10"):
+        doc = " ".join((getattr(Decimal, name).__doc__ or "").split())
+        assert "correctly rounded" in doc and "ROUND_HALF_EVEN" in doc, name
+
+
+def test_h4_h5_exact_rationals_and_isqrt():
+    import math
+
+    for n in (0, 1, 2, 10 ** 40 + 7, (1 << 2000) - 1):
+        r = math.isqrt(n)
+        assert r * r <= n < (r + 1) * (r + 1)
+    assert Fraction(0.1) + Fraction(0.2) != Fraction(0.3)  # exact binary values, no decimal rounding
+    assert Fraction(Decimal("1E-400")) == Fraction(1, 10 ** 400)
+
+
+def test_theorem_c_certifier_only_returns_agreeing_endpoints():
+    from academic_core.domain.circuits.math import correct_rounding as CR
+    from academic_core.domain.circuits.math.rigorous_interval import Iv
+
+    assert CR.PRECISIONS[-1] == 1000 and list(CR.PRECISIONS) == sorted(CR.PRECISIONS)
+    src = inspect.getsource(CR.round_interval)
+    assert "if a != b:" in src and "return None" in src
+    assert CR.round_interval(Iv(1, Fraction(1) + Fraction(1, 2 ** 52))) is None
+
+
+def test_theorem_c_adapters_return_the_certified_values():
+    """The adapters in the table of §6 end in the certified evaluators (the engine is called before)."""
+    from academic_core.domain.signals import gaussian_q as GQ
+    from academic_core.domain.signals import trs_digital as TD
+
+    expect = {
+        TL.calculate_vswr: "_crf.vswr(", TL.calculate_vswr_from_load: "_crf.vswr_from_load(",
+        TL.calculate_return_loss_db: "_crf.return_loss_db(", TL.calculate_mismatch_loss_db: "_crf.mismatch_loss_db(",
+        TL.calculate_insertion_loss_db: "_crf.insertion_loss_db(", TL.input_impedance_line: "_crf.input_impedance(",
+        TL.load_reflection_coefficient: "_crf.reflection(", TL.reflection_at_distance: "_crf.reflection_at_distance(",
+        TL.load_reflection_summary: "_crf.vswr_from_load(", TL.calculate_propagation_constant: "_crf.propagation_constant(",
+        TNL.compute_free_space_path_loss: "_cr_sat.fspl_db(", TNL.compute_friis_cascade: "_cr_sat.friis_from_db(",
+        GQ._q_func_cached: "_cr_comms.q(", TD._rc_cached: "_cr_comms.raised_cosine(",
+        TD._rrc_cached: "_cr_comms.root_raised_cosine(", TD.compute_ber: "_cr_comms.ber(",
+        TD.ber_square_qam: "_cr_comms.ber_square_qam(", TD.shannon_spectral_efficiency: "_cr_comms.shannon_efficiency(",
+        TD.es_n0_db_from_eb_n0: "_cr_comms.db_plus_log10(",
+    }
+    for fn, call in expect.items():
+        src = inspect.getsource(getattr(fn, "__wrapped__", fn))
+        assert call in src, (fn.__name__, call)
+    assert not hasattr(TL, "UNIT_GAMMA_TOL")  # no tolerance band left

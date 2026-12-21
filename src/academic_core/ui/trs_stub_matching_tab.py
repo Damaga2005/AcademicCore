@@ -86,7 +86,7 @@ class TrsStubMatchingTabMixin:
         lam_mm = rep.wavelength_m * 1000.0
         gamma_l = rep.gamma_load
         mag_gamma, ang_deg = self.svc.reflection_polar_deg(gamma_l)
-        rl_db = self.svc.return_loss_db(gamma_l)
+        rl_db = self.svc.return_loss_db_from_load(complex(rl, xl), z0)
         z_norm_txt = self.svc.normalized_impedance(complex(rl, xl), z0)
 
         html_out = [

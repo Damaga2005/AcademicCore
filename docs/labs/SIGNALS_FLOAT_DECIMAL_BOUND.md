@@ -1,8 +1,10 @@
 # SignalsLab — cota float ↔ Decimal de los adaptadores frontera
 
-Estado a 2026-12-20, rama `claude/modest-heisenberg-2ash32`. Verificación local, sin CI.
+Estado a 2026-12-21, rama `claude/modest-heisenberg-2ash32`. Verificación local, sin CI.
 
 Este documento separa lo **demostrado** (para toda entrada válida, bajo hipótesis explícitas) de lo **medido** (en muestras sembradas y casos adversos con nombre). Las pruebas citadas comprueban las premisas mecánicamente y prueban las esquinas de cada demostración, pero no sustituyen la demostración, ni esta a ellas.
+
+**Desde la tercera ronda (2026-12-21)** los adaptadores de §6 devuelven el **redondeo correcto** del valor exacto (≤ ½ ulp, empates al par), certificado en cada llamada (Teorema C, §6). Los Teoremas F y V (§3-§4) siguen valiendo para la ruta del motor Decimal, que los adaptadores todavía llaman para el dominio y el estado; el valor devuelto ya es el de §6.
 
 ## 1. Hipótesis
 
@@ -79,19 +81,68 @@ Hasta el 2026-12-20 el adaptador formaba F_i = 1 + Te_i/t0 y luego Te = t0·(F �
 
 Ejemplo: z = 10⁻³⁰ + 0.3j da 1.09·10³⁰. Antes daba ∞: la banda de 10⁻¹² de la versión anterior tomaba |Γ| = 1.
 
-## 5. Lo medido, no demostrado
+## 5. Lo medido en el motor Decimal
 
-Estas operaciones se miden en ≤ 1 ulp frente a mpmath, con 80 a 700 dígitos, en `tests/test_signals_boundary_precision.py`. No se demuestran:
-- Componentes de Γ: el cociente complejo de libro puede cancelar en una componente.
-- `calculate_vswr(Γ)` desde un Γ en float: forma 1 − |Γ|.
-- Zin.
-- RL, ML e IL (`decimal_log10`).
-- FSPL (`decimal_log10`, π).
-- Q (`erfc` de comms).
-- Pulsos RC y RRC (seno, coseno y π).
-- BER.
-- Eficiencia espectral de Shannon: Newton en Decimal con log2 de comms; se mide ≤ 1 ulp frente a la forma cerrada de Lambert W₋₁ en 408 puntos.
+Antes de la tercera ronda, estas salidas del motor Decimal se medían en ≤ 1 ulp frente a mpmath, sin demostración: componentes de Γ, `calculate_vswr(Γ)` desde un Γ en float, Zin, RL/ML/IL (`decimal_log10`), FSPL, Q (`erfc` de comms), pulsos RC/RRC, BER y Shannon. El motivo era común: dependen de funciones trascendentes Decimal sin cota de error publicada, o de cancelaciones cuyo peor caso no se había acotado. El motor sigue igual y sigue sin esa cota; los adaptadores ya no devuelven su valor, sino el de §6. La prueba diferencial `test_engine_and_certified_values_agree_within_one_ulp` mide que ambos coinciden en ≤ 1 ulp en las muestras.
 
-Motivo común: dependen de funciones trascendentes Decimal (`decimal_log10`, `decimal_cos`/`decimal_sin`, `decimal_pi`, `erfc`), sin una cota de error publicada. O bien, en las componentes de Γ, Zin y `calculate_vswr(Γ)`, de una cancelación cuyo peor caso sobre los dobles no se ha acotado.
+## 6. Teorema C — redondeo correcto certificado por llamada
 
-Para `calculate_vswr(Γ)` se mantiene la banda de 8ε. Un Γ en float ya viene redondeado, y |Γ| a menos de 8 ulp de 1 no distingue una carga reactiva de una casi reactiva. Se recomienda la ruta desde la carga, que es exacta.
+Código: `circuits/math/rigorous_interval.py` (núcleo de intervalos), `circuits/math/correct_rounding.py` (bucle de Ziv), `circuits/rf/certified_rounding.py`, `circuits/comms/certified_rounding.py` y `circuits/satcom/certified_rounding.py` (fórmulas). Pruebas: `tests/test_signals_certified_rounding.py`.
+
+**Hipótesis adicionales.**
+- **H4.** `fractions.Fraction` hace +, −, ×, ÷ y comparaciones de forma exacta, y `Fraction(float)` y `Fraction(Decimal)` son conversiones exactas.
+- **H5.** `math.isqrt(n)` es ⌊√n⌋ exacto.
+- **H6.** `Decimal.exp`, `Decimal.ln` y `Decimal.log10` devuelven el valor exacto **correctamente redondeado** con `ROUND_HALF_EVEN` a la precisión del contexto (docstring de CPython: "always uses the ROUND_HALF_EVEN mode and the result is correctly rounded"; libmpdec). Además, la división de dos enteros Decimal se redondea en la dirección del contexto (H1).
+
+**Lema M (monotonía).** RN, el redondeo al doble más próximo con empates al par, es monótono no decreciente sobre los racionales, con desbordamiento a ±∞. Si y ∈ [lo, hi] y RN(lo) = RN(hi), entonces RN(y) = RN(lo). `round_rational` implementa RN con enteros puros, subnormales (exponente ≥ −1074) incluidos; la prueba lo contrasta con la división int/int de CPython, que es correctamente redondeada, en 20 000 racionales, empates y bordes de desbordamiento.
+
+**Lemas del núcleo** (cada función devuelve un intervalo de extremos racionales que contiene el valor exacto):
+- **K1 (aritmética).** +, −, × y ÷ de intervalos, con extremos tomados del mínimo y el máximo de los productos exactos (H4). ÷ falla (`IntervalError`) si el divisor contiene 0. Un punto 0 por cualquier intervalo da el punto 0, así que los ceros estructurales son exactos.
+- **K2 (exp, ln, log10).** El argumento se redondea hacia fuera, hacia abajo el extremo inferior y hacia arriba el superior (H1). Por H6, el valor exacto f(x) está estrictamente entre `r.next_minus()` y `r.next_plus()` del resultado r: si no, uno de esos vecinos estaría al menos tan cerca como r. f es creciente. log10 de 10^k exacto y 10^k con k entero son puntos exactos.
+- **K3 (raíz).** ⌊√(q·4^e)⌋/2^e ≤ √q ≤ ⌈√(q·4^e)⌉/2^e (H5), exacto si q es un cuadrado racional.
+- **K4 (π).** Machin, π = 16·atan(1/5) − 4·atan(1/239), en punto fijo, con el error de cada truncamiento acotado por inducción y el resto de la serie alternada acotado por el primer término omitido.
+- **K5 (sen, cos).** Serie de Taylor en un centro diádico |y| ≤ 2, con error acotado por inducción y resto alternado decreciente. Reducción exacta por k·π/2 con π de K4 y bits extra según el tamaño del argumento (`pi_times`). Radio por Lipschitz (|sen′|, |cos′| ≤ 1). Para |x| ≤ 2: sen x = x·sinc x, que conserva la precisión relativa cerca de 0, y cos se toma de los extremos de |x|, porque es par y decreciente en [0, 2].
+- **K6 (expm1).** h(y) = Σ yⁿ/(n+1)! para |y| ≤ ½, con cola geométrica de razón ≤ ¼ si y > 0, o alternada si y < 0. Para |y| > ½, exp − 1 (K2). El argumento se redondea en sentido relativo hacia el lado seguro.
+- **K7 (Q).** Para 0 < a ≤ 5, Q = ½ − φ(a)·S(a) con S(a) = Σ a^(2n+1)/(1·3·…·(2n+1)), de términos positivos y cola geométrica de razón ≤ ½ cuando a²/(2n+3) ≤ ½. Para 5 < a < 40, Q = φ(a)·R(a), con R la fracción continua de Laplace 1/(a + 1/(a + 2/(a + …))). Sus elementos son positivos, así que dos convergentes consecutivos encierran el valor (Jones y Thron; Cuyt et al., *Handbook of Continued Fractions for Special Functions*, cap. 13). Los convergentes salen exactos de la recurrencia hacia delante, en enteros. Para a ≥ 40, 0 < Q ≤ φ(a)/a < 2^−1154. Q es decreciente y Q(−a) = 1 − Q(a).
+- **K8 (sinc).** sen w/w por su serie para |w| ≤ 2, sin división; es par y decreciente en [0, 2] (2 < π).
+
+**Teorema C.** Si `certify(enclose)` devuelve un doble y, entonces y = RN(f(x)), el redondeo correcto del valor exacto de la fórmula para las entradas dadas, leídas como los racionales exactos que son. *Prueba:* `enclose(p)` contiene f(x) por K1-K8 compuestos (inclusión de intervalos), y `round_interval` sólo devuelve un valor si RN(lo) = RN(hi). Se aplica el Lema M. ∎ Si ninguna precisión hasta 1000 dígitos separa los extremos, la llamada falla cerrada con `CertificationError`: nunca devuelve un valor sin certificar.
+
+**Clasificación exacta.** |Γ|² se calcula como racional exacto: |Γ|² = 1 da VSWR y ML = ∞, y |Γ|² > 1 da NaN. Ya no hay banda de 8ε. Un Γ escrito en decimal se redondea al pasar a float: 0.6 + 0.8j tiene |Γ|² = 1 + 4.4·10⁻¹⁷ exacto, luego es una carga activa. La reflexión total se da desde la carga, donde Re Z_L = 0 es exacto (`calculate_vswr_from_load`, `calculate_return_loss_db_from_load`, `load_reflection_summary`). El atenuador pasivo de Friis se decide con |NF − L| < 1e-3 exacto (el literal 1e-3 leído como su valor binario), no con una resta float.
+
+**Fórmulas certificadas** (dB de entrada como 10^(dB/10) exacto):
+
+| Adaptador | Fórmula exacta |
+|---|---|
+| `load_reflection_coefficient`, `load_reflection_summary` (Γ) | Γ = (Z_L − Z0)/(Z_L + Z0), racional: cada componente se redondea una vez |
+| `reflection_polar_deg` (módulo), `load_reflection_summary` (módulo) | √(re² + im²); desde la carga, del Γ exacto |
+| `calculate_vswr`, `calculate_vswr_from_load`, `load_reflection_summary` (VSWR) | (1 + √q)²/(1 − q), q = \|Γ\|² exacto, sin cancelación |
+| `calculate_return_loss_db`, `calculate_insertion_loss_db`, `calculate_return_loss_db_from_load` | −10·log10 q |
+| `calculate_mismatch_loss_db` | −10·log10(1 − q) |
+| `input_impedance_line` | Z0(Z_L + Z0 t)/(Z0 + Z_L t), t = tanh(γd) = (−w(2 + w) + j·4u·sen b·cos b)/(w² + 4u·cos² b), w = e^(−2a) − 1, u = 1 + w, a = αd, b = βd |
+| `reflection_at_distance` | Γ_L·e^(−2a)·(cos 2b − j sen 2b) |
+| `calculate_propagation_constant` | α = α_dB·ln10/20, β = 2πf/vp |
+| `calculate_wavelength`, `normalized_impedance`, `impedance_from_normalized` | racionales: vp/f, Z/Z0, z·Z0 |
+| `compute_free_space_path_loss` | 20·log10(4π·d·f/c) |
+| `compute_friis_cascade`, `StageNoise` | E_i = 10^(NF/10) − 1 (atenuador: (10^(L/10) − 1)·Tp/t0), T_i = E_i·10^(−S_i/10) con S_i la suma exacta de las ganancias previas; F = 1 + ΣT, NF = 10·log10 F, Te = t0·ΣT, G = 10^(ΣG_dB/10), G_dB = suma exacta, contribuciones 10·log10(1 + T_1) y 10·log10 T_i (−∞ si T_i = 0 exacto) |
+| `q_func` | Q(x) = P(N(0,1) > x), x de cualquier signo |
+| `raised_cosine_pulse`, `root_raised_cosine_pulse` | las de `comms.pulse`, con sus límites en t = 0 y en las singularidades evitables |
+| `compute_ber`, `ber_square_qam`, `theoretical_ber_by_name` | BPSK/QPSK Q(√(2x)); BFSK Q(√x); 8-PSK mín(½, (2/3)·Q(√(6x)·sen(π/8))); M-QAM p = 2(1 − 1/√M)·Q(√(3kx/(M − 1))), BER = mín(½, (2p − p²)/k), con las constantes exactas 4/5 y 2/7 en 16/64-QAM |
+| `es_n0_db_from_eb_n0` | dB + 10·log10 k |
+| `shannon_spectral_efficiency` | raíz positiva de η = log2(1 + ηx) si x > ln 2; si no, 0. Se certifica con el signo de g(η) = η − log2(1 + ηx), convexa, en los dos puntos medios de redondeo alrededor del resultado |
+
+**Lo que no está demostrado.**
+- **Terminación.** No se ha demostrado que toda entrada se certifique antes de 1000 dígitos. Un punto medio exacto de una expresión trascendente no se separaría nunca. Si ocurre, la llamada falla cerrada, no devuelve un valor dudoso. Ninguna entrada de las pruebas lo provoca, salvo el caso construido a propósito.
+- **Ceros.** Un cero exacto se certifica a la precisión que meta su intervalo dentro de (−2^−1075, 2^−1075), donde todo valor redondea a ±0. Los atajos estructurales (nodos de RC, carga adaptada, línea sin pérdidas con carga reactiva) sólo ahorran tiempo. El **signo** de un cero no se certifica.
+- **H6** se toma de la documentación de CPython y libmpdec, no se verifica de forma independiente. Las pruebas lo contrastan con mpmath en muestras.
+- **Transcripción de las fórmulas.** Que `certified_rounding` implemente la misma fórmula que el motor canónico se comprueba con pruebas diferenciales y con oráculos mpmath escritos aparte, no con una demostración.
+- **Tiempo.** De 0.3 a 3 ms por valor en las muestras (Shannon, unos 20 ms sin candidato). Peor caso no acotado.
+- **Sin certificar:** el balance de enlace completo (`compute_link_budget`: EIRP, Prx, G/T, kTB, sensibilidad, margen), el ángulo de Γ (presentación en float), las salidas del stub simple y doble (distancias y longitudes), las conversiones S/Z/Y/ABCD y el resto de adaptadores no listados en la tabla.
+
+**Pruebas de mutación** (2026-12-21, `tests/test_signals_certified_rounding.py`):
+- Núcleo: 23 mutantes, 18 muertos.
+  - 4 de los 5 supervivientes son la elección floor/ceil de un extremo diádico (en cos, sinc y expm1) y el radio de reducción `ry`. Desplazan como mucho 2^−bits, y la holgura de la cota de la serie lo absorbe.
+  - El quinto es la guarda `ratio_small` de la serie de Q, redundante para a ≤ 5 con bits ≥ 6.
+  - Ninguna prueba de contención los distingue. Son posibles debilitamientos del rigor que las pruebas no ven, no errores observados.
+- Fórmulas: 25 mutantes, 2 sin cambio y 14 muertos (15 tras añadir el caso límite de 1e-3).
+  - Los 8 supervivientes son equivalentes: formas algebraicamente iguales de la VSWR, atajos de ceros que la certificación a alta precisión cubre igual, umbrales de método, guardas de precisión y un mín(½, ·) que nunca actúa en estas modulaciones.

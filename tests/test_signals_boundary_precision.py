@@ -23,6 +23,13 @@ outside the sampled domains, and are named in SIGNALS_LAB_BOUNDARIES.md.
 For Friis (F, Te, total gain) and the load-based VSWR the bound is also proven
 for every valid input (docs/labs/SIGNALS_FLOAT_DECIMAL_BOUND.md); the
 adversarial cases below probe the corners of those proofs.
+
+2026-12-21 (third round): every adapter tested here now returns the correctly
+rounded value (≤ ½ ulp, certified per call, ``circuits.*.certified_rounding``),
+so the thresholds are 0.5 ulp, and the oracles use the exact definitions:
+dB data enter as 10^(dB/10) exactly (not through a float x), and |Γ| = 1 is
+decided on the exact |Γ|² (no tolerance band).  Bit-exact equality with the
+oracle is in tests/test_signals_certified_rounding.py.
 """
 import math
 import random
@@ -62,7 +69,7 @@ def test_reflection_coefficient_within_one_ulp():
         g = tl.load_reflection_coefficient(zl, z0)
         ex = (mp.mpc(zl) - z0) / (mp.mpc(zl) + z0)
         worst = max(worst, ulps(g.real, ex.real), ulps(g.imag, ex.imag))
-    assert worst <= 1.0, worst
+    assert worst <= 0.5, worst
 
 
 def test_vswr_return_and_mismatch_loss_within_one_ulp():
@@ -73,7 +80,7 @@ def test_vswr_return_and_mismatch_loss_within_one_ulp():
         worst = max(worst, ulps(tl.calculate_vswr(g), (1 + m) / (1 - m)),
                     ulps(tl.calculate_return_loss_db(g), -20 * mp.log10(m)),
                     ulps(tl.calculate_mismatch_loss_db(g), -10 * mp.log10(1 - m * m)))
-    assert worst <= 1.0, worst
+    assert worst <= 0.5, worst
 
 
 def test_input_impedance_within_one_ulp():
@@ -89,7 +96,7 @@ def test_input_impedance_within_one_ulp():
             continue
         worst = max(worst, ulps(zin.real, ex.real) if abs(ex.real) > 1e-3 * abs(ex) else 0.0,
                     ulps(zin.imag, ex.imag) if abs(ex.imag) > 1e-3 * abs(ex) else 0.0)
-    assert worst <= 1.0, worst
+    assert worst <= 0.5, worst
 
 
 def test_fspl_and_friis_within_one_ulp():
@@ -101,16 +108,9 @@ def test_fspl_and_friis_within_one_ulp():
         worst = max(worst, ulps(compute_free_space_path_loss(d_km, f_mhz), ex))
         stages = [(rng.uniform(-6, 30), rng.uniform(0.3, 12)) for _ in range(rng.randint(1, 6))]
         rep = compute_friis_cascade([StageNoise(str(i), g, nf) for i, (g, nf) in enumerate(stages)])
-        # the adapter's own conversion: F_i = 10^(NF/10), G_i = 10^(G/10) in float
-        # (StageNoise's float properties)
-        fs = [mp.mpf(1) + mp.mpf(StageNoise("x", g, nf).equivalent_temp_at(290.0)) / 290 for g, nf in stages]
-        gs = [mp.mpf(StageNoise("x", g, nf).gain_linear) for g, nf in stages]
-        acc, f = mp.mpf(1), mp.mpf(0)
-        for k, (fi, gi) in enumerate(zip(fs, gs)):
-            f += fi if k == 0 else (fi - 1) / acc
-            acc *= gi
+        f, _ = _friis_exact(stages)  # exact definition from the dB data
         worst = max(worst, ulps(rep.cascade_noise_factor, f))
-    assert worst <= 1.0, worst
+    assert worst <= 0.5, worst
 
 
 def test_q_function_within_one_ulp():
@@ -118,38 +118,57 @@ def test_q_function_within_one_ulp():
     for _ in range(N):
         x = rng.uniform(0, 30)
         worst = max(worst, ulps(q_func(x), mp.erfc(mp.mpf(x) / mp.sqrt(2)) / 2))
-    assert worst <= 1.0, worst
+    assert worst <= 0.5, worst
 
 
-@pytest.mark.parametrize("g", [1 - 1e-9, 1 - 1e-13])
+@pytest.mark.parametrize("g", [1 - 1e-9, 1 - 1e-13, 1 - 2 ** -53])
 def test_ill_conditioned_vswr_still_rounds_its_exact_input(g):
     """Near |Γ| = 1, κ(VSWR) = 2|Γ|/(1 − |Γ|²) explodes.  Because the input
     conversion is exact, the adapter still returns the correctly rounded value
     of its float input.  With repr conversion the 1 − 1e-9 case was off by 2.8e-8
     relative, and the old 1e-12 tolerance turned 1 − 1e-13 into inf."""
     m = mp.mpf(g)
-    assert ulps(tl.calculate_vswr(g), (1 + m) / (1 - m)) <= 1.0
+    assert ulps(tl.calculate_vswr(g), (1 + m) / (1 - m)) <= 0.5
 
 
-def test_total_reflection_band_is_a_few_ulp():
-    from academic_core.domain.signals.transmission_lines import UNIT_GAMMA_TOL
-
-    assert UNIT_GAMMA_TOL < 2e-15
-    zl = complex(0.0, 37.0)  # pure reactance: |Γ| = 1 up to float rounding
-    g = tl.load_reflection_coefficient(zl, 50.0)
-    assert abs(abs(g) - 1) <= UNIT_GAMMA_TOL and tl.calculate_vswr(g) == math.inf
+def test_total_reflection_is_decided_on_the_exact_gamma():
+    """2026-12-21: the 8-epsilon band (UNIT_GAMMA_TOL) is gone.  A float Γ is classified on its exact
+    |Γ|²; total reflection given as a load (Re ZL = 0) is exact whatever the rounding of Γ."""
+    assert not hasattr(tl, "UNIT_GAMMA_TOL")
+    zl = complex(0.0, 37.0)  # pure reactance: |Γ| = 1 exactly
+    assert tl.calculate_vswr_from_load(zl, 50.0) == math.inf
+    assert tl.calculate_return_loss_db_from_load(zl, 50.0) == 0.0
+    g = tl.load_reflection_coefficient(zl, 50.0)  # each component rounded once
+    q = mp.mpf(g.real) ** 2 + mp.mpf(g.imag) ** 2  # exact (mpf products of doubles at 80 digits)
+    v = tl.calculate_vswr(g)
+    if q == 1:
+        assert v == math.inf
+    elif q > 1:
+        assert math.isnan(v) and math.isnan(tl.calculate_mismatch_loss_db(g))
+    else:
+        m = mp.sqrt(q)
+        assert ulps(v, (1 + m) / (1 - m)) <= 0.5
+    # 0.6 + 0.8j as doubles: |Γ|² = 1 + 4.4e-17 exactly, an active load (it was inf inside the band)
+    assert mp.mpf(0.6) ** 2 + mp.mpf(0.8) ** 2 > 1
+    assert math.isnan(tl.calculate_vswr(complex(0.6, 0.8)))
+    assert tl.calculate_vswr(complex(1.0, 0.0)) == math.inf  # Γ = 1 exactly
     assert tl.calculate_vswr(1 - 1e-14) == pytest.approx(2e14, rel=1e-2)  # finite, not inf
 
 
 # --------------------------------------------------------------------------- adversarial corners (2026-12-20)
 
-def _friis_exact(stages, t0=290.0):
-    te_t0 = [mp.mpf(StageNoise("x", g, nf).equivalent_temp_at(t0)) / mp.mpf(t0) for g, nf in stages]
-    gs = [mp.mpf(StageNoise("x", g, nf).gain_linear) for g, nf in stages]
+def _friis_exact(stages, t0=290.0, tp=290.0):
+    """Exact cascade from the dB data: E_i = 10^(NF/10) − 1 (attenuator: (10^(L/10) − 1)·Tp/t0),
+    G_i = 10^(G/10), attenuator decided on the exact values (|NF − L| < 1e-3)."""
     acc, ex = mp.mpf(1), mp.mpf(0)
-    for e, g in zip(te_t0, gs):
+    for g, nf in stages:
+        g, nf = mp.mpf(g), mp.mpf(nf)
+        if g < 0 and abs(nf + g) < mp.mpf(1e-3):
+            e = mp.expm1(-g / 10 * mp.log(10)) * mp.mpf(tp) / mp.mpf(t0)
+        else:
+            e = mp.expm1(nf / 10 * mp.log(10))  # no cancellation in the oracle either
         ex += e / acc
-        acc *= g
+        acc *= mp.power(10, g / 10)
     return 1 + ex, ex * mp.mpf(t0)
 
 
@@ -163,10 +182,10 @@ def _friis_exact(stages, t0=290.0):
 def test_friis_proven_bound_adversarial(stages):
     rep = compute_friis_cascade([StageNoise(str(i), g, nf) for i, (g, nf) in enumerate(stages)])
     f, te = _friis_exact(stages)
-    assert ulps(rep.cascade_noise_factor, f) <= 1.0
-    assert ulps(rep.cascade_equivalent_temp_k, te) <= 1.0 if te != 0 else rep.cascade_equivalent_temp_k == 0.0
-    gprod = mp.fprod(mp.mpf(StageNoise("x", g, nf).gain_linear) for g, nf in stages)
-    assert ulps(rep.total_gain_linear, gprod) <= 1.0
+    assert ulps(rep.cascade_noise_factor, f) <= 0.5
+    assert ulps(rep.cascade_equivalent_temp_k, te) <= 0.5 if te != 0 else rep.cascade_equivalent_temp_k == 0.0
+    gprod = mp.power(10, mp.fsum(mp.mpf(g) for g, _ in stages) / 10)
+    assert ulps(rep.total_gain_linear, gprod) <= 0.5
 
 
 def _vswr_exact(z):
@@ -185,7 +204,7 @@ def test_load_based_vswr_near_total_reflection(x, y):
     if ex > mp.mpf(1.7976931348623157e308):
         assert v == math.inf  # correctly rounded overflow
     else:
-        assert ulps(v, ex) <= 1.0, (z, v, ex)
+        assert ulps(v, ex) <= 0.5, (z, v, ex)
 
 
 def test_load_based_vswr_random_within_one_ulp():
@@ -195,7 +214,7 @@ def test_load_based_vswr_random_within_one_ulp():
         with mp.workdps(120):
             ex = _vswr_exact(z)
         worst = max(worst, ulps(tl.load_reflection_summary(z).vswr, ex))
-    assert worst <= 1.0, worst
+    assert worst <= 0.5, worst
 
 
 def test_load_based_classification_is_exact():
@@ -244,7 +263,7 @@ def test_raised_cosine_pulses_within_one_ulp():
                 if abs(e) < 1e-12:  # zero crossings: relative ulps meaningless there
                     continue
                 worst = max(worst, ulps(fn(t, ts, a), e))
-    assert worst <= 1.0, worst
+    assert worst <= 0.5, worst
 
 
 @pytest.mark.parametrize("bad", [(-0.1,), (1.0000001,), (math.nan,)])
@@ -262,9 +281,9 @@ def test_bpsk_ber_within_one_ulp():
     rng, worst = _rng(8), 0.0
     for _ in range(N):
         db = rng.uniform(-10, 14)
-        lin = 10.0 ** (db / 10.0)  # the adapter's own float input to the engine
-        worst = max(worst, ulps(compute_ber(ModulationKind.BPSK, db), mp.erfc(mp.sqrt(mp.mpf(lin))) / 2))
-    assert worst <= 1.0, worst
+        lin = mp.power(10, mp.mpf(db) / 10)  # exact definition (2026-12-21; was the float 10.0 ** (db/10))
+        worst = max(worst, ulps(compute_ber(ModulationKind.BPSK, db), mp.erfc(mp.sqrt(lin)) / 2))
+    assert worst <= 0.5, worst
 
 
 # ---- 2026-12-21: two cancellations found while counting the arithmetic of DELEGA names
@@ -299,7 +318,7 @@ def test_link_budget_receiver_temperature_has_no_cancellation(nf_db):
 def _shannon_exact(db: float):
     """Independent oracle: non-trivial root of 2^η = 1 + η·x in closed form,
     η = −1/x − W₋₁(−(ln2/x)·2^(−1/x))/ln2 (Lambert W, lower branch; mpmath)."""
-    x = mp.mpf(10.0 ** (db / 10.0))  # the same float the engine receives
+    x = mp.power(10, mp.mpf(db) / 10)  # exact definition (2026-12-21; was the float the engine receives)
     if x <= mp.log(2):
         return mp.mpf(0)
     w = mp.lambertw(-(mp.log(2) / x) * mp.power(2, -1 / x), -1)
@@ -314,7 +333,7 @@ def test_shannon_spectral_efficiency_within_one_ulp():
     r = _rng(41)
     pts = [-1.5917, -1.5915, -1.59, -1.5, -1.0, 0.0, 10.0, 200.0] + [r.uniform(-1.59, 60.0) for _ in range(N)]
     for db in pts:
-        assert ulps(shannon_spectral_efficiency(db), _shannon_exact(db)) <= 1.0, db
+        assert ulps(shannon_spectral_efficiency(db), _shannon_exact(db)) <= 0.5, db
     assert shannon_spectral_efficiency(-1.6) == 0.0  # below ln 2: only η = 0
     assert shannon_spectral_efficiency(-300.0) == 0.0
 

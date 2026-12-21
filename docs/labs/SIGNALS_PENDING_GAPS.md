@@ -430,11 +430,55 @@ La arquitectura documenta ownership compartido y varias convergencias ya realiza
    - **Resultado:** al principio sobrevivieron 5. Cuatro eran huecos de prueba (la Γ de puerta cortada ×2, el rechazo de exceso negativo y la rama x = 0 de `vswr_from_load`); se añadieron pruebas y ahora se detectan.
    - **Queda 1 equivalente:** α ≤ 1.5 en `_pulse_args`, porque `comms.pulse` también rechaza α > 1 con `ControlError`, que es un `ValueError`.
 
+**Ampliación 3, 2026-12-21 (misma rama, verificación local, sin CI). Precisión y banda de 8ε.**
+
+1. **Redondeo correcto certificado por llamada (Teorema C, `SIGNALS_FLOAT_DECIMAL_BOUND.md` §6).** Cada salida es el double más próximo al valor exacto (≤ ½ ulp, empates al par), con las entradas leídas como racionales exactos. Se pasa así de «≤ 1 ulp medido» a demostrado por llamada.
+   - **Núcleo nuevo.**
+     - `circuits/math/rigorous_interval.py`: intervalos de extremos racionales, con exp/ln/log10 de Decimal correctamente redondeados, raíz con `isqrt`, π de Machin, sen/cos/sinc, expm1 y Q (serie y fracción continua de Laplace), con errores acotados por inducción.
+     - `circuits/math/correct_rounding.py`: RN entero puro y bucle de Ziv de 30 a 1000 dígitos, que falla cerrado con `CertificationError`.
+   - **Evaluadores canónicos nuevos:** `circuits/rf/certified_rounding.py`, `circuits/comms/certified_rounding.py` y `circuits/satcom/certified_rounding.py`.
+   - **Adaptadores cubiertos:**
+     - RF: Γ por componentes, |Γ|, VSWR (desde Γ y desde la carga), RL/ML/IL, Zin, Γ(d), γ = α + jβ, λ y normalización;
+     - FSPL; Friis (F, NF, Te, G, G_dB y contribuciones) y `StageNoise`;
+     - Q (x de cualquier signo), RC/RRC, BER (BPSK/QPSK/BFSK/8-PSK/16/64/256-QAM), Es/N0 y Shannon.
+   - El motor Decimal se sigue llamando, para el dominio, el estado y el contrato de delegación; el valor devuelto es el certificado.
+2. **dB → lineal dentro de la garantía.** Las entradas dB entran como 10^(dB/10) exacto, no como el float `10.0 ** (dB/10)`.
+   - En QAM, las constantes float 0.8 y 2.0/7.0 pasan a ser las exactas 4/5 y 2/7.
+   - La suma de ganancias en dB de Friis es exacta.
+   - La decisión de atenuador pasivo compara |NF − L| < 1e-3 de forma exacta (el literal leído como su valor binario), no con una resta float, que podía cambiar en el borde.
+3. **Sin banda de 8ε.** `UNIT_GAMMA_TOL` se retira; |Γ|² se calcula como racional exacto: |Γ|² = 1 da VSWR y ML = ∞, y |Γ|² > 1 da NaN.
+   - **Cambio de comportamiento:** un Γ escrito en decimal ya viene redondeado. 0.6 + 0.8j tiene |Γ|² = 1 + 4.4·10⁻¹⁷ exacto: es una carga activa y da NaN (antes ∞ dentro de la banda).
+   - La reflexión total se expresa desde la carga, donde Re Z_L = 0 es exacto. Funciones nuevas `calculate_vswr_from_load` y `calculate_return_loss_db_from_load`.
+   - Las usan el stub simple (`vswr_unmatched`), `SignalsService.trs_rf_reflection` y la pestaña de stub (nuevo `return_loss_db_from_load` del servicio), para que una carga reactiva dé ∞ y 0 dB aunque su Γ redondeado no tenga módulo 1.
+4. **Pruebas.**
+   - `tests/test_signals_certified_rounding.py` (32 pruebas):
+     - RN contra la división int/int de CPython (20 000 racionales, empates, desbordamiento);
+     - las enclosures contra mpmath, también a 27 bits con intervalos anchos;
+     - igualdad bit a bit de los 13 grupos de adaptadores con un oráculo mpmath de 120 dígitos redondeado por `Fraction`;
+     - casos exactos (nodos de RC, ceros de RRC, carga adaptada, Zin reactiva con Re = 0,0 exacto, 10^k);
+     - esquinas (|Γ| = 1 − 2⁻⁵³, junto a las singularidades de RC/RRC, NF = 10⁻¹², umbral de Shannon);
+     - fallo cerrado;
+     - prueba diferencial motor ↔ certificado ≤ 1 ulp.
+   - `tests/test_signals_boundary_precision.py` pasa a ½ ulp, con oráculos de la definición exacta.
+   - `tests/test_signals_float_bound_premises.py` suma las premisas H4-H6 y comprueba que los adaptadores terminan en los evaluadores certificados.
+5. **Mutaciones** (detalle en `SIGNALS_FLOAT_DECIMAL_BOUND.md` §6).
+   - Núcleo: 18 de 23 detectados.
+     - Los 5 supervivientes desplazan un extremo diádico o un radio en 2^−bits, que absorbe la holgura de la cota de la serie, o son una guarda redundante.
+     - Las pruebas de contención a baja precisión mataron 8 de los 13 que sobrevivían al principio.
+   - Fórmulas: 15 de 23 efectivos detectados. Los 8 supervivientes son equivalentes (formas algebraicas iguales, atajos que la certificación cubre, guardas de precisión, un mín(½, ·) que nunca actúa).
+6. **Verificador.**
+   - Inventario de 77 nombres, de los que 49 son DELEGA (2 nuevos). Problemas: 0.
+   - La delegación dinámica exige ahora también el evaluador certificado como destino.
+   - Se retiran la aritmética local de α (dB → Np) y los operadores de las bandas.
+
 **Sigue sin demostrar (límites, no éxitos):**
-- **Precisión.** La cota demostrada cubre solo Friis (F, Te y ganancia) y la VSWR desde la carga, bajo H1-H3.
-  - Las demás operaciones con trascendentes o cancelación siguen medidas.
-  - La conversión dB → lineal de las entradas (10^(x/10) en float) queda fuera.
-- **Banda de reflexión total.** La de un Γ dado en float es una política (8ε).
+- **Precisión (tras la ampliación 3).**
+  - **Terminación:** no está demostrada para toda entrada; si un valor no se separa antes de 1000 dígitos, la llamada falla cerrada.
+  - **Signo:** no se certifica el signo de un cero.
+  - **H6:** el redondeo correcto de `Decimal.exp/ln/log10` se toma de la documentación de CPython.
+  - **Fórmulas:** la equivalencia entre la fórmula certificada y la del motor se prueba con oráculos y diferencialmente, no se demuestra.
+  - **Sin certificar:** el balance de enlace completo, el ángulo de Γ, las distancias y longitudes de stubs y las conversiones S/Z/Y/ABCD.
+  - **Tiempo:** de 0.3 a 3 ms por valor (Shannon sin candidato, unos 20 ms); peor caso no acotado.
 - **Punto fijo.**
   - Ni DL-20 ni HDL existen.
   - El contraste a nivel de puertas cubre W ≤ 10 bits con los formatos listados.
@@ -454,6 +498,15 @@ La arquitectura documenta ownership compartido y varias convergencias ya realiza
 - **Fallos previos ajenos.**
   - `test_e04_z03` y otros fallos de Aero/Circuits ya presentes en HEAD siguen sin tocar.
   - Siguen también las 2 pruebas de arquitectura (`ap8_ae8.py`, `cobertura_clasica.py`) y la deriva de `test_circuits_inventario_contrato`.
+
+<details><summary>Límites de precisión tal como se registraron en la ampliación 2 (histórico, sustituido por la ampliación 3)</summary>
+
+- **Precisión.** La cota demostrada cubre solo Friis (F, Te y ganancia) y la VSWR desde la carga, bajo H1-H3.
+  - Las demás operaciones con trascendentes o cancelación siguen medidas.
+  - La conversión dB → lineal de las entradas (10^(x/10) en float) queda fuera.
+- **Banda de reflexión total.** La de un Γ dado en float es una política (8ε).
+
+</details>
 
 <details><summary>Límites tal como se registraron en la ampliación del 2026-12-20 (histórico, sustituido por la ampliación 2)</summary>
 

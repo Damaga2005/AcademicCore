@@ -73,11 +73,11 @@ def test_verifier_is_not_vacuous(monkeypatch):
 def test_local_arithmetic_and_frontier_fingerprints_are_enforced(monkeypatch):
     m = _mod()
     sin_motivo = dict(m.ARITMETICA_LOCAL)
-    del sin_motivo[("transmission_lines.calculate_propagation_constant", "math.log")]
+    del sin_motivo[("trs_digital.compute_ber", "math.sqrt")]
     sin_motivo[("transmission_lines.calculate_vswr", "math.sqrt")] = "obsoleto"
     monkeypatch.setattr(m, "ARITMETICA_LOCAL", sin_motivo)
     probs = m.problemas()
-    assert any("calculate_propagation_constant: DELEGA con aritmética float local no justificada (math.log)" in p
+    assert any("compute_ber: DELEGA con aritmética float local no justificada (math.sqrt)" in p
                for p in probs)
     assert any("justificada pero ausente: transmission_lines.calculate_vswr (math.sqrt)" in p for p in probs)
     monkeypatch.setattr(m, "ARITMETICA_LOCAL", dict(m.ARITMETICA_LOCAL))
@@ -123,8 +123,9 @@ def test_operator_change_detector_is_enforced(monkeypatch):
     assert any("gaussian_q.q_func: operadores revisados sin motivo" in p for p in probs)
     assert any("no es DELEGA: fixed_point_dsp.quantize_fixed_point" in p for p in probs)
     # a name with arithmetic and no review entry counts as reviewed 0
-    del revisados["gaussian_q.q_func"]
-    assert any("gaussian_q.q_func: 1 operadores aritméticos, revisados 0" in p for p in m.problemas())
+    n_sh = revisados.pop("trs_digital.shannon_spectral_efficiency")[0]
+    assert any(f"trs_digital.shannon_spectral_efficiency: {n_sh} operadores aritméticos, revisados 0" in p
+               for p in m.problemas())
 
 
 def test_dynamic_delegation_is_enforced(monkeypatch):

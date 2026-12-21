@@ -10,6 +10,17 @@ unidades (dB/m a Np/m), la presentacion (informes, trayectorias para la carta
 de Smith) y el stub doble, que no tiene forma cerrada en ``rf.matching`` y se
 contrasta con ``circuits.rf_lineas.calc_doble_stub``.
 
+Redondeo correcto certificado (2026-12-21, tercera ronda): cada valor devuelto es
+el double más cercano al valor exacto de la fórmula con las entradas leídas como
+los racionales exactos que son (``circuits.rf.certified_rounding``, verificado en
+cada llamada por ``correct_rounding.certify``; si no se certifica, falla cerrado
+con ``CertificationError``).  El motor Decimal se sigue llamando para el dominio y
+el estado.  |Gamma| = 1 se decide de forma exacta con |Gamma|² racional: sin la
+banda de 8 epsilon ``UNIT_GAMMA_TOL`` (retirada).  Un Gamma dado en float se toma
+tal cual: 0.6 + 0.8j tiene |Gamma|² = 1 + 4.4e-17 exacto, luego es una carga
+activa (VSWR NaN); la reflexión total se da desde la carga (Re ZL = 0), con
+``calculate_vswr_from_load``.  Sólo el ángulo (presentación) sigue en float.
+
 Sin centinelas silenciosos: donde el canonico declara un valor no finito
 (VSWR con |Gamma| = 1, RL con Gamma = 0, Zin de una linea abierta resonante)
 el adaptador devuelve ``inf``; donde no esta definido (|Gamma| > 1 para VSWR
@@ -19,25 +30,18 @@ Antes se devolvian 999, 120 dB, 40 dB, 1e9 ohm y Gamma = 1.
 from __future__ import annotations
 import cmath
 import math
-import sys
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import List, Tuple
 
 from academic_core.domain.circuits.control.errors import ControlError
 from academic_core.domain.circuits.math import DecimalComplex
+from academic_core.domain.circuits.rf import certified_rounding as _crf
 from academic_core.domain.circuits.rf import lines as _rf_lines
 from academic_core.domain.circuits.rf import margins as _rf_margins
 from academic_core.domain.circuits.rf import matching as _rf_matching
 from academic_core.domain.circuits.rf import primitives as _rf_primitives
 from academic_core.domain.circuits.rf import smith as _rf_smith
-
-#: |1 - |Gamma|| at or below this is total reflection.  It is 8 machine epsilons,
-#: the rounding of |Γ| for a reactive load computed in float (a few ulp).  It
-#: was 1e-12 (~4500 ulp) until 2026-12-20, which reported finite VSWR up to
-#: ~2e12 as inf (found by tests/test_signals_boundary_precision.py).
-UNIT_GAMMA_TOL = 8 * sys.float_info.epsilon
-
 
 def _d(x: float) -> Decimal:
     # exact binary value of the float (Decimal(repr(x)) would move it by up to 0.5 ulp)
@@ -47,10 +51,6 @@ def _d(x: float) -> Decimal:
 def _dc(z: complex) -> DecimalComplex:
     z = complex(z)
     return DecimalComplex(_d(z.real), _d(z.imag))
-
-
-def _cx(dc: DecimalComplex) -> complex:
-    return complex(float(dc.re), float(dc.im))
 
 
 def _canon(fn, *args, **kwargs):
@@ -81,7 +81,8 @@ def calculate_wavelength(f_hz: float, vp: float = LIGHT_SPEED) -> float:
     """Guided wavelength lambda = vp / f (m), delegated to ``rf.primitives.wavelength``."""
     if not (math.isfinite(f_hz) and math.isfinite(vp)) or f_hz <= 0.0 or vp <= 0.0:
         raise ValueError("Frequency and phase velocity must be strictly positive.")
-    return float(_canon(_rf_primitives.wavelength, _d(vp), _d(f_hz)).value)
+    _canon(_rf_primitives.wavelength, _d(vp), _d(f_hz))
+    return _crf.wavelength(vp, f_hz)
 
 
 def phase_velocity_from_velocity_factor(vf: float) -> float:
@@ -97,7 +98,7 @@ def reflection_polar_deg(gamma: complex) -> Tuple[float, float]:
     g = complex(gamma)
     if not (math.isfinite(g.real) and math.isfinite(g.imag)):
         raise ValueError("Gamma must be finite.")
-    return abs(g), math.degrees(cmath.phase(g))
+    return _crf.magnitude(g), math.degrees(cmath.phase(g))
 
 
 def normalized_impedance(z: complex, z0: float) -> complex:
@@ -106,7 +107,8 @@ def normalized_impedance(z: complex, z0: float) -> complex:
     z0 = float(z0)
     if not (math.isfinite(z.real) and math.isfinite(z.imag)) or not math.isfinite(z0) or z0 <= 0.0:
         raise ValueError("Z must be finite and Z0 finite and > 0.")
-    return _cx(_canon(_rf_smith.normalize, _dc(z), _dc(z0)))
+    _canon(_rf_smith.normalize, _dc(z), _dc(z0))
+    return _crf.normalize(z, z0)
 
 
 def impedance_from_normalized(z_norm: complex, z0: float) -> complex:
@@ -115,7 +117,8 @@ def impedance_from_normalized(z_norm: complex, z0: float) -> complex:
     z0 = float(z0)
     if not (math.isfinite(z.real) and math.isfinite(z.imag)) or not math.isfinite(z0) or z0 <= 0.0:
         raise ValueError("z must be finite and Z0 finite and > 0.")
-    return _cx(_canon(_rf_smith.denormalize, _dc(z), _dc(z0)))
+    _canon(_rf_smith.denormalize, _dc(z), _dc(z0))
+    return _crf.denormalize(z, z0)
 
 
 def fractional_bandwidth_pct(bandwidth_hz: float, center_hz: float) -> float:
@@ -141,9 +144,8 @@ def calculate_propagation_constant(
         raise ValueError("Frequency and phase velocity must be strictly positive.")
     if not math.isfinite(alpha_db_m) or alpha_db_m < 0.0:
         raise ValueError("Attenuation alpha_db_m must be finite and >= 0 dB/m.")
-    beta = float(_canon(_rf_primitives.phase_constant, _d(vp), _d(f_hz)))
-    alpha_np = alpha_db_m * math.log(10.0) / 20.0
-    return complex(alpha_np, beta)
+    _canon(_rf_primitives.phase_constant, _d(vp), _d(f_hz))
+    return _crf.propagation_constant(f_hz, vp, alpha_db_m)  # α and β correctly rounded
 
 
 def load_reflection_coefficient(z_load: complex, z0: float = 50.0) -> complex:
@@ -155,7 +157,8 @@ def load_reflection_coefficient(z_load: complex, z0: float = 50.0) -> complex:
         raise ValueError("Reference impedance Z0 must be positive.")
     zl = _finite_complex(z_load, "Z_L")
     res = _canon(_rf_lines.reflection_coefficient, _rf_lines.load_impedance(_dc(zl)), _dc(z0))
-    return _cx(_canon(res.require_finite))
+    _canon(res.require_finite)
+    return _crf.reflection(zl, z0)  # rational: each component rounded once
 
 
 def reflection_at_distance(
@@ -168,7 +171,8 @@ def reflection_at_distance(
         raise ValueError("Distance d must be non-negative.")
     gl = _finite_complex(gamma_load, "Gamma_L")
     gp = _finite_complex(gamma_prop, "gamma")
-    return _cx(_canon(_rf_smith.rotate_along_line, _dc(gl), _dc(gp), _d(distance_m)))
+    _canon(_rf_smith.rotate_along_line, _dc(gl), _dc(gp), _d(distance_m))
+    return _crf.reflection_at_distance(gl, gp, distance_m)
 
 
 def input_impedance_line(
@@ -180,9 +184,11 @@ def input_impedance_line(
     """Input impedance of a line terminated in z_load, delegated to ``rf.lines.input_impedance``.
 
     Z_in(d) = Z_0 (Z_L cosh(gd) + Z_0 sinh(gd)) / (Z_0 cosh(gd) + Z_L sinh(gd)).
-    An exact pole (behavioural open) returns complex(inf, 0); an exact 0/0
-    raises ZeroDivisionError (before SIG-GAP-07 a 1e9 ohm sentinel was
-    returned whenever |denominator| < 1e-12)."""
+    Each component is correctly rounded (``rf.certified_rounding.input_impedance``); a lossless
+    line with a reactive load gives an exactly reactive Z_in.  For finite inputs and d > 0, tanh(gd)
+    is transcendental (Lindemann), so the exact pole and 0/0 cannot occur; the engine statuses
+    INFINITE/SINGULAR are still honoured if it reports them (before SIG-GAP-07 a 1e9 ohm sentinel
+    was returned whenever |denominator| < 1e-12)."""
     if not math.isfinite(z0) or z0 <= 0.0:
         raise ValueError("Reference impedance Z0 must be positive.")
     if not math.isfinite(distance_m) or distance_m < 0.0:
@@ -198,25 +204,46 @@ def input_impedance_line(
         return complex(math.inf, 0.0)
     if res.status == "SINGULAR":
         raise ZeroDivisionError("Zin singular (0/0) for this load and line")
-    return _cx(res.value)
+    return _crf.input_impedance(zl, z0, gp, distance_m)
 
 
-def _margin(fn, gamma: complex) -> float:
-    m = _canon(fn, _dc(_finite_complex(gamma, "Gamma")))
-    return float(m.value) if m.status == "FINITE" else math.nan
+def _engine_margin(fn, gamma: complex) -> complex:
+    """Canonical margin call (domain and delegation); the value returned is the certified one."""
+    g = _finite_complex(gamma, "Gamma")
+    _canon(fn, _dc(g))
+    return g
 
 
 def calculate_vswr(gamma: complex) -> float:
-    """VSWR = (1 + |Gamma|) / (1 - |Gamma|), delegated to ``rf.margins.vswr``.
+    """VSWR = (1 + |Gamma|) / (1 - |Gamma|), delegated to ``rf.margins.vswr``, correctly rounded.
 
-    |Gamma| = 1 (within UNIT_GAMMA_TOL) -> inf; |Gamma| > 1 -> nan (active
-    load, undefined).  Before SIG-GAP-07 every |Gamma| >= 0.9999 gave 999."""
-    mag = abs(_finite_complex(gamma, "Gamma"))
-    if abs(mag - 1.0) <= UNIT_GAMMA_TOL:
-        return math.inf
-    if mag > 1.0:
-        return math.nan
-    return _margin(_rf_margins.vswr, gamma)
+    |Gamma|² = 1 exactly -> inf; |Gamma|² > 1 -> nan (active load, undefined), both decided on the
+    exact rational |Gamma|² of the float input (no tolerance band since 2026-12-21; it was 8 epsilon,
+    and 1e-12 before 2026-12-20).  Before SIG-GAP-07 every |Gamma| >= 0.9999 gave 999."""
+    return _crf.vswr(_engine_margin(_rf_margins.vswr, gamma))
+
+
+def calculate_vswr_from_load(z_load: complex, z0: float = 50.0) -> float:
+    """VSWR of a load ZL on Z0 from the exact Gamma (not from a rounded Gamma).
+
+    Re ZL = 0 -> inf (total reflection, exact), Re ZL < 0 -> nan; ZL = -Z0 -> ZeroDivisionError.
+    Added 2026-12-21: from a reactive load, the rounded Gamma can have |Gamma|² = 1 ± 1e-16."""
+    if not math.isfinite(z0) or z0 <= 0.0:
+        raise ValueError("Reference impedance Z0 must be positive.")
+    zl = _finite_complex(z_load, "Z_L")
+    z = _canon(_rf_smith.normalize, _dc(zl), _dc(z0))
+    _canon(_rf_margins.vswr_from_load, z)
+    return _crf.vswr_from_load(zl, z0)
+
+
+def calculate_return_loss_db_from_load(z_load: complex, z0: float = 50.0) -> float:
+    """RL = −20·log10|Gamma| from the exact Gamma of ZL on Z0 (reactive load -> exactly 0 dB)."""
+    if not math.isfinite(z0) or z0 <= 0.0:
+        raise ValueError("Reference impedance Z0 must be positive.")
+    zl = _finite_complex(z_load, "Z_L")
+    res = _canon(_rf_lines.reflection_coefficient, _rf_lines.load_impedance(_dc(zl)), _dc(z0))
+    _canon(_rf_margins.return_loss_db, _canon(res.require_finite))
+    return _crf.return_loss_db_from_load(zl, z0)
 
 
 @dataclass(frozen=True)
@@ -244,52 +271,47 @@ def load_reflection_summary(z_norm: complex) -> ReflectionSummary:
     cancellation, so Re z = 1e-30 gives VSWR ≈ 2e30, not inf); Re z = 0 ->
     |Gamma| = 1 exactly, VSWR = inf; Re z < 0 -> NaN.  z = −1 exactly (the only
     point where Gamma is undefined) or non-finite z -> undefined.  It used a
-    1e-12 tolerance band for both decisions.
+    1e-12 tolerance band for both decisions.  Since 2026-12-21 Gamma, |Gamma| and the VSWR are
+    correctly rounded (``rf.certified_rounding``); the angle stays a float presentation value.
     """
     z = complex(z_norm)
     nan = float("nan")
     if not (math.isfinite(z.real) and math.isfinite(z.imag)) or z == -1:
         return ReflectionSummary(None, nan, nan, nan)
-    g_dc = _canon(_rf_smith.z_to_gamma, _dc(z))
-    g = _cx(g_dc)
-    if z.real == 0.0:
-        mag, vswr = 1.0, math.inf  # |Gamma| = 1 exactly for a lossless load
-    else:
-        mag = float(g_dc.modulus())
-        m = _canon(_rf_margins.vswr_from_load, _dc(z))
-        vswr = float(m.value) if m.status == "FINITE" else nan
+    _canon(_rf_smith.z_to_gamma, _dc(z))
+    _canon(_rf_margins.vswr_from_load, _dc(z))
+    g = _crf.z_to_gamma(z)  # each component rounded once
+    mag = _crf.reflection_magnitude_from_load(z)  # from the exact Gamma: exactly 1.0 when Re z = 0
+    vswr = _crf.vswr_from_load(z)  # Re z = 0 -> inf, Re z < 0 -> nan, decided exactly
     return ReflectionSummary(g, mag, math.degrees(cmath.phase(g)), vswr)
 
 
 def calculate_return_loss_db(gamma: complex) -> float:
-    """RL = -20 log10 |Gamma|, delegated to ``rf.margins.return_loss_db``.
+    """RL = -20 log10 |Gamma|, delegated to ``rf.margins.return_loss_db``, correctly rounded.
 
     Gamma = 0 -> inf; |Gamma| > 1 gives a negative RL (return gain), as the
     canonical engine documents.  Before SIG-GAP-07: 120 dB below 1e-6 and 0
     for every |Gamma| >= 1."""
-    if abs(_finite_complex(gamma, "Gamma")) == 0.0:
+    g = _finite_complex(gamma, "Gamma")
+    if g == 0:
         return math.inf
-    return _margin(_rf_margins.return_loss_db, gamma)
+    return _crf.return_loss_db(_engine_margin(_rf_margins.return_loss_db, g))
 
 
 def calculate_insertion_loss_db(s21: complex) -> float:
-    """IL = -20 log10 |S21|, delegated to ``rf.margins.insertion_loss_db`` (S21 = 0 -> inf)."""
-    if abs(_finite_complex(s21, "S21")) == 0.0:
+    """IL = -20 log10 |S21|, delegated to ``rf.margins.insertion_loss_db`` (S21 = 0 -> inf), correctly rounded."""
+    s = _finite_complex(s21, "S21")
+    if s == 0:
         return math.inf
-    return _margin(_rf_margins.insertion_loss_db, s21)
+    return _crf.insertion_loss_db(_engine_margin(_rf_margins.insertion_loss_db, s))
 
 
 def calculate_mismatch_loss_db(gamma: complex) -> float:
-    """ML = -10 log10(1 - |Gamma|^2), delegated to ``rf.margins.mismatch_loss_db``.
+    """ML = -10 log10(1 - |Gamma|^2), delegated to ``rf.margins.mismatch_loss_db``, correctly rounded.
 
-    |Gamma| = 1 (within UNIT_GAMMA_TOL) -> inf; |Gamma| > 1 -> nan.  Before
-    SIG-GAP-07: 40 dB for every |Gamma|^2 >= 0.9999."""
-    mag = abs(_finite_complex(gamma, "Gamma"))
-    if abs(mag - 1.0) <= UNIT_GAMMA_TOL:
-        return math.inf
-    if mag > 1.0:
-        return math.nan
-    return _margin(_rf_margins.mismatch_loss_db, gamma)
+    |Gamma|² = 1 exactly -> inf; |Gamma|² > 1 -> nan (exact decision, no tolerance band since
+    2026-12-21).  Before SIG-GAP-07: 40 dB for every |Gamma|^2 >= 0.9999."""
+    return _crf.mismatch_loss_db(_engine_margin(_rf_margins.mismatch_loss_db, gamma))
 
 
 # ---------------------------------------------------------------------------
@@ -358,7 +380,7 @@ def solve_single_stub_matching(
     lam = calculate_wavelength(f_hz, vp)
     gamma_l = load_reflection_coefficient(z_load, z0)
     mag_gamma = abs(gamma_l)
-    vswr_unmatched = calculate_vswr(gamma_l)
+    vswr_unmatched = calculate_vswr_from_load(z_load, z0)  # exact classification from the load
 
     # Edge case: already matched. No stub is needed, i.e. a stub that adds
     # nothing: zero susceptance (shunt) or zero reactance (series). A shorted

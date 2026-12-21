@@ -35,10 +35,12 @@ from academic_core.domain.circuits.comms.constellation import (
     mpsk_constellation,
     qpsk_constellation,
 )
+from academic_core.domain.circuits.comms import certified_rounding as _cr_comms
 from academic_core.domain.circuits.comms.metrics import (
     ber_bfsk,
     ber_bpsk,
     ber_qpsk,
+    q_function as _comms_q_function,
     ser_mpsk_approx,
     shannon_limit_eb_n0 as _comms_shannon_limit,
     spectral_efficiency as _comms_spectral_efficiency,
@@ -240,13 +242,16 @@ def _pulse_args(t, t_sym, alpha):
 
 @lru_cache(maxsize=16384)
 def _rc_cached(t: float, t_sym: float, alpha_c: float) -> float:
-    # exact binary value of each float (Decimal(str(x)) moved it by up to 0.5 ulp until 2026-12-20)
-    return float(_comms_raised_cosine(Decimal(t), Decimal(t_sym), Decimal(alpha_c)))
+    # canonical engine on the exact binary value of each float (domain, delegation) ...
+    _comms_raised_cosine(Decimal(t), Decimal(t_sym), Decimal(alpha_c))
+    # ... and the correctly rounded value of the same formula (comms.certified_rounding, 2026-12-21)
+    return _cr_comms.raised_cosine(t, t_sym, alpha_c)
 
 
 @lru_cache(maxsize=16384)
 def _rrc_cached(t: float, t_sym: float, alpha_c: float) -> float:
-    return float(_comms_root_raised_cosine(Decimal(t), Decimal(t_sym), Decimal(alpha_c)))
+    _comms_root_raised_cosine(Decimal(t), Decimal(t_sym), Decimal(alpha_c))
+    return _cr_comms.root_raised_cosine(t, t_sym, alpha_c)
 
 
 @dataclass(frozen=True)
@@ -537,8 +542,9 @@ def ber_square_qam(M: int, eb_n0_db: float) -> float:
         raise SignalsError(SignalsStatus.INVALID, "eb_n0_db must be finite")
     k = int(round(math.log2(M)))
     lin = 10.0 ** (float(eb_n0_db) / 10.0)
-    p = 2.0 * (1.0 - 1.0 / root) * q_func(math.sqrt(3.0 * k * lin / (M - 1)))
-    return min(0.5, (2.0 * p - p * p) / k)
+    _comms_q_function(Decimal(math.sqrt(3.0 * k * lin / (M - 1))))  # canonical Q (domain, delegation)
+    # correctly rounded value of the exact composition with x = 10^(dB/10) exact (2026-12-21)
+    return _cr_comms.ber_square_qam(int(M), float(eb_n0_db))
 
 
 _BITS_BY_NAME = {"BPSK": 1, "QPSK": 2, "8-PSK": 3, "16-QAM": 4, "64-QAM": 6, "256-QAM": 8,
@@ -570,7 +576,7 @@ def es_n0_db_from_eb_n0(eb_n0_db: float, bits_per_symbol: int) -> float:
         raise SignalsError(SignalsStatus.INVALID, "bits_per_symbol must be an integer >= 1")
     if not math.isfinite(float(eb_n0_db)):
         raise SignalsError(SignalsStatus.INVALID, "eb_n0_db must be finite")
-    return float(eb_n0_db) + 10.0 * math.log10(bits_per_symbol)
+    return _cr_comms.db_plus_log10(float(eb_n0_db), int(bits_per_symbol))  # correctly rounded
 
 
 def compute_ber(kind: ModulationKind, eb_n0_db: float) -> float:
@@ -584,24 +590,24 @@ def compute_ber(kind: ModulationKind, eb_n0_db: float) -> float:
     """
     eb_n0_lin = 10.0 ** (eb_n0_db / 10.0)
     lin_d = Decimal(eb_n0_lin)  # exact binary value of the float
+    # The canonical engine is called for the domain and the delegation contract; the value returned
+    # is the correctly rounded BER of the exact definition, with x = 10^(dB/10) exact
+    # (comms.certified_rounding.ber, 2026-12-21; the QAM constants are the exact 4/5 and 2/7).
     if kind == ModulationKind.BPSK:
-        return float(ber_bpsk(lin_d).value)
-    if kind == ModulationKind.QPSK:
-        return float(ber_qpsk(lin_d).value)
-    if kind == ModulationKind.BFSK:
-        return float(ber_bfsk(lin_d).value)
-    if kind == ModulationKind.PSK8:
-        ps = float(ser_mpsk_approx(8, Decimal(3) * lin_d).value)
-        return min(0.5, ps / 3.0)
-    if kind == ModulationKind.QAM16:
-        p_sqrt = 1.5 * q_func(math.sqrt(0.8 * eb_n0_lin))
-        ps = 2.0 * p_sqrt - p_sqrt ** 2
-        return min(0.5, ps / 4.0)
-    if kind == ModulationKind.QAM64:
-        p_sqrt = 1.75 * q_func(math.sqrt((2.0 / 7.0) * eb_n0_lin))
-        ps = 2.0 * p_sqrt - p_sqrt ** 2
-        return min(0.5, ps / 6.0)
-    return 0.5
+        ber_bpsk(lin_d)
+    elif kind == ModulationKind.QPSK:
+        ber_qpsk(lin_d)
+    elif kind == ModulationKind.BFSK:
+        ber_bfsk(lin_d)
+    elif kind == ModulationKind.PSK8:
+        ser_mpsk_approx(8, Decimal(3) * lin_d)
+    elif kind == ModulationKind.QAM16:
+        _comms_q_function(Decimal(math.sqrt(0.8 * eb_n0_lin)))
+    elif kind == ModulationKind.QAM64:
+        _comms_q_function(Decimal(math.sqrt((2.0 / 7.0) * eb_n0_lin)))
+    else:
+        return 0.5
+    return _cr_comms.ber(ModulationKind(kind).value, float(eb_n0_db))
 
 
 def compute_ber_curve(
@@ -633,7 +639,8 @@ def shannon_spectral_efficiency(eb_n0_db: float, eta_guess: float = 1.0, max_ite
     x = Decimal(eb_n0_lin)  # exact binary value of the float
     ln2 = _comms_shannon_limit().value
     if x <= ln2:
-        return 0.0
+        # x rounded to a double; the exact 10^(dB/10) decides (it may lie just above ln 2)
+        return _cr_comms.shannon_efficiency(float(eb_n0_db))
     one = Decimal(1)
 
     def g(eta):
@@ -653,7 +660,10 @@ def shannon_spectral_efficiency(eb_n0_db: float, eta_guess: float = 1.0, max_ite
         step = ctx.divide(g(eta), dg(eta))
         nxt = ctx.subtract(eta, step)
         if nxt >= eta or step <= ctx.multiply(eta, Decimal("1e-48")):
-            return float(min(eta, nxt) if nxt > 0 else eta)
+            candidate = float(min(eta, nxt) if nxt > 0 else eta)
+            # certified: the returned double is RN(η*) for the exact x = 10^(dB/10), proven by the
+            # signs of g at the two rounding midpoints (comms.certified_rounding, 2026-12-21)
+            return _cr_comms.shannon_efficiency(float(eb_n0_db), candidate)
         eta = nxt
     raise SignalsError(SignalsStatus.NUMERICAL_ERROR, "Shannon efficiency: Newton did not converge")
 
