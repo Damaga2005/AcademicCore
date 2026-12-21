@@ -1,6 +1,6 @@
 # Registro consolidado de pendientes — SignalsLab
 
-**Corte documental:** 2026-12-19 (SIG-GAP-01/02/03 actualizados).  
+**Corte documental:** 2026-12-21 (SIG-GAP-01..07 cerrados; ampliaciones 1-3 de límites residuales).  
 **Base de auditoría:** `main` en `fec4f921821d69689ed9a13e2e6f5e0c64f2279b`; seguimiento de auditoría/renderers en `audit/signals-traceability`.  
 **Fuentes:** [SIGNALS_LAB.md](SIGNALS_LAB.md) §§34–41, [SIGNALS_COVERAGE_MATRIX.md](SIGNALS_COVERAGE_MATRIX.md), [SIGNALS_TRACEABILITY_AUDIT.md](SIGNALS_TRACEABILITY_AUDIT.md), [SIGNALS_LAB_README.md](SIGNALS_LAB_README.md), [SIGNALS_LAB_AUDIT_2026-12-11.md](SIGNALS_LAB_AUDIT_2026-12-11.md).
 
@@ -470,6 +470,17 @@ La arquitectura documenta ownership compartido y varias convergencias ya realiza
    - Inventario de 77 nombres, de los que 49 son DELEGA (2 nuevos). Problemas: 0.
    - La delegación dinámica exige ahora también el evaluador certificado como destino.
    - Se retiran la aritmética local de α (dB → Np) y los operadores de las bandas.
+7. **Ejecución (local, 2026-12-21, commit `5bb070f`).**
+   - `QT_QPA_PLATFORM=offscreen python -m pytest tests -k "test_signals or test_circuits_trs2" -q -p no:cacheprovider --junitxml=…`: 3712 pruebas, 0 fallos, 0 errores, 5 omitidas (2691 s).
+   - `python tools/signals_lab_boundaries.py --write`: 77 nombres, 0 problemas.
+   - `python tools/signals_cert_gate.py`: «SignalsLab CERTIFICADO en esta estructura».
+   - `ruff check --select F` sobre los ficheros cambiados: sin avisos.
+   - No se volvieron a ejecutar las suites de Aero y Circuits.
+   - **Coste medido** (una ejecución, misma máquina, antes → después):
+     - curvas BER de 6 esquemas × 121 puntos: 0,39 s → 1,71 s;
+     - diagrama de ojo RC: 0,02 s → 0,1 s;
+     - Shannon en 64 puntos: 0,13 s → 0,16 s;
+     - stub simple: 2 ms.
 
 **Sigue sin demostrar (límites, no éxitos):**
 - **Precisión (tras la ampliación 3).**

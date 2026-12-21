@@ -136,7 +136,8 @@ Código: `circuits/math/rigorous_interval.py` (núcleo de intervalos), `circuits
 - **Ceros.** Un cero exacto se certifica a la precisión que meta su intervalo dentro de (−2^−1075, 2^−1075), donde todo valor redondea a ±0. Los atajos estructurales (nodos de RC, carga adaptada, línea sin pérdidas con carga reactiva) sólo ahorran tiempo. El **signo** de un cero no se certifica.
 - **H6** se toma de la documentación de CPython y libmpdec, no se verifica de forma independiente. Las pruebas lo contrastan con mpmath en muestras.
 - **Transcripción de las fórmulas.** Que `certified_rounding` implemente la misma fórmula que el motor canónico se comprueba con pruebas diferenciales y con oráculos mpmath escritos aparte, no con una demostración.
-- **Tiempo.** De 0.3 a 3 ms por valor en las muestras (Shannon, unos 20 ms sin candidato). Peor caso no acotado.
+- **Tiempo.** De 0.3 a 3 ms por valor en las muestras (Shannon, unos 20 ms sin candidato). Peor caso no acotado. Medido en una ejecución: las curvas BER de 6 esquemas × 121 puntos pasan de 0,39 s a 1,71 s y el diagrama de ojo RC de 0,02 s a 0,1 s.
+- **Ejecución registrada.** Suite Signals local en el commit `5bb070f`: 3712 pruebas, 0 fallos, 5 omitidas. Sin CI (bloqueada por la facturación de GitHub).
 - **Sin certificar:** el balance de enlace completo (`compute_link_budget`: EIRP, Prx, G/T, kTB, sensibilidad, margen), el ángulo de Γ (presentación en float), las salidas del stub simple y doble (distancias y longitudes), las conversiones S/Z/Y/ABCD y el resto de adaptadores no listados en la tabla.
 
 **Pruebas de mutación** (2026-12-21, `tests/test_signals_certified_rounding.py`):
