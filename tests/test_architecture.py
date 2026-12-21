@@ -127,12 +127,35 @@ def test_ast_is_stdlib_only():
     assert mods <= {"dataclasses", "__future__", "hashlib", "json"}, mods
 
 
-def test_pdf_backend_never_in_domain():
+def _pdf_backend_imports(source: str) -> list[str]:
+    """Imports of PDF backends. Only imports count: «Stirling» is also a
+    mathematician (mathlab/stirling.py), so matching the name is not enough."""
     import ast as _ast
-    for f in _texts("domain"):
-        tree = _ast.parse(f.read_text(encoding="utf-8"))
-        src = _ast.dump(tree)
-        assert "Stirling" not in src and "subprocess" not in src and "PyMuPDF" not in src, f
+    found = []
+    for node in _ast.walk(_ast.parse(source)):
+        if isinstance(node, _ast.Import):
+            mods = [a.name for a in node.names]
+        elif isinstance(node, _ast.ImportFrom):
+            mods = [f"{node.module or ''}.{a.name}" for a in node.names]
+        else:
+            continue
+        for mod in mods:
+            segs = mod.split(".")
+            if (segs[0] in ("subprocess", "fitz", "pymupdf")
+                    or "pdf" in segs[:-1] or mod == "academic_core.pdf"
+                    or "StirlingRuntime" in segs):
+                found.append(mod)
+    return found
+
+
+def test_pdf_backend_never_in_domain():
+    for bad in ("import subprocess", "import fitz", "from academic_core import pdf",
+                "from academic_core.pdf.stirling import X", "from ...pdf import stirling"):
+        assert _pdf_backend_imports(bad), bad
+    assert not _pdf_backend_imports("from .stirling import limite")
+    violations = [(str(f.relative_to(SRC)), m) for f in _texts("domain")
+                  for m in _pdf_backend_imports(f.read_text(encoding="utf-8"))]
+    assert not violations, violations
 
 
 def test_dsp_layer_direction():

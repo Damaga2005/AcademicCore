@@ -33,6 +33,9 @@ a = Analysis(
         # Spec visual-shell §5: iconos Lucide (ui/icons.py)
         (str(SRC / "academic_core" / "resources" / "icons"),
          "academic_core/resources/icons"),
+        # Tablas AE-8/AP-8 y su licencia (domain/circuits/orbital/ap8_ae8.py)
+        (str(SRC / "academic_core" / "domain" / "circuits" / "orbital" / "data" / "aep8"),
+         "academic_core/domain/circuits/orbital/data/aep8"),
     ],
     # QtWebEngine se importa dentro de una función (carga diferida): se declara
     # para que el hook de PyInstaller copie QtWebEngineProcess.exe, resources/ y

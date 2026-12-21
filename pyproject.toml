@@ -35,7 +35,7 @@ vision = ["opencv-python-headless>=4.8"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-academic_core = ["orbital/data/aep8/*.asc", "orbital/data/aep8/LICENSE.radbelt.txt", "ui/data/*.png", "ui/data/*.txt"]
+academic_core = ["domain/circuits/orbital/data/aep8/*.asc", "domain/circuits/orbital/data/aep8/LICENSE.radbelt.txt", "ui/data/*.png", "ui/data/*.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
