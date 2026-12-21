@@ -30,8 +30,8 @@ from fractions import Fraction
 from functools import lru_cache
 
 __all__ = [
-    "IntervalError", "Iv", "bits_for", "cdiv", "cmul", "exp_iv", "exp10_iv", "exp10m1_iv", "expm1_iv", "gauss_tail_iv",
-    "hull", "intersect", "ln_iv", "log10_iv", "pi_iv", "pi_times", "sin_cos_iv", "sinc_series_iv", "sqrt_iv",
+    "IntervalError", "Iv", "attenuation_iv", "atan_iv", "atan2_turns_iv", "bits_for", "cdiv", "cmul", "exp_iv", "exp10_iv", "exp10m1_iv", "expm1_iv", "gauss_tail_iv",
+    "hull", "intersect", "ln_iv", "log10_iv", "pi_iv", "pi_times", "sin_cos_iv", "sin_cos_pi_iv", "sinc_series_iv", "sqrt_iv",
 ]
 
 
@@ -311,6 +311,15 @@ def _ten_pow(k: int) -> Fraction:
     return Fraction(10) ** k
 
 
+def attenuation_iv(y: Fraction, p: int) -> Iv:
+    """10^(−y) for an exact y >= 0.  Beyond y = p + 2200 the enclosure is [0, 10^−(p+2200)] (far below
+    any binary64 magnitude), so an enormous loss does not build an enormous rational."""
+    cap = p + 2200
+    if y > cap:
+        return Iv(0, Fraction(1, 10 ** cap))
+    return exp10_iv(Iv(-y), p)
+
+
 def exp10m1_iv(y: Iv, p: int) -> Iv:
     """10^y − 1 without cancellation for small y (expm1 form); exact for an integer point y."""
     if y.is_point and y.lo.denominator == 1:
@@ -489,6 +498,16 @@ def sin_cos_iv(x: Iv, p: int):
     return _clip(_widen(sin_x, r), -1, 1), _clip(_widen(cos_x, r), -1, 1)
 
 
+def sin_cos_pi_iv(r, p: int):
+    """(sin πr, cos πr) for an exact rational r: the reduction r = n/2 + f, |f| <= 1/4, is exact, so
+    multiples of π/2 give exact points and a large r costs nothing (added 2026-12-21, fourth round)."""
+    r = _frac(r)
+    n = round(2 * r)
+    f = r - Fraction(n, 2)
+    s, c = (Iv(0), Iv(1)) if f == 0 else sin_cos_iv(pi_times(f, p), p)
+    return ((s, c), (c, -s), (-s, -c), (-c, s))[n % 4]
+
+
 def _sinc_point(w: Fraction, bits: int) -> Iv:
     """sin(w)/w for a dyadic 0 <= w <= 2 (Taylor series Σ (−1)^n w^(2n)/(2n+1)!, tracked error)."""
     if w == 0:
@@ -558,6 +577,84 @@ def expm1_iv(x: Iv, p: int) -> Iv:
         return Iv(0)
     bits = bits_for(p)
     return Iv(_expm1_point(x.lo, p, bits, False), _expm1_point(x.hi, p, bits, True))
+
+
+# ----------------------------------------------------------------- atan (added 2026-12-21, fourth round)
+
+_ATAN_SERIES_MAX = Fraction(1, 4)
+
+
+def _atan_series_fixed(zf: int, scale: int):
+    """Σ (−1)^n z^(2n+1)/(2n+1) for z = zf/2^scale, 0 <= z <= 1/4, in fixed point 2^scale.
+    Returns (sum, err) with |sum − atan(z)·2^scale| <= err."""
+    z2 = zf * zf  # z²·2^(2·scale), exact
+    sh = 2 * scale
+    pw, pw_err = zf, 0  # |pw − z^(2n+1)·2^scale| <= pw_err
+    total, err, n, sgn = 0, 0, 0, 1
+    while True:
+        t = pw // (2 * n + 1)
+        t_err = _ceil_div(pw_err, 2 * n + 1) + 1
+        if t == 0:
+            # alternating series with decreasing terms (z < 1): |remainder| <= |exact term n| <= t_err
+            return total, err + t_err
+        total += sgn * t
+        err += t_err
+        pw, pw_err = (pw * z2) >> sh, _ceil_div(pw_err * z2, 1 << sh) + 1
+        n, sgn = n + 1, -sgn
+
+
+def _atan_halved(q: Fraction, p: int) -> Iv:
+    """Enclosure of tan(atan(q)/4) for 0 < q <= 1 by two half-angle steps y ← y/(1 + √(1 + y²))."""
+    y = Iv(q)
+    for _ in range(2):
+        y = y / (1 + sqrt_iv(1 + y.sqr(), p))
+    return y
+
+
+def _atan_bound(q: Fraction, p: int, upper: bool) -> Fraction:
+    """A lower (upper) bound of atan(q) for an exact rational q; atan is odd and increasing."""
+    if q == 0:
+        return Fraction(0)
+    if q < 0:
+        return -_atan_bound(-q, p, not upper)
+    bits = bits_for(p)
+    if q > 1:
+        # atan q = π/2 − atan(1/q)
+        half_pi = pi_iv(bits + 8) * Fraction(1, 2)
+        return (half_pi.hi - _atan_bound(1 / q, p, False)) if upper else (half_pi.lo - _atan_bound(1 / q, p, True))
+    y = _atan_halved(q, p)  # 0 < y <= tan(π/16) < 0.2
+    if y.hi > _ATAN_SERIES_MAX or y.lo <= 0:  # pragma: no cover - cannot happen for 0 < q <= 1
+        raise IntervalError("atan reduction failed")
+    # relative accuracy for tiny q: the fixed-point scale follows the magnitude of y
+    scale = bits + 8 - min(0, _ilog2(y.lo))
+    zf = _ceil_div(y.hi.numerator << scale, y.hi.denominator) if upper else (y.lo.numerator << scale) // y.lo.denominator
+    s, e = _atan_series_fixed(zf, scale)
+    v = Fraction(s + e, 1 << scale) if upper else Fraction(s - e, 1 << scale)
+    return 4 * v
+
+
+def atan_iv(x: Iv, p: int) -> Iv:
+    """atan over x (increasing): argument inversion for |x| > 1 (π/2 − atan(1/x)), two half-angle
+    steps to |y| < 0.2 and the alternating series with a tracked error; the point 0 maps to 0."""
+    if x.is_point and x.lo == 0:
+        return Iv(0)
+    return Iv(_atan_bound(x.lo, p, False), _atan_bound(x.hi, p, True))
+
+
+def atan2_turns_iv(y: Fraction, x: Fraction, p: int) -> Iv:
+    """atan2(y, x)/(2π) in (−1/2, 1/2] for exact rationals (not both 0), as an enclosure.  The
+    quadrant offsets ±1/4 and 1/2 are exact rationals, so axis directions give exact points."""
+    if x == 0 and y == 0:
+        raise IntervalError("atan2(0, 0) is undefined")
+    if y == 0:
+        return Iv(0) if x > 0 else Iv(Fraction(1, 2))
+    if x == 0:
+        return Iv(Fraction(1, 4) if y > 0 else Fraction(-1, 4))
+    two_pi = pi_iv(bits_for(p) + 8) * 2
+    t = atan_iv(Iv(y / x), p) / two_pi  # in (−1/4, 1/4)
+    if x > 0:
+        return t
+    return t + (Fraction(1, 2) if y > 0 else Fraction(-1, 2))
 
 
 # ----------------------------------------------------------------- Gaussian tail Q(x) = P(N(0,1) > x)

@@ -25,6 +25,8 @@ from pathlib import Path
 
 import pytest
 
+from academic_core.domain.circuits.math import decimal_pi
+
 from academic_core.domain.circuits.comms import constellation as comms_const
 from academic_core.domain.circuits.comms.metrics import q_function as comms_q
 from academic_core.domain.circuits.math import DecimalComplex
@@ -103,10 +105,10 @@ def test_single_stub_uses_the_canonical_closed_form(topology, stub):
         rep = tl.solve_single_stub_matching(zl, 50.0, 1e9, 2e8, topology, stub)
         beta = 2 * math.pi * 1e9 / 2e8
         fn = rf_matching.single_stub_shunt_match if topology == "shunt" else rf_matching.single_stub_series_match
-        canon = sorted((float(c.tap_distance), float(c.stub_length)) for c in fn(DC(zl), D(50), D(beta))
+        canon = sorted((float(c.tap_distance), float(c.stub_length)) for c in fn(DC(zl), D(50), 10 * decimal_pi())
                        if c.stub_kind == stub)
         ours = sorted((s.distance_m, s.stub_length_m) for s in rep.solutions)
-        assert ours == pytest.approx(canon, abs=1e-15)
+        assert ours == canon  # exact β = 2πf/vp = 10π: both are the double nearest to the exact length
         for s in rep.solutions:  # independent check: the stub cancels the reactive part
             gd = ((zl - 50) / (zl + 50)) * cmath.exp(-2j * beta * s.distance_m)
             bl = beta * s.stub_length_m

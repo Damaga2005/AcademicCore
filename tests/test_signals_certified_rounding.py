@@ -4,7 +4,7 @@
 Claim under test: each adapter output is RN(f(x)), the double nearest (ties to
 even) to the exact value of its formula with the float inputs read as exact
 rationals and dB inputs entering as 10^(dB/10) exactly.  The adapters get it from
-``circuits.{rf,comms,satcom}.certified_rounding``, which certify it per call
+``circuits.certified``, which certify it per call
 (Ziv: a rigorous enclosure whose two ends round to the same double) and fail
 closed otherwise.  The proof is in docs/labs/SIGNALS_FLOAT_DECIMAL_BOUND.md §C.
 
@@ -31,9 +31,9 @@ from fractions import Fraction
 import mpmath as mp
 import pytest
 
-from academic_core.domain.circuits.math import correct_rounding as CR
-from academic_core.domain.circuits.math import rigorous_interval as RI
-from academic_core.domain.circuits.math.rigorous_interval import Iv
+from academic_core.domain.circuits.certified import correct_rounding as CR
+from academic_core.domain.circuits.certified import rigorous_interval as RI
+from academic_core.domain.circuits.certified.rigorous_interval import Iv
 from academic_core.domain.signals import transmission_lines as tl
 from academic_core.domain.signals.gaussian_q import q_func
 from academic_core.domain.signals.trs_digital import (
@@ -438,7 +438,7 @@ def test_engine_and_certified_values_agree_within_one_ulp():
     """The canonical Decimal engines (measured) and the certified values (proven) are two independent
     implementations of the same formulas: they agree to ≤ 1 ulp on these draws."""
     from academic_core.domain.circuits.comms import metrics, pulse
-    from academic_core.domain.circuits.rf import certified_rounding as crf
+    from academic_core.domain.circuits.certified import rf_lines as crf
     from academic_core.domain.circuits.rf import margins
 
     def ulp_gap(a, b):

@@ -35,7 +35,7 @@ from academic_core.domain.circuits.comms.constellation import (
     mpsk_constellation,
     qpsk_constellation,
 )
-from academic_core.domain.circuits.comms import certified_rounding as _cr_comms
+from academic_core.domain.circuits.certified import comms_metrics as _cr_comms
 from academic_core.domain.circuits.comms.metrics import (
     ber_bfsk,
     ber_bpsk,
@@ -244,7 +244,7 @@ def _pulse_args(t, t_sym, alpha):
 def _rc_cached(t: float, t_sym: float, alpha_c: float) -> float:
     # canonical engine on the exact binary value of each float (domain, delegation) ...
     _comms_raised_cosine(Decimal(t), Decimal(t_sym), Decimal(alpha_c))
-    # ... and the correctly rounded value of the same formula (comms.certified_rounding, 2026-12-21)
+    # ... and the correctly rounded value of the same formula (certified.comms_metrics, 2026-12-21)
     return _cr_comms.raised_cosine(t, t_sym, alpha_c)
 
 
@@ -592,7 +592,7 @@ def compute_ber(kind: ModulationKind, eb_n0_db: float) -> float:
     lin_d = Decimal(eb_n0_lin)  # exact binary value of the float
     # The canonical engine is called for the domain and the delegation contract; the value returned
     # is the correctly rounded BER of the exact definition, with x = 10^(dB/10) exact
-    # (comms.certified_rounding.ber, 2026-12-21; the QAM constants are the exact 4/5 and 2/7).
+    # (certified.comms_metrics.ber, 2026-12-21; the QAM constants are the exact 4/5 and 2/7).
     if kind == ModulationKind.BPSK:
         ber_bpsk(lin_d)
     elif kind == ModulationKind.QPSK:
@@ -662,7 +662,7 @@ def shannon_spectral_efficiency(eb_n0_db: float, eta_guess: float = 1.0, max_ite
         if nxt >= eta or step <= ctx.multiply(eta, Decimal("1e-48")):
             candidate = float(min(eta, nxt) if nxt > 0 else eta)
             # certified: the returned double is RN(η*) for the exact x = 10^(dB/10), proven by the
-            # signs of g at the two rounding midpoints (comms.certified_rounding, 2026-12-21)
+            # signs of g at the two rounding midpoints (certified.comms_metrics, 2026-12-21)
             return _cr_comms.shannon_efficiency(float(eb_n0_db), candidate)
         eta = nxt
     raise SignalsError(SignalsStatus.NUMERICAL_ERROR, "Shannon efficiency: Newton did not converge")

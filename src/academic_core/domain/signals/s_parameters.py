@@ -2,10 +2,12 @@
 from __future__ import annotations
 import math
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import Decimal, DecimalException
 from typing import Optional, Tuple
-from academic_core.domain.circuits.control.errors import ControlError
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
 from academic_core.domain.circuits.math import DecimalComplex
+from academic_core.domain.circuits.certified import rf_two_port as _ctp
+from academic_core.domain.circuits.certified.rf_two_port import Abcd as _ExactAbcd
 from academic_core.domain.circuits.rf.networks import cascade_abcd as _canon_cascade_abcd
 from academic_core.domain.circuits.rf.networks import make_abcd, make_y, make_z
 from academic_core.domain.circuits.rf.networks import (
@@ -67,9 +69,8 @@ class SMatrix:
             raise ZeroDivisionError("S21 == 0: the network has no ABCD, cannot renormalise")
         g = _CanonGenS(_dc(self.s11), _dc(self.s12), _dc(self.s21), _dc(self.s22),
                        _dc(self.z0), _dc(ref2))
-        m = _canon_call(_canon_gs_to_abcd, g)
-        sp = _canon_call(_canon_abcd_to_s, m, _dc(z_ref))
-        return _from_canon_s(sp, z_ref)
+        _engine(lambda: _canon_abcd_to_s(_canon_gs_to_abcd(g), _dc(z_ref)))
+        return _rounded_s(_exact_abcd(self), z_ref)
 
     @property
     def return_loss_port1_db(self) -> float:
@@ -104,25 +105,22 @@ class SMatrix:
     @property
     def delta(self) -> complex:
         """Determinant of S-matrix: Delta = S11*S22 - S12*S21."""
-        return self.s11 * self.s22 - self.s12 * self.s21
+        return _ctp.determinant(self.s11, self.s12, self.s21, self.s22)
 
     @property
     def is_reciprocal(self) -> bool:
-        """Check reciprocity (S12 == S21)."""
-        return abs(self.s12 - self.s21) < 1e-4
+        """Reciprocity within the measurement tolerance: |S12 − S21| < 1e-4, decided on the exact values."""
+        return _ctp.within(self.s12, self.s21, 1e-4)
 
     @property
     def is_symmetric(self) -> bool:
-        """Check physical symmetry (S11 == S22 and S12 == S21)."""
-        return abs(self.s11 - self.s22) < 1e-4 and abs(self.s12 - self.s21) < 1e-4
+        """Symmetry within the measurement tolerance: |S11 − S22| and |S12 − S21| < 1e-4 (exact decision)."""
+        return _ctp.within(self.s11, self.s22, 1e-4) and self.is_reciprocal
 
     @property
     def is_lossless(self) -> bool:
-        """Check unitary condition S^dagger * S = I."""
-        c1 = abs(abs(self.s11)**2 + abs(self.s21)**2 - 1.0) < 1e-3
-        c2 = abs(abs(self.s22)**2 + abs(self.s12)**2 - 1.0) < 1e-3
-        c3 = abs(self.s11 * self.s12.conjugate() + self.s21 * self.s22.conjugate()) < 1e-3
-        return c1 and c2 and c3
+        """Unitarity within the measurement tolerance: entries of S^H·S − I below 1e-3 (exact decision)."""
+        return _ctp.is_lossless(self.s11, self.s12, self.s21, self.s22, 1e-3)
 
     @property
     def stability_k_factor(self) -> float:
@@ -131,9 +129,12 @@ class SMatrix:
         S12*S21 = 0 makes K undefined (0 in the denominator): nan.  Before
         SIG-GAP-07 a 999 sentinel was returned below 1e-12."""
         try:
-            return float(_canon_rollett(_canon_s(self)).k)
+            _canon_rollett(_canon_s(self))
         except ControlError:
-            return math.nan
+            pass  # S12*S21 = 0: the exact value below decides
+        if self.mixed_reference:
+            return _ctp.rollett_k((_exact_abcd(self), float(self.z0)))
+        return _ctp.rollett_k(_ctp.s_values(self.s11, self.s12, self.s21, self.s22))
 
 
 # Conversions between S, ABCD, Z, Y matrices
@@ -179,67 +180,102 @@ def _canon_call(fn, *args, **kwargs):
         raise ValueError(msg) from exc
 
 
+# Since 2026-12-21 (fourth round) the canonical Decimal engine is called for its domain checks and the returned
+# numbers are the correctly rounded values of the whole conversion (``certified.rf_two_port``): one exact
+# computation from the float inputs to the result, with no rounded matrix in between.
+
+def _engine(call):
+    """Run the canonical engine.  Its SINGULAR status is not final: at 50 digits it can miss or invent an exact
+    zero, so the exact evaluator that follows decides (ZeroDivisionError).  Other errors are ValueError."""
+    try:
+        return call()
+    except ControlError as exc:
+        if exc.status is ControlStatus.SINGULAR:
+            return None
+        raise ValueError(str(exc)) from exc
+    except DecimalException:
+        return None  # e.g. e^(γl) beyond the Decimal exponent range: the evaluator has no such limit
+
+
+def _exact_abcd(s: SMatrix) -> _ExactAbcd:
+    ref2 = s.z0 if s.z0_port2 is None else s.z0_port2
+    return _ctp.abcd_from_s(s.s11, s.s12, s.s21, s.s22, s.z0, ref2)
+
+
+def _rounded_s(m: _ExactAbcd, z0: float) -> SMatrix:
+    s11, s12, s21, s22 = _ctp.to_s(m, z0)
+    return SMatrix(s11=s11, s21=s21, s12=s12, s22=s22, z0=float(z0))
+
+
+def _real_ref(z0: float) -> DecimalComplex:
+    return DecimalComplex(Decimal(float(z0)), Decimal(0))
+
+
 def s_to_abcd(s: SMatrix) -> Tuple[complex, complex, complex, complex]:
-    """S -> ABCD delegado al motor canonico `rf.sparams` (Decimal)."""
+    """S -> ABCD (`rf.sparams.s_to_abcd`)."""
     if complex(s.s21) == 0:
         raise ZeroDivisionError("S21 == 0: conversion S->ABCD singular")
-    m = _canon_call(_canon_s_to_abcd, _canon_s(s))
-    return _tp_tuple(m)
+    _engine(lambda: _canon_s_to_abcd(_canon_s(s)))
+    return _ctp.to_abcd(_exact_abcd(s))
 
 
 def abcd_to_s(a: complex, b: complex, c: complex, d: complex, z0: float = 50.0) -> SMatrix:
-    """ABCD -> S delegado al motor canonico `rf.sparams`.
+    """ABCD -> S (`rf.sparams.abcd_to_s`).
 
-    La singularidad (A + B/Z0 + C·Z0 + D = 0) la decide el motor con el denominador exacto y se traduce a
+    La singularidad (A + B/Z0 + C·Z0 + D = 0) se decide con el denominador racional exacto y da
     ZeroDivisionError. Hasta el 2026-12-21 había aquí una guarda previa en float, que rechazaba redes no
     singulares cuyo denominador se cancelaba al redondear (p. ej. A = 1e16, B/Z0 = 1, D = −1e16).
     """
-    ref = DecimalComplex(Decimal(float(z0)), Decimal(0))
-    sp = _canon_call(_canon_abcd_to_s, _abcd_tp((a, b, c, d)), ref)
-    return _from_canon_s(sp, z0)
+    _engine(lambda: _canon_abcd_to_s(_abcd_tp((a, b, c, d)), _real_ref(z0)))
+    return _rounded_s(_ctp.abcd_from_floats(a, b, c, d), z0)
 
 
 def s_to_z(s: SMatrix) -> Tuple[complex, complex, complex, complex]:
-    """S -> Z via ABCD canonicos (`rf.sparams` + `rf.networks`)."""
-    abcd = s_to_abcd(s)
-    z = _canon_call(_canon_abcd_to_z, _abcd_tp(abcd))
-    return _tp_tuple(z)
+    """S -> Z via ABCD (`rf.sparams` + `rf.networks`); C = 0 exacto -> ZeroDivisionError."""
+    if complex(s.s21) == 0:
+        raise ZeroDivisionError("S21 == 0: conversion S->ABCD singular")
+    _engine(lambda: _canon_abcd_to_z(_canon_s_to_abcd(_canon_s(s))))
+    return _ctp.to_z(_exact_abcd(s))
 
 
 def z_to_s(z11: complex, z12: complex, z21: complex, z22: complex, z0: float = 50.0) -> SMatrix:
-    """Z -> S via ABCD canonicos."""
+    """Z -> S via ABCD."""
     zm = make_z(_dc(z11), _dc(z12), _dc(z21), _dc(z22))
-    abcd = _canon_call(_canon_z_to_abcd, zm)
-    return abcd_to_s(*_tp_tuple(abcd), z0=z0)
+    _engine(lambda: _canon_abcd_to_s(_canon_z_to_abcd(zm), _real_ref(z0)))
+    return _rounded_s(_ctp.abcd_from_z(z11, z12, z21, z22), z0)
 
 
 def s_to_y(s: SMatrix) -> Tuple[complex, complex, complex, complex]:
-    """S -> Y via ABCD canonicos."""
-    abcd = s_to_abcd(s)
-    y = _canon_call(_canon_abcd_to_y, _abcd_tp(abcd))
-    return _tp_tuple(y)
+    """S -> Y via ABCD; B = 0 exacto -> ZeroDivisionError."""
+    if complex(s.s21) == 0:
+        raise ZeroDivisionError("S21 == 0: conversion S->ABCD singular")
+    _engine(lambda: _canon_abcd_to_y(_canon_s_to_abcd(_canon_s(s))))
+    return _ctp.to_y(_exact_abcd(s))
 
 
 def y_to_s(y11: complex, y12: complex, y21: complex, y22: complex, z0: float = 50.0) -> SMatrix:
-    """Y -> S via ABCD canonicos."""
+    """Y -> S via ABCD."""
     ym = make_y(_dc(y11), _dc(y12), _dc(y21), _dc(y22))
-    abcd = _canon_call(_canon_y_to_abcd, ym)
-    return abcd_to_s(*_tp_tuple(abcd), z0=z0)
+    _engine(lambda: _canon_abcd_to_s(_canon_y_to_abcd(ym), _real_ref(z0)))
+    return _rounded_s(_ctp.abcd_from_y(y11, y12, y21, y22), z0)
 
 
 def cascade_abcd(
     abcd1: Tuple[complex, complex, complex, complex],
     abcd2: Tuple[complex, complex, complex, complex],
 ) -> Tuple[complex, complex, complex, complex]:
-    """Cascada ABCD delegada a `rf.networks.cascade_abcd` (Decimal)."""
-    m = _canon_call(_canon_cascade_abcd, (_abcd_tp(abcd1), _abcd_tp(abcd2)))
-    return _tp_tuple(m)
+    """Cascada ABCD (`rf.networks.cascade_abcd`)."""
+    _engine(lambda: _canon_cascade_abcd((_abcd_tp(abcd1), _abcd_tp(abcd2))))
+    return _ctp.to_abcd(_ctp.cascade(_ctp.abcd_from_floats(*abcd1), _ctp.abcd_from_floats(*abcd2)))
 
 
 def cascade_s_matrices(s1: SMatrix, s2: SMatrix) -> SMatrix:
-    """Cascada de redes S via ABCD canonicos (referencias mixtas renormalizadas antes)."""
-    abcd_total = cascade_abcd(s_to_abcd(s1), s_to_abcd(s2))
-    return abcd_to_s(*abcd_total, z0=s1.z0)
+    """Cascada de redes S via ABCD, con la referencia de cada puerto dentro del cálculo exacto."""
+    if complex(s1.s21) == 0 or complex(s2.s21) == 0:
+        raise ZeroDivisionError("S21 == 0: conversion S->ABCD singular")
+    _engine(lambda: _canon_abcd_to_s(
+        _canon_cascade_abcd((_canon_s_to_abcd(_canon_s(s1)), _canon_s_to_abcd(_canon_s(s2)))), _real_ref(s1.z0)))
+    return _rounded_s(_ctp.cascade(_exact_abcd(s1), _exact_abcd(s2)), s1.z0)
 
 
 def s_matrix_transmission_line(
@@ -263,9 +299,9 @@ def s_matrix_transmission_line(
     line = _canon_call(_rf_lines.LineZGamma, _dc(zc),
                        _rf_lines.PropagationConstant(Decimal(gamma.real), Decimal(gamma.imag)),
                        Decimal(float(length_m)))
-    abcd = _canon_call(_canon_line_abcd, line)
-    sp = _canon_call(_canon_abcd_to_s, abcd, DecimalComplex(Decimal(float(z0)), Decimal(0)))
-    return _from_canon_s(sp, z0)
+    _engine(lambda: _canon_abcd_to_s(_canon_line_abcd(line), _real_ref(z0)))
+    s11, s21 = _ctp.line_s(f_hz, length_m, zc, vp, alpha_db_m, z0)
+    return SMatrix(s11=s11, s21=s21, s12=s21, s22=s11, z0=float(z0))
 
 
 def s_matrix_series_z(z: complex, z0: float = 50.0) -> SMatrix:
@@ -290,7 +326,7 @@ def s_matrix_attenuator(attenuation_db: float, z0: float = 50.0) -> SMatrix:
     """Generate S-matrix for an ideal matched symmetric attenuator pad."""
     if attenuation_db < 0.0:
         raise ValueError("Attenuation must be non-negative.")
-    k = 10.0 ** (-attenuation_db / 20.0)
+    k = _ctp.attenuator_k(attenuation_db)
     return SMatrix(
         s11=complex(0.0, 0.0),
         s21=complex(k, 0.0),
@@ -312,10 +348,10 @@ def design_t_attenuator(attenuation_db: float, z0: float = 50.0) -> Tuple[float,
     if not math.isfinite(attenuation_db) or not math.isfinite(z0):
         raise ValueError("attenuation_db and z0 must be finite")
     try:
-        pad = resistive_pad("T", Decimal(float(attenuation_db)), Decimal(float(z0)))
+        resistive_pad("T", Decimal(float(attenuation_db)), Decimal(float(z0)))
     except ControlError as exc:
         raise ValueError(str(exc)) from exc
-    return tuple(math.inf if r is None else float(r) for r in (pad.r1, pad.r3))
+    return _ctp.pad("T", attenuation_db, z0)
 
 
 def design_pi_attenuator(attenuation_db: float, z0: float = 50.0) -> Tuple[float, float]:
@@ -330,10 +366,10 @@ def design_pi_attenuator(attenuation_db: float, z0: float = 50.0) -> Tuple[float
     if not math.isfinite(attenuation_db) or not math.isfinite(z0):
         raise ValueError("attenuation_db and z0 must be finite")
     try:
-        pad = resistive_pad("pi", Decimal(float(attenuation_db)), Decimal(float(z0)))
+        resistive_pad("pi", Decimal(float(attenuation_db)), Decimal(float(z0)))
     except ControlError as exc:
         raise ValueError(str(exc)) from exc
-    return tuple(math.inf if r is None else float(r) for r in (pad.r1, pad.r3))
+    return _ctp.pad("pi", attenuation_db, z0)
 
 
 def s_matrix_stub(
@@ -362,18 +398,7 @@ def s_matrix_stub(
     line = _rf_lines.LineZGamma(_dc(zc), _rf_lines.PropagationConstant(Decimal(0), Decimal(float(beta))),
                                 Decimal(float(length_m)))
     end = _rf_lines.load_short() if stub_type == "short" else _rf_lines.load_open()
-    res = _rf_lines.input_impedance(line, end)
-    if res.status == "SINGULAR":
-        raise ZeroDivisionError("canonical rf.lines: singular stub impedance")
-    z_stub = None if res.status == "INFINITE" else res.value
-    if topology == "shunt":
-        if z_stub is None:
-            return SMatrix(0j, 1 + 0j, 1 + 0j, 0j, z0=z0)
-        if z_stub.is_zero_exact():
-            return SMatrix(-1 + 0j, 0j, 0j, -1 + 0j, z0=z0)
-        return s_matrix_shunt_y(1.0 / _cx(z_stub), z0=z0)
-    if z_stub is None:
-        return SMatrix(1 + 0j, 0j, 0j, 1 + 0j, z0=z0)
-    return s_matrix_series_z(_cx(z_stub), z0=z0)
-
-
+    _engine(lambda: _rf_lines.input_impedance(line, end))
+    # shorts and opens at exact multiples of λ/4 are exact here (βl is a rational multiple of π)
+    s11, s21 = _ctp.stub_s(f_hz, length_m, topology, stub_type, zc, vp, z0)
+    return SMatrix(s11=s11, s21=s21, s12=s21, s22=s11, z0=z0)

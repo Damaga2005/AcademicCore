@@ -24,9 +24,10 @@ import math
 from fractions import Fraction
 from typing import Tuple
 
-from academic_core.domain.circuits.math.correct_rounding import certify, certify_all, round_rational
-from academic_core.domain.circuits.math.rigorous_interval import (
+from academic_core.domain.circuits.certified.correct_rounding import certify, certify_all, round_rational
+from academic_core.domain.circuits.certified.rigorous_interval import (
     Iv,
+    atan2_turns_iv,
     bits_for,
     cdiv,
     cmul,
@@ -39,8 +40,8 @@ from academic_core.domain.circuits.math.rigorous_interval import (
 )
 
 __all__ = [
-    "exact_reflection", "input_impedance", "insertion_loss_db", "magnitude", "mismatch_loss_db",
-    "normalize", "denormalize", "propagation_constant", "reflection", "reflection_at_distance",
+    "angle_deg", "exact_reflection", "input_impedance", "insertion_loss_db", "magnitude", "mismatch_loss_db",
+    "normalize", "denormalize", "percent", "propagation_constant", "reflection", "reflection_at_distance",
     "reflection_magnitude_from_load", "return_loss_db", "return_loss_db_from_load", "vswr", "vswr_from_load", "wavelength", "z_to_gamma",
 ]
 
@@ -83,6 +84,11 @@ def denormalize(z, z0) -> complex:
     return _round_c(re * r0, im * r0)
 
 
+def percent(part, whole) -> float:
+    """100·part/whole, rounded once."""
+    return round_rational(100 * _q(part) / _q(whole))
+
+
 def exact_reflection(zl: ExactComplex, z0: Fraction) -> ExactComplex:
     """Γ = (ZL − Z0)/(ZL + Z0) as exact rationals (z0 real); ZeroDivisionError for ZL = −Z0."""
     a, b = zl
@@ -115,6 +121,13 @@ def _sqrt_q(q: Fraction) -> float:
 def magnitude(g) -> float:
     """|Γ| = √(re² + im²), correctly rounded (exact for a rational modulus)."""
     return _sqrt_q(_q2(_qc(g)))
+
+
+def angle_deg(g) -> float:
+    """arg Γ in degrees, in (−180, 180]; 0 for Γ = 0.  The sign of a zero is not a value, so a negative
+    real Γ is +180 also when its imaginary part is written −0.0."""
+    re, im = _qc(g)
+    return 0.0 if re == im == 0 else certify(lambda p: 360 * atan2_turns_iv(im, re, p))
 
 
 def reflection_magnitude_from_load(z) -> float:

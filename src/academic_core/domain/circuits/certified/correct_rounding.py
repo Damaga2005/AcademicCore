@@ -20,7 +20,7 @@ import math
 from fractions import Fraction
 from typing import Callable, List, Sequence
 
-from academic_core.domain.circuits.math.rigorous_interval import IntervalError, Iv
+from academic_core.domain.circuits.certified.rigorous_interval import IntervalError, Iv
 
 __all__ = ["CertificationError", "PRECISIONS", "certify", "certify_all", "round_rational", "round_interval"]
 

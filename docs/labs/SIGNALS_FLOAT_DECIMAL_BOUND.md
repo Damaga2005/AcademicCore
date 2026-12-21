@@ -87,7 +87,7 @@ Antes de la tercera ronda, estas salidas del motor Decimal se medían en ≤ 1 u
 
 ## 6. Teorema C — redondeo correcto certificado por llamada
 
-Código: `circuits/math/rigorous_interval.py` (núcleo de intervalos), `circuits/math/correct_rounding.py` (bucle de Ziv), `circuits/rf/certified_rounding.py`, `circuits/comms/certified_rounding.py` y `circuits/satcom/certified_rounding.py` (fórmulas). Pruebas: `tests/test_signals_certified_rounding.py`.
+Código: `circuits/certified/rigorous_interval.py` (núcleo de intervalos), `circuits/certified/correct_rounding.py` (bucle de Ziv), `circuits/certified/rf_lines.py`, `circuits/certified/comms_metrics.py` `circuits/certified/satcom_link.py`, `circuits/certified/rf_two_port.py` y `circuits/certified/rf_matching.py` (fórmulas). Pruebas: `tests/test_signals_certified_rounding.py` y `tests/test_signals_certified_two_port.py`. El paquete `circuits/certified` está aparte porque los motores Decimal (`rf`, `comms`, `satcom`, `math`) no admiten `float` por contrato.
 
 **Hipótesis adicionales.**
 - **H4.** `fractions.Fraction` hace +, −, ×, ÷ y comparaciones de forma exacta, y `Fraction(float)` y `Fraction(Decimal)` son conversiones exactas.
@@ -105,6 +105,9 @@ Código: `circuits/math/rigorous_interval.py` (núcleo de intervalos), `circuits
 - **K6 (expm1).** h(y) = Σ yⁿ/(n+1)! para |y| ≤ ½, con cola geométrica de razón ≤ ¼ si y > 0, o alternada si y < 0. Para |y| > ½, exp − 1 (K2). El argumento se redondea en sentido relativo hacia el lado seguro.
 - **K7 (Q).** Para 0 < a ≤ 5, Q = ½ − φ(a)·S(a) con S(a) = Σ a^(2n+1)/(1·3·…·(2n+1)), de términos positivos y cola geométrica de razón ≤ ½ cuando a²/(2n+3) ≤ ½. Para 5 < a < 40, Q = φ(a)·R(a), con R la fracción continua de Laplace 1/(a + 1/(a + 2/(a + …))). Sus elementos son positivos, así que dos convergentes consecutivos encierran el valor (Jones y Thron; Cuyt et al., *Handbook of Continued Fractions for Special Functions*, cap. 13). Los convergentes salen exactos de la recurrencia hacia delante, en enteros. Para a ≥ 40, 0 < Q ≤ φ(a)/a < 2^−1154. Q es decreciente y Q(−a) = 1 − Q(a).
 - **K8 (sinc).** sen w/w por su serie para |w| ≤ 2, sin división; es par y decreciente en [0, 2] (2 < π).
+- **K9 (atan, cuarta ronda).** Para q > 1, atan q = π/2 − atan(1/q). Dos pasos de ángulo mitad, y ← y/(1 + √(1 + y²)), llevan el argumento por debajo de 0,2. Después, serie alternada en punto fijo con error acotado y resto menor que el primer término omitido. La escala sigue la magnitud del argumento, así que un ángulo diminuto conserva la precisión relativa. atan2 suma los cuadrantes como fracciones exactas de vuelta.
+- **K10 (sen πr, cos πr con r racional).** r = n/2 + f con |f| ≤ ¼, reducción exacta. Los múltiplos de π/2 dan puntos exactos.
+- **K11 (10^−y, y ≥ 0).** Para y > p + 2200 se usa [0, 10^−(p+2200)].
 
 **Teorema C.** Si `certify(enclose)` devuelve un doble y, entonces y = RN(f(x)), el redondeo correcto del valor exacto de la fórmula para las entradas dadas, leídas como los racionales exactos que son. *Prueba:* `enclose(p)` contiene f(x) por K1-K8 compuestos (inclusión de intervalos), y `round_interval` sólo devuelve un valor si RN(lo) = RN(hi). Se aplica el Lema M. ∎ Si ninguna precisión hasta 1000 dígitos separa los extremos, la llamada falla cerrada con `CertificationError`: nunca devuelve un valor sin certificar.
 
@@ -115,6 +118,8 @@ Código: `circuits/math/rigorous_interval.py` (núcleo de intervalos), `circuits
 | Adaptador | Fórmula exacta |
 |---|---|
 | `load_reflection_coefficient`, `load_reflection_summary` (Γ) | Γ = (Z_L − Z0)/(Z_L + Z0), racional: cada componente se redondea una vez |
+| `reflection_polar_deg` (ángulo) | 360·atan2(im, re)/2π, en (−180, 180] |
+| `fractional_bandwidth_pct` | 100·B/f0 |
 | `reflection_polar_deg` (módulo), `load_reflection_summary` (módulo) | √(re² + im²); desde la carga, del Γ exacto |
 | `calculate_vswr`, `calculate_vswr_from_load`, `load_reflection_summary` (VSWR) | (1 + √q)²/(1 − q), q = \|Γ\|² exacto, sin cancelación |
 | `calculate_return_loss_db`, `calculate_insertion_loss_db`, `calculate_return_loss_db_from_load` | −10·log10 q |
@@ -125,6 +130,14 @@ Código: `circuits/math/rigorous_interval.py` (núcleo de intervalos), `circuits
 | `calculate_wavelength`, `normalized_impedance`, `impedance_from_normalized` | racionales: vp/f, Z/Z0, z·Z0 |
 | `compute_free_space_path_loss` | 20·log10(4π·d·f/c) |
 | `compute_friis_cascade`, `StageNoise` | E_i = 10^(NF/10) − 1 (atenuador: (10^(L/10) − 1)·Tp/t0), T_i = E_i·10^(−S_i/10) con S_i la suma exacta de las ganancias previas; F = 1 + ΣT, NF = 10·log10 F, Te = t0·ΣT, G = 10^(ΣG_dB/10), G_dB = suma exacta, contribuciones 10·log10(1 + T_1) y 10·log10 T_i (−∞ si T_i = 0 exacto) |
+| `compute_link_budget` | EIRP = Ptx − Ltx + Gtx; Prx = EIRP − FSPL − Lmisc + Grx − Lrx; Tsys = Ta + 290·(10^(NF/10) − 1); G/T = Grx − Lrx − 10·log10 Tsys; N = 10·log10(k·Tsys·B) + 30, k = 1,380649·10⁻²³ exacto; margen = Prx − N − SNR. Viable: signo del margen redondeado, que es el del exacto |
+| `s_to_abcd`, `abcd_to_s`, `s_to_z`, `z_to_s`, `s_to_y`, `y_to_s`, `cascade_abcd`, `cascade_s_matrices`, `SMatrix.renormalized`, `s_matrix_series_z`, `s_matrix_shunt_y` | fórmulas de Frickey con referencias complejas. Cada elemento es (racional complejo exacto)·ρ^(±½), ρ = Re Z1·Re Z2 (producto en cascadas). Un único redondeo final; singularidad y ceros exactos |
+| `SMatrix.delta`, `SMatrix.stability_k_factor` | S11·S22 − S12·S21; K = (1 − \|S11\|² − \|S22\|² + \|Δ\|²)/(2\|S12·S21\|) |
+| `s_matrix_transmission_line` | E = e^(−2γl), D = (Zc + Z0)² − (Zc − Z0)²E: S11 = (Zc² − Z0²)(1 − E)/D, S21 = 4ZcZ0·e^(−γl)/D |
+| `s_matrix_stub`, `simulate_stub_matched_network` | stub como cociente homogéneo n/σ de sen y cos de βl = π·(2fl/vp): el corto y el abierto exactos no son casos singulares |
+| `s_matrix_attenuator`, `design_t_attenuator`, `design_pi_attenuator` | k = 10^(−A/20) y las de `rf.attenuators` |
+| `solve_single_stub_matching` | β = ±√(((r − 1)² + x²)/r); d/λ = (arg Γ_L − arg Γ_d)/4π mod ½; longitud por atan β; d = 0 y d = λ/4 decididos en racionales |
+| `solve_double_stub_matching` | g_max = 1/sen²θ; w = ±√(g/sen²θ − g²); b_s1 = cot θ − w − b; b_s2 = cot θ − w/g |
 | `q_func` | Q(x) = P(N(0,1) > x), x de cualquier signo |
 | `raised_cosine_pulse`, `root_raised_cosine_pulse` | las de `comms.pulse`, con sus límites en t = 0 y en las singularidades evitables |
 | `compute_ber`, `ber_square_qam`, `theoretical_ber_by_name` | BPSK/QPSK Q(√(2x)); BFSK Q(√x); 8-PSK mín(½, (2/3)·Q(√(6x)·sen(π/8))); M-QAM p = 2(1 − 1/√M)·Q(√(3kx/(M − 1))), BER = mín(½, (2p − p²)/k), con las constantes exactas 4/5 y 2/7 en 16/64-QAM |
@@ -135,10 +148,11 @@ Código: `circuits/math/rigorous_interval.py` (núcleo de intervalos), `circuits
 - **Terminación.** No se ha demostrado que toda entrada se certifique antes de 1000 dígitos. Un punto medio exacto de una expresión trascendente no se separaría nunca. Si ocurre, la llamada falla cerrada, no devuelve un valor dudoso. Ninguna entrada de las pruebas lo provoca, salvo el caso construido a propósito.
 - **Ceros.** Un cero exacto se certifica a la precisión que meta su intervalo dentro de (−2^−1075, 2^−1075), donde todo valor redondea a ±0. Los atajos estructurales (nodos de RC, carga adaptada, línea sin pérdidas con carga reactiva) sólo ahorran tiempo. El **signo** de un cero no se certifica.
 - **H6** se toma de la documentación de CPython y libmpdec, no se verifica de forma independiente. Las pruebas lo contrastan con mpmath en muestras.
-- **Transcripción de las fórmulas.** Que `certified_rounding` implemente la misma fórmula que el motor canónico se comprueba con pruebas diferenciales y con oráculos mpmath escritos aparte, no con una demostración.
+- **Transcripción de las fórmulas.** Que los evaluadores de `circuits.certified` implementen la misma fórmula que el motor canónico se comprueba con pruebas diferenciales y con oráculos mpmath escritos aparte, no con una demostración.
 - **Tiempo.** De 0.3 a 3 ms por valor en las muestras (Shannon, unos 20 ms sin candidato). Peor caso no acotado. Medido en una ejecución: las curvas BER de 6 esquemas × 121 puntos pasan de 0,39 s a 1,71 s y el diagrama de ojo RC de 0,02 s a 0,1 s.
-- **Ejecución registrada.** Suite Signals local en el commit `5bb070f`: 3712 pruebas, 0 fallos, 5 omitidas. Sin CI (bloqueada por la facturación de GitHub).
-- **Sin certificar:** el balance de enlace completo (`compute_link_budget`: EIRP, Prx, G/T, kTB, sensibilidad, margen), el ángulo de Γ (presentación en float), las salidas del stub simple y doble (distancias y longitudes), las conversiones S/Z/Y/ABCD y el resto de adaptadores no listados en la tabla.
+- **Ejecución registrada.** En `SIGNALS_PENDING_GAPS.md`, ampliaciones 3 y 4. Sin CI (bloqueada por la facturación de GitHub).
+- **Sin certificar:** los puntos de las trayectorias dibujadas en la carta de Smith, la rejilla de frecuencias del barrido, la lectura y escritura de Touchstone y los adaptadores no listados en la tabla.
+- **Tolerancias que siguen siendo una decisión:** `is_reciprocal` e `is_symmetric` (1e-4) e `is_lossless` (1e-3) son tolerancias de medida; ahora se deciden sobre los valores exactos, pero su valor es una elección. Igual el suelo de −120 dB de los niveles dibujados del barrido.
 
 **Pruebas de mutación** (2026-12-21, `tests/test_signals_certified_rounding.py`):
 - Núcleo: 23 mutantes, 18 muertos.
@@ -147,3 +161,4 @@ Código: `circuits/math/rigorous_interval.py` (núcleo de intervalos), `circuits
   - Ninguna prueba de contención los distingue. Son posibles debilitamientos del rigor que las pruebas no ven, no errores observados.
 - Fórmulas: 25 mutantes, 2 sin cambio y 14 muertos (15 tras añadir el caso límite de 1e-3).
   - Los 8 supervivientes son equivalentes: formas algebraicamente iguales de la VSWR, atajos de ceros que la certificación a alta precisión cubre igual, umbrales de método, guardas de precisión y un mín(½, ·) que nunca actúa en estas modulaciones.
+- Cuarta ronda (`tests/test_signals_certified_two_port.py`): 45 mutantes, 41 muertos. Dos supervivientes quitan un sumando del error acotado de la serie de atan; la holgura lo absorbe, luego las pruebas no ven ese debilitamiento. Los otros dos quitan atajos (stub que corta el paso, numerador nulo de K) que la certificación cubre.

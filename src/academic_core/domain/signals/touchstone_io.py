@@ -12,13 +12,16 @@ from academic_core.domain.circuits.circuits.touchstone import (
 )
 from academic_core.domain.circuits.math import DecimalComplex as _DC
 from academic_core.domain.circuits.rf import lines as _rf_lines
+from academic_core.domain.circuits.certified import rf_two_port as _ctp
 from academic_core.domain.signals.s_parameters import (
     SMatrix,
+    _engine,
     _cx,
     _dc,
 )
 from academic_core.domain.signals.transmission_lines import (
     StubSolution,
+    calculate_insertion_loss_db,
     calculate_propagation_constant,
 )
 
@@ -38,10 +41,15 @@ class SParameterSweep:
         """S11 return loss magnitude in dB (-20*log10(|S11|))."""
         return [m.return_loss_port1_db for m in self.s_matrices]
 
+    @staticmethod
+    def _level_db(z: complex) -> float:
+        """20·log10|z|, correctly rounded, with the −120 dB floor of the plots."""
+        return max(-120.0, -calculate_insertion_loss_db(z))
+
     @property
     def s11_forward_db(self) -> List[float]:
         """S11 magnitude in standard dB (20*log10(|S11|), usually negative)."""
-        return [20.0 * math.log10(max(1e-6, abs(m.s11))) for m in self.s_matrices]
+        return [self._level_db(m.s11) for m in self.s_matrices]
 
     @property
     def s21_db(self) -> List[float]:
@@ -51,12 +59,12 @@ class SParameterSweep:
     @property
     def s12_db(self) -> List[float]:
         """S12 reverse transmission in dB."""
-        return [20.0 * math.log10(max(1e-6, abs(m.s12))) for m in self.s_matrices]
+        return [self._level_db(m.s12) for m in self.s_matrices]
 
     @property
     def s22_db(self) -> List[float]:
         """S22 magnitude in standard dB."""
-        return [20.0 * math.log10(max(1e-6, abs(m.s22))) for m in self.s_matrices]
+        return [self._level_db(m.s22) for m in self.s_matrices]
 
     @property
     def s11_complex(self) -> List[complex]:
@@ -74,7 +82,7 @@ class SParameterSweep:
         best_s11 = 0.0
         min_val = 1e9
         for f, m in zip(self.frequencies_hz, self.s_matrices):
-            val = 20.0 * math.log10(max(1e-6, abs(m.s11)))
+            val = self._level_db(m.s11)
             if val < min_val:
                 min_val = val
                 best_f = f
@@ -88,7 +96,7 @@ class SParameterSweep:
         """
         f_in: List[float] = []
         for f, m in zip(self.frequencies_hz, self.s_matrices):
-            val = 20.0 * math.log10(max(1e-6, abs(m.s11)))
+            val = self._level_db(m.s11)
             if val <= threshold_db:
                 f_in.append(f)
         if not f_in:
@@ -160,39 +168,24 @@ def simulate_stub_matched_network(
         return _rf_lines.LineZGamma(z0_dc, _rf_lines.PropagationConstant(Decimal(0), Decimal(float(beta))),
                                     Decimal(float(length_m)))
 
-    def _kurokawa_reflection(load, zref):
-        # Γ = b/a of a one-port seen from a Kurokawa reference zref, with the canonical power waves
-        # (`rf.sparams.power_waves`, V = Z·I, I = 1); an open end (Z infinite) reflects Γ = 1.
-        res = _rf_lines.input_impedance(load[0], load[1]) if isinstance(load, tuple) else load
-        if res.status == "INFINITE":
-            return 1 + 0j
-        if res.status == "SINGULAR":
-            raise ZeroDivisionError("canonical rf.lines: singular impedance")
-        a_wave, b_wave = _rf_sp.power_waves(res.value, one, zref)
-        return _cx(b_wave / a_wave)
-
-    for f in freqs:
+    def _engine_check(f: float) -> None:
+        """The canonical construction, run for its domain checks and the delegation contract."""
         stub = _rf_lines.input_impedance(_line(solution.stub_length_m, f), stub_load)
-        if stub.status == "SINGULAR":
-            raise ZeroDivisionError("canonical rf.lines: singular stub impedance")
-        line = _line(solution.distance_m, f)
-        cut_short = topology == "shunt" and stub.status == "FINITE" and stub.value.is_zero_exact()
-        cut_open = topology == "series" and stub.status == "INFINITE"
-        if cut_short or cut_open:
-            end = _rf_lines.load_short() if cut_short else _rf_lines.load_open()
-            s22 = _kurokawa_reflection((line, end), zl_dc)
-            g1 = -1 + 0j if cut_short else 1 + 0j
-            matrices.append(SMatrix(s11=g1, s21=0j, s12=0j, s22=s22, z0=z0, z0_port2=zl))
-            continue
+        if stub.status != "FINITE" or stub.value.is_zero_exact():
+            return
         if topology == "shunt":
-            y = zero if stub.status == "INFINITE" else one / stub.value
-            element = _rf_net.make_abcd(one, zero, y, one)
+            element = _rf_net.make_abcd(one, zero, one / stub.value, one)
         else:
             element = _rf_net.make_abcd(one, stub.value, zero, one)
-        network = _rf_net.cascade_abcd((element, _rf_net.line_abcd(line)))
-        gs = _rf_sp.abcd_to_s_generalized(network, z0_dc, zl_dc)
-        matrices.append(SMatrix(s11=_cx(gs.s11), s21=_cx(gs.s21), s12=_cx(gs.s12), s22=_cx(gs.s22),
-                                z0=z0, z0_port2=zl))
+        network = _rf_net.cascade_abcd((element, _rf_net.line_abcd(_line(solution.distance_m, f))))
+        _rf_sp.abcd_to_s_generalized(network, z0_dc, zl_dc)
+
+    for f in freqs:
+        _engine(lambda f=f: _engine_check(f))
+        # correctly rounded S of the whole network from f, the two lengths, Z0, Z_L and vp (2026-12-21)
+        s11, s12, s21, s22 = _ctp.stub_line_s(f, solution.stub_length_m, solution.distance_m, topology, stub_type,
+                                              zl, z0, vp)
+        matrices.append(SMatrix(s11=s11, s21=s21, s12=s12, s22=s22, z0=z0, z0_port2=zl))
 
     return SParameterSweep(frequencies_hz=freqs, s_matrices=matrices)
 

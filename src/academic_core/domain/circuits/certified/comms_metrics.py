@@ -33,12 +33,12 @@ import struct
 from fractions import Fraction
 from functools import lru_cache
 
-from academic_core.domain.circuits.math.correct_rounding import (
+from academic_core.domain.circuits.certified.correct_rounding import (
     CertificationError,
     PRECISIONS,
     certify,
 )
-from academic_core.domain.circuits.math.rigorous_interval import (
+from academic_core.domain.circuits.certified.rigorous_interval import (
     IntervalError,
     Iv,
     exp10_iv,

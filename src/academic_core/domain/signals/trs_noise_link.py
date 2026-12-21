@@ -44,9 +44,8 @@ from dataclasses import dataclass
 from decimal import Decimal, localcontext
 from typing import List, Sequence, Tuple
 
-from academic_core.domain.circuits.comms.metrics import to_db10 as _to_db10
 from academic_core.domain.circuits.control.errors import ControlError
-from academic_core.domain.circuits.satcom import certified_rounding as _cr_sat
+from academic_core.domain.circuits.certified import satcom_link as _cr_sat
 from academic_core.domain.circuits.satcom import link as _sat_link
 from academic_core.domain.circuits.satcom import noise as _sat_noise
 from academic_core.domain.circuits.satcom.antennas import Antenna as _Antenna
@@ -100,7 +99,7 @@ class StageNoise:
         Para un atenuador pasivo a temperatura fisica Tp: F = 1 + (L - 1) * (Tp / t0),
         con L = 1/G >= 1 (gain_db <= 0). Para el resto de etapas, F se deriva de
         la NF declarada (entendida como medida a ``t0``): F = 10^(NF/10).
-        Valor correctamente redondeado de la definición exacta (``satcom.certified_rounding``,
+        Valor correctamente redondeado de la definición exacta (``certified.satcom_link``,
         2026-12-21), con la decisión de atenuador exacta (``is_passive_attenuator``).
         """
         if t0 <= 0:
@@ -196,7 +195,7 @@ def compute_friis_cascade(
     temps = [st.equivalent_temp_at(t0) for st in stages]
     _canonical_cascade_terms(gains, temps, t0)  # canonical engine: domain and delegation
     # Every value below is the correctly rounded value of the exact cascade defined from the dB data
-    # (10^(dB/10) exact, Σ G_dB exact), certified per call (satcom.certified_rounding, 2026-12-21).
+    # (10^(dB/10) exact, Σ G_dB exact), certified per call (certified.satcom_link, 2026-12-21).
     r = _cr_sat.friis_from_db([(st.gain_db, st.noise_figure_db, st.physical_temp_k) for st in stages], t0)
     return FriisCascadeReport(
         total_gain_db=r.total_gain_db,
@@ -312,39 +311,38 @@ def compute_link_budget(params: LinkBudgetParameters) -> LinkBudgetReport:
         raise ValueError("Tsys = 0 K (NF = 0 dB y Ta = 0 K): receptor sin ruido, suelo de ruido −∞")
 
     leg = _leg(params, params.distance_km, params.frequency_mhz, t_sys)
-    lam = float(_canon(_sat_link.leg_wavelength_m, leg))
-    eirp = float(_canon(_sat_link.eirp_dbw, leg).value) + 30.0
-    lfs = float(_canon(_sat_link.fspl_db, leg).value)
-    prx = float(_canon(_sat_link.received_power_dbw, leg).value) + 30.0
-    g_over_t = float(_canon(_sat_link.g_over_t_dbk, leg).value)
-    noise_w = _canon(_sat_noise.noise_power_w, _d(t_sys), _d(params.bandwidth_hz))
-    noise_floor_dbm = float(_to_db10(noise_w)) + 30.0
-
-    p_sens = noise_floor_dbm + params.required_snr_db
-    fade_margin = prx - p_sens
-    viable = fade_margin >= 0.0
+    # canonical engine: domain checks and delegation contract
+    _canon(_sat_link.received_power_dbw, leg)
+    _canon(_sat_link.g_over_t_dbk, leg)
+    _canon(_sat_noise.noise_power_w, _d(t_sys), _d(params.bandwidth_hz))
+    # values: each one correctly rounded from the dB data (certified.satcom_link, 2026-12-21)
+    r = _cr_sat.link_budget(
+        ptx_dbm=params.ptx_dbm, gtx_dbi=params.gtx_dbi, ltx_db=params.tx_losses_db, distance_km=params.distance_km,
+        frequency_mhz=params.frequency_mhz, grx_dbi=params.grx_dbi, lrx_db=params.rx_losses_db,
+        misc_db=params.misc_losses_db, bandwidth_hz=params.bandwidth_hz, nf_db=params.rx_noise_figure_db,
+        snr_db=params.required_snr_db, ta_k=params.antenna_temp_k, t0=T0_STANDARD)
 
     waterfall = [
         ("P_tx", params.ptx_dbm),
-        ("Sortida Tx (Tx Loss)", params.ptx_dbm - params.tx_losses_db),
-        ("PIRE / EIRP (+G_tx)", eirp),
-        ("Camí (-L_fs)", eirp - lfs),
-        ("Entrada Rx (+G_rx)", eirp - lfs + params.grx_dbi),
-        ("P_rx Final (-Rx Loss)", prx),
-        ("Sensibilitat", p_sens),
+        ("Sortida Tx (Tx Loss)", r.after_tx_loss_dbm),
+        ("PIRE / EIRP (+G_tx)", r.eirp_dbm),
+        ("Camí (-L_fs)", r.after_path_dbm),
+        ("Entrada Rx (+G_rx)", r.after_rx_antenna_dbm),
+        ("P_rx Final (-Rx Loss)", r.prx_dbm),
+        ("Sensibilitat", r.sensitivity_dbm),
     ]
 
     return LinkBudgetReport(
-        eirp_dbm=eirp,
-        free_space_loss_db=lfs,
-        wavelength_m=lam,
-        prx_dbm=prx,
-        thermal_noise_floor_dbm=noise_floor_dbm,
-        system_temp_k=t_sys,
-        g_over_t_dbk=g_over_t,
-        receiver_sensitivity_dbm=p_sens,
-        fade_margin_db=fade_margin,
-        link_viable=viable,
+        eirp_dbm=r.eirp_dbm,
+        free_space_loss_db=r.free_space_loss_db,
+        wavelength_m=r.wavelength_m,
+        prx_dbm=r.prx_dbm,
+        thermal_noise_floor_dbm=r.noise_floor_dbm,
+        system_temp_k=r.system_temp_k,
+        g_over_t_dbk=r.g_over_t_dbk,
+        receiver_sensitivity_dbm=r.sensitivity_dbm,
+        fade_margin_db=r.fade_margin_db,
+        link_viable=r.fade_margin_db >= 0.0,  # a correctly rounded value keeps the sign of the exact margin
         level_waterfall=waterfall,
         assumptions=LINK_BUDGET_ASSUMPTIONS,
     )

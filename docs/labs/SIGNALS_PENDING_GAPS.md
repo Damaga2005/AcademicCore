@@ -1,6 +1,6 @@
 # Registro consolidado de pendientes — SignalsLab
 
-**Corte documental:** 2026-12-21 (SIG-GAP-01..07 cerrados; ampliaciones 1-3 de límites residuales).  
+**Corte documental:** 2026-12-21 (SIG-GAP-01..07 cerrados; ampliaciones 1-4 de límites residuales).  
 **Base de auditoría:** `main` en `fec4f921821d69689ed9a13e2e6f5e0c64f2279b`; seguimiento de auditoría/renderers en `audit/signals-traceability`.  
 **Fuentes:** [SIGNALS_LAB.md](SIGNALS_LAB.md) §§34–41, [SIGNALS_COVERAGE_MATRIX.md](SIGNALS_COVERAGE_MATRIX.md), [SIGNALS_TRACEABILITY_AUDIT.md](SIGNALS_TRACEABILITY_AUDIT.md), [SIGNALS_LAB_README.md](SIGNALS_LAB_README.md), [SIGNALS_LAB_AUDIT_2026-12-11.md](SIGNALS_LAB_AUDIT_2026-12-11.md).
 
@@ -434,9 +434,9 @@ La arquitectura documenta ownership compartido y varias convergencias ya realiza
 
 1. **Redondeo correcto certificado por llamada (Teorema C, `SIGNALS_FLOAT_DECIMAL_BOUND.md` §6).** Cada salida es el double más próximo al valor exacto (≤ ½ ulp, empates al par), con las entradas leídas como racionales exactos. Se pasa así de «≤ 1 ulp medido» a demostrado por llamada.
    - **Núcleo nuevo.**
-     - `circuits/math/rigorous_interval.py`: intervalos de extremos racionales, con exp/ln/log10 de Decimal correctamente redondeados, raíz con `isqrt`, π de Machin, sen/cos/sinc, expm1 y Q (serie y fracción continua de Laplace), con errores acotados por inducción.
-     - `circuits/math/correct_rounding.py`: RN entero puro y bucle de Ziv de 30 a 1000 dígitos, que falla cerrado con `CertificationError`.
-   - **Evaluadores canónicos nuevos:** `circuits/rf/certified_rounding.py`, `circuits/comms/certified_rounding.py` y `circuits/satcom/certified_rounding.py`.
+     - `circuits/certified/rigorous_interval.py`: intervalos de extremos racionales, con exp/ln/log10 de Decimal correctamente redondeados, raíz con `isqrt`, π de Machin, sen/cos/sinc, expm1 y Q (serie y fracción continua de Laplace), con errores acotados por inducción.
+     - `circuits/certified/correct_rounding.py`: RN entero puro y bucle de Ziv de 30 a 1000 dígitos, que falla cerrado con `CertificationError`.
+   - **Evaluadores canónicos nuevos:** `circuits/certified/rf_lines.py`, `circuits/certified/comms_metrics.py` y `circuits/certified/satcom_link.py`.
    - **Adaptadores cubiertos:**
      - RF: Γ por componentes, |Γ|, VSWR (desde Γ y desde la carga), RL/ML/IL, Zin, Γ(d), γ = α + jβ, λ y normalización;
      - FSPL; Friis (F, NF, Te, G, G_dB y contribuciones) y `StageNoise`;
@@ -482,13 +482,36 @@ La arquitectura documenta ownership compartido y varias convergencias ya realiza
      - Shannon en 64 puntos: 0,13 s → 0,16 s;
      - stub simple: 2 ms.
 
+**Ampliación 4, 2026-12-21 (misma rama, verificación local, sin CI). Lo que la ampliación 3 dejó sin certificar.**
+
+1. **Redondeo correcto certificado también en** (fórmulas en `SIGNALS_FLOAT_DECIMAL_BOUND.md` §6):
+   - el ángulo de Γ y el ancho de banda relativo;
+   - el balance de enlace completo y su cascada de niveles; la viabilidad es el signo del margen exacto;
+   - S ↔ ABCD/Z/Y, cascadas, renormalización con referencias complejas, Δ y K de Rollett, con un único redondeo de extremo a extremo;
+   - línea, stub, barrido del stub y atenuadores;
+   - distancias, longitudes, susceptancias y admitancias del stub simple y del doble.
+2. **Bandas retiradas** (cambian resultados en el borde):
+   - «ya adaptada» era |Γ| < 1e-5; ahora es Z_L = Z0;
+   - «no pasiva» era Re Z_L ≤ 1e-9; ahora es Re Z_L ≤ 0;
+   - separación del doble stub: era sen² ≤ 1e-9; ahora sólo se rechazan los múltiplos exactos de λ/2 (λ/4 lo sigue rechazando el motor).
+3. **Defectos encontrados y corregidos.**
+   - **Stub simple, motor `rf.matching`:** con Re y_L = |y_L|² (paralelo, r = 1) o su dual en serie se perdía la solución d = λ/4 (tan βd = ∞), y sólo salía una de las dos.
+   - **`rf.networks.abcd_to_y` e `y_to_abcd`:** pasaban por Z y rechazaban cualquier elemento serie, que sí tiene matriz Y y ABCD.
+   - **Doble stub en g_L = 1/sen²(βd) exacto** (25 Ω con 3λ/8): el motor de 50 dígitos lo daba por no adaptable. Lo decide el evaluador exacto; `calc_doble_stub`, usado directamente, sigue igual.
+   - **Regresión de la ampliación 3:** los evaluadores estaban dentro de `circuits/rf`, `comms`, `satcom` y `math`, y `test_f8p3_rf.py` prohíbe ahí `float` y `math`. Fallaba desde `5bb070f` y no se vio porque no se ejecutó la suite de Circuits. Ahora viven en `circuits/certified`.
+4. **Pruebas.** `tests/test_signals_certified_two_port.py`: igualdad bit a bit con mpmath, con otra fórmula cuando es posible (S ↔ Z matricial de Kurokawa, cuadrática en tan βd), casos exactos y fronteras.
+5. **Mutaciones.** 45 mutantes, 41 detectados. Dos supervivientes quitan un sumando del error acotado de la serie de atan, que la holgura absorbe; los otros dos quitan atajos que la certificación cubre.
+6. **Coste** (una ejecución, antes de la ampliación 3 → ahora): barrido de 201 puntos 61 ms → 501 ms; stub simple 0,7 → 2,0 ms; doble 25 → 5 ms; balance 0,7 → 1,1 ms.
+7. **Ejecución.** Suite completa del repositorio en curso al subir este commit; el resultado se registra en el siguiente.
+
 **Sigue sin demostrar (límites, no éxitos):**
-- **Precisión (tras la ampliación 3).**
+- **Precisión (tras la ampliación 4).**
   - **Terminación:** no está demostrada para toda entrada; si un valor no se separa antes de 1000 dígitos, la llamada falla cerrada.
   - **Signo:** no se certifica el signo de un cero.
   - **H6:** el redondeo correcto de `Decimal.exp/ln/log10` se toma de la documentación de CPython.
   - **Fórmulas:** la equivalencia entre la fórmula certificada y la del motor se prueba con oráculos y diferencialmente, no se demuestra.
-  - **Sin certificar:** el balance de enlace completo, el ángulo de Γ, las distancias y longitudes de stubs y las conversiones S/Z/Y/ABCD.
+  - **Sin certificar:** los puntos de las trayectorias dibujadas en la carta de Smith, la rejilla de frecuencias del barrido, y la lectura y escritura de Touchstone.
+  - **Tolerancias elegidas:** recíproca y simétrica (1e-4) y sin pérdidas (1e-3) se deciden sobre valores exactos, pero el umbral es una elección, igual que el suelo de −120 dB del barrido dibujado.
   - **Tiempo:** de 0.3 a 3 ms por valor (Shannon sin candidato, unos 20 ms); peor caso no acotado.
 - **Punto fijo.**
   - Ni DL-20 ni HDL existen.

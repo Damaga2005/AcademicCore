@@ -120,8 +120,8 @@ def test_h4_h5_exact_rationals_and_isqrt():
 
 
 def test_theorem_c_certifier_only_returns_agreeing_endpoints():
-    from academic_core.domain.circuits.math import correct_rounding as CR
-    from academic_core.domain.circuits.math.rigorous_interval import Iv
+    from academic_core.domain.circuits.certified import correct_rounding as CR
+    from academic_core.domain.circuits.certified.rigorous_interval import Iv
 
     assert CR.PRECISIONS[-1] == 1000 and list(CR.PRECISIONS) == sorted(CR.PRECISIONS)
     src = inspect.getsource(CR.round_interval)

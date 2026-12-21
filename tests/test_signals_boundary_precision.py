@@ -25,7 +25,7 @@ for every valid input (docs/labs/SIGNALS_FLOAT_DECIMAL_BOUND.md); the
 adversarial cases below probe the corners of those proofs.
 
 2026-12-21 (third round): every adapter tested here now returns the correctly
-rounded value (≤ ½ ulp, certified per call, ``circuits.*.certified_rounding``),
+rounded value (≤ ½ ulp, certified per call, ``circuits.certified``),
 so the thresholds are 0.5 ulp, and the oracles use the exact definitions:
 dB data enter as 10^(dB/10) exactly (not through a float x), and |Γ| = 1 is
 decided on the exact |Γ|² (no tolerance band).  Bit-exact equality with the
