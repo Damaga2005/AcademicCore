@@ -51,7 +51,7 @@ class QuestionView:
     options: tuple = ()  # multiple choice only
     unit: str = ""
     subject_id: str = ""
-    fields: tuple = ()  # structured: (name, kind); circuit: (name, unit). Names only, never values.
+    fields: tuple = ()  # structured: (name, kind); circuit: (name, unit); digital_circuit: (("entrega", …),). Names only, never values.
 
 
 @dataclass(frozen=True)
@@ -169,6 +169,9 @@ class PracticeService:
                 fields = tuple(sorted((str(k), str(v)) for k, v in (spec.get("schema") or {}).items()))
             elif row["qtype"] == "circuit":
                 fields = tuple((str(e["name"]), str(e.get("unit", ""))) for e in spec.get("quantities", ()))
+            elif row["qtype"] == "digital_circuit":
+                # DL-12: solo cómo se entrega (nunca la solución ni la función pedida)
+                fields = (("entrega", str(json.loads(spec["ejercicio"]).get("entrega", "circuito"))),)
             else:
                 fields = ()
             views.append(QuestionView(

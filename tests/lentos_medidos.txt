@@ -117,3 +117,19 @@
 626.6	tests/test_circuits_ci2_diodos_sin_limites.py::test_sffm_con_diodo_en_tramo_sin_final_contra_rk4	call (perf)
 476.0	tests/test_circuits_ci2_diodos_sin_limites.py::test_subarmonico_de_orden_3_en_un_oscilador_forzado_contra_rk4	call (perf)
 159.7	tests/test_circuits_ci2_diodos_sin_limites.py::test_senoide_mas_exponencial_sin_final_sigue_bajo_demanda_contra_rk4	call (perf)
+80	tests/test_dl8b_metaestabilidad_ngspice.py::test_ley_logaritmica_y_valor_por_el_lado	ngspice: bisección y 16 simulaciones del latch (el fixture del módulo cae aquí), 2026-12-04
+80	tests/test_dl8b_metaestabilidad_ngspice.py::test_ruido_contra_resolucion_con_ruido	ngspice: 300 simulaciones con ruido, 4 hilos, 2026-12-04
+26.5	tests/test_dl8b_metaestabilidad_sky130.py::test_ley_logaritmica_en_seis_latches_sky130	ngspice SKY130: seis latches, bisección y 10 simulaciones cada uno (fixture), 4 hilos, 2026-12-04
+16.2	tests/test_dl8b_metaestabilidad_sky130.py::test_ley_logaritmica_con_desajuste_temperatura_y_tension	ngspice SKY130: ocho instancias PVT (fixture), 4 hilos, 2026-12-04
+176	tests/test_dl8b_metaestabilidad_sky130.py::test_ruido_contra_resolucion_con_ruido[blanco]	ngspice SKY130: 200 simulaciones con ruido, 4 hilos, 2026-12-04
+56	tests/test_dl8b_metaestabilidad_sky130.py::test_ruido_contra_resolucion_con_ruido[coloreado]	ngspice SKY130: 200 simulaciones con ruido, 4 hilos, 2026-12-04
+81	tests/test_dl8b_metaestabilidad_sky130.py::test_ruido_contra_resolucion_con_ruido[1/f]	ngspice SKY130: 200 simulaciones con ruido, 4 hilos, 2026-12-04
+413	tests/test_dl8b_distinguir_exhaustivo.py::test_comprobador_y_distinguir_exhaustivo[mealy-mealy-1]	código extraído de Coq (~20x más lento), 4 hilos, 2026-12-04
+189	tests/test_dl8b_distinguir_exhaustivo.py::test_comprobador_y_distinguir_exhaustivo[mealy-moore-1]	código extraído de Coq, 4 hilos, 2026-12-04
+117	tests/test_dl8b_distinguir_exhaustivo.py::test_comprobador_y_distinguir_exhaustivo[moore-mealy-1]	código extraído de Coq, 4 hilos, 2026-12-04
+173	tests/test_dl8b_distinguir_coq.py::test_exhaustivo_1_2_estados_contra_el_modelo[mealy-mealy-1]	diferencial Python extraído vs OCaml extraído, 4 hilos, 2026-12-04
+40	tests/test_dl8b_distinguir_coq.py::test_exhaustivo_1_2_estados_contra_el_modelo[mealy-moore-1]	diferencial Python extraído vs OCaml extraído, 4 hilos, 2026-12-04
+24	tests/test_dl8b_distinguir_coq.py::test_exhaustivo_1_2_estados_contra_el_modelo[moore-mealy-1]	diferencial (medido 2026-12-04 con -n 3)
+508	tests/test_dl8b_distinguir_coq.py::test_el_nucleo_de_coq_confirma_las_respuestas	678 432 teoremas eq_refl en el núcleo de Coq y coqchk, 4 procesos, 2026-12-04
+26	tests/test_dl8b_distinguir_coq.py::test_coqchk_reverifica_la_demostracion	coqchk de Distinguir.vo, 2026-12-04
+41.0	tests/test_dl9_formal.py::test_pla_todos_los_pares_de_funciones_de_tres_entradas	call (2026-12-04, -n 4)

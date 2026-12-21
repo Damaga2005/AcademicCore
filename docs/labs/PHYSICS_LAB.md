@@ -1,5 +1,8 @@
 # Laboratorio de Física para la Ingeniería — Especificación de diseño (PHYSICS_LAB)
 
+> Auditoría integral de trazabilidad (seis dimensiones, 36 áreas): [PHYSICS_TRACEABILITY_AUDIT.md](PHYSICS_TRACEABILITY_AUDIT.md).  
+> Inventario consolidado de funcionalidades y evidencias pendientes: [PHYSICS_PENDING_GAPS.md](PHYSICS_PENDING_GAPS.md). Informe documental; no sustituye la especificación ni la matriz de huecos.
+
 Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D5)** · Fecha: **2026-10-14** · Ámbito: **Mecánica Clásica, Termodinámica, Electromagnetismo, Ondas, Óptica y Física Cuántica / Estado Sólido** · Dependencia: `physics -> mathlab` (sin dependencias inversas).
 
 ---
@@ -3928,3 +3931,15 @@ Estado final declarado: 35 Cubierto, 1 Parcial-Cubierto (9.12.2), 0 Parcial de 3
 # 9.406 Optimizacion del coste computacional sin cambio de resultados (vectorizacion FTCS + cache AST) (rama `física`, 2026-12-15)
 
 Oleada de optimizacion sin sacrificar verificacion: mismo numero de tests (1332), mismas aserciones y misma aritmetica por elemento. (1) Los integradores FTCS 1D/2D de simulacion.py se vectorizan con NumPy conservando la expresion exacta por elemento (temp + rx*(izq-2c+der) + ry*(arr-2c+abj)) y el orden de aplicacion de bordes (columnas, filas y esquinas promediadas); el perfil devuelto sigue siendo list[float]/list[list[float]] via tolist(). Medido: audita_laboratorio_fisica() pasa de 22,1 s a 10,0 s en reposo, con certifica=True en ambos casos y los tests de calor (incluida la convergencia centro/doble resolucion) en verde sin cambios. (2) tests/conftest.py anade arbol_ast(): cache por sesion de arboles AST (clave ruta+mtime_ns+tamano) reutilizado por los escaneos de la familia sin_defaults (mismos arboles que ast.parse directo; las aserciones no cambian), eliminando los reparseos repetidos de los mismos ficheros en la misma sesion. Matriz: 9.12.2 sigue Parcial-Cubierto (35/1/0) sin cambio de alcance. Sin operaciones nuevas (332); suite 76 ficheros / 1332 tests, exit 0.
+## Registro consolidado de pendientes (resumen, 2026-12-16)
+
+El detalle completo, con criterios de cierre y orden recomendado, está en [`PHYSICS_PENDING_GAPS.md`](PHYSICS_PENDING_GAPS.md) y [`PHYSICS_TRACEABILITY_AUDIT.md`](PHYSICS_TRACEABILITY_AUDIT.md). Esta tabla solo resume los bloques abiertos; no certifica nada.
+
+| ID | Bloque | Pendiente principal |
+|---|---|---|
+| PHY-GAP-01 | Datos espectroscópicos y modelos moleculares | 9.12.2 sigue Parcial-Cubierto; no extrapolar coeficientes sin fuente ni inventar datos. |
+| PHY-GAP-02 | Trazabilidad UI/visualización | Reconciliar las 36 áreas (operación → servicio → UI → visualización → test → oráculo) y auditar las gráficas. |
+| PHY-GAP-03 | Diagramas científicos | Esquemas de experimentos, circuitos enlazados con CircuitsLab, redes >4×4×4 y tipos de §9.15.3. |
+| PHY-GAP-04 | Corrector académico | Evaluar procedimientos y errores intermedios, no solo el resultado; contrato de entrada estructurado. |
+| PHY-GAP-05 | Validación externa y certificación | Los 46 casos son una muestra finita: ampliar corpus, segundo camino, invariantes y análisis de convergencia. |
+

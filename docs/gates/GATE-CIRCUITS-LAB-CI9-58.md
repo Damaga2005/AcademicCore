@@ -175,3 +175,7 @@ exige lo mismo que XTF/ITF —derivarlo en el núcleo, escribirlo en el oráculo
 truncación— y varios (Early, IKF, XCJC) añaden acoplamiento entre `vbe` y `vbc` o un tercer puerto de carga, que cambia
 la estructura de la matriz de Hill y, con ella, las cotas rigurosas (`cotas_espectro_gp`). Hoy `ModeloGP` no tiene
 campos para ellos, así que no se ignoran en silencio: no se pueden especificar.
+
+## 8. Nota de estado posterior (2026-12-16)
+
+Este gate es histórico (2026-10-31) y su tabla no se reescribe; CI-9 sigue sin cierre formal. En el motor general, mejoras posteriores al ítem 12 están en `CHANGELOG.md` y en las adendas de `GATE-CIRCUITS-LAB-CI6-CIERRE-2.md`: `VAF`/`VAR` (Early), alta inyección (`IKF`/`IKR`) y fugas en el Gummel-Poon estático del OP no lineal (2026-12-10/11, contra ngspice, sin ejercicio oficial), cargas GP (`CJE`/`CJC`/`TF`/`TR`) y de diodo (2026-12-14), `CJSW`, `XTF`/`PTF` y diodos de sustrato MOS2 (2026-12-15). `XCJC < 1` no se ha localizado en `mna/` (no implementado). Esta nota no re-verifica el núcleo de osciladores GP de este gate ni convierte el ítem 12 en cerrado en ese alcance; el bloque C-09/CI-9 sigue parcial con límite.

@@ -229,7 +229,14 @@ class TraceError:
             if not _REASON_RE.fullmatch(reason):
                 reason = "EXECUTION_ERROR"
             message = text
-        return cls(code, reason, safe_message(message or reason))
+        message = safe_message(message or reason)
+        try:                                      # DL-13: el mismo texto, con su plantilla
+            detalle = exc.detalle
+        except AttributeError:
+            detalle = None
+        if isinstance(detalle, str) and str(detalle) == message:
+            message = detalle
+        return cls(code, reason, message)
 
 
 @dataclass(frozen=True)

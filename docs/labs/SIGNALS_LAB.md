@@ -2498,3 +2498,17 @@ La continuación de SG-0…SG-17 debe ejecutarse sin duplicar lo existente:
 ## Catálogo maestro de cobertura
 
 La cobertura de este laboratorio se audita también en `docs/labs/COVERAGE_CATALOG.md`. Ese catálogo fija el contrato común de familia temática, estados y criterio de completitud; documentar una capacidad no implica que esté implementada.
+## Registro consolidado de pendientes (resumen, 2026-12-16)
+
+El detalle completo, con criterios de cierre y orden recomendado, está en [`SIGNALS_PENDING_GAPS.md`](SIGNALS_PENDING_GAPS.md) y [`SIGNALS_TRACEABILITY_AUDIT.md`](SIGNALS_TRACEABILITY_AUDIT.md). La tabla recoge cómo estaba cada bloque el 2026-12-16; no certifica nada. **Actualización 2026-12-21:** los siete se han trabajado después y su estado vigente, con alcance, residuales y límites no demostrados, es el de `SIGNALS_PENDING_GAPS.md` (verificación local, sin CI).
+
+| ID | Bloque | Pendiente principal |
+|---|---|---|
+| SIG-GAP-01 | Fidelidad visual por requisito | Auditar cada renderer (ejes, unidades, escalas, clipping, temas, accesibilidad) contra los datos que recibe. |
+| SIG-GAP-02 | Certificación visual SVG/renderer | Validación visual real y exportación; el parseo XML no certifica geometría ni legibilidad. |
+| SIG-GAP-03 | UI, pestañas y documentación | Fijar un único catálogo de pestañas y reconciliar UI, README, spec y matriz. |
+| SIG-GAP-04 | Corpus académico y oráculos | Estado por caso, fuentes bloqueadas, casos de borde y oráculos independientes. |
+| SIG-GAP-05 | Datos experimentales y reproducibilidad | Muestreo, calibración, semilla, incertidumbre y reproducción exacta. |
+| SIG-GAP-06 | Multimedia y estándares | Delimitar perfiles y formatos; añadir corpus de conformidad y round-trip. |
+| SIG-GAP-07 | Fronteras con otros Labs | Ownership canónico de RF, comunicaciones, Friis/enlace y punto fijo. |
+

@@ -5,9 +5,10 @@ import re
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 PATRON = re.compile(r"domain[./\\]engineering")
 # Descripciones del propio renombrado (histórico), no rutas vivas.
-# `f8q_intacto.py` lee la ruta antigua dentro del commit certificado 0cf3554 (objeto de git, no ruta viva).
+# `f8q_intacto.py` lee la ruta antigua dentro del commit certificado 0cf3554 (objeto de git, no ruta viva),
+# y `f8q_manifiesto.json` (DL-13) guarda esas mismas rutas del commit certificado con su SHA-256.
 EXCEPCIONES = {"CHANGELOG.md", "docs/labs/CIRCUITS_LAB.md", "tests/test_circuits_ci_r_sin_referencias.py",
-               "tests/f8q_intacto.py"}
+               "tests/f8q_intacto.py", "tests/f8q_manifiesto.json"}
 
 
 def _ficheros():

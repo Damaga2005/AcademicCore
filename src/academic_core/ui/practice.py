@@ -15,12 +15,13 @@ authority). Correct answers are never sent to this layer.
 
 from __future__ import annotations
 
+import json
 from decimal import Decimal
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView, QCheckBox, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
-    QLineEdit, QListWidget, QListWidgetItem, QPushButton, QRadioButton, QSpinBox, QSplitter,
+    QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QPushButton, QRadioButton, QSpinBox, QSplitter,
     QHeaderView, QStackedWidget, QStyledItemDelegate, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
@@ -55,7 +56,7 @@ REJECTED_TEXT = {
 }
 QTYPE_LABEL = {"multiple_choice": "Opción múltiple", "true_false": "Verdadero / falso", "numeric": "Numérica",
                "symbolic": "Simbólica", "short_text": "Texto corto", "structured": "Estructurada",
-               "circuit": "Magnitudes del circuito"}
+               "circuit": "Magnitudes del circuito", "digital_circuit": "Circuito digital"}
 # D6 structured-field kinds are internal identifiers; show Spanish prompts.
 FIELD_PLACEHOLDER = {"text": "Escribe la respuesta", "integer": "Número entero",
                      "decimal": "Número decimal", "boolean": "Verdadero o falso"}
@@ -147,6 +148,16 @@ class AnswerForm(QWidget):
                     w["fields"][name] = (kind, edit)
                 form.addRow(name, w["fields"][name][1])
             self._layout.addLayout(form)
+        elif t == "digital_circuit":
+            if dict(q.fields).get("entrega") == "expresion":
+                w["expression"] = self._line("expresión, p. ej. A*B' + C", "Expresión")
+                self._layout.addWidget(w["expression"])
+            else:
+                self._layout.addWidget(QLabel("Dibuja el circuito en el laboratorio digital, "
+                                              "guárdalo y pega aquí su JSON."))
+                w["design"] = QPlainTextEdit()
+                w["design"].setAccessibleName("JSON del diseño")
+                self._layout.addWidget(w["design"])
         elif t == "circuit":
             form = QFormLayout()
             w["quantities"] = {}
@@ -178,6 +189,8 @@ class AnswerForm(QWidget):
             w["unit"].setText(str(p.get("unit", "")))
         elif "expression" in p:
             w["expression"].setText(p["expression"])
+        elif "circuit" in p and "design" in w:
+            w["design"].setPlainText(json.dumps(p["circuit"], ensure_ascii=False, indent=1))
         elif "text" in p:
             w["text"].setText(p["text"])
         elif "fields" in p:
@@ -227,6 +240,20 @@ class AnswerForm(QWidget):
                     return None
                 out[name] = text
             return {"fields": out} if out else None
+        if t == "digital_circuit":
+            if "expression" in w:
+                text = w["expression"].text().strip()
+                return {"expression": text} if text else None
+            text = w["design"].toPlainText().strip()
+            if not text:
+                return None
+            try:
+                doc = json.loads(text)
+            except ValueError:
+                doc = None
+            if not isinstance(doc, dict):
+                return {"circuit": {"elements": {}, "wires": []}}    # ilegible al corregir
+            return {"circuit": {"elements": doc.get("elements"), "wires": doc.get("wires")}}
         if t == "circuit":
             out = {}
             for name, (value, u) in w["quantities"].items():
