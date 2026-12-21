@@ -502,7 +502,13 @@ La arquitectura documenta ownership compartido y varias convergencias ya realiza
 4. **Pruebas.** `tests/test_signals_certified_two_port.py`: igualdad bit a bit con mpmath, con otra fórmula cuando es posible (S ↔ Z matricial de Kurokawa, cuadrática en tan βd), casos exactos y fronteras.
 5. **Mutaciones.** 45 mutantes, 41 detectados. Dos supervivientes quitan un sumando del error acotado de la serie de atan, que la holgura absorbe; los otros dos quitan atajos que la certificación cubre.
 6. **Coste** (una ejecución, antes de la ampliación 3 → ahora): barrido de 201 puntos 61 ms → 501 ms; stub simple 0,7 → 2,0 ms; doble 25 → 5 ms; balance 0,7 → 1,1 ms.
-7. **Ejecución.** Suite completa del repositorio en curso al subir este commit; el resultado se registra en el siguiente.
+7. **Ejecución** (local, sin CI; `python -m pytest <fichero> -q -p no:cacheprovider`, 4 procesos, `QT_QPA_PLATFORM=offscreen`).
+   - **Suite completa en `a6a71cb`** (1409 ficheros, en dos tandas por un reinicio del contenedor): 39 203 pruebas, 38 fallos. Los 38 fallan también en `cdc7e86`, anterior a las ampliaciones 3 y 4. Dos eran de Signals y se han corregido: el término «punto de operación» en la ROC y un nombre de clase en un mensaje de error.
+   - Cuatro ficheros de Física pasan sus pruebas o fallan por otra causa, pero el proceso termina con violación de segmento al cerrar; ocurre igual en `cdc7e86`.
+   - **Fusión de `main` (`2e09cfc`)**, 188 ficheros afectados: 5044 pruebas registradas, 19 fallos. Quince fallan igual en `main` por separado (14 de Digital y sus capas, y `test_la_rueda_solo_empaqueta_src`) y los otros cuatro ya fallaban en esta rama. Signals: 3724 pruebas en 120 ficheros, 0 fallos, 5 omitidas.
+   - `test_signals_ui_value_domains.py` agotó el límite de 1800 s en esa tanda y **no cuenta como aprobado en ella**. En `a6a71cb` sus 6 pruebas pasaron en 1817 s.
+   - No se han ejecutado sobre la fusión las pruebas de Digital que no usan la ventana principal ni los visores compartidos.
+8. **Coste corregido tras la ampliación 3.** Cada cambio en la pestaña de constelaciones recalculaba las cinco curvas BER de referencia: 99 ms antes de la ampliación 3, 161 ms después. `SignalsService.trs_ber_curve` guarda ahora el resultado, que sólo depende de sus argumentos: 9 ms, con curvas idénticas (una ejecución).
 
 **Sigue sin demostrar (límites, no éxitos):**
 - **Precisión (tras la ampliación 4).**

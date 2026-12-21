@@ -10,6 +10,7 @@ and matched filter / radar echo estimation.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 from academic_core.domain.signals.calculators import (
@@ -374,6 +375,12 @@ class RadarEchoReport:
     time_delay_seconds: float
     distance_meters: float
     correlation_peak: float
+
+
+@lru_cache(maxsize=32)
+def _ber_curve_cached(kind: ModulationKind, eb_n0_db: tuple) -> tuple:
+    """Pure function of its arguments; the UI redraws the same reference curves on every change."""
+    return tuple(compute_ber_curve(kind=kind, eb_n0_range_db=eb_n0_db))
 
 
 class SignalsService:
@@ -984,7 +991,7 @@ class SignalsService:
     @staticmethod
     def trs_ber_curve(kind: ModulationKind, eb_n0_range_db: Sequence[float]) -> List[float]:
         """Calculate complete BER waterfall curve over range of Eb/N0."""
-        return compute_ber_curve(kind=kind, eb_n0_range_db=eb_n0_range_db)
+        return list(_ber_curve_cached(kind, tuple(eb_n0_range_db)))
 
     # -----------------------------------------------------------------------
     # RF, Transmission Lines, Stub Matching & S-Parameters (.s2p)
