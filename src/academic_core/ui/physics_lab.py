@@ -411,7 +411,7 @@ class LienzoSeccionCapas(QWidget):
     librería: el nombre lo suministra el usuario.
     """
 
-    _PALETA = ("#8ecae6", "#ffb703", "#90be6d", "#f28482", "#bdb2ff", "#ffc8dd")
+    _PALETA = theme.PHYSICS_PALETTE
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -603,7 +603,7 @@ class LienzoRedCristalina(QWidget):
             x2, y2 = proy(self.atomos[j])
             pintor.drawLine(int(x1), int(y1), int(x2), int(y2))
         orden = sorted(range(len(self.atomos)), key=lambda i: self.atomos[i][2])
-        pintor.setBrush(_QC("#4a7fb5"))
+        pintor.setBrush(_QC(theme.PHYSICS_FILL))
         for i in orden:
             x, y = proy(self.atomos[i])
             pintor.drawEllipse(int(x) - 7, int(y) - 7, 14, 14)

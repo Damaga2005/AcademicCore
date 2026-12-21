@@ -36,11 +36,15 @@ a = Analysis(
         # Tablas AE-8/AP-8 y su licencia (domain/circuits/orbital/ap8_ae8.py)
         (str(SRC / "academic_core" / "domain" / "circuits" / "orbital" / "data" / "aep8"),
          "academic_core/domain/circuits/orbital/data/aep8"),
+        # UI-20: base QML (ui/qml_base.py)
+        (str(SRC / "academic_core" / "ui" / "qml"), "academic_core/ui/qml"),
+        (str(SRC / "academic_core" / "resources" / "fonts"), "academic_core/resources/fonts"),
     ],
     # QtWebEngine se importa dentro de una función (carga diferida): se declara
     # para que el hook de PyInstaller copie QtWebEngineProcess.exe, resources/ y
     # translations/qtwebengine_locales. NO VERIFICADO en Windows todavía.
-    hiddenimports=["PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets"],
+    hiddenimports=["PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets",
+                   "PySide6.QtQml", "PySide6.QtQuick", "PySide6.QtQuickControls2"],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

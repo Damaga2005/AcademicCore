@@ -754,3 +754,39 @@ def save_vision(vision: str) -> None:
     if vision not in VISIONES:
         raise ValueError(f"visión del color desconocida: {vision!r}")
     QSettings(ORG, APP).setValue(VISION_KEY, vision)
+
+
+# -- UI-20: tokens de la maqueta para las pantallas QML (docs/ux/maqueta/proto.html) ---------
+# Los widgets siguen con LIGHT/DARK; cuando no quede ninguno, estos pasan a ser los únicos.
+QML_LIGHT = replace(
+    LIGHT, ground="#F6F7F9", sidebar="#FBFBFC", ink="#14171A", secondary="#5B6168",
+    tertiary="#666C74", hairline="#E7E9EC", accent_hover="#335F8D", accent_soft="#E8EFF7",
+    success_ink="#1C7648", success_bg="#E6F4EC", warning_ink="#9A6100", warning_bg="#FBF1DC",
+    error_ink="#B3261E", error_bg="#FBE9E7", card_header="#FBFBFC", shadow="#0F101828", idle_bg="#F1F3F5", idle_ink="#5B6168",
+    border_control="#84888D",  # maqueta: #8A9098 y #D9DCE1; no llegan a AA (4,5:1 y 3:1)
+)
+QML_DARK = replace(
+    DARK, ground="#15181C", card="#1E2227", popover="#1E2227", ink="#E7E9EC",
+    secondary="#AEB4BB", tertiary="#949BA4", border_control="#737880", hairline="#2E333A", accent="#7FA9D6",
+    accent_soft="#22344A", success_bg="#16301F", warning_bg="#33290F", error_bg="#3A1A17",
+    card_header="#22262B", field="#262B31", shadow="#66000000",
+)
+
+
+def tokens_qml(modo: str, contraste: str = "normal", vision: str = "normal") -> Tokens:
+    """Como :func:`tokens_de`, pero con la paleta de la maqueta cuando el contraste es normal."""
+    base = tokens_de(modo, contraste, vision)
+    if contraste == "high":
+        return base
+    maqueta = QML_DARK if base.mode == "dark" else QML_LIGHT
+    return replace(maqueta, vision=base.vision, series=base.series)
+
+# Colores fijos (iguales en claro y oscuro) que antes estaban escritos en las vistas.
+AERO_TRACK_3D = "#FF2828"
+AERO_ECLIPSE = "#828282"
+AERO_NIGHT = "#78121626"  # AARRGGBB
+AERO_SUN = "#DCA028"
+AERO_ORBIT = "#DC3C3C"
+AERO_CURVE = "#285AC8"
+PHYSICS_PALETTE = ("#8ecae6", "#ffb703", "#90be6d", "#f28482", "#bdb2ff", "#ffc8dd")
+PHYSICS_FILL = "#4a7fb5"

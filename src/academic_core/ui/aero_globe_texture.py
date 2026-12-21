@@ -9,6 +9,7 @@ a una etiqueta informativa (la vista 2D sigue siendo la principal).
 
 from __future__ import annotations
 
+from academic_core.ui import theme
 import math
 import struct
 from functools import lru_cache
@@ -168,8 +169,8 @@ class Globe3DWidget(QWidget):
         rend.setPrimitiveType(R3.QGeometryRenderer.Lines)
         rend.setGeometry(_track_geometry(C3, R3, pts))
         mat = E3.QPhongMaterial()
-        mat.setAmbient(QColor(255, 40, 40))
-        mat.setDiffuse(QColor(255, 40, 40))
+        mat.setAmbient(QColor(theme.AERO_TRACK_3D))
+        mat.setDiffuse(QColor(theme.AERO_TRACK_3D))
         ent.addComponent(rend)
         ent.addComponent(mat)
         self._track_entity = ent

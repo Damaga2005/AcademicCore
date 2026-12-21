@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: MIT
+import QtQuick
+import QtQuick.Controls.Basic
+
+// Muestra de todos los componentes, para tests y capturas. No es una pantalla de la app.
+ApplicationWindow {
+    id: win
+    width: 1440; height: 900
+    color: Theme.ground
+    title: "AcademicCore · componentes QML"
+
+    Column {
+        x: 32; y: 24
+        width: win.width - 64
+        spacing: 18
+
+        AcText { text: "Componentes"; font.pixelSize: 26; font.weight: Font.DemiBold }
+        AcTabs { width: parent.width; model: ["Resumen", "Actividades", "Notas"] }
+
+        Row {
+            spacing: 18
+            AcCard {
+                width: 440; title: "Botones y selección"
+                Row {
+                    spacing: 8
+                    AcButton { text: "Normal" }
+                    AcButton { text: "Principal"; kind: "primary" }
+                    AcButton { text: "Pequeño"; small: true }
+                    AcButton { text: "Deshabilitado"; enabled: false }
+                }
+                AcSegmented { model: ["Semana", "Mes"] }
+                Row {
+                    spacing: 6
+                    AcPill { text: "Neutro" }
+                    AcPill { text: "Correcto"; tone: "ok" }
+                    AcPill { text: "Aviso"; tone: "warn" }
+                    AcPill { text: "Error"; tone: "bad" }
+                    AcPill { text: "Acento"; tone: "accent" }
+                }
+                AcCheckBox { text: "Casilla marcada"; checked: true }
+                AcCheckBox { text: "Casilla sin marcar" }
+            }
+            AcCard {
+                width: 300; title: "Entradas"
+                AcField { width: parent.width; label: "Nombre"; placeholderText: "Escribe…" }
+                AcComboBox { width: parent.width; model: ["Circuitos", "Señales", "Física"] }
+                AcProgressBar { width: parent.width; value: 0.6 }
+                Row {
+                    spacing: 8
+                    AcButton { text: "Aviso"; onClicked: toast.show("Guardado") }
+                    AcButton { text: "Menú"; onClicked: menu.popup() }
+                }
+                Row {
+                    spacing: 8
+                    AcButton { text: "Confirmar"; onClicked: confirm.open() }
+                    AcButton { text: "Visor"; onClicked: viewer.open() }
+                }
+            }
+            AcCard {
+                width: 560; title: "Tabla"
+                AcTable {
+                    width: parent.width
+                    headers: ["Asignatura", "Curso", "Nota"]
+                    rows: [["Circuitos", "1", "8,5"], ["Señales", "2", "7,0"], ["Física", "1", "9,1"]]
+                }
+            }
+        }
+    }
+
+    AcToast { id: toast; objectName: "toast" }
+    AcMenu { id: menu; objectName: "menu"; Action { text: "Abrir" } Action { text: "Borrar"; enabled: false } }
+    AcConfirmDialog { id: confirm; objectName: "confirm"; title: "¿Borrar?"; message: "No se puede deshacer." }
+    AcViewer { id: viewer; objectName: "viewer"; title: "Visor"; AcText { anchors.centerIn: parent; text: "Contenido a pantalla completa" } }
+}

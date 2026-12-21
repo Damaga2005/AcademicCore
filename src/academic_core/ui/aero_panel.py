@@ -5,6 +5,7 @@ Capa 224: módulo extraído de aero_advanced.py por tema (ver AGENTS.md, «Modul
 
 from __future__ import annotations
 
+from academic_core.ui import theme
 import ast
 import dataclasses
 import importlib
@@ -223,7 +224,7 @@ class _PlotWidget(QWidget):
             if len(pts) < 2:
                 continue
             if style == "primary":
-                color = getattr(tokens, "accent", None) or QColor(40, 90, 200)
+                color = getattr(tokens, "accent", None) or theme.AERO_CURVE
                 pen = QPen(QColor(color), 2)
             else:
                 pen = QPen(QColor(tokens.secondary), 1)
