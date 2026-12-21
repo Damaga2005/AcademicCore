@@ -27,6 +27,7 @@ from typing import List, Optional, Sequence, Tuple
 from decimal import Decimal
 from functools import lru_cache
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.circuits.math import make_context
 
 from academic_core.domain.circuits.comms.constellation import (
     bpsk_constellation,
@@ -39,6 +40,7 @@ from academic_core.domain.circuits.comms.metrics import (
     ber_bpsk,
     ber_qpsk,
     ser_mpsk_approx,
+    shannon_limit_eb_n0 as _comms_shannon_limit,
     spectral_efficiency as _comms_spectral_efficiency,
 )
 from academic_core.domain.circuits.comms.pulse import raised_cosine as _comms_raised_cosine
@@ -225,14 +227,26 @@ def compute_line_code_psd_result(
 # Nyquist ISI & Polsos en Coseno Alzado
 # ---------------------------------------------------------------------------
 
+def _pulse_args(t, t_sym, alpha):
+    t, t_sym, a = float(t), float(t_sym), float(alpha)
+    if not (math.isfinite(t) and math.isfinite(t_sym)):
+        raise ValueError("t y T han de ser finits.")
+    if t_sym <= 0:
+        raise ValueError("El temps de símbol T ha de ser estrictament positiu.")
+    if not (0.0 <= a <= 1.0):
+        raise ValueError("El roll-off alpha ha d'estar en [0, 1].")
+    return t, t_sym, a
+
+
 @lru_cache(maxsize=16384)
 def _rc_cached(t: float, t_sym: float, alpha_c: float) -> float:
-    return float(_comms_raised_cosine(Decimal(str(t)), Decimal(str(t_sym)), Decimal(str(alpha_c))))
+    # exact binary value of each float (Decimal(str(x)) moved it by up to 0.5 ulp until 2026-12-20)
+    return float(_comms_raised_cosine(Decimal(t), Decimal(t_sym), Decimal(alpha_c)))
 
 
 @lru_cache(maxsize=16384)
 def _rrc_cached(t: float, t_sym: float, alpha_c: float) -> float:
-    return float(_comms_root_raised_cosine(Decimal(str(t)), Decimal(str(t_sym)), Decimal(str(alpha_c))))
+    return float(_comms_root_raised_cosine(Decimal(t), Decimal(t_sym), Decimal(alpha_c)))
 
 
 @dataclass(frozen=True)
@@ -265,21 +279,16 @@ def raised_cosine_pulse(t: float, t_sym: float, alpha: float) -> float:
 
     p(t) = sinc(t/T) * cos(pi*alpha*t/T) / (1 - (2*alpha*t/T)^2), con los
     limites cerrados en t=0 y en la singularidad |2*alpha*t/T|=1
-    evaluados por `comms.pulse.raised_cosine` en Decimal. El adaptador
-    conserva el contrato flotante historico (alpha recortado a [0,1]).
+    evaluados por `comms.pulse.raised_cosine` en Decimal, con la entrada
+    convertida de forma exacta.  alpha fuera de [0, 1] o valores no finitos
+    se rechazan (hasta el 2026-12-20 alpha se recortaba en silencio).
     """
-    if t_sym <= 0:
-        raise ValueError("El temps de símbol T ha de ser estrictament positiu.")
-    alpha_c = max(0.0, min(1.0, float(alpha)))
-    return _rc_cached(float(t), float(t_sym), alpha_c)
+    return _rc_cached(*_pulse_args(t, t_sym, alpha))
 
 
 def root_raised_cosine_pulse(t: float, t_sym: float, alpha: float) -> float:
-    """Polso en Arrel de Coseno Alzado p_RRC(t), delegado a comms (Decimal)."""
-    if t_sym <= 0:
-        raise ValueError("El temps de símbol T ha de ser estrictament positiu.")
-    alpha_c = max(0.0, min(1.0, float(alpha)))
-    return _rrc_cached(float(t), float(t_sym), alpha_c)
+    """Polso en Arrel de Coseno Alzado p_RRC(t), delegado a comms (Decimal); mismo dominio que RC."""
+    return _rrc_cached(*_pulse_args(t, t_sym, alpha))
 
 
 @dataclass(frozen=True)
@@ -574,7 +583,7 @@ def compute_ber(kind: ModulationKind, eb_n0_db: float) -> float:
     el termino p^2 y la usa el laboratorio de Circuitos).
     """
     eb_n0_lin = 10.0 ** (eb_n0_db / 10.0)
-    lin_d = Decimal(str(eb_n0_lin))
+    lin_d = Decimal(eb_n0_lin)  # exact binary value of the float
     if kind == ModulationKind.BPSK:
         return float(ber_bpsk(lin_d).value)
     if kind == ModulationKind.QPSK:
@@ -604,21 +613,48 @@ def compute_ber_curve(
 
 
 def shannon_spectral_efficiency(eb_n0_db: float, eta_guess: float = 1.0, max_iter: int = 15) -> float:
-    """Eficiencia espectral de Shannon eta = log2(1 + eta*Eb/N0) por punto fijo.
+    """Eficiencia espectral de Shannon: raíz no trivial de eta = log2(1 + eta·Eb/N0).
 
-    El log2 interior se delega a `comms.metrics.spectral_efficiency`.
-    Limite: eta -> 0 exige Eb/N0 >= ln(2) (-1.59 dB).
+    log2(1 + ·) y el límite ln 2 (−1.59 dB) son los de `comms.metrics` (`spectral_efficiency`,
+    `shannon_limit_eb_n0`), en Decimal.  Si Eb/N0 <= ln 2 la única raíz es eta = 0.  Si no,
+    g(eta) = eta − log2(1 + eta·x) es convexa, con g(0) = 0 y g' (0) < 0: Newton, desde un punto con
+    g > 0 y g' > 0, baja de forma monótona hasta la raíz positiva, y se para cuando deja de bajar.
+    Falla cerrado (SignalsError) si no converge.
+
+    2026-12-21: antes era un punto fijo amortiguado con |Δeta| < 1e-5 por paso y 15 iteraciones; se paraba
+    lejos de la raíz (error relativo del 0.1 % a 10 dB, del 34 % a −1 dB y del 451 % a −1.5 dB).
+    ``eta_guess`` y ``max_iter`` se conservan sólo por compatibilidad de la API y no se usan.
     """
-    eb_n0_lin = 10.0 ** (eb_n0_db / 10.0)
-    if eb_n0_lin <= math.log(2.0):
+    del eta_guess, max_iter
+    if isinstance(eb_n0_db, bool) or not math.isfinite(float(eb_n0_db)):
+        raise SignalsError(SignalsStatus.INVALID, "eb_n0_db must be finite")
+    eb_n0_lin = 10.0 ** (float(eb_n0_db) / 10.0)
+    ctx = make_context()
+    x = Decimal(eb_n0_lin)  # exact binary value of the float
+    ln2 = _comms_shannon_limit().value
+    if x <= ln2:
         return 0.0
-    eta = eta_guess
-    for _ in range(max_iter):
-        next_eta = float(_comms_spectral_efficiency(Decimal(str(eta * eb_n0_lin))).value)
-        if abs(next_eta - eta) < 1e-5:
-            eta = next_eta
+    one = Decimal(1)
+
+    def g(eta):
+        return ctx.subtract(eta, _comms_spectral_efficiency(ctx.multiply(eta, x)).value)
+
+    def dg(eta):
+        return ctx.subtract(one, ctx.divide(x, ctx.multiply(ctx.add(one, ctx.multiply(eta, x)), ln2)))
+
+    eta = one
+    for _ in range(4096):  # g → +∞: doubling reaches g > 0, g' > 0 in a few steps
+        if g(eta) > 0 and dg(eta) > 0:
             break
-        eta = 0.5 * (eta + next_eta)
-    return max(0.0, eta)
+        eta = ctx.multiply(eta, Decimal(2))
+    else:  # pragma: no cover - unreachable for finite x
+        raise SignalsError(SignalsStatus.NUMERICAL_ERROR, "Shannon efficiency: no starting point")
+    for _ in range(2000):
+        step = ctx.divide(g(eta), dg(eta))
+        nxt = ctx.subtract(eta, step)
+        if nxt >= eta or step <= ctx.multiply(eta, Decimal("1e-48")):
+            return float(min(eta, nxt) if nxt > 0 else eta)
+        eta = nxt
+    raise SignalsError(SignalsStatus.NUMERICAL_ERROR, "Shannon efficiency: Newton did not converge")
 
 

@@ -167,3 +167,35 @@ def test_fir_matches_numpy_integer_convolution(mode, overflow):
         else:
             code = oracle_wrap_bits(code, of.total_bits)
         assert Fraction(got) == Fraction(code, 1 << of.frac_bits)
+
+
+# --------------------------------------------------------------------------- enumeración exhaustiva acotada
+# Alcance finito declarado: dentro de él se comprueban TODAS las entradas, no una muestra.
+
+@pytest.mark.parametrize("mode", MODES)
+def test_round_shift_exhaustive_12_bit(mode):
+    """Todos los enteros de 12 bits en complemento a dos, desplazamientos 1..6 (4096 × 6 por modo)."""
+    for shift in range(1, 7):
+        den = 1 << shift
+        for v in range(-(1 << 11), 1 << 11):
+            assert _round_shift(v, shift, mode) == oracle_round(Fraction(v, den), mode), (v, shift)
+
+
+@pytest.mark.parametrize("overflow", FIXED_POINT_CONVENTIONS["overflow"])
+@pytest.mark.parametrize("mode", MODES)
+def test_quantize_exhaustive_small_formats(mode, overflow):
+    """Todos los formatos Q(B−F).F con B = 2..8 y F = 0..B, y todos los valores m / 2^(F+3) con
+    |m| < 2^(B+4): cubre las 3 posiciones de bits por debajo del LSB, los empates y ±2 veces el rango."""
+    for bits in range(2, 9):
+        for frac in range(bits + 1):
+            fmt = FixedPointFormat(total_bits=bits, frac_bits=frac)
+            lo, hi = fmt.min_code, fmt.max_code
+            for m in range(-(1 << (bits + 4)), 1 << (bits + 4)):
+                q = Fraction(m, 8)  # valor en unidades del LSB (m / 2^(F+3) · 2^F)
+                code = oracle_round(q, mode)
+                if overflow == "saturate":
+                    exp, ovf = min(max(code, lo), hi), not lo <= code <= hi
+                else:
+                    exp, ovf = oracle_wrap_bits(code, bits), not lo <= code <= hi
+                got = quantize_fixed_point(m / (1 << (frac + 3)), fmt, rounding=mode, overflow=overflow)
+                assert (got.code, got.overflowed) == (exp, ovf), (bits, frac, m)

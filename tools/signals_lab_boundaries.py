@@ -25,7 +25,13 @@ Genera ``docs/labs/SIGNALS_LAB_BOUNDARIES.md`` con:
 El verificador ``tests/test_signals_lab_boundaries_inventory.py`` falla si:
 
 * un nombre queda sin clasificar o sin pruebas;
-* un DELEGA no alcanza el motor canónico;
+* un DELEGA no alcanza el motor canónico por AST;
+* el ejemplo dinámico de un DELEGA falla o no ejecuta las funciones canónicas declaradas
+  (``DELEGACION_DINAMICA``, trazado con ``sys.setprofile``);
+* el cuerpo de un DELEGA o un auxiliar privado que alcanza llama a math/cmath/numpy sin motivo en
+  ``ARITMETICA_LOCAL``;
+* su número de operadores aritméticos difiere del revisado (``OPERADORES_REVISADOS``, detector de
+  cambios);
 * un PROPIO o DATOS no tiene motivo;
 * aparece una huella o una importación cruzada no permitida;
 * una ruta citada no existe;
@@ -36,6 +42,8 @@ Uso: ``python tools/signals_lab_boundaries.py [--write]``.
 from __future__ import annotations
 
 import ast
+import functools
+import importlib
 import io
 import re
 import sys
@@ -63,7 +71,8 @@ SUELTOS = {
     "ofdm_modulation": ("constellation_points",),
     "biquad_sos": ("FixedPointQuantizer",),
     "eye_diagram_persistence": ("generate_eye_persistence",),
-    "trs_digital": ("q_func",),
+    "trs_digital": ("q_func", "raised_cosine_pulse", "root_raised_cosine_pulse", "compute_ber",
+                    "shannon_spectral_efficiency"),
 }
 
 INVENTARIO: dict = {
@@ -80,7 +89,7 @@ INVENTARIO: dict = {
     "transmission_lines.input_impedance_line": ("DELEGA", "`rf.lines.input_impedance` (LineZGamma, cargas etiquetadas)"),
     "transmission_lines.calculate_vswr": ("DELEGA", "`rf.margins.vswr`"),
     "transmission_lines.ReflectionSummary": ("DATOS", "resultado de `load_reflection_summary`"),
-    "transmission_lines.load_reflection_summary": ("DELEGA", "`rf.smith.z_to_gamma` + márgenes canónicos"),
+    "transmission_lines.load_reflection_summary": ("DELEGA", "`rf.smith.z_to_gamma` y `rf.margins.vswr_from_load` (clasificación exacta por Re z; Teorema V)"),
     "transmission_lines.calculate_return_loss_db": ("DELEGA", "`rf.margins.return_loss_db`"),
     "transmission_lines.calculate_insertion_loss_db": ("DELEGA", "`rf.margins.insertion_loss_db`"),
     "transmission_lines.calculate_mismatch_loss_db": ("DELEGA", "`rf.margins.mismatch_loss_db`"),
@@ -114,11 +123,11 @@ INVENTARIO: dict = {
     # --- ruido y enlace (AerospaceLab satcom)
     "trs_noise_link.StageNoise": ("DATOS", "etapa (G, NF, T física); la conversión NF → F → Te a t0 es la entrada del adaptador"),
     "trs_noise_link.FriisCascadeReport": ("DATOS", "resultado de `compute_friis_cascade`"),
-    "trs_noise_link.compute_friis_cascade": ("DELEGA", "`satcom.noise.friis_noise_factor` (cascadas parciales; mismo motor que `rf_sistemas.calc_ruido_rf`, AE-12)"),
+    "trs_noise_link.compute_friis_cascade": ("DELEGA", "`satcom.noise.friis_excess_terms` (forma sin cancelación, Teorema F de SIGNALS_FLOAT_DECIMAL_BOUND.md; misma fórmula que `friis_noise_factor` de `rf_sistemas.calc_ruido_rf`, AE-12)"),
     "trs_noise_link.LinkBudgetParameters": ("DATOS", "parámetros del balance en dBm/dBi/dB"),
     "trs_noise_link.LinkBudgetReport": ("DATOS", "resultado de `compute_link_budget`"),
     "trs_noise_link.compute_free_space_path_loss": ("DELEGA", "`satcom.link.fspl_db` (exacta)"),
-    "trs_noise_link.compute_link_budget": ("DELEGA", "`satcom.link` (EIRP, FSPL, Prx, G/T con Lrx tras AE-1) y `satcom.noise.noise_power_w`; sensibilidad y margen propios"),
+    "trs_noise_link.compute_link_budget": ("DELEGA", "`satcom.link` (EIRP, FSPL, Prx, G/T con Lrx tras AE-1) y `satcom.noise.noise_power_w`; NF → Te, sensibilidad y margen propios"),
     # --- comunicaciones (CircuitsLab comms)
     "gaussian_q.q_func": ("DELEGA", "`comms.metrics.q_function`"),
     "advanced_constellations.MappingScheme": ("DATOS", "enumeración de esquemas"),
@@ -130,6 +139,10 @@ INVENTARIO: dict = {
     "ofdm_modulation.constellation_points": ("DELEGA", "`comms.constellation` bpsk/qpsk/mqam(16); etiquetas y orden históricos"),
     "eye_diagram_persistence.generate_eye_persistence": ("DELEGA", "BER equivalente por Q: `gaussian_q.q_func` → `comms.metrics.q_function`"),
     "trs_digital.q_func": ("DELEGA", "reexportación de `gaussian_q.q_func` (adaptador histórico)"),
+    "trs_digital.raised_cosine_pulse": ("DELEGA", "`comms.pulse.raised_cosine` (Decimal, entrada exacta Decimal(float), α ∈ [0, 1] validado)"),
+    "trs_digital.root_raised_cosine_pulse": ("DELEGA", "`comms.pulse.root_raised_cosine` (Decimal, entrada exacta, α validado)"),
+    "trs_digital.compute_ber": ("DELEGA", "`comms.metrics` ber_bpsk/ber_qpsk/ber_bfsk/ser_mpsk_approx; 16/64-QAM: composición exacta 2p − p² propia con la Q de comms"),
+    "trs_digital.shannon_spectral_efficiency": ("DELEGA", "`comms.metrics.spectral_efficiency` (log2) y `shannon_limit_eb_n0` (ln 2); la raíz de η = log2(1 + ηx) la busca un Newton propio en Decimal"),
     # --- punto fijo (motor de Signals, contrato con DigitalLab DL-20)
     "biquad_sos.FixedPointQuantizer": ("DELEGA", "`fixed_point_dsp.quantize_fixed_point` (nearest_even, overflow validado)"),
     "fixed_point_dsp.FixedPointFormat": ("PROPIO", "motor canónico de punto fijo (Q(B−F).F en complemento a dos); rangos contrastados con `numpy.iinfo`"),
@@ -189,7 +202,209 @@ ARITMETICA_LOCAL = {
        for c in ("math.cos", "math.sin", "math.sqrt")},
     ("eye_diagram_persistence.generate_eye_persistence", "math.sqrt"):
         "simulación del diagrama de ojo (σ del ruido) propia de Signals; sólo la BER equivalente delega en Q",
+    ("transmission_lines.solve_single_stub_matching", "cmath.exp"):
+        "auxiliar `_generate_matching_trajectory`: puntos de dibujo de la trayectoria en la carta de Smith "
+        "(rotación Γ·e^(−j4πs) y círculo g = 1 con Γ = (1 − y)/(1 + y)); no es un resultado numérico del informe",
+    ("trs_digital.compute_ber", "math.sqrt"):
+        "argumentos de Q en la composición exacta de QAM cuadrado (√(0.8·Eb/N0), √((2/7)·Eb/N0)); la Q es la "
+        "de comms",
+    **{("trs_noise_link.compute_link_budget", c):
+       "Te = T0·expm1(NF·ln10/10) de la NF de entrada del receptor (sin la cancelación de 10^(NF/10) − 1); "
+       "satcom no ofrece NF → Te" for c in ("math.expm1", "math.log")},
 }
+
+#: Detector de cambios de aritmética: nombre DELEGA → (operadores aritméticos revisados en su cuerpo y sus
+#: auxiliares privados, qué hacen). Un recuento distinto falla hasta que alguien revisa la aritmética nueva.
+#: No demuestra que la aritmética revisada sea correcta: eso lo prueban las pruebas de equivalencia.
+OPERADORES_REVISADOS = {
+    "transmission_lines.calculate_propagation_constant": (2, "α dB/m → Np/m (·ln10/20), ver ARITMETICA_LOCAL"),
+    "transmission_lines.calculate_vswr": (1, "banda de reflexión total |1 − |Γ|| ≤ 8ε (política para Γ en float)"),
+    "transmission_lines.calculate_mismatch_loss_db": (1, "la misma banda de reflexión total"),
+    "transmission_lines.solve_single_stub_matching": (
+        31, "λ·l, β = 2π/λ para la entrada del motor, d/λ mod ½, orden histórico por Im(1/y) y la trayectoria "
+            "de dibujo (ver ARITMETICA_LOCAL); las soluciones las da `rf.matching`"),
+    "transmission_lines.solve_double_stub_matching": (
+        8, "d mod λ/2, guarda d ≈ n·λ/2 y límite 1/sin²(βd) del informe (ver ARITMETICA_LOCAL)"),
+    "s_parameters.SMatrix": (
+        17, "predicados de presentación con tolerancia (recíproca, simétrica, sin pérdidas) y Δ = S11·S22 − "
+            "S12·S21 mostrado; K/μ, RL, VSWR e IL delegan en `rf.margins`"),
+    "s_parameters.s_matrix_stub": (7, "constantes 1 + 0j de casos degenerados y 1/Z del stub para Y en paralelo"),
+    "touchstone_io.simulate_stub_matched_network": (
+        10, "rejilla de frecuencias f0 + i·Δf, Γ = ±1 de puerta cortada, y = 1/Z del stub (DecimalComplex) y "
+            "b/a de las ondas canónicas"),
+    "touchstone_io.export_touchstone_s2p": (1, "unión de líneas de texto"),
+    "trs_noise_link.compute_friis_cascade": (
+        5, "E = Te/t0, F = 1 + ΣT, Te = ΣT·t0, contribución 1 + T_1 y producto de ganancias, en Decimal "
+           "prec 50 (Teorema F de SIGNALS_FLOAT_DECIMAL_BOUND.md)"),
+    "trs_noise_link.compute_free_space_path_loss": (5, "MHz → Hz, km → m y dBm → W del enlace auxiliar `_leg`"),
+    "trs_noise_link.compute_link_budget": (
+        18, "conversiones de unidades (MHz, km, dBm ↔ dBW +30), Te = T0·expm1(NF·ln10/10) de la NF de entrada, Tsys = "
+            "Tant + Te, sensibilidad, margen y filas de presentación; EIRP, FSPL, Prx, G/T y kTB delegan en "
+            "`satcom`"),
+    "gaussian_q.q_func": (1, "simetría Q(x) = 1 − Q(−x) para x < 0 alrededor del motor `comms`"),
+    "advanced_constellations.generate_qam256_points": (3, "concatenación de etiquetas e índice"),
+    "advanced_constellations.generate_apsk16_points": (20, "geometría APSK 4+12 propia (ver ARITMETICA_LOCAL)"),
+    "biquad_sos.FixedPointQuantizer": (
+        17, "escala 2^F, métricas de desplazamiento de polos y simulación DF-II del biquad cuantizado; la "
+            "cuantización la hace `fixed_point_dsp.quantize_fixed_point`"),
+    "trs_digital.compute_ber": (
+        17, "Eb/N0 dB → lineal, Es/N0 = 3·Eb/N0 de 8-PSK, BER = SER/k y la composición QAM cuadrado "
+            "PS = 2p − p² con p = (1 − 1/√M)·2·Q(·)"),
+    "trs_digital.shannon_spectral_efficiency": (2, "Eb/N0 dB → lineal; el Newton opera con el contexto Decimal"),
+    "eye_diagram_persistence.generate_eye_persistence": (
+        82, "simulación y rejilla del diagrama de ojo propias de Signals; sólo la BER equivalente delega en Q"),
+}
+
+#: Delegación dinámica: nombre DELEGA → (llamada de ejemplo, funciones canónicas que debe ejecutar).
+#: Las rutas son relativas a ``academic_core/domain/circuits`` (o ``domain/`` si empiezan por ``signals/``).
+#: Alias: tl, sp, ts, tn, gq, ac, om, bq, ed, td (ver ``_ALIAS``).
+DELEGACION_DINAMICA = {
+    'transmission_lines.calculate_wavelength': (
+        'tl.calculate_wavelength(1.3e9)',
+        ('rf/primitives.py:wavelength',)),
+    'transmission_lines.normalized_impedance': (
+        'tl.normalized_impedance(75+25j, 50.0)',
+        ('rf/smith.py:normalize',)),
+    'transmission_lines.impedance_from_normalized': (
+        'tl.impedance_from_normalized(1.5+0.5j, 50.0)',
+        ('rf/smith.py:denormalize',)),
+    'transmission_lines.calculate_propagation_constant': (
+        'tl.calculate_propagation_constant(1.1e9, 2e8, 0.3)',
+        ('rf/primitives.py:phase_constant',)),
+    'transmission_lines.load_reflection_coefficient': (
+        'tl.load_reflection_coefficient(75+25j, 50.0)',
+        ('rf/lines.py:reflection_coefficient',)),
+    'transmission_lines.reflection_at_distance': (
+        'tl.reflection_at_distance(0.2+0.1j, 0.01+20.9j, 0.031)',
+        ('rf/smith.py:rotate_along_line',)),
+    'transmission_lines.input_impedance_line': (
+        'tl.input_impedance_line(75+25j, 50.0, 0.01+20.9j, 0.031)',
+        ('rf/lines.py:input_impedance',)),
+    'transmission_lines.calculate_vswr': (
+        'tl.calculate_vswr(0.31+0.12j)',
+        ('rf/margins.py:vswr',)),
+    'transmission_lines.load_reflection_summary': (
+        'tl.load_reflection_summary(1.5+0.5j)',
+        ('rf/smith.py:z_to_gamma', 'rf/margins.py:vswr_from_load')),
+    'transmission_lines.calculate_return_loss_db': (
+        'tl.calculate_return_loss_db(0.31+0.12j)',
+        ('rf/margins.py:return_loss_db',)),
+    'transmission_lines.calculate_insertion_loss_db': (
+        'tl.calculate_insertion_loss_db(0.71+0.2j)',
+        ('rf/margins.py:insertion_loss_db',)),
+    'transmission_lines.calculate_mismatch_loss_db': (
+        'tl.calculate_mismatch_loss_db(0.31+0.12j)',
+        ('rf/margins.py:mismatch_loss_db',)),
+    'transmission_lines.solve_single_stub_matching': (
+        'tl.solve_single_stub_matching(75+25j, 50.0, 1.1e9)',
+        ('rf/matching.py:single_stub_shunt_match',)),
+    'transmission_lines.solve_double_stub_matching': (
+        'tl.solve_double_stub_matching(30-20j, 50.0, 1.1e9)',
+        ('circuits/rf_lineas.py:calc_doble_stub',)),
+    's_parameters.SMatrix': (
+        '(lambda s: (s.stability_k_factor, s.vswr_port1, s.return_loss_port1_db, s.insertion_loss_db, s.renormalized(75.0)))(sp.SMatrix(0.1+0.05j, 0.8-0.1j, 0.05j, 0.2, 50.0, 75.0))',
+        ('rf/margins.py:rollett_stability', 'rf/margins.py:vswr', 'rf/margins.py:return_loss_db', 'rf/margins.py:insertion_loss_db', 'rf/sparams.py:s_generalized_to_abcd')),
+    's_parameters.s_to_abcd': (
+        'sp.s_to_abcd(sp.SMatrix(0.1+0.05j, 0.8-0.1j, 0.05j, 0.2))',
+        ('rf/sparams.py:s_to_abcd',)),
+    's_parameters.abcd_to_s': (
+        'sp.abcd_to_s(1.1, 25+3j, 0.002j, 0.97)',
+        ('rf/sparams.py:abcd_to_s',)),
+    's_parameters.s_to_z': (
+        'sp.s_to_z(sp.SMatrix(0.1+0.05j, 0.8-0.1j, 0.05j, 0.2))',
+        ('rf/sparams.py:s_to_abcd', 'rf/networks.py:abcd_to_z')),
+    's_parameters.z_to_s': (
+        'sp.z_to_s(60, 20, 20, 55)',
+        ('rf/networks.py:z_to_abcd', 'rf/sparams.py:abcd_to_s')),
+    's_parameters.s_to_y': (
+        'sp.s_to_y(sp.SMatrix(0.1+0.05j, 0.8-0.1j, 0.05j, 0.2))',
+        ('rf/sparams.py:s_to_abcd', 'rf/networks.py:abcd_to_y')),
+    's_parameters.y_to_s': (
+        'sp.y_to_s(0.03, -0.01, -0.01, 0.025)',
+        ('rf/networks.py:y_to_abcd', 'rf/sparams.py:abcd_to_s')),
+    's_parameters.cascade_abcd': (
+        'sp.cascade_abcd((1, 25, 0, 1), (1, 0, 0.01, 1))',
+        ('rf/networks.py:cascade_abcd',)),
+    's_parameters.cascade_s_matrices': (
+        'sp.cascade_s_matrices(sp.SMatrix(0.1, 0.9, 0.9, 0.1), sp.SMatrix(0.2j, 0.8, 0.8, 0.0))',
+        ('rf/networks.py:cascade_abcd', 'rf/sparams.py:s_to_abcd', 'rf/sparams.py:abcd_to_s')),
+    's_parameters.s_matrix_transmission_line': (
+        'sp.s_matrix_transmission_line(1.1e9, 0.05, 75.0)',
+        ('rf/networks.py:line_abcd', 'rf/sparams.py:abcd_to_s')),
+    's_parameters.s_matrix_series_z': (
+        'sp.s_matrix_series_z(25+10j)',
+        ('rf/sparams.py:abcd_to_s',)),
+    's_parameters.s_matrix_shunt_y': (
+        'sp.s_matrix_shunt_y(0.01-0.002j)',
+        ('rf/sparams.py:abcd_to_s',)),
+    's_parameters.design_t_attenuator': (
+        'sp.design_t_attenuator(7.0, 50.0)',
+        ('rf/attenuators.py:resistive_pad',)),
+    's_parameters.design_pi_attenuator': (
+        'sp.design_pi_attenuator(7.0, 50.0)',
+        ('rf/attenuators.py:resistive_pad',)),
+    's_parameters.s_matrix_stub': (
+        'sp.s_matrix_stub(1.1e9, 0.03)',
+        ('rf/lines.py:input_impedance', 'rf/lines.py:load_short')),
+    'touchstone_io.simulate_stub_matched_network': (
+        'ts.simulate_stub_matched_network(1e9, 1.2e9, 3, 75+25j, 50.0, 3e8, tl.solve_single_stub_matching(75+25j, 50.0, 1.1e9, 3e8).solutions[0])',
+        ('rf/lines.py:input_impedance', 'rf/networks.py:line_abcd', 'rf/networks.py:cascade_abcd', 'rf/sparams.py:abcd_to_s_generalized')),
+    'touchstone_io.parse_touchstone_s2p': (
+        "ts.parse_touchstone_s2p('# GHZ S RI R 50\\n1 0.1 0 0.9 0 0.9 0 0.2 0\\n')",
+        ('circuits/touchstone.py:lee_touchstone',)),
+    'touchstone_io.export_touchstone_s2p': (
+        "ts.export_touchstone_s2p(ts.parse_touchstone_s2p('# GHZ S RI R 50\\n1 0.1 0 0.9 0 0.9 0 0.2 0\\n'))",
+        ('circuits/touchstone.py:escribe_touchstone',)),
+    'trs_noise_link.compute_friis_cascade': (
+        "tn.compute_friis_cascade([tn.StageNoise('a', 20.0, 1.5), tn.StageNoise('b', -3.0, 3.0)])",
+        ('satcom/noise.py:friis_excess_terms',)),
+    'trs_noise_link.compute_free_space_path_loss': (
+        'tn.compute_free_space_path_loss(1000.0, 2400.0)',
+        ('satcom/link.py:fspl_db',)),
+    'trs_noise_link.compute_link_budget': (
+        'tn.compute_link_budget(tn.LinkBudgetParameters(30.0, 12.0, 1.0, 20.0, 2400.0, 10.0, 1.5, 1e6, 4.0, 10.0))',
+        ('satcom/link.py:eirp_dbw', 'satcom/link.py:free_space_path_loss_db', 'satcom/link.py:g_over_t_dbk', 'satcom/noise.py:noise_power_w')),
+    'gaussian_q.q_func': (
+        'gq.q_func(2.3456)',
+        ('comms/metrics.py:q_function',)),
+    'advanced_constellations.get_gray_code_table': (
+        'ac.get_gray_code_table(3)',
+        ('comms/constellation.py:gray_code',)),
+    'advanced_constellations.generate_qam256_points': (
+        'ac.generate_qam256_points()',
+        ('comms/constellation.py:mqam_constellation',)),
+    'advanced_constellations.generate_apsk16_points': (
+        'ac.generate_apsk16_points(2.7)',
+        ('comms/constellation.py:gray_code',)),
+    'ofdm_modulation.constellation_points': (
+        "om.constellation_points('16qam')",
+        ('comms/constellation.py:mqam_constellation',)),
+    'biquad_sos.FixedPointQuantizer': (
+        'bq.FixedPointQuantizer(12, 9).quantize_val(0.123456)',
+        ('signals/fixed_point_dsp.py:quantize_fixed_point',)),
+    'eye_diagram_persistence.generate_eye_persistence': (
+        'ed.generate_eye_persistence([[0.0, 1.0, -1.0, 0.5]], [0.0, 0.25, 0.5, 0.75])',
+        ('comms/metrics.py:q_function',)),
+    'trs_digital.raised_cosine_pulse': (
+        'td.raised_cosine_pulse(0.3, 1.0, 0.35)',
+        ('comms/pulse.py:raised_cosine',)),
+    'trs_digital.root_raised_cosine_pulse': (
+        'td.root_raised_cosine_pulse(0.3, 1.0, 0.35)',
+        ('comms/pulse.py:root_raised_cosine',)),
+    'trs_digital.compute_ber': (
+        '[td.compute_ber(k, 5.0) for k in td.ModulationKind]',
+        ('comms/metrics.py:ber_bpsk', 'comms/metrics.py:ber_qpsk', 'comms/metrics.py:ber_bfsk',
+         'comms/metrics.py:ser_mpsk_approx', 'comms/metrics.py:q_function')),
+    'trs_digital.shannon_spectral_efficiency': (
+        'td.shannon_spectral_efficiency(3.0)',
+        ('comms/metrics.py:spectral_efficiency', 'comms/metrics.py:shannon_limit_eb_n0')),
+    'trs_digital.q_func': (
+        'td.q_func(1.2345)',
+        ('comms/metrics.py:q_function',)),
+}
+_ALIAS = dict(tl="transmission_lines", sp="s_parameters", ts="touchstone_io", tn="trs_noise_link", gq="gaussian_q",
+              ac="advanced_constellations", om="ofdm_modulation", bq="biquad_sos", ed="eye_diagram_persistence",
+              td="trs_digital")
 
 #: Otros Labs revisados: (ruta, estado, nota, huella obligatoria en el código o None).
 FUERA_DE_ALCANCE = (
@@ -212,28 +427,35 @@ FUERA_DE_ALCANCE = (
 )
 
 LIMITES = (
-    "DELEGA se comprueba por AST en dos niveles: el nombre alcanza un motor canónico, y su cuerpo directo no "
-    "llama a math/cmath/numpy salvo validación/presentación o una entrada de ARITMETICA_LOCAL con motivo. "
-    "No se analizan operadores (+, *, **) ni los cuerpos de los helpers privados que llama; la equivalencia "
-    "numérica la prueban, en casos generados y nombrados, tests/test_signals_lab_boundaries.py.",
-    "Adaptadores float ↔ Decimal: la entrada es exacta (Decimal(float)) y la salida float() redondea una vez. "
-    "tests/test_signals_boundary_precision.py mide ≤ 1 ulp frente a mpmath (80 dígitos) en 400 entradas "
-    "sembradas por operación (Γ, VSWR/RL/ML con |Γ| ≲ 0.85, Zin lejos de polos, FSPL, Friis, Q en [0, 30]) y "
-    "VSWR mal condicionada en |Γ| = 1 − 1e-9, 1 − 1e-13. Es medida en esas muestras, no una cota demostrada "
-    "para toda entrada; el motor trabaja con la precisión de su contexto Decimal.",
-    "Banda de reflexión total: |1 − |Γ|| ≤ 8ε (UNIT_GAMMA_TOL) se informa como VSWR = ∞; |Γ| a menos de 8 ulp de "
-    "1 no se distingue de una carga reactiva redondeada.",
-    "trs_digital (coseno alzado, eficiencia espectral) convierte con Decimal(str(x)) hacia comms; está fuera de "
-    "este inventario RF y no se ha cambiado.",
-    "DigitalLab DL-20 (punto fijo) no tiene realización: FIXED_POINT_CONVENTIONS no puede contrastarse con un "
-    "segundo motor del proyecto ni con HDL. Sí se contrasta con oráculos independientes "
-    "(tests/test_signals_fixed_point_oracles.py: aritmética racional exacta, casts de complemento a dos de "
-    "numpy, patrón de bits con int.to_bytes, numpy.clip y numpy.convolve int64) en entradas sembradas y "
-    "bordes nombrados, que encontraron y corrigieron dos defectos (nearest_away con floor(v + 0.5) y entrada "
-    "no finita).",
-    "Atenuadores T/π, doble stub y barrido de dos puertas delegan ahora en motores canónicos; el motor nuevo "
-    "rf.attenuators y la S generalizada se validan contra fórmulas cerradas, Frickey (1994) y análisis de "
-    "circuito en casos nombrados, no contra problemas oficiales resueltos (regla 11) de otros Labs.",
+    "DELEGA se comprueba en tres niveles. (1) Estático: el nombre alcanza un motor canónico por AST transitivo. "
+    "(2) Dinámico: un ejemplo por nombre (DELEGACION_DINAMICA) ejecuta, bajo sys.setprofile y con las cachés "
+    "vaciadas, las funciones canónicas declaradas. Prueba que esa entrada pasa por el motor, no que toda entrada "
+    "lo haga ni que el resultado salga sólo del motor. (3) Las llamadas math/cmath/numpy del cuerpo y de sus "
+    "auxiliares privados (transitivos, del mismo módulo) necesitan una entrada de ARITMETICA_LOCAL con motivo, "
+    "y los operadores aritméticos se cuentan frente a OPERADORES_REVISADOS. El recuento es un detector de "
+    "cambios con revisión humana, no un análisis de corrección. No se siguen auxiliares de otros módulos de "
+    "Signals ni métodos llamados por atributo. La equivalencia numérica la prueban, en casos generados y "
+    "nombrados, tests/test_signals_lab_boundaries.py y tests/test_signals_boundary_precision.py.",
+    "Cota float ↔ Decimal: demostrada para toda entrada válida sólo en Friis (F, Te y ganancia total; "
+    "≤ 64 etapas) y en la VSWR desde la carga (Re z > 0), con las hipótesis H1-H3 de "
+    "docs/labs/SIGNALS_FLOAT_DECIMAL_BOUND.md, comprobadas mecánicamente en "
+    "tests/test_signals_float_bound_premises.py. Γ por componentes, Zin, RL/ML/IL, FSPL, Q, RC/RRC, BER y la "
+    "VSWR desde un Γ en float siguen medidas (≤ 1 ulp frente a mpmath en muestras sembradas y casos adversos), "
+    "no demostradas. La conversión dB → lineal de las entradas (10^(x/10) en float) queda fuera de la cota.",
+    "Banda de reflexión total para un Γ dado en float: |1 − |Γ|| ≤ 8ε (UNIT_GAMMA_TOL) se informa como VSWR = "
+    "∞. Es una política, no una medida: un Γ en float ya está redondeado. La ruta desde la carga "
+    "(load_reflection_summary, rf.margins.vswr_from_load) clasifica exactamente por el signo de Re z.",
+    "DigitalLab DL-20 (punto fijo) no tiene realización ni hay HDL. El motor se contrasta con oráculos "
+    "independientes (aritmética racional, casts de numpy, int.to_bytes, numpy.clip, numpy.convolve), por "
+    "enumeración exhaustiva en un alcance finito (todos los enteros de 12 bits con desplazamientos 1-6; "
+    "formatos B ≤ 8 en una rejilla de 2^(B+5) valores) y con un cuantizador a nivel de puertas simulado por el "
+    "motor digital del proyecto (circuits.digital) para W ≤ 10 bits. Fuera de ese alcance la equivalencia es "
+    "medida en entradas sembradas.",
+    "Regla 11 en RF: atenuadores en T (Steer §9.4 Ej. 1; Lessons in Electric Circuits) y renormalización de S "
+    "(Steer §2.4 Ej. 2, con una errata de la fuente registrada como xfail estricto). El π no tiene ningún caso "
+    "oficial resuelto en el catálogo.",
+    "Pantalla Balance de enlace: se contrasta la maqueta docs/ux/maqueta/proto.html con el motor satcom; no la "
+    "aplicación Qt real.",
     "La búsqueda de huellas detecta patrones conocidos; una reimplementación con otra forma no se detectaría.",
     "Resultados locales: el CI remoto sigue bloqueado por facturación.",
 )
@@ -241,6 +463,12 @@ LIMITES = (
 
 # --------------------------------------------------------------------- análisis
 
+@functools.lru_cache(maxsize=None)
+def _parse(ruta: Path) -> ast.Module:
+    return ast.parse(ruta.read_text(encoding="utf-8"))
+
+
+@functools.lru_cache(maxsize=None)
 def _arbol(mod: str) -> ast.Module:
     return ast.parse((SIG / f"{mod}.py").read_text(encoding="utf-8"))
 
@@ -326,7 +554,7 @@ def pruebas_por_nombre() -> dict:
     objetivo = {q.split(".", 1)[1] for q in descubrir()}
     hallado: dict = {n: [] for n in objetivo}
     for p in sorted(PRUEBAS_DIR.glob("test_signals_*.py")):
-        arbol = ast.parse(p.read_text(encoding="utf-8"))
+        arbol = _parse(p)
         for f in arbol.body:
             if isinstance(f, ast.FunctionDef) and f.name.startswith("test_"):
                 ids = {x.id for x in ast.walk(f) if isinstance(x, ast.Name)}
@@ -359,24 +587,121 @@ def huellas() -> list:
     return res
 
 
+def _nodo(mod: str, nombre: str):
+    return next((n for n in _arbol(mod).body if isinstance(n, (ast.FunctionDef, ast.ClassDef)) and n.name == nombre),
+                None)
+
+
+def _con_auxiliares(mod: str, nombre: str) -> list:
+    """El nodo del nombre y, transitivamente, los de las funciones privadas ``_x`` del mismo módulo que usa."""
+    privadas = {n.name: n for n in _arbol(mod).body if isinstance(n, ast.FunctionDef) and n.name.startswith("_")}
+    raiz = _nodo(mod, nombre)
+    if raiz is None:
+        return []
+    vistos, pila, nodos = {nombre}, [raiz], []
+    while pila:
+        nodo = pila.pop()
+        nodos.append(nodo)
+        for x in ast.walk(nodo):
+            if isinstance(x, ast.Name) and x.id in privadas and x.id not in vistos:
+                vistos.add(x.id)
+                pila.append(privadas[x.id])
+    return nodos
+
+
+def auxiliares(q: str) -> list:
+    """Funciones privadas que ``q`` alcanza transitivamente en su módulo."""
+    mod, nombre = q.split(".", 1)
+    return sorted(n.name for n in _con_auxiliares(mod, nombre)[1:])
+
+
 def aritmetica_local() -> dict:
-    """Nombre DELEGA → llamadas math/cmath/numpy no triviales de su cuerpo directo."""
+    """Nombre DELEGA → llamadas math/cmath/numpy no triviales de su cuerpo y de sus auxiliares privados."""
     res = {}
     for q in descubrir():
         if INVENTARIO.get(q, ("",))[0] != "DELEGA":
             continue
         mod, nombre = q.split(".", 1)
-        nodo = next((n for n in _arbol(mod).body if isinstance(n, (ast.FunctionDef, ast.ClassDef))
-                     and n.name == nombre), None)
-        if nodo is None:
-            continue
         llamadas = set()
-        for x in ast.walk(nodo):
-            if (isinstance(x, ast.Call) and isinstance(x.func, ast.Attribute) and isinstance(x.func.value, ast.Name)
-                    and x.func.value.id in ("math", "cmath", "np", "numpy")
-                    and x.func.attr not in LLAMADAS_TRIVIALES):
-                llamadas.add(f"{x.func.value.id}.{x.func.attr}")
+        for nodo in _con_auxiliares(mod, nombre):
+            for x in ast.walk(nodo):
+                if (isinstance(x, ast.Call) and isinstance(x.func, ast.Attribute)
+                        and isinstance(x.func.value, ast.Name)
+                        and x.func.value.id in ("math", "cmath", "np", "numpy")
+                        and x.func.attr not in LLAMADAS_TRIVIALES):
+                    llamadas.add(f"{x.func.value.id}.{x.func.attr}")
         res[q] = sorted(llamadas)
+    return res
+
+
+_OPERADORES = (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod, ast.Pow, ast.MatMult)
+
+
+def operadores() -> dict:
+    """Nombre DELEGA → operadores aritméticos (binarios y aumentados) en su cuerpo y sus auxiliares privados."""
+    res = {}
+    for q in descubrir():
+        if INVENTARIO.get(q, ("",))[0] != "DELEGA":
+            continue
+        mod, nombre = q.split(".", 1)
+        res[q] = sum(1 for nodo in _con_auxiliares(mod, nombre) for x in ast.walk(nodo)
+                     if isinstance(x, (ast.BinOp, ast.AugAssign)) and isinstance(x.op, _OPERADORES))
+    return res
+
+
+_TRAZAS: dict = {}
+
+
+def _vaciar_caches() -> None:
+    for nombre, modulo in list(sys.modules.items()):
+        if nombre.startswith("academic_core.") and modulo is not None:
+            for obj in list(vars(modulo).values()):
+                limpiar = getattr(obj, "cache_clear", None)
+                if callable(limpiar):
+                    limpiar()
+
+
+def traza(q: str) -> tuple:
+    """(funciones canónicas ejecutadas, error) al evaluar el ejemplo de ``q`` bajo ``sys.setprofile``."""
+    if q in _TRAZAS:
+        return _TRAZAS[q]
+    if str(RAIZ / "src") not in sys.path:
+        sys.path.insert(0, str(RAIZ / "src"))
+    ns = {a: importlib.import_module(f"academic_core.domain.signals.{m}") for a, m in _ALIAS.items()}
+    bases = ((str(DOMINIO / "circuits") + "/", ""), (str(SIG) + "/", "signals/"))
+    codigos: set = set()
+
+    def perfil(frame, evento, _arg):
+        if evento == "call":
+            codigos.add(frame.f_code)
+
+    error = ""
+    _vaciar_caches()
+    sys.setprofile(perfil)
+    try:
+        eval(DELEGACION_DINAMICA[q][0], ns)  # noqa: S307 - expresión fija de la tabla
+    except Exception as exc:  # noqa: BLE001 - se informa como problema
+        error = f"{type(exc).__name__}: {exc}"
+    finally:
+        sys.setprofile(None)
+    vistas = set()
+    for co in codigos:
+        ruta = str(Path(co.co_filename).resolve())
+        for base, prefijo in bases:
+            if ruta.startswith(base):
+                vistas.add(f"{prefijo}{ruta[len(base):]}:{co.co_name}")
+    _TRAZAS[q] = (frozenset(vistas), error)
+    return _TRAZAS[q]
+
+
+def delegacion_dinamica() -> dict:
+    """Nombre DELEGA → (destinos declarados que no se ejecutaron, error)."""
+    res = {}
+    for q in descubrir():
+        if INVENTARIO.get(q, ("",))[0] != "DELEGA" or q not in DELEGACION_DINAMICA:
+            continue
+        vistas, error = traza(q)
+        res[q] = (sorted(set(DELEGACION_DINAMICA[q][1]) - vistas), error)
     return res
 
 
@@ -412,7 +737,10 @@ def motores_punto_fijo() -> list:
     for p in DOMINIO.rglob("*.py"):
         if p.parent == SIG:
             continue
-        for n in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
+        texto = p.read_text(encoding="utf-8")
+        if "FixedPoint" not in texto and "qformat" not in texto.lower() and "q_format" not in texto.lower():
+            continue  # the AST check below needs one of these substrings in a class name
+        for n in ast.walk(_parse(p)):
             if isinstance(n, ast.ClassDef) and ("FixedPoint" in n.name or n.name.lower() in ("qformat", "q_format")):
                 hits.append(f"{p.relative_to(RAIZ)}:{n.name}")
     return sorted(hits)
@@ -446,13 +774,36 @@ def problemas() -> list:
         for c in cruces:
             if (mod, c) not in CRUCES_PERMITIDOS:
                 probs.append(f"importación cruzada no permitida: {mod} → {c}")
-    for q, llamadas in aritmetica_local().items():
+    ar = aritmetica_local()
+    for q, llamadas in ar.items():
         for c in llamadas:
             if (q, c) not in ARITMETICA_LOCAL:
                 probs.append(f"{q}: DELEGA con aritmética float local no justificada ({c})")
     for (q, c) in ARITMETICA_LOCAL:
-        if c not in aritmetica_local().get(q, []):
+        if c not in ar.get(q, []):
             probs.append(f"aritmética local justificada pero ausente: {q} ({c})")
+    ops = operadores()
+    for q, n in ops.items():
+        revisado = OPERADORES_REVISADOS.get(q, (0, ""))[0]
+        if revisado != n:
+            probs.append(f"{q}: {n} operadores aritméticos, revisados {revisado} "
+                         "(revisar la aritmética nueva y actualizar OPERADORES_REVISADOS)")
+    for q, (_n, motivo) in OPERADORES_REVISADOS.items():
+        if q not in ops:
+            probs.append(f"operadores revisados de un nombre que no es DELEGA: {q}")
+        if not motivo.strip():
+            probs.append(f"{q}: operadores revisados sin motivo")
+    for q in nombres:
+        if INVENTARIO.get(q, ("",))[0] == "DELEGA" and q not in DELEGACION_DINAMICA:
+            probs.append(f"{q}: DELEGA sin ejemplo de delegación dinámica")
+    for q in DELEGACION_DINAMICA:
+        if INVENTARIO.get(q, ("",))[0] != "DELEGA":
+            probs.append(f"ejemplo de delegación dinámica de un nombre que no es DELEGA: {q}")
+    for q, (faltan, error) in delegacion_dinamica().items():
+        if error:
+            probs.append(f"{q}: el ejemplo de delegación dinámica falla ({error})")
+        for f in faltan:
+            probs.append(f"{q}: DELEGA pero el ejemplo no ejecuta {f}")
     for ruta, estado, _nota, ok in otros_labs():
         if not (RAIZ / ruta).exists():
             probs.append(f"ruta citada inexistente: {ruta}")
@@ -503,13 +854,32 @@ def informe() -> str:
         ps = pruebas.get(q.split(".", 1)[1], [])
         L.append(f"| `{q}` | {clase} | {detalle} | {'sí' if alc[q] else 'no'} | {len(ps)} |")
     ar = aritmetica_local()
-    L += ["", "### 2.1 Aritmética float local en nombres DELEGA (cuerpo directo)", "",
+    L += ["", "### 2.1 Aritmética float local en nombres DELEGA (cuerpo y auxiliares privados transitivos)", "",
           "| Nombre | Llamada | Motivo |", "|---|---|---|"]
     filas_ar = [(q, c) for q in nombres for c in ar.get(q, [])]
     for q, c in filas_ar:
         L.append(f"| `{q}` | `{c}` | {ARITMETICA_LOCAL.get((q, c), 'NO JUSTIFICADA')} |")
     if not filas_ar:
         L.append("| — | — | — |")
+    ops = operadores()
+    din = delegacion_dinamica()
+    L += ["", "### 2.2 Operadores aritméticos y delegación dinámica de los nombres DELEGA", "",
+          "`operadores` = operadores aritméticos binarios y aumentados del cuerpo y de sus auxiliares privados, "
+          "frente al recuento revisado (`OPERADORES_REVISADOS`): un detector de cambios, no una prueba de que la "
+          "aritmética sea correcta. `ejecuta` = funciones canónicas que el ejemplo de `DELEGACION_DINAMICA` "
+          "ejecuta de verdad bajo `sys.setprofile` (con las cachés vaciadas).", "",
+          "| Nombre | Auxiliares privados | Operadores (revisados) | Qué hacen | Ejemplo | Ejecuta | Faltan |",
+          "|---|---|---|---|---|---|---|"]
+    for q in nombres:
+        if q not in ops:
+            continue
+        n_rev, motivo = OPERADORES_REVISADOS.get(q, (0, ""))
+        ejemplo, destinos = DELEGACION_DINAMICA.get(q, ("—", ()))
+        faltan, error = din.get(q, ([], ""))
+        aux = ", ".join(f"`{a}`" for a in auxiliares(q)) or "—"
+        L.append(f"| `{q}` | {aux} | {ops[q]} ({n_rev}) | {motivo or '—'} | `{ejemplo}` | "
+                 f"{', '.join(f'`{d}`' for d in destinos)} | "
+                 f"{error or (', '.join(faltan) if faltan else 'ninguno')} |")
     L += ["", "## 3. Huellas de reimplementación (código sin cadenas ni comentarios)", "",
           "| Huella | Ámbito | Patrón | Apariciones no permitidas | Permitidas |", "|---|---|---|---|---|"]
     hs = huellas()

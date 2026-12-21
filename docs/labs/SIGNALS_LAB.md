@@ -2419,11 +2419,11 @@ No se debe trasladar estos contenidos a las escenas de procesos, detección, est
 
 ### 38.1 Duplicidades: estado tras SIG-GAP-07 (2026-12-20)
 
-El inventario completo está en `docs/labs/SIGNALS_LAB_BOUNDARIES.md`: 71 nombres frontera clasificados por AST, aritmética float local de los DELEGA justificada, búsqueda de huellas de reimplementación y otros Labs revisados con huella de código. Resumen:
+El inventario completo está en `docs/labs/SIGNALS_LAB_BOUNDARIES.md`: 75 nombres frontera clasificados por AST; cada DELEGA (47) ejecuta además un ejemplo trazado que pasa por las funciones canónicas declaradas; aritmética float local de los DELEGA (cuerpo y auxiliares privados) justificada, operadores contados frente a un recuento revisado, búsqueda de huellas de reimplementación y otros Labs revisados con huella de código. Resumen:
 
 - **Friis, ruido y presupuesto de enlace.** El contrato canónico es satcom (AerospaceLab, Decimal).
   - `trs_noise_link` delega en él:
-    - la cascada, en `friis_noise_factor`;
+    - la cascada, en `friis_excess_terms` (forma de exceso sin cancelación; desde el 2026-12-21 con cota demostrada, ver `SIGNALS_FLOAT_DECIMAL_BOUND.md`);
     - la FSPL exacta, en `free_space_path_loss_db` (antes 32.44, con una desviación de 0,0078 dB);
     - EIRP, Prx, G/T y kTB.
   - Hereda también sus rechazos: pérdidas negativas, más de 64 etapas, NF < 0 y Tsys ≤ 0.
@@ -2440,8 +2440,9 @@ El inventario completo está en `docs/labs/SIGNALS_LAB_BOUNDARIES.md`: 71 nombre
     - la sección de línea, en `rf.networks.line_abcd`.
   - **Barrido del stub.** Es una red real de dos puertas: stub, línea, `cascade_abcd` y la S generalizada de Kurokawa `rf.sparams.abcd_to_s_generalized`, con referencias Z0 en la puerta 1 y Z_L en la 2. Sustituye al antiguo modelo de presentación S21 = √(1 − |Γ|²) con fase real.
   - **Touchstone.** La exportación renormaliza a R_ref las matrices de referencia mixta. Antes las etiquetaba mal.
-  - **Conversión float ↔ Decimal exacta.** Se usa `Decimal(float)`, no `Decimal(repr)`. La precisión se mide en ≤ 1 ulp frente a mpmath en muestras sembradas (`tests/test_signals_boundary_precision.py`); es una medida, no una cota demostrada.
-- **Comunicaciones.** La Q gaussiana tiene un único motor (`comms.metrics.q_function`, a través de `gaussian_q`). Las constelaciones BPSK/QPSK/16QAM de OFDM, la 256QAM y el código Gray salen de `comms.constellation`, con etiquetas y orden históricos en el adaptador. `trs_digital` queda como adaptador que reexporta `q_func`.
+  - **Conversión float ↔ Decimal exacta.** Se usa `Decimal(float)`, no `Decimal(repr)`. La precisión se mide en ≤ 1 ulp frente a mpmath en muestras sembradas y casos adversos (`tests/test_signals_boundary_precision.py`). Desde el 2026-12-21 hay una cota demostrada (≤ ½ ulp + 10⁻³⁰) para Friis y para la VSWR desde la carga (`rf.margins.vswr_from_load`, clasificación exacta por Re z), bajo las hipótesis de `docs/labs/SIGNALS_FLOAT_DECIMAL_BOUND.md`; el resto sigue medido.
+  - **Regla 11.** `tests/test_signals_rf_official_validation.py`: atenuadores en T (Steer §9.4; Lessons in Electric Circuits) y renormalización de S (Steer §2.4, con una errata de la fuente en xfail estricto). El π no tiene caso oficial.
+- **Comunicaciones.** La Q gaussiana tiene un único motor (`comms.metrics.q_function`, a través de `gaussian_q`). Las constelaciones BPSK/QPSK/16QAM de OFDM, la 256QAM y el código Gray salen de `comms.constellation`, con etiquetas y orden históricos en el adaptador. `trs_digital` queda como adaptador que reexporta `q_func` y delega pulsos RC/RRC, BER y log2/ln 2 de Shannon en comms con entrada exacta; desde el 2026-12-21 la eficiencia de Shannon usa Newton en Decimal (antes un punto fijo que se paraba con un error de hasta el 451 % cerca de −1,59 dB).
 - **Punto fijo.** `FixedPointQuantizer` (biquad) delega en `fixed_point_dsp.quantize_fixed_point`. El contrato `FIXED_POINT_CONVENTIONS` documenta las convenciones que ha de compartir DigitalLab (DL-20, todavía sin realización). En el dominio no hay un segundo motor Q.
   - DL-20 no existe, así que el contrato se contrasta con oráculos independientes (`tests/test_signals_fixed_point_oracles.py`):
     - aritmética racional exacta;
@@ -2451,7 +2452,7 @@ El inventario completo está en `docs/labs/SIGNALS_LAB_BOUNDARIES.md`: 71 nombre
   - Esos oráculos encontraron dos defectos, ya corregidos el 2026-12-20:
     - `nearest_away` usaba floor(v + 0.5) con redondeo float;
     - la entrada no finita no se rechazaba.
-  - No hay contraste con HDL ni con un segundo motor del proyecto.
+  - Desde el 2026-12-21 se contrasta además con un cuantizador a nivel de puertas simulado por el motor digital del proyecto (`circuits.digital`, todas las entradas de W ≤ 10 bits en los formatos probados) y por enumeración exhaustiva en un alcance finito (`tests/test_signals_fixed_point_gate_level.py`, `tests/test_signals_fixed_point_oracles.py`). No hay HDL ni DL-20.
 - La separación de paquetes a `domain/signals/` (con `dsp/` dentro) se ejecutó el 2026-12-14 como S-3 (opción A de D-S3 aceptada explícitamente; ciclo de paquete Signals↔Circuitos.control/dsp.fft documentado en `docs/gates/GATE-SEPARACION-S3.md`).
 
 ## 39. Auditoría de UI y visualización

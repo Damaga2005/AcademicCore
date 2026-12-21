@@ -29,10 +29,14 @@ def test_inventory_has_no_problems():
 def test_counts_are_not_trivial():
     m = _mod()
     nombres = m.descubrir()
-    assert len(nombres) >= 71
+    assert len(nombres) >= 75
     clases = [m.INVENTARIO[q][0] for q in nombres]
-    assert clases.count("DELEGA") >= 35 and clases.count("PROPIO") >= 10
-    assert sum(m.alcanza_canonico().values()) >= 35
+    assert clases.count("DELEGA") >= 47 and clases.count("PROPIO") >= 10
+    assert sum(m.alcanza_canonico().values()) >= 47
+    # every DELEGA has a dynamic example that runs and reaches every declared canonical function
+    din = m.delegacion_dinamica()
+    assert len(din) == clases.count("DELEGA") and all(v == ([], "") for v in din.values())
+    assert sum(len(m.DELEGACION_DINAMICA[q][1]) for q in din) >= 70
     assert len(m.matriz_separacion()) == len(m.TRS_230918) + len(m.COMUNICACIONES)
 
 
@@ -95,3 +99,54 @@ def test_transitive_analysis_sees_through_local_imports_and_reexports():
     assert not a["fixed_point_dsp.quantize_fixed_point"]  # the engine itself is not a delegator
     assert a["transmission_lines.solve_double_stub_matching"]  # local import of rf_lineas.calc_doble_stub
     assert a["s_parameters.design_t_attenuator"] and a["s_parameters.design_pi_attenuator"]
+
+
+def test_private_helpers_are_followed_transitively():
+    m = _mod()
+    # math.exp of the drawing path lives in the private helper, not in the public body
+    assert "_generate_matching_trajectory" in m.auxiliares("transmission_lines.solve_single_stub_matching")
+    assert "cmath.exp" in m.aritmetica_local()["transmission_lines.solve_single_stub_matching"]
+    assert "_canonical_cascade_terms" in m.auxiliares("trs_noise_link.compute_friis_cascade")
+
+
+def test_operator_change_detector_is_enforced(monkeypatch):
+    m = _mod()
+    revisados = dict(m.OPERADORES_REVISADOS)
+    n, motivo = revisados["trs_noise_link.compute_friis_cascade"]
+    revisados["trs_noise_link.compute_friis_cascade"] = (n - 1, motivo)  # one operator more than reviewed
+    revisados["gaussian_q.q_func"] = (1, " ")
+    revisados["fixed_point_dsp.quantize_fixed_point"] = (3, "no es DELEGA")
+    monkeypatch.setattr(m, "OPERADORES_REVISADOS", revisados)
+    probs = m.problemas()
+    assert any(p.startswith(f"trs_noise_link.compute_friis_cascade: {n} operadores aritméticos, revisados {n - 1}")
+               for p in probs)
+    assert any("gaussian_q.q_func: operadores revisados sin motivo" in p for p in probs)
+    assert any("no es DELEGA: fixed_point_dsp.quantize_fixed_point" in p for p in probs)
+    # a name with arithmetic and no review entry counts as reviewed 0
+    del revisados["gaussian_q.q_func"]
+    assert any("gaussian_q.q_func: 1 operadores aritméticos, revisados 0" in p for p in m.problemas())
+
+
+def test_dynamic_delegation_is_enforced(monkeypatch):
+    m = _mod()
+    din = dict(m.DELEGACION_DINAMICA)
+    din["gaussian_q.q_func"] = (din["gaussian_q.q_func"][0], ("rf/margins.py:vswr",))  # never runs it
+    din["transmission_lines.calculate_vswr"] = ("tl.calculate_vswr(", ("rf/margins.py:vswr",))  # broken call
+    del din["trs_digital.q_func"]
+    din["fixed_point_dsp.quantize_fixed_point"] = ("0", ())
+    monkeypatch.setattr(m, "DELEGACION_DINAMICA", din)
+    monkeypatch.setattr(m, "_TRAZAS", {})
+    probs = m.problemas()
+    assert any("gaussian_q.q_func: DELEGA pero el ejemplo no ejecuta rf/margins.py:vswr" in p for p in probs)
+    assert any("calculate_vswr: el ejemplo de delegación dinámica falla (SyntaxError" in p for p in probs)
+    assert any("trs_digital.q_func: DELEGA sin ejemplo de delegación dinámica" in p for p in probs)
+    assert any("no es DELEGA: fixed_point_dsp.quantize_fixed_point" in p for p in probs)
+
+
+def test_dynamic_trace_sees_cached_functions_again():
+    """q_func is memoised; the trace empties the caches so a second evaluation still reaches comms."""
+    m = _mod()
+    for _ in range(2):
+        m._TRAZAS.clear()
+        vistas, error = m.traza("gaussian_q.q_func")
+        assert not error and "comms/metrics.py:q_function" in vistas

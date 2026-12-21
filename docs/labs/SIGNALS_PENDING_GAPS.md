@@ -378,6 +378,85 @@ La arquitectura documenta ownership compartido y varias convergencias ya realiza
      - 2√R → √R en las ondas, porque el factor común 1/2 se cancela en S = b/a.
    - El mutante que quita √R sí se detecta.
 
+**Ampliación 2, 2026-12-21 (misma rama, verificación local, sin CI). Límites de la ampliación anterior tratados uno a uno.**
+
+1. **Cota ≤ 1 ulp.** Se pasa de medida a demostración donde la forma lo permite. Está en `docs/labs/SIGNALS_FLOAT_DECIMAL_BOUND.md`.
+   - **Hipótesis H1-H3:** la aritmética Decimal redondea correctamente a 50 dígitos, sin desbordamiento, y las conversiones son exactas o correctamente redondeadas. `tests/test_signals_float_bound_premises.py` las comprueba mecánicamente: contexto, rango de exponentes, número de etapas, formas sin resta, aritmética de las cotas e independencia del contexto Decimal global.
+   - **Teorema F (Friis).**
+     - Nuevo `satcom.noise.friis_excess_terms`, en forma de exceso: F = 1 + Σ E_i/ΠG, sin cancelación.
+     - F, Te y la ganancia total salen con error ≤ (½ + 1.2·10⁻³⁰) ulp para toda entrada válida de hasta 64 etapas.
+     - Antes, Te = t0·(F − 1) cancelaba con F ≈ 1.
+   - **Teorema V (VSWR desde la carga).**
+     - Nuevo `rf.margins.vswr_from_load`, que calcula (|z + 1| + |z − 1|)²/(4x). Error ≤ (½ + 10⁻³²) ulp para todo Re z > 0.
+     - La clasificación es exacta por el signo de Re z: si Re z = 0, entonces |Γ| = 1 y la VSWR es ∞.
+     - `load_reflection_summary` la usa y ya no tiene banda de tolerancia: z = 10⁻³⁰ + 0,3j da 1,09·10³⁰, antes ∞.
+   - **Sigue medido, no demostrado:** Γ por componentes, Zin, RL/ML/IL, FSPL, Q, RC/RRC, BER y la VSWR desde un Γ en float. Se añaden casos adversos.
+   - **Banda de 8ε de `calculate_vswr(Γ)`.** Queda documentada como política: un Γ en float ya viene redondeado.
+2. **trs_digital.**
+   - Entrada exacta `Decimal(float)` en RC, RRC, `compute_ber` y la eficiencia de Shannon.
+   - α fuera de [0, 1] y t/T no finitos se rechazan; antes α se recortaba en silencio.
+   - **Defecto encontrado y corregido.** `shannon_spectral_efficiency` era un punto fijo amortiguado que se paraba con |Δη| < 1e-5 o a las 15 iteraciones. Daba un error del 0,1 % a 10 dB, del 34 % a −1 dB y del 451 % a −1,5 dB.
+     - Ahora usa Newton en Decimal sobre la g convexa, con el log2 y el ln 2 de comms, y falla cerrado si no converge.
+     - Frente a la forma cerrada con Lambert W₋₁ (mpmath, oráculo independiente) da ≤ 1 ulp en 408 puntos.
+   - Las cuatro funciones entran en el inventario de fronteras como DELEGA.
+3. **Punto fijo.**
+   - **Contraste con un segundo motor del proyecto.** `tests/test_signals_fixed_point_gate_level.py` construye el cuantizador como circuito de puertas, con desplazamiento, guarda/sticky/LSB, incrementador y saturación o envoltura. Lo simula el motor digital `circuits.digital` y se compara con todas las 2^W entradas: W = 8 con s = 1..3 y 3 a 4 anchos de salida, y W = 10; 4 redondeos × 2 modos de desbordamiento.
+   - **Enumeración exhaustiva en alcance finito** (`test_signals_fixed_point_oracles.py`): todos los enteros de 12 bits con desplazamientos 1-6; formatos B = 2..8 y F = 0..B en una rejilla de 2^(B+5) valores; × 4 redondeos × 2 modos.
+4. **Regla 11 en RF** (`tests/test_signals_rf_official_validation.py`). El motor resuelve y la prueba solo transcribe y compara.
+   - **Atenuador en T de 20 dB en 75 Ω** (Steer, *Fundamentals of Microwave and RF Design*, §9.4, Ej. 1). Coinciden 61,4 Ω y 15,2 Ω.
+   - **T de 10 dB en 50 Ω** (Lessons in Electric Circuits). Coinciden 25,97 y 35,14.
+   - **Renormalización 50 → 75 Ω** (Steer, *Networks*, §2.4, Ej. 2). Coincide S11 = −0,18.
+     - **Discrepancia:** el libro da S21 = 0,3036 y el motor 0,30477.
+     - La matriz intermedia del libro es la adjunta: omite 1/det = 1/0,996. A mano, 0,96·0,3162/0,996 = 0,30477.
+     - Se registra como errata de la fuente con xfail estricto; no se ajusta.
+   - **Excluidos con motivo:** un ejemplo con respuesta simbólica, y la tabla π de LEC, que solo está en imagen.
+   - **Recuento:** 6 casos, 3 coinciden, 1 no coincide (errata de la fuente) y 2 excluidos. El π no tiene caso oficial.
+5. **Pantalla Balance de enlace** (`tests/test_satcom_maqueta_link_budget.py`).
+   - Ejecuta con Playwright la maqueta `docs/ux/maqueta/proto.html` y pasa sus datos de enlace por el motor satcom.
+   - Compara G/T, C/N0, Eb/N0, Prx y el total del transpondedor con tolerancia 1e-5 dB.
+   - Coinciden tras AE-1. Al revertir AE-1, la prueba falla.
+6. **Verificador de fronteras** (`tools/signals_lab_boundaries.py`).
+   - **Auxiliares privados.** Las llamadas math/cmath/numpy se buscan también en los auxiliares privados transitivos del mismo módulo. Eso destapó `cmath.exp` en la trayectoria de dibujo del stub simple, ahora justificada.
+   - **Operadores aritméticos.** Se cuentan por nombre DELEGA frente a `OPERADORES_REVISADOS`, con un motivo por nombre. Es un detector de cambios con revisión, no una prueba de corrección.
+   - **Delegación dinámica.** Cada DELEGA, 47 en total, ejecuta un ejemplo bajo `sys.setprofile`, con las cachés vaciadas, y debe pasar por las funciones canónicas declaradas: 71 destinos en total.
+   - **Defectos encontrados al revisar los operadores:**
+     - `abcd_to_s` tenía una guarda float previa que rechazaba redes no singulares por cancelación (A = 1e16, B/Z0 = 1, D = −1e16). Ahora decide el motor con el denominador exacto.
+     - En `compute_link_budget`, Te = T0·(10^(NF/10) − 1) cancelaba para NF pequeña. Ahora se usa `expm1`, con error < 1e-14 relativo frente a mpmath.
+     - La Γ de Kurokawa propia del barrido con puerta cortada pasa a `rf.sparams.power_waves`.
+   - **Inventario:** 75 nombres, de los que 47 son DELEGA, 13 PROPIO y 15 DATOS. Problemas: 0.
+7. **Mutaciones.** 18 mutantes efectivos sobre el código nuevo o cambiado:
+   - expm1, Γ de Kurokawa, Friis en exceso, ramas de `vswr_from_load`, clasificación por Re z, rango de α, conversiones exactas de RC y BER, tolerancia y umbral de Shannon;
+   - 4 mutantes del redondeo de `_round_shift`, contra la prueba a nivel de puertas.
+   - **Resultado:** al principio sobrevivieron 5. Cuatro eran huecos de prueba (la Γ de puerta cortada ×2, el rechazo de exceso negativo y la rama x = 0 de `vswr_from_load`); se añadieron pruebas y ahora se detectan.
+   - **Queda 1 equivalente:** α ≤ 1.5 en `_pulse_args`, porque `comms.pulse` también rechaza α > 1 con `ControlError`, que es un `ValueError`.
+
+**Sigue sin demostrar (límites, no éxitos):**
+- **Precisión.** La cota demostrada cubre solo Friis (F, Te y ganancia) y la VSWR desde la carga, bajo H1-H3.
+  - Las demás operaciones con trascendentes o cancelación siguen medidas.
+  - La conversión dB → lineal de las entradas (10^(x/10) en float) queda fuera.
+- **Banda de reflexión total.** La de un Γ dado en float es una política (8ε).
+- **Punto fijo.**
+  - Ni DL-20 ni HDL existen.
+  - El contraste a nivel de puertas cubre W ≤ 10 bits con los formatos listados.
+  - La enumeración exhaustiva cubre el alcance finito listado; fuera de él, la equivalencia es medida.
+  - El simulador de puertas es del propio proyecto: es independiente de `fixed_point_dsp`, pero no es hardware.
+- **Regla 11.**
+  - Solo 3 casos RF coinciden, más 1 errata de la fuente.
+  - El atenuador π no tiene caso oficial.
+  - Los casos validan esos ejercicios, no la corrección general.
+- **Pantalla.** Se contrasta la maqueta HTML, no la aplicación Qt real.
+- **Verificador.**
+  - La delegación dinámica prueba un ejemplo por nombre, no todas las entradas.
+  - El recuento de operadores detecta cambios, no errores.
+  - No se siguen auxiliares de otros módulos ni métodos llamados por atributo.
+  - Las huellas solo detectan patrones conocidos.
+- **CI.** Resultados solo locales: la CI está bloqueada por la facturación de GitHub.
+- **Fallos previos ajenos.**
+  - `test_e04_z03` y otros fallos de Aero/Circuits ya presentes en HEAD siguen sin tocar.
+  - Siguen también las 2 pruebas de arquitectura (`ap8_ae8.py`, `cobertura_clasica.py`) y la deriva de `test_circuits_inventario_contrato`.
+
+<details><summary>Límites tal como se registraron en la ampliación del 2026-12-20 (histórico, sustituido por la ampliación 2)</summary>
+
 **Sigue sin demostrar (límites, no éxitos):**
 - **Precisión.** ≤ 1 ulp es una medida en muestras sembradas, no una cota demostrada para toda entrada.
   - |Γ| a menos de 8 ulp de 1 se informa como reflexión total.
@@ -389,6 +468,8 @@ La arquitectura documenta ownership compartido y varias convergencias ya realiza
 - **Búsqueda de huellas.** Sigue detectando solo patrones conocidos.
 - **CI.** Resultados solo locales: la CI está bloqueada por la facturación de GitHub.
 - **Prueba previa ajena.** `test_e04_explainable_engineering_deep.py::test_e04_z03_security_and_layering` sigue fallando por `circuits/dsp/dft.py`, ausente desde S-3; no se toca.
+
+</details>
 
 <details><summary>Límites tal como se registraron al cerrar SIG-GAP-07 (histórico, sustituido por la ampliación)</summary>
 
@@ -443,7 +524,7 @@ Comandos y recuentos en [SIGNALS_RENDERER_AUDIT.md](SIGNALS_RENDERER_AUDIT.md) �
 2. SIG-GAP-03: sin residuales de implementación; queda la revisión visual por un usuario humano (SIGNALS_UI_TABS.md §5).
 3. SIG-GAP-04: cerrado dentro del alcance declarado (ver su sección: límites restantes). SIG-GAP-05: cerrado dentro del alcance declarado (ver su sección: límites restantes).
 4. SIG-GAP-06: cerrado dentro del alcance declarado (perfiles en SIGNALS_MEDIA_PROFILES.md; ver su sección: límites restantes).
-5. SIG-GAP-07: cerrado (inventario en SIGNALS_LAB_BOUNDARIES.md). Ampliación 2026-12-20: AE-1 (G/T con Lrx) y AE-12 (cascada única `friis_noise_factor`) resueltos; execution/linkbudget y orbital/system_model revisados, no son duplicados; doble stub, atenuadores y barrido de dos puertas delegados; quedan los límites listados en la sección (precisión medida y no demostrada, DL-20 inexistente, sin CI).
+5. SIG-GAP-07: cerrado (inventario en SIGNALS_LAB_BOUNDARIES.md). Ampliación 2026-12-20: AE-1 (G/T con Lrx) y AE-12 (cascada única `friis_noise_factor`) resueltos; execution/linkbudget y orbital/system_model revisados, no son duplicados; doble stub, atenuadores y barrido de dos puertas delegados; quedan los límites listados en la sección (precisión medida y no demostrada, DL-20 inexistente, sin CI). Ampliación 2 (2026-12-21): cota demostrada para Friis y VSWR desde la carga, Shannon corregido, cuantizador contrastado con el motor digital a nivel de puertas, regla 11 en RF (T y renormalización), maqueta del balance contrastada, verificador con delegación dinámica, auxiliares privados y recuento de operadores; límites restantes en la sección.
 
 ## 5. Regla de estado
 

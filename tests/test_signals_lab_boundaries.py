@@ -529,7 +529,7 @@ def test_report_types_returned_at_the_boundary():
     from academic_core.domain.signals.trs_noise_link import FriisCascadeReport, LinkBudgetReport
 
     q15 = FixedPointFormat(16, 15)
-    assert isinstance(tl.load_reflection_summary(complex(75, 25), 50.0), tl.ReflectionSummary)
+    assert isinstance(tl.load_reflection_summary(complex(1.5, 0.5)), tl.ReflectionSummary)
     rep = tl.solve_single_stub_matching(complex(75, 25), 50.0, 1e9, 2e8)
     assert isinstance(rep, tl.SingleStubReport) and all(isinstance(s, tl.StubSolution) for s in rep.solutions)
     assert isinstance(tl.solve_double_stub_matching(complex(30, 20)), tl.DoubleStubReport)

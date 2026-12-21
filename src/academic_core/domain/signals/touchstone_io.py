@@ -161,14 +161,15 @@ def simulate_stub_matched_network(
                                     Decimal(float(length_m)))
 
     def _kurokawa_reflection(load, zref):
-        # Γ of a one-port seen from a Kurokawa reference zref: (Z − zref*)/(Z + zref)
+        # Γ = b/a of a one-port seen from a Kurokawa reference zref, with the canonical power waves
+        # (`rf.sparams.power_waves`, V = Z·I, I = 1); an open end (Z infinite) reflects Γ = 1.
         res = _rf_lines.input_impedance(load[0], load[1]) if isinstance(load, tuple) else load
         if res.status == "INFINITE":
             return 1 + 0j
         if res.status == "SINGULAR":
             raise ZeroDivisionError("canonical rf.lines: singular impedance")
-        z = res.value
-        return _cx((z - zref.conjugate()) / (z + zref))
+        a_wave, b_wave = _rf_sp.power_waves(res.value, one, zref)
+        return _cx(b_wave / a_wave)
 
     for f in freqs:
         stub = _rf_lines.input_impedance(_line(solution.stub_length_m, f), stub_load)

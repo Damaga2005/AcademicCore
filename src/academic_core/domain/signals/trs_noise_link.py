@@ -41,7 +41,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from typing import List, Sequence, Tuple
 
 from academic_core.domain.circuits.comms.metrics import to_db10 as _to_db10
@@ -137,33 +137,38 @@ def _canon(fn, *args, **kwargs):
         raise ValueError(str(exc)) from exc
 
 
-def _canonical_cascade_factors(gains_lin: Sequence[float], temps_k: Sequence[float], t0: float) -> List[Decimal]:
-    """Partial cascades F_1, F_12, F_123, ... from ``satcom.noise.friis_noise_factor``.
+def _canonical_cascade_terms(gains_lin: Sequence[float], temps_k: Sequence[float], t0: float) -> List[Decimal]:
+    """Friis terms (Te_i/t0)/(G_1…G_{i−1}) from ``satcom.noise.friis_excess_terms``.
 
-    Each stage enters as F_i = 1 + Te_i/t0 at the reference t0 (with the
-    passive attenuator's Te at its physical temperature), so a noiseless
-    stage is F = 1 exactly; the canonical engine admits it (AE-12)."""
+    Each stage enters by its excess factor E_i = Te_i/t0 >= 0 (the passive
+    attenuator's Te at its physical temperature), never as F_i = 1 + E_i, so a
+    low-noise stage keeps its full precision: the form has no cancellation and
+    is what makes the float bound of ``compute_friis_cascade`` provable
+    (SIGNALS_FLOAT_DECIMAL_BOUND.md).  A noiseless stage gives an exact zero term."""
     stages = []
     for g, t in zip(gains_lin, temps_k):
         if not (math.isfinite(g) and g > 0.0):
             raise ValueError("stage gains must be finite and > 0 (linear)")
         if not math.isfinite(t) or t < 0.0:
             raise ValueError("stage noise temperatures must be finite and >= 0 K")
-        stages.append((Decimal(1) + _d(t) / _d(t0), _d(g)))
-    return [_canon(_sat_noise.friis_noise_factor, tuple(stages[:i + 1])) for i in range(len(stages))]
+        with localcontext() as ctx:
+            ctx.prec = 50  # the engine's working precision (one rounding of Te_i/t0)
+            stages.append((_d(t) / _d(t0), _d(g)))
+    return list(_canon(_sat_noise.friis_excess_terms, tuple(stages)))
 
 
 def compute_friis_cascade(
     stages: Sequence[StageNoise],
     t0: float = T0_STANDARD,
 ) -> FriisCascadeReport:
-    """Cascada de Friis delegada en ``satcom.noise.friis_noise_factor`` (AE-12).
+    """Cascada de Friis delegada en ``satcom.noise.friis_excess_terms`` (AE-12).
 
-    F_casc = F1 + (F2 - 1)/G1 + ...  con F_i = 1 + Te_i/t0, y Te_casc = t0·(F_casc − 1)
-    (idéntica a Te1 + Te2/G1 + ..., la forma de ``friis_temperature``).  La contribución de cada etapa es la
-    diferencia entre las cascadas canónicas parciales.  Si es exactamente 0
-    (etapa sin ruido tras la primera), su valor en dB es −inf; antes se
-    recortaba a −120 dB.
+    Términos T_i = (Te_i/t0)/(G_1·…·G_{i−1}) >= 0 del motor canónico; F_casc = 1 + Σ T_i y
+    Te_casc = t0·Σ T_i (= Te1 + Te2/G1 + …).  La contribución de la etapa i es T_i (la primera, 1 + T_1);
+    si es exactamente 0 (etapa sin ruido tras la primera) su valor en dB es −inf (antes −120 dB).
+    Todas las operaciones actúan sobre números no negativos: F, Te y la ganancia total salen con ≤ 1 ulp
+    para toda entrada válida (demostración en SIGNALS_FLOAT_DECIMAL_BOUND.md).  Hasta el 2026-12-20 se
+    usaba F_i = 1 + Te_i/t0 y Te = t0·(F − 1), que cancela cuando F ≈ 1.
     """
     if not stages:
         raise ValueError("Cal especificar com a mínim una etapa per a la cascada de Friis.")
@@ -171,22 +176,29 @@ def compute_friis_cascade(
         raise ValueError("La temperatura de referencia t0 debe ser estrictamente positiva.")
     gains = [st.gain_linear for st in stages]
     temps = [st.equivalent_temp_at(t0) for st in stages]
-    partial = _canonical_cascade_factors(gains, temps, t0)
-    f_casc = float(partial[-1])
-    te_casc = float((partial[-1] - 1) * _d(t0))
+    terms = _canonical_cascade_terms(gains, temps, t0)
+    with localcontext() as ctx:
+        ctx.prec = 50
+        excess = sum(terms, Decimal(0))  # non-negative terms: no cancellation
+        f_dec = Decimal(1) + excess
+        te_dec = excess * _d(t0)
+    f_casc = float(f_dec)
+    te_casc = float(te_dec)
     contribs: List[float] = []
-    for i in range(len(stages)):
-        contrib_f = partial[0] if i == 0 else partial[i] - partial[i - 1]
+    for i, term in enumerate(terms):
+        contrib_f = (Decimal(1) + term) if i == 0 else term  # stage 1 carries the "1" of F
         contribs.append(float(_to_db10(contrib_f)) if contrib_f > 0 else -math.inf)
-    total_gain_dec = Decimal(1)
-    for g in gains:
-        total_gain_dec *= _d(g)  # ambient Decimal precision; float() rounds the result once
+    with localcontext() as ctx:
+        ctx.prec = 50
+        total_gain_dec = Decimal(1)
+        for g in gains:
+            total_gain_dec *= _d(g)  # positive factors: relative error <= n·u; float() rounds once
     total_gain_lin = float(total_gain_dec)
     return FriisCascadeReport(
         total_gain_db=sum(st.gain_db for st in stages),
         total_gain_linear=total_gain_lin,
         cascade_noise_factor=f_casc,
-        cascade_noise_figure_db=float(_to_db10(_d(f_casc))),
+        cascade_noise_figure_db=float(_to_db10(f_dec)),
         cascade_equivalent_temp_k=te_casc,
         stage_contributions_db=contribs,
         reference_temp_k=t0,
@@ -288,7 +300,8 @@ def compute_link_budget(params: LinkBudgetParameters) -> LinkBudgetReport:
             raise ValueError(f"{name} must be finite")
 
     # Te del receptor (convención de SignalsLab: NF referida a T0 = 290 K) y Tsys
-    te_rx = T0_STANDARD * (10.0 ** (params.rx_noise_figure_db / 10.0) - 1.0)
+    # Te = T0·(10^(NF/10) − 1) como T0·expm1(NF·ln10/10): la resta cancelaba para NF pequeña (2026-12-21)
+    te_rx = T0_STANDARD * math.expm1(params.rx_noise_figure_db * math.log(10.0) / 10.0)
     t_sys = params.antenna_temp_k + te_rx
     if t_sys <= 0.0:
         raise ValueError("Tsys = 0 K (NF = 0 dB y Ta = 0 K): receptor sin ruido, suelo de ruido −∞")

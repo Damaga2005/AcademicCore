@@ -234,24 +234,30 @@ class ReflectionSummary:
     vswr: float
 
 
-def load_reflection_summary(z_norm: complex, tol: float = 1e-12) -> ReflectionSummary:
+def load_reflection_summary(z_norm: complex) -> ReflectionSummary:
     """Gamma = (z - 1)/(z + 1) with no clamping and the VSWR classification.
 
     Added 2026-12-20 (SIG-GAP-03: the Smith chart widget computed this);
-    Gamma comes from ``rf.smith.z_to_gamma`` (SIG-GAP-07).
+    Gamma comes from ``rf.smith.z_to_gamma`` (SIG-GAP-07).  Since 2026-12-20 the
+    classification is exact from the load, not from a rounded |Gamma|:
+    Re z > 0 -> finite VSWR from ``rf.margins.vswr_from_load`` (no 1 − |Gamma|
+    cancellation, so Re z = 1e-30 gives VSWR ≈ 2e30, not inf); Re z = 0 ->
+    |Gamma| = 1 exactly, VSWR = inf; Re z < 0 -> NaN.  z = −1 exactly (the only
+    point where Gamma is undefined) or non-finite z -> undefined.  It used a
+    1e-12 tolerance band for both decisions.
     """
     z = complex(z_norm)
     nan = float("nan")
-    if not (math.isfinite(z.real) and math.isfinite(z.imag)) or abs(z + 1.0) < tol:
+    if not (math.isfinite(z.real) and math.isfinite(z.imag)) or z == -1:
         return ReflectionSummary(None, nan, nan, nan)
-    g = _cx(_canon(_rf_smith.z_to_gamma, _dc(z)))
-    mag = abs(g)
-    if mag < 1.0 - tol:
-        vswr = calculate_vswr(g)
-    elif mag <= 1.0 + tol:
-        vswr = float("inf")
+    g_dc = _canon(_rf_smith.z_to_gamma, _dc(z))
+    g = _cx(g_dc)
+    if z.real == 0.0:
+        mag, vswr = 1.0, math.inf  # |Gamma| = 1 exactly for a lossless load
     else:
-        vswr = nan
+        mag = float(g_dc.modulus())
+        m = _canon(_rf_margins.vswr_from_load, _dc(z))
+        vswr = float(m.value) if m.status == "FINITE" else nan
     return ReflectionSummary(g, mag, math.degrees(cmath.phase(g)), vswr)
 
 

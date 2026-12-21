@@ -141,6 +141,41 @@ def friis_noise_factor(stages: object) -> Decimal:
     return total
 
 
+def friis_excess_terms(stages: object) -> tuple:
+    """Friis cascade as its positive terms: E_i / (G_1 · … · G_{i−1}), with E_i = F_i − 1 >= 0.
+
+    F = 1 + Σ terms and Te = T0 · Σ terms.  Every operation (product of gains,
+    division, sum) acts on non-negative numbers, so there is no cancellation:
+    with n stages the sum carries a relative error of at most about (3n)·u,
+    u = ½·10^(1−50) (General Decimal Arithmetic: each basic operation is
+    correctly rounded).  This is the form behind the proven float bound of
+    SignalsLab ``compute_friis_cascade`` (SIGNALS_FLOAT_DECIMAL_BOUND.md).
+    Each stage is (E_i >= 0, G_i > 0), both finite Decimal, 1..64 stages.
+    Added 2026-12-20.
+    """
+    if not isinstance(stages, (tuple, list)) or len(stages) == 0:
+        raise _fail(ControlStatus.INVALID, "Friis cascade needs 1..64 stages")
+    if len(stages) > MAX_FRIIS_FACTOR_STAGES:
+        raise _fail(ControlStatus.INVALID, "Friis budget exceeded (64 stages max)")
+    ctx = make_context()
+    terms = []
+    gain_product = Decimal(1)
+    for stage in stages:
+        if not isinstance(stage, (tuple, list)) or len(stage) != 2:
+            raise _fail(ControlStatus.INVALID, "Friis stage must be (excess_factor, gain)")
+        excess, gain = stage
+        for label, val in (("excess factor", excess), ("gain", gain)):
+            if isinstance(val, bool) or not isinstance(val, Decimal) or not val.is_finite():
+                raise _fail(ControlStatus.INVALID, f"Friis {label} must be finite Decimal (linear)")
+        if excess < 0:
+            raise _fail(ControlStatus.INVALID, "Friis excess factor must be >= 0 (F >= 1)")
+        if gain <= 0:
+            raise _fail(ControlStatus.INVALID, "Friis gain must be > 0")
+        terms.append(ctx.divide(excess, gain_product))
+        gain_product = ctx.multiply(gain_product, gain)
+    return tuple(terms)
+
+
 def g_over_t_dbk(gain_dbi: Decimal, system_temp_k: object) -> Decimal:
     """G/T = Grx(dBi) - 10*log10(Tsys) (dB/K)."""
     if isinstance(gain_dbi, bool) or not isinstance(gain_dbi, Decimal):

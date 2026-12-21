@@ -188,10 +188,12 @@ def s_to_abcd(s: SMatrix) -> Tuple[complex, complex, complex, complex]:
 
 
 def abcd_to_s(a: complex, b: complex, c: complex, d: complex, z0: float = 50.0) -> SMatrix:
-    """ABCD -> S delegado al motor canonico `rf.sparams`."""
-    denom = complex(a) + complex(b) / z0 + complex(c) * z0 + complex(d)
-    if denom == 0:
-        raise ZeroDivisionError("Denominador ABCD->S nulo")
+    """ABCD -> S delegado al motor canonico `rf.sparams`.
+
+    La singularidad (A + B/Z0 + C·Z0 + D = 0) la decide el motor con el denominador exacto y se traduce a
+    ZeroDivisionError. Hasta el 2026-12-21 había aquí una guarda previa en float, que rechazaba redes no
+    singulares cuyo denominador se cancelaba al redondear (p. ej. A = 1e16, B/Z0 = 1, D = −1e16).
+    """
     ref = DecimalComplex(Decimal(float(z0)), Decimal(0))
     sp = _canon_call(_canon_abcd_to_s, _abcd_tp((a, b, c, d)), ref)
     return _from_canon_s(sp, z0)
