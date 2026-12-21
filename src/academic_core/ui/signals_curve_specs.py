@@ -81,7 +81,7 @@ def roc_operating_point(spec: CurvePlotSpec, pfa: float, pd: float) -> CurvePlot
     """ROC with the detector's current operating point (§19.2 «punto de operación»)."""
     from dataclasses import replace
 
-    pt = curve_series(f"Punto de operación (P_FA={pfa:.3g}, P_D={pd:.3g})", [pfa], [pd], markers=True, line=False)
+    pt = curve_series(f"Punto de trabajo (P_FA={pfa:.3g}, P_D={pd:.3g})", [pfa], [pd], markers=True, line=False)
     return replace(spec, series=spec.series + (pt,))
 
 

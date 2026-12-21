@@ -280,7 +280,7 @@ def widget_data_table(widget: QWidget) -> DataTable:
         if cls.__name__ in ADAPTERS:
             cols, rows, notes = ADAPTERS[cls.__name__](widget)
             return DataTable(_title(widget), tuple(cols), tuple(tuple(r) for r in rows), tuple(notes))
-    raise KeyError(f"sin adaptador de tabla para {type(widget).__name__}")
+    raise KeyError("sin adaptador de tabla para este widget")
 
 
 # ---------------------------------------------------------------------------
