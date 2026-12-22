@@ -46,4 +46,7 @@ def install(engine: QQmlEngine, mode: str = "light", contrast: str = "normal",
             vision: str = "normal") -> None:
     """Antes de cargar QML. Un singleton registrado solo valdría para un motor, y durante la
     migración hay un motor (QQuickWidget) por pantalla."""
+    # registran los modelos de AcPlot, AcScene3D, AcTiming y AcSpectrogram
+    from . import qml_plot, qml_scene3d, qml_spectrogram, qml_timing  # noqa: F401
+
     engine.rootContext().setContextProperty("Theme", apply_theme(mode, contrast, vision))

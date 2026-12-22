@@ -19,6 +19,10 @@ ApplicationWindow {
 
         Row {
             spacing: 18
+            AcScene3D { width: 560; height: 240 }
+            AcTiming { width: 560 }
+            AcSpectrogram { width: 560; height: 220 }
+            AcPlot { width: 560; height: 240; Accessible.name: "Gráfica de ejemplo" }
             AcCard {
                 width: 440; title: "Botones y selección"
                 Row {

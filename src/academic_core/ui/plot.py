@@ -389,7 +389,11 @@ def _marcas(escala: _Escala, cantidad: int = 5, factor=None) -> tuple:
     salida = []
     for i in range(cantidad):
         t = Decimal(i) / Decimal(cantidad - 1)
-        valor = escala.minimo + (escala.maximo - escala.minimo) * t
+        if escala.log and escala.minimo > 0:
+            # el píxel avanza en décadas, así que el valor de la marca también
+            valor = escala.minimo * (escala.maximo / escala.minimo) ** t
+        else:
+            valor = escala.minimo + (escala.maximo - escala.minimo) * t
         pix = escala.inicio + float(t) * (escala.fin - escala.inicio)
         texto = (marca(valor, factor) if factor is not None and not escala.log
                  else _etiqueta(valor, escala.log))
@@ -412,7 +416,11 @@ def _rotulo_y_factor(escala: _Escala, etiqueta: str, unidad: str) -> tuple:
 def _etiqueta(valor: Decimal, log: bool) -> str:
     """La etiqueta de una marca: corta y sin decimales inútiles ✓."""
     if log:
-        return f"1e{valor.normalize().as_tuple().exponent}"
+        # las marcas salen de 10**x en coma flotante: 100 puede llegar como 99,999…
+        exponente = math.log10(float(valor)) if valor > 0 else None
+        if exponente is not None and abs(exponente - round(exponente)) < 1e-6:
+            return f"1e{round(exponente)}"
+        return f"{valor:.3g}"
     return f"{valor:.4g}"
 
 
@@ -435,6 +443,10 @@ def layout_plot(ejes: Ejes, curvas: tuple, cursores: tuple = (),
     todos = puntos_izq + puntos_der
     if not todos:
         return Trazo(rect=(x0, y0, x1, y1), vacio=True)
+    if puntos_der:  # las marcas y el rótulo de la derecha necesitan su margen
+        x1 = float(ancho - max(der, 56))
+        if x1 <= x0:
+            return Trazo(vacio=True)
 
     x_lo, x_hi = _extremos([p for p in todos], ejes.x_min, ejes.x_max)
     escala_x = _Escala(x_lo, x_hi, x0, x1, ejes.x_log)
