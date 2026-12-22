@@ -18,6 +18,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from academic_core.application import forms
+from academic_core.application.app_settings import SETTINGS, AppSettings
 from academic_core.application.forms import FormError
 from academic_core.application.search import norm
 from academic_core.domain import projects as P
@@ -30,12 +31,7 @@ ITEM_KINDS = {"cuaderno": "Cuaderno del tutor", "ejercicio": "Ejercicio corregid
               "banco_medida": "Banco de medida"}  # las clases que se pueden adjuntar aquí
 OTHER_KINDS = {"expresion": "Expresión", "banco_pruebas": "Banco de pruebas", "fsm": "Máquina de estados",
                "calculadora": "Calculadora"}
-SETTING_TEMPLATE = "projects.checklist_template"
-SETTING_MAX_MB = "projects.max_mb"
-MAX_MB = 20
-TEMPLATE = ("Estudio previo hecho", "Montaje comprobado antes de alimentar", "Medidas guardadas en el banco",
-            "Figuras con ejes y unidades", "Comparación teoría–medida", "Bibliografía", "Revisión ortográfica",
-            "Entregado")
+MAX_MB = SETTINGS["max_mb"].default
 TEXT_HEAD = 4000  # caracteres de muestra de un archivo de texto
 
 
@@ -97,6 +93,7 @@ class ProjectService:
         self.digital = digital      # DigitalProjectsService
         self.blobs = blobs
         self.personal = personal
+        self.settings = AppSettings(personal)
 
     # -- leer --------------------------------------------------------------------------------
     def get(self, project_id: str):
@@ -146,7 +143,11 @@ class ProjectService:
         return subject_id
 
     def create(self, title: str, subject_id: str, state: str = "planned"):
-        return self.svc.create_project(self.planning, self._subject(subject_id), self._title(title), status=state)
+        """Con los del perfil como integrantes."""
+        made = self.svc.create_project(self.planning, self._subject(subject_id), self._title(title), status=state)
+        if members := self.settings.members():
+            self.set_details(made.stable_id, members=members)
+        return made
 
     def update(self, project_id: str, *, title: str, subject_id: str, state: str, short: str = "",
                description: str = "", due: str = "", weight: str = "", score: str = "", today: date) -> None:
@@ -252,12 +253,10 @@ class ProjectService:
 
     # -- lista de entrega --------------------------------------------------------------------
     def template(self) -> list[str]:
-        saved = self.personal.setting(SETTING_TEMPLATE)
-        return json.loads(saved) if saved else list(TEMPLATE)
+        return self.settings.get("template")
 
     def set_template(self, lines: str) -> None:
-        self.personal.set_setting(SETTING_TEMPLATE, json.dumps(
-            list(dict.fromkeys(" ".join(x.split()) for x in lines.splitlines() if x.strip())), ensure_ascii=False))
+        self.settings.set("template", lines.splitlines())
 
     def add_check(self, project_id: str, text: str) -> None:
         now = self.repo.details(project_id).checklist
@@ -295,7 +294,7 @@ class ProjectService:
 
     # -- archivos ----------------------------------------------------------------------------
     def max_mb(self) -> int:
-        return int(self.personal.setting(SETTING_MAX_MB, str(MAX_MB)))
+        return self.settings.get("max_mb")
 
     def files(self, project_id: str = "") -> list[P.ProjectFile]:
         return self.repo.files(project_id)
@@ -313,6 +312,9 @@ class ProjectService:
         path = Path(path)
         if not path.is_file():
             raise FormError(f"{path.name}: no es un archivo")
+        kind = P.file_kind(path.name)
+        if kind != "other" and kind not in self.settings.get("types"):
+            raise FormError(f"{path.name}: tipo no admitido (Ajustes › Proyectos)")
         try:
             sha, size = self.blobs.put_file(path, self.max_mb() * 1024 * 1024)
         except TooLarge:
@@ -321,7 +323,7 @@ class ProjectService:
             raise FormError(f"{path.name}: no se pudo leer") from None
         if any(f.sha == sha for f in self.repo.files(project_id)):
             raise FormError(f"{path.name}: ya estaba")
-        return self.repo.add_file(P.ProjectFile(0, project_id, path.name, P.file_kind(path.name), size, sha, _now()))
+        return self.repo.add_file(P.ProjectFile(0, project_id, path.name, kind, size, sha, _now()))
 
     def edit_file(self, project_id: str, file_id: int, *, caption: str | None = None,
                   tags: tuple[str, ...] | None = None) -> None:

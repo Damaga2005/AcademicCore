@@ -127,7 +127,7 @@ Column {
                         RowLayout {
                             x: 16
                             width: parent.width - 32
-                            height: 42
+                            height: 42 - 2 * Theme.row_cut
                             spacing: 12
                             AcText { Layout.fillWidth: true; Layout.minimumWidth: 60; text: part.modelData.name; font.weight: Font.Medium; elide: Text.ElideRight }
                             AcText { Layout.preferredWidth: 50; horizontalAlignment: Text.AlignRight; text: part.modelData.weight + " %" }

@@ -217,7 +217,7 @@ Tokens de la maqueta (de su CSS) que la base QML tiene que reproducir: fondo `#F
 | UI-23 | Gráficas en QML | Todas las de la maqueta (forma de onda con cursores, Bode, Nyquist, lugar de raíces, órbitas, cronogramas, espectros, 3D) con Qt Graphs o dibujadas con `Shape`/`Canvas`; mismas funciones que `ui/plot.py` (cursores, medidas, zoom) | Hecho, dibujado con `Canvas`: forma de onda con cursores, Bode, Nyquist, lugar de raíces y órbitas (`AcPlot`), cronogramas (`AcTiming`), espectros (tallos en `AcPlot` y `AcSpectrogram`) y 3D (`AcScene3D`); zoom, pan, lectura, exportar y tabla de datos (T) en `AcPlot`; `tests/test_qml_charts.py`, `tests/test_qml_plot.py`. La geometría sale de `layout_plot`, `layout_waveform` y `PlotView3D.geometria`, compartidas con la app de widgets. Esquemas y diagramas de puertas o estados no son gráficas (UI-24 y pantallas). Probadas en ventana real (Windows, Direct3D 11) y comparadas a ojo con la maqueta: rejilla, ejes, órbita y cronograma ajustados. Como en la maqueta: leyenda bajo la gráfica (con la muestra del trazo), coma decimal de la región y unidad en cada marca si el eje la declara, y entradas y salidas del cronograma en dos colores con su rótulo (la pantalla indica cuáles son las entradas, `inputs`). La comparación por capturas se hace con cada pantalla; las usa Aeroespacial (UI-13) |
 | UI-24 | Editor de esquemas en QML | El editor de Circuitos (dibujar, mover, cables, nombres de nodo, pulsar un nodo o componente) en QML; hasta entonces sigue el de widgets | Falta |
 | UI-25 | Informes a PDF | Decidir cómo se genera el PDF paginado del informe sin navegador (p. ej. `QPdfWriter`/`QPainter` con la maquetación hecha en el dominio) y que la vista previa QML y el PDF salgan iguales; comprobarlo con las pruebas de PDF de la maqueta (índice, números de página, cortes) | Decisión abierta |
-| UI-26 | Pruebas | Pruebas de cada pantalla (pytest-qt / Qt Quick Test) y comparación de capturas con la maqueta (ver «Fidelidad medible») | Parcial: `tools/ui_compara.py <ruta> <ruta de la maqueta>` deja juntas las dos capturas (1440×900 y 800×900, claro) para mirarlas; no decide si son iguales. Usada con UI-7, UI-4, UI-3 (la semana), UI-14 (la lista y Circuitos), UI-15 (el informe), UI-16, UI-5 (la portada y una asignatura), UI-2 y UI-6 |
+| UI-26 | Pruebas | Pruebas de cada pantalla (pytest-qt / Qt Quick Test) y comparación de capturas con la maqueta (ver «Fidelidad medible») | Parcial: `tools/ui_compara.py <ruta> <ruta de la maqueta>` deja juntas las dos capturas (1440×900 y 800×900, claro) para mirarlas; no decide si son iguales. Usada con UI-7, UI-4, UI-3 (la semana), UI-14 (la lista y Circuitos), UI-15 (el informe), UI-16, UI-5 (la portada y una asignatura), UI-2, UI-6 y UI-17 |
 | UI-27 | Accesibilidad y teclado | Orden de foco, atajos (Ctrl+K, Esc, flechas), nombres accesibles, contraste en claro y oscuro, escalado de Windows (100 %–200 %) | Falta |
 | UI-28 | Instalador | Incluir los módulos de Qt Quick, los ficheros QML y las fuentes en el `.spec` de PyInstaller y el instalador NSIS; medir tamaño y tiempo de arranque antes y después | Falta |
 
@@ -242,8 +242,8 @@ Estados: **Falta** (no hay pantalla), **Parcial** (hay pantalla pero falta parte
 | UI-13 | Aeroespacial: órbitas, maniobras y lanzamiento, cobertura y visibilidad, balance de enlace (`aerospace`, `aerospace/…`) | `ui/aerospace.py` (app de widgets): solo órbitas. QML: las cuatro subpantallas (`Aero.qml` y `qml_orbit/maneuver/coverage/link.py` sobre el motor, con Ω y ω, bielíptica, antenas de plato, cascada de Friis, enlace ascendente, descendente y transparente; `tests/test_qml_orbit.py`) | Parcial | El marco QML aún no sustituye a la app actual; no comparado píxel a píxel con la maqueta | AE- |
 | UI-14 | Proyectos: lista por estado; ficha con resumen, circuitos, adjuntos, tareas (lista y kanban), checklist, banco de archivos con vista previa y etiquetas, editar (`projects`, `projects/<id>/…`) | QML: `Project*.qml` + `ui/qml_projects.py` sobre `application/projects.py`, `domain/projects.py` e `infrastructure/project_store.py` (migración 038); `tests/test_qml_projects.py`, `tests/test_projects.py`. App de widgets: sin pantalla de proyectos | Parcial | Ver «UI-14: comparación con la maqueta» | NX-2, NX-8, NX-9, NX-11, NX-12 |
 | UI-15 | Informes y exportación: informe de práctica con diseños (4 + en blanco + propios), personalizar diseño, secciones, vista previa paginada, «Lo que piden», «Preparar la sesión»; paso a paso; netlist y materiales (`reports`) | QML: `Report*.qml` + `ui/qml_reports.py` y `ui/report_pages.py` (páginas A4) sobre `application/reports.py`, `application/report_html.py`, `domain/reports.py`, `domain/report_document.py` y `domain/statement.py` (migración 039); `tests/test_reports.py`, `tests/test_qml_reports.py`. App de widgets: `ui/informe_pdf.py`, `ui/outputs.py`, `ui/exporta_pasos.py` | Parcial | Ver «UI-15: comparación con la maqueta» | NX-7, NX-11, NX-12 |
-| UI-16 | Cuaderno de errores (`errors`) | `ui/qml/Error*.qml`, `ui/qml_errors.py`, `application/error_notebook.py` | Parcial | Tipos de error más finos y ajustes del repaso (ver «UI-16: comparación con la maqueta») | NX-5, NX-10 |
-| UI-17 | Ajustes (`settings`) | Pestaña de ajustes en `ui/main_window.py` | Parcial | Perfil, informes, proyectos, repaso, búsqueda, densidad y animaciones | NX-10 |
+| UI-16 | Cuaderno de errores (`errors`) | `ui/qml/Error*.qml`, `ui/qml_errors.py`, `application/error_notebook.py` | Parcial | Tipos de error más finos (ver «UI-16: comparación con la maqueta») | NX-5, NX-10 |
+| UI-17 | Ajustes (`settings`) | App de widgets: pestaña de ajustes en `ui/main_window.py`. QML: `ui/qml/Settings*.qml`, `ui/qml_settings.py`, `application/app_settings.py`; `tests/test_app_settings.py`, `tests/test_qml_settings.py` | Parcial | Recuperar una copia de seguridad desde la pantalla (ver «UI-17: comparación con la maqueta») | NX-10 |
 | UI-18 | Buscar (Ctrl+K) | `ui/search.py` (paleta con rutas y búsqueda de contenido) | Por comparar | Comparar recientes, acciones y teclado con la maqueta | NX- (sección app) |
 | UI-19 | Rutas antiguas de asignatura (`subject/summary…`) y `documents` sin título | — | No se construyen | Son restos de la maqueta; las sustituye UI-4 | — |
 
@@ -334,7 +334,7 @@ Qué une la pantalla:
 Diferencias a propósito:
 
 - Colores: los 6 de las series del tema, para que se vean también en oscuro y en alto contraste, no los de la maqueta.
-- La plantilla de entrega se edita desde Checklist: Ajustes no está en QML.
+- La plantilla de entrega se edita desde Checklist y desde Ajustes (UI-17); es la misma.
 - Tarjeta «De los laboratorios» en Circuitos, para elegir de dónde salen.
 - «Adjuntar fichero…» en Adjuntos: en la maqueta solo se explica cómo se guardan.
 - «Hacer actual» y borrar piden confirmación. El checklist se reordena también con las flechas.
@@ -348,7 +348,6 @@ Lo que falta:
 - La línea de cada versión no dice qué cambió; se ve en «Qué cambia».
 - Colores en la vista previa del código.
 - Borrar un archivo lo quita del proyecto, pero su contenido sigue ocupando sitio en la carpeta de datos.
-- El límite de tamaño (20 MB) se guarda en los ajustes, pero no hay pantalla para cambiarlo.
 
 #### UI-15: comparación con la maqueta (2026-12-22)
 
@@ -380,7 +379,6 @@ Lo que falta:
 - «Buscar» un datasheet abre el navegador con una búsqueda; la app no descarga nada.
 - MP4 necesita `ffmpeg` instalado; sin él, el botón se desactiva y lo dice.
 - Los circuitos de Lógica digital van en el informe, pero no en paso a paso ni netlist.
-- El diseño y el idioma por defecto no se pueden cambiar en Ajustes (NX-10).
 - Las fuentes del PDF son las del equipo: en Linux, Times y Arial se sustituyen por equivalentes. Hay que mirarlo en Windows.
 
 #### UI-16: comparación con la maqueta (2026-12-22)
@@ -394,7 +392,7 @@ De dónde sale cada cosa:
 - Aeroespacial: los intentos que ya se guardaban. La correcta es la del motor.
 - «Dónde te separaste»: en Circuitos, las notas y los errores típicos del corrector y las cuentas hasta ese apartado; en Lógica digital, la combinación o la restricción que falla. En Practicar y Aeroespacial solo si el número encaja con un fallo comprobable; si no, dice que no lo sabe.
 - Tipo de error: se deshace el cambio (signo, prefijo, factor 2, ±1) y se pregunta al mismo corrector. Si encajan varios o ninguno, «Sin clasificar».
-- Repaso: superado con 2 aciertos seguidos en días distintos; tras el primero vuelve a los 2 días, y si se falla, al día siguiente. Un acierto donde se falló cuenta igual. Uno de Lógica digital con pistas no cuenta.
+- Repaso: superado con 2 aciertos seguidos en días distintos; tras el primero vuelve a los 2 días (ambos se cambian en Ajustes), y si se falla, al día siguiente. Un acierto donde se falló cuenta igual. Uno de Lógica digital con pistas no cuenta.
 
 Diferencias a propósito:
 
@@ -411,7 +409,7 @@ Lo que falta:
 - Los fallos de Circuitos y Lógica digital anteriores a la migración 040 no se enseñan, porque no consta la respuesta; se dice cuántos ejercicios son.
 - Los circuitos digitales se rehacen en Lógica digital, guardando y abriendo el ejercicio. Las preguntas del banco que se contestan con un circuito, en Sesiones.
 - Rehacer no cambia el Dominio ni el plan.
-- La regla de repaso no se puede cambiar (NX-10). Inicio avisa de los errores que tocan hoy (UI-2). La paleta lleva a «Repasar los errores de hoy», pero no busca dentro de los fallos.
+- Inicio avisa de los errores que tocan hoy (UI-2). La paleta lleva a «Repasar los errores de hoy», pero no busca dentro de los fallos.
 - La exportación académica no incluye el cuaderno; la copia de seguridad sí.
 
 #### UI-5: comparación con la maqueta (2026-12-22)
@@ -482,7 +480,7 @@ De dónde sale cada cosa:
 
 - Ejercicios: los apartados de los exámenes de la Biblioteca, las preguntas de los bancos que llevan un tema o un concepto de la asignatura, y los que genera el motor (16 plantillas de circuitos y 2 de lógica digital).
 - Corrige el mismo corrector que ya había para cada uno, y los fallos van al Cuaderno de errores. Los apartados sin un número como solución oficial y las preguntas de desarrollo los corriges tú.
-- Estado: cuenta el último intento. Acertar el mismo día en que se miró la solución no cuenta. «¿Cómo te ha ido?» hace que vuelva a salir en 1, 4 o 14 días.
+- Estado: cuenta el último intento. Acertar el mismo día en que se miró la solución no cuenta. «¿Cómo te ha ido?» hace que vuelva a salir en 1, 4 o 14 días (se cambian en Ajustes).
 - Conceptos de un tema: los de la guía docente (su descripción, partida por «·», punto y coma o líneas) y los que ya lleven los ejercicios.
 - Exámenes: los simulacros de la Biblioteca y los generados. Los generados cogen uno de cada tema por vuelta, primero los no acertados, y reparten 10 puntos a partes iguales. Lo que no se corrige solo lo puntúas tú.
 - Dominio: media de Beta(1 + aciertos, 1 + fallos); un ejercicio cuenta 1 y cada tema de un simulacro, 2. El intervalo es una aproximación normal del 90 %, no los cuantiles exactos. «Tú dices» es la valoración de la ficha.
@@ -509,6 +507,37 @@ Lo que falta:
 - Al abandonar un simulacro ya corregido no se guarda la nota, pero sus respuestas siguen contando en cada ejercicio.
 - Un simulacro a medias se pierde al cerrar la app.
 - La exportación académica no incluye estos datos; la copia de seguridad sí.
+
+#### UI-17: comparación con la maqueta
+
+Comparado a ojo con `tools/ui_compara.py settings settings` (1440×900 y 800×900, claro) y mirado en la app a 480 px, en oscuro, en alto contraste y en compacto. A 1440 se comprueban cinco medidas de la maqueta (±3 px). A 1440, 1100, 800 y 480 px, en claro, en oscuro y en alto contraste, se comprueba que nada se sale por los lados, con textos largos. Todo en Linux sin pantalla, no en Windows.
+
+Qué cambia cada ajuste:
+
+- Tema, alto contraste, colores de las series, densidad y animaciones: al momento, en las pantallas QML. Se guardan en este equipo. Compacta reduce el margen de las tarjetas y de las filas de Inicio, Asignaturas, Biblioteca, Practicar, Cuaderno de errores y Proyectos; Calendario, Informes y Aeroespacial solo cambian en las tarjetas comunes. Los colores de las series solo se ven en las gráficas que los usan.
+- Perfil: autor, grupo, curso, grado y escuela del informe que aún no se ha guardado; tú y tus compañeros, como integrantes de un proyecto nuevo. Lo que ya existe no cambia.
+- Informes: con qué diseño, idioma, portada, índice y fecha empieza uno nuevo. Elegir un diseño pone su idioma.
+- Proyectos: la plantilla de entrega (la misma que se edita en Checklist), tablero o lista, y el tamaño y los tipos que acepta el banco de archivos. Los archivos que ya estaban se quedan.
+- Repaso: la regla del cuaderno de errores y los días de Practicar. Como las fechas salen siempre del historial, cambiar la regla mueve también lo que estaba a medias. Los números de fábrica no están validados con alumnos.
+- Búsqueda: la paleta enseña lo último abierto desde ella (asignaturas, proyectos, archivos y pantallas) y encuentra proyectos y sus archivos por nombre, pie y etiquetas.
+- Copia de seguridad: la que ya sabía hacer el motor, base de datos y archivos en un .zip que se comprueba al terminar.
+- Componentes: se buscan al entrar, una vez por sesión.
+
+Diferencias a propósito:
+
+- «Restablecer» no toca el perfil; en la maqueta lo borra.
+- «Días hasta repetir un ejercicio» y el idioma de «Lógica digital» no están en la maqueta.
+- `pdflatex` no sale en Componentes porque la app no lo usa; salen Tesseract y Stirling PDF, que sí.
+- Los atajos son los que hay, con Atrás y Adelante.
+- Los colores de las series son los de la app.
+- Los tipos desconocidos (un .zip) se aceptan siempre, como en la maqueta, y se dice.
+
+Lo que falta:
+
+- Recuperar una copia desde la pantalla: el motor sabe hacerlo en una carpeta vacía (`BackupService.restore_zip`), pero luego hay que decirle a la app que use esa carpeta. La copia no lleva la apariencia; «Exportar ajustes», sí.
+- Al importar asignaturas valen las reglas de `application/academic_io.py`: una asignatura cuyo cuatrimestre no exista aquí no entra, y se dice.
+- Hay pocas animaciones que quitar: el color de los botones, los interruptores y la aparición de los diálogos de la app de widgets.
+- La app todavía arranca con las pantallas de widgets, que conservan su propia pestaña de Ajustes.
 
 **Dónde está la maqueta:** `docs/ux/maqueta/proto.html` (un solo fichero; se abre con doble clic en Chrome o Edge). Es una foto del 2026-12-07: si la maqueta cambia, hay que volver a subirla. Aun así, cada punto de este documento tiene que entenderse sin abrirla; si un punto solo se entiende mirando la maqueta, hay que completarlo aquí.
 
@@ -1206,9 +1235,9 @@ Pantallas del rediseño:
 | NX-5 | Falta | Cuaderno de errores: juntar los fallos corregidos de toda la app | parcial |
 | NX-6 | Existe · falta conectarlo | Informes y exportación fuera de Circuitos; medidas y simulación en el informe | pendiente |
 | NX-7 | Falta | Informes con diseño (plantillas): portada, índice paginado, cabecera, pie, numeración y leyendas | hecho en QML |
-| NX-8 | Falta | Proyecto personalizable: tareas, checklist de entrega, miembros, portada, color y pestañas | hecho en QML (la plantilla se edita en Checklist) |
+| NX-8 | Falta | Proyecto personalizable: tareas, checklist de entrega, miembros, portada, color y pestañas | hecho en QML |
 | NX-9 | Falta | Banco de archivos del proyecto con vista previa y etiquetas | parcial: banco hecho; sin colores de código ni «usar en el informe» |
-| NX-10 | Falta | Ajustes nuevos: perfil, informes, proyectos, repaso, búsqueda; densidad y animaciones | pendiente |
+| NX-10 | Falta | Ajustes nuevos: perfil, informes, proyectos, repaso, búsqueda; densidad y animaciones | hecho en QML |
 | NX-11 | Falta | Leer el enunciado de la práctica y comprobar el informe contra lo que piden | parcial |
 | NX-12 | Falta | Sacar del enunciado lo que hace falta para preparar la sesión y el informe | parcial |
 
@@ -1267,21 +1296,21 @@ Pantallas del rediseño:
 - **Tipo:** Falta
 - **Qué hay que hacer:** El Project del dominio solo tiene título, descripción, hitos (lista de textos), enlaces, estado, peso, nota y notas. Falta: tareas con estado (por hacer, en curso, hecho), prioridad, fecha y responsable; checklist de entrega con plantilla editable en Ajustes; miembros del grupo (autores del informe); icono, color e imagen de portada; qué pestañas se ven; archivar o borrar desde la ficha. Hay que ampliar la entidad, su almacenamiento y su exportación, sin romper los proyectos guardados.
 - **Evidencia / dónde:** domain/entities.py:343 (Project: milestones, links, status, weight, score, notes)
-- **Estado:** hecho en QML: `domain/projects.py`, migración 038, `tests/test_projects.py`. La plantilla se edita en Checklist, no en Ajustes; los miembros son los autores al crear el informe (UI-15).
+- **Estado:** hecho en QML: `domain/projects.py`, migración 038, `tests/test_projects.py`. La plantilla se edita en Checklist y en Ajustes; los miembros son los autores al crear el informe (UI-15).
 
 #### NX-9 · Banco de archivos del proyecto con vista previa y etiquetas
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** Los adjuntos de proyecto (proyecto_items) solo admiten cuatro clases validadas (cuaderno, ejercicio, informe, banco_medida). Falta un banco de archivos libre: imágenes y capturas del osciloscopio, PDF, código (VHDL, Python, MATLAB), CSV; con miniatura, vista previa de imagen y de texto con colores, descripción que sirve de leyenda, etiquetas, filtro y búsqueda, límite de tamaño y tipos admitidos (Ajustes), y «usar en el informe» como figura o listado. Debe guardar el contenido con su sha256 como los demás adjuntos, no ejecutar nada, y decidir qué pasa con las figuras del informe al borrar un archivo.
 - **Evidencia / dónde:** proyecto_items (CLASES cuaderno, ejercicio, informe, banco_medida, con sha256)
-- **Estado:** parcial. Hecho en QML: subir, miniatura y vista previa (imagen, PDF, texto), descripción, etiquetas, filtro, búsqueda, límite de tamaño, sha256 y «usar en el informe» (UI-15). Falta: colores en el código de la vista previa y cambiar el límite en Ajustes.
+- **Estado:** parcial. Hecho en QML: subir, miniatura y vista previa (imagen, PDF, texto), descripción, etiquetas, filtro, búsqueda, límite de tamaño, sha256 y «usar en el informe» (UI-15). El límite y los tipos se cambian en Ajustes (UI-17). Falta: colores en el código de la vista previa.
 
 #### NX-10 · Ajustes nuevos: perfil, informes, proyectos, repaso, búsqueda; densidad y animaciones
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** La app tiene Apariencia (tema del sistema, claro u oscuro; alto contraste; colores de series estándar o aptos para daltonismo), Datos, Acerca de y Diagnóstico. Faltan: perfil del alumno (nombre, escuela, grado, curso, grupo, compañeros) para portadas y autores; diseño e idioma por defecto del informe, portada, índice y fecha; checklist de entrega por defecto, tamaño máximo y tipos del banco de archivos, tablero o lista de tareas; regla de repaso del cuaderno de errores (aciertos para superar, días entre repasos); recientes de la búsqueda; densidad compacta y desactivar animaciones; exportar los ajustes. Guardarlos con QSettings como el tema.
 - **Evidencia / dónde:** ui/main_window.py:225-310 (paneles de Ajustes) y :421 (QSettings, APPEARANCE_KEY)
-- **Estado:** pendiente. Hecho solo el nombre para el saludo, que se pone en Inicio (`profile.name`, UI-2); aún no se usa en los informes
+- **Estado:** hecho en QML (UI-17): `application/app_settings.py`, `ui/qml_settings.py`. El aspecto va en QSettings, como el tema; lo demás, en la base de datos, para que entre en la copia de seguridad. La app de widgets no tiene la pantalla nueva, pero sus servicios leen los mismos valores
 
 #### NX-11 · Leer el enunciado de la práctica y comprobar el informe contra lo que piden
 

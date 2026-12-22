@@ -23,7 +23,7 @@ PageFlick {
 
     component HoverRow: AbstractButton {
         id: hover
-        padding: 0; topPadding: 9; bottomPadding: 9
+        padding: 0; topPadding: 9 - Theme.row_cut; bottomPadding: topPadding
         Keys.onReturnPressed: clicked()
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         background: Item {

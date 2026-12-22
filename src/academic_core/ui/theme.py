@@ -19,6 +19,9 @@ APP = "Academic Core"
 APPEARANCE_KEY = "appearance"  # system | light | dark
 CONTRAST_KEY = "appearance/contrast"  # normal | high (CI-16 A10)
 VISION_KEY = "appearance/vision"      # normal | daltonismo (CI-16 A10)
+DENSITY_KEY = "appearance/density"    # normal | compact (UI-17, pantallas QML)
+MOTION_KEY = "appearance/motion"      # 1 | 0 (UI-17)
+DENSITIES = ("normal", "compact")
 CONTRASTES = ("normal", "high")
 VISIONES = ("normal", "daltonismo")
 
@@ -94,6 +97,11 @@ class Tokens:
     # CI-16 A10: qué variante es (no cambia el estilo; lo lee quien quiera decirlo)
     contrast: str = "normal"   # normal | high
     vision: str = "normal"     # normal | daltonismo
+    # UI-17: densidad de las pantallas QML; row_cut se quita arriba y abajo de cada fila
+    density: str = "normal"    # normal | compact
+    card_x: int = 20
+    card_y: int = 18
+    row_cut: int = 0
 
 
 LIGHT = Tokens(
@@ -241,6 +249,16 @@ def ajustes_guardados() -> tuple[str, str, str]:
     return (str(st.value(APPEARANCE_KEY, "system")),
             contraste if contraste in CONTRASTES else "normal",
             vision if vision in VISIONES else "normal")
+
+
+def saved_density() -> str:
+    value = str(QSettings(ORG, APP).value(DENSITY_KEY, "normal"))
+    return value if value in DENSITIES else "normal"
+
+
+def saved_motion() -> bool:
+    """Sin elegir nada, con animaciones (el sistema puede quitarlas: ``motion.reduced_motion``)."""
+    return str(QSettings(ORG, APP).value(MOTION_KEY, "1")) != "0"
 
 
 _STATE_BG = {
@@ -756,6 +774,16 @@ def save_vision(vision: str) -> None:
     QSettings(ORG, APP).setValue(VISION_KEY, vision)
 
 
+def save_density(density: str) -> None:
+    if density not in DENSITIES:
+        raise ValueError(f"densidad desconocida: {density!r}")
+    QSettings(ORG, APP).setValue(DENSITY_KEY, density)
+
+
+def save_motion(on: bool) -> None:
+    QSettings(ORG, APP).setValue(MOTION_KEY, "1" if on else "0")
+
+
 # -- UI-20: tokens de la maqueta para las pantallas QML (docs/ux/maqueta/proto.html) ---------
 # Los widgets siguen con LIGHT/DARK; cuando no quede ninguno, estos pasan a ser los únicos.
 QML_LIGHT = replace(
@@ -773,13 +801,15 @@ QML_DARK = replace(
 )
 
 
-def tokens_qml(modo: str, contraste: str = "normal", vision: str = "normal") -> Tokens:
+def tokens_qml(modo: str, contraste: str = "normal", vision: str = "normal", densidad: str = "normal",
+               animado: bool = True) -> Tokens:
     """Como :func:`tokens_de`, pero con la paleta de la maqueta cuando el contraste es normal."""
-    base = tokens_de(modo, contraste, vision)
-    if contraste == "high":
-        return base
-    maqueta = QML_DARK if base.mode == "dark" else QML_LIGHT
-    return replace(maqueta, vision=base.vision, series=base.series)
+    t = tokens_de(modo, contraste, vision)
+    if contraste != "high":
+        t = replace(QML_DARK if t.mode == "dark" else QML_LIGHT, vision=t.vision, series=t.series)
+    if densidad == "compact":
+        t = replace(t, density=densidad, card_x=14, card_y=12, row_cut=4)
+    return t if animado else replace(t, motion_fast=0, motion_base=0, motion_slow=0)
 
 # Colores fijos (iguales en claro y oscuro) que antes estaban escritos en las vistas.
 AERO_TRACK_3D = "#FF2828"

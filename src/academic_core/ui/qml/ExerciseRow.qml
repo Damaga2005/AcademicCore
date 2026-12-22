@@ -10,7 +10,7 @@ AbstractButton {
     property bool last: false
     readonly property bool tight: width < 460
     objectName: "exercise"
-    padding: 10; leftPadding: 16; rightPadding: 16
+    padding: 10 - Theme.row_cut; leftPadding: 16; rightPadding: 16
     text: exercise.title ?? ""
     Accessible.name: text + ", " + (exercise.state ?? "") + ", " + (exercise.note ?? "") + ", " + (exercise.origin ?? "")
     onClicked: drill.open(exercise.key)

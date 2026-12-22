@@ -34,7 +34,6 @@ TAB_NAMES = {"tasks": "Tareas", "check": "Checklist", "files": "Archivos", "circ
 LAB_NAMES = {"circuits": "Circuitos", "digital": "Lógica digital"}
 ICONS = ("📐", "🔌", "📡", "🧪", "🛰️", "🎛️", "💡", "🔊", "🧮", "⚙️", "")
 OPEN_SHOWN = 4
-SETTING_LIST = "projects.tasks_as_list"
 
 
 def size_text(n: int) -> str:
@@ -332,11 +331,11 @@ class ProjectsBridge(DataBridge):
 
     @Property(bool, notify=changed)
     def asList(self) -> bool:
-        return self.core is not None and self.core.personal.setting(SETTING_LIST) == "1"
+        return self.core is not None and self.service.settings.get("as_list")
 
     @Slot(bool)
     def setAsList(self, on: bool) -> None:
-        self.core.personal.set_setting(SETTING_LIST, "1" if on else "0")
+        self.service.settings.set("as_list", on)
         self.changed.emit()
 
     @Slot(str, str, str, str, result=bool)

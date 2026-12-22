@@ -12,7 +12,7 @@ AbstractButton {
     signal stepped(int by)
     function takeFocus() { grip.forceActiveFocus(Qt.TabFocusReason) }
     objectName: "libraryCard"
-    leftPadding: movable ? 6 : 14; rightPadding: 14; topPadding: 12; bottomPadding: 12
+    leftPadding: movable ? 6 : 14; rightPadding: 14; topPadding: 12 - Theme.row_cut; bottomPadding: topPadding
     text: file.title
     Accessible.name: file.title + ", " + file.note + (file.tags.length ? ", " + file.tags.map(t => t.text).join(", ") : "") + (file.favourite ? ", favorito" : "")
     Keys.onReturnPressed: clicked()

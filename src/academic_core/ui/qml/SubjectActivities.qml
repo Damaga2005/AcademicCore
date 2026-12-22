@@ -44,7 +44,7 @@ Column {
                     required property var modelData
                     objectName: "activityRow"
                     width: table.width
-                    height: 44
+                    height: 44 - 2 * Theme.row_cut
                     Rectangle { width: parent.width; height: 1; color: Theme.hairline }
                     RowLayout {
                         anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16

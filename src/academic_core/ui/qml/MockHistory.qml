@@ -43,7 +43,7 @@ Column {
                         id: line
                         objectName: "trial"
                         width: parent.width
-                        padding: 10; leftPadding: 16; rightPadding: 16
+                        padding: 10 - Theme.row_cut; leftPadding: 16; rightPadding: 16
                         text: entry.trial.title
                         Accessible.name: "Revisar " + text + ", " + entry.trial.day + ", nota " + entry.trial.mark
                         onClicked: trials.review(entry.trial.id)

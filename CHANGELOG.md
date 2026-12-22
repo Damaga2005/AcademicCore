@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-22 — Ajustes en QML (UI-17, parcial), en la rama `ui/qml-base`
+
+- Apariencia (con densidad compacta y sin animaciones), perfil para portadas e integrantes, con qué empieza un informe, plantilla de entrega, tamaño y tipos del banco de archivos, regla de repaso, búsqueda, atajos, copia de seguridad, exportar e importar ajustes, componentes y diagnóstico. `application/app_settings.py`, `application/components.py`, `ui/qml_settings.py`, `ui/qml/Settings*.qml`. Sin migración.
+- Los informes, los proyectos, el Cuaderno de errores y Practicar usan ya esos valores. Los de fábrica son los de antes.
+- La búsqueda encuentra los archivos de los proyectos y, en la interfaz nueva, recuerda lo último abierto.
+- **Cambia también en la app de widgets:** la búsqueda enseña los archivos de los proyectos, que allí aún no se pueden abrir, y «sin animaciones» vale para sus diálogos.
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Diferencias con la maqueta y lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «UI-17: comparación con la maqueta».
+
 ## 2026-12-22 — Practicar en QML (UI-6, parcial), en la rama `ui/qml-base`
 
 - Ejercicios por tema y concepto con filtros: los de los exámenes de la Biblioteca, los de los bancos de preguntas y los que genera el motor (circuitos y lógica digital). Se resuelven con el corrector que ya había, con pistas, solución y repaso a 1, 4 o 14 días. `application/exercise_catalogue.py`, `ui/qml_exercises.py`.

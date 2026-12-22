@@ -49,7 +49,7 @@ GridLayout {
                     required property var modelData
                     objectName: "itemLine"
                     width: table.width
-                    height: row.implicitHeight + 20
+                    height: row.implicitHeight + 20 - 2 * Theme.row_cut
                     Rectangle { width: parent.width; height: 1; color: Theme.hairline }
                     RowLayout {
                         id: row

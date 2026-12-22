@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
+from academic_core.application.app_settings import AppSettings
 from academic_core.application.correction import _question_from_snapshot
 from academic_core.domain import error_notebook as N
 from academic_core.domain.circuits.exercises import conceptos as circuit_concepts
@@ -137,16 +138,21 @@ def _decimal(text) -> Decimal | None:
 
 
 class ErrorNotebookService:
-    def __init__(self, repo, *, circuits, digital, aero, academic, personal, projects=None, library=None, rule: N.Rule = N.Rule()):
+    def __init__(self, repo, *, circuits, digital, aero, academic, personal, projects=None, library=None):
         self.repo, self.circuits, self.digital, self.aero = repo, circuits, digital, aero
         self.academic, self.personal, self.projects = academic, personal, projects
         self.library = library
-        self.rule = rule
+        self._rule = self.rule
+
+    @property
+    def rule(self) -> N.Rule:
+        """La de Ajustes. El estado se calcula siempre de nuevo: cambiarla vale también para los fallos de antes."""
+        return AppSettings(self.personal).rule()
 
     # -- lectura ----------------------------------------------------------------------------
     def all(self) -> list[Mistake]:
         """El fallo más reciente antes."""
-        self._again = self.repo.tries()
+        self._again, self._rule = self.repo.tries(), self.rule
         found = [*self._practice(), *self._library(), *self._circuits(), *self._digital(), *self._aero()]
         return sorted(found, key=lambda m: -m.day.toordinal())
 
@@ -159,7 +165,7 @@ class ErrorNotebookService:
         events = [(datetime.fromisoformat(at), N.Try(_day(at), ok)) for at, ok in tries]
         events += [(datetime.fromisoformat(r["at"]), N.Try(_day(r["at"]), bool(r["correct"]), True, r["kind"] == "known"))
                    for r in self._again.get(key, ())]
-        return N.review((t for _at, t in sorted(events, key=lambda e: e[0])), self.rule)
+        return N.review((t for _at, t in sorted(events, key=lambda e: e[0])), self._rule)
 
     # Practicar (F9)
     def _practice(self) -> list[Mistake]:

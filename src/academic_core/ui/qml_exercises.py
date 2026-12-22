@@ -422,7 +422,7 @@ class ExercisesBridge(PracticeBridge):
         names = [name for _k, name in RATES]
         if not self._rate:
             return {"options": names, "index": -1, "text": "Decide cuándo vuelve a salir."}
-        days = P.GAPS[self._rate]
+        days = self.service.gaps()[self._rate]
         when = "mañana" if days == 1 else f"en {days} días"
         day = so.short_day(self.today() + timedelta(days=days), self.today())
         return {"options": names, "index": [k for k, _n in RATES].index(self._rate), "text": f"Volverá a salir {when} ({day})."}

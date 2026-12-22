@@ -9,7 +9,9 @@ from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from PySide6.QtQuickWidgets import QQuickWidget
 
 from academic_core.application import home
+from academic_core.application.app_settings import AppSettings
 from academic_core.application.projects import CLOSED
+from academic_core.application.search import UnifiedHit
 
 from . import qml_base, routes, state_store
 from .qml_coverage import CoverageBridge
@@ -26,6 +28,7 @@ from .qml_mastery import DailyPlanBridge, MasteryBridge
 from .qml_mocks import MocksBridge
 from .qml_projects import Pictures, ProjectsBridge
 from .qml_reports import ReportPictures, ReportsBridge
+from .qml_settings import SettingsBridge
 from .qml_subjects import CourseBridge, PlanBridge
 from .search import SearchDialog, kind_label
 
@@ -320,6 +323,11 @@ class Nav(QObject):
             value()
         elif value.kind == "project":
             self.openProject(value.ref)
+        elif value.kind == "project_file":
+            project_id, _bar, file_id = value.ref.partition("|")
+            if self.openProject(project_id):
+                self.go("projects/files")
+                self.fileRequested.emit(int(file_id), 0)
         elif value.ref:
             self.openSubject(value.ref)
         else:
@@ -338,14 +346,31 @@ class Nav(QObject):
 
 def open_search(nav: Nav, parent=None) -> None:
     """La paleta Ctrl+K de siempre (``ui/search.py``), con las rutas de la barra lateral."""
-    dialog = SearchDialog(nav.core, parent, goto=routes.rail_goto())
+    remember = AppSettings(nav.core.personal).get("recents")
+    recents = [(r["label"], ("route", r["ref"]) if r["kind"] == "route" else ("hit", UnifiedHit(r["kind"], r["ref"], r["label"])))
+               for r in state_store.search_recents()] if remember else []
+    dialog = SearchDialog(nav.core, parent, goto=routes.rail_goto(), recents=recents)
     if dialog.exec():
-        nav.follow(dialog.selection())
+        picked = dialog.selection()
+        if remember and picked is not None:
+            remember_search(picked)
+        nav.follow(picked)
+
+
+def remember_search(picked) -> None:
+    """Lo elegido en la paleta, para la próxima vez; solo lo que se puede volver a abrir."""
+    kind, value = picked
+    if kind == "route" and (route := routes.rail_route(value)):
+        state_store.push_search_recent("route", value, route.label)
+    elif kind == "hit" and value.ref and value.kind in ("subject", "project", "project_file"):
+        state_store.push_search_recent(value.kind, value.ref, value.title)
 
 
 def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
                  vision: str = "normal") -> QQuickWidget:
-    """El marco montado en un QQuickWidget, como irán las pantallas durante la migración."""
+    """El marco montado en un QQuickWidget, como irán las pantallas durante la migración.
+
+    Con ``mode="saved"``, el aspecto elegido en Ajustes."""
     widget = QQuickWidget()
     widget.setResizeMode(QQuickWidget.ResizeMode.SizeRootObjectToView)
     qml_base.install(widget.engine(), mode, contrast, vision)
@@ -372,6 +397,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     for name, bridge in (("drill", ExercisesBridge), ("trials", MocksBridge), ("dayplan", DailyPlanBridge),
                          ("mastery", MasteryBridge)):
         widget.rootContext().setContextProperty(name, bridge(nav, widget))
+    widget.rootContext().setContextProperty("settings", SettingsBridge(nav, widget))
     if nav.core is not None:
         nav.searchRequested.connect(lambda: open_search(nav, widget))
     widget.setSource(QUrl.fromLocalFile(str(qml_base.QML_DIR / "Shell.qml")))

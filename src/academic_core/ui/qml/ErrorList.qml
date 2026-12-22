@@ -35,7 +35,7 @@ Item {
                         readonly property var mistake: group.entry.rows[index] ?? {}
                         objectName: "errorRow"
                         width: group.width
-                        padding: 10; leftPadding: 14; rightPadding: 14
+                        padding: 10 - Theme.row_cut; leftPadding: 14; rightPadding: 14
                         text: mistake.ask ?? ""
                         Accessible.name: text + ", " + (mistake.state ?? "") + ", " + (mistake.type ?? "")
                         Accessible.checkable: true

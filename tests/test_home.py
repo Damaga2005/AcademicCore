@@ -44,7 +44,7 @@ def test_name(core):
     H.set_name(core, "  Ana   María ")
     assert H.name(core) == "Ana María"
     H.set_name(core, "x" * 100)
-    assert len(H.name(core)) == H.NAME_MAX
+    assert len(H.name(core)) == 40
     H.set_name(core, " ")
     assert H.name(core) == ""
 

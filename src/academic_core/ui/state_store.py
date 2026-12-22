@@ -16,6 +16,8 @@ from PySide6.QtCore import QSettings
 
 RECENT_ROUTES_KEY = "shell/recent_routes"
 RECENT_ROUTES_LIMIT = 8
+SEARCH_RECENTS_KEY = "search/recents"
+SEARCH_RECENTS_LIMIT = 6
 SCHEMATIC_STYLE_KEY = "circuits/schematic_style"
 SUBJECT_TOOLS_KEY = "labs/subject_tools"
 
@@ -65,6 +67,26 @@ def push_recent_route(route_id: str, label: str, at: str | None = None,
     items = [i for i in recent_routes(st) if i["route"] != route_id]
     items.insert(0, {"route": route_id, "label": label, "at": at or now_iso()})
     st.setValue(RECENT_ROUTES_KEY, json.dumps(items[:RECENT_ROUTES_LIMIT]))
+
+
+def search_recents(settings: QSettings | None = None) -> list[dict]:
+    """``[{"kind": …, "ref": …, "label": …}]`` elegidos en la paleta, el último primero."""
+    try:
+        items = json.loads(str((settings or shell_settings()).value(SEARCH_RECENTS_KEY, "[]")))
+    except (TypeError, ValueError):
+        return []
+    return [i for i in items if isinstance(i, dict) and all(isinstance(i.get(k), str) and i[k]
+            for k in ("kind", "ref", "label"))] if isinstance(items, list) else []
+
+
+def push_search_recent(kind: str, ref: str, label: str) -> None:
+    items = [i for i in search_recents() if (i["kind"], i["ref"]) != (kind, ref)]
+    items.insert(0, {"kind": kind, "ref": ref, "label": label})
+    shell_settings().setValue(SEARCH_RECENTS_KEY, json.dumps(items[:SEARCH_RECENTS_LIMIT]))
+
+
+def clear_search_recents() -> None:
+    shell_settings().remove(SEARCH_RECENTS_KEY)
 
 
 def subject_tools(settings: QSettings | None = None) -> dict[str, list[str]]:

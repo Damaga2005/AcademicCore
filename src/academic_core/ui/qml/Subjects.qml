@@ -37,7 +37,7 @@ PageFlick {
         id: line
         required property var modelData
         width: parent.width
-        height: 32
+        height: 32 - Theme.row_cut
         leftPadding: 10; rightPadding: 10
         text: modelData.name
         Accessible.name: modelData.name + ", " + modelData.state + ", " + modelData.ects + " ECTS" + (modelData.grade !== "—" ? ", nota " + modelData.grade : "")
@@ -388,7 +388,7 @@ PageFlick {
                         required property var modelData
                         objectName: "tableRow"
                         width: table.width
-                        height: 44
+                        height: 44 - 2 * Theme.row_cut
                         text: modelData.name
                         Accessible.name: modelData.name + ", " + modelData.state
                         onClicked: nav.openSubject(modelData.id)

@@ -55,20 +55,25 @@ class ReportService:
     def _default(self, project_id: str, today: date) -> R.Report:
         p, d = self.projects.get(project_id), self.projects.details(project_id)
         subject, year, degree = self._course(p.subject_id)
-        design = R.DESIGNS["lliurament"]
+        s = self.projects.settings
+        designs = self.designs()
+        design = designs.get(s.get("design")) or R.DESIGNS["lliurament"]
+        lang = s.get("lang") or design.lang
         circuits = self.circuits(project_id)
         title, _dot, sub = p.title.partition(" · ")
-        text = R.TEXTS[design.lang]
+        text = R.TEXTS[lang]
+        group = s.get("group")
+        top = (subject, s.get("course"), year, s.get("degree") or degree, s.get("school"))
         sections = [R.Section("cus", _id(), text["goal"], parts=[R.Part("p", _id(), p.description)])]
         if circuits:
             sections.append(R.Section("eng", _id()))
         return R.Report(
-            design.id, dict(design.style), design.lang, circuit=list(circuits[0]) if circuits else [],
-            meta={"title": title, "sub": sub, "top": " · ".join(x for x in (subject, year, degree) if x), "itl": "",
-                  "phase": "", "authors": ", ".join(d.members), "group": "", "version": "v1.0",
-                  "date": R.long_date(today, design.lang), "rev": "",
-                  "header": " · ".join(x for x in (p.title, subject) if x), "footTitle": ""},
-            sections=[*sections, R.Section("ob", _id()), R.Section("bib", _id())])
+            design.id, dict(design.style), lang, circuit=list(circuits[0]) if circuits else [],
+            meta={"title": title, "sub": sub, "top": " · ".join(x for x in top if x), "itl": "",
+                  "phase": "", "authors": ", ".join(d.members) or s.get("name"), "group": group, "version": "v1.0",
+                  "date": R.long_date(today, lang) if s.get("auto_date") else "", "rev": "",
+                  "header": " · ".join(x for x in (p.title, subject, f"{text['grup']} {group}" if group else "") if x), "footTitle": ""},
+            sections=[*sections, R.Section("ob", _id()), R.Section("bib", _id())], cover=s.get("cover"), toc=s.get("toc"))
 
     def _course(self, subject_id: str) -> tuple[str, str, str]:
         academic = self.projects.academic

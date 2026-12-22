@@ -19,6 +19,7 @@ KIND_LABEL = {
     "task": "tarea",
     "assignment": "entrega",
     "project": "proyecto",
+    "project_file": "archivo",
     "milestone": "hito",
     "note": "nota",
     "link": "recurso",
@@ -35,11 +36,12 @@ def kind_label(kind: str) -> str:
 class SearchDialog(QDialog):
     """Ctrl+K palette: type to search or jump, Enter opens the selection."""
 
-    def __init__(self, core, parent=None, goto=None, commands=None):
+    def __init__(self, core, parent=None, goto=None, commands=None, recents=None):
         super().__init__(parent)
         self.core = core
         self._goto = list(goto or [])  # [(label, route_id)]
         self._commands = list(commands or [])  # [(label, callable)], spec §6.6
+        self._recents = list(recents or [])  # [(label, fila)], solo sin texto escrito
         self.setWindowTitle("Buscar en AcademicCore")
         self.setMinimumWidth(560)
         layout = QVBoxLayout(self)
@@ -95,6 +97,9 @@ class SearchDialog(QDialog):
         self.result_list.clear()
         self._rows = []
         needle = text.lower()
+        for label, row in self._recents if not needle else ():
+            self._rows.append(row)
+            self.result_list.addItem(f"Reciente · {label}")
         for label, route_id in self._goto:
             if not needle or needle in label.lower():
                 self._rows.append(("route", route_id))

@@ -18,11 +18,11 @@ PageFlick {
         required property var entry
         property bool last: false
         readonly property bool tight: width < 520
-        implicitHeight: line.implicitHeight + 20
+        implicitHeight: line.implicitHeight + 20 - 2 * Theme.row_cut
         objectName: "task"
         RowLayout {
             id: line
-            x: 18; y: 10
+            x: 18; y: 10 - Theme.row_cut
             width: parent.width - 36
             spacing: 10
             AcCheckBox { objectName: "tick"; enabled: !(task.entry.auto ?? false); checked: task.entry.done ?? false; Accessible.name: "Hecha: " + (task.entry.title ?? ""); onClicked: { dayplan.finish(task.entry.key, !task.entry.done); checked = Qt.binding(() => task.entry.done ?? false) } implicitWidth: 18; implicitHeight: 24; contentItem: Item {} }

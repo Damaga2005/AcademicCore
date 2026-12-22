@@ -187,7 +187,7 @@ Column {
                     readonly property var task: board.tasks[index] ?? ({})
                     objectName: "taskLine"
                     width: table.width
-                    height: Math.max(46, text.implicitHeight + 12)
+                    height: Math.max(46 - 2 * Theme.row_cut, text.implicitHeight + 12)
                     Rectangle { width: parent.width; height: 1; color: Theme.hairline }
                     RowLayout {
                         anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 10

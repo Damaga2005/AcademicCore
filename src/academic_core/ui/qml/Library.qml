@@ -159,7 +159,7 @@ PageFlick {
                                 required property int index
                                 objectName: "yearRow"
                                 width: rows.width
-                                leftPadding: 18; rightPadding: 18; topPadding: 11; bottomPadding: 11
+                                leftPadding: 18; rightPadding: 18; topPadding: 11 - Theme.row_cut; bottomPadding: topPadding
                                 text: modelData.name
                                 Accessible.name: modelData.name + ", " + modelData.state + ", " + modelData.counts.map(c => c.n + " " + c.name).join(", ")
                                 onClicked: nav.go("library:" + modelData.id)

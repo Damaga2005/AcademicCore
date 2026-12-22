@@ -148,7 +148,7 @@ class AcademicApp:
         self.reports = ReportService(self.projects)
         self.unified_search = UnifiedSearchService(self.academic, self.planning,
                                                    self.course_material, self.personal,
-                                                   self.fts)
+                                                   self.fts, self.projects)
         self.migration = GestionMigrationService(self.db, self.blobs, self.records, self.fts,
                                                  self.academic, self.backup)
         # -- F4.2 assistance layer (favourites/recents, notifications, prefs) --

@@ -11,7 +11,7 @@ Reglas de esta app, no de un modelo publicado:
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -19,7 +19,7 @@ from math import sqrt
 
 NEW, OK, FAILED, REVIEW = "new", "ok", "fail", "rev"
 HARD, GOOD, EASY = "hard", "good", "easy"
-#: días hasta que un ejercicio vuelve a salir, según lo que diga el alumno
+#: días hasta que un ejercicio vuelve a salir, según lo que diga el alumno (se cambian en Ajustes)
 GAPS = {HARD: 1, GOOD: 4, EASY: 14}
 
 MOCK_WEIGHT = 2
@@ -55,7 +55,7 @@ class Standing:
         return self.result
 
 
-def standing(history: Iterable[Entry]) -> Standing:
+def standing(history: Iterable[Entry], gaps: Mapping[str, int] = GAPS) -> Standing:
     result, due, marked, tries = NEW, None, False, 0
     seen: date | None = None
     for e in sorted(history, key=lambda e: e.at):
@@ -64,7 +64,7 @@ def standing(history: Iterable[Entry]) -> Standing:
         elif e.kind == "review":
             marked = e.value == "1"
         elif e.kind == "rate":
-            due = e.day + timedelta(days=GAPS[e.value])
+            due = e.day + timedelta(days=gaps[e.value])
         else:
             tries += 1
             if e.ok and seen == e.day:

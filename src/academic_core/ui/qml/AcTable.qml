@@ -38,7 +38,7 @@ Column {
                     AcText {
                         required property var modelData
                         width: root.cell; leftPadding: 16
-                        topPadding: 11; bottomPadding: 11
+                        topPadding: 11 - Theme.row_cut; bottomPadding: topPadding
                         elide: Text.ElideRight
                         text: modelData
                     }

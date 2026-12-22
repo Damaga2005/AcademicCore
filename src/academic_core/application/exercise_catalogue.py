@@ -19,6 +19,7 @@ from functools import lru_cache
 
 from academic_core.application import error_notebook as EN
 from academic_core.application import subject_overview as so
+from academic_core.application.app_settings import AppSettings
 from academic_core.application.forms import FormError
 from academic_core.application.library import official_number
 from academic_core.domain import library as L
@@ -180,7 +181,7 @@ class ExerciseCatalogue:
         """Por tema (los que no tienen, al final) y, dentro, los de examen antes."""
         topics, history = self.topics(subject_id), self._history()
         number = {t.id: t.number for t in topics}
-        tags = self.store.tags()
+        tags, gaps = self.store.tags(), self.gaps()
         out = []
         for e in (*self._exams(subject_id), *self._bank(subject_id, topics), *self._made(subject_id)):
             topic, concept = tags.get(e.key, ("", ""))
@@ -188,7 +189,7 @@ class ExerciseCatalogue:
             if concept and not topic:
                 topic = next((t.id for t in topics if so.norm(concept) in map(so.norm, (*t.concepts, t.title))), "")
             out.append(replace(e, topic=topic if topic in number else "", concept=concept,
-                               standing=P.standing(history.get(e.key, ()))))
+                               standing=P.standing(history.get(e.key, ()), gaps)))
         order = {EXAM: 0, BANK: 1, MADE: 2}
         return sorted(out, key=lambda e: (number.get(e.topic, 999), order[e.origin]))
 
@@ -341,6 +342,10 @@ class ExerciseCatalogue:
     def mark(self, e: Exercise, ok: bool) -> None:
         """Corregido por el alumno, comparando con la solución."""
         self.store.log(e.key, "self", str(int(ok)))
+
+    def gaps(self) -> dict[str, int]:
+        """Días hasta que vuelve a salir, los de Ajustes."""
+        return AppSettings(self.core.personal).practice_gaps()
 
     def rate(self, e: Exercise, how: str) -> None:
         if how not in P.GAPS:

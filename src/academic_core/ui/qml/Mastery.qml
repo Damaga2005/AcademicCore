@@ -115,7 +115,7 @@ PageFlick {
                             id: name
                             objectName: "topicRow"
                             Layout.fillWidth: true
-                            topPadding: 11; bottomPadding: root.wide ? 11 : 4
+                            topPadding: 11 - Theme.row_cut; bottomPadding: root.wide ? topPadding : 4
                             text: row.topic.title
                             Accessible.name: text + ", " + row.topic.note + ", " + row.topic.range
                             Accessible.checkable: true

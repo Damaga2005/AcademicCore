@@ -9,10 +9,9 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 from academic_core.application import subject_overview as so
+from academic_core.application.app_settings import AppSettings
 
-SETTING_NAME = "profile.name"
 SETTING_PROJECTS = "home.projects"  # {proyecto: cuándo se abrió}
-NAME_MAX = 40
 KEPT = 8           # proyectos abiertos que se recuerdan
 SOON = 7           # días del resumen
 AHEAD = 365        # hasta dónde se busca lo pendiente
@@ -53,12 +52,12 @@ def greeting(hour: int, name: str = "") -> str:
 
 
 def name(core) -> str:
-    return core.personal.setting(SETTING_NAME) or ""
+    return AppSettings(core.personal).get("name")
 
 
 def set_name(core, text: str) -> None:
     """Vacío: sin nombre."""
-    core.personal.set_setting(SETTING_NAME, " ".join(text.split())[:NAME_MAX].strip())
+    AppSettings(core.personal).set("name", text)
 
 
 def pending(core, today: date) -> list[so.Activity]:
@@ -191,4 +190,7 @@ def resumable(work: list[Work], count: int = 2) -> list[Work]:
 
 
 def errors_due(core, today: date) -> int:
+    """0 también si en Ajustes se ha pedido no avisar."""
+    if not AppSettings(core.personal).get("notify"):
+        return 0
     return sum(m.review.is_due(today) for m in core.error_notebook.all())
