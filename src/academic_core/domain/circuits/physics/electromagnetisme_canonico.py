@@ -110,7 +110,10 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
             if "punto_B" in entrada:
                 # Calcular potencial en B y trabajo W_AB = q0*(VA - VB)
                 pB = [float(x) for x in entrada["punto_B"]]
-                VB = sum(Ke * num(c, "q_C", "q") / max(1e-9, math.sqrt(sum((pb - q)**2 for pb, q in zip(pB, [float(x) for x in req(c, "pos")])))) for c in cargas)
+                distancias = [math.dist(pB, [float(x) for x in req(c, "pos")]) for c in cargas]
+                if min(distancias) < 1e-9:
+                    raise error("BAD_INPUT", "punto_B coincide con una carga: el potencial es infinito")
+                VB = sum(Ke * num(c, "q_C", "q") / dist for c, dist in zip(cargas, distancias))
                 W_AB = q0 * (V_total - VB)
                 trabajo_info["potencial_B_V"] = VB
                 trabajo_info["trabajo_A_a_B_J"] = W_AB
@@ -151,6 +154,8 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
         q = num(entrada, "q_C", "q")
         m = num(entrada, "m_kg", "m")
         B = num(entrada, "B_T", "B")
+        if m <= 0:
+            raise error("BAD_INPUT", "La masa debe ser positiva")
 
         # Velocidad inicial directa o tras aceleración por diferencia de potencial Delta_V:
         if "delta_V_acelerador_V" in entrada or "V_acelerador" in entrada:
@@ -168,13 +173,13 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
 
         # Fuerza de Lorentz magnética con B perpendicular:
         # F = q * v * B
-        fuerza_lorentz = abs(q) * v_particula * B
+        fuerza_lorentz = abs(q) * v_particula * abs(B)
 
         # Radio de curvatura circular y periodo ciclotrón:
         # m * v^2 / R = q * v * B  =>  R = m * v / (q * B)
         if abs(q * B) > 1e-35:
-            radio_ciclotron_m = (m * v_particula) / (abs(q) * B)
-            periodo_ciclotron_s = (2.0 * math.pi * m) / (abs(q) * B)
+            radio_ciclotron_m = (m * v_particula) / (abs(q) * abs(B))
+            periodo_ciclotron_s = (2.0 * math.pi * m) / (abs(q) * abs(B))
             frecuencia_ciclotron_hz = 1.0 / periodo_ciclotron_s
             omega_ciclotron = 2.0 * math.pi * frecuencia_ciclotron_hz
         else:
@@ -313,8 +318,10 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
         R_res = num(entrada, "resistencia_ohm", "resistencia_R_ohm", "R_ohm", "R")
 
         # FEM cinética: fem = B * L * v
+        if R_res <= 0:
+            raise error("BAD_INPUT", "La resistencia del circuito debe ser > 0")
         fem = B * L * v
-        corriente_inducida = fem / R_res if R_res > 0 else float("inf")
+        corriente_inducida = fem / R_res
         # Fuerza magnética de frenado (Lenz): F = I * L * B = B^2 * L^2 * v / R
         fuerza_frenado = corriente_inducida * L * B
         # Potencia mecánica requerida: P_mec = F * v

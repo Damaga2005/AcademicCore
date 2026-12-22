@@ -335,3 +335,16 @@ def test_guia_rectangular_modo_tm_no_da_potencia_de_te10():
         "c": 3e8, "frecuencia_hz": 2e10, "tipo_guia": "rectangular", "epsilon_r": 1.0, "mu_r": 1.0,
         "a_m": 0.02286, "b_m": 0.01016, "modo_operacion": "TM11"}})
     assert r.ok and "potencia_W" not in r.valores, r
+
+
+def test_semiconductor_tipo_p_muy_dopado_cumple_accion_de_masas():
+    r = _calc("semiconductor_canonico", Nd_m3=0, Na_m3=1e24)
+    v = r.valores
+    assert v["n_m3"] * v["p_m3"] == pytest.approx(v["ni_m3"] ** 2, rel=1e-9)
+    assert v["p_m3"] == pytest.approx(1e24, rel=1e-9)
+    assert v["EF_menos_Ei_eV"] < 0  # tipo p: nivel de Fermi por debajo del intrínseco
+
+
+def test_exergia_negativa_por_debajo_de_la_presion_muerta_es_correcta():
+    r = _calc("exergia_flujo_gas_ideal", p_Pa=1000.0, T_K=300.0, T0_K=300.0)
+    assert r.valores["exergia_especifica_J_kg"] < 0 and r.sello.verdict == "verificado"
