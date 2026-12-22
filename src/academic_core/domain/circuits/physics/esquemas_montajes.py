@@ -12,6 +12,11 @@ from academic_core.domain.circuits.physics.esquemas_lienzo import (
 _CASTELLANO = {"absorbent": "absorbente", "reflectora": "reflectora", "reflectant": "reflectante"}
 
 
+def _superficie(entrada) -> str:
+    nombre = str(entrada["superficie"])
+    return _CASTELLANO[nombre] if nombre in _CASTELLANO else nombre
+
+
 def _datos(lienzo, filas, x=450, y=120) -> None:
     for i, (texto, color) in enumerate(filas):
         lienzo.texto(x, y + 24 * i, texto, color)
@@ -466,7 +471,7 @@ def vela(entrada, v) -> Esquema:
     lienzo.linea(430, 140, 430, 290, NEGRO, 6, nombre="cuerpo")
     lienzo.flecha(440, 215, 540, 215, ROJO, "F", nombre="F")
     lienzo.texto(105, 265, numero(entrada["potencia_W"], "W"), NARANJA, ancla="middle")
-    lienzo.texto(430, 320, f"{numero(entrada['massa_kg'], 'kg')}, superficie {_CASTELLANO.get(str(entrada['superficie']), entrada['superficie'])}", NEGRO,
+    lienzo.texto(430, 320, f"{numero(entrada['massa_kg'], 'kg')}, superficie {_superficie(entrada)}", NEGRO,
                  ancla="middle")
     lienzo.texto(320, 370, f"F = {numero(v['forca_fotonica_N'], 'N')}; tarda "
                            f"{numero(v['temps_arribada_hores'], 'h')} en {numero(entrada['distancia_m'], 'm')}", NEGRO,

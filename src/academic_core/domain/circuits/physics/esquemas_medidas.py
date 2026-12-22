@@ -33,8 +33,9 @@ def errores(entrada, v) -> Esquema | None:
             lienzo.linea(x, y - 9, x, y + 9, color, 2)
         lienzo.circulo(ejes.x(c), y, 5, color, color)
         lienzo.texto(ejes.x(c), y - 16, f"{rotulo}: ± {numero(delta)}", color, ancla="middle")
-    signo = _SIGNOS.get(str(entrada["operacion"]).lower(), str(entrada["operacion"]))
-    lienzo.texto(320, 60, f"c = {signo} = {v.get('texto_acotado', numero(c))}", NEGRO, ancla="middle")
+    operacion = str(entrada["operacion"]).lower()
+    signo = _SIGNOS[operacion] if operacion in _SIGNOS else operacion
+    lienzo.texto(320, 60, f"c = {signo} = {v['texto_acotado'] if 'texto_acotado' in v else numero(c)}", NEGRO, ancla="middle")
     return lienzo.esquema("Propagación de errores", f"Resultado {numero(c)} con incertidumbre {numero(lineal)}.",
                           "Intervalos a escala entre sí.")
 

@@ -466,7 +466,8 @@ def vector_coordenadas(entrada, v) -> Esquema | None:
         r, a = v["posicion_cartesiana"], v["vector_cartesiano"]
         nombres = {"cartesia": "cartesianas", "cartesiana": "cartesianas", "cilindric": "cilíndricas", "cilindrica": "cilíndricas",
                    "esferic": "esféricas", "esferica": "esféricas"}
-        origen = " → ".join(nombres.get(str(entrada[k]), str(entrada[k])) for k in ("sistema_origen", "sistema_destino"))
+        sistemas = (str(entrada[k]) for k in ("sistema_origen", "sistema_destino"))
+        origen = " → ".join(nombres[x] if x in nombres else x for x in sistemas)
     else:
         p = v["punt_cartesia"]
         r, a = [p["x"], p["y"], p["z"]], [v["Ax"], v["Ay"], v["Az"]]
