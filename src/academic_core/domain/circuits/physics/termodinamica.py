@@ -205,6 +205,31 @@ def _v2(entrada: dict[str, Any]) -> float:
     return V2
 
 
+def _isotermo_por_relacion(entrada: dict[str, Any], traza: Trace, proceso: str) -> dict[str, Any]:
+    """Isotermo descrito por T y Vf/Vi (el enunciado no da presión ni volumen)."""
+    if proceso != "isotermo" or any(entrada.get(k) is not None for k in ("p1", "V1", "p2", "V2")):
+        raise error("BAD_INPUT", "«relacion_volumenes» solo vale en un isotermo sin p1, V1, p2 ni V2")
+    n, T, r = num(entrada, "n"), num(entrada, "T1"), num(entrada, "relacion_volumenes")
+    if n <= 0 or T <= 0 or r <= 0:
+        raise error("BAD_INPUT", "n, T1 y relacion_volumenes deben ser positivos")
+    W_gas = n * R_GAS * T * math.log(r)
+    traza.add(kind="metodo", rule="termodinamica.proceso.isotermo_por_relacion",
+              label="Proceso isotermo a partir de la relación de volúmenes",
+              before=f"n={n:g} mol, T={T:g} K, Vf/Vi={r:g}", after=f"W_gas=Q={W_gas:.4g} J, Delta_U=0",
+              why="La energía interna del gas ideal solo depende de T; con Delta(T)=0, Q = W_gas = nRT ln(Vf/Vi).")
+    # segunda vía: deshacer el logaritmo recupera la relación dada
+    cuadra = math.isclose(math.exp(W_gas / (n * R_GAS * T)), r, rel_tol=1e-12)
+    return {"valores": {"proceso": proceso, "T1_K": T, "T2_K": T, "trabajo_W_IUPAC_J": -W_gas,
+                        "trabajo_realizado_por_gas_J": W_gas, "calor_Q_J": W_gas,
+                        "variacion_energia_interna_Delta_U_J": 0.0,
+                        "variacion_entropia_gas_Delta_S_J_K": n * R_GAS * math.log(r)},
+            "unidades": {"T1_K": "K", "T2_K": "K", "trabajo_W_IUPAC_J": "J", "trabajo_realizado_por_gas_J": "J",
+                         "calor_Q_J": "J", "variacion_energia_interna_Delta_U_J": "J",
+                         "variacion_entropia_gas_Delta_S_J_K": "J/K"},
+            "sello": Seal(VERIFIED if cuadra else DISCREPANT, "inversion_del_logaritmo", f"Vf/Vi={r:g}"),
+            "hipotesis": (("evolucion_cuasiestatica_reversible", "supuesta"), ("gas_ideal", "supuesta"))}
+
+
 def proceso_termodinamico(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Cálculo analítico completo de un proceso termodinámico cuasiestático en gas ideal (UPC Tema C.4).
 
@@ -221,6 +246,8 @@ def proceso_termodinamico(entrada: dict[str, Any], traza: Trace) -> dict[str, An
     proceso = str(req(entrada, "proceso")).lower()
     if proceso not in ("isocoro", "isobaro", "isotermo", "adiabatico", "isoentropico", "politropico"):
         raise unsupported(f"Proceso termodinámico «{proceso}» no soportado")
+    if entrada.get("relacion_volumenes") is not None:
+        return _isotermo_por_relacion(entrada, traza, proceso)
     n = num(entrada, "n")
     p1 = num(entrada, "p1")  # Pa
     V1 = num(entrada, "V1")  # m^3

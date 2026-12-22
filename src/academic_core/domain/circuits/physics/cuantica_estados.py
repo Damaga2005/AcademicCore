@@ -8,6 +8,7 @@ from typing import Any
 
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, NUMERIC_ONLY, VERIFIED, Seal
+from academic_core.domain.circuits.physics import modos_inversos
 from academic_core.domain.circuits.physics.constantes import valor as _cte
 from academic_core.domain.circuits.physics.contrato import error, num, req
 
@@ -280,6 +281,8 @@ def particula_caja_3d(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     positivos en [1, 2·max(nx,ny,nz)+2] con la misma energía (tol. rel.).
     Segundo camino: E reconstruida desde Σ p_i²/2m con p_i = πħ·n_i/L_i.
     """
+    if entrada.get("rapidez_m_s") is not None:
+        return modos_inversos.numero_cuantico_caja_1d(entrada, traza, _cte("hbar"))
     masa = num(entrada, "masa_kg")
     lx = num(entrada, "longitud_x_m")
     ly = num(entrada, "longitud_y_m")

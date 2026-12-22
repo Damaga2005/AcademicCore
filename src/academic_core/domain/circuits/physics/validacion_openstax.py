@@ -9,7 +9,8 @@ intervienen en la magnitud pedida (una prueba lo comprueba variándolas). El lib
 rozamiento; el motor lo da con signo a lo largo del eje de la fuerza aplicada, así que la respuesta se
 transcribe negativa (se opone a ella, como en el diagrama del ejemplo).
 
-``SIN_RESOLVER`` son ejemplos del mismo libro que el motor **no** resuelve tal como se enuncian.
+``SIN_RESOLVER`` son ejemplos del mismo libro que el motor **no** resuelve tal como se enuncian. En 1:11.1 la
+respuesta es simbólica: se comparan los coeficientes de la expresión, no valores puestos a masa, radio o ángulo.
 """
 
 from __future__ import annotations
@@ -168,10 +169,17 @@ EJEMPLOS: tuple[tuple[str, str, str, dict[str, Any], tuple[str, ...], tuple[tupl
     ("OS47", "1:8.7", "pendulo_vertical_huygens",
      {"g": 9.8, "m": 1.0, "R": 1.0, "theta0_grados": 30.0, "modo": "suelta_con_angulo"}, ("m",),
      (("velocidad_fondo_m_s", 1.62, "m/s"),), 3e-3),
+    ("OS48", "1:11.1", "rodadura_plano_inclinado",
+     {"tipo": "cilindro_macizo", "resultado_simbolico": True}, (),
+     (("aceleracion_sobre_g_sen_theta", 2.0 / 3.0, "1"), ("mu_minimo_sobre_tan_theta", 1.0 / 3.0, "1")), 1e-9),
+    ("OS49", "2:3.5", "proceso_termodinamico",
+     {"proceso": "isotermo", "n": 1.0, "T1": 300.0, "relacion_volumenes": 3.0}, (),
+     (("variacion_energia_interna_Delta_U_J", 0.0, "J"), ("trabajo_realizado_por_gas_J", 2.74e3, "J"),
+      ("calor_Q_J", 2.74e3, "J")), 5e-3),
+    ("OS50", "3:7.9", "particula_caja_3d",
+     {"masa_kg": 0.40, "longitud_x_m": 2.0, "rapidez_m_s": 0.50}, (),
+     (("numero_cuantico_n", 1.2e33, "1"),), 4.2e-2),
 )
 
-SIN_RESOLVER: tuple[tuple[str, str], ...] = (
-    ("1:11.1", "respuesta simbólica (masa, radio y ángulo sin valor)"),
-    ("2:3.5", "expansión de V a 3V con V simbólico"),
-    ("3:7.9", "caja cuántica en una dimensión: solo existe la operación en tres"),
-)
+#: Ejemplos del libro que el motor no resuelve tal como se enuncian (ninguno de los elegidos).
+SIN_RESOLVER: tuple[tuple[str, str], ...] = ()

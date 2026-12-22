@@ -24,7 +24,7 @@ Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D5)*
 | Experimentación y simulación (§9.13–§9.14, oleada 4) | **Cubierto en su alcance** | Regresión con residuos/incertidumbre, calibración, integrador EDO Euler/RK4 con convergencia, calor explícito 1D/2D (FTCS) | Navier-Stokes numérico: **fuera de alcance** (NO04). Sin CFD |
 | Visualización científica (§9.15, oleadas 3 + VIS-002…007) | **Cubierto en su alcance declarado** | Gráficas en 23 operaciones (las 23 muestran gráfica en el panel, §9.409), pestaña «Fórmulas» filtrable, pestaña Gráfica con animación coordinada, DCL editable con apoyos/polea/restricción, campo 3D con líneas y mallas equipotenciales, banda ±1σ/residuos, exportación SVG/PDF/PNG/CSV e informe HTML, snapshots por huella | Isosuperficies generales por ray-casting, niveles por capas y selección por clic implementados (§9.69, §9.72). Diagramas §9.15.3 implementados: DCL, secciones, niveles, red cristalina, rayos, circuito sencillo, experimento, superceldas, ciclo p-V, esquemas E/M (condensador con dieléctrico, conductor, espira, solenoide y fuente), volumen de control con balance, instrumentos detallados (multímetro, osciloscopio y termopar) y exportación SPICE a CircuitsLab desde Circuito (§9.52–§9.99) |
 | Sellos, fórmulas y paso a paso (§9.409) | **Parcial** | 76 métodos con comprobación independiente propia; 770 fórmulas en 332 operaciones; desarrollo con datos, fórmulas, pasos del motor, sustituciones intermedias, resultados y comprobación; corrector de desarrollos; puerta `tools/physics_cert_gate.py` | 285 operaciones sin caso oficial (281 sin ningún caso externo); 3 ejemplos declarados sin soporte; sin CI |
-| Validación externa (regla 11, oleada 6 y §9.409) | **108 casos coincidentes** | Matriz ejecutable `physics/validacion_externa.py`: 102 oficiales (40 UPC/EAFO y 62 magnitudes de ejemplos de OpenStax), 2 oráculos analíticos, 4 referencias experimentales (PAU) — 108 coinciden, 0 difieren (reejecutado el 2026-12-22) | Solo 47 de 332 operaciones tienen caso oficial; 3 ejemplos declarados sin soporte. Algunas entradas se derivaron a mano del enunciado y 9 ejemplos necesitaron planteamientos inversos añadidos después de conocer la respuesta (§9.409). NO01–NO04 cerrados (§9.54, §9.181, §9.186–§9.187, §9.195) |
+| Validación externa (regla 11, oleada 6 y §9.409) | **114 casos coincidentes** | Matriz ejecutable `physics/validacion_externa.py`: 108 oficiales (40 UPC/EAFO y 68 magnitudes de ejemplos de OpenStax), 2 oráculos analíticos, 4 referencias experimentales (PAU) — 114 coinciden, 0 difieren (reejecutado el 2026-12-22) | Solo 49 de 332 operaciones tienen caso oficial; ningún ejemplo elegido queda sin soporte. Algunas entradas se derivaron a mano del enunciado y 12 ejemplos necesitaron modos añadidos después de conocer la respuesta (§9.409). NO01–NO04 cerrados (§9.54, §9.181, §9.186–§9.187, §9.195) |
 | Rankine con vapor real (saturado y sobrecalentado) | **Cubierto** (NO02 cerrado en §9.187) | Tablas de saturación y sobrecalentado IAPWS-IF97 integradas; Rankine resuelto desde el enunciado en ambos regímenes (§9.186–§9.187) | — (interpolación bilineal declarada en rejilla; salida de turbina como mezcla saturada declarada en la op con sobrecalentamiento) |
 
 **Ajustes Dunham «sexto orden».** El nombre indica cuántos términos tiene el modelo, no que sea más preciso. Comparando los residuos declarados en `datos_dunham_exomol.py` para el mismo dominio (2026-12-22, 74 parejas), en nueve especies el ajuste de sexto orden queda más de un 5 % peor que el de cuarto: CS, CaO, 7Li37Cl, 6Li35Cl, 6Li37Cl, 13C32S, C2, 13C2 y 12C13C (en los dos últimos, ≈0,34 frente a ≈0,15 cm⁻¹). Es una propiedad de los ajustes declarados, no un error de copia (ver el párrafo siguiente).
@@ -3986,11 +3986,14 @@ como «desconocido»).
 **Datos negativos.** Frecuencias, masas, temperaturas absolutas, áreas, radios, resistencias y `c` negativas
 se rechazan (`physics/entradas_fisicas.py`, lista cerrada). Otras magnitudes siguen sin ese control.
 
-**Ejemplos resueltos publicados.** 47 ejemplos de OpenStax *University Physics* (62 magnitudes, 33
-operaciones antes sin caso) en `physics/validacion_openstax.py`: coinciden las 62. Otros 3 ejemplos (dos de respuesta
-simbólica y una caja cuántica en 1D) se declaran **sin soporte**. Para 9 ejemplos hubo que añadir planteamientos inversos al motor
-(`physics/modos_inversos.py`), así que en esos la coincidencia se logró después de conocer la respuesta. Son una muestra elegida por casar con operaciones existentes, no un muestreo del
-libro; en los dos de rozamiento la respuesta se transcribe con signo.
+**Ejemplos resueltos publicados.** 50 ejemplos de OpenStax *University Physics* (68 magnitudes) en
+`physics/validacion_openstax.py`: coinciden las 68. Los tres que el 2026-12-22 estaban declarados sin soporte se
+resuelven ese mismo día con modos nuevos: 1:11.1 (`rodadura_plano_inclinado` con `resultado_simbolico`; se comparan
+los coeficientes 2/3 y 1/3 de la respuesta simbólica), 2:3.5 (isotermo a partir de `relacion_volumenes`) y 3:7.9
+(número cuántico de una caja 1D a partir de `rapidez_m_s`, dentro de `particula_caja_3d`). Para 12 ejemplos hubo que
+añadir modos al motor, así que en esos la coincidencia se logró después de conocer la respuesta. Son una muestra
+elegida por casar con operaciones del motor, no un muestreo del libro; en los dos de rozamiento la respuesta se
+transcribe con signo.
 
 **Rendimiento** (medido en esta máquina Linux, orientativo): los 332 ejemplos pasan de unos 1,7–2,7 s a unos
 0,4–0,5 s. Valores, sello, método y traza de los 332 ejemplos son idénticos a los del código anterior. Calor
@@ -4000,10 +4003,10 @@ compartido y no se ha tocado.
 
 **Evidencia** (local, Linux, sin CI): 83 ficheros de Física, 2240 pasan, 2 fallos esperados (`xfail`) y 1 fallo
 que ya existía antes del cambio (`test_snapshots_dorados_de_graficas_canonicas`, huella de la gráfica del
-oscilador); `audita_laboratorio_fisica()` 332/332; validación externa 108/108 (3 sin soporte declarados); `tools/physics_cert_gate.py` pasa;
+oscilador); `audita_laboratorio_fisica()` 332/332; validación externa 108/108 (3 sin soporte declarados, resueltos después); `tools/physics_cert_gate.py` pasa;
 barrido de valores: 0 errores inesperados en Física (antes 152).
 
-**No demostrado:** corrección general; las 281 operaciones sin ningún caso externo (285 sin caso oficial); las fórmulas del catálogo frente
+**No demostrado:** corrección general; las 279 operaciones sin ningún caso externo (283 sin caso oficial); las fórmulas del catálogo frente
 al motor; comportamiento en Windows; láminas de miles de longitudes de onda (pueden faltar modos y salen
 «discrepa»); frecuencias o velocidades de la luz negativas, que algunas operaciones aún no rechazan.
 

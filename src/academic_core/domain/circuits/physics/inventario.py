@@ -1094,7 +1094,7 @@ _SIMBOLOS_PRESENTACION_Y_SELLOS = {
     "sustituciones": "pasos",
     "evaluacion_expresiones": "evaluar",
     "unidades_declaradas": "unidad_por_nombre completar",
-    "modos_inversos": "vuelo_vertical paso_por_altura fusion_por_conduccion deriva_desde_material autoinduccion_desde_fem empuje_por_intensidad longitud_onda_desde_franja rendija_desde_minimo",
+    "modos_inversos": "vuelo_vertical paso_por_altura fusion_por_conduccion deriva_desde_material autoinduccion_desde_fem empuje_por_intensidad longitud_onda_desde_franja rendija_desde_minimo numero_cuantico_caja_1d",
     "validacion_openstax": "EJEMPLOS SIN_RESOLVER",
     "entradas_fisicas": "rechazar_no_fisicos",
     "corrector_procedimiento": "PasoCorregido CorreccionProcedimiento plantilla corregir_procedimiento",

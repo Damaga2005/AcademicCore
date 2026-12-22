@@ -9,6 +9,7 @@ de billar a altura h (punto dulce sin fricción h = 2R/5) y plano inclinado.
 from __future__ import annotations
 
 import math
+from fractions import Fraction
 from typing import Any
 
 from academic_core.domain.circuits.mathlab.trace import Trace
@@ -403,6 +404,27 @@ def rodadura_billar(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     }
 
 
+def _rodadura_plano_simbolica(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """a = k_a·g·sin(θ) y mu_s >= k_mu·tan(θ), con k_a y k_mu fijados solo por la forma del cuerpo."""
+    if any(entrada.get(k) is not None for k in ("M", "R", "theta", "theta_grados", "mu", "g")):
+        raise error("BAD_INPUT", "con «resultado_simbolico» no se dan M, R, theta, mu ni g")
+    tipo_cuerpo = _tipo(entrada, "tipo", C_PLANO)
+    c = Fraction(C_PLANO[tipo_cuerpo]).limit_denominator(100)  # I_CM = c·M·R²
+    k_a, k_mu = 1 / (1 + c), c / (1 + c)
+    a_txt, mu_txt = f"a = {k_a}·g·sin(θ)", f"mu_s >= {k_mu}·tan(θ)"
+    traza.add(kind="metodo", rule="solido_rigido.plano_inclinado.simbolico",
+              label=f"Rodadura sin deslizar, resultado simbólico ({tipo_cuerpo})",
+              before=f"I_CM = {c}·M·R²", after=f"{a_txt}; {mu_txt}",
+              why="M·g·sin θ − F_r = M·a y F_r·R = I_CM·a/R; no deslizar exige F_r <= mu_s·M·g·cos θ.")
+    # sustitución exacta en la ecuación del giro: F_r/(M g sin θ) = c·k_a
+    cuadra = 1 - k_a == c * k_a == k_mu
+    return {"valores": {"aceleracion_sobre_g_sen_theta": float(k_a), "mu_minimo_sobre_tan_theta": float(k_mu),
+                        "expresion_aceleracion": a_txt, "condicion_rozamiento": mu_txt},
+            "unidades": {"aceleracion_sobre_g_sen_theta": "1", "mu_minimo_sobre_tan_theta": "1"},
+            "sello": Seal(VERIFIED if cuadra else DISCREPANT, "newton_traslacion_y_giro", f"{a_txt}; {mu_txt}"),
+            "hipotesis": (("rodadura_pura", "supuesta"), ("cuerpo_simetrico_uniforme", "supuesta"))}
+
+
 def rodadura_plano_inclinado(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Descenso de cuerpo rodante por plano inclinado sin deslizar (UPC Ejemplo 2.e7).
 
@@ -411,7 +433,11 @@ def rodadura_plano_inclinado(entrada: dict[str, Any], traza: Trace) -> dict[str,
       F_r = (I_CM / (I_CM + M*R^2)) * M * g * sin(theta)
       Condición de rodadura pura: tan(theta) <= mu * (I_CM + M*R^2) / I_CM
     Para esfera maciza: I_CM = (2/5)*M*R^2 => a_CM = (5/7)*g*sin(theta), F_r = (2/7)*M*g*sin(theta), tan(theta_max) = 3.5*mu
+
+    Con ``resultado_simbolico`` (masa, radio y ángulo sin valor) devuelve los coeficientes y las expresiones.
     """
+    if entrada.get("resultado_simbolico") is True:
+        return _rodadura_plano_simbolica(entrada, traza)
     M = num(entrada, "M")
     R = num(entrada, "R")
     theta = angulo_rad(entrada, "theta", "theta_grados")

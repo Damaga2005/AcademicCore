@@ -37,8 +37,8 @@ def test_los_datos_de_relleno_no_cambian_lo_pedido(caso):
 
 def test_catalogo_sin_ids_repetidos_y_con_gaps_declarados():
     ids = [c[0] for c in EJEMPLOS]
-    assert len(ids) == len(set(ids)) == 47
-    assert len(SIN_RESOLVER) == 3 and all(motivo for _e, motivo in SIN_RESOLVER)
+    assert len(ids) == len(set(ids)) == 50
+    assert not SIN_RESOLVER
 
 
 @pytest.mark.parametrize("op, entrada", [
@@ -55,3 +55,29 @@ def test_planteamientos_inversos_imposibles_se_rechazan(op, entrada):
 
     with pytest.raises(AcademicCoreError):
         calcular({"operacion": op, "entrada": entrada})
+
+
+@pytest.mark.parametrize("op, entrada", [
+    ("rodadura_plano_inclinado", {"tipo": "aro_o_corteza", "resultado_simbolico": True, "M": 1.0}),
+    ("proceso_termodinamico", {"proceso": "isobaro", "n": 1.0, "T1": 300.0, "relacion_volumenes": 3.0}),
+    ("proceso_termodinamico", {"proceso": "isotermo", "n": 1.0, "T1": 300.0, "relacion_volumenes": 0.0}),
+    ("particula_caja_3d", {"masa_kg": 0.4, "longitud_x_m": 2.0, "rapidez_m_s": 0.5, "nx": 1}),
+])
+def test_los_modos_nuevos_rechazan_datos_incompatibles(op, entrada):
+    from academic_core.errors import AcademicCoreError
+
+    with pytest.raises(AcademicCoreError):
+        calcular({"operacion": op, "entrada": entrada})
+
+
+@pytest.mark.parametrize("tipo, k_a", [("esfera_maciza", 5 / 7), ("aro_o_corteza", 1 / 2), ("esfera_hueca", 3 / 5)])
+def test_el_resultado_simbolico_coincide_con_el_numerico(tipo, k_a):
+    """Contraste entre los dos caminos de la operación: a(θ) numérica = coeficiente·g·sin θ."""
+    import math
+
+    sim = calcular({"operacion": "rodadura_plano_inclinado",
+                    "entrada": {"tipo": tipo, "resultado_simbolico": True}}).valores
+    num = calcular({"operacion": "rodadura_plano_inclinado", "entrada": {
+        "tipo": tipo, "M": 2.0, "R": 0.3, "theta_grados": 20.0, "mu": 1.0, "g": 9.8}}).valores
+    assert sim["aceleracion_sobre_g_sen_theta"] == pytest.approx(k_a, rel=1e-12)
+    assert num["aceleracion_CM"] == pytest.approx(k_a * 9.8 * math.sin(math.radians(20.0)), rel=1e-9)

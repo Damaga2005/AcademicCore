@@ -170,3 +170,20 @@ def rendija_desde_minimo(entrada: dict[str, Any], traza: Trace) -> dict[str, Any
         {"ancho_rendija_a_m": a, "angulo_primer_minimo_deg": primero},
         {"ancho_rendija_a_m": "m", "angulo_primer_minimo_deg": "deg"},
         a * math.sin(ang) / m, lam, "difracción de Fraunhofer")
+
+
+def numero_cuantico_caja_1d(entrada: dict[str, Any], traza: Trace, hbar: float) -> dict[str, Any]:
+    """Caja 1D: número cuántico cuya energía es la cinética clásica de la partícula."""
+    if any(entrada.get(k) is not None for k in ("longitud_y_m", "longitud_z_m", "nx", "ny", "nz")):
+        raise error("BAD_INPUT", "con «rapidez_m_s» la caja es 1D: solo masa_kg, longitud_x_m y rapidez_m_s")
+    m, largo, v = num(entrada, "masa_kg"), num(entrada, "longitud_x_m"), num(entrada, "rapidez_m_s")
+    _positivos(masa_kg=m, longitud_x_m=largo, rapidez_m_s=v)
+    cinetica = m * v**2 / 2
+    e1 = (math.pi * hbar) ** 2 / (2 * m * largo**2)
+    n = math.sqrt(cinetica / e1)
+    return _resultado(
+        traza, "cuantica.caja_1d_numero_cuantico", "Número cuántico de una caja 1D a partir de la rapidez",
+        f"m={m} kg, L={largo} m, v={v} m/s", f"E1={e1:.4g} J, n={n:.4g}", r"\tfrac12 mv^2=n^2E_1,\quad E_1=\frac{\pi^2\hbar^2}{2mL^2}",
+        {"numero_cuantico_n": n, "energia_fundamental_J": e1, "energia_cinetica_J": cinetica},
+        {"numero_cuantico_n": "1", "energia_fundamental_J": "J", "energia_cinetica_J": "J"},
+        n**2 * e1, cinetica, "pozo infinito 1D; n estimado, no redondeado a entero")
