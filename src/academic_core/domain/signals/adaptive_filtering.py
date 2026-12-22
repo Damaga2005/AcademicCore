@@ -12,6 +12,7 @@ entrada que genera quien llama (semilla en origen).
 
 from __future__ import annotations
 
+from operator import mul
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
@@ -35,10 +36,6 @@ class AdaptiveFilterResult:
 def _regressor(x: Sequence[float], n: int, L: int) -> List[float]:
     """u[n] = [x[n], x[n-1], ..., x[n-L+1]] con ceros fuera de rango."""
     return [float(x[n - k]) if n - k >= 0 else 0.0 for k in range(L)]
-
-
-def _dot(a: Sequence[float], b: Sequence[float]) -> float:
-    return sum(float(u) * float(v) for u, v in zip(a, b))
 
 
 def lms_filter(
@@ -72,12 +69,12 @@ def lms_filter(
     snapshots: List[List[float]] = []
     for n in range(len(x)):
         u = _regressor(x, n, filter_len)
-        yv = _dot(w, u)
+        yv = sum(map(mul, w, u))
         e = float(d[n]) - yv
         y_out.append(yv)
         err.append(e)
         if algo == "nlms":
-            denom = _dot(u, u) + 1e-12
+            denom = sum(map(mul, u, u)) + 1e-12
             gain = step_size / denom
         else:
             gain = step_size
@@ -111,13 +108,13 @@ def rls_filter(
     err: List[float] = []
     for n in range(len(x)):
         u = _regressor(x, n, filter_len)
-        yv = _dot(w, u)
+        yv = sum(map(mul, w, u))
         e = float(d[n]) - yv
         y_out.append(yv)
         err.append(e)
         # k = P u / (lam + u^T P u)
-        Pu = [sum(P[i][j] * u[j] for j in range(L)) for i in range(L)]
-        denom = lam + _dot(u, Pu)
+        Pu = [sum(map(mul, row, u)) for row in P]
+        denom = lam + sum(map(mul, u, Pu))
         if denom <= 0:
             raise SignalsError(SignalsStatus.NUMERICAL_ERROR, "Denominador RLS no positivo")
         gain = [v / denom for v in Pu]
@@ -125,9 +122,7 @@ def rls_filter(
             w[i] += gain[i] * e
         # P = (P - k u^T P) / lam, simetrizada para evitar deriva numerica
         # (con olvido lambda<1 la asimetria se amplifica sin esta correccion).
-        for i in range(L):
-            for j in range(L):
-                P[i][j] = (P[i][j] - gain[i] * Pu[j]) / lam
+        P = [[(p - gi * q) / lam for p, q in zip(row, Pu)] for gi, row in zip(gain, P)]
         for i in range(L):
             for j in range(i + 1, L):
                 avg = 0.5 * (P[i][j] + P[j][i])
