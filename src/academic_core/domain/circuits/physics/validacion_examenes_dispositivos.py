@@ -30,4 +30,12 @@ CASOS: tuple = (
      {"ni_m3": 1e16, "eps_r": 11.9, "T_K": 300.0, "Nd_m3": 5e22, "Na_m3": 1e21, "V_aplicada_V": 0.0},
      (("Vbi_V", 0.696, "V", 2e-3), ("anchura_W_m", 0.967e-6, "m", 3e-3), ("Emax_V_m", 1.44e6, "V/m", 5e-3)),
      "14,4 kV/cm (el oficial lo da con signo negativo; el motor da el módulo)"),
+    ("D09", "UPC Dispositivos Electrónicos, entrega 1 resuelta, ejercicio 1", "cristalografia_reticular",
+     # h, k, l: el enunciado no los da y la densidad no depende de ellos (relleno, probado en los tests)
+     {"estructura": "fcc", "constante_red_m": 5.2e-10, "h": 1, "k": 1, "l": 1},
+     (("densidad_atomica_m3", 2.84e28, "m^-3", 3e-3),), "2,84e22 at/cm3"),
+    ("D10", "UPC Dispositivos Electrónicos, entrega 1 resuelta, ejercicio 4 (650 K)", _F,
+     {"temperatura_k": 650.0, "ni_m3": 3.55e21, "sin_transporte": True,
+      "nd_donantes_m3": 3e21, "na_aceptores_m3": 1e21},
+     (("concentracion_electrones_m3", 4.688e21, "m^-3", 2e-3),), "4,688e15 cm^-3"),
 )
