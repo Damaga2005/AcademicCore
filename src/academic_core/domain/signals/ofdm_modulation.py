@@ -25,12 +25,16 @@ from academic_core.domain.signals.errors import require_finite
 
 def _ifft_ortho(x: Sequence[complex]) -> List[complex]:
     n = len(x)
-    return [v * math.sqrt(n) for v in backend.ifft([complex(v) for v in x], n=n)]
+    values = backend.ifft([complex(v) for v in x], n=n)
+    scale = math.sqrt(n) if n else 0.0
+    return [v * scale for v in values]
 
 
 def _fft_ortho(x: Sequence[complex]) -> List[complex]:
     n = len(x)
-    return [v / math.sqrt(n) for v in backend.fft([complex(v) for v in x], n=n)]
+    values = backend.fft([complex(v) for v in x], n=n)
+    scale = math.sqrt(n) if n else 1.0
+    return [v / scale for v in values]
 
 
 def ofdm_modulate(symbols: Sequence[Sequence[complex]], cp_len: int) -> List[complex]:
@@ -248,6 +252,22 @@ def _nearest_point(value: complex, constellation: Sequence[Tuple[complex, Tuple[
     return constellation[distances.index(min(distances))]
 
 
+def _nearest_points(values: list, constellation) -> list:
+    """:func:`_nearest_point` of each value, with the distances of a whole OFDM symbol at once.
+
+    ``hypot`` of the parts is what ``abs`` of a complex computes; non-finite distances go one by one."""
+    if backend.has_numpy and values:
+        import numpy as np
+
+        points = np.array([point for point, _bits in constellation], dtype=complex)
+        received = np.array(values, dtype=complex)
+        with np.errstate(all="ignore"):
+            distances = np.hypot(received.real[:, None] - points.real, received.imag[:, None] - points.imag)
+        if np.isfinite(distances).all():
+            return [constellation[i] for i in distances.argmin(axis=1).tolist()]
+    return [_nearest_point(value, constellation) for value in values]
+
+
 @dataclass(frozen=True)
 class OfdmBerResult:
     ber: float
@@ -332,7 +352,9 @@ def simulate_ofdm_ber(
     for s_idx in range(n_symbols):
         paprs.append(papr_db(wave[s_idx * block:(s_idx + 1) * block]))
     received_wave = apply_multipath_channel(wave, taps)
-    noise = [complex(rng.gauss(0, math.sqrt(n0 / 2.0)), rng.gauss(0, math.sqrt(n0 / 2.0))) for _ in received_wave]
+    sigma = math.sqrt(n0 / 2.0)
+    gauss = rng.gauss
+    noise = [complex(gauss(0, sigma), gauss(0, sigma)) for _ in received_wave]
     cfo_est: Optional[float] = None
     if cfo_norm != 0.0:
         received_wave = apply_cfo(received_wave, cfo_norm)
@@ -353,6 +375,7 @@ def simulate_ofdm_ber(
     total_bits = 0
     total_symbols = 0
     pilot_values = [pilot_value] * len(pilot_positions)
+    labels = {point: bits for point, bits in reversed(constellation)}  # first label of each point
     for s_idx, recv_sym in enumerate(freq_symbols):
         if csi == "perfect":
             est_sym = equalize_symbol(recv_sym, H_true, n0, method="mmse")
@@ -363,15 +386,15 @@ def simulate_ofdm_ber(
             est_sym = list(recv_sym)
         else:
             raise SignalsError(SignalsStatus.INVALID, "csi debe ser 'perfect', 'pilot_ls' o 'none'")
-        for pos in info_positions_all[s_idx]:
-            total_symbols += 1
-            total_bits += bits_per_symbol
+        positions = info_positions_all[s_idx]
+        total_symbols += len(positions)
+        total_bits += bits_per_symbol * len(positions)
+        decided = _nearest_points([est_sym[pos] for pos in positions], constellation)
+        for pos, (dec_pt, dec_bits) in zip(positions, decided):
             true_pt = symbols[s_idx][pos]
-            dec_pt, dec_bits = _nearest_point(est_sym[pos], constellation)
-            if dec_pt != true_pt:
+            if dec_pt != true_pt:  # equal points carry equal labels: no bit errors
                 symbol_errors += 1
-            true_bits = next(bits for pt, bits in constellation if pt == true_pt)
-            bit_errors += sum(1 for a, b in zip(dec_bits, true_bits) if a != b)
+                bit_errors += sum(1 for a, b in zip(dec_bits, labels[true_pt]) if a != b)
     return OfdmBerResult(
         ber=bit_errors / total_bits if total_bits else 0.0,
         ser=symbol_errors / total_symbols if total_symbols else 0.0,

@@ -19,6 +19,7 @@ from operator import add, mul
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
+from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.stochastic_processes import symmetric_eigen_decomposition
 from academic_core.domain.signals.errors import require_finite
@@ -94,6 +95,29 @@ def idct_ii_2d(coeffs: Sequence[Sequence[float]]) -> List[List[float]]:
     cols_t = [idct_ii(col) for col in cols]
     rows = [[cols_t[c][i] for c in range(n)] for i in range(n)]
     return [idct_ii(row) for row in rows]
+
+
+def _idct_blocks(blocks: Sequence[Sequence[Sequence[float]]]) -> List[List[List[float]]]:
+    """``idct_ii_2d`` of a stack of 8x8 blocks on arrays: columns, then rows, each with the weights,
+    scale and left-to-right summation of :func:`idct_ii`. Callers pass finite coefficients."""
+    if not backend.has_numpy:
+        return [idct_ii_2d(block) for block in blocks]
+    import numpy as np
+
+    table = np.array(_dct_table(8))
+    scale = math.sqrt(2.0 / 8)
+    weights = np.ones(8)
+    weights[0] = 1.0 / math.sqrt(2.0)
+
+    def transform(values):  # inverse DCT along the last axis
+        weighted = values * weights
+        total = np.zeros(values.shape)
+        for k in range(8):
+            total += weighted[..., k:k + 1] * table[k]
+        return scale * total
+
+    columns = transform(np.array(blocks, dtype=float).swapaxes(1, 2)).swapaxes(1, 2)
+    return transform(columns).tolist()
 
 
 # ---------------------------------------------------------------------------

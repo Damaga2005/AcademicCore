@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from typing import List, Optional, Sequence, Tuple
 
 from academic_core.domain.signals.discrete_transforms import (
+    _idct_blocks,
     dct_ii,
     dct_ii_2d,
     idct_ii,
@@ -139,12 +140,12 @@ def _code_plane(plane: Sequence[Sequence[float]], table: Sequence[Sequence[int]]
         for bc in range(0, pc, 8):
             block = [[float(plane[min(br + i, rows_in - 1)][min(bc + j, cols_in - 1)]) for j in range(8)]
                      for i in range(8)]
-            q = quantize_block(dct_ii_2d(block), table)
-            qblocks.append(q)
-            back = idct_ii_2d([[q[i][j] * table[i][j] for j in range(8)] for i in range(8)])
-            for i in range(8):
-                for j in range(8):
-                    rec[br + i][bc + j] = back[i][j]
+            qblocks.append(quantize_block(dct_ii_2d(block), table))
+    deq = [[[q[i][j] * table[i][j] for j in range(8)] for i in range(8)] for q in qblocks]
+    corners = ((br, bc) for br in range(0, pr, 8) for bc in range(0, pc, 8))
+    for (br, bc), back in zip(corners, _idct_blocks(deq)):
+        for i in range(8):
+            rec[br + i][bc:bc + 8] = back[i]
     return qblocks, rec
 
 

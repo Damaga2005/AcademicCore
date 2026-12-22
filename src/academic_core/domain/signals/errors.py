@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import cmath
 import math
 
 from enum import Enum
@@ -45,6 +46,7 @@ _INF_HAS_MEANING = frozenset({"snr_db", "eb_n0_db", "max_twist_db", "twist_db", 
 
 
 _isfinite = math.isfinite
+_cisfinite = cmath.isfinite
 
 
 def _finite(value, allow_inf: bool, depth: int = 0) -> bool:
@@ -57,6 +59,9 @@ def _finite(value, allow_inf: bool, depth: int = 0) -> bool:
             cls = item.__class__
             if cls is float:
                 if not _isfinite(item) and not _finite(item, allow_inf):
+                    return False
+            elif cls is complex:
+                if not _cisfinite(item) and not _finite(item, allow_inf):
                     return False
             elif cls is not int and not _finite(item, allow_inf, depth + 1):
                 return False

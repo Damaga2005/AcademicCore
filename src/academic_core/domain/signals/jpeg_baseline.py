@@ -28,7 +28,7 @@ import struct
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Sequence, Tuple
 
-from academic_core.domain.signals.discrete_transforms import dct_ii_2d, idct_ii_2d
+from academic_core.domain.signals.discrete_transforms import _idct_blocks, dct_ii_2d, idct_ii_2d
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.errors import require_finite
 
@@ -94,6 +94,11 @@ def round_half_away(x: float) -> int:
     exactly 8 and quantizes 8/16 to 1).  ``x`` is therefore snapped to 9
     decimals first, so residue below 1e-9 cannot flip a tie.
     """
+    if x.__class__ is float and -1e6 < x < 1e6:
+        half_up = abs(x) + 0.5
+        # farther than 1e-6 from a tie, snapping to 9 decimals cannot change the integer
+        if 1e-6 < half_up % 1.0 < 1.0 - 1e-6:
+            return int(half_up) if x >= 0 else -int(half_up)
     if x.__class__ is not float or not _isfinite(x):  # the common case needs no guard
         require_finite("round_half_away", locals())
     x = round(float(x), 9)
@@ -148,6 +153,12 @@ def reconstruct_block(quantized: Sequence[Sequence[int]], table: Sequence[Sequen
     deq = [[quantized[i][j] * table[i][j] for j in range(8)] for i in range(8)]
     rec = idct_ii_2d(deq)
     return [[max(0, min(255, round_half_away(rec[i][j] + 128.0))) for j in range(8)] for i in range(8)]
+
+
+def _reconstruct_blocks(blocks, table) -> List[List[List[int]]]:
+    """:func:`reconstruct_block` of every block of a scan, with one inverse DCT on the whole stack."""
+    deq = [[[q * t for q, t in zip(row, steps)] for row, steps in zip(block, table)] for block in blocks]
+    return [[[max(0, min(255, round_half_away(v + 128.0))) for v in row] for row in rec] for rec in _idct_blocks(deq)]
 
 
 def entropy_code_block(quantized: Sequence[Sequence[int]], previous_dc: int,
@@ -214,24 +225,18 @@ def code_block(samples: Sequence[Sequence[int]], table: Sequence[Sequence[int]],
 
 class _BitWriter:
     def __init__(self) -> None:
-        self.out = bytearray()
-        self.acc = 0
-        self.n = 0
+        self.pending: List[str] = []
 
     def write(self, bits: str) -> None:
-        for b in bits:
-            self.acc = (self.acc << 1) | (b == "1")
-            self.n += 1
-            if self.n == 8:
-                self.out.append(self.acc)
-                if self.acc == 0xFF:
-                    self.out.append(0x00)  # byte stuffing (F.1.2.3)
-                self.acc, self.n = 0, 0
+        self.pending.append(bits)
 
     def flush(self) -> bytes:
-        if self.n:
-            self.write("1" * (8 - self.n))  # pad with 1-bits (F.1.2.3)
-        return bytes(self.out)
+        bits = "".join(self.pending)
+        bits += "1" * (-len(bits) % 8)  # pad with 1-bits (F.1.2.3)
+        if not bits:
+            return b""
+        packed = int(bits, 2).to_bytes(len(bits) // 8, "big")
+        return packed.replace(b"\xFF", b"\xFF\x00")  # byte stuffing (F.1.2.3)
 
 
 def _segment(marker: int, payload: bytes) -> bytes:
@@ -434,9 +439,8 @@ def decode_jpeg_gray(data: bytes) -> JpegDecodeResult:
             nat[ZIGZAG[i]] = zz[i]
         blocks.append([nat[r * 8:(r + 1) * 8] for r in range(8)])
     samples = [[0] * w for _ in range(h)]
-    for b, qb in enumerate(blocks):
+    for b, rec in enumerate(_reconstruct_blocks(blocks, table)):
         br, bc = divmod(b, bw)
-        rec = reconstruct_block(qb, table)
         for i in range(8):
             for j in range(8):
                 r, c = br * 8 + i, bc * 8 + j
