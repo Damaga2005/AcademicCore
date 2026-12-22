@@ -298,3 +298,25 @@ def test_varilla_punto_axial_exterior_no_es_cero():
     k = 1.0 / (4 * math.pi * 8.8541878128e-12)
     assert r.valores["Ex_total_V_m"] == pytest.approx(k * 1e-9 * (1.0 - 0.5), rel=1e-6)
     assert r.valores["potencial_V"] == pytest.approx(k * 1e-9 * math.log(2.0), rel=1e-6)
+
+
+def test_membrana_modo_31_usa_el_primer_cero_de_j3():
+    r = _calc("membrana_circular_modos", modo_angular=3, modo_radial=1)
+    z = r.valores["cero_de_bessel"]
+    j3 = sum(math.cos(3 * t - z * math.sin(t)) for t in ((i + 0.5) * math.pi / 2000 for i in range(2000))) / 2000
+    assert abs(j3) < 1e-4
+
+
+def test_numero_de_abbe():
+    r = _calc("aberracion_cromatica_lente", indice_azul=1.53, indice_rojo=1.51)
+    assert r.valores["numero_abbe"] == pytest.approx(0.52 / 0.02)
+
+
+def test_aberracion_esferica_tiende_a_cero_con_altura_pequena():
+    r = _calc("aberracion_esferica_lente", indice_n=1.5, focal_paraxial_m=0.1, radio_lente_m=0.02, altura_rayo_m=1e-4)
+    assert r.ok and abs(r.valores["aberracion_longitudinal_m"]) < 1e-6, r
+
+
+def test_contorno_normal_nula_se_rechaza_sin_reventar():
+    with pytest.raises(Exception, match="BAD_INPUT"):
+        _calc("verificacion_contorno_interfaz", normal=[0, 0, 0])
