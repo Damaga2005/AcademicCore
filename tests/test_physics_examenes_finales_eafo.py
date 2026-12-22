@@ -633,10 +633,13 @@ def test_final_2026_01_19_p2_radar_aeropuerto_sonda_pista():
             "delta_T_s": 360e-9,
             "theta1_deg": 45.0,
             "theta2_deg": 150.0,
+            "c_m_s": 3.0e8,
         },
     })
     assert res_radar.ok
     vr = res_radar.valores
+    assert math.isclose(vr["H_avio_m"], 252.017, rel_tol=1e-5)
+    assert math.isclose(vr["L_distancia_horitzontal_m"], 184.5, rel_tol=1e-3)
     # Sonda en pista: d = 16.1 cm en hielo con ROE_H = 4.5 dB -> nH = 1.68
     # Atenuación de 1.75 dB a 1.2 GHz -> tan(delta_H) = 0.059
     # En nieve ROE_N = 30 dB -> g_N = 33.32 S/m, skin depth delta_N = 2.52 mm

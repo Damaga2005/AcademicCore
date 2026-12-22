@@ -938,6 +938,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "theta1_deg": 45.0,
         "theta2_deg": 150.0,
         "delta_T_s": 360e-9,
+        "c_m_s": 3.0e8,
     },
 
     # Part 23: Análisis Espectral de Ondas Planas y Régimen Continuo CW (ETSETB - UPC Tema 2)

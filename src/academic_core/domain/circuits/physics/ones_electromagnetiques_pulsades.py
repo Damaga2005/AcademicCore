@@ -654,8 +654,10 @@ def triangulacio_radar_directe_i_reflexio_terra(entrada: dict[str, Any], traza: 
     theta2_deg = num(entrada, "theta2_deg")   # Ángulo antena T2
     dt_retard_s = num(entrada, "delta_T_s")   # 360 ns
 
-    if h_torre_m <= 0 or dt_retard_s <= 0:
-        raise error("BAD_INPUT", "Altura de la torre y retardo deben ser positivos")
+    c_m_s = num(entrada, "c_m_s")    # la fija el enunciado (convenio UPC: 3·10⁸ m/s)
+
+    if h_torre_m <= 0 or dt_retard_s <= 0 or c_m_s <= 0:
+        raise error("BAD_INPUT", "Altura de la torre, retardo y c deben ser positivos")
 
     # En el convenio oficial de P1.1.12 (ver resolución de examen pág 69):
     # theta1 = 45° respecto al horizonte -> sin(45°)
@@ -670,7 +672,7 @@ def triangulacio_radar_directe_i_reflexio_terra(entrada: dict[str, Any], traza: 
     if not (0.0 < ang1_rad < math.pi / 2 and 0.0 < ang2_rad < math.pi / 2):
         raise error("BAD_INPUT", "theta1 debe estar en (0°, 90°) y theta2 en (90°, 180°)")
 
-    c_dt = C_LIGHT * dt_retard_s
+    c_dt = c_m_s * dt_retard_s
 
     s1 = math.sin(ang1_rad)
     s2 = math.sin(ang2_rad)
@@ -698,7 +700,7 @@ def triangulacio_radar_directe_i_reflexio_terra(entrada: dict[str, Any], traza: 
         kind="metodo",
         rule="radar.triangulacio_multipath",
         label="Triangulación por multicamino directo y reflejado en el suelo",
-        before=f"H_T={h_torre_m} m, Delta_T={dt_retard_s*1e9:.1f} ns, ang1={theta1_deg}°, ang2={theta2_deg - 90.0}°",
+        before=f"H_T={h_torre_m} m, c={c_m_s:.9g} m/s, Delta_T={dt_retard_s*1e9:.1f} ns, ang1={theta1_deg}°, ang2={theta2_deg - 90.0}°",
         after=f"H_A={h_a:.3f} m, L_A={l_a:.3f} m, L_dir={l_directe:.2f} m, L_ref={l_reflectit:.2f} m",
         why="Inversión analítica de las trayectorias de Fermat para eco reflejado en el plano conductor del suelo.",
     )
