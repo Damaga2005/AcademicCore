@@ -243,3 +243,86 @@ def test_zero_window_and_nearly_singular_covariance():
     assert not covariance_properties([1.0, 1.0001]).is_positive_semidefinite
     rep = F.analyze_gibbs(WaveformPreset.SQUARE, f0=100.0, num_harmonics_K=5)
     assert (rep.measured_peak_time_sec * 100 * 1200) == pytest.approx(round(rep.measured_peak_time_sec * 120000), abs=1e-6)
+
+
+def test_grid_detection_rejects_incomplete_and_accepts_asymmetric_grids():
+    from academic_core.domain.signals.advanced_constellations import constellation_decision_boundaries as b
+
+    points = [("", i, q) for i in (0.0, 2.0, 4.0) for q in (1.0, 2.0)]
+    assert b(points)[0] == "grid" and b(points)[2] == [1.5]
+    incomplete = points[1:] + [points[1]]  # falta (0, 1) y (0, 2) está repetido
+    assert b(incomplete)[0] != "grid"
+
+
+def test_angle_without_numpy(monkeypatch):
+    from academic_core.domain.signals.backend import BackendAdapter
+
+    backend = BackendAdapter()
+    monkeypatch.setattr(type(backend), "has_numpy", False, raising=False)
+    monkeypatch.setattr(backend, "has_numpy", False, raising=False)
+    values = [2.0, -2.0, 1j, -1 - 1j]
+    assert list(backend.angle(values)) == pytest.approx([cmath.phase(v) for v in values])
+
+
+def test_sixteen_qam_simulation_uses_the_square_constellation():
+    from academic_core.domain.signals.channel_impairments import ChannelImpairments
+    from academic_core.domain.signals.monte_carlo_ber import simulate_monte_carlo_ber
+
+    out = simulate_monte_carlo_ber("16-QAM", ChannelImpairments(eb_n0_db=8.0), num_symbols=20000, seed=7)
+    q = 0.5 * math.erfc(math.sqrt(3 * 4 * 10 ** 0.8 / 15 / 2))
+    assert out.ber_emp == pytest.approx(0.75 * q, rel=0.08)
+
+
+def test_poles_and_zeros_at_the_origin_count():
+    from academic_core.domain.signals.transfer_function import TransferFunctionZ
+
+    h = TransferFunctionZ([1.0, 1.0], [1.0, -0.9, 0.2, 0.1])  # N = 3, M = 1: dos ceros en z = 0
+    assert sorted(z.real for z in h.zeros()) == pytest.approx([-1.0, 0.0, 0.0])
+
+
+def test_odd_length_centred_spectrum():
+    from academic_core.domain.signals.model import Axis, Signal, SignalKind
+    from academic_core.domain.signals.spectrum import compute_spectrum
+
+    x = Signal(kind=SignalKind.DIGITAL, axis=Axis(origin=0.0, step=1.0, count=5, unit="samples"),
+               values=(1.0, 2.0, 0.0, -1.0, 3.0), name="x")
+    res = compute_spectrum(x, shift_zero_to_center=True)
+    assert list(res.k_bins) == [-2, -1, 0, 1, 2]
+    assert list(res.values) == pytest.approx(list(np.fft.fftshift(np.fft.fft(x.values))))
+
+
+def test_noncausal_wiener_error_is_orthogonal_to_the_regressors():
+    from academic_core.domain.signals.wiener_filtering import design_wiener_noncausal
+
+    rng = np.random.default_rng(8)
+    x, d = rng.normal(size=14), rng.normal(size=14)
+    out = design_wiener_noncausal(list(x), list(d), 2)
+    xc, dc = x - x.mean(), d - d.mean()
+    X = np.array([[xc[t + k] for k in range(-2, 3)] for t in range(2, 12)])
+    assert np.array(out.coeffs) == pytest.approx(np.linalg.lstsq(X, dc[2:12], rcond=None)[0], rel=1e-8)
+
+
+def test_playback_holds_every_decimated_sample():
+    from academic_core.domain.signals.audio_synthesis import AcousticAliasingEngine as A
+
+    res = A.simulate_aliasing(f0=300.0, fs_decimated=1000, fs_nominal=8000, duration_s=0.5)
+    assert res.aliased_playback_samples[80] == pytest.approx(0.8 * math.sin(2 * math.pi * 300 * 0.010), abs=1e-9)
+
+
+def test_ldpc_success_flag_is_the_syndrome_of_the_returned_word():
+    import dataclasses
+    import random
+
+    from academic_core.domain.signals.ldpc_codes import LdpcCode, ldpc_decode_bp
+
+    H = [[1, 1, 0, 1, 0, 0], [0, 1, 1, 0, 1, 0], [1, 0, 1, 0, 0, 1]]
+    kwargs = {"H": H, "n": 6}
+    for f in dataclasses.fields(LdpcCode):
+        kwargs.setdefault(f.name, {"k": 3, "name": "c63", "G": [[1, 0, 0, 1, 0, 1]]}.get(f.name))
+    rng = random.Random(1)
+    flags = set()
+    for _ in range(400):
+        word, _it, ok = ldpc_decode_bp(LdpcCode(**kwargs), [rng.uniform(-4, 4) for _ in range(6)], max_iterations=1)
+        assert ok == all(sum(h * b for h, b in zip(row, word)) % 2 == 0 for row in H)
+        flags.add(ok)
+    assert flags == {True, False}
