@@ -109,7 +109,7 @@ def test_digital_logic_circuit_selector_lives_in_configuration(win):
     assert isinstance(panel, Panel) and panel.title_label.text() == "Configuración"
     assert lp.context_label.parent() is panel
     assert isinstance(lp.tabs, Tabs)
-    assert [lp.tabs.tabText(i) for i in range(lp.tabs.count())] == ["Captura", "Editor de circuito", "Tabla de verdad", "Álgebra", "Karnaugh y síntesis", "Comprobación", "Paso a paso", "Calculadoras", "Secuencial", "Importar / Exportar", "Desde imagen", "Ejercicios y proyectos"]
+    assert [lp.tabs.tabText(i) for i in range(lp.tabs.count())] == ["Captura", "Editor de circuito", "Tabla de verdad", "Álgebra", "Karnaugh y síntesis", "Comprobación", "Paso a paso", "Calculadoras", "Secuencial", "Importar / Exportar", "Desde imagen", "Ejercicios y proyectos", "Avanzado (DL-14…22)", "Placa DE2"]
 
 
 def test_digital_logic_synthesis_opens_in_the_circuit_editor(win, qapp):

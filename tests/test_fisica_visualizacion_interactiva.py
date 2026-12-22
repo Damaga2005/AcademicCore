@@ -107,10 +107,11 @@ def test_animacion_y_paneles_coordinados(qtbot):
     panel.slider_anim.setValue(0)
     panel._alternar_reproduccion()
     assert panel._timer_anim.isActive()
-    assert "Pausar" in panel.btn_reproducir.text()
+    assert panel.btn_reproducir.text() == "Pausar" and not panel.btn_reproducir.icon().isNull()
     qtbot.wait(300)
     assert panel.slider_anim.value() > 0
     panel._alternar_reproduccion()
     assert not panel._timer_anim.isActive()
-    assert "Reproducir" in panel.btn_reproducir.text()
+    assert panel.btn_reproducir.text() == "Reproducir"  # sin «▶»: el icono va aparte (D17)
+    assert not panel.btn_reproducir.icon().isNull()
     panel.deleteLater()

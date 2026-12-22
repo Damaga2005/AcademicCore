@@ -1488,7 +1488,7 @@ class PhysicsLabPanel(QWidget):
         self.shortcut_calc = QShortcut(QKeySequence("Ctrl+Return"), self)
         self.shortcut_calc.activated.connect(self.ejecutar_calculo)
         # -- Panel «Configuración»: Dominio y Operación apilados, etiqueta encima (spec §8.1, D15, D8) --
-        from academic_core.ui.workspace import PageHeader, Panel, Tabs
+        from academic_core.ui.workspace import PageHeader, Panel, Tabs, button_icon
         configuracion = Panel("Configuración")
         for texto, combo in (("Dominio", self.bloque_combo), ("Operación", self.op_combo)):
             etiqueta = QLabel(texto)
@@ -1545,7 +1545,7 @@ class PhysicsLabPanel(QWidget):
         self._timer_anim.setInterval(60)
         self._timer_anim.timeout.connect(self._avanzar_animacion)
         fila_anim = QHBoxLayout()
-        self.btn_reproducir = QPushButton("▶ Reproducir")
+        self.btn_reproducir = button_icon(QPushButton("Reproducir"), "play")
         self.btn_reproducir.setToolTip("Reproduce/pausa la animación temporal de la gráfica")
         self.btn_reproducir.clicked.connect(self._alternar_reproduccion)
         self.btn_paso_anim = QPushButton("Paso →")
@@ -2238,7 +2238,7 @@ class PhysicsLabPanel(QWidget):
                 "este resultado no incluye visualización de incertidumbre/residuos")
             self._timer_anim.stop()
             self.lbl_lectura.setText("sin gráfica temporal")
-            self.btn_reproducir.setText("▶ Reproducir")
+            self._boton_animacion(False)
             self.lbl_grafica_desc.setText("este resultado no tiene gráfica")
     def _mostrar_resultado(self, res: ResultadoFisica) -> None:
         # 1. Actualizar sello de verificación
@@ -2404,15 +2404,20 @@ class PhysicsLabPanel(QWidget):
             f"(fotograma {idx + 1}/{len(self._fotogramas)})"
         )
 
+    def _boton_animacion(self, en_marcha: bool) -> None:
+        from academic_core.ui.workspace import button_icon
+        self.btn_reproducir.setText("Pausar" if en_marcha else "Reproducir")
+        button_icon(self.btn_reproducir, "square" if en_marcha else "play")
+
     def _alternar_reproduccion(self) -> None:
         if self._timer_anim.isActive():
             self._timer_anim.stop()
-            self.btn_reproducir.setText("▶ Reproducir")
+            self._boton_animacion(False)
             return
         if self.slider_anim.value() >= 100:
             self.slider_anim.setValue(0)
         self._timer_anim.start()
-        self.btn_reproducir.setText("⏸ Pausar")
+        self._boton_animacion(True)
 
     def _avanzar_animacion(self) -> None:
         valor = self.slider_anim.value() + 2
