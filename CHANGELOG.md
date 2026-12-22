@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-22 — PhysicsLab: corrector, datos sin signo, trazabilidad y bucles
+
+- El corrector saca las igualdades de frases sencillas, comprueba las cuentas de un método propio y contrasta con el enunciado una lista cerrada de hipótesis (rozamiento, amortiguamiento, tipo de choque, proceso termodinámico).
+- Se rechazan en negativo las masas, longitudes, temperaturas absolutas y demás magnitudes sin signo, clave por clave.
+- La trazabilidad de la interfaz abre cada archivo exportado y añade la matriz por las 36 áreas.
+- El paso a paso desarrolla hasta tres vueltas de cada bucle (`PHYSICS_LAB.md` §9.437).
+
 ## 2026-12-22 — PhysicsLab: nombres y dibujos
 
 - Las 332 operaciones tienen nombre en castellano.

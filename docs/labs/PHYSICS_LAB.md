@@ -4512,3 +4512,19 @@ recuentos y proporciones en los casos corregidos y en parte de los nuevos.
 **No comprobado:** la revisión la hizo quien generó los dibujos, no una persona independiente; las comprobaciones
 automáticas cubren unas decenas de operaciones, no las 332; solo se miró el ejemplo de cada una (otros modos y
 otros signos pueden tener errores); no se probó en Windows ni en pantalla real.
+
+### 9.437 Corrector, datos sin signo, trazabilidad y bucles (2026-12-22)
+
+**Corrector.** Tres añadidos, todos deterministas y sin IA:
+
+- Frases (`correccion_prosa.py`): de «como el gas es ideal, QH = … J» o «η vale 0,5» se saca la igualdad. Solo si el nombre es una magnitud del problema (o el último de una frase de tres palabras o más antes del «=»); una frase negada no se toma.
+- Otro método: un paso con una magnitud que el motor no calcula se comprueba como cuenta (marca «≡») y su valor sirve para las líneas siguientes. No se juzga si ese paso es físicamente el que toca. Solo se marca mal cuando la cuenta es de números puros; con nombres que no cuadran queda sin evaluar.
+- Hipótesis (`correccion_hipotesis.py`), lista cerrada: con o sin rozamiento, sin amortiguamiento, choque elástico o inelástico y energía cinética, proceso isotermo, isobaro, isocoro o adiabático, y «no relativista». Si los datos no lo deciden, se dice que no se comprueba. Una frase fuera de la lista no se evalúa.
+
+Banco de respuestas: ninguna respuesta correcta de `physics_corrector_banco.py` marcada como mal (2.434 de esas), y los 14 estilos de escritura reconocidos en 260 operaciones. Ese banco no prueba frases ni hipótesis: esas solo tienen los casos de `test_fisica_correccion_escrita.py`.
+
+**Datos sin signo** (`entradas_fisicas.py`). Clasificación por clave, con excepciones por operación cuando la misma letra significa otra cosa. Quedan fuera a propósito cargas, corrientes, campos, posiciones, velocidades, temperaturas que pueden venir en °C, incrementos, radios de curvatura, índices, permitividades y la altura del taco sobre el centro de la bola. La clasificación es de criterio y solo cubre las claves que aparecen en los ejemplos.
+
+**Trazabilidad de la interfaz.** `tools/physics_trazabilidad_ui.py` exporta el dibujo de las 332 (SVG, PDF, PNG) y las 23 gráficas (SVG, PDF, PNG, CSV, informe) y comprueba que cada archivo se abre y no está vacío; no mira su aspecto. La matriz por áreas usa `areas.py`: la asignación operación → área es nuestra, a partir del PHY-ID. Diez operaciones (experimentación, cómputo, fabricación, fotónica) no caben en las 36. Las áreas Maxwell y potenciales, Segundo principio, Ciclos y Partículas no tienen ninguna operación con caso oficial.
+
+**Bucles.** El paso a paso desarrolla las tres primeras vueltas de cada asignación de un bucle, numeradas, con un máximo de 24 pasos añadidos. Las demás vueltas, incluida la última, no se escriben.

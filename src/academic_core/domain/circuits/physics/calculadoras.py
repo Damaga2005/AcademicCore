@@ -565,7 +565,7 @@ def calcular(peticion: PeticionFisica | dict[str, Any]) -> ResultadoFisica:
     traza = Trace(level=peticion_obj.nivel_detalle)
 
     entrada_si = normalizar_entradas(peticion_obj.entrada)
-    rechazar_no_fisicos(entrada_si)
+    rechazar_no_fisicos(entrada_si, op)
     res = _ejecutar(op, fn, entrada_si, traza)
     # el tipo de solución dice cómo se resolvió, no si hubo segundo camino: sale del sello original
     veredicto_original = str(res["sello"].verdict).lower() if res.get("sello") is not None else ""

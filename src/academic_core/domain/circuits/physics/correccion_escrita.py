@@ -2,7 +2,8 @@
 """Corrige la resolución que escribe el alumno, línea a línea y sobre su propio texto.
 
 La referencia son los pasos que ejecuta el motor. Cada línea queda como correcta, mal (con la causa
-si se puede reproducir), arrastre de un error anterior o no evaluada; nunca se adivina.
+si se puede reproducir), arrastre de un error anterior, cuenta propia (bien operada, pero de una
+magnitud que el motor no calcula: es lo que permite seguir otro método) o no evaluada; nunca se adivina.
 """
 
 from __future__ import annotations
@@ -15,6 +16,8 @@ from typing import Any
 
 from academic_core.domain.circuits.physics import correccion_causas as causas
 from academic_core.domain.circuits.physics import correccion_formato as formato
+from academic_core.domain.circuits.physics import correccion_hipotesis as hipotesis
+from academic_core.domain.circuits.physics import correccion_prosa as prosa
 from academic_core.domain.circuits.physics import correccion_lectura as lectura
 from academic_core.domain.circuits.physics import correccion_resultados as resultados_
 from academic_core.domain.circuits.physics import correccion_sustitucion as sustitucion
@@ -32,7 +35,7 @@ MAX_PLANTILLA = 30
 #: diferencia relativa que se atribuye a redondeo
 REDONDEO = 0.02
 
-BIEN, MAL, ARRASTRE, SIN_EVALUAR = "✓", "✗", "~", "?"
+BIEN, MAL, ARRASTRE, SIN_EVALUAR, CUENTA = "✓", "✗", "~", "?", "≡"
 
 
 @dataclass(frozen=True)
@@ -347,6 +350,48 @@ def _desplegar(escritas: list[str], por_nombre: dict[str, Any]) -> list[tuple[st
     return salida
 
 
+def _cuenta_propia(ctx: _Contexto, leida: lectura.LineaLeida, alumno: float) -> LineaCorregida | None:
+    """Un paso de un método del alumno: se comprueba la operación y se recuerda el valor."""
+    for expresion in reversed(leida.expresiones):
+        partes = lectura.piezas(expresion)
+        if not partes or not any(x in "+-*/^(" or x in ("sqrt", "ln", "log", "exp") for x in partes[1:]):
+            continue
+        suyo = ctx.evaluar_texto(expresion)
+        if suyo is None:
+            continue
+        if _cuadra(suyo, alumno, REDONDEO):
+            ctx.propios[leida.nombre] = alumno
+            return LineaCorregida(leida.original, CUENTA, f"La cuenta está bien. «{leida.nombre}» no es una "
+                                  "magnitud que calcule el motor: no juzgo si es la que toca.")
+        if not any(x[0].isalpha() and x not in ("sqrt", "ln", "log", "exp", "pi") for x in partes):
+            return LineaCorregida(leida.original, MAL, f"Error de cálculo: eso da {_numero(suyo)}, no "
+                                  f"{_numero(alumno)}.", _senalar(leida.original, ()))
+    return None
+
+
+def _desde_prosa(ctx: _Contexto, escritas: list[tuple[str, str]], conocidos: list[str]) -> list[tuple[str, str]]:
+    """Las líneas que no son una igualdad legible se cambian por las igualdades que lleven dentro."""
+    def es_magnitud(nombre: str) -> bool:
+        return bool(_buscar_nombre(lectura.normalizar_nombre(nombre), conocidos))
+
+    def legible(candidata: str) -> bool:
+        leida = lectura.leer_linea(candidata)
+        return leida is not None and (leida.valor is not None
+                                      or ctx.evaluar_texto(leida.expresiones[-1]) is not None
+                                      or bool(lectura.piezas(leida.expresiones[-1])))
+
+    salida = []
+    for escrita, componente in escritas:
+        leida = lectura.leer_linea(componente)
+        entera = leida is not None and (leida.valor is not None
+                                        or ctx.evaluar_texto(leida.expresiones[-1]) is not None)
+        # «primero calculo x = …»: tres palabras o más a la izquierda son una frase, no un nombre
+        entera = entera and (es_magnitud(leida.nombre) or len(componente.split("=")[0].split()) < 3)
+        dentro = [] if entera else prosa.igualdades(componente, es_magnitud, legible)
+        salida += [(c, c) for c in dentro] if dentro else [(escrita, componente)]
+    return salida
+
+
 def corregir_texto(operacion: str, entrada: dict[str, Any], texto: str,
                    tolerancia_relativa: float = 1e-3) -> CorreccionEscrita:
     tol = float(tolerancia_relativa)
@@ -367,7 +412,24 @@ def corregir_texto(operacion: str, entrada: dict[str, Any], texto: str,
                if isinstance(v, (int, float)) and not isinstance(v, bool)]
     lineas: list[LineaCorregida] = []
     vistos: list[tuple[str, float]] = []
+    lineas_de_hipotesis: dict[int, LineaCorregida] = {}
+    conocidos = [*por_nombre, *ctx.internos]
+    pendientes: list[tuple[str, str]] = []
     for escrita, componente in _desplegar(escritas, por_nombre):
+        juicio = hipotesis.juzgar(componente, operacion, dict(resultado.entrada))
+        if juicio is not None:
+            veredicto, comentario, trozo = juicio
+            marca = SIN_EVALUAR if veredicto is None else BIEN if veredicto else MAL
+            pendientes.append((escrita.strip(), "\0"))
+            lineas_de_hipotesis[len(pendientes) - 1] = LineaCorregida(
+                escrita.strip(), marca, comentario, _senalar(escrita.strip(), (trozo,)))
+            if "=" not in componente:
+                continue
+        pendientes += _desde_prosa(ctx, [(escrita, componente)], conocidos)
+    for indice, (escrita, componente) in enumerate(pendientes):
+        if componente == "\0":
+            lineas.append(lineas_de_hipotesis[indice])
+            continue
         leida = lectura.leer_linea(componente)
         if leida is None:
             lineas.append(LineaCorregida(escrita.strip(), SIN_EVALUAR,
@@ -381,7 +443,9 @@ def corregir_texto(operacion: str, entrada: dict[str, Any], texto: str,
             continue
         candidatos = _buscar_nombre(leida.nombre, list(por_nombre))
         if not candidatos:
-            lineas.append(_dato(ctx, leida, alumno, tol))
+            es_dato = _buscar_nombre(leida.nombre, list(ctx.internos))
+            propia = None if es_dato else _cuenta_propia(ctx, leida, alumno)
+            lineas.append(propia or _dato(ctx, leida, alumno, tol))
             continue
         # el motor puede calcular lo mismo en varios pasos: vale cualquiera, se explica el último
         pasos = [p for c in candidatos for p in por_nombre[c]]
@@ -440,7 +504,7 @@ def _cerrar(lineas: list[LineaCorregida], referencia: list[dict[str, Any]], resu
             vistos: list[tuple[str, float]]) -> CorreccionEscrita:
     faltan = [simbolos.texto(nombre) for nombre, clave, valor in _por_presentar(referencia, resultado)
               if not any(n in (nombre, clave) or _cuadra(abs(v), abs(valor), 1e-9) for n, v in vistos)]
-    cuenta = {m: sum(li.marca == m for li in lineas) for m in (BIEN, MAL, ARRASTRE, SIN_EVALUAR)}
+    cuenta = {m: sum(li.marca == m for li in lineas) for m in (BIEN, MAL, ARRASTRE, SIN_EVALUAR, CUENTA)}
     primer = next((n for n, li in enumerate(lineas, 1) if li.marca == MAL), None)
     if not cuenta[BIEN] + cuenta[MAL] + cuenta[ARRASTRE]:
         veredicto = "sin evaluar"
@@ -451,7 +515,8 @@ def _cerrar(lineas: list[LineaCorregida], referencia: list[dict[str, Any]], resu
     else:
         veredicto = "incorrecto"
     partes = [f"{cuenta[BIEN]} bien, {cuenta[MAL]} mal, {cuenta[ARRASTRE]} arrastradas, "
-              f"{cuenta[SIN_EVALUAR]} sin evaluar."]
+              f"{cuenta[SIN_EVALUAR]} sin evaluar."
+              + (f" {cuenta[CUENTA]} cuentas tuyas bien operadas." if cuenta[CUENTA] else "")]
     if primer:
         partes.append(f"El primer error tuyo está en la línea {primer}.")
     if faltan:

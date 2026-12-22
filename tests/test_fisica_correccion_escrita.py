@@ -166,3 +166,44 @@ def test_los_resultados_que_no_son_un_numero_suelto_tambien_tienen_plantilla(op)
 def test_usar_grados_celsius_en_vez_de_kelvin_se_explica(linea):
     li = _corrige(linea).lineas[0]
     assert li.marca == C.MAL and "kelvin" in li.comentario
+
+
+# --- frases, otro método e hipótesis ---
+
+
+@pytest.mark.parametrize("texto, marcas", [
+    ("Como el gas es ideal, QH = n R TH ln 2 = 3458 J, que es el calor absorbido.", [C.BIEN]),
+    ("El rendimiento eta vale 0,5. La QC es de -1728,9 J", [C.BIEN, C.BIEN]),
+    ("eta no es 0,3 ni nada parecido", [C.SIN_EVALUAR]),
+    ("Cojo el gas y lo comprimo mucho.", [C.SIN_EVALUAR]),
+])
+def test_solo_se_evalua_lo_que_la_frase_afirma(texto, marcas):
+    assert [li.marca for li in _corrige(texto).lineas] == marcas
+
+
+def test_un_paso_de_otro_metodo_se_comprueba_y_se_recuerda():
+    r = _corrige("Primero calculo x = n*R*TH = 4988,4\nQH = x*ln(2) = 3457,7 J")
+    assert [li.marca for li in r.lineas] == [C.CUENTA, C.BIEN]
+
+
+def test_una_cuenta_de_numeros_mal_hecha_se_marca():
+    assert _corrige("x = 2*3 = 7").lineas[0].marca == C.MAL
+
+
+@pytest.mark.parametrize("op, texto, marca", [
+    ("rodadura_plano_inclinado", "No hay rozamiento en el plano.", C.MAL),
+    ("rodadura_plano_inclinado", "Hay rozamiento", C.BIEN),
+    ("calculadora_sistemes_particules_colisions_general", "Se conserva la energía cinética", C.MAL),
+    ("colision_dos_cuerpos_1d", "Choque inelástico", C.MAL),
+    ("colision_dos_cuerpos_1d", "La colisión es elástica", C.BIEN),
+    ("proceso_termodinamico", "El proceso es adiabático", C.MAL),
+    ("proceso_termodinamico", "Temperatura constante", C.BIEN),
+    ("ciclo_carnot", "Sin rozamiento", C.SIN_EVALUAR),
+])
+def test_la_hipotesis_se_juzga_con_los_datos(op, texto, marca):
+    assert _corrige(texto, op).lineas[0].marca == marca
+
+
+def test_una_hipotesis_falsa_no_tapa_la_cuenta_de_la_misma_linea():
+    r = _corrige("Proceso adiabático: n = 1", "proceso_termodinamico")
+    assert r.lineas[0].marca == C.MAL and len(r.lineas) >= 1

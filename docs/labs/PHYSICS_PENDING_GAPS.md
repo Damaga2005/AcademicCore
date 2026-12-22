@@ -11,15 +11,15 @@
 | Punto | Estado hoy |
 |---|---|
 | PHY-GAP-01 datos espectroscópicos | **Bloqueado por fuente/datos**: sin cambios; no se han añadido coeficientes |
-| PHY-GAP-02 trazabilidad UI/visualización | **Parcial**: recorrido automático de las 332 por el panel (`PHYSICS_TRAZABILIDAD_UI.md`); todas las magnitudes numéricas de los ejemplos tienen unidad o la indicación «según los datos/el campo»; sin revisión visual humana, ni exportación, ni matriz por las 36 áreas |
+| PHY-GAP-02 trazabilidad UI/visualización | **Parcial**: recorrido automático de las 332 por el panel, con sus exportaciones abiertas una a una y matriz por las 36 áreas (`PHYSICS_TRAZABILIDAD_UI.md`, §9.437); sin revisión visual humana, y la matriz no dice que cada área esté completa |
 | PHY-GAP-03 diagramas | **Parcial**: 332 de 332 con dibujo sobre su ejemplo, 332 con mapa del cálculo (§9.427) y 307 con «Cómo varía» (§9.428); revisados en imagen y con comprobaciones automáticas de física para una parte (§9.436); sin revisión de una persona ni comprobación de cada modo de cada operación |
-| PHY-GAP-04 corrector de procedimientos | **Parcial**: corrige sobre el texto del alumno y da la causa cuando la puede reproducir (§9.420); no prosa, métodos alternativos ni hipótesis físicas |
+| PHY-GAP-04 corrector de procedimientos | **Parcial**: corrige sobre el texto del alumno (§9.420) y, desde §9.437, saca igualdades de frases sencillas, comprueba pasos de otro método y juzga una lista cerrada de hipótesis; no entiende razonamientos ni juzga si un paso propio es el que toca |
 | PHY-GAP-05 validación externa | **Parcial**: 76 comprobaciones independientes nuevas; 249 casos (112 de OpenStax, §9.434); 230 operaciones sin ninguno; los 3 ejemplos antes sin soporte ya resueltos |
-| Sustituciones intermedias en el paso a paso | **Cubierto en los 332 ejemplos** con sustituciones tomadas del cálculo; de los bucles solo la primera vuelta |
+| Sustituciones intermedias en el paso a paso | **Cubierto en los 332 ejemplos** con sustituciones tomadas del cálculo; de los bucles, las tres primeras vueltas (§9.437) |
 | Presentación del paso a paso y LaTeX (§9.412–§9.417) | **Parcial**: sin probar en Windows ni con pantalla real; con paso a paso, mediana 0,90 ms (`PHYSICS_TIEMPOS.md`) |
 | Rendimiento (§9.432) | Cálculo por debajo de 1 ms en 327 de 332; siguen por encima los operadores de Maxwell (álgebra simbólica de MathLab), Navier-Stokes, las dos simulaciones de calor y el periodo por cuadratura |
-| Pruebas (§9.433) | 3.116 tests de física en verde en local; sin CI ni Windows |
-| Entradas no físicas (negativas) | **Parcial**: se rechazan las magnitudes de la lista cerrada; el resto no |
+| Pruebas (§9.437) | 3.911 tests de física en verde en local; sin CI ni Windows |
+| Entradas no físicas (negativas) | **Parcial**: clasificadas clave por clave las de los 332 ejemplos (§9.437); no se comprueban los datos que no salen en los ejemplos ni límites distintos del signo |
 
 ## 1. Estado que sí está acreditado
 

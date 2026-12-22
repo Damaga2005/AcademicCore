@@ -15,7 +15,8 @@ from academic_core.ui import theme
 
 #: token del tema de cada marca (claro y oscuro)
 _TOKEN = {corrector.BIEN: "success_ink", corrector.MAL: "error_ink", corrector.ARRASTRE: "warning_ink",
-          corrector.SIN_EVALUAR: "secondary"}
+          corrector.SIN_EVALUAR: "secondary",
+          corrector.CUENTA: "secondary"}
 
 
 def _linea_html(numero: int, linea: corrector.LineaCorregida) -> str:
