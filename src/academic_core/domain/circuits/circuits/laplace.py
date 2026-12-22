@@ -587,8 +587,11 @@ class Termino:
                 if w2 > 0:
                     cc, ss = decimal_cos(wt, ctx), decimal_sin(wt, ctx)
                 else:
-                    ep, em = wt.exp(), (-wt).exp()
-                    cc, ss = (ep + em) / 2, (ep - em) / 2
+                    # los dos exponentes se suman antes de la exponencial: con polos muy
+                    # separados e^(wt) desborda aunque el producto sea pequeño
+                    pt = td ** int(pot) if pot else 1
+                    ep, em = (d(sig) * td + wt).exp(), (d(sig) * td - wt).exp()
+                    att, cc, ss = pt, (ep + em) / 2, (ep - em) / 2
                 return att * (d(k_cos) * cc + ctx.divide(d(k_sin), w) * ss)
         raise EntradaInvalida(f"término {self.kind!r}")
 

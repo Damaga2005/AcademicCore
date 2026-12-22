@@ -834,6 +834,12 @@ def _linea(s: str, c: Circuit, inf: InformeSpice, subs: dict, original: str = ""
         toks = [ref] + toks[1:]
     if letra not in "RCLVIEGFHQMJDOTK":
         raise EntradaInvalida(f"elemento {toks[0]!r} fuera de B.6")
+    if letra == "O" and len(toks) == 4:
+        # sintaxis propia (CI-3): «O1 n+ n− salida», tres nodos y sin modelo, es el op-amp
+        # ideal. No choca con SPICE: allí la O lleva cuatro nodos y un .MODEL LTRA.
+        c.add(Component(ref, "O", None, {"+": toks[1], "-": toks[2], "o": toks[3]}))
+        inf.avisos.append(f"{ref}: op-amp ideal (sintaxis de este laboratorio: O n+ n− salida)")
+        return
     if letra in ("R", "C", "L") and len(toks) >= 4:
         unidad = {"R": "ohm", "C": "F", "L": "H"}[letra]
         _aviso_m(toks[3], ref, letra, inf)
@@ -927,7 +933,14 @@ def _fuente(toks: list, c: Circuit, inf: InformeSpice) -> None:
             fin = up.find(")", m.start())
             tran = (w, up[m.start():fin + 1 if fin >= 0 else len(up)])
             break
+    if dc is None and ac is not None:
+        # «V1 a 0 5 AC 1»: el valor pelado de delante es la continua
+        try:
+            dc = _valor_spice(toks[3], unidad)
+        except EntradaInvalida:
+            pass
     valor = dc if dc is not None else (ac[0] if ac else None)
+    solo_ac = dc is None and ac is not None and tran is None
     if valor is None and not any(
             k in up for k in ("DC", "AC", "SIN", "PULSE", "PWL", "EXP",
                               "SFFM", "AM")):
@@ -949,6 +962,10 @@ def _fuente(toks: list, c: Circuit, inf: InformeSpice) -> None:
         valor = _Q(-valor.value, valor.unit)
         inf.avisos.append(f"{ref}: signo I negado (convenio SPICE→canónico)")
     comp = Component(ref, letra, valor, {"+": toks[1], "-": toks[2]})
+    if solo_ac:
+        # en SPICE vale 0 V de continua (CI-4). `value` sigue siendo la amplitud porque los
+        # análisis en alterna la leen de ahí; quien resuelva en continua mira esta marca
+        comp.metadata["solo_ac"] = True
     if ac is not None:
         # claves del motor de pequeña señal (`ac/small_signal.py`): magnitud y
         # fase por separado (antes «ac» = "1 0", que ese motor no sabe leer)
