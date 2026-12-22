@@ -1,6 +1,6 @@
 # Catálogo de Exámenes Oficiales de Física (UPC 2018–2026): Mecánica, Termodinámica y Electromagnetismo
 
-> **Actualización 2026-12-22** (detalle en `PHYSICS_LAB.md` §9.409): el registro tiene 332 operaciones; las cifras de 149, 198 y 309 de este catálogo son históricas. No se han añadido casos oficiales: la validación ejecutable pasa de 46 a 108 casos con ejemplos de OpenStax (no son exámenes UPC).
+> **Actualización 2026-12-22** (detalle en `PHYSICS_LAB.md` §9.409): el registro tiene 332 operaciones; las cifras de 149, 198 y 309 de este catálogo son históricas. No se han añadido casos de exámenes UPC: la validación ejecutable pasa de 46 a 108 casos (102 marcados como oficiales, 2 analíticos, 4 experimentales) con ejemplos publicados de OpenStax.
 
 Estado: **catálogo de fuentes; NO certifica el laboratorio** (revisado el 2026-12-08 y reverificado el 2026-12-11 en local: `audita_laboratorio_fisica()` comprueba 309/309 operaciones con sus muestras canónicas, sin comparar respuestas oficiales (esa comparación vive en la matriz de validación externa: 46 casos coincidentes, §9.80 de `PHYSICS_LAB.md`); véase §5) · Ámbito: **Física General, Electromagnetismo y Sistemas Fotónicos (GREELEC / ETSETB - UPC)** · Fecha: **Octubre 2026** · Repositorio: `AcademicCore` (`src/academic_core/domain/circuits/physics`).
 
@@ -580,7 +580,7 @@ La UI de AcademicCore y los generadores de artefactos visuales deben cumplir los
 
 ## 5. Auditoría de muestras de las calculadoras (no es certificación)
 
-> **Revisión del 2026-12-15 (vigente, §9.407).** `audita_laboratorio_fisica()` devuelve 332/332 operaciones y la suite de física recogida es de 76 ficheros / 1332 tests (exit 0 en local el 2026-12-15). La validación de regla 11 ya existe como matriz ejecutable (`physics/validacion_externa.py`, 46 casos: 40 oficiales, 2 analíticos, 4 experimentales; §9.51–§9.80 de `PHYSICS_LAB.md`). Las cifras 198 / 420 / 24 ficheros de la revisión siguiente son históricas del 2026-12-08.
+> **Revisión del 2026-12-15 (§9.407; las cifras de tests y casos son de esa fecha, ver la actualización del 2026-12-22 al inicio).** `audita_laboratorio_fisica()` devuelve 332/332 operaciones y la suite de física recogida es de 76 ficheros / 1332 tests (exit 0 en local el 2026-12-15). La validación de regla 11 ya existe como matriz ejecutable (`physics/validacion_externa.py`, 46 casos: 40 oficiales, 2 analíticos, 4 experimentales; §9.51–§9.80 de `PHYSICS_LAB.md`). Las cifras 198 / 420 / 24 ficheros de la revisión siguiente son históricas del 2026-12-08.
 >
 > **Revisión del 2026-12-08.** Este apartado se titulaba «Auditoría y Certificación de las 149 Calculadoras». Comprobado en el código y ejecutado hoy en local:
 >

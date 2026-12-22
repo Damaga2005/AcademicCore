@@ -83,7 +83,9 @@ def informe() -> tuple[dict, list[str]]:
         "metodos_con_comprobacion_propia": len(comprobaciones.COMPROBACIONES),
         "validacion_externa": {k: externa[k] for k in
                                ("en_alcance", "coinciden", "difieren", "sin_valor_o_error", "no_soportados")},
-        "operaciones_sin_caso_oficial": len(ops - {f["operacion"] for f in externa["detalle"]}),
+        "operaciones_sin_caso_oficial": len(
+            ops - {f["operacion"] for f in externa["detalle"] if f["tipo"] == "oficial"}),
+        "operaciones_sin_caso_externo": len(ops - {f["operacion"] for f in externa["detalle"]}),
     }
     return cifras, fallos
 
