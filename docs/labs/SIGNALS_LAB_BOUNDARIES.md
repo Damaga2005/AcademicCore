@@ -72,8 +72,8 @@ Generado por `tools/signals_lab_boundaries.py --write`; verificado por `tests/te
 | `advanced_constellations.AdvancedConstellationPoint` | DATOS | punto (etiqueta Gray, I, Q, índice) | no | 1 |
 | `advanced_constellations.get_gray_code_table` | DELEGA | `comms.constellation.gray_code` | sí | 2 |
 | `advanced_constellations.generate_qam256_points` | DELEGA | `comms.constellation.mqam_constellation(256)`; orden histórico del adaptador | sí | 3 |
-| `advanced_constellations.generate_apsk16_points` | DELEGA | etiquetas `comms.gray_code`; la geometría APSK 4+12 no existe en comms y es propia | sí | 6 |
-| `advanced_constellations.constellation_decision_boundaries` | PROPIO | fronteras de decisión de presentación (rejilla/PSK); comms no las ofrece | no | 2 |
+| `advanced_constellations.generate_apsk16_points` | DELEGA | etiquetas `comms.gray_code`; la geometría APSK 4+12 no existe en comms y es propia | sí | 7 |
+| `advanced_constellations.constellation_decision_boundaries` | PROPIO | fronteras de decisión de presentación (rejilla/PSK); comms no las ofrece | no | 3 |
 | `fixed_point_dsp.FixedPointFormat` | PROPIO | motor canónico de punto fijo (Q(B−F).F en complemento a dos); rangos contrastados con `numpy.iinfo` | no | 21 |
 | `fixed_point_dsp.FixedPointValue` | DATOS | código entero, valor, desbordamiento | no | 1 |
 | `fixed_point_dsp.quantize_fixed_point` | PROPIO | motor canónico de punto fijo: redondeo exacto (Fraction) y desbordamiento; contrastado con oráculo racional y casts de numpy | no | 13 |

@@ -7,8 +7,8 @@ La evidencia se deduce **automáticamente** del código de los tests (qué orác
 | Clase | Evidencia | Funciones | % |
 |---|---|---:|---:|
 | A | solución oficial | 269 | 31.5 |
-| B | implementación de referencia externa | 174 | 20.4 |
-| C | valores o fórmulas escritos en el test | 406 | 47.5 |
+| B | implementación de referencia externa | 189 | 22.1 |
+| C | valores o fórmulas escritos en el test | 391 | 45.7 |
 | D | solo propiedades, tipos o errores | 6 | 0.7 |
 | E | ningún test la nombra | 0 | 0.0 |
 | | **Total** | 855 | 100 |
@@ -17,20 +17,20 @@ La evidencia se deduce **automáticamente** del código de los tests (qué orác
 
 | Nº | Tipo | A | B | C | D | E | Total |
 |---:|---|---:|---:|---:|---:|---:|---:|
-| 1 | Base y soporte | 38 | 28 | 34 | 5 | 0 | 105 |
+| 1 | Base y soporte | 38 | 29 | 33 | 5 | 0 | 105 |
 | 2 | Señales y sistemas en tiempo | 81 | 7 | 6 | 1 | 0 | 95 |
-| 3 | Fourier y espectro | 25 | 18 | 23 | 0 | 0 | 66 |
-| 4 | Muestreo y cuantificación | 8 | 2 | 21 | 0 | 0 | 31 |
+| 3 | Fourier y espectro | 25 | 22 | 19 | 0 | 0 | 66 |
+| 4 | Muestreo y cuantificación | 8 | 4 | 19 | 0 | 0 | 31 |
 | 5 | Transformada Z y funciones de transferencia | 62 | 10 | 32 | 0 | 0 | 104 |
-| 6 | Filtros FIR | 12 | 4 | 13 | 0 | 0 | 29 |
+| 6 | Filtros FIR | 12 | 5 | 12 | 0 | 0 | 29 |
 | 7 | Filtros IIR, precisión y coma fija | 20 | 11 | 25 | 0 | 0 | 56 |
 | 8 | Multitasa y transformadas | 0 | 0 | 22 | 0 | 0 | 22 |
-| 9 | Procesos, detección, estimación y adaptativo | 5 | 13 | 69 | 0 | 0 | 87 |
+| 9 | Procesos, detección, estimación y adaptativo | 5 | 17 | 65 | 0 | 0 | 87 |
 | 10 | Modulación y comunicaciones digitales | 9 | 7 | 43 | 0 | 0 | 59 |
 | 11 | Codificación de canal | 2 | 3 | 14 | 0 | 0 | 19 |
 | 12 | Canal, multiportadora, sincronización y arrays | 2 | 19 | 41 | 0 | 0 | 62 |
 | 13 | RF y líneas | 4 | 27 | 28 | 0 | 0 | 59 |
-| 14 | Audio | 0 | 9 | 20 | 0 | 0 | 29 |
+| 14 | Audio | 0 | 12 | 17 | 0 | 0 | 29 |
 | 15 | Imagen y vídeo | 0 | 16 | 9 | 0 | 0 | 25 |
 | 16 | Calculadoras | 1 | 0 | 6 | 0 | 0 | 7 |
 
@@ -79,12 +79,12 @@ La evidencia se deduce **automáticamente** del código de los tests (qué orác
 | `backend` | `BackendAdapter.as_array` | B | `test_signals_oracle_core_math.py::test_backend_and_decibels` |
 | `backend` | `BackendAdapter.convolve` | A | `test_signals_exam_acceptance.py::test_es15_exam_2021_10_28_continuous_exponential_filtering` |
 | `backend` | `BackendAdapter.fft` | B | `test_signals_dtft_extrema.py::test_extrema_match_a_truncated_fft_oracle` |
-| `backend` | `BackendAdapter.fftshift` | B | `test_signals_stimulus_outcomes.py::test_gaussian_reaches_the_gabor_bound` |
+| `backend` | `BackendAdapter.fftshift` | B | `test_signals_oracle_sensitivity.py::test_backend_against_numpy` |
 | `backend` | `BackendAdapter.ifft` | B | `test_signals_fourier_series_ops.py::test_dfs_synthesis_matches_numpy_ifft` |
 | `backend` | `BackendAdapter.ifftshift` | B | `test_signals_oracle_core_math.py::test_backend_and_decibels` |
 | `backend` | `BackendAdapter.linspace` | B | `test_signals_block_diagrams.py::test_series_parallel_feedback_match_frequency_algebra` |
 | `backend` | `BackendAdapter.ones` | B | `test_signals_fdm_dft_reading.py::test_recovers_gains_against_numpy_fft` |
-| `backend` | `BackendAdapter.unwrap` | B | `test_signals_stimulus_outcomes.py::test_wiener_contours_and_lms_descend_to_the_optimum` |
+| `backend` | `BackendAdapter.unwrap` | B | `test_signals_oracle_sensitivity.py::test_backend_against_numpy` |
 | `backend` | `BackendAdapter.zeros` | A | `test_circuits_mit_ocw_6003_examenes.py::test_f09q3_p2_diseno_ct_ceros_y_ganancia_en_continua_parcial` |
 | `conv` | `F_to_f` | C | `test_signals_domain_core.py::test_frequency_conversions` |
 | `conv` | `F_to_k` | C | `test_signals_domain_core.py::test_frequency_conversions` |
@@ -132,7 +132,7 @@ La evidencia se deduce **automáticamente** del código de los tests (qué orác
 | `library` | `modulated_rect_t` | A | `test_signals_exam_acceptance.py::test_es01_exam_2018_tdm_and_windowed_sinusoid` |
 | `library` | `pulse_pL` | A | `test_signals_exam_acceptance.py::test_es09_exam_2024_accumulator_regimes_and_dtmf` |
 | `library` | `rect_pulse_t` | A | `test_signals_exam_acceptance.py::test_es10_exam_2023_integrator_nulls_and_iir_modulation` |
-| `library` | `sample_signal` | C | `test_f8p2_dsp.py::test_p2001_hand_n4` |
+| `library` | `sample_signal` | B | `test_signals_oracle_sensitivity.py::test_bilinear_round_trip_and_sample_rate` |
 | `library` | `sample_tones` | A | `test_signals_exam_acceptance.py::test_es09_exam_2024_accumulator_regimes_and_dtmf` |
 | `library` | `sinc_t` | C | `test_signals_exhaustive_audit.py::test_audit_phase4_mathlab_sinc_and_eco_unification` |
 | `library` | `sine_n` | C | `test_signals_oracle_core_math.py::test_digital_generators_follow_their_definitions` |
@@ -305,15 +305,15 @@ La evidencia se deduce **automáticamente** del código de los tests (qué orác
 | `windows` | `bessel_i0` | C | `test_signals_oracle_filters_audio.py::test_bessel_i0_matches_scipy` |
 | `windows` | `get_window_samples` | B | `test_signals_stimulus_outcomes.py::test_gaussian_reaches_the_gabor_bound` |
 | `windows` | `make_window_signal` | C | `test_signals_oracle_filters_audio.py::test_window_analysis_matches_scipy` |
-| `dsp/dft` | `circular_convolve` | C | `test_f8p2_dsp.py::test_p2001_hand_n4` |
-| `dsp/dft` | `dft` | C | `test_circuits_mit_ocw_6003_pdf2_motor.py::test_hw10_serie_dt_parcial` |
+| `dsp/dft` | `circular_convolve` | B | `test_signals_oracle_sensitivity.py::test_decimal_dft_family_against_numpy` |
+| `dsp/dft` | `dft` | B | `test_signals_oracle_sensitivity.py::test_decimal_dft_family_against_numpy` |
 | `dsp/dft` | `dtft_at` | B | `test_signals_oracle_core_math.py::test_decimal_dtft_matches_numpy` |
 | `dsp/dft` | `fft` | B | `test_signals_dtft_extrema.py::test_extrema_match_a_truncated_fft_oracle` |
 | `dsp/dft` | `frequency_bins` | C | `test_f8p2_dsp.py::test_p2001_hand_n4` |
-| `dsp/dft` | `idft` | C | `test_circuits_mit_ocw_6003_pdf2_motor.py::test_hw10_serie_dt_parcial` |
+| `dsp/dft` | `idft` | B | `test_signals_oracle_sensitivity.py::test_decimal_dft_family_against_numpy` |
 | `dsp/dft` | `ifft` | B | `test_signals_fourier_series_ops.py::test_dfs_synthesis_matches_numpy_ifft` |
 | `dsp/dft` | `nyquist_index` | C | `test_f8p2_dsp.py::test_p2001_hand_n4` |
-| `dsp/dft` | `twiddle` | C | `test_f8p2_dsp.py::test_p2001_hand_n4` |
+| `dsp/dft` | `twiddle` | B | `test_signals_oracle_sensitivity.py::test_decimal_dft_family_against_numpy` |
 
 ## 4. Muestreo y cuantificación
 
@@ -346,9 +346,9 @@ La evidencia se deduce **automáticamente** del código de los tests (qué orác
 | `dsp/sampling` | `to_sequence_uniform` | C | `test_f8p2_dsp.py::test_p2001_hand_n4` |
 | `dsp/sequences` | `Sequence.create` | C | `test_f8p2_dsp.py::test_p2001_hand_n4` |
 | `dsp/sequences` | `Sequence.length` | A | `test_signals_fir_window_official_vtu.py::test_official_window_method_coefficients` |
-| `dsp/sequences` | `Sequence.sample_rate` | C | `test_f8p2_dsp.py::test_p2001_hand_n4` |
+| `dsp/sequences` | `Sequence.sample_rate` | B | `test_signals_oracle_sensitivity.py::test_bilinear_round_trip_and_sample_rate` |
 | `dsp/sequences` | `Sequence.to_dict` | C | `test_e04_explainable_engineering_deep.py::test_e04_w02_bounds_and_equivalence` |
-| `dsp/sequences` | `sample_signal` | C | `test_f8p2_dsp.py::test_p2001_hand_n4` |
+| `dsp/sequences` | `sample_signal` | B | `test_signals_oracle_sensitivity.py::test_bilinear_round_trip_and_sample_rate` |
 | `dsp/sequences` | `to_sample_value` | C | `test_signals_oracle_core_math.py::test_sample_values_are_exact_or_refused` |
 
 ## 5. Transformada Z y funciones de transferencia
@@ -486,7 +486,7 @@ La evidencia se deduce **automáticamente** del código de los tests (qué orác
 | `fir_window_template` | `design_fir_window_for_template` | A | `test_signals_exam_practice_cases.py::test_es28_p10_fir_por_ventanas_rectangular_hamming_y_kaiser` |
 | `fir_window_template` | `kaiser_beta` | C | `test_signals_fir_window_template.py::test_kaiser_beta_matches_scipy` |
 | `fir_window_template` | `measure_template_errors` | B | `test_signals_oracle_filters_audio.py::test_template_errors_and_attenuation` |
-| `dsp/filters` | `bilinear_back` | C | `test_f8p2_dsp.py::test_p2001_hand_n4` |
+| `dsp/filters` | `bilinear_back` | B | `test_signals_oracle_sensitivity.py::test_bilinear_round_trip_and_sample_rate` |
 | `dsp/filters` | `bilinear_design` | C | `test_f8p2_dsp.py::test_p2001_hand_n4` |
 | `dsp/filters` | `cascade_evaluate` | C | `test_f8p2_dsp.py::test_p2001_hand_n4` |
 | `dsp/filters` | `fir_group_delay_at` | C | `test_f8p2_dsp.py::test_p2001_hand_n4` |
@@ -616,11 +616,11 @@ La evidencia se deduce **automáticamente** del código de los tests (qué orác
 | `wiener_filtering` | `wiener_mmse_theory_from_correlations` | C | `test_signals_wiener_filtering.py::test_wiener_empirical_matches_theory` |
 | `wiener_filtering` | `wiener_noise_cancellation` | C | `test_signals_wiener_filtering.py::test_wiener_noise_cancellation` |
 | `wiener_filtering` | `wiener_spectral_gain` | C | `test_signals_wiener_filtering.py::test_wiener_spectral_gain_and_denoise` |
-| `adaptive_filtering` | `adaptive_noise_cancellation` | C | `test_signals_adaptive_filtering.py::test_adaptive_noise_cancellation` |
-| `adaptive_filtering` | `adaptive_system_identification` | C | `test_signals_adaptive_filtering.py::test_adaptive_noise_cancellation` |
-| `adaptive_filtering` | `coefficient_misalignment` | C | `test_signals_adaptive_filtering.py::test_lms_nlms_identify_and_converge_to_wiener` |
+| `adaptive_filtering` | `adaptive_noise_cancellation` | B | `test_signals_oracle_sensitivity.py::test_adaptive_defaults_step_and_metrics` |
+| `adaptive_filtering` | `adaptive_system_identification` | B | `test_signals_oracle_sensitivity.py::test_adaptive_defaults_step_and_metrics` |
+| `adaptive_filtering` | `coefficient_misalignment` | B | `test_signals_oracle_sensitivity.py::test_adaptive_defaults_step_and_metrics` |
 | `adaptive_filtering` | `estimate_convergence_time` | C | `test_signals_adaptive_filtering.py::test_learning_curve_and_convergence_time` |
-| `adaptive_filtering` | `learning_curve_mse` | C | `test_signals_adaptive_filtering.py::test_learning_curve_and_convergence_time` |
+| `adaptive_filtering` | `learning_curve_mse` | B | `test_signals_oracle_sensitivity.py::test_adaptive_defaults_step_and_metrics` |
 | `adaptive_filtering` | `lms_filter` | C | `test_signals_adaptive_filtering.py::test_lms_nlms_identify_and_converge_to_wiener` |
 | `adaptive_filtering` | `lms_misadjustment` | C | `test_signals_adaptive_filtering.py::test_stability_bounds_and_misadjustment_theory` |
 | `adaptive_filtering` | `lms_stability_bound` | B | `test_signals_edge_dimensions.py::test_adaptativo__mal_condicionado` |
@@ -720,7 +720,7 @@ La evidencia se deduce **automáticamente** del código de los tests (qué orác
 | `trs_digital` | `shannon_spectral_efficiency` | C | `test_signals_boundary_precision.py::test_shannon_spectral_efficiency_within_one_ulp` |
 | `trs_digital` | `simulate_noisy_constellation` | B | `test_signals_monte_carlo_impairments_theory.py::test_noisy_constellation_noise_variance_for_other_constellations` |
 | `trs_digital` | `theoretical_ber_by_name` | C | `test_signals_ui_engine_helpers.py::test_theoretical_ber_by_name_and_bits` |
-| `advanced_constellations` | `constellation_decision_boundaries` | C | `test_signals_widget_engine_moves.py::test_decision_regions_match_brute_force_nearest_symbol` |
+| `advanced_constellations` | `constellation_decision_boundaries` | C | `test_signals_oracle_sensitivity.py::test_apsk_inner_ring_and_rectangular_boundaries` |
 | `advanced_constellations` | `generate_apsk16_points` | B | `test_signals_monte_carlo_impairments_theory.py::test_16apsk_ser_and_ber_inside_the_grid_oracle_interval` |
 | `advanced_constellations` | `generate_qam256_points` | B | `test_signals_monte_carlo_impairments_theory.py::test_gaussian_phase_jitter_on_16qam_inside_the_interval` |
 | `advanced_constellations` | `get_gray_code_table` | C | `test_signals_lab_boundaries.py::test_qam256_and_gray_table_come_from_comms` |
@@ -767,7 +767,7 @@ La evidencia se deduce **automáticamente** del código de los tests (qué orác
 | Módulo | Función | Clase | Test que la respalda |
 |---|---|---|---|
 | `channel_impairments` | `apply_channel_impairments` | C | `test_signals_trs_advanced.py::test_channel_impairments_simulation` |
-| `channel_impairments` | `calculate_evm_mer` | C | `test_signals_trs_advanced.py::test_evm_and_mer_clean_channel` |
+| `channel_impairments` | `calculate_evm_mer` | C | `test_signals_oracle_sensitivity.py::test_evm_mer_by_hand` |
 | `monte_carlo_ber` | `simulate_monte_carlo_ber` | B | `test_signals_monte_carlo_impairments_theory.py::test_gaussian_phase_jitter_on_16qam_inside_the_interval` |
 | `monte_carlo_ber` | `wilson_score_interval` | C | `test_signals_measurement_uncertainty.py::test_count_budget_reuses_wilson_and_exact_test` |
 | `ofdm_modulation` | `apply_cfo` | C | `test_signals_ofdm_modulation.py::test_ofdm_cfo_cp_estimator_and_correction` |
@@ -899,10 +899,10 @@ La evidencia se deduce **automáticamente** del código de los tests (qué orác
 |---|---|---|---|
 | `audio_synthesis` | `AcousticAliasingEngine.calculate_aliases` | C | `test_signals_audio_lab.py::test_acoustic_aliasing_engine` |
 | `audio_synthesis` | `AcousticAliasingEngine.simulate_aliasing` | C | `test_signals_audio_lab.py::test_acoustic_aliasing_engine` |
-| `audio_synthesis` | `AudioSynthesizer.generate_chirp` | C | `test_signals_audio_lab.py::test_audio_synthesizer_signals` |
-| `audio_synthesis` | `AudioSynthesizer.generate_multitone` | C | `test_signals_audio_lab.py::test_audio_synthesizer_signals` |
+| `audio_synthesis` | `AudioSynthesizer.generate_chirp` | B | `test_signals_oracle_sensitivity.py::test_generators_sample_by_sample` |
+| `audio_synthesis` | `AudioSynthesizer.generate_multitone` | B | `test_signals_oracle_sensitivity.py::test_generators_sample_by_sample` |
 | `audio_synthesis` | `AudioSynthesizer.generate_pink_noise` | B | `test_signals_monte_carlo_theory.py::test_pink_noise_halves_its_power_density_per_octave` |
-| `audio_synthesis` | `AudioSynthesizer.generate_sine` | C | `test_signals_audio_lab.py::test_wav_io_roundtrip` |
+| `audio_synthesis` | `AudioSynthesizer.generate_sine` | B | `test_signals_oracle_sensitivity.py::test_generators_sample_by_sample` |
 | `audio_synthesis` | `AudioSynthesizer.generate_white_noise` | B | `test_signals_monte_carlo_theory.py::test_white_noise_is_uniform_with_variance_a2_over_3` |
 | `audio_filtering` | `AudioFilterEngine.design_bandpass_biquad` | B | `test_signals_oracle_filters_audio.py::test_rbj_biquads_meet_their_defining_gains` |
 | `audio_filtering` | `AudioFilterEngine.design_highpass_biquad` | B | `test_signals_oracle_filters_audio.py::test_rbj_biquads_meet_their_defining_gains` |

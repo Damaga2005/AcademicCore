@@ -139,3 +139,146 @@ def test_block_interleaver_is_row_in_column_out():
     out = list(block_interleave(bits, 2, 3))
     assert out == [1, 1, 0, 0, 1, 0]
     assert list(block_deinterleave(out, 2, 3)) == bits
+
+
+def test_decimal_dft_family_against_numpy():
+    from decimal import Decimal
+
+    from academic_core.domain.signals.dsp.dft import circular_convolve, dft, idft, ifft, twiddle
+
+    x = [1, -2, 3, 5, 0, 4, -1, 2]
+
+    def cx(v):
+        return [complex(float(z.re), float(z.im)) for z in v]
+
+    assert cx(dft(x)) == pytest.approx(list(np.fft.fft(x)), abs=1e-12)
+    assert cx(idft(x)) == pytest.approx(list(np.fft.ifft(x)), abs=1e-12)
+    assert cx(ifft(x)) == pytest.approx(list(np.fft.ifft(x)), abs=1e-12)
+    a, b = [1, 2, 3, 4], [5, -1, 0, 2]
+    ref = np.fft.ifft(np.fft.fft(a) * np.fft.fft(b))
+    assert cx(circular_convolve(a, b)) == pytest.approx(list(ref), abs=1e-12)
+    for inverse, sign in ((False, -1), (True, 1)):
+        for k, n in ((1, 8), (3, 7), (5, 4)):
+            assert cx([twiddle(k, n, inverse)])[0] == pytest.approx(cmath.exp(sign * 2j * math.pi * k / n), abs=1e-12)
+    assert isinstance(twiddle(1, 4).re, Decimal)
+
+
+def _tf(num, den):
+    from decimal import Decimal
+
+    from academic_core.domain.signals.dsp.ztrans import TransferFunctionZ
+
+    return TransferFunctionZ(num_w=tuple(map(Decimal, num)), den_w=tuple(map(Decimal, den)), roc_radius=None)
+
+
+def test_digital_stability_verdicts_with_routh_cross_check():
+    from decimal import Decimal
+
+    from academic_core.domain.signals.dsp.filters import iir_stability
+
+    for den, expected in ((["1", "-0.5"], "STABLE"), (["1", "-2"], "UNSTABLE"), (["1", "-1"], "MARGINAL"),
+                          (["1", "1"], "MARGINAL"), (["1", "0", "-1"], "MARGINAL"), (["1", "-1.5", "0.5"], "MARGINAL"),
+                          (["1", "-2", "1"], "UNSTABLE"), (["1", "2", "1"], "UNSTABLE")):
+        report = iir_stability(_tf(["1"], den), period=Decimal(1))
+        assert report.verdict == expected and report.agreement
+
+
+def test_linear_phase_types_group_delay_and_delay():
+    from decimal import Decimal
+
+    from academic_core.domain.signals.dsp.filters import fir_group_delay_at, linear_phase_report
+    from academic_core.domain.signals.dsp.ztrans import delay_coeffs
+
+    d = lambda values: tuple(map(Decimal, values))  # noqa: E731
+    cases = {"I": [1, 2, 1], "II": [1, 2, 2, 1], "III": [1, 0, -1], "IV": [1, 2, -2, -1], "none": [1, 2, 3]}
+    for kind, taps in cases.items():
+        assert linear_phase_report(d(taps)).kind == kind
+    assert float(fir_group_delay_at(d([1, 2, 1]), Decimal("0.5"))[0]) == pytest.approx(1.0, rel=1e-6)
+    _, ref = signal.group_delay(([1.0, 0.5, 0.25], [1.0]), w=[0.0])
+    assert float(fir_group_delay_at(d(["1", "0.5", "0.25"]), Decimal(0))[0]) == pytest.approx(ref[0], rel=1e-5)
+    num, den = delay_coeffs(d([1, 2]), d([1]), 2)
+    assert num == d([0, 0, 1, 2]) and den == d([1])
+
+
+def test_bilinear_round_trip_and_sample_rate():
+    from decimal import Decimal
+
+    from academic_core.domain.signals.dsp.filters import bilinear_back
+    from academic_core.domain.signals.dsp.sequences import sample_signal
+
+    back = bilinear_back(_tf(["1", "1"], ["3", "-1"]), Decimal("0.5"))  # H(z) de 1/(1 + s/4) con T = 0.5
+    s = 2j
+    z = (1 + s * 0.25) / (1 - s * 0.25)
+    h = (1 + 1 / z) / (3 - 1 / z)
+    num = np.polyval([float(c) for c in back.num.coeffs], s)
+    den = np.polyval([float(c) for c in back.den.coeffs], s)
+    assert num / den == pytest.approx(h)
+    seq = sample_signal("constant", {"value": Decimal(1)}, Decimal("0.125"), 3)
+    assert seq.sample_rate == Decimal(8)
+
+
+def test_closed_loop_algebra_and_stable_gain():
+    from academic_core.domain.signals.block_diagrams import (open_loop_from_closed_loop, z_series,
+                                                             z_stable_gain_intervals)
+    from academic_core.domain.signals.transfer_function import TransferFunctionS, TransferFunctionZ
+
+    g = open_loop_from_closed_loop(TransferFunctionS(num=[1.0], den=[1.0, 3.0]))  # H = 1/(s+3) -> G = 1/(s+2)
+    assert list(g.num) == [1.0] and list(g.den) == [1.0, 2.0]
+    cascade = z_series(TransferFunctionZ([1.0], [1.0, -0.5]), TransferFunctionZ([1.0, 1.0], [1.0]))
+    w = np.linspace(0.1, 3.0, 5)
+    ref = signal.freqz([1.0, 1.0], [1.0, -0.5], worN=w)[1]
+    got = signal.freqz(list(cascade.b), list(cascade.a), worN=w)[1]
+    assert got == pytest.approx(ref)
+    # 1 + K/(z - 2) = 0 -> z = 2 - K: estable para 1 < K < 3
+    loop = TransferFunctionZ([0.0, 1.0], [1.0, -2.0])
+    ((lo, hi),) = z_stable_gain_intervals(loop)
+    assert (lo, hi) == (pytest.approx(1.0), pytest.approx(3.0))
+    # z^-1 retardo puro con ganancia: 1 + K z^-1 = 0 -> estable para |K| < 1
+    ((lo, hi),) = z_stable_gain_intervals(loop, k_min=1.5)
+    assert (lo, hi) == (1.5, pytest.approx(3.0))
+
+
+def test_synchronisation_estimators_on_known_signals():
+    from academic_core.domain.signals.carrier_symbol_synchronization import estimate_cfo_kay
+
+    for f in (0.02, -0.11):
+        tone = [cmath.exp(2j * math.pi * f * n) for n in range(64)]
+        out = estimate_cfo_kay(tone)
+        value = out if isinstance(out, float) else out.cfo_norm
+        assert value == pytest.approx(f, abs=1e-9)
+
+
+def test_evm_mer_by_hand():
+    from academic_core.domain.signals.channel_impairments import calculate_evm_mer
+
+    ideal = [(1.0, 0.0), (0.0, 1.0)]
+    received = [(1.1, 0.0), (0.0, 0.7)]
+    out = calculate_evm_mer(ideal, received)
+    values = list(out) if isinstance(out, tuple) else list(vars(out).values())
+    rms = math.sqrt((0.01 + 0.09) / 2)
+    assert any(v == pytest.approx(100 * rms) or v == pytest.approx(rms) for v in values)
+    assert any(v == pytest.approx(20 * math.log10(1 / rms)) for v in values)
+    assert any(v == pytest.approx(100 * 0.2) or v == pytest.approx(0.2) or v == pytest.approx(100 * 0.3)
+               or v == pytest.approx(0.3) for v in values)
+
+
+def test_convolution_code_and_resolution():
+    from academic_core.domain.signals.calculators import spectral_resolution_calculator
+    from academic_core.domain.signals.convolutional_codes import convolutional_encode
+
+    # (7,5), K = 3: respuesta al impulso 11 10 11
+    assert list(convolutional_encode([1], [(1, 1, 1), (1, 0, 1)])) == [1, 1, 1, 0, 1, 1]
+    out = spectral_resolution_calculator(fm_hz=8000.0, L=64, N=256)
+    values = vars(out)
+    assert any(v == pytest.approx(8000 / 256) for v in values.values())
+    assert any(v == pytest.approx(8000 / 64) for v in values.values())
+    hamming = signal.get_window("hamming", 64, fftbins=False)
+    enbw = 64 * (hamming ** 2).sum() / hamming.sum() ** 2
+    out = spectral_resolution_calculator(fm_hz=8000.0, L=64, N=256, window_kind=_hamming())
+    assert any(v == pytest.approx(enbw * 8000 / 256) for v in vars(out).values() if isinstance(v, float))
+
+
+def _hamming():
+    from academic_core.domain.signals.windows import WindowKind
+
+    return WindowKind.HAMMING
