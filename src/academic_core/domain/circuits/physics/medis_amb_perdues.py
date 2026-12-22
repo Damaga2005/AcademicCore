@@ -279,7 +279,9 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
             "valores": valores,
             "unidades": unidades,
             "sello": sello,
-            "hipotesis": ("Blanco perfectamente reflector", "Perfil temporal Gaussiano no distorsionado"),
+            "hipotesis": ("Blanco perfectamente reflector", "Perfil temporal Gaussiano no distorsionado")
+            + (() if entrada.get("alpha_incluye_k0") is not False or "alpha_atenuacion_Np_m" in entrada
+               else ("alpha = n·tan(delta)/2 sin k0: convenio del enunciado, dimensionalmente incompleto",)),
         }
 
     # -----------------------------------------------------------------------

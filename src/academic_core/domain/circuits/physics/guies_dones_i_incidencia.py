@@ -35,6 +35,7 @@ import math
 import re
 from typing import Any
 
+from academic_core.domain.circuits.physics.ona_plana_fasors import cruz, fasor3, modulo, poynting_medio, punto, real3
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     NUMERIC_ONLY,
@@ -1190,72 +1191,75 @@ def calculadora_medis_estratificats_slabs(entrada: dict[str, Any], traza: Trace)
 
 # --- Movida a este modulo por dominio (2026-12-13): ona_plana_condicions_contorn_fase_i_polaritzacio desde ones_electromagnetiques_cw ---
 def ona_plana_condicions_contorn_fase_i_polaritzacio(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Extrae el parámetro complejo de polarización A a partir de potencia y anulación instantánea."""
+    """Coeficiente complejo A de E = E0·(A·campo_por_A + campo_fijo)·e^{-jk·r}.
+
+    |A| sale de la potencia media y su fase de anular el campo instantáneo en
+    («contorno_posicion_m», «contorno_omega_t_rad»). Esa condición admite dos signos:
+    se devuelven ambos y se toma como A el de parte imaginaria positiva (o real positiva).
+    """
     n = num(entrada, "n")
     f = num(entrada, "frecuencia")
     E0 = num(entrada, "E0")
-    Pav_mod = num(entrada, "potencia_media")
+    Pav = num(entrada, "potencia_media")
     c_light = num(entrada, "c")
+    a, B = fasor3(entrada, "campo_por_A"), fasor3(entrada, "campo_fijo")
+    direccion = real3(entrada, "direccion_propagacion")
+    r = real3(entrada, "contorno_posicion_m")
+    wt = num(entrada, "contorno_omega_t_rad")
+    if min(n, f, E0, Pav, c_light) <= 0 or modulo(direccion) == 0 or modulo(a) == 0:
+        raise error("BAD_INPUT", "n, frecuencia, E0, potencia y c positivas; dirección y campo_por_A no nulos")
+    u_k = [x / modulo(direccion) for x in direccion]
+    tol = 1e-9 * max(modulo(a), modulo(B), 1.0)
+    if any(abs(x.imag) > tol for x in a) or abs(punto(a, B)) > tol:
+        raise error("BAD_INPUT", "campo_por_A debe ser real y ortogonal a campo_fijo")
+    if abs(punto(u_k, a)) > tol or abs(punto(u_k, B)) > tol:
+        raise error("BAD_INPUT", "el campo no es transversal a la dirección de propagación")
 
     eta = ETA_0 / n
     k_mod = 2.0 * math.pi * f * n / c_light
-    alpha = k_mod / 2.0
-    u_k = [0.0, 1.0 / 2.0, math.sqrt(3.0) / 2.0]
-
-    lado_der = (2.0 * eta * Pav_mod) / (E0**2)
-    mod_A_sq = lado_der - 4.0
+    mod_A_sq = (2.0 * eta * Pav / E0**2 - modulo(B) ** 2) / modulo(a) ** 2
     if mod_A_sq < -1e-9:
         raise error("BAD_INPUT", "potencia media incompatible con E0: |A|² saldría negativo")
     mod_A = math.sqrt(max(mod_A_sq, 0.0))
 
-    A_re = 0.0
-    A_im = mod_A
-    A_complex = complex(A_re, A_im)
+    fase = cmath.exp(1j * (wt - k_mod * punto(u_k, r)))
+    for ai, bi in zip(a, B):
+        if abs((bi * fase).real) > tol:
+            raise error("PHYSICAL_LIMIT", "ningún A anula el campo en la condición dada")
+    # Re(A·e^{jφ}) = 0  ->  A = ±j|A|e^{-jφ}
+    cand = 1j * mod_A / fase
+    cand = complex(0.0 if abs(cand.real) < 1e-9 * max(mod_A, 1.0) else cand.real,
+                   0.0 if abs(cand.imag) < 1e-9 * max(mod_A, 1.0) else cand.imag)
+    A = cand if (cand.imag, cand.real) > (0.0, 0.0) else -cand
 
-    # La dirección de propagación y la forma de E vienen de un enunciado concreto: no hay segundo camino
-    sello = Seal(NUMERIC_ONLY, "polaritzacio.condicio_contorn", f"A={A_complex}")
-
-    factor_H = E0 / eta
-    Hx = complex(0.0, -2.0 * factor_H)
-    Hy = complex(0.0, 1.0 * factor_H)
-    Hz = complex(0.0, -1.0 / math.sqrt(3.0) * factor_H)
-
+    E = [E0 * (A * ai + bi) for ai, bi in zip(a, B)]
+    H = [x / eta for x in cruz(u_k, E)]
+    cumple = (max(abs((x * fase).real) for x in E) <= 1e-9 * modulo(E)
+              and math.isclose(poynting_medio(u_k, E, eta), Pav, rel_tol=1e-9))
+    sello = Seal(NUMERIC_ONLY if cumple else DISCREPANT, "polaritzacio.condicio_contorn",
+                 f"A={A}; el signo no lo fija la condición dada")
     traza.add(
         kind="metodo",
         rule="polaritzacio.condicions_fase",
-        label="Deducción de A mediante condición de contorno temporal",
-        before=f"E0={E0:.2f} V/m, Pav={Pav_mod:.2f} W/m2, E_inst(5,0,0, pi/w)=0",
-        after=f"alpha={alpha:.4f} rad/m, A={A_complex}, mod_A={mod_A:.4f}",
-        why="Extracción de fase analítica instantánea y balance de potencia en dieléctrico.",
+        label="Deducción de A mediante potencia y condición de contorno temporal",
+        before=f"E0={E0:.2f} V/m, Pav={Pav:.2f} W/m2, E_inst(r={r}, ωt={wt:.4g})=0",
+        after=f"|k|={k_mod:.4f} rad/m, A=±({A}), mod_A={mod_A:.4f}",
+        why="<S> = |E|²/2η da |A|; anular Re(E·e^{jφ}) fija la fase salvo el signo.",
     )
-
+    valores = {"k_modulo_rad_m": k_mod, "alpha_rad_m": k_mod / modulo(direccion),
+               "modulo_A": mod_A, "A_re": A.real, "A_im": A.imag,
+               "A_alternativa_re": -A.real + 0.0, "A_alternativa_im": -A.imag + 0.0}
+    for eje, h in zip("xyz", H):
+        valores[f"H{eje}_re"], valores[f"H{eje}_im"] = h.real + 0.0, h.imag + 0.0
     return {
-        "valores": {
-            "alpha_rad_m": alpha,
-            "k_modulo_rad_m": k_mod,
-            "modulo_A": mod_A,
-            "A_re": A_re,
-            "A_im": A_im,
-            "Hx_re": Hx.real,
-            "Hx_im": Hx.imag,
-            "Hy_re": Hy.real,
-            "Hy_im": Hy.imag,
-            "Hz_re": Hz.real,
-            "Hz_im": Hz.imag,
-        },
-        "unidades": {
-            "alpha_rad_m": "rad/m",
-            "k_modulo_rad_m": "rad/m",
-            "Hx_re": "A/m",
-            "Hx_im": "A/m",
-            "Hy_re": "A/m",
-            "Hy_im": "A/m",
-            "Hz_re": "A/m",
-            "Hz_im": "A/m",
-        },
+        "valores": valores,
+        "unidades": {"alpha_rad_m": "rad/m", "k_modulo_rad_m": "rad/m",
+                     **{c: "1" for c in ("modulo_A", "A_re", "A_im", "A_alternativa_re", "A_alternativa_im")},
+                     **{f"H{e}_{p}": "A/m" for e in "xyz" for p in ("re", "im")}},
         "sello": sello,
-        "hipotesis": (("anulacion_instantanea_en_referencia", "cumplida"),),
+        "hipotesis": (("signo_de_A_por_convenio", "asumida"),),
     }
+
 
 def condiciones_contorno_em_general(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Condiciones de contorno EM generales en una interfaz (PHY-MAX-002).

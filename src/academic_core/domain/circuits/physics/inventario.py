@@ -1106,6 +1106,11 @@ SIMBOLOS_PHY.update({
     for nombre in nombres.split()
 })
 
+SIMBOLOS_PHY.update({
+    f"ona_plana_fasors.{nombre}": ("src/academic_core/domain/circuits/physics/ona_plana_fasors.py", "PHY-MAX-002")
+    for nombre in ("cruz", "fasor3", "modulo", "poynting_medio", "punto", "real3")
+})
+
 
 # Simbolos de Circuits (semiconductores/optoelectronica): (fichero, PHY, CI-DEV, tests).
 # Fuente: __all__ de cada modulo + filas CI-DEV de CIRCUITS_MATRIX.md; los

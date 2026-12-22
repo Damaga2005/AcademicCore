@@ -21,6 +21,7 @@ import cmath
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics.ona_plana_fasors import fasor3, modulo, poynting_medio, punto, real3
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     NUMERIC_ONLY,
@@ -448,60 +449,60 @@ def ona_plana_3d_complexa_transversalitat(entrada: dict[str, Any], traza: Trace)
 # ---------------------------------------------------------------------------
 
 def inversio_parametres_ona_plana_i_potencia(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Invierten parámetros reales (a, b, c) y amplitud E0 a partir de transversales y potencia."""
+    """Parámetros reales a (en el campo) y b, c (en k) y amplitud E0, con k·E = 0 y la potencia media.
+
+    El enunciado da E = E0·(campo_fijo + a·campo_por_a) y k = b·(direccion_fija + c·direccion_por_c).
+    """
     f = num(entrada, "frecuencia")
-    Pav_mod = num(entrada, "potencia_media")
+    Pav = num(entrada, "potencia_media")
     c_light = num(entrada, "c")
+    F, Ea = fasor3(entrada, "campo_fijo"), fasor3(entrada, "campo_por_a")
+    k0, kc = real3(entrada, "direccion_fija"), real3(entrada, "direccion_por_c")
+    if f <= 0 or Pav <= 0 or c_light <= 0:
+        raise error("BAD_INPUT", "frecuencia, potencia_media y c deben ser positivas")
+    if abs(punto(kc, Ea)) > 1e-12 * max(1.0, modulo(kc) * modulo(Ea)):
+        raise error("BAD_INPUT", "direccion_por_c · campo_por_a no es nulo: el sistema en a y c no es lineal")
 
-    eta = ETA_0
-    k_teorico = 2.0 * math.pi * f / c_light
+    # k·E = 0  ->  c·(kc·F) + a·(k0·Ea) = -k0·F   (parte real e imaginaria)
+    m11, m12 = punto(kc, F).real, punto(k0, Ea).real
+    m21, m22 = punto(kc, F).imag, punto(k0, Ea).imag
+    r1, r2 = -punto(k0, F).real, -punto(k0, F).imag
+    det = m11 * m22 - m12 * m21
+    escala = max(abs(m11), abs(m12), abs(m21), abs(m22))
+    if abs(det) <= 1e-12 * escala ** 2:
+        raise error("PHYSICAL_LIMIT", "la transversalidad no determina a y c de forma única")
+    c_val = (r1 * m22 - m12 * r2) / det
+    a_val = (m11 * r2 - r1 * m21) / det
 
-    c_val = 1.0
-    a_val = 2.0 * c_val
+    direccion = [x + c_val * y for x, y in zip(k0, kc)]
+    E_unit = [x + a_val * y for x, y in zip(F, Ea)]
+    k_mod = 2.0 * math.pi * f / c_light
+    if modulo(direccion) == 0 or modulo(E_unit) == 0:
+        raise error("PHYSICAL_LIMIT", "la dirección de propagación o el campo resultan nulos")
+    b_val = k_mod / modulo(direccion)
+    u_k = [x / modulo(direccion) for x in direccion]
+    E0 = math.sqrt(2.0 * ETA_0 * Pav) / modulo(E_unit)
 
-    b_val = k_teorico / math.sqrt(c_val**2 + 3.0)
-    kx = b_val * c_val
-    ky = 0.0
-    kz = b_val * math.sqrt(3.0)
-    u_k = [kx / k_teorico, 0.0, kz / k_teorico]
-
-    norm_factor = 40.0
-    E0_a = math.sqrt(2.0 * eta * Pav_mod / norm_factor)
-    E0_b = math.sqrt(6.0 * math.pi * Pav_mod)
-
-    verificado = math.isclose(E0_a, E0_b, rel_tol=1e-5)
-    sello = Seal(NUMERIC_ONLY if verificado else DISCREPANT, "inversio.parametres_ona",
-                 f"E0={E0_a*1000:.2f} mV/m; coeficientes a, c y norma del campo fijados por el enunciado P2.6")
-
+    E = [E0 * x for x in E_unit]
+    verificado = (abs(punto(u_k, E)) <= 1e-9 * modulo(E)
+                  and math.isclose(poynting_medio(u_k, E, ETA_0), Pav, rel_tol=1e-9))
+    sello = Seal(VERIFIED if verificado else DISCREPANT, "inversio.parametres_ona",
+                 f"E0={E0*1000:.2f} mV/m; k·E = 0 y Poynting por E×H* reproducen la potencia")
     traza.add(
         kind="metodo",
         rule="ona_plana.inversio_parametres",
         label="Inversión paramétrica de k · E = 0 y Pav",
-        before=f"f={f:.2e} Hz, Pav={Pav_mod*1000:.2f} mW/m2",
-        after=f"a={a_val}, b={b_val:.4f}, c={c_val}, E0={E0_a*1000:.2f} mV/m",
-        why="Separación de partes real e imaginaria bajo ortogonalidad espacial y flujo de Poynting.",
+        before=f"f={f:.2e} Hz, Pav={Pav*1000:.2f} mW/m2",
+        after=f"a={a_val:.6g}, b={b_val:.6g}, c={c_val:.6g}, E0={E0*1000:.2f} mV/m",
+        why="Las partes real e imaginaria de k·E = 0 dan a y c; |k| = 2πf/c da b; |E|²/2η = Pav da E0.",
     )
-
     return {
-        "valores": {
-            "parametro_a": a_val,
-            "parametro_b": b_val,
-            "parametro_c": c_val,
-            "k_modulo_rad_m": k_teorico,
-            "u_k": u_k,
-            "E0_V_m": E0_a,
-            "E0_mV_m": E0_a * 1000.0,
-            "potencia_media_W_m2": Pav_mod,
-        },
-        "unidades": {
-            "parametro_b": "rad/m",
-            "k_modulo_rad_m": "rad/m",
-            "E0_V_m": "V/m",
-            "E0_mV_m": "mV/m",
-            "potencia_media_W_m2": "W/m2",
-        },
+        "valores": {"parametro_a": a_val, "parametro_b": b_val, "parametro_c": c_val, "k_modulo_rad_m": k_mod,
+                    "u_k": u_k, "E0_V_m": E0, "E0_mV_m": E0 * 1000.0, "potencia_media_W_m2": Pav},
+        "unidades": {"parametro_b": "rad/m", "k_modulo_rad_m": "rad/m", "E0_V_m": "V/m",
+                     "E0_mV_m": "mV/m", "potencia_media_W_m2": "W/m2"},
         "sello": sello,
-        "hipotesis": (("solucio_estricta_coeficients_reals", "cumplida"), ("estructura_del_campo_fijada_al_enunciado_P2.6", "asumida"),),
+        "hipotesis": (("medio_vacio_eta_120pi", "asumida"), ("parametros_reales", "asumida")),
     }
 
 
@@ -510,55 +511,49 @@ def inversio_parametres_ona_plana_i_potencia(entrada: dict[str, Any], traza: Tra
 # ---------------------------------------------------------------------------
 
 def ona_plana_medi_permetivitat_i_potencia_ajustada(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Calcula frecuencia, campo y amplitud E0 en medio dielectrico con densidad de potencia proporcional a eta."""
+    """Frecuencia, impedancia y amplitud E0 en un dieléctrico, con E = E0·campo·e^{j k_y y}.
+
+    La potencia se da como «potencia_media» (W/m2) o, si el enunciado la liga a la impedancia
+    (|<S>| = m·eta), como «potencia_sobre_eta» = m.
+    """
     epsilon_r = num(entrada, "epsilon_r")
     k_y = num(entrada, "k_y")
     c_light = num(entrada, "c")
-
+    campo = fasor3(entrada, "campo")
     if epsilon_r <= 0 or c_light <= 0 or k_y == 0:
         raise error("BAD_INPUT", "epsilon_r y c positivos y k_y no nulo")
+    if modulo(campo) == 0 or abs(campo[1]) > 1e-12 * modulo(campo):
+        raise error("BAD_INPUT", "el campo debe ser no nulo y transversal a y")
     n = math.sqrt(epsilon_r)
     eta = ETA_0 / n
-    v_fase = c_light / n
+    f = abs(k_y) * (c_light / n) / (2.0 * math.pi)
+    hay_w = entrada.get("potencia_media") is not None
+    if hay_w == (entrada.get("potencia_sobre_eta") is not None):
+        raise error("BAD_INPUT", "da «potencia_media» o «potencia_sobre_eta», una de las dos")
+    Pav = num(entrada, "potencia_media") if hay_w else num(entrada, "potencia_sobre_eta") * eta
+    if Pav <= 0:
+        raise error("BAD_INPUT", "la potencia debe ser positiva")
+    E0 = math.sqrt(2.0 * eta * Pav) / modulo(campo)
 
-    k_mod = abs(k_y)
-    f = (k_mod * v_fase) / (2.0 * math.pi)
-
-    E0_a = eta / 2.0
-    Pav_teorico = eta / 2.0
-    E0_b = math.sqrt(Pav_teorico * eta / 2.0)
-
-    verificado = math.isclose(E0_a, E0_b, rel_tol=1e-5)
-    sello = Seal(NUMERIC_ONLY if verificado else DISCREPANT, "balanc_potencia.ajust_eta",
-                 f"E0={E0_a:.4f} V/m; relación E0 = eta/2 propia del enunciado P2.9")
-
+    u = [0.0, -1.0 if k_y > 0 else 1.0, 0.0]     # e^{+j k_y y} viaja hacia -y
+    verificado = math.isclose(poynting_medio(u, [E0 * x for x in campo], eta), Pav, rel_tol=1e-9)
+    sello = Seal(VERIFIED if verificado else DISCREPANT, "balanc_potencia.ajust_eta",
+                 f"E0={E0:.4f} V/m; Poynting por E×H* reproduce la potencia")
     traza.add(
         kind="metodo",
         rule="ona_plana.potencia_medio_dielectrico",
-        label="Ajuste de amplitud por impedancia intrínseca",
+        label="Amplitud a partir de la potencia media en el dieléctrico",
         before=f"eps_r={epsilon_r}, k_y={k_y:.4f} rad/m",
-        after=f"f={f/1e6:.2f} MHz, eta={eta:.2f} Ohm, E0={E0_a:.4f} V/m",
-        why="Densidad de potencia promedio ajustada a Pav = eta/2.",
+        after=f"f={f/1e6:.2f} MHz, eta={eta:.2f} Ohm, E0={E0:.4f} V/m",
+        why="f = k·v/2π con v = c/n; <S> = |E|²/2η.",
     )
-
     return {
-        "valores": {
-            "indice_refraccion": n,
-            "impedancia_intrinseca_ohm": eta,
-            "frecuencia_hz": f,
-            "frecuencia_MHz": f / 1e6,
-            "E0_V_m": E0_a,
-            "potencia_media_W_m2": Pav_teorico,
-        },
-        "unidades": {
-            "impedancia_intrinseca_ohm": "Ohm",
-            "frecuencia_hz": "Hz",
-            "frecuencia_MHz": "MHz",
-            "E0_V_m": "V/m",
-            "potencia_media_W_m2": "W/m2",
-        },
+        "valores": {"indice_refraccion": n, "impedancia_intrinseca_ohm": eta, "frecuencia_hz": f,
+                    "frecuencia_MHz": f / 1e6, "E0_V_m": E0, "potencia_media_W_m2": Pav},
+        "unidades": {"impedancia_intrinseca_ohm": "Ohm", "frecuencia_hz": "Hz", "frecuencia_MHz": "MHz",
+                     "E0_V_m": "V/m", "potencia_media_W_m2": "W/m2"},
         "sello": sello,
-        "hipotesis": (("medio_dielectrico_lineal_sin_perdidas", "cumplida"), ("relacion_E0_eta_medios_del_enunciado_P2.9", "asumida"),),
+        "hipotesis": (("medio_dielectrico_lineal_sin_perdidas", "asumida"),),
     }
 
 
