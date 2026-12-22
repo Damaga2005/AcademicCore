@@ -175,3 +175,68 @@ class History:
             return None
         self._pos += 1
         return self._items[self._pos]
+
+
+# -- UI-21: navegación de las pantallas QML (maqueta) -------------------------------------
+# La app de widgets sigue usando AREAS/ROUTES. Aquí se reagrupan las mismas rutas como la
+# maqueta y se añaden las pantallas que aún no existen.
+NEW_ROUTES: tuple[Route, ...] = (
+    Route("calendar", "calendar", "Calendario", "calendar", section=False),
+    Route("labs", "labs", "Todos", "labs"),
+    Route("projects", "projects", "Proyectos", "projects", section=False),
+)
+
+#: (clave, etiqueta, rutas). La primera ruta es la de entrada.
+RAIL: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("home", "Inicio", ("home",)),
+    ("calendar", "Calendario", ("calendar",)),
+    ("subjects", "Asignaturas", ("learn/subjects", "learn/subject/summary",
+                                 "learn/subject/activities", "learn/subject/grades",
+                                 "learn/subject/planning")),
+    ("library", "Biblioteca", ("learn/library", "learn/documents")),
+    ("practice", "Practicar", ("practice/exercises", "practice/sessions", "practice/plan",
+                               "learn/mastery")),
+    ("labs", "Laboratorios", ("labs", "learn/math", "learn/physics", "engineering/signals",
+                              "engineering/digital-logic", "engineering/circuits",
+                              "engineering/analysis", "engineering/lab",
+                              "engineering/aerospace")),
+    ("projects", "Proyectos", ("projects",)),
+    ("settings", "Ajustes", ("settings",)),
+)
+
+_NEW_BY_ID = {r.id: r for r in NEW_ROUTES}
+
+
+def rail_route(key: str) -> Route | None:
+    """Como :func:`resolve`, con las pantallas nuevas y las claves de la barra lateral."""
+    for rail_key, _label, ids in RAIL:
+        if key == rail_key:
+            key = ids[0]
+    return _NEW_BY_ID.get(key) or resolve(key)
+
+
+def rail_goto() -> list[tuple[str, str]]:
+    """``(etiqueta, ruta)`` del grupo «Ir a» de la paleta, agrupado como la barra lateral."""
+    out = []
+    for _key, label, ids in RAIL:
+        for route_id in ids:
+            name = rail_route(route_id).label
+            out.append((f"Ir a {name}" if route_id == ids[0] else f"Ir a {label}: {name}",
+                        route_id))
+    return out
+
+
+def rail_entry(route_id: str) -> tuple[str, str, tuple[str, ...]]:
+    """La entrada de la barra lateral que contiene la ruta."""
+    return next(entry for entry in RAIL if route_id in entry[2])
+
+
+def rail_crumbs(route: Route, subject: str | None = None) -> list[tuple[str, str | None]]:
+    _key, label, ids = rail_entry(route.id)
+    if route.id == ids[0]:
+        return [(label, None)]
+    trail: list[tuple[str, str | None]] = [(label, ids[0])]
+    if route.needs_subject:
+        trail.append((subject or "Sin asignatura", "learn/subject/summary"))
+    trail.append((route.label, None))
+    return trail

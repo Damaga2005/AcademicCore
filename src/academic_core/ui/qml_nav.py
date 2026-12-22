@@ -1,0 +1,179 @@
+# SPDX-License-Identifier: MIT
+"""UI-21: puente de navegación para el marco QML. Las rutas e historial son los de ``routes``."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
+from PySide6.QtQuickWidgets import QQuickWidget
+
+from . import qml_base, routes
+from .search import SearchDialog, kind_label
+
+#: trazos de los iconos de la barra lateral, tomados de la maqueta
+ICONS = {
+    "home": '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+    "calendar": '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    "subjects": '<path d="M4 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-6a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z"/>',
+    "library": '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+    "practice": '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 12l2 2 4-4"/>',
+    "labs": '<path d="M9 3h6M10 3v6L4 19a1 1 0 0 0 1 2h14a1 1 0 0 0 1-1L14 9V3"/>',
+    "projects": '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    "settings": '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1'
+                'M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+}
+
+
+class Nav(QObject):
+    changed = Signal()
+    searchRequested = Signal()
+    message = Signal(str)
+
+    def __init__(self, parent: QObject | None = None, course: str = "", core=None) -> None:
+        super().__init__(parent)
+        self.core = core  # AcademicApp; sin él no hay búsqueda ni datos de asignaturas
+        self._course = course
+        self._subject = ""
+        self._subject_detail = ""
+        self._term = ""
+        self._history = routes.History()
+        self._history.push("home")
+
+    def _route(self) -> routes.Route:
+        return routes.rail_route(self._history.current)
+
+    @Property(str, notify=changed)
+    def current(self) -> str:
+        return self._history.current
+
+    @Property(str, notify=changed)
+    def course(self) -> str:
+        """«titulación · universidad · curso» de la asignatura abierta (o de la primera)."""
+        if self._course or self.core is None:
+            return self._course
+        first = ""
+        for uni in self.core.queries.tree():
+            for degree in uni["degrees"]:
+                for year in degree["years"]:
+                    text = " · ".join((degree["degree"].name, uni["university"].name,
+                                       year["year"].label))
+                    first = first or text
+                    if any(t["term"].stable_id == self._term for t in year["terms"]):
+                        return text
+        return first
+
+    @Property(str, notify=changed)
+    def subjectName(self) -> str:
+        return self._subject
+
+    @Property(str, notify=changed)
+    def subjectDetail(self) -> str:
+        return self._subject_detail
+
+    @Property(str, notify=changed)
+    def title(self) -> str:
+        return routes.rail_crumbs(self._route(), self._subject)[-1][0]
+
+    @Property("QVariantList", notify=changed)
+    def rail(self) -> list[dict]:
+        active = routes.rail_entry(self.current)[0]
+        return [{"key": key, "label": label, "icon": ICONS[key], "active": key == active}
+                for key, label, _ids in routes.RAIL]
+
+    @Property("QVariantList", notify=changed)
+    def sections(self) -> list[dict]:
+        ids = routes.rail_entry(self.current)[2]
+        if len(ids) < 2:
+            return []
+        return [{"id": i, "label": routes.rail_route(i).label, "active": i == self.current}
+                for i in ids]
+
+    @Property("QVariantList", notify=changed)
+    def crumbs(self) -> list[dict]:
+        return [{"text": text, "id": target or ""}
+                for text, target in routes.rail_crumbs(self._route(), self._subject)]
+
+    @Property(bool, notify=changed)
+    def canBack(self) -> bool:
+        return self._history.can_back()
+
+    @Property(bool, notify=changed)
+    def canForward(self) -> bool:
+        return self._history.can_forward()
+
+    @Slot(str)
+    def go(self, key: str) -> None:
+        route = routes.rail_route(key)
+        if route is None or route.id == self.current:
+            return
+        self._history.push(route.id)
+        self.changed.emit()
+
+    @Slot(str)
+    def setSubject(self, name: str) -> None:
+        self._subject, self._subject_detail, self._term = name, "", ""
+        self.changed.emit()
+
+    @Slot(str, result=bool)
+    def openSubject(self, stable_id: str) -> bool:
+        subject = self.core.academic.get_subject(stable_id) if self.core else None
+        if subject is None:
+            self.message.emit("Esa asignatura ya no existe")
+            return False
+        self._subject, self._term = subject.name, subject.term_id
+        credits = f"{subject.credits:g} ECTS" if subject.credits else ""
+        self._subject_detail = " · ".join(p for p in (subject.code, credits) if p)
+        try:
+            self.core.search_history.record_recent(
+                "asignatura", stable_id, subject.name, "learn/subject/summary")
+        except Exception:
+            pass  # los recientes son una comodidad; nunca bloquean la navegación
+        self.go("learn/subject/summary")
+        self.changed.emit()
+        return True
+
+    def follow(self, picked) -> None:
+        """Lleva a lo elegido en la paleta (``SearchDialog.selection()``)."""
+        if picked is None:
+            return
+        kind, value = picked
+        if kind == "route":
+            self.go(value)
+        elif kind == "command":
+            value()
+        elif value.ref:
+            self.openSubject(value.ref)
+        else:
+            self.message.emit(f"Aún no hay destino para resultados de tipo {kind_label(value.kind)}")
+
+    @Slot()
+    def back(self) -> None:
+        if self._history.back() is not None:
+            self.changed.emit()
+
+    @Slot()
+    def forward(self) -> None:
+        if self._history.forward() is not None:
+            self.changed.emit()
+
+
+def open_search(nav: Nav, parent=None) -> None:
+    """La paleta Ctrl+K de siempre (``ui/search.py``), con las rutas de la barra lateral."""
+    dialog = SearchDialog(nav.core, parent, goto=routes.rail_goto())
+    if dialog.exec():
+        nav.follow(dialog.selection())
+
+
+def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
+                 vision: str = "normal") -> QQuickWidget:
+    """El marco montado en un QQuickWidget, como irán las pantallas durante la migración."""
+    widget = QQuickWidget()
+    widget.setResizeMode(QQuickWidget.ResizeMode.SizeRootObjectToView)
+    qml_base.install(widget.engine(), mode, contrast, vision)
+    nav.setParent(widget)
+    widget.rootContext().setContextProperty("nav", nav)
+    if nav.core is not None:
+        nav.searchRequested.connect(lambda: open_search(nav, widget))
+    widget.setSource(QUrl.fromLocalFile(str(qml_base.QML_DIR / "Shell.qml")))
+    return widget
