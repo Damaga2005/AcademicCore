@@ -323,6 +323,11 @@ EJEMPLOS: tuple[tuple[str, str, str, dict[str, Any], tuple[str, ...], tuple[tupl
       ("delta_S_universo_J_K", 25.0, "J/K")), 2e-2),
     ("OS92", "2:problema 16.37", "corrent_desplacament_camp_induit_condensador",
      {"area_m2": 0.200, "d_m": 0.0100, "dV_dt_V_s": 1.0e7}, (), (("Id_total_A", 1.77e-3, "A"),), 3e-3),
+    # Masas de la tabla de partículas del libro: π± 139,6 MeV, μ 105,7 MeV; neutrino sin masa
+    ("OS93", "3:problema 11.59", "decaimiento_cascada_tres_cuerpos",
+     {"masa_padre_MeV": 139.6, "masa_producto1_MeV": 105.7, "masa_producto2_MeV": 0.0}, (),
+     (("Q_MeV", 33.9, "MeV"), ("energia_cinetica_producto2_MeV", 29.8, "MeV"),
+      ("energia_cinetica_producto1_MeV", 4.1, "MeV")), 1e-2),
 )
 
 #: Ejemplos del libro que el motor no resuelve tal como se enuncian.

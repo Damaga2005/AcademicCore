@@ -62,7 +62,7 @@ catálogo de validación. Que una fila esté completa no dice que el área lo es
 | 9.12.1 Fundamentos cuánticos | 16 | 16 / 16 | 16 / 16 | 1 / 1 | 6 / 16 |
 | 9.12.2 Átomos y moléculas | 11 | 11 / 11 | 11 / 11 | sin gráfica | 1 / 11 |
 | 9.12.3 Nuclear | 5 | 5 / 5 | 5 / 5 | sin gráfica | 2 / 5 |
-| 9.12.4 Partículas | 8 | 8 / 8 | 8 / 8 | sin gráfica | 0 / 8 |
+| 9.12.4 Partículas | 8 | 8 / 8 | 8 / 8 | sin gráfica | 1 / 8 |
 | 9.12.5 Relatividad | 1 | 1 / 1 | 1 / 1 | sin gráfica | 1 / 1 |
 | Fuera de las 36 áreas | 10 | 10 / 10 | 10 / 10 | 2 / 2 | 1 / 10 |
 

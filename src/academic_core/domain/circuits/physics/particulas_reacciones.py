@@ -519,6 +519,42 @@ def colision_relativista_dinamica_inelastica(entrada: dict[str, Any], traza: Tra
     }
 
 
+def _desintegracion_dos_cuerpos(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Desintegración en dos cuerpos con la partícula madre en reposo; masas en MeV/c²."""
+    masa = num(entrada, "masa_padre_MeV")
+    m1, m2 = num(entrada, "masa_producto1_MeV"), num(entrada, "masa_producto2_MeV")
+    if masa <= 0 or m1 < 0 or m2 < 0 or m1 + m2 >= masa:
+        raise error("BAD_INPUT", "se requiere masa_padre > m1 + m2, con masas no negativas")
+    momento = math.sqrt((masa**2 - (m1 + m2) ** 2) * (masa**2 - (m1 - m2) ** 2)) / (2.0 * masa)
+    e1 = (masa**2 + m1**2 - m2**2) / (2.0 * masa)
+    e2 = (masa**2 + m2**2 - m1**2) / (2.0 * masa)
+    cierra = math.isclose(math.hypot(momento, m1) + math.hypot(momento, m2), masa, rel_tol=1e-9)
+    traza.add(
+        kind="metodo", rule="relatividad.desintegracion_dos_cuerpos",
+        label="Desintegración en dos cuerpos en reposo",
+        before=f"M={masa:g} MeV, m1={m1:g} MeV, m2={m2:g} MeV",
+        after=f"Q={masa - m1 - m2:.4g} MeV, p={momento:.4g} MeV/c, T1={e1 - m1:.4g} MeV, T2={e2 - m2:.4g} MeV",
+        why="Momentos iguales y opuestos; E1 + E2 = M c² con E² = (pc)² + (mc²)².",
+    )
+    return {
+        "valores": {
+            "Q_MeV": masa - m1 - m2,
+            "momento_MeV_c": momento,
+            "energia_cinetica_producto1_MeV": e1 - m1,
+            "energia_cinetica_producto2_MeV": e2 - m2,
+        },
+        "unidades": {
+            "Q_MeV": "MeV",
+            "momento_MeV_c": "MeV/c",
+            "energia_cinetica_producto1_MeV": "MeV",
+            "energia_cinetica_producto2_MeV": "MeV",
+        },
+        "sello": Seal(VERIFIED if cierra else DISCREPANT, "conservacion_energia_dos_cuerpos",
+                      "E1 + E2 reconstruidas desde el momento"),
+        "hipotesis": (("particula_madre_en_reposo", "asumida"),),
+    }
+
+
 def decaimiento_cascada_tres_cuerpos(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Reparto dinamico a tres cuerpos por cascada de decaimientos (PHY-PAR-002).
 
@@ -539,6 +575,8 @@ def decaimiento_cascada_tres_cuerpos(entrada: dict[str, Any], traza: Trace) -> d
     al padre, e invariantes (p1+X) = (m_P c^2)^2 y (p2+p3) = (m_X c^2)^2
     reconstruidos desde las salidas.
     """
+    if entrada.get("masa_intermedia_kg") is None and entrada.get("masa_padre_MeV") is not None:
+        return _desintegracion_dos_cuerpos(entrada, traza)
     m_padre = num(entrada, "masa_padre_kg")
     m1 = num(entrada, "masa_producto1_kg")
     m_x = num(entrada, "masa_intermedia_kg")
