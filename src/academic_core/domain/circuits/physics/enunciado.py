@@ -382,7 +382,7 @@ _GRUPOS: dict[str, dict[str, float]] = {
     "aceleracion": {"m/s2": 1.0, "cm/s2": 0.01},
     "vel_angular": {"rad/s": 1.0, "rpm": 2.0 * math.pi / 60.0, "rev/s": 2.0 * math.pi},
     "acel_angular": {"rad/s2": 1.0},
-    "energia": {"j": 1.0, "ev": 1.602176634e-19, "kev": 1.602176634e-16},
+    "energia": {"j": 1.0, "kj": 1000.0, "ev": 1.602176634e-19, "kev": 1.602176634e-16},
     "angulo": {"rad": 1.0, "deg": math.pi / 180.0, "grados": math.pi / 180.0, "grado": math.pi / 180.0},
     "fuerza": {"n": 1.0, "kn": 1000.0},
     "potencia": {"w": 1.0, "kw": 1000.0},
@@ -416,7 +416,7 @@ _UNIDAD_ALT = (
 )
 _NUM_RE = re.compile(
     r"(?<![\w])(?:(?P<fa>\d+)\s*/\s*(?P<fb>\d+)"
-    r"|(?P<thou>\d{1,3}(?:\.\d{3})+(?:,\d+)?)"
+    r"|(?P<thou>[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?(?!\d|[eE][-+]?\d))"
     r"|(?P<num>[-+]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][-+]?\d+)?))"
     r"(?:\s*(?P<unit>" + _UNIDAD_ALT + r")(?![a-záéíóúü]))?",
     re.IGNORECASE,

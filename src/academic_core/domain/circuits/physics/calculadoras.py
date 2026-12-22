@@ -99,8 +99,6 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "viga_biapoyada_cargas": cobertura_fundamental.viga_biapoyada_cargas,
     "equilibrio_general_2d": cobertura_clasica.equilibrio_general_2d,
     "equilibrio_general_3d": problemas_clasicos.equilibrio_general_3d,
-    "equilibrio_general_3d": problemas_clasicos.equilibrio_general_3d,
-    "equilibrio_general_3d": problemas_clasicos.equilibrio_general_3d,
 
     # 3. Momento Cinético y Fuerzas Centrales
     "momento_cinetico_particula": momento_cinetico.momento_cinetico_particula,
@@ -261,12 +259,6 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "potenciales_gauge": problemas_clasicos.potenciales_gauge,
     "verificacion_contorno_interfaz": problemas_clasicos.verificacion_contorno_interfaz,
     "campo_cercano_lejano_dipolo": problemas_clasicos.campo_cercano_lejano_dipolo,
-    "transmisibilidad_vibracion": problemas_clasicos.transmisibilidad_vibracion,
-    "membrana_circular_modos": problemas_clasicos.membrana_circular_modos,
-    "balance_volumen_control": problemas_clasicos.balance_volumen_control,
-    "numeros_adimensionales": problemas_clasicos.numeros_adimensionales,
-    "verificacion_contorno_interfaz": problemas_clasicos.verificacion_contorno_interfaz,
-    "campo_cercano_lejano_dipolo": problemas_clasicos.campo_cercano_lejano_dipolo,
     "ona_electromagnetica_plana_relacions": ones_electromagnetiques_cw.ona_electromagnetica_plana_relacions,
     "vector_poynting_i_intensitat": ones_electromagnetiques_cw.vector_poynting_i_intensitat,
     "pressio_radiacio_i_propulsio_fotonica": maxwell_ones.pressio_radiacio_i_propulsio_fotonica,
@@ -353,7 +345,6 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "ondas_dispersion_viga": cobertura_clasica.ondas_dispersion_viga,
     "acustica_potencia_directividad": cobertura_clasica.acustica_potencia_directividad,
     "calculadora_doppler_acustic": acustica_ones.calculadora_doppler_acustic,
-    "acustica_potencia_directividad": cobertura_clasica.acustica_potencia_directividad,
     "batidos_ondas": problemas_clasicos.batidos_ondas,
     "espectro_ruido_acustico": problemas_clasicos.espectro_ruido_acustico,
 
@@ -391,12 +382,10 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "recombinacion_srh": estado_solido.recombinacion_srh,
     "contacto_metal_semiconductor": estado_solido.contacto_metal_semiconductor,
     "superconductor_criticos": cobertura_clasica.superconductor_criticos,
-    "superconductor_criticos": cobertura_clasica.superconductor_criticos,
 
     # 31. Gravitación, Mecánica Orbital y Mecánica de Fluidos
     "calculadora_gravitacio_kepler_orbites": gravitacio_i_fluids.calculadora_gravitacio_kepler_orbites,
     "mareas_potencial_efectivo": cobertura_clasica.mareas_potencial_efectivo,
-    "potencial_efectivo_orbita": problemas_clasicos.potencial_efectivo_orbita,
     "potencial_efectivo_orbita": problemas_clasicos.potencial_efectivo_orbita,
     "calculadora_maniobres_hohmann": gravitacio_i_fluids.calculadora_maniobres_hohmann,
     "calculadora_hidrostatica_arquimedes": gravitacio_i_fluids.calculadora_hidrostatica_arquimedes,
@@ -412,8 +401,6 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "histeresis_magnetica_puntos": problemas_clasicos.histeresis_magnetica_puntos,
     "membrana_rectangular_modos": problemas_clasicos.membrana_rectangular_modos,
     "plasticidad_endurecimiento_puntos": problemas_clasicos.plasticidad_endurecimiento_puntos,
-    "tensor_tensiones_2d": problemas_clasicos.tensor_tensiones_2d,
-    "histeresis_magnetica_puntos": problemas_clasicos.histeresis_magnetica_puntos,
 
     # 32. Incidencia de Ondas, Guías de Ondas Metálicas y Dieléctricas Planas (Slabs)
     "calculadora_incidencia_oblicua_i_conductors": guies_dones_i_incidencia.calculadora_incidencia_oblicua_i_conductors,

@@ -364,3 +364,13 @@ def test_placa_que_sobresale_del_liquido_se_rechaza():
 def test_calor_1d_con_malla_par_compara_el_mismo_punto():
     r = _calc("simulacion_calor_1d_explicita", n_puntos=40, difusividad_m2_s=1.0, longitud_m=1.0, t_final_s=5.0)
     assert r.valores["diferencia_convergencia_K"] < 1e-6, r.valores
+
+
+def test_enunciado_no_toma_decimales_por_miles():
+    from academic_core.domain.circuits.physics.enunciado import _candidatos
+
+    valores = lambda t: [c.valor for c in _candidatos(t)]
+    assert valores("una masa de 0.125 kg") == [0.125]
+    assert valores("carga 1.602e-19 C") == [1.602e-19]
+    assert valores("un coche de 1.500 kg") == [1500.0]
+    assert 3.14159 in valores("vale 3.14159")
