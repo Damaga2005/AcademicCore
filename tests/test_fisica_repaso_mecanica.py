@@ -231,3 +231,41 @@ def test_caja_alargada_no_pierde_estados_degenerados():
 def test_esperanzas_hidrogenoides_contra_integracion_radial():
     r = _calc("esperanzas_hidrogenoides", Z=2, n=4, l=2)
     assert r.ok and r.sello.verdict == "verificado"
+
+
+def test_heterounion_tipos_no_dependen_del_orden_de_los_materiales():
+    base = {"T_K": 300.0}
+    a = calcular({"operacion": "heterounion_bandas", "entrada": {
+        **base, "material1_id": "Ge", "material2_id": "Si", "afinidad1_eV": 4.05, "afinidad2_eV": 3.9}})
+    b = calcular({"operacion": "heterounion_bandas", "entrada": {
+        **base, "material1_id": "Si", "material2_id": "Ge", "afinidad1_eV": 3.9, "afinidad2_eV": 4.05}})
+    assert a.ok and b.ok, (a, b)
+    assert a.valores["tipo_alineamiento"] == b.valores["tipo_alineamiento"]
+
+
+@pytest.mark.parametrize("entrada", [
+    {"modo": "langevin", "B_T": 1000.0, "momento_magnetico_medio_J_T": 1e-19},
+    {"modo": "brillouin", "B_T": 0.0, "J": 1.5, "factor_g": 2.0},
+    {"modo": "brillouin", "B_T": 1000.0, "J": 3.5, "factor_g": 2.0},
+])
+def test_magnetizacion_extremos(entrada):
+    r = calcular({"operacion": "magnetizacion_langevin_brillouin", "entrada": {
+        "T_K": 0.01 if entrada["B_T"] else 300.0, "magnetizacion_saturacion_A_m": 1.0, **entrada}})
+    assert r.ok and r.sello.verdict == "verificado", r
+
+
+def test_kelvin_voigt_instante_muy_corto():
+    r = _calc("viscoelasticidad_kelvin_voigt", modulo_elastico_Pa=1.0, viscosidad_Pa_s=1.0, t_s=1e-6)
+    assert r.ok and r.sello.verdict == "verificado", r
+
+
+@pytest.mark.parametrize("plano", [1.0, 0.0])
+def test_colision_relativista_dinamica_a_escala_nuclear(plano):
+    r = _calc("colision_relativista_dinamica", angulo_cm_rad=1.2 * plano)
+    assert r.ok and r.sello.verdict == "verificado", r
+
+
+def test_periodo_nulo_se_rechaza():
+    with pytest.raises(Exception, match="BAD_INPUT"):
+        calcular({"operacion": "calculadora_fisica_nuclear_i_particules", "entrada": {
+            "modo": "radiactividad", "t_s": 1.0, "t": 1.0, "T_half_s": 0.0, "N0": 1.0}})

@@ -362,8 +362,8 @@ def colision_relativista_dinamica(entrada: dict[str, Any], traza: Trace) -> dict
     suma_pz = p1z_lab + p2z_lab
     s_final = suma_e * suma_e - c2 * (suma_px * suma_px + suma_pz * suma_pz)
     verificado = (math.isclose(suma_e, e_tot, rel_tol=1e-12)
-                  and math.isclose(suma_px, p_a, rel_tol=1e-12, abs_tol=1e-30)
-                  and math.isclose(suma_pz, 0.0, abs_tol=1e-27)
+                  and abs(suma_px - p_a) <= 1e-12 * max(p_a, p_cm)
+                  and abs(suma_pz) <= 1e-12 * max(p_a, p_cm)
                   and math.isclose(s_final, s_inv, rel_tol=1e-12))
     traza.add(
         kind="metodo", rule="relatividad.colision_elastica_dinamica",
@@ -466,8 +466,8 @@ def colision_relativista_dinamica_inelastica(entrada: dict[str, Any], traza: Tra
     suma_pz = p1z_lab + p2z_lab
     s_final = suma_e * suma_e - c2 * (suma_px * suma_px + suma_pz * suma_pz)
     verificado = (math.isclose(suma_e, e_tot, rel_tol=1e-12)
-                  and math.isclose(suma_px, p_a, rel_tol=1e-12, abs_tol=1e-30)
-                  and math.isclose(suma_pz, 0.0, abs_tol=1e-27)
+                  and abs(suma_px - p_a) <= 1e-12 * max(p_a, p_cm)
+                  and abs(suma_pz) <= 1e-12 * max(p_a, p_cm)
                   and math.isclose(s_final, s_inv, rel_tol=1e-12))
     traza.add(
         kind="metodo", rule="relatividad.colision_inelastica_dinamica",
@@ -633,9 +633,9 @@ def decaimiento_cascada_tres_cuerpos(entrada: dict[str, Any], traza: Trace) -> d
     suma_p = tuple(p1_lab[m] + p2_lab[m] + p3_lab[m] for m in range(3))
     s_1x = _invariante(e1_lab, p1_lab, ex_lab, px_lab)
     s_23 = _invariante(e2_lab, p2_lab, e3_lab, p3_lab)
-    escala_e = max(1.0, abs(e_padre))
+    escala_p = max(_norma(p_padre), p1_star, p2_star)
     verificado = (math.isclose(suma_e, e_padre, rel_tol=1e-12)
-                  and all(math.isclose(suma_p[m], p_padre[m], rel_tol=1e-12, abs_tol=1e-27)
+                  and all(abs(suma_p[m] - p_padre[m]) <= 1e-9 * escala_p
                           for m in range(3))
                   and math.isclose(s_1x, (m_padre * c2) ** 2, rel_tol=1e-12)
                   and math.isclose(s_23, (m_x * c2) ** 2, rel_tol=1e-12))

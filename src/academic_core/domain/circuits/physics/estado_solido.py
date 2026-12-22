@@ -126,6 +126,8 @@ def union_pn_canonica(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     ecarga = _cte("e")
     kt_ev = _cte("k_B") / ecarga * temp
     vbi = kt_ev * math.log(nd * na / (ni * ni))
+    if vbi + v_inv <= 0:
+        raise error("BAD_INPUT", "Vbi + V_inversa <= 0 (Nd*Na < ni^2): la aproximacion de depletion no se aplica")
     eps = mat.eps_r * _cte("eps0")
     anchura = math.sqrt(2.0 * eps * (nd + na) / (ecarga * nd * na) * (vbi + v_inv))
     xn = anchura * na / (nd + na)
@@ -182,9 +184,9 @@ def heterounion_bandas(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     ec2 = ec1 + d_ec
     ev2 = ec2 - eg2
     residuo = abs((ev2 - ev1) - d_ev21)
-    if d_ec <= -eg1:
+    if d_ec <= -eg1 or d_ev21 >= eg1:
         tipo = "Tipo III (broken gap)"
-    elif d_ec >= 0 and d_ev21 <= 0:
+    elif (d_ec >= 0 and d_ev21 <= 0) or (d_ec <= 0 and d_ev21 >= 0):
         tipo = "Tipo I (straddle)"
     else:
         tipo = "Tipo II (staggered)"
