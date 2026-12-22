@@ -120,8 +120,8 @@ INVENTARIO: dict = {
     # --- Touchstone (CircuitsLab)
     "touchstone_io.SParameterSweep": ("DATOS", "barrido de SMatrix con métricas de presentación"),
     "touchstone_io.simulate_stub_matched_network": ("DELEGA", "dos puertas real: stub `rf.lines`, `rf.networks.line_abcd`/`cascade_abcd` y `rf.sparams.abcd_to_s_generalized` (Z0 | Z_L)"),
-    "touchstone_io.parse_touchstone_s2p": ("DELEGA", "`circuits.touchstone.lee_touchstone` / `a_parametros_s`"),
-    "touchstone_io.export_touchstone_s2p": ("DELEGA", "`circuits.touchstone.escribe_touchstone`; renormaliza a R_ref (referencia mixta o z0 ≠ R_ref) por el motor generalizado"),
+    "touchstone_io.parse_touchstone_s2p": ("DELEGA", "`circuits.touchstone.lee_touchstone` / `a_parametros_s`; MA/DB e inmitancias, redondeo correcto certificado de `certified.touchstone_values.s_from_pairs`"),
+    "touchstone_io.export_touchstone_s2p": ("DELEGA", "`circuits.touchstone.escribe_touchstone` (números MA/DB de `certified.touchstone_values.pair_decimals`); renormaliza a R_ref (referencia mixta o z0 ≠ R_ref) por el motor generalizado"),
     # --- ruido y enlace (AerospaceLab satcom)
     "trs_noise_link.StageNoise": ("DATOS", "etapa (G, NF, T física); la conversión NF → F → Te a t0 es la entrada del adaptador"),
     "trs_noise_link.FriisCascadeReport": ("DATOS", "resultado de `compute_friis_cascade`"),
@@ -200,9 +200,6 @@ ARITMETICA_LOCAL = {
        for c in ("math.cos", "math.sin", "math.sqrt")},
     ("eye_diagram_persistence.generate_eye_persistence", "math.sqrt"):
         "simulación del diagrama de ojo (σ del ruido) propia de Signals; sólo la BER equivalente delega en Q",
-    ("transmission_lines.solve_single_stub_matching", "cmath.exp"):
-        "auxiliar `_generate_matching_trajectory`: puntos de dibujo de la trayectoria en la carta de Smith "
-        "(rotación Γ·e^(−j4πs) y círculo g = 1 con Γ = (1 − y)/(1 + y)); no es un resultado numérico del informe",
     ("trs_digital.compute_ber", "math.sqrt"):
         "argumento de la llamada al motor `comms.metrics.q_function` en 16/64-QAM (dominio y delegación); el "
         "valor devuelto es el certificado de `certified.comms_metrics.ber`, que no usa este float",
@@ -216,11 +213,13 @@ ARITMETICA_LOCAL = {
 #: No demuestra que la aritmética revisada sea correcta: eso lo prueban las pruebas de equivalencia.
 OPERADORES_REVISADOS = {
     "transmission_lines.solve_single_stub_matching": (
-        24, "λ·l del caso adaptado, β = 2π/λ para la llamada al motor y la trayectoria de dibujo (ver ARITMETICA_LOCAL); las soluciones devueltas son las de `certified.rf_matching.single_stub`"),
+        3, "λ·l del caso adaptado y β = 2π/λ para la llamada al motor; las soluciones son las de `certified.rf_matching.single_stub` y las trayectorias las de `certified.smith_paths.matching_path`"),
     "transmission_lines.solve_double_stub_matching": (
         2, "d mod λ/2 exacto; los valores devueltos son los de `certified.rf_matching.double_stub`"),
     "touchstone_io.simulate_stub_matched_network": (
         6, "rejilla de frecuencias f0 + i·Δf y y = 1/Z del stub (DecimalComplex) para la llamada al motor; las matrices devueltas son las de `certified.rf_two_port.stub_line_s`"),
+    "touchstone_io.parse_touchstone_s2p": (
+        4, "localizar la línea de opciones y recomponerla declarada RI (texto, no cálculo); los valores certificados son los de `certified.touchstone_values`"),
     "touchstone_io.export_touchstone_s2p": (1, "unión de líneas de texto"),
     "trs_noise_link.compute_friis_cascade": (
         1, "E = Te/t0 en Decimal prec 50 para la llamada al motor; los valores devueltos son los certificados "
@@ -344,11 +343,11 @@ DELEGACION_DINAMICA = {
         'ts.simulate_stub_matched_network(1e9, 1.2e9, 3, 75+25j, 50.0, 3e8, tl.solve_single_stub_matching(75+25j, 50.0, 1.1e9, 3e8).solutions[0])',
         ('rf/lines.py:input_impedance', 'rf/networks.py:line_abcd', 'rf/networks.py:cascade_abcd', 'rf/sparams.py:abcd_to_s_generalized', 'certified/rf_two_port.py:stub_line_s')),
     'touchstone_io.parse_touchstone_s2p': (
-        "ts.parse_touchstone_s2p('# GHZ S RI R 50\\n1 0.1 0 0.9 0 0.9 0 0.2 0\\n')",
-        ('circuits/touchstone.py:lee_touchstone',)),
+        "ts.parse_touchstone_s2p('# GHZ S MA R 50\\n1 0.1 0 0.9 0 0.9 0 0.2 0\\n')",
+        ('circuits/touchstone.py:lee_touchstone', 'certified/touchstone_values.py:s_from_pairs')),
     'touchstone_io.export_touchstone_s2p': (
         "ts.export_touchstone_s2p(ts.parse_touchstone_s2p('# GHZ S RI R 50\\n1 0.1 0 0.9 0 0.9 0 0.2 0\\n'))",
-        ('circuits/touchstone.py:escribe_touchstone',)),
+        ('circuits/touchstone.py:escribe_touchstone', 'certified/touchstone_values.py:pair_decimals')),
     'trs_noise_link.compute_friis_cascade': (
         "tn.compute_friis_cascade([tn.StageNoise('a', 20.0, 1.5), tn.StageNoise('b', -3.0, 3.0)])",
         ('satcom/noise.py:friis_excess_terms', 'certified/satcom_link.py:friis_from_db')),

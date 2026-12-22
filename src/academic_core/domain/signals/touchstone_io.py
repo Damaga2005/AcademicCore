@@ -1,8 +1,11 @@
 """Barridos S y E/S Touchstone delegados en el motor canonico de Circuitos."""
 from __future__ import annotations
+import dataclasses
 import math
+import re
 from dataclasses import dataclass
 from decimal import Decimal
+from fractions import Fraction
 from typing import List, Tuple
 from academic_core.domain.circuits.circuits.touchstone import (
     RedTouchstone,
@@ -13,6 +16,8 @@ from academic_core.domain.circuits.circuits.touchstone import (
 from academic_core.domain.circuits.math import DecimalComplex as _DC
 from academic_core.domain.circuits.rf import lines as _rf_lines
 from academic_core.domain.circuits.certified import rf_two_port as _ctp
+from academic_core.domain.circuits.certified import touchstone_values as _ctv
+from academic_core.domain.circuits.certified.correct_rounding import round_rational
 from academic_core.domain.signals.s_parameters import (
     SMatrix,
     _engine,
@@ -155,8 +160,9 @@ def simulate_stub_matched_network(
     zl = complex(z_load)
     if not (math.isfinite(zl.real) and math.isfinite(zl.imag)) or zl.real <= 0:
         raise ValueError("z_load must be finite with Re{Z_L} > 0 (power-wave reference at port 2)")
-    step = (f_stop_hz - f_start_hz) / (n_points - 1)
-    freqs: List[float] = [f_start_hz + i * step for i in range(n_points)]
+    # each frequency is the double nearest to the exact f_start + i·(f_stop − f_start)/(n − 1)
+    f_a, f_b = Fraction(float(f_start_hz)), Fraction(float(f_stop_hz))
+    freqs: List[float] = [round_rational(f_a + (f_b - f_a) * i / (n_points - 1)) for i in range(n_points)]
     matrices: List[SMatrix] = []
 
     z0_dc, zl_dc = _dc(z0), _dc(zl)
@@ -194,6 +200,32 @@ def simulate_stub_matched_network(
 # 5. Touchstone v1.1 (.s2p) Parser and Exporter
 # ---------------------------------------------------------------------------
 
+def _option_line(content: str):
+    """(lines, index of the option line or None)."""
+    lines = content.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    return lines, next((i for i, l in enumerate(lines) if l.lstrip().startswith("#")), None)
+
+
+def _file_format(content: str) -> str:
+    lines, i = _option_line(content)
+    tokens = lines[i].split("!")[0].upper().split() if i is not None else []
+    return next((t for t in ("RI", "DB", "MA") if t in tokens or "#" + t in tokens), "MA")
+
+
+def _as_ri(content: str) -> str:
+    """The same file declared RI, so the canonical parser returns the raw number pairs."""
+    lines, i = _option_line(content)
+    if i is None:
+        lines.insert(0, "# RI")
+        return "\n".join(lines)
+    body, bang, comment = lines[i].partition("!")
+    body, n = re.subn(r"(?i)(?<![A-Za-z])(MA|DB)(?![A-Za-z])", "RI", body)
+    if not n and _file_format(content) != "RI":
+        body += " RI"
+    lines[i] = body + bang + comment
+    return "\n".join(lines)
+
+
 def parse_touchstone_s2p(content: str) -> SParameterSweep:
     """Parsea Touchstone 2 puertos delegando en el motor canonico de Circuitos.
 
@@ -204,6 +236,7 @@ def parse_touchstone_s2p(content: str) -> SParameterSweep:
     """
     try:
         red = lee_touchstone(content, puertos=2)
+        original = red
         if red.parametro != "S":
             red = a_parametros_s(red)
     except Exception as exc:
@@ -211,8 +244,15 @@ def parse_touchstone_s2p(content: str) -> SParameterSweep:
     freqs = [float(f) for f in red.frecuencias]
     mats: List[SMatrix] = []
     z0 = float(red.z0[0]) if red.z0 else 50.0
-    for m in red.matrices:
-        mats.append(SMatrix(s11=_cx(m[0][0]), s21=_cx(m[1][0]), s12=_cx(m[0][1]), s22=_cx(m[1][1]), z0=z0))
+    fmt = _file_format(content)
+    if fmt == "RI" and original.parametro == "S":
+        values = [[[_cx(m[i][j]) for j in range(2)] for i in range(2)] for m in red.matrices]
+    else:  # correctly rounded from the file's own decimals (certified.touchstone_values)
+        raw = lee_touchstone(_as_ri(content), puertos=2)
+        values = [_ctv.s_from_pairs([[(m[i][j].re, m[i][j].im) for j in range(2)] for i in range(2)],
+                                    fmt, raw.parametro, raw.normalizada, raw.z0) for m in raw.matrices]
+    for v in values:
+        mats.append(SMatrix(s11=v[0][0], s21=v[1][0], s12=v[0][1], s22=v[1][1], z0=z0))
     return SParameterSweep(frequencies_hz=freqs, s_matrices=mats)
 
 
@@ -260,6 +300,15 @@ def export_touchstone_s2p(
     )
     comentarios = tuple(c for c in str(comment_header).splitlines() if c.strip()) if comment_header else ()
     text = escribe_touchstone(red, unidad=freq_unit_u, formato=format_u, version=1, comentarios=comentarios)
+    if format_u != "RI":
+        # The canonical writer computes MA/DB in 50-digit arithmetic; emit instead the
+        # certified 20-digit roundings (certified.touchstone_values) through the same writer.
+        def _pair(z) -> _DC:
+            return _DC(*_ctv.pair_decimals(complex(float(z.re), float(z.im)), format_u, 20))
+
+        exact = tuple(tuple(tuple(_pair(z) for z in row) for row in m) for m in matrices)
+        text = escribe_touchstone(dataclasses.replace(red, matrices=exact), unidad=freq_unit_u, formato="RI",
+                                  version=1, comentarios=comentarios)
     out_lines: List[str] = []
     for line in text.splitlines():
         if line.startswith("#"):

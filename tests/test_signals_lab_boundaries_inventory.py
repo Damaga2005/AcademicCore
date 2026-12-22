@@ -103,9 +103,9 @@ def test_transitive_analysis_sees_through_local_imports_and_reexports():
 
 def test_private_helpers_are_followed_transitively():
     m = _mod()
-    # math.exp of the drawing path lives in the private helper, not in the public body
+    # the drawing path and the option-line rewriting live in private helpers, not in the public body
     assert "_generate_matching_trajectory" in m.auxiliares("transmission_lines.solve_single_stub_matching")
-    assert "cmath.exp" in m.aritmetica_local()["transmission_lines.solve_single_stub_matching"]
+    assert "_as_ri" in m.auxiliares("touchstone_io.parse_touchstone_s2p")
     assert "_canonical_cascade_terms" in m.auxiliares("trs_noise_link.compute_friis_cascade")
 
 

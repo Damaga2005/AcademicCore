@@ -43,6 +43,7 @@ from academic_core.domain.circuits.control.errors import ControlError
 from academic_core.domain.circuits.math import DecimalComplex
 from academic_core.domain.circuits.certified import rf_matching as _cmatch
 from academic_core.domain.circuits.certified import rf_lines as _crf
+from academic_core.domain.circuits.certified import smith_paths as _csmith
 from academic_core.domain.circuits.rf import lines as _rf_lines
 from academic_core.domain.circuits.rf import margins as _rf_margins
 from academic_core.domain.circuits.rf import matching as _rf_matching
@@ -470,37 +471,9 @@ def _generate_matching_trajectory(
     Path 1: Rotation along transmission line from load to stub location.
     Path 2: Movement along constant conductance/resistance circle as stub cancels reactance.
     """
-    path: List[complex] = []
-    # 1. Line rotation: Gamma(s) = Gamma_L * exp(-j * 4 * pi * s) for s in [0, d_lambda]
-    d_lam = sol.distance_lambda
-    for k in range(n_points):
-        s = (k / max(1, n_points - 1)) * d_lam
-        g = gamma_l * cmath.exp(complex(0.0, -4.0 * math.pi * s))
-        path.append(g)
-
-    # 2. Stub addition: from y(d) to 1 + j0 (or z(d) to 1 + j0)
-    if topology == "shunt":
-        y_d = sol.transformed_admittance
-        b_init = y_d.imag
-        for k in range(1, n_points):
-            frac = k / max(1, n_points - 1)
-            b_curr = b_init * (1.0 - frac)
-            y_curr = complex(1.0, b_curr)
-            # Convert y back to Gamma: Gamma = (1 - y) / (1 + y)
-            g_curr = (1.0 - y_curr) / (1.0 + y_curr)
-            path.append(g_curr)
-    else:
-        # Series: z_curr = 1 + j * x_curr
-        z_d = 1.0 / sol.transformed_admittance if abs(sol.transformed_admittance) > 1e-12 else complex(1.0, 0.0)
-        x_init = z_d.imag
-        for k in range(1, n_points):
-            frac = k / max(1, n_points - 1)
-            x_curr = x_init * (1.0 - frac)
-            z_curr = complex(1.0, x_curr)
-            g_curr = (z_curr - 1.0) / (z_curr + 1.0)
-            path.append(g_curr)
-
-    return path
+    # Correctly rounded points (certified.smith_paths, 2026-12-22).
+    return _csmith.matching_path(gamma_l, sol.distance_lambda, sol.transformed_admittance,
+                                 topology != "shunt", n_points)
 
 
 @dataclass(frozen=True)
