@@ -28,8 +28,8 @@ FORMULAS: dict[str, tuple[str, ...]] = {
     "presupuesto_tolerancias_correlacionado": (r"\sigma^2=\sum_{ij}J_iJ_j\,\mathrm{Cov}_{ij}",),
     "epsilon_stop_trazado_exacto": (r"\epsilon=-\frac{\bar y(z_{stop})}{y(z_{stop})}",),
     # 17 · Óptica ondulatoria y polarización
-    "calculadora_interferencia_young_films": (r"\Delta y=\frac{\lambda D}{d}", r"\Delta\phi=\frac{2\pi dy}{\lambda D}", r"I=4I_0\cos^2\frac{\Delta\phi}{2}"),
-    "calculadora_difraccio_fraunhofer_i_xarxes": (r"\sin\theta_{min}=\frac{\lambda}{a}", r"I=I_0\left(\frac{\sin\beta}{\beta}\right)^2", r"\theta_{Airy}=1.22\frac{\lambda}{D}"),
+    "calculadora_interferencia_young_films": (r"\Delta y=\frac{\lambda D}{d}", r"\Delta\phi=\frac{2\pi dy}{\lambda D}", r"I=4I_0\cos^2\frac{\Delta\phi}{2}", r"\lambda=\frac{d\sin\theta_m}{m}",),
+    "calculadora_difraccio_fraunhofer_i_xarxes": (r"\sin\theta_{min}=\frac{\lambda}{a}", r"I=I_0\left(\frac{\sin\beta}{\beta}\right)^2", r"\theta_{Airy}=1.22\frac{\lambda}{D}", r"a=\frac{m\lambda}{\sin\theta_m}",),
     "calculadora_polaritzacio_malus_brewster": (r"I=I_0\cos^2\theta", r"\tan\theta_B=\frac{n_2}{n_1}"),
     "actividad_optica": (r"\theta=[\alpha]\,l\,c\,ee",),
     "difraccio_obertura_i_criteri_ona_plana": (r"\theta=1.22\frac\lambda D", r"z_R=\frac{\pi w_0^2}{\lambda}", r"F=\frac{w_0^2}{\lambda L}"),

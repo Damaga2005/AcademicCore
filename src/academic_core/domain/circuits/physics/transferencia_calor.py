@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics import modos_inversos
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.mathlab.verify import (
     DISCREPANT,
@@ -138,6 +139,8 @@ def conduccion_termica_fourier(entrada: dict[str, Any], traza: Trace) -> dict[st
     Resistencia térmica total en serie: R_total = Sum(R_i)
     Corriente térmica (potencia calorífica): I = Delta(T) / R_total = Q_punto
     """
+    if "calor_latente_J_kg" in entrada:
+        return modos_inversos.fusion_por_conduccion(entrada, traza)
     S = num(entrada, "S")  # Área en m^2
     delta_T = num(entrada, "delta_T")  # K
 

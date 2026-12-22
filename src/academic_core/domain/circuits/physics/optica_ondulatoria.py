@@ -16,6 +16,7 @@ import cmath
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics import modos_inversos
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
@@ -49,6 +50,8 @@ def _tipo(entrada: dict[str, Any], validos: tuple[str, ...]) -> str:
 
 def calculadora_interferencia_young_films(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para interferencia de Young de doble rendija e interferencia en películas delgadas."""
+    if "angulo_franja_deg" in entrada:
+        return modos_inversos.longitud_onda_desde_franja(entrada, traza)
     tipo = _tipo(entrada, TIPOS_YOUNG + TIPOS_PELICULA)
     longitud_onda = num(entrada, "longitud_onda_m", "lambda_m")
 
@@ -158,6 +161,8 @@ def calculadora_interferencia_young_films(entrada: dict[str, Any], traza: Trace)
 
 def calculadora_difraccio_fraunhofer_i_xarxes(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para difracción de Fraunhofer por rendija simple, abertura circular y redes de difracción."""
+    if "angulo_minimo_deg" in entrada:
+        return modos_inversos.rendija_desde_minimo(entrada, traza)
     tipo = _tipo(entrada, TIPOS_RENDIJA + TIPOS_CIRCULAR + TIPOS_RED)
     longitud_onda = num(entrada, "longitud_onda_m")
     if longitud_onda <= 0:

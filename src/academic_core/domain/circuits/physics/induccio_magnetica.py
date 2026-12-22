@@ -16,6 +16,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics import modos_inversos
 from academic_core.domain.circuits.physics import latex_fisica as LF
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
@@ -279,6 +280,8 @@ def generador_corrent_altern_i_bobina_giratoria(entrada: dict[str, Any], traza: 
 
 def autoinduccio_geometries_canoniques(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Autoinducción L de geometrías canónicas de inductores (Tipler §28.6)."""
+    if "fem_V" in entrada:
+        return modos_inversos.autoinduccion_desde_fem(entrada, traza)
     tipo = str(req(entrada, "tipo")).lower()
 
     if tipo == "solenoide":

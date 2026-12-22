@@ -20,6 +20,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics import modos_inversos
 from academic_core.domain.circuits.physics import latex_fisica as LF
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
@@ -72,6 +73,10 @@ def _latex_parabolico(x0, y0, v0, ang, g, v0x, v0y, y_max, t_vuelo, alcance) -> 
 
 def calculadora_cinematica_mru_mrua_parabolico(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor físico universal para cinemática 1D/2D (MRU, MRUA, caída libre y tiro parabólico)."""
+    if "altura_objetivo_m" in entrada:
+        return modos_inversos.paso_por_altura(entrada, traza)
+    if "tiempo_vuelo_s" in entrada:
+        return modos_inversos.vuelo_vertical(entrada, traza)
     modo = str(req(entrada, "modo")).lower()
 
     # -----------------------------------------------------------------------

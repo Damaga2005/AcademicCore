@@ -19,7 +19,7 @@ FORMULAS: dict[str, tuple[str, ...]] = {
     "ona_electromagnetica_plana_relacions": (r"B_0=\frac{E_0}{c}", r"E_{rms}=\frac{E_0}{\sqrt2}", r"\lambda=\frac cf"),
     "profundidad_penetracion_em": (r"\alpha=\omega\sqrt{\frac{\mu\varepsilon}{2}}\sqrt{\sqrt{1+\tan^2\delta}-1}", r"\delta_p=\frac1\alpha", r"\tan\delta=\frac{\sigma}{\omega\varepsilon}"),
     "vector_poynting_i_intensitat": (r"I=\frac{E_{rms}^2}{\mu_0c}", r"\langle u\rangle=\frac Ic"),
-    "pressio_radiacio_i_propulsio_fotonica": (r"F=\frac{kP}{c}\quad k\in[1,2]", r"p_r=\frac{kI}{c}", r"I=\frac{P}{4\pi r^2}"),
+    "pressio_radiacio_i_propulsio_fotonica": (r"F=\frac{kP}{c}\quad k\in[1,2]", r"p_r=\frac{kI}{c}", r"I=\frac{P}{4\pi r^2}", r"F=(1\text{ ó }2)\frac{IA}{c}",),
     "antena_dipol_radiacio_i_espectre": (r"\mathcal E_{rms}=\omega AB_{rms}", r"I(\theta)\propto\frac{\sin^2\theta}{r^2}"),
     "operadors_diferencials_maxwell": (r"\nabla\cdot\vec A", r"\nabla\times\vec A", r"\rho=\varepsilon_0\nabla\cdot\vec E"),
     "ona_pulsada_parametres_i_fwhm": (r"T_{FWHM}=2\sqrt{\ln2}\,T_0\ \text{(gauss)}", r"P_{pk}\approx\frac{U}{T_{ef}}", r"F=\frac{U}{A}"),

@@ -15,6 +15,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics import modos_inversos
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
@@ -128,6 +129,8 @@ def pressio_radiacio_i_propulsio_fotonica(entrada: dict[str, Any], traza: Trace)
         raise error("BAD_INPUT", f"superficie «{mode_superficie}» no soportada (reflectora, absorbente)")
     factor_refl = 2.0 if es_reflector else 1.0
 
+    if "intensidad_W_m2" in entrada:
+        return modos_inversos.empuje_por_intensidad(entrada, traza, factor_refl, C_LIGHT)
     if "potencia_W" in entrada and "massa_kg" in entrada and "distancia_m" in entrada:
         P_laser = float(entrada["potencia_W"])
         m = float(entrada["massa_kg"])

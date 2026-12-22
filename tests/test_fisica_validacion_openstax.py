@@ -37,5 +37,21 @@ def test_los_datos_de_relleno_no_cambian_lo_pedido(caso):
 
 def test_catalogo_sin_ids_repetidos_y_con_gaps_declarados():
     ids = [c[0] for c in EJEMPLOS]
-    assert len(ids) == len(set(ids)) == 29
-    assert len(SIN_RESOLVER) == 11 and all(motivo for _e, motivo in SIN_RESOLVER)
+    assert len(ids) == len(set(ids)) == 38
+    assert len(SIN_RESOLVER) == 2 and all(motivo for _e, motivo in SIN_RESOLVER)
+
+
+@pytest.mark.parametrize("op, entrada", [
+    ("calculadora_cinematica_mru_mrua_parabolico", {"modo": "x", "tiempo_vuelo_s": 0.0, "g": 9.8}),
+    ("calculadora_cinematica_mru_mrua_parabolico",
+     {"modo": "x", "v0": 5.0, "angulo_deg": 45.0, "y0": 0.0, "altura_objetivo_m": 100.0, "g": 9.8}),
+    ("autoinduccio_geometries_canoniques",
+     {"tipo": "desde_fem", "fem_V": 0.0, "delta_I_A": 1.0, "delta_t_s": 1.0, "N": 1.0, "corriente_A": 1.0}),
+    ("calculadora_difraccio_fraunhofer_i_xarxes",
+     {"tipo": "rendija_simple", "longitud_onda_m": 5e-7, "orden_m": 0, "angulo_minimo_deg": 45.0}),
+])
+def test_planteamientos_inversos_imposibles_se_rechazan(op, entrada):
+    from academic_core.errors import AcademicCoreError
+
+    with pytest.raises(AcademicCoreError):
+        calcular({"operacion": op, "entrada": entrada})

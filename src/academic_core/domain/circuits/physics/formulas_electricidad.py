@@ -29,7 +29,7 @@ FORMULAS: dict[str, tuple[str, ...]] = {
     "indicador_capacitiu_combustible": (r"C=C_0\left[1+(\kappa-1)\frac hH\right]",),
     # 12 · Corriente continua y conducción
     "conductor_bimetal_lic_coaxial_paral_lel": (r"E=\frac{\Delta V}{L}", r"j_i=\sigma_iE", r"I=\sum j_iA_i"),
-    "velocitat_deriva_densitat_corrent": (r"v_d=\frac{I}{nqA}", r"J=\frac IA", r"t=\frac{L}{v_d}"),
+    "velocitat_deriva_densitat_corrent": (r"v_d=\frac{I}{nqA}", r"J=\frac IA", r"t=\frac{L}{v_d}", r"n=\frac{zN_A\rho}{M}",),
     "resistencia_geometria_temperatura": (r"R=\frac{\rho L}{A}", r"R=\frac{\rho\ln(R_2/R_1)}{2\pi h}", r"R=\frac{\rho}{4\pi}\left(\frac1{R_1}-\frac1{R_2}\right)"),
     "balanc_potencia_fem_bateria": (r"I=\frac{\mathcal E}{R+r}", r"V=\mathcal E-Ir", r"P_{\mathcal E}=\mathcal EI=I^2(R+r)"),
     "maxima_transferencia_potencia": (r"R_{opt}=r", r"P_{max}=\frac{\mathcal E^2}{4r}"),
@@ -62,7 +62,7 @@ FORMULAS: dict[str, tuple[str, ...]] = {
     "llei_faraday_camp_induit_no_conservatiu": (r"\oint\vec E\cdot d\vec l=-\frac{d\Phi}{dt}", r"E=\frac r2\left|\frac{dB}{dt}\right|"),
     "fem_moviment_vareta_rails_frenat": (r"\mathcal E=Blv", r"F=\frac{B^2l^2v}{R}", r"\tau=\frac{mR}{B^2l^2}", r"d=v_0\tau"),
     "generador_corrent_altern_i_bobina_giratoria": (r"\mathcal E_{max}=NBA\omega", r"\mathcal E_{rms}=\frac{\mathcal E_{max}}{\sqrt2}"),
-    "autoinduccio_geometries_canoniques": (r"L=\mu n^2A\ell", r"L=\frac{\mu_0N^2h}{2\pi}\ln\frac ba", r"L'=\frac{\mu_0}{2\pi}\ln\frac{r_2}{r_1}"),
+    "autoinduccio_geometries_canoniques": (r"L=\mu n^2A\ell", r"L=\frac{\mu_0N^2h}{2\pi}\ln\frac ba", r"L'=\frac{\mu_0}{2\pi}\ln\frac{r_2}{r_1}", r"L=\frac{|\mathcal{E}|}{|dI/dt|},\quad\Phi=\frac{LI}{N}",),
     "inductancia_mutua_solenoides": (r"M=\mu_0n_1n_2A_1\ell", r"k=\frac{M}{\sqrt{L_1L_2}}"),
     "energia_densitat_magnetica_inductor": (r"U=\tfrac12LI^2", r"u_m=\frac{B^2}{2\mu_0}", r"u_e=\tfrac12\varepsilon_0E^2"),
     "transitori_circuit_rl_i_superconductivitat": (r"\tau=\frac LR", r"i(t)=\frac{\mathcal E}{R}(1-e^{-t/\tau})", r"v_L=L\frac{di}{dt}"),

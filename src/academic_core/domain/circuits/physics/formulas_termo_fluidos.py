@@ -6,7 +6,7 @@ FORMULAS: dict[str, tuple[str, ...]] = {
     "radiacion_stefan_boltzmann": (r"R=\alpha\sigma T^4", r"\dot Q=A\alpha\sigma(T_H^4-T_C^4)"),
     "calculadora_termodinamica_processos_cicles_general": (r"Q_{in}=nRT_H\ln\frac{V_2}{V_1}", r"\eta_C=1-\frac{T_C}{T_H}", r"W=\eta\,Q_{in}"),
     "equilibrio_termico_contacto": (r"T_{eq}=\frac{\sum C_iT_i}{\sum C_i}", r"\Delta S_U=\sum C_i\ln\frac{T_{eq}}{T_i}\ge0"),
-    "conduccion_termica_fourier": (r"R_i=\frac{e_i}{\kappa_iS}", r"\dot Q=\frac{\Delta T}{\sum R_i}"),
+    "conduccion_termica_fourier": (r"R_i=\frac{e_i}{\kappa_iS}", r"\dot Q=\frac{\Delta T}{\sum R_i}", r"m=\frac{kS\,\Delta T\,t}{e\,L_f}",),
     "conduccion_cilindrica_transitorio": (r"R=\frac{\ln(R_2/R_1)}{2\pi\kappa L}", r"\tau=RC", r"T(t)=T_e-(T_e-T_0)e^{-t/\tau}"),
     "ley_desplazamiento_wien": (r"\lambda_{max}T=b", r"\nu_p=\frac{c}{\lambda_{max}}"),
     "conveccion_termica": (r"\dot Q=hS(T_H-T_0)", r"R_c=\frac1{hS}"),

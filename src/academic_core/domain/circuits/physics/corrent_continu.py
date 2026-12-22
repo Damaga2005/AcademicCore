@@ -16,6 +16,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics import modos_inversos
 from academic_core.domain.circuits.physics import latex_fisica as LF
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
@@ -53,6 +54,8 @@ def _linea_rho(rho0, alpha, T, T0, rho_T) -> str:
 
 def velocitat_deriva_densitat_corrent(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Velocidad de desplazamiento y densidad de corriente en un conductor (Tipler & Mosca §25.1)."""
+    if "masa_molar_kg_mol" in entrada:
+        return modos_inversos.deriva_desde_material(entrada, traza)
     corrent = num(entrada, "I")  # A
     if "area" in entrada:
         area = float(entrada["area"])

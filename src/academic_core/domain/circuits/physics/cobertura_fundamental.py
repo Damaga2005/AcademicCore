@@ -102,7 +102,8 @@ def elasticidad_deformacion(entrada: dict[str, Any], traza: Trace) -> dict[str, 
         raise error("BAD_INPUT", f"modo no soportado: {modo!r} (traccion, torsion, voladizo)")
     energia2 = 0.0
     if modo == "traccion":
-        fuerza = num(entrada, "N")
+        # la carga se da como fuerza o como masa colgada (con su g)
+        fuerza = num(entrada, "masa_kg") * num(entrada, "g_m_s2") if "masa_kg" in entrada else num(entrada, "N")
         longitud = num(entrada, "L_m")
         area = num(entrada, "area_m2")
         young = num(entrada, "E_Pa")
