@@ -54,5 +54,6 @@ Punto de entrada. Si otro documento de SignalsLab dice algo distinto sobre el es
 | `python tools/signals_cert_gate.py` | certificado en esa estructura |
 | `python -m compileall -q src` | sin errores |
 | `tools/signals_lab_boundaries.py` | 77 nombres, 0 problemas |
-| Mutación | reproducible con `python tools/signals_mutation.py` (alrededor de una hora) |
+| `pytest` sobre `tests/test_signals*.py` tras la optimización del motor | 4026 pasan, 3 saltados, 6 fallos esperados y 1 fallo por el documento de fronteras desfasado, ya regenerado |
+| Mutación | reproducible con `python tools/signals_mutation.py --progress FICHERO` (unas 3 horas); sin repetir sobre el motor optimizado |
 | CI | no ejecutada |

@@ -1,12 +1,14 @@
 """Prueba de mutación del motor de SignalsLab, reproducible desde el repositorio.
 
-Uso: ``python tools/signals_mutation.py [--jobs N] [--write] [--only módulo:función ...]``.
+Uso: ``python tools/signals_mutation.py [--jobs N] [--write] [--progress FICHERO] [--only módulo:función ...]``.
 
 Para cada función pública altera hasta dos operadores (o constantes) elegidos con semilla fija y comprueba
 que falle algún test de los que la ejecutan. Si no hay nada que alterar, perturba el valor devuelto (o borra
 el cuerpo). Trabaja sobre copias temporales del repositorio; no toca el árbol real salvo ``--write``, que
 actualiza ``docs/labs/signals_mutation_results.json``. Los motivos de equivalencia de ese fichero son
-juicios escritos a mano y se conservan. Tarda del orden de una hora con 3 procesos.
+juicios escritos a mano y se conservan. Tarda unas 3 horas con 3 procesos en una máquina de 4 núcleos
+(estimación a partir de una pasada parada a 1 h 12 min). Con ``--progress`` cada función medida se anota
+en el fichero y, al relanzar, no se repite si el código del motor no ha cambiado.
 
 Límites: es una muestra; un tiempo agotado cuenta como detectado.
 """
@@ -16,6 +18,7 @@ from __future__ import annotations
 import argparse
 import ast
 import concurrent.futures
+import hashlib
 import json
 import os
 import pathlib
@@ -25,6 +28,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -241,11 +245,33 @@ def measure(work, key, tests):
         path.write_text(original, encoding="utf-8", newline="")
 
 
+def engine_digest() -> str:
+    """Hash of the engine and test sources: a saved result only counts for the same code."""
+    digest = hashlib.sha256()
+    for path in sorted([*(ROOT / ENGINE).rglob("*.py"), *(ROOT / "tests").glob("test_signals*.py")]):
+        digest.update(path.relative_to(ROOT).as_posix().encode() + path.read_bytes())
+    return digest.hexdigest()
+
+
+def load_progress(path, digest):
+    done = {}
+    if path and path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            try:
+                row = json.loads(line)
+            except ValueError:  # line cut short by the interruption
+                continue
+            if row["digest"] == digest:
+                done[row["key"]] = (row["kind"], row["labels"])
+    return done
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--jobs", type=int, default=3)
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--only", nargs="*", help="claves módulo:función")
+    parser.add_argument("--progress", type=pathlib.Path, help="fichero para guardar y reanudar")
     args = parser.parse_args()
     keys = args.only or [f"{m}:{q}" for m, q in INV.public_functions()]
     saved = json.loads(RESULTS.read_text(encoding="utf-8")) if RESULTS.exists() else {"status": {}, "reasons": {}}
@@ -254,17 +280,25 @@ def main() -> int:
         copies = [pathlib.Path(tmp) / f"copy{i}" for i in range(args.jobs)]
         for copy in copies:
             shutil.copytree(ROOT, copy, ignore=shutil.ignore_patterns(".git", "__pycache__"))
-        hits = coverage(copies)
+        digest, lock = engine_digest(), threading.Lock()
+        done = load_progress(args.progress, digest)
+        hits = coverage(copies) if set(keys) - set(done) else {}
         free: queue.Queue = queue.Queue()
         for copy in copies:
             free.put(copy)
 
         def one(key):
+            if key in done:
+                return key, done[key]
             work = free.get()
             try:
-                return key, measure(work, key, hits.get(key, set()))
+                kind, labels = measure(work, key, hits.get(key, set()))
             finally:
                 free.put(work)
+            if args.progress:
+                with lock, args.progress.open("a", encoding="utf-8") as out:
+                    out.write(json.dumps({"digest": digest, "key": key, "kind": kind, "labels": labels}) + "\n")
+            return key, (kind, labels)
 
         status, missed = {}, {}
         with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:

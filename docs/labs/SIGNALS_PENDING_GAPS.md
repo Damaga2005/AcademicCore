@@ -651,6 +651,23 @@ Cambios sin efecto en los resultados (digest idéntico antes y después en los c
 
 **No demostrado:** que el motor no admita más mejora. Se midieron los ejemplos de delegación, una batería de funciones pesadas, la construcción del panel y un perfil de las pruebas de Signals sin interfaz; lo que ninguna de esas medidas ejercita no se ha perfilado. En el perfil siguen arriba Monte Carlo, el detector M-ario, la función beta incompleta de la incertidumbre y BCJR. **No se ha hecho** porque cambiaría la estructura o los resultados: varias funciones delegadas ejecutan el motor canónico Decimal para validar el dominio y devuelven el valor certificado, así que calculan dos veces; Monte Carlo y OFDM están dominados por el generador aleatorio.
 
+### Segunda pasada de optimización (2026-12-22)
+
+Salidas, mensajes de error y expresiones simbólicas con la misma huella antes y después en las entradas comparadas (nueve grupos de casos aleatorios y de borde); no es una prueba para toda entrada. Tiempos medidos en esta máquina, el mejor de 3:
+
+| Cambio | Antes | Después |
+|---|---|---|
+| Correlación por DFT: la tolerancia se recalculaba en cada muestra (N = 4000) | 852 ms | 1,6 ms |
+| Guarda de entrada: atajo para `float` e `int` (100 000 valores) | 10,9 ms | 2,4 ms |
+| Cuantil t de Student memoizado (2000 presupuestos con los mismos grados de libertad) | 496 ms | 7,6 ms |
+| Constelaciones OFDM y 256-QAM construidas una vez (200 y 5 llamadas) | 54 y 197 ms | < 0,1 ms |
+| Convolución de señales a trozos: sin `simplify` para polinomios racionales no nulos | 232 ms | 90 ms |
+| Estimación de frecuencia ML (N = 64) | 42 ms | 26 ms |
+| Conformador de haz: retardo por sensor calculado una vez (8 × 4000) | 11,5 ms | 7,3 ms |
+| IDCT sin bucle interno (compresión de imagen 128 × 128) | 151 ms | 124 ms |
+
+**No demostrado:** que no quede mejora posible. Monte Carlo y OFDM siguen dominados por el generador aleatorio, y las rutas simbólicas por SymPy.
+
 ## FIR por ventanas, regla 11: coeficientes (2026-12-22)
 
 `tests/test_signals_fir_window_official_vtu.py`: preguntas de examen VTU resueltas en los apuntes de JNNCE (unidad 7). Siete ejercicios: 5 coinciden (ventanas rectangular, Hamming y Hann; N = 7, 9 y 11) y 2 son errata de la fuente (π ≈ 22/7 con seis decimales, xfail estricto). Sustituye a las frases anteriores que dicen que el FIR por ventanas no tiene caso oficial. Siguen sin caso oficial de coeficientes: Blackman, Kaiser, triangular, paso alto y paso banda.
