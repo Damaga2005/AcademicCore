@@ -16,6 +16,11 @@ NEGRO, GRIS, ROJO, AZUL, VERDE, NARANJA, MORADO = (
     "#1a1a1a", "#8a8a8a", "#c0392b", "#1f5fbf", "#1e8449", "#c87f0a", "#7d3c98")
 
 
+#: desplazamientos que se prueban, del más cercano al más lejano
+_HUECOS = sorted(((dx, dy) for dx in (0, -30, 30, -60, 60, -100, 100, -150, 150)
+                  for dy in (0, -15, 15, -30, 30, -45, 45, -60, 60, -90, -120)), key=lambda p: abs(p[0]) + 1.6 * abs(p[1]))
+
+
 def numero(x: float, unidad: str = "") -> str:
     texto = f"{float(x):.4g}".replace(".", ",")
     return texto + unidad if unidad == "°" else f"{texto} {unidad}".strip()
@@ -37,8 +42,10 @@ class Esquema:
 
 
 class Lienzo:
-    def __init__(self) -> None:
+    def __init__(self, alto: int = ALTO) -> None:
+        self.alto = alto
         self.partes: list[str] = []
+        self.textos: list[tuple] = []  # se colocan al final, cuando se sabe dónde hay sitio
 
     def _nombre(self, nombre: str) -> str:
         return f' data-nombre="{html.escape(nombre)}"' if nombre else ""
@@ -85,10 +92,11 @@ class Lienzo:
         self.partes.append(f'<polyline points="{lista}" fill="none" stroke="{color}" stroke-width="{grosor}"'
                            f'{guion}{self._nombre(nombre)}/>')
 
-    def rect(self, x, y, w, h, relleno="none", color=NEGRO, grosor=1.6, nombre="") -> None:
+    def rect(self, x, y, w, h, relleno="none", color=NEGRO, grosor=1.6, nombre="", trazos=False) -> None:
         self._n(x, y, w, h)
+        guion = ' stroke-dasharray="4,3"' if trazos else ""
         self.partes.append(f'<rect x="{x:.2f}" y="{y:.2f}" width="{w:.2f}" height="{h:.2f}" fill="{relleno}" '
-                           f'stroke="{color}" stroke-width="{grosor}"{self._nombre(nombre)}/>')
+                           f'stroke="{color}" stroke-width="{grosor}"{guion}{self._nombre(nombre)}/>')
 
     def circulo(self, x, y, r, relleno="none", color=NEGRO, grosor=1.6, nombre="") -> None:
         self._n(x, y, r)
@@ -109,21 +117,64 @@ class Lienzo:
 
     def texto(self, x, y, t, color=NEGRO, tam=13, ancla="start", negrita=False) -> None:
         self._n(x, y)
-        # nada se sale del lienzo
-        ancho = 0.56 * tam * len(str(t))
-        izquierda = x - (ancho if ancla == "end" else ancho / 2 if ancla == "middle" else 0)
-        x += max(4 - izquierda, 0) - max(izquierda + ancho - (ANCHO - 4), 0)
-        y = min(max(y, tam), ALTO - 4)
+        self.textos.append((x, y, str(t), color, tam, ancla, negrita))
+
+    def fijo(self, x, y, t, color=NEGRO, tam=13, ancla="start", negrita=False) -> None:
+        """Texto en su sitio exacto (dentro de una caja): no se recoloca."""
+        self._n(x, y)
         peso = ' font-weight="bold"' if negrita else ""
         self.partes.append(f'<text x="{x:.2f}" y="{y:.2f}" fill="{color}" font-family="sans-serif" '
-                           f'font-size="{tam}" text-anchor="{ancla}"{peso}>{html.escape(str(t))}</text>')
+                           f'font-size="{tam:.3g}" text-anchor="{ancla}"{peso}>{html.escape(str(t))}</text>')
+
+    @staticmethod
+    def _caja(x, y, t, tam, ancla) -> tuple[float, float, float, float]:
+        ancho = 0.56 * tam * len(t)
+        x -= ancho if ancla == "end" else ancho / 2 if ancla == "middle" else 0
+        return x, y - 0.82 * tam, x + ancho, y + 0.2 * tam
+
+    def _colocar(self, texto, ocupadas) -> None:
+        """El rótulo en su sitio o, si pisa a otro, en el hueco libre más cercano."""
+        x0, y0, t, color, tam, ancla, negrita = texto
+
+        def dentro(x, y):
+            caja = self._caja(x, y, t, tam, ancla)
+            x += max(4 - caja[0], 0) - max(caja[2] - (ANCHO - 4), 0)
+            return x, min(max(y, tam), self.alto - 4)
+
+        def libre(c):
+            return all(min(c[2], o[2]) - max(c[0], o[0]) <= 1 or min(c[3], o[3]) - max(c[1], o[1]) <= 1
+                       for o in ocupadas)
+
+        x, y = dentro(x0, y0)
+        for dx, dy in _HUECOS:
+            px, py = dentro(x0 + dx, y0 + dy)
+            if libre(self._caja(px, py, t, tam, ancla)):
+                x, y = px, py
+                break
+        caja = self._caja(x, y, t, tam, ancla)
+        ocupadas.append(caja)
+        self.partes.append(f'<rect x="{caja[0] - 1:.2f}" y="{caja[1]:.2f}" width="{caja[2] - caja[0] + 2:.2f}" '
+                           f'height="{caja[3] - caja[1]:.2f}" fill="#ffffff" fill-opacity="0.78" stroke="none"/>')
+        peso = ' font-weight="bold"' if negrita else ""
+        self.partes.append(f'<text x="{x:.2f}" y="{y:.2f}" fill="{color}" font-family="sans-serif" '
+                           f'font-size="{tam}" text-anchor="{ancla}"{peso}>{html.escape(t)}</text>')
 
     def esquema(self, titulo: str, descripcion: str, nota: str = "") -> Esquema:
-        cabeza = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{ANCHO}" height="{ALTO}" '
-                  f'viewBox="0 0 {ANCHO} {ALTO}"><rect x="0" y="0" width="{ANCHO}" height="{ALTO}" fill="#ffffff"/>')
-        self.texto(12, 20, titulo, NEGRO, 15, negrita=True)
+        alto = self.alto
+        cabeza = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{ANCHO}" height="{alto}" '
+                  f'viewBox="0 0 {ANCHO} {alto}"><rect x="0" y="0" width="{ANCHO}" height="{alto}" fill="#ffffff"/>')
+        ocupadas: list[tuple[float, float, float, float]] = []
+        fijos = [(12, 20, titulo, NEGRO, 15, "start", True)]
         if nota:
-            self.texto(12, ALTO - 8, nota, GRIS, 11)
+            fijos.append((12, alto - 8, nota, GRIS, 11, "start", False))
+        # los rótulos «±» de una carga van dentro de su círculo y no se mueven
+        for texto in fijos + self.textos:
+            if texto[2] in ("+", "−"):
+                x, y, t, color, tam, ancla, _ = texto
+                self.partes.append(f'<text x="{x:.2f}" y="{y:.2f}" fill="{color}" font-family="sans-serif" '
+                                   f'font-size="{tam}" text-anchor="{ancla}" font-weight="bold">{t}</text>')
+            else:
+                self._colocar(texto, ocupadas)
         return Esquema(titulo, descripcion, cabeza + "".join(self.partes) + "</svg>")
 
 

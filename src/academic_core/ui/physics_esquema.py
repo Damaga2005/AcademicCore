@@ -7,18 +7,23 @@ from PySide6.QtCore import QByteArray, QMarginsF, QRectF, QSize, QSizeF, Qt
 from PySide6.QtGui import QImage, QPageSize, QPainter, QPdfWriter
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtSvgWidgets import QSvgWidget
-from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QFileDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
-from academic_core.domain.circuits.physics.esquemas import esquema
+from academic_core.domain.circuits.physics.esquemas import vistas
 from academic_core.domain.circuits.physics.esquemas_lienzo import ALTO, ANCHO
+from academic_core.errors import AcademicCoreError
 
-_SIN = "Esta operación no tiene esquema."
+_SIN = "Este resultado no tiene nada que dibujar."
 
 
 class PanelEsquema(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.actual = None
+        self.vistas = []
+        self.selector = QComboBox()
+        self.selector.setAccessibleName("Qué se dibuja")
+        self.selector.currentIndexChanged.connect(self._elegir)
         self.dibujo = QSvgWidget()
         self.dibujo.setMinimumSize(ANCHO // 2, ALTO // 2)
         self.descripcion = QLabel(_SIN)
@@ -33,13 +38,26 @@ class PanelEsquema(QWidget):
             self.botones.append(boton)
         botones.addStretch(1)
         lay = QVBoxLayout(self)
+        lay.addWidget(self.selector)
         lay.addWidget(self.dibujo, 1)
         lay.addWidget(self.descripcion)
         lay.addLayout(botones)
         self.mostrar(None)
 
     def mostrar(self, resultado) -> None:
-        self.actual = esquema(resultado) if resultado is not None else None
+        try:
+            self.vistas = vistas(resultado) if resultado is not None else []
+        except AcademicCoreError:
+            self.vistas = []
+        self.selector.blockSignals(True)
+        self.selector.clear()
+        self.selector.addItems([nombre for nombre, _ in self.vistas])
+        self.selector.blockSignals(False)
+        self.selector.setVisible(len(self.vistas) > 1)
+        self._elegir(0)
+
+    def _elegir(self, indice: int) -> None:
+        self.actual = self.vistas[indice][1] if 0 <= indice < len(self.vistas) else None
         self.dibujo.setVisible(self.actual is not None)
         for boton in self.botones:
             boton.setEnabled(self.actual is not None)
@@ -62,12 +80,13 @@ class PanelEsquema(QWidget):
                 fh.write(datos)
             return True
         dibujante = QSvgRenderer(QByteArray(datos))
+        ancho, alto = dibujante.defaultSize().width(), dibujante.defaultSize().height()
         if formato == "pdf":
             salida = QPdfWriter(ruta)
-            salida.setPageSize(QPageSize(QSizeF(ANCHO, ALTO), QPageSize.Unit.Point))
+            salida.setPageSize(QPageSize(QSizeF(ancho, alto), QPageSize.Unit.Point))
             salida.setPageMargins(QMarginsF(0, 0, 0, 0))
         else:
-            salida = QImage(QSize(ANCHO * 3, ALTO * 3), QImage.Format.Format_ARGB32)
+            salida = QImage(QSize(ancho * 3, alto * 3), QImage.Format.Format_ARGB32)
             salida.fill(Qt.GlobalColor.white)
         pintor = QPainter(salida)
         dibujante.render(pintor, QRectF(0, 0, pintor.device().width(), pintor.device().height()))

@@ -11,7 +11,7 @@ Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D5)*
 
 ## Estado actual (2026-12-22) — leer primero
 
-> Resumen de una página del estado vigente. El detalle por área está en `PHYSICS_GAP_MATRIX.md` (veredictos §9.4–§9.12), el inventario operación a operación en `PHYSICS_INVENTARIO_PHY.md` (332 operaciones) y la entrega por oleadas en §9.46–§9.423 de este documento. Las secciones anteriores a §9.46 son especificación normativa e historia: sus cifras son fotografías de su fecha (véase el addendum anterior).
+> Resumen de una página del estado vigente. El detalle por área está en `PHYSICS_GAP_MATRIX.md` (veredictos §9.4–§9.12), el inventario operación a operación en `PHYSICS_INVENTARIO_PHY.md` (332 operaciones) y la entrega por oleadas en §9.46–§9.424 de este documento. Las secciones anteriores a §9.46 son especificación normativa e historia: sus cifras son fotografías de su fecha (véase el addendum anterior).
 
 **Exámenes: qué no cuenta como resuelto (regla 11, 2026-12-22).** Los 21 tests que hacían parte del trabajo se han revisado: 19 pasan ahora los datos al motor y comparan su salida, y 2 quedan **no soportados** (xfail, sin ejecutar): la σ de la interferometría costera (Final enero 2022 P1.3) y las cuestiones teóricas de noviembre de 2025. `tests/test_fisica_examenes_parciales_motor.py` vigila que no aparezcan nuevos. El análisis es sintáctico: no detecta números deducidos a mano y escritos como literales, así que no demuestra que el resto cumpla la regla.
 
@@ -4309,3 +4309,14 @@ Valores y sellos de los ejemplos: idénticos. **Coste:** la suma del paso a paso
   series largas solo se piden máximo y mínimo cuando no hay otro resultado.
 - **Caída al salir**: las páginas web se destruyen antes que su perfil (`latex_view.py`). Probado en las
   pruebas y abriendo y cerrando la vista en Linux sin pantalla.
+
+### 9.424 Mapa del cálculo y rótulos que no se pisan (2026-12-22)
+
+- **Mapa del cálculo** (`esquemas_calculo.py`): datos, pasos y resultados, con una flecha cuando un nombre
+  aparece en la fórmula del siguiente. Sale de los pasos que ejecuta el motor; no es el montaje físico.
+  329 de 332 operaciones (las 3 restantes solo devuelven ceros o series). **Límite:** 1.242 de 2.156
+  resultados quedan unidos a un paso; el resto el motor lo calcula en código que la traza no observa
+  (vectores, bucles) y se dibuja a trazos.
+- **Rótulos**: el lienzo coloca los textos al final y aparta los que se pisan. Con
+  `tools/physics_esquemas_banco.py` (datos multiplicados al azar por 0,3–3): antes 26 de 559 dibujos con
+  rótulos montados; después 1 de 559 (1 de 2.796 en 100 vueltas). El ancho de letra es una estimación.

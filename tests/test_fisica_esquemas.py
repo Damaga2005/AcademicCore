@@ -9,6 +9,7 @@ import pytest
 
 from academic_core.domain.circuits.physics.calculadoras import calcular
 from academic_core.domain.circuits.physics.esquemas import ESQUEMAS, esquema
+from academic_core.domain.circuits.physics.esquemas_calculo import grafo, mapa
 from academic_core.domain.circuits.physics.esquemas_lienzo import ALTO, ANCHO
 from academic_core.domain.circuits.physics.muestras import MUESTRAS
 
@@ -113,5 +114,43 @@ def test_la_pestana_dibuja_y_exporta(qtbot, tmp_path):
         ruta = tmp_path / f"e.{formato}"
         assert pestana.exportar(str(ruta), formato)
         assert ruta.read_bytes().startswith(firma)
+    pestana.selector.setCurrentIndex(1)
+    assert pestana.actual.titulo == "Cómo se calcula"
     panel._mostrar_resultado(_resultado("propagacion_errores"))
+    assert [n for n, _ in pestana.vistas] == ["Mapa del cálculo"]
+    pestana.mostrar(None)
     assert pestana.actual is None and not pestana.exportar(str(tmp_path / "no.svg"), "svg")
+
+
+def test_las_flechas_del_mapa_son_los_nombres_de_las_formulas():
+    nodos, aristas = grafo(_resultado("ciclo_carnot"))
+    entran = {b: {nodos[a][1] for a, x in aristas if x == b} for _, b in aristas}
+    assert entran["eta_carnot"] == {"TC", "TH"}
+    assert [rotulo for col, rotulo, _ in nodos.values() if col == 0].count("TH") == 1
+
+
+def test_hay_mapa_para_casi_todas_las_operaciones():
+    sin = []
+    for op in MUESTRAS:
+        dibujo = mapa(_resultado(op))
+        if dibujo is None:
+            sin.append(op)
+        else:
+            ET.fromstring(dibujo.svg)
+    # estas tres solo devuelven ceros o series: no hay resultado que colgar
+    assert sorted(sin) == ["simulacion_calor_1d_explicita", "simulacion_calor_2d_explicita",
+                           "verificacion_contorno_interfaz"]
+
+
+def test_un_rotulo_no_se_monta_sobre_otro_con_datos_de_ejemplo():
+    for op in ESQUEMAS:
+        cajas = []
+        for e in ET.fromstring(esquema(_resultado(op)).svg).iter(SVG + "text"):
+            if e.text in ("+", "−"):
+                continue
+            tam, x, y = float(e.get("font-size")), float(e.get("x")), float(e.get("y"))
+            ancho = 0.54 * tam * len(e.text)
+            x -= {"end": ancho, "middle": ancho / 2, "start": 0}[e.get("text-anchor")]
+            for otra in cajas:
+                assert min(x + ancho, otra[2]) - max(x, otra[0]) <= 3 or min(y, otra[3]) - max(y - tam, otra[1]) <= 3, (op, e.text)
+            cajas.append((x, y - tam, x + ancho, y))

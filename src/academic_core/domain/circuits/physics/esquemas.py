@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
+from academic_core.domain.circuits.physics import esquemas_calculo as calculo
 from academic_core.domain.circuits.physics import esquemas_circuitos as circuitos
 from academic_core.domain.circuits.physics import esquemas_mecanica as mecanica
 from academic_core.domain.circuits.physics import esquemas_optica as optica
@@ -51,7 +52,7 @@ ESQUEMAS: dict[str, Callable[[dict[str, Any], dict[str, Any]], Esquema | None]] 
 
 
 def esquema(resultado) -> Esquema | None:
-    """El esquema de un resultado del motor, o ``None``."""
+    """El dibujo físico de un resultado, o ``None``."""
     if resultado.operacion not in ESQUEMAS:
         return None
     dibuja = ESQUEMAS[resultado.operacion]
@@ -59,3 +60,15 @@ def esquema(resultado) -> Esquema | None:
         return dibuja(resultado.entrada, resultado.valores)
     except (KeyError, ValueError, TypeError, ArithmeticError, IndexError):
         return None  # un modo de la operación sin esos datos: se queda sin dibujo
+
+
+def vistas(resultado) -> list[tuple[str, Esquema]]:
+    """Lo que se puede enseñar de un resultado: el dibujo, si lo hay, y el mapa del cálculo."""
+    salida = []
+    dibujo = esquema(resultado)
+    if dibujo is not None:
+        salida.append(("Dibujo", dibujo))
+    mapa = calculo.mapa(resultado)
+    if mapa is not None:
+        salida.append(("Mapa del cálculo", mapa))
+    return salida
