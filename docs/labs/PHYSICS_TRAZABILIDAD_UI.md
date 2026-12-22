@@ -44,7 +44,7 @@ catálogo de validación. Que una fila esté completa no dice que el área lo es
 | 9.7.4 Corriente continua | 9 | 9 / 9 | 9 / 9 | sin gráfica | 4 / 9 |
 | 9.7.5 Magnetostática | 17 | 17 / 17 | 17 / 17 | 3 / 3 | 8 / 17 |
 | 9.7.6 Inducción | 11 | 11 / 11 | 11 / 11 | 2 / 2 | 7 / 11 |
-| 9.7.7 Maxwell y potenciales | 7 | 7 / 7 | 7 / 7 | sin gráfica | 0 / 7 |
+| 9.7.7 Maxwell y potenciales | 7 | 7 / 7 | 7 / 7 | sin gráfica | 1 / 7 |
 | 9.7.8 Ondas electromagnéticas | 34 | 34 / 34 | 34 / 34 | sin gráfica | 8 / 34 |
 | 9.7.9 Radiación | 3 | 3 / 3 | 3 / 3 | sin gráfica | 1 / 3 |
 | 9.8.1 Oscilaciones | 7 | 7 / 7 | 7 / 7 | 1 / 1 | 2 / 7 |
@@ -52,7 +52,7 @@ catálogo de validación. Que una fila esté completa no dice que el área lo es
 | 9.8.3 Acústica | 5 | 5 / 5 | 5 / 5 | sin gráfica | 3 / 5 |
 | 9.9.1 Fundamentos de termodinámica | 6 | 6 / 6 | 6 / 6 | sin gráfica | 2 / 6 |
 | 9.9.2 Primer principio | 4 | 4 / 4 | 4 / 4 | 1 / 1 | 1 / 4 |
-| 9.9.3 Segundo principio | 4 | 4 / 4 | 4 / 4 | sin gráfica | 0 / 4 |
+| 9.9.3 Segundo principio | 4 | 4 / 4 | 4 / 4 | sin gráfica | 1 / 4 |
 | 9.9.4 Ciclos | 4 | 4 / 4 | 4 / 4 | sin gráfica | 1 / 4 |
 | 9.9.5 Transferencia de calor | 11 | 11 / 11 | 11 / 11 | 1 / 1 | 4 / 11 |
 | 9.10.1 Estadística | 4 | 4 / 4 | 4 / 4 | 1 / 1 | 1 / 4 |
