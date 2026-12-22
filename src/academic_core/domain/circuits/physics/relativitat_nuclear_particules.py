@@ -510,7 +510,16 @@ def calculadora_fisica_nuclear_i_particules(entrada: dict[str, Any], traza: Trac
     # A(t) = lambda * N(t) = A0 * exp(-lambda * t)
     t = num(entrada, "t_tiempo_s", "tiempo_t_s", "t")
 
-    if "periodo_semidesintegracion_s" in entrada or "T_half_s" in entrada:
+    if "actividad_medida_Bq" in entrada:  # dos actividades: lambda se despeja y N0 = A0 / lambda
+        A0 = num(entrada, "actividad_inicial_Bq")
+        A1 = num(entrada, "actividad_medida_Bq")
+        t1 = num(entrada, "t_medida_s")
+        if not (0 < A1 < A0 and t1 > 0):
+            raise error("BAD_INPUT", "La actividad medida debe ser positiva, menor que la inicial y posterior")
+        const_lambda = math.log(A0 / A1) / t1
+        T_half = math.log(2.0) / const_lambda
+        entrada = {**entrada, "N0": A0 / const_lambda}
+    elif "periodo_semidesintegracion_s" in entrada or "T_half_s" in entrada:
         T_half = num(entrada, "periodo_semidesintegracion_s", "T_half_s")
         const_lambda = math.log(2.0) / T_half if T_half > 0 else 0.0
     elif "periodo_anos" in entrada or "T_half_anos" in entrada:
