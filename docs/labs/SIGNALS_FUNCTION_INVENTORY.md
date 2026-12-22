@@ -7,17 +7,17 @@ La evidencia se deduce **automáticamente** del código de los tests (qué orác
 | Clase | Evidencia | Funciones | % |
 |---|---|---:|---:|
 | A | solución oficial | 269 | 31.5 |
-| B | implementación de referencia externa | 173 | 20.3 |
+| B | implementación de referencia externa | 174 | 20.4 |
 | C | valores o fórmulas escritos en el test | 406 | 47.5 |
 | D | solo propiedades, tipos o errores | 6 | 0.7 |
 | E | ningún test la nombra | 0 | 0.0 |
-| | **Total** | 854 | 100 |
+| | **Total** | 855 | 100 |
 
 ## Resumen por tipo
 
 | Nº | Tipo | A | B | C | D | E | Total |
 |---:|---|---:|---:|---:|---:|---:|---:|
-| 1 | Base y soporte | 38 | 27 | 34 | 5 | 0 | 104 |
+| 1 | Base y soporte | 38 | 28 | 34 | 5 | 0 | 105 |
 | 2 | Señales y sistemas en tiempo | 81 | 7 | 6 | 1 | 0 | 95 |
 | 3 | Fourier y espectro | 25 | 18 | 23 | 0 | 0 | 66 |
 | 4 | Muestreo y cuantificación | 8 | 2 | 21 | 0 | 0 | 31 |
@@ -71,6 +71,7 @@ La evidencia se deduce **automáticamente** del código de los tests (qué orác
 | `model` | `Signal.support` | A | `test_signals_exam_global.py::test_es110_tudelft_q1_energia_soporte_laplace` |
 | `model` | `Signal.time_to_energy_fraction` | A | `test_signals_exam_acceptance.py::test_es13_exam_2022_exponential_channel_effective_duration_and_delay` |
 | `model` | `Signal.value_at` | A | `test_signals_exam_acceptance.py::test_es06_exam_2023_orthogonal_signals_and_matched_filter` |
+| `errors` | `require_finite` | B | `test_signals_lab_boundaries.py::test_rf_input_impedance_and_rotation_delegate` |
 | `errors` | `require_member` | B | `test_signals_oracle_core_math.py::test_backend_and_decibels` |
 | `backend` | `BackendAdapter.abs` | A | `test_circuits_mit_ocw_6003_examenes.py::test_s10q1_p1_diagrama_de_bloques_y_respuesta_al_impulso_parcial` |
 | `backend` | `BackendAdapter.angle` | B | `test_signals_block_diagrams.py::test_inverse_dtft_matches_fft_of_finite_sequence` |
