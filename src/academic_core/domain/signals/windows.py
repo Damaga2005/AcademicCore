@@ -47,16 +47,25 @@ class WindowSpec:
         return self.null_F_factor / float(self.L)
 
 
-def bessel_i0(x: float, terms: int = 25) -> float:
-    """Zeroth order modified Bessel function of the first kind I0(x)."""
+def bessel_i0(x: float, terms: int = 1000) -> float:
+    """Modified Bessel function of the first kind and order zero, by its power series.
+
+    The series is summed until a term no longer matters; ``terms`` only bounds the loop, and running out of
+    them fails instead of returning a truncated value (until 2026-12-22 it stopped silently at 25 terms,
+    wrong by orders of magnitude for x = 100).
+    """
+    if not math.isfinite(x):
+        raise SignalsError(SignalsStatus.INVALID, f"bessel_i0 needs a finite argument, got {x!r}")
     val = 1.0
     term = 1.0
     for k in range(1, terms + 1):
         term *= (x / (2.0 * k)) ** 2
         val += term
-        if term < 1e-15 * val:
-            break
-    return val
+        if not math.isfinite(val):
+            raise SignalsError(SignalsStatus.NUMERICAL_ERROR, f"bessel_i0({x!r}) overflows a double")
+        if term < 1e-17 * val:
+            return val
+    raise SignalsError(SignalsStatus.NUMERICAL_ERROR, f"bessel_i0({x!r}) did not converge in {terms} terms")
 
 
 def get_window_samples(

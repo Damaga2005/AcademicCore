@@ -29,8 +29,9 @@ def delta_t(
     axis = Axis(origin=t_start, step=dt, count=count, unit="s")
     vals = [0.0] * count
     idx = axis.index_of(t0, tol=0.51)
-    if idx is not None:
-        vals[idx] = 1.0 / dt
+    if idx is None:  # hasta 2026-12-22 devolvía una señal nula sin avisar
+        raise SignalsError(SignalsStatus.INVALID, f"el impulso en t0={t0!r} queda fuera de [{t_start}, {t_end}]")
+    vals[idx] = 1.0 / dt
     return Signal(
         kind=SignalKind.ANALOG_MODEL,
         axis=axis,

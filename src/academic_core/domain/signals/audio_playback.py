@@ -8,7 +8,8 @@ from academic_core.domain.signals.audio_wav_io import write_wav_bytes
 # ---------------------------------------------------------------------------
 
 class AudioPlaybackService:
-    """Safe, non-blocking in-memory audio player for Windows winsound and QtMultimedia."""
+    """In-memory audio player.  Only Windows (``winsound``) is implemented: elsewhere the play methods return
+    ``False`` and nothing sounds."""
 
     _is_playing: bool = False
 
@@ -26,7 +27,7 @@ class AudioPlaybackService:
         except Exception:
             pass
 
-        # Fallback via temporary file or QtMultimedia if available
+        # No fallback for other platforms.
         return False
 
     @classmethod
