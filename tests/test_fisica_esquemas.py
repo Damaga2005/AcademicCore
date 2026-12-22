@@ -154,3 +154,33 @@ def test_un_rotulo_no_se_monta_sobre_otro_con_datos_de_ejemplo():
             for otra in cajas:
                 assert min(x + ancho, otra[2]) - max(x, otra[0]) <= 3 or min(y, otra[3]) - max(y - tam, otra[1]) <= 3, (op, e.text)
             cajas.append((x, y - tam, x + ancho, y))
+
+
+def _flecha(op, nombre, **cambios):
+    """(dx, dy) en pantalla de la línea con ese nombre."""
+    entrada = copy.deepcopy(MUESTRAS[op]) | cambios
+    svg = esquema(calcular({"operacion": op, "entrada": entrada})).svg
+    linea = next(e for e in ET.fromstring(svg).iter(SVG + "line") if e.get("data-nombre") == nombre)
+    return float(linea.get("x2")) - float(linea.get("x1")), float(linea.get("y2")) - float(linea.get("y1"))
+
+
+def test_en_el_selector_la_fuerza_electrica_se_opone_a_la_magnetica():
+    # B sale del papel y la partícula va a la derecha: v×B baja, luego E debe subir
+    assert _flecha("selector_velocitats_wien", "trayectoria")[0] > 0
+    assert _flecha("selector_velocitats_wien", "E")[1] < 0
+
+
+def test_hohmann_acelera_al_subir_y_frena_al_bajar():
+    dentro, fuera = 6.8e6, 4.2164e7
+    subir = _flecha("calculadora_maniobres_hohmann", "impulso Δv1", r_inicial_m=dentro, r_final_m=fuera)
+    bajar = _flecha("calculadora_maniobres_hohmann", "impulso Δv1", r_inicial_m=fuera, r_final_m=dentro)
+    assert subir[1] < 0 < bajar[1]
+
+
+def test_el_liquido_ligero_flota_en_la_rama_donde_el_denso_esta_mas_bajo():
+    svg = esquema(_resultado("vasos_comunicantes_estratificados")).svg
+    cajas = {e.get("data-nombre"): {k: float(e.get(k)) for k in ("x", "y", "height")}
+             for e in ET.fromstring(svg).iter(SVG + "rect") if e.get("data-nombre")}
+    bajo = max(("denso 1", "denso 2"), key=lambda n: cajas[n]["y"])
+    assert cajas["ligero"]["x"] == cajas[bajo]["x"]
+    assert cajas["ligero"]["y"] + cajas["ligero"]["height"] == pytest.approx(cajas[bajo]["y"], abs=0.1)

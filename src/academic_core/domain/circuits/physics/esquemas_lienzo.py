@@ -146,8 +146,9 @@ class Lienzo:
                        for o in ocupadas)
 
         x, y = dentro(x0, y0)
+        base = x, y  # los huecos se buscan desde dentro del lienzo, no desde fuera
         for dx, dy in _HUECOS:
-            px, py = dentro(x0 + dx, y0 + dy)
+            px, py = dentro(base[0] + dx, base[1] + dy)
             if libre(self._caja(px, py, t, tam, ancla)):
                 x, y = px, py
                 break

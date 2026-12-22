@@ -11,8 +11,13 @@ from typing import Any, Callable
 
 from academic_core.domain.circuits.physics import esquemas_calculo as calculo
 from academic_core.domain.circuits.physics import esquemas_circuitos as circuitos
+from academic_core.domain.circuits.physics import esquemas_fluidos as fluidos
+from academic_core.domain.circuits.physics import esquemas_materia as materia
 from academic_core.domain.circuits.physics import esquemas_mecanica as mecanica
+from academic_core.domain.circuits.physics import esquemas_movimiento as movimiento
+from academic_core.domain.circuits.physics import esquemas_ondas as ondas
 from academic_core.domain.circuits.physics import esquemas_optica as optica
+from academic_core.domain.circuits.physics import esquemas_orbitas_iman as iman
 from academic_core.domain.circuits.physics import esquemas_termo_campos as termo
 from academic_core.domain.circuits.physics.esquemas_lienzo import Esquema
 
@@ -48,6 +53,35 @@ ESQUEMAS: dict[str, Callable[[dict[str, Any], dict[str, Any]], Esquema | None]] 
     "multipolos_cargas_puntuales": termo.multipolos,
     "niveles_atomicos_hidrogenoides": termo.hidrogenoide,
     "calculadora_schrodinger_pou_i_tunel": termo.pozo_infinito,
+    "oscilador_armonico_simple": ondas.oscilador,
+    "oscilador_amortiguado": ondas.amortiguado,
+    "calculadora_ones_estacionaries_tubs": ondas.tubo,
+    "calculadora_doppler_acustic": ondas.doppler,
+    "calculadora_interferencia_young_films": ondas.young,
+    "calculadora_difraccio_fraunhofer_i_xarxes": ondas.red,
+    "fibra_optica_parametros": ondas.fibra,
+    "calculadora_polaritzacio_malus_brewster": ondas.brewster,
+    "calculadora_hidrodinamica_bernoulli_poiseuille": fluidos.venturi,
+    "calculadora_hidrostatica_arquimedes": fluidos.flotacion,
+    "fuerza_hidrostatica_plana": fluidos.compuerta,
+    "vasos_comunicantes_estratificados": fluidos.vasos,
+    "intercambiador_calor_ntu": fluidos.intercambiador,
+    "curva_peraltada_rozamiento": movimiento.peralte,
+    "despegue_cupula_esferica": movimiento.cupula,
+    "pendulo_vertical_huygens": movimiento.pendulo,
+    "friccion_viscosa_1d": movimiento.frenado,
+    "cruce_rio_relativo": movimiento.rio,
+    "potencial_lennard_jones": movimiento.lennard_jones,
+    "tensor_tensiones_2d": movimiento.mohr,
+    "calculadora_maniobres_hohmann": iman.hohmann,
+    "calculadora_gravitacio_kepler_orbites": iman.kepler,
+    "moviment_carrega_camp_magnetic": iman.carga_en_campo,
+    "selector_velocitats_wien": iman.selector,
+    "espectrometre_masses_separacio_isotops": iman.espectrometro,
+    "forca_entre_fils_paral_lels_i_balanca_corrent": iman.hilos,
+    "fem_moviment_vareta_rails_frenat": iman.varilla,
+    "calculadora_radiacio_cos_negre_planck": materia.cuerpo_negro,
+    "fracciones_fase_palanca": materia.palanca,
 }
 
 

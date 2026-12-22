@@ -11,7 +11,7 @@ Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D5)*
 
 ## Estado actual (2026-12-22) — leer primero
 
-> Resumen de una página del estado vigente. El detalle por área está en `PHYSICS_GAP_MATRIX.md` (veredictos §9.4–§9.12), el inventario operación a operación en `PHYSICS_INVENTARIO_PHY.md` (332 operaciones) y la entrega por oleadas en §9.46–§9.424 de este documento. Las secciones anteriores a §9.46 son especificación normativa e historia: sus cifras son fotografías de su fecha (véase el addendum anterior).
+> Resumen de una página del estado vigente. El detalle por área está en `PHYSICS_GAP_MATRIX.md` (veredictos §9.4–§9.12), el inventario operación a operación en `PHYSICS_INVENTARIO_PHY.md` (332 operaciones) y la entrega por oleadas en §9.46–§9.425 de este documento. Las secciones anteriores a §9.46 son especificación normativa e historia: sus cifras son fotografías de su fecha (véase el addendum anterior).
 
 **Exámenes: qué no cuenta como resuelto (regla 11, 2026-12-22).** Los 21 tests que hacían parte del trabajo se han revisado: 19 pasan ahora los datos al motor y comparan su salida, y 2 quedan **no soportados** (xfail, sin ejecutar): la σ de la interferometría costera (Final enero 2022 P1.3) y las cuestiones teóricas de noviembre de 2025. `tests/test_fisica_examenes_parciales_motor.py` vigila que no aparezcan nuevos. El análisis es sintáctico: no detecta números deducidos a mano y escritos como literales, así que no demuestra que el resto cumpla la regla.
 
@@ -4320,3 +4320,15 @@ Valores y sellos de los ejemplos: idénticos. **Coste:** la suma del paso a paso
 - **Rótulos**: el lienzo coloca los textos al final y aparta los que se pisan. Con
   `tools/physics_esquemas_banco.py` (datos multiplicados al azar por 0,3–3): antes 26 de 559 dibujos con
   rótulos montados; después 1 de 559 (1 de 2.796 en 100 vueltas). El ancho de letra es una estimación.
+
+### 9.425 Sesenta operaciones con dibujo físico (2026-12-22)
+
+- De 31 a 60: oscilador (libre y amortiguado), tubos, Doppler, doble rendija, red, fibra, Brewster, Venturi,
+  flotación, compuerta, vasos comunicantes, intercambiador, peralte, cúpula, péndulo, frenado viscoso, río,
+  Lennard-Jones, círculo de Mohr, Hohmann, órbita, carga en campo, selector, espectrómetro, hilos, varilla,
+  cuerpo negro y regla de la palanca. Las otras 272 tienen solo el mapa del cálculo (§9.424).
+- Revisando las imágenes salieron tres errores de dibujo (campo del selector al revés, impulsos de Hohmann sin
+  invertir al bajar de órbita y líquido ligero en la rama equivocada), corregidos y con prueba propia.
+- `tools/physics_esquemas_banco.py 40`: 2.112 dibujos sin rótulos montados (ancho de letra estimado); 270
+  juegos de datos al azar rechazados por el motor y 18 sin dibujo (órdenes de difracción no visibles).
+- **No probado:** la mayoría de los dibujos solo se han revisado a ojo con los datos de ejemplo.
