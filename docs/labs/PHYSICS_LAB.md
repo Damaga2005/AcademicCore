@@ -4145,3 +4145,20 @@ anterior desaparece. `tests/test_fisica_trazador.py` compara los dos observadore
 **Sin cambiar.** El cálculo no se ha tocado. Las 7 operaciones que pasan de 1 ms son simulaciones,
 integraciones numéricas o álgebra simbólica; lo que dice la tabla sobre compilarlas o vectorizarlas es una
 estimación no probada.
+
+# 9.413 Contenido del paso a paso (2026-12-22)
+
+Medido sobre los ejemplos de las 332 operaciones (3.251 sustituciones):
+
+- **Comprobaciones aparte.** 575 sustituciones de 256 operaciones solo sirven al sello (no llegan a ningún
+  resultado). Se rotulan «Comprobación: …» y van juntas, después de los cálculos y antes de «Resultados».
+  La clasificación sale del código de cada operación; lo que no se puede seguir queda como cálculo. Se ha
+  revisado a mano una muestra, no las 575.
+- **Números sustituidos.** Sin sustitución numérica quedaban 602 y quedan 178 (sobre todo `sum`/`max` de
+  generadores y llamadas al integrador simbólico). Ahora se evalúan índices (`ts[i+1]`, `m[-1]`), constantes,
+  datos leídos y funciones auxiliares; si no se puede, se muestra la fórmula y el resultado.
+- **Legibilidad.** No se escribe la unidad «1»; en restas de números casi iguales se muestran más cifras.
+- **LaTeX.** Las 3.506 fórmulas del desarrollo compilan con `pdflatex` (antes fallaban 3 de las del motor).
+
+Valores y sellos de los ejemplos: idénticos. El paso a paso tarda un 5 % más (663 → 699 ms la suma, +0,06 ms
+la mediana); `PHYSICS_TIEMPOS.md` se midió antes de este cambio.

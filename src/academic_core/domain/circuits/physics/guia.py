@@ -65,15 +65,23 @@ def desarrollo(operacion: str, entrada: dict[str, Any], traza: Trace, valores: d
         guiada.add(METODO, "fisica.guia.formula", "Fórmulas que se aplican", latex=latex_de(formulas),
                    why="Relaciones generales de este cálculo, antes de sustituir los datos.")
     guiada.steps.extend(traza.steps)
-    for paso in _intermedios(operacion, entrada):
-        guiada.add(REGLA, "fisica.guia.sustitucion", f"Cálculo de {paso['nombre']}{' (primera vuelta del bucle)' if paso['parcial'] else ''}",
+    intermedios = _intermedios(operacion, entrada)
+
+    def escribe(paso: dict[str, Any]) -> None:
+        nombre = f"cálculo de {paso['nombre']}{' (primera vuelta del bucle)' if paso['parcial'] else ''}"
+        guiada.add(REGLA, "fisica.guia.sustitucion",
+                   f"Comprobación: {nombre}" if paso["comprueba"] else nombre[0].upper() + nombre[1:],
                    before=paso["expresion"], after=f"{paso['nombre']} = {paso['resultado']}",
                    latex=paso["latex"])
+
+    # primero lo que lleva a los resultados; después, aparte, lo que solo sirve para comprobarlos
+    for paso in sorted(intermedios, key=lambda p: p["comprueba"]):
+        escribe(paso)
     if valores:
         lineas = []
         for clave, valor in valores.items():
             unidad = (unidades[clave] if clave in unidades else "")
-            lineas.append(f"{clave} = {corto(valor)}{' ' + unidad if unidad not in ('', '—') else ''}")
+            lineas.append(f"{clave} = {corto(valor)}{' ' + unidad if unidad not in ('', '—', '1') else ''}")
         guiada.add(REGLA, "fisica.guia.resultados", "Resultados", after="; ".join(lineas))
     if sello is not None:
         guiada.add(VERIFICACION, "fisica.guia.comprobacion", "Comprobación",

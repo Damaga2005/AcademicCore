@@ -58,12 +58,12 @@ class _Largo(BaseException):
     """El cálculo tiene bucles largos: se repite observando con ``sys.monitoring``."""
 
 
-def _numero(x: Any) -> str:
+def _numero(x: Any, cifras: int = 6) -> str:
     if isinstance(x, complex):
-        return rf"\left({_numero(x.real)} {'+' if x.imag >= 0 else '-'} {_numero(abs(x.imag))}\,j\right)"
+        return rf"\left({_numero(x.real, cifras)} {'+' if x.imag >= 0 else '-'} {_numero(abs(x.imag), cifras)}\,j\right)"
     if isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x):
         raise _SinLatex
-    texto = f"{x:.6g}"
+    texto = f"{x:.{cifras}g}"
     if "e" in texto:
         base, exp = texto.split("e")
         texto = rf"{base}\times 10^{{{int(exp)}}}"
@@ -93,16 +93,28 @@ def _nombre_llamada(nodo: ast.Call) -> str:
     return f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else ""
 
 
-def _latex(nodo: ast.AST, valores: dict[str, Any] | None) -> tuple[str, int]:
+#: llamadas que leen un dato o una constante por su nombre: se escriben como ese nombre
+_POR_CLAVE = {"num": 1, "req": 1, "_ent": 0, "_cte": 0, "opcional": 0}
+
+
+def _clave_leida(nodo: ast.Call) -> str | None:
+    i = _POR_CLAVE.get(_nombre_llamada(nodo))
+    if i is None or len(nodo.args) <= i:
+        return None
+    arg = nodo.args[i]
+    return arg.value if isinstance(arg, ast.Constant) and isinstance(arg.value, str) else None
+
+
+def _latex(nodo: ast.AST, valores: dict[str, Any] | None, cifras: int = 6) -> tuple[str, int]:
     """(LaTeX, precedencia). Con ``valores`` se sustituye cada nombre por su número."""
     if isinstance(nodo, ast.Constant):
-        return _numero(nodo.value), 9
+        return _numero(nodo.value, cifras), 9
     if isinstance(nodo, ast.Name):
         if valores is None:
             return _simbolo(nodo.id), 9
         if nodo.id not in valores:
             raise _SinLatex
-        return _numero(valores[nodo.id]), 9
+        return _numero(valores[nodo.id], cifras), 9
     if isinstance(nodo, ast.Attribute):
         if ast.unparse(nodo) in ("math.pi", "_np.pi", "np.pi"):
             return r"\pi", 9
@@ -111,26 +123,29 @@ def _latex(nodo: ast.AST, valores: dict[str, Any] | None) -> tuple[str, int]:
             return _simbolo(nodo.attr if nodo.attr not in ("real", "imag") else f"{ast.unparse(nodo.value)}_{nodo.attr}"), 9
         if clave not in valores:
             raise _SinLatex
-        return _numero(valores[clave]), 9
+        return _numero(valores[clave], cifras), 9
     if isinstance(nodo, ast.Subscript):
         clave = ast.unparse(nodo)
         if valores is None:
             indice = ast.unparse(nodo.slice).strip("'\"").replace("_", " ")
-            return rf"{_latex(nodo.value, None)[0]}{{}}_{{[\mathrm{{{indice}}}]}}", 9
+            return rf"{_latex(nodo.value, None, cifras)[0]}{{}}_{{[\mathrm{{{indice}}}]}}", 9
         if clave not in valores:
             raise _SinLatex
-        return _numero(valores[clave]), 9
+        return _numero(valores[clave], cifras), 9
     if isinstance(nodo, ast.UnaryOp) and isinstance(nodo.op, (ast.USub, ast.UAdd)):
-        dentro, p = _latex(nodo.operand, valores)
+        dentro, p = _latex(nodo.operand, valores, cifras)
         signo = "-" if isinstance(nodo.op, ast.USub) else "+"
         return signo + (rf"\left({dentro}\right)" if p < 5 else dentro), 4
     if isinstance(nodo, ast.BinOp):
-        a, pa = _latex(nodo.left, valores)
-        b, pb = _latex(nodo.right, valores)
+        a, pa = _latex(nodo.left, valores, cifras)
+        b, pb = _latex(nodo.right, valores, cifras)
         par = lambda t, p, m: rf"\left({t}\right)" if p < m else t  # noqa: E731
         if isinstance(nodo.op, ast.Add):
             return f"{a} + {b}", 3
         if isinstance(nodo.op, ast.Sub):
+            if valores is not None and a == b and cifras < 15:
+                # se restan dos números que con 6 cifras parecen el mismo: se escriben con más
+                return _latex(nodo, valores, 15)
             return f"{a} - {par(b, pb, 4)}", 3
         if isinstance(nodo.op, ast.Mult):
             punto = r" \cdot " if valores is not None else r"\, "
@@ -143,11 +158,29 @@ def _latex(nodo: ast.AST, valores: dict[str, Any] | None) -> tuple[str, int]:
         raise _SinLatex
     if isinstance(nodo, ast.Call):
         nombre = _nombre_llamada(nodo)
-        if nombre in ("float", "int", "complex") and len(nodo.args) == 1:
-            return _latex(nodo.args[0], valores)
+        clave = _clave_leida(nodo)
+        if clave is not None:
+            if valores is None:
+                return _simbolo(clave), 9
+            texto = ast.unparse(nodo)
+            if texto not in valores:
+                raise _SinLatex
+            return _numero(valores[texto], cifras), 9
+        if nombre == "sum" and len(nodo.args) == 1 and isinstance(nodo.args[0], ast.GeneratorExp) and valores is None:
+            gen = nodo.args[0]
+            indices = ",".join(_simbolo(n.id) for c in gen.generators for n in ast.walk(c.target)
+                               if isinstance(n, ast.Name))
+            return rf"\sum_{{{indices}}} \left({_latex(gen.elt, None, cifras)[0]}\right)", 4
+        if nombre == "conjugate" and not nodo.args and isinstance(nodo.func, ast.Attribute):
+            dentro, p = _latex(nodo.func.value, valores, cifras)
+            return rf"\left({dentro}\right)^{{*}}", 7
+        if nombre == "_norm" and len(nodo.args) == 1 and isinstance(nodo.args[0], ast.Tuple):
+            partes = ", ".join(_latex(e, valores, cifras)[0] for e in nodo.args[0].elts)
+            return rf"\left\|\left({partes}\right)\right\|", 9
+            return _latex(nodo.args[0], valores, cifras)
         if nodo.keywords:
             raise _SinLatex
-        args = [_latex(a, valores)[0] for a in nodo.args]
+        args = [_latex(a, valores, cifras)[0] for a in nodo.args]
         if nombre == "sqrt" and len(args) == 1:
             return rf"\sqrt{{{args[0]}}}", 9
         if nombre == "hypot" and args:
@@ -164,6 +197,9 @@ def _latex(nodo: ast.AST, valores: dict[str, Any] | None) -> tuple[str, int]:
             return rf"\left({args[0]}\right)!", 9
         if nombre in _FUNCIONES:
             return rf"{_FUNCIONES[nombre]}\left({', '.join(args)}\right)", 8
+        if isinstance(nodo.func, ast.Name) and nombre not in ("sum", "len", "range", "zip", "complex") and args:
+            # función auxiliar del motor: se escribe con su nombre y sus argumentos
+            return rf"\operatorname{{{nombre.strip('_').replace('_', ' ')}}}\left({', '.join(args)}\right)", 8
     raise _SinLatex
 
 
@@ -203,27 +239,112 @@ def _asignaciones(fichero: str) -> dict[int, tuple[int, str, ast.AST, bool]]:
     return salida
 
 
+_OPERADORES = {ast.Add: lambda a, b: a + b, ast.Sub: lambda a, b: a - b, ast.Mult: lambda a, b: a * b,
+               ast.FloorDiv: lambda a, b: a // b, ast.Mod: lambda a, b: a % b}
+
+
+def _indice(nodo: ast.AST, ambito: dict[str, Any]) -> Any:
+    """Índice de un acceso (``xs[i + 1]``, ``m[-1]``), sin llamar a nada."""
+    if isinstance(nodo, ast.Constant):
+        return nodo.value
+    if isinstance(nodo, ast.Name):
+        return ambito[nodo.id]
+    if isinstance(nodo, ast.UnaryOp) and isinstance(nodo.op, ast.USub):
+        return -_indice(nodo.operand, ambito)
+    if isinstance(nodo, ast.BinOp) and type(nodo.op) in _OPERADORES:
+        a, b = _indice(nodo.left, ambito), _indice(nodo.right, ambito)
+        if isinstance(a, int) and isinstance(b, int):
+            return _OPERADORES[type(nodo.op)](a, b)
+    raise KeyError("índice no evaluable")
+
+
+def _dato(nodo: ast.AST, ambito: dict[str, Any]) -> Any:
+    if isinstance(nodo, ast.Name):
+        return ambito[nodo.id]
+    if isinstance(nodo, ast.Attribute):
+        return getattr(_dato(nodo.value, ambito), nodo.attr)
+    if isinstance(nodo, ast.Subscript):
+        base = _dato(nodo.value, ambito)
+        if not isinstance(base, (list, tuple, dict)):
+            raise KeyError("solo listas, tuplas y diccionarios")
+        return base[_indice(nodo.slice, ambito)]
+    raise KeyError("expresión no legible")
+
+
 def _leidos(valor: ast.AST, marco: Any) -> dict[str, Any]:
     """Valores, antes de asignar, de los nombres y accesos que aparecen en la expresión."""
     ambito = {**marco.f_globals, **marco.f_locals}
     leidos = {}
     for n in ast.walk(valor):
         if isinstance(n, ast.Name) and n.id in ambito:
-            leidos[n.id] = ambito[n.id]
-        elif isinstance(n, (ast.Subscript, ast.Attribute)) and isinstance(n.value, ast.Name) \
-                and n.value.id in ambito:
-            base = ambito[n.value.id]
-            try:
-                if isinstance(n, ast.Attribute):
-                    dato = getattr(base, n.attr)
+            leidos[n.id] = _copiar(ambito[n.id])  # el cálculo puede modificar la lista después
+            continue
+        try:
+            if isinstance(n, (ast.Subscript, ast.Attribute)):
+                dato = _dato(n, ambito)
+            elif isinstance(n, ast.Call) and _clave_leida(n) is not None:
+                clave = _clave_leida(n)
+                if _nombre_llamada(n) == "_cte":
+                    dato = ambito["_cte"](clave)
                 else:
-                    indice = n.slice.value if isinstance(n.slice, ast.Constant) else ambito[n.slice.id]
-                    dato = base[indice]
-            except (AttributeError, KeyError, IndexError, TypeError):
+                    datos = next(v for v in (ambito.get("entrada"), ambito.get("e"))
+                                 if isinstance(v, dict) and clave in v)
+                    dato = datos[clave]
+            else:
                 continue
-            if isinstance(dato, (int, float, complex)):
-                leidos[ast.unparse(n)] = dato
+        except (AttributeError, KeyError, IndexError, TypeError, ValueError, StopIteration):
+            continue
+        if isinstance(dato, (int, float, complex)) and not isinstance(dato, bool):
+            leidos[ast.unparse(n)] = dato
     return leidos
+
+
+def _nombres(nodo: ast.AST) -> set[str]:
+    return {n.id for n in ast.walk(nodo) if isinstance(n, ast.Name)}
+
+
+@lru_cache(maxsize=None)
+def _de_comprobacion(fichero: str) -> frozenset[int]:
+    """Líneas cuya asignación solo sirve al sello, no a ningún resultado.
+
+    Se sigue hacia atrás, en el propio código de la operación, de dónde salen ``valores`` y de
+    dónde sale ``sello``. Lo que no se pueda seguir queda como cálculo.
+    """
+    lineas: set[int] = set()
+    for f in ast.walk(ast.parse("".join(linecache.getlines(fichero)))):
+        if not isinstance(f, ast.FunctionDef):
+            continue
+        salidas = {}
+        for n in ast.walk(f):
+            if isinstance(n, ast.Return) and isinstance(n.value, ast.Dict):
+                for k, v in zip(n.value.keys, n.value.values):
+                    if isinstance(k, ast.Constant) and k.value in ("valores", "sello"):
+                        salidas.setdefault(k.value, []).append(v)
+        if len(salidas) != 2:
+            continue
+        # (destinos, nombres leídos, línea) de cada cosa que escribe una variable
+        escrituras = []
+        for n in ast.walk(f):
+            if isinstance(n, (ast.Assign, ast.AugAssign, ast.AnnAssign)) and n.value is not None:
+                destinos = n.targets if isinstance(n, ast.Assign) else [n.target]
+                escrituras.append((set().union(*map(_nombres, destinos)), _nombres(n.value), n.lineno))
+            elif isinstance(n, ast.For):
+                escrituras.append((_nombres(n.target), _nombres(n.iter), 0))
+            elif isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) \
+                    and n.func.attr in ("append", "extend", "add", "update") and isinstance(n.func.value, ast.Name):
+                escrituras.append(({n.func.value.id}, set().union(set(), *map(_nombres, n.args)), 0))
+
+        def origen(nodos: list[ast.AST]) -> set[str]:
+            usados = set().union(*map(_nombres, nodos))
+            while True:
+                nuevos = set().union(usados, *(leidos for d, leidos, _ in escrituras if d & usados))
+                if nuevos == usados:
+                    return usados
+                usados = nuevos
+
+        de_valores, de_sello = origen(salidas["valores"]), origen(salidas["sello"])
+        lineas.update(linea for d, _, linea in escrituras if linea and d & de_sello and not d & de_valores)
+    return frozenset(lineas)
 
 
 def _copiar(x: Any) -> Any:
@@ -273,11 +394,14 @@ def _observar(operacion, entrada, traza, umbral: int | None) -> list[dict[str, s
         texto = f"{resultado:.6g}"
         paso = {"nombre": destino, "expresion": ast.unparse(valor), "resultado": texto, "latex": "",
                 "valor": resultado, "antes": antes, "ambito": marco.f_globals,
-                "parcial": parcial}
+                "parcial": parcial, "comprueba": ini in _de_comprobacion(marco.f_code.co_filename)}
         try:
-            simbolica = _latex(valor, None)[0]
-            numerica = _latex(valor, antes)[0]
-            paso["latex"] = rf"{_simbolo(destino)} = {simbolica} = {numerica} = {_numero(resultado)}"
+            partes = [_simbolo(destino), _latex(valor, None)[0]]
+            try:
+                partes.append(_latex(valor, antes)[0])
+            except _SinLatex:
+                pass  # sin todos los números: queda la fórmula y el resultado
+            paso["latex"] = " = ".join([*partes, _numero(resultado)])
         except _SinLatex:
             pass
         recogidos.append(paso)

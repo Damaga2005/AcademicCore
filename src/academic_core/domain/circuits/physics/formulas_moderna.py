@@ -46,7 +46,7 @@ FORMULAS: dict[str, tuple[str, ...]] = {
     "niveles_moleculares_sexto_orden": (_DUNHAM, r"\text{incluye hasta }h_e,\ O_e"),
     "umbral_produccion_relativista": (r"E_{u}=\frac{(\sum m_fc^2)^2-(m_ac^2)^2-(m_bc^2)^2}{2m_bc^2}",),
     "oscilador_cuantico_armonico": (r"E_n=\hbar\omega(n+\tfrac12)", r"\Delta x=\sqrt{\frac{\hbar(n+1/2)}{m\omega}}", r"\Delta x\,\Delta p=\hbar(n+\tfrac12)"),
-    "operadores_escalera_armonico": (r"a|n\rangle=\sqrt n\,|n-1\rangle", r"a^\dagger|n\rangle=\sqrt{n+1}\,|n+1\rangle", r"[a,a^\dagger]=1"),
+    "operadores_escalera_armonico": (r"a|n\rangle=\sqrt n\,|n-1\rangle", r"a^\dagger|n\rangle=\sqrt{n+1}\,|n+1\rangle", r"\left[a,a^\dagger\right]=1"),
     "operadores_momento_angular": (r"L^2=\hbar^2l(l+1)", r"L_z=\hbar m", r"L_\pm|l,m\rangle=\hbar\sqrt{l(l+1)-m(m\pm1)}\,|l,m\pm1\rangle"),
     "rotor_rigido_energetico": (r"E_l=\frac{\hbar^2l(l+1)}{2I}", r"g=2l+1"),
     "particula_caja_3d": (r"E=\frac{\pi^2\hbar^2}{2m}\left(\frac{n_x^2}{L_x^2}+\frac{n_y^2}{L_y^2}+\frac{n_z^2}{L_z^2}\right)",),

@@ -591,14 +591,14 @@ def cinematica_polar(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
 
 
 def _latex_rio(ancho, v_rio, v_barca, t1, desv, phi_grados, v_perp, t2) -> str:
-    val = {"d": ("d", ancho), "vr": (r"v_{\mathrm{río}}", v_rio), "vb": (r"v_{\mathrm{barca}}", v_barca),
+    val = {"d": ("d", ancho), "vr": (r"v_{\mathrm{rio}}", v_rio), "vb": (r"v_{\mathrm{barca}}", v_barca),
            "t1": ("t_{1}", t1), "vp": (r"v_{\perp}", v_perp or 0.0)}
     lineas = [
         LF.ec("t_{1}", r"\frac{«d»}{«vb»}", val, t1, "s"),
         LF.ec(r"\Delta x", r"«vr»·«t1»", val, desv, "m"),
     ]
     if v_perp is None:
-        lineas.append(r"v_{\mathrm{barca}} \le v_{\mathrm{río}} \;\Longrightarrow\; "
+        lineas.append(r"v_{\mathrm{barca}} \le v_{\mathrm{rio}} \;\Longrightarrow\; "
                       r"\text{no se puede llegar enfrente}")
     else:
         lineas += [

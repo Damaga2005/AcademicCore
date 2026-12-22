@@ -437,7 +437,7 @@ def _latex_peralte(cilindro: bool, g, R, mu, th, v_opt, v_min, v_max) -> str:
     val = {"g": ("g", g), "R": ("R", R), "mu": (r"\mu_{e}", mu), "th": (r"\theta", th, "°")}
     if cilindro:
         return LF.ec(r"v_{\min}", r"\sqrt{\frac{«g»·«R»}{«mu»}}", val, v_min, "m/s")
-    lineas = [LF.ec(r"v_{\mathrm{ópt}}", r"\sqrt{«g»·«R»·\tan «th»}", val, v_opt, "m/s")]
+    lineas = [LF.ec(r"v_{\mathrm{opt}}", r"\sqrt{«g»·«R»·\tan «th»}", val, v_opt, "m/s")]
     if math.isfinite(v_max):
         lineas.append(LF.ec(r"v_{\max}", r"\sqrt{«g»·«R»·\frac{\tan «th» + «mu»}{1 - «mu»·\tan «th»}}",
                             val, v_max, "m/s"))

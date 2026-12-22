@@ -6,7 +6,7 @@ import sys
 import pytest
 
 from academic_core.domain.circuits.physics import sustituciones
-from academic_core.domain.circuits.physics.calculadoras import OPERACIONES
+from academic_core.domain.circuits.physics.calculadoras import OPERACIONES, calcular
 from academic_core.domain.circuits.physics.contrato import Trace, normalizar_entradas
 from academic_core.domain.circuits.physics.muestras import MUESTRAS
 
@@ -24,3 +24,18 @@ def test_con_monitoring_salen_los_mismos_pasos_que_con_settrace():
         siguientes = iter(nuevo)
         # settrace se rinde a las 20 000 líneas: ahí monitoring puede dar pasos de más, nunca de menos
         assert all(p in siguientes for p in viejo), op
+
+
+def test_las_comprobaciones_van_aparte_y_los_indices_se_sustituyen():
+    def desarrollo(op):
+        return calcular({"operacion": op, "entrada": copy.deepcopy(MUESTRAS[op])}).desarrollo().steps
+
+    pasos = {s.label: s for s in desarrollo("integrar_aceleracion_1d")}
+    # v es resultado; h y err_v solo sirven al sello
+    assert "Cálculo de v" in pasos and "Cálculo de h" not in pasos
+    assert {"Comprobación: cálculo de h", "Comprobación: cálculo de err_v"} <= set(pasos)
+    etiquetas = [s.label for s in desarrollo("integrar_aceleracion_1d")]
+    assert etiquetas.index("Cálculo de a_val") < etiquetas.index("Comprobación: cálculo de h")
+    # ts[-1] - ts[0] se escribe con sus números
+    delta = next(s for s in desarrollo("analisis_datos_discretos_1d") if s.label == "Cálculo de delta_t_total")
+    assert "10 - 0" in delta.latex
