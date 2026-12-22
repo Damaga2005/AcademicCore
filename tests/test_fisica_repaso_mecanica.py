@@ -468,3 +468,16 @@ def test_operacion_sobrecalentado_sin_tsat_sobre_la_rejilla():
     r = calcular({"operacion": "propiedades_sobrecalentado_agua", "entrada": {"presion_MPa": 20.0, "temperatura_C": 500.0}})
     assert r.ok, r
     assert "temperatura_saturacion_C" not in r.valores
+
+
+def test_terminos_dunham_fuera_de_orden_8_son_despreciables():
+    from academic_core.domain.circuits.physics import datos_dunham_exomol as d
+
+    for nombre, vmax, jmax in (("CO", 9, 40), ("HF", 4, 20), ("DF", 4, 20)):
+        tabla = getattr(d, f"{nombre}_Y_COMPLETO_CM1")
+        fuera = {(int(k[1]), int(k[2:])): y for k, y in tabla.items() if int(k[1]) + int(k[2:]) > 8}
+        assert fuera
+        for v in range(vmax + 1):
+            for j in range(jmax + 1):
+                aporte = sum(y * (v + 0.5) ** a * (j * (j + 1)) ** b for (a, b), y in fuera.items())
+                assert abs(aporte) < 1e-4
