@@ -60,6 +60,8 @@ class WindowTemplateDesign:
     stopband_level: float      # max |H| over the stop band (measured)
     delta_p: float
     delta_a: float
+    #: Kaiser only: the order M = ⌈(A − 8)/(2.285·Δω)⌉ of Kaiser's length formula (length M + 1)
+    kaiser_order: Optional[int] = None
 
     @property
     def meets_template(self) -> bool:
@@ -123,9 +125,11 @@ def design_fir_window_for_template(template: FilterTemplate, window_kind: Window
         raise SignalsError(SignalsStatus.INVALID, "La banda de transición |Fa - Fp| debe ser > 0")
     need_db = -20.0 * math.log10(min(template.delta_p, template.delta_a))
     beta = None
+    order = None
     if window_kind == WindowKind.KAISER:
         beta = kaiser_beta(need_db)
-        L = int(math.ceil((need_db - 8.0) / (2.285 * 2.0 * math.pi * dF))) + 1
+        order = int(math.ceil((need_db - 8.0) / (2.285 * 2.0 * math.pi * dF)))
+        L = order + 1
     elif window_kind in WINDOW_DESIGN_TABLE:
         k, att = WINDOW_DESIGN_TABLE[window_kind]
         if att < need_db:
@@ -147,7 +151,7 @@ def design_fir_window_for_template(template: FilterTemplate, window_kind: Window
         res = design_fir_window(cutoff, L, window_kind, template.filter_type, beta if beta is not None else 5.0)
         p_err, s_lvl = measure_template_errors(res.b_coefficients, template, grid_points)
         if p_err <= template.delta_p and s_lvl <= template.delta_a:
-            return WindowTemplateDesign(res, window_kind, beta, start, p_err, s_lvl, template.delta_p, template.delta_a)
+            return WindowTemplateDesign(res, window_kind, beta, start, p_err, s_lvl, template.delta_p, template.delta_a, order)
         L += 2
     raise SignalsError(SignalsStatus.INVALID,
                        f"Ninguna longitud <= {max_taps} con la ventana {window_kind.value} cumple la plantilla")

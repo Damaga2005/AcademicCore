@@ -151,3 +151,15 @@ def test_kaiser_start_length_and_beta_match_scipy_kaiserord(fp, fa, ap, aa):
     assert r.start_length == (N if N % 2 else N + 1)
     assert r.beta == pytest.approx(beta, rel=1e-12)
     assert r.meets_template
+
+
+def test_official_kaiser_example_metu_ee430():
+    """Regla 11.  METU EE430 lecture notes (Kamisli), §6.3.3 p. 135, «Ex: DT filter specifications:
+    ωp = 0.4π, ωs = 0.6π, δp1 = δp2 = 0.01, δs = 0.001».  Printed answer: «Formulas give β = 5.653 and
+    M = 37» (M is the order; α = M/2 = 18.5).  Edges are given to the engine in its unit F = ω/2π.
+    https://users.metu.edu.tr/kamisli/lecture_notes/ee430_lectures.pdf (consulted 2026-12-22).
+    Tolerance: half a unit of the last printed digit."""
+    t = FilterTemplate.from_tolerances(FilterType.LOWPASS, Fp=0.2, Fa=0.3, delta_p=0.01, delta_a=0.001)
+    got = design_fir_window_for_template(t, WindowKind.KAISER)
+    assert abs(got.beta - 5.653) <= 0.0005
+    assert got.kaiser_order == 37
