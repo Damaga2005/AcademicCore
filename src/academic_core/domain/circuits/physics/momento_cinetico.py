@@ -91,7 +91,7 @@ def momento_cinetico_particula(entrada: dict[str, Any], traza: Trace) -> dict[st
     # Segundo camino independiente: determinante 3x3 y relación Lz = I_xy * omega_z en el plano xy
     Lz_camino2 = I_origen * omega_z if (abs(r_vec[2]) < 1e-9 and abs(v_vec[2]) < 1e-9) else L_vec[2]
     disc = abs(L_vec[2] - Lz_camino2)
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "producto_inercia_velocidad_angular", f"error_Lz={disc:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-9 * max(1.0, abs(L_vec[2])) else DISCREPANT, "producto_inercia_velocidad_angular", f"error_Lz={disc:.2e}")
 
     return {
         "valores": {
@@ -125,6 +125,8 @@ def momento_fuerza_y_fuerzas_centrales(entrada: dict[str, Any], traza: Trace) ->
     Velocidad areolar: v_A = dA/dt = L / (2*m) = (r * v * sin(alpha)) / 2
     """
     m = num(entrada, "m")
+    if m <= 0:
+        raise error("BAD_MASS", "La masa debe ser estrictamente positiva")
     r_raw = [float(x) for x in req(entrada, "r")]
     v_raw = [float(x) for x in req(entrada, "v")]
     F_raw = [float(x) for x in req(entrada, "F")]
@@ -147,8 +149,8 @@ def momento_fuerza_y_fuerzas_centrales(entrada: dict[str, Any], traza: Trace) ->
     L_vec = _cross(r_vec, p_vec)
     L_mod = _norm(L_vec)
 
-    es_central = M_mod < 1e-9
-    velocidad_areolar = L_mod / (2.0 * m) if m > 0 else 0.0
+    es_central = M_mod <= 1e-9 * _norm(r_vec) * _norm(F_vec)
+    velocidad_areolar = L_mod / (2.0 * m)
 
     traza.add(
         kind="metodo",
@@ -172,7 +174,7 @@ def momento_fuerza_y_fuerzas_centrales(entrada: dict[str, Any], traza: Trace) ->
     r_x_v = _cross(r_vec, v_vec)
     v_areolar_camino2 = 0.5 * _norm(r_x_v)
     disc = abs(velocidad_areolar - v_areolar_camino2)
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "ley_de_las_areas_kepler", f"error_areolar={disc:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-9 * max(1.0, abs(velocidad_areolar)) else DISCREPANT, "ley_de_las_areas_kepler", f"error_areolar={disc:.2e}")
 
     return {
         "valores": {
@@ -267,7 +269,7 @@ def rotacion_radio_variable(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     # W = int_{R1}^{R2} (-T(r)) dr = - (L^2/m) * [-1/(2*r^2)]_{R1}^{R2} = (L^2 / (2*m)) * (1/R2^2 - 1/R1^2)
     W_tension_integrado = (L ** 2 / (2.0 * m)) * (1.0 / (R2 ** 2) - 1.0 / (R1 ** 2))
     disc = abs(delta_Ek - W_tension_integrado)
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "integracion_analitica_trabajo_tension", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-9 * max(1.0, abs(Ek2)) else DISCREPANT, "integracion_analitica_trabajo_tension", f"error={disc:.2e}")
 
     return {
         "valores": {

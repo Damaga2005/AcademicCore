@@ -56,14 +56,20 @@ def oscilador_armonico_simple(entrada: dict[str, Any], traza: Trace) -> dict[str
     # Deducción de parámetros base
     if k is not None:
         k_val = float(k)
+        if k_val <= 0:
+            raise error("BAD_INPUT", "k debe ser positiva")
         omega0 = math.sqrt(k_val / m)
     elif omega0_in is not None:
         omega0 = float(omega0_in)
+        if omega0 <= 0:
+            raise error("BAD_INPUT", "omega0 debe ser positiva")
         k_val = m * (omega0 ** 2)
     elif v0_in is not None and a0_in is not None:
         # Ejemplo 3.e7: v0 = 0.808 m/s, a0 = 6.53 m/s^2 => omega0 = a0 / v0
         v_max = float(v0_in)
         a_max = float(a0_in)
+        if v_max <= 0 or a_max <= 0:
+            raise error("BAD_INPUT", "v0 y a0 deben ser positivas")
         omega0 = a_max / v_max
         k_val = m * (omega0 ** 2)
         A_in = v_max / omega0
@@ -115,7 +121,7 @@ def oscilador_armonico_simple(entrada: dict[str, Any], traza: Trace) -> dict[str
     # Segundo camino: coherencia por velocidad máxima E = 0.5 * m * v_max^2
     E_camino2 = 0.5 * m * (v_max ** 2)
     disc = abs(E_total - E_camino2)
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "equivalencia_energia_potencial_cinetica_maxima", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-9 * max(1.0, abs(E_total)) else DISCREPANT, "equivalencia_energia_potencial_cinetica_maxima", f"error={disc:.2e}")
 
     _xs_g, _ys_g = _muestrear(lambda t: A * math.cos(omega0 * t), 0.0, T0)
     grafica_osc = _grafica_xy([_serie_xy("x(t)", _xs_g, _ys_g)], "t (s)", "x (m)", "Posición del MAS en un periodo")
@@ -382,7 +388,7 @@ def oscilador_forzado_estacionario(entrada: dict[str, Any], traza: Trace) -> dic
     disc_Q = abs(Q - Q_rec)
 
     sello = Seal(
-        VERIFIED if (disc_corte < 1e-4 and disc_Q < 1e-9) else DISCREPANT,
+        VERIFIED if (disc_corte < 1e-4 and disc_Q <= 1e-9 * max(1.0, Q)) else DISCREPANT,
         "frecuencias_corte_mitad_potencia_y_ancho_banda",
         f"err_corte={disc_corte*100:.2e}%, |Q - omega0/B|={disc_Q:.2e}",
     )

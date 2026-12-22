@@ -72,3 +72,25 @@ def test_periodo_con_retornos_sobre_muestras_usa_la_pendiente_interior():
     r = _calc("periodo_oscilacion_cuadratura", masa_kg=2.0, energia_J=1.0,
               muestras_potencial=[[-2, 10], [-1, 1], [0, 0], [1, 1], [2, 10]])
     assert r.valores["periodo_s"] == pytest.approx(8.0, rel=2e-3)
+
+
+@pytest.mark.parametrize("h, a_por_F_M", [(0.0, 5 / 7), (0.4, 1.0), (1.0, 10 / 7), (-1.0, 0.0)])
+def test_billar_aceleracion_de_libro(h, a_por_F_M):
+    # a = 5F(R+h)/(7MR) con R = 1
+    r = _calc("rodadura_billar", M=2.0, R=1.0, h=h, F=14.0, mu=0.5, g=9.8)
+    assert r.ok
+    assert r.valores["aceleracion_CM"] == pytest.approx(a_por_F_M * 7.0, abs=1e-12)
+
+
+def test_plano_inclinado_que_desliza_da_valores_de_deslizamiento():
+    import math
+
+    r = _calc("rodadura_plano_inclinado", M=1.0, R=0.1, theta_grados=60, mu=0.1, g=10.0, tipo="esfera_maciza")
+    assert r.valores["rueda_sin_deslizar"] is False
+    assert r.valores["aceleracion_CM"] == pytest.approx(10 * (math.sin(math.pi / 3) - 0.1 * 0.5))
+    assert r.valores["fuerza_rozamiento_Fr"] == pytest.approx(0.5)
+
+
+def test_atwood_con_la_masa_mayor_a_la_izquierda_tambien_se_mueve():
+    a = _calc("atwood_con_inercia_polea", m1=3.0, m2=1.0, M_polea=0.0, R=0.1, g=10.0, h=1.0)
+    assert a.ok and a.valores["velocidad_final_v_m_s"] == pytest.approx((2 * 5.0) ** 0.5)

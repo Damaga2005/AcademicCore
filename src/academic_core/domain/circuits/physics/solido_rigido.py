@@ -171,7 +171,7 @@ def teorema_steiner(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     # I_o - M*d^2 == I_cm
     I_rec = I_o - M * (d ** 2)
     disc = abs(I_cm - I_rec)
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "inversion_teorema_steiner", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-9 * max(1.0, abs(I_o)) else DISCREPANT, "inversion_teorema_steiner", f"error={disc:.2e}")
 
     return {
         "valores": {
@@ -212,7 +212,7 @@ def momento_inercia_compuesto(entrada: dict[str, Any], traza: Trace) -> dict[str
     N_radios = int(n_radios)
     R = num(entrada, "R")
 
-    if M_anillo < 0 or M_radio < 0 or N_radios < 0 or R <= 0:
+    if M_anillo < 0 or M_radio < 0 or N_radios < 0 or R <= 0 or M_anillo + N_radios * M_radio <= 0:
         raise error("BAD_INPUT", "Masas >= 0, N_radios >= 0 y R > 0 requeridos")
 
     I_anillo = M_anillo * (R ** 2)
@@ -235,7 +235,7 @@ def momento_inercia_compuesto(entrada: dict[str, Any], traza: Trace) -> dict[str
     factor_masa_efectiva = M_anillo + (float(N_radios) / 3.0) * M_radio
     I_camino2 = factor_masa_efectiva * (R ** 2)
     disc = abs(I_total - I_camino2)
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "propiedad_aditiva_eje_comun", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-9 * max(1.0, abs(I_total)) else DISCREPANT, "propiedad_aditiva_eje_comun", f"error={disc:.2e}")
 
     return {
         "valores": {
@@ -274,6 +274,8 @@ def rodadura_rueda(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     mu = num(entrada, "mu")
     g = num(entrada, "g")
     tipo_rueda = _tipo(entrada, "tipo_rueda", C_RUEDA)
+    if M <= 0 or R <= 0 or g <= 0 or mu < 0:
+        raise error("BAD_INPUT", "M, R y g deben ser positivos y mu >= 0")
     I_cm = C_RUEDA[tipo_rueda] * M * (R ** 2)
 
     I_o = I_cm + M * (R ** 2)
@@ -343,11 +345,14 @@ def rodadura_billar(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
 
     if M <= 0 or R <= 0:
         raise error("BAD_INPUT", "M y R deben ser estrictamente positivos")
+    if abs(h) > R or mu < 0 or g <= 0:
+        raise error("BAD_INPUT", "el golpe va dentro de la bola (-R <= h <= R), mu >= 0 y g > 0")
 
     # Coeficiente de fuerza de rozamiento (Ec. 2.e6)
     factor_Fr = (5.0 * h - 2.0 * R) / (7.0 * R)
     F_r = factor_Fr * F
-    a_cm = (F - F_r) / M
+    # F_r positiva va en el sentido de F (golpe por encima del punto dulce): se suman
+    a_cm = (F + F_r) / M
 
     # Altura del punto dulce (sweet spot)
     h_sweet_spot = 0.40 * R
@@ -367,13 +372,11 @@ def rodadura_billar(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
         why="Equilibrio respecto al punto de contacto O: F*(R+h) = I_O * alpha con I_O = (7/5)*M*R^2 (Ecs. Ejemplo B.2.e6).",
     )
 
-    # Segundo camino: equilibrio de momentos respecto al centro de masas de la bola
-    # F * h - F_r * R = I_CM * alpha = (2/5)*M*R^2 * (a_CM / R)
-    # y F + F_r = M * a_CM (en el convenio de fuerzas de los apuntes)
-    # Reconstruir F_r
-    Fr_camino2 = ((5.0 * h - 2.0 * R) / (7.0 * R)) * F
-    disc = abs(F_r - Fr_camino2)
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "equilibrio_respecto_CM_bola", f"error={disc:.2e}")
+    # Segundo camino: momentos respecto al punto de contacto, donde el rozamiento no interviene:
+    # F·(R + h) = I_O·a/R con I_O = (7/5)·M·R²
+    a_pivote = F * (R + h) * R / (1.4 * M * R ** 2)
+    disc = abs(a_cm - a_pivote)
+    sello = Seal(VERIFIED if disc <= 1e-9 * max(1.0, abs(a_cm)) else DISCREPANT, "equilibrio_respecto_CM_bola", f"error={disc:.2e}")
 
     return {
         "valores": {
@@ -417,6 +420,9 @@ def rodadura_plano_inclinado(entrada: dict[str, Any], traza: Trace) -> dict[str,
     tipo_cuerpo = _tipo(entrada, "tipo", C_PLANO)
     c = C_PLANO[tipo_cuerpo]  # I_CM = c * M * R^2
 
+    if M <= 0 or R <= 0 or g <= 0 or mu < 0 or not 0.0 <= theta < math.pi / 2.0:
+        raise error("BAD_INPUT", "M, R y g positivos, mu >= 0 y 0 <= theta < 90°")
+
     I_cm = c * M * (R ** 2)
     a_cm = (g * math.sin(theta)) / (1.0 + c)
     F_r = (c / (1.0 + c)) * M * g * math.sin(theta)
@@ -425,6 +431,10 @@ def rodadura_plano_inclinado(entrada: dict[str, Any], traza: Trace) -> dict[str,
     tan_theta_max = mu * (1.0 + c) / c
     theta_max_deg = math.degrees(math.atan(tan_theta_max))
     rueda_sin_deslizar = math.tan(theta) <= tan_theta_max + 1e-9
+    if not rueda_sin_deslizar:
+        # desliza: el rozamiento es el cinético mu·N (mismo coeficiente dado) y deja de valer la rodadura
+        F_r = mu * M * g * math.cos(theta)
+        a_cm = g * (math.sin(theta) - mu * math.cos(theta))
 
     traza.add(
         kind="metodo",
@@ -439,7 +449,7 @@ def rodadura_plano_inclinado(entrada: dict[str, Any], traza: Trace) -> dict[str,
     # M*g*sin(theta) - F_r = M * a_CM
     a_rec = (M * g * math.sin(theta) - F_r) / M
     disc = abs(a_cm - a_rec)
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "segunda_ley_newton_lineal", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-9 * max(1.0, abs(a_cm)) else DISCREPANT, "segunda_ley_newton_lineal", f"error={disc:.2e}")
 
     return {
         "valores": {
@@ -513,7 +523,7 @@ def frenado_zapata_cilindro(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     # Segundo camino: teorema de las fuerzas vivas rotacional W_friccion = tau * delta_theta == 0.5 * I * omega_0^2
     trabajo_freno = tau * delta_theta
     disc = abs(trabajo_freno - energia_disipada)
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "balance_trabajo_energia_rotacional", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-9 * max(1.0, abs(energia_disipada)) else DISCREPANT, "balance_trabajo_energia_rotacional", f"error={disc:.2e}")
 
     return {
         "valores": {
@@ -574,7 +584,7 @@ def atwood_con_inercia_polea(entrada: dict[str, Any], traza: Trace) -> dict[str,
     T1 = m1 * (g + a) if m1 > 0 else 0.0
     T2 = m2 * (g - a) if m2 > 0 else 0.0
 
-    v_final = math.sqrt(max(0.0, 2.0 * a * h))
+    v_final = math.sqrt(2.0 * abs(a) * h)  # si m1 > m2 el sistema se mueve al revés
     omega_final = v_final / R
     alpha = a / R
 
@@ -589,10 +599,10 @@ def atwood_con_inercia_polea(entrada: dict[str, Any], traza: Trace) -> dict[str,
 
     # Segundo camino: balance de conservación de energía mecánica
     # Delta(Ep) = (m2 - m1) * g * h == 0.5 * masa_efectiva * v^2
-    delta_Ep = (m2 - m1) * g * h
+    delta_Ep = abs(m2 - m1) * g * h
     Ek_total = 0.5 * masa_efectiva * (v_final ** 2)
     disc = abs(delta_Ep - Ek_total)
-    sello = Seal(VERIFIED if disc < 1e-8 else DISCREPANT, "conservacion_energia_mecanica_atwood", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-8 * max(1.0, abs(delta_Ep)) else DISCREPANT, "conservacion_energia_mecanica_atwood", f"error={disc:.2e}")
 
     return {
         "valores": {
@@ -680,7 +690,7 @@ def cilindro_deslizamiento_a_rodadura(entrada: dict[str, Any], traza: Trace) -> 
     LO_i = M * v0 * R
     LO_f = M * v_rod * R * (1.0 + c)
     disc = abs(LO_i - LO_f)
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "conservacion_momento_cinetico_suelo", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-9 * max(1.0, abs(LO_i)) else DISCREPANT, "conservacion_momento_cinetico_suelo", f"error={disc:.2e}")
 
     valores: dict[str, Any] = {
         "tiempo_hasta_rodadura_s": t_rod,
