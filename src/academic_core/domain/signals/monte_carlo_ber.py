@@ -152,15 +152,16 @@ def simulate_monte_carlo_ber(
 
     use_gray = (mapping == MappingScheme.GRAY)
 
+    points = [(cand_pt.i, cand_pt.q) for cand_pt in const_pts]
     for true_idx, (rx_i, rx_q) in zip(tx_indices, rx_coords):
         # Encontrar punto de constelación más cercano
         best_idx = 0
         min_dist_sq = 1e12
 
         # Búsqueda euclídea exacta
-        for cand_idx, cand_pt in enumerate(const_pts):
-            di = rx_i - cand_pt.i
-            dq = rx_q - cand_pt.q
+        for cand_idx, (cand_i, cand_q) in enumerate(points):
+            di = rx_i - cand_i
+            dq = rx_q - cand_q
             dist_sq = di * di + dq * dq
             if dist_sq < min_dist_sq:
                 min_dist_sq = dist_sq

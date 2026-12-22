@@ -234,6 +234,22 @@ def roc_binary(s0: Sequence[float], s1: Sequence[float], sigma: float, pfa_value
     return out
 
 
+def _mary_priors(m: int, priors: Optional[Sequence[float]]) -> List[float]:
+    if priors is None:
+        return [1.0 / m] * m
+    if len(priors) != m or any(p < 0 for p in priors) or sum(priors) <= 0:
+        raise SignalsError(SignalsStatus.INVALID, "Priores invalidos")
+    return [float(p) for p in priors]
+
+
+def _mary_scores(x: Sequence[float], signals: Sequence[Sequence[float]], sigma: float, pr: List[float]) -> List[float]:
+    scores: List[float] = []
+    for i, s in enumerate(signals):
+        d2 = _dist2(x, s)
+        scores.append(math.log(pr[i]) - d2 / (2.0 * sigma * sigma) if pr[i] > 0 else -math.inf)
+    return scores
+
+
 def mary_detector(x: Sequence[float], signals: Sequence[Sequence[float]], sigma: float, priors: Optional[Sequence[float]] = None) -> MaryDetectionResult:
     """Detector M-ario MAP: argmax_i [ln P_i - ||x-s_i||^2 / (2 sigma^2)]."""
     if sigma <= 0:
@@ -244,16 +260,8 @@ def mary_detector(x: Sequence[float], signals: Sequence[Sequence[float]], sigma:
     if n == 0 or any(len(s) != n for s in signals):
         raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "Todas las senales deben tener la longitud de x")
     m = len(signals)
-    if priors is None:
-        pr = [1.0 / m] * m
-    else:
-        if len(priors) != m or any(p < 0 for p in priors) or sum(priors) <= 0:
-            raise SignalsError(SignalsStatus.INVALID, "Priores invalidos")
-        pr = [float(p) for p in priors]
-    scores: List[float] = []
-    for i, s in enumerate(signals):
-        d2 = _dist2(x, s)
-        scores.append(math.log(pr[i]) - d2 / (2.0 * sigma * sigma) if pr[i] > 0 else -math.inf)
+    pr = _mary_priors(m, priors)
+    scores = _mary_scores(x, signals, sigma, pr)
     best = max(range(m), key=lambda i: scores[i])
     return MaryDetectionResult(decision_index=best, scores=scores, priors=pr, sigma=sigma)
 
@@ -289,11 +297,15 @@ def simulate_detection_mc(
     m = len(signals)
     n = len(signals[0])
     confusion = [[0] * m for _ in range(m)]
+    # the detector's argument checks and priors do not change between trials: done once
+    pr: List[float] = []
     for true_i, s in enumerate(signals):
-        for _ in range(n_trials_per_hypothesis):
+        for trial in range(n_trials_per_hypothesis):
             x = [float(s[k]) + rng.gauss(0.0, sigma) for k in range(n)]
-            dec = mary_detector(x, signals, sigma, priors).decision_index
-            confusion[true_i][dec] += 1
+            if not pr:
+                pr = mary_detector(x, signals, sigma, priors).priors  # validates everything
+            scores = _mary_scores(x, signals, sigma, pr)
+            confusion[true_i][max(range(m), key=scores.__getitem__)] += 1
     correct = [confusion[i][i] / n_trials_per_hypothesis for i in range(m)]
     total_correct = sum(sum(row) for row in confusion)
     overall = sum(confusion[i][i] for i in range(m)) / total_correct if total_correct else 0.0

@@ -55,6 +55,11 @@ def apply_channel_impairments(
     two_pi_cfo = 2.0 * math.pi * cfo_norm
 
     rx_iq: List[Tuple[float, float]] = []
+    append, gauss, cos, sin = rx_iq.append, rng.gauss, math.cos, math.sin
+    dc_i, dc_q = impairments.dc_offset_i, impairments.dc_offset_q
+    p1db = impairments.amplifier_compression_p1db
+    v_sat = None if p1db is None else 10.0 ** (p1db / 20.0)
+    jittered = jitter_rad > 1e-6
 
     for n, (i_tx, q_tx) in enumerate(tx_iq):
         # Desbalance I/Q en transmisor/receptor
@@ -63,12 +68,11 @@ def apply_channel_impairments(
         q_imb = sin_phi * i_tx + cos_phi * q_tx
 
         # Offset continuo (DC leak)
-        i_dc = i_imb + impairments.dc_offset_i
-        q_dc = q_imb + impairments.dc_offset_q
+        i_dc = i_imb + dc_i
+        q_dc = q_imb + dc_q
 
         # No linealidad de potencia (Modelo Rapp con smooth factor p=2.0)
-        if impairments.amplifier_compression_p1db is not None:
-            v_sat = 10.0 ** (impairments.amplifier_compression_p1db / 20.0)
+        if v_sat is not None:
             mag = math.hypot(i_dc, q_dc)
             if mag > 1e-9:
                 p_rapp = 2.0
@@ -78,18 +82,18 @@ def apply_channel_impairments(
                 q_dc *= scale
 
         # Rotación por Carrier Frequency Offset (CFO) + Jitter de fase
-        phase_rot = (two_pi_cfo * n) + (rng.gauss(0.0, jitter_rad) if jitter_rad > 1e-6 else 0.0)
-        cos_rot = math.cos(phase_rot)
-        sin_rot = math.sin(phase_rot)
+        phase_rot = (two_pi_cfo * n) + (gauss(0.0, jitter_rad) if jittered else 0.0)
+        cos_rot = cos(phase_rot)
+        sin_rot = sin(phase_rot)
 
         i_rot = i_dc * cos_rot - q_dc * sin_rot
         q_rot = i_dc * sin_rot + q_dc * cos_rot
 
         # Suma de ruido térmico AWGN
-        n_i = rng.gauss(0.0, sigma_noise)
-        n_q = rng.gauss(0.0, sigma_noise)
+        n_i = gauss(0.0, sigma_noise)
+        n_q = gauss(0.0, sigma_noise)
 
-        rx_iq.append((i_rot + n_i, q_rot + n_q))
+        append((i_rot + n_i, q_rot + n_q))
 
     return rx_iq
 
