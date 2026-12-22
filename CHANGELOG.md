@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-22 — Paso a paso más rápido y arreglos en MathLab
+
+- PhysicsLab: el paso a paso pasa de una mediana de 2,22 a 1,06 ms (misma máquina) y «T H» se escribe «TH» (`PHYSICS_LAB.md` §9.419).
+- MathLab: cuatro pruebas rotas desde la división de módulos y listas `__all__` que hacían fallar `import *`.
+- No se ejecutó CI de GitHub.
+
 ## 2026-12-22 — PhysicsLab: repaso del motor, sellos, validación y paso a paso
 
 - **Motor:** defectos corregidos tras releer los módulos (unidades, sellos que repetían el cálculo, falsos «discrepa», lectura de enunciados); exámenes parciales pasados al motor (19 de 21; 2 quedan sin soporte); rendimiento, incluida una cuadratura anidada más rápida en MathLab.

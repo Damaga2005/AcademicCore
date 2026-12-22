@@ -11,7 +11,7 @@ Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D5)*
 
 ## Estado actual (2026-12-22) — leer primero
 
-> Resumen de una página del estado vigente. El detalle por área está en `PHYSICS_GAP_MATRIX.md` (veredictos §9.4–§9.12), el inventario operación a operación en `PHYSICS_INVENTARIO_PHY.md` (332 operaciones) y la entrega por oleadas en §9.46–§9.418 de este documento. Las secciones anteriores a §9.46 son especificación normativa e historia: sus cifras son fotografías de su fecha (véase el addendum anterior).
+> Resumen de una página del estado vigente. El detalle por área está en `PHYSICS_GAP_MATRIX.md` (veredictos §9.4–§9.12), el inventario operación a operación en `PHYSICS_INVENTARIO_PHY.md` (332 operaciones) y la entrega por oleadas en §9.46–§9.419 de este documento. Las secciones anteriores a §9.46 son especificación normativa e historia: sus cifras son fotografías de su fecha (véase el addendum anterior).
 
 **Exámenes: qué no cuenta como resuelto (regla 11, 2026-12-22).** Los 21 tests que hacían parte del trabajo se han revisado: 19 pasan ahora los datos al motor y comparan su salida, y 2 quedan **no soportados** (xfail, sin ejecutar): la σ de la interferometría costera (Final enero 2022 P1.3) y las cuestiones teóricas de noviembre de 2025. `tests/test_fisica_examenes_parciales_motor.py` vigila que no aparezcan nuevos. El análisis es sintáctico: no detecta números deducidos a mano y escritos como literales, así que no demuestra que el resto cumpla la regla.
 
@@ -30,7 +30,7 @@ Los enunciados solo constan como resumen en los propios tests. Sin el original q
 | Experimentación y simulación (§9.13–§9.14, oleada 4) | **Cubierto en su alcance** | Regresión con residuos/incertidumbre, calibración, integrador EDO Euler/RK4 con convergencia, calor explícito 1D/2D (FTCS) | Navier-Stokes numérico: **fuera de alcance** (NO04). Sin CFD |
 | Visualización científica (§9.15, oleadas 3 + VIS-002…007) | **Cubierto en su alcance declarado** | Gráficas en 23 operaciones (las 23 muestran gráfica en el panel, §9.409), pestaña «Fórmulas» filtrable, pestaña Gráfica con animación coordinada, DCL editable con apoyos/polea/restricción, campo 3D con líneas y mallas equipotenciales, banda ±1σ/residuos, exportación SVG/PDF/PNG/CSV e informe HTML, snapshots por huella | Isosuperficies generales por ray-casting, niveles por capas y selección por clic implementados (§9.69, §9.72). Diagramas §9.15.3 implementados: DCL, secciones, niveles, red cristalina, rayos, circuito sencillo, experimento, superceldas, ciclo p-V, esquemas E/M (condensador con dieléctrico, conductor, espira, solenoide y fuente), volumen de control con balance, instrumentos detallados (multímetro, osciloscopio y termopar) y exportación SPICE a CircuitsLab desde Circuito (§9.52–§9.99) |
 | Sellos, fórmulas y paso a paso (§9.409–§9.410) | **Parcial** | 34 métodos con comprobación externa propia y 186 rebajados por reformulación (§9.410); 770 fórmulas en 332 operaciones; desarrollo con datos, fórmulas, pasos del motor, sustituciones intermedias, resultados y comprobación; corrector de desarrollos; puerta `tools/physics_cert_gate.py` | 283 operaciones sin caso oficial (279 sin ningún caso externo); 0 ejemplos OpenStax sin soporte (114/114); 2 exámenes sin soporte en el motor (19 parciales resueltos el 2026-12-22); sin CI |
-| Presentación del paso a paso (§9.412–§9.417) | **Parcial** | Símbolos de física (constantes y subíndices), unidades, comprobación plegada, fórmulas anchas partidas y reajustadas; 4.284 vistas con fórmula en el visor (QtWebEngine, Linux sin pantalla) sin errores ni desbordes | Sin probar en Windows ni con pantalla real; no revisadas en imagen una a una tras los últimos cambios; en el texto del motor `T_H` sale como «T H»; con paso a paso, mediana 1,98 ms y 32 de 332 por debajo de 1 ms (§9.418) |
+| Presentación del paso a paso (§9.412–§9.417) | **Parcial** | Símbolos de física (constantes y subíndices), unidades, comprobación plegada, fórmulas anchas partidas y reajustadas; 4.284 vistas con fórmula en el visor (QtWebEngine, Linux sin pantalla) sin errores ni desbordes | Sin probar en Windows ni con pantalla real; no revisadas en imagen una a una tras los últimos cambios; con paso a paso, mediana 1,06 ms y 148 de 332 por debajo de 1 ms (§9.419) |
 | Validación externa (regla 11, oleada 6 y §9.409) | **114 casos coincidentes** | Matriz ejecutable `physics/validacion_externa.py`: 108 oficiales (40 UPC/EAFO y 68 magnitudes de ejemplos de OpenStax), 2 oráculos analíticos, 4 referencias experimentales (PAU) — 114 coinciden, 0 difieren (reejecutado el 2026-12-22) | Solo 49 de 332 operaciones tienen caso oficial; ningún ejemplo elegido queda sin soporte. Algunas entradas se derivaron a mano del enunciado y 12 ejemplos necesitaron modos añadidos después de conocer la respuesta (§9.409). NO01–NO04 cerrados (§9.54, §9.181, §9.186–§9.187, §9.195) |
 | Rankine con vapor real (saturado y sobrecalentado) | **Cubierto** (NO02 cerrado en §9.187) | Tablas de saturación y sobrecalentado IAPWS-IF97 integradas; Rankine resuelto desde el enunciado en ambos regímenes (§9.186–§9.187) | — (interpolación bilineal declarada en rejilla; salida de turbina como mezcla saturada declarada en la op con sobrecalentamiento) |
 
@@ -4234,3 +4234,14 @@ Valores y sellos de los ejemplos: idénticos. **Coste:** la suma del paso a paso
 - Con paso a paso: mediana 0,74 → 1,98 ms y suma de las 332, 730 → 1145 ms; por debajo de 1 ms pasan de 226 a
   32. La medición anterior es previa a §9.413. No se ha aislado cuánto aporta cada cambio posterior; el perfil
   señala sobre todo la escritura en LaTeX de las sustituciones. No se ha optimizado en esta entrega.
+
+### 9.419 Paso a paso más rápido y «T H» en el texto (2026-12-22)
+
+- Caché de los símbolos (`simbolos_nombres.py`) y de la parte sin números de cada fórmula, y comparación barata
+  antes de `ast.dump` (`sustituciones.py`). La salida del desarrollo de las 332 salió idéntica antes y después
+  de este cambio.
+- Antes y después medidos en la misma máquina con `tools/physics_tiempos.py`: cálculo, mediana 0,039 → 0,038 ms;
+  con paso a paso, mediana 2,22 → 1,06 ms, suma 1317 → 876 ms y por debajo de 1 ms 19 → 148 de 332. No son
+  comparables con las cifras de §9.418, tomadas en otra máquina. Es el tiempo de ejemplos repetidos: la primera
+  vez que se pide cada fórmula la caché está vacía.
+- En el texto del motor, un símbolo de una letra con subíndice sin Unicode se escribe pegado (`T_H` → «TH»).

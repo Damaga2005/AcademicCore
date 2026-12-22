@@ -124,6 +124,21 @@ def _clave_leida(nodo: ast.Call) -> str | None:
     return arg.value if isinstance(arg, ast.Constant) and isinstance(arg.value, str) else None
 
 
+def _iguales(a: ast.AST, b: ast.AST) -> bool:
+    """¿La misma expresión? ``ast.dump`` es caro: solo se usa si los dos nodos son del mismo tipo."""
+    if type(a) is not type(b):
+        return False
+    if isinstance(a, ast.Name):
+        return a.id == b.id
+    return ast.dump(a) == ast.dump(b)
+
+
+@lru_cache(maxsize=4096)
+def _algebraica(nodo: ast.AST, largos: frozenset[str]) -> str:
+    """La fórmula sin números: depende solo del código y de qué nombres no se abrevian."""
+    return _latex(nodo, None)[0]
+
+
 def _latex(nodo: ast.AST, valores: dict[str, Any] | None, cifras: int = 6) -> tuple[str, int]:
     """(LaTeX, precedencia). Con ``valores`` se sustituye cada nombre por su número."""
     if isinstance(nodo, ast.Constant):
@@ -173,7 +188,7 @@ def _latex(nodo: ast.AST, valores: dict[str, Any] | None, cifras: int = 6) -> tu
                 return _latex(nodo, valores, 15)
             return f"{a} - {par(b, pb, 4)}", 3
         if isinstance(nodo.op, ast.Mult):
-            if ast.dump(nodo.left) == ast.dump(nodo.right):  # t·t → t²
+            if _iguales(nodo.left, nodo.right):  # t·t → t²
                 return f"{{{a if pa >= 9 else chr(92) + 'left(' + a + chr(92) + 'right)'}}}^{{2}}", 7
             punto = r" \cdot " if valores is not None else r"\, "
             return f"{par(a, pa, 5)}{punto}{par(b, pb, 5)}", 5
@@ -425,7 +440,7 @@ def _escribir(recogidos: list[dict[str, Any]]) -> list[dict[str, Any]]:
             paso["corto"] = simbolos.texto(destino, abreviar=destino not in _LARGOS.get())
             try:
                 paso["simbolo"] = _simbolo(destino)
-                partes = [paso["simbolo"], _latex(valor, None)[0]]
+                partes = [paso["simbolo"], _algebraica(valor, _LARGOS.get())]
                 try:
                     numerica = _latex(valor, paso["antes"])[0]
                     if numerica != partes[-1]:

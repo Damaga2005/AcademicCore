@@ -111,3 +111,11 @@ def test_el_paso_a_paso_no_ensena_nombres_de_constantes_del_codigo():
     texto = "".join(p.latex or "" for p in calcular({"operacion": "ciclo_carnot", "entrada": MUESTRAS["ciclo_carnot"]}).desarrollo().steps)
     assert r"\mathrm{GAS}" not in texto and r"\mathrm{TH}" not in texto
     assert "Q_{H} = n\\, R\\, T_{H}" in texto
+
+
+@pytest.mark.parametrize("frase, escrita", [
+    ("T_H=600 K, T_C=300 K", "TH=600 K, TC=300 K"), ("Q_H=3458 J", "QH=3458 J"),
+    ("T_H_Kelvin = 600", "TH Kelvin = 600"), ("v_x = 2", "vₓ = 2"), ("suma_F = 3", "suma F = 3"),
+])
+def test_texto_del_motor_no_parte_un_subindice_sin_unicode(frase, escrita):
+    assert simbolos_nombres.bonito(frase) == escrita

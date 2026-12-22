@@ -16,7 +16,7 @@
 | PHY-GAP-04 corrector de procedimientos | **Parcial**: corrige magnitudes y expresiones paso a paso en 329 operaciones; no prosa ni métodos alternativos |
 | PHY-GAP-05 validación externa | **Parcial**: 76 comprobaciones independientes nuevas; 114 casos (68 de OpenStax); 279 operaciones sin ninguno; los 3 ejemplos antes sin soporte ya resueltos |
 | Sustituciones intermedias en el paso a paso | **Cubierto en los 332 ejemplos** con sustituciones tomadas del cálculo; de los bucles solo la primera vuelta |
-| Presentación del paso a paso y LaTeX (§9.412–§9.417) | **Parcial**: sin probar en Windows ni con pantalla real; texto del motor con «T H»; con paso a paso, mediana 1,98 ms (§9.418) |
+| Presentación del paso a paso y LaTeX (§9.412–§9.417) | **Parcial**: sin probar en Windows ni con pantalla real; con paso a paso, mediana 1,06 ms (§9.419) |
 | Entradas no físicas (negativas) | **Parcial**: se rechazan las magnitudes de la lista cerrada; el resto no |
 
 ## 1. Estado que sí está acreditado

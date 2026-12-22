@@ -8,6 +8,7 @@ mismo símbolo, ambos conservan su nombre completo (con subíndices) para no con
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 GRIEGAS = {
     "alpha": "α", "alfa": "α", "beta": "β", "gamma": "γ", "delta": "Δ", "epsilon": "ε", "eps": "ε",
@@ -104,6 +105,7 @@ def _segun_nombre(nombre: str, sufijo: str, unidad: str) -> str:
     return unidad
 
 
+@lru_cache(maxsize=4096)
 def unidad_de_clave(clave: str) -> tuple[str, str]:
     """``("altura_canal_m") -> ("altura_canal", "m")``; sin sufijo reconocible, unidad vacía."""
     if clave in _UNIDAD_PROPIA:
@@ -185,6 +187,7 @@ def _derivada(nombre: str) -> tuple[str, int] | None:
     return m[2], 2 if m[1] else 1
 
 
+@lru_cache(maxsize=4096)
 def latex(nombre: str, indice: str = "", abreviar: bool = True) -> str:
     derivada = _derivada(nombre)
     if derivada:
@@ -204,19 +207,20 @@ def latex(nombre: str, indice: str = "", abreviar: bool = True) -> str:
     return rf"\frac{{1}}{{{cuerpo}}}" if inverso else cuerpo
 
 
+@lru_cache(maxsize=4096)
 def texto(nombre: str, abreviar: bool = True) -> str:
     derivada = _derivada(nombre)
     if derivada:
         base, orden = derivada
         return texto(base, abreviar) + ("\u0308" if orden == 2 else "\u0307")
-    if abreviar and nombre in _PEGADOS and nombre[1] not in _SUBINDICES:
-        return nombre  # Unicode no tiene ese subíndice y «T H» se lee peor que «TH»
     cabeza, subs, prima = _partes(nombre, abreviar)
     salida, sueltos = cabeza + prima, []
     for s in subs:
         llano = s.translate(_SIN_TILDE)
         if llano and not sueltos and len(llano) <= 3 and all(c in _SUBINDICES for c in llano):
             salida += "".join(_SUBINDICES[c] for c in llano)
+        elif not sueltos and len(llano) == 1 and llano.isalpha() and salida == cabeza and len(cabeza) == 1:
+            salida += s  # sin subíndice Unicode (T_H, T_c): «T H» se leería como producto
         else:
             sueltos.append(s)
     return " ".join([salida, *sueltos])
@@ -246,6 +250,7 @@ _IDENT = re.compile(r"(?<![\w.\\])([A-Za-zα-ωΔ]+\d*(?:_[A-Za-z0-9]+)+|(?:%s)\
                     % "|".join(sorted(GRIEGAS, key=len, reverse=True)))
 
 
+@lru_cache(maxsize=4096)
 def bonito(frase: str) -> str:
     """Texto del motor con exponentes, productos y subíndices en su sitio."""
     frase = re.sub(r"(?:\^|\*\*)\(?(-?\d+)\)?(?![\d.])", lambda m: m[1].translate(_SUPER), frase)
