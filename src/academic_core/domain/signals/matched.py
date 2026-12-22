@@ -217,6 +217,30 @@ class DftFlipCorrelation:
     circular_equals_linear: bool
 
 
+def _flip_correlation_arrays(xv: list, yv: list, N: int):
+    """Steps 1-4 of :func:`correlate_via_dft_flip` on arrays, same bits as the element by element route.
+
+    The complex product is written by parts, as Python computes it (NumPy's complex multiply may round
+    differently).  ``None`` when something is not finite: NaN ordering differs between the two routes.
+    """
+    import numpy as np
+
+    with np.errstate(all="ignore"):
+        X = np.fft.fft(xv, n=N)
+        Y = np.fft.fft(yv, n=N)
+        G = X[-np.arange(N)]  # X[0], X[N-1], ..., X[1]
+        Z = np.empty(N, dtype=complex)
+        Z.real = Y.real * G.real - Y.imag * G.imag
+        Z.imag = Y.real * G.imag + Y.imag * G.real
+        z = np.fft.ifft(Z, n=N)
+        magnitude = np.hypot(z.real, z.imag)
+    if not np.isfinite(magnitude).all():
+        return None
+    if (np.abs(z.imag) <= 1e-9 * max(1.0, float(magnitude.max()))).all():
+        return z.real.tolist(), int(np.argmax(np.abs(z.real)))
+    return z.tolist(), int(np.argmax(magnitude))
+
+
 def correlate_via_dft_flip(x, y, N: int) -> DftFlipCorrelation:
     """R_yx by the DFT procedure of the radar/echo statements.
 
@@ -239,15 +263,19 @@ def correlate_via_dft_flip(x, y, N: int) -> DftFlipCorrelation:
     if not xv or not yv:
         raise SignalsError(SignalsStatus.INVALID, "empty record")
 
-    X = backend.fft(xv, n=N)
-    Y = backend.fft(yv, n=N)
-    G = [X[0]] + [X[N - k] for k in range(1, N)]
-    Z = [a * b for a, b in zip(Y, G)]
-    z = [complex(v) for v in backend.ifft(Z, n=N)]
-    tolerance = 1e-9 * max(1.0, max(map(abs, z)))
-    if all(abs(v.imag) <= tolerance for v in z):
-        z = [v.real for v in z]
-    peak = max(range(N), key=lambda n: abs(z[n]))
+    found = _flip_correlation_arrays(xv, yv, N) if backend.has_numpy else None
+    if found is None:  # no NumPy, or values that overflowed
+        X = backend.fft(xv, n=N)
+        Y = backend.fft(yv, n=N)
+        G = [X[0]] + [X[N - k] for k in range(1, N)]
+        Z = [a * b for a, b in zip(Y, G)]
+        z = [complex(v) for v in backend.ifft(Z, n=N)]
+        tolerance = 1e-9 * max(1.0, max(map(abs, z)))
+        if all(abs(v.imag) <= tolerance for v in z):
+            z = [v.real for v in z]
+        peak = max(range(N), key=lambda n: abs(z[n]))
+    else:
+        z, peak = found
     return DftFlipCorrelation(N=N, z=tuple(z), peak_index=peak,
                               circular_equals_linear=N >= len(xv) + len(yv) - 1)
 

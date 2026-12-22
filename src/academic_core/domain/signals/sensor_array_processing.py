@@ -17,6 +17,7 @@ import math
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
+from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.mimo_communications import complex_matrix_inverse
 from academic_core.domain.signals.stochastic_processes import estimate_cross_correlation
@@ -64,6 +65,27 @@ def _interp_real(values: Sequence[float], pos: float) -> float:
     return float(values[lo]) * (1.0 - frac) + float(values[lo + 1]) * frac
 
 
+def _delayed_average(signals, shifts: List[float], n: int) -> List[float]:
+    """Mean of the series read at ``index - shift``: ``_interp_real`` on arrays, same operations in the
+    same order (sensor by sensor)."""
+    import numpy as np
+
+    index = np.arange(n, dtype=float)
+    total = np.zeros(n)
+    with np.errstate(all="ignore"):
+        for series, shift in zip(signals, shifts):
+            values = np.fromiter(map(float, series), dtype=float, count=n)
+            at = index - shift
+            sample = np.where(at <= 0.0, values[0], values[-1])
+            inner = (at > 0.0) & (at < n - 1)
+            position = at[inner]
+            lo = np.floor(position).astype(np.intp)
+            frac = position - lo
+            sample[inner] = values[lo] * (1.0 - frac) + values[lo + 1] * frac
+            total += sample
+        return (total / len(shifts)).tolist()
+
+
 def apply_array_delays(signal: Sequence[float], positions: Sequence[Sequence[float]], angle_rad: float, wave_speed: float, dt: float) -> List[List[float]]:
     """Genera las senales de cada sensor para una onda plana incidente.
 
@@ -96,6 +118,8 @@ def delay_and_sum_beamform(signals: Sequence[Sequence[float]], positions: Sequen
     if any(len(s) != n for s in signals):
         raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "Todas las series deben tener igual longitud")
     shifts = [(p[0] * u[0] + p[1] * u[1]) / (wave_speed * dt) for p in pos]
+    if backend.has_numpy and all(map(math.isfinite, shifts)):
+        return _delayed_average(signals, shifts, n)
     out: List[float] = []
     for idx in range(n):
         acc = 0.0
