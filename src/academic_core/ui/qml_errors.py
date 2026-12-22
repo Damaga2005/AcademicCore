@@ -23,7 +23,7 @@ from .qml_subjects import DataBridge
 
 STATES = {N.OPEN: ("Abierto", "bad"), N.REVIEW: ("Repasando", "warn"), N.DONE: ("Superado", "ok")}
 FILTERS = (("due", "Para hoy"), ("all", "Todos"), (N.OPEN, "Abiertos"), (N.REVIEW, "Repasando"), (N.DONE, "Superados"))
-OPEN_AT = {EN.PRACTICE: ("practice/sessions", "Abrir Sesiones"), EN.LIBRARY: ("learn/library", "Abrir el examen"), EN.CIRCUITS: ("engineering/circuits", "Abrir Circuitos"),
+OPEN_AT = {EN.PRACTICE: ("practice/exercises", "Abrir el ejercicio"), EN.LIBRARY: ("learn/library", "Abrir el examen"), EN.CIRCUITS: ("engineering/circuits", "Abrir Circuitos"),
            EN.DIGITAL: ("engineering/digital-logic", "Abrir Lógica digital"), EN.AERO: ("engineering/aerospace", "Abrir Aeroespacial")}
 SHORT_OPTIONS = 48  # letras en total: hasta ahí las opciones caben en una fila
 
@@ -250,6 +250,8 @@ class ErrorsBridge(DataBridge):
         route, opens = OPEN_AT[m.origin]
         if m.origin == EN.LIBRARY:
             route = f"library:{m.source['subject_id']}|{m.source['resource_id']}"
+        elif m.origin == EN.PRACTICE:
+            route = f"exercise:{m.key}"
         return {"key": m.key, "state": label, "tone": tone, "done": m.review.state == N.DONE, "byHand": m.review.by_hand,
                 "subject": m.subject, "origin": EN.ORIGINS[m.origin], "place": f"{m.place} · {so.short_day(m.day, self.today())}",
                 "ask": m.ask, "data": [f"{k} = {v}" for k, v in m.data],

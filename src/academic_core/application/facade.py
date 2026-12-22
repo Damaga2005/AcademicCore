@@ -209,6 +209,15 @@ class AcademicApp:
             self.error_answers, circuits=self.circuit_exercises, digital=digital_ejercicios.servicio(self.db),
             aero=self.aero_exercises, academic=self.academic, personal=self.personal, projects=self.projects,
             library=library_repo)
+        # -- UI-6: Practicar, sobre los correctores y almacenes de arriba --
+        from academic_core.application.daily_plan import DailyPlan
+        from academic_core.application.exercise_catalogue import ExerciseCatalogue
+        from academic_core.application.mock_exams import MockExams
+        from academic_core.infrastructure.practice_store import PracticeStore
+        practice_store = PracticeStore(self.db)
+        self.catalogue = ExerciseCatalogue(self, practice_store)
+        self.mock_exams = MockExams(self, practice_store, self.catalogue)
+        self.daily_plan = DailyPlan(self, self.catalogue, self.mock_exams)
         profile.mark("facade:servicios")
 
     def ensure_demo(self) -> None:

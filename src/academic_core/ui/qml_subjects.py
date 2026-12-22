@@ -15,6 +15,7 @@ from PySide6.QtGui import QDesktopServices
 
 from academic_core.application import forms, labs_catalog
 from academic_core.application import subject_overview as so
+from academic_core.application.topic_mastery import RATINGS
 from academic_core.domain.course_material import provider_of
 from academic_core.domain.entities import SubjectStaff
 from academic_core.domain.identity import slugify
@@ -25,7 +26,6 @@ from .qml_labs import ICONS, ROUTE_OF
 
 TONES = {"superada": "ok", "cursando": "accent", "pendiente": "mute", "no_superada": "bad",
          "no_elegida": "mute"}
-RATINGS = ("no_visto", "flojo", "dominado")  # «No lo llevo», «Regular», «Lo llevo»
 ACTIVITY_KINDS = ("entrega", "tarea_general", "examen_parcial", "examen_final")
 UPCOMING_SHOWN = 3
 _PROVIDERS = {"wuolah": "Wuolah", "studocu": "Studocu", "drive": "Google Drive", "github": "GitHub",

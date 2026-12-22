@@ -217,7 +217,7 @@ Tokens de la maqueta (de su CSS) que la base QML tiene que reproducir: fondo `#F
 | UI-23 | Gráficas en QML | Todas las de la maqueta (forma de onda con cursores, Bode, Nyquist, lugar de raíces, órbitas, cronogramas, espectros, 3D) con Qt Graphs o dibujadas con `Shape`/`Canvas`; mismas funciones que `ui/plot.py` (cursores, medidas, zoom) | Hecho, dibujado con `Canvas`: forma de onda con cursores, Bode, Nyquist, lugar de raíces y órbitas (`AcPlot`), cronogramas (`AcTiming`), espectros (tallos en `AcPlot` y `AcSpectrogram`) y 3D (`AcScene3D`); zoom, pan, lectura, exportar y tabla de datos (T) en `AcPlot`; `tests/test_qml_charts.py`, `tests/test_qml_plot.py`. La geometría sale de `layout_plot`, `layout_waveform` y `PlotView3D.geometria`, compartidas con la app de widgets. Esquemas y diagramas de puertas o estados no son gráficas (UI-24 y pantallas). Probadas en ventana real (Windows, Direct3D 11) y comparadas a ojo con la maqueta: rejilla, ejes, órbita y cronograma ajustados. Como en la maqueta: leyenda bajo la gráfica (con la muestra del trazo), coma decimal de la región y unidad en cada marca si el eje la declara, y entradas y salidas del cronograma en dos colores con su rótulo (la pantalla indica cuáles son las entradas, `inputs`). La comparación por capturas se hace con cada pantalla; las usa Aeroespacial (UI-13) |
 | UI-24 | Editor de esquemas en QML | El editor de Circuitos (dibujar, mover, cables, nombres de nodo, pulsar un nodo o componente) en QML; hasta entonces sigue el de widgets | Falta |
 | UI-25 | Informes a PDF | Decidir cómo se genera el PDF paginado del informe sin navegador (p. ej. `QPdfWriter`/`QPainter` con la maquetación hecha en el dominio) y que la vista previa QML y el PDF salgan iguales; comprobarlo con las pruebas de PDF de la maqueta (índice, números de página, cortes) | Decisión abierta |
-| UI-26 | Pruebas | Pruebas de cada pantalla (pytest-qt / Qt Quick Test) y comparación de capturas con la maqueta (ver «Fidelidad medible») | Parcial: `tools/ui_compara.py <ruta> <ruta de la maqueta>` deja juntas las dos capturas (1440×900 y 800×900, claro) para mirarlas; no decide si son iguales. Usada con UI-7, UI-4, UI-3 (la semana), UI-14 (la lista y Circuitos), UI-15 (el informe), UI-16, UI-5 (la portada y una asignatura) y UI-2 |
+| UI-26 | Pruebas | Pruebas de cada pantalla (pytest-qt / Qt Quick Test) y comparación de capturas con la maqueta (ver «Fidelidad medible») | Parcial: `tools/ui_compara.py <ruta> <ruta de la maqueta>` deja juntas las dos capturas (1440×900 y 800×900, claro) para mirarlas; no decide si son iguales. Usada con UI-7, UI-4, UI-3 (la semana), UI-14 (la lista y Circuitos), UI-15 (el informe), UI-16, UI-5 (la portada y una asignatura), UI-2 y UI-6 |
 | UI-27 | Accesibilidad y teclado | Orden de foco, atajos (Ctrl+K, Esc, flechas), nombres accesibles, contraste en claro y oscuro, escalado de Windows (100 %–200 %) | Falta |
 | UI-28 | Instalador | Incluir los módulos de Qt Quick, los ficheros QML y las fuentes en el `.spec` de PyInstaller y el instalador NSIS; medir tamaño y tiempo de arranque antes y después | Falta |
 
@@ -232,7 +232,7 @@ Estados: **Falta** (no hay pantalla), **Parcial** (hay pantalla pero falta parte
 | UI-3 | Calendario: semana con clases, días A/B, festivos, no lectivos, clases anuladas, entregas y tareas; mes; importar (`calendar`, `calendar/jan`, `calendar/import`) | QML: `Calendar*.qml`, `ClassForm.qml`, `EventForm.qml` + `ui/qml_calendar.py` sobre `application/calendar_view.py`, `application/school_calendar.py`, `application/calendar.py` y `domain/school_calendar.py`; `tests/test_qml_calendar.py`, `tests/test_school_calendar.py`. App de widgets: solo «Planificación» por asignatura | Parcial | Ver «UI-3: comparación con la maqueta» | NX-12 |
 | UI-4 | Asignaturas: lista con filtros y ficha (resumen, actividades, notas, planificación, guía docente) (`subjects`, `subjects/a·b·c`, `subjects/sst/…`) | App de widgets: `ui/subject_views.py` (Resumen, Actividades, Notas, Planificación). QML: `Subjects.qml` y `Subject*.qml` + `ui/qml_subjects.py` sobre `application/subject_overview.py`; `tests/test_qml_subjects.py`, `tests/test_subject_overview.py`, `tests/test_activity_ids.py` | Parcial | Ver «UI-4: comparación con la maqueta» | — |
 | UI-5 | Biblioteca: por asignatura del plan GREELEC (≈55), por curso, favoritos; exámenes con cada apartado enlazado al laboratorio (`library`, `library/<código>`, `library/c1…c4`, `library/saved`); documentos (`documents`) | `ui/qml/Library*.qml`, `ui/qml_library.py`, `application/library.py`; «Documentos» sigue siendo el panel de autoría | Parcial | «Anotar» sobre el PDF, abrir el laboratorio con los datos del apartado, los exámenes ya resueltos con el motor (ver «UI-5: comparación con la maqueta») | SS-, DG- (exámenes en Biblioteca), CI-13 |
-| UI-6 | Practicar: ejercicios y hacer un ejercicio, exámenes (sesiones), plan para hoy, dominio (`exercises`, `exercises/do`, `sessions`, `plan`, `mastery`) | `ui/exercises.py`, `ui/practice.py` (Sesiones, Plan, Dominio) | Por comparar | Comparar contenido y flujo; en la maqueta «Sesiones» se llama «Exámenes» | — |
+| UI-6 | Practicar: ejercicios y hacer un ejercicio, exámenes (sesiones), plan para hoy, dominio (`exercises`, `exercises/do`, `sessions`, `plan`, `mastery`) | App de widgets: `ui/exercises.py`, `ui/practice.py`. QML: `Exercises.qml`, `ExerciseSolve.qml`, `Mock*.qml`, `DailyPlan.qml`, `Mastery.qml` + `ui/qml_exercises.py`, `ui/qml_mocks.py`, `ui/qml_mastery.py` sobre `application/exercise_catalogue.py`, `mock_exams.py`, `topic_mastery.py`, `daily_plan.py` y `domain/practice.py` (migración 042); `tests/test_practice_rules.py`, `tests/test_exercise_catalogue.py`, `tests/test_qml_practice.py` | Parcial | Generar ejercicios de más materias, los de Aeroespacial y los que se contestan dibujando (ver «UI-6: comparación con la maqueta») | — |
 | UI-7 | Laboratorios: portada con todos los laboratorios (`eng`) | App de widgets: no hay portada; el área abre Circuitos. QML: `ui/qml/Labs.qml` + `ui/qml_labs.py` sobre `application/labs_catalog.py` (búsqueda, seguir donde lo dejaste, tus asignaturas, los 15 laboratorios y herramientas); `tests/test_qml_labs.py` | Parcial | Ver «UI-7: comparación con la maqueta» | NX-1 |
 | UI-8 | Matemáticas: 13 bloques por tema, todas las operaciones, ejercicios generados, desde una gráfica (`math`, `math/b0…b12`, `math/all`, `math/ex`, `math/graf`) | `ui/math_lab.py`: pestañas Pasos, Gráfica, Gráfica 3D, Calculadoras, Ejercicios | Otra forma | Organizar por bloques de tema como la maqueta; «desde una gráfica» | MA- |
 | UI-9 | Física: 22 dominios y datos medidos (`physics`, `physics/d0…d21`, `physics/datos`) | `ui/physics_lab.py`: resultados, paso a paso, informe textual | Por comparar | Comparar la navegación por dominio y «Datos medidos» | FI- |
@@ -247,7 +247,7 @@ Estados: **Falta** (no hay pantalla), **Parcial** (hay pantalla pero falta parte
 | UI-18 | Buscar (Ctrl+K) | `ui/search.py` (paleta con rutas y búsqueda de contenido) | Por comparar | Comparar recientes, acciones y teclado con la maqueta | NX- (sección app) |
 | UI-19 | Rutas antiguas de asignatura (`subject/summary…`) y `documents` sin título | — | No se construyen | Son restos de la maqueta; las sustituye UI-4 | — |
 
-Resumen de UI-1 a UI-19: 19 pantallas o grupos; Falta 0, Parcial 12, Otra forma 3, Por comparar 3, no se construye 1.
+Resumen de UI-1 a UI-19: 19 pantallas o grupos; Falta 0, Parcial 13, Otra forma 3, Por comparar 2, no se construye 1.
 
 #### UI-7: comparación con la maqueta (2026-12-22)
 
@@ -470,9 +470,45 @@ Lo que falta:
 
 - `home/import`: leer el calendario académico desde un enlace, un PDF o un .ics de la escuela y proponer los días. Se pone a mano (igual que en UI-3).
 - «Continuar» lleva al laboratorio, no al circuito o ejercicio en el que se estaba; el detalle no enseña sus valores (fc, fs…).
-- Los laboratorios (salvo Aeroespacial), Practicar y Documentos aún no tienen pantalla QML: se llega a su ruta, que lo dice.
+- Los laboratorios (salvo Aeroespacial) y Documentos aún no tienen pantalla QML: se llega a su ruta, que lo dice.
 - «Último día lectivo» y «sin horario hasta el Q2» no salen en el mes.
 - Lo abierto antes de este cambio: los proyectos solo cuentan desde ahora.
+
+#### UI-6: comparación con la maqueta
+
+Comparado a ojo con la maqueta a 1440×900, y mirado en la app a 800 y 480 px, en oscuro, en alto contraste y sin ningún dato. A 1440, 1100, 800 y 480 px, en claro y en oscuro con alto contraste, se comprueba que nada se sale por los lados, con textos largos. No se ha mirado en Windows.
+
+De dónde sale cada cosa:
+
+- Ejercicios: los apartados de los exámenes de la Biblioteca, las preguntas de los bancos que llevan un tema o un concepto de la asignatura, y los que genera el motor (16 plantillas de circuitos y 2 de lógica digital).
+- Corrige el mismo corrector que ya había para cada uno, y los fallos van al Cuaderno de errores. Los apartados sin un número como solución oficial y las preguntas de desarrollo los corriges tú.
+- Estado: cuenta el último intento. Acertar el mismo día en que se miró la solución no cuenta. «¿Cómo te ha ido?» hace que vuelva a salir en 1, 4 o 14 días.
+- Conceptos de un tema: los de la guía docente (su descripción, partida por «·», punto y coma o líneas) y los que ya lleven los ejercicios.
+- Exámenes: los simulacros de la Biblioteca y los generados. Los generados cogen uno de cada tema por vuelta, primero los no acertados, y reparten 10 puntos a partes iguales. Lo que no se corrige solo lo puntúas tú.
+- Dominio: media de Beta(1 + aciertos, 1 + fallos); un ejercicio cuenta 1 y cada tema de un simulacro, 2. El intervalo es una aproximación normal del 90 %, no los cuantiles exactos. «Tú dices» es la valoración de la ficha.
+- Plan: entregas y exámenes de los próximos días, fallos que tocan, temas flojos (al menos 4 pruebas y media menor del 50 %) y repasos. Una tarea cuya causa desaparece se da por hecha.
+
+Estas reglas y sus números son de esta app, no de un modelo publicado ni validado con alumnos.
+
+Diferencias a propósito:
+
+- «Solo lo que entra en el examen final» se llama «Solo temas que han caído en…»: se deduce de los exámenes anteriores de ese tipo, no de la guía.
+- Los minutos de cada ejercicio son los del banco, y si no los trae, una estimación fija por tipo. Los de entregas y estudio también son fijos.
+- El círculo de un concepto distingue «sin hacer» de «sin ejercicios».
+- Los simulacros generados también se pueden revisar y quitar.
+- «+ Añadir» de Dominio lleva a Ejercicios con ese concepto elegido, donde se genera uno.
+- En ventana estrecha las tablas se apilan.
+
+Lo que falta:
+
+- Generar ejercicios de otras materias (señales, cálculo, física…): el motor solo sabe de circuitos y lógica digital. En digital, los que se entregan como circuito no salen.
+- Las preguntas de banco que se contestan dibujando un circuito y los ejercicios de Aeroespacial no están en la lista.
+- Las preguntas de banco sin tema ni concepto de ninguna asignatura no salen en ninguna.
+- «Abrir» el laboratorio lo abre vacío, sin los datos del ejercicio.
+- Las sesiones antiguas de varias preguntas y el modelo de dominio F10 de la app de widgets siguen aparte: no salen en el historial ni en Dominio. Los ejercicios de circuitos y digital hechos aquí no actualizan F10.
+- Al abandonar un simulacro ya corregido no se guarda la nota, pero sus respuestas siguen contando en cada ejercicio.
+- Un simulacro a medias se pierde al cerrar la app.
+- La exportación académica no incluye estos datos; la copia de seguridad sí.
 
 **Dónde está la maqueta:** `docs/ux/maqueta/proto.html` (un solo fichero; se abre con doble clic en Chrome o Edge). Es una foto del 2026-12-07: si la maqueta cambia, hay que volver a subirla. Aun así, cada punto de este documento tiene que entenderse sin abrirla; si un punto solo se entiende mirando la maqueta, hay que completarlo aquí.
 

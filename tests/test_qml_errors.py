@@ -88,7 +88,7 @@ def test_everything_the_bridge_says_comes_from_the_engine(book, core):
         d, m = book.detail, by_key[row["key"]]
         assert (d["given"], d["type"], d["reason"], d["concept"]) == (m.given, m.type, m.reason, m.concept)
         assert d["correct"] == (m.correct or "El banco no la trae escrita") and d["correctFrom"] == m.correct_from
-        assert d["reasonText"] and (routes.rail_route(d["route"]) or d["route"].startswith(f"library:{SID}|"))
+        assert d["reasonText"] and (routes.rail_route(d["route"]) or d["route"].startswith((f"library:{SID}|", "exercise:practice|")))
     assert sum(r["count"] for r in book.byType) == sum(r["count"] for r in book.byConcept) == len(found)
     assert {m.origin for m in found} == set(OPEN_AT)
 
@@ -277,7 +277,7 @@ def test_picking_on_a_narrow_window_goes_down_to_it(screen, core):
 def test_links(screen, core):
     _practice(core, _bank(core)[:1], WRONG)
     widget, nav = screen("errors")
-    for name, route in (("concept", "learn/mastery"), ("openSource", "practice/sessions"), ("toMastery", "learn/mastery")):
+    for name, route in (("concept", "learn/mastery"), ("openSource", "practice/exercise"), ("toMastery", "learn/mastery")):
         _click(widget, _named(widget, name))
         assert nav.current == route
         nav.go("errors")

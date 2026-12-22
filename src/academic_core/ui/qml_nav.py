@@ -14,6 +14,7 @@ from academic_core.application.projects import CLOSED
 from . import qml_base, routes, state_store
 from .qml_coverage import CoverageBridge
 from .qml_labs import SERIES_OF, SERIES_OTHER, LabsBridge
+from .qml_exercises import ExercisesBridge
 from .qml_library import LibraryBridge, LibraryPictures
 from .qml_link import LinkBridge
 from .qml_maneuver import ManeuverBridge
@@ -21,6 +22,8 @@ from .qml_calendar import CalendarBridge
 from .qml_errors import ErrorsBridge
 from .qml_home import HomeBridge
 from .qml_orbit import OrbitBridge
+from .qml_mastery import DailyPlanBridge, MasteryBridge
+from .qml_mocks import MocksBridge
 from .qml_projects import Pictures, ProjectsBridge
 from .qml_reports import ReportPictures, ReportsBridge
 from .qml_subjects import CourseBridge, PlanBridge
@@ -42,10 +45,14 @@ ICONS = {
 
 class Nav(QObject):
     changed = Signal()
+    sectionsChanged = Signal()
     searchRequested = Signal()
     message = Signal(str)
     fileRequested = Signal(int, int)  # abrir un archivo del proyecto por una página
     libraryFileRequested = Signal(str)  # abrir un archivo de la Biblioteca
+    mockRequested = Signal(int)  # empezar un simulacro de esos minutos con el examen abierto
+    exerciseRequested = Signal(str)
+    topicRequested = Signal(str, str, str)  # asignatura, tema y concepto en Ejercicios
 
     def __init__(self, parent: QObject | None = None, course: str = "", core=None) -> None:
         super().__init__(parent)
@@ -58,6 +65,10 @@ class Nav(QObject):
         self._project_id = ""
         self._shelf_id = ""  # asignatura abierta en la Biblioteca
         self._shelf_year = 0
+        self.practice_guest = ""  # otra que no está en curso, abierta desde un enlace
+        self.practice_subject = ""  # la elegida en Practicar; la misma en sus pantallas
+        self._exercise_count = ""
+        self.changed.connect(self.sectionsChanged)
         self._history = routes.History()
         self._history.push("home")
 
@@ -106,7 +117,7 @@ class Nav(QObject):
         return [{"key": key, "label": label, "icon": ICONS[key], "active": key == active}
                 for key, label, _ids in routes.RAIL]
 
-    @Property("QVariantList", notify=changed)
+    @Property("QVariantList", notify=sectionsChanged)
     def sections(self) -> list[dict]:
         key, _label, ids = routes.rail_entry(self.current)
         if len(ids) < 2 or key == "subjects":  # la ficha lleva sus propias pestañas
@@ -115,9 +126,20 @@ class Nav(QObject):
             return self._project_sections()
         if key == "library":
             return self._library_sections()
+        if key == "practice":
+            return [{"id": i, "label": routes.rail_route(i).label, "group": routes.RAIL_GROUPS.get(i, ""),
+                     "active": i == self.current or (i == ids[0] and self.current == "practice/exercise"),
+                     "count": self._exercise_count if i == ids[0] else ""} for i in ids if i != "practice/exercise"]
         return [{"id": i, "label": routes.rail_route(i).label, "active": i == self.current,
                  "group": routes.RAIL_GROUPS.get(i, "")}
                 for i in ids]
+
+    def set_exercise_count(self, count: int) -> None:
+        """Los de la asignatura elegida en Practicar, para la columna de secciones."""
+        text = str(count) if count else ""
+        if text != self._exercise_count:
+            self._exercise_count = text
+            self.sectionsChanged.emit()  # sin tocar lo demás: puede llegar mientras se carga la pantalla
 
     # -- Biblioteca ---------------------------------------------------------------------------
     def _shelf_name(self) -> str:
@@ -205,6 +227,14 @@ class Nav(QObject):
             return
         if key.startswith("subject:"):
             self.openSubject(key)
+            return
+        if key.startswith("exercise:"):
+            self.exerciseRequested.emit(key[len("exercise:"):])
+            return
+        if key.startswith("topic:"):
+            subject_id, topic_id, concept = (*key[len("topic:"):].split("|"), "", "")[:3]
+            self.go("practice/exercises")
+            self.topicRequested.emit(subject_id, topic_id, concept)
             return
         if key.startswith("library:"):
             self._open_shelf(key[len("library:"):])
@@ -339,6 +369,9 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     shelf = LibraryBridge(nav, widget)
     widget.engine().addImageProvider("library", LibraryPictures(shelf))
     widget.rootContext().setContextProperty("shelf", shelf)
+    for name, bridge in (("drill", ExercisesBridge), ("trials", MocksBridge), ("dayplan", DailyPlanBridge),
+                         ("mastery", MasteryBridge)):
+        widget.rootContext().setContextProperty(name, bridge(nav, widget))
     if nav.core is not None:
         nav.searchRequested.connect(lambda: open_search(nav, widget))
     widget.setSource(QUrl.fromLocalFile(str(qml_base.QML_DIR / "Shell.qml")))

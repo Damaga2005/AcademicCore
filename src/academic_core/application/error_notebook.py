@@ -375,28 +375,9 @@ class ErrorNotebookService:
     def _check_practice(self, m: Mistake, answer: dict) -> tuple[bool | None, str]:
         raw = json.loads(m.source["canonical_json"])
         kind, spec = raw["qtype"], raw["answer_spec"]
-        if kind in ("multiple_choice", "true_false"):
-            chosen = [int(i) for i in answer.get("selected", ())]
-            if not chosen:
-                return None, "Elige una respuesta."
-            payload = {"selected": chosen} if kind == "multiple_choice" else {"answer": chosen == [0]}
-        elif any(not str(answer.get(f.name, "")).strip() for f in m.redo.fields):
-            return None, "Escribe una respuesta."
-        elif kind == "numeric":
-            entry = _read(answer["value"], spec.get("unit", ""))
-            if isinstance(entry, str):
-                return None, entry
-            payload = entry
-        elif kind == "circuit":
-            payload = {"quantities": {}}
-            for f in m.redo.fields:
-                entry = _read(answer[f.name], f.unit)
-                if isinstance(entry, str):
-                    return None, f"{f.name}: {entry}"
-                payload["quantities"][f.name] = entry
-        else:
-            payload = {"symbolic": "expression", "digital_circuit": "expression", "short_text": "text"}[kind]
-            payload = {payload: answer["value"].strip()}
+        payload = payload_of(raw, m.redo, answer)
+        if isinstance(payload, str):
+            return None, payload
         verdict = correct_answer(_question_from_snapshot(m.source), payload)
         if verdict.is_correct is None:
             return None, "El corrector no puede decidir si es correcta."
@@ -467,6 +448,30 @@ class ErrorNotebookService:
 # -- textos y lectura de respuestas --------------------------------------------------------------
 def _sentences(texts: Iterable[str]) -> list[str]:
     return [t[0].upper() + t[1:] + ("" if t[-1] in ".?!" else ".") for t in texts if t]
+
+
+def payload_of(raw: dict, redo: Redo, answer: dict) -> dict | str:
+    """La carga de F9 de lo escrito en las casillas de una pregunta de banco, o por qué no se puede leer."""
+    kind, spec = raw["qtype"], raw["answer_spec"]
+    if kind in ("multiple_choice", "true_false"):
+        chosen = [int(i) for i in answer.get("selected", ())]
+        if not chosen:
+            return "Elige una respuesta."
+        return {"selected": chosen} if kind == "multiple_choice" else {"answer": chosen == [0]}
+    if any(not str(answer.get(f.name, "")).strip() for f in redo.fields):
+        return "Escribe una respuesta." if len(redo.fields) == 1 else "Falta algún apartado por contestar."
+    if kind == "numeric":
+        return _read(answer["value"], spec.get("unit", ""))
+    if kind == "circuit":
+        out = {}
+        for f in redo.fields:
+            entry = _read(answer[f.name], f.unit)
+            if isinstance(entry, str):
+                return f"{f.name}: {entry}"
+            out[f.name] = entry
+        return {"quantities": out}
+    name = {"symbolic": "expression", "digital_circuit": "expression", "short_text": "text"}[kind]
+    return {name: answer["value"].strip()}
 
 
 def _step_verdict(step: dict) -> bool | None:
@@ -550,7 +555,9 @@ def _practice_redo(raw: dict) -> Redo:
         return Redo("one", options=("Verdadero", "Falso"))
     if kind == "circuit":
         return Redo("fields", tuple(Field(q["name"], q["name"], unit=q.get("unit", "")) for q in spec["quantities"]))
-    if kind == "digital_circuit" and json.loads(spec["ejercicio"]).get("entrega") != "expresion" or kind == "structured":
-        return Redo("none", note="Esta pregunta se rehace en Practicar › Sesiones. Si la aciertas allí, cuenta aquí.")
+    if kind == "structured":
+        return Redo("none", note="El banco no trae la respuesta de esta pregunta: solo la puedes corregir tú.")
+    if kind == "digital_circuit" and json.loads(spec["ejercicio"]).get("entrega") != "expresion":
+        return Redo("none", note="Esta pregunta se contesta con un circuito dibujado y eso todavía no se puede entregar aquí.")
     return Redo("fields", (Field("value", "Expresión" if kind in ("symbolic", "digital_circuit") else "Respuesta",
                                  unit=spec.get("unit", "") if kind == "numeric" else ""),))

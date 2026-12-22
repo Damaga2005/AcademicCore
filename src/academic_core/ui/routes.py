@@ -194,6 +194,7 @@ NEW_ROUTES: tuple[Route, ...] = (
     Route("library/saved", "library", "Favoritos", "library_saved", section=False),
     Route("library/subject", "library", "Asignatura", "library_subject", section=False),
     Route("library/year", "library", "Curso", "library_year", section=False),
+    Route("practice/exercise", "practice", "Ejercicio", "exercise", section=False),
     Route("errors", "practice", "Cuaderno de errores", "errors"),
     Route("reports", "reports", "Informes y exportación", "reports", section=False),
     Route("learn/subject/guide", "learn", "Guía docente", "guide", needs_subject=True),
@@ -209,6 +210,8 @@ NEW_ROUTES: tuple[Route, ...] = (
 
 #: nombre en la maqueta de rutas que la app de widgets llama de otra forma
 RAIL_LABELS = {
+    "practice/sessions": "Exámenes",
+    "practice/plan": "Plan para hoy",
     "engineering/circuits": "Resolver",
     "engineering/analysis": "Simular y medir",
     "engineering/lab": "Laboratorio virtual",
@@ -231,8 +234,8 @@ RAIL: tuple[tuple[str, str, tuple[str, ...]], ...] = (
                                  "learn/subject/activities", "learn/subject/grades",
                                  "learn/subject/planning", "learn/subject/guide")),
     ("library", "Biblioteca", ("learn/library", "library/saved", "library/subject", "library/year", "learn/documents")),
-    ("practice", "Practicar", ("practice/exercises", "practice/sessions", "practice/plan",
-                               "errors", "learn/mastery")),
+    ("practice", "Practicar", ("practice/exercises", "practice/exercise", "practice/sessions",
+                               "practice/plan", "errors", "learn/mastery")),
     ("labs", "Laboratorios", ("labs", "learn/math", "learn/physics", "engineering/digital-logic",
                               "engineering/signals", "engineering/aerospace",
                               "engineering/circuits", "engineering/transform",
@@ -265,7 +268,7 @@ def rail_goto() -> list[tuple[str, str]]:
     out = [("Repasar los errores de hoy", "errors")]
     for _key, label, ids in RAIL:
         for route_id in ids:
-            if route_id in ("library/subject", "library/year"):  # hay que decir cuál
+            if route_id in ("library/subject", "library/year", "practice/exercise"):  # hay que decir cuál
                 continue
             name = rail_route(route_id).label
             out.append((f"Ir a {name}" if route_id == ids[0] else f"Ir a {label}: {name}",

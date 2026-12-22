@@ -105,6 +105,7 @@ class LibraryBridge(DataBridge):
         self._pdf_of: tuple = ("", None)
         nav.changed.connect(self._follow)
         nav.libraryFileRequested.connect(lambda rid: self.open(self.nav.shelfId, rid))
+        nav.mockRequested.connect(self._mock)
 
     @property
     def service(self) -> LB.LibraryService:
@@ -812,6 +813,11 @@ class LibraryBridge(DataBridge):
     def setMinutes(self, minutes: int) -> None:
         self._minutes = minutes
         self.viewerChanged.emit()
+
+    def _mock(self, minutes: int) -> None:
+        if self._open is not None:
+            self.setMinutes(minutes)
+            self.startMock()
 
     @Slot()
     def startMock(self) -> None:

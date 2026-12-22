@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-22 — Practicar en QML (UI-6, parcial), en la rama `ui/qml-base`
+
+- Ejercicios por tema y concepto con filtros: los de los exámenes de la Biblioteca, los de los bancos de preguntas y los que genera el motor (circuitos y lógica digital). Se resuelven con el corrector que ya había, con pistas, solución y repaso a 1, 4 o 14 días. `application/exercise_catalogue.py`, `ui/qml_exercises.py`.
+- Exámenes: simulacros reales o generados con tiempo, nota, evolución y resultado por tema. `application/mock_exams.py`, `ui/qml_mocks.py`.
+- Plan para hoy según el tiempo que tengas, y Dominio por tema con su intervalo. `application/daily_plan.py`, `application/topic_mastery.py`, `domain/practice.py`, `ui/qml_mastery.py`.
+- Migración 042 (solo añade). El Cuaderno de errores abre el ejercicio en vez de «Sesiones».
+- Las reglas de repaso, evidencia y plan son de esta app; no están validadas con alumnos.
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Diferencias con la maqueta y lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «UI-6: comparación con la maqueta».
+
 ## 2026-12-22 — Inicio en QML (UI-2, parcial), en la rama `ui/qml-base`
 
 - Saludo con resumen de lo pendiente, «Continuar», el mes, «Próximas», aviso de errores para repasar hoy, herramientas con sus cifras y lo reciente. Todo sale de la base de datos y del motor. `application/home.py`, `ui/qml_home.py`, `ui/qml/Home.qml`. Sin migración.

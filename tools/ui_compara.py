@@ -20,6 +20,7 @@ import sys
 import tempfile
 from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -80,6 +81,7 @@ def sample_app():
     sample_projects(app)
     sample_errors(app)
     sample_library(app)
+    sample_practice(app)
     for days, route in reversed(list(enumerate(RECENT, 1))):
         at = datetime.now(timezone.utc) - timedelta(days=days, minutes=5)
         state_store.push_recent_route(route, route, at.isoformat())
@@ -133,6 +135,16 @@ def sample_calendar(app) -> None:
                                  start=start, end=end, room=room)
 
 
+#: conceptos de la guía docente, como en la maqueta (SST_BLK)
+CONCEPTS = (
+    ("Caracterització de senyals en temps continu i discret", "Sistemes lineals i invariants", "Convolució"),
+    ("Transformada de Fourier i transformada Z", "Resposta freqüencial i funció de transferència (zeros i pols)", "Resposta en règim permanent",
+     "Modulació", "Enfinestrament", "Filtratge"),
+    ("Caracterització en sèrie de Fourier de senyals periòdics", "Transformada de senyals periòdics", "Potència mitjana", "Mostratge",
+     "Teorema de mostratge", "Mostratge ideal", "Mostratge real", "Conversors AD i DA"),
+    ("Transformada discreta de Fourier", "Relació amb la transformada de senyals analògics mostrejats", "Aplicacions", "Anàlisi espectral i correlació"))
+
+
 def sample_subject(app) -> str:
     """Senyals i Sistemes con lo que enseña la ficha de la maqueta."""
     from academic_core.domain.entities import SubjectStaff
@@ -149,7 +161,7 @@ def sample_subject(app) -> str:
             ("Senyals i sistemes en el domini transformat", "flojo"),
             ("Senyals periòdics i mostratge", "no_visto"),
             ("Transformada discreta de Fourier, correlació i espectre", "no_visto")), 1):
-        app.svc.create_topic(sid, f"{i:02d}", title, "Convolució · Mostratge · Filtratge")
+        app.svc.create_topic(sid, f"{i:02d}", title, " · ".join(CONCEPTS[i - 1]))
         app.plans.rate_topic(sid, title, state, today)
     scheme = app.evaluation.save_parts(sid, [
         {"name": "Control a mig curs", "weight": "30"}, {"name": "Laboratorio", "weight": "10", "count": "4"},
@@ -311,6 +323,52 @@ def sample_library(app) -> None:
                 lib.grade(sis, f.resource_id, {q.number: Decimal(2) for q in lib.file(sis, f.resource_id).questions}, 110, False)
 
 
+def sample_practice(app) -> None:
+    """Una colección como la de la maqueta (EXS), con respuesta de verdad, y unos cuantos ejercicios ya hechos."""
+    from academic_core.application import exercise_catalogue as X
+    from academic_core.domain import question_bank as QB
+    from academic_core.domain.planning import StudyConcept
+    sid, slug, owner = "subject:senyals-i-sistemes", "senyals-i-sistemes", "sis-coleccion"
+    topics = app.catalogue.topics(sid)
+
+    def number(value, tolerance="0", unit=""):
+        return "numeric", {"value": value, "tolerance": tolerance, **({"unit": unit} if unit else {})}
+
+    def test(right, *options):
+        return "multiple_choice", {"options": list(options), "correct": [right]}
+    rows = (  # tema, concepto, enunciado, dificultad, min, respuesta, hecho (True bien, False mal)
+        (0, 0, "Periode de x[n] = cos(πn/4), en mostres", "easy", 10, number("8"), True),
+        (0, 0, "Simetria de x[n] = n²", "easy", 5, test(0, "parell", "senar"), None),
+        (0, 1, "Lineal, invariant i causal: y[n] = x[n] − x[n−1]", "easy", 8, test(0, "les tres", "només lineal", "només causal"), False),
+        (0, 2, "Siendo x[n] = u[n] − u[n−4] y h[n] = (0,5)ⁿ u[n], calcula (x∗h)[2]", "medium", 15, number("1.75", "0.00875"), None),
+        (0, 2, "Llargada de la convolució de dues seqüències de 4 i 6 mostres", "medium", 12, number("9"), True),
+        (1, 0, "Transformada Z de u[n] avaluada a z = 2", "medium", 15, number("2"), False),
+        (1, 1, "|H(e^jω)| a ω = 0 de y[n] = x[n] + 0,9·y[n−1]", "hard", 20, number("10", "0.05"), None),
+        (1, 4, "Finestra de Hamming vs rectangular: qui té el lòbul principal més ample?", "medium", 8, test(0, "Hamming", "rectangular"), None),
+        (2, 2, "Potència mitjana de 2·cos(2πf₀t)", "easy", 8, number("2"), None),
+        (2, 4, "Aliasing: a quina freqüència surt un to de 5 kHz mostrejat a 8 kHz?", "easy", 6, number("3", "0.015", "kHz"), False),
+        (2, 7, "Graó de quantificació d'un ADC de 8 bits i 2,56 V", "medium", 10, number("10", "0.05", "mV"), True),
+        (3, 0, "DFT de 8 punts de x[n] = {1,1,1,1,0,0,0,0}: X[0]", "medium", 15, number("4"), None))
+    for n, name in enumerate(dict.fromkeys(CONCEPTS[t][c] for t, c, *_rest in rows)):
+        app.personal.add_concept(StudyConcept(f"concept:{slug}:c:{700 + n:05d}", sid, name))
+    ids = {c.name: c.stable_id for c in app.personal.concepts(sid)}
+    app.practice.import_bank(QB.dumps_bank(QB.Bank(bank_id=f"bank:{owner}", title="Col·lecció de problemes", content_version=1, questions=tuple(
+        QB.Question(question_id=f"question:{owner}:q:{n:05d}", statement=ask, qtype=kind, answer_spec=spec, difficulty=level, estimated_time_s=60 * minutes,
+                    unit=spec.get("unit", ""), concepts=[ids[CONCEPTS[t][c]]], knowledge_refs=[{"kind": "topic", "ref": topics[t].id}], owner_slug=owner)
+        for n, (t, c, ask, level, minutes, (kind, spec), _done) in enumerate(rows, 1)))))
+    found = {e.key: e for e in app.catalogue.all(sid)}
+    for n, (*_rest, (kind, spec), done) in enumerate(rows, 1):
+        if done is not None:
+            e = found[f"practice|question:{owner}:q:{n:05d}"]
+            app.catalogue.check(e, {"selected": [0 if done else 1]} if kind == "multiple_choice" else
+                                {"value": f"{spec['value'] if done else 77} {spec.get('unit', '')}".strip()})
+    app.catalogue.review(next(e for e in app.catalogue.all(sid) if e.title.startswith("Llargada")), True)
+    for topic_ids, share in (([topics[0].id, topics[1].id], "0.55"), ([topics[2].id], "0.4")):
+        items = app.mock_exams.build(sid, topic_ids, 3)
+        app.mock_exams.save(sid, app.mock_exams.title(topics, [e for e, _p in items]), 62,
+                            [(e, p, {}, X.Outcome(None, ""), p * Decimal(share)) for e, p in items])
+
+
 def sample_files() -> list[tuple[str, bytes, str]]:
     from PySide6.QtCore import QBuffer, QIODevice, QPoint, Qt
     from PySide6.QtGui import QColor, QImage, QPainter, QPdfWriter, QPen
@@ -376,6 +434,10 @@ def main() -> int:
                 nav.openSubject("subject:senyals-i-sistemes")
             if args.route.startswith(("projects/", "reports")):
                 nav.openProject(next(p.stable_id for p in core.projects.all() if p.title.startswith("Práctica 2")))
+            if args.route == "practice/exercise":
+                nav.practice_subject = "subject:senyals-i-sistemes"
+                nav.go("exercise:practice|question:sis-coleccion:q:00004")
+            nav.practice_subject = "subject:senyals-i-sistemes"
             nav.go("library:subject:senyals-i-sistemes" if args.route == "library/subject" else args.route)
             QTest.qWait(200)
             QThreadPool.globalInstance().waitForDone(30000)
