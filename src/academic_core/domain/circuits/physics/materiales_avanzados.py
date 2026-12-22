@@ -143,7 +143,13 @@ def vacantes_concentracion(entrada: dict[str, Any], traza: Trace) -> dict[str, A
     Segundo camino: inversion logaritmica de H_f desde c_v.
     """
     h_f = num(entrada, "H_formacion_eV")
-    s_f = num(entrada, "entropia_formacion_eV_K")
+    if "prefactor_A" in entrada:  # enunciados que dan el prefactor entrópico A = exp(S_f/k)
+        prefactor = num(entrada, "prefactor_A")
+        if prefactor <= 0 or "entropia_formacion_eV_K" in entrada:
+            raise error("BAD_INPUT", "prefactor_A > 0 y sin entropia_formacion_eV_K a la vez")
+        s_f = _cte("k_B") / _cte("e") * math.log(prefactor)
+    else:
+        s_f = num(entrada, "entropia_formacion_eV_K")
     temp = num(entrada, "T_K")
     densidad_atomica = num(entrada, "densidad_atomica_m3")
     if temp <= 0 or densidad_atomica <= 0 or h_f < 0:
