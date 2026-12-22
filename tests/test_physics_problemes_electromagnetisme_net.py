@@ -598,7 +598,9 @@ def test_m_net_cap6_p04_escorca_dielectrica_carregues_ligades():
     })
     assert res.ok
     v = res.valores
-    # sigma_b(R1) = -265 nC/m^2
+    # sigma_b(R1) = -(1 - 1/eps_r) * Q / (4 pi R1^2) = -1.658 uC/m^2.
+    # La cifra antes anotada aqui como oficial (-265 nC/m^2) no cuadra con esa formula;
+    # no esta contrastada con el documento original.
     assert math.isclose(v["sigma_b_R1_C_m2"] * 1e6, -1.658, rel_tol=0.02)
     assert math.isclose(v["delta_V_diel_V"], 1250.0, rel_tol=0.02)
 

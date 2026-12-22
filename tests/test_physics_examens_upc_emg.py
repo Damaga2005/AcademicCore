@@ -171,19 +171,16 @@ def test_parcial_2022_p3_potencial_polinomic_cub():
     res = calcular({
         "operacion": "potencial_polinomic_i_flux_cub",
         "entrada": {
-            "alpha": 0.0,
-            "beta": 1.0,
-            "gamma": 0.0,
             "a": 0.10,
-            "coeficientes": {"y3": 0.0, "z3": 0.0, "x2": 0.0, "z2": 0.0, "xy": 0.0, "yz": 0.0, "xz": 0.0,
-                             "x": 0.0, "y": 0.0, "c": 0.0},
+            "coeficientes": {"x3": 0.0, "y3": 0.0, "z3": 0.0, "x2": 1.0, "y2": 1.0, "z2": 0.0,
+                             "xy": 0.0, "yz": 0.0, "xz": 0.0, "x": 0.0, "y": 4.0, "z": 0.0, "c": 0.0},
             "punto_evaluacion": [0.0, 0.0, 0.0],
         },
     })
     assert res.ok
     v = res.valores
-    # Phi = -2 * beta * a^3 = -2 * (0.1)^3 = -2.0e-3 N m^2/C (o -4e-3 si V = 2x^2+2y^2)
-    assert math.isclose(v["flux_total_N_m2_C"], -2.0e-3, rel_tol=1e-5)
+    # lapl(V) = 2 + 2 = 4 -> Phi = -4 * a^3 = -4.0e-3 N m^2/C (el termino 4y no aporta flujo)
+    assert math.isclose(v["flux_total_N_m2_C"], -4.0e-3, rel_tol=1e-5)
     assert v["carrega_tancada_C"] < 0
 
 
@@ -454,8 +451,9 @@ def test_final_2021_p6_condensador_esferic_dielectric():
     # Solución oficial UPC:
     # Delta_V = 1250 V
     # C = 40 pF (4.0e-11 F)
-    # sigma_b(R1) = -265 nC/m^2
-    # sigma_b(R2) = +118 nC/m^2
+    # sigma_b(R1) = -(1 - 1/eps_r) * Q / (4 pi R1^2) = -1.658 uC/m^2.
+    # La cifra antes anotada aqui como oficial (-265 nC/m^2) no cuadra con esa formula;
+    # no esta contrastada con el documento original.
     assert math.isclose(v["delta_V_diel_V"], 1250.0, rel_tol=1e-2)
     assert math.isclose(v["capacitat_F"], 40.0e-12, rel_tol=1e-2)
     assert math.isclose(v["sigma_b_R1_C_m2"] * 1e6, -1.658, rel_tol=1e-2)
