@@ -4427,3 +4427,6 @@ Valores y sellos de los ejemplos: idénticos. **Coste:** la suma del paso a paso
   (12,7 → 6 s) y la de «hay mapa para todas» se reparte en ocho trozos.
 - En una máquina de 4 hilos: 43–54 s en tres ejecuciones, frente a 59–78 s con la orden anterior. 3.241
   pasan, 1 omitida, 2 fallos esperados. CI no se ha cambiado.
+- Las puertas de arquitectura de todo `src` leen y recorren cada fichero una sola vez y guardan solo
+  importaciones, nombres visibles y anotaciones: el fichero pasa de 29,6 s a unos 14 s. Con un módulo con
+  cuatro infracciones inyectadas, antes y después fallan igual.
