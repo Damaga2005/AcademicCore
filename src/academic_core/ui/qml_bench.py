@@ -232,7 +232,8 @@ class BenchBridge(DataBridge):
 
     @Slot(str)
     def do(self, what: str) -> None:
-        """Lo que piden la paleta, un proyecto o un enlace: ``blank``, ``example|rc`` u ``open|proyecto|circuito``."""
+        """Lo que piden la paleta, un proyecto o un enlace: ``blank``, ``example|rc``, ``open|proyecto|circuito`` o
+        ``netlist|pedido|texto`` (un fallo del cuaderno)."""
         kind, _bar, rest = what.partition("|")
         if kind == "blank":
             self.blank()
@@ -241,6 +242,13 @@ class BenchBridge(DataBridge):
         elif kind == "open":
             project, _bar, name = rest.partition("|")
             self.openSaved(project, name)
+        elif kind == "netlist":
+            ask, _bar, text = rest.partition("|")
+            self._reset()
+
+            def go() -> None:
+                self.text, self.sketch, self.asks, self._example, self._saved = text, F.sketch_of(text), [ask], "", ("", "")
+            self._edit(go)
 
     # -- lo que se ve ---------------------------------------------------------------------------
     @Property("QVariant", notify=changed)
@@ -712,8 +720,13 @@ class BenchBridge(DataBridge):
         a = self._now()
         try:
             found = D.check(a.value, given, a.unit)
-        except ValueError as exc:
+        except ValueError as exc:                    # no se ha entendido: ni acierto ni fallo
             found = {"ok": False, "text": str(exc)[:1].upper() + str(exc)[1:]}
+        else:
+            if self.core is not None:
+                self.core.error_notebook.note_solver(self.text, a.ask, given, a.value, a.unit, found["ok"], found["text"])
+                if not found["ok"]:
+                    found["text"] += " Queda apuntado en el Cuaderno de errores."
         self._tries[a.ask] = found | {"given": given}
         if found["ok"]:
             self._seen.add(a.ask)

@@ -12,6 +12,7 @@ import math
 import re
 from dataclasses import dataclass, field
 from fractions import Fraction
+from itertools import product
 
 from academic_core.application.circuit_sketch import GROUND, Line, is_ground, read, switched, write
 from academic_core.domain.circuits.circuits.lectura_respuesta import magnitud, numero
@@ -113,11 +114,10 @@ def prepare(text: str) -> tuple[str, str | None, dict[str, str], list[Line], lis
     return after, before, names, lines, extra
 
 
-def _milli(lines: list[Line]) -> list[str]:
+def mega_notes(lines: list[Line]) -> list[str]:
     """CI-22: «1M» es una mili en SPICE; quien escribe una resistencia de 1M casi siempre quiere megas."""
-    return [f"{x.ref} {x.tail.split()[0]}: en SPICE la M es mili ({x.tail.split()[0][:-1]} mΩ). Para megaohmios escribe "
-            f"{x.tail.split()[0][:-1]}meg" for x in lines
-            if x.kind == "R" and re.fullmatch(r"[\d.]+M", (x.tail.split() or [""])[0])]
+    from academic_core.domain.circuits.circuits.resolutor import aviso_mega
+    return [w for x in lines if x.kind == "R" and x.tail and (w := aviso_mega(x.ref, x.tail.split()[0]))]
 
 
 def study(text: str) -> Facts:
@@ -138,7 +138,7 @@ def study(text: str) -> Facts:
     f.nonlinear = any(x.kind in "DQMJ" for x in lines)
     f.storage = any(x.kind in "CL" for x in lines)
     f.signal = any(x.kind in "VI" and "ac" in x.tail.lower().split() for x in lines)
-    f.notes = _milli(lines)
+    f.notes = mega_notes(lines)
     if before is not None:
         f.notes.append("Un interruptor cambia en t = 0: las continuas son las de después; x(C) y x(L) parten del circuito de antes")
     try:
@@ -263,7 +263,7 @@ def answer(text: str, ask: str, method: str = "", letters: bool = False) -> Answ
 
 
 def _useful(note: str, ask: str, head: str) -> bool:
-    if "convenio SPICE" in note or "ref libre SPICE" in note or "guardado en el netlist, no simulado" in note:
+    if "convenio SPICE" in note or "ref libre SPICE" in note or "guardado en el netlist, no simulado" in note or "la M sola es mili" in note:
         return False                                    # el IC= sí se usa en x(C1): el aviso es de otro análisis
     if note.startswith("hay condensadores o bobinas"):
         return head in ("V", "I", "P", "THEVENIN", "NORTON") and "@" not in ask
@@ -400,12 +400,16 @@ def _scaled(lines: list[Line], factors: dict[str, float]) -> list[Line]:
     return out
 
 
+CORNERS = 6                                                  # 2⁶ circuitos: unos segundos como mucho
+
+
 def tolerances(text: str, ask: str, percent: float) -> dict:
     """Cuánto mueve la respuesta cada R, C y L, y el peor caso si todas se van a su extremo.
 
     La sensibilidad es la variación en % de la respuesta por cada 1 % del componente (diferencia central de
-    ±1 %). El peor caso se resuelve en las dos esquinas que dicen los signos: es el peor si la respuesta es
-    monótona en cada componente, que es lo normal pero no se demuestra aquí."""
+    ±1 %). Con hasta seis piezas el peor caso se busca en todas las combinaciones de extremos; con más, en las dos
+    que dicen los signos. Además se recorre cada pieza sola por si la respuesta da la vuelta a mitad de camino
+    (una resonancia): entonces los extremos no bastan y se dice."""
     if not 0 < percent < 100:
         raise ValueError("la tolerancia va de 0 a 100 %")
     _after, _before, _names_, lines, extra = prepare(text)
@@ -424,10 +428,23 @@ def tolerances(text: str, ask: str, percent: float) -> dict:
         rows.append({"ref": x.ref, "slope": (up - down) / (0.02 * base) if base else (up - down) / 0.02})
     t = percent / 100
     sign = {r["ref"]: (1 if r["slope"] > 0 else -1 if r["slope"] < 0 else 0) * (1 if base >= 0 else -1) for r in rows}
-    ends = [solve({k: 1 + side * s * t for k, s in sign.items() if s}) for side in (-1, 1)]
+    corners = [dict(zip((x.ref for x in parts), c, strict=True)) for c in product((1 - t, 1 + t), repeat=len(parts))] if len(parts) <= CORNERS else \
+        [{k: 1 + side * s * t for k, s in sign.items() if s} for side in (-1, 1)]
+    ends = [solve(c) for c in corners]
+    turns = []
+    for x in parts:
+        walk = [solve({x.ref: 1 + k * t}) for k in (-1, -0.5)] + [base] + [solve({x.ref: 1 + k * t}) for k in (0.5, 1)]
+        steps, small = [b - a for a, b in zip(walk, walk[1:], strict=False)], 1e-9 * max(map(abs, walk))
+        if min(steps) < -small and max(steps) > small:
+            turns.append(x.ref)
+        ends += walk
+    how = f"Se han resuelto las {len(corners)} combinaciones de extremos" if len(parts) <= CORNERS else \
+        "Con tantas piezas solo se resuelven las dos combinaciones que dicen los signos"
+    how += f". Ojo: con {', '.join(turns)} la respuesta sube y luego baja (o al revés) dentro de la tolerancia, así que puede haber un caso peor a medio camino." \
+        if turns else ", y con cada pieza sola la respuesta sube o baja siempre (mirada en cinco puntos)."
     rows.sort(key=lambda r: -abs(r["slope"]))
     top = max((abs(r["slope"]) for r in rows), default=0) or 1
-    return {"base": magnitud(base, unit), "low": magnitud(min(ends), unit), "high": magnitud(max(ends), unit),
+    return {"how": how, "base": magnitud(base, unit), "low": magnitud(min(ends), unit), "high": magnitud(max(ends), unit),
             "spread": f"{numero(100 * (min(ends) / base - 1), 3)} % … +{numero(100 * (max(ends) / base - 1), 3)} %" if base else "",
             "rows": [{"ref": r["ref"], "text": f"{numero(r['slope'], 3)} %" if base else magnitud(r["slope"] / 100, unit),
                       "bar": abs(r["slope"]) / top} for r in rows]}

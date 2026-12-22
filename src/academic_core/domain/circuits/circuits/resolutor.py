@@ -279,20 +279,34 @@ def _perdidas(ignoradas: list) -> list:
     return out
 
 
+def aviso_mega(ref: str, valor: str) -> str:
+    """«1M» en una resistencia: SPICE lee mili y las calculadoras y la gente, mega. Se avisa; no se cambia (CI-22)."""
+    m = re.fullmatch(r"([0-9.]+)M(\d*)(?:ohms?|Ω)?", valor)
+    if not m:
+        return ""
+    mil, mega = (f"{m.group(1)}{'.' + m.group(2) if m.group(2) else ''}{s}" for s in (" mΩ", "Meg"))
+    return f"{ref} = {valor} se lee como {mil}: en una netlist la M sola es mili. Si querías megaohmios, escribe {mega}"
+
+
 def _circuito(c) -> tuple:
     if isinstance(c, Circuit):
         return _continua_de_fuentes(c), [], {}
     from academic_core.domain.circuits.circuits.spice import parse_spice
     texto = str(c)
-    if not texto.lstrip().lower().startswith(("*", "title")) and "\n" in texto:
-        primera = texto.lstrip().splitlines()[0]
-        if re.match(r"^[A-Za-z][\w.]*\s+\S+\s+\S+", primera):     # sin línea de título: se añade (también con «Gm_Q1»)
+    if not texto.lstrip().lower().startswith(("*", "title")) and texto.strip():
+        primera, sola = texto.lstrip().splitlines()[0], "\n" not in texto.strip()
+        # una sola línea también puede ser un circuito («R1 a 0 1k»), pero entonces tiene que llevar su valor
+        if re.match(r"^[A-Za-z][\w.]*\s+\S+\s+\S+" + (r"\s+\S+" if sola else ""), primera):     # sin línea de título: se añade (también con «Gm_Q1»)
             texto = "ejercicio\n" + texto
     circ, inf = parse_spice(texto)
     perdidas = _perdidas(inf.ignoradas) + _sin_modelo(circ, inf)
     if perdidas:                                  # sin ese elemento el circuito resuelto sería otro
         raise EntradaInvalida("; ".join(perdidas))
     avisos = [f"línea ignorada: {l} ({m})" for l, m in inf.ignoradas] + list(inf.avisos)
+    for linea in texto.splitlines():
+        t = linea.split()
+        if len(t) >= 4 and t[0][0].upper() == "R" and (aviso := aviso_mega(t[0], t[3])):
+            avisos.append(aviso)
     return _continua_de_fuentes(circ), avisos, dict(inf.renombrados)
 
 
@@ -732,10 +746,19 @@ def _alterna(c: Circuit, pedido: str, f: str, res: Resolucion, usados: list):
     que, args = m.group(1).upper(), [a.strip() for a in m.group(2).split(",") if a.strip()]
     if not any((x.parameters or {}).get("ac_mag") is not None for x in c.components):
         raise EntradaInvalida("ninguna fuente tiene amplitud de alterna: escribe V1 a 0 AC 10 0 (amplitud, fase)")
-    r = solve_ac(_circuito_ac(c), f.replace("hz", "Hz").replace("HZ", "Hz"))
+    if _no_lineal(c):                                 # alrededor de Q: la continua fija el punto y la alterna se suma
+        r = _ss(c, _hz(f.replace("hz", "Hz").replace("HZ", "Hz")))
+        if "PEQUENA_SENAL" not in usados:
+            usados.append("PEQUENA_SENAL")
+            _punto_trabajo(c, res, usados)
+            res.anota("Modelo en pequeña señal en el punto Q\n" + "\n".join(_parametros_ps(r)))
+            res.anota(f"Componente alterna de cada nodo a {f}, con las fuentes de continua anuladas\n"
+                      + "\n".join(f"V({n}) = {_polar(r.voltage_of(n))} V" for n in sorted(c.nets) if n != "0" and r.voltage_of(n) is not None))
+    else:
+        r = solve_ac(_circuito_ac(c), f.replace("hz", "Hz").replace("HZ", "Hz"))
     if r.status.name != "SOLVED":
         raise EntradaInvalida(f"el análisis en alterna no se resolvió: {r.status.name}")
-    if "FASORES" not in usados:
+    if "FASORES" not in usados and "PEQUENA_SENAL" not in usados:
         usados.append("FASORES")
         res.anota(f"Régimen senoidal a {f}: cada elemento por su impedancia (R, jωL, 1/(jωC))\n"
                   + "\n".join(_impedancias(c, f)))
@@ -1055,6 +1078,22 @@ def _respuesta(c: Circuit, entrada: str, salida: str):
     fuente = next((x for x in c.components if x.type.upper() == "V" and entrada in x.pins.values()), None)
     if fuente is None:
         raise EntradaInvalida(f"no hay una fuente de tensión en el nodo {entrada}")
+    if _no_lineal(c):
+        from academic_core.domain.circuits.circuit import Component
+        from academic_core.domain.circuits.units import Quantity, parse_unit
+        solo = _sin_ac(c)
+        lin = Circuit(c.name)
+        for x in solo.components:
+            lin.add(Component(x.ref, x.type, x.value, dict(x.pins), {**(x.parameters or {}), "ac_mag": Quantity(Decimal(1), parse_unit("V"))})
+                    if x.ref == fuente.ref else x)
+        lin.nets.update(c.nets)
+        q = _ss(lin, 1e3).dc_operating_point            # el punto Q es el mismo a cualquier frecuencia
+
+        def h_ps(f: float) -> complex:
+            r = _ss(lin, f, q)
+            vi = _v(r, entrada)
+            return _v(r, salida) / vi if vi else 0j
+        return h_ps
     nuevo = _circuito_ac(c, excita=fuente.ref)
 
     def h(f: float) -> complex:

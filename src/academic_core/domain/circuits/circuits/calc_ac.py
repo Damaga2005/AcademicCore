@@ -402,9 +402,9 @@ registra(Calculadora(
     "CI-CALC-resonancia", "ac", "Resonancia serie y paralelo",
     (("topo", "1"), ("R", "ohm"), ("L", "H"), ("C", "F")),
     ("f0", "Q", "BW", "f1", "f2", "sobretension"),
-    "lineal sin tolerancia, banda estrecha para f1/f2",
+    "lineal sin tolerancia",
     "circuito serie o paralelo ideal",
-    "|Z| evaluada en f0/f1 (R y R√2)", "AC"))
+    "|Z| evaluada en f0, f1 y f2 (R y R√2, o R/√2)", "AC"))
 
 
 def calc_resonancia(topo: str, r: str, l: str, c: str):
@@ -424,42 +424,39 @@ def calc_resonancia(topo: str, r: str, l: str, c: str):
         f0 = w0 / (2 * decimal_pi())
         q = (w0 * L / R) if tp == "serie" else (R / (w0 * L))
         bw = f0 / q
-        f1, f2 = f0 - bw / 2, f0 + bw / 2
+        # las exactas: |X| = R en serie (|B| = 1/R en paralelo); f1·f2 = f0² y f2 − f1 = BW con cualquier Q
+        lado = (1 + 1 / (4 * q * q)).sqrt()
+        f1, f2 = f0 * (lado - 1 / (2 * q)), f0 * (lado + 1 / (2 * q))
     t.anade("resonancia", "f0 = 1/(2π√LC)" + (
         "; Q = ω0L/R (serie)" if tp == "serie" else "; Q = R/(ω0L)"),
         despues=f"f0 = {f0} Hz, Q = {q}, BW = {bw} Hz",
         motivo="se anulan las reactancias" + (
             "; a f0 toda la fuente cae en R" if tp == "serie"
             else "; a f0 la corriente se queda en el tanque"))
-    ok, det = _resonancia_por_puntos(tp, R, L, C, f0, f1, q)
+    ok, det = _resonancia_por_puntos(tp, R, L, C, f0, f1, f2)
     return _res(calc, "f0 = 1/(2π√LC)",
                 {"f0": f0, "Q": q, "BW": bw, "f1": f1, "f2": f2,
                  "sobretension": q},
                 f"{topo} R={r}, L={l}, C={c}", t, ok, det, "Hz",
                 conv=(("ac", "pico, e^+jωt"),),
-                validez="f1/f2 por banda estrecha (Q ≫ 1)")
+                validez="f1 y f2 exactas a −3 dB, con cualquier Q")
 
 
-def _resonancia_por_puntos(tp: str, R, L, C, f0, f1, q) -> tuple:
-    """En f0 |Z| = R; en f1 |Z| = R√2 (serie) o R/√2 (paralelo)."""
+def _resonancia_por_puntos(tp: str, R, L, C, f0, f1, f2) -> tuple:
+    """En f0 |Z| = R; en f1 y f2 |Z| = R√2 (serie) o R/√2 (paralelo)."""
     try:
         with con_precision():
             pi = decimal_pi()
-            w0, w1 = 2 * pi * f0, 2 * pi * f1
-            if tp == "serie":
-                z0 = (R * R + (w0 * L - 1 / (w0 * C)) ** 2).sqrt()
-                z1 = (R * R + (w1 * L - 1 / (w1 * C)) ** 2).sqrt()
-                ok = abs(z0 - R) <= R * Decimal("1e-12")
-                ok = ok and abs(z1 - R * Decimal(2).sqrt()) <= R * Decimal(
-                    "0.02")
-                det0 = f"|Z(f0)| = {z0} = R; |Z(f1)| = {z1} ≈ R√2"
-            else:
-                y0 = ((1 / R) ** 2 + (w0 * C - 1 / (w0 * L)) ** 2).sqrt()
-                y1 = ((1 / R) ** 2 + (w1 * C - 1 / (w1 * L)) ** 2).sqrt()
-                ok = abs(1 / y0 - R) <= R * Decimal("1e-12")
-                ok = ok and abs(1 / y1 - R / Decimal(2).sqrt()) <= R * Decimal(
-                    "0.02")
-                det0 = f"|Z(f0)| = {1 / y0} = R; |Z(f1)| ≈ R/√2"
+            tol = Decimal("1e-12")
+
+            def x(f):                                # |Z| en serie, |Y| en paralelo
+                w = 2 * pi * f
+                return (R * R + (w * L - 1 / (w * C)) ** 2).sqrt() if tp == "serie" else ((1 / R) ** 2 + (w * C - 1 / (w * L)) ** 2).sqrt()
+            centro = R if tp == "serie" else 1 / R
+            z0, z1, z2 = x(f0), x(f1), x(f2)
+            ok = abs(z0 - centro) <= centro * tol and all(abs(z - centro * Decimal(2).sqrt()) <= centro * tol for z in (z1, z2))
+            det0 = (f"|Z(f0)| = {z0} = R; |Z(f1)| = |Z(f2)| = {z1} = R√2" if tp == "serie"
+                    else f"|Z(f0)| = {1 / z0} = R; |Z(f1)| = |Z(f2)| = {1 / z1} = R/√2")
     except Exception as exc:
         return False, f"evaluación no corre: {exc}"
     return ok, det0 if ok else "DIFIERE en los puntos"

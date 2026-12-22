@@ -75,26 +75,7 @@ Column {
         visible: (root.d.signals ?? []).length > 0
         width: parent.width
         AcCardHead { width: parent.width; title: "Generador de señales"; note: "Solo para esta prueba: el circuito de Resolver no cambia" }
-        Repeater {
-            model: (root.d.signals ?? []).length  // por posición: al escribir no se pierde el foco
-            Flow {
-                id: gen
-                required property int index
-                readonly property var s: root.d.signals?.[index] ?? {"ref": "", "shape": "", "unit": "", "text": "", "amplitude": "", "offset": "", "freq": "", "duty": ""}
-                readonly property bool wavy: ["sine", "square", "triangle"].includes(s.shape)
-                width: parent.width
-                spacing: 12
-                AcText { height: 34; width: 46; verticalAlignment: Text.AlignVCenter; text: gen.s.ref; font.pixelSize: 13; font.weight: Font.DemiBold; elide: Text.ElideRight }
-                SimPick { key: "shape:" + gen.s.ref; field: 130; current: gen.s.shape
-                    rows: (gen.s.text.includes("(") ? [{"id": "written", "text": "La de la netlist"}] : []).concat([{"id": "dc", "text": "Continua"}, {"id": "sine", "text": "Senoidal"}, {"id": "square", "text": "Cuadrada"}, {"id": "triangle", "text": "Triangular"}])
-                    onPicked: id => sim.setSignal(gen.s.ref, "shape", id === "written" ? "" : id) }
-                SimInput { visible: gen.wavy; key: "amplitude:" + gen.s.ref; label: "amplitud"; unit: gen.s.unit; value: gen.s.amplitude; onCommitted: text => sim.setSignal(gen.s.ref, "amplitude", text) }
-                SimInput { visible: gen.s.shape !== "written"; key: "offset:" + gen.s.ref; label: gen.wavy ? "nivel medio" : "valor"; unit: gen.s.unit; value: gen.s.offset; onCommitted: text => sim.setSignal(gen.s.ref, "offset", text) }
-                SimInput { visible: gen.wavy; key: "freq:" + gen.s.ref; label: "frecuencia"; unit: "Hz"; value: gen.s.freq; onCommitted: text => sim.setSignal(gen.s.ref, "freq", text) }
-                SimInput { visible: gen.s.shape === "square"; key: "duty:" + gen.s.ref; label: "ciclo"; unit: "%"; field: 54; value: gen.s.duty; onCommitted: text => sim.setSignal(gen.s.ref, "duty", text) }
-                MonoText { visible: gen.s.shape === "written"; height: 34; verticalAlignment: Text.AlignVCenter; text: gen.s.text; elide: Text.ElideRight; width: Math.min(implicitWidth, gen.width - 200) }
-            }
-        }
+        SimSignals { width: parent.width; rows: root.d.signals ?? []; onEdited: (ref, key, value) => sim.setSignal(ref, key, value) }
     }
     AcCard {
         visible: root.ok

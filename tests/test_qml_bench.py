@@ -381,3 +381,29 @@ def test_opened_from_the_palette_and_a_project(opened):
     assert b.circuit["empty"]
     assert {f"do:{ROUTE}|blank"} <= {a[2] for a in __import__("academic_core.ui.qml_palette", fromlist=["ACTIONS"]).ACTIONS}
     assert len(X.TITLES) == 11
+
+
+def test_a_failed_check_goes_to_the_error_notebook(bench):
+    from academic_core.ui.qml_errors import ErrorsBridge
+    before = bench.text
+    bench.attempt("no sé")
+    assert bench.core.error_notebook.all() == []
+    bench.attempt("-7,5 V")
+    assert "Cuaderno de errores" in bench.answer["attempt"]["text"]
+    book = ErrorsBridge(bench.nav)
+    book.load()
+    book.open(bench.core.error_notebook.all()[0].key)
+    route = book.detail["route"]
+    assert book.detail["opens"] == "Abrir en Resolver" and book.detail["method"]
+    bench.blank()
+    bench.do(route.partition("|")[2])
+    _wait(bench)
+    assert bench.text == before and bench.asks == ["V(b)"] and _texts(bench)["V(b)"] == "7,5 V"
+
+
+def test_ac_with_a_transistor_from_the_screen(bench):
+    bench.example("bjt")
+    bench.asks = []
+    bench.ask("V(c)@1kHz")
+    _wait(bench)
+    assert not bench.answers[-1]["error"] and "V" in bench.answers[-1]["text"]

@@ -27,7 +27,7 @@ Flickable {
             width: parent.width
             height: 28
             spacing: 8
-            Repeater { model: root.heads; Cell { required property string modelData; required property int index; Layout.preferredWidth: root.shares[index]; text: modelData; color: root.faint; horizontalAlignment: index ? Text.AlignRight : Text.AlignLeft } }
+            Repeater { model: root.heads; Cell { required property string modelData; required property int index; Layout.preferredWidth: root.shares[index] ?? 10; text: modelData; color: root.faint; horizontalAlignment: index ? Text.AlignRight : Text.AlignLeft } }
         }
         Repeater {
             model: root.rows

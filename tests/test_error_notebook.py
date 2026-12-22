@@ -387,3 +387,21 @@ def test_project_with_the_corrected_exercise(app, tmp_path):
                                          ("12345678.9", "12345679"), ("0", "0"), ("-7.5", "-7,5")])
 def test_figures(value, text):
     assert EN.figures(Decimal(value)) == text
+
+
+NET = "V1 a 0 10\nR1 a b 1k\nR2 b 0 3k"
+
+
+def test_what_is_checked_in_the_solver(app):
+    nb = app.error_notebook
+    nb.note_solver(NET, "I(R1)", "2,5 mA", 0.0025, "A", True, "Correcto.")
+    assert nb.all() == []                                         # acertado a la primera: no es un fallo
+    nb.note_solver(NET, "V(b)", "-7,5 V", 7.5, "V", False, "Signo al revés.")
+    (m,) = nb.all()
+    assert m.origin == EN.SOLVER and m.given == "-7,5 V" and m.correct == "7,5 V" and "R2 b 0 3k" in m.ask and m.where == "Signo al revés." and m.type == N.SIGN
+    assert nb.method(m) and nb.check(m, {"answer": "abc"}).ok is None and nb.check(m, {"answer": "7,5 A"}).ok is None
+    assert not nb.check(m, {"answer": "7500"}).ok and nb.check(m, {"answer": "7,5 V"}).ok
+    assert nb.all()[0].review.state == "review"
+    app.shift = 2
+    nb.note_solver(NET, "V(b)", "7.5", 7.5, "V", True, "Correcto.")   # acertarlo en Resolver también cuenta
+    assert nb.all()[0].review.state == "done"

@@ -1284,7 +1284,8 @@ def corre_tran(circuito: Circuit, params: dict, traza: Traza) -> tuple:
             raise EntradaInvalida("régimen permanente: paso fijo y sin inicio ni ic propios "
                                   "(el estado inicial lo busca el disparo)")
         tstop = Decimal(str(params["estacionario"]))
-        pss = estacionario(circuito, tstop, metodo=metodo, h=h, motor=motor,
+        # ``semilla_disparo``: estado de partida (el punto de trabajo, p. ej.); sin él, unos periodos desde reposo
+        pss = estacionario(circuito, tstop, metodo=metodo, h=h, motor=motor, semilla=params.get("semilla_disparo"),
                            max_iter=int(params.get("max_iter_disparo", MAX_ITER_DISPARO)))
         ic = {k: str(v) for k, v in pss["estado"].items()}
         ic.update(pss["lineas"])

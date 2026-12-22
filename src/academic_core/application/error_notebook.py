@@ -13,6 +13,7 @@ no entra.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from collections.abc import Iterable
@@ -23,6 +24,7 @@ from decimal import Decimal, InvalidOperation
 from academic_core.application.app_settings import AppSettings
 from academic_core.application.correction import _question_from_snapshot
 from academic_core.domain import error_notebook as N
+from academic_core.domain.circuits.circuits.lectura_respuesta import magnitud
 from academic_core.domain.circuits.exercises import conceptos as circuit_concepts
 from academic_core.domain.circuits.exercises.respuesta import RespuestaIlegible, lee
 from academic_core.domain.circuits.units import UnitError, parse_unit
@@ -31,11 +33,11 @@ from academic_core.domain.digital import conceptos as digital_concepts
 from academic_core.domain.entities import DomainError
 from academic_core.errors import AcademicCoreError, ConfigurationError
 
-PRACTICE, LIBRARY, CIRCUITS, DIGITAL, AERO = "practice", "library", "circuits", "digital", "aero"
+PRACTICE, LIBRARY, CIRCUITS, DIGITAL, AERO, SOLVER = "practice", "library", "circuits", "digital", "aero", "solver"
 ORIGINS = {PRACTICE: "Examen de prueba", LIBRARY: "Examen de la Biblioteca", CIRCUITS: "Ejercicio de circuitos", DIGITAL: "Ejercicio digital",
-           AERO: "Ejercicio aeroespacial"}
+           AERO: "Ejercicio aeroespacial", SOLVER: "Circuito de Resolver"}
 LAB_SUBJECTS = {CIRCUITS: ("subject:circuits", "Circuitos"), DIGITAL: ("subject:digital", "Diseño digital"),
-                AERO: ("subject:aerospace", "Aeroespacial")}
+                AERO: ("subject:aerospace", "Aeroespacial"), SOLVER: ("subject:circuits", "Circuitos")}
 BANK, ENGINE, GIVEN_KEY = "clave del banco", "motor de la app", "clave del ejercicio"
 OFFICIAL, MATE = "solución oficial", "solución de un compañero"
 NO_CONCEPT = "Sin concepto"
@@ -153,7 +155,7 @@ class ErrorNotebookService:
     def all(self) -> list[Mistake]:
         """El fallo más reciente antes."""
         self._again, self._rule = self.repo.tries(), self.rule
-        found = [*self._practice(), *self._library(), *self._circuits(), *self._digital(), *self._aero()]
+        found = [*self._practice(), *self._library(), *self._circuits(), *self._digital(), *self._aero(), *self._solver()]
         return sorted(found, key=lambda m: -m.day.toordinal())
 
     def without_answer(self) -> int:
@@ -289,6 +291,10 @@ class ErrorNotebookService:
 
     def method(self, m: Mistake) -> list[str]:
         """Las cuentas hasta el apartado fallado, como las da el corrector de Circuitos."""
+        if m.origin == SOLVER:
+            from academic_core.application.circuit_desk import answer
+            steps = answer(m.source["netlist"], m.source["ask"]).steps
+            return [comma("\n".join([s["rule"], *map(str, s["lines"])])) for s in steps if s["rule"] or s["lines"]]
         if m.origin != CIRCUITS:
             return []
         try:
@@ -359,13 +365,44 @@ class ErrorNotebookService:
                 Redo("fields", (Field("answer", "Respuesta", f"número, en {ex.unit}"),)), source={"student": student, "key": name}))
         return out
 
+    # Circuitos › Resolver, «Comprueba tu resultado»
+    def note_solver(self, netlist: str, ask: str, given: str, right: float, unit: str, ok: bool, why: str) -> None:
+        """Apunta lo comprobado en Resolver. Solo entra en el cuaderno si alguna vez falló."""
+        exercise = hashlib.sha256(f"{netlist}|{ask}".encode()).hexdigest()
+        self.repo.record(SOLVER, "", exercise, hashlib.sha256(given.encode()).hexdigest(),
+                         {"netlist": netlist, "ask": ask, "unit": unit, "right": right}, given, {"ok": ok, "why": why}, True)
+
+    def _solver(self) -> list[Mistake]:
+        from academic_core.application.circuit_desk import parse_given
+        groups: dict[str, list[dict]] = {}
+        for row in self.repo.answers(SOLVER):
+            groups.setdefault(row["exercise"], []).append(row)
+        out = []
+        for exercise, rows in groups.items():
+            wrong = [r for r in rows if not r["result"]["ok"]]
+            if not wrong:
+                continue
+            row, key = wrong[-1], f"{SOLVER}|{exercise}"
+            src = row["source"]
+            given = Decimal(repr(parse_given(row["answer"], src["unit"])))
+            right = Decimal(repr(float(src["right"])))
+            kind = N.relation(given, right, lambda v, r=right: abs(v - r) <= abs(r) / 100)[0]
+            out.append(Mistake(
+                key, SOLVER, "Circuito comprobado en Resolver", *LAB_SUBJECTS[SOLVER], NO_CONCEPT,
+                f"En este circuito:\n{src['netlist']}\nSe pide: {src['ask']}", comma(row["answer"]), comma(magnitud(src["right"], src["unit"])),
+                ENGINE, "value_mismatch", kind, row["result"]["why"], _day(row["at"]),
+                self._review(key, ((r["at"], bool(r["result"]["ok"])) for r in rows)),
+                Redo("fields", (Field("answer", src["ask"], f"número con su unidad{', en ' + src['unit'] if src['unit'] else ''}"),)),
+                exercise=exercise, source=src, title=f"{src['ask']} · {len(src['netlist'].splitlines())} líneas de circuito"))
+        return out
+
     # -- repaso --------------------------------------------------------------------------------
     def check(self, m: Mistake, answer: dict) -> Checked:
         """Corrige con el corrector de donde salió la pregunta y lo apunta. ``answer``: casilla → texto o
         ``{"selected": [n…]}``."""
         try:
             ok, why = {PRACTICE: self._check_practice, LIBRARY: self._check_practice, CIRCUITS: self._check_circuit, DIGITAL: self._check_digital,
-                       AERO: self._check_aero}[m.origin](m, answer)
+                       AERO: self._check_aero, SOLVER: self._check_solver}[m.origin](m, answer)
         except (AcademicCoreError, DomainError, UnitError) as exc:
             return Checked(None, f"No se ha podido corregir: {exc}")
         if ok is not None:
@@ -429,6 +466,15 @@ class ErrorNotebookService:
         def accepts(value: Decimal) -> bool:
             return abs(value - r.engine_value) <= abs(r.engine_value) * self.aero.tolerance
         return False, f"Todavía no. {N.relation(given, r.engine_value, accepts)[1]}".strip()
+
+    @staticmethod
+    def _check_solver(m: Mistake, answer: dict) -> tuple[bool | None, str]:
+        from academic_core.application.circuit_desk import check
+        try:
+            r = check(m.source["right"], str(answer.get("answer", "")), m.source["unit"])
+        except ValueError as exc:
+            return None, str(exc)[:1].upper() + str(exc)[1:] + "."
+        return r["ok"], r["text"] if r["ok"] else f"Todavía no. {r['text']}"
 
     # -- enlaces ---------------------------------------------------------------------------------
     def project_of(self, m: Mistake) -> tuple[str, str]:

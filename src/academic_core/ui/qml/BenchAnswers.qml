@@ -154,7 +154,7 @@ GridLayout {
                         AcText { Layout.preferredWidth: 80; horizontalAlignment: Text.AlignRight; text: part.modelData.text; font.pixelSize: 13 }
                     }
                 }
-                Small { color: Theme.tertiary; text: "Los extremos salen de poner cada pieza en su peor lado, según su signo. Es el peor caso si la respuesta sube o baja siempre con cada pieza, que es lo normal pero aquí no se demuestra." }
+                Small { color: Theme.tertiary; objectName: "spreadHow"; text: margin.t.how ?? "" }
             }
         }
         AcCard {

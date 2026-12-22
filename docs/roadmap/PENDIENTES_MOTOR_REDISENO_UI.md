@@ -238,7 +238,7 @@ Estados: **Falta** (no hay pantalla), **Parcial** (hay pantalla pero falta parte
 | UI-9 | Física: 22 dominios y datos medidos (`physics`, `physics/d0…d21`, `physics/datos`) | `ui/physics_lab.py`: resultados, paso a paso, informe textual | Por comparar | Comparar la navegación por dominio y «Datos medidos» | FI- |
 | UI-10 | Señales y sistemas: sistemas discretos, señales y Fourier, convolución, muestreo/modulación/FDM, leer una DFT, escuchar, más del motor (`signals`, `signals/…`) | `ui/signals_lab.py`: 12 pestañas numeradas (muestreo, LTI, convolución, filtros, radar, ADC, modulación, TRS…) | Otra forma | Reagrupar como la maqueta; lo que falta del motor está en SS- | SS- |
 | UI-11 | Lógica digital: logigrama, cronogramas, tabla de verdad → circuito, desde una foto, calculadoras, transistores CMOS (`digital`, `digital/…`) | `ui/digital_editor.py`, `ui/logic_analyzer.py` (Captura, Editor) | Parcial | Cronogramas, tabla → circuito, foto, calculadoras, CMOS | DG- |
-| UI-12 | Circuitos: circuito, simular y medir, calculadoras, transformar, dispositivos, analógico y filtros, control, medida e incertidumbre, alta frecuencia, energía; análisis; laboratorio virtual (`circuits`, `circuits/…`, `analysis`, `lab`) | `ui/circuits.py` y diálogos (`resolver.py`, `metrology.py`, `bode.py`…), `ui/simulation.py`, `ui/virtual_lab.py` | Parcial | «Resolver», «Simular y medir» y «Transformar» están en QML (`ui/qml/Bench*.qml`, `ui/qml/Sim*.qml`, `ui/qml/Turn*.qml`, `ui/qml_bench.py`, `ui/qml_sim.py`, `ui/qml_transform.py`, `application/circuit_*.py`; ver «UI-12: comparación con la maqueta»). Faltan las demás pantallas: las pestañas de la maqueta; lo que falta del motor está en CI- | CI- |
+| UI-12 | Circuitos: circuito, simular y medir, calculadoras, transformar, dispositivos, analógico y filtros, control, medida e incertidumbre, alta frecuencia, energía; análisis; laboratorio virtual (`circuits`, `circuits/…`, `analysis`, `lab`) | `ui/circuits.py` y diálogos (`resolver.py`, `metrology.py`, `bode.py`…), `ui/simulation.py`, `ui/virtual_lab.py` | Parcial | «Resolver», «Simular y medir», «Transformar» y «Laboratorio virtual» están en QML (`ui/qml/Bench*.qml`, `ui/qml/Sim*.qml`, `ui/qml/Turn*.qml`, `ui/qml/Lab*.qml`, `ui/qml_bench.py`, `ui/qml_sim.py`, `ui/qml_transform.py`, `ui/qml_lab.py`, `application/circuit_*.py`; ver «UI-12: comparación con la maqueta»). Faltan las demás pantallas: las pestañas de la maqueta; lo que falta del motor está en CI- | CI- |
 | UI-13 | Aeroespacial: órbitas, maniobras y lanzamiento, cobertura y visibilidad, balance de enlace (`aerospace`, `aerospace/…`) | `ui/aerospace.py` (app de widgets): solo órbitas. QML: las cuatro subpantallas (`Aero.qml` y `qml_orbit/maneuver/coverage/link.py` sobre el motor, con Ω y ω, bielíptica, antenas de plato, cascada de Friis, enlace ascendente, descendente y transparente; `tests/test_qml_orbit.py`) | Parcial | El marco QML aún no sustituye a la app actual; no comparado píxel a píxel con la maqueta | AE- |
 | UI-14 | Proyectos: lista por estado; ficha con resumen, circuitos, adjuntos, tareas (lista y kanban), checklist, banco de archivos con vista previa y etiquetas, editar (`projects`, `projects/<id>/…`) | QML: `Project*.qml` + `ui/qml_projects.py` sobre `application/projects.py`, `domain/projects.py` e `infrastructure/project_store.py` (migración 038); `tests/test_qml_projects.py`, `tests/test_projects.py`. App de widgets: sin pantalla de proyectos | Parcial | Ver «UI-14: comparación con la maqueta» | NX-2, NX-8, NX-9, NX-11, NX-12 |
 | UI-15 | Informes y exportación: informe de práctica con diseños (4 + en blanco + propios), personalizar diseño, secciones, vista previa paginada, «Lo que piden», «Preparar la sesión»; paso a paso; netlist y materiales (`reports`) | QML: `Report*.qml` + `ui/qml_reports.py` y `ui/report_pages.py` (páginas A4) sobre `application/reports.py`, `application/report_html.py`, `domain/reports.py`, `domain/report_document.py` y `domain/statement.py` (migración 039); `tests/test_reports.py`, `tests/test_qml_reports.py`. App de widgets: `ui/informe_pdf.py`, `ui/outputs.py`, `ui/exporta_pasos.py` | Parcial | Ver «UI-15: comparación con la maqueta» | NX-7, NX-11, NX-12 |
@@ -566,7 +566,7 @@ Lo que falta:
 
 #### UI-12: comparación con la maqueta
 
-Pantallas «Resolver» (aquí), «Simular y medir» y «Transformar» (más abajo). Laboratorio virtual, las de Electrónica y Calculadoras siguen en la app de widgets.
+Pantallas «Resolver» (aquí), «Simular y medir», «Transformar» y «Laboratorio virtual» (más abajo). Las de Electrónica y Calculadoras siguen en la app de widgets.
 
 Comparado a ojo con `tools/ui_compara.py engineering/circuits circuits` (1440×900 y 800×900, claro) y mirado en la app en oscuro y a 1100 y 480 px (este en alto contraste). A 1440, 1100, 800 y 480 px se comprueba que nada se sale con tres circuitos y las tres pestañas. Todo en Linux sin pantalla, no en Windows.
 
@@ -583,9 +583,10 @@ El motor lo calcula todo: respuestas, pasos, comprobaciones, valores de cada pun
 
 Más allá de la maqueta:
 
-- **Para estudiar:** «Primero lo intento yo» tapa las respuestas; el resultado propio se comprueba al 1 % y, si falla, da la pista (signo, prefijo, valor eficaz, ½) sin decir el valor; pasos de uno en uno; el mismo pedido por todos los métodos aplicables, y por qué no los otros.
+- **Para estudiar:** «Primero lo intento yo» tapa las respuestas; el resultado propio se comprueba al 1 % y, si falla, da la pista (signo, prefijo, valor eficaz, ½) sin decir el valor y queda apuntado en el Cuaderno de errores, desde donde se rehace o se vuelve a abrir el circuito; pasos de uno en uno; el mismo pedido por todos los métodos aplicables, y por qué no los otros.
 - **Para trabajar:** tabla de valores con balance de potencias; tolerancias con sensibilidad y peor caso; Bode con la frecuencia de corte y x(t) con τ; PNP, MOSFET, fuentes controladas e interruptores que cambian en t = 0; parámetros del modelo; deshacer, mover, girar, invertir y duplicar; zoom; exportar SPICE, CircuiTikZ, SVG, materiales y tabla.
-- Lo que se tenía a medias sigue ahí al volver a abrir la app. En Proyectos, cada circuito tiene «Abrir en Resolver».
+- Lo que se tenía a medias sigue ahí al volver a abrir la app. En Proyectos, cada circuito tiene «Abrir en Resolver» y «Transformar».
+- `V(nodo)@1kHz`, `I(…)@1kHz`, H, Bode y corte también con diodos y transistores, en pequeña señal alrededor del punto de trabajo.
 
 Diferencias a propósito:
 
@@ -595,10 +596,10 @@ Diferencias a propósito:
 
 Lo que falta:
 
-- Subir una foto (CI-15) y mandar un fallo de aquí al Cuaderno de errores.
-- Al traer un fichero de LTspice, KiCad o Falstad se conservan las conexiones, no las posiciones. El paso a esta pantalla está probado con un fichero de SPICE, uno de LTspice y uno de Falstad; el de KiCad no.
+- Subir una foto (CI-15).
+- Al traer un fichero de LTspice, KiCad o Falstad se conservan las conexiones, no las posiciones. El paso a esta pantalla está probado con un fichero de SPICE, uno de LTspice, uno de Falstad y uno de KiCad.
 - Los circuitos con transistores y diodos no llevan ecuaciones paso a paso: se dan el método, el modelo en el punto Q y el resultado.
-- El peor caso de tolerancias mira dos esquinas; es exacto si la respuesta es monótona en cada pieza, lo que no se comprueba.
+- El peor caso de tolerancias mira todas las combinaciones de extremos con hasta seis piezas, y dos con más; avisa si con una pieza sola la respuesta da la vuelta. No es una demostración: entre medias, moviendo varias a la vez, no se mira.
 - El circuito guardado cambia nombres como `RB1` por otros (`R9200`), porque el formato pide letra y número; el dibujo guardado conserva los suyos. Si otra pantalla modifica ese circuito, se verán los cambiados.
 - Los cables no se pueden arrastrar sueltos: se borran y se ponen otra vez.
 - No se ha medido con circuitos grandes.
@@ -617,7 +618,7 @@ Más allá de la maqueta:
 
 - **Sondas de corriente** en cualquier pieza, y generador de señales por fuente (continua, senoidal, cuadrada, triangular o la escrita en la netlist) sin cambiar el circuito de Resolver.
 - **Osciloscopio:** empezar en reposo, en el punto de trabajo o en régimen permanente; cursores A y B; pico a pico, eficaz, frecuencia, subida, sobreimpulso; armónicos y THD; X-Y.
-- **Bode** con fase, cortes a −3 dB, ancho de banda y Q; se elige el nodo de entrada.
+- **Bode** de tensiones y corrientes (estas, partidas por la tensión de entrada) con fase, cortes a −3 dB, ancho de banda y Q; se elige el nodo de entrada.
 - **Monte Carlo** de una tensión o de una frecuencia de corte: tolerancia por tipo de pieza, reparto uniforme o normal, cuántos cumplen unos límites, peor caso y qué pieza manda.
 - **Paramétrico** de una pieza o de la temperatura, y «¿qué valor necesito?», que propone el valor E24 y E96 más cercano con su resultado y lo pone en el circuito.
 - Medidas del laboratorio (CSV) encima de la curva simulada, y exportar cada análisis a CSV.
@@ -635,8 +636,8 @@ Qué comprueba cada análisis se dice debajo: el punto lineal y sus extremos por
 
 Lo que falta:
 
-- El Bode es solo de tensiones: no hay sondas de corriente ahí. El ruido no se enseña (el motor no lo hace con transistores).
-- El peor caso de Monte Carlo prueba esquinas de la tolerancia; vale si el resultado crece o decrece siempre con cada pieza, lo que no se comprueba.
+- El ruido no se enseña (el motor no lo hace con transistores).
+- El peor caso de Monte Carlo prueba esquinas de la tolerancia. Si alguna muestra lo pasa, se avisa; si ninguna lo pasa, no demuestra que sea el peor.
 - La temperatura solo cambia diodos y transistores, no las resistencias.
 - El espectro pinta las sondas de la misma unidad que la primera; la tabla las trae todas.
 - Un RLC con polos muy separados tarda unos 7 s en el transitorio. No se ha medido con circuitos grandes.
@@ -679,7 +680,40 @@ Lo que falta:
 - En fasores y Laplace no se redibuja el circuito final: las impedancias salen sobre el dibujo de partida.
 - Las resistencias juntadas solo se ven en el circuito final, no pieza a pieza.
 - El modelo en T no se compara con ninguna solución oficial. Ninguno de los modos se ha pasado aquí por exámenes nuevos.
-- En Resolver, `V(nodo)@frecuencia` con diodos o transistores sigue sin resolverse (lo dice); aquí y en «Simular y medir» sí.
+- No se ha medido con circuitos grandes.
+
+##### Laboratorio virtual
+
+El circuito abierto en «Resolver», montado con piezas y aparatos reales: se mide y al lado se ve lo que sale en el papel. No cambia el circuito de Resolver. Se ha mirado en la app a 1440, 1000 y 480 px con cuatro circuitos; que nada se sale de la página se comprueba a 1440, 800 y 480 px (`tests/test_qml_lab.py`). Todo en Linux sin pantalla, no en Windows.
+
+| Qué | Dónde | Pruebas |
+|---|---|---|
+| Montaje: piezas dentro de su tolerancia, 50 Ω del generador, averías, lo que da cada fuente y resistencias que se queman | `application/circuit_breadboard.py` | `tests/test_circuit_breadboard.py`: cada avería de una resistencia en un divisor, contra la fórmula |
+| Multímetro y osciloscopio | `application/circuit_instruments.py`, sobre `domain/circuits/lab/realismo.py` y `multimetro_pasivo.py` | `tests/test_circuit_instruments.py`: contra la cuenta a mano (carga de 10 MΩ, shunt, eficaz de seno y cuadrada, RC en su frecuencia de corte, carga de un RC, carga de la sonda) |
+| Registro, sesión y tabla | `application/circuit_notebook.py` | `tests/test_circuit_notebook.py` |
+| Puente y pantalla | `ui/qml_lab.py`, `ui/qml/Lab*.qml` | `tests/test_qml_lab.py` |
+
+Más allá de la maqueta:
+
+- **Multímetro** con tensión y corriente en continua y alterna, resistencia, continuidad, diodo y capacidad; en el circuito o con la pieza suelta. Marca cuatro cifras y su precisión. Las puntas se llevan pulsando en el esquema.
+- **«¿De dónde sale la diferencia?»** añade una causa cada vez (generador, aparato, piezas, avería) y vuelve a resolver con el motor.
+- **Osciloscopio** con tiempo y voltios por división, posición, acoplo, disparo, sonda ×1 y ×10, CH1 ± CH2, desfase, cursores que se arrastran y medidas. En continua con condensadores o bobinas enseña el arranque.
+- **Averías:** una escondida que se nota midiendo, para encontrarla, o una puesta a propósito. Si otra avería daría las mismas tensiones, lo dice.
+- **Registro** con lo que salió en el laboratorio de verdad, comparado con el papel. Se guarda solo, en un fichero de sesión o como tabla. Al abrir una sesión se repiten las medidas y se dice cuál no sale igual.
+
+Del motor, arreglado al conectarlo; **vale también para la app de widgets**:
+
+- El punto de trabajo con diodos o transistores admite fuentes controladas E, G y H (`tests/test_circuit_op_controladas.py`). Antes solo F.
+- Una netlist de una sola línea (`R1 a 0 1k`) se lee; antes se tomaba por el título.
+- El régimen permanente de un amplificador arranca desde el punto de trabajo: el emisor común de ejemplo pasó de unos 3,4 s a unos 1,2 s en esta máquina.
+
+Lo que falta:
+
+- La precisión es la típica de un polímetro de mano, no la de un modelo concreto. La ganancia, el ancho de banda y los 8 bits de un osciloscopio real no se simulan, ni el ruido.
+- La tolerancia solo se aplica a R, C y L; diodos y transistores salen con su modelo exacto. Las averías solo tocan R, C, L y diodos.
+- Dos señales sin periodo común no se pueden ver.
+- La comparación con ngspice y la explicación del laboratorio anterior siguen solo en la app de widgets. De una sesión de ese laboratorio se trae el circuito, no sus ejecuciones.
+- La sesión se guarda en un fichero, no en un proyecto.
 - No se ha medido con circuitos grandes.
 
 **Dónde está la maqueta:** `docs/ux/maqueta/proto.html` (un solo fichero; se abre con doble clic en Chrome o Edge). Es una foto del 2026-12-07: si la maqueta cambia, hay que volver a subirla. Aun así, cada punto de este documento tiene que entenderse sin abrirla; si un punto solo se entiende mirando la maqueta, hay que completarlo aquí.
@@ -1037,7 +1071,7 @@ Pantallas del rediseño:
 - Alta frecuencia: carta de Smith con trayectoria; 17 calculadoras de RF
 - Energía y tecnología: convertidor DC-DC con formas de onda; 30 calculadoras de potencia, magnéticos, EMC y baterías
 - Calculadoras: las 210 del motor, cada una con la salida real de un ejemplo de sus pruebas
-- Sin rediseñar: sesiones del Laboratorio virtual e importaciones (los proyectos están en «Secciones de la app»)
+- Sin rediseñar: importaciones; el Laboratorio virtual ya está en QML (ver «UI-12: comparación con la maqueta», «Laboratorio virtual») (los proyectos están en «Secciones de la app»)
 
 | Id | Tipo | Punto | Estado |
 |---|---|---|---|
@@ -1052,7 +1086,7 @@ Pantallas del rediseño:
 | CI-9 | Fallo del motor | Zin en el nodo de la propia fuente da 0 Ω | hecho 2026-12-22 (ver «UI-12: comparación con la maqueta») |
 | CI-10 | Fallo del motor | Respuesta con letras en F/H: el símbolo cambia de signo | hecho 2026-12-22 (ver «UI-12: comparación con la maqueta») |
 | CI-11 | Falta | Diodo sin modelo: se pierde sin decirlo | hecho 2026-12-22 (ver «UI-12: comparación con la maqueta») |
-| CI-12 | Falta | Resonancia: f1 y f2 aproximadas sin aviso | pendiente |
+| CI-12 | Falta | Resonancia: f1 y f2 aproximadas sin aviso | hecho: f1 y f2 exactas a −3 dB con cualquier Q, comprobadas en |Z| (serie y paralelo) (`tests/test_circuits_pendientes_ci12_ci21_ci22_ci23.py`) |
 | CI-14 | Falta | Dibujo automático al importar una netlist | hecho 2026-12-22 (ver «UI-12: comparación con la maqueta») |
 | CI-15 | Falta | Subir una foto o captura del circuito | pendiente |
 | CI-16 | Fallo del motor | Transformar · Thévenin: el equivalente queda dibujado en paralelo | hecho 2026-12-22 (ver «UI-12: comparación con la maqueta», «Transformar») |
@@ -1060,16 +1094,16 @@ Pantallas del rediseño:
 | CI-18 | Falta | Transformar · media banda con transistores | hecho 2026-12-22 (ver «UI-12: comparación con la maqueta», «Transformar») |
 | CI-19 | Falta | Transformar · fasores sin impedancias ni fasores | hecho 2026-12-22 (ver «UI-12: comparación con la maqueta», «Transformar») |
 | CI-20 | Fallo del motor | Transformar · los textos usan los nombres internos del importador | hecho 2026-12-22 (ver «UI-12: comparación con la maqueta», «Transformar») |
-| CI-21 | Fallo del motor | Calculadoras de RF: «» en resultados y pasos | pendiente |
-| CI-22 | Fallo del motor | «1M» significa mega en las calculadoras y mili en una netlist, sin aviso | pendiente |
-| CI-23 | Falta | Calculadoras: dos sin ejemplo ejecutable | pendiente |
+| CI-21 | Fallo del motor | Calculadoras de RF: «» en resultados y pasos | hecho: los complejos se escriben «a + jb»; probado en las cinco calculadoras (`tests/test_circuits_pendientes_ci12_ci21_ci22_ci23.py`) |
+| CI-22 | Fallo del motor | «1M» significa mega en las calculadoras y mili en una netlist, sin aviso | hecho: aviso en Resolver, «Simular y medir» y Laboratorio virtual cuando una R lleva «M»; el valor no se cambia (`tests/test_circuits_pendientes_ci12_ci21_ci22_ci23.py`) |
+| CI-23 | Falta | Calculadoras: dos sin ejemplo ejecutable | hecho: `fiabilidad` acepta listas y `polos-inferiores` tiene ejemplo. Al probarlo salió un fallo: con la entrada escrita `AC 1` daba un corte falso (`tests/test_circuits_pendientes_ci12_ci21_ci22_ci23.py`) |
 | CI-24 | Existe · falta conectarlo | Pestañas nuevas de electrónica: entrada libre por el motor | pendiente |
 | CI-13 | Falta | Exámenes de circuitos para la Biblioteca | pendiente |
 
 #### CI-1 · Pantallas de la app aún sin rediseñar
 
 - **Tipo:** Validar
-- **Qué hay que hacer:** El prototipo ya tiene Resolver (esquema, netlist o enunciado → qué quieres saber → pasos del motor), Simular y medir (punto de trabajo, barrido DC, Bode, transitorio con sondas) y Calculadoras (las 210). Falta rediseñar y auditar contra el motor: Transformar (los 10–11 modos de dibujo dinámico), Control (bloques, lugar de raíces, Nyquist), sesiones del Laboratorio virtual y su registro, Monte Carlo y peor caso, importar KiCad/LTspice/Falstad, proyectos.
+- **Qué hay que hacer:** El prototipo ya tiene Resolver (esquema, netlist o enunciado → qué quieres saber → pasos del motor), Simular y medir (punto de trabajo, barrido DC, Bode, transitorio con sondas) y Calculadoras (las 210). Falta rediseñar y auditar contra el motor: Transformar (los 10–11 modos de dibujo dinámico), Control (bloques, lugar de raíces, Nyquist), Monte Carlo y peor caso, importar KiCad/LTspice/Falstad, proyectos.
 - **Evidencia / dónde:** docs/labs/CIRCUITS_GUIA_USUARIO.md; src/academic_core/ui/circuits.py, schematic.py, simulation.py, lab_view.py
 - **Estado:** pendiente
 
@@ -1148,7 +1182,7 @@ Pantallas del rediseño:
 - **Tipo:** Falta
 - **Qué hay que hacer:** CI-CALC-resonancia da f1, f2 = f0 ∓ BW/2 (banda estrecha) aunque Q sea bajo. Con R = 10 Ω, L = 1 mH, C = 1 µF (Q = 3,16) da 4237,1 y 5828,7 Hz; las exactas son 4299,7 y 5891,3 Hz (1,5 % de error). La validez lo declara, pero conviene dar las exactas o avisar si Q < 10.
 - **Evidencia / dónde:** calc_ac.py:427 (f1, f2 = f0 - bw / 2, f0 + bw / 2)
-- **Estado:** pendiente
+- **Estado:** hecho: f1 y f2 exactas a −3 dB con cualquier Q, comprobadas en |Z| (serie y paralelo) (`tests/test_circuits_pendientes_ci12_ci21_ci22_ci23.py`)
 
 #### CI-14 · Dibujo automático al importar una netlist
 
@@ -1204,21 +1238,21 @@ Pantallas del rediseño:
 - **Tipo:** Fallo del motor
 - **Qué hay que hacer:** La clase de complejos interna no tiene representación de texto. linea-inversa, doble-stub, onda-plana, amplificador-rf y oscilador-rf devuelven en valor objetos Z (sin str legible) y escriben en sus pasos cosas como «Z_g = ». Hace falta __str__/__format__ (a + jb con unidades) y devolver números en el resultado.
 - **Evidencia / dónde:** src/academic_core/domain/circuits/circuits/_complejos.py:11 (class Z sin __repr__)
-- **Estado:** pendiente
+- **Estado:** hecho: los complejos se escriben «a + jb»; probado en las cinco calculadoras (`tests/test_circuits_pendientes_ci12_ci21_ci22_ci23.py`)
 
 #### CI-22 · «1M» significa mega en las calculadoras y mili en una netlist, sin aviso
 
 - **Tipo:** Fallo del motor
 - **Qué hay que hacer:** En calcular("mos-q", r1="1M", …) 1M son 10⁶ Ω; en resolver("V1 a 0 10\nR1 a b 1M\nR2 b 0 1M", "I(R1)") son 10⁻³ Ω (regla SPICE) y responde 5000 A sin avisar. Un alumno que escribe 1M en los dos sitios obtiene dos circuitos distintos. Al menos un aviso cuando un valor en M da un resultado absurdo o cuando la misma entrada se lee distinto según la vía; mejor una sola convención con MEG explícito.
 - **Evidencia / dónde:** resolutor.resolver (lector SPICE) frente a calc_dispositivos.calc_mos_q (lector de magnitudes)
-- **Estado:** pendiente
+- **Estado:** hecho: aviso en Resolver, «Simular y medir» y Laboratorio virtual cuando una R lleva «M»; el valor no se cambia (`tests/test_circuits_pendientes_ci12_ci21_ci22_ci23.py`)
 
 #### CI-23 · Calculadoras: dos sin ejemplo ejecutable
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** polos-inferiores no se llama en ninguna prueba (no hay un caso con el que enseñar su salida). fiabilidad solo acepta su estructura como tuplas: con listas (lo que llega de una interfaz o de JSON) falla con TypeError «unhashable type: list». Añadir un caso a las pruebas de la primera y aceptar listas en la segunda.
 - **Evidencia / dónde:** resolutor.calcular("fiabilidad", estructura=["serie",["a","b"]], lambdas={"a":100,"b":50}, t="8760")
-- **Estado:** pendiente
+- **Estado:** hecho: `fiabilidad` acepta listas y `polos-inferiores` tiene ejemplo. Al probarlo salió un fallo: con la entrada escrita `AC 1` daba un corte falso (`tests/test_circuits_pendientes_ci12_ci21_ci22_ci23.py`)
 
 #### CI-24 · Pestañas nuevas de electrónica: entrada libre por el motor
 

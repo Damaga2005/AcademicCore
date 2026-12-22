@@ -66,7 +66,9 @@ def simulate(text: str, kind: str, probes: list[str], asked: dict) -> Run:
     try:
         r = G.rig(text)
         probes = [p for p in probes if r.is_probe(p)] or G.default_probes(r)
-        return {"op": _point, "dc": _sweep, "ac": _bode, "tr": _scope, "mc": _monte_carlo, "par": _family}[kind](r, probes, asked)
+        run = {"op": _point, "dc": _sweep, "ac": _bode, "tr": _scope, "mc": _monte_carlo, "par": _family}[kind](r, probes, asked)
+        run.notes += G.mega_notes(r.lines)
+        return run
     except (ValueError, ArithmeticError, KeyError) as exc:
         return Run(kind, error=_say(exc))
     except Exception as exc:  # noqa: BLE001 — el motor avisa con sus propias clases; las paradas (plazo, cancelar) siguen
@@ -180,21 +182,22 @@ def _band(asked: dict) -> tuple[Decimal, Decimal]:
 
 def _bode(r: Rig, probes: list[str], asked: dict) -> Run:
     entry = asked.get("entry") if asked.get("entry") in r.nodes else r.entry
-    outs = [(k, p) for k, p in enumerate(probes) if p.startswith("V(") and p[2:-1] != entry]
+    outs = [(k, p) for k, p in enumerate(probes) if p.startswith("I(") or p[2:-1] != entry]
     lo, hi = _band(asked)
     run = Run("ac", data={"entry": entry, "nodes": r.nodes, "sides": []}, used={"entry": entry, "from": written(lo), "to": written(hi)})
     if not outs:
-        run.error = "Elige al menos una sonda de tensión distinta de la entrada"
+        run.error = "Elige al menos una sonda distinta de la tensión de entrada"
         return run
-    rig, x = G.load(r, []), _exciter(r, entry)
+    rig, x = G.load(r, [p for _k, p in outs if p.startswith("I(")]), _exciter(r, entry)
     n = min(1601, int(40 * math.log10(hi / lo)) + 1)
     kpi = []
     for k, p in outs:
-        res = G.execute(rig.circuit, "AC", {"f1": lo, "f2": hi, "n": n, "fuente": rig.ref(x.ref), "entrada": entry, "salida": p[2:-1],
+        res = G.execute(rig.circuit, "AC", {"f1": lo, "f2": hi, "n": n, "fuente": rig.ref(x.ref), "entrada": entry, "salida": rig.where.get(p, p[2:-1]),
                                             "cortes": True})
         fs = [q[0] for q in res.puntos]
         phase = [v[1] for v in res.medidas["fase"]] if res.medidas.get("fase") else []
         run.curves.append(Curve(p, fs, [q[1] for q in res.puntos], "dB", k, phase))
+        siemens = p.startswith("I(")                         # corriente partida por tensión: una admitancia
         c = res.medidas["cortes"]
         run.data.setdefault("cuts", []).extend(
             [float(c[side]), float(c["max_db"]) - 10 * math.log10(2), f"f_c = {magnitud(c[side], 'Hz')}", k] for side in ("inferior", "superior") if side in c)
@@ -206,11 +209,12 @@ def _bode(r: Rig, probes: list[str], asked: dict) -> Run:
         # en una meseta el máximo cae en cualquier punto de ella: no se da una frecuencia que no dice nada
         flat = [f for f, db in zip(fs, run.curves[-1].y, strict=True) if db > c["max_db"] - Decimal("0.01")]
         peak = "" if len(flat) > 1 and flat[-1] > 3 * flat[0] else f" en {magnitud(c['f_max'], 'Hz')}"
-        kpi.append({"name": p, "probe": k, "value": f"{_plain(c['max_db'], 2)} dB máx", "note": " · ".join([f"×{_plain(gain)}{peak}", *words])})
+        kpi.append({"name": p, "probe": k, "value": f"{_plain(c['max_db'], 2)} dB{'S' if siemens else ''} máx",
+                    "note": " · ".join([f"{magnitud(gain, 'S')}{peak}" if siemens else f"×{_plain(gain)}{peak}", *words])})
     run.data["kpi"] = kpi
     run.checked = "Una frecuencia del medio se ha comprobado con otro sistema de ecuaciones"
     if any(p.startswith("I(") for p in probes):
-        run.notes.append("Las sondas de corriente no salen aquí: se dibuja tensión partida por tensión.")
+        run.notes.append("Las corrientes salen partidas por la tensión de entrada: 0 dBS es 1 A por cada voltio.")
     if len(r.sources) > 1:
         run.notes.append(f"Solo excita {x.ref}; las demás fuentes de señal están a cero" + (", y las de continua fijan el punto de trabajo." if r.nonlinear else "."))
     if r.nonlinear:
@@ -285,6 +289,20 @@ def _written_freq(tail: str) -> list[Decimal]:
     return [v if k == 2 else 1 / v] if v > 0 else []
 
 
+def _seed(circuit) -> dict | None:
+    """El punto de trabajo como arranque del régimen permanente: un amplificador llega antes que desde cero."""
+    from academic_core.domain.circuits.circuits.ondas_spice import sin_ondas
+    if not any(c.type.upper() in ("D", "Q", "M", "J") for c in circuit.components):
+        return None
+    try:
+        volts = dict(G.execute(sin_ondas(circuit), "OP", {}).puntos)
+    except Exception as exc:  # noqa: BLE001 — sin punto de trabajo, desde reposo
+        if type(exc).__name__ in ("SimulacionCancelada", "SimulacionTiempoAgotado"):
+            raise
+        return None
+    return {c.ref.upper(): volts.get(c.pins["1"], Decimal(0)) - volts.get(c.pins["2"], Decimal(0)) for c in circuit.components if c.type.upper() == "C"}
+
+
 def _integrate(rig: G.Loaded, probes: list[str], end: Decimal, start: str, ic: dict, top: Decimal | None, period: Decimal | None):
     """El transitorio con todas las sondas; si al partir el paso no sale lo mismo, se afina y se repite."""
     from academic_core.domain.circuits.circuits.ondas_spice import con_ondas
@@ -292,7 +310,12 @@ def _integrate(rig: G.Loaded, probes: list[str], end: Decimal, start: str, ic: d
     steps = STEPS if not top else min(MAX_STEPS // 16, max(STEPS, int(end * top * 80)))
     params = {"tstop": end, "mira": where[:1], "sondas": where, "tolerancia": "pico"}
     if period is not None:
-        params |= {"estacionario": period, "tstop": period}
+        # sin C ni L no hay estado que buscar: un periodo cualquiera ya es el régimen permanente
+        params["tstop"] = period
+        if any(c.type.upper() in ("C", "L") for c in rig.circuit.components):
+            params |= {"estacionario": period, "semilla_disparo": _seed(rig.circuit)}
+        else:
+            params["inicio"] = "op"
     elif start == "op" and not ic:
         params["inicio"] = "op"
     else:
@@ -540,6 +563,11 @@ def _monte_carlo(r: Rig, probes: list[str], asked: dict) -> Run:
         run.data["kpi"].append({"name": "Cumplen", "value": f"{_plain(m['rendimiento'] * 100)} %",
                                 "note": f"C_pk = {_short(m['cpk'])}" if low and high and "cpk" in m else "de las muestras"})
     run.data["raw"] = m["histograma"]
+    low_, high_ = _worst(m)
+    slack = Decimal("1e-6") * max(abs(low_), abs(high_))
+    if m["min"] < low_ - slack or m["max"] > high_ + slack:
+        run.notes.append("Alguna muestra pasa del «peor caso»: con todas las piezas en su límite no sale lo peor, porque la respuesta sube y baja dentro de la "
+                         "tolerancia. Fíate de los extremos de las muestras.")
     run.checked = "Con la misma semilla salen las mismas muestras; el nominal, resuelto aparte"
     run.notes.append("Tolerancia uniforme: cualquier valor dentro del margen vale igual." if law == "uniform"
                      else "Tolerancia normal: el margen son 3σ y no se sale de él.")

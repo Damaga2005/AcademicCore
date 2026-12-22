@@ -14,7 +14,7 @@ from dataclasses import dataclass, field, replace
 from decimal import Decimal, InvalidOperation
 
 from academic_core.application import circuit_sketch as K
-from academic_core.application.circuit_desk import prepare, pretty
+from academic_core.application.circuit_desk import mega_notes, prepare, pretty
 from academic_core.application.circuit_values import source
 
 MAX_PROBES = 5
@@ -218,6 +218,7 @@ class Loaded:
     renamed: dict[str, str]                                  # nombre escrito → nombre del motor
     signs: dict[str, int]                                    # el motor guarda la fuente I con el signo contrario
     where: dict[str, str]                                    # sonda → nodo del motor que la da
+    period: Decimal | None = None                            # el de las señales, si las hay
 
     def ref(self, name: str) -> str:
         return self.renamed.get(name.upper(), name)
@@ -272,5 +273,5 @@ def execute(circuit, kind: str, params: dict):
         return corre(circuit, Analisis(kind, {**params, "motor": "exacto"}))
 
 
-__all__ = ["MAX_PROBES", "SHAPES", "UNITS", "Loaded", "Rig", "RigError", "Wave", "default_probes", "execute", "load", "number",
+__all__ = ["MAX_PROBES", "SHAPES", "UNITS", "Loaded", "Rig", "RigError", "Wave", "default_probes", "execute", "load", "mega_notes", "number",
            "positive", "rig", "round_nice", "shape_of", "wave_of", "written"]

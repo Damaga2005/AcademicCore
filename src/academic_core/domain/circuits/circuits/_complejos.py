@@ -32,6 +32,14 @@ class Z:
         return Z((s.r * o.r + s.i * o.i) / d, (s.i * o.r - s.r * o.i) / d)
 
     def __rtruediv__(s, o): return Z._c(o) / s
+    def __str__(s): return format(s, ".6g")
+    def __repr__(s): return format(s, ".6g")
+
+    def __format__(s, forma):
+        """``a + jb``, cada parte con el formato que se pida (``.6g`` si no se pide)."""
+        forma = forma or ".6g"
+        return f"{format(s.r, forma)} {'-' if s.i < 0 else '+'} j{format(abs(s.i), forma)}"
+
     def mod2(s): return s.r * s.r + s.i * s.i
     def abs(s): return decimal_sqrt(s.mod2())
 

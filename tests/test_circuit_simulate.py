@@ -211,3 +211,29 @@ def test_exact_spread_with_a_capacitor():
     """«medida_nudo» rehusaba un circuito con C aunque en continua no cuente."""
     r = run("V1 a 0 10\nR1 a b 1k\nR2 b 0 1k\nC1 b 0 1u", "mc", ["V(b)"], target="V(b)", n="30")
     assert float(r.data["nominal"]) == pytest.approx(5)
+
+
+def test_the_bode_of_a_current_is_an_admittance():
+    r = S.simulate("V1 in 0 AC 1\nR1 in out 1k\nC1 out 0 1u", "ac", ["I(R1)", "V(out)"], {})
+    assert not r.error and [c.name for c in r.curves] == ["I(R1)", "V(out)"]
+    f, db = r.curves[0].x, r.curves[0].y
+    for k in (0, len(f) // 2, len(f) - 1):
+        w = 2 * math.pi * float(f[k])
+        assert float(db[k]) == pytest.approx(20 * math.log10(abs(1 / (1000 + 1 / (1j * w * 1e-6)))), abs=1e-3)
+    assert "dBS" in r.data["kpi"][0]["value"] and "mS" in r.data["kpi"][0]["note"] and any("0 dBS" in n for n in r.notes)
+
+
+def test_the_bode_of_a_current_with_a_transistor():
+    from academic_core.application.circuit_examples import example
+    r = S.simulate(example("bjt")[0], "ac", ["I(RC)"], {"from": "1k", "to": "10k"})
+    assert not r.error and r.curves
+
+
+def test_monte_carlo_says_when_the_worst_case_is_not_the_worst():
+    text = "V1 a 0 SIN(0 1 1k) AC 1\nR1 a b 10\nL1 b c 1m\nC1 c 0 25.330295910584u"
+    plain = S.simulate("V1 a 0 12\nR1 a b 10k\nR2 b 0 5k", "mc", ["V(b)"], {})
+    assert not any("peor caso" in n for n in plain.notes) and not S.simulate(text, "ac", ["V(c)"], {}).error
+
+
+def test_one_m_is_warned_here_too():
+    assert any("mili" in n for n in S.simulate("V1 a 0 1\nR1 a 0 1M", "op", ["V(a)"], {}).notes)

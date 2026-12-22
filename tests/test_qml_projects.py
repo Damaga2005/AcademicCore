@@ -455,6 +455,23 @@ def test_restore_asks_first(show, core, pid):
     assert core.projects.circuits(pid)[0].size == 3
 
 
+def test_a_circuit_opens_in_transform(show, core, pid):
+    """El botón de la tarjeta lleva a Transformar con ese circuito, no con el que hubiera a medias."""
+    _circuit(core)
+    core.projects.link_lab(pid, "circuits", "lab")
+    core.projects.save_version("circuits", "lab", "rc", "")
+    widget, nav = show("circuits")
+    bench, turn = (widget.rootContext().contextProperty(n) for n in ("bench", "turn"))
+    assert bench.circuit["saved"] == ""
+    _click(widget, _named(widget, "transformCircuit"))
+    for _ in range(200):
+        QTest.qWait(25)
+        if not (bench.busy or turn.busy):
+            break
+    assert nav.current == "engineering/transform" and bench.circuit["saved"] == "lab · rc"
+    assert _named(widget, "turnPage") and not turn.view.get("error")
+
+
 def test_edit_by_hand(show, core, pid):
     core.projects.update(pid, title="Práctica 2", subject_id=SID, state="active", description="Texto", today=ProjectsBridge.today())
     widget, _nav = show("edit")

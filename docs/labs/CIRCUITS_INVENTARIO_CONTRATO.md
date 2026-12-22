@@ -46,8 +46,8 @@
 | 16 calculadora | 59 | — | 67 |
 | 19 tests unitarios | 126 | — | 0 |
 | 20 tests de propiedades/generativos | 82 | — | 44 |
-| 21 integración | 67 | — | 59 |
-| 22 documentación | 121 | — | 5 |
+| 21 integración | 68 | — | 58 |
+| 22 documentación | 124 | — | 2 |
 | 23 CI | 0 | — | 126 |
 
 Puntos NO_REVISADO en todas las viñetas: 4, 5, 6, 7, 8, 9, 10, 15, 17, 18 (10 de 21; 1280 casillas).
@@ -57,7 +57,7 @@ Puntos NO_REVISADO en todas las viñetas: 4, 5, 6, 7, 8, 9, 10, 15, 17, 18 (10 d
 
 | Viñeta | 11 | 12 | 13 | 14 | 16 | 19 | 20 | 21 | 22 | 23 | 24 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| clasificación del circuito | Decimal | sí | sí | sí | no | sí | no | no | no | no | ENLAZADO |
+| clasificación del circuito | Decimal | sí | sí | sí | no | sí | no | no | sí | no | ENLAZADO |
 | KCL/KVL | Fraction | sí | módulo | módulo | no | sí | sí | sí | sí | no | ENLAZADO |
 | nodos | Fraction | sí | sí | tubería | no | sí | sí | no | sí | no | ENLAZADO |
 | supernodos | Fraction | sí | sí | tubería | no | sí | sí | no | sí | no | ENLAZADO |
@@ -178,9 +178,9 @@ Puntos NO_REVISADO en todas las viñetas: 4, 5, 6, 7, 8, 9, 10, 15, 17, 18 (10 d
 | polarización | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO |
 | punto Q | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO |
 | pequeña señal | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
-| modelos | Fraction | sí | sí | sí | sí | sí | sí | no | sí | no | PARCIAL |
+| modelos | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | PARCIAL |
 | límites | — | — | — | — | — | — | — | — | — | no | SIN_ENLACE |
-| térmica | Fraction | sí | sí | sí | sí | sí | sí | no | no | no | ENLAZADO |
+| térmica | Fraction | sí | sí | sí | sí | sí | sí | no | sí | no | ENLAZADO |
 
 ## C-10 Analógico
 
@@ -190,7 +190,7 @@ Puntos NO_REVISADO en todas las viñetas: 4, 5, 6, 7, 8, 9, 10, 15, 17, 18 (10 d
 | etapas | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
 | op-amp | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
 | ideal/no ideal | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
-| realimentación | Decimal | sí | sí | no | no | sí | sí | sí | no | no | ENLAZADO |
+| realimentación | Decimal | sí | sí | no | no | sí | sí | sí | sí | no | ENLAZADO |
 | estabilidad | Fraction | sí | sí | sí | no | sí | sí | sí | sí | no | ENLAZADO |
 | osciladores | Fraction | sí | sí | sí | no | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
 | filtros | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |

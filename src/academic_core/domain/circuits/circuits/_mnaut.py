@@ -62,6 +62,8 @@ def menos3db(c: Circuit, nodo: str, f_ref, f_lo, f_hi, bajo: bool, iters: int = 
     ``bajo``: el módulo crece con la frecuencia en ``[f_lo, f_hi]`` (corte inferior); si no, decrece.
     """
     ref = ac_mag(c, f_ref, nodo)
+    if ref == 0:                       # sin señal, la bisección devolvía un extremo del intervalo como si fuera el corte
+        raise ValueError(f"la salida {nodo} es nula a {f_ref} Hz: no hay un corte que buscar")
     objetivo = ref / Decimal(2).sqrt()
     lo, hi = Decimal(f_lo), Decimal(f_hi)
     for _ in range(iters):

@@ -29,6 +29,7 @@ from .qml_palette import PaletteBridge
 from .qml_projects import Pictures, ProjectsBridge
 from .qml_reports import ReportPictures, ReportsBridge
 from .qml_settings import SettingsBridge
+from .qml_lab import LabBridge
 from .qml_sim import SimBridge
 from .qml_transform import TransformBridge
 from .qml_subjects import CourseBridge, PlanBridge
@@ -384,6 +385,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     widget.rootContext().setContextProperty("bench", bench)
     widget.rootContext().setContextProperty("sim", SimBridge(nav, bench, widget))
     widget.rootContext().setContextProperty("turn", TransformBridge(nav, bench, widget))
+    widget.rootContext().setContextProperty("lab", LabBridge(nav, bench, widget))
     for name, bridge in (("drill", ExercisesBridge), ("trials", MocksBridge), ("dayplan", DailyPlanBridge),
                          ("mastery", MasteryBridge)):
         widget.rootContext().setContextProperty(name, bridge(nav, widget))

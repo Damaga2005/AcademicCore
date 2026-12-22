@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-22 — Pendientes de Circuitos cerrados, en la rama `ui/qml-base`
+
+- Resolver: alterna, H y corte con diodos y transistores; peor caso con todas las combinaciones de extremos hasta seis piezas, y aviso si la respuesta da la vuelta; un resultado propio equivocado queda en el Cuaderno de errores. Desde un proyecto se abre un circuito en Transformar.
+- Simular y medir: sondas de corriente en el Bode; aviso si el Monte Carlo pasa del «peor caso».
+- Motor: CI-12 (f1 y f2 exactas), CI-21, CI-22 y CI-23. `polos-inferiores` daba un corte falso si la entrada se escribía `AC 1`; ahora una salida nula es un error. **Cambia también en la app de widgets.** Sin migración.
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI.
+
+## 2026-12-22 — Laboratorio virtual en QML (UI-12, parcial), en la rama `ui/qml-base`
+
+- El circuito de Resolver montado con piezas dentro de su tolerancia y aparatos que cargan: multímetro, osciloscopio de dos canales, generador de 50 Ω y averías escondidas. Cada lectura va junto a la del papel y se explica de dónde sale la diferencia. Registro con tus propias medidas, sesión en fichero y tabla. `application/circuit_breadboard.py`, `application/circuit_instruments.py`, `application/circuit_notebook.py`, `ui/qml_lab.py`, `ui/qml/Lab*.qml`. Sin migración.
+- Motor: punto de trabajo no lineal con fuentes E, G y H; netlists de una sola línea; régimen permanente más rápido con transistores. **Cambia también en la app de widgets.**
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Diferencias y lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «Laboratorio virtual».
+
 ## 2026-12-22 — Transformar circuitos en QML (UI-12, parcial), en la rama `ui/qml-base`
 
 - El circuito de Resolver redibujado paso a paso, con la regla de cada cambio y preguntas antes de verlo: continua, t = 0⁺, pequeña señal, media banda, fasores, Laplace, Thévenin y Norton, dos puertos y diodos por tramos. Al final, los resultados y el circuito que queda, que se abre en Resolver. Se guarda en SVG. `application/circuit_transform.py`, `ui/qml_transform.py`, `ui/qml/Turn*.qml`. Sin migración.

@@ -11,6 +11,7 @@ PageFlick {
     readonly property var v: turn.view
     readonly property var s: turn.step
     Component.onCompleted: turn.start()
+    Connections { target: nav; function onAsked(route, what) { if (route === "engineering/transform") bench.do(what) } }  // desde un proyecto
     Component.onDestruction: turn.leave()
     Timer {
         id: playing

@@ -14,6 +14,7 @@ from academic_core.application import circuit_desk as D
 from academic_core.application import circuit_examples as X
 from academic_core.application import circuit_files as F
 from academic_core.application.circuit_sketch import read, same_wiring
+from academic_core.domain.circuits.circuits.lectura_respuesta import magnitud
 
 
 @pytest.mark.parametrize("key", X.TITLES)
@@ -188,3 +189,34 @@ def test_bringing_drawings_from_other_programs(app, name, data):  # noqa: F811
     assert sorted(x.kind for x in lines) == ["R", "R", "V"] and same_wiring(F.sketch_of(text).lines(), lines)
     middle = next(n for x in lines if x.kind == "R" for n in x.nodes if sum(n in y.nodes for y in lines if y.kind == "R") == 2)
     assert D.answer(text, f"V({middle})").value == pytest.approx(4)
+
+
+# -- peor caso, alterna con transistores y ficheros de KiCad ------------------------------------------------------
+def test_the_worst_case_looks_at_every_corner():
+    got = D.tolerances("V1 a 0 12\nR1 a b 10k\nR2 b 0 5k", "V(b)", 5)
+    low, high = 12 * 4750 / (10500 + 4750), 12 * 5250 / (9500 + 5250)
+    assert got["low"] == magnitud(low, "V") and got["high"] == magnitud(high, "V") and "las 4 combinaciones" in got["how"] and "Ojo" not in got["how"]
+
+
+def test_a_resonance_inside_the_tolerance_is_noticed():
+    text = "V1 a 0 AC 1\nR1 a b 10\nL1 b c 1m\nC1 c 0 25.330295910584u"          # f0 = 1 kHz
+    got = D.tolerances(text, "I(R1)@1kHz", 10)
+    assert "Ojo" in got["how"] and "L1" in got["how"] and "C1" in got["how"]
+
+
+def test_with_many_parts_only_two_corners():
+    text = "V1 n0 0 10\n" + "\n".join(f"R{k} n{k} n{k + 1} 1k" for k in range(8)) + "\nR9 n8 0 1k"
+    assert "dos combinaciones" in D.tolerances(text, "V(n8)", 5)["how"]
+
+
+def test_bringing_a_kicad_drawing(app):  # noqa: F811
+    from test_circuits_ci7_ola46_kicad import _divisor
+    text, _notes = F.bring(app.engineering, "div.kicad_sch", _divisor().encode())
+    lines = read(text)[0]
+    assert {"V", "R"} <= {x.kind for x in lines} and same_wiring(F.sketch_of(text).lines(), lines)
+    volts = float(lines[[x.kind for x in lines].index("V")].tail.split()[-1])
+    rs = [x for x in lines if x.kind == "R"]
+    middle = next(n for n in rs[0].nodes if n in rs[1].nodes and n != "0")
+    top, low = (next(x for x in rs if ("0" in x.nodes) is g) for g in (False, True))
+    a, b = (D.parse_given(x.tail.split()[0], "") for x in (top, low))
+    assert D.answer(text, f"V({middle})").value == pytest.approx(volts * b / (a + b))
