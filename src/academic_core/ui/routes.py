@@ -263,19 +263,6 @@ def rail_route(key: str) -> Route | None:
     return route
 
 
-def rail_goto() -> list[tuple[str, str]]:
-    """``(etiqueta, ruta)`` del grupo «Ir a» de la paleta, agrupado como la barra lateral."""
-    out = [("Repasar los errores de hoy", "errors")]
-    for _key, label, ids in RAIL:
-        for route_id in ids:
-            if route_id in ("library/subject", "library/year", "practice/exercise"):  # hay que decir cuál
-                continue
-            name = rail_route(route_id).label
-            out.append((f"Ir a {name}" if route_id == ids[0] else f"Ir a {label}: {name}",
-                        route_id))
-    return out
-
-
 def rail_entry(route_id: str) -> tuple[str, str, tuple[str, ...]]:
     """La entrada de la barra lateral que contiene la ruta."""
     return next(entry for entry in RAIL if route_id in entry[2])

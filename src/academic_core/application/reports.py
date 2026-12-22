@@ -92,7 +92,7 @@ class ReportService:
     def circuits(self, project_id: str) -> list[tuple[str, str, str]]:
         """``[(laboratorio, proyecto, nombre)]``"""
         s = self.projects
-        return [(lab, name, c) for lab, name in s.labs_of(project_id) for c in s._names(lab, name)]
+        return [(lab, name, c) for lab, name in s.labs_of(project_id) for c in s.names(lab, name)]
 
     def source(self, project_id: str, report: R.Report) -> Source:
         s = self.projects

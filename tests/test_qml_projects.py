@@ -265,7 +265,7 @@ def test_export_uses_the_chosen_path(qapp, core, board, tmp_path, monkeypatch):
 def test_search_result_opens_the_project(qapp, core, board, pid):
     hit = next(h for h in core.unified_search.search("práctica") if h.kind == "project")
     board.nav.go("home")
-    board.nav.follow(("hit", hit))
+    board.nav.go(hit.ref)
     assert board.nav.current == "projects/summary" and board.nav.projectId == pid
 
 

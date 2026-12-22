@@ -1,10 +1,17 @@
 # Changelog
 
+## 2026-12-22 — Buscar (Ctrl+K) en QML (UI-18, parcial), en la rama `ui/qml-base`
+
+- La búsqueda de la maqueta con datos reales: acciones, secciones, asignaturas, exámenes, proyectos, circuitos, fallos, fechas, profesores, calculadoras del motor y texto de los documentos por página. Cada resultado abre lo suyo, y recuerda lo último abierto. `application/palette.py`, `ui/qml_palette.py`, `ui/qml/Finder.qml`. Sin migración.
+- `tools/ui_compara.py --buscar TEXTO` compara la búsqueda abierta con la de la maqueta.
+- La app de widgets conserva su paleta.
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Diferencias con la maqueta y lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «UI-18: comparación con la maqueta».
+
 ## 2026-12-22 — Ajustes en QML (UI-17, parcial), en la rama `ui/qml-base`
 
 - Apariencia (con densidad compacta y sin animaciones), perfil para portadas e integrantes, con qué empieza un informe, plantilla de entrega, tamaño y tipos del banco de archivos, regla de repaso, búsqueda, atajos, copia de seguridad, exportar e importar ajustes, componentes y diagnóstico. `application/app_settings.py`, `application/components.py`, `ui/qml_settings.py`, `ui/qml/Settings*.qml`. Sin migración.
 - Los informes, los proyectos, el Cuaderno de errores y Practicar usan ya esos valores. Los de fábrica son los de antes.
-- La búsqueda encuentra los archivos de los proyectos y, en la interfaz nueva, recuerda lo último abierto.
+- La búsqueda encuentra los archivos de los proyectos y recuerda lo último abierto (la pantalla, en UI-18).
 - **Cambia también en la app de widgets:** la búsqueda enseña los archivos de los proyectos, que allí aún no se pueden abrir, y «sin animaciones» vale para sus diálogos.
 - Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Diferencias con la maqueta y lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «UI-17: comparación con la maqueta».
 

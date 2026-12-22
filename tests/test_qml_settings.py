@@ -20,7 +20,7 @@ from test_qml_subjects import (  # noqa: E402, F401 - fixtures
 
 from academic_core.application.app_settings import AppSettings  # noqa: E402
 from academic_core.application import components  # noqa: E402
-from academic_core.ui import motion, qml_base, qml_nav, qml_settings, state_store, theme  # noqa: E402
+from academic_core.ui import motion, qml_base, qml_nav, qml_settings, theme  # noqa: E402
 from academic_core.ui.qml_settings import SettingsBridge  # noqa: E402
 
 PARTS = [{"name": "ngspice", "note": "Comprobar", "found": False, "state": "No encontrado"}]
@@ -178,53 +178,6 @@ def test_components_are_looked_up_once(bridge, monkeypatch):
     bridge.load()
     _wait()
     assert len(calls) == 1
-
-
-# -- los recientes de la búsqueda ---------------------------------------------------------------------
-def test_search_recents(qapp, core, monkeypatch):  # noqa: F811
-    nav = qml_nav.Nav(core=core)
-    shown = []
-
-    class Dialog(qml_nav.SearchDialog):
-        def exec(self):
-            shown.append([self.result_list.item(i).text() for i in range(self.result_list.count())])
-            self.result_list.setCurrentRow(0)
-            self.search_box.setText(self.wanted)
-            return True
-    monkeypatch.setattr(qml_nav, "SearchDialog", Dialog)
-    for Dialog.wanted in ("Senyals i", "Laboratorios: Física"):
-        qml_nav.open_search(nav)
-    assert nav.current == "learn/physics" and not any(t.startswith("Reciente") for t in shown[0])
-    Dialog.wanted = ""  # el primero, que es el último abierto
-    nav.go("home")
-    qml_nav.open_search(nav)
-    assert [t for t in shown[-1] if t.startswith("Reciente")] == ["Reciente · Física", "Reciente · Senyals i Sistemes"]
-    assert nav.current == "learn/physics"
-    bridge = SettingsBridge(nav)
-    assert bridge.hasRecents
-    bridge.setFlag("recents", False)
-    assert not bridge.hasRecents
-    Dialog.wanted = "Senyals i"
-    qml_nav.open_search(nav)
-    assert state_store.search_recents() == []
-    state_store.shell_settings().setValue(state_store.SEARCH_RECENTS_KEY, '[1, {"kind": "route"}, {"kind": 1, "ref": "a", "label": "b"}]')
-    assert state_store.search_recents() == []
-
-
-def test_a_project_file_opens_from_the_search(screen, core, tmp_path):  # noqa: F811
-    pid = core.projects.create("Mi proyecto", SID).stable_id
-    path = tmp_path / "osciloscopi.csv"
-    path.write_text("t,v\n0,1\n")
-    fid = core.projects.add_file(pid, path)
-    widget, nav = screen("home")
-    hit, = [h for h in core.unified_search.search("oscilo") if h.kind == "project_file"]
-    nav.follow(("hit", hit))
-    QTest.qWait(100)
-    assert nav.current == "projects/files" and nav.projectId == pid
-    opened = [i.property("opened") for i in _items(_page(widget)) if i.metaObject().className().startswith("ProjectFiles")]
-    assert opened == [fid]
-    qml_nav.remember_search(("hit", hit))
-    assert state_store.search_recents()[0]["ref"] == f"{pid}|{fid}"
 
 
 def test_home_does_not_remind_if_told_not_to(core, monkeypatch):  # noqa: F811

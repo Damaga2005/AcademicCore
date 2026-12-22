@@ -208,7 +208,6 @@ def test_a_failing_store_shows_an_error(book, core, monkeypatch):
 def test_route_and_palette(screen):
     widget, nav = screen("errors")
     assert [s["label"] for s in nav.sections][3] == "Cuaderno de errores" and nav.title == "Cuaderno de errores"
-    assert ("Repasar los errores de hoy", "errors") in routes.rail_goto()
     assert _named(widget, "empty")
 
 

@@ -217,7 +217,7 @@ Tokens de la maqueta (de su CSS) que la base QML tiene que reproducir: fondo `#F
 | UI-23 | Gráficas en QML | Todas las de la maqueta (forma de onda con cursores, Bode, Nyquist, lugar de raíces, órbitas, cronogramas, espectros, 3D) con Qt Graphs o dibujadas con `Shape`/`Canvas`; mismas funciones que `ui/plot.py` (cursores, medidas, zoom) | Hecho, dibujado con `Canvas`: forma de onda con cursores, Bode, Nyquist, lugar de raíces y órbitas (`AcPlot`), cronogramas (`AcTiming`), espectros (tallos en `AcPlot` y `AcSpectrogram`) y 3D (`AcScene3D`); zoom, pan, lectura, exportar y tabla de datos (T) en `AcPlot`; `tests/test_qml_charts.py`, `tests/test_qml_plot.py`. La geometría sale de `layout_plot`, `layout_waveform` y `PlotView3D.geometria`, compartidas con la app de widgets. Esquemas y diagramas de puertas o estados no son gráficas (UI-24 y pantallas). Probadas en ventana real (Windows, Direct3D 11) y comparadas a ojo con la maqueta: rejilla, ejes, órbita y cronograma ajustados. Como en la maqueta: leyenda bajo la gráfica (con la muestra del trazo), coma decimal de la región y unidad en cada marca si el eje la declara, y entradas y salidas del cronograma en dos colores con su rótulo (la pantalla indica cuáles son las entradas, `inputs`). La comparación por capturas se hace con cada pantalla; las usa Aeroespacial (UI-13) |
 | UI-24 | Editor de esquemas en QML | El editor de Circuitos (dibujar, mover, cables, nombres de nodo, pulsar un nodo o componente) en QML; hasta entonces sigue el de widgets | Falta |
 | UI-25 | Informes a PDF | Decidir cómo se genera el PDF paginado del informe sin navegador (p. ej. `QPdfWriter`/`QPainter` con la maquetación hecha en el dominio) y que la vista previa QML y el PDF salgan iguales; comprobarlo con las pruebas de PDF de la maqueta (índice, números de página, cortes) | Decisión abierta |
-| UI-26 | Pruebas | Pruebas de cada pantalla (pytest-qt / Qt Quick Test) y comparación de capturas con la maqueta (ver «Fidelidad medible») | Parcial: `tools/ui_compara.py <ruta> <ruta de la maqueta>` deja juntas las dos capturas (1440×900 y 800×900, claro) para mirarlas; no decide si son iguales. Usada con UI-7, UI-4, UI-3 (la semana), UI-14 (la lista y Circuitos), UI-15 (el informe), UI-16, UI-5 (la portada y una asignatura), UI-2, UI-6 y UI-17 |
+| UI-26 | Pruebas | Pruebas de cada pantalla (pytest-qt / Qt Quick Test) y comparación de capturas con la maqueta (ver «Fidelidad medible») | Parcial: `tools/ui_compara.py <ruta> <ruta de la maqueta>` deja juntas las dos capturas (1440×900 y 800×900, claro) para mirarlas; no decide si son iguales. Usada con UI-7, UI-4, UI-3 (la semana), UI-14 (la lista y Circuitos), UI-15 (el informe), UI-16, UI-5 (la portada y una asignatura), UI-2, UI-6, UI-17 y UI-18 (con `--buscar`) |
 | UI-27 | Accesibilidad y teclado | Orden de foco, atajos (Ctrl+K, Esc, flechas), nombres accesibles, contraste en claro y oscuro, escalado de Windows (100 %–200 %) | Falta |
 | UI-28 | Instalador | Incluir los módulos de Qt Quick, los ficheros QML y las fuentes en el `.spec` de PyInstaller y el instalador NSIS; medir tamaño y tiempo de arranque antes y después | Falta |
 
@@ -244,7 +244,7 @@ Estados: **Falta** (no hay pantalla), **Parcial** (hay pantalla pero falta parte
 | UI-15 | Informes y exportación: informe de práctica con diseños (4 + en blanco + propios), personalizar diseño, secciones, vista previa paginada, «Lo que piden», «Preparar la sesión»; paso a paso; netlist y materiales (`reports`) | QML: `Report*.qml` + `ui/qml_reports.py` y `ui/report_pages.py` (páginas A4) sobre `application/reports.py`, `application/report_html.py`, `domain/reports.py`, `domain/report_document.py` y `domain/statement.py` (migración 039); `tests/test_reports.py`, `tests/test_qml_reports.py`. App de widgets: `ui/informe_pdf.py`, `ui/outputs.py`, `ui/exporta_pasos.py` | Parcial | Ver «UI-15: comparación con la maqueta» | NX-7, NX-11, NX-12 |
 | UI-16 | Cuaderno de errores (`errors`) | `ui/qml/Error*.qml`, `ui/qml_errors.py`, `application/error_notebook.py` | Parcial | Tipos de error más finos (ver «UI-16: comparación con la maqueta») | NX-5, NX-10 |
 | UI-17 | Ajustes (`settings`) | App de widgets: pestaña de ajustes en `ui/main_window.py`. QML: `ui/qml/Settings*.qml`, `ui/qml_settings.py`, `application/app_settings.py`; `tests/test_app_settings.py`, `tests/test_qml_settings.py` | Parcial | Recuperar una copia de seguridad desde la pantalla (ver «UI-17: comparación con la maqueta») | NX-10 |
-| UI-18 | Buscar (Ctrl+K) | `ui/search.py` (paleta con rutas y búsqueda de contenido) | Por comparar | Comparar recientes, acciones y teclado con la maqueta | NX- (sección app) |
+| UI-18 | Buscar (Ctrl+K) | App de widgets: `ui/search.py`. QML: `ui/qml/Finder.qml`, `ui/qml_palette.py`, `application/palette.py`; `tests/test_palette.py`, `tests/test_qml_palette.py` | Parcial | Circuitos típicos y secciones de los laboratorios que aún no están en QML (ver «UI-18: comparación con la maqueta») | NX-1 |
 | UI-19 | Rutas antiguas de asignatura (`subject/summary…`) y `documents` sin título | — | No se construyen | Son restos de la maqueta; las sustituye UI-4 | — |
 
 Resumen de UI-1 a UI-19: 19 pantallas o grupos; Falta 0, Parcial 13, Otra forma 3, Por comparar 2, no se construye 1.
@@ -409,7 +409,7 @@ Lo que falta:
 - Los fallos de Circuitos y Lógica digital anteriores a la migración 040 no se enseñan, porque no consta la respuesta; se dice cuántos ejercicios son.
 - Los circuitos digitales se rehacen en Lógica digital, guardando y abriendo el ejercicio. Las preguntas del banco que se contestan con un circuito, en Sesiones.
 - Rehacer no cambia el Dominio ni el plan.
-- Inicio avisa de los errores que tocan hoy (UI-2). La paleta lleva a «Repasar los errores de hoy», pero no busca dentro de los fallos.
+- Inicio avisa de los errores que tocan hoy (UI-2). La búsqueda (UI-18) encuentra cada fallo por su enunciado, tipo y concepto.
 - La exportación académica no incluye el cuaderno; la copia de seguridad sí.
 
 #### UI-5: comparación con la maqueta (2026-12-22)
@@ -519,7 +519,7 @@ Qué cambia cada ajuste:
 - Informes: con qué diseño, idioma, portada, índice y fecha empieza uno nuevo. Elegir un diseño pone su idioma.
 - Proyectos: la plantilla de entrega (la misma que se edita en Checklist), tablero o lista, y el tamaño y los tipos que acepta el banco de archivos. Los archivos que ya estaban se quedan.
 - Repaso: la regla del cuaderno de errores y los días de Practicar. Como las fechas salen siempre del historial, cambiar la regla mueve también lo que estaba a medias. Los números de fábrica no están validados con alumnos.
-- Búsqueda: la paleta enseña lo último abierto desde ella (asignaturas, proyectos, archivos y pantallas) y encuentra proyectos y sus archivos por nombre, pie y etiquetas.
+- Búsqueda: si recuerda lo último abierto desde ella y si encuentra proyectos, circuitos y archivos de proyecto (UI-18).
 - Copia de seguridad: la que ya sabía hacer el motor, base de datos y archivos en un .zip que se comprueba al terminar.
 - Componentes: se buscan al entrar, una vez por sesión.
 
@@ -538,6 +538,32 @@ Lo que falta:
 - Al importar asignaturas valen las reglas de `application/academic_io.py`: una asignatura cuyo cuatrimestre no exista aquí no entra, y se dice.
 - Hay pocas animaciones que quitar: el color de los botones, los interruptores y la aparición de los diálogos de la app de widgets.
 - La app todavía arranca con las pantallas de widgets, que conservan su propia pestaña de Ajustes.
+
+#### UI-18: comparación con la maqueta
+
+Comparado a ojo con `tools/ui_compara.py home home --buscar filtro` (1440×900 y 800×900, claro) y mirado en la app en oscuro y a 480 px en alto contraste. A 1440 se comprueban la caja de la maqueta (±3 px) y el alto que su regla da a las filas; a 1440, 800 y 480 px, en claro, oscuro y alto contraste, que nada se sale. Todo en Linux sin pantalla, no en Windows.
+
+Qué encuentra, leído al abrirla: secciones (las de una asignatura o un proyecto, solo si hay uno abierto), asignaturas, exámenes y archivos de la Biblioteca, proyectos con sus tareas, circuitos y archivos, fallos del cuaderno, actividades e hitos, profesores y enlaces, y las calculadoras registradas en el motor. Con dos letras o más, también dentro de los documentos, con la página. Tienen que estar todas las palabras; no cuentan acentos ni mayúsculas. Van primero las que empiezan por lo escrito, con 6 por grupo (8 calculadoras).
+
+Diferencias a propósito:
+
+- Las filas son más altas y sin mayúscula en cada palabra. En la maqueta, `.nxpr` se define dos veces y las etiquetas de prioridad de Proyectos pisan estas filas; aquí se sigue la regla de la búsqueda.
+- Se añaden los grupos «Calendario» y «Profesores y enlaces», que la búsqueda de la app ya encontraba.
+- Una asignatura abre siempre su ficha; en la maqueta, casi todas llevan a la Biblioteca.
+- Las tareas y archivos de un proyecto y las secciones tienen que coincidir por sí mismas: el nombre del proyecto solo no las saca.
+- «Importar el calendario académico» abre la configuración del Calendario. Se añade importar de Atenea.
+- Lo que se borra desaparece de los recientes. Se guardan 6 y se enseñan 5.
+
+Lo que falta:
+
+- «Circuito nuevo en blanco» y los circuitos típicos: el laboratorio de circuitos no está en QML.
+- Elegir una calculadora lleva a la sección Calculadoras, sin abrir esa en concreto: la pantalla tampoco está en QML. Igual con las demás secciones de laboratorio sin pasar, que avisan de ello.
+- Las secciones de dentro de los laboratorios, salvo las cuatro de Aeroespacial.
+- Un circuito abre la pestaña Circuitos de su proyecto. Los circuitos sin proyecto no salen.
+- Dentro de los documentos se busca la frase tal cual para dar la página; los PDF escaneados no llevan texto. Los documentos que no son de ninguna asignatura y las notas personales no salen: no tienen pantalla en QML.
+- Con otro diálogo abierto, Ctrl+K no hace nada.
+- No se ha medido con una biblioteca grande. Con los datos de ejemplo tarda unos 0,1 s en abrir y 0,05 s por letra.
+- La app de widgets conserva su paleta de antes.
 
 **Dónde está la maqueta:** `docs/ux/maqueta/proto.html` (un solo fichero; se abre con doble clic en Chrome o Edge). Es una foto del 2026-12-07: si la maqueta cambia, hay que volver a subirla. Aun así, cada punto de este documento tiene que entenderse sin abrirla; si un punto solo se entiende mirando la maqueta, hay que completarlo aquí.
 
@@ -1228,7 +1254,7 @@ Pantallas del rediseño:
 
 | Id | Tipo | Punto | Estado |
 |---|---|---|---|
-| NX-1 | Existe · falta conectarlo | Buscar (Ctrl+K): indexar todo lo que la maqueta encuentra | pendiente |
+| NX-1 | Existe · falta conectarlo | Buscar (Ctrl+K): indexar todo lo que la maqueta encuentra | parcial: hecho en QML salvo circuitos típicos y secciones de laboratorios sin pasar |
 | NX-2 | Falta | Proyectos: una vista que junte el proyecto de asignatura y el de Circuitos | parcial: vista única hecha; «Guardar en el proyecto» no |
 | NX-3 | Fallo del motor | Informe de práctica: textos ilegibles en Netlist y Pasos de transformación | pendiente |
 | NX-4 | Validar | Informe en LaTeX: ¿compila con ∠, ₀ y ⁻? | pendiente |
@@ -1246,7 +1272,7 @@ Pantallas del rediseño:
 - **Tipo:** Existe · falta conectarlo
 - **Qué hay que hacer:** La paleta de la maqueta encuentra secciones de todos los laboratorios, asignaturas, exámenes de la Biblioteca, proyectos y sus circuitos, el cuaderno de errores, los 11 circuitos típicos, las 210 calculadoras y acciones. UnifiedSearchService.search solo busca asignaturas, profesores, tareas, hitos, notas, enlaces y documentos (texto completo). La etiqueta «proyecto» existe en KIND_LABEL, pero ningún proyecto entra en los resultados; «entrega» tampoco. El «Ir a» sale de la tabla de rutas (20 rutas): no llega a las subpestañas de los laboratorios. Hace falta un indexador por fuente en la capa de aplicación (proyectos, circuitos, calculadoras por id y título, apartados de examen, errores), rutas de las subpestañas y la lista de comandos (§6.6). Debe seguir siendo un solo buscador, sin acentos ni mayúsculas, y con un mínimo de 2 caracteres.
 - **Evidencia / dónde:** application/search.py:91 (UnifiedSearchService.search) · ui/search.py KIND_LABEL · ui/routes.py:34-53
-- **Estado:** pendiente
+- **Estado:** parcial. Hecho en QML (UI-18): `application/palette.py`, `ui/qml_palette.py`. Falta: circuitos típicos y las secciones de dentro de los laboratorios que no están en QML.
 
 #### NX-2 · Proyectos: una vista que junte el proyecto de asignatura y el de Circuitos
 

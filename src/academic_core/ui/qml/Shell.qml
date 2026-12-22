@@ -14,6 +14,7 @@ Rectangle {
     Shortcut { sequences: [StandardKey.Forward]; onActivated: nav.forward() }
 
     AcToast { id: toast; objectName: "toast" }
+    Finder {}
     Connections { target: nav; function onMessage(text) { toast.show(text) } }
 
     component RailItem: AbstractButton {

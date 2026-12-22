@@ -70,7 +70,7 @@ def push_recent_route(route_id: str, label: str, at: str | None = None,
 
 
 def search_recents(settings: QSettings | None = None) -> list[dict]:
-    """``[{"kind": …, "ref": …, "label": …}]`` elegidos en la paleta, el último primero."""
+    """``[{"kind": grupo, "ref": clave de Nav, "label": …}]`` elegidos en la paleta, el último primero."""
     try:
         items = json.loads(str((settings or shell_settings()).value(SEARCH_RECENTS_KEY, "[]")))
     except (TypeError, ValueError):

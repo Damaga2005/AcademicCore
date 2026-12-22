@@ -11,6 +11,7 @@ PageFlick {
 
     Component.onCompleted: { agenda.refresh(); const tab = agenda.takeSetup(); if (tab >= 0) setup.start(tab) }
     AcToast { id: toast }
+    Connections { target: nav; function onAsked(where, what) { if (where !== "calendar") return; if (what === "setup") setup.start(0); else if (what === "ics") setup.start(2); else agenda.showDay(what) } }
     Connections { target: agenda; function onSaid(text) { toast.show(text) } }
 
     GridLayout {

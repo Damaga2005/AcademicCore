@@ -77,6 +77,11 @@ class ReportsBridge(DataBridge):
         self._pending = ""         # ruta que espera confirmación para sobrescribir
         self._timer = QTimer(self, singleShot=True, interval=WAIT_MS)
         self._timer.timeout.connect(self.flush)
+        nav.asked.connect(self._asked)
+
+    def _asked(self, where: str, what: str) -> None:
+        if where == "reports":
+            self.setKind(int(what))
 
     @property
     def service(self) -> rp.ReportService:

@@ -87,6 +87,11 @@ def test_keyboard_navigates_and_opens_search(shell):
     QTest.keyClick(widget, Qt.Key_Return)
     assert nav.current == "labs"
     QTest.keyClick(widget, Qt.Key_K, Qt.ControlModifier)
+    QTest.qWait(200)
+    QTest.keyClick(widget, Qt.Key_Left, Qt.AltModifier)
+    assert nav.current == "labs"  # con la búsqueda abierta no se navega por detrás
+    QTest.keyClick(widget, Qt.Key_Escape)
+    QTest.qWait(200)
     QTest.keyClick(widget, Qt.Key_Left, Qt.AltModifier)
     assert opened and nav.current == "home"
 
@@ -114,40 +119,20 @@ def test_subject_and_course_come_from_the_app(qapp, core):
     assert [c["text"] for c in nav.crumbs] == ["Asignaturas", "Circuitos I", "Resumen"]
 
 
-def test_unknown_subject_and_result_without_destination_only_warn(qapp, core):
+def test_unknown_subject_or_project_only_warn(qapp, core):
     nav = qml_nav.Nav(core=core)
     said = []
     nav.message.connect(said.append)
     assert not nav.openSubject("subject:no-existe")
-    nav.follow(("hit", type("Hit", (), {"ref": "", "kind": "note"})()))
-    nav.follow(None)
-    assert nav.current == "home" and len(said) == 2 and "nota" in said[1]
+    nav.go("project:no-existe|files|3")
+    assert nav.current == "home" and len(said) == 2
 
 
-def test_palette_selection_navigates(qapp, core):
-    nav = qml_nav.Nav(core=core)
-    dialog = qml_nav.SearchDialog(core, goto=routes.rail_goto())
-    dialog.search_box.setText("Laboratorios: Física")
-    dialog.refresh()
-    nav.follow(dialog.selection())
-    assert nav.current == "learn/physics"
-    dialog.search_box.setText("Circuitos I")
-    dialog.refresh()
-    hit = next(row for row, (kind, _v) in enumerate(dialog._rows) if kind == "hit")
-    dialog.result_list.setCurrentRow(hit)
-    nav.follow(dialog.selection())
-    assert nav.current == "learn/subject/summary" and nav.subjectName == "Circuitos I"
-
-
-def test_ctrl_k_opens_the_palette_and_block_shows(qapp, core, monkeypatch):
-    opened = []
-    monkeypatch.setattr(qml_nav, "open_search", lambda nav, parent=None: opened.append(nav))
+def test_subject_has_its_own_tabs(qapp, core):
     nav = qml_nav.Nav(core=core)
     widget = qml_nav.create_shell(nav)
     widget.resize(1440, 900)
     widget.show()
-    nav.searchRequested.emit()
-    assert opened == [nav]
     nav.openSubject("subject:c1")
     QTest.qWait(50)
     assert nav.sections == []  # la ficha lleva sus pestañas dentro, como la maqueta

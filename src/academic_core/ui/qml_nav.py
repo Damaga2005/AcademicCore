@@ -9,9 +9,7 @@ from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from PySide6.QtQuickWidgets import QQuickWidget
 
 from academic_core.application import home
-from academic_core.application.app_settings import AppSettings
 from academic_core.application.projects import CLOSED
-from academic_core.application.search import UnifiedHit
 
 from . import qml_base, routes, state_store
 from .qml_coverage import CoverageBridge
@@ -26,11 +24,11 @@ from .qml_home import HomeBridge
 from .qml_orbit import OrbitBridge
 from .qml_mastery import DailyPlanBridge, MasteryBridge
 from .qml_mocks import MocksBridge
+from .qml_palette import PaletteBridge
 from .qml_projects import Pictures, ProjectsBridge
 from .qml_reports import ReportPictures, ReportsBridge
 from .qml_settings import SettingsBridge
 from .qml_subjects import CourseBridge, PlanBridge
-from .search import SearchDialog, kind_label
 
 #: trazos de los iconos de la barra lateral, tomados de la maqueta
 ICONS = {
@@ -52,7 +50,9 @@ class Nav(QObject):
     searchRequested = Signal()
     message = Signal(str)
     fileRequested = Signal(int, int)  # abrir un archivo del proyecto por una página
-    libraryFileRequested = Signal(str)  # abrir un archivo de la Biblioteca
+    libraryFileRequested = Signal(str, int)  # abrir un archivo de la Biblioteca por una página (0: donde se dejó)
+    asked = Signal(str, str)  # algo que hacer en la pantalla que se acaba de abrir
+    mistakeRequested = Signal(str)
     mockRequested = Signal(int)  # empezar un simulacro de esos minutos con el examen abierto
     exerciseRequested = Signal(str)
     topicRequested = Signal(str, str, str)  # asignatura, tema y concepto en Ejercicios
@@ -109,6 +109,10 @@ class Nav(QObject):
     @Property(str, notify=changed)
     def projectId(self) -> str:
         return self._project_id
+
+    @Property(str, notify=changed)
+    def projectName(self) -> str:
+        return self._project
 
     @Property(str, notify=changed)
     def title(self) -> str:
@@ -182,7 +186,7 @@ class Nav(QObject):
         return out
 
     def _open_shelf(self, key: str) -> None:
-        subject_id, _bar, resource_id = key.partition("|")
+        subject_id, resource_id, page = (*key.split("|"), "", "")[:3]
         if self.core is None or self.core.academic.get_subject(subject_id) is None:
             self.message.emit("Esa asignatura ya no existe")
             return
@@ -194,7 +198,7 @@ class Nav(QObject):
         else:
             self.go("library/subject")
         if resource_id:
-            self.libraryFileRequested.emit(resource_id)
+            self.libraryFileRequested.emit(resource_id, int(page or 0))
 
     def _project_sections(self) -> list[dict]:
         """«Todos» y los proyectos vivos, por su nombre corto."""
@@ -225,11 +229,33 @@ class Nav(QObject):
 
     @Slot(str)
     def go(self, key: str) -> None:
-        if key.startswith("project:"):
-            self.openProject(key)
+        if key.startswith("project:"):  # con «|pestaña» y, en archivos, «|archivo»
+            project_id, tab, file_id = (*key.split("|"), "", "")[:3]
+            if self.openProject(project_id) and tab:
+                self.go(f"projects/{tab}")
+                if file_id:
+                    self.fileRequested.emit(int(file_id), 0)
             return
         if key.startswith("subject:"):
-            self.openSubject(key)
+            subject_id, _bar, tab = key.partition("|")
+            if self.openSubject(subject_id) and tab:
+                self.go(f"learn/subject/{tab}")
+            return
+        if key.startswith("do:"):
+            route_id, _bar, what = key[len("do:"):].partition("|")
+            self.go(route_id)
+            self.asked.emit(route_id, what)
+            return
+        if key.startswith("day:"):
+            self.go("calendar")
+            self.asked.emit("calendar", key[len("day:"):])
+            return
+        if key.startswith("mistake:"):
+            self.go("errors")
+            self.mistakeRequested.emit(key[len("mistake:"):])
+            return
+        if key.startswith("calculator:"):  # la calculadora elegida la abrirá su pantalla (UI-12)
+            self.go("engineering/calculators")
             return
         if key.startswith("exercise:"):
             self.exerciseRequested.emit(key[len("exercise:"):])
@@ -312,27 +338,6 @@ class Nav(QObject):
             self._project = self.core.projects.details(found.stable_id).short or found.title
         self.changed.emit()
 
-    def follow(self, picked) -> None:
-        """Lleva a lo elegido en la paleta (``SearchDialog.selection()``)."""
-        if picked is None:
-            return
-        kind, value = picked
-        if kind == "route":
-            self.go(value)
-        elif kind == "command":
-            value()
-        elif value.kind == "project":
-            self.openProject(value.ref)
-        elif value.kind == "project_file":
-            project_id, _bar, file_id = value.ref.partition("|")
-            if self.openProject(project_id):
-                self.go("projects/files")
-                self.fileRequested.emit(int(file_id), 0)
-        elif value.ref:
-            self.openSubject(value.ref)
-        else:
-            self.message.emit(f"Aún no hay destino para resultados de tipo {kind_label(value.kind)}")
-
     @Slot()
     def back(self) -> None:
         if self._history.back() is not None:
@@ -342,28 +347,6 @@ class Nav(QObject):
     def forward(self) -> None:
         if self._history.forward() is not None:
             self.changed.emit()
-
-
-def open_search(nav: Nav, parent=None) -> None:
-    """La paleta Ctrl+K de siempre (``ui/search.py``), con las rutas de la barra lateral."""
-    remember = AppSettings(nav.core.personal).get("recents")
-    recents = [(r["label"], ("route", r["ref"]) if r["kind"] == "route" else ("hit", UnifiedHit(r["kind"], r["ref"], r["label"])))
-               for r in state_store.search_recents()] if remember else []
-    dialog = SearchDialog(nav.core, parent, goto=routes.rail_goto(), recents=recents)
-    if dialog.exec():
-        picked = dialog.selection()
-        if remember and picked is not None:
-            remember_search(picked)
-        nav.follow(picked)
-
-
-def remember_search(picked) -> None:
-    """Lo elegido en la paleta, para la próxima vez; solo lo que se puede volver a abrir."""
-    kind, value = picked
-    if kind == "route" and (route := routes.rail_route(value)):
-        state_store.push_search_recent("route", value, route.label)
-    elif kind == "hit" and value.ref and value.kind in ("subject", "project", "project_file"):
-        state_store.push_search_recent(value.kind, value.ref, value.title)
 
 
 def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
@@ -398,7 +381,8 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
                          ("mastery", MasteryBridge)):
         widget.rootContext().setContextProperty(name, bridge(nav, widget))
     widget.rootContext().setContextProperty("settings", SettingsBridge(nav, widget))
-    if nav.core is not None:
-        nav.searchRequested.connect(lambda: open_search(nav, widget))
+    finder = PaletteBridge(nav, widget)
+    widget.rootContext().setContextProperty("finder", finder)
+    nav.searchRequested.connect(finder.toggle)
     widget.setSource(QUrl.fromLocalFile(str(qml_base.QML_DIR / "Shell.qml")))
     return widget

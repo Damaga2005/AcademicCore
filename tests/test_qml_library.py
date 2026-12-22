@@ -19,7 +19,7 @@ from test_qml_subjects import (  # noqa: E402, F401 - fixtures
 )
 
 from academic_core.domain import library as L  # noqa: E402
-from academic_core.ui import qml_library, qml_nav, routes  # noqa: E402
+from academic_core.ui import qml_library, qml_nav  # noqa: E402
 from academic_core.ui.qml_library import LibraryBridge, LibraryPictures, clock, marked  # noqa: E402
 
 LONG = "Un_nombre_de_archivo_larguísimo_sin_un_solo_espacio_que_no_cabe_en_ninguna_columna_estrecha_ni_de_lejos y luego más palabras"
@@ -76,12 +76,6 @@ def test_sections_and_crumbs(shelf):
     nav.message.connect(said.append)
     nav.go("library:subject:no-existe")
     assert said and nav.current == "library/year"
-
-
-def test_the_palette_does_not_offer_places_that_need_a_choice():
-    offered = [i for _n, i in routes.rail_goto()]
-    assert "learn/library" in offered and "library/saved" in offered
-    assert not {"library/subject", "library/year"} & set(offered)
 
 
 # -- portada y cursos ---------------------------------------------------------------------------------

@@ -229,6 +229,12 @@ class CalendarBridge(DataBridge):
     def openDay(self, iso: str) -> None:
         self._go(date.fromisoformat(iso))
 
+    @Slot(str)
+    def showDay(self, iso: str) -> None:
+        """Solo ese día, venga de la vista que venga."""
+        self._view = "day"
+        self._go(date.fromisoformat(iso))
+
     def _go(self, day: date) -> None:
         self._day, self._mini = day, day.replace(day=1)
         self.refresh()

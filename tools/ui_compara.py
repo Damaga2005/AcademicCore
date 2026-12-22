@@ -37,11 +37,16 @@ def find_chrome() -> str | None:
         (str(p) for p in places if p.is_file()), None)
 
 
-def shoot_mockup(chrome: str, route: str, width: int, height: int, out: Path, profile: str) -> None:
+def shoot_mockup(chrome: str, route: str, width: int, height: int, out: Path, profile: str, searching: str = "") -> None:
     root = ["--no-sandbox"] if hasattr(os, "geteuid") and os.geteuid() == 0 else []
     url = (ROOT / "docs/ux/maqueta/proto.html").as_uri() + f"#{route}"
+    if searching:  # la maqueta la abre con una función; se hace en una copia
+        page = profile + "-paleta.html"
+        Path(page).write_text((ROOT / "docs/ux/maqueta/proto.html").read_text(encoding="utf-8")
+                              + f"<script>setTimeout(()=>{{nxPalOpen();const i=document.getElementById('nxpq');i.value={json.dumps(searching.strip())};i.oninput()}},300)</script>", encoding="utf-8")
+        url = Path(page).as_uri() + f"#{route}"
     subprocess.run([chrome, "--headless", *root, "--hide-scrollbars", f"--user-data-dir={profile}",
-                    f"--window-size={width},{height}", f"--screenshot={out}", url],
+                    f"--window-size={width},{height}", *(["--virtual-time-budget=2000"] if searching else []), f"--screenshot={out}", url],
                    check=True, timeout=60, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
@@ -405,6 +410,7 @@ def main() -> int:
     parser.add_argument("mockup", help="ruta de la maqueta, p. ej. eng")
     parser.add_argument("--out", type=Path, default=Path("capturas"))
     parser.add_argument("--chrome", default=find_chrome())
+    parser.add_argument("--buscar", default="", help="abre la búsqueda (Ctrl+K) con este texto; « » para dejarla vacía")
     args = parser.parse_args()
     if not args.chrome:
         parser.error("no encuentro Chrome ni Edge; indica --chrome")
@@ -423,9 +429,9 @@ def main() -> int:
             parser.error(f"la app no tiene la ruta {args.route}")
         core = sample_app()
         for width, height in SIZES:
-            name = f"{args.route.replace('/', '-')}_{width}"
+            name = f"{args.route.replace('/', '-')}{'_buscar' if args.buscar else ''}_{width}"
             mock_file = args.out.resolve() / f"{name}_maqueta.png"
-            shoot_mockup(args.chrome, args.mockup, width, height, mock_file, str(Path(tmp) / "chrome"))
+            shoot_mockup(args.chrome, args.mockup, width, height, mock_file, str(Path(tmp) / "chrome"), args.buscar)
             nav = qml_nav.Nav(core=core)
             widget = qml_nav.create_shell(nav)
             widget.resize(width, height)
@@ -440,6 +446,10 @@ def main() -> int:
             nav.practice_subject = "subject:senyals-i-sistemes"
             nav.go("library:subject:senyals-i-sistemes" if args.route == "library/subject" else args.route)
             QTest.qWait(200)
+            if args.buscar:
+                nav.searchRequested.emit()
+                QTest.qWait(300)
+                QTest.keyClicks(widget, args.buscar.strip())
             QThreadPool.globalInstance().waitForDone(30000)
             QTest.qWait(300)
             app_image = widget.grab().toImage()

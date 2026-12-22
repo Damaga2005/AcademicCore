@@ -102,6 +102,7 @@ class Tokens:
     card_x: int = 20
     card_y: int = 18
     row_cut: int = 0
+    scrim: str = "#47141719"  # detrás de la búsqueda, como la maqueta
 
 
 LIGHT = Tokens(

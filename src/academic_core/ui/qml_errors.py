@@ -46,6 +46,19 @@ class ErrorsBridge(DataBridge):
         self._old = 0
         self._covered = False
         self._extra: dict = {}  # lo del fallo elegido que cuesta calcular
+        nav.asked.connect(self._asked)
+        nav.mistakeRequested.connect(self.showMistake)
+
+    def _asked(self, where: str, _what: str) -> None:
+        if where == "errors":
+            self.reviewToday()
+
+    @Slot(str)
+    def showMistake(self, key: str) -> None:
+        """Uno concreto, desde la búsqueda."""
+        self._filter(_state="all", _subject="", _type="")
+        if any(m.key == key for m in self._all):
+            self.open(key)
 
     @property
     def service(self) -> EN.ErrorNotebookService:

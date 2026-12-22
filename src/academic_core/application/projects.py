@@ -126,7 +126,7 @@ class ProjectService:
         for p in self.all():
             mine = labs.get(p.stable_id, [])
             out.append(Card(p, self.repo.details(p.stable_id), due.get(p.stable_id),
-                            sum(len(self._names(*x)) for x in mine),
+                            sum(len(self.names(*x)) for x in mine),
                             Counter(kind for x in mine for kind in self._item_kinds(*x))))
         return out
 
@@ -384,7 +384,7 @@ class ProjectService:
     def unlink_lab(self, lab: str, name: str) -> None:
         self.repo.unlink_lab(lab, name)
 
-    def _names(self, lab: str, name: str) -> list[str]:
+    def names(self, lab: str, name: str) -> list[str]:
         return self.engineering.repo.circuits_of(name) if lab == "circuits" else self.digital.disenos(name)
 
     def _item_kinds(self, lab: str, name: str) -> list[str]:
@@ -393,7 +393,7 @@ class ProjectService:
 
     def circuits(self, project_id: str) -> list[Circuit]:
         return [self._circuit(lab, project, name) for lab, project in self.labs_of(project_id)
-                for name in self._names(lab, project)]
+                for name in self.names(lab, project)]
 
     def _circuit(self, lab: str, project: str, name: str) -> Circuit:
         if lab == "circuits":

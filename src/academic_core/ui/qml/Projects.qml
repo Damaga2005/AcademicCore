@@ -12,6 +12,7 @@ PageFlick {
     Component.onCompleted: board.load()
 
     AcToast { id: toast }
+    Connections { target: nav; function onAsked(where, what) { if (where === "projects" && board.subjects.length > 0) root.start() } }
     Connections { target: board; function onSaid(text) { toast.show(text) } }
 
     function start() {

@@ -104,7 +104,7 @@ class LibraryBridge(DataBridge):
         self._reset_viewer()
         self._pdf_of: tuple = ("", None)
         nav.changed.connect(self._follow)
-        nav.libraryFileRequested.connect(lambda rid: self.open(self.nav.shelfId, rid))
+        nav.libraryFileRequested.connect(lambda rid, page: self.open(self.nav.shelfId, rid, page))
         nav.mockRequested.connect(self._mock)
 
     @property
