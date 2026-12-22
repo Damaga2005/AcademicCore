@@ -43,9 +43,13 @@ _MU = (r"\mu_{0}", MU_0)
 from academic_core.domain.circuits.physics.graficas import grafica_xy as _grafica_xy, muestrear as _muestrear, serie_xy as _serie_xy
 def llei_faraday_camp_induit_no_conservatiu(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Ley de Faraday-Lenz y campo eléctrico inducido no conservativo (Tipler §§28.2, 28.3)."""
-    R_regio = num(entrada, "R_regio")
-    db_dt = num(entrada, "dB_dt")
-    r = num(entrada, "r")
+    # Los diámetros y el solenoide se admiten tal como los da un enunciado
+    R_regio = num(entrada, "diametro_region_m") / 2.0 if "diametro_region_m" in entrada else num(entrada, "R_regio")
+    if "dI_dt" in entrada and "dB_dt" not in entrada:  # solenoide largo: B = mu0 n I
+        db_dt = 4e-7 * math.pi * num(entrada, "n_vueltas_por_m") * num(entrada, "dI_dt")
+    else:
+        db_dt = num(entrada, "dB_dt")
+    r = num(entrada, "diametro_m") / 2.0 if "diametro_m" in entrada else num(entrada, "r")
     N = num(entrada, "N")
 
     if R_regio <= 0 or r < 0 or N <= 0:

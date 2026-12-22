@@ -354,7 +354,10 @@ def calculadora_hidrodinamica_bernoulli_poiseuille(entrada: dict[str, Any], traz
     diametro_1_m = _diametro(1)
     diametro_2_m = diametro_1_m if entrada.get("seccion_uniforme") is True else _diametro(2)
     venturi = entrada.get("velocidad_1_m_s") is None and entrada.get("delta_p_pa") is not None
-    velocidad_1_m_s = 0.0 if venturi else num(entrada, "velocidad_1_m_s")
+    por_caudal = entrada.get("velocidad_1_m_s") is None and entrada.get("caudal_m3_s") is not None
+    velocidad_1_m_s = 0.0 if venturi or por_caudal else num(entrada, "velocidad_1_m_s")
+    if por_caudal:
+        velocidad_1_m_s = num(entrada, "caudal_m3_s") / (math.pi * (diametro_1_m / 2.0)**2)
     hay_p1 = entrada.get("solo_diferencia") is not True  # sin p1 solo se devuelve p1 - p2
     presion_1_pa = num(entrada, "presion_1_pa") if hay_p1 else 0.0
     horizontal = entrada.get("horizontal") is True
