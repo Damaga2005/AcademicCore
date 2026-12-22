@@ -57,43 +57,38 @@ def clasificar(func: ast.FunctionDef) -> list[str]:
     return formas
 
 
-def inventario() -> dict[str, list[str]]:
+def _no_soportado(func: ast.FunctionDef) -> bool:
+    return any(isinstance(d, ast.Call) and getattr(d.func, "attr", "") == "xfail" for d in func.decorator_list)
+
+
+def inventario(no_soportados: bool = False) -> dict[str, list[str]]:
     res = {}
     for f in sorted(TESTS.glob("test_physics_*.py")):
         if not any(m in f.name for m in MARCAS):
             continue
         for n in ast.parse(f.read_text(encoding="utf-8")).body:
             if isinstance(n, ast.FunctionDef) and n.name.startswith("test_") and "auditoria" not in n.name:
-                formas = clasificar(n)
+                if _no_soportado(n) is not no_soportados:
+                    continue
+                formas = ["xfail"] if no_soportados else clasificar(n)
                 if formas:
                     res[f"{f.stem.removeprefix('test_physics_')}::{n.name}"] = formas
     return res
 
 
-PARCIALES: dict[str, list[str]] = {
-    "examenes_finales_eafo::test_final_2022_01_19_p1_3_interferometria_costera_sigma_c": ["sin_motor"],
-    "examenes_parciales_eafo::test_examen_2019_11_13_cuatro_polarizaciones": ["entrada_deducida"],
-    "examenes_parciales_eafo::test_examen_2024_11_20_p2_pulso_gaussiano_3d": ["sin_motor"],
-    "examenes_parciales_eafo::test_examen_2024_11_20_p3_onda_plana_transversal_polarizador": ["sin_motor"],
-    "examenes_parciales_eafo::test_examen_2025_11_05_p1_pulso_liquido_fondo_absorbente": ["sin_motor"],
-    "examenes_parciales_eafo::test_examen_2025_11_05_cuestiones_teoricas_conceptuales": ["sin_motor"],
-    "examenes_reevaluaciones_eafo::test_reava_2020_p3_guia_rectangular_monomodo": ["entrada_deducida"],
-    "examenes_reevaluaciones_eafo::test_reava_2024_p3_sustancia_viscosa_pulsos_sech_atenuacion": ["sin_motor"],
-    "examens_upc_emg::test_parcial_2025_p1_segment_semicircular_sin_theta_4": ["salida_operada"],
-    "examens_upc_emg::test_parcial_2025_p3_placa_conductora_intermitja": ["salida_operada"],
-    "examens_upc_emg::test_final_2024_p2_condensador_dues_capes_dielectriques": ["salida_operada"],
-    "examens_upc_emg::test_final_2024_p4_solenoide_espira_giratoria": ["salida_operada"],
-    "incidencia_guies_examenes::test_examen_reava_junio_2020_monomodo_i_modos": ["entrada_deducida"],
-    "medis_amb_perdues_examenes::test_problema_3_semiespacio_dielectrico_disipacion": ["entrada_deducida"],
-    "medis_amb_perdues_examenes::test_problema_7_radar_pulsat_antartida": ["salida_operada"],
-    "motores_resuelven_examenes::test_examen_esfera_rho_no_uniforme_con_motor_general": ["entrada_deducida"],
-    "polaritzacio_examenes_upc::test_p1_3_7_eliptica_oblicua_axial_ratio": ["entrada_deducida"],
-    "problemes_electromagnetisme_net::test_m_net_cap1_p13_anell_carregat_eix": ["entrada_deducida"],
-    "problemes_electromagnetisme_net::test_m_net_cap1_p42_esfera_rho_lineal_energia": ["entrada_deducida"],
-    "problemes_electromagnetisme_net::test_m_net_cap1_p48_condensador_placa_intermitja": ["salida_operada"],
-    "problemes_electromagnetisme_net::test_m_net_cap6_p02_condensador_multicapa": ["salida_operada"],
-}
+PARCIALES: dict[str, list[str]] = {}
+
+#: exámenes que el motor no resuelve (xfail, con el motivo en el propio test)
+NO_SOPORTADOS = frozenset({
+    "examenes_finales_eafo::test_final_2022_01_19_p1_3_interferometria_costera_sigma_c",
+    "examenes_parciales_eafo::test_examen_2025_11_05_cuestiones_teoricas_conceptuales",
+})
+
 
 def test_el_catalogo_de_parciales_es_exacto():
     """Falla si aparece un test nuevo que hace el trabajo, o si uno se arregla y no se retira."""
     assert inventario() == PARCIALES
+
+
+def test_los_no_soportados_estan_declarados():
+    assert set(inventario(no_soportados=True)) == NO_SOPORTADOS

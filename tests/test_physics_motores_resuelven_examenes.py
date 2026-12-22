@@ -89,16 +89,13 @@ def test_examen_esfera_rho_no_uniforme_con_motor_general():
     """
     R = 0.08
     a_coef = 5.0
-    # rho(r) = a * r^2 = a * R^2 * (r/R)^2 => rho_0 = a * R^2
-    rho_0 = a_coef * (R**2)
-
     res = calcular({
         "operacion": "calculadora_electrostatica_continua_simetries",
         "entrada": {
             "simetria": "esferica",
             "radio_exterior_m": R,
             "radio_interior_m": 0.0,
-            "perfil": {"tipo": "potencia", "n": 2.0, "rho_0": rho_0},
+            "perfil": {"tipo": "potencia", "n": 2.0, "a": a_coef},
             "r_eval_m": R,
         },
     })

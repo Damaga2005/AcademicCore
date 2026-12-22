@@ -29,6 +29,7 @@ from academic_core.domain.circuits.physics.contrato import (
     falta,
     num,
     req,
+    vector,
 )
 
 MU_0 = 4.0 * math.pi * 1e-7          # H / m
@@ -245,6 +246,16 @@ def calculadora_ona_plana_general(entrada: dict[str, Any], traza: Trace) -> dict
     transversal_ok = (abs(k_dot_E) <= 1e-6 * k_mod * norma_campo_E) and (abs(k_dot_H) <= 1e-6 * k_mod * norma_campo_E / eta)
 
     # Integración de Flujo a través de una superficie dada
+    # polarizador lineal ideal opcional: transmite la componente de E sobre su eje transversal
+    tras_polarizador: dict[str, float] = {}
+    if entrada.get("eje_polarizador") is not None:
+        eje = vector(entrada, "eje_polarizador")
+        mod_eje = math.sqrt(sum(x * x for x in eje))
+        if len(eje) != 3 or mod_eje <= 0 or abs(sum(a * b for a, b in zip(eje, u_k))) > 1e-9 * mod_eje:
+            raise error("BAD_INPUT", "eje_polarizador debe ser un vector de 3 componentes transversal a k")
+        e_eje = sum(a / mod_eje * e for a, e in zip(eje, (Ex, Ey, Ez)))
+        tras_polarizador["densidad_potencia_tras_polarizador_W_m2"] = abs(e_eje) ** 2 / (2.0 * eta)
+
     flujo_potencia_W = 0.0
     if "superficie_flujo" in entrada:
         sup = entrada["superficie_flujo"]
@@ -297,6 +308,7 @@ def calculadora_ona_plana_general(entrada: dict[str, Any], traza: Trace) -> dict
             "k_modulo_rad_m": k_mod,
             "frecuencia_hz": frecuencia,
             "frecuencia_MHz": frecuencia / 1.0e6,
+            "omega_rad_s": omega,
             "longitud_onda_m": longitud_onda,
             "velocidad_fase_m_s": v_fase,
             "impedancia_intrinseca_ohm": eta,
@@ -309,15 +321,18 @@ def calculadora_ona_plana_general(entrada: dict[str, Any], traza: Trace) -> dict
             "Hz_re": Hz.real, "Hz_im": Hz.imag,
             "vector_poynting_medio": Pav_vector,
             "densidad_potencia_media_W_m2": Pav_modulo_a,
+            **tras_polarizador,
             "flujo_potencia_W": flujo_potencia_W,
             "tipo_polarizacion": tipo_polarizacion,
         },
         "unidades": {
             "frecuencia_hz": "Hz",
+            "omega_rad_s": "rad/s",
             "longitud_onda_m": "m",
             "velocidad_fase_m_s": "m/s",
             "impedancia_intrinseca_ohm": "Ohm",
             "densidad_potencia_media_W_m2": "W/m2",
+            **{c: "W/m2" for c in tras_polarizador},
             "flujo_potencia_W": "W",
         },
         "sello": sello,

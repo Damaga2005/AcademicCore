@@ -341,14 +341,11 @@ def test_examen_final_enero_2024_detector_flujo_evanescente_slab():
 def test_examen_reava_junio_2020_monomodo_i_modos():
     """Examen Reava Junio 2020: Guía con monomodo 2.4-3.7 GHz, campo TE10 a 20pi/3 rad/m."""
     # a) Dimensiones a y b
-    a = 3.0e8 / (2.0 * 2.4e9)  # 6.25 cm
-    b = 3.0e8 / (2.0 * 3.7e9)  # 4.054 cm
     res = calcular({
         "operacion": "calculadora_guia_ones_rectangular_i_slab",
         "entrada": {
             "tipo_guia": "rectangular_metalica",
-            "a_m": a,
-            "b_m": b,
+            "banda_monomodo_hz": [2.4e9, 3.7e9],
             "frecuencia_hz": 4.6e9,
             "c": 300000000.0,
             "epsilon_r": 1.0,

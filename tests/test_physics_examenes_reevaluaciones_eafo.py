@@ -106,14 +106,11 @@ def test_reava_2020_p2_pared_perdidas_sensor():
 
 def test_reava_2020_p3_guia_rectangular_monomodo():
     """Reava Junio 2020 P3: Guía rectangular monomodo en 2.4-3.7 GHz (a=6.25 cm, b=4.05 cm)."""
-    a = 3.0e8 / (2.0 * 2.4e9)  # 6.25 cm
-    b = 3.0e8 / (2.0 * 3.7e9)  # 4.054 cm
     res = calcular({
         "operacion": "calculadora_guia_ones_rectangular_i_slab",
         "entrada": {
             "tipo_guia": "rectangular_metalica",
-            "a_m": a,
-            "b_m": b,
+            "banda_monomodo_hz": [2.4e9, 3.7e9],
             "frecuencia_hz": 2.6e9,
             "modo_operacion": "TE10",
             "c": 300000000.0,
@@ -462,17 +459,25 @@ def test_reava_2024_p2_guia_monomodo_hx_corrientes():
 
 
 def test_reava_2024_p3_sustancia_viscosa_pulsos_sech_atenuacion():
-    """Reava Junio 2024 P3: Líquido viscoso, pulsos sech (0.6 ns) y continuo a 1.5 GHz con conductor pelicular."""
-    # Continuo a 1.5 GHz: n=2, tan(delta)=0.22 -> sigma_D = 2 * pi * 1.5e9 * 8.854e-12 * 4 * 0.22 ~ 73.4 mS/m
-    # Conductor: decaimiento al 1% en 3.5 mm -> delta_c = 3.5 mm / ln(100) = 0.76 mm = 760 µm
-    # sigma_c = 2 / (omega * mu0 * delta_c^2) = 292.36 S/m
-    omega = 2.0 * math.pi * 1.5e9
-    sigma_D = omega * 8.8541878128e-12 * 4.0 * 0.22
-    assert math.isclose(sigma_D * 1e3, 73.4, rel_tol=2e-2)
+    """Reava Junio 2024 P3: Líquido viscoso (n=2, tan(delta)=0.22) a 1.5 GHz y conductor pelicular.
 
-    delta_c = 0.0035 / math.log(100.0)
-    sigma_c = 2.0 / (omega * (4.0 * math.pi * 1e-7) * (delta_c**2))
-    assert math.isclose(sigma_c, 292.36, rel_tol=2e-2)
+    En el conductor el campo cae al 1 % en 3,5 mm.
+    """
+    liquido = calcular({
+        "operacion": "calculadora_medis_amb_perdues_general",
+        "entrada": {"modo": "conduccion_equivalente", "c": 300000000.0, "frecuencia_hz": 1.5e9,
+                    "n": 2.0, "tan_delta": 0.22},
+    })
+    assert liquido.ok
+    assert math.isclose(liquido.valores["conductividad_equivalente_S_m"], 73.4e-3, rel_tol=2e-2)
+
+    conductor = calcular({
+        "operacion": "calculadora_medis_amb_perdues_general",
+        "entrada": {"modo": "conductor_por_decaimiento", "c": 300000000.0, "frecuencia_hz": 1.5e9,
+                    "distancia_m": 0.0035, "fraccion_residual": 0.01, "mu_r": 1.0},
+    })
+    assert conductor.ok
+    assert math.isclose(conductor.valores["conductividad_S_m"], 292.36, rel_tol=2e-2)
 
 
 # ===========================================================================

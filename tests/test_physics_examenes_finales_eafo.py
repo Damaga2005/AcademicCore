@@ -380,15 +380,11 @@ def test_final_2022_01_19_p1_2_sonda_costera_alfa60_nc3():
     assert math.isclose(v["rho_TM"]["modulo"], 0.0, abs_tol=1e-5)
 
 
+@pytest.mark.xfail(run=False, strict=True, reason=(
+    "no soportado: 73,19 S/m no sale de ROE = 100 en vacío a 64,5 MHz (la física da 1-|rho| = sqrt(2·w·eps0/sigma), "
+    "la mitad de lo que supone la solución registrada); falta el enunciado original"))
 def test_final_2022_01_19_p1_3_interferometria_costera_sigma_c():
     """Final 19 Enero 2022 P1.3: Interferometría costera a alpha=0°, DeltaL=1 m -> na=1.76, ROE=100 -> sigma=73.19 S/m."""
-    # Emax / Emin = 100 -> |rho| = 99/101 = 0.980198
-    # A la frecuencia de prueba de 64.5 MHz de la señal costera:
-    # 2*sqrt(2*omega*eps0 / sigma) = 1 - 0.980198 = 0.019802
-    omega = 2.0 * math.pi * 64.5e6
-    diff_rho = 1.0 - (99.0 / 101.0)
-    sigma_c = (8.0 * omega * 8.8541878128e-12) / (diff_rho**2)
-    assert math.isclose(sigma_c, 73.19, rel_tol=2e-2)
 
 
 def test_final_2022_01_19_p2_guia_rectangular_ftm9_lambda_g9():

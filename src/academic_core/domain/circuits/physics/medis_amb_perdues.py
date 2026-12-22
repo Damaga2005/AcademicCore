@@ -35,6 +35,8 @@ import math
 from typing import Any
 
 from academic_core.domain.circuits.physics.contrato import (
+    DISCREPANT,
+    NUMERIC_ONLY,
     VERIFIED,
     Seal,
     Trace,
@@ -55,7 +57,10 @@ LOG10_E = math.log10(math.e)         # ~0.43429448
 def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor físico universal para medios disipativos, atenuación y reflexión con pérdidas."""
     c_light = num(entrada, "c")
-    frecuencia = num(entrada, "frecuencia_hz", "frecuencia")
+    if entrada.get("k0_rad_m") is not None:
+        frecuencia = num(entrada, "k0_rad_m") * c_light / (2.0 * math.pi)
+    else:
+        frecuencia = num(entrada, "frecuencia_hz", "frecuencia")
     if c_light <= 0 or frecuencia <= 0:
         raise error("BAD_INPUT", "c y la frecuencia deben ser positivas")
     omega = 2.0 * math.pi * frecuencia
@@ -64,8 +69,54 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
 
     modo = str(req(entrada, "modo")).lower()
     if modo not in ("general", "general_semiespacio", "inversion_diferencia_db", "inversion_avalancha_deshielo",
-                    "radar_pulsat", "muro_estratificado_d"):
+                    "radar_pulsat", "muro_estratificado_d", "conductor_por_decaimiento",
+                    "conduccion_equivalente"):
         raise error("BAD_INPUT", f"modo no soportado: {modo}")
+
+    if modo == "conductor_por_decaimiento":
+        dist = num(entrada, "distancia_m")
+        frac = num(entrada, "fraccion_residual")
+        mu_r = num(entrada, "mu_r")
+        if dist <= 0 or not 0 < frac < 1 or mu_r <= 0:
+            raise error("BAD_INPUT", "distancia y mu_r positivas y 0 < fraccion_residual < 1")
+        delta = dist / math.log(1.0 / frac)
+        sigma = 2.0 / (omega * mu_r * MU_0 * delta ** 2)
+        ida_vuelta = math.isclose(math.exp(-dist * math.sqrt(math.pi * frecuencia * mu_r * MU_0 * sigma)), frac, rel_tol=1e-9)
+        traza.add(
+            kind="metodo",
+            rule="medis_perdues.conductor_por_decaimiento",
+            label="Conductividad de un buen conductor a partir del decaimiento del campo",
+            before=f"f={frecuencia:.4g} Hz, queda {frac:g} del campo a {dist:g} m",
+            after=f"delta={delta:.4g} m, sigma={sigma:.4g} S/m",
+            why="En un buen conductor |E(z)| = E0·exp(-z/delta) y delta = sqrt(2/(omega·mu·sigma)).",
+        )
+        return {
+            "valores": {"skin_depth_delta_m": delta, "conductividad_S_m": sigma},
+            "unidades": {"skin_depth_delta_m": "m", "conductividad_S_m": "S/m"},
+            "sello": Seal(VERIFIED if ida_vuelta else DISCREPANT, "perdues.conductor_decaimiento", f"sigma={sigma:.4g} S/m"),
+            "hipotesis": ("Aproximación de buen conductor",),
+        }
+
+    if modo == "conduccion_equivalente":
+        n_medio, tan_d = num(entrada, "n"), num(entrada, "tan_delta")
+        if n_medio <= 0 or tan_d < 0:
+            raise error("BAD_INPUT", "n positivo y tan_delta no negativa")
+        eps_re = n_medio ** 2                    # dieléctrico no magnético de bajas pérdidas
+        sigma = omega * EPSILON_0 * eps_re * tan_d
+        traza.add(
+            kind="metodo",
+            rule="medis_perdues.conduccion_equivalente",
+            label="Conductividad equivalente de un dieléctrico con pérdidas",
+            before=f"n={n_medio}, tan(delta)={tan_d}, f={frecuencia:.4g} Hz",
+            after=f"sigma={sigma:.4g} S/m",
+            why="La parte imaginaria de la permitividad equivale a sigma = omega·eps0·eps_r·tan(delta).",
+        )
+        return {
+            "valores": {"conductividad_equivalente_S_m": sigma},
+            "unidades": {"conductividad_equivalente_S_m": "S/m"},
+            "sello": Seal(NUMERIC_ONLY, "perdues.conduccion_equivalente", f"sigma={sigma:.4g} S/m"),
+            "hipotesis": ("Dieléctrico no magnético de bajas pérdidas (eps_r = n²)",),
+        }
 
     # -----------------------------------------------------------------------
     # MODO 1: INVERSIÓN POR DIFERENCIA DE ATENUACIÓN EN dB (Problema 10 Test 3)
@@ -457,8 +508,20 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
     L_sensor = num(entrada, "distancia_sensor_m")
     P_sensor_densidad = P_trans_0 * math.exp(-2.0 * alpha * L_sensor)
 
+    pulso = entrada.get("pulso_reflejado")
+    energia_pulso = None
+    if pulso is not None:
+        s_pico, area = num(pulso, "intensidad_pico_W_m2"), num(pulso, "area_captacion_m2")
+        t_fwhm = num(pulso, "T_fwhm_s")
+        if min(s_pico, area, t_fwhm) <= 0:
+            raise error("BAD_INPUT", "pulso_reflejado: intensidad, área y duración positivas")
+        # gaussiano: integral de la potencia según el FWHM se dé del campo o de la potencia
+        factor = 8.0 if bool(req(pulso, "fwhm_en_camp")) else 4.0
+        energia_pulso = mod_rho ** 2 * s_pico * area * t_fwhm * math.sqrt(math.pi / (factor * math.log(2.0)))
+
     valores = {
         "modo": "general_semiespacio",
+        **({"energia_pulso_reflejado_J": energia_pulso} if energia_pulso is not None else {}),
         "clasificacion_medio": clasificacion,
         "permitividad_compleja": {"re": eps_tilde.real, "im": eps_tilde.imag},
         "tangente_perdidas_total": eps_im / eps_r if eps_r > 0 else float("inf"),
@@ -483,6 +546,7 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
         "potencia_densidad_sensor_W_m2": P_sensor_densidad,
     }
     unidades = {
+        **({"energia_pulso_reflejado_J": "J"} if energia_pulso is not None else {}),
         "alpha_atenuacion_Np_m": "Np/m",
         "alpha_atenuacion_dB_m": "dB/m",
         "beta_fase_rad_m": "rad/m",

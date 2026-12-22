@@ -389,7 +389,13 @@ def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traz
             raise falta("longitud_onda_m", "frecuencia_hz", "frecuencia")
         return num(entrada, "c") / num(entrada, "frecuencia_hz", "frecuencia")
 
-    eta = num(entrada, "impedancia_intrinseca_ohm")
+    if entrada.get("impedancia_intrinseca_ohm") is None and entrada.get("n") is not None:
+        n_medio = num(entrada, "n")
+        if n_medio <= 0:
+            raise error("BAD_INPUT", "el índice n debe ser positivo")
+        eta = 120.0 * math.pi / n_medio
+    else:
+        eta = num(entrada, "impedancia_intrinseca_ohm")
     if eta <= 0:
         raise error("BAD_INPUT", "la impedancia intrínseca debe ser positiva")
 
@@ -483,7 +489,19 @@ def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traz
         }
 
     # 3. Componentes del campo E de entrada
-    if "E_proyecciones_base" in entrada:
+    if entrada.get("eje_menor_V_m") is not None:
+        # elipse dada por un semieje y la potencia media: |E|² = Emin² + Emax² = 2ηP
+        e_min = num(entrada, "eje_menor_V_m")
+        resto = 2.0 * eta * num(entrada, "potencia_media_W_m2") - e_min ** 2
+        if e_min <= 0 or resto < e_min ** 2 * (1.0 - 1e-9):
+            raise error("PHYSICAL_LIMIT", "la potencia no alcanza para ese eje menor")
+        giro = str(req(entrada, "sentido")).lower()
+        if giro not in ("derechas", "izquierdas"):
+            raise error("BAD_INPUT", "sentido debe ser «derechas» o «izquierdas»")
+        E1 = complex(e_min, 0.0)
+        E2 = complex(0.0, math.sqrt(resto) * (1.0 if giro == "izquierdas" else -1.0))
+        E_3d = [E1 * e1[i] + E2 * e2[i] for i in range(3)]
+    elif "E_proyecciones_base" in entrada:
         E1 = parse_c(req(entrada["E_proyecciones_base"], "E1"))
         E2 = parse_c(req(entrada["E_proyecciones_base"], "E2"))
         E_3d = [E1 * e1[i] + E2 * e2[i] for i in range(3)]
@@ -499,7 +517,7 @@ def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traz
         E2 = Ex * e2[0] + Ey * e2[1] + Ez * e2[2]
 
     # Ajuste por potencia dada si se solicita
-    if "potencia_media_W_m2" in entrada and (abs(E1) > 0 or abs(E2) > 0):
+    if entrada.get("eje_menor_V_m") is None and "potencia_media_W_m2" in entrada and (abs(E1) > 0 or abs(E2) > 0):
         P_target = float(entrada["potencia_media_W_m2"])
         norma_sq = abs(E1)**2 + abs(E2)**2
         if req(entrada, "escalar_por_potencia") and norma_sq > 0:

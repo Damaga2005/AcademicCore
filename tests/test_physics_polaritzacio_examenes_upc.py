@@ -121,18 +121,15 @@ def test_p1_3_7_eliptica_oblicua_axial_ratio():
     # En la solución: 5^2 (1 + AR^2) / (2 * 120 pi) = 0.5 / pi
     # 25 (1 + AR^2) / 240 = 0.5 => 25(1 + AR^2) = 120 => 1 + AR^2 = 4.8 => AR^2 = 3.8 => AR = sqrt(3.8) ~ 1.949
     Emin = 5.0
-    AR_esperado = math.sqrt(120.0 / 25.0 - 1.0)  # ~1.94935
-    Emax = Emin * AR_esperado
     res = calcular({
         "operacion": "calculadora_polaritzacio_i_cascada_retardadors",
         "entrada": {
             "u_k": [math.sin(math.radians(60)) * math.cos(math.radians(30)),
                     math.sin(math.radians(60)) * math.sin(math.radians(30)),
                     math.cos(math.radians(60))],
-            "E_proyecciones_base": {
-                "E1": {"re": Emin, "im": 0.0},
-                "E2": {"re": 0.0, "im": -Emax},  # derechas
-            },
+            "eje_menor_V_m": Emin,
+            "sentido": "derechas",
+            "potencia_media_W_m2": 0.5 / math.pi,
             "impedancia_intrinseca_ohm": 376.99111843077515,
         },
     })

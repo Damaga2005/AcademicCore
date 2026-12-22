@@ -12,7 +12,7 @@ Este documento es el complemento formal y exhaustivo de [`PHYSICS_LAB.md`](PHYSI
 * **Archivo de Exámenes Finales:** 15 convocatorias de Mecánica y Termodinámica (168 páginas) + **4 convocatorias de Finales de Electromagnetismo** (2021 a 2024).
 * **Archivo de Exámenes Parciales:** 11 exámenes parciales de Mecánica y Termodinámica (87 páginas) + **6 exámenes parciales de Electromagnetismo** (2019 a 2025).
 * **Colección Oficial de Problemas de Aula:** *Problemes d'Electromagnetisme* (M. Net, Departament de Física UPC), con **141 problemas resueltos paso a paso** a lo largo de 6 capítulos fundamentales y respuestas oficiales detalladas.
-* **Aviso (2026-12-22):** «resuelto» en este catálogo no implica que el motor resuelva el apartado entero; ver los tests parciales en `tests/test_fisica_examenes_parciales_motor.py`.
+* **Aviso (2026-12-22):** «resuelto» en este catálogo no implica que el motor resuelva el apartado entero; ver los no soportados en `tests/test_fisica_examenes_parciales_motor.py`.
 * **Módulo Oficial de Electromagnetismo Aplicado y Sistemas Fotónicos (ETSETB - UPC):** **25 problemas canónicos resueltos** (P1.1.1 a P1.1.12 y P2.1 a P2.13, incluyendo convocatorias REAVA 2022, 2024, Evaluación Continua Noviembre 2020 y Finales 2022 a 2026) y **5 ejercicios de sistemas de coordenadas y cálculo vectorial**.
 * **Total Global:** **36 convocatorias universitarias oficiales completas, 141 problemas de referencia de M. Net y 30 problemas avanzados de fotónica, régimen pulsado y análisis espectral CW**, con sus enunciados, test de opciones múltiples, problemas de desarrollo y hojas de soluciones oficiales.
 

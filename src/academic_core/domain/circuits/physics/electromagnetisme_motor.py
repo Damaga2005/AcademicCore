@@ -1086,6 +1086,7 @@ def calculadora_induccio_i_acoblament_general(entrada: dict[str, Any], traza: Tr
                 "campo_solenoide_T": B_sol,
                 "inductancia_mutua_maxima_H": M_0,
                 "inductancia_mutua_orientada_H": M_alpha,
+                "factor_orientacion": M_alpha / M_0,
                 "fem_maxima_rotacio_V": fem_max_rotacio,
                 "fem_rotacio_V": fem_rotacion,
                 "flujo_magnetico_Wb": flujo,
@@ -1099,6 +1100,7 @@ def calculadora_induccio_i_acoblament_general(entrada: dict[str, Any], traza: Tr
                 "campo_solenoide_T": "T",
                 "inductancia_mutua_maxima_H": "H",
                 "inductancia_mutua_orientada_H": "H",
+                "factor_orientacion": "-",
                 "fem_maxima_rotacio_V": "V",
                 "fem_rotacio_V": "V",
                 "flujo_magnetico_Wb": "Wb",
@@ -1604,9 +1606,13 @@ def calculadora_distribucio_lineal_general(entrada: dict[str, Any], traza: Trace
     elif modo in ("anell_eix", "anell_carregat_eix", "anillo_eje"):
         # Anillo de radio R sobre plano yz, punto x sobre el eje de simetría
         R_ring = num(entrada, "R", "radio_m")
-        x_dist = num(entrada, "x", "distancia_m")
         if R_ring <= 0:
             raise error("BAD_INPUT", "R > 0 requerido para el anillo")
+        # «punto»: «campo_maximo» evalúa donde dE/dx = 0; si no, hace falta x
+        if str(entrada.get("punto") or "").lower() == "campo_maximo":
+            x_dist = R_ring / math.sqrt(2.0)
+        else:
+            x_dist = num(entrada, "x", "distancia_m")
         if "Q" in entrada:
             Q_ring = float(entrada["Q"])
             lam_ring = Q_ring / (2.0 * math.pi * R_ring)
@@ -1775,6 +1781,8 @@ def calculadora_distribucio_lineal_general(entrada: dict[str, Any], traza: Trace
                 "potencial_centre_V": v_o,
                 "Ex_centre_V_m": ex,
                 "Ey_centre_V_m": ey,
+                "Ex_sobre_Ka_R": -int_x,
+                "Ey_sobre_Ka_R": -int_y,
                 "modul_E_V_m": modul_E,
                 "modul_E_total_V_m": modul_E,
                 "campo_E_vector": [ex, ey, 0.0],
@@ -1785,6 +1793,8 @@ def calculadora_distribucio_lineal_general(entrada: dict[str, Any], traza: Trace
                 "potencial_centre_V": "V",
                 "Ex_centre_V_m": "V/m",
                 "Ey_centre_V_m": "V/m",
+                "Ex_sobre_Ka_R": "-",
+                "Ey_sobre_Ka_R": "-",
                 "modul_E_V_m": "V/m",
                 "potencial_V": "V",
             },

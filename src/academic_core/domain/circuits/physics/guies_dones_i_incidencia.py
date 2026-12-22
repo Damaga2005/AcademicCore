@@ -415,6 +415,17 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
         v = c_light / n
         eta = (ETA_0 / n) * mu_r
 
+        # Diseño: dimensiones para que solo se propague TE10 entre f1 = fc10 y f2 = fc01
+        if entrada.get("banda_monomodo_hz") is not None:
+            banda = entrada["banda_monomodo_hz"]
+            if not isinstance(banda, (list, tuple)) or len(banda) != 2:
+                raise error("BAD_INPUT", "banda_monomodo_hz debe ser [f_min, f_max]")
+            f1, f2 = num({"f": banda[0]}, "f"), num({"f": banda[1]}, "f")
+            if not 0 < f1 < f2 <= 2.0 * f1:
+                raise error("PHYSICAL_LIMIT", "se requiere 0 < f_min < f_max <= 2·f_min (si no, TE20 entra en la banda)")
+            entrada = {k: w for k, w in entrada.items() if k != "banda_monomodo_hz"}
+            entrada.update(a_m=v / (2.0 * f1), b_m=v / (2.0 * f2))
+
         # Modo inverso A1: Deducción de dimensiones a partir de dos longitudes de onda medidas lambda_gA, lambda_gB
         if "lambda_gA_m" in entrada and "lambda_gB_m" in entrada:
             lgA = float(entrada["lambda_gA_m"])
@@ -953,7 +964,18 @@ def incidencia_normal_dielectric_reflexio_transmissio(entrada: dict[str, Any], t
     """Incidencia normal en frontera plana entre dos dieléctricos, coeficientes Fresnel y retardos."""
     n1 = num(entrada, "n1")
     n2 = num(entrada, "n2")
-    e_inc_pic = num(entrada, "E_inc_pic")
+    pulso = entrada.get("pulso")
+    if pulso is not None:
+        # amplitud de pico a partir de la energía de un pulso con envolvente de campo sech
+        t_fwhm, energia = num(pulso, "T_fwhm_s"), num(pulso, "energia_J")
+        d_haz = num(pulso, "diametro_haz_m")
+        if min(t_fwhm, energia, d_haz) <= 0 or str(req(pulso, "perfil_campo")).lower() != "sech" or n1 <= 0:
+            raise error("BAD_INPUT", "pulso: perfil_campo «sech» y T_fwhm_s, energia_J, diametro_haz_m positivos")
+        t0 = t_fwhm / 2.62      # convenio del curso: FWHM = 2,62·T para sech(t/T)
+        area = math.pi * (d_haz / 2.0) ** 2
+        e_inc_pic = math.sqrt(energia * (ETA_0 / n1) / (area * 2.0 * t0))
+    else:
+        e_inc_pic = num(entrada, "E_inc_pic")
     z_interficie_m = num(entrada, "z_interficie_m")
     z_sensor_m = num(entrada, "z_sensor_m")
 
@@ -993,8 +1015,21 @@ def incidencia_normal_dielectric_reflexio_transmissio(entrada: dict[str, Any], t
         why="Condiciones de contorno de Maxwell para componentes tangenciales continuas de E y H.",
     )
 
+    extra: dict[str, float] = {}
+    unidades_extra: dict[str, str] = {}
+    if pulso is not None:
+        extra.update(T0_s=t0, E_inc_pic_V_m=e_inc_pic)
+        unidades_extra.update(T0_s="s", E_inc_pic_V_m="V/m")
+        if pulso.get("diametro_sensor_m") is not None:
+            d_s = num(pulso, "diametro_sensor_m")
+            if not 0 < d_s <= d_haz:
+                raise error("BAD_INPUT", "el sensor debe ser positivo y no mayor que el haz")
+            extra["energia_sensor_J"] = transmitancia_t * energia * (d_s / d_haz) ** 2
+            unidades_extra["energia_sensor_J"] = "J"
+
     return {
         "valores": {
+            **extra,
             "rho_reflexio": rho,
             "tau_transmissio": tau,
             "reflectancia_R": reflectancia_r,
@@ -1007,6 +1042,7 @@ def incidencia_normal_dielectric_reflexio_transmissio(entrada: dict[str, Any], t
             "retard_eco_ns": retard_eco_s * 1e9,
         },
         "unidades": {
+            **unidades_extra,
             "E_ref_pic_V_m": "V/m",
             "E_tra_pic_V_m": "V/m",
             "v1_m_s": "m/s",

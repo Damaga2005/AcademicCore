@@ -32,6 +32,7 @@ from academic_core.domain.circuits.physics.contrato import (
     falta,
     num,
     req,
+    vector,
 )
 
 MU_0 = 4.0 * math.pi * 1e-7          # H / m
@@ -959,8 +960,51 @@ def vector_poynting_i_intensitat(entrada: dict[str, Any], traza: Trace) -> dict[
 
 
 # --- Movida a este modulo por dominio (2026-12-13): ona_plana_direccio_arbitraria_i_retards desde ones_electromagnetiques_pulsades ---
+def _direccion_desde_retardos(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Cosenos directores a partir de retardos medidos sobre los ejes: u_i = v·tau_i / d_i.
+
+    Cada medida es un sensor sobre un eje con su retardo respecto al del origen; la
+    componente no medida se toma nula y se comprueba que |u| salga unidad.
+    """
+    n = num(entrada, "n")
+    c_light = num(entrada, "c")
+    medidas = entrada["retardos_medidos"]
+    if n <= 0 or c_light <= 0 or not isinstance(medidas, (list, tuple)) or not 1 <= len(medidas) <= 3:
+        raise error("BAD_INPUT", "n y c positivos y entre 1 y 3 retardos medidos")
+    v = c_light / n
+    u = [0.0, 0.0, 0.0]
+    for m in medidas:
+        pos = vector(m, "posicion_m")
+        ejes = [i for i, x in enumerate(pos) if x != 0]
+        if len(pos) != 3 or len(ejes) != 1:
+            raise error("BAD_INPUT", "cada sensor debe estar sobre un eje, a distancia no nula del origen")
+        u[ejes[0]] = v * num(m, "retardo_s") / pos[ejes[0]]
+    mod = math.sqrt(sum(x * x for x in u))
+    if not 0.98 <= mod <= 1.02:
+        raise error("PHYSICAL_LIMIT", f"retardos incompatibles con una onda plana: |u| = {mod:.3f}")
+    valores = {"u_p": [x / mod for x in u], "cosenos_directores_medidos": u, "modulo_u_medido": mod}
+    unidades: dict[str, str] = {}
+    if entrada.get("H0") is not None:
+        h0 = num(entrada, "H0")
+        valores.update(H0_A_m=h0, E0_V_m=h0 * ETA_0 / n)
+        unidades.update(H0_A_m="A/m", E0_V_m="V/m")
+    traza.add(
+        kind="metodo",
+        rule="maxwell.direccion_desde_retardos",
+        label="Dirección de propagación a partir de retardos",
+        before=f"retardos={[m.get('retardo_s') for m in medidas]} s, n={n}",
+        after=f"u={u}, |u|={mod:.4f}",
+        why="El frente de onda llega a r con retardo u·r/v respecto al origen.",
+    )
+    return {"valores": valores, "unidades": unidades,
+            "sello": Seal(NUMERIC_ONLY, "plane_wave.direccion_retardos", f"|u| medido = {mod:.4f}"),
+            "hipotesis": (("componente_no_medida_nula", "asumida"),)}
+
+
 def ona_plana_direccio_arbitraria_i_retards(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Onda plana en dirección 3D arbitraria, campos E y H, y retardos temporales en sensores."""
+    if entrada.get("retardos_medidos") is not None:
+        return _direccion_desde_retardos(entrada, traza)
     u_p_in = req(entrada, "u_p")
     u_e_in = req(entrada, "u_e")
     e0 = num(entrada, "E0")
