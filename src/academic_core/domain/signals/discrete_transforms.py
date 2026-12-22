@@ -14,6 +14,8 @@ Sin dependencias externas: la diagonalizacion simetrica es propia
 from __future__ import annotations
 
 import math
+from functools import lru_cache
+from operator import mul
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
@@ -25,14 +27,33 @@ from academic_core.domain.signals.stochastic_processes import symmetric_eigen_de
 # DCT-II ortonormal
 # ---------------------------------------------------------------------------
 
+#: longest transform whose cosine table is kept (n² floats each)
+_DCT_TABLE_MAX = 512
+
+
+def _dct_table(n: int) -> Tuple[Tuple[float, ...], ...]:
+    """table[k][j] = cos(πk(2j+1)/(2n)), the basis shared by the DCT-II and its inverse."""
+    if n <= _DCT_TABLE_MAX:
+        return _dct_table_cached(n)
+    return _dct_table_build(n)
+
+
+def _dct_table_build(n: int) -> Tuple[Tuple[float, ...], ...]:
+    return tuple(tuple(math.cos(math.pi * k * (2 * j + 1) / (2.0 * n)) for j in range(n)) for k in range(n))
+
+
+_dct_table_cached = lru_cache(maxsize=16)(_dct_table_build)
+
+
 def dct_ii(x: Sequence[float]) -> List[float]:
     """DCT-II ortonormal: X[k] = sqrt(2/N) c_k sum_n x[n] cos(pi k (2n+1)/(2N))."""
     n = len(x)
     if n == 0:
         raise SignalsError(SignalsStatus.EMPTY, "La secuencia no puede estar vacia")
+    values = [float(v) for v in x]
     out: List[float] = []
-    for k in range(n):
-        s = sum(float(x[j]) * math.cos(math.pi * k * (2 * j + 1) / (2.0 * n)) for j in range(n))
+    for k, row in enumerate(_dct_table(n)):
+        s = sum(map(mul, values, row))
         ck = 1.0 / math.sqrt(2.0) if k == 0 else 1.0
         out.append(math.sqrt(2.0 / n) * ck * s)
     return out
@@ -43,12 +64,12 @@ def idct_ii(X: Sequence[float]) -> List[float]:
     n = len(X)
     if n == 0:
         raise SignalsError(SignalsStatus.EMPTY, "La secuencia no puede estar vacia")
+    weighted = [(1.0 / math.sqrt(2.0) if k == 0 else 1.0) * float(X[k]) for k in range(n)]
     out: List[float] = []
-    for j in range(n):
+    for column in zip(*_dct_table(n)):
         s = 0.0
-        for k in range(n):
-            ck = 1.0 / math.sqrt(2.0) if k == 0 else 1.0
-            s += ck * float(X[k]) * math.cos(math.pi * k * (2 * j + 1) / (2.0 * n))
+        for a, c in zip(weighted, column):  # plain summation: sum() would compensate and change bits
+            s += a * c
         out.append(math.sqrt(2.0 / n) * s)
     return out
 

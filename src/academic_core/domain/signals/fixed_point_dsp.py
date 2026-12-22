@@ -99,21 +99,25 @@ def _round_real_to_int(v, mode: str) -> int:
     nearest_away used floor(v + 0.5), whose float sum rounds: −0.49999999999999994
     gave −1 instead of 0, and 4503599627370495.5 in Q.1 gave code 2^53 instead of
     2^53 − 1 (found by the Fraction oracle in tests/test_signals_fixed_point_oracles.py)."""
-    fl = math.floor(v)
-    rem = v - fl  # exact, in [0, 1)
-    half = Fraction(1, 2)
+    return _round_ratio(v.numerator, v.denominator, mode)
+
+
+def _round_ratio(num: int, den: int, mode: str) -> int:
+    """``num/den`` (den > 0) rounded to an integer, in integer arithmetic."""
+    fl, rem = divmod(num, den)  # floor and remainder: rem/den in [0, 1)
+    twice = 2 * rem
     if mode == "floor":
         return fl
     if mode == "truncation":
-        return fl if (v >= 0 or rem == 0) else fl + 1
+        return fl if (num >= 0 or rem == 0) else fl + 1
     if mode == "nearest_even":
-        if rem != half:
-            return fl + 1 if rem > half else fl
+        if twice != den:
+            return fl + 1 if twice > den else fl
         return fl if fl % 2 == 0 else fl + 1
     if mode == "nearest_away":
-        if rem != half:
-            return fl + 1 if rem > half else fl
-        return fl + 1 if v > 0 else fl
+        if twice != den:
+            return fl + 1 if twice > den else fl
+        return fl + 1 if num > 0 else fl
     raise SignalsError(SignalsStatus.INVALID, f"Modo de redondeo desconocido: {mode!r}")
 
 
@@ -138,7 +142,8 @@ def quantize_fixed_point(value: float, fmt: FixedPointFormat, rounding: str = "n
     v = float(value)
     if not math.isfinite(v):
         raise SignalsError(SignalsStatus.INVALID, "el valor a cuantizar debe ser finito")
-    code_raw = _round_real_to_int(Fraction(v) * (1 << fmt.frac_bits), rounding)
+    num, den = v.as_integer_ratio()  # the exact binary value of v
+    code_raw = _round_ratio(num << fmt.frac_bits, den, rounding)
     code, ovf = _apply_overflow(code_raw, fmt, overflow)
     return FixedPointValue(value=code * fmt.step, code=code, overflowed=ovf)
 
