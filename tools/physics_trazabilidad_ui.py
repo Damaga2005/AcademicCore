@@ -43,7 +43,9 @@ def recorrer() -> list[dict]:
                 texto = panel.texto_resumen.toPlainText()
                 fila["invisibles"] = [k for k in res.valores if k not in texto]
                 fila["magnitudes visibles"] = not fila["invisibles"]
-                sin = [k for k in res.valores if not res.unidades.get(k)]
+                # textos, banderas y valores vacíos no llevan unidad
+                sin = [k for k, v in res.valores.items()
+                       if not res.unidades.get(k) and v is not None and not isinstance(v, (bool, str))]
                 fila["con unidad"] = not sin
                 fila["sin_unidad"] = sin
                 fila["hipótesis"] = bool(res.hipotesis)

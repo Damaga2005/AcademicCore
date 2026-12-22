@@ -31,3 +31,14 @@ def test_las_332_operaciones_abren_calculan_y_muestran_en_el_panel(qtbot):
     assert len(filas) == 332
     for criterio in ("menú", "calcula", "magnitudes visibles", "paso a paso", "fórmulas"):
         assert not [f["operacion"] for f in filas if not f[criterio]], criterio
+
+
+def test_ninguna_magnitud_numerica_de_los_ejemplos_queda_sin_unidad():
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    from academic_core.domain.circuits.physics.muestras import MUESTRAS
+
+    sin = [(op, k) for op, m in MUESTRAS.items()
+           for r in [calcular({"operacion": op, "entrada": m})]
+           for k, v in r.valores.items()
+           if not (k in r.unidades and r.unidades[k]) and v is not None and not isinstance(v, (bool, str))]
+    assert sin == []

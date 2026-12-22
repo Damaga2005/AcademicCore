@@ -4006,6 +4006,6 @@ al motor; comportamiento en Windows; láminas de miles de longitudes de onda (pu
 **Interfaz (añadido el 2026-12-22).** Al recorrer las 332 operaciones por el panel real aparecieron tres que
 **nunca se mostraban** (incidencia oblicua, guías de ondas y medios con pérdidas): el motor devolvía las
 hipótesis como texto suelto y el panel fallaba al pintarlas. Corregido. Las unidades no declaradas se
-completan solo cuando el nombre de la magnitud las dice (`physics/unidades_declaradas.py`); quedan 102
-operaciones con alguna magnitud numérica sin unidad. Resultado por operación en
+completan por el nombre de la magnitud o por una tabla escrita a mano (`physics/unidades_declaradas.py`), que
+ninguna prueba contrasta con la física de cada operación; donde la unidad depende de los datos sale «según…». Resultado por operación en
 `PHYSICS_TRAZABILIDAD_UI.md` (`tools/physics_trazabilidad_ui.py`), que no es una revisión visual.
