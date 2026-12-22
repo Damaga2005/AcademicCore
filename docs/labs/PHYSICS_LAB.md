@@ -4006,6 +4006,14 @@ que ya existía antes del cambio (`test_snapshots_dorados_de_graficas_canonicas`
 oscilador); `audita_laboratorio_fisica()` 332/332; validación externa 108/108 (3 sin soporte declarados, resueltos después); `tools/physics_cert_gate.py` pasa;
 barrido de valores: 0 errores inesperados en Física (antes 152).
 
+**Gráficas doradas (2026-12-22).** El fallo de `test_snapshots_dorados_de_graficas_canonicas` se ha corregido:
+la huella usaba 17 cifras por punto y ahora usa 12 relativas a la escala de cada eje. En Linux el código de los
+commits en que se fijó la huella ya daba otra distinta, así que no fue un cambio de gráfica en el repositorio; que
+la causa sea la librería matemática de otra plataforma es una hipótesis no comprobada. Tras el cambio pasan todos
+los ficheros `tests/test_fisica_*` y `tests/test_physics_*` y `test_architecture.py` (local, Linux). La CI de
+`main` no arranca desde al menos el 2026-12-21 (GitHub: pagos fallidos o límite de gasto), así que Windows está
+sin comprobar.
+
 **No demostrado:** corrección general; las 279 operaciones sin ningún caso externo (283 sin caso oficial); las fórmulas del catálogo frente
 al motor; comportamiento en Windows; láminas de miles de longitudes de onda (pueden faltar modos y salen
 «discrepa»); frecuencias o velocidades de la luz negativas, que algunas operaciones aún no rechazan.
