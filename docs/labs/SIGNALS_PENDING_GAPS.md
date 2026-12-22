@@ -734,3 +734,13 @@ Defectos encontrados y corregidos, cada uno con test:
 | Modos | valores desconocidos sustituidos en silencio (ver secciones anteriores) |
 
 Cómo se ha comprobado: contrastes `tests/test_signals_oracle_*.py` (soluciones cerradas, NumPy/SciPy, identidades, cálculo exacto) y una prueba de mutación cuyos resultados por función están en [`SIGNALS_FUNCTION_INVENTORY.md`](SIGNALS_FUNCTION_INVENTORY.md) y `signals_mutation_results.json`. Límites de esa prueba: muestra de hasta 2 alteraciones por función; las 28 equivalencias son juicio propio; la medida se repite con `python tools/signals_mutation.py`.
+
+### Mutación de los cambios de la cuarta tanda (2026-12-22)
+
+Sobre las 9 funciones tocadas, con **todas** las alteraciones automáticas (no 2 por función): 53 alteraciones,
+todas detectadas; las dos funciones sin punto alterable se comprobaron perturbando su salida. Aparte, 12
+alteraciones a mano de lo que la herramienta no toca (`is`, `+=`, llamadas de validación): 6 detectadas a la
+primera; 3 equivalentes (atajos de velocidad de `encode` que al desactivarse dan el mismo resultado por el
+camino general, juicio propio); 3 huecos reales (quitar la validación de entradas del retardo de grupo no lo
+notaba ningún test), cerrados en `tests/test_signals_oracle_branch_values.py`. No es una nueva pasada de las
+855 funciones.

@@ -10,7 +10,7 @@ import pytest
 
 from academic_core.domain.signals import library
 from academic_core.domain.signals.backend import BackendAdapter
-from academic_core.domain.signals.biquad_sos import BiquadSection
+from academic_core.domain.signals.biquad_sos import BiquadCascade, BiquadSection, group_delay, polynomial_group_delay
 from academic_core.domain.signals.errors import SignalsError
 from academic_core.domain.signals.harmonic_selection import modulated_rect_harmonic_selector
 from academic_core.domain.signals.jpeg_baseline import code_block
@@ -111,3 +111,17 @@ def test_the_integral_of_a_polynomial_piece_away_from_the_origin(scale):
     t, S = sp.Symbol("t"), sp.sympify(scale)
     signal = PiecewiseSignal(t, S, [(1, 2, t)])
     assert signal.integral() == sp.Rational(3, 2) * S ** 2  # integral of t over [S, 2S]
+
+
+@pytest.mark.parametrize("call,function", [
+    (lambda: polynomial_group_delay([], 0.3), "polynomial_group_delay"),
+    (lambda: polynomial_group_delay([1.0, math.nan], 0.3), "polynomial_group_delay"),
+    (lambda: polynomial_group_delay([1.0], math.inf), "polynomial_group_delay"),
+    (lambda: group_delay([], [1.0]), "group_delay"),
+    (lambda: group_delay([1.0, math.nan], [1.0]), "group_delay"),
+    (lambda: group_delay([1.0], [1.0], num_points=0), "group_delay"),
+    (lambda: BiquadCascade.from_tf(b=[1.0], a=[1.0]).group_delay(num_points=0), "group_delay"),
+])
+def test_group_delay_rejects_invalid_arguments_at_its_own_entry(call, function):
+    with pytest.raises(SignalsError, match=f"\\] {function}: "):
+        call()
