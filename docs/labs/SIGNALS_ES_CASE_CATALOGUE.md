@@ -1,5 +1,7 @@
 # SignalsLab: catálogo por caso de los ejercicios oficiales (ES-01..ES-178)
 
+> **Estado a 2026-12-22:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Los casos oficiales añadidos después (FIR por ventanas VTU, atenuador π, Kaiser METU) están fuera de la numeración ES; ver pendientes.
+
 Generado por `python tools/signals_es_catalogue.py --write` (SIG-GAP-04, puntos 1 y 5). Los estados salen de la auditoría de la regla 11 (`tools/signals_regla11_audit.py`) y de las tablas del generador; `tests/test_signals_es_case_catalogue.py` falla si un caso queda sin clasificar, si una prueba citada no existe o si este fichero no coincide con el generado.
 
 Casos: 178. coincide: 143; errata de la fuente (motor correcto): 12; discrepa (defecto del motor): 0; parcial: 0; no soportado: 0; excluido: 21; fuente inaccesible: 2; sin clasificar: 0.

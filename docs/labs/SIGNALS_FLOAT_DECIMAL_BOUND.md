@@ -1,5 +1,7 @@
 # SignalsLab — cota float ↔ Decimal de los adaptadores frontera
 
+> **Estado a 2026-12-22:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Sin cambios en las cotas descritas.
+
 Estado a 2026-12-21, rama `claude/modest-heisenberg-2ash32`. Verificación local, sin CI.
 
 Este documento separa lo **demostrado** (para toda entrada válida, bajo hipótesis explícitas) de lo **medido** (en muestras sembradas y casos adversos con nombre). Las pruebas citadas comprueban las premisas mecánicamente y prueban las esquinas de cada demostración, pero no sustituyen la demostración, ni esta a ellas.

@@ -1,5 +1,7 @@
 # Matriz de cobertura de SignalsLab (trazabilidad modulo -> servicio -> UI -> tests)
 
+> **Estado a 2026-12-22:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). A la matriz se suman los contrastes `tests/test_signals_oracle_*.py` (funciones por tipo en el inventario).
+
 **Fecha de verificacion:** ejecucion local de la suite de señales sobre esta rama
 (`python -m pytest tests -k "test_signals or test_circuits_trs2" -q`, QT offscreen para UI):
 **520 tests, 0 fallos, 0 errores, 2 skipped** (conteo JUnit), salida limpia en ~43 s tras la auditoria de rendimiento (correccion de la tolerancia de la fraccion continua en comms.metrics, cache de pulsos/taps del ojo y gram de Wiener por prefijos de retardo; la suite SIGUE pasando sin SciPy por los importorskip).

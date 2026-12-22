@@ -1,5 +1,7 @@
 # SIGNALS_LAB — Validación oficial regla 11: primera tanda de exámenes (SS-17)
 
+> **Estado a 2026-12-22:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Registro histórico de la tanda.
+
 Fecha de proceso: 2026-12-14. Fuente: 12 PDF aportados por el usuario («primera tanda»).
 `2024.pdf` y `2025.pdf` son el **mismo examen** (final 9-ene-2025), con y sin enunciado:
 quedan **11 exámenes únicos**. Tests nuevos: `tests/test_signals_exam_tanda1.py`

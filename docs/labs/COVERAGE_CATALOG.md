@@ -1009,6 +1009,8 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - servicio tipado completo y pestañas UI 13-17 (ver matriz SIGNALS_COVERAGE_MATRIX.md);
 - no confundir este bloque con las pestañas de comunicaciones llamadas históricamente TRS (cabeceras corregidas).
 
+Actualización 2026-12-22: estado, evidencia por función y pendientes en [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md) (sin CI).
+
 ## Reconciliación transversal de SignalsLab
 
 1. Los módulos trs_analog.py, trs_digital.py, trs_advanced.py y trs_noise_link.py describen comunicaciones y transmisión; no representan el temario de TRS 230918.

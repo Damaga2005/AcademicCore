@@ -1,5 +1,7 @@
 # SignalsLab: catálogo canónico de pestañas de la UI (SIG-GAP-03)
 
+> **Estado a 2026-12-22:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Sin pestañas nuevas desde la última revisión del catálogo; el muestreo en frecuencia de longitud par cambió sus coeficientes (corregido).
+
 **Fecha:** 2026-12-19. **Fuente de verdad:** `src/academic_core/ui/signals_lab.py`, que construye
 la UI. La prueba `tests/test_signals_ui_tab_catalogue.py` compara este documento con el código y
 falla si dejan de coincidir. Lo que se comprueba:

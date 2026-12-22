@@ -1,5 +1,7 @@
 # SIGNALS_LAB — Validación oficial regla 11: segunda tanda de exámenes/controles (SS-17)
 
+> **Estado a 2026-12-22:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Registro histórico de la tanda.
+
 Fecha de proceso: 2026-12-14. Fuente: 11 PDF de controles/parciales aportados por el usuario
 (2018–2025). Tests nuevos: `tests/test_signals_exam_tanda2.py` (casos **ES-63..ES-86**,
 24 tests). No se renumera ES-01..ES-62.

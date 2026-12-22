@@ -1,5 +1,7 @@
 # SIGNALS_LAB — Validación oficial regla 11: corpus global (EE. UU., Europa, India, Corea) (SS-17)
 
+> **Estado a 2026-12-22:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Registro histórico de la búsqueda de fuentes.
+
 Fecha de proceso: 2026-12-14. Método: búsqueda web (DuckDuckGo Lite vía fetch; el buscador
 integrado devolvía HTTP 402) + descarga directa desde dominios oficiales (verificado %PDF y
 HTTP 200 por fichero). Los PDF no se commitean; quedan fuera del repo.

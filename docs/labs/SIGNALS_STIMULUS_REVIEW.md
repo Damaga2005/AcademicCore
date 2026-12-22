@@ -1,5 +1,7 @@
 # SignalsLab: revisión docente de los estímulos de las pestañas
 
+> **Estado a 2026-12-22:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). La firma docente sigue pendiente.
+
 **Estado: pendiente de firma docente.** Este documento enumera los 21 valores que construyen las
 pestañas y entregan al motor (expresiones EN del inventario de
 `tests/test_signals_ui_tab_catalogue.py`). Para cada uno indica:

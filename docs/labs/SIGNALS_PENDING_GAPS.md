@@ -1,6 +1,8 @@
 # Registro consolidado de pendientes — SignalsLab
 
-**Corte documental:** 2026-12-21 (SIG-GAP-01..07 cerrados; ampliaciones 1-4 de límites residuales).  
+> **Estado a 2026-12-22:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Las secciones finales sustituyen a lo anterior que las contradiga.
+
+**Corte documental:** 2026-12-22 (SIG-GAP-01..07 cerrados dentro de su alcance; auditoría del motor al final).  
 **Base de auditoría:** `main` en `fec4f921821d69689ed9a13e2e6f5e0c64f2279b`; seguimiento de auditoría/renderers en `audit/signals-traceability`.  
 **Fuentes:** [SIGNALS_LAB.md](SIGNALS_LAB.md) §§34–41, [SIGNALS_COVERAGE_MATRIX.md](SIGNALS_COVERAGE_MATRIX.md), [SIGNALS_TRACEABILITY_AUDIT.md](SIGNALS_TRACEABILITY_AUDIT.md), [SIGNALS_LAB_README.md](SIGNALS_LAB_README.md), [SIGNALS_LAB_AUDIT_2026-12-11.md](SIGNALS_LAB_AUDIT_2026-12-11.md).
 
@@ -672,3 +674,21 @@ Además, desde la sección de optimización: las trayectorias de Smith certifica
 - Un valor ajeno a la enumeración caía en la rama `else`: topología biquad, compensación D/A, código de línea, `compute_ber` (devolvía 0,5), presets y suavizado de Fourier, reconstrucción, cuantizador con dither. Ahora falla (`require_member`).
 - THD del cuantizador de audio: estaba recortado a [0,01; 100] %, con 16 bits informaba 0,01 % en lugar de ~0,001 %. SQNR 99 dB como valor inventado para error nulo o silencio: ahora infinito o nan.
 - El número de armónicos fuera de 1..64 y `max_harmonic_K` negativo se recortaban en silencio; ahora fallan.
+
+## Auditoría del motor, función por función (2026-12-22)
+
+Defectos encontrados y corregidos, cada uno con test:
+
+| Zona | Defecto |
+|---|---|
+| Entradas | las funciones públicas aceptaban NaN, infinitos o listas vacías y devolvían resultados sin avisar |
+| Ventanas | `bessel_i0`: serie truncada para argumentos grandes |
+| Biquad | secciones sin validar |
+| Modelo y audio | paso temporal (`delta_t`) y reproducción |
+| Estabilidad digital | polos en z = ±1 (integrador) daban INCONSISTENT; los dobles son inestables |
+| PSD ARMA y filtrada | con a[0] ≠ 1 el resultado salía multiplicado por a[0]² |
+| Retardo entre sensores | la correlación insesgada desplazaba el pico |
+| FIR por muestreo en frecuencia | con longitud par, la mitad superior tenía la fase cambiada y anulaba la banda de paso |
+| Modos | valores desconocidos sustituidos en silencio (ver secciones anteriores) |
+
+Cómo se ha comprobado: contrastes `tests/test_signals_oracle_*.py` (soluciones cerradas, NumPy/SciPy, identidades, cálculo exacto) y una prueba de mutación cuyos resultados por función están en [`SIGNALS_FUNCTION_INVENTORY.md`](SIGNALS_FUNCTION_INVENTORY.md) y `signals_mutation_results.json`. Límites de esa prueba: muestra de hasta 2 alteraciones por función; las 28 equivalencias son juicio propio; los scripts de mutación no están en el repositorio, así que **la medida no es reproducible desde él** y el inventario solo la muestra.

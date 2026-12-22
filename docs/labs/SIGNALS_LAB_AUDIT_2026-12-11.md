@@ -1,5 +1,7 @@
 # Auditoría de SignalsLab, TRS y continuidad académica UPC
 
+> **Estado a 2026-12-22:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Foto del 2026-12-11; no se reescribe.
+
 **Fecha:** 2026-12-11  
 **Repositorio y base auditada:** `Damaga2005/AcademicCore`, `main`, commit `3fc68345f0886379088760f8a6c73a8c4fb2931b`  
 **Tipo de revisión:** auditoría estática dirigida de especificación, catálogo de cobertura, manual técnico, paquete de dominio, fachada de aplicación, UI y suites de pruebas. No se ejecutó código ni pytest en esta revisión.  

@@ -1,5 +1,7 @@
 # Auditoría de renderers — SignalsLab (SIG-GAP-01 / SIG-GAP-02)
 
+> **Estado a 2026-12-22:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Sin cambios en los renderers desde esa auditoría.
+
 **Fecha:** 2026-12-18. **Rama:** `claude/modest-heisenberg-2ash32` (basada en `audit/signals-traceability`, sin merge de `main`).
 **Registro de pendientes:** [SIGNALS_PENDING_GAPS.md](SIGNALS_PENDING_GAPS.md).
 

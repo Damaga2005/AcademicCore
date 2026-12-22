@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-22 — SignalsLab: auditoría del motor función por función
+
+- Corregidos, con test: guardas de entrada, `bessel_i0`, validación de biquads, estabilidad digital con polos en z = ±1, PSD ARMA con a[0] ≠ 1, retardo entre sensores, FIR por muestreo en frecuencia de longitud par y modos desconocidos sustituidos en silencio.
+- Añadidos contrastes `tests/test_signals_oracle_*.py` y resultados de mutación por función en el inventario. Índice y estado en `docs/labs/SIGNALS_ESTADO.md`. Sin CI.
+
 ## 2026-12-16 — Documentos maestros: resumen de pendientes (Señales, Circuitos, Física, Diseño Digital)
 
 - **Solo documentación; no se ejecutó la suite completa ni CI de GitHub.**

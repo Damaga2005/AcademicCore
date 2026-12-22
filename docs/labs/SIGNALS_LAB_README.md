@@ -1,5 +1,7 @@
 # Manual Técnico y Guía de Auditoría: Laboratorio de Señales y Sistemas (SIGNALS_LAB)
 
+> **Estado a 2026-12-22:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Los recuentos de pruebas citados abajo son históricos.
+
 > Ver matriz de cobertura: [`SIGNALS_COVERAGE_MATRIX.md`](SIGNALS_COVERAGE_MATRIX.md).
 > **Estado**: núcleo SST y bloque TRS 230918 implementados y verificados en la rama `signals/lab-complete` (matriz trazable en `SIGNALS_COVERAGE_MATRIX.md`, gate global en CI).
 > **Rama oficial**: `main` (el desarrollo histórico ocurrió en `claude/signals-lab`; `docs/testing/CI.md` fija `main` como única línea canónica).  

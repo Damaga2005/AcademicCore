@@ -1,5 +1,7 @@
 # SIGNALS_LAB — Validación oficial regla 11: tercera tanda de controles/parciales (SS-17)
 
+> **Estado a 2026-12-22:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Registro histórico de la tanda.
+
 Fecha de proceso: 2026-12-14. Fuente: 10 PDF de controles/parciales aportados por el usuario
 (2014–2025) = **8 exámenes únicos** (el parcial 30-10-2024 viene partido en tres PDF).
 Tests nuevos: `tests/test_signals_exam_tanda3.py` (casos **ES-87..ES-109**, 23 tests).

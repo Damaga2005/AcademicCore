@@ -1,5 +1,7 @@
 # Auditoría integral de trazabilidad — SignalsLab
 
+> **Estado a 2026-12-22:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Foto del 2026-12-16 con añadidos; no se reescribe.
+
 Registro consolidado de pendientes funcionales: [SIGNALS_PENDING_GAPS.md](SIGNALS_PENDING_GAPS.md).
 **Base:** `main` en `fec4f921821d69689ed9a13e2e6f5e0c64f2279b` (2026-12-16).  
 **Tipo:** auditoría documental/estática; no se ejecutaron tests, generadores ni CI. La columna «Visualización» se actualizó el 2026-12-18 con la auditoría de renderers ([SIGNALS_RENDERER_AUDIT.md](SIGNALS_RENDERER_AUDIT.md), con tests ejecutados en local y sin CI). Códigos: C contrato SVG, F fidelidad de datos con oráculo, WI inversión de etiquetas del widget, Q Qt, B Chromium, W widget en 8 variantes, V inspección visual. Todas las gráficas de la UI tienen «Exportar SVG…», «Exportar PNG…», «Exportar CSV…» y «Tabla de valores…». Actualización del 2026-12-19: lector de pantalla Orca real, lupa y cursores en los widgets heredados, animaciones de f_m y del círculo unidad (pestañas 1–2) y regiones P_FA/P_D (pestaña 13). Ver §5 de la auditoría de renderers.  
