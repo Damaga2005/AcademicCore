@@ -56,6 +56,8 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
     """Motor físico universal para medios disipativos, atenuación y reflexión con pérdidas."""
     c_light = num(entrada, "c")
     frecuencia = num(entrada, "frecuencia_hz", "frecuencia")
+    if c_light <= 0 or frecuencia <= 0:
+        raise error("BAD_INPUT", "c y la frecuencia deben ser positivas")
     omega = 2.0 * math.pi * frecuencia
     k0 = omega / c_light
     lambda0 = c_light / frecuencia
@@ -76,6 +78,8 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
         # 10 * log10(exp(2 * delta_d / delta)) = delta_dB
         # 2 * delta_d / delta = ln(10^(delta_dB / 10)) = (delta_dB / 10) * ln(10)
         delta_d = abs(d_thick - d_thin)
+        if delta_d == 0 or delta_dB <= 0:
+            raise error("BAD_INPUT", "dos grosores distintos y una diferencia de atenuación positiva")
         skin_depth = (2.0 * delta_d) / ((delta_dB / 10.0) * math.log(10.0))
 
         # delta = 1 / sqrt(pi * f * mu0 * g) -> g = 1 / (pi * f * mu0 * delta^2)
@@ -128,6 +132,8 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
 
         # En la nieve sobre carretera conductora: d = lambda_0 / (2 * n_nieve)
         # n_nieve = lambda_0 / (2 * d)
+        if dist_nodos <= 0 or roe_nieve <= 1 or roe_roca <= 1:
+            raise error("BAD_INPUT", "distancia entre nodos positiva y ROE > 1")
         n_nieve = lambda0 / (2.0 * dist_nodos)
 
         # ROE_nieve = (1 + |rho_N|) / (1 - |rho_N|) -> |rho_N| = (ROE_N - 1) / (ROE_N + 1)
@@ -231,6 +237,8 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
         # Energía del pulso recibido a distancia L_R (ida y vuelta: factor 4 * alpha * L_R en potencia):
         # U_rx = (Epk^2 * A_rx * exp(-4 * alpha * L_R) / (60 * sqrt(2 * pi * ln(2)))) * tau_fwhm
         # L_R <= (1 / (4 * alpha)) * ln( (Epk^2 * A_rx * tau_fwhm) / (U_min * 60 * sqrt(2 * pi * ln(2))) )
+        if alpha <= 0 or n_medio <= 0 or U_min <= 0 or Epk <= 0 or A_rx <= 0 or tau_fwhm <= 0:
+            raise error("BAD_INPUT", "alpha, n, U_min, E_pico, área y duración deben ser positivos")
         denom_U = 60.0 * math.sqrt(2.0 * math.pi * math.log(2.0))
         arg_ln = (Epk**2 * A_rx * tau_fwhm) / (U_min * denom_U)
         if arg_ln > 1.0:
@@ -317,7 +325,11 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
         if "sensibilidad_Emin_V_m" in entrada:
             Emin = float(entrada["sensibilidad_Emin_V_m"])
             # E0i * tau_prod * exp(-alpha * d_max) = Emin
-            d_max_calc = (1.0 / alpha) * math.log(max(1e-12, (E0i * tau_prod) / Emin)) if alpha > 0 else float("inf")
+            if Emin <= 0:
+                raise error("BAD_INPUT", "la sensibilidad Emin debe ser positiva")
+            # si ni sin grosor llega a Emin, el grosor máximo es 0 (no un espesor negativo)
+            margen = math.log(max(1e-12, (E0i * tau_prod) / Emin))
+            d_max_calc = max(0.0, margen / alpha) if alpha > 0 else float("inf")
         else:
             d_max_calc = d_muro
 
@@ -429,7 +441,7 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
     if entrada.get("potencia_incidente_W_m2") is not None:
         potencia_incidente_W_m2 = num(entrada, "potencia_incidente_W_m2")
     else:
-        potencia_incidente_W_m2 = (E0i**2) / (2.0 * ETA_0)
+        potencia_incidente_W_m2 = n1 * (E0i**2) / (2.0 * ETA_0)
 
     # Potencia transmitida media en z = 0
     # P_trans = (1/2) * Re(E_t * H_t*) = |tau|^2 * |E0i|^2 * nr / (2 * eta0)

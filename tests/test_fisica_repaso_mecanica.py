@@ -148,3 +148,13 @@ def test_selector_de_wien_marca_desviacion_solo_si_la_hay():
 def test_rc_tras_muchas_constantes_de_tiempo_no_diverge():
     r = _calc("transitori_circuit_rc_carrega_descarrega", mode="carrega", R=1000.0, C=1e-6, t=10.0, fem=5.0)
     assert r.ok and r.valores["V_C_V"] == pytest.approx(5.0)
+
+
+def test_varilla_parada_no_falla():
+    r = _calc("fem_moviment_vareta_rails_frenat", B=1.0, l=0.5, v=0.0, R=2.0, m=0.1)
+    assert r.ok and r.valores["fem_V"] == 0.0
+
+
+def test_stokes_con_rotacional_dependiente_de_z():
+    r = _calc("operadors_diferencials_maxwell", camp=["0", "x*(1+z)", "0"], a=1.0, c=1.0)
+    assert r.ok and r.valores["stokes_verificat"] is True

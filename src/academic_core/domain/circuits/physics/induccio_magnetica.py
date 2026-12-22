@@ -65,7 +65,7 @@ def llei_faraday_camp_induit_no_conservatiu(entrada: dict[str, Any], traza: Trac
     fem_camino2 = N * e_nc * (2.0 * math.pi * r) if r > 0 else 0.0
 
     diferencia = abs(fem_mod - fem_camino2)
-    sello = Seal(VERIFIED if diferencia < 1e-12 else DISCREPANT, "faraday.camp_induit", f"E_nc={e_nc:.4e}")
+    sello = Seal(VERIFIED if diferencia <= 1e-12 * fem_mod else DISCREPANT, "faraday.camp_induit", f"E_nc={e_nc:.4e}")
 
     traza.add(
         kind="metodo",
@@ -156,12 +156,14 @@ def fem_moviment_vareta_rails_frenat(entrada: dict[str, Any], traza: Trace) -> d
         unidades["distancia_parada_total_m"] = "m"
         unidades["energia_cinetica_inicial_J"] = "J"
 
-    _tau_f = valores["tau_frenat_s"]
-    _xs_g, _ys_g = _muestrear(lambda t: v * math.exp(-t / _tau_f), 0.0, 5.0 * _tau_f)
-    grafica_fem = _grafica_xy([_serie_xy("v(t)", _xs_g, _ys_g)], "t (s)", "v (m/s)", "Frenado exponencial de la varilla en raíles")
+    grafica_fem = None
+    if "tau_frenat_s" in valores:  # sin masa o con la varilla quieta no hay frenado que dibujar
+        _tau_f = valores["tau_frenat_s"]
+        _xs_g, _ys_g = _muestrear(lambda t: v * math.exp(-t / _tau_f), 0.0, 5.0 * _tau_f)
+        grafica_fem = _grafica_xy([_serie_xy("v(t)", _xs_g, _ys_g)], "t (s)", "v (m/s)", "Frenado exponencial de la varilla en raíles")
 
     return {
-        "grafica": grafica_fem,
+        **({"grafica": grafica_fem} if grafica_fem is not None else {}),
         "valores": valores,
         "unidades": unidades,
         "sello": sello,
@@ -295,6 +297,8 @@ def autoinduccio_geometries_canoniques(entrada: dict[str, Any], traza: Trace) ->
             raise falta("area", "radi")
 
         km = num(entrada, "Km")
+        if N <= 0 or l_longitud <= 0 or A <= 0 or km <= 0:
+            raise error("BAD_INPUT", "N, l, área y Km deben ser positivos")
         mu_efectiva = km * MU_0
         n = N / l_longitud
         L_ind = mu_efectiva * (n**2) * A * l_longitud

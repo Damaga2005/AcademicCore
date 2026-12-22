@@ -18,6 +18,7 @@ from typing import Any
 from academic_core.domain.circuits.physics import modos_inversos
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
+    NUMERIC_ONLY,
     VERIFIED,
     Seal,
     Trace,
@@ -135,10 +136,12 @@ def pressio_radiacio_i_propulsio_fotonica(entrada: dict[str, Any], traza: Trace)
         P_laser = float(entrada["potencia_W"])
         m = float(entrada["massa_kg"])
         dist = float(entrada["distancia_m"])
+        if P_laser <= 0 or m <= 0 or dist <= 0:
+            raise error("BAD_INPUT", "potencia, masa y distancia deben ser positivas")
 
         fuerza = factor_refl * P_laser / C_LIGHT
         acel = fuerza / m
-        t_arribada = math.sqrt(2.0 * dist / acel) if acel > 0 else float("inf")
+        t_arribada = math.sqrt(2.0 * dist / acel)
         v_final = acel * t_arribada
 
         sello = Seal(VERIFIED, "propulsio.fotonica.laser", f"t={t_arribada:.1f} s")
@@ -174,6 +177,8 @@ def pressio_radiacio_i_propulsio_fotonica(entrada: dict[str, Any], traza: Trace)
         elif "potencia_emisor_W" in entrada and "distancia_m" in entrada:
             p_em = float(entrada["potencia_emisor_W"])
             r_dist = float(entrada["distancia_m"])
+            if r_dist <= 0:
+                raise error("BAD_INPUT", "la distancia debe ser positiva")
             intensitat = p_em / (4.0 * math.pi * r_dist**2)
         else:
             raise falta("I", "potencia_emisor_W y distancia_m")
@@ -250,6 +255,8 @@ def antena_dipol_radiacio_i_espectre(entrada: dict[str, Any], traza: Trace) -> d
         theta_deg = num(entrada, "theta_deg")
         r_dist = num(entrada, "distancia_m")
         i_max_1m = num(entrada, "I_max_1m")
+        if r_dist <= 0:
+            raise error("BAD_INPUT", "la distancia debe ser positiva")
 
         theta_rad = math.radians(theta_deg)
         intensitat = i_max_1m * (math.sin(theta_rad)**2) / (r_dist**2)
@@ -335,6 +342,7 @@ def operadors_diferencials_maxwell(entrada: dict[str, Any], traza: Trace) -> dic
     flux_vol = 0.0
     flux_sup = 0.0
     gauss_verificat = False
+    sin_comprobar = False
     try:
         reg_vol = [["x", 0.0, lado_a], ["y", 0.0, lado_a], ["z", 0.0, lado_a]]
         flux_vol = integra(div_txt, reg_vol)
@@ -355,14 +363,14 @@ def operadors_diferencials_maxwell(entrada: dict[str, Any], traza: Trace) -> dic
         flux_sup = (fx_a - fx_0) + (fy_a - fy_0) + (fz_a - fz_0)
         gauss_verificat = math.isclose(flux_vol, flux_sup, rel_tol=1e-3, abs_tol=1e-6)
     except Exception:
-        pass
+        sin_comprobar = True
 
     # Teorema de Stokes en contorno cuadrado [0, a] x [0, a] sobre z=0: Circulación == Flujo de rotacional
     flux_rot = 0.0
     circ_stokes = 0.0
     stokes_verificat = False
     try:
-        rot_z_txt = rot_txt[2]
+        rot_z_txt = mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_parser.parse(rot_txt[2]), "z", mvexpr_parser.num(0.0)))
         flux_rot = integra(rot_z_txt, [["x", 0.0, lado_a], ["y", 0.0, lado_a]])
 
         # Circulación a lo largo de los 4 segmentos:
@@ -373,9 +381,14 @@ def operadors_diferencials_maxwell(entrada: dict[str, Any], traza: Trace) -> dic
         circ_stokes = c1 + c2 + c3 + c4
         stokes_verificat = math.isclose(flux_rot, circ_stokes, rel_tol=1e-3, abs_tol=1e-6)
     except Exception:
-        pass
+        sin_comprobar = True
 
-    sello = Seal(VERIFIED, "maxwell.operadors_diferencials", f"solenoidal={es_solenoidal}, conservatiu={es_conservatiu}, gauss={gauss_verificat}")
+    if sin_comprobar:
+        veredicto = NUMERIC_ONLY  # alguna integral no salió: los teoremas quedan sin comprobar
+    else:
+        veredicto = VERIFIED if gauss_verificat and stokes_verificat else DISCREPANT
+    sello = Seal(veredicto, "maxwell.operadors_diferencials",
+                 f"solenoidal={es_solenoidal}, conservatiu={es_conservatiu}, gauss={gauss_verificat}, stokes={stokes_verificat}")
     traza.add(
         kind="metodo",
         rule="maxwell.operadors_vectorials",
