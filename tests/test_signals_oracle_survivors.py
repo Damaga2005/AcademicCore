@@ -359,3 +359,20 @@ def test_entry_guard_rejects_non_finite_values():
         require_finite("f", {"fm": 0.0}, positive=("fm",))
     with pytest.raises(SignalsError, match="vacio"):
         require_finite("f", {"x": []}, nonempty=("x",))
+
+
+def test_dft_flip_tolerance_scales_with_the_record_amplitude():
+    """The rounding residue of the IFFT grows with the signal: real records must come back real at any scale."""
+    import random
+
+    import numpy as np
+
+    from academic_core.domain.signals.matched import correlate_via_dft_flip
+
+    rng = random.Random(3)
+    x = [1e8 * rng.gauss(0, 1) for _ in range(37)]
+    y = [1e8 * rng.gauss(0, 1) for _ in range(29)]
+    result = correlate_via_dft_flip(x, y, 80)
+    assert all(isinstance(v, float) for v in result.z)
+    linear = np.correlate(y, x, mode="full")[len(x) - 1:]
+    assert np.allclose(result.z[:len(linear)], linear, rtol=0, atol=1e-6 * np.abs(linear).max())
