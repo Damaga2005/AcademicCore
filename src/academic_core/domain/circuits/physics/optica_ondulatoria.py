@@ -176,6 +176,8 @@ def calculadora_difraccio_fraunhofer_i_xarxes(entrada: dict[str, Any], traza: Tr
             raise error("BAD_INPUT", "Ancho de rendija a y distancia D deben ser positivos")
 
         # Primer mínimo de difracción: a * sin(theta) = lambda => theta_1 = lambda / a
+        if longitud_onda > ancho_a:
+            raise error("PHYSICAL_LIMIT", "rendija más estrecha que la longitud de onda: no hay primer mínimo")
         theta_min_rad = longitud_onda / ancho_a
         ancho_angular_central_rad = 2.0 * theta_min_rad
         ancho_lineal_central_m = 2.0 * D_pantalla * math.tan(theta_min_rad)
@@ -388,6 +390,8 @@ def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traz
         return num(entrada, "c") / num(entrada, "frecuencia_hz", "frecuencia")
 
     eta = num(entrada, "impedancia_intrinseca_ohm")
+    if eta <= 0:
+        raise error("BAD_INPUT", "la impedancia intrínseca debe ser positiva")
 
     # Helper para parsear números complejos
     def parse_c(v: Any) -> complex:
@@ -426,25 +430,17 @@ def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traz
             raise error("BAD_INPUT", "base_polarizacion.e1 no puede ser paralelo a la dirección de propagación")
         e2 = [x / n2 for x in e2]
     else:
-        # Construcción canónica ortonormal perpendicular a u_k
-        if abs(u_k[0]) < 0.8 and abs(u_k[1]) < 0.8:
-            # u_k predominantemente en Z -> e1 en X
-            cruz = [1.0 * u_k[1] - 0.0, 0.0 - 1.0 * u_k[0], 0.0]
-            if math.sqrt(cruz[0]**2 + cruz[1]**2) < 1e-6:
-                cruz = [0.0, u_k[2], -u_k[1]]
-        else:
-            cruz = [0.0, -u_k[2], u_k[1]]
-            if math.sqrt(cruz[0]**2 + cruz[1]**2 + cruz[2]**2) < 1e-6:
-                cruz = [u_k[2], 0.0, -u_k[0]]
-        nc = math.sqrt(sum(x**2 for x in cruz)) or 1.0
-        e1 = [x / nc for x in cruz]
+        # e1 = proyección transversal de x (o de y si k va casi según x); para k = z queda (x, y)
+        ref = [1.0, 0.0, 0.0] if abs(u_k[0]) < 0.9 else [0.0, 1.0, 0.0]
+        punto = sum(a * b for a, b in zip(ref, u_k))
+        e1 = [a - punto * b for a, b in zip(ref, u_k)]
+        nc = math.sqrt(sum(x**2 for x in e1))
+        e1 = [x / nc for x in e1]
         e2 = [
             u_k[1] * e1[2] - u_k[2] * e1[1],
             u_k[2] * e1[0] - u_k[0] * e1[2],
             u_k[0] * e1[1] - u_k[1] * e1[0],
         ]
-        n2 = math.sqrt(sum(x**2 for x in e2)) or 1.0
-        e2 = [x / n2 for x in e2]
 
     # Caso especial: Inversión de 3 polarizadores (P1.3.25)
     if "inversion_polarizadores" in entrada:
@@ -458,6 +454,8 @@ def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traz
         # P45 = 1/2(P0 + P90) + sqrt(P0 * P90) * cos(Delta_phi)
         denom = math.sqrt(P0 * P90) if P0 > 0 and P90 > 0 else 1.0
         cos_dphi = (P45 - 0.5 * (P0 + P90)) / denom
+        if min(P0, P90, P45) < 0 or abs(cos_dphi) > 1.0 + 1e-3:
+            raise error("PHYSICAL_LIMIT", f"medidas incompatibles: cos(desfase) = {cos_dphi:.3f} fuera de [-1, 1]")
         cos_dphi_clamped = max(-1.0, min(1.0, cos_dphi))
         delta_phi_rad = math.acos(cos_dphi_clamped)
         P_total_w_m2 = P0 + P90
@@ -536,7 +534,7 @@ def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traz
     # Sin(phi) > 0 (e.g. +j, 0 < phi < pi) -> LEFT-HANDED (levógira, antihoraria)
     # Sin(phi) < 0 (e.g. -j, pi < phi < 2pi) -> RIGHT-HANDED (dextrógira, horaria)
     tol_lin = 1e-3
-    if abs(E1) < 1e-9 or abs(E2) < 1e-9 or abs(math.sin(phi_rad)) < tol_lin:
+    if abs(E1) <= 1e-9 * math.sqrt(S0) or abs(E2) <= 1e-9 * math.sqrt(S0) or abs(math.sin(phi_rad)) < tol_lin:
         tipo_polarizacion = "lineal"
         sentido_giro = "lineal"
         AR = float("inf")

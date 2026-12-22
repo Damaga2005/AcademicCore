@@ -177,3 +177,21 @@ def test_multicapa_de_tres_dielectricos_verificada():
     r = _calc("condensador_multicapa_dielectrics", A=0.01, V=5000.0,
               capes=[{"d": 1e-3, "eps_r": 2}, {"d": 1e-3, "eps_r": 4}, {"d": 1e-3, "eps_r": 8}])
     assert r.ok and sum(r.valores["sigma_b_interfases_C_m2"]) != 0
+
+
+def test_abcd_focos_frontal_y_posterior():
+    r = _calc("calculadora_optica_matricial_abcd", elementos=[{"tipo": "propagacion", "d": 0.02}, {"tipo": "lente", "f": 0.1}])
+    assert r.valores["focal_posterior_m"] == pytest.approx(0.1)
+    assert r.valores["focal_frontal_m"] == pytest.approx(0.08)
+
+
+def test_prisma_entrando_desde_el_aire_da_desviacion_positiva():
+    r = _calc("calculadora_snell_reflexio_total", n1=1.0, n2=1.5, angulo_vertice_prisma_deg=60.0)
+    assert r.valores["desviacion_minima_prisma_deg"] == pytest.approx(37.18, abs=0.01)
+
+
+def test_apertura_general_y_H_con_el_signo_de_k_por_E():
+    r = _calc("flux_potencia_superficie_finita_apertura", area_m2=2.0, normal_superficie=[0.0, 3.0, 0.0])
+    assert r.ok and r.sello.verdict == "verificado"
+    r = _calc("reconstruccio_ona_restriccions_geometriches")
+    assert r.valores["Hz_A_m"] < 0 and r.sello.verdict == "verificado"
