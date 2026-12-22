@@ -13,6 +13,7 @@ from __future__ import annotations
 import math
 import random
 from dataclasses import dataclass
+from operator import mul
 from typing import Callable, List, Optional, Sequence, Tuple
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
@@ -199,12 +200,15 @@ def _sinusoid_sse(x: Sequence[float], F: float) -> Tuple[float, float, float]:
     n = len(x)
     c = [math.cos(2.0 * math.pi * F * k) for k in range(n)]
     s = [math.sin(2.0 * math.pi * F * k) for k in range(n)]
-    G = [[_dot(c, c), _dot(c, s)], [_dot(c, s), _dot(s, s)]]
+    # c and s are floats already: plain products, c.s once (same sums as _dot)
+    xf = list(map(float, x))
+    cs = sum(map(mul, c, s))
+    G = [[sum(map(mul, c, c)), cs], [cs, sum(map(mul, s, s))]]
     try:
-        alpha, beta = solve_linear_system(G, [_dot(c, x), _dot(s, x)])
+        alpha, beta = solve_linear_system(G, [sum(map(mul, c, xf)), sum(map(mul, s, xf))])
     except SignalsError:
         return (float("inf"), 0.0, 0.0)
-    sse = sum((float(x[k]) - alpha * c[k] - beta * s[k]) ** 2 for k in range(n))
+    sse = sum((v - alpha * ck - beta * sk) ** 2 for v, ck, sk in zip(xf, c, s))
     return (sse, alpha, beta)
 
 

@@ -46,6 +46,12 @@ def _ratio(value, scale):
     return sp.Rational(q)
 
 
+def _surely_nonzero(sp, e, t) -> bool:
+    """True only when the expanded ``e`` is a non-zero polynomial in ``t`` with rational coefficients;
+    anything else is left to ``simplify``."""
+    return (e != 0 and all(a == t or a.is_Rational for a in e.atoms()) and bool(e.is_polynomial(t)))
+
+
 class PiecewiseSignal:
     """Pieces ``(lo, hi, poly)``: ``poly(t)`` on ``[lo*S, hi*S)``, zero elsewhere."""
 
@@ -56,8 +62,10 @@ class PiecewiseSignal:
         cleaned = []
         for lo, hi, p in pieces:
             lo, hi = sp.Rational(lo), sp.Rational(hi)
-            if hi > lo and sp.simplify(p) != 0:
-                cleaned.append((lo, hi, sp.expand(p)))
+            if hi > lo:
+                e = sp.expand(p)
+                if _surely_nonzero(sp, e, t) or sp.simplify(p) != 0:
+                    cleaned.append((lo, hi, e))
         self.pieces: List[Tuple] = sorted(cleaned, key=lambda x: x[0])
 
     # ------------------------------------------------------------ constructors

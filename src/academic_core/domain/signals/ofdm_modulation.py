@@ -15,6 +15,7 @@ import cmath
 import math
 import random
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import List, Optional, Sequence, Tuple
 
 from academic_core.domain.signals.backend import backend
@@ -222,6 +223,11 @@ def constellation_points(kind: str) -> List[Tuple[complex, Tuple[int, ...]]]:
     Es = 1; SIG-GAP-07).  El adaptador conserva las etiquetas y el orden
     históricos (``_HISTORIC_LABELS``).  QPSK se separa 1 ulp de la versión
     flotante anterior (comms da 1/sqrt(2) redondeado correctamente)."""
+    return list(_constellation_table(kind))
+
+
+@lru_cache(maxsize=16)
+def _constellation_table(kind: str) -> Tuple[Tuple[complex, Tuple[int, ...]], ...]:
     from academic_core.domain.circuits.comms.constellation import (
         bpsk_constellation,
         mqam_constellation,
@@ -234,11 +240,12 @@ def constellation_points(kind: str) -> List[Tuple[complex, Tuple[int, ...]]]:
         raise SignalsError(SignalsStatus.INVALID, f"Constelacion desconocida: {kind!r}")
     by_label = {tuple(p.label): complex(float(p.coordinate.re), float(p.coordinate.im))
                 for p in builders[k]().points}
-    return [(by_label[canon], hist) for hist, canon in _HISTORIC_LABELS[k]]
+    return tuple((by_label[canon], hist) for hist, canon in _HISTORIC_LABELS[k])
 
 
 def _nearest_point(value: complex, constellation: Sequence[Tuple[complex, Tuple[int, ...]]]) -> Tuple[complex, Tuple[int, ...]]:
-    return min(constellation, key=lambda pb: abs(value - pb[0]))
+    distances = [abs(value - point) for point, _bits in constellation]
+    return constellation[distances.index(min(distances))]
 
 
 @dataclass(frozen=True)

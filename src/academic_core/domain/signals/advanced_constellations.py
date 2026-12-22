@@ -3,7 +3,8 @@ from __future__ import annotations
 import enum
 import math
 from dataclasses import dataclass
-from typing import List
+from functools import lru_cache
+from typing import List, Tuple
 
 from academic_core.domain.circuits.comms.constellation import gray_code as _comms_gray_code
 from academic_core.domain.circuits.comms.constellation import mqam_constellation as _comms_mqam
@@ -44,6 +45,11 @@ def generate_qam256_points() -> List[AdvancedConstellationPoint]:
     (SIG-GAP-07).  El adaptador conserva el orden histórico de SignalsLab
     (índice = fila_Q·16 + columna_I) y añade la etiqueta binaria natural.
     """
+    return list(_qam256_table())
+
+
+@lru_cache(maxsize=1)
+def _qam256_table() -> Tuple[AdvancedConstellationPoint, ...]:
     con = _comms_mqam(256)
     by_label = {"".join(str(b) for b in p.label): p for p in con.points}
     gray_4 = get_gray_code_table(4)
@@ -64,7 +70,7 @@ def generate_qam256_points() -> List[AdvancedConstellationPoint]:
                 )
             )
             s_idx += 1
-    return pts
+    return tuple(pts)
 
 
 def generate_apsk16_points(radius_ratio_gamma: float = 2.6) -> List[AdvancedConstellationPoint]:

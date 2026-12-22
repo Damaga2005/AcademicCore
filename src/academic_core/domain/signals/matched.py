@@ -244,7 +244,8 @@ def correlate_via_dft_flip(x, y, N: int) -> DftFlipCorrelation:
     G = [X[0]] + [X[N - k] for k in range(1, N)]
     Z = [a * b for a, b in zip(Y, G)]
     z = [complex(v) for v in backend.ifft(Z, n=N)]
-    if all(abs(v.imag) <= 1e-9 * max(1.0, max(abs(w) for w in z)) for v in z):
+    tolerance = 1e-9 * max(1.0, max(map(abs, z)))
+    if all(abs(v.imag) <= tolerance for v in z):
         z = [v.real for v in z]
     peak = max(range(N), key=lambda n: abs(z[n]))
     return DftFlipCorrelation(N=N, z=tuple(z), peak_index=peak,

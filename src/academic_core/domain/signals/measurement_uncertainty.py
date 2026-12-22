@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Optional, Sequence
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
@@ -129,6 +130,11 @@ def student_t_quantile(confidence: float, dof: float) -> float:
     """t such that P(|T| ≤ t) = confidence (bisection on :func:`student_t_sf2`)."""
     if not 0.0 < confidence < 1.0:
         raise SignalsError(SignalsStatus.INVALID, "confidence must be in (0, 1)")
+    return _student_t_bisection(confidence, dof)
+
+
+@lru_cache(maxsize=1024, typed=True)
+def _student_t_bisection(confidence: float, dof: float) -> float:
     target = 1.0 - confidence
     lo, hi = 0.0, 1.0
     while student_t_sf2(hi, dof) > target:

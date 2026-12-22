@@ -95,12 +95,12 @@ def delay_and_sum_beamform(signals: Sequence[Sequence[float]], positions: Sequen
     n = len(signals[0])
     if any(len(s) != n for s in signals):
         raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "Todas las series deben tener igual longitud")
+    shifts = [(p[0] * u[0] + p[1] * u[1]) / (wave_speed * dt) for p in pos]
     out: List[float] = []
     for idx in range(n):
         acc = 0.0
-        for m, p in enumerate(pos):
-            shift_samples = (p[0] * u[0] + p[1] * u[1]) / (wave_speed * dt)
-            acc += _interp_real(signals[m], idx - shift_samples)
+        for series, shift_samples in zip(signals, shifts):
+            acc += _interp_real(series, idx - shift_samples)
         out.append(acc / len(pos))
     return out
 

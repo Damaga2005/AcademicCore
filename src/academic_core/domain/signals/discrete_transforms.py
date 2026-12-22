@@ -14,8 +14,8 @@ Sin dependencias externas: la diagonalizacion simetrica es propia
 from __future__ import annotations
 
 import math
-from functools import lru_cache
-from operator import mul
+from functools import lru_cache, reduce
+from operator import add, mul
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
@@ -68,13 +68,9 @@ def idct_ii(X: Sequence[float]) -> List[float]:
     if n == 0:
         raise SignalsError(SignalsStatus.EMPTY, "La secuencia no puede estar vacia")
     weighted = [(1.0 / math.sqrt(2.0) if k == 0 else 1.0) * float(X[k]) for k in range(n)]
-    out: List[float] = []
-    for column in zip(*_dct_table(n)):
-        s = 0.0
-        for a, c in zip(weighted, column):  # plain summation: sum() would compensate and change bits
-            s += a * c
-        out.append(math.sqrt(2.0 / n) * s)
-    return out
+    scale = math.sqrt(2.0 / n)
+    # plain left-to-right summation: sum() would compensate and change bits
+    return [scale * reduce(add, map(mul, weighted, column), 0.0) for column in zip(*_dct_table(n))]
 
 
 def dct_ii_2d(block: Sequence[Sequence[float]]) -> List[List[float]]:

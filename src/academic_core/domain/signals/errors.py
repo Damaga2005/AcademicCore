@@ -44,13 +44,23 @@ _INF_HAS_MEANING = frozenset({"snr_db", "eb_n0_db", "max_twist_db", "twist_db", 
                               "rel_tol", "threshold_db"})
 
 
+_isfinite = math.isfinite
+
+
 def _finite(value, allow_inf: bool, depth: int = 0) -> bool:
     if isinstance(value, (float, complex)):
         if value != value:  # NaN, also inside a complex
             return False
         return allow_inf or abs(value) != math.inf
     if depth < 2 and isinstance(value, (list, tuple)):
-        return all(_finite(item, allow_inf, depth + 1) for item in value)
+        for item in value:
+            cls = item.__class__
+            if cls is float:
+                if not _isfinite(item) and not _finite(item, allow_inf):
+                    return False
+            elif cls is not int and not _finite(item, allow_inf, depth + 1):
+                return False
+        return True
     kind = getattr(getattr(value, "dtype", None), "kind", None)
     if kind in ("f", "c"):
         import numpy
@@ -68,7 +78,8 @@ def require_finite(function: str, arguments: dict, *, positive=(), nonempty=()) 
     sequence ends in a bare ``ZeroDivisionError`` / ``IndexError`` (audit of 2026-12-22).
     """
     for name, value in arguments.items():
-        if not _finite(value, name in _INF_HAS_MEANING):
+        cls = value.__class__
+        if not (cls is int or (cls is float and _isfinite(value))) and not _finite(value, name in _INF_HAS_MEANING):
             raise SignalsError(SignalsStatus.INVALID, f"{function}: {name} no es finito")
         if name in positive and value is not None and not value > 0:
             raise SignalsError(SignalsStatus.INVALID, f"{function}: {name} debe ser > 0 (recibido {value!r})")
