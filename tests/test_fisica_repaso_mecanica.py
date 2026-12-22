@@ -106,3 +106,20 @@ def test_hohmann_entre_orbitas_iguales_no_discrepa_y_radio_inalcanzable_no_inven
     assert r.ok and r.valores["delta_v_total_m_s"] == 0.0
     k = _calc("calculadora_gravitacio_kepler_orbites", r_periapsis_m=7e6, r_apoapsis_m=8e6, r_eval_m=5e7)
     assert "velocidad_eval_m_s" not in k.valores
+
+
+def test_wien_en_frecuencia_no_es_c_entre_lambda_max():
+    r = _calc("ley_desplazamiento_wien", T=5772)
+    assert r.valores["frecuencia_pico_Hz"] == pytest.approx(5.878925757e10 * 5772)
+    assert r.valores["frecuencia_en_lambda_max_Hz"] > 1.7 * r.valores["frecuencia_pico_Hz"]
+
+
+def test_entropia_al_comprimir_es_negativa_y_verificada():
+    r = _calc("entropia_boltzmann", modo="expansion_volumen", N=1e22, n=None, V1=2.0, V2=1.0)
+    assert r.ok and r.valores["delta_S_J_K"] < 0
+
+
+@pytest.mark.parametrize("u0", [0.0, 0.01, 1.0])
+def test_barrera_termica_verificada_en_todo_el_rango(u0):
+    r = _calc("distribucion_maxwell_boltzmann_energias", T=300, U0_eV=u0)
+    assert r.ok

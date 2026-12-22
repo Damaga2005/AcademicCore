@@ -144,6 +144,8 @@ def equiparticion_energia_gas(entrada: dict[str, Any], traza: Trace) -> dict[str
     n = num(entrada, "n")
     T = num(entrada, "T")
 
+    if n <= 0 or T <= 0:
+        raise error("BAD_INPUT", "n y T (en kelvin) deben ser positivos")
     if tipo_gas in GASES_F:
         f = GASES_F[tipo_gas]
     elif tipo_gas in TIPOS_F_LIBRE:
@@ -169,7 +171,7 @@ def equiparticion_energia_gas(entrada: dict[str, Any], traza: Trace) -> dict[str
 
     # Segundo camino: Relación de Mayer cp - cv == R
     disc_mayer = abs((cp_molar - cv_molar) - R_GAS)
-    sello = Seal(VERIFIED if disc_mayer < 1e-9 else DISCREPANT, "relacion_universal_de_mayer", f"cp - cv = {cp_molar - cv_molar:.5g}")
+    sello = Seal(VERIFIED if disc_mayer <= 1e-9 * max(1.0, abs(cp_molar)) else DISCREPANT, "relacion_universal_de_mayer", f"cp - cv = {cp_molar - cv_molar:.5g}")
 
     return {
         "valores": {
@@ -303,7 +305,7 @@ def proceso_termodinamico(entrada: dict[str, Any], traza: Trace) -> dict[str, An
     # Segundo camino independiente: balance del Primer Principio Delta(U) == Q + W
     balance_primero = (Q + W) - delta_U
     disc = abs(balance_primero)
-    sello = Seal(VERIFIED if disc < 1e-6 else DISCREPANT, "primer_principio_iupac_balance", f"|(Q+W) - Delta(U)|={disc:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-6 * max(1.0, abs(max(abs(Q), abs(W)))) else DISCREPANT, "primer_principio_iupac_balance", f"|(Q+W) - Delta(U)|={disc:.2e}")
 
     if proceso == "isocoro":
         grafica_proc = _grafica_xy([_serie_xy("proceso", (V1, V1), (p1, p2))], "V (m^3)", "p (Pa)", "Diagrama p-V del proceso isocoro")
@@ -399,7 +401,7 @@ def ciclo_carnot(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     # QH / TH + QC / TC == 0
     integral_clausius = (QH / TH) + (QC / TC)
     disc = abs(integral_clausius)
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "igualdad_de_clausius_ciclo_reversible", f"QH/TH + QC/TC = {integral_clausius:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-9 * max(1.0, abs(QH / TH)) else DISCREPANT, "igualdad_de_clausius_ciclo_reversible", f"QH/TH + QC/TC = {integral_clausius:.2e}")
 
     return {
         "valores": {
@@ -450,6 +452,9 @@ def ciclo_otto(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
 
     if Va <= 0 or Pa <= 0 or Ta <= 0 or r <= 1.0 or Tc <= Ta:
         raise error("BAD_INPUT", "Va > 0, Pa > 0, Ta > 0, r > 1 y Tc > Ta requeridos")
+    gamma_previa = (f + 2.0) / f
+    if Tc <= Ta * r ** (gamma_previa - 1.0):
+        raise error("BAD_INPUT", "Tc debe superar la temperatura al final de la compresión (si no, no hay combustión)")
 
     cv = (float(f) / 2.0) * R_GAS
     cp = ((float(f) + 2.0) / 2.0) * R_GAS

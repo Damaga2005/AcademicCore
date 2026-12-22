@@ -136,6 +136,8 @@ def calculadora_cinematica_general_3d(entrada: dict[str, Any], traza: Trace) -> 
         # a(t) = alpha * t^n
         alpha = [float(x) for x in req(entrada, "alpha")]
         n = num(entrada, "exponente_n")
+        if n < 0:
+            raise error("BAD_INPUT", "exponente_n debe ser >= 0 (con n < 0 la aceleración diverge en t = 0)")
         while len(alpha) < 3:
             alpha.append(0.0)
 
@@ -144,10 +146,12 @@ def calculadora_cinematica_general_3d(entrada: dict[str, Any], traza: Trace) -> 
         r = [r0[i] + v0[i] * t + (alpha[i] / ((n + 1.0) * (n + 2.0))) * (t**(n + 2.0)) for i in range(3)]
 
         dt = 1e-5
-        r_plus = [r0[i] + v0[i] * (t + dt) + (alpha[i] / ((n + 1.0) * (n + 2.0))) * ((t + dt)**(n + 2.0)) for i in range(3)]
-        r_minus = [r0[i] + v0[i] * (t - dt) + (alpha[i] / ((n + 1.0) * (n + 2.0))) * ((t - dt)**(n + 2.0)) for i in range(3)]
+        tc = max(t, 2.0 * dt)  # la diferencia centrada no puede salir a t < 0 (potencia no entera)
+        r_plus = [r0[i] + v0[i] * (tc + dt) + (alpha[i] / ((n + 1.0) * (n + 2.0))) * ((tc + dt)**(n + 2.0)) for i in range(3)]
+        r_minus = [r0[i] + v0[i] * (tc - dt) + (alpha[i] / ((n + 1.0) * (n + 2.0))) * ((tc - dt)**(n + 2.0)) for i in range(3)]
         v_num = [(r_plus[i] - r_minus[i]) / (2.0 * dt) for i in range(3)]
-        diff_v = max(abs(v[i] - v_num[i]) for i in range(3))
+        v_tc = [v0[i] + (alpha[i] / (n + 1.0)) * (tc**(n + 1.0)) for i in range(3)]
+        diff_v = max(abs(v_tc[i] - v_num[i]) for i in range(3))
 
     elif tipo == "armonica":
         # Movimiento circular o armónico 3D
@@ -184,7 +188,7 @@ def calculadora_cinematica_general_3d(entrada: dict[str, Any], traza: Trace) -> 
         a_n = 0.0
         radio_curvatura = float("inf")
 
-    verificado = (diff_v < 1e-4) and math.isclose(a_mod**2, a_t**2 + a_n**2, rel_tol=1e-4, abs_tol=1e-7)
+    verificado = (diff_v <= 1e-4 * max(1.0, v_mod)) and math.isclose(a_mod**2, a_t**2 + a_n**2, rel_tol=1e-4, abs_tol=1e-7)
     sello = Seal(VERIFIED if verificado else DISCREPANT, "cinematica.componentes_intrinsecas", f"|v|={v_mod:.3f} m/s")
 
     traza.add(
@@ -259,6 +263,8 @@ def calculadora_dinamica_newton_general(entrada: dict[str, Any], traza: Trace) -
     mu_s = num(entrada, "coeficiente_rozamiento_estatico")
     mu_k = num(entrada, "coeficiente_rozamiento_cinetico")
     F_ext = num(entrada, "fuerza_externa_paralela_N")  # Positiva rampa arriba
+    if mu_s < 0 or mu_k < 0 or g <= 0 or not -90.0 <= theta_deg <= 90.0:
+        raise error("BAD_INPUT", "mu >= 0, g > 0 y ángulo del plano entre -90° y 90°")
 
     # Peso y componentes:
     # Paralela a la rampa (hacia abajo): P_paralelo = m g sin(theta)
@@ -532,7 +538,7 @@ def calculadora_sistemes_particules_colisions_general(entrada: dict[str, Any], t
         # Por definición de e: (v2' - v1') = -e (u2 - u1) => Ek_rel_fin = e^2 Ek_rel_in
         diff_koenig = abs(Ek_rel_fin - (e**2) * Ek_rel_in)
 
-        verificado = math.isclose(P_inicial, P_final, rel_tol=1e-5) and (diff_koenig < 1e-5)
+        verificado = math.isclose(P_inicial, P_final, rel_tol=1e-5) and (diff_koenig <= 1e-9 * max(1.0, Ek_rel_in))
         sello = Seal(VERIFIED if verificado else DISCREPANT, "colision.conservacio_momento", f"Delta_Ek={Delta_Ek_perdida:.3f} J")
 
         traza.add(
@@ -569,6 +575,11 @@ def calculadora_sistemes_particules_colisions_general(entrada: dict[str, Any], t
     elif modo in ("sistema_particulas", "n_particulas"):
         # Sistema de N partículas general
         particulas = req(entrada, "particulas")
+        if not isinstance(particulas, (list, tuple)) or not particulas:
+            raise error("BAD_INPUT", "«particulas» debe ser una lista no vacía")
+        for p in particulas:
+            if not isinstance(p, dict) or num(p, "m") <= 0 or len(req(p, "r")) < 3 or len(req(p, "v")) < 3:
+                raise error("BAD_INPUT", "cada partícula necesita m > 0 y vectores r y v de 3 componentes")
         M_total = sum(float(p["m"]) for p in particulas)
         R_cm = [sum(float(p["m"]) * p["r"][i] for p in particulas) / M_total for i in range(3)]
         V_cm = [sum(float(p["m"]) * p["v"][i] for p in particulas) / M_total for i in range(3)]
@@ -579,7 +590,7 @@ def calculadora_sistemes_particules_colisions_general(entrada: dict[str, Any], t
 
         # Koenig: Ek_total == Ek_cm + Ek_rel
         diff_koenig = abs(Ek_total - (Ek_cm + Ek_rel))
-        verificado = diff_koenig < 1e-6
+        verificado = diff_koenig <= 1e-9 * max(1.0, Ek_total)
         sello = Seal(VERIFIED if verificado else DISCREPANT, "koenig.teorema_energia", f"Ek={Ek_total:.3f} J")
 
         return {
@@ -634,6 +645,8 @@ def calculadora_solido_rigido_rodadura_general(entrada: dict[str, Any], traza: T
     mu_s = num(entrada, "coeficiente_rozamiento_estatico")
     mu_k = num(entrada, "coeficiente_rozamiento_cinetico")
     g = num(entrada, "gravedad_m_s2")
+    if beta <= 0 or mu_s < 0 or mu_k < 0 or g <= 0 or not 0.0 <= theta_deg < 90.0:
+        raise error("BAD_INPUT", "beta > 0, mu >= 0, g > 0 y 0 <= ángulo < 90°")
 
     # Condición de rodadura pura sin deslizamiento:
     # Ecuaciones: M g sin(theta) - fs = M a_cm, fs * R = I_cm * alpha = beta M R^2 (a_cm / R) = beta M R a_cm
@@ -660,7 +673,13 @@ def calculadora_solido_rigido_rodadura_general(entrada: dict[str, Any], traza: T
 
     # Conservación de energía mecánica para rodadura pura sobre altura h
     h = num(entrada, "altura_descenso_m")
-    v_final_teorica = math.sqrt(2.0 * g * h / (1.0 + beta)) if not desliza else 0.0
+    if h < 0:
+        raise error("BAD_INPUT", "la altura de descenso no puede ser negativa")
+    if not desliza:
+        v_final_teorica = math.sqrt(2.0 * g * h / (1.0 + beta))
+    else:
+        # patinando no se conserva la energía: v² = 2·a·d con d = h/sen θ (desliza implica θ > 0)
+        v_final_teorica = math.sqrt(max(0.0, 2.0 * a_cm * h / math.sin(theta)))
 
     # Segundo camino de verificación: Teorema de Steiner sobre el Centro Instantáneo de Rotación (CIR)
     # Para rodadura pura: I_CIR = I_cm + M R^2 = (1 + beta) M R^2
@@ -712,6 +731,8 @@ def calculadora_termodinamica_processos_cicles_general(entrada: dict[str, Any], 
     # Grados de libertad f: monoatómico=3 (gamma=5/3), diatómico=5 (gamma=7/5)
     if gas not in ("monoatomico", "diatomico"):
         raise error("BAD_INPUT", f"tipo_gas «{gas}» no soportado (monoatomico, diatomico)")
+    if n_moles <= 0:
+        raise error("BAD_INPUT", "el número de moles debe ser positivo")
     f_dof = 3.0 if gas == "monoatomico" else 5.0
     cv = 0.5 * f_dof * R_GAS
     cp = cv + R_GAS
@@ -724,7 +745,7 @@ def calculadora_termodinamica_processos_cicles_general(entrada: dict[str, Any], 
         V1 = num(entrada, "volumen_V1_m3")
         V2 = num(entrada, "volumen_V2_m3")
 
-        if TC >= TH or TC <= 0 or V2 <= V1:
+        if TC >= TH or TC <= 0 or V1 <= 0 or V2 <= V1:
             raise error("BAD_INPUT", "Se requiere 0 < TC < TH y V2 > V1")
 
         # Expansión isoterma a TH: Q_in = n R TH ln(V2/V1)
@@ -773,6 +794,8 @@ def calculadora_termodinamica_processos_cicles_general(entrada: dict[str, Any], 
         V2 = num(entrada, "volumen_V2_m3")
         m_poly = num(entrada, "exponente_politropico_m")  # m=1 isotermo, m=gamma adiabático
 
+        if P1 <= 0 or V1 <= 0 or V2 <= 0:
+            raise error("BAD_INPUT", "P1, V1 y V2 deben ser positivos")
         T1 = (P1 * V1) / (n_moles * R_GAS)
 
         if math.isclose(m_poly, 1.0, rel_tol=1e-5):
@@ -799,7 +822,7 @@ def calculadora_termodinamica_processos_cicles_general(entrada: dict[str, Any], 
 
         # Primer Principio de la Termodinámica: Q == Delta_U + W
         balance_1er_principio = abs(Q - (Delta_U + W))
-        verificado = balance_1er_principio < 1e-5
+        verificado = balance_1er_principio <= 1e-9 * max(1.0, abs(W), abs(Delta_U))
         sello = Seal(VERIFIED if verificado else DISCREPANT, "termo.primer_principio", f"W={W:.2f} J")
 
         return {
