@@ -43,6 +43,7 @@ ApplicationWindow {
                 }
                 AcCheckBox { text: "Casilla marcada"; checked: true }
                 AcCheckBox { text: "Casilla sin marcar" }
+                AcIcon { path: '<path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/>'; color: Theme.accent }
             }
             AcCard {
                 width: 300; title: "Entradas"

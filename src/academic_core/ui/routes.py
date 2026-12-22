@@ -9,7 +9,7 @@ pinned pages are reached through one table instead of tab-title strings.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 AREAS: tuple[tuple[str, str], ...] = (
     ("home", "Inicio"),
@@ -184,7 +184,31 @@ NEW_ROUTES: tuple[Route, ...] = (
     Route("calendar", "calendar", "Calendario", "calendar", section=False),
     Route("labs", "labs", "Todos", "labs"),
     Route("projects", "projects", "Proyectos", "projects", section=False),
+    Route("engineering/transform", "labs", "Transformar", "transform"),
+    Route("engineering/devices", "labs", "Dispositivos", "devices"),
+    Route("engineering/analog", "labs", "Analógico y filtros", "analog"),
+    Route("engineering/control", "labs", "Control", "control"),
+    Route("engineering/measurement", "labs", "Medida e incertidumbre", "measurement"),
+    Route("engineering/rf", "labs", "Alta frecuencia", "rf"),
+    Route("engineering/power", "labs", "Energía y tecnología", "power"),
+    Route("engineering/calculators", "labs", "Calculadoras", "calculators"),
 )
+
+#: nombre en la maqueta de rutas que la app de widgets llama de otra forma
+RAIL_LABELS = {
+    "engineering/circuits": "Resolver",
+    "engineering/analysis": "Simular y medir",
+    "engineering/lab": "Laboratorio virtual",
+    "engineering/signals": "Señales y sistemas",
+}
+
+#: rótulo de grupo en la columna de secciones: va encima de esa ruta
+RAIL_GROUPS = {
+    "practice/exercises": "Practicar",
+    "labs": "Laboratorios",
+    "engineering/circuits": "Circuitos",
+    "engineering/devices": "Electrónica",
+}
 
 #: (clave, etiqueta, rutas). La primera ruta es la de entrada.
 RAIL: tuple[tuple[str, str, tuple[str, ...]], ...] = (
@@ -196,10 +220,14 @@ RAIL: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("library", "Biblioteca", ("learn/library", "learn/documents")),
     ("practice", "Practicar", ("practice/exercises", "practice/sessions", "practice/plan",
                                "learn/mastery")),
-    ("labs", "Laboratorios", ("labs", "learn/math", "learn/physics", "engineering/signals",
-                              "engineering/digital-logic", "engineering/circuits",
+    ("labs", "Laboratorios", ("labs", "learn/math", "learn/physics", "engineering/digital-logic",
+                              "engineering/signals", "engineering/aerospace",
+                              "engineering/circuits", "engineering/transform",
                               "engineering/analysis", "engineering/lab",
-                              "engineering/aerospace")),
+                              "engineering/devices", "engineering/analog",
+                              "engineering/control", "engineering/measurement",
+                              "engineering/rf", "engineering/power",
+                              "engineering/calculators")),
     ("projects", "Proyectos", ("projects",)),
     ("settings", "Ajustes", ("settings",)),
 )
@@ -212,7 +240,10 @@ def rail_route(key: str) -> Route | None:
     for rail_key, _label, ids in RAIL:
         if key == rail_key:
             key = ids[0]
-    return _NEW_BY_ID.get(key) or resolve(key)
+    route = _NEW_BY_ID.get(key) or resolve(key)
+    if route is not None and route.id in RAIL_LABELS:
+        return replace(route, label=RAIL_LABELS[route.id])
+    return route
 
 
 def rail_goto() -> list[tuple[str, str]]:

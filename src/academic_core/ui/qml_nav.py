@@ -8,8 +8,9 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from PySide6.QtQuickWidgets import QQuickWidget
 
-from . import qml_base, routes
+from . import qml_base, routes, state_store
 from .qml_coverage import CoverageBridge
+from .qml_labs import LabsBridge
 from .qml_link import LinkBridge
 from .qml_maneuver import ManeuverBridge
 from .qml_orbit import OrbitBridge
@@ -90,7 +91,8 @@ class Nav(QObject):
         ids = routes.rail_entry(self.current)[2]
         if len(ids) < 2:
             return []
-        return [{"id": i, "label": routes.rail_route(i).label, "active": i == self.current}
+        return [{"id": i, "label": routes.rail_route(i).label, "active": i == self.current,
+                 "group": routes.RAIL_GROUPS.get(i, "")}
                 for i in ids]
 
     @Property("QVariantList", notify=changed)
@@ -112,6 +114,9 @@ class Nav(QObject):
         if route is None or route.id == self.current:
             return
         self._history.push(route.id)
+        if self.core is not None and route.id in routes.rail_entry("labs")[2][1:]:
+            # «Seguir donde lo dejaste»; misma lista que la app de widgets
+            state_store.push_recent_route(route.id, f"Laboratorios › {route.label}")
         self.changed.emit()
 
     @Slot(str)
@@ -180,6 +185,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     for name, bridge in (("orbit", OrbitBridge), ("maneuver", ManeuverBridge),
                          ("coverage", CoverageBridge), ("link", LinkBridge)):
         widget.rootContext().setContextProperty(name, bridge(widget))
+    widget.rootContext().setContextProperty("labs", LabsBridge(nav.core, widget))
     if nav.core is not None:
         nav.searchRequested.connect(lambda: open_search(nav, widget))
     widget.setSource(QUrl.fromLocalFile(str(qml_base.QML_DIR / "Shell.qml")))

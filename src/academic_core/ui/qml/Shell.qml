@@ -27,13 +27,7 @@ Rectangle {
         readonly property color tint: modelData.active ? Theme.accent_text : Theme.secondary
         contentItem: Column {
             spacing: 4
-            Image {
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: 20; height: 20
-                sourceSize: Qt.size(40, 40)
-                source: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' stroke='"
-                        + encodeURIComponent(item.tint.toString()) + "'>" + item.modelData.icon.replace(/"/g, "'") + "</svg>"
-            }
+            AcIcon { anchors.horizontalCenter: parent.horizontalCenter; size: 20; path: item.modelData.icon; color: item.tint }
             AcText {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
@@ -86,49 +80,72 @@ Rectangle {
         width: visible ? 224 : 0
         height: parent.height
         color: Theme.card_header
-        Column {
-            x: 12; y: 22
-            width: parent.width - 24
-            spacing: 2
-            // bloque de la asignatura abierta, solo en sus secciones
-            Rectangle {
-                objectName: "subjectBlock"
-                visible: nav.subjectName !== "" && nav.rail[2].active
-                width: parent.width
-                height: visible ? subjectText.implicitHeight + 20 : 0
-                radius: 12
-                color: Theme.card
-                border.color: Theme.hairline
-                Column {
-                    id: subjectText
-                    x: 12; y: 10
-                    width: parent.width - 24
-                    AcText { width: parent.width; text: nav.subjectName; font.pixelSize: 13; font.weight: Font.DemiBold; wrapMode: Text.WordWrap }
-                    AcText { visible: text !== ""; text: nav.subjectDetail; font.pixelSize: 12; color: Theme.tertiary }
-                }
-            }
-            Item { width: 1; height: nav.subjectName !== "" && nav.rail[2].active ? 16 : 0 }
-            Repeater {
-                model: nav.sections
-                AbstractButton {
-                    id: section
-                    required property var modelData
+        Flickable {
+            anchors.fill: parent
+            clip: true
+            contentHeight: sectionList.implicitHeight + 44
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: ScrollBar {}
+            Column {
+                id: sectionList
+                x: 12; y: 22
+                width: parent.width - 24
+                spacing: 2
+                // bloque de la asignatura abierta, solo en sus secciones
+                Rectangle {
+                    objectName: "subjectBlock"
+                    visible: nav.subjectName !== "" && nav.rail[2].active
                     width: parent.width
-                    padding: 7
-                    leftPadding: 10
-                    text: modelData.label
-                    onClicked: nav.go(modelData.id)
-                    Keys.onReturnPressed: clicked()
-                    contentItem: AcText {
-                        text: section.text
-                        color: section.modelData.active ? Theme.ink : Theme.secondary
-                        font.weight: section.modelData.active ? Font.DemiBold : Font.Normal
+                    height: visible ? subjectText.implicitHeight + 20 : 0
+                    radius: 12
+                    color: Theme.card
+                    border.color: Theme.hairline
+                    Column {
+                        id: subjectText
+                        x: 12; y: 10
+                        width: parent.width - 24
+                        AcText { width: parent.width; text: nav.subjectName; font.pixelSize: 13; font.weight: Font.DemiBold; wrapMode: Text.WordWrap }
+                        AcText { visible: text !== ""; text: nav.subjectDetail; font.pixelSize: 12; color: Theme.tertiary }
                     }
-                    background: Rectangle {
-                        radius: 8
-                        color: section.modelData.active || section.hovered ? Theme.card : "transparent"
-                        border.width: section.visualFocus ? 2 : section.modelData.active ? 1 : 0
-                        border.color: section.visualFocus ? Theme.accent : Theme.hairline
+                }
+                Item { width: 1; height: nav.subjectName !== "" && nav.rail[2].active ? 16 : 0 }
+                Repeater {
+                    model: nav.sections
+                    Column {
+                        id: entry
+                        required property var modelData
+                        required property int index
+                        width: parent.width
+                        AcText {
+                            visible: text !== ""
+                            leftPadding: 10; bottomPadding: 8; topPadding: entry.index > 0 ? 18 : 0
+                            text: entry.modelData.group
+                            color: Theme.tertiary
+                            font.pixelSize: 11
+                            font.weight: Font.DemiBold
+                            font.capitalization: Font.AllUppercase
+                            font.letterSpacing: 0.66
+                        }
+                        AbstractButton {
+                            id: section
+                            width: parent.width
+                            padding: 7
+                            leftPadding: 10
+                            text: entry.modelData.label
+                            onClicked: nav.go(entry.modelData.id)
+                            Keys.onReturnPressed: clicked()
+                            contentItem: AcText {
+                                text: section.text
+                                color: entry.modelData.active ? Theme.ink : Theme.secondary
+                                font.weight: entry.modelData.active ? Font.DemiBold : Font.Normal
+                            }
+                            background: Rectangle {
+                                radius: 8
+                                color: entry.modelData.active || section.hovered ? Theme.card : "transparent"
+                                border.width: section.visualFocus ? 2 : entry.modelData.active ? 1 : 0
+                                border.color: section.visualFocus ? Theme.accent : Theme.hairline
+                            }
+                        }
                     }
                 }
             }
@@ -185,11 +202,27 @@ Rectangle {
                 AcButton {
                     objectName: "search"
                     width: shell.width >= 1100 ? 320 : 170
-                    text: shell.width >= 1100 ? "Buscar o ejecutar un comando…   Ctrl K" : "Buscar…   Ctrl K"
                     Accessible.name: "Buscar"
                     onClicked: nav.searchRequested()
+                    contentItem: Item {
+                        implicitHeight: 17
+                        AcText { anchors.verticalCenter: parent.verticalCenter; text: shell.width >= 1100 ? "Buscar o ejecutar un comando…" : "Buscar…"; font.pixelSize: 13; color: Theme.tertiary }
+                        Rectangle {
+                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            width: keys.width + 12; height: 16; radius: 5
+                            color: Theme.ground
+                            AcText { id: keys; anchors.centerIn: parent; text: "Ctrl K"; font.pixelSize: 11; color: Theme.tertiary }
+                        }
+                    }
                 }
-                AcPill { visible: nav.course !== "" && shell.width >= 1100; text: nav.course; anchors.verticalCenter: parent.verticalCenter }
+                Rectangle {
+                    visible: nav.course !== "" && shell.width >= 1100
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: course.width + 24; height: 29; radius: height / 2
+                    color: Theme.card
+                    border.color: Theme.hairline
+                    AcText { id: course; anchors.centerIn: parent; text: nav.course; font.pixelSize: 13 }
+                }
             }
         }
         Item {
@@ -200,13 +233,25 @@ Rectangle {
             width: parent.width
             AcText { id: heading; text: nav.title; font.pixelSize: 26; font.weight: Font.DemiBold }
             // pantallas ya pasadas a QML, por ruta; las demás solo tienen título
+            readonly property string screen: ({"engineering/aerospace": "Aero.qml", "labs": "Labs.qml"})[nav.current] ?? ""
+            AcText {
+                objectName: "pending"
+                visible: page.screen === ""
+                anchors.top: heading.bottom
+                anchors.topMargin: 12
+                width: parent.width
+                wrapMode: Text.WordWrap
+                color: Theme.secondary
+                text: "Esta pantalla aún no se ha pasado a la interfaz nueva."
+            }
             Loader {
                 objectName: "screen"
                 anchors.top: heading.bottom
-                anchors.topMargin: 12
+                anchors.topMargin: nav.current === "labs" ? 14 : 12
                 anchors.bottom: parent.bottom
+                anchors.bottomMargin: nav.current === "labs" ? -20 : 0  // se desplaza hasta el borde, como la maqueta
                 width: parent.width
-                source: nav.current === "engineering/aerospace" ? "Aero.qml" : ""
+                source: page.screen
             }
         }
     }

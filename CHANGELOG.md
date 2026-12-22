@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-22 — Portada de laboratorios en QML (UI-7, parcial), en la rama `ui/qml-base`
+
+- `ui/qml/Labs.qml` + `ui/qml_labs.py` + `application/labs_catalog.py`: búsqueda (también por operaciones y calculadoras del motor), seguir donde lo dejaste, herramientas de las asignaturas en curso (con asignación a mano) y los 15 laboratorios y herramientas. Las cifras se leen del motor.
+- Marco: secciones de Laboratorios agrupadas como la maqueta, rutas de Electrónica, buscador y curso con su aspecto, y aviso en las pantallas aún no pasadas. Las tarjetas dejan de tener sombra negra en alto contraste.
+- `tools/ui_compara.py`: captura juntas una ruta de la maqueta y la de la app (UI-26, parcial).
+- La app de widgets no enseña la portada. Diferencias con la maqueta y lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «UI-7: comparación con la maqueta».
+
 ## 2026-12-22 — Rediseño de la interfaz en QML (rama `ui/qml-base`): UI-20 a UI-23 y Aeroespacial (UI-13)
 
 - **Estado: en rama, sin CI de GitHub y sin suite completa. La app actual de widgets sigue siendo la que se usa; el marco QML aún no la sustituye.**

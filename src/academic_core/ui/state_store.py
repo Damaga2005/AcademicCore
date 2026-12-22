@@ -17,6 +17,7 @@ from PySide6.QtCore import QSettings
 RECENT_ROUTES_KEY = "shell/recent_routes"
 RECENT_ROUTES_LIMIT = 8
 SCHEMATIC_STYLE_KEY = "circuits/schematic_style"
+SUBJECT_TOOLS_KEY = "labs/subject_tools"
 
 
 def shell_settings() -> QSettings:
@@ -64,3 +65,26 @@ def push_recent_route(route_id: str, label: str, at: str | None = None,
     items = [i for i in recent_routes(st) if i["route"] != route_id]
     items.insert(0, {"route": route_id, "label": label, "at": at or now_iso()})
     st.setValue(RECENT_ROUTES_KEY, json.dumps(items[:RECENT_ROUTES_LIMIT]))
+
+
+def subject_tools(settings: QSettings | None = None) -> dict[str, list[str]]:
+    """``{asignatura: [herramienta]}`` elegidas a mano en la portada de laboratorios."""
+    try:
+        data = json.loads(str((settings or shell_settings()).value(SUBJECT_TOOLS_KEY, "{}")))
+    except (TypeError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {k: [t for t in v if isinstance(t, str)] for k, v in data.items()
+            if isinstance(v, list)}
+
+
+def set_subject_tools(subject_id: str, tools: list[str],
+                      settings: QSettings | None = None) -> None:
+    """Guarda la elección; una lista vacía la quita."""
+    st = settings or shell_settings()
+    data = subject_tools(st)
+    data.pop(subject_id, None)
+    if tools:
+        data[subject_id] = list(tools)
+    st.setValue(SUBJECT_TOOLS_KEY, json.dumps(data))
