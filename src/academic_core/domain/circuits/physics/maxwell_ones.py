@@ -295,6 +295,17 @@ def operadors_diferencials_maxwell(entrada: dict[str, Any], traza: Trace) -> dic
     from academic_core.domain.circuits.mathlab import mvexpr_walk
     from academic_core.domain.circuits.mathlab import vectorial_potencial
 
+    hechas: dict[tuple, float] = {}
+
+    def integra(texto: str, region: list) -> float:
+        """Cuadratura del motor matemático; «0» vale 0 sin integrar y cada integral se hace una vez."""
+        if texto == "0":
+            return 0.0
+        clave = (texto, tuple(map(tuple, region)))
+        if clave not in hechas:
+            hechas[clave] = float(multiple_iterada_coordenadas.iterada(texto, region).numerico)
+        return hechas[clave]
+
     camp = [str(x) for x in req(entrada, "camp")]
     while len(camp) < 3:
         camp.append("0")
@@ -326,20 +337,20 @@ def operadors_diferencials_maxwell(entrada: dict[str, Any], traza: Trace) -> dic
     gauss_verificat = False
     try:
         reg_vol = [["x", 0.0, lado_a], ["y", 0.0, lado_a], ["z", 0.0, lado_a]]
-        flux_vol = float(multiple_iterada_coordenadas.iterada(div_txt, reg_vol).numerico)
+        flux_vol = integra(div_txt, reg_vol)
 
         # Flujo directo a través de las 6 caras con normal exterior:
         # Caras x = a (+i) y x = 0 (-i)
-        fx_a = float(multiple_iterada_coordenadas.iterada(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_parser.parse(camp[0]), "x", mvexpr_parser.num(lado_a))), [["y", 0.0, lado_a], ["z", 0.0, lado_a]]).numerico)
-        fx_0 = float(multiple_iterada_coordenadas.iterada(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_parser.parse(camp[0]), "x", mvexpr_parser.num(0.0))), [["y", 0.0, lado_a], ["z", 0.0, lado_a]]).numerico)
+        fx_a = integra(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_parser.parse(camp[0]), "x", mvexpr_parser.num(lado_a))), [["y", 0.0, lado_a], ["z", 0.0, lado_a]])
+        fx_0 = integra(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_parser.parse(camp[0]), "x", mvexpr_parser.num(0.0))), [["y", 0.0, lado_a], ["z", 0.0, lado_a]])
 
         # Caras y = a (+j) y y = 0 (-j)
-        fy_a = float(multiple_iterada_coordenadas.iterada(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_parser.parse(camp[1]), "y", mvexpr_parser.num(lado_a))), [["x", 0.0, lado_a], ["z", 0.0, lado_a]]).numerico)
-        fy_0 = float(multiple_iterada_coordenadas.iterada(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_parser.parse(camp[1]), "y", mvexpr_parser.num(0.0))), [["x", 0.0, lado_a], ["z", 0.0, lado_a]]).numerico)
+        fy_a = integra(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_parser.parse(camp[1]), "y", mvexpr_parser.num(lado_a))), [["x", 0.0, lado_a], ["z", 0.0, lado_a]])
+        fy_0 = integra(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_parser.parse(camp[1]), "y", mvexpr_parser.num(0.0))), [["x", 0.0, lado_a], ["z", 0.0, lado_a]])
 
         # Caras z = a (+k) y z = 0 (-k)
-        fz_a = float(multiple_iterada_coordenadas.iterada(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_parser.parse(camp[2]), "z", mvexpr_parser.num(lado_a))), [["x", 0.0, lado_a], ["y", 0.0, lado_a]]).numerico)
-        fz_0 = float(multiple_iterada_coordenadas.iterada(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_parser.parse(camp[2]), "z", mvexpr_parser.num(0.0))), [["x", 0.0, lado_a], ["y", 0.0, lado_a]]).numerico)
+        fz_a = integra(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_parser.parse(camp[2]), "z", mvexpr_parser.num(lado_a))), [["x", 0.0, lado_a], ["y", 0.0, lado_a]])
+        fz_0 = integra(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_parser.parse(camp[2]), "z", mvexpr_parser.num(0.0))), [["x", 0.0, lado_a], ["y", 0.0, lado_a]])
 
         flux_sup = (fx_a - fx_0) + (fy_a - fy_0) + (fz_a - fz_0)
         gauss_verificat = math.isclose(flux_vol, flux_sup, rel_tol=1e-3, abs_tol=1e-6)
@@ -352,13 +363,13 @@ def operadors_diferencials_maxwell(entrada: dict[str, Any], traza: Trace) -> dic
     stokes_verificat = False
     try:
         rot_z_txt = rot_txt[2]
-        flux_rot = float(multiple_iterada_coordenadas.iterada(rot_z_txt, [["x", 0.0, lado_a], ["y", 0.0, lado_a]]).numerico)
+        flux_rot = integra(rot_z_txt, [["x", 0.0, lado_a], ["y", 0.0, lado_a]])
 
         # Circulación a lo largo de los 4 segmentos:
-        c1 = float(multiple_iterada_coordenadas.iterada(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_walk.substitute(mvexpr_parser.parse(camp[0]), "y", mvexpr_parser.num(0.0)), "z", mvexpr_parser.num(0.0))), [["x", 0.0, lado_a]]).numerico)
-        c2 = float(multiple_iterada_coordenadas.iterada(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_walk.substitute(mvexpr_parser.parse(camp[1]), "x", mvexpr_parser.num(lado_a)), "z", mvexpr_parser.num(0.0))), [["y", 0.0, lado_a]]).numerico)
-        c3 = -float(multiple_iterada_coordenadas.iterada(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_walk.substitute(mvexpr_parser.parse(camp[0]), "y", mvexpr_parser.num(lado_a)), "z", mvexpr_parser.num(0.0))), [["x", 0.0, lado_a]]).numerico)
-        c4 = -float(multiple_iterada_coordenadas.iterada(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_walk.substitute(mvexpr_parser.parse(camp[1]), "x", mvexpr_parser.num(0.0)), "z", mvexpr_parser.num(0.0))), [["y", 0.0, lado_a]]).numerico)
+        c1 = integra(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_walk.substitute(mvexpr_parser.parse(camp[0]), "y", mvexpr_parser.num(0.0)), "z", mvexpr_parser.num(0.0))), [["x", 0.0, lado_a]])
+        c2 = integra(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_walk.substitute(mvexpr_parser.parse(camp[1]), "x", mvexpr_parser.num(lado_a)), "z", mvexpr_parser.num(0.0))), [["y", 0.0, lado_a]])
+        c3 = -integra(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_walk.substitute(mvexpr_parser.parse(camp[0]), "y", mvexpr_parser.num(lado_a)), "z", mvexpr_parser.num(0.0))), [["x", 0.0, lado_a]])
+        c4 = -integra(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_walk.substitute(mvexpr_parser.parse(camp[1]), "x", mvexpr_parser.num(0.0)), "z", mvexpr_parser.num(0.0))), [["y", 0.0, lado_a]])
         circ_stokes = c1 + c2 + c3 + c4
         stokes_verificat = math.isclose(flux_rot, circ_stokes, rel_tol=1e-3, abs_tol=1e-6)
     except Exception:

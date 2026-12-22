@@ -160,6 +160,14 @@ EJEMPLOS: tuple[tuple[str, str, str, dict[str, Any], tuple[str, ...], tuple[tupl
     ("OS44", "3:5.3", "calculadora_fisica_relativista_especial",
      {"beta": 0.950, "masa_en_reposo_kg": 1.0, "tiempo_propio_s": 2.20e-6, "longitud_propia_m": 1.0},
      ("masa_en_reposo_kg", "longitud_propia_m"), (("tiempo_dilatado_s", 7.05e-6, "s"),), 2e-3),
+    ("OS45", "1:1.7", "estadistica_experimental", {"muestras": [4.8, 5.3, 4.9, 5.4]}, (),
+     (("media_muestral", 5.1, "lb"),), 2e-3),
+    ("OS46", "1:8.6", "calculadora_energia_pozo_potencial_general",
+     {"coeficientes_U": {"x4": 2.0, "x3": 0.0, "x2": 0.0, "x1": 0.0, "c": 0.0}, "masa_kg": 1.0, "x_eval_m": 1.0,
+      "energia_mecanica_E_J": 2.0}, ("masa_kg",), (("fuerza_conservativa_N", -8.0, "N"),), 1e-9),
+    ("OS47", "1:8.7", "pendulo_vertical_huygens",
+     {"g": 9.8, "m": 1.0, "R": 1.0, "theta0_grados": 30.0, "modo": "suelta_con_angulo"}, ("m",),
+     (("velocidad_fondo_m_s", 1.62, "m/s"),), 3e-3),
 )
 
 SIN_RESOLVER: tuple[tuple[str, str], ...] = (

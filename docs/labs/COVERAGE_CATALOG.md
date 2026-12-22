@@ -1580,7 +1580,7 @@ principal, no todas las salidas). Columnas: «ejemplo verificado» = el sello de
 |---|---|---|---|---|---|
 | 01 · Cinemática 1D/3D y Relativa | 11 | 31 | 11 | 0 | 4 |
 | 02 · Dinámica de Newton y Rozamiento | 14 | 30 | 14 | 0 | 2 |
-| 03 · Trabajo, Energía y Conservación | 9 | 22 | 9 | 0 | 0 |
+| 03 · Trabajo, Energía y Conservación | 9 | 22 | 9 | 0 | 2 |
 | 04 · Sistemas de Partículas y Colisiones | 11 | 21 | 11 | 0 | 1 |
 | 05 · Rotación y Sólido Rígido | 16 | 34 | 16 | 0 | 1 |
 | 06 · Oscilaciones y Ondas Mecánicas | 12 | 28 | 12 | 0 | 1 |
@@ -1598,8 +1598,8 @@ principal, no todas las salidas). Columnas: «ejemplo verificado» = el sello de
 | 18 · Física Cuántica y Semiconductores | 59 | 123 | 59 | 0 | 2 |
 | 19 · Problemas Canónicos de Exámenes UPC | 7 | 18 | 7 | 0 | 0 |
 | 20 · Incidencia, Contornos, Guías y Medios con Pérdidas | 12 | 30 | 12 | 0 | 3 |
-| 21 · Metrología Experimental y Errores | 7 | 18 | 7 | 0 | 0 |
-| **Total** | **332** | **770** | **330** | **2** | **48** |
+| 21 · Metrología Experimental y Errores | 7 | 18 | 7 | 0 | 1 |
+| **Total** | **332** | **770** | **330** | **2** | **51** |
 
 Las fórmulas son texto de referencia escrito a partir del código: KaTeX las compila todas, pero no hay una
 prueba automática que compare cada fórmula con lo que calcula el motor.

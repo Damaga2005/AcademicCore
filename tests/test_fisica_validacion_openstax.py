@@ -37,7 +37,7 @@ def test_los_datos_de_relleno_no_cambian_lo_pedido(caso):
 
 def test_catalogo_sin_ids_repetidos_y_con_gaps_declarados():
     ids = [c[0] for c in EJEMPLOS]
-    assert len(ids) == len(set(ids)) == 44
+    assert len(ids) == len(set(ids)) == 47
     assert len(SIN_RESOLVER) == 3 and all(motivo for _e, motivo in SIN_RESOLVER)
 
 
