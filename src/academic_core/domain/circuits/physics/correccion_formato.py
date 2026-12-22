@@ -36,7 +36,7 @@ def _latex(texto: str) -> str:
         texto = re.sub(r"\\sqrt" + _SIMPLE, r" sqrt(\1)", texto)
     for orden, escrito in _LATEX.items():
         texto = texto.replace(orden, escrito)
-    texto = re.sub(r"\\([A-Za-z]+)", lambda m: _GRIEGAS_LATEX.get(m[1], m[0]) + " ", texto)
+    texto = re.sub(r"\\([A-Za-z]+)", lambda m: (_GRIEGAS_LATEX[m[1]] if m[1] in _GRIEGAS_LATEX else m[0]) + " ", texto)
     return re.sub(r"([_^])\{([^{}]*)\}", r"\1\2", texto)
 
 

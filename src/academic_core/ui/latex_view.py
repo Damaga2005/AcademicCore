@@ -383,7 +383,15 @@ class LatexStepsView(QWidget):
             self.resultado = (0, 0)
             self.renderizado.emit(0, 0)
 
+    def _sigue_viva(self) -> bool:
+        """Las respuestas del navegador llegan tarde: el panel puede haberse cerrado ya."""
+        import shiboken6
+
+        return shiboken6.isValid(self) and shiboken6.isValid(self._pila) and self._web is not None
+
     def _cargado(self, ok: bool) -> None:
+        if not self._sigue_viva():
+            return
         if not ok:
             self._cae_a_texto("la vista web no pudo cargar el documento")
             return
@@ -394,6 +402,8 @@ class LatexStepsView(QWidget):
             0, self._resultado_js)
 
     def _resultado_js(self, valor) -> None:
+        if not self._sigue_viva():
+            return
         try:
             ok, errores = (int(x) for x in json.loads(valor))
         except Exception:
