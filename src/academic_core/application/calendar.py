@@ -17,6 +17,7 @@ from difflib import SequenceMatcher
 
 from academic_core.application.forms import FormError
 from academic_core.application.ids import allocate
+from academic_core.application.school_calendar import as_series
 from academic_core.domain import schedule as S
 from academic_core.domain.conflicts import Conflict, TimedItem, detect
 from academic_core.domain.entities import EXAM_TASK_TYPES, DomainError, StudySpace, Task
@@ -57,11 +58,12 @@ class IcsProposal:
 
 
 class CalendarService:
-    def __init__(self, academic, planning, series, spaces):
+    def __init__(self, academic, planning, series, spaces, school):
         self.academic = academic
         self.planning = planning
         self.series = series
         self.spaces = spaces
+        self.school = school  # SchoolCalendar
 
     # -- tasks ---------------------------------------------------------------
     def create_task(self, title: str, day: date, *, subject_id: str = "",
@@ -90,6 +92,14 @@ class CalendarService:
         now = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
         return self.spaces.create(allocate(self.academic, "space", t.subject_id),
                                   StudySpace(t.subject_id, t.stable_id, t.title), now)
+
+    def update_task(self, task_id: str, **changes) -> Task:
+        try:
+            t = replace(self._task(task_id), **changes)
+        except DomainError as e:
+            raise _err(str(e), "AC-ACD-004") from e
+        self.planning.add_task(t)
+        return t
 
     def complete(self, task_id: str, done: bool = True) -> Task:
         t = self._task(task_id)
@@ -124,37 +134,39 @@ class CalendarService:
     # -- class series ------------------------------------------------------------
     def add_series(self, subject_id: str, kind: str, weekday: int, start: str, end: str,
                    first_day: date, last_day: date, interval_weeks: int = 1,
-                   room: str = "", notes: str = "") -> tuple[str, list[date]]:
+                   room: str = "", notes: str = "", day_type: str = "") -> tuple[str, list[date]]:
         if self.academic.get_subject(subject_id) is None:
             raise _err(f"unknown subject: {subject_id}", "AC-ACD-002")
         try:
             ser = S.Series(subject_id, kind, weekday, start, end, first_day, last_day,
-                           interval_weeks, room)
+                           interval_weeks, room, day_type)
         except ValueError as e:
             raise _err(str(e), "AC-ACD-004") from e
-        sid = allocate(self.academic, "series", subject_id)
+        sid = allocate(self.academic, "series", subject_id,
+                       [r["stable_id"] for r in self.series.all()])
         self.series.add(sid, subject_id, kind, weekday, start, end, first_day, last_day,
-                        interval_weeks, room, notes)
+                        interval_weeks, room, notes, day_type)
         return sid, S.expand_sessions(ser)
 
-    def _series(self) -> list[tuple[dict, S.Series]]:
-        out = []
-        for r in self.series.all():
-            out.append((r, S.Series(r["subject_id"], r["kind"], r["weekday"], r["start"],
-                                    r["end"], date.fromisoformat(r["first_day"]),
-                                    date.fromisoformat(r["last_day"]), r["interval_weeks"],
-                                    r["room"])))
-        return out
+    def update_series(self, series_id: str, series: S.Series) -> None:
+        if self.academic.get_subject(series.subject_id) is None:
+            raise _err(f"unknown subject: {series.subject_id}", "AC-ACD-002")
+        self.series.replace(series_id, series)
+
+    def delete_series(self, series_id: str) -> None:
+        """The whole weekly class, past sessions included."""
+        self.series.delete(series_id)
 
     def conflicts(self, day: date, start: str, end: str, exclude: str = "") -> list[Conflict]:
         if not (start and end):
             return []
-        tasks = [TimedItem("task", t.stable_id, t.title, t.day.isoformat(), t.start, t.end)
+        items = [TimedItem("task", t.stable_id, t.title, t.day.isoformat(), t.start, t.end)
                  for t in self.planning.all_tasks()
                  if t.day and t.start and t.end and t.stable_id != exclude]
-        series = [(TimedItem("series", r["stable_id"] or str(r["id"]), r["kind"], "",
-                             r["start"], r["end"]), s) for r, s in self._series()]
-        return detect(day.isoformat(), start, end, tasks, series)
+        found = detect(day.isoformat(), start, end, items, [])
+        return found + [Conflict("series", x.ref, x.series.kind, day.isoformat(), x.series.start, x.series.end)
+                        for x in self.school.sessions(day, day)
+                        if x.state == "si" and S.intervals_overlap(start, end, x.series.start, x.series.end)]
 
     # -- ICS -------------------------------------------------------------------
     def export_ics(self, dtstamp: str | None = None) -> str:
@@ -170,12 +182,21 @@ class CalendarService:
                             prefix(t.subject_id))
                  for t in self.planning.all_tasks() if t.day is not None]
         series = []
-        for r, s in self._series():
-            sessions = S.expand_sessions(s)
+        rows = {r["stable_id"] or str(r["id"]): (r, as_series(r)) for r in self.series.all()}
+        given: dict[str, set] = {ref: set() for ref in rows}
+        if rows:
+            for x in self.school.sessions(min(s.first_day for _r, s in rows.values()),
+                                          max(s.last_day for _r, s in rows.values())):
+                if x.state == "si":
+                    given[x.ref].add(x.day)
+        for ref, (r, s) in rows.items():
+            regular = S.expand_sessions(s)
             series.append(ExportSeries(r["stable_id"] or f"series-{r['id']}", r["kind"],
                                        s.weekday, s.start, s.end,
-                                       sessions[0] if sessions else None, s.last_day,
-                                       s.interval_weeks, s.room, prefix(s.subject_id)))
+                                       regular[0] if regular else None, s.last_day,
+                                       s.interval_weeks, s.room, prefix(s.subject_id),
+                                       tuple(sorted(set(regular) - given[ref])),
+                                       tuple(sorted(given[ref] - set(regular)))))
         return export_calendar(tasks, series, dtstamp=dtstamp)
 
     def _guess_subject(self, course: str, subjects) -> tuple[str, float]:

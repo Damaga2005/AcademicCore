@@ -35,12 +35,15 @@ class Series:
     last_day: date
     interval_weeks: int = 1
     room: str = ""
+    day_type: str = ""  # "" | A | B: only on the days marked so (domain/school_calendar.py)
 
     def __post_init__(self) -> None:
         if self.weekday not in VALID_WEEKDAYS:
             raise ValueError(f"weekday must be one of {VALID_WEEKDAYS}")
         if self.interval_weeks not in VALID_INTERVALS:
             raise ValueError(f"interval_weeks must be one of {VALID_INTERVALS}")
+        if self.day_type not in ("", "A", "B"):
+            raise ValueError("day_type must be A, B or empty")
         if self.end <= self.start:
             raise ValueError("end must be after start")
         if self.last_day < self.first_day:

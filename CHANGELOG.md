@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-22 — Calendario en QML (UI-3, parcial), en la rama `ui/qml-base`
+
+- Pantalla `ui/qml/Calendar*.qml`: día, semana, mes y lista con clases, entregas, exámenes y tareas; alta, cambio y borrado de clases y actividades; importar de Atenea (.ics) con vista previa y exportar.
+- Calendario académico: días A/B, no lectivos, exámenes, cambios de horario, festivos nacionales y de Cataluña calculados, y fechas de los cuatrimestres. `domain/school_calendar.py`, `application/school_calendar.py`, migración 037 (solo añade).
+- **Cambia también en la app de widgets:** la agenda, los avisos de solape y el .ics exportado ya no incluyen clases en festivo ni en días sin clase.
+- Corregido: en bases antiguas, crear la segunda clase del horario podía fallar por un identificador repetido.
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Diferencias con la maqueta y lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «UI-3: comparación con la maqueta».
+
 ## 2026-12-22 — Asignaturas en QML (UI-4, parcial), en la rama `ui/qml-base`
 
 - **Corregida una pérdida de datos, también en la app de widgets:** al crear una tercera actividad del mismo tipo en una asignatura (examen, entrega, proyecto o tarea) se sobrescribía la segunda, porque el contador de identificadores no avanzaba. Las que ya se perdieron no se recuperan. `application/ids.py`, `tests/test_activity_ids.py`.

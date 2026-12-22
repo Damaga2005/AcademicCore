@@ -114,7 +114,7 @@ class AcademicApp:
         from academic_core.application.search_history import SearchHistoryService
         from academic_core.infrastructure import (
             CourseMaterialRepository, EvaluationRepository, PersonalRepository,
-            SearchHistoryRepository, SeriesRepository, StudySpaceRepository,
+            SchoolCalendarRepository, SearchHistoryRepository, SeriesRepository, StudySpaceRepository,
         )
         self.evaluations = EvaluationRepository(self.db)
         self.course_material = CourseMaterialRepository(self.db)
@@ -122,13 +122,16 @@ class AcademicApp:
         self.series = SeriesRepository(self.db)
         self.personal = PersonalRepository(self.db)
         self.evaluation = EvaluationService(self.academic, self.evaluations)
+        from academic_core.application.school_calendar import SchoolCalendar
+        self.school_calendar = SchoolCalendar(SchoolCalendarRepository(self.db), self.series,
+                                              self.personal)
         self.career = CareerService(self.academic, self.planning, self.evaluation,
                                     self.course_material, self.study_spaces, self.series,
-                                    self.personal)
+                                    self.personal, self.school_calendar)
         self.material = CourseMaterialService(self.academic, self.course_material,
                                               self.study_spaces, self.planning, self.ingest)
         self.calendar = CalendarService(self.academic, self.planning, self.series,
-                                        self.study_spaces)
+                                        self.study_spaces, self.school_calendar)
         self.plans = PlanningService(self.academic, self.personal)
         self.knowledge = KnowledgeService(self.academic, self.documents, self.records,
                                           self.course_material, self.evaluation)

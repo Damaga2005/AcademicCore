@@ -33,7 +33,12 @@ MONTH_NAMES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "
                "septiembre", "octubre", "noviembre", "diciembre")
 
 
-_SESSIONS = {"teoria": "Teoría", "practicas": "Prácticas", "tutoria": "Tutoría"}
+SESSION_KINDS = {"teoria": "Teoría", "problemas": "Problemas", "laboratorio": "Laboratorio",
+                 "seminario": "Seminario", "otro": "Clase"}
+
+
+def session_name(kind: str) -> str:
+    return SESSION_KINDS.get(kind, kind.capitalize())
 
 
 def norm(text: str) -> str:
@@ -256,6 +261,7 @@ class Activity:
     status: str
     weight: Decimal | None = None
     score: str = ""
+    subject_id: str = ""
 
     @property
     def pending(self) -> bool:
@@ -267,17 +273,20 @@ class Activity:
         return _STATUS[self.status]
 
 
+def task_activity(t) -> Activity:
+    family = "examen" if t.kind in EXAM_TASK_TYPES else "entrega" if t.kind == "entrega" else "tarea"
+    return Activity(t.stable_id, "task", family, TASK_LABELS[t.kind], t.title, t.day,
+                    f"{t.start}–{t.end}" if t.start else t.end, t.room or t.location, t.state,
+                    subject_id=t.subject_id)
+
+
 def activities(core, subject_id: str) -> list[Activity]:
     """Todo lo que tiene fecha o nota en la asignatura, venga de donde venga; lo pendiente antes."""
     found = core.queries.activities_by_subject(subject_id)
-    out = []
-    for t in found["tasks"]:
-        family = "examen" if t.kind in EXAM_TASK_TYPES else "entrega" if t.kind == "entrega" else "tarea"
-        out.append(Activity(t.stable_id, "task", family, TASK_LABELS[t.kind], t.title, t.day,
-                            f"{t.start}–{t.end}" if t.start else t.end, t.room or t.location, t.state))
+    out = [task_activity(t) for t in found["tasks"]]
     for e in found["exams"]:
         out.append(Activity(e.stable_id, "exam", "examen", "Examen", e.title, e.day, "", "", e.status,
-                            Decimal(e.weight) if e.weight else None, e.score or ""))
+                            Decimal(e.weight) if e.weight else None, e.score or "", subject_id))
     for key, family, label in (("assignments", "entrega", "Entrega"), ("projects", "tarea", "Proyecto"),
                                ("labs", "entrega", "Laboratorio")):
         for x in found[key]:
@@ -287,10 +296,20 @@ def activities(core, subject_id: str) -> list[Activity]:
                 x.stable_id, key[:-1], family, label, x.title,
                 getattr(x, "day", None) or (min(due).date() if due else None),
                 min(due).strftime("%H:%M") if due and min(due).time().hour else "", "", x.status,
-                Decimal(weight) if weight else None, getattr(x, "score", None) or ""))
+                Decimal(weight) if weight else None, getattr(x, "score", None) or "", subject_id))
     return sorted(out, key=lambda a: (not a.pending, a.day is None,
                                       (a.day.toordinal() if a.pending else -a.day.toordinal()) if a.day else 0,
                                       a.time, norm(a.title)))
+
+
+def dated(core, start: date, end: date) -> list[Activity]:
+    """Las actividades con fecha entre esos días, de todas las asignaturas y de ninguna."""
+    other = core.planning.subjects_with_activities()
+    out = [task_activity(t) for t in core.planning.all_tasks() if t.subject_id not in other]
+    for subject_id in other:
+        out += activities(core, subject_id)
+    return sorted((a for a in out if a.day and start <= a.day <= end),
+                  key=lambda a: (a.day, a.time, norm(a.title)))
 
 
 def next_text(items: list[Activity], today: date) -> str:
@@ -360,15 +379,17 @@ def needed_text(at: EV.Standing) -> tuple[str, str]:
 # -- semana --------------------------------------------------------------------------------
 
 def week(core, subject_id: str, monday: date) -> list[dict]:
-    """Los siete días con las clases y las actividades de la asignatura."""
-    days = [{"day": monday + timedelta(days=i), "events": []} for i in range(7)]
-    for item in core.career.agenda(monday, monday + timedelta(days=6), {subject_id}):
-        if item.kind == "session":
-            days[(item.day - monday).days]["events"].append(
-                {"family": "clase", "title": _SESSIONS.get(item.title, item.title.capitalize()), "time": f"{item.start}–{item.end}",
-                 "room": item.room, "done": False})
+    """Los siete días con las clases (también las que no se dan) y las actividades de la asignatura."""
+    sunday = monday + timedelta(days=6)
+    days = [{"day": i.day, "info": i, "events": []} for i in core.school_calendar.days(monday, sunday)]
+    for x in core.school_calendar.sessions(monday, sunday, {subject_id}):
+        why = {"si": "", "anulada": days[(x.day - monday).days]["info"].title,
+               "otro_tipo": f"solo días {x.series.day_type}"}[x.state]
+        days[(x.day - monday).days]["events"].append(
+            {"family": "clase", "title": session_name(x.series.kind),
+             "time": f"{x.series.start}–{x.series.end}", "room": why or x.series.room, "done": bool(why)})
     for a in activities(core, subject_id):
-        if a.day and 0 <= (a.day - monday).days < 7:
+        if a.day and monday <= a.day <= sunday:
             days[(a.day - monday).days]["events"].append(
                 {"family": a.family, "title": f"{a.label} · {a.title}", "time": a.time, "room": a.room,
                  "done": not a.pending})

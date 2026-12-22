@@ -13,6 +13,7 @@ from .qml_coverage import CoverageBridge
 from .qml_labs import LabsBridge
 from .qml_link import LinkBridge
 from .qml_maneuver import ManeuverBridge
+from .qml_calendar import CalendarBridge
 from .qml_orbit import OrbitBridge
 from .qml_subjects import CourseBridge, PlanBridge
 from .search import SearchDialog, kind_label
@@ -192,6 +193,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
                          ("coverage", CoverageBridge), ("link", LinkBridge)):
         widget.rootContext().setContextProperty(name, bridge(widget))
     widget.rootContext().setContextProperty("labs", LabsBridge(nav.core, widget))
+    widget.rootContext().setContextProperty("agenda", CalendarBridge(nav.core, widget))
     widget.rootContext().setContextProperty("plan", PlanBridge(nav.core, widget))
     widget.rootContext().setContextProperty("sheet", CourseBridge(nav, widget))
     if nav.core is not None:

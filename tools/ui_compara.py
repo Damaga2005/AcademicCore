@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -73,10 +74,44 @@ def sample_app():
         svc.update_subject(subject)
     app.plans.set_degree_plan("240")
     sample_subject(app)
+    sample_calendar(app)
     for days, route in reversed(list(enumerate(RECENT, 1))):
         at = datetime.now(timezone.utc) - timedelta(days=days, minutes=5)
         state_store.push_recent_route(route, route, at.isoformat())
     return app
+
+
+def sample_calendar(app) -> None:
+    """La semana de la maqueta (7–13 dic 2026) puesta en la semana de hoy."""
+    monday = date.today() - timedelta(days=date.today().weekday())
+    ids = {"ca": "subject:calcul", "ci": "subject:dispositius-electronics", "fi": "subject:disseny-digital",
+           "se": "subject:senyals-i-sistemes"}
+    kinds = {"T": "teoria", "P": "problemas", "L": "laboratorio"}
+    for day, start, end, who, kind, room, only in (
+            (1, 8, 10, "ca", "T", "A1-101", ""), (1, 10, 12, "ci", "T", "A1-203", ""),
+            (3, 10, 12, "ci", "T", "A1-203", ""), (4, 15, 17, "ci", "L", "C4-S102", "B"),
+            (4, 15, 17, "fi", "L", "C3-Lab", "A"), (4, 8, 10, "ca", "P", "A1-101", ""),
+            (5, 10, 12, "ca", "T", "A1-101", ""), (2, 10, 12, "fi", "T", "A2-102", ""),
+            (3, 12, 14, "fi", "P", "A2-102", ""), (5, 8, 10, "fi", "T", "A2-102", ""),
+            (2, 12, 14, "se", "T", "A1-105", ""), (5, 15, 17, "se", "L", "C5-L2", "A")):
+        app.calendar.add_series(ids[who], kinds[kind], day, f"{start:02d}:00", f"{end:02d}:00",
+                                monday - timedelta(weeks=12), monday + timedelta(weeks=2), room=room, day_type=only)
+    for term in app.academic.all_terms():
+        first = monday + timedelta(weeks=-12 if term.index == 1 else 10)
+        app.academic.add_term(replace(term, start=first, end=first + timedelta(weeks=14, days=2)))
+    app.school_calendar.add_period("no_lectivo", "No lectivo", monday, monday)
+    app.school_calendar.add_period("festivo", "Inmaculada", monday + timedelta(days=1), monday + timedelta(days=1))
+    for week in range(-3, 2):
+        for n, kind in enumerate("ABAAB"):
+            app.school_calendar.set_day_type(monday + timedelta(days=7 * week + n), kind)
+    for title, n, who, kind, start, end, room in (
+            ("Tutoría", 2, "ci", "tutoria", "11:00", "12:00", "D4-208"),
+            ("Laboratorio 3 · Óptica", 2, "fi", "entrega", "15:00", "17:00", "C3-Lab"),
+            ("Entrega P3 · Teoremas de red", 0, "ci", "entrega", "", "", ""),
+            ("Cuestionario 3", 3, "se", "tarea_general", "", "", ""),
+            ("Cuestionario 4 · Fasores", 4, "ci", "tarea_general", "", "", "")):
+        app.calendar.create_task(title, monday + timedelta(days=n), subject_id=ids[who], kind=kind,
+                                 start=start, end=end, room=room)
 
 
 def sample_subject(app) -> str:
@@ -90,10 +125,6 @@ def sample_subject(app) -> str:
             ("Examen final", "examen_final", 32, "", "", "")):
         app.calendar.create_task(title, today + timedelta(days=days), subject_id=sid, kind=kind,
                                  start=start, end=end, room=room)
-    monday = today - timedelta(days=today.weekday())
-    for weekday, start, end in ((4, "10:00", "12:00"), (5, "12:00", "14:00")):
-        app.calendar.add_series(sid, "teoria", weekday, start, end, monday, monday + timedelta(weeks=12),
-                                room="A1-105")
     for i, (title, state) in enumerate((
             ("Senyals i sistemes en el domini del temps", "dominado"),
             ("Senyals i sistemes en el domini transformat", "flojo"),

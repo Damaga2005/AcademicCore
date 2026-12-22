@@ -270,7 +270,7 @@ class CourseDetail:
 
 class CareerService:
     def __init__(self, academic, planning, evaluation: EvaluationService, material,
-                 spaces, series, personal):
+                 spaces, series, personal, school):
         self.academic = academic
         self.planning = planning
         self.evaluation = evaluation
@@ -278,6 +278,7 @@ class CareerService:
         self.spaces = spaces
         self.series = series
         self.personal = personal
+        self.school = school  # SchoolCalendar
 
     # -- status ------------------------------------------------------------
     def change_status(self, subject_id: str, target: str) -> CR.StatusChange:
@@ -338,7 +339,7 @@ class CareerService:
 
     def agenda(self, start: date, end: date, subject_ids: set[str] | None = None,
                include_done: bool = False) -> list[AgendaItem]:
-        """Tasks + expanded class sessions within [start, end]."""
+        """Tasks + the class sessions really given within [start, end]."""
         items: list[AgendaItem] = []
         for t in self.planning.all_tasks():
             if t.day is None or not (start <= t.day <= end):
@@ -349,17 +350,9 @@ class CareerService:
                 continue
             items.append(AgendaItem("task", t.stable_id, t.title, t.subject_id, t.day,
                                     t.start, t.end, t.kind))
-        for r in self.series.all():
-            if subject_ids is not None and r["subject_id"] not in subject_ids:
-                continue
-            ser = S.Series(r["subject_id"], r["kind"], r["weekday"], r["start"], r["end"],
-                           date.fromisoformat(r["first_day"]), date.fromisoformat(r["last_day"]),
-                           r["interval_weeks"], r["room"])
-            for d in S.expand_sessions(ser):
-                if start <= d <= end:
-                    items.append(AgendaItem("session", r["stable_id"] or str(r["id"]),
-                                            r["kind"], r["subject_id"], d, r["start"], r["end"],
-                                            room=r["room"]))
+        items += [AgendaItem("session", x.ref, x.series.kind, x.series.subject_id, x.day,
+                             x.series.start, x.series.end, room=x.series.room)
+                  for x in self.school.sessions(start, end, subject_ids) if x.state == "si"]
         return sorted(items, key=lambda i: (i.day, i.start or "99:99", i.kind, i.ref))
 
     # -- views ----------------------------------------------------------------

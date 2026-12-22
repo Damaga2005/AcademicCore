@@ -8,6 +8,7 @@ Dialog {
     default property alias content: body.data
     property string saveText: "Guardar"
     property string error
+    property bool cancelable: true  // sin nada que cancelar: un solo botón, e Intro no cierra
     property var save: function() { return true }
     property alias extra: left.data
     function submit() { if (save()) accept() }
@@ -29,8 +30,8 @@ Dialog {
             id: body
             width: parent.width
             spacing: 14
-            Keys.onReturnPressed: root.submit()
-            Keys.onEnterPressed: root.submit()
+            Keys.onReturnPressed: if (root.cancelable) root.submit()
+            Keys.onEnterPressed: if (root.cancelable) root.submit()
         }
     }
     footer: Column {
@@ -55,7 +56,7 @@ Dialog {
                 anchors.right: parent.right
                 anchors.rightMargin: 22
                 spacing: 8
-                AcButton { text: "Cancelar"; onClicked: root.reject() }
+                AcButton { visible: root.cancelable; text: "Cancelar"; onClicked: root.reject() }
                 AcButton { objectName: "formSave"; text: root.saveText; kind: "primary"; onClicked: root.submit() }
             }
         }

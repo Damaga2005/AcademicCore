@@ -77,7 +77,7 @@ PageFlick {
             }
             AcButton { text: "Biblioteca · " + (sheet.info.docs ?? 0); onClicked: nav.go("learn/library") }
             AcButton { objectName: "editSubject"; text: "Editar"; onClicked: form.start(sheet.info) }
-            AcButton { objectName: "newActivity"; text: "Nueva actividad"; onClicked: activity.start() }
+            AcButton { objectName: "newActivity"; text: "Nueva actividad"; onClicked: activity.start({}) }
             AcButton { objectName: "recordGrade"; text: "Registrar nota"; kind: "primary"; onClicked: { nav.go("learn/subject/grades"); Qt.callLater(() => pages.item.focusFirst()) } }
         }
     }
@@ -113,7 +113,7 @@ PageFlick {
         Connections {
             target: pages.item
             ignoreUnknownSignals: true
-            function onNewActivity() { activity.start() }
+            function onNewActivity() { activity.start({}) }
         }
     }
 
@@ -132,28 +132,5 @@ PageFlick {
         onAccepted: sheet.removeSubject()
     }
 
-    AcFormDialog {
-        id: activity
-        objectName: "activityDialog"
-        function start() {
-            sheet.clearFormError()
-            for (var field of [name, start_, end, room, when]) field.text = ""
-            open()
-            name.focusInput()
-        }
-        title: "Nueva actividad"
-        saveText: "Añadir"
-        error: sheet.formError
-        save: function() { return sheet.addActivity({kind: kind.currentIndex, title: name.text, day: when.text, start: start_.text, end: end.text, room: room.text}) }
-        AcSegmented { id: kind; objectName: "activityKind"; model: ["Entrega", "Tarea", "Parcial", "Examen final"] }
-        AcField { id: name; objectName: "activityTitle"; width: parent.width; label: "Título" }
-        AcDateField { id: when; objectName: "activityDay"; width: parent.width; label: "Fecha" }
-        RowLayout {
-            width: parent.width
-            spacing: 12
-            AcField { id: start_; Layout.fillWidth: true; Layout.preferredWidth: 1; label: "Hora (opcional)"; placeholderText: "15:00" }
-            AcField { id: end; Layout.fillWidth: true; Layout.preferredWidth: 1; label: "Hasta (opcional)"; placeholderText: "17:00" }
-            AcField { id: room; Layout.fillWidth: true; Layout.preferredWidth: 1; label: "Aula (opcional)" }
-        }
-    }
+    EventForm { id: activity; source: sheet; save: function() { return sheet.addActivity(values()) } }
 }

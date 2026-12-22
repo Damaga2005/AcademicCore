@@ -32,6 +32,7 @@ Column {
         AcText { height: 34; verticalAlignment: Text.AlignVCenter; text: sheet.weekNote; font.pixelSize: 13; color: Theme.tertiary }
         AcButton { objectName: "nextWeek"; text: "›"; Accessible.name: "Semana siguiente"; onClicked: sheet.moveWeek(1) }
         AcButton { visible: sheet.weekNote !== "esta semana"; kind: "ghost"; text: "Hoy"; onClicked: sheet.moveWeek(0) }
+        AcLink { height: 34; verticalPadding: 9; text: "Mes, clases y festivos en Calendario ›"; onClicked: nav.go("calendar") }
         AcSegmented { objectName: "weekView"; controlled: true; model: ["Semana", "Lista"]; currentIndex: root.list ? 1 : 0; onPicked: index => root.list = index === 1 }
     }
 
@@ -56,7 +57,11 @@ Column {
                     spacing: 6
                     Column {
                         bottomPadding: 2
-                        AcText { text: day.modelData.name; font.pixelSize: 12; color: Theme.tertiary }
+                        Row {
+                            spacing: 6
+                            AcText { text: day.modelData.name; font.pixelSize: 12; color: Theme.tertiary }
+                            AcTag { text: day.modelData.tag.text; tone: day.modelData.tag.tone }
+                        }
                         AcText { text: day.modelData.number; font.pixelSize: 18; font.weight: Font.DemiBold }
                     }
                     Repeater { model: day.modelData.events; Event {} }

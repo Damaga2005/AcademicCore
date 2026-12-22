@@ -41,7 +41,30 @@ def _meta(row: so.Row) -> str:
     return f"{so.num(row.ects)} ECTS" + (f" · {so.KINDS[row.kind].lower()}" if row.optional else "")
 
 
-class _DataBridge(Bridge):
+def day_tag(info) -> dict:
+    """La etiqueta de un día: A, B o por qué no hay clase."""
+    if info.kind:
+        return {"text": {"festivo": "Festivo", "no_lectivo": "NL", "examenes": "Exám."}[info.kind],
+                "tone": "ok" if info.kind == "no_lectivo" else "bad"}
+    return {"text": info.type, "tone": {"A": "warn", "B": "accent", "": ""}[info.type]}
+
+
+def activity_fields(v: dict, today: date) -> dict:
+    title, day = forms.text(v["title"], "el título"), forms.day(v["day"], today)
+    start, end = time_range(v["start"], v["end"])
+    return {"title": title, "day": day, "start": start, "end": end, "room": v["room"].strip()}
+
+
+def time_range(start: str, end: str) -> tuple[str, str]:
+    start, end = forms.hour(start, "Hora"), forms.hour(end, "Hasta")
+    if not end:  # una sola hora es la hora límite
+        return "", start
+    if start and end <= start:
+        raise forms.FormError("La hora de fin tiene que ser posterior a la de inicio")
+    return start, end
+
+
+class DataBridge(Bridge):
     """Escribir algo: guarda, vuelve a leer y deja el motivo en ``formError`` si no se pudo."""
 
     formErrorChanged = Signal()
@@ -112,7 +135,7 @@ class _DataBridge(Bridge):
                 "kind": v["kind"], "course": int(course), "term_id": v["term"]}
 
 
-class PlanBridge(_DataBridge):
+class PlanBridge(DataBridge):
     changed = Signal()
 
     def __init__(self, core=None, parent: QObject | None = None) -> None:
@@ -316,7 +339,7 @@ class PlanBridge(_DataBridge):
         return made[0] if self._try(save) else ""
 
 
-class CourseBridge(_DataBridge):
+class CourseBridge(DataBridge):
     """La ficha de la asignatura que está abierta en ``nav``."""
 
     changed = Signal()
@@ -508,16 +531,8 @@ class CourseBridge(_DataBridge):
     @Slot("QVariantMap", result=bool)
     def addActivity(self, v: dict) -> bool:
         def save():
-            title = forms.text(v["title"], "el título")
-            when = forms.day(v["day"], self.today())
-            start, end = forms.hour(v["start"], "Hora"), forms.hour(v["end"], "Hasta")
-            if not end:  # una sola hora es la hora límite
-                start, end = "", start
-            if start and end <= start:
-                raise forms.FormError("La hora de fin tiene que ser posterior a la de inicio")
-            self.core.calendar.create_task(title, when, subject_id=self._open,
-                                           kind=ACTIVITY_KINDS[int(v["kind"])], start=start, end=end,
-                                           room=v["room"].strip())
+            self.core.calendar.create_task(subject_id=self._open, kind=ACTIVITY_KINDS[int(v["kind"])],
+                                           **activity_fields(v, self.today()))
         return self._try(save, "Añadida también al calendario")
 
     @Slot(str, bool)
@@ -696,7 +711,7 @@ class CourseBridge(_DataBridge):
     def _read_week(self, today: date) -> list[dict]:
         return [{"name": so.WEEKDAYS[d["day"].weekday()][:3].capitalize(), "number": d["day"].day,
                  "full": f"{so.WEEKDAYS[d['day'].weekday()].capitalize()} {so.short_day(d['day'], today)}",
-                 "today": d["day"] == today,
+                 "today": d["day"] == today, "tag": day_tag(d["info"]), "holiday": d["info"].title,
                  "events": [{**e, "text": " · ".join(x for x in (e["title"], e["time"], e["room"]) if x)}
                             for e in d["events"]]}
                 for d in so.week(self.core, self._open, self._monday)]

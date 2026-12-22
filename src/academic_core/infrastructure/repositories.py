@@ -542,6 +542,14 @@ class PlanningRepository:
         rows = cx.execute("SELECT * FROM tasks ORDER BY day, stable_id").fetchall(); cx.close()
         return [self._task(r) for r in rows]
 
+    def subjects_with_activities(self) -> list[str]:
+        """Subjects with exams, assignments, projects or labs (tasks apart: see ``all_tasks``)."""
+        cx = self.db.connect()
+        rows = cx.execute(" UNION ".join(f"SELECT subject_id FROM {t}" for t in
+                                         ("exams", "assignments", "projects", "labs"))).fetchall()
+        cx.close()
+        return sorted(r[0] for r in rows if r[0])
+
     def delete_task(self, stable_id: str) -> None:
         cx = self.db.connect()
         if cx.execute("SELECT 1 FROM study_spaces WHERE exam_task_id=?",
