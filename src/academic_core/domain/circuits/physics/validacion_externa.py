@@ -19,6 +19,7 @@ from typing import Any
 
 from academic_core.domain.circuits.physics.calculadoras import calcular
 from academic_core.domain.circuits.physics.validacion_examenes_mit import CASOS as CASOS_MIT
+from academic_core.domain.circuits.physics.validacion_examenes_usask import CASOS as CASOS_USASK
 from academic_core.domain.circuits.physics.validacion_examenes_upc import CASOS as CASOS_UPC
 from academic_core.domain.circuits.physics.validacion_openstax import EJEMPLOS, SIN_RESOLVER
 
@@ -476,7 +477,7 @@ def _casos_upc() -> tuple[CasoValidacion, ...]:
         CasoValidacion(
             id=f"{ident}-{i}", fuente=fuente, tipo="oficial", operacion=op, entrada=entrada,
             cantidad=cantidad, esperado=esperado, unidad=unidad, tol_rel=tol, tol_abs=0.0, nota_tolerancia=nota)
-        for ident, fuente, op, entrada, respuestas, nota in CASOS_UPC + CASOS_MIT
+        for ident, fuente, op, entrada, respuestas, nota in CASOS_UPC + CASOS_MIT + CASOS_USASK
         for i, (cantidad, esperado, unidad, tol) in enumerate(respuestas, 1))
 
 
