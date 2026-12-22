@@ -50,6 +50,8 @@ def leyes_newton(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
 
     fuerzas = entrada.get("fuerzas")
     a_dada = entrada.get("aceleracion")
+    if fuerzas is not None and entrada.get("gravedad_m_s2") is not None:  # el peso, eje y hacia arriba
+        fuerzas = [*fuerzas, [0.0, -m * num(entrada, "gravedad_m_s2"), 0.0]]
 
     if fuerzas is not None:
         fx = sum(float(f[0]) for f in fuerzas)
