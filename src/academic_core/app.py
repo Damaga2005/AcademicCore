@@ -40,6 +40,9 @@ def main(argv: list[str] | None = None) -> int:
     prepara_aplicacion()
     app = QApplication(argv)
     app.setApplicationName("Academic Core")
+    from academic_core import diagnostics
+    from academic_core.ui.error_notice import ErrorNotice
+    diagnostics.install(runtime.user_data_dir() / "logs", ErrorNotice(app))
     profile.mark("qapplication")
     instance = windows.SingleInstance()
     if not instance.claim():
