@@ -9,7 +9,9 @@ from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtSvgWidgets import QSvgWidget
 from PySide6.QtWidgets import QComboBox, QFileDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
+from academic_core.domain.circuits.physics import esquemas_variacion as curvas
 from academic_core.domain.circuits.physics.esquemas import vistas
+from academic_core.domain.circuits.physics.simbolos_nombres import texto as simbolo
 from academic_core.domain.circuits.physics.esquemas_lienzo import ALTO, ANCHO
 from academic_core.errors import AcademicCoreError
 
@@ -24,6 +26,18 @@ class PanelEsquema(QWidget):
         self.selector = QComboBox()
         self.selector.setAccessibleName("Qué se dibuja")
         self.selector.currentIndexChanged.connect(self._elegir)
+        self.combo_dato, self.combo_resultado = QComboBox(), QComboBox()
+        self.combo_dato.setAccessibleName("Dato que varía")
+        self.combo_resultado.setAccessibleName("Resultado que se dibuja")
+        self.fila_curva = QWidget()
+        fila = QHBoxLayout(self.fila_curva)
+        fila.setContentsMargins(0, 0, 0, 0)
+        for etiqueta, combo in (("Resultado", self.combo_resultado), ("frente a", self.combo_dato)):
+            fila.addWidget(QLabel(etiqueta))
+            fila.addWidget(combo, 1)
+            combo.currentIndexChanged.connect(self._curva)
+        self.fila_curva.setVisible(False)
+        self._resultado = None
         self.dibujo = QSvgWidget()
         self.dibujo.setMinimumSize(ANCHO // 2, ALTO // 2)
         self.descripcion = QLabel(_SIN)
@@ -39,12 +53,14 @@ class PanelEsquema(QWidget):
         botones.addStretch(1)
         lay = QVBoxLayout(self)
         lay.addWidget(self.selector)
+        lay.addWidget(self.fila_curva)
         lay.addWidget(self.dibujo, 1)
         lay.addWidget(self.descripcion)
         lay.addLayout(botones)
         self.mostrar(None)
 
     def mostrar(self, resultado) -> None:
+        self._resultado = resultado
         try:
             self.vistas = vistas(resultado) if resultado is not None else []
         except AcademicCoreError:
@@ -57,19 +73,50 @@ class PanelEsquema(QWidget):
         self._elegir(0)
 
     def _elegir(self, indice: int) -> None:
-        self.actual = self.vistas[indice][1] if 0 <= indice < len(self.vistas) else None
-        self.dibujo.setVisible(self.actual is not None)
+        nombre, hacer = self.vistas[indice] if 0 <= indice < len(self.vistas) else ("", None)
+        self.fila_curva.setVisible(nombre == "Cómo varía")
+        dibujo = None
+        if hacer is not None:
+            try:
+                dibujo = hacer()
+            except AcademicCoreError:
+                dibujo = None
+        if nombre == "Cómo varía":
+            self._llenar_combos()
+        self._pintar(dibujo)
+
+    def _llenar_combos(self) -> None:
+        pareja = curvas.pareja_por_defecto(self._resultado)
+        for combo, claves, elegida in (
+                (self.combo_dato, curvas.datos_variables(self._resultado), pareja[0] if pareja else None),
+                (self.combo_resultado, curvas.resultados_variables(self._resultado), pareja[1] if pareja else None)):
+            combo.blockSignals(True)
+            combo.clear()
+            for clave in claves:
+                combo.addItem(simbolo(clave), clave)
+            if elegida is not None:
+                combo.setCurrentIndex(claves.index(elegida))
+            combo.blockSignals(False)
+
+    def _curva(self, *_) -> None:
+        dato, nombre = self.combo_dato.currentData(), self.combo_resultado.currentData()
+        if self._resultado is not None and dato and nombre:
+            self._pintar(curvas.variacion(self._resultado, dato, nombre))
+
+    def _pintar(self, dibujo) -> None:
+        self.actual = dibujo
+        self.dibujo.setVisible(dibujo is not None)
         for boton in self.botones:
-            boton.setEnabled(self.actual is not None)
-        if self.actual is None:
+            boton.setEnabled(dibujo is not None)
+        if dibujo is None:
             self.descripcion.setText(_SIN)
             self.dibujo.setAccessibleDescription(_SIN)
             return
-        self.dibujo.load(QByteArray(self.actual.svg.encode("utf-8")))
+        self.dibujo.load(QByteArray(dibujo.svg.encode("utf-8")))
         self.dibujo.renderer().setAspectRatioMode(Qt.AspectRatioMode.KeepAspectRatio)
-        self.dibujo.setAccessibleName(self.actual.titulo)
-        self.dibujo.setAccessibleDescription(self.actual.descripcion)
-        self.descripcion.setText(self.actual.descripcion)
+        self.dibujo.setAccessibleName(dibujo.titulo)
+        self.dibujo.setAccessibleDescription(dibujo.descripcion)
+        self.descripcion.setText(dibujo.descripcion)
 
     def exportar(self, ruta: str, formato: str) -> bool:
         if self.actual is None:

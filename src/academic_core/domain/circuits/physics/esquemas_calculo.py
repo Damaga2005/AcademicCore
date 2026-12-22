@@ -1,22 +1,27 @@
 # SPDX-License-Identifier: MIT
 """Mapa del cálculo: de qué datos y pasos sale cada resultado, para cualquier operación.
 
-No es un dibujo del montaje físico: es el grafo de dependencias de los pasos que el motor ejecuta.
-Una flecha significa «este nombre aparece en la fórmula de aquel»; nada se deduce de fuera.
+No es un dibujo del montaje físico. Hay dos clases de flecha y ninguna se deduce de fuera: la continua dice
+«este nombre aparece en la fórmula de aquel» (pasos que ejecuta el motor); la de trazos, «al cambiar este
+dato, este resultado cambia» (se comprueba volviendo a calcular).
 """
 
 from __future__ import annotations
 
 import ast
 
+from academic_core.domain.circuits.physics import correccion_causas as causas
 from academic_core.domain.circuits.physics import correccion_resultados as resultados
+from academic_core.domain.circuits.physics import esquemas_dependencias as deps
 from academic_core.domain.circuits.physics import simbolos_nombres as simbolos
 from academic_core.domain.circuits.physics.corrector_procedimiento import _referencia
 from academic_core.domain.circuits.physics.esquemas_lienzo import (
     ANCHO, AZUL, GRIS, NEGRO, VERDE, Esquema, Lienzo, numero)
 
 #: cajas como mucho en una columna; el resto se cuenta, no se dibuja
-MAX_FILAS = 22
+MAX_FILAS = 30
+#: fórmulas como mucho debajo del mapa
+MAX_FORMULAS = 24
 _ANCHO_CAJA, _PASO = 148, 34
 
 
@@ -28,26 +33,44 @@ def _nombres(expresion: str) -> set[str]:
     return {n.id for n in ast.walk(arbol) if isinstance(n, ast.Name)}
 
 
+def _legible(texto: str) -> str:
+    return texto.replace("math.pi", "π").replace("math.", "").replace("^2", "²").replace("^3", "³")
+
+
+def _pedidas(resultado):
+    sueltas = resultados.aplanar(resultado.valores, resultado.unidades)
+    return (resultados.pedidas(sueltas, resultado.entrada)
+            or resultados.extremos(resultado.valores, resultado.unidades) or sueltas)
+
+
 def grafo(resultado):
-    """(nodos, aristas): ``nodos`` es nombre → (columna, rótulo, valor); columnas 0 datos … 3 resultados."""
+    """(nodos, aristas, fórmulas).
+
+    ``nodos``: nombre → (columna, rótulo, texto del valor); columnas 0 datos, 1 y 2 pasos, 3 resultados.
+    ``aristas``: (origen, destino) → «formula» o «dato». ``formulas``: nombre → expresión del paso.
+    """
     pasos = [p for p in _referencia(resultado.operacion, resultado.entrada) if not p["comprueba"]]
     valores = {p["nombre"].split("#")[0]: p for p in pasos}  # el último de cada nombre
-    finales = resultados.pedidas(resultados.aplanar(resultado.valores, resultado.unidades), resultado.entrada)
-    nodos: dict[str, tuple[int, str, float]] = {}
-    aristas: set[tuple[str, str]] = set()
+    nodos: dict[str, tuple[int, str, str]] = {}
+    numeros: dict[str, float] = {}
+    aristas: dict[tuple[str, str], str] = {}
+    formulas: dict[str, str] = {}
     for nombre, v in resultado.entrada.items():
         if isinstance(v, (int, float)) and not isinstance(v, bool):
-            nodos[nombre] = (0, simbolos.texto(nombre), float(v))
+            nodos[nombre] = (0, simbolos.texto(nombre), numero(v))
+            numeros[nombre] = float(v)
 
     def del_enunciado(usado: str, valor: float) -> str:
         """El motor suele renombrar un dato («T_H» → «TH»): es el mismo, no otra caja."""
-        iguales = [n for n, (col, _, v) in nodos.items() if col == 0 and n in resultado.entrada and v == valor]
+        iguales = [n for n, v in numeros.items() if n in resultado.entrada and v == valor]
         parecidos = [n for n in iguales if simbolos.texto(n)[:1].lower() == simbolos.texto(usado)[:1].lower()]
         return parecidos[0] if parecidos else iguales[0] if len(iguales) == 1 else usado
 
     profundidad: dict[str, int] = {}
     for p in pasos:
         nombre = p["nombre"].split("#")[0]
+        if nombre in resultado.entrada:
+            continue
         hondo = 0
         for usado in sorted(_nombres(p["expresion"])):
             if usado == nombre or simbolos.es_constante(usado):
@@ -57,50 +80,80 @@ def grafo(resultado):
                     continue
                 igual = del_enunciado(usado, float(p["antes"][usado]))
                 if igual == usado:
-                    nodos[usado] = (0, simbolos.texto(usado), float(p["antes"][usado]))
+                    nodos[usado] = (0, simbolos.texto(usado), numero(p["antes"][usado]))
+                    numeros[usado] = float(p["antes"][usado])
                 usado = igual
-            aristas.add((usado, nombre))
+            aristas[(usado, nombre)] = "formula"
             hondo = max(hondo, profundidad[usado] if usado in profundidad else 0)
         profundidad[nombre] = hondo + 1
-        nodos[nombre] = (min(profundidad[nombre], 2), simbolos.texto(nombre), float(p["valor"]))
+        nodos[nombre] = (min(profundidad[nombre], 2), simbolos.texto(nombre), numero(p["valor"]))
+        numeros[nombre] = float(p["valor"])
+        if any(destino == nombre for _, destino in aristas):
+            formulas[nombre] = p["expresion"]
 
-    # los resultados van a la última columna, unidos al paso que los calcula
+    # los resultados van a la última columna, unidos al paso que los calcula si lo hay
     tomados: set[str] = set()
-    for clave, v, _ in finales:
-        origen = next((n for n, p in valores.items() if n not in tomados and n in nodos
-                       and abs(p["valor"] - v) <= 1e-9 * max(abs(v), 1e-300)), None)
+    sin_paso: list[str] = []
+    for clave, v, unidad in _pedidas(resultado):
+        candidatos = [n for n, p in valores.items() if n not in tomados and n in nodos and nodos[n][0] != 0
+                      and abs(p["valor"] - v) <= 1e-9 * max(abs(v), 1e-300)]
+        origen = clave if clave in candidatos else candidatos[0] if candidatos else None
+        texto = _legible(numero(v, "" if unidad == "1" else unidad))
         if origen is not None:
             tomados.add(origen)
-            nodos[origen] = (3, simbolos.texto(origen), v)
+            nodos[origen] = (3, simbolos.texto(origen), texto)
+            if not any(destino == origen for _, destino in aristas):
+                sin_paso.append(f"{origen}\x00{clave}")
         else:
-            nodos[f"={clave}"] = (3, simbolos.texto(clave), v)
-    return nodos, aristas
+            nodos[f"={clave}"] = (3, simbolos.texto(clave), texto)
+            sin_paso.append(f"={clave}\x00{clave}")
+
+    if sin_paso:  # lo que la traza no explica se le pregunta al motor
+        cambian = deps.dependencias(resultado.operacion, resultado.entrada)
+        for par in sin_paso:
+            nodo, clave = par.split("\x00")
+            for dato in sorted(cambian[clave] if clave in cambian else ()):
+                if dato not in nodos:
+                    v = resultado.entrada[dato]
+                    nodos[dato] = (0, simbolos.texto(dato), numero(v) if isinstance(v, (int, float)) else "(varios)")
+                if dato != nodo:
+                    aristas[(dato, nodo)] = "dato"
+    return nodos, aristas, formulas
+
+
+def _ordenar(columnas: dict[int, list[str]], aristas) -> None:
+    """Menos cruces: cada caja, cerca de la media de las que se conectan con ella (tres pasadas)."""
+    for _ in range(3):
+        for columna in (1, 2, 3, 0):
+            altura = {n: i / max(len(c) - 1, 1) for c in columnas.values() for i, n in enumerate(c)}
+
+            def media(n):
+                otros = [altura[a if b == n else b] for a, b in aristas
+                         if n in (a, b) and a in altura and b in altura]
+                return sum(otros) / len(otros) if otros else altura[n]
+
+            columnas[columna].sort(key=media)
 
 
 def mapa(resultado) -> Esquema | None:
-    nodos, aristas = grafo(resultado)
+    nodos, aristas, formulas = grafo(resultado)
     if not any(col == 3 for col, _, _ in nodos.values()):
         return None
-    # los resultados y lo que los alimenta; de lo demás, solo los datos del enunciado
+    # los resultados, lo que los alimenta y los datos del enunciado
     utiles = {n for n, (col, _, _) in nodos.items() if col == 3}
     for _ in range(len(nodos)):
         utiles |= {a for a, b in aristas if b in utiles}
     utiles |= {n for n, (col, _, _) in nodos.items() if col == 0 and n in resultado.entrada}
-    # un dato que ya se ve con otro nombre no se repite
-    vistos: set[tuple[str, float]] = set()
-    for n in sorted(utiles, key=lambda n: (n not in {a for a, _ in aristas}, n)):
-        col, rotulo, valor = nodos[n]
-        if col == 0:
-            if n not in {a for a, _ in aristas} and any(v == valor for _, v in vistos):
-                utiles = utiles - {n}
-            vistos.add((rotulo, valor))
     columnas: dict[int, list[str]] = {0: [], 1: [], 2: [], 3: []}
     for nombre, (col, _, _) in nodos.items():
         if nombre in utiles:
             columnas[col].append(nombre)
+    _ordenar(columnas, aristas)
     usadas = [c for c in range(4) if columnas[c]]
     filas = min(MAX_FILAS, max(len(columnas[c]) for c in usadas))
-    alto = max(220, 92 + _PASO * filas)
+    listadas = [(n, e) for n, e in formulas.items() if n in utiles][:MAX_FORMULAS]
+    alto_mapa = max(150, 62 + _PASO * filas)
+    alto = max(220, alto_mapa + (26 + 16 * len(listadas) if listadas else 0) + 30)
     lienzo = Lienzo(alto)
     hueco = (ANCHO - 16 - _ANCHO_CAJA) / max(len(usadas) - 1, 1)
     titulos = {0: "Datos", 1: "Pasos", 2: "Pasos siguientes", 3: "Resultados"}
@@ -111,30 +164,36 @@ def mapa(resultado) -> Esquema | None:
         for k, nombre in enumerate(columnas[c][:MAX_FILAS]):
             sitio[nombre] = (x, 54 + _PASO * k)
         if len(columnas[c]) > MAX_FILAS:
-            lienzo.fijo(x + _ANCHO_CAJA / 2, alto - 24, f"y {len(columnas[c]) - MAX_FILAS} más", GRIS, 11,
-                        "middle")
-    for a, b in sorted(aristas):
-        if a in sitio and b in sitio:
-            (xa, ya), (xb, yb) = sitio[a], sitio[b]
-            if xb > xa:
-                lienzo.flecha(xa + _ANCHO_CAJA, ya + 13, xb, yb + 13, "#b5b5b5", grosor=1.0, nombre=f"{a}>{b}")
-            else:  # misma columna: por el borde izquierdo
-                lienzo.curva([(xa, ya + 13), (xa - 6, (ya + yb) / 2 + 13), (xb, yb + 13)], "#b5b5b5", 1.0,
-                             nombre=f"{a}>{b}")
+            lienzo.fijo(x + _ANCHO_CAJA / 2, 54 + _PASO * MAX_FILAS + 8, f"y {len(columnas[c]) - MAX_FILAS} más",
+                        GRIS, 11, "middle")
+    for (a, b), clase in sorted(aristas.items()):
+        if a not in sitio or b not in sitio:
+            continue
+        (xa, ya), (xb, yb) = sitio[a], sitio[b]
+        color, trazos = ("#9a9a9a", False) if clase == "formula" else ("#8fb0e0", True)
+        if xb > xa:
+            lienzo.flecha(xa + _ANCHO_CAJA, ya + 13, xb, yb + 13, color, grosor=1.0, trazos=trazos,
+                          nombre=f"{a}>{b}")
+        else:  # misma columna: por el borde izquierdo
+            lienzo.curva([(xa, ya + 13), (xa - 6, (ya + yb) / 2 + 13), (xb, yb + 13)], color, 1.0, trazos,
+                         nombre=f"{a}>{b}")
     colores = {0: AZUL, 1: GRIS, 2: GRIS, 3: VERDE}
     unidos = {b for _, b in aristas}
     for nombre, (x, y) in sitio.items():
         col, rotulo, valor = nodos[nombre]
-        # a trazos: el motor no expone de dónde sale este resultado
         lienzo.rect(x, y, _ANCHO_CAJA, 27, "#ffffff", colores[col], 1.6, nombre=nombre,
                     trazos=col == 3 and nombre not in unidos)
-        texto = f"{rotulo} = {numero(valor)}"
+        texto = f"{rotulo} = {valor}"
         tam = 12 if len(texto) <= 21 else max(8.0, 12 * 21 / len(texto))
         if len(texto) > 31:
             texto = texto[:30] + "…"
         lienzo.fijo(x + _ANCHO_CAJA / 2, y + 18, texto, NEGRO, tam, "middle")
-    cuantos = sum(1 for n in utiles if nodos[n][0] == 3)
-    return lienzo.esquema("Cómo se calcula", f"Mapa del cálculo: {sum(1 for n in utiles if nodos[n][0] == 0)} "
-                          f"datos, {sum(1 for n in utiles if nodos[n][0] in (1, 2))} pasos intermedios y "
-                          f"{cuantos} resultados.",
-                          "Flecha: entra en la fórmula. Borde a trazos: sin paso visible del motor. No es el montaje.")
+    if listadas:
+        lienzo.fijo(12, alto_mapa + 16, "Fórmulas", NEGRO, 13, negrita=True)
+        for i, (nombre, expresion) in enumerate(listadas):
+            linea = f"{nodos[nombre][1]} = {_legible(causas.formula_legible(expresion))}"
+            lienzo.fijo(12, alto_mapa + 34 + 16 * i, linea if len(linea) <= 105 else linea[:104] + "…", NEGRO, 11)
+    cuenta = {c: sum(1 for n in utiles if nodos[n][0] in c) for c in ((0,), (1, 2), (3,))}
+    return lienzo.esquema("Cómo se calcula", f"Mapa del cálculo: {cuenta[(0,)]} datos, {cuenta[(1, 2)]} pasos "
+                          f"intermedios y {cuenta[(3,)]} resultados.",
+                          "Línea continua: entra en la fórmula. A trazos: al cambiar el dato cambia el resultado.")

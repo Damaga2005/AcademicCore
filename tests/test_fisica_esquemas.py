@@ -3,6 +3,7 @@
 
 import copy
 import math
+import re
 import xml.etree.ElementTree as ET
 
 import pytest
@@ -10,7 +11,9 @@ import pytest
 from academic_core.domain.circuits.physics.calculadoras import calcular
 from academic_core.domain.circuits.physics.esquemas import ESQUEMAS, esquema
 from academic_core.domain.circuits.physics.esquemas_calculo import grafo, mapa
+from academic_core.domain.circuits.physics.esquemas_dependencias import dependencias
 from academic_core.domain.circuits.physics.esquemas_lienzo import ALTO, ANCHO
+from academic_core.domain.circuits.physics.esquemas_variacion import puntos, variacion
 from academic_core.domain.circuits.physics.muestras import MUESTRAS
 
 SVG = "{http://www.w3.org/2000/svg}"
@@ -117,29 +120,25 @@ def test_la_pestana_dibuja_y_exporta(qtbot, tmp_path):
     pestana.selector.setCurrentIndex(1)
     assert pestana.actual.titulo == "Cómo se calcula"
     panel._mostrar_resultado(_resultado("propagacion_errores"))
-    assert [n for n, _ in pestana.vistas] == ["Mapa del cálculo"]
+    assert [n for n, _ in pestana.vistas] == ["Mapa del cálculo", "Cómo varía"]
+    pestana.selector.setCurrentIndex(1)
+    assert pestana.actual.titulo.startswith("Cómo varía")
     pestana.mostrar(None)
     assert pestana.actual is None and not pestana.exportar(str(tmp_path / "no.svg"), "svg")
 
 
 def test_las_flechas_del_mapa_son_los_nombres_de_las_formulas():
-    nodos, aristas = grafo(_resultado("ciclo_carnot"))
+    nodos, aristas, _ = grafo(_resultado("ciclo_carnot"))
     entran = {b: {nodos[a][1] for a, x in aristas if x == b} for _, b in aristas}
     assert entran["eta_carnot"] == {"TC", "TH"}
     assert [rotulo for col, rotulo, _ in nodos.values() if col == 0].count("TH") == 1
 
 
-def test_hay_mapa_para_casi_todas_las_operaciones():
-    sin = []
+def test_hay_mapa_para_todas_las_operaciones():
     for op in MUESTRAS:
         dibujo = mapa(_resultado(op))
-        if dibujo is None:
-            sin.append(op)
-        else:
-            ET.fromstring(dibujo.svg)
-    # estas tres solo devuelven ceros o series: no hay resultado que colgar
-    assert sorted(sin) == ["simulacion_calor_1d_explicita", "simulacion_calor_2d_explicita",
-                           "verificacion_contorno_interfaz"]
+        assert dibujo is not None, op
+        ET.fromstring(dibujo.svg)
 
 
 def test_un_rotulo_no_se_monta_sobre_otro_con_datos_de_ejemplo():
@@ -184,3 +183,44 @@ def test_el_liquido_ligero_flota_en_la_rama_donde_el_denso_esta_mas_bajo():
     bajo = max(("denso 1", "denso 2"), key=lambda n: cajas[n]["y"])
     assert cajas["ligero"]["x"] == cajas[bajo]["x"]
     assert cajas["ligero"]["y"] + cajas["ligero"]["height"] == pytest.approx(cajas[bajo]["y"], abs=0.1)
+
+
+def test_las_dependencias_por_perturbacion_dicen_que_dato_mueve_cada_resultado():
+    # oráculo: el rendimiento de Carnot solo depende de las temperaturas; el trabajo, además, del gas
+    deps = dependencias("ciclo_carnot", copy.deepcopy(MUESTRAS["ciclo_carnot"]))
+    assert deps["rendimiento_carnot"] == {"T_H", "T_C"}
+    assert deps["trabajo_util_J"] >= {"T_H", "T_C", "n", "razon_expansion"}
+
+
+def test_la_curva_pasa_por_el_punto_calculado_y_coincide_con_el_motor():
+    r = _resultado("ciclo_carnot")
+    serie = dict(puntos(r, "T_H", "rendimiento_carnot"))
+    assert serie[r.entrada["T_H"]] == pytest.approx(r.valores["rendimiento_carnot"])
+    for x, y in serie.items():  # oráculo independiente: 1 − TC/TH
+        if y is not None:
+            assert y == pytest.approx(1 - r.entrada["T_C"] / x, rel=1e-9)
+    assert any(y is None for y in serie.values())  # TH <= TC: el motor lo rechaza y la curva se corta
+    assert variacion(r, "T_H", "rendimiento_carnot") is not None
+
+
+def test_la_barrera_de_la_union_pn_crece_con_la_tension_inversa():
+    def salto(v):
+        _, _, raiz = _dibujo("union_pn_canonica", V_aplicada_V=v)
+        curva = next(e for e in raiz.iter() if e.get("data-nombre") == "banda de conducción")
+        ys = [float(n) for n in re.findall(r"[ML] *[-\d.]+[ ,]([-\d.]+)", curva.get("d") or "")]
+        ys = ys or [float(p.split(",")[1]) for p in curva.get("points").split()]
+        return (max(ys) - min(ys)) / (max(ys) if max(ys) else 1)
+
+    assert salto(2.0) > salto(0.0) > 0
+
+
+@pytest.mark.parametrize("h, sentido", [(0.02, 1), (0.0, -1)])
+def test_en_el_billar_el_rozamiento_sigue_el_signo_del_motor(h, sentido):
+    assert _flecha("rodadura_billar", "rozamiento", h=h)[0] * sentido > 0
+
+
+def test_no_se_dibuja_un_caso_que_el_dibujo_no_representa():
+    assert esquema(_resultado("rodadura_billar")).svg.count("sin rozamiento") == 1
+    lupa = calcular({"operacion": "instrumentos_opticos_aumentos",
+                     "entrada": {"modo": "lupa", "focal_m": 0.05, "distancia_observacion_m": 0.25}})
+    assert esquema(lupa) is None
