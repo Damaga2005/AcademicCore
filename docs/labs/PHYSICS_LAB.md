@@ -4018,8 +4018,15 @@ barrido de valores: 0 errores inesperados en Física (antes 152).
 | `constantes` | NIST, lista CODATA 2022 | un error: RK-90 era 25812,8076 y es 25812,807 (corregido). Ocho valores son CODATA 2018 (diferencia ~1·10⁻⁹) y estaban etiquetados como 2022 o sin año; se ha corregido la etiqueta, no el valor |
 | `materiales` (Si, Ge, GaAs, GaN) | Sze no accesible; Ioffe NSM como referencia secundaria | parcial: cuadran Eg, Varshni de Si/GaAs/GaN y permitividades (Ge 16,0 frente a 16,2); Nc, Nv y ni de Si, Ge y GaAs sin contrastar. En GaN, Ioffe tabula Nc = 2,3·10¹⁸ pero su propia fórmula da la mitad a 300 K |
 
-No prueba que las fuentes sean exactas ni cubre constantes escritas fuera de estas tablas. Los guiones no forman
-parte del repositorio.
+No prueba que las fuentes sean exactas. Los guiones no forman parte del repositorio.
+
+**Constantes escritas en el código (2026-12-22).** Barrido AST de los literales numéricos de `physics/` (comparados
+con la lista NIST) y revisión de las constantes con nombre, el catálogo de unidades, las partículas y los ceros de
+Bessel (iguales a SciPy). No se ha hallado ningún valor mal escrito. Se mantienen, a propósito, convenios
+redondeados o anteriores que difieren del valor exacto: c = 3·10⁸ y η₀ = 120π en ondas (convenio docente),
+µ₀ = 4π·10⁻⁷ en varios módulos (5·10⁻¹⁰ del CODATA), K = 8,98755·10⁹ en `dinamica.py`, anchuras de pulso
+sech = 2,62·T₀ (exacto 2,634), sech² = 1,76·T₀ (1,763) y factor de energía 0,88 (0,881). Las constantes con dos o
+menos cifras significativas (p. ej. 9,81) no entran en la comparación automática.
 
 **Gráficas doradas (2026-12-22).** El fallo de `test_snapshots_dorados_de_graficas_canonicas` se ha corregido:
 la huella usaba 17 cifras por punto y ahora usa 12 relativas a la escala de cada eje. En Linux el código de los
