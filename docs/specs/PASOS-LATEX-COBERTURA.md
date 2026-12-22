@@ -3,6 +3,8 @@
 
 Fecha de creación: 2026-11-18 (Fase 2, tanda 1). Última actualización: 2026-11-18 (tanda D1: defectos del motor y datos obligatorios). Diseño: `docs/superpowers/specs/2026-11-17-academiccore-latex-perf-polish-design.md`.
 
+> **Nota 2026-12-22 (Física).** El paso a paso que se ve en pantalla se arma además con datos, fórmulas, sustituciones y resultados en LaTeX (`physics/guia.py`, `physics/sustituciones.py`; `docs/labs/PHYSICS_LAB.md` §9.409–§9.418). Los recuentos de abajo son los de sus fechas y no se han vuelto a medir.
+
 Este fichero es la fuente de verdad del alcance de la Fase 2. Un ítem sin clasificar o sin test es un gap, no un éxito.
 
 ## 1. Modelo común

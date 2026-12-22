@@ -1491,6 +1491,8 @@ Resolución canónica sin atajos sobre el libro oficial de 141 problemas de Elec
 
 # 11. PHYSICS_LAB — cobertura específica (incorporado 2026-12-11)
 
+> **Actualización 2026-12-22** (`PHYSICS_LAB.md` §9.409–§9.418): 332 operaciones; validación externa de 114 casos coincidentes, con 283 operaciones sin caso oficial (279 sin ningún caso externo); paso a paso y LaTeX revisados en su presentación. El estado global sigue **PARCIAL** y no hay certificación.
+
 > Registro de pendientes y auditoría de trazabilidad (2026-12-16): [PHYSICS_PENDING_GAPS.md](PHYSICS_PENDING_GAPS.md) · [PHYSICS_TRACEABILITY_AUDIT.md](PHYSICS_TRACEABILITY_AUDIT.md). Documentos de auditoría; no certifican cobertura.
 
 **Estado global: PARCIAL.** PhysicsLab tiene código de física general y electromagnetismo en `src/academic_core/domain/circuits/physics/`, UI en `src/academic_core/ui/physics_lab.py`, y una base importante de semiconductores/optoelectrónica dentro de CircuitsLab. La especificación normativa está en `PHYSICS_LAB.md`. Hasta esta incorporación, PhysicsLab no tenía sección propia en este catálogo maestro: eso era una laguna de gobierno de cobertura, no prueba de ausencia de código.

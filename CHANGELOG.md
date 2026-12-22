@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-22 — PhysicsLab: repaso del motor, sellos, validación y paso a paso
+
+- **Motor:** defectos corregidos tras releer los módulos (unidades, sellos que repetían el cálculo, falsos «discrepa», lectura de enunciados); exámenes parciales pasados al motor (19 de 21; 2 quedan sin soporte); rendimiento, incluida una cuadratura anidada más rápida en MathLab.
+- **Validación:** `physics/validacion_externa.py` con 114 casos coincidentes. 283 operaciones siguen sin caso oficial (279 sin ningún caso externo).
+- **Paso a paso y LaTeX:** datos, fórmulas, sustituciones y resultados; símbolos de física, unidades, comprobación plegada y fórmulas anchas partidas.
+- **Tiempos:** el cálculo no cambia; con paso a paso la mediana sube a 1,98 ms (`PHYSICS_LAB.md` §9.418).
+- **Límites:** no se ejecutó la suite completa ni CI de GitHub; sin probar en Windows; no se declara certificación. Detalle en `docs/labs/PHYSICS_LAB.md` §9.409–§9.418.
+
 ## 2026-12-16 — Documentos maestros: resumen de pendientes (Señales, Circuitos, Física, Diseño Digital)
 
 - **Solo documentación; no se ejecutó la suite completa ni CI de GitHub.**
