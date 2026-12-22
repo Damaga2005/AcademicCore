@@ -526,6 +526,8 @@ def ejecutar_validacion_externa() -> dict[str, Any]:
                 motor = motor.get(parte) if isinstance(motor, dict) else None
             if motor is None:
                 break
+        if caso.unidad == "sí/no" and isinstance(motor, bool):
+            motor = float(motor)  # respuestas «se conserva / no se conserva»
         if not isinstance(motor, (int, float)) or isinstance(motor, bool):
             fila["estado"] = "sin_valor"
             detalle.append(fila)

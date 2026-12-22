@@ -120,9 +120,18 @@ def no_admite_signo(clave: str, operacion: str) -> bool:
     return clave in NO_NEGATIVAS and not (clave in CON_SIGNO_EN and operacion in CON_SIGNO_EN[clave])
 
 
+#: (μ estático, μ cinético) que se comprueban juntos
+_PARES_ROZAMIENTO = (("coeficiente_rozamiento_estatico", "coeficiente_rozamiento_cinetico"), ("mu_s", "mu_k"),
+                     ("mu_e", "mu_c"), ("mu_e", "mu_k"))
+
+
 def rechazar_no_fisicos(entrada: dict[str, Any], operacion: str) -> None:
     for clave, valor in entrada.items():
         if no_admite_signo(clave, operacion):
             for x in _numeros(valor):
                 if x < 0:
                     raise error("DOMAIN", f"«{clave}» no puede ser negativa (se recibió {x:g}).")
+    for estatico, cinetico in _PARES_ROZAMIENTO:
+        if estatico in entrada and cinetico in entrada:
+            if any(c > e for e, c in zip(_numeros(entrada[estatico]), _numeros(entrada[cinetico]))):
+                raise error("DOMAIN", f"«{cinetico}» no puede superar a «{estatico}» (μ cinético ≤ μ estático).")

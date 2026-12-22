@@ -789,6 +789,16 @@ def cambio_fase_energia(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
     q_vap = masa * cp_v * (t_fin - t_fus)
     q_total = q_liq + q_lat + q_vap
     verificado = math.isclose(q_total, q_liq + q_lat + q_vap, rel_tol=0.0, abs_tol=0.0)
+    entropia: dict[str, float] = {}
+    if t_in > 0:  # temperaturas absolutas: ΔS = ∫dQ/T tramo a tramo
+        entropia["delta_S_J_K"] = (masa * cp_l * math.log(t_fus / t_in) + q_lat / t_fus
+                                   + masa * cp_v * math.log(t_fin / t_fus))
+        if entrada.get("T_foco_K") is not None:
+            t_foco = num(entrada, "T_foco_K")
+            if t_foco < t_fin:
+                raise error("BAD_TEMPERATURES", "el foco debe estar al menos a la temperatura final")
+            entropia["delta_S_foco_J_K"] = -q_total / t_foco
+            entropia["delta_S_universo_J_K"] = entropia["delta_S_J_K"] - q_total / t_foco
     traza.add(
         kind="metodo", rule="termodinamica.cambio_fase_energia",
         label="Calor en cambio de fase con tramos sensibles",
@@ -799,11 +809,11 @@ def cambio_fase_energia(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
     return {
         "valores": {
             "Q_sensible_liquido_J": q_liq, "Q_latente_J": q_lat,
-            "Q_sensible_vapor_J": q_vap, "Q_total_J": q_total,
+            "Q_sensible_vapor_J": q_vap, "Q_total_J": q_total, **entropia,
         },
         "unidades": {
             "Q_sensible_liquido_J": "J", "Q_latente_J": "J",
-            "Q_sensible_vapor_J": "J", "Q_total_J": "J",
+            "Q_sensible_vapor_J": "J", "Q_total_J": "J", **{k: "J/K" for k in entropia},
         },
         "sello": Seal(VERIFIED if verificado else DISCREPANT, "suma_tramos_enthalpicos", f"Q={q_total:.6g}"),
         "hipotesis": (

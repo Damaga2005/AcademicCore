@@ -194,8 +194,8 @@ def _hay(entrada: dict[str, Any], *claves: str) -> bool:
 
 
 CARGA_QUARK = {"u": 2.0 / 3.0, "d": -1.0 / 3.0, "s": -1.0 / 3.0, "c": 2.0 / 3.0, "b": -1.0 / 3.0, "t": 2.0 / 3.0,
-               "anti_u": -2.0 / 3.0, "anti_d": 1.0 / 3.0}
-#: números cuánticos (Q, B, L_e, L_mu; los que faltan valen 0 por definición, no por defecto)
+               "anti_u": -2.0 / 3.0, "anti_d": 1.0 / 3.0, "anti_s": 1.0 / 3.0}
+#: números cuánticos (Q, B, L_e, L_mu, extrañeza S; los que faltan valen 0 por definición, no por defecto)
 CATALOGO_PARTICULAS: dict[str, dict[str, Any]] = {
     "e-": {"Q": -1.0, "L_e": 1}, "e+": {"Q": 1.0, "L_e": -1},
     "nu_e": {"Q": 0.0, "L_e": 1}, "anti_nu_e": {"Q": 0.0, "L_e": -1},
@@ -206,6 +206,10 @@ CATALOGO_PARTICULAS: dict[str, dict[str, Any]] = {
     "neutron": {"Q": 0.0, "B": 1.0, "quarks": ("u", "d", "d")},
     "pion+": {"Q": 1.0, "B": 0.0, "quarks": ("u", "anti_d")},
     "pion-": {"Q": -1.0, "B": 0.0, "quarks": ("anti_u", "d")},
+    "pion0": {"Q": 0.0, "B": 0.0},  # superposición uū/dd̄: sin un par de quarks único
+    "antiproton": {"Q": -1.0, "B": -1.0, "quarks": ("anti_u", "anti_u", "anti_d")},
+    "kaon+": {"Q": 1.0, "B": 0.0, "S": 1.0, "quarks": ("u", "anti_s")},
+    "kaon-": {"Q": -1.0, "B": 0.0, "S": -1.0, "quarks": ("anti_u", "s")},
 }
 PROCESOS_PARTICULAS = {
     "desintegracion_beta_menos": (("neutron",), ("proton", "e-", "anti_nu_e")),
@@ -462,6 +466,9 @@ def calculadora_fisica_nuclear_i_particules(entrada: dict[str, Any], traza: Trac
         balance = {q: (_suma(reactivos, q), _suma(productos, q)) for q in numeros}
         conserva = {q: math.isclose(a, b, abs_tol=1e-12) for q, (a, b) in balance.items()}
         permitida = all(conserva.values())
+        # la extrañeza se informa aparte: la interacción débil puede no conservarla
+        extraneza = (_suma(reactivos, "S"), _suma(productos, "S"))
+        conserva_s = math.isclose(*extraneza, abs_tol=1e-12)
 
         # Segundo camino: la carga de cada hadrón implicado, sumada desde sus quarks, coincide con el catálogo
         hadrones = {p for p in list(reactivos) + list(productos) if "quarks" in CATALOGO_PARTICULAS[p]}
@@ -472,7 +479,8 @@ def calculadora_fisica_nuclear_i_particules(entrada: dict[str, Any], traza: Trac
         )
         sello = Seal(VERIFIED if cargas_quarks_ok else DISCREPANT, "particulas.conservacion",
                      f"{'permitida' if permitida else 'prohibida'} por números cuánticos: "
-                     + ", ".join(f"{q} {'sí' if c else 'no'}" for q, c in conserva.items()))
+                     + ", ".join(f"{q} {'sí' if c else 'no'}" for q, c in conserva.items())
+                     + ("" if conserva_s else "; no conserva la extrañeza: solo posible por interacción débil"))
 
         traza.add(
             kind="metodo",
@@ -493,6 +501,7 @@ def calculadora_fisica_nuclear_i_particules(entrada: dict[str, Any], traza: Trac
                 "conservacion_carga_Q": conserva["Q"],
                 "conservacion_numero_barionico_B": conserva["B"],
                 "conservacion_numero_leptonico_L": conserva["L_e"] and conserva["L_mu"],
+                "conservacion_extraneza": conserva_s,
                 "conserva_carga": conserva["Q"],
                 "conserva_barionico": conserva["B"],
                 "conserva_leptonico": conserva["L_e"] and conserva["L_mu"],

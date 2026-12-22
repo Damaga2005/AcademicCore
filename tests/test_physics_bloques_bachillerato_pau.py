@@ -176,7 +176,7 @@ class TestCampGravitatori:
             },
         })
         assert res.ok is True
-        assert res.sello.verdict == "solo_numerico"
+        assert res.sello.verdict == "verificado"
         # Teorema del virial en órbita circular: 2*Ek + Ep == 0 => Em = -Ek
         Ek = res.valores["energia_cinetica_Ek_J"]
         Ep = res.valores["energia_potencial_Ep_J"]
@@ -251,7 +251,7 @@ class TestElectromagnetismoCanonico:
             },
         })
         assert res.ok is True
-        assert res.sello.verdict == "solo_numerico"
+        assert res.sello.verdict == "verificado"
         # Comprobar energía cinética = 1000 eV
         assert math.isclose(res.valores["energia_cinetica_eV"], 1000.0, rel_tol=1e-5)
         # Comprobar radio de ciclotrón R = m*v / (q*B)
@@ -369,7 +369,7 @@ class TestVibracionsOnesIOptica:
             },
         })
         assert res_lente.ok is True
-        assert res_lente.sello.verdict == "solo_numerico"
+        assert res_lente.sello.verdict == "verificado"
         assert math.isclose(res_lente.valores["distancia_imagen_s_prime_m"], 0.60, rel_tol=1e-4)
         assert math.isclose(res_lente.valores["aumento_lateral_m"], -2.0, rel_tol=1e-4)
         assert res_lente.valores["naturaleza_imagen"] == "real"

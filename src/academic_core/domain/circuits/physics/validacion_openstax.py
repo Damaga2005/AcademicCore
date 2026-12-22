@@ -263,7 +263,55 @@ EJEMPLOS: tuple[tuple[str, str, str, dict[str, Any], tuple[str, ...], tuple[tupl
     ("OS78", "2:16.2", "ona_electromagnetica_plana_relacions",
      {"E0": 1000.0, "polaritzacio": "lineal", "frequencia_Hz": 1.0e9}, ("frequencia_Hz",),
      (("B0_T", 3.33e-6, "T"),), 3e-3),
+    # 2:4.2-4.7 (segundo principio y ciclos). El motor da el calor cedido con signo (convenio IUPAC).
+    ("OS79", "2:4.2", "ciclo_carnot",
+     {"en_kelvin": True, "rendimiento": 0.60, "T_C": 300.0, "trabajo_J": 300.0}, (),
+     (("T_H_Kelvin", 750.0, "K"), ("calor_absorbido_QH_J", 500.0, "J"), ("calor_cedido_QC_J", -200.0, "J")), 1e-9),
+    ("OS80", "2:4.3", "ciclo_carnot",
+     {"en_kelvin": False, "T_H": 20.0, "T_C": 0.0, "calor_caliente_J": 30.0e3}, (),
+     (("trabajo_util_J", 2.0e3, "J"),), 3e-2),  # impreso con una cifra
+    ("OS81", "2:4.4", "cambio_fase_energia",
+     {"m_kg": 0.050, "cp_liquido_J_kgK": 2090.0, "T_inicial_K": 273.15, "T_fusion_K": 273.15,
+      "calor_latente_J_kg": 335.0e3, "cp_vapor_J_kgK": 4190.0, "T_final_K": 273.15},
+     ("cp_liquido_J_kgK", "cp_vapor_J_kgK"), (("delta_S_J_K", 61.5, "J/K"),), 5e-3),  # el libro divide por 273 K
+    ("OS82", "2:4.7", "cambio_fase_energia",
+     {"m_kg": 0.050, "cp_liquido_J_kgK": 2090.0, "T_inicial_K": 273.15, "T_fusion_K": 273.15,
+      "calor_latente_J_kg": 335.0e3, "cp_vapor_J_kgK": 4190.0, "T_final_K": 293.15, "T_foco_K": 293.15},
+     ("cp_liquido_J_kgK",),
+     # «universo» es la resta de dos cifras impresas (76,3 − 71,7) calculadas con 273 y 293 K
+     (("delta_S_J_K", 76.3, "J/K"), ("delta_S_universo_J_K", 4.6, "J/K")), 3e-2),
+    # 3:11.1-11.3 (leyes de conservación): 1 = se conserva o puede ocurrir; 0 = no.
+    ("OS83", "3:11.1(a)", "calculadora_fisica_nuclear_i_particules",
+     {"modo": "particulas", "reactivos": ["pion-", "proton"],
+      "productos": ["pion0", "neutron", "pion-", "pion+"]}, (),
+     (("conservacion_numero_barionico_B", 1.0, "sí/no"),), 1e-9),
+    ("OS84", "3:11.1(b)", "calculadora_fisica_nuclear_i_particules",
+     {"modo": "particulas", "reactivos": ["proton", "antiproton"],
+      "productos": ["proton", "proton", "antiproton"]}, (),
+     (("conservacion_numero_barionico_B", 0.0, "sí/no"),), 1e-9),
+    ("OS85", "3:11.2(a)", "calculadora_fisica_nuclear_i_particules",
+     {"modo": "particulas", "reactivos": ["neutron"],
+      "productos": ["proton", "e-", "anti_nu_e"]}, (),
+     (("conservacion_numero_leptonico_L", 1.0, "sí/no"),), 1e-9),
+    ("OS86", "3:11.2(b)", "calculadora_fisica_nuclear_i_particules",
+     {"modo": "particulas", "reactivos": ["pion-"],
+      "productos": ["mu-", "nu_mu", "anti_nu_mu"]}, (),
+     (("conservacion_numero_leptonico_L", 0.0, "sí/no"),), 1e-9),
+    ("OS87", "3:11.3(a)", "calculadora_fisica_nuclear_i_particules",
+     {"modo": "particulas", "reactivos": ["pion-", "proton"],
+      "productos": ["kaon+", "kaon-", "neutron"]}, (),
+     (("conservacion_extraneza", 1.0, "sí/no"),), 1e-9),
+    ("OS88", "3:11.3(b)", "calculadora_fisica_nuclear_i_particules",
+     {"modo": "particulas", "reactivos": ["kaon+"],
+      "productos": ["pion+", "pion0"]}, (),
+     (("conservacion_extraneza", 0.0, "sí/no"),), 1e-9),
 )
 
-#: Ejemplos del libro que el motor no resuelve tal como se enuncian (ninguno de los elegidos).
-SIN_RESOLVER: tuple[tuple[str, str], ...] = ()
+#: Ejemplos del libro que el motor no resuelve tal como se enuncian.
+SIN_RESOLVER: tuple[tuple[str, str], ...] = (
+    ("2:4.1", "cortacésped: trabajo y calor cedido desde potencia, tiempo y rendimiento; no hay operación "
+              "de máquina térmica genérica"),
+    ("2:4.9", "entropía al equilibrarse dos bloques de acero; no hay operación que la dé"),
+    ("2:16.1", "respuesta simbólica V0/R·exp(−t/RC) de la corriente de desplazamiento"),
+    ("3:11.6", "electrón de ciclotrón ultrarrelativista: el motor solo tiene el caso no relativista y lo rechaza"),
+)

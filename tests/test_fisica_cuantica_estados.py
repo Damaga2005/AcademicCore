@@ -377,7 +377,7 @@ def test_degeneracion_hidrogenoide_con_y_sin_espin():
     for n_cu, sin_espin, con_espin in [(1, 1, 2), (2, 4, 8), (3, 9, 18), (5, 25, 50)]:
         r = _calc("degeneracion_sistema_cuantico",
                   {"sistema": "hidrogenoide", "n_principal": n_cu})
-        assert r.ok and r.sello.verdict == "solo_numerico"
+        assert r.ok and r.sello.verdict == "verificado"
         assert r.valores["degeneracion"] == float(sin_espin)
         assert r.valores["degeneracion_enumerada"] == float(sin_espin)
         r2 = _calc("degeneracion_sistema_cuantico",

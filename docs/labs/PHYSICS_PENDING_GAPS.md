@@ -99,6 +99,10 @@ Pendiente:
 
 Estas correcciones están documentadas en `PHYSICS_TRACEABILITY_AUDIT.md` y en la PR #320; no se han ejecutado tests/CI en esta rama.
 
+### Estado a 2026-12-22 (PHY-GAP-04 y PHY-GAP-05)
+
+Parcial con límite (`PHYSICS_LAB.md` §9.438). PHY-GAP-04: hay corrección paso a paso sobre el desarrollo del motor; no sigue métodos con otro orden de pasos. PHY-GAP-05: 116 operaciones con segundo camino escrito por el mismo autor que el motor (no es un oráculo externo); 21 ejemplos en «solo numérico»; 231 de 332 operaciones sin caso oficial.
+
 ## 4. Orden recomendado de cierre documental
 
 1. PHY-GAP-01: fijar definitivamente el límite de datos espectroscópicos y el inventario de especies.

@@ -4528,3 +4528,28 @@ Banco de respuestas: ninguna respuesta correcta de `physics_corrector_banco.py` 
 **Trazabilidad de la interfaz.** `tools/physics_trazabilidad_ui.py` exporta el dibujo de las 332 (SVG, PDF, PNG) y las 23 gráficas (SVG, PDF, PNG, CSV, informe) y comprueba que cada archivo se abre y no está vacío; no mira su aspecto. La matriz por áreas usa `areas.py`: la asignación operación → área es nuestra, a partir del PHY-ID. Diez operaciones (experimentación, cómputo, fabricación, fotónica) no caben en las 36. Las áreas Maxwell y potenciales, Segundo principio, Ciclos y Partículas no tienen ninguna operación con caso oficial.
 
 **Bucles.** El paso a paso desarrolla las tres primeras vueltas de cada asignación de un bucle, numeradas, con un máximo de 24 pasos añadidos. Las demás vueltas, incluida la última, no se escriben.
+
+### 9.438 Segundos caminos, casos nuevos y corrección paso a paso (2026-12-22)
+
+**Segundos caminos** (`segundo_camino.py` y `segundos_*.py`). 116 operaciones vuelven a obtener magnitudes del resultado por una ruta distinta (integración o derivación numérica, raíces, balances, sumas de fasores). En los 332 ejemplos quedan 311 «verificado» y 21 «solo numérico»; antes eran 195 y 137. Límites:
+
+- «verificado» cubre las magnitudes que la comprobación recalcula, no todas las del resultado; el detalle del sello dice cuántas son;
+- los escribió quien escribió el motor: usan otro método, pero pueden compartir una mala interpretación del enunciado o una convención;
+- varios solo cubren un modo de la operación (un tipo de lente, de proceso o de geometría);
+- si no coinciden, ante el usuario el resultado queda «solo numérico» con el motivo, nunca «discrepa»: con ceros o factores de 10⁶ los métodos numéricos pierden precisión. La coincidencia exacta solo se exige en los ejemplos (puerta y pruebas);
+- las 21 restantes son sustituciones directas en una fórmula, o no tienen una ruta independiente que se haya escrito.
+
+**Fallos del motor encontrados al hacerlos, ya corregidos:**
+
+- el momento lineal en el umbral de producción se dividía por c² en vez de por c, y salía con sello «verificado»;
+- se admitía un rozamiento cinético mayor que el estático, y el bloque salía acelerando en contra;
+- el sensor de combustible recortaba el nivel a [0, 1] sin avisar;
+- la energía cinética umbral perdía precisión por cancelación.
+
+**Ampliaciones:** `ciclo_carnot` admite el rendimiento en lugar de T_H, y el trabajo o el calor por ciclo en lugar de los datos del gas; `cambio_fase_energia` da ΔS (y la del universo si se da el foco); la conservación en partículas incluye π⁰, antiprotón, kaones y la extrañeza.
+
+**Casos oficiales.** Diez ejemplos más de OpenStax (13 magnitudes): 262 de 262 coinciden en total. Cuatro ejemplos quedan declarados sin soporte (2:4.1, 2:4.9, 2:16.1 y 3:11.6). Siguen 231 de 332 operaciones sin ningún caso oficial.
+
+**Paso a paso** (`correccion_guiada.py`, botón «Paso a paso» del corrector). Lista los pasos del motor con su estado (bien, mal, arrastre, pendiente) y da una pista del siguiente en tres niveles: qué calcular, con qué fórmula y cuánto da. El orden de los pasos es el del motor; un desarrollo correcto por otro camino deja esos pasos como pendientes.
+
+**Puerta.** `physics_cert_gate.py` exige además que cada segundo camino coincida en su ejemplo y detecte cada magnitud alterada un 7 %, y que ningún ejemplo quede «solo numérico» sin estar en una lista declarada. Sigue sin ser una certificación externa.

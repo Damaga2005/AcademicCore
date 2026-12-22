@@ -29,11 +29,12 @@ def umbral_produccion_relativista(entrada: dict[str, Any], traza: Trace) -> dict
         raise error("BAD_INPUT", "masas > 0 y masa_total_productos ≥ m_proyectil + m_blanco requeridas")
     c2 = _cte("c") * _cte("c")
     ea2, eb2, ef2 = m_a * c2, m_b * c2, m_f * c2
-    e_umbral = (ef2 * ef2 - ea2 * ea2 - eb2 * eb2) / (2.0 * eb2)
-    kin_umbral = e_umbral - ea2
+    # factorizada: sin cancelación cuando Σm_f apenas supera m_a + m_b
+    kin_umbral = c2 * max(0.0, m_f - m_a - m_b) * (m_f + m_a + m_b) / (2.0 * m_b)
+    e_umbral = kin_umbral + ea2
     s_umbral = ea2 * ea2 + eb2 * eb2 + 2.0 * eb2 * e_umbral
     verificado = math.isclose(s_umbral, ef2 * ef2, rel_tol=1e-12)
-    momento = math.sqrt(max(0.0, e_umbral * e_umbral - ea2 * ea2)) / c2
+    momento = math.sqrt(max(0.0, e_umbral * e_umbral - ea2 * ea2)) / _cte("c")
     traza.add(
         kind="metodo", rule="relatividad.umbral_produccion_blanco_fijo",
         label="Umbral relativista de producción (blanco fijo)",

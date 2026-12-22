@@ -11,7 +11,7 @@ from __future__ import annotations
 import ast
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from academic_core.domain.circuits.physics import correccion_causas as causas
@@ -44,6 +44,7 @@ class LineaCorregida:
     marca: str
     comentario: str
     tramo: tuple[int, int] | None = None  # trozo de ``original`` que se señala
+    nombre: str = ""  # magnitud del motor que trata, si se reconoció
 
 
 @dataclass(frozen=True)
@@ -478,7 +479,7 @@ def corregir_texto(operacion: str, entrada: dict[str, Any], texto: str,
             corregida = LineaCorregida(corregida.original, corregida.marca, (nota + corregida.comentario).strip(),
                                        corregida.tramo)
         ctx.propios[paso["nombre"].split("#")[0]] = alumno
-        lineas.append(corregida)
+        lineas.append(replace(corregida, nombre=paso["nombre"].split("#")[0]))
     return _cerrar(lineas, referencia, resultado, vistos)
 
 

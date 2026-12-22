@@ -13,6 +13,17 @@ from typing import Any, Callable
 
 from academic_core.errors import AcademicCoreError
 from academic_core.domain.circuits.physics import comprobaciones as _sellos
+from academic_core.domain.circuits.physics import segundo_camino as _segundo
+from academic_core.domain.circuits.physics import (  # noqa: F401  (registran sus segundos caminos)
+    segundos_campos_em,
+    segundos_cuantica_materia,
+    segundos_electro,
+    segundos_fluidos_medidas,
+    segundos_mecanica,
+    segundos_ondas,
+    segundos_optica_mecanica,
+    segundos_termo,
+)
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.physics import (
     acustica_ones,
@@ -571,6 +582,7 @@ def calcular(peticion: PeticionFisica | dict[str, Any]) -> ResultadoFisica:
     veredicto_original = str(res["sello"].verdict).lower() if res.get("sello") is not None else ""
     if res.get("sello") is not None:
         res = {**res, "sello": _sellos.revisar(res["sello"], entrada_si, res.get("valores", {}))}
+        res = {**res, "sello": _segundo.aplicar(op, res["sello"], entrada_si, res.get("valores", {}))}
 
     # contrato: pares (hipótesis, estado); algunas operaciones devuelven solo el texto
     hipotesis = tuple((h, "supuesta") if isinstance(h, str) else h for h in res.get("hipotesis", ()))

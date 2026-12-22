@@ -50,10 +50,10 @@ catálogo de validación. Que una fila esté completa no dice que el área lo es
 | 9.8.1 Oscilaciones | 7 | 7 / 7 | 7 / 7 | 1 / 1 | 2 / 7 |
 | 9.8.2 Ondas mecánicas | 5 | 5 / 5 | 5 / 5 | 1 / 1 | 2 / 5 |
 | 9.8.3 Acústica | 5 | 5 / 5 | 5 / 5 | sin gráfica | 3 / 5 |
-| 9.9.1 Fundamentos de termodinámica | 6 | 6 / 6 | 6 / 6 | sin gráfica | 1 / 6 |
+| 9.9.1 Fundamentos de termodinámica | 6 | 6 / 6 | 6 / 6 | sin gráfica | 2 / 6 |
 | 9.9.2 Primer principio | 4 | 4 / 4 | 4 / 4 | 1 / 1 | 1 / 4 |
 | 9.9.3 Segundo principio | 4 | 4 / 4 | 4 / 4 | sin gráfica | 0 / 4 |
-| 9.9.4 Ciclos | 4 | 4 / 4 | 4 / 4 | sin gráfica | 0 / 4 |
+| 9.9.4 Ciclos | 4 | 4 / 4 | 4 / 4 | sin gráfica | 1 / 4 |
 | 9.9.5 Transferencia de calor | 11 | 11 / 11 | 11 / 11 | 1 / 1 | 4 / 11 |
 | 9.10.1 Estadística | 4 | 4 / 4 | 4 / 4 | 1 / 1 | 1 / 4 |
 | 9.10.2 Materia condensada | 18 | 18 / 18 | 18 / 18 | 1 / 1 | 5 / 18 |

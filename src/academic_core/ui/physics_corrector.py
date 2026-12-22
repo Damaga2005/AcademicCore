@@ -10,6 +10,7 @@ from typing import Callable
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QTextBrowser, QVBoxLayout, QWidget
 
 from academic_core.domain.circuits.physics import correccion_escrita as corrector
+from academic_core.domain.circuits.physics import correccion_guiada as guiada
 from academic_core.errors import AcademicCoreError
 from academic_core.ui import theme
 
@@ -38,6 +39,29 @@ def informe_html(correccion: corrector.CorreccionEscrita) -> str:
             f"<p><b>Veredicto: {html.escape(correccion.veredicto)}.</b> {html.escape(correccion.resumen)}</p>")
 
 
+_ESTADO = {guiada.BIEN: ("✓", "success_ink"), guiada.MAL: ("✗", "error_ink"),
+           guiada.ARRASTRE: ("~", "warning_ink"), guiada.PENDIENTE: ("·", "secondary")}
+
+
+def guia_html(guia: guiada.Guia, nivel: int) -> str:
+    """Los pasos con su estado; los pendientes no enseñan ni fórmula ni número."""
+    filas = []
+    for p in guia.pasos:
+        marca, token = _ESTADO[p.estado]
+        donde = f"línea {p.linea}" if p.linea else ""
+        filas.append(f"<tr><td style='color: {getattr(theme.live, token)}'><b>{marca}</b></td><td>{p.numero}.</td>"
+                     f"<td>{html.escape(p.nombre)}</td><td>{p.estado}</td><td>{donde}</td></tr>")
+    if guia.siguiente is not None:
+        pie = (f"<p><b>Siguiente (paso {guia.siguiente.numero}):</b> "
+               f"{html.escape(guia.siguiente.pista(nivel))}</p>")
+        if guia.siguiente.comentario and nivel >= guiada.NIVELES_DE_PISTA:  # el comentario dice el resultado
+            pie += f"<p>{html.escape(guia.siguiente.comentario)}</p>"
+    else:
+        pie = "<p><b>No queda ningún paso pendiente.</b></p>"
+    return (f"<p>{guia.hechos} de {len(guia.pasos)} pasos bien.</p>"
+            f"<table width='100%' cellspacing='0' cellpadding='4'>{''.join(filas)}</table>{pie}")
+
+
 class PanelCorrector(QWidget):
     """``peticion`` devuelve (operación, texto JSON de datos) de lo que hay elegido arriba."""
 
@@ -53,9 +77,14 @@ class PanelCorrector(QWidget):
         self.informe.setAccessibleName("Corrección de tu resolución")
         self.boton_plantilla = QPushButton("Crear plantilla")
         self.boton_corregir = QPushButton("Corregir")
+        self.boton_guia = QPushButton("Paso a paso")
+        self.boton_guia.setToolTip("Muestra el estado de cada paso y una pista del siguiente; "
+                                   "pulsa otra vez para más detalle")
+        self._pista: tuple[int, int] = (0, 0)  # (paso, nivel)
         botones = QHBoxLayout()
         botones.addWidget(self.boton_plantilla)
         botones.addWidget(self.boton_corregir)
+        botones.addWidget(self.boton_guia)
         botones.addStretch(1)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
@@ -65,6 +94,7 @@ class PanelCorrector(QWidget):
         lay.addWidget(self.informe, 2)
         self.boton_plantilla.clicked.connect(self.crear_plantilla)
         self.boton_corregir.clicked.connect(self.corregir)
+        self.boton_guia.clicked.connect(self.paso_a_paso)
 
     def crear_plantilla(self) -> None:
         def hacer(op, datos):
@@ -81,6 +111,17 @@ class PanelCorrector(QWidget):
     def corregir(self) -> None:
         self._intentar(lambda op, datos: self.informe.setHtml(
             informe_html(corrector.corregir_texto(op, datos, self.editor.toPlainText()))))
+
+    def paso_a_paso(self) -> None:
+        def hacer(op, datos):
+            guia = guiada.guiar(op, datos, self.editor.toPlainText())
+            paso = guia.siguiente.numero if guia.siguiente else 0
+            anterior, nivel = self._pista
+            nivel = min(nivel + 1, guiada.NIVELES_DE_PISTA) if paso == anterior else 1
+            self._pista = (paso, nivel)
+            self.informe.setHtml(guia_html(guia, nivel))
+
+        self._intentar(hacer)
 
     def _intentar(self, accion) -> None:
         self.informe.clear()
