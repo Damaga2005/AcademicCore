@@ -4198,6 +4198,14 @@ Valores y sellos de los ejemplos: idénticos. **Coste:** la suma del paso a paso
 - **Comprobado** con `render.js` en Chromium a 760 px: 332 páginas, 0 errores de KaTeX, 0 páginas que se
   salgan. Las 4.286 fórmulas compilan en `pdflatex`. Valores y veredictos de los 332 ejemplos, idénticos.
   Tras los arreglos se volvieron a mirar en imagen 8 operaciones, no las 332.
-- **Queda:** 7 operaciones tienen una fórmula del motor reducida por debajo del 75 % (cuesta leerla). No se
-  ha probado dentro de la ventana de la app (QtWebEngine), y el ajuste de ancho no se recalcula si se
-  redimensiona el panel.
+- Lo que quedaba aquí (7 fórmulas muy reducidas y sin probar en la app) se cierra en §9.416.
+
+### 9.416 Fórmulas anchas, fila a fila, y comprobación dentro de la app (2026-12-22)
+
+- Las tablas `aligned`/`gathered` del motor que no caben se componen fila a fila, y cada fila se parte; los
+  paréntesis elásticos pasan a fijos solo si hace falta para partir.
+- El ajuste se repite cuando cargan las fuentes de KaTeX (antes se medía sin ellas) y al cambiar el ancho.
+- **Comprobado** en el propio `VisorTrazaFisica` con QtWebEngine (Linux, sin pantalla, panel de 689 px):
+  las 4.286 vistas con fórmula de las 332 operaciones, 0 errores, 0 desbordes y ninguna fórmula por debajo
+  del 75 %. El redimensionado se probó a 800, 1500 y 1100 px de ventana en 10 operaciones.
+- **No comprobado:** en Windows ni con pantalla real; paneles mucho más estrechos pueden reducir más.

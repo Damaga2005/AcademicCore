@@ -29,19 +29,54 @@
     return derecha - izquierda;
   }
 
-  // Solo donde se pide (data-ajusta): una fórmula más ancha que el paso se parte en los «=»,
-  // sumas y productos de primer nivel (KaTeX parte líneas en modo «inline»); lo que no tiene
-  // por dónde partirse (tablas, fracciones largas) se reduce, hasta un 55 %.
-  function ajusta(el, fuente) {
-    var hueco = el.clientWidth;
-    if (!hueco || ancho(el) <= hueco) return;
-    if (fuente.indexOf("\\begin{aligned}") !== 0) {
-      katex.render("\\displaystyle " + fuente, el,
-                   Object.assign({}, opciones, { displayMode: false }));
-      el.style.lineHeight = "2.6";
+  // Filas de una tabla («aligned» o «gathered»), sin las marcas «&»; las anidadas no se parten.
+  var TABLA = /^\\begin\{(aligned|gathered)\}/;
+  function filas(fuente) {
+    var cuerpo = fuente.trim().replace(TABLA, "").replace(/\\end\{(aligned|gathered)\}$/, "");
+    var salida = [""], prof = 0;
+    var trozos = cuerpo.match(/\\begin\{|\\end\{|\\\\|\\[\s\S]|[\s\S]/g) || [];
+    for (var j = 0; j < trozos.length; j++) {
+      var t = trozos[j];
+      if (t === "\\begin{") prof++;
+      if (t === "\\end{") prof--;
+      if (prof === 0 && t === "\\\\") salida.push("");
+      else if (!(prof === 0 && t === "&")) salida[salida.length - 1] += t;
     }
-    var medido = ancho(el);
-    if (medido > hueco) el.style.fontSize = Math.max(0.5, hueco / medido) + "em";
+    return salida;
+  }
+
+  // Una expresión en modo «inline», que KaTeX sí parte en líneas; si no basta, los paréntesis
+  // elásticos (indivisibles) pasan a fijos; lo que aun así no cabe se reduce, hasta un 50 %.
+  function parte(caja, tex) {
+    var enLinea = Object.assign({}, opciones, { displayMode: false });
+    var hueco = caja.clientWidth;
+    katex.render("\\displaystyle " + tex, caja, enLinea);
+    caja.style.lineHeight = "2.6";
+    if (ancho(caja) > hueco) {
+      var fijos = tex.replace(/\\left(?![a-zA-Z])/g, "\\bigl").replace(/\\right(?![a-zA-Z])/g, "\\bigr");
+      katex.render("\\displaystyle " + fijos, caja, enLinea);
+    }
+    var medido = ancho(caja);
+    if (medido > hueco) caja.style.fontSize = Math.max(0.5, hueco / medido) + "em";
+  }
+
+  // Solo donde se pide (data-ajusta): una fórmula más ancha que el paso se parte en varias
+  // líneas; una tabla, fila a fila. Se puede repetir al cambiar el ancho.
+  function ajusta(el, fuente) {
+    el.style.fontSize = el.style.lineHeight = el.style.textAlign = "";
+    katex.render(fuente, el, opciones);
+    if (!el.clientWidth || ancho(el) <= el.clientWidth) return;
+    if (!TABLA.test(fuente.trim())) {
+      parte(el, fuente);
+      return;
+    }
+    el.textContent = "";
+    el.style.textAlign = "center";
+    filas(fuente).forEach(function (fila) {
+      var caja = document.createElement("div");
+      el.appendChild(caja);
+      parte(caja, fila);
+    });
   }
 
   var nodos = document.querySelectorAll(".tex");
@@ -69,6 +104,27 @@
       el.appendChild(aviso);
     }
   }
+  function reajusta() {
+    var propios = document.querySelectorAll('.tex[data-ajusta][data-ok="1"]');
+    for (var k = 0; k < propios.length; k++) {
+      ajusta(propios[k], propios[k].getAttribute("data-tex") || "");
+    }
+  }
+  // las fuentes de KaTeX llegan después de la primera medida y cambian los anchos
+  if (document.fonts) {
+    document.fonts.ready.then(reajusta);
+    document.fonts.addEventListener("loadingdone", reajusta);
+  }
+  // el panel se puede redimensionar (o mostrarse después de cargar): se vuelve a ajustar
+  var anchoVisto = window.innerWidth, pendiente = 0;
+  window.addEventListener("resize", function () {
+    clearTimeout(pendiente);
+    pendiente = setTimeout(function () {
+      if (window.innerWidth === anchoVisto) return;
+      anchoVisto = window.innerWidth;
+      reajusta();
+    }, 120);
+  });
   window.acoreLatex = { ok: ok, errores: errores, mensajes: mensajes, listo: true };
   document.title = "acore-latex:" + ok + ":" + errores;
 })();
