@@ -83,7 +83,21 @@ def sample_app():
     for days, route in reversed(list(enumerate(RECENT, 1))):
         at = datetime.now(timezone.utc) - timedelta(days=days, minutes=5)
         state_store.push_recent_route(route, route, at.isoformat())
+    sample_home(app)
     return app
+
+
+def sample_home(app) -> None:
+    """Lo que se habría abierto hoy: el nombre, una asignatura, un archivo y un proyecto."""
+    from academic_core.application import home
+    now = datetime.now(timezone.utc)
+    home.set_name(app, "Dani")
+    app.search_history.record_recent("asignatura", "subject:senyals-i-sistemes", "Senyals i Sistemes",
+                                     "learn/subject/summary", (now - timedelta(hours=1)).isoformat())
+    if files := app.library.files("subject:senyals-i-sistemes"):
+        app.material.record_reading(files[0].resource_id, page=3, when=(now - timedelta(minutes=12)).isoformat())
+    if projects := app.projects.all():
+        home.project_opened(app, projects[0].stable_id, now - timedelta(hours=3))
 
 
 def sample_calendar(app) -> None:

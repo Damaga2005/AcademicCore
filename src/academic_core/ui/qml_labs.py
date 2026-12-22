@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from functools import cache
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
@@ -61,6 +62,7 @@ def when(iso: str, now: datetime) -> str:
     return f"hace {days} días" if 2 <= days < 7 else text
 
 
+@cache
 def engine_index() -> tuple[dict, dict]:
     """(cifras, nombres) de lo que el motor tiene registrado. Tarda: va en otro hilo."""
     from academic_core.domain.circuits.circuits.resolutor import calculadoras

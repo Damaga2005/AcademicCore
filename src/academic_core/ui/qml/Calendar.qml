@@ -9,7 +9,7 @@ PageFlick {
     readonly property bool wide: width >= 1000
     readonly property var views: ["day", "week", "month", "list"]
 
-    Component.onCompleted: agenda.refresh()
+    Component.onCompleted: { agenda.refresh(); const tab = agenda.takeSetup(); if (tab >= 0) setup.start(tab) }
     AcToast { id: toast }
     Connections { target: agenda; function onSaid(text) { toast.show(text) } }
 

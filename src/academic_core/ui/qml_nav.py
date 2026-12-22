@@ -8,6 +8,7 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from PySide6.QtQuickWidgets import QQuickWidget
 
+from academic_core.application import home
 from academic_core.application.projects import CLOSED
 
 from . import qml_base, routes, state_store
@@ -18,6 +19,7 @@ from .qml_link import LinkBridge
 from .qml_maneuver import ManeuverBridge
 from .qml_calendar import CalendarBridge
 from .qml_errors import ErrorsBridge
+from .qml_home import HomeBridge
 from .qml_orbit import OrbitBridge
 from .qml_projects import Pictures, ProjectsBridge
 from .qml_reports import ReportPictures, ReportsBridge
@@ -201,6 +203,9 @@ class Nav(QObject):
         if key.startswith("project:"):
             self.openProject(key)
             return
+        if key.startswith("subject:"):
+            self.openSubject(key)
+            return
         if key.startswith("library:"):
             self._open_shelf(key[len("library:"):])
             return
@@ -253,6 +258,10 @@ class Nav(QObject):
             return False
         self._project_id = stable_id
         self.reloadProject()
+        try:
+            home.project_opened(self.core, stable_id)
+        except Exception:
+            pass  # como con las asignaturas: no bloquea la navegación
         self.go("projects/summary")
         return True
 
@@ -317,6 +326,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
         widget.rootContext().setContextProperty(name, bridge(widget))
     widget.rootContext().setContextProperty("labs", LabsBridge(nav.core, widget))
     widget.rootContext().setContextProperty("agenda", CalendarBridge(nav.core, widget))
+    widget.rootContext().setContextProperty("home", HomeBridge(nav, widget))
     widget.rootContext().setContextProperty("plan", PlanBridge(nav.core, widget))
     widget.rootContext().setContextProperty("sheet", CourseBridge(nav, widget))
     board = ProjectsBridge(nav, widget)

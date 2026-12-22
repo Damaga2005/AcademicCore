@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-22 — Inicio en QML (UI-2, parcial), en la rama `ui/qml-base`
+
+- Saludo con resumen de lo pendiente, «Continuar», el mes, «Próximas», aviso de errores para repasar hoy, herramientas con sus cifras y lo reciente. Todo sale de la base de datos y del motor. `application/home.py`, `ui/qml_home.py`, `ui/qml/Home.qml`. Sin migración.
+- Se apunta cuándo se abre cada proyecto, para poder seguir con él. El nombre del saludo se pone en la propia pantalla.
+- El mes del calendario dice qué días siguen el horario de otro día.
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Diferencias con la maqueta y lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «UI-2: comparación con la maqueta».
+
 ## 2026-12-22 — Biblioteca en QML (UI-5, parcial), en la rama `ui/qml-base`
 
 - Archivos por asignatura, curso y favoritos: exámenes por curso, apuntes y ejercicios por tema, prácticas y libros. Importar archivos o carpetas con propuesta que se revisa antes de guardar; buscar dentro de los PDF. `domain/library.py`, `application/library.py`, `ui/qml_library.py`, `ui/qml/Library*.qml`, migración 041 (solo añade).

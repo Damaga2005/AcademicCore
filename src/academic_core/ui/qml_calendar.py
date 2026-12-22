@@ -37,6 +37,7 @@ class CalendarBridge(DataBridge):
         super().__init__(core, parent)
         self._view, self._day, self._mini = "week", self.today(), self.today().replace(day=1)
         self._brush = -1  # tipo de día que se está pintando en el mes; -1: ninguno
+        self._setup = -1  # pestaña de «Configurar» que hay que abrir al entrar
         self._data: dict = {}
         self._ics: list = []
         self._ics_on: list[bool] = []
@@ -231,6 +232,19 @@ class CalendarBridge(DataBridge):
     def _go(self, day: date) -> None:
         self._day, self._mini = day, day.replace(day=1)
         self.refresh()
+
+    @Slot(str, str)
+    @Slot(str, str, int)
+    def prepare(self, view: str, iso: str = "", setup: int = -1) -> None:
+        """Lo que se verá al abrir la pantalla, que es quien lee los datos. Sin día: hoy."""
+        self._view, self._setup, self._brush = view, setup, -1
+        self._day = date.fromisoformat(iso) if iso else self.today()
+        self._mini = self._day.replace(day=1)
+
+    @Slot(result=int)
+    def takeSetup(self) -> int:
+        tab, self._setup = self._setup, -1
+        return tab
 
     # -- mes pequeño -------------------------------------------------------------------------
     @Property(str, notify=changed)
