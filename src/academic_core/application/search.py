@@ -109,6 +109,9 @@ class UnifiedSearchService:
             if (not subject_id or t.subject_id == subject_id) and q in norm(
                     f"{t.title} {t.description}"):
                 hits.append(UnifiedHit("task", t.stable_id, t.title, t.subject_id))
+        for p in self.planning.all_projects():
+            if (not subject_id or p.subject_id == subject_id) and q in norm(f"{p.title} {p.description}"):
+                hits.append(UnifiedHit("project", p.stable_id, p.title, p.subject_id))
         for m in self.personal.milestones():
             if (not subject_id or m.subject_id == subject_id) and q in norm(m.name):
                 hits.append(UnifiedHit("milestone", m.stable_id, m.name, m.subject_id))

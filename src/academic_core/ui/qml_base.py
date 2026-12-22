@@ -18,6 +18,7 @@ from . import theme
 QML_DIR = Path(__file__).parent / "qml"
 FONT_FILE = Path(__file__).parents[1] / "resources" / "fonts" / "InterVariable.ttf"
 _map: QQmlPropertyMap | None = None
+_tokens: theme.Tokens | None = None  # las que se ven ahora, para lo que se pinta desde Python
 
 
 @cache
@@ -30,16 +31,21 @@ def _font_family() -> str:
 def apply_theme(mode: str = "light", contrast: str = "normal",
                 vision: str = "normal") -> QQmlPropertyMap:
     """Rellena el mapa compartido; necesita QGuiApplication. Sirve para cambiar de tema."""
-    global _map
+    global _map, _tokens
     if _map is None:
         _map = QQmlPropertyMap(QGuiApplication.instance())
-    for key, value in asdict(theme.tokens_qml(mode, contrast, vision)).items():
+    _tokens = theme.tokens_qml(mode, contrast, vision)
+    for key, value in asdict(_tokens).items():
         if isinstance(value, (str, int)):
             _map.insert(key, value)
         elif key == "series":
             _map.insert(key, list(value))
     _map.insert("font", _font_family())
     return _map
+
+
+def tokens() -> theme.Tokens:
+    return _tokens or theme.tokens_qml("light")
 
 
 def install(engine: QQmlEngine, mode: str = "light", contrast: str = "normal",

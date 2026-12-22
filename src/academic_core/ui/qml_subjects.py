@@ -55,6 +55,14 @@ def activity_fields(v: dict, today: date) -> dict:
     return {"title": title, "day": day, "start": start, "end": end, "room": v["room"].strip()}
 
 
+def finish_activity(core, activity_id: str, done: bool) -> None:
+    """Una tarea del calendario o de un proyecto (su id es un número)."""
+    if activity_id.isdigit():
+        core.projects.change_task(int(activity_id), state="done" if done else "todo")
+    else:
+        core.calendar.complete(activity_id, done)
+
+
 def time_range(start: str, end: str) -> tuple[str, str]:
     start, end = forms.hour(start, "Hora"), forms.hour(end, "Hasta")
     if not end:  # una sola hora es la hora límite
@@ -499,7 +507,7 @@ class CourseBridge(DataBridge):
                 "bigDay": f"{so.WEEKDAYS[a.day.weekday()][:3].capitalize()} {so.short_day(a.day, today)}"
                           if a.day else "Sin fecha",
                 "note": " · ".join(x for x in (so.when(a.day, today) if a.day else "", a.time, a.room) if x),
-                "state": label, "tone": tone, "pending": a.pending, "canFinish": a.source == "task",
+                "state": label, "tone": tone, "pending": a.pending, "canFinish": a.source in ("task", "project_task"), "project": a.project_id,
                 "weight": f"{so.num(a.weight)} %" if a.weight is not None else "—",
                 "score": a.score.replace(".", ",") or "—"}
 
@@ -537,7 +545,7 @@ class CourseBridge(DataBridge):
 
     @Slot(str, bool)
     def finish(self, activity_id: str, done: bool) -> None:
-        self._try(lambda: self.core.calendar.complete(activity_id, done))
+        self._try(lambda: finish_activity(self.core, activity_id, done))
 
     @Slot(str, str, result=bool)
     def removeActivity(self, source: str, activity_id: str) -> bool:

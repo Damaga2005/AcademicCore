@@ -65,7 +65,8 @@ Column {
                         Item { Layout.preferredWidth: 100; implicitHeight: pill.implicitHeight; AcPill { id: pill; text: line.modelData.state; tone: line.modelData.tone } }
                         AcText { visible: root.wide; Layout.preferredWidth: 60; horizontalAlignment: Text.AlignRight; text: line.modelData.weight; color: Theme.secondary }
                         AcText { visible: root.wide; Layout.preferredWidth: 50; horizontalAlignment: Text.AlignRight; text: line.modelData.score; font.weight: Font.Bold }
-                        AcLink { Layout.preferredWidth: 20; color: Theme.tertiary; text: "×"; Accessible.name: "Eliminar " + line.modelData.title; onClicked: remove.ask(line.modelData) }
+                        AcLink { objectName: "openProject"; visible: line.modelData.project !== ""; Layout.preferredWidth: 20; text: "›"; Accessible.name: "Abrir el proyecto: " + line.modelData.title; onClicked: nav.openProject(line.modelData.project) }
+                        AcLink { visible: line.modelData.project === ""; Layout.preferredWidth: 20; color: Theme.tertiary; text: "×"; Accessible.name: "Eliminar " + line.modelData.title; onClicked: remove.ask(line.modelData) }
                     }
                 }
             }

@@ -251,7 +251,7 @@ _STATUS = {"planned": ("Pendiente", "warn"), "draft": ("Pendiente", "warn"), "ac
 @dataclass(frozen=True)
 class Activity:
     id: str
-    source: str       # task | exam | assignment | lab | project
+    source: str       # task | exam | assignment | lab | project | project_task
     family: str       # examen | entrega | tarea: el color
     label: str
     title: str
@@ -262,6 +262,7 @@ class Activity:
     weight: Decimal | None = None
     score: str = ""
     subject_id: str = ""
+    project_id: str = ""
 
     @property
     def pending(self) -> bool:
@@ -296,7 +297,14 @@ def activities(core, subject_id: str) -> list[Activity]:
                 x.stable_id, key[:-1], family, label, x.title,
                 getattr(x, "day", None) or (min(due).date() if due else None),
                 min(due).strftime("%H:%M") if due and min(due).time().hour else "", "", x.status,
-                Decimal(weight) if weight else None, getattr(x, "score", None) or "", subject_id))
+                Decimal(weight) if weight else None, getattr(x, "score", None) or "", subject_id,
+                x.stable_id if key == "projects" else ""))
+    live = {p.stable_id: p for p in found["projects"] if p.status not in ("cancelled", "archived")}
+    if live:
+        out += [Activity(str(t.id), "project_task", "tarea", "Tarea de proyecto", t.title, t.day, "", "",
+                         "hecha" if t.state == "done" else "pendiente", subject_id=subject_id,
+                         project_id=t.project_id)
+                for t in core.projects.tasks() if t.day and t.project_id in live]
     return sorted(out, key=lambda a: (not a.pending, a.day is None,
                                       (a.day.toordinal() if a.pending else -a.day.toordinal()) if a.day else 0,
                                       a.time, norm(a.title)))

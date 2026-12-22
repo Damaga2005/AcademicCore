@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-22 — Proyectos en QML (UI-14, parcial), en la rama `ui/qml-base`
+
+- Lista de proyectos y ficha con Resumen, Tareas (tablero y lista), Checklist, Archivos, Circuitos, Adjuntos y Personalizar. `ui/qml/Project*.qml`, `ui/qml_projects.py`.
+- Une el proyecto de la asignatura con los de Circuitos y Lógica digital: circuitos dibujados, historial, comparar y volver a una versión. `application/projects.py`, `domain/projects.py`, migración 038 (solo añade).
+- Las tareas de proyecto con fecha salen en el calendario y en las actividades de la asignatura; los proyectos, en el buscador; y la exportación académica los incluye (sin el contenido de los archivos).
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Diferencias con la maqueta y lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «UI-14: comparación con la maqueta».
+
 ## 2026-12-22 — Calendario en QML (UI-3, parcial), en la rama `ui/qml-base`
 
 - Pantalla `ui/qml/Calendar*.qml`: día, semana, mes y lista con clases, entregas, exámenes y tareas; alta, cambio y borrado de clases y actividades; importar de Atenea (.ics) con vista previa y exportar.

@@ -8,6 +8,8 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from PySide6.QtQuickWidgets import QQuickWidget
 
+from academic_core.application.projects import CLOSED
+
 from . import qml_base, routes, state_store
 from .qml_coverage import CoverageBridge
 from .qml_labs import LabsBridge
@@ -15,6 +17,7 @@ from .qml_link import LinkBridge
 from .qml_maneuver import ManeuverBridge
 from .qml_calendar import CalendarBridge
 from .qml_orbit import OrbitBridge
+from .qml_projects import Pictures, ProjectsBridge
 from .qml_subjects import CourseBridge, PlanBridge
 from .search import SearchDialog, kind_label
 
@@ -44,6 +47,8 @@ class Nav(QObject):
         self._subject = ""
         self._subject_id = ""
         self._term = ""
+        self._project = ""
+        self._project_id = ""
         self._history = routes.History()
         self._history.push("home")
 
@@ -79,6 +84,10 @@ class Nav(QObject):
         return self._subject_id
 
     @Property(str, notify=changed)
+    def projectId(self) -> str:
+        return self._project_id
+
+    @Property(str, notify=changed)
     def title(self) -> str:
         return routes.rail_crumbs(self._route(), self._subject)[-1][0]
 
@@ -93,14 +102,28 @@ class Nav(QObject):
         key, _label, ids = routes.rail_entry(self.current)
         if len(ids) < 2 or key == "subjects":  # la ficha lleva sus propias pestañas
             return []
+        if key == "projects":
+            return self._project_sections()
         return [{"id": i, "label": routes.rail_route(i).label, "active": i == self.current,
                  "group": routes.RAIL_GROUPS.get(i, "")}
                 for i in ids]
 
+    def _project_sections(self) -> list[dict]:
+        """«Todos» y los proyectos vivos, por su nombre corto."""
+        if self.core is None:
+            return []
+        inside = self.current != "projects"
+        out = [{"id": "projects", "label": "Todos", "active": not inside, "group": "Proyectos"}]
+        for p in self.core.projects.all():
+            if p.status not in CLOSED:
+                out.append({"id": p.stable_id, "label": self.core.projects.details(p.stable_id).short or p.title,
+                            "active": inside and p.stable_id == self._project_id, "group": ""})
+        return out
+
     @Property("QVariantList", notify=changed)
     def crumbs(self) -> list[dict]:
         return [{"text": text, "id": target or ""}
-                for text, target in routes.rail_crumbs(self._route(), self._subject)]
+                for text, target in routes.rail_crumbs(self._route(), self._subject, self._project)]
 
     @Property(bool, notify=changed)
     def canBack(self) -> bool:
@@ -112,6 +135,9 @@ class Nav(QObject):
 
     @Slot(str)
     def go(self, key: str) -> None:
+        if key.startswith("project:"):
+            self.openProject(key)
+            return
         route = routes.rail_route(key)
         if route is None or route.id == self.current:
             return
@@ -149,6 +175,25 @@ class Nav(QObject):
         self._subject, self._term = subject.name, subject.term_id
         self.changed.emit()
 
+    @Slot(str, result=bool)
+    def openProject(self, stable_id: str) -> bool:
+        if self.core is None or not any(p.stable_id == stable_id for p in self.core.projects.all()):
+            self.message.emit("Ese proyecto ya no existe")
+            return False
+        self._project_id = stable_id
+        self.reloadProject()
+        self.go("projects/summary")
+        return True
+
+    def reloadProject(self) -> None:
+        """El nombre de las migas y la columna de proyectos, tras un cambio."""
+        found = next((p for p in self.core.projects.all() if p.stable_id == self._project_id), None)
+        if found is None:
+            self._project_id = self._project = ""
+        else:
+            self._project = self.core.projects.details(found.stable_id).short or found.title
+        self.changed.emit()
+
     def follow(self, picked) -> None:
         """Lleva a lo elegido en la paleta (``SearchDialog.selection()``)."""
         if picked is None:
@@ -158,6 +203,8 @@ class Nav(QObject):
             self.go(value)
         elif kind == "command":
             value()
+        elif value.kind == "project":
+            self.openProject(value.ref)
         elif value.ref:
             self.openSubject(value.ref)
         else:
@@ -196,6 +243,9 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     widget.rootContext().setContextProperty("agenda", CalendarBridge(nav.core, widget))
     widget.rootContext().setContextProperty("plan", PlanBridge(nav.core, widget))
     widget.rootContext().setContextProperty("sheet", CourseBridge(nav, widget))
+    board = ProjectsBridge(nav, widget)
+    widget.engine().addImageProvider("project", Pictures(board))
+    widget.rootContext().setContextProperty("board", board)
     if nav.core is not None:
         nav.searchRequested.connect(lambda: open_search(nav, widget))
     widget.setSource(QUrl.fromLocalFile(str(qml_base.QML_DIR / "Shell.qml")))

@@ -135,6 +135,13 @@ class AcademicApp:
         self.plans = PlanningService(self.academic, self.personal)
         self.knowledge = KnowledgeService(self.academic, self.documents, self.records,
                                           self.course_material, self.evaluation)
+        # -- UI-14: proyectos de las asignaturas, con lo suyo de los laboratorios --
+        from academic_core.application import digital_proyectos
+        from academic_core.application.projects import ProjectService
+        from academic_core.infrastructure.project_store import ProjectWorkspaceRepository
+        self.projects = ProjectService(
+            ProjectWorkspaceRepository(self.db), self.planning, self.academic, self.svc, self.engineering,
+            digital_proyectos.servicio(self.db, self.academic), self.blobs, self.personal)
         self.unified_search = UnifiedSearchService(self.academic, self.planning,
                                                    self.course_material, self.personal,
                                                    self.fts)

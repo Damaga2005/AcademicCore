@@ -20,7 +20,7 @@ GHOST = 0.45  # ancho de una columna donde solo hay clases que ese día no se da
 class Item:
     """Algo del calendario: una clase o una actividad."""
     id: str
-    source: str     # class | task | exam | assignment | lab | project
+    source: str     # class | task | exam | assignment | lab | project | project_task
     subject_id: str
     title: str      # clase: el tipo; actividad: su título
     label: str      # Teoría, Entrega…
@@ -34,6 +34,7 @@ class Item:
     x: float = 0.0     # posición y ancho dentro del día, de 0 a 1
     width: float = 1.0
     clash: bool = False
+    project_id: str = ""
 
     @property
     def real(self) -> bool:
@@ -81,7 +82,7 @@ def items(core, first: date, last: date) -> list[Item]:
         start, _dash, end = a.time.partition("–")
         out.append(Item(a.id, a.source, a.subject_id, a.title, a.label, a.family, a.day,
                         start if end else "", end or start, a.room,
-                        state="si" if a.pending else "hecha"))
+                        project_id=a.project_id, state="si" if a.pending else "hecha"))
     return out
 
 

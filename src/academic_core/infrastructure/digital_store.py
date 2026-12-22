@@ -65,12 +65,14 @@ class DigitalProjectsRepository:
             cx.execute("UPDATE digital_projects SET name=? WHERE name=?", (new, old))
             for t in ("digital_designs", "digital_design_versions", "digital_project_items"):
                 cx.execute(f"UPDATE {t} SET project=? WHERE project=?", (new, old))
+            cx.execute("UPDATE OR REPLACE project_labs SET name=? WHERE lab='digital' AND name=?", (new, old))
 
     def delete_project(self, name) -> None:
         with self._tx() as cx:
             for t in ("digital_designs", "digital_design_versions", "digital_project_items"):
                 cx.execute(f"DELETE FROM {t} WHERE project=?", (name,))
             cx.execute("DELETE FROM digital_projects WHERE name=?", (name,))
+            cx.execute("DELETE FROM project_labs WHERE lab='digital' AND name=?", (name,))
 
     # -- diseños -------------------------------------------------------------------------
     def get_design(self, project, name) -> dict | None:

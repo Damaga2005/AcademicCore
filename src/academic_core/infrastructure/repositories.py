@@ -454,6 +454,12 @@ class PlanningRepository:
                          r["score"] if "score" in keys else None,
                          r["notes"] if "notes" in keys else "")
 
+    def all_projects(self) -> list[E.Project]:
+        cx = self.db.connect()
+        rows = cx.execute("SELECT * FROM projects ORDER BY stable_id").fetchall()
+        cx.close()
+        return [self._project(r) for r in rows]
+
     def projects_of(self, subject_id: str) -> list[E.Project]:
         cx = self.db.connect()
         rows = cx.execute("SELECT * FROM projects WHERE subject_id=?", (subject_id,)).fetchall()
@@ -463,6 +469,10 @@ class PlanningRepository:
     def delete_project(self, stable_id: str) -> None:
         cx = self.db.connect()
         cx.execute("DELETE FROM deadlines WHERE target_id=?", (stable_id,))
+        cx.execute("DELETE FROM project_details WHERE project_id=?", (stable_id,))
+        cx.execute("DELETE FROM project_tasks WHERE project_id=?", (stable_id,))
+        cx.execute("DELETE FROM project_files WHERE project_id=?", (stable_id,))
+        cx.execute("DELETE FROM project_labs WHERE project_id=?", (stable_id,))
         cx.execute("DELETE FROM projects WHERE stable_id=?", (stable_id,))
         cx.commit(); cx.close()
 
@@ -566,6 +576,20 @@ class PlanningRepository:
                          (target_id, due.isoformat(), label))
         cx.commit(); cx.close()
         return cur.lastrowid
+
+    def all_deadlines(self) -> list[E.Deadline]:
+        cx = self.db.connect()
+        rows = cx.execute("SELECT * FROM deadlines ORDER BY due").fetchall(); cx.close()
+        return [E.Deadline(r["target_id"], datetime.fromisoformat(r["due"]), r["label"]) for r in rows]
+
+    def set_deadline(self, target_id: str, due: datetime | None) -> None:
+        """The only one of that target; ``None`` removes it."""
+        cx = self.db.connect()
+        cx.execute("DELETE FROM deadlines WHERE target_id=?", (target_id,))
+        if due is not None:
+            cx.execute("INSERT INTO deadlines(target_id, due, label) VALUES (?,?,'')",
+                       (target_id, due.isoformat()))
+        cx.commit(); cx.close()
 
     def deadlines_of(self, target_id: str) -> list[E.Deadline]:
         cx = self.db.connect()

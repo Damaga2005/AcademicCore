@@ -10,6 +10,8 @@ de datos temporal con el plan de la maqueta y una asignatura rellena; no toca lo
 from __future__ import annotations
 
 import argparse
+import json
+import math
 import os
 import re
 import shutil
@@ -75,6 +77,7 @@ def sample_app():
     app.plans.set_degree_plan("240")
     sample_subject(app)
     sample_calendar(app)
+    sample_projects(app)
     for days, route in reversed(list(enumerate(RECENT, 1))):
         at = datetime.now(timezone.utc) - timedelta(days=days, minutes=5)
         state_store.push_recent_route(route, route, at.isoformat())
@@ -149,6 +152,110 @@ def sample_subject(app) -> str:
     return sid
 
 
+def sample_projects(app) -> None:
+    """Los proyectos de la maqueta (NXP), con circuitos de verdad guardados versión a versión."""
+    from academic_core.domain.circuits.circuit import Circuit
+    subjects = {s.code: s.stable_id for s in app.academic.all_subjects()}
+    today, s = date.today(), app.projects
+    rcpa = "V1 in 0 1V\nC1 in out {}\nR1 out 0 10kohm"
+    noinv = "V1 in 0 1V\nR1 n 0 1kohm\nR2 n out {}\nR3 out 0 10kohm"
+    bjt = "V1 vcc 0 12V\nR1 vcc b 47kohm\nR2 b 0 10kohm\nR3 vcc c 2.2kohm\nR4 e 0 {}"
+    wheat = "V1 a 0 10V\nR1 a b 1kohm\nR2 b 0 2kohm\nR3 a c 1.5kohm\nR4 c 0 2.5kohm\nR5 b c 500ohm"
+    report = "# Informe práctica 2 (borrador)\n\nEtapa paso alto RC: f_c = 159 Hz.\n"
+    exercise = json.dumps({"digest": "d", "correccion_digest": "c", "plantilla": "diodo", "nivel": 1,
+                           "veredicto": "mal", "puntos": "0", "total": "1", "errores": ["modelo"],
+                           "pasos_fallados": ["Ecuación del diodo"]})
+    plans = (
+        ("Práctica 2 · Filtro paso alto y amplificador", "Práctica 2 · filtro", "230920", "active", "15", "", 7,
+         "Etapa RC paso alto seguida de un amplificador no inversor ×10: diseñar, simular, montar y medir. El informe se entrega en Atenea.",
+         (("Diseño y cálculo", 1), ("Simulación", 1), ("Montaje y medidas", 0), ("Informe", 0)), "🔌", 0,
+         (("Etapa paso alto RC", (("primer diseño", rcpa.format("47nF")), ("f_c ≈ 160 Hz", rcpa.format("100nF")))),
+          ("Amplificador no inversor ×10", (("ganancia ×5", noinv.format("4kohm")), ("ganancia ×10", noinv.format("9kohm"))))),
+         (("informe", report, "Informe práctica 2 · borrador"),)),
+        ("Polarización del BJT y recta de carga del diodo", "BJT y diodo", "230910", "active", "10", "", 11,
+         "Punto de trabajo de un BJT polarizado por divisor y de un diodo con modelo exponencial; comparar con la aproximación de 0,7 V.",
+         (("Punto Q del diodo", 1), ("Punto Q del BJT", 0), ("Ganancia a 1 kHz", 0)), "💡", 1,
+         (("Polarización por divisor", (("RE = 470 Ω", bjt.format("470ohm")), ("RE = 1 kΩ", bjt.format("1kohm")))),),
+         (("ejercicio", exercise, "Ejercicio corregido · punto Q del diodo"),)),
+        ("Puente de Wheatstone con galga extensométrica", "Puente de Wheatstone", "230920", "planned", "15", "", None,
+         "Medir la deformación con una galga en un puente de Wheatstone: sensibilidad, Thévenin entre b y c y no linealidad.",
+         (("Cálculo del puente", 0), ("Simulación", 0), ("Medidas", 0), ("Informe", 0)), "📐", 2,
+         (("Puente de Wheatstone", (("primer diseño", wheat),)),), ()),
+        ("Práctica 3 SiS · reverberador", "P3 SiS", "230913", "graded", "2.5", "8.5", None,
+         "Sistema y[n] = x[n] + 0,8·y[n−50]: polos, respuesta al impulso, respuesta en frecuencia y cancelador.",
+         (("Polos y ceros", 1), ("h[n]", 1), ("H(f)", 1), ("Cancelador", 1)), "🔊", 3, (),
+         (("informe", report.replace("2", "3"), "Informe P3 (entregado)"),)))
+    with tempfile.TemporaryDirectory() as tmp:
+        for title, short, code, state, weight, score, days, text, steps, icon, color, circuits, items in plans:
+            pid = s.create(title, subjects[code], state).stable_id
+            due = (today + timedelta(days=days)).isoformat() if days else ""
+            s.update(pid, title=title, subject_id=subjects[code], state=state, short=short, description=text, due=due,
+                     weight=weight, score=score, today=today)
+            s.set_details(pid, icon=icon, color=color, members=("Daniel", "Miquel"))
+            for step, done in steps:
+                s.add_milestone(pid, step)
+                s.finish_milestone(pid, step, bool(done))
+            if circuits:
+                app.engineering.create_project(short, subjects[code])
+                s.link_lab(pid, "circuits", short)
+            for name, versions in circuits:
+                for label, netlist in versions:
+                    app.engineering.save_circuit(short, Circuit.from_netlist(netlist, name))
+                    app.engineering.snapshot_circuit(short, name, label)
+            for kind, content, name in items:
+                (Path(tmp) / "x.md").write_text(content, encoding="utf-8")
+                s.attach(pid, kind, Path(tmp) / "x.md", name)
+            if code != "230920" or state != "active":
+                continue
+            s.set_notes(pid, "C1 real medido con el LCR: 98 nF.")
+            s.add_link(pid, "https://atenea.upc.edu/")
+            for task, state_, priority, day, who in (
+                    ("Calcular fc teórica y ganancia del no inversor", "done", "alta", 0, "Daniel"),
+                    ("Medir el Bode (20 Hz – 20 kHz)", "done", "alta", 3, "Miquel"),
+                    ("Pasar las medidas a dB y superponer con la teoría", "doing", "media", 5, "Daniel"),
+                    ("Redactar la comparación teoría–medida", "todo", "alta", 6, "Daniel"),
+                    ("Repetir la medida a 5 kHz (salió ruidosa)", "todo", "baja", None, "Miquel")):
+                when = (today + timedelta(days=day)).isoformat() if day is not None else ""
+                s.change_task(s.add_task(pid, task, priority, when, who, today), state=state_)
+            s.apply_template(pid)
+            for n in range(3):
+                s.edit_check(pid, n, done=True)
+            for name, content, caption in sample_files():
+                (Path(tmp) / name).write_bytes(content)
+                n = s.add_file(pid, Path(tmp) / name)
+                s.edit_file(pid, n, caption=caption, tags=("medida",))
+
+
+def sample_files() -> list[tuple[str, bytes, str]]:
+    from PySide6.QtCore import QBuffer, QIODevice, QPoint, Qt
+    from PySide6.QtGui import QColor, QImage, QPainter, QPdfWriter, QPen
+
+    def bytes_of(write) -> bytes:
+        buffer = QBuffer()
+        buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+        write(buffer)
+        return bytes(buffer.data())
+
+    image = QImage(800, 480, QImage.Format.Format_RGB32)
+    image.fill(QColor(20, 40, 60))
+    painter = QPainter(image)
+    painter.setPen(QPen(Qt.GlobalColor.yellow, 4))
+    painter.drawPolyline([QPoint(x, 240 + int(150 * math.sin(x / 40))) for x in range(0, 800, 4)])
+    painter.end()
+
+    def pdf(buffer) -> None:
+        writer = QPdfWriter(buffer)
+        page = QPainter(writer)
+        page.drawText(1000, 1500, "Guion de la práctica 2")
+        writer.newPage()
+        page.drawText(1000, 1500, "Página 2")
+        page.end()
+    return [("guion-p2.pdf", bytes_of(pdf), "Enunciado"),
+            ("barrido.csv", b"f_Hz,H_dB\n" + b"".join(b"%d,%.2f\n" % (f, -10 / f) for f in range(20, 400, 20)), "Barrido de |H|"),
+            ("bode.py", b"import numpy as np\n\nf = np.logspace(1, 4, 200)\nH = 1 / (1 + 159 / (1j * f))\n", ""),
+            ("osciloscopio.png", bytes_of(lambda b: image.save(b, "PNG")), "Salida a 1 kHz")]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("route", help="ruta de la app, p. ej. labs")
@@ -182,6 +289,8 @@ def main() -> int:
             widget.show()
             if args.route.startswith("learn/subject/"):
                 nav.openSubject("subject:senyals-i-sistemes")
+            if args.route.startswith("projects/"):
+                nav.openProject(next(p.stable_id for p in core.projects.all() if p.title.startswith("Práctica 2")))
             nav.go(args.route)
             QTest.qWait(200)
             QThreadPool.globalInstance().waitForDone(30000)

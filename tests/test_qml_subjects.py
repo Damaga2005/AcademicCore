@@ -298,7 +298,7 @@ def _overflowing(page):
     """Lo visible que se sale por los lados de la página (los diálogos van aparte)."""
     left, _y, width, _h = _box(page)
     out = []
-    tabs = page.findChild(QObject, "subjectTabs")  # estas se desplazan de lado; se miran aparte
+    tabs = page.findChild(QObject, "subjectTabs") or page.findChild(QObject, "projectTabs")  # estas se desplazan de lado; se miran aparte
     scrolled = set(_items(tabs)) | {tabs} if tabs else set()
     for i in _items(page):
         if i not in scrolled and i.isVisible() and i.width() and i.metaObject().className().startswith(("AcText", "AcCard", "AcButton", "AcSeg", "AcPill", "CardBack")):

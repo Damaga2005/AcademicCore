@@ -255,16 +255,18 @@ PageFlick {
         function show(it) { agenda.clearFormError(); item = it; open() }
         width: Math.min(420, parent ? parent.width - 40 : 420)
         title: item.title ?? ""
-        saveText: lesson ? "Editar" : task ? (item.state === "hecha" ? "Marcar como pendiente" : "Marcar como hecha") : "Abrir asignatura"
+        saveText: lesson ? "Editar" : task ? (item.state === "hecha" ? "Marcar como pendiente" : "Marcar como hecha") : item.project ? "Abrir proyecto" : "Abrir asignatura"
         save: function() {
             if (lesson) Qt.callLater(classForm.start, agenda.classes.find(c => c.id === item.id))
             else if (task) agenda.finish(item.id, item.state !== "hecha")
+            else if (item.project) nav.openProject(item.project)
             else nav.openSubject(item.subject)
             return true
         }
         extra: Row {
             spacing: 14
             AcLink { objectName: "detailEdit"; visible: detail.task; text: "Editar"; onClicked: { detail.close(); activity.start({id: detail.item.id, title: detail.item.rawTitle, date: detail.item.date, start: detail.item.start || detail.item.end, end: detail.item.start ? detail.item.end : "", room: detail.item.room}) } }
+            AcLink { objectName: "detailFinish"; visible: detail.item.source === "project_task"; text: detail.item.state === "hecha" ? "Marcar como pendiente" : "Marcar como hecha"; onClicked: { detail.close(); agenda.finish(detail.item.id, detail.item.state !== "hecha") } }
             AcLink { objectName: "detailRemove"; visible: detail.lesson || detail.task; text: "Eliminar"; color: Theme.error_ink; onClicked: { remove.target = detail.item; detail.close(); remove.open() } }
         }
         AcText { width: parent.width; text: [detail.item.label, detail.item.date, detail.item.time, detail.item.room].filter(x => x).join(" · "); color: Theme.secondary; wrapMode: Text.WordWrap }

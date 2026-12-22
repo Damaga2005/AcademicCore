@@ -17,7 +17,7 @@ from academic_core.application.school_calendar import as_series
 from academic_core.domain.schedule import Series
 
 from .qml_labs import SERIES_OF, SERIES_OTHER
-from .qml_subjects import ACTIVITY_KINDS, DataBridge, activity_fields, day_tag
+from .qml_subjects import ACTIVITY_KINDS, DataBridge, activity_fields, day_tag, finish_activity
 
 PERIOD_NAMES = {"no_lectivo": "No lectivo", "examenes": "Exámenes", "festivo": "Festivo local",
                 "horario": "Cambio de horario"}
@@ -86,7 +86,7 @@ class CalendarBridge(DataBridge):
         is_class = i.source == "class"
         title = (name or i.title) if is_class else i.title
         return {
-            "id": i.id, "source": i.source, "title": title, "subject": i.subject_id, "subjectName": name,
+            "id": i.id, "source": i.source, "project": i.project_id, "title": title, "subject": i.subject_id, "subjectName": name,
             "label": i.label, "family": i.family, "time": time, "room": i.room, "tag": i.day_type,
             "date": full(i.day), "start": i.start, "end": i.end, "state": i.state, "clash": i.clash,
             "rawTitle": i.title,
@@ -347,7 +347,7 @@ class CalendarBridge(DataBridge):
 
     @Slot(str, bool)
     def finish(self, task_id: str, done: bool) -> None:
-        self._try(lambda: self.core.calendar.complete(task_id, done))
+        self._try(lambda: finish_activity(self.core, task_id, done))
 
     @Slot(str)
     def removeActivity(self, task_id: str) -> None:

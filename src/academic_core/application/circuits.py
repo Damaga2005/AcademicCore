@@ -1322,6 +1322,24 @@ class CircuitsService(CircuitsPersistence, CircuitsArchivos):
             ca.notes = cb.notes = ""
         return compara_circuitos(ca, cb)
 
+    def version_changes(self, project: str, circuit_name: str, a: int, b: int) -> tuple:
+        """``((op, texto), …)`` de la versión ``a`` a la ``b``; 0 es el circuito de ahora."""
+        from academic_core.domain.circuits.circuits.bloques import cambios_circuitos
+
+        def load(n: int) -> Circuit:
+            row = (self.repo.get_version(project, circuit_name, n) if n
+                   else self.repo.get_circuit_row(project, circuit_name))
+            if row is None:
+                raise ValueError(f"unknown version: {n}" if n else f"unknown circuit: {circuit_name}")
+            circuit = Circuit.from_storage(row["netlist"], circuit_name)
+            circuit.notes = row["notes"] or ""
+            return circuit
+
+        ca, cb = load(a), load(b)
+        if not ca.notes or not cb.notes:  # las versiones antiguas no guardaban las notas
+            ca.notes = cb.notes = ""
+        return cambios_circuitos(ca, cb)
+
     # -- biblioteca de bloques compartida (§7.7) -----------------------------------
     def load_biblioteca(self, project: str) -> dict:
         """La biblioteca de hojas compartida del proyecto (``{}`` si aún no tiene)."""
