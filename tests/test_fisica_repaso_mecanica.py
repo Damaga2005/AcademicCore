@@ -374,3 +374,42 @@ def test_enunciado_no_toma_decimales_por_miles():
     assert valores("carga 1.602e-19 C") == [1.602e-19]
     assert valores("un coche de 1.500 kg") == [1500.0]
     assert 3.14159 in valores("vale 3.14159")
+
+
+@pytest.mark.parametrize("entrada, clave, esperado", [
+    ({"m": "5 kg"}, "m", 5.0), ({"masa_kg": "500 g"}, "masa_kg", 0.5), ({"rho": "1000 kg/m3"}, "rho", 1000.0),
+    ({"densidad_kg_m3": "1 g/cm3"}, "densidad_kg_m3", 1000.0), ({"area_m2": "3 cm2"}, "area_m2", 3e-4),
+    ({"B_T": "0.5 T"}, "B_T", 0.5), ({"torque_N_m": "3 N*m"}, "torque_N_m", 3.0),
+    ({"f_MHz": "2 GHz"}, "f_MHz", 2000.0), ({"I_kg_m2": "4 kg*m^2"}, "I_kg_m2", 4.0),
+])
+def test_cantidades_con_unidad_se_convierten_bien(entrada, clave, esperado):
+    from academic_core.domain.circuits.physics.contrato import normalizar_entradas
+
+    assert normalizar_entradas(entrada)[clave] == pytest.approx(esperado)
+
+
+def test_una_velocidad_no_vale_como_aceleracion():
+    from academic_core.domain.circuits.physics.contrato import normalizar_entradas
+
+    with pytest.raises(Exception, match="BAD_INPUT"):
+        normalizar_entradas({"a_m_s2": "9.8 m/s"})
+
+
+def test_sellos_de_metrologia_no_fallan_por_cancelacion():
+    for r in (calcular({"operacion": "estadistica_experimental", "entrada": {"muestras": [1000000.1, 1000000.2, 1000000.35]}}),
+              calcular({"operacion": "regresion_experimental", "entrada": {
+                  "x_datos": [1, 2, 3, 4], "y_datos": [1e6, 2e6, 3e6, 4e6 + 1e-3], "x_evaluacion": 1}}),
+              calcular({"operacion": "calibracion_instrumento", "entrada": {
+                  "referencias": [1e9, 2e9], "lecturas": [1e9 + 0.001, 2e9 + 0.002], "tolerancia_maxima": 1}})):
+        assert r.sello.verdict == "verificado", r.sello
+
+
+def test_kilogramo_es_la_base_y_el_sufijo_compuesto_no_se_ignora():
+    from academic_core.domain.circuits.physics.contrato import normalizar_entradas
+    from academic_core.domain.circuits.physics.unidades import convertir
+
+    assert convertir(1, "kg*m/s2", "N") == pytest.approx(1.0)
+    with pytest.raises(Exception, match="BAD_INPUT"):
+        normalizar_entradas({"velocidad_m_s": "5 s"})
+    assert normalizar_entradas({"altura_H_m": "20 cm", "particula_F_N": "2 kN"}) == pytest.approx(
+        {"altura_H_m": 0.2, "particula_F_N": 2000.0})

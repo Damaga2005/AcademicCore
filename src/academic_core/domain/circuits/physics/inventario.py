@@ -1059,6 +1059,7 @@ SIMBOLOS_PHY: dict[str, tuple[str, str]] = {
     "unidades.parse_unidad": ("src/academic_core/domain/circuits/physics/unidades.py", "PHY-CORE-002"),
     "unidades.unidad_base_de_dimension": ("src/academic_core/domain/circuits/physics/unidades.py", "PHY-CORE-002"),
     "unidades.unidad_esperada_de_clave": ("src/academic_core/domain/circuits/physics/unidades.py", "PHY-CORE-002"),
+    "unidades.unidades_posibles_de_clave": ("src/academic_core/domain/circuits/physics/unidades.py", "PHY-CORE-002"),
 }
 
 

@@ -34,7 +34,7 @@ from academic_core.domain.circuits.physics.unidades import (
     convertir as _convertir_unidad,
     parse_unidad as _parse_unidad,
     unidad_base_de_dimension,
-    unidad_esperada_de_clave,
+    unidades_posibles_de_clave,
 )
 
 CONTRACT_VERSION = "1.0"
@@ -85,15 +85,16 @@ def _cantidad_a_numero(valor_raw: Any, unidad: str | None, clave: str) -> float:
         raise error("BAD_INPUT", f"«{clave}» debe ser finito, llegó {valor_raw!r}")
     if not unidad:
         return valor
-    destino = unidad_esperada_de_clave(clave)
-    if destino is not None:
+    destinos = unidades_posibles_de_clave(clave)
+    for destino in destinos:
         convertido = _convertir_unidad(valor, unidad, destino)
-        if convertido is None:
-            raise error(
-                "BAD_INPUT",
-                f"dimensión incompatible para «{clave}»: «{unidad}» no es «{destino}»",
-            )
-        return convertido
+        if convertido is not None:
+            return convertido
+    if destinos:
+        raise error(
+            "BAD_INPUT",
+            f"dimensión incompatible para «{clave}»: «{unidad}» no es «{destinos[0]}»",
+        )
     en_si = _a_si(valor, unidad)
     if en_si is None:
         raise error("BAD_INPUT", f"unidad no reconocida para «{clave}»: {unidad!r}")
