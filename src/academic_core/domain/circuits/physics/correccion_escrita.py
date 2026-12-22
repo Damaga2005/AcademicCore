@@ -9,11 +9,14 @@ from __future__ import annotations
 
 import ast
 import math
+import re
 from dataclasses import dataclass
 from typing import Any
 
 from academic_core.domain.circuits.physics import correccion_causas as causas
+from academic_core.domain.circuits.physics import correccion_formato as formato
 from academic_core.domain.circuits.physics import correccion_lectura as lectura
+from academic_core.domain.circuits.physics import correccion_resultados as resultados_
 from academic_core.domain.circuits.physics import correccion_sustitucion as sustitucion
 from academic_core.domain.circuits.physics import correccion_unidades as unidades
 from academic_core.domain.circuits.physics import simbolos_nombres as simbolos
@@ -24,6 +27,8 @@ from academic_core.domain.circuits.physics.evaluacion_expresiones import evaluar
 
 #: líneas como mucho en una resolución
 MAX_LINEAS = 60
+#: renglones como mucho de una plantilla
+MAX_PLANTILLA = 30
 #: diferencia relativa que se atribuye a redondeo
 REDONDEO = 0.02
 
@@ -75,6 +80,18 @@ def _buscar_nombre(escrito: str, candidatos: list[str]) -> list[str]:
         if hallados:
             return hallados
     return []
+
+
+def _referencia_completa(operacion: str, entrada: dict[str, Any], resultado) -> list[dict[str, Any]]:
+    """Los pasos del motor y, además, cada resultado que no salga de un paso con ese nombre."""
+    pasos = _referencia(operacion, entrada)
+    nombres = {p["nombre"].split("#")[0] for p in pasos}
+    sueltas = resultados_.aplanar(resultado.valores, resultado.unidades)
+    for nombre, valor, unidad in sueltas + resultados_.extremos(resultado.valores, resultado.unidades):
+        if nombre not in nombres:
+            pasos.append({"nombre": nombre, "valor": valor, "expresion": repr(valor), "antes": {}, "ambito": {},
+                          "comprueba": False, "suelto": True, "unidad": unidad})
+    return pasos
 
 
 def _senalar(original: str, trozos: tuple[str, ...]) -> tuple[int, int] | None:
@@ -138,7 +155,14 @@ class _Contexto:
         if not partes:
             return None
         variables, valores = self.variables(partes, con_propios)
-        return _valor_escrito(expresion, variables, valores)
+        valor = _valor_escrito(expresion, variables, valores)
+        if valor is None:  # puede que lleve unidades dentro de la cuenta
+            conocidos = {**self.internos, **self.propios}
+            limpia = formato.sin_unidades(expresion, lambda t: bool(
+                _buscar_nombre(lectura.normalizar_nombre(t), list(conocidos))) and t not in ("K", "m", "s"))
+            if limpia != expresion:
+                return self.evaluar_texto(limpia, con_propios)
+        return valor
 
     def confirmador(self, expresion: str, ambito: dict[str, Any]):
         """¿Una fórmula dada es la que escribió? Se comparan cambiando los datos que él nombra."""
@@ -211,7 +235,7 @@ def _explicar(ctx: _Contexto, paso: dict[str, Any], leida: lectura.LineaLeida, a
     """Una línea cuyo número no coincide: por qué."""
     esperado = paso["valor"]
     correcto = f"Sale {_numero(esperado)}."
-    formula = f" Fórmula: {causas.formula_legible(paso['expresion'])}."
+    formula = "" if "suelto" in paso else f" Fórmula: {causas.formula_legible(paso['expresion'])}."
 
     def cuadra(x: float) -> bool:
         return _cuadra(x, alumno, 2e-3)
@@ -307,18 +331,34 @@ def _dato(ctx: _Contexto, leida: lectura.LineaLeida, alumno: float, tol: float) 
                           "No sé a qué magnitud de este problema corresponde." + pista)
 
 
+def _desplegar(escritas: list[str], por_nombre: dict[str, Any]) -> list[tuple[str, str]]:
+    """«v = (1, 2, 3)» se corrige componente a componente si el problema tiene v_x, v_y, v_z."""
+    salida = []
+    for escrita in escritas:
+        m = re.fullmatch(r"\s*([^=]+?)\s*=\s*[(\[]([^()\[\]]+)[)\]]\s*([^\d()\[\]=]*)", escrita)
+        partes = [p.strip() for p in re.split(r";|,\s+|,(?=[-+])", m[2])] if m else []
+        if len(partes) > 1:
+            sufijos = "xyz" if len(partes) == 3 else [str(i) for i in range(1, len(partes) + 1)]
+            nombres = [f"{m[1]}_{x}" for x in sufijos]
+            if all(_buscar_nombre(lectura.normalizar_nombre(n), list(por_nombre)) for n in nombres):
+                salida += [(f"{n} = {p} {m[3]}".strip(),) * 2 for n, p in zip(nombres, partes)]
+                continue
+        salida.append((escrita, escrita))
+    return salida
+
+
 def corregir_texto(operacion: str, entrada: dict[str, Any], texto: str,
                    tolerancia_relativa: float = 1e-3) -> CorreccionEscrita:
     tol = float(tolerancia_relativa)
     if not 0.0 < tol < 1.0:
         raise error("BAD_INPUT", "la tolerancia relativa debe estar entre 0 y 1")
-    escritas = [li for li in str(texto).splitlines() if li.strip()]
+    escritas = formato.renglones(texto)
     if not escritas:
         raise error("BAD_INPUT", "no hay nada escrito que corregir")
     if len(escritas) > MAX_LINEAS:
         raise error("BAD_INPUT", f"como mucho {MAX_LINEAS} líneas")
     resultado = calcular({"operacion": operacion, "entrada": entrada})
-    referencia = _referencia(operacion, entrada)
+    referencia = _referencia_completa(operacion, entrada, resultado)
     ctx = _Contexto(referencia, dict(resultado.entrada))
     por_nombre: dict[str, list[dict[str, Any]]] = {}
     for p in referencia:
@@ -326,9 +366,9 @@ def corregir_texto(operacion: str, entrada: dict[str, Any], texto: str,
     pedidos = [float(v) for v in resultado.valores.values()
                if isinstance(v, (int, float)) and not isinstance(v, bool)]
     lineas: list[LineaCorregida] = []
-    vistos: list[float] = []
-    for escrita in escritas:
-        leida = lectura.leer_linea(escrita)
+    vistos: list[tuple[str, float]] = []
+    for escrita, componente in _desplegar(escritas, por_nombre):
+        leida = lectura.leer_linea(componente)
         if leida is None:
             lineas.append(LineaCorregida(escrita.strip(), SIN_EVALUAR,
                                          "No la evalúo: escribe una igualdad «magnitud = … = número»."))
@@ -347,13 +387,14 @@ def corregir_texto(operacion: str, entrada: dict[str, Any], texto: str,
         pasos = [p for c in candidatos for p in por_nombre[c]]
         pasos = [p for p in pasos if p["valor"] != 0.0 or alumno == 0.0] or pasos  # un 0 opcional
         nombre = pasos[-1]["nombre"].split("#")[0]
-        esperada = unidades.unidad_de(nombre, pasos[-1]["valor"], resultado.valores, resultado.unidades)
+        esperada = (pasos[-1]["unidad"] if "suelto" in pasos[-1] and pasos[-1]["unidad"] else
+                    unidades.unidad_de(nombre, pasos[-1]["valor"], resultado.valores, resultado.unidades))
         escrito = alumno
         convertido = unidades.convertir(alumno, leida.unidad, esperada, nombre)
         alumno = escrito if convertido is None else convertido
         exactos = [p for p in pasos if _cuadra(alumno, p["valor"], REDONDEO)]
         paso = (exactos or pasos)[-1]
-        vistos.append(paso["valor"])
+        vistos.append((nombre, paso["valor"]))
         nota = ""
         if len(candidatos) > 1:
             nota = f"La leo como {simbolos.texto(nombre)}. "
@@ -374,21 +415,31 @@ def corregir_texto(operacion: str, entrada: dict[str, Any], texto: str,
                                        corregida.tramo)
         ctx.propios[paso["nombre"].split("#")[0]] = alumno
         lineas.append(corregida)
-    return _cerrar(lineas, referencia, resultado.valores, vistos)
+    return _cerrar(lineas, referencia, resultado, vistos)
 
 
-def _cerrar(lineas: list[LineaCorregida], referencia: list[dict[str, Any]], valores: dict[str, Any],
-            vistos: list[float]) -> CorreccionEscrita:
-    pedidos = [abs(float(v)) for v in valores.values() if isinstance(v, (int, float)) and not isinstance(v, bool)]
-    cubiertos = [abs(v) for v in vistos]
-    faltan: list[str] = []
-    for p in referencia:
-        v = abs(p["valor"])
-        if (p["comprueba"] or v == 0.0 or not any(_cuadra(v, x, 1e-9) for x in pedidos)
-                or any(_cuadra(v, x, 1e-9) for x in cubiertos)):
-            continue
-        cubiertos.append(v)
-        faltan.append(simbolos.texto(p["nombre"].split("#")[0]))
+def _por_presentar(referencia: list[dict[str, Any]], resultado) -> list[tuple[str, str, float]]:
+    """(nombre que se enseña, nombre del resultado, valor) de lo que pide el problema."""
+    sueltas = resultados_.aplanar(resultado.valores, resultado.unidades)
+    usados: set[str] = set()
+    salida = []
+    elegidas = (resultados_.pedidas(sueltas, resultado.entrada)
+                or resultados_.extremos(resultado.valores, resultado.unidades)
+                or sueltas)  # si todo es cero, se piden los ceros
+    for clave, valor, _ in elegidas:
+        iguales = [p["nombre"].split("#")[0] for p in referencia
+                   if not p["comprueba"] and "suelto" not in p and _cuadra(p["valor"], valor, 1e-9)]
+        libres = [n for n in iguales if n not in usados]
+        nombre = clave if clave in libres or not libres else libres[0]
+        usados.add(nombre)
+        salida.append((nombre, clave, valor))
+    return salida
+
+
+def _cerrar(lineas: list[LineaCorregida], referencia: list[dict[str, Any]], resultado,
+            vistos: list[tuple[str, float]]) -> CorreccionEscrita:
+    faltan = [simbolos.texto(nombre) for nombre, clave, valor in _por_presentar(referencia, resultado)
+              if not any(n in (nombre, clave) or _cuadra(abs(v), abs(valor), 1e-9) for n, v in vistos)]
     cuenta = {m: sum(li.marca == m for li in lineas) for m in (BIEN, MAL, ARRASTRE, SIN_EVALUAR)}
     primer = next((n for n, li in enumerate(lineas, 1) if li.marca == MAL), None)
     if not cuenta[BIEN] + cuenta[MAL] + cuenta[ARRASTRE]:
@@ -411,5 +462,13 @@ def _cerrar(lineas: list[LineaCorregida], referencia: list[dict[str, Any]], valo
 def plantilla_texto(operacion: str, entrada: dict[str, Any]) -> str:
     """Una línea «magnitud = » por cada cosa que pide el problema, para rellenarla."""
     resultado = calcular({"operacion": operacion, "entrada": entrada})
-    referencia = _referencia(operacion, entrada)
-    return "\n".join(f"{nombre} = " for nombre in _cerrar([], referencia, resultado.valores, []).faltan)
+    referencia = _referencia_completa(operacion, entrada, resultado)
+    nombres = [simbolos.texto(n) for n, _, _ in _por_presentar(referencia, resultado)]
+    return "\n".join(f"{n} = " for n in nombres[:MAX_PLANTILLA])
+
+
+def valor_de_plantilla(operacion: str, entrada: dict[str, Any], nombre: str) -> float | None:
+    """El valor del motor para un nombre de la plantilla (para medir el corrector)."""
+    resultado = calcular({"operacion": operacion, "entrada": entrada})
+    referencia = _referencia_completa(operacion, entrada, resultado)
+    return next((v for n, _, v in _por_presentar(referencia, resultado) if simbolos.texto(n) == nombre), None)

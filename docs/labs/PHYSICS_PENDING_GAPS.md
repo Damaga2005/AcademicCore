@@ -70,7 +70,7 @@ El primer corte de visualización ya existe (DCL editable, campo 3D, animación 
 El corrector actualizado clasifica resultados numéricos, unidades, dimensiones, tolerancias y referencias inválidas. No debe presentarse como corrector integral de razonamiento.
 
 Pendiente:
-- Entender prosa, hipótesis físicas y métodos alternativos: las igualdades escritas ya se corrigen (§9.420–§9.421).
+- Entender prosa, hipótesis físicas y métodos alternativos: las igualdades escritas ya se corrigen (§9.420–§9.423).
 - Detectar errores algebraicos intermedios, hipótesis físicas incorrectas y errores conceptuales cuando la respuesta contiene desarrollo.
 - Explicar propagación causal del primer error a los pasos posteriores, conservando el grado de certeza.
 - Separar errores de planteamiento, modelo, método numérico, unidades, redondeo e incertidumbre.

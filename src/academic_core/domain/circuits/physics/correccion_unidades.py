@@ -34,6 +34,8 @@ def unidad_de(nombre: str, valor: float, valores: dict[str, Any], declaradas: di
                and not isinstance(v, bool) and math.isclose(v, valor, rel_tol=1e-9)]
     for clave in sorted(iguales, key=lambda k: k != nombre):
         return declaradas[clave]
+    if nombre in valores:
+        return ""  # es un resultado sin unidad declarada: «fraccion_L» no son litros
     return unidades.unidad_esperada_de_clave(nombre) or ""
 
 

@@ -1104,6 +1104,8 @@ _SIMBOLOS_PRESENTACION_Y_SELLOS = {
     "correccion_lectura": "LARGO_MAXIMO LineaLeida normalizar_nombre piezas a_python leer_linea",
     "correccion_causas": "MAX_CAMBIOS MAX_PARES Causa formula_legible dos_errores por_dato buscar",
     "correccion_sustitucion": "numero_mal_puesto",
+    "correccion_formato": "canonica renglones sin_unidades",
+    "correccion_resultados": "MAX_COMPONENTES aplanar extremos pedidas",
     "esquemas": "ESQUEMAS esquema",
     "esquemas_lienzo": "ANCHO ALTO NEGRO Esquema Lienzo Ejes numero con_prefijo",
     "esquemas_mecanica": "cuna rodadura plano_dinamica colision_1d colision_sistemas choque_muelle parabola atwood viga escalera equilibrio newton circular",
@@ -1111,7 +1113,7 @@ _SIMBOLOS_PRESENTACION_Y_SELLOS = {
     "esquemas_circuitos": "bateria maxima_potencia resistencias condensadores kirchhoff rc rl",
     "esquemas_termo_campos": "carnot_ts otto proceso pared potencial_cargas multipolos hidrogenoide pozo_infinito",
     "correccion_unidades": "normalizar leer unidad_de convertir",
-    "correccion_escrita": "MAX_LINEAS REDONDEO BIEN LineaCorregida CorreccionEscrita corregir_texto plantilla_texto",
+    "correccion_escrita": "MAX_LINEAS MAX_PLANTILLA REDONDEO BIEN LineaCorregida CorreccionEscrita corregir_texto plantilla_texto valor_de_plantilla",
 }
 SIMBOLOS_PHY.update({
     f"{modulo}.{nombre}": (f"src/academic_core/domain/circuits/physics/{modulo}.py", "PHY-CORE-003")

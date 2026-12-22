@@ -11,6 +11,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
+from academic_core.domain.circuits.physics import correccion_formato as formato
 from academic_core.domain.circuits.physics import correccion_unidades as unidades
 
 #: caracteres de una línea como mucho (también lo que admite el evaluador)
@@ -133,7 +134,7 @@ def leer_linea(linea: str) -> LineaLeida | None:
     original = linea.strip()
     if not original or len(original) > LARGO_MAXIMO:
         return None
-    partes = [p.strip() for p in _limpiar(original).split("=")]
+    partes = [p.strip() for p in _limpiar(formato.canonica(original)).split("=")]
     if len(partes) < 2 or not partes[0] or not partes[-1]:
         return None
     nombre = normalizar_nombre(partes[0])

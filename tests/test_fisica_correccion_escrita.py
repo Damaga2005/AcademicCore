@@ -114,3 +114,49 @@ def test_un_paso_que_no_es_una_expresion_no_rompe_el_corrector():
     from academic_core.domain.circuits.physics import correccion_causas as K
 
     assert K.buscar("a = b", {}, [], 1.0, lambda x: False) == []
+
+
+@pytest.mark.parametrize("escrito", [
+    "Por tanto, eta = 0,5", "⇒ eta = 0.5", "b) eta = 0,5", "eta = 0,5   (usando la definición de rendimiento)",
+    "eta: 0,5", "eta\n= 0,5", "eta = 5·10⁻¹", r"$\eta = 1 - \frac{T_C}{T_H} = 0{,}5$", "**eta = 0,5**",
+    "QH = 3.457,9 J", "QH = 1 mol · 8,314 J/(mol·K) · 600 K · ln 2 = 3457,9 J",
+])
+def test_las_formas_corrientes_de_escribir_se_entienden(escrito):
+    assert [li.marca for li in _corrige(escrito).lineas] == [C.BIEN]
+
+
+@pytest.mark.parametrize("escrito", [
+    "Por tanto, eta = 0,7", "eta: 0,7", "eta\n= 0,7", r"$\eta = 1 - \frac{T_H}{T_C}$", "QH = 3.457,9 kJ",
+])
+def test_entender_mas_formas_no_es_perdonar_mas(escrito):
+    assert _corrige(escrito).lineas[0].marca == C.MAL
+
+
+def test_dos_igualdades_en_un_renglon():
+    assert [li.marca for li in _corrige("eta = 0,5; QC = -1728,9 J").lineas] == [C.BIEN, C.BIEN]
+
+
+def test_el_texto_que_se_muestra_es_el_del_alumno():
+    assert _corrige("Por tanto, eta = 0,5").lineas[0].original == "Por tanto, eta = 0,5"
+
+
+def test_en_la_sustitucion_se_culpa_al_dato_cambiado_y_no_al_uno():
+    comentario = _corrige("QH = n R TH ln 2 = 1*8.314*300*0.693 = 1729 J").lineas[0].comentario
+    assert "300 donde va TH" in comentario and "es TC" in comentario
+
+
+def test_un_vector_se_corrige_componente_a_componente():
+    r = _corrige("fuerza_resultante = (8, 5, 0) N", "leyes_newton")
+    assert [li.marca for li in r.lineas] == [C.BIEN] * 3
+    mal = _corrige("fuerza_resultante = (8, -5, 0) N", "leyes_newton")
+    assert [li.marca for li in mal.lineas] == [C.BIEN, C.MAL, C.BIEN] and "signo" in mal.lineas[1].comentario
+
+
+@pytest.mark.parametrize("op", ["leyes_newton", "navier_stokes_canal_2d", "propiedades_saturacion_agua",
+                                "simulacion_calor_2d_explicita", "verificacion_contorno_interfaz"])
+def test_los_resultados_que_no_son_un_numero_suelto_tambien_tienen_plantilla(op):
+    plantilla = C.plantilla_texto(op, copy.deepcopy(MUESTRAS[op])).splitlines()
+    assert plantilla
+    nombre = plantilla[0][:-3]
+    valor = C.valor_de_plantilla(op, copy.deepcopy(MUESTRAS[op]), nombre)
+    assert _corrige(f"{nombre} = {valor:.12g}", op).lineas[0].marca == C.BIEN
