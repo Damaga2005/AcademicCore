@@ -191,6 +191,7 @@ NEW_ROUTES: tuple[Route, ...] = (
     Route("projects/circuits", "projects", "Circuitos", "project_circuits", section=False),
     Route("projects/items", "projects", "Adjuntos", "project_items", section=False),
     Route("projects/edit", "projects", "Personalizar", "project_edit", section=False),
+    Route("errors", "practice", "Cuaderno de errores", "errors"),
     Route("reports", "reports", "Informes y exportación", "reports", section=False),
     Route("learn/subject/guide", "learn", "Guía docente", "guide", needs_subject=True),
     Route("engineering/transform", "labs", "Transformar", "transform"),
@@ -228,7 +229,7 @@ RAIL: tuple[tuple[str, str, tuple[str, ...]], ...] = (
                                  "learn/subject/planning", "learn/subject/guide")),
     ("library", "Biblioteca", ("learn/library", "learn/documents")),
     ("practice", "Practicar", ("practice/exercises", "practice/sessions", "practice/plan",
-                               "learn/mastery")),
+                               "errors", "learn/mastery")),
     ("labs", "Laboratorios", ("labs", "learn/math", "learn/physics", "engineering/digital-logic",
                               "engineering/signals", "engineering/aerospace",
                               "engineering/circuits", "engineering/transform",
@@ -258,7 +259,7 @@ def rail_route(key: str) -> Route | None:
 
 def rail_goto() -> list[tuple[str, str]]:
     """``(etiqueta, ruta)`` del grupo «Ir a» de la paleta, agrupado como la barra lateral."""
-    out = []
+    out = [("Repasar los errores de hoy", "errors")]
     for _key, label, ids in RAIL:
         for route_id in ids:
             name = rail_route(route_id).label

@@ -217,7 +217,7 @@ Tokens de la maqueta (de su CSS) que la base QML tiene que reproducir: fondo `#F
 | UI-23 | Gráficas en QML | Todas las de la maqueta (forma de onda con cursores, Bode, Nyquist, lugar de raíces, órbitas, cronogramas, espectros, 3D) con Qt Graphs o dibujadas con `Shape`/`Canvas`; mismas funciones que `ui/plot.py` (cursores, medidas, zoom) | Hecho, dibujado con `Canvas`: forma de onda con cursores, Bode, Nyquist, lugar de raíces y órbitas (`AcPlot`), cronogramas (`AcTiming`), espectros (tallos en `AcPlot` y `AcSpectrogram`) y 3D (`AcScene3D`); zoom, pan, lectura, exportar y tabla de datos (T) en `AcPlot`; `tests/test_qml_charts.py`, `tests/test_qml_plot.py`. La geometría sale de `layout_plot`, `layout_waveform` y `PlotView3D.geometria`, compartidas con la app de widgets. Esquemas y diagramas de puertas o estados no son gráficas (UI-24 y pantallas). Probadas en ventana real (Windows, Direct3D 11) y comparadas a ojo con la maqueta: rejilla, ejes, órbita y cronograma ajustados. Como en la maqueta: leyenda bajo la gráfica (con la muestra del trazo), coma decimal de la región y unidad en cada marca si el eje la declara, y entradas y salidas del cronograma en dos colores con su rótulo (la pantalla indica cuáles son las entradas, `inputs`). La comparación por capturas se hace con cada pantalla; las usa Aeroespacial (UI-13) |
 | UI-24 | Editor de esquemas en QML | El editor de Circuitos (dibujar, mover, cables, nombres de nodo, pulsar un nodo o componente) en QML; hasta entonces sigue el de widgets | Falta |
 | UI-25 | Informes a PDF | Decidir cómo se genera el PDF paginado del informe sin navegador (p. ej. `QPdfWriter`/`QPainter` con la maquetación hecha en el dominio) y que la vista previa QML y el PDF salgan iguales; comprobarlo con las pruebas de PDF de la maqueta (índice, números de página, cortes) | Decisión abierta |
-| UI-26 | Pruebas | Pruebas de cada pantalla (pytest-qt / Qt Quick Test) y comparación de capturas con la maqueta (ver «Fidelidad medible») | Parcial: `tools/ui_compara.py <ruta> <ruta de la maqueta>` deja juntas las dos capturas (1440×900 y 800×900, claro) para mirarlas; no decide si son iguales. Usada con UI-7, UI-4, UI-3 (la semana), UI-14 (la lista y Circuitos) y UI-15 (el informe) |
+| UI-26 | Pruebas | Pruebas de cada pantalla (pytest-qt / Qt Quick Test) y comparación de capturas con la maqueta (ver «Fidelidad medible») | Parcial: `tools/ui_compara.py <ruta> <ruta de la maqueta>` deja juntas las dos capturas (1440×900 y 800×900, claro) para mirarlas; no decide si son iguales. Usada con UI-7, UI-4, UI-3 (la semana), UI-14 (la lista y Circuitos), UI-15 (el informe) y UI-16 |
 | UI-27 | Accesibilidad y teclado | Orden de foco, atajos (Ctrl+K, Esc, flechas), nombres accesibles, contraste en claro y oscuro, escalado de Windows (100 %–200 %) | Falta |
 | UI-28 | Instalador | Incluir los módulos de Qt Quick, los ficheros QML y las fuentes en el `.spec` de PyInstaller y el instalador NSIS; medir tamaño y tiempo de arranque antes y después | Falta |
 
@@ -242,12 +242,12 @@ Estados: **Falta** (no hay pantalla), **Parcial** (hay pantalla pero falta parte
 | UI-13 | Aeroespacial: órbitas, maniobras y lanzamiento, cobertura y visibilidad, balance de enlace (`aerospace`, `aerospace/…`) | `ui/aerospace.py` (app de widgets): solo órbitas. QML: las cuatro subpantallas (`Aero.qml` y `qml_orbit/maneuver/coverage/link.py` sobre el motor, con Ω y ω, bielíptica, antenas de plato, cascada de Friis, enlace ascendente, descendente y transparente; `tests/test_qml_orbit.py`) | Parcial | El marco QML aún no sustituye a la app actual; no comparado píxel a píxel con la maqueta | AE- |
 | UI-14 | Proyectos: lista por estado; ficha con resumen, circuitos, adjuntos, tareas (lista y kanban), checklist, banco de archivos con vista previa y etiquetas, editar (`projects`, `projects/<id>/…`) | QML: `Project*.qml` + `ui/qml_projects.py` sobre `application/projects.py`, `domain/projects.py` e `infrastructure/project_store.py` (migración 038); `tests/test_qml_projects.py`, `tests/test_projects.py`. App de widgets: sin pantalla de proyectos | Parcial | Ver «UI-14: comparación con la maqueta» | NX-2, NX-8, NX-9, NX-11, NX-12 |
 | UI-15 | Informes y exportación: informe de práctica con diseños (4 + en blanco + propios), personalizar diseño, secciones, vista previa paginada, «Lo que piden», «Preparar la sesión»; paso a paso; netlist y materiales (`reports`) | QML: `Report*.qml` + `ui/qml_reports.py` y `ui/report_pages.py` (páginas A4) sobre `application/reports.py`, `application/report_html.py`, `domain/reports.py`, `domain/report_document.py` y `domain/statement.py` (migración 039); `tests/test_reports.py`, `tests/test_qml_reports.py`. App de widgets: `ui/informe_pdf.py`, `ui/outputs.py`, `ui/exporta_pasos.py` | Parcial | Ver «UI-15: comparación con la maqueta» | NX-7, NX-11, NX-12 |
-| UI-16 | Cuaderno de errores (`errors`) | Nada (solo el corrector de ejercicios de circuitos) | Falta | Pantalla, repaso por fechas, enlace con Practicar | NX- (sección app) |
+| UI-16 | Cuaderno de errores (`errors`) | `ui/qml/Error*.qml`, `ui/qml_errors.py`, `application/error_notebook.py` | Parcial | Exámenes de la Biblioteca, tipos de error más finos y ajustes del repaso (ver «UI-16: comparación con la maqueta») | NX-5, NX-10 |
 | UI-17 | Ajustes (`settings`) | Pestaña de ajustes en `ui/main_window.py` | Parcial | Perfil, informes, proyectos, repaso, búsqueda, densidad y animaciones | NX-10 |
 | UI-18 | Buscar (Ctrl+K) | `ui/search.py` (paleta con rutas y búsqueda de contenido) | Por comparar | Comparar recientes, acciones y teclado con la maqueta | NX- (sección app) |
 | UI-19 | Rutas antiguas de asignatura (`subject/summary…`) y `documents` sin título | — | No se construyen | Son restos de la maqueta; las sustituye UI-4 | — |
 
-Resumen de UI-1 a UI-19: 19 pantallas o grupos; Falta 1 (UI-16), Parcial 10, Otra forma 3, Por comparar 4, no se construye 1.
+Resumen de UI-1 a UI-19: 19 pantallas o grupos; Falta 0, Parcial 11, Otra forma 3, Por comparar 4, no se construye 1.
 
 #### UI-7: comparación con la maqueta (2026-12-22)
 
@@ -382,6 +382,37 @@ Lo que falta:
 - Los circuitos de Lógica digital van en el informe, pero no en paso a paso ni netlist.
 - El diseño y el idioma por defecto no se pueden cambiar en Ajustes (NX-10).
 - Las fuentes del PDF son las del equipo: en Linux, Times y Arial se sustituyen por equivalentes. Hay que mirarlo en Windows.
+
+#### UI-16: comparación con la maqueta (2026-12-22)
+
+Comparado a ojo con `tools/ui_compara.py errors errors` (1440×900 y 800×900, claro) y mirado en la app en oscuro, en alto contraste y a 480 px. A 1440, 1100, 800 y 480 px se comprueba que nada se sale por los lados, con textos largos. Todo en Linux sin pantalla, no en Windows.
+
+De dónde sale cada cosa:
+
+- Practicar: las respuestas corregidas de los exámenes de prueba, que ya se guardaban, también las anteriores a esta pantalla. La correcta es la clave del banco.
+- Circuitos (un fallo por apartado) y Lógica digital: antes solo se guardaba el veredicto; desde la migración 040 se guarda también lo contestado, incluidos los ejercicios abiertos de un fichero. La correcta es la del motor, o la clave del ejercicio si es importado.
+- Aeroespacial: los intentos que ya se guardaban. La correcta es la del motor.
+- «Dónde te separaste»: en Circuitos, las notas y los errores típicos del corrector y las cuentas hasta ese apartado; en Lógica digital, la combinación o la restricción que falla. En Practicar y Aeroespacial solo si el número encaja con un fallo comprobable; si no, dice que no lo sabe.
+- Tipo de error: se deshace el cambio (signo, prefijo, factor 2, ±1) y se pregunta al mismo corrector. Si encajan varios o ninguno, «Sin clasificar».
+- Repaso: superado con 2 aciertos seguidos en días distintos; tras el primero vuelve a los 2 días, y si se falla, al día siguiente. Un acierto donde se falló cuenta igual. Uno de Lógica digital con pistas no cuenta.
+
+Diferencias a propósito:
+
+- Los aciertos tienen que ser en días distintos; en la maqueta valen dos seguidos.
+- El que se acaba de acertar se queda a la vista hasta elegir otro; en la maqueta desaparece y no se lee el resultado.
+- «Tapar la solución», para rehacer sin verla. «Volver a repasarlo» deshace «Ya lo entiendo».
+- Una respuesta sin unidad, o que no se puede leer, no cuenta como intento.
+- El botón de abrir lleva al laboratorio o a Sesiones, no al examen concreto.
+
+Lo que falta:
+
+- Exámenes oficiales de la Biblioteca y su solución: la app no registra intentos de esos exámenes (UI-5). Por eso no hay fallos con «solución oficial», que en la maqueta son 5 de 7.
+- «Falta un término», «Modelo simplificado» y «Criterio mal aplicado»: ningún corrector los puede comprobar. Quedan «Sin clasificar».
+- Los fallos de Circuitos y Lógica digital anteriores a la migración 040 no se enseñan, porque no consta la respuesta; se dice cuántos ejercicios son.
+- Los circuitos digitales se rehacen en Lógica digital, guardando y abriendo el ejercicio. Las preguntas del banco que se contestan con un circuito, en Sesiones.
+- Rehacer no cambia el Dominio ni el plan.
+- La regla de repaso no se puede cambiar y no hay aviso en Inicio (NX-10). La paleta lleva a «Repasar los errores de hoy», pero no busca dentro de los fallos.
+- La exportación académica no incluye el cuaderno; la copia de seguridad sí.
 
 **Dónde está la maqueta:** `docs/ux/maqueta/proto.html` (un solo fichero; se abre con doble clic en Chrome o Edge). Es una foto del 2026-12-07: si la maqueta cambia, hay que volver a subirla. Aun así, cada punto de este documento tiene que entenderse sin abrirla; si un punto solo se entiende mirando la maqueta, hay que completarlo aquí.
 
@@ -1076,7 +1107,7 @@ Pantallas del rediseño:
 | NX-2 | Falta | Proyectos: una vista que junte el proyecto de asignatura y el de Circuitos | parcial: vista única hecha; «Guardar en el proyecto» no |
 | NX-3 | Fallo del motor | Informe de práctica: textos ilegibles en Netlist y Pasos de transformación | pendiente |
 | NX-4 | Validar | Informe en LaTeX: ¿compila con ∠, ₀ y ⁻? | pendiente |
-| NX-5 | Falta | Cuaderno de errores: juntar los fallos corregidos de toda la app | pendiente |
+| NX-5 | Falta | Cuaderno de errores: juntar los fallos corregidos de toda la app | parcial |
 | NX-6 | Existe · falta conectarlo | Informes y exportación fuera de Circuitos; medidas y simulación en el informe | pendiente |
 | NX-7 | Falta | Informes con diseño (plantillas): portada, índice paginado, cabecera, pie, numeración y leyendas | hecho en QML |
 | NX-8 | Falta | Proyecto personalizable: tareas, checklist de entrega, miembros, portada, color y pestañas | hecho en QML (la plantilla se edita en Checklist) |
@@ -1118,7 +1149,8 @@ Pantallas del rediseño:
 - **Tipo:** Falta
 - **Qué hay que hacer:** Ya existe: el corrector (F9) da por apartado un motivo (value_mismatch, unit_mismatch, selected_mismatch, symbolic_mismatch, simulation_mismatch…), y los ejercicios de Circuitos guardan errores y pasos_fallados. Falta: (1) un servicio que junte los fallos de Practicar (intentos F9), de los ejercicios de Circuitos y de los exámenes con herramientas de la Biblioteca (hoy esos intentos no se registran), con el enunciado, tu respuesta, la respuesta correcta y de dónde sale (solución oficial, clave del banco o motor); (2) un tipo de error más fino que el motivo (signo, unidades, contar ±1, falta un término, modelo simplificado), solo si se puede deducir de forma comprobable y, si no, sin clasificar; (3) el paso donde el alumno se separó: hoy solo lo tiene Circuitos; (4) la programación del repaso (en la maqueta: superado con 2 aciertos seguidos, que deberían ser en días distintos); (5) al rehacer, comprobar con el mismo corrector (tolerancia y unidades de F9), no con un lector aparte.
 - **Evidencia / dónde:** application/correction.py:73 (AttemptEvidence) · domain/correction.py (motivos) · infrastructure/circuit_exercises.py:55 (errores, pasos_fallados) · application/practice.py:58 (Attempt)
-- **Estado:** pendiente
+- **Hecho (2026-12-22):** `domain/error_notebook.py` (regla de repaso y tipo de error), `application/error_notebook.py` (junta Practicar, Circuitos, Lógica digital y Aeroespacial, y rehace con el corrector de cada uno), migración 040. Pruebas: `tests/test_error_notebook.py`. (1) y (3) a medias: faltan los exámenes de la Biblioteca, que no registran intentos, y el paso solo lo dan Circuitos y Lógica digital. (2) hecho para signo, prefijo, factor 2, contar ±1, unidades y los errores típicos de Circuitos. (4) y (5) hechos.
+- **Estado:** parcial
 
 #### NX-6 · Informes y exportación fuera de Circuitos; medidas y simulación en el informe
 

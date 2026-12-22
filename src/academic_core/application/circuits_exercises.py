@@ -95,8 +95,9 @@ def _item(ej, paso, objetivo_tipo: str, student_id: str, conceptos: dict, topic_
 
 
 class CircuitExercisesService:
-    def __init__(self, repo=None):
+    def __init__(self, repo=None, answers=None):
         self.repo = repo      # CircuitExercisesRepository o None (sin «no repetir»)
+        self.answers = answers  # ErrorNotebookRepository: lo que se contesta, para el cuaderno de errores
 
     # -- carga y corrección --------------------------------------------------
     def carga(self, crudo: dict):
@@ -244,18 +245,26 @@ class CircuitExercisesService:
         self.repo.registra_intento(student_id, ej.digest, c.digest, entrega["plantilla"],
                                    entrega["nivel"], c.veredicto, str(c.puntos), str(c.total),
                                    errores, fallados)
-        return correccion_a_dict(c)
+        r = correccion_a_dict(c)
+        self._anota(student_id, ej, respuestas, r, True)
+        return r
+
+    def _anota(self, student_id: str, ej, respuestas: dict, r: dict, generado: bool) -> None:
+        if self.answers is not None:
+            self.answers.record("circuits", student_id, ej.digest, r["digest"], ej.crudo, respuestas, r, generado)
 
     def corrige_auto(self, student_id: str, crudo: dict, respuestas: dict,
                      modo: str = "estudio") -> dict:
         """Corrige y, si el ejercicio se le entregó a ese alumno, guarda el intento; si es
-        importado o ajeno, solo corrige (``registrado`` lo dice)."""
+        importado o ajeno, solo corrige (``registrado`` lo dice). Lo contestado va siempre al
+        cuaderno de errores."""
         ej = self.carga(crudo)
         if self.repo is not None and self.repo.entrega(student_id, ej.digest) is not None:
             r = self.corrige_entregado(student_id, crudo, respuestas, modo)
             r["registrado"] = True
         else:
             r = self.corrige(crudo, respuestas, modo)
+            self._anota(student_id, ej, respuestas, r, False)
             r["registrado"] = False
         return r
 

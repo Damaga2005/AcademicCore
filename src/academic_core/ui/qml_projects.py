@@ -612,6 +612,7 @@ class ProjectsBridge(DataBridge):
     def items(self) -> list[dict]:
         today = self.today()
         return [{"index": n, "kind": kind_name(i.kind), "tone": ITEM_TONES.get(i.kind, "mute"), "title": i.title,
+                 "mistakes": bool(i.note) and i.intact,
                  "ref": i.ref, "sha": f"{i.sha[:4]}…{i.sha[-4:]}", "day": so.short_day(_local(i.created), today),
                  "note": i.note if i.intact else "no casa con su huella: el contenido ha cambiado"}
                 for n, i in enumerate(self._items) if self._item_kind in ("", i.kind)] if self.ready else []

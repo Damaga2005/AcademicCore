@@ -16,6 +16,7 @@ from .qml_labs import LabsBridge
 from .qml_link import LinkBridge
 from .qml_maneuver import ManeuverBridge
 from .qml_calendar import CalendarBridge
+from .qml_errors import ErrorsBridge
 from .qml_orbit import OrbitBridge
 from .qml_projects import Pictures, ProjectsBridge
 from .qml_reports import ReportPictures, ReportsBridge
@@ -255,6 +256,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     board = ProjectsBridge(nav, widget)
     widget.engine().addImageProvider("project", Pictures(board))
     widget.rootContext().setContextProperty("board", board)
+    widget.rootContext().setContextProperty("notebook", ErrorsBridge(nav, widget))
     report = ReportsBridge(nav, widget)
     widget.engine().addImageProvider("report", ReportPictures(report))
     widget.rootContext().setContextProperty("report", report)

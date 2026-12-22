@@ -61,6 +61,7 @@ GridLayout {
                             spacing: 2
                             AcText { Layout.fillWidth: true; text: line.modelData.title; font.pixelSize: 13; font.weight: Font.Medium; wrapMode: Text.WordWrap }
                             AcText { visible: text !== ""; Layout.fillWidth: true; text: line.modelData.note; font.pixelSize: 12; color: Theme.error_ink; wrapMode: Text.WordWrap }
+                            AcLink { objectName: "toNotebook"; visible: line.modelData.mistakes; text: "Cuaderno de errores"; Accessible.name: "Ver " + line.modelData.title + " en el cuaderno de errores"; onClicked: { notebook.showExercise(line.modelData.index); nav.go("errors") } }
                             AcText { Layout.fillWidth: true; text: (root.roomy ? "" : line.modelData.kind + " · ") + "ref. " + line.modelData.ref + " · sha256 " + line.modelData.sha; font.pixelSize: 12; color: Theme.tertiary; elide: Text.ElideRight }
                         }
                         AcText { text: line.modelData.day; font.pixelSize: 13; color: Theme.secondary }

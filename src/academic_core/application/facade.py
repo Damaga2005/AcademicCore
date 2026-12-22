@@ -70,7 +70,9 @@ class AcademicApp:
                                               self.authoring_store)
         from academic_core.application.circuits_exercises import CircuitExercisesService
         from academic_core.infrastructure.circuit_exercises import CircuitExercisesRepository
-        self.circuit_exercises = CircuitExercisesService(CircuitExercisesRepository(self.db))
+        from academic_core.infrastructure.error_notebook import ErrorNotebookRepository
+        self.error_answers = ErrorNotebookRepository(self.db)
+        self.circuit_exercises = CircuitExercisesService(CircuitExercisesRepository(self.db), self.error_answers)
         from academic_core.application.aero_exercises import AeroExerciseService
         from academic_core.infrastructure.aero_exercises import AeroExercisesRepository
         self.aero_exercises = AeroExerciseService(AeroExercisesRepository(self.db))
@@ -197,6 +199,11 @@ class AcademicApp:
             qbank=self.qbank, ingest=self.bank_ingest, assessments=self.assessment,
             correction=self.correction, mastery=self.mastery, adaptive=self.adaptive,
             tutor=self.tutor, personal=self.personal, academic=self.academic)
+        from academic_core.application import digital_ejercicios
+        from academic_core.application.error_notebook import ErrorNotebookService
+        self.error_notebook = ErrorNotebookService(
+            self.error_answers, circuits=self.circuit_exercises, digital=digital_ejercicios.servicio(self.db),
+            aero=self.aero_exercises, academic=self.academic, personal=self.personal, projects=self.projects)
         profile.mark("facade:servicios")
 
     def ensure_demo(self) -> None:

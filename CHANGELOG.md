@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-22 — Cuaderno de errores en QML (UI-16, parcial), en la rama `ui/qml-base`
+
+- Junta los fallos corregidos en Practicar, Circuitos, Lógica digital y Aeroespacial: tu respuesta, la correcta y de dónde sale, dónde te separaste si el corrector lo sabe, y cuándo repasarlo. Se rehacen con el mismo corrector. `domain/error_notebook.py`, `application/error_notebook.py`, `ui/qml_errors.py`, `ui/qml/Error*.qml`.
+- **Cambia también en la app de widgets:** los ejercicios de Circuitos y Lógica digital guardan ahora lo que contestas, no solo el veredicto. Migración 040 (solo añade).
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Diferencias con la maqueta y lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «UI-16: comparación con la maqueta».
+
 ## 2026-12-22 — Informes y exportación en QML (UI-15, parcial), en la rama `ui/qml-base`
 
 - Informe de práctica de cada proyecto en PDF o HTML: 5 diseños, propios e importados; portada, índice con páginas, secciones propias, informe del motor del circuito, figuras y código de los archivos. `domain/reports.py`, `application/reports.py`, `ui/report_pages.py`, `ui/qml/Report*.qml`, migración 039 (solo añade).

@@ -78,6 +78,7 @@ def sample_app():
     sample_subject(app)
     sample_calendar(app)
     sample_projects(app)
+    sample_errors(app)
     for days, route in reversed(list(enumerate(RECENT, 1))):
         at = datetime.now(timezone.utc) - timedelta(days=days, minutes=5)
         state_store.push_recent_route(route, route, at.isoformat())
@@ -224,6 +225,35 @@ def sample_projects(app) -> None:
                 (Path(tmp) / name).write_bytes(content)
                 n = s.add_file(pid, Path(tmp) / name)
                 s.edit_file(pid, n, caption=caption, tags=("medida",))
+
+
+def sample_errors(app) -> None:
+    """Los fallos de la maqueta (NXE) que la app puede tener, contestados mal en Practicar y en Circuitos."""
+    from decimal import Decimal
+
+    from academic_core.domain import question_bank as QB
+    from academic_core.domain.planning import StudyConcept
+    sis, ana = "senyals-i-sistemes", next(s.stable_id for s in app.academic.all_subjects() if s.code == "230905").split(":")[1]
+    questions = (
+        (sis, "Respuesta en frecuencia", "Reverberador y[n] = x[n] + 0,8·y[n−50]. ¿Cuánto vale H(0)?", "numeric", {"value": "5", "tolerance": "0.025"}, {"value": "1.8"}),
+        (sis, "Sistema inverso", "Cancelador del eco: y[n] = x[n] + B·x[n−n₀]. ¿Cuánto vale B?", "numeric", {"value": "-0.8", "tolerance": "0.001"}, {"value": "0.8"}),
+        (sis, "Potencia y Parseval", "X(f) = 4δ(f − f₀) + 4δ(f + f₀). ¿Potencia de x(t)?", "numeric", {"value": "32", "tolerance": "0.16"}, {"value": "16"}),
+        (sis, "Autocorrelación", "¿Cuántas muestras tiene el soporte de r_y[n]?", "numeric", {"value": "29"}, {"value": "28"}),
+        (sis, "Estabilidad", "El reverberador, ¿es estable?", "multiple_choice", {"options": ["estable", "inestable"], "correct": [0]}, {"selected": [1]}),
+        (ana, "Equivalente de Thévenin", "Tensión de Thévenin vista desde los terminales a–b.", "numeric", {"value": "4.545", "unit": "V", "tolerance": "0.022"}, {"value": "4.545", "unit": "mV"}))
+    for slug, title in ((sis, "Final SiS · 9-1-2025"), (ana, "Circuitos I · T2")):
+        mine = [q for q in questions if q[0] == slug]
+        for n, q in enumerate(mine, 1):
+            app.personal.add_concept(StudyConcept(f"concept:{slug}:c:{n + 500:05d}", f"subject:{slug}", q[1]))
+        app.practice.import_bank(QB.dumps_bank(QB.Bank(bank_id=f"bank:{slug}", title=title, content_version=1, questions=tuple(
+            QB.Question(question_id=f"question:{slug}:q:{n:05d}", statement=q[2], qtype=q[3], answer_spec=q[4], owner_slug=slug,
+                        concepts=[f"concept:{slug}:c:{n + 500:05d}"]) for n, q in enumerate(mine, 1)))))
+        attempt = app.practice.start_attempt([f"question:{slug}:q:{n:05d}" for n in range(1, len(mine) + 1)], f"subject:{slug}")
+        app.practice.submit(attempt, {f"question:{slug}:q:{n:05d}": q[5] for n, q in enumerate(mine, 1)})
+    raw = app.circuit_exercises.siguiente("alumno", "diodo-estados")["ejercicio"]
+    right = {s["id"]: s["esperado"] for s in app.circuit_exercises.corrige(raw, {})["por_paso"]}
+    value, unit = right["i"].split()
+    app.circuit_exercises.corrige_auto("alumno", raw, {"estados": right["estados"], "i": f"{Decimal(value) * 2} {unit}"})
 
 
 def sample_files() -> list[tuple[str, bytes, str]]:
