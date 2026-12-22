@@ -8,7 +8,7 @@ FORMULAS: dict[str, tuple[str, ...]] = {
     "equilibrio_termico_contacto": (r"T_{eq}=\frac{\sum C_iT_i}{\sum C_i}", r"\Delta S_U=\sum C_i\ln\frac{T_{eq}}{T_i}\ge0"),
     "conduccion_termica_fourier": (r"R_i=\frac{e_i}{\kappa_iS}", r"\dot Q=\frac{\Delta T}{\sum R_i}", r"m=\frac{kS\,\Delta T\,t}{e\,L_f}",),
     "conduccion_cilindrica_transitorio": (r"R=\frac{\ln(R_2/R_1)}{2\pi\kappa L}", r"\tau=RC", r"T(t)=T_e-(T_e-T_0)e^{-t/\tau}"),
-    "ley_desplazamiento_wien": (r"\lambda_{max}T=b", r"\nu_p=\frac{c}{\lambda_{max}}"),
+    "ley_desplazamiento_wien": (r"\lambda_{max}T=b", r"\nu_p=5.879\times10^{10}\,T\ \mathrm{Hz/K}\ (\neq c/\lambda_{max})"),
     "conveccion_termica": (r"\dot Q=hS(T_H-T_0)", r"R_c=\frac1{hS}"),
     "gas_ideal_estado": (r"pV=nRT=Nk_BT",),
     "equiparticion_energia_gas": (r"U=\frac f2nRT", r"c_V=\frac f2R", r"\gamma=\frac{f+2}{f}"),
