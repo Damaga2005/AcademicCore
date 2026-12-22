@@ -413,3 +413,15 @@ def test_kilogramo_es_la_base_y_el_sufijo_compuesto_no_se_ignora():
         normalizar_entradas({"velocidad_m_s": "5 s"})
     assert normalizar_entradas({"altura_H_m": "20 cm", "particula_F_N": "2 kN"}) == pytest.approx(
         {"altura_H_m": 0.2, "particula_F_N": 2000.0})
+
+
+def test_corrector_no_acepta_cero_para_magnitudes_diminutas_y_convierte_fahrenheit():
+    from academic_core.domain.circuits.physics.corrector import diagnosticar
+
+    class Referencia:
+        valores = {"q": 1.602e-19, "T": 300.0}
+        unidades = {"q": "C", "T": "K"}
+
+    c = diagnosticar(Referencia(), {"q": 0.0, "T": (80.33, "°F")})
+    assert c.aciertos == 1
+    assert [d.clave for d in c.diagnosticos] == ["q"]

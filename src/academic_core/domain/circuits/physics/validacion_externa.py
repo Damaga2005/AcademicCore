@@ -399,7 +399,7 @@ CASOS_VALIDACION: tuple[CasoValidacion, ...] = (
     CasoValidacion(
         id="V41", fuente="UPC Reevaluación EAFO Junio 2024 P1 (láser 680 nm 45°, rho_perp=-0.71)",
         tipo="oficial", operacion="calculadora_incidencia_oblicua_i_conductors",
-        entrada={"frecuencia_hz": 441176470.5882353, "n1": 1.0, "n2": 4.23,
+        entrada={"frecuencia_hz": 441176470588235.3, "n1": 1.0, "n2": 4.23,
                  "angulo_incidencia_deg": 45.0, "alpha_i_deg": 0.0, "c": 300000000.0,
                  "tipo_medio_2": "dielectrico", "potencia_incidente_W_m2": 1.0},
         cantidad="rho_TE.modulo", esperado=0.71, unidad="1",
