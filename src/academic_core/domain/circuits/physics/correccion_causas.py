@@ -202,6 +202,9 @@ def por_dato(expresion: str, ambito: dict[str, Any], cuadra: Callable[[float], b
         corrientes = {f"multiplicado por {_texto_factor(f)}" for f, clase in _FACTORES_DATO
                       if clase != "unidades" or f in (1e3, 1e-3, 1e2, 1e-2)} | {"al cuadrado", "con raíz"}
         cambios = [c for c in cambios if c[0] in corrientes]
+    grados = _celsius_por_kelvin(arbol, nombres, ambito, cuadra, confirma)
+    if grados:
+        return [grados]
     for como, clase, cambio in cambios:
         validos = []
         for nombre in nombres:
@@ -219,6 +222,28 @@ def por_dato(expresion: str, ambito: dict[str, Any], cuadra: Callable[[float], b
                        f"{', '.join(escritos[:-1])} o {escritos[-1]}.")
             return [Causa(que, consejo, tuple(validos) + tuple(escritos))]
     return []
+
+
+def _celsius_por_kelvin(arbol, nombres, ambito, cuadra, confirma) -> Causa | None:
+    """Las temperaturas metidas en °C (o sumando 273,15 dos veces): una sola o todas a la vez."""
+    temperaturas = [n for n in nombres if n.startswith("T") and n[1:2] in ("", "_", "H", "C", "1", "2", "i", "f")]
+    if not temperaturas:
+        return None
+    grupos = [temperaturas] + ([[n] for n in temperaturas] if len(temperaturas) > 1 else [])
+    for desfase, como in ((-273.15, "en °C y hace falta en kelvin"), (-273.0, "en °C y hace falta en kelvin"),
+                          (273.15, "con 273,15 sumado de más")):
+        for grupo in grupos:
+            nuevo = arbol
+            for nombre in grupo:
+                nuevo = _sustituido(nuevo, nombre, ast.BinOp(left=ast.Name(id=nombre), op=ast.Add(),
+                                                             right=ast.Constant(value=desfase)))
+            valor = _valor(nuevo, ambito)
+            if valor is not None and cuadra(valor) and (confirma is None or confirma(nuevo)):
+                escritos = [simbolos.texto(n) for n in grupo]
+                return Causa(f"Tu número sale si {' y '.join(escritos)} {'entran' if len(grupo) > 1 else 'entra'} "
+                             f"{como}.", "Las fórmulas de gases y máquinas térmicas piden temperatura absoluta.",
+                             tuple(grupo) + tuple(escritos))
+    return None
 
 
 def _valor(nodo: ast.AST, ambito: dict[str, Any]) -> float | None:

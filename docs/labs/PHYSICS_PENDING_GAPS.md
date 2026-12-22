@@ -12,7 +12,7 @@
 |---|---|
 | PHY-GAP-01 datos espectroscópicos | **Bloqueado por fuente/datos**: sin cambios; no se han añadido coeficientes |
 | PHY-GAP-02 trazabilidad UI/visualización | **Parcial**: recorrido automático de las 332 por el panel (`PHYSICS_TRAZABILIDAD_UI.md`); todas las magnitudes numéricas de los ejemplos tienen unidad o la indicación «según los datos/el campo»; sin revisión visual humana, ni exportación, ni matriz por las 36 áreas |
-| PHY-GAP-03 diagramas | **Parcial**: 31 de 332 operaciones dibujan su esquema desde el cálculo (§9.422); el resto, sin esquema |
+| PHY-GAP-03 diagramas | **Parcial**: 60 de 332 con dibujo físico (§9.425) y 329 con mapa del cálculo (§9.424); sin dibujo físico, 272 |
 | PHY-GAP-04 corrector de procedimientos | **Parcial**: corrige sobre el texto del alumno y da la causa cuando la puede reproducir (§9.420); no prosa, métodos alternativos ni hipótesis físicas |
 | PHY-GAP-05 validación externa | **Parcial**: 76 comprobaciones independientes nuevas; 114 casos (68 de OpenStax); 279 operaciones sin ninguno; los 3 ejemplos antes sin soporte ya resueltos |
 | Sustituciones intermedias en el paso a paso | **Cubierto en los 332 ejemplos** con sustituciones tomadas del cálculo; de los bucles solo la primera vuelta |

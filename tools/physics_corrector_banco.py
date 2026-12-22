@@ -31,7 +31,7 @@ def casos(op):
         if nom not in pl: continue
         v=p["valor"]; amb={**p["ambito"],**{k:x for k,x in p["antes"].items() if k.isidentifier()}}
         # unidad del resultado que coincide
-        u=next((res.unidades[k] for k,x in res.valores.items() if k in res.unidades and isinstance(x,float) and math.isclose(x,v,rel_tol=1e-9)),"")
+        u=next((res.unidades[k] for k,x in sorted(res.valores.items(), key=lambda kv: kv[0]!=nom.replace(" ","_")) if k in res.unidades and isinstance(x,float) and math.isclose(x,v,rel_tol=1e-9)),"")
         if u and parse_unidad(u) and re.fullmatch(r"(m|s|J|V|N|Pa|W|A|C|T|F|H|Hz)(/[a-zA-Z]+(\^\d)?)*",u):
             yield "unidad_con_prefijo(bien)",f"{nom} = {v/1000:.10g} k{u}",None,"bien"
             yield "unidad_equivocada",f"{nom} = {v:.10g} {'K' if u!='K' else 'J'}",None,"mal"

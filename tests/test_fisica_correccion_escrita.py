@@ -160,3 +160,9 @@ def test_los_resultados_que_no_son_un_numero_suelto_tambien_tienen_plantilla(op)
     nombre = plantilla[0][:-3]
     valor = C.valor_de_plantilla(op, copy.deepcopy(MUESTRAS[op]), nombre)
     assert _corrige(f"{nombre} = {valor:.12g}", op).lineas[0].marca == C.BIEN
+
+
+@pytest.mark.parametrize("linea", ["eta = 1 - 26.85/326.85", "eta = 0.91785"])
+def test_usar_grados_celsius_en_vez_de_kelvin_se_explica(linea):
+    li = _corrige(linea).lineas[0]
+    assert li.marca == C.MAL and "kelvin" in li.comentario
