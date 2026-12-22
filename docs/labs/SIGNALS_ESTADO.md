@@ -39,6 +39,7 @@ Punto de entrada. Si otro documento de SignalsLab dice algo distinto sobre el es
 
 | Pendiente | Qué falta |
 |---|---|
+| Mutación | 14 funciones abiertas sin test que las cace y 3 por ficheros que la herramienta excluye (§2) |
 | CI | no ejecutada (bloqueo de facturación de GitHub) |
 | Regla 11: FIR por ventanas | sin caso oficial de coeficientes para Blackman, Kaiser y triangular |
 | Regla 11: casos ES | ES-33 y ES-40 necesitan audios; P3 y P8 sin material; los excluidos, en el catálogo |
@@ -56,5 +57,5 @@ Punto de entrada. Si otro documento de SignalsLab dice algo distinto sobre el es
 | `python -m compileall -q src` | sin errores |
 | `tools/signals_lab_boundaries.py` | 77 nombres, 0 problemas |
 | `pytest` sobre `tests/test_signals*.py` tras la optimización del motor | 4026 pasan, 3 saltados, 6 fallos esperados y 1 fallo por el documento de fronteras desfasado, ya regenerado |
-| Mutación | reproducible con `python tools/signals_mutation.py --progress FICHERO` (unas 3 horas); sin repetir sobre el motor optimizado |
+| Mutación | reproducible con `python tools/signals_mutation.py --progress FICHERO` (unas 3 horas); repetida sobre el motor optimizado: 17 abiertas (§2) |
 | CI | no ejecutada |
