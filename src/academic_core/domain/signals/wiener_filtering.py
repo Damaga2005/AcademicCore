@@ -11,6 +11,7 @@ Jmin = r_dd - p^T R^-1 p.
 
 from __future__ import annotations
 
+from operator import mul
 from dataclasses import dataclass
 from typing import List, Sequence, Tuple
 
@@ -104,12 +105,14 @@ def design_wiener_filter(x: Sequence[float], d: Sequence[float], filter_len: int
     dc = [float(v) - md for v in d]
     idx = list(range(filter_len - 1, n))
     R = _gram_causal(xc, filter_len)
-    p = [sum(xc[t - k] * dc[t] for t in idx) / len(idx) for k in range(filter_len)]
+    aligned = dc[filter_len - 1:]
+    p = [sum(map(mul, xc[filter_len - 1 - k:n - k], aligned)) / len(idx) for k in range(filter_len)]
     w = solve_linear_system(R, p)
     output: List[float] = []
     error: List[float] = []
+    reversed_xc = xc[::-1]
     for t in idx:
-        y = md + sum(w[k] * xc[t - k] for k in range(filter_len))
+        y = md + sum(map(mul, w, reversed_xc[n - 1 - t:n - 1 - t + filter_len]))
         output.append(y)
         error.append(float(d[t]) - y)
     mmse = sum(e * e for e in error) / len(error)
