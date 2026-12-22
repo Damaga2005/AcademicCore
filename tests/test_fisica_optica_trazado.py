@@ -108,13 +108,13 @@ def test_seidel_una_superficie_a_mano():
     # n=1->1.5, R=0.1 (Phi=5/m), y=0.01, ybar=0.005, u=0.01, ubar=0.002
     # u' = (0.01 - 0.01*5)/1.5 = -0.0266667; du/n = u'/1.5 - u = -0.0277778
     du_n = (0.01 - 0.05) / 1.5 / 1.5 - 0.01
-    a_marg, a_prin, y = 0.01, 0.002, 0.01
+    a_marg, a_prin, y = 0.01 + 0.01 / 0.1, 0.002 + 0.005 / 0.1, 0.01  # A = n (u + y/R)
     # ubar' con la misma refraccion: du_p/n usa ubar: (0.002-0.005*5)/1.5/1.5 - 0.002
     du_p = (0.002 - 0.005 * 5) / 1.5 / 1.5 - 0.002
     assert du_n == pytest.approx(-0.027777777777777776)
     assert r.valores["S_I_esferica_m"] == pytest.approx(-a_marg * a_marg * y * du_n)
     assert r.valores["S_III_astigmatismo_m"] == pytest.approx(
-        -a_prin * a_prin * y * du_p)
+        -a_prin * a_prin * y * du_n)  # Delta(u/n) es siempre el del rayo marginal
     assert r.valores["S_IV_petzval_1_m"] == pytest.approx(5.0 / 1.5)
 
 
@@ -149,10 +149,9 @@ def test_seidel_desde_geometria_dos_superficies():
         u2 = (na * u - y * phi) / nd
         ub2 = (na * ub - yb * phi) / nd
         dm = u2 / nd - u / na
-        dp = ub2 / nd - ub / na
-        s1 -= (na * u) ** 2 * y * dm
-        s3 -= (na * ub) ** 2 * y * dp
-        petz += phi / nd
+        s1 -= (na * (u + y / rad)) ** 2 * y * dm
+        s3 -= (na * (ub + yb / rad)) ** 2 * y * dm
+        petz += phi / (na * nd)
         u, ub = u2, ub2
         y += d * u
         yb += d * ub
@@ -170,10 +169,11 @@ def test_seidel_sv_superficie_unica():
                "angulo_marginal_inicial_rad": 0.01, "angulo_principal_inicial_rad": 0.002}
     r = _calc("seidel_desde_geometria", entrada)
     assert r.ok
-    du_p = (0.002 - 0.005 * 5) / 1.5 / 1.5 - 0.002
-    esperado = -(0.002 ** 2) * 0.005 * du_p
+    # forma clasica con A != 0: S_V = (Abar/A)·(S_III + H²·Petzval)
+    a, ab = 0.01 + 0.1, 0.002 + 0.05
+    h = 0.005 * 0.01 - 0.01 * 0.002
+    esperado = ab / a * (r.valores["S_III_astigmatismo_m"] + h * h * r.valores["S_IV_petzval_1_m"])
     assert r.valores["S_V_distorsion_m"] == pytest.approx(esperado, rel=1e-12)
-    assert r.valores["S_V_distorsion_m"] > 0  # du_p < 0 en esta superficie convexa
 
 
 def test_seidel_stop_eps_cero_reproduce_sv_cruda():
@@ -204,10 +204,10 @@ def test_seidel_stop_eps_mitad_superficie_unica():
                "desplazamiento_stop_relativo": 0.5}
     r = _calc("seidel_con_stop_desplazado", entrada)
     assert r.ok
-    phi = (1.5 - 1.0) / 0.1
-    ub2 = (0.007 - 0.01 * phi) / 1.5
-    delta_p = ub2 / 1.5 - 0.007
-    esperado_sv = -(0.007 ** 2) * 0.01 * delta_p
+    # principal desplazado: yb = 0.01, ub = 0.007; S_V = (Abar/A)·(S_III + H²·Petzval)
+    a_marg, a_prin = 0.01 + 0.1, 0.007 + 0.1
+    h = 0.01 * 0.01 - 0.01 * 0.007
+    esperado_sv = a_prin / a_marg * (r.valores["S_III_astigmatismo_m"] + h * h * r.valores["S_IV_petzval_1_m"])
     assert r.valores["S_V_distorsion_m"] == pytest.approx(esperado_sv, rel=1e-12)
     assert r.valores["invariante_lagrange_salida"] == pytest.approx(
         r.valores["invariante_lagrange_entrada"], rel=1e-12)

@@ -1,5 +1,7 @@
 """Fallos encontrados al releer cinemática y dinámica línea a línea."""
 
+import math
+
 import pytest
 
 from academic_core.domain.circuits.physics.calculadoras import calcular
@@ -195,3 +197,22 @@ def test_apertura_general_y_H_con_el_signo_de_k_por_E():
     assert r.ok and r.sello.verdict == "verificado"
     r = _calc("reconstruccio_ona_restriccions_geometriches")
     assert r.valores["Hz_A_m"] < 0 and r.sello.verdict == "verificado"
+
+
+def test_seidel_esferica_coincide_con_el_trazado_exacto():
+    y, R = 0.002, 0.1
+    r = _calc("seidel_desde_geometria", radios_m=[R], indices_antes=[1.0], indices_despues=[1.5], espesores_siguientes_m=[],
+              altura_marginal_inicial_m=y, altura_principal_inicial_m=0.0, angulo_marginal_inicial_rad=0.0,
+              angulo_principal_inicial_rad=0.05)
+    u2 = -y * 0.5 / R / 1.5
+    zi = R - math.sqrt(R * R - y * y)
+    i = math.asin(y / R)
+    cruce = y - (-y / u2 - zi) * math.tan(i - math.asin(math.sin(i) / 1.5))  # altura en el foco paraxial
+    assert r.valores["S_I_esferica_m"] == pytest.approx(2 * 1.5 * u2 * cruce, rel=1e-3)
+
+
+def test_superficie_concava_se_corta_en_la_cara_del_vertice():
+    r = _calc("trazado_optico_completo", radios_m=[-0.1], indices_antes=[1.0], indices_despues=[1.5],
+              espesores_siguientes_m=[], distancia_objeto_m=0.5, posicion_stop_m=0.0, radio_stop_m=0.01)
+    assert r.ok and r.valores["altura_marginal_primera_superficie_m"] == pytest.approx(0.01, rel=0.01)
+    assert r.sello.verdict == "verificado"
