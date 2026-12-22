@@ -1,7 +1,6 @@
 # Global rules for AI coding agents
 
-These rules apply to every change in AcademicCore, across all Labs, modules, tests, documentation, and tooling. Read and follow them before coding, reviewing, testing, or declaring work complete.
-
+These rules apply to every change in AcademicCore, across all Labs, modules, tests, documentation, and tooling.
 ## Evidence before claims
 
 1. **A passing example is evidence for that example, not proof of the whole feature.** Never infer exhaustive coverage, general correctness, or production readiness from a handful of passing tests, the number of tests, module count, line coverage, or the mere existence of an implementation.
@@ -28,12 +27,24 @@ These rules apply to every change in AcademicCore, across all Labs, modules, tes
 - Inspect the existing architecture, canonical scope catalogue, relevant implementation, tests, docs, and CI before editing.
 - Create or update a traceable matrix: scope item → implementation → assumptions/domain → tests → independent evidence (where applicable) → latest result → status/gap.
 - Implement one coherent slice at a time; add regression tests for the discovered defect and tests for relevant boundaries and counterexamples.
-- Run targeted tests, then the applicable broader suite and CI. If any required check cannot be run or fails, say so plainly and leave certification unresolved.
+- Run only the tests affected by the change. Do not run the full suite locally (it takes about 8 h); CI covers it. If any required check cannot be run or fails, say so plainly and leave certification unresolved.
 - For engine work, add or update official-solution validation cases (rule 11) and run them through the engine; report matches and mismatches against the official answers.
 - Review changes for unintended cross-Lab edits. Do not modify another Lab's documentation or behavior without explicit scope.
 - Finish with a concise evidence-based report: changes, exact checks and outcomes, remaining gaps, and what is **not** proven.
 
-**Default rule:** no evidence, no claim. Passing tests prove only what they actually exercise.
+## Commands
+
+PowerShell, from the repository root:
+
+```powershell
+$env:PYTHONPATH='src'; $env:QT_QPA_PLATFORM='offscreen'
+python -m pytest tests/<affected_file>.py -q   # affected tests
+python -m pytest tests/test_architecture.py -q # architecture boundaries
+python -m compileall -q src
+python tools/signals_cert_gate.py              # SignalsLab gate
+```
+
+CI definition: `.github/workflows/ci.yml` and `digital.yml`. More pytest markers: `docs/testing/TEST-SUITE.md`.
 
 ## Module organization (all Labs)
 

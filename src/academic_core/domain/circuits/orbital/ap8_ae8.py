@@ -18,12 +18,12 @@ from __future__ import annotations
 import math
 from decimal import Decimal
 from functools import lru_cache
-from pathlib import Path
+from importlib import resources
 
 from academic_core.domain.circuits.control.errors import ControlStatus
 from .spacecraft_common import _f, _fail, _pos
 
-_DATA_DIR = Path(__file__).parent / "data" / "aep8"
+_DATA_DIR = resources.files(__package__) / "data" / "aep8"  # datos del paquete
 _FILES = {
     ("electron", "min"): "ae8min.asc",
     ("electron", "max"): "ae8max.asc",
