@@ -502,3 +502,19 @@ def test_domain_rejections_of_the_evaluators():
                  lambda: tp.abcd_from_floats(math.nan, 0, 0, 1)):
         with pytest.raises(ValueError):
             call()
+
+
+def test_atan_series_error_bound_holds_exhaustively_at_small_scales():
+    """|sum − atan(z)·2^s| <= err for every fixed-point z in [0, 1/4] with s <= 14 (2026-12-22).
+
+    The bound is loose: mutants that drop one error term also satisfy it, so this checks
+    soundness on a finite domain, not that each term is needed."""
+    import mpmath
+
+    from academic_core.domain.circuits.certified import rigorous_interval as ri
+
+    with mpmath.workprec(200):
+        for scale in range(3, 15):
+            for zf in range(0, (1 << scale) // 4 + 1):
+                total, err = ri._atan_series_fixed(zf, scale)
+                assert abs(total - mpmath.atan(mpmath.mpf(zf) / 2 ** scale) * 2 ** scale) <= err, (zf, scale)
