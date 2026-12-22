@@ -4125,3 +4125,23 @@ Reynolds o simulaciones que no convergen. La lista y el motivo están en `tests/
 
 **Límite.** Se deforma una entrada cada vez, solo sobre los ejemplos, y en listas los cuatro primeros
 elementos. No dice nada de otras combinaciones, ni de resultados erróneos con sello que no sea «discrepa».
+
+# 9.412 Tiempos por operación y paso a paso en bucles largos (2026-12-22)
+
+Tabla de las 332 operaciones en `docs/labs/PHYSICS_TIEMPOS.md`, generada con `tools/physics_tiempos.py`.
+En esta máquina (Python 3.13, Linux, sobre los ejemplos): el cálculo baja de 1 ms en 325 de 332; el cálculo
+más el paso a paso, en unas 225 (entre 223 y 235 según la ejecución).
+
+**Cambio (`sustituciones.py`).** El 96 % del paso a paso era volver a ejecutar la operación observando cada
+línea. Los cálculos cortos se siguen observando así; los que pasan de 2 000 líneas se repiten con
+`sys.monitoring` (Python 3.12+), que apaga las líneas que ya no pueden aportar un paso. En 3.11 todo sigue
+como antes. Suma de las 332: de 830–990 ms a 670–740 ms (tres ejecuciones alternadas); la mediana no cambia
+de forma apreciable.
+
+**Efecto en el texto.** Cinco operaciones con bucles largos enseñan ahora pasos posteriores al bucle que
+antes se perdían al agotar el tope de líneas. En los ejemplos, valores y sellos son idénticos y ningún paso
+anterior desaparece. `tests/test_fisica_trazador.py` compara los dos observadores.
+
+**Sin cambiar.** El cálculo no se ha tocado. Las 7 operaciones que pasan de 1 ms son simulaciones,
+integraciones numéricas o álgebra simbólica; lo que dice la tabla sobre compilarlas o vectorizarlas es una
+estimación no probada.
