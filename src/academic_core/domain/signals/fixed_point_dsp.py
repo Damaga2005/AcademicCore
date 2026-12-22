@@ -9,12 +9,11 @@ biquad DF1 con estados cuantizados y deteccion de ciclos limite, ruido
 de cuantizacion y modelo de coste (multiplicadores, memoria, latencia).
 ``biquad_sos.FixedPointQuantizer`` delega su aritmetica aqui (SIG-GAP-07).
 
-Contrato con DigitalLab (DIGITAL_DESIGN_LAB §22.6, fase DL-20, aun sin
-implementar): este modulo es el motor de punto fijo y cuantizacion del
-proyecto. La realizacion hardware debe consumir ``FixedPointFormat`` y
-``quantize_fixed_point`` con las convenciones de ``FIXED_POINT_CONVENTIONS``,
-no definir otro formato Q. Una prueba de fronteras falla si aparece otro
-motor de punto fijo en el dominio.
+Contrato con DigitalLab (DIGITAL_DESIGN_LAB §22.6, fase DL-20): este modulo es
+el motor de punto fijo de Signals.  DL-20 (``domain/digital/dsp_hw``) tiene su
+propio cuantizador Qm.n en Decimal; las dos implementaciones se contrastan en
+``tests/test_signals_fixed_point_dl20_contrast.py`` (2026-12-22), que es la
+prueba de que comparten las convenciones de ``FIXED_POINT_CONVENTIONS``.
 """
 
 from __future__ import annotations

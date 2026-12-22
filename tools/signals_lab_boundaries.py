@@ -438,13 +438,14 @@ LIMITES = (
     "(SIGNALS_FLOAT_DECIMAL_BOUND.md §C): descansa en la aritmética racional exacta, math.isqrt y el redondeo "
     "correcto documentado de Decimal exp/ln/log10; si no se certifica, la llamada falla cerrada "
     "(CertificationError). No está demostrado que termine para toda entrada (un punto medio exacto de una "
-    "expresión trascendente no se certificaría), ni el signo de un cero. Quedan fuera: los puntos de las "
-    "trayectorias dibujadas en la carta de Smith, la rejilla de frecuencias del barrido, la lectura y escritura "
-    "de Touchstone y los nombres PROPIO y de otros módulos no listados.",
+    "expresión trascendente no se certificaría), ni el signo de un cero. Desde el 2026-12-22 también los puntos de las "
+    "trayectorias de Smith, la rejilla de frecuencias del barrido y la lectura MA/DB/Z/Y/H/G y la escritura "
+    "MA/DB de Touchstone. Quedan fuera los nombres PROPIO y los de otros módulos no listados.",
     "Sin banda de reflexión total: |Γ|² se calcula como racional exacto; |Γ|² = 1 da VSWR = ∞ y |Γ|² > 1, NaN. "
     "Un Γ escrito en decimal se redondea al pasar a float (0.6 + 0.8j tiene |Γ|² = 1 + 4.4e-17: carga activa); la "
     "reflexión total se da desde la carga (Re Z_L = 0) con calculate_vswr_from_load o load_reflection_summary.",
-    "DigitalLab DL-20 (punto fijo) no tiene realización ni hay HDL. El motor se contrasta con oráculos "
+    "DigitalLab DL-20 (`dsp_hw`) es una segunda implementación Qm.n en Decimal, contrastada exhaustivamente en formatos de hasta 9 bits "
+    "(redondeo al más próximo alejándose del cero y suelo, saturación y wrap) y en FIR sembrados; no hay HDL sintetizado ni placa. Además se contrasta con oráculos "
     "independientes (aritmética racional, casts de numpy, int.to_bytes, numpy.clip, numpy.convolve), por "
     "enumeración exhaustiva en un alcance finito (todos los enteros de 12 bits con desplazamientos 1-6; "
     "formatos B ≤ 8 en una rejilla de 2^(B+5) valores) y con un cuantizador a nivel de puertas simulado por el "
@@ -837,7 +838,7 @@ def informe() -> str:
         "CircuitsLab (comms) | `gaussian_q`, `advanced_constellations`, `ofdm_modulation` |",
         "| Friis, kTB, FSPL, EIRP, Prx, G/T | `circuits.satcom.noise`, `circuits.satcom.link` | AerospaceLab "
         "(SIGNALS_LAB §38) | `trs_noise_link` |",
-        "| Punto fijo / cuantización | `signals.fixed_point_dsp` (DigitalLab DL-20 sin realización) | "
+        "| Punto fijo / cuantización | `signals.fixed_point_dsp` (DigitalLab DL-20 `domain/digital/dsp_hw` contrastado) | "
         "SignalsLab, contrato `FIXED_POINT_CONVENTIONS` | `biquad_sos.FixedPointQuantizer` |",
         "",
         f"## 2. Inventario de nombres frontera ({len(nombres)}: {cuenta['DELEGA']} DELEGA, "
