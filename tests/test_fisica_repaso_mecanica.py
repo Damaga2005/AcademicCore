@@ -123,3 +123,28 @@ def test_entropia_al_comprimir_es_negativa_y_verificada():
 def test_barrera_termica_verificada_en_todo_el_rango(u0):
     r = _calc("distribucion_maxwell_boltzmann_energias", T=300, U0_eV=u0)
     assert r.ok
+
+
+def test_dipolo_fuera_de_los_ejes_da_el_campo_exacto():
+    r = _calc("dipol_electric_eixos", Q=2e-9, a=0.05, punto=[0.1, 0.05, 0.08])
+    assert r.ok
+    assert r.valores["campo_electrico_vector_N_C"] == pytest.approx(r.valores["campo_coulomb_exacto_N_C"])
+    assert r.valores["campo_electrico_aprox_lejano_N_C"] != pytest.approx(r.valores["campo_coulomb_exacto_N_C"], rel=1e-2)
+
+
+@pytest.mark.parametrize("geo, d", [("disc", 0.3), ("disc", 50.0), ("escorca_esferica", 0.3),
+                                    ("esfera_uniforme", 0.05), ("esfera_uniforme", 0.1), ("anell", 0.2)])
+def test_distribuciones_continuas_con_segundo_camino_numerico(geo, d):
+    r = _calc("potencial_distribucions_continues_canoniques", geometria=geo, distancia=d, radio=0.1, Q=1e-12)
+    assert r.ok
+
+
+def test_selector_de_wien_marca_desviacion_solo_si_la_hay():
+    igual = _calc("selector_velocitats_wien", E=1000.0, B=0.5, v_particula=2000.0, q=1e-19)
+    distinta = _calc("selector_velocitats_wien", E=1000.0, B=0.5, v_particula=3000.0, q=1e-19)
+    assert igual.valores["desviacio_detectada"] is False and distinta.valores["desviacio_detectada"] is True
+
+
+def test_rc_tras_muchas_constantes_de_tiempo_no_diverge():
+    r = _calc("transitori_circuit_rc_carrega_descarrega", mode="carrega", R=1000.0, C=1e-6, t=10.0, fem=5.0)
+    assert r.ok and r.valores["V_C_V"] == pytest.approx(5.0)

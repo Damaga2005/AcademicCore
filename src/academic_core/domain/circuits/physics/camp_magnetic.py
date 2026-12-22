@@ -63,7 +63,8 @@ def forca_lorentz_particula_i_fil(entrada: dict[str, Any], traza: Trace) -> dict
 
             diferencia = abs(f_mod - f_mod_camino2)
             sello = Seal(
-                VERIFIED if (diferencia < 1e-12 and abs(dot_v) < 1e-10 and abs(dot_b) < 1e-10) else DISCREPANT,
+                VERIFIED if (diferencia <= 1e-6 * abs(q) * v_mod * b_mod
+                             and abs(dot_v) <= 1e-9 * f_mod * v_mod and abs(dot_b) <= 1e-9 * f_mod * b_mod) else DISCREPANT,
                 "lorentz.particula.vectorial",
                 f"F_mod={f_mod:.4e}, dot_v={dot_v:.2e}",
             )
@@ -140,7 +141,7 @@ def forca_lorentz_particula_i_fil(entrada: dict[str, Any], traza: Trace) -> dict
             sin_t = math.sqrt(max(0.0, 1.0 - cos_t**2))
             f_mod_camino2 = abs(corrent) * l_mod * b_mod * sin_t
 
-            sello = Seal(VERIFIED if abs(f_mod - f_mod_camino2) < 1e-12 else DISCREPANT, "lorentz.fil.vectorial", f"F={f_mod:.4e}")
+            sello = Seal(VERIFIED if abs(f_mod - f_mod_camino2) <= 1e-6 * abs(corrent) * l_mod * b_mod else DISCREPANT, "lorentz.fil.vectorial", f"F={f_mod:.4e}")
             traza.add(
                 kind="metodo",
                 rule="lorentz.fil.vectorial",
@@ -203,7 +204,7 @@ def moviment_carrega_camp_magnetic(entrada: dict[str, Any], traza: Trace) -> dic
         raise error("BAD_INPUT", "Masa y B deben ser mayores que cero, q != 0")
 
     theta_rad = math.radians(theta_deg)
-    v_perp = v_total * math.sin(theta_rad)
+    v_perp = abs(v_total * math.sin(theta_rad))
     v_para = v_total * math.cos(theta_rad)
 
     omega = abs(q) * B / m
@@ -214,7 +215,7 @@ def moviment_carrega_camp_magnetic(entrada: dict[str, Any], traza: Trace) -> dic
 
     r_camino2 = (m * v_perp) / (abs(q) * B)
     diferencia_r = abs(r_radi - r_camino2)
-    sello = Seal(VERIFIED if diferencia_r < 1e-12 else DISCREPANT, "moviment.ciclotronic.orbita", f"r={r_radi:.4f}")
+    sello = Seal(VERIFIED if diferencia_r <= 1e-12 * r_radi else DISCREPANT, "moviment.ciclotronic.orbita", f"r={r_radi:.4f}")
 
     traza.add(
         kind="metodo",
@@ -275,13 +276,15 @@ def selector_velocitats_wien(entrada: dict[str, Any], traza: Trace) -> dict[str,
     v_sel = E / B
     v_particula = num(entrada, "v_particula")
     q = num(entrada, "q")
+    if q == 0:
+        raise error("BAD_INPUT", "la carga q no puede ser nula")
 
     f_elec = q * E
     f_magn = q * v_particula * B
     f_neta = f_magn - f_elec
 
     v_camino2 = abs(f_elec) / (abs(q) * B)
-    sello = Seal(VERIFIED if abs(v_sel - v_camino2) < 1e-12 else DISCREPANT, "selector.velocitats.wien", f"v={v_sel:.4e}")
+    sello = Seal(VERIFIED if abs(v_sel - v_camino2) <= 1e-12 * v_sel else DISCREPANT, "selector.velocitats.wien", f"v={v_sel:.4e}")
 
     if abs(v_particula - v_sel) < 1e-9 * v_sel:
         desviacio = "sense_desviacio"
@@ -307,7 +310,7 @@ def selector_velocitats_wien(entrada: dict[str, Any], traza: Trace) -> dict[str,
             "velocitat_selector_m_s": v_sel,
             "velocitat_selector_km_s": v_sel / 1e3,
             "forca_neta_N": f_neta,
-            "desviacio_detectada": desviacio == "sense_desviacio",
+            "desviacio_detectada": desviacio != "sense_desviacio",
         },
         "unidades": {
             "velocitat_selector_m_s": "m/s",
@@ -431,7 +434,7 @@ def espectrometre_masses_separacio_isotops(entrada: dict[str, Any], traza: Trace
 
     r2_camino2 = r1 * math.sqrt(m2 / m1)
     diferencia = abs(r2 - r2_camino2)
-    sello = Seal(VERIFIED if diferencia < 1e-12 else DISCREPANT, "espectrometre.masses.isotops", f"dx={separacio_diametral*1e3:.2f} mm")
+    sello = Seal(VERIFIED if diferencia <= 1e-12 * r2 else DISCREPANT, "espectrometre.masses.isotops", f"dx={separacio_diametral*1e3:.2f} mm")
 
     traza.add(
         kind="metodo",
@@ -484,13 +487,15 @@ def ciclotro_energia_i_frequencia(entrada: dict[str, Any], traza: Trace) -> dict
     t_periodo = 1.0 / f_rf
 
     v_max = q * B * R / m
+    if v_max >= 2.99792458e8:
+        raise error("PHYSICAL_LIMIT", "la velocidad clásica sale >= c: el ciclotrón no relativista no aplica")
     k_max_J = 0.5 * m * v_max**2
     k_max_eV = k_max_J / E_CHARGE
     k_max_MeV = k_max_eV / 1e6
 
     k_camino2 = (q**2 * B**2 * R**2) / (2.0 * m)
     diferencia = abs(k_max_J - k_camino2)
-    sello = Seal(VERIFIED if diferencia < 1e-12 else DISCREPANT, "ciclotro.energia.frequencia", f"K_max={k_max_MeV:.3f} MeV")
+    sello = Seal(VERIFIED if diferencia <= 1e-12 * k_max_J else DISCREPANT, "ciclotro.energia.frequencia", f"K_max={k_max_MeV:.3f} MeV")
 
     traza.add(
         kind="metodo",
@@ -539,7 +544,7 @@ def ciclotro_energia_i_frequencia(entrada: dict[str, Any], traza: Trace) -> dict
         "sello": sello,
         "hipotesis": (
             ("resonancia_sincrona_RF", "cumplida"),
-            ("regimen_no_relativista", "cumplida"),
+            ("regimen_no_relativista", "cumplida" if v_max < 0.1 * 2.99792458e8 else "no_valida_usar_relativista"),
         ),
     }
 
@@ -605,9 +610,13 @@ def moment_dipolar_magnetic_i_efecte_hall(entrada: dict[str, Any], traza: Trace)
         I = num(entrada, "I")
         B = num(entrada, "B")
         q = num(entrada, "q")
+        if t <= 0 or w <= 0 or B == 0 or q == 0 or I == 0:
+            raise error("BAD_INPUT", "gruix y amplada positivos; I, B y q no nulos")
 
         if "VH" in entrada:
             vh = float(entrada["VH"])
+            if vh == 0:
+                raise error("BAD_INPUT", "VH no puede ser nulo")
             n = abs(I) * B / (t * q * vh)
             rh = 1.0 / (n * q)
             vd = vh / (B * w)
@@ -642,6 +651,8 @@ def moment_dipolar_magnetic_i_efecte_hall(entrada: dict[str, Any], traza: Trace)
             }
         else:
             n = num(entrada, "n")
+            if n <= 0:
+                raise error("BAD_INPUT", "la densidad n debe ser positiva")
             vh = (abs(I) * B) / (n * q * t)
             vd = vh / (B * w)
             rh = 1.0 / (n * q)

@@ -162,7 +162,7 @@ def canvi_base_cilindriques_esferiques(entrada: dict[str, Any], traza: Trace) ->
         raise error("BAD_INPUT", f"sistema_destino desconocido: {sistema_destino}")
 
     norma_destino = math.sqrt(sum(c ** 2 for c in v_dest))
-    disc = abs(norma_origen - norma_destino)
+    disc = abs(norma_origen - norma_destino) / max(1.0, norma_origen)
     sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "invarianza_norma_rotacion_ortonormal", f"disc={disc:.2e}")
 
     traza.add(
@@ -254,13 +254,14 @@ def dipol_electric_eixos(entrada: dict[str, Any], traza: Trace) -> dict[str, Any
     px, py, pz = punto
 
     # Camino 1: Cálculo analítico canónico según región
-    en_eje_z = math.isclose(px, 0.0, abs_tol=1e-9) and math.isclose(py, 0.0, abs_tol=1e-9)
-    en_eje_x = math.isclose(py, 0.0, abs_tol=1e-9) and math.isclose(pz, 0.0, abs_tol=1e-9)
+    # «sobre el eje» se mide contra el tamaño del dipolo (un dipolo molecular tiene a ~ 1e-10 m)
+    en_eje_z = abs(px) <= 1e-9 * a and abs(py) <= 1e-9 * a
+    en_eje_x = abs(py) <= 1e-9 * a and abs(pz) <= 1e-9 * a
 
     if en_eje_z:
         z = pz
         abs_z = abs(z)
-        if math.isclose(abs_z, a, abs_tol=1e-6):
+        if abs(abs_z - a) <= 1e-6 * a:
             raise error("SINGULARITY", "Punto sobre una de las cargas del dipolo")
         if abs_z > a:
             Ez = K_COULOMB * (2.0 * abs_z * p_momento) / ((z ** 2 - a ** 2) ** 2)
@@ -291,8 +292,12 @@ def dipol_electric_eixos(entrada: dict[str, Any], traza: Trace) -> dict[str, Any
         Ex = Er * math.sin(theta) * math.cos(phi) + Etheta * math.cos(theta) * math.cos(phi)
         Ey = Er * math.sin(theta) * math.sin(phi) + Etheta * math.cos(theta) * math.sin(phi)
         Ez = Er * math.cos(theta) - Etheta * math.sin(theta)
-        E_vector = [Ex, Ey, Ez]
+        # el campo es el de Coulomb exacto; la expresión dipolar lejana solo se da como aproximación
         E_aprox = [Ex, Ey, Ez]
+        r_mas = math.sqrt(px ** 2 + py ** 2 + (pz - a) ** 2)
+        r_men = math.sqrt(px ** 2 + py ** 2 + (pz + a) ** 2)
+        E_vector = [K_COULOMB * Q * (c / r_mas ** 3 - c / r_men ** 3) for c in (px, py)]
+        E_vector.append(K_COULOMB * Q * ((pz - a) / r_mas ** 3 - (pz + a) / r_men ** 3))
 
     # Camino 2 independiente: Superposición vectorial directa de Coulomb de las dos cargas
     # Carga 1 (+Q en [0, 0, a]):
@@ -309,7 +314,22 @@ def dipol_electric_eixos(entrada: dict[str, Any], traza: Trace) -> dict[str, Any
     mod_coulomb = math.sqrt(sum(c ** 2 for c in E_coulomb))
     mod_formula = math.sqrt(sum(c ** 2 for c in E_vector))
 
-    disc = abs(mod_coulomb - mod_formula) / max(mod_coulomb, 1e-9)
+    disc = abs(mod_coulomb - mod_formula) / mod_coulomb
+    if not (en_eje_z or en_eje_x):
+        # fuera de los ejes las dos expresiones son la misma suma: se contrasta con -grad V numérico
+        h = 1e-6 * min(d1, d2)
+
+        def v_en(q):
+            return K_COULOMB * Q * (1.0 / math.sqrt(q[0] ** 2 + q[1] ** 2 + (q[2] - a) ** 2)
+                                    - 1.0 / math.sqrt(q[0] ** 2 + q[1] ** 2 + (q[2] + a) ** 2))
+
+        e_num = []
+        for k in range(3):
+            mas, menos = list(punto), list(punto)
+            mas[k] += h
+            menos[k] -= h
+            e_num.append(-(v_en(mas) - v_en(menos)) / (2.0 * h))
+        disc = math.sqrt(sum((e_num[k] - E_vector[k]) ** 2 for k in range(3))) / mod_formula
     sello = Seal(VERIFIED if disc < 1e-4 else DISCREPANT, "analitica_vs_superposicion_coulomb", f"disc={disc:.2e}")
 
     # Potencial electrostático exacto V = k Q / d1 - k Q / d2
@@ -402,7 +422,7 @@ def potencial_sistema_carregues_puntuals(entrada: dict[str, Any], traza: Trace) 
         e_total[2] += fac_e * dz
 
     # Segundo camino de verificación: Diferenciación numérica del potencial E = -grad(V)
-    h_eps = 1e-6
+    h_eps = 1e-6 * min(math.dist(punto, [float(x) for x in c["pos"]]) for c in cargas)
     e_num = [0.0, 0.0, 0.0]
     for axis in range(3):
         p_plus = list(punto)
@@ -417,7 +437,9 @@ def potencial_sistema_carregues_puntuals(entrada: dict[str, Any], traza: Trace) 
 
     mod_analitico = math.sqrt(sum(c ** 2 for c in e_total))
     mod_numerico = math.sqrt(sum(c ** 2 for c in e_num))
-    disc = abs(mod_analitico - mod_numerico) / max(mod_analitico, 1.0)
+    # la escala es la suma de los módulos: si los campos se cancelan, el total puede ser ~0
+    escala = sum(K_COULOMB * abs(float(c["q"])) / math.dist(punto, [float(x) for x in c["pos"]]) ** 2 for c in cargas)
+    disc = math.dist(e_total, e_num) / max(escala, 1e-300)
     sello = Seal(VERIFIED if disc < 1e-4 else DISCREPANT, "analitico_vs_gradiente_potencial", f"disc={disc:.2e}")
 
     traza.add(
@@ -504,7 +526,10 @@ def energia_electrostica_sistema_puntual(entrada: dict[str, Any], traza: Trace) 
             v_pre += K_COULOMB * qj / rij
         w_ensamble += qi * v_pre
 
-    disc = abs(u_pares - w_ensamble) / max(abs(u_pares), 1e-9)
+    escala = sum(K_COULOMB * abs(float(cargas[i]["q"]) * float(cargas[j]["q"]))
+                 / math.dist([float(x) for x in cargas[i]["pos"]], [float(x) for x in cargas[j]["pos"]])
+                 for i in range(n) for j in range(i + 1, n))
+    disc = abs(u_pares - w_ensamble) / max(escala, 1e-300)
     sello = Seal(VERIFIED if disc < 1e-8 else DISCREPANT, "suma_pares_vs_ensamble_secuencial", f"disc={disc:.2e}")
 
     traza.add(
@@ -602,83 +627,87 @@ def potencial_distribucions_continues_canoniques(entrada: dict[str, Any], traza:
     geometria = str(req(entrada, "geometria")).lower()
     distancia = num(entrada, "distancia")  # Coordenada evaluada (z, r o x) en m
 
-    if geometria == "anell":
-        a_radio = num(entrada, "radio")
-        Q = num(entrada, "Q")
-        z = distancia
-        v_eval = K_COULOMB * Q / math.sqrt(z ** 2 + a_radio ** 2)
-        e_eval = K_COULOMB * Q * z / ((z ** 2 + a_radio ** 2) ** 1.5)
-        # Camino 2: Derivada numérica E_z = -dV/dz
-        hz = 1e-6
-        v_p = K_COULOMB * Q / math.sqrt((z + hz) ** 2 + a_radio ** 2)
-        v_m = K_COULOMB * Q / math.sqrt((z - hz) ** 2 + a_radio ** 2)
-        e_num = -(v_p - v_m) / (2.0 * hz)
-    elif geometria == "disc":
+    if geometria in ("anell", "disc", "escorca_esferica", "esfera_uniforme"):
         R_radio = num(entrada, "radio")
         Q = num(entrada, "Q")
-        sigma = Q / (math.pi * R_radio ** 2)
-        z = distancia
-        abs_z = abs(z)
-        if abs_z > 0:
-            v_eval = 2.0 * math.pi * K_COULOMB * sigma * abs_z * (math.sqrt(1.0 + (R_radio / abs_z) ** 2) - 1.0)
-            sign_z = 1.0 if z > 0 else -1.0
-            e_eval = 2.0 * math.pi * K_COULOMB * sigma * sign_z * (1.0 - abs_z / math.sqrt(z ** 2 + R_radio ** 2))
-        else:
-            v_eval = 2.0 * math.pi * K_COULOMB * sigma * R_radio
-            e_eval = 0.0
-        # Camino 2: límite lejano |z| >> R -> V ~ k Q / |z|
-        v_lejos = K_COULOMB * Q / max(abs_z, 1e-6)
-        e_num = e_eval
+        if R_radio <= 0:
+            raise error("BAD_INPUT", "el radio debe ser positivo")
+    d = distancia
+
+    if geometria == "anell":
+        def potencial(z):
+            return K_COULOMB * Q / math.sqrt(z ** 2 + R_radio ** 2)
+
+        v_eval = potencial(d)
+        e_eval = K_COULOMB * Q * d / ((d ** 2 + R_radio ** 2) ** 1.5)
+        escala_d = R_radio
+    elif geometria == "disc":
+        dos_k_sigma = 2.0 * K_COULOMB * Q / R_radio ** 2  # 2·pi·k·sigma
+
+        def potencial(z):
+            # sqrt(z² + R²) - |z| escrito sin cancelación para |z| >> R
+            return dos_k_sigma * R_radio ** 2 / (math.sqrt(z ** 2 + R_radio ** 2) + abs(z))
+
+        v_eval = potencial(d)
+        raiz = math.sqrt(d ** 2 + R_radio ** 2)
+        e_eval = 0.0 if d == 0 else math.copysign(dos_k_sigma * R_radio ** 2 / (raiz * (raiz + abs(d))), d * dos_k_sigma)
+        escala_d = R_radio
     elif geometria == "pla_infinit":
         sigma = num(entrada, "sigma")
         V0 = num(entrada, "V0")
-        x = distancia
-        v_eval = V0 - 2.0 * math.pi * K_COULOMB * sigma * abs(x)
-        sign_x = 1.0 if x > 0 else (-1.0 if x < 0 else 0.0)
+
+        def potencial(x):
+            return V0 - 2.0 * math.pi * K_COULOMB * sigma * abs(x)
+
+        v_eval = potencial(d)
+        sign_x = 1.0 if d > 0 else (-1.0 if d < 0 else 0.0)
         e_eval = 2.0 * math.pi * K_COULOMB * sigma * sign_x
-        e_num = sigma / (2.0 * EPSILON_0) * sign_x
-    elif geometria == "escorca_esferica":
-        R_radio = num(entrada, "radio")
-        Q = num(entrada, "Q")
-        r = abs(distancia)
-        if r >= R_radio:
-            v_eval = K_COULOMB * Q / r
-            e_eval = K_COULOMB * Q / (r ** 2)
+        escala_d = 1.0
+    elif geometria in ("escorca_esferica", "esfera_uniforme"):
+        maciza = geometria == "esfera_uniforme"
+
+        def potencial(r):
+            if r >= R_radio:
+                return K_COULOMB * Q / r
+            return (K_COULOMB * Q / (2.0 * R_radio)) * (3.0 - (r / R_radio) ** 2) if maciza else K_COULOMB * Q / R_radio
+
+        d = abs(distancia)
+        v_eval = potencial(d)
+        if d >= R_radio:
+            e_eval = K_COULOMB * Q / d ** 2
         else:
-            v_eval = K_COULOMB * Q / R_radio
-            e_eval = 0.0
-        e_num = e_eval
-    elif geometria == "esfera_uniforme":
-        R_radio = num(entrada, "radio")
-        Q = num(entrada, "Q")
-        r = abs(distancia)
-        if r >= R_radio:
-            v_eval = K_COULOMB * Q / r
-            e_eval = K_COULOMB * Q / (r ** 2)
-        else:
-            v_eval = (K_COULOMB * Q / (2.0 * R_radio)) * (3.0 - (r / R_radio) ** 2)
-            e_eval = (K_COULOMB * Q / (R_radio ** 3)) * r
-        # Verificación por derivación E = -dV/dr
-        hr = 1e-6
-        if r + hr <= R_radio:
-            vp = (K_COULOMB * Q / (2.0 * R_radio)) * (3.0 - ((r + hr) / R_radio) ** 2)
-            vm = (K_COULOMB * Q / (2.0 * R_radio)) * (3.0 - ((r - hr) / R_radio) ** 2)
-            e_num = -(vp - vm) / (2.0 * hr)
-        else:
-            e_num = e_eval
+            e_eval = (K_COULOMB * Q / R_radio ** 3) * d if maciza else 0.0
+        escala_d = R_radio
     elif geometria == "linia_infinita":
         lamb = num(entrada, "lambda")
         R_ref = num(entrada, "R_ref")
-        r = abs(distancia)
-        if r <= 0:
+        d = abs(distancia)
+        if d <= 0:
             raise error("SINGULARITY", "r=0 sobre la línea infinita cargada")
-        v_eval = 2.0 * K_COULOMB * lamb * math.log(R_ref / r)
-        e_eval = 2.0 * K_COULOMB * lamb / r
-        e_num = lamb / (2.0 * math.pi * EPSILON_0 * r)
+        if R_ref <= 0:
+            raise error("BAD_INPUT", "R_ref debe ser positiva")
+
+        def potencial(r):
+            return 2.0 * K_COULOMB * lamb * math.log(R_ref / r)
+
+        v_eval = potencial(d)
+        e_eval = 2.0 * K_COULOMB * lamb / d
+        escala_d = d
     else:
         raise error("BAD_INPUT", f"Geometría no soportada: {geometria}")
 
-    disc = abs(e_eval - e_num) / max(abs(e_eval), 1.0)
+    # Camino 2: E = -dV/dd numérico; en la superficie de una esfera, por el lado exterior
+    h = 1e-6 * max(abs(d), escala_d)
+    if geometria in ("escorca_esferica", "esfera_uniforme") and abs(d - R_radio) <= h:
+        e_num = -(potencial(d + 2.0 * h) - potencial(d + h)) / h if d >= R_radio else e_eval
+    elif geometria in ("disc", "pla_infinit") and d == 0:
+        e_num = -(potencial(h) - potencial(-h)) / (2.0 * h)
+    elif geometria == "esfera_uniforme" and d == 0:
+        e_num = 0.0
+    else:
+        e_num = -(potencial(d + h) - potencial(d - h)) / (2.0 * h)
+
+    disc = abs(e_eval - e_num) / max(abs(e_eval), abs(v_eval) / max(abs(d), escala_d), 1e-300)
     sello = Seal(VERIFIED if disc < 1e-4 else DISCREPANT, "analitico_vs_segundo_camino_campo", f"disc={disc:.2e}")
 
     traza.add(
@@ -750,9 +779,8 @@ def equilibri_conductors_esferics_connectats(entrada: dict[str, Any], traza: Tra
     sigma2 = Q2 / area2
 
     # Verificación del efecto de las puntas: E1 / E2 == R2 / R1
-    rel_campos = E1 / E2
     rel_radios = R2 / R1
-    disc = abs(rel_campos - rel_radios) / rel_radios
+    disc = abs(E1 - E2 * rel_radios) / max(abs(E1), 1e-300)
     sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "efecto_puntas_razon_inversa_radios", f"disc={disc:.2e}")
 
     traza.add(
@@ -784,7 +812,7 @@ def equilibri_conductors_esferics_connectats(entrada: dict[str, Any], traza: Tra
             "campo_superficial_2_V_m": E2,
             "densidad_superficial_1_C_m2": sigma1,
             "densidad_superficial_2_C_m2": sigma2,
-            "razon_campos_E2_sobre_E1": E2 / E1,
+            "razon_campos_E2_sobre_E1": R1 / R2,
         },
         "unidades": {
             "potencial_comun_V": "V",
@@ -909,7 +937,8 @@ def multipolos_cargas_puntuales(entrada: dict[str, Any], traza: Trace) -> dict[s
     err8 = abs(v_exacto - v_aprox8)
     err_dip = abs(v_exacto - (v0 + v1))
     err_cuad = abs(v_exacto - (v0 + v1 + v2))
-    verificado = err8 <= err_dip and err8 <= err_cuad
+    margen = 1e-12 * (abs(v0) + abs(v1) + abs(v2) + abs(v3))  # redondeo cuando la cola se cancela
+    verificado = err8 <= err_dip + margen and err8 <= err_cuad + margen
     escala = abs(v0) + abs(v1) + abs(v2) + abs(v3)
     traza.add(
         kind="metodo", rule="electrostatica.multipolos",
