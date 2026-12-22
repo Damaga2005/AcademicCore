@@ -134,8 +134,9 @@ def test_las_flechas_del_mapa_son_los_nombres_de_las_formulas():
     assert [rotulo for col, rotulo, _ in nodos.values() if col == 0].count("TH") == 1
 
 
-def test_hay_mapa_para_todas_las_operaciones():
-    for op in MUESTRAS:
+@pytest.mark.parametrize("parte", range(8))  # en trozos, para repartirlo entre procesos
+def test_hay_mapa_para_todas_las_operaciones(parte):
+    for op in sorted(MUESTRAS)[parte::8]:
         dibujo = mapa(_resultado(op))
         assert dibujo is not None, op
         ET.fromstring(dibujo.svg)

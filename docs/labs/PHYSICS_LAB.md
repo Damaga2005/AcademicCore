@@ -11,7 +11,7 @@ Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D5)*
 
 ## Estado actual (2026-12-22) — leer primero
 
-> Resumen de una página del estado vigente. El detalle por área está en `PHYSICS_GAP_MATRIX.md` (veredictos §9.4–§9.12), el inventario operación a operación en `PHYSICS_INVENTARIO_PHY.md` (332 operaciones) y la entrega por oleadas en §9.46–§9.432 de este documento. Las secciones anteriores a §9.46 son especificación normativa e historia: sus cifras son fotografías de su fecha (véase el addendum anterior).
+> Resumen de una página del estado vigente. El detalle por área está en `PHYSICS_GAP_MATRIX.md` (veredictos §9.4–§9.12), el inventario operación a operación en `PHYSICS_INVENTARIO_PHY.md` (332 operaciones) y la entrega por oleadas en §9.46–§9.433 de este documento. Las secciones anteriores a §9.46 son especificación normativa e historia: sus cifras son fotografías de su fecha (véase el addendum anterior).
 
 **Exámenes: qué no cuenta como resuelto (regla 11, 2026-12-22).** Los 21 tests que hacían parte del trabajo se han revisado: 19 pasan ahora los datos al motor y comparan su salida, y 2 quedan **no soportados** (xfail, sin ejecutar): la σ de la interferometría costera (Final enero 2022 P1.3) y las cuestiones teóricas de noviembre de 2025. `tests/test_fisica_examenes_parciales_motor.py` vigila que no aparezcan nuevos. El análisis es sintáctico: no detecta números deducidos a mano y escritos como literales, así que no demuestra que el resto cumpla la regla.
 
@@ -4417,3 +4417,13 @@ Valores y sellos de los ejemplos: idénticos. **Coste:** la suma del paso a paso
   los rechazados) salen idénticos al código anterior. Los casos al azar no forman parte del repositorio.
 - Tiempos de cálculo en una máquina de 4 hilos, mínimo de varias repeticiones; no son un umbral.
 - `operadors_diferencials_maxwell` (17 ms) sigue igual: su tiempo es álgebra simbólica de MathLab.
+
+### 9.433 Pruebas de Física más rápidas (2026-12-22)
+
+- `python tools/physics_tests.py` ejecuta las pruebas de Física, arquitectura y LaTeX en paralelo, dando a
+  pytest la carpeta y filtrando por nombre. Con los ficheros sueltos recorría `tests/` una vez por fichero:
+  la recogida tardaba 14,6 s por proceso y ahora 2 s. Se recogen las mismas pruebas.
+- La prueba de claves repetidas ya no retiene en memoria los árboles de los ~1.500 ficheros de prueba
+  (12,7 → 6 s) y la de «hay mapa para todas» se reparte en ocho trozos.
+- En una máquina de 4 hilos: 43–54 s en tres ejecuciones, frente a 59–78 s con la orden anterior. 3.241
+  pasan, 1 omitida, 2 fallos esperados. CI no se ha cambiado.
