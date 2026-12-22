@@ -1093,7 +1093,7 @@ _SIMBOLOS_PRESENTACION_Y_SELLOS = {
     "comprobaciones_restantes": "newton propagacion propagacion_potencia",
     "formulas": "EntradaFormula nombre_legible catalogo bloques areas filtrar",
     "sustituciones": "pasos",
-    "simbolos_nombres": "latex texto bonito sin_choques unidad_de_clave unidad_latex",
+    "simbolos_nombres": "latex texto bonito sin_choques unidad_de_clave unidad_latex es_constante",
     "evaluacion_expresiones": "evaluar",
     "unidades_declaradas": "unidad_por_nombre completar",
     "modos_inversos": "vuelo_vertical paso_por_altura fusion_por_conduccion deriva_desde_material autoinduccion_desde_fem empuje_por_intensidad longitud_onda_desde_franja rendija_desde_minimo numero_cuantico_caja_1d",
@@ -1101,6 +1101,9 @@ _SIMBOLOS_PRESENTACION_Y_SELLOS = {
     "entradas_fisicas": "rechazar_no_fisicos",
     "corrector_procedimiento": "PasoCorregido CorreccionProcedimiento plantilla corregir_procedimiento",
     "guia": "corto latex_de desarrollo",
+    "correccion_lectura": "LARGO_MAXIMO LineaLeida normalizar_nombre piezas a_python leer_linea",
+    "correccion_causas": "MAX_CAMBIOS MAX_PARES Causa formula_legible dos_errores buscar",
+    "correccion_escrita": "MAX_LINEAS REDONDEO BIEN LineaCorregida CorreccionEscrita corregir_texto plantilla_texto",
 }
 SIMBOLOS_PHY.update({
     f"{modulo}.{nombre}": (f"src/academic_core/domain/circuits/physics/{modulo}.py", "PHY-CORE-003")

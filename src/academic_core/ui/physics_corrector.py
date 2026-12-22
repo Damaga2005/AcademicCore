@@ -1,15 +1,38 @@
 # SPDX-License-Identifier: MIT
-"""Pestaña «Corregir desarrollo»: el alumno rellena los pasos y se le señala el primer error."""
+"""Pestaña «Corregir desarrollo»: el alumno escribe su resolución y se corrige sobre su texto."""
 
 from __future__ import annotations
 
+import html
 import json
 from typing import Callable
 
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QTextBrowser, QVBoxLayout, QWidget
 
-from academic_core.domain.circuits.physics import corrector_procedimiento as corrector
+from academic_core.domain.circuits.physics import correccion_escrita as corrector
 from academic_core.errors import AcademicCoreError
+
+#: color de cada marca, legible en tema claro y oscuro
+_COLOR = {corrector.BIEN: "#2e8b57", corrector.MAL: "#d9534f", corrector.ARRASTRE: "#c98a00",
+          corrector.SIN_EVALUAR: "#808080"}
+
+
+def _linea_html(numero: int, linea: corrector.LineaCorregida) -> str:
+    texto = linea.original
+    if linea.tramo and linea.marca == corrector.MAL:
+        i, j = linea.tramo
+        texto = (f"{html.escape(texto[:i])}<span style='text-decoration: underline; color: {_COLOR[linea.marca]}'>"
+                 f"<b>{html.escape(texto[i:j])}</b></span>{html.escape(texto[j:])}")
+    else:
+        texto = html.escape(texto)
+    return (f"<tr><td style='color: {_COLOR[linea.marca]}'><b>{linea.marca}</b></td>"
+            f"<td>{numero}.</td><td><tt>{texto}</tt></td><td>{html.escape(linea.comentario)}</td></tr>")
+
+
+def informe_html(correccion: corrector.CorreccionEscrita) -> str:
+    filas = "".join(_linea_html(n, li) for n, li in enumerate(correccion.lineas, 1))
+    return (f"<table width='100%' cellspacing='0' cellpadding='4'>{filas}</table>"
+            f"<p><b>Veredicto: {html.escape(correccion.veredicto)}.</b> {html.escape(correccion.resumen)}</p>")
 
 
 class PanelCorrector(QWidget):
@@ -18,13 +41,13 @@ class PanelCorrector(QWidget):
     def __init__(self, peticion: Callable[[], tuple[str, str]], parent=None):
         super().__init__(parent)
         self._peticion = peticion
-        ayuda = QLabel("Pide la plantilla, rellena cada «valor» (y, si quieres, «expresion») y corrige.")
+        ayuda = QLabel("Escribe tu resolución, una igualdad por línea: «QH = n R TH ln 2 = 3458 J». "
+                       "Se corrigen fórmulas y números, no frases.")
         ayuda.setWordWrap(True)
         self.editor = QPlainTextEdit()
-        self.editor.setAccessibleName("Pasos del desarrollo en formato JSON")
-        self.informe = QPlainTextEdit()
-        self.informe.setReadOnly(True)
-        self.informe.setAccessibleName("Informe de corrección del desarrollo")
+        self.editor.setAccessibleName("Tu resolución, una igualdad por línea")
+        self.informe = QTextBrowser()
+        self.informe.setAccessibleName("Corrección de tu resolución")
         self.boton_plantilla = QPushButton("Crear plantilla")
         self.boton_corregir = QPushButton("Corregir")
         botones = QHBoxLayout()
@@ -36,21 +59,25 @@ class PanelCorrector(QWidget):
         lay.addWidget(ayuda)
         lay.addLayout(botones)
         lay.addWidget(self.editor, 1)
-        lay.addWidget(self.informe, 1)
+        lay.addWidget(self.informe, 2)
         self.boton_plantilla.clicked.connect(self.crear_plantilla)
         self.boton_corregir.clicked.connect(self.corregir)
 
     def crear_plantilla(self) -> None:
-        self._intentar(lambda op, datos: self.editor.setPlainText(
-            json.dumps(corrector.plantilla(op, datos), indent=2, ensure_ascii=False)))
-
-    def corregir(self) -> None:
         def hacer(op, datos):
-            escritos = [p for p in json.loads(self.editor.toPlainText() or "[]")
-                        if not (isinstance(p, dict) and p.get("valor") is None)]
-            self.informe.setPlainText(corrector.corregir_procedimiento(op, datos, escritos).texto())
+            if self.editor.toPlainText().strip():  # no se pisa lo que ya ha escrito
+                self.informe.setPlainText("Borra tu resolución para crear una plantilla nueva.")
+                return
+            plantilla = corrector.plantilla_texto(op, datos)
+            if not plantilla:
+                self.informe.setPlainText("Esta operación no tiene plantilla: escribe directamente lo que calculas.")
+            self.editor.setPlainText(plantilla)
 
         self._intentar(hacer)
+
+    def corregir(self) -> None:
+        self._intentar(lambda op, datos: self.informe.setHtml(
+            informe_html(corrector.corregir_texto(op, datos, self.editor.toPlainText()))))
 
     def _intentar(self, accion) -> None:
         self.informe.clear()

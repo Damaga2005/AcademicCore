@@ -72,20 +72,19 @@ def test_entradas_invalidas(datos):
         corregir_procedimiento("no_existe", datos, [])
 
 
-def test_la_pestana_corrige(qtbot, datos):
-    import json
-
+def test_la_pestana_corrige_sobre_lo_escrito(qtbot):
     from academic_core.ui.physics_lab import PhysicsLabPanel
 
     panel = PhysicsLabPanel()
     qtbot.addWidget(panel)
-    panel.abrir_operacion(OP)
-    panel.panel_corrector.crear_plantilla()
-    pasos = json.loads(panel.panel_corrector.editor.toPlainText())
-    pasos[0]["valor"] = 123.0
-    panel.panel_corrector.editor.setPlainText(json.dumps(pasos))
-    panel.panel_corrector.corregir()
-    assert "Veredicto:" in panel.panel_corrector.informe.toPlainText()
+    panel.abrir_operacion("ciclo_carnot")
+    corrector = panel.panel_corrector
+    corrector.crear_plantilla()
+    assert "η carnot = " in corrector.editor.toPlainText()
+    corrector.editor.setPlainText("QH = n R TH log10(2) = 1501,6 J")
+    corrector.corregir()
+    informe = corrector.informe.toPlainText()
+    assert "log10" in informe and "Veredicto:" in informe
 
 
 def test_el_evaluador_rechaza_lo_que_no_es_una_expresion_del_motor():

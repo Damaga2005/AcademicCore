@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: MIT
+"""Corrector sobre el texto del alumno: cada causa que afirma se comprueba con un error puesto a propósito."""
+
+import copy
+
+import pytest
+
+from academic_core.domain.circuits.physics import correccion_escrita as C
+from academic_core.domain.circuits.physics import correccion_lectura as L
+from academic_core.domain.circuits.physics.muestras import MUESTRAS
+from academic_core.errors import AcademicCoreError
+
+OP = "ciclo_carnot"  # TH=600 K, TC=300 K, n=1, razón de expansión 2
+
+
+def _corrige(texto, op=OP):
+    return C.corregir_texto(op, copy.deepcopy(MUESTRAS[op]), texto)
+
+
+@pytest.mark.parametrize("linea", [
+    "η carnot = 1 - TC/TH = 1 - 300/600 = 0,5", "eta_carnot = 0.5", "QH = n·R·TH·ln(2) = 3458 J",
+    "QH = n R T_H ln 2 = 3457,9 J", "Q_C = -1728,9", "QC = 1728.9", "T_H = 600",
+])
+def test_lo_que_esta_bien_no_se_marca_mal(linea):
+    assert _corrige(linea).lineas[0].marca == C.BIEN
+
+
+@pytest.mark.parametrize("linea, debe_decir", [
+    ("QH = n R TH log10(2) = 1501,6 J", ["log10", "en lugar de ln"]),
+    ("QH = R TC ln(2)", ["puesto TC donde va TH"]),
+    ("QH = 8.314*300*ln 2", ["Tu número sale así", "TC donde va TH"]),
+    ("QH = n R TH ln 2 = 3000", ["Error de cálculo", "planteamiento es correcto"]),
+    ("eta = TH/TC = 2", ["dos errores", "Falta el término 1", "al revés"]),
+    ("QC = 3457.9", ["No coincide", "Sale -1728,9"]),
+])
+def test_la_causa_que_se_da_es_la_del_error_puesto(linea, debe_decir):
+    corregida = _corrige(linea).lineas[0]
+    assert corregida.marca == C.MAL
+    for trozo in debe_decir:
+        assert trozo in corregida.comentario
+
+
+def test_con_la_formula_delante_no_se_inventa_otra():
+    # 1 + TH/TH también da 2, pero nadie escribió eso
+    comentario = _corrige("eta = TH/TC = 2").lineas[0].comentario
+    assert "Signo cambiado" not in comentario
+
+
+def test_un_numero_sin_explicacion_dice_que_no_la_sabe():
+    corregida = _corrige("eta = 1 - 327/627 = 0,478").lineas[0]
+    assert corregida.marca == C.MAL and "no sé decir qué error" in corregida.comentario
+
+
+def test_el_error_arrastrado_no_cuenta_como_propio_y_se_senala_el_primero():
+    r = _corrige("QH = n R TH log10(2) = 1501,6 J\nQC = -1728,9\nW = QH + QC = -227 J")
+    assert [li.marca for li in r.lineas] == [C.MAL, C.BIEN, C.ARRASTRE]
+    assert r.primer_error == 1 and r.veredicto == "parcial"
+    i, j = r.lineas[0].tramo
+    assert r.lineas[0].original[i:j] == "log10"
+
+
+def test_la_prosa_no_se_evalua_y_se_dice_lo_que_falta():
+    r = _corrige("porque el ciclo es reversible\nQH = 3457,9")
+    assert r.lineas[0].marca == C.SIN_EVALUAR and r.veredicto == "parcial"
+    assert r.faltan and "discrepancia" not in " ".join(r.faltan)
+
+
+@pytest.mark.parametrize("malo", [
+    "x = __import__('os').system('ls')", "x = 9**9**9**9", "x = " + "(" * 200, "= 3", "x =", "x" * 400 + " = 1",
+])
+def test_la_entrada_rara_no_rompe_ni_ejecuta_nada(malo):
+    assert _corrige(malo).lineas[0].marca in (C.SIN_EVALUAR, C.MAL)
+
+
+def test_sin_nada_escrito_se_rechaza():
+    with pytest.raises(AcademicCoreError):
+        _corrige("   \n ")
+
+
+@pytest.mark.parametrize("escrito, leido", [("η carnot", "etacarnot"), ("T_H", "TH"), ("Δ_tot", "deltatot")])
+def test_formas_de_escribir_un_nombre(escrito, leido):
+    assert L.normalizar_nombre(escrito) == leido
+
+
+def test_la_coma_decimal_se_lee():
+    leida = L.leer_linea("QH = 1,5·10^3 J")
+    assert leida.valor == 1500.0 and leida.unidad == "J"
+
+
+def test_el_nombre_de_una_derivada_se_lee():
+    assert L.leer_linea("φ̇ = 0,5").nombre == "phidot"

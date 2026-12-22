@@ -94,6 +94,11 @@ _PEGADOS = frozenset(
     "Pa Pd Va Ua Ud Cp Cv cp cv ce Lp Up na nd nv ra rg rp vd Pb Pc Tb Tc Ub Uc Vb".split())
 
 
+def es_constante(nombre: str) -> bool:
+    """¿Es una constante del código (R_GAS, K_COULOMB…) y no una magnitud del problema?"""
+    return nombre in _CONSTANTES
+
+
 def _segun_nombre(nombre: str, sufijo: str, unidad: str) -> str:
     """El mismo final significa cosas distintas según la magnitud que nombra."""
     if sufijo == "m3" and not nombre.startswith(("volumen", "V_")):

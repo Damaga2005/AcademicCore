@@ -11,7 +11,7 @@ Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D5)*
 
 ## Estado actual (2026-12-22) — leer primero
 
-> Resumen de una página del estado vigente. El detalle por área está en `PHYSICS_GAP_MATRIX.md` (veredictos §9.4–§9.12), el inventario operación a operación en `PHYSICS_INVENTARIO_PHY.md` (332 operaciones) y la entrega por oleadas en §9.46–§9.419 de este documento. Las secciones anteriores a §9.46 son especificación normativa e historia: sus cifras son fotografías de su fecha (véase el addendum anterior).
+> Resumen de una página del estado vigente. El detalle por área está en `PHYSICS_GAP_MATRIX.md` (veredictos §9.4–§9.12), el inventario operación a operación en `PHYSICS_INVENTARIO_PHY.md` (332 operaciones) y la entrega por oleadas en §9.46–§9.420 de este documento. Las secciones anteriores a §9.46 son especificación normativa e historia: sus cifras son fotografías de su fecha (véase el addendum anterior).
 
 **Exámenes: qué no cuenta como resuelto (regla 11, 2026-12-22).** Los 21 tests que hacían parte del trabajo se han revisado: 19 pasan ahora los datos al motor y comparan su salida, y 2 quedan **no soportados** (xfail, sin ejecutar): la σ de la interferometría costera (Final enero 2022 P1.3) y las cuestiones teóricas de noviembre de 2025. `tests/test_fisica_examenes_parciales_motor.py` vigila que no aparezcan nuevos. El análisis es sintáctico: no detecta números deducidos a mano y escritos como literales, así que no demuestra que el resto cumpla la regla.
 
@@ -4245,3 +4245,21 @@ Valores y sellos de los ejemplos: idénticos. **Coste:** la suma del paso a paso
   comparables con las cifras de §9.418, tomadas en otra máquina. Es el tiempo de ejemplos repetidos: la primera
   vez que se pide cada fórmula la caché está vacía.
 - En el texto del motor, un símbolo de una letra con subíndice sin Unicode se escribe pegado (`T_H` → «TH»).
+
+### 9.420 Corrector sobre el texto del alumno (2026-12-22)
+
+- La pestaña «Corregir desarrollo» deja de pedir JSON: se escribe una igualdad por línea y se devuelve el
+  mismo texto marcado (bien, mal, arrastre, no evaluada), con el trozo señalado y la causa al lado.
+  Módulos: `correccion_lectura.py`, `correccion_causas.py`, `correccion_escrita.py`. Sin IA y sin `eval`.
+- Una causa solo se afirma si, con ese cambio, sale el número escrito. Con la fórmula delante se exige además
+  que la fórmula cambiada coincida con la suya al variar los datos que nombra. Con solo el número se presenta
+  como «Tu número sale así». Si nada lo explica, lo dice.
+- **Comprobado:** escribiendo los resultados correctos del motor, 1.249 líneas en las 311 operaciones con
+  plantilla, ninguna marcada como mal (comprobación contra el propio motor: solo demuestra que no hay falsos
+  «mal» por lectura o nombres). Con números al azar, 950 «no sé», 1 causa (factor 2 por casualidad) y 2 sin
+  marcar como mal. Errores puestos a propósito en `ciclo_carnot`: `tests/test_fisica_correccion_escrita.py`.
+- **Límites:** no entiende prosa; las causas buscadas son una lista cerrada (logaritmo, seno/coseno, datos
+  intercambiados, factor, término, signo, cociente, exponente, °C, grados, prefijos; como mucho dos a la vez y
+  solo con fórmula); las causas se han probado caso a caso en pocas operaciones; no evalúa hipótesis físicas.
+  21 operaciones no tienen plantilla (sus resultados no salen de un paso escalar).
+- El corrector anterior por pasos (`corrector_procedimiento`) se conserva como API.

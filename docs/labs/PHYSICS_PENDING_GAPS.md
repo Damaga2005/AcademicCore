@@ -13,7 +13,7 @@
 | PHY-GAP-01 datos espectroscópicos | **Bloqueado por fuente/datos**: sin cambios; no se han añadido coeficientes |
 | PHY-GAP-02 trazabilidad UI/visualización | **Parcial**: recorrido automático de las 332 por el panel (`PHYSICS_TRAZABILIDAD_UI.md`); todas las magnitudes numéricas de los ejemplos tienen unidad o la indicación «según los datos/el campo»; sin revisión visual humana, ni exportación, ni matriz por las 36 áreas |
 | PHY-GAP-03 diagramas | **Pendiente**: sin cambios |
-| PHY-GAP-04 corrector de procedimientos | **Parcial**: corrige magnitudes y expresiones paso a paso en 329 operaciones; no prosa ni métodos alternativos |
+| PHY-GAP-04 corrector de procedimientos | **Parcial**: corrige sobre el texto del alumno y da la causa cuando la puede reproducir (§9.420); no prosa, métodos alternativos ni hipótesis físicas |
 | PHY-GAP-05 validación externa | **Parcial**: 76 comprobaciones independientes nuevas; 114 casos (68 de OpenStax); 279 operaciones sin ninguno; los 3 ejemplos antes sin soporte ya resueltos |
 | Sustituciones intermedias en el paso a paso | **Cubierto en los 332 ejemplos** con sustituciones tomadas del cálculo; de los bucles solo la primera vuelta |
 | Presentación del paso a paso y LaTeX (§9.412–§9.417) | **Parcial**: sin probar en Windows ni con pantalla real; con paso a paso, mediana 1,06 ms (§9.419) |
