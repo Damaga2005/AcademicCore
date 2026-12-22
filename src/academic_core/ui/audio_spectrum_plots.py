@@ -88,7 +88,7 @@ class AudioSpectrumPlotWidget(QWidget):
         if self.peak_freq is not None:
             callout = f"Pico f0: {self.peak_freq:.0f} Hz"
             if self.thd_pct is not None:
-                callout += f" | THD: {self.thd_pct:.2f}%"
+                callout += f" | THD: {self.thd_pct:.3g}%"
             p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
             p.setPen(QColor(f"{_C.accent_text}"))
             p.drawText(QRectF(w - 220, 6, 208, 22), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), callout)

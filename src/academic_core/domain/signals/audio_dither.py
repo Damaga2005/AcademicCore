@@ -7,6 +7,7 @@ from enum import Enum
 from typing import List, Optional, Sequence
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.errors import require_member
 
 # ---------------------------------------------------------------------------
 # 4. Psychoacoustic Quantizer & Dithering Engine
@@ -49,6 +50,7 @@ class AudioDitherQuantizer:
         ``bits`` fuera de 1..16 o no entero se rechaza (antes se recortaba en silencio a
         [1, 16]; corregido el 2026-12-20, auditoría de bordes SIG-GAP-04).
         """
+        require_member(dither_kind, DitherKind, "dither_kind")
         if isinstance(bits, bool) or not isinstance(bits, int) or not 1 <= bits <= 16:
             raise SignalsError(SignalsStatus.INVALID, f"bits debe ser un entero en [1, 16] (recibido {bits!r})")
         b = bits
@@ -115,16 +117,21 @@ class AudioDitherQuantizer:
         # 2. SQNR computation: 10 * log10(P_signal / P_error)
         p_sig = sum(s * s for s in samples) / max(1, len(samples))
         p_err = sum(e * e for e in errors) / max(1, len(errors))
-        if p_err > 1e-15 and p_sig > 1e-15:
-            sqnr_db = 10.0 * math.log10(p_sig / p_err)
+        # Sin señal no hay relación que medir (nan); sin error la SQNR es infinita.  Hasta 2026-12-22
+        # ambos casos daban 99 dB y el THD se recortaba a [0.01, 100] %, así que con 16 bits se
+        # informaba 0.01 % en lugar de ~0.001 %.
+        if p_sig == 0.0:
+            sqnr_db = thd_pct = math.nan
+        elif p_err == 0.0:
+            sqnr_db, thd_pct = math.inf, 0.0
         else:
-            sqnr_db = 99.0
+            sqnr_db = 10.0 * math.log10(p_sig / p_err)
+            thd_pct = math.sqrt(p_err / p_sig) * 100.0
 
         # Theoretical SQNR = 6.02 * B + 1.76 dB (for full-scale sine)
         theo_sqnr = 6.02 * b + 1.76
 
         # 3. Simple THD estimation: measure harmonic correlation of error signal
-        thd_pct = max(0.01, min(100.0, math.sqrt(max(0.0, p_err / max(1e-12, p_sig))) * 100.0))
 
         return DitherResult(
             bits=b,

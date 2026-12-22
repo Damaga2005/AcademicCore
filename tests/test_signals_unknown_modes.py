@@ -71,3 +71,51 @@ def test_touchstone_export_refuses_unknown_format(kwargs):
     sweep = parse_touchstone_s2p("# GHZ S RI R 50\n1 0.1 0 0.9 0 0.9 0 0.2 0\n")
     with pytest.raises(ValueError):
         export_touchstone_s2p(sweep, **kwargs)
+
+
+def _enum_entry_points():
+    from academic_core.domain.signals import audio_dither, biquad_sos, calculators, fourier_synth, sampling, spectral_read
+    from academic_core.domain.signals import trs_digital
+    from academic_core.domain.signals.audio_filtering import AudioFilterEngine
+
+    synth = fourier_synth.FourierSeriesSynthesizer
+    section = AudioFilterEngine.design_lowpass_biquad(1000.0, 44100.0, 0.7)
+    return {
+        "dither": lambda b: audio_dither.AudioDitherQuantizer.quantize([0.1, 0.2], 8, b),
+        "biquad": lambda b: biquad_sos.BiquadCascade(gain=1.0, sections=[section], fm_hz=44100.0).filter([1.0], b),
+        "da": lambda b: calculators.da_reconstruction_compensation(100.0, 1000.0, b),
+        "preset": lambda b: synth.get_preset_harmonics(b),
+        "ideal": lambda b: synth.ideal_waveform(b, 100.0, [0.0]),
+        "smoothing": lambda b: synth.get_smoothing_weight(1, 4, b),
+        "reconstruct": lambda b: sampling.reconstruct_continuous(None, b),
+        "psd": lambda b: trs_digital.compute_line_code_psd(b, [0.0]),
+        "wave": lambda b: trs_digital.generate_line_code_waveform([1, 0], b),
+        "ber": lambda b: trs_digital.compute_ber(b, 5.0),
+        "spectrum": lambda b: spectral_read.solve_inverse_spectrum(64, [(4, 1.0)], window_hint=b, L_hint=16),
+    }
+
+
+@pytest.mark.parametrize("name", sorted(_enum_entry_points()))
+def test_unknown_enum_value_is_refused(name):
+    with pytest.raises(SignalsError):
+        _enum_entry_points()[name]("zzz")
+
+
+@pytest.mark.parametrize("k", [0, 65, 3.5])
+def test_harmonic_count_out_of_range_is_refused(k):
+    from academic_core.domain.signals.fourier_synth import FourierSeriesSynthesizer, WaveformPreset
+
+    with pytest.raises(SignalsError):
+        FourierSeriesSynthesizer.get_preset_harmonics(WaveformPreset.SQUARE, max_harmonics_K=k)
+
+
+def test_dither_distortion_is_not_clamped():
+    from academic_core.domain.signals.audio_dither import AudioDitherQuantizer
+
+    tone = [0.9 * math.sin(2 * math.pi * 440 * n / 44100) for n in range(4410)]
+    res = AudioDitherQuantizer.quantize(tone, 16)
+    # ruido de cuantificación uniforme: rms = q/sqrt(12) frente a 0.9/sqrt(2)
+    expected = 100.0 * (2.0 / 2 ** 16 / math.sqrt(12.0)) / (0.9 / math.sqrt(2.0))
+    assert res.thd_pct == pytest.approx(expected, rel=0.1) and res.thd_pct < 0.01
+    silent = AudioDitherQuantizer.quantize([0.0] * 16, 8)
+    assert math.isnan(silent.sqnr_db) and math.isnan(silent.thd_pct)

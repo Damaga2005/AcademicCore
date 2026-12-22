@@ -34,6 +34,7 @@ from enum import Enum
 from typing import List, Optional, Sequence, Tuple
 
 from academic_core.domain.signals.conv import sinc
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus, require_member
 
 
 # ---------------------------------------------------------------------------
@@ -133,6 +134,9 @@ class FourierSeriesSynthesizer:
         amplitude: float = 1.0,
     ) -> Tuple[float, List[HarmonicComponent]]:
         """Calculate exact theoretical Fourier coefficients (a0, [Harmonics 1..K]) for standard waveforms."""
+        require_member(preset, WaveformPreset, "preset")
+        if isinstance(max_harmonics_K, bool) or not isinstance(max_harmonics_K, int) or not 1 <= max_harmonics_K <= 64:
+            raise SignalsError(SignalsStatus.INVALID, f"max_harmonics_K debe ser un entero de 1 a 64 (recibido {max_harmonics_K!r})")
         k_max = max(1, min(64, int(max_harmonics_K)))
         harmonics: List[HarmonicComponent] = []
         a0 = 0.0
@@ -282,6 +286,7 @@ class FourierSeriesSynthesizer:
         Added 2026-12-19 (SIG-GAP-03): the Fourier tab drew its own "ideal" curve
         and its sawtooth, triangle and rectified shapes disagreed with the series.
         """
+        require_member(preset, WaveformPreset, "preset")
         f0 = float(f0)
         if not math.isfinite(f0) or f0 <= 0.0:
             raise ValueError("f0 must be finite and > 0")
@@ -331,6 +336,7 @@ class FourierSeriesSynthesizer:
     @staticmethod
     def get_smoothing_weight(k: int, K: int, window: SmoothingWindow) -> float:
         """Calculate harmonic damping factor w_k for Gibbs ripple smoothing."""
+        require_member(window, SmoothingWindow, "window")
         if K <= 0 or window == SmoothingWindow.NONE:
             return 1.0
 

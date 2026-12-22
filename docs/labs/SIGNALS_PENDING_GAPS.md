@@ -666,3 +666,9 @@ Además, desde la sección de optimización: las trayectorias de Smith certifica
 - **Defecto visible en la interfaz:** «Monte Carlo» con BPSK, 8-PSK o BFSK simulaba QPSK y lo mostraba con la etiqueta pedida. Ahora las tres se simulan y se contrastan con la BER teórica (tolerancia 4σ + 3 %).
 - Chirp (método), filtro de audio (tipo), diagrama de ojo (pulso), Monte Carlo (mapeo) y exportación Touchstone (formato y unidad) sustituían un valor desconocido por otro; ahora fallan.
 - Las imperfecciones I/Q y CFO aplicadas a BFSK actúan sobre su representación ortogonal (φ1, φ2), como en el diagrama de constelación; no modelan un receptor FSK.
+
+### Modos de enumeración y recortes (2026-12-22, segunda pasada)
+
+- Un valor ajeno a la enumeración caía en la rama `else`: topología biquad, compensación D/A, código de línea, `compute_ber` (devolvía 0,5), presets y suavizado de Fourier, reconstrucción, cuantizador con dither. Ahora falla (`require_member`).
+- THD del cuantizador de audio: estaba recortado a [0,01; 100] %, con 16 bits informaba 0,01 % en lugar de ~0,001 %. SQNR 99 dB como valor inventado para error nulo o silencio: ahora infinito o nan.
+- El número de armónicos fuera de 1..64 y `max_harmonic_K` negativo se recortaban en silencio; ahora fallan.

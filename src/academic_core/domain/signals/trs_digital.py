@@ -56,6 +56,7 @@ from academic_core.domain.signals.conv import sinc
 
 # q_func moved to gaussian_q.py (SIG-GAP-07); re-exported here for compatibility.
 from academic_core.domain.signals.gaussian_q import q_func  # noqa: E402,F401
+from academic_core.domain.signals.errors import require_member
 
 
 # ---------------------------------------------------------------------------
@@ -79,6 +80,7 @@ def generate_line_code_waveform(
     Returns:
         (t_vals, v_vals) normalitzats al temps de bit Tb = 1.0.
     """
+    require_member(code, LineCodeType, "code")
     if not bits:
         return [], []
     if samples_per_bit < 2:
@@ -147,6 +149,7 @@ def compute_line_code_psd(
         rb: Taxa de bit (bit/s), Tb = 1 / Rb.
         amplitude: Amplitud de pols A (V).
     """
+    require_member(code, LineCodeType, "code")
     if rb <= 0:
         raise ValueError("rb debe ser estrictamente positiva.")
     tb = 1.0 / rb
@@ -590,6 +593,7 @@ def compute_ber(kind: ModulationKind, eb_n0_db: float) -> float:
     (la aproximacion de union de comms, `ser_mqam_approx`, difiere en
     el termino p^2 y la usa el laboratorio de Circuitos).
     """
+    require_member(kind, ModulationKind, "kind")
     eb_n0_lin = 10.0 ** (eb_n0_db / 10.0)
     lin_d = Decimal(eb_n0_lin)  # exact binary value of the float
     # The canonical engine is called for the domain and the delegation contract; the value returned

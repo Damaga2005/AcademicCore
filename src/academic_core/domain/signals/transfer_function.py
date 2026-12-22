@@ -1628,7 +1628,7 @@ class FourierSeriesAnalyzer:
         so ``func`` only needs to be defined there; the phase reference stays t = 0.
         """
         if max_harmonic_K < 0:
-            max_harmonic_K = 0
+            raise SignalsError(SignalsStatus.INVALID, f"max_harmonic_K debe ser >= 0 (recibido {max_harmonic_K!r})")
         t_start = float(t_start)
         if not math.isfinite(t_start):
             raise SignalsError(SignalsStatus.INVALID, "t_start must be finite")

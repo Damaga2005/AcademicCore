@@ -403,6 +403,8 @@ class BiquadCascade:
         - 'DF2': Direct Form II (Canonical two delay registers)
         """
         top_up = topology.upper()
+        if top_up not in ("TDF2", "DF1", "DF2"):
+            raise SignalsError(SignalsStatus.INVALID, f"topology desconocida: {topology!r}")
         y = [v * self.gain for v in x]
 
         for s in self.sections:

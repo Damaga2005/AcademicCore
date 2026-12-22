@@ -21,6 +21,7 @@ from academic_core.domain.circuits.mathlab.senales_energia_correlacion import pe
 from academic_core.domain.signals.conv import F_to_f
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.windows import WindowKind
+from academic_core.domain.signals.errors import require_member
 
 
 @dataclass(frozen=True)
@@ -72,6 +73,8 @@ def solve_inverse_spectrum(
     statements that write "L = 2 L1 - 1" define it). The coherent gain is
     ``M`` in both conventions.
     """
+    if window_hint is not None:
+        require_member(window_hint, WindowKind, "window_hint")
     if triangular_length_offset not in (1, -1):
         raise SignalsError(SignalsStatus.INVALID, "triangular_length_offset must be +1 or -1")
     if int(null_order) != null_order or null_order < 1:

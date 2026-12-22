@@ -19,6 +19,7 @@ from academic_core.domain.signals.conv import sinc
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.sampling import ReconstructorKind
 from academic_core.domain.signals.windows import WindowKind, analyze_window
+from academic_core.domain.signals.errors import require_member
 
 
 @dataclass(frozen=True)
@@ -162,6 +163,7 @@ def da_reconstruction_compensation(
     - For ZERO_ORDER_HOLD: H_ZOH(f) = sinc(f / fm).
     - For LINEAR_TRIANGULAR: H_tri(f) = sinc^2(f / fm).
     """
+    require_member(reconstructor, ReconstructorKind, "reconstructor")
     if fm_hz <= 0.0:
         raise SignalsError(SignalsStatus.INVALID, "fm must be positive")
     F = f_hz / fm_hz

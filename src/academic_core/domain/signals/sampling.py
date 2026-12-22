@@ -19,6 +19,7 @@ from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.conv import apparent_frequency, sinc
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.signals.errors import require_member
 
 
 class ReconstructorKind(str, Enum):
@@ -179,6 +180,7 @@ def reconstruct_continuous(
     - ZERO_ORDER_HOLD: Staircase reconstruction sum_n x[n]*Pi((t - Tm/2 - n*Tm)/Tm)
     - LINEAR_TRIANGULAR: Linear piecewise interpolation sum_n x[n]*Lambda((t - n*Tm)/Tm)
     """
+    require_member(reconstructor, ReconstructorKind, "reconstructor")
     if discrete_signal.fm is None or discrete_signal.fm <= 0:
         raise SignalsError(SignalsStatus.INVALID, "Discrete signal must have fm specified for reconstruction")
 
