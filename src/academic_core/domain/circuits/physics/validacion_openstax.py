@@ -219,6 +219,23 @@ EJEMPLOS: tuple[tuple[str, str, str, dict[str, Any], tuple[str, ...], tuple[tupl
     ("OS64", "1:15.2", "oscilador_armonico_simple", {"m": 2.00, "k": 32.00, "A": 0.02}, (),
      (("omega0", 4.00, "rad/s"), ("velocidad_maxima_v0", 0.08, "m/s"), ("aceleracion_maxima_a0", 0.32, "m/s2")),
      1e-9),
+    ("OS65", "1:9.3", "impulso_y_momento_lineal",
+     {"m": 2.0e9, "v_inicial": [0.0, 0.0, 0.0], "v_final": [7.5e7, 0.0, 0.0], "delta_t": 60.0}, (),
+     (("fuerza_media_modulo", 2.5e15, "N"),), 5e-3),
+    ("OS66", "1:9.5", "impulso_y_momento_lineal",
+     {"m": 0.057, "v_inicial": [0.0, 0.0, 0.0], "v_final": [58.0, 0.0, 0.0], "delta_t": 5.0e-3}, (),
+     (("fuerza_media_modulo", 6.6e2, "N"),), 5e-3),
+    ("OS67", "1:11.3", "energia_solido_rodante", {"g": 3.71, "m": 1.0, "R": 0.25, "h": 25.0, "tipo": "anillo"},
+     ("m",), (("v_CM", 9.63, "m/s"),), 1e-3),
+    ("OS68", "2:16.3", "vector_poynting_i_intensitat", {"I": 1.0e-3}, (),
+     (("E0_V_m", 0.87, "V/m"), ("B0_T", 2.9e-9, "T")), 5e-3),
+    ("OS69", "3:7.8", "calculadora_schrodinger_pou_i_tunel",
+     {"masa_particula_kg": 1.6726e-27, "ancho_pozo_nm": 1.0e-5, "nivel_n": 2, "v0_barrera_ev": 4.0,
+      "e_particula_ev": 1.5, "ancho_barrera_nm": 0.3}, ("v0_barrera_ev", "e_particula_ev", "ancho_barrera_nm"),
+     (("energia_nivel_ev", 8.20e6, "eV"), ("delta_e_n_a_1_ev", 6.15e6, "eV")), 3e-3),
+    ("OS70", "3:10.9", "valor_q_ame",
+     {"iniciales": [[238, 92]], "finales": [[95, 38], [140, 54], [1, 0], [1, 0], [1, 0]]}, (),
+     (("Q_MeV", 171.2, "MeV"),), 3e-3),
 )
 
 #: Ejemplos del libro que el motor no resuelve tal como se enuncian (ninguno de los elegidos).
