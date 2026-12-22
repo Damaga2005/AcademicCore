@@ -80,7 +80,7 @@ def test_every_place_and_action_exists(finder, core):  # noqa: F811
     for go in [*inside, *(a[2] for a in qml_palette.ACTIONS)]:
         nav.go(go)
         assert nav.current == go.removeprefix("do:").partition("|")[0], go
-    assert len(asked) == len(qml_palette.ACTIONS) + len(qml_palette.AERO)
+    assert len(asked) == len(qml_palette.ACTIONS) + len(qml_palette.AERO) + len(qml_palette.CIRCUITS)
 
 
 def test_text_is_never_markup(finder, core):  # noqa: F811
@@ -127,7 +127,7 @@ def test_calculators_arrive_later(qapp, core, monkeypatch):  # noqa: F811
     monkeypatch.setattr(P, "calculators", lambda: [P.Entry(P.CALCULATOR, "Divisor cargado", "", "calculator:x", "calculadora")])
     bridge = PaletteBridge(qml_nav.Nav(core=core))
     bridge.toggle()
-    bridge.search("divisor")
+    bridge.search("divisor cargado")
     QThreadPool.globalInstance().waitForDone(20000)
     QTest.qWait(50)
     assert _titles(bridge) == ["Divisor cargado"]

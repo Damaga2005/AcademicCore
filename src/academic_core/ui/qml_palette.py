@@ -10,6 +10,7 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from academic_core.application import palette as P
 from academic_core.application.app_settings import AppSettings
+from academic_core.application.circuit_examples import TITLES as CIRCUITS
 
 from . import routes, state_store
 from .qml_bridge import Bridge
@@ -20,6 +21,7 @@ ACTIONS = (
     ("Exportar informe de práctica", "Proyectos › Informes y exportación", "do:reports|0", "pdf html markdown latex word"),
     ("Exportar el paso a paso (SVG, PDF, GIF, MP4)", "Proyectos › Informes y exportación", "do:reports|1", "animacion video"),
     ("Exportar netlist SPICE y lista de materiales", "Proyectos › Informes y exportación", "do:reports|2", "bom csv ngspice"),
+    ("Dibujar un circuito nuevo", "Circuitos › Resolver", "do:engineering/circuits|blank", "crear esquema netlist en blanco"),
     ("Repasar los errores de hoy", "Practicar › Cuaderno de errores", "do:errors|today", "repaso fallos"),
     ("Importar el calendario académico", "Calendario", "do:calendar|setup", "pdf festivos horario"),
     ("Importar actividades de Atenea (.ics)", "Calendario", "do:calendar|ics", "moodle entregas"),
@@ -42,6 +44,8 @@ def places(nav) -> list[P.Entry]:
                 where = nav.projectName if nav.projectId else ""
             if where:
                 out.append(P.Entry(P.PLACE, routes.rail_route(i).label, where, i, "sección", own=True))
+    out += [P.Entry(P.PLACE, name, "Circuitos › Resolver", f"do:engineering/circuits|example|{key}", "circuito típico", "ejemplo", own=True)
+            for key, name in CIRCUITS.items()]
     return out + [P.Entry(P.PLACE, name, "Laboratorios › Aeroespacial", f"do:engineering/aerospace|{n}", "sección", "espacio satélite", own=True)
                   for n, name in enumerate(AERO)]
 

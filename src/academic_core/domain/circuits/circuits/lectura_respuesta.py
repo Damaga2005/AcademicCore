@@ -11,10 +11,16 @@ redondeados (4 cifras); el valor exacto sigue en la respuesta del motor.
 from __future__ import annotations
 
 import math
-from decimal import Decimal, localcontext
+from decimal import ROUND_HALF_UP, Decimal, localcontext
 from fractions import Fraction
 
 _PREFIJOS = {-15: "f", -12: "p", -9: "n", -6: "µ", -3: "m", 0: "", 3: "k", 6: "M", 9: "G", 12: "T"}
+
+
+def _redondea(v: float, cifras: int) -> float:
+    """A ``cifras`` significativas y el medio hacia fuera, como en clase: 10,125 → 10,13 (``format`` da 10,12)."""
+    d = Decimal(repr(v))
+    return float(d.quantize(Decimal(1).scaleb(d.adjusted() - cifras + 1), rounding=ROUND_HALF_UP)) if v else 0.0
 
 
 def numero(x, cifras: int = 4) -> str:
@@ -24,6 +30,7 @@ def numero(x, cifras: int = 4) -> str:
         return "0"
     if not math.isfinite(v):
         return "∞" if v > 0 else "−∞" if v < 0 else "—"
+    v = _redondea(v, cifras)
     e = math.floor(math.log10(abs(v)))
     if -4 <= e < 6:
         t = f"{float(f'{v:.{cifras}g}'):f}".rstrip("0").rstrip(".")
@@ -42,6 +49,8 @@ def magnitud(x, unidad: str, cifras: int = 4) -> str:
     v = float(x)
     if v == 0:
         return f"0 {unidad}".strip()
+    if math.isfinite(v):
+        v = _redondea(v, cifras)
     if not math.isfinite(v) or not unidad or unidad in ("°", "dB", "%"):
         return f"{numero(v, cifras)} {unidad}".strip()
     e = math.floor(math.log10(abs(float(f"{v:.{cifras}g}"))) / 3 + 1e-12) * 3

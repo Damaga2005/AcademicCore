@@ -445,7 +445,16 @@ def resolver(circuito, pide, simbolos: dict | None = None, *, previo=None, inici
                 raise EntradaInvalida(f"{ma.group(1)} necesita la frecuencia: {ma.group(1)}(…)@1kHz")
             args_a = [a.strip() for a in ma.group(2).split(",")]
             if _no_lineal(c):
-                med = _medidas_ps(c, args_a[0], args_a[-1] if ma.group(1).upper() != "ZOUT" else args_a[0], _hz(f_ac))
+                if punto is None:
+                    punto = _punto_trabajo(c, res, usados)
+                r0 = _ss(c, _hz(f_ac))
+                res.anota("Modelo en pequeña señal en el punto Q\n" + "\n".join(_parametros_ps(r0)))
+                med = _medidas_ps(c, args_a[0], args_a[-1] if ma.group(1).upper() != "ZOUT" else args_a[0], _hz(f_ac),
+                                  r0.dc_operating_point)
+                res.anota({"AV": f"Ganancia: v({args_a[-1]})/v({args_a[0]}) con las fuentes de continua anuladas",
+                           "ZIN": f"Impedancia de entrada en {args_a[0]}: v/i de la señal que entra",
+                           "ZOUT": f"Impedancia de salida en {args_a[0]}: entrada anulada, fuente de prueba en la salida y v/i",
+                           }[ma.group(1).upper()] + f", a {f_ac}")
                 clave = {"AV": "Av", "ZIN": "Zin", "ZOUT": "Zout"}[ma.group(1).upper()]
                 z = med[clave] if med[clave] is not None else med["Zin_fuente"]
                 res.valores[p_original] = z
@@ -663,6 +672,9 @@ def resolver_enunciado(texto: str, conexiones: str = "", **kw) -> Resolucion:
         elif m and m.group(1) == "V" and m.group(2).lower() in {n.lower() for n in nodos}:
             nodo = next(n for n in nodos if n.lower() == m.group(2).lower())
             ped = f"V({nodo})"
+        elif pet.fragmento in nodos and re.search(rf"(?i)(tensi[oó]n|potencial|voltaje)\b[^.;,]*\b(en|del?)\s+(el\s+)?"
+                                                  rf"((nodo|nudo|punto)\s+)?{re.escape(pet.fragmento)}\b", texto):
+            ped = f"V({pet.fragmento})"
         else:
             raise EntradaInvalida(f"no sé traducir «{pet.fragmento}» a un pedido: escríbelo como V(n), I(R1)…")
         pedidos.append(ped)
@@ -725,7 +737,11 @@ def _alterna(c: Circuit, pedido: str, f: str, res: Resolucion, usados: list):
         raise EntradaInvalida(f"el análisis en alterna no se resolvió: {r.status.name}")
     if "FASORES" not in usados:
         usados.append("FASORES")
-        res.anota(f"Régimen senoidal a {f}: cada elemento a su impedancia (R, jωL, 1/(jωC)) y MNA complejo.")
+        res.anota(f"Régimen senoidal a {f}: cada elemento por su impedancia (R, jωL, 1/(jωC))\n"
+                  + "\n".join(_impedancias(c, f)))
+        fasores = [f"V({n}) = {_polar(r.voltage_of(n))} V" for n in sorted(c.nets)
+                   if n != "0" and r.voltage_of(n) is not None]
+        res.anota("Tensión de cada nodo: análisis nodal con esas impedancias\n" + "\n".join(fasores))
 
     def v(n):
         x = r.voltage_of(n) if n != "0" else None
@@ -963,6 +979,8 @@ def _transitorio(c: Circuit, args: list, previo, iniciales, res: Resolucion, usa
     usados.append("TRANSITORIO")
     unidad = "V" if sol.tipo == "C" else "A"
     res.anota(f"Transitorio de {ref} ({origen}); {len(sol.tramos)} tramo(s):")
+    if len(sol.tramos) == 1 and sol.tramos[0].tau is not None and sol.tramos[0].xinf is not None and sol.x_es_de_ref:
+        res.anota("Primer orden: con tres datos basta\n" + _primer_orden(sol.tramos[0], ref, unidad))
     for i, tr in enumerate(sol.tramos):
         linea = f"  tramo {i + 1} desde t = {float(tr.t_ini):.6g} s: {tr.formula}"
         if tr.tau is not None:
@@ -1128,6 +1146,8 @@ def _superposicion(c: Circuit, pedido: str, res: Resolucion, usados: list):
     suma = sum((a for _r, a in aportes), Fraction(0))
     unidad = "V" if que == "V" else "A"
     usados.append("SUPERPOSICION")
+    res.anota("Una fuente cada vez (las demás de tensión, en corto; las de corriente, abiertas)\n" + "\n".join(
+        f"solo {r}: {_fmt(a, unidad)}" for r, a in aportes))
     res.anota("Superposición: " + "; ".join(f"solo {r}: {_fmt(a, unidad)}" for r, a in aportes)
                      + f"; suma = {_fmt(suma, unidad)}"
                      + (" (= solución completa)" if suma == total else f" ≠ solución completa {_fmt(total, unidad)}"))
@@ -1201,6 +1221,42 @@ def _equivalente_continua(c: Circuit):
     return dc, bobinas
 
 
+def _impedancias(c: Circuit, f: str) -> list:
+    """``Z_C1 = 1/(jωC) = −j159,2 Ω`` de cada R, C y L, con la ω."""
+    import math
+
+    from academic_core.domain.circuits.circuits.lectura_respuesta import magnitud
+    from academic_core.domain.circuits.units import parse_quantity
+    w = 2 * math.pi * float(parse_quantity(f.replace("hz", "Hz").replace("HZ", "Hz")).to_base())
+    filas = [f"ω = 2π·f = {magnitud(w, 'rad/s')}"]
+    for x in c.components:
+        t, v = x.type.upper(), float(x.value.to_base()) if x.value is not None else 0.0
+        if t == "R":
+            filas.append(f"Z_{x.ref} = {magnitud(v, 'Ω')}")
+        elif t == "L":
+            filas.append(f"Z_{x.ref} = jω·{x.ref} = j{magnitud(w * v, 'Ω')}")
+        elif t == "C" and v:
+            filas.append(f"Z_{x.ref} = 1/(jω·{x.ref}) = −j{magnitud(1 / (w * v), 'Ω')}")
+    return filas
+
+
+def _primer_orden(tr, ref: str, unidad: str) -> str:
+    """Los tres datos de un circuito de primer orden y su fórmula, como se escribe a mano."""
+    from academic_core.domain.circuits.circuits.lectura_respuesta import magnitud
+    x, r = ("v" if unidad == "V" else "i") + f"_{ref}", magnitud(tr.rth, "Ω") if tr.rth else ""
+    tau = magnitud(tr.tau, "s")
+    filas = [f"valor inicial: {x}(0⁺) = {magnitud(tr.x0, unidad)} (no puede saltar: conserva el de antes)",
+             f"valor final: {x}(∞) = {magnitud(tr.xinf, unidad)} (continua: "
+             + ("el condensador, abierto)" if unidad == "V" else "la bobina, en corto)")]
+    if r:
+        filas.append(f"R_th vista desde {ref}: {r}")
+        filas.append(f"τ = " + (f"R_th·{ref}" if unidad == "V" else f"{ref}/R_th") + f" = {tau}")
+    else:
+        filas.append(f"τ = {tau}")
+    filas.append(f"{x}(t) = {x}(∞) + [{x}(0⁺) − {x}(∞)]·e^(−t/τ)")
+    return "\n".join(filas)
+
+
 def _tension_fija(c: Circuit, a: str, b: str) -> bool:
     """¿Hay entre ``a`` y ``b`` un camino solo de fuentes de tensión, bobinas o salidas de op-amp? Entonces Rth = 0."""
     lados: dict = {}
@@ -1266,11 +1322,22 @@ def _punto_trabajo(c: Circuit, res: Resolucion, usados: list) -> dict:
         res.anota("Punto de trabajo en continua: condensadores abiertos y bobinas en cortocircuito.")
         c = dc
     r = solve_nonlinear_dc(c, limit_junctions=True)
-    if r.status.name != "CONVERGED":
-        raise EntradaInvalida(f"el punto de trabajo no converge ({r.status.name}): {'; '.join(r.diagnostics)}")
-    tens = {nv.node: Decimal(nv.voltage.value) for nv in r.node_voltages}
+    if r.status.name == "CONVERGED":
+        tens = {nv.node: Decimal(nv.voltage.value) for nv in r.node_voltages}
+        corr = {bc.ref: Decimal(bc.current.value) for bc in r.branch_currents}
+        como = ("Newton-Raphson converge; comprobaciones de conservación: "
+                f"{'superadas' if r.conservation_checks and r.conservation_checks.passed else 'no superadas'}")
+    else:                       # los rescates del simulador (arranque flotante, GMIN, fuentes en rampa)
+        from academic_core.domain.circuits.circuits.pasos import Traza
+        from academic_core.domain.circuits.circuits.sim_op import SimulacionSinConvergencia, op_no_lineal
+        try:
+            sol = op_no_lineal(c, {}, Traza())[0]
+        except SimulacionSinConvergencia as exc:
+            raise EntradaInvalida(f"el punto de trabajo no converge ({r.status.name}): {'; '.join(r.diagnostics)}") from exc
+        tens, corr = dict(sol.tensiones), dict(sol.corrientes)
+        como = (f"Newton-Raphson desde cero no arranca ({r.status.name}); {sol.rescate}: converge, con KCL y balance de "
+                "potencias comprobados")
     tens.setdefault("0", Decimal(0))
-    corr = {bc.ref: Decimal(bc.current.value) for bc in r.branch_currents}
     regiones, disp = [], {}
     try:
         from academic_core.domain.circuits.circuits.sim_op import hipotesis_region, dispositivos
@@ -1279,8 +1346,7 @@ def _punto_trabajo(c: Circuit, res: Resolucion, usados: list) -> dict:
     except Exception:   # noqa: BLE001 — la región es informativa; si no se puede, se dice
         res.avisos.append("no se pudo clasificar la región de cada dispositivo")
     usados.append("NO_LINEAL")
-    res.anota(f"Newton-Raphson: {r.status.name}; comprobaciones de conservación: "
-                     f"{'superadas' if r.conservation_checks and r.conservation_checks.passed else 'no superadas'}")
+    res.anota(como)
     for l_ref, v_ref in cortos.items():
         corr[l_ref] = corr.get(v_ref, Decimal(0))
     return {"tensiones": tens, "corrientes": corr, "regiones": regiones, "dispositivos": disp}
@@ -1387,6 +1453,24 @@ def _medidas_ps(c: Circuit, entrada: str, salida: str, f: float, dc=None) -> dic
     return med
 
 
+def _parametros_ps(r0) -> list:
+    """Los parámetros de pequeña señal de cada dispositivo en el punto Q, una línea por pieza."""
+    lineas = []
+    for b in r0.bjt_parameters:
+        j = b.jacobian
+        go = float(j[0][0]) if j and j[0] else 0.0
+        ro = f"{1 / go:.4g} Ω" if go > 1e-15 else "∞ (sin efecto Early en el modelo)"
+        lineas.append(f"{b.ref} ({b.polarity}): I_C = {float(b.i_c0):.4g} A, V_CE = {float(b.v_ce0):.4g} V, "
+                      f"V_BE = {float(b.v_be0):.4g} V; g_m = {float(b.g_m):.4g} S, r_π = {float(b.r_pi):.4g} Ω, r_o = {ro}")
+    for m in list(r0.mosfet_parameters) + list(r0.jfet_parameters):
+        ro = f"{1 / float(m.g_ds):.4g} Ω" if float(m.g_ds) > 1e-15 else "∞ (λ = 0)"
+        lineas.append(f"{m.ref} ({m.polarity}, {m.region}): I_D = {float(m.i_d0):.4g} A, V_GS = {float(m.v_gs0):.4g} V, "
+                      f"V_DS = {float(m.v_ds0):.4g} V; g_m = {float(m.g_m):.4g} S, r_o = {ro}")
+    for d in r0.diode_parameters:
+        lineas.append(f"{d.ref}: r_d = {float(d.r_d):.4g} Ω")
+    return lineas
+
+
 def _pequena_senal(c: Circuit, args: list, f_txt, res: Resolucion, usados: list):
     """``PequenaSenal(entrada, salida)`` [``@f``]: el análisis de un amplificador entero.
 
@@ -1408,19 +1492,7 @@ def _pequena_senal(c: Circuit, args: list, f_txt, res: Resolucion, usados: list)
     q = _punto_trabajo(c, res, usados)
     r0 = _ss(c, 1e3)
     dc = r0.dc_operating_point
-    lineas = []
-    for b in r0.bjt_parameters:
-        j = b.jacobian
-        go = float(j[0][0]) if j and j[0] else 0.0
-        ro = f"{1 / go:.4g} Ω" if go > 1e-15 else "∞ (sin efecto Early en el modelo)"
-        lineas.append(f"{b.ref} ({b.polarity}): I_C = {float(b.i_c0):.4g} A, V_CE = {float(b.v_ce0):.4g} V, "
-                      f"V_BE = {float(b.v_be0):.4g} V; g_m = {float(b.g_m):.4g} S, r_π = {float(b.r_pi):.4g} Ω, r_o = {ro}")
-    for m in list(r0.mosfet_parameters) + list(r0.jfet_parameters):
-        ro = f"{1 / float(m.g_ds):.4g} Ω" if float(m.g_ds) > 1e-15 else "∞ (λ = 0)"
-        lineas.append(f"{m.ref} ({m.polarity}, {m.region}): I_D = {float(m.i_d0):.4g} A, V_GS = {float(m.v_gs0):.4g} V, "
-                      f"V_DS = {float(m.v_ds0):.4g} V; g_m = {float(m.g_m):.4g} S, r_o = {ro}")
-    for d in r0.diode_parameters:
-        lineas.append(f"{d.ref}: r_d = {float(d.r_d):.4g} Ω")
+    lineas = _parametros_ps(r0)
     res.anota("Parámetros de pequeña señal en el punto Q (jacobiano de terminales):\n  " + "\n  ".join(lineas))
     hay_reactivos = any(x.type.upper() in ("C", "L") for x in c.components)
 
@@ -1464,7 +1536,7 @@ def _pequena_senal(c: Circuit, args: list, f_txt, res: Resolucion, usados: list)
         if z is None:
             return "—"
         return f"{abs(z):.5g} ∠ {cmath.phase(z) * 180 / math.pi:.4g}°{unidad}"
-    filas = [f"Q: " + "; ".join(f"V({n}) = {float(v):.4g} V" for n, v in sorted(q["tensiones"].items()) if n != "0")]
+    filas = ["Q: " + "; ".join(f"V({n}) = {float(v):.4g} V" for n, v in sorted(q["tensiones"].items()) if n != "0")]
     if q["regiones"]:
         filas.append("regiones: " + ", ".join(f"{r_}: {g}" for r_, g in q["regiones"]))
     filas += lineas

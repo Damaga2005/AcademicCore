@@ -238,13 +238,13 @@ Estados: **Falta** (no hay pantalla), **Parcial** (hay pantalla pero falta parte
 | UI-9 | Física: 22 dominios y datos medidos (`physics`, `physics/d0…d21`, `physics/datos`) | `ui/physics_lab.py`: resultados, paso a paso, informe textual | Por comparar | Comparar la navegación por dominio y «Datos medidos» | FI- |
 | UI-10 | Señales y sistemas: sistemas discretos, señales y Fourier, convolución, muestreo/modulación/FDM, leer una DFT, escuchar, más del motor (`signals`, `signals/…`) | `ui/signals_lab.py`: 12 pestañas numeradas (muestreo, LTI, convolución, filtros, radar, ADC, modulación, TRS…) | Otra forma | Reagrupar como la maqueta; lo que falta del motor está en SS- | SS- |
 | UI-11 | Lógica digital: logigrama, cronogramas, tabla de verdad → circuito, desde una foto, calculadoras, transistores CMOS (`digital`, `digital/…`) | `ui/digital_editor.py`, `ui/logic_analyzer.py` (Captura, Editor) | Parcial | Cronogramas, tabla → circuito, foto, calculadoras, CMOS | DG- |
-| UI-12 | Circuitos: circuito, simular y medir, calculadoras, transformar, dispositivos, analógico y filtros, control, medida e incertidumbre, alta frecuencia, energía; análisis; laboratorio virtual (`circuits`, `circuits/…`, `analysis`, `lab`) | `ui/circuits.py` y diálogos (`resolver.py`, `metrology.py`, `bode.py`…), `ui/simulation.py`, `ui/virtual_lab.py` | Parcial | Las pestañas de la maqueta; lo que falta del motor está en CI- | CI- |
+| UI-12 | Circuitos: circuito, simular y medir, calculadoras, transformar, dispositivos, analógico y filtros, control, medida e incertidumbre, alta frecuencia, energía; análisis; laboratorio virtual (`circuits`, `circuits/…`, `analysis`, `lab`) | `ui/circuits.py` y diálogos (`resolver.py`, `metrology.py`, `bode.py`…), `ui/simulation.py`, `ui/virtual_lab.py` | Parcial | «Resolver» está en QML (`ui/qml/Bench*.qml`, `ui/qml_bench.py`, `application/circuit_*.py`; ver «UI-12: comparación con la maqueta»). Faltan las demás pantallas: las pestañas de la maqueta; lo que falta del motor está en CI- | CI- |
 | UI-13 | Aeroespacial: órbitas, maniobras y lanzamiento, cobertura y visibilidad, balance de enlace (`aerospace`, `aerospace/…`) | `ui/aerospace.py` (app de widgets): solo órbitas. QML: las cuatro subpantallas (`Aero.qml` y `qml_orbit/maneuver/coverage/link.py` sobre el motor, con Ω y ω, bielíptica, antenas de plato, cascada de Friis, enlace ascendente, descendente y transparente; `tests/test_qml_orbit.py`) | Parcial | El marco QML aún no sustituye a la app actual; no comparado píxel a píxel con la maqueta | AE- |
 | UI-14 | Proyectos: lista por estado; ficha con resumen, circuitos, adjuntos, tareas (lista y kanban), checklist, banco de archivos con vista previa y etiquetas, editar (`projects`, `projects/<id>/…`) | QML: `Project*.qml` + `ui/qml_projects.py` sobre `application/projects.py`, `domain/projects.py` e `infrastructure/project_store.py` (migración 038); `tests/test_qml_projects.py`, `tests/test_projects.py`. App de widgets: sin pantalla de proyectos | Parcial | Ver «UI-14: comparación con la maqueta» | NX-2, NX-8, NX-9, NX-11, NX-12 |
 | UI-15 | Informes y exportación: informe de práctica con diseños (4 + en blanco + propios), personalizar diseño, secciones, vista previa paginada, «Lo que piden», «Preparar la sesión»; paso a paso; netlist y materiales (`reports`) | QML: `Report*.qml` + `ui/qml_reports.py` y `ui/report_pages.py` (páginas A4) sobre `application/reports.py`, `application/report_html.py`, `domain/reports.py`, `domain/report_document.py` y `domain/statement.py` (migración 039); `tests/test_reports.py`, `tests/test_qml_reports.py`. App de widgets: `ui/informe_pdf.py`, `ui/outputs.py`, `ui/exporta_pasos.py` | Parcial | Ver «UI-15: comparación con la maqueta» | NX-7, NX-11, NX-12 |
 | UI-16 | Cuaderno de errores (`errors`) | `ui/qml/Error*.qml`, `ui/qml_errors.py`, `application/error_notebook.py` | Parcial | Tipos de error más finos (ver «UI-16: comparación con la maqueta») | NX-5, NX-10 |
 | UI-17 | Ajustes (`settings`) | App de widgets: pestaña de ajustes en `ui/main_window.py`. QML: `ui/qml/Settings*.qml`, `ui/qml_settings.py`, `application/app_settings.py`; `tests/test_app_settings.py`, `tests/test_qml_settings.py` | Parcial | Recuperar una copia de seguridad desde la pantalla (ver «UI-17: comparación con la maqueta») | NX-10 |
-| UI-18 | Buscar (Ctrl+K) | App de widgets: `ui/search.py`. QML: `ui/qml/Finder.qml`, `ui/qml_palette.py`, `application/palette.py`; `tests/test_palette.py`, `tests/test_qml_palette.py` | Parcial | Circuitos típicos y secciones de los laboratorios que aún no están en QML (ver «UI-18: comparación con la maqueta») | NX-1 |
+| UI-18 | Buscar (Ctrl+K) | App de widgets: `ui/search.py`. QML: `ui/qml/Finder.qml`, `ui/qml_palette.py`, `application/palette.py`; `tests/test_palette.py`, `tests/test_qml_palette.py` | Parcial | Secciones de los laboratorios que aún no están en QML (ver «UI-18: comparación con la maqueta») | NX-1 |
 | UI-19 | Rutas antiguas de asignatura (`subject/summary…`) y `documents` sin título | — | No se construyen | Son restos de la maqueta; las sustituye UI-4 | — |
 
 Resumen de UI-1 a UI-19: 19 pantallas o grupos; Falta 0, Parcial 13, Otra forma 3, Por comparar 2, no se construye 1.
@@ -556,7 +556,6 @@ Diferencias a propósito:
 
 Lo que falta:
 
-- «Circuito nuevo en blanco» y los circuitos típicos: el laboratorio de circuitos no está en QML.
 - Elegir una calculadora lleva a la sección Calculadoras, sin abrir esa en concreto: la pantalla tampoco está en QML. Igual con las demás secciones de laboratorio sin pasar, que avisan de ello.
 - Las secciones de dentro de los laboratorios, salvo las cuatro de Aeroespacial.
 - Un circuito abre la pestaña Circuitos de su proyecto. Los circuitos sin proyecto no salen.
@@ -564,6 +563,45 @@ Lo que falta:
 - Con otro diálogo abierto, Ctrl+K no hace nada.
 - No se ha medido con una biblioteca grande. Con los datos de ejemplo tarda unos 0,1 s en abrir y 0,05 s por letra.
 - La app de widgets conserva su paleta de antes.
+
+#### UI-12: comparación con la maqueta
+
+Solo la pantalla «Resolver». Transformar, Simular y medir, Laboratorio virtual, las de Electrónica y Calculadoras siguen en la app de widgets.
+
+Comparado a ojo con `tools/ui_compara.py engineering/circuits circuits` (1440×900 y 800×900, claro) y mirado en la app en oscuro y a 1100 y 480 px (este en alto contraste). A 1440, 1100, 800 y 480 px se comprueba que nada se sale con tres circuitos y las tres pestañas. Todo en Linux sin pantalla, no en Windows.
+
+El motor lo calcula todo: respuestas, pasos, comprobaciones, valores de cada punto y curvas. Los once circuitos típicos son plantillas (netlist y posiciones de la maqueta), sin ningún resultado guardado; sus pedidos por defecto se resuelven todos en `tests/test_circuit_desk.py`.
+
+| Qué | Dónde | Pruebas |
+|---|---|---|
+| Dibujo editable y netlist que sale de él | `application/circuit_sketch.py`, `circuit_values.py` | `tests/test_circuit_sketch.py` |
+| Dibujo automático de una netlist (CI-14) | `application/circuit_autolayout.py` | Que las conexiones dibujadas son las de la netlist, en 18 circuitos con nombre. Si no caben cables, usa nombres de nodo. Que quede bonito solo se ha mirado |
+| Trazos (pantalla y SVG), IEC o ANSI | `application/circuit_scene.py` | `tests/test_circuit_sketch.py` |
+| Respuestas, comparar métodos, tolerancias, comprobar al estudiante | `application/circuit_desk.py` | `tests/test_circuit_desk.py`, con valores hechos a mano |
+| Guardar, abrir, traer y exportar | `application/circuit_files.py`; adjunto «dibujo» del proyecto, sin migración | `tests/test_circuit_desk.py`, `tests/test_circuits_ci15_adjuntos.py` |
+| CI-2 a CI-11 | `domain/circuits/circuits/` | `tests/test_circuits_consultas_resolver.py` |
+
+Más allá de la maqueta:
+
+- **Para estudiar:** «Primero lo intento yo» tapa las respuestas; el resultado propio se comprueba al 1 % y, si falla, da la pista (signo, prefijo, valor eficaz, ½) sin decir el valor; pasos de uno en uno; el mismo pedido por todos los métodos aplicables, y por qué no los otros.
+- **Para trabajar:** tabla de valores con balance de potencias; tolerancias con sensibilidad y peor caso; Bode con la frecuencia de corte y x(t) con τ; PNP, MOSFET, fuentes controladas e interruptores que cambian en t = 0; parámetros del modelo; deshacer, mover, girar, invertir y duplicar; zoom; exportar SPICE, CircuiTikZ, SVG, materiales y tabla.
+- Lo que se tenía a medias sigue ahí al volver a abrir la app. En Proyectos, cada circuito tiene «Abrir en Resolver».
+
+Diferencias a propósito:
+
+- «Ver tensiones» va debajo del dibujo. La rejilla se ve solo al dibujar.
+- «Con letras» vale para V, I y H; no para potencias, Thévenin ni respuestas a una frecuencia.
+- El operacional es ideal (`O1`); con ganancia escrita pasa a ser una fuente `E` de SPICE. La maqueta usa siempre 10⁶.
+
+Lo que falta:
+
+- Subir una foto (CI-15) y mandar un fallo de aquí al Cuaderno de errores.
+- Al traer un fichero de LTspice, KiCad o Falstad se conservan las conexiones, no las posiciones. El paso a esta pantalla está probado con un fichero de SPICE, uno de LTspice y uno de Falstad; el de KiCad no.
+- Los circuitos con transistores y diodos no llevan ecuaciones paso a paso: se dan el método, el modelo en el punto Q y el resultado.
+- El peor caso de tolerancias mira dos esquinas; es exacto si la respuesta es monótona en cada pieza, lo que no se comprueba.
+- El circuito guardado cambia nombres como `RB1` por otros (`R9200`), porque el formato pide letra y número; el dibujo guardado conserva los suyos. Si otra pantalla modifica ese circuito, se verán los cambiados.
+- Los cables no se pueden arrastrar sueltos: se borran y se ponen otra vez.
+- No se ha medido con circuitos grandes.
 
 **Dónde está la maqueta:** `docs/ux/maqueta/proto.html` (un solo fichero; se abre con doble clic en Chrome o Edge). Es una foto del 2026-12-07: si la maqueta cambia, hay que volver a subirla. Aun así, cada punto de este documento tiene que entenderse sin abrirla; si un punto solo se entiende mirando la maqueta, hay que completarlo aquí.
 
@@ -925,18 +963,18 @@ Pantallas del rediseño:
 | Id | Tipo | Punto | Estado |
 |---|---|---|---|
 | CI-1 | Validar | Pantallas de la app aún sin rediseñar | pendiente |
-| CI-2 | Fallo del motor | resolver() con un Circuit revienta | pendiente |
-| CI-3 | Falta | Op-amp ideal en la netlist | pendiente |
-| CI-4 | Fallo del motor | «V1 in 0 AC 1» da 1 V de continua | pendiente |
-| CI-5 | Fallo del motor | Continua con un condensador en serie: el circuito «flota» | pendiente |
-| CI-6 | Fallo del motor | P(R) en circuitos no lineales devuelve la corriente | pendiente |
-| CI-7 | Fallo del motor | analisis_posibles propone pedidos que luego fallan | pendiente |
-| CI-8 | Fallo del motor | Amplificador BJT: propone el raíl como salida | pendiente |
-| CI-9 | Fallo del motor | Zin en el nodo de la propia fuente da 0 Ω | pendiente |
-| CI-10 | Fallo del motor | Respuesta con letras en F/H: el símbolo cambia de signo | pendiente |
-| CI-11 | Falta | Diodo sin modelo: se pierde sin decirlo | pendiente |
+| CI-2 | Fallo del motor | resolver() con un Circuit revienta | hecho 2026-12-22 (ver «UI-12: comparación con la maqueta») |
+| CI-3 | Falta | Op-amp ideal en la netlist | hecho 2026-12-22 (ver «UI-12: comparación con la maqueta») |
+| CI-4 | Fallo del motor | «V1 in 0 AC 1» da 1 V de continua | hecho 2026-12-22 (ver «UI-12: comparación con la maqueta») |
+| CI-5 | Fallo del motor | Continua con un condensador en serie: el circuito «flota» | hecho 2026-12-22 (ver «UI-12: comparación con la maqueta») |
+| CI-6 | Fallo del motor | P(R) en circuitos no lineales devuelve la corriente | hecho 2026-12-22 (ver «UI-12: comparación con la maqueta») |
+| CI-7 | Fallo del motor | analisis_posibles propone pedidos que luego fallan | hecho 2026-12-22 (ver «UI-12: comparación con la maqueta») |
+| CI-8 | Fallo del motor | Amplificador BJT: propone el raíl como salida | hecho 2026-12-22 (ver «UI-12: comparación con la maqueta») |
+| CI-9 | Fallo del motor | Zin en el nodo de la propia fuente da 0 Ω | hecho 2026-12-22 (ver «UI-12: comparación con la maqueta») |
+| CI-10 | Fallo del motor | Respuesta con letras en F/H: el símbolo cambia de signo | hecho 2026-12-22 (ver «UI-12: comparación con la maqueta») |
+| CI-11 | Falta | Diodo sin modelo: se pierde sin decirlo | hecho 2026-12-22 (ver «UI-12: comparación con la maqueta») |
 | CI-12 | Falta | Resonancia: f1 y f2 aproximadas sin aviso | pendiente |
-| CI-14 | Falta | Dibujo automático al importar una netlist | pendiente |
+| CI-14 | Falta | Dibujo automático al importar una netlist | hecho 2026-12-22 (ver «UI-12: comparación con la maqueta») |
 | CI-15 | Falta | Subir una foto o captura del circuito | pendiente |
 | CI-16 | Fallo del motor | Transformar · Thévenin: el equivalente queda dibujado en paralelo | pendiente |
 | CI-17 | Fallo del motor | Transformar · dos puertos: se queda con la fuente independiente | pendiente |

@@ -458,6 +458,8 @@ class ProjectService:
                 continue
             state = self.engineering.verifica_adjuntos(project)
             for a in self.engineering.adjuntos(project):
+                if a["kind"] == "dibujo":               # va con su circuito, no es un documento aparte
+                    continue
                 out.append(Item(lab, project, a["kind"], a["ref"], a["titulo"] or a["ref"], a["sha"], a["creado"],
                                 _mistakes(a) if a["kind"] == "ejercicio" else "",
                                 state[(a["kind"], a["ref"])] == "OK"))

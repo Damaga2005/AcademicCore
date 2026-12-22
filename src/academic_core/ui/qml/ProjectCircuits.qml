@@ -39,6 +39,7 @@ Column {
                 AcText { width: Math.min(implicitWidth, parent.width); text: card.modelData.name; font.pixelSize: 15; font.weight: Font.DemiBold; wrapMode: Text.WrapAnywhere; Accessible.role: Accessible.Heading; Accessible.name: text }
                 AcPill { objectName: "circuitBadge"; text: card.modelData.badge; tone: card.modelData.unsaved ? "warn" : "mute" }
                 AcText { height: 22; verticalAlignment: Text.AlignVCenter; text: card.modelData.lab + " · " + card.modelData.note; font.pixelSize: 12; color: Theme.tertiary }
+                AcButton { objectName: "openCircuit"; small: true; visible: card.modelData.solve !== ""; text: "Abrir en Resolver"; Accessible.name: "Abrir en Resolver: " + card.modelData.name; onClicked: nav.go(card.modelData.solve) }
                 AcButton { objectName: "saveVersion"; small: true; visible: card.modelData.unsaved; text: "Guardar versión…"; onClicked: { label.text = ""; keep.index = card.modelData.index; keep.open(); label.focusInput() } }
             }
             GridLayout {

@@ -526,6 +526,7 @@ class ProjectsBridge(DataBridge):
             "index": index, "name": c.name, "lab": LAB_NAMES[c.lab], "labProject": c.lab_project,
             "badge": "sin guardar como versión" if c.unsaved else f"v{last} actual", "unsaved": c.unsaved,
             "note": count(c.size, "componente"), "picture": f"image://project/circuit/{index}/{self.rev}",
+            "solve": f"do:engineering/circuits|open|{c.lab_project}|{c.name}" if c.lab == "circuits" else "",
             "versions": [{"number": v.number, "label": v.label or "sin etiqueta",
                           "note": " · ".join(x for x in (count(v.size, "componente") if v.size is not None else "",
                                                          so.short_day(_local(v.when), today)) if x),

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-22 — Resolver circuitos en QML (UI-12, parcial), en la rama `ui/qml-base`
+
+- Dibujar, escribir, subir o sacar de un enunciado un circuito, y calcular con pasos en cualquier nodo o pieza. Típicos listos para editar, tabla con balance de potencias, gráficas, otros métodos, tolerancias, comprobar tu resultado, guardar en un proyecto con versiones y exportar. `application/circuit_*.py`, `ui/qml_bench.py`, `ui/qml/Bench*.qml`. Sin migración.
+- Cualquier netlist que se entienda se dibuja sola (CI-14).
+- Motor: CI-2 a CI-11; pasos en alterna, primer orden, superposición y pequeña señal; el punto de trabajo usa los rescates del simulador si Newton no arranca desde cero (un inversor CMOS fallaba). **Cambia también en la app de widgets.**
+- La búsqueda abre un circuito en blanco y los típicos; en Proyectos, «Abrir en Resolver».
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Las demás pantallas de Circuitos siguen pendientes. Diferencias y lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «UI-12: comparación con la maqueta».
+
 ## 2026-12-22 — Buscar (Ctrl+K) en QML (UI-18, parcial), en la rama `ui/qml-base`
 
 - La búsqueda de la maqueta con datos reales: acciones, secciones, asignaturas, exámenes, proyectos, circuitos, fallos, fechas, profesores, calculadoras del motor y texto de los documentos por página. Cada resultado abre lo suyo, y recuerda lo último abierto. `application/palette.py`, `ui/qml_palette.py`, `ui/qml/Finder.qml`. Sin migración.

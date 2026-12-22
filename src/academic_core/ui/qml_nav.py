@@ -12,6 +12,7 @@ from academic_core.application import home
 from academic_core.application.projects import CLOSED
 
 from . import qml_base, routes, state_store
+from .qml_bench import BenchBridge
 from .qml_coverage import CoverageBridge
 from .qml_labs import SERIES_OF, SERIES_OTHER, LabsBridge
 from .qml_exercises import ExercisesBridge
@@ -377,6 +378,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     shelf = LibraryBridge(nav, widget)
     widget.engine().addImageProvider("library", LibraryPictures(shelf))
     widget.rootContext().setContextProperty("shelf", shelf)
+    widget.rootContext().setContextProperty("bench", BenchBridge(nav, widget))
     for name, bridge in (("drill", ExercisesBridge), ("trials", MocksBridge), ("dayplan", DailyPlanBridge),
                          ("mastery", MasteryBridge)):
         widget.rootContext().setContextProperty(name, bridge(nav, widget))
