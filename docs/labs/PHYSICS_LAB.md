@@ -4029,3 +4029,12 @@ azar (errores incluidos), el resultado es idéntico bit a bit; no es una demostr
 Operadores de Maxwell, ejemplo canónico, en esta máquina: motor de unos 144 ms a 30 ms y desarrollo de unos
 640 ms a 80 ms. El corrector de procedimiento deja además de usar `eval` (lo prohíbe la prueba F15-017, que
 fallaba desde que se añadió el corrector) y recalcula con `physics/evaluacion_expresiones.py`.
+
+**Repaso línea a línea, primera tanda (añadido el 2026-12-22).** Leídos `cinematica.py` y `dinamica.py`.
+Corregido: masa variable con caudal distinto por tramo (el RK4 tomaba en la frontera el caudal del tramo
+siguiente y se desviaba ~0,6 % en el caso probado); arrastre del movimiento relativo, que omitía los términos
+de rotación; gravedad bajo tierra calculada con 1/r²; datos sin sentido que daban cero, DISCREPANTE o un error
+interno (instantes repetidos, `delta_t = 0`, peralte ≥ 90°, persona fuera de la escalera, vectores de 2
+componentes); y falsos DISCREPANTE por tolerancias absolutas con magnitudes grandes. Pendiente: una prueba de
+estrés (entradas ×10⁶, ×10⁻⁶, cero y negativas) marca 80 operaciones más con DISCREPANTE; sin clasificar
+todavía entre falsa alarma y entrada sin sentido.
