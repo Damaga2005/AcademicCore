@@ -143,9 +143,27 @@ EJEMPLOS: tuple[tuple[str, str, str, dict[str, Any], tuple[str, ...], tuple[tupl
     ("OS38", "3:4.1", "calculadora_difraccio_fraunhofer_i_xarxes",
      {"tipo": "rendija_simple", "longitud_onda_m": 550e-9, "orden_m": 2, "angulo_minimo_deg": 45.0}, (),
      (("ancho_rendija_a_m", 1.56e-6, "m"), ("angulo_primer_minimo_deg", 20.7, "deg")), 5e-3),
+    ("OS39", "1:10.1", "calculadora_moviment_circular_mcu_mcua",
+     {"modo": "mcua", "radio_m": 0.1, "theta0_deg": 0.0, "omega0_rad_s": 45.0, "alpha_rad_s2": 0.0, "t": 30.0}, (),
+     (("theta_final_rad", 1350.0, "rad"), ("v_lineal_m_s", 4.5, "m/s")), 1e-6),
+    ("OS40", "2:2.2", "gas_ideal_estado", {"p": 1.01e5, "V": 5.0e-4, "T": 273.0}, (),
+     (("numero_moleculas_N", 1.34e22, "moléculas"),), 5e-3),
+    ("OS41", "2:3.7", "proceso_termodinamico",
+     {"grados_libertad": 5, "proceso": "adiabatico", "n": 1.0, "p1": 1.00e5, "V1": 240e-6, "V2": 40e-6}, ("n",),
+     (("trabajo_realizado_por_gas_J", -63.0, "J"), ("p2_Pa", 1.23e6, "Pa")), 1e-2),
+    ("OS42", "2:7.12(a)", "potencial_sistema_carregues_puntuals",
+     {"cargas": [{"q": 3.0e-9, "pos": [0.0, 0.0, 0.02]}, {"q": -3.0e-9, "pos": [0.0, 0.0, -0.02]}],
+      "punto": [0.0, 0.0, 0.01]}, (), (("potencial_V", 1.8e3, "V"),), 2e-2),
+    ("OS43", "2:7.12(b)", "potencial_sistema_carregues_puntuals",
+     {"cargas": [{"q": 3.0e-9, "pos": [0.0, 0.0, 0.02]}, {"q": -3.0e-9, "pos": [0.0, 0.0, -0.02]}],
+      "punto": [0.0, 0.0, -0.05]}, (), (("potencial_V", -5.1e2, "V"),), 2e-2),
+    ("OS44", "3:5.3", "calculadora_fisica_relativista_especial",
+     {"beta": 0.950, "masa_en_reposo_kg": 1.0, "tiempo_propio_s": 2.20e-6, "longitud_propia_m": 1.0},
+     ("masa_en_reposo_kg", "longitud_propia_m"), (("tiempo_dilatado_s", 7.05e-6, "s"),), 2e-3),
 )
 
 SIN_RESOLVER: tuple[tuple[str, str], ...] = (
     ("1:11.1", "respuesta simbólica (masa, radio y ángulo sin valor)"),
     ("2:3.5", "expansión de V a 3V con V simbólico"),
+    ("3:7.9", "caja cuántica en una dimensión: solo existe la operación en tres"),
 )

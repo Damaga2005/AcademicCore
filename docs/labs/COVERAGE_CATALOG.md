@@ -1578,16 +1578,16 @@ principal, no todas las salidas). Columnas: «ejemplo verificado» = el sello de
 
 | Bloque | Operaciones | Fórmulas | Ejemplo verificado | Ejemplo solo numérico | Con caso de validación |
 |---|---|---|---|---|---|
-| 01 · Cinemática 1D/3D y Relativa | 11 | 31 | 11 | 0 | 3 |
+| 01 · Cinemática 1D/3D y Relativa | 11 | 31 | 11 | 0 | 4 |
 | 02 · Dinámica de Newton y Rozamiento | 14 | 30 | 14 | 0 | 2 |
 | 03 · Trabajo, Energía y Conservación | 9 | 22 | 9 | 0 | 0 |
 | 04 · Sistemas de Partículas y Colisiones | 11 | 21 | 11 | 0 | 1 |
 | 05 · Rotación y Sólido Rígido | 16 | 34 | 16 | 0 | 1 |
 | 06 · Oscilaciones y Ondas Mecánicas | 12 | 28 | 12 | 0 | 1 |
 | 07 · Acústica y Efecto Doppler | 5 | 9 | 5 | 0 | 2 |
-| 08 · Termodinámica y Transferencia de Calor | 31 | 73 | 31 | 0 | 4 |
+| 08 · Termodinámica y Transferencia de Calor | 31 | 73 | 31 | 0 | 6 |
 | 09 · Gravitación, Órbitas y Mecánica de Fluidos | 18 | 42 | 17 | 1 | 3 |
-| 10 · Electrostática y Potencial | 11 | 24 | 11 | 0 | 3 |
+| 10 · Electrostática y Potencial | 11 | 24 | 11 | 0 | 4 |
 | 11 · Conductores, Capacidad y Dieléctricos | 12 | 30 | 12 | 0 | 3 |
 | 12 · Corriente Continua y Conducción | 9 | 25 | 9 | 0 | 2 |
 | 13 · Magnetostática y Fuentes de Campo | 16 | 33 | 16 | 0 | 2 |
@@ -1599,7 +1599,7 @@ principal, no todas las salidas). Columnas: «ejemplo verificado» = el sello de
 | 19 · Problemas Canónicos de Exámenes UPC | 7 | 18 | 7 | 0 | 0 |
 | 20 · Incidencia, Contornos, Guías y Medios con Pérdidas | 12 | 30 | 12 | 0 | 3 |
 | 21 · Metrología Experimental y Errores | 7 | 18 | 7 | 0 | 0 |
-| **Total** | **332** | **770** | **330** | **2** | **44** |
+| **Total** | **332** | **770** | **330** | **2** | **48** |
 
 Las fórmulas son texto de referencia escrito a partir del código: KaTeX las compila todas, pero no hay una
 prueba automática que compare cada fórmula con lo que calcula el motor.
