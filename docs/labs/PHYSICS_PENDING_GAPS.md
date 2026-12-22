@@ -11,7 +11,7 @@
 | Punto | Estado hoy |
 |---|---|
 | PHY-GAP-01 datos espectroscópicos | **Bloqueado por fuente/datos**: sin cambios; no se han añadido coeficientes |
-| PHY-GAP-02 trazabilidad UI/visualización | **Parcial**: las 332 operaciones están en los menús y en la pestaña «Fórmulas»; las 23 con gráfica la muestran; la matriz por requisito con evidencia visual sigue sin hacer |
+| PHY-GAP-02 trazabilidad UI/visualización | **Parcial**: recorrido automático de las 332 por el panel (`PHYSICS_TRAZABILIDAD_UI.md`); 102 con alguna magnitud sin unidad; sin revisión visual humana, ni exportación, ni matriz por las 36 áreas |
 | PHY-GAP-03 diagramas | **Pendiente**: sin cambios |
 | PHY-GAP-04 corrector de procedimientos | **Parcial**: corrige magnitudes y expresiones paso a paso en 329 operaciones; no prosa ni métodos alternativos |
 | PHY-GAP-05 validación externa | **Parcial**: 76 comprobaciones independientes nuevas; 105 casos (59 de OpenStax); 284 operaciones sin ninguno; 3 ejemplos sin soporte declarados |

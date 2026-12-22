@@ -1091,6 +1091,7 @@ _SIMBOLOS_PRESENTACION_Y_SELLOS = {
     "comprobaciones_restantes": "newton propagacion propagacion_potencia",
     "formulas": "EntradaFormula nombre_legible catalogo bloques areas filtrar",
     "sustituciones": "pasos",
+    "unidades_declaradas": "unidad_por_nombre completar",
     "modos_inversos": "vuelo_vertical paso_por_altura fusion_por_conduccion deriva_desde_material autoinduccion_desde_fem empuje_por_intensidad longitud_onda_desde_franja rendija_desde_minimo",
     "validacion_openstax": "EJEMPLOS SIN_RESOLVER",
     "entradas_fisicas": "rechazar_no_fisicos",

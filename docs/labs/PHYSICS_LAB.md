@@ -4002,3 +4002,10 @@ barrido de valores: 0 errores inesperados en Física (antes 152).
 **No demostrado:** corrección general; las 284 operaciones sin caso de validación; las fórmulas del catálogo frente
 al motor; comportamiento en Windows; láminas de miles de longitudes de onda (pueden faltar modos y salen
 «discrepa»); frecuencias o velocidades de la luz negativas, que algunas operaciones aún no rechazan.
+
+**Interfaz (añadido el 2026-12-22).** Al recorrer las 332 operaciones por el panel real aparecieron tres que
+**nunca se mostraban** (incidencia oblicua, guías de ondas y medios con pérdidas): el motor devolvía las
+hipótesis como texto suelto y el panel fallaba al pintarlas. Corregido. Las unidades no declaradas se
+completan solo cuando el nombre de la magnitud las dice (`physics/unidades_declaradas.py`); quedan 102
+operaciones con alguna magnitud numérica sin unidad. Resultado por operación en
+`PHYSICS_TRAZABILIDAD_UI.md` (`tools/physics_trazabilidad_ui.py`), que no es una revisión visual.

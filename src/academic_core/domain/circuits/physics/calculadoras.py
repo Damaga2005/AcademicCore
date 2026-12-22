@@ -69,6 +69,7 @@ from academic_core.domain.circuits.physics import (
     vibracions_ones_optica,
 )
 from academic_core.domain.circuits.physics.entradas_fisicas import rechazar_no_fisicos
+from academic_core.domain.circuits.physics.unidades_declaradas import completar
 from academic_core.domain.circuits.physics.contrato import (
     PeticionFisica,
     ResultadoFisica,
@@ -582,7 +583,8 @@ def calcular(peticion: PeticionFisica | dict[str, Any]) -> ResultadoFisica:
     if res.get("sello") is not None:
         res = {**res, "sello": _sellos.revisar(res["sello"], entrada_si, res.get("valores", {}))}
 
-    hipotesis = tuple(res.get("hipotesis", ()))
+    # contrato: pares (hipótesis, estado); algunas operaciones devuelven solo el texto
+    hipotesis = tuple((h, "supuesta") if isinstance(h, str) else h for h in res.get("hipotesis", ()))
     avisos = tuple(res.get("avisos", ()))
     if peticion_obj.modelo is not None:
         comprobaciones = {n: e == "cumplida" for n, e in hipotesis}
@@ -606,7 +608,7 @@ def calcular(peticion: PeticionFisica | dict[str, Any]) -> ResultadoFisica:
     return ResultadoFisica(
         operacion=op,
         valores=res.get("valores", {}),
-        unidades=res.get("unidades", {}),
+        unidades=completar(res.get("valores", {}), res.get("unidades", {})),
         traza=traza,
         sello=res.get("sello"),
         hipotesis=hipotesis,
