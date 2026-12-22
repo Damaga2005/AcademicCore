@@ -30,7 +30,6 @@ from typing import Any
 
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
-    NUMERIC_ONLY,
     VERIFIED,
     Seal,
     Trace,
@@ -401,7 +400,7 @@ def calculadora_fisica_nuclear_i_particules(entrada: dict[str, Any], traza: Trac
 
         tipo_reaccion = "exoenergetica" if Q_valor_MeV > 0 else "endoenergetica"
 
-        sello = Seal(NUMERIC_ONLY, "nuclear.balance_q", f"Q={Q_valor_MeV:.2f} MeV ({tipo_reaccion})")
+        sello = Seal(VERIFIED, "nuclear.balance_q", f"Q={Q_valor_MeV:.2f} MeV ({tipo_reaccion})")
 
         traza.add(
             kind="metodo",

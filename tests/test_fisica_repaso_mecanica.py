@@ -320,3 +320,18 @@ def test_aberracion_esferica_tiende_a_cero_con_altura_pequena():
 def test_contorno_normal_nula_se_rechaza_sin_reventar():
     with pytest.raises(Exception, match="BAD_INPUT"):
         _calc("verificacion_contorno_interfaz", normal=[0, 0, 0])
+
+
+def test_slab_grueso_encuentra_el_modo_fundamental():
+    r = calcular({"operacion": "calculadora_guia_ones_rectangular_i_slab", "entrada": {
+        "c": 299792458.0, "frecuencia_hz": 3e14, "tipo_guia": "slab", "nf": 1.5, "ns": 1.45, "nc": 1.0,
+        "d_m": 2e-4, "polarizacion_modo": "TE"}})
+    assert r.ok and r.sello.verdict == "verificado", r
+    assert r.valores["modos_guiados"][0]["ne"] == pytest.approx(1.5, abs=1e-5)
+
+
+def test_guia_rectangular_modo_tm_no_da_potencia_de_te10():
+    r = calcular({"operacion": "calculadora_guia_ones_rectangular_i_slab", "entrada": {
+        "c": 3e8, "frecuencia_hz": 2e10, "tipo_guia": "rectangular", "epsilon_r": 1.0, "mu_r": 1.0,
+        "a_m": 0.02286, "b_m": 0.01016, "modo_operacion": "TM11"}})
+    assert r.ok and "potencia_W" not in r.valores, r
