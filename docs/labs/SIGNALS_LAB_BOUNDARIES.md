@@ -40,7 +40,7 @@ Generado por `tools/signals_lab_boundaries.py --write`; verificado por `tests/te
 | `transmission_lines.solve_single_stub_matching` | DELEGA | `rf.matching.single_stub_shunt_match` / `single_stub_series_match`; orden histórico del adaptador | sí | 17 |
 | `transmission_lines.DoubleStubReport` | DATOS | resultado de `solve_double_stub_matching` | no | 1 |
 | `transmission_lines.solve_double_stub_matching` | DELEGA | `circuits.rf_lineas.calc_doble_stub` (Decimal, ambas ramas, verificación por cascada); el adaptador reduce d mod λ/2 y ordena | sí | 9 |
-| `s_parameters.SMatrix` | DELEGA | `rf.sparams.SParameters`, `rf.margins.rollett_stability`, márgenes canónicos; referencia mixta → `rf.sparams.s_generalized_to_abcd` (Kurokawa) | sí | 9 |
+| `s_parameters.SMatrix` | DELEGA | `rf.sparams.SParameters`, `rf.margins.rollett_stability`, márgenes canónicos; referencia mixta → `rf.sparams.s_generalized_to_abcd` (Kurokawa) | sí | 10 |
 | `s_parameters.s_to_abcd` | DELEGA | `rf.sparams.s_to_abcd` | sí | 6 |
 | `s_parameters.abcd_to_s` | DELEGA | `rf.sparams.abcd_to_s` | sí | 6 |
 | `s_parameters.s_to_z` | DELEGA | `rf.networks.abcd_to_z` vía ABCD canónico | sí | 4 |
@@ -56,11 +56,11 @@ Generado por `tools/signals_lab_boundaries.py --write`; verificado por `tests/te
 | `s_parameters.design_t_attenuator` | DELEGA | `rf.attenuators.resistive_pad("T")` (nuevo motor canónico Decimal) | sí | 5 |
 | `s_parameters.design_pi_attenuator` | DELEGA | `rf.attenuators.resistive_pad("pi")` (nuevo motor canónico Decimal) | sí | 5 |
 | `s_parameters.s_matrix_stub` | DELEGA | `rf.lines.input_impedance` con carga corta/abierta etiquetada | sí | 4 |
-| `touchstone_io.SParameterSweep` | DATOS | barrido de SMatrix con métricas de presentación | sí | 2 |
+| `touchstone_io.SParameterSweep` | DATOS | barrido de SMatrix con métricas de presentación | sí | 3 |
 | `touchstone_io.simulate_stub_matched_network` | DELEGA | dos puertas real: stub `rf.lines`, `rf.networks.line_abcd`/`cascade_abcd` y `rf.sparams.abcd_to_s_generalized` (Z0 | Z_L) | sí | 10 |
 | `touchstone_io.parse_touchstone_s2p` | DELEGA | `circuits.touchstone.lee_touchstone` / `a_parametros_s`; MA/DB e inmitancias, redondeo correcto certificado de `certified.touchstone_values.s_from_pairs` | sí | 10 |
 | `touchstone_io.export_touchstone_s2p` | DELEGA | `circuits.touchstone.escribe_touchstone` (números MA/DB de `certified.touchstone_values.pair_decimals`); renormaliza a R_ref (referencia mixta o z0 ≠ R_ref) por el motor generalizado | sí | 5 |
-| `trs_noise_link.StageNoise` | DATOS | etapa (G, NF, T física); la conversión NF → F → Te a t0 es la entrada del adaptador | sí | 15 |
+| `trs_noise_link.StageNoise` | DATOS | etapa (G, NF, T física); la conversión NF → F → Te a t0 es la entrada del adaptador | sí | 16 |
 | `trs_noise_link.FriisCascadeReport` | DATOS | resultado de `compute_friis_cascade` | no | 1 |
 | `trs_noise_link.compute_friis_cascade` | DELEGA | `satcom.noise.friis_excess_terms` (forma sin cancelación, Teorema F de SIGNALS_FLOAT_DECIMAL_BOUND.md; misma fórmula que `friis_noise_factor` de `rf_sistemas.calc_ruido_rf`, AE-12) | sí | 16 |
 | `trs_noise_link.LinkBudgetParameters` | DATOS | parámetros del balance en dBm/dBi/dB | no | 5 |
@@ -87,7 +87,7 @@ Generado por `tools/signals_lab_boundaries.py --write`; verificado por `tests/te
 | `fixed_point_dsp.DspCostReport` | DATOS | resultado de `estimate_dsp_cost` | no | 1 |
 | `fixed_point_dsp.estimate_dsp_cost` | PROPIO | estimación de coste hardware (mult/sumas/memoria/ciclos) | no | 2 |
 | `ofdm_modulation.constellation_points` | DELEGA | `comms.constellation` bpsk/qpsk/mqam(16); etiquetas y orden históricos | sí | 2 |
-| `biquad_sos.FixedPointQuantizer` | DELEGA | `fixed_point_dsp.quantize_fixed_point` (nearest_even, overflow validado) | sí | 2 |
+| `biquad_sos.FixedPointQuantizer` | DELEGA | `fixed_point_dsp.quantize_fixed_point` (nearest_even, overflow validado) | sí | 3 |
 | `eye_diagram_persistence.generate_eye_persistence` | DELEGA | BER equivalente por Q: `gaussian_q.q_func` → `comms.metrics.q_function` | sí | 4 |
 | `trs_digital.q_func` | DELEGA | reexportación de `gaussian_q.q_func` (adaptador histórico) | sí | 12 |
 | `trs_digital.raised_cosine_pulse` | DELEGA | `comms.pulse.raised_cosine` (Decimal, entrada exacta Decimal(float), α ∈ [0, 1] validado) | sí | 7 |
