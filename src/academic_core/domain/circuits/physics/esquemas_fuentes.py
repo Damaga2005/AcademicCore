@@ -378,13 +378,15 @@ def resistencia(entrada, v) -> Esquema:
     lienzo.flecha(100, 275, 520, 275, NEGRO, "I", nombre="I")
     filas = []
     for clave, rotulo, unidad in (("resistencia_Ohm", "R", "Ω"), ("caiguda_potencial_V", "ΔV", "V"),
-                                  ("potencia_dissipada_W", "P", "W"), ("velocidad_deriva_m_s", "v deriva", "m/s"),
+                                  ("potencia_dissipada_W", "P", "W"), ("velocidad_deriva_m_s", "v deriva", "m/s"), ("vd_m_s", "v deriva", "m/s"),
+                                  ("densitat_corrent_J_A_m2", "J", "A/m²"),
                                   ("velocitat_deriva_m_s", "v deriva", "m/s"), ("v_deriva_m_s", "v deriva", "m/s"),
                                   ("densitat_corrent_A_m2", "J", "A/m²"), ("j_A_m2", "J", "A/m²")):
         if clave in v:
             filas.append(f"{rotulo} = {numero(v[clave], unidad)}")
     lienzo.texto(320, 330, ", ".join(filas[:4]), VERDE, ancla="middle")
-    datos = [f"{k} = {numero(entrada[k])}" for k in ("L", "T", "I", "radi") if k in entrada]
+    datos = [f"{rotulo} = {numero(entrada[k], unidad)}" for k, rotulo, unidad in
+             (("L", "L", "m"), ("T", "T", "°C"), ("I", "I", "A"), ("radi", "radio", "m")) if k in entrada]
     lienzo.texto(320, 130, ", ".join(datos), NEGRO, ancla="middle")
     return lienzo.esquema("Conductor con corriente", "Portadores que se desplazan por el hilo.", "Esquema sin escala.")
 
@@ -462,7 +464,9 @@ def dipolo_magnetico(entrada, v) -> Esquema | None:
 def vector_coordenadas(entrada, v) -> Esquema | None:
     if "vector_cartesiano" in v:
         r, a = v["posicion_cartesiana"], v["vector_cartesiano"]
-        origen = f"{entrada['sistema_origen']} → {entrada['sistema_destino']}"
+        nombres = {"cartesia": "cartesianas", "cartesiana": "cartesianas", "cilindric": "cilíndricas", "cilindrica": "cilíndricas",
+                   "esferic": "esféricas", "esferica": "esféricas"}
+        origen = " → ".join(nombres.get(str(entrada[k]), str(entrada[k])) for k in ("sistema_origen", "sistema_destino"))
     else:
         p = v["punt_cartesia"]
         r, a = [p["x"], p["y"], p["z"]], [v["Ax"], v["Ay"], v["Az"]]
@@ -492,10 +496,10 @@ def vector_coordenadas(entrada, v) -> Esquema | None:
 
 def condiciones_contorno(entrada, v) -> Esquema:
     lienzo = Lienzo()
-    lienzo.rect(40, 215, 560, 160, "#e3eefb", "none", nombre="medio 2")
+    lienzo.rect(40, 55, 560, 160, "#e3eefb", "none", nombre="medio 2")  # n va del medio 1 al 2
     lienzo.linea(40, 215, 600, 215, NEGRO, 3, nombre="interfaz")
     lienzo.flecha(320, 215, 320, 90, GRIS, "n", nombre="n")
-    for E, y, color, rotulo in ((entrada["E1"], 150, ROJO, "E1"), (entrada["E2"], 290, AZUL, "E2")):
+    for E, y, color, rotulo in ((entrada["E1"], 290, ROJO, "E1"), (entrada["E2"], 150, AZUL, "E2")):
         n = entrada["normal"]
         E = [c[0] if isinstance(c, list) else c for c in E]  # parte real de cada fasor [re, im]
         nm = math.sqrt(sum(c * c for c in n)) or 1.0
@@ -504,8 +508,8 @@ def condiciones_contorno(entrada, v) -> Esquema:
         m = math.hypot(normal, tang)
         if m:
             lienzo.flecha(180, y, 180 + 80 * tang / m, y - 80 * normal / m, color, rotulo, nombre=rotulo)
-    lienzo.texto(520, 190, "medio 1", NEGRO)
-    lienzo.texto(520, 250, "medio 2", NEGRO)
+    lienzo.texto(520, 190, "medio 2", NEGRO)
+    lienzo.texto(520, 250, "medio 1", NEGRO)
     estado = "se cumplen" if v["cumple_condiciones"] else "no se cumplen"
     lienzo.texto(320, 395, f"las condiciones {estado}", VERDE if v["cumple_condiciones"] else ROJO, ancla="middle")
     return lienzo.esquema("Condiciones de contorno", f"Campos a ambos lados de la interfaz: las condiciones {estado}.",

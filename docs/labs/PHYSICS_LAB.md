@@ -4483,5 +4483,32 @@ Sin cambios en el motor. Módulos nuevos: `ui/physics_selector.py` (nombres legi
 - Pruebas: `tests/test_fisica_interfaz.py`.
 
 **Límites:** sin probar en Windows ni con pantalla real. Las tildes de nombres y etiquetas salen de una lista cerrada;
-los nombres se derivan del identificador (quedan algunos en catalán o abreviados). Las etiquetas de los resultados y de las
+los nombres se derivan del identificador (quedaban algunos en catalán o abreviados; resuelto en §9.436). Las etiquetas de los resultados y de las
 herramientas interactivas no se han revisado una a una.
+
+### 9.436 Nombres en castellano, los diez dibujos que faltaban y revisión de los demás (2026-12-22)
+
+**Nombres.** `physics/nombres_operaciones.py` da un nombre en castellano a cada una de las 332 operaciones (antes
+se derivaba del identificador y salían en catalán o abreviados). El identificador no cambia. Una prueba exige que
+estén las 332 y que no se repitan.
+
+**Dibujos que faltaban.** Las diez operaciones sin dibujo ya lo tienen (`esquemas_campos.py`,
+`esquemas_cuanticos.py`, `esquemas_medidas.py`). El de las ecuaciones de Maxwell es cualitativo y el pozo de
+potencial solo cubre el tipo `racional_upc`.
+
+**Revisión.** Se miraron en imagen las 332 sobre sus datos de ejemplo. Errores encontrados y corregidos:
+
+- fuerza hidrostática: la flecha de presión no era perpendicular a la placa;
+- condiciones de contorno generales: la normal (del medio 1 al 2) apuntaba al medio 1;
+- reacción con varios cuerpos: se dibujaba un producto habiendo tres;
+- desintegración de una partícula: se dibujaba como un proyectil contra un blanco;
+- balances de volumen de control: las flechas de calor y trabajo no seguían el signo;
+- textos: velocidad de deriva ausente, datos sin unidades, restos en catalán y expresiones con `*` y `^`; en el
+  calor 2D, bordes fríos en rojo; en el choque relativista, ruido de redondeo rotulado como velocidad.
+
+`tests/test_fisica_esquemas_fisica.py` lee la geometría del SVG y comprueba perpendicularidad, sentidos,
+recuentos y proporciones en los casos corregidos y en parte de los nuevos.
+
+**No comprobado:** la revisión la hizo quien generó los dibujos, no una persona independiente; las comprobaciones
+automáticas cubren unas decenas de operaciones, no las 332; solo se miró el ejemplo de cada una (otros modos y
+otros signos pueden tener errores); no se probó en Windows ni en pantalla real.

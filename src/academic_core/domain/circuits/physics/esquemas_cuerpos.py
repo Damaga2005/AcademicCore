@@ -51,7 +51,7 @@ def inercia(entrada, v) -> Esquema:
             lienzo.texto(470, y, f"{clave} = {numero(entrada[clave], 'kg' if clave == 'M' else 'm')}")
             y += 22
     lienzo.texto(470, y + 8, f"I = {numero(v['momento_inercia_I'], 'kg·m²')}", VERDE)
-    lienzo.texto(470, y + 30, v["formula_analitica"], GRIS)
+    lienzo.texto(470, y + 30, v["formula_analitica"].replace("*", "·").replace("^2", "²"), GRIS)
     return lienzo.esquema("Momento de inercia", f"{tipo.replace('_', ' ')} de {numero(M, 'kg')}: I = "
                           f"{numero(v['momento_inercia_I'], 'kg·m²')} respecto al eje dibujado.", "Forma, sin escala.")
 

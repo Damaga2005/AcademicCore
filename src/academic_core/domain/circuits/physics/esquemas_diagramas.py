@@ -100,9 +100,10 @@ def cadena(entrada, v) -> Esquema | None:
                    ("detector", numero(v["corriente_media_A"], "A"))]
         titulo, texto = "Enlace óptico", f"A la salida del enlace llegan {numero(v['potencia_salida_dBm'], 'dBm')}."
     elif "elementos_opticos" in entrada:
-        bloques = [("onda", v["tipo_polarizacion"])] + [(str(e["tipo"]).replace("_", " ")[:14], "") for e in entrada["elementos_opticos"][:4]] \
+        polarizacion = str(v["tipo_polarizacion"]).replace("eliptica", "elíptica")
+        bloques = [("onda", polarizacion)] + [(str(e["tipo"]).replace("_", " ")[:14], "") for e in entrada["elementos_opticos"][:4]] \
                   + [("salida", numero(v["potencia_final_W_m2"], "W/m²") if "potencia_final_W_m2" in v else "")]
-        titulo, texto = "Cadena de elementos de polarización", f"Entra luz con polarización {v['tipo_polarizacion']}."
+        titulo, texto = "Cadena de elementos de polarización", f"Entra luz con polarización {polarizacion}."
     else:
         return None
     paso = 600 / len(bloques)
@@ -192,15 +193,22 @@ def calor_cilindro(entrada, v) -> Esquema:
 
 def placa_termica(entrada, v) -> Esquema:
     lienzo = Lienzo()
+    claves = [k for k in ("T_borde_izquierda_K", "T_borde_derecha_K", "T_borde_arriba_K", "T_borde_abajo_K",
+                          "T_izquierda_K", "T_derecha_K") if k in entrada]
+    media = sum(entrada[k] for k in claves) / len(claves)
+
+    def tono(clave):  # rojo el borde más caliente que la media, azul el más frío
+        return ROJO if entrada[clave] > media else AZUL if entrada[clave] < media else NEGRO
+
     if "n_puntos_y" in entrada:
         lienzo.rect(170, 90, 260, 260, "#fbeee0", NEGRO, 1.4, "placa")
         for x, y, clave, ancla in ((160, 224, "T_borde_izquierda_K", "end"), (440, 224, "T_borde_derecha_K", "start"),
                                    (300, 78, "T_borde_arriba_K", "middle"), (300, 374, "T_borde_abajo_K", "middle")):
-            lienzo.texto(x, y, numero(entrada[clave], "K"), ROJO, ancla=ancla)
+            lienzo.texto(x, y, numero(entrada[clave], "K"), tono(clave), ancla=ancla)
     else:
         lienzo.rect(90, 190, 460, 50, "#fbeee0", NEGRO, 1.4, "barra")
-        lienzo.texto(80, 220, numero(entrada["T_izquierda_K"], "K"), ROJO, ancla="end")
-        lienzo.texto(560, 220, numero(entrada["T_derecha_K"], "K"), AZUL)
+        lienzo.texto(80, 220, numero(entrada["T_izquierda_K"], "K"), tono("T_izquierda_K"), ancla="end")
+        lienzo.texto(560, 220, numero(entrada["T_derecha_K"], "K"), tono("T_derecha_K"))
     lienzo.circulo(300 if "n_puntos_y" in entrada else 320, 215, 6, NEGRO, NEGRO, nombre="centro")
     lienzo.texto(320, 130 if "n_puntos_y" not in entrada else 250, f"centro {numero(v['T_centro_K'], 'K')}", NEGRO, ancla="middle")
     lienzo.texto(620, 45, f"t = {numero(entrada['t_final_s'], 's')}", NEGRO, ancla="end")

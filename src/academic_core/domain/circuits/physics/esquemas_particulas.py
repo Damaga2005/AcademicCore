@@ -18,24 +18,36 @@ def _bola(lienzo, x, y, r, color, rotulo, nombre) -> None:
 
 
 def creacion(entrada, v) -> Esquema:
-    """Proyectil sobre blanco en reposo → productos (sistema laboratorio)."""
+    """Lo que entra (proyectil y blanco, o una partícula que se desintegra) y los productos que salen."""
     lienzo = Lienzo()
+    desintegra = len(entrada["masas_iniciales_kg"]) == 1 if "masas_iniciales_kg" in entrada else False
     lienzo.texto(160, 60, "antes", NEGRO, 14, "middle", True)
     lienzo.texto(480, 60, "después", NEGRO, 14, "middle", True)
     lienzo.linea(320, 70, 320, 360, GRIS, 1, True)
-    _bola(lienzo, 70, 215, 14, AZUL, "proyectil", "proyectil")
-    lienzo.flecha(88, 215, 180, 215, AZUL, nombre="v proyectil")
-    _bola(lienzo, 250, 215, 14, GRIS, "blanco en reposo", "blanco")
-    finales = sorted(k for k in v if k.startswith("energia_producto") and k.endswith("_lab_J"))
-    n = len(finales) or (len(entrada["masas_productos_kg"]) if "masas_productos_kg" in entrada else 2)
+    if desintegra:
+        _bola(lienzo, 160, 215, 18, GRIS, "partícula inicial", "inicial")
+    else:
+        _bola(lienzo, 70, 215, 14, AZUL, "proyectil", "proyectil")
+        lienzo.flecha(88, 215, 180, 215, AZUL, nombre="v proyectil")
+        _bola(lienzo, 250, 215, 14, GRIS, "blanco en reposo", "blanco")
+    # con los momentos del enunciado las direcciones son las reales (en su sistema de referencia)
+    momentos = next((entrada[k] for k in ("momentos_cm_kg_m_s", "momentos_finales_kg_m_s") if k in entrada), None)
+    del_lab = [v[k] for k in (f"energia_producto{i}_lab_J" for i in range(1, 9)) if k in v]
+    del_cm = [v[k] for k in (f"energia_cm_producto{i}_J" for i in range(1, 9)) if k in v]
+    energias = del_cm if "momentos_finales_kg_m_s" in entrada else del_lab
+    masas = next((entrada[k] for k in ("masas_productos_kg", "masas_finales_kg") if k in entrada), None)
+    n = len(momentos or masas or del_lab) or 2
     for i in range(min(n, 5)):
-        angulo = math.radians(-35 + 70 * i / max(min(n, 5) - 1, 1))
-        x, y = 390 + 120 * math.cos(angulo), 215 + 120 * math.sin(angulo)
-        lienzo.flecha(390, 215, x - 14 * math.cos(angulo), y - 14 * math.sin(angulo), _COLORES[i + 1],
+        if momentos:
+            angulo = math.atan2(-momentos[i][1], momentos[i][0])
+        else:
+            angulo = math.radians(-35 + 70 * i / max(min(n, 5) - 1, 1))
+        x, y = 470 + 90 * math.cos(angulo), 215 + 90 * math.sin(angulo)
+        lienzo.flecha(470, 215, x - 14 * math.cos(angulo), y - 14 * math.sin(angulo), _COLORES[(i + 1) % len(_COLORES)],
                       nombre=f"v {i + 1}")
-        _bola(lienzo, x, y, 12, _COLORES[i + 1], "", f"producto {i + 1}")
-        if i < len(finales):
-            lienzo.texto(x + 18, y + 4, numero(v[finales[i]], "J"), _COLORES[i + 1], 12)
+        _bola(lienzo, x, y, 12, _COLORES[(i + 1) % len(_COLORES)], "", f"producto {i + 1}")
+        if i < len(energias):
+            lienzo.texto(x, y + 30, numero(energias[i], "J"), _COLORES[(i + 1) % len(_COLORES)], 12, "middle")
     if "E_umbral_cinetica_J" in v:
         lienzo.texto(320, 385, f"umbral: Ec = {numero(v['E_umbral_cinetica_J'], 'J')}", ROJO, ancla="middle")
     elif "energia_disponible_cm_J" in v:
@@ -43,14 +55,21 @@ def creacion(entrada, v) -> Esquema:
                      ancla="middle")
     elif "sqrt_s_J" in v:
         lienzo.texto(320, 385, f"√s = {numero(v['sqrt_s_J'], 'J')}", ROJO, ancla="middle")
-    return lienzo.esquema("Reacción relativista", f"Un proyectil golpea un blanco en reposo y salen {n} productos.",
-                          "Ángulos de salida ilustrativos; las energías son las del laboratorio.")
-
+    if "momentos_cm_kg_m_s" in entrada:
+        nota = "Direcciones en el centro de masas; la energía rotulada es la del laboratorio."
+    elif momentos:
+        nota = "Direcciones de los momentos dados; las energías son las del centro de masas."
+    else:
+        nota = "Ángulos de salida ilustrativos; las energías son las del laboratorio."
+    que = "Una partícula se desintegra" if desintegra else "Un proyectil golpea un blanco en reposo"
+    return lienzo.esquema("Reacción relativista", f"{que} y salen {n} productos.", nota)
 
 def relativista_1d(entrada, v) -> Esquema:
     lienzo = Lienzo()
     for y, rotulo, v1, v2 in ((130, "antes", entrada["v1_m_s"], entrada["v2_m_s"]),
                               (290, "después", v["v1_final_m_s"], v["v2_final_m_s"])):
+        # el ruido de redondeo de una partícula que queda parada no es una velocidad
+        v1, v2 = (0.0 if abs(vel) < 1.0 else vel for vel in (v1, v2))
         lienzo.texto(30, y - 40, rotulo, NEGRO, 14, negrita=True)
         lienzo.linea(30, y + 20, 610, y + 20, GRIS, 1)
         for x, vel, color, n in ((200, v1, AZUL, 1), (440, v2, ROJO, 2)):

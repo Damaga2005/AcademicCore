@@ -12,7 +12,7 @@
 |---|---|
 | PHY-GAP-01 datos espectroscópicos | **Bloqueado por fuente/datos**: sin cambios; no se han añadido coeficientes |
 | PHY-GAP-02 trazabilidad UI/visualización | **Parcial**: recorrido automático de las 332 por el panel (`PHYSICS_TRAZABILIDAD_UI.md`); todas las magnitudes numéricas de los ejemplos tienen unidad o la indicación «según los datos/el campo»; sin revisión visual humana, ni exportación, ni matriz por las 36 áreas |
-| PHY-GAP-03 diagramas | **Parcial**: 322 de 332 con dibujo (§9.429), 332 con mapa del cálculo (§9.427) y 307 con «Cómo varía» (§9.428); sin dibujo, 10; la corrección física de los dibujos solo se ha revisado a ojo |
+| PHY-GAP-03 diagramas | **Parcial**: 332 de 332 con dibujo sobre su ejemplo, 332 con mapa del cálculo (§9.427) y 307 con «Cómo varía» (§9.428); revisados en imagen y con comprobaciones automáticas de física para una parte (§9.436); sin revisión de una persona ni comprobación de cada modo de cada operación |
 | PHY-GAP-04 corrector de procedimientos | **Parcial**: corrige sobre el texto del alumno y da la causa cuando la puede reproducir (§9.420); no prosa, métodos alternativos ni hipótesis físicas |
 | PHY-GAP-05 validación externa | **Parcial**: 76 comprobaciones independientes nuevas; 249 casos (112 de OpenStax, §9.434); 230 operaciones sin ninguno; los 3 ejemplos antes sin soporte ya resueltos |
 | Sustituciones intermedias en el paso a paso | **Cubierto en los 332 ejemplos** con sustituciones tomadas del cálculo; de los bucles solo la primera vuelta |
@@ -64,7 +64,7 @@ El primer corte de visualización ya existe (DCL editable, campo 3D, animación 
 - Esquemas de experimentos e instrumentos con detalle suficiente (conexiones, escalas, incertidumbre, calibración y lectura).
 - Diagramas de circuitos con enlace real al modelo/circuito de CircuitsLab; el circuito sencillo editable de §9.81 no tiene acoplamiento de código con CircuitsLab.
 - Redes extendidas más allá del límite documentado de superceldas 4×4×4.
-- Dibujo en las 10 operaciones que no lo tienen (hay 322, §9.429) y revisión de la corrección física de los dibujos por alguien distinto de quien los generó.
+- Revisión de la corrección física de los dibujos por una persona distinta de quien los generó, comprobaciones automáticas para las operaciones que no las tienen y revisión de los modos distintos del ejemplo (§9.436).
 - Reconciliar los tipos de diagrama restantes de §9.15.3 y declarar por separado los que no pertenecen al alcance de PhysicsLab.
 
 ### PHY-GAP-04 — Corrector académico: límites de interpretación

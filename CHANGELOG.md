@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-22 — PhysicsLab: nombres y dibujos
+
+- Las 332 operaciones tienen nombre en castellano.
+- Dibujo en las diez operaciones que no lo tenían; revisados en imagen los 332 y corregidos errores de física en la presión sobre una placa, la normal de una interfaz, las reacciones con varios cuerpos y las desintegraciones, y los signos de los balances (`PHYSICS_LAB.md` §9.436, con lo que no queda comprobado).
+
 ## 2026-12-22 — PhysicsLab: interfaz
 
 - Buscador de operaciones (Ctrl+F) y nombres legibles; formulario de datos con unidades (el JSON queda a un clic); resultados en tabla con series recortadas; siete pestañas fijas y el resto en «Herramientas»; los cambios del usuario recalculan solos; dibujos legibles en modo oscuro y puntas de flecha del cuerpo libre al derecho (`PHYSICS_LAB.md` §9.435).

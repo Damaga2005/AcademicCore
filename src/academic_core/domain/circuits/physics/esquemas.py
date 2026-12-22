@@ -21,6 +21,9 @@ from academic_core.domain.circuits.physics import esquemas_diagramas as diagrama
 from academic_core.domain.circuits.physics import esquemas_fuentes as fuentes
 from academic_core.domain.circuits.physics import esquemas_montajes as montajes
 from academic_core.domain.circuits.physics import esquemas_calculo as calculo
+from academic_core.domain.circuits.physics import esquemas_campos as campos
+from academic_core.domain.circuits.physics import esquemas_cuanticos as cuanticos
+from academic_core.domain.circuits.physics import esquemas_medidas as medidas
 from academic_core.domain.circuits.physics import esquemas_circuitos as circuitos
 from academic_core.domain.circuits.physics import esquemas_fluidos as fluidos
 from academic_core.domain.circuits.physics import esquemas_materia as materia
@@ -356,6 +359,16 @@ ESQUEMAS: dict[str, Callable[[dict[str, Any], dict[str, Any]], Esquema | None]] 
     "centro_de_masas_continuo": diagramas.centro_masas_continuo,
     "centro_masas_barra_no_uniforme": diagramas.centro_masas_continuo,
     "colision_relativista_multicuerpo_laboratorio": particulas.creacion,
+    "analisis_pozo_potencial_1d": medidas.pozo_racional,
+    "propagacion_errores": medidas.errores,
+    "numeros_adimensionales": medidas.adimensionales,
+    "acoplamiento_momento_angular": cuanticos.momentos_acoplados,
+    "degeneracion_sistema_cuantico": cuanticos.degeneracion,
+    "masas_efectivas_dos": cuanticos.masa_efectiva,
+    "equacions_maxwell_sistema_integral": campos.maxwell,
+    "operadors_diferencials_maxwell": campos.operadores,
+    "potenciales_gauge": campos.gauge,
+    "verificacion_contorno_interfaz": campos.contorno,
 }
 
 

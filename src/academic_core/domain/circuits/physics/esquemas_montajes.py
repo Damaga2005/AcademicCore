@@ -9,6 +9,9 @@ from academic_core.domain.circuits.physics.esquemas_lienzo import (
     AZUL, GRIS, MORADO, NARANJA, NEGRO, ROJO, VERDE, Ejes, Esquema, Lienzo, numero)
 
 
+_CASTELLANO = {"absorbent": "absorbente", "reflectora": "reflectora", "reflectant": "reflectante"}
+
+
 def _datos(lienzo, filas, x=450, y=120) -> None:
     for i, (texto, color) in enumerate(filas):
         lienzo.texto(x, y + 24 * i, texto, color)
@@ -19,20 +22,23 @@ def volumen_control(entrada, v) -> Esquema:
     lienzo.rect(220, 140, 200, 150, "#eef2f7", NEGRO, 2, "volumen de control", True)
     lienzo.flecha(80, 215, 218, 215, AZUL, nombre="entrada")
     lienzo.flecha(422, 215, 560, 215, ROJO, nombre="salida")
-    lienzo.flecha(320, 60, 320, 138, NARANJA, nombre="calor")
-    lienzo.flecha(320, 292, 320, 370, VERDE, nombre="trabajo")
     Q = entrada["Q_dot_W"] if "Q_dot_W" in entrada else entrada["calor_suministrado_W"]
     W = entrada["W_dot_W"] if "W_dot_W" in entrada else entrada["trabajo_producido_W"]
+    # cada flecha sigue el signo: calor positivo entra, trabajo positivo sale
+    if Q:
+        lienzo.flecha(*((320, 60, 320, 138) if Q > 0 else (320, 138, 320, 60)), NARANJA, nombre="calor")
+    if W:
+        lienzo.flecha(*((320, 292, 320, 370) if W > 0 else (320, 370, 320, 292)), VERDE, nombre="trabajo")
     m = (entrada["mdot_in_kg_s"] if "mdot_in_kg_s" in entrada else v["flujo_masa_entrada_kg_s"])
-    lienzo.texto(330, 90, f"calor {numero(Q, 'W')}", NARANJA)
-    lienzo.texto(330, 345, f"trabajo {numero(W, 'W')}", VERDE)
+    lienzo.texto(330, 90, f"calor {'que entra' if Q >= 0 else 'que sale'}: {numero(abs(Q), 'W')}", NARANJA)
+    lienzo.texto(330, 345, f"trabajo {'que sale' if W >= 0 else 'que entra'}: {numero(abs(W), 'W')}", VERDE)
     lienzo.texto(90, 200, f"entra {numero(m, 'kg/s')}", AZUL)
     lienzo.texto(450, 200, "sale", ROJO)
     if "h_out_J_kg" in v:
         lienzo.texto(450, 240, f"h = {numero(v['h_out_J_kg'], 'J/kg')}", ROJO)
     lienzo.texto(320, 220, "volumen de control", GRIS, ancla="middle")
-    return lienzo.esquema("Balance en un volumen de control", "Masa y energía que entran y salen; un signo "
-                          "negativo indica sentido contrario al de la flecha.", "Flechas con el convenio de signos.")
+    return lienzo.esquema("Balance en un volumen de control", "Masa y energía que entran y salen.",
+                          "Cada flecha apunta en el sentido real del intercambio.")
 
 
 def exergia(entrada, v) -> Esquema:
@@ -460,7 +466,7 @@ def vela(entrada, v) -> Esquema:
     lienzo.linea(430, 140, 430, 290, NEGRO, 6, nombre="cuerpo")
     lienzo.flecha(440, 215, 540, 215, ROJO, "F", nombre="F")
     lienzo.texto(105, 265, numero(entrada["potencia_W"], "W"), NARANJA, ancla="middle")
-    lienzo.texto(430, 320, f"{numero(entrada['massa_kg'], 'kg')}, superficie {entrada['superficie']}", NEGRO,
+    lienzo.texto(430, 320, f"{numero(entrada['massa_kg'], 'kg')}, superficie {_CASTELLANO.get(str(entrada['superficie']), entrada['superficie'])}", NEGRO,
                  ancla="middle")
     lienzo.texto(320, 370, f"F = {numero(v['forca_fotonica_N'], 'N')}; tarda "
                            f"{numero(v['temps_arribada_hores'], 'h')} en {numero(entrada['distancia_m'], 'm')}", NEGRO,

@@ -100,8 +100,7 @@ def test_las_flechas_de_un_choque_siguen_el_signo_de_la_velocidad():
         assert (x2 - x1) * v > 0
 
 
-def test_una_operacion_sin_esquema_o_un_modo_que_no_lo_admite_no_dibuja():
-    assert esquema(_resultado("propagacion_errores")) is None
+def test_un_modo_que_no_admite_el_dibujo_no_dibuja():
     assert esquema(_resultado("calculadora_schrodinger_pou_i_tunel", nivel_n=40)) is None
 
 
@@ -119,7 +118,7 @@ def test_la_pestana_dibuja_y_exporta(qtbot, tmp_path):
         assert ruta.read_bytes().startswith(firma)
     pestana.selector.setCurrentIndex(1)
     assert pestana.actual.titulo == "Cómo se calcula"
-    panel._mostrar_resultado(_resultado("propagacion_errores"))
+    panel._mostrar_resultado(_resultado("calculadora_schrodinger_pou_i_tunel", nivel_n=40))  # este caso no tiene dibujo propio
     assert [n for n, _ in pestana.vistas] == ["Mapa del cálculo", "Cómo varía"]
     pestana.selector.setCurrentIndex(1)
     assert pestana.actual.titulo.startswith("Cómo varía")

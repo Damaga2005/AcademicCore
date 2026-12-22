@@ -75,9 +75,9 @@ def compuerta(entrada, v) -> Esquema | None:
         lienzo.circulo(px, py, 5, color, color, nombre=rotulo)
         lienzo.texto(px + 12, py, f"{rotulo}: {numero(prof, 'm')}", color)
     px, py = ejes.p(t * dx, -hp)
-    nx, ny = -math.sin(ang), -math.cos(ang)  # normal a la placa, hacia la cara mojada
+    nx, ny = math.sin(ang), -math.cos(ang)  # normal hacia la cara de arriba, en coordenadas de pantalla
     lienzo.flecha(px + 90 * nx, py + 90 * ny, px, py, ROJO, nombre="fuerza")
-    lienzo.texto(px + 90 * nx, py + 90 * ny - 6, f"F = {numero(v['fuerza_N'], 'N')}", ROJO, ancla="end")
+    lienzo.texto(px + 90 * nx, py + 90 * ny - 6, f"F = {numero(v['fuerza_N'], 'N')}", ROJO)
     return lienzo.esquema("Fuerza sobre una superficie plana", f"F = {numero(v['fuerza_N'], 'N')} aplicada a "
                           f"{numero(hp, 'm')} de profundidad, por debajo del centroide ({numero(hc, 'm')}).",
                           "Profundidades e inclinación a escala.")

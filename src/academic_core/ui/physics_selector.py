@@ -7,13 +7,19 @@ solo cambia lo que se pinta.
 
 from __future__ import annotations
 
+import unicodedata
+
 from PySide6.QtCore import QStringListModel, Qt, Signal
 from PySide6.QtWidgets import (
     QComboBox, QCompleter, QLineEdit, QStyle, QStyledItemDelegate, QStyleOptionComboBox, QStylePainter,
 )
 
 from academic_core.domain.circuits.physics import formulas
-from academic_core.ui.physics_formulario import acentuar, nombre_de
+from academic_core.ui.physics_formulario import nombre_de
+
+
+def _plano(texto: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFKD", texto.casefold()) if not unicodedata.combining(c))
 
 
 class _DelegadoNombre(QStyledItemDelegate):
@@ -62,10 +68,10 @@ class Buscador(QLineEdit):
     def resultados(self, texto: str) -> list[str]:
         if not texto.strip():
             return []
-        palabras = texto.casefold().split()
+        palabras = _plano(texto).split()
         entradas = formulas.filtrar(texto)  # ya ignora las tildes
         # primero las que coinciden en el nombre; las que solo coinciden en la fórmula, detrás
-        entradas = sorted(entradas, key=lambda e: not all(p in e.nombre.casefold() or p in acentuar(e.nombre).casefold() for p in palabras))
+        entradas = sorted(entradas, key=lambda e: not all(p in _plano(e.nombre) for p in palabras))
         return [e.operacion for e in entradas[: self.MAX]]
 
     def _sugerir(self, texto: str) -> None:

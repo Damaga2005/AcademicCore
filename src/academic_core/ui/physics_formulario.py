@@ -82,7 +82,7 @@ def acentuar(texto: str) -> str:
 
 def nombre_de(operacion: str) -> str:
     """Nombre legible de una operación."""
-    return acentuar(formulas.nombre_legible(operacion))
+    return formulas.nombre_legible(operacion)
 
 
 def unidad_bonita(unidad: str) -> str:

@@ -1091,6 +1091,7 @@ _SIMBOLOS_PRESENTACION_Y_SELLOS = {
     "comprobaciones_campos": "gravitacion electrostatica lorentz_particula lorentz_hilo thomson_medida thomson_teorica dipolo_espira hall_densidad hall_voltaje divisor_vacio biot_movil espira_eje segmento hilo_infinito espira_cuadrada poligono balanza ampere_cilindro ampere_toroide ampere_lamina solenoide_finito curie hilos alternador rails generador bobina_integrador auto_solenoide auto_toroide auto_coaxial mutua_coaxial energia_inductor densidad_energia rl_establecimiento rl_desconexion fluxon desplazamiento bimetal_serie semicirculo konig inercia",
     "comprobaciones_ondas": "incidencia_dielectrica inversion_conductor evanescente conductor_directo guia_directa guia_dos_lambdas guia_fc_tm slab_sonda slab_modos slab_detector slab_multiple semiespacio_perdidas inversion_db avalancha muro plana_relaciones poynting retardos laser presion_radiacion antena patron_dipolo operadores_maxwell dioptrio pelicula rendija airy red_cromatica brewster stokes amortiguado balance_q",
     "comprobaciones_restantes": "newton propagacion propagacion_potencia",
+    "nombres_operaciones": "NOMBRES",
     "formulas": "EntradaFormula nombre_legible catalogo bloques areas filtrar",
     "sustituciones": "pasos",
     "simbolos_nombres": "latex texto bonito sin_choques unidad_de_clave unidad_latex es_constante",
