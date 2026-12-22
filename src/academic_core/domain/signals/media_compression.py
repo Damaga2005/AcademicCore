@@ -21,7 +21,6 @@ from academic_core.domain.signals.discrete_transforms import (
     dct_ii,
     dct_ii_2d,
     idct_ii,
-    idct_ii_2d,
 )
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.jpeg_baseline import decode_jpeg_gray, encode_jpeg_gray, quantize_block
