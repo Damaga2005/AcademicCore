@@ -52,7 +52,11 @@ def equilibrio_general_2d(entrada: dict[str, Any], traza: Trace) -> dict[str, An
         raise error("BAD_INPUT", "equilibrio_general_2d requiere exactamente 2 direcciones incógnita")
     fx = sum(f[0] for f in conocidas)
     fy = sum(f[1] for f in conocidas)
-    (u1x, u1y), (u2x, u2y) = direcciones
+    normas = [math.hypot(*u) for u in direcciones]
+    if min(normas) == 0:
+        raise error("BAD_INPUT", "una dirección incógnita es el vector nulo")
+    # direcciones unitarias: así cada incógnita es el módulo (con signo) de la fuerza en N
+    (u1x, u1y), (u2x, u2y) = [(u[0] / n, u[1] / n) for u, n in zip(direcciones, normas)]
     det = u1x * u2y - u2x * u1y
     if abs(det) < 1e-12:
         raise error("BAD_INPUT", "direcciones casi paralelas: sistema indeterminado")
@@ -60,7 +64,8 @@ def equilibrio_general_2d(entrada: dict[str, Any], traza: Trace) -> dict[str, An
     m2 = (fx * u1y - fy * u1x) / det
     rx = fx + u1x * m1 + u2x * m2
     ry = fy + u1y * m1 + u2y * m2
-    verificado = abs(rx) < 1e-9 * max(1.0, abs(fx)) and abs(ry) < 1e-9 * max(1.0, abs(fy))
+    escala = max(1.0, abs(fx), abs(fy), abs(m1), abs(m2))
+    verificado = abs(rx) < 1e-9 * escala and abs(ry) < 1e-9 * escala
     traza.add(
         kind="metodo", rule="estatica.equilibrio_particula_2d",
         label="Equilibrio de partícula en 2D (sistema 2x2)",
@@ -161,6 +166,8 @@ def fuerza_hidrostatica_plana(entrada: dict[str, Any], traza: Trace) -> dict[str
     area = ancho * longitud
     fuerza = rho * g * h_centroide * area
     y_centroide = h_centroide / math.sin(theta)
+    if y_centroide < longitud / 2.0:
+        raise error("BAD_INPUT", "la placa sobresale de la superficie libre: el modelo exige placa totalmente sumergida")
     inercia_superficie = ancho * longitud ** 3 / 12.0
     y_presion = y_centroide + inercia_superficie / (y_centroide * area)
     n = 200
@@ -418,7 +425,7 @@ def ciclos_termicos_avanzados(entrada: dict[str, Any], traza: Trace) -> dict[str
         if q_in <= 0:
             raise error("BAD_INPUT", "q_in = h1-h4 debe ser > 0 con las entalpias suministradas")
         eta = trabajo / q_in
-        verificado = math.isclose(eta, (q_in - q_out) / q_in, rel_tol=0.0, abs_tol=0.0)
+        verificado = math.isclose(eta, (q_in - q_out) / q_in, rel_tol=1e-9, abs_tol=1e-12)
         valores = {"q_in_J_kg": q_in, "q_out_J_kg": q_out,
                    "trabajo_neto_J_kg": trabajo, "rendimiento": eta,
                    "trabajo_turbina_J_kg": trabajo_turbina, "trabajo_bomba_J_kg": trabajo_bomba}

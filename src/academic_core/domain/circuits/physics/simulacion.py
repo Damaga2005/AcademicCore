@@ -104,7 +104,8 @@ def integrador_edo_convergencia(entrada: dict[str, Any], traza: Trace) -> dict[s
         orden = float("inf")
     else:
         orden = 0.0
-    verificado = err_2n <= err_n * 1.000001 if err_n > 0 else err_2n == 0.0
+    # al nivel del redondeo doblar los pasos ya no reduce el error: eso no es una discrepancia
+    verificado = err_2n <= max(err_n * 1.000001, 1e-11 * max(abs(x_bool), abs(y_ini[0]), 1e-300))
     _xs_g, _ys_g = _muestrear(lambda tt: exacta(tt), 0.0, t_final if t_final > 0 else 1.0)
     grafica_edo = _grafica_xy(
         [_serie_xy("x(t) analítica", _xs_g, _ys_g)], "t (s)", "x",
@@ -211,7 +212,7 @@ def simulacion_calor_1d_explicita(entrada: dict[str, Any], traza: Trace) -> dict
     perfil = correr(n_puntos)
     perfil_doble = correr(2 * n_puntos - 1)
     centro = n_puntos // 2
-    centro_doble = perfil_doble[(2 * n_puntos - 1) // 2]
+    centro_doble = perfil_doble[2 * centro]  # el mismo punto físico en la malla fina
     diff_convergencia = abs(perfil[centro] - centro_doble)
     lineal_centro = 0.5 * (t_izq + t_der)
     verificado = diff_convergencia <= 0.01 * max(1.0, abs(perfil[centro]))
@@ -323,7 +324,7 @@ def simulacion_calor_2d_explicita(entrada: dict[str, Any], traza: Trace) -> dict
     perfil_doble = correr(2 * nx - 1, 2 * ny - 1)
     cx, cy = nx // 2, ny // 2
     centro = perfil[cy][cx]
-    centro_doble = perfil_doble[(2 * ny - 1) // 2][(2 * nx - 1) // 2]
+    centro_doble = perfil_doble[2 * cy][2 * cx]  # el mismo punto físico en la malla fina
     diff = abs(centro - centro_doble)
     plano = min(min(f) for f in perfil)
     techo = max(max(f) for f in perfil)

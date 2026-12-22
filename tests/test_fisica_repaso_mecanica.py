@@ -348,3 +348,19 @@ def test_semiconductor_tipo_p_muy_dopado_cumple_accion_de_masas():
 def test_exergia_negativa_por_debajo_de_la_presion_muerta_es_correcta():
     r = _calc("exergia_flujo_gas_ideal", p_Pa=1000.0, T_K=300.0, T0_K=300.0)
     assert r.valores["exergia_especifica_J_kg"] < 0 and r.sello.verdict == "verificado"
+
+
+def test_equilibrio_2d_con_direcciones_no_unitarias_da_fuerzas_en_newton():
+    r = calcular({"operacion": "equilibrio_general_2d", "entrada": {
+        "fuerzas_conocidas_N": [[0, -100]], "direcciones": [[2, 0], [3, 3]]}})
+    assert r.valores["magnitud_2_N"] == pytest.approx(100 * math.sqrt(2))
+
+
+def test_placa_que_sobresale_del_liquido_se_rechaza():
+    with pytest.raises(Exception, match="BAD_INPUT"):
+        _calc("fuerza_hidrostatica_plana", profundidad_centroide_m=0.1, longitud_m=10.0)
+
+
+def test_calor_1d_con_malla_par_compara_el_mismo_punto():
+    r = _calc("simulacion_calor_1d_explicita", n_puntos=40, difusividad_m2_s=1.0, longitud_m=1.0, t_final_s=5.0)
+    assert r.valores["diferencia_convergencia_K"] < 1e-6, r.valores
