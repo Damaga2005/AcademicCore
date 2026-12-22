@@ -326,3 +326,36 @@ def test_ldpc_success_flag_is_the_syndrome_of_the_returned_word():
         assert ok == all(sum(h * b for h, b in zip(row, word)) % 2 == 0 for row in H)
         flags.add(ok)
     assert flags == {True, False}
+
+
+def test_biquad_section_poles():
+    from academic_core.domain.signals.biquad_sos import BiquadSection
+
+    for a1, a2 in ((-0.9, 0.2), (-1.2, 0.72)):
+        got = BiquadSection(b0=1.0, b1=0.0, b2=0.0, a1=a1, a2=a2).poles
+        key = lambda z: (z.real, z.imag)  # noqa: E731
+        assert sorted(got, key=key) == pytest.approx(sorted(np.roots([1.0, a1, a2]).astype(complex), key=key))
+
+
+def test_sixteen_qam_is_centred_on_the_origin():
+    from academic_core.domain.signals.channel_impairments import ChannelImpairments
+    from academic_core.domain.signals.monte_carlo_ber import simulate_monte_carlo_ber
+
+    # 3 dB de desbalance I/Q no alcanzan el umbral de una 16-QAM centrada; una descentrada sí fallaría
+    out = simulate_monte_carlo_ber("16-QAM", ChannelImpairments(eb_n0_db=40.0, iq_gain_imbalance_db=2.0),
+                                   num_symbols=2000, seed=3)
+    assert out.bit_errors == 0
+
+
+def test_entry_guard_rejects_non_finite_values():
+    from academic_core.domain.signals.errors import SignalsError, require_finite
+
+    for bad in (float("nan"), float("inf"), complex(float("nan"), 0), [1.0, [float("-inf")]],
+                np.array([1.0, np.nan]), np.array([1.0, np.inf])):
+        with pytest.raises(SignalsError, match="no es finito"):
+            require_finite("f", {"x": bad})
+    require_finite("f", {"x": [1.0, 2], "snr_db": float("inf"), "label": "nan"})
+    with pytest.raises(SignalsError, match="> 0"):
+        require_finite("f", {"fm": 0.0}, positive=("fm",))
+    with pytest.raises(SignalsError, match="vacio"):
+        require_finite("f", {"x": []}, nonempty=("x",))

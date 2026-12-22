@@ -9,12 +9,20 @@ demostración: dice qué clase de oráculo aparece en algún test que nombra la 
 from __future__ import annotations
 
 import ast
+import json
 import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 ENGINE = ROOT / "src/academic_core/domain/signals"
 OUT = ROOT / "docs/labs/SIGNALS_FUNCTION_INVENTORY.md"
+#: resultado de la prueba de mutación (2026-12-22); se escribe aparte y aquí solo se muestra
+MUTATION = ROOT / "docs/labs/signals_mutation_results.json"
+MUTATION_LABELS = [("detectada", "todas las alteraciones probadas hacen fallar algún test"),
+                   ("equivalente", "las que no se detectan no cambian el resultado (motivo anotado)"),
+                   ("abierta", "alguna alteración que cambia el resultado no se detecta"),
+                   ("sin-punto", "no hay operador ni constante que alterar: esta prueba no dice nada"),
+                   ("sin-medir", "función posterior a la medición")]
 
 #: tipo -> módulos, en el orden en que se estudia la materia
 TYPES = [
@@ -128,6 +136,10 @@ def render() -> str:
     if missing:
         raise SystemExit(f"módulos sin tipo: {missing}")
     total = len(functions)
+    data = json.loads(MUTATION.read_text(encoding="utf-8")) if MUTATION.exists() else {"status": {}, "reasons": {}}
+    mutation = {f: data["status"].get(f"{f[0]}:{f[1]}", "sin-medir") for f in functions}
+    mcount = {k: sum(1 for f in functions if mutation[f] == k) for k, _ in MUTATION_LABELS}
+    measured = mcount["detectada"] + mcount["equivalente"] + mcount["abierta"]
     count = {k: sum(1 for f in functions if best[f] == k) for k, _ in LEVELS}
     lines = ["# SignalsLab: inventario de funciones por tipo", "",
              "Generado por `tools/signals_function_inventory.py --write`; no editar a mano.", "",
@@ -135,17 +147,30 @@ def render() -> str:
              "que nombra la función). Clasificar no es demostrar: una función en A, B o C está contrastada en los "
              "casos de ese test, no en todo su dominio.", "", "| Clase | Evidencia | Funciones | % |", "|---|---|---:|---:|"]
     lines += [f"| {k} | {d} | {count[k]} | {100 * count[k] / total:.1f} |" for k, d in LEVELS]
-    lines += [f"| | **Total** | {total} | 100 |", "", "## Resumen por tipo", "",
+    lines += [f"| | **Total** | {total} | 100 |", "", "## Prueba de mutación", "",
+              "Se altera un operador o una constante dentro de la función (hasta dos alteraciones por función, "
+              "elegidas al azar con semilla fija) y se comprueba que algún test falle. Es una **muestra**: que se "
+              "detecten las dos no demuestra que la función sea correcta.", "",
+              "| Resultado | Significado | Funciones |", "|---|---|---:|"]
+    lines += [f"| {k} | {d} | {mcount[k]} |" for k, d in MUTATION_LABELS]
+    if measured:
+        lines += ["", f"Sobre las {measured} funciones con algún punto alterable: {mcount['detectada']} detectadas "
+                  f"({100 * mcount['detectada'] / measured:.1f} %), {mcount['detectada'] + mcount['equivalente']} "
+                  f"contando las equivalentes ({100 * (mcount['detectada'] + mcount['equivalente']) / measured:.1f} %)."]
+    if data["reasons"]:
+        lines += ["", "### Alteraciones no detectadas y motivo", "", "| Función | Estado | Motivo |", "|---|---|---|"]
+        lines += [f"| `{k}` | {data['status'].get(k, 'sin-medir')} | {v} |" for k, v in sorted(data["reasons"].items())]
+    lines += ["", "## Resumen por tipo", "",
               "| Nº | Tipo | A | B | C | D | E | Total |", "|---:|---|---:|---:|---:|---:|---:|---:|"]
     for i, (title, mods) in enumerate(TYPES, 1):
         own = [f for f in functions if f[0] in mods.split()]
         lines.append(f"| {i} | {title} | " + " | ".join(str(sum(best[f] == k for f in own)) for k, _ in LEVELS)
                      + f" | {len(own)} |")
     for i, (title, mods) in enumerate(TYPES, 1):
-        lines += ["", f"## {i}. {title}", "", "| Módulo | Función | Clase | Test que la respalda |", "|---|---|---|---|"]
+        lines += ["", f"## {i}. {title}", "", "| Módulo | Función | Clase | Mutación | Test que la respalda |", "|---|---|---|---|---|"]
         for module in mods.split():
             for f in sorted(f for f in functions if f[0] == module):
-                lines.append(f"| `{f[0]}` | `{f[1]}` | {best[f]} | {f'`{proof[f]}`' if f in proof else '—'} |")
+                lines.append(f"| `{f[0]}` | `{f[1]}` | {best[f]} | {mutation[f]} | {f'`{proof[f]}`' if f in proof else '—'} |")
     return "\n".join(lines) + "\n"
 
 
