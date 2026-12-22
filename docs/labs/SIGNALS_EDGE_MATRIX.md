@@ -1,7 +1,5 @@
 # SignalsLab: matriz familia × dimensión de borde
 
-> **Estado a 2026-12-22:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Además, las funciones públicas rechazan NaN, infinitos no admitidos y entradas vacías en la primera línea.
-
 Generado por `python tools/signals_edge_matrix.py --write` (SIG-GAP-04 punto 3). `tests/test_signals_edge_matrix.py` falla si una celda queda sin clasificar, si una prueba citada no existe o si este fichero no coincide con el generado.
 
 Celdas: 198 (22 familias × 9 dimensiones). Con prueba: 82; no aplica (con motivo): 116; sin clasificar: 0.

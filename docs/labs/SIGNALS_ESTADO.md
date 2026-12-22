@@ -13,13 +13,13 @@ Punto de entrada. Si otro documento de SignalsLab dice algo distinto sobre el es
 | 5 | Inventario | [`SIGNALS_FUNCTION_INVENTORY.md`](SIGNALS_FUNCTION_INVENTORY.md) | las funciones por 16 tipos, clase de evidencia y mutación | generado |
 | 6 | Inventario | [`SIGNALS_LAB_BOUNDARIES.md`](SIGNALS_LAB_BOUNDARIES.md) | fronteras con otros Labs | generado |
 | 7 | Inventario | [`SIGNALS_DATA_CONTRACT.md`](SIGNALS_DATA_CONTRACT.md) | adquisición y procedencia | generado en parte |
-| 8 | Inventario | [`SIGNALS_MEDIA_PROFILES.md`](SIGNALS_MEDIA_PROFILES.md) | perfiles multimedia admitidos | a mano |
+| 8 | Inventario | [`SIGNALS_MEDIA_PROFILES.md`](SIGNALS_MEDIA_PROFILES.md) | perfiles multimedia admitidos | generado (no editar a mano) |
 | 9 | Cobertura | [`SIGNALS_COVERAGE_MATRIX.md`](SIGNALS_COVERAGE_MATRIX.md) | módulo → servicio → UI → tests | a mano |
-| 10 | Cobertura | [`SIGNALS_EDGE_MATRIX.md`](SIGNALS_EDGE_MATRIX.md) | familia × caso de borde | a mano, verificado por tests |
-| 11 | Cobertura | [`SIGNALS_MONTE_CARLO_INVENTORY.md`](SIGNALS_MONTE_CARLO_INVENTORY.md) | Monte Carlo frente a teoría | a mano |
+| 10 | Cobertura | [`SIGNALS_EDGE_MATRIX.md`](SIGNALS_EDGE_MATRIX.md) | familia × caso de borde | generado (no editar a mano) |
+| 11 | Cobertura | [`SIGNALS_MONTE_CARLO_INVENTORY.md`](SIGNALS_MONTE_CARLO_INVENTORY.md) | Monte Carlo frente a teoría | generado (no editar a mano) |
 | 12 | Cobertura | [`SIGNALS_FLOAT_DECIMAL_BOUND.md`](SIGNALS_FLOAT_DECIMAL_BOUND.md) | redondeo certificado float ↔ Decimal | a mano |
-| 13 | Exámenes (regla 11) | [`SIGNALS_ES_CASE_CATALOGUE.md`](SIGNALS_ES_CASE_CATALOGUE.md) | estado caso a caso | a mano, verificado por tests |
-| 14 | Exámenes (regla 11) | [`SIGNALS_REGLA11_AUDITORIA.md`](SIGNALS_REGLA11_AUDITORIA.md) | «el motor resuelve, la prueba comprueba» | a mano |
+| 13 | Exámenes (regla 11) | [`SIGNALS_ES_CASE_CATALOGUE.md`](SIGNALS_ES_CASE_CATALOGUE.md) | estado caso a caso | generado (no editar a mano) |
+| 14 | Exámenes (regla 11) | [`SIGNALS_REGLA11_AUDITORIA.md`](SIGNALS_REGLA11_AUDITORIA.md) | «el motor resuelve, la prueba comprueba» | generado (no editar a mano) |
 | 15 | Exámenes (regla 11) | [`TANDA1`](SIGNALS_EXAMENES_TANDA1.md), [`TANDA2`](SIGNALS_EXAMENES_TANDA2.md), [`TANDA3`](SIGNALS_EXAMENES_TANDA3.md), [`GLOBAL`](SIGNALS_EXAMENES_GLOBAL.md) | registro de cada tanda | histórico |
 | 16 | Revisión | [`SIGNALS_RENDERER_AUDIT.md`](SIGNALS_RENDERER_AUDIT.md) | fidelidad de las gráficas | a mano |
 | 17 | Revisión | [`SIGNALS_STIMULUS_REVIEW.md`](SIGNALS_STIMULUS_REVIEW.md) | estímulos de las pestañas (falta firma docente) | a mano |
@@ -54,4 +54,5 @@ Punto de entrada. Si otro documento de SignalsLab dice algo distinto sobre el es
 | `python tools/signals_cert_gate.py` | certificado en esa estructura |
 | `python -m compileall -q src` | sin errores |
 | `tools/signals_lab_boundaries.py` | 77 nombres, 0 problemas |
+| Mutación | reproducible con `python tools/signals_mutation.py` (alrededor de una hora) |
 | CI | no ejecutada |

@@ -1,7 +1,5 @@
 # SignalsLab: inventario de Monte Carlo frente a teoría
 
-> **Estado a 2026-12-22:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Monte Carlo simula además BPSK, 8-PSK y BFSK; antes simulaba QPSK con la etiqueta pedida (corregido).
-
 Generado por `python tools/signals_monte_carlo_inventory.py --write` (SIG-GAP-04 punto 4). El inventario se descubre por AST (funciones públicas con parámetro `seed`/`rng` en `domain/signals`); `tests/test_signals_monte_carlo_inventory.py` falla si alguna queda sin clasificar o si este fichero no coincide con el generado.
 
 Funciones sembradas: 22. no es estimación: 4; teoría: 18. Sin clasificar: 0.
