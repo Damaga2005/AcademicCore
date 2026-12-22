@@ -28,7 +28,14 @@ def _funcion_fuente(fichero: str, nombre: str) -> ast.FunctionDef:
                 if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == nombre)
 
 
-def _llama_al_motor(func: ast.FunctionDef) -> bool:
+def _modulos_del_motor(fichero: str) -> set[str]:
+    """Nombres con los que el fichero importa módulos de MathLab."""
+    arbol = ast.parse((ROOT / fichero).read_text(encoding="utf-8"))
+    return {a.asname or a.name for n in ast.walk(arbol) if isinstance(n, ast.ImportFrom)
+            and n.module == "academic_core.domain.circuits.mathlab" for a in n.names}
+
+
+def _llama_al_motor(func: ast.FunctionDef, modulos: set[str]) -> bool:
     for nodo in ast.walk(func):
         if not isinstance(nodo, ast.Call):
             continue
@@ -37,7 +44,7 @@ def _llama_al_motor(func: ast.FunctionDef) -> bool:
             return True
         if isinstance(f, ast.Attribute) and (f.attr == "calcular" or
                                              (isinstance(f.value, ast.Name) and
-                                              f.value.id in ("DF", "TC", "AL", "MV", "VE"))):
+                                              f.value.id in modulos)):
             return True
     return False
 
@@ -57,7 +64,7 @@ def _llama_al_motor(func: ast.FunctionDef) -> bool:
 ])
 def test_el_caso_reparado_ejerce_el_motor(fichero: str, nombre: str) -> None:
     """Si alguien vuelve a escribir la respuesta a mano, esto falla."""
-    assert _llama_al_motor(_funcion_fuente(fichero, nombre)), (fichero, nombre)
+    assert _llama_al_motor(_funcion_fuente(fichero, nombre), _modulos_del_motor(fichero)), (fichero, nombre)
 
 
 def test_el_catalogo_esta_sincronizado() -> None:

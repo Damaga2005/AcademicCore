@@ -27,6 +27,7 @@ from fractions import Fraction
 import pytest
 
 from academic_core.domain.circuits.mathlab import algebra_lineal as AL
+from academic_core.domain.circuits.mathlab import descomposicion_svd  # donde vive svd: ahí se sustituye
 from academic_core.domain.circuits.mathlab import numeros_algebraicos as ALG
 from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import mvexpr as mx
@@ -447,7 +448,7 @@ def test_espectro_grado_superior_falla_cerrado():
 
 def test_espectro_complejo_falla_cerrado(monkeypatch):
     # AᵀA real siempre tiene espectro real: se inyecta el caso para probar el guardo
-    monkeypatch.setattr(AL, "autovalores",
+    monkeypatch.setattr(descomposicion_svd, "autovalores",
                         lambda A, trace=None: [(Fraction(0), Fraction(1))])
     with pytest.raises(UnsupportedError, match="complejo"):
         AL.svd([[1, 0], [0, 1]])
@@ -462,7 +463,7 @@ def test_entrada_invalida_falla_cerrado():
 
 
 def test_guarda_discrepant_si_el_nucleo_es_incorrecto(monkeypatch):
-    monkeypatch.setattr(AL, "_nucleo_torre",
+    monkeypatch.setattr(descomposicion_svd, "_nucleo_torre",
                         lambda M, K: [[ALG.Elem.racional(K, 1)] +
                                       [ALG.Elem.racional(K, 0)] * (len(M) - 1)])
     with pytest.raises(ValidationError, match="DISCREPANT"):
