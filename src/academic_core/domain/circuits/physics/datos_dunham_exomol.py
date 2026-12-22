@@ -3431,7 +3431,7 @@ PROCEDENCIA_CO_PASTOREK = {
     "url": "https://discovery.ucl.ac.uk/10121469/1/Dunham%20CO_Pastorek%202020.pdf",
     "acceso": "2026-12-14",
     "isotopologo": "12C16O (isotopologo principal)",
-    "metodo": "transcripcion literal de los 31 Ylj publicados en la Tabla 1 (columna Our value) alimentando la op Dunham completa (sin ajuste); los 13 terminos Ylj de orden total<=8 no publicados en la tabla se suministran como 0.0 (truncamiento declarado de la fuente). Validacion: la suma completa reproduce los niveles Li2015 de ExoMol (Zenodo 5716770) en el dominio declarado (medido en la generacion)",
+    "metodo": "transcripcion literal de los 31 Ylj publicados en la Tabla 1 (columna Our value); 30 alimentan la op Dunham completa (sin ajuste; Y90 queda fuera) y los 14 terminos Ylj de orden total<=8 no publicados en la tabla se suministran como 0.0 (truncamiento declarado de la fuente). Validacion: la suma completa reproduce los niveles Li2015 de ExoMol (Zenodo 5716770) en el dominio declarado (medido en la generacion)",
     "residuo_max_cm1_vs_li2015": 0.016876015404704958,
     "dominio": "v<=9, J<=40 (residuo medido contra Li2015); la fuente ajusta lineas hasta v=41/J=133 en su propio modelo, pero la op se declara solo en el dominio validado aqui",
 }
