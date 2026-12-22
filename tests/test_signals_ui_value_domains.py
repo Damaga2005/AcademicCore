@@ -196,78 +196,12 @@ def real_classes(w, default):
     return sorted(set(vals))
 
 
-# --- 1. discrete choices: full Cartesian product ------------------------------
+# Each block below is a plan (the settings of one action) plus a test per action,
+# so that pytest-xdist can spread the actions over its workers. The totals of
+# every plan are asserted once, without running anything, in test_plan_totals.
 
-def test_discrete_choices_exhaustive(qapp, isolated_theme, monkeypatch, tmp_path):
-    h = Harness(qapp, monkeypatch, tmp_path)
-    total = 0
-    for action in sorted(h.actions):
-        ins = h.inputs(action)
-        axes = []
-        for n, w in ins.items():
-            k = _kind(w)
-            if k == "combo":
-                axes.append([(n, i) for i in range(w.count())])
-            elif k == "check":
-                axes.append([(n, False), (n, True)])
-        for combo in itertools.product(*axes):
-            h.run(action, dict(combo))
-            total += 1
-    assert total == h.runs == 160
-    h.finish()
+ACTIONS = sorted(VA.primary_actions())
 
-
-# --- 2. integer spin boxes: every value, one at a time ------------------------
-
-def test_integer_spins_every_value(qapp, isolated_theme, monkeypatch, tmp_path):
-    h = Harness(qapp, monkeypatch, tmp_path)
-    plan = {}
-    for action in sorted(h.actions):
-        for n, w in h.inputs(action).items():
-            if _kind(w) == "int":
-                plan[(action, n)] = list(range(w.minimum(), w.maximum() + 1))
-    for (action, n), vals in plan.items():
-        for v in vals:
-            h.run(action, {n: v})
-    # 441 values of the small integer spins + all 1901 of spin_trs_syms (100..2000)
-    assert sum(len(v) for v in plan.values()) == h.runs == 441 + 1901
-    assert any(n == "spin_trs_syms" for _a, n in plan)
-    h.finish()
-
-
-# --- 2b. small real spin boxes: every representable value, one at a time -------
-
-def real_values(w):
-    """Every value a QDoubleSpinBox can hold: min + k·10^-decimals."""
-    q = 10 ** -w.decimals()
-    count = round((w.maximum() - w.minimum()) / q) + 1
-    return [round(w.minimum() + k * q, w.decimals()) for k in range(count)]
-
-
-def test_small_real_spins_every_value(qapp, isolated_theme, monkeypatch, tmp_path):
-    h = Harness(qapp, monkeypatch, tmp_path)
-    plan, large = {}, set()
-    for action in sorted(h.actions):
-        for n, w in h.inputs(action).items():
-            if _kind(w) == "real":
-                vals = real_values(w)
-                assert vals[0] == w.minimum() and abs(vals[-1] - w.maximum()) < 1e-9
-                if len(vals) <= REAL_ENUM_MAX:
-                    plan[(action, n)] = vals
-                else:
-                    large.add((action, n))
-    for (action, n), vals in plan.items():
-        for v in vals:
-            h.run(action, {n: v})
-    names = sorted({n for _a, n in plan})
-    assert names == ["spin_fa", "spin_fp", "spin_stoch_a", "spin_stoch_sigma", "spin_sync_cfo", "spin_trs_alpha",
-                     "spin_trs_vf", "spin_wiener_mu"]
-    assert h.runs == sum(len(v) for v in plan.values()) == 1009
-    assert len(plan) + len(large) == 56  # every real input of every action is in one of the two groups
-    h.finish()
-
-
-# --- 3. real spin boxes: pairwise coverage of boundary classes ----------------
 
 def all_tuples(axes, t):
     """Every t-tuple ((i1, a1), ..., (it, at)), i1 < ... < it, of values of t different axes."""
@@ -313,6 +247,54 @@ def pairs_of(row):
     return tuples_of(row, 2)
 
 
+# --- 1. discrete choices: full Cartesian product ------------------------------
+
+def discrete_plan(h, action):
+    axes = []
+    for n, w in h.inputs(action).items():
+        k = _kind(w)
+        if k == "combo":
+            axes.append([(n, i) for i in range(w.count())])
+        elif k == "check":
+            axes.append([(n, False), (n, True)])
+    return [dict(combo) for combo in itertools.product(*axes)]
+
+
+# --- 2. integer spin boxes: every value, one at a time ------------------------
+
+def integer_plan(h, action):
+    return [{n: v} for n, w in h.inputs(action).items() if _kind(w) == "int"
+            for v in range(w.minimum(), w.maximum() + 1)]
+
+
+# --- 2b. small real spin boxes: every representable value, one at a time -------
+
+def real_count(w):
+    """How many values a QDoubleSpinBox can hold: min + k·10^-decimals."""
+    return round((w.maximum() - w.minimum()) / 10 ** -w.decimals()) + 1
+
+
+def real_values(w):
+    """Every value a QDoubleSpinBox can hold (only built for the small ones: the large have millions)."""
+    lo, decimals, q = w.minimum(), w.decimals(), 10 ** -w.decimals()
+    return [round(lo + k * q, decimals) for k in range(real_count(w))]
+
+
+def small_real_plan(h, action):
+    plan = []
+    for n, w in h.inputs(action).items():
+        if _kind(w) != "real":
+            continue
+        lo, decimals, count = w.minimum(), w.decimals(), real_count(w)
+        assert round(lo, decimals) == lo
+        assert abs(round(lo + (count - 1) * 10 ** -decimals, decimals) - w.maximum()) < 1e-9
+        if count <= REAL_ENUM_MAX:
+            plan += [{n: v} for v in real_values(w)]
+    return plan
+
+
+# --- 3. real spin boxes: 3-way coverage of boundary classes -------------------
+
 @pytest.mark.parametrize("t", [2, 3])
 def test_covering_generator_covers_every_tuple_and_the_check_detects_a_gap(t):
     axes = [[0, 1, 2], [0, 1], [0, 1, 2, 3], [0, 1, 2, 3, 4, 5], [0, 1, 2]]
@@ -327,42 +309,87 @@ def test_covering_generator_covers_every_tuple_and_the_check_detects_a_gap(t):
     assert set().union(*(tuples_of(r, t - 1) for r in rows)) == all_tuples(axes, t - 1)
 
 
-def test_real_inputs_three_way_over_boundary_classes(qapp, isolated_theme, monkeypatch, tmp_path):
+def class_plan(h, action):
+    """(settings, number of triples covered, number of real inputs) of one action."""
+    names, axes, n_real = [], [], 0
+    for n, w in h.inputs(action).items():
+        k = _kind(w)
+        if k == "combo":
+            axes.append(list(range(w.count())))
+        elif k == "check":
+            axes.append([False, True])
+        elif k == "int":
+            axes.append(sorted({w.minimum(), h.defaults[n], w.maximum()}))
+        elif k == "real":
+            axes.append(real_classes(w, h.defaults[n]))
+            n_real += 1
+        else:
+            continue
+        names.append(n)
+    if not axes:
+        return [{}], 0, n_real
+    idx = [list(range(len(a))) for a in axes]
+    rows = covering_rows(idx, 3)
+    triples = 0
+    if len(axes) >= 3:
+        assert set().union(*(tuples_of(r, 3) for r in rows)) == all_tuples(idx, 3)
+        triples = len(all_tuples(idx, 3))
+    else:
+        assert sorted(rows) == sorted(itertools.product(*idx))  # full product
+    return [{n: axes[i][r[i]] for i, n in enumerate(names)} for r in rows], triples, n_real
+
+
+def test_plan_totals(qapp, isolated_theme, monkeypatch, tmp_path):
+    h = Harness(qapp, monkeypatch, tmp_path)
+    assert sorted(h.actions) == ACTIONS
+    assert sum(len(discrete_plan(h, a)) for a in ACTIONS) == 160
+    # 441 values of the small integer spins + all 1901 of spin_trs_syms (100..2000)
+    assert sum(len(integer_plan(h, a)) for a in ACTIONS) == 441 + 1901
+    assert any("spin_trs_syms" in setting for a in ACTIONS for setting in integer_plan(h, a))
+    small = [(a, setting) for a in ACTIONS for setting in small_real_plan(h, a)]
+    assert len(small) == 1009
+    names = sorted({n for _a, setting in small for n in setting})
+    assert names == ["spin_fa", "spin_fp", "spin_stoch_a", "spin_stoch_sigma", "spin_sync_cfo", "spin_trs_alpha",
+                     "spin_trs_vf", "spin_wiener_mu"]
+    large = {(a, n) for a in ACTIONS for n, w in h.inputs(a).items()
+             if _kind(w) == "real" and real_count(w) > REAL_ENUM_MAX}
+    assert len({(a, n) for a, setting in small for n in setting}) + len(large) == 56  # every real input
+    classes = [class_plan(h, a) for a in ACTIONS]
+    assert sum(c[2] for c in classes) == 56
+    assert sum(len(c[0]) for c in classes if c[0] != [{}]) == 3545 - 2
+    assert sum(c[0] == [{}] for c in classes) == 2  # the two actions without inputs run once each
+    assert sum(c[1] for c in classes) > 0
+    h.finish()
+
+
+def _run_plan(h, action, settings):
+    for setting in settings:
+        h.run(action, setting)
+    assert h.runs == len(settings)
+    h.finish()
+
+
+@pytest.mark.parametrize("action", ACTIONS)
+def test_discrete_choices_exhaustive(action, qapp, isolated_theme, monkeypatch, tmp_path):
+    h = Harness(qapp, monkeypatch, tmp_path)
+    _run_plan(h, action, discrete_plan(h, action))
+
+
+@pytest.mark.parametrize("action", ACTIONS)
+def test_integer_spins_every_value(action, qapp, isolated_theme, monkeypatch, tmp_path):
+    h = Harness(qapp, monkeypatch, tmp_path)
+    _run_plan(h, action, integer_plan(h, action))
+
+
+@pytest.mark.parametrize("action", ACTIONS)
+def test_small_real_spins_every_value(action, qapp, isolated_theme, monkeypatch, tmp_path):
+    h = Harness(qapp, monkeypatch, tmp_path)
+    _run_plan(h, action, small_real_plan(h, action))
+
+
+@pytest.mark.parametrize("action", ACTIONS)
+def test_real_inputs_three_way_over_boundary_classes(action, qapp, isolated_theme, monkeypatch, tmp_path):
     """Every triple of class representatives of three different inputs of an
     action (and so every pair) runs at least once."""
     h = Harness(qapp, monkeypatch, tmp_path)
-    n_rows = n_triples = n_real = 0
-    for action in sorted(h.actions):
-        ins = h.inputs(action)
-        names, axes = [], []
-        for n, w in ins.items():
-            k = _kind(w)
-            if k == "combo":
-                axes.append(list(range(w.count())))
-            elif k == "check":
-                axes.append([False, True])
-            elif k == "int":
-                axes.append(sorted({w.minimum(), h.defaults[n], w.maximum()}))
-            elif k == "real":
-                axes.append(real_classes(w, h.defaults[n]))
-                n_real += 1
-            else:
-                continue
-            names.append(n)
-        if not axes:
-            h.run(action, {})
-            continue
-        idx = [list(range(len(a))) for a in axes]
-        rows = covering_rows(idx, 3)
-        if len(axes) >= 3:
-            assert set().union(*(tuples_of(r, 3) for r in rows)) == all_tuples(idx, 3)
-            n_triples += len(all_tuples(idx, 3))
-        else:
-            assert sorted(rows) == sorted(itertools.product(*idx))  # full product
-        for r in rows:
-            h.run(action, {n: axes[i][r[i]] for i, n in enumerate(names)})
-            n_rows += 1
-    assert n_real == 56
-    assert n_rows == 3545 - 2  # the two actions without inputs run once each, outside the arrays
-    assert n_triples > 0
-    h.finish()
+    _run_plan(h, action, class_plan(h, action)[0])

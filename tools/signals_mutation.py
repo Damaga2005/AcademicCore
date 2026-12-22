@@ -46,6 +46,9 @@ PLUGIN = '''
 import collections, json, os, sys
 MARK = "/academic_core/domain/signals/"
 hits, current, M = collections.defaultdict(set), [None], sys.monitoring
+seconds = collections.defaultdict(float)
+def pytest_runtest_logreport(report):
+    seconds[report.nodeid] += report.duration
 def start(code, offset):
     f = code.co_filename.replace("\\\\", "/")
     if MARK in f and current[0]:
@@ -63,7 +66,7 @@ def pytest_unconfigure(config):
     M.set_events(4, 0)
 def pytest_sessionfinish(session):
     with open(os.environ["SIGNALS_COVERAGE_OUT"], "w") as out:
-        json.dump({k: sorted(v) for k, v in hits.items()}, out)
+        json.dump({"hits": {k: sorted(v) for k, v in hits.items()}, "seconds": seconds}, out)
 '''
 
 #: se añade al módulo mutado para perturbar el valor devuelto
@@ -195,7 +198,7 @@ def _passes(work, tests, timeout=600):
 
 
 def coverage(copies):
-    """function -> ids of the tests that execute it; fails if a test fails on the unaltered engine."""
+    """(function -> ids of the tests that execute it, test id -> seconds); fails if a test fails unaltered."""
     files = sorted(f"tests/{p.name}" for p in (copies[0] / "tests").glob("test_signals*.py")
                    if not any(s in p.name for s in SKIP))
 
@@ -211,19 +214,31 @@ def coverage(copies):
         return json.loads(out.read_text(encoding="utf-8"))
 
     hits: dict[str, set] = {}
+    seconds: dict[str, float] = {}
     with concurrent.futures.ThreadPoolExecutor(len(copies)) as pool:
         for data in pool.map(part, range(len(copies))):
-            for key, ids in data.items():
+            seconds.update(data["seconds"])
+            for key, ids in data["hits"].items():
                 hits.setdefault(key, set()).update(ids)
-    return hits
+    return hits, seconds
 
 
-def measure(work, key, tests):
+def fastest_first(tests, seconds):
+    """Cheap files first and, inside each, cheap tests first: with ``-x`` a mutant is caught sooner. Tests of
+    one file stay together so that module fixtures are built once."""
+    cost: dict[str, float] = {}
+    for test in tests:
+        name = test.split("::")[0]
+        cost[name] = cost.get(name, 0.0) + seconds.get(test, 0.0)
+    return sorted(tests, key=lambda t: (cost[t.split("::")[0]], t.split("::")[0], seconds.get(t, 0.0), t))
+
+
+def measure(work, key, tests, seconds):
     module, qual = key.split(":")
     path = work / ENGINE / f"{module}.py"
     original = path.read_text(encoding="utf-8")
-    oracle = sorted(t for t in tests if "oracle" in t)
-    everything = sorted(tests)
+    oracle = fastest_first([t for t in tests if "oracle" in t], seconds)
+    everything = fastest_first(tests, seconds)
 
     def detected(text):
         path.write_text(text, encoding="utf-8", newline="")
@@ -282,7 +297,7 @@ def main() -> int:
             shutil.copytree(ROOT, copy, ignore=shutil.ignore_patterns(".git", "__pycache__"))
         digest, lock = engine_digest(), threading.Lock()
         done = load_progress(args.progress, digest)
-        hits = coverage(copies) if set(keys) - set(done) else {}
+        hits, seconds = coverage(copies) if set(keys) - set(done) else ({}, {})
         free: queue.Queue = queue.Queue()
         for copy in copies:
             free.put(copy)
@@ -292,7 +307,7 @@ def main() -> int:
                 return key, done[key]
             work = free.get()
             try:
-                kind, labels = measure(work, key, hits.get(key, set()))
+                kind, labels = measure(work, key, hits.get(key, set()), seconds)
             finally:
                 free.put(work)
             if args.progress:
