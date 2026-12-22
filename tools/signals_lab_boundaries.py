@@ -453,8 +453,8 @@ LIMITES = (
     "motor digital del proyecto (circuits.digital) para W ≤ 10 bits. Fuera de ese alcance la equivalencia es "
     "medida en entradas sembradas.",
     "Regla 11 en RF: atenuadores en T (Steer §9.4 Ej. 1; Lessons in Electric Circuits) y renormalización de S "
-    "(Steer §2.4 Ej. 2, con una errata de la fuente registrada como xfail estricto). El π no tiene ningún caso "
-    "oficial resuelto en el catálogo.",
+    "(Steer §2.4 Ej. 2, con una errata de la fuente registrada como xfail estricto). El π coincide con la tabla Π de "
+    "Lessons in Electric Circuits (50 Ω, 7 atenuaciones).",
     "Pantalla Balance de enlace: se contrasta la maqueta docs/ux/maqueta/proto.html con el motor satcom; no la "
     "aplicación Qt real.",
     "La búsqueda de huellas detecta patrones conocidos; una reimplementación con otra forma no se detectaría.",

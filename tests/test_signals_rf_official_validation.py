@@ -28,10 +28,13 @@ Fuentes (consultadas el 2026-12-20):
 S11 = −0.18 coincide con ambas (−0.1807 redondea a −0.18). Se registra como discrepancia de la fuente,
 no se ajusta el motor.
 
+- **Lessons in Electric Circuits**, *Semiconductors*, cap. 1, «PI-section attenuator»: tabla «Resistors for
+  Π-section», Z = 50 Ω, 1, 2, 3, 4, 6, 10 y 20 dB; R3 (serie) y R4 (derivación). Los valores están impresos en
+  una imagen (transcritos de ella el 2026-12-22).
+  https://www.ibiblio.org/kuphaldt/electricCircuits/Semi/03380.png
+
 **Excluidos (motivo):** Steer §2.4 Ej. 1 (pasante con Z01 ≠ Z02) solo tiene respuesta simbólica; poner números
-sustituiría la respuesta simbólica (regla 11). El π de Lessons in Electric Circuits está solo en una imagen
-sin valores en texto: sin respuesta transcribible. No hay caso oficial del atenuador en π: queda sin validar
-por regla 11 (solo fórmula cerrada y análisis de circuito, tests/test_signals_lab_boundaries.py).
+sustituiría la respuesta simbólica (regla 11).
 """
 
 from __future__ import annotations
@@ -41,7 +44,7 @@ from decimal import Decimal as D
 import pytest
 
 from academic_core.domain.circuits.rf.attenuators import resistive_pad
-from academic_core.domain.signals.s_parameters import SMatrix, design_t_attenuator
+from academic_core.domain.signals.s_parameters import SMatrix, design_pi_attenuator, design_t_attenuator
 
 #: caso → (fuente, respuesta oficial, respuesta del motor observada el 2026-12-20, estado)
 CATALOGO = {
@@ -54,9 +57,15 @@ CATALOGO = {
     "Steer III §2.4 Ej.2 S21 en 75 Ω": ("Steer, Networks §2.4 Example 2", "S21 = S12 = 0.3036",
                                         "S21 = S12 = 0.30477", "discrepa (errata: falta 1/det)"),
     "Steer III §2.4 Ej.1 pasante": ("Steer, Networks §2.4 Example 1", "simbólica", "—", "excluido: respuesta simbólica"),
-    "LEC Semic. cap.1 π 10 dB 50 Ω": ("Lessons in Electric Circuits, Semiconductors ch.1", "solo en imagen", "—",
-                                      "excluido: sin respuesta en texto"),
+    "LEC Semic. cap.1 π 50 Ω, 7 atenuaciones": ("Lessons in Electric Circuits, Semiconductors ch.1, tabla Π",
+                                                "14 resistencias (LEC_PI)", "las 14 coinciden", "coincide"),
 }
+
+
+#: (dB, R3 serie, R4 derivación) impresos en la tabla Π de Lessons in Electric Circuits, Z = 50 Ω
+LEC_PI = [("1.0", "5.77", "869.55"), ("2.0", "11.61", "436.21"), ("3.0", "17.61", "292.40"),
+          ("4.0", "23.85", "220.97"), ("6.0", "37.35", "150.48"), ("10.0", "71.15", "96.25"),
+          ("20.0", "247.50", "61.11")]
 
 
 def _tol(printed: str) -> D:
@@ -84,6 +93,14 @@ def test_lessons_in_electric_circuits_t_10db_50ohm(which, printed):
     assert _close(getattr(pad, which), printed)
 
 
+@pytest.mark.parametrize("db,series,shunt", LEC_PI)
+def test_lessons_in_electric_circuits_pi_table_50ohm(db, series, shunt):
+    pad = resistive_pad("pi", D(db), D("50"))
+    assert _close(pad.r3, series) and _close(pad.r1, shunt)
+    r_shunt, r_series = design_pi_attenuator(float(db), 50.0)
+    assert _close(repr(r_series), series) and _close(repr(r_shunt), shunt)
+
+
 def _steer_renormalized() -> SMatrix:
     given = SMatrix(s11=0j, s21=complex(0.3162), s12=complex(0.3162), s22=0j, z0=50.0)
     return given.renormalized(75.0)
@@ -107,6 +124,6 @@ def test_steer_change_of_reference_s21(name):
 def test_catalogue_counts():
     estados = [e for *_, e in CATALOGO.values()]
     assert len(CATALOGO) == 6
-    assert sum(e == "coincide" for e in estados) == 3
+    assert sum(e == "coincide" for e in estados) == 4
     assert sum(e.startswith("discrepa") for e in estados) == 1
-    assert sum(e.startswith("excluido") for e in estados) == 2
+    assert sum(e.startswith("excluido") for e in estados) == 1

@@ -633,3 +633,4 @@ Las frases anteriores de este documento que dan estos puntos por pendientes qued
 - **Cota de la serie de atan:** comprobada exhaustivamente para escalas ≤ 14 bits. La cota es holgada: mutantes que quitan un término de error también la cumplen.
 - **Registros:** `plot_wiener`, `plot_ofdm`, `plot_ofdm_iq` y `plot_sync` adjuntan registro reproducible. Los barridos, las curvas de aprendizaje y la superficie de error siguen sin registro único.
 - **Coste medido:** el stub simple pasa de 2 ms a 15 ms al certificar las trayectorias (una ejecución); pendiente de optimizar.
+- **Atenuador π, regla 11:** cerrado. La tabla Π de Lessons in Electric Circuits (Z = 50 Ω; 1–20 dB) está impresa en una imagen; las 14 resistencias transcritas coinciden con `resistive_pad` y `design_pi_attenuator`. La exclusión anterior por «sin respuesta en texto» queda retirada. El resto de recuentos RF anteriores pasan a 4 coinciden, 1 errata de la fuente y 1 excluido.
