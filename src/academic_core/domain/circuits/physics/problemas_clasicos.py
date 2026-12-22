@@ -311,8 +311,17 @@ def aleta_e_intercambiador_cruzado(entrada: dict[str, Any], traza: Trace) -> dic
         raise error("BAD_INPUT", f"modo no soportado: {modo!r} (aleta, ntu_cruzado)")
     if modo == "aleta":
         k_cond = num(entrada, "k_W_mK")
-        perimetro = num(entrada, "perimetro_m")
-        area_t = num(entrada, "area_transversal_m2")
+        if "diametro_m" in entrada:  # aleta de aguja: sección circular del enunciado
+            if "perimetro_m" in entrada or "area_transversal_m2" in entrada:
+                raise error("BAD_INPUT", "da diametro_m o perimetro_m y area_transversal_m2, no ambos")
+            diametro = num(entrada, "diametro_m")
+            perimetro, area_t = math.pi * diametro, math.pi * diametro**2 / 4.0
+        else:
+            perimetro = num(entrada, "perimetro_m")
+            area_t = num(entrada, "area_transversal_m2")
+        punta = entrada.get("punta", "corregida")
+        if punta not in ("corregida", "adiabatica"):
+            raise error("BAD_INPUT", f"punta no soportada: {punta!r} (corregida, adiabatica)")
         longitud = num(entrada, "longitud_m")
         h_conv = num(entrada, "h_W_m2K")
         t_base = num(entrada, "T_base_K")
@@ -321,7 +330,7 @@ def aleta_e_intercambiador_cruzado(entrada: dict[str, Any], traza: Trace) -> dic
             raise error("BAD_INPUT", "k/perimetro/area/longitud/h deben ser > 0")
         theta_b = t_base - t_fluido
         m_param = math.sqrt(h_conv * perimetro / (k_cond * area_t))
-        lc = longitud + area_t / perimetro
+        lc = longitud + (area_t / perimetro if punta == "corregida" else 0.0)
         calor = math.sqrt(h_conv * perimetro * k_cond * area_t) * theta_b * math.tanh(m_param * lc)
         q_max = h_conv * perimetro * lc * theta_b
         eficiencia = calor / q_max if q_max != 0 else 0.0
@@ -335,9 +344,11 @@ def aleta_e_intercambiador_cruzado(entrada: dict[str, Any], traza: Trace) -> dic
         valores = {
             "Q_aleta_W": calor, "eficiencia_aleta": eficiencia,
             "parametro_m_1_m": m_param, "Q_max_con_longitud_corregida_W": q_max,
+            "T_extremo_K": t_fluido + _theta(lc),
         }
         unidades = {"Q_aleta_W": "W", "eficiencia_aleta": "1",
-                    "parametro_m_1_m": "1/m", "Q_max_con_longitud_corregida_W": "W"}
+                    "parametro_m_1_m": "1/m", "Q_max_con_longitud_corregida_W": "W",
+                    "T_extremo_K": "K"}
         despues = f"Q={calor:.6g} W, eta={eficiencia:.6g}"
         regla = "calor.aleta_recta_longitud_corregida"
         hipotesis = (
