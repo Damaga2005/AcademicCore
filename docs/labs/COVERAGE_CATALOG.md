@@ -1491,7 +1491,7 @@ Resolución canónica sin atajos sobre el libro oficial de 141 problemas de Elec
 
 # 11. PHYSICS_LAB — cobertura específica (incorporado 2026-12-11)
 
-> **Actualización 2026-12-22** (`PHYSICS_LAB.md` §9.409–§9.418): 332 operaciones; validación externa de 114 casos coincidentes, con 283 operaciones sin caso oficial (279 sin ningún caso externo); paso a paso y LaTeX revisados en su presentación. El estado global sigue **PARCIAL** y no hay certificación.
+> **Actualización 2026-12-22** (`PHYSICS_LAB.md` §9.409–§9.418): 332 operaciones; validación externa de 167 casos coincidentes (§9.434), con 262 operaciones sin caso oficial (258 sin ningún caso externo); paso a paso y LaTeX revisados en su presentación. El estado global sigue **PARCIAL** y no hay certificación.
 
 > Registro de pendientes y auditoría de trazabilidad (2026-12-16): [PHYSICS_PENDING_GAPS.md](PHYSICS_PENDING_GAPS.md) · [PHYSICS_TRACEABILITY_AUDIT.md](PHYSICS_TRACEABILITY_AUDIT.md). Documentos de auditoría; no certifican cobertura.
 

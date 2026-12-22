@@ -26,7 +26,7 @@ def test_los_datos_de_relleno_no_cambian_lo_pedido(caso):
             otra[clave] = not v
         elif isinstance(v, list):
             otra[clave] = [x + 1.0 for x in v]
-        elif clave in ("numero_lineas_iluminadas",):
+        elif clave in ("numero_lineas_iluminadas", "n", "n2"):
             otra[clave] = v + 1
         else:
             otra[clave] = v * 1.5 + 1e-3
