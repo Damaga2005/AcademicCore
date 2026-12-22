@@ -87,7 +87,7 @@ class HomeBridge(DataBridge):
             if item["route"] in mine and (at := H._at(item["at"])):
                 tool = catalog.BY_ID.get(_TOOL_OF.get(item["route"], ""))
                 out.append(H.Work(item["route"], "lab", tool.name if tool else routes.rail_route(item["route"]).label,
-                                  "Laboratorios", tool.group if tool else "", at))
+                                  "Laboratorios", state_store.work_of(item["route"]) or (tool.group if tool else ""), at))
         return out
 
     def _work(self, w: H.Work) -> dict:

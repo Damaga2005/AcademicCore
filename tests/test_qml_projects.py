@@ -455,6 +455,18 @@ def test_restore_asks_first(show, core, pid):
     assert core.projects.circuits(pid)[0].size == 3
 
 
+def test_each_version_says_what_it_brought(show, core, pid):
+    _circuit(core)
+    core.projects.link_lab(pid, "circuits", "lab")
+    core.projects.save_version("circuits", "lab", "rc", "")
+    _circuit(core, netlist=V2)
+    core.projects.save_version("circuits", "lab", "rc", "")
+    widget, _nav = show("circuits")
+    new, old = widget.rootContext().contextProperty("board").circuits[0]["versions"]
+    changes = core.projects.changes("circuits", "lab", "rc", 1, 2)
+    assert changes and changes[0][1] in new["note"] and old["note"].count(" · ") == 1
+
+
 def test_a_circuit_opens_in_transform(show, core, pid):
     """El botón de la tarjeta lleva a Transformar con ese circuito, no con el que hubiera a medias."""
     _circuit(core)

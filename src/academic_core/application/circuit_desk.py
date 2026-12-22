@@ -461,7 +461,7 @@ def here(facts: Facts, line: Line) -> list[str]:
         out.insert(0, pair)
     if line.kind in "CL" and not facts.nonlinear:
         out.append(f"x({line.ref})")
-    if (facts.signal or facts.storage) and facts.signal and not facts.nonlinear and line.kind not in "XO":
+    if facts.signal and line.kind not in ("XODQJM" if facts.nonlinear else "XO"):
         out.append(f"I({line.ref})@1kHz")
     return out
 
@@ -476,7 +476,7 @@ def here_net(facts: Facts, a: str, b: str = "", sources: int = 1) -> list[str]:
         out += [p for p in (f"Thevenin({a},0)", f"Norton({a},0)") if p in known]
         if sources > 1 and not facts.nonlinear:
             out.append(f"Superposicion(V({a}))")
-        if facts.signal and not facts.nonlinear:
+        if facts.signal:
             out.append(f"V({a})@1kHz")
         if facts.nonlinear:
             out += ["Q"] + ([f"Zin({a},0)@1kHz"] if facts.signal else [])

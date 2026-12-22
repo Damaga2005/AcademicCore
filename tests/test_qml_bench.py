@@ -407,3 +407,15 @@ def test_ac_with_a_transistor_from_the_screen(bench):
     bench.ask("V(c)@1kHz")
     _wait(bench)
     assert not bench.answers[-1]["error"] and "V" in bench.answers[-1]["text"]
+
+
+def test_continue_says_which_circuit(bench):
+    from academic_core.application import circuit_examples as X
+    from academic_core.ui import state_store
+    bench.example("bjt")
+    _wait(bench)
+    said = state_store.work_of("engineering/circuits")
+    assert said.startswith(X.TITLES["bjt"])
+    assert bench.asks[0] in said and state_store.work_of("engineering/lab") == said and state_store.work_of("engineering/signals") == ""
+    bench.blank()
+    assert state_store.work_of("engineering/circuits") == ""

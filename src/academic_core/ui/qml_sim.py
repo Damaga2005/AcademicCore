@@ -283,10 +283,13 @@ class SimBridge(DataBridge):
         rows = self._run.data.get("harmonics") if self._run.kind == "tr" else None
         if not rows:
             return None
-        unit = rows[0]["unit"]
-        return (Ejes("armónico", "amplitud", unidad_izq=unit, x_min=Decimal(0), x_max=Decimal(12), **_span([[0, *h["amplitudes"]] for h in rows if h["unit"] == unit])),
-                tuple(Curva(h["name"], tuple((Decimal(n + 1) + Decimal(h["probe"]) / 10, _dec(a)) for n, a in enumerate(h["amplitudes"])), estilo="puntos", color=f"series{h['probe']}")
-                      for h in rows if h["unit"] == unit))
+        unit = rows[0]["unit"]                       # la otra magnitud, si la hay, va en el eje derecho
+        other = next((h["unit"] for h in rows if h["unit"] != unit), "")
+        right = {"etiqueta_der": "amplitud", "unidad_der": other, **_span([[0, *h["amplitudes"]] for h in rows if h["unit"] == other], "y_der_")} if other else {}
+        return (Ejes("armónico", "amplitud", unidad_izq=unit, x_min=Decimal(0), x_max=Decimal(12), **_span([[0, *h["amplitudes"]] for h in rows if h["unit"] == unit]), **right),
+                tuple(Curva(h["name"], tuple((Decimal(n + 1) + Decimal(h["probe"]) / 10, _dec(a)) for n, a in enumerate(h["amplitudes"])), eje="izq" if h["unit"] == unit else "der", estilo="puntos",
+                            color=f"series{h['probe']}")
+                      for h in rows if h["unit"] in (unit, other)))
 
     @Property("QVariant", notify=figured)
     def pair(self):

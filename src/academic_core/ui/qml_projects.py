@@ -80,6 +80,7 @@ class ProjectsBridge(DataBridge):
         self._circuits: list[pj.Circuit] | None = None  # None: hay que volver a leer los laboratorios
         self._items: list[pj.Item] = []
         self._pairs: dict[int, tuple[int, int]] = {}  # circuito → versiones que se comparan
+        self._diffs: dict[tuple, str] = {}
         self._kind = self._tag = self._query = self._item_kind = ""
         self.rev = 0  # va en la dirección de las imágenes: si cambia, se vuelven a pintar
         nav.changed.connect(self._sync)
@@ -515,6 +516,18 @@ class ProjectsBridge(DataBridge):
         return pdf[0].pageCount() if pdf else 0
 
     # -- circuitos ---------------------------------------------------------------------------
+    def _news(self, c: pj.Circuit, n: int) -> str:
+        """Qué trae la versión ``n``-ésima de la lista (la más nueva es la 0) respecto de la de antes. En Lógica digital no:
+        comparar comprueba si la función cambia, y con muchas versiones tardaría."""
+        if c.lab != "circuits" or n + 1 >= len(c.versions):
+            return ""
+        new, old = c.versions[n], c.versions[n + 1]
+        key = (c.lab_project, c.name, old.number, old.when, new.number, new.when)
+        if key not in self._diffs:
+            found = [text for _op, text in self.service.changes(c.lab, c.lab_project, c.name, old.number, new.number)]
+            self._diffs[key] = "sin cambios" if not found else found[0] + (f" y {len(found) - 1} más" if len(found) > 1 else "")
+        return self._diffs[key]
+
     def _circuit(self, index: int, c: pj.Circuit) -> dict:
         today = self.today()
         last = c.versions[0].number if c.versions else 0
@@ -530,8 +543,8 @@ class ProjectsBridge(DataBridge):
             "turn": f"do:engineering/transform|open|{c.lab_project}|{c.name}" if c.lab == "circuits" else "",
             "versions": [{"number": v.number, "label": v.label or "sin etiqueta",
                           "note": " · ".join(x for x in (count(v.size, "componente") if v.size is not None else "",
-                                                         so.short_day(_local(v.when), today)) if x),
-                          "current": v.number == last and not c.unsaved} for v in c.versions],
+                                                         so.short_day(_local(v.when), today), self._news(c, n)) if x),
+                          "current": v.number == last and not c.unsaved} for n, v in enumerate(c.versions)],
             "options": options, "a": a, "b": b,
             "changes": [{"op": op, "text": text} for op, text in
                         self.service.changes(c.lab, c.lab_project, c.name, a, b)] if c.versions else []}

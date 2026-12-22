@@ -156,6 +156,9 @@ class BenchBridge(DataBridge):
         value = "" if self.sketch is None else json.dumps(
             {"version": 1, "text": self.text, "sketch": self.sketch.to_dict(), "asks": self.asks}, ensure_ascii=False)
         state_store.shell_settings().setValue(DRAFT_KEY, value)
+        refs = [x.ref for x in self.sketch.lines()] if self.sketch else []
+        name = self._saved[1] or X.TITLES.get(self._example, "") or ", ".join(refs[:4]) + ("…" if len(refs) > 4 else "")
+        state_store.set_work(" · ".join(x for x in (name, ", ".join(self.asks[:2])) if x) if refs else "")
 
     def _ask_again(self) -> None:
         """Recalcula en otro hilo; si ya hay un cálculo, al acabar se repite con lo último."""
@@ -247,7 +250,7 @@ class BenchBridge(DataBridge):
             self._reset()
 
             def go() -> None:
-                self.text, self.sketch, self.asks, self._example, self._saved = text, F.sketch_of(text), [ask], "", ("", "")
+                self.text, self.sketch, self.asks, self._example, self._saved = text, F.sketch_of(text), [ask] if ask else [], "", ("", "")
             self._edit(go)
 
     # -- lo que se ve ---------------------------------------------------------------------------

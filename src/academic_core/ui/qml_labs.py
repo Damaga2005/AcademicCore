@@ -121,7 +121,7 @@ class LabsBridge(Bridge):
                 tool = catalog.BY_ID.get(_TOOL_OF.get(item["route"], ""))
                 out.append({"route": item["route"], "when": when(item["at"], now),
                             "name": tool.name if tool else routes.rail_route(item["route"]).label,
-                            "group": tool.group if tool else "Circuitos y electrónica",
+                            "group": state_store.work_of(item["route"]) or (tool.group if tool else "Circuitos y electrónica"),
                             "icon": ICONS[tool.icon if tool else "lab"]})
         return out[:RECENT_SHOWN]
 

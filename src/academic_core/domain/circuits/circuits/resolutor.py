@@ -463,16 +463,18 @@ def resolver(circuito, pide, simbolos: dict | None = None, *, previo=None, inici
                     punto = _punto_trabajo(c, res, usados)
                 r0 = _ss(c, _hz(f_ac))
                 res.anota("Modelo en pequeña señal en el punto Q\n" + "\n".join(_parametros_ps(r0)))
-                med = _medidas_ps(c, args_a[0], args_a[-1] if ma.group(1).upper() != "ZOUT" else args_a[0], _hz(f_ac),
-                                  r0.dc_operating_point)
-                res.anota({"AV": f"Ganancia: v({args_a[-1]})/v({args_a[0]}) con las fuentes de continua anuladas",
-                           "ZIN": f"Impedancia de entrada en {args_a[0]}: v/i de la señal que entra",
-                           "ZOUT": f"Impedancia de salida en {args_a[0]}: entrada anulada, fuente de prueba en la salida y v/i",
-                           }[ma.group(1).upper()] + f", a {f_ac}")
-                clave = {"AV": "Av", "ZIN": "Zin", "ZOUT": "Zout"}[ma.group(1).upper()]
-                z = med[clave] if med[clave] is not None else med["Zin_fuente"]
+                que, a, b = ma.group(1).upper(), args_a[0], args_a[1] if len(args_a) > 1 else "0"
+                q0 = r0.dc_operating_point
+                if que == "AV":
+                    z = _medidas_ps(c, a, b, _hz(f_ac), q0)["Av"]
+                    if z is None:
+                        raise EntradaInvalida(f"no llega señal a {a}: la ganancia no se puede dar")
+                    res.anota(f"Ganancia: v({b})/v({a}) con las fuentes de continua anuladas, a {f_ac}")
+                else:
+                    z, como = _z_puerto_ps(c, que, a, b, _hz(f_ac), q0)
+                    res.anota(f"Impedancia de {'entrada' if que == 'ZIN' else 'salida'} en {a}" + (f" respecto de {b}" if b != "0" else "") + f": {como}, a {f_ac}")
                 res.valores[p_original] = z
-                res.respuestas[p_original] = f"{_polar_c(z)}{' Ω' if clave != 'Av' else ''} a {f_ac} (pequeña señal)"
+                res.respuestas[p_original] = f"{_polar_c(z)}{' Ω' if que != 'AV' else ''} a {f_ac} (pequeña señal)"
                 usados.append("PEQUENA_SENAL")
                 continue
             res.valores[p_original], res.respuestas[p_original] = _amplificador(c, ma.group(1).upper(), args_a, f_ac,
@@ -1490,6 +1492,31 @@ def _medidas_ps(c: Circuit, entrada: str, salida: str, f: float, dc=None) -> dic
     r2 = _ss(_sin_ac(c, prueba), f)
     med["Zout"] = _v(r2, salida)
     return med
+
+
+def _z_puerto_ps(c: Circuit, que: str, a: str, b: str, f: float, dc=None) -> tuple[complex, str]:
+    """Impedancia de pequeña señal entre ``a`` y ``b``, y cómo se ha calculado.
+
+    ``Zin`` en la entrada (la fuente de señal está ahí o llega por una cadena serie) es v/i de esa fuente: lo que ve la
+    señal, sin contar lo que hay antes. En cualquier otro par de nodos, y siempre para ``Zout``, se inyecta 1 A con la
+    señal anulada, y entra todo lo conectado. Antes, un nodo que no era la entrada daba la impedancia de la fuente."""
+    from academic_core.domain.circuits.circuit import Component
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    if que == "ZIN":
+        try:
+            fu = _fuente_senal(c)
+        except EntradaInvalida:
+            fu = None
+        if fu is not None and fu.type.upper() == "V" and fu.pins["-"] == b:
+            z = _medidas_ps(c, a, a, f, dc)["Zin"]
+            if z is not None:
+                return z, "v/i de la señal que entra"
+    k = 9900
+    while any(x.ref == f"I{k}" for x in c.components):
+        k += 1
+    prueba = Component(f"I{k}", "I", Quantity(Decimal(0), parse_unit("A")), {"+": a, "-": b}, {"ac_mag": Quantity(Decimal(1), parse_unit("A"))})
+    r = _ss(_sin_ac(c, prueba), f)
+    return _v(r, a) - (_v(r, b) if b != "0" else 0), "señal anulada, 1 A de prueba entre esos nodos y v/i"
 
 
 def _parametros_ps(r0) -> list:

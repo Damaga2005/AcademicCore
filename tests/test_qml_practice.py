@@ -276,6 +276,38 @@ def test_generated_mock_from_start_to_mark(core, trials):  # noqa: F811
     assert trials.history == [] and trials.weak == {}
 
 
+def test_a_half_done_mock_survives_closing(core, trials):  # noqa: F811
+    trials.start()
+    trials.write(0, "value", "2 W")
+    trials.choose(1, 1)
+    before, start = trials.run, trials._start
+
+    def reopened():
+        b = MocksBridge(_nav(core))
+        b.refresh()
+        return b
+    again = reopened()
+    assert again.run == before and again._start == start and again.remaining.count(":") == 2   # el reloj no se para
+    again.finish()
+    tries = len(core.error_notebook.all())
+    last = reopened()
+    assert last.run == again.run and last.run["marking"] and last.total == again.total          # sin volver a corregir
+    assert len(core.error_notebook.all()) == tries
+    assert last.saveMark() and reopened().run == {} and len(reopened().history) == 1
+
+
+def test_a_mock_whose_exercises_are_gone_is_dropped(core, trials):  # noqa: F811
+    trials.start()
+    raw = str(state_store.shell_settings().value("practice/mock"))
+    for broken in (raw.replace("|question:", "|otra:"), "{", raw.replace('"limit"', '"x"')):
+        state_store.shell_settings().setValue("practice/mock", broken)
+        b, said = MocksBridge(_nav(core)), []
+        b.said.connect(said.append)
+        b.refresh()
+        assert b.run == {} and len(said) == 1 and not state_store.shell_settings().value("practice/mock")
+    trials.abandon()
+
+
 def test_points_by_hand(core, trials):  # noqa: F811
     trials.start()
     trials.write(0, "value", "muchos")  # el corrector no lo entiende: decide el alumno

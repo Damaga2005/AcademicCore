@@ -136,6 +136,18 @@ def test_saved_and_opened_with_its_drawing(app):  # noqa: F811
         F.open_saved(eng, "Ampli", "nada")
 
 
+def test_free_names_come_back_after_another_screen_changes_it(app):  # noqa: F811
+    text = "V1 a 0 5\nRB1 a b 1k\nRL b 0 1k\nVm b c 0\nR3 c 0 2k\nF1 0 d Vm 2\nR4 d 0 1k"
+    F.save(app.engineering, "P", "c", text, F.sketch_of(text), [])
+    changed = F.circuit_of(text.replace("R4 d 0 1k", "R4 d 0 3k"), "c")
+    app.engineering.save_circuit("P", changed)
+    back, sketch, _asks, _notes = F.open_saved(app.engineering, "P", "c")
+    refs = {x.ref.upper() for x in read(back)[0]}
+    assert refs == {"V1", "RB1", "RL", "VM", "R3", "F1", "R4"} and same_wiring(sketch.lines(), read(back)[0])
+    for ask in ("V(b)", "V(d)"):
+        assert D.answer(back, ask).value == pytest.approx(D.answer(text.replace("R4 d 0 1k", "R4 d 0 3k"), ask).value)
+
+
 def test_ideal_opamp_survives_without_its_drawing():
     text, notes = F.text_of(F.circuit_of(X.example("opamp")[0]))
     assert not notes and same_wiring(read(text)[0], read(X.example("opamp")[0])[0])
@@ -220,3 +232,11 @@ def test_bringing_a_kicad_drawing(app):  # noqa: F811
     top, low = (next(x for x in rs if ("0" in x.nodes) is g) for g in (False, True))
     a, b = (D.parse_given(x.tail.split()[0], "") for x in (top, low))
     assert D.answer(text, f"V({middle})").value == pytest.approx(volts * b / (a + b))
+
+
+def test_every_ac_question_offered_with_a_transistor_is_answered():
+    text = X.example("bjt")[0]
+    facts, lines = D.study(text), read(text)[0]
+    asks = {a for x in lines for a in D.here(facts, x)} | {a for x in lines for n in x.nodes for a in D.here_net(facts, n)}
+    ac = [a for a in asks if "@" in a]
+    assert "V(c)@1kHz" in ac and "I(RC)@1kHz" in ac and not [(a, e) for a in ac if (e := D.answer(text, a).error)]

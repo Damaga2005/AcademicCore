@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 
@@ -14,11 +15,13 @@ from academic_core.application import subject_overview as so
 from academic_core.application.error_notebook import CIRCUITS
 from academic_core.application.forms import FormError
 
+from . import state_store
 from .qml_exercises import PracticeBridge, answer_form, chosen
 from .qml_library import DURATIONS, clock
 
 EXAMS_SHOWN = 6
 REAL, MADE = 0, 1
+RUN_KEY = "practice/mock"  # el simulacro que se está haciendo, para no perderlo al cerrar
 
 
 def _time(minutes: int | None) -> str:
@@ -39,6 +42,7 @@ class MocksBridge(PracticeBridge):
         self._pick = ""
         self._chosen: set[str] | None = None  # temas; None: todos los que tienen ejercicios
         self._review = ""
+        self._asleep = True  # aún no se ha mirado si quedó uno a medias
         self._stop()
 
     @property
@@ -60,6 +64,7 @@ class MocksBridge(PracticeBridge):
     def _read(self) -> None:
         self._exams, self._trials, self._topics, self._full = [], [], [], set()
         self._read_subjects()
+        self._wake()
         found = self._count()
         sid = self.nav.practice_subject
         if not sid:
@@ -156,11 +161,47 @@ class MocksBridge(PracticeBridge):
             self._answers = [{} for _ in items]
             self._title = self.service.title(self._topics, [e for e, _p in items])
             self._subject_of_run, self._start, self._limit = sid, self.now(), self._minutes
-            self._items = items
+            self._items, self._asleep = items, False
+            self._keep()
         if self._try(build):
             self.clockChanged.emit()
         else:
             self.said.emit(self.formError)
+
+    # -- a medias al cerrar ------------------------------------------------------------------------------
+    def _keep(self) -> None:
+        """Guarda lo que se lleva hecho; sin simulacro, lo borra."""
+        outcomes = None if self._outcomes is None else [
+            {"ok": o.ok, "text": o.text, "marks": o.marks, "share": None if o.share is None else str(o.share), "answered": o.answered} for o in self._outcomes]
+        state_store.shell_settings().setValue(RUN_KEY, "" if not self._items else json.dumps(
+            {"subject": self._subject_of_run, "title": self._title, "limit": self._limit, "spent": self._spent,
+             "start": self._start.isoformat() if self._start else "", "items": [[e.key, str(p)] for e, p in self._items],
+             "answers": self._answers, "outcomes": outcomes, "scores": self._scores}, ensure_ascii=False))
+
+    def _wake(self) -> None:
+        """Recupera el que quedó a medias. El reloj no se paró. Si falta algún ejercicio ya no es el mismo: se dice y se deja."""
+        if not self._asleep or self._items:
+            return
+        self._asleep = False
+        raw = str(state_store.shell_settings().value(RUN_KEY, "") or "")
+        if not raw:
+            return
+        try:
+            d = json.loads(raw)
+            there = {e.key: e for e in self.core.catalogue.all(d["subject"])}
+            items = [(there[key], Decimal(points)) for key, points in d["items"]]
+            sheets = [self.core.catalogue.sheet(e) for e, _p in items]
+            outcomes = d["outcomes"] and [X.Outcome(**{**o, "share": None if o["share"] is None else Decimal(o["share"])}) for o in d["outcomes"]]
+            start = datetime.fromisoformat(d["start"]) if d["start"] else None
+            if not items or len(d["answers"]) != len(items) or (start is None) == (outcomes is None):
+                raise ValueError("no cuadra")
+            self._items, self._sheets, self._answers, self._outcomes, self._scores = items, sheets, d["answers"], outcomes, d["scores"]
+            self._start, self._spent, self._limit = start, int(d["spent"]), int(d["limit"])
+            self._title, self._subject_of_run = d["title"], d["subject"]
+        except (ValueError, KeyError, TypeError, ArithmeticError):
+            self._stop()
+            self._keep()
+            self.said.emit("Había un simulacro a medias, pero sus ejercicios ya no están: no se ha podido recuperar")
 
     # -- haciéndolo -------------------------------------------------------------------------------------
     def _stop(self) -> None:
@@ -196,10 +237,12 @@ class MocksBridge(PracticeBridge):
     @Slot(int, str, str)
     def write(self, n: int, name: str, text: str) -> None:
         self._answers[n][name] = text
+        self._keep()
 
     @Slot(int, int)
     def choose(self, n: int, index: int) -> None:
         self._answers[n] = chosen(self._sheets[n].redo, self._answers[n], index)
+        self._keep()
         self.changed.emit()
 
     @Slot()
@@ -226,12 +269,14 @@ class MocksBridge(PracticeBridge):
             self._outcomes.append(o)
             # sin contestar vale 0; si no se ha podido leer, lo decide el alumno
             self._scores.append(so.num(points * o.share) if o.share is not None else "0" if o.text == X.NO_ANSWER and sheet.redo.kind != "none" else "")
+        self._keep()
         self.changed.emit()
         self.clockChanged.emit()
 
     @Slot(int, str)
     def score(self, n: int, text: str) -> None:
         self._scores[n] = text
+        self._keep()
         self.clockChanged.emit()
 
     def _values(self) -> list[Decimal]:
@@ -260,11 +305,13 @@ class MocksBridge(PracticeBridge):
                 if o.share is None and v:  # lo que se corrige a mano cuenta como intento
                     self.core.catalogue.mark(e, v * 2 >= points)
             self._stop()
+            self._keep()
         return self._try(go, "Simulacro guardado")
 
     @Slot()
     def abandon(self) -> None:
         self._stop()
+        self._keep()
         self.changed.emit()
         self.clockChanged.emit()
 

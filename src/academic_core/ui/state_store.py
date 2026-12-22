@@ -15,6 +15,8 @@ from pathlib import Path
 from PySide6.QtCore import QSettings
 
 RECENT_ROUTES_KEY = "shell/recent_routes"
+CIRCUIT_WORK_KEY = "circuits/now"
+CIRCUIT_ROUTES = ("engineering/circuits", "engineering/analysis", "engineering/transform", "engineering/lab")
 RECENT_ROUTES_LIMIT = 8
 SEARCH_RECENTS_KEY = "search/recents"
 SEARCH_RECENTS_LIMIT = 6
@@ -67,6 +69,16 @@ def push_recent_route(route_id: str, label: str, at: str | None = None,
     items = [i for i in recent_routes(st) if i["route"] != route_id]
     items.insert(0, {"route": route_id, "label": label, "at": at or now_iso()})
     st.setValue(RECENT_ROUTES_KEY, json.dumps(items[:RECENT_ROUTES_LIMIT]))
+
+
+def set_work(text: str) -> None:
+    """Lo que hay a medias en Circuitos, para decirlo en «Continuar» («Q1, R1… · V(c)»)."""
+    shell_settings().setValue(CIRCUIT_WORK_KEY, text)
+
+
+def work_of(route_id: str) -> str:
+    """El trabajo concreto de una pantalla. Hoy solo lo dicen las de Circuitos, que comparten el circuito de Resolver."""
+    return str(shell_settings().value(CIRCUIT_WORK_KEY, "") or "") if route_id in CIRCUIT_ROUTES else ""
 
 
 def search_recents(settings: QSettings | None = None) -> list[dict]:

@@ -581,8 +581,24 @@ def _worst(m: dict) -> tuple:
 
 # --------------------------------------------------------------------------- paramétrico y «¿qué valor necesito?»
 
+def _drift(r: Rig, ppm: str) -> dict[str, tuple[Decimal, Decimal]]:
+    """``{"R1": (tc1, tc2)}`` de cada resistencia: lo escrito como ``TC=a[,b]`` manda sobre los ppm/°C comunes."""
+    common = number(ppm, "los ppm/°C") / 10 ** 6 if str(ppm).strip() else Decimal(0)
+    out = {}
+    for x in r.lines:
+        if x.kind != "R":
+            continue
+        both = re.search(r"\bTC\s*=\s*([^\s,]+)(?:\s*,\s*(\S+))?", x.tail, re.I)
+        one, two = (re.search(rf"\bTC{k}\s*=\s*(\S+)", x.tail, re.I) for k in (1, 2))
+        words = both.groups() if both else (one and one[1], two and two[1])
+        tc = tuple(number(w, f"el coeficiente de {x.ref}") if w else Decimal(0) for w in words) if any(words) else (common, Decimal(0))
+        if any(tc):
+            out[x.ref] = tc
+    return out
+
+
 def _family(r: Rig, probes: list[str], asked: dict) -> Run:
-    choices = [x.ref for x in r.parts] + (["TEMP"] if r.nonlinear else [])
+    choices = [x.ref for x in r.parts] + (["TEMP"] if r.nonlinear or any(x.kind == "R" for x in r.lines) else [])
     if not choices:
         raise RigError("no hay ningún elemento que variar")
     first = next((x.ref for x in r.parts if x.kind == "R"), choices[0])
@@ -597,6 +613,7 @@ def _family(r: Rig, probes: list[str], asked: dict) -> Run:
         raise RigError("de 1 a 12 valores, separados por espacios o punto y coma")
     if not heat and r.line(ref).kind in "RCL" and min(values) <= 0:
         raise RigError(f"{ref}: los valores tienen que ser mayores que cero")
+    drift = _drift(r, asked.get("ppm", "")) if heat else {}
     linear = r.storage and bool(r.sources)
     views = [("op", "Punto de trabajo")] + ([("ac", "Frecuencia")] if linear else []) + ([("tr", "Tiempo")] if r.storage or r.nonlinear else [])
     view = asked.get("view") if asked.get("view") in [v for v, _t in views] else "ac" if linear and not r.nonlinear else "op"
@@ -608,7 +625,7 @@ def _family(r: Rig, probes: list[str], asked: dict) -> Run:
 
     def steps(rig: G.Loaded) -> list[dict]:
         if heat:
-            return [{"parametro": "TEMP", "valores": values, "modelo_t": {}}]
+            return [{"parametro": "TEMP", "valores": values, "modelo_t": {"tc": {rig.ref(k).upper(): v for k, v in drift.items()}}}]
         x = r.line(ref)
         return [{"parametro": rig.ref(x.ref), "valores": [rig.signs[x.ref] * v for v in values]}]
     from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
@@ -654,7 +671,10 @@ def _family(r: Rig, probes: list[str], asked: dict) -> Run:
         run.checked = "Cada curva, repetida con la mitad de paso"
         run.notes.append("La señal y la ventana son las de «Transitorio».")
     if heat:
-        run.notes.append("La temperatura cambia Is, β y V_T de diodos y transistores; las resistencias se quedan igual.")
+        run.used["ppm"] = f"{number(asked['ppm'], 'los ppm/°C'):g}" if str(asked.get("ppm", "")).strip() else "0"
+        run.notes.append("La temperatura cambia Is, β y V_T de diodos y transistores" + (
+            f", y {', '.join(drift)} según su coeficiente, contado desde 27 °C." if drift else
+            ". Las resistencias se quedan igual: pon sus ppm/°C, o «TC=0.0039» detrás del valor en la netlist."))
     options = targets(r, probes)
     run.data |= {"targets": options, "goal": _usual(r, probes, options)}
     return run

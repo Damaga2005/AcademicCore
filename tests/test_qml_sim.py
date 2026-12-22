@@ -225,3 +225,23 @@ def test_back_to_resolver_and_nothing_is_computed_while_closed(opened):
     b.setText("V1 a 0 3\nR1 a 0 1k")
     _wait(b)
     assert not s.busy and s.data == old
+
+
+def test_spectrum_with_volts_and_amps(sim):
+    """Las corrientes van en el eje derecho, cada magnitud con su escala."""
+    sim.setKind("tr")
+    sim.setSignal("V1", "shape", "square")
+    _wait(sim)
+    probe = next(c["id"] for c in sim.view["currents"] if c["id"].startswith("I(R") and not c["on"])
+    sim.toggleProbe(probe)
+    _wait(sim)
+    axes, curves = sim.spectrum
+    assert {c.eje for c in curves} == {"izq", "der"} and (axes.unidad_izq, axes.unidad_der) == ("V", "A") and axes.y_der_max < axes.y_max
+
+
+def test_the_drift_of_resistors_is_asked_with_the_temperature(sim):
+    sim.setKind("par")
+    sim.set("what", "TEMP")
+    sim.set("ppm", "100")
+    _wait(sim)
+    assert sim.view["used"]["ppm"] == "100" and sim.view["error"] == "" and any("según su coeficiente" in n for n in sim.view["notes"])

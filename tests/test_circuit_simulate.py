@@ -237,3 +237,16 @@ def test_monte_carlo_says_when_the_worst_case_is_not_the_worst():
 
 def test_one_m_is_warned_here_too():
     assert any("mili" in n for n in S.simulate("V1 a 0 1\nR1 a 0 1M", "op", ["V(a)"], {}).notes)
+
+
+def test_temperature_reaches_the_resistors():
+    text = "V1 a 0 10\nR1 a b 1k TC=0.0039\nR2 b 0 1k\nR3 b 0 1k TC1=-1m TC2=2u\nD1 c 0 DM\nR4 a c 1k\n.model DM D(Is=1e-14)"
+    r = S.simulate(text, "par", ["V(b)"], {"what": "TEMP", "values": "27; 87", "ppm": "100", "view": "op"})
+    assert not r.error and any("R1, R2, R3, R4" in n for n in r.notes)
+    r1, r2, r3 = 1000 * (1 + 0.0039 * 60), 1000 * (1 + 1e-4 * 60), 1000 * (1 - 1e-3 * 60 + 2e-6 * 3600)
+    low = 1 / (1 / r2 + 1 / r3)
+    cold, hot = (float(y) for _t, y in r.data["raw"])
+    assert cold == pytest.approx(10 * 500 / 1500, rel=1e-6) and hot == pytest.approx(10 * low / (r1 + low), rel=1e-6)
+    still = S.simulate(text.replace(" TC=0.0039", "").replace(" TC1=-1m TC2=2u", ""), "par", ["V(b)"], {"what": "TEMP", "values": "27; 87", "view": "op"})
+    assert any("se quedan igual" in n for n in still.notes)
+    assert S.simulate(text, "par", ["V(b)"], {"what": "TEMP", "ppm": "abc"}).error

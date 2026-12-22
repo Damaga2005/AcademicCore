@@ -16,6 +16,7 @@ Column {
             spacing: 12
             SimPick { key: "what"; label: "pieza"; field: 130; rows: (root.d.choices ?? []).map(c => ({"id": c, "text": c === "TEMP" ? "Temperatura" : c})); current: sim.view.used.what ?? root.d.ref ?? ""; onPicked: id => sim.set("what", id) }
             SimInput { key: "values"; label: "valores"; unit: root.d.unit ?? ""; field: 190; value: sim.view.used.values ?? sim.view.asked.values ?? ""; onCommitted: text => sim.set("values", text) }
+            SimInput { objectName: "ppm"; key: "ppm"; visible: root.d.ref === "TEMP"; label: "resistencias"; unit: "ppm/°C"; field: 80; value: sim.view.used.ppm ?? sim.view.asked.ppm ?? ""; onCommitted: text => sim.set("ppm", text) }
             SimPick { key: "view"; label: "ver"; field: 160; rows: root.d.views ?? []; current: root.d.view ?? ""; onPicked: id => sim.set("view", id) }
         }
         AcText { visible: text !== "" && !!sim.figure; width: parent.width; elide: Text.ElideRight; text: root.d.title ?? ""; font.pixelSize: 12; font.weight: Font.DemiBold; color: Theme.tertiary }

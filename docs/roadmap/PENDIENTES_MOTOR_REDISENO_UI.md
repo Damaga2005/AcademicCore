@@ -264,7 +264,7 @@ Diferencias a propósito:
 
 Lo que falta:
 
-- «Seguir donde lo dejaste» enseña el laboratorio visitado, no el trabajo concreto («Red con dos fuentes · V(b), Thévenin»): ningún laboratorio lo guarda aún.
+- «Seguir donde lo dejaste» dice el circuito y lo que se pedía en las pantallas de Circuitos; en los demás laboratorios, solo cuál era.
 - «Para tus asignaturas» solo enseña las que están en estado «cursando», que se cambia en la ficha de la asignatura (UI-4). El reparto automático es por código GREELEC.
 - Las herramientas de Señales abren el laboratorio, no su subpantalla (UI-10). De los 15 destinos, en QML solo existe Aeroespacial; los demás avisan de que la pantalla no se ha pasado.
 - La app actual no enseña la portada: se verá cuando se use el marco QML.
@@ -342,10 +342,10 @@ Diferencias a propósito:
 
 Lo que falta:
 
-- «Transformar» de cada circuito: no hay botón en la ficha; se abre en Resolver y ahí está «Transformar ›». «Exportar» tampoco está en la ficha: se hace en «Informes y exportación» (UI-15).
+- «Exportar» no está en la ficha del circuito: se hace en «Informes y exportación» (UI-15).
 - «Guardar en el proyecto» desde los laboratorios (NX-2). Los de Circuitos y Lógica digital se enlazan; los demás no guardan proyectos.
 - Los circuitos se dibujan con el esquema automático del motor, que coloca peor que la maqueta (CI-14).
-- La línea de cada versión no dice qué cambió; se ve en «Qué cambia».
+- La línea de cada versión dice qué cambió en los circuitos analógicos, no en los de Lógica digital; ahí se ve en «Qué cambia».
 - Colores en la vista previa del código.
 - Borrar un archivo lo quita del proyecto, pero su contenido sigue ocupando sitio en la carpeta de datos.
 
@@ -467,7 +467,7 @@ Diferencias a propósito:
 Lo que falta:
 
 - `home/import`: leer el calendario académico desde un enlace, un PDF o un .ics de la escuela y proponer los días. Se pone a mano (igual que en UI-3).
-- «Continuar» lleva al laboratorio, no al circuito o ejercicio en el que se estaba; el detalle no enseña sus valores (fc, fs…).
+- «Continuar» dice y abre el circuito que se tenía; en los demás laboratorios lleva a la portada. El detalle no enseña valores (fc, fs…).
 - Los laboratorios (salvo Aeroespacial) y Documentos aún no tienen pantalla QML: se llega a su ruta, que lo dice.
 - «Último día lectivo» y «sin horario hasta el Q2» no salen en el mes.
 - Lo abierto antes de este cambio: los proyectos solo cuentan desde ahora.
@@ -502,10 +502,10 @@ Lo que falta:
 - Generar ejercicios de otras materias (señales, cálculo, física…): el motor solo sabe de circuitos y lógica digital. En digital, los que se entregan como circuito no salen.
 - Las preguntas de banco que se contestan dibujando un circuito y los ejercicios de Aeroespacial no están en la lista.
 - Las preguntas de banco sin tema ni concepto de ninguna asignatura no salen en ninguna.
-- «Abrir» el laboratorio lo abre vacío, sin los datos del ejercicio.
+- «Abrir» el laboratorio lo abre sin los datos del ejercicio: los generadores de circuitos no adjuntan el circuito.
+- Un simulacro generado a medias se recupera al volver a abrir la app, con el reloj corriendo, si sus ejercicios siguen estando. Los hechos con un examen de la Biblioteca, no.
 - Las sesiones antiguas de varias preguntas y el modelo de dominio F10 de la app de widgets siguen aparte: no salen en el historial ni en Dominio. Los ejercicios de circuitos y digital hechos aquí no actualizan F10.
 - Al abandonar un simulacro ya corregido no se guarda la nota, pero sus respuestas siguen contando en cada ejercicio.
-- Un simulacro a medias se pierde al cerrar la app.
 - La exportación académica no incluye estos datos; la copia de seguridad sí.
 
 #### UI-17: comparación con la maqueta
@@ -586,7 +586,7 @@ Más allá de la maqueta:
 - **Para estudiar:** «Primero lo intento yo» tapa las respuestas; el resultado propio se comprueba al 1 % y, si falla, da la pista (signo, prefijo, valor eficaz, ½) sin decir el valor y queda apuntado en el Cuaderno de errores, desde donde se rehace o se vuelve a abrir el circuito; pasos de uno en uno; el mismo pedido por todos los métodos aplicables, y por qué no los otros.
 - **Para trabajar:** tabla de valores con balance de potencias; tolerancias con sensibilidad y peor caso; Bode con la frecuencia de corte y x(t) con τ; PNP, MOSFET, fuentes controladas e interruptores que cambian en t = 0; parámetros del modelo; deshacer, mover, girar, invertir y duplicar; zoom; exportar SPICE, CircuiTikZ, SVG, materiales y tabla.
 - Lo que se tenía a medias sigue ahí al volver a abrir la app. En Proyectos, cada circuito tiene «Abrir en Resolver» y «Transformar».
-- `V(nodo)@1kHz`, `I(…)@1kHz`, H, Bode y corte también con diodos y transistores, en pequeña señal alrededor del punto de trabajo.
+- `V(nodo)@1kHz`, `I(…)@1kHz`, H, Bode y corte también con diodos y transistores, en pequeña señal alrededor del punto de trabajo. `Zin` y `Zout` entre dos nodos cualesquiera.
 
 Diferencias a propósito:
 
@@ -600,7 +600,7 @@ Lo que falta:
 - Al traer un fichero de LTspice, KiCad o Falstad se conservan las conexiones, no las posiciones. El paso a esta pantalla está probado con un fichero de SPICE, uno de LTspice, uno de Falstad y uno de KiCad.
 - Los circuitos con transistores y diodos no llevan ecuaciones paso a paso: se dan el método, el modelo en el punto Q y el resultado.
 - El peor caso de tolerancias mira todas las combinaciones de extremos con hasta seis piezas, y dos con más; avisa si con una pieza sola la respuesta da la vuelta. No es una demostración: entre medias, moviendo varias a la vez, no se mira.
-- El circuito guardado cambia nombres como `RB1` por otros (`R9200`), porque el formato pide letra y número; el dibujo guardado conserva los suyos. Si otra pantalla modifica ese circuito, se verán los cambiados.
+- El circuito guardado cambia nombres como `RB1` por otros (`R9200`), porque el formato pide letra y número. En Resolver se recuperan siempre los originales; en «Qué cambia» y en otras pantallas se ven los cambiados.
 - Los cables no se pueden arrastrar sueltos: se borran y se ponen otra vez.
 - No se ha medido con circuitos grandes.
 
@@ -638,8 +638,7 @@ Lo que falta:
 
 - El ruido no se enseña (el motor no lo hace con transistores).
 - El peor caso de Monte Carlo prueba esquinas de la tolerancia. Si alguna muestra lo pasa, se avisa; si ninguna lo pasa, no demuestra que sea el peor.
-- La temperatura solo cambia diodos y transistores, no las resistencias.
-- El espectro pinta las sondas de la misma unidad que la primera; la tabla las trae todas.
+- La temperatura cambia las resistencias solo en el paramétrico, con unos ppm/°C comunes o `TC=` en la netlist; en los demás análisis y en Resolver, `TC=` no hace nada.
 - Un RLC con polos muy separados tarda unos 7 s en el transitorio. No se ha medido con circuitos grandes.
 - Encadenar análisis en cola, reanudarlos y su informe siguen solo en la app de widgets (`ui/simulation.py`).
 
@@ -669,6 +668,7 @@ Más allá de la maqueta:
 Del motor, arreglado al conectarlo; **vale también para la app de widgets**:
 
 - Una **fuente de corriente con valor de alterna** (`I1 0 a AC 2m`) salía a 180° en Resolver y en pequeña señal.
+- Con diodos o transistores, `Zin` de un nodo que no fuera la entrada daba la impedancia que ve la fuente (en el emisor, 1,7 kΩ en vez de unos pocos ohmios), y se ignoraba el segundo nodo. Ahora se mide en el par pedido (`tests/test_circuits_pendientes_ci12_ci21_ci22_ci23.py`).
 - La continua de dos partes que solo comparten la masa fallaba («rama colgada de los terminales»): ahora la resuelve por MNA.
 - Una netlist cuya primera línea era un componente con nombre como `Gm_Q1` perdía esa línea: se tomaba por el título.
 - Un MOSFET con resistencia de puerta fallaba en pequeña señal: la puerta se ponía a masa.

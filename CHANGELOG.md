@@ -4,7 +4,9 @@
 
 - Resolver: alterna, H y corte con diodos y transistores; peor caso con todas las combinaciones de extremos hasta seis piezas, y aviso si la respuesta da la vuelta; un resultado propio equivocado queda en el Cuaderno de errores. Desde un proyecto se abre un circuito en Transformar.
 - Simular y medir: sondas de corriente en el Bode; aviso si el Monte Carlo pasa del «peor caso».
-- Motor: CI-12 (f1 y f2 exactas), CI-21, CI-22 y CI-23. `polos-inferiores` daba un corte falso si la entrada se escribía `AC 1`; ahora una salida nula es un error. **Cambia también en la app de widgets.** Sin migración.
+- Paramétrico de temperatura también para resistencias (ppm/°C o `TC=`); espectro con tensiones y corrientes a la vez. Un circuito modificado desde otra pantalla recupera en Resolver los nombres originales.
+- Un simulacro generado a medias ya no se pierde al cerrar la app. «Continuar» dice qué circuito era. Cada versión de un circuito dice qué cambió.
+- Motor: **`Zin` y `Zout` con diodos o transistores daban mal un nodo que no fuera la entrada**; corregido. CI-12 (f1 y f2 exactas), CI-21, CI-22 y CI-23. `polos-inferiores` daba un corte falso si la entrada se escribía `AC 1`; ahora una salida nula es un error. **Cambia también en la app de widgets.** Sin migración.
 - Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI.
 
 ## 2026-12-22 — Laboratorio virtual en QML (UI-12, parcial), en la rama `ui/qml-base`

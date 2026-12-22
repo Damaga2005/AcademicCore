@@ -9,6 +9,7 @@ circuito: el dibujo guardado se descarta y se vuelve a dibujar.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import PurePath
 
 from academic_core.application.circuit_autolayout import draw
@@ -25,6 +26,19 @@ def read_drawing(content: str) -> tuple[str, Sketch, list[str]]:
     if not isinstance(d, dict) or d.get("version") != 1 or not isinstance(d["text"], str):
         raise ValueError("no es un dibujo de circuito")
     return d["text"], Sketch.from_dict(d["sketch"]), [str(a) for a in d.get("asks", [])]
+
+
+def _names(text: str) -> dict[str, str]:
+    """``{"R9200": "RB1"}``: el formato guardado pide letra y número; así se pueden devolver los de quien lo dibujó."""
+    from academic_core.domain.circuits.circuits.resolutor import _circuito
+    return {new: old for old, new in _circuito(prepare(text)[0])[2].items()}
+
+
+def _named_back(text: str, names: dict[str, str]) -> str:
+    """Los nombres de antes en una netlist que se ha cambiado desde otra pantalla, salvo los que ya estén cogidos."""
+    taken = {w.split()[0].upper() for w in text.splitlines() if w.split()}
+    names = {new.upper(): old for new, old in names.items() if old.upper() not in taken}
+    return re.sub(r"(?<![\w.])(" + "|".join(map(re.escape, names)) + r")(?![\w.])", lambda m: names[m[1].upper()], text, flags=re.I) if names else text
 
 
 def circuit_of(text: str, name: str = "circuito"):
@@ -63,7 +77,7 @@ def save(engineering, project: str, name: str, text: str, sketch: Sketch | None,
     if sketch is None:
         engineering.quita_adjunto(project, "dibujo", name)
     else:
-        content = json.dumps({"version": 1, "text": text, "sketch": sketch.to_dict(), "asks": asks,
+        content = json.dumps({"version": 1, "text": text, "sketch": sketch.to_dict(), "asks": asks, "names": _names(text),
                               "circuit": circuit.to_storage()}, ensure_ascii=False)
         engineering.adjunta(project, "dibujo", name, f"Dibujo de {name}", content)
     return list(warnings or [])
@@ -74,10 +88,16 @@ def open_saved(engineering, project: str, name: str) -> tuple[str, Sketch | None
     circuit = engineering.repo.load_circuit(project, name)
     if circuit is None:
         raise ValueError(f"no hay ningún circuito «{name}» en {project}")
+    names: dict[str, str] = {}
     for item in engineering.adjuntos(project, "dibujo"):
-        if item["ref"] == name and json.loads(item["contenido"]).get("circuit") == circuit.to_storage():
+        if item["ref"] != name:
+            continue
+        kept = json.loads(item["contenido"])
+        if kept.get("circuit") == circuit.to_storage():
             return (*read_drawing(item["contenido"]), [])
+        names = kept.get("names") or {}
     text, notes = text_of(circuit)
+    text = _named_back(text, names)
     return text, sketch_of(text), [], notes
 
 

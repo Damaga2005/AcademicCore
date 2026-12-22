@@ -117,3 +117,20 @@ def test_a_common_emitter_gives_the_same_as_its_gain():
     v = r.valores["V(c)@1kHz"]
     assert complex(float(v.re), float(v.im)) == pytest.approx(r.valores["Av(in,c)@1kHz"], rel=1e-9)    # Vin lleva AC 1
     assert abs(cmath.phase(complex(float(v.re), float(v.im)))) > 3
+
+
+# -- Zin y Zout con transistores en cualquier par de nodos ---------------------------------------------------------
+CE_STAGE = ("VCC vcc 0 12\nRB1 vcc b 47k\nRB2 b 0 10k\nRC vcc c 2.2k\nRE e 0 1k\nQ1 c b e QN\nVin in 0 AC 1\nC1 in b 1\n"
+            ".model QN NPN(Bf=100)")                                  # C1 de 1 F: un corto a 1 kHz
+
+
+def test_the_impedance_is_that_of_the_node_asked():
+    """Antes, Zin(e,0) y Zin(c,0) daban la impedancia que ve la fuente."""
+    r = resolver(CE_STAGE, "Zin(b,0)@1kHz, Zin(e,0)@1kHz, Zin(c,0)@1kHz, Zout(c,0)@1kHz, Zin(c,vcc)@1kHz, V(e), V(vcc,c)")
+    ic = float(r.valores["V(vcc,c)"]) / 2200
+    rpi = 100 * 0.025852 / ic
+    par = lambda *z: 1 / sum(1 / x for x in z)  # noqa: E731
+    v = {k: abs(complex(r.valores[f"{k}@1kHz"])) for k in ("Zin(b,0)", "Zin(e,0)", "Zin(c,0)", "Zout(c,0)", "Zin(c,vcc)")}
+    assert v["Zin(b,0)"] == pytest.approx(par(47e3, 10e3, rpi + 101 * 1000), rel=2e-3)
+    assert v["Zin(e,0)"] == pytest.approx(par(1000, rpi / 101), rel=2e-3)       # la base, a masa por la fuente
+    assert v["Zin(c,0)"] == v["Zout(c,0)"] == pytest.approx(2200, rel=2e-3) and v["Zin(c,vcc)"] == pytest.approx(2200, rel=2e-3)
