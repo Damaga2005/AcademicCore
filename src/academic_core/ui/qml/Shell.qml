@@ -198,7 +198,16 @@ Rectangle {
             anchors.topMargin: 18
             anchors.bottom: parent.bottom
             width: parent.width
-            AcText { text: nav.title; font.pixelSize: 26; font.weight: Font.DemiBold }
+            AcText { id: heading; text: nav.title; font.pixelSize: 26; font.weight: Font.DemiBold }
+            // pantallas ya pasadas a QML, por ruta; las demás solo tienen título
+            Loader {
+                objectName: "screen"
+                anchors.top: heading.bottom
+                anchors.topMargin: 12
+                anchors.bottom: parent.bottom
+                width: parent.width
+                source: nav.current === "engineering/aerospace" ? "Aero.qml" : ""
+            }
         }
     }
 }

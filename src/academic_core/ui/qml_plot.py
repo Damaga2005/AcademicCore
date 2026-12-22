@@ -40,6 +40,7 @@ def _ticks(ticks, label: str, unit: str, log: bool, name: str):
         except ArithmeticError:
             out.append([pos, text])
             continue
+        value = value or Decimal(0)  # un cero calculado llega como «0E-9»
         if unit and log:
             number, _, unit_text = con_prefijo(value, unit).partition(" ")
             out.append([pos, f"{numero(Decimal(number))} {unit_text}"])
@@ -158,7 +159,7 @@ class PlotModel(QObject):
         value, name = self.plot.valor_en(x)
         if value is None:
             return f"en x = {numero(x)} no hay ninguna curva"
-        return f"x = {numero(x)} · {name} = {numero(value)}"
+        return f"x = {numero(x)} · {name} = {numero(Decimal(format(value, '.6g')))}"
 
     @Property("QVariant", notify=changed)
     def scene(self) -> dict:

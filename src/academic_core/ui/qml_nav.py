@@ -9,6 +9,10 @@ from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from PySide6.QtQuickWidgets import QQuickWidget
 
 from . import qml_base, routes
+from .qml_coverage import CoverageBridge
+from .qml_link import LinkBridge
+from .qml_maneuver import ManeuverBridge
+from .qml_orbit import OrbitBridge
 from .search import SearchDialog, kind_label
 
 #: trazos de los iconos de la barra lateral, tomados de la maqueta
@@ -173,6 +177,9 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     qml_base.install(widget.engine(), mode, contrast, vision)
     nav.setParent(widget)
     widget.rootContext().setContextProperty("nav", nav)
+    for name, bridge in (("orbit", OrbitBridge), ("maneuver", ManeuverBridge),
+                         ("coverage", CoverageBridge), ("link", LinkBridge)):
+        widget.rootContext().setContextProperty(name, bridge(widget))
     if nav.core is not None:
         nav.searchRequested.connect(lambda: open_search(nav, widget))
     widget.setSource(QUrl.fromLocalFile(str(qml_base.QML_DIR / "Shell.qml")))

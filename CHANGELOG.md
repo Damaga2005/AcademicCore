@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-22 — Rediseño de la interfaz en QML (rama `ui/qml-base`): UI-20 a UI-23 y Aeroespacial (UI-13)
+
+- **Estado: en rama, sin CI de GitHub y sin suite completa. La app actual de widgets sigue siendo la que se usa; el marco QML aún no la sustituye.**
+- UI-20 base: tema en un singleton QML, componentes de la maqueta (`ui/qml/Ac*.qml`), Inter incluida, galería.
+- UI-21 marco: `ui/qml/Shell.qml` + `ui/qml_nav.py` sobre `ui/routes.py` (barra lateral, migas, atrás/adelante, buscador).
+- UI-22 (parcial) puente Python↔QML: `ui/qml_bridge.py` (hilo, cancelar, errores) y `ui/qml_screen.py` + `qml/ScreenForm.qml` para pantallas «formulario → motor».
+- UI-23 gráficas dibujadas con `Canvas`: líneas, Bode, Nyquist, lugar de raíces, órbitas, cronogramas, espectros y 3D, con leyenda, coma decimal y unidades.
+- UI-13 (parcial) Aeroespacial en QML: Órbitas (con Ω y ω), Maniobras (Hohmann, cambio de plano, bielíptica, cohete), Cobertura (huella, apuntamiento a GEO, traza) y Balance de enlace (subida, bajada y transparente; antenas de plato; cascada de Friis). Los números salen del motor; cada pestaña calcula al abrirse.
+- Cambios que afectan también a la app actual (`ui/plot.py`, `ui/lab_view.py`): marcas correctas en ejes logarítmicos, eje derecho sin recortar y color de la superficie 3D igual al de su leyenda.
+- Comprobado: `test_qml_orbit`, `test_qml_shell`, `test_qml_base`, `test_theme_no_hex` y `test_architecture` → 85 pasan; `test_qml_charts`, `test_qml_plot` y `test_qml_bridge` en sus commits y antes de este. Los casos de Aeroespacial comparan con cifras de la maqueta y fórmulas a mano, **no** con soluciones oficiales de exámenes (regla 11 de `AGENTS.md`): no certifican el motor.
+- Límites: sin comparación píxel a píxel con la maqueta; J2 de Órbitas difiere de la maqueta (dΩ/dt −4,969 frente a −4,958 °/día) sin causa averiguada; instalador y rueda no probados.
+
 ## 2026-12-16 — Documentos maestros: resumen de pendientes (Señales, Circuitos, Física, Diseño Digital)
 
 - **Solo documentación; no se ejecutó la suite completa ni CI de GitHub.**
