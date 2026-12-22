@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Motores Físicos Generales para Ondas Mecánicas, Acústica y Efecto Doppler.
 
-Este módulo implementa 4 motores universales y parametrizables de cálculo físico:
+Este módulo implementa 4 motores parametrizables de cálculo físico:
 1. calculadora_ona_mecanica_corda: Ecuación de ondas 1D en cuerdas elásticas tensas,
    velocidad de fase v = sqrt(T/mu), transporte de energía, densidad lineal y potencia media transmitida.
 2. calculadora_acustica_i_decibels: Propagación sonora en fluidos/gases, velocidad adiabática

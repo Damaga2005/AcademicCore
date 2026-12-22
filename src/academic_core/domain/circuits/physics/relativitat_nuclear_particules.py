@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Motores Físicos Generales para Física Relativista, Cuántica, Nuclear y de Partículas.
 
-Implementa los motores universales y parametrizables:
+Implementa los motores parametrizables:
 1. `calculadora_fisica_relativista_especial`:
    - Factor de Lorentz: gamma = 1 / sqrt(1 - (v/c)^2).
    - Dilatación del tiempo propio: Delta_t = gamma * Delta_t0.
@@ -57,7 +57,7 @@ BOHR_RADIUS_A0 = 5.29177210903e-11 # m
 
 
 def calculadora_fisica_relativista_especial(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Motor físico universal para cinemática y dinámica de la Relatividad Especial de Einstein."""
+    """Motor para cinemática y dinámica de la Relatividad Especial de Einstein."""
     m0 = num(entrada, "masa_en_reposo_kg", "m0")
 
     if m0 < 0:
@@ -216,7 +216,7 @@ PROCESOS_PARTICULAS = {
 
 
 def calculadora_fisica_nuclear_i_particules(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Motor físico universal para física cuántica (Bohr/De Broglie), física nuclear y partículas fundamentales."""
+    """Motor para física cuántica (Bohr/De Broglie), física nuclear y partículas fundamentales."""
     modo = str(req(entrada, "modo")).lower()
     if modo not in MODOS_NUCLEAR:
         raise error("BAD_INPUT", f"modo no soportado: {modo}")

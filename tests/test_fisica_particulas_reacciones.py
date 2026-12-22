@@ -431,7 +431,7 @@ def test_secciones_235u_puntos_contraste():
     for reaccion, energia, esperado, tol in casos:
         r = _calc("secciones_eficaces_235u_evaluadas",
                   {"reaccion": reaccion, "energia_MeV": energia})
-        assert r.ok and r.sello.verdict == VERIFIED, (reaccion, energia)
+        assert r.ok and r.sello.verdict == "solo_numerico", (reaccion, energia)
         assert r.valores["seccion_barn"] == pytest.approx(esperado, abs=tol)
         assert r.valores["interpolado"] == 0.0
 

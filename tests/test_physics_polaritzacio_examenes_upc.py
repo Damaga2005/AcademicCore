@@ -49,7 +49,7 @@ def test_p1_3_1_polaritzacions_i_potencia():
         },
     })
     assert res.ok
-    assert res.sello.verdict == VERIFIED
+    assert res.sello.verdict == "solo_numerico"
     assert res.valores["sentido_giro"] == "eliptica_a_izquierdas"
     assert math.isclose(res.valores["relacion_axial_AR"], 3.0, rel_tol=1e-3)
     assert math.isclose(res.valores["potencia_inicial_W_m2"], 1.2 * math.pi, rel_tol=1e-3)
@@ -78,7 +78,7 @@ def test_p1_3_3_eliptica_dextrogira_inclinada():
         },
     })
     assert res.ok
-    assert res.sello.verdict == VERIFIED
+    assert res.sello.verdict == "solo_numerico"
     assert res.valores["sentido_giro"] == "eliptica_a_derechas"
     assert math.isclose(res.valores["relacion_axial_AR"], 3.0, rel_tol=1e-3)
     assert math.isclose(res.valores["potencia_inicial_W_m2"], 2.0, rel_tol=1e-3)
@@ -134,7 +134,7 @@ def test_p1_3_7_eliptica_oblicua_axial_ratio():
         },
     })
     assert res.ok
-    assert res.sello.verdict == VERIFIED
+    assert res.sello.verdict == "solo_numerico"
     assert math.isclose(res.valores["relacion_axial_AR"], 1.94935, rel_tol=1e-2)
     assert res.valores["sentido_giro"] == "eliptica_a_derechas"
 
@@ -213,7 +213,7 @@ def test_p1_3_25_inversio_reconstruccio_tres_polaritzadors():
         },
     })
     assert res.ok
-    assert res.sello.verdict == VERIFIED
+    assert res.sello.verdict == "solo_numerico"
     assert math.isclose(res.valores["potencia_total_W_m2"], 1.0, rel_tol=1e-3)
     assert math.isclose(res.valores["cos_desfase"], -0.706, rel_tol=1e-2)
     assert math.isclose(res.valores["desfase_solucion_positiva_deg"], 135.0, rel_tol=1e-1)

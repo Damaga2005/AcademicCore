@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Motores Físicos Generales para Física Cuántica, Radiación y Estado Sólido / Semiconductores.
 
-Este módulo implementa 4 motores universales y parametrizables de cálculo físico:
+Este módulo implementa 4 motores parametrizables de cálculo físico:
 1. calculadora_radiacio_cos_negre_planck: Ley de Planck u(lambda, T), ley de desplazamiento
    de Wien lambda_max * T = b, ley de Stefan-Boltzmann I = sigma * T^4 y potencia radiada total.
 2. calculadora_efecte_fotoelectric_compton: Efecto fotoeléctrico (energía cinética máxima,

@@ -213,7 +213,7 @@ def test_examen_final_enero_2020_identificacion_guia_dos_longitudes():
         },
     })
     assert res.ok
-    assert res.sello.verdict == VERIFIED
+    assert res.sello.verdict == "solo_numerico"
     # a) Frecuencias de corte: fcA = 12 GHz, fcB = 14 GHz
     assert math.isclose(res.valores["fcA_GHz"], 12.0, rel_tol=1e-2)
     assert math.isclose(res.valores["fcB_GHz"], 14.0, rel_tol=1e-2)
@@ -250,7 +250,7 @@ def test_examen_final_enero_2023_fc_TM_y_corrientes():
         },
     })
     assert res.ok
-    assert res.sello.verdict == VERIFIED
+    assert res.sello.verdict == "solo_numerico"
     # Dimensiones deducidas: a = 3 cm, b = 2 cm
     assert math.isclose(res.valores["dimension_a_cm"], 3.0, rel_tol=1e-2)
     assert math.isclose(res.valores["dimension_b_cm"], 2.0, rel_tol=1e-2)
@@ -287,7 +287,7 @@ def test_examen_final_enero_2022_inversion_slab_sonda():
         },
     })
     assert res.ok
-    assert res.sello.verdict == VERIFIED
+    assert res.sello.verdict == "solo_numerico"
     # alpha_c = ln(15.35 / 3.52) / 0.006 = 245.4 Np/m = 2.454 Np/cm
     assert math.isclose(res.valores["alpha_cubierta_Np_m"] / 100.0, 2.454, rel_tol=1e-2)
     # Índice efectivo: ne = 1.50

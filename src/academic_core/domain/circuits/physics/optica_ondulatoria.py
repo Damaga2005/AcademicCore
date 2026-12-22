@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Motores Físicos Generales para Óptica Ondulatoria: Interferencia, Difracción y Polarización.
 
-Este módulo implementa 3 motores universales y parametrizables de cálculo físico:
+Este módulo implementa 3 motores parametrizables de cálculo físico:
 1. calculadora_interferencia_young_films: Experimento de dos rendijas de Young (interfranja, intensidad),
    interferencia en láminas delgadas dieléctricas y diseño de recubrimientos antirreflectantes (lambda/4).
 2. calculadora_difraccio_fraunhofer_i_xarxes: Difracción de Fraunhofer por rendija simple rectangular (sinc^2),
@@ -19,6 +19,7 @@ from typing import Any
 from academic_core.domain.circuits.physics import modos_inversos
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
+    NUMERIC_ONLY,
     VERIFIED,
     Seal,
     Trace,
@@ -665,13 +666,14 @@ def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traz
     stokes_norm_sq = S1**2 + S2**2 + S3**2
     verificado_stokes = math.isclose(S0**2, stokes_norm_sq, rel_tol=1e-4) if S0 > 0 else True
     # Vía B: Conservación estricta de potencia en retardadores sin pérdidas
-    if all("retardador" in str(e["tipo"]).lower() for e in elementos) and elementos:
+    solo_retardadores = bool(elementos) and all("retardador" in str(e["tipo"]).lower() for e in elementos)
+    if solo_retardadores:
         verificado_lossless = math.isclose(potencia_inicial_W_m2, P_final_w_m2, rel_tol=1e-4)
     else:
         verificado_lossless = True
 
     verificado = verificado_stokes and verificado_lossless
-    sello = Seal(VERIFIED if verificado else DISCREPANT, "polaritzacio.stokes_cascada", f"{sentido_giro}, AR={AR:.2f}, P_fin={P_final_w_m2:.3e} W/m2")
+    sello = Seal((VERIFIED if solo_retardadores else NUMERIC_ONLY) if verificado else DISCREPANT, "polaritzacio.stokes_cascada", f"{sentido_giro}, AR={AR:.2f}, P_fin={P_final_w_m2:.3e} W/m2")
 
     traza.add(
         kind="metodo",

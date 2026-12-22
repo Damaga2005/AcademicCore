@@ -29,7 +29,7 @@ Los enunciados solo constan como resumen en los propios tests. Sin el original q
 | Cuántica, átomos, nuclear y partículas (§9.12.1–§9.12.4) | **Parcial-Cubierto** (solo 9.12.2) | Pozo/túnel, niveles hidrogenoides y esperanzas ⟨r⟩/⟨1/r⟩/⟨T⟩, escalera armónica y momento angular, oscilador cuántico 1D y oscilador 3D isótropo, rotor rígido, partícula en caja 3D, pozo finito 1D ligado, acoplamiento de momento angular sin interacción (espectro J y dimensiones; sin energías), sistema de dos, tres y N estados con evolución (Rabi), niveles moleculares hasta h_e/O_e (sexto orden) + dataset CCCBDB de 125 diatomicas, conservación y colisiones relativistas (creación, multicuerpo CM y elástica/inelástica dinámica con ángulo CM y cascada a tres cuerpos y reparto N-cuerpos en marco arbitrario (§9.183)) | Formalismo general de otros sistemas: hueco. La degeneración de los sistemas canónicos queda demostrada por enumeración en §9.182. Datos espectroscópicos más allá de CCCBDB (CO/SiS/SiO/PN/NaCl/KCl/CaO/41K35Cl/23Na37Cl/39K37Cl/41K37Cl sexto, HF/AlH/C2/CS/MgO/LiH/NaH/ScH/NaD/HeH+/3HeH+/HeD+/HD+/3He2H+/13C2/26AlH/AlD/N2/15N2/14N-15N cuarto desde ExoMol y HCl (6 isotopologos) completo Dunham (44 Ylj c/u) desde IAO, CO completo Dunham (31 Ylj, Pastorek 2021) desde JQSRT, HF/DF completo Dunham (41 Yij c/u, Horiai-Uehara 2011) desde Chem. Phys. y NaCl completo Dunham (23 Yij Watson, Cabezas 2016) desde ApJ, §9.196–§9.406) y términos aún superiores: huecos |
 | Experimentación y simulación (§9.13–§9.14, oleada 4) | **Cubierto en su alcance** | Regresión con residuos/incertidumbre, calibración, integrador EDO Euler/RK4 con convergencia, calor explícito 1D/2D (FTCS) | Navier-Stokes numérico: **fuera de alcance** (NO04). Sin CFD |
 | Visualización científica (§9.15, oleadas 3 + VIS-002…007) | **Cubierto en su alcance declarado** | Gráficas en 23 operaciones (las 23 muestran gráfica en el panel, §9.409), pestaña «Fórmulas» filtrable, pestaña Gráfica con animación coordinada, DCL editable con apoyos/polea/restricción, campo 3D con líneas y mallas equipotenciales, banda ±1σ/residuos, exportación SVG/PDF/PNG/CSV e informe HTML, snapshots por huella | Isosuperficies generales por ray-casting, niveles por capas y selección por clic implementados (§9.69, §9.72). Diagramas §9.15.3 implementados: DCL, secciones, niveles, red cristalina, rayos, circuito sencillo, experimento, superceldas, ciclo p-V, esquemas E/M (condensador con dieléctrico, conductor, espira, solenoide y fuente), volumen de control con balance, instrumentos detallados (multímetro, osciloscopio y termopar) y exportación SPICE a CircuitsLab desde Circuito (§9.52–§9.99) |
-| Sellos, fórmulas y paso a paso (§9.409) | **Parcial** | 76 métodos con comprobación independiente propia; 770 fórmulas en 332 operaciones; desarrollo con datos, fórmulas, pasos del motor, sustituciones intermedias, resultados y comprobación; corrector de desarrollos; puerta `tools/physics_cert_gate.py` | 283 operaciones sin caso oficial (279 sin ningún caso externo); 0 ejemplos OpenStax sin soporte (114/114); 2 exámenes sin soporte en el motor (19 parciales resueltos el 2026-12-22); sin CI |
+| Sellos, fórmulas y paso a paso (§9.409–§9.410) | **Parcial** | 34 métodos con comprobación externa propia y 186 rebajados por reformulación (§9.410); 770 fórmulas en 332 operaciones; desarrollo con datos, fórmulas, pasos del motor, sustituciones intermedias, resultados y comprobación; corrector de desarrollos; puerta `tools/physics_cert_gate.py` | 283 operaciones sin caso oficial (279 sin ningún caso externo); 0 ejemplos OpenStax sin soporte (114/114); 2 exámenes sin soporte en el motor (19 parciales resueltos el 2026-12-22); sin CI |
 | Validación externa (regla 11, oleada 6 y §9.409) | **114 casos coincidentes** | Matriz ejecutable `physics/validacion_externa.py`: 108 oficiales (40 UPC/EAFO y 68 magnitudes de ejemplos de OpenStax), 2 oráculos analíticos, 4 referencias experimentales (PAU) — 114 coinciden, 0 difieren (reejecutado el 2026-12-22) | Solo 49 de 332 operaciones tienen caso oficial; ningún ejemplo elegido queda sin soporte. Algunas entradas se derivaron a mano del enunciado y 12 ejemplos necesitaron modos añadidos después de conocer la respuesta (§9.409). NO01–NO04 cerrados (§9.54, §9.181, §9.186–§9.187, §9.195) |
 | Rankine con vapor real (saturado y sobrecalentado) | **Cubierto** (NO02 cerrado en §9.187) | Tablas de saturación y sobrecalentado IAPWS-IF97 integradas; Rankine resuelto desde el enunciado en ambos regímenes (§9.186–§9.187) | — (interpolación bilineal declarada en rejilla; salida de turbina como mezcla saturada declarada en la op con sobrecalentamiento) |
 
@@ -3956,7 +3956,7 @@ El detalle completo, con criterios de cierre y orden recomendado, está en [`PHY
 
 # 9.409 Sellos honestos, fórmulas filtrables, paso a paso, rendimiento y defectos corregidos (2026-12-22)
 
-**Sellos.** 77 métodos declaraban «verificado» sin comparar nada. Ahora 76 tienen una comprobación
+**Sellos** (cifras superadas por §9.410). 77 métodos declaraban «verificado» sin comparar nada. Ahora 76 tienen una comprobación
 independiente (`physics/comprobaciones*.py`: relación inversa, balance, cuadratura o diferencias finitas)
 y el restante (`perdues.radar_pulsat`) sale «solo numérico». Si la comprobación no cuadra, «discrepa»; si
 no puede evaluarse con esos datos, «solo numérico». Límite: cada comprobación cubre la magnitud principal
@@ -4081,3 +4081,24 @@ interno (instantes repetidos, `delta_t = 0`, peralte ≥ 90°, persona fuera de 
 componentes); y falsos DISCREPANTE por tolerancias absolutas con magnitudes grandes. Pendiente: una prueba de
 estrés (entradas ×10⁶, ×10⁻⁶, cero y negativas) marca 80 operaciones más con DISCREPANTE; sin clasificar
 todavía entre falsa alarma y entrada sin sentido.
+
+# 9.410 Sellos que repetían el cálculo y cabeceras que prometían de más (2026-12-22)
+
+**Criterio.** No es un segundo camino: la misma fórmula reordenada, la inversa que recupera el dato de
+partida, una identidad cierta por construcción o la coherencia interna de una tabla. Esos sellos salen ahora
+«solo numérico» (texto: «sin segundo camino independiente»); un «discrepa» se sigue mostrando.
+
+**Cambios.** 186 métodos en `comprobaciones.REFORMULACIONES` (145 con comparación interna y 41 con
+comprobación externa). En `darcy_doble_camino`, `conservacion_rotacional`, `doble_camino_modo` y
+`polaritzacio.stokes_cascada` solo conserva «verificado» la rama que compara de verdad.
+`maxwell.operadors_diferencials` conserva su comprobación interna por integrales; se quita la externa, que
+solo releía sus indicadores. En los 332 ejemplos: de 329 verificados y 3 solo numéricos a 195 y 137.
+El tipo de solución («analítica»/«numérica») sale ahora del cálculo, no del sello.
+
+**Cabeceras.** Se quita «universal» de los módulos de motores, y el de exámenes de electromagnetismo deja de
+decir que cubre las convocatorias completas.
+
+**Límite.** La clasificación es una lectura manual de la condición de cada sello, sin demostración ni
+medida automática. Entre los 195 que siguen «verificado» hay comprobaciones de fuerza desigual (invariantes y
+formulaciones alternativas cercanas a la fórmula). No se ha revisado comentario por comentario todo el
+código: la búsqueda fue por palabras («universal», «completa», «cubre», «certifica»…).

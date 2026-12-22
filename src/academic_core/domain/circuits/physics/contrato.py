@@ -131,6 +131,13 @@ def num(entrada: Any, *claves: str) -> float:
     return x
 
 
+def _texto_sello(sello: Seal) -> str:
+    """«Solo numérico» engaña cuando el resultado es una fórmula cerrada sin segundo camino."""
+    if sello.verdict == NUMERIC_ONLY and sello.detail.startswith(("sin segundo camino", "la comprobación reescribe")):
+        return f"{sello.mark} Sin segundo camino independiente ({sello.method})"
+    return sello.as_text()
+
+
 @dataclass(frozen=True)
 class ModeloFisico:
     """Modelo versionado del problema (CORE-001, spec §9.3.1).
@@ -254,7 +261,7 @@ class ResultadoFisica:
         lines = [
             f"operación física: {self.operacion}",
             f"versión de contrato: {self.version}",
-            f"sello: {self.sello.as_text()}",
+            f"sello: {_texto_sello(self.sello)}",
             f"tipo de solución: {self.tipo_solucion}",
         ]
         if self.valores:

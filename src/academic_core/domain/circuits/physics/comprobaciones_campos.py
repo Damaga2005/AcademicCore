@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 
 from academic_core.domain.circuits.physics.comprobaciones_base import (
-    C, EPS0, MU0, PI, _cte, area_de, cerca, cruz, nulo, punto, simpson,
+    EPS0, MU0, PI, _cte, area_de, cerca, cruz, nulo, punto, simpson,
 )
 
 
@@ -50,63 +50,6 @@ def electrostatica(e, v):
     return _campo_potencial(fuentes, p, v["campo_E_vector_V_m"], ke)
 
 
-def _fuerza(e, v, factor, velocidad):
-    th = math.radians(float(e["theta_deg"]))
-    u = (velocidad, 0.0, 0.0)
-    b = (float(e["B"]) * math.cos(th), float(e["B"]) * math.sin(th), 0.0)
-    f = cruz(u, b)
-    return cerca(v["F_modul_N"], abs(factor) * math.sqrt(punto(f, f)), ab=1e-300)
-
-
-def lorentz_particula(e, v):
-    return _fuerza(e, v, float(e["q"]), float(e["v"]))
-
-
-def lorentz_hilo(e, v):
-    return _fuerza(e, v, float(e["I"]), float(e["L"]))
-
-
-def thomson_medida(e, v):
-    t1 = float(e["x1"]) / v["v0_m_s"]
-    a = v["relacio_qm_C_kg"] * float(e["E"])
-    return cerca(0.5 * a * t1**2 + a * t1 * float(e["x2"]) / v["v0_m_s"], float(e["delta_y"]))
-
-
-def thomson_teorica(e, v):
-    a = abs(float(e["q"])) / float(e["m"]) * float(e["E"])
-    t1, t2 = float(e["x1"]) / v["v0_m_s"], float(e["x2"]) / v["v0_m_s"]
-    return cerca(v["delta_y_total_m"], a * (t1 * t1 / 2 + t1 * t2), ab=1e-300)
-
-
-def dipolo_espira(e, v):
-    mu_b = v["moment_dipolar_mu_A_m2"] * float(e["B"])
-    return cerca(math.hypot(v["parell_torsio_tau_N_m"], v["energia_potencial_U_J"]), abs(mu_b))
-
-
-def _hall(e, v, n, vh):
-    q = float(e["q"])
-    t = float(e["gruix_t"] if "gruix_t" in e else e["t"])
-    w = float(e["amplada_w"] if "amplada_w" in e else e["w"])
-    vd = v["velocitat_deriva_vd_m_s"]
-    # la corriente vuelve a salir de n·q·v_d·(w·t) y el campo Hall equilibra: V_H = v_d·B·w
-    return (cerca(abs(n * q * vd * w * t), abs(float(e["I"])), 1e-9)
-            and cerca(abs(vh), abs(vd * float(e["B"]) * w), 1e-9))
-
-
-def hall_densidad(e, v):
-    return _hall(e, v, v["densitat_portadors_n_m3"], float(e["VH"]))
-
-
-def hall_voltaje(e, v):
-    return _hall(e, v, float(e["n"]), v["voltatge_Hall_V"])
-
-
-def divisor_vacio(e, v):
-    vin, r1, r2 = float(e["Vin"]), float(e["R1"]), float(e["R2"])
-    vo = v["Vout_en_buit_V"] if "Vout_en_buit_V" in v else v["Vout_V"]
-    return cerca((vin - vo) / r1, vo / r2, ab=1e-15)
-
-
 def biot_movil(e, v):
     q = float(e["q"])
     u = [float(x) for x in e["v_vec"]]
@@ -141,10 +84,6 @@ def segmento(e, v):
     return cerca(v["B_T"], MU0 * i / (4 * PI * r) * simpson(math.cos, t1, t2, 256), 1e-7, 1e-300)
 
 
-def hilo_infinito(e, v):
-    return cerca(v["B_T"] * 2 * PI * float(e["R"]), MU0 * abs(float(e["I"])))
-
-
 def espira_cuadrada(e, v):
     i, lado = float(e["I"]), float(e["L"])
     uno = _segmento(i, lado / 2, -lado / 2, lado / 2)
@@ -157,29 +96,12 @@ def poligono(e, v):
     return cerca(v["B_poligon_T"], n * _segmento(i, ap, -medio, medio), 1e-7)
 
 
-def balanza(e, v):
-    i, d, lado, g = (float(e[k]) for k in ("I", "distancia", "L", "g"))
-    fuerza = i * lado * (MU0 * i / (2 * PI * d))
-    return cerca(v["massa_equilibri_kg"] * g, fuerza) and cerca(v["forca_repulsio_N"], fuerza)
-
-
 def ampere_cilindro(e, v):
     i, radio, r = float(e["I"]), float(e["R"]), float(e["r"])
     j = i / (PI * radio**2)
     encerrada = simpson(lambda s: j * 2 * PI * s, 0.0, min(r, radio))
     return (cerca(v["corrent_tancat_A"], encerrada, ab=1e-300)
             and cerca(v["B_T"] * 2 * PI * r, MU0 * encerrada, ab=1e-300))
-
-
-def ampere_toroide(e, v):
-    n, i, r = float(e["N"]), float(e["I"]), float(e["r"])
-    encerrada = n * i if v["ubicacio_interior"] else 0.0
-    return cerca(v["B_T"] * 2 * PI * r, MU0 * encerrada, ab=1e-300)
-
-
-def ampere_lamina(e, v):
-    largo = 2.0  # circuito rectangular que abraza la lámina
-    return cerca(2 * v["B_T"] * largo, MU0 * abs(float(e["js"])) * largo)
 
 
 def solenoide_finito(e, v):
@@ -196,21 +118,6 @@ def solenoide_finito(e, v):
 def _segmento_solenoide(n, i, r, a, b):
     """Suma de espiras: ∫ μ0·n·I·R²/(2(R²+s²)^{3/2}) ds, con s = R·tan u."""
     return MU0 * n * i / 2 * simpson(math.cos, math.atan(a / r), math.atan(b / r))
-
-
-def curie(e, v):
-    t, b, mu, n = (float(e[k]) for k in ("T", "B_app", "mu_atom", "n_atom"))
-    constante = MU0 * n * mu * mu / (3 * _cte("k_B"))  # ley de Curie: χ·T = C
-    chi = v["susceptibilitat_chi_m"]
-    return cerca(chi * t, constante) and cerca(v["magnetitzacio_M_A_m"], chi * b / MU0)
-
-
-def hilos(e, v):
-    d = float(e["distancia_d_m"])
-    i1, i2 = float(e["I1_A"]), float(e["I2_A"])
-    b1 = MU0 * i1 / (2 * PI * d)
-    return cerca(v["campo_B_hilo1_T"] * 2 * PI * d, MU0 * i1) and cerca(
-        abs(v["fuerza_por_longitud_N_m"]), abs(i2 * b1))
 
 
 def alternador(e, v):
@@ -247,14 +154,6 @@ def bobina_integrador(e, v):
         v["Q_total_C"] * float(e["R_circuit"]), flujo, 1e-6, 1e-15)
 
 
-def auto_solenoide(e, v):
-    n_total, largo = float(e["N"]), float(e["l"])
-    km = float(e["Km"]) if "Km" in e else 1.0
-    seccion = PI * float(e["radi"]) ** 2 if "radi" in e else float(e["A"] if "A" in e else e["area"])
-    b_por_amperio = km * MU0 * n_total / largo
-    return cerca(v["L_H"], n_total * b_por_amperio * seccion)  # enlace de flujo por amperio
-
-
 def auto_toroide(e, v):
     n, a, b, h = (float(e[k]) for k in ("N", "a", "b", "H"))
     cortes = max(1, math.ceil(math.log2(b / a)))  # por octavas: 1/r varía mucho cerca de a
@@ -262,33 +161,6 @@ def auto_toroide(e, v):
     flujo = sum(simpson(lambda r: MU0 * n / (2 * PI * r) * h, a * razon**k, a * razon ** (k + 1), 64)
                 for k in range(cortes))
     return cerca(v["L_H"], n * flujo, 1e-6)
-
-
-def auto_coaxial(e, v):
-    a, b = float(e["r1"]), float(e["r2"])
-    flujo = simpson(lambda u: MU0 / (2 * PI), math.log(a), math.log(b))  # u = ln r
-    return cerca(v["L_per_metre_H_m"], flujo)
-
-
-def mutua_coaxial(e, v):
-    r1, r2 = float(e["r1"]), float(e["r2"])
-    n2_total, n1 = float(e["N2"]), float(e["N1"]) / float(e["l"])
-    enlace = n2_total * MU0 * n1 * PI * r1**2
-    return cerca(v["M_H"], enlace) and cerca(v["coeficient_acoblament_k"], r1 / r2)
-
-
-def energia_inductor(e, v):
-    ell, i = float(e["L"]), float(e["I"])
-    return cerca(v["energia_magnetica_J"], simpson(lambda x: ell * x, 0.0, i), ab=1e-300)
-
-
-def densidad_energia(e, v):
-    b, campo, vol = float(e["B"]), float(e["E"]), float(e["volum"])
-    um = simpson(lambda x: x / MU0, 0.0, b)
-    ue = simpson(lambda x: EPS0 * x, 0.0, campo)
-    return (cerca(v["densitat_magnetica_J_m3"], um, ab=1e-300)
-            and cerca(v["densitat_electrica_J_m3"], ue, ab=1e-300)
-            and cerca(v["energia_volum_J"], (um + ue) * vol, ab=1e-300))
 
 
 def _rk4(f, y, t, pasos=400):
@@ -315,23 +187,6 @@ def rl_desconexion(e, v):
     calor = v["energia_dissipada_J"]
     return (cerca(v["I_t_A"], i, 1e-6, 1e-9 * abs(i0))
             and cerca(v["energia_restant_J"] + calor, ell * i0 * i0 / 2, ab=1e-15))
-
-
-def fluxon(e, v):
-    return cerca(v["flux_total_Wb"], int(e["n"]) * _cte("h") / (2 * _cte("e")), 1e-8)
-
-
-def desplazamiento(e, v):
-    radio, i, r = float(e["R_placa"]), float(e["I"]), float(e["r"])
-    encerrada = i * min(1.0, (r / radio) ** 2)
-    return cerca(v["Id_encerrada_r_A"], encerrada, ab=1e-300) and cerca(
-        v["B_T"] * 2 * PI * r, MU0 * encerrada, ab=1e-300)
-
-
-def bimetal_serie(e, v):
-    largo, sigma, i = float(e["l"]), float(e["sigma"]), float(e["I"])
-    resistencia = sum(largo / (sigma * PI * float(e[k]) ** 2) for k in ("R1", "R2"))
-    return cerca(v["Delta_V_total_V"], i * resistencia)
 
 
 def semicirculo(e, v):
@@ -388,42 +243,20 @@ def inercia(e, v):
 CAMPOS = {
     "gravitacion.superposicion": gravitacion,
     "electromagnetismo.electrostatica": electrostatica,
-    "lorentz.particula.escalar": lorentz_particula,
-    "lorentz.fil.escalar": lorentz_hilo,
-    "thomson.qm.mesura": thomson_medida,
-    "thomson.desviacio.teorica": thomson_teorica,
-    "dipol.magnetic.espira": dipolo_espira,
-    "efecte.hall.densitat_n": hall_densidad,
-    "efecte.hall.voltatge": hall_voltaje,
-    "divisor.tensio.buit": divisor_vacio,
     "biot_savart.carrega_mobil": biot_movil,
     "espira.circular.eix": espira_eje,
     "biot_savart.segment_rectilini": segmento,
-    "fil.infinitament.llarg": hilo_infinito,
     "espira.quadrada.centre": espira_cuadrada,
     "poligon.regular.camp": poligono,
-    "balanca.corrent.equilibri": balanza,
     "ampere.cilindre_massis": ampere_cilindro,
-    "ampere.toroide": ampere_toroide,
-    "ampere.lamina_plana": ampere_lamina,
     "solenoide.finit.biot_savart": solenoide_finito,
-    "magnetisme.curie.paramagnetisme": curie,
-    "magnetismo.hilos": hilos,
     "induccion.alternador": alternador,
     "fem.moviment.rails": rails,
     "generador.ca.sinusoidal": generador,
     "bobina.giratoria.integrador": bobina_integrador,
-    "autoinduccio.solenoide": auto_solenoide,
     "autoinduccio.toroide_rectangular": auto_toroide,
-    "autoinduccio.cable_coaxial": auto_coaxial,
-    "inductancia.mutua.coaxial": mutua_coaxial,
-    "energia.magnetica.inductor": energia_inductor,
-    "densitat.energia.electromagnetica": densidad_energia,
     "transitori.rl.establiment": rl_establecimiento,
     "transitori.rl.desconnexio": rl_desconexion,
-    "superconductor.fluxo": fluxon,
-    "ampere_maxwell.corrent_desplacament": desplazamiento,
-    "barretes.serie.seccio_variable": bimetal_serie,
     "integracion_doble_polar": semicirculo,
     "teorema_de_konig_y_particulas_directas": konig,
     "tablas_canonica_integracion_simetrica": inercia,

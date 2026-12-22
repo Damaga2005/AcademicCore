@@ -1,6 +1,6 @@
-"""Motores Físicos Universales para Incidencia de Ondas, Guías Metálicas y Dieléctricas (Slab).
+"""Motores de cálculo para Incidencia de Ondas, Guías Metálicas y Dieléctricas (Slab).
 
-Este módulo implementa motores universales y parametrizables de cálculo físico para:
+Este módulo implementa motores parametrizables de cálculo físico para:
 1. Incidencia de Ondas Planas sobre Interfaces (Dieléctricos y Conductores Perfectos):
    - Incidencia normal y oblicua entre medios dieléctricos arbitrarios (pérdidas nulas o bajas).
    - Ley de Snell, ángulo crítico theta_c, reflexión total interna y ondas evanescentes.
@@ -61,7 +61,7 @@ ETA_0 = 120.0 * math.pi              # Ohm (~376.9911 Ohm)
 # ===========================================================================
 
 def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Motor físico universal para reflexión y refracción sobre interfaces dieléctricas y conductores."""
+    """Motor para reflexión y refracción sobre interfaces dieléctricas y conductores."""
     c_light = num(entrada, "c")
     frecuencia = num(entrada, "frecuencia_hz", "frecuencia")
     omega = 2.0 * math.pi * frecuencia
@@ -396,7 +396,7 @@ def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: 
 # ===========================================================================
 
 def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Motor físico universal para guías rectangulares conductoras y guías dieléctricas planas."""
+    """Motor para guías rectangulares conductoras y guías dieléctricas planas."""
     c_light = num(entrada, "c")
     frecuencia = num(entrada, "frecuencia_hz", "frecuencia")
     omega = 2.0 * math.pi * frecuencia

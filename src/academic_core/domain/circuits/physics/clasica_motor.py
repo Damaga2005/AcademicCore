@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Motores Físicos Generales para Mecánica Clásica, Oscilaciones y Termodinámica.
 
-Este módulo implementa 6 motores universales y parametrizables de cálculo físico:
+Este módulo implementa 6 motores parametrizables de cálculo físico:
 1. calculadora_cinematica_general_3d: Cinemática 1D/2D/3D con aceleraciones funcionales arbitrarias
    (constante, potencial, exponencial, armónica o datos discretos), componentes intrínsecas
    (tangencial, normal, radio de curvatura) y tiro parabólico 3D con resistencia aerodinámica.

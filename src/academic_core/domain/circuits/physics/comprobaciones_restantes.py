@@ -3,15 +3,7 @@
 
 from __future__ import annotations
 
-import math
-
 from academic_core.domain.circuits.physics.comprobaciones_base import cerca
-
-
-def newton(e, v):
-    m, f, a = v["m"], v["fuerza_resultante"], v["aceleracion"]
-    return (all(cerca(fi, m * ai, ab=1e-12) for fi, ai in zip(f, a))
-            and cerca(v["fuerza_modulo"], math.sqrt(sum(x * x for x in f)), ab=1e-12))
 
 
 def _parciales(f, a, b):
@@ -44,7 +36,6 @@ def propagacion_potencia(e, v):
 
 
 RESTANTES = {
-    "consistencia_dimensional": newton,
     "doble_criterio_desfavorable_y_gaussiano": propagacion,
     "derivada_potencia_analitica": propagacion_potencia,
 }

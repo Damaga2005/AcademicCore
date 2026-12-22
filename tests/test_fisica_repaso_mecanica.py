@@ -194,9 +194,9 @@ def test_prisma_entrando_desde_el_aire_da_desviacion_positiva():
 
 def test_apertura_general_y_H_con_el_signo_de_k_por_E():
     r = _calc("flux_potencia_superficie_finita_apertura", area_m2=2.0, normal_superficie=[0.0, 3.0, 0.0])
-    assert r.ok and r.sello.verdict == "verificado"
+    assert r.ok and r.sello.verdict == "solo_numerico"
     r = _calc("reconstruccio_ona_restriccions_geometriches")
-    assert r.valores["Hz_A_m"] < 0 and r.sello.verdict == "verificado"
+    assert r.valores["Hz_A_m"] < 0 and r.sello.verdict == "solo_numerico"
 
 
 def test_seidel_esferica_coincide_con_el_trazado_exacto():
@@ -347,7 +347,7 @@ def test_semiconductor_tipo_p_muy_dopado_cumple_accion_de_masas():
 
 def test_exergia_negativa_por_debajo_de_la_presion_muerta_es_correcta():
     r = _calc("exergia_flujo_gas_ideal", p_Pa=1000.0, T_K=300.0, T0_K=300.0)
-    assert r.valores["exergia_especifica_J_kg"] < 0 and r.sello.verdict == "verificado"
+    assert r.valores["exergia_especifica_J_kg"] < 0 and r.sello.verdict == "solo_numerico"
 
 
 def test_equilibrio_2d_con_direcciones_no_unitarias_da_fuerzas_en_newton():
@@ -401,7 +401,8 @@ def test_sellos_de_metrologia_no_fallan_por_cancelacion():
                   "x_datos": [1, 2, 3, 4], "y_datos": [1e6, 2e6, 3e6, 4e6 + 1e-3], "x_evaluacion": 1}}),
               calcular({"operacion": "calibracion_instrumento", "entrada": {
                   "referencias": [1e9, 2e9], "lecturas": [1e9 + 0.001, 2e9 + 0.002], "tolerancia_maxima": 1}})):
-        assert r.sello.verdict == "verificado", r.sello
+        # lo que se prueba es que la cancelación no dé un falso «discrepante»
+        assert r.sello.verdict in ("verificado", "solo_numerico"), r.sello
 
 
 def test_kilogramo_es_la_base_y_el_sufijo_compuesto_no_se_ignora():

@@ -121,7 +121,7 @@ def test_parcial_2020_p3_condensador_separacio():
         },
     })
     assert res.ok
-    assert res.sello.verdict == "verificado"
+    assert res.sello.verdict == "solo_numerico"
     v = res.valores
     assert math.isclose(v["factor_c"], 2.0 / 3.0, rel_tol=1e-5)
     assert math.isclose(v["delta_u_ratio"], -1.0 / 3.0, rel_tol=1e-5)
@@ -704,7 +704,7 @@ def test_m_net_cap6_p1_condensador_dielectric():
         },
     })
     assert res.ok
-    assert res.sello.verdict == "verificado"
+    assert res.sello.verdict == "solo_numerico"
     v = res.valores
     assert math.isclose(v["carga_nC"], 6.0, rel_tol=1e-5)
     assert math.isclose(v["campo_electrico_V_m"], 3.39e3, rel_tol=1e-2)

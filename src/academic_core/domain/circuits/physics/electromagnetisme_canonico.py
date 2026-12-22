@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Motor Físico General para Electromagnetismo Canónico (PAU / Bachillerato / Universidad).
 
-Implementa el motor universal y parametrizable `calculadora_electromagnetisme_canonico_pau`:
+Implementa el motor parametrizable `calculadora_electromagnetisme_canonico_pau`:
 1. Electrostática y Potencial: Ley de Coulomb, campo eléctrico E, potencial V, principio de superposición
    y trabajo electrostático W_(A->B) = q * (V_A - V_B) = -Delta_Ep.
 2. Partículas cargadas en campos: aceleración entre placas deflectoras (v = sqrt(2*q*Delta_V/m)),

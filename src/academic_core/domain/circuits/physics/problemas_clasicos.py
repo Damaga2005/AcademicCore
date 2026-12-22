@@ -168,7 +168,8 @@ def precesion_y_rotacion_libre(entrada: dict[str, Any], traza: Trace) -> dict[st
     )
     return {
         "valores": valores, "unidades": unidades,
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "conservacion_rotacional", despues),
+        # en el peón la precesión sale de despejar el mismo par que se comprueba
+        "sello": Seal((VERIFIED if modo == "libre" else NUMERIC_ONLY) if verificado else DISCREPANT, "conservacion_rotacional", despues),
         "hipotesis": (
             ("solido_axisimetrico", "cumplida" if modo == "libre" else "asumida"),
             ("sin_torque_externo" if modo == "libre" else "trompo_rapido_precesion_lenta", "asumida"),
@@ -380,7 +381,8 @@ def aleta_e_intercambiador_cruzado(entrada: dict[str, Any], traza: Trace) -> dic
     )
     return {
         "valores": valores, "unidades": unidades,
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "doble_camino_modo", despues),
+        # en NTU el calor del fluido frío se deduce del mismo q: no hay segundo camino
+        "sello": Seal((VERIFIED if modo == "aleta" else NUMERIC_ONLY) if verificado else DISCREPANT, "doble_camino_modo", despues),
         "hipotesis": hipotesis,
     }
 

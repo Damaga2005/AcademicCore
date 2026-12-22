@@ -7,7 +7,7 @@ import cmath
 import math
 
 from academic_core.domain.circuits.physics.comprobaciones_base import (
-    C, EPS0, MU0, PI, _cte, cerca, nulo, punto, simpson,
+    C, EPS0, MU0, PI, cerca, nulo, simpson,
 )
 
 ETA0 = math.sqrt(MU0 / EPS0)
@@ -16,9 +16,6 @@ ETA0 = math.sqrt(MU0 / EPS0)
 def _frecuencia(e):
     return float(e["frecuencia_hz"] if "frecuencia_hz" in e else e["frecuencia"])
 
-
-def _alias(e, a, b):
-    return float(e[a] if a in e else e[b])
 
 
 def _opcional(e, clave, omision=1.0):
@@ -78,28 +75,6 @@ def guia_directa(e, v):
     return ok
 
 
-def guia_dos_lambdas(e, v):
-    c = float(e["c"])
-    f = _frecuencia(e)
-    l0 = c / f
-    return all(cerca((v[f"fc{m}_hz"] / f) ** 2 + (l0 / float(e[f"lambda_g{m}_m"])) ** 2, 1.0, 1e-7)
-               for m in "AB")
-
-
-def guia_fc_tm(e, v):
-    velocidad = float(e["c"]) / math.sqrt(_opcional(e, "epsilon_r") * _opcional(e, "mu_r"))
-    a, b = v["dimension_a_cm"] / 100, v["dimension_b_cm"] / 100
-    fc11 = velocidad / 2 * math.hypot(1 / a, 1 / b)
-    return cerca(fc11, float(e["fc_TM_min_hz"]), 1e-7)
-
-
-def slab_sonda(e, v):
-    d = float(e["d_m"])
-    a, alfa = v["constante_A_V_m"], v["alpha_cubierta_Np_m"]
-    return all(cerca(a * math.exp(-alfa * (d / 2 + float(e[f"sonda_L{i}_m"]))),
-                     float(e[f"sonda_Ey{i}_V_m"]), 1e-7) for i in (1, 2))
-
-
 def slab_modos(e, v):
     """Cada modo cumple la dispersión de la lámina y no falta ninguno de los que predice el corte."""
     nf, ns, nc, d = v["nf_core"], v["ns_sustrato"], v["nc_cubierta"], v["espesor_d_m"]
@@ -155,74 +130,6 @@ def semiespacio_perdidas(e, v):
             and abs((1 - rho) / eta1 - tau / eta) <= 1e-9 * abs(tau / eta))
 
 
-def inversion_db(e, v):
-    delta = v["skin_depth_delta_m"]
-    grosor = abs(float(e["grosor_grueso_m"]) - float(e["grosor_fino_m"]))
-    f = _frecuencia(e)
-    mu = float(e["mu_r"]) * MU0
-    return (cerca(20 * math.log10(math.exp(grosor / delta)), float(e["delta_atenuacion_dB"]), 1e-7)
-            and cerca(1 / math.sqrt(PI * f * mu * v["conductividad_g_S_m"]), delta, 1e-7))
-
-
-def avalancha(e, v):
-    n = v["n_nieve"] * complex(1.0, -v["tan_delta_nieve"] / 2)
-    rho = abs((1 - n) / (1 + n))
-    roe = float(e["roe_nieve"])
-    return cerca(rho, (roe - 1) / (roe + 1), 1e-6)
-
-
-def muro(e, v):
-    n = complex(v["n_r"], -v["n_i"])
-    alfa, d = v["alpha_atenuacion_Np_m"], float(e["grosor_muro_m"])
-    e0 = float(e["E0_incidente_V_m"])
-    rho = (1 - n) / (1 + n)
-    paso = abs(1 - rho * rho)  # tau01·tau10 = 1 − rho01²
-    ok = (cerca(alfa * float(e["c"]), 2 * PI * _frecuencia(e) * v["n_i"], 1e-7)
-          and cerca(v["amplitud_transmitida_V_m"], e0 * paso * math.exp(-alfa * d), 1e-7))
-    if "sensibilidad_Emin_V_m" in e:
-        ok = ok and cerca(e0 * paso * math.exp(-alfa * v["grosor_maximo_m"]),
-                          float(e["sensibilidad_Emin_V_m"]), 1e-7)
-    return ok
-
-
-def plana_relaciones(e, v):
-    return (cerca(v["B0_T"] * C, v["E0_V_m"]) and cerca(v["longitud_ona_m"] * v["frequencia_Hz"], C)
-            and cerca(v["k_rad_m"] * C, v["omega_rad_s"]))
-
-
-def poynting(e, v):
-    medio = sum(v["E0_V_m"] * v["B0_T"] * math.cos(2 * PI * k / 8) ** 2 for k in range(8)) / 8 / MU0
-    u = v["densitat_electrica_J_m3"] + v["densitat_magnetica_J_m3"]
-    return (cerca(v["intensitat_W_m2"], medio, 1e-6) and cerca(u * C, v["intensitat_W_m2"], 1e-6)
-            and cerca(u, v["densitat_energia_mitjana_J_m3"], 1e-6))
-
-
-def retardos(e, v):
-    u = v["u_p"]
-    ref = e["sensores_posiciones"][0]
-    velocidad = float(e["c"]) / _opcional(e, "n")
-    for pos, t in zip(e["sensores_posiciones"], v["retardos_relativos_s"]):
-        camino = punto([a - b for a, b in zip(pos, ref)], u)
-        if not cerca(camino, velocidad * t, 1e-9, 1e-12):
-            return False
-    return cerca(punto(u, u), 1.0)
-
-
-def laser(e, v):
-    a, f, t = v["acceleracio_m_s2"], v["forca_fotonica_N"], v["temps_arribada_s"]
-    masa, dist = float(e["massa_kg"]), float(e["distancia_m"])
-    factor = f * C / float(e["potencia_W"])
-    return (cerca(masa * a, f) and cerca(0.5 * a * t * t, dist) and 1 - 1e-9 <= factor <= 2 + 1e-9)
-
-
-def presion_radiacion(e, v):
-    i, p, u = v["intensitat_W_m2"], v["pressio_radiacio_Pa"], v["densitat_energia_J_m3"]
-    ok = cerca(u * C, i) and 1 - 1e-9 <= p * C / i <= 2 + 1e-9
-    if "potencia_emisor_W" in e:
-        ok = ok and cerca(i * 4 * PI * float(e["distancia_m"]) ** 2, float(e["potencia_emisor_W"]))
-    return ok
-
-
 def antena(e, v):
     b, area = v["B_rms_T"], v["area_espira_m2"]
     f = float(e["frequencia_Hz"])
@@ -232,32 +139,6 @@ def antena(e, v):
                 for t in (k / (8 * f) for k in range(8))]
     rms = math.sqrt(sum(x * x for x in derivada) / 8)
     return cerca(v["fem_rms_V"], rms, 1e-6) and cerca(b * C, float(e["E_rms"]))
-
-
-def patron_dipolo(e, v):
-    th = math.radians(float(e["theta_deg"]))
-    imax, r = float(e["I_max_1m"]), float(e["distancia_m"])
-    return cerca(v["intensitat_W_m2"] * r * r, imax * (1 - math.cos(th) ** 2), 1e-9, 1e-15 * abs(imax))
-
-
-def operadores_maxwell(e, v):
-    return bool(v["flux_teorema_gauss_verificat"]) and bool(v["stokes_verificat"])
-
-
-def dioptrio(e, v):
-    n1, n2 = float(e["n1"]), float(e["n2"])
-    r, s = float(e["radio_curvatura_R_m"]), float(e["posicion_objeto_s_m"])
-    sp = v["posicion_imagen_s_prima_m"]
-    h = 1e-3
-    return cerca(n1 * (h / r - h / s), n2 * (h / r - h / sp), 1e-9, 1e-15)
-
-
-def pelicula(e, v):
-    lam = _alias(e, "longitud_onda_m", "lambda_m")
-    fase = 4 * PI * float(e["n_pelicula"]) * v["grosor_minimo_m"] / lam
-    esperado = -1.0 if "antirreflect" in v["tipo_recubrimiento"] else 1.0
-    n0, ns = _alias(e, "n_medio_exterior", "n_aire"), float(e["n_substrato"])
-    return cerca(math.cos(fase), esperado) and cerca(v["n_pelicula_optimo"] ** 2, n0 * ns)
 
 
 def rendija(e, v):
@@ -288,15 +169,6 @@ def airy(e, v):
     return cerca(v["angulo_resolucion_rayleigh_rad"], lo * lam / (PI * d), 1e-3)
 
 
-def red_cromatica(e, v):
-    d = v["espaciado_red_d_m"]
-    ok = cerca(d * _alias(e, "lineas_por_mm", "densidad_lineas_por_mm"), 1e-3)
-    if "angulo_orden_m_deg" in v and v["orden_difraccion_visible"]:
-        ok = ok and cerca(d * math.sin(math.radians(v["angulo_orden_m_deg"])),
-                          int(e["orden_m"]) * float(e["longitud_onda_m"]), 1e-9)
-    return ok
-
-
 def brewster(e, v):
     n1, n2 = float(e["n1"]), float(e["n2"])
     ti = math.radians(v["angulo_brewster_deg"])
@@ -305,67 +177,18 @@ def brewster(e, v):
     return abs(r_p) <= 1e-9 and cerca(math.degrees(tt), v["angulo_transmitido_deg"])
 
 
-def stokes(e, v):
-    det = e["inversion_polarizadores"] if "inversion_polarizadores" in e else e
-    e = det
-    p0, p45, p90 = float(e["P_0deg"]), float(e["P_45deg"]), float(e["P_90deg"])
-    e1, e2, c = v["E1_modulo_V_m"], v["E2_modulo_V_m"], v["cos_desfase"]
-    if p0 <= 0 or abs(c) > 1:
-        return False
-    eta = e1 * e1 / (2 * p0)
-    fase = cmath.exp(1j * math.acos(c))
-    return cerca(e2 * e2 / (2 * eta), p90) and cerca(abs(e1 + e2 * fase) ** 2 / (4 * eta), p45, 1e-9, 1e-12)
-
-
-def amortiguado(e, v):
-    m, b, k = float(e["m"]), float(e["b"]), float(e["k"])
-    bc, w0 = v["coeficiente_amortiguamiento_critico_bcrit"], v["frecuencia_propia_omega0"]
-    if not (cerca(w0 * w0 * m, k) and cerca(bc * bc, 4 * m * k)):
-        return False
-    wp = v.get("frecuencia_exacta_omega_prime")
-    if wp and b < bc:
-        s = complex(-b / (2 * m), wp)
-        return abs(m * s * s + b * s + k) <= 1e-9 * k
-    return b >= bc or b == 0
-
-
-def balance_q(e, v):
-    # u en kg a partir de la masa molar del 12C (1 g/mol) y N_A, sin pasar por u·c² en MeV
-    q = v["defecto_masa_reaccion_u"] * (1e-3 / _cte("N_A")) * C * C
-    return cerca(v["energia_liberada_Q_J"], q, 1e-6, 1e-25)
-
-
 ONDAS = {
     "incidencia.dielectrico": incidencia_dielectrica,
     "incidencia.inversion_conductor": inversion_conductor,
     "incidencia.evanescente_inversion": evanescente,
     "incidencia.conductor_directo": conductor_directo,
     "guies.rectangular_directe": guia_directa,
-    "guies.identificacio_dos_lambda_g": guia_dos_lambdas,
-    "guies.inversion_fc_TM": guia_fc_tm,
-    "slab.inversion_sonda": slab_sonda,
     "slab.directo": slab_modos,
     "slab.detector_potencia": slab_detector,
     "dielectric_slab.multiple_reflections": slab_multiple,
     "perdues.semiespacio": semiespacio_perdidas,
-    "perdues.inversion_db": inversion_db,
-    "perdues.avalancha": avalancha,
-    "perdues.muro_d": muro,
-    "ona_em.relacions_fonamentals": plana_relaciones,
-    "poynting.intensitat.equiparticio": poynting,
-    "sensors.retards_ona_plana": retardos,
-    "propulsio.fotonica.laser": laser,
-    "pressio.radiacio.superficie": presion_radiacion,
     "antena.espira.faraday": antena,
-    "dipol.patro_angular": patron_dipolo,
-    "maxwell.operadors_diferencials": operadores_maxwell,
-    "dioptre.esferic": dioptrio,
-    "pelicula_delgada.antirreflectante": pelicula,
     "fraunhofer.rendija_simple": rendija,
     "airy.criterio_rayleigh": airy,
-    "xarxa.resolucio_cromatica": red_cromatica,
     "brewster.polaritzacio_total": brewster,
-    "polaritzacio.inversio_stokes": stokes,
-    "análisis_raices_caracteristicas": amortiguado,
-    "nuclear.balance_q": balance_q,
 }

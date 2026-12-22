@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Motor Físico General para Vibraciones, Ondas y Óptica Geométrica (Espejos y Lentes).
 
-Implementa el motor universal y parametrizable `calculadora_vibracions_ones_harmonica_optica`:
+Implementa el motor parametrizable `calculadora_vibracions_ones_harmonica_optica`:
 1. Movimiento Armónico Simple (MAS):
    - Cinemática: x(t) = A*cos(omega*t + phi0), v(t) = -A*omega*sin(omega*t + phi0), a(t) = -omega^2 * x(t).
    - Dinámica elástica: F = -k*x, omega = sqrt(k/m), periodo T = 2*pi*sqrt(m/k), péndulo T = 2*pi*sqrt(L/g).
@@ -56,7 +56,7 @@ def _cm(v: float | None) -> str:
 
 
 def calculadora_vibracions_ones_harmonica_optica(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Motor físico universal para MAS, ondas armónicas, interferencia, espejos esféricos y lentes delgadas."""
+    """Motor para MAS, ondas armónicas, interferencia, espejos esféricos y lentes delgadas."""
     modo = str(req(entrada, "modo")).lower()
     if modo not in MODOS_MAS + MODOS_ONDA + MODOS_OPTICA:
         raise error("BAD_INPUT", f"modo no soportado: {modo}")

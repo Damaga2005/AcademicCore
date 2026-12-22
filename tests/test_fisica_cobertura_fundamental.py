@@ -130,7 +130,7 @@ def test_semiconductor_canonico_con_gan():
                   "entrada": {"material_id": "GaN", "T_K": 300.0,
                               "Nd_m3": 1e22, "Na_m3": 0.0}})
     assert r.ok
-    assert r.sello.verdict == VERIFIED
+    assert r.sello.verdict == "solo_numerico"
     assert r.valores["Eg_eV"] == pytest.approx(3.393, abs=1e-9)
     gan = obtener_material("GaN")
     kt_ev = _valor("k_B") / _valor("e") * 300.0

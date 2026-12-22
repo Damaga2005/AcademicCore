@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Motor Físico General para Campo Gravitatorio Newtoniano, Satélites y Órbitas.
 
-Implementa el motor universal y parametrizable `calculadora_camp_gravitatori_newtonia`:
+Implementa el motor parametrizable `calculadora_camp_gravitatori_newtonia`:
 1. Ley de Gravitación Universal de Newton: F = G * M * m / r^2.
 2. Intensidad de campo gravitatorio: g(r) = G * M / r^2, variación con la altura g(h) = g0 * (R / (R+h))^2.
 3. Potencial gravitatorio V(r) = -G * M / r y energía potencial gravitatoria Ep(r) = -G * M * m / r.
@@ -41,7 +41,7 @@ T_SIDERAL_TIERRA = 86164.09  # s (~23h 56m 4s)
 
 
 def calculadora_camp_gravitatori_newtonia(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Motor físico universal para campo gravitatorio newtoniano, satélites, energía y potencial."""
+    """Motor para campo gravitatorio newtoniano, satélites, energía y potencial."""
     G = num(entrada, "G")
     if G <= 0:
         raise error("BAD_INPUT", "La constante G debe ser estrictamente positiva")

@@ -298,7 +298,7 @@ def test_examen_lamina_corrent_con_motor_general():
     assert math.isclose(v["K0_A_m"], 4.0, rel_tol=1e-4)
     assert math.isclose(v["H_pico_A_m"], 2.0, rel_tol=1e-4)
     assert math.isclose(v["E_pico_V_m"], 240.0 * math.pi, rel_tol=1e-3)
-    assert res.sello.verdict == VERIFIED
+    assert res.sello.verdict == "solo_numerico"
 
 
 # ---------------------------------------------------------------------------

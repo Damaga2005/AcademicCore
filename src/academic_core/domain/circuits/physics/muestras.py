@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
-"""Muestras canónicas para la auditoría y certificación de PHYSICS_LAB."""
+"""Muestras canónicas para la auditoría de PHYSICS_LAB: comprueban que cada operación se ejecuta, no
+que su resultado sea correcto."""
 
 from __future__ import annotations
 

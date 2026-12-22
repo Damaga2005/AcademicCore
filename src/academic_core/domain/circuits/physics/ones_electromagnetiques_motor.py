@@ -1,6 +1,6 @@
 """Motores Físicos Generales para Ondas Electromagnéticas, Régimen Pulsado y Fotónica.
 
-Este módulo implementa motores universales y parametrizables de cálculo físico para:
+Este módulo implementa motores parametrizables de cálculo físico para:
 1. Ondas Planas Uniformes 3D Armónicas (CW) con componentes complejas, transversales de Maxwell,
    polarización completa (lineal, circular, elíptica con parámetros de Stokes), vector de Poynting
    instantáneo/medio y flujo a través de aperturas planas orientadas.

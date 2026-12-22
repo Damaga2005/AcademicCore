@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Motores Físicos Generales para Electromagnetismo Básico e Intermedio.
 
-Este módulo implementa 6 motores universales y parametrizables de cálculo físico:
+Este módulo implementa 6 motores parametrizables de cálculo físico:
 1. calculadora_electrostatica_continua_simetries: Ley de Gauss en simetrías esférica, cilíndrica
    y plana con densidades radiales no uniformes arbitrarias rho(r) = rho0 (r/R)^n, cálculo de E(r),
    potencial V(r) y energía electrostática total U_e con doble vía.
@@ -1430,7 +1430,7 @@ def calculadora_poynting_i_medis_general(entrada: dict[str, Any], traza: Trace) 
 # ===========================================================================
 
 def calculadora_distribucio_lineal_general(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Motor físico universal para distribuciones lineales de carga 1D (arcos y varillas).
+    """Motor para distribuciones lineales de carga 1D (arcos y varillas).
 
     Resuelve analítica y numéricamente el campo E y potencial V de:
     1. Arcos de circunferencia:

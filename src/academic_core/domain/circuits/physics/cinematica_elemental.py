@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Motores Físicos Generales para Cinemática Elemental 1D/2D y Movimiento Circular.
 
-Implementa los motores universales y parametrizables de cinemática clásica:
+Implementa los motores parametrizables de cinemática clásica:
 1. `calculadora_cinematica_mru_mrua_parabolico`:
    - Movimiento Rectilíneo Uniforme (MRU): x(t) = x0 + v*t, problemas de encuentro y alcance.
    - Movimiento Rectilíneo Uniformemente Acelerado (MRUA): v(t) = v0 + a*t,
@@ -72,7 +72,7 @@ def _latex_parabolico(x0, y0, v0, ang, g, v0x, v0y, y_max, t_vuelo, alcance) -> 
 
 
 def calculadora_cinematica_mru_mrua_parabolico(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Motor físico universal para cinemática 1D/2D (MRU, MRUA, caída libre y tiro parabólico)."""
+    """Motor para cinemática 1D/2D (MRU, MRUA, caída libre y tiro parabólico)."""
     if "altura_objetivo_m" in entrada:
         return modos_inversos.paso_por_altura(entrada, traza)
     if "tiempo_vuelo_s" in entrada:
@@ -423,7 +423,7 @@ def _latex_mcu(entrada, R, t, omega, v, a_c, T, vueltas) -> str:
 
 
 def calculadora_moviment_circular_mcu_mcua(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Motor físico universal para movimiento circular uniforme (MCU) y acelerado (MCUA)."""
+    """Motor para movimiento circular uniforme (MCU) y acelerado (MCUA)."""
     modo = str(req(entrada, "modo")).lower()
     r = num(entrada, "radio_m", "R")
 

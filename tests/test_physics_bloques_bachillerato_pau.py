@@ -39,7 +39,7 @@ class TestCinematicaElemental:
             },
         })
         assert res.ok is True
-        assert res.sello.verdict == VERIFIED
+        assert res.sello.verdict == "solo_numerico"
         assert res.valores["x_final_m"] == 110.0
         assert res.valores["distancia_recorrida_m"] == 100.0
 
@@ -109,7 +109,7 @@ class TestCinematicaElemental:
             },
         })
         assert res_mcu.ok is True
-        assert res_mcu.sello.verdict == VERIFIED
+        assert res_mcu.sello.verdict == "solo_numerico"
         assert math.isclose(res_mcu.valores["v_lineal_m_s"], 5.0, rel_tol=1e-5)
         # ac = v^2 / R = 25 / 0.5 = 50 m/s^2
         assert math.isclose(res_mcu.valores["aceleracion_centripeta_m_s2"], 50.0, rel_tol=1e-5)
@@ -154,7 +154,7 @@ class TestCampGravitatori:
             },
         })
         assert res.ok is True
-        assert res.sello.verdict == VERIFIED
+        assert res.sello.verdict == "solo_numerico"
         # g en la superficie terrestre ~ 9.82 m/s^2
         assert math.isclose(res.valores["intensidad_campo_g_N_kg"], 9.82, rel_tol=1e-2)
         # Potencial gravitatorio V es negativo
@@ -176,7 +176,7 @@ class TestCampGravitatori:
             },
         })
         assert res.ok is True
-        assert res.sello.verdict == VERIFIED
+        assert res.sello.verdict == "solo_numerico"
         # Teorema del virial en órbita circular: 2*Ek + Ep == 0 => Em = -Ek
         Ek = res.valores["energia_cinetica_Ek_J"]
         Ep = res.valores["energia_potencial_Ep_J"]
@@ -201,7 +201,7 @@ class TestCampGravitatori:
             },
         })
         assert res.ok is True
-        assert res.sello.verdict == VERIFIED
+        assert res.sello.verdict == "solo_numerico"
         # Altura geoestacionaria típica ~ 35786 km (~3.58e4 km)
         assert math.isclose(res.valores["altura_geoestacionaria_km"], 35786.0, rel_tol=0.02)
         # Periodo exactamente 1 día sideral ~ 86164 s
@@ -251,7 +251,7 @@ class TestElectromagnetismoCanonico:
             },
         })
         assert res.ok is True
-        assert res.sello.verdict == VERIFIED
+        assert res.sello.verdict == "solo_numerico"
         # Comprobar energía cinética = 1000 eV
         assert math.isclose(res.valores["energia_cinetica_eV"], 1000.0, rel_tol=1e-5)
         # Comprobar radio de ciclotrón R = m*v / (q*B)
@@ -274,7 +274,7 @@ class TestElectromagnetismoCanonico:
             },
         })
         assert res.ok is True
-        assert res.sello.verdict == VERIFIED
+        assert res.sello.verdict == "solo_numerico"
         assert res.valores["tipo_interaccion"] == "atraccion"
         # F/L = mu0 * I1 * I2 / (2*pi*d) = 2e-7 * 15 * 20 / 0.10 = 6e-4 N/m = 600 uN/m
         assert math.isclose(res.valores["fuerza_por_longitud_uN_m"], 600.0, rel_tol=1e-3)
@@ -350,7 +350,7 @@ class TestVibracionsOnesIOptica:
             },
         })
         assert res.ok is True
-        assert res.sello.verdict == VERIFIED
+        assert res.sello.verdict == "solo_numerico"
         assert math.isclose(res.valores["longitud_onda_m"], 4.0, rel_tol=1e-5)
         assert math.isclose(res.valores["periodo_s"], 0.02, rel_tol=1e-5)
 
@@ -369,7 +369,7 @@ class TestVibracionsOnesIOptica:
             },
         })
         assert res_lente.ok is True
-        assert res_lente.sello.verdict == VERIFIED
+        assert res_lente.sello.verdict == "solo_numerico"
         assert math.isclose(res_lente.valores["distancia_imagen_s_prime_m"], 0.60, rel_tol=1e-4)
         assert math.isclose(res_lente.valores["aumento_lateral_m"], -2.0, rel_tol=1e-4)
         assert res_lente.valores["naturaleza_imagen"] == "real"
@@ -426,7 +426,7 @@ class TestFisicaNuclearCuanticaYParticulas:
             },
         })
         assert res.ok is True
-        assert res.sello.verdict == VERIFIED
+        assert res.sello.verdict == "solo_numerico"
         # Longitud de onda H-alfa ~ 656.3 nm
         assert math.isclose(res.valores["longitud_onda_foton_nm"], 656.3, rel_tol=0.01)
 
@@ -442,7 +442,7 @@ class TestFisicaNuclearCuanticaYParticulas:
             },
         })
         assert res.ok is True
-        assert res.sello.verdict == VERIFIED
+        assert res.sello.verdict == "solo_numerico"
         # Energía de enlace del He-4 ~ 28.3 MeV, ~ 7.07 MeV por nucleón
         assert math.isclose(res.valores["energia_enlace_total_MeV"], 28.3, rel_tol=0.02)
         assert math.isclose(res.valores["energia_enlace_por_nucleon_MeV"], 7.07, rel_tol=0.02)
@@ -461,7 +461,7 @@ class TestFisicaNuclearCuanticaYParticulas:
             },
         })
         assert res.ok is True
-        assert res.sello.verdict == VERIFIED
+        assert res.sello.verdict == "solo_numerico"
         # Tras 2 semividas, N debe ser N0 / 4 = 2.5e19
         assert math.isclose(res.valores["nucleos_restantes_N"], 2.5e19, rel_tol=1e-5)
         assert math.isclose(res.valores["porcentaje_restante_pct"], 25.0, rel_tol=1e-5)

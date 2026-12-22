@@ -310,7 +310,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "condiciones_contorno_em_general": guies_dones_i_incidencia.condiciones_contorno_em_general,
     "difraccio_obertura_i_criteri_ona_plana": ones_electromagnetiques_cw.difraccio_obertura_i_criteri_ona_plana,
 
-    # 24. Motores Físicos Universales y Paramétricos (Ondas, Régimen Pulsado y Fotónica)
+    # 24. Motores paramétricos (Ondas, Régimen Pulsado y Fotónica)
     "calculadora_ona_plana_general": ones_electromagnetiques_motor.calculadora_ona_plana_general,
     "calculadora_polsos_electromagnetics": ones_electromagnetiques_motor.calculadora_polsos_electromagnetics,
     "calculadora_medis_estratificats_slabs": guies_dones_i_incidencia.calculadora_medis_estratificats_slabs,
@@ -319,7 +319,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "calculadora_camps_curvilinis_i_vectors": ones_electromagnetiques_motor.calculadora_camps_curvilinis_i_vectors,
     "calculadora_polaritzacio_i_cascada_retardadors": optica_ondulatoria.calculadora_polaritzacio_i_cascada_retardadors,
 
-    # 25. Motores Físicos Universales y Paramétricos (Electromagnetismo Básico e Intermedio)
+    # 25. Motores paramétricos (Electromagnetismo Básico e Intermedio)
     "calculadora_electrostatica_continua_simetries": electromagnetisme_motor.calculadora_electrostatica_continua_simetries,
     "calculadora_potencial_camp_3d_poisson": electromagnetisme_motor.calculadora_potencial_camp_3d_poisson,
     "calculadora_conductors_i_capacitat_general": electromagnetisme_motor.calculadora_conductors_i_capacitat_general,
@@ -328,7 +328,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "calculadora_poynting_i_medis_general": electromagnetisme_motor.calculadora_poynting_i_medis_general,
     "calculadora_distribucio_lineal_general": electromagnetisme_motor.calculadora_distribucio_lineal_general,
 
-    # 26. Motores Físicos Universales y Paramétricos (Mecánica Clásica y Termodinámica)
+    # 26. Motores paramétricos (Mecánica Clásica y Termodinámica)
     "calculadora_cinematica_general_3d": clasica_motor.calculadora_cinematica_general_3d,
     "calculadora_dinamica_newton_general": clasica_motor.calculadora_dinamica_newton_general,
     "calculadora_energia_pozo_potencial_general": clasica_motor.calculadora_energia_pozo_potencial_general,
@@ -567,6 +567,8 @@ def calcular(peticion: PeticionFisica | dict[str, Any]) -> ResultadoFisica:
     entrada_si = normalizar_entradas(peticion_obj.entrada)
     rechazar_no_fisicos(entrada_si)
     res = _ejecutar(op, fn, entrada_si, traza)
+    # el tipo de solución dice cómo se resolvió, no si hubo segundo camino: sale del sello original
+    veredicto_original = str(res["sello"].verdict).lower() if res.get("sello") is not None else ""
     if res.get("sello") is not None:
         res = {**res, "sello": _sellos.revisar(res["sello"], entrada_si, res.get("valores", {}))}
 
@@ -589,9 +591,7 @@ def calcular(peticion: PeticionFisica | dict[str, Any]) -> ResultadoFisica:
                 f"(válidos: {', '.join(TIPOS_SOLUCION)})",
             )
     else:
-        sello_res = res.get("sello")
-        verdict = str(sello_res.verdict).lower() if sello_res is not None else ""
-        tipo_solucion = "numerica_convergida" if "num" in verdict else "analitica"
+        tipo_solucion = "numerica_convergida" if "num" in veredicto_original else "analitica"
     return ResultadoFisica(
         operacion=op,
         valores=res.get("valores", {}),

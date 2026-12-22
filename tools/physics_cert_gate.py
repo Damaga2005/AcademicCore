@@ -68,7 +68,8 @@ def informe() -> tuple[dict, list[str]]:
     if sellos["discrepa"]:
         fallos.append(f"{sellos['discrepa']} ejemplos discrepan")
     sueltos = sellos_incondicionales()
-    cubiertos = set(comprobaciones.COMPROBACIONES) | comprobaciones.SIN_SEGUNDO_CAMINO
+    cubiertos = (set(comprobaciones.COMPROBACIONES) | comprobaciones.SIN_SEGUNDO_CAMINO
+                 | comprobaciones.REFORMULACIONES)
     huerfanos = sorted({m for _, m in sueltos} - cubiertos)
     if huerfanos:
         fallos.append(f"sellos «verificado» sin comprobación: {huerfanos}")

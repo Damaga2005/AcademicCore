@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Motores Físicos Generales para Gravitación, Mecánica Orbital y Mecánica de Fluidos.
 
-Este módulo implementa 4 motores universales y parametrizables de cálculo físico:
+Este módulo implementa 4 motores parametrizables de cálculo físico:
 1. calculadora_gravitacio_kepler_orbites: Ley de gravitación universal de Newton, leyes de Kepler,
    ecuación de las fuerzas vivas (vis-viva), velocidad de escape v_esc = sqrt(2GM/r), parámetros orbitales
    (semieje a, excentricidad e, periapsis rp, apoapsis ra, momento angular orbital h, periodo T).

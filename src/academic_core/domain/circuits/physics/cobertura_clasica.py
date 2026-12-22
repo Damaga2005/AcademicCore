@@ -261,7 +261,8 @@ def perdida_carga_darcy(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
             "numero_reynolds": "1", "factor_friccion": "1",
             "perdida_carga_m": "m", "caida_presion_Pa": "Pa", "regimen": "1",
         },
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "darcy_doble_camino", detalle),
+        # en turbulento solo se reescribe Darcy-Weisbach: no hay segundo camino
+        "sello": Seal((VERIFIED if modo == "laminar" else NUMERIC_ONLY) if verificado else DISCREPANT, "darcy_doble_camino", detalle),
         "hipotesis": (
             ("flujo_incompresible_pleno", "asumida"),
             ("regimen_declarado_coherente", "cumplida" if regimen_ok else "incumplida"),

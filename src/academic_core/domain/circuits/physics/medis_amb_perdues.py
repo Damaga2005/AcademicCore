@@ -1,4 +1,4 @@
-"""Motor Físico Universal para Medios con Pérdidas, Conducción Óhmica y Dieléctricos con Disipación.
+"""Motor para Medios con Pérdidas, Conducción Óhmica y Dieléctricos con Disipación.
 
 Este módulo implementa el motor general y parametrizable `calculadora_medis_amb_perdues_general`
 para modelar la propagación de ondas electromagnéticas en medios disipativos (Tema 5 de la UPC):
@@ -55,7 +55,7 @@ LOG10_E = math.log10(math.e)         # ~0.43429448
 
 
 def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Motor físico universal para medios disipativos, atenuación y reflexión con pérdidas."""
+    """Motor para medios disipativos, atenuación y reflexión con pérdidas."""
     c_light = num(entrada, "c")
     if entrada.get("k0_rad_m") is not None:
         frecuencia = num(entrada, "k0_rad_m") * c_light / (2.0 * math.pi)

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Motores Físicos Generales para Óptica Geométrica y Óptica Matricial ABCD.
 
-Este módulo implementa 3 motores universales y parametrizables de cálculo físico:
+Este módulo implementa 3 motores parametrizables de cálculo físico:
 1. calculadora_snell_reflexio_total: Leyes de Snell, refracción, ángulo crítico de reflexión total interna,
    desviación en prismas y ángulo de desviación mínima delta_min.
 2. calculadora_lents_primes_i_dioptres: Dioptrio esférico, ecuación del fabricante de lentes
