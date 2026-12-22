@@ -648,3 +648,9 @@ Cambios sin efecto en los resultados (digest idéntico antes y después en los c
 - Cuantización en coma fija: redondeo en aritmética entera en lugar de objetos `Fraction` (1,16 s → 0,45 s).
 
 **No demostrado:** que el motor no admita más mejora. Se midieron los ejemplos de delegación, una batería de funciones pesadas, la construcción del panel y un perfil de las pruebas de Signals sin interfaz; lo que ninguna de esas medidas ejercita no se ha perfilado. En el perfil siguen arriba Monte Carlo, el detector M-ario, la función beta incompleta de la incertidumbre y BCJR. **No se ha hecho** porque cambiaría la estructura o los resultados: varias funciones delegadas ejecutan el motor canónico Decimal para validar el dominio y devuelven el valor certificado, así que calculan dos veces; Monte Carlo y OFDM están dominados por el generador aleatorio.
+
+## FIR por ventanas, regla 11: coeficientes (2026-12-22)
+
+`tests/test_signals_fir_window_official_vtu.py`: preguntas de examen VTU resueltas en los apuntes de JNNCE (unidad 7). Siete ejercicios: 5 coinciden (ventanas rectangular, Hamming y Hann; N = 7, 9 y 11) y 2 son errata de la fuente (π ≈ 22/7 con seis decimales, xfail estricto). Sustituye a las frases anteriores que dicen que el FIR por ventanas no tiene caso oficial. Siguen sin caso oficial de coeficientes: Blackman, Kaiser, triangular, paso alto y paso banda.
+
+Además, desde la sección de optimización: las trayectorias de Smith certificadas se calculan en coma fija entera con la ruta rigurosa de respaldo (mismos doubles en 800 trayectorias; stub simple 12 ms → 3 ms), y los bucles de Monte Carlo y del detector M-ario sacan fuera el trabajo repetido.
