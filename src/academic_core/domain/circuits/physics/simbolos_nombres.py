@@ -39,16 +39,33 @@ _PALABRAS = {"err": "error", "disc": "discrepancia", "dif": "diferencia", "res":
              "num": "numérico", "aux": "aux"}
 _COMA = {"camino2", "alt", "chk", "check", "comprobacion"}
 _PLURALES = {"xs": "x", "ys": "y", "zs": "z", "ts": "t", "us": "U", "vs": "v"}
-#: sufijos de unidad en las claves de datos y resultados (más largos primero)
+#: sufijos de unidad en las claves de datos y resultados (se prueba primero el más largo)
 _UNIDADES = {
-    "kg_m3": "kg/m^3", "kg_m2": "kg·m^2", "N_m": "N/m", "Pa_s": "Pa·s", "Pa_m": "Pa/m", "m_s2": "m/s^2",
-    "m_s": "m/s", "rad_s": "rad/s", "J_kg_K": "J/(kg·K)", "J_mol_K": "J/(mol·K)", "W_m2": "W/m^2",
-    "W_m_K": "W/(m·K)", "m2_s": "m^2/s", "V_m": "V/m", "C_m": "C/m", "C_m2": "C/m^2", "C_m3": "C/m^3",
-    "A_m": "A/m", "N_C": "N/C", "1_m": "1/m", "1_s": "1/s", "m2": "m^2", "m3": "m^3", "kg": "kg",
-    "Pa": "Pa", "Hz": "Hz", "rad": "rad", "deg": "°", "eV": "eV", "ohm": "Ω", "mol": "mol", "m": "m",
-    "s": "s", "J": "J", "K": "K", "N": "N", "C": "C", "V": "V", "A": "A", "W": "W", "T": "T", "F": "F",
-    "H": "H", "Wb": "Wb",
+    "kg_m3": "kg/m^3", "kg_m2": "kg·m^2", "kg_m": "kg/m", "kg_m_s": "kg·m/s", "kg_s": "kg/s",
+    "kg_mol": "kg/mol", "N_m": "N/m", "Pa_s": "Pa·s", "pa_s": "Pa·s", "Pa_m": "Pa/m", "m_s2": "m/s^2",
+    "m_s": "m/s", "rad_s": "rad/s", "rad_s2": "rad/s^2", "rad_m": "rad/m", "Np_m": "Np/m", "S_m": "S/m",
+    "J_kg": "J/kg", "J_kg_K": "J/(kg·K)", "J_kgK": "J/(kg·K)", "J_mol": "J/mol", "J_mol_K": "J/(mol·K)",
+    "J_K": "J/K", "JK": "J/K", "eV_K": "eV/K", "W_m2": "W/m^2", "W_m_K": "W/(m·K)", "W_mK": "W/(m·K)",
+    "W_m2K": "W/(m^2·K)", "WK": "W/K", "A_W": "A/W", "A_s": "A/s", "m2_s": "m^2/s", "m3_s": "m^3/s",
+    "m3_s2": "m^3/s^2", "m3_kg": "m^3/kg", "cm2_Vs": "cm^2/(V·s)", "mJ_cm2": "mJ/cm^2", "V_m": "V/m",
+    "C_m": "C/m", "C_m2": "C/m^2", "C_m3": "C/m^3", "A_m": "A/m", "A_m2": "A/m^2", "N_C": "N/C",
+    "J_m3": "J/m^3", "J_m2": "J/m^2", "T_por_A_m": "T·m/A", "db_km": "dB/km", "ps_nm_km": "ps/(nm·km)",
+    "g_ml": "g/mL", "deg_cm3_g_dm": "°·cm^3/(g·dm)", "1_m2": "1/m^2", "m1": "1/m", "m2": "m^2",
+    "m3": "m^3", "m4": "m^4", "kg": "kg", "Pa": "Pa", "pa": "Pa", "MPa": "MPa", "Hz": "Hz", "hz": "Hz",
+    "rad": "rad", "deg": "°", "eV": "eV", "ev": "eV", "MeV": "MeV", "ohm": "Ω", "Ohm": "Ω",
+    "mol": "mol", "nm": "nm", "um": "µm", "mm": "mm", "dm": "dm", "km": "km", "uF": "µF", "pF": "pF",
+    "uC": "µC", "dB": "dB", "dBm": "dBm", "m": "m", "s": "s", "J": "J", "K": "K", "N": "N", "C": "C",
+    "V": "V", "A": "A", "W": "W", "T": "T", "F": "F", "H": "H", "Wb": "Wb",
 }
+_ORDENADAS = sorted(_UNIDADES.items(), key=lambda par: -len(par[0]))
+#: claves cuyo final parece una unidad pero es parte del nombre (T_H es el foco caliente)
+_PARTE_DEL_NOMBRE = {
+    "T_A", "T_B", "T_C", "T_H", "C_A", "C_B", "R_T", "delta_T", "u_H", "paso_J", "parametro_V",
+    "modulo_A", "indice_estado_s", "numero_valores_J", "numero_cuantico_m", "factor_Fr_sobre_F",
+    "factor_increment_C",
+}
+#: claves cuya unidad no está escrita en el nombre
+_UNIDAD_PROPIA = {"M_mol": ("M", "kg/mol"), "beta_K": ("beta", "1/K")}
 _SUB = str.maketrans("0123456789+−", "₀₁₂₃₄₅₆₇₈₉₊₋")
 _SUB_LETRAS = {"a": "ₐ", "e": "ₑ", "h": "ₕ", "i": "ᵢ", "j": "ⱼ", "k": "ₖ", "l": "ₗ", "m": "ₘ", "n": "ₙ",
                "o": "ₒ", "p": "ₚ", "r": "ᵣ", "s": "ₛ", "t": "ₜ", "u": "ᵤ", "v": "ᵥ", "x": "ₓ"}
@@ -58,11 +75,32 @@ _DE_SUPER = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻", "0123456789+-")
 _SUPER = str.maketrans("0123456789+-", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻")
 
 
+def _segun_nombre(nombre: str, sufijo: str, unidad: str) -> str:
+    """El mismo final significa cosas distintas según la magnitud que nombra."""
+    if sufijo == "m3" and not nombre.startswith(("volumen", "V_")):
+        return "1/m^3"  # densidades de partículas: n_m3, Nd_m3
+    if sufijo == "kg_m2" and nombre.startswith("densidad"):
+        return "kg/m^2"
+    if sufijo == "C" and nombre.startswith("temperatura"):
+        return "°C"
+    return unidad
+
+
 def unidad_de_clave(clave: str) -> tuple[str, str]:
     """``("altura_canal_m") -> ("altura_canal", "m")``; sin sufijo reconocible, unidad vacía."""
-    for sufijo, unidad in _UNIDADES.items():
-        if clave.endswith("_" + sufijo) and len(clave) > len(sufijo) + 1:
+    if clave in _UNIDAD_PROPIA:
+        return _UNIDAD_PROPIA[clave]
+    if clave in _PARTE_DEL_NOMBRE:
+        return clave, ""
+    for empieza, sufijo, unidad in (("mu", "H_m", "H/m"), ("eps", "F_m", "F/m"),
+                                    ("momento_magnetico", "J_T", "J/T"),
+                                    ("divergencia", "1_s", "1/s"), ("numero_onda", "1_m", "1/m")):
+        if clave.startswith(empieza) and clave.endswith("_" + sufijo):
             return clave[: -len(sufijo) - 1], unidad
+    for sufijo, unidad in _ORDENADAS:
+        if clave.endswith("_" + sufijo) and len(clave) > len(sufijo) + 1:
+            nombre = clave[: -len(sufijo) - 1]
+            return nombre, _segun_nombre(nombre, sufijo, unidad)
     return clave, ""
 
 
@@ -112,7 +150,23 @@ def _latex_palabra(p: str) -> str:
     return "".join(t if t.startswith("\\") else rf"\mathrm{{{t}}}" for t in p.split("§") if t)
 
 
+_DERIVADA = re.compile(r"d(2?)([A-Za-z]+)_dt(2?)")
+
+
+def _derivada(nombre: str) -> tuple[str, int] | None:
+    """``d2r_dt2`` → (r, 2): se escribe con puntos encima."""
+    m = _DERIVADA.fullmatch(nombre)
+    if m is None or m[1] != m[3]:
+        return None
+    return m[2], 2 if m[1] else 1
+
+
 def latex(nombre: str, indice: str = "", abreviar: bool = True) -> str:
+    derivada = _derivada(nombre)
+    if derivada:
+        base, orden = derivada
+        punto = r"\ddot" if orden == 2 else r"\dot"
+        return punto + "{" + latex(base, indice, abreviar) + "}"
     cabeza, subs, prima = _partes(nombre, abreviar)
     inverso = cabeza.startswith("1/")
     cabeza = cabeza.removeprefix("1/")
@@ -127,11 +181,15 @@ def latex(nombre: str, indice: str = "", abreviar: bool = True) -> str:
 
 
 def texto(nombre: str, abreviar: bool = True) -> str:
+    derivada = _derivada(nombre)
+    if derivada:
+        base, orden = derivada
+        return texto(base, abreviar) + ("\u0308" if orden == 2 else "\u0307")
     cabeza, subs, prima = _partes(nombre, abreviar)
     salida, sueltos = cabeza + prima, []
     for s in subs:
         llano = s.translate(_SIN_TILDE)
-        if llano and not sueltos and all(c in _SUBINDICES for c in llano):
+        if llano and not sueltos and len(llano) <= 3 and all(c in _SUBINDICES for c in llano):
             salida += "".join(_SUBINDICES[c] for c in llano)
         else:
             sueltos.append(s)
@@ -167,10 +225,16 @@ def bonito(frase: str) -> str:
     frase = re.sub(r"(?:\^|\*\*)\(?(-?\d+)\)?(?![\d.])", lambda m: m[1].translate(_SUPER), frase)
     frase = re.sub(r"(?<=[\w)\]²³ ])\*(?=[\w(\[ α-ω])", "·", frase)
 
+    for escrito, leido in (("inf", "∞"), ("True", "sí"), ("False", "no"), ("None", "—"), ("degC", "°C")):
+        frase = re.sub(rf"(?<![\w.]){escrito}(?!\w)", leido, frase)
+
     def cambia(m: re.Match) -> str:
         palabra = m[1]
-        if re.fullmatch(r"[ms][23]", palabra):  # m2, s2: unidades, no subíndices
+        # m2 y s2 son potencias solo como unidad (tras un número, «/» o «·»); si no, masa 2
+        if re.fullmatch(r"[ms][23]", palabra) and re.search(r"(?:\d\s?|[/·])$", m.string[: m.start()]):
             return palabra[0] + palabra[1].translate(_SUPER)
+        if {"a", "de", "en", "por"} & set(palabra.split("_")[1:-1]):
+            return palabra.replace("_", " ")  # es una frase (eliptica_a_derechas), no un símbolo
         return texto(palabra, abreviar=False)
 
     return _IDENT.sub(cambia, frase)

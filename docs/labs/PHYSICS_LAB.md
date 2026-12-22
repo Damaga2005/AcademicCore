@@ -4180,3 +4180,24 @@ la mediana); `PHYSICS_TIEMPOS.md` se midió antes de este cambio.
 
 Valores y sellos de los ejemplos: idénticos. **Coste:** la suma del paso a paso de las 332 pasa de 542 a 750 ms
 (+38 %, +0,4 ms en la operación típica); `PHYSICS_TIEMPOS.md` es anterior a §9.413 y §9.414.
+
+### 9.415 Comprobación plegada y revisión en imagen del paso a paso (2026-12-22)
+
+- **Plegado.** La pantalla oculta los pasos «Comprobación: …» y ofrece la casilla «Ver comprobación (N)».
+  La traza y el informe los conservan.
+- **Revisión en imagen.** Se miraron las 332 operaciones en 39 láminas a tamaño reducido (maquetación y
+  símbolos; **no** se repasaron las cifras una a una).
+- **Corregido a raíz de la revisión:**
+  - unidades mal deducidas del nombre de la clave (J/kg salía como kg, kg/s y Pa·s como s, m⁻³ como m³,
+    `T_H`/`T_C` como henrios y culombios) y el guion de «sin unidad», que se leía como un menos;
+  - masas `m1`, `m2` escritas como potencias en el texto del motor;
+  - derivadas (`dr_dt`) con punto encima; `inf`, `None`, `True`/`False`, `-0`;
+  - subíndices Unicode largos en los títulos de paso;
+  - fórmulas más anchas que la pantalla: ahora se parten en varias líneas o se reducen (`render.js`, solo en
+    Física), y los registros largos de las tablas van con un elemento por línea.
+- **Comprobado** con `render.js` en Chromium a 760 px: 332 páginas, 0 errores de KaTeX, 0 páginas que se
+  salgan. Las 4.286 fórmulas compilan en `pdflatex`. Valores y veredictos de los 332 ejemplos, idénticos.
+  Tras los arreglos se volvieron a mirar en imagen 8 operaciones, no las 332.
+- **Queda:** 7 operaciones tienen una fórmula del motor reducida por debajo del 75 % (cuesta leerla). No se
+  ha probado dentro de la ventana de la app (QtWebEngine), y el ajuste de ancho no se recalcula si se
+  redimensiona el panel.

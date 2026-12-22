@@ -22,11 +22,21 @@ from academic_core.domain.circuits.physics.formulas import FORMULAS
 MAX_ELEMENTOS = 8
 
 
+#: marcas de «sin unidad» que no se escriben (un guion se leería como un signo menos)
+SIN_UNIDAD = ("", "—", "-", "1", "adimensional", "varias")
+
+
+#: a partir de aquí (en caracteres de LaTeX) una lista o un registro se escribe en varias líneas
+LARGO_DE_FILA = 160
+
+
 def corto(valor: Any) -> str:
     if isinstance(valor, bool):
         return "sí" if valor else "no"
     if isinstance(valor, float):
-        return f"{valor:.6g}"
+        if math.isinf(valor):
+            return "∞" if valor > 0 else "-∞"
+        return "0" if valor == 0 else f"{valor:.6g}"
     if isinstance(valor, complex):
         return f"{valor.real:.6g}{valor.imag:+.6g}j"
     if isinstance(valor, dict):
@@ -114,6 +124,8 @@ def _texto_latex(cadena: str) -> str:
 
 
 def _valor_latex(valor: Any, unidad: str, elementos: int = MAX_ELEMENTOS) -> str:
+    if valor is None:
+        return r"\text{—}"
     if isinstance(valor, str):
         return _texto_latex(valor)
     if isinstance(valor, bool):
@@ -127,9 +139,26 @@ def _valor_latex(valor: Any, unidad: str, elementos: int = MAX_ELEMENTOS) -> str
         cuerpo = r"\left[" + r",\ ".join(partes) + (r",\ \ldots" if len(valor) > elementos else "") + r"\right]"
     elif isinstance(valor, (int, float, complex)):
         cuerpo = re.sub(r"(-?[\d.]+)e([+-]?\d+)", lambda m: rf"{m[1]}\times 10^{{{int(m[2])}}}", corto(valor))
+        cuerpo = cuerpo.replace("∞", r"\infty ")
     else:
         return _texto_latex(str(valor))
-    return cuerpo + (rf"\,{simbolos.unidad_latex(unidad)}" if unidad not in ("", "—", "1") else "")
+    return cuerpo + (rf"\,{simbolos.unidad_latex(unidad)}" if unidad not in SIN_UNIDAD else "")
+
+
+def _valor_fila(valor: Any, unidad: str, elementos: int) -> str:
+    """Valor de una tabla: una lista o un registro largo va con un elemento por línea."""
+    escrito = _valor_latex(valor, unidad, elementos)
+    if len(escrito) <= LARGO_DE_FILA or not isinstance(valor, (dict, list, tuple)):
+        return escrito
+    if isinstance(valor, dict):
+        lineas = [rf"{_texto_latex(str(k))}{{:}}\,{_valor_fila(v, '', elementos)}"
+                  for k, v in list(valor.items())[:elementos]]
+    else:
+        lineas = [_valor_fila(v, "", elementos) for v in valor[:elementos]]
+    if len(valor) > elementos:
+        lineas.append(r"\ldots")
+    cola = rf"\,{simbolos.unidad_latex(unidad)}" if unidad not in SIN_UNIDAD else ""
+    return r"\begin{array}{l}" + r" \\ ".join(lineas) + r"\end{array}" + cola
 
 
 def _tabla(filas: list[tuple[str, Any, str]]) -> tuple[str, str]:
@@ -137,18 +166,19 @@ def _tabla(filas: list[tuple[str, Any, str]]) -> tuple[str, str]:
     pares = []
     for clave, valor, unidad in filas:
         nombre, sufijo = simbolos.unidad_de_clave(clave)
-        pares.append((clave, nombre if sufijo else clave, valor, unidad or sufijo))
+        escrita = unidad or sufijo
+        pares.append((clave, nombre if sufijo else clave, valor, "°C" if escrita == "degC" else escrita))
     largos = simbolos.sin_choques({n for _, n, _, _ in pares})
     plano = []
     for _, nombre, valor, unidad in pares:
         corto_ = nombre not in largos
         escrito = simbolos.bonito(corto(valor))
-        cola = f" {simbolos.bonito(unidad)}" if unidad not in ("", "—", "1") else ""
+        cola = f" {simbolos.bonito(unidad)}" if unidad not in SIN_UNIDAD else ""
         plano.append(f"{simbolos.texto(nombre, abreviar=corto_)} = {escrito}{cola}")
     # las listas se acortan si la fórmula no cabe en un paso; si ni así, queda solo el texto
     for elementos in (MAX_ELEMENTOS, 3, 1):
         tex = r"\begin{aligned}" + r" \\ ".join(
-            rf"{simbolos.latex(n, abreviar=n not in largos)} &= {_valor_latex(v, u, elementos)}"
+            rf"{simbolos.latex(n, abreviar=n not in largos)} &= {_valor_fila(v, u, elementos)}"
             for c, n, v, u in pares if not (c.startswith("exp_") and isinstance(v, str))) + r"\end{aligned}"
         if len(tex) <= MAX_FIELD:
             return tex, "; ".join(plano)

@@ -97,7 +97,8 @@ def _paso_html(paso, con_tex: bool, con_datos: bool = False) -> str:
     # el desarrollo de Física trae en la fórmula lo mismo que en el texto: se enseña una vez
     propio = bool(paso.latex) and paso.rule.startswith("fisica.guia.") and bool(paso.after)
     if paso.latex and con_tex:
-        filas.append(f"<div class='tex' data-tex=\"{_esc(paso.latex)}\"></div>")
+        ajusta = " data-ajusta" if con_datos else ""
+        filas.append(f"<div class='tex' data-tex=\"{_esc(paso.latex)}\"{ajusta}></div>")
         if paso.piece:
             filas.append(f"<p class='pieza'>trozo: {_esc(paso.piece)}</p>")
     else:

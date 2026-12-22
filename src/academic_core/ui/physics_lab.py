@@ -75,6 +75,10 @@ def paso_html(paso) -> str:
     return "".join(filas)
 #: texto del visor cuando aún no hay pasos
 SIN_PASOS_HTML = "<p>Selecciona una operación y calcula para ver el desarrollo paso a paso.</p>"
+def _es_de_comprobacion(paso: Any) -> bool:
+    return paso.rule == "fisica.guia.sustitucion" and paso.label.startswith("Comprobación: ")
+
+
 class VisorTrazaFisica(QWidget):
     """Panel de navegación secuencial e interactivo de pasos de resolución analítica.
     Fase 2 (tanda Física-A): el paso actual se muestra en ``LatexStepsView``. Con
@@ -82,10 +86,13 @@ class VisorTrazaFisica(QWidget):
     debajo, se mantienen los datos y resultados en texto (``con_datos``); sin marcar,
     o sin QtWebEngine, todo en texto. La vista web se crea con el primer paso.
     ``paso_html`` se conserva como función pública (HTML del paso sin fórmula).
+    Los cálculos que solo sirven para comprobar el resultado salen plegados; la casilla
+    «Ver comprobación» los muestra.
     """
     def __init__(self, parent=None):
         super().__init__(parent)
         self.pasos: list[Any] = []
+        self._todos: list[Any] = []
         self.lista = QListWidget()
         self.lista.setAccessibleName("Lista de pasos analíticos de física")
         self.detalle = LatexStepsView(perezosa=True, con_datos=True)
@@ -103,12 +110,17 @@ class VisorTrazaFisica(QWidget):
         self.btn_sig.setLayoutDirection(Qt.LayoutDirection.RightToLeft)  # el icono, detrás
         self.btn_reprod = button_icon(QPushButton("Reproducir"), "play")
         self.posicion = QLabel("Sin pasos")
+        self.comprobacion = QCheckBox("Ver &comprobación")
+        self.comprobacion.setAccessibleName("Mostrar los cálculos de la comprobación")
+        self.comprobacion.setVisible(False)
+        self.comprobacion.toggled.connect(lambda _si: self._rellenar(conservar=True))
         barra = QHBoxLayout()
         barra.addWidget(self.btn_ant)
         barra.addWidget(self.btn_sig)
         barra.addWidget(self.btn_reprod)
         barra.addWidget(self.posicion)
         barra.addStretch(1)
+        barra.addWidget(self.comprobacion)
         barra.addWidget(self.formulas)
         split = QSplitter(Qt.Orientation.Horizontal)
         split.addWidget(self.lista)
@@ -133,11 +145,23 @@ class VisorTrazaFisica(QWidget):
     def actualizar_traza(self, traza) -> None:
         self.timer.stop()
         self._boton_reproducir(False)
-        self.pasos = list(traza.steps) if traza else []
+        self._todos = list(traza.steps) if traza else []
+        plegables = sum(map(_es_de_comprobacion, self._todos))
+        self.comprobacion.setText(f"Ver &comprobación ({plegables})")
+        self.comprobacion.setVisible(plegables > 0)
+        self._rellenar()
+
+    def _rellenar(self, conservar: bool = False) -> None:
+        actual = None
+        if conservar and 0 <= self.lista.currentRow() < len(self.pasos):
+            actual = self.pasos[self.lista.currentRow()]
+        todo = self.comprobacion.isChecked()
+        self.pasos = [p for p in self._todos if todo or not _es_de_comprobacion(p)]
         self.lista.clear()
         for i, p in enumerate(self.pasos):
             self.lista.addItem(f"{i + 1}. {p.label}")
-        self.ir(0 if self.pasos else -1)
+        fila = next((i for i, p in enumerate(self.pasos) if p is actual), 0)
+        self.ir(fila if self.pasos else -1)
     def ir(self, i: int) -> None:
         if not self.pasos:
             self._mostrar(-1)

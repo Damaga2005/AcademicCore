@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from academic_core.domain.circuits.physics import sustituciones
+from academic_core.domain.circuits.physics import guia, simbolos_nombres, sustituciones
 from academic_core.domain.circuits.physics.calculadoras import OPERACIONES, calcular
 from academic_core.domain.circuits.physics.contrato import Trace, normalizar_entradas
 from academic_core.domain.circuits.physics.muestras import MUESTRAS
@@ -50,3 +50,43 @@ def test_las_sustituciones_no_ensenan_codigo_ni_nombres_internos(op):
             continue
         assert paso.before == "" and paso.latex, paso.label
         assert "_" not in paso.label and "_" not in paso.after, paso.label
+
+
+def test_la_pantalla_pliega_la_comprobacion(qtbot, monkeypatch):
+    monkeypatch.setenv("ACORE_NO_WEBENGINE", "1")
+    from academic_core.ui.physics_lab import VisorTrazaFisica
+
+    op = "integrar_aceleracion_1d"
+    traza = calcular({"operacion": op, "entrada": copy.deepcopy(MUESTRAS[op])}).desarrollo()
+    visor = VisorTrazaFisica()
+    qtbot.addWidget(visor)
+    visor.actualizar_traza(traza)
+    plegados = [p.label for p in visor.pasos]
+    assert not any(e.startswith("Comprobación: ") for e in plegados) and "Cálculo de a" in plegados
+    assert visor.lista.count() < len(traza.steps)
+    visor.comprobacion.setChecked(True)
+    assert visor.lista.count() == len(traza.steps)
+
+
+@pytest.mark.parametrize(("clave", "unidad"), [
+    ("calor_latente_J_kg", "J/kg"), ("m_caliente_kg_s", "kg/s"), ("viscosidad_dinamica_pa_s", "Pa·s"),
+    ("conductividad_S_m", "S/m"), ("Nd_m3", "1/m^3"), ("volumen_V1_m3", "m^3"), ("mu1_H_m", "H/m"),
+    ("altura_H_m", "m"), ("altura_1_m", "m"), ("B_T", "T"), ("temperatura_condensador_C", "°C"),
+    ("T_H", ""), ("T_C", ""), ("C_A", ""), ("R_T", ""), ("delta_T", ""),
+])
+def test_unidad_escrita_en_el_nombre_de_la_clave(clave, unidad):
+    assert simbolos_nombres.unidad_de_clave(clave)[1] == unidad
+
+
+def test_texto_del_motor_no_convierte_nombres_en_potencias():
+    assert simbolos_nombres.bonito("m1=2 kg, m2=3 kg; 9.8 m/s2") == "m₁=2 kg, m₂=3 kg; 9.8 m/s²"
+    assert simbolos_nombres.bonito("T=inf, valida=False") == "T=∞, valida=no"
+    assert simbolos_nombres.latex("d2r_dt2") == r"\ddot{r}"
+
+
+def test_registros_largos_en_varias_lineas_y_sin_unidades_falsas():
+    registro = {f"etapa_{i}": {"temperatura": 300.0 + i, "presion": 1e5} for i in range(4)}
+    tex = guia._tabla([("estados", registro, "varias"), ("factor", 0.5, "-")])[0]
+    assert r"\begin{array}" in tex
+    assert "varias" not in tex
+    assert r"\mathrm{-}" not in tex

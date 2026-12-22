@@ -19,12 +19,38 @@
     maxExpand: 500,
     output: "htmlAndMathml"
   };
+  // ancho real de lo tipografiado (en modo «display» la caja mide siempre lo que la página)
+  function ancho(el) {
+    var izquierda = el.getBoundingClientRect().left, derecha = izquierda;
+    var cajas = el.querySelectorAll(".katex-html .base");
+    for (var j = 0; j < cajas.length; j++) {
+      derecha = Math.max(derecha, cajas[j].getBoundingClientRect().right);
+    }
+    return derecha - izquierda;
+  }
+
+  // Solo donde se pide (data-ajusta): una fórmula más ancha que el paso se parte en los «=»,
+  // sumas y productos de primer nivel (KaTeX parte líneas en modo «inline»); lo que no tiene
+  // por dónde partirse (tablas, fracciones largas) se reduce, hasta un 55 %.
+  function ajusta(el, fuente) {
+    var hueco = el.clientWidth;
+    if (!hueco || ancho(el) <= hueco) return;
+    if (fuente.indexOf("\\begin{aligned}") !== 0) {
+      katex.render("\\displaystyle " + fuente, el,
+                   Object.assign({}, opciones, { displayMode: false }));
+      el.style.lineHeight = "2.6";
+    }
+    var medido = ancho(el);
+    if (medido > hueco) el.style.fontSize = Math.max(0.5, hueco / medido) + "em";
+  }
+
   var nodos = document.querySelectorAll(".tex");
   for (var i = 0; i < nodos.length; i++) {
     var el = nodos[i];
     var fuente = el.getAttribute("data-tex") || "";
     try {
       katex.render(fuente, el, opciones);
+      if (el.hasAttribute("data-ajusta")) ajusta(el, fuente);
       el.setAttribute("data-ok", "1");
       ok++;
     } catch (e) {
