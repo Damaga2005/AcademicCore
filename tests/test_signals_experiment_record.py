@@ -339,3 +339,9 @@ def test_tab_seeded_single_call_plots_carry_a_replayable_record():
         again = replay(type(record).from_json(record.to_json()))
         assert again.reproduced, (name, again.reasons)
     panel.deleteLater()
+
+
+def test_the_saved_record_has_one_stable_layout():
+    # Records are kept as files and inside CSV headers: the same record must give the same text.
+    text = dataclasses.replace(_rec(), note="señal").to_json()
+    assert text == json.dumps(json.loads(text), sort_keys=True, ensure_ascii=False, indent=1)
