@@ -64,7 +64,10 @@ class Iv:
 
     def __init__(self, lo, hi=None):
         lo = _frac(lo)
-        hi = lo if hi is None else _frac(hi)
+        if hi is None:  # a point needs no ordering check
+            self.lo = self.hi = lo
+            return
+        hi = _frac(hi)
         if lo > hi:
             raise IntervalError("empty interval")
         self.lo, self.hi = lo, hi
@@ -98,24 +101,36 @@ class Iv:
 
     def __add__(self, o):
         o = _iv(o)
-        return Iv(self.lo + o.lo, self.hi + o.hi)
+        return _mk(self.lo + o.lo, self.hi + o.hi)
 
     __radd__ = __add__
 
     def __sub__(self, o):
         o = _iv(o)
-        return Iv(self.lo - o.hi, self.hi - o.lo)
+        return _mk(self.lo - o.hi, self.hi - o.lo)
 
     def __rsub__(self, o):
         return _iv(o) - self
 
     def __neg__(self):
-        return Iv(-self.hi, -self.lo)
+        return _mk(-self.hi, -self.lo)
 
     def __mul__(self, o):
         o = _iv(o)
-        p = (self.lo * o.lo, self.lo * o.hi, self.hi * o.lo, self.hi * o.hi)
-        return Iv(min(p), max(p))
+        a, b, c, d = self.lo, self.hi, o.lo, o.hi
+        # by signs: the extreme products are known without computing and comparing all four
+        if a.numerator >= 0:
+            if c.numerator >= 0:
+                return _mk(a * c, b * d)
+            if d.numerator <= 0:
+                return _mk(b * c, a * d)
+        elif b.numerator <= 0:
+            if c.numerator >= 0:
+                return _mk(a * d, b * c)
+            if d.numerator <= 0:
+                return _mk(b * d, a * c)
+        p = (a * c, a * d, b * c, b * d)
+        return _mk(min(p), max(p))
 
     __rmul__ = __mul__
 
@@ -147,6 +162,13 @@ class Iv:
     def round_out(self, bits: int):
         """Outward rounding of both endpoints to ``bits`` significant bits (keeps sizes bounded)."""
         return Iv(_floor_rel(self.lo, bits), _ceil_rel(self.hi, bits))
+
+
+def _mk(lo: Fraction, hi: Fraction) -> Iv:
+    """Iv from endpoints that are already ordered Fractions (results of the operations above)."""
+    v = Iv.__new__(Iv)
+    v.lo, v.hi = lo, hi
+    return v
 
 
 def _iv(x) -> Iv:
