@@ -305,6 +305,24 @@ EJEMPLOS: tuple[tuple[str, str, str, dict[str, Any], tuple[str, ...], tuple[tupl
      {"modo": "particulas", "reactivos": ["kaon+"],
       "productos": ["pion+", "pion0"]}, (),
      (("conservacion_extraneza", 0.0, "sí/no"),), 1e-9),
+    # Problemas de final de capítulo con solución publicada (solo los impares). El calor específico
+    # del agua (4190) y su calor de vaporización (2256 kJ/kg) son las constantes de las tablas del libro.
+    ("OS89", "2:problema 4.45", "variacion_entropia_gas_ideal",
+     {"expansion_libre": False, "n": 1.0, "T1": 300.0, "V1": 1.0, "T2": 300.0, "V2": 0.2, "grados_libertad": 3},
+     ("grados_libertad",), (("delta_S_J_K", -13.0, "J/K"),), 4e-2),  # «a un quinto»; impreso con dos cifras
+    ("OS90", "2:problema 4.55", "cambio_fase_energia",
+     {"m_kg": 0.050, "cp_liquido_J_kgK": 4190.0, "T_inicial_K": 273.15, "T_fusion_K": 373.15,
+      "calor_latente_J_kg": 2256.0e3, "cp_vapor_J_kgK": 2010.0, "T_final_K": 373.15}, ("cp_vapor_J_kgK",),
+     (("delta_S_J_K", 370.0, "J/K"),), 1e-2),  # impreso con dos cifras
+    # 4.57: el agua solo se calienta: tramo «vapor» con calor latente nulo y el cp del agua líquida
+    ("OS91", "2:problema 4.57", "cambio_fase_energia",
+     {"m_kg": 0.200, "cp_liquido_J_kgK": 4190.0, "T_inicial_K": 273.15, "T_fusion_K": 273.15,
+      "calor_latente_J_kg": 0.0, "cp_vapor_J_kgK": 4190.0, "T_final_K": 353.15, "T_foco_K": 353.15},
+     ("cp_liquido_J_kgK",),
+     (("Q_total_J", 6.70e4, "J"), ("delta_S_J_K", 215.0, "J/K"), ("delta_S_foco_J_K", -190.0, "J/K"),
+      ("delta_S_universo_J_K", 25.0, "J/K")), 2e-2),
+    ("OS92", "2:problema 16.37", "corrent_desplacament_camp_induit_condensador",
+     {"area_m2": 0.200, "d_m": 0.0100, "dV_dt_V_s": 1.0e7}, (), (("Id_total_A", 1.77e-3, "A"),), 3e-3),
 )
 
 #: Ejemplos del libro que el motor no resuelve tal como se enuncian.

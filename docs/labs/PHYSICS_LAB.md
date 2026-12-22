@@ -4548,7 +4548,7 @@ Banco de respuestas: ninguna respuesta correcta de `physics_corrector_banco.py` 
 
 **Ampliaciones:** `ciclo_carnot` admite el rendimiento en lugar de T_H, y el trabajo o el calor por ciclo en lugar de los datos del gas; `cambio_fase_energia` da ΔS (y la del universo si se da el foco); la conservación en partículas incluye π⁰, antiprotón, kaones y la extrañeza.
 
-**Casos oficiales.** Diez ejemplos más de OpenStax (13 magnitudes): 262 de 262 coinciden en total. Cuatro ejemplos quedan declarados sin soporte (2:4.1, 2:4.9, 2:16.1 y 3:11.6). Siguen 231 de 332 operaciones sin ningún caso oficial.
+**Casos oficiales.** Diez ejemplos más de OpenStax (13 magnitudes): 262 de 262 coinciden en total. Cuatro ejemplos quedan declarados sin soporte (2:4.1, 2:4.9, 2:16.1 y 3:11.6). En una segunda tanda, cuatro problemas de final de capítulo con solución publicada (4.45, 4.55, 4.57 y 16.37; 7 magnitudes): 269 de 269 coinciden. Para el 16.37, `corrent_desplacament_camp_induit_condensador` admite área, separación y dV/dt en lugar de la corriente. Siguen 229 de 332 operaciones sin ningún caso oficial, y el área 9.12.4 (Partículas) no tiene ninguno.
 
 **Paso a paso** (`correccion_guiada.py`, botón «Paso a paso» del corrector). Lista los pasos del motor con su estado (bien, mal, arrastre, pendiente) y da una pista del siguiente en tres niveles: qué calcular, con qué fórmula y cuánto da. El orden de los pasos es el del motor; un desarrollo correcto por otro camino deja esos pasos como pendientes.
 

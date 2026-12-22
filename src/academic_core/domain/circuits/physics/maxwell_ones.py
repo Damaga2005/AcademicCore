@@ -34,8 +34,32 @@ EPSILON_0 = _cte("eps0")         # F / m (permitivitat del buit)
 C_LIGHT = _cte("c")               # m / s (velocitat exacta de la llum)
 
 
+def _desplazamiento_desde_tension(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Placas de área A separadas d con la tensión variando: I_d = ε0 A/d · dV/dt."""
+    area, d, ritmo = num(entrada, "area_m2"), num(entrada, "d_m"), num(entrada, "dV_dt_V_s")
+    if area <= 0 or d <= 0:
+        raise error("BAD_INPUT", "area_m2 y d_m deben ser positivos")
+    de_dt = ritmo / d
+    corriente = EPSILON_0 * area * de_dt
+    traza.add(
+        kind="metodo", rule="maxwell.corrent_desplacament.tension",
+        label="Corriente de desplazamiento a partir de la tensión",
+        before=f"A={area:g} m2, d={d:g} m, dV/dt={ritmo:g} V/s",
+        after=f"dE/dt={de_dt:.4e} V/(m*s), Id={corriente:.4e} A",
+        why="Campo uniforme E = V/d entre las placas e I_d = ε0 dΦ_E/dt.",
+    )
+    return {
+        "valores": {"Id_total_A": corriente, "dE_dt_V_m_s": de_dt},
+        "unidades": {"Id_total_A": "A", "dE_dt_V_m_s": "V/(m*s)"},
+        "sello": Seal(NUMERIC_ONLY, "ampere_maxwell.corrent_desplacament_tension", f"Id={corriente:.4e} A"),
+        "hipotesis": (("placas_paralelas_muy_proximas", "cumplida"),),
+    }
+
+
 def corrent_desplacament_camp_induit_condensador(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Corriente de desplazamiento de Maxwell y campo magnético inducido entre placas circulares (Tipler §30.1)."""
+    if entrada.get("I") is None and entrada.get("dV_dt_V_s") is not None:
+        return _desplazamiento_desde_tension(entrada, traza)
     R_placa = num(entrada, "R_placa")
     corrent_I = num(entrada, "I")
     r = num(entrada, "r")
