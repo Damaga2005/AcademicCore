@@ -97,4 +97,8 @@ CASOS: tuple[tuple[str, str, str, dict[str, Any], tuple[tuple[str, float, str, f
      {"mode": "serie", "l": 2.0, "R1": 0.3e-3, "R2": 0.2e-3, "sigma": 6.0e7, "I": 1.0},
      (("j1_A_m2", 3.5e6, "A/m²", 2e-2), ("j2_A_m2", 8.0e6, "A/m²", 1e-2),
       ("E1_V_m", 5.9e-2, "V/m", 1e-2), ("E2_V_m", 0.13, "V/m", 3e-2)), "2 cifras"),
+    ("U18", "UPC Electromagnetismo Aplicado y Fotónica, final 10/01/2024, problema 2b",
+     "calculadora_medis_amb_perdues_general",
+     {"modo": "conduccion_equivalente", "c": 3.0e8, "frecuencia_hz": 1.2e9, "n": 1.5, "tan_delta": 0.2},
+     (("conductividad_equivalente_S_m", 0.030, "S/m", 1e-2),), "solución manuscrita: «≈30 mS/m»"),
 )
