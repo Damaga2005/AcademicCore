@@ -44,3 +44,31 @@ def test_masa_variable_con_caudal_distinto_por_tramo_es_tsiolkovsky():
               fuerzas_externas_N=[0, 0, 0], velocidad_escape_relativa_m_s=2000, velocidad_inicial_m_s=0)
     assert r.ok
     assert r.valores["velocidad_final_m_s"] == pytest.approx(2000 * math.log(2), rel=1e-6)
+
+
+@pytest.mark.parametrize("op, cambios", [
+    ("trabajo_circulacion_poligonal", {"a": 0}),
+    ("colision_dos_cuerpos_1d", {"m1": -1}),
+    ("energia_solido_rodante", {"R": 0}),
+    ("pendulo_vertical_huygens", {"theta0_grados": 150}),
+])
+def test_energia_y_colisiones_rechazan_datos_sin_sentido(op, cambios):
+    with pytest.raises(Exception) as fallo:
+        _calc(op, **cambios)
+    assert type(fallo.value).__name__ == "ValidationError"
+
+
+@pytest.mark.parametrize("energia, retornos", [(0.0, 1), (0.5, 1), (2.0, 0), (-0.5, 2)])
+def test_pozo_racional_cuenta_los_retornos_segun_la_energia(energia, retornos):
+    r = _calc("analisis_pozo_potencial_1d", E=energia)
+    assert len(r.valores["puntos_retorno"]) == retornos
+    assert r.ok
+
+
+def test_periodo_con_retornos_sobre_muestras_usa_la_pendiente_interior():
+    import math
+
+    # pozo lineal a trozos U=|x| (E=1, masa 2): T = 4·sqrt(2E m)/F = 8 s; fuera del pozo la pendiente es otra
+    r = _calc("periodo_oscilacion_cuadratura", masa_kg=2.0, energia_J=1.0,
+              muestras_potencial=[[-2, 10], [-1, 1], [0, 0], [1, 1], [2, 10]])
+    assert r.valores["periodo_s"] == pytest.approx(8.0, rel=2e-3)

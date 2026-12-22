@@ -18,7 +18,11 @@ COMPROBACIONES = {**comprobaciones_campos.CAMPOS, **comprobaciones_ondas.ONDAS,
                   **comprobaciones_restantes.RESTANTES}
 
 #: métodos que declaraban VERIFIED y para los que no hay segundo camino escrito
-SIN_SEGUNDO_CAMINO = frozenset({"perdues.radar_pulsat"})
+SIN_SEGUNDO_CAMINO = frozenset({
+    "perdues.radar_pulsat",
+    "ferromagnetisme.nucli_ferro",
+    "superconductor.diamagnetisme_perfecte",
+})
 
 
 def revisar(sello: Seal, entrada: dict[str, Any], valores: dict[str, Any]) -> Seal:
