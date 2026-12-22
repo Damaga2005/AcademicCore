@@ -45,6 +45,7 @@ import ast
 import functools
 import importlib
 import io
+import random
 import re
 import sys
 import tokenize
@@ -422,7 +423,7 @@ FUERA_DE_ALCANCE = (
 
 LIMITES = (
     "DELEGA se comprueba en tres niveles. (1) Estático: el nombre alcanza un motor canónico por AST transitivo. "
-    "(2) Dinámico: un ejemplo por nombre (DELEGACION_DINAMICA) ejecuta, bajo sys.setprofile y con las cachés "
+    "(2) Dinámico: un ejemplo por nombre (DELEGACION_DINAMICA) y hasta cinco variantes sembradas que perturban sus números ejecutan, bajo sys.setprofile y con las cachés "
     "vaciadas, las funciones canónicas declaradas. Prueba que esa entrada pasa por el motor, no que toda entrada "
     "lo haga ni que el resultado salga sólo del motor. (3) Las llamadas math/cmath/numpy del cuerpo y de sus "
     "auxiliares privados (transitivos, del mismo módulo) necesitan una entrada de ARITMETICA_LOCAL con motivo, "
@@ -661,10 +662,40 @@ def _vaciar_caches() -> None:
                     limpiar()
 
 
-def traza(q: str) -> tuple:
-    """(funciones canónicas ejecutadas, error) al evaluar el ejemplo de ``q`` bajo ``sys.setprofile``."""
-    if q in _TRAZAS:
-        return _TRAZAS[q]
+#: variantes generadas por nombre (además del ejemplo escrito a mano)
+N_VARIANTES = 5
+
+
+class _Perturba(ast.NodeTransformer):
+    """Multiplica cada literal float o complejo no nulo por un factor de [0.9, 1.1]."""
+
+    def __init__(self, rnd):
+        self.rnd = rnd
+
+    def visit_Constant(self, node):
+        v = node.value
+        if isinstance(v, (float, complex)) and v:
+            return ast.copy_location(ast.Constant(v * self.rnd.uniform(0.9, 1.1)), node)
+        return node
+
+
+def variantes(q: str) -> list:
+    """Ejemplos perturbados y sembrados del ejemplo de ``q`` (vacío si no tiene números que perturbar)."""
+    base = DELEGACION_DINAMICA[q][0]
+    out = []
+    for k in range(N_VARIANTES):
+        arbol = _Perturba(random.Random(f"{q}:{k}")).visit(ast.parse(base, mode="eval"))
+        texto = ast.unparse(arbol)
+        if texto != ast.unparse(ast.parse(base, mode="eval")):
+            out.append(texto)
+    return out
+
+
+def traza(q: str, expresion: str | None = None) -> tuple:
+    """(funciones canónicas ejecutadas, error) al evaluar un ejemplo de ``q`` bajo ``sys.setprofile``."""
+    clave = (q, expresion)
+    if clave in _TRAZAS:
+        return _TRAZAS[clave]
     if str(RAIZ / "src") not in sys.path:
         sys.path.insert(0, str(RAIZ / "src"))
     ns = {a: importlib.import_module(f"academic_core.domain.signals.{m}") for a, m in _ALIAS.items()}
@@ -679,7 +710,7 @@ def traza(q: str) -> tuple:
     _vaciar_caches()
     sys.setprofile(perfil)
     try:
-        eval(DELEGACION_DINAMICA[q][0], ns)  # noqa: S307 - expresión fija de la tabla
+        eval(expresion or DELEGACION_DINAMICA[q][0], ns)  # noqa: S307 - expresión fija o su perturbación
     except Exception as exc:  # noqa: BLE001 - se informa como problema
         error = f"{type(exc).__name__}: {exc}"
     finally:
@@ -690,8 +721,8 @@ def traza(q: str) -> tuple:
         for base, prefijo in bases:
             if ruta.startswith(base):
                 vistas.add(f"{prefijo}{ruta[len(base):]}:{co.co_name}")
-    _TRAZAS[q] = (frozenset(vistas), error)
-    return _TRAZAS[q]
+    _TRAZAS[clave] = (frozenset(vistas), error)
+    return _TRAZAS[clave]
 
 
 def delegacion_dinamica() -> dict:
@@ -700,8 +731,14 @@ def delegacion_dinamica() -> dict:
     for q in descubrir():
         if INVENTARIO.get(q, ("",))[0] != "DELEGA" or q not in DELEGACION_DINAMICA:
             continue
-        vistas, error = traza(q)
-        res[q] = (sorted(set(DELEGACION_DINAMICA[q][1]) - vistas), error)
+        faltan: set = set()
+        error = ""
+        for expresion in [None, *variantes(q)]:
+            vistas, fallo = traza(q, expresion)
+            faltan |= set(DELEGACION_DINAMICA[q][1]) - vistas
+            if fallo and not error:
+                error = fallo if expresion is None else f"{fallo} [variante {expresion[:80]}]"
+        res[q] = (sorted(faltan), error)
     return res
 
 
