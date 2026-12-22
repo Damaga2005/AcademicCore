@@ -127,7 +127,7 @@ def transformacio_camps_coordenades_curvilinies(entrada: dict[str, Any], traza: 
         raise error("BAD_INPUT", f"Sistema de destino no soportado: {desti}")
 
     diff_norm = abs(norm_orig - norm_dest)
-    sello = Seal(VERIFIED if diff_norm < 1e-6 else DISCREPANT, "vector.norm_invariance", f"diff_norm={diff_norm:.2e}")
+    sello = Seal(VERIFIED if diff_norm <= 1e-9 * norm_orig else DISCREPANT, "vector.norm_invariance", f"diff_norm={diff_norm:.2e}")
     traza.add(
         kind="metodo",
         rule="coordenades.transformacio_ortonormal",
@@ -189,8 +189,8 @@ def descomposicio_vectorial_i_projeccio(entrada: dict[str, Any], traza: Trace) -
     rec_vx, rec_vy, rec_vz = px + qx, py + qy, pz + qz
     diff_sum = math.sqrt((rec_vx - vx)**2 + (rec_vy - vy)**2 + (rec_vz - vz)**2)
 
-    es_ortogonal = abs(dot_pq) < 1e-9
-    es_reconstruible = diff_sum < 1e-9
+    es_ortogonal = abs(dot_pq) <= 1e-9 * (vx**2 + vy**2 + vz**2)
+    es_reconstruible = diff_sum <= 1e-9 * math.sqrt(vx**2 + vy**2 + vz**2)
     sello = Seal(VERIFIED if (es_ortogonal and es_reconstruible) else DISCREPANT, "vector.gram_schmidt_projeccio", f"p.q={dot_pq:.2e}")
 
     traza.add(
@@ -238,6 +238,8 @@ def ona_pulsada_parametres_i_fwhm(entrada: dict[str, Any], traza: Trace) -> dict
     area = opcional("area_m2")           # m^2 (o diametre_mm)
     diametro_mm = opcional("diametre_mm")
     n = num(entrada, "n")                 # índice de refracción
+    if n <= 0:
+        raise error("BAD_INPUT", "el índice n debe ser positivo")
 
     if area <= 0 and diametro_mm > 0:
         r_m = (diametro_mm * 1e-3) / 2.0
@@ -392,7 +394,7 @@ def lamina_corrent_emissio_ones_hertz(entrada: dict[str, Any], traza: Trace) -> 
     z_ch3 = num(entrada, "z_sensor3_m")
     area_sensor_m2 = num(entrada, "area_sensor_m2")     # 2mm x 2mm
 
-    if costat_m <= 0 or r_gen <= 0:
+    if costat_m <= 0 or r_gen <= 0 or area_sensor_m2 <= 0:
         raise error("BAD_INPUT", "Dimensiones y resistencia deben ser positivas")
 
     # Corriente de pico inyectada y densidad superficial K_f = I / L
@@ -420,13 +422,15 @@ def lamina_corrent_emissio_ones_hertz(entrada: dict[str, Any], traza: Trace) -> 
 
     # Voltajes en bornes de resistencias de 50 Ohm conectadas a sensores de corriente magnética:
     # V_sensor = R_s * I_s = R_s * H(z, t)
-    v_sensor_pic_ch2 = r_gen * h_pic_0
-    v_sensor_pic_ch3 = r_gen * h_pic_0
+    # corriente recogida = H · ancho del sensor (cuadrado): sin el ancho, R·H no son voltios
+    ancho_sensor = math.sqrt(area_sensor_m2)
+    v_sensor_pic_ch2 = r_gen * h_pic_0 * ancho_sensor
+    v_sensor_pic_ch3 = r_gen * h_pic_0 * ancho_sensor
 
     # Segundo camino de verificación: Condición de contorno de Ampère exacta
     # z_hat x (H(0+) - H(0-)) = 2 * H_pic * (z_hat x y_hat) = -2 * H_pic x_hat == K_f
     diff_ampere = abs(2.0 * h_pic_0 - k_pic)
-    sello = Seal(VERIFIED if diff_ampere < 1e-9 else DISCREPANT, "hertz_sheet.ampere_boundary_condition", f"K_f=2*H={2.0*h_pic_0:.3f} A/m")
+    sello = Seal(VERIFIED if diff_ampere <= 1e-9 * abs(k_pic) else DISCREPANT, "hertz_sheet.ampere_boundary_condition", f"K_f=2*H={2.0*h_pic_0:.3f} A/m")
     traza.add(
         kind="metodo",
         rule="condicions_contorn.lamina_corrent",
@@ -465,7 +469,7 @@ def lamina_corrent_emissio_ones_hertz(entrada: dict[str, Any], traza: Trace) -> 
             "potencia_promig_sensor_W": "W",
         },
         "sello": sello,
-        "hipotesis": (("aproximacion_lamina_infinita_en_eje_central", "cumplida"),),
+        "hipotesis": (("aproximacion_lamina_infinita_en_eje_central", "cumplida"), ("sensor_cuadrado_de_lado_raiz_del_area", "asumida"),),
     }
 
 
@@ -495,6 +499,8 @@ def radar_pulsat_abast_atenuacio_i_ambiguitat(entrada: dict[str, Any], traza: Tr
         raise error("BAD_INPUT", "Atenuación, umbral y campo deben ser positivos")
 
     c_val = num(entrada, "c_m_s")
+    if n <= 0 or c_val <= 0 or t_fwhm_s <= 0 or area_rx_m2 <= 0 or rho_target <= 0:
+        raise error("BAD_INPUT", "n, c, duración, área y reflectancia deben ser positivos")
     v_prop = c_val / n
     eta = ETA_0 / n
     fwhm_en_camp = bool(req(entrada, "fwhm_en_camp"))
@@ -574,6 +580,8 @@ def escalfament_termic_pols_electromagnetic(entrada: dict[str, Any], traza: Trac
     fraccio_absorbida = num(entrada, "fraccio_absorbida") # 15% pérdidas = 85% absorbido
     c_e_aigua = num(entrada, "calor_especific_J_kg_K")  # 4184 J / (kg K)
     densitat_aigua = 1000.0                                          # kg / m^3
+    if min(radi_cilindre_m, altura_h_m, delta_t_k, alpha_espacial_m1, c_e_aigua) <= 0 or not 0 < fraccio_absorbida <= 1:
+        raise error("BAD_INPUT", "dimensiones, salto térmico, alpha y c_e positivos; fracción absorbida en (0, 1]")
 
     volum_m3 = math.pi * (radi_cilindre_m**2) * altura_h_m
     massa_kg = densitat_aigua * volum_m3
@@ -672,7 +680,11 @@ def triangulacio_radar_directe_i_reflexio_terra(entrada: dict[str, Any], traza: 
     numerador = c_dt - h_torre_m * ((1.0 / s2) + (1.0 / s1))
     den = (1.0 / s2) - (1.0 / s1)
 
+    if den == 0:
+        raise error("PHYSICAL_LIMIT", "con theta2 - 90° = theta1 los dos rayos son paralelos: no hay corte")
     h_a = numerador / den
+    if h_a <= h_torre_m:
+        raise error("PHYSICAL_LIMIT", f"la solución (H_A = {h_a:.3g} m) no está por encima de la torre")
     l_a = (h_a - h_torre_m) / math.tan(ang1_rad)
 
     # Segundo camino de verificación: recalcular c * Delta_T a partir de H_A y comprobar
@@ -686,7 +698,7 @@ def triangulacio_radar_directe_i_reflexio_terra(entrada: dict[str, Any], traza: 
         kind="metodo",
         rule="radar.triangulacio_multipath",
         label="Triangulación por multicamino directo y reflejado en el suelo",
-        before=f"H_T={h_torre_m} m, Delta_T={dt_retard_s*1e9:.1f} ns, ang1=45°, ang2=60°",
+        before=f"H_T={h_torre_m} m, Delta_T={dt_retard_s*1e9:.1f} ns, ang1={theta1_deg}°, ang2={theta2_deg - 90.0}°",
         after=f"H_A={h_a:.3f} m, L_A={l_a:.3f} m, L_dir={l_directe:.2f} m, L_ref={l_reflectit:.2f} m",
         why="Inversión analítica de las trayectorias de Fermat para eco reflejado en el plano conductor del suelo.",
     )

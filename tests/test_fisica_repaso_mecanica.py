@@ -158,3 +158,22 @@ def test_varilla_parada_no_falla():
 def test_stokes_con_rotacional_dependiente_de_z():
     r = _calc("operadors_diferencials_maxwell", camp=["0", "x*(1+z)", "0"], a=1.0, c=1.0)
     assert r.ok and r.valores["stokes_verificat"] is True
+
+
+def test_semiconductor_a_muy_baja_temperatura_no_divide_por_cero():
+    r = _calc("calculadora_semiconductors_fermi_i_dopatge", temperatura_k=4.0, bandgap_ev=1.12, nc_efectivo_m3=2.8e25,
+              nv_efectivo_m3=1.04e25, nd_donantes_m3=1e22, na_aceptores_m3=0.0, mu_n_movilidad=0.14, mu_p_movilidad=0.045)
+    assert r.ok and r.valores["delta_ef_respecto_ei_ev"] == pytest.approx(0.56, abs=0.01)
+
+
+def test_polarizacion_circular_fuera_del_eje_z():
+    r = calcular({"operacion": "calculadora_ona_plana_general", "entrada": {
+        "c": 3e8, "frecuencia": 1e9, "mu_r": 1.0, "n": 1.0, "direccion_k": "+x",
+        "campo_E": {"Ex": 0.0, "Ey": 1.0, "Ez": [0.0, -1.0]}}})
+    assert r.ok and r.valores["tipo_polarizacion"].startswith("circular")
+
+
+def test_multicapa_de_tres_dielectricos_verificada():
+    r = _calc("condensador_multicapa_dielectrics", A=0.01, V=5000.0,
+              capes=[{"d": 1e-3, "eps_r": 2}, {"d": 1e-3, "eps_r": 4}, {"d": 1e-3, "eps_r": 8}])
+    assert r.ok and sum(r.valores["sigma_b_interfases_C_m2"]) != 0

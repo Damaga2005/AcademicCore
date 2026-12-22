@@ -110,14 +110,16 @@ def condensador_multicapa_dielectrics(entrada: dict[str, Any], traza: Trace) -> 
     # Placa derecha: +P_last
     sigma_b_final = polaritzacions[-1]
 
-    suma_sigma_b = sigma_b_0 + sigma_b_interfase + sigma_b_final
+    sigma_b_interfases = [polaritzacions[i] - polaritzacions[i + 1] for i in range(len(polaritzacions) - 1)]
+    suma_sigma_b = sigma_b_0 + sum(sigma_b_interfases) + sigma_b_final
     energia = 0.5 * q_lliure * delta_v
     energia_camino2 = 0.5 * capacitat * delta_v**2
 
     diferencia_v = abs(delta_v - delta_v_camino2)
     diferencia_u = abs(energia - energia_camino2)
     sello = Seal(
-        VERIFIED if (diferencia_v < 1e-9 and diferencia_u < 1e-9 and abs(suma_sigma_b) < 1e-9) else DISCREPANT,
+        VERIFIED if (diferencia_v <= 1e-9 * abs(delta_v) and diferencia_u <= 1e-9 * abs(energia)
+                     and abs(suma_sigma_b) <= 1e-9 * abs(densitat_lliure)) else DISCREPANT,
         "condensador.multicapa.dielectrics.gauss",
         f"disc_v={diferencia_v:.2e}, disc_u={diferencia_u:.2e}, sum_sig_b={suma_sigma_b:.2e}",
     )
@@ -164,6 +166,7 @@ def condensador_multicapa_dielectrics(entrada: dict[str, Any], traza: Trace) -> 
             "polaritzacions_P_C_m2": polaritzacions,
             "sigma_b_inicial_C_m2": sigma_b_0,
             "sigma_b_interfase_C_m2": sigma_b_interfase,
+            "sigma_b_interfases_C_m2": sigma_b_interfases,
             "sigma_b_final_C_m2": sigma_b_final,
             "energia_J": energia,
         },
@@ -222,7 +225,7 @@ def escorca_dielectrica_carrega_puntual(entrada: dict[str, Any], traza: Trace) -
 
     diferencia_v = abs(delta_v_diel - delta_v_camino2)
     sello = Seal(
-        VERIFIED if (diferencia_v < 1e-9 and abs(q_b_total) < 1e-15) else DISCREPANT,
+        VERIFIED if (diferencia_v <= 1e-9 * abs(delta_v_diel) and abs(q_b_total) <= 1e-12 * abs(q)) else DISCREPANT,
         "escorca.dielectrica.gauss.polaritzacio",
         f"disc_v={diferencia_v:.2e}, q_b_tot={q_b_total:.2e}",
     )
@@ -313,9 +316,9 @@ def condensador_amb_placa_conductora_intermitja(entrada: dict[str, Any], traza: 
     c_x = (EPSILON_0 * lado / d) * (lado + (t / (d - t)) * x_pen)
     fuerza_x = 0.5 * (v0**2) * (EPSILON_0 * lado * t) / (d * (d - t))
 
-    if modo not in ("desconnectat", "desconectado", "aillat", "connectat", "connectado", "bateria"):
+    if modo not in ("desconnectat", "desconectado", "aillat", "connectat", "connectado", "conectado", "bateria"):
         raise error("BAD_INPUT", f"mode «{modo}» no soportado (desconnectat, connectat)")
-    if modo == "desconnectat" or modo in ("desconectado", "aillat"):
+    if modo in ("desconnectat", "desconectado", "aillat"):
         # Q = Q0 constante
         q_final = q0
         v_final = q0 / c_tot
@@ -324,8 +327,8 @@ def condensador_amb_placa_conductora_intermitja(entrada: dict[str, Any], traza: 
         delta_u = u_final - u_inicial
         # Camino 2: delta_u = - 1/2 Q0 V0 (t/d)
         delta_u_camino2 = -0.5 * q0 * v0 * (t / d)
-        sello = Seal(VERIFIED if abs(delta_u - delta_u_camino2) < 1e-9 else DISCREPANT, "placa.conductora.aillat", f"U_fin={u_final:.4e}")
-    elif modo in ("connectat", "connectado", "bateria"):
+        sello = Seal(VERIFIED if abs(delta_u - delta_u_camino2) <= 1e-9 * abs(delta_u_camino2) else DISCREPANT, "placa.conductora.aillat", f"U_fin={u_final:.4e}")
+    elif modo in ("connectat", "connectado", "conectado", "bateria"):
         # V = V0 constante
         v_final = v0
         q_final = c_tot * v0
@@ -334,7 +337,7 @@ def condensador_amb_placa_conductora_intermitja(entrada: dict[str, Any], traza: 
         delta_u = u_final - u_inicial
         w_font = (q_final - q0) * v0
         w_mec = w_font - delta_u
-        sello = Seal(VERIFIED if abs(w_mec - delta_u) < 1e-9 else DISCREPANT, "placa.conductora.connectat", f"U_fin={u_final:.4e}")
+        sello = Seal(VERIFIED if abs(w_mec - delta_u) <= 1e-9 * abs(delta_u) else DISCREPANT, "placa.conductora.connectat", f"U_fin={u_final:.4e}")
 
     traza.add(
         kind="metodo",
@@ -342,13 +345,16 @@ def condensador_amb_placa_conductora_intermitja(entrada: dict[str, Any], traza: 
         latex=LF.sistema(
             LF.ec("C_{0}", r"\frac{«e0»·«L»^{2}}{«d»}", {"e0": _E0, "L": ("L", lado), "d": ("d", d)}, c0, "F"),
             LF.ec("C", r"\frac{«e0»·«L»^{2}}{«d» - «t»}", {"e0": _E0, "L": ("L", lado), "d": ("d", d), "t": ("t", t)}, c_tot, "F"),
-            LF.ec("V", r"\frac{«Q0»}{«C»}", {"Q0": ("Q_{0}", q0), "C": ("C", c_tot)}, v_final, "V") if modo == "desconnectat"
+            LF.ec("V", r"\frac{«Q0»}{«C»}", {"Q0": ("Q_{0}", q0), "C": ("C", c_tot)}, v_final, "V") if modo in ("desconnectat", "desconectado", "aillat")
             else LF.ec("Q", "«C»·«V0»", {"C": ("C", c_tot), "V0": ("V_{0}", v0)}, q_final, "C")),
         label=f"Placa conductora en condensador ({modo})",
         before=f"C0={c0:.3e} F, V0={v0} V, Q0={q0:.3e} C, t={t} m",
         after=f"C={c_tot:.3e} F (x{factor_c:.2f}), V_fin={v_final:.2f} V, Q_fin={q_final:.3e} C",
         why="Reducción del espesor efectivo de aire d' = d - t y aumento de capacidad.",
     )
+
+    if modo in ("desconnectat", "desconectado", "aillat"):
+        fuerza_x *= (q0 / c_x / v0) ** 2 if v0 != 0 else 0.0  # aislado: la tensión con penetración x es Q0/C(x)
 
     # Gráfica de C(x)
     xs_p: list[float] = []
@@ -410,7 +416,7 @@ def conductor_bimetal_lic_coaxial_paral_lel(entrada: dict[str, Any], traza: Trac
         sigma2 = num(entrada, "sigma2")  # Cu
         delta_v = num(entrada, "Delta_V")
 
-        if l_cable <= 0 or r1 <= 0 or gruix <= 0 or delta_v <= 0:
+        if l_cable <= 0 or r1 <= 0 or gruix <= 0 or delta_v <= 0 or sigma1 <= 0 or sigma2 <= 0:
             raise error("BAD_INPUT", "Parámetros geométricos y tensión deben ser > 0")
 
         area1 = math.pi * r1**2
@@ -430,7 +436,7 @@ def conductor_bimetal_lic_coaxial_paral_lel(entrada: dict[str, Any], traza: Trac
         r_eq_camino2 = (r1_val * r2_val) / (r1_val + r2_val)
 
         diferencia_r = abs(r_eq - r_eq_camino2)
-        sello = Seal(VERIFIED if diferencia_r < 1e-6 else DISCREPANT, "bimetal_lic.paral_lel", f"Req={r_eq:.4f}")
+        sello = Seal(VERIFIED if diferencia_r <= 1e-9 * r_eq else DISCREPANT, "bimetal_lic.paral_lel", f"Req={r_eq:.4f}")
 
         traza.add(
             kind="metodo",
@@ -478,6 +484,8 @@ def conductor_bimetal_lic_coaxial_paral_lel(entrada: dict[str, Any], traza: Trac
         sigma = num(entrada, "sigma")
         corrent = num(entrada, "I")
 
+        if l_tram <= 0 or r1 <= 0 or r2 <= 0 or sigma <= 0:
+            raise error("BAD_INPUT", "longitud, radios y conductividad deben ser > 0")
         a1 = math.pi * r1**2
         a2 = math.pi * r2**2
         j1 = corrent / a1
@@ -570,7 +578,7 @@ def cable_coaxial_energia_magnetica_densitat(entrada: dict[str, Any], traza: Tra
     l_camino2_per_l = (MU_0 / (2.0 * math.pi)) * ((0.25 if tipo_interior == "massis" else 0.0) + math.log(b / a))
     diferencia_l = abs(autoinduccio_per_l - l_camino2_per_l)
 
-    sello = Seal(VERIFIED if diferencia_l < 1e-12 else DISCREPANT, "cable.coaxial.energia.autoinduccio", f"L'={autoinduccio_per_l:.4e} H/m")
+    sello = Seal(VERIFIED if diferencia_l <= 1e-9 * l_camino2_per_l else DISCREPANT, "cable.coaxial.energia.autoinduccio", f"L'={autoinduccio_per_l:.4e} H/m")
 
     traza.add(
         kind="metodo",
@@ -664,7 +672,7 @@ def cable_coaxial_poynting_dissipacio(entrada: dict[str, Any], traza: Trace) -> 
     potencia_joule = i_val**2 * r_tub
 
     diferencia_p = abs(potencia_poynting - potencia_joule)
-    sello = Seal(VERIFIED if diferencia_p < 1e-9 else DISCREPANT, "tub.coaxial.poynting.joule", f"P={potencia_poynting:.4e} W")
+    sello = Seal(VERIFIED if diferencia_p <= 1e-9 * potencia_joule else DISCREPANT, "tub.coaxial.poynting.joule", f"P={potencia_poynting:.4e} W")
 
     traza.add(
         kind="metodo",
@@ -745,7 +753,7 @@ def cilindre_corrent_azimutal_faraday_poynting(entrada: dict[str, Any], traza: T
     derivada_energia_magnetica = math.pi * MU_0 * (a_coef**2) * (r_val**2) * l_val * t_val
 
     diferencia_p = abs(potencia_poynting_in - derivada_energia_magnetica)
-    sello = Seal(VERIFIED if diferencia_p < 1e-12 else DISCREPANT, "azimutal.faraday.poynting.balanc", f"dUm/dt={derivada_energia_magnetica:.4e}")
+    sello = Seal(VERIFIED if diferencia_p <= 1e-9 * derivada_energia_magnetica else DISCREPANT, "azimutal.faraday.poynting.balanc", f"dUm/dt={derivada_energia_magnetica:.4e}")
 
     traza.add(
         kind="metodo",

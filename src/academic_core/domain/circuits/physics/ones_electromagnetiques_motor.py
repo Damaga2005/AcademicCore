@@ -60,6 +60,8 @@ def calculadora_ona_plana_general(entrada: dict[str, Any], traza: Trace) -> dict
     else:
         n = math.sqrt(num(entrada, "epsilon_r") * mu_r)
 
+    if c_light <= 0 or n <= 0 or (f_dada and frecuencia <= 0):
+        raise error("BAD_INPUT", "c, n y la frecuencia deben ser positivas")
     v_fase = c_light / n
     if f_dada:
         omega = 2.0 * math.pi * frecuencia
@@ -157,6 +159,8 @@ def calculadora_ona_plana_general(entrada: dict[str, Any], traza: Trace) -> dict
         raise error("BAD_INPUT", f"despejar_componente_E no soportado: {despejar_componente_E}")
 
     # Si se pide despejar una componente por transversalidad k · E = 0
+    if despejar_componente_E and abs(u_k[("Ex", "Ey", "Ez").index(despejar_componente_E)]) <= 1e-12:
+        raise error("BAD_INPUT", f"{despejar_componente_E} no se puede despejar: k no tiene componente en ese eje")
     if despejar_componente_E == "Ex":
         if abs(u_k[0]) > 1e-12:
             Ex = -(u_k[1] * Ey + u_k[2] * Ez) / u_k[0]
@@ -237,7 +241,8 @@ def calculadora_ona_plana_general(entrada: dict[str, Any], traza: Trace) -> dict
     # Transversalidad de Maxwell: k · E == 0 y k · H == 0
     k_dot_E = k_in[0] * Ex + k_in[1] * Ey + k_in[2] * Ez
     k_dot_H = k_in[0] * Hx + k_in[1] * Hy + k_in[2] * Hz
-    transversal_ok = (abs(k_dot_E) < 1e-6) and (abs(k_dot_H) < 1e-6)
+    norma_campo_E = math.sqrt(norma_E_sq)
+    transversal_ok = (abs(k_dot_E) <= 1e-6 * k_mod * norma_campo_E) and (abs(k_dot_H) <= 1e-6 * k_mod * norma_campo_E / eta)
 
     # Integración de Flujo a través de una superficie dada
     flujo_potencia_W = 0.0
@@ -254,22 +259,24 @@ def calculadora_ona_plana_general(entrada: dict[str, Any], traza: Trace) -> dict
         flujo_potencia_W = dot_Pav_n * area
 
     # Clasificación del estado de polarización
-    # Proyección en plano transversal con ejes principales
-    ax = abs(Ex)
-    ay = abs(Ey)
-    delta_phi = cmath.phase(Ey) - cmath.phase(Ex) if (ax > 0 and ay > 0) else 0.0
-    delta_phi_norm = (delta_phi + math.pi) % (2.0 * math.pi) - math.pi
-
-    if abs(ax) < 1e-7 or abs(ay) < 1e-7 or math.isclose(abs(delta_phi_norm), 0.0, abs_tol=1e-3) or math.isclose(abs(delta_phi_norm), math.pi, abs_tol=1e-3):
+    # E = a + j·b (vectores reales): lineal si a × b = 0; circular si E·E = |a|² − |b|² + 2j a·b = 0.
+    # Vale para cualquier dirección de k (antes solo se miraban Ex y Ey, es decir, k = z).
+    a_re = (Ex.real, Ey.real, Ez.real)
+    b_im = (Ex.imag, Ey.imag, Ez.imag)
+    b_x_a = (b_im[1] * a_re[2] - b_im[2] * a_re[1], b_im[2] * a_re[0] - b_im[0] * a_re[2],
+             b_im[0] * a_re[1] - b_im[1] * a_re[0])
+    giro = math.sqrt(sum(c * c for c in b_x_a))
+    if giro <= 5e-4 * norma_E_sq:
         tipo_polarizacion = "lineal"
-    elif math.isclose(ax, ay, rel_tol=1e-2) and math.isclose(abs(delta_phi_norm), math.pi / 2.0, rel_tol=1e-2):
-        tipo_polarizacion = "circular_dextrogira" if delta_phi_norm > 0 else "circular_levogira"
+    elif abs(Ex * Ex + Ey * Ey + Ez * Ez) <= 1e-2 * norma_E_sq:
+        sentido = sum(c * u for c, u in zip(b_x_a, u_k))
+        tipo_polarizacion = "circular_dextrogira" if sentido < 0 else "circular_levogira"
     else:
         tipo_polarizacion = "eliptica"
 
     # (antes, con P y sin dirección se daba por verificado sin comprobar: la dirección era +z inventada)
     verificado = (
-        math.isclose(Pav_modulo_a, Pav_modulo_b, rel_tol=1e-4, abs_tol=1e-7)
+        math.isclose(Pav_modulo_a, Pav_modulo_b, rel_tol=1e-4)
         and transversal_ok
     )
     sello = Seal(VERIFIED if verificado else DISCREPANT, "ona_plana.maxwell_3d", f"Pav={Pav_modulo_a:.4e} W/m2")
@@ -330,6 +337,8 @@ def calculadora_polsos_electromagnetics(entrada: dict[str, Any], traza: Trace) -
                           "rectangular", "rect"):
         raise error("BAD_INPUT", f"envolvente no soportada: {envolvente}")
     n = num(entrada, "n")
+    if c_light <= 0 or n <= 0:
+        raise error("BAD_INPUT", "c y n deben ser positivos")
     v = c_light / n
     eta = ETA_0 / n
 
@@ -484,7 +493,7 @@ def calculadora_polsos_electromagnetics(entrada: dict[str, Any], traza: Trace) -
         area_antena = num(entrada, "area_antena_rx_m2")
         # Energía interceptada inicial
         u_tx_captable = Up * (area_antena / area_haz)
-        if alpha > 0 and u_tx_captable > u_min:
+        if alpha > 0 and u_min > 0 and u_tx_captable * rho_target > u_min:
             alcance_maximo_L = (1.0 / (4.0 * alpha)) * math.log((u_tx_captable * rho_target) / u_min)
             tiempo_vuelo_ida_vuelta = 2.0 * alcance_maximo_L / v
             if tiempo_vuelo_ida_vuelta > 0:
@@ -492,7 +501,7 @@ def calculadora_polsos_electromagnetics(entrada: dict[str, Any], traza: Trace) -
 
     camino_a = Up
     camino_b = P_pk * duracion_efectiva
-    verificado = math.isclose(camino_a, camino_b, rel_tol=1e-4, abs_tol=1e-7)
+    verificado = math.isclose(camino_a, camino_b, rel_tol=1e-4)
     sello = Seal(VERIFIED if verificado else DISCREPANT, "pulsos.metrologia_temporal", f"Up={Up:.4e} J")
 
     traza.add(
@@ -538,7 +547,7 @@ def calculadora_polsos_electromagnetics(entrada: dict[str, Any], traza: Trace) -
             "incremento_termico_K": "K",
         },
         "sello": sello,
-        "hipotesis": (("envolvente_temporal_homogenea", "cumplida"),),
+        "hipotesis": (("envolvente_temporal_homogenea", "cumplida"), ("fwhm_referida_a_la_amplitud_del_campo", "asumida"),),
     }
 
 
@@ -660,6 +669,14 @@ def calculadora_sensors_triangulacio_multicami(entrada: dict[str, Any], traza: T
             retardos_relativos.append(T_i1)
 
         sello = Seal(VERIFIED, "sensors.retards_ona_plana", f"retardo_max={max(retardos_relativos):.4e} s")
+        traza.add(
+            kind="metodo",
+            rule="sensors.retards_ona_plana",
+            label="Retardos de una onda plana en una matriz de sensores",
+            before=f"u={u_p}, v={v:.4g} m/s, sensores={sensores}",
+            after="; ".join(f"T{i + 1}1 = (r{i + 1} - r1)·u / v = {t:.4e} s" for i, t in enumerate(retardos_relativos)),
+            why="El frente de onda plano llega a cada sensor con un retardo proporcional a su proyección sobre u.",
+        )
         return {
             "valores": {
                 "u_p": u_p,
@@ -761,7 +778,15 @@ def calculadora_camps_curvilinis_i_vectors(entrada: dict[str, Any], traza: Trace
         q = [vi - pi for vi, pi in zip(v, p)]
 
         dot_pq = sum(pi * qi for pi, qi in zip(p, q))
-        verificado = math.isclose(dot_pq, 0.0, abs_tol=1e-8)
+        verificado = abs(dot_pq) <= 1e-9 * sum(vi**2 for vi in v)
+        traza.add(
+            kind="metodo",
+            rule="vector.gram_schmidt",
+            label="Descomposición ortogonal de un vector",
+            before=f"v={v}, u={u}",
+            after=f"p = (v·u/|u|²)·u = {factor_proy:.6g}·u = {p}; q = v - p = {q}; p·q = {dot_pq:.2e}",
+            why="Proyección ortogonal y residuo perpendicular.",
+        )
 
         sello = Seal(VERIFIED if verificado else DISCREPANT, "vector.gram_schmidt", f"p_dot_q={dot_pq:.2e}")
         return {
@@ -856,7 +881,7 @@ def calculadora_camps_curvilinis_i_vectors(entrada: dict[str, Any], traza: Trace
             raise error("BAD_INPUT", f"Destino no soportado: {desti}")
 
         diff_norm = abs(norm_orig - norm_dest)
-        verificado = diff_norm < 1e-6
+        verificado = diff_norm <= 1e-9 * norm_orig
         sello = Seal(VERIFIED if verificado else DISCREPANT, "vector.invariancia_norma", f"diff={diff_norm:.2e}")
 
         traza.add(
