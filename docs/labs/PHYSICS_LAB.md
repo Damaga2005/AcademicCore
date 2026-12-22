@@ -4431,7 +4431,7 @@ Valores y sellos de los ejemplos: idénticos. **Coste:** la suma del paso a paso
   importaciones, nombres visibles y anotaciones: el fichero pasa de 29,6 s a unos 14 s. Con un módulo con
   cuatro infracciones inyectadas, antes y después fallan igual.
 
-# 9.434 Validación externa: exámenes UPC resueltos y más ejemplos de OpenStax
+# 9.434 Validación externa: exámenes universitarios resueltos y más ejemplos de OpenStax
 
 Matriz ejecutable: **249 casos en alcance, 249 coinciden, 0 difieren** (antes 114): 83 UPC/EAFO, 5 de MIT, 27 de Saskatchewan, 1 de la LMU, 2 de la NTNU, 13 de Dispositivos Electrónicos UPC y 112 de OpenStax oficiales,
 2 analíticos, 4 experimentales. Operaciones con caso oficial: **99 de 332** (233 sin él; 230 sin ningún caso externo).
@@ -4447,7 +4447,8 @@ Matriz ejecutable: **249 casos en alcance, 249 coinciden, 0 difieren** (antes 11
 - MIT 3.091SC (`validacion_examenes_mit.py`, M01–M02): fracción de vacantes en cobre. Para no derivar la entropía en el
   test, `vacantes_concentracion` admite ahora el prefactor A del enunciado.
 - MIT 10.302 (M03): aguja con punta aislada; `aleta_e_intercambiador_cruzado` admite ahora `diametro_m`,
-  `punta: adiabatica` y devuelve `T_extremo_K`.
+  `punta_adiabatica: true` y devuelve `T_extremo_K`.
+- MIT 3.091SC (M04): longitud de difusión; `difusion_arrhenius` admite `D_m2_s` dado en lugar de `D0_m2_s` y `Q_J_mol`.
 - University of Saskatchewan PHYS 117.3 (`validacion_examenes_usask.py`, S01–S14, respuestas oficiales de 2015, 2016, 2019 y 2021):
   empuje, continuidad, Venturi, Poiseuille, niveles sonoros, bloque contra muelle, tubo cerrado, desintegración y lente. Motor ampliado: cuerpo por
   masa (densidad o pesada sumergida), caudal másico, radios, Venturi y longitud por Poiseuille; fuente puntual solo con
@@ -4455,11 +4456,14 @@ Matriz ejecutable: **249 casos en alcance, 249 coinciden, 0 difieren** (antes 11
   `fluido_ideal`, `horizontal`, `seccion_uniforme` o `solo_diferencia`.
 - LMU München PN1 WS 2018/19 (`validacion_examenes_lmu.py`, L01): despegue vertical; `leyes_newton` admite `gravedad_m_s2`.
 - NTNU Taiwán, final dic. 2025 (`validacion_examenes_ntnu.py`, N01): `rotacion_radio_variable`; la masa es relleno declarado.
-- UPC Dispositivos Electrónicos (`validacion_examenes_dispositivos.py`, D01–D10): `ni` (y εr en la unión PN) como datos del enunciado.
+- UPC Dispositivos Electrónicos (`validacion_examenes_dispositivos.py`, D01–D10): cuestiones de fundamentos, un examen final de 2020, un ejercicio de unión PN y una
+  entrega resuelta. `calculadora_semiconductors_fermi_i_dopatge` admite `ni_m3` (sin Eg, Nc ni Nv) y
+  `sin_transporte` (sin movilidades); `union_pn_canonica` admite `ni_m3` y `eps_r` en lugar de `material_id`. En D09 los
+  índices h, k, l son relleno declarado.
 - Cambio del comparador: `cantidad` admite índices de vector (`r_CM.1`).
 - Descartados a propósito porque el test habría tenido que derivar un dato: generador (ω a partir de un cuarto de vuelta),
   sonido (rms a partir de la amplitud), Bernoulli (velocidades a partir del caudal), equilibrio térmico (capacidades m·c).
 
 **No demostrado:** cada caso valida solo las magnitudes listadas. La búsqueda **no** ha recorrido todas las universidades ni
-todos los cursos: copias locales de exámenes UPC (parte), OpenStax vols. 1–3 (parte), cuatro cursos del MIT y una parte de
-los exámenes de Saskatchewan. De Europa fuera de la UPC solo se han abierto la LMU, Halle y TUM. En Asia: NTNU (Taiwán); el examen de ingreso de Kioto (2026) publica intenciones y respuestas simbólicas; la tarea resuelta de Chonnam (Corea) no incluye enunciados; en China solo se localizaron plataformas de documentos de terceros.
+todos los cursos: copias locales de exámenes y material resuelto de UPC (parte), OpenStax vols. 1–3 (parte), algunos cursos de MIT OCW
+(con casos solo de 3.091SC y 10.302) y una parte de los exámenes de Saskatchewan. De Europa fuera de la UPC solo se han abierto la LMU, Halle y TUM. En Asia: NTNU (Taiwán); el examen de ingreso de Kioto (2026) publica intenciones y respuestas simbólicas; la tarea resuelta de Chonnam (Corea) no incluye enunciados; en China solo se localizaron plataformas de documentos de terceros.
