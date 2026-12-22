@@ -1459,12 +1459,19 @@ ROTACION_NO_FIABLE = {
     "ZnS": "B_e = 0,0038372 cm-1 implicaría un enlace Zn-S de unos 14 Å",
 }
 
+#: D_e de la fuente unas 1e7 veces mayor que la relación de Kratzer 4*B_e^3/omega_e^2:
+#: no puede ser la distorsión centrífuga; la conversión la trata como ausente (0.0)
+DISTORSION_NO_FIABLE = ("GeF", "KCl")
+
 
 def entrada_diatomica_orden_superior(formula: str, incluir_rotacion: bool = True) -> dict:
     """Entrada para el motor desde cualquier especie de DIATOMICAS (clave normalizada)."""
     if incluir_rotacion and formula in ROTACION_NO_FIABLE:
         raise ValueError(f"{formula}: {ROTACION_NO_FIABLE[formula]}; use incluir_rotacion=False")
-    return _entrada_desde(DIATOMICAS[formula], incluir_rotacion=incluir_rotacion)
+    cm = DIATOMICAS[formula]
+    if formula in DISTORSION_NO_FIABLE:
+        cm = {**cm, "D_e_cm1": None}
+    return _entrada_desde(cm, incluir_rotacion=incluir_rotacion)
 
 
 def formulas_disponibles() -> list[str]:

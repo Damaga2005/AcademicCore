@@ -917,19 +917,24 @@ def propiedades_sobrecalentado_agua(entrada: dict[str, Any], traza: Trace) -> di
         detalle_sello = f"h_bilinear_Pprimero={h_alt:.6g} kJ/kg frente a h={props['h_kJ_kg']:.6g} kJ/kg"
     except (KeyError, ValueError, StopIteration):
         pass
+    t_sat = props["Tsat_C"]  # None por encima de la rejilla de saturacion
+    texto_tsat = "sin rejilla" if t_sat is None else f"{t_sat:.6g} C"
     traza.add(
         kind="metodo", rule="termodinamica.sobrecalentado_iapws",
         label="Vapor sobrecalentado (IAPWS-IF97, bilinear declarada)",
-        before=f"P={p_pres:g} MPa, T={t_c:g} C (Tsat={props['Tsat_C']:.6g} C)",
+        before=f"P={p_pres:g} MPa, T={t_c:g} C (Tsat={texto_tsat})",
         after=f"h={props['h_kJ_kg']:.6g} kJ/kg, s={props['s_kJ_kgK']:.6g} kJ/kgK",
         why="Rejilla de sobrecalentado IAPWS-IF97 con interpolacion bilineal declarada; segundo camino: orden P-T de la bilinear.",
     )
+    de_saturacion = {} if t_sat is None else {
+        "temperatura_saturacion_C": t_sat,
+        "sobrecalentamiento_K": props["T_C"] - t_sat,
+    }
     return {
         "valores": {
             "presion_MPa": props["P_MPa"],
             "T_C": props["T_C"],
-            "temperatura_saturacion_C": props["Tsat_C"],
-            "sobrecalentamiento_K": props["T_C"] - props["Tsat_C"],
+            **de_saturacion,
             "interpolado": props["interpolado"],
             "volumen_m3_kg": props["v_m3_kg"],
             "entalpia_kJ_kg": props["h_kJ_kg"],
@@ -938,8 +943,7 @@ def propiedades_sobrecalentado_agua(entrada: dict[str, Any], traza: Trace) -> di
         "unidades": {
             "presion_MPa": "MPa",
             "T_C": "degC",
-            "temperatura_saturacion_C": "degC",
-            "sobrecalentamiento_K": "K",
+            **{k: ("degC" if k == "temperatura_saturacion_C" else "K") for k in de_saturacion},
             "interpolado": "1",
             "volumen_m3_kg": "m^3/kg",
             "entalpia_kJ_kg": "kJ/kg",

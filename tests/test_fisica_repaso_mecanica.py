@@ -433,3 +433,38 @@ def test_rotacion_de_zns_de_la_fuente_no_se_usa():
     with pytest.raises(ValueError, match="ZnS"):
         ds.entrada_diatomica_orden_superior("ZnS")
     assert ds.entrada_diatomica_orden_superior("ZnS", incluir_rotacion=False)["constante_rotacional_Hz"] == 0.0
+
+
+def test_distorsion_centrifuga_coherente_con_kratzer():
+    from academic_core.domain.circuits.physics import datos_espectroscopicos as de
+
+    for formula in de.formulas_disponibles():
+        if formula in de.ROTACION_NO_FIABLE:
+            continue
+        d = de.entrada_diatomica_orden_superior(formula)
+        D = d["constante_distorsion_centrifuga_Hz"]
+        if D:
+            B, w = d["constante_rotacional_Hz"], d["frecuencia_vibracion_Hz"]
+            assert 0.5 < D / (4 * B**3 / w**2) < 2, formula
+
+
+def test_sobrecalentado_a_20_MPa_alcanzable():
+    from academic_core.domain.circuits.physics import datos_vapor as v
+
+    exacto = v.propiedades_sobrecalentado(20.0, 500.0)
+    assert exacto
+    assert v.propiedades_sobrecalentado(17.5, 450.0)
+    for P, T in ((20.0, 380.0), (17.5, 360.0)):
+        try:
+            v.propiedades_sobrecalentado(P, T)
+        except ValueError:
+            continue
+        raise AssertionError((P, T))
+
+
+def test_operacion_sobrecalentado_sin_tsat_sobre_la_rejilla():
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+
+    r = calcular({"operacion": "propiedades_sobrecalentado_agua", "entrada": {"presion_MPa": 20.0, "temperatura_C": 500.0}})
+    assert r.ok, r
+    assert "temperatura_saturacion_C" not in r.valores
