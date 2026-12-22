@@ -23,6 +23,7 @@ byte stuffing after 0xFF, 1-bit padding before markers.
 
 from __future__ import annotations
 
+import math
 import struct
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Sequence, Tuple
@@ -82,6 +83,9 @@ DC_LUMINANCE_CODES = huffman_codes(DC_LUMINANCE_BITS, DC_LUMINANCE_VALUES)
 AC_LUMINANCE_CODES = huffman_codes(AC_LUMINANCE_BITS, AC_LUMINANCE_VALUES)
 
 
+_isfinite = math.isfinite
+
+
 def round_half_away(x: float) -> int:
     """Nearest integer, ties away from zero (T.81 eq. A-3 practice, IJG library).
 
@@ -90,7 +94,8 @@ def round_half_away(x: float) -> int:
     exactly 8 and quantizes 8/16 to 1).  ``x`` is therefore snapped to 9
     decimals first, so residue below 1e-9 cannot flip a tie.
     """
-    require_finite("round_half_away", locals())
+    if x.__class__ is not float or not _isfinite(x):  # the common case needs no guard
+        require_finite("round_half_away", locals())
     x = round(float(x), 9)
     return int(x + 0.5) if x >= 0 else -int(-x + 0.5)
 

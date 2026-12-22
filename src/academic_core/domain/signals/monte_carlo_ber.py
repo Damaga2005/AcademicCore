@@ -5,6 +5,7 @@ from statistics import NormalDist
 import random
 from dataclasses import dataclass
 from typing import Optional, Tuple
+from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.advanced_constellations import (
     AdvancedConstellationPoint,
@@ -51,6 +52,36 @@ def wilson_score_interval(errors: int, total_trials: int, confidence: float = 0.
     low = 0.0 if errors <= 0 else max(0.0, center - margin)
     high = 1.0 if errors >= total_trials else min(1.0, center + margin)
     return low, high
+
+
+def _nearest_indices(received, points) -> list:
+    """Búsqueda euclídea exacta: índice del primer punto a distancia mínima (0 si ninguno queda por debajo
+    de 1e12, incluidas las muestras desbordadas). Con NumPy, las mismas operaciones por bloques."""
+    if backend.has_numpy:
+        import numpy as np
+
+        rx = np.array(received, dtype=float)
+        cand = np.array(points, dtype=float)
+        out: list = []
+        with np.errstate(all="ignore"):
+            for start in range(0, len(rx), 4096):
+                block = rx[start:start + 4096]
+                di = block[:, 0:1] - cand[:, 0]
+                dq = block[:, 1:2] - cand[:, 1]
+                dist_sq = di * di + dq * dq
+                out += np.where(dist_sq < 1e12, dist_sq, np.inf).argmin(axis=1).tolist()
+        return out
+    out = []
+    for rx_i, rx_q in received:
+        best_idx, min_dist_sq = 0, 1e12
+        for cand_idx, (cand_i, cand_q) in enumerate(points):
+            di = rx_i - cand_i
+            dq = rx_q - cand_q
+            dist_sq = di * di + dq * dq
+            if dist_sq < min_dist_sq:
+                min_dist_sq, best_idx = dist_sq, cand_idx
+        out.append(best_idx)
+    return out
 
 
 def simulate_monte_carlo_ber(
@@ -168,20 +199,7 @@ def simulate_monte_carlo_ber(
     use_gray = (mapping == MappingScheme.GRAY)
 
     points = [(cand_pt.i, cand_pt.q) for cand_pt in const_pts]
-    for true_idx, (rx_i, rx_q) in zip(tx_indices, rx_coords):
-        # Encontrar punto de constelación más cercano
-        best_idx = 0
-        min_dist_sq = 1e12
-
-        # Búsqueda euclídea exacta
-        for cand_idx, (cand_i, cand_q) in enumerate(points):
-            di = rx_i - cand_i
-            dq = rx_q - cand_q
-            dist_sq = di * di + dq * dq
-            if dist_sq < min_dist_sq:
-                min_dist_sq = dist_sq
-                best_idx = cand_idx
-
+    for true_idx, best_idx in zip(tx_indices, _nearest_indices(rx_coords, points)):
         if best_idx != true_idx:
             sym_errors += 1
             # Contar diferencias de bits

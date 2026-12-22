@@ -67,7 +67,8 @@ def idct_ii(X: Sequence[float]) -> List[float]:
     n = len(X)
     if n == 0:
         raise SignalsError(SignalsStatus.EMPTY, "La secuencia no puede estar vacia")
-    weighted = [(1.0 / math.sqrt(2.0) if k == 0 else 1.0) * float(X[k]) for k in range(n)]
+    weighted = [float(X[k]) for k in range(n)]
+    weighted[0] = 1.0 / math.sqrt(2.0) * weighted[0]
     scale = math.sqrt(2.0 / n)
     # plain left-to-right summation: sum() would compensate and change bits
     return [scale * reduce(add, map(mul, weighted, column), 0.0) for column in zip(*_dct_table(n))]

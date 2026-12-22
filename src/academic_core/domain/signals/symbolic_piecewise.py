@@ -39,7 +39,10 @@ from academic_core.domain.signals.symbolic_core import sympy_module
 
 def _ratio(value, scale):
     sp = sympy_module()
-    q = sp.nsimplify(sp.simplify(sp.sympify(value) / scale))
+    ratio = sp.sympify(value) / scale
+    if isinstance(ratio, sp.Rational):  # already what simplify/nsimplify would return
+        return ratio
+    q = sp.nsimplify(sp.simplify(ratio))
     if not q.is_Rational:
         raise SignalsError(SignalsStatus.INVALID,
                            f"{value} is not a rational multiple of the scale {scale}")
@@ -50,6 +53,12 @@ def _surely_nonzero(sp, e, t) -> bool:
     """True only when the expanded ``e`` is a non-zero polynomial in ``t`` with rational coefficients;
     anything else is left to ``simplify``."""
     return (e != 0 and all(a == t or a.is_Rational for a in e.atoms()) and bool(e.is_polynomial(t)))
+
+
+def _polynomial_integral(sp, p, t, a, b):
+    """Exact integral over [a, b] of a polynomial with rational coefficients, rational limits: the
+    antiderivative term by term (the same rational number ``integrate`` returns, without its machinery)."""
+    return sum((c * (b ** (k + 1) - a ** (k + 1)) / (k + 1) for (k,), c in sp.Poly(p, t).terms()), sp.Integer(0))
 
 
 class PiecewiseSignal:
@@ -158,8 +167,12 @@ class PiecewiseSignal:
         sp = sympy_module()
         S = self.scale
         total = sp.Integer(0)
+        exact = bool(S.is_Rational) if isinstance(S, sp.Basic) else isinstance(S, int)
         for lo, hi, p in self.pieces:
-            total += sp.integrate(p, (self.t, lo * S, hi * S))
+            if exact and _surely_nonzero(sp, p, self.t):
+                total += _polynomial_integral(sp, p, self.t, lo * S, hi * S)
+            else:
+                total += sp.integrate(p, (self.t, lo * S, hi * S))
         return sp.simplify(total)
 
     def energy(self):

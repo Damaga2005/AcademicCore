@@ -198,8 +198,9 @@ class FrequencyEstimate:
 
 def _sinusoid_sse(x: Sequence[float], F: float) -> Tuple[float, float, float]:
     n = len(x)
-    c = [math.cos(2.0 * math.pi * F * k) for k in range(n)]
-    s = [math.sin(2.0 * math.pi * F * k) for k in range(n)]
+    angles = list(map((2.0 * math.pi * F).__mul__, range(n)))  # 2*pi*F*k, left to right
+    c = list(map(math.cos, angles))
+    s = list(map(math.sin, angles))
     # c and s are floats already: plain products, c.s once (same sums as _dot)
     xf = list(map(float, x))
     cs = sum(map(mul, c, s))
