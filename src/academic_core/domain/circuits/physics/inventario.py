@@ -1093,6 +1093,7 @@ _SIMBOLOS_PRESENTACION_Y_SELLOS = {
     "comprobaciones_restantes": "newton propagacion propagacion_potencia",
     "formulas": "EntradaFormula nombre_legible catalogo bloques areas filtrar",
     "sustituciones": "pasos",
+    "simbolos_nombres": "latex texto bonito sin_choques unidad_de_clave unidad_latex",
     "evaluacion_expresiones": "evaluar",
     "unidades_declaradas": "unidad_por_nombre completar",
     "modos_inversos": "vuelo_vertical paso_por_altura fusion_por_conduccion deriva_desde_material autoinduccion_desde_fem empuje_por_intensidad longitud_onda_desde_franja rendija_desde_minimo numero_cuantico_caja_1d",

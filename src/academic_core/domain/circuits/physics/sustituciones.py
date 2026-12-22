@@ -15,8 +15,11 @@ import math
 import sys
 import threading
 from collections import Counter
+from contextvars import ContextVar
 from functools import lru_cache
 from typing import Any, Callable
+
+from academic_core.domain.circuits.physics import simbolos_nombres as simbolos
 
 #: pasos intermedios como mucho por resultado
 MAX_PASOS = 40
@@ -32,7 +35,7 @@ _CERROJO = threading.Lock()
 
 _CARPETA = __file__.replace("\\", "/").rsplit("/", 1)[0] + "/"
 _SIN_OBSERVAR = ("contrato", "unidades", "constantes", "comprobaciones", "guia", "formulas",
-                 "sustituciones", "latex", "bloques", "inventario", "muestras", "graficas")
+                 "sustituciones", "simbolos", "latex", "bloques", "inventario", "muestras", "graficas")
 
 _GRIEGAS = {
     "alpha": r"\alpha", "alfa": r"\alpha", "beta": r"\beta", "gamma": r"\gamma", "delta": r"\Delta",
@@ -70,22 +73,38 @@ def _numero(x: Any, cifras: int = 6) -> str:
     return rf"\left({texto}\right)" if x < 0 else texto
 
 
-def _simbolo(nombre: str) -> str:
-    base, *resto = [p for p in nombre.split("_") if p] or [nombre]
-    cifras = ""
-    while base and base[-1].isdigit():
-        base, cifras = base[:-1], base[-1] + cifras
-    if cifras:
-        resto = [cifras, *resto]
-    if base.startswith("delta") and len(base) > 5:
-        cabeza = r"\Delta " + _simbolo(base[5:])
-    elif base in _GRIEGAS:
-        cabeza = _GRIEGAS[base]
-    elif len(base) <= 1:
-        cabeza = base or "x"
-    else:
-        cabeza = rf"\mathrm{{{base}}}"
-    return cabeza + (rf"_{{\mathrm{{{','.join(resto)}}}}}" if resto else "")
+#: nombres de la operación en curso que no se abrevian porque chocarían (ver ``simbolos_nombres``)
+_LARGOS: ContextVar[frozenset[str]] = ContextVar("nombres_sin_abreviar", default=frozenset())
+
+
+def _simbolo(nombre: str, indice: str = "") -> str:
+    return simbolos.latex(nombre, indice, abreviar=nombre not in _LARGOS.get())
+
+
+def _indice_latex(nodo: ast.AST) -> str:
+    if isinstance(nodo, ast.Constant) and nodo.value == -1:
+        return r"\mathrm{fin}"
+    if isinstance(nodo, ast.Constant) and isinstance(nodo.value, str):
+        return simbolos.latex(nodo.value, abreviar=False)
+    if isinstance(nodo, ast.Slice):
+        raise _SinLatex
+    return _latex(nodo, None)[0]
+
+
+def _acceso(nodo: ast.Subscript) -> str:
+    """``xs[i+1]`` → x_{i+1}; ``c['q']`` → q_{c}; ``m[r][col]`` → m_{r,col}."""
+    indices: list[ast.AST] = []
+    base: ast.AST = nodo
+    while isinstance(base, ast.Subscript):
+        indices.insert(0, base.slice)
+        base = base.value
+    if not isinstance(base, ast.Name):
+        raise _SinLatex
+    ultimo = indices[-1]
+    if isinstance(ultimo, ast.Constant) and isinstance(ultimo.value, str):
+        resto = ",".join([_indice_latex(i) for i in indices[:-1]] + [_simbolo(base.id)])
+        return _simbolo(ultimo.value, resto)
+    return _simbolo(base.id, ",".join(_indice_latex(i) for i in indices))
 
 
 def _nombre_llamada(nodo: ast.Call) -> str:
@@ -120,18 +139,24 @@ def _latex(nodo: ast.AST, valores: dict[str, Any] | None, cifras: int = 6) -> tu
             return r"\pi", 9
         clave = ast.unparse(nodo)
         if valores is None:
-            return _simbolo(nodo.attr if nodo.attr not in ("real", "imag") else f"{ast.unparse(nodo.value)}_{nodo.attr}"), 9
+            if nodo.attr in ("real", "imag"):
+                parte = "Re" if nodo.attr == "real" else "Im"
+                return rf"\operatorname{{{parte}}}\left({_latex(nodo.value, None)[0]}\right)", 8
+            return _simbolo(nodo.attr), 9
         if clave not in valores:
             raise _SinLatex
         return _numero(valores[clave], cifras), 9
     if isinstance(nodo, ast.Subscript):
         clave = ast.unparse(nodo)
         if valores is None:
-            indice = ast.unparse(nodo.slice).strip("'\"").replace("_", " ")
-            return rf"{_latex(nodo.value, None, cifras)[0]}{{}}_{{[\mathrm{{{indice}}}]}}", 9
+            return _acceso(nodo), 9
         if clave not in valores:
             raise _SinLatex
         return _numero(valores[clave], cifras), 9
+    if isinstance(nodo, ast.IfExp) and valores is None:
+        si, no = _latex(nodo.body, None)[0], _latex(nodo.orelse, None)[0]
+        return (rf"\begin{{cases}}{si} & \text{{si }} {_condicion(nodo.test)}\\ {no} & "
+                rf"\text{{en otro caso}}\end{{cases}}"), 9
     if isinstance(nodo, ast.UnaryOp) and isinstance(nodo.op, (ast.USub, ast.UAdd)):
         dentro, p = _latex(nodo.operand, valores, cifras)
         signo = "-" if isinstance(nodo.op, ast.USub) else "+"
@@ -148,16 +173,33 @@ def _latex(nodo: ast.AST, valores: dict[str, Any] | None, cifras: int = 6) -> tu
                 return _latex(nodo, valores, 15)
             return f"{a} - {par(b, pb, 4)}", 3
         if isinstance(nodo.op, ast.Mult):
+            if ast.dump(nodo.left) == ast.dump(nodo.right):  # t·t → t²
+                return f"{{{a if pa >= 9 else chr(92) + 'left(' + a + chr(92) + 'right)'}}}^{{2}}", 7
             punto = r" \cdot " if valores is not None else r"\, "
             return f"{par(a, pa, 5)}{punto}{par(b, pb, 5)}", 5
+        if isinstance(nodo.op, ast.Mod):
+            return rf"\left({a} \bmod {b}\right)", 9
+        if isinstance(nodo.op, ast.FloorDiv):
+            return rf"\left\lfloor\frac{{{a}}}{{{b}}}\right\rfloor", 9
         if isinstance(nodo.op, ast.Div):
             return rf"\frac{{{a}}}{{{b}}}", 6
         if isinstance(nodo.op, ast.Pow):
+            if isinstance(nodo.right, ast.Constant) and nodo.right.value == 0.5:
+                return rf"\sqrt{{{a}}}", 9
             base = a if pa >= 9 and not a.endswith(r"}}") else rf"\left({a}\right)"
             return f"{{{base}}}^{{{b}}}", 7
         raise _SinLatex
     if isinstance(nodo, ast.Call):
         nombre = _nombre_llamada(nodo)
+        if nombre == "len" and len(nodo.args) == 1 and isinstance(nodo.args[0], ast.Name):
+            if valores is None:
+                return rf"N_{{{_simbolo(nodo.args[0].id)}}}", 9
+            raise _SinLatex
+        if nombre in ("bisect_right", "bisect_left") and len(nodo.args) == 2 and valores is None:
+            tabla, x = (_latex(a, None)[0] for a in nodo.args)
+            return rf"\operatorname{{pos}}\left({x}\ \text{{en}}\ {tabla}\right)", 8
+        if nombre in ("float", "int", "complex") and len(nodo.args) == 1:
+            return _latex(nodo.args[0], valores, cifras)
         clave = _clave_leida(nodo)
         if clave is not None:
             if valores is None:
@@ -166,18 +208,19 @@ def _latex(nodo: ast.AST, valores: dict[str, Any] | None, cifras: int = 6) -> tu
             if texto not in valores:
                 raise _SinLatex
             return _numero(valores[texto], cifras), 9
-        if nombre == "sum" and len(nodo.args) == 1 and isinstance(nodo.args[0], ast.GeneratorExp) and valores is None:
+        if nombre in ("sum", "max", "min") and len(nodo.args) == 1 \
+                and isinstance(nodo.args[0], (ast.GeneratorExp, ast.ListComp)) and valores is None:
             gen = nodo.args[0]
             indices = ",".join(_simbolo(n.id) for c in gen.generators for n in ast.walk(c.target)
                                if isinstance(n, ast.Name))
-            return rf"\sum_{{{indices}}} \left({_latex(gen.elt, None, cifras)[0]}\right)", 4
+            operador = {"sum": r"\sum", "max": r"\max", "min": r"\min"}[nombre]
+            return rf"{operador}_{{{indices}}} \left({_latex(gen.elt, None, cifras)[0]}\right)", 4
         if nombre == "conjugate" and not nodo.args and isinstance(nodo.func, ast.Attribute):
             dentro, p = _latex(nodo.func.value, valores, cifras)
             return rf"\left({dentro}\right)^{{*}}", 7
         if nombre == "_norm" and len(nodo.args) == 1 and isinstance(nodo.args[0], ast.Tuple):
             partes = ", ".join(_latex(e, valores, cifras)[0] for e in nodo.args[0].elts)
             return rf"\left\|\left({partes}\right)\right\|", 9
-            return _latex(nodo.args[0], valores, cifras)
         if nodo.keywords:
             raise _SinLatex
         args = [_latex(a, valores, cifras)[0] for a in nodo.args]
@@ -197,9 +240,25 @@ def _latex(nodo: ast.AST, valores: dict[str, Any] | None, cifras: int = 6) -> tu
             return rf"\left({args[0]}\right)!", 9
         if nombre in _FUNCIONES:
             return rf"{_FUNCIONES[nombre]}\left({', '.join(args)}\right)", 8
+        if nombre.strip("_") in ("norm", "modulo") and len(args) == 1:
+            return rf"\left\|{args[0]}\right\|", 9
+        if nombre.strip("_") == "dot" and len(args) == 2:
+            return rf"{args[0]} \cdot {args[1]}", 5
         if isinstance(nodo.func, ast.Name) and nombre not in ("sum", "len", "range", "zip", "complex") and args:
             # función auxiliar del motor: se escribe con su nombre y sus argumentos
             return rf"\operatorname{{{nombre.strip('_').replace('_', ' ')}}}\left({', '.join(args)}\right)", 8
+    raise _SinLatex
+
+
+_COMPARAR = {ast.Lt: "<", ast.LtE: r"\le", ast.Gt: ">", ast.GtE: r"\ge", ast.Eq: "=", ast.NotEq: r"\ne"}
+
+
+def _condicion(nodo: ast.AST) -> str:
+    if isinstance(nodo, ast.Compare) and len(nodo.ops) == 1 and type(nodo.ops[0]) in _COMPARAR:
+        return (f"{_latex(nodo.left, None)[0]} {_COMPARAR[type(nodo.ops[0])]} "
+                f"{_latex(nodo.comparators[0], None)[0]}")
+    if isinstance(nodo, ast.BinOp) and isinstance(nodo.op, ast.Mod):
+        return rf"{_latex(nodo, None)[0]} \ne 0"
     raise _SinLatex
 
 
@@ -356,17 +415,45 @@ def _copiar(x: Any) -> Any:
     return x
 
 
+def _escribir(recogidos: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """LaTeX de cada paso, ya sabiendo qué nombres de la operación chocarían al abreviarse."""
+    nombres = set().union(set(), *(p["nombres"] for p in recogidos))
+    marca = _LARGOS.set(frozenset(simbolos.sin_choques(nombres)))
+    try:
+        for paso in recogidos:
+            valor, destino = paso.pop("arbol"), paso["nombre"]
+            paso["corto"] = simbolos.texto(destino, abreviar=destino not in _LARGOS.get())
+            try:
+                paso["simbolo"] = _simbolo(destino)
+                partes = [paso["simbolo"], _latex(valor, None)[0]]
+                try:
+                    numerica = _latex(valor, paso["antes"])[0]
+                    if numerica != partes[-1]:
+                        partes.append(numerica)
+                except _SinLatex:
+                    pass  # sin todos los números: queda la fórmula y el resultado
+                final = _numero(paso["valor"])
+                if final.startswith(r"\left(-"):
+                    final = final[len(r"\left("):-len(r"\right)")]
+                paso["latex"] = " = ".join([*partes, final])
+            except _SinLatex:
+                pass
+    finally:
+        _LARGOS.reset(marca)
+    return recogidos
+
+
 def pasos(operacion: Callable[..., Any], entrada: dict[str, Any], traza: Any) -> list[dict[str, str]]:
     """Ejecuta ``operacion(entrada, traza)`` y devuelve sus sustituciones intermedias."""
     if hasattr(sys, "monitoring"):
         try:
             # sobre copias: si hay que repetir, los originales siguen intactos
-            return _observar(operacion, _copiar(entrada), type(traza)(), UMBRAL_LARGO)
+            return _escribir(_observar(operacion, _copiar(entrada), type(traza)(), UMBRAL_LARGO))
         except _Largo:
             largo = _observar(operacion, entrada, traza, None)
             if largo is not None:
-                return largo
-    return _observar(operacion, entrada, traza, 0)
+                return _escribir(largo)
+    return _escribir(_observar(operacion, entrada, traza, 0))
 
 
 def _observar(operacion, entrada, traza, umbral: int | None) -> list[dict[str, str]] | None:
@@ -394,16 +481,8 @@ def _observar(operacion, entrada, traza, umbral: int | None) -> list[dict[str, s
         texto = f"{resultado:.6g}"
         paso = {"nombre": destino, "expresion": ast.unparse(valor), "resultado": texto, "latex": "",
                 "valor": resultado, "antes": antes, "ambito": marco.f_globals,
-                "parcial": parcial, "comprueba": ini in _de_comprobacion(marco.f_code.co_filename)}
-        try:
-            partes = [_simbolo(destino), _latex(valor, None)[0]]
-            try:
-                partes.append(_latex(valor, antes)[0])
-            except _SinLatex:
-                pass  # sin todos los números: queda la fórmula y el resultado
-            paso["latex"] = " = ".join([*partes, _numero(resultado)])
-        except _SinLatex:
-            pass
+                "parcial": parcial, "arbol": valor, "simbolo": "", "comprueba": ini in _de_comprobacion(marco.f_code.co_filename)}
+        paso["nombres"] = {destino} | {n.id for n in ast.walk(valor) if isinstance(n, ast.Name)}
         recogidos.append(paso)
 
     def linea_nueva(marco: Any, linea: int) -> bool:

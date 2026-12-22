@@ -4162,3 +4162,21 @@ Medido sobre los ejemplos de las 332 operaciones (3.251 sustituciones):
 
 Valores y sellos de los ejemplos: idénticos. El paso a paso tarda un 5 % más (663 → 699 ms la suma, +0,06 ms
 la mediana); `PHYSICS_TIEMPOS.md` se midió antes de este cambio.
+
+# 9.414 Paso a paso sin código ni repeticiones (2026-12-22)
+
+- **Símbolos** (`physics/simbolos_nombres.py`): los nombres internos se escriben como símbolos de física con
+  subíndices y potencias (`t·t` → t², `xs[i+1]` → x_{i+1}, `v_h_plus` → v_{+h}). Si dos nombres de una
+  operación darían el mismo símbolo, conservan el nombre completo. Muchas palabras sin símbolo habitual
+  («semianchura», «pendiente») se escriben tal cual.
+- **Sin código.** Las sustituciones ya no enseñan la expresión de Python. Las que no se pueden escribir como
+  matemáticas (124 de 3.190) muestran solo símbolo y valor.
+- **Sin repeticiones.** Se omite la sustitución que la fórmula del motor ya enseña con sus números, el
+  «antes/después» cuyas cifras ya están a la vista y las expresiones `v(t)=…` repetidas en los resultados.
+- **Datos y resultados** van maquetados. Si una lista no cabe en un paso se acorta.
+- **Corregido** un fallo introducido en §9.413: `float()`/`int()` podían salir escritos como funciones.
+- Las 4.286 fórmulas compilan en `pdflatex` y se interpretan con el KaTeX de la app. Se han mirado en imagen
+  dos o tres operaciones, no las 332.
+
+Valores y sellos de los ejemplos: idénticos. **Coste:** la suma del paso a paso de las 332 pasa de 542 a 750 ms
+(+38 %, +0,4 ms en la operación típica); `PHYSICS_TIEMPOS.md` es anterior a §9.413 y §9.414.

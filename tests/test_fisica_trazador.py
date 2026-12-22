@@ -31,11 +31,22 @@ def test_las_comprobaciones_van_aparte_y_los_indices_se_sustituyen():
         return calcular({"operacion": op, "entrada": copy.deepcopy(MUESTRAS[op])}).desarrollo().steps
 
     pasos = {s.label: s for s in desarrollo("integrar_aceleracion_1d")}
-    # v es resultado; h y err_v solo sirven al sello
-    assert "Cálculo de v" in pasos and "Cálculo de h" not in pasos
-    assert {"Comprobación: cálculo de h", "Comprobación: cálculo de err_v"} <= set(pasos)
+    # a es resultado; h y el error de v solo sirven al sello
+    assert "Cálculo de a" in pasos and "Cálculo de v" not in pasos  # v ya sale en la fórmula del motor
+    assert "Cálculo de h" not in pasos
+    assert {"Comprobación: cálculo de h", "Comprobación: cálculo de errorᵥ"} <= set(pasos)
     etiquetas = [s.label for s in desarrollo("integrar_aceleracion_1d")]
-    assert etiquetas.index("Cálculo de a_val") < etiquetas.index("Comprobación: cálculo de h")
+    assert etiquetas.index("Cálculo de a") < etiquetas.index("Comprobación: cálculo de h")
     # ts[-1] - ts[0] se escribe con sus números
-    delta = next(s for s in desarrollo("analisis_datos_discretos_1d") if s.label == "Cálculo de delta_t_total")
+    delta = next(s for s in desarrollo("analisis_datos_discretos_1d") if s.label == "Cálculo de Δtₜₒₜ")
     assert "10 - 0" in delta.latex
+
+
+@pytest.mark.parametrize("op", sorted(MUESTRAS))
+def test_las_sustituciones_no_ensenan_codigo_ni_nombres_internos(op):
+    res = calcular({"operacion": op, "entrada": copy.deepcopy(MUESTRAS[op])})
+    for paso in res.desarrollo().steps:
+        if paso.rule != "fisica.guia.sustitucion":
+            continue
+        assert paso.before == "" and paso.latex, paso.label
+        assert "_" not in paso.label and "_" not in paso.after, paso.label

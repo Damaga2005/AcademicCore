@@ -94,16 +94,18 @@ def _marca(texto: str, pieza: str) -> str:
 def _paso_html(paso, con_tex: bool, con_datos: bool = False) -> str:
     filas = [f"<div class='paso' data-index='{paso.index}'>",
              f"<p class='label'><b>{_esc(paso.label)}</b></p>"]
+    # el desarrollo de Física trae en la fórmula lo mismo que en el texto: se enseña una vez
+    propio = bool(paso.latex) and paso.rule.startswith("fisica.guia.") and bool(paso.after)
     if paso.latex and con_tex:
         filas.append(f"<div class='tex' data-tex=\"{_esc(paso.latex)}\"></div>")
         if paso.piece:
             filas.append(f"<p class='pieza'>trozo: {_esc(paso.piece)}</p>")
     else:
-        if paso.latex:  # modo texto: se enseña la fuente, no se interpreta
+        if paso.latex and not propio:  # modo texto: se enseña la fuente, no se interpreta
             filas.append(f"<p class='tex-fuente'><code>{_esc(paso.latex)}</code></p>")
         elif paso.piece and not paso.before:
             filas.append(f"<p>trozo: {_esc(paso.piece)}</p>")
-    if not paso.latex or not con_tex or con_datos:
+    if not paso.latex or not con_tex or (con_datos and not propio):
         if paso.before:
             filas.append(f"<p>antes: {_marca(paso.before, paso.piece)}</p>")
         if paso.after:
