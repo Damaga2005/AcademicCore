@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Laboratorio de Física (PHYSICS_LAB): Interfaz gráfica y panel interactivo.
 Proporciona un entorno visual interactivo para explorar, parametrizar y calcular
-las 198 operaciones físicas registradas del catálogo de AcademicCore:
+las operaciones físicas registradas del catálogo de AcademicCore:
 - Selector por dominios físicos (Mecánica, Ondas, Termodinámica, Electromagnetismo,
   Óptica, Cuántica, Semiconductores, Fluidos y Exámenes UPC).
 - Editor de parámetros estructurados JSON con carga automática de muestras canónicas.
@@ -49,6 +49,17 @@ from academic_core.domain.circuits.physics.graficas import campo_carga_puntual_e
 from academic_core.domain.circuits.physics import calculadoras, enunciado, muestras
 from academic_core.domain.circuits.physics.contrato import ResultadoFisica
 from academic_core.domain.circuits.physics.bloques import BLOQUES_FISICA
+def _num(texto: str) -> float:
+    """Número de una celda editable: admite coma decimal y rechaza lo no finito."""
+    limpio = texto.strip()
+    if "." not in limpio:
+        limpio = limpio.replace(",", ".")
+    valor = float(limpio)
+    if not math.isfinite(valor):
+        raise ValueError(f"valor no finito: {texto!r}")
+    return valor
+
+
 def paso_html(paso) -> str:
     """Renderiza un paso analítico de la traza física en HTML accesible."""
     t = theme.current_tokens()
@@ -487,6 +498,17 @@ class LienzoRayosOptica(QWidget):
         return {"distancia_imagen_m": s_imagen, "aumento": aumento,
                 "altura_imagen_m": aumento * self.altura_objeto_m}
 
+    def _rayos(self) -> list[list[tuple[float, float]]]:
+        """Rayos principales como poligonales (x, y): central, paralelo y focal."""
+        img = self.imagen()
+        s, f, h = self.distancia_objeto_m, self.focal_m, self.altura_objeto_m
+        if img is None:
+            return [[(-s, h), (abs(f) * 1.6, -h * abs(f) * 1.6 / s)], [(-s, h), (0.0, h)]]
+        punta = (img["distancia_imagen_m"], img["altura_imagen_m"])
+        return [[(-s, h), (0.0, 0.0), punta],
+                [(-s, h), (0.0, h), punta],
+                [(-s, h), (0.0, punta[1]), punta]]
+
     def paintEvent(self, _event) -> None:  # noqa: N802 - Qt override
         pintor = QPainter(self)
         ancho, alto = self.width(), self.height()
@@ -521,15 +543,12 @@ class LienzoRayosOptica(QWidget):
         # Objeto
         pintor.drawLine(int(PX(-s)), int(PY(0.0)), int(PX(-s)), int(PY(h_obj)))
         pintor.drawText(int(PX(-s)) - 14, int(PY(h_obj)) - 4, "objeto")
-        # Rayo central (pasa por el centro sin desviarse)
-        pintor.drawLine(int(PX(-s)), int(PY(h_obj)), int(PX(abs(f) * 1.6)), int(PY(-h_obj * abs(f) * 1.6 / s)))
-        # Rayo paralelo -> foco opuesto (o virtual si divergente)
-        pintor.drawLine(int(PX(-s)), int(PY(h_obj)), int(PX(0.0)), int(PY(h_obj)))
+        for rayo in self._rayos():
+            for (xa, ya), (xb, yb) in zip(rayo, rayo[1:]):
+                pintor.drawLine(int(PX(xa)), int(PY(ya)), int(PX(xb)), int(PY(yb)))
         if img is not None:
             h_img = img["altura_imagen_m"]
             s_img = img["distancia_imagen_m"]
-            pintor.drawLine(int(PX(0.0)), int(PY(h_obj)), int(PX(s_img)), int(PY(h_img)))
-            pintor.drawLine(int(PX(-s)), int(PY(h_obj)), int(PX(s_img)), int(PY(h_img)))
             pintor.drawLine(int(PX(s_img)), int(PY(0.0)), int(PX(s_img)), int(PY(h_img)))
             pintor.drawText(int(PX(s_img)) - 10, int(PY(h_img)) - 4, "imagen")
         pintor.end()
@@ -797,6 +816,16 @@ class LienzoCicloPV(QWidget):
             return "adiabatica"
         return "proceso"
 
+    def _trayectoria(self, a, b) -> list[tuple[float, float]]:
+        """Puntos (V, p) del proceso: curva p·V^k en isotermas y adiabáticas, recta en el resto."""
+        _ea, pa, va = a
+        _eb, pb, vb = b
+        k = {"isoterma": 1.0, "adiabatica": self.gamma}.get(self.clasificar_proceso(a, b))
+        if k is None:
+            return [(va, pa), (vb, pb)]
+        volumenes = [va + (vb - va) * i / 40 for i in range(41)]
+        return [(v, pa * (va / v) ** k) for v in volumenes]
+
     def procesos(self) -> list[str]:
         pares = list(zip(self.estados, self.estados[1:]))
         if self.cerrar_ciclo and len(self.estados) > 2:
@@ -827,7 +856,9 @@ class LienzoCicloPV(QWidget):
         if self.cerrar_ciclo and len(self.estados) > 2:
             pares.append((self.estados[-1], self.estados[0]))
         for (ea, pa, va), (eb, pb, vb) in pares:
-            pintor.drawLine(int(PX(va)), int(PY(pa)), int(PX(vb)), int(PY(pb)))
+            puntos = self._trayectoria((ea, pa, va), (eb, pb, vb))
+            for (v1, p1), (v2, p2) in zip(puntos, puntos[1:]):
+                pintor.drawLine(int(PX(v1)), int(PY(p1)), int(PX(v2)), int(PY(p2)))
             tipo = self.clasificar_proceso((ea, pa, va), (eb, pb, vb))
             pintor.drawText(int((PX(va) + PX(vb)) / 2) - 14, int((PY(pa) + PY(pb)) / 2) - 4, tipo)
         for etiqueta, presion, volumen in self.estados:
@@ -940,10 +971,15 @@ class LienzoEsquemasEM(QWidget):
             pintor.drawLine(int(cx), 48, int(cx), int(alto - 24))
             self._flecha(pintor, cx, alto - 64.0, cx, 64.0)
             pintor.drawText(int(cx) + 8, int(alto - 70), f"I = {p['corriente_A']:g} A")
+            # El hilo está en el plano del dibujo: B lo atraviesa (⊗ entra, ⊙ sale).
             for r in (34.0, 58.0, 82.0):
-                pintor.drawEllipse(int(cx - r), int(cy - r), int(2 * r), int(2 * r))
-                self._flecha(pintor, cx + r, cy + 9, cx + r, cy - 9)
-            pintor.drawEllipse(int(cx + 82) - 3, int(cy) - 3, 6, 6)
+                for x, entra in ((cx + r, True), (cx - r, False)):
+                    pintor.drawEllipse(int(x) - 7, int(cy) - 7, 14, 14)
+                    if entra:
+                        pintor.drawLine(int(x) - 5, int(cy) - 5, int(x) + 5, int(cy) + 5)
+                        pintor.drawLine(int(x) - 5, int(cy) + 5, int(x) + 5, int(cy) - 5)
+                    else:
+                        pintor.drawEllipse(int(x) - 2, int(cy) - 2, 4, 4)
             pintor.drawText(int(cx + 94), int(cy) - 6, f"r = {p['distancia_m'] * 1000:g} mm")
         elif self.tipo == "espira":
             r_px = min(ancho, alto) * 0.26
@@ -2049,7 +2085,7 @@ class PhysicsLabPanel(QWidget):
         entrada.update(borrador.entrada_extraida)
         self.editor_entrada.setPlainText(json.dumps(entrada, indent=2, ensure_ascii=False))
         if borrador.faltantes:
-            detalle = "faltan: " + ", ".join(borrador.faltantes)
+            detalle = "faltan (quedan los de la muestra): " + ", ".join(borrador.faltantes)
         else:
             detalle = "datos completos en el borrador"
         if borrador.apartados:
@@ -2172,7 +2208,7 @@ class PhysicsLabPanel(QWidget):
             for col in (1, 2):
                 item = self.tabla_dcl.item(fila, col)
                 try:
-                    valores.append(float(item.text()) if item else 0.0)
+                    valores.append(_num(item.text()) if item else 0.0)
                 except ValueError:
                     valores.append(0.0)
             fuerzas.append((nombre or f"F{fila + 1}", valores[0], valores[1]))
@@ -2188,10 +2224,28 @@ class PhysicsLabPanel(QWidget):
         escala_ref = max([1.0] + [math.hypot(fx, fy) for _, fx, fy in fuerzas])
         equilibrado = abs(fx_total) <= 1e-9 * escala_ref and abs(fy_total) <= 1e-9 * escala_ref
         estado = "en equilibrio (ΣF ≈ 0)" if equilibrado else "no equilibrado"
+        malas = self._filas_no_numericas(self.tabla_dcl, (1, 2))
+        if malas:
+            estado = f"filas {malas} con valores no numéricos (tomados como 0)"
         self.lbl_resultante_dcl.setText(
             f"Resultante: ΣFx={fx_total:.6g} N, ΣFy={fy_total:.6g} N, "
             f"|ΣF|={mag_total:.6g} N — {estado}"
         )
+
+    @staticmethod
+    def _filas_no_numericas(tabla, columnas) -> str:
+        malas = []
+        for fila in range(tabla.rowCount()):
+            for col in columnas:
+                item = tabla.item(fila, col)
+                if item is None:
+                    continue
+                try:
+                    _num(item.text())
+                except ValueError:
+                    malas.append(str(fila + 1))
+                    break
+        return ", ".join(malas)
 
     def _anadir_fuerza_dcl(self, nombre: str = "Fuerza", fx: float = 0.0, fy: float = 0.0) -> None:
         fila = self.tabla_dcl.rowCount()
@@ -2458,7 +2512,7 @@ class PhysicsLabPanel(QWidget):
             nombre_item = self.tabla_capas.item(fila, 0)
             esp_item = self.tabla_capas.item(fila, 1)
             try:
-                espesor = float(esp_item.text()) if esp_item else 0.0
+                espesor = _num(esp_item.text()) if esp_item else 0.0
             except ValueError:
                 continue
             if espesor > 0:
@@ -2573,10 +2627,8 @@ class PhysicsLabPanel(QWidget):
             if tipo not in TIPOS_COMPONENTE_CIRCUITO:
                 continue
             try:
-                valor = float(valor_item.text()) if valor_item else 0.0
+                valor = _num(valor_item.text()) if valor_item else 0.0
             except ValueError:
-                continue
-            if not math.isfinite(valor):
                 continue
             etiqueta = etiqueta_item.text() if etiqueta_item and etiqueta_item.text() else tipo
             componentes.append((tipo, etiqueta, valor))
@@ -2638,7 +2690,7 @@ class PhysicsLabPanel(QWidget):
             for fila in range(self.tabla_flujos_vc.rowCount()):
                 tipo = self.tabla_flujos_vc.item(fila, 0).text().strip().lower()
                 etiqueta = self.tabla_flujos_vc.item(fila, 1).text()
-                valor = float(self.tabla_flujos_vc.item(fila, 2).text())
+                valor = _num(self.tabla_flujos_vc.item(fila, 2).text())
                 if tipo == "entrada":
                     entradas.append((etiqueta, valor))
                 elif tipo == "salida":
@@ -2693,8 +2745,8 @@ class PhysicsLabPanel(QWidget):
             etiqueta_item = self.tabla_estados.item(fila, 0)
             etiqueta = etiqueta_item.text() if etiqueta_item and etiqueta_item.text() else str(fila + 1)
             try:
-                presion = float(self.tabla_estados.item(fila, 1).text())
-                volumen = float(self.tabla_estados.item(fila, 2).text())
+                presion = _num(self.tabla_estados.item(fila, 1).text())
+                volumen = _num(self.tabla_estados.item(fila, 2).text())
             except (AttributeError, TypeError, ValueError):
                 continue
             estados.append((etiqueta, presion, volumen))
@@ -2706,8 +2758,11 @@ class PhysicsLabPanel(QWidget):
                 "Estados no válidos (se requieren ≥2 con p, V > 0)")
             return
         procesos = self.lienzo_ciclo.procesos()
-        self.lbl_ciclo_procesos.setText(
-            "Procesos: " + " → ".join(procesos) if procesos else "sin procesos")
+        texto = "Procesos: " + " → ".join(procesos) if procesos else "sin procesos"
+        omitidos = self.tabla_estados.rowCount() - len(estados)
+        if omitidos:
+            texto += f" · {omitidos} estado(s) omitido(s) por no ser numéricos"
+        self.lbl_ciclo_procesos.setText(texto)
 
     def _anadir_estado_ui(self) -> None:
         fila = self.tabla_estados.rowCount()

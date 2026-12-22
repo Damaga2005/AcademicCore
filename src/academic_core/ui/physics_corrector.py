@@ -57,5 +57,5 @@ class PanelCorrector(QWidget):
         try:
             operacion, texto = self._peticion()
             accion(operacion, json.loads(texto or "{}"))
-        except (AcademicCoreError, ValueError) as exc:
+        except (AcademicCoreError, ValueError, TypeError, KeyError) as exc:
             self.informe.setPlainText(str(exc))
