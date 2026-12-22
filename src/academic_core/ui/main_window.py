@@ -62,6 +62,53 @@ class _PaginaDiferida(QWidget):
 
 
 class AcademicMainWindow(QMainWindow):
+    # Las tres páginas que más tardan en crearse (Circuitos, Aeroespacial y Lógica
+    # digital) se construyen al primer acceso: al navegar o al pedirlas por nombre.
+    @property
+    def engineering_panel(self):
+        return self._pagina_pesada("circuits")
+
+    @property
+    def aerospace_panel(self):
+        return self._pagina_pesada("aerospace")
+
+    @property
+    def logic_analyzer_panel(self):
+        return self._pagina_pesada("digital")
+
+    @property
+    def enlace_proyecto(self):
+        """Enlace simulación ↔ editor; existe en cuanto existe la página de Circuitos."""
+        self._pagina_pesada("circuits")
+        return self._enlace
+
+    def _pagina_pesada(self, clave: str):
+        if clave in self._hechas:
+            return self._hechas[clave]
+        hueco, fabrica = self._huecos[clave]
+        pagina = fabrica()
+        del self._huecos[clave]
+        self._hechas[clave] = pagina
+        i = self.tabs.indexOf(hueco)
+        self.tabs.insertTab(i, pagina, self.tabs.tabText(i))
+        self.tabs.removeTab(i + 1)
+        hueco.deleteLater()
+        self._conecta_pagina_pesada(clave, pagina)
+        return pagina
+
+    def _conecta_pagina_pesada(self, clave: str, pagina) -> None:
+        """Lo que la ventana hace con las demás páginas al arrancar, para una tardía."""
+        self._pages[clave] = pagina
+        pagina.setProperty("density", "compact")
+        pagina.installEventFilter(self)
+        cabecera = getattr(pagina, "page_header", None)
+        if isinstance(cabecera, PageHeader):
+            cabecera.crumb_clicked.connect(self.navigate_to)
+        if clave == "circuits":
+            cabecera.add_overflow(self._accion_modulos)
+            from academic_core.ui.enlace_proyecto import EnlaceProyecto
+            self._enlace = EnlaceProyecto(self.simulation_panel, pagina, self)
+
     CONTEXT_PX = 260  # «Árbol académico» panel (248, spec §6.5) + its 12 px left margin
     def __init__(self, app):
         super().__init__()
@@ -173,26 +220,33 @@ class AcademicMainWindow(QMainWindow):
         from academic_core.ui.authoring import AuthoringPanel
         self.authoring_panel = AuthoringPanel(app)
         self.tabs.addTab(self.authoring_panel, "Autoría")
-        from academic_core.ui.circuits import EngineeringPanel
-        self.engineering_panel = EngineeringPanel(app)
-        self.tabs.addTab(self.engineering_panel, "Circuitos electrónicos")
-        from academic_core.ui.aerospace import OrbitPanel
-        self.aerospace_panel = OrbitPanel(app)  # its own page (spec visual-shell §8.0.1)
-        self.tabs.addTab(self.aerospace_panel, "Aeroespacial")
+        def _circuitos():
+            from academic_core.ui.circuits import EngineeringPanel
+            return EngineeringPanel(app)
+
+        def _aeroespacial():
+            from academic_core.ui.aerospace import OrbitPanel
+            return OrbitPanel(app)  # its own page (spec visual-shell §8.0.1)
+
+        def _digital():
+            from academic_core.ui.logic_analyzer import LogicAnalyzerPanel
+            return LogicAnalyzerPanel(app)
+
+        self._hechas: dict[str, QWidget] = {}
+        self._huecos = {"circuits": (QWidget(), _circuitos),
+                        "aerospace": (QWidget(), _aeroespacial),
+                        "digital": (QWidget(), _digital)}
+        self.tabs.addTab(self._huecos["circuits"][0], "Circuitos electrónicos")
+        self.tabs.addTab(self._huecos["aerospace"][0], "Aeroespacial")
         # -- F15 tabs (dashboard first, then vertical slices) ---------------
         from academic_core.ui.dashboard import DashboardPanel
         from academic_core.ui.exercises import ExercisePanel
-        from academic_core.ui.logic_analyzer import LogicAnalyzerPanel
         from academic_core.ui.simulation import SimulationPanel
         from academic_core.ui.virtual_lab import VirtualLabPanel
         self.dashboard_panel = DashboardPanel(app)
         self.exercise_panel = ExercisePanel(app)
         self.simulation_panel = SimulationPanel(app)
         self.virtual_lab_panel = VirtualLabPanel(app)
-        self.logic_analyzer_panel = LogicAnalyzerPanel(app)
-        # CI-7 ola 42 (§8.9.3): trazas de la simulación ↔ editor de esquemas del proyecto
-        from academic_core.ui.enlace_proyecto import EnlaceProyecto
-        self.enlace_proyecto = EnlaceProyecto(self.simulation_panel, self.engineering_panel, self)
         self.tabs.insertTab(0, self.dashboard_panel, "Panel")
         self.tabs.addTab(self.exercise_panel, "Ejercicios")
         from academic_core.ui.practice import MasteryPanel, PlanPanel, SessionsPanel
@@ -208,7 +262,7 @@ class AcademicMainWindow(QMainWindow):
         self.sessions_panel.attempt_submitted.connect(self.plan_panel.refresh)
         self.tabs.addTab(self.simulation_panel, "Simulación")
         self.tabs.addTab(self.virtual_lab_panel, "Laboratorio virtual")
-        self.tabs.addTab(self.logic_analyzer_panel, "Analizador lógico")
+        self.tabs.addTab(self._huecos["digital"][0], "Analizador lógico")
         profile.mark("window:paneles")
 
         def _math_lab():
@@ -404,6 +458,8 @@ class AcademicMainWindow(QMainWindow):
         self.rail = NavTree(shell_settings())
         # DL-13: el nombre de la página digital en el idioma de esa página (en español, el mismo)
         from academic_core.ui.logic_analyzer import nombre_de_la_pagina
+        from academic_core.ui import textos_digital
+        textos_digital.usar_el_del_entorno()  # la página aún no existe: el idioma se fija aquí
         _dig = self.rail.items.get("engineering/digital-logic")
         if _dig is not None:
             for _f in (_dig.setText, _dig.setAccessibleName, _dig.setToolTip):
@@ -525,10 +581,10 @@ class AcademicMainWindow(QMainWindow):
             "documents": self.authoring_panel, "exercises": self.exercise_panel,
             "sessions": self.sessions_panel, "plan": self.plan_panel,
             "mastery": self.mastery_panel,
-            "circuits": self.engineering_panel, "analysis": self.simulation_panel,
-            "lab": self.virtual_lab_panel, "digital": self.logic_analyzer_panel,
+            "circuits": self._huecos["circuits"][0], "analysis": self.simulation_panel,
+            "lab": self.virtual_lab_panel, "digital": self._huecos["digital"][0],
             "math": self.math_panel, "physics": self.physics_panel, "signals": self.signals_panel,
-            "aerospace": self.aerospace_panel, "settings": self.settings_panel,
+            "aerospace": self._huecos["aerospace"][0], "settings": self.settings_panel,
         }
         standard = {"subjects", "dashboard", "overview", "activities", "grades", "planning", "library",
                     "documents", "settings"}  # spec §4.3; every other page is compact
@@ -550,7 +606,7 @@ class AcademicMainWindow(QMainWindow):
                 page.construida.connect(self._hook_deferred_header)
         modules = QAction("Módulos de circuitos…", self)  # «…» of Circuitos (spec §8.3)
         modules.triggered.connect(self._open_modules)
-        self.engineering_panel.page_header.add_overflow(modules)
+        self._accion_modulos = modules  # se añade cuando exista la página de Circuitos
         self.topbar.search_clicked.connect(self._open_search)
         self.topbar.context_clicked.connect(self._focus_context)
         self.tree.itemSelectionChanged.connect(self._sync_context)
@@ -674,6 +730,8 @@ class AcademicMainWindow(QMainWindow):
             header.set_title(self._route.label)
 
     def _show_route(self, route: routes.Route, record: bool = True) -> None:
+        if route.target in self._huecos:
+            self._pagina_pesada(route.target)
         page = self._pages[route.target]
         changed_page = self.tabs.currentWidget() is not page
         self.tabs.setCurrentWidget(page)
