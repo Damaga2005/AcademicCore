@@ -635,3 +635,14 @@ Las frases anteriores de este documento que dan estos puntos por pendientes qued
 - **Coste medido:** el stub simple pasa de 2 ms a 15 ms al certificar las trayectorias (una ejecución); pendiente de optimizar.
 - **Atenuador π, regla 11:** cerrado. La tabla Π de Lessons in Electric Circuits (Z = 50 Ω; 1–20 dB) está impresa en una imagen; las 14 resistencias transcritas coinciden con `resistive_pad` y `design_pi_attenuator`. La exclusión anterior por «sin respuesta en texto» queda retirada. El resto de recuentos RF anteriores pasan a 4 coinciden, 1 errata de la fuente y 1 excluido.
 - **FIR por ventanas, regla 11:** primer caso oficial: METU EE430 §6.3.3 p. 135 (ventana de Kaiser), β = 5,653 y M = 37 coinciden (`WindowTemplateDesign.kaiser_order`, nuevo). Cubre solo las fórmulas de dimensionado de Kaiser; el ejercicio no imprime coeficientes, así que los taps y las demás ventanas siguen sin caso oficial (contraste con scipy).
+
+## Optimización del motor (2026-12-22)
+
+Cambios sin efecto en los resultados (digest idéntico antes y después en los casos comparados; no es una prueba para toda entrada):
+
+- Constelaciones comms: una sola pasada de distancias y raíz solo cerca del mínimo (QAM-256, unos 300 ms → 34 ms).
+- FIR por plantilla: la matriz e^(−j2πFn) se reutiliza y la banda de rechazo se omite cuando la de paso ya falla (960 diseños, 28 s → 7 s).
+- Aritmética de intervalos exactos: productos por casos de signo (unas pruebas certificadas 1,67 s → 1,36 s).
+- Fracción continua y serie de Q/erfc, RLS/LMS y Wiener: constantes memoizadas y bucles con `map` (entre un 7 % y un 25 %).
+
+**No demostrado:** que el motor no admita más mejora. Se midieron los ejemplos de delegación, una batería de funciones pesadas y la construcción del panel; las funciones fuera de esas medidas no se han perfilado. **No se ha hecho** porque cambiaría la estructura o los resultados: varias funciones delegadas ejecutan el motor canónico Decimal para validar el dominio y devuelven el valor certificado, así que calculan dos veces; Monte Carlo y OFDM están dominados por el generador aleatorio.

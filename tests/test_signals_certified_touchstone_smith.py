@@ -163,3 +163,31 @@ def test_export_then_import_returns_the_same_doubles(fmt):
     again = parse_touchstone_s2p(export_touchstone_s2p(first, "GHZ", fmt))
     assert [m.s11 for m in first.s_matrices] == [m.s11 for m in again.s_matrices]
     assert [m.s21 for m in first.s_matrices] == [m.s21 for m in again.s_matrices]
+
+
+@pytest.mark.parametrize("name", ["ln", "log10"])
+@pytest.mark.parametrize("offset", [-40, -33, 0, 33, 40])
+def test_logarithm_enclosure_of_values_next_to_one(name, offset):
+    """An argument within one ulp of 1 used to fail closed: its logarithm rounds to 0 and the
+    neighbour of 0 is out of range (found by the UI audit through the DB Touchstone writer)."""
+    from academic_core.domain.circuits.certified import rigorous_interval as ri
+
+    q = 1 + (Fraction(1, 10 ** abs(offset)) * (1 if offset > 0 else -1) if offset else 0)
+    enclose = ri.ln_iv if name == "ln" else ri.log10_iv
+    with mpmath.workprec(600):
+        true = (mpmath.log if name == "ln" else mpmath.log10)(mpmath.mpf(q.numerator) / q.denominator)
+        for digits in (30, 60):
+            iv = enclose(ri.Iv(q), digits)
+            lo = mpmath.mpf(iv.lo.numerator) / iv.lo.denominator
+            hi = mpmath.mpf(iv.hi.numerator) / iv.hi.denominator
+            assert lo <= true <= hi
+
+
+@pytest.mark.parametrize("z", [complex(0.6, 0.8), complex(1.0, 2.0 ** -55), complex(1.0, 0.0)])
+def test_db_pair_of_a_unit_modulus_value_is_certified(z):
+    from academic_core.domain.circuits.certified import touchstone_values as tv
+
+    level, _angle = tv.pair_decimals(z, "DB", 20)
+    with mpmath.workprec(600):
+        true = 20 * mpmath.log10(abs(mpmath.mpc(z.real, z.imag)))
+        assert abs(mpmath.mpf(str(level)) - true) <= abs(true) * mpmath.mpf(10) ** -19

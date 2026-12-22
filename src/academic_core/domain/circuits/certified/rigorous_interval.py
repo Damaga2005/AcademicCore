@@ -269,6 +269,14 @@ def _mono(name: str, x: Iv, p: int) -> Iv:
         raise IntervalError(f"Decimal {name} failed: {exc!r}") from exc
     if not (lo.is_finite() and hi.is_finite()):
         raise IntervalError(f"Decimal {name} out of range")
+    if name != "exp":
+        # a logarithm that rounds to 0 (argument within one ulp of 1) has a neighbour of astronomically
+        # small magnitude: widen that endpoint outwards to 10^-_MAX_DEC_EXP (still an enclosure)
+        tiny = Decimal((0, (1,), -_MAX_DEC_EXP))
+        if lo and lo.adjusted() < -_MAX_DEC_EXP:
+            lo = Decimal(0) if lo > 0 else tiny.copy_negate()
+        if hi and hi.adjusted() < -_MAX_DEC_EXP:
+            hi = tiny if hi > 0 else Decimal(0)
     for v in (lo, hi):
         if v and abs(v.adjusted()) > _MAX_DEC_EXP:
             # fail closed instead of building a rational with a million-digit denominator
