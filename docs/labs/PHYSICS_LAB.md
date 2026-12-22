@@ -11,7 +11,7 @@ Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D5)*
 
 ## Estado actual (2026-12-22) — leer primero
 
-> Resumen de una página del estado vigente. El detalle por área está en `PHYSICS_GAP_MATRIX.md` (veredictos §9.4–§9.12), el inventario operación a operación en `PHYSICS_INVENTARIO_PHY.md` (332 operaciones) y la entrega por oleadas en §9.46–§9.421 de este documento. Las secciones anteriores a §9.46 son especificación normativa e historia: sus cifras son fotografías de su fecha (véase el addendum anterior).
+> Resumen de una página del estado vigente. El detalle por área está en `PHYSICS_GAP_MATRIX.md` (veredictos §9.4–§9.12), el inventario operación a operación en `PHYSICS_INVENTARIO_PHY.md` (332 operaciones) y la entrega por oleadas en §9.46–§9.422 de este documento. Las secciones anteriores a §9.46 son especificación normativa e historia: sus cifras son fotografías de su fecha (véase el addendum anterior).
 
 **Exámenes: qué no cuenta como resuelto (regla 11, 2026-12-22).** Los 21 tests que hacían parte del trabajo se han revisado: 19 pasan ahora los datos al motor y comparan su salida, y 2 quedan **no soportados** (xfail, sin ejecutar): la σ de la interferometría costera (Final enero 2022 P1.3) y las cuestiones teóricas de noviembre de 2025. `tests/test_fisica_examenes_parciales_motor.py` vigila que no aparezcan nuevos. El análisis es sintáctico: no detecta números deducidos a mano y escritos como literales, así que no demuestra que el resto cumpla la regla.
 
@@ -4278,3 +4278,19 @@ Valores y sellos de los ejemplos: idénticos. **Coste:** la suma del paso a paso
   que la variable aparece entre las candidatas; a menudo son varias, porque en un producto dan el mismo número.
   Con números al azar: 950 «no sé», 1 causa casual.
 - El banco comprueba qué dice el corrector ante errores generados por él mismo, no errores reales de alumnos.
+
+### 9.422 Esquemas generados desde el cálculo (2026-12-22)
+
+- Hasta ahora los diagramas §9.15.3 eran editores que se rellenaban a mano; ningún resultado llegaba a ellos.
+  La pestaña «Esquema» dibuja ahora, al calcular, con los datos y resultados del motor, y exporta SVG, PDF y PNG.
+- 31 operaciones (`physics/esquemas.py`): planos inclinados (3), choques (3), proyectil, Atwood, viga, escalera,
+  fuerzas en un punto (2), movimiento circular, lente delgada, Snell, incidencia normal, circuitos (7), Carnot
+  T-S, Otto p-V, proceso p-V, pared térmica, cargas puntuales (2), niveles hidrogenoides y pozo infinito.
+- Si un modo no admite un dibujo honesto (reflexión total aparte, n > 6 en el pozo, cargas fuera de un plano
+  de coordenadas, más de 6 ramas o montaje mixto) no se dibuja. Cada dibujo declara qué está a escala y qué no.
+- **Comprobado:** los 31 con su caso de muestra: SVG válido, coordenadas dentro del lienzo, revisados en imagen;
+  geometría contra el cálculo en refracción, lente, plano, rozamiento y choques
+  (`tests/test_fisica_esquemas.py`). Con otros datos pueden solaparse rótulos: no está comprobado.
+  Sin probar en Windows ni en pantalla real.
+- Aviso previo, no causado por esto: una prueba que muestre un resultado en `PhysicsLabPanel` pasa, pero el
+  proceso termina con violación de segmento al cerrar (perfil de QtWebEngine sin liberar).

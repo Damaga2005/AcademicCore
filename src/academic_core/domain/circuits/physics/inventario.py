@@ -1104,6 +1104,12 @@ _SIMBOLOS_PRESENTACION_Y_SELLOS = {
     "correccion_lectura": "LARGO_MAXIMO LineaLeida normalizar_nombre piezas a_python leer_linea",
     "correccion_causas": "MAX_CAMBIOS MAX_PARES Causa formula_legible dos_errores por_dato buscar",
     "correccion_sustitucion": "numero_mal_puesto",
+    "esquemas": "ESQUEMAS esquema",
+    "esquemas_lienzo": "ANCHO ALTO NEGRO Esquema Lienzo Ejes numero con_prefijo",
+    "esquemas_mecanica": "cuna rodadura plano_dinamica colision_1d colision_sistemas choque_muelle parabola atwood viga escalera equilibrio newton circular",
+    "esquemas_optica": "lente snell incidencia_normal",
+    "esquemas_circuitos": "bateria maxima_potencia resistencias condensadores kirchhoff rc rl",
+    "esquemas_termo_campos": "carnot_ts otto proceso pared potencial_cargas multipolos hidrogenoide pozo_infinito",
     "correccion_unidades": "normalizar leer unidad_de convertir",
     "correccion_escrita": "MAX_LINEAS REDONDEO BIEN LineaCorregida CorreccionEscrita corregir_texto plantilla_texto",
 }

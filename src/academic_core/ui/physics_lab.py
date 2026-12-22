@@ -43,6 +43,7 @@ from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED
 from academic_core.ui import theme
 from academic_core.ui.latex_view import MODO_LATEX, MODO_TEXTO, LatexStepsView
 from academic_core.ui.physics_corrector import PanelCorrector
+from academic_core.ui.physics_esquema import PanelEsquema
 from academic_core.ui.physics_formulas import PanelFormulas
 from academic_core.ui.lab_view import PlotView, PlotView3D
 from academic_core.domain.circuits.physics.graficas import campo_carga_puntual_en, campo_cargas_en, csv_de_grafica, fotogramas_prefijo, informe_grafica_texto, isosuperficie_potencial_cargas, lineas_campo_carga_puntual, mallas_equipotenciales_carga, proyecto_dcl_a_texto, proyecto_dcl_desde_texto
@@ -1472,6 +1473,8 @@ class PhysicsLabPanel(QWidget):
         lay_grafica.addLayout(fila_exp)
         self.pestañas_resultados.addTab(self.texto_informe, "Informe Textual")
         self.pestañas_resultados.addTab(widget_grafica, "Gráfica")
+        self.panel_esquema = PanelEsquema()
+        self.pestañas_resultados.addTab(self.panel_esquema, "Esquema")
         # DCL editable (PHY-VIS-002): tabla de fuerzas + lienzo vectorial.
         widget_dcl = QWidget()
         lay_dcl = QVBoxLayout(widget_dcl)
@@ -2146,6 +2149,7 @@ class PhysicsLabPanel(QWidget):
             self._series_completas = []
             self._fotogramas = ()
             self._grafica_actual = None
+            self.panel_esquema.mostrar(None)
             self.grafica_banda.set_series([])
             self.grafica_residuos.set_series([])
             self.lbl_incert_desc.setText(
@@ -2191,6 +2195,7 @@ class PhysicsLabPanel(QWidget):
         self.visor_traza.actualizar_traza(res.desarrollo())
         # 4. Actualizar informe textual plano
         self.texto_informe.setPlainText(res.como_texto())
+        self.panel_esquema.mostrar(res)
         series_graf = [(s.name, list(s.xs), list(s.ys)) for s in (res.grafica.series if res.grafica else ())]
         self.grafica.set_series(series_graf)
         # Animación/paneles coordinados: fotogramas por prefijo de la 1ª serie.

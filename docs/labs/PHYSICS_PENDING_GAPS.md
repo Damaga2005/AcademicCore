@@ -12,7 +12,7 @@
 |---|---|
 | PHY-GAP-01 datos espectroscópicos | **Bloqueado por fuente/datos**: sin cambios; no se han añadido coeficientes |
 | PHY-GAP-02 trazabilidad UI/visualización | **Parcial**: recorrido automático de las 332 por el panel (`PHYSICS_TRAZABILIDAD_UI.md`); todas las magnitudes numéricas de los ejemplos tienen unidad o la indicación «según los datos/el campo»; sin revisión visual humana, ni exportación, ni matriz por las 36 áreas |
-| PHY-GAP-03 diagramas | **Pendiente**: sin cambios |
+| PHY-GAP-03 diagramas | **Parcial**: 31 de 332 operaciones dibujan su esquema desde el cálculo (§9.422); el resto, sin esquema |
 | PHY-GAP-04 corrector de procedimientos | **Parcial**: corrige sobre el texto del alumno y da la causa cuando la puede reproducir (§9.420); no prosa, métodos alternativos ni hipótesis físicas |
 | PHY-GAP-05 validación externa | **Parcial**: 76 comprobaciones independientes nuevas; 114 casos (68 de OpenStax); 279 operaciones sin ninguno; los 3 ejemplos antes sin soporte ya resueltos |
 | Sustituciones intermedias en el paso a paso | **Cubierto en los 332 ejemplos** con sustituciones tomadas del cálculo; de los bucles solo la primera vuelta |
@@ -62,6 +62,7 @@ El primer corte de visualización ya existe (DCL editable, campo 3D, animación 
 - Esquemas de experimentos e instrumentos con detalle suficiente (conexiones, escalas, incertidumbre, calibración y lectura).
 - Diagramas de circuitos con enlace real al modelo/circuito de CircuitsLab; el circuito sencillo editable de §9.81 no tiene acoplamiento de código con CircuitsLab.
 - Redes extendidas más allá del límite documentado de superceldas 4×4×4.
+- Esquemas generados desde el cálculo (§9.422) en el resto de operaciones que los admitan: hay 31.
 - Reconciliar los tipos de diagrama restantes de §9.15.3 y declarar por separado los que no pertenecen al alcance de PhysicsLab.
 
 ### PHY-GAP-04 — Corrector académico: límites de interpretación
@@ -69,7 +70,7 @@ El primer corte de visualización ya existe (DCL editable, campo 3D, animación 
 El corrector actualizado clasifica resultados numéricos, unidades, dimensiones, tolerancias y referencias inválidas. No debe presentarse como corrector integral de razonamiento.
 
 Pendiente:
-- Interpretar y evaluar procedimientos escritos paso a paso, no solo el resultado numérico.
+- Entender prosa, hipótesis físicas y métodos alternativos: las igualdades escritas ya se corrigen (§9.420–§9.421).
 - Detectar errores algebraicos intermedios, hipótesis físicas incorrectas y errores conceptuales cuando la respuesta contiene desarrollo.
 - Explicar propagación causal del primer error a los pasos posteriores, conservando el grado de certeza.
 - Separar errores de planteamiento, modelo, método numérico, unidades, redondeo e incertidumbre.

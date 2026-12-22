@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: MIT
+"""Esquemas: que se dibujen con los números del resultado y que la geometría diga lo mismo que el cálculo."""
+
+import copy
+import math
+import xml.etree.ElementTree as ET
+
+import pytest
+
+from academic_core.domain.circuits.physics.calculadoras import calcular
+from academic_core.domain.circuits.physics.esquemas import ESQUEMAS, esquema
+from academic_core.domain.circuits.physics.esquemas_lienzo import ALTO, ANCHO
+from academic_core.domain.circuits.physics.muestras import MUESTRAS
+
+SVG = "{http://www.w3.org/2000/svg}"
+
+
+def _resultado(op, **cambios):
+    entrada = copy.deepcopy(MUESTRAS[op])
+    entrada.update(cambios)
+    return calcular({"operacion": op, "entrada": entrada})
+
+
+def _dibujo(op, **cambios):
+    r = _resultado(op, **cambios)
+    s = esquema(r)
+    assert s is not None
+    return r, s, ET.fromstring(s.svg)
+
+
+def _lineas(raiz, nombre):
+    return [tuple(float(e.get(k)) for k in ("x1", "y1", "x2", "y2"))
+            for e in raiz.iter(SVG + "line") if e.get("data-nombre") == nombre]
+
+
+@pytest.mark.parametrize("op", sorted(ESQUEMAS))
+def test_cada_esquema_es_svg_valido_y_cabe_en_el_lienzo(op):
+    _, s, raiz = _dibujo(op)
+    assert s.titulo and len(s.descripcion) > 20
+    assert "nan" not in s.svg.lower().replace("nanometr", "") and "inf<" not in s.svg
+    for e in raiz.iter():
+        for clave, tope in (("x", ANCHO), ("x1", ANCHO), ("x2", ANCHO), ("cx", ANCHO),
+                            ("y", ALTO), ("y1", ALTO), ("y2", ALTO), ("cy", ALTO)):
+            if e.get(clave) is not None:
+                assert -1 <= float(e.get(clave)) <= tope + 1, (op, e.tag, clave, e.get(clave))
+
+
+def test_el_angulo_refractado_dibujado_es_el_calculado():
+    r, _, raiz = _dibujo("calculadora_snell_reflexio_total")
+    x1, y1, x2, y2 = _lineas(raiz, "refractado")[0]
+    assert math.degrees(math.atan2(x2 - x1, y2 - y1)) == pytest.approx(r.valores["angulo_refraccion_deg"], abs=0.05)
+
+
+def test_con_reflexion_total_no_hay_rayo_refractado():
+    _, s, raiz = _dibujo("calculadora_snell_reflexio_total", angulo_incidencia_deg=60.0)
+    assert not _lineas(raiz, "refractado") and "total" in s.descripcion
+
+
+@pytest.mark.parametrize("f, s_obj", [(0.2, -0.3), (0.2, -0.1), (-0.2, -0.3)])
+def test_los_dos_rayos_de_la_lente_se_cortan_en_la_imagen(f, s_obj):
+    _, _, raiz = _dibujo("calculadora_lents_primes_i_dioptres", distancia_focal_f_m=f, posicion_objeto_s_m=s_obj)
+    punta = _lineas(raiz, "imagen")[0][2:]
+    for i in (0, 1):
+        real = not _lineas(raiz, f"prolongado{i}")
+        x1, y1, x2, y2 = _lineas(raiz, f"saliente{i}" if real else f"prolongado{i}")[0]
+        # distancia de la punta de la imagen a la recta del rayo, en píxeles
+        d = abs((x2 - x1) * (y1 - punta[1]) - (x1 - punta[0]) * (y2 - y1)) / math.hypot(x2 - x1, y2 - y1)
+        assert d < 0.6
+
+
+@pytest.mark.parametrize("op", ["cuna_sin_rozamiento", "rodadura_plano_inclinado",
+                                "calculadora_dinamica_newton_general"])
+def test_en_el_plano_la_normal_es_perpendicular_y_el_peso_vertical(op):
+    r, _, raiz = _dibujo(op)
+    theta = math.radians(r.entrada.get("alpha_grados", r.entrada.get("theta_grados", r.entrada.get("angulo_plano_deg"))))
+    x1, y1, x2, y2 = _lineas(raiz, "N")[0]
+    assert (x2 - x1) * math.cos(theta) - (y2 - y1) * math.sin(theta) == pytest.approx(0.0, abs=0.05) and y2 < y1
+    x1, y1, x2, y2 = _lineas(raiz, "P")[0]
+    assert x2 == pytest.approx(x1) and y2 > y1
+
+
+def test_el_rozamiento_va_contra_el_movimiento_y_cambia_con_la_fuerza():
+    def sube(**cambios):
+        _, _, raiz = _dibujo("calculadora_dinamica_newton_general", **cambios)
+        x1, _, x2, _ = _lineas(raiz, "Fr")[0]
+        return x2 > x1  # hacia la derecha es plano arriba
+
+    assert sube() is True
+    assert sube(fuerza_externa_paralela_N=200.0) is False
+
+
+def test_las_flechas_de_un_choque_siguen_el_signo_de_la_velocidad():
+    r, _, raiz = _dibujo("calculadora_sistemes_particules_colisions_general")
+    for nombre, v in (("v1_Antes", r.entrada["v1_inicial_m_s"]), ("v1_Después", r.valores["v1_final_m_s"])):
+        x1, _, x2, _ = _lineas(raiz, nombre)[0]
+        assert (x2 - x1) * v > 0
+
+
+def test_una_operacion_sin_esquema_o_un_modo_que_no_lo_admite_no_dibuja():
+    assert esquema(_resultado("propagacion_errores")) is None
+    assert esquema(_resultado("calculadora_schrodinger_pou_i_tunel", nivel_n=40)) is None
+
+
+def test_la_pestana_dibuja_y_exporta(qtbot, tmp_path):
+    from academic_core.ui.physics_lab import PhysicsLabPanel
+
+    panel = PhysicsLabPanel()
+    qtbot.addWidget(panel)
+    panel._mostrar_resultado(_resultado("ciclo_otto"))
+    pestana = panel.panel_esquema
+    assert pestana.actual is not None and "Otto" in pestana.actual.titulo
+    for formato, firma in (("svg", b"<svg"), ("pdf", b"%PDF"), ("png", b"\x89PNG")):
+        ruta = tmp_path / f"e.{formato}"
+        assert pestana.exportar(str(ruta), formato)
+        assert ruta.read_bytes().startswith(firma)
+    panel._mostrar_resultado(_resultado("propagacion_errores"))
+    assert pestana.actual is None and not pestana.exportar(str(tmp_path / "no.svg"), "svg")
