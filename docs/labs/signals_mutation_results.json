@@ -215,7 +215,7 @@
   "errors:require_finite": "salida",
   "errors:require_member": "salida",
   "experiment_record:ExperimentRecord.from_json": "salida",
-  "experiment_record:ExperimentRecord.to_json": "abierta",
+  "experiment_record:ExperimentRecord.to_json": "detectada",
   "experiment_record:acquisition_for_signal": "detectada",
   "experiment_record:csv_provenance": "detectada",
   "experiment_record:data_digest": "salida",

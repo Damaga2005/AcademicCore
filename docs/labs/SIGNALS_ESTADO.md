@@ -29,7 +29,7 @@ Punto de entrada. Si otro documento de SignalsLab dice algo distinto sobre el es
 ## 2. Qué se ha comprobado sobre el motor
 
 - **855 funciones públicas**, clasificadas por tipo en el inventario. Evidencia (clasificación automática del código de los tests): solución oficial 269, referencia externa (NumPy, SciPy, etc.) 239, valores o identidades escritos en el test 341, 6 con solo propiedades o errores, 0 sin test.
-- **Mutación** (`tools/signals_mutation.py`, 2026-12-22, motor optimizado): 855 funciones: en 661 las alteraciones probadas (hasta 2 por función) hacen fallar algún test; en 164, sin operador que alterar, se perturbó el valor devuelto o se borró el cuerpo y algún test falla (prueba más débil); 30 son equivalentes (motivo anotado en el inventario, juicio propio, no demostración); 0 abiertas. La pasada completa dio 17 abiertas; se cerraron con tests nuevos, con la corrección de la herramienta (excluía ficheros con tests de comportamiento) y con 5 equivalentes. La herramienta corregida se ha ejecutado sobre esas 17, no sobre las 855 (las demás ya estaban detectadas y desde entonces solo se han añadido tests).
+- **Mutación** (`tools/signals_mutation.py`, 2026-12-22, motor optimizado): 855 funciones: en 660 las alteraciones probadas (hasta 2 por función) hacen fallar algún test; en 165, sin operador que alterar, se perturbó el valor devuelto o se borró el cuerpo y algún test falla (prueba más débil); 30 son equivalentes (motivo anotado en el inventario, juicio propio, no demostración); 0 abiertas. Última pasada completa sobre las 855 con la herramienta corregida (2026-12-22): 1 abierta (la sangría del registro guardado, `ExperimentRecord.to_json`), cerrada con un test y comprobada con `--only`.
 - **Defectos corregidos al hacerlo:** ver la última sección de [`SIGNALS_PENDING_GAPS.md`](SIGNALS_PENDING_GAPS.md).
 
 **Lo que esto no demuestra:** que todos los cálculos sean correctos para toda entrada. El 96 % mide cuánto detectan los tests, no la probabilidad de que no queden errores. Gran parte de los valores esperados no son soluciones oficiales: son identidades o cálculos independientes escritos para estos tests.
@@ -56,5 +56,5 @@ Punto de entrada. Si otro documento de SignalsLab dice algo distinto sobre el es
 | `tools/signals_lab_boundaries.py` | 77 nombres, 0 problemas |
 | `pytest` sobre `tests/test_signals*.py` tras la optimización del motor | 4026 pasan, 3 saltados, 6 fallos esperados y 1 fallo por el documento de fronteras desfasado, ya regenerado |
 | Mutación | reproducible con `python tools/signals_mutation.py --progress FICHERO` (unas 3 horas); 0 abiertas (§2) |
-| `pytest` sobre `tests/test_signals*.py` y `test_architecture.py` tras cerrar las mutaciones | 4155 pasan, 3 saltados, 6 fallos esperados, 0 fallos |
+| `pytest` sobre `tests/test_signals*.py` y `test_architecture.py` tras cerrar las mutaciones | 4172 ejecutados, 0 fallos, 9 omitidos o con fallo esperado |
 | CI | no ejecutada |

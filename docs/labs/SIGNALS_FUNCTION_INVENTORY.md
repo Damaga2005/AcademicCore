@@ -19,14 +19,14 @@ Se altera un operador o una constante dentro de la función (hasta dos alteracio
 
 | Resultado | Significado | Funciones |
 |---|---|---:|
-| detectada | todas las alteraciones probadas hacen fallar algún test | 661 |
+| detectada | todas las alteraciones probadas hacen fallar algún test | 660 |
 | equivalente | las que no se detectan no cambian el resultado (motivo anotado) | 30 |
 | abierta | alguna alteración que cambia el resultado no se detecta | 0 |
-| salida | sin operador que alterar: al cambiar el valor devuelto (o borrar el cuerpo) algún test falla | 164 |
+| salida | sin operador que alterar: al cambiar el valor devuelto (o borrar el cuerpo) algún test falla | 165 |
 | sin-punto | no hay nada que alterar ni se ha perturbado la salida: esta prueba no dice nada | 0 |
 | sin-medir | función posterior a la medición | 0 |
 
-Sobre las 691 funciones con algún punto alterable: 661 detectadas (95.7 %), 691 contando las equivalentes (100.0 %).
+Sobre las 690 funciones con algún punto alterable: 660 detectadas (95.7 %), 690 contando las equivalentes (100.0 %).
 
 ### Alteraciones no detectadas y motivo
 
@@ -594,7 +594,7 @@ Sobre las 691 funciones con algún punto alterable: 661 detectadas (95.7 %), 691
 | `biquad_sos` | `FixedPointQuantizer.quantize_val` | C | salida | `test_signals_lab_boundaries.py::test_biquad_quantizer_is_the_fixed_point_engine` |
 | `biquad_sos` | `FixedPointQuantizer.simulate_zero_input_limit_cycle` | C | detectada | `test_signals_oracle_filters_audio.py::test_zero_input_limit_cycle_detects_rounding_oscillation` |
 | `biquad_sos` | `group_delay` | A | detectada | `test_signals_exam_group_delay_detection.py::test_es172_mit6341_ps2_2a_retardo_de_grupo_negativo_en_w0` |
-| `biquad_sos` | `polynomial_group_delay` | B | detectada | `test_signals_oracle_filters_audio.py::test_group_delay_matches_scipy_and_linear_phase` |
+| `biquad_sos` | `polynomial_group_delay` | B | salida | `test_signals_oracle_filters_audio.py::test_group_delay_matches_scipy_and_linear_phase` |
 | `direct_form_precision` | `DirectFormPrecision.stability_margin` | C | detectada | `test_signals_direct_form_precision.py::test_single_real_pole_bound_is_tiny` |
 | `direct_form_precision` | `analyze_direct_form_precision` | B | equivalente | `test_signals_direct_form_precision.py::test_no_realised_instability_is_missed_on_random_pole_sets` |
 | `fixed_point_dsp` | `FixedPointFormat.integer_bits` | C | detectada | `test_signals_fixed_point_dsp.py::test_accumulator_format_growth` |
