@@ -4,28 +4,24 @@
     python tools/ui_compara.py labs eng --out capturas [--chrome RUTA]
 
 Izquierda la maqueta, derecha la app. No decide si son iguales: es para mirarlas. Usa una carpeta
-de datos temporal con las asignaturas que «cursa» la maqueta; no toca los datos del usuario.
+de datos temporal con el plan de la maqueta y una asignatura rellena; no toca los datos del usuario.
 """
 
 from __future__ import annotations
 
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 SIZES = ((1440, 900), (800, 900))
-SUBJECTS = (("230903", "Càlcul"), ("230910", "Dispositius Electrònics"),
-            ("230911", "Disseny Digital"), ("230914", "Probabilitat i Processos Estocàstics"),
-            ("230913", "Senyals i Sistemes"),
-            ("230301", "Simulació i Anàlisi de Circuits Mitjançant PSpice"),
-            ("230920", "Sistemes de Mesura"))
 RECENT = ("engineering/circuits", "engineering/signals", "learn/math")
 
 
@@ -45,22 +41,81 @@ def shoot_mockup(chrome: str, route: str, width: int, height: int, out: Path, pr
                    check=True, timeout=60, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def mockup_plan() -> tuple[list, dict]:
+    """El plan y las notas de ejemplo de la maqueta, leídos de ella."""
+    text = (ROOT / "docs/ux/maqueta/proto.html").read_text(encoding="utf-8")
+    block = text[text.index("const PLAN=["):]
+    plan = re.findall(r"\['(\w+)',[\"'](.+?)[\"'],(\d+),([\d.]+),'(ob|op|tfg)'\]", block[:block.index("];")])
+    states = dict((code, (state, grade)) for code, state, grade in
+                  re.findall(r"'(\d+)':\['(sup|cur)'(?:,([\d.]+))?", text[text.index("const EXP={"):][:900]))
+    return plan, states
+
+
 def sample_app():
     from academic_core.application import AcademicApp
     from academic_core.config import Settings
     from academic_core.ui import state_store
     app = AcademicApp(Settings.load())
     app.settings.ensure_dirs()
-    app.ensure_demo()
-    term = app.queries.tree()[0]["degrees"][0]["years"][0]["terms"][0]["term"].stable_id
-    for code, name in SUBJECTS:
-        subject = app.svc.create_subject(name, term, code=code, acronym=f"A{code}", credits=6.0)
-        subject.state = "cursando"
-        app.svc.update_subject(subject)
+    svc = app.svc
+    degree = svc.create_degree(svc.create_university("ETSETB").stable_id, "GREELEC")
+    year = svc.create_year(degree.stable_id, "2026-27")
+    terms = [svc.create_term(year.stable_id, f"Q{i}", "cuatrimestre", i).stable_id for i in (1, 2)]
+    plan, states = mockup_plan()
+    for code, name, quarter, ects, kind in plan:
+        quarter = int(quarter)
+        subject = svc.create_subject(name, terms[(quarter + 1) % 2], code=code, credits=float(ects),
+                                     course=(quarter + 1) // 2,
+                                     kind={"ob": "obligatoria", "op": "optativa", "tfg": "tfg"}[kind])
+        state, grade = states.get(code, ("pen", ""))
+        subject.state = {"sup": "superada", "cur": "cursando", "pen": "pendiente"}[state]
+        subject.final_grade = grade or None
+        svc.update_subject(subject)
+    app.plans.set_degree_plan("240")
+    sample_subject(app)
     for days, route in reversed(list(enumerate(RECENT, 1))):
         at = datetime.now(timezone.utc) - timedelta(days=days, minutes=5)
         state_store.push_recent_route(route, route, at.isoformat())
     return app
+
+
+def sample_subject(app) -> str:
+    """Senyals i Sistemes con lo que enseña la ficha de la maqueta."""
+    from academic_core.domain.entities import SubjectStaff
+    sid = "subject:senyals-i-sistemes"
+    today = date.today()
+    for title, kind, days, start, end, room in (
+            ("Problemas bloque 3", "tarea_general", 8, "", "", ""),
+            ("Lab 4 · DFT i espectre", "entrega", 12, "15:00", "17:00", "C5-L2"),
+            ("Examen final", "examen_final", 32, "", "", "")):
+        app.calendar.create_task(title, today + timedelta(days=days), subject_id=sid, kind=kind,
+                                 start=start, end=end, room=room)
+    monday = today - timedelta(days=today.weekday())
+    for weekday, start, end in ((4, "10:00", "12:00"), (5, "12:00", "14:00")):
+        app.calendar.add_series(sid, "teoria", weekday, start, end, monday, monday + timedelta(weeks=12),
+                                room="A1-105")
+    for i, (title, state) in enumerate((
+            ("Senyals i sistemes en el domini del temps", "dominado"),
+            ("Senyals i sistemes en el domini transformat", "flojo"),
+            ("Senyals periòdics i mostratge", "no_visto"),
+            ("Transformada discreta de Fourier, correlació i espectre", "no_visto")), 1):
+        app.svc.create_topic(sid, f"{i:02d}", title, "Convolució · Mostratge · Filtratge")
+        app.plans.rate_topic(sid, title, state, today)
+    scheme = app.evaluation.save_parts(sid, [
+        {"name": "Control a mig curs", "weight": "30"}, {"name": "Laboratorio", "weight": "10", "count": "4"},
+        {"name": "Examen final", "weight": "60"}])
+    marks = [c.stable_id for c in scheme.all_components()]
+    app.evaluation.set_score(marks[0], "6.4")
+    for block in scheme.blocks:
+        for component, mark in zip(block.members(), ("8.5", "7.5")):
+            app.evaluation.set_score(component.stable_id, mark)
+    for name, role, groups in (("Francesc Molina Oliveras", "tu grupo", "G12"),
+                               ("Francisco Vallverdú Bayés", "responsable", "G11–13")):
+        person = app.svc.create_professor(name)
+        app.academic.attach_staff(SubjectStaff(sid, person.stable_id, role, groups))
+    for name, url in (("Atenea", "https://atenea.upc.edu/"), ("Wuolah", "https://wuolah.com/")):
+        app.material.add_external_resource(sid, name, url)
+    return sid
 
 
 def main() -> int:
@@ -94,6 +149,8 @@ def main() -> int:
             widget = qml_nav.create_shell(nav)
             widget.resize(width, height)
             widget.show()
+            if args.route.startswith("learn/subject/"):
+                nav.openSubject("subject:senyals-i-sistemes")
             nav.go(args.route)
             QTest.qWait(200)
             QThreadPool.globalInstance().waitForDone(30000)

@@ -91,24 +91,6 @@ Rectangle {
                 x: 12; y: 22
                 width: parent.width - 24
                 spacing: 2
-                // bloque de la asignatura abierta, solo en sus secciones
-                Rectangle {
-                    objectName: "subjectBlock"
-                    visible: nav.subjectName !== "" && nav.rail[2].active
-                    width: parent.width
-                    height: visible ? subjectText.implicitHeight + 20 : 0
-                    radius: 12
-                    color: Theme.card
-                    border.color: Theme.hairline
-                    Column {
-                        id: subjectText
-                        x: 12; y: 10
-                        width: parent.width - 24
-                        AcText { width: parent.width; text: nav.subjectName; font.pixelSize: 13; font.weight: Font.DemiBold; wrapMode: Text.WordWrap }
-                        AcText { visible: text !== ""; text: nav.subjectDetail; font.pixelSize: 12; color: Theme.tertiary }
-                    }
-                }
-                Item { width: 1; height: nav.subjectName !== "" && nav.rail[2].active ? 16 : 0 }
                 Repeater {
                     model: nav.sections
                     Column {
@@ -231,9 +213,13 @@ Rectangle {
             anchors.topMargin: 18
             anchors.bottom: parent.bottom
             width: parent.width
-            AcText { id: heading; text: nav.title; font.pixelSize: 26; font.weight: Font.DemiBold }
+            AcText { id: heading; visible: !page.ownHeading; height: visible ? implicitHeight : 0; text: nav.title; font.pixelSize: 26; font.weight: Font.DemiBold }
             // pantallas ya pasadas a QML, por ruta; las demás solo tienen título
-            readonly property string screen: ({"engineering/aerospace": "Aero.qml", "labs": "Labs.qml"})[nav.current] ?? ""
+            readonly property string screen: ({"engineering/aerospace": "Aero.qml", "labs": "Labs.qml", "learn/subjects": "Subjects.qml"})[nav.current]
+                                              ?? (nav.current.startsWith("learn/subject/") ? "Subject.qml" : "")
+            // estas llevan el título y sus botones dentro, y se desplazan hasta el borde
+            readonly property bool ownHeading: screen.startsWith("Subject")
+            readonly property bool bleeds: ownHeading || nav.current === "labs"
             AcText {
                 objectName: "pending"
                 visible: page.screen === ""
@@ -247,9 +233,9 @@ Rectangle {
             Loader {
                 objectName: "screen"
                 anchors.top: heading.bottom
-                anchors.topMargin: nav.current === "labs" ? 14 : 12
+                anchors.topMargin: page.ownHeading ? 0 : nav.current === "labs" ? 14 : 12
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: nav.current === "labs" ? -20 : 0  // se desplaza hasta el borde, como la maqueta
+                anchors.bottomMargin: page.bleeds ? -20 : 0  // se desplaza hasta el borde, como la maqueta
                 width: parent.width
                 source: page.screen
             }

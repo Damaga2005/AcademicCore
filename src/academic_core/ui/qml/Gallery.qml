@@ -48,6 +48,7 @@ ApplicationWindow {
             AcCard {
                 width: 300; title: "Entradas"
                 AcField { width: parent.width; label: "Nombre"; placeholderText: "Escribe…" }
+                AcDateField { width: parent.width; label: "Fecha" }
                 AcComboBox { width: parent.width; model: ["Circuitos", "Señales", "Física"] }
                 AcProgressBar { width: parent.width; value: 0.6 }
                 Row {
@@ -59,10 +60,12 @@ ApplicationWindow {
                     spacing: 8
                     AcButton { text: "Confirmar"; onClicked: confirm.open() }
                     AcButton { text: "Visor"; onClicked: viewer.open() }
+                    AcButton { text: "Formulario"; onClicked: form.open() }
                 }
             }
             AcCard {
-                width: 560; title: "Tabla"
+                width: 560
+                AcCardHead { width: parent.width; title: "Tabla"; note: "con nota"; AcLink { text: "Enlace ›" } }
                 AcTable {
                     width: parent.width
                     headers: ["Asignatura", "Curso", "Nota"]
@@ -75,5 +78,6 @@ ApplicationWindow {
     AcToast { id: toast; objectName: "toast" }
     AcMenu { id: menu; objectName: "menu"; Action { text: "Abrir" } Action { text: "Borrar"; enabled: false } }
     AcConfirmDialog { id: confirm; objectName: "confirm"; title: "¿Borrar?"; message: "No se puede deshacer." }
+    AcFormDialog { id: form; title: "Formulario"; AcField { width: parent.width; label: "Nombre" } }
     AcViewer { id: viewer; objectName: "viewer"; title: "Visor"; AcText { anchors.centerIn: parent; text: "Contenido a pantalla completa" } }
 }

@@ -319,7 +319,7 @@ def test_assign_dialog(screen):
                if i.property("text") == "Control" and i.metaObject().indexOfSignal("toggled()") >= 0)
     at = box.mapToScene(QPointF(9, box.height() / 2)).toPoint()
     QTest.mouseClick(widget, Qt.LeftButton, Qt.NoModifier, at)
-    next(i for i in _items(dialog.property("footer")) if i.objectName() == "assignSave").clicked.emit()
+    next(i for i in _items(dialog.property("footer")) if i.objectName() == "formSave").clicked.emit()
     QTest.qWait(300)
     assert [link["name"] for link in labs.subjects[1]["links"]] == ["Control"]
     assert _find(widget, "cambiar")

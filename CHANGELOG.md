@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-22 — Asignaturas en QML (UI-4, parcial), en la rama `ui/qml-base`
+
+- **Corregida una pérdida de datos, también en la app de widgets:** al crear una tercera actividad del mismo tipo en una asignatura (examen, entrega, proyecto o tarea) se sobrescribía la segunda, porque el contador de identificadores no avanzaba. Las que ya se perdieron no se recuperan. `application/ids.py`, `tests/test_activity_ids.py`.
+- Portada (`ui/qml/Subjects.qml`): avance del título, asignaturas en curso y plan de estudios con búsqueda, filtros, agrupación, orden y vista de tablero o tabla. Alta de asignaturas.
+- Ficha (`ui/qml/Subject*.qml`): Resumen, Actividades, Notas, Planificación (semana y lista) y Guía docente; se edita todo desde ahí. `ui/qml_subjects.py`, `application/subject_overview.py`, `application/forms.py`.
+- Notas: cuánto llevas, cuánto has perdido y qué media necesitas (`domain/evaluation.py`, `standing`); comprobado metiendo esa media en lo pendiente y evaluando con el motor de siempre.
+- Eliminar un examen elimina también su espacio de estudio si está vacío; antes no se podía eliminar.
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Diferencias con la maqueta y lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «UI-4: comparación con la maqueta».
+
 ## 2026-12-22 — Portada de laboratorios en QML (UI-7, parcial), en la rama `ui/qml-base`
 
 - `ui/qml/Labs.qml` + `ui/qml_labs.py` + `application/labs_catalog.py`: búsqueda (también por operaciones y calculadoras del motor), seguir donde lo dejaste, herramientas de las asignaturas en curso (con asignación a mano) y los 15 laboratorios y herramientas. Las cifras se leen del motor.

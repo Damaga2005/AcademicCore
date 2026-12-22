@@ -110,7 +110,7 @@ def test_subject_and_course_come_from_the_app(qapp, core):
     assert uni["university"].name in nav.course
     assert nav.openSubject("subject:c1")
     assert nav.current == "learn/subject/summary"
-    assert (nav.subjectName, nav.subjectDetail) == ("Circuitos I", "CIR1 · 6 ECTS")
+    assert (nav.subjectName, nav.subjectId) == ("Circuitos I", "subject:c1")
     assert [c["text"] for c in nav.crumbs] == ["Asignaturas", "Circuitos I", "Resumen"]
 
 
@@ -148,11 +148,7 @@ def test_ctrl_k_opens_the_palette_and_block_shows(qapp, core, monkeypatch):
     widget.show()
     nav.searchRequested.emit()
     assert opened == [nav]
-    block = widget.rootObject().findChild(QObject, "subjectBlock")
     nav.openSubject("subject:c1")
     QTest.qWait(50)
-    assert block.property("visible")
-    nav.go("home")
-    QTest.qWait(50)
-    assert not block.property("visible")
+    assert nav.sections == []  # la ficha lleva sus pestañas dentro, como la maqueta
     widget.close()

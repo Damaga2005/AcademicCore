@@ -190,6 +190,13 @@ class AcademicRepository:
                     link.order, link.email, link.office, link.virtual_url))
         cx.commit(); cx.close()
 
+    def detach_staff(self, subject_id: str, professor_id: str) -> None:
+        """Unlinks; the professor record stays (other subjects may share it)."""
+        cx = self.db.connect()
+        cx.execute("DELETE FROM subject_staff WHERE subject_id=? AND professor_id=?",
+                   (subject_id, professor_id))
+        cx.commit(); cx.close()
+
     def staff_of(self, subject_id: str) -> list[tuple[E.Professor, E.SubjectStaff]]:
         cx = self.db.connect()
         rows = cx.execute(

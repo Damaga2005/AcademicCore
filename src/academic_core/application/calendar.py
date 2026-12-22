@@ -15,6 +15,7 @@ from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, timezone
 from difflib import SequenceMatcher
 
+from academic_core.application.forms import FormError
 from academic_core.application.ids import allocate
 from academic_core.domain import schedule as S
 from academic_core.domain.conflicts import Conflict, TimedItem, detect
@@ -69,7 +70,9 @@ class CalendarService:
         if subject_id and self.academic.get_subject(subject_id) is None:
             raise _err(f"unknown subject: {subject_id}", "AC-ACD-002")
         try:
-            t = Task(allocate(self.academic, "task", subject_id), subject_id, title.strip(),
+            t = Task(allocate(self.academic, "task", subject_id,
+                              [x.stable_id for x in self.planning.tasks_of(subject_id)]),
+                     subject_id, title.strip(),
                      kind, day, start, end, priority, **extra)
         except (DomainError, TypeError) as e:
             raise _err(str(e), "AC-ACD-004") from e
@@ -93,6 +96,16 @@ class CalendarService:
         t = replace(t, state="hecha" if done else "pendiente")
         self.planning.add_task(t)
         return t
+
+    def delete_task(self, task_id: str) -> None:
+        """Also removes the study space an exam task created, unless it already has work in it."""
+        self._task(task_id)
+        space = self.spaces.of_task(task_id)
+        if space:
+            if self.spaces.documents(space) or self.spaces.goals(space):
+                raise FormError("Su espacio de estudio tiene material: vacíalo antes de eliminarla")
+            self.spaces.delete(space)
+        self.planning.delete_task(task_id)
 
     def postpone(self, task_id: str, days: int) -> Task:
         t = self._task(task_id)

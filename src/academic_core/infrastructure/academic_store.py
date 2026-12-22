@@ -95,6 +95,10 @@ class EvaluationRepository(_Base):
                   (m.stable_id, scheme.subject_id, scheme.stable_id, block_id, m.name, m.kind,
                    str(m.weight), _s(m.score), _s(m.min_grade), m.order))
 
+    def subjects_with_schemes(self) -> set[str]:
+        with self._read() as cx:
+            return {r[0] for r in cx.execute("SELECT DISTINCT subject_id FROM assessment_schemes")}
+
     def schemes_of(self, subject_id: str) -> list[EV.AssessmentScheme]:
         with self._read() as cx:
             srows = cx.execute("SELECT * FROM assessment_schemes WHERE subject_id=?"
@@ -345,6 +349,14 @@ class StudySpaceRepository(_Base):
                               " ORDER BY stable_id").fetchall()
         return [r["stable_id"] for r in rows]
 
+    def delete(self, stable_id: str) -> None:
+        """Only an empty space: one with documents or goals is the student's work."""
+        with self._tx() as c:
+            for table in ("study_space_documents", "study_space_goals"):
+                if c.execute(f"SELECT 1 FROM {table} WHERE space_id=?", (stable_id,)).fetchone():
+                    raise IntegrityError(f"study space is not empty: {stable_id}")
+            c.execute("DELETE FROM study_spaces WHERE stable_id=?", (stable_id,))
+
     def add_document(self, d: CM.StudySpaceDocument, cx=None) -> None:
         with self._tx(cx) as c:
             if not c.execute("SELECT 1 FROM study_spaces WHERE stable_id=?",
@@ -466,6 +478,10 @@ class PersonalRepository(_Base):
                                 date.fromisoformat(r["last_review"]) if r["last_review"] else None,
                                 date.fromisoformat(r["next_review"]) if r["next_review"] else None)
                 for r in rows]
+
+    def delete_concept(self, stable_id: str) -> None:
+        with self._tx() as c:
+            c.execute("DELETE FROM study_concepts WHERE stable_id=?", (stable_id,))
 
     def add_activity_day(self, day: date, cx=None) -> None:
         with self._tx(cx) as c:

@@ -14,6 +14,7 @@ from .qml_labs import LabsBridge
 from .qml_link import LinkBridge
 from .qml_maneuver import ManeuverBridge
 from .qml_orbit import OrbitBridge
+from .qml_subjects import CourseBridge, PlanBridge
 from .search import SearchDialog, kind_label
 
 #: trazos de los iconos de la barra lateral, tomados de la maqueta
@@ -40,7 +41,7 @@ class Nav(QObject):
         self.core = core  # AcademicApp; sin él no hay búsqueda ni datos de asignaturas
         self._course = course
         self._subject = ""
-        self._subject_detail = ""
+        self._subject_id = ""
         self._term = ""
         self._history = routes.History()
         self._history.push("home")
@@ -73,8 +74,8 @@ class Nav(QObject):
         return self._subject
 
     @Property(str, notify=changed)
-    def subjectDetail(self) -> str:
-        return self._subject_detail
+    def subjectId(self) -> str:
+        return self._subject_id
 
     @Property(str, notify=changed)
     def title(self) -> str:
@@ -88,8 +89,8 @@ class Nav(QObject):
 
     @Property("QVariantList", notify=changed)
     def sections(self) -> list[dict]:
-        ids = routes.rail_entry(self.current)[2]
-        if len(ids) < 2:
+        key, _label, ids = routes.rail_entry(self.current)
+        if len(ids) < 2 or key == "subjects":  # la ficha lleva sus propias pestañas
             return []
         return [{"id": i, "label": routes.rail_route(i).label, "active": i == self.current,
                  "group": routes.RAIL_GROUPS.get(i, "")}
@@ -121,7 +122,7 @@ class Nav(QObject):
 
     @Slot(str)
     def setSubject(self, name: str) -> None:
-        self._subject, self._subject_detail, self._term = name, "", ""
+        self._subject, self._subject_id, self._term = name, "", ""
         self.changed.emit()
 
     @Slot(str, result=bool)
@@ -130,9 +131,8 @@ class Nav(QObject):
         if subject is None:
             self.message.emit("Esa asignatura ya no existe")
             return False
-        self._subject, self._term = subject.name, subject.term_id
-        credits = f"{subject.credits:g} ECTS" if subject.credits else ""
-        self._subject_detail = " · ".join(p for p in (subject.code, credits) if p)
+        self._subject_id = stable_id
+        self.reloadSubject()
         try:
             self.core.search_history.record_recent(
                 "asignatura", stable_id, subject.name, "learn/subject/summary")
@@ -141,6 +141,12 @@ class Nav(QObject):
         self.go("learn/subject/summary")
         self.changed.emit()
         return True
+
+    def reloadSubject(self) -> None:
+        """Tras editar la asignatura abierta: el nombre y el curso de la barra superior."""
+        subject = self.core.academic.get_subject(self._subject_id)
+        self._subject, self._term = subject.name, subject.term_id
+        self.changed.emit()
 
     def follow(self, picked) -> None:
         """Lleva a lo elegido en la paleta (``SearchDialog.selection()``)."""
@@ -186,6 +192,8 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
                          ("coverage", CoverageBridge), ("link", LinkBridge)):
         widget.rootContext().setContextProperty(name, bridge(widget))
     widget.rootContext().setContextProperty("labs", LabsBridge(nav.core, widget))
+    widget.rootContext().setContextProperty("plan", PlanBridge(nav.core, widget))
+    widget.rootContext().setContextProperty("sheet", CourseBridge(nav, widget))
     if nav.core is not None:
         nav.searchRequested.connect(lambda: open_search(nav, widget))
     widget.setSource(QUrl.fromLocalFile(str(qml_base.QML_DIR / "Shell.qml")))

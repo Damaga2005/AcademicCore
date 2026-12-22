@@ -7,6 +7,9 @@ Column {
     property string label
     property alias text: input.text
     property alias placeholderText: input.placeholderText
+    signal accepted()
+    signal edited()
+    function focusInput() { input.forceActiveFocus(); input.selectAll() }
     spacing: 4
     AcText { visible: root.label; text: root.label; font.pixelSize: 12; color: Theme.tertiary }
     TextField {
@@ -20,6 +23,8 @@ Column {
         font.pixelSize: 13
         padding: 8
         Accessible.name: root.label
+        onTextEdited: root.edited()
+        Keys.onReturnPressed: event => { root.accepted(); event.accepted = false }  // en un diálogo, además guarda
         background: Rectangle {
             radius: 8
             color: Theme.card

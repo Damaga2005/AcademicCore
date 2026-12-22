@@ -6,6 +6,8 @@ Item {
     id: root
     property var model: []
     property int currentIndex: 0
+    property bool controlled: false  // `currentIndex` enlazado: solo avisa, no lo pisa
+    signal picked(int index)
     implicitWidth: row.implicitWidth
     implicitHeight: row.implicitHeight + 1
     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.hairline }
@@ -21,7 +23,7 @@ Item {
                 readonly property bool current: root.currentIndex === index
                 text: modelData
                 topPadding: 4; bottomPadding: 10
-                onClicked: root.currentIndex = index
+                onClicked: { if (!root.controlled) root.currentIndex = index; root.picked(index) }
                 Keys.onReturnPressed: clicked()
                 contentItem: AcText {
                     text: tab.text

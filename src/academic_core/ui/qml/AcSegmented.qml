@@ -5,7 +5,11 @@ import QtQuick.Controls.Basic
 Rectangle {
     id: root
     property var model: []
-    property int currentIndex: 0
+    property int currentIndex: 0  // -1: ninguna
+    property var tones: []  // color del texto elegido, por posición
+    property bool small: false
+    property bool controlled: false  // `currentIndex` enlazado: solo avisa, no lo pisa
+    signal picked(int index)
     implicitWidth: row.implicitWidth + 6
     implicitHeight: row.implicitHeight + 6
     radius: 10
@@ -22,15 +26,16 @@ Rectangle {
                 required property int index
                 required property string modelData
                 text: modelData
-                padding: 6
-                leftPadding: 13; rightPadding: 13
-                onClicked: root.currentIndex = index
+                padding: root.small ? 3 : 6
+                leftPadding: root.small ? 9 : 13; rightPadding: leftPadding
+                Accessible.checked: root.currentIndex === index
+                onClicked: { if (!root.controlled) root.currentIndex = index; root.picked(index) }
                 Keys.onReturnPressed: clicked()
                 contentItem: AcText {
                     text: seg.text
-                    font.pixelSize: 13
+                    font.pixelSize: root.small ? 12 : 13
                     font.weight: root.currentIndex === seg.index ? Font.DemiBold : Font.Normal
-                    color: root.currentIndex === seg.index ? Theme.ink : Theme.secondary
+                    color: root.currentIndex === seg.index ? root.tones[seg.index] ?? Theme.ink : Theme.secondary
                 }
                 background: Rectangle {
                     radius: 8
