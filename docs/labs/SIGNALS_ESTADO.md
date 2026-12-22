@@ -30,6 +30,7 @@ Punto de entrada. Si otro documento de SignalsLab dice algo distinto sobre el es
 
 - **855 funciones públicas**, clasificadas por tipo en el inventario. Evidencia (clasificación automática del código de los tests): solución oficial 269, referencia externa (NumPy, SciPy, etc.) 239, valores o identidades escritos en el test 341, 6 con solo propiedades o errores, 0 sin test.
 - **Mutación:** 694 funciones tienen algún operador o constante que alterar; en 666 (96,0 %) las alteraciones probadas (hasta 2 por función) hacen fallar algún test y en las otras 28 no cambian el resultado (motivo anotado, juicio propio). En las 161 restantes se perturbó el valor devuelto o se borró el cuerpo y algún test falla; es una prueba más débil.
+- **Mutación, pasada con `tools/signals_mutation.py` (2026-12-22, motor optimizado):** 855 funciones: 649 detectadas, 164 comprobadas por la salida, 25 equivalentes y **17 abiertas**. Sustituye a las cifras de la línea anterior. La herramienta excluye algunos ficheros de test (`boundaries`, `media_profiles`, entre otros), así que parte de las abiertas puede ser un efecto de esa exclusión; revisión en curso.
 - **Defectos corregidos al hacerlo:** ver la última sección de [`SIGNALS_PENDING_GAPS.md`](SIGNALS_PENDING_GAPS.md).
 
 **Lo que esto no demuestra:** que todos los cálculos sean correctos para toda entrada. El 96 % mide cuánto detectan los tests, no la probabilidad de que no queden errores. Gran parte de los valores esperados no son soluciones oficiales: son identidades o cálculos independientes escritos para estos tests.

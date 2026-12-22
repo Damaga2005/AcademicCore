@@ -682,7 +682,7 @@ Misma huella bit a bit antes y después en las entradas comparadas (no es una pr
 | Pestaña estocástica (un clic) | 268 ms | 120 ms |
 | Barrido de stubs (un clic) | 799 ms | 659 ms |
 
-El resto del barrido de stubs es el cálculo certificado de CircuitsLab (fuera de SignalsLab). Última batería de Signals con arquitectura: 4129 pasan, 3 saltados, 6 fallos esperados. La mutación no se ha repetido sobre el motor optimizado.
+El resto del barrido de stubs es el cálculo certificado de CircuitsLab (fuera de SignalsLab). Última batería de Signals con arquitectura: 4129 pasan, 3 saltados, 6 fallos esperados. Mutación repetida después: 649 detectadas, 164 por la salida, 25 equivalentes y 17 abiertas (pendientes de revisar). Antes de esa pasada no se había repetido sobre el motor optimizado.
 
 ## FIR por ventanas, regla 11: coeficientes (2026-12-22)
 
