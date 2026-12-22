@@ -6,7 +6,7 @@
 
 > Este documento separa funcionalidades realmente pendientes de evidencia que todavía no se ha auditado. No convierte una fila enlazada, una operación registrada o un test existente en cobertura universal.
 
-## Actualización 2026-12-22 (§9.409–§9.418 de PHYSICS_LAB.md)
+## Actualización 2026-12-22 (§9.409–§9.433 de PHYSICS_LAB.md)
 
 | Punto | Estado hoy |
 |---|---|
@@ -16,7 +16,9 @@
 | PHY-GAP-04 corrector de procedimientos | **Parcial**: corrige sobre el texto del alumno y da la causa cuando la puede reproducir (§9.420); no prosa, métodos alternativos ni hipótesis físicas |
 | PHY-GAP-05 validación externa | **Parcial**: 76 comprobaciones independientes nuevas; 114 casos (68 de OpenStax); 279 operaciones sin ninguno; los 3 ejemplos antes sin soporte ya resueltos |
 | Sustituciones intermedias en el paso a paso | **Cubierto en los 332 ejemplos** con sustituciones tomadas del cálculo; de los bucles solo la primera vuelta |
-| Presentación del paso a paso y LaTeX (§9.412–§9.417) | **Parcial**: sin probar en Windows ni con pantalla real; con paso a paso, mediana 1,06 ms (§9.419) |
+| Presentación del paso a paso y LaTeX (§9.412–§9.417) | **Parcial**: sin probar en Windows ni con pantalla real; con paso a paso, mediana 0,90 ms (`PHYSICS_TIEMPOS.md`) |
+| Rendimiento (§9.432) | Cálculo por debajo de 1 ms en 327 de 332; siguen por encima los operadores de Maxwell (álgebra simbólica de MathLab), Navier-Stokes, las dos simulaciones de calor y el periodo por cuadratura |
+| Pruebas (§9.433) | 3.116 tests de física en verde en local; sin CI ni Windows |
 | Entradas no físicas (negativas) | **Parcial**: se rechazan las magnitudes de la lista cerrada; el resto no |
 
 ## 1. Estado que sí está acreditado
@@ -25,8 +27,8 @@
 
 - Registro de **332 operaciones**, reconciliadas con `MAPA_PHY`.
 - Matriz de 36 áreas: **35 Cubierto y 1 Parcial-Cubierto** (9.12.2, átomos/moléculas).
-- Validación externa documentada: **46 casos** (40 oficiales UPC/EAFO, 2 analíticos y 4 experimentales), más 3 casos no soportados declarados (NO02–NO04; NO04 se amplió posteriormente mediante un solver Navier–Stokes 2D MAC acotado, según §9.195).
-- La suite específica histórica de cierre declara 76 ficheros / 1.332 tests en verde en la ejecución local de §9.408. No equivale a CI remota ni a certificación de cada modalidad.
+- Validación externa (2026-12-22): **114 casos** coincidentes (40 UPC/EAFO y 68 de OpenStax oficiales, 2 analíticos, 4 experimentales); 49 de 332 operaciones tienen caso oficial. El 2026-12-16 eran 46.
+- Suite de física: 91 ficheros / 3.116 tests en verde en local el 2026-12-22 (el 2026-12-16 eran 76 / 1.332). No equivale a CI remota ni a certificación de cada modalidad.
 - La rama de seguimiento añade correcciones al corrector de unidades/tolerancias y sus pruebas de regresión; esta actualización no ejecuta tests ni CI.
 
 ## 2. Pendientes funcionales explícitos
@@ -62,7 +64,7 @@ El primer corte de visualización ya existe (DCL editable, campo 3D, animación 
 - Esquemas de experimentos e instrumentos con detalle suficiente (conexiones, escalas, incertidumbre, calibración y lectura).
 - Diagramas de circuitos con enlace real al modelo/circuito de CircuitsLab; el circuito sencillo editable de §9.81 no tiene acoplamiento de código con CircuitsLab.
 - Redes extendidas más allá del límite documentado de superceldas 4×4×4.
-- Esquemas generados desde el cálculo (§9.422) en el resto de operaciones que los admitan: hay 31.
+- Dibujo en las 10 operaciones que no lo tienen (hay 322, §9.429) y revisión de la corrección física de los dibujos por alguien distinto de quien los generó.
 - Reconciliar los tipos de diagrama restantes de §9.15.3 y declarar por separado los que no pertenecen al alcance de PhysicsLab.
 
 ### PHY-GAP-04 — Corrector académico: límites de interpretación
@@ -78,7 +80,7 @@ Pendiente:
 
 ### PHY-GAP-05 — Validación externa y límites de certificación
 
-Los 46 casos oficiales/analíticos/experimentales son una muestra finita. No cubren automáticamente las 332 operaciones, todas las unidades, modalidades, dominios y condiciones límite.
+Los 114 casos oficiales/analíticos/experimentales son una muestra finita. No cubren automáticamente las 332 operaciones, todas las unidades, modalidades, dominios y condiciones límite.
 
 Pendiente:
 - Ampliar el corpus oficial por familia y registrar explícitamente casos no disponibles o no soportados.
