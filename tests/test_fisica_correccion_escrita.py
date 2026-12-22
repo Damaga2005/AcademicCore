@@ -28,10 +28,13 @@ def test_lo_que_esta_bien_no_se_marca_mal(linea):
 @pytest.mark.parametrize("linea, debe_decir", [
     ("QH = n R TH log10(2) = 1501,6 J", ["log10", "en lugar de ln"]),
     ("QH = R TC ln(2)", ["puesto TC donde va TH"]),
-    ("QH = 8.314*300*ln 2", ["Tu número sale así", "TC donde va TH"]),
+    ("QH = 8.314*300*ln 2", ["Al sustituir", "300 donde va TH = 600"]),
     ("QH = n R TH ln 2 = 3000", ["Error de cálculo", "planteamiento es correcto"]),
     ("eta = TH/TC = 2", ["dos errores", "Falta el término 1", "al revés"]),
-    ("QC = 3457.9", ["No coincide", "Sale -1728,9"]),
+    ("QC = 3457.9", ["es el de QH, no el de QC", "Sale -1728,9"]),
+    ("QH = 3457,9 K", ["unidad no", "va en J"]),
+    ("QH = 3457,9 kJ", ["correcto en J", "has escrito kJ"]),
+    ("QH = 34,579 J", ["TH", "multiplicado por 0,01"]),
 ])
 def test_la_causa_que_se_da_es_la_del_error_puesto(linea, debe_decir):
     corregida = _corrige(linea).lineas[0]
@@ -89,3 +92,25 @@ def test_la_coma_decimal_se_lee():
 
 def test_el_nombre_de_una_derivada_se_lee():
     assert L.leer_linea("φ̇ = 0,5").nombre == "phidot"
+
+
+@pytest.mark.parametrize("linea", ["QH = 3,4579 kJ", "QH = 3457900 mJ", "W = 1,7289 kJ", "eta = 50 %", "T_H = 600 K"])
+def test_las_unidades_equivalentes_valen(linea):
+    assert _corrige(linea).lineas[0].marca == C.BIEN
+
+
+@pytest.mark.parametrize("escrito, esperado", [("J·kg⁻¹", "J/kg"), ("J/(kg K)", "J/kg/K"), ("kg*m/s^2", "N")])
+def test_formas_de_escribir_una_unidad(escrito, esperado):
+    from academic_core.domain.circuits.physics import correccion_unidades as U
+
+    assert U.leer(escrito) == U.leer(esperado)
+
+
+def test_una_resta_no_se_toma_por_unidad():
+    assert L.leer_linea("eta = 1/2").valor is None and L.leer_linea("x = 3*R").valor is None
+
+
+def test_un_paso_que_no_es_una_expresion_no_rompe_el_corrector():
+    from academic_core.domain.circuits.physics import correccion_causas as K
+
+    assert K.buscar("a = b", {}, [], 1.0, lambda x: False) == []

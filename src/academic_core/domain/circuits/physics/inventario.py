@@ -1102,7 +1102,9 @@ _SIMBOLOS_PRESENTACION_Y_SELLOS = {
     "corrector_procedimiento": "PasoCorregido CorreccionProcedimiento plantilla corregir_procedimiento",
     "guia": "corto latex_de desarrollo",
     "correccion_lectura": "LARGO_MAXIMO LineaLeida normalizar_nombre piezas a_python leer_linea",
-    "correccion_causas": "MAX_CAMBIOS MAX_PARES Causa formula_legible dos_errores buscar",
+    "correccion_causas": "MAX_CAMBIOS MAX_PARES Causa formula_legible dos_errores por_dato buscar",
+    "correccion_sustitucion": "numero_mal_puesto",
+    "correccion_unidades": "normalizar leer unidad_de convertir",
     "correccion_escrita": "MAX_LINEAS REDONDEO BIEN LineaCorregida CorreccionEscrita corregir_texto plantilla_texto",
 }
 SIMBOLOS_PHY.update({

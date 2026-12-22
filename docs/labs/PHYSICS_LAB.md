@@ -11,7 +11,7 @@ Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D5)*
 
 ## Estado actual (2026-12-22) — leer primero
 
-> Resumen de una página del estado vigente. El detalle por área está en `PHYSICS_GAP_MATRIX.md` (veredictos §9.4–§9.12), el inventario operación a operación en `PHYSICS_INVENTARIO_PHY.md` (332 operaciones) y la entrega por oleadas en §9.46–§9.420 de este documento. Las secciones anteriores a §9.46 son especificación normativa e historia: sus cifras son fotografías de su fecha (véase el addendum anterior).
+> Resumen de una página del estado vigente. El detalle por área está en `PHYSICS_GAP_MATRIX.md` (veredictos §9.4–§9.12), el inventario operación a operación en `PHYSICS_INVENTARIO_PHY.md` (332 operaciones) y la entrega por oleadas en §9.46–§9.421 de este documento. Las secciones anteriores a §9.46 son especificación normativa e historia: sus cifras son fotografías de su fecha (véase el addendum anterior).
 
 **Exámenes: qué no cuenta como resuelto (regla 11, 2026-12-22).** Los 21 tests que hacían parte del trabajo se han revisado: 19 pasan ahora los datos al motor y comparan su salida, y 2 quedan **no soportados** (xfail, sin ejecutar): la σ de la interferometría costera (Final enero 2022 P1.3) y las cuestiones teóricas de noviembre de 2025. `tests/test_fisica_examenes_parciales_motor.py` vigila que no aparezcan nuevos. El análisis es sintáctico: no detecta números deducidos a mano y escritos como literales, así que no demuestra que el resto cumpla la regla.
 
@@ -4263,3 +4263,18 @@ Valores y sellos de los ejemplos: idénticos. **Coste:** la suma del paso a paso
   solo con fórmula); las causas se han probado caso a caso en pocas operaciones; no evalúa hipótesis físicas.
   21 operaciones no tienen plantilla (sus resultados no salen de un paso escalar).
 - El corrector anterior por pasos (`corrector_procedimiento`) se conserva como API.
+
+### 9.421 Corrector: unidades, dato culpable y sustitución (2026-12-22)
+
+- Un banco de errores inyectados (`tools/physics_corrector_banco.py`) midió que §9.420 marcaba como mal 1.043
+  de 1.045 respuestas correctas con prefijo (km, mV…), daba por buenas 1.041 con unidad de otra magnitud y
+  casi nunca decía qué dato estaba mal.
+- Añadido: conversión y comprobación de unidades (`correccion_unidades.py`); dato concreto sin convertir, al
+  cuadrado, invertido, doble o mitad (`correccion_causas.por_dato`); número mal puesto al sustituir
+  (`correccion_sustitucion.py`); número que es el de otra magnitud; magnitudes calculadas en varios pasos.
+- **Medido tras el cambio** (mismo banco, el motor como referencia): 2.303 respuestas correctas y 751 con
+  prefijo, ninguna marcada como mal; 751 con unidad equivocada, todas marcadas; en conversión sin hacer (×0,001)
+  1.651 nombran el dato y 568 dan otra causa; con un dato al cuadrado, 2.007 y 81. «Nombra el dato» significa
+  que la variable aparece entre las candidatas; a menudo son varias, porque en un producto dan el mismo número.
+  Con números al azar: 950 «no sé», 1 causa casual.
+- El banco comprueba qué dice el corrector ante errores generados por él mismo, no errores reales de alumnos.

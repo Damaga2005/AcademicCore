@@ -3,6 +3,7 @@
 ## 2026-12-22 — Paso a paso más rápido y arreglos en MathLab
 
 - PhysicsLab: el paso a paso pasa de una mediana de 2,22 a 1,06 ms (misma máquina) y «T H» se escribe «TH» (`PHYSICS_LAB.md` §9.419).
+- PhysicsLab: el corrector entiende unidades, nombra el dato mal puesto y señala el número mal sustituido (§9.421).
 - PhysicsLab: corrector que marca los errores sobre la resolución escrita y explica la causa (`PHYSICS_LAB.md` §9.420).
 - MathLab: cuatro pruebas rotas desde la división de módulos y listas `__all__` que hacían fallar `import *`.
 - No se ejecutó CI de GitHub.

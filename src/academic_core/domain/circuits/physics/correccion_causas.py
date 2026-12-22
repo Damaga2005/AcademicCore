@@ -154,10 +154,77 @@ _FACTORES = ((2.0, "2"), (0.5, "1/2"), (math.pi, "π"), (1 / math.pi, "1/π"), (
              (1 / (2 * math.pi), "1/(2π)"), (4 * math.pi, "4π"), (1 / (4 * math.pi), "1/(4π)"))
 
 
+#: maneras típicas de meter mal un dato: (factor, clase)
+_FACTORES_DATO = tuple((10.0 ** k, "unidades") for k in (3, -3, 2, -2, 4, -4, 6, -6, 9, -9, 12, -12, 1, -1)) + (
+    (2.0, "doble"), (0.5, "mitad"), (60.0, "tiempo"), (1 / 60, "tiempo"), (3600.0, "tiempo"),
+    (1 / 3600, "tiempo"), (math.pi / 180, "grados"), (180 / math.pi, "grados"), (2 * math.pi, "frecuencia"),
+    (1 / (2 * math.pi), "frecuencia"))
+_POTENCIAS_DATO = ((2.0, "al cuadrado"), (0.5, "con raíz"), (-1.0, "invertido"), (3.0, "al cubo"))
+
+
+def _sustituido(arbol: ast.AST, nombre: str, nuevo: ast.AST) -> ast.AST:
+    class Cambia(ast.NodeTransformer):
+        def visit_Name(self, n):
+            # el nombre de una variable de bucle no se toca
+            return copy.deepcopy(nuevo) if n.id == nombre and not isinstance(n.ctx, ast.Store) else n
+
+    return Cambia().visit(copy.deepcopy(arbol))
+
+
+def _texto_factor(factor: float) -> str:
+    for base, escrito in ((math.pi / 180, "π/180"), (180 / math.pi, "180/π"), (2 * math.pi, "2π"),
+                          (1 / (2 * math.pi), "1/(2π)"), (1 / 60, "1/60"), (1 / 3600, "1/3600")):
+        if math.isclose(factor, base):
+            return escrito
+    return f"{factor:g}".replace(".", ",")
+
+
+_CONSEJO = {"unidades": "Revisa las unidades de ese dato (prefijo sin convertir).",
+            "doble": "Revisa si es radio o diámetro, ida o ida y vuelta.",
+            "mitad": "Revisa si es radio o diámetro, ida o ida y vuelta.",
+            "tiempo": "Revisa las unidades de tiempo (s, min, h).",
+            "grados": "Revisa si el ángulo va en grados o en radianes.",
+            "frecuencia": "No confundas la frecuencia f con la pulsación ω = 2πf."}
+
+
+def por_dato(expresion: str, ambito: dict[str, Any], cuadra: Callable[[float], bool],
+             confirma: Callable[[ast.AST], bool] | None = None) -> list[Causa]:
+    """Qué dato concreto, mal metido, da su número. Si valen varios, se nombran todos."""
+    arbol = ast.parse(expresion, mode="eval").body
+    nombres = sorted({n.id for n in ast.walk(arbol) if isinstance(n, ast.Name) and not simbolos.es_constante(n.id)
+                      and isinstance(ambito.get(n.id), (int, float)) and not isinstance(ambito.get(n.id), bool)})
+    cambios = [(f"multiplicado por {_texto_factor(f)}", clase,
+                lambda x, f=f: ast.BinOp(left=x, op=ast.Mult(), right=ast.Constant(value=f)))
+               for f, clase in _FACTORES_DATO]
+    cambios += [(texto, "", lambda x, e=e: ast.BinOp(left=x, op=ast.Pow(), right=ast.Constant(value=e)))
+                for e, texto in _POTENCIAS_DATO]
+    if confirma is None:  # sin su fórmula, solo los despistes corrientes: el resto acierta por azar
+        corrientes = {f"multiplicado por {_texto_factor(f)}" for f, clase in _FACTORES_DATO
+                      if clase != "unidades" or f in (1e3, 1e-3, 1e2, 1e-2)} | {"al cuadrado", "con raíz"}
+        cambios = [c for c in cambios if c[0] in corrientes]
+    for como, clase, cambio in cambios:
+        validos = []
+        for nombre in nombres:
+            nuevo = _sustituido(arbol, nombre, cambio(ast.Name(id=nombre)))
+            valor = _valor(nuevo, ambito)
+            if valor is not None and cuadra(valor) and (confirma is None or confirma(nuevo)):
+                validos.append(nombre)
+        if validos:
+            escritos = [simbolos.texto(n) for n in validos]
+            consejo = _CONSEJO[clase] if clase else "Revisa cómo entra ese dato en la fórmula."
+            if len(escritos) == 1:
+                que = f"Tu número sale si {escritos[0]} entra {como}."
+            else:
+                que = (f"Tu número sale si uno de estos datos entra {como}: "
+                       f"{', '.join(escritos[:-1])} o {escritos[-1]}.")
+            return [Causa(que, consejo, tuple(validos) + tuple(escritos))]
+    return []
+
+
 def _valor(nodo: ast.AST, ambito: dict[str, Any]) -> float | None:
     try:
         valor = float(evaluar(ast.unparse(ast.fix_missing_locations(nodo)), ambito))
-    except (ArithmeticError, ValueError, TypeError, NameError, KeyError, IndexError, AttributeError):
+    except (ArithmeticError, ValueError, TypeError, NameError, KeyError, IndexError, AttributeError, SyntaxError):
         return None
     return valor if math.isfinite(valor) else None
 
@@ -186,7 +253,10 @@ def buscar(expresion: str, ambito: dict[str, Any], datos: list[str], esperado: f
     """Causas cuyo cambio reproduce el número del alumno (``cuadra``) y, si escribió la fórmula,
     también su fórmula (``confirma``)."""
     halladas: dict[str, Causa] = {}
-    arbol = ast.parse(expresion, mode="eval").body
+    try:
+        arbol = ast.parse(expresion, mode="eval").body
+    except SyntaxError:
+        return []  # hay pasos cuyo código no es una sola expresión
     for n, (nuevo, causa) in enumerate(_variantes(arbol, datos)):
         if n >= MAX_CAMBIOS:
             break
@@ -195,6 +265,8 @@ def buscar(expresion: str, ambito: dict[str, Any], datos: list[str], esperado: f
         valor = _valor(nuevo, ambito)
         if valor is not None and cuadra(valor) and (confirma is None or confirma(nuevo)):
             halladas[causa.que] = causa
+    if not halladas:
+        halladas = {c.que: c for c in por_dato(expresion, ambito, cuadra, confirma)}
     if not halladas and esperado:
         for factor, escrito in _FACTORES:
             if cuadra(esperado * factor):

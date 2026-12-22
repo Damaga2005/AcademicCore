@@ -11,6 +11,8 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
+from academic_core.domain.circuits.physics import correccion_unidades as unidades
+
 #: caracteres de una línea como mucho (también lo que admite el evaluador)
 LARGO_MAXIMO = 300
 
@@ -22,8 +24,9 @@ _GRIEGAS = {"α": "alpha", "β": "beta", "γ": "gamma", "Δ": "delta", "δ": "de
 _BAJOS = str.maketrans("₀₁₂₃₄₅₆₇₈₉ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ₊₋", "0123456789aehijklmnoprstuvx+-")
 _ALTOS = {"²": "^2", "³": "^3"}
 _PIEZA = re.compile(r"\s*(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|[^\W\d][\w]*|\*\*|[-+*/^(),])")
-_NUMERO = re.compile(r"^\s*([+-]?\d+(?:\.\d+)?(?:\s*(?:[eE]|[*]\s*10\s*\^)\s*\(?\s*[+-]?\d+\s*\)?)?)\s*"
-                     r"([^\d=()+]*(?:\^?\(?-?\d\)?)?)\s*$")
+_NUMERO = re.compile(r"^\s*([+-]?\d+(?:\.\d+)?(?:\s*(?:[eE]|[*]\s*10\s*\^)\s*\(?\s*[+-]?\d+\s*\)?)?)(?![\d.])"
+                     r"\s*(.*?)\s*$")
+_INICIO_UNIDAD = re.compile(r"^[A-Za-zµμΩ°%Å]")
 
 
 @dataclass(frozen=True)
@@ -108,9 +111,18 @@ def a_python(partes: list[str], variables: dict[str, str]) -> str:
     return "".join(salida)
 
 
+def _es_unidad(resto: str) -> bool:
+    """¿Lo que sigue al número es una unidad («kg*m/s^2», «julios») y no el resto de una operación?"""
+    if not _INICIO_UNIDAD.match(resto) or "=" in resto or "pi" in resto.split():
+        return False
+    if unidades.leer(resto) is not None:
+        return True
+    return bool(re.fullmatch(r"[A-Za-zÁÉÍÓÚáéíóúñ]{3,}", resto)) and resto not in _FUNCIONES
+
+
 def _numero(texto: str) -> tuple[float, str] | None:
     m = _NUMERO.match(texto)
-    if m is None:
+    if m is None or (m[2] and not _es_unidad(m[2])):
         return None
     crudo = re.sub(r"\s*[*]\s*10\s*\^\s*", "e", m[1]).replace("(", "").replace(")", "").replace(" ", "")
     return float(crudo), m[2].strip()

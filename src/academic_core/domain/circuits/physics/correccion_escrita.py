@@ -14,6 +14,8 @@ from typing import Any
 
 from academic_core.domain.circuits.physics import correccion_causas as causas
 from academic_core.domain.circuits.physics import correccion_lectura as lectura
+from academic_core.domain.circuits.physics import correccion_sustitucion as sustitucion
+from academic_core.domain.circuits.physics import correccion_unidades as unidades
 from academic_core.domain.circuits.physics import simbolos_nombres as simbolos
 from academic_core.domain.circuits.physics.calculadoras import calcular
 from academic_core.domain.circuits.physics.contrato import error
@@ -113,6 +115,11 @@ class _Contexto:
                 self.internos.setdefault(k, float(v))
         self.propios: dict[str, float] = {}
 
+    def datos(self) -> dict[str, float]:
+        """Lo que da el enunciado: ni resultados del motor ni constantes del código."""
+        resultados = {p["nombre"].split("#")[0] for p in self.referencia}
+        return {k: v for k, v in self.internos.items() if k not in resultados and not simbolos.es_constante(k)}
+
     def variables(self, partes: list[str], con_propios: bool) -> tuple[dict[str, str], dict[str, float]]:
         """(nombre escrito → identificador, identificador → valor) para las piezas de una expresión."""
         conocidos = {**self.internos, **self.propios} if con_propios else self.internos
@@ -155,7 +162,7 @@ class _Contexto:
                 escrito = _valor_escrito(expresion, variables, suyos)
                 try:
                     del_motor = float(evaluar(ast.unparse(ast.fix_missing_locations(nodo)), otros))
-                except (ArithmeticError, ValueError, TypeError, NameError, KeyError, IndexError, AttributeError):
+                except (ArithmeticError, ValueError, TypeError, NameError, KeyError, IndexError, AttributeError, SyntaxError):
                     return False
                 if escrito is None or not _cuadra(del_motor, escrito, 1e-3):
                     return False
@@ -172,8 +179,31 @@ class _Contexto:
             ambito.update(usados)
         try:
             return float(evaluar(paso["expresion"], ambito))
-        except (ArithmeticError, ValueError, TypeError, NameError, KeyError, IndexError, AttributeError):
+        except (ArithmeticError, ValueError, TypeError, NameError, KeyError, IndexError, AttributeError, SyntaxError):
             return None
+
+
+def _sustitucion(ctx: _Contexto, leida: lectura.LineaLeida, alumno: float,
+                 esperado: float) -> LineaCorregida | None:
+    """La última expresión escrita con números: ¿cuál de ellos está mal?"""
+    for expresion in reversed(leida.expresiones):
+        suyo = ctx.evaluar_texto(expresion)
+        if suyo is None or not _cuadra(suyo, alumno, REDONDEO):
+            continue
+
+        def evalua(partes: list[str]) -> float | None:
+            variables, valores = ctx.variables(partes, False)
+            try:
+                return float(_evaluar(lectura.a_python(partes, variables), valores))
+            except (KeyError, SyntaxError, ValueError, ArithmeticError, TypeError, RecursionError):
+                return None
+
+        hallado = sustitucion.numero_mal_puesto(expresion, ctx.datos(), evalua,
+                                                lambda x: _cuadra(x, esperado, REDONDEO))
+        if hallado:
+            return LineaCorregida(leida.original, MAL, f"{hallado[0]} Sale {_numero(esperado)}.",
+                                  _senalar(leida.original, (hallado[1],)))
+    return None
 
 
 def _explicar(ctx: _Contexto, paso: dict[str, Any], leida: lectura.LineaLeida, alumno: float,
@@ -201,6 +231,9 @@ def _explicar(ctx: _Contexto, paso: dict[str, Any], leida: lectura.LineaLeida, a
             and _cuadra(abs(correcta), abs(esperado), tol) and not _cuadra(propio, correcta, tol)):
         return LineaCorregida(leida.original, ARRASTRE, "Bien planteado, pero arrastra un valor anterior erróneo. "
                               f"Con los valores correctos: {_numero(correcta)}.")
+    mal_puesto = _sustitucion(ctx, leida, alumno, esperado)
+    if mal_puesto:
+        return mal_puesto
     if propio is not None and leida.valor is not None and not _cuadra(alumno, propio, REDONDEO):
         bien = " Tu planteamiento es correcto." if _cuadra(propio, esperado, tol) else ""
         return LineaCorregida(leida.original, MAL, f"Error de cálculo: lo que has escrito da {_numero(propio)}, "
@@ -210,8 +243,7 @@ def _explicar(ctx: _Contexto, paso: dict[str, Any], leida: lectura.LineaLeida, a
         return LineaCorregida(leida.original, MAL, f"El signo está cambiado. {correcto}{formula}",
                               _senalar(leida.original, ()))
     # los datos del problema (también los que este paso no usa: se pueden haber puesto por error)
-    resultados = {p["nombre"].split("#")[0] for p in ctx.referencia}
-    datos = [k for k in ctx.internos if k not in resultados and not simbolos.es_constante(k)]
+    datos = list(ctx.datos())
     ambito = {**paso["ambito"], **ctx.internos,
               **{k: v for k, v in paso["antes"].items() if k.isidentifier()}}
     confirma = None
@@ -221,7 +253,7 @@ def _explicar(ctx: _Contexto, paso: dict[str, Any], leida: lectura.LineaLeida, a
             break
     halladas = causas.buscar(paso["expresion"], ambito, datos, esperado, cuadra, confirma)
     if halladas:
-        inicio = "" if confirma is not None or halladas[0].que.startswith("Tu resultado") else "Tu número sale así: "
+        inicio = "" if confirma is not None or halladas[0].que.startswith("Tu ") else "Tu número sale así: "
         if len(halladas) == 1:
             comentario = f"{inicio}{halladas[0].que} {halladas[0].porque} {correcto}"
         else:
@@ -233,8 +265,46 @@ def _explicar(ctx: _Contexto, paso: dict[str, Any], leida: lectura.LineaLeida, a
         if pareja:
             return LineaCorregida(leida.original, MAL, f"Hay dos errores. 1) {pareja[0].que} 2) {pareja[1].que} "
                                   f"{correcto}{formula}", _senalar(leida.original, ()))
+    otra = next((p["nombre"].split("#")[0] for p in ctx.referencia
+                 if p["nombre"].split("#")[0] != paso["nombre"].split("#")[0] and p["valor"] not in (0.0, 1.0)
+                 and _cuadra(alumno, p["valor"], 1e-4)), None)
+    if otra:
+        return LineaCorregida(leida.original, MAL, f"Ese número es el de {simbolos.texto(otra)}, no el de "
+                              f"{simbolos.texto(paso['nombre'].split('#')[0])}. {correcto}{formula}",
+                              _senalar(leida.original, ()))
     return LineaCorregida(leida.original, MAL, f"No coincide y no sé decir qué error da ese número. {correcto}"
                           f"{formula}", _senalar(leida.original, ()))
+
+
+def _juzgar(ctx: _Contexto, paso: dict[str, Any], leida: lectura.LineaLeida, alumno: float, tol: float,
+            pedidos: list[float]) -> LineaCorregida:
+    """Compara un número, ya en la unidad del motor, con el del paso."""
+    # el signo depende del convenio si el enunciado pide ese mismo número con el otro signo
+    if _cuadra(alumno, -paso["valor"], tol) and any(_cuadra(alumno, v, tol) for v in pedidos):
+        return LineaCorregida(leida.original, BIEN, "")
+    if _cuadra(alumno, paso["valor"], tol):
+        return LineaCorregida(leida.original, BIEN, "")
+    if _cuadra(alumno, paso["valor"], REDONDEO):
+        return LineaCorregida(leida.original, BIEN, f"Bien, con algo de redondeo: exacto {_numero(paso['valor'])}.")
+    return _explicar(ctx, paso, leida, alumno, tol)
+
+
+def _dato(ctx: _Contexto, leida: lectura.LineaLeida, alumno: float, tol: float) -> LineaCorregida:
+    """Una línea que no es ningún resultado: un dato copiado, o un nombre que no se reconoce."""
+    datos = _buscar_nombre(leida.nombre, list(ctx.internos))
+    if datos:
+        bueno = ctx.internos[datos[0]]
+        esperada = unidades.unidad_de(datos[0], bueno, {}, {})
+        convertido = unidades.convertir(alumno, leida.unidad, esperada, datos[0])
+        if _cuadra(alumno if convertido is None else convertido, bueno, tol):
+            return LineaCorregida(leida.original, BIEN, "")
+        return LineaCorregida(leida.original, MAL, f"No coincide con el dato del enunciado: es {_numero(bueno)}"
+                              f"{' ' + esperada if esperada else ''}.", _senalar(leida.original, ()))
+    parecido = next((p["nombre"].split("#")[0] for p in ctx.referencia
+                     if p["valor"] not in (0.0, 1.0) and _cuadra(alumno, p["valor"], 1e-4)), None)
+    pista = f" El número coincide con {simbolos.texto(parecido)}: ¿es eso?" if parecido else ""
+    return LineaCorregida(leida.original, SIN_EVALUAR,
+                          "No sé a qué magnitud de este problema corresponde." + pista)
 
 
 def corregir_texto(operacion: str, entrada: dict[str, Any], texto: str,
@@ -250,7 +320,11 @@ def corregir_texto(operacion: str, entrada: dict[str, Any], texto: str,
     resultado = calcular({"operacion": operacion, "entrada": entrada})
     referencia = _referencia(operacion, entrada)
     ctx = _Contexto(referencia, dict(resultado.entrada))
-    por_nombre = {p["nombre"]: p for p in referencia}
+    por_nombre: dict[str, list[dict[str, Any]]] = {}
+    for p in referencia:
+        por_nombre.setdefault(p["nombre"].split("#")[0], []).append(p)
+    pedidos = [float(v) for v in resultado.valores.values()
+               if isinstance(v, (int, float)) and not isinstance(v, bool)]
     lineas: list[LineaCorregida] = []
     vistos: list[float] = []
     for escrita in escritas:
@@ -267,37 +341,38 @@ def corregir_texto(operacion: str, entrada: dict[str, Any], texto: str,
             continue
         candidatos = _buscar_nombre(leida.nombre, list(por_nombre))
         if not candidatos:
-            datos = _buscar_nombre(leida.nombre, list(ctx.internos))
-            if datos and _cuadra(alumno, ctx.internos[datos[0]], tol):
-                lineas.append(LineaCorregida(leida.original, BIEN, ""))
-            elif datos:
-                lineas.append(LineaCorregida(leida.original, MAL, "No coincide con el dato del enunciado: "
-                                             f"es {_numero(ctx.internos[datos[0]])}.", _senalar(leida.original, ())))
-            else:
-                lineas.append(LineaCorregida(leida.original, SIN_EVALUAR,
-                                             "No sé a qué magnitud de este problema corresponde."))
+            lineas.append(_dato(ctx, leida, alumno, tol))
             continue
-        exactos = [c for c in candidatos if _cuadra(alumno, por_nombre[c]["valor"], REDONDEO)]
-        paso = por_nombre[(exactos or candidatos)[0]]
+        # el motor puede calcular lo mismo en varios pasos: vale cualquiera, se explica el último
+        pasos = [p for c in candidatos for p in por_nombre[c]]
+        pasos = [p for p in pasos if p["valor"] != 0.0 or alumno == 0.0] or pasos  # un 0 opcional
+        nombre = pasos[-1]["nombre"].split("#")[0]
+        esperada = unidades.unidad_de(nombre, pasos[-1]["valor"], resultado.valores, resultado.unidades)
+        escrito = alumno
+        convertido = unidades.convertir(alumno, leida.unidad, esperada, nombre)
+        alumno = escrito if convertido is None else convertido
+        exactos = [p for p in pasos if _cuadra(alumno, p["valor"], REDONDEO)]
+        paso = (exactos or pasos)[-1]
         vistos.append(paso["valor"])
         nota = ""
         if len(candidatos) > 1:
-            nota = f"La leo como {simbolos.texto(paso['nombre'].split('#')[0])}. "
-        pedidos = [float(v) for v in resultado.valores.values()
-                   if isinstance(v, (int, float)) and not isinstance(v, bool)]
-        if _cuadra(alumno, -paso["valor"], tol) and any(_cuadra(alumno, v, tol) for v in pedidos):
-            corregida = LineaCorregida(leida.original, BIEN, nota.strip())
-        elif _cuadra(alumno, paso["valor"], tol):
-            corregida = LineaCorregida(leida.original, BIEN, nota.strip())
-        elif _cuadra(alumno, paso["valor"], REDONDEO):
-            corregida = LineaCorregida(leida.original, BIEN, nota + "Bien, con algo de redondeo: exacto "
-                                       f"{_numero(paso['valor'])}.")
-        else:
-            corregida = _explicar(ctx, paso, leida, alumno, tol)
-            if nota:
-                corregida = LineaCorregida(corregida.original, corregida.marca, nota + corregida.comentario,
-                                           corregida.tramo)
-        ctx.propios[paso["nombre"]] = alumno
+            nota = f"La leo como {simbolos.texto(nombre)}. "
+        corregida = _juzgar(ctx, paso, leida, alumno, tol, pedidos)
+        va_en = f"va en {esperada}" if esperada else ""
+        if convertido is None:
+            if corregida.marca == BIEN:
+                corregida = LineaCorregida(leida.original, MAL, f"El número es correcto, pero la unidad no: "
+                                           f"{va_en}, no en {leida.unidad}.", _senalar(leida.original, (leida.unidad,)))
+            else:
+                corregida = LineaCorregida(corregida.original, corregida.marca, corregida.comentario +
+                                           f" Además, {leida.unidad} no es la unidad: {va_en}.", corregida.tramo)
+        elif corregida.marca == MAL and not _cuadra(alumno, escrito, 1e-9) and _cuadra(escrito, paso["valor"], tol):
+            corregida = LineaCorregida(leida.original, MAL, f"El número es el correcto en {esperada}, pero has "
+                                       f"escrito {leida.unidad}.", _senalar(leida.original, (leida.unidad,)))
+        if nota:
+            corregida = LineaCorregida(corregida.original, corregida.marca, (nota + corregida.comentario).strip(),
+                                       corregida.tramo)
+        ctx.propios[paso["nombre"].split("#")[0]] = alumno
         lineas.append(corregida)
     return _cerrar(lineas, referencia, resultado.valores, vistos)
 
