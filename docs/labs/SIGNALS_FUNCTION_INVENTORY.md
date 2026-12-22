@@ -20,13 +20,13 @@ Se altera un operador o una constante dentro de la función (hasta dos alteracio
 | Resultado | Significado | Funciones |
 |---|---|---:|
 | detectada | todas las alteraciones probadas hacen fallar algún test | 649 |
-| equivalente | las que no se detectan no cambian el resultado (motivo anotado) | 25 |
-| abierta | alguna alteración que cambia el resultado no se detecta | 17 |
+| equivalente | las que no se detectan no cambian el resultado (motivo anotado) | 29 |
+| abierta | alguna alteración que cambia el resultado no se detecta | 13 |
 | salida | sin operador que alterar: al cambiar el valor devuelto (o borrar el cuerpo) algún test falla | 164 |
 | sin-punto | no hay nada que alterar ni se ha perturbado la salida: esta prueba no dice nada | 0 |
 | sin-medir | función posterior a la medición | 0 |
 
-Sobre las 691 funciones con algún punto alterable: 649 detectadas (93.9 %), 674 contando las equivalentes (97.5 %).
+Sobre las 691 funciones con algún punto alterable: 649 detectadas (93.9 %), 678 contando las equivalentes (98.1 %).
 
 ### Alteraciones no detectadas y motivo
 
@@ -52,14 +52,18 @@ Sobre las 691 funciones con algún punto alterable: 649 detectadas (93.9 %), 674
 | `minimum_phase:minimum_phase_allpass` | equivalente | multiplicar un polinomio por una constante no mueve sus raíces |
 | `ofdm_modulation:estimate_channel_ls_pilots` | equivalente | el bucle sale en el primer intervalo que contiene k |
 | `polyphase_multirate:resample_polyphase` | equivalente | el índice sobrante lo descarta la comprobación 0 <= k < len(h) |
+| `s_parameters:s_matrix_stub` | equivalente | solo cambia la llamada de comprobación al motor de CircuitsLab, cuyo resultado se descarta (el valor sale de certified) |
 | `sensor_array_processing:mvdr_beamformer` | equivalente | la media de la otra señal centrada es cero: el término cruzado se anula |
 | `spectral_model:evaluate_windowed_sinusoids_dtft` | equivalente | 0+0j y 0-0j son el mismo valor |
 | `symbolic_piecewise:PiecewiseSignal.degree` | equivalente | el valor por defecto solo se usa sin tramos, que el constructor no admite |
 | `symbolic_sequences:SymbolicSequence.equals` | equivalente | el primer intervalo ya recorre todos los nudos |
+| `touchstone_io:simulate_stub_matched_network` | equivalente | solo cambia la llamada de comprobación al motor de CircuitsLab, cuyo resultado se descarta (el valor sale de certified) |
 | `transfer_function:FourierSeriesAnalyzer.analyze_function` | equivalente | sobre una función periódica las muestras hacia atrás cubren el mismo periodo |
 | `transfer_function:TransferFunctionS.partial_fractions` | equivalente | cambia los puntos de colocación; la solución es la misma |
 | `transfer_function:TransferFunctionZ.frequency_response_extrema` | equivalente | x = -1 ya está entre los candidatos (F = 0,5) |
 | `transfer_function:TransferFunctionZ.passband_character` | equivalente | guarda documentada en el código: el desempate ya da 'other' |
+| `transmission_lines:solve_double_stub_matching` | equivalente | solo cambia la llamada de comprobación al motor de CircuitsLab, cuyo resultado se descarta (el valor sale de certified) |
+| `transmission_lines:solve_single_stub_matching` | equivalente | solo cambia la llamada de comprobación al motor de CircuitsLab, cuyo resultado se descarta (el valor sale de certified) |
 | `trs_digital:ber_square_qam` | equivalente | líneas de comprobación de dominio cuyo resultado se descarta (el valor sale de certified) |
 | `wiener_filtering:design_wiener_filter` | detectada | el tramo sobrante lo recorta map al número de coeficientes |
 | `windows:bessel_i0` | equivalente | solo cambia cuándo se corta una serie ya convergida en doble precisión |
@@ -92,7 +96,7 @@ Sobre las 691 funciones con algún punto alterable: 649 detectadas (93.9 %), 674
 | `model` | `Axis.end` | B | detectada | `test_signals_svg_external_consumers.py::test_negative_control_geometry_check_finds_a_moved_document` |
 | `model` | `Axis.index_of` | C | detectada | `test_signals_oracle_core_math.py::test_axis_index_and_parity` |
 | `model` | `Axis.points` | A | detectada | `test_signals_exam_acceptance.py::test_es01_exam_2018_tdm_and_windowed_sinusoid` |
-| `model` | `Axis.start` | B | salida | `test_signals_oracle_dsp_misc.py::test_fir_magnitude_and_template_design` |
+| `model` | `Axis.start` | B | salida | `test_signals_oracle_branch_values.py::test_arange_without_numpy_matches_numpy` |
 | `model` | `Signal.absolute_sum` | A | detectada | `test_signals_exam_tanda1.py::test_es48_final_2024q1_muestreo_convolucion_triangular` |
 | `model` | `Signal.affine_time` | A | detectada | `test_signals_exam_global.py::test_es133_gate_q37_q43_antisimetria_energia` |
 | `model` | `Signal.asymptotic_average_power` | A | detectada | `test_signals_exam_tanda1.py::test_es45_final_2023q2_pulso_rectangular_h_y_salida` |
@@ -169,7 +173,7 @@ Sobre las 691 funciones con algún punto alterable: 649 detectadas (93.9 %), 674
 | `symbolic_core` | `equivalent` | A | detectada | `test_signals_exam_global.py::test_es115_mit_f11_q1_z_transform` |
 | `symbolic_core` | `is_zero` | B | detectada | `test_signals_symbolic_sequences.py::test_is_zero_fail_closed_and_unavailable` |
 | `symbolic_core` | `numerically_zero` | B | detectada | `test_signals_symbolic_sequences.py::test_numeric_confirmation_of_symbolic_zero` |
-| `symbolic_core` | `sympy_module` | B | salida | `test_signals_symbolic_sequences.py::test_is_zero_fail_closed_and_unavailable` |
+| `symbolic_core` | `sympy_module` | B | salida | `test_signals_oracle_branch_values.py::test_the_integral_uses_the_scaled_limits` |
 | `signal_expressions` | `compile_signal_expression` | B | salida | `test_signals_oracle_core_math.py::test_direction_expression_and_knots` |
 | `signal_expressions` | `evaluate_continuous_expression` | C | detectada | `test_signals_oracle_signals_rates.py::test_uniform_grid_of_an_expression` |
 | `signal_expressions` | `evaluate_signal_expression` | C | detectada | `test_signals_ss_remaining.py::test_ss1_expression_parser_discrete` |
@@ -901,8 +905,8 @@ Sobre las 691 funciones con algún punto alterable: 649 detectadas (93.9 %), 674
 | `transmission_lines` | `phase_velocity_from_velocity_factor` | B | detectada | `test_signals_ui_engine_helpers.py::test_rf_display_quantities` |
 | `transmission_lines` | `reflection_at_distance` | B | salida | `test_signals_lab_boundaries.py::test_rf_input_impedance_and_rotation_delegate` |
 | `transmission_lines` | `reflection_polar_deg` | B | salida | `test_signals_ui_engine_helpers.py::test_rf_display_quantities` |
-| `transmission_lines` | `solve_double_stub_matching` | C | abierta | `test_signals_certified_two_port.py::test_matching_bands_are_gone` |
-| `transmission_lines` | `solve_single_stub_matching` | B | abierta | `test_signals_certified_two_port.py::test_line_stub_and_sweep_are_correctly_rounded` |
+| `transmission_lines` | `solve_double_stub_matching` | C | equivalente | `test_signals_certified_two_port.py::test_matching_bands_are_gone` |
+| `transmission_lines` | `solve_single_stub_matching` | B | equivalente | `test_signals_certified_two_port.py::test_line_stub_and_sweep_are_correctly_rounded` |
 | `s_parameters` | `SMatrix.delta` | A | salida | `test_signals_exam_global2.py::test_es138_berkeley_sp21_p2_clasificacion` |
 | `s_parameters` | `SMatrix.forward_gain_db` | C | salida | `test_signals_lab_boundaries.py::test_rf_sentinels_removed` |
 | `s_parameters` | `SMatrix.insertion_loss_db` | C | salida | `test_f8p3_rf.py::test_p3035_margins_battery` |
@@ -924,7 +928,7 @@ Sobre las 691 funciones con algún punto alterable: 649 detectadas (93.9 %), 674
 | `s_parameters` | `s_matrix_attenuator` | B | detectada | `test_signals_certified_two_port.py::test_extreme_loss_does_not_overflow` |
 | `s_parameters` | `s_matrix_series_z` | B | abierta | `test_signals_lab_boundaries.py::test_lumped_and_line_two_ports_and_insertion_loss` |
 | `s_parameters` | `s_matrix_shunt_y` | B | abierta | `test_signals_lab_boundaries.py::test_lumped_and_line_two_ports_and_insertion_loss` |
-| `s_parameters` | `s_matrix_stub` | B | abierta | `test_signals_certified_two_port.py::test_line_stub_and_sweep_are_correctly_rounded` |
+| `s_parameters` | `s_matrix_stub` | B | equivalente | `test_signals_certified_two_port.py::test_line_stub_and_sweep_are_correctly_rounded` |
 | `s_parameters` | `s_matrix_transmission_line` | B | detectada | `test_signals_certified_two_port.py::test_line_stub_and_sweep_are_correctly_rounded` |
 | `s_parameters` | `s_to_abcd` | B | salida | `test_signals_certified_two_port.py::test_conversions_are_correctly_rounded_end_to_end` |
 | `s_parameters` | `s_to_y` | B | salida | `test_signals_certified_two_port.py::test_conversions_are_correctly_rounded_end_to_end` |
@@ -942,7 +946,7 @@ Sobre las 691 funciones con algún punto alterable: 649 detectadas (93.9 %), 674
 | `touchstone_io` | `SParameterSweep.s22_db` | C | salida | `test_signals_oracle_core_math.py::test_s_parameter_derived_quantities` |
 | `touchstone_io` | `export_touchstone_s2p` | C | detectada | `test_signals_lab_boundaries.py::test_touchstone_export_renormalises_instead_of_mislabelling` |
 | `touchstone_io` | `parse_touchstone_s2p` | B | abierta | `test_signals_certified_touchstone_smith.py::test_reading_ma_db_is_correctly_rounded` |
-| `touchstone_io` | `simulate_stub_matched_network` | B | abierta | `test_signals_certified_two_port.py::test_line_stub_and_sweep_are_correctly_rounded` |
+| `touchstone_io` | `simulate_stub_matched_network` | B | equivalente | `test_signals_certified_two_port.py::test_line_stub_and_sweep_are_correctly_rounded` |
 
 ## 14. Audio
 

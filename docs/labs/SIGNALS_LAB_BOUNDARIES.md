@@ -58,7 +58,7 @@ Generado por `tools/signals_lab_boundaries.py --write`; verificado por `tests/te
 | `s_parameters.s_matrix_stub` | DELEGA | `rf.lines.input_impedance` con carga corta/abierta etiquetada | sí | 4 |
 | `touchstone_io.SParameterSweep` | DATOS | barrido de SMatrix con métricas de presentación | sí | 3 |
 | `touchstone_io.simulate_stub_matched_network` | DELEGA | dos puertas real: stub `rf.lines`, `rf.networks.line_abcd`/`cascade_abcd` y `rf.sparams.abcd_to_s_generalized` (Z0 | Z_L) | sí | 11 |
-| `touchstone_io.parse_touchstone_s2p` | DELEGA | `circuits.touchstone.lee_touchstone` / `a_parametros_s`; MA/DB e inmitancias, redondeo correcto certificado de `certified.touchstone_values.s_from_pairs` | sí | 11 |
+| `touchstone_io.parse_touchstone_s2p` | DELEGA | `circuits.touchstone.lee_touchstone` / `a_parametros_s`; MA/DB e inmitancias, redondeo correcto certificado de `certified.touchstone_values.s_from_pairs` | sí | 12 |
 | `touchstone_io.export_touchstone_s2p` | DELEGA | `circuits.touchstone.escribe_touchstone` (números MA/DB de `certified.touchstone_values.pair_decimals`); renormaliza a R_ref (referencia mixta o z0 ≠ R_ref) por el motor generalizado | sí | 5 |
 | `trs_noise_link.StageNoise` | DATOS | etapa (G, NF, T física); la conversión NF → F → Te a t0 es la entrada del adaptador | sí | 16 |
 | `trs_noise_link.FriisCascadeReport` | DATOS | resultado de `compute_friis_cascade` | no | 1 |

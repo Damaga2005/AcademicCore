@@ -554,7 +554,7 @@
   "s_parameters:s_matrix_attenuator": "detectada",
   "s_parameters:s_matrix_series_z": "abierta",
   "s_parameters:s_matrix_shunt_y": "abierta",
-  "s_parameters:s_matrix_stub": "abierta",
+  "s_parameters:s_matrix_stub": "equivalente",
   "s_parameters:s_matrix_transmission_line": "detectada",
   "s_parameters:s_to_abcd": "salida",
   "s_parameters:s_to_y": "salida",
@@ -703,7 +703,7 @@
   "touchstone_io:SParameterSweep.s22_db": "salida",
   "touchstone_io:export_touchstone_s2p": "detectada",
   "touchstone_io:parse_touchstone_s2p": "abierta",
-  "touchstone_io:simulate_stub_matched_network": "abierta",
+  "touchstone_io:simulate_stub_matched_network": "equivalente",
   "transfer_function:FourierSeriesAnalyzer.analyze_function": "equivalente",
   "transfer_function:FourierSeriesAnalyzer.analyze_signal": "detectada",
   "transfer_function:FourierSeriesAnalyzer.synthesize": "detectada",
@@ -800,8 +800,8 @@
   "transmission_lines:phase_velocity_from_velocity_factor": "detectada",
   "transmission_lines:reflection_at_distance": "salida",
   "transmission_lines:reflection_polar_deg": "salida",
-  "transmission_lines:solve_double_stub_matching": "abierta",
-  "transmission_lines:solve_single_stub_matching": "abierta",
+  "transmission_lines:solve_double_stub_matching": "equivalente",
+  "transmission_lines:solve_single_stub_matching": "equivalente",
   "trs_analog:analyze_am_modulation": "detectada",
   "trs_analog:analyze_fm_modulation": "detectada",
   "trs_analog:bessel_j": "detectada",
@@ -888,6 +888,10 @@
   "windows:bessel_i0": "solo cambia cuándo se corta una serie ya convergida en doble precisión",
   "dsp/ztrans:complementary_z": "la alteración produce un bucle infinito (tiempo agotado)",
   "dsp/ztrans:sensitivity_z": "la alteración produce un bucle infinito (tiempo agotado)",
-  "jpeg_baseline:huffman_codes": "rompe la importación del módulo (comprobado a mano)"
+  "jpeg_baseline:huffman_codes": "rompe la importación del módulo (comprobado a mano)",
+  "s_parameters:s_matrix_stub": "solo cambia la llamada de comprobación al motor de CircuitsLab, cuyo resultado se descarta (el valor sale de certified)",
+  "touchstone_io:simulate_stub_matched_network": "solo cambia la llamada de comprobación al motor de CircuitsLab, cuyo resultado se descarta (el valor sale de certified)",
+  "transmission_lines:solve_single_stub_matching": "solo cambia la llamada de comprobación al motor de CircuitsLab, cuyo resultado se descarta (el valor sale de certified)",
+  "transmission_lines:solve_double_stub_matching": "solo cambia la llamada de comprobación al motor de CircuitsLab, cuyo resultado se descarta (el valor sale de certified)"
  }
 }

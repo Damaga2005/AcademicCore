@@ -37,7 +37,10 @@ import signals_function_inventory as INV  # noqa: E402
 RESULTS = INV.MUTATION
 ENGINE = "src/academic_core/domain/signals"
 #: tests que leen el código fuente o documentos: detectarían cualquier cambio de texto
-SKIP = ("boundaries", "data_contract", "inventory", "architecture", "certification", "media_profiles", "regla11", "es_case_catalogue")
+SKIP = ("_inventory", "data_contract", "architecture", "certification", "regla11", "es_case_catalogue")
+#: tests that read the source text: any edit could fail them without the behaviour being checked
+SOURCE_TESTS = ("tests/test_signals_lab_boundaries.py::test_no_other_fixed_point_engine_in_the_domain",
+                "tests/test_signals_lab_boundaries.py::test_eye_q_factor_ber_uses_the_canonical_q")
 BIN = {ast.Add: ast.Sub, ast.Sub: ast.Add, ast.Mult: ast.Div, ast.Div: ast.Mult, ast.Pow: ast.Mult,
        ast.FloorDiv: ast.Mult}
 CMP = {ast.Lt: ast.GtE, ast.LtE: ast.Gt, ast.Gt: ast.LtE, ast.GtE: ast.Lt, ast.Eq: ast.NotEq, ast.NotEq: ast.Eq}
@@ -207,7 +210,7 @@ def coverage(copies):
         (work / "signals_cov_plugin.py").write_text(PLUGIN, encoding="utf-8")
         out = work / "coverage.json"
         done = subprocess.run([sys.executable, "-m", "pytest", "-p", "signals_cov_plugin", "-p", "no:cacheprovider",
-                               "--tb=short", *files[i::len(copies)]], cwd=work,
+                               "--tb=short", *(f"--deselect={t}" for t in SOURCE_TESTS), *files[i::len(copies)]], cwd=work,
                               env=_env(work, SIGNALS_COVERAGE_OUT=str(out)), capture_output=True, text=True)
         if done.returncode:
             raise SystemExit("los tests fallan sin mutar:\n" + done.stdout[-3000:])
