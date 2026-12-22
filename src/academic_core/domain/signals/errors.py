@@ -40,7 +40,7 @@ def require_member(value: object, enum_cls, name: str) -> None:
 
 
 #: parameters where an infinite value has a meaning (noiseless channel, no upper limit, "any tolerance")
-_INF_HAS_MEANING = frozenset({"snr_db", "eb_n0_db", "max_twist_db", "twist_db", "ceiling_db", "k_max", "tol",
+_INF_HAS_MEANING = frozenset({"snr_db", "eb_n0_db", "max_twist_db", "twist_db", "ceiling_db", "k_min", "k_max", "tol",
                               "rel_tol", "threshold_db"})
 
 
