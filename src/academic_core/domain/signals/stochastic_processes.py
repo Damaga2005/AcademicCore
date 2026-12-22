@@ -315,14 +315,23 @@ def theoretical_psd_ma(b: Sequence[float], sigma2: float, freqs_norm: Sequence[f
     return [sigma2 * abs(_freq_response_poly(list(b), F)) ** 2 for F in freqs_norm]
 
 
+def _normalize_arma(b: Sequence[float], a: Sequence[float]) -> tuple:
+    """(a, b) divided by a[0]; an empty ``a`` means 1. Until 2026-12-22 only ``a`` was divided."""
+    if not a:
+        return [1.0], list(b)
+    if a[0] == 0:
+        raise SignalsError(SignalsStatus.INVALID, "a[0] no puede ser cero")
+    return [v / a[0] for v in a], [v / a[0] for v in b]
+
+
 def theoretical_psd_arma(a: Sequence[float], b: Sequence[float], sigma2: float, freqs_norm: Sequence[float]) -> List[float]:
     """S(F) = sigma^2 |B|^2 / |A|^2 con A en convencion z^-1 (a[0]=1)."""
     require_finite("theoretical_psd_arma", locals())
-    aa = [v / a[0] for v in a] if a else [1.0]
+    aa, bb = _normalize_arma(b, a)
     out = []
     for F in freqs_norm:
         den = abs(_freq_response_poly(aa, F)) ** 2
-        out.append(sigma2 * abs(_freq_response_poly(list(b), F)) ** 2 / den)
+        out.append(sigma2 * abs(_freq_response_poly(bb, F)) ** 2 / den)
     return out
 
 
@@ -331,10 +340,10 @@ def output_psd_from_filter(freqs_norm: Sequence[float], input_psd: Sequence[floa
     require_finite("output_psd_from_filter", locals())
     if len(freqs_norm) != len(input_psd):
         raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "freqs_norm e input_psd deben tener igual longitud")
-    aa = [v / a[0] for v in a] if a else [1.0]
+    aa, bb = _normalize_arma(b, a)
     out = []
     for F, sx in zip(freqs_norm, input_psd):
-        H = _freq_response_poly(list(b), F) / _freq_response_poly(aa, F)
+        H = _freq_response_poly(bb, F) / _freq_response_poly(aa, F)
         out.append(abs(H) ** 2 * sx)
     return out
 

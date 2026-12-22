@@ -179,10 +179,12 @@ def estimate_delay_between_sensors(x1: Sequence[float], x2: Sequence[float], max
     require_finite("estimate_delay_between_sensors", locals())
     est = estimate_cross_correlation(x1, x2, max_lag, remove_mean=True)
     # est.lags[k] con r[k] = sum x1[n] x2[n+k]: pico en k = retardo de x2.
-    k_peak = max(range(len(est.unbiased)), key=lambda i: est.unbiased[i])
-    if k_peak == 0 or k_peak == len(est.unbiased) - 1:
+    # Se usa la estimacion sesgada (suma / N): la insesgada divide por N-|k|, lo que
+    # inclina el pico y desplazaba el retardo (corregido el 2026-12-22).
+    k_peak = max(range(len(est.biased)), key=lambda i: est.biased[i])
+    if k_peak == 0 or k_peak == len(est.biased) - 1:
         return float(est.lags[k_peak])
-    y0, y1, y2 = est.unbiased[k_peak - 1], est.unbiased[k_peak], est.unbiased[k_peak + 1]
+    y0, y1, y2 = est.biased[k_peak - 1], est.biased[k_peak], est.biased[k_peak + 1]
     denom = (y0 - 2.0 * y1 + y2)
     if denom == 0:
         return float(est.lags[k_peak])
