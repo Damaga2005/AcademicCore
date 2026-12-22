@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
+from functools import lru_cache
 from typing import List, Tuple
 from academic_core.domain.circuits.circuits.touchstone import (
     RedTouchstone,
@@ -48,6 +49,7 @@ class SParameterSweep:
         return [m.return_loss_port1_db for m in self.s_matrices]
 
     @staticmethod
+    @lru_cache(maxsize=4096)  # pure; the plots and tables ask for the same levels several times
     def _level_db(z: complex) -> float:
         """20·log10|z|, correctly rounded, with the −120 dB floor of the plots."""
         return max(-120.0, -calculate_insertion_loss_db(z))

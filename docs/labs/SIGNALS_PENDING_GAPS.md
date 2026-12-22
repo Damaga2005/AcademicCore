@@ -668,6 +668,22 @@ Salidas, mensajes de error y expresiones simbólicas con la misma huella antes y
 
 **No demostrado:** que no quede mejora posible. Monte Carlo y OFDM siguen dominados por el generador aleatorio, y las rutas simbólicas por SymPy.
 
+### Tercera tanda de optimización (2026-12-22)
+
+Misma huella bit a bit antes y después en las entradas comparadas (no es una prueba para toda entrada). Tiempos de esta máquina:
+
+| Cambio | Antes | Después |
+|---|---|---|
+| Correlación por DFT en arrays (N = 4000) | 1,6 ms | 0,9 ms |
+| Conformador de haz en arrays (8 × 4000) | 7,3 ms | 2,4 ms |
+| Detector Monte Carlo en arrays (256-QAM / 16-QAM, 20 000 símbolos) | 406 / 64 ms | 72 / 23 ms |
+| Compresión de imagen 128 × 128: IDCT por lotes, redondeo y empaquetado | 147 ms | 59 ms |
+| OFDM 16-QAM, 100 símbolos | 40 ms | 15 ms |
+| Pestaña estocástica (un clic) | 268 ms | 120 ms |
+| Barrido de stubs (un clic) | 799 ms | 659 ms |
+
+El resto del barrido de stubs es el cálculo certificado de CircuitsLab (fuera de SignalsLab). Última batería de Signals con arquitectura: 4129 pasan, 3 saltados, 6 fallos esperados. La mutación no se ha repetido sobre el motor optimizado.
+
 ## FIR por ventanas, regla 11: coeficientes (2026-12-22)
 
 `tests/test_signals_fir_window_official_vtu.py`: preguntas de examen VTU resueltas en los apuntes de JNNCE (unidad 7). Siete ejercicios: 5 coinciden (ventanas rectangular, Hamming y Hann; N = 7, 9 y 11) y 2 son errata de la fuente (π ≈ 22/7 con seis decimales, xfail estricto). Sustituye a las frases anteriores que dicen que el FIR por ventanas no tiene caso oficial. Siguen sin caso oficial de coeficientes: Blackman, Kaiser, triangular, paso alto y paso banda.

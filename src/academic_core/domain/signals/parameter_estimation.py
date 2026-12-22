@@ -67,7 +67,7 @@ def matrix_inverse(matrix: Sequence[Sequence[float]]) -> List[List[float]]:
 
 
 def _dot(a: Sequence[float], b: Sequence[float]) -> float:
-    return sum(float(u) * float(v) for u, v in zip(a, b))
+    return sum(map(mul, map(float, a), map(float, b)))
 
 
 def _norm2(a: Sequence[float]) -> float:
@@ -384,10 +384,23 @@ def estimator_mc(estimator: Callable[[int], float], true_value: float, n_trials:
 def amplitude_estimation_mc(template: Sequence[float], amplitude: float, sigma: float, n_trials: int, seed: int) -> EstimatorMCReport:
     """MC del estimador ML de amplitud frente a su CRB."""
     require_finite("amplitude_estimation_mc", locals())
+    rng = random.Random()
+    means: list = []
+    values: list = []
+    norm: list = []
+
     def run(trial_seed: int) -> float:
-        rng = random.Random(trial_seed)
-        x = [amplitude * float(s) + rng.gauss(0.0, sigma) for s in template]
-        return estimate_amplitude_ml(x, template, sigma).estimate
+        rng.seed(trial_seed)  # same stream as a new Random(trial_seed)
+        if not values:
+            values.extend(map(float, template))
+            means.extend(amplitude * s for s in values)
+        x = [mean + rng.gauss(0.0, sigma) for mean in means]
+        # the template and sigma are validated once; a trial that overflows goes through the full checks
+        if not norm or not all(map(math.isfinite, x)):
+            estimate = estimate_amplitude_ml(x, template, sigma).estimate
+            norm[:] = [_norm2(template)]
+            return estimate
+        return sum(map(mul, values, x)) / norm[0]
     return estimator_mc(run, amplitude, n_trials, seed)
 
 

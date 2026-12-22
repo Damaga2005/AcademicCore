@@ -17,6 +17,8 @@ import cmath
 import math
 import random
 from dataclasses import dataclass
+from functools import lru_cache
+from operator import mul
 from typing import List, Sequence, Tuple, Union
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
@@ -113,8 +115,9 @@ def estimate_autocorrelation(values: Sequence[Number], max_lag: int, remove_mean
     centered = [complex(v) - mu for v in vals]
     biased: List[float] = []
     unbiased: List[float] = []
+    conjugates = [v.conjugate() for v in centered]
     for k in range(max_lag + 1):
-        s = sum(centered[i].conjugate() * centered[i + k] for i in range(n - k))
+        s = sum(map(mul, conjugates, centered[k:]))  # n - k products, i = 0..n-k-1
         # Para series reales el resultado es real; se toma la parte real
         # (la imaginaria es cero por construccion en k=0 y ~0 en general).
         biased.append(float((s / n).real))
@@ -234,6 +237,13 @@ def generate_ar1_process(a: float, sigma: float, n_samples: int, seed: int, burn
         raise SignalsError(SignalsStatus.INVALID, "AR(1) estacionario requiere |a| < 1")
     if sigma < 0 or n_samples <= 0:
         raise SignalsError(SignalsStatus.INVALID, "sigma >= 0 y n_samples >= 1 requeridos")
+    if seed is None or n_samples > 100_000:  # not reproducible, or too long to keep
+        return list(_ar1_samples.__wrapped__(a, sigma, n_samples, seed, burn_in))
+    return list(_ar1_samples(a, sigma, n_samples, seed, burn_in))
+
+
+@lru_cache(maxsize=4, typed=True)  # one click asks for the same series several times
+def _ar1_samples(a, sigma, n_samples, seed, burn_in) -> tuple:
     rng = random.Random(seed)
     x = 0.0
     out: List[float] = []
@@ -241,7 +251,7 @@ def generate_ar1_process(a: float, sigma: float, n_samples: int, seed: int, burn
         x = a * x + rng.gauss(0.0, sigma)
         if i >= burn_in:
             out.append(x)
-    return out
+    return tuple(out)
 
 
 def generate_ma_process(b: Sequence[float], sigma: float, n_samples: int, seed: int) -> List[float]:
