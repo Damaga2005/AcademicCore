@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from academic_core.domain.signals.library import Tone
+from academic_core.ui.plot_data_tables import attach_record
 from academic_core.ui.signals_plots import (
     StemPlotWidget,
 )
@@ -77,6 +78,9 @@ class SyncSensorsTabMixin:
             sensor_sigs = self.svc.apply_array_delays(sig, positions, ang, wave_speed, dt)
             y = self.svc.delay_and_sum_beamform(sensor_sigs, positions, ang, wave_speed, dt)
             self.plot_sync.set_discrete_series("DAS", list(range(256)), y[:256])
+            attach_record(self.plot_sync, self.svc.experiment_record(  # SIG-GAP-05
+                "sensor_array_processing.delay_and_sum_beamform", y, signals=sensor_sigs, positions=positions,
+                angle_rad=ang, wave_speed=wave_speed, dt=dt))
             self.plot_sync.set_status(
                 f"DAS, 4 sensores (cuadrado 0,5 m), c=343 m/s, fs 8000 Hz, θ={angle_deg:g}° · seno 440 Hz, 256 muestras")
             from academic_core.domain.signals.fixed_point_dsp import FixedPointFormat

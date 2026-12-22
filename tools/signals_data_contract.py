@@ -280,10 +280,12 @@ def informe() -> str:
         "",
         "- La reproducción exacta compara digests SHA-256 en este intérprete y plataforma; que otra CPU o "
         "libm produzca los mismos bits no está probado (se notificaría como «no reproducido», nunca se ocultaría).",
-        "- Las gráficas construidas con varias llamadas (barridos) o con generadores sembrados de la propia "
-        "pestaña no llevan un registro único reproducible: llevan semilla y parámetros en su descripción y su "
-        "reproducibilidad se prueba ejecutando el panel dos veces (`test_panel_runs_are_bit_identical`). "
-        "Solo `plot_stochastic`, `plot_stochastic_hist` y `plot_trs_constellation` adjuntan un registro.",
+        "- Las gráficas construidas con varias llamadas (barridos, curvas de aprendizaje, superficie de error) no "
+        "llevan un registro único: llevan semilla y parámetros en su descripción y su reproducibilidad se prueba "
+        "ejecutando el panel dos veces (`test_panel_runs_are_bit_identical`). Adjuntan registro reproducible "
+        "`plot_stochastic`, `plot_stochastic_hist`, `plot_trs_constellation` y, desde el 2026-12-22, `plot_wiener`, "
+        "`plot_ofdm`, `plot_ofdm_iq` y `plot_sync` (con el estímulo guardado en él: "
+        "`test_tab_seeded_single_call_plots_carry_a_replayable_record`); el resto de gráficas no lo adjunta.",
         "- Los intervalos suponen muestras i.i.d.; ruido correlado (tamaño efectivo) y colas pesadas no están cubiertos.",
         "- No hay instrumentos físicos en SignalsLab: «instrumento» y «calibración» se conservan como metadatos "
         "declarados (AcquisitionInfo, INFO de WAV), sin verificar contra un equipo real.",

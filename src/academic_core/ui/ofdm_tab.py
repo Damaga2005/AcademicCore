@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from academic_core.ui.plot_data_tables import attach_record
 from academic_core.ui.workspace import Tabs
 from academic_core.ui.xy_curve_plots import XYCurvePlotWidget
 from academic_core.ui.signals_curve_specs import ber_vs_snr_spec, iq_time_spec, snr_grid
@@ -87,6 +88,10 @@ class OfdmTabMixin:
             self.plot_ofdm.set_status("4 símbolos × 16 subport. QPSK, semilla 2 · CP 4 · primeras 256 muestras")
             self.plot_ofdm_iq.set_spec(iq_time_spec(
                 wave[:256], status="4 símbolos × 16 subport. QPSK, semilla 2 · CP 4 · primeras 256 muestras"))
+            record = self.svc.experiment_record(  # SIG-GAP-05: symbols stored, not the seed
+                "ofdm_modulation.ofdm_modulate", wave, symbols=syms, cp_len=4)
+            attach_record(self.plot_ofdm, record)
+            attach_record(self.plot_ofdm_iq, record)
             snrs = snr_grid(0.0, 30.0, 5.0)
             bers = [self.svc.simulate_ofdm_ber(kind=kind, n_sub=64, cp_len=16, channel_taps=[1.0, 0.4j, 0.2],
                                                snr_db=v, n_symbols=40, seed=5, csi=csi).ber for v in snrs]

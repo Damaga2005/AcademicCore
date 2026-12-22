@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from academic_core.ui.plot_data_tables import attach_record
 from academic_core.ui.workspace import Tabs
 from academic_core.ui.xy_curve_plots import XYCurvePlotWidget
 from academic_core.ui.signals_curve_specs import error_surface_spec, learning_curve_spec
@@ -94,6 +95,8 @@ class WienerTabMixin:
             self.plot_wiener.set_discrete_series("Wiener", list(range(min(128, len(wien.output)))), wien.output[:128])
             self.plot_wiener.add_series("deseada", list(range(min(128, len(wien.output)))), s[L - 1:L - 1 + 128])
             self.plot_wiener.set_status(f"AR(1) a=0.7, semilla 8 · ruido semilla 11 · L={L} · 128 primeras muestras")
+            attach_record(self.plot_wiener, self.svc.experiment_record(  # SIG-GAP-05: stimulus stored, not the seed
+                "wiener_filtering.design_wiener_filter", wien, x=x, d=s, filter_len=L))
             self.txt_wiener_res.setHtml(
                 "<b>Wiener</b> MMSE=" + html.escape(f"{wien.mmse_empirical:.4f}") + " (ruido de entrada 0.25)<br/>"
                 + "Coeficientes: " + html.escape(", ".join(f"{c:.3f}" for c in wien.coeffs[:6])) + "<br/>"

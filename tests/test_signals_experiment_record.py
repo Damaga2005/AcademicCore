@@ -320,3 +320,22 @@ def test_record_result_is_checked_not_trusted():
         er.resolve_engine_name("lti._private_helper")
     with pytest.raises(SignalsError):
         er.resolve_engine_name("lti.no_such_function")
+
+
+def test_tab_seeded_single_call_plots_carry_a_replayable_record():
+    """Wiener output, OFDM waveform and DAS output: the stimulus seeded by the tab is stored
+    in the record itself, so replay does not depend on the tab (2026-12-22)."""
+    from PySide6.QtWidgets import QApplication
+
+    from academic_core.ui.plot_data_tables import widget_record
+    from academic_core.ui.signals_lab import SignalsLabPanel
+
+    app = QApplication.instance() or QApplication([])
+    assert app
+    panel = SignalsLabPanel()   # runs the primary action of every tab on construction
+    for name in ("plot_wiener", "plot_ofdm", "plot_ofdm_iq", "plot_sync"):
+        record = widget_record(getattr(panel, name))
+        assert record is not None, name
+        again = replay(type(record).from_json(record.to_json()))
+        assert again.reproduced, (name, again.reasons)
+    panel.deleteLater()

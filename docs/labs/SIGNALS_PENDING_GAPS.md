@@ -622,3 +622,14 @@ Comandos y recuentos en [SIGNALS_RENDERER_AUDIT.md](SIGNALS_RENDERER_AUDIT.md) �
 ## 5. Regla de estado
 
 Separar **implementado y verificado**, **implementado sin verificar**, **parcial con límite**, **pendiente de implementación**, **bloqueado por fuente/datos** y **fuera de alcance**. XML válido no significa gráfica científicamente correcta.
+
+## Ampliación 2026-12-22: certificación restante, contraste DL-20 y registros
+
+Las frases anteriores de este documento que dan estos puntos por pendientes quedan sustituidas por esta sección.
+
+- **Redondeo correcto certificado** también para los puntos de las trayectorias de Smith (`certified/smith_paths.py`), la rejilla de frecuencias del barrido y la lectura MA/DB/Z/Y/H/G y escritura MA/DB de Touchstone (`certified/touchstone_values.py`; la escritura usa 20 cifras). Pruebas: `tests/test_signals_certified_touchstone_smith.py` (oráculo mpmath).
+- **Punto fijo:** DigitalLab DL-20 existe (`domain/digital/dsp_hw`) y se contrasta en `tests/test_signals_fixed_point_dl20_contrast.py`, exhaustivo en formatos m + n ≤ 9 (redondeo alejándose del cero y suelo, saturación y wrap) y FIR sembrados. Son dos implementaciones; no se han unificado. No hay HDL sintetizado ni placa.
+- **Fronteras:** cada delegación se prueba con su ejemplo y hasta cinco variantes sembradas. Sigue sin demostrar que toda entrada tome la misma ruta, y el verificador estático no sigue auxiliares de otros módulos.
+- **Cota de la serie de atan:** comprobada exhaustivamente para escalas ≤ 14 bits. La cota es holgada: mutantes que quitan un término de error también la cumplen.
+- **Registros:** `plot_wiener`, `plot_ofdm`, `plot_ofdm_iq` y `plot_sync` adjuntan registro reproducible. Los barridos, las curvas de aprendizaje y la superficie de error siguen sin registro único.
+- **Coste medido:** el stub simple pasa de 2 ms a 15 ms al certificar las trayectorias (una ejecución); pendiente de optimizar.
