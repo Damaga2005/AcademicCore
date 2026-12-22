@@ -268,17 +268,8 @@ def test_convolution_code_and_resolution():
 
     # (7,5), K = 3: respuesta al impulso 11 10 11
     assert list(convolutional_encode([1], [(1, 1, 1), (1, 0, 1)])) == [1, 1, 1, 0, 1, 1]
-    out = spectral_resolution_calculator(fm_hz=8000.0, L=64, N=256)
-    values = vars(out)
-    assert any(v == pytest.approx(8000 / 256) for v in values.values())
-    assert any(v == pytest.approx(8000 / 64) for v in values.values())
-    hamming = signal.get_window("hamming", 64, fftbins=False)
-    enbw = 64 * (hamming ** 2).sum() / hamming.sum() ** 2
-    out = spectral_resolution_calculator(fm_hz=8000.0, L=64, N=256, window_kind=_hamming())
-    assert any(v == pytest.approx(enbw * 8000 / 256) for v in vars(out).values() if isinstance(v, float))
-
-
-def _hamming():
-    from academic_core.domain.signals.windows import WindowKind
-
-    return WindowKind.HAMMING
+    w = signal.get_window("hamming", 64, fftbins=False)
+    out = spectral_resolution_calculator(64, 8000.0)
+    assert out.df_bin_hz == 125.0
+    assert out.null_to_null_width_hz == pytest.approx(4 * 125.0) == out.min_tone_separation_hz  # Hamming: ±2/L
+    assert out.equivalent_noise_bandwidth_hz == pytest.approx(125.0 * 64 * (w ** 2).sum() / w.sum() ** 2)
