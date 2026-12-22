@@ -425,3 +425,11 @@ def test_corrector_no_acepta_cero_para_magnitudes_diminutas_y_convierte_fahrenhe
     c = diagnosticar(Referencia(), {"q": 0.0, "T": (80.33, "°F")})
     assert c.aciertos == 1
     assert [d.clave for d in c.diagnosticos] == ["q"]
+
+
+def test_rotacion_de_zns_de_la_fuente_no_se_usa():
+    from academic_core.domain.circuits.physics import datos_espectroscopicos as ds
+
+    with pytest.raises(ValueError, match="ZnS"):
+        ds.entrada_diatomica_orden_superior("ZnS")
+    assert ds.entrada_diatomica_orden_superior("ZnS", incluir_rotacion=False)["constante_rotacional_Hz"] == 0.0

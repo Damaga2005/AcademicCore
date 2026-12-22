@@ -1454,8 +1454,16 @@ def entrada_co_orden_superior(incluir_rotacion: bool = True) -> dict:
     return _entrada_desde(CO, incluir_rotacion=incluir_rotacion)
 
 
+#: constantes rotacionales de la fuente que no pueden ser correctas: no se usan (la tabla no se retoca)
+ROTACION_NO_FIABLE = {
+    "ZnS": "B_e = 0,0038372 cm-1 implicaría un enlace Zn-S de unos 14 Å",
+}
+
+
 def entrada_diatomica_orden_superior(formula: str, incluir_rotacion: bool = True) -> dict:
     """Entrada para el motor desde cualquier especie de DIATOMICAS (clave normalizada)."""
+    if incluir_rotacion and formula in ROTACION_NO_FIABLE:
+        raise ValueError(f"{formula}: {ROTACION_NO_FIABLE[formula]}; use incluir_rotacion=False")
     return _entrada_desde(DIATOMICAS[formula], incluir_rotacion=incluir_rotacion)
 
 
