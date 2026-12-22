@@ -40,13 +40,23 @@ def _ticks(ticks, label: str, unit: str, log: bool, name: str):
         except ArithmeticError:
             out.append([pos, text])
             continue
-        value = value or Decimal(0)  # un cero calculado llega como «0E-9»
+        value = value.normalize() if value else Decimal(0)  # «45.00» → 45; un cero calculado llega como «0E-9»
+        value = value.quantize(Decimal(1)) if value.as_tuple().exponent > 0 else value
         if unit and log:
             number, _, unit_text = con_prefijo(value, unit).partition(" ")
             out.append([pos, f"{numero(Decimal(number))} {unit_text}"])
         else:
             out.append([pos, f"{numero(value)} {suffix}".strip()])
     return out, name if unit else label
+
+
+def _read(value, unit: str) -> str:
+    """Un valor leído en la curva, con prefijo y unidad si la tiene: «84,54 Hz»."""
+    value = Decimal(format(value, ".6g"))
+    if unit:
+        number, _, unit = con_prefijo(value, unit).partition(" ")
+        return f"{numero(Decimal(number))} {unit}"
+    return numero(value.quantize(Decimal(1)) if value == value.to_integral_value() and abs(value) < 10**15 else value.normalize())
 
 
 def _legend(curves, width: int):
@@ -155,11 +165,12 @@ class PlotModel(QObject):
         """Lectura del trazador; vacía si no hay cursor."""
         if not self.plot.cursores:
             return ""
-        x = self.plot.cursores[0].x
+        x, ejes = self.plot.cursores[0].x, self.plot.ejes
         value, name = self.plot.valor_en(x)
         if value is None:
-            return f"en x = {numero(x)} no hay ninguna curva"
-        return f"x = {numero(x)} · {name} = {numero(Decimal(format(value, '.6g')))}"
+            return f"en x = {_read(x, ejes.unidad_x)} no hay ninguna curva"
+        right = any(c.nombre == name and c.eje == "der" for c in self.plot.curvas)
+        return f"x = {_read(x, ejes.unidad_x)} · {name} = {_read(value, ejes.unidad_der if right else ejes.unidad_izq)}"
 
     @Property("QVariant", notify=changed)
     def scene(self) -> dict:

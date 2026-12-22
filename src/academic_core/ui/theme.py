@@ -103,6 +103,12 @@ class Tokens:
     card_y: int = 18
     row_cut: int = 0
     scrim: str = "#47141719"  # detrás de la búsqueda, como la maqueta
+    # UI-12: la pantalla del osciloscopio, oscura también en modo claro
+    scope_card: str = "#0B1117"
+    scope_ink: str = "#E8EEF3"
+    scope_secondary: str = "#8AA0B4"
+    scope_hairline: str = "#24303B"
+    scope_series: tuple = ("#7FB2E5", "#F2A65A", "#7BD389", "#B9A6F0", "#F2C94C", "#9FB0BA")
 
 
 LIGHT = Tokens(

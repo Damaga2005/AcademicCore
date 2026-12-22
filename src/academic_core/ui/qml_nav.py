@@ -29,6 +29,7 @@ from .qml_palette import PaletteBridge
 from .qml_projects import Pictures, ProjectsBridge
 from .qml_reports import ReportPictures, ReportsBridge
 from .qml_settings import SettingsBridge
+from .qml_sim import SimBridge
 from .qml_subjects import CourseBridge, PlanBridge
 
 #: trazos de los iconos de la barra lateral, tomados de la maqueta
@@ -378,7 +379,9 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     shelf = LibraryBridge(nav, widget)
     widget.engine().addImageProvider("library", LibraryPictures(shelf))
     widget.rootContext().setContextProperty("shelf", shelf)
-    widget.rootContext().setContextProperty("bench", BenchBridge(nav, widget))
+    bench = BenchBridge(nav, widget)
+    widget.rootContext().setContextProperty("bench", bench)
+    widget.rootContext().setContextProperty("sim", SimBridge(nav, bench, widget))
     for name, bridge in (("drill", ExercisesBridge), ("trials", MocksBridge), ("dayplan", DailyPlanBridge),
                          ("mastery", MasteryBridge)):
         widget.rootContext().setContextProperty(name, bridge(nav, widget))

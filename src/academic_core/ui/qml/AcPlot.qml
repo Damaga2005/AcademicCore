@@ -9,6 +9,9 @@ Item {
     property alias figure: plotData.figure
     property alias options: plotData.options
     property bool showTable: false
+    property bool scope: false  // pantalla oscura de osciloscopio
+    readonly property var tone: scope ? ({"card": Theme.scope_card, "hairline": Theme.scope_hairline, "tertiary": Theme.scope_secondary, "secondary": Theme.scope_secondary, "ink": Theme.scope_ink, "cursor": Theme.scope_ink, "mark": Theme.scope_ink})
+                                    : ({"card": Theme.card, "hairline": Theme.hairline, "tertiary": Theme.tertiary, "secondary": Theme.secondary, "ink": Theme.ink, "cursor": Theme.warning_ink, "mark": Theme.error_ink})
     implicitWidth: 560
     implicitHeight: 300
     activeFocusOnTab: true
@@ -28,7 +31,8 @@ Item {
         Component.onCompleted: plotData.resize(width, height)
 
         function colorOf(name) {
-            if (name.indexOf("series") === 0) return Theme.series[Number(name.slice(6)) % Theme.series.length]
+            var set = root.scope ? Theme.scope_series : Theme.series
+            if (name.indexOf("series") === 0) return set[Number(name.slice(6)) % set.length]
             return Theme[name] !== undefined ? Theme[name] : name
         }
         function line(c, x0, y0, x1, y1) { c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke() }
@@ -64,17 +68,17 @@ Item {
             if (!s || s.empty) return
             var x0 = s.rect[0], y0 = s.rect[1], x1 = s.rect[2], y1 = s.rect[3]
             c.font = "11px '" + Theme.font + "'"
-            c.fillStyle = Theme.card
+            c.fillStyle = root.tone.card
             c.fillRect(0, 0, width, height)
             c.translate(s.pad, 0)
             // como la maqueta: rejilla horizontal, sin marco; ejes en el cero con escala igual
             c.lineWidth = 1
-            c.strokeStyle = Theme.hairline
+            c.strokeStyle = root.tone.hairline
             s.ticksLeft.forEach(function(t) { line(c, x0, t[0], x1, t[0]) })
-            c.strokeStyle = Theme.tertiary
+            c.strokeStyle = root.tone.tertiary
             if (s.zeroLineY >= 0) line(c, x0, s.zeroLineY, x1, s.zeroLineY)
             if (s.zeroLineX >= 0) line(c, s.zeroLineX, y0, s.zeroLineX, y1)
-            c.fillStyle = Theme.secondary
+            c.fillStyle = root.tone.secondary
             s.ticksX.forEach(function(t) {
                 c.textAlign = t[0] + c.measureText(t[1]).width / 2 > width - s.pad ? "right" : "center"
                 c.fillText(t[1], c.textAlign === "right" ? width - s.pad - 1 : t[0], y1 + 16)
@@ -120,25 +124,25 @@ Item {
                     if (e.mark === "cross") { line(c, e.x + 6, e.y - 4, e.x + 14, e.y + 4); line(c, e.x + 6, e.y + 4, e.x + 14, e.y - 4) }
                     else { c.beginPath(); c.arc(e.x + 10, e.y, e.mark === "circle" ? 5 : 3, 0, 2 * Math.PI); if (e.mark === "circle") c.stroke(); else c.fill() }
                 } else polyline(c, [[e.x, e.y], [e.x + 22, e.y]], e.style === "discontinua" ? [8, 4] : e.style === "punteada" ? [2, 4] : null)
-                c.fillStyle = Theme.secondary
+                c.fillStyle = root.tone.secondary
                 c.fillText(e.text, e.x + 28, e.y + 4)
             })
             c.lineWidth = 1
-            c.strokeStyle = Theme.warning_ink
-            c.fillStyle = Theme.warning_ink
+            c.strokeStyle = root.tone.cursor
+            c.fillStyle = root.tone.cursor
             s.cursors.forEach(function(k) {
                 polyline(c, [[k[0], y0], [k[0], y1]], [8, 4])
                 if (k[1]) c.fillText(k[1], k[0] + 4, y0 + 14)
             })
-            c.fillStyle = Theme.ink
+            c.fillStyle = root.tone.ink
             s.arrows.forEach(function(a) {
                 c.save(); c.translate(a[0], a[1]); c.rotate(a[2])
                 c.beginPath(); c.moveTo(7, 0); c.lineTo(-5, 4); c.lineTo(-5, -4); c.closePath(); c.fill()
                 c.restore()
             })
             c.lineWidth = 2
-            c.strokeStyle = Theme.error_ink
-            c.fillStyle = Theme.error_ink
+            c.strokeStyle = root.tone.mark
+            c.fillStyle = root.tone.mark
             s.markers.forEach(function(m) {
                 line(c, m[0] - 5, m[1], m[0] + 5, m[1]); line(c, m[0], m[1] - 5, m[0], m[1] + 5)
                 if (m[2]) c.fillText(m[2], m[0] + 8, m[1] - 6)
@@ -146,7 +150,7 @@ Item {
             if (s.zoomRect.length) {
                 var z = s.zoomRect
                 c.lineWidth = 1
-                c.strokeStyle = Theme.secondary
+                c.strokeStyle = root.tone.secondary
                 polyline(c, [[z[0], z[1]], [z[2], z[1]], [z[2], z[3]], [z[0], z[3]], [z[0], z[1]]], [8, 4])
             }
         }
@@ -166,7 +170,7 @@ Item {
             onWheel: function(e) { plotData.wheel(e.angleDelta.y, e.modifiers) }
         }
     }
-    AcText { id: readout; anchors.bottom: parent.bottom; visible: text !== ""; text: plotData ? plotData.readout : ""; font.pixelSize: 12; color: Theme.secondary }
+    AcText { id: readout; anchors.bottom: parent.bottom; visible: text !== ""; text: plotData ? plotData.readout : ""; font.pixelSize: 12; color: root.tone.secondary }
     Loader {
         anchors.fill: parent
         active: root.showTable

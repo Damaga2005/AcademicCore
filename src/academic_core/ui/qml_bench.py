@@ -492,6 +492,11 @@ class BenchBridge(DataBridge):
                 F.circuit_of("\n".join([K.Line("Rprueba_", "R", ["a", "0"], "1").text(), K.Line(line.ref, line.kind, ["a", "0"], line.tail).text()]))
         return self._sketch_edit(go)
 
+    def put(self, ref: str, value: str) -> bool:
+        """Cambia el valor de una R, C o L (o la continua de una fuente) desde otra pantalla."""
+        self._sel = ref if self.sketch is not None else ""
+        return self.sketch is not None and self.setField("dc" if ref[0].upper() in "VI" else "value", value)
+
     def _row(self, ref: str):
         table = self._facts.table
         if table is None:

@@ -115,6 +115,23 @@ class Ejes:
     unidad_der: str = ""
 
 
+def limites_redondos(valores, tramos: int = 4) -> tuple[Decimal, Decimal]:
+    """El menor intervalo que contiene los valores y cuyas ``tramos + 1`` marcas son números redondos.
+
+    El paso es 1, 2, 2,5 o 5 por una potencia de diez y los extremos son múltiplos de él."""
+    lo, hi = min(valores), max(valores)
+    if hi - lo <= abs(hi) * Decimal("1e-9"):               # una recta horizontal: que quede en medio
+        holgura = abs(hi) / 4 or Decimal(1)
+        lo, hi = lo - holgura, hi + holgura
+    potencia = Decimal(1).scaleb(((hi - lo) / tramos).adjusted())
+    resto = (hi - lo) * Decimal("1e-6")                    # un −1e-15 no pide otra marca por debajo de 0
+    for m in (Decimal(x) * potencia for x in ("1", "2", "2.5", "5", "10", "20")):
+        abajo = ((lo + resto) / m).to_integral_value(rounding="ROUND_FLOOR") * m
+        if abajo + tramos * m >= hi - resto:
+            break
+    return abajo, abajo + tramos * m
+
+
 @dataclass(frozen=True)
 class Cursor:
     """Un cursor vertical: una abscisa con su etiqueta."""

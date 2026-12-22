@@ -222,7 +222,7 @@ def test_ticks_use_decimal_comma_and_units(open_chart, spanish):
     scene = model.scene
     assert all(text.endswith(" mV") for _p, text in scene["ticksLeft"])
     assert scene["labelLeft"] == "" and any("," in text for _p, text in scene["ticksLeft"])
-    assert "0,5" in model.readout
+    assert "x = 500 ms" in model.readout and "," in model.readout and model.readout.endswith(" mV")
     figure = (Ejes(x_log=True, etiqueta_x="f", unidad_x="Hz"), bode()[0][1])
     model = _draw(open_chart("AcPlot"), "plotModel", figure)
     assert [t for _p, t in model.scene["ticksX"]] == ["10 Hz", "100 Hz", "1 kHz", "10 kHz", "100 kHz"]

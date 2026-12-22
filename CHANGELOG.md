@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-22 — Simular y medir circuitos en QML (UI-12, parcial), en la rama `ui/qml-base`
+
+- El circuito de Resolver con sondas de tensión y corriente: punto de trabajo, barrido, Bode con fase, osciloscopio con generador, cursores y armónicos, Monte Carlo y paramétrico. «¿Qué valor necesito?» busca el valor comercial que da el resultado. Se exporta a CSV y se comparan medidas del laboratorio. `application/circuit_rig.py`, `application/circuit_simulate.py`, `ui/qml_sim.py`, `ui/qml/Sim*.qml`. Sin migración.
+- Motor: barridos y Monte Carlo con condensadores y bobinas, alterna exacta con varias fuentes, señales `SIN` y `PULSE` en el transitorio, y fuentes de corriente con el «+» a masa. **Cambia también en la app de widgets.**
+- La lectura bajo cualquier gráfica en QML lleva unidades y seis cifras como mucho.
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Diferencias y lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «Simular y medir».
+
 ## 2026-12-22 — Resolver circuitos en QML (UI-12, parcial), en la rama `ui/qml-base`
 
 - Dibujar, escribir, subir o sacar de un enunciado un circuito, y calcular con pasos en cualquier nodo o pieza. Típicos listos para editar, tabla con balance de potencias, gráficas, otros métodos, tolerancias, comprobar tu resultado, guardar en un proyecto con versiones y exportar. `application/circuit_*.py`, `ui/qml_bench.py`, `ui/qml/Bench*.qml`. Sin migración.

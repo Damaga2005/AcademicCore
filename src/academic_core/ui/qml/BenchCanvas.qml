@@ -11,9 +11,8 @@ Rectangle {
     property var under: ({"tip": "", "line": []})
     readonly property var now: bench.drawing
     readonly property bool drawing: bench.circuit.tool !== "sel"
-    onNowChanged: { if (!dragging) box = now; paper.requestPaint(); over.requestPaint() }
-    onDrawingChanged: paper.requestPaint()
-    Connections { target: Theme; function onValueChanged() { paper.requestPaint(); over.requestPaint() } }
+    onNowChanged: { if (!dragging) box = now; over.requestPaint() }
+    Connections { target: Theme; function onValueChanged() { over.requestPaint() } }
     implicitHeight: Math.max(250, Math.min(520, box.h * Math.min(1.25, (width - 16) / box.w) + 16))
     radius: 10
     color: Theme.card
@@ -58,38 +57,11 @@ Rectangle {
             readonly property real k: Math.min(1.25 * root.zoom, width / root.box.w, height / root.box.h)
             readonly property real ox: (width - root.box.w * k) / 2 - root.box.x * k
             readonly property real oy: (height - root.box.h * k) / 2 - root.box.y * k
-            onKChanged: { paper.requestPaint(); over.requestPaint() }
+            onKChanged: { over.requestPaint() }
             function gx(px) { return (px - ox) / k / root.now.step }
             function gy(py) { return (py - oy) / k / root.now.step }
 
-            Canvas {
-                id: paper
-                anchors.fill: parent
-                onPaint: {
-                    var c = getContext("2d"), s = root.now, G = s.step
-                    c.reset()
-                    c.translate(page.ox, page.oy)
-                    c.scale(page.k, page.k)
-                    if (root.drawing) {
-                        c.fillStyle = Theme.border_control
-                        for (var gx = Math.ceil(page.gx(0)); gx <= page.gx(width); gx++)
-                            for (var gy = Math.ceil(page.gy(0)); gy <= page.gy(height); gy++) c.fillRect(gx * G - 0.6, gy * G - 0.6, 1.2, 1.2)
-                    }
-                    c.lineCap = "round"; c.lineJoin = "round"
-                    s.items.forEach(function(it) {
-                        if (it.d !== undefined) {
-                            c.path = it.d
-                            if (it.fill) { c.fillStyle = Theme[it.fill]; c.fill() }
-                            if (it.stroke && it.w > 0) { c.strokeStyle = Theme[it.stroke]; c.lineWidth = it.w; c.stroke() }
-                            return
-                        }
-                        c.font = (it.bold ? "600 " : "") + Math.round(it.size) + "px '" + Theme.font + "'"
-                        c.textAlign = it.anchor
-                        c.fillStyle = Theme[it.color]
-                        c.fillText(it.t, it.x, it.y)
-                    })
-                }
-            }
+            Schematic { id: paper; anchors.fill: parent; drawing: root.now; k: page.k; ox: page.ox; oy: page.oy; dots: root.drawing }
             Canvas {
                 id: over
                 anchors.fill: parent

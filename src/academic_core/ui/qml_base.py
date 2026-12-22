@@ -38,7 +38,7 @@ def apply_theme(mode: str = "light", contrast: str = "normal",
     for key, value in asdict(_tokens).items():
         if isinstance(value, (str, int)):
             _map.insert(key, value)
-        elif key == "series":
+        elif key in ("series", "scope_series"):
             _map.insert(key, list(value))
     _map.insert("font", _font_family())
     return _map

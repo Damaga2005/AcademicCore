@@ -283,4 +283,13 @@ def test_op_con_resistencia_colgante_se_reintenta_por_mna():
     c.add(Component("C1", "C", q("1 uF"), {"1": "out", "2": "0"}))
     r = corre(c, Analisis("OP"))
     assert dict(r.puntos)["out"] == 1 and r.medidas["balance"] == 0
+    assert not r.informe.avisos                     # desde 2026-12-22 el serie-paralelo lo resuelve a la primera
+    # con dos R colgantes sí falla, y entonces pasa al MNA
+    c = Circuit("rrc")
+    c.add(Component("V1", "V", q("1 V"), {"+": "in", "-": "0"}))
+    c.add(Component("R1", "R", q("1 kohm"), {"1": "in", "2": "m"}))
+    c.add(Component("R2", "R", q("1 kohm"), {"1": "m", "2": "out"}))
+    c.add(Component("C1", "C", q("1 uF"), {"1": "out", "2": "0"}))
+    r = corre(c, Analisis("OP"))
+    assert dict(r.puntos)["out"] == 1 and r.medidas["balance"] == 0
     assert any("se reintenta por MNA" in p.motivo for p in r.traza.pasos)

@@ -238,7 +238,7 @@ Estados: **Falta** (no hay pantalla), **Parcial** (hay pantalla pero falta parte
 | UI-9 | Física: 22 dominios y datos medidos (`physics`, `physics/d0…d21`, `physics/datos`) | `ui/physics_lab.py`: resultados, paso a paso, informe textual | Por comparar | Comparar la navegación por dominio y «Datos medidos» | FI- |
 | UI-10 | Señales y sistemas: sistemas discretos, señales y Fourier, convolución, muestreo/modulación/FDM, leer una DFT, escuchar, más del motor (`signals`, `signals/…`) | `ui/signals_lab.py`: 12 pestañas numeradas (muestreo, LTI, convolución, filtros, radar, ADC, modulación, TRS…) | Otra forma | Reagrupar como la maqueta; lo que falta del motor está en SS- | SS- |
 | UI-11 | Lógica digital: logigrama, cronogramas, tabla de verdad → circuito, desde una foto, calculadoras, transistores CMOS (`digital`, `digital/…`) | `ui/digital_editor.py`, `ui/logic_analyzer.py` (Captura, Editor) | Parcial | Cronogramas, tabla → circuito, foto, calculadoras, CMOS | DG- |
-| UI-12 | Circuitos: circuito, simular y medir, calculadoras, transformar, dispositivos, analógico y filtros, control, medida e incertidumbre, alta frecuencia, energía; análisis; laboratorio virtual (`circuits`, `circuits/…`, `analysis`, `lab`) | `ui/circuits.py` y diálogos (`resolver.py`, `metrology.py`, `bode.py`…), `ui/simulation.py`, `ui/virtual_lab.py` | Parcial | «Resolver» está en QML (`ui/qml/Bench*.qml`, `ui/qml_bench.py`, `application/circuit_*.py`; ver «UI-12: comparación con la maqueta»). Faltan las demás pantallas: las pestañas de la maqueta; lo que falta del motor está en CI- | CI- |
+| UI-12 | Circuitos: circuito, simular y medir, calculadoras, transformar, dispositivos, analógico y filtros, control, medida e incertidumbre, alta frecuencia, energía; análisis; laboratorio virtual (`circuits`, `circuits/…`, `analysis`, `lab`) | `ui/circuits.py` y diálogos (`resolver.py`, `metrology.py`, `bode.py`…), `ui/simulation.py`, `ui/virtual_lab.py` | Parcial | «Resolver» y «Simular y medir» están en QML (`ui/qml/Bench*.qml`, `ui/qml/Sim*.qml`, `ui/qml_bench.py`, `ui/qml_sim.py`, `application/circuit_*.py`; ver «UI-12: comparación con la maqueta»). Faltan las demás pantallas: las pestañas de la maqueta; lo que falta del motor está en CI- | CI- |
 | UI-13 | Aeroespacial: órbitas, maniobras y lanzamiento, cobertura y visibilidad, balance de enlace (`aerospace`, `aerospace/…`) | `ui/aerospace.py` (app de widgets): solo órbitas. QML: las cuatro subpantallas (`Aero.qml` y `qml_orbit/maneuver/coverage/link.py` sobre el motor, con Ω y ω, bielíptica, antenas de plato, cascada de Friis, enlace ascendente, descendente y transparente; `tests/test_qml_orbit.py`) | Parcial | El marco QML aún no sustituye a la app actual; no comparado píxel a píxel con la maqueta | AE- |
 | UI-14 | Proyectos: lista por estado; ficha con resumen, circuitos, adjuntos, tareas (lista y kanban), checklist, banco de archivos con vista previa y etiquetas, editar (`projects`, `projects/<id>/…`) | QML: `Project*.qml` + `ui/qml_projects.py` sobre `application/projects.py`, `domain/projects.py` e `infrastructure/project_store.py` (migración 038); `tests/test_qml_projects.py`, `tests/test_projects.py`. App de widgets: sin pantalla de proyectos | Parcial | Ver «UI-14: comparación con la maqueta» | NX-2, NX-8, NX-9, NX-11, NX-12 |
 | UI-15 | Informes y exportación: informe de práctica con diseños (4 + en blanco + propios), personalizar diseño, secciones, vista previa paginada, «Lo que piden», «Preparar la sesión»; paso a paso; netlist y materiales (`reports`) | QML: `Report*.qml` + `ui/qml_reports.py` y `ui/report_pages.py` (páginas A4) sobre `application/reports.py`, `application/report_html.py`, `domain/reports.py`, `domain/report_document.py` y `domain/statement.py` (migración 039); `tests/test_reports.py`, `tests/test_qml_reports.py`. App de widgets: `ui/informe_pdf.py`, `ui/outputs.py`, `ui/exporta_pasos.py` | Parcial | Ver «UI-15: comparación con la maqueta» | NX-7, NX-11, NX-12 |
@@ -566,7 +566,7 @@ Lo que falta:
 
 #### UI-12: comparación con la maqueta
 
-Solo la pantalla «Resolver». Transformar, Simular y medir, Laboratorio virtual, las de Electrónica y Calculadoras siguen en la app de widgets.
+Pantallas «Resolver» (aquí) y «Simular y medir» (más abajo). Transformar, Laboratorio virtual, las de Electrónica y Calculadoras siguen en la app de widgets.
 
 Comparado a ojo con `tools/ui_compara.py engineering/circuits circuits` (1440×900 y 800×900, claro) y mirado en la app en oscuro y a 1100 y 480 px (este en alto contraste). A 1440, 1100, 800 y 480 px se comprueba que nada se sale con tres circuitos y las tres pestañas. Todo en Linux sin pantalla, no en Windows.
 
@@ -602,6 +602,45 @@ Lo que falta:
 - El circuito guardado cambia nombres como `RB1` por otros (`R9200`), porque el formato pide letra y número; el dibujo guardado conserva los suyos. Si otra pantalla modifica ese circuito, se verán los cambiados.
 - Los cables no se pueden arrastrar sueltos: se borran y se ponen otra vez.
 - No se ha medido con circuitos grandes.
+
+##### Simular y medir
+
+Mide el circuito que esté abierto en «Resolver»; no guarda otro. Comparado a ojo con `tools/ui_compara.py engineering/analysis circuits/sim` (solo se abre en Punto de trabajo; los otros cinco análisis se han mirado en la app a 1440, y algunos a 1100 en oscuro, 800 y 480 en alto contraste). Que nada se sale de la página se comprueba a 1440, 1100, 800 y 480 px con los seis análisis de un circuito (`tests/test_qml_sim.py`). Todo en Linux sin pantalla, no en Windows.
+
+| Qué | Dónde | Pruebas |
+|---|---|---|
+| Preparar el circuito: sondas, señales, amperímetros | `application/circuit_rig.py` | `tests/test_circuit_simulate.py` |
+| Los seis análisis, medidas, «¿qué valor necesito?» y CSV | `application/circuit_simulate.py` | `tests/test_circuit_simulate.py`, contra valores hechos a mano (RC, divisor, interruptor con condición inicial, distorsión de onda cuadrada y triangular, reparto de tolerancias) |
+| Puente y pantalla | `ui/qml_sim.py`, `ui/qml/Sim*.qml`, `ui/qml/Schematic.qml` (el dibujo, compartido con Resolver) | `tests/test_qml_sim.py` |
+
+Más allá de la maqueta:
+
+- **Sondas de corriente** en cualquier pieza, y generador de señales por fuente (continua, senoidal, cuadrada, triangular o la escrita en la netlist) sin cambiar el circuito de Resolver.
+- **Osciloscopio:** empezar en reposo, en el punto de trabajo o en régimen permanente; cursores A y B; pico a pico, eficaz, frecuencia, subida, sobreimpulso; armónicos y THD; X-Y.
+- **Bode** con fase, cortes a −3 dB, ancho de banda y Q; se elige el nodo de entrada.
+- **Monte Carlo** de una tensión o de una frecuencia de corte: tolerancia por tipo de pieza, reparto uniforme o normal, cuántos cumplen unos límites, peor caso y qué pieza manda.
+- **Paramétrico** de una pieza o de la temperatura, y «¿qué valor necesito?», que propone el valor E24 y E96 más cercano con su resultado y lo pone en el circuito.
+- Medidas del laboratorio (CSV) encima de la curva simulada, y exportar cada análisis a CSV.
+
+Del motor (`domain/circuits/circuits/`), arreglado al conectarlo; **vale también para la app de widgets**:
+
+- El barrido en continua y el Monte Carlo rehusaban un circuito con condensadores o bobinas.
+- La alterna exacta con varias fuentes las dejaba todas encendidas en vez de solo la pedida.
+- `SIN(…)`, `PULSE(…)` y las demás formas de SPICE no llegaban al transitorio (`ondas_spice.py`).
+- Una fuente de corriente con el «+» a masa paraba la comprobación del Bode rápido.
+- El transitorio puede dar varias sondas a la vez y comprobarlas respecto al pico de la curva (`tolerancia="pico"`); la de siempre exige lo mismo en los pasos por cero y rehusaba senoidales buenas.
+- Los modos naturales del circuito (`modos_naturales.py`) fijan cuánto dura el transitorio.
+
+Qué comprueba cada análisis se dice debajo: el punto lineal y sus extremos por otro método; el Bode, en una frecuencia; el transitorio, repitiéndolo con la mitad de paso (10⁻³ del pico). No prueban lo que no miran.
+
+Lo que falta:
+
+- El Bode es solo de tensiones: no hay sondas de corriente ahí. El ruido no se enseña (el motor no lo hace con transistores).
+- El peor caso de Monte Carlo prueba esquinas de la tolerancia; vale si el resultado crece o decrece siempre con cada pieza, lo que no se comprueba.
+- La temperatura solo cambia diodos y transistores, no las resistencias.
+- El espectro pinta las sondas de la misma unidad que la primera; la tabla las trae todas.
+- Un RLC con polos muy separados tarda unos 7 s en el transitorio. No se ha medido con circuitos grandes.
+- Encadenar análisis en cola, reanudarlos y su informe siguen solo en la app de widgets (`ui/simulation.py`).
 
 **Dónde está la maqueta:** `docs/ux/maqueta/proto.html` (un solo fichero; se abre con doble clic en Chrome o Edge). Es una foto del 2026-12-07: si la maqueta cambia, hay que volver a subirla. Aun así, cada punto de este documento tiene que entenderse sin abrirla; si un punto solo se entiende mirando la maqueta, hay que completarlo aquí.
 
