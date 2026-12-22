@@ -88,28 +88,53 @@ def _magnitude(b, F: float) -> float:
     return math.hypot(re, im)
 
 
-def measure_template_errors(b, template: FilterTemplate, points: int = 1024) -> Tuple[float, float]:
-    """(max | |H|-1 | in the pass band, max |H| in the stop band) on a dense grid
-    of ``points`` frequencies per band, band edges included."""
+def _meter(template: FilterTemplate, points: int):
+    """``measure(b, stop_early=False) -> (pass error, stop level)`` for one template and grid.
+
+    The frequency grids and the matrices e^(−j2πFn) are built once and reused for every length (the first
+    L columns, contiguous, are the matrix of length L).  With ``stop_early`` the stop band is skipped, and
+    reported as None, when the pass band already misses the template."""
     lo_type = template.filter_type == FilterType.LOWPASS
     pass_band = (0.0, template.Fp) if lo_type else (template.Fp, 0.5)
     stop_band = (template.Fa, 0.5) if lo_type else (0.0, template.Fa)
 
     def grid(a, z):
         return [a + (z - a) * k / (points - 1) for k in range(points)]
+
     if backend.has_numpy:  # same grid and formula, vectorised
         import numpy as np
 
-        n = np.arange(len(b))
-        bb = np.asarray(b, dtype=float)
+        grids = [np.asarray(grid(*pass_band)), np.asarray(grid(*stop_band))]
+        cache: list = [None, None]
 
-        def mags(a, z):
-            F = np.asarray(grid(a, z))
-            return np.abs(np.exp(-2j * np.pi * np.outer(F, n)) @ bb)
-        return float(np.max(np.abs(mags(*pass_band) - 1.0))), float(np.max(mags(*stop_band)))
-    p_err = max(abs(_magnitude(b, F) - 1.0) for F in grid(*pass_band))
-    s_lvl = max(_magnitude(b, F) for F in grid(*stop_band))
-    return p_err, s_lvl
+        def mags(band, bb):
+            L = len(bb)
+            E = cache[band]
+            if E is None or E.shape[1] < L:
+                width = L if E is None else max(L, 2 * E.shape[1])
+                E = cache[band] = np.exp(-2j * np.pi * np.outer(grids[band], np.arange(width)))
+            return np.abs(np.ascontiguousarray(E[:, :L]) @ bb)
+
+        def measure(b, stop_early=False):
+            bb = np.asarray(b, dtype=float)
+            p_err = float(np.max(np.abs(mags(0, bb) - 1.0)))
+            if stop_early and not p_err <= template.delta_p:
+                return p_err, None
+            return p_err, float(np.max(mags(1, bb)))
+        return measure
+
+    def measure(b, stop_early=False):
+        p_err = max(abs(_magnitude(b, F) - 1.0) for F in grid(*pass_band))
+        if stop_early and not p_err <= template.delta_p:
+            return p_err, None
+        return p_err, max(_magnitude(b, F) for F in grid(*stop_band))
+    return measure
+
+
+def measure_template_errors(b, template: FilterTemplate, points: int = 1024) -> Tuple[float, float]:
+    """(max | |H|-1 | in the pass band, max |H| in the stop band) on a dense grid
+    of ``points`` frequencies per band, band edges included."""
+    return _meter(template, points)(b)
 
 
 def design_fir_window_for_template(template: FilterTemplate, window_kind: WindowKind = WindowKind.HAMMING,
@@ -146,10 +171,11 @@ def design_fir_window_for_template(template: FilterTemplate, window_kind: Window
         L += 1
     start = L
     cutoff = (template.Fp + template.Fa) / 2.0
+    measure = _meter(template, grid_points)
     L = 3
     while L <= max_taps:
         res = design_fir_window(cutoff, L, window_kind, template.filter_type, beta if beta is not None else 5.0)
-        p_err, s_lvl = measure_template_errors(res.b_coefficients, template, grid_points)
+        p_err, s_lvl = measure(res.b_coefficients, stop_early=True)
         if p_err <= template.delta_p and s_lvl <= template.delta_a:
             return WindowTemplateDesign(res, window_kind, beta, start, p_err, s_lvl, template.delta_p, template.delta_a, order)
         L += 2
