@@ -291,3 +291,15 @@ def test_los_niveles_que_calcula_el_dibujo_son_los_del_motor():
             i = next(i for i, t in enumerate(textos) if (t + " ").startswith(rotulo.format(n)))
             escrito = float(textos[i + 1].split()[0].replace(",", "."))
             assert escrito == pytest.approx(_resultado(op, **cambios(n)).valores[clave], rel=1e-3, abs=1e-30)
+
+
+def test_el_mapa_no_imprime_codigo_y_se_puede_seguir_un_resultado():
+    from academic_core.domain.circuits.physics.esquemas_calculo import destinos, foco_inicial
+
+    for op in ("presupuesto_tolerancias_correlacionado", "estadistica_experimental", "calculadora_snell_reflexio_total"):
+        assert not re.search(r"\.get\(|\['|sum\(|radians\(| for ", mapa(_resultado(op)).svg), op
+    r = _resultado("decaimiento_cascada_tres_cuerpos")
+    g = grafo(r)
+    foco = foco_inicial(g)
+    cajas = lambda s: len(list(ET.fromstring(s.svg).iter(SVG + "rect")))  # noqa: E731
+    assert foco in dict(destinos(g)) and cajas(mapa(r, foco, g)) < cajas(mapa(r, None, g)) / 2

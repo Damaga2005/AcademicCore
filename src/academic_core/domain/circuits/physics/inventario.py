@@ -1118,7 +1118,7 @@ _SIMBOLOS_PRESENTACION_Y_SELLOS = {
     "esquemas_diagramas": "niveles_fermi metal_semiconductor bandas_parabolicas cadena actividad_optica prisma fibra litografia calor_cilindro placa_termica dos_camaras vacantes superconductor recombinacion efecto_hall triangulacion longitudes_relativistas radar_pulsado calentamiento_pulso amplitudes_fasoriales seidel_frente equilibrio_3d centro_masas_continuo",
     "esquemas_fuentes": "arco_cargado particula_en_B ciclotron thomson pulso fuente_plana abertura antena biot_element espira_lados conductores_concentricos superficie_gauss hilo_poynting cilindro_azimutal condensador_con_placa reconexion medidor_combustible amperimetro bimetal resistencia carga_puntual anillo_cargado ferromagnetico dipolo_magnetico vector_coordenadas condiciones_contorno",
     "esquemas_montajes": "ciclo_carnot_gas volumen_control exergia fuente_sonora satelite plano_rodante despegue pared_movil dos_masas_muelle konig momento_sistema circulacion trayectoria hodografa polares caja_inercia giro_libre mohr_3d cortante viga_ondas cuerda marea vela",
-    "esquemas_calculo": "MAX_FILAS MAX_FORMULAS grafo mapa",
+    "esquemas_calculo": "DENSO destinos foco_inicial presentable MAX_FILAS MAX_FORMULAS grafo mapa",
     "esquemas_variacion": "PUNTOS PRESUPUESTO_CURVA_S datos_variables resultados_variables puntos pareja_por_defecto variacion",
     "esquemas_dependencias": "MAX_PIEZAS PRESUPUESTO_S numericos aplanados dependencias",
     "esquemas_ondas": "oscilador amortiguado tubo doppler young red fibra brewster",

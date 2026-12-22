@@ -376,7 +376,11 @@ def vistas(resultado) -> list[tuple[str, Callable[[], Esquema | None]]]:
     dibujo = esquema(resultado)
     if dibujo is not None:
         salida.append(("Dibujo", lambda: dibujo))
-    salida.append(("Mapa del cálculo", lambda: calculo.mapa(resultado)))
+    def mapa():
+        g = calculo.grafo(resultado)
+        return calculo.mapa(resultado, calculo.foco_inicial(g), g)
+
+    salida.append(("Mapa del cálculo", mapa))
     if variacion.datos_variables(resultado) and variacion.resultados_variables(resultado):
         def curva():
             pareja = variacion.pareja_por_defecto(resultado)

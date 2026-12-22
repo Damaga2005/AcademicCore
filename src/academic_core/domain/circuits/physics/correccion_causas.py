@@ -52,6 +52,12 @@ def formula_legible(expresion: str | ast.AST) -> str:
             return f"({t})" if p < nivel else t
         if isinstance(n, ast.Call):
             nombre = ast.unparse(n.func).rsplit(".", 1)[-1]
+            if nombre in ("radians", "degrees", "float") and len(n.args) == 1:
+                return escribe(n.args[0], nivel)  # cambio de unidad o de tipo: no es parte de la fórmula
+            if nombre in ("abs", "fabs") and len(n.args) == 1:
+                return f"|{escribe(n.args[0])}|"
+            if nombre in ("asin", "acos", "atan"):
+                nombre = "arc" + nombre[1:]
             nombre = {"log": "ln", "log10": "log10", "sqrt": "√", "fabs": "abs"}[nombre] \
                 if nombre in ("log", "log10", "sqrt", "fabs") else nombre
             return f"{nombre}({', '.join(escribe(a) for a in n.args)})"

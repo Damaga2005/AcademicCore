@@ -37,6 +37,29 @@ def _legible(texto: str) -> str:
     return texto.replace("math.pi", "π").replace("math.", "").replace("^2", "²").replace("^3", "³")
 
 
+#: funciones que se pueden leer en una fórmula; cualquier otra es programa, no matemáticas
+_LEGIBLES = frozenset("abs fabs cos sin tan asin acos atan atan2 sqrt log log10 exp hypot max min round copysign "
+                      "tanh sinh cosh erfc radians degrees float".split())
+
+
+def presentable(expresion: str) -> bool:
+    """¿Se puede escribir como fórmula? Sin bucles, índices, textos ni funciones internas."""
+    try:
+        arbol = ast.parse(expresion, mode="eval")
+    except SyntaxError:
+        return False
+    for n in ast.walk(arbol):
+        if isinstance(n, (ast.comprehension, ast.Subscript, ast.IfExp, ast.BoolOp, ast.Compare, ast.Lambda)):
+            return False
+        if isinstance(n, ast.Attribute) and not (isinstance(n.value, ast.Name) and n.value.id == "math"):
+            return False  # campos de un objeto del programa (mat.nc, z.real)
+        if isinstance(n, ast.Constant) and not isinstance(n.value, (int, float)):
+            return False
+        if isinstance(n, ast.Call) and ast.unparse(n.func).rsplit(".", 1)[-1] not in _LEGIBLES:
+            return False
+    return True
+
+
 def _pedidas(resultado):
     sueltas = resultados.aplanar(resultado.valores, resultado.unidades)
     return (resultados.pedidas(sueltas, resultado.entrada)
@@ -135,15 +158,34 @@ def _ordenar(columnas: dict[int, list[str]], aristas) -> None:
             columnas[columna].sort(key=media)
 
 
-def mapa(resultado) -> Esquema | None:
-    nodos, aristas, formulas = grafo(resultado)
+#: a partir de tantas flechas, el mapa entero no se lee y se abre por un resultado
+DENSO = 40
+
+
+def destinos(g) -> list[tuple[str, str]]:
+    """(nodo, rótulo) de cada resultado del grafo, para elegir cuál mirar."""
+    return [(n, rotulo) for n, (col, rotulo, _) in g[0].items() if col == 3]
+
+
+def foco_inicial(g) -> str | None:
+    """El resultado por el que abrir un mapa denso: el primero que tenga de dónde venir."""
+    if len(g[1]) <= DENSO:
+        return None
+    unidos = {b for _, b in g[1]}
+    return next((n for n, _ in destinos(g) if n in unidos), None)
+
+
+def mapa(resultado, foco: str | None = None, g=None) -> Esquema | None:
+    """El mapa entero o, con ``foco``, solo ese resultado y lo que lo alimenta."""
+    nodos, aristas, formulas = g or grafo(resultado)
     if not any(col == 3 for col, _, _ in nodos.values()):
         return None
     # los resultados, lo que los alimenta y los datos del enunciado
-    utiles = {n for n, (col, _, _) in nodos.items() if col == 3}
+    utiles = {foco} if foco in nodos else {n for n, (col, _, _) in nodos.items() if col == 3}
     for _ in range(len(nodos)):
         utiles |= {a for a, b in aristas if b in utiles}
-    utiles |= {n for n, (col, _, _) in nodos.items() if col == 0 and n in resultado.entrada}
+    if foco not in nodos:
+        utiles |= {n for n, (col, _, _) in nodos.items() if col == 0 and n in resultado.entrada}
     columnas: dict[int, list[str]] = {0: [], 1: [], 2: [], 3: []}
     for nombre, (col, _, _) in nodos.items():
         if nombre in utiles:
@@ -151,9 +193,11 @@ def mapa(resultado) -> Esquema | None:
     _ordenar(columnas, aristas)
     usadas = [c for c in range(4) if columnas[c]]
     filas = min(MAX_FILAS, max(len(columnas[c]) for c in usadas))
-    listadas = [(n, e) for n, e in formulas.items() if n in utiles][:MAX_FORMULAS]
+    propias = [(n, e) for n, e in formulas.items() if n in utiles]
+    listadas = [(n, e) for n, e in propias if presentable(e)][:MAX_FORMULAS]
+    omitidas = len(propias) - len(listadas)
     alto_mapa = max(150, 62 + _PASO * filas)
-    alto = max(220, alto_mapa + (26 + 16 * len(listadas) if listadas else 0) + 30)
+    alto = max(220, alto_mapa + (26 + 16 * (len(listadas) + bool(omitidas)) if propias else 0) + 30)
     lienzo = Lienzo(alto)
     hueco = (ANCHO - 16 - _ANCHO_CAJA) / max(len(usadas) - 1, 1)
     titulos = {0: "Datos", 1: "Pasos", 2: "Pasos siguientes", 3: "Resultados"}
@@ -193,7 +237,12 @@ def mapa(resultado) -> Esquema | None:
         for i, (nombre, expresion) in enumerate(listadas):
             linea = f"{nodos[nombre][1]} = {_legible(causas.formula_legible(expresion))}"
             lienzo.fijo(12, alto_mapa + 34 + 16 * i, linea if len(linea) <= 105 else linea[:104] + "…", NEGRO, 11)
-    cuenta = {c: sum(1 for n in utiles if nodos[n][0] in c) for c in ((0,), (1, 2), (3,))}
+    if omitidas:
+        if not listadas:
+            lienzo.fijo(12, alto_mapa + 16, "Fórmulas", NEGRO, 13, negrita=True)
+        lienzo.fijo(12, alto_mapa + 34 + 16 * len(listadas), f"{omitidas} paso(s) más del motor no caben o no "
+                    "se escriben como una fórmula: están en el paso a paso.", GRIS, 11)
+    cuenta = {c: sum(1 for n in utiles if n in nodos and nodos[n][0] in c) for c in ((0,), (1, 2), (3,))}
     return lienzo.esquema("Cómo se calcula", f"Mapa del cálculo: {cuenta[(0,)]} datos, {cuenta[(1, 2)]} pasos "
-                          f"intermedios y {cuenta[(3,)]} resultados.",
+                          f"intermedios y {cuenta[(3,)]} resultado{'s' if cuenta[(3,)] != 1 else ''}.",
                           "Línea continua: entra en la fórmula. A trazos: al cambiar el dato cambia el resultado.")

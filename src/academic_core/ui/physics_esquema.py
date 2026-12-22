@@ -9,6 +9,7 @@ from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtSvgWidgets import QSvgWidget
 from PySide6.QtWidgets import QComboBox, QFileDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
+from academic_core.domain.circuits.physics import esquemas_calculo as calculo
 from academic_core.domain.circuits.physics import esquemas_variacion as curvas
 from academic_core.domain.circuits.physics.esquemas import vistas
 from academic_core.domain.circuits.physics.simbolos_nombres import texto as simbolo
@@ -37,7 +38,16 @@ class PanelEsquema(QWidget):
             fila.addWidget(combo, 1)
             combo.currentIndexChanged.connect(self._curva)
         self.fila_curva.setVisible(False)
-        self._resultado = None
+        self._resultado = self._grafo = None
+        self.combo_foco = QComboBox()
+        self.combo_foco.setAccessibleName("Resultado que se sigue en el mapa")
+        self.combo_foco.currentIndexChanged.connect(self._mapa)
+        self.fila_mapa = QWidget()
+        fila_mapa = QHBoxLayout(self.fila_mapa)
+        fila_mapa.setContentsMargins(0, 0, 0, 0)
+        fila_mapa.addWidget(QLabel("Seguir"))
+        fila_mapa.addWidget(self.combo_foco, 1)
+        self.fila_mapa.setVisible(False)
         self.dibujo = QSvgWidget()
         self.dibujo.setMinimumSize(ANCHO // 2, ALTO // 2)
         self.descripcion = QLabel(_SIN)
@@ -54,13 +64,14 @@ class PanelEsquema(QWidget):
         lay = QVBoxLayout(self)
         lay.addWidget(self.selector)
         lay.addWidget(self.fila_curva)
+        lay.addWidget(self.fila_mapa)
         lay.addWidget(self.dibujo, 1)
         lay.addWidget(self.descripcion)
         lay.addLayout(botones)
         self.mostrar(None)
 
     def mostrar(self, resultado) -> None:
-        self._resultado = resultado
+        self._resultado, self._grafo = resultado, None
         try:
             self.vistas = vistas(resultado) if resultado is not None else []
         except AcademicCoreError:
@@ -75,7 +86,12 @@ class PanelEsquema(QWidget):
     def _elegir(self, indice: int) -> None:
         nombre, hacer = self.vistas[indice] if 0 <= indice < len(self.vistas) else ("", None)
         self.fila_curva.setVisible(nombre == "Cómo varía")
+        self.fila_mapa.setVisible(nombre == "Mapa del cálculo")
         dibujo = None
+        if nombre == "Mapa del cálculo":
+            self._llenar_foco()
+            self._mapa()
+            return
         if hacer is not None:
             try:
                 dibujo = hacer()
@@ -97,6 +113,23 @@ class PanelEsquema(QWidget):
             if elegida is not None:
                 combo.setCurrentIndex(claves.index(elegida))
             combo.blockSignals(False)
+
+    def _llenar_foco(self) -> None:
+        if self._grafo is None:
+            self._grafo = calculo.grafo(self._resultado)
+        inicial = calculo.foco_inicial(self._grafo)
+        self.combo_foco.blockSignals(True)
+        self.combo_foco.clear()
+        self.combo_foco.addItem("todos los resultados", None)
+        for nodo, rotulo in calculo.destinos(self._grafo):
+            self.combo_foco.addItem(rotulo, nodo)
+            if nodo == inicial:
+                self.combo_foco.setCurrentIndex(self.combo_foco.count() - 1)
+        self.combo_foco.blockSignals(False)
+
+    def _mapa(self, *_) -> None:
+        if self._grafo is not None:
+            self._pintar(calculo.mapa(self._resultado, self.combo_foco.currentData(), self._grafo))
 
     def _curva(self, *_) -> None:
         dato, nombre = self.combo_dato.currentData(), self.combo_resultado.currentData()
