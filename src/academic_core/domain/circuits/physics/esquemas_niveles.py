@@ -215,3 +215,12 @@ def fotoelectrico(entrada, v) -> Esquema:
     return lienzo.esquema("Efecto fotoeléctrico", f"Fotón de {numero(v['e_fot_ev'], 'eV')} sobre un metal de "
                           f"{numero(v['trabajo_extraccion_ev'], 'eV')}: "
                           + ("hay emisión." if hay else "no hay emisión."))
+
+
+def oscilador_3d(entrada, v) -> Esquema | None:
+    N, E = int(v["numero_total_N"]), v["energia_eV"]
+    hw = E / (N + 1.5)
+    niveles = [(hw * (k + 1.5), f"N = {k} (×{(k + 1) * (k + 2) // 2})", ROJO if k == N else AZUL)
+               for k in range(min(N + 3, 10))]
+    return _niveles("Oscilador armónico 3D", f"El estado pedido tiene N = {N}, energía {numero(E, 'eV')} y "
+                    f"degeneración {int(v['degeneracion_total_enumerada'])}.", niveles, "eV")

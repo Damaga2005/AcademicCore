@@ -4,7 +4,9 @@
 
 - PhysicsLab: el paso a paso pasa de una mediana de 2,22 a 1,06 ms (misma máquina) y «T H» se escribe «TH» (`PHYSICS_LAB.md` §9.419).
 - PhysicsLab: el corrector entiende las formas corrientes de escribir y corrige cualquier resultado de las 332 operaciones (§9.423).
-- PhysicsLab: 29 dibujos físicos más, 60 operaciones en total (§9.425).
+- PhysicsLab: dibujo en 322 de 332 operaciones (§9.429); antes, 60.
+- PhysicsLab: vista «Cómo varía», con la curva calculada por el motor, en 307 operaciones (§9.428).
+- PhysicsLab: mapa del cálculo en las 332 operaciones, con enlaces por perturbación (§9.427).
 - PhysicsLab: «Mapa del cálculo» para 329 operaciones y rótulos de los esquemas que no se pisan (§9.424).
 - Arreglada la violación de segmento al salir con una vista de fórmulas abierta.
 - PhysicsLab: pestaña «Esquema», que dibuja el problema resuelto en 31 operaciones y lo exporta en SVG, PDF y PNG (§9.422).

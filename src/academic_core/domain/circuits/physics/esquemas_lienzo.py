@@ -22,7 +22,7 @@ _HUECOS = sorted(((dx, dy) for dx in (0, -30, 30, -60, 60, -100, 100, -150, 150)
 
 
 def numero(x: float, unidad: str = "") -> str:
-    texto = f"{float(x):.4g}".replace(".", ",")
+    texto = f"{float(x) + 0.0:.4g}".replace(".", ",")  # + 0.0: nunca «-0»
     return texto + unidad if unidad == "°" else f"{texto} {unidad}".strip()
 
 
@@ -117,7 +117,8 @@ class Lienzo:
 
     def texto(self, x, y, t, color=NEGRO, tam=13, ancla="start", negrita=False) -> None:
         self._n(x, y)
-        self.textos.append((x, y, str(t), color, tam, ancla, negrita))
+        if str(t):
+            self.textos.append((x, y, str(t), color, tam, ancla, negrita))
 
     def fijo(self, x, y, t, color=NEGRO, tam=13, ancla="start", negrita=False) -> None:
         """Texto en su sitio exacto (dentro de una caja): no se recoloca."""

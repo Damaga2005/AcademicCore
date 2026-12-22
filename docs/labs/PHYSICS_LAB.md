@@ -11,7 +11,7 @@ Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D5)*
 
 ## Estado actual (2026-12-22) — leer primero
 
-> Resumen de una página del estado vigente. El detalle por área está en `PHYSICS_GAP_MATRIX.md` (veredictos §9.4–§9.12), el inventario operación a operación en `PHYSICS_INVENTARIO_PHY.md` (332 operaciones) y la entrega por oleadas en §9.46–§9.426 de este documento. Las secciones anteriores a §9.46 son especificación normativa e historia: sus cifras son fotografías de su fecha (véase el addendum anterior).
+> Resumen de una página del estado vigente. El detalle por área está en `PHYSICS_GAP_MATRIX.md` (veredictos §9.4–§9.12), el inventario operación a operación en `PHYSICS_INVENTARIO_PHY.md` (332 operaciones) y la entrega por oleadas en §9.46–§9.429 de este documento. Las secciones anteriores a §9.46 son especificación normativa e historia: sus cifras son fotografías de su fecha (véase el addendum anterior).
 
 **Exámenes: qué no cuenta como resuelto (regla 11, 2026-12-22).** Los 21 tests que hacían parte del trabajo se han revisado: 19 pasan ahora los datos al motor y comparan su salida, y 2 quedan **no soportados** (xfail, sin ejecutar): la σ de la interferometría costera (Final enero 2022 P1.3) y las cuestiones teóricas de noviembre de 2025. `tests/test_fisica_examenes_parciales_motor.py` vigila que no aparezcan nuevos. El análisis es sintáctico: no detecta números deducidos a mano y escritos como literales, así que no demuestra que el resto cumpla la regla.
 
@@ -4337,3 +4337,39 @@ Valores y sellos de los ejemplos: idénticos. **Coste:** la suma del paso a paso
 
 - Si el número sale con una o todas las temperaturas en °C (o con 273,15 sumado de más), se nombra la
   causa. Probado con dos casos de Carnot; la detección mira nombres que empiezan por «T».
+
+### 9.427 Mapa del cálculo para las 332 operaciones (2026-12-22)
+
+- Los resultados sin fórmula que los una a un dato se enlazan **por perturbación**: se cambia cada dato,
+  se recalcula y se ve qué resultado se mueve (línea a trazos). Antes: 329 mapas y 1.242 de 2.156
+  resultados enlazados. Ahora: 332 mapas y 2.091 de 2.171 (1.248 por fórmula y 843 por perturbación).
+- 80 resultados quedan sueltos: no cambian con ningún dato numérico que el motor admita.
+- Una perturbación muestra que hay dependencia con los datos de ese ejemplo; no que no la haya en otros.
+- Medido aquí: mediana 3,1 ms, p95 50 ms, máximo 2,27 s (`navier_stokes_canal_2d`). Se calcula al elegirlo.
+
+### 9.428 Vista «Cómo varía» (2026-12-22)
+
+- Curva de un resultado frente a un dato, entre ×0,25 y ×2,5 de su valor, con cada punto calculado por
+  el motor; se corta donde el motor rechaza el dato. Se eligen dato y resultado.
+- Disponible en 307 de 332 operaciones (las demás no tienen un dato numérico suelto que mueva un resultado).
+- Tiene un presupuesto de 1,5 s: en las operaciones lentas la curva sale con menos puntos.
+
+### 9.429 Dibujo físico en 322 operaciones (2026-12-22)
+
+- De 60 a 322. Módulos nuevos por tema: `esquemas_sistemas_opticos`, `esquemas_ondas_em`,
+  `esquemas_niveles`, `esquemas_electrico`, `esquemas_particulas`, `esquemas_cuerpos`, `esquemas_medios`,
+  `esquemas_curvas`, `esquemas_montajes`, `esquemas_fuentes`, `esquemas_diagramas`.
+- Sin dibujo (10): acoplamiento de momento angular, pozo de potencial 1D por tipo, degeneración,
+  ecuaciones de Maxwell en forma integral, masas efectivas, números adimensionales, operadores diferenciales, potenciales
+  gauge, propagación de errores y verificación de contorno.
+- No todos son dibujos del montaje: parte son gráficas, diagramas de niveles o de bloques. Cada uno dice
+  al pie qué está a escala y qué es esquemático.
+- Un dibujo solo se muestra en los modos que representa (p. ej. no hay telescopio para una lupa).
+- La revisión visual encontró errores físicos, corregidos: barrera de la unión p-n (restaba la tensión
+  inversa), rozamiento dibujado con Fr = 0, eje del disco y de la lámina en el plano en vez de
+  perpendicular, y una fuerza nula dibujada como flecha.
+- `tools/physics_esquemas_banco.py 25`: 6.878 dibujos con datos al azar sin rótulos montados (ancho de
+  letra estimado); 1.159 juegos rechazados por el motor y 13 sin dibujo.
+- **No probado:** los dibujos se han revisado a ojo, casi siempre con un único juego de datos; que no
+  haya rótulos montados no demuestra que la física del dibujo sea correcta en otros casos. Solo unos
+  pocos tienen prueba de geometría. Sin probar en Windows ni en la ventana real.

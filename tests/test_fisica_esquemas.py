@@ -41,7 +41,7 @@ def _lineas(raiz, nombre):
 def test_cada_esquema_es_svg_valido_y_cabe_en_el_lienzo(op):
     _, s, raiz = _dibujo(op)
     assert s.titulo and len(s.descripcion) > 20
-    assert "nan" not in s.svg.lower().replace("nanometr", "") and "inf<" not in s.svg
+    assert not re.search(r"(?<![^\W\d_])(nan|inf)(?![^\W\d_])", s.svg)  # palabra suelta: no «ganancia»
     for e in raiz.iter():
         for clave, tope in (("x", ANCHO), ("x1", ANCHO), ("x2", ANCHO), ("cx", ANCHO),
                             ("y", ALTO), ("y1", ALTO), ("y2", ALTO), ("cy", ALTO)):
