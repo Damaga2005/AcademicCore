@@ -25,9 +25,7 @@ NOTAS = {
     "operadors_diferencials_maxwell": "No calculando. Es álgebra simbólica; solo una caché la bajaría, y solo al repetir",
     "simulacion_calor_2d_explicita": "Dudoso. Miles de subpasos; requeriría código compilado (dependencia nueva)",
     "simulacion_calor_1d_explicita": "Estimo que sí con código compilado (dependencia nueva); no probado",
-    "rotacion_libre_euler_general": "Estimo que sí con código compilado; RK4 de miles de pasos en Python puro; no probado",
-    "esperanzas_hidrogenoides": "Estimo que sí vectorizando la integral; cambiaría los últimos bits; no probado",
-    "periodo_oscilacion_cuadratura": "Estimo que sí vectorizando Simpson; cambiaría los últimos bits; no probado",
+    "periodo_oscilacion_cuadratura": "Ya reutiliza nodos entre las dos mallas; más exigiría código compilado; no probado",
 }
 
 

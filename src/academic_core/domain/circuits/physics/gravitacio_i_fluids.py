@@ -494,7 +494,10 @@ def navier_stokes_canal_2d(entrada: dict[str, Any], traza: Trace) -> dict[str, A
         denominador[i] = bb[i] - aa[i] * cp[i - 1]
         if i < ny - 1:
             cp[i] = aa[i] / denominador[i]
+    sin_presion = _np.zeros((ny, nx))
     def _poisson(rhs):
+        if not rhs.any():  # sistema homogéneo (con la constante fijada): la solución es cero
+            return sin_presion
         dd = _np.fft.fft(rhs, axis=1)
         dd[0, 0] = 0.0
         dp = _np.empty_like(dd)

@@ -565,22 +565,24 @@ def rotacion_libre_euler_general(entrada: dict[str, Any], traza: Trace) -> dict[
         raise error("BAD_INPUT", "I1/I2/I3 > 0 y t_evaluacion_s >= 0 requeridos")
     inertias = (i1, i2, i3)
 
-    def deriv(w: list[float]) -> list[float]:
-        return [
-            (i2 - i3) * w[1] * w[2] / i1,
-            (i3 - i1) * w[2] * w[0] / i2,
-            (i1 - i2) * w[0] * w[1] / i3,
-        ]
-
     w = list(w0)
     if t_eval > 0:
         dt = t_eval / n_pasos
+        # RK4 escrito por componentes: las mismas operaciones y en el mismo orden, sin listas por etapa
+        x, y, z = w
+        d1, d2, d3, h = i2 - i3, i3 - i1, i1 - i2, 0.5 * dt
         for _ in range(n_pasos):
-            k1v = deriv(w)
-            k2v = deriv([w[i] + 0.5 * dt * k1v[i] for i in range(3)])
-            k3v = deriv([w[i] + 0.5 * dt * k2v[i] for i in range(3)])
-            k4v = deriv([w[i] + dt * k3v[i] for i in range(3)])
-            w = [w[i] + dt * (k1v[i] + 2 * k2v[i] + 2 * k3v[i] + k4v[i]) / 6.0 for i in range(3)]
+            a1, b1, c1 = d1 * y * z / i1, d2 * z * x / i2, d3 * x * y / i3
+            u, v, s = x + h * a1, y + h * b1, z + h * c1
+            a2, b2, c2 = d1 * v * s / i1, d2 * s * u / i2, d3 * u * v / i3
+            u, v, s = x + h * a2, y + h * b2, z + h * c2
+            a3, b3, c3 = d1 * v * s / i1, d2 * s * u / i2, d3 * u * v / i3
+            u, v, s = x + dt * a3, y + dt * b3, z + dt * c3
+            a4, b4, c4 = d1 * v * s / i1, d2 * s * u / i2, d3 * u * v / i3
+            x = x + dt * (a1 + 2 * a2 + 2 * a3 + a4) / 6.0
+            y = y + dt * (b1 + 2 * b2 + 2 * b3 + b4) / 6.0
+            z = z + dt * (c1 + 2 * c2 + 2 * c3 + c4) / 6.0
+        w = [x, y, z]
 
     def energia(v: list[float]) -> float:
         return 0.5 * sum(inertias[i] * v[i] ** 2 for i in range(3))

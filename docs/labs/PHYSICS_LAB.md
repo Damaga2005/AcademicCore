@@ -11,7 +11,7 @@ Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D5)*
 
 ## Estado actual (2026-12-22) — leer primero
 
-> Resumen de una página del estado vigente. El detalle por área está en `PHYSICS_GAP_MATRIX.md` (veredictos §9.4–§9.12), el inventario operación a operación en `PHYSICS_INVENTARIO_PHY.md` (332 operaciones) y la entrega por oleadas en §9.46–§9.431 de este documento. Las secciones anteriores a §9.46 son especificación normativa e historia: sus cifras son fotografías de su fecha (véase el addendum anterior).
+> Resumen de una página del estado vigente. El detalle por área está en `PHYSICS_GAP_MATRIX.md` (veredictos §9.4–§9.12), el inventario operación a operación en `PHYSICS_INVENTARIO_PHY.md` (332 operaciones) y la entrega por oleadas en §9.46–§9.432 de este documento. Las secciones anteriores a §9.46 son especificación normativa e historia: sus cifras son fotografías de su fecha (véase el addendum anterior).
 
 **Exámenes: qué no cuenta como resuelto (regla 11, 2026-12-22).** Los 21 tests que hacían parte del trabajo se han revisado: 19 pasan ahora los datos al motor y comparan su salida, y 2 quedan **no soportados** (xfail, sin ejecutar): la σ de la interferometría costera (Final enero 2022 P1.3) y las cuestiones teóricas de noviembre de 2025. `tests/test_fisica_examenes_parciales_motor.py` vigila que no aparezcan nuevos. El análisis es sintáctico: no detecta números deducidos a mano y escritos como literales, así que no demuestra que el resto cumpla la regla.
 
@@ -4402,3 +4402,18 @@ Valores y sellos de los ejemplos: idénticos. **Coste:** la suma del paso a paso
 - **No probado:** no hay prueba en ventana real ni en Windows. En una de las pasadas con cuatro procesos
   se cayó un proceso de pruebas (violación de segmento en la prueba del informe HTML); no se reprodujo en
   8 pasadas posteriores ni en 4 sin este cambio, y la causa no está determinada.
+
+### 9.432 Seis operaciones más rápidas, con los mismos resultados (2026-12-22)
+
+| Operación | Antes (ms) | Ahora (ms) | Cambio |
+|---|--:|--:|---|
+| `navier_stokes_canal_2d` | 79–98 | 38 | con divergencia exactamente nula la presión es nula: no se transforma |
+| `esperanzas_hidrogenoides` | 2,4 | 0,73 | recurrencia sobre toda la malla |
+| `rotacion_libre_euler_general` | 2,3 | 0,87 | RK4 por componentes, mismas operaciones y orden |
+| `periodo_oscilacion_cuadratura` | 2,1–3,3 | 1,55 | la malla gruesa reutiliza los nodos de la fina |
+| `simulacion_calor_1d` / `2d` | 8,0 / 12,4–12,7 | 7,0 / 11 | vistas de los búferes cortadas una vez |
+
+- **Igualdad:** las 332 con su ejemplo (valores, sellos y pasos) y 720 casos al azar de estas seis (incluidos
+  los rechazados) salen idénticos al código anterior. Los casos al azar no forman parte del repositorio.
+- Tiempos de cálculo en una máquina de 4 hilos, mínimo de varias repeticiones; no son un umbral.
+- `operadors_diferencials_maxwell` (17 ms) sigue igual: su tiempo es álgebra simbólica de MathLab.
