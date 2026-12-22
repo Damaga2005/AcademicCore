@@ -4006,6 +4006,21 @@ que ya existía antes del cambio (`test_snapshots_dorados_de_graficas_canonicas`
 oscilador); `audita_laboratorio_fisica()` 332/332; validación externa 108/108 (3 sin soporte declarados, resueltos después); `tools/physics_cert_gate.py` pasa;
 barrido de valores: 0 errores inesperados en Física (antes 152).
 
+**Contraste de las demás tablas de datos (2026-12-22).** Comparadas con sus fuentes descargadas ese día:
+
+| Tabla | Referencia | Resultado |
+|:---|:---|:---|
+| `datos_nucleares` (3558 núcleos) | fichero oficial `mass_1.mas20` (OIEA) | sin diferencias ni filas sin transcribir |
+| `datos_vidrios` (156) | YAML de refractiveindex.info | coinciden los 156 |
+| `datos_espectroscopicos` (125 moléculas) | tabla de CCCBDB | coinciden las 125 |
+| `datos_secciones` (441 puntos, n+235U) | NNDC SigmaCalc | sin diferencias |
+| `datos_vapor` (21 filas saturadas, 82 sobrecalentadas) | IF97 (`iapws` 1.5.5) e IAPWS-95 (CoolProp, independiente) | igual a IF97 salvo redondeo; IAPWS-95 difiere < 0,04 % |
+| `constantes` | NIST, lista CODATA 2022 | un error: RK-90 era 25812,8076 y es 25812,807 (corregido). Ocho valores son CODATA 2018 (diferencia ~1·10⁻⁹) y estaban etiquetados como 2022 o sin año; se ha corregido la etiqueta, no el valor |
+| `materiales` (Si, Ge, GaAs, GaN) | Sze no accesible; Ioffe NSM como referencia secundaria | parcial: cuadran Eg, Varshni de Si/GaAs/GaN y permitividades (Ge 16,0 frente a 16,2); Nc, Nv y ni de Si, Ge y GaAs sin contrastar. En GaN, Ioffe tabula Nc = 2,3·10¹⁸ pero su propia fórmula da la mitad a 300 K |
+
+No prueba que las fuentes sean exactas ni cubre constantes escritas fuera de estas tablas. Los guiones no forman
+parte del repositorio.
+
 **Gráficas doradas (2026-12-22).** El fallo de `test_snapshots_dorados_de_graficas_canonicas` se ha corregido:
 la huella usaba 17 cifras por punto y ahora usa 12 relativas a la escala de cada eje. En Linux el código de los
 commits en que se fijó la huella ya daba otra distinta, así que no fue un cambio de gráfica en el repositorio; que
