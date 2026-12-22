@@ -273,3 +273,122 @@ def test_convolution_code_and_resolution():
     assert out.df_bin_hz == 125.0
     assert out.null_to_null_width_hz == pytest.approx(4 * 125.0) == out.min_tone_separation_hz  # Hamming: ±2/L
     assert out.equivalent_noise_bandwidth_hz == pytest.approx(125.0 * 64 * (w ** 2).sum() / w.sum() ** 2)
+
+
+def test_kay_weights_on_a_noisy_tone():
+    from academic_core.domain.signals.carrier_symbol_synchronization import estimate_cfo_kay
+
+    rng = np.random.default_rng(11)
+    n = 32
+    x = np.exp(2j * np.pi * 0.07 * np.arange(n)) + 0.2 * (rng.normal(size=n) + 1j * rng.normal(size=n))
+    k = np.arange(1, n)
+    ref = np.angle(np.sum(k * (n - k) * x[1:] * np.conj(x[:-1]))) / (2 * np.pi)  # ventana parabólica de Kay
+    assert estimate_cfo_kay(list(x)) == pytest.approx(ref, abs=1e-12)
+
+
+def test_symbol_timing_extraction_and_gardner():
+    from academic_core.domain.signals import carrier_symbol_synchronization as S
+
+    ramp = [float(v) for v in range(13)]
+    assert [v.real for v in S.extract_symbols_at_timing(ramp, 4, 0.0)] == [0.0, 4.0, 8.0, 12.0]
+    assert [v.real for v in S.extract_symbols_at_timing(ramp, 4, 1.5, n_symbols=2)] == [1.5, 5.5]
+    # g = y(c - sps/2) [y(c) - y(c - sps)] con c = 8.5: 6.5 · (8.5 - 4.5)
+    assert S.gardner_error(ramp, 4, 0.5, 2) == pytest.approx(6.5 * 4.0)
+    # pulsos triangulares con máximo en 4m + 2: el desfase ML es 2
+    wave = [1.0 - abs((n % 4) - 2) / 2.0 for n in range(64)]
+    offset, score = S.estimate_timing_offset_ml(wave, 4, step=0.5)
+    assert offset == pytest.approx(2.0) and score == pytest.approx(1.0)
+
+
+def test_convolution_frames_cover_every_overlap():
+    from academic_core.domain.signals.conv_view import convolution_frames
+
+    frames = convolution_frames([1.0, 2.0, 3.0], [1.0, 1.0], x_origin=2, h_origin=-1)
+    assert [f.n for f in frames] == [1, 2, 3, 4]
+    assert [f.y_n for f in frames] == list(np.convolve([1, 2, 3], [1, 1]))
+    for f in frames:
+        assert min(f.k) == min(2, f.n) and max(f.k) == max(4, f.n + 1)
+
+
+def test_bilinear_design_sos_and_cascade_against_scipy():
+    from decimal import Decimal
+
+    from academic_core.domain.circuits.control.tf import make_tf
+    from academic_core.domain.signals.dsp.filters import (bilinear_back, bilinear_design, cascade_evaluate,
+                                                          iir_stability, sos_decompose)
+    from academic_core.domain.signals.dsp.ztrans import TransferFunctionZ  # noqa: F401
+    from academic_core.domain.circuits.math import DecimalComplex
+
+    w = np.linspace(0.1, 2.8, 7)
+
+    def resp(h):
+        return signal.freqz([float(v) for v in h.num_w], [float(v) for v in h.den_w], worN=w)[1]
+
+    # H(s) = 1/(s² + 3 s + 2) (grado relativo 2, así que aparecen dos ceros en z = -1)
+    proto = make_tf((Decimal(1),), (Decimal(1), Decimal(3), Decimal(2)))
+    digital = bilinear_design(proto, Decimal(10)).digital
+    b, a = signal.bilinear([1.0], [1.0, 3.0, 2.0], fs=10.0)
+    assert resp(digital) == pytest.approx(signal.freqz(b, a, worN=w)[1], rel=1e-9)
+    back = bilinear_back(digital, Decimal("0.1"))
+    s = 1.5j
+    got = np.polyval([float(c) for c in back.num.coeffs], s) / np.polyval([float(c) for c in back.den.coeffs], s)
+    assert got == pytest.approx(1 / (s * s + 3 * s + 2), rel=1e-9)
+    # dos ceros y tres polos: la ganancia depende del signo (-1)^(M-N) y del producto de raíces
+    h = _tf(["2", "1", "-0.5"], ["1", "-0.9", "0.26", "-0.024"])
+    sections = sos_decompose(h)
+    sections = getattr(sections, "sections", sections)
+    z = DecimalComplex(Decimal("0.6"), Decimal("0.8"))
+    value = cascade_evaluate(tuple(sections), z)
+    zc = 0.6 + 0.8j
+    ref = (2 + 1 / zc - 0.5 / zc ** 2) / (1 - 0.9 / zc + 0.26 / zc ** 2 - 0.024 / zc ** 3)
+    assert complex(float(value.re), float(value.im)) == pytest.approx(ref, rel=1e-9)
+    value = h.evaluate(z)
+    assert complex(float(value.re), float(value.im)) == pytest.approx(ref, rel=1e-9)
+    for den, expected in ((["1", "-0.5"], "STABLE"), (["1", "-2"], "UNSTABLE")):
+        report = iir_stability(_tf(["1"], den))
+        assert report.verdict == expected and report.routh_verdict == ""
+
+
+def test_antisymmetric_even_length_fir_and_delay_near_zero():
+    from decimal import Decimal
+
+    from academic_core.domain.signals.dsp.filters import fir_group_delay_at, linear_phase_report
+
+    d = lambda values: tuple(map(Decimal, values))  # noqa: E731
+    assert linear_phase_report(d([3, 1, 0, -1, -3])).kind == "III"
+    assert linear_phase_report(d([3, 1, -1, -3])).kind == "IV"
+    assert linear_phase_report(d([3, 1, -1, 3])).kind == "none"
+    theta = Decimal("0.0000001")  # por debajo del paso de la diferencia central
+    assert float(fir_group_delay_at(d([1, 2, 1]), theta)[0]) == pytest.approx(1.0, rel=1e-4)
+
+
+def test_digital_margins_of_a_known_loop():
+    from decimal import Decimal
+
+    from academic_core.domain.signals.dsp.margins_d import digital_margins, phase_crossovers_d
+
+    # L(z) = 0.5/(z - 0.5): |L| máximo 1 en z = 1; L(-1) = -1/3, así que el margen de ganancia es 3
+    loop = _tf(["0", "0.5"], ["1", "-0.5"])
+    crossings = phase_crossovers_d(loop)
+    last = crossings[-1]
+    assert float(last[-1] if isinstance(last, tuple) else last) == pytest.approx(math.pi)
+    margins = digital_margins(loop, Decimal(1))
+    text = str(margins)
+    assert "3" in text
+    # dos retardos: la fase cruza -180° en el interior (θ = π/2 para z^-2)
+    inner = phase_crossovers_d(_tf(["0", "0", "0.5"], ["1"]))
+    values = [float(c[-1] if isinstance(c, tuple) else c) for c in inner]
+    assert any(v == pytest.approx(math.pi / 2, rel=1e-8) for v in values)
+
+
+def test_play_samples_uses_cd_rate(monkeypatch):
+    import sys
+    import types
+
+    from academic_core.domain.signals.audio_playback import AudioPlaybackService
+
+    played = []
+    monkeypatch.setitem(sys.modules, "winsound", types.SimpleNamespace(
+        SND_MEMORY=4, SND_ASYNC=1, PlaySound=lambda data, flags: played.append(data)))
+    AudioPlaybackService.play_samples([0.0, 0.1])
+    assert played[0][24:28] == (44100).to_bytes(4, "little")
