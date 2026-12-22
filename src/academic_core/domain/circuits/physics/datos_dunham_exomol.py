@@ -3632,6 +3632,7 @@ PROCEDENCIA_NACL_CABEZAS = {
     "metodo": "conversion Watson del articulo: Y_kl = [U_kl + (m_e/M_Cl) Delta_kl(Cl)] mu^-(k+2l)/2 con mu de la Tabla 9, m_e=5.485799094e-4 amu; solo Delta01/Delta02(Cl) ajustados (resto 0). Los terminos Ylj no publicados en la Tabla 5 se suministran como 0.0 (truncamiento declarado de la fuente). Sin ajuste propio",
     "residuo_max_cm1_vs_lineas_cabezas": 0.0006745958118585804,
     "dominio": "validado contra las lineas calculadas de las Tablas 7 (J=1-0, v<=8) y 12 (banda 1-0) del articulo; uso declarado v<=8, J<=40",
+    "nota_U30": "la columna This Work de la Tabla 5 imprime U30 x 10^0 = 0.030804; se usa 0.30804, que reproduce las lineas calculadas de la Tabla 12 (contraste 2026-12-22)",
 }
 
 
