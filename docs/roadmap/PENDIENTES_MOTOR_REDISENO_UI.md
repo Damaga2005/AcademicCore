@@ -238,7 +238,7 @@ Estados: **Falta** (no hay pantalla), **Parcial** (hay pantalla pero falta parte
 | UI-9 | Física: 22 dominios y datos medidos (`physics`, `physics/d0…d21`, `physics/datos`) | `ui/physics_lab.py`: resultados, paso a paso, informe textual | Por comparar | Comparar la navegación por dominio y «Datos medidos» | FI- |
 | UI-10 | Señales y sistemas: sistemas discretos, señales y Fourier, convolución, muestreo/modulación/FDM, leer una DFT, escuchar, más del motor (`signals`, `signals/…`) | `ui/signals_lab.py`: 12 pestañas numeradas (muestreo, LTI, convolución, filtros, radar, ADC, modulación, TRS…) | Otra forma | Reagrupar como la maqueta; lo que falta del motor está en SS- | SS- |
 | UI-11 | Lógica digital: logigrama, cronogramas, tabla de verdad → circuito, desde una foto, calculadoras, transistores CMOS (`digital`, `digital/…`) | `ui/digital_editor.py`, `ui/logic_analyzer.py` (Captura, Editor) | Parcial | Cronogramas, tabla → circuito, foto, calculadoras, CMOS | DG- |
-| UI-12 | Circuitos: circuito, simular y medir, calculadoras, transformar, dispositivos, analógico y filtros, control, medida e incertidumbre, alta frecuencia, energía; análisis; laboratorio virtual (`circuits`, `circuits/…`, `analysis`, `lab`) | `ui/circuits.py` y diálogos (`resolver.py`, `metrology.py`, `bode.py`…), `ui/simulation.py`, `ui/virtual_lab.py` | Parcial | «Resolver» y «Simular y medir» están en QML (`ui/qml/Bench*.qml`, `ui/qml/Sim*.qml`, `ui/qml_bench.py`, `ui/qml_sim.py`, `application/circuit_*.py`; ver «UI-12: comparación con la maqueta»). Faltan las demás pantallas: las pestañas de la maqueta; lo que falta del motor está en CI- | CI- |
+| UI-12 | Circuitos: circuito, simular y medir, calculadoras, transformar, dispositivos, analógico y filtros, control, medida e incertidumbre, alta frecuencia, energía; análisis; laboratorio virtual (`circuits`, `circuits/…`, `analysis`, `lab`) | `ui/circuits.py` y diálogos (`resolver.py`, `metrology.py`, `bode.py`…), `ui/simulation.py`, `ui/virtual_lab.py` | Parcial | «Resolver», «Simular y medir» y «Transformar» están en QML (`ui/qml/Bench*.qml`, `ui/qml/Sim*.qml`, `ui/qml/Turn*.qml`, `ui/qml_bench.py`, `ui/qml_sim.py`, `ui/qml_transform.py`, `application/circuit_*.py`; ver «UI-12: comparación con la maqueta»). Faltan las demás pantallas: las pestañas de la maqueta; lo que falta del motor está en CI- | CI- |
 | UI-13 | Aeroespacial: órbitas, maniobras y lanzamiento, cobertura y visibilidad, balance de enlace (`aerospace`, `aerospace/…`) | `ui/aerospace.py` (app de widgets): solo órbitas. QML: las cuatro subpantallas (`Aero.qml` y `qml_orbit/maneuver/coverage/link.py` sobre el motor, con Ω y ω, bielíptica, antenas de plato, cascada de Friis, enlace ascendente, descendente y transparente; `tests/test_qml_orbit.py`) | Parcial | El marco QML aún no sustituye a la app actual; no comparado píxel a píxel con la maqueta | AE- |
 | UI-14 | Proyectos: lista por estado; ficha con resumen, circuitos, adjuntos, tareas (lista y kanban), checklist, banco de archivos con vista previa y etiquetas, editar (`projects`, `projects/<id>/…`) | QML: `Project*.qml` + `ui/qml_projects.py` sobre `application/projects.py`, `domain/projects.py` e `infrastructure/project_store.py` (migración 038); `tests/test_qml_projects.py`, `tests/test_projects.py`. App de widgets: sin pantalla de proyectos | Parcial | Ver «UI-14: comparación con la maqueta» | NX-2, NX-8, NX-9, NX-11, NX-12 |
 | UI-15 | Informes y exportación: informe de práctica con diseños (4 + en blanco + propios), personalizar diseño, secciones, vista previa paginada, «Lo que piden», «Preparar la sesión»; paso a paso; netlist y materiales (`reports`) | QML: `Report*.qml` + `ui/qml_reports.py` y `ui/report_pages.py` (páginas A4) sobre `application/reports.py`, `application/report_html.py`, `domain/reports.py`, `domain/report_document.py` y `domain/statement.py` (migración 039); `tests/test_reports.py`, `tests/test_qml_reports.py`. App de widgets: `ui/informe_pdf.py`, `ui/outputs.py`, `ui/exporta_pasos.py` | Parcial | Ver «UI-15: comparación con la maqueta» | NX-7, NX-11, NX-12 |
@@ -342,7 +342,7 @@ Diferencias a propósito:
 
 Lo que falta:
 
-- «Abrir en Resolver» y «Transformar» de cada circuito: esas pantallas no están en QML. «Exportar» tampoco está en la ficha: se hace en «Informes y exportación» (UI-15).
+- «Transformar» de cada circuito: no hay botón en la ficha; se abre en Resolver y ahí está «Transformar ›». «Exportar» tampoco está en la ficha: se hace en «Informes y exportación» (UI-15).
 - «Guardar en el proyecto» desde los laboratorios (NX-2). Los de Circuitos y Lógica digital se enlazan; los demás no guardan proyectos.
 - Los circuitos se dibujan con el esquema automático del motor, que coloca peor que la maqueta (CI-14).
 - La línea de cada versión no dice qué cambió; se ve en «Qué cambia».
@@ -566,7 +566,7 @@ Lo que falta:
 
 #### UI-12: comparación con la maqueta
 
-Pantallas «Resolver» (aquí) y «Simular y medir» (más abajo). Transformar, Laboratorio virtual, las de Electrónica y Calculadoras siguen en la app de widgets.
+Pantallas «Resolver» (aquí), «Simular y medir» y «Transformar» (más abajo). Laboratorio virtual, las de Electrónica y Calculadoras siguen en la app de widgets.
 
 Comparado a ojo con `tools/ui_compara.py engineering/circuits circuits` (1440×900 y 800×900, claro) y mirado en la app en oscuro y a 1100 y 480 px (este en alto contraste). A 1440, 1100, 800 y 480 px se comprueba que nada se sale con tres circuitos y las tres pestañas. Todo en Linux sin pantalla, no en Windows.
 
@@ -641,6 +641,46 @@ Lo que falta:
 - El espectro pinta las sondas de la misma unidad que la primera; la tabla las trae todas.
 - Un RLC con polos muy separados tarda unos 7 s en el transitorio. No se ha medido con circuitos grandes.
 - Encadenar análisis en cola, reanudarlos y su informe siguen solo en la app de widgets (`ui/simulation.py`).
+
+##### Transformar
+
+Redibuja paso a paso el circuito que esté abierto en «Resolver»; no guarda otro. Se ha mirado en la app a 1440 px con nueve combinaciones de circuito y modo, y una a 480 en alto contraste. Que nada se sale de la página se comprueba a 1440, 800 y 480 px en cuatro modos (`tests/test_qml_transform.py`). Todo en Linux sin pantalla, no en Windows.
+
+| Qué | Dónde | Pruebas |
+|---|---|---|
+| Los nueve modos: pasos, textos con los nombres del dibujo, preguntas y resultado | `application/circuit_transform.py`, sobre `domain/circuits/circuits/dibujo.py` | `tests/test_circuit_transform.py`: todos los modos que se ofrecen en los circuitos típicos, y valores hechos a mano (RC, divisor con carga, interruptor, bobina, dos diodos) |
+| Las transformaciones nuevas del motor (CI-16 a CI-20) | `dibujo.py`, `ac/twoport.py` | `tests/test_circuits_transformaciones_nuevas.py` |
+| Puente y pantalla | `ui/qml_transform.py`, `ui/qml/Turn*.qml` | `tests/test_qml_transform.py` |
+
+Solo se ofrecen los modos que tienen sentido para el circuito: sin transistores no sale «Pequeña señal».
+
+Más allá de la maqueta:
+
+- **Cualquier circuito**, no solo los de ejemplo, y al final el circuito que queda, redibujado, que se abre en Resolver.
+- **Media banda:** ganancia, impedancia de entrada y de salida; modelo híbrido-π o en T; tensión de Early; condensadores pequeños que quedan abiertos; juntar resistencias. La ganancia se compara con la del circuito completo con condensadores y bobinas enormes.
+- **t = 0⁺:** parte del circuito anterior al interruptor o de los valores que se escriban, con derivadas, constante de tiempo y valor final.
+- **Fasores:** impedancia de cada pieza y diagrama fasorial. **Laplace:** con condiciones iniciales y H(s) con letras y con números.
+- **Thévenin y Norton:** en continua y a una frecuencia, máxima potencia y comprobación con una carga.
+- **Dos puertos:** las familias de parámetros que da el motor, con qué significa que una no exista.
+- **Diodos por tramos:** se elige lo que se supone de cada diodo y se ve si se cumple; o lo busca. Al lado, el modelo exponencial.
+- «Preguntarme antes de cada cambio» no enseña nada hasta contestar y lleva la cuenta. Reproducir, y guardar un paso o todos en SVG.
+
+Del motor, arreglado al conectarlo; **vale también para la app de widgets**:
+
+- Una **fuente de corriente con valor de alterna** (`I1 0 a AC 2m`) salía a 180° en Resolver y en pequeña señal.
+- La continua de dos partes que solo comparten la masa fallaba («rama colgada de los terminales»): ahora la resuelve por MNA.
+- Una netlist cuya primera línea era un componente con nombre como `Gm_Q1` perdía esa línea: se tomaba por el título.
+- Un MOSFET con resistencia de puerta fallaba en pequeña señal: la puerta se ponía a masa.
+- Las familias y, g y ABCD de redes que no admiten una fuente de corriente en un puerto se calculan alimentando con tensión.
+
+Lo que falta:
+
+- Diodos por tramos: usa el valor de continua de las fuentes; no recorre una senoidal tramo a tramo.
+- En fasores y Laplace no se redibuja el circuito final: las impedancias salen sobre el dibujo de partida.
+- Las resistencias juntadas solo se ven en el circuito final, no pieza a pieza.
+- El modelo en T no se compara con ninguna solución oficial. Ninguno de los modos se ha pasado aquí por exámenes nuevos.
+- En Resolver, `V(nodo)@frecuencia` con diodos o transistores sigue sin resolverse (lo dice); aquí y en «Simular y medir» sí.
+- No se ha medido con circuitos grandes.
 
 **Dónde está la maqueta:** `docs/ux/maqueta/proto.html` (un solo fichero; se abre con doble clic en Chrome o Edge). Es una foto del 2026-12-07: si la maqueta cambia, hay que volver a subirla. Aun así, cada punto de este documento tiene que entenderse sin abrirla; si un punto solo se entiende mirando la maqueta, hay que completarlo aquí.
 
@@ -1015,11 +1055,11 @@ Pantallas del rediseño:
 | CI-12 | Falta | Resonancia: f1 y f2 aproximadas sin aviso | pendiente |
 | CI-14 | Falta | Dibujo automático al importar una netlist | hecho 2026-12-22 (ver «UI-12: comparación con la maqueta») |
 | CI-15 | Falta | Subir una foto o captura del circuito | pendiente |
-| CI-16 | Fallo del motor | Transformar · Thévenin: el equivalente queda dibujado en paralelo | pendiente |
-| CI-17 | Fallo del motor | Transformar · dos puertos: se queda con la fuente independiente | pendiente |
-| CI-18 | Falta | Transformar · media banda con transistores | pendiente |
-| CI-19 | Falta | Transformar · fasores sin impedancias ni fasores | pendiente |
-| CI-20 | Fallo del motor | Transformar · los textos usan los nombres internos del importador | pendiente |
+| CI-16 | Fallo del motor | Transformar · Thévenin: el equivalente queda dibujado en paralelo | hecho 2026-12-22 (ver «UI-12: comparación con la maqueta», «Transformar») |
+| CI-17 | Fallo del motor | Transformar · dos puertos: se queda con la fuente independiente | hecho 2026-12-22 (ver «UI-12: comparación con la maqueta», «Transformar») |
+| CI-18 | Falta | Transformar · media banda con transistores | hecho 2026-12-22 (ver «UI-12: comparación con la maqueta», «Transformar») |
+| CI-19 | Falta | Transformar · fasores sin impedancias ni fasores | hecho 2026-12-22 (ver «UI-12: comparación con la maqueta», «Transformar») |
+| CI-20 | Fallo del motor | Transformar · los textos usan los nombres internos del importador | hecho 2026-12-22 (ver «UI-12: comparación con la maqueta», «Transformar») |
 | CI-21 | Fallo del motor | Calculadoras de RF: «» en resultados y pasos | pendiente |
 | CI-22 | Fallo del motor | «1M» significa mega en las calculadoras y mili en una netlist, sin aviso | pendiente |
 | CI-23 | Falta | Calculadoras: dos sin ejemplo ejecutable | pendiente |
@@ -1129,35 +1169,35 @@ Pantallas del rediseño:
 - **Tipo:** Fallo del motor
 - **Qué hay que hacer:** El último estado de dibujo.pasos(c,"thevenin",polo_a,polo_b) pone la fuente y la resistencia entre los mismos dos nodos (V1 b–0 = Vth y R1 b–0 = Rth): una fuente ideal en paralelo con Rth, que no es el equivalente (Rth no hace nada). Debe ser Vth en serie con Rth hasta el puerto (un nodo interno). Los valores Vth y Rth sí son correctos (divisor 4 V y 3,333 kΩ; red con dos fuentes 7,5 V y 1 kΩ, comprobados a mano y con la maqueta). Las potencias que da ese paso (R1 0,0048 W, V1 −0,0048 W) son las del circuito en paralelo, no las del equivalente cargado.
 - **Evidencia / dónde:** dibujo.py a_thevenin (:1051) · repro: pasos(_circuito("V1 a 0 12\nR1 a b 10k\nR2 b 0 5k")[0],"thevenin",polo_a="b",polo_b="0")[-1].circuito
-- **Estado:** pendiente
+- **Estado:** hecho 2026-12-22 (ver «UI-12: comparación con la maqueta», «Transformar»)
 
 #### CI-17 · Transformar · dos puertos: se queda con la fuente independiente
 
 - **Tipo:** Fallo del motor
 - **Qué hay que hacer:** Con el RC paso alto (V1 in 0 AC 1, C1 in out 100n, R1 out 0 10k) y puertos in/0 → out/0 a 1 kHz, la matriz z sale con z11 = z12 = z21 = 0 y z22 = 247,0 − j1552 Ω (R ∥ Z_C): la fuente V1 sigue conectada y cortocircuita la puerta 1. Para un cuadripolo hay que anular las fuentes independientes (o rechazar el caso diciendo por qué). Lo correcto aquí: z11 = R + 1/(jωC), z12 = z21 = z22 = R.
 - **Evidencia / dónde:** dibujo.py a_dos_puertos (:1319) · datos["valores"] del último paso
-- **Estado:** pendiente
+- **Estado:** hecho 2026-12-22 (ver «UI-12: comparación con la maqueta», «Transformar»)
 
 #### CI-18 · Transformar · media banda con transistores
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** a_media_banda rechaza cualquier circuito con un BJT («Q1 (Q) pide su incremental: usa el modo pequena_senal»), justo el caso de uso (amplificador en emisor común). Y pequena_senal deja los condensadores de acoplo y desacoplo como están (C1, CE a 1 kHz) en vez de cortocircuitarlos en media banda. Hace falta el circuito de media banda completo: C de acoplo/desacoplo en corto, fuentes DC a tierra AC y el transistor por su incremental, en una sola secuencia de pasos.
 - **Evidencia / dónde:** dibujo.py a_media_banda (:382), a_pequena_senal (:701); circuito «bjt» del anexo
-- **Estado:** pendiente
+- **Estado:** hecho 2026-12-22 (ver «UI-12: comparación con la maqueta», «Transformar»)
 
 #### CI-19 · Transformar · fasores sin impedancias ni fasores
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** El modo fasores no hace ninguna sustitución ni anota nada: el resultado solo trae f y el convenio. Para enseñar el circuito fasorial hace falta Z de cada elemento (R, −j/(ωC), +jωL) y el fasor de cada fuente; la maqueta ya los pinta con sus propias reglas, sin el motor.
 - **Evidencia / dónde:** dibujo.py a_fasores (:1112); pasos de rc, rcpa y rlc
-- **Estado:** pendiente
+- **Estado:** hecho 2026-12-22 (ver «UI-12: comparación con la maqueta», «Transformar»)
 
 #### CI-20 · Transformar · los textos usan los nombres internos del importador
 
 - **Tipo:** Fallo del motor
 - **Qué hay que hacer:** Títulos, motivos y preguntas de dibujo.pasos dicen «V9200: fuente DC → tierra AC» o «Q1: BJT → R9101 + G9102» aunque el alumno escribió VCC, RB1…; los elementos nuevos (rπ, gm·vπ, rd, la fuente de la condición inicial) tampoco tienen nombre legible. El importador ya devuelve los renombrados: hay que usarlos en el texto y dar nombre a lo que crea cada sustitución.
 - **Evidencia / dónde:** resolutor._circuito devuelve renombrados; dibujo.pasos no los usa
-- **Estado:** pendiente
+- **Estado:** hecho 2026-12-22 (ver «UI-12: comparación con la maqueta», «Transformar»)
 
 #### CI-21 · Calculadoras de RF: «» en resultados y pasos
 

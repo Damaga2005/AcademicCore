@@ -100,7 +100,7 @@ def test_values_as_written_in_a_schematic():
     def value(kind: str, tail: str) -> str:
         return value_text(Part(kind + "1", kind, {}, tail))
     assert value("R", "4k7") == "4,7 kΩ" and value("C", "100n IC=2") == "100 nF · IC=2" and value("V", "DC 5 AC 1 90") == "5 V · AC 1 V ∠90°"
-    assert value("G", "a b 2m") == "2m·V(a,b)" and value("S", "abierto cerrado") == "abierto → cerrado" and value("R", "{Rx}") == "{Rx}"
+    assert value("G", "a b 2m") == "2 mS·V(a,b)" and value("S", "abierto cerrado") == "abierto → cerrado" and value("R", "{Rx}") == "{Rx}"
 
 
 def test_fields_write_the_tail_back():

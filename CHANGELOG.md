@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-22 — Transformar circuitos en QML (UI-12, parcial), en la rama `ui/qml-base`
+
+- El circuito de Resolver redibujado paso a paso, con la regla de cada cambio y preguntas antes de verlo: continua, t = 0⁺, pequeña señal, media banda, fasores, Laplace, Thévenin y Norton, dos puertos y diodos por tramos. Al final, los resultados y el circuito que queda, que se abre en Resolver. Se guarda en SVG. `application/circuit_transform.py`, `ui/qml_transform.py`, `ui/qml/Turn*.qml`. Sin migración.
+- Motor: CI-16 a CI-20; signo de las fuentes de corriente con valor de alterna; continua de dos partes que solo comparten la masa; netlists cuya primera línea es un componente como `Gm_Q1`. **Cambia también en la app de widgets.**
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Diferencias y lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «Transformar».
+
 ## 2026-12-22 — Simular y medir circuitos en QML (UI-12, parcial), en la rama `ui/qml-base`
 
 - El circuito de Resolver con sondas de tensión y corriente: punto de trabajo, barrido, Bode con fase, osciloscopio con generador, cursores y armónicos, Monte Carlo y paramétrico. «¿Qué valor necesito?» busca el valor comercial que da el resultado. Se exporta a CSV y se comparan medidas del laboratorio. `application/circuit_rig.py`, `application/circuit_simulate.py`, `ui/qml_sim.py`, `ui/qml/Sim*.qml`. Sin migración.

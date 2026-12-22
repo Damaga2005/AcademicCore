@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 import re
+import textwrap
 from html import escape
 
 from academic_core.application.circuit_sketch import UNITS, Nets, Part, Point, Sketch, is_ground
@@ -25,7 +26,8 @@ def value_text(part: Part) -> str:
         return f"A = {tail}" if tail else "ideal"
     if part.kind in "EG":
         t = tail.split()
-        return f"{t[2]}·V({t[0]},{t[1]})" if len(t) == 3 else tail
+        # la G, con su unidad: es una transconductancia. La ganancia de una E no lleva ninguna
+        return f"{_number(t[2], 'S') if part.kind == 'G' else t[2]}·V({t[0]},{t[1]})" if len(t) == 3 else tail
     if part.kind in "FH":
         t = tail.split()
         return f"{t[1]}·I({t[0]})" if len(t) == 2 else tail
@@ -39,7 +41,7 @@ def value_text(part: Part) -> str:
     while k < len(words):
         if words[k].lower() == "ac" and k + 1 < len(words):
             phase = k + 2 < len(words) and re.fullmatch(r"[+-]?[\d.]+", words[k + 2]) is not None
-            out.append(f"AC {_number(words[k + 1], unit)}" + (f" ∠{words[k + 2]}°" if phase else ""))
+            out.append(f"AC {_number(words[k + 1], unit)}" + (f" ∠{round(float(words[k + 2]), 2):g}°".replace("-", "−").replace(".", ",") if phase else ""))
             k += 2 + phase
         else:
             out.append(_number(words[k], unit))
@@ -240,15 +242,67 @@ def _block(pen: _Pen, part: Part, color: str, soft: str) -> None:
     pen.text((x0 + x1) / 2, y1 + 14, part.tail[:26], 11.5, False, "secondary")
 
 
+# --------------------------------------------------------------------------- piezas sustituidas («Transformar»)
+
+def _swapped(pen: _Pen, part: Part, sub: dict, color: str, soft: str, style: str) -> None:
+    """Lo que ocupa el sitio de una pieza: ``kind`` es open, short, gone, model o two (otra pieza de dos terminales)."""
+    kind, label, value = sub["kind"], sub.get("name", part.ref), sub.get("value", "")
+    if not part.two:
+        _model(pen, part, sub, color, soft, style) if kind == "model" else None
+        return
+    p = _Axis(*part.pins.values())
+    if kind == "two":
+        _two(pen, Part(part.ref, sub["as"], part.pins, sub.get("tail", "")), color, soft or "card", label, value, style)
+        return
+    if kind == "short":
+        pen.line(p.a, p.b, stroke=color, width=3 if color == "accent" else 1.6)
+    else:
+        gap = 20 if part.kind in "RLVIDEGFH" else 14
+        pen.line(p.a, p(-gap), stroke=color)
+        pen.line(p(gap), p.b, stroke=color)
+        for t in (-gap, gap):
+            pen.circle(*p(t), 3, color, 1.5, "card")
+    across, name = abs(p.u[0]) > 0.5, f"{label} · {value}" if value else label
+    pen.text(p.m[0] + (0 if across else 10), p.m[1] + (-12 if across else 4), name, 11.5, color == "accent",
+             color if color == "accent" else "secondary", "center" if across else "left")
+
+
+def _model(pen: _Pen, part: Part, sub: dict, color: str, soft: str, style: str) -> None:
+    """El transistor por dentro, en su hueco: entrada (rπ o abierta) y la fuente gm·v; ``T``: re y la fuente en la misma rama."""
+    first, ctrl, last = part.pins.values()
+    mid = ((first[0] + last[0]) / 2, (first[1] + last[1]) / 2)
+    u, v = _unit(ctrl, mid), _unit(first, last)
+    at = _frame(ctrl, u, v)
+    end, half = math.dist(ctrl, mid) * G, math.dist(first, last) * G / 2
+
+    def two(kind: str, a: Point, b: Point, name: str, value: str) -> None:
+        pins = {"1": (a[0] / G, a[1] / G), "2": (b[0] / G, b[1] / G)}
+        _two(pen, Part("", kind, pins), color, soft or "card", name, value, style)
+    if sub["form"] == "T":
+        pen.line(at(0, 0), at(end, 0), stroke=color)
+        two("G", at(end, -half), at(end, 0), sub["gain"], sub["gm"])
+        two("R", at(end, 0), at(end, half), "re", sub["r"])
+        return
+    two("G", at(end, -half), at(end, half), sub["gain"], sub["gm"])
+    if sub["form"] == "pi":
+        two("R", at(0, 0), at(0, half), "rπ", sub["r"])
+    else:
+        pen.circle(*at(4, 0), 3, color, 1.5, "card")
+        pen.circle(*at(4, half), 3, color, 1.5, "card")
+        pen.text(*at(4, half / 2 + 4), "vgs", 11.5, False, "secondary")
+    pen.line(at(0 if sub["form"] == "pi" else 4, half), at(end, half), stroke=color)
+
+
 def _inverted(part: Part, sketch: Sketch) -> bool:
     from academic_core.application.circuit_autolayout import _is_p
     return _is_p(part, sketch.extra)
 
 
 def scene(sketch: Sketch, selected: str = "", nets_on: tuple = (), values: dict | None = None,
-          grid: bool = False, style: str = "ansi") -> dict:
+          grid: bool = False, style: str = "ansi", subs: dict | None = None, names: dict | None = None) -> dict:
     """``{"x", "y", "w", "h", "items": [...]}`` en píxeles. ``values`` añade la tensión a cada nodo;
-    ``style`` es el símbolo de la resistencia: ``ansi`` (en zigzag) o ``iec`` (rectángulo)."""
+    ``style`` es el símbolo de la resistencia: ``ansi`` (en zigzag) o ``iec`` (rectángulo).
+    ``subs``: qué se dibuja en el sitio de cada pieza; ``names``: el rótulo que lleva, si no es su nombre."""
     pen, nets = _Pen(), Nets(sketch)
     values = values or {}
     pts = [q for p in sketch.parts for q in p.pins.values()] + [q for s in nets.segments for q in s]
@@ -257,6 +311,10 @@ def scene(sketch: Sketch, selected: str = "", nets_on: tuple = (), values: dict 
     x0, y0 = min([0, *xs] if grid else xs or [0]) - 2, min([0, *ys] if grid else ys or [0]) - 2
     x1 = max([30 if grid and not xs else 8, *xs]) + room[0]
     y1 = max([13 if grid and not ys else 6, *ys]) + room[1]
+    for p in sketch.parts:                                   # un valor largo a la derecha del todo se cortaría
+        said = (subs or {}).get(p.ref, {})
+        words = [(names or {}).get(p.ref, p.ref), value_text(p), f"{said.get('name', p.ref)} · {said.get('value', '')}" if said else "", said.get("gm", "")]
+        x1 = max(x1, max(q[0] for q in p.pins.values()) + (30 + 6.2 * max(map(len, words))) / G) if p.two or said else x1
     for a, b in nets.segments:
         on = nets.at(a) in nets_on
         pen.line((a[0] * G, a[1] * G), (b[0] * G, b[1] * G), stroke="accent" if on else "ink", width=3 if on else 1.6)
@@ -267,10 +325,13 @@ def scene(sketch: Sketch, selected: str = "", nets_on: tuple = (), values: dict 
     for part in sketch.parts:
         on = part.ref == selected
         color, soft, value = "accent" if on else "ink", "accent_soft" if on else "", value_text(part)
-        if part.kind == "X":
+        name = (names or {}).get(part.ref, part.ref)
+        if part.ref in (subs or {}):
+            _swapped(pen, part, subs[part.ref], color, soft, style)
+        elif part.kind == "X":
             _block(pen, part, color, soft)
         elif part.two:
-            _two(pen, part, color, soft or "card", part.ref, value, style)
+            _two(pen, part, color, soft or "card", name, value, style)
         else:
             inverted = _inverted(part, sketch)
             if part.kind in "QM":
@@ -314,4 +375,20 @@ def svg(drawn: dict, colors: dict[str, str], font: str = "Inter, Arial, sans-ser
     return "\n".join([*out, "</svg>"]) + "\n"
 
 
-__all__ = ["G", "scene", "svg", "value_text"]
+def svg_sheet(rows: list[tuple[str, str, dict]], colors: dict[str, str], font: str = "Inter, Arial, sans-serif") -> str:
+    """Varios dibujos en un solo SVG, uno debajo de otro: ``(título, explicación, dibujo)``."""
+    wide = max([560, *(d["w"] for _t, _w, d in rows)]) + 40
+    out, y = [], 20
+    for title, why, drawn in rows:
+        out.append(f'<text x="20" y="{_n(y + 16)}" font-size="16" font-weight="600" fill="{colors["ink"]}">{escape(title)}</text>')
+        y += 24
+        for line in textwrap.wrap(why, int(wide / 7)):
+            out.append(f'<text x="20" y="{_n(y + 14)}" font-size="13" fill="{colors["secondary"]}">{escape(line)}</text>')
+            y += 18
+        out.append(svg(drawn, colors, font).replace("<svg ", f'<svg x="20" y="{_n(y)}" ', 1).strip())
+        y += drawn["h"] + 24
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {_n(wide)} {_n(y)}" width="{_n(wide)}" height="{_n(y)}" font-family="{escape(font)}">\n'
+            f'<rect width="100%" height="100%" fill="{colors["card"]}"/>\n' + "\n".join(out) + "\n</svg>\n")
+
+
+__all__ = ["G", "scene", "svg", "svg_sheet", "value_text"]

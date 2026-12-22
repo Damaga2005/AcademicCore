@@ -23,7 +23,12 @@ PageFlick {
             AcText { text: "Circuitos"; font.pixelSize: 26; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
             AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary; text: "Dibuja, sube o escribe el circuito; pulsa cualquier nodo o componente para ver y calcular lo que pasa ahí, con el método y los pasos." }
         }
-        AcButton { objectName: "simulate"; Layout.alignment: Qt.AlignTop; text: "Simular y medir ›"; onClicked: nav.go("engineering/analysis") }
+        Row {
+            Layout.alignment: Qt.AlignTop
+            spacing: 8
+            AcButton { objectName: "transform"; text: "Transformar ›"; onClicked: nav.go("engineering/transform") }
+            AcButton { objectName: "simulate"; text: "Simular y medir ›"; onClicked: nav.go("engineering/analysis") }
+        }
     }
     Flow {
         width: root.room

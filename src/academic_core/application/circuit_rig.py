@@ -53,14 +53,14 @@ def positive(text: str, what: str) -> Decimal:
     return value
 
 
-def written(value) -> str:
+def written(value, digits: int = 4) -> str:
     """Un número como se escribe en un campo: ``4.7k``, ``100n``, ``1.5M``."""
     v = float(value)
     if v == 0 or not math.isfinite(v):
         return "0"
     e = max(-15, min(9, 3 * math.floor(math.log10(abs(v) * (1 + 1e-9)) / 3)))
     letter = {-15: "f", -12: "p", -9: "n", -6: "u", -3: "m", 0: "", 3: "k", 6: "M", 9: "G"}[e]
-    return f"{v / 10 ** e:.4g}" + letter
+    return f"{v / 10 ** e:.{digits}g}" + letter
 
 
 def round_nice(v: float) -> float:

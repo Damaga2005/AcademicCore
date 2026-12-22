@@ -5,7 +5,8 @@ import QtQuick
 Flow {
     id: root
     property var rows: []
-    readonly property int across: Math.max(1, Math.min(rows.length, Math.floor((width + 10) / 190)))
+    property int most: 9
+    readonly property int across: Math.max(1, Math.min(rows.length, most, Math.floor((width + 10) / 190)))
     spacing: 10
     Repeater {
         model: root.rows

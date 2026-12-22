@@ -286,7 +286,7 @@ def _circuito(c) -> tuple:
     texto = str(c)
     if not texto.lstrip().lower().startswith(("*", "title")) and "\n" in texto:
         primera = texto.lstrip().splitlines()[0]
-        if re.match(r"^[A-Za-z]+\d*\s+\S+\s+\S+", primera):     # sin línea de título: se añade
+        if re.match(r"^[A-Za-z][\w.]*\s+\S+\s+\S+", primera):     # sin línea de título: se añade (también con «Gm_Q1»)
             texto = "ejercicio\n" + texto
     circ, inf = parse_spice(texto)
     perdidas = _perdidas(inf.ignoradas) + _sin_modelo(circ, inf)
@@ -1081,7 +1081,7 @@ def _amplificador(c: Circuit, que: str, args: list, f: str, res: Resolucion, usa
     if que == "AV":
         z = _respuesta(c, args[0], args[1])(_hz(f))
         return z, (f"{abs(z):.6g} ∠ {cmath.phase(z) * 180 / math.pi:.4g}° "
-                   f"({20 * math.log10(abs(z)) if abs(z) else float('-inf'):.4g} dB) a {f}")
+                   f"({f'{20 * math.log10(abs(z)):.4g}' if abs(z) else '−∞'} dB) a {f}")
     from academic_core.domain.circuits.ac import solve_ac
     from academic_core.domain.circuits.circuit import Component
     from academic_core.domain.circuits.units import Quantity, parse_unit

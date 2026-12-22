@@ -969,7 +969,8 @@ def _fuente(toks: list, c: Circuit, inf: InformeSpice) -> None:
     if ac is not None:
         # claves del motor de pequeña señal (`ac/small_signal.py`): magnitud y
         # fase por separado (antes «ac» = "1 0", que ese motor no sabe leer)
-        comp.parameters["ac_mag"] = ac[0]
+        # la I, con el mismo convenio que su valor de continua: sin negarla salía a 180°
+        comp.parameters["ac_mag"] = Quantity(-ac[0].value, ac[0].unit) if letra == "I" else ac[0]
         comp.parameters["ac_phase"] = ac[1]
         # y la del RPS (`ac/problem.py` lee «phase», en grados): sin ella
         # «AC 10 30» perdía los 30° en silencio (trifásica, fuentes desfasadas)
@@ -1915,6 +1916,8 @@ def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
             extra = ""
             if comp.parameters.get("ac_mag") is not None:
                 mag = comp.parameters["ac_mag"]
+                if t == "I" and isinstance(mag, Quantity):
+                    mag = Quantity(-mag.value, mag.unit)
                 mag = _spice_val(mag) if isinstance(mag, Quantity) else str(mag)
                 extra += f" AC {mag} {comp.parameters.get('ac_phase', 0)}"
             elif comp.parameters.get("ac"):

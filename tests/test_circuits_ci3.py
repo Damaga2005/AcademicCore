@@ -143,10 +143,14 @@ def test_media_banda_pasobajo_colapsa_y_lo_dice():
     assert "colapsado" in t.motivo_no or "ganancia 0" in t.motivo_no
 
 
-def test_media_banda_con_no_lineal_se_rehusa_con_alternativa():
+def test_media_banda_con_transistor_empieza_por_su_pequena_senal():
+    """CI-18: antes se rehusaba. Emisor común sin RE: |Av| = gm·RC y el circuito queda sin C."""
     t = B.a_media_banda(bjt_ac())
-    assert not t.aplicable
-    assert "pequena_senal" in t.motivo_no
+    assert t.aplicable, t.motivo_no
+    assert [s.ref for s in t.sustituciones][-1] == "C1"
+    assert {c.type.upper() for c in t.circuito.components} == {"V", "R", "G"}
+    gm = next(c.value.value for c in t.circuito.components if c.type == "G")
+    assert abs(t.datos["nodos"]["c"][0] + gm) < D("1e-9") * gm        # 1 mV · gm · 1 kΩ
 
 
 # ---------------------------------------------------------------------------
