@@ -21,7 +21,8 @@ MUTATION = ROOT / "docs/labs/signals_mutation_results.json"
 MUTATION_LABELS = [("detectada", "todas las alteraciones probadas hacen fallar algún test"),
                    ("equivalente", "las que no se detectan no cambian el resultado (motivo anotado)"),
                    ("abierta", "alguna alteración que cambia el resultado no se detecta"),
-                   ("sin-punto", "no hay operador ni constante que alterar: esta prueba no dice nada"),
+                   ("salida", "sin operador que alterar: al cambiar el valor devuelto (o borrar el cuerpo) algún test falla"),
+                   ("sin-punto", "no hay nada que alterar ni se ha perturbado la salida: esta prueba no dice nada"),
                    ("sin-medir", "función posterior a la medición")]
 
 #: tipo -> módulos, en el orden en que se estudia la materia

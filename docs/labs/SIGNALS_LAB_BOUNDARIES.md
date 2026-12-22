@@ -23,7 +23,7 @@ Generado por `tools/signals_lab_boundaries.py --write`; verificado por `tests/te
 | `transmission_lines.normalized_impedance` | DELEGA | `rf.smith.normalize` | sí | 5 |
 | `transmission_lines.impedance_from_normalized` | DELEGA | `rf.smith.denormalize` | sí | 2 |
 | `transmission_lines.fractional_bandwidth_pct` | PROPIO | 100·B/f0, aritmética de presentación | sí | 2 |
-| `transmission_lines.calculate_propagation_constant` | DELEGA | `rf.primitives.phase_constant`; α (dB/m → Np/m) y β correctamente redondeados por `certified.rf_lines.propagation_constant` | sí | 5 |
+| `transmission_lines.calculate_propagation_constant` | DELEGA | `rf.primitives.phase_constant`; α (dB/m → Np/m) y β correctamente redondeados por `certified.rf_lines.propagation_constant` | sí | 6 |
 | `transmission_lines.load_reflection_coefficient` | DELEGA | `rf.lines.reflection_coefficient` | sí | 8 |
 | `transmission_lines.reflection_at_distance` | DELEGA | `rf.smith.rotate_along_line` | sí | 3 |
 | `transmission_lines.input_impedance_line` | DELEGA | `rf.lines.input_impedance` (LineZGamma, cargas etiquetadas) | sí | 7 |
@@ -37,9 +37,9 @@ Generado por `tools/signals_lab_boundaries.py --write`; verificado por `tests/te
 | `transmission_lines.calculate_mismatch_loss_db` | DELEGA | `rf.margins.mismatch_loss_db` (valor devuelto: redondeo correcto certificado de `certified.rf_lines.mismatch_loss_db`) | sí | 9 |
 | `transmission_lines.StubSolution` | DATOS | una solución de stub simple | no | 3 |
 | `transmission_lines.SingleStubReport` | DATOS | resultado de `solve_single_stub_matching` | no | 1 |
-| `transmission_lines.solve_single_stub_matching` | DELEGA | `rf.matching.single_stub_shunt_match` / `single_stub_series_match`; orden histórico del adaptador | sí | 17 |
+| `transmission_lines.solve_single_stub_matching` | DELEGA | `rf.matching.single_stub_shunt_match` / `single_stub_series_match`; orden histórico del adaptador | sí | 18 |
 | `transmission_lines.DoubleStubReport` | DATOS | resultado de `solve_double_stub_matching` | no | 1 |
-| `transmission_lines.solve_double_stub_matching` | DELEGA | `circuits.rf_lineas.calc_doble_stub` (Decimal, ambas ramas, verificación por cascada); el adaptador reduce d mod λ/2 y ordena | sí | 9 |
+| `transmission_lines.solve_double_stub_matching` | DELEGA | `circuits.rf_lineas.calc_doble_stub` (Decimal, ambas ramas, verificación por cascada); el adaptador reduce d mod λ/2 y ordena | sí | 10 |
 | `s_parameters.SMatrix` | DELEGA | `rf.sparams.SParameters`, `rf.margins.rollett_stability`, márgenes canónicos; referencia mixta → `rf.sparams.s_generalized_to_abcd` (Kurokawa) | sí | 10 |
 | `s_parameters.s_to_abcd` | DELEGA | `rf.sparams.s_to_abcd` | sí | 6 |
 | `s_parameters.abcd_to_s` | DELEGA | `rf.sparams.abcd_to_s` | sí | 6 |
@@ -49,7 +49,7 @@ Generado por `tools/signals_lab_boundaries.py --write`; verificado por `tests/te
 | `s_parameters.y_to_s` | DELEGA | `rf.networks.y_to_abcd` vía ABCD canónico | sí | 4 |
 | `s_parameters.cascade_abcd` | DELEGA | `rf.networks.cascade_abcd` | sí | 3 |
 | `s_parameters.cascade_s_matrices` | DELEGA | `rf.networks.cascade_abcd` sobre ABCD canónicos | sí | 3 |
-| `s_parameters.s_matrix_transmission_line` | DELEGA | `rf.networks.line_abcd` (cosh/sinh Decimal) + `abcd_to_s` canónico | sí | 4 |
+| `s_parameters.s_matrix_transmission_line` | DELEGA | `rf.networks.line_abcd` (cosh/sinh Decimal) + `abcd_to_s` canónico | sí | 5 |
 | `s_parameters.s_matrix_series_z` | DELEGA | `abcd_to_s` canónico de [[1, Z], [0, 1]] | sí | 2 |
 | `s_parameters.s_matrix_shunt_y` | DELEGA | `abcd_to_s` canónico de [[1, 0], [Y, 1]] | sí | 1 |
 | `s_parameters.s_matrix_attenuator` | PROPIO | definición del atenuador ideal adaptado (S11 = 0, S21 = 10^(−A/20)); sin cálculo de red | sí | 4 |
@@ -57,8 +57,8 @@ Generado por `tools/signals_lab_boundaries.py --write`; verificado por `tests/te
 | `s_parameters.design_pi_attenuator` | DELEGA | `rf.attenuators.resistive_pad("pi")` (nuevo motor canónico Decimal) | sí | 5 |
 | `s_parameters.s_matrix_stub` | DELEGA | `rf.lines.input_impedance` con carga corta/abierta etiquetada | sí | 4 |
 | `touchstone_io.SParameterSweep` | DATOS | barrido de SMatrix con métricas de presentación | sí | 3 |
-| `touchstone_io.simulate_stub_matched_network` | DELEGA | dos puertas real: stub `rf.lines`, `rf.networks.line_abcd`/`cascade_abcd` y `rf.sparams.abcd_to_s_generalized` (Z0 | Z_L) | sí | 10 |
-| `touchstone_io.parse_touchstone_s2p` | DELEGA | `circuits.touchstone.lee_touchstone` / `a_parametros_s`; MA/DB e inmitancias, redondeo correcto certificado de `certified.touchstone_values.s_from_pairs` | sí | 10 |
+| `touchstone_io.simulate_stub_matched_network` | DELEGA | dos puertas real: stub `rf.lines`, `rf.networks.line_abcd`/`cascade_abcd` y `rf.sparams.abcd_to_s_generalized` (Z0 | Z_L) | sí | 11 |
+| `touchstone_io.parse_touchstone_s2p` | DELEGA | `circuits.touchstone.lee_touchstone` / `a_parametros_s`; MA/DB e inmitancias, redondeo correcto certificado de `certified.touchstone_values.s_from_pairs` | sí | 11 |
 | `touchstone_io.export_touchstone_s2p` | DELEGA | `circuits.touchstone.escribe_touchstone` (números MA/DB de `certified.touchstone_values.pair_decimals`); renormaliza a R_ref (referencia mixta o z0 ≠ R_ref) por el motor generalizado | sí | 5 |
 | `trs_noise_link.StageNoise` | DATOS | etapa (G, NF, T física); la conversión NF → F → Te a t0 es la entrada del adaptador | sí | 16 |
 | `trs_noise_link.FriisCascadeReport` | DATOS | resultado de `compute_friis_cascade` | no | 1 |
@@ -74,11 +74,11 @@ Generado por `tools/signals_lab_boundaries.py --write`; verificado por `tests/te
 | `advanced_constellations.generate_qam256_points` | DELEGA | `comms.constellation.mqam_constellation(256)`; orden histórico del adaptador | sí | 3 |
 | `advanced_constellations.generate_apsk16_points` | DELEGA | etiquetas `comms.gray_code`; la geometría APSK 4+12 no existe en comms y es propia | sí | 7 |
 | `advanced_constellations.constellation_decision_boundaries` | PROPIO | fronteras de decisión de presentación (rejilla/PSK); comms no las ofrece | no | 3 |
-| `fixed_point_dsp.FixedPointFormat` | PROPIO | motor canónico de punto fijo (Q(B−F).F en complemento a dos); rangos contrastados con `numpy.iinfo` | no | 21 |
+| `fixed_point_dsp.FixedPointFormat` | PROPIO | motor canónico de punto fijo (Q(B−F).F en complemento a dos); rangos contrastados con `numpy.iinfo` | no | 22 |
 | `fixed_point_dsp.FixedPointValue` | DATOS | código entero, valor, desbordamiento | no | 1 |
 | `fixed_point_dsp.quantize_fixed_point` | PROPIO | motor canónico de punto fijo: redondeo exacto (Fraction) y desbordamiento; contrastado con oráculo racional y casts de numpy | no | 13 |
 | `fixed_point_dsp.quantization_noise_power` | PROPIO | motor canónico de punto fijo: modelo uniforme Δ²/12 | no | 1 |
-| `fixed_point_dsp.fixed_point_sqnr_db` | PROPIO | motor canónico de punto fijo: SQNR del formato | no | 1 |
+| `fixed_point_dsp.fixed_point_sqnr_db` | PROPIO | motor canónico de punto fijo: SQNR del formato | no | 2 |
 | `fixed_point_dsp.accumulator_format` | PROPIO | motor canónico de punto fijo: crecimiento del acumulador | no | 1 |
 | `fixed_point_dsp.FixedPointFirReport` | DATOS | resultado de `fixed_point_fir_filter` | no | 1 |
 | `fixed_point_dsp.fixed_point_fir_filter` | PROPIO | motor canónico de punto fijo: FIR entero bit a bit; contrastado con `numpy.convolve` int64 | no | 6 |
@@ -90,10 +90,10 @@ Generado por `tools/signals_lab_boundaries.py --write`; verificado por `tests/te
 | `biquad_sos.FixedPointQuantizer` | DELEGA | `fixed_point_dsp.quantize_fixed_point` (nearest_even, overflow validado) | sí | 3 |
 | `eye_diagram_persistence.generate_eye_persistence` | DELEGA | BER equivalente por Q: `gaussian_q.q_func` → `comms.metrics.q_function` | sí | 4 |
 | `trs_digital.q_func` | DELEGA | reexportación de `gaussian_q.q_func` (adaptador histórico) | sí | 12 |
-| `trs_digital.raised_cosine_pulse` | DELEGA | `comms.pulse.raised_cosine` (Decimal, entrada exacta Decimal(float), α ∈ [0, 1] validado) | sí | 7 |
+| `trs_digital.raised_cosine_pulse` | DELEGA | `comms.pulse.raised_cosine` (Decimal, entrada exacta Decimal(float), α ∈ [0, 1] validado) | sí | 8 |
 | `trs_digital.root_raised_cosine_pulse` | DELEGA | `comms.pulse.root_raised_cosine` (Decimal, entrada exacta, α validado) | sí | 6 |
-| `trs_digital.compute_ber` | DELEGA | `comms.metrics` ber_bpsk/ber_qpsk/ber_bfsk/ser_mpsk_approx y q_function; valor devuelto: `certified.comms_metrics.ber` (x = 10^(dB/10) exacto; 16/64-QAM con la composición exacta 2p − p²) | sí | 7 |
-| `trs_digital.shannon_spectral_efficiency` | DELEGA | `comms.metrics.spectral_efficiency` (log2) y `shannon_limit_eb_n0` (ln 2); la raíz de η = log2(1 + ηx) la busca un Newton propio en Decimal | sí | 5 |
+| `trs_digital.compute_ber` | DELEGA | `comms.metrics` ber_bpsk/ber_qpsk/ber_bfsk/ser_mpsk_approx y q_function; valor devuelto: `certified.comms_metrics.ber` (x = 10^(dB/10) exacto; 16/64-QAM con la composición exacta 2p − p²) | sí | 8 |
+| `trs_digital.shannon_spectral_efficiency` | DELEGA | `comms.metrics.spectral_efficiency` (log2) y `shannon_limit_eb_n0` (ln 2); la raíz de η = log2(1 + ηx) la busca un Newton propio en Decimal | sí | 6 |
 
 ### 2.1 Aritmética float local en nombres DELEGA (cuerpo y auxiliares privados transitivos)
 
