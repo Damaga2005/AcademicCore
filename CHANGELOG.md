@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-22 — Biblioteca en QML (UI-5, parcial), en la rama `ui/qml-base`
+
+- Archivos por asignatura, curso y favoritos: exámenes por curso, apuntes y ejercicios por tema, prácticas y libros. Importar archivos o carpetas con propuesta que se revisa antes de guardar; buscar dentro de los PDF. `domain/library.py`, `application/library.py`, `ui/qml_library.py`, `ui/qml/Library*.qml`, migración 041 (solo añade).
+- Visor con apartados, solución tapada, nota, simulacro con tiempo, notas y erratas; y «Preparar examen» con lo que falta por hacer y lo que cae de cada tema.
+- Los apartados con un número como solución oficial se corrigen y los fallos van al Cuaderno de errores.
+- La clasificación y la lectura de apartados son automáticas y pueden fallar: solo se han probado con archivos inventados.
+- Corregido: el lector de enunciados perdía el primer apartado de cada página nueva (`domain/statement.py`, también en Informes).
+- **Cambia también en la app de widgets:** hay una categoría de recursos más, «libros».
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Diferencias con la maqueta y lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «UI-5: comparación con la maqueta».
+
 ## 2026-12-22 — Cuaderno de errores en QML (UI-16, parcial), en la rama `ui/qml-base`
 
 - Junta los fallos corregidos en Practicar, Circuitos, Lógica digital y Aeroespacial: tu respuesta, la correcta y de dónde sale, dónde te separaste si el corrector lo sabe, y cuándo repasarlo. Se rehacen con el mismo corrector. `domain/error_notebook.py`, `application/error_notebook.py`, `ui/qml_errors.py`, `ui/qml/Error*.qml`.

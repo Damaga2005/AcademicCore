@@ -201,9 +201,14 @@ class AcademicApp:
             tutor=self.tutor, personal=self.personal, academic=self.academic)
         from academic_core.application import digital_ejercicios
         from academic_core.application.error_notebook import ErrorNotebookService
+        from academic_core.application.library import LibraryService
+        from academic_core.infrastructure.library import LibraryRepository
+        library_repo = LibraryRepository(self.db)
+        self.library = LibraryService(library_repo, self)
         self.error_notebook = ErrorNotebookService(
             self.error_answers, circuits=self.circuit_exercises, digital=digital_ejercicios.servicio(self.db),
-            aero=self.aero_exercises, academic=self.academic, personal=self.personal, projects=self.projects)
+            aero=self.aero_exercises, academic=self.academic, personal=self.personal, projects=self.projects,
+            library=library_repo)
         profile.mark("facade:servicios")
 
     def ensure_demo(self) -> None:

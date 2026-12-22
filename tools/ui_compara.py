@@ -79,6 +79,7 @@ def sample_app():
     sample_calendar(app)
     sample_projects(app)
     sample_errors(app)
+    sample_library(app)
     for days, route in reversed(list(enumerate(RECENT, 1))):
         at = datetime.now(timezone.utc) - timedelta(days=days, minutes=5)
         state_store.push_recent_route(route, route, at.isoformat())
@@ -256,6 +257,46 @@ def sample_errors(app) -> None:
     app.circuit_exercises.corrige_auto("alumno", raw, {"estados": right["estados"], "i": f"{Decimal(value) * 2} {unit}"})
 
 
+def sample_library(app) -> None:
+    """Archivos con los nombres de la maqueta (LIB): PDF pequeños de verdad, importados y clasificados por la app."""
+    from decimal import Decimal
+
+    from PySide6.QtCore import QMarginsF
+    from PySide6.QtGui import QFont, QPainter, QPdfWriter
+
+    from academic_core.application import subject_overview as so
+    from academic_core.domain import library as L
+
+    lib, sis = app.library, "subject:senyals-i-sistemes"
+    ask = ("1) Reverberador y[n] = x[n] + 0,8·y[n−50]. Calcula H(0).", "2) Señal periódica con X(f) = 4δ(f−f₀) + 4δ(f+f₀).",
+           "3) Muestreo a 16 kHz: frecuencia de Nyquist.", "4) DFT de N = 1000 muestras: resolución.")
+    files = (("SiS_final_gen2026", ask), ("SiS_final_gen2026_sol", ("1) 5", "2) 32 W")), ("SiS_final_gen2025", ask),
+             ("SiS_final_gen2025_sol", ("1) 5",)), ("SiS_final_gen2024", ask), ("SiS_control_nov2025", ask[:2]),
+             ("SiS_apunts_tema2 Fourier i Z", ("Apunts: transformada de Fourier.",)), ("SiS_apunts_tema1 Resumen convolucion", ("Apunts: convolució.",)),
+             ("SiS_problemes_tema1", ("Problemes",)), ("SiS_problemes_tema3", ("Problemes",)), ("SiS_practica4 DFT", ("Pràctica 4",)),
+             ("Disseny_Digital_final_gen2026", ("Examen final",)), ("Calcul_problemes_tema2", ("Problemes",)))
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, lines in files:
+            writer = QPdfWriter(str(Path(tmp) / f"{name}.pdf"))
+            writer.setPageMargins(QMarginsF(20, 20, 20, 20))
+            page = QPainter(writer)
+            page.setFont(QFont("DejaVu Sans", 11))
+            for row, line in enumerate((name.replace("_", " "), *lines)):
+                page.drawText(0, 300 + 400 * row, line)
+            page.end()
+        lib.take(lib.propose(lib.files_in(tmp)))
+    topics = [t["id"] for t in so.topics(app, sis)]
+    official = ("5", "32 W", "16 kHz", "")
+    for f in lib.files(sis):
+        if f.tab == L.EXAMS and f.meta.exam and not f.meta.answers:
+            lib.set_questions(sis, f.resource_id, [
+                replace(q, points=Decimal("2.5"), topic=topics[n % len(topics)], official=official[n % 4], tool="signals")
+                for n, q in enumerate(lib.read_questions(f.resource_id))])
+            lib.change(sis, f.resource_id, source="Atenea", favourite=f.meta.year == "2024-25")
+            if f.meta.year == "2024-25":
+                lib.grade(sis, f.resource_id, {q.number: Decimal(2) for q in lib.file(sis, f.resource_id).questions}, 110, False)
+
+
 def sample_files() -> list[tuple[str, bytes, str]]:
     from PySide6.QtCore import QBuffer, QIODevice, QPoint, Qt
     from PySide6.QtGui import QColor, QImage, QPainter, QPdfWriter, QPen
@@ -321,7 +362,7 @@ def main() -> int:
                 nav.openSubject("subject:senyals-i-sistemes")
             if args.route.startswith(("projects/", "reports")):
                 nav.openProject(next(p.stable_id for p in core.projects.all() if p.title.startswith("Práctica 2")))
-            nav.go(args.route)
+            nav.go("library:subject:senyals-i-sistemes" if args.route == "library/subject" else args.route)
             QTest.qWait(200)
             QThreadPool.globalInstance().waitForDone(30000)
             QTest.qWait(300)

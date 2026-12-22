@@ -75,7 +75,7 @@ PageFlick {
                     }
                 }
             }
-            AcButton { text: "Biblioteca · " + (sheet.info.docs ?? 0); onClicked: nav.go("learn/library") }
+            AcButton { text: "Biblioteca · " + (sheet.info.docs ?? 0); onClicked: nav.go("library:" + sheet.info.id) }
             AcButton { objectName: "editSubject"; text: "Editar"; onClicked: form.start(sheet.info) }
             AcButton { objectName: "newActivity"; text: "Nueva actividad"; onClicked: activity.start({}) }
             AcButton { objectName: "recordGrade"; text: "Registrar nota"; kind: "primary"; onClicked: { nav.go("learn/subject/grades"); Qt.callLater(() => pages.item.focusFirst()) } }

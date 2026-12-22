@@ -191,6 +191,9 @@ NEW_ROUTES: tuple[Route, ...] = (
     Route("projects/circuits", "projects", "Circuitos", "project_circuits", section=False),
     Route("projects/items", "projects", "Adjuntos", "project_items", section=False),
     Route("projects/edit", "projects", "Personalizar", "project_edit", section=False),
+    Route("library/saved", "library", "Favoritos", "library_saved", section=False),
+    Route("library/subject", "library", "Asignatura", "library_subject", section=False),
+    Route("library/year", "library", "Curso", "library_year", section=False),
     Route("errors", "practice", "Cuaderno de errores", "errors"),
     Route("reports", "reports", "Informes y exportación", "reports", section=False),
     Route("learn/subject/guide", "learn", "Guía docente", "guide", needs_subject=True),
@@ -227,7 +230,7 @@ RAIL: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("subjects", "Asignaturas", ("learn/subjects", "learn/subject/summary",
                                  "learn/subject/activities", "learn/subject/grades",
                                  "learn/subject/planning", "learn/subject/guide")),
-    ("library", "Biblioteca", ("learn/library", "learn/documents")),
+    ("library", "Biblioteca", ("learn/library", "library/saved", "library/subject", "library/year", "learn/documents")),
     ("practice", "Practicar", ("practice/exercises", "practice/sessions", "practice/plan",
                                "errors", "learn/mastery")),
     ("labs", "Laboratorios", ("labs", "learn/math", "learn/physics", "engineering/digital-logic",
@@ -262,6 +265,8 @@ def rail_goto() -> list[tuple[str, str]]:
     out = [("Repasar los errores de hoy", "errors")]
     for _key, label, ids in RAIL:
         for route_id in ids:
+            if route_id in ("library/subject", "library/year"):  # hay que decir cuál
+                continue
             name = rail_route(route_id).label
             out.append((f"Ir a {name}" if route_id == ids[0] else f"Ir a {label}: {name}",
                         route_id))
@@ -274,7 +279,7 @@ def rail_entry(route_id: str) -> tuple[str, str, tuple[str, ...]]:
 
 
 def rail_crumbs(route: Route, subject: str | None = None,
-                project: str | None = None) -> list[tuple[str, str | None]]:
+                project: str | None = None, shelf: str = "") -> list[tuple[str, str | None]]:
     _key, label, ids = rail_entry(route.id)
     if route.id == ids[0]:
         return [(label, None)]
@@ -283,5 +288,5 @@ def rail_crumbs(route: Route, subject: str | None = None,
         trail.append((subject or "Sin asignatura", "learn/subject/summary"))
     if route.area == "projects":
         trail.append((project or "Sin proyecto", "projects/summary"))
-    trail.append((route.label, None))
+    trail.append((shelf if shelf and route.id in ("library/subject", "library/year") else route.label, None))
     return trail

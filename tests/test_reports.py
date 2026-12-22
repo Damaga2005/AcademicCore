@@ -76,6 +76,11 @@ def test_labelled_statement():
     assert S.Reading.from_dict(json.loads(json.dumps(__import__("dataclasses").asdict(q)))) == q
 
 
+def test_a_question_that_opens_a_page_is_not_lost():
+    reading = S.read("1) Calcula la potència del senyal.\f2) Troba la convolució de x i h.")
+    assert [i.number for i in reading.items] == ["1", "2"] and reading.pages == 2
+
+
 @pytest.mark.parametrize("text", ["", "Hola. Esto es un texto sin apartados.", "10 kΩ\n3.3 V\n", "\f\f"])
 def test_text_without_items_gives_none(text):
     assert S.read(text).items == []

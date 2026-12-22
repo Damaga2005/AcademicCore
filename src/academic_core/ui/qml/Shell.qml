@@ -116,11 +116,18 @@ Rectangle {
                             text: entry.modelData.label
                             onClicked: nav.go(entry.modelData.id)
                             Keys.onReturnPressed: clicked()
-                            contentItem: AcText {
-                                text: section.text
-                                elide: Text.ElideRight
-                                color: entry.modelData.active ? Theme.ink : Theme.secondary
-                                font.weight: entry.modelData.active ? Font.DemiBold : Font.Normal
+                            contentItem: Row {
+                                spacing: 7
+                                readonly property int series: entry.modelData.series ?? -1
+                                Rectangle { id: dot; visible: parent.series >= 0; anchors.verticalCenter: parent.verticalCenter; width: 8; height: 8; radius: 4; color: Theme.series[Math.max(0, parent.series)] }
+                                AcText {
+                                    width: parent.width - (dot.visible ? 15 : 0) - (count.visible ? count.width + 7 : 0)
+                                    text: section.text
+                                    elide: Text.ElideRight
+                                    color: entry.modelData.active ? Theme.ink : Theme.secondary
+                                    font.weight: entry.modelData.active ? Font.DemiBold : Font.Normal
+                                }
+                                AcText { id: count; visible: text !== ""; anchors.verticalCenter: parent.verticalCenter; text: entry.modelData.count ?? ""; font.pixelSize: 12; color: Theme.tertiary }
                             }
                             background: Rectangle {
                                 radius: 8
@@ -216,10 +223,10 @@ Rectangle {
             width: parent.width
             AcText { id: heading; visible: !page.ownHeading; height: visible ? implicitHeight : 0; text: nav.title; font.pixelSize: 26; font.weight: Font.DemiBold }
             // pantallas ya pasadas a QML, por ruta; las demás solo tienen título
-            readonly property string screen: ({"engineering/aerospace": "Aero.qml", "labs": "Labs.qml", "learn/subjects": "Subjects.qml", "calendar": "Calendar.qml", "projects": "Projects.qml", "reports": "Reports.qml", "errors": "Errors.qml"})[nav.current]
-                                              ?? (nav.current.startsWith("learn/subject/") ? "Subject.qml" : nav.current.startsWith("projects/") ? "Project.qml" : "")
+            readonly property string screen: ({"engineering/aerospace": "Aero.qml", "labs": "Labs.qml", "learn/subjects": "Subjects.qml", "calendar": "Calendar.qml", "projects": "Projects.qml", "reports": "Reports.qml", "errors": "Errors.qml", "learn/library": "Library.qml"})[nav.current]
+                                              ?? (nav.current.startsWith("learn/subject/") ? "Subject.qml" : nav.current.startsWith("projects/") ? "Project.qml" : nav.current.startsWith("library/") ? "Library.qml" : "")
             // estas llevan el título y sus botones dentro, y se desplazan hasta el borde
-            readonly property bool ownHeading: screen.startsWith("Subject") || screen.startsWith("Project") || screen === "Calendar.qml" || screen === "Reports.qml" || screen === "Errors.qml"
+            readonly property bool ownHeading: screen.startsWith("Subject") || screen.startsWith("Project") || screen === "Calendar.qml" || screen === "Reports.qml" || screen === "Errors.qml" || screen === "Library.qml"
             readonly property bool bleeds: ownHeading || nav.current === "labs"
             AcText {
                 objectName: "pending"

@@ -12,7 +12,8 @@ from academic_core.application.projects import CLOSED
 
 from . import qml_base, routes, state_store
 from .qml_coverage import CoverageBridge
-from .qml_labs import LabsBridge
+from .qml_labs import SERIES_OF, SERIES_OTHER, LabsBridge
+from .qml_library import LibraryBridge, LibraryPictures
 from .qml_link import LinkBridge
 from .qml_maneuver import ManeuverBridge
 from .qml_calendar import CalendarBridge
@@ -42,6 +43,7 @@ class Nav(QObject):
     searchRequested = Signal()
     message = Signal(str)
     fileRequested = Signal(int, int)  # abrir un archivo del proyecto por una página
+    libraryFileRequested = Signal(str)  # abrir un archivo de la Biblioteca
 
     def __init__(self, parent: QObject | None = None, course: str = "", core=None) -> None:
         super().__init__(parent)
@@ -52,6 +54,8 @@ class Nav(QObject):
         self._term = ""
         self._project = ""
         self._project_id = ""
+        self._shelf_id = ""  # asignatura abierta en la Biblioteca
+        self._shelf_year = 0
         self._history = routes.History()
         self._history.push("home")
 
@@ -92,7 +96,7 @@ class Nav(QObject):
 
     @Property(str, notify=changed)
     def title(self) -> str:
-        return routes.rail_crumbs(self._route(), self._subject)[-1][0]
+        return routes.rail_crumbs(self._route(), self._subject, shelf=self._shelf_name())[-1][0]
 
     @Property("QVariantList", notify=changed)
     def rail(self) -> list[dict]:
@@ -107,9 +111,63 @@ class Nav(QObject):
             return []
         if key == "projects":
             return self._project_sections()
+        if key == "library":
+            return self._library_sections()
         return [{"id": i, "label": routes.rail_route(i).label, "active": i == self.current,
                  "group": routes.RAIL_GROUPS.get(i, "")}
                 for i in ids]
+
+    # -- Biblioteca ---------------------------------------------------------------------------
+    def _shelf_name(self) -> str:
+        if self.current == "library/year":
+            return f"{self._shelf_year}.º curso" if self._shelf_year else "Sin curso"
+        subject = self.core.academic.get_subject(self._shelf_id) if self.core and self.current == "library/subject" else None
+        return subject.name if subject else ""
+
+    @Property(str, notify=changed)
+    def shelfId(self) -> str:
+        return self._shelf_id
+
+    @Property(int, notify=changed)
+    def shelfYear(self) -> int:
+        return self._shelf_year
+
+    def _library_sections(self) -> list[dict]:
+        """«Todas» y «Favoritos», las que se están cursando y los cursos de la carrera."""
+        here, out = self.current, []
+
+        def add(key: str, label: str, active: bool, group: str = "", count: str = "", series: int = -1) -> None:
+            out.append({"id": key, "label": label, "active": active, "group": group, "count": count, "series": series})
+        files = self.core.library.files() if self.core else []
+        add("learn/library", "Todas", here == "learn/library", "Biblioteca")
+        add("library/saved", "Favoritos", here == "library/saved", count=str(sum(f.meta.favourite for f in files)))
+        subjects = self.core.academic.all_subjects() if self.core else []
+        opened = next((s for s in subjects if s.stable_id == self._shelf_id), None) if here == "library/subject" else None
+        mine = sorted((s for s in subjects if s.state == "cursando"), key=lambda s: s.name)
+        for n, s in enumerate(mine):
+            add(f"library:{s.stable_id}", s.name, s is opened, "" if n else "Cursando",
+                str(sum(f.subject_id == s.stable_id for f in files)), SERIES_OF.get(s.code, SERIES_OTHER))
+        for n, year in enumerate(sorted({s.course for s in subjects}, key=lambda y: y or 99)):
+            add(f"year:{year}", f"{year}.º curso" if year else "Sin curso",
+                (here == "library/year" and year == self._shelf_year)
+                or (opened is not None and opened not in mine and opened.course == year), "" if n else "Toda la carrera")
+        add("learn/documents", "Documentos", here == "learn/documents", "Escribir")
+        return out
+
+    def _open_shelf(self, key: str) -> None:
+        subject_id, _bar, resource_id = key.partition("|")
+        if self.core is None or self.core.academic.get_subject(subject_id) is None:
+            self.message.emit("Esa asignatura ya no existe")
+            return
+        changed = subject_id != self._shelf_id
+        self._shelf_id = subject_id
+        if self.current == "library/subject":
+            if changed:
+                self.changed.emit()
+        else:
+            self.go("library/subject")
+        if resource_id:
+            self.libraryFileRequested.emit(resource_id)
 
     def _project_sections(self) -> list[dict]:
         """«Todos» y los proyectos vivos, por su nombre corto."""
@@ -128,7 +186,7 @@ class Nav(QObject):
     @Property("QVariantList", notify=changed)
     def crumbs(self) -> list[dict]:
         return [{"text": text, "id": target or ""}
-                for text, target in routes.rail_crumbs(self._route(), self._subject, self._project)]
+                for text, target in routes.rail_crumbs(self._route(), self._subject, self._project, self._shelf_name())]
 
     @Property(bool, notify=changed)
     def canBack(self) -> bool:
@@ -143,6 +201,14 @@ class Nav(QObject):
         if key.startswith("project:"):
             self.openProject(key)
             return
+        if key.startswith("library:"):
+            self._open_shelf(key[len("library:"):])
+            return
+        if key.startswith("year:"):
+            self._shelf_year = int(key[len("year:"):])
+            if self.current == "library/year":
+                self.changed.emit()
+            key = "library/year"
         route = routes.rail_route(key)
         if route is None or route.id == self.current:
             return
@@ -260,6 +326,9 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     report = ReportsBridge(nav, widget)
     widget.engine().addImageProvider("report", ReportPictures(report))
     widget.rootContext().setContextProperty("report", report)
+    shelf = LibraryBridge(nav, widget)
+    widget.engine().addImageProvider("library", LibraryPictures(shelf))
+    widget.rootContext().setContextProperty("shelf", shelf)
     if nav.core is not None:
         nav.searchRequested.connect(lambda: open_search(nav, widget))
     widget.setSource(QUrl.fromLocalFile(str(qml_base.QML_DIR / "Shell.qml")))

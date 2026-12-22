@@ -195,7 +195,7 @@ PageFlick {
                             AcText { text: card.modelData.topics; font.pixelSize: 12; color: Theme.tertiary }
                         }
                         Rectangle { width: parent.width; height: 1; color: Theme.hairline }
-                        AcLink { topPadding: 10; size: 12; text: "Biblioteca · " + card.modelData.docs; Accessible.name: "Biblioteca de " + card.text + ", " + card.modelData.docs + " documentos"; onClicked: nav.go("learn/library") }
+                        AcLink { topPadding: 10; size: 12; text: "Biblioteca · " + card.modelData.docs; Accessible.name: "Biblioteca de " + card.text + ", " + card.modelData.docs + " documentos"; onClicked: nav.go("library:" + card.modelData.id) }
                     }
                 }
             }

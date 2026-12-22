@@ -4,7 +4,10 @@
 from __future__ import annotations
 
 import json
+import tempfile
 from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
@@ -17,6 +20,7 @@ from test_qml_subjects import (  # noqa: E402, F401 - fixtures
     SID, _click, _fill, _items, _named, _overflowing, _page, _top, core, screen,
 )
 
+from academic_core.domain import library as L  # noqa: E402
 from academic_core.domain import question_bank as QB  # noqa: E402
 from academic_core.ui import qml_nav, routes  # noqa: E402
 from academic_core.ui.qml_errors import FILTERS, OPEN_AT, STATES, ErrorsBridge  # noqa: E402
@@ -54,6 +58,12 @@ def _fill_book(core):
         answer_spec={"options": [LONG, LONG + "otra", "c"], "correct": [0, 1]}),))
     core.practice.import_bank(QB.dumps_bank(bank))
     _practice(core, ["question:largo:q:00001"], ({"selected": [2]},))
+    paper = Path(tempfile.mkdtemp()) / "SiS_final_gen2025.txt"
+    paper.write_text("Final")
+    core.library.take(core.library.propose([paper], SID))
+    f = core.library.files(SID)[0]
+    core.library.set_questions(SID, f.resource_id, [L.Question("1", LONG, Decimal(5), official="32 W")])
+    core.library.answer(SID, f.resource_id, "1", "16 W")
 
 
 def _rows(book):
@@ -78,7 +88,7 @@ def test_everything_the_bridge_says_comes_from_the_engine(book, core):
         d, m = book.detail, by_key[row["key"]]
         assert (d["given"], d["type"], d["reason"], d["concept"]) == (m.given, m.type, m.reason, m.concept)
         assert d["correct"] == (m.correct or "El banco no la trae escrita") and d["correctFrom"] == m.correct_from
-        assert d["reasonText"] and routes.rail_route(d["route"]).id == d["route"]
+        assert d["reasonText"] and (routes.rail_route(d["route"]) or d["route"].startswith(f"library:{SID}|"))
     assert sum(r["count"] for r in book.byType) == sum(r["count"] for r in book.byConcept) == len(found)
     assert {m.origin for m in found} == set(OPEN_AT)
 
@@ -208,7 +218,7 @@ def test_nothing_overflows(screen, core, width, theme):
     _fill_book(core)
     widget, _nav = screen("errors", width, **theme)
     rows = len([i for i in _items(_page(widget)) if i.objectName() == "errorRow"])
-    assert rows == 14
+    assert rows == 15
     for n in range(rows):
         row = [i for i in _items(_page(widget)) if i.objectName() == "errorRow"][n]
         row.clicked.emit()

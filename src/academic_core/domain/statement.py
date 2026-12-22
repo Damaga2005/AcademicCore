@@ -139,7 +139,8 @@ def _tidy(text: str) -> str:
 
 def read(text: str) -> Reading:
     """``text``: el del enunciado, con las páginas separadas por salto de página (``\\f``)."""
-    raw = text[:MAX_TEXT].replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    # la página nueva empieza línea: si no, su primer apartado se pegaría al último de la anterior
+    raw = re.sub(r"(?<!\n)\f", "\n\f", text[:MAX_TEXT].replace("\r\n", "\n").replace("\r", "\n")).split("\n")
     pages, page = [], 1
     for n, line in enumerate(raw):
         page += line.count("\f") if n else 0

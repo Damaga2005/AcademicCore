@@ -258,7 +258,7 @@ Column {
                             padding: 8
                             text: modelData.name
                             Accessible.name: modelData.name + ", " + modelData.note
-                            onClicked: modelData.url === "" ? nav.go("learn/library") : sheet.openLink(modelData.url)
+                            onClicked: modelData.url === "" ? nav.go("library:" + sheet.info.id) : sheet.openLink(modelData.url)
                             Keys.onReturnPressed: clicked()
                             Keys.onDeletePressed: if (modelData.id !== "") unlink.ask(modelData)
                             HoverHandler { cursorShape: Qt.PointingHandCursor }

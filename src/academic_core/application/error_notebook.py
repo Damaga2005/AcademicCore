@@ -30,12 +30,13 @@ from academic_core.domain.digital import conceptos as digital_concepts
 from academic_core.domain.entities import DomainError
 from academic_core.errors import AcademicCoreError, ConfigurationError
 
-PRACTICE, CIRCUITS, DIGITAL, AERO = "practice", "circuits", "digital", "aero"
-ORIGINS = {PRACTICE: "Examen de prueba", CIRCUITS: "Ejercicio de circuitos", DIGITAL: "Ejercicio digital",
+PRACTICE, LIBRARY, CIRCUITS, DIGITAL, AERO = "practice", "library", "circuits", "digital", "aero"
+ORIGINS = {PRACTICE: "Examen de prueba", LIBRARY: "Examen de la Biblioteca", CIRCUITS: "Ejercicio de circuitos", DIGITAL: "Ejercicio digital",
            AERO: "Ejercicio aeroespacial"}
 LAB_SUBJECTS = {CIRCUITS: ("subject:circuits", "Circuitos"), DIGITAL: ("subject:digital", "Diseño digital"),
                 AERO: ("subject:aerospace", "Aeroespacial")}
 BANK, ENGINE, GIVEN_KEY = "clave del banco", "motor de la app", "clave del ejercicio"
+OFFICIAL, MATE = "solución oficial", "solución de un compañero"
 NO_CONCEPT = "Sin concepto"
 
 REASONS = {
@@ -136,16 +137,17 @@ def _decimal(text) -> Decimal | None:
 
 
 class ErrorNotebookService:
-    def __init__(self, repo, *, circuits, digital, aero, academic, personal, projects=None, rule: N.Rule = N.Rule()):
+    def __init__(self, repo, *, circuits, digital, aero, academic, personal, projects=None, library=None, rule: N.Rule = N.Rule()):
         self.repo, self.circuits, self.digital, self.aero = repo, circuits, digital, aero
         self.academic, self.personal, self.projects = academic, personal, projects
+        self.library = library
         self.rule = rule
 
     # -- lectura ----------------------------------------------------------------------------
     def all(self) -> list[Mistake]:
         """El fallo más reciente antes."""
         self._again = self.repo.tries()
-        found = [*self._practice(), *self._circuits(), *self._digital(), *self._aero()]
+        found = [*self._practice(), *self._library(), *self._circuits(), *self._digital(), *self._aero()]
         return sorted(found, key=lambda m: -m.day.toordinal())
 
     def without_answer(self) -> int:
@@ -206,6 +208,33 @@ class ErrorNotebookService:
         def accepts(value: Decimal) -> bool:
             return correct_answer(question, {"value": str(value)}).is_correct is True
         return N.relation(given, expected, accepts, counts=not spec.get("unit"))
+
+    # Exámenes de la Biblioteca con solución numérica
+    def _library(self) -> list[Mistake]:
+        groups: dict[tuple[str, str], list[dict]] = {}
+        for row in self.library.answers() if self.library is not None else ():
+            groups.setdefault((row["resource_id"], row["number"]), []).append(row)
+        if not groups:
+            return []
+        subjects = {s.stable_id: s.name for s in self.academic.all_subjects()}
+        topics: dict[str, dict[str, str]] = {}
+        out = []
+        for (resource, number), rows in groups.items():
+            wrong = [r for r in rows if not r["correct"]]
+            if not wrong:
+                continue
+            row, key = wrong[-1], f"{LIBRARY}|{resource}|{number}"
+            source = json.loads(row["source"]) | {"subject_id": row["subject_id"], "resource_id": resource}
+            raw, answer, sid = json.loads(source["canonical_json"]), json.loads(row["answer"]), row["subject_id"]
+            if sid not in topics:
+                topics[sid] = {t.stable_id: t.title for t in self.academic.topics_of(sid)}
+            kind, why = self._practice_type({**source, "reason": row["reason"], "qtype": "numeric"}, raw, answer)
+            out.append(Mistake(
+                key, LIBRARY, f"{source['exam']} · apartado {number}", sid, subjects.get(sid, sid.rpartition(":")[2]),
+                topics[sid].get(source["topic"], NO_CONCEPT), raw["statement"], _answer_text(raw, answer), _right_text(raw)[0],
+                OFFICIAL if source["by"] == "oficial" else MATE, row["reason"], kind, why, _day(row["at"]),
+                self._review(key, ((r["at"], bool(r["correct"])) for r in rows)), _practice_redo(raw), source=source))
+        return out
 
     # Circuitos
     def _circuits(self) -> list[Mistake]:
@@ -329,7 +358,7 @@ class ErrorNotebookService:
         """Corrige con el corrector de donde salió la pregunta y lo apunta. ``answer``: casilla → texto o
         ``{"selected": [n…]}``."""
         try:
-            ok, why = {PRACTICE: self._check_practice, CIRCUITS: self._check_circuit, DIGITAL: self._check_digital,
+            ok, why = {PRACTICE: self._check_practice, LIBRARY: self._check_practice, CIRCUITS: self._check_circuit, DIGITAL: self._check_digital,
                        AERO: self._check_aero}[m.origin](m, answer)
         except (AcademicCoreError, DomainError, UnitError) as exc:
             return Checked(None, f"No se ha podido corregir: {exc}")
