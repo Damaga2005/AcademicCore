@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Motores Físicos Generales para Física Relativista, Cuántica, Nuclear y de Partículas.
 
-Implementa los motores universales y parametrizables:
+Implementa los motores parametrizables:
 1. `calculadora_fisica_relativista_especial`:
    - Factor de Lorentz: gamma = 1 / sqrt(1 - (v/c)^2).
    - Dilatación del tiempo propio: Delta_t = gamma * Delta_t0.
@@ -57,7 +57,7 @@ BOHR_RADIUS_A0 = 5.29177210903e-11 # m
 
 
 def calculadora_fisica_relativista_especial(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Motor físico universal para cinemática y dinámica de la Relatividad Especial de Einstein."""
+    """Motor para cinemática y dinámica de la Relatividad Especial de Einstein."""
     m0 = num(entrada, "masa_en_reposo_kg", "m0")
 
     if m0 < 0:
@@ -84,6 +84,8 @@ def calculadora_fisica_relativista_especial(entrada: dict[str, Any], traza: Trac
         E0 = m0 * (C_LIGHT**2)
         if E0 <= 0:
             raise error("BAD_INPUT", "con energía cinética hace falta una masa en reposo positiva")
+        if Ek_in < 0:
+            raise error("BAD_INPUT", "la energía cinética no puede ser negativa")
         gamma_in = 1.0 + (Ek_in / E0)
         beta = math.sqrt(1.0 - (1.0 / (gamma_in**2)))
         v = beta * C_LIGHT
@@ -115,7 +117,7 @@ def calculadora_fisica_relativista_especial(entrada: dict[str, Any], traza: Trac
     # E_cinetica = (gamma - 1) * m0 * c^2
     E0_J = m0 * (C_LIGHT**2)
     E_total_J = gamma * E0_J
-    E_cinetica_J = (gamma - 1.0) * E0_J
+    E_cinetica_J = E0_J * (gamma * beta) ** 2 / (gamma + 1.0)  # = (gamma-1)E0 sin cancelación a baja velocidad
 
     E0_eV = E0_J / Q_E
     E0_MeV = E0_eV / 1.0e6
@@ -214,7 +216,7 @@ PROCESOS_PARTICULAS = {
 
 
 def calculadora_fisica_nuclear_i_particules(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Motor físico universal para física cuántica (Bohr/De Broglie), física nuclear y partículas fundamentales."""
+    """Motor para física cuántica (Bohr/De Broglie), física nuclear y partículas fundamentales."""
     modo = str(req(entrada, "modo")).lower()
     if modo not in MODOS_NUCLEAR:
         raise error("BAD_INPUT", f"modo no soportado: {modo}")
@@ -257,7 +259,7 @@ def calculadora_fisica_nuclear_i_particules(entrada: dict[str, Any], traza: Trac
             if "particula_V_acelerador" in entrada:
                 V_acel = float(entrada["particula_V_acelerador"])
                 q_p = num(entrada, "particula_q_C")
-                p_p = math.sqrt(2.0 * m_p * q_p * V_acel)
+                p_p = math.sqrt(2.0 * m_p * abs(q_p * V_acel))  # módulo: el electrón tiene q < 0
             else:
                 v_p = float(entrada["particula_v_m_s"])
                 p_p = m_p * v_p
@@ -510,17 +512,19 @@ def calculadora_fisica_nuclear_i_particules(entrada: dict[str, Any], traza: Trac
 
     if "periodo_semidesintegracion_s" in entrada or "T_half_s" in entrada:
         T_half = num(entrada, "periodo_semidesintegracion_s", "T_half_s")
-        const_lambda = math.log(2.0) / T_half
+        const_lambda = math.log(2.0) / T_half if T_half > 0 else 0.0
     elif "periodo_anos" in entrada or "T_half_anos" in entrada:
         T_anos = num(entrada, "periodo_anos", "T_half_anos")  # C-14
         T_half = T_anos * 365.25 * 86400.0
-        const_lambda = math.log(2.0) / T_half
+        const_lambda = math.log(2.0) / T_half if T_half > 0 else 0.0
     elif "constante_desintegracion_s1" in entrada or "lambda_s1" in entrada:
         const_lambda = num(entrada, "constante_desintegracion_s1", "lambda_s1")
         T_half = math.log(2.0) / const_lambda if const_lambda > 0 else float("inf")
     else:
         raise falta("periodo_semidesintegracion_s", "periodo_anos", "constante_desintegracion_s1")
 
+    if const_lambda <= 0 or T_half <= 0:
+        raise error("BAD_INPUT", "el periodo (o la constante) de desintegración debe ser positivo")
     vida_media_tau = 1.0 / const_lambda if const_lambda > 0 else float("inf")
 
     N0 = num(entrada, "N0_nucleos_iniciales", "N0_nucleos", "N0")

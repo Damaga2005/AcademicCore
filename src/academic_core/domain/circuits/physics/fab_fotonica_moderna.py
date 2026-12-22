@@ -213,8 +213,8 @@ def colision_relativista_conservacion(entrada: dict[str, Any], traza: Trace) -> 
     v2_f = desde_cm(-u2_cm)
     e1f, p1f = energia_momento(m1, v1_f)
     e2f, p2f = energia_momento(m2, v2_f)
-    res_e = abs((e1f + e2f) - e_tot) / max(1.0, abs(e_tot))
-    res_p = abs((p1f + p2f) - p_tot) / max(1.0, abs(p_tot))
+    res_e = abs((e1f + e2f) - e_tot) / e_tot
+    res_p = abs((p1f + p2f) - p_tot) * c_luz / e_tot  # p·c frente a la energía total (p_tot puede ser 0)
     verificado = res_e <= 1e-12 and res_p <= 1e-12
     traza.add(
         kind="metodo", rule="relatividad.colision_elastica_1d_cm",

@@ -380,7 +380,7 @@ def test_singularidad_punto_y_esfera():
     assert r.valores["campo_a_radio_menos_1_decada_V_m"] == pytest.approx(100 * ke * 1e-6 / 0.01, rel=1e-12)
     assert r.valores["factor_escala_campo_decada"] == 100.0
     r_int = _c({"tipo": "esfera", "carga_total_C": 1e-6, "radio_esfera_m": 0.1, "radio_campo_m": 0.05})
-    assert r_int.ok and r_int.sello.verdict == VERIFIED
+    assert r_int.ok and r_int.sello.verdict == "solo_numerico"
     assert r_int.valores["campo_electrico_V_m"] == 0.0
     assert r_int.valores["potencial_V"] == pytest.approx(ke * 1e-6 / 0.1, rel=1e-12)
     r_ext = _c({"tipo": "esfera", "carga_total_C": 1e-6, "radio_esfera_m": 0.1, "radio_campo_m": 0.2})

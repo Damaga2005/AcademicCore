@@ -9,7 +9,7 @@ from typing import Any
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED, Seal
 from academic_core.domain.circuits.physics.constantes import valor as _cte
-from academic_core.domain.circuits.physics.contrato import error, num, req
+from academic_core.domain.circuits.physics.contrato import error, num, req, veredicto_con_redondeo
 
 
 def niveles_moleculares_rotovibracionales(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -770,7 +770,8 @@ def niveles_moleculares_dunham_completo(entrada: dict[str, Any], traza: Trace) -
     lam = hpl * c_luz / delta_e if delta_e > 0 else float("inf")
     n_onda_cm = 1.0 / (lam * 100.0) if lam > 0 else 0.0
     n_onda_directo = delta_e / (hpl * c_luz * 100.0)
-    verificado = verificado and math.isclose(n_onda_cm, n_onda_directo, rel_tol=1e-12)
+    # con transición no absorbente (delta_e <= 0) no hay número de onda que comparar
+    verificado = verificado and (delta_e <= 0 or math.isclose(n_onda_cm, n_onda_directo, rel_tol=1e-12))
     traza.add(
         kind="metodo", rule="atomicos.rotovibracional_dunham_completo",
         label=f"Rotovibracional Dunham completo rama {rama}",
@@ -789,7 +790,7 @@ def niveles_moleculares_dunham_completo(entrada: dict[str, Any], traza: Trace) -
             "lambda_m": "m", "numero_onda_cm1": "1/cm",
             "J_final": "1", "rama": "1",
         },
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "suma_por_grados_vibracionales", f"deltaE={delta_e:.6g}, suma={suma_terminos:.6g}"),
+        "sello": Seal(VERIFIED if verificado else veredicto_con_redondeo(delta_e, suma_terminos, max(abs(energia(v_ini + 1, j_fin)), abs(energia(v_ini, j_ini)))), "suma_por_grados_vibracionales", f"deltaE={delta_e:.6g}, suma={suma_terminos:.6g}"),
         "hipotesis": (
             ("coeficientes_Ylj_suministrados", "cumplida"),
             ("suma_dunham_completa_sin_truncamiento", "cumplida"),

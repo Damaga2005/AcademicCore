@@ -80,7 +80,7 @@ def leyes_newton(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
         # Segundo camino: equilibrio dinámico de d'Alembert Sum(F) - m*a = 0
         inercia = (m * a_calc[0], m * a_calc[1], m * a_calc[2])
         res_dalembert = math.hypot(fx - inercia[0], fy - inercia[1], fz - inercia[2])
-        sello = Seal(VERIFIED if res_dalembert < 1e-9 else DISCREPANT, "equilibrio_dinamico_dalembert", f"res={res_dalembert:.2e}")
+        sello = Seal(VERIFIED if res_dalembert <= 1e-9 * max(1.0, math.hypot(fx, fy, fz)) else DISCREPANT, "equilibrio_dinamico_dalembert", f"res={res_dalembert:.2e}")
 
         return {
             "valores": {
@@ -159,8 +159,10 @@ def gravedad_efectiva(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     r_t = num(entrada, "R_T")
     m = num(entrada, "m")
 
-    if h < -r_t:
-        raise error("BAD_HEIGHT", "La altura no puede ser inferior a -R_T")
+    if r_t <= 0:
+        raise error("BAD_INPUT", "El radio R_T debe ser positivo")
+    if h < 0:
+        raise error("BAD_HEIGHT", "La altura es sobre la superficie (h >= 0): bajo tierra la ley 1/r² no vale")
 
     # Valor exacto por ley de gravitación
     g_exacto = g0 * (r_t / (r_t + h)) ** 2
@@ -261,7 +263,7 @@ def cuna_sin_rozamiento(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
 
     disc_a = abs(a_req - a_camino2)
     disc_N = abs(N - N_camino2)
-    sello = Seal(VERIFIED if (disc_a < 1e-9 and disc_N < 1e-9) else DISCREPANT, "marco_no_inercial_fuerza_ficticia", f"err_a={disc_a:.2e}, err_N={disc_N:.2e}")
+    sello = Seal(VERIFIED if (disc_a <= 1e-9 * max(1.0, abs(a_req)) and disc_N <= 1e-9 * max(1.0, abs(N))) else DISCREPANT, "marco_no_inercial_fuerza_ficticia", f"err_a={disc_a:.2e}, err_N={disc_N:.2e}")
 
     return {
         "valores": {
@@ -333,7 +335,7 @@ def friccion_viscosa_1d(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
     delta_ek = 0.5 * m * (v_t ** 2) - 0.5 * m * (v0 ** 2)
     disc_energia = abs(w_viscoso - delta_ek)
 
-    sello = Seal(VERIFIED if disc_energia < 1e-9 else DISCREPANT, "teorema_trabajo_energia_cinetica", f"|W_viscoso - Delta_Ek|={disc_energia:.2e}")
+    sello = Seal(VERIFIED if disc_energia <= 1e-9 * max(1.0, abs(delta_ek)) else DISCREPANT, "teorema_trabajo_energia_cinetica", f"|W_viscoso - Delta_Ek|={disc_energia:.2e}")
 
     return {
         "valores": {
@@ -372,13 +374,15 @@ def impulso_y_momento_lineal(entrada: dict[str, Any], traza: Trace) -> dict[str,
     v_i = tuple(float(x) for x in req(entrada, "v_inicial"))
     v_f = tuple(float(x) for x in req(entrada, "v_final"))
     delta_t = num(entrada, "delta_t")
+    if delta_t <= 0:
+        raise error("BAD_INPUT", "El tiempo de interacción delta_t debe ser positivo")
 
     p_i = (m * v_i[0], m * v_i[1], m * v_i[2])
     p_f = (m * v_f[0], m * v_f[1], m * v_f[2])
 
     delta_p = (p_f[0] - p_i[0], p_f[1] - p_i[1], p_f[2] - p_i[2])
     impulso = delta_p
-    f_media = (delta_p[0] / delta_t, delta_p[1] / delta_t, delta_p[2] / delta_t) if delta_t > 0 else (0.0, 0.0, 0.0)
+    f_media = (delta_p[0] / delta_t, delta_p[1] / delta_t, delta_p[2] / delta_t) 
 
     traza.add(
         kind="metodo",
@@ -395,14 +399,14 @@ def impulso_y_momento_lineal(entrada: dict[str, Any], traza: Trace) -> dict[str,
             LF.ec_vector(r"\vec{F}_{m}", r"\frac{\vec{I}}{\Delta t}",
                          [rf"\frac{{«I{c}»}}{{«dt»}}" for c in "xyz"],
                          LF.componentes("I", "I", impulso) | {"dt": (r"\Delta t", delta_t)},
-                         f_media, "N") if delta_t > 0 else "",
+                         f_media, "N"),
         ),
     )
 
     # Segundo camino: F_media * delta_t == m * (v_f - v_i)
     rec_delta_p = (f_media[0] * delta_t, f_media[1] * delta_t, f_media[2] * delta_t)
     disc = math.hypot(rec_delta_p[0] - delta_p[0], rec_delta_p[1] - delta_p[1], rec_delta_p[2] - delta_p[2])
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "definicion_fuerza_media_temporal", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-9 * max(1.0, math.hypot(*delta_p)) else DISCREPANT, "definicion_fuerza_media_temporal", f"error={disc:.2e}")
 
     return {
         "valores": {
@@ -433,7 +437,7 @@ def _latex_peralte(cilindro: bool, g, R, mu, th, v_opt, v_min, v_max) -> str:
     val = {"g": ("g", g), "R": ("R", R), "mu": (r"\mu_{e}", mu), "th": (r"\theta", th, "°")}
     if cilindro:
         return LF.ec(r"v_{\min}", r"\sqrt{\frac{«g»·«R»}{«mu»}}", val, v_min, "m/s")
-    lineas = [LF.ec(r"v_{\mathrm{ópt}}", r"\sqrt{«g»·«R»·\tan «th»}", val, v_opt, "m/s")]
+    lineas = [LF.ec(r"v_{\mathrm{opt}}", r"\sqrt{«g»·«R»·\tan «th»}", val, v_opt, "m/s")]
     if math.isfinite(v_max):
         lineas.append(LF.ec(r"v_{\max}", r"\sqrt{«g»·«R»·\frac{\tan «th» + «mu»}{1 - «mu»·\tan «th»}}",
                             val, v_max, "m/s"))
@@ -489,6 +493,8 @@ def curva_peraltada_rozamiento(entrada: dict[str, Any], traza: Trace) -> dict[st
             theta_grados = math.degrees(theta_rad)
         else:
             raise falta("theta_grados", "theta_rad")
+        if not 0.0 <= theta_rad < math.pi / 2.0:
+            raise error("BAD_ANGLE", "El peralte debe estar en [0°, 90°); el muro vertical es cilindro_vertical")
 
         tan_th = math.tan(theta_rad)
 
@@ -533,7 +539,7 @@ def curva_peraltada_rozamiento(entrada: dict[str, Any], traza: Trace) -> dict[st
     else:
         disc = abs(mu_e * (v_min ** 2 / R) - g)
 
-    sello = Seal(VERIFIED if disc < 1e-8 else DISCREPANT, "equilibrio_centripeto_vs_dalembert", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-8 * max(1.0, g if es_cilindro_vertical else v_optima ** 2) else DISCREPANT, "equilibrio_centripeto_vs_dalembert", f"error={disc:.2e}")
 
     return {
         "valores": {
@@ -599,6 +605,8 @@ def escalera_apoyada_estatica(entrada: dict[str, Any], traza: Trace) -> dict[str
 
     if L <= 0 or M <= 0 or not (0 < alpha_deg < 90) or g <= 0:
         raise error("BAD_INPUT", "L > 0, M > 0, 0 < alpha < 90 y g > 0 requeridos")
+    if Mp < 0 or mu < 0 or not 0 <= Lp <= L:
+        raise error("BAD_INPUT", "M_persona >= 0, mu >= 0 y 0 <= L_persona <= L requeridos")
 
     alpha_rad = math.radians(alpha_deg)
     tan_alpha = math.tan(alpha_rad)
@@ -645,7 +653,7 @@ def escalera_apoyada_estatica(entrada: dict[str, Any], traza: Trace) -> dict[str
         - Mp * g * (L - Lp) * math.cos(alpha_rad)
     )
     disc = abs(momento_superior)
-    sello = Seal(VERIFIED if disc < 1e-8 else DISCREPANT, "equilibrio_momentos_dos_puntos", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-8 * max(1.0, N1 * L) else DISCREPANT, "equilibrio_momentos_dos_puntos", f"error={disc:.2e}")
 
     valores: dict[str, Any] = {
         "normal_suelo_N1": N1,
@@ -711,20 +719,22 @@ def masa_variable_general(entrada: dict[str, Any], traza: Trace) -> dict[str, An
         i = min(max(bisect.bisect_right(tiempos, t) - 1, 0), len(tiempos) - 2)
         f = (t - tiempos[i]) / (tiempos[i + 1] - tiempos[i])
         return valores[i] + f * (valores[i + 1] - valores[i])
-    def _rhs(t: float) -> float:
-        i = min(max(bisect.bisect_right(tiempos, t) - 1, 0), len(tiempos) - 2)
+    def _rhs(t: float, i: int) -> float:
+        # el caudal es el del tramo que se integra: en la frontera salta y no se toma del siguiente
         dm_dt = (masas[i + 1] - masas[i]) / (tiempos[i + 1] - tiempos[i])
         return _interp(t, fuerzas) / _interp(t, masas) - u_escape * dm_dt / _interp(t, masas)
     velocidad = v0
     for i in range(len(tiempos) - 1):
-        sub = 20
-        paso = (tiempos[i + 1] - tiempos[i]) / sub
+        base = (tiempos[i + 1] - tiempos[i]) / 20
+        dm_dt = abs(masas[i + 1] - masas[i]) / (tiempos[i + 1] - tiempos[i])
         t_act = tiempos[i]
-        for _paso_i in range(sub):
-            k1 = _rhs(t_act)
-            k2 = _rhs(t_act + paso / 2.0)
-            k3 = _rhs(t_act + paso / 2.0)
-            k4 = _rhs(t_act + paso)
+        while tiempos[i + 1] - t_act > 1e-12 * abs(base):
+            # el paso se acorta para que la masa no cambie más de un 1 % por paso
+            paso = min(base, tiempos[i + 1] - t_act, 0.01 * _interp(t_act, masas) / dm_dt if dm_dt else base)
+            k1 = _rhs(t_act, i)
+            k2 = _rhs(t_act + paso / 2.0, i)
+            k3 = _rhs(t_act + paso / 2.0, i)
+            k4 = _rhs(t_act + paso, i)
             velocidad += paso * (k1 + 2.0 * k2 + 2.0 * k3 + k4) / 6.0
             t_act += paso
     dv_gas = u_escape * math.log(masas[0] / masas[-1]) if masas[-1] > 0 else 0.0

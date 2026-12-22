@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
-"""Muestras canónicas para la auditoría y certificación de PHYSICS_LAB."""
+"""Muestras canónicas para la auditoría de PHYSICS_LAB: comprueban que cada operación se ejecuta, no
+que su resultado sea correcto."""
 
 from __future__ import annotations
 
@@ -938,6 +939,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "theta1_deg": 45.0,
         "theta2_deg": 150.0,
         "delta_T_s": 360e-9,
+        "c_m_s": 3.0e8,
     },
 
     # Part 23: Análisis Espectral de Ondas Planas y Régimen Continuo CW (ETSETB - UPC Tema 2)
@@ -977,11 +979,17 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "c": 300000000.0,
         "frecuencia": 600.0e6,
         "potencia_media": 6.0e-3,
+        "campo_fijo": [[2 * math.sqrt(3), -math.sqrt(3)], [2, 4], [0, 1]],
+        "campo_por_a": [[0, 0], [0, 0], [-1, 0]],
+        "direccion_fija": [0, 0, math.sqrt(3)],
+        "direccion_por_c": [1, 0, 0],
     },
     "ona_plana_medi_permetivitat_i_potencia_ajustada": {
         "c": 300000000.0,
         "epsilon_r": 4.0,
         "k_y": 3.0 * math.pi,
+        "campo": [[1, 1], [0, 0], [-1, 1]],
+        "potencia_sobre_eta": 0.5,
     },
     "ona_plana_triada_ortogonal_camp_i_propagacio": {
         "c": 300000000.0,
@@ -1012,6 +1020,11 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "frecuencia": 300.0e6,
         "E0": 30.0 * math.pi,
         "potencia_media": 60.0 * math.pi,
+        "campo_por_A": [[1, 0], [0, 0], [0, 0]],
+        "campo_fijo": [[0, 0], [0, math.sqrt(3)], [0, -1]],
+        "direccion_propagacion": [0, 1, math.sqrt(3)],
+        "contorno_posicion_m": [5, 0, 0],
+        "contorno_omega_t_rad": math.pi,
     },
     "difraccio_obertura_i_criteri_ona_plana": {
         "c": 300000000.0,

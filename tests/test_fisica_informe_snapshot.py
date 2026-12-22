@@ -17,14 +17,14 @@ from academic_core.domain.circuits.physics.graficas import (
 )
 from academic_core.ui import physics_lab as PL
 
-# Golden masters de datos (fijados el 2026-12-11): si cambian, revisar
+# Golden masters de datos (fijados el 2026-12-22 al pasar la huella a 12 cifras): si cambian, revisar
 # si el cambio en la grafica es intencionado. No prueban correccion
 # fisica (eso es la matriz de validacion externa).
 HUELLAS_DORADAS = {
     "oscilador_armonico_simple":
-        "8f95cb5cff021a0ab79cdf972c12c1998bbad93c1702f9340725ce87bf07f016",
+        "6ecdef4351c5d4b986686e3eecaf80358eebc9ee149011d42b5e18c37b019d9a",
     "regresion_experimental":
-        "d70be896f82ddc65e6354d806940bc08fc8d3dd3038b50e0694a07735b0d3db6",
+        "f75ef1c471f5c1b4fb11f3f8f3d35e707b713f3e1406086f11e2ac7a0a66a23b",
 }
 
 
@@ -42,6 +42,20 @@ def test_snapshots_dorados_de_graficas_canonicas():
         r = calcular({"operacion": op, "entrada": dict(muestras.MUESTRAS[op])})
         assert r.ok and r.grafica is not None
         assert huella_grafica(r.grafica) == esperada, op
+
+
+def test_huella_ignora_el_ultimo_bit_y_no_un_cambio_real():
+    import math
+
+    def huella(ys):
+        return huella_grafica(grafica_xy([serie_xy("s", [0.0, 1.0, 2.0], ys)], "x", "y", "d"))
+
+    base = [0.1, 6.1e-18, -0.1]
+    otra_libm = [math.nextafter(0.1, 1.0), -6.1e-18, math.nextafter(-0.1, 0.0)]
+    assert huella(base) == huella(otra_libm)
+    assert huella(base) != huella([0.1, 1e-9, -0.1])
+    assert huella(base) != huella([0.1 * (1 + 1e-9), 6.1e-18, -0.1])
+    assert huella(base) != huella(base[:2])
 
 
 def test_informe_texto_completo():

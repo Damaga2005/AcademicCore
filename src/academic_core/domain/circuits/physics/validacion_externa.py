@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from academic_core.domain.circuits.physics.calculadoras import calcular
+from academic_core.domain.circuits.physics.validacion_openstax import EJEMPLOS, SIN_RESOLVER
 
 
 @dataclass(frozen=True)
@@ -398,7 +399,7 @@ CASOS_VALIDACION: tuple[CasoValidacion, ...] = (
     CasoValidacion(
         id="V41", fuente="UPC Reevaluación EAFO Junio 2024 P1 (láser 680 nm 45°, rho_perp=-0.71)",
         tipo="oficial", operacion="calculadora_incidencia_oblicua_i_conductors",
-        entrada={"frecuencia_hz": 441176470.5882353, "n1": 1.0, "n2": 4.23,
+        entrada={"frecuencia_hz": 441176470588235.3, "n1": 1.0, "n2": 4.23,
                  "angulo_incidencia_deg": 45.0, "alpha_i_deg": 0.0, "c": 300000000.0,
                  "tipo_medio_2": "dielectrico", "potencia_incidente_W_m2": 1.0},
         cantidad="rho_TE.modulo", esperado=0.71, unidad="1",
@@ -451,7 +452,21 @@ CASOS_VALIDACION: tuple[CasoValidacion, ...] = (
 
 # Casos conocidos que el motor NO resuelve directamente desde el enunciado.
 # Se cuentan aparte y nunca como resueltos (regla 11).
-CASOS_NO_SOPORTADOS: tuple[dict[str, str], ...] = ()
+CASOS_NO_SOPORTADOS: tuple[dict[str, str], ...] = tuple(
+    {"id": f"OpenStax {ejemplo}", "motivo": f"SIN SOPORTE: {motivo}"} for ejemplo, motivo in SIN_RESOLVER)
+
+
+def _casos_openstax() -> tuple[CasoValidacion, ...]:
+    return tuple(
+        CasoValidacion(
+            id=f"{ident}-{i}", fuente=f"OpenStax University Physics, ejemplo {ejemplo}", tipo="oficial",
+            operacion=op, entrada=entrada, cantidad=cantidad, esperado=esperado, unidad=unidad,
+            tol_rel=tol, tol_abs=0.0, nota_tolerancia="redondeo de la respuesta impresa")
+        for ident, ejemplo, op, entrada, _relleno, respuestas, tol in EJEMPLOS
+        for i, (cantidad, esperado, unidad) in enumerate(respuestas, 1))
+
+
+CASOS_VALIDACION += _casos_openstax()
 
 
 def ejecutar_validacion_externa() -> dict[str, Any]:

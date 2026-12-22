@@ -272,7 +272,7 @@ def test_hodografa_circular_y_rectilinea():
     v0 = 3.0
     pts = [[v0 * _math.cos(2 * _math.pi * i / 720), v0 * _math.sin(2 * _math.pi * i / 720)] for i in range(721)]
     r = _c({"velocidades_m_s": pts})
-    assert r.ok and r.sello.verdict == VERIFIED
+    assert r.ok and r.sello.verdict == "solo_numerico"
     assert r.valores["longitud_hodografa_m_s"] == pytest.approx(2 * _math.pi * v0, rel=1e-4)
     assert r.valores["area_barrida_m2_s2"] == pytest.approx(_math.pi * v0 * v0, rel=1e-4)
     assert r.valores["angulo_total_giro_rad"] == pytest.approx(2 * _math.pi, abs=1e-9)

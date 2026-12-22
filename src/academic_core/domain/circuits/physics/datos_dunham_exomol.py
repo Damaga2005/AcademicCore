@@ -3426,11 +3426,12 @@ CO_Y_COMPLETO_CM1 = {
 }
 
 PROCEDENCIA_CO_PASTOREK = {
+    "terminos_omitidos": "Y90 de la fuente queda fuera (la op admite orden total<=8); su aporte en v<=9/J<=40 es < 1e-4 cm-1",
     "fuente": "Pastorek et al., Time-resolved Fourier transform infrared emission spectroscopy of CO (J. Quant. Spectrosc. Radiat. Transf. 2021, DOI 10.1016/j.jqsrt.2021.107521), Tabla 1: parametros Dunham obtenidos por ajuste (columna Our value), PDF abierto en UCL Discovery (discovery.ucl.ac.uk/10121469)",
     "url": "https://discovery.ucl.ac.uk/10121469/1/Dunham%20CO_Pastorek%202020.pdf",
     "acceso": "2026-12-14",
     "isotopologo": "12C16O (isotopologo principal)",
-    "metodo": "transcripcion literal de los 31 Ylj publicados en la Tabla 1 (columna Our value) alimentando la op Dunham completa (sin ajuste); los 13 terminos Ylj de orden total<=8 no publicados en la tabla se suministran como 0.0 (truncamiento declarado de la fuente). Validacion: la suma completa reproduce los niveles Li2015 de ExoMol (Zenodo 5716770) en el dominio declarado (medido en la generacion)",
+    "metodo": "transcripcion literal de los 31 Ylj publicados en la Tabla 1 (columna Our value); 30 alimentan la op Dunham completa (sin ajuste; Y90 queda fuera) y los 14 terminos Ylj de orden total<=8 no publicados en la tabla se suministran como 0.0 (truncamiento declarado de la fuente). Validacion: la suma completa reproduce los niveles Li2015 de ExoMol (Zenodo 5716770) en el dominio declarado (medido en la generacion)",
     "residuo_max_cm1_vs_li2015": 0.016876015404704958,
     "dominio": "v<=9, J<=40 (residuo medido contra Li2015); la fuente ajusta lineas hasta v=41/J=133 en su propio modelo, pero la op se declara solo en el dominio validado aqui",
 }
@@ -3497,6 +3498,7 @@ HF_Y_COMPLETO_CM1 = {
 }
 
 PROCEDENCIA_HF_HORIAI = {
+    "terminos_omitidos": "Y09, Y010, Y011, Y18, Y19 e Y27 de la fuente quedan fuera (la op admite orden total<=8); su aporte en v<=4/J<=20 es < 1e-4 cm-1",
     "fuente": "Horiai y Uehara, Simultaneous analysis of rotational and vibrational-rotational spectra of DF and HF to obtain irreducible molecular constants for HF, Chem. Phys. 2011 (DOI 10.1016/j.chemphys.2010.12.011), PDF abierto en el repositorio de la Universidad Josai (libir.josai.ac.jp); Tabla 4 (41 Yij por isotopologo, en cm-1)",
     "url": "https://libir.josai.ac.jp/il/user_contents/02/G0000284repository/pdf/JOS-j.chemphys.2010.12.011.pdf",
     "acceso": "2026-12-14",
@@ -3569,6 +3571,7 @@ DF_Y_COMPLETO_CM1 = {
 }
 
 PROCEDENCIA_DF_HORIAI = {
+    "terminos_omitidos": "Y09, Y010, Y011, Y18, Y19 e Y27 de la fuente quedan fuera (la op admite orden total<=8); su aporte en v<=4/J<=20 es < 1e-4 cm-1",
     "fuente": "Horiai y Uehara, Simultaneous analysis of rotational and vibrational-rotational spectra of DF and HF to obtain irreducible molecular constants for HF, Chem. Phys. 2011 (DOI 10.1016/j.chemphys.2010.12.011), PDF abierto en el repositorio de la Universidad Josai (libir.josai.ac.jp); Tabla 4 (41 Yij por isotopologo, en cm-1)",
     "url": "https://libir.josai.ac.jp/il/user_contents/02/G0000284repository/pdf/JOS-j.chemphys.2010.12.011.pdf",
     "acceso": "2026-12-14",
@@ -3629,6 +3632,7 @@ PROCEDENCIA_NACL_CABEZAS = {
     "metodo": "conversion Watson del articulo: Y_kl = [U_kl + (m_e/M_Cl) Delta_kl(Cl)] mu^-(k+2l)/2 con mu de la Tabla 9, m_e=5.485799094e-4 amu; solo Delta01/Delta02(Cl) ajustados (resto 0). Los terminos Ylj no publicados en la Tabla 5 se suministran como 0.0 (truncamiento declarado de la fuente). Sin ajuste propio",
     "residuo_max_cm1_vs_lineas_cabezas": 0.0006745958118585804,
     "dominio": "validado contra las lineas calculadas de las Tablas 7 (J=1-0, v<=8) y 12 (banda 1-0) del articulo; uso declarado v<=8, J<=40",
+    "nota_U30": "la columna This Work de la Tabla 5 imprime U30 x 10^0 = 0.030804; se usa 0.30804, que reproduce las lineas calculadas de la Tabla 12 (contraste 2026-12-22)",
 }
 
 

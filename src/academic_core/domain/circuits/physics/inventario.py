@@ -983,6 +983,7 @@ SIMBOLOS_PHY: dict[str, tuple[str, str]] = {
     "datos_secciones.SIGMA_TOTAL_235U": ("src/academic_core/domain/circuits/physics/datos_secciones.py", "PHY-NUC-001"),
     "datos_secciones.rejilla_235u": ("src/academic_core/domain/circuits/physics/datos_secciones.py", "PHY-NUC-001"),
     "datos_secciones.seccion_eficaz_235u": ("src/academic_core/domain/circuits/physics/datos_secciones.py", "PHY-NUC-001"),
+    "contrato.veredicto_con_redondeo": ("src/academic_core/domain/circuits/physics/contrato.py", "PHY-CORE-001"),
     "contrato.CONTRACT_VERSION": ("src/academic_core/domain/circuits/physics/contrato.py", "PHY-CORE-003"),
     "contrato.normalizar_entradas": ("src/academic_core/domain/circuits/physics/contrato.py", "PHY-CORE-003"),
     "contrato.ModeloFisico": ("src/academic_core/domain/circuits/physics/contrato.py", "PHY-CORE-001"),
@@ -1059,6 +1060,7 @@ SIMBOLOS_PHY: dict[str, tuple[str, str]] = {
     "unidades.parse_unidad": ("src/academic_core/domain/circuits/physics/unidades.py", "PHY-CORE-002"),
     "unidades.unidad_base_de_dimension": ("src/academic_core/domain/circuits/physics/unidades.py", "PHY-CORE-002"),
     "unidades.unidad_esperada_de_clave": ("src/academic_core/domain/circuits/physics/unidades.py", "PHY-CORE-002"),
+    "unidades.unidades_posibles_de_clave": ("src/academic_core/domain/circuits/physics/unidades.py", "PHY-CORE-002"),
 }
 
 
@@ -1080,6 +1082,36 @@ GATES_PHY: dict[str, tuple[str, str, str]] = {
     "GATE-F8J": ("docs/gates/GATE-F8J.md", "PHY-DEV-002", "Gate original F8-J; alcance exacto en el fichero del gate y en §9.38.1 del spec."),
     "GATE-F8K": ("docs/gates/GATE-F8K.md", "PHY-DEV-002", "MOSFET Level1/Shichman-Hodges, JFET cuadratico y diodos Zener/LED/Schottky/fotodiodo en DC; exclusiones originales (transitorio, capacitancias, ruido, BSIM/RF, dinamica optica, resistencias serie) en §9.38.1."),
 }
+
+
+#: catálogo de fórmulas, desarrollo paso a paso y comprobaciones de los sellos
+_SIMBOLOS_PRESENTACION_Y_SELLOS = {
+    "comprobaciones": "revisar",
+    "comprobaciones_base": "cerca nulo simpson cruz punto area_de",
+    "comprobaciones_campos": "gravitacion electrostatica lorentz_particula lorentz_hilo thomson_medida thomson_teorica dipolo_espira hall_densidad hall_voltaje divisor_vacio biot_movil espira_eje segmento hilo_infinito espira_cuadrada poligono balanza ampere_cilindro ampere_toroide ampere_lamina solenoide_finito curie hilos alternador rails generador bobina_integrador auto_solenoide auto_toroide auto_coaxial mutua_coaxial energia_inductor densidad_energia rl_establecimiento rl_desconexion fluxon desplazamiento bimetal_serie semicirculo konig inercia",
+    "comprobaciones_ondas": "incidencia_dielectrica inversion_conductor evanescente conductor_directo guia_directa guia_dos_lambdas guia_fc_tm slab_sonda slab_modos slab_detector slab_multiple semiespacio_perdidas inversion_db avalancha muro plana_relaciones poynting retardos laser presion_radiacion antena patron_dipolo operadores_maxwell dioptrio pelicula rendija airy red_cromatica brewster stokes amortiguado balance_q",
+    "comprobaciones_restantes": "newton propagacion propagacion_potencia",
+    "formulas": "EntradaFormula nombre_legible catalogo bloques areas filtrar",
+    "sustituciones": "pasos",
+    "simbolos_nombres": "latex texto bonito sin_choques unidad_de_clave unidad_latex",
+    "evaluacion_expresiones": "evaluar",
+    "unidades_declaradas": "unidad_por_nombre completar",
+    "modos_inversos": "vuelo_vertical paso_por_altura fusion_por_conduccion deriva_desde_material autoinduccion_desde_fem empuje_por_intensidad longitud_onda_desde_franja rendija_desde_minimo numero_cuantico_caja_1d",
+    "validacion_openstax": "EJEMPLOS SIN_RESOLVER",
+    "entradas_fisicas": "rechazar_no_fisicos",
+    "corrector_procedimiento": "PasoCorregido CorreccionProcedimiento plantilla corregir_procedimiento",
+    "guia": "corto latex_de desarrollo",
+}
+SIMBOLOS_PHY.update({
+    f"{modulo}.{nombre}": (f"src/academic_core/domain/circuits/physics/{modulo}.py", "PHY-CORE-003")
+    for modulo, nombres in _SIMBOLOS_PRESENTACION_Y_SELLOS.items()
+    for nombre in nombres.split()
+})
+
+SIMBOLOS_PHY.update({
+    f"ona_plana_fasors.{nombre}": ("src/academic_core/domain/circuits/physics/ona_plana_fasors.py", "PHY-MAX-002")
+    for nombre in ("cruz", "fasor3", "modulo", "poynting_medio", "punto", "real3")
+})
 
 
 # Simbolos de Circuits (semiconductores/optoelectronica): (fichero, PHY, CI-DEV, tests).

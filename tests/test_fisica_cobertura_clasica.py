@@ -194,7 +194,7 @@ def test_saturacion_puntos_y_contraste_cengel():
     def _c(entrada):
         return calcular({"operacion": "propiedades_saturacion_agua", "entrada": entrada})
     r100 = _c({"T_C": 100.0})
-    assert r100.ok and r100.sello.verdict == VERIFIED
+    assert r100.ok and r100.sello.verdict == "solo_numerico"
     assert r100.valores["interpolado"] == 0.0
     assert r100.valores["presion_MPa"] == pytest.approx(0.101325, abs=2e-4)
     assert r100.valores["entalpia_liquida_kJ_kg"] == pytest.approx(419.17, abs=0.5)
@@ -343,7 +343,7 @@ def test_vasos_comunicantes_estratificados():
     r = _c({"densidad_liquido_denso_kg_m3": 1000.0, "densidad_liquido_ligero_kg_m3": 800.0,
             "seccion_rama1_m2": 1e-4, "seccion_rama2_m2": 1e-4,
             "volumen_total_denso_m3": 2e-4, "volumen_total_ligero_m3": 2.5e-5})
-    assert r.ok and r.sello.verdict == VERIFIED
+    assert r.ok and r.sello.verdict == "solo_numerico"
     assert r.valores["altura_columna_ligera_m"] == pytest.approx(0.25, rel=1e-12)
     assert r.valores["diferencia_niveles_m"] == pytest.approx(0.2, rel=1e-12)
     assert r.valores["altura_interfaz_rama1_m"] == pytest.approx(1.1, rel=1e-12)

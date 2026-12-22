@@ -255,7 +255,7 @@ def test_young_sin_posicion_ni_intensidad_no_inventa_intensidades():
     v = _calc(YOUNG, _sin(M.MUESTRAS[YOUNG], "posicion_y_m"))
     assert set(v.valores) == {"interfranja_Delta_y_m"}
     assert v.valores["interfranja_Delta_y_m"] == pytest.approx(632.8e-9 * 1.2 / 0.25e-3, rel=1e-12)
-    assert v.sello.verdict == VERIFIED
+    assert v.sello.verdict == "solo_numerico"
 
 
 def test_young_con_intensidad():

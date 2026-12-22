@@ -14,7 +14,7 @@ import math
 from typing import Any
 
 from academic_core.domain.circuits.mathlab.trace import Trace
-from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED, Seal
+from academic_core.domain.circuits.mathlab.verify import DISCREPANT, NUMERIC_ONLY, VERIFIED, Seal
 from academic_core.domain.circuits.physics.constantes import valor as _cte
 from academic_core.domain.circuits.physics.contrato import error, num, req
 from academic_core.domain.circuits.physics.materiales import obtener_material
@@ -126,7 +126,8 @@ def difusion_arrhenius(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
             "D_m2_s": "m^2/s", "longitud_difusion_m": "m",
             "concentracion_relativa_en_x": "1",
         },
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "inversion_logaritmica_arrhenius", f"Q={q_act:.6g}, Q_rec={q_reconstruido:.6g}"),
+        # si la exponencial se anula en coma flotante no queda nada que invertir: sin decidir
+        "sello": Seal(NUMERIC_ONLY if difusividad == 0 else (VERIFIED if verificado else DISCREPANT), "inversion_logaritmica_arrhenius", f"Q={q_act:.6g}, Q_rec={q_reconstruido:.6g}"),
         "hipotesis": (
             ("perfil_plano_semiinfinito", "asumida"),
             ("difusividad_constante_en_temperatura", "asumida"),
@@ -148,9 +149,12 @@ def vacantes_concentracion(entrada: dict[str, Any], traza: Trace) -> dict[str, A
     if temp <= 0 or densidad_atomica <= 0 or h_f < 0:
         raise error("BAD_INPUT", "T_K y densidad_atomica > 0, H_formacion_eV >= 0 requeridos")
     kt_ev = _cte("k_B") / _cte("e") * temp
-    fraccion = math.exp(s_f / (_cte("k_B") / _cte("e"))) * math.exp(-h_f / kt_ev) if kt_ev > 0 else 0.0
+    s_red = s_f / (_cte("k_B") / _cte("e"))
+    if s_red - h_f / kt_ev > 0:
+        raise error("BAD_INPUT", "fracción de vacantes > 1: revisa las unidades de entropía (eV/K) y H_f (eV)")
+    fraccion = math.exp(s_red - h_f / kt_ev)
     numero = fraccion * densidad_atomica
-    h_reconstruido = -kt_ev * math.log(fraccion / math.exp(s_f / (_cte("k_B") / _cte("e")))) if fraccion > 0 else 0.0
+    h_reconstruido = -kt_ev * (math.log(fraccion) - s_red) if fraccion > 0 else 0.0
     verificado = math.isclose(h_f, h_reconstruido, rel_tol=1e-9, abs_tol=1e-12)
     traza.add(
         kind="metodo", rule="materiales.vacantes_equilibrio",
@@ -164,7 +168,8 @@ def vacantes_concentracion(entrada: dict[str, Any], traza: Trace) -> dict[str, A
             "fraccion_vacantes": fraccion, "numero_por_m3": numero,
         },
         "unidades": {"fraccion_vacantes": "1", "numero_por_m3": "1/m^3"},
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "inversion_logaritmica_vacantes", f"H={h_f:.6g}, H_rec={h_reconstruido:.6g}"),
+        # si la exponencial se anula en coma flotante no queda nada que invertir: sin decidir
+        "sello": Seal(NUMERIC_ONLY if fraccion == 0 else (VERIFIED if verificado else DISCREPANT), "inversion_logaritmica_vacantes", f"H={h_f:.6g}, H_rec={h_reconstruido:.6g}"),
         "hipotesis": (
             ("equilibrio_termico_defectos", "asumida"),
             ("entropia_formacion_suministrada", "cumplida"),

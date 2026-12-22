@@ -45,10 +45,10 @@ def test_prefijos_si_completos():
 
 
 def test_desambiguaciones_da_dalton_y_mayusculas():
-    assert parse_unidad("Da") == (_MASS, pytest.approx(1.66053906660e-24, rel=1e-9))
+    assert parse_unidad("Da") == (_MASS, pytest.approx(1.66053906660e-27, rel=1e-9))
     assert parse_unidad("dam") == (_LENGTH, pytest.approx(10.0, rel=1e-12))
     assert parse_unidad("T") == (_TESLA, 1.0)
-    assert parse_unidad("t") == (_MASS, 1000000.0)
+    assert parse_unidad("t") == (_MASS, 1000.0)
     assert parse_unidad("mT") == (_TESLA, 1e-3)
     assert parse_unidad("Mt") == (_TESLA, 1e6)
 
@@ -61,7 +61,7 @@ def test_magnitudes_ampliadas_parsean():
     assert parse_unidad("d") == (_TIME, 86400.0)
     assert parse_unidad("in") == (_LENGTH, 0.0254)
     assert parse_unidad("mi") == (_LENGTH, 1609.344)
-    assert parse_unidad("lb") == (_MASS, 453.59237)
+    assert parse_unidad("lb") == (_MASS, pytest.approx(0.45359237))
     assert parse_unidad("ha") == (_AREA, 1e4)
     assert parse_unidad("L") == (_VOL, 1e-3)
 

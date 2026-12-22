@@ -36,6 +36,8 @@ def teorema_konig_energia(entrada: dict[str, Any], traza: Trace) -> dict[str, An
     if not particulas:
         raise error("BAD_INPUT", "Se requiere lista de 'particulas' con 'm' y 'v'")
 
+    if any(num(p, "m") <= 0 for p in particulas):
+        raise error("BAD_MASS", "Todas las masas deben ser positivas")
     M_total = sum(num(p, "m") for p in particulas)
     if M_total <= 0:
         raise error("BAD_MASS", "La masa total debe ser positiva")
@@ -85,7 +87,7 @@ def teorema_konig_energia(entrada: dict[str, Any], traza: Trace) -> dict[str, An
         Ek_directa += 0.5 * m * sum(c * c for c in v)
 
     disc = abs(Ek_konig - Ek_directa)
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "suma_directa_energias_cineticas", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-9 * max(1.0, Ek_directa) else DISCREPANT, "suma_directa_energias_cineticas", f"error={disc:.2e}")
 
     return {
         "valores": {
@@ -125,6 +127,8 @@ def energia_solido_rodante(entrada: dict[str, Any], traza: Trace) -> dict[str, A
     if tipo_solido not in coef:
         raise unsupported(f"tipo de sólido «{tipo_solido}» no soportado (válidos: {', '.join(coef)})")
     c = coef[tipo_solido]
+    if m <= 0 or R <= 0 or g <= 0 or h < 0:
+        raise error("BAD_INPUT", "m, R y g deben ser positivos y h >= 0")
 
     # m*g*h = 0.5*m*(1 + c)*v_CM^2 => v_CM = sqrt( 2*g*h / (1 + c) )
     v_cm = math.sqrt((2.0 * g * h) / (1.0 + c))
@@ -146,7 +150,7 @@ def energia_solido_rodante(entrada: dict[str, Any], traza: Trace) -> dict[str, A
 
     # Segundo camino independiente: balance E_kT + E_kR == m*g*h
     disc = abs(E_potencial - Ek_total)
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "conservacion_energia_mecanica_integral", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-9 * max(1.0, E_potencial) else DISCREPANT, "conservacion_energia_mecanica_integral", f"error={disc:.2e}")
 
     return {
         "valores": {
@@ -238,7 +242,7 @@ def colision_dos_cuerpos_1d(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     disc_e = abs(delta_Ek - delta_Ek_teorica)
     disc = math.hypot(disc_p, disc_e)
 
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "conservacion_momento_y_masa_reducida", f"error_p={disc_p:.2e}, error_E={disc_e:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-9 * max(1.0, abs(p_inicial), Ek_i) else DISCREPANT, "conservacion_momento_y_masa_reducida", f"error_p={disc_p:.2e}, error_E={disc_e:.2e}")
 
     return {
         "valores": {
@@ -282,6 +286,8 @@ def colision_masa_pesada(entrada: dict[str, Any], traza: Trace) -> dict[str, Any
     v_yi = num(entrada, "v_yi")
     V0_x = num(entrada, "V0_x")  # velocidad de la pared/cuerpo masivo
     e = num(entrada, "e")
+    if not 0.0 <= e <= 1.0:
+        raise error("BAD_RESTITUTION", "El coeficiente de restitución e debe pertenecer al intervalo [0, 1]")
 
     # Velocidad final (Ec. B.3.30 con e=1: v_xf = -v_xi + 2*V0_x)
     v_xf = -e * v_xi + (1.0 + e) * V0_x
@@ -304,7 +310,7 @@ def colision_masa_pesada(entrada: dict[str, Any], traza: Trace) -> dict[str, Any
     u_xf = -e * u_xi
     v_xf_camino2 = u_xf + V0_x
     disc = abs(v_xf - v_xf_camino2)
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "transformada_galileana_relativa", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-9 * max(1.0, abs(v_xf)) else DISCREPANT, "transformada_galileana_relativa", f"error={disc:.2e}")
 
     return {
         "valores": {
@@ -387,7 +393,7 @@ def choque_con_muelle_1d(entrada: dict[str, Any], traza: Trace) -> dict[str, Any
     p_f = m1 * v1f + m2 * v2f
     disc_p = abs(p_i - p_f)
 
-    sello = Seal(VERIFIED if (disc_konig < 1e-9 and disc_p < 1e-9) else DISCREPANT, "teorema_konig_y_conservacion_momento", f"err_E={disc_konig:.2e}, err_p={disc_p:.2e}")
+    sello = Seal(VERIFIED if (disc_konig <= 1e-9 * max(1.0, E_tot) and disc_p <= 1e-9 * max(1.0, abs(p_i))) else DISCREPANT, "teorema_konig_y_conservacion_momento", f"err_E={disc_konig:.2e}, err_p={disc_p:.2e}")
 
     return {
         "valores": {
