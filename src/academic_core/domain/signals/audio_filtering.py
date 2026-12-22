@@ -1,5 +1,7 @@
 """Filtrado de audio con biquads de diseno directo."""
 from __future__ import annotations
+
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 import math
 from typing import List, Sequence
 from academic_core.domain.signals.biquad_sos import BiquadCascade, BiquadSection
@@ -96,8 +98,10 @@ class AudioFilterEngine:
             sec = cls.design_bandpass_biquad(fc, sample_rate, q)
         elif kind == "notch":
             sec = cls.design_notch_biquad(fc, sample_rate, q)
-        else:
+        elif kind == "lowpass":
             sec = cls.design_lowpass_biquad(fc, sample_rate, q)
+        else:
+            raise SignalsError(SignalsStatus.INVALID, f"filter_kind desconocido: {filter_kind!r}")
 
         cascade = BiquadCascade(gain=1.0, sections=[sec], fm_hz=sample_rate)
         return cascade.filter_signal(samples, topology="TDF2")

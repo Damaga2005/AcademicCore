@@ -1,5 +1,7 @@
 """Sintesis de audio: tonos, chirps, ruido y aliasing acustico."""
 from __future__ import annotations
+
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 import math
 import random
 from dataclasses import dataclass
@@ -41,7 +43,11 @@ class AudioSynthesizer:
         two_pi = 2.0 * math.pi
         samples: List[float] = []
 
-        if method == "logarithmic" and f_start > 0 and f_end > 0:
+        if method not in ("linear", "logarithmic"):
+            raise SignalsError(SignalsStatus.INVALID, f"method desconocido: {method!r}")
+        if method == "logarithmic" and not (f_start > 0 and f_end > 0 and f_start != f_end):
+            raise SignalsError(SignalsStatus.INVALID, "Un chirp logaritmico exige f_start y f_end positivas y distintas")
+        if method == "logarithmic":
             rate = math.pow(f_end / f_start, 1.0 / duration_s)
             log_rate = math.log(rate)
             for n in range(n_samples):

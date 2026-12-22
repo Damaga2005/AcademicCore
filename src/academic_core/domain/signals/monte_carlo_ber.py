@@ -68,6 +68,8 @@ def simulate_monte_carlo_ber(
     """
     if isinstance(num_symbols, bool) or not isinstance(num_symbols, int) or num_symbols < 1:
         raise SignalsError(SignalsStatus.INVALID, f"num_symbols debe ser un entero >= 1 (recibido {num_symbols!r})")
+    if mapping not in (MappingScheme.GRAY, MappingScheme.NATURAL):
+        raise SignalsError(SignalsStatus.INVALID, f"mapping desconocido: {mapping!r}")
     rng = random.Random(seed)
 
     # Identificar constelación
@@ -120,8 +122,19 @@ def simulate_monte_carlo_ber(
                 )
                 s_idx += 1
         bits_per_sym = 4
-    else:
-        # Default QPSK
+    elif kind_str in ("BPSK", "8-PSK", "BFSK"):
+        # Hasta 2026-12-22 estas tres caían en la rama QPSK sin avisar.
+        from academic_core.domain.signals.trs_digital import ModulationKind, get_constellation_ideal_points
+
+        ideal = get_constellation_ideal_points(ModulationKind(kind_str))
+        bits_per_sym = len(ideal[0].bits)
+        const_pts = [
+            AdvancedConstellationPoint(symbol_index=idx, gray_bits=p.bits,
+                                       natural_bits=format(idx, f"0{bits_per_sym}b"), i=p.i, q=p.q)
+            for idx, p in enumerate(ideal)
+        ]
+        norm = 1.0
+    elif kind_str == "QPSK":
         c = 1.0 / math.sqrt(2.0)
         gray_2 = ["00", "01", "11", "10"]
         nat_2 = ["00", "01", "10", "11"]
@@ -132,6 +145,8 @@ def simulate_monte_carlo_ber(
         ]
         bits_per_sym = 2
         norm = c
+    else:
+        raise SignalsError(SignalsStatus.INVALID, f"modulacion desconocida: {kind_str!r}")
 
     # Generar secuencia aleatoria de símbolos
     num_symbols = max(500, min(100000, num_symbols))

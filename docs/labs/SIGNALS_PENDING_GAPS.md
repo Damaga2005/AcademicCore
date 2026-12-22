@@ -660,3 +660,9 @@ Además, desde la sección de optimización: las trayectorias de Smith certifica
 - **Defecto corregido:** `design_fir_window` aceptaba paso banda y banda eliminada y devolvía los coeficientes de un paso bajo; el muestreo en frecuencia los trataba como paso alto. Ahora paso banda y banda eliminada exigen los dos cortes (F1, F2) y lo demás falla cerrado. No eran accesibles desde la interfaz.
 - **Regla 11:** paso alto, paso banda y banda eliminada de los mismos apuntes (pp. 55-68) coinciden (tolerancia de una unidad de la última cifra porque la fuente trunca) salvo dos erratas (xfail estricto). Contraste adicional con `scipy.signal.firwin`.
 - Siguen sin caso oficial de coeficientes: Blackman, Kaiser y triangular. El ejemplo de Kaiser de esa fuente no imprime coeficientes.
+
+### Modos desconocidos sustituidos en silencio (2026-12-22)
+
+- **Defecto visible en la interfaz:** «Monte Carlo» con BPSK, 8-PSK o BFSK simulaba QPSK y lo mostraba con la etiqueta pedida. Ahora las tres se simulan y se contrastan con la BER teórica (tolerancia 4σ + 3 %).
+- Chirp (método), filtro de audio (tipo), diagrama de ojo (pulso), Monte Carlo (mapeo) y exportación Touchstone (formato y unidad) sustituían un valor desconocido por otro; ahora fallan.
+- Las imperfecciones I/Q y CFO aplicadas a BFSK actúan sobre su representación ortogonal (φ1, φ2), como en el diagrama de constelación; no modelan un receptor FSK.

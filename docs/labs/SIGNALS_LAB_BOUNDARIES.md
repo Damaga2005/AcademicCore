@@ -58,8 +58,8 @@ Generado por `tools/signals_lab_boundaries.py --write`; verificado por `tests/te
 | `s_parameters.s_matrix_stub` | DELEGA | `rf.lines.input_impedance` con carga corta/abierta etiquetada | sí | 4 |
 | `touchstone_io.SParameterSweep` | DATOS | barrido de SMatrix con métricas de presentación | sí | 2 |
 | `touchstone_io.simulate_stub_matched_network` | DELEGA | dos puertas real: stub `rf.lines`, `rf.networks.line_abcd`/`cascade_abcd` y `rf.sparams.abcd_to_s_generalized` (Z0 | Z_L) | sí | 10 |
-| `touchstone_io.parse_touchstone_s2p` | DELEGA | `circuits.touchstone.lee_touchstone` / `a_parametros_s`; MA/DB e inmitancias, redondeo correcto certificado de `certified.touchstone_values.s_from_pairs` | sí | 9 |
-| `touchstone_io.export_touchstone_s2p` | DELEGA | `circuits.touchstone.escribe_touchstone` (números MA/DB de `certified.touchstone_values.pair_decimals`); renormaliza a R_ref (referencia mixta o z0 ≠ R_ref) por el motor generalizado | sí | 4 |
+| `touchstone_io.parse_touchstone_s2p` | DELEGA | `circuits.touchstone.lee_touchstone` / `a_parametros_s`; MA/DB e inmitancias, redondeo correcto certificado de `certified.touchstone_values.s_from_pairs` | sí | 10 |
+| `touchstone_io.export_touchstone_s2p` | DELEGA | `circuits.touchstone.escribe_touchstone` (números MA/DB de `certified.touchstone_values.pair_decimals`); renormaliza a R_ref (referencia mixta o z0 ≠ R_ref) por el motor generalizado | sí | 5 |
 | `trs_noise_link.StageNoise` | DATOS | etapa (G, NF, T física); la conversión NF → F → Te a t0 es la entrada del adaptador | sí | 15 |
 | `trs_noise_link.FriisCascadeReport` | DATOS | resultado de `compute_friis_cascade` | no | 1 |
 | `trs_noise_link.compute_friis_cascade` | DELEGA | `satcom.noise.friis_excess_terms` (forma sin cancelación, Teorema F de SIGNALS_FLOAT_DECIMAL_BOUND.md; misma fórmula que `friis_noise_factor` de `rf_sistemas.calc_ruido_rf`, AE-12) | sí | 16 |
@@ -68,7 +68,7 @@ Generado por `tools/signals_lab_boundaries.py --write`; verificado por `tests/te
 | `trs_noise_link.compute_free_space_path_loss` | DELEGA | `satcom.link.fspl_db` (exacta) | sí | 5 |
 | `trs_noise_link.compute_link_budget` | DELEGA | `satcom.link` (EIRP, FSPL, Prx, G/T con Lrx tras AE-1) y `satcom.noise.noise_power_w`; NF → Te, sensibilidad y margen propios | sí | 9 |
 | `gaussian_q.q_func` | DELEGA | `comms.metrics.q_function` (valor devuelto: redondeo correcto certificado de `certified.comms_metrics.q`) | sí | 12 |
-| `advanced_constellations.MappingScheme` | DATOS | enumeración de esquemas | no | 8 |
+| `advanced_constellations.MappingScheme` | DATOS | enumeración de esquemas | no | 9 |
 | `advanced_constellations.AdvancedConstellationPoint` | DATOS | punto (etiqueta Gray, I, Q, índice) | no | 1 |
 | `advanced_constellations.get_gray_code_table` | DELEGA | `comms.constellation.gray_code` | sí | 2 |
 | `advanced_constellations.generate_qam256_points` | DELEGA | `comms.constellation.mqam_constellation(256)`; orden histórico del adaptador | sí | 3 |

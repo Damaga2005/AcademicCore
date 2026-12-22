@@ -324,6 +324,8 @@ def generate_eye_diagram_traces(
     else:
         sim_bits = [1.0 if b else -1.0 for b in bits]
 
+    if pulse_type.lower() not in ("rc", "rrc"):
+        raise SignalsError(SignalsStatus.INVALID, f"pulse_type desconocido: {pulse_type!r}")
     pulse_fn = raised_cosine_pulse if pulse_type.lower() == "rc" else root_raised_cosine_pulse
 
     # Finestra d'observació: de -T_sym a +T_sym (durada 2*T_sym)

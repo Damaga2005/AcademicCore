@@ -272,10 +272,10 @@ def export_touchstone_s2p(
     """
     freq_unit_u = str(freq_unit).upper().strip()
     if freq_unit_u not in ("HZ", "KHZ", "MHZ", "GHZ"):
-        freq_unit_u = "GHZ"
+        raise ValueError(f"Unidad de frecuencia Touchstone desconocida: {freq_unit!r}")
     format_u = str(format_type).upper().strip()
     if format_u not in ("DB", "MA", "RI"):
-        format_u = "DB"
+        raise ValueError(f"Formato Touchstone desconocido: {format_type!r}")
     if not sweep.frequencies_hz or len(sweep.frequencies_hz) != len(sweep.s_matrices):
         raise ValueError("El barrido necesita frecuencias y matrices alineados no vacios.")
     r_d = Decimal(str(r_ref))
