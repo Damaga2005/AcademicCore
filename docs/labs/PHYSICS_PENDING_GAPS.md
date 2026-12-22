@@ -14,7 +14,7 @@
 | PHY-GAP-02 trazabilidad UI/visualización | **Parcial**: recorrido automático de las 332 por el panel (`PHYSICS_TRAZABILIDAD_UI.md`); todas las magnitudes numéricas de los ejemplos tienen unidad o la indicación «según los datos/el campo»; sin revisión visual humana, ni exportación, ni matriz por las 36 áreas |
 | PHY-GAP-03 diagramas | **Parcial**: 322 de 332 con dibujo (§9.429), 332 con mapa del cálculo (§9.427) y 307 con «Cómo varía» (§9.428); sin dibujo, 10; la corrección física de los dibujos solo se ha revisado a ojo |
 | PHY-GAP-04 corrector de procedimientos | **Parcial**: corrige sobre el texto del alumno y da la causa cuando la puede reproducir (§9.420); no prosa, métodos alternativos ni hipótesis físicas |
-| PHY-GAP-05 validación externa | **Parcial**: 76 comprobaciones independientes nuevas; 233 casos (112 de OpenStax, §9.434); 235 operaciones sin ninguno; los 3 ejemplos antes sin soporte ya resueltos |
+| PHY-GAP-05 validación externa | **Parcial**: 76 comprobaciones independientes nuevas; 235 casos (112 de OpenStax, §9.434); 234 operaciones sin ninguno; los 3 ejemplos antes sin soporte ya resueltos |
 | Sustituciones intermedias en el paso a paso | **Cubierto en los 332 ejemplos** con sustituciones tomadas del cálculo; de los bucles solo la primera vuelta |
 | Presentación del paso a paso y LaTeX (§9.412–§9.417) | **Parcial**: sin probar en Windows ni con pantalla real; con paso a paso, mediana 0,90 ms (`PHYSICS_TIEMPOS.md`) |
 | Rendimiento (§9.432) | Cálculo por debajo de 1 ms en 327 de 332; siguen por encima los operadores de Maxwell (álgebra simbólica de MathLab), Navier-Stokes, las dos simulaciones de calor y el periodo por cuadratura |
@@ -27,7 +27,7 @@
 
 - Registro de **332 operaciones**, reconciliadas con `MAPA_PHY`.
 - Matriz de 36 áreas: **35 Cubierto y 1 Parcial-Cubierto** (9.12.2, átomos/moléculas).
-- Validación externa (2026-12-22): **233 casos** coincidentes (83 UPC/EAFO, 4 de MIT, 27 de Saskatchewan, 1 de la LMU y 112 de OpenStax oficiales, 2 analíticos, 4 experimentales); 94 de 332 operaciones tienen caso oficial. El 2026-12-16 eran 46.
+- Validación externa (2026-12-22): **235 casos** coincidentes (83 UPC/EAFO, 4 de MIT, 27 de Saskatchewan, 1 de la LMU, 2 de la NTNU y 112 de OpenStax oficiales, 2 analíticos, 4 experimentales); 95 de 332 operaciones tienen caso oficial. El 2026-12-16 eran 46.
 - Suite de física: 91 ficheros / 3.116 tests en verde en local el 2026-12-22 (el 2026-12-16 eran 76 / 1.332). No equivale a CI remota ni a certificación de cada modalidad.
 - La rama de seguimiento añade correcciones al corrector de unidades/tolerancias y sus pruebas de regresión; esta actualización no ejecuta tests ni CI.
 
@@ -80,7 +80,7 @@ Pendiente:
 
 ### PHY-GAP-05 — Validación externa y límites de certificación
 
-Los 233 casos oficiales/analíticos/experimentales son una muestra finita. No cubren automáticamente las 332 operaciones, todas las unidades, modalidades, dominios y condiciones límite.
+Los 235 casos oficiales/analíticos/experimentales son una muestra finita. No cubren automáticamente las 332 operaciones, todas las unidades, modalidades, dominios y condiciones límite.
 
 Pendiente:
 - Ampliar el corpus oficial por familia y registrar explícitamente casos no disponibles o no soportados.
