@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from academic_core.domain.circuits.physics.calculadoras import calcular
+from academic_core.domain.circuits.physics.validacion_openstax import EJEMPLOS, SIN_RESOLVER
 
 
 @dataclass(frozen=True)
@@ -451,7 +452,21 @@ CASOS_VALIDACION: tuple[CasoValidacion, ...] = (
 
 # Casos conocidos que el motor NO resuelve directamente desde el enunciado.
 # Se cuentan aparte y nunca como resueltos (regla 11).
-CASOS_NO_SOPORTADOS: tuple[dict[str, str], ...] = ()
+CASOS_NO_SOPORTADOS: tuple[dict[str, str], ...] = tuple(
+    {"id": f"OpenStax {ejemplo}", "motivo": f"SIN SOPORTE: {motivo}"} for ejemplo, motivo in SIN_RESOLVER)
+
+
+def _casos_openstax() -> tuple[CasoValidacion, ...]:
+    return tuple(
+        CasoValidacion(
+            id=f"{ident}-{i}", fuente=f"OpenStax University Physics, ejemplo {ejemplo}", tipo="oficial",
+            operacion=op, entrada=entrada, cantidad=cantidad, esperado=esperado, unidad=unidad,
+            tol_rel=tol, tol_abs=0.0, nota_tolerancia="redondeo de la respuesta impresa")
+        for ident, ejemplo, op, entrada, _relleno, respuestas, tol in EJEMPLOS
+        for i, (cantidad, esperado, unidad) in enumerate(respuestas, 1))
+
+
+CASOS_VALIDACION += _casos_openstax()
 
 
 def ejecutar_validacion_externa() -> dict[str, Any]:

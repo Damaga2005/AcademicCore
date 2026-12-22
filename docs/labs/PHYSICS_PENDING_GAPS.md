@@ -13,10 +13,10 @@
 | PHY-GAP-01 datos espectroscópicos | **Bloqueado por fuente/datos**: sin cambios; no se han añadido coeficientes |
 | PHY-GAP-02 trazabilidad UI/visualización | **Parcial**: las 332 operaciones están en los menús y en la pestaña «Fórmulas»; las 23 con gráfica la muestran; la matriz por requisito con evidencia visual sigue sin hacer |
 | PHY-GAP-03 diagramas | **Pendiente**: sin cambios |
-| PHY-GAP-04 corrector de procedimientos | **Pendiente de implementación**: sin cambios |
-| PHY-GAP-05 validación externa | **Parcial**: 76 comprobaciones independientes nuevas; siguen 46 casos y 314 operaciones sin ninguno (faltan fuentes con solución oficial) |
-| Sustituciones intermedias en el paso a paso | **Parcial**: 231 operaciones sin LaTeX propio del motor |
-| Entradas no físicas (negativas) | **Pendiente**: algunas operaciones las calculan; el sello suele salir «discrepa», no siempre |
+| PHY-GAP-04 corrector de procedimientos | **Parcial**: corrige magnitudes y expresiones paso a paso en 329 operaciones; no prosa ni métodos alternativos |
+| PHY-GAP-05 validación externa | **Parcial**: 76 comprobaciones independientes nuevas; 80 casos (34 nuevos de OpenStax); 294 operaciones sin ninguno; 11 ejemplos sin soporte declarados |
+| Sustituciones intermedias en el paso a paso | **Cubierto en los 332 ejemplos** con sustituciones tomadas del cálculo; de los bucles solo la primera vuelta |
+| Entradas no físicas (negativas) | **Parcial**: se rechazan las magnitudes de la lista cerrada; el resto no |
 
 ## 1. Estado que sí está acreditado
 

@@ -23,7 +23,7 @@ Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D5)*
 | Cuántica, átomos, nuclear y partículas (§9.12.1–§9.12.4) | **Parcial-Cubierto** (solo 9.12.2) | Pozo/túnel, niveles hidrogenoides y esperanzas ⟨r⟩/⟨1/r⟩/⟨T⟩, escalera armónica y momento angular, oscilador cuántico 1D y oscilador 3D isótropo, rotor rígido, partícula en caja 3D, pozo finito 1D ligado, acoplamiento de momento angular sin interacción (espectro J y dimensiones; sin energías), sistema de dos, tres y N estados con evolución (Rabi), niveles moleculares hasta h_e/O_e (sexto orden) + dataset CCCBDB de 125 diatomicas, conservación y colisiones relativistas (creación, multicuerpo CM y elástica/inelástica dinámica con ángulo CM y cascada a tres cuerpos y reparto N-cuerpos en marco arbitrario (§9.183)) | Formalismo general de otros sistemas: hueco. La degeneración de los sistemas canónicos queda demostrada por enumeración en §9.182. Datos espectroscópicos más allá de CCCBDB (CO/SiS/SiO/PN/NaCl/KCl/CaO/41K35Cl/23Na37Cl/39K37Cl/41K37Cl sexto, HF/AlH/C2/CS/MgO/LiH/NaH/ScH/NaD/HeH+/3HeH+/HeD+/HD+/3He2H+/13C2/26AlH/AlD/N2/15N2/14N-15N cuarto desde ExoMol y HCl (6 isotopologos) completo Dunham (44 Ylj c/u) desde IAO, CO completo Dunham (31 Ylj, Pastorek 2021) desde JQSRT, HF/DF completo Dunham (41 Yij c/u, Horiai-Uehara 2011) desde Chem. Phys. y NaCl completo Dunham (23 Yij Watson, Cabezas 2016) desde ApJ, §9.196–§9.406) y términos aún superiores: huecos |
 | Experimentación y simulación (§9.13–§9.14, oleada 4) | **Cubierto en su alcance** | Regresión con residuos/incertidumbre, calibración, integrador EDO Euler/RK4 con convergencia, calor explícito 1D/2D (FTCS) | Navier-Stokes numérico: **fuera de alcance** (NO04). Sin CFD |
 | Visualización científica (§9.15, oleadas 3 + VIS-002…007) | **Cubierto en su alcance declarado** | Gráficas en 23 operaciones (las 23 muestran gráfica en el panel, §9.409), pestaña «Fórmulas» filtrable, pestaña Gráfica con animación coordinada, DCL editable con apoyos/polea/restricción, campo 3D con líneas y mallas equipotenciales, banda ±1σ/residuos, exportación SVG/PDF/PNG/CSV e informe HTML, snapshots por huella | Isosuperficies generales por ray-casting, niveles por capas y selección por clic implementados (§9.69, §9.72). Diagramas §9.15.3 implementados: DCL, secciones, niveles, red cristalina, rayos, circuito sencillo, experimento, superceldas, ciclo p-V, esquemas E/M (condensador con dieléctrico, conductor, espira, solenoide y fuente), volumen de control con balance, instrumentos detallados (multímetro, osciloscopio y termopar) y exportación SPICE a CircuitsLab desde Circuito (§9.52–§9.99) |
-| Sellos, fórmulas y paso a paso (§9.409) | **Parcial** | 76 métodos con comprobación independiente propia; 762 fórmulas en 332 operaciones; desarrollo con datos, fórmulas, pasos del motor, resultados y comprobación; puerta `tools/physics_cert_gate.py` | 314 operaciones sin caso oficial; 231 sin sustituciones intermedias en LaTeX del motor; sin CI |
+| Sellos, fórmulas y paso a paso (§9.409) | **Parcial** | 76 métodos con comprobación independiente propia; 762 fórmulas en 332 operaciones; desarrollo con datos, fórmulas, pasos del motor, sustituciones intermedias, resultados y comprobación; corrector de desarrollos; puerta `tools/physics_cert_gate.py` | 294 operaciones sin caso oficial; 11 ejemplos declarados sin soporte; sin CI |
 | Validación externa (regla 11, oleada 6) | **46 casos coincidentes** | Matriz ejecutable `physics/validacion_externa.py`: 40 oficiales UPC/EAFO, 2 oráculos analíticos, 4 referencias experimentales (PAU) — 46 coinciden, 0 difieren (§9.75–§9.80) | Muestra finita: predominan electromagnetismo y secundaria técnica. NO01 resuelto (§9.54); NO03 resuelto por catálogo (§9.181); NO02 cerrado (§9.186–§9.187); NO04 cerrado con solver NS acotado (§9.195): sin no soportados declarados |
 | Rankine con vapor real (saturado y sobrecalentado) | **Cubierto** (NO02 cerrado en §9.187) | Tablas de saturación y sobrecalentado IAPWS-IF97 integradas; Rankine resuelto desde el enunciado en ambos regímenes (§9.186–§9.187) | — (interpolación bilineal declarada en rejilla; salida de turbina como mezcla saturada declarada en la op con sobrecalentamiento) |
 
@@ -3966,7 +3966,26 @@ una cuadratura o un balance).
 
 **Fórmulas y paso a paso.** `physics/formulas*.py` (una o varias fórmulas LaTeX por operación, por bloque y
 área PHY) y pestaña «Fórmulas» con búsqueda y filtros (`ui/physics_formulas.py`). `ResultadoFisica.desarrollo()`
-envuelve la traza del motor con datos, fórmulas, resultados y comprobación; no inventa pasos intermedios.
+envuelve la traza del motor con datos, fórmulas, sustituciones, resultados y comprobación.
+
+**Sustituciones intermedias** (`physics/sustituciones.py`). Al pedir el desarrollo se vuelve a ejecutar la
+operación observando cada asignación del motor: las 332 muestran pasos (3204; 2657 en LaTeX, todos compilan
+y, reevaluados, dan el valor del motor). Límites: llevan los nombres internos de las variables, de un bucle
+solo sale la primera vuelta, y las expresiones no traducibles salen como texto. El cálculo normal no se
+instrumenta.
+
+**Corrector de desarrollos** (`physics/corrector_procedimiento.py`, pestaña «Corregir desarrollo»). Señala
+el primer error propio y distingue arrastre, signo, factor, orden de magnitud, redondeo y error de cálculo.
+Trabaja en 329 operaciones; no entiende prosa ni métodos distintos del que sigue el motor (esos pasos salen
+como «desconocido»).
+
+**Datos negativos.** Frecuencias, masas, temperaturas absolutas, áreas, radios, resistencias y `c` negativas
+se rechazan (`physics/entradas_fisicas.py`, lista cerrada). Otras magnitudes siguen sin ese control.
+
+**Ejemplos resueltos publicados.** 29 ejemplos de OpenStax *University Physics* (34 magnitudes, 20
+operaciones antes sin caso) en `physics/validacion_openstax.py`: coinciden las 34. Otros 11 ejemplos se
+declaran **sin soporte**. Son una muestra elegida por casar con operaciones existentes, no un muestreo del
+libro; en los dos de rozamiento la respuesta se transcribe con signo.
 
 **Rendimiento** (medido en esta máquina Linux, orientativo): los 332 ejemplos pasan de unos 1,7–2,7 s a unos
 0,4–0,5 s. Valores, sello, método y traza de los 332 ejemplos son idénticos a los del código anterior. Calor
@@ -3974,11 +3993,11 @@ envuelve la traza del motor con datos, fórmulas, resultados y comprobación; no
 lento que queda (≈0,2 s) es `operadors_diferencials_maxwell`, cuya cuadratura vive en el motor matemático
 compartido y no se ha tocado.
 
-**Evidencia** (local, Linux, sin CI): 83 ficheros de Física, 1784 pasan, 2 fallos esperados (`xfail`) y 1 fallo
+**Evidencia** (local, Linux, sin CI): 83 ficheros de Física, 2200 pasan, 2 fallos esperados (`xfail`) y 1 fallo
 que ya existía antes del cambio (`test_snapshots_dorados_de_graficas_canonicas`, huella de la gráfica del
-oscilador); `audita_laboratorio_fisica()` 332/332; validación externa 46/46; `tools/physics_cert_gate.py` pasa;
+oscilador); `audita_laboratorio_fisica()` 332/332; validación externa 80/80 (11 sin soporte declarados); `tools/physics_cert_gate.py` pasa;
 barrido de valores: 0 errores inesperados en Física (antes 152).
 
-**No demostrado:** corrección general; las 314 operaciones sin caso de validación; las fórmulas del catálogo frente
+**No demostrado:** corrección general; las 294 operaciones sin caso de validación; las fórmulas del catálogo frente
 al motor; comportamiento en Windows; láminas de miles de longitudes de onda (pueden faltar modos y salen
 «discrepa»); frecuencias o velocidades de la luz negativas, que algunas operaciones aún no rechazan.

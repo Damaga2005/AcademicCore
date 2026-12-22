@@ -1091,6 +1091,7 @@ _SIMBOLOS_PRESENTACION_Y_SELLOS = {
     "comprobaciones_restantes": "newton propagacion propagacion_potencia",
     "formulas": "EntradaFormula nombre_legible catalogo bloques areas filtrar",
     "sustituciones": "pasos",
+    "validacion_openstax": "EJEMPLOS SIN_RESOLVER",
     "entradas_fisicas": "rechazar_no_fisicos",
     "corrector_procedimiento": "PasoCorregido CorreccionProcedimiento plantilla corregir_procedimiento",
     "guia": "corto latex_de desarrollo",

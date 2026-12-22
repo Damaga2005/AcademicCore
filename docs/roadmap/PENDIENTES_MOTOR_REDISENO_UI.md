@@ -560,7 +560,7 @@ Pantallas del rediseño:
 | Id | Tipo | Punto | Estado |
 |---|---|---|---|
 | FI-1 | Fallo del motor | Menús que apuntan a operaciones inexistentes | hecho (comprobado 2026-12-22) |
-| FI-2 | Falta | Paso a paso de verdad | parcial (2026-12-22) |
+| FI-2 | Falta | Paso a paso de verdad | hecho en los 332 ejemplos (2026-12-22) |
 | FI-3 | Existe · falta conectarlo | Mostrar las gráficas | hecho (comprobado 2026-12-22) |
 | FI-4 | Fuera del alcance de esta fase | Detectar la operación desde el enunciado | pendiente |
 
@@ -574,7 +574,7 @@ Pantallas del rediseño:
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** Cada operación da como mucho 1 paso (194 con 1, 4 con ninguno). Matemáticas tiene una mediana de 5.
-- **Estado (2026-12-22):** parcial: cada resultado muestra datos, fórmulas, pasos del motor, resultados y comprobación; 231 operaciones siguen sin sustituciones intermedias del motor.
+- **Estado (2026-12-22):** hecho en los 332 ejemplos: datos, fórmulas, pasos, sustituciones tomadas del cálculo, resultados y comprobación; de los bucles solo la primera vuelta.
 
 #### FI-3 · Mostrar las gráficas
 
