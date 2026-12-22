@@ -401,7 +401,7 @@ def test_degeneracion_oscilador_rotor_caja():
         assert r.valores["degeneracion"] == float(esperada)
         assert r.valores["degeneracion_enumerada"] == float(esperada)
     for (nx_c, ny_c, nz_c), esperada in [((1, 1, 1), 1), ((2, 2, 1), 3),
-                                        ((1, 2, 3), 6), ((3, 3, 3), 1)]:
+                                        ((1, 2, 3), 6), ((3, 3, 3), 4)]:  # 27 = 3²+3²+3² = 5²+1²+1²
         r = _calc("degeneracion_sistema_cuantico",
                   {"sistema": "caja_3d_cubica", "nx": nx_c, "ny": ny_c, "nz": nz_c})
         assert r.ok

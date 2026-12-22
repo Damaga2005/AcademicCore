@@ -7,7 +7,7 @@ import math
 from typing import Any
 
 from academic_core.domain.circuits.mathlab.trace import Trace
-from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED, Seal
+from academic_core.domain.circuits.mathlab.verify import DISCREPANT, NUMERIC_ONLY, VERIFIED, Seal
 from academic_core.domain.circuits.physics.constantes import valor as _cte
 from academic_core.domain.circuits.physics.contrato import error, num, req
 
@@ -299,16 +299,21 @@ def particula_caja_3d(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     energia_alt = (px * px + py * py + pz * pz) / (2.0 * masa)
     if max(nx, ny, nz) > 1000:
         raise error("BAD_INPUT", "números cuánticos ≤ 1000 (presupuesto de la enumeración de la degeneración)")
-    limite = 2 * max(nx, ny, nz) + 2
+    total = energia / prefactor
+    a_max = int(math.sqrt(total) * lx * (1.0 + 1e-9))
+    b_max = int(math.sqrt(total) * ly * (1.0 + 1e-9))
+    if a_max * b_max > 4_000_000:
+        raise error("BAD_INPUT", "caja demasiado desproporcionada para enumerar la degeneración (más de 4e6 parejas)")
+    limite = max(a_max, b_max, 1)
     degeneracion = 0
-    for a in range(1, limite + 1):
-        for b in range(1, limite + 1):
+    for a in range(1, a_max + 1):
+        for b in range(1, b_max + 1):
             # para cada (a, b) solo puede cuadrar el c entero más próximo a la solución
-            resto = energia / prefactor - a * a / (lx * lx) - b * b / (ly * ly)
+            resto = total - a * a / (lx * lx) - b * b / (ly * ly)
             if resto <= 0:
                 continue
-            cerca_c = round(math.sqrt(resto) * lz)
-            for c_ in range(max(1, cerca_c - 1), min(limite, cerca_c + 1) + 1):
+            c_ = round(math.sqrt(resto) * lz)
+            if c_ >= 1:
                 e_abc = prefactor * (a * a / (lx * lx) + b * b / (ly * ly) + c_ * c_ / (lz * lz))
                 if math.isclose(e_abc, energia, rel_tol=1e-12):
                     degeneracion += 1
@@ -341,6 +346,26 @@ def particula_caja_3d(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
             ("degeneracion_por_enumeracion_acotada", "asumida"),
         ),
     }
+
+
+def _momentos_radiales(n: int, l: int) -> list[float]:
+    """∫ rho^k · f d(rho), k = 0..3, con f = rho^2l e^-rho [L_{n-l-1}^{2l+1}(rho)]^2 (Simpson)."""
+    grado, alfa = n - l - 1, 2 * l + 1
+    tope = 6.0 * n + 60.0
+    pasos = 6000
+    h = tope / pasos
+    momentos = [0.0, 0.0, 0.0, 0.0]
+    for i in range(pasos + 1):
+        rho = i * h
+        anterior, actual = 0.0, 1.0
+        for k in range(grado):
+            anterior, actual = actual, ((2 * k + 1 + alfa - rho) * actual - (k + alfa) * anterior) / (k + 1)
+        termino = rho ** (2 * l) * math.exp(-rho) * actual * actual
+        termino *= 1 if i in (0, pasos) else (4 if i % 2 else 2)
+        for k in range(4):
+            momentos[k] += termino * h / 3.0
+            termino *= rho
+    return momentos
 
 
 def esperanzas_hidrogenoides(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -376,15 +401,21 @@ def esperanzas_hidrogenoides(entrada: dict[str, Any], traza: Trace) -> dict[str,
     inv_r2 = (z_at * z_at) / (a0 * a0 * n_nivel ** 3 * (l_cu + 0.5))
     e_nivel = -_cte("rydberg") * _cte("h") * c_luz * z_at * z_at / (n_nivel * n_nivel)
     t_medio = -e_nivel
-    kramers_s0 = 1.0 / (n_nivel * n_nivel) - (a0 / z_at) * inv_r
-    verificado = (math.isclose(kramers_s0, 0.0, rel_tol=1e-12, abs_tol=1e-12)
-                  and math.isclose(t_medio + e_nivel, 0.0, abs_tol=1e-30))
+    comprobado = n_nivel <= 25
+    error_rel = 0.0
+    if comprobado:
+        m0, m1, m2, m3 = _momentos_radiales(n_nivel, l_cu)
+        escala_r = n_nivel * a0 / (2.0 * z_at)
+        numericos = (escala_r * m3 / m2, m1 / m2 / escala_r, m0 / m2 / escala_r**2)
+        error_rel = max(abs(x / y - 1.0) for x, y in zip(numericos, (r_medio, inv_r, inv_r2)))
+    verificado = error_rel <= 1e-6
+    estado = NUMERIC_ONLY if not comprobado else (VERIFIED if verificado else DISCREPANT)
     traza.add(
         kind="metodo", rule="cuantica.esperanzas_hidrogenoides",
         label="Valores esperados hidrogenoides (⟨r⟩, ⟨1/r⟩, ⟨1/r²⟩, ⟨T⟩)",
         before=f"Z={z_at}, n={n_nivel}, l={l_cu}",
         after=f"⟨r⟩={r_medio:.6g} m, ⟨T⟩={t_medio:.6g} J",
-        why="Formulas exactas de Kramers; segundo camino: relacion de Kramers s=0 y teorema del virial.",
+        why="Formulas exactas de Kramers; segundo camino: integracion numerica de las funciones de onda radiales (n <= 25).",
     )
     return {
         "valores": {
@@ -403,7 +434,8 @@ def esperanzas_hidrogenoides(entrada: dict[str, Any], traza: Trace) -> dict[str,
             "energia_nivel_eV": "eV",
             "radio_bohr_a0_m": "m",
         },
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "kramers_s0_y_virial", f"Kramers(s=0)={kramers_s0:.3e}, T+E={t_medio + e_nivel:.3e} J"),
+        "sello": Seal(estado, "integracion_radial",
+                      f"error relativo={error_rel:.3e}" if comprobado else "n > 25: sin integración de contraste"),
         "hipotesis": (
             ("atomo_hidrogenoide_no_relativista", "asumida"),
             ("autoestado_nlm_suministrado", "cumplida"),
@@ -435,6 +467,8 @@ def pozo_finito_1d_enlazados(entrada: dict[str, Any], traza: Trace) -> dict[str,
         raise error("BAD_INPUT", "masa_kg, semi_ancho_a_m y profundidad_v0_J deben ser > 0")
     hbar = _cte("hbar")
     r_param = math.sqrt(2.0 * masa * v0 * semi * semi) / hbar
+    if r_param > 1e6:
+        raise error("BAD_INPUT", f"R = {r_param:.3g}: el pozo tiene millones de estados ligados; fuera de presupuesto")
     conteo = 1
     candidato = 1
     while candidato * math.pi / 2.0 < r_param:
@@ -721,11 +755,11 @@ def sistema_dos_estados_cuantico(entrada: dict[str, Any], traza: Trace) -> dict[
     energia_t = energia_esperada(r1_real, r1_imag, r2_real, r2_imag)
     prob1 = r1_real * r1_real + r1_imag * r1_imag
     prob2 = r2_real * r2_real + r2_imag * r2_imag
-    verificado = (math.isclose(e_menos + e_mas, h11 + h22, rel_tol=1e-12, abs_tol=1e-30)
-                  and math.isclose(e_menos * e_mas, h11 * h22 - h12 * h12,
-                                   rel_tol=1e-12, abs_tol=1e-30)
-                  and math.isclose(prob1 + prob2, 1.0, rel_tol=0.0, abs_tol=1e-12)
-                  and math.isclose(energia_t, energia0, rel_tol=1e-12, abs_tol=1e-30))
+    escala = max(abs(h11), abs(h22), abs(h12))
+    verificado = (abs(e_menos + e_mas - (h11 + h22)) <= 1e-12 * escala
+                  and abs(e_menos * e_mas - (h11 * h22 - h12 * h12)) <= 1e-12 * escala * escala
+                  and abs(prob1 + prob2 - 1.0) <= 1e-12
+                  and abs(energia_t - energia0) <= 1e-12 * escala)
     angulo_mezcla = 0.5 * math.atan2(2.0 * h12, h11 - h22) if (h11 != h22 or h12 != 0) else 0.0
     traza.add(
         kind="metodo", rule="cuantica.sistema_dos_estados",
@@ -929,7 +963,7 @@ def sistema_n_niveles_cuantico(entrada: dict[str, Any], traza: Trace) -> dict[st
     converge), ordenados ascendentemente; evolucion exacta espectral
     c(t) = V exp(-iEt/hbar) V^T c(0), valida tambien con degeneracion.
     Generaliza sistema_dos_estados_cuantico y sistema_tres_niveles_cuantico.
-    Segundo camino: traza y determinante (via LU) de los autovalores
+    Segundo camino: traza y residuo H·v − E·v de cada autopar
     frente al Hamiltoniano, norma conservada y energia esperada
     conservada entre 0 y t; en los tests, reducciones N=2/N=3 contra
     las ops dedicadas y serie de Taylor 4x4 independiente.
@@ -969,13 +1003,9 @@ def sistema_n_niveles_cuantico(entrada: dict[str, Any], traza: Trace) -> dict[st
                     f"el estado inicial debe estar normalizado (suma |ai|^2=1), llego suma={norma2:.6g}")
     hbar = _cte("hbar")
 
-    def _matmul(A, B):
-        return [[sum(A[i][k] * B[k][j] for k in range(n_niv)) for j in range(n_niv)] for i in range(n_niv)]
-
-    def _traspuesta(A):
-        return [[A[j][i] for j in range(n_niv)] for i in range(n_niv)]
-
     A = [fila[:] for fila in H]
+    if n_niv > 60:
+        raise error("BAD_INPUT", "como máximo 60 niveles")
     V = [[1.0 if i == j else 0.0 for j in range(n_niv)] for i in range(n_niv)]
     if escala > 0:
         convergido = False
@@ -997,13 +1027,14 @@ def sistema_n_niveles_cuantico(entrada: dict[str, Any], traza: Trace) -> dict[st
                         tt = -1.0 / (-tau + math.sqrt(1.0 + tau * tau))
                     cos_r = 1.0 / math.sqrt(1.0 + tt * tt)
                     sin_r = tt * cos_r
-                    J = [[1.0 if i == j else 0.0 for j in range(n_niv)] for i in range(n_niv)]
-                    J[pp][pp] = cos_r
-                    J[qq][qq] = cos_r
-                    J[pp][qq] = sin_r
-                    J[qq][pp] = -sin_r
-                    A = _matmul(_traspuesta(J), _matmul(A, J))
-                    V = _matmul(V, J)
+                    for M in (A, V):          # columnas: M·J
+                        for fila in M:
+                            fp, fq = fila[pp], fila[qq]
+                            fila[pp], fila[qq] = cos_r * fp - sin_r * fq, sin_r * fp + cos_r * fq
+                    fp_, fq_ = A[pp], A[qq]       # filas: J^T·A
+                    A[pp] = [cos_r * x - sin_r * y for x, y in zip(fp_, fq_)]
+                    A[qq] = [sin_r * x + cos_r * y for x, y in zip(fp_, fq_)]
+                    A[pp][qq] = A[qq][pp] = 0.0
         fuera_fin = math.sqrt(sum(A[i][j] ** 2 for i in range(n_niv) for j in range(i + 1, n_niv)))
         if not convergido and fuera_fin > 1e-12 * escala:
             raise error("BAD_INPUT", "las rotaciones de Jacobi no convergieron para este Hamiltoniano")
@@ -1029,38 +1060,20 @@ def sistema_n_niveles_cuantico(entrada: dict[str, Any], traza: Trace) -> dict[st
     energia_t = _energia_esperada(c_t)
     probs = [z.real * z.real + z.imag * z.imag for z in c_t]
 
-    def _determinante(mat) -> float:
-        Mx = [fila[:] for fila in mat]
-        det = 1.0
-        for col in range(n_niv):
-            piv = max(range(col, n_niv), key=lambda r: abs(Mx[r][col]))
-            if Mx[piv][col] == 0.0:
-                return 0.0
-            if piv != col:
-                Mx[col], Mx[piv] = Mx[piv], Mx[col]
-                det = -det
-            det *= Mx[col][col]
-            for r in range(col + 1, n_niv):
-                factor = Mx[r][col] / Mx[col][col]
-                for cc in range(col, n_niv):
-                    Mx[r][cc] -= factor * Mx[col][cc]
-        return det
-
-    det_h = _determinante(H)
-    prod_e = 1.0
-    for e in evals:
-        prod_e *= e
     traza_h = sum(H[i][i] for i in range(n_niv))
-    verificado = (abs(sum(evals) - traza_h) <= 1e-12 * max(escala, abs(traza_h), 1e-300)
-                  and abs(prod_e - det_h) <= 1e-9 * max(escala ** n_niv, abs(det_h), 1e-300)
-                  and abs(sum(probs) - 1.0) <= 1e-12
-                  and abs(energia_t - energia0) <= 1e-9 * max(escala, abs(energia0), 1e-300))
+    # cada autopar se comprueba contra el Hamiltoniano original: H v = E v
+    residuo = max(abs(sum(H[i][k] * vecs[k][n] for k in range(n_niv)) - evals[n] * vecs[i][n])
+                  for n in range(n_niv) for i in range(n_niv))
+    verificado = (abs(sum(evals) - traza_h) <= 1e-12 * n_niv * escala
+                  and residuo <= 1e-9 * escala
+                  and abs(sum(probs) - 1.0) <= 1e-12 * n_niv
+                  and abs(energia_t - energia0) <= 1e-9 * escala)
     traza.add(
         kind="metodo", rule="cuantica.sistema_n_niveles",
         label="Sistema de N niveles: Jacobi generalizado y evolucion espectral",
         before=f"N={n_niv}, t={tiempo:g} s",
         after=f"E1={evals[0]:.6g} J, EN={evals[-1]:.6g} J, P1(t)={probs[0]:.6g}",
-        why="Diagonalizacion de Jacobi generalizada y exponencial espectral exacta; segundo camino: traza/determinante (LU), norma y energia esperada conservadas.",
+        why="Diagonalizacion de Jacobi generalizada y exponencial espectral exacta; segundo camino: traza y residuo H·v = E·v, norma y energia esperada conservadas.",
     )
     valores: dict[str, float] = {}
     unidades: dict[str, str] = {}
@@ -1080,7 +1093,7 @@ def sistema_n_niveles_cuantico(entrada: dict[str, Any], traza: Trace) -> dict[st
     return {
         "valores": valores,
         "unidades": unidades,
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "traza_det_energia_n_niveles", f"<H>(0)={energia0:.6g} J, <H>(t)={energia_t:.6g} J"),
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "autopares_energia_n_niveles", f"<H>(0)={energia0:.6g} J, <H>(t)={energia_t:.6g} J"),
         "hipotesis": (
             ("hamiltoniano_real_simetrico_suministrado", "cumplida"),
             ("estado_inicial_real_normalizado", "cumplida"),
@@ -1095,7 +1108,7 @@ def degeneracion_sistema_cuantico(entrada: dict[str, Any], traza: Trace) -> dict
     Sistemas y formulas cerradas (sin campo magnetico ni interacciones que
     rompan la simetria): hidrogenoide n^2 (pares (l,m) con l<n), hidrogenoide
     con espin 2n^2, oscilador 3D isotropo (N+1)(N+2)/2 con N=nx+ny+nz, rotor
-    rigido 2l+1 (m=-l..l) y caja 3D cubica (permutaciones de (nx,ny,nz);
+    rigido 2l+1 (m=-l..l) y caja 3D cubica (todas las ternas con la misma nx²+ny²+nz²;
     caja no cubica declarada fuera de alcance). Segundo camino: enumeracion
     explicita de los estados del nivel, contada sin usar la formula cerrada.
     """
@@ -1134,18 +1147,28 @@ def degeneracion_sistema_cuantico(entrada: dict[str, Any], traza: Trace) -> dict
         params = {"l": float(l_cu)}
         detalle = f"l={l_cu}"
     elif sistema == "caja_3d_cubica":
-        import itertools
         nx_c = _entero("nx", 1)
         ny_c = _entero("ny", 1)
         nz_c = _entero("nz", 1)
-        if nx_c == ny_c == nz_c:
-            formula = 1
-        elif nx_c == ny_c or nx_c == nz_c or ny_c == nz_c:
-            formula = 3
-        else:
-            formula = 6
-        enumerada = len(set(itertools.permutations((nx_c, ny_c, nz_c))))
-        desc_formula = "permutaciones de (nx,ny,nz)"
+        suma = nx_c * nx_c + ny_c * ny_c + nz_c * nz_c
+        raiz = math.isqrt(suma)
+        if raiz > 2000:
+            raise error("BAD_INPUT", "números cuánticos demasiado grandes para enumerar la degeneración")
+        formula = 0
+        for a in range(1, raiz + 1):
+            for b in range(1, raiz + 1):
+                resto = suma - a * a - b * b
+                if resto >= 1 and math.isqrt(resto) ** 2 == resto:
+                    formula += 1
+        # segundo camino: ternas ordenadas a <= b <= c y sus permutaciones
+        enumerada = 0
+        for a in range(1, raiz + 1):
+            for b in range(a, raiz + 1):
+                resto = suma - a * a - b * b
+                if resto >= b * b and math.isqrt(resto) ** 2 == resto:
+                    c_ = math.isqrt(resto)
+                    enumerada += 1 if a == c_ else (3 if a == b or b == c_ else 6)
+        desc_formula = "ternas con la misma suma de cuadrados"
         params = {"nx": float(nx_c), "ny": float(ny_c), "nz": float(nz_c)}
         detalle = f"(nx,ny,nz)=({nx_c},{ny_c},{nz_c})"
     else:

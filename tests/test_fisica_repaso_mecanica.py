@@ -216,3 +216,18 @@ def test_superficie_concava_se_corta_en_la_cara_del_vertice():
               espesores_siguientes_m=[], distancia_objeto_m=0.5, posicion_stop_m=0.0, radio_stop_m=0.01)
     assert r.ok and r.valores["altura_marginal_primera_superficie_m"] == pytest.approx(0.01, rel=0.01)
     assert r.sello.verdict == "verificado"
+
+
+def test_caja_cubica_cuenta_degeneraciones_accidentales():
+    r = _calc("degeneracion_sistema_cuantico", sistema="caja_3d_cubica", nx=3, ny=3, nz=3)
+    assert r.ok and r.valores["degeneracion"] == 4.0  # (3,3,3), (5,1,1), (1,5,1), (1,1,5)
+
+
+def test_caja_alargada_no_pierde_estados_degenerados():
+    r = _calc("particula_caja_3d", longitud_x_m=1e-8, longitud_y_m=1e-9, longitud_z_m=1e-9, nx=10, ny=1, nz=1)
+    assert r.ok and r.valores["limite_busqueda_degeneracion"] >= 10
+
+
+def test_esperanzas_hidrogenoides_contra_integracion_radial():
+    r = _calc("esperanzas_hidrogenoides", Z=2, n=4, l=2)
+    assert r.ok and r.sello.verdict == "verificado"
