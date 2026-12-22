@@ -86,7 +86,7 @@ Generado por `tools/signals_lab_boundaries.py --write`; verificado por `tests/te
 | `fixed_point_dsp.fixed_point_biquad_df1` | PROPIO | motor canónico de punto fijo: biquad DF-I entero | no | 3 |
 | `fixed_point_dsp.DspCostReport` | DATOS | resultado de `estimate_dsp_cost` | no | 1 |
 | `fixed_point_dsp.estimate_dsp_cost` | PROPIO | estimación de coste hardware (mult/sumas/memoria/ciclos) | no | 2 |
-| `ofdm_modulation.constellation_points` | DELEGA | `comms.constellation` bpsk/qpsk/mqam(16); etiquetas y orden históricos | sí | 2 |
+| `ofdm_modulation.constellation_points` | DELEGA | `comms.constellation` bpsk/qpsk/mqam(16); etiquetas y orden históricos | sí | 3 |
 | `biquad_sos.FixedPointQuantizer` | DELEGA | `fixed_point_dsp.quantize_fixed_point` (nearest_even, overflow validado) | sí | 3 |
 | `eye_diagram_persistence.generate_eye_persistence` | DELEGA | BER equivalente por Q: `gaussian_q.q_func` → `comms.metrics.q_function` | sí | 4 |
 | `trs_digital.q_func` | DELEGA | reexportación de `gaussian_q.q_func` (adaptador histórico) | sí | 12 |
