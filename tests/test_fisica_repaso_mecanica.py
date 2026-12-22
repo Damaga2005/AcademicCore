@@ -269,3 +269,32 @@ def test_periodo_nulo_se_rechaza():
     with pytest.raises(Exception, match="BAD_INPUT"):
         calcular({"operacion": "calculadora_fisica_nuclear_i_particules", "entrada": {
             "modo": "radiactividad", "t_s": 1.0, "t": 1.0, "T_half_s": 0.0, "N0": 1.0}})
+
+
+def test_gauss_esfera_exponente_menos_dos_no_anula_el_potencial_interior():
+    e = {"operacion": "calculadora_electrostatica_continua_simetries", "entrada": {
+        "geometria": "esferica", "R1": 1.0, "R2": 2.0, "n": -2.0, "rho_0": 1e-9, "r_eval_m": 1.0}}
+    r = calcular(e)
+    assert r.ok and r.sello.verdict == "verificado", r
+    k = 1.0 / (4 * math.pi * 8.8541878128e-12)
+    c = k * 4 * math.pi * 1e-9 * 4.0
+    esperado = k * (4 * math.pi * 1e-9 * 4.0 * 1.0) / 2.0 + c * (math.log(2.0) + 1.0 * (0.5 - 1.0))
+    assert r.valores["potencial_V_R1_V"] == pytest.approx(esperado, rel=1e-6)
+
+
+def test_campo_en_el_eje_de_espira_poligonal_tiende_a_la_circular():
+    r = calcular({"operacion": "calculadora_magnetostatica_corrents_general", "entrada": {
+        "tipo": "poligon", "n": 2000, "R": 0.1, "I": 3.0, "distancia_eje_z_m": 0.07}})
+    assert r.ok and r.sello.verdict == "verificado", r
+    circular = 4e-7 * math.pi * 3.0 * 0.01 / (2 * (0.01 + 0.0049) ** 1.5)
+    assert r.valores["campo_B_eje_T"] == pytest.approx(circular, rel=1e-5)
+
+
+def test_varilla_punto_axial_exterior_no_es_cero():
+    r = calcular({"operacion": "calculadora_distribucio_lineal_general", "entrada": {
+        "mode": "segments", "segmentos": [{"p1": [0, 0, 0], "p2": [1, 0, 0], "Q": 1e-9}],
+        "punto_evaluacion": [2, 0, 0], "carga_prueba_q": 0.0}})
+    assert r.ok and r.sello.verdict == "verificado", r
+    k = 1.0 / (4 * math.pi * 8.8541878128e-12)
+    assert r.valores["Ex_total_V_m"] == pytest.approx(k * 1e-9 * (1.0 - 0.5), rel=1e-6)
+    assert r.valores["potencial_V"] == pytest.approx(k * 1e-9 * math.log(2.0), rel=1e-6)
