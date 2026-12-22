@@ -319,9 +319,7 @@ def aleta_e_intercambiador_cruzado(entrada: dict[str, Any], traza: Trace) -> dic
         else:
             perimetro = num(entrada, "perimetro_m")
             area_t = num(entrada, "area_transversal_m2")
-        punta = entrada.get("punta", "corregida")
-        if punta not in ("corregida", "adiabatica"):
-            raise error("BAD_INPUT", f"punta no soportada: {punta!r} (corregida, adiabatica)")
+        adiabatica = entrada.get("punta_adiabatica") is True  # sin declararlo: longitud corregida
         longitud = num(entrada, "longitud_m")
         h_conv = num(entrada, "h_W_m2K")
         t_base = num(entrada, "T_base_K")
@@ -330,7 +328,7 @@ def aleta_e_intercambiador_cruzado(entrada: dict[str, Any], traza: Trace) -> dic
             raise error("BAD_INPUT", "k/perimetro/area/longitud/h deben ser > 0")
         theta_b = t_base - t_fluido
         m_param = math.sqrt(h_conv * perimetro / (k_cond * area_t))
-        lc = longitud + (area_t / perimetro if punta == "corregida" else 0.0)
+        lc = longitud + (0.0 if adiabatica else area_t / perimetro)
         calor = math.sqrt(h_conv * perimetro * k_cond * area_t) * theta_b * math.tanh(m_param * lc)
         q_max = h_conv * perimetro * lc * theta_b
         eficiencia = calor / q_max if q_max != 0 else 0.0

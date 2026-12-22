@@ -17,7 +17,7 @@ from academic_core.domain.circuits.physics import validacion_externa as VE
 def test_informe_coincide_en_todos_los_casos_en_alcance():
     inf = VE.ejecutar_validacion_externa()
     assert (inf["en_alcance"], inf["coinciden"], inf["difieren"],
-            inf["sin_valor_o_error"], inf["no_soportados"]) == (235, 235, 0, 0, 0)
+            inf["sin_valor_o_error"], inf["no_soportados"]) == (246, 246, 0, 0, 0)
     for fila in inf["detalle"]:
         assert fila["estado"] == "coincide", fila
         assert fila["motor"] is not None and fila["fuente"] and fila["operacion"]
@@ -26,12 +26,12 @@ def test_informe_coincide_en_todos_los_casos_en_alcance():
 
 def test_catalogo_trazable_y_clasificado():
     ids = [c.id for c in VE.CASOS_VALIDACION]
-    assert len(ids) == len(set(ids)) == 235
+    assert len(ids) == len(set(ids)) == 246
     por_tipo = {}
     for c in VE.CASOS_VALIDACION:
         assert c.fuente and c.cantidad and c.nota_tolerancia and (c.tol_rel > 0 or c.tol_abs > 0)
         por_tipo[c.tipo] = por_tipo.get(c.tipo, 0) + 1
-    assert por_tipo == {"oficial": 229, "analitico": 2, "experimental": 4}
+    assert por_tipo == {"oficial": 240, "analitico": 2, "experimental": 4}
 
 
 def test_no_soportados_declarados_nunca_cuentan_como_resueltos():
@@ -84,7 +84,7 @@ def test_un_mismatch_hace_fallar_el_informe(monkeypatch):
         if c.id == "V02" else c for c in VE.CASOS_VALIDACION)
     monkeypatch.setattr(VE, "CASOS_VALIDACION", alterados)
     inf = VE.ejecutar_validacion_externa()
-    assert inf["difieren"] == 1 and inf["coinciden"] == 234
+    assert inf["difieren"] == 1 and inf["coinciden"] == 245
     fila = next(f for f in inf["detalle"] if f["id"] == "V02")
     assert fila["estado"] == "difiere"
 
@@ -117,3 +117,16 @@ def test_la_masa_de_relleno_ntnu_no_cambia_lo_pedido():
     valores = calcular({"operacion": op, "entrada": {**datos, "m": 7.3 * datos["m"]}}).valores
     for magnitud, oficial, _, tol in esperados:
         assert abs(valores[magnitud] - oficial) <= tol * abs(oficial)
+
+
+def test_la_entrada_con_ni_exige_cada_dato():
+    import pytest
+
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    from academic_core.domain.circuits.physics.validacion_examenes_dispositivos import CASOS
+
+    for _, _, op, datos, _, _ in (CASOS[0], CASOS[3], CASOS[-1]):
+        for clave in datos:
+            resto = {k: v for k, v in datos.items() if k != clave}
+            with pytest.raises(Exception):
+                calcular({"operacion": op, "entrada": resto})

@@ -14,7 +14,7 @@ CASOS = (
      (("fraccion_vacantes", 0.000167, "1", 3e-2),), "la solución usa T = °C + 273 y k = 1,38e-23"),
     ("M03", "MIT 10.302 Transport Processes (OCW, Fall 2004), Exam 1, problema 2a-b (aguja con punta aislada)",
      "aleta_e_intercambiador_cruzado",
-     {"modo": "aleta", "punta": "adiabatica", "diametro_m": 0.01, "longitud_m": 0.35, "k_W_mK": 121.0,
+     {"modo": "aleta", "punta_adiabatica": True, "diametro_m": 0.01, "longitud_m": 0.35, "k_W_mK": 121.0,
       "h_W_m2K": 17.0, "T_base_K": 333.15, "T_fluido_K": 293.15},
      (("T_extremo_K", 298.75, "K", 1e-3), ("Q_aleta_W", 2.82, "W", 5e-3)),
      "25,6 °C (±0,3 K) y 2,82 W; solución manuscrita"),
