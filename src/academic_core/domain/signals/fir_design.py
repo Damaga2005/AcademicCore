@@ -18,7 +18,7 @@ from typing import List, Optional, Sequence, Tuple
 from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.conv import sinc
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.signals.template import FilterTemplate, FilterType
+from academic_core.domain.signals.template import FilterTemplate, FilterType, require_single_band
 from academic_core.domain.signals.windows import WindowKind, get_window_samples
 
 
@@ -182,6 +182,7 @@ def estimate_firpm_order(template: FilterTemplate) -> Tuple[int, int]:
     M = (-10 * log10(delta_p * delta_a) - 13) / (14.602 * (Fa - Fp)) - 1
     L = M + 1
     """
+    require_single_band(template)
     delta_F = template.transition_band_F
     if delta_F <= 0:
         raise SignalsError(SignalsStatus.INVALID, "Transition bandwidth Fa - Fp must be > 0")
@@ -198,7 +199,7 @@ def estimate_firpm_order(template: FilterTemplate) -> Tuple[int, int]:
 
 
 def design_fir_window(
-    cutoff_F: float | FilterTemplate,
+    cutoff_F: float | Tuple[float, float] | FilterTemplate,
     L: Optional[int | WindowKind] = None,
     window_kind: WindowKind = WindowKind.RECTANGULAR,
     filter_type: FilterType = FilterType.LOWPASS,
@@ -209,10 +210,18 @@ def design_fir_window(
     Can be invoked with:
     1. Numerical arguments: design_fir_window(cutoff_F=0.2, L=31, window_kind=WindowKind.HAMMING)
     2. FilterTemplate: design_fir_window(template, window_kind=WindowKind.HAMMING)
+    3. Band filters: design_fir_window((0.2, 0.3), 31, window_kind, FilterType.BANDPASS / BANDSTOP)
+
+    BANDPASS and BANDSTOP need the two cut-offs (F1, F2) and are not designed from a template: until
+    2026-12-22 they returned the low-pass taps labelled with the requested type.
     """
+    band = (FilterType.BANDPASS, FilterType.BANDSTOP)
     if isinstance(cutoff_F, FilterTemplate):
         template = cutoff_F
         filter_type = template.filter_type
+        if filter_type in band:
+            raise SignalsError(SignalsStatus.INVALID,
+                               "Band filters need two cut-offs: design_fir_window((F1, F2), L, window, type)")
         if isinstance(L, WindowKind):
             window_kind = L
             L = None
@@ -228,7 +237,13 @@ def design_fir_window(
             SignalsStatus.INVALID,
             "Highpass FIR filter requires odd length L (even order M) to avoid mandatory zero at omega=pi (Type II symmetry)",
         )
-    if not (0.0 < cutoff_F < 0.5):
+    if filter_type in band:
+        if not (isinstance(cutoff_F, (tuple, list)) and len(cutoff_F) == 2 and 0.0 < cutoff_F[0] < cutoff_F[1] < 0.5):
+            raise SignalsError(SignalsStatus.INVALID, "Band filters need cut-offs (F1, F2) with 0 < F1 < F2 < 0.5")
+        if filter_type == FilterType.BANDSTOP and L % 2 == 0:
+            raise SignalsError(SignalsStatus.INVALID,
+                               "Bandstop FIR filter requires odd length L (Type II has a zero at omega=pi)")
+    elif isinstance(cutoff_F, (tuple, list)) or not (0.0 < cutoff_F < 0.5):
         raise SignalsError(SignalsStatus.INVALID, "Cutoff frequency must lie in (0, 0.5)")
 
     M = L - 1
@@ -236,13 +251,15 @@ def design_fir_window(
     w = get_window_samples(kind=window_kind, L=L, symmetric=False, beta=beta)
 
     b: List[float] = []
-    two_B = 2.0 * cutoff_F
+    edges = [2.0 * f for f in cutoff_F] if filter_type in band else [2.0 * cutoff_F]
 
     for n in range(L):
         k = n - M_half
-        h_ideal = two_B * sinc(two_B * k)
+        h_ideal = edges[-1] * sinc(edges[-1] * k)
+        if filter_type in band:  # low-pass at F2 minus low-pass at F1
+            h_ideal -= edges[0] * sinc(edges[0] * k)
 
-        if filter_type == FilterType.HIGHPASS:
+        if filter_type in (FilterType.HIGHPASS, FilterType.BANDSTOP):
             # Spectral inversion: delta[n - M/2] - lowpass
             h_ideal = (1.0 if abs(k) < 1e-12 else 0.0) - h_ideal
 
@@ -272,6 +289,8 @@ def design_fir_frequency_sampling(
     """
     if N <= 0:
         raise SignalsError(SignalsStatus.INVALID, "N must be positive")
+    if filter_type not in (FilterType.LOWPASS, FilterType.HIGHPASS):
+        raise SignalsError(SignalsStatus.INVALID, "Frequency sampling is implemented for low-pass and high-pass only")
     if filter_type == FilterType.HIGHPASS and N % 2 == 0:
         raise SignalsError(
             SignalsStatus.INVALID,

@@ -17,7 +17,7 @@ from enum import Enum
 from typing import List, Optional, Tuple
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.signals.template import FilterTemplate
+from academic_core.domain.signals.template import FilterTemplate, require_single_band
 
 
 class IIRFamily(str, Enum):
@@ -72,6 +72,7 @@ class IIRDesignResult:
 
 def estimate_butterworth_order(template: FilterTemplate) -> int:
     """Estimate minimum order M for Butterworth lowpass filter."""
+    require_single_band(template)
     omega_p = math.tan(math.pi * template.Fp)
     omega_a = math.tan(math.pi * template.Fa)
     if omega_p <= 0 or omega_a <= omega_p:
@@ -88,6 +89,7 @@ def estimate_butterworth_order(template: FilterTemplate) -> int:
 
 def estimate_chebyshev1_order(template: FilterTemplate) -> int:
     """Estimate minimum order M for Chebyshev Type I lowpass filter."""
+    require_single_band(template)
     omega_p = math.tan(math.pi * template.Fp)
     omega_a = math.tan(math.pi * template.Fa)
     if omega_p <= 0 or omega_a <= omega_p:
@@ -126,6 +128,7 @@ def _elliptic_k(k: float) -> float:
 
 def estimate_cauer_order(template: FilterTemplate) -> int:
     """Estimate minimum order M for Cauer / Elliptic lowpass filter using exact degree equation."""
+    require_single_band(template)
     omega_p = math.tan(math.pi * template.Fp)
     omega_a = math.tan(math.pi * template.Fa)
     if omega_a <= omega_p:
@@ -150,6 +153,7 @@ def estimate_cauer_order(template: FilterTemplate) -> int:
 
 def design_butterworth_iir(template: FilterTemplate) -> IIRDesignResult:
     """Design digital Butterworth lowpass filter via bilinear transform."""
+    require_single_band(template)
     M = estimate_butterworth_order(template)
     omega_p = math.tan(math.pi * template.Fp)
     eps_p = 10.0 ** (template.alpha_p_db / 10.0) - 1.0

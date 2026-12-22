@@ -654,3 +654,9 @@ Cambios sin efecto en los resultados (digest idéntico antes y después en los c
 `tests/test_signals_fir_window_official_vtu.py`: preguntas de examen VTU resueltas en los apuntes de JNNCE (unidad 7). Siete ejercicios: 5 coinciden (ventanas rectangular, Hamming y Hann; N = 7, 9 y 11) y 2 son errata de la fuente (π ≈ 22/7 con seis decimales, xfail estricto). Sustituye a las frases anteriores que dicen que el FIR por ventanas no tiene caso oficial. Siguen sin caso oficial de coeficientes: Blackman, Kaiser, triangular, paso alto y paso banda.
 
 Además, desde la sección de optimización: las trayectorias de Smith certificadas se calculan en coma fija entera con la ruta rigurosa de respaldo (mismos doubles en 800 trayectorias; stub simple 12 ms → 3 ms), y los bucles de Monte Carlo y del detector M-ario sacan fuera el trabajo repetido.
+
+### Filtros de banda (2026-12-22)
+
+- **Defecto corregido:** `design_fir_window` aceptaba paso banda y banda eliminada y devolvía los coeficientes de un paso bajo; el muestreo en frecuencia los trataba como paso alto. Ahora paso banda y banda eliminada exigen los dos cortes (F1, F2) y lo demás falla cerrado. No eran accesibles desde la interfaz.
+- **Regla 11:** paso alto, paso banda y banda eliminada de los mismos apuntes (pp. 55-68) coinciden (tolerancia de una unidad de la última cifra porque la fuente trunca) salvo dos erratas (xfail estricto). Contraste adicional con `scipy.signal.firwin`.
+- Siguen sin caso oficial de coeficientes: Blackman, Kaiser y triangular. El ejemplo de Kaiser de esa fuente no imprime coeficientes.

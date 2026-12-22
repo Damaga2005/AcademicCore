@@ -130,3 +130,11 @@ class FilterTemplate:
             href=float(href),
             fm_hz=fm_hz,
         )
+
+
+def require_single_band(template: FilterTemplate) -> None:
+    """Fail closed for band types: a template has one (Fp, Fa) pair, and the designers built on it would
+    silently treat BANDPASS / BANDSTOP as low-pass (they did until 2026-12-22)."""
+    if template.filter_type in (FilterType.BANDPASS, FilterType.BANDSTOP):
+        raise SignalsError(SignalsStatus.INVALID,
+                           "A two-edge FilterTemplate does not express a band-pass or band-stop filter")
