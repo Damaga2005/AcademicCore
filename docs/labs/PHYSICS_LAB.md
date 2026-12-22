@@ -4014,3 +4014,10 @@ ninguna prueba contrasta con la física de cada operación; donde la unidad depe
 una integral idéntica; los resultados de cinco campos de prueba son idénticos bit a bit. En esta máquina, los
 campos con muchas integrales nulas bajan de unos 100–150 ms a 4–40 ms; el ejemplo canónico y los campos sin
 ceros apenas cambian (0,1–0,45 s): su coste está en la cuadratura del motor matemático, que no se ha tocado.
+
+**Rapidez del panel (añadido el 2026-12-22).** El coste que notaba quien usa la aplicación no estaba en el motor
+sino en el paso a paso: el trazador de sustituciones recorría todas las asignaciones del fichero en cada línea
+ejecutada, y el desarrollo se calculaba dos veces por resultado. Con las asignaciones indexadas por línea y el
+desarrollo guardado en el resultado, al recorrer las 332 operaciones por el panel (misma máquina, sin pantalla)
+el total de «calcular» pasa de 50,3 s a 5,9 s, el percentil 95 de 621 ms a 38 ms y el peor caso de 8,4 s a
+0,64 s (operadores de Maxwell). El desarrollo de las 332 es idéntico carácter a carácter al anterior.

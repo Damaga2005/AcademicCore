@@ -206,12 +206,15 @@ class ResultadoFisica:
     def desarrollo(self) -> Trace:
         """Paso a paso completo (datos, fórmula, cálculo, resultados, comprobación).
 
-        Se construye al pedirlo; :attr:`traza` sigue siendo la del motor.
+        Se construye la primera vez que se pide y se guarda (lo piden la pantalla y el
+        informe); :attr:`traza` sigue siendo la del motor.
         """
         from academic_core.domain.circuits.physics.guia import desarrollo
 
-        return desarrollo(self.operacion, self.entrada, self.traza, self.valores,
-                          self.unidades, self.sello)
+        if "_desarrollo" not in self.__dict__:
+            object.__setattr__(self, "_desarrollo", desarrollo(
+                self.operacion, self.entrada, self.traza, self.valores, self.unidades, self.sello))
+        return self.__dict__["_desarrollo"]
 
     @property
     def ok(self) -> bool:

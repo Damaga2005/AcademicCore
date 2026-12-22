@@ -50,3 +50,27 @@ def test_degeneracion_de_la_caja_coincide_con_la_fuerza_bruta(n):
 def test_entradas_enormes_se_rechazan(op, cambios):
     with pytest.raises(AcademicCoreError):
         calcular({"operacion": op, "entrada": {**MUESTRAS[op], **cambios}})
+
+
+def test_el_paso_a_paso_se_construye_una_sola_vez_por_resultado():
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    from academic_core.domain.circuits.physics.muestras import MUESTRAS
+
+    op = "dispersion_vidrio_catalogo"
+    r = calcular({"operacion": op, "entrada": MUESTRAS[op]})
+    assert r.desarrollo() is r.desarrollo()
+
+
+def test_el_paso_a_paso_de_un_calculo_con_bucles_largos_no_tarda_segundos():
+    """Guarda de regresión: el trazador recorría todas las asignaciones del fichero en cada
+    línea y esta operación tardaba unos 2 s por desarrollo. El margen es amplio para el CI."""
+    import time
+
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    from academic_core.domain.circuits.physics.muestras import MUESTRAS
+
+    op = "dispersion_vidrio_catalogo"
+    r = calcular({"operacion": op, "entrada": MUESTRAS[op]})
+    inicio = time.perf_counter()
+    r.desarrollo()
+    assert time.perf_counter() - inicio < 1.0

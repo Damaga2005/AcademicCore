@@ -165,10 +165,15 @@ def _calcula(valor: ast.AST) -> bool:
 
 
 @lru_cache(maxsize=None)
-def _asignaciones(fichero: str) -> dict[tuple[int, int], tuple[str, ast.AST, int]]:
-    """{(línea inicial, línea final): (destino, expresión, línea)} de cada asignación simple."""
+def _asignaciones(fichero: str) -> dict[int, tuple[int, str, ast.AST, bool]]:
+    """{línea inicial: (línea final, destino, expresión, parcial)} de cada asignación simple.
+
+    Va indexado por línea porque se consulta en cada línea que ejecuta el cálculo.
+    """
     arbol = ast.parse("".join(linecache.getlines(fichero)))
-    salida = {}
+    bucles = [(b.lineno, b.end_lineno or b.lineno) for b in ast.walk(arbol)
+              if isinstance(b, (ast.For, ast.While))]
+    salida: dict[int, tuple[int, str, ast.AST, bool]] = {}
     for n in ast.walk(arbol):
         if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name):
             destino, valor = n.targets[0].id, n.value
@@ -180,9 +185,8 @@ def _asignaciones(fichero: str) -> dict[tuple[int, int], tuple[str, ast.AST, int
         if isinstance(valor, ast.IfExp) or not _calcula(valor):
             continue
         acumula = any(isinstance(x, ast.Name) and x.id == destino for x in ast.walk(valor))
-        bucle = any(isinstance(b, (ast.For, ast.While)) and b.lineno < n.lineno <= (b.end_lineno or b.lineno)
-                    for b in ast.walk(arbol))
-        salida[(n.lineno, n.end_lineno or n.lineno)] = (destino, valor, acumula or bucle)
+        bucle = any(a < n.lineno <= b for a, b in bucles)
+        salida.setdefault(n.lineno, (n.end_lineno or n.lineno, destino, valor, acumula or bucle))
     return salida
 
 
@@ -252,10 +256,10 @@ def pasos(operacion: Callable[..., Any], entrada: dict[str, Any], traza: Any) ->
         if evento == "line" and id(marco) not in pendientes:
             fichero = marco.f_code.co_filename
             linea = marco.f_lineno
-            for (ini, fin), (destino, valor, parcial) in _asignaciones(fichero).items():
-                if ini == linea and (fichero, ini) not in vistas:
-                    pendientes[id(marco)] = ((ini, fin), destino, valor, _leidos(valor, marco), parcial)
-                    break
+            asignacion = _asignaciones(fichero).get(linea)
+            if asignacion is not None and (fichero, linea) not in vistas:
+                fin, destino, valor, parcial = asignacion
+                pendientes[id(marco)] = ((linea, fin), destino, valor, _leidos(valor, marco), parcial)
         return local
 
     def observa(marco: Any, _evento: str, _arg: Any):
