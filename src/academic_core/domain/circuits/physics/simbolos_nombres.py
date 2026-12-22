@@ -19,7 +19,7 @@ _LATEX_GRIEGA = {"α": r"\alpha", "β": r"\beta", "γ": r"\gamma", "Δ": r"\Delt
                  "θ": r"\theta", "λ": r"\lambda", "μ": r"\mu", "ν": r"\nu", "π": r"\pi", "ρ": r"\rho",
                  "σ": r"\sigma", "τ": r"\tau", "φ": r"\varphi", "ω": r"\omega", "η": r"\eta",
                  "κ": r"\kappa", "χ": r"\chi", "ψ": r"\psi", "ξ": r"\xi", "Γ": r"\Gamma", "Φ": r"\Phi",
-                 "Ω": r"\Omega"}
+                 "Ω": r"\Omega", "ħ": r"\hbar"}
 #: palabra del código -> símbolo habitual
 MAGNITUDES = {
     "masa": "m", "energia": "E", "periodo": "T", "fuerza": "F", "velocidad": "v", "vel": "v",
@@ -75,6 +75,24 @@ _DE_SUPER = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻", "0123456789+-")
 _SUPER = str.maketrans("0123456789+-", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻")
 
 
+#: constantes del código -> (símbolo habitual, subíndices)
+_CONSTANTES = {
+    "R_GAS": ("R", ()), "K_COULOMB": ("k", ("e",)), "EPSILON_0": ("ε", ("0",)), "MU_0": ("μ", ("0",)),
+    "ETA_0": ("η", ("0",)), "C_LIGHT": ("c", ()), "H_PLANCK": ("h", ()), "H_BAR": ("ħ", ()),
+    "hbar": ("ħ", ()), "Q_E": ("e", ()), "E_CHARGE": ("e", ()), "K_B": ("k", ("B",)),
+    "K_BOLTZMANN": ("k", ("B",)), "SIGMA_STEFAN": ("σ", ()), "SIGMA_SB": ("σ", ()),
+    "CONSTANTE_WIEN": ("b", ()), "WIEN_B": ("b", ()), "G_GRAVITACIONAL": ("G", ()),
+    "M_ELECTRON": ("m", ("e",)), "LAMBDA_COMPTON": ("λ", ("C",)), "M_PROTON_U": ("m", ("p",)),
+    "M_NEUTRON_U": ("m", ("n",)), "I_0_ACOUSTIC": ("I", ("0",)), "P_0_ACOUSTIC": ("p", ("0",)),
+}
+#: nombres pegados del código: magnitud y su subíndice. Lista cerrada, leída del motor: una regla
+#: general escribiría «dx» (un diferencial) como «d» con subíndice «x»
+_PEGADOS = frozenset(
+    "Ax Ay Az Ex Ey Ez Hx Hy Hz Fx Fy Fk fx fy fz ax ay bx by bz cx cy cz ex ey kx ky kz lx ly lz "
+    "nx ny nz oy oz px py pz qx qy qz rx ry rz sx sy sz ty tz ux uy uz vx vy vz TH TC QH QC Ta Td "
+    "Pa Pd Va Ua Ud Cp Cv cp cv ce Lp Up na nd nv ra rg rp vd Pb Pc Tb Tc Ub Uc Vb".split())
+
+
 def _segun_nombre(nombre: str, sufijo: str, unidad: str) -> str:
     """El mismo final significa cosas distintas según la magnitud que nombra."""
     if sufijo == "m3" and not nombre.startswith(("volumen", "V_")):
@@ -106,7 +124,13 @@ def unidad_de_clave(clave: str) -> tuple[str, str]:
 
 def _partes(nombre: str, abreviar: bool) -> tuple[str, list[str], str]:
     """(cabeza, subíndices, prima)."""
+    if abreviar and nombre in _CONSTANTES:
+        cabeza, subs = _CONSTANTES[nombre]
+        return cabeza, list(subs), ""
     trozos = [t for t in nombre.split("_") if t] or [nombre]
+    pegado = abreviar and trozos[0] in _PEGADOS
+    if pegado:  # TH -> T_H; Ez_aprox -> E_{z,aprox}
+        trozos[:1] = [trozos[0][0], trozos[0][1]]
     prima = "'" if len(trozos) > 1 and any(t in _COMA for t in trozos[1:]) else ""
     trozos = [trozos[0]] + [t for t in trozos[1:] if t not in _COMA and t not in ("val", "valor")]
     if trozos[:2] == ["uno", "sobre"] and len(trozos) > 2:
@@ -185,6 +209,8 @@ def texto(nombre: str, abreviar: bool = True) -> str:
     if derivada:
         base, orden = derivada
         return texto(base, abreviar) + ("\u0308" if orden == 2 else "\u0307")
+    if abreviar and nombre in _PEGADOS and nombre[1] not in _SUBINDICES:
+        return nombre  # Unicode no tiene ese subíndice y «T H» se lee peor que «TH»
     cabeza, subs, prima = _partes(nombre, abreviar)
     salida, sueltos = cabeza + prima, []
     for s in subs:

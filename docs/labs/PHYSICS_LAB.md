@@ -4209,3 +4209,18 @@ Valores y sellos de los ejemplos: idénticos. **Coste:** la suma del paso a paso
   las 4.286 vistas con fórmula de las 332 operaciones, 0 errores, 0 desbordes y ninguna fórmula por debajo
   del 75 %. El redimensionado se probó a 800, 1500 y 1100 px de ventana en 10 operaciones.
 - **No comprobado:** en Windows ni con pantalla real; paneles mucho más estrechos pueden reducir más.
+
+### 9.417 Constantes y subíndices con su símbolo en el paso a paso (2026-12-22)
+
+- Las constantes del código se escriben con su símbolo (`R_GAS` → R, `K_COULOMB` → kₑ, `EPSILON_0` → ε₀,
+  `C_LIGHT` → c, `hbar` → ħ, etc.).
+- Los nombres pegados llevan subíndice (`TH` → T_H, `vx` → v_x, `Ez_aprox` → E_{z,aprox}). Es una lista
+  cerrada leída del motor, para no convertir un diferencial (`dx`) en un subíndice; un nombre nuevo que no
+  esté en la lista se escribe como en el código.
+- Si dos nombres de una operación darían el mismo símbolo, ambos conservan el nombre completo.
+- **Comprobado:** valores, veredicto y detalle del sello de las 332 sin cambios; las 4.284 vistas con
+  fórmula en el visor (QtWebEngine, Linux sin pantalla) sin errores, desbordes ni fórmulas bajo el 75 %;
+  las fórmulas compilan con pdflatex. Hay dos pasos menos (`dipol_electric_eixos`,
+  `velocitat_deriva_densitat_corrent`): al coincidir el símbolo, se reconocen como repetidos del motor.
+- **No comprobado:** no se han revisado en imagen las 332; en el texto del motor (no en las fórmulas)
+  `T_H` sigue apareciendo como «T H».

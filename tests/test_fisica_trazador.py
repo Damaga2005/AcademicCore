@@ -90,3 +90,24 @@ def test_registros_largos_en_varias_lineas_y_sin_unidades_falsas():
     assert r"\begin{array}" in tex
     assert "varias" not in tex
     assert r"\mathrm{-}" not in tex
+
+
+@pytest.mark.parametrize("nombre, escrito", [
+    ("R_GAS", "R"), ("K_COULOMB", "k_{e}"), ("C_LIGHT", "c"), ("EPSILON_0", r"\varepsilon_{0}"),
+    ("MU_0", r"\mu_{0}"), ("hbar", r"\hbar"), ("TH", "T_{H}"), ("vx", "v_{x}"),
+    ("Ez_aprox", r"E_{z,\mathrm{aprox}}"), ("dx", r"\mathrm{dx}"), ("M_0", "M_{0}"),
+])
+def test_constantes_y_nombres_pegados_se_escriben_como_en_fisica(nombre, escrito):
+    assert simbolos_nombres.latex(nombre) == escrito
+
+
+def test_el_nombre_completo_se_conserva_si_dos_chocan():
+    largos = simbolos_nombres.sin_choques({"TH", "T_H"})
+    assert largos == {"TH", "T_H"}
+    assert simbolos_nombres.latex("TH", abreviar=False) != simbolos_nombres.latex("T_H", abreviar=False)
+
+
+def test_el_paso_a_paso_no_ensena_nombres_de_constantes_del_codigo():
+    texto = "".join(p.latex or "" for p in calcular({"operacion": "ciclo_carnot", "entrada": MUESTRAS["ciclo_carnot"]}).desarrollo().steps)
+    assert r"\mathrm{GAS}" not in texto and r"\mathrm{TH}" not in texto
+    assert "Q_{H} = n\\, R\\, T_{H}" in texto
