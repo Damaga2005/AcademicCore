@@ -201,21 +201,37 @@ def konig(entrada, v) -> Esquema | None:
                           "Velocidades a escala (plano xy); posiciones ilustrativas.")
 
 
-def momento_sistema(entrada, v) -> Esquema:
+def momento_sistema(entrada, v) -> Esquema | None:
+    R, w = entrada["R"], entrada["omega_z"]
+    rc = (list(entrada["r_CM"]) + [0.0, 0.0, 0.0])[:3]
+    vc = (list(entrada["v_CM"]) + [0.0, 0.0, 0.0])[:3]
+    if rc[2] or vc[2]:
+        return None  # fuera del plano xy: la proyección engañaría
+    # el mismo montaje que calcula el motor: barra paralela a y, girando en torno a z
+    partes = [((rc[0], rc[1] + s * R), (vc[0] - s * w * R, vc[1])) for s in (1, -1)]
+    pts = [(0.0, 0.0), (rc[0], rc[1])] + [p for p, _ in partes]
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    margen = 0.6 * max(max(xs) - min(xs), max(ys) - min(ys), 1e-9)
+    ejes = Ejes(min(xs) - margen, max(xs) + margen, min(ys) - margen, max(ys) + margen, (60, 45, 580, 345),
+                igual=True)
     lienzo = Lienzo()
-    cx, cy = 400.0, 180.0
-    lienzo.linea(60, 340, 600, 340, GRIS)
-    lienzo.linea(100, 380, 100, 60, GRIS)
-    lienzo.circulo(cx, cy, 70, color=AZUL, grosor=1.6, nombre="giro")
-    lienzo.circulo(cx + 70, cy, 9, AZUL, NEGRO, nombre="partícula")
-    lienzo.circulo(cx - 70, cy, 9, AZUL, NEGRO, nombre="partícula")
+    lienzo.linea(40, ejes.y(0), 600, ejes.y(0), GRIS, 1, nombre="eje x")
+    lienzo.linea(ejes.x(0), 40, ejes.x(0), 355, GRIS, 1, nombre="eje y")
+    lienzo.linea(*ejes.p(*partes[0][0]), *ejes.p(*partes[1][0]), color=NEGRO, grosor=2, nombre="barra")
+    tope = max([math.hypot(*u) for _, u in partes] + [math.hypot(vc[0], vc[1])]) or 1.0
+    for n, (p, u) in enumerate(partes, 1):
+        x, y = ejes.p(*p)
+        lienzo.circulo(x, y, 9, AZUL, NEGRO, nombre="partícula")
+        lienzo.texto(x - 14, y + 4, f"{n}", AZUL, ancla="end")
+        lienzo.flecha(x, y, x + 70 * u[0] / tope, y - 70 * u[1] / tope, AZUL, nombre=f"v{n}")
+    cx, cy = ejes.p(rc[0], rc[1])
     lienzo.circulo(cx, cy, 5, NEGRO, NEGRO, nombre="CM")
-    lienzo.flecha(100, 340, cx, cy, GRIS, "r_CM", nombre="r_CM")
-    lienzo.flecha(cx, cy, cx + 100, cy, ROJO, "v_CM", nombre="v_CM")
-    lienzo.texto(320, 390, f"ω = {numero(entrada['omega_z'], 'rad/s')}; L total en z = "
-                           f"{numero(v['L_total_SLAB'][2], 'kg·m²/s')}", NEGRO, ancla="middle")
+    lienzo.flecha(ejes.x(0), ejes.y(0), cx, cy, GRIS, "r_CM", nombre="r_CM")
+    lienzo.flecha(cx, cy, cx + 70 * vc[0] / tope, cy - 70 * vc[1] / tope, ROJO, "v_CM", nombre="v_CM")
+    lienzo.texto(320, 390, f"ω = {numero(w, 'rad/s')}; L total en z = {numero(v['L_total_SLAB'][2], 'kg·m²/s')}",
+                 NEGRO, ancla="middle")
     return lienzo.esquema("Momento angular de un sistema", "L total = L del centro de masas + L respecto a él.",
-                          "Esquema; los vectores no están a escala.")
+                          "Posiciones a escala; velocidades a escala entre sí.")
 
 
 def circulacion(entrada, v) -> Esquema:

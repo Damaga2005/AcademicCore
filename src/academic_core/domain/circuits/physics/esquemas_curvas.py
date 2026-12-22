@@ -69,7 +69,8 @@ def _grafica(titulo, descripcion, series, ejex, ejey, marcas=(), lineas_y=(), pu
 def maxwell_velocidades(entrada, v) -> Esquema | None:
     op, vrms = "distribucion_maxwell_boltzmann_velocidades", v["rapidez_rms_m_s"]
     serie = _serie(op, entrada, "v", "densidad_probabilidad_f_v", vrms * 0.02, vrms * 2.6, 70)
-    marcas = [(entrada["v"], v["densidad_probabilidad_f_v"], f"v = {numero(entrada['v'], 'm/s')}")]
+    marcas = ([(entrada["v"], v["densidad_probabilidad_f_v"], f"v = {numero(entrada['v'], 'm/s')}")]
+              if "v" in entrada else [])
     return _grafica("Distribución de Maxwell-Boltzmann", f"Rapidez más probable "
                     f"{numero(v['rapidez_mas_probable_v_p_m_s'], 'm/s')}, media {numero(v['rapidez_media_v_m_s'], 'm/s')}"
                     f" y cuadrática media {numero(vrms, 'm/s')}.", [(serie, AZUL, "f(v)")], "v (m/s)", "f(v)",

@@ -67,7 +67,8 @@ def ciclotron(entrada, v) -> Esquema:
     lienzo.curva(puntos, ROJO, 1.8, nombre="espiral")
     _datos(lienzo, [(f"B = {numero(entrada['B'], 'T')}", AZUL), (f"R = {numero(entrada['R'], 'm')}", NEGRO),
                     (f"f = {numero(v['frequencia_MHz'], 'MHz')}", NEGRO), (f"K máx = {numero(v['K_max_MeV'], 'MeV')}", ROJO),
-                    (f"{numero(v['n_voltes_requerides'])} vueltas", GRIS)], 455, 100)
+                    *([(f"{numero(v['n_voltes_requerides'])} vueltas", GRIS)] if "n_voltes_requerides" in v else [])],
+           455, 100)
     return lienzo.esquema("Ciclotrón", f"Sale con {numero(v['K_max_MeV'], 'MeV')} tras crecer en espiral.",
                           "La espiral es ilustrativa: no dibuja cada vuelta real.")
 
@@ -223,7 +224,9 @@ def conductores_concentricos(entrada, v) -> Esquema:
     mayor = max(radios)
     for i, r in enumerate(sorted(radios, reverse=True)):
         lienzo.circulo(cx, cy, 160 * r / mayor, "#e3eefb" if i % 2 == 0 else "#ffffff", AZUL, 2, nombre="superficie")
-    _datos(lienzo, [(f"R{i + 1} = {numero(r, 'm')}", AZUL) for i, r in enumerate(radios)]
+    _datos(lienzo, [(f"Q{i} = {numero(entrada[f'carga_Q{i}_C'], 'C')}", ROJO if entrada[f"carga_Q{i}_C"] >= 0
+                     else AZUL) for i in (1, 2) if f"carga_Q{i}_C" in entrada]
+           + [(f"R{i + 1} = {numero(r, 'm')}", AZUL) for i, r in enumerate(radios)]
            + [(f"V1 final = {numero(v['V1_final_V'], 'V')}", VERDE), (entrada["accion_tierra"].replace("_", " "), GRIS)], 440, 110)
     return lienzo.esquema("Conductores concéntricos", "Esfera y corteza conductoras con conexión a tierra.",
                           "Radios a escala (sección).")

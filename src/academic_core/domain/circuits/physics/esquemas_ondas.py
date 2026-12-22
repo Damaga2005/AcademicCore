@@ -136,6 +136,13 @@ def young(entrada, v) -> Esquema | None:
     lienzo.curva([(480 + 100 * math.cos(math.pi * (y - 210) / 48) ** 2, y) for y in range(60, 361, 2)], AZUL,
                  nombre="intensidad")
     lienzo.flecha(455, 210, 455, 162, ROJO, nombre="interfranja")
+    if "posicion_y_m" in entrada:  # P a la misma escala que las franjas: 48 px por interfranja
+        y = entrada["posicion_y_m"]
+        py = 210 - 48 * y / dy
+        dentro = 60 <= py <= 360
+        lienzo.circulo(470, min(360, max(60, py)), 6, ROJO, NEGRO, nombre="punto P")
+        lienzo.texto(445, min(372, max(52, py)) - 6, f"P: y = {numero(y, 'm')}" + ("" if dentro else " (fuera)"),
+                     ROJO, ancla="end")
     lienzo.texto(445, 180, f"Δy = {numero(dy, 'm')}", ROJO, ancla="end")
     lienzo.texto(118, 215, f"d = {numero(d, 'm')}", NEGRO, ancla="end")
     lienzo.texto(300, 385, f"D = {numero(D, 'm')}", NEGRO, ancla="middle")

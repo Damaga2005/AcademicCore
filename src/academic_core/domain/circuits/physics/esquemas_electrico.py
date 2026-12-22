@@ -102,24 +102,33 @@ def conductores_conectados(entrada, v) -> Esquema:
 
 
 def dipolo(entrada, v) -> Esquema:
-    Q, a = entrada["Q"], entrada["a"]
-    lienzo = Lienzo()
-    for x, signo, color in ((240, "−", AZUL), (400, "+", ROJO)):
-        lienzo.circulo(x, 215, 16, color, NEGRO, nombre=f"carga {signo}")
-        lienzo.texto(x, 220, signo, "#ffffff", 18, "middle")
-    lienzo.flecha(262, 215, 378, 215, VERDE, nombre="p")
-    for s in (-1, 1):
-        for h in (70, 140):
-            lienzo.curva([(400 - 160 * (1 - math.cos(math.pi * i / 40)) / 2, 215 - s * h * math.sin(math.pi * i / 40))
-                          for i in range(41)], "#c9a227", 1.3, nombre="línea de campo")
-    lienzo.texto(320, 250, f"cargas en ±a, a = {numero(a, 'm')}", GRIS, ancla="middle")
-    lienzo.texto(320, 45, f"±{con_prefijo(abs(Q), 'C')}; p = {numero(v['momento_dipolar_p_C_m'], 'C·m')}", NEGRO,
-                 ancla="middle")
-    lienzo.texto(320, 385, f"E en el punto pedido: {numero(v['campo_electrico_modulo_N_C'], 'N/C')}", NARANJA,
-                 ancla="middle")
-    return lienzo.esquema("Dipolo eléctrico", f"Cargas ±{con_prefijo(abs(Q), 'C')}; campo en el punto "
+    Q, a, P = entrada["Q"], entrada["a"], entrada["punto"]
+    z, rho = P[2], math.hypot(P[0], P[1])
+    E = v["campo_electrico_vector_N_C"]
+    Erho = (E[0] * P[0] + E[1] * P[1]) / rho if rho else 0.0
+    lienzo, cx, cy = Lienzo(), 240.0, 215.0
+    k = min(140.0 / max(abs(z), a), 260.0 / max(rho, a))
+    sa = max(a * k, 28.0)  # las cargas, separadas al menos para distinguirse
+    lienzo.linea(cx, 50, cx, 380, GRIS, 1, True, nombre="eje z")
+    lienzo.texto(cx - 10, 58, "z", GRIS, ancla="end")
+    for y, signo, color in ((cy - sa, "+", ROJO), (cy + sa, "−", AZUL)):
+        lienzo.circulo(cx, y, 13, color, NEGRO, nombre=f"carga {signo}")
+        lienzo.texto(cx, y + 5, signo, "#ffffff", 18, "middle")
+    lienzo.flecha(cx - 30, cy + sa, cx - 30, cy - sa, VERDE, nombre="p")
+    lienzo.texto(cx - 38, cy + 4, "p", VERDE, ancla="end")
+    px, py = cx + rho * k, cy - z * k
+    lienzo.circulo(px, py, 5, NEGRO, NEGRO, nombre="P")
+    lienzo.texto(px + 10, py + 16, "P", NEGRO)
+    m = math.hypot(Erho, E[2])
+    if m:
+        lienzo.flecha(px, py, px + 55 * Erho / m, py - 55 * E[2] / m, NARANJA, nombre="E")
+        lienzo.texto(px + 55 * Erho / m + 10, py - 55 * E[2] / m, "E", NARANJA)
+    lienzo.texto(620, 50, f"±{con_prefijo(abs(Q), 'C')}, a = {numero(a, 'm')}", NEGRO, ancla="end")
+    lienzo.texto(620, 72, f"p = {numero(v['momento_dipolar_p_C_m'], 'C·m')}", VERDE, ancla="end")
+    lienzo.texto(620, 94, f"|E(P)| = {numero(v['campo_electrico_modulo_N_C'], 'N/C')}", NARANJA, ancla="end")
+    return lienzo.esquema("Dipolo eléctrico", f"Cargas ±{con_prefijo(abs(Q), 'C')} en z = ±a; campo en P "
                           f"{numero(v['campo_electrico_modulo_N_C'], 'N/C')}.",
-                          "Momento dipolar de − a +; líneas de campo de + a −.")
+                          "Posiciones a escala" + ("." if a * k >= 28 else " salvo la separación de las cargas."))
 
 
 def cargas_en_el_espacio(entrada, v) -> Esquema:
@@ -267,10 +276,23 @@ def induccion_hilo_espira(entrada, v) -> Esquema:
     k = 380.0 / (a + b)
     xh = 110.0
     lienzo.linea(xh, 50, xh, 380, NARANJA, 4, nombre="hilo")
-    lienzo.flecha(xh - 16, 300, xh - 16, 160, NARANJA, nombre="I1")
+    if I1:  # corriente positiva: hacia arriba
+        lienzo.flecha(xh - 16, 300 if I1 > 0 else 160, xh - 16, 160 if I1 > 0 else 300, NARANJA, nombre="I1")
     x = xh + a * k
     alto = min(c * k, 270.0)
     lienzo.rect(x, 215 - alto / 2, b * k, alto, "none", AZUL, 3, "espira")
+    I2 = entrada["I2"] if "I2" in entrada else 0.0
+    F = v["fuerza_neta_N"] if "fuerza_neta_N" in v else 0.0
+    if I2:  # I2 > 0: en el lado cercano, en el sentido de la I1 positiva
+        sube, baja = 215 - alto / 6, 215 + alto / 6
+        lienzo.flecha(x + 10, baja if I2 > 0 else sube, x + 10, sube if I2 > 0 else baja, AZUL, nombre="I2")
+        lienzo.texto(x + 18, 219, f"I2 = {numero(I2, 'A')}", AZUL, 12)
+    if F:  # F > 0: atracción hacia el hilo
+        medio = x + b * k / 2
+        lienzo.flecha(medio + (30 if F > 0 else -30), 215 + alto / 4, medio - (30 if F > 0 else -30),
+                      215 + alto / 4, ROJO, nombre="fuerza")
+        lienzo.texto(medio, 215 + alto / 4 + 20, f"F = {numero(abs(F), 'N')} "
+                     f"({'atracción' if F > 0 else 'repulsión'})", ROJO, 12, "middle")
     lienzo.texto(xh - 24, 140, f"I1 = {numero(I1, 'A')}", NARANJA, ancla="end")
     lienzo.texto((xh + x) / 2, 225 + alto / 2 + 18, f"a = {numero(a, 'm')}", GRIS, ancla="middle")
     lienzo.texto(x + b * k / 2, 215 - alto / 2 - 10, f"b = {numero(b, 'm')}", AZUL, ancla="middle")

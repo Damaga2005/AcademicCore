@@ -40,14 +40,14 @@ def trazado(entrada, v) -> Esquema | None:
     hs = primero("altura_marginal_salida_m", "altura_radial_marginal_salida_m", "altura_principal_en_stop_m")
     rotulo_salida = "h salida" if "altura_marginal_en_stop_m" not in v else "h principal en el stop"
     escala = 75.0 / max(abs(h1), abs(hs), 1e-12)
-    puntos = [(60, cy), (xs[0], cy - abs(h1) * escala), (xs[-1], cy - abs(hs) * escala)]
+    puntos = [(60, cy), (xs[0], cy - h1 * escala), (xs[-1], cy - hs * escala)]  # con signo: puede cruzar el eje
     lienzo.curva(puntos, NARANJA, 2, nombre="rayo marginal")
     lienzo.flecha(*puntos[-1], puntos[-1][0] + 90, puntos[-1][1], NARANJA, nombre="salida")
     lienzo.circulo(60, cy, 4, VERDE, VERDE, nombre="objeto")
     if "distancia_objeto_m" in entrada:
         lienzo.texto(60, cy + 22, f"objeto a {numero(entrada['distancia_objeto_m'], 'm')}", VERDE, ancla="middle")
-    lienzo.texto(xs[0] - 8, cy - abs(h1) * escala - 6, f"h = {numero(h1, 'm')}", NARANJA, ancla="end")
-    lienzo.texto(xs[-1] + 40, cy - abs(hs) * escala - 8, f"{rotulo_salida} = {numero(hs, 'm')}", NARANJA)
+    lienzo.texto(xs[0] - 8, cy - h1 * escala - 6, f"h = {numero(h1, 'm')}", NARANJA, ancla="end")
+    lienzo.texto(xs[-1] + 40, cy - hs * escala - 8, f"{rotulo_salida} = {numero(hs, 'm')}", NARANJA)
     n = entrada["indices_despues"]
     lienzo.texto(320, 385, "índices tras cada superficie: " + ", ".join(numero(x) for x in n), GRIS,
                  ancla="middle")
@@ -145,7 +145,7 @@ def lente_de_modo(entrada, v) -> Esquema | None:
 
     if "distancia_imagen_s_prime_m" not in v or entrada["submodo"] != "lente":
         return None
-    return lente({"altura_objeto_y_m": v["altura_objeto_y_m"]}, {"distancia_focal_f_m": v["distancia_focal_imagen_f_prime_m"],
+    return lente({"altura_objeto_y_m": v["altura_objeto_y_m"]} if "altura_objeto_y_m" in v else {}, {"distancia_focal_f_m": v["distancia_focal_imagen_f_prime_m"],
                            "posicion_objeto_s_m": v["distancia_objeto_s_m"],
                            "posicion_imagen_s_prima_m": v["distancia_imagen_s_prime_m"],
                            "aumento_lateral": v["aumento_lateral_m"]})

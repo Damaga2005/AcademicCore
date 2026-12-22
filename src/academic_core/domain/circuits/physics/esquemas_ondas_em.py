@@ -53,17 +53,81 @@ def _valores(lienzo, v, y=345.0) -> list[str]:
     return escritos
 
 
+def _unitario(a):
+    m = math.sqrt(sum(c * c for c in a))
+    return [c / m for c in a] if m > 1e-300 else None
+
+
+def _cruz(a, b):
+    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+
+
+def _direcciones(entrada, v):
+    """(k, E, H) unitarios en los ejes del problema; None en lo que el problema no fija."""
+    k = next((v[c] for c in ("direccion_k", "u_k", "u_p") if c in v and isinstance(v[c], list)), None)
+    if k is None and "direccion_propagacion" in entrada:
+        k = entrada["direccion_propagacion"]
+    if k is None and "k_y" in entrada:
+        k = [0.0, float(entrada["k_y"]), 0.0]
+    k = _unitario(k) if k is not None else None
+    if k is None:
+        return None, None, None
+    e = next((v[c] for c in ("direccion_E", "u_E", "u_e") if c in v), None)
+    if e is None:  # fasor: la parte real (t = 0) y, si es nula, la imaginaria
+        for claves in (("Ex_re", "Ey_re", "Ez_re"), ("Ex_im", "Ey_im", "Ez_im"), ("Ex_V_m", "Ey_V_m", "Ez_V_m")):
+            origen = dict(entrada, **v)
+            if any(c in origen for c in claves):
+                cand = [float(origen[c]) if c in origen else 0.0 for c in claves]
+                if _unitario(cand):
+                    e = cand
+                    break
+    if e is None and "Hx_re" in v:  # E = η H × k
+        for sufijo in ("re", "im"):
+            h = [v[f"H{c}_{sufijo}"] for c in "xyz"]
+            if _unitario(h):
+                e = _cruz(h, k)
+                break
+    e = _unitario(e) if e is not None else None
+    return k, e, (_unitario(_cruz(k, e)) if e is not None else None)
+
+
+def _onda_en_ejes(lienzo, k, e, h) -> None:
+    """La onda dibujada en perspectiva sobre los ejes x, y, z del problema."""
+    cx, cy = 300.0, 205.0
+
+    def proy(p):
+        return cx + p[1] - 0.6 * p[0], cy - p[2] + 0.45 * p[0]
+
+    for eje, nombre in (((1, 0, 0), "x"), ((0, 1, 0), "y"), ((0, 0, 1), "z")):
+        lienzo.linea(cx, cy, *proy([c * 130 for c in eje]), color=GRIS, grosor=1, nombre=nombre)
+        lienzo.texto(*proy([c * 142 for c in eje]), nombre, GRIS)
+    lienzo.flecha(cx, cy, *proy([c * 150 for c in k]), NEGRO, "k", nombre="k")
+    for d, largo, color, rotulo in ((e, 62, ROJO, "E"), (h, 50, AZUL, "H")):
+        if d is None:
+            continue
+        lienzo.curva([proy([k[i] * 140 * t + d[i] * largo * math.sin(4 * math.pi * t) for i in range(3)])
+                      for t in (n / 120 for n in range(121))], color, 1.8, nombre=f"onda {rotulo}")
+        lienzo.flecha(cx, cy, *proy([c * 75 for c in d]), color, rotulo, nombre=rotulo)
+
+
 def onda_plana(entrada, v) -> Esquema | None:
     lienzo = Lienzo()
-    cx, cy = 90.0, 190.0
-    _ejes(lienzo, cx, cy)
-    _onda(lienzo, cx, cy)
+    k, e, h = _direcciones(entrada, v)
+    if k is None:
+        cx, cy = 90.0, 190.0
+        _ejes(lienzo, cx, cy)
+        _onda(lienzo, cx, cy)
+        nota = "El problema no fija la dirección: orientación de ejemplo."
+    else:
+        _onda_en_ejes(lienzo, k, e, h)
+        nota = ("Direcciones en los ejes del problema (perspectiva)." if e is not None
+                else "Dirección de propagación en los ejes del problema; el problema no fija E.")
     escritos = _valores(lienzo, v)
     if not escritos:
         return None
-    return lienzo.esquema("Onda electromagnética plana", "E y H perpendiculares entre sí y a la propagación: "
-                          + "; ".join(escritos[:4]) + ".",
-                          "Orientación relativa; los ejes no son las direcciones cartesianas del problema.")
+    hacia = "" if k is None else "k = (" + "; ".join(numero(round(c, 3)) for c in k) + "). "
+    return lienzo.esquema("Onda electromagnética plana", hacia + "E y H perpendiculares entre sí y a la "
+                          "propagación: " + "; ".join(escritos[:4]) + ".", nota)
 
 
 def onda_con_perdidas(entrada, v) -> Esquema | None:

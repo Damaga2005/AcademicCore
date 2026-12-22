@@ -10,7 +10,9 @@ from academic_core.domain.circuits.physics.esquemas_lienzo import (
 
 
 def lente(entrada, v) -> Esquema | None:
-    f, s, y = v["distancia_focal_f_m"], v["posicion_objeto_s_m"], entrada["altura_objeto_y_m"]
+    f, s = v["distancia_focal_f_m"], v["posicion_objeto_s_m"]
+    # sin altura de objeto en el enunciado se dibuja uno de referencia: posiciones y aumento no dependen de ella
+    y = entrada["altura_objeto_y_m"] if "altura_objeto_y_m" in entrada else 0.1 * abs(f)
     si, m = v.get("posicion_imagen_s_prima_m"), v.get("aumento_lateral")
     if si is None or m is None or not math.isfinite(si) or not y:
         return None

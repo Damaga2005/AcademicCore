@@ -165,7 +165,7 @@ def _flecha(op, nombre, **cambios):
 
 def test_en_el_selector_la_fuerza_electrica_se_opone_a_la_magnetica():
     # B sale del papel y la partícula va a la derecha: v×B baja, luego E debe subir
-    assert _flecha("selector_velocitats_wien", "trayectoria")[0] > 0
+    assert _flecha("selector_velocitats_wien", "salida")[0] > 0
     assert _flecha("selector_velocitats_wien", "E")[1] < 0
 
 
@@ -224,3 +224,70 @@ def test_no_se_dibuja_un_caso_que_el_dibujo_no_representa():
     lupa = calcular({"operacion": "instrumentos_opticos_aumentos",
                      "entrada": {"modo": "lupa", "focal_m": 0.05, "distancia_observacion_m": 0.25}})
     assert esquema(lupa) is None
+
+
+# ---------------------------------------------------------------- sentido y signo
+
+
+def _puntos(raiz, nombre):
+    for e in raiz.iter(SVG + "polyline"):
+        if e.get("data-nombre") == nombre:
+            return [tuple(map(float, p.split(","))) for p in e.get("points").split()]
+    raise AssertionError(nombre)
+
+
+def test_el_selector_desvia_segun_la_velocidad_y_el_signo_de_la_carga():
+    def final(v, q):
+        _, _, raiz = _dibujo("selector_velocitats_wien", v_particula=v, q=q)
+        return _puntos(raiz, "trayectoria")[-1][1] - 215.0  # +: hacia abajo
+
+    q = 1.602176634e-19
+    assert final(9e5, q) > 1 and final(9e5, -q) < -1  # rápida: manda qvB, hacia abajo si q > 0
+    assert final(4e5, q) < -1 and final(4e5, -q) > 1
+    _, _, raiz = _dibujo("selector_velocitats_wien")
+    assert abs(_puntos(raiz, "trayectoria")[-1][1] - 215.0) < 1e-6  # a v = E/B pasa recta
+
+
+def test_la_onda_plana_se_dibuja_en_la_direccion_del_problema():
+    def punta(direccion):
+        _, _, raiz = _dibujo("ona_plana_1d_harmonico_medi", direccion=direccion, dir_H=[0.0, 1.0, 0.0]
+                             if direccion[1] != "y" else [1.0, 0.0, 0.0])
+        x1, y1, x2, y2 = _lineas(raiz, "k")[0]
+        return x2 - x1, y2 - y1
+
+    for eje in "xyz":
+        mas, menos = punta("+" + eje), punta("-" + eje)
+        assert mas == pytest.approx((-menos[0], -menos[1]))
+    assert punta("+z")[1] < 0 and punta("+y")[0] > 0
+
+
+def test_la_fuerza_sobre_la_espira_cambia_de_sentido_con_la_corriente():
+    def sentido(I2):
+        _, _, raiz = _dibujo("fil_indefinit_espira_rectangular_forca_i_fem", I2=I2)
+        x1, _, x2, _ = _lineas(raiz, "fuerza")[0]
+        return x2 - x1
+
+    assert sentido(2.0) < 0 < sentido(-2.0)  # corrientes paralelas se atraen (el hilo está a la izquierda)
+
+
+def test_el_campo_del_dipolo_en_el_eje_y_en_el_ecuador():
+    def vertical(punto):
+        _, _, raiz = _dibujo("dipol_electric_eixos", punto=punto)
+        _, y1, _, y2 = _lineas(raiz, "E")[0]
+        return y2 - y1
+
+    assert vertical([0.0, 0.0, 0.5]) < 0 < vertical([0.3, 0.0, 0.0])  # paralelo a p en el eje, opuesto fuera
+
+
+def test_los_niveles_que_calcula_el_dibujo_son_los_del_motor():
+    """El dibujo rellena los niveles vecinos: cada uno se contrasta pidiéndoselo al motor."""
+    casos = [("niveles_atomicos_hidrogenoides", "n = {}", lambda n: {"n1": n, "n2": n + 1}, "E_n1_eV", range(1, 5)),
+             ("oscilador_cuantico_armonico", "n = {}", lambda n: {"n": n}, "energia_nivel_J", range(5)),
+             ("rotor_rigido_energetico", "l = {} ", lambda l: {"l": l}, "energia_J", range(4))]
+    for op, rotulo, cambios, clave, niveles in casos:
+        _, _, raiz = _dibujo(op)
+        textos = [t.text for t in raiz.iter(SVG + "text")]
+        for n in niveles:
+            i = next(i for i, t in enumerate(textos) if (t + " ").startswith(rotulo.format(n)))
+            escrito = float(textos[i + 1].split()[0].replace(",", "."))
+            assert escrito == pytest.approx(_resultado(op, **cambios(n)).valores[clave], rel=1e-3, abs=1e-30)

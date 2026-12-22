@@ -74,6 +74,8 @@ def bandas_parabolicas(entrada, v) -> Esquema:
     lienzo.linea(cx, 370, cx, 50, GRIS)
     Ek = v["energia_en_k_eV"]
     tope = max(E, Ek) * 1.4
+    if not (k1 and Ek):
+        return None  # en k = 0 no hay estado que situar sobre la parábola
     kmax = k1 * math.sqrt(tope / Ek)
     lienzo.curva([(cx + 190 * i / 50, cy - 270 * Ek * ((i / 50 * kmax) / k1) ** 2 / tope) for i in range(-50, 51)], AZUL,
                  2.4, nombre="E(k)")
@@ -320,8 +322,25 @@ def triangulacion(entrada, v) -> Esquema | None:
                           "deduce la dirección.", "Posiciones a escala entre sí, en perspectiva.")
 
 
+def _relojes(v, g) -> Esquema | None:
+    """Sin longitudes en el enunciado: el mismo intervalo en el reloj propio y en el del laboratorio."""
+    if "tiempo_dilatado_s" not in v:
+        return None
+    t0, t = v["tiempo_propio_s"], v["tiempo_dilatado_s"]
+    lienzo = Lienzo()
+    lienzo.rect(100, 120, 420 / g, 50, "#e3eefb", AZUL, 2, "propio")
+    lienzo.rect(100, 260, 420, 50, "#f9d9d6", ROJO, 2, "laboratorio")
+    lienzo.texto(100, 110, f"reloj que viaja: {numero(t0, 's')}", AZUL)
+    lienzo.texto(100, 250, f"reloj del laboratorio: {numero(t, 's')}", ROJO)
+    lienzo.texto(320, 370, f"β = {numero(v['velocidad_fraccion_c_beta'])}, γ = {numero(g)}", NEGRO, ancla="middle")
+    return lienzo.esquema("Dilatación del tiempo", f"Con γ = {numero(g)}, {numero(t0, 's')} del reloj que viaja son "
+                          f"{numero(t, 's')} en el laboratorio.", "Duraciones a escala.")
+
+
 def longitudes_relativistas(entrada, v) -> Esquema:
     g = v["factor_lorentz_gamma"]
+    if "longitud_propia_m" not in v:
+        return _relojes(v, g)
     lienzo = Lienzo()
     lienzo.rect(100, 120, 420, 50, "#e3eefb", AZUL, 2, "en reposo")
     lienzo.rect(100, 260, 420 / g, 50, "#f9d9d6", ROJO, 2, "en movimiento")

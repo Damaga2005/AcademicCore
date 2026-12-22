@@ -88,7 +88,7 @@ def carga_en_campo(entrada, v) -> Esquema:
 
 
 def selector(entrada, v) -> Esquema:
-    E, B = entrada["E"], entrada["B"]
+    E, B, q = entrada["E"], entrada["B"], entrada["q"]
     lienzo = Lienzo()
     lienzo.linea(130, 110, 510, 110, AZUL, 6, nombre="placa -")
     lienzo.linea(130, 320, 510, 320, ROJO, 6, nombre="placa +")
@@ -97,13 +97,23 @@ def selector(entrada, v) -> Esquema:
         lienzo.flecha(x, 312, x, 240, NARANJA, nombre="E")
     lienzo.texto(208, 290, f"E = {numero(E, 'V/m')}", NARANJA)
     lienzo.texto(320, 345, f"B = {numero(B, 'T')} saliendo del papel", GRIS, ancla="middle")
-    lienzo.flecha(30, 215, 590, 215, VERDE, nombre="trayectoria")
+    desvia = bool(v["desviacio_detectada"])
+    # E hacia arriba y B saliendo: qvB empuja abajo y qE arriba si q > 0; al revés si q < 0
+    abajo = (entrada["v_particula"] > v["velocitat_selector_m_s"]) == (q > 0)
+    camino = [(30.0, 215.0), (130.0, 215.0)]
+    camino += [(130 + 380 * t, 215 + ((80 if abajo else -80) if desvia else 0) * t * t)
+               for t in (i / 30 for i in range(1, 31))]
+    lienzo.curva(camino, VERDE, 2.4, nombre="trayectoria")
+    (x0, y0), (x1, y1) = camino[-2], camino[-1]
+    lienzo.flecha(x1, y1, x1 + 3 * (x1 - x0), y1 + 3 * (y1 - y0), VERDE, nombre="salida")
     lienzo.texto(320, 80, f"pasa recto con v = E/B = {numero(v['velocitat_selector_m_s'], 'm/s')}", VERDE,
                  ancla="middle")
-    estado = "se desvía" if v["desviacio_detectada"] else "pasa recto"
-    lienzo.texto(30, 240, f"esta partícula ({numero(entrada['v_particula'], 'm/s')}) {estado}", NEGRO)
+    estado = ("se desvía hacia " + ("abajo" if abajo else "arriba")) if desvia else "pasa recto"
+    lienzo.texto(30, 362, f"esta partícula (q {'> 0' if q > 0 else '< 0'}, "
+                          f"{numero(entrada['v_particula'], 'm/s')}) {estado}", NEGRO)
     return lienzo.esquema("Selector de velocidades", f"Solo pasa recto quien va a "
-                          f"{numero(v['velocitat_selector_m_s'], 'm/s')}; esta partícula {estado}.")
+                          f"{numero(v['velocitat_selector_m_s'], 'm/s')}; esta partícula {estado}.",
+                          "La curvatura es esquemática; el sentido de la desviación, no.")
 
 
 def espectrometro(entrada, v) -> Esquema:
