@@ -1565,3 +1565,41 @@ F8-H/I/J/K certifican los alcances explícitos de sus gates. No certifican por h
 4. Crear el catálogo compartido de materiales y parámetros.
 5. Añadir cobertura teórica de ciencia de materiales, fabricación/litografía, fotónica integrada y packaging avanzado.
 6. Añadir modelos teóricos y visualizaciones, con fidelidad y limitaciones declaradas.
+
+---
+
+# PHYSICS_LAB (2026-12-22)
+
+Estado global: **TESTADO** en el alcance de sus ejemplos; **no CERTIFICADO** (falta CI de este cambio,
+la mayoría de operaciones no tienen caso con solución oficial y cada comprobación cubre la magnitud
+principal, no todas las salidas). Columnas: «ejemplo verificado» = el sello de la muestra canónica sale
+«verificado»; «caso oficial» = operaciones del bloque con algún caso de `physics/validacion_externa.py`
+(incluye oráculos analíticos y referencias experimentales, no solo exámenes).
+
+| Bloque | Operaciones | Fórmulas | Ejemplo verificado | Ejemplo solo numérico | Con caso de validación |
+|---|---|---|---|---|---|
+| 01 · Cinemática 1D/3D y Relativa | 11 | 29 | 11 | 0 | 1 |
+| 02 · Dinámica de Newton y Rozamiento | 14 | 30 | 14 | 0 | 0 |
+| 03 · Trabajo, Energía y Conservación | 9 | 22 | 9 | 0 | 0 |
+| 04 · Sistemas de Partículas y Colisiones | 11 | 21 | 11 | 0 | 0 |
+| 05 · Rotación y Sólido Rígido | 16 | 34 | 16 | 0 | 0 |
+| 06 · Oscilaciones y Ondas Mecánicas | 12 | 28 | 12 | 0 | 0 |
+| 07 · Acústica y Efecto Doppler | 5 | 9 | 5 | 0 | 0 |
+| 08 · Termodinámica y Transferencia de Calor | 31 | 72 | 31 | 0 | 1 |
+| 09 · Gravitación, Órbitas y Mecánica de Fluidos | 18 | 42 | 17 | 1 | 2 |
+| 10 · Electrostática y Potencial | 11 | 24 | 11 | 0 | 2 |
+| 11 · Conductores, Capacidad y Dieléctricos | 12 | 30 | 12 | 0 | 1 |
+| 12 · Corriente Continua y Conducción | 9 | 24 | 9 | 0 | 0 |
+| 13 · Magnetostática y Fuentes de Campo | 16 | 33 | 16 | 0 | 1 |
+| 14 · Inducción Electromagnética y Energía | 11 | 31 | 11 | 0 | 1 |
+| 15 · Maxwell, Ondas EM y Fotónica | 36 | 90 | 36 | 0 | 5 |
+| 16 · Óptica Geométrica y Matricial ABCD | 20 | 42 | 19 | 1 | 0 |
+| 17 · Óptica Ondulatoria y Polarización | 5 | 12 | 5 | 0 | 0 |
+| 18 · Física Cuántica y Semiconductores | 59 | 123 | 59 | 0 | 1 |
+| 19 · Problemas Canónicos de Exámenes UPC | 7 | 18 | 7 | 0 | 0 |
+| 20 · Incidencia, Contornos, Guías y Medios con Pérdidas | 12 | 30 | 12 | 0 | 3 |
+| 21 · Metrología Experimental y Errores | 7 | 18 | 7 | 0 | 0 |
+| **Total** | **332** | **762** | **330** | **2** | **18** |
+
+Las fórmulas son texto de referencia escrito a partir del código: KaTeX las compila todas, pero no hay una
+prueba automática que compare cada fórmula con lo que calcula el motor.

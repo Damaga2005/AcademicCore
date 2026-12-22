@@ -26,6 +26,8 @@ def _validar_n_pasos(entrada: dict[str, Any]) -> int:
     crudo = req(entrada, "n_pasos")
     if isinstance(crudo, bool) or not isinstance(crudo, (int, float)) or int(crudo) != crudo or int(crudo) <= 0:
         raise error("BAD_INPUT", f"«n_pasos» debe ser un entero positivo, llegó {crudo!r}")
+    if int(crudo) > 200_000:
+        raise error("BAD_INPUT", f"«n_pasos» ≤ 200000 (presupuesto de cálculo declarado), llegó {int(crudo)}")
     return int(crudo)
 
 
@@ -138,6 +140,23 @@ def integrador_edo_convergencia(entrada: dict[str, Any], traza: Trace) -> dict[s
     }
 
 
+def _avanzar(paso, a, b, n_pasos: int):
+    """Aplica ``paso(origen, destino)`` ``n_pasos`` veces alternando los dos búferes.
+
+    Cerca del estacionario el campo acaba repitiéndose bit a bit, fijo o alternando entre dos
+    estados (último bit). Desde que se detecta, el resultado de los pasos restantes está
+    determinado por la paridad y se devuelve sin calcularlos: es el mismo campo, bit a bit.
+    """
+    for k in range(n_pasos):
+        anterior = b.copy() if k % 64 == 63 else None
+        paso(a, b)
+        a, b = b, a
+        if anterior is not None and np.array_equal(a, anterior):
+            # estado(k+1) == estado(k-1)
+            return a if (n_pasos - k - 1) % 2 == 0 else b
+    return a
+
+
 def simulacion_calor_1d_explicita(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Calor 1D explicito FTCS en una barra con extremos Dirichlet constantes (PHY-CMP-002).
 
@@ -157,6 +176,8 @@ def simulacion_calor_1d_explicita(entrada: dict[str, Any], traza: Trace) -> dict
     if isinstance(n_raw, bool) or not isinstance(n_raw, (int, float)) or int(n_raw) != n_raw or int(n_raw) < 5:
         raise error("BAD_INPUT", f"«n_puntos» debe ser un entero >= 5, llegó {n_raw!r}")
     n_puntos = int(n_raw)
+    if n_puntos > 10_001:
+        raise error("BAD_INPUT", f"«n_puntos» ≤ 10001, llegó {n_puntos}")
     if alfa <= 0 or longitud <= 0 or t_final < 0:
         raise error("BAD_INPUT", "difusividad/longitud > 0 y t_final >= 0 requeridos")
 
@@ -168,14 +189,24 @@ def simulacion_calor_1d_explicita(entrada: dict[str, Any], traza: Trace) -> dict
             return temp.tolist()
         dt_estable = 0.4 * dx * dx / alfa
         n_pasos = max(1, math.ceil(t_final / dt_estable))
+        if n_pasos > 1_000_000 or n_pasos * n > 500_000_000:
+            raise error("BAD_INPUT", f"la malla exige {n_pasos} subpasos con {n} puntos: reduce n_puntos, difusividad o t_final")
         dt = t_final / n_pasos
         r_coef = alfa * dt / (dx * dx)
-        for _ in range(n_pasos):
-            nueva = temp.copy()
-            nueva[1:-1] = temp[1:-1] + r_coef * (temp[:-2] - 2.0 * temp[1:-1] + temp[2:])
-            nueva[0], nueva[-1] = t_izq, t_der
-            temp = nueva
-        return temp.tolist()
+        # dos búferes fijos (los extremos no cambian) y operaciones en el mismo orden que
+        # T + r*(T_izq - 2T + T_der): mismo resultado bit a bit sin reservar memoria por paso
+        a, b = temp, temp.copy()
+        lap, doble = np.empty(n - 2), np.empty(n - 2)
+
+        def paso(o, d):
+            c = o[1:-1]
+            np.multiply(c, 2.0, out=doble)
+            np.subtract(o[:-2], doble, out=lap)
+            np.add(lap, o[2:], out=lap)
+            np.multiply(lap, r_coef, out=lap)
+            np.add(c, lap, out=d[1:-1])
+
+        return _avanzar(paso, a, b, n_pasos).tolist()
 
     perfil = correr(n_puntos)
     perfil_doble = correr(2 * n_puntos - 1)
@@ -256,6 +287,8 @@ def simulacion_calor_2d_explicita(entrada: dict[str, Any], traza: Trace) -> dict
             m[0, -1] = 0.5 * (t_der + t_abj)
             m[-1, 0] = 0.5 * (t_izq + t_arr)
             m[-1, -1] = 0.5 * (t_der + t_arr)
+        if max(nxp, nyp) > 1001:
+            raise error("BAD_INPUT", "como mucho 501 puntos por eje (la comprobación dobla la resolución)")
         aplicar_bordes(temp)
         if t_final == 0:
             return temp.tolist()
@@ -263,17 +296,28 @@ def simulacion_calor_2d_explicita(entrada: dict[str, Any], traza: Trace) -> dict
         n_pasos = math.ceil(t_final / dt_max)
         if n_pasos > 200000:
             raise error("BAD_INPUT", f"t_final exige {n_pasos} subpasos (> 200000): reduce difusividad o t_final, o baja la resolución")
+        if n_pasos * nxp * nyp > 2_000_000_000:
+            raise error("BAD_INPUT", f"{n_pasos} subpasos sobre {nxp}×{nyp} puntos exceden el presupuesto: baja la resolución o t_final")
         dt = t_final / n_pasos
         rx = alfa * dt / (dx * dx)
         ry = alfa * dt / (dy * dy)
-        for _ in range(n_pasos):
-            nueva = temp.copy()
-            nueva[1:-1, 1:-1] = temp[1:-1, 1:-1] \
-                + rx * (temp[1:-1, :-2] - 2.0 * temp[1:-1, 1:-1] + temp[1:-1, 2:]) \
-                + ry * (temp[:-2, 1:-1] - 2.0 * temp[1:-1, 1:-1] + temp[2:, 1:-1])
-            aplicar_bordes(nueva)
-            temp = nueva
-        return temp.tolist()
+        a, b = temp, temp.copy()
+        forma = (nyp - 2, nxp - 2)
+        lx_, ly_, doble = np.empty(forma), np.empty(forma), np.empty(forma)
+
+        def paso(o, d):
+            c = o[1:-1, 1:-1]
+            np.multiply(c, 2.0, out=doble)
+            np.subtract(o[1:-1, :-2], doble, out=lx_)
+            np.add(lx_, o[1:-1, 2:], out=lx_)
+            np.multiply(lx_, rx, out=lx_)
+            np.add(c, lx_, out=lx_)
+            np.subtract(o[:-2, 1:-1], doble, out=ly_)
+            np.add(ly_, o[2:, 1:-1], out=ly_)
+            np.multiply(ly_, ry, out=ly_)
+            np.add(lx_, ly_, out=d[1:-1, 1:-1])
+
+        return _avanzar(paso, a, b, n_pasos).tolist()
 
     perfil = correr(nx, ny)
     perfil_doble = correr(2 * nx - 1, 2 * ny - 1)

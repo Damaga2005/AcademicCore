@@ -7,8 +7,12 @@ Punto de entrada unificado:
 
 from __future__ import annotations
 
+import math
+
 from typing import Any, Callable
 
+from academic_core.errors import AcademicCoreError
+from academic_core.domain.circuits.physics import comprobaciones as _sellos
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.physics import (
     acustica_ones,
@@ -496,6 +500,62 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
 }
 
 
+_CAUSAS: tuple[tuple[type[BaseException], str], ...] = (
+    (ZeroDivisionError, "los datos llevan a una división por cero (¿alguna magnitud nula?)"),
+    (ArithmeticError, "los datos dan un número demasiado grande para calcularlo"),
+    (KeyError, "falta un dato o un nombre no es uno de los admitidos"),
+    (IndexError, "faltan elementos en alguna lista de datos"),
+    (TypeError, "algún dato no tiene el tipo esperado (número, texto o lista)"),
+    (ValueError, "algún dato está fuera del dominio de la fórmula (¿signo o rango?)"),
+)
+
+
+def _ejecutar(op: str, fn: Callable[..., dict[str, Any]], entrada: dict[str, Any],
+              traza: Trace) -> dict[str, Any]:
+    """Ejecuta la operación y convierte cualquier excepción interna en un rechazo legible."""
+    try:
+        res = fn(entrada, traza)
+    except AcademicCoreError:
+        raise
+    except tuple(tipo for tipo, _ in _CAUSAS) as exc:
+        causa = next(texto for tipo, texto in _CAUSAS if isinstance(exc, tipo))
+        raise error("DOMAIN", f"«{op}»: {causa} [{type(exc).__name__}: {exc}]") from exc
+    nulos, infinitos = _no_finitos(res.get("valores", {}))
+    avisos = []
+    if nulos:
+        utiles = {k: v for k, v in res["valores"].items() if k not in nulos}
+        if not any(isinstance(v, (int, float)) and not isinstance(v, bool) for v in utiles.values()):
+            raise error("DOMAIN", f"«{op}»: con estos datos no hay resultado numérico en {', '.join(nulos)}")
+        res = {**res, "valores": utiles}
+        avisos.append(f"no definido con estos datos (se omite): {', '.join(nulos)}")
+    if infinitos:
+        avisos.append(f"resultado infinito en {', '.join(infinitos)}: caso límite o datos no físicos")
+    if avisos:
+        res = {**res, "avisos": tuple(res["avisos"] if "avisos" in res else ()) + tuple(avisos)}
+    return res
+
+
+def _no_finitos(valores: dict[str, Any]) -> tuple[list[str], list[str]]:
+    """Claves con NaN y claves con infinito (mira dentro de listas y diccionarios)."""
+    nulos: list[str] = []
+    infinitos: list[str] = []
+    for clave, valor in valores.items():
+        pila = [valor]
+        while pila:
+            v = pila.pop()
+            if isinstance(v, float):
+                if v != v:
+                    nulos.append(clave)
+                    break
+                if v in (math.inf, -math.inf) and clave not in infinitos:
+                    infinitos.append(clave)
+            elif isinstance(v, (list, tuple)):
+                pila.extend(v)
+            elif isinstance(v, dict):
+                pila.extend(v.values())
+    return nulos, infinitos
+
+
 def calcular(peticion: PeticionFisica | dict[str, Any]) -> ResultadoFisica:
     """Ejecuta una operación del laboratorio de física bajo el contrato unificado."""
     if isinstance(peticion, dict):
@@ -515,7 +575,10 @@ def calcular(peticion: PeticionFisica | dict[str, Any]) -> ResultadoFisica:
     fn = OPERACIONES[op]
     traza = Trace(level=peticion_obj.nivel_detalle)
 
-    res = fn(normalizar_entradas(peticion_obj.entrada), traza)
+    entrada_si = normalizar_entradas(peticion_obj.entrada)
+    res = _ejecutar(op, fn, entrada_si, traza)
+    if res.get("sello") is not None:
+        res = {**res, "sello": _sellos.revisar(res["sello"], entrada_si, res.get("valores", {}))}
 
     hipotesis = tuple(res.get("hipotesis", ()))
     avisos = tuple(res.get("avisos", ()))
@@ -550,4 +613,5 @@ def calcular(peticion: PeticionFisica | dict[str, Any]) -> ResultadoFisica:
         incertidumbre=incertidumbre,
         modelo=peticion_obj.modelo,
         tipo_solucion=tipo_solucion,
+        entrada=dict(peticion_obj.entrada),
     )

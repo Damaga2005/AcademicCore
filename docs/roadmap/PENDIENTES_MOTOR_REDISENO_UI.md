@@ -71,13 +71,13 @@ Reglas para usar esta sección:
 | Especificación | `docs/labs/PHYSICS_LAB.md` (bloques PH-1 a PH-5 en §3, estado en §7, interfaz en §8) | §7 dice «138 operaciones, certificación 100 %»; §8 habla de 196 operaciones en 28 bloques |
 | Exámenes | `docs/labs/PHYSICS_EXAMS_UPC.md` (26 convocatorias, trampas, procedimientos, gráficas) | §5 dice «149 calculadoras certificadas» |
 | Datos obligatorios | `docs/specs/FISICA-DATOS-OBLIGATORIOS.md` | — |
-| Cobertura | **No está en `COVERAGE_CATALOG.md`**, que solo cubre cinco laboratorios | Sin familias ni estados |
+| Cobertura | `COVERAGE_CATALOG.md` § PHYSICS_LAB (añadida el 2026-12-22) | 21 bloques; no certificada |
 
+- **Actualización 2026-12-22:** el registro tiene **332** operaciones (PHYSICS_LAB.md §9.409). Las cifras siguientes son del 2026-12-07.
 - **Contradicción a reconciliar:**
   - **Recuentos:** los documentos dan 138, 149 y 196 operaciones. `audita_laboratorio_fisica()` devuelve **198** comprobadas y 0 fallos (medido 2026-12-07).
   - **«Certificación»:** esa auditoría comprueba una muestra por operación. Según `AGENTS.md` (reglas 1, 2 y 7) eso no es certificación: hay que reescribir la afirmación como «198 operaciones con muestra canónica comprobada».
 - **Pendiente:**
-  - añadir Física a `COVERAGE_CATALOG.md` con familias y estados;
   - la validación por regla 11 con trazabilidad (fuente, respuesta oficial, respuesta del motor y resultado por caso);
   - los puntos FI-1 a FI-4 de abajo (menú con operaciones desconocidas, pasos, gráficas, detección del enunciado).
 - **Futuro:** los bloques PH-4 (ondas y óptica) y PH-5 (cuántica y estado sólido) están en la especificación, y §7 no dice si están completos. Hay que inventariarlos.
@@ -559,28 +559,28 @@ Pantallas del rediseño:
 
 | Id | Tipo | Punto | Estado |
 |---|---|---|---|
-| FI-1 | Fallo del motor | Menús que apuntan a operaciones inexistentes | pendiente |
-| FI-2 | Falta | Paso a paso de verdad | pendiente |
-| FI-3 | Existe · falta conectarlo | Mostrar las gráficas | pendiente |
+| FI-1 | Fallo del motor | Menús que apuntan a operaciones inexistentes | hecho (comprobado 2026-12-22) |
+| FI-2 | Falta | Paso a paso de verdad | parcial (2026-12-22) |
+| FI-3 | Existe · falta conectarlo | Mostrar las gráficas | hecho (comprobado 2026-12-22) |
 | FI-4 | Fuera del alcance de esta fase | Detectar la operación desde el enunciado | pendiente |
 
 #### FI-1 · Menús que apuntan a operaciones inexistentes
 
 - **Tipo:** Fallo del motor
 - **Qué hay que hacer:** 43 de 112 entradas dan UNKNOWN_OPERATION y 129 operaciones (p. ej. ciclo de Carnot, conducción de Fourier) no están en ningún menú.
-- **Estado:** pendiente
+- **Estado (2026-12-22):** hecho: 332 entradas de menú, 332 operaciones, ninguna desconocida ni huérfana.
 
 #### FI-2 · Paso a paso de verdad
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** Cada operación da como mucho 1 paso (194 con 1, 4 con ninguno). Matemáticas tiene una mediana de 5.
-- **Estado:** pendiente
+- **Estado (2026-12-22):** parcial: cada resultado muestra datos, fórmulas, pasos del motor, resultados y comprobación; 231 operaciones siguen sin sustituciones intermedias del motor.
 
 #### FI-3 · Mostrar las gráficas
 
 - **Tipo:** Existe · falta conectarlo
 - **Qué hay que hacer:** 10 operaciones calculan una gráfica que el laboratorio real nunca enseña.
-- **Estado:** pendiente
+- **Estado (2026-12-22):** hecho: las 23 operaciones que emiten gráfica la muestran en el panel.
 
 #### FI-4 · Detectar la operación desde el enunciado
 

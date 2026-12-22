@@ -6,6 +6,18 @@
 
 > Este documento separa funcionalidades realmente pendientes de evidencia que todavía no se ha auditado. No convierte una fila enlazada, una operación registrada o un test existente en cobertura universal.
 
+## Actualización 2026-12-22 (§9.409 de PHYSICS_LAB.md)
+
+| Punto | Estado hoy |
+|---|---|
+| PHY-GAP-01 datos espectroscópicos | **Bloqueado por fuente/datos**: sin cambios; no se han añadido coeficientes |
+| PHY-GAP-02 trazabilidad UI/visualización | **Parcial**: las 332 operaciones están en los menús y en la pestaña «Fórmulas»; las 23 con gráfica la muestran; la matriz por requisito con evidencia visual sigue sin hacer |
+| PHY-GAP-03 diagramas | **Pendiente**: sin cambios |
+| PHY-GAP-04 corrector de procedimientos | **Pendiente de implementación**: sin cambios |
+| PHY-GAP-05 validación externa | **Parcial**: 76 comprobaciones independientes nuevas; siguen 46 casos y 314 operaciones sin ninguno (faltan fuentes con solución oficial) |
+| Sustituciones intermedias en el paso a paso | **Parcial**: 231 operaciones sin LaTeX propio del motor |
+| Entradas no físicas (negativas) | **Pendiente**: algunas operaciones las calculan; el sello suele salir «discrepa», no siempre |
+
 ## 1. Estado que sí está acreditado
 
 - Registro de **332 operaciones**, reconciliadas con `MAPA_PHY`.

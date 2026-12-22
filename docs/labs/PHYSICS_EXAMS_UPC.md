@@ -1,5 +1,7 @@
 # Catálogo de Exámenes Oficiales de Física (UPC 2018–2026): Mecánica, Termodinámica y Electromagnetismo
 
+> **Actualización 2026-12-22** (detalle en `PHYSICS_LAB.md` §9.409): el registro tiene 332 operaciones; las cifras de 149, 198 y 309 de este catálogo son históricas. No se han añadido casos oficiales: la validación ejecutable sigue siendo de 46 casos.
+
 Estado: **catálogo de fuentes; NO certifica el laboratorio** (revisado el 2026-12-08 y reverificado el 2026-12-11 en local: `audita_laboratorio_fisica()` comprueba 309/309 operaciones con sus muestras canónicas, sin comparar respuestas oficiales (esa comparación vive en la matriz de validación externa: 46 casos coincidentes, §9.80 de `PHYSICS_LAB.md`); véase §5) · Ámbito: **Física General, Electromagnetismo y Sistemas Fotónicos (GREELEC / ETSETB - UPC)** · Fecha: **Octubre 2026** · Repositorio: `AcademicCore` (`src/academic_core/domain/circuits/physics`).
 
 ---

@@ -201,6 +201,17 @@ class ResultadoFisica:
     incertidumbre: dict[str, float] = field(default_factory=dict)
     modelo: ModeloFisico | None = None
     tipo_solucion: str = "analitica"
+    entrada: dict[str, Any] = field(default_factory=dict)
+
+    def desarrollo(self) -> Trace:
+        """Paso a paso completo (datos, fórmula, cálculo, resultados, comprobación).
+
+        Se construye al pedirlo; :attr:`traza` sigue siendo la del motor.
+        """
+        from academic_core.domain.circuits.physics.guia import desarrollo
+
+        return desarrollo(self.operacion, self.entrada, self.traza, self.valores,
+                          self.unidades, self.sello)
 
     @property
     def ok(self) -> bool:
@@ -258,7 +269,7 @@ class ResultadoFisica:
                 lines.append(f"  ⚠ {a}")
         if self.grafica is not None:
             lines.append(f"gráfica: {self.grafica.describe()}")
-        rendered = self.traza.render()
+        rendered = self.desarrollo().render()
         if rendered:
             lines.append("desarrollo analítico paso a paso:")
             lines.append(rendered)

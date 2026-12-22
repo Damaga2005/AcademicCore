@@ -270,6 +270,8 @@ def camp_fil_rectilini_i_espira_poligonal(entrada: dict[str, Any], traza: Trace)
         if R <= 0 or I == 0:
             raise error("BAD_INPUT", "R > 0 y corriente I != 0 requeridos")
 
+        if max(abs(theta1_deg), abs(theta2_deg)) > 90:
+            raise error("BAD_INPUT", "theta1 y theta2 se miden desde la perpendicular al hilo: entre -90° y 90°")
         t1_rad = math.radians(theta1_deg)
         t2_rad = math.radians(theta2_deg)
         b_val = (MU_0 * I / (4.0 * math.pi * R)) * (math.sin(t2_rad) - math.sin(t1_rad))

@@ -9,9 +9,9 @@ Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D5)*
 
 > **Addendum normativo — 2026-12-11.** Las secciones históricas de este documento conservan el diseño, los inventarios y las decisiones de su fecha de redacción. La **PARTE 9** añade la especificación maestra multidisciplinar vigente de PhysicsLab: amplía el alcance por campos de la física, fija contratos transversales, visualización científica, simulación, verificación y criterios de aceptación. La **ampliación §§9.28–9.45** incorpora auditoría de código, contraste con planes universitarios e industria, ciencia e ingeniería de materiales, física de semiconductores, dispositivos, fotónica, fabricación/litografía, integración avanzada y una matriz corregida de cobertura; no exige prácticas experimentales como condición de cobertura. No convierte automáticamente inventarios, calculadoras ni pruebas históricas en capacidades implementadas, validadas o certificadas. Las cifras de operaciones y bloques de la UI que aparecen en secciones anteriores son fotografías históricas y deberán reconciliarse con el catálogo maestro antes de usarse como métricas actuales.
 
-## Estado actual (2026-12-15) — leer primero
+## Estado actual (2026-12-22) — leer primero
 
-> Resumen de una página del estado vigente. El detalle por área está en `PHYSICS_GAP_MATRIX.md` (veredictos §9.4–§9.12), el inventario operación a operación en `PHYSICS_INVENTARIO_PHY.md` (332 operaciones) y la entrega por oleadas en §9.46–§9.408 de este documento. Las secciones anteriores a §9.46 son especificación normativa e historia: sus cifras son fotografías de su fecha (véase el addendum anterior).
+> Resumen de una página del estado vigente. El detalle por área está en `PHYSICS_GAP_MATRIX.md` (veredictos §9.4–§9.12), el inventario operación a operación en `PHYSICS_INVENTARIO_PHY.md` (332 operaciones) y la entrega por oleadas en §9.46–§9.409 de este documento. Las secciones anteriores a §9.46 son especificación normativa e historia: sus cifras son fotografías de su fecha (véase el addendum anterior).
 
 **Vocabulario de esta tabla.** *Cubierto*: implementado con muestra canónica, tests y auditoría 332/332. *Parcial*: implementado con hueco concreto declarado (no cuenta como cubierto). *Excluido*: sin fuente completa en el repo o fuera de alcance declarado; nunca se inventan datos. *Validado externamente*: solo los casos enumerados de la matriz de validación (regla 11), no corrección general.
 
@@ -22,7 +22,8 @@ Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D5)*
 | Materiales y semiconductores (§9.10.2/§9.30–§9.31): cristalografía, difusión, vacantes, palanca, bandas/DOS, transporte, uniones | **Cubierto** | Catálogo canónico Si/Ge/GaAs/GaN (§9.181) + oleada 5 (`materiales_avanzados.py`) + magnetización Langevin/Brillouin e histéresis elemental play/Preisach + interacción de campo medio (§9.184) | — (acoplamiento de campo medio lineal como único modelo de interacción declarado, §9.184) |
 | Cuántica, átomos, nuclear y partículas (§9.12.1–§9.12.4) | **Parcial-Cubierto** (solo 9.12.2) | Pozo/túnel, niveles hidrogenoides y esperanzas ⟨r⟩/⟨1/r⟩/⟨T⟩, escalera armónica y momento angular, oscilador cuántico 1D y oscilador 3D isótropo, rotor rígido, partícula en caja 3D, pozo finito 1D ligado, acoplamiento de momento angular sin interacción (espectro J y dimensiones; sin energías), sistema de dos, tres y N estados con evolución (Rabi), niveles moleculares hasta h_e/O_e (sexto orden) + dataset CCCBDB de 125 diatomicas, conservación y colisiones relativistas (creación, multicuerpo CM y elástica/inelástica dinámica con ángulo CM y cascada a tres cuerpos y reparto N-cuerpos en marco arbitrario (§9.183)) | Formalismo general de otros sistemas: hueco. La degeneración de los sistemas canónicos queda demostrada por enumeración en §9.182. Datos espectroscópicos más allá de CCCBDB (CO/SiS/SiO/PN/NaCl/KCl/CaO/41K35Cl/23Na37Cl/39K37Cl/41K37Cl sexto, HF/AlH/C2/CS/MgO/LiH/NaH/ScH/NaD/HeH+/3HeH+/HeD+/HD+/3He2H+/13C2/26AlH/AlD/N2/15N2/14N-15N cuarto desde ExoMol y HCl (6 isotopologos) completo Dunham (44 Ylj c/u) desde IAO, CO completo Dunham (31 Ylj, Pastorek 2021) desde JQSRT, HF/DF completo Dunham (41 Yij c/u, Horiai-Uehara 2011) desde Chem. Phys. y NaCl completo Dunham (23 Yij Watson, Cabezas 2016) desde ApJ, §9.196–§9.406) y términos aún superiores: huecos |
 | Experimentación y simulación (§9.13–§9.14, oleada 4) | **Cubierto en su alcance** | Regresión con residuos/incertidumbre, calibración, integrador EDO Euler/RK4 con convergencia, calor explícito 1D/2D (FTCS) | Navier-Stokes numérico: **fuera de alcance** (NO04). Sin CFD |
-| Visualización científica (§9.15, oleadas 3 + VIS-002…007) | **Cubierto en su alcance declarado** | Gráficas en 21 operaciones, pestaña Gráfica con animación coordinada, DCL editable con apoyos/polea/restricción, campo 3D con líneas y mallas equipotenciales, banda ±1σ/residuos, exportación SVG/PDF/PNG/CSV e informe HTML, snapshots por huella | Isosuperficies generales por ray-casting, niveles por capas y selección por clic implementados (§9.69, §9.72). Diagramas §9.15.3 implementados: DCL, secciones, niveles, red cristalina, rayos, circuito sencillo, experimento, superceldas, ciclo p-V, esquemas E/M (condensador con dieléctrico, conductor, espira, solenoide y fuente), volumen de control con balance, instrumentos detallados (multímetro, osciloscopio y termopar) y exportación SPICE a CircuitsLab desde Circuito (§9.52–§9.99) |
+| Visualización científica (§9.15, oleadas 3 + VIS-002…007) | **Cubierto en su alcance declarado** | Gráficas en 23 operaciones (las 23 muestran gráfica en el panel, §9.409), pestaña «Fórmulas» filtrable, pestaña Gráfica con animación coordinada, DCL editable con apoyos/polea/restricción, campo 3D con líneas y mallas equipotenciales, banda ±1σ/residuos, exportación SVG/PDF/PNG/CSV e informe HTML, snapshots por huella | Isosuperficies generales por ray-casting, niveles por capas y selección por clic implementados (§9.69, §9.72). Diagramas §9.15.3 implementados: DCL, secciones, niveles, red cristalina, rayos, circuito sencillo, experimento, superceldas, ciclo p-V, esquemas E/M (condensador con dieléctrico, conductor, espira, solenoide y fuente), volumen de control con balance, instrumentos detallados (multímetro, osciloscopio y termopar) y exportación SPICE a CircuitsLab desde Circuito (§9.52–§9.99) |
+| Sellos, fórmulas y paso a paso (§9.409) | **Parcial** | 76 métodos con comprobación independiente propia; 762 fórmulas en 332 operaciones; desarrollo con datos, fórmulas, pasos del motor, resultados y comprobación; puerta `tools/physics_cert_gate.py` | 314 operaciones sin caso oficial; 231 sin sustituciones intermedias en LaTeX del motor; sin CI |
 | Validación externa (regla 11, oleada 6) | **46 casos coincidentes** | Matriz ejecutable `physics/validacion_externa.py`: 40 oficiales UPC/EAFO, 2 oráculos analíticos, 4 referencias experimentales (PAU) — 46 coinciden, 0 difieren (§9.75–§9.80) | Muestra finita: predominan electromagnetismo y secundaria técnica. NO01 resuelto (§9.54); NO03 resuelto por catálogo (§9.181); NO02 cerrado (§9.186–§9.187); NO04 cerrado con solver NS acotado (§9.195): sin no soportados declarados |
 | Rankine con vapor real (saturado y sobrecalentado) | **Cubierto** (NO02 cerrado en §9.187) | Tablas de saturación y sobrecalentado IAPWS-IF97 integradas; Rankine resuelto desde el enunciado en ambos regímenes (§9.186–§9.187) | — (interpolación bilineal declarada en rejilla; salida de turbina como mezcla saturada declarada en la op con sobrecalentamiento) |
 
@@ -3943,3 +3944,41 @@ El detalle completo, con criterios de cierre y orden recomendado, está en [`PHY
 | PHY-GAP-04 | Corrector académico | Evaluar procedimientos y errores intermedios, no solo el resultado; contrato de entrada estructurado. |
 | PHY-GAP-05 | Validación externa y certificación | Los 46 casos son una muestra finita: ampliar corpus, segundo camino, invariantes y análisis de convergencia. |
 
+# 9.409 Sellos honestos, fórmulas filtrables, paso a paso, rendimiento y defectos corregidos (2026-12-22)
+
+**Sellos.** 77 métodos declaraban «verificado» sin comparar nada. Ahora 76 tienen una comprobación
+independiente (`physics/comprobaciones*.py`: relación inversa, balance, cuadratura o diferencias finitas)
+y el restante (`perdues.radar_pulsat`) sale «solo numérico». Si la comprobación no cuadra, «discrepa»; si
+no puede evaluarse con esos datos, «solo numérico». Límite: cada comprobación cubre la magnitud principal
+de su método, no todas las salidas. Algunas son identidades cercanas a la fórmula (menor independencia que
+una cuadratura o un balance).
+
+**Defectos del motor encontrados y corregidos.**
+- Semiespacio con pérdidas: ρ, τ y la potencia transmitida ignoraban `mu_r` (salía «verificado»).
+- Lámina dieléctrica: la búsqueda se cortaba en 10 modos sin avisar (tope actual: 2000, con rechazo).
+- Fuerza de Lorentz: podía devolver un módulo negativo.
+- Alternador: un número de espiras no entero se truncaba en silencio; ahora se rechaza.
+- Segmento de Biot-Savart: aceptaba ángulos fuera de ±90°; ahora se rechazan.
+- Inversiones de incidencia oblicua: recortaban medidas incompatibles; ahora se rechazan.
+- Excepciones internas de Python y resultados NaN: ahora son un rechazo legible o se omite la magnitud con aviso;
+  los infinitos llevan aviso.
+- Presupuestos de cálculo declarados en las operaciones iterativas que podían colgar la aplicación.
+
+**Fórmulas y paso a paso.** `physics/formulas*.py` (una o varias fórmulas LaTeX por operación, por bloque y
+área PHY) y pestaña «Fórmulas» con búsqueda y filtros (`ui/physics_formulas.py`). `ResultadoFisica.desarrollo()`
+envuelve la traza del motor con datos, fórmulas, resultados y comprobación; no inventa pasos intermedios.
+
+**Rendimiento** (medido en esta máquina Linux, orientativo): los 332 ejemplos pasan de unos 1,7–2,7 s a unos
+0,4–0,5 s. Valores, sello, método y traza de los 332 ejemplos son idénticos a los del código anterior. Calor
+2D: corte cuando el campo se repite bit a bit; Navier-Stokes: factorización de Thomas reutilizada. Lo más
+lento que queda (≈0,2 s) es `operadors_diferencials_maxwell`, cuya cuadratura vive en el motor matemático
+compartido y no se ha tocado.
+
+**Evidencia** (local, Linux, sin CI): 83 ficheros de Física, 1784 pasan, 2 fallos esperados (`xfail`) y 1 fallo
+que ya existía antes del cambio (`test_snapshots_dorados_de_graficas_canonicas`, huella de la gráfica del
+oscilador); `audita_laboratorio_fisica()` 332/332; validación externa 46/46; `tools/physics_cert_gate.py` pasa;
+barrido de valores: 0 errores inesperados en Física (antes 152).
+
+**No demostrado:** corrección general; las 314 operaciones sin caso de validación; las fórmulas del catálogo frente
+al motor; comportamiento en Windows; láminas de miles de longitudes de onda (pueden faltar modos y salen
+«discrepa»); frecuencias o velocidades de la luz negativas, que algunas operaciones aún no rechazan.

@@ -366,7 +366,10 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
 
     elif submodo in ("alternador", "espira", "espira_giratoria", "generador"):
         # Alternador / Espira giratoria:
-        N = int(req(entrada, "num_espiras_N"))
+        N_dato = num(entrada, "num_espiras_N")
+        if N_dato < 1 or N_dato != int(N_dato):
+            raise error("BAD_INPUT", f"«num_espiras_N» debe ser un entero positivo, llegó {N_dato:g}")
+        N = int(N_dato)
         B = num(entrada, "B_T")
         S = num(entrada, "area_espira_S_m2")  # 100 cm^2
         if entrada.get("omega_rad_s") is not None:

@@ -1082,6 +1082,23 @@ GATES_PHY: dict[str, tuple[str, str, str]] = {
 }
 
 
+#: catálogo de fórmulas, desarrollo paso a paso y comprobaciones de los sellos
+_SIMBOLOS_PRESENTACION_Y_SELLOS = {
+    "comprobaciones": "revisar",
+    "comprobaciones_base": "cerca nulo simpson cruz punto area_de",
+    "comprobaciones_campos": "gravitacion electrostatica lorentz_particula lorentz_hilo thomson_medida thomson_teorica dipolo_espira hall_densidad hall_voltaje divisor_vacio biot_movil espira_eje segmento hilo_infinito espira_cuadrada poligono balanza ampere_cilindro ampere_toroide ampere_lamina solenoide_finito curie hilos alternador rails generador bobina_integrador auto_solenoide auto_toroide auto_coaxial mutua_coaxial energia_inductor densidad_energia rl_establecimiento rl_desconexion fluxon desplazamiento bimetal_serie semicirculo konig inercia",
+    "comprobaciones_ondas": "incidencia_dielectrica inversion_conductor evanescente conductor_directo guia_directa guia_dos_lambdas guia_fc_tm slab_sonda slab_modos slab_detector slab_multiple semiespacio_perdidas inversion_db avalancha muro plana_relaciones poynting retardos laser presion_radiacion antena patron_dipolo operadores_maxwell dioptrio pelicula rendija airy red_cromatica brewster stokes amortiguado balance_q",
+    "comprobaciones_restantes": "newton propagacion propagacion_potencia",
+    "formulas": "EntradaFormula nombre_legible catalogo bloques areas filtrar",
+    "guia": "corto latex_de desarrollo",
+}
+SIMBOLOS_PHY.update({
+    f"{modulo}.{nombre}": (f"src/academic_core/domain/circuits/physics/{modulo}.py", "PHY-CORE-003")
+    for modulo, nombres in _SIMBOLOS_PRESENTACION_Y_SELLOS.items()
+    for nombre in nombres.split()
+})
+
+
 # Simbolos de Circuits (semiconductores/optoelectronica): (fichero, PHY, CI-DEV, tests).
 # Fuente: __all__ de cada modulo + filas CI-DEV de CIRCUITS_MATRIX.md; los
 # tests sin fila en la matriz se localizaron por nombre en tests/.

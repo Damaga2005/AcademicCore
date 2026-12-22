@@ -297,11 +297,18 @@ def particula_caja_3d(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     energia = prefactor * (nx * nx / (lx * lx) + ny * ny / (ly * ly) + nz * nz / (lz * lz))
     px, py, pz = math.pi * hbar * nx / lx, math.pi * hbar * ny / ly, math.pi * hbar * nz / lz
     energia_alt = (px * px + py * py + pz * pz) / (2.0 * masa)
+    if max(nx, ny, nz) > 1000:
+        raise error("BAD_INPUT", "números cuánticos ≤ 1000 (presupuesto de la enumeración de la degeneración)")
     limite = 2 * max(nx, ny, nz) + 2
     degeneracion = 0
     for a in range(1, limite + 1):
         for b in range(1, limite + 1):
-            for c_ in range(1, limite + 1):
+            # para cada (a, b) solo puede cuadrar el c entero más próximo a la solución
+            resto = energia / prefactor - a * a / (lx * lx) - b * b / (ly * ly)
+            if resto <= 0:
+                continue
+            cerca_c = round(math.sqrt(resto) * lz)
+            for c_ in range(max(1, cerca_c - 1), min(limite, cerca_c + 1) + 1):
                 e_abc = prefactor * (a * a / (lx * lx) + b * b / (ly * ly) + c_ * c_ / (lz * lz))
                 if math.isclose(e_abc, energia, rel_tol=1e-12):
                     degeneracion += 1
@@ -525,13 +532,15 @@ def oscilador_3d_isotropo(entrada: dict[str, Any], traza: Trace) -> dict[str, An
         raise error("BAD_INPUT", "masa_kg y frecuencia_angular_rad_s deben ser > 0")
     hbar = _cte("hbar")
     n_tot = 2 * nr + l_cu
+    if n_tot > 1_000_000:
+        raise error("BAD_INPUT", "2·nr + l ≤ 1000000 (presupuesto de la enumeración de la degeneración)")
     energia = hbar * omega * (n_tot + 1.5)
     b_long = math.sqrt(hbar / (masa * omega))
     r2_medio = b_long * b_long * (n_tot + 1.5)
     deg_total = 0
     for nr_p in range(0, n_tot // 2 + 1):
         l_p = n_tot - 2 * nr_p
-        deg_total += sum(1 for _m in range(-l_p, l_p + 1))
+        deg_total += len(range(-l_p, l_p + 1))
     deg_total_esp = (n_tot + 1) * (n_tot + 2) // 2
     deg_l_fijo = sum(1 for _m in range(-l_cu, l_cu + 1))
     r2_cart = b_long * b_long * (((n_tot + 0.5) + 0.5) + 0.5)

@@ -83,6 +83,8 @@ def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: 
 
         k_1z = math.pi / Lz
         cos_theta = k_1z / k1
+        if not 0.0 <= cos_theta <= 1.0 + 1e-9:
+            raise error("BAD_INPUT", f"medidas incompatibles: pi/Lz supera el número de onda del medio (cos θ = {cos_theta:.4g})")
         cos_theta = max(0.0, min(1.0, cos_theta))
         theta_i_rad = math.acos(cos_theta)
         theta_i_deg = math.degrees(theta_i_rad)
@@ -150,6 +152,8 @@ def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: 
 
         alpha2 = -math.log(ratio_P) / (2.0 * distancia_z)
         sin2_theta = ((alpha2 / k0)**2 + n2**2) / (n1**2)
+        if sin2_theta > 1.0 + 1e-9:
+            raise error("BAD_INPUT", f"atenuación incompatible: no hay ángulo de incidencia real (sen² θ = {sin2_theta:.4g})")
         sin2_theta = min(1.0, sin2_theta)
         sin_theta = math.sqrt(sin2_theta)
         theta_i_rad = math.asin(sin_theta)
@@ -814,7 +818,7 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
             return (2.0 * k2x * d) - phi_s - phi_c - (2.0 * m_idx * math.pi)
 
         modos_encontrados = []
-        for m_idx in range(0, 10):
+        for m_idx in range(0, 2001):
             res_min = dispersion_residuo(n_min, m_idx)
             res_max = dispersion_residuo(n_max, m_idx)
             if res_min * res_max <= 0:
@@ -839,6 +843,8 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
                 })
             else:
                 break
+        if len(modos_encontrados) > 2000:
+            raise error("BAD_INPUT", "la lámina guía más de 2000 modos: fuera del alcance (óptica de rayos)")
 
         if "ne_manual" in entrada:
             ne_calc = float(entrada["ne_manual"])

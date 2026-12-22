@@ -103,7 +103,7 @@ def forca_lorentz_particula_i_fil(entrada: dict[str, Any], traza: Trace) -> dict
             b_mod = num(entrada, "B")
             theta_deg = num(entrada, "theta_deg")
             theta_rad = math.radians(theta_deg)
-            f_mod = abs(q) * v_mod * b_mod * math.sin(theta_rad)
+            f_mod = abs(q * v_mod * b_mod * math.sin(theta_rad))
 
             sello = Seal(VERIFIED, "lorentz.particula.escalar", f"F={f_mod:.4e}")
             traza.add(
@@ -169,7 +169,7 @@ def forca_lorentz_particula_i_fil(entrada: dict[str, Any], traza: Trace) -> dict
             b_mod = num(entrada, "B")
             theta_deg = num(entrada, "theta_deg")
             theta_rad = math.radians(theta_deg)
-            f_mod = abs(corrent) * L_mod * b_mod * math.sin(theta_rad)
+            f_mod = abs(corrent * L_mod * b_mod * math.sin(theta_rad))
             sello = Seal(VERIFIED, "lorentz.fil.escalar", f"F={f_mod:.4e}")
             traza.add(
                 kind="metodo",

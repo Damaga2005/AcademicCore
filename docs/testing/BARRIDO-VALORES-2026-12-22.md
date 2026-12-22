@@ -1,5 +1,7 @@
 # Barrido de valores — 2026-12-22
 
+> **Actualización 2026-12-22** (detalle en `PHYSICS_LAB.md` §9.409): Física repetida tras los cambios: 0 `inesperado` (antes 152), 6479 `ok`, 2392 `rechazo`, 410 `no_verificado`, 133 `no_finito` (infinitos con aviso o listas con NaN omitidas). Circuitos no se ha tocado. Los hallazgos de Física de las tablas siguientes son el estado anterior.
+
 **Estado:** hallazgos abiertos, ninguno arreglado. Herramienta: `tools/barrido_valores.py`.
 Árbol: `main` en `1851db5` (los motores barridos no han cambiado en esta rama). Linux, Python 3.13.
 

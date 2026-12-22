@@ -546,6 +546,8 @@ def rotacion_libre_euler_general(entrada: dict[str, Any], traza: Trace) -> dict[
     if isinstance(n_pasos_raw, bool) or not isinstance(n_pasos_raw, (int, float)) or int(n_pasos_raw) != n_pasos_raw or int(n_pasos_raw) <= 0:
         raise error("BAD_INPUT", f"«n_pasos» debe ser un entero positivo, llegó {n_pasos_raw!r}")
     n_pasos = int(n_pasos_raw)
+    if n_pasos > 500_000:
+        raise error("BAD_INPUT", f"«n_pasos» ≤ 500000 (presupuesto de cálculo declarado), llegó {n_pasos}")
     if min(i1, i2, i3) <= 0 or t_eval < 0:
         raise error("BAD_INPUT", "I1/I2/I3 > 0 y t_evaluacion_s >= 0 requeridos")
     inertias = (i1, i2, i3)

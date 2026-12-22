@@ -411,8 +411,9 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
 
     # Incidencia normal desde medio 1 (por defecto aire n1 = 1)
     n1 = num(entrada, "n1")
-    rho = (n1 - n_tilde) / (n1 + n_tilde)
-    tau = (2.0 * n1) / (n1 + n_tilde)
+    # continuidad de E y H: rho = (eta - eta1)/(eta + eta1), con eta = eta0*mu_r/n_tilde
+    rho = (n1 * mu_r - n_tilde) / (n1 * mu_r + n_tilde)
+    tau = (2.0 * n1 * mu_r) / (n1 * mu_r + n_tilde)
     mod_rho = abs(rho)
     phi_rho_deg = math.degrees(cmath.phase(rho))
 
@@ -432,7 +433,7 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
 
     # Potencia transmitida media en z = 0
     # P_trans = (1/2) * Re(E_t * H_t*) = |tau|^2 * |E0i|^2 * nr / (2 * eta0)
-    P_trans_0 = (abs(tau)**2) * (E0i**2) * nr / (2.0 * ETA_0)
+    P_trans_0 = (abs(tau)**2) * (E0i**2) * (nr / mu_r) / (2.0 * ETA_0)
 
     # Potencia absorbida en espesor z: P_abs = P_trans_0 * (1 - exp(-2 * alpha * z))
     z_eval = num(entrada, "distancia_evaluacion_m")  # ej 1 cm
