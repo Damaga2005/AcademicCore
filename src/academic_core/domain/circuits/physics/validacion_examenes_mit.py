@@ -18,4 +18,7 @@ CASOS = (
       "h_W_m2K": 17.0, "T_base_K": 333.15, "T_fluido_K": 293.15},
      (("T_extremo_K", 298.75, "K", 1e-3), ("Q_aleta_W", 2.82, "W", 5e-3)),
      "25,6 °C (±0,3 K) y 2,82 W; solución manuscrita"),
+    ("M04", "MIT 3.091SC (OCW, Fall 2010), self-assessment Reactions & Kinetics, quiz problema 2", "difusion_arrhenius",
+     {"D_m2_s": 2.0e-17, "t_s": 1800.0},
+     (("longitud_difusion_m", 1.90e-7, "m", 3e-3),), "difusión de B en Ge a 1200 K, 30 min"),
 )

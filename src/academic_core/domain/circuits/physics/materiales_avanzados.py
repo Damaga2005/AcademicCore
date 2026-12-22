@@ -97,6 +97,23 @@ def difusion_arrhenius(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     Segundo camino: D reconstruido desde la energia de activacion efectiva
     a partir de D(T) y D0 (inversion logaritmica).
     """
+    if "D_m2_s" in entrada:  # el enunciado da D a esa temperatura: solo longitud sqrt(D*t)
+        if "D0_m2_s" in entrada or "Q_J_mol" in entrada:
+            raise error("BAD_INPUT", "da D_m2_s o D0_m2_s y Q_J_mol, no ambos")
+        difusividad, tiempo = num(entrada, "D_m2_s"), num(entrada, "t_s")
+        if difusividad <= 0 or tiempo < 0:
+            raise error("BAD_INPUT", "D > 0 y t >= 0 requeridos")
+        long_dif = math.sqrt(difusividad * tiempo)
+        verificado = math.isclose(long_dif * long_dif, difusividad * tiempo, rel_tol=1e-12)
+        traza.add(kind="metodo", rule="materiales.difusion_longitud", label="Longitud de difusión sqrt(D*t)",
+                  before=f"D={difusividad:g} m^2/s, t={tiempo:g} s", after=f"L={long_dif:.6g} m",
+                  why="Convención declarada L = sqrt(D*t).")
+        return {
+            "valores": {"D_m2_s": difusividad, "longitud_difusion_m": long_dif},
+            "unidades": {"D_m2_s": "m^2/s", "longitud_difusion_m": "m"},
+            "sello": Seal(VERIFIED if verificado else DISCREPANT, "cuadrado_longitud", f"L={long_dif:.6g}"),
+            "hipotesis": (("difusividad_constante_en_temperatura", "asumida"),),
+        }
     d0 = num(entrada, "D0_m2_s")
     q_act = num(entrada, "Q_J_mol")
     temp = num(entrada, "T_K")
