@@ -682,11 +682,14 @@ class _Perturba(ast.NodeTransformer):
 def variantes(q: str) -> list:
     """Ejemplos perturbados y sembrados del ejemplo de ``q`` (vacío si no tiene números que perturbar)."""
     base = DELEGACION_DINAMICA[q][0]
+    try:
+        normal = ast.unparse(ast.parse(base, mode="eval"))
+    except SyntaxError:
+        return []  # the hand-written example itself is reported as failing
     out = []
     for k in range(N_VARIANTES):
-        arbol = _Perturba(random.Random(f"{q}:{k}")).visit(ast.parse(base, mode="eval"))
-        texto = ast.unparse(arbol)
-        if texto != ast.unparse(ast.parse(base, mode="eval")):
+        texto = ast.unparse(_Perturba(random.Random(f"{q}:{k}")).visit(ast.parse(base, mode="eval")))
+        if texto != normal:
             out.append(texto)
     return out
 
