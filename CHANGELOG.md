@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-22 — PhysicsLab: interfaz
+
+- Buscador de operaciones (Ctrl+F) y nombres legibles; formulario de datos con unidades (el JSON queda a un clic); resultados en tabla con series recortadas; siete pestañas fijas y el resto en «Herramientas»; los cambios del usuario recalculan solos; dibujos legibles en modo oscuro y puntas de flecha del cuerpo libre al derecho (`PHYSICS_LAB.md` §9.435).
+
 ## 2026-12-22 — Paso a paso más rápido y arreglos en MathLab
 
 - PhysicsLab: el paso a paso pasa de una mediana de 2,22 a 1,06 ms (misma máquina) y «T H» se escribe «TH» (`PHYSICS_LAB.md` §9.419).

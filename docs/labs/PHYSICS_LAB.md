@@ -4467,3 +4467,21 @@ Matriz ejecutable: **249 casos en alcance, 249 coinciden, 0 difieren** (antes 11
 **No demostrado:** cada caso valida solo las magnitudes listadas. La búsqueda **no** ha recorrido todas las universidades ni
 todos los cursos: copias locales de exámenes y material resuelto de UPC (parte), OpenStax vols. 1–3 (parte), algunos cursos de MIT OCW
 (con casos solo de 3.091SC y 10.302) y una parte de los exámenes de Saskatchewan. De Europa fuera de la UPC solo se han abierto la LMU, Halle y TUM. En Asia: NTNU (Taiwán); el examen de ingreso de Kioto (2026) publica intenciones y respuestas simbólicas; la tarea resuelta de Chonnam (Corea) no incluye enunciados; en China solo se localizaron plataformas de documentos de terceros.
+
+# 9.435 Interfaz del panel (2026-12-22)
+
+Sin cambios en el motor. Módulos nuevos: `ui/physics_selector.py` (nombres legibles y buscador, Ctrl+F),
+`ui/physics_formulario.py` (un campo por dato, sincronizado con el JSON, que sigue siendo la fuente de verdad) y
+`ui/physics_resultados.py` (tabla de resultados e hipótesis; las series largas se recortan y completas quedan en «Informe»).
+
+- Siete pestañas fijas; las herramientas interactivas, en el menú «Herramientas».
+- Elegir una operación o editar un dato recalcula (150 ms después). El sello muestra solo el veredicto
+  («Verificado», «Discrepante», «Solo numérico»); método y detalle, al pasar el ratón.
+- Los lienzos usan los colores del tema; en el cuerpo libre las puntas de flecha se dibujaban al revés.
+- Medido en un contenedor Linux sin pantalla, las 332 con su ejemplo (abrir y calcular): mediana 21 ms, percentil 95
+  65 ms, máximo 490 ms (`operadors_diferencials_maxwell`, por el motor).
+- Pruebas: `tests/test_fisica_interfaz.py`.
+
+**Límites:** sin probar en Windows ni con pantalla real. Las tildes de nombres y etiquetas salen de una lista cerrada;
+los nombres se derivan del identificador (quedan algunos en catalán o abreviados). Las etiquetas de los resultados y de las
+herramientas interactivas no se han revisado una a una.

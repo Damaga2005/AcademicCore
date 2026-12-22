@@ -11,21 +11,23 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, 
 
 from academic_core.domain.circuits.physics import correccion_escrita as corrector
 from academic_core.errors import AcademicCoreError
+from academic_core.ui import theme
 
-#: color de cada marca, legible en tema claro y oscuro
-_COLOR = {corrector.BIEN: "#2e8b57", corrector.MAL: "#d9534f", corrector.ARRASTRE: "#c98a00",
-          corrector.SIN_EVALUAR: "#808080"}
+#: token del tema de cada marca (claro y oscuro)
+_TOKEN = {corrector.BIEN: "success_ink", corrector.MAL: "error_ink", corrector.ARRASTRE: "warning_ink",
+          corrector.SIN_EVALUAR: "secondary"}
 
 
 def _linea_html(numero: int, linea: corrector.LineaCorregida) -> str:
+    color = getattr(theme.live, _TOKEN[linea.marca])
     texto = linea.original
     if linea.tramo and linea.marca == corrector.MAL:
         i, j = linea.tramo
-        texto = (f"{html.escape(texto[:i])}<span style='text-decoration: underline; color: {_COLOR[linea.marca]}'>"
+        texto = (f"{html.escape(texto[:i])}<span style='text-decoration: underline; color: {color}'>"
                  f"<b>{html.escape(texto[i:j])}</b></span>{html.escape(texto[j:])}")
     else:
         texto = html.escape(texto)
-    return (f"<tr><td style='color: {_COLOR[linea.marca]}'><b>{linea.marca}</b></td>"
+    return (f"<tr><td style='color: {color}'><b>{linea.marca}</b></td>"
             f"<td>{numero}.</td><td><tt>{texto}</tt></td><td>{html.escape(linea.comentario)}</td></tr>")
 
 
