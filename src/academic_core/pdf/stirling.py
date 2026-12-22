@@ -12,6 +12,8 @@ import json
 import shutil
 import subprocess
 import time
+import socket
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -78,6 +80,11 @@ class StirlingRuntime:
 
     def health(self) -> bool:
         try:
+            # Windows tarda ~2 s en rechazar un puerto local cerrado y esto corre
+            # al construir la ventana: se sondea antes con un plazo corto.
+            url = urllib.parse.urlsplit(self.base_url)
+            if url.hostname in ("127.0.0.1", "localhost"):
+                socket.create_connection((url.hostname, url.port or 80), timeout=0.25).close()
             with urllib.request.urlopen(self.base_url + "/", timeout=self.timeout) as r:
                 return r.status in (200, 302, 401, 403)
         except Exception:

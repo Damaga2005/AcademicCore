@@ -7,7 +7,10 @@
 # No console window. Icon + version metadata embedded.
 
 import re
+import sys
 from pathlib import Path
+
+from PyInstaller.utils.hooks import collect_submodules
 
 HERE = Path(SPECPATH)
 ROOT = HERE.parent.parent
@@ -15,6 +18,8 @@ SRC = ROOT / "src"
 
 text = (SRC / "academic_core" / "__init__.py").read_text(encoding="utf-8")
 VERSION = re.search(r'__version__\s*=\s*"([^"]+)"', text).group(1)
+
+sys.path.insert(0, str(SRC))  # collect_submodules debe poder importar el paquete
 
 a = Analysis(
     [str(SRC / "academic_core" / "__main__.py")],
@@ -37,13 +42,29 @@ a = Analysis(
     # QtWebEngine se importa dentro de una función (carga diferida): se declara
     # para que el hook de PyInstaller copie QtWebEngineProcess.exe, resources/ y
     # translations/qtwebengine_locales. NO VERIFICADO en Windows todavía.
-    hiddenimports=["PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets"],
+    # collect_submodules: textos_digital, math_lab y aero_panel importan por nombre.
+    hiddenimports=["PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets",
+                   *collect_submodules("academic_core")],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["pytest", "pytest_qt", "tkinter", "unittest"],
+    excludes=["pytest", "pytest_qt", "tkinter", "unittest",
+              # no los importa la app; entran desde el Python del equipo
+              "matplotlib", "pandas", "sqlalchemy", "fontTools", "contourpy",
+              "kiwisolver", "greenlet"],
     noarchive=False,
 )
+def _sobra(destino):
+    """Ficheros de Qt/OpenCV que una app de widgets en es/en no usa."""
+    d = destino.replace("\\", "/")
+    if "/translations/" in d:
+        return not re.search(r"(_es|_en)\.qm$|/(es|en-US)\.pak$", d)
+    return ("PySide6/qml/" in d or "opencv_videoio_ffmpeg" in d
+            or (d.startswith("PySide6/resources/") and (".debug." in d or "devtools" in d)))
+
+
+a.datas = [e for e in a.datas if not _sobra(e[0])]
+a.binaries = [e for e in a.binaries if not _sobra(e[0])]
 pyz = PYZ(a.pure)
 
 exe = EXE(

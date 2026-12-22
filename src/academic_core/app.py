@@ -55,9 +55,6 @@ def main(argv: list[str] | None = None) -> int:
     settings.ensure_dirs()
     core = AcademicApp(settings)
     profile.mark("facade")
-    from academic_core.ui.theme import apply_saved_theme
-    apply_saved_theme(app)
-    profile.mark("theme:app")
     win = AcademicMainWindow(core)
     profile.mark("main_window")
     instance.activated.connect(lambda: windows.bring_to_front(win))
