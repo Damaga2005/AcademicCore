@@ -218,6 +218,11 @@ def _in_package(module: str) -> bool:
 
 def encode(value: Any) -> Any:
     """Exact, JSON-safe, reversible encoding (see :func:`decode`)."""
+    exact = type(value)  # shortcut for the samples of a signal; subclasses take the checks below
+    if exact is float:
+        return {"__float__": value.hex()}
+    if exact is list:
+        return [{"__float__": v.hex()} if type(v) is float else encode(v) for v in value]
     if isinstance(value, enum.Enum):  # before str/int: str- and int-valued enums are subclasses
         cls = type(value)
         return {"__enum__": f"{cls.__module__}:{cls.__qualname__}", "value": encode(value.value)}

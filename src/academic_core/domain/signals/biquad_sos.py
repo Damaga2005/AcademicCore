@@ -113,6 +113,11 @@ def polynomial_group_delay(coeffs: Sequence[float], w: float) -> float:
     |C(e^{jw})| < 1e-12 * sum|c_k| (the phase is undefined at a zero).
     """
     require_finite("polynomial_group_delay", locals(), nonempty=("coeffs",))
+    return _group_delay_at(coeffs, w)
+
+
+def _group_delay_at(coeffs: Sequence[float], w: float) -> float:
+    """:func:`polynomial_group_delay` for already validated arguments."""
     e = [cmath.exp(-1j * w * k) for k in range(len(coeffs))]
     c = sum(ck * ek for ck, ek in zip(coeffs, e))
     if abs(c) < 1e-12 * max(1.0, sum(abs(ck) for ck in coeffs)):
@@ -355,6 +360,47 @@ class BiquadCascade:
             (freqs_norm, group_delay_samples, phase_delay_samples)
         """
         require_finite("group_delay", locals(), positive=("num_points",))
+        f_norm, unwrapped = self._unwrapped_phase(num_points)
+
+        # Exact group delay (SIG-GAP-01, 2026-12-18): for a polynomial
+        # C(z) = sum c_k z^-k, tau_C(w) = Re{ sum k c_k e^{-jwk} / C(e^{jw}) };
+        # numerators add, denominators subtract. The former numerical
+        # derivative of the unwrapped phase produced spikes at zeros on the
+        # unit circle (a unit-circle zero contributes exactly 1/2 sample
+        # everywhere except at its own frequency, where tau is undefined and
+        # NaN is returned instead of a spurious finite value).
+        group_delays = []
+        phase_delays = []
+        for i, F in enumerate(f_norm):
+            w = 2.0 * math.pi * F
+            tg = self._group_delay_sum(w)
+            group_delays.append(tg)
+
+            # Phase delay tau_p = -phi / w
+            if abs(w) > 1e-6:
+                tp = -unwrapped[i] / w
+            else:
+                tp = tg
+            phase_delays.append(tp)
+
+        return f_norm, group_delays, phase_delays
+
+    def _group_delay_sum(self, w: float) -> float:
+        tg = 0.0
+        for sec in self.sections:
+            tg += polynomial_group_delay((sec.b0, sec.b1, sec.b2), w) - polynomial_group_delay((1.0, sec.a1, sec.a2), w)
+        return tg
+
+    def _phase_delays(self, num_points: int) -> Tuple[List[float], List[float]]:
+        """(F, tau_p): the group delay is only needed where w ~ 0."""
+        f_norm, unwrapped = self._unwrapped_phase(num_points)
+        out = []
+        for i, F in enumerate(f_norm):
+            w = 2.0 * math.pi * F
+            out.append(-unwrapped[i] / w if abs(w) > 1e-6 else self._group_delay_sum(w))
+        return f_norm, out
+
+    def _unwrapped_phase(self, num_points: int) -> Tuple[List[float], List[float]]:
         f_norm = [i * 0.5 / float(num_points - 1) for i in range(num_points)]
         raw_phases = []
         for F in f_norm:
@@ -370,32 +416,7 @@ class BiquadCascade:
             diff = (diff + math.pi) % (2.0 * math.pi) - math.pi
             unwrapped.append(unwrapped[-1] + diff)
 
-        # Exact group delay (SIG-GAP-01, 2026-12-18): for a polynomial
-        # C(z) = sum c_k z^-k, tau_C(w) = Re{ sum k c_k e^{-jwk} / C(e^{jw}) };
-        # numerators add, denominators subtract. The former numerical
-        # derivative of the unwrapped phase produced spikes at zeros on the
-        # unit circle (a unit-circle zero contributes exactly 1/2 sample
-        # everywhere except at its own frequency, where tau is undefined and
-        # NaN is returned instead of a spurious finite value).
-        _tau = polynomial_group_delay
-
-        group_delays = []
-        phase_delays = []
-        for i, F in enumerate(f_norm):
-            w = 2.0 * math.pi * F
-            tg = 0.0
-            for sec in self.sections:
-                tg += _tau((sec.b0, sec.b1, sec.b2), w) - _tau((1.0, sec.a1, sec.a2), w)
-            group_delays.append(tg)
-
-            # Phase delay tau_p = -phi / w
-            if abs(w) > 1e-6:
-                tp = -unwrapped[i] / w
-            else:
-                tp = tg
-            phase_delays.append(tp)
-
-        return f_norm, group_delays, phase_delays
+        return f_norm, unwrapped
 
     def filter(
         self, x: Sequence[float], topology: str = "TDF2"
@@ -456,14 +477,16 @@ def group_delay(
     """Compute normalized frequencies, group delay in samples, and phase delay for rational transfer function B(z)/A(z)."""
     require_finite("group_delay", locals(), positive=("num_points",), nonempty=("b", "a"))
     cascade = BiquadCascade.from_tf(b=b, a=a, fm_hz=fm_hz)
-    f_norm, _, phase_delays = cascade.group_delay(num_points=num_points)
+    f_norm, phase_delays = cascade._phase_delays(num_points)
     # tau_g straight from B and A (no root finding): a multiple zero on the unit
     # circle factored numerically lands ~eps^(1/m) off the circle and would
     # give a huge finite spike at its frequency instead of NaN (SIG-GAP-01).
     b_r = [float(x.real if isinstance(x, complex) else x) for x in b]
     a_r = [float(x.real if isinstance(x, complex) else x) for x in a]
-    group_delays = [polynomial_group_delay(b_r, 2.0 * math.pi * F) - polynomial_group_delay(a_r, 2.0 * math.pi * F)
-                    for F in f_norm]
+    # the public call validates the coefficients once; the rest reuse them
+    group_delays = [(polynomial_group_delay if i == 0 else _group_delay_at)(b_r, 2.0 * math.pi * F)
+                    - (polynomial_group_delay if i == 0 else _group_delay_at)(a_r, 2.0 * math.pi * F)
+                    for i, F in enumerate(f_norm)]
     return f_norm, group_delays, phase_delays
 
 

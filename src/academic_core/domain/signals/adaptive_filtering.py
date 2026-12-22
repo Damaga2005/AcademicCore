@@ -124,12 +124,13 @@ def rls_filter(
             w[i] += gain[i] * e
         # P = (P - k u^T P) / lam, simetrizada para evitar deriva numerica
         # (con olvido lambda<1 la asimetria se amplifica sin esta correccion).
-        P = [[(p - gi * q) / lam for p, q in zip(row, Pu)] for gi, row in zip(gain, P)]
+        # one pass in place: both off-diagonal updates are computed before either entry is overwritten
         for i in range(L):
+            row, gi, qi = P[i], gain[i], Pu[i]
+            row[i] = (row[i] - gi * qi) / lam
             for j in range(i + 1, L):
-                avg = 0.5 * (P[i][j] + P[j][i])
-                P[i][j] = avg
-                P[j][i] = avg
+                other = P[j]
+                row[j] = other[i] = 0.5 * ((row[j] - gi * Pu[j]) / lam + (other[i] - gain[j] * qi) / lam)
     return AdaptiveFilterResult(coeffs_final=w, output=y_out, error=err, algorithm="rls", step_size=lam, filter_len=filter_len, weight_snapshots=[])
 
 

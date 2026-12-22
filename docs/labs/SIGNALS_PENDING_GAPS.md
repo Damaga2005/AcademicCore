@@ -684,6 +684,15 @@ Misma huella bit a bit antes y después en las entradas comparadas (no es una pr
 
 El resto del barrido de stubs es el cálculo certificado de CircuitsLab (fuera de SignalsLab). Última batería de Signals con arquitectura: 4129 pasan, 3 saltados, 6 fallos esperados. Mutación repetida después: 17 abiertas, cerradas el mismo día (661 detectadas, 164 por la salida, 30 equivalentes, 0 abiertas; ver `SIGNALS_ESTADO.md` §2).
 
+### Cuarta tanda de optimización (2026-12-22)
+
+Huellas bit a bit idénticas antes y después en las entradas comparadas (no es una prueba para toda entrada).
+
+- Retardo de grupo: ya no calcula el retardo por secciones que se descartaba.
+- RLS: la matriz inversa se actualiza y simetriza en una sola pasada (1,6 veces más rápida esa parte, medido con 4–32 coeficientes).
+- Registro de experimento: atajo para las listas de muestras.
+- Tests: con `pytest-xdist`, `--dist worksteal` baja la batería de Signals y arquitectura de 8:34 a 6:32 (una medición de cada una), con los mismos 4155 aprobados. Comando local: `python -m pytest tests/test_signals*.py tests/test_architecture.py -n 4 --dist worksteal`.
+
 ## FIR por ventanas, regla 11: coeficientes (2026-12-22)
 
 `tests/test_signals_fir_window_official_vtu.py`: preguntas de examen VTU resueltas en los apuntes de JNNCE (unidad 7). Siete ejercicios: 5 coinciden (ventanas rectangular, Hamming y Hann; N = 7, 9 y 11) y 2 son errata de la fuente (π ≈ 22/7 con seis decimales, xfail estricto). Sustituye a las frases anteriores que dicen que el FIR por ventanas no tiene caso oficial. Siguen sin caso oficial de coeficientes: Blackman, Kaiser, triangular, paso alto y paso banda.
