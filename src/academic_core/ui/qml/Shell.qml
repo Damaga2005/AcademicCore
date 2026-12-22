@@ -216,10 +216,10 @@ Rectangle {
             width: parent.width
             AcText { id: heading; visible: !page.ownHeading; height: visible ? implicitHeight : 0; text: nav.title; font.pixelSize: 26; font.weight: Font.DemiBold }
             // pantallas ya pasadas a QML, por ruta; las demás solo tienen título
-            readonly property string screen: ({"engineering/aerospace": "Aero.qml", "labs": "Labs.qml", "learn/subjects": "Subjects.qml", "calendar": "Calendar.qml", "projects": "Projects.qml"})[nav.current]
+            readonly property string screen: ({"engineering/aerospace": "Aero.qml", "labs": "Labs.qml", "learn/subjects": "Subjects.qml", "calendar": "Calendar.qml", "projects": "Projects.qml", "reports": "Reports.qml"})[nav.current]
                                               ?? (nav.current.startsWith("learn/subject/") ? "Subject.qml" : nav.current.startsWith("projects/") ? "Project.qml" : "")
             // estas llevan el título y sus botones dentro, y se desplazan hasta el borde
-            readonly property bool ownHeading: screen.startsWith("Subject") || screen.startsWith("Project") || screen === "Calendar.qml"
+            readonly property bool ownHeading: screen.startsWith("Subject") || screen.startsWith("Project") || screen === "Calendar.qml" || screen === "Reports.qml"
             readonly property bool bleeds: ownHeading || nav.current === "labs"
             AcText {
                 objectName: "pending"

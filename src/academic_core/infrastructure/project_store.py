@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Almacén de lo que añade UI-14 a los proyectos (migración 038)."""
+"""Almacén de lo que añade UI-14 a los proyectos (migración 038) y UI-15 (039)."""
 
 from __future__ import annotations
 
@@ -101,3 +101,14 @@ class ProjectWorkspaceRepository(_Base):
     def unlink_lab(self, lab: str, name: str) -> None:
         with self._tx() as c:
             c.execute("DELETE FROM project_labs WHERE lab=? AND name=?", (lab, name))
+
+    # -- informe -----------------------------------------------------------------------------
+    def report(self, project_id: str) -> str:
+        """JSON, o vacío si no se ha tocado."""
+        with self._read() as cx:
+            r = cx.execute("SELECT data FROM project_reports WHERE project_id=?", (project_id,)).fetchone()
+        return r["data"] if r else ""
+
+    def save_report(self, project_id: str, data: str) -> None:
+        with self._tx() as c:
+            c.execute("INSERT OR REPLACE INTO project_reports(project_id, data) VALUES (?,?)", (project_id, data))

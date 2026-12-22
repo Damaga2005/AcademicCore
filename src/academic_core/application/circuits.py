@@ -1644,6 +1644,17 @@ class CircuitsService(CircuitsPersistence, CircuitsArchivos):
             pasos=pasos, resultados=resultados,
             sellos=self.sellos_del_circuito(project, circuit_name) if con_sellos else ())
 
+    def documento_practica(self, project: str, circuit_name: str, *, metodo: bool = True,
+                           convenciones: bool = False, sellos: bool = False):
+        """El informe de práctica como `Document`, con los pasos y resultados **reales** de la
+        resolución DC (vacíos si el circuito no se resuelve por esa vía)."""
+        pasos, resultados = self.resolucion_para_informe(project, circuit_name)
+        return self._documento_informe(
+            project, circuit_name, titulo="", enunciado="", hipotesis="", notas="",
+            metodo=self.metodo_de_resolucion(project, circuit_name) if metodo else "",
+            convenciones="supuestas" if convenciones else None, con_sellos=sellos,
+            pasos=pasos, resultados=resultados)
+
     def informe_practica(self, project: str, circuit_name: str, formato: str = "md",
                          *, titulo: str = "", enunciado: str = "", hipotesis: str = "",
                          notas: str = "", metodo: str = "", convenciones=None,

@@ -473,6 +473,7 @@ class PlanningRepository:
         cx.execute("DELETE FROM project_tasks WHERE project_id=?", (stable_id,))
         cx.execute("DELETE FROM project_files WHERE project_id=?", (stable_id,))
         cx.execute("DELETE FROM project_labs WHERE project_id=?", (stable_id,))
+        cx.execute("DELETE FROM project_reports WHERE project_id=?", (stable_id,))
         cx.execute("DELETE FROM projects WHERE stable_id=?", (stable_id,))
         cx.commit(); cx.close()
 

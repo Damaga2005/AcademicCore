@@ -21,6 +21,7 @@ from academic_core.application import forms
 from academic_core.application.forms import FormError
 from academic_core.application.search import norm
 from academic_core.domain import projects as P
+from academic_core.domain.reports import Report, renumber
 
 STATES = {"planned": "Planificado", "active": "En curso", "submitted": "Entregado", "graded": "Calificado",
           "cancelled": "Cancelado", "archived": "Archivado"}
@@ -526,7 +527,8 @@ class ProjectService:
                 "tasks": [{**asdict(t), "day": t.day.isoformat() if t.day else None}
                           for t in self.repo.tasks(project_id)],
                 "files": [asdict(f) for f in self.repo.files(project_id)],
-                "labs": [list(x) for x in self.labs_of(project_id)]}
+                "labs": [list(x) for x in self.labs_of(project_id)],
+                "report": self.repo.report(project_id)}
 
     def restore_snapshot(self, project_id: str, data: dict) -> list[str]:
         """Sustituye lo que haya. Devuelve los archivos cuyo contenido no está en este equipo."""
@@ -537,19 +539,22 @@ class ProjectService:
                                   "day": date.fromisoformat(t["day"]) if t["day"] else None}) for t in data["tasks"]]
         files = [P.ProjectFile(**{**f, "project_id": project_id, "tags": tuple(f["tags"])}) for f in data["files"]]
         due = datetime.fromisoformat(data["due"]) if data["due"] else None
+        report = Report.from_json(data["report"]) if data.get("report") else None  # las copias de antes no lo traen
         labs = [x for x in map(tuple, data["labs"]) if x in self.free_labs()]
         missing = [f for f in files if not self.blobs.exists(f.sha)]
         for t in self.repo.tasks(project_id):
             self.repo.delete_task(t.id)
         for f in self.repo.files(project_id):
             self.repo.delete_file(f.id)
-        for t in tasks:
-            self.repo.add_task(t)
+        numbers = {t.id: self.repo.add_task(t) for t in tasks}
         ids = {f.id: self.repo.add_file(f) for f in reversed(files) if f not in missing}
         self.repo.save_details(replace(details, cover=ids.get(details.cover, 0)))
         self.planning.set_deadline(project_id, due)
         for lab, name in labs:
             self.repo.link_lab(project_id, lab, name)
+        if report:
+            renumber(report, ids, numbers)
+            self.repo.save_report(project_id, report.to_json())
         return [f.name for f in missing]
 
     def export_zip(self, project_id: str, path: str | Path) -> None:

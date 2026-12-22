@@ -34,7 +34,12 @@ PageFlick {
             AcText { Layout.fillWidth: true; text: "Proyectos"; font.pixelSize: 26; font.weight: Font.Bold; Accessible.role: Accessible.Heading; Accessible.name: text }
             AcText { Layout.fillWidth: true; Layout.maximumWidth: 720; text: "Lo que haces en los laboratorios, junto: circuitos con su historial de versiones, sesiones de medida, cuadernos del tutor, ejercicios corregidos e informes."; color: Theme.secondary; wrapMode: Text.WordWrap }
         }
-        AcButton { objectName: "newProject"; Layout.alignment: root.wide ? Qt.AlignRight | Qt.AlignBottom : Qt.AlignLeft; text: "+ Nuevo proyecto"; kind: "primary"; enabled: board.subjects.length > 0; onClicked: root.start() }
+        Row {
+            Layout.alignment: root.wide ? Qt.AlignRight | Qt.AlignBottom : Qt.AlignLeft
+            spacing: 8
+            AcButton { objectName: "reports"; text: "Informes y exportación"; onClicked: nav.go("reports") }
+            AcButton { objectName: "newProject"; text: "+ Nuevo proyecto"; kind: "primary"; enabled: board.subjects.length > 0; onClicked: root.start() }
+        }
     }
     Item { width: 1; height: 18 }
 

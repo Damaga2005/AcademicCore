@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-22 — Informes y exportación en QML (UI-15, parcial), en la rama `ui/qml-base`
+
+- Informe de práctica de cada proyecto en PDF o HTML: 5 diseños, propios e importados; portada, índice con páginas, secciones propias, informe del motor del circuito, figuras y código de los archivos. `domain/reports.py`, `application/reports.py`, `ui/report_pages.py`, `ui/qml/Report*.qml`, migración 039 (solo añade).
+- Lee el enunciado (PDF o texto pegado), monta las secciones, comprueba qué falta y prepara la sesión (plan, fechas, material, tablas de medidas). Es automático y puede fallar: solo se ha probado con enunciados inventados. `domain/statement.py`.
+- Paso a paso del circuito (SVG, PDF, GIF, MP4) y netlist con lista de materiales, con el motor que ya había.
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Diferencias con la maqueta y lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «UI-15: comparación con la maqueta».
+
 ## 2026-12-22 — Proyectos en QML (UI-14, parcial), en la rama `ui/qml-base`
 
 - Lista de proyectos y ficha con Resumen, Tareas (tablero y lista), Checklist, Archivos, Circuitos, Adjuntos y Personalizar. `ui/qml/Project*.qml`, `ui/qml_projects.py`.

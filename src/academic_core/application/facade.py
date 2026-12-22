@@ -142,6 +142,8 @@ class AcademicApp:
         self.projects = ProjectService(
             ProjectWorkspaceRepository(self.db), self.planning, self.academic, self.svc, self.engineering,
             digital_proyectos.servicio(self.db, self.academic), self.blobs, self.personal)
+        from academic_core.application.reports import ReportService
+        self.reports = ReportService(self.projects)
         self.unified_search = UnifiedSearchService(self.academic, self.planning,
                                                    self.course_material, self.personal,
                                                    self.fts)

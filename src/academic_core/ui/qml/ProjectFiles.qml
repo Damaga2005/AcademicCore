@@ -9,6 +9,10 @@ Column {
     spacing: 14
     property int opened: 0
     readonly property var file: board.files.find(f => f.id === opened) ?? null
+    Connections {  // «ec. (3)» del informe: el enunciado por su página
+        target: nav
+        function onFileRequested(id, page) { board.filterFiles("", "", ""); root.opened = id; if (root.file) preview.start(page) }
+    }
 
     component Thumb: Rectangle {
         id: thumb
@@ -112,7 +116,7 @@ Column {
         title: root.file ? root.file.name : ""
         cancelable: false
         saveText: "Cerrar"
-        function start() { page = 0; pages = root.file.kind === "pdf" ? board.pages(root.file.id) : 0; open() }
+        function start(at) { page = at ?? 0; pages = root.file.kind === "pdf" ? board.pages(root.file.id) : 0; open() }
         onAboutToHide: caption.forceActiveFocus()  // guarda lo escrito antes de cerrar
         Flow {
             id: sheet
@@ -165,6 +169,7 @@ Column {
                     width: parent.width
                     spacing: 8
                     AcButton { objectName: "fileCover"; visible: !!root.file && root.file.kind === "img"; width: parent.width; text: root.file && root.file.cover ? "Quitar de portada" : "Portada del proyecto"; onClicked: board.setCover(root.file.cover ? 0 : root.opened) }
+                    AcButton { objectName: "fileReport"; visible: !!root.file && ["img", "code", "data"].includes(root.file.kind); width: parent.width; text: "Usar en el informe"; onClicked: { preview.close(); if (report.useFile(root.opened)) nav.go("reports") } }
                     AcButton { width: parent.width; text: "Guardar una copia…"; onClicked: board.saveFile(root.opened) }
                     AcButton { objectName: "fileRemove"; width: parent.width; kind: "ghost"; text: "Borrar…"; onClicked: remove.open() }
                 }

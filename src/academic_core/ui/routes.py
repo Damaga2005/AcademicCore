@@ -191,6 +191,7 @@ NEW_ROUTES: tuple[Route, ...] = (
     Route("projects/circuits", "projects", "Circuitos", "project_circuits", section=False),
     Route("projects/items", "projects", "Adjuntos", "project_items", section=False),
     Route("projects/edit", "projects", "Personalizar", "project_edit", section=False),
+    Route("reports", "reports", "Informes y exportación", "reports", section=False),
     Route("learn/subject/guide", "learn", "Guía docente", "guide", needs_subject=True),
     Route("engineering/transform", "labs", "Transformar", "transform"),
     Route("engineering/devices", "labs", "Dispositivos", "devices"),
@@ -237,7 +238,7 @@ RAIL: tuple[tuple[str, str, tuple[str, ...]], ...] = (
                               "engineering/rf", "engineering/power",
                               "engineering/calculators")),
     ("projects", "Proyectos", ("projects", "projects/summary", "projects/tasks", "projects/check",
-                               "projects/files", "projects/circuits", "projects/items", "projects/edit")),
+                               "projects/files", "projects/circuits", "projects/items", "projects/edit", "reports")),
     ("settings", "Ajustes", ("settings",)),
 )
 

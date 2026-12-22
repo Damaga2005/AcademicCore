@@ -80,6 +80,7 @@ PageFlick {
             Layout.alignment: root.width >= 860 ? Qt.AlignRight | Qt.AlignBottom : Qt.AlignLeft
             spacing: 8
             AcButton { text: "‹ Proyectos"; onClicked: nav.go("projects") }
+            AcButton { objectName: "projectReport"; text: "Informe"; onClicked: nav.go("reports") }
             AcButton { objectName: "exportProject"; text: "Exportar proyecto"; kind: "primary"; onClicked: board.export() }
         }
     }

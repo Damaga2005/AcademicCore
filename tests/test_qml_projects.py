@@ -128,9 +128,12 @@ def test_sections_show_the_living_ones(qapp, core, board, pid):
     other = core.projects.create("Otro", SID).stable_id
     core.projects.set_state(other, "archived")
     board.nav.reloadProject()
-    assert [(s["label"], s["active"]) for s in board.nav.sections] == [("Todos", False), ("Práctica 2", True)]
+    assert [(s["label"], s["active"]) for s in board.nav.sections] == [
+        ("Todos", False), ("Práctica 2", True), ("Informes y exportación", False)]
     board.nav.go("projects")
-    assert [s["active"] for s in board.nav.sections] == [True, False]
+    assert [s["active"] for s in board.nav.sections] == [True, False, False]
+    board.nav.go("reports")
+    assert [s["active"] for s in board.nav.sections] == [False, False, True]
     board.nav.go(pid)
     assert board.nav.current == "projects/summary" and not board.nav.openProject("project:nada")
 

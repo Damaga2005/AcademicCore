@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Texto de varias líneas; `committed` al salir si ha cambiado.
+// Texto de varias líneas; `committed` al salir si ha cambiado, `edited` según se escribe.
 import QtQuick
 import QtQuick.Controls.Basic
 
@@ -12,6 +12,7 @@ Column {
     property alias placeholderText: area.placeholderText
     property int lines: 3
     signal committed(string text)
+    signal edited(string text)  // en cada cambio del teclado
     onValueChanged: if (!area.activeFocus) area.text = value
     Component.onCompleted: if (value) area.text = value
     Component.onDestruction: if (area.activeFocus && area.text !== value) committed(area.text)
@@ -33,6 +34,7 @@ Column {
         KeyNavigation.tab: nextItemInFocusChain(true)
         KeyNavigation.backtab: nextItemInFocusChain(false)
         Accessible.name: root.name
+        onTextChanged: if (activeFocus) root.edited(text)
         onActiveFocusChanged: if (!activeFocus && text !== root.value) root.committed(text)
         background: Rectangle { radius: 8; color: Theme.card; border.width: area.activeFocus ? 2 : 1; border.color: area.activeFocus ? Theme.accent : Theme.border_control }
     }

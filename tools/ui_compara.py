@@ -289,7 +289,7 @@ def main() -> int:
             widget.show()
             if args.route.startswith("learn/subject/"):
                 nav.openSubject("subject:senyals-i-sistemes")
-            if args.route.startswith("projects/"):
+            if args.route.startswith(("projects/", "reports")):
                 nav.openProject(next(p.stable_id for p in core.projects.all() if p.title.startswith("Práctica 2")))
             nav.go(args.route)
             QTest.qWait(200)

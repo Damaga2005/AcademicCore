@@ -694,28 +694,9 @@ class ProjectsBridge(DataBridge):
 
     # -- imágenes ------------------------------------------------------------------------------
     def circuit_image(self, index: int, size: QSize) -> QImage:
-        c = self._circuits[index]
-        if c.lab == "digital":
-            from PySide6.QtSvg import QSvgRenderer
-
-            from .digital_svg import esquema_svg
-            svg = QSvgRenderer(esquema_svg(self.service.digital.abre(c.lab_project, c.name)).encode())
-            image = QImage(svg.defaultSize().scaled(size, Qt.AspectRatioMode.KeepAspectRatio), QImage.Format.Format_ARGB32)
-            image.fill(Qt.GlobalColor.white)
-            painter = QPainter(image)
-            svg.render(painter)
-            painter.end()
-            return image
         from . import qml_base
-        from .schematic import SchematicView
-        view = SchematicView()
-        view.tokens = qml_base.tokens()
-        view.resize(size)
-        view.set_circuit(self.core.engineering.repo.load_circuit(c.lab_project, c.name))
-        image = QImage(size, QImage.Format.Format_ARGB32)
-        view.render(image)
-        view.deleteLater()
-        return image
+        c = self._circuits[index]
+        return circuit_picture(self.core, c.lab, c.lab_project, c.name, size, qml_base.tokens())
 
     def file_image(self, file_id: int, page: int, size: QSize) -> QImage:
         f = next(f for f in self._data["files"] if f.id == file_id)
@@ -731,15 +712,43 @@ class ProjectsBridge(DataBridge):
             painter.drawImage(0, 0, pdf[0].render(page, fit))
             painter.end()
             return shown
-        data = QByteArray(raw)
-        buffer = QBuffer(data)
-        buffer.open(QIODevice.OpenModeFlag.ReadOnly)
-        reader = QImageReader(buffer)
-        reader.setAutoTransform(True)
-        full = reader.size()
-        if full.isValid() and (full.width() > size.width() or full.height() > size.height()):
-            reader.setScaledSize(full.scaled(size, Qt.AspectRatioMode.KeepAspectRatio))
-        return reader.read()
+        return picture_of(raw, size)
+
+
+def picture_of(raw: bytes, size: QSize) -> QImage:
+    """La imagen, sin pasar de ``size``."""
+    data = QByteArray(raw)
+    buffer = QBuffer(data)
+    buffer.open(QIODevice.OpenModeFlag.ReadOnly)
+    reader = QImageReader(buffer)
+    reader.setAutoTransform(True)
+    full = reader.size()
+    if full.isValid() and (full.width() > size.width() or full.height() > size.height()):
+        reader.setScaledSize(full.scaled(size, Qt.AspectRatioMode.KeepAspectRatio))
+    return reader.read()
+
+
+def circuit_picture(core, lab: str, project: str, name: str, size: QSize, tokens) -> QImage:
+    if lab == "digital":
+        from PySide6.QtSvg import QSvgRenderer
+
+        from .digital_svg import esquema_svg
+        svg = QSvgRenderer(esquema_svg(core.projects.digital.abre(project, name)).encode())
+        image = QImage(svg.defaultSize().scaled(size, Qt.AspectRatioMode.KeepAspectRatio), QImage.Format.Format_ARGB32)
+        image.fill(Qt.GlobalColor.white)
+        painter = QPainter(image)
+        svg.render(painter)
+        painter.end()
+        return image
+    from .schematic import SchematicView
+    view = SchematicView()
+    view.tokens = tokens
+    view.resize(size)
+    view.set_circuit(core.engineering.repo.load_circuit(project, name))
+    image = QImage(size, QImage.Format.Format_ARGB32)
+    view.render(image)
+    view.deleteLater()
+    return image
 
 
 def _pdf(raw: bytes):

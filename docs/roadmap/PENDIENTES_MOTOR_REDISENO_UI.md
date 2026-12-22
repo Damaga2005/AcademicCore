@@ -217,7 +217,7 @@ Tokens de la maqueta (de su CSS) que la base QML tiene que reproducir: fondo `#F
 | UI-23 | Gráficas en QML | Todas las de la maqueta (forma de onda con cursores, Bode, Nyquist, lugar de raíces, órbitas, cronogramas, espectros, 3D) con Qt Graphs o dibujadas con `Shape`/`Canvas`; mismas funciones que `ui/plot.py` (cursores, medidas, zoom) | Hecho, dibujado con `Canvas`: forma de onda con cursores, Bode, Nyquist, lugar de raíces y órbitas (`AcPlot`), cronogramas (`AcTiming`), espectros (tallos en `AcPlot` y `AcSpectrogram`) y 3D (`AcScene3D`); zoom, pan, lectura, exportar y tabla de datos (T) en `AcPlot`; `tests/test_qml_charts.py`, `tests/test_qml_plot.py`. La geometría sale de `layout_plot`, `layout_waveform` y `PlotView3D.geometria`, compartidas con la app de widgets. Esquemas y diagramas de puertas o estados no son gráficas (UI-24 y pantallas). Probadas en ventana real (Windows, Direct3D 11) y comparadas a ojo con la maqueta: rejilla, ejes, órbita y cronograma ajustados. Como en la maqueta: leyenda bajo la gráfica (con la muestra del trazo), coma decimal de la región y unidad en cada marca si el eje la declara, y entradas y salidas del cronograma en dos colores con su rótulo (la pantalla indica cuáles son las entradas, `inputs`). La comparación por capturas se hace con cada pantalla; las usa Aeroespacial (UI-13) |
 | UI-24 | Editor de esquemas en QML | El editor de Circuitos (dibujar, mover, cables, nombres de nodo, pulsar un nodo o componente) en QML; hasta entonces sigue el de widgets | Falta |
 | UI-25 | Informes a PDF | Decidir cómo se genera el PDF paginado del informe sin navegador (p. ej. `QPdfWriter`/`QPainter` con la maquetación hecha en el dominio) y que la vista previa QML y el PDF salgan iguales; comprobarlo con las pruebas de PDF de la maqueta (índice, números de página, cortes) | Decisión abierta |
-| UI-26 | Pruebas | Pruebas de cada pantalla (pytest-qt / Qt Quick Test) y comparación de capturas con la maqueta (ver «Fidelidad medible») | Parcial: `tools/ui_compara.py <ruta> <ruta de la maqueta>` deja juntas las dos capturas (1440×900 y 800×900, claro) para mirarlas; no decide si son iguales. Usada con UI-7, UI-4, UI-3 (la semana) y UI-14 (la lista y Circuitos) |
+| UI-26 | Pruebas | Pruebas de cada pantalla (pytest-qt / Qt Quick Test) y comparación de capturas con la maqueta (ver «Fidelidad medible») | Parcial: `tools/ui_compara.py <ruta> <ruta de la maqueta>` deja juntas las dos capturas (1440×900 y 800×900, claro) para mirarlas; no decide si son iguales. Usada con UI-7, UI-4, UI-3 (la semana), UI-14 (la lista y Circuitos) y UI-15 (el informe) |
 | UI-27 | Accesibilidad y teclado | Orden de foco, atajos (Ctrl+K, Esc, flechas), nombres accesibles, contraste en claro y oscuro, escalado de Windows (100 %–200 %) | Falta |
 | UI-28 | Instalador | Incluir los módulos de Qt Quick, los ficheros QML y las fuentes en el `.spec` de PyInstaller y el instalador NSIS; medir tamaño y tiempo de arranque antes y después | Falta |
 
@@ -241,7 +241,7 @@ Estados: **Falta** (no hay pantalla), **Parcial** (hay pantalla pero falta parte
 | UI-12 | Circuitos: circuito, simular y medir, calculadoras, transformar, dispositivos, analógico y filtros, control, medida e incertidumbre, alta frecuencia, energía; análisis; laboratorio virtual (`circuits`, `circuits/…`, `analysis`, `lab`) | `ui/circuits.py` y diálogos (`resolver.py`, `metrology.py`, `bode.py`…), `ui/simulation.py`, `ui/virtual_lab.py` | Parcial | Las pestañas de la maqueta; lo que falta del motor está en CI- | CI- |
 | UI-13 | Aeroespacial: órbitas, maniobras y lanzamiento, cobertura y visibilidad, balance de enlace (`aerospace`, `aerospace/…`) | `ui/aerospace.py` (app de widgets): solo órbitas. QML: las cuatro subpantallas (`Aero.qml` y `qml_orbit/maneuver/coverage/link.py` sobre el motor, con Ω y ω, bielíptica, antenas de plato, cascada de Friis, enlace ascendente, descendente y transparente; `tests/test_qml_orbit.py`) | Parcial | El marco QML aún no sustituye a la app actual; no comparado píxel a píxel con la maqueta | AE- |
 | UI-14 | Proyectos: lista por estado; ficha con resumen, circuitos, adjuntos, tareas (lista y kanban), checklist, banco de archivos con vista previa y etiquetas, editar (`projects`, `projects/<id>/…`) | QML: `Project*.qml` + `ui/qml_projects.py` sobre `application/projects.py`, `domain/projects.py` e `infrastructure/project_store.py` (migración 038); `tests/test_qml_projects.py`, `tests/test_projects.py`. App de widgets: sin pantalla de proyectos | Parcial | Ver «UI-14: comparación con la maqueta» | NX-2, NX-8, NX-9, NX-11, NX-12 |
-| UI-15 | Informes y exportación: informe de práctica con diseños (4 + en blanco + propios), personalizar diseño, secciones, vista previa paginada, «Lo que piden», «Preparar la sesión»; paso a paso; netlist y materiales (`reports`) | `ui/informe_pdf.py` (informe de una práctica de circuitos a PDF), `ui/outputs.py`, `ui/exporta_pasos.py` | Parcial | Sección propia, plantillas y diseños, secciones libres, enunciado, preparación de la sesión | NX-7, NX-11, NX-12 |
+| UI-15 | Informes y exportación: informe de práctica con diseños (4 + en blanco + propios), personalizar diseño, secciones, vista previa paginada, «Lo que piden», «Preparar la sesión»; paso a paso; netlist y materiales (`reports`) | QML: `Report*.qml` + `ui/qml_reports.py` y `ui/report_pages.py` (páginas A4) sobre `application/reports.py`, `application/report_html.py`, `domain/reports.py`, `domain/report_document.py` y `domain/statement.py` (migración 039); `tests/test_reports.py`, `tests/test_qml_reports.py`. App de widgets: `ui/informe_pdf.py`, `ui/outputs.py`, `ui/exporta_pasos.py` | Parcial | Ver «UI-15: comparación con la maqueta» | NX-7, NX-11, NX-12 |
 | UI-16 | Cuaderno de errores (`errors`) | Nada (solo el corrector de ejercicios de circuitos) | Falta | Pantalla, repaso por fechas, enlace con Practicar | NX- (sección app) |
 | UI-17 | Ajustes (`settings`) | Pestaña de ajustes en `ui/main_window.py` | Parcial | Perfil, informes, proyectos, repaso, búsqueda, densidad y animaciones | NX-10 |
 | UI-18 | Buscar (Ctrl+K) | `ui/search.py` (paleta con rutas y búsqueda de contenido) | Por comparar | Comparar recientes, acciones y teclado con la maqueta | NX- (sección app) |
@@ -316,7 +316,7 @@ Lo que falta:
 - Atenea se importa de un .ics descargado; no hay sincronización.
 - Anular o mover una sola clase suelta: se cambia o borra la serie entera, también las clases pasadas.
 - «Recordármelo» y las horas de estudio.
-- Anotar en el calendario lo que diga el enunciado de una práctica (NX-12 d). Las tareas de proyecto con fecha ya salen (UI-14).
+- La fecha de entrega que diga el enunciado de una práctica no se anota sola en el calendario: pasa al checklist. Las tareas de proyecto con fecha, también las de preparar la sesión (UI-15), sí salen.
 - Los exámenes, entregas y proyectos creados por otra vía se ven, pero desde aquí solo se abre su asignatura.
 
 #### UI-14: comparación con la maqueta (2026-12-22)
@@ -342,14 +342,46 @@ Diferencias a propósito:
 
 Lo que falta:
 
-- Todo lo de informes: «Informes y exportación», «Informe» y «Usar en el informe» (UI-15), y leer el enunciado (NX-11, NX-12).
-- «Abrir en Resolver», «Transformar» y «Exportar» de cada circuito: esas pantallas no están en QML.
+- «Abrir en Resolver» y «Transformar» de cada circuito: esas pantallas no están en QML. «Exportar» tampoco está en la ficha: se hace en «Informes y exportación» (UI-15).
 - «Guardar en el proyecto» desde los laboratorios (NX-2). Los de Circuitos y Lógica digital se enlazan; los demás no guardan proyectos.
 - Los circuitos se dibujan con el esquema automático del motor, que coloca peor que la maqueta (CI-14).
 - La línea de cada versión no dice qué cambió; se ve en «Qué cambia».
 - Colores en la vista previa del código.
 - Borrar un archivo lo quita del proyecto, pero su contenido sigue ocupando sitio en la carpeta de datos.
 - El límite de tamaño (20 MB) se guarda en los ajustes, pero no hay pantalla para cambiarlo.
+
+#### UI-15: comparación con la maqueta (2026-12-22)
+
+Comparado a ojo con `tools/ui_compara.py reports reports` el informe, a 1440×900 en claro. Paso a paso, Netlist y materiales, los editores y «Preparar la sesión» se han mirado en la app (claro y oscuro, 1440, 800 y 480 px) y contra el código de la maqueta, no con las dos capturas juntas. A esos tres anchos se comprueba que nada se sale por los lados, con textos largos. Todo en Linux sin pantalla, no en Windows.
+
+De dónde sale cada cosa:
+
+- Secciones propias, diseño y textos de portada: se guardan con el proyecto (`project_reports`, migración 039) y van en la exportación académica. Los diseños propios se guardan en el equipo y se pasan a otro con el .json.
+- El informe del motor se calcula al entrar, con el circuito guardado: componentes, netlist, método, pasos y resultados de la resolución en continua. Si el circuito no se resuelve en continua, salen solo esquema, componentes y netlist.
+- Cuestiones abiertas, de las tareas y el checklist; Evidencias, de los archivos; la vista previa es el mismo dibujo que el PDF.
+- Paso a paso y netlist: los del motor. Un modo que no se puede aplicar lo dice, con el motivo del motor.
+
+Diferencias a propósito:
+
+- «Guardar PDF» en vez de «Imprimir / PDF»: el PDF lo hace la app, no el navegador.
+- Al cambiar de diseño con cambios sin guardar, avisa. Quitar una sección escrita pide confirmación.
+- Modos de paso a paso: se añaden Conmutación y Laplace con s real, y los datos de cada modo (frecuencia, condiciones iniciales, terminales, estados) se escriben en la pantalla.
+- El netlist no dice que su cabecera avise de que no está contrastado con el simulador: la cabecera del motor no lo lleva.
+- Se pueden quitar filas y columnas de las tablas, y añadir una tabla a mano.
+- Los huecos de foto y vídeo están en el informe, no en el banco de archivos.
+
+Lo que falta:
+
+- **El lector de enunciados no está validado.** Es una heurística traducida de la de la maqueta y solo se ha probado con enunciados inventados (dos PDF y dos textos). Los 3 enunciados reales con los que se ajustó la maqueta no están en el repositorio, así que sus números (52/52 preguntas, etc.) no valen para la app: hay que volver a medirlos aquí, y mejor con enunciados nuevos.
+- El texto del motor sale en castellano aunque el informe esté en catalán; solo se traducen los títulos.
+- El HTML no lleva cabecera, pie ni números de página: el índice enlaza a los apartados.
+- El informe del motor solo cubre la resolución en continua, no fasores ni transitorio.
+- Las fórmulas del texto van como texto normal; no hay ecuaciones maquetadas.
+- «Buscar» un datasheet abre el navegador con una búsqueda; la app no descarga nada.
+- MP4 necesita `ffmpeg` instalado; sin él, el botón se desactiva y lo dice.
+- Los circuitos de Lógica digital van en el informe, pero no en paso a paso ni netlist.
+- El diseño y el idioma por defecto no se pueden cambiar en Ajustes (NX-10).
+- Las fuentes del PDF son las del equipo: en Linux, Times y Arial se sustituyen por equivalentes. Hay que mirarlo en Windows.
 
 **Dónde está la maqueta:** `docs/ux/maqueta/proto.html` (un solo fichero; se abre con doble clic en Chrome o Edge). Es una foto del 2026-12-07: si la maqueta cambia, hay que volver a subirla. Aun así, cada punto de este documento tiene que entenderse sin abrirla; si un punto solo se entiende mirando la maqueta, hay que completarlo aquí.
 
@@ -1046,12 +1078,12 @@ Pantallas del rediseño:
 | NX-4 | Validar | Informe en LaTeX: ¿compila con ∠, ₀ y ⁻? | pendiente |
 | NX-5 | Falta | Cuaderno de errores: juntar los fallos corregidos de toda la app | pendiente |
 | NX-6 | Existe · falta conectarlo | Informes y exportación fuera de Circuitos; medidas y simulación en el informe | pendiente |
-| NX-7 | Falta | Informes con diseño (plantillas): portada, índice paginado, cabecera, pie, numeración y leyendas | pendiente |
+| NX-7 | Falta | Informes con diseño (plantillas): portada, índice paginado, cabecera, pie, numeración y leyendas | hecho en QML |
 | NX-8 | Falta | Proyecto personalizable: tareas, checklist de entrega, miembros, portada, color y pestañas | hecho en QML (la plantilla se edita en Checklist) |
 | NX-9 | Falta | Banco de archivos del proyecto con vista previa y etiquetas | parcial: banco hecho; sin colores de código ni «usar en el informe» |
 | NX-10 | Falta | Ajustes nuevos: perfil, informes, proyectos, repaso, búsqueda; densidad y animaciones | pendiente |
-| NX-11 | Falta | Leer el enunciado de la práctica y comprobar el informe contra lo que piden | pendiente |
-| NX-12 | Falta | Sacar del enunciado lo que hace falta para preparar la sesión y el informe | pendiente |
+| NX-11 | Falta | Leer el enunciado de la práctica y comprobar el informe contra lo que piden | parcial |
+| NX-12 | Falta | Sacar del enunciado lo que hace falta para preparar la sesión y el informe | parcial |
 
 #### NX-1 · Buscar (Ctrl+K): indexar todo lo que la maqueta encuentra
 
@@ -1100,21 +1132,21 @@ Pantallas del rediseño:
 - **Tipo:** Falta
 - **Qué hay que hacer:** render_informe solo da un formato fijo (md, html, latex) y el PDF sale de QPdfWriter con un único estilo. Falta un modelo de plantilla de informe con: portada (título, subtítulo, autores, grupo, fecha, versión, recuadro de estado), índice con número de página real, cabecera y pie con número de página, numeración de apartados y subapartados, leyendas «Figura n» / «Taula n» / «Fig. n.» / «Tabla n.» arriba o abajo, estilo de tablas (tres rayas o con bordes), código con colores (VHDL, Python) y títulos en catalán o castellano. Cuatro diseños de referencia sacados de informes reales del alumno: Lliurament (Sistemes de Mesura, serif), Memòria y Estudi previ (Disseny Digital, sans), Pràctica (CEM). El informe del motor entra como una sección más, con secciones propias del alumno (texto, figuras y código del banco de archivos), Evidencias, Cuestiones abiertas (de las tareas) y Bibliografía. El texto del motor sale siempre en castellano aunque la plantilla esté en catalán.
 - **Evidencia / dónde:** domain/circuits/circuits/salidas.py (informe_practica, render_informe) · ui/informe_pdf.py (QPdfWriter A4). Maqueta: nx_tpl.js. Propuesta de esquema, exportable desde la maqueta como JSON {formato:"academiccore/diseno-informe",version:1,nombre,idioma,valores}: font, size, lh, just, hcol, h2col, h1, h2, num (1. / 1 / none), hrule, mt/ms/mb (márgenes en px a 96 ppp), hdr, hdrAlign, hdrRule, foot ({n}, {pag}, {tot}, {title}), footAlign, coverCounts, cover (lliurament, centrado, subtitulo, cem, izquierda), tocRule, tocDots, table (booktabs, grid, gridgray, soft), tabPos, tabLbl, tabSt, figPos, figLbl, figSt, code, codeCol. Al importar, cada valor de tipo distinto vuelve al valor por defecto. Comprobado en la maqueta (Chromium, impresión a PDF): 6 combinaciones de diseño, 198 comprobaciones con pdfinfo y pdftotext (número de páginas igual a la vista previa, A4 de 595×842 pt, cada entrada del índice en la página que dice, el pie de cada página), 0 fallos; con el índice desplazado una página a propósito, la prueba da 150 fallos. Solo cubre ese informe de ejemplo y Chromium: no cubre QPdfWriter, otras fuentes ni tablas o figuras que no quepan en una página (hoy se cortan)
-- **Estado:** pendiente
+- **Estado:** hecho en QML (UI-15): `domain/reports.py`, `domain/report_document.py`, `ui/report_pages.py`. Las tablas y el código largos se parten entre páginas. Con los 5 diseños se comprueba, sobre un informe de ejemplo, que el PDF tiene todo el texto y es A4; con uno, que el índice da la página buena. El texto del motor sigue en castellano.
 
 #### NX-8 · Proyecto personalizable: tareas, checklist de entrega, miembros, portada, color y pestañas
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** El Project del dominio solo tiene título, descripción, hitos (lista de textos), enlaces, estado, peso, nota y notas. Falta: tareas con estado (por hacer, en curso, hecho), prioridad, fecha y responsable; checklist de entrega con plantilla editable en Ajustes; miembros del grupo (autores del informe); icono, color e imagen de portada; qué pestañas se ven; archivar o borrar desde la ficha. Hay que ampliar la entidad, su almacenamiento y su exportación, sin romper los proyectos guardados.
 - **Evidencia / dónde:** domain/entities.py:343 (Project: milestones, links, status, weight, score, notes)
-- **Estado:** hecho en QML: `domain/projects.py`, migración 038, `tests/test_projects.py`. La plantilla se edita en Checklist, no en Ajustes; los miembros aún no pasan a ningún informe.
+- **Estado:** hecho en QML: `domain/projects.py`, migración 038, `tests/test_projects.py`. La plantilla se edita en Checklist, no en Ajustes; los miembros son los autores al crear el informe (UI-15).
 
 #### NX-9 · Banco de archivos del proyecto con vista previa y etiquetas
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** Los adjuntos de proyecto (proyecto_items) solo admiten cuatro clases validadas (cuaderno, ejercicio, informe, banco_medida). Falta un banco de archivos libre: imágenes y capturas del osciloscopio, PDF, código (VHDL, Python, MATLAB), CSV; con miniatura, vista previa de imagen y de texto con colores, descripción que sirve de leyenda, etiquetas, filtro y búsqueda, límite de tamaño y tipos admitidos (Ajustes), y «usar en el informe» como figura o listado. Debe guardar el contenido con su sha256 como los demás adjuntos, no ejecutar nada, y decidir qué pasa con las figuras del informe al borrar un archivo.
 - **Evidencia / dónde:** proyecto_items (CLASES cuaderno, ejercicio, informe, banco_medida, con sha256)
-- **Estado:** parcial. Hecho en QML: subir, miniatura y vista previa (imagen, PDF, texto), descripción, etiquetas, filtro, búsqueda, límite de tamaño y sha256. Falta: colores en el código, «usar en el informe» y cambiar el límite en Ajustes.
+- **Estado:** parcial. Hecho en QML: subir, miniatura y vista previa (imagen, PDF, texto), descripción, etiquetas, filtro, búsqueda, límite de tamaño, sha256 y «usar en el informe» (UI-15). Falta: colores en el código de la vista previa y cambiar el límite en Ajustes.
 
 #### NX-10 · Ajustes nuevos: perfil, informes, proyectos, repaso, búsqueda; densidad y animaciones
 
@@ -1128,14 +1160,14 @@ Pantallas del rediseño:
 - **Tipo:** Falta
 - **Qué hay que hacer:** Leer el PDF del enunciado ya se puede: PDFEngine.extract_pages saca el texto con pypdf. Falta sacar de ese texto lo que piden: los apartados numerados (1, 1.1, a), Apartat/Apartado X) con el tipo de cada uno (figura, tabla, código, simulación, medida, cálculo, pregunta) y las condiciones de entrega (formato, nombre del fichero, páginas máximas, fecha límite, dónde se entrega y qué hay que adjuntar). Después, montar el informe con una sección por apartado (sin borrar lo que ya hay), numerar como el enunciado, pasar las condiciones a la checklist y marcar cada punto como cubierto, a medias o vacío. También avisar si el informe pasa de las páginas máximas y proponer el nombre del fichero. En la maqueta es una heurística con expresiones regulares (nx_req.js). Pruebas de la maqueta: (1) 2 enunciados inventados (catalán con 1/1.1/a); castellano con «Apartado A» y a)/b)), 14 y 6 puntos, correctos. (2) 3 enunciados reales de CEM (Práctica 1 LDR y zumbador, Práctica 2 PTC1000 y modelos térmicos, Práctica 3 condensadores; 13, 15 y 13 páginas). Con la primera versión de la heurística se encontraron 0 de sus 52 preguntas: usan etiquetas C1), P2.1), A1) agrupadas por «Estudio previo», «Parte I (45 min)», «Montaje práctico…:» o «(sesión 1: 2 horas)», y la teoría numerada 1.1/1.2 se tomaba por apartados. Se añadió un modo etiquetas (se activa con 3 o más etiquetas así). Comparado con una lista hecha a mano (real/gt.json, en el scratchpad, no en el repo porque los PDF son del usuario): 52/52 preguntas, 14/14 bloques con sus preguntas exactas, 18/18 etiquetas de bloque (antes de la sesión, minutos, sesión N, opcional), tabla 9/9, figura 11/11, foto o vídeo 2/2, simulación 17/17, «se puede hacer en casa» 1/1, referencias entre preguntas 4/4; 3 falsos positivos conocidos y contados aparte (P3-P2 simulación: dice «compare con las simulaciones»; P2-P2.6 tabla: el párrafo que sigue es la introducción de P2.7; P2-P1.1 figura: «representación gráfica» es un ajuste del simulador); igual con el texto de pdftotext y con el de pdf.js. Límites: la heurística se ajustó mirando estos mismos 3 enunciados, así que son números de ajuste, no de validación; la lista a mano la hizo el agente y tuvo 2 errores suyos corregidos al releer el PDF (A2 sí pide «grafique»; P1.4 pide tabla y curva más abajo de su primer párrafo); solo hay enunciados de una asignatura y un profesor. Para validarla de verdad hacen falta enunciados nuevos que no se hayan mirado al ajustar, de varias asignaturas y en catalán. En estos 3 enunciados no hay condiciones de entrega (páginas, nombre, fecha) y el lector no inventa ninguna, pero eso no está probado con enunciados que sí las tengan. Debe fallar con aviso, no en silencio, cuando no encuentra apartados.
 - **Evidencia / dónde:** pdf/engine.py (extract_pages, pypdf) · maqueta: nx_req.js (nxReqParse, nxReqLab, nxReqKinds2, nxReqState, nxReqBuild) · pruebas: rq_eval.js, tp_real.js, tp_real_flow.js
-- **Estado:** pendiente
+- **Estado:** parcial (UI-15): `domain/statement.py`, `application/reports.py`. Hecho todo lo descrito; falta medirlo con enunciados reales: en la app solo se ha probado con enunciados inventados.
 
 #### NX-12 · Sacar del enunciado lo que hace falta para preparar la sesión y el informe
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** Hecho solo en la maqueta (modo etiquetas, enunciados de CEM); en la app no existe nada de esto. Qué hace la maqueta y cómo se ha comprobado (lista a mano real/gt.json, texto sacado con el pdf.js de la maqueta): (a) Tablas a rellenar: lee columnas y primera columna de la tabla del enunciado y crea en el informe una tabla editable con su leyenda; descarga de todas las tablas en un CSV (hoja de medidas). 9 tablas en los 3 enunciados: 6 exactas; 3 no (P1-C7: la columna λ sale sin nombre porque el símbolo no se extrae del PDF; P3-P3 y P3-P5: cabecera en dos líneas con nombres partidos, columnas 0/10, filas 5/9, se marcan «a medias, revísalas»). Columnas 37 bien, 3 de más, 21 no vistas; filas 43 bien, 8 no vistas. (b) Gráficas: hueco de figura con la leyenda sacada del enunciado (magnitud, en función de qué, ejes logarítmicos, ajuste exponencial); en el PDF sale un recuadro rojo «Falta gráfica» hasta que se elige la imagen. Ejes, escala y ajuste 21 bien y 2 no (λ y Δ no se extraen del PDF). (c) Fotos y vídeos (P1-C12, C14): hueco en el banco de archivos, hueco en el informe y tarea el día de la sesión; la pregunta no cuenta como hecha hasta que hay imagen. (d) Estudio previo con fecha: al poner la fecha de cada sesión se crea la tarea el día antes (el bloque sin número de sesión toma la del siguiente bloque) y sale en el Calendario de la maqueta; el Calendario de la maqueta solo enseña la semana 7-13 dic 2026. (e) Plan de la sesión: tabla de bloques con preguntas, minutos y parte opcional, con el total de minutos en el laboratorio. (f) Material: lista fija de equipos y programas más «datasheet del …» y el modelo del disipador, con casillas y enlace de búsqueda del datasheet: 21/21 sin falsos positivos, pero la lista fija solo conoce lo que sale en estos enunciados. (g) Avisos y notas: frases con MUY IMPORTANTE, nota importante, riesgo de, quemar, no desconecte, devolver: 9/9 sin falsos positivos. (h) Referencias entre preguntas: «usa el resultado de C8» en el editor lleva a esa sección; no se copia el valor. (i) Ecuaciones: ec. (N) citadas por pregunta 3/3; página donde se define cada ecuación (se abre el PDF en esa página): coincide con pdftotext y pdf.js, pero no se ha contrastado a mano página por página. Enlaces del enunciado: 6/6. Límites comunes: heurística ajustada mirando estos mismos 3 enunciados, de una sola asignatura y en castellano; son números de ajuste, no de validación. Para la app: el texto sale de PDFEngine.extract_pages (pypdf), que puede ordenar las líneas de otra forma que pdf.js, así que todo esto hay que volver a medir allí.
 - **Evidencia / dónde:** maqueta: nx_req.js (nxReqTable, nxReqPlot, nxReqMaterial, nxReqWarn, nxReqUrls, nxReqEqs, nxReqParts, nxReqTasks, nxReqCSV), nx_tpl.js (nxReqPrep, nxTblEd) · pruebas: rq_eval.js (SRC=.pdfjs.txt), tp_real2.js
-- **Estado:** pendiente
+- **Estado:** parcial (UI-15): hecho (a) a (i) en `domain/statement.py` y «Preparar la sesión»; el hueco de las fotos está en el informe, no en el banco de archivos. Falta volver a medir con enunciados reales el texto que saca pypdf (modo por posición).
 
 ## Anexo · Circuitos usados en CI-2 a CI-20
 

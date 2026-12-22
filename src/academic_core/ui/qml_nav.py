@@ -18,6 +18,7 @@ from .qml_maneuver import ManeuverBridge
 from .qml_calendar import CalendarBridge
 from .qml_orbit import OrbitBridge
 from .qml_projects import Pictures, ProjectsBridge
+from .qml_reports import ReportPictures, ReportsBridge
 from .qml_subjects import CourseBridge, PlanBridge
 from .search import SearchDialog, kind_label
 
@@ -39,6 +40,7 @@ class Nav(QObject):
     changed = Signal()
     searchRequested = Signal()
     message = Signal(str)
+    fileRequested = Signal(int, int)  # abrir un archivo del proyecto por una página
 
     def __init__(self, parent: QObject | None = None, course: str = "", core=None) -> None:
         super().__init__(parent)
@@ -112,12 +114,14 @@ class Nav(QObject):
         """«Todos» y los proyectos vivos, por su nombre corto."""
         if self.core is None:
             return []
-        inside = self.current != "projects"
-        out = [{"id": "projects", "label": "Todos", "active": not inside, "group": "Proyectos"}]
+        inside = self.current.startswith("projects/")
+        out = [{"id": "projects", "label": "Todos", "active": self.current == "projects", "group": "Proyectos"}]
         for p in self.core.projects.all():
             if p.status not in CLOSED:
                 out.append({"id": p.stable_id, "label": self.core.projects.details(p.stable_id).short or p.title,
                             "active": inside and p.stable_id == self._project_id, "group": ""})
+        out.append({"id": "reports", "label": routes.rail_route("reports").label,
+                    "active": self.current == "reports", "group": "Salidas"})
         return out
 
     @Property("QVariantList", notify=changed)
@@ -185,6 +189,11 @@ class Nav(QObject):
         self.go("projects/summary")
         return True
 
+    def openProjectQuietly(self, stable_id: str) -> None:
+        """El proyecto con el que se trabaja, sin salir de la pantalla."""
+        self._project_id = stable_id
+        self.reloadProject()
+
     def reloadProject(self) -> None:
         """El nombre de las migas y la columna de proyectos, tras un cambio."""
         found = next((p for p in self.core.projects.all() if p.stable_id == self._project_id), None)
@@ -246,6 +255,9 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     board = ProjectsBridge(nav, widget)
     widget.engine().addImageProvider("project", Pictures(board))
     widget.rootContext().setContextProperty("board", board)
+    report = ReportsBridge(nav, widget)
+    widget.engine().addImageProvider("report", ReportPictures(report))
+    widget.rootContext().setContextProperty("report", report)
     if nav.core is not None:
         nav.searchRequested.connect(lambda: open_search(nav, widget))
     widget.setSource(QUrl.fromLocalFile(str(qml_base.QML_DIR / "Shell.qml")))
