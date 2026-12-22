@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: MIT
 """Desarrollo guiado de un resultado: datos → fórmula → cálculo → resultados → comprobación.
 
-No recalcula nada: ordena lo que ya hay (la entrada, el catálogo de fórmulas, la traza del
-motor, los valores y el sello). Se construye solo cuando alguien lo pide.
+Ordena lo que ya hay (la entrada, el catálogo de fórmulas, la traza del motor, los valores y el
+sello) y añade las sustituciones intermedias, que salen de volver a ejecutar el cálculo
+(:mod:`.sustituciones`). Se construye solo cuando alguien lo pide.
 """
 
 from __future__ import annotations
@@ -42,6 +43,16 @@ def latex_de(formulas: tuple[str, ...]) -> str:
     return r"\begin{gathered}" + r"\\".join(formulas) + r"\end{gathered}"
 
 
+def _intermedios(operacion: str, entrada: dict[str, Any]) -> list[dict[str, str]]:
+    from academic_core.domain.circuits.physics import sustituciones
+    from academic_core.domain.circuits.physics.calculadoras import OPERACIONES
+    from academic_core.domain.circuits.physics.contrato import normalizar_entradas
+
+    if operacion not in OPERACIONES:
+        return []
+    return sustituciones.pasos(OPERACIONES[operacion], normalizar_entradas(dict(entrada)), Trace())
+
+
 def desarrollo(operacion: str, entrada: dict[str, Any], traza: Trace, valores: dict[str, Any],
                unidades: dict[str, str], sello: Any) -> Trace:
     """Traza nueva con los pasos de ``traza`` enmarcados; ``traza`` no se modifica."""
@@ -54,6 +65,10 @@ def desarrollo(operacion: str, entrada: dict[str, Any], traza: Trace, valores: d
         guiada.add(METODO, "fisica.guia.formula", "Fórmulas que se aplican", latex=latex_de(formulas),
                    why="Relaciones generales de este cálculo, antes de sustituir los datos.")
     guiada.steps.extend(traza.steps)
+    for paso in _intermedios(operacion, entrada):
+        guiada.add(REGLA, "fisica.guia.sustitucion", f"Cálculo de {paso['nombre']}{' (primera vuelta del bucle)' if paso['parcial'] else ''}",
+                   before=paso["expresion"], after=f"{paso['nombre']} = {paso['resultado']}",
+                   latex=paso["latex"])
     if valores:
         lineas = []
         for clave, valor in valores.items():

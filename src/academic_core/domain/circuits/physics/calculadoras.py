@@ -68,6 +68,7 @@ from academic_core.domain.circuits.physics import (
     transferencia_calor,
     vibracions_ones_optica,
 )
+from academic_core.domain.circuits.physics.entradas_fisicas import rechazar_no_fisicos
 from academic_core.domain.circuits.physics.contrato import (
     PeticionFisica,
     ResultadoFisica,
@@ -576,6 +577,7 @@ def calcular(peticion: PeticionFisica | dict[str, Any]) -> ResultadoFisica:
     traza = Trace(level=peticion_obj.nivel_detalle)
 
     entrada_si = normalizar_entradas(peticion_obj.entrada)
+    rechazar_no_fisicos(entrada_si)
     res = _ejecutar(op, fn, entrada_si, traza)
     if res.get("sello") is not None:
         res = {**res, "sello": _sellos.revisar(res["sello"], entrada_si, res.get("valores", {}))}

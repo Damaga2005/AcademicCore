@@ -59,3 +59,18 @@ def test_la_pestana_filtra_y_abre_la_operacion(qtbot):
     op = vista.operacion_actual()
     vista.boton_abrir.click()
     assert panel.op_combo.currentText() == op
+
+
+@pytest.mark.parametrize("op", sorted(MUESTRAS))
+def test_cada_operacion_muestra_sustituciones_que_cuadran(op):
+    from academic_core.domain.circuits.mathlab.trace import Trace
+    from academic_core.domain.circuits.physics import sustituciones
+    from academic_core.domain.circuits.physics.contrato import normalizar_entradas
+
+    pasos = sustituciones.pasos(OPERACIONES[op], normalizar_entradas(dict(MUESTRAS[op])), Trace())
+    assert pasos, op
+    for paso in pasos:
+        if not paso["latex"]:
+            continue
+        ambito = {**paso["ambito"], **{k: v for k, v in paso["antes"].items() if k.isidentifier()}}
+        assert eval(paso["expresion"], ambito) == pytest.approx(paso["valor"], rel=1e-12, nan_ok=True)

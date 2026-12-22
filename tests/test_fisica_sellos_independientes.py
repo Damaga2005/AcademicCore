@@ -151,3 +151,18 @@ def test_regresion_la_lamina_gruesa_no_se_trunca_a_diez_modos():
 def test_regresion_datos_imposibles_se_rechazan(metodo, cambios):
     with pytest.raises(AcademicCoreError):
         _explicito(metodo, **cambios)
+
+
+@pytest.mark.parametrize("op, clave", [
+    ("espectre_freq_i_propagacio_medi", "frecuencia"), ("radiacion_stefan_boltzmann", "area"),
+    ("cambio_fase_energia", "T_inicial_K"), ("radar_pulsat_abast_atenuacio_i_ambiguitat", "c_m_s"),
+])
+def test_magnitudes_que_no_pueden_ser_negativas_se_rechazan(op, clave):
+    from academic_core.errors import AcademicCoreError
+
+    datos = dict(MUESTRAS[op])
+    if clave not in datos:
+        pytest.skip(f"la muestra de {op} no usa {clave}")
+    datos[clave] = -abs(datos[clave])
+    with pytest.raises(AcademicCoreError):
+        calcular({"operacion": op, "entrada": datos})

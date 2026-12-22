@@ -1090,6 +1090,9 @@ _SIMBOLOS_PRESENTACION_Y_SELLOS = {
     "comprobaciones_ondas": "incidencia_dielectrica inversion_conductor evanescente conductor_directo guia_directa guia_dos_lambdas guia_fc_tm slab_sonda slab_modos slab_detector slab_multiple semiespacio_perdidas inversion_db avalancha muro plana_relaciones poynting retardos laser presion_radiacion antena patron_dipolo operadores_maxwell dioptrio pelicula rendija airy red_cromatica brewster stokes amortiguado balance_q",
     "comprobaciones_restantes": "newton propagacion propagacion_potencia",
     "formulas": "EntradaFormula nombre_legible catalogo bloques areas filtrar",
+    "sustituciones": "pasos",
+    "entradas_fisicas": "rechazar_no_fisicos",
+    "corrector_procedimiento": "PasoCorregido CorreccionProcedimiento plantilla corregir_procedimiento",
     "guia": "corto latex_de desarrollo",
 }
 SIMBOLOS_PHY.update({

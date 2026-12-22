@@ -42,6 +42,7 @@ from PySide6.QtWidgets import (
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED
 from academic_core.ui import theme
 from academic_core.ui.latex_view import MODO_LATEX, MODO_TEXTO, LatexStepsView
+from academic_core.ui.physics_corrector import PanelCorrector
 from academic_core.ui.physics_formulas import PanelFormulas
 from academic_core.ui.lab_view import PlotView, PlotView3D
 from academic_core.domain.circuits.physics.graficas import campo_carga_puntual_en, campo_cargas_en, csv_de_grafica, fotogramas_prefijo, informe_grafica_texto, isosuperficie_potencial_cargas, lineas_campo_carga_puntual, mallas_equipotenciales_carga, proyecto_dcl_a_texto, proyecto_dcl_desde_texto
@@ -1947,6 +1948,9 @@ class PhysicsLabPanel(QWidget):
         self.panel_formulas = PanelFormulas()
         self.panel_formulas.abrir.connect(self.abrir_operacion)
         self.pestañas_resultados.addTab(self.panel_formulas, "Fórmulas")
+        self.panel_corrector = PanelCorrector(
+            lambda: (self.op_combo.currentText(), self.editor_entrada.toPlainText()))
+        self.pestañas_resultados.addTab(self.panel_corrector, "Corregir desarrollo")
         self._actualizar_instrumento()
         self.lienzo_experimento.anadir_elemento("fuente", "Láser")
         self.lienzo_experimento.anadir_elemento("muestra", "Muestra")
