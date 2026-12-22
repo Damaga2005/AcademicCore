@@ -4021,3 +4021,11 @@ ejecutada, y el desarrollo se calculaba dos veces por resultado. Con las asignac
 desarrollo guardado en el resultado, al recorrer las 332 operaciones por el panel (misma máquina, sin pantalla)
 el total de «calcular» pasa de 50,3 s a 5,9 s, el percentil 95 de 621 ms a 38 ms y el peor caso de 8,4 s a
 0,64 s (operadores de Maxwell). El desarrollo de las 332 es idéntico carácter a carácter al anterior.
+
+**Cuadratura de MathLab (añadido el 2026-12-22).** `mathlab/multiple_cuadratura.py` calcula una sola vez las
+integrales interiores que no dependen de las variables exteriores y evalúa el nivel interior sin recursión. Es
+un cambio en MathLab, autorizado por el usuario. Comparado con la versión anterior en 450 integrales generadas al
+azar (errores incluidos), el resultado es idéntico bit a bit; no es una demostración para cualquier entrada.
+Operadores de Maxwell, ejemplo canónico, en esta máquina: motor de unos 144 ms a 30 ms y desarrollo de unos
+640 ms a 80 ms. El corrector de procedimiento deja además de usar `eval` (lo prohíbe la prueba F15-017, que
+fallaba desde que se añadió el corrector) y recalcula con `physics/evaluacion_expresiones.py`.

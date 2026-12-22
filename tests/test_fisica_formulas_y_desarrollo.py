@@ -2,6 +2,7 @@
 
 import pytest
 
+from academic_core.domain.circuits.physics.evaluacion_expresiones import evaluar
 from academic_core.domain.circuits.physics import formulas
 from academic_core.domain.circuits.physics.bloques import BLOQUES_FISICA
 from academic_core.domain.circuits.physics.calculadoras import OPERACIONES, calcular
@@ -74,3 +75,5 @@ def test_cada_operacion_muestra_sustituciones_que_cuadran(op):
             continue
         ambito = {**paso["ambito"], **{k: v for k, v in paso["antes"].items() if k.isidentifier()}}
         assert eval(paso["expresion"], ambito) == pytest.approx(paso["valor"], rel=1e-12, nan_ok=True)
+        # el intérprete sin eval que usa el corrector da lo mismo
+        assert evaluar(paso["expresion"], ambito) == pytest.approx(paso["valor"], rel=1e-12, nan_ok=True)

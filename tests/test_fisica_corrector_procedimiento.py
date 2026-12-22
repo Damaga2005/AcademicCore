@@ -86,3 +86,11 @@ def test_la_pestana_corrige(qtbot, datos):
     panel.panel_corrector.editor.setPlainText(json.dumps(pasos))
     panel.panel_corrector.corregir()
     assert "Veredicto:" in panel.panel_corrector.informe.toPlainText()
+
+
+def test_el_evaluador_rechaza_lo_que_no_es_una_expresion_del_motor():
+    from academic_core.domain.circuits.physics.evaluacion_expresiones import evaluar
+
+    for mala in ("__import__('os')", "open('x')", "x.__class__"):
+        with pytest.raises((NameError, ValueError)):
+            evaluar(mala, {"x": 1.0})

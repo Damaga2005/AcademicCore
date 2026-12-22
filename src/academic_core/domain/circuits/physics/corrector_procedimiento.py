@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from academic_core.domain.circuits.mathlab.trace import Trace
+from academic_core.domain.circuits.physics.evaluacion_expresiones import evaluar
 from academic_core.domain.circuits.physics import sustituciones
 from academic_core.domain.circuits.physics.calculadoras import OPERACIONES, calcular
 from academic_core.domain.circuits.physics.contrato import error, normalizar_entradas
@@ -117,8 +118,8 @@ def _con_valores_del_alumno(paso: dict[str, Any], propios: dict[str, float]) -> 
         return None
     ambito.update({k: propios[k] for k in usados})
     try:
-        return float(eval(paso["expresion"], ambito))  # noqa: S307 - expresión del propio motor
-    except (ArithmeticError, ValueError, TypeError, NameError, KeyError, IndexError):
+        return float(evaluar(paso["expresion"], ambito))
+    except (ArithmeticError, ValueError, TypeError, NameError, KeyError, IndexError, AttributeError):
         return None
 
 
