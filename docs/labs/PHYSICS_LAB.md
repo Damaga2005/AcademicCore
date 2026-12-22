@@ -11,7 +11,7 @@ Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D5)*
 
 ## Estado actual (2026-12-22) — leer primero
 
-> Resumen de una página del estado vigente. El detalle por área está en `PHYSICS_GAP_MATRIX.md` (veredictos §9.4–§9.12), el inventario operación a operación en `PHYSICS_INVENTARIO_PHY.md` (332 operaciones) y la entrega por oleadas en §9.46–§9.430 de este documento. Las secciones anteriores a §9.46 son especificación normativa e historia: sus cifras son fotografías de su fecha (véase el addendum anterior).
+> Resumen de una página del estado vigente. El detalle por área está en `PHYSICS_GAP_MATRIX.md` (veredictos §9.4–§9.12), el inventario operación a operación en `PHYSICS_INVENTARIO_PHY.md` (332 operaciones) y la entrega por oleadas en §9.46–§9.431 de este documento. Las secciones anteriores a §9.46 son especificación normativa e historia: sus cifras son fotografías de su fecha (véase el addendum anterior).
 
 **Exámenes: qué no cuenta como resuelto (regla 11, 2026-12-22).** Los 21 tests que hacían parte del trabajo se han revisado: 19 pasan ahora los datos al motor y comparan su salida, y 2 quedan **no soportados** (xfail, sin ejecutar): la σ de la interferometría costera (Final enero 2022 P1.3) y las cuestiones teóricas de noviembre de 2025. `tests/test_fisica_examenes_parciales_motor.py` vigila que no aparezcan nuevos. El análisis es sintáctico: no detecta números deducidos a mano y escritos como literales, así que no demuestra que el resto cumpla la regla.
 
@@ -4389,3 +4389,16 @@ Valores y sellos de los ejemplos: idénticos. **Coste:** la suma del paso a paso
   se cuentan al pie). Con más de 40 flechas se abre siguiendo un solo resultado; se puede elegir otro o todos.
 - **No probado:** la auditoría detecta dibujos que no reaccionan, no dibujos que reaccionen mal. Sigue sin
   haber revisión independiente de la física de cada dibujo, ni prueba en Windows.
+
+### 9.431 Explorar el problema moviendo un dato (2026-12-22)
+
+- En la vista «Dibujo»: se elige un dato y un control lo mueve de ×0,2 a ×3 (enteros, ±10); el motor
+  recalcula, el dibujo se rehace y se ven los resultados junto a los del enunciado. «Animar» recorre el
+  intervalo y «Volver» restaura. Si el motor rechaza el valor, se dice por qué.
+- Disponible en las 298 operaciones con dibujo y algún dato numérico suelto. En 262 el dibujo cambia al
+  mover el dato elegido por defecto; en las demás cambian los resultados escritos o nada visible.
+- Probadas 5.420 posiciones (cuatro por dato): ninguna excepción; 9 tardaron más de 200 ms.
+- Corregido: «transmitancia T» y dos fracciones salían con unidad (teslas, faradios, henrios).
+- **No probado:** no hay prueba en ventana real ni en Windows. En una de las pasadas con cuatro procesos
+  se cayó un proceso de pruebas (violación de segmento en la prueba del informe HTML); no se reprodujo en
+  8 pasadas posteriores ni en 4 sin este cambio, y la causa no está determinada.

@@ -3,17 +3,19 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QByteArray, QMarginsF, QRectF, QSize, QSizeF, Qt
+from PySide6.QtCore import QByteArray, QMarginsF, QRectF, QSize, QSizeF, Qt, QTimer
 from PySide6.QtGui import QImage, QPageSize, QPainter, QPdfWriter
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtSvgWidgets import QSvgWidget
-from PySide6.QtWidgets import QComboBox, QFileDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QLabel, QPushButton, QSlider, QVBoxLayout,
+                               QWidget)
 
 from academic_core.domain.circuits.physics import esquemas_calculo as calculo
+from academic_core.domain.circuits.physics import esquemas_exploracion as explorador
 from academic_core.domain.circuits.physics import esquemas_variacion as curvas
-from academic_core.domain.circuits.physics.esquemas import vistas
+from academic_core.domain.circuits.physics.esquemas import esquema, vistas
 from academic_core.domain.circuits.physics.simbolos_nombres import texto as simbolo
-from academic_core.domain.circuits.physics.esquemas_lienzo import ALTO, ANCHO
+from academic_core.domain.circuits.physics.esquemas_lienzo import ALTO, ANCHO, numero
 from academic_core.errors import AcademicCoreError
 
 _SIN = "Este resultado no tiene nada que dibujar."
@@ -48,6 +50,39 @@ class PanelEsquema(QWidget):
         fila_mapa.addWidget(QLabel("Seguir"))
         fila_mapa.addWidget(self.combo_foco, 1)
         self.fila_mapa.setVisible(False)
+        self.combo_mover = QComboBox()
+        self.combo_mover.setAccessibleName("Dato que se mueve")
+        self.combo_mover.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self.combo_mover.currentIndexChanged.connect(self._reiniciar)
+        self.deslizador = QSlider(Qt.Orientation.Horizontal)
+        self.deslizador.setRange(0, explorador.PASOS)
+        self.deslizador.setValue(explorador.CENTRO)
+        self.deslizador.setAccessibleName("Valor del dato")
+        self.deslizador.valueChanged.connect(self._explorar)
+        self.valor = QLabel()
+        self.valor.setMinimumWidth(90)
+        self.animar = QPushButton("Animar")
+        self.animar.setCheckable(True)
+        self.animar.toggled.connect(self._animar)
+        volver = QPushButton("Volver")
+        volver.setAccessibleName("Volver al dato del enunciado")
+        volver.clicked.connect(self._reiniciar)
+        self.reloj = QTimer(self)
+        self.reloj.setInterval(40)
+        self.reloj.timeout.connect(self._latido)
+        self._sentido = 1
+        self.fila_explorar = QWidget()
+        explorar = QHBoxLayout(self.fila_explorar)
+        explorar.setContentsMargins(0, 0, 0, 0)
+        explorar.addWidget(QLabel("Mover"))
+        explorar.addWidget(self.combo_mover)
+        explorar.addWidget(self.deslizador, 1)
+        for w in (self.valor, self.animar, volver):
+            explorar.addWidget(w)
+        self.fila_explorar.setVisible(False)
+        self.lectura = QLabel()
+        self.lectura.setWordWrap(True)
+        self.lectura.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.dibujo = QSvgWidget()
         self.dibujo.setMinimumSize(ANCHO // 2, ALTO // 2)
         self.descripcion = QLabel(_SIN)
@@ -66,6 +101,8 @@ class PanelEsquema(QWidget):
         lay.addWidget(self.fila_curva)
         lay.addWidget(self.fila_mapa)
         lay.addWidget(self.dibujo, 1)
+        lay.addWidget(self.fila_explorar)
+        lay.addWidget(self.lectura)
         lay.addWidget(self.descripcion)
         lay.addLayout(botones)
         self.mostrar(None)
@@ -87,6 +124,7 @@ class PanelEsquema(QWidget):
         nombre, hacer = self.vistas[indice] if 0 <= indice < len(self.vistas) else ("", None)
         self.fila_curva.setVisible(nombre == "Cómo varía")
         self.fila_mapa.setVisible(nombre == "Mapa del cálculo")
+        self._preparar_exploracion(nombre == "Dibujo")
         dibujo = None
         if nombre == "Mapa del cálculo":
             self._llenar_foco()
@@ -113,6 +151,70 @@ class PanelEsquema(QWidget):
             if elegida is not None:
                 combo.setCurrentIndex(claves.index(elegida))
             combo.blockSignals(False)
+
+    def _preparar_exploracion(self, visible: bool) -> None:
+        self.animar.setChecked(False)
+        datos = curvas.datos_variables(self._resultado) if visible else []
+        self.fila_explorar.setVisible(bool(datos))
+        self.lectura.setVisible(bool(datos))
+        self.lectura.clear()
+        self.combo_mover.blockSignals(True)
+        self.combo_mover.clear()
+        for clave in datos:
+            self.combo_mover.addItem(simbolo(clave), clave)
+        pareja = curvas.pareja_por_defecto(self._resultado) if datos else None
+        if pareja:
+            self.combo_mover.setCurrentIndex(datos.index(pareja[0]))
+        self.combo_mover.blockSignals(False)
+        self.deslizador.blockSignals(True)
+        self.deslizador.setValue(explorador.CENTRO)
+        self.deslizador.blockSignals(False)
+        self._rotular()
+
+    def _rotular(self) -> None:
+        dato = self.combo_mover.currentData()
+        self.valor.setText("" if not dato else numero(explorador.valor_en(self._resultado.entrada[dato],
+                                                                         self.deslizador.value())))
+
+    def _reiniciar(self, *_) -> None:
+        self.animar.setChecked(False)
+        if self.deslizador.value() == explorador.CENTRO:
+            self._explorar()
+        else:
+            self.deslizador.setValue(explorador.CENTRO)
+
+    def _explorar(self, *_) -> None:
+        dato = self.combo_mover.currentData()
+        if self._resultado is None or not dato:
+            return
+        self._rotular()
+        nuevo, motivo = explorador.explorar(self._resultado, dato, self.deslizador.value())
+        dibujo = esquema(nuevo) if nuevo is not None else None
+        self._pintar(dibujo)
+        if dibujo is None:
+            self.descripcion.setText(f"Sin dibujo con ese valor. {motivo}".strip())
+        self.lectura.setText("" if nuevo is None else "   ·   ".join(explorador.lectura(self._resultado, nuevo)))
+
+    def _animar(self, activa: bool) -> None:
+        self.animar.setText("Parar" if activa else "Animar")
+        if activa:
+            self.reloj.start()
+        else:
+            self.reloj.stop()
+
+    def _paso(self) -> None:
+        """Ida y vuelta por todo el recorrido del control."""
+        v = self.deslizador.value() + 2 * self._sentido
+        if not 0 <= v <= explorador.PASOS:
+            self._sentido = -self._sentido
+            v = self.deslizador.value() + 2 * self._sentido
+        self.deslizador.setValue(v)
+
+    def _latido(self) -> None:
+        if self.isVisible():
+            self._paso()
+        else:
+            self.animar.setChecked(False)  # nadie mira: se para sola
 
     def _llenar_foco(self) -> None:
         if self._grafo is None:

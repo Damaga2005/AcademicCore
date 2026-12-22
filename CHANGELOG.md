@@ -4,6 +4,8 @@
 
 - PhysicsLab: el paso a paso pasa de una mediana de 2,22 a 1,06 ms (misma máquina) y «T H» se escribe «TH» (`PHYSICS_LAB.md` §9.419).
 - PhysicsLab: el corrector entiende las formas corrientes de escribir y corrige cualquier resultado de las 332 operaciones (§9.423).
+- PhysicsLab: en el dibujo se puede mover un dato (o animarlo) y ver cambiar el dibujo y los resultados (§9.431).
+- PhysicsLab: tres resultados sin dimensión dejaban de salir con unidad (§9.431).
 - PhysicsLab: corregidos dibujos que ignoraban signos y direcciones, y fórmulas del mapa que salían como código; el mapa permite seguir un resultado (§9.430).
 - PhysicsLab: dibujo en 322 de 332 operaciones (§9.429); antes, 60.
 - PhysicsLab: vista «Cómo varía», con la curva calculada por el motor, en 307 operaciones (§9.428).

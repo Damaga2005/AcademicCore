@@ -303,3 +303,43 @@ def test_el_mapa_no_imprime_codigo_y_se_puede_seguir_un_resultado():
     foco = foco_inicial(g)
     cajas = lambda s: len(list(ET.fromstring(s.svg).iter(SVG + "rect")))  # noqa: E731
     assert foco in dict(destinos(g)) and cajas(mapa(r, foco, g)) < cajas(mapa(r, None, g)) / 2
+
+
+def test_explorar_recalcula_con_el_motor_y_dice_lo_que_cambia():
+    from academic_core.domain.circuits.physics import esquemas_exploracion as X
+
+    r = _resultado("ciclo_carnot")
+    assert X.valor_en(600.0, X.CENTRO) == 600.0 and X.valor_en(600.0, X.PASOS) == pytest.approx(1800.0)
+    assert X.valor_en(2, 0) == 0 and X.valor_en(0.0, X.PASOS) == 1.0
+    nuevo, motivo = X.explorar(r, "T_H", 150)  # T_H = 1200 K con T_C = 300 K
+    assert not motivo and nuevo.valores["rendimiento_carnot"] == pytest.approx(1 - 300 / 1200)
+    assert "era 0,5" in " ".join(X.lectura(r, nuevo))
+    assert X.explorar(r, "T_H", 0)[0] is None  # 120 K: foco caliente más frío que el frío
+
+
+def test_mover_el_control_redibuja_y_volver_restaura(qtbot):
+    from academic_core.ui.physics_esquema import PanelEsquema
+
+    panel = PanelEsquema()
+    qtbot.addWidget(panel)
+    panel.mostrar(_resultado("selector_velocitats_wien"))
+    panel.combo_mover.setCurrentIndex(panel.combo_mover.findData("v_particula"))
+    original = panel.actual.svg
+    panel.deslizador.setValue(180)
+    assert panel.actual.svg != original and "se desvía" in panel.actual.descripcion and panel.valor.text()
+    panel._reiniciar()
+    assert panel.actual.svg == original
+    panel.animar.setChecked(True)
+    panel._paso()
+    assert panel.reloj.isActive() and panel.deslizador.value() != 100
+    panel.mostrar(_resultado("ciclo_carnot"))  # al cambiar de problema la animación se para
+    assert not panel.reloj.isActive() and not panel.animar.isChecked()
+
+
+def test_una_letra_final_no_es_unidad_si_el_nombre_dice_que_es_un_cociente():
+    from academic_core.domain.circuits.physics.unidades_declaradas import sin_unidad, unidad_por_nombre
+
+    assert unidad_por_nombre("transmitancia_T") == unidad_por_nombre("fraccion_rozamiento_Fr_sobre_F") == "1"
+    assert unidad_por_nombre("campo_magnetico_T") == "T"  # aquí sí son teslas
+    assert sin_unidad("velocitat_selector_m_s", "m/s") == "velocitat_selector"
+    assert sin_unidad("transmitancia_T", "1") == "transmitancia_T"

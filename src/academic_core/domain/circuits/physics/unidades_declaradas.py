@@ -189,11 +189,21 @@ def unidad_por_nombre(clave: str) -> str:
     if cabeza and ultimo in _SIMPLES:
         if len(ultimo) > 1:
             return _SIMPLES[ultimo]
-        if not clave.startswith(_LETRA_ES_SIMBOLO) and len(cabeza) > 2:
+        # «transmitancia_T» o «fraccion_…_F»: el nombre ya dice que es un cociente; la letra es su símbolo
+        if not clave.startswith(_LETRA_ES_SIMBOLO + _ADIMENSIONALES) and len(cabeza) > 2:
             return _SIMPLES[ultimo]
     if clave.startswith(_ADIMENSIONALES):
         return "1"
     return ""
+
+
+def sin_unidad(nombre: str, unidad: str) -> str:
+    """El nombre sin el sufijo que repite la unidad («v_m_s» en m/s → «v»), para rotularlo junto a ella."""
+    if unidad and unidad != "1":
+        for sufijo, u in (*_COMPUESTOS, *_SIMPLES.items()):
+            if u == unidad and nombre.endswith("_" + sufijo) and len(nombre) > len(sufijo) + 1:
+                return nombre[: -len(sufijo) - 1]
+    return nombre
 
 
 def completar(valores: dict[str, Any], unidades: dict[str, str]) -> dict[str, str]:
