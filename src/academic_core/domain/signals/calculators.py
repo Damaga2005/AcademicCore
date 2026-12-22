@@ -20,7 +20,7 @@ from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.sampling import ReconstructorKind
 from academic_core.domain.signals.windows import WindowKind, analyze_window
 from academic_core.domain.signals.errors import require_member
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 
 @dataclass(frozen=True)
@@ -34,12 +34,12 @@ class DecibelReport:
     interpretation_power: str
 
 
-@checked()
 def db_calculator(ratio: float) -> DecibelReport:
     """Convert linear ratio to amplitude and power decibels.
 
     Avoids common exam pitfall: '100 times smaller' is -40 dB in amplitude, but -20 dB in power.
     """
+    require_finite("db_calculator", locals())
     if ratio <= 0.0:
         raise SignalsError(SignalsStatus.INVALID, "Ratio must be positive for decibel computation")
     db_amp = 20.0 * math.log10(ratio)
@@ -53,9 +53,9 @@ def db_calculator(ratio: float) -> DecibelReport:
     )
 
 
-@checked()
 def db_to_ratio(db_val: float, is_amplitude: bool = True) -> float:
     """Convert decibels back to linear ratio."""
+    require_finite("db_to_ratio", locals())
     factor = 20.0 if is_amplitude else 10.0
     return 10.0 ** (db_val / factor)
 
@@ -73,13 +73,13 @@ class SpectralResolutionInfo:
     equivalent_noise_bandwidth_hz: float
 
 
-@checked()
 def spectral_resolution_calculator(
     L: int,
     fm_hz: float,
     window_kind: WindowKind = WindowKind.HAMMING,
 ) -> SpectralResolutionInfo:
     """Calculate spectral resolution and minimum separable tone distance."""
+    require_finite("spectral_resolution_calculator", locals())
     if L <= 0 or fm_hz <= 0:
         raise SignalsError(SignalsStatus.INVALID, "L and fm must be positive")
     spec = analyze_window(kind=window_kind, L=L, symmetric=True)
@@ -109,7 +109,6 @@ class FilterTolerances:
     H_max: float
 
 
-@checked()
 def alpha_to_delta(alpha_p_db: float, alpha_a_db: float) -> FilterTolerances:
     """Convert passband ripple alpha_p and stopband attenuation alpha_a (in dB) to delta_p, delta_a.
 
@@ -117,6 +116,7 @@ def alpha_to_delta(alpha_p_db: float, alpha_a_db: float) -> FilterTolerances:
     delta_a = (1 + delta_p) * 10^(-alpha_a / 20).
     H_max = 1 + delta_p.
     """
+    require_finite("alpha_to_delta", locals())
     if alpha_p_db <= 0 or alpha_a_db <= 0:
         raise SignalsError(SignalsStatus.INVALID, "alpha_p and alpha_a must be positive in dB")
     ten_p = 10.0 ** (alpha_p_db / 20.0)
@@ -131,9 +131,9 @@ def alpha_to_delta(alpha_p_db: float, alpha_a_db: float) -> FilterTolerances:
     )
 
 
-@checked()
 def delta_to_alpha(delta_p: float, delta_a: float) -> FilterTolerances:
     """Convert delta_p and delta_a to alpha_p (dB) and alpha_a (dB)."""
+    require_finite("delta_to_alpha", locals())
     if not (0.0 < delta_p < 1.0) or delta_a <= 0.0:
         raise SignalsError(SignalsStatus.INVALID, "delta_p must be in (0, 1) and delta_a > 0")
     alpha_p = 20.0 * math.log10((1.0 + delta_p) / (1.0 - delta_p))
@@ -159,7 +159,6 @@ class DACorrectionInfo:
     required_equalizer_gain_db: float
 
 
-@checked()
 def da_reconstruction_compensation(
     f_hz: float,
     fm_hz: float,
@@ -170,6 +169,7 @@ def da_reconstruction_compensation(
     - For ZERO_ORDER_HOLD: H_ZOH(f) = sinc(f / fm).
     - For LINEAR_TRIANGULAR: H_tri(f) = sinc^2(f / fm).
     """
+    require_finite("da_reconstruction_compensation", locals())
     require_member(reconstructor, ReconstructorKind, "reconstructor")
     if fm_hz <= 0.0:
         raise SignalsError(SignalsStatus.INVALID, "fm must be positive")
@@ -197,7 +197,6 @@ def da_reconstruction_compensation(
     )
 
 
-@checked()
 def effective_impulse_duration(
     tau_seconds: float,
     attenuation_ratio: float = 100.0,
@@ -207,6 +206,7 @@ def effective_impulse_duration(
     h(t_eff) / h(0) = 1 / attenuation_ratio  ==>  t_eff = tau * ln(attenuation_ratio).
     Example: For attenuation_ratio = 100 (40 dB attenuation), t_eff = tau * ln(100) = 4.605 * tau.
     """
+    require_finite("effective_impulse_duration", locals())
     if tau_seconds <= 0.0 or attenuation_ratio <= 1.0:
         raise SignalsError(SignalsStatus.INVALID, "tau must be > 0 and attenuation_ratio > 1")
     return tau_seconds * math.log(attenuation_ratio)

@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.symbolic_core import sympy_module
 from academic_core.domain.signals.symbolic_piecewise import PiecewiseSignal
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 _KINDS = {"rect": "Π", "Π": "Π", "pi": "Π", "tri": "Λ", "Λ": "Λ", "lambda": "Λ"}
 
@@ -50,10 +50,10 @@ def _golden_min(fun, a: float, b: float, iters: int = 100) -> float:
     return (a + b) / 2.0
 
 
-@checked(positive=("points_per_lobe", "search_lobes",))
 def continuous_window_spectrum(shape: str, k, T: float, search_lobes: int = 8,
                                points_per_lobe: int = 64) -> ContinuousWindowSpectrum:
     """Window ``shape(k·t/T)`` with ``shape`` Π (``"rect"``) or Λ (``"tri"``), T in s."""
+    require_finite("continuous_window_spectrum", locals(), positive=("points_per_lobe", "search_lobes"))
     sp = sympy_module()
     if shape not in _KINDS:
         raise SignalsError(SignalsStatus.INVALID, f"unknown window shape {shape!r}: use Π/rect or Λ/tri")

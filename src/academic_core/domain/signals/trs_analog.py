@@ -25,17 +25,20 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from typing import Dict, List, Sequence
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 
 
 # ---------------------------------------------------------------------------
 # Bessel Functions of the First Kind (Series Approximations for Orders 0..6)
 # ---------------------------------------------------------------------------
 
-@checked()
 def bessel_j(n: int, x: float, max_terms: int = 25) -> float:
     """Compute Bessel function of the first kind J_n(x) using Taylor series."""
+    require_finite("bessel_j", locals())
     n = abs(n)
+    if n > 100:  # the double series overflows beyond this order
+        raise SignalsError(SignalsStatus.INVALID, f"bessel_j: |n| <= 100 (received {n})")
     total = 0.0
     x_half = x / 2.0
     for k in range(max_terms):
@@ -68,7 +71,6 @@ class AMReport:
     snr_envelope_penalty_db: float
 
 
-@checked()
 def analyze_am_modulation(
     ac: float,
     m: float,
@@ -85,6 +87,7 @@ def analyze_am_modulation(
         fc: Freqüència de portadora (Hz).
         pm: Potència normalitzada del senyal modulador (Pm = 0.5 per a to pur).
     """
+    require_finite("analyze_am_modulation", locals())
     if ac <= 0:
         raise ValueError("L'amplitud Ac ha de ser positiva.")
     if fm <= 0 or fc <= 0:
@@ -128,7 +131,6 @@ def analyze_am_modulation(
     )
 
 
-@checked()
 def generate_am_dsb_lc(
     ac: float,
     m: float,
@@ -137,12 +139,12 @@ def generate_am_dsb_lc(
     t_vals: Sequence[float],
 ) -> List[float]:
     """Genera senyal AM convencional (DSB-LC) s(t) = Ac * [1 + m * cos(2*pi*fm*t)] * cos(2*pi*fc*t)."""
+    require_finite("generate_am_dsb_lc", locals())
     omega_m = 2.0 * math.pi * fm
     omega_c = 2.0 * math.pi * fc
     return [ac * (1.0 + m * math.cos(omega_m * t)) * math.cos(omega_c * t) for t in t_vals]
 
 
-@checked()
 def generate_am_dsb_sc(
     ac: float,
     fm: float,
@@ -150,12 +152,12 @@ def generate_am_dsb_sc(
     t_vals: Sequence[float],
 ) -> List[float]:
     """Genera senyal AM amb portadora suprimida s(t) = Ac * cos(2*pi*fm*t) * cos(2*pi*fc*t)."""
+    require_finite("generate_am_dsb_sc", locals())
     omega_m = 2.0 * math.pi * fm
     omega_c = 2.0 * math.pi * fc
     return [ac * math.cos(omega_m * t) * math.cos(omega_c * t) for t in t_vals]
 
 
-@checked()
 def generate_ssb(
     ac: float,
     fm: float,
@@ -168,6 +170,7 @@ def generate_ssb(
     USB: s(t) = Ac * [m(t)*cos(wc*t) - m_hat(t)*sin(wc*t)] = Ac * cos(2*pi*(fc + fm)*t)
     LSB: s(t) = Ac * [m(t)*cos(wc*t) + m_hat(t)*sin(wc*t)] = Ac * cos(2*pi*(fc - fm)*t)
     """
+    require_finite("generate_ssb", locals())
     omega_m = 2.0 * math.pi * fm
     omega_c = 2.0 * math.pi * fc
     sb = sideband.lower().strip()
@@ -207,7 +210,6 @@ class FMReport:
     is_narrowband: bool
 
 
-@checked(positive=("deemphasis_tau",))
 def analyze_fm_modulation(
     fc: float,
     delta_f: float,
@@ -222,6 +224,7 @@ def analyze_fm_modulation(
         fm: Freqüència del senyal modulador (Hz).
         deemphasis_tau: Constant de temps de la xarxa de de-èmfasi (50 us a Europa, 75 us als EUA).
     """
+    require_finite("analyze_fm_modulation", locals(), positive=("deemphasis_tau",))
     if fc <= 0 or delta_f < 0 or fm <= 0:
         raise ValueError("fc i fm han de ser estrictament positius, i delta_f >= 0.")
 
@@ -267,7 +270,6 @@ def analyze_fm_modulation(
     )
 
 
-@checked(positive=("fm",))
 def generate_fm_signal(
     ac: float,
     fc: float,
@@ -276,6 +278,7 @@ def generate_fm_signal(
     t_vals: Sequence[float],
 ) -> List[float]:
     """Genera senyal FM per a to pur: s(t) = Ac * cos(2*pi*fc*t + beta * sin(2*pi*fm*t))."""
+    require_finite("generate_fm_signal", locals(), positive=("fm",))
     beta = delta_f / fm
     omega_c = 2.0 * math.pi * fc
     omega_m = 2.0 * math.pi * fm
@@ -286,22 +289,22 @@ def generate_fm_signal(
 # Rendiment SNR Post-Detecció en Sistemes Analògics
 # ---------------------------------------------------------------------------
 
-@checked()
 def snr_post_detection_am(snr_base: float, m: float, pm: float = 0.5) -> float:
     """Calcula la SNR de sortida per a AM amb detector d'envolupant sobre el llindar.
 
     SNR_out = eta * SNR_b = [ (m^2 * Pm) / (1 + m^2 * Pm) ] * SNR_b
     """
+    require_finite("snr_post_detection_am", locals())
     eta = (m**2 * pm) / (1.0 + m**2 * pm) if m > 0 else 0.0
     return eta * snr_base
 
 
-@checked()
 def snr_post_detection_fm(snr_base: float, beta: float) -> float:
     """Calcula la SNR de sortida per a FM sobre el llindar davant soroll AWGN.
 
     SNR_out = 3 * beta^2 * (beta + 1) * SNR_b = 3 * beta^2 * (BT / 2W) * SNR_b
     """
+    require_finite("snr_post_detection_fm", locals())
     return 3.0 * (beta**2) * (beta + 1.0) * snr_base
 
 
@@ -327,7 +330,6 @@ def _analytic_signal_fft(x: Sequence[float]) -> List[complex]:
     return _be.ifft(filtered, n=n)
 
 
-@checked()
 def demodulate_fm_signal(samples: Sequence[float], sample_rate_hz: float, carrier_hz: float, freq_deviation_hz: float) -> List[float]:
     """Demodula FM de tono puro por frecuencia instantanea (cuadratura Hilbert).
 
@@ -335,6 +337,7 @@ def demodulate_fm_signal(samples: Sequence[float], sample_rate_hz: float, carrie
     la frecuencia instantanea es fc + delta_f*cos(2pi fm t), luego
     m_hat = (f_inst - fc)/delta_f recupera el tono modulador normalizado.
     """
+    require_finite("demodulate_fm_signal", locals())
     if sample_rate_hz <= 0 or carrier_hz < 0 or freq_deviation_hz <= 0:
         raise ValueError("sample_rate > 0, carrier >= 0 y desviacion > 0 requeridos.")
     x = [float(v) for v in samples]

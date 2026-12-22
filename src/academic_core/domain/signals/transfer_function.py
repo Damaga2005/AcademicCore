@@ -20,14 +20,13 @@ from typing import Callable, List, Optional, Sequence, Tuple, Union
 from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.conv import F_to_f
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 
 # ---------------------------------------------------------------------------
 # Polynomial Root Finding (Pure Python with backend fallback)
 # ---------------------------------------------------------------------------
 
-@checked()
 def find_polynomial_roots(
     coeffs: Sequence[Union[float, complex]]
 ) -> List[complex]:
@@ -35,6 +34,7 @@ def find_polynomial_roots(
 
     Uses NumPy if available, with an exact Durand-Kerner iterative fallback.
     """
+    require_finite("find_polynomial_roots", locals())
     if backend.has_numpy:
         import numpy as np  # type: ignore
         r = np.roots(coeffs)
@@ -109,7 +109,6 @@ def find_polynomial_roots(
 # Structured Graphical Data Payloads
 # ---------------------------------------------------------------------------
 
-@checked()
 def poles_are_stable(poles, z_plane: bool = True, tol: float = 1e-9) -> bool:
     """BIBO stability read from the poles of a causal rational system.
 
@@ -129,7 +128,6 @@ def poles_are_stable(poles, z_plane: bool = True, tol: float = 1e-9) -> bool:
     return True
 
 
-@checked()
 def group_root_multiplicities(roots, tol: float = 1e-3):
     """Cluster numerically computed roots into (root, multiplicity) pairs.
 
@@ -631,9 +629,9 @@ class TransferFunctionZ:
             phase_rad=phase_rad,
         )
 
-    @checked()
     def filter(self, x: Sequence[Union[float, complex]]) -> List[Union[float, complex]]:
         """Apply discrete LTI difference equation recursion to input sequence x."""
+        require_finite("filter", locals())
         n_pts = len(x)
         is_complex = (
             any(abs(c.imag) > 1e-12 for c in self.b)
@@ -678,9 +676,9 @@ class TransferFunctionZ:
         u = [1.0 for _ in range(length)]
         return self.filter(u)
 
-    @checked(positive=("circle_points",))
     def pole_zero_plot_data(self, circle_points: int = 128) -> PoleZeroPlotData:
         """Generate structured data for pole-zero constellation plotting."""
+        require_finite("pole_zero_plot_data", locals(), positive=("circle_points",))
         p_list = [(p.real, p.imag) for p in self.poles()]
         z_list = [(z.real, z.imag) for z in self.zeros()]
         # Unit circle points
@@ -711,7 +709,6 @@ class TransferFunctionZ:
             zeros=_group_roots_with_multiplicity(self.zeros()),
         )
 
-    @checked()
     def sum_abs_impulse_response_certified(self, tol: float = 1e-9, max_terms: int = 200000) -> AbsImpulseSumReport:
         """Σ|h[n]| con cota de cola geométrica certificada (SS-5).
 
@@ -720,6 +717,7 @@ class TransferFunctionZ:
         está en/sobre el círculo unidad, la suma diverge: se devuelve
         is_stable=False con cotas infinitas.
         """
+        require_finite("sum_abs_impulse_response_certified", locals())
         if tol <= 0:
             raise SignalsError(SignalsStatus.INVALID, "tol debe ser > 0")
         poles = self.poles()
@@ -854,7 +852,6 @@ class TransferFunctionZ:
         return cls(b=b, a=a, fm_hz=fs)
 
     @classmethod
-    @checked()
     def from_poles_zeros(cls, poles: Sequence[complex], zeros: Sequence[complex] = (),
                          gain: float = 1.0, fm_hz: Optional[float] = None) -> "TransferFunctionZ":
         """H(z) = g * prod(1 - z_i z^-1) / prod(1 - p_i z^-1) (coefficients in z^-1).
@@ -865,6 +862,7 @@ class TransferFunctionZ:
         2026-12-19 (SIG-GAP-03: the LTI tab expanded the roots itself and kept
         the real parts).
         """
+        require_finite("from_poles_zeros", locals())
         g = _finite_frequency(gain, "gain")
 
         def expand(roots: Sequence[complex]) -> List[float]:
@@ -1390,7 +1388,6 @@ class TransferFunctionS:
         """f_3dB: lowest f > 0 with |H|^2 = |H(0)|^2 / 2 (drop of 10*log10(2) dB)."""
         return self.cutoff_hz(drop_db=10.0 * math.log10(2.0))
 
-    @checked()
     def cutoff_hz(self, drop_db: float = 3.0, f_max_hz: float = 1e12) -> float:
         """Lowest f > 0 (Hz) where |H(j2pi f)| falls drop_db below |H(0)|.
 
@@ -1400,6 +1397,7 @@ class TransferFunctionS:
         interval (relative precision ~1e-12). Fails closed (raises) when |H(0)| is
         zero or infinite, or when the level is not reached below f_max_hz.
         """
+        require_finite("cutoff_hz", locals())
         d = _finite_frequency(drop_db, "drop_db")
         if d <= 0.0:
             raise SignalsError(SignalsStatus.INVALID, "drop_db must be > 0")
@@ -1438,11 +1436,11 @@ class TransferFunctionS:
         omega = _finite_frequency(omega, "omega")
         return FrequencyPoint(omega, "rad/s", self.evaluate_s(complex(0.0, omega)))
 
-    @checked()
     def frequency_response(
         self, omega_min: float = 0.1, omega_max: float = 1000.0, num_points: int = 500
     ) -> BodePlotData:
         """Calculate continuous Bode plot data over logarithmic frequency grid."""
+        require_finite("frequency_response", locals())
         if omega_min <= 0 or omega_max <= omega_min:
             raise SignalsError(SignalsStatus.INVALID, "omega_min must be > 0 and omega_max > omega_min")
 
@@ -1554,9 +1552,9 @@ class FourierSeriesReport:
             raise SignalsError(SignalsStatus.INVALID, "harmonic not analysed")
         return abs(ck[int(k)]) if k == 0 else 2.0 * abs(ck[int(k)])
 
-    @checked()
     def nonzero_harmonics(self, rel_tol: float = 1e-6) -> List[int]:
         """Indices k >= 1 whose |c_k| exceeds ``rel_tol`` times the largest |c_k| (k >= 1)."""
+        require_finite("nonzero_harmonics", locals())
         if not rel_tol > 0.0:
             raise SignalsError(SignalsStatus.INVALID, "rel_tol must be > 0")
         pos = [(k, abs(c)) for k, c in self.c_k if k >= 1]
@@ -1565,9 +1563,9 @@ class FourierSeriesReport:
             return []
         return sorted(k for k, m in pos if m > rel_tol * top)
 
-    @checked()
     def nonzero_harmonic_frequencies_hz(self, rel_tol: float = 1e-6) -> List[float]:
         """k * f0 for every harmonic returned by :meth:`nonzero_harmonics`."""
+        require_finite("nonzero_harmonic_frequencies_hz", locals())
         return [k * self.f0 for k in self.nonzero_harmonics(rel_tol)]
 
     def ft_impulse_weight(self, k: int) -> float:
@@ -1756,7 +1754,6 @@ class ResidueZResult:
     is_stable: bool
 
 
-@checked()
 def residuez(
     b: Sequence[Union[float, complex]],
     a: Sequence[Union[float, complex]],
@@ -1765,6 +1762,7 @@ def residuez(
 
     Returns residues r, poles p, direct polynomial terms k, and analytical closed-form h[n] formula.
     """
+    require_finite("residuez", locals())
     if len(b) == 0 or len(a) == 0:
         raise SignalsError(SignalsStatus.INVALID, "b and a cannot be empty")
     a0 = complex(a[0])
@@ -1887,7 +1885,6 @@ def residuez(
     )
 
 
-@checked()
 def fourier_coeffs_closed_form(
     kind: str,
     period: float,
@@ -1908,6 +1905,7 @@ def fourier_coeffs_closed_form(
     Devuelve dict {k: c_k} para k=-K..K. Verificado por integracion
     numerica independiente en los tests.
     """
+    require_finite("fourier_coeffs_closed_form", locals())
     if period <= 0 or num_harmonics < 0:
         raise SignalsError(SignalsStatus.INVALID, "period > 0 y num_harmonics >= 0 requeridos")
     kind_u = kind.lower().strip()
@@ -1938,7 +1936,6 @@ def fourier_coeffs_closed_form(
             raise SignalsError(SignalsStatus.INVALID, f"Tipo de señal base desconocido: {kind!r} (rect_pulse, triangular, sawtooth, exponential)")
     return out
 
-@checked()
 def ma1_spectral_factors(constant: float, cos_coeff: float, response_at_pi: Optional[float] = None,
                          tol: float = 1e-9) -> List[Tuple[float, float]]:
     """Real first-order FIR factors b0 + b1 e^{-jW} of S(W) = constant + cos_coeff cos(W).
@@ -1948,6 +1945,7 @@ def ma1_spectral_factors(constant: float, cos_coeff: float, response_at_pi: Opti
     maximum phase), optionally only those with H(pi) = b0 - b1 = response_at_pi.
     Empty when S is not a valid (non-negative) spectrum of that form.
     """
+    require_finite("ma1_spectral_factors", locals())
     a = _finite_frequency(constant, "constant")
     c = _finite_frequency(cos_coeff, "cos_coeff")
     # (b0 + b1)^2 = a + c ; (b0 - b1)^2 = a - c

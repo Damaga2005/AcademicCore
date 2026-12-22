@@ -38,7 +38,7 @@ from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.fir_design import FIRDesignResult, design_fir_window
 from academic_core.domain.signals.template import FilterTemplate, FilterType
 from academic_core.domain.signals.windows import WindowKind
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 #: window -> (transition width ΔF·L, minimum stop-band attenuation in dB)
 WINDOW_DESIGN_TABLE: Dict[WindowKind, Tuple[float, float]] = {
@@ -73,9 +73,9 @@ class WindowTemplateDesign:
         return -20.0 * math.log10(self.stopband_level) if self.stopband_level > 0 else math.inf
 
 
-@checked()
 def kaiser_beta(attenuation_db: float) -> float:
     """Kaiser's empirical β for a stop-band attenuation A (dB)."""
+    require_finite("kaiser_beta", locals())
     A = attenuation_db
     if A > 50.0:
         return 0.1102 * (A - 8.7)

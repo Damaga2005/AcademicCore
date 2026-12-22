@@ -19,11 +19,10 @@ from academic_core.domain.signals.conv import F_to_f, mag_to_db
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.signals.windows import WindowKind, get_window_samples
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 
 
-@checked()
 def sv_trf(
     x: List[Union[float, complex]],
     F_grid: List[float],
@@ -34,6 +33,7 @@ def sv_trf(
     Corresponds to Sisco Vallverdú's canonical MATLAB function:
     X(F_k) = sum_{m=1}^{Lx} x[m] * e^{-j*2*pi*n[m]*F_k}.
     """
+    require_finite("sv_trf", locals())
     Lx = len(x)
     if Lx == 0:
         return []
@@ -119,7 +119,6 @@ class SpectrumResult:
             raise SignalsError(SignalsStatus.NOT_FOUND, "empty spectrum")
         return best_k, best
 
-    @checked()
     def find_peaks(
         self, threshold_fraction: float = 0.05, min_distance: int = 1
     ) -> List[Tuple[int, float]]:
@@ -127,6 +126,7 @@ class SpectrumResult:
 
         Returns list of (k, magnitude) sorted by magnitude descending.
         """
+        require_finite("find_peaks", locals())
         max_mag = max(self.magnitudes) if self.magnitudes else 0.0
         thresh = max_mag * threshold_fraction
         peaks: List[Tuple[int, float]] = []
@@ -312,6 +312,8 @@ def single_sided_amplitude_dbfs(samples, sample_rate: float, window: WindowKind 
     fs = float(sample_rate)
     if not math.isfinite(fs) or fs <= 0.0:
         raise SignalsError(SignalsStatus.INVALID, "sample_rate must be finite and > 0")
+    if not math.isfinite(floor_amplitude) or floor_amplitude <= 0.0:
+        raise SignalsError(SignalsStatus.INVALID, "floor_amplitude must be finite and > 0")
     n = min(len(samples), int(max_len))
     if n < 2:
         raise SignalsError(SignalsStatus.INVALID, "need at least 2 samples")

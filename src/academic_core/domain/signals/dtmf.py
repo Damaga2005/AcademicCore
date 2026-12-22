@@ -16,7 +16,7 @@ from typing import Dict, List, Optional, Tuple
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.signals.windows import WindowKind, get_window_samples
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 # ITU-T Q.23 Standard Frequencies (Hz)
 DTMF_LOW_FREQS: Tuple[float, ...] = (697.0, 770.0, 852.0, 941.0)
@@ -80,7 +80,6 @@ class DTMFDetectionResult:
     high_group_powers: Dict[float, float]
 
 
-@checked()
 def generate_dtmf_tone(
     key: str,
     duration_s: float = 0.05,
@@ -91,6 +90,7 @@ def generate_dtmf_tone(
 
     x(t) = 0.5 * A * cos(2*pi*f_low*t) + 0.5 * A * cos(2*pi*f_high*t).
     """
+    require_finite("generate_dtmf_tone", locals())
     key_upper = key.upper()
     if key_upper not in DTMF_KEYPAD:
         raise SignalsError(SignalsStatus.INVALID, f"Unknown DTMF key: '{key}'. Valid keys: {list(DTMF_KEYPAD.keys())}")
@@ -138,7 +138,6 @@ def _goertzel_magnitude(x: List[float], target_freq: float, fm: float) -> float:
     return math.sqrt(max(0.0, power)) / N
 
 
-@checked()
 def detect_dtmf_key(
     signal: Signal,
     window_kind: WindowKind = WindowKind.HAMMING,
@@ -152,6 +151,7 @@ def detect_dtmf_key(
     - Peak detection in high group (1209, 1336, 1477, 1633 Hz).
     - Twist constraint: |20*log10(A_high / A_low)| <= max_twist_db (ITU-T limit).
     """
+    require_finite("detect_dtmf_key", locals())
     fm = signal.fm if signal.fm is not None else (1.0 / signal.axis.step if signal.axis.step > 0 else 8000.0)
     vals = list(signal.values)
     N = len(vals)

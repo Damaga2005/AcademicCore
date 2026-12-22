@@ -15,7 +15,7 @@ from typing import Callable, List, Sequence as TypingSequence, Tuple
 from academic_core.domain.circuits.mathlab.senales_eco import ceros_eco, modulo_eco
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 
 # ---------------------------------------------------------------------------
@@ -190,9 +190,9 @@ def verify_continuous_system_properties(
 # Canonical LTI Systems: Echo, Reverberator, and Inversion
 # ---------------------------------------------------------------------------
 
-@checked()
 def delay_in_samples(delay_s: float, fm_hz: float, tol: float = 1e-9) -> int:
     """D = delay * fm when it is an integer number of samples (raises otherwise)."""
+    require_finite("delay_in_samples", locals())
     d = float(delay_s)
     f = float(fm_hz)
     if not (math.isfinite(d) and math.isfinite(f) and d > 0.0 and f > 0.0):
@@ -215,9 +215,9 @@ class EchoFIR:
     L: int
 
     @classmethod
-    @checked()
     def from_delay(cls, a: float, delay_s: float, fm_hz: float) -> "EchoFIR":
         """Same system with the delay given in seconds at sampling rate fm (L = delay * fm)."""
+        require_finite("from_delay", locals())
         return cls(a=a, L=delay_in_samples(delay_s, fm_hz))
 
     def __post_init__(self) -> None:
@@ -240,15 +240,15 @@ class EchoFIR:
             return []
         return ceros_eco(self.a, self.L)
 
-    @checked()
     def freq_response(self, F: float) -> complex:
         """H(F) = 1 + a * e^{-j*2*pi*L*F}."""
+        require_finite("freq_response", locals())
         angle = -2.0 * math.pi * self.L * F
         return 1.0 + self.a * cmath.exp(complex(0.0, angle))
 
-    @checked()
     def mag_squared(self, F: float) -> float:
         """|H(F)|^2 = 1 + a^2 + 2*a*cos(2*pi*L*F)."""
+        require_finite("mag_squared", locals())
         return modulo_eco(self.a, self.L, F)
 
     def impulse_response(self, count: int = 150) -> Signal:
@@ -261,8 +261,8 @@ class EchoFIR:
         axis = Axis(origin=0.0, step=1.0, count=count, unit="samples")
         return Signal(kind=SignalKind.DIGITAL, axis=axis, values=tuple(vals), name="h_echo")
 
-    @checked()
     def process(self, x: TypingSequence[float]) -> List[float]:
+        require_finite("process", locals())
         out = list(x)
         for n in range(self.L, len(x)):
             out[n] += self.a * x[n - self.L]
@@ -281,9 +281,9 @@ class ReverberatorIIR:
     L: int
 
     @classmethod
-    @checked()
     def from_delay(cls, a: float, delay_s: float, fm_hz: float) -> "ReverberatorIIR":
         """Same system with the delay given in seconds at sampling rate fm (L = delay * fm)."""
+        require_finite("from_delay", locals())
         return cls(a=a, L=delay_in_samples(delay_s, fm_hz))
 
     def __post_init__(self) -> None:
@@ -310,18 +310,18 @@ class ReverberatorIIR:
         (misma convencion que TransferFunctionZ cuando N > M)."""
         return [complex(0.0, 0.0)] * self.L
 
-    @checked()
     def freq_response(self, F: float) -> complex:
         """H(F) = 1 / (1 - a * e^{-j*2*pi*L*F})."""
+        require_finite("freq_response", locals())
         angle = -2.0 * math.pi * self.L * F
         denom = 1.0 - self.a * cmath.exp(complex(0.0, angle))
         if abs(denom) < 1e-12:
             raise SignalsError(SignalsStatus.DIVERGENT, "Poles lie on the unit circle at this frequency")
         return 1.0 / denom
 
-    @checked()
     def mag_squared(self, F: float) -> float:
         """|H(F)|^2 = 1 / (1 + a^2 - 2*a*cos(2*pi*L*F))."""
+        require_finite("mag_squared", locals())
         denom = 1.0 + self.a ** 2 - 2.0 * self.a * math.cos(2.0 * math.pi * self.L * F)
         if denom <= 0:
             raise SignalsError(SignalsStatus.DIVERGENT, "Pole on unit circle")
@@ -337,8 +337,8 @@ class ReverberatorIIR:
         axis = Axis(origin=0.0, step=1.0, count=count, unit="samples")
         return Signal(kind=SignalKind.DIGITAL, axis=axis, values=tuple(vals), name="h_reverb")
 
-    @checked()
     def process(self, x: TypingSequence[float]) -> List[float]:
+        require_finite("process", locals())
         out = [0.0] * len(x)
         for n in range(len(x)):
             prev = out[n - self.L] if n >= self.L else 0.0
@@ -346,7 +346,6 @@ class ReverberatorIIR:
         return out
 
 
-@checked()
 def make_inverse_canceler(
     a: float, L: int
 ) -> Tuple[EchoFIR, bool]:
@@ -357,6 +356,7 @@ def make_inverse_canceler(
     H_tot(z) = (1 / (1 - a*z^{-L})) * (1 - a*z^{-L}) = 1.
     If |a| >= 1, the reverberator was unstable, so returns (canceler, False).
     """
+    require_finite("make_inverse_canceler", locals())
     is_stable = abs(a) < 1.0
     canceler = EchoFIR(a=-a, L=L)
     return canceler, is_stable

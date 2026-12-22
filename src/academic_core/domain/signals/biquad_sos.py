@@ -21,7 +21,7 @@ from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.transfer_function import (
     find_polynomial_roots,
 )
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 
 @dataclass(frozen=True)
@@ -106,13 +106,13 @@ class QuantizationReport:
     quantized_poles: List[complex]
 
 
-@checked()
 def polynomial_group_delay(coeffs: Sequence[float], w: float) -> float:
     """Exact group delay [samples] of C(z) = sum_k c_k z^-k at w [rad/sample].
 
     tau_C(w) = Re{ sum_k k c_k e^{-jwk} / C(e^{jw}) }. NaN where
     |C(e^{jw})| < 1e-12 * sum|c_k| (the phase is undefined at a zero).
     """
+    require_finite("polynomial_group_delay", locals(), nonempty=("coeffs",))
     e = [cmath.exp(-1j * w * k) for k in range(len(coeffs))]
     c = sum(ck * ek for ck, ek in zip(coeffs, e))
     if abs(c) < 1e-12 * max(1.0, sum(abs(ck) for ck in coeffs)):
@@ -146,7 +146,6 @@ class BiquadCascade:
         return all(s.is_stable for s in self.sections)
 
     @classmethod
-    @checked()
     def from_poles_zeros(
         cls,
         poles: Sequence[complex],
@@ -159,6 +158,7 @@ class BiquadCascade:
         Pairs complex-conjugate poles with closest zeros to minimize peak gain
         and orders sections by increasing Q-factor for optimal dynamic range.
         """
+        require_finite("from_poles_zeros", locals())
         p_list = [complex(p) for p in poles]
         z_list = [complex(z) for z in zeros]
 
@@ -285,7 +285,6 @@ class BiquadCascade:
         return cls(gain=gain, sections=sections, fm_hz=fm_hz)
 
     @classmethod
-    @checked()
     def from_tf(
         cls,
         b: Sequence[Union[float, complex]],
@@ -293,6 +292,7 @@ class BiquadCascade:
         fm_hz: Optional[float] = None,
     ) -> BiquadCascade:
         """Synthesize BiquadCascade from canonical polynomial coefficients b and a."""
+        require_finite("from_tf", locals())
         if len(a) == 0 or abs(a[0]) < 1e-15:
             raise SignalsError(SignalsStatus.INVALID, "Denominator a cannot be empty and a[0] != 0")
         a0 = float(a[0].real if isinstance(a[0], complex) else a[0])
@@ -343,7 +343,6 @@ class BiquadCascade:
 
         return f_norm, mag_db, phase_deg
 
-    @checked(positive=("num_points",))
     def group_delay(
         self, num_points: int = 512
     ) -> Tuple[List[float], List[float], List[float]]:
@@ -355,6 +354,7 @@ class BiquadCascade:
         Returns:
             (freqs_norm, group_delay_samples, phase_delay_samples)
         """
+        require_finite("group_delay", locals(), positive=("num_points",))
         f_norm = [i * 0.5 / float(num_points - 1) for i in range(num_points)]
         raw_phases = []
         for F in f_norm:
@@ -397,7 +397,6 @@ class BiquadCascade:
 
         return f_norm, group_delays, phase_delays
 
-    @checked()
     def filter(
         self, x: Sequence[float], topology: str = "TDF2"
     ) -> List[float]:
@@ -408,6 +407,7 @@ class BiquadCascade:
         - 'DF1': Direct Form I (Four delay registers per biquad)
         - 'DF2': Direct Form II (Canonical two delay registers)
         """
+        require_finite("filter", locals())
         top_up = topology.upper()
         if top_up not in ("TDF2", "DF1", "DF2"):
             raise SignalsError(SignalsStatus.INVALID, f"topology desconocida: {topology!r}")
@@ -450,11 +450,11 @@ class BiquadCascade:
     filter_signal = filter
 
 
-@checked(positive=("num_points",))
 def group_delay(
     b: Sequence[float], a: Sequence[float], num_points: int = 128, fm_hz: Optional[float] = None
 ) -> Tuple[List[float], List[float], List[float]]:
     """Compute normalized frequencies, group delay in samples, and phase delay for rational transfer function B(z)/A(z)."""
+    require_finite("group_delay", locals(), positive=("num_points",), nonempty=("b", "a"))
     cascade = BiquadCascade.from_tf(b=b, a=a, fm_hz=fm_hz)
     f_norm, _, phase_delays = cascade.group_delay(num_points=num_points)
     # tau_g straight from B and A (no root finding): a multiple zero on the unit

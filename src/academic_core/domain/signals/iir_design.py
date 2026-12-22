@@ -18,7 +18,7 @@ from typing import List, Optional, Tuple
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.template import FilterTemplate, require_single_band
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 
 class IIRFamily(str, Enum):
@@ -243,7 +243,6 @@ def _poly_mul(p1: List[float], p2: List[float]) -> List[float]:
     return out
 
 
-@checked()
 def sv_iir_d2(
     x: List[float],
     b: List[float],
@@ -255,6 +254,7 @@ def sv_iir_d2(
     Given input x, numerator b and denominator a (with a[0] normalized to 1),
     iterates internal delay state v and computes filtered output y.
     """
+    require_finite("sv_iir_d2", locals())
     if len(b) == 0 or len(a) == 0:
         raise SignalsError(SignalsStatus.INVALID, "b and a must be non-empty")
     a0 = a[0]

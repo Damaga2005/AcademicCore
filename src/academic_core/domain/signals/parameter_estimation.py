@@ -17,16 +17,16 @@ from typing import Callable, List, Optional, Sequence, Tuple
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.stochastic_processes import estimate_autocorrelation
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 
 # ---------------------------------------------------------------------------
 # Algebra lineal minima (sistemas pequenos)
 # ---------------------------------------------------------------------------
 
-@checked()
 def solve_linear_system(matrix: Sequence[Sequence[float]], rhs: Sequence[float]) -> List[float]:
     """Eliminacion gaussiana con pivote parcial."""
+    require_finite("solve_linear_system", locals())
     n = len(rhs)
     if n == 0 or len(matrix) != n or any(len(r) != n for r in matrix):
         raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "Sistema no cuadrado")
@@ -85,9 +85,9 @@ class AmplitudeEstimate:
     is_unbiased: bool
 
 
-@checked()
 def estimate_amplitude_ml(x: Sequence[float], template: Sequence[float], sigma: float) -> AmplitudeEstimate:
     """a_ml = (s.x)/||s||^2; varianza = CRB = sigma^2/||s||^2 (alcanzada)."""
+    require_finite("estimate_amplitude_ml", locals())
     if sigma <= 0 or len(x) != len(template) or not template:
         raise SignalsError(SignalsStatus.INVALID, "x/template misma longitud no nula y sigma > 0")
     ss = _norm2(template)
@@ -96,9 +96,9 @@ def estimate_amplitude_ml(x: Sequence[float], template: Sequence[float], sigma: 
     return AmplitudeEstimate(estimate=_dot(template, x) / ss, method="ML", posterior_or_crlb_variance=sigma * sigma / ss, is_unbiased=True)
 
 
-@checked()
 def estimate_amplitude_map(x: Sequence[float], template: Sequence[float], sigma: float, prior_mean: float, prior_var: float) -> AmplitudeEstimate:
     """MAP con priori N(prior_mean, prior_var): media y varianza posteriores."""
+    require_finite("estimate_amplitude_map", locals())
     if sigma <= 0 or prior_var <= 0 or len(x) != len(template) or not template:
         raise SignalsError(SignalsStatus.INVALID, "Entradas invalidas para MAP de amplitud")
     ss = _norm2(template)
@@ -118,9 +118,9 @@ def noise_sigma_for_snr_db(amplitude: float, snr_db: float) -> float:
     return abs(float(amplitude)) * 10.0 ** (-float(snr_db) / 20.0)
 
 
-@checked()
 def crlb_amplitude(template: Sequence[float], sigma: float) -> float:
     """Cota de Cramer-Rao: sigma^2 / ||s||^2."""
+    require_finite("crlb_amplitude", locals())
     ss = _norm2(template)
     if ss <= 0 or sigma <= 0:
         raise SignalsError(SignalsStatus.INVALID, "Plantilla nula o sigma invalida")
@@ -142,9 +142,9 @@ class QuadratureEstimate:
     freq_norm: float
 
 
-@checked()
 def estimate_quadrature_ls(x: Sequence[float], freq_norm: float, sigma: float) -> QuadratureEstimate:
     """LS sobre [cos(2pi F n), sin(2pi F n)]; CRB por Jacobiano desde (alpha,beta)."""
+    require_finite("estimate_quadrature_ls", locals())
     if not (0.0 < freq_norm < 0.5) or sigma <= 0 or len(x) < 3:
         raise SignalsError(SignalsStatus.INVALID, "Se requiere 0 < F < 0.5, sigma > 0 y N >= 3")
     n = len(x)
@@ -173,13 +173,13 @@ def estimate_quadrature_ls(x: Sequence[float], freq_norm: float, sigma: float) -
     )
 
 
-@checked()
 def crlb_frequency(amplitude: float, sigma: float, n_samples: int) -> float:
     """CRB asintotica var(F) en ciclos/muestra (A y phi desconocidos).
 
     var(omega) >= 12 sigma^2 / (A^2 N (N^2-1)), omega en rad/muestra;
     var(F) = var(omega) / (2pi)^2. Valida para SNR y N moderados/altos.
     """
+    require_finite("crlb_frequency", locals())
     if amplitude <= 0 or sigma <= 0 or n_samples < 3:
         raise SignalsError(SignalsStatus.INVALID, "Parametros invalidos para CRB de frecuencia")
     var_omega = 12.0 * sigma * sigma / (amplitude ** 2 * n_samples * (n_samples ** 2 - 1))
@@ -248,9 +248,9 @@ def estimate_frequency_ml(x: Sequence[float], sigma: float) -> FrequencyEstimate
     )
 
 
-@checked()
 def estimate_doppler_shift(x: Sequence[float], carrier_freq_norm: float, sigma: float) -> FrequencyEstimate:
     """Desviacion Doppler (en ciclos/muestra) = F estimada - portadora."""
+    require_finite("estimate_doppler_shift", locals())
     est = estimate_frequency_ml(x, sigma)
     return FrequencyEstimate(freq_norm=est.freq_norm - carrier_freq_norm, amplitude=est.amplitude, phase_rad=est.phase_rad, sse=est.sse, crlb_variance=est.crlb_variance)
 
@@ -282,7 +282,6 @@ def _interp_template(template: Sequence[float], positions: Sequence[float]) -> L
     return out
 
 
-@checked()
 def estimate_delay_ml(x: Sequence[float], template: Sequence[float], sigma: float) -> DelayEstimate:
     """ML de retardo: correlacion entera + refinamiento fraccionario dorado.
 
@@ -290,6 +289,7 @@ def estimate_delay_ml(x: Sequence[float], template: Sequence[float], sigma: floa
     CRB aprox.: var(d) >= sigma^2 / (A^2 * sum (ds/dn)^2) con la derivada
     por diferencias finitas de la plantilla.
     """
+    require_finite("estimate_delay_ml", locals())
     if sigma <= 0 or not x or not template:
         raise SignalsError(SignalsStatus.INVALID, "Entradas invalidas para estimar el retardo")
     ns = len(template)
@@ -376,9 +376,9 @@ def estimator_mc(estimator: Callable[[int], float], true_value: float, n_trials:
     return EstimatorMCReport(true_value=true_value, mean_estimate=mean_est, bias=mean_est - true_value, variance=var, mse=mse, n_trials=n_trials, seed=seed)
 
 
-@checked()
 def amplitude_estimation_mc(template: Sequence[float], amplitude: float, sigma: float, n_trials: int, seed: int) -> EstimatorMCReport:
     """MC del estimador ML de amplitud frente a su CRB."""
+    require_finite("amplitude_estimation_mc", locals())
     def run(trial_seed: int) -> float:
         rng = random.Random(trial_seed)
         x = [amplitude * float(s) + rng.gauss(0.0, sigma) for s in template]
@@ -399,9 +399,9 @@ class ArModelEstimate:
     order: int
 
 
-@checked()
 def levinson_durbin(r: Sequence[float], order: int) -> ArModelEstimate:
     """Levinson-Durbin desde la secuencia de autocorrelacion r[0..order]."""
+    require_finite("levinson_durbin", locals())
     if len(r) < order + 1 or order < 1:
         raise SignalsError(SignalsStatus.INVALID, "r debe tener al menos order+1 terminos")
     # Polinomio de prediccion A(z) = 1 + a1 z^-1 + ...; predictor c_k = -a_k.
@@ -516,9 +516,9 @@ def _convolution_matrix(symbols: Sequence[float], n_out: int, channel_len: int) 
     return S
 
 
-@checked()
 def estimate_channel_ls(received: Sequence[float], symbols: Sequence[float], channel_len: int) -> ChannelEstimate:
     """Canales LS por ecuaciones normales con la matriz de convolucion."""
+    require_finite("estimate_channel_ls", locals())
     if channel_len < 1 or not received or not symbols:
         raise SignalsError(SignalsStatus.INVALID, "Entradas invalidas para estimacion de canal")
     S = _convolution_matrix(symbols, len(received), channel_len)
@@ -531,9 +531,9 @@ def estimate_channel_ls(received: Sequence[float], symbols: Sequence[float], cha
     return ChannelEstimate(taps=h, method="ls", residual_variance=rv)
 
 
-@checked(nonempty=("received",))
 def estimate_channel_mmse(received: Sequence[float], symbols: Sequence[float], channel_len: int, sigma: float, prior_cov: Optional[Sequence[Sequence[float]]] = None) -> ChannelEstimate:
     """MMSE: h = (S^T S + sigma^2 R_h^-1)^-1 S^T y (R_h = I por defecto)."""
+    require_finite("estimate_channel_mmse", locals(), nonempty=("received",))
     if sigma <= 0:
         raise SignalsError(SignalsStatus.INVALID, "sigma debe ser > 0")
     if prior_cov is None:

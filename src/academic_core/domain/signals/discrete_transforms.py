@@ -21,7 +21,7 @@ from typing import List, Optional, Sequence, Tuple
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.stochastic_processes import symmetric_eigen_decomposition
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 
 # ---------------------------------------------------------------------------
@@ -46,9 +46,9 @@ def _dct_table_build(n: int) -> Tuple[Tuple[float, ...], ...]:
 _dct_table_cached = lru_cache(maxsize=16)(_dct_table_build)
 
 
-@checked()
 def dct_ii(x: Sequence[float]) -> List[float]:
     """DCT-II ortonormal: X[k] = sqrt(2/N) c_k sum_n x[n] cos(pi k (2n+1)/(2N))."""
+    require_finite("dct_ii", locals())
     n = len(x)
     if n == 0:
         raise SignalsError(SignalsStatus.EMPTY, "La secuencia no puede estar vacia")
@@ -61,9 +61,9 @@ def dct_ii(x: Sequence[float]) -> List[float]:
     return out
 
 
-@checked()
 def idct_ii(X: Sequence[float]) -> List[float]:
     """Inversa de la DCT-II ortonormal (su traspuesta)."""
+    require_finite("idct_ii", locals())
     n = len(X)
     if n == 0:
         raise SignalsError(SignalsStatus.EMPTY, "La secuencia no puede estar vacia")
@@ -162,13 +162,13 @@ def _check_even_length(values: Sequence[float]) -> int:
     return n
 
 
-@checked()
 def qmf_analysis(values: Sequence[float], lowpass: Sequence[float]) -> Tuple[List[float], List[float]]:
     """Analisis QMF periodico: aproximacion y detalle diezmados x2.
 
     a[k] = sum_j h[j] x[(2k-j) mod N]; d[k] = sum_j g[j] x[(2k-j) mod N]
     con g[j] = (-1)^j h[L-1-j] (espejo en cuadratura).
     """
+    require_finite("qmf_analysis", locals())
     n = _check_even_length(values)
     L = len(lowpass)
     if L == 0 or L > n:
@@ -189,9 +189,9 @@ def qmf_analysis(values: Sequence[float], lowpass: Sequence[float]) -> Tuple[Lis
     return approx, detail
 
 
-@checked()
 def qmf_synthesis(approx: Sequence[float], detail: Sequence[float], lowpass: Sequence[float]) -> List[float]:
     """Sintesis QMF periodica (traspuesta del analisis): reconstruccion perfecta."""
+    require_finite("qmf_synthesis", locals())
     if len(approx) != len(detail) or not approx:
         raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "Aproximacion y detalle deben tener igual longitud no nula")
     n = 2 * len(approx)
@@ -219,12 +219,12 @@ WAVELET_FILTERS = {
 }
 
 
-@checked()
 def reconstruction_max_abs_error(original: Sequence[float], reconstructed: Sequence[float]) -> float:
     """max_n |x[n] - x_rec[n]| (error de reconstruccion perfecta).
 
     Added 2026-12-19 (SIG-GAP-03: la pestaña Transformadas lo calculaba a mano).
     """
+    require_finite("reconstruction_max_abs_error", locals())
     a = [float(v) for v in original]
     b = [float(v) for v in reconstructed]
     if not a or len(a) != len(b):
@@ -232,9 +232,9 @@ def reconstruction_max_abs_error(original: Sequence[float], reconstructed: Seque
     return max(abs(x - y) for x, y in zip(a, b))
 
 
-@checked()
 def wavelet_dwt(values: Sequence[float], wavelet: str = "haar", levels: int = 1) -> List[float]:
     """DWT multinivel periodica: [aprox_L, detalle_L, ..., detalle_1]."""
+    require_finite("wavelet_dwt", locals())
     if wavelet not in WAVELET_FILTERS:
         raise SignalsError(SignalsStatus.INVALID, f"Wavelet desconocida: {wavelet!r} (usa {sorted(WAVELET_FILTERS)})")
     if levels < 1:
@@ -254,9 +254,9 @@ def wavelet_dwt(values: Sequence[float], wavelet: str = "haar", levels: int = 1)
     return out
 
 
-@checked()
 def wavelet_idwt(coeffs: Sequence[float], wavelet: str = "haar", levels: int = 1, original_length: Optional[int] = None) -> List[float]:
     """Inversa de ``wavelet_dwt`` (reconstruccion perfecta periodica)."""
+    require_finite("wavelet_idwt", locals())
     if wavelet not in WAVELET_FILTERS:
         raise SignalsError(SignalsStatus.INVALID, f"Wavelet desconocida: {wavelet!r}")
     if levels < 1:

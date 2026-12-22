@@ -57,7 +57,7 @@ from academic_core.domain.signals.conv import sinc
 # q_func moved to gaussian_q.py (SIG-GAP-07); re-exported here for compatibility.
 from academic_core.domain.signals.gaussian_q import q_func  # noqa: E402,F401
 from academic_core.domain.signals.errors import require_member
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 
 # ---------------------------------------------------------------------------
@@ -70,7 +70,6 @@ class LineCodeType(str, enum.Enum):
     AMI = "ami"
 
 
-@checked()
 def generate_line_code_waveform(
     bits: Sequence[int],
     code: LineCodeType = LineCodeType.NRZ_POLAR,
@@ -82,6 +81,7 @@ def generate_line_code_waveform(
     Returns:
         (t_vals, v_vals) normalitzats al temps de bit Tb = 1.0.
     """
+    require_finite("generate_line_code_waveform", locals())
     require_member(code, LineCodeType, "code")
     if not bits:
         return [], []
@@ -137,7 +137,6 @@ def generate_line_code_waveform(
     return t_vals, v_vals
 
 
-@checked()
 def compute_line_code_psd(
     code: LineCodeType,
     f_vals: Sequence[float],
@@ -152,6 +151,7 @@ def compute_line_code_psd(
         rb: Taxa de bit (bit/s), Tb = 1 / Rb.
         amplitude: Amplitud de pols A (V).
     """
+    require_finite("compute_line_code_psd", locals())
     require_member(code, LineCodeType, "code")
     if rb <= 0:
         raise ValueError("rb debe ser estrictamente positiva.")
@@ -204,7 +204,6 @@ class LineCodePSDResult:
     amplitude: float
 
 
-@checked()
 def compute_line_code_psd_result(
     code: LineCodeType,
     f_vals: Sequence[float],
@@ -218,6 +217,7 @@ def compute_line_code_psd_result(
     - RZ unipolar (pulso A de Tb/2): media A/4 -> linea en f=0 de peso A^2/16.
     - Codigos bipolares (media cero): sin lineas espectrales.
     """
+    require_finite("compute_line_code_psd_result", locals())
     continuous = compute_line_code_psd(code, f_vals, rb=rb, amplitude=amplitude)
     lines: List[Tuple[float, float]] = []
     if code == LineCodeType.NRZ_UNIPOLAR:
@@ -316,7 +316,6 @@ class EyeDiagramData:
     optimum_sample_time: float
 
 
-@checked(positive=("samples_per_symbol",))
 def generate_eye_diagram_traces(
     bits: Optional[Sequence[int]] = None,
     t_sym: float = 1.0,
@@ -326,6 +325,7 @@ def generate_eye_diagram_traces(
     pulse_type: str = "rc",
 ) -> EyeDiagramData:
     """Genera les traces superposades del Diagrama d'Ull en una finestra de 2*T_sym."""
+    require_finite("generate_eye_diagram_traces", locals(), positive=("samples_per_symbol",))
     if bits is None or len(bits) < num_traces + 10:
         rng = random.Random(42)
         sim_bits = [rng.choice([-1.0, 1.0]) for _ in range(num_traces + 30)]
@@ -481,7 +481,6 @@ def get_constellation_ideal_points(kind: ModulationKind) -> List[ConstellationPo
     return out
 
 
-@checked()
 def simulate_noisy_constellation(
     kind: ModulationKind,
     eb_n0_db: float,
@@ -490,6 +489,7 @@ def simulate_noisy_constellation(
     seed: Optional[int] = 42,
 ) -> List[Tuple[float, float]]:
     """Simula un núvol de símbols I/Q transmesos a través d'un canal AWGN."""
+    require_finite("simulate_noisy_constellation", locals())
     rng = random.Random(seed)
     ideal_pts = get_constellation_ideal_points(kind)
     if not ideal_pts:
@@ -630,7 +630,6 @@ def compute_ber_curve(
     return [compute_ber(kind, val) for val in eb_n0_range_db]
 
 
-@checked()
 def shannon_spectral_efficiency(eb_n0_db: float, eta_guess: float = 1.0, max_iter: int = 15) -> float:
     """Eficiencia espectral de Shannon: raíz no trivial de eta = log2(1 + eta·Eb/N0).
 
@@ -644,6 +643,7 @@ def shannon_spectral_efficiency(eb_n0_db: float, eta_guess: float = 1.0, max_ite
     lejos de la raíz (error relativo del 0.1 % a 10 dB, del 34 % a −1 dB y del 451 % a −1.5 dB).
     ``eta_guess`` y ``max_iter`` se conservan sólo por compatibilidad de la API y no se usan.
     """
+    require_finite("shannon_spectral_efficiency", locals())
     del eta_guess, max_iter
     if isinstance(eb_n0_db, bool) or not math.isfinite(float(eb_n0_db)):
         raise SignalsError(SignalsStatus.INVALID, "eb_n0_db must be finite")

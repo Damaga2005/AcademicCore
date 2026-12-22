@@ -31,7 +31,7 @@ from typing import Callable, List, Optional, Sequence, Tuple
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 _TOKEN_RE = re.compile(
     r"(?P<num>\d+(?:\.\d*)?(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)"
@@ -282,9 +282,9 @@ def evaluate_signal_expression(text: str, n_start: int = -20, n_end: int = 20) -
     return SignalExpressionResult(signal=sig, expression=text, variable=variable, basis_used=basis)
 
 
-@checked()
 def evaluate_continuous_expression(text: str, t_points: Sequence[float]) -> SignalExpressionResult:
     """Evalúa una expresión continua en t sobre los puntos dados (paso uniforme)."""
+    require_finite("evaluate_continuous_expression", locals())
     fn, variable, basis = compile_signal_expression(text)
     pts = [float(t) for t in t_points]
     if len(pts) < 2:

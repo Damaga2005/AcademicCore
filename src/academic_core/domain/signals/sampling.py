@@ -20,7 +20,7 @@ from academic_core.domain.signals.conv import apparent_frequency, sinc
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.signals.errors import require_member
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 
 class ReconstructorKind(str, Enum):
@@ -95,11 +95,11 @@ def nyquist_min_rate_hz(frequencies: Sequence[float], unit: str = "Hz") -> float
     return 1.0 / nyquist_max_period_s(frequencies, unit)
 
 
-@checked()
 def evaluate_sampling_nyquist(
     signal_frequencies: List[float], fm_hz: float
 ) -> SamplingVerdict:
     """Evaluate Nyquist criterion for a collection of tone frequencies."""
+    require_finite("evaluate_sampling_nyquist", locals())
     if fm_hz <= 0:
         raise SignalsError(SignalsStatus.INVALID, "Sampling frequency fm must be > 0")
 

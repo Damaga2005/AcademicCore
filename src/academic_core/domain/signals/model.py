@@ -14,7 +14,7 @@ from typing import List, Optional, Tuple, Union
 
 from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 
 class SignalKind(str, Enum):
@@ -56,9 +56,9 @@ class Axis:
     def points(self) -> List[float]:
         return [self.origin + i * self.step for i in range(self.count)]
 
-    @checked()
     def index_of(self, val: float, tol: float = 1e-6) -> Optional[int]:
         """Return the integer index corresponding to val, or None if outside/unaligned."""
+        require_finite("index_of", locals())
         if self.count == 0:
             return None
         diff = (val - self.origin) / self.step
@@ -190,12 +190,12 @@ class Signal:
         terms = [complex(v) * cmath.exp(-sc * (self.axis.origin + i * dt)) for i, v in enumerate(self.values)]
         return dt * (sum(terms) - 0.5 * (terms[0] + terms[-1]))
 
-    @checked()
     def affine_time(self, a: float, b: float = 0.0, gain: float = 1.0) -> "Signal":
         """y(t) = gain * x(a t + b) on a grid of the same step covering the new support.
 
         Values are read from x by linear interpolation (x = 0 outside its record).
         """
+        require_finite("affine_time", locals())
         try:
             a_, b_, g_ = float(a), float(b), complex(gain)
         except (TypeError, ValueError) as exc:
@@ -234,13 +234,13 @@ class Signal:
         total = sum(abs(v) for v in self.values)
         return float(total * self.axis.step) if self.kind == SignalKind.ANALOG_MODEL else float(total)
 
-    @checked()
     def fundamental_period(self, max_period_samples: int, tol: float = 1e-9) -> float:
         """Fundamental period in axis units (samples x step), checked on the whole record.
 
         Uses :func:`periodicity.fundamental_period_samples`; raises NOT_FOUND when
         the record shows no period up to ``max_period_samples``.
         """
+        require_finite("fundamental_period", locals())
         from academic_core.domain.signals.periodicity import fundamental_period_samples
         p = fundamental_period_samples(self.values, max_period_samples, tol)
         if p is None:
@@ -264,7 +264,6 @@ class Signal:
         return Signal(kind=self.kind, axis=Axis(origin=0.0, step=1.0, count=int(N), unit=self.axis.unit),
                       values=vals, fm=self.fm, name=f"periodized({N})")
 
-    @checked()
     def asymptotic_average_power(self, tol: float = 1e-12) -> float:
         """lim (1/2T) integral_{-T}^{T} |x|^2 for a signal of finite support: 0.
 
@@ -272,6 +271,7 @@ class Signal:
         zero outside, as the engine models it); raises otherwise, since a record
         cut from a periodic or persistent signal says nothing about its power.
         """
+        require_finite("asymptotic_average_power", locals())
         if len(self.values) == 0:
             raise SignalsError(SignalsStatus.EMPTY, "empty signal")
         if abs(self.values[0]) > tol or abs(self.values[-1]) > tol:
@@ -476,9 +476,9 @@ class Signal:
         raise SignalsError(SignalsStatus.NOT_FOUND,
                            "the signal does not fall below the requested fraction inside its support")
 
-    @checked()
     def is_even(self, tol: float = 1e-6) -> bool:
         """Check if x(-coord) == x(coord)."""
+        require_finite("is_even", locals())
         pts = self.axis.points()
         for t in pts:
             v1 = self.value_at(t)
@@ -487,9 +487,9 @@ class Signal:
                 return False
         return True
 
-    @checked()
     def is_odd(self, tol: float = 1e-6) -> bool:
         """Check if x(-coord) == -x(coord)."""
+        require_finite("is_odd", locals())
         pts = self.axis.points()
         for t in pts:
             v1 = self.value_at(t)
@@ -498,12 +498,12 @@ class Signal:
                 return False
         return True
 
-    @checked()
     def shift(self, offset: float) -> Signal:
         """Time shift: y(coord) = x(coord - offset).
 
         Origin shifts from origin to origin + offset.
         """
+        require_finite("shift", locals())
         new_axis = Axis(
             origin=self.axis.origin + offset,
             step=self.axis.step,
@@ -541,9 +541,9 @@ class Signal:
             name=f"{self.name}_reflected",
         )
 
-    @checked()
     def scale_amplitude(self, factor: float | complex) -> Signal:
         """Amplify/attenuate amplitude by scalar factor."""
+        require_finite("scale_amplitude", locals())
         new_values = tuple(v * factor for v in self.values)
         return Signal(
             kind=self.kind,

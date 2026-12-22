@@ -29,7 +29,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 from academic_core.domain.signals.discrete_transforms import dct_ii_2d, idct_ii_2d
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 # zig-zag scan: ZIGZAG[k] = natural (row-major) index of the k-th coefficient
 ZIGZAG: Tuple[int, ...] = (
@@ -58,9 +58,9 @@ AC_LUMINANCE_VALUES = (
 )
 
 
-@checked()
 def huffman_codes(bits: Sequence[int], values: Sequence[int]) -> Dict[int, Tuple[int, int]]:
     """Symbol → (code, length) from BITS/HUFFVAL (T.81 Annex C, Figures C.1-C.3)."""
+    require_finite("huffman_codes", locals())
     if len(bits) != 16 or sum(bits) != len(values) or sum(bits) > 256:
         raise SignalsError(SignalsStatus.INVALID, "BITS must have 16 entries summing to len(HUFFVAL) <= 256")
     codes: Dict[int, Tuple[int, int]] = {}
@@ -82,7 +82,6 @@ DC_LUMINANCE_CODES = huffman_codes(DC_LUMINANCE_BITS, DC_LUMINANCE_VALUES)
 AC_LUMINANCE_CODES = huffman_codes(AC_LUMINANCE_BITS, AC_LUMINANCE_VALUES)
 
 
-@checked()
 def round_half_away(x: float) -> int:
     """Nearest integer, ties away from zero (T.81 eq. A-3 practice, IJG library).
 
@@ -91,6 +90,7 @@ def round_half_away(x: float) -> int:
     exactly 8 and quantizes 8/16 to 1).  ``x`` is therefore snapped to 9
     decimals first, so residue below 1e-9 cannot flip a tie.
     """
+    require_finite("round_half_away", locals())
     x = round(float(x), 9)
     return int(x + 0.5) if x >= 0 else -int(-x + 0.5)
 
@@ -131,25 +131,25 @@ def _check_table(table: Sequence[Sequence[int]]) -> None:
         raise SignalsError(SignalsStatus.INVALID, "baseline quantization entries are integers in [1, 255]")
 
 
-@checked(nonempty=("coeffs",))
 def quantize_block(coeffs: Sequence[Sequence[float]], table: Sequence[Sequence[int]]) -> List[List[int]]:
+    require_finite("quantize_block", locals(), nonempty=("coeffs",))
     _check_table(table)
     return [[round_half_away(coeffs[i][j] / table[i][j]) for j in range(8)] for i in range(8)]
 
 
-@checked(nonempty=("quantized", "table",))
 def reconstruct_block(quantized: Sequence[Sequence[int]], table: Sequence[Sequence[int]]) -> List[List[int]]:
     """Dequantize, IDCT, +128, round and clamp to 8 bits (what a decoder outputs)."""
+    require_finite("reconstruct_block", locals(), nonempty=("quantized", "table"))
     deq = [[quantized[i][j] * table[i][j] for j in range(8)] for i in range(8)]
     rec = idct_ii_2d(deq)
     return [[max(0, min(255, round_half_away(rec[i][j] + 128.0))) for j in range(8)] for i in range(8)]
 
 
-@checked(nonempty=("quantized",))
 def entropy_code_block(quantized: Sequence[Sequence[int]], previous_dc: int,
                        dc_codes: Optional[Dict[int, Tuple[int, int]]] = None,
                        ac_codes: Optional[Dict[int, Tuple[int, int]]] = None) -> Tuple[Tuple[str, ...], str]:
     """Symbols and bits of one block (F.1.2.1 DC difference, F.1.2.2 AC run/size)."""
+    require_finite("entropy_code_block", locals(), nonempty=("quantized",))
     dc_codes = DC_LUMINANCE_CODES if dc_codes is None else dc_codes
     ac_codes = AC_LUMINANCE_CODES if ac_codes is None else ac_codes
     flat = [quantized[k // 8][k % 8] for k in range(64)]

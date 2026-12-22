@@ -14,7 +14,7 @@ from typing import Optional
 from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Signal
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 
 @dataclass(frozen=True)
@@ -217,7 +217,6 @@ class DftFlipCorrelation:
     circular_equals_linear: bool
 
 
-@checked()
 def correlate_via_dft_flip(x, y, N: int) -> DftFlipCorrelation:
     """R_yx by the DFT procedure of the radar/echo statements.
 
@@ -229,6 +228,7 @@ def correlate_via_dft_flip(x, y, N: int) -> DftFlipCorrelation:
     The circular result equals the linear R_yx[m] (m >= 0 on n = m) when
     N >= Lx + Ly - 1, which ``circular_equals_linear`` reports.
     """
+    require_finite("correlate_via_dft_flip", locals())
     xv = [complex(v) for v in (x.values if isinstance(x, Signal) else x)]
     yv = [complex(v) for v in (y.values if isinstance(y, Signal) else y)]
     if int(N) != N or N <= 0:
@@ -282,13 +282,13 @@ def delay_from_correlation_onset(onset_s: float, transmitted: Signal, channel_h:
     return CorrelationDelayReading(delay_s=T, correlation_start_s=o, effective_end_s=T + rx_end + t_eff)
 
 
-@checked()
 def cross_correlation_at_lags(x: Signal, y: Signal, lags_samples) -> list:
     """r_xy[l] = sum_n x[n+l] y*[n] read at the requested integer lags.
 
     Lags outside the support of the correlation read 0. Added 2026-12-19
     (SIG-GAP-03: the radar tab summed the correlation by hand).
     """
+    require_finite("cross_correlation_at_lags", locals())
     r = cross_correlation(x, y)
     step = r.axis.step
     if not step:

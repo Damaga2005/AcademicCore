@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
 from academic_core.domain.signals.gaussian_q import q_func
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 # ---------------------------------------------------------------------------
 # 4. Diagrama de Ojo con Persistencia Térmica tipo DSO (Phosphor / Inferno)
@@ -80,18 +80,17 @@ class EyePersistenceData:
         """Peak-to-peak jitter in unit intervals."""
         return self.jitter_pp_sec / self.t_sym
 
-    @checked()
     def jitter_rms_seconds(self, symbol_period_s: float) -> float:
         """RMS jitter in seconds for a physical symbol period."""
+        require_finite("jitter_rms_seconds", locals())
         return self.jitter_rms_ui * float(symbol_period_s)
 
-    @checked()
     def jitter_pp_seconds(self, symbol_period_s: float) -> float:
         """Peak-to-peak jitter in seconds for a physical symbol period."""
+        require_finite("jitter_pp_seconds", locals())
         return self.jitter_pp_ui * float(symbol_period_s)
 
 
-@checked(positive=("grid_h", "grid_w", "t_sym",))
 def generate_eye_persistence(
     traces: Sequence[Sequence[float]],
     t_trace: Sequence[float],
@@ -101,6 +100,7 @@ def generate_eye_persistence(
     grid_h: int = 90,
 ) -> EyePersistenceData:
     """Acumula las trazas temporales en un histograma 2D de persistencia y calcula métricas DSO."""
+    require_finite("generate_eye_persistence", locals(), positive=("grid_h", "grid_w", "t_sym"))
     if not traces or not t_trace:
         return EyePersistenceData(
             grid_width=grid_w,

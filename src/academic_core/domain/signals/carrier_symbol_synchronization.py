@@ -19,7 +19,7 @@ from typing import List, Optional, Sequence, Tuple
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.trs_digital import root_raised_cosine_pulse
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 
 def _check_complex(samples: Sequence[complex]) -> List[complex]:
@@ -55,7 +55,6 @@ class PllResult:
     final_freq_error_norm: float
 
 
-@checked()
 def simulate_pll(
     samples: Sequence[complex],
     initial_freq_norm: float = 0.0,
@@ -69,6 +68,7 @@ def simulate_pll(
     u en rad/muestra sumado al offset inicial. ``converged`` si el error
     de fase medio en el ultimo decil es < 0.2 rad.
     """
+    require_finite("simulate_pll", locals())
     x = _check_complex(samples)
     if kp <= 0 or ki < 0:
         raise SignalsError(SignalsStatus.INVALID, "kp > 0 y ki >= 0 requeridos")
@@ -131,7 +131,6 @@ def extract_symbols_at_timing(samples: Sequence[complex], sps: int, offset: floa
     return out
 
 
-@checked()
 def estimate_timing_offset_ml(samples: Sequence[complex], sps: int, step: float = 0.02) -> Tuple[float, float]:
     """Fase de muestreo ML (rejilla) maximizando la apertura media |y|.
 
@@ -139,6 +138,7 @@ def estimate_timing_offset_ml(samples: Sequence[complex], sps: int, step: float 
     en el instante optimo |y| es maximo y la dispersion minima.
     Devuelve (offset_en_muestras, apertura_media).
     """
+    require_finite("estimate_timing_offset_ml", locals())
     if sps < 2 or step <= 0:
         raise SignalsError(SignalsStatus.INVALID, "sps >= 2 y step > 0 requeridos")
     best_off, best_score = 0.0, -1.0
@@ -154,7 +154,6 @@ def estimate_timing_offset_ml(samples: Sequence[complex], sps: int, step: float 
     return best_off, best_score
 
 
-@checked(nonempty=("samples",))
 def gardner_error(samples: Sequence[float], sps: int, offset: float, symbol_index: int) -> float:
     """Error de temporizacion de Gardner (BPSK real) en el simbolo dado.
 
@@ -163,6 +162,7 @@ def gardner_error(samples: Sequence[float], sps: int, offset: float, symbol_inde
     media de e es 0; muestreo atrasado (offset mayor) da e > 0 y
     adelantado da e < 0 (verificado contra la curva S en los tests).
     """
+    require_finite("gardner_error", locals(), nonempty=("samples",))
     if sps < 2:
         raise SignalsError(SignalsStatus.INVALID, "sps >= 2 requerido")
     vals = [float(v) for v in samples]
@@ -180,7 +180,6 @@ def gardner_error(samples: Sequence[float], sps: int, offset: float, symbol_inde
     return at(center - sps / 2.0) * (at(center) - at(center - sps))
 
 
-@checked()
 def gardner_timing_recovery(
     samples: Sequence[float],
     sps: int,
@@ -194,6 +193,7 @@ def gardner_timing_recovery(
     offset -= gain * e_n (con la convencion de ``gardner_error``).
     Devuelve (simbolos extraidos a las posiciones del lazo, offsets).
     """
+    require_finite("gardner_timing_recovery", locals())
     if sps < 2 or gain <= 0:
         raise SignalsError(SignalsStatus.INVALID, "sps >= 2 y gain > 0 requeridos")
     vals = [float(v) for v in samples]

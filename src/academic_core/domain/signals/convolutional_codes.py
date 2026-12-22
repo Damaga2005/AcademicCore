@@ -2,7 +2,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import List, Sequence
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 def _check_bits(bits: Sequence[int], name: str = "bits") -> List[int]:
     out: List[int] = []
@@ -22,7 +22,6 @@ def _parity(reg: Sequence[int], taps: Sequence[int]) -> int:
     return sum(int(r) & int(t) for r, t in zip(reg, taps)) % 2
 
 
-@checked()
 def convolutional_encode(bits: Sequence[int], generators: Sequence[Sequence[int]], terminate: bool = True) -> List[int]:
     """Codificador convolucional (sin realimentacion) de tasa 1/len(generators).
 
@@ -31,6 +30,7 @@ def convolutional_encode(bits: Sequence[int], generators: Sequence[Sequence[int]
     Con ``terminate`` anade K-1 ceros finales para volver al estado cero.
     Salida entrelazada bit a bit por generador.
     """
+    require_finite("convolutional_encode", locals())
     if not generators:
         raise SignalsError(SignalsStatus.EMPTY, "Se necesita al menos un generador")
     K = len(generators[0])
@@ -56,7 +56,6 @@ class ViterbiResult:
     terminated: bool
 
 
-@checked()
 def viterbi_decode(received: Sequence[float], generators: Sequence[Sequence[int]], soft: bool = False, terminated: bool = True) -> ViterbiResult:
     """Decodificacion de Viterbi ML del codigo convolucional.
 
@@ -66,6 +65,7 @@ def viterbi_decode(received: Sequence[float], generators: Sequence[Sequence[int]
     Con ``terminated`` el decodificador asume estado final cero y
     descarta los K-1 bits de cola.
     """
+    require_finite("viterbi_decode", locals())
     if not generators:
         raise SignalsError(SignalsStatus.EMPTY, "Se necesita al menos un generador")
     K = len(generators[0])

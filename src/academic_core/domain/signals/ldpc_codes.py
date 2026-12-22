@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.convolutional_codes import _check_bits
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 # ---------------------------------------------------------------------------
 # LDPC regular + belief propagation
@@ -153,7 +153,6 @@ def construct_ldpc_code(n: int, dv: int, seed: int = 12345) -> LdpcCode:
     return LdpcCode(n=n, k=k, dv=dv, dc=dc, H=H, seed=seed, info_positions=info_positions, parity_positions=tuple(pivot_cols))
 
 
-@checked()
 def ldpc_encode(code: LdpcCode, info_bits: Sequence[int]) -> List[int]:
     """Codifica colocando la informacion en las posiciones libres de H.
 
@@ -162,6 +161,7 @@ def ldpc_encode(code: LdpcCode, info_bits: Sequence[int]) -> List[int]:
     dependientes (construccion de Gallager), por lo que k = n - rango(H).
     La palabra cumple H c = 0 y c[info_positions] == info_bits.
     """
+    require_finite("ldpc_encode", locals())
     info = _check_bits(info_bits)
     if len(info) != code.k:
         raise SignalsError(SignalsStatus.INVALID, f"Se necesitan {code.k} bits de informacion")
@@ -178,9 +178,9 @@ def ldpc_encode(code: LdpcCode, info_bits: Sequence[int]) -> List[int]:
     return c
 
 
-@checked()
 def ldpc_syndrome(code: LdpcCode, word: Sequence[int]) -> List[int]:
     """Sindorme H*w (todo ceros si es palabra de codigo)."""
+    require_finite("ldpc_syndrome", locals())
     w = _check_bits(word)
     if len(w) != code.n:
         raise SignalsError(SignalsStatus.INVALID, "Longitud de palabra invalida")
@@ -195,13 +195,13 @@ def _boxplus(a: float, b: float) -> float:
     return m + math.log1p(math.exp(-abs(a - b)))
 
 
-@checked()
 def ldpc_decode_bp(code: LdpcCode, llrs: Sequence[float], max_iterations: int = 50) -> Tuple[List[int], int, bool]:
     """Decodificacion BP (suma de productos) flooding.
 
     ``llrs[j] = log(P(c_j=0)/P(c_j=1))`` canal. Devuelve (palabra,
     iteraciones usadas, sindrome cero).
     """
+    require_finite("ldpc_decode_bp", locals())
     if len(llrs) != code.n or max_iterations < 1:
         raise SignalsError(SignalsStatus.INVALID, "LLRs de longitud n e iteraciones >= 1 requeridas")
     m = len(code.H)

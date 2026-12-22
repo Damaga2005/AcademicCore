@@ -32,7 +32,7 @@ from typing import Optional, Sequence
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.monte_carlo_ber import wilson_score_interval
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 _EPS = 3e-16
 _FPMIN = 1e-300
@@ -67,9 +67,9 @@ def _betacf(a: float, b: float, x: float) -> float:
     raise SignalsError(SignalsStatus.NUMERICAL_ERROR, "incomplete beta did not converge")  # pragma: no cover
 
 
-@checked()
 def regularized_beta(a: float, b: float, x: float) -> float:
     """I_x(a, b), a, b > 0, 0 ≤ x ≤ 1."""
+    require_finite("regularized_beta", locals())
     if not (a > 0 and b > 0) or not 0.0 <= x <= 1.0:
         raise SignalsError(SignalsStatus.INVALID, "regularized_beta needs a, b > 0 and 0 <= x <= 1")
     if x in (0.0, 1.0):
@@ -81,9 +81,9 @@ def regularized_beta(a: float, b: float, x: float) -> float:
     return 1.0 - front * _betacf(b, a, 1.0 - x) / b
 
 
-@checked()
 def regularized_gamma_q(a: float, x: float) -> float:
     """Q(a, x) = Γ(a, x)/Γ(a), a > 0, x ≥ 0 (upper regularised incomplete gamma)."""
+    require_finite("regularized_gamma_q", locals())
     if not a > 0 or not x >= 0:
         raise SignalsError(SignalsStatus.INVALID, "regularized_gamma_q needs a > 0 and x >= 0")
     if x == 0.0:
@@ -116,7 +116,6 @@ def regularized_gamma_q(a: float, x: float) -> float:
     raise SignalsError(SignalsStatus.NUMERICAL_ERROR, "gamma fraction did not converge")  # pragma: no cover
 
 
-@checked()
 def student_t_sf2(t: float, dof: float) -> float:
     """Two-sided tail P(|T| ≥ |t|) of Student's t with ``dof`` degrees of freedom."""
     if not dof > 0:
@@ -145,9 +144,9 @@ def student_t_quantile(confidence: float, dof: float) -> float:
     return 0.5 * (lo + hi)
 
 
-@checked()
 def chi2_sf(x: float, dof: float) -> float:
     """P(χ²_dof ≥ x)."""
+    require_finite("chi2_sf", locals())
     return regularized_gamma_q(dof / 2.0, max(0.0, x) / 2.0)
 
 
@@ -222,7 +221,6 @@ def _model_part(estimate, model_value, p_value, confidence):
     return estimate - model_value, p_value, p_value < 1.0 - confidence
 
 
-@checked()
 def budget_from_samples(
     samples: Sequence[float],
     quantity: str = "x",
@@ -230,6 +228,7 @@ def budget_from_samples(
     confidence: float = 0.95,
 ) -> UncertaintyBudget:
     """Mean of i.i.d. real samples with a Student-t interval (σ estimated)."""
+    require_finite("budget_from_samples", locals())
     _check_confidence(confidence)
     xs = [float(v) for v in samples]
     n = len(xs)
@@ -299,7 +298,6 @@ class ResidualBudget:
                 f"χ²={self.chi2:.4g} con {self.dof} g.l., p={self.p_value:.3g}: {verdict}")
 
 
-@checked()
 def budget_from_residuals(
     measured: Sequence[float],
     model: Sequence[float],
@@ -308,6 +306,7 @@ def budget_from_residuals(
     confidence: float = 0.95,
 ) -> ResidualBudget:
     """χ² goodness-of-fit of ``model`` to ``measured`` with a known noise σ."""
+    require_finite("budget_from_residuals", locals())
     _check_confidence(confidence)
     if len(measured) != len(model) or not measured:
         raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "measured and model must have the same, non-zero length")

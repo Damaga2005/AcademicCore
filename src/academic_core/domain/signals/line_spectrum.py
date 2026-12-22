@@ -20,7 +20,7 @@ from fractions import Fraction
 from typing import Dict, Iterable, Tuple
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 _TOL = 1e-12
 
@@ -121,6 +121,6 @@ class LineSpectrum:
         self.max_dc_only_lowpass_bandwidth()  # validates: DC present, other lines exist
         return self._build({Fraction(0): self.dc})
 
-    @checked()
     def value_at(self, t: float) -> complex:
+        require_finite("value_at", locals())
         return sum(c * cmath.exp(2j * math.pi * float(f) * t) for f, c in self.lines)

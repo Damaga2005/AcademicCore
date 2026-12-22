@@ -31,7 +31,7 @@ from academic_core.domain.signals.transfer_function import (
     TransferFunctionZ,
     find_polynomial_roots,
 )
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 
 def _mul(p: Sequence[complex], q: Sequence[complex]) -> List[complex]:
@@ -111,7 +111,6 @@ def z_feedback_loop(forward: TransferFunctionZ, feedback: TransferFunctionZ = No
     return TransferFunctionZ(b=num, a=den)
 
 
-@checked()
 def z_stable_gain_intervals(open_loop: TransferFunctionZ, k_min: float = -math.inf,
                             k_max: float = math.inf) -> List[Tuple[float, float]]:
     """Open K intervals in (k_min, k_max) where K L / (1 + K L) is stable and causal.
@@ -125,6 +124,7 @@ def z_stable_gain_intervals(open_loop: TransferFunctionZ, k_min: float = -math.i
     Each open sub-interval is classified at an interior point (finite midpoint, or
     a point beyond the last candidate for an unbounded end).
     """
+    require_finite("z_stable_gain_intervals", locals())
     lo, hi = float(k_min), float(k_max)
     if math.isnan(lo) or math.isnan(hi) or not lo < hi:
         raise SignalsError(SignalsStatus.INVALID, "need k_min < k_max")

@@ -119,3 +119,34 @@ def test_dither_distortion_is_not_clamped():
     assert res.thd_pct == pytest.approx(expected, rel=0.1) and res.thd_pct < 0.01
     silent = AudioDitherQuantizer.quantize([0.0] * 16, 8)
     assert math.isnan(silent.sqnr_db) and math.isnan(silent.thd_pct)
+
+
+def _bad_inputs():
+    from academic_core.domain.signals import audio_synthesis, conv, library, parameter_estimation
+    from academic_core.domain.signals import experiment_record, quantize, template, trs_analog, windows
+
+    synth = audio_synthesis.AudioSynthesizer
+    return {
+        "nan frequency": lambda: conv.f_to_F(math.nan, 8000.0),
+        "inf rate": lambda: conv.apparent_frequency(100.0, math.inf),
+        "nan sample": lambda: parameter_estimation.estimate_amplitude_ml([math.nan, 1.0], [1.0, 1.0], 1.0),
+        "nan window beta": lambda: windows.get_window_samples(windows.WindowKind.KAISER, 8, beta=math.nan),
+        "zero sample rate": lambda: synth.generate_sine(sample_rate=0),
+        "zero duration": lambda: synth.generate_chirp(duration_s=0.0),
+        "infinite interval": lambda: library.rect_pulse_t(t_end=math.inf),
+        "bessel order": lambda: trs_analog.bessel_j(10 ** 5, 1.0),
+        "staircase bits": lambda: quantize.uniform_quantizer_staircase(10 ** 5),
+        "record text": lambda: experiment_record.ExperimentRecord.from_json("zzz"),
+        "filter type": lambda: template.FilterTemplate.from_tolerances("zzz", 0.1, 0.2, 0.05, 0.01),
+    }
+
+
+@pytest.mark.parametrize("name", sorted(_bad_inputs()))
+def test_bad_input_is_refused_with_a_domain_error(name):
+    with pytest.raises(SignalsError):
+        _bad_inputs()[name]()
+
+
+def test_infinity_is_accepted_where_it_has_a_meaning():
+    res = simulate_monte_carlo_ber("QPSK", ChannelImpairments(eb_n0_db=math.inf), num_symbols=500)
+    assert res.bit_errors == 0

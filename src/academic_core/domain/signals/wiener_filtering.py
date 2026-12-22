@@ -18,7 +18,7 @@ from typing import List, Sequence, Tuple
 from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.parameter_estimation import solve_linear_system
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 
 @dataclass(frozen=True)
@@ -90,7 +90,6 @@ def _gram_centered(xc: Sequence[float], half_len: int) -> List[List[float]]:
     return R
 
 
-@checked()
 def design_wiener_filter(x: Sequence[float], d: Sequence[float], filter_len: int) -> WienerFilterResult:
     """Wiener causal empirico: estima d[n] desde x[n..n-L+1].
 
@@ -98,6 +97,7 @@ def design_wiener_filter(x: Sequence[float], d: Sequence[float], filter_len: int
     salida/error devueltos son sobre las muestras alineadas
     (n = L-1 .. N-1) con la media de d reanadida en la salida.
     """
+    require_finite("design_wiener_filter", locals())
     if filter_len < 1 or len(x) != len(d) or len(x) <= filter_len:
         raise SignalsError(SignalsStatus.INVALID, "filter_len >= 1 y series alineadas con N > L requeridas")
     n = len(x)
@@ -121,9 +121,9 @@ def design_wiener_filter(x: Sequence[float], d: Sequence[float], filter_len: int
     return WienerFilterResult(coeffs=w, filter_len=filter_len, mmse_empirical=mmse, output=output, error=error)
 
 
-@checked()
 def design_wiener_from_correlations(r_xx: Sequence[float], p_xd: Sequence[float], r_dd: float) -> WienerTheoryResult:
     """Solucion exacta desde r_xx[0..L-1] (autocorrelacion) y p_xd[k]=E[x[n-k]d[n]]."""
+    require_finite("design_wiener_from_correlations", locals())
     L = len(p_xd)
     if L < 1 or len(r_xx) < L:
         raise SignalsError(SignalsStatus.INVALID, "r_xx debe tener al menos L terminos")
@@ -203,9 +203,9 @@ def wiener_noise_cancellation(primary: Sequence[float], reference: Sequence[floa
     return full, res
 
 
-@checked()
 def wiener_spectral_gain(signal_psd: Sequence[float], noise_psd: Sequence[float]) -> List[float]:
     """H(F) = S_s(F) / (S_s(F) + S_n(F)) bin a bin (ganancia real en [0,1])."""
+    require_finite("wiener_spectral_gain", locals())
     if len(signal_psd) != len(noise_psd) or not signal_psd:
         raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "PSD de senal y ruido con igual longitud no nula")
     out = []
@@ -216,9 +216,9 @@ def wiener_spectral_gain(signal_psd: Sequence[float], noise_psd: Sequence[float]
     return out
 
 
-@checked()
 def wiener_denoise_spectral(x: Sequence[float], signal_psd_bins: Sequence[float], noise_psd_bins: Sequence[float]) -> List[float]:
     """Filtrado espectral de Wiener por DFT circular (orden DFT completo)."""
+    require_finite("wiener_denoise_spectral", locals())
     n = len(x)
     if n == 0 or len(signal_psd_bins) != n or len(noise_psd_bins) != n:
         raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "Las PSD deben tener la longitud de x (orden DFT)")
@@ -229,7 +229,7 @@ def wiener_denoise_spectral(x: Sequence[float], signal_psd_bins: Sequence[float]
     return [float(v.real) for v in y]
 
 
-@checked()
 def wiener_mmse_theory_from_correlations(r_xx: Sequence[float], p_xd: Sequence[float], r_dd: float) -> float:
     """Jmin = r_dd - p^T R^-1 p (via la solucion de Wiener-Hopf)."""
+    require_finite("wiener_mmse_theory_from_correlations", locals())
     return design_wiener_from_correlations(r_xx, p_xd, r_dd).mmse_theory

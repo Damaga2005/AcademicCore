@@ -188,6 +188,8 @@ def uniform_quantizer_staircase(num_bits: int, v_max: float = 1.0, mid_tread: bo
     engine levels; the first/last interval extend to ∓∞ (overload), here
     returned as ∓inf.
     """
+    if not 1 <= num_bits <= 16:
+        raise SignalsError(SignalsStatus.INVALID, f"staircase: num_bits must be in 1..16, got {num_bits!r}")
     from academic_core.domain.signals.model import Axis, SignalKind
 
     n_levels = 1 << int(num_bits)

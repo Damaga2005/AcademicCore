@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import functools
 import math
 
 from enum import Enum
@@ -60,33 +59,18 @@ def _finite(value, allow_inf: bool, depth: int = 0) -> bool:
     return True
 
 
-def checked(*, positive=(), nonempty=()):
-    """Entry guard of a public engine function: no NaN (nor infinity, except where it means something), the
-    ``positive`` arguments are > 0 and the ``nonempty`` ones have at least one element.
+def require_finite(function: str, arguments: dict, *, positive=(), nonempty=()) -> None:
+    """Entry guard of a public engine function, called as its first statement with ``locals()``: no NaN (nor
+    infinity, except where it means something), the ``positive`` arguments are > 0 and the ``nonempty`` ones
+    have at least one element.
 
     Without it a NaN travels through the arithmetic and comes out as a result, and a zero rate or an empty
     sequence ends in a bare ``ZeroDivisionError`` / ``IndexError`` (audit of 2026-12-22).
     """
-    def decorate(func):
-        code = func.__code__
-        names = code.co_varnames[: code.co_argcount + code.co_kwonlyargcount]
-
-        def check(name, value):
-            if not _finite(value, name in _INF_HAS_MEANING):
-                raise SignalsError(SignalsStatus.INVALID, f"{func.__name__}: {name} no es finito")
-            if name in positive and value is not None and not value > 0:
-                raise SignalsError(SignalsStatus.INVALID, f"{func.__name__}: {name} debe ser > 0 (recibido {value!r})")
-            if name in nonempty and value is not None and len(value) == 0:
-                raise SignalsError(SignalsStatus.EMPTY, f"{func.__name__}: {name} esta vacio")
-
-        @functools.wraps(func)
-        def wrapper(*args, **kwargs):
-            for name, value in zip(names, args):
-                check(name, value)
-            for name, value in kwargs.items():
-                check(name, value)
-            return func(*args, **kwargs)
-
-        return wrapper
-
-    return decorate
+    for name, value in arguments.items():
+        if not _finite(value, name in _INF_HAS_MEANING):
+            raise SignalsError(SignalsStatus.INVALID, f"{function}: {name} no es finito")
+        if name in positive and value is not None and not value > 0:
+            raise SignalsError(SignalsStatus.INVALID, f"{function}: {name} debe ser > 0 (recibido {value!r})")
+        if name in nonempty and value is not None and len(value) == 0:
+            raise SignalsError(SignalsStatus.EMPTY, f"{function}: {name} esta vacio")

@@ -29,7 +29,7 @@ from academic_core.domain.signals.transmission_lines import (
     calculate_insertion_loss_db,
     calculate_propagation_constant,
 )
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 # ---------------------------------------------------------------------------
 # 4. Multi-Frequency S-Parameter Sweep
@@ -95,12 +95,12 @@ class SParameterSweep:
                 best_s11 = val
         return best_f, best_s11
 
-    @checked()
     def bandwidth_below_threshold(self, threshold_db: float = -10.0) -> Tuple[float, float, float]:
         """Find frequency band (f_low, f_high, bandwidth) where S11 <= threshold_db.
 
         Default -10 dB corresponds to VSWR <= 1.92 (industry standard match).
         """
+        require_finite("bandwidth_below_threshold", locals())
         f_in: List[float] = []
         for f, m in zip(self.frequencies_hz, self.s_matrices):
             val = self._level_db(m.s11)

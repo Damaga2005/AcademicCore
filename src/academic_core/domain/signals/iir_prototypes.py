@@ -30,7 +30,7 @@ from academic_core.domain.signals.iir_design import (
     estimate_chebyshev1_order,
 )
 from academic_core.domain.signals.template import FilterTemplate, FilterType
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 
 @dataclass(frozen=True)
@@ -45,9 +45,9 @@ class AnalogPrototypeResult:
     ripple_pass_db: float
     attenuation_stop_db: float
 
-    @checked()
     def magnitude_at(self, omega: float) -> float:
         """|H(j*omega)| del prototipo normalizado."""
+        require_finite("magnitude_at", locals())
         s = complex(0.0, omega)
         num = complex(self.gain, 0.0)
         for z in self.zeros:
@@ -101,9 +101,9 @@ def _simpson_integrate(func, a: float, b: float, tol: float = 1e-12, max_depth: 
     return recurse(a, b, fa, fm, fb, whole, tol, max_depth)
 
 
-@checked()
 def elliptic_f_incomplete(phi: float, m: float) -> float:
     """F(phi | m) = integral_0^phi dtheta / sqrt(1 - m sin^2 theta)."""
+    require_finite("elliptic_f_incomplete", locals())
     if not (0.0 <= m < 1.0):
         raise SignalsError(SignalsStatus.INVALID, "m debe cumplir 0 <= m < 1")
     if phi < 0:
@@ -117,9 +117,9 @@ def elliptic_f_incomplete(phi: float, m: float) -> float:
     return _simpson_integrate(integrand, 0.0, phi)
 
 
-@checked()
 def jacobi_sncndn(u: float, m: float) -> Tuple[float, float, float]:
     """(sn(u|m), cn(u|m), dn(u|m)) para u real, por inversion de F con Newton."""
+    require_finite("jacobi_sncndn", locals())
     if not (0.0 <= m < 1.0):
         raise SignalsError(SignalsStatus.INVALID, "m debe cumplir 0 <= m < 1")
     K = elliptic_k_complete(m)
@@ -186,7 +186,6 @@ def _arc_jac_sc1(w: float, m: float) -> float:
 # Prototipos analogicos normalizados (corte en 1 rad/s)
 # ---------------------------------------------------------------------------
 
-@checked()
 def analog_iir_prototype(
     family: IIRFamily,
     order: int,
@@ -200,6 +199,7 @@ def analog_iir_prototype(
     Chebyshev II: atenuacion rs en parada, corte = primer punto a -rs dB.
     Eliptico: rizados rp/rs (requiere las funciones elipticas propias).
     """
+    require_finite("analog_iir_prototype", locals())
     if order < 1:
         raise SignalsError(SignalsStatus.INVALID, "El orden debe ser >= 1")
     N = order
@@ -491,7 +491,6 @@ def iir_magnitude_response(result: IIRDesignResult, freqs_norm: Sequence[float])
     return out
 
 
-@checked()
 def design_iir_digital(
     family: IIRFamily,
     order: int,
@@ -508,6 +507,7 @@ def design_iir_digital(
     La ganancia se normaliza en el punto de referencia de la prototipo
     (DC para LP/BS, Nyquist para HP, centro geometrico para BP).
     """
+    require_finite("design_iir_digital", locals())
     kind = kind.lower().strip()
     if kind not in ("lowpass", "highpass", "bandpass", "bandstop"):
         raise SignalsError(SignalsStatus.INVALID, f"kind desconocido: {kind!r}")

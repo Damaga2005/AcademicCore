@@ -22,7 +22,7 @@ from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.fir_design import estimate_firpm_order
 from academic_core.domain.signals.parameter_estimation import solve_linear_system as _solve_linear
 from academic_core.domain.signals.template import FilterTemplate, FilterType
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 Band = Tuple[float, float, float, float]  # (F_lo, F_hi, desired, weight)
 
@@ -264,9 +264,9 @@ def design_fir_parks_mcclellan_bands(
     )
 
 
-@checked()
 def fir_magnitude_response(b: Sequence[float], freqs_norm: Sequence[float]) -> List[float]:
     """|H(F)| = |sum_n h[n] e^{-j 2 pi F n}| para F en [0, 0.5]."""
+    require_finite("fir_magnitude_response", locals())
     out: List[float] = []
     for F in freqs_norm:
         if not (0.0 <= F <= 0.5):

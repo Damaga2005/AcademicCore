@@ -15,7 +15,7 @@ from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.conv import linear_conv_bounds
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Signal, SignalKind
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 
 @dataclass(frozen=True)
@@ -112,13 +112,13 @@ def linear_convolve_discrete(x: Signal, h: Signal) -> DiscreteConvResult:
     )
 
 
-@checked()
 def exponential_step_regimes(a: float, L: int, count: int = 50) -> Tuple[List[float], List[ConvolutionRegime]]:
     """Exact analytical formula for y[n] = (a^n * u[n]) * p_L[n].
 
     For 0 <= n < L: y[n] = (1 - a^{n+1}) / (1 - a)   [Transient]
     For n >= L:     y[n] = (a^{-(L-1)} - a) / (1 - a) * a^n [Permanent]
     """
+    require_finite("exponential_step_regimes", locals())
     if L <= 0 or count <= 0:
         raise SignalsError(SignalsStatus.INVALID, "L and count must be positive integers")
     if abs(a - 1.0) < 1e-12:
@@ -189,7 +189,6 @@ class CircularConvResult:
     aliased_samples_count: int
 
 
-@checked()
 def circular_convolve_discrete(
     x_vals: List[float | complex], h_vals: List[float | complex], N: int
 ) -> CircularConvResult:
@@ -197,6 +196,7 @@ def circular_convolve_discrete(
 
     Detects if N >= Lx + Lh - 1 for exact linear match, or if time aliasing occurs.
     """
+    require_finite("circular_convolve_discrete", locals())
     if N <= 0:
         raise SignalsError(SignalsStatus.INVALID, "N must be > 0")
     Lx = len(x_vals)
@@ -230,7 +230,6 @@ def circular_convolve_discrete(
     )
 
 
-@checked(nonempty=("pulse1", "pulse2",))
 def continuous_convolution_rect_pulses(
     t_points: Sequence[float],
     pulse1: Tuple[float, float, float],
@@ -243,6 +242,7 @@ def continuous_convolution_rect_pulses(
     trapezoidal/triangular por tramos, exacta en cada t (sin integración
     numérica). Soporte: [a1+a2, b1+b2].
     """
+    require_finite("continuous_convolution_rect_pulses", locals(), nonempty=("pulse1", "pulse2"))
     a1_amp, a1, b1 = (float(pulse1[0]), float(pulse1[1]), float(pulse1[2]))
     a2_amp, a2, b2 = (float(pulse2[0]), float(pulse2[1]), float(pulse2[2]))
     if not (a1 < b1 and a2 < b2):
@@ -256,7 +256,6 @@ def continuous_convolution_rect_pulses(
     return out
 
 
-@checked()
 def periodic_rect_autocorrelation(
     tau_points: Sequence[float],
     period: float,
@@ -269,6 +268,7 @@ def periodic_rect_autocorrelation(
     de solape circular del pulso consigo desplazado τ: triangular en
     τ∈[-width, width] (módulo T), con copias en τ±T.
     """
+    require_finite("periodic_rect_autocorrelation", locals())
     if period <= 0 or not (0.0 < width <= period):
         raise SignalsError(SignalsStatus.INVALID, "Se requiere 0 < width <= period")
     out: List[float] = []

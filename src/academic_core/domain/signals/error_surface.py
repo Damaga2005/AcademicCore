@@ -20,7 +20,7 @@ from typing import List, Sequence, Tuple
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.parameter_estimation import solve_linear_system
 from academic_core.domain.signals.stochastic_processes import symmetric_eigen_decomposition
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 
 @dataclass(frozen=True)
@@ -37,9 +37,9 @@ class ErrorSurface:
     contours: List[ErrorContour]
 
 
-@checked()
 def wiener_cost(w: Sequence[float], R: Sequence[Sequence[float]], p: Sequence[float], r_dd: float) -> float:
     """J(w) = r_dd - 2 pᵀw + wᵀRw."""
+    require_finite("wiener_cost", locals())
     n = len(w)
     if len(p) != n or len(R) != n or any(len(row) != n for row in R):
         raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "w, p y R deben tener dimensiones coherentes")
@@ -47,7 +47,6 @@ def wiener_cost(w: Sequence[float], R: Sequence[Sequence[float]], p: Sequence[fl
     return float(r_dd) - 2.0 * sum(p[i] * w[i] for i in range(n)) + quad
 
 
-@checked()
 def error_surface_contours(R: Sequence[Sequence[float]], p: Sequence[float], r_dd: float,
                            levels: Sequence[float], num_points: int = 128) -> ErrorSurface:
     """Contours J(w) = level of a 2-tap MSE surface (closed-form ellipses).
@@ -55,6 +54,7 @@ def error_surface_contours(R: Sequence[Sequence[float]], p: Sequence[float], r_d
     ``R`` must be symmetric positive definite. Levels ≤ J_min have no contour
     and are omitted (not clamped).
     """
+    require_finite("error_surface_contours", locals())
     if len(p) != 2 or len(R) != 2 or any(len(row) != 2 for row in R):
         raise SignalsError(SignalsStatus.INVALID, "La superficie de error se dibuja para 2 coeficientes")
     if abs(R[0][1] - R[1][0]) > 1e-12 * max(1.0, abs(R[0][1])):
@@ -82,12 +82,12 @@ def error_surface_contours(R: Sequence[Sequence[float]], p: Sequence[float], r_d
     return ErrorSurface(w_opt=(w_o[0], w_o[1]), j_min=j_min, eigenvalues=(vals[0], vals[1]), contours=contours)
 
 
-@checked()
 def sample_mse_statistics(x: Sequence[float], d: Sequence[float], n_taps: int):
     """(R, p, r_dd) estimated from data with the same conventions as
     ``wiener_filtering.design_wiener_filter``: means removed, aligned samples
     t = L-1 .. N-1, averages over those samples. Hence the surface minimum is
     that filter's coefficients and J(w_o) its empirical MMSE."""
+    require_finite("sample_mse_statistics", locals())
     if n_taps < 1 or len(x) != len(d) or len(x) <= n_taps:
         raise SignalsError(SignalsStatus.INVALID, "n_taps >= 1 y series alineadas con N > L requeridas")
     n = len(x)

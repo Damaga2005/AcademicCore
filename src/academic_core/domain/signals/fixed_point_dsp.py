@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 ROUNDING_MODES = ("nearest_even", "nearest_away", "truncation", "floor")
 OVERFLOW_MODES = ("saturate", "wrap")
@@ -332,7 +332,6 @@ class DspCostReport:
     fits_clock: bool
 
 
-@checked()
 def estimate_dsp_cost(
     kind: str,
     order_or_sections: int,
@@ -349,6 +348,7 @@ def estimate_dsp_cost(
     memoria 9*S (5 coef + 4 estados), latencia 0 algoritmica + pipeline.
     ``fits_clock``: MACs requeridas <= frecuencia de reloj (1 MAC/ciclo).
     """
+    require_finite("estimate_dsp_cost", locals())
     if sample_rate_hz <= 0 or clock_hz <= 0 or order_or_sections < 1 or word_bits < 2:
         raise SignalsError(SignalsStatus.INVALID, "Parametros de coste invalidos")
     k = kind.lower().strip()

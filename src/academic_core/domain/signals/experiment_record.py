@@ -169,6 +169,8 @@ def make_acquisition(
         raise SignalsError(SignalsStatus.INVALID, "sample_rate_hz must be > 0")
     step = None
     if quantization_bits is not None:
+        if not 1 <= int(quantization_bits) <= 64:
+            raise SignalsError(SignalsStatus.INVALID, f"quantization_bits must be in 1..64, got {quantization_bits!r}")
         if full_scale is None:
             raise SignalsError(SignalsStatus.INVALID, "quantized data need full_scale")
         step = 2.0 * float(full_scale) / (2 ** int(quantization_bits))
@@ -342,7 +344,10 @@ class ExperimentRecord:
 
     @staticmethod
     def from_json(text: str) -> "ExperimentRecord":
-        body = json.loads(text)
+        try:
+            body = json.loads(text)
+        except json.JSONDecodeError as exc:
+            raise SignalsError(SignalsStatus.INVALID, f"record is not JSON: {exc}") from exc
         if body.get("schema") != RECORD_SCHEMA:
             raise SignalsError(SignalsStatus.INVALID, f"unknown record schema {body.get('schema')!r}")
         return ExperimentRecord(

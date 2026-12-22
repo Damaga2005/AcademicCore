@@ -18,12 +18,12 @@ from academic_core.domain.signals.conv import f_to_F
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.library import sinc_t
 from academic_core.domain.signals.model import Signal, SignalKind
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 
-@checked()
 def modulate_am(signal: Signal, f0_hz: float) -> Signal:
     """Modulate signal with cosine carrier cos(2*pi*f0*t) or cos(2*pi*F0*n)."""
+    require_finite("modulate_am", locals())
     if signal.kind == SignalKind.DIGITAL:
         fm = signal.fm
         if fm is None:
@@ -59,13 +59,13 @@ def modulate_am(signal: Signal, f0_hz: float) -> Signal:
         )
 
 
-@checked()
 def demodulate_am(
     modulated: Signal,
     f0_hz: float,
     bandwidth_hz: float,
 ) -> Signal:
     """Coherent demodulation: multiply by 2*cos(2*pi*f0*t) and ideal low-pass filter."""
+    require_finite("demodulate_am", locals())
     if bandwidth_hz <= 0:
         raise SignalsError(SignalsStatus.INVALID, "bandwidth_hz must be > 0 for demodulation")
 
@@ -109,7 +109,6 @@ class FDMReport:
     overlaps: List[Tuple[str, str, str]]  # (ch1, ch2, reason)
 
 
-@checked()
 def fdm_occupied_band(carrier_hz: float, bandwidth_hz: float) -> Tuple[float, float]:
     """Occupied band of one FDM channel (single source of truth).
 
@@ -118,6 +117,7 @@ def fdm_occupied_band(carrier_hz: float, bandwidth_hz: float) -> Tuple[float, fl
     (``f_c = 0``) occupies ``[0, B]``. Used by
     :func:`check_fdm_spectral_overlap` and by the FDM renderers.
     """
+    require_finite("fdm_occupied_band", locals())
     if carrier_hz == 0.0:
         return 0.0, bandwidth_hz
     return carrier_hz - bandwidth_hz, carrier_hz + bandwidth_hz
@@ -192,7 +192,6 @@ def allocate_fdm_carriers(first_carrier_hz: float, count: int, bandwidth_hz: flo
     return [f1 + i * d for i in range(int(count))]
 
 
-@checked()
 def fdm_dsb_sampling_check(channels: List[FDMChannel], fm_hz: float, tol_hz: float = 1e-6) -> FDMReport:
     """Like :func:`check_fdm_spectral_overlap`, but a DSB channel whose carrier sits
     exactly at fm/2 may cross Nyquist: its upper sideband folds onto its own lower
@@ -203,6 +202,7 @@ def fdm_dsb_sampling_check(channels: List[FDMChannel], fm_hz: float, tol_hz: flo
     statements (fm >= 2 * highest carrier); the plain checker is the conservative
     whole-band rule.
     """
+    require_finite("fdm_dsb_sampling_check", locals())
     base = check_fdm_spectral_overlap(channels, fm_hz)
     nyq = fm_hz / 2.0
     selffold = {c.name for c in channels if c.carrier_hz > 0.0 and abs(c.carrier_hz - nyq) <= tol_hz}
@@ -248,7 +248,6 @@ def pack_fdm_channels(bandwidths_hz: Sequence[float], names: Optional[Sequence[s
     return out
 
 
-@checked()
 def check_fdm_spectral_overlap(
     channels: List[FDMChannel], fm_hz: float
 ) -> FDMReport:
@@ -258,6 +257,7 @@ def check_fdm_spectral_overlap(
     Each channel occupies [f_c - B, f_c + B].
     Requires 4*(B1 + B2) <= fm, 2*(B2 + B3) <= fm, etc.
     """
+    require_finite("check_fdm_spectral_overlap", locals())
     if fm_hz <= 0:
         raise SignalsError(SignalsStatus.INVALID, "fm must be > 0")
 
@@ -309,13 +309,13 @@ class TdmReport:
     aggregate_rate_hz: float
 
 
-@checked()
 def tdm_multiplex(channels: List[Sequence[float]], channel_rate_hz: float) -> Tuple[List[float], TdmReport]:
     """Multiplexa canales en tiempo: round-robin muestra a muestra por frame.
 
     Todos los canales deben tener igual numero de muestras. La tasa de
     ranura (slot) es n_canales * tasa_por_canal.
     """
+    require_finite("tdm_multiplex", locals())
     if not channels or any(len(ch) == 0 for ch in channels):
         raise SignalsError(SignalsStatus.EMPTY, "Se necesita al menos un canal con muestras")
     lengths = {len(ch) for ch in channels}
@@ -339,9 +339,9 @@ def tdm_multiplex(channels: List[Sequence[float]], channel_rate_hz: float) -> Tu
     return mux, report
 
 
-@checked()
 def tdm_demultiplex(mux: Sequence[float], n_channels: int, samples_per_channel: int) -> List[List[float]]:
     """Inversa de ``tdm_multiplex`` (round-robin por ranura)."""
+    require_finite("tdm_demultiplex", locals())
     if n_channels < 1 or samples_per_channel < 1:
         raise SignalsError(SignalsStatus.INVALID, "n_channels y samples_per_channel >= 1 requeridos")
     if len(mux) != n_channels * samples_per_channel:

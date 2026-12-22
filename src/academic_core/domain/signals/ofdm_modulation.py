@@ -19,7 +19,7 @@ from typing import List, Optional, Sequence, Tuple
 
 from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 
 def _ifft_ortho(x: Sequence[complex]) -> List[complex]:
@@ -102,9 +102,9 @@ def papr_db(samples: Sequence[complex]) -> float:
     return 10.0 * math.log10(max(vals) / mean_pow)
 
 
-@checked()
 def ofdm_clip(samples: Sequence[complex], clip_ratio: float) -> Tuple[List[complex], List[complex]]:
     """Recorte duro a clip_ratio * RMS (devuelve (recortada, error))."""
+    require_finite("ofdm_clip", locals())
     if clip_ratio <= 0:
         raise SignalsError(SignalsStatus.INVALID, "clip_ratio debe ser > 0")
     x = [complex(v) for v in samples]
@@ -142,21 +142,21 @@ def estimate_ofdm_cfo_cp(samples: Sequence[complex], n_sub: int, cp_len: int, n_
     return -cmath.phase(acc) / (2.0 * math.pi * n_sub)
 
 
-@checked()
 def apply_cfo(samples: Sequence[complex], cfo_norm: float) -> List[complex]:
     """Aplica rampa de fase e^{j2pi F n} (F en ciclos/muestra)."""
+    require_finite("apply_cfo", locals())
     return [complex(v) * cmath.exp(complex(0.0, 2.0 * math.pi * cfo_norm * n)) for n, v in enumerate(samples)]
 
 
-@checked()
 def correct_cfo(samples: Sequence[complex], cfo_norm: float) -> List[complex]:
     """Elimina la rampa de fase estimada."""
+    require_finite("correct_cfo", locals())
     return apply_cfo(samples, -cfo_norm)
 
 
-@checked(nonempty=("received_symbol",))
 def estimate_channel_ls_pilots(received_symbol: Sequence[complex], pilot_positions: Sequence[int], pilot_values: Sequence[complex]) -> List[complex]:
     """LS en pilotos + interpolacion lineal compleja sobre las subportadoras."""
+    require_finite("estimate_channel_ls_pilots", locals(), nonempty=("received_symbol",))
     n = len(received_symbol)
     if len(pilot_positions) != len(pilot_values) or not pilot_positions:
         raise SignalsError(SignalsStatus.INVALID, "Pilotos invalidos")
@@ -184,9 +184,9 @@ def estimate_channel_ls_pilots(received_symbol: Sequence[complex], pilot_positio
     return H
 
 
-@checked()
 def equalize_symbol(received: Sequence[complex], channel_est: Sequence[complex], noise_var_per_subcarrier: float = 0.0, method: str = "mmse") -> List[complex]:
     """Ecualiza por subportadora: ZF (Y/H) o MMSE (conj(H)Y/(|H|^2+sigma2))."""
+    require_finite("equalize_symbol", locals())
     if len(received) != len(channel_est):
         raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "Recepcion y canal con igual longitud requeridas")
     out: List[complex] = []
@@ -256,7 +256,6 @@ class OfdmBerResult:
     cfo_estimate: Optional[float] = None
 
 
-@checked()
 def simulate_ofdm_ber(
     kind: str = "qpsk",
     n_sub: int = 64,
@@ -286,6 +285,7 @@ def simulate_ofdm_ber(
     'noiseless' (el comportamiento anterior) estima antes de sumar el ruido, una
     idealización que corrige el CFO exactamente. El ruido es la misma secuencia en ambos.
     """
+    require_finite("simulate_ofdm_ber", locals())
     if cfo_estimation not in ("noiseless", "noisy"):
         raise SignalsError(SignalsStatus.INVALID, "cfo_estimation debe ser 'noiseless' o 'noisy'")
     if cfo_norm != 0.0 and (not math.isfinite(cfo_norm) or abs(cfo_norm) >= 1.0 / (2.0 * n_sub)):

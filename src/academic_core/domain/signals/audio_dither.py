@@ -8,7 +8,7 @@ from typing import List, Optional, Sequence
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.errors import require_member
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 # ---------------------------------------------------------------------------
 # 4. Psychoacoustic Quantizer & Dithering Engine
@@ -40,7 +40,6 @@ class AudioDitherQuantizer:
     """Simulates word-length reduction with RPDF, TPDF, and 1st-order Noise Shaping (error feedback 1 - z^-1)."""
 
     @staticmethod
-    @checked()
     def quantize(
         samples: Sequence[float],
         bits: int = 8,
@@ -52,6 +51,7 @@ class AudioDitherQuantizer:
         ``bits`` fuera de 1..16 o no entero se rechaza (antes se recortaba en silencio a
         [1, 16]; corregido el 2026-12-20, auditoría de bordes SIG-GAP-04).
         """
+        require_finite("quantize", locals())
         require_member(dither_kind, DitherKind, "dither_kind")
         if isinstance(bits, bool) or not isinstance(bits, int) or not 1 <= bits <= 16:
             raise SignalsError(SignalsStatus.INVALID, f"bits debe ser un entero en [1, 16] (recibido {bits!r})")

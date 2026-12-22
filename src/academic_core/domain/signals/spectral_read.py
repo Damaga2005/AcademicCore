@@ -22,7 +22,7 @@ from academic_core.domain.signals.conv import F_to_f
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.windows import WindowKind
 from academic_core.domain.signals.errors import require_member
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 
 @dataclass(frozen=True)
@@ -51,7 +51,6 @@ class InverseReadingResult:
     delta_k: Optional[int] = None
 
 
-@checked()
 def solve_inverse_spectrum(
     N: int,
     peaks: List[Tuple[int, float]],  # (k, magnitude)
@@ -75,6 +74,7 @@ def solve_inverse_spectrum(
     statements that write "L = 2 L1 - 1" define it). The coherent gain is
     ``M`` in both conventions.
     """
+    require_finite("solve_inverse_spectrum", locals())
     if window_hint is not None:
         require_member(window_hint, WindowKind, "window_hint")
     if triangular_length_offset not in (1, -1):
@@ -265,9 +265,9 @@ class EchoInferenceResult:
     mag_ratio: float
 
 
-@checked()
 def infer_echo_parameters(N: int, delta_k: float, mag_max: float, mag_min: float) -> EchoInferenceResult:
     """Infiere (a, L) del eco desde Δk entre picos y ratio max/min."""
+    require_finite("infer_echo_parameters", locals())
     if N <= 0 or delta_k <= 0 or mag_max <= 0 or mag_min <= 0 or mag_max < mag_min:
         raise SignalsError(SignalsStatus.INVALID, "Lecturas DFT invalidas para inferir el eco")
     ratio = mag_max / mag_min

@@ -14,7 +14,7 @@ from typing import List, Optional
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 
 class WindowKind(str, Enum):
@@ -69,7 +69,6 @@ def bessel_i0(x: float, terms: int = 1000) -> float:
     raise SignalsError(SignalsStatus.NUMERICAL_ERROR, f"bessel_i0({x!r}) did not converge in {terms} terms")
 
 
-@checked()
 def get_window_samples(
     kind: WindowKind,
     L: int,
@@ -81,6 +80,7 @@ def get_window_samples(
     If symmetric=True: centered symmetrically around origin n in [-M, M] if L odd (M = (L-1)/2).
     If causal: index n in 0..L-1.
     """
+    require_finite("get_window_samples", locals())
     if L <= 0:
         raise SignalsError(SignalsStatus.INVALID, "Window length L must be positive")
     if L == 1:
@@ -162,7 +162,6 @@ def make_window_signal(
     )
 
 
-@checked()
 def analyze_window(
     kind: WindowKind,
     L: int,
@@ -170,6 +169,7 @@ def analyze_window(
     beta: float = 5.0,
 ) -> WindowSpec:
     """Calculate exact analytical and numerical properties of the window."""
+    require_finite("analyze_window", locals())
     vals = get_window_samples(kind=kind, L=L, symmetric=symmetric, beta=beta)
     sum_w = sum(vals)
     sum_w2 = sum(v ** 2 for v in vals)

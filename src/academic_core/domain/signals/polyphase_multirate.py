@@ -20,7 +20,7 @@ from typing import List, Sequence
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 
 @dataclass(frozen=True)
@@ -35,9 +35,9 @@ class MultirateCharacterizationReport:
     description: str
 
 
-@checked()
 def polyphase_decomposition(h: Sequence[float], factor: int) -> List[List[float]]:
     """Ramas E_r con h[r + k*factor] = E_r[k], r = 0..factor-1."""
+    require_finite("polyphase_decomposition", locals())
     if factor <= 0:
         raise SignalsError(SignalsStatus.INVALID, "El factor debe ser >= 1")
     if not h:
@@ -63,13 +63,13 @@ def _at(seq: Sequence[float], idx: int) -> float:
     return seq[idx] if 0 <= idx < len(seq) else 0.0
 
 
-@checked()
 def downsample_polyphase(values: Sequence[float], h: Sequence[float], factor_M: int, phase: int = 0) -> List[float]:
     """Diezmado por ramas nobles: y[m] = sum_r (E_r * x_r)[m].
 
     Equivalente al camino directo: filtrar con h (completo) y quedarse
     con las muestras n = phase (mod M), n >= phase.
     """
+    require_finite("downsample_polyphase", locals())
     if factor_M <= 0:
         raise SignalsError(SignalsStatus.INVALID, "factor_M debe ser >= 1")
     if not (0 <= phase < factor_M):
@@ -96,13 +96,13 @@ def downsample_polyphase(values: Sequence[float], h: Sequence[float], factor_M: 
     return out
 
 
-@checked()
 def upsample_polyphase(values: Sequence[float], h: Sequence[float], factor_L: int) -> List[float]:
     """Interpolacion por ramas: la subsecuencia s de salida es E_s filtrando x.
 
     y[m*L + s] = sum_k E_s[k] * x[m-k], con E_s[k] = h[s + k*L].
     Equivalente a insertar ceros y filtrar con h (salida completa, con cola).
     """
+    require_finite("upsample_polyphase", locals())
     if factor_L <= 0:
         raise SignalsError(SignalsStatus.INVALID, "factor_L debe ser >= 1")
     if not h:
@@ -124,7 +124,6 @@ def upsample_polyphase(values: Sequence[float], h: Sequence[float], factor_L: in
     return result
 
 
-@checked()
 def resample_polyphase(values: Sequence[float], h: Sequence[float], up_factor_L: int, down_factor_M: int, phase: int = 0) -> List[float]:
     """Remuestreo racional polifasico combinado (identidades nobles).
 
@@ -133,6 +132,7 @@ def resample_polyphase(values: Sequence[float], h: Sequence[float], up_factor_L:
     interpolar(L) -> filtrar -> diezmar(M, phase) sin emitir las
     muestras intermedias que se descartan.
     """
+    require_finite("resample_polyphase", locals())
     if up_factor_L <= 0 or down_factor_M <= 0:
         raise SignalsError(SignalsStatus.INVALID, "Los factores L y M deben ser >= 1")
     if not (0 <= phase < down_factor_M):
@@ -176,7 +176,6 @@ def _dft_mag_at(values: Sequence[float], freq_norm: float) -> float:
     return math.hypot(re, im)
 
 
-@checked()
 def characterize_multirate(
     operation: str,
     factor: int,
@@ -193,6 +192,7 @@ def characterize_multirate(
     entrada por debajo del nuevo Nyquist; para interpolacion compara la
     magnitud espectral en la frecuencia imagen del tono.
     """
+    require_finite("characterize_multirate", locals())
     if len(direct_output) != len(polyphase_output):
         raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "Directo y polifasico con longitudes distintas")
     diff = max([abs(a - b) for a, b in zip(direct_output, polyphase_output)], default=0.0)
@@ -227,9 +227,9 @@ def characterize_multirate(
     )
 
 
-@checked()
 def downsample_polyphase_signal(signal: Signal, h: Sequence[float], factor_M: int, phase: int = 0) -> Signal:
     """Diezmado polifasico sobre un ``Signal`` (conserva el instante inicial)."""
+    require_finite("downsample_polyphase_signal", locals())
     vals = [float(v) for v in signal.values]
     out = downsample_polyphase(vals, h, factor_M, phase=phase)
     # Recorte a las posiciones cuya entrada existe (sin cola del filtro mas
@@ -246,9 +246,9 @@ def downsample_polyphase_signal(signal: Signal, h: Sequence[float], factor_M: in
     )
 
 
-@checked()
 def upsample_polyphase_signal(signal: Signal, h: Sequence[float], factor_L: int) -> Signal:
     """Interpolacion polifasica sobre un ``Signal`` (sin cola extra al final)."""
+    require_finite("upsample_polyphase_signal", locals())
     vals = [float(v) for v in signal.values]
     out = upsample_polyphase(vals, h, factor_L)
     keep = out[: len(vals) * factor_L]

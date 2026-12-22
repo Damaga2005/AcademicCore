@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import List, Sequence
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 
 @dataclass(frozen=True)
@@ -25,7 +25,6 @@ class DensityHistogram:
     n_nonfinite: int
 
 
-@checked()
 def histogram_density(values: Sequence[float], n_bins: int, lo: float, hi: float) -> DensityHistogram:
     """Equal-width density histogram on [lo, hi] (last bin closed)."""
     if n_bins < 1 or not (math.isfinite(lo) and math.isfinite(hi)) or hi <= lo:
@@ -49,8 +48,8 @@ def histogram_density(values: Sequence[float], n_bins: int, lo: float, hi: float
                             n_in=n_in, n_out_of_range=n_out, n_nonfinite=n_nf)
 
 
-@checked()
 def gaussian_pdf(x: float, mean: float, variance: float) -> float:
+    require_finite("gaussian_pdf", locals())
     if variance <= 0:
         raise SignalsError(SignalsStatus.INVALID, "varianza > 0")
     return math.exp(-((x - mean) ** 2) / (2.0 * variance)) / math.sqrt(2.0 * math.pi * variance)

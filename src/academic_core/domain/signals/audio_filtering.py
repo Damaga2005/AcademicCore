@@ -5,7 +5,7 @@ from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 import math
 from typing import List, Sequence
 from academic_core.domain.signals.biquad_sos import BiquadCascade, BiquadSection
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 def _check_biquad(fc: float, sample_rate: float, q: float) -> None:
     """Domain of the RBJ designs.  Until 2026-12-22 Q below 0.1 was raised to 0.1 without saying so and a
@@ -95,7 +95,6 @@ class AudioFilterEngine:
         return BiquadSection(b0=b0 / a0, b1=b1 / a0, b2=b2 / a0, a1=a1 / a0, a2=a2 / a0)
 
     @classmethod
-    @checked()
     def filter_audio(
         cls,
         samples: Sequence[float],
@@ -105,6 +104,7 @@ class AudioFilterEngine:
         q: float = 0.7071,
     ) -> List[float]:
         """Apply selected filter kind to audio samples using Transposed Direct Form II."""
+        require_finite("filter_audio", locals())
         kind = filter_kind.lower()
         if kind == "highpass":
             sec = cls.design_highpass_biquad(fc, sample_rate, q)

@@ -22,7 +22,7 @@ from typing import List, Optional, Sequence, Tuple
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.gaussian_q import q_func
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 _NORM = statistics.NormalDist()
 
@@ -108,7 +108,6 @@ def _optimal_log_ratio(prior1: float, cost_false_alarm: float = 1.0, cost_miss: 
     return math.log(((1.0 - prior1) * cost_false_alarm) / (prior1 * cost_miss))
 
 
-@checked()
 def binary_known_signal_detector(
     x: Sequence[float],
     s0: Sequence[float],
@@ -124,6 +123,7 @@ def binary_known_signal_detector(
     Bajo H0, z ~ N(-d^2, 4 sigma^2 d^2); bajo H1, z ~ N(+d^2, 4 sigma^2 d^2),
     con d^2 = ||s1-s0||^2.
     """
+    require_finite("binary_known_signal_detector", locals())
     xv, s0v, s1v = _validate_pair(x, s0, s1, sigma)
     gamma = _optimal_log_ratio(prior1, cost_false_alarm, cost_miss)
     d2 = _dist2(s1v, s0v)
@@ -252,9 +252,9 @@ def _mary_scores(x: Sequence[float], signals: Sequence[Sequence[float]], sigma: 
     return scores
 
 
-@checked()
 def mary_detector(x: Sequence[float], signals: Sequence[Sequence[float]], sigma: float, priors: Optional[Sequence[float]] = None) -> MaryDetectionResult:
     """Detector M-ario MAP: argmax_i [ln P_i - ||x-s_i||^2 / (2 sigma^2)]."""
+    require_finite("mary_detector", locals())
     if sigma <= 0:
         raise SignalsError(SignalsStatus.INVALID, "sigma debe ser > 0")
     if not signals:
@@ -269,9 +269,9 @@ def mary_detector(x: Sequence[float], signals: Sequence[Sequence[float]], sigma:
     return MaryDetectionResult(decision_index=best, scores=scores, priors=pr, sigma=sigma)
 
 
-@checked()
 def union_bound_error_mary(signals: Sequence[Sequence[float]], sigma: float, priors: Optional[Sequence[float]] = None) -> List[float]:
     """Cota de la union: P(error|H_i) <= sum_{j!=i} Q(d_ij / (2 sigma))."""
+    require_finite("union_bound_error_mary", locals())
     if sigma <= 0:
         raise SignalsError(SignalsStatus.INVALID, "sigma debe ser > 0")
     m = len(signals)
@@ -285,7 +285,6 @@ def union_bound_error_mary(signals: Sequence[Sequence[float]], sigma: float, pri
     return out
 
 
-@checked()
 def simulate_detection_mc(
     signals: Sequence[Sequence[float]],
     sigma: float,
@@ -294,6 +293,7 @@ def simulate_detection_mc(
     priors: Optional[Sequence[float]] = None,
 ) -> MonteCarloDetectionReport:
     """Monte Carlo sembrado del detector MAP M-ario (incluye el binario)."""
+    require_finite("simulate_detection_mc", locals())
     if sigma <= 0 or n_trials_per_hypothesis <= 0:
         raise SignalsError(SignalsStatus.INVALID, "sigma > 0 y n_trials >= 1 requeridos")
     if not signals:
@@ -419,9 +419,9 @@ def _gamma_q(a: float, x: float) -> float:
     return max(0.0, min(1.0, math.exp(-x + a * math.log(x) - gln) * h))
 
 
-@checked()
 def chi2_survival(x: float, dof: float) -> float:
     """P(Chi2_dof > x) = Q(dof/2, x/2)."""
+    require_finite("chi2_survival", locals())
     if dof <= 0:
         raise SignalsError(SignalsStatus.INVALID, "dof debe ser > 0")
     return _gamma_q(dof / 2.0, max(0.0, x) / 2.0)
@@ -454,13 +454,13 @@ class EnergyDetectorReport:
     n_samples: int
 
 
-@checked()
 def energy_detector_performance(signal_energy: float, sigma: float, n_samples: int, threshold_energy: Optional[float] = None, target_pfa: Optional[float] = None) -> EnergyDetectorReport:
     """Detector de energia: T = ||x||^2; H0 chi2 central, H1 no central.
 
     Exactamente uno entre ``threshold_energy`` y ``target_pfa``.
     lambda = E_s/sigma^2; bajo H0, T/sigma^2 ~ Chi2_N; bajo H1, ~ Chi2_N(lambda).
     """
+    require_finite("energy_detector_performance", locals())
     if sigma <= 0 or n_samples <= 0 or signal_energy < 0:
         raise SignalsError(SignalsStatus.INVALID, "sigma > 0, n_samples >= 1 y E_s >= 0 requeridos")
     if (threshold_energy is None) == (target_pfa is None):

@@ -13,7 +13,7 @@ from typing import List, Optional
 from academic_core.domain.signals.conv import sinc
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 
 
 # ---------------------------------------------------------------------------
@@ -67,7 +67,6 @@ def unit_step_t(
     )
 
 
-@checked()
 def rect_pulse_t(
     A: float = 1.0,
     t0: float = 0.0,
@@ -80,6 +79,7 @@ def rect_pulse_t(
 
     Support is [t0 - T/2, t0 + T/2].
     """
+    require_finite("rect_pulse_t", locals())
     if T <= 0 or dt <= 0:
         raise SignalsError(SignalsStatus.INVALID, "Pulse width T and step dt must be > 0")
     start = t0 - T if t_start is None else t_start
@@ -139,7 +139,6 @@ def tri_pulse_t(
     )
 
 
-@checked()
 def sinc_t(
     A: float = 1.0,
     t0: float = 0.0,
@@ -149,6 +148,7 @@ def sinc_t(
     t_end: float = 5.0,
 ) -> Signal:
     """Continuous normalized sinc pulse: A * sinc((t - t0)/T) = A * sin(pi*x)/(pi*x)."""
+    require_finite("sinc_t", locals())
     if T <= 0 or dt <= 0:
         raise SignalsError(SignalsStatus.INVALID, "T and dt must be > 0")
     count = int(round((t_end - t_start) / dt)) + 1
@@ -163,7 +163,6 @@ def sinc_t(
     )
 
 
-@checked()
 def exponential_t(
     A: float = 1.0,
     tau: float = 1.0,
@@ -175,6 +174,7 @@ def exponential_t(
     t_end: float = 5.0,
 ) -> Signal:
     """Continuous exponential: A*e^{-(t-t0)/tau}u(t-t0) or bilateral A*e^{-|t-t0|/tau}."""
+    require_finite("exponential_t", locals())
     if tau <= 0 or dt <= 0:
         raise SignalsError(SignalsStatus.INVALID, "tau and dt must be > 0")
     count = int(round((t_end - t_start) / dt)) + 1
@@ -202,7 +202,6 @@ def exponential_t(
     )
 
 
-@checked()
 def cosine_t(
     A: float = 1.0,
     f: float = 100.0,
@@ -212,6 +211,7 @@ def cosine_t(
     t_start: float = 0.0,
 ) -> Signal:
     """Continuous cosine: A * cos(2*pi*f*t + phase)."""
+    require_finite("cosine_t", locals())
     if dt <= 0 or duration <= 0:
         raise SignalsError(SignalsStatus.INVALID, "dt and duration must be > 0")
     count = int(round(duration / dt))
@@ -227,7 +227,6 @@ def cosine_t(
     )
 
 
-@checked()
 def square_wave_t(
     A: float = 1.0,
     T0: float = 1.0,
@@ -242,6 +241,7 @@ def square_wave_t(
     Samples falling exactly on a transition take the midpoint value (as the
     Fourier series converges there). ``duration`` defaults to one period.
     """
+    require_finite("square_wave_t", locals())
     if T0 <= 0 or dt <= 0:
         raise SignalsError(SignalsStatus.INVALID, "T0 and dt must be > 0")
     if not (0.0 < duty < 1.0):
@@ -274,7 +274,6 @@ def square_wave_t(
     )
 
 
-@checked()
 def triangle_wave_t(
     A: float = 1.0,
     T0: float = 1.0,
@@ -288,6 +287,7 @@ def triangle_wave_t(
     (i.e. A*[Lambda(t/(T0/4)) - Lambda((t-T0/2)/(T0/4))] repeated, shifted to fill
     the period).  ``duration`` defaults to one period.
     """
+    require_finite("triangle_wave_t", locals())
     if T0 <= 0 or dt <= 0:
         raise SignalsError(SignalsStatus.INVALID, "T0 and dt must be > 0")
     dur = T0 if duration is None else duration
@@ -311,7 +311,6 @@ def triangle_wave_t(
     )
 
 
-@checked()
 def modulated_rect_t(
     T: float,
     f: float,
@@ -319,6 +318,7 @@ def modulated_rect_t(
     A: float = 1.0,
 ) -> Signal:
     """h(t) = A * Pi(t/T) * cos(2 pi f t) on [-T, T] (pulse plus margin), one axis."""
+    require_finite("modulated_rect_t", locals())
     if T <= 0 or dt <= 0:
         raise SignalsError(SignalsStatus.INVALID, "T and dt must be > 0")
     rect = rect_pulse_t(A=A, t0=0.0, T=T, dt=dt)
@@ -426,7 +426,6 @@ def tooth_n(L: int, n0: int = 0, padding_left: int = 0, padding_right: int = 0) 
     )
 
 
-@checked()
 def exponential_n(
     a: float = 0.9,
     n0: int = 0,
@@ -435,6 +434,7 @@ def exponential_n(
     bilateral: bool = False,
 ) -> Signal:
     """Discrete exponential: a^{n - n0} * u[n - n0] or bilateral a^{|n - n0|}."""
+    require_finite("exponential_n", locals())
     if count <= 0:
         raise SignalsError(SignalsStatus.INVALID, "Count must be > 0")
     axis = Axis(origin=float(start), step=1.0, count=count, unit="samples")
@@ -456,7 +456,6 @@ def exponential_n(
     )
 
 
-@checked()
 def cosine_n(
     A: float = 1.0,
     F: float = 0.1,
@@ -466,6 +465,7 @@ def cosine_n(
     fm: Optional[float] = None,
 ) -> Signal:
     """Discrete cosine: A * cos(2*pi*F*(n - n0) + phase)."""
+    require_finite("cosine_n", locals())
     if count <= 0:
         raise SignalsError(SignalsStatus.INVALID, "Count must be > 0")
     axis = Axis(origin=float(n0), step=1.0, count=count, unit="samples")

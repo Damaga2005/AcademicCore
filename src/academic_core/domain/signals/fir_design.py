@@ -20,7 +20,7 @@ from academic_core.domain.signals.conv import sinc
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.template import FilterTemplate, FilterType, require_single_band
 from academic_core.domain.signals.windows import WindowKind, get_window_samples
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 from academic_core.domain.signals.errors import require_member
 
 
@@ -55,7 +55,6 @@ class FIRLinearPhaseReport:
     description: str
 
 
-@checked()
 def classify_fir_linear_phase(h: Sequence[float], tol: float = 1e-5) -> FIRLinearPhaseReport:
     """Classify FIR filter linear phase type (I, II, III, IV) and determine filter suitabilities.
 
@@ -64,6 +63,7 @@ def classify_fir_linear_phase(h: Sequence[float], tol: float = 1e-5) -> FIRLinea
     - Type III: Antisymmetric, Odd L. Forced zeros at z = 1 (0) and z = -1 (pi). Only Bandpass / Differentiator.
     - Type IV: Antisymmetric, Even L. Forced zero at z = 1 (0). Never Lowpass or Bandstop.
     """
+    require_finite("classify_fir_linear_phase", locals())
     L = len(h)
     if L == 0:
         raise SignalsError(SignalsStatus.EMPTY, "FIR impulse response cannot be empty")
@@ -201,7 +201,6 @@ def estimate_firpm_order(template: FilterTemplate) -> Tuple[int, int]:
     return M, L
 
 
-@checked()
 def design_fir_window(
     cutoff_F: float | Tuple[float, float] | FilterTemplate,
     L: Optional[int | WindowKind] = None,
@@ -219,6 +218,7 @@ def design_fir_window(
     BANDPASS and BANDSTOP need the two cut-offs (F1, F2) and are not designed from a template: until
     2026-12-22 they returned the low-pass taps labelled with the requested type.
     """
+    require_finite("design_fir_window", locals())
     require_member(filter_type, FilterType, "filter_type")
     band = (FilterType.BANDPASS, FilterType.BANDSTOP)
     if isinstance(cutoff_F, FilterTemplate):
@@ -283,7 +283,6 @@ def design_fir_window(
     )
 
 
-@checked()
 def design_fir_frequency_sampling(
     cutoff_F: float,
     N: int,
@@ -293,6 +292,7 @@ def design_fir_frequency_sampling(
 
     Samples ideal H(F) at k/N with linear phase e^{-j*pi*(N-1)*k / N} and takes IDFT.
     """
+    require_finite("design_fir_frequency_sampling", locals())
     if N <= 0:
         raise SignalsError(SignalsStatus.INVALID, "N must be positive")
     if filter_type not in (FilterType.LOWPASS, FilterType.HIGHPASS):

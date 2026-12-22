@@ -14,7 +14,7 @@ from enum import Enum
 from typing import Optional
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_finite
 from academic_core.domain.signals.errors import require_member
 
 
@@ -46,7 +46,6 @@ class FilterTemplate:
         return abs(self.Fa - self.Fp)
 
     @classmethod
-    @checked()
     def from_hz(
         cls,
         filter_type: FilterType,
@@ -57,6 +56,7 @@ class FilterTemplate:
         alpha_a_db: float,
     ) -> FilterTemplate:
         """Template from edges in Hz and the sampling frequency: Fp=fp/fm, Fa=fa/fm."""
+        require_finite("from_hz", locals())
         require_member(filter_type, FilterType, "filter_type")
         vals = [float(v) for v in (fp_hz, fa_hz, fm_hz)]
         if not all(math.isfinite(v) for v in vals) or vals[2] <= 0.0:
@@ -65,7 +65,6 @@ class FilterTemplate:
                            alpha_p_db=alpha_p_db, alpha_a_db=alpha_a_db, fm_hz=vals[2])
 
     @classmethod
-    @checked()
     def from_db(
         cls,
         filter_type: FilterType,
@@ -76,6 +75,7 @@ class FilterTemplate:
         fm_hz: Optional[float] = None,
     ) -> FilterTemplate:
         """Create FilterTemplate from dB specifications (alpha_p, alpha_a)."""
+        require_finite("from_db", locals())
         require_member(filter_type, FilterType, "filter_type")
         if alpha_p_db <= 0 or alpha_a_db <= 0:
             raise SignalsError(SignalsStatus.INVALID, "alpha_p and alpha_a in dB must be > 0")
@@ -106,7 +106,6 @@ class FilterTemplate:
         )
 
     @classmethod
-    @checked()
     def from_tolerances(
         cls,
         filter_type: FilterType,
@@ -117,6 +116,7 @@ class FilterTemplate:
         fm_hz: Optional[float] = None,
     ) -> FilterTemplate:
         """Create FilterTemplate from linear tolerances (delta_p, delta_a)."""
+        require_finite("from_tolerances", locals())
         require_member(filter_type, FilterType, "filter_type")
         if delta_p <= 0 or delta_a <= 0 or delta_p >= 1.0:
             raise SignalsError(SignalsStatus.INVALID, "delta_p in (0, 1) and delta_a > 0 required")
