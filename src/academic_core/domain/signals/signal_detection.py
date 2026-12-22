@@ -22,6 +22,7 @@ from typing import List, Optional, Sequence, Tuple
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.gaussian_q import q_func
+from academic_core.domain.signals.errors import checked
 
 _NORM = statistics.NormalDist()
 
@@ -107,6 +108,7 @@ def _optimal_log_ratio(prior1: float, cost_false_alarm: float = 1.0, cost_miss: 
     return math.log(((1.0 - prior1) * cost_false_alarm) / (prior1 * cost_miss))
 
 
+@checked()
 def binary_known_signal_detector(
     x: Sequence[float],
     s0: Sequence[float],
@@ -250,6 +252,7 @@ def _mary_scores(x: Sequence[float], signals: Sequence[Sequence[float]], sigma: 
     return scores
 
 
+@checked()
 def mary_detector(x: Sequence[float], signals: Sequence[Sequence[float]], sigma: float, priors: Optional[Sequence[float]] = None) -> MaryDetectionResult:
     """Detector M-ario MAP: argmax_i [ln P_i - ||x-s_i||^2 / (2 sigma^2)]."""
     if sigma <= 0:
@@ -266,6 +269,7 @@ def mary_detector(x: Sequence[float], signals: Sequence[Sequence[float]], sigma:
     return MaryDetectionResult(decision_index=best, scores=scores, priors=pr, sigma=sigma)
 
 
+@checked()
 def union_bound_error_mary(signals: Sequence[Sequence[float]], sigma: float, priors: Optional[Sequence[float]] = None) -> List[float]:
     """Cota de la union: P(error|H_i) <= sum_{j!=i} Q(d_ij / (2 sigma))."""
     if sigma <= 0:
@@ -281,6 +285,7 @@ def union_bound_error_mary(signals: Sequence[Sequence[float]], sigma: float, pri
     return out
 
 
+@checked()
 def simulate_detection_mc(
     signals: Sequence[Sequence[float]],
     sigma: float,
@@ -414,6 +419,7 @@ def _gamma_q(a: float, x: float) -> float:
     return max(0.0, min(1.0, math.exp(-x + a * math.log(x) - gln) * h))
 
 
+@checked()
 def chi2_survival(x: float, dof: float) -> float:
     """P(Chi2_dof > x) = Q(dof/2, x/2)."""
     if dof <= 0:
@@ -448,6 +454,7 @@ class EnergyDetectorReport:
     n_samples: int
 
 
+@checked()
 def energy_detector_performance(signal_energy: float, sigma: float, n_samples: int, threshold_energy: Optional[float] = None, target_pfa: Optional[float] = None) -> EnergyDetectorReport:
     """Detector de energia: T = ||x||^2; H0 chi2 central, H1 no central.
 

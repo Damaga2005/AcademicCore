@@ -18,8 +18,10 @@ from academic_core.domain.signals.conv import f_to_F
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.library import sinc_t
 from academic_core.domain.signals.model import Signal, SignalKind
+from academic_core.domain.signals.errors import checked
 
 
+@checked()
 def modulate_am(signal: Signal, f0_hz: float) -> Signal:
     """Modulate signal with cosine carrier cos(2*pi*f0*t) or cos(2*pi*F0*n)."""
     if signal.kind == SignalKind.DIGITAL:
@@ -57,6 +59,7 @@ def modulate_am(signal: Signal, f0_hz: float) -> Signal:
         )
 
 
+@checked()
 def demodulate_am(
     modulated: Signal,
     f0_hz: float,
@@ -106,6 +109,7 @@ class FDMReport:
     overlaps: List[Tuple[str, str, str]]  # (ch1, ch2, reason)
 
 
+@checked()
 def fdm_occupied_band(carrier_hz: float, bandwidth_hz: float) -> Tuple[float, float]:
     """Occupied band of one FDM channel (single source of truth).
 
@@ -188,6 +192,7 @@ def allocate_fdm_carriers(first_carrier_hz: float, count: int, bandwidth_hz: flo
     return [f1 + i * d for i in range(int(count))]
 
 
+@checked()
 def fdm_dsb_sampling_check(channels: List[FDMChannel], fm_hz: float, tol_hz: float = 1e-6) -> FDMReport:
     """Like :func:`check_fdm_spectral_overlap`, but a DSB channel whose carrier sits
     exactly at fm/2 may cross Nyquist: its upper sideband folds onto its own lower
@@ -243,6 +248,7 @@ def pack_fdm_channels(bandwidths_hz: Sequence[float], names: Optional[Sequence[s
     return out
 
 
+@checked()
 def check_fdm_spectral_overlap(
     channels: List[FDMChannel], fm_hz: float
 ) -> FDMReport:
@@ -303,6 +309,7 @@ class TdmReport:
     aggregate_rate_hz: float
 
 
+@checked()
 def tdm_multiplex(channels: List[Sequence[float]], channel_rate_hz: float) -> Tuple[List[float], TdmReport]:
     """Multiplexa canales en tiempo: round-robin muestra a muestra por frame.
 
@@ -332,6 +339,7 @@ def tdm_multiplex(channels: List[Sequence[float]], channel_rate_hz: float) -> Tu
     return mux, report
 
 
+@checked()
 def tdm_demultiplex(mux: Sequence[float], n_channels: int, samples_per_channel: int) -> List[List[float]]:
     """Inversa de ``tdm_multiplex`` (round-robin por ranura)."""
     if n_channels < 1 or samples_per_channel < 1:

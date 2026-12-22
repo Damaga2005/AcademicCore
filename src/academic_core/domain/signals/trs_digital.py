@@ -57,6 +57,7 @@ from academic_core.domain.signals.conv import sinc
 # q_func moved to gaussian_q.py (SIG-GAP-07); re-exported here for compatibility.
 from academic_core.domain.signals.gaussian_q import q_func  # noqa: E402,F401
 from academic_core.domain.signals.errors import require_member
+from academic_core.domain.signals.errors import checked
 
 
 # ---------------------------------------------------------------------------
@@ -69,6 +70,7 @@ class LineCodeType(str, enum.Enum):
     AMI = "ami"
 
 
+@checked()
 def generate_line_code_waveform(
     bits: Sequence[int],
     code: LineCodeType = LineCodeType.NRZ_POLAR,
@@ -135,6 +137,7 @@ def generate_line_code_waveform(
     return t_vals, v_vals
 
 
+@checked()
 def compute_line_code_psd(
     code: LineCodeType,
     f_vals: Sequence[float],
@@ -201,6 +204,7 @@ class LineCodePSDResult:
     amplitude: float
 
 
+@checked()
 def compute_line_code_psd_result(
     code: LineCodeType,
     f_vals: Sequence[float],
@@ -312,6 +316,7 @@ class EyeDiagramData:
     optimum_sample_time: float
 
 
+@checked(positive=("samples_per_symbol",))
 def generate_eye_diagram_traces(
     bits: Optional[Sequence[int]] = None,
     t_sym: float = 1.0,
@@ -476,6 +481,7 @@ def get_constellation_ideal_points(kind: ModulationKind) -> List[ConstellationPo
     return out
 
 
+@checked()
 def simulate_noisy_constellation(
     kind: ModulationKind,
     eb_n0_db: float,
@@ -624,6 +630,7 @@ def compute_ber_curve(
     return [compute_ber(kind, val) for val in eb_n0_range_db]
 
 
+@checked()
 def shannon_spectral_efficiency(eb_n0_db: float, eta_guess: float = 1.0, max_iter: int = 15) -> float:
     """Eficiencia espectral de Shannon: raíz no trivial de eta = log2(1 + eta·Eb/N0).
 

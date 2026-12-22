@@ -13,6 +13,7 @@ from typing import List, Optional
 from academic_core.domain.signals.conv import sinc
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.signals.errors import checked
 
 
 # ---------------------------------------------------------------------------
@@ -66,6 +67,7 @@ def unit_step_t(
     )
 
 
+@checked()
 def rect_pulse_t(
     A: float = 1.0,
     t0: float = 0.0,
@@ -137,6 +139,7 @@ def tri_pulse_t(
     )
 
 
+@checked()
 def sinc_t(
     A: float = 1.0,
     t0: float = 0.0,
@@ -160,6 +163,7 @@ def sinc_t(
     )
 
 
+@checked()
 def exponential_t(
     A: float = 1.0,
     tau: float = 1.0,
@@ -198,6 +202,7 @@ def exponential_t(
     )
 
 
+@checked()
 def cosine_t(
     A: float = 1.0,
     f: float = 100.0,
@@ -222,6 +227,7 @@ def cosine_t(
     )
 
 
+@checked()
 def square_wave_t(
     A: float = 1.0,
     T0: float = 1.0,
@@ -268,6 +274,7 @@ def square_wave_t(
     )
 
 
+@checked()
 def triangle_wave_t(
     A: float = 1.0,
     T0: float = 1.0,
@@ -304,6 +311,7 @@ def triangle_wave_t(
     )
 
 
+@checked()
 def modulated_rect_t(
     T: float,
     f: float,
@@ -418,6 +426,7 @@ def tooth_n(L: int, n0: int = 0, padding_left: int = 0, padding_right: int = 0) 
     )
 
 
+@checked()
 def exponential_n(
     a: float = 0.9,
     n0: int = 0,
@@ -447,6 +456,7 @@ def exponential_n(
     )
 
 
+@checked()
 def cosine_n(
     A: float = 1.0,
     F: float = 0.1,

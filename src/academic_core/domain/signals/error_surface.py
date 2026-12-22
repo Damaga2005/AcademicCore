@@ -20,6 +20,7 @@ from typing import List, Sequence, Tuple
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.parameter_estimation import solve_linear_system
 from academic_core.domain.signals.stochastic_processes import symmetric_eigen_decomposition
+from academic_core.domain.signals.errors import checked
 
 
 @dataclass(frozen=True)
@@ -36,6 +37,7 @@ class ErrorSurface:
     contours: List[ErrorContour]
 
 
+@checked()
 def wiener_cost(w: Sequence[float], R: Sequence[Sequence[float]], p: Sequence[float], r_dd: float) -> float:
     """J(w) = r_dd - 2 pᵀw + wᵀRw."""
     n = len(w)
@@ -45,6 +47,7 @@ def wiener_cost(w: Sequence[float], R: Sequence[Sequence[float]], p: Sequence[fl
     return float(r_dd) - 2.0 * sum(p[i] * w[i] for i in range(n)) + quad
 
 
+@checked()
 def error_surface_contours(R: Sequence[Sequence[float]], p: Sequence[float], r_dd: float,
                            levels: Sequence[float], num_points: int = 128) -> ErrorSurface:
     """Contours J(w) = level of a 2-tap MSE surface (closed-form ellipses).
@@ -79,6 +82,7 @@ def error_surface_contours(R: Sequence[Sequence[float]], p: Sequence[float], r_d
     return ErrorSurface(w_opt=(w_o[0], w_o[1]), j_min=j_min, eigenvalues=(vals[0], vals[1]), contours=contours)
 
 
+@checked()
 def sample_mse_statistics(x: Sequence[float], d: Sequence[float], n_taps: int):
     """(R, p, r_dd) estimated from data with the same conventions as
     ``wiener_filtering.design_wiener_filter``: means removed, aligned samples

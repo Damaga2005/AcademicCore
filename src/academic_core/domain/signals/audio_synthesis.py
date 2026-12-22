@@ -7,6 +7,7 @@ import random
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 from academic_core.domain.signals.conv import apparent_frequency
+from academic_core.domain.signals.errors import checked
 
 # ---------------------------------------------------------------------------
 # 2. Audio Synthesizer Engine
@@ -16,6 +17,7 @@ class AudioSynthesizer:
     """Generates standard acoustic and test signals for audio DSP laboratory."""
 
     @staticmethod
+    @checked(positive=("sample_rate",))
     def generate_sine(
         freq: float = 440.0,
         duration_s: float = 1.0,
@@ -30,6 +32,7 @@ class AudioSynthesizer:
         return [amplitude * math.sin(omega * n + phase_rad) for n in range(n_samples)]
 
     @staticmethod
+    @checked(positive=("duration_s", "sample_rate",))
     def generate_chirp(
         f_start: float = 100.0,
         f_end: float = 10000.0,
@@ -65,6 +68,7 @@ class AudioSynthesizer:
         return samples
 
     @staticmethod
+    @checked(positive=("sample_rate",))
     def generate_multitone(
         freqs: Sequence[float],
         weights: Optional[Sequence[float]] = None,
@@ -89,6 +93,7 @@ class AudioSynthesizer:
         return samples
 
     @staticmethod
+    @checked()
     def generate_white_noise(
         duration_s: float = 1.0,
         sample_rate: int = 44100,
@@ -101,6 +106,7 @@ class AudioSynthesizer:
         return [rng.uniform(-amplitude, amplitude) for _ in range(n_samples)]
 
     @staticmethod
+    @checked()
     def generate_pink_noise(
         duration_s: float = 1.0,
         sample_rate: int = 44100,
@@ -154,6 +160,7 @@ class AcousticAliasingEngine:
     """Simulates acoustic aliasing and generates playback buffers that reveal folded tones to the human ear."""
 
     @staticmethod
+    @checked()
     def calculate_aliases(f0: float, fs: float, max_order: int = 3) -> Tuple[List[float], float]:
         """Calculate folded alias frequencies |f0 - k*fs| falling in baseband [0, fs/2]."""
         aliases: List[float] = []
@@ -168,6 +175,7 @@ class AcousticAliasingEngine:
         return aliases, dom_alias
 
     @classmethod
+    @checked(positive=("fs_nominal",))
     def simulate_aliasing(
         cls,
         f0: float = 7000.0,

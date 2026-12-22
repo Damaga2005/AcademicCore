@@ -14,6 +14,7 @@ from typing import List, Optional
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.signals.errors import checked
 
 
 class WindowKind(str, Enum):
@@ -68,6 +69,7 @@ def bessel_i0(x: float, terms: int = 1000) -> float:
     raise SignalsError(SignalsStatus.NUMERICAL_ERROR, f"bessel_i0({x!r}) did not converge in {terms} terms")
 
 
+@checked()
 def get_window_samples(
     kind: WindowKind,
     L: int,
@@ -160,6 +162,7 @@ def make_window_signal(
     )
 
 
+@checked()
 def analyze_window(
     kind: WindowKind,
     L: int,

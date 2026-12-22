@@ -15,6 +15,7 @@ from typing import Callable, List, Sequence as TypingSequence, Tuple
 from academic_core.domain.circuits.mathlab.senales_eco import ceros_eco, modulo_eco
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.signals.errors import checked
 
 
 # ---------------------------------------------------------------------------
@@ -189,6 +190,7 @@ def verify_continuous_system_properties(
 # Canonical LTI Systems: Echo, Reverberator, and Inversion
 # ---------------------------------------------------------------------------
 
+@checked()
 def delay_in_samples(delay_s: float, fm_hz: float, tol: float = 1e-9) -> int:
     """D = delay * fm when it is an integer number of samples (raises otherwise)."""
     d = float(delay_s)
@@ -213,6 +215,7 @@ class EchoFIR:
     L: int
 
     @classmethod
+    @checked()
     def from_delay(cls, a: float, delay_s: float, fm_hz: float) -> "EchoFIR":
         """Same system with the delay given in seconds at sampling rate fm (L = delay * fm)."""
         return cls(a=a, L=delay_in_samples(delay_s, fm_hz))
@@ -237,11 +240,13 @@ class EchoFIR:
             return []
         return ceros_eco(self.a, self.L)
 
+    @checked()
     def freq_response(self, F: float) -> complex:
         """H(F) = 1 + a * e^{-j*2*pi*L*F}."""
         angle = -2.0 * math.pi * self.L * F
         return 1.0 + self.a * cmath.exp(complex(0.0, angle))
 
+    @checked()
     def mag_squared(self, F: float) -> float:
         """|H(F)|^2 = 1 + a^2 + 2*a*cos(2*pi*L*F)."""
         return modulo_eco(self.a, self.L, F)
@@ -256,6 +261,7 @@ class EchoFIR:
         axis = Axis(origin=0.0, step=1.0, count=count, unit="samples")
         return Signal(kind=SignalKind.DIGITAL, axis=axis, values=tuple(vals), name="h_echo")
 
+    @checked()
     def process(self, x: TypingSequence[float]) -> List[float]:
         out = list(x)
         for n in range(self.L, len(x)):
@@ -275,6 +281,7 @@ class ReverberatorIIR:
     L: int
 
     @classmethod
+    @checked()
     def from_delay(cls, a: float, delay_s: float, fm_hz: float) -> "ReverberatorIIR":
         """Same system with the delay given in seconds at sampling rate fm (L = delay * fm)."""
         return cls(a=a, L=delay_in_samples(delay_s, fm_hz))
@@ -303,6 +310,7 @@ class ReverberatorIIR:
         (misma convencion que TransferFunctionZ cuando N > M)."""
         return [complex(0.0, 0.0)] * self.L
 
+    @checked()
     def freq_response(self, F: float) -> complex:
         """H(F) = 1 / (1 - a * e^{-j*2*pi*L*F})."""
         angle = -2.0 * math.pi * self.L * F
@@ -311,6 +319,7 @@ class ReverberatorIIR:
             raise SignalsError(SignalsStatus.DIVERGENT, "Poles lie on the unit circle at this frequency")
         return 1.0 / denom
 
+    @checked()
     def mag_squared(self, F: float) -> float:
         """|H(F)|^2 = 1 / (1 + a^2 - 2*a*cos(2*pi*L*F))."""
         denom = 1.0 + self.a ** 2 - 2.0 * self.a * math.cos(2.0 * math.pi * self.L * F)
@@ -328,6 +337,7 @@ class ReverberatorIIR:
         axis = Axis(origin=0.0, step=1.0, count=count, unit="samples")
         return Signal(kind=SignalKind.DIGITAL, axis=axis, values=tuple(vals), name="h_reverb")
 
+    @checked()
     def process(self, x: TypingSequence[float]) -> List[float]:
         out = [0.0] * len(x)
         for n in range(len(x)):
@@ -336,6 +346,7 @@ class ReverberatorIIR:
         return out
 
 
+@checked()
 def make_inverse_canceler(
     a: float, L: int
 ) -> Tuple[EchoFIR, bool]:

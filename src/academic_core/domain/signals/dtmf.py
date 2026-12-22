@@ -16,6 +16,7 @@ from typing import Dict, List, Optional, Tuple
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.signals.windows import WindowKind, get_window_samples
+from academic_core.domain.signals.errors import checked
 
 # ITU-T Q.23 Standard Frequencies (Hz)
 DTMF_LOW_FREQS: Tuple[float, ...] = (697.0, 770.0, 852.0, 941.0)
@@ -79,6 +80,7 @@ class DTMFDetectionResult:
     high_group_powers: Dict[float, float]
 
 
+@checked()
 def generate_dtmf_tone(
     key: str,
     duration_s: float = 0.05,
@@ -136,6 +138,7 @@ def _goertzel_magnitude(x: List[float], target_freq: float, fm: float) -> float:
     return math.sqrt(max(0.0, power)) / N
 
 
+@checked()
 def detect_dtmf_key(
     signal: Signal,
     window_kind: WindowKind = WindowKind.HAMMING,

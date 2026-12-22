@@ -23,6 +23,7 @@ from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.signals.welch import estimate_psd_welch
 from academic_core.domain.signals.windows import WindowKind
+from academic_core.domain.signals.errors import checked
 
 Number = Union[float, complex]
 
@@ -101,6 +102,7 @@ def _mean(vals: Sequence[Number]) -> complex:
     return sum(complex(v) for v in vals) / len(vals)
 
 
+@checked()
 def estimate_autocorrelation(values: Sequence[Number], max_lag: int, remove_mean: bool = True) -> AutocorrelationEstimate:
     """r^[k] sesgada (1/N) y no sesgada (1/(N-k)) para k = 0..max_lag."""
     vals = _check_series(values)
@@ -120,6 +122,7 @@ def estimate_autocorrelation(values: Sequence[Number], max_lag: int, remove_mean
     return AutocorrelationEstimate(lags=list(range(max_lag + 1)), biased=biased, unbiased=unbiased, remove_mean=remove_mean, n_samples=n)
 
 
+@checked()
 def estimate_cross_correlation(x: Sequence[Number], y: Sequence[Number], max_lag: int, remove_mean: bool = True) -> CrossCorrelationEstimate:
     """r_xy[k] = E[x[n] conj(y[n+k])] estimada, k = -max_lag..max_lag."""
     xs = _check_series(x)
@@ -146,6 +149,7 @@ def estimate_cross_correlation(x: Sequence[Number], y: Sequence[Number], max_lag
     return CrossCorrelationEstimate(lags=lags, biased=biased, unbiased=unbiased)
 
 
+@checked()
 def toeplitz_covariance_matrix(autocorr_zero_to_lag: Sequence[float]) -> List[List[float]]:
     """R[i][j] = r[|i-j|] (secuencia real; r[0] en la diagonal)."""
     r = list(autocorr_zero_to_lag)
@@ -206,6 +210,7 @@ def symmetric_eigen_decomposition(matrix: Sequence[Sequence[float]]) -> Tuple[Li
     return sorted_values, vectors
 
 
+@checked()
 def covariance_properties(autocorr_zero_to_lag: Sequence[float]) -> CovariancePropertiesReport:
     """Toeplitz + autovalores: definicion positiva y condicionamiento."""
     mat = toeplitz_covariance_matrix(autocorr_zero_to_lag)
@@ -222,6 +227,7 @@ def covariance_properties(autocorr_zero_to_lag: Sequence[float]) -> CovariancePr
     )
 
 
+@checked()
 def generate_ar1_process(a: float, sigma: float, n_samples: int, seed: int, burn_in: int = 200) -> List[float]:
     """AR(1) estacionario: x[n] = a x[n-1] + w[n], w ~ N(0, sigma^2)."""
     if abs(a) >= 1.0:
@@ -238,6 +244,7 @@ def generate_ar1_process(a: float, sigma: float, n_samples: int, seed: int, burn
     return out
 
 
+@checked()
 def generate_ma_process(b: Sequence[float], sigma: float, n_samples: int, seed: int) -> List[float]:
     """MA(q): x[n] = sum_k b[k] w[n-k], b[0] coeficiente del termino actual."""
     if not b:
@@ -250,6 +257,7 @@ def generate_ma_process(b: Sequence[float], sigma: float, n_samples: int, seed: 
     return [sum(b[k] * w[n + q - k] for k in range(q + 1)) for n in range(n_samples)]
 
 
+@checked()
 def generate_arma_process(a: Sequence[float], b: Sequence[float], sigma: float, n_samples: int, seed: int, burn_in: int = 500) -> List[float]:
     """ARMA: x[n] = -sum_{i>=1} a[i] x[n-i] + sum_k b[k] w[n-k] (a[0]=1)."""
     if not a or a[0] == 0:
@@ -274,6 +282,7 @@ def generate_arma_process(a: Sequence[float], b: Sequence[float], sigma: float, 
     return x[burn_in:]
 
 
+@checked()
 def theoretical_autocorrelation_ar1(a: float, sigma2: float, max_lag: int) -> List[float]:
     """r[k] = sigma^2/(1-a^2) * a^|k|."""
     if abs(a) >= 1.0:
@@ -290,6 +299,7 @@ def _freq_response_poly(coeffs: Sequence[float], F: float) -> complex:
     return acc
 
 
+@checked()
 def theoretical_psd_ar1(a: float, sigma2: float, freqs_norm: Sequence[float]) -> List[float]:
     """S(F) = sigma^2 / |1 - a e^{-j2piF}|^2 (bilateral, por ciclo/muestra)."""
     out = []
@@ -299,11 +309,13 @@ def theoretical_psd_ar1(a: float, sigma2: float, freqs_norm: Sequence[float]) ->
     return out
 
 
+@checked()
 def theoretical_psd_ma(b: Sequence[float], sigma2: float, freqs_norm: Sequence[float]) -> List[float]:
     """S(F) = sigma^2 |B(e^{j2piF})|^2."""
     return [sigma2 * abs(_freq_response_poly(list(b), F)) ** 2 for F in freqs_norm]
 
 
+@checked()
 def theoretical_psd_arma(a: Sequence[float], b: Sequence[float], sigma2: float, freqs_norm: Sequence[float]) -> List[float]:
     """S(F) = sigma^2 |B|^2 / |A|^2 con A en convencion z^-1 (a[0]=1)."""
     aa = [v / a[0] for v in a] if a else [1.0]
@@ -314,6 +326,7 @@ def theoretical_psd_arma(a: Sequence[float], b: Sequence[float], sigma2: float, 
     return out
 
 
+@checked()
 def output_psd_from_filter(freqs_norm: Sequence[float], input_psd: Sequence[float], b: Sequence[float], a: Sequence[float]) -> List[float]:
     """S_y(F) = |H(e^{j2piF})|^2 S_x(F) para un LTI discreto (b, a)."""
     if len(freqs_norm) != len(input_psd):
@@ -326,6 +339,7 @@ def output_psd_from_filter(freqs_norm: Sequence[float], input_psd: Sequence[floa
     return out
 
 
+@checked()
 def ergodicity_report(a: float, sigma: float, n_samples: int, n_realizations: int, seed: int) -> ErgodicityReport:
     """Conjunto (a tiempo fijo) frente a temporal (media sobre realizaciones)."""
     if n_realizations < 2 or n_samples < 2:
@@ -353,6 +367,7 @@ def ergodicity_report(a: float, sigma: float, n_samples: int, n_realizations: in
     )
 
 
+@checked(positive=("fm_hz",))
 def stochastic_scene_ar1(a: float, sigma: float, n_samples: int = 8192, seed: int = 12345, max_lag: int = 10, fm_hz: float = 1000.0) -> StochasticSceneReport:
     """Escena completa AR(1): generacion, estimacion, teoria, Welch y covarianza."""
     if n_samples < 256:

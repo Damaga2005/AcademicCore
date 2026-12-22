@@ -20,6 +20,8 @@ from academic_core.domain.signals.conv import sinc
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.template import FilterTemplate, FilterType, require_single_band
 from academic_core.domain.signals.windows import WindowKind, get_window_samples
+from academic_core.domain.signals.errors import checked
+from academic_core.domain.signals.errors import require_member
 
 
 class FIRLinearPhaseType(str, Enum):
@@ -53,6 +55,7 @@ class FIRLinearPhaseReport:
     description: str
 
 
+@checked()
 def classify_fir_linear_phase(h: Sequence[float], tol: float = 1e-5) -> FIRLinearPhaseReport:
     """Classify FIR filter linear phase type (I, II, III, IV) and determine filter suitabilities.
 
@@ -198,6 +201,7 @@ def estimate_firpm_order(template: FilterTemplate) -> Tuple[int, int]:
     return M, L
 
 
+@checked()
 def design_fir_window(
     cutoff_F: float | Tuple[float, float] | FilterTemplate,
     L: Optional[int | WindowKind] = None,
@@ -215,6 +219,7 @@ def design_fir_window(
     BANDPASS and BANDSTOP need the two cut-offs (F1, F2) and are not designed from a template: until
     2026-12-22 they returned the low-pass taps labelled with the requested type.
     """
+    require_member(filter_type, FilterType, "filter_type")
     band = (FilterType.BANDPASS, FilterType.BANDSTOP)
     if isinstance(cutoff_F, FilterTemplate):
         template = cutoff_F
@@ -278,6 +283,7 @@ def design_fir_window(
     )
 
 
+@checked()
 def design_fir_frequency_sampling(
     cutoff_F: float,
     N: int,

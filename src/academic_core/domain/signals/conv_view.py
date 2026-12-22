@@ -15,6 +15,7 @@ from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.conv import linear_conv_bounds
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Signal, SignalKind
+from academic_core.domain.signals.errors import checked
 
 
 @dataclass(frozen=True)
@@ -111,6 +112,7 @@ def linear_convolve_discrete(x: Signal, h: Signal) -> DiscreteConvResult:
     )
 
 
+@checked()
 def exponential_step_regimes(a: float, L: int, count: int = 50) -> Tuple[List[float], List[ConvolutionRegime]]:
     """Exact analytical formula for y[n] = (a^n * u[n]) * p_L[n].
 
@@ -187,6 +189,7 @@ class CircularConvResult:
     aliased_samples_count: int
 
 
+@checked()
 def circular_convolve_discrete(
     x_vals: List[float | complex], h_vals: List[float | complex], N: int
 ) -> CircularConvResult:
@@ -227,6 +230,7 @@ def circular_convolve_discrete(
     )
 
 
+@checked(nonempty=("pulse1", "pulse2",))
 def continuous_convolution_rect_pulses(
     t_points: Sequence[float],
     pulse1: Tuple[float, float, float],
@@ -252,6 +256,7 @@ def continuous_convolution_rect_pulses(
     return out
 
 
+@checked()
 def periodic_rect_autocorrelation(
     tau_points: Sequence[float],
     period: float,

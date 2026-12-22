@@ -19,6 +19,7 @@ from typing import List, Optional, Sequence, Tuple
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.trs_digital import root_raised_cosine_pulse
+from academic_core.domain.signals.errors import checked
 
 
 def _check_complex(samples: Sequence[complex]) -> List[complex]:
@@ -54,6 +55,7 @@ class PllResult:
     final_freq_error_norm: float
 
 
+@checked()
 def simulate_pll(
     samples: Sequence[complex],
     initial_freq_norm: float = 0.0,
@@ -129,6 +131,7 @@ def extract_symbols_at_timing(samples: Sequence[complex], sps: int, offset: floa
     return out
 
 
+@checked()
 def estimate_timing_offset_ml(samples: Sequence[complex], sps: int, step: float = 0.02) -> Tuple[float, float]:
     """Fase de muestreo ML (rejilla) maximizando la apertura media |y|.
 
@@ -151,6 +154,7 @@ def estimate_timing_offset_ml(samples: Sequence[complex], sps: int, step: float 
     return best_off, best_score
 
 
+@checked(nonempty=("samples",))
 def gardner_error(samples: Sequence[float], sps: int, offset: float, symbol_index: int) -> float:
     """Error de temporizacion de Gardner (BPSK real) en el simbolo dado.
 
@@ -176,6 +180,7 @@ def gardner_error(samples: Sequence[float], sps: int, offset: float, symbol_inde
     return at(center - sps / 2.0) * (at(center) - at(center - sps))
 
 
+@checked()
 def gardner_timing_recovery(
     samples: Sequence[float],
     sps: int,

@@ -29,6 +29,7 @@ from academic_core.domain.signals.transmission_lines import (
     calculate_insertion_loss_db,
     calculate_propagation_constant,
 )
+from academic_core.domain.signals.errors import checked
 
 # ---------------------------------------------------------------------------
 # 4. Multi-Frequency S-Parameter Sweep
@@ -94,6 +95,7 @@ class SParameterSweep:
                 best_s11 = val
         return best_f, best_s11
 
+    @checked()
     def bandwidth_below_threshold(self, threshold_db: float = -10.0) -> Tuple[float, float, float]:
         """Find frequency band (f_low, f_high, bandwidth) where S11 <= threshold_db.
 

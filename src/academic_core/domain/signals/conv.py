@@ -15,6 +15,7 @@ from typing import Tuple
 
 from academic_core.domain.circuits.mathlab.senales_base import sinc
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.errors import checked
 
 
 __all__ = [
@@ -34,6 +35,7 @@ __all__ = [
 ]
 
 
+@checked()
 def f_to_F(f_hz: float, fm_hz: float) -> float:
     """Convert continuous frequency f (Hz) to normalized digital frequency F."""
     if fm_hz <= 0:
@@ -41,6 +43,7 @@ def f_to_F(f_hz: float, fm_hz: float) -> float:
     return float(f_hz) / float(fm_hz)
 
 
+@checked()
 def F_to_f(F: float, fm_hz: float) -> float:
     """Convert normalized digital frequency F to physical frequency f (Hz)."""
     if fm_hz <= 0:
@@ -48,6 +51,7 @@ def F_to_f(F: float, fm_hz: float) -> float:
     return float(F) * float(fm_hz)
 
 
+@checked()
 def F_to_k(F: float, N: int) -> float:
     """Convert normalized frequency F to DFT bin index k."""
     if N <= 0:
@@ -62,11 +66,13 @@ def k_to_F(k: float, N: int) -> float:
     return (float(k) % float(N)) / float(N)
 
 
+@checked()
 def k_to_f(k: float, N: int, fm_hz: float) -> float:
     """Convert DFT bin index k to physical frequency in Hz."""
     return F_to_f(k_to_F(k, N), fm_hz)
 
 
+@checked()
 def fold_frequency(F: float) -> float:
     """Fold normalized digital frequency F into baseband [0, 0.5]."""
     F_rem = F % 1.0
@@ -77,12 +83,14 @@ def fold_frequency(F: float) -> float:
     return F_rem
 
 
+@checked()
 def apparent_frequency(f_hz: float, fm_hz: float) -> float:
     """Compute apparent physical frequency after sampling with fm."""
     F_fold = fold_frequency(f_to_F(f_hz, fm_hz))
     return F_to_f(F_fold, fm_hz)
 
 
+@checked()
 def mag_to_db(mag: float, href: float = 1.0) -> float:
     """Convert magnitude to amplitude dB: 20 * log10(|H| / Href)."""
     if href <= 0:
@@ -92,6 +100,7 @@ def mag_to_db(mag: float, href: float = 1.0) -> float:
     return 20.0 * math.log10(float(mag) / float(href))
 
 
+@checked()
 def db_to_mag(db: float, href: float = 1.0) -> float:
     """Convert amplitude dB to linear magnitude: Href * 10^(dB / 20)."""
     if href <= 0:
@@ -99,6 +108,7 @@ def db_to_mag(db: float, href: float = 1.0) -> float:
     return float(href) * (10.0 ** (float(db) / 20.0))
 
 
+@checked()
 def power_to_db(power: float, pref: float = 1.0) -> float:
     """Convert power to power dB: 10 * log10(P / Pref)."""
     if pref <= 0:
@@ -133,6 +143,7 @@ def linear_conv_bounds(
     return n_y_ini, n_y_fin, L_y
 
 
+@checked()
 def analog_conv_bounds(
     t_x_ini: float, T_x: float, t_h_ini: float, T_h: float
 ) -> Tuple[float, float, float]:

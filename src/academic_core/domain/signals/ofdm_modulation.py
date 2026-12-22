@@ -19,6 +19,7 @@ from typing import List, Optional, Sequence, Tuple
 
 from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.errors import checked
 
 
 def _ifft_ortho(x: Sequence[complex]) -> List[complex]:
@@ -101,6 +102,7 @@ def papr_db(samples: Sequence[complex]) -> float:
     return 10.0 * math.log10(max(vals) / mean_pow)
 
 
+@checked()
 def ofdm_clip(samples: Sequence[complex], clip_ratio: float) -> Tuple[List[complex], List[complex]]:
     """Recorte duro a clip_ratio * RMS (devuelve (recortada, error))."""
     if clip_ratio <= 0:
@@ -140,16 +142,19 @@ def estimate_ofdm_cfo_cp(samples: Sequence[complex], n_sub: int, cp_len: int, n_
     return -cmath.phase(acc) / (2.0 * math.pi * n_sub)
 
 
+@checked()
 def apply_cfo(samples: Sequence[complex], cfo_norm: float) -> List[complex]:
     """Aplica rampa de fase e^{j2pi F n} (F en ciclos/muestra)."""
     return [complex(v) * cmath.exp(complex(0.0, 2.0 * math.pi * cfo_norm * n)) for n, v in enumerate(samples)]
 
 
+@checked()
 def correct_cfo(samples: Sequence[complex], cfo_norm: float) -> List[complex]:
     """Elimina la rampa de fase estimada."""
     return apply_cfo(samples, -cfo_norm)
 
 
+@checked(nonempty=("received_symbol",))
 def estimate_channel_ls_pilots(received_symbol: Sequence[complex], pilot_positions: Sequence[int], pilot_values: Sequence[complex]) -> List[complex]:
     """LS en pilotos + interpolacion lineal compleja sobre las subportadoras."""
     n = len(received_symbol)
@@ -179,6 +184,7 @@ def estimate_channel_ls_pilots(received_symbol: Sequence[complex], pilot_positio
     return H
 
 
+@checked()
 def equalize_symbol(received: Sequence[complex], channel_est: Sequence[complex], noise_var_per_subcarrier: float = 0.0, method: str = "mmse") -> List[complex]:
     """Ecualiza por subportadora: ZF (Y/H) o MMSE (conj(H)Y/(|H|^2+sigma2))."""
     if len(received) != len(channel_est):
@@ -250,6 +256,7 @@ class OfdmBerResult:
     cfo_estimate: Optional[float] = None
 
 
+@checked()
 def simulate_ofdm_ber(
     kind: str = "qpsk",
     n_sub: int = 64,

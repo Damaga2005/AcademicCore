@@ -27,6 +27,7 @@ from fractions import Fraction
 from typing import Callable, Tuple
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.errors import checked
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,7 @@ class ShiftSymmetryHarmonics:
         return (k % self.modulus) in self.zero_residues
 
 
+@checked()
 def harmonics_from_shift_symmetry(shift_fraction, sign: int) -> ShiftSymmetryHarmonics:
     """Harmonics forced to zero by ``x(t - shift_fraction*T0) = sign * x(t)``."""
     if sign not in (1, -1):

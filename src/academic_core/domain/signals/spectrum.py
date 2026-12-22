@@ -19,9 +19,11 @@ from academic_core.domain.signals.conv import F_to_f, mag_to_db
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.signals.windows import WindowKind, get_window_samples
+from academic_core.domain.signals.errors import checked
 
 
 
+@checked()
 def sv_trf(
     x: List[Union[float, complex]],
     F_grid: List[float],
@@ -117,6 +119,7 @@ class SpectrumResult:
             raise SignalsError(SignalsStatus.NOT_FOUND, "empty spectrum")
         return best_k, best
 
+    @checked()
     def find_peaks(
         self, threshold_fraction: float = 0.05, min_distance: int = 1
     ) -> List[Tuple[int, float]]:

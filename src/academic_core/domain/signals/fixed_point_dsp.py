@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.errors import checked
 
 ROUNDING_MODES = ("nearest_even", "nearest_away", "truncation", "floor")
 OVERFLOW_MODES = ("saturate", "wrap")
@@ -331,6 +332,7 @@ class DspCostReport:
     fits_clock: bool
 
 
+@checked()
 def estimate_dsp_cost(
     kind: str,
     order_or_sections: int,

@@ -18,6 +18,7 @@ from typing import List, Optional, Tuple
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.template import FilterTemplate, require_single_band
+from academic_core.domain.signals.errors import checked
 
 
 class IIRFamily(str, Enum):
@@ -242,6 +243,7 @@ def _poly_mul(p1: List[float], p2: List[float]) -> List[float]:
     return out
 
 
+@checked()
 def sv_iir_d2(
     x: List[float],
     b: List[float],

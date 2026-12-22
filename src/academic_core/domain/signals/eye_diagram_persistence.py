@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
 from academic_core.domain.signals.gaussian_q import q_func
+from academic_core.domain.signals.errors import checked
 
 # ---------------------------------------------------------------------------
 # 4. Diagrama de Ojo con Persistencia Térmica tipo DSO (Phosphor / Inferno)
@@ -79,15 +80,18 @@ class EyePersistenceData:
         """Peak-to-peak jitter in unit intervals."""
         return self.jitter_pp_sec / self.t_sym
 
+    @checked()
     def jitter_rms_seconds(self, symbol_period_s: float) -> float:
         """RMS jitter in seconds for a physical symbol period."""
         return self.jitter_rms_ui * float(symbol_period_s)
 
+    @checked()
     def jitter_pp_seconds(self, symbol_period_s: float) -> float:
         """Peak-to-peak jitter in seconds for a physical symbol period."""
         return self.jitter_pp_ui * float(symbol_period_s)
 
 
+@checked(positive=("grid_h", "grid_w", "t_sym",))
 def generate_eye_persistence(
     traces: Sequence[Sequence[float]],
     t_trace: Sequence[float],

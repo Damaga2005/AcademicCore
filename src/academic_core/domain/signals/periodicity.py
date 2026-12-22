@@ -25,8 +25,10 @@ from fractions import Fraction
 from typing import Optional, Sequence
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.errors import checked
 
 
+@checked()
 def fundamental_period_samples(values: Sequence[complex], max_period: int, tol: float = 1e-9) -> Optional[int]:
     vals = [complex(v) for v in values]
     if int(max_period) != max_period or max_period < 1:

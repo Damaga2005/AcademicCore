@@ -18,6 +18,7 @@ from typing import List, Sequence, Tuple
 from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.parameter_estimation import solve_linear_system
+from academic_core.domain.signals.errors import checked
 
 
 @dataclass(frozen=True)
@@ -89,6 +90,7 @@ def _gram_centered(xc: Sequence[float], half_len: int) -> List[List[float]]:
     return R
 
 
+@checked()
 def design_wiener_filter(x: Sequence[float], d: Sequence[float], filter_len: int) -> WienerFilterResult:
     """Wiener causal empirico: estima d[n] desde x[n..n-L+1].
 
@@ -119,6 +121,7 @@ def design_wiener_filter(x: Sequence[float], d: Sequence[float], filter_len: int
     return WienerFilterResult(coeffs=w, filter_len=filter_len, mmse_empirical=mmse, output=output, error=error)
 
 
+@checked()
 def design_wiener_from_correlations(r_xx: Sequence[float], p_xd: Sequence[float], r_dd: float) -> WienerTheoryResult:
     """Solucion exacta desde r_xx[0..L-1] (autocorrelacion) y p_xd[k]=E[x[n-k]d[n]]."""
     L = len(p_xd)
@@ -200,6 +203,7 @@ def wiener_noise_cancellation(primary: Sequence[float], reference: Sequence[floa
     return full, res
 
 
+@checked()
 def wiener_spectral_gain(signal_psd: Sequence[float], noise_psd: Sequence[float]) -> List[float]:
     """H(F) = S_s(F) / (S_s(F) + S_n(F)) bin a bin (ganancia real en [0,1])."""
     if len(signal_psd) != len(noise_psd) or not signal_psd:
@@ -212,6 +216,7 @@ def wiener_spectral_gain(signal_psd: Sequence[float], noise_psd: Sequence[float]
     return out
 
 
+@checked()
 def wiener_denoise_spectral(x: Sequence[float], signal_psd_bins: Sequence[float], noise_psd_bins: Sequence[float]) -> List[float]:
     """Filtrado espectral de Wiener por DFT circular (orden DFT completo)."""
     n = len(x)
@@ -224,6 +229,7 @@ def wiener_denoise_spectral(x: Sequence[float], signal_psd_bins: Sequence[float]
     return [float(v.real) for v in y]
 
 
+@checked()
 def wiener_mmse_theory_from_correlations(r_xx: Sequence[float], p_xd: Sequence[float], r_dd: float) -> float:
     """Jmin = r_dd - p^T R^-1 p (via la solucion de Wiener-Hopf)."""
     return design_wiener_from_correlations(r_xx, p_xd, r_dd).mmse_theory

@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from typing import List, Sequence, Tuple
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.errors import checked
 
 
 @dataclass(frozen=True)
@@ -97,6 +98,7 @@ def _factor(zeros, poles, gain, delay) -> RationalFactor:
                           b=_real_coeffs(zeros, gain), a=_real_coeffs(poles, 1.0))
 
 
+@checked()
 def minimum_phase_allpass(numerator_factors: Sequence[Sequence[float]],
                           denominator_factors: Sequence[Sequence[float]],
                           tol: float = 1e-9) -> MinimumPhaseAllpass:

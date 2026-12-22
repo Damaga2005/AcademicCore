@@ -14,6 +14,7 @@ from typing import List, Optional, Tuple, Union
 
 from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.errors import checked
 
 
 class SignalKind(str, Enum):
@@ -55,6 +56,7 @@ class Axis:
     def points(self) -> List[float]:
         return [self.origin + i * self.step for i in range(self.count)]
 
+    @checked()
     def index_of(self, val: float, tol: float = 1e-6) -> Optional[int]:
         """Return the integer index corresponding to val, or None if outside/unaligned."""
         if self.count == 0:
@@ -188,6 +190,7 @@ class Signal:
         terms = [complex(v) * cmath.exp(-sc * (self.axis.origin + i * dt)) for i, v in enumerate(self.values)]
         return dt * (sum(terms) - 0.5 * (terms[0] + terms[-1]))
 
+    @checked()
     def affine_time(self, a: float, b: float = 0.0, gain: float = 1.0) -> "Signal":
         """y(t) = gain * x(a t + b) on a grid of the same step covering the new support.
 
@@ -231,6 +234,7 @@ class Signal:
         total = sum(abs(v) for v in self.values)
         return float(total * self.axis.step) if self.kind == SignalKind.ANALOG_MODEL else float(total)
 
+    @checked()
     def fundamental_period(self, max_period_samples: int, tol: float = 1e-9) -> float:
         """Fundamental period in axis units (samples x step), checked on the whole record.
 
@@ -260,6 +264,7 @@ class Signal:
         return Signal(kind=self.kind, axis=Axis(origin=0.0, step=1.0, count=int(N), unit=self.axis.unit),
                       values=vals, fm=self.fm, name=f"periodized({N})")
 
+    @checked()
     def asymptotic_average_power(self, tol: float = 1e-12) -> float:
         """lim (1/2T) integral_{-T}^{T} |x|^2 for a signal of finite support: 0.
 
@@ -471,6 +476,7 @@ class Signal:
         raise SignalsError(SignalsStatus.NOT_FOUND,
                            "the signal does not fall below the requested fraction inside its support")
 
+    @checked()
     def is_even(self, tol: float = 1e-6) -> bool:
         """Check if x(-coord) == x(coord)."""
         pts = self.axis.points()
@@ -481,6 +487,7 @@ class Signal:
                 return False
         return True
 
+    @checked()
     def is_odd(self, tol: float = 1e-6) -> bool:
         """Check if x(-coord) == -x(coord)."""
         pts = self.axis.points()
@@ -491,6 +498,7 @@ class Signal:
                 return False
         return True
 
+    @checked()
     def shift(self, offset: float) -> Signal:
         """Time shift: y(coord) = x(coord - offset).
 
@@ -533,6 +541,7 @@ class Signal:
             name=f"{self.name}_reflected",
         )
 
+    @checked()
     def scale_amplitude(self, factor: float | complex) -> Signal:
         """Amplify/attenuate amplitude by scalar factor."""
         new_values = tuple(v * factor for v in self.values)

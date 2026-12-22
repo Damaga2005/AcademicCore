@@ -20,6 +20,7 @@ from academic_core.domain.signals.conv import apparent_frequency, sinc
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.signals.errors import require_member
+from academic_core.domain.signals.errors import checked
 
 
 class ReconstructorKind(str, Enum):
@@ -94,6 +95,7 @@ def nyquist_min_rate_hz(frequencies: Sequence[float], unit: str = "Hz") -> float
     return 1.0 / nyquist_max_period_s(frequencies, unit)
 
 
+@checked()
 def evaluate_sampling_nyquist(
     signal_frequencies: List[float], fm_hz: float
 ) -> SamplingVerdict:

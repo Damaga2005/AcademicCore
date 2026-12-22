@@ -20,12 +20,14 @@ from typing import Callable, List, Optional, Sequence, Tuple, Union
 from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.conv import F_to_f
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.errors import checked
 
 
 # ---------------------------------------------------------------------------
 # Polynomial Root Finding (Pure Python with backend fallback)
 # ---------------------------------------------------------------------------
 
+@checked()
 def find_polynomial_roots(
     coeffs: Sequence[Union[float, complex]]
 ) -> List[complex]:
@@ -107,6 +109,7 @@ def find_polynomial_roots(
 # Structured Graphical Data Payloads
 # ---------------------------------------------------------------------------
 
+@checked()
 def poles_are_stable(poles, z_plane: bool = True, tol: float = 1e-9) -> bool:
     """BIBO stability read from the poles of a causal rational system.
 
@@ -126,6 +129,7 @@ def poles_are_stable(poles, z_plane: bool = True, tol: float = 1e-9) -> bool:
     return True
 
 
+@checked()
 def group_root_multiplicities(roots, tol: float = 1e-3):
     """Cluster numerically computed roots into (root, multiplicity) pairs.
 
@@ -627,6 +631,7 @@ class TransferFunctionZ:
             phase_rad=phase_rad,
         )
 
+    @checked()
     def filter(self, x: Sequence[Union[float, complex]]) -> List[Union[float, complex]]:
         """Apply discrete LTI difference equation recursion to input sequence x."""
         n_pts = len(x)
@@ -673,6 +678,7 @@ class TransferFunctionZ:
         u = [1.0 for _ in range(length)]
         return self.filter(u)
 
+    @checked(positive=("circle_points",))
     def pole_zero_plot_data(self, circle_points: int = 128) -> PoleZeroPlotData:
         """Generate structured data for pole-zero constellation plotting."""
         p_list = [(p.real, p.imag) for p in self.poles()]
@@ -705,6 +711,7 @@ class TransferFunctionZ:
             zeros=_group_roots_with_multiplicity(self.zeros()),
         )
 
+    @checked()
     def sum_abs_impulse_response_certified(self, tol: float = 1e-9, max_terms: int = 200000) -> AbsImpulseSumReport:
         """Σ|h[n]| con cota de cola geométrica certificada (SS-5).
 
@@ -847,6 +854,7 @@ class TransferFunctionZ:
         return cls(b=b, a=a, fm_hz=fs)
 
     @classmethod
+    @checked()
     def from_poles_zeros(cls, poles: Sequence[complex], zeros: Sequence[complex] = (),
                          gain: float = 1.0, fm_hz: Optional[float] = None) -> "TransferFunctionZ":
         """H(z) = g * prod(1 - z_i z^-1) / prod(1 - p_i z^-1) (coefficients in z^-1).
@@ -1382,6 +1390,7 @@ class TransferFunctionS:
         """f_3dB: lowest f > 0 with |H|^2 = |H(0)|^2 / 2 (drop of 10*log10(2) dB)."""
         return self.cutoff_hz(drop_db=10.0 * math.log10(2.0))
 
+    @checked()
     def cutoff_hz(self, drop_db: float = 3.0, f_max_hz: float = 1e12) -> float:
         """Lowest f > 0 (Hz) where |H(j2pi f)| falls drop_db below |H(0)|.
 
@@ -1429,6 +1438,7 @@ class TransferFunctionS:
         omega = _finite_frequency(omega, "omega")
         return FrequencyPoint(omega, "rad/s", self.evaluate_s(complex(0.0, omega)))
 
+    @checked()
     def frequency_response(
         self, omega_min: float = 0.1, omega_max: float = 1000.0, num_points: int = 500
     ) -> BodePlotData:
@@ -1544,6 +1554,7 @@ class FourierSeriesReport:
             raise SignalsError(SignalsStatus.INVALID, "harmonic not analysed")
         return abs(ck[int(k)]) if k == 0 else 2.0 * abs(ck[int(k)])
 
+    @checked()
     def nonzero_harmonics(self, rel_tol: float = 1e-6) -> List[int]:
         """Indices k >= 1 whose |c_k| exceeds ``rel_tol`` times the largest |c_k| (k >= 1)."""
         if not rel_tol > 0.0:
@@ -1554,6 +1565,7 @@ class FourierSeriesReport:
             return []
         return sorted(k for k, m in pos if m > rel_tol * top)
 
+    @checked()
     def nonzero_harmonic_frequencies_hz(self, rel_tol: float = 1e-6) -> List[float]:
         """k * f0 for every harmonic returned by :meth:`nonzero_harmonics`."""
         return [k * self.f0 for k in self.nonzero_harmonics(rel_tol)]
@@ -1744,6 +1756,7 @@ class ResidueZResult:
     is_stable: bool
 
 
+@checked()
 def residuez(
     b: Sequence[Union[float, complex]],
     a: Sequence[Union[float, complex]],
@@ -1874,6 +1887,7 @@ def residuez(
     )
 
 
+@checked()
 def fourier_coeffs_closed_form(
     kind: str,
     period: float,
@@ -1924,6 +1938,7 @@ def fourier_coeffs_closed_form(
             raise SignalsError(SignalsStatus.INVALID, f"Tipo de señal base desconocido: {kind!r} (rect_pulse, triangular, sawtooth, exponential)")
     return out
 
+@checked()
 def ma1_spectral_factors(constant: float, cos_coeff: float, response_at_pi: Optional[float] = None,
                          tol: float = 1e-9) -> List[Tuple[float, float]]:
     """Real first-order FIR factors b0 + b1 e^{-jW} of S(W) = constant + cos_coeff cos(W).

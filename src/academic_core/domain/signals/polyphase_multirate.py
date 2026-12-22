@@ -20,6 +20,7 @@ from typing import List, Sequence
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal
+from academic_core.domain.signals.errors import checked
 
 
 @dataclass(frozen=True)
@@ -34,6 +35,7 @@ class MultirateCharacterizationReport:
     description: str
 
 
+@checked()
 def polyphase_decomposition(h: Sequence[float], factor: int) -> List[List[float]]:
     """Ramas E_r con h[r + k*factor] = E_r[k], r = 0..factor-1."""
     if factor <= 0:
@@ -61,6 +63,7 @@ def _at(seq: Sequence[float], idx: int) -> float:
     return seq[idx] if 0 <= idx < len(seq) else 0.0
 
 
+@checked()
 def downsample_polyphase(values: Sequence[float], h: Sequence[float], factor_M: int, phase: int = 0) -> List[float]:
     """Diezmado por ramas nobles: y[m] = sum_r (E_r * x_r)[m].
 
@@ -93,6 +96,7 @@ def downsample_polyphase(values: Sequence[float], h: Sequence[float], factor_M: 
     return out
 
 
+@checked()
 def upsample_polyphase(values: Sequence[float], h: Sequence[float], factor_L: int) -> List[float]:
     """Interpolacion por ramas: la subsecuencia s de salida es E_s filtrando x.
 
@@ -120,6 +124,7 @@ def upsample_polyphase(values: Sequence[float], h: Sequence[float], factor_L: in
     return result
 
 
+@checked()
 def resample_polyphase(values: Sequence[float], h: Sequence[float], up_factor_L: int, down_factor_M: int, phase: int = 0) -> List[float]:
     """Remuestreo racional polifasico combinado (identidades nobles).
 
@@ -171,6 +176,7 @@ def _dft_mag_at(values: Sequence[float], freq_norm: float) -> float:
     return math.hypot(re, im)
 
 
+@checked()
 def characterize_multirate(
     operation: str,
     factor: int,
@@ -221,6 +227,7 @@ def characterize_multirate(
     )
 
 
+@checked()
 def downsample_polyphase_signal(signal: Signal, h: Sequence[float], factor_M: int, phase: int = 0) -> Signal:
     """Diezmado polifasico sobre un ``Signal`` (conserva el instante inicial)."""
     vals = [float(v) for v in signal.values]
@@ -239,6 +246,7 @@ def downsample_polyphase_signal(signal: Signal, h: Sequence[float], factor_M: in
     )
 
 
+@checked()
 def upsample_polyphase_signal(signal: Signal, h: Sequence[float], factor_L: int) -> Signal:
     """Interpolacion polifasica sobre un ``Signal`` (sin cola extra al final)."""
     vals = [float(v) for v in signal.values]

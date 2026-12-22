@@ -17,12 +17,14 @@ from typing import Callable, List, Optional, Sequence, Tuple
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.stochastic_processes import estimate_autocorrelation
+from academic_core.domain.signals.errors import checked
 
 
 # ---------------------------------------------------------------------------
 # Algebra lineal minima (sistemas pequenos)
 # ---------------------------------------------------------------------------
 
+@checked()
 def solve_linear_system(matrix: Sequence[Sequence[float]], rhs: Sequence[float]) -> List[float]:
     """Eliminacion gaussiana con pivote parcial."""
     n = len(rhs)
@@ -83,6 +85,7 @@ class AmplitudeEstimate:
     is_unbiased: bool
 
 
+@checked()
 def estimate_amplitude_ml(x: Sequence[float], template: Sequence[float], sigma: float) -> AmplitudeEstimate:
     """a_ml = (s.x)/||s||^2; varianza = CRB = sigma^2/||s||^2 (alcanzada)."""
     if sigma <= 0 or len(x) != len(template) or not template:
@@ -93,6 +96,7 @@ def estimate_amplitude_ml(x: Sequence[float], template: Sequence[float], sigma: 
     return AmplitudeEstimate(estimate=_dot(template, x) / ss, method="ML", posterior_or_crlb_variance=sigma * sigma / ss, is_unbiased=True)
 
 
+@checked()
 def estimate_amplitude_map(x: Sequence[float], template: Sequence[float], sigma: float, prior_mean: float, prior_var: float) -> AmplitudeEstimate:
     """MAP con priori N(prior_mean, prior_var): media y varianza posteriores."""
     if sigma <= 0 or prior_var <= 0 or len(x) != len(template) or not template:
@@ -114,6 +118,7 @@ def noise_sigma_for_snr_db(amplitude: float, snr_db: float) -> float:
     return abs(float(amplitude)) * 10.0 ** (-float(snr_db) / 20.0)
 
 
+@checked()
 def crlb_amplitude(template: Sequence[float], sigma: float) -> float:
     """Cota de Cramer-Rao: sigma^2 / ||s||^2."""
     ss = _norm2(template)
@@ -137,6 +142,7 @@ class QuadratureEstimate:
     freq_norm: float
 
 
+@checked()
 def estimate_quadrature_ls(x: Sequence[float], freq_norm: float, sigma: float) -> QuadratureEstimate:
     """LS sobre [cos(2pi F n), sin(2pi F n)]; CRB por Jacobiano desde (alpha,beta)."""
     if not (0.0 < freq_norm < 0.5) or sigma <= 0 or len(x) < 3:
@@ -167,6 +173,7 @@ def estimate_quadrature_ls(x: Sequence[float], freq_norm: float, sigma: float) -
     )
 
 
+@checked()
 def crlb_frequency(amplitude: float, sigma: float, n_samples: int) -> float:
     """CRB asintotica var(F) en ciclos/muestra (A y phi desconocidos).
 
@@ -241,6 +248,7 @@ def estimate_frequency_ml(x: Sequence[float], sigma: float) -> FrequencyEstimate
     )
 
 
+@checked()
 def estimate_doppler_shift(x: Sequence[float], carrier_freq_norm: float, sigma: float) -> FrequencyEstimate:
     """Desviacion Doppler (en ciclos/muestra) = F estimada - portadora."""
     est = estimate_frequency_ml(x, sigma)
@@ -274,6 +282,7 @@ def _interp_template(template: Sequence[float], positions: Sequence[float]) -> L
     return out
 
 
+@checked()
 def estimate_delay_ml(x: Sequence[float], template: Sequence[float], sigma: float) -> DelayEstimate:
     """ML de retardo: correlacion entera + refinamiento fraccionario dorado.
 
@@ -367,6 +376,7 @@ def estimator_mc(estimator: Callable[[int], float], true_value: float, n_trials:
     return EstimatorMCReport(true_value=true_value, mean_estimate=mean_est, bias=mean_est - true_value, variance=var, mse=mse, n_trials=n_trials, seed=seed)
 
 
+@checked()
 def amplitude_estimation_mc(template: Sequence[float], amplitude: float, sigma: float, n_trials: int, seed: int) -> EstimatorMCReport:
     """MC del estimador ML de amplitud frente a su CRB."""
     def run(trial_seed: int) -> float:
@@ -389,6 +399,7 @@ class ArModelEstimate:
     order: int
 
 
+@checked()
 def levinson_durbin(r: Sequence[float], order: int) -> ArModelEstimate:
     """Levinson-Durbin desde la secuencia de autocorrelacion r[0..order]."""
     if len(r) < order + 1 or order < 1:
@@ -505,6 +516,7 @@ def _convolution_matrix(symbols: Sequence[float], n_out: int, channel_len: int) 
     return S
 
 
+@checked()
 def estimate_channel_ls(received: Sequence[float], symbols: Sequence[float], channel_len: int) -> ChannelEstimate:
     """Canales LS por ecuaciones normales con la matriz de convolucion."""
     if channel_len < 1 or not received or not symbols:
@@ -519,6 +531,7 @@ def estimate_channel_ls(received: Sequence[float], symbols: Sequence[float], cha
     return ChannelEstimate(taps=h, method="ls", residual_variance=rv)
 
 
+@checked(nonempty=("received",))
 def estimate_channel_mmse(received: Sequence[float], symbols: Sequence[float], channel_len: int, sigma: float, prior_cov: Optional[Sequence[Sequence[float]]] = None) -> ChannelEstimate:
     """MMSE: h = (S^T S + sigma^2 R_h^-1)^-1 S^T y (R_h = I por defecto)."""
     if sigma <= 0:

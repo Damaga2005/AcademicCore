@@ -21,6 +21,7 @@ from typing import List, Optional, Sequence, Tuple
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.stochastic_processes import symmetric_eigen_decomposition
+from academic_core.domain.signals.errors import checked
 
 
 # ---------------------------------------------------------------------------
@@ -45,6 +46,7 @@ def _dct_table_build(n: int) -> Tuple[Tuple[float, ...], ...]:
 _dct_table_cached = lru_cache(maxsize=16)(_dct_table_build)
 
 
+@checked()
 def dct_ii(x: Sequence[float]) -> List[float]:
     """DCT-II ortonormal: X[k] = sqrt(2/N) c_k sum_n x[n] cos(pi k (2n+1)/(2N))."""
     n = len(x)
@@ -59,6 +61,7 @@ def dct_ii(x: Sequence[float]) -> List[float]:
     return out
 
 
+@checked()
 def idct_ii(X: Sequence[float]) -> List[float]:
     """Inversa de la DCT-II ortonormal (su traspuesta)."""
     n = len(X)
@@ -159,6 +162,7 @@ def _check_even_length(values: Sequence[float]) -> int:
     return n
 
 
+@checked()
 def qmf_analysis(values: Sequence[float], lowpass: Sequence[float]) -> Tuple[List[float], List[float]]:
     """Analisis QMF periodico: aproximacion y detalle diezmados x2.
 
@@ -185,6 +189,7 @@ def qmf_analysis(values: Sequence[float], lowpass: Sequence[float]) -> Tuple[Lis
     return approx, detail
 
 
+@checked()
 def qmf_synthesis(approx: Sequence[float], detail: Sequence[float], lowpass: Sequence[float]) -> List[float]:
     """Sintesis QMF periodica (traspuesta del analisis): reconstruccion perfecta."""
     if len(approx) != len(detail) or not approx:
@@ -214,6 +219,7 @@ WAVELET_FILTERS = {
 }
 
 
+@checked()
 def reconstruction_max_abs_error(original: Sequence[float], reconstructed: Sequence[float]) -> float:
     """max_n |x[n] - x_rec[n]| (error de reconstruccion perfecta).
 
@@ -226,6 +232,7 @@ def reconstruction_max_abs_error(original: Sequence[float], reconstructed: Seque
     return max(abs(x - y) for x, y in zip(a, b))
 
 
+@checked()
 def wavelet_dwt(values: Sequence[float], wavelet: str = "haar", levels: int = 1) -> List[float]:
     """DWT multinivel periodica: [aprox_L, detalle_L, ..., detalle_1]."""
     if wavelet not in WAVELET_FILTERS:
@@ -247,6 +254,7 @@ def wavelet_dwt(values: Sequence[float], wavelet: str = "haar", levels: int = 1)
     return out
 
 
+@checked()
 def wavelet_idwt(coeffs: Sequence[float], wavelet: str = "haar", levels: int = 1, original_length: Optional[int] = None) -> List[float]:
     """Inversa de ``wavelet_dwt`` (reconstruccion perfecta periodica)."""
     if wavelet not in WAVELET_FILTERS:

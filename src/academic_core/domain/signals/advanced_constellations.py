@@ -7,6 +7,7 @@ from typing import List
 
 from academic_core.domain.circuits.comms.constellation import gray_code as _comms_gray_code
 from academic_core.domain.circuits.comms.constellation import mqam_constellation as _comms_mqam
+from academic_core.domain.signals.errors import checked
 
 # ---------------------------------------------------------------------------
 # 1. Modulaciones y Mapeos Avanzados
@@ -116,6 +117,7 @@ def generate_apsk16_points(radius_ratio_gamma: float = 2.6) -> List[AdvancedCons
 
 
 
+@checked()
 def constellation_decision_boundaries(ideal_points, tol: float = 1e-9):
     """Minimum-distance decision boundaries for two exact geometries.
 

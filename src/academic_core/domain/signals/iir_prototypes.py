@@ -30,6 +30,7 @@ from academic_core.domain.signals.iir_design import (
     estimate_chebyshev1_order,
 )
 from academic_core.domain.signals.template import FilterTemplate, FilterType
+from academic_core.domain.signals.errors import checked
 
 
 @dataclass(frozen=True)
@@ -44,6 +45,7 @@ class AnalogPrototypeResult:
     ripple_pass_db: float
     attenuation_stop_db: float
 
+    @checked()
     def magnitude_at(self, omega: float) -> float:
         """|H(j*omega)| del prototipo normalizado."""
         s = complex(0.0, omega)
@@ -99,6 +101,7 @@ def _simpson_integrate(func, a: float, b: float, tol: float = 1e-12, max_depth: 
     return recurse(a, b, fa, fm, fb, whole, tol, max_depth)
 
 
+@checked()
 def elliptic_f_incomplete(phi: float, m: float) -> float:
     """F(phi | m) = integral_0^phi dtheta / sqrt(1 - m sin^2 theta)."""
     if not (0.0 <= m < 1.0):
@@ -114,6 +117,7 @@ def elliptic_f_incomplete(phi: float, m: float) -> float:
     return _simpson_integrate(integrand, 0.0, phi)
 
 
+@checked()
 def jacobi_sncndn(u: float, m: float) -> Tuple[float, float, float]:
     """(sn(u|m), cn(u|m), dn(u|m)) para u real, por inversion de F con Newton."""
     if not (0.0 <= m < 1.0):
@@ -182,6 +186,7 @@ def _arc_jac_sc1(w: float, m: float) -> float:
 # Prototipos analogicos normalizados (corte en 1 rad/s)
 # ---------------------------------------------------------------------------
 
+@checked()
 def analog_iir_prototype(
     family: IIRFamily,
     order: int,
@@ -486,6 +491,7 @@ def iir_magnitude_response(result: IIRDesignResult, freqs_norm: Sequence[float])
     return out
 
 
+@checked()
 def design_iir_digital(
     family: IIRFamily,
     order: int,

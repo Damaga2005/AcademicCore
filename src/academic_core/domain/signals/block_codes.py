@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from typing import List, Sequence, Tuple
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.convolutional_codes import _check_bits
+from academic_core.domain.signals.errors import checked
 
 # ---------------------------------------------------------------------------
 # Hamming de bloque
@@ -21,6 +22,7 @@ class HammingCode:
         return self.n - self.m
 
 
+@checked()
 def hamming_encode(code: HammingCode, data_bits: Sequence[int]) -> List[int]:
     """Hamming sistematico: posiciones potencia de dos son parity bits."""
     data = _check_bits(data_bits)
@@ -43,6 +45,7 @@ def hamming_encode(code: HammingCode, data_bits: Sequence[int]) -> List[int]:
     return word
 
 
+@checked()
 def hamming_decode(code: HammingCode, word: Sequence[int]) -> Tuple[List[int], int]:
     """Decodifica corrigiendo un error simple. Devuelve (datos, posicion_error_1index o 0)."""
     w = _check_bits(word)
@@ -75,6 +78,7 @@ def hamming_decode(code: HammingCode, word: Sequence[int]) -> Tuple[List[int], i
 # Intercalador de bloque
 # ---------------------------------------------------------------------------
 
+@checked()
 def block_interleave(bits: Sequence[int], rows: int, cols: int) -> List[int]:
     """Escribe por filas y lee por columnas (rellena con ceros al final)."""
     data = _check_bits(bits)
@@ -85,6 +89,7 @@ def block_interleave(bits: Sequence[int], rows: int, cols: int) -> List[int]:
     return [matrix[r][c] for c in range(cols) for r in range(rows)]
 
 
+@checked()
 def block_deinterleave(bits: Sequence[int], rows: int, cols: int) -> List[int]:
     """Inversa del intercalado por bloque."""
     data = _check_bits(bits)

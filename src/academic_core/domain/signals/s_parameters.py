@@ -33,6 +33,7 @@ from academic_core.domain.signals.transmission_lines import (
     calculate_insertion_loss_db,
     calculate_return_loss_db,
 )
+from academic_core.domain.signals.errors import checked
 
 # ---------------------------------------------------------------------------
 # 3. Two-Port S-Parameters & Matrix Conversions
@@ -260,6 +261,7 @@ def y_to_s(y11: complex, y12: complex, y21: complex, y22: complex, z0: float = 5
     return _rounded_s(_ctp.abcd_from_y(y11, y12, y21, y22), z0)
 
 
+@checked(nonempty=("abcd1", "abcd2",))
 def cascade_abcd(
     abcd1: Tuple[complex, complex, complex, complex],
     abcd2: Tuple[complex, complex, complex, complex],
@@ -322,6 +324,7 @@ def s_matrix_shunt_y(y: complex, z0: float = 50.0) -> SMatrix:
     return abcd_to_s(a, b, c, d, z0=z0)
 
 
+@checked()
 def s_matrix_attenuator(attenuation_db: float, z0: float = 50.0) -> SMatrix:
     """Generate S-matrix for an ideal matched symmetric attenuator pad."""
     if attenuation_db < 0.0:

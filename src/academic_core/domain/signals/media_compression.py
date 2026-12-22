@@ -27,6 +27,7 @@ from academic_core.domain.signals.jpeg_baseline import decode_jpeg_gray, encode_
 from academic_core.domain.signals.motion_compensation import compensate, estimate_motion
 from academic_core.domain.signals.parameter_estimation import levinson_durbin
 from academic_core.domain.signals.stochastic_processes import estimate_autocorrelation
+from academic_core.domain.signals.errors import checked
 
 
 JPEG_LUMINANCE_TABLE = [
@@ -227,6 +228,7 @@ def lpc_encode(signal: Sequence[float], order: int) -> LpcResult:
     return LpcResult(predictor_coeffs=coeffs, reflection_coeffs=res.reflection_coeffs, residual=residual, residual_variance=rv, order=order, is_stable=stable)
 
 
+@checked()
 def lpc_synthesis(coeffs: Sequence[float], residual: Sequence[float]) -> List[float]:
     """Sintesis LPC desde estado nulo: xhat[n] = residuo[n] + sum_k c_k xhat[n-1-k]."""
     order = len(coeffs)

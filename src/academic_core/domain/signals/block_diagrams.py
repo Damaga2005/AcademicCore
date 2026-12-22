@@ -31,6 +31,7 @@ from academic_core.domain.signals.transfer_function import (
     TransferFunctionZ,
     find_polynomial_roots,
 )
+from academic_core.domain.signals.errors import checked
 
 
 def _mul(p: Sequence[complex], q: Sequence[complex]) -> List[complex]:
@@ -110,6 +111,7 @@ def z_feedback_loop(forward: TransferFunctionZ, feedback: TransferFunctionZ = No
     return TransferFunctionZ(b=num, a=den)
 
 
+@checked()
 def z_stable_gain_intervals(open_loop: TransferFunctionZ, k_min: float = -math.inf,
                             k_max: float = math.inf) -> List[Tuple[float, float]]:
     """Open K intervals in (k_min, k_max) where K L / (1 + K L) is stable and causal.

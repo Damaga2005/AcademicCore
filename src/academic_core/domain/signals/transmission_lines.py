@@ -49,6 +49,7 @@ from academic_core.domain.circuits.rf import margins as _rf_margins
 from academic_core.domain.circuits.rf import matching as _rf_matching
 from academic_core.domain.circuits.rf import primitives as _rf_primitives
 from academic_core.domain.circuits.rf import smith as _rf_smith
+from academic_core.domain.signals.errors import checked
 
 def _d(x: float) -> Decimal:
     # exact binary value of the float (Decimal(repr(x)) would move it by up to 0.5 ulp)
@@ -490,6 +491,7 @@ class DoubleStubReport:
     solutions: List[Tuple[float, float]]  # (l1_lambda, l2_lambda)
 
 
+@checked()
 def solve_double_stub_matching(
     z_load: complex,
     z0: float = 50.0,

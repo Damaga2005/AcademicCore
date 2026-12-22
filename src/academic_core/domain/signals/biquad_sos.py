@@ -21,6 +21,7 @@ from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.transfer_function import (
     find_polynomial_roots,
 )
+from academic_core.domain.signals.errors import checked
 
 
 @dataclass(frozen=True)
@@ -105,6 +106,7 @@ class QuantizationReport:
     quantized_poles: List[complex]
 
 
+@checked()
 def polynomial_group_delay(coeffs: Sequence[float], w: float) -> float:
     """Exact group delay [samples] of C(z) = sum_k c_k z^-k at w [rad/sample].
 
@@ -144,6 +146,7 @@ class BiquadCascade:
         return all(s.is_stable for s in self.sections)
 
     @classmethod
+    @checked()
     def from_poles_zeros(
         cls,
         poles: Sequence[complex],
@@ -282,6 +285,7 @@ class BiquadCascade:
         return cls(gain=gain, sections=sections, fm_hz=fm_hz)
 
     @classmethod
+    @checked()
     def from_tf(
         cls,
         b: Sequence[Union[float, complex]],
@@ -339,6 +343,7 @@ class BiquadCascade:
 
         return f_norm, mag_db, phase_deg
 
+    @checked(positive=("num_points",))
     def group_delay(
         self, num_points: int = 512
     ) -> Tuple[List[float], List[float], List[float]]:
@@ -392,6 +397,7 @@ class BiquadCascade:
 
         return f_norm, group_delays, phase_delays
 
+    @checked()
     def filter(
         self, x: Sequence[float], topology: str = "TDF2"
     ) -> List[float]:
@@ -444,6 +450,7 @@ class BiquadCascade:
     filter_signal = filter
 
 
+@checked(positive=("num_points",))
 def group_delay(
     b: Sequence[float], a: Sequence[float], num_points: int = 128, fm_hz: Optional[float] = None
 ) -> Tuple[List[float], List[float], List[float]]:

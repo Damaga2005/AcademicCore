@@ -20,6 +20,7 @@ from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.sampling import ReconstructorKind
 from academic_core.domain.signals.windows import WindowKind, analyze_window
 from academic_core.domain.signals.errors import require_member
+from academic_core.domain.signals.errors import checked
 
 
 @dataclass(frozen=True)
@@ -33,6 +34,7 @@ class DecibelReport:
     interpretation_power: str
 
 
+@checked()
 def db_calculator(ratio: float) -> DecibelReport:
     """Convert linear ratio to amplitude and power decibels.
 
@@ -51,6 +53,7 @@ def db_calculator(ratio: float) -> DecibelReport:
     )
 
 
+@checked()
 def db_to_ratio(db_val: float, is_amplitude: bool = True) -> float:
     """Convert decibels back to linear ratio."""
     factor = 20.0 if is_amplitude else 10.0
@@ -70,6 +73,7 @@ class SpectralResolutionInfo:
     equivalent_noise_bandwidth_hz: float
 
 
+@checked()
 def spectral_resolution_calculator(
     L: int,
     fm_hz: float,
@@ -105,6 +109,7 @@ class FilterTolerances:
     H_max: float
 
 
+@checked()
 def alpha_to_delta(alpha_p_db: float, alpha_a_db: float) -> FilterTolerances:
     """Convert passband ripple alpha_p and stopband attenuation alpha_a (in dB) to delta_p, delta_a.
 
@@ -126,6 +131,7 @@ def alpha_to_delta(alpha_p_db: float, alpha_a_db: float) -> FilterTolerances:
     )
 
 
+@checked()
 def delta_to_alpha(delta_p: float, delta_a: float) -> FilterTolerances:
     """Convert delta_p and delta_a to alpha_p (dB) and alpha_a (dB)."""
     if not (0.0 < delta_p < 1.0) or delta_a <= 0.0:
@@ -153,6 +159,7 @@ class DACorrectionInfo:
     required_equalizer_gain_db: float
 
 
+@checked()
 def da_reconstruction_compensation(
     f_hz: float,
     fm_hz: float,
@@ -190,6 +197,7 @@ def da_reconstruction_compensation(
     )
 
 
+@checked()
 def effective_impulse_duration(
     tau_seconds: float,
     attenuation_ratio: float = 100.0,

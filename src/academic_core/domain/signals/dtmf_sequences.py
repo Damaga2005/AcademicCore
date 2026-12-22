@@ -10,6 +10,7 @@ from academic_core.domain.signals.dtmf import (
     DTMF_LOW_FREQS,
     _goertzel_magnitude,
 )
+from academic_core.domain.signals.errors import checked
 
 # ---------------------------------------------------------------------------
 # 6. DTMF Telephone Keypad & Continuous Goertzel Stream Decoder
@@ -33,6 +34,7 @@ class DTMFSequenceDialer:
     """Synthesizes complete dialing sequences of DTMF tones with pauses and impairments."""
 
     @staticmethod
+    @checked(positive=("sample_rate",))
     def dial_sequence(
         sequence: str,
         tone_duration_ms: float = 70.0,
@@ -91,6 +93,7 @@ class DTMFStreamDecoder:
     """Decodes continuous audio streams into DTMF symbols using sliding Goertzel estimation."""
 
     @staticmethod
+    @checked(positive=("sample_rate",))
     def decode_stream(
         samples: Sequence[float],
         sample_rate: int = 8000,

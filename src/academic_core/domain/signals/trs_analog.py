@@ -25,12 +25,14 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from typing import Dict, List, Sequence
+from academic_core.domain.signals.errors import checked
 
 
 # ---------------------------------------------------------------------------
 # Bessel Functions of the First Kind (Series Approximations for Orders 0..6)
 # ---------------------------------------------------------------------------
 
+@checked()
 def bessel_j(n: int, x: float, max_terms: int = 25) -> float:
     """Compute Bessel function of the first kind J_n(x) using Taylor series."""
     n = abs(n)
@@ -66,6 +68,7 @@ class AMReport:
     snr_envelope_penalty_db: float
 
 
+@checked()
 def analyze_am_modulation(
     ac: float,
     m: float,
@@ -125,6 +128,7 @@ def analyze_am_modulation(
     )
 
 
+@checked()
 def generate_am_dsb_lc(
     ac: float,
     m: float,
@@ -138,6 +142,7 @@ def generate_am_dsb_lc(
     return [ac * (1.0 + m * math.cos(omega_m * t)) * math.cos(omega_c * t) for t in t_vals]
 
 
+@checked()
 def generate_am_dsb_sc(
     ac: float,
     fm: float,
@@ -150,6 +155,7 @@ def generate_am_dsb_sc(
     return [ac * math.cos(omega_m * t) * math.cos(omega_c * t) for t in t_vals]
 
 
+@checked()
 def generate_ssb(
     ac: float,
     fm: float,
@@ -201,6 +207,7 @@ class FMReport:
     is_narrowband: bool
 
 
+@checked(positive=("deemphasis_tau",))
 def analyze_fm_modulation(
     fc: float,
     delta_f: float,
@@ -260,6 +267,7 @@ def analyze_fm_modulation(
     )
 
 
+@checked(positive=("fm",))
 def generate_fm_signal(
     ac: float,
     fc: float,
@@ -278,6 +286,7 @@ def generate_fm_signal(
 # Rendiment SNR Post-Detecció en Sistemes Analògics
 # ---------------------------------------------------------------------------
 
+@checked()
 def snr_post_detection_am(snr_base: float, m: float, pm: float = 0.5) -> float:
     """Calcula la SNR de sortida per a AM amb detector d'envolupant sobre el llindar.
 
@@ -287,6 +296,7 @@ def snr_post_detection_am(snr_base: float, m: float, pm: float = 0.5) -> float:
     return eta * snr_base
 
 
+@checked()
 def snr_post_detection_fm(snr_base: float, beta: float) -> float:
     """Calcula la SNR de sortida per a FM sobre el llindar davant soroll AWGN.
 
@@ -317,6 +327,7 @@ def _analytic_signal_fft(x: Sequence[float]) -> List[complex]:
     return _be.ifft(filtered, n=n)
 
 
+@checked()
 def demodulate_fm_signal(samples: Sequence[float], sample_rate_hz: float, carrier_hz: float, freq_deviation_hz: float) -> List[float]:
     """Demodula FM de tono puro por frecuencia instantanea (cuadratura Hilbert).
 

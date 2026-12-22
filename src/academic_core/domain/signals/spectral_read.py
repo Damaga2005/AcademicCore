@@ -22,6 +22,7 @@ from academic_core.domain.signals.conv import F_to_f
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.windows import WindowKind
 from academic_core.domain.signals.errors import require_member
+from academic_core.domain.signals.errors import checked
 
 
 @dataclass(frozen=True)
@@ -50,6 +51,7 @@ class InverseReadingResult:
     delta_k: Optional[int] = None
 
 
+@checked()
 def solve_inverse_spectrum(
     N: int,
     peaks: List[Tuple[int, float]],  # (k, magnitude)
@@ -263,6 +265,7 @@ class EchoInferenceResult:
     mag_ratio: float
 
 
+@checked()
 def infer_echo_parameters(N: int, delta_k: float, mag_max: float, mag_min: float) -> EchoInferenceResult:
     """Infiere (a, L) del eco desde Δk entre picos y ratio max/min."""
     if N <= 0 or delta_k <= 0 or mag_max <= 0 or mag_min <= 0 or mag_max < mag_min:

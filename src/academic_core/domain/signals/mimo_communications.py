@@ -20,6 +20,7 @@ from typing import List, Sequence, Tuple
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.ofdm_modulation import constellation_points
 from academic_core.domain.signals.stochastic_processes import symmetric_eigen_decomposition
+from academic_core.domain.signals.errors import checked
 
 Matrix = List[List[complex]]
 Vector = List[complex]
@@ -93,6 +94,7 @@ def singular_values_squared(H: Sequence[Sequence[complex]]) -> List[float]:
     return sorted([max(0.0, values[2 * i]) for i in range(nr)], reverse=True)
 
 
+@checked()
 def mimo_capacity(H: Sequence[Sequence[complex]], snr_db: float, total_power: float = 1.0) -> float:
     """Capacidad instantanea C = sum_i log2(1 + (P/(nt*sigma2)) lambda_i), sigma2=1.
 
@@ -106,6 +108,7 @@ def mimo_capacity(H: Sequence[Sequence[complex]], snr_db: float, total_power: fl
     return sum(math.log2(1.0 + rho * lam) for lam in lambdas)
 
 
+@checked()
 def mimo_capacity_waterfilling(H: Sequence[Sequence[complex]], snr_db: float, total_power: float = 1.0) -> float:
     """Capacidad con waterfilling sobre los autovalores (CSIT perfecto)."""
     Hm = _check_matrix(H)
@@ -163,6 +166,7 @@ def precoder_zf(H: Sequence[Sequence[complex]], total_power: float = 1.0) -> Mat
     return _normalize_power(W, total_power)
 
 
+@checked()
 def precoder_mmse(H: Sequence[Sequence[complex]], snr_db: float, total_power: float = 1.0) -> Matrix:
     """Precoder MMSE: W = H^H (H H^H + (nt/SNR) I)^-1."""
     Hm = _check_matrix(H)
@@ -246,6 +250,7 @@ class DiversityBerResult:
 _ALAMOUTI_GAIN = 1.0 / math.sqrt(2.0)
 
 
+@checked()
 def simulate_diversity_ber(scheme: str, snr_db: float, kind: str = "qpsk", n_symbols: int = 4000, seed: int = 99) -> DiversityBerResult:
     """BER sembrada sobre Rayleigh (bloque por simbolo/par) para esquemas comparados.
 

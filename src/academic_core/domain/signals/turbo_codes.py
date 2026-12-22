@@ -4,6 +4,7 @@ import random
 from typing import List, Sequence, Tuple
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.convolutional_codes import _check_bits
+from academic_core.domain.signals.errors import checked
 
 # ---------------------------------------------------------------------------
 # Codigo turbo (RSC + BCJR max-log-MAP iterativo)
@@ -61,6 +62,7 @@ def turbo_interleaver(n: int, seed: int = 4242) -> List[int]:
     return perm
 
 
+@checked()
 def turbo_encode(info_bits: Sequence[int], interleaver: Sequence[int]) -> Tuple[List[int], List[int], List[int]]:
     """Codificador turbo tasa 1/3: (sistematico, paridad1, paridad2).
 
@@ -132,6 +134,7 @@ def _bcjr_logmap(sys_llr: Sequence[float], par_llr: Sequence[float], prior_llr: 
     return posterior, extrinsic
 
 
+@checked()
 def turbo_decode(
     sys_llr: Sequence[float],
     par1_llr: Sequence[float],
@@ -168,6 +171,7 @@ def turbo_decode(
     return bits, posterior
 
 
+@checked()
 def llr_bpsk(samples: Sequence[float], noise_var: float) -> List[float]:
     """LLR=log(P0/P1) para BPSK bit0->-1, bit1->+1 en AWGN(sigma2): L=-2y/sigma2."""
     if noise_var <= 0:

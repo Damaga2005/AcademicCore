@@ -35,6 +35,7 @@ from typing import List, Optional, Sequence, Tuple
 
 from academic_core.domain.signals.conv import sinc
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus, require_member
+from academic_core.domain.signals.errors import checked
 
 
 # ---------------------------------------------------------------------------
@@ -127,6 +128,7 @@ class FourierSeriesSynthesizer:
     """Computes analytical harmonic coefficients, evaluates truncated series, and simulates Gibbs ringing."""
 
     @staticmethod
+    @checked()
     def get_preset_harmonics(
         preset: WaveformPreset,
         f0: float = 440.0,
@@ -275,6 +277,7 @@ class FourierSeriesSynthesizer:
         return a0, harmonics
 
     @staticmethod
+    @checked()
     def ideal_waveform(preset: WaveformPreset, f0: float, t_points: Sequence[float], amplitude: float = 1.0) -> List[float]:
         """Exact periodic waveform whose Fourier series ``get_preset_harmonics`` gives.
 
@@ -315,6 +318,7 @@ class FourierSeriesSynthesizer:
         return out
 
     @staticmethod
+    @checked()
     def period_grid(f0: float, n_periods: float = 2.0, num_points: int = 500) -> Tuple[float, List[float]]:
         """(T0, t) with T0 = 1/f0 and ``num_points + 1`` instants evenly covering
         [0, n_periods·T0] (2026-12-19, SIG-GAP-03: the Fourier tab built it)."""
@@ -326,6 +330,7 @@ class FourierSeriesSynthesizer:
         return t0, [i * (n_periods * t0) / float(n) for i in range(n + 1)]
 
     @staticmethod
+    @checked()
     def partial_power(a0: float, harmonics: Sequence[HarmonicComponent]) -> float:
         """Parseval truncado: P_K = a0^2 + sum_k (a_k^2 + b_k^2)/2.
 
@@ -359,6 +364,7 @@ class FourierSeriesSynthesizer:
         return 1.0
 
     @classmethod
+    @checked()
     def evaluate_waveform(
         cls,
         a0: float,
@@ -382,6 +388,7 @@ class FourierSeriesSynthesizer:
         return curve
 
     @classmethod
+    @checked(positive=("amplitude", "f0",))
     def analyze_gibbs(
         cls,
         preset: WaveformPreset = WaveformPreset.SQUARE,
@@ -455,6 +462,7 @@ class FourierSeriesSynthesizer:
         )
 
     @classmethod
+    @checked(positive=("sample_rate",))
     def synthesize_audio_timbre(
         cls,
         a0: float,
@@ -497,6 +505,7 @@ class GaborUncertaintyEngine:
     """Evaluates the Gabor-Heisenberg time-frequency limit for discrete windows."""
 
     @staticmethod
+    @checked(positive=("sample_rate",))
     def calculate_uncertainty(
         window_samples: Sequence[float], sample_rate: float
     ) -> GaborUncertaintyReport:

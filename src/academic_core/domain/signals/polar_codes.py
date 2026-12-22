@@ -3,6 +3,7 @@ import math
 from typing import List, Sequence, Tuple
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.convolutional_codes import _check_bits
+from academic_core.domain.signals.errors import checked
 
 # ---------------------------------------------------------------------------
 # Codigo polar + decodificacion SC
@@ -56,6 +57,7 @@ def _polar_encode_recursive(u: List[int]) -> List[int]:
     return [left[i] ^ right[i] for i in range(n // 2)] + right
 
 
+@checked()
 def polar_encode(info_bits: Sequence[int], n: int, frozen: Sequence[int]) -> List[int]:
     """Codificacion polar: coloca la informacion en posiciones no congeladas."""
     data = _check_bits(info_bits)
@@ -105,6 +107,7 @@ def _sc_decode(llrs: List[float], frozen_set: set, offset: int) -> Tuple[List[in
     return u, x
 
 
+@checked()
 def polar_sc_decode(llrs: Sequence[float], frozen: Sequence[int]) -> Tuple[List[int], List[int]]:
     """Decodificacion SC polar. LLR: log(P(bit0)/P(bit1)) por simbolo recibido.
 
