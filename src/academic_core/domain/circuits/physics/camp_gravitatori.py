@@ -193,7 +193,7 @@ def calculadora_camp_gravitatori_newtonia(entrada: dict[str, Any], traza: Trace)
     # Doble vía de verificación:
     # Vía A: Teorema del Virial estricto 2 * <Ek> + <Ep> == 0  =>  2 * E_k + E_p == 0
     virial_residuo = abs(2.0 * E_cinetica_orb + E_potencial_orb)
-    verificado_virial = virial_residuo < 1e-4 * abs(E_potencial_orb)
+    verificado_virial = virial_residuo <= 1e-4 * abs(E_potencial_orb)
 
     # Vía B: 3ª Ley de Kepler: T^2 / r^3 == 4*pi^2 / (G*M)
     kepler_ratio = (periodo_orbital_s**2) / (r_orb**3)

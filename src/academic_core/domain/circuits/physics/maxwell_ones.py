@@ -218,6 +218,8 @@ def antena_dipol_radiacio_i_espectre(entrada: dict[str, Any], traza: Trace) -> d
     if mode == "deteccio_espira":
         r_espira = num(entrada, "radi_espira_m")
         e_rms = num(entrada, "E_rms")
+        if e_rms < 0:
+            raise error("BAD_INPUT", "E_rms es un valor eficaz: no puede ser negativo")
         f = num(entrada, "frequencia_Hz")
 
         omega = 2.0 * math.pi * f

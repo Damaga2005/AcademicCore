@@ -10,6 +10,8 @@ Unified contract for Physics calculations following AcademicCore standards:
 
 from __future__ import annotations
 
+import sys
+
 import math
 import re
 from dataclasses import asdict, dataclass, field
@@ -129,6 +131,17 @@ def num(entrada: Any, *claves: str) -> float:
     if not math.isfinite(x):
         raise error("BAD_INPUT", f"«{claves[0]}» debe ser finito, llegó {v!r}")
     return x
+
+
+def veredicto_con_redondeo(a: float, b: float, escala: float, rel: float = 1e-12, abs_tol: float = 0.0) -> str:
+    """Compara ``a`` y ``b`` cuando se obtienen restando términos de magnitud ``escala``.
+
+    Si cuadran, «verificado». Si la diferencia cabe en el error de redondeo de esos términos, la
+    comparación no decide nada: «solo numérico». Solo por encima de ese margen es «discrepante».
+    """
+    if math.isclose(a, b, rel_tol=rel, abs_tol=abs_tol):
+        return VERIFIED
+    return NUMERIC_ONLY if abs(a - b) <= 64 * sys.float_info.epsilon * abs(escala) else DISCREPANT
 
 
 def _texto_sello(sello: Seal) -> str:

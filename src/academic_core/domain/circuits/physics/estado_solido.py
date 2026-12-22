@@ -287,7 +287,7 @@ def contacto_metal_semiconductor(entrada: dict[str, Any], traza: Trace) -> dict[
     else:
         clasificacion = "Schottky (barrera)"
     residuo = abs((phi_bn + phi_bp) - eg)
-    verificado = residuo <= 1e-12 * max(1.0, abs(eg))
+    verificado = residuo <= 1e-12 * max(1.0, abs(eg), abs(phi_bn), abs(phi_bp))
     traza.add(
         kind="metodo", rule="contacto.schottky_mott",
         label=f"Contacto metal-semiconductor tipo {tipo} (Schottky-Mott)",

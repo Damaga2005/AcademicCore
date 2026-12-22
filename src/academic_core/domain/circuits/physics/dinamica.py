@@ -725,10 +725,12 @@ def masa_variable_general(entrada: dict[str, Any], traza: Trace) -> dict[str, An
         return _interp(t, fuerzas) / _interp(t, masas) - u_escape * dm_dt / _interp(t, masas)
     velocidad = v0
     for i in range(len(tiempos) - 1):
-        sub = 20
-        paso = (tiempos[i + 1] - tiempos[i]) / sub
+        base = (tiempos[i + 1] - tiempos[i]) / 20
+        dm_dt = abs(masas[i + 1] - masas[i]) / (tiempos[i + 1] - tiempos[i])
         t_act = tiempos[i]
-        for _paso_i in range(sub):
+        while tiempos[i + 1] - t_act > 1e-12 * abs(base):
+            # el paso se acorta para que la masa no cambie más de un 1 % por paso
+            paso = min(base, tiempos[i + 1] - t_act, 0.01 * _interp(t_act, masas) / dm_dt if dm_dt else base)
             k1 = _rhs(t_act, i)
             k2 = _rhs(t_act + paso / 2.0, i)
             k3 = _rhs(t_act + paso / 2.0, i)

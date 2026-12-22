@@ -14,7 +14,7 @@ import math
 from typing import Any
 
 from academic_core.domain.circuits.mathlab.trace import Trace
-from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED, Seal
+from academic_core.domain.circuits.mathlab.verify import DISCREPANT, NUMERIC_ONLY, VERIFIED, Seal
 from academic_core.domain.circuits.physics.constantes import valor as _cte
 from academic_core.domain.circuits.physics.contrato import error, num, req
 from academic_core.domain.circuits.physics.materiales import obtener_material
@@ -126,7 +126,8 @@ def difusion_arrhenius(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
             "D_m2_s": "m^2/s", "longitud_difusion_m": "m",
             "concentracion_relativa_en_x": "1",
         },
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "inversion_logaritmica_arrhenius", f"Q={q_act:.6g}, Q_rec={q_reconstruido:.6g}"),
+        # si la exponencial se anula en coma flotante no queda nada que invertir: sin decidir
+        "sello": Seal(NUMERIC_ONLY if difusividad == 0 else (VERIFIED if verificado else DISCREPANT), "inversion_logaritmica_arrhenius", f"Q={q_act:.6g}, Q_rec={q_reconstruido:.6g}"),
         "hipotesis": (
             ("perfil_plano_semiinfinito", "asumida"),
             ("difusividad_constante_en_temperatura", "asumida"),
@@ -167,7 +168,8 @@ def vacantes_concentracion(entrada: dict[str, Any], traza: Trace) -> dict[str, A
             "fraccion_vacantes": fraccion, "numero_por_m3": numero,
         },
         "unidades": {"fraccion_vacantes": "1", "numero_por_m3": "1/m^3"},
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "inversion_logaritmica_vacantes", f"H={h_f:.6g}, H_rec={h_reconstruido:.6g}"),
+        # si la exponencial se anula en coma flotante no queda nada que invertir: sin decidir
+        "sello": Seal(NUMERIC_ONLY if fraccion == 0 else (VERIFIED if verificado else DISCREPANT), "inversion_logaritmica_vacantes", f"H={h_f:.6g}, H_rec={h_reconstruido:.6g}"),
         "hipotesis": (
             ("equilibrio_termico_defectos", "asumida"),
             ("entropia_formacion_suministrada", "cumplida"),

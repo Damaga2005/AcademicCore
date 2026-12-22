@@ -76,7 +76,8 @@ def equilibrio_general_3d(entrada: dict[str, Any], traza: Trace) -> dict[str, An
     matriz = [[direcciones[j][i] for j in range(3)] for i in range(3)]
     mags = _resolver_3x3(matriz, [-suma[0], -suma[1], -suma[2]])
     residuo = [suma[i] + sum(direcciones[j][i] * mags[j] for j in range(3)) for i in range(3)]
-    verificado = all(abs(r) < 1e-9 * max(1.0, abs(s)) for r, s in zip(residuo, suma))
+    escala_res = max([1.0] + [abs(x) for x in mags] + [abs(x) for x in suma])
+    verificado = all(abs(r) < 1e-9 * escala_res for r in residuo)
     traza.add(
         kind="metodo", rule="estatica.equilibrio_particula_3d",
         label="Equilibrio de partícula en 3D (sistema 3x3)",
@@ -206,11 +207,18 @@ def osciladores_acoplados_modos_normales(entrada: dict[str, Any], traza: Trace) 
     raiz = math.sqrt(disc)
     lam1 = (-b_coef - raiz) / (2.0 * a_coef)
     lam2 = (-b_coef + raiz) / (2.0 * a_coef)
+    lam1 = c_coef / (a_coef * lam2)  # Vieta: restar dos números casi iguales perdía la raíz pequeña
     if lam1 <= 0 or lam2 <= 0:
         raise error("BAD_INPUT", "frecuencias propias no positivas con estos valores")
-    def _ratio(lam: float) -> float:
-        return (k1 + k2 - lam * m1) / k2
-    r1, r2 = _ratio(lam1), _ratio(lam2)
+    # x2/x1 = m1·(a − λ)/k2, con a − λ = semi ± h escrito para que no cancele
+    semi = ((k1 + k2) / m1 - (k2 + k3) / m2) / 2.0
+    acople = k2 * k2 / (m1 * m2)
+    h = math.hypot(semi, math.sqrt(acople))
+    if semi >= 0:
+        dif1, dif2 = semi + h, -acople / (semi + h)
+    else:
+        dif1, dif2 = -acople / (semi - h), semi - h
+    r1, r2 = m1 * dif1 / k2, m1 * dif2 / k2
     ortogonalidad = m1 * 1.0 * 1.0 + m2 * r1 * r2
     residuo1 = a_coef * lam1 * lam1 + b_coef * lam1 + c_coef
     residuo2 = a_coef * lam2 * lam2 + b_coef * lam2 + c_coef
@@ -641,7 +649,7 @@ def potencial_efectivo_orbita(entrada: dict[str, Any], traza: Trace) -> dict[str
     excentricidad = math.sqrt(max(0.0, 1.0 + 2.0 * eps * h_esp * h_esp / (mu * mu)))
     u_eval = h_esp * h_esp / (2.0 * r_eval * r_eval) - mu / r_eval
     residuo_peri = abs(h_esp * h_esp / (2.0 * r_peri * r_peri) - mu / r_peri - eps)
-    verificado = residuo_peri <= 1e-9 * max(1.0, abs(eps))
+    verificado = residuo_peri <= 1e-9 * max(1.0, abs(eps), h_esp * h_esp / (2.0 * r_peri * r_peri), mu / r_peri)
     traza.add(
         kind="metodo", rule="gravitacion.potencial_efectivo_orbital",
         label="Potencial efectivo orbital y puntos de retorno",

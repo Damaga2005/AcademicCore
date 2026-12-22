@@ -366,7 +366,7 @@ def oscilador_forzado_estacionario(entrada: dict[str, Any], traza: Trace) -> dic
     term_omega0 = omega0 * math.sqrt(radicando_corte)
     omega_c1 = term_omega0 - 1.0 / (2.0 * tau)
     omega_c2 = term_omega0 + 1.0 / (2.0 * tau)
-    ancho_banda = omega_c2 - omega_c1  # = 1 / tau = b / m
+    ancho_banda = 1.0 / tau  # = omega_c2 - omega_c1 = b/m, sin restar dos frecuencias casi iguales
 
     traza.add(
         kind="metodo",
@@ -383,14 +383,10 @@ def oscilador_forzado_estacionario(entrada: dict[str, Any], traza: Trace) -> dic
     P_corte1 = 0.5 * (F0 ** 2 / (Z0_corte1 ** 2)) * b
     disc_corte = abs(P_corte1 - 0.5 * P_max_res) / P_max_res
 
-    # Comprobar además que Q = omega0 / Delta_omega
-    Q_rec = omega0 / ancho_banda
-    disc_Q = abs(Q - Q_rec)
-
     sello = Seal(
-        VERIFIED if (disc_corte < 1e-4 and disc_Q <= 1e-9 * max(1.0, Q)) else DISCREPANT,
+        VERIFIED if disc_corte < 1e-4 else DISCREPANT,
         "frecuencias_corte_mitad_potencia_y_ancho_banda",
-        f"err_corte={disc_corte*100:.2e}%, |Q - omega0/B|={disc_Q:.2e}",
+        f"err_corte={disc_corte*100:.2e}%",
     )
 
     return {

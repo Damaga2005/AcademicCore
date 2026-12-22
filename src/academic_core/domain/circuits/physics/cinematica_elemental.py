@@ -273,7 +273,7 @@ def calculadora_cinematica_mru_mrua_parabolico(entrada: dict[str, Any], traza: T
         # Independencia de movimientos y conservación de energía mecánica: E_m/m = (1/2)*v^2 + g*y = cte
         em_0 = 0.5 * (v0**2) + g * y0
         em_t = 0.5 * (v_total_t**2) + g * y_t
-        verificado = math.isclose(em_0, em_t, rel_tol=1e-5)
+        verificado = math.isclose(em_0, em_t, rel_tol=1e-5, abs_tol=1e-12 * (g * abs(y_t - y0) + v0 ** 2))
 
         sello = Seal(VERIFIED if verificado else DISCREPANT, "cinematica.parabolico", f"X_max={alcance_max:.2f} m, Y_max={y_max:.2f} m")
 

@@ -352,7 +352,11 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
                 n_tilde = complex(n_in)
         else:
             eps_r = num(entrada, "epsilon_r")
+            if eps_r <= 0:
+                raise error("BAD_INPUT", "epsilon_r debe ser positiva: el plasma (ε<0) no está modelado")
             tan_delta = num(entrada, "tan_delta")
+            if tan_delta < 0:
+                raise error("BAD_INPUT", "tan_delta no puede ser negativa (el medio no amplifica)")
             g_sigma = num(entrada, "conductividad_S_m")
             eps_im = (eps_r * tan_delta) + (g_sigma / (omega * EPSILON_0)) if omega > 0 else 0.0
             n_tilde = cmath.sqrt(complex(eps_r, -eps_im))
@@ -432,6 +436,8 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
     eps_r = num(entrada, "epsilon_r", "eps_r")
     tan_delta = num(entrada, "tan_delta")
     g_conductividad = num(entrada, "conductividad_S_m", "g")
+    if eps_r <= 0 or tan_delta < 0 or g_conductividad < 0:
+        raise error("BAD_INPUT", "epsilon_r > 0, tan_delta >= 0 y conductividad >= 0 (plasma y ganancia no modelados)")
     mu_r = num(entrada, "mu_r")
     mu_val = mu_r * MU_0
 

@@ -83,6 +83,7 @@ def equilibrio_termico_contacto(entrada: dict[str, Any], traza: Trace) -> dict[s
         sum_c += cap
 
     T_eq = sum_ct / sum_c
+    terminos = [(num(o, "C"), num(o, "T")) for o in cuerpos]
 
     # Calores transferidos y variación de entropía
     calores = {}
@@ -93,7 +94,7 @@ def equilibrio_termico_contacto(entrada: dict[str, Any], traza: Trace) -> dict[s
             raise error("BAD_INPUT", f"nombre de cuerpo repetido: {nombre}")
         cap = num(c, "C")
         temp = num(c, "T")
-        Q_i = cap * (T_eq - temp)
+        Q_i = cap * sum(c_j * (t_j - temp) for c_j, t_j in terminos) / sum_c  # sin restar T_eq − T
         calores[nombre] = Q_i
         delta_S_total += cap * math.log(T_eq / temp)
 

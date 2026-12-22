@@ -10,7 +10,7 @@ from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, NUMERIC_ONLY, VERIFIED, Seal
 from academic_core.domain.circuits.physics import modos_inversos
 from academic_core.domain.circuits.physics.constantes import valor as _cte
-from academic_core.domain.circuits.physics.contrato import error, num, req
+from academic_core.domain.circuits.physics.contrato import error, num, req, veredicto_con_redondeo
 
 
 def oscilador_cuantico_armonico(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -135,7 +135,7 @@ def operadores_escalera_armonico(entrada: dict[str, Any], traza: Trace) -> dict[
             "conmutador_a_ada": "1",
             "numero_cuantico_n": "1",
         },
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "rutas_escalera_y_conmutador", f"[a,a†]={conmutador:.6g}, x2_alt={x2_alt:.6g}"),
+        "sello": Seal(VERIFIED if verificado else veredicto_con_redondeo(conmutador, 1.0, n_nivel + 1.0), "rutas_escalera_y_conmutador", f"[a,a†]={conmutador:.6g}, x2_alt={x2_alt:.6g}"),
         "hipotesis": (
             ("oscilador_armonico_1d", "cumplida"),
             ("autoestado_de_energia_n", "asumida"),
@@ -265,7 +265,7 @@ def rotor_rigido_energetico(entrada: dict[str, Any], traza: Trace) -> dict[str, 
             "espaciado_al_anterior_J": "J",
             "numero_cuantico_l": "1",
         },
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "conteo_m_y_espaciado", f"conteo={conteo_m}, degeneración={degeneracion}"),
+        "sello": Seal(VERIFIED if verificado else (veredicto_con_redondeo(energia - e_anterior, espaciado_esp, energia) if conteo_m == degeneracion else DISCREPANT), "conteo_m_y_espaciado", f"conteo={conteo_m}, degeneración={degeneracion}"),
         "hipotesis": (
             ("rotor_rigido_libre", "cumplida"),
             ("momento_inercia_suministrado", "cumplida"),

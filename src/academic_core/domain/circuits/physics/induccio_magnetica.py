@@ -186,6 +186,8 @@ def generador_corrent_altern_i_bobina_giratoria(entrada: dict[str, Any], traza: 
 
     if mode == "generador_ca":
         N = num(entrada, "N")
+        if N <= 0:
+            raise error("BAD_INPUT", "el número de espiras debe ser positivo")
         B = num(entrada, "B")
         A = _area(entrada)
 
@@ -201,7 +203,7 @@ def generador_corrent_altern_i_bobina_giratoria(entrada: dict[str, Any], traza: 
             omega = num(entrada, "omega")
             f = omega / (2.0 * math.pi)
 
-        fem_max = N * B * A * omega
+        fem_max = N * abs(B) * A * abs(omega)  # amplitud: el signo de B solo cambia la fase
         fem_rms = fem_max / math.sqrt(2.0)
 
         sello = Seal(VERIFIED, "generador.ca.sinusoidal", f"fem_max={fem_max:.2f} V")

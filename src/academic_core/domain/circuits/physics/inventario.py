@@ -983,6 +983,7 @@ SIMBOLOS_PHY: dict[str, tuple[str, str]] = {
     "datos_secciones.SIGMA_TOTAL_235U": ("src/academic_core/domain/circuits/physics/datos_secciones.py", "PHY-NUC-001"),
     "datos_secciones.rejilla_235u": ("src/academic_core/domain/circuits/physics/datos_secciones.py", "PHY-NUC-001"),
     "datos_secciones.seccion_eficaz_235u": ("src/academic_core/domain/circuits/physics/datos_secciones.py", "PHY-NUC-001"),
+    "contrato.veredicto_con_redondeo": ("src/academic_core/domain/circuits/physics/contrato.py", "PHY-CORE-001"),
     "contrato.CONTRACT_VERSION": ("src/academic_core/domain/circuits/physics/contrato.py", "PHY-CORE-003"),
     "contrato.normalizar_entradas": ("src/academic_core/domain/circuits/physics/contrato.py", "PHY-CORE-003"),
     "contrato.ModeloFisico": ("src/academic_core/domain/circuits/physics/contrato.py", "PHY-CORE-001"),

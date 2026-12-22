@@ -172,7 +172,10 @@ def airy(e, v):
 def brewster(e, v):
     n1, n2 = float(e["n1"]), float(e["n2"])
     ti = math.radians(v["angulo_brewster_deg"])
-    tt = math.asin(n1 * math.sin(ti) / n2)
+    seno_t = n1 * math.sin(ti) / n2
+    if seno_t > 0.999999:
+        raise ValueError("ángulo transmitido casi rasante: comprobación mal condicionada")
+    tt = math.asin(seno_t)
     r_p = (n2 * math.cos(ti) - n1 * math.cos(tt)) / (n2 * math.cos(ti) + n1 * math.cos(tt))
     return abs(r_p) <= 1e-9 and cerca(math.degrees(tt), v["angulo_transmitido_deg"])
 

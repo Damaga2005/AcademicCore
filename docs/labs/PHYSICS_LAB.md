@@ -4080,7 +4080,7 @@ de rotación; gravedad bajo tierra calculada con 1/r²; datos sin sentido que da
 interno (instantes repetidos, `delta_t = 0`, peralte ≥ 90°, persona fuera de la escalera, vectores de 2
 componentes); y falsos DISCREPANTE por tolerancias absolutas con magnitudes grandes. Pendiente: una prueba de
 estrés (entradas ×10⁶, ×10⁻⁶, cero y negativas) marca 80 operaciones más con DISCREPANTE; sin clasificar
-todavía entre falsa alarma y entrada sin sentido.
+todavía entre falsa alarma y entrada sin sentido. (Clasificadas en §9.411.)
 
 # 9.410 Sellos que repetían el cálculo y cabeceras que prometían de más (2026-12-22)
 
@@ -4102,3 +4102,26 @@ decir que cubre las convocatorias completas.
 medida automática. Entre los 195 que siguen «verificado» hay comprobaciones de fuerza desigual (invariantes y
 formulaciones alternativas cercanas a la fórmula). No se ha revisado comentario por comentario todo el
 código: la búsqueda fue por palabras («universal», «completa», «cubre», «certifica»…).
+
+# 9.411 Falsos «discrepa» con entradas extremas (2026-12-22)
+
+**Medida.** Cada entrada numérica de cada ejemplo ×10⁶, ×10⁻⁶, a cero y cambiada de signo (6928 variantes):
+213 «discrepa» en 44 operaciones antes; 130 en 14 después.
+
+**Cálculos corregidos** (el valor devuelto perdía precisión): raíz y relaciones de modos de los osciladores
+acoplados; γ e invariante s en las colisiones; paso del RK4 de masa variable (ahora limita el cambio de masa al
+1 % por paso); ancho de banda del oscilador forzado; calores del equilibrio térmico; amplitud del generador con
+B negativo.
+
+**Comprobaciones corregidas:** tolerancias escaladas con los términos que se restan; y cuando la diferencia cabe
+en el redondeo (`contrato.veredicto_con_redondeo`) el sello sale «solo numérico», nunca «verificado».
+
+**Entradas que ahora se rechazan:** espiras ≤ 0, `E_rms` negativa, `c` ≤ 0 en guías e incidencia, ε_r ≤ 0 o
+pérdidas negativas en medios, índices negativos o que no enlazan entre superficies, gap no positivo en
+semiconductores.
+
+**Los 130 que quedan** son datos del usuario incompatibles entre sí, un régimen declarado que no corresponde al
+Reynolds o simulaciones que no convergen. La lista y el motivo están en `tests/test_fisica_entradas_extremas.py`.
+
+**Límite.** Se deforma una entrada cada vez, solo sobre los ejemplos, y en listas los cuatro primeros
+elementos. No dice nada de otras combinaciones, ni de resultados erróneos con sello que no sea «discrepa».

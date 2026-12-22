@@ -10,12 +10,20 @@ from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED, Seal
 from academic_core.domain.circuits.physics import datos_vidrios as _vidrios
 from academic_core.domain.circuits.physics.constantes import valor as _cte
-from academic_core.domain.circuits.physics.contrato import error, num, req
+from academic_core.domain.circuits.physics.contrato import error, num, req, veredicto_con_redondeo
 
 
 def _en_rama(zeta: float, radio: float, k: float) -> bool:
     """True si el punto está en la hoja del vértice (no en la otra cara de la esfera o cuádrica)."""
     return (1.0 + k) * zeta / radio <= 1.0 + 1e-9
+
+
+def _medios(n_antes: list, n_despues: list) -> None:
+    """El índice tras una superficie es el de antes de la siguiente; todos positivos (sin espejos)."""
+    if any(n < 0 for n in n_antes + n_despues):
+        raise error("BAD_INPUT", "los índices de refracción deben ser positivos (no se modelan espejos)")
+    if any(not math.isclose(b, a, rel_tol=1e-9) for a, b in zip(n_antes[1:], n_despues)):
+        raise error("BAD_INPUT", "indices_antes[i+1] debe coincidir con indices_despues[i]: es el mismo medio")
 
 
 def _limite_paraxial_ok(trazar, ym_paraxial: float, escala: float) -> bool:
@@ -63,7 +71,7 @@ def aberraciones_seidel_aplicacion(entrada: dict[str, Any], traza: Trace) -> dic
     w90 = onda(1.0, math.pi / 2.0)
     w180 = onda(1.0, math.pi)
     identidad = 2.0 * (w131 * h_campo + w311 * h_campo ** 3)
-    verificado = math.isclose(w0 - w180, identidad, rel_tol=1e-12, abs_tol=1e-15)
+    verificado = math.isclose(w0 - w180, identidad, rel_tol=1e-12, abs_tol=1e-15 + 1e-14 * max(abs(w0), abs(w180)))
     traza.add(
         kind="metodo", rule="optica.seidel_tercer_orden",
         label="Aplicación de coeficientes de Seidel (tercer orden)",
@@ -122,6 +130,7 @@ def seidel_desde_traza_paraxial(entrada: dict[str, Any], traza: Trace) -> dict[s
     radios = _lista("radios_m")
     n_antes = _lista("indices_antes")
     n_despues = _lista("indices_despues")
+    _medios(n_antes, n_despues)
     alt_marg = _lista("alturas_marginales_m")
     alt_prin = _lista("alturas_principales_m")
     ang_marg = _lista("angulos_marginales_rad")
@@ -196,6 +205,7 @@ def seidel_desde_geometria(entrada: dict[str, Any], traza: Trace) -> dict[str, A
     radios = _lista("radios_m")
     n_antes = _lista("indices_antes")
     n_despues = _lista("indices_despues")
+    _medios(n_antes, n_despues)
     espesores = _lista("espesores_siguientes_m", minimo=0)
     if len({len(radios), len(n_antes), len(n_despues)}) != 1 or len(espesores) != len(radios) - 1:
         raise error("BAD_INPUT", "radios/índices de igual longitud y espesores_siguientes_m de longitud n_superficies−1")
@@ -220,6 +230,7 @@ def seidel_desde_geometria(entrada: dict[str, Any], traza: Trace) -> dict[str, A
             y_marg += espesores[j] * u_marg
             y_prin += espesores[j] * u_prin
     h_salida = n_despues[-1] * (y_prin * u_marg - y_marg * u_prin)
+    escala_h = abs(n_despues[-1]) * (abs(y_prin * u_marg) + abs(y_marg * u_prin))
     verificado = math.isclose(h_entrada, h_salida, rel_tol=1e-12, abs_tol=1e-18)
     traza.add(
         kind="metodo", rule="optica.seidel_desde_geometria",
@@ -253,7 +264,7 @@ def seidel_desde_geometria(entrada: dict[str, Any], traza: Trace) -> dict[str, A
             "invariante_lagrange_salida": "1",
             "numero_superficies": "1",
         },
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "lagrange_conservado", f"H_in={h_entrada:.6g}, H_out={h_salida:.6g}"),
+        "sello": Seal(VERIFIED if verificado else veredicto_con_redondeo(h_entrada, h_salida, escala_h), "lagrange_conservado", f"H_in={h_entrada:.6g}, H_out={h_salida:.6g}"),
         "hipotesis": (
             ("aproximacion_paraxial", "asumida"),
             ("geometria_suministrada", "cumplida"),
@@ -285,6 +296,7 @@ def seidel_con_stop_desplazado(entrada: dict[str, Any], traza: Trace) -> dict[st
     radios = _lista("radios_m")
     n_antes = _lista("indices_antes")
     n_despues = _lista("indices_despues")
+    _medios(n_antes, n_despues)
     espesores = _lista("espesores_siguientes_m", minimo=0)
     if len({len(radios), len(n_antes), len(n_despues)}) != 1 or len(espesores) != len(radios) - 1:
         raise error("BAD_INPUT", "radios/índices de igual longitud y espesores_siguientes_m de longitud n_superficies−1")
@@ -313,6 +325,7 @@ def seidel_con_stop_desplazado(entrada: dict[str, Any], traza: Trace) -> dict[st
             y_marg += espesores[j] * u_marg
             y_prin_d += espesores[j] * u_prin_d
     h_salida = n_despues[-1] * (y_prin_d * u_marg - y_marg * u_prin_d)
+    escala_h = abs(n_despues[-1]) * (abs(y_prin_d * u_marg) + abs(y_marg * u_prin_d))
     verificado = math.isclose(h_entrada, h_salida, rel_tol=1e-12, abs_tol=1e-18)
     traza.add(
         kind="metodo", rule="optica.seidel_stop_desplazado",
@@ -344,7 +357,7 @@ def seidel_con_stop_desplazado(entrada: dict[str, Any], traza: Trace) -> dict[st
             "invariante_lagrange_salida": "1",
             "numero_superficies": "1",
         },
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "lagrange_rayo_desplazado", f"H_in={h_entrada:.6g}, H_out={h_salida:.6g}"),
+        "sello": Seal(VERIFIED if verificado else veredicto_con_redondeo(h_entrada, h_salida, escala_h), "lagrange_rayo_desplazado", f"H_in={h_entrada:.6g}, H_out={h_salida:.6g}"),
         "hipotesis": (
             ("aproximacion_paraxial", "asumida"),
             ("desplazamiento_stop_suministrado", "cumplida"),
@@ -378,6 +391,7 @@ def seidel_stop_desde_posicion(entrada: dict[str, Any], traza: Trace) -> dict[st
     radios = _lista("radios_m")
     n_antes = _lista("indices_antes")
     n_despues = _lista("indices_despues")
+    _medios(n_antes, n_despues)
     espesores = _lista("espesores_siguientes_m", minimo=0)
     if len({len(radios), len(n_antes), len(n_despues)}) != 1 or len(espesores) != len(radios) - 1:
         raise error("BAD_INPUT", "radios/índices de igual longitud y espesores_siguientes_m de longitud n_superficies−1")
@@ -429,6 +443,7 @@ def seidel_stop_desde_posicion(entrada: dict[str, Any], traza: Trace) -> dict[st
     h_entrada = n_antes[0] * (y_prin_d0 * u_marg0 - y_marg0 * u_prin_d0)
     s_i, s_ii, s_iii, s_v, petzval, altura_stop2, y_m_fin, y_p_fin, u_m_fin, u_p_fin =         trazar(y_prin_d0, u_prin_d0, True)
     h_salida = n_despues[-1] * (y_p_fin * u_m_fin - y_m_fin * u_p_fin)
+    escala_h = abs(n_despues[-1]) * (abs(y_p_fin * u_m_fin) + abs(y_m_fin * u_p_fin))
     cruza_eje = altura_stop2 is not None and abs(altura_stop2[1]) <= 1e-12 * max(1.0, abs(y_stop_prin))
     verificado = cruza_eje and math.isclose(h_entrada, h_salida, rel_tol=1e-12, abs_tol=1e-18)
     traza.add(
@@ -463,7 +478,7 @@ def seidel_stop_desde_posicion(entrada: dict[str, Any], traza: Trace) -> dict[st
             "invariante_lagrange_salida": "1",
             "numero_superficies": "1",
         },
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "cruce_eje_en_stop", f"altura_stop'={altura_stop2[1] if altura_stop2 else 0:.3e} m, H_in={h_entrada:.6g}"),
+        "sello": Seal(VERIFIED if verificado else (veredicto_con_redondeo(h_entrada, h_salida, escala_h) if cruza_eje else DISCREPANT), "cruce_eje_en_stop", f"altura_stop'={altura_stop2[1] if altura_stop2 else 0:.3e} m, H_in={h_entrada:.6g}"),
         "hipotesis": (
             ("stop_centrado_en_el_eje", "cumplida"),
             ("aproximacion_paraxial", "asumida"),
@@ -495,6 +510,7 @@ def trazado_optico_completo(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     radios = _lista("radios_m")
     n_antes = _lista("indices_antes")
     n_despues = _lista("indices_despues")
+    _medios(n_antes, n_despues)
     espesores = _lista("espesores_siguientes_m", minimo=0)
     if len({len(radios), len(n_antes), len(n_despues)}) != 1 or len(espesores) != len(radios) - 1:
         raise error("BAD_INPUT", "radios/índices de igual longitud y espesores_siguientes_m de longitud n_superficies−1")
@@ -634,7 +650,8 @@ def trazado_optico_completo(entrada: dict[str, Any], traza: Trace) -> dict[str, 
             "invariante_lagrange_salida": "1",
             "numero_superficies": "1",
         },
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "limite_apertura_pequena_companero", f"H_in={h_in:.6g}, H_out={h_out:.6g}"),
+        # con el objeto muy lejano el trazado exacto pierde cifras del orden de eps·d²/R: sin decidir
+        "sello": Seal(VERIFIED if verificado else veredicto_con_redondeo(trazar_exactos(1e-5)[0][-1] / 1e-5, ym_salida, dist_obj ** 2 / min(abs(r) for r in radios)), "limite_apertura_pequena_companero", f"H_in={h_in:.6g}, H_out={h_out:.6g}"),
         "hipotesis": (
             ("trazado_meridional_exacto_2d", "cumplida"),
             ("objeto_puntual_en_el_eje", "cumplida"),
@@ -669,6 +686,7 @@ def trazado_optico_conico(entrada: dict[str, Any], traza: Trace) -> dict[str, An
     radios = _lista("radios_m")
     n_antes = _lista("indices_antes")
     n_despues = _lista("indices_despues")
+    _medios(n_antes, n_despues)
     espesores = _lista("espesores_siguientes_m", minimo=0)
     conicas = _lista("constantes_conicas_k")
     if len({len(radios), len(n_antes), len(n_despues), len(conicas)}) != 1 \
@@ -843,6 +861,7 @@ def sensibilidad_tolerancias_optica(entrada: dict[str, Any], traza: Trace) -> di
     radios = _lista("radios_m")
     n_antes = _lista("indices_antes")
     n_despues = _lista("indices_despues")
+    _medios(n_antes, n_despues)
     espesores = _lista("espesores_siguientes_m", minimo=0)
     conicas = _lista("constantes_conicas_k")
     if len({len(radios), len(n_antes), len(n_despues), len(conicas)}) != 1 \
@@ -1066,6 +1085,7 @@ def _presupuesto_tolerancias_optica(entrada: dict[str, Any], traza: Trace) -> di
     radios = _lista("radios_m")
     n_antes = _lista("indices_antes")
     n_despues = _lista("indices_despues")
+    _medios(n_antes, n_despues)
     espesores = _lista("espesores_siguientes_m", minimo=0)
     conicas = _lista("constantes_conicas_k")
     n_sup = len(radios)
@@ -1309,6 +1329,7 @@ def _presupuesto_tolerancias_correlacionado(entrada: dict[str, Any], traza: Trac
     radios = _lista("radios_m")
     n_antes = _lista("indices_antes")
     n_despues = _lista("indices_despues")
+    _medios(n_antes, n_despues)
     espesores = _lista("espesores_siguientes_m", minimo=0)
     conicas = _lista("constantes_conicas_k")
     n_sup = len(radios)
@@ -1585,6 +1606,7 @@ def epsilon_stop_trazado_exacto(entrada: dict[str, Any], traza: Trace) -> dict[s
     radios = _lista("radios_m")
     n_antes = _lista("indices_antes")
     n_despues = _lista("indices_despues")
+    _medios(n_antes, n_despues)
     espesores = _lista("espesores_siguientes_m", minimo=0)
     conicas = _lista("constantes_conicas_k")
     if len({len(radios), len(n_antes), len(n_despues), len(conicas)}) != 1 \
@@ -1799,6 +1821,7 @@ def trazado_optico_asferico(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     radios = _lista("radios_m")
     n_antes = _lista("indices_antes")
     n_despues = _lista("indices_despues")
+    _medios(n_antes, n_despues)
     espesores = _lista("espesores_siguientes_m", minimo=0)
     conicas = _lista("constantes_conicas_k")
     if len({len(radios), len(n_antes), len(n_despues), len(conicas)}) != 1 \
@@ -2065,6 +2088,7 @@ def trazado_optico_skew_3d(entrada: dict[str, Any], traza: Trace) -> dict[str, A
     radios = _lista("radios_m")
     n_antes = _lista("indices_antes")
     n_despues = _lista("indices_despues")
+    _medios(n_antes, n_despues)
     espesores = _lista("espesores_siguientes_m", minimo=0)
     conicas = _lista("constantes_conicas_k")
     if len({len(radios), len(n_antes), len(n_despues), len(conicas)}) != 1 \

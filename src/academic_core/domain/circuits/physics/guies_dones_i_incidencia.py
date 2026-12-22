@@ -63,6 +63,8 @@ ETA_0 = 120.0 * math.pi              # Ohm (~376.9911 Ohm)
 def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor para reflexión y refracción sobre interfaces dieléctricas y conductores."""
     c_light = num(entrada, "c")
+    if c_light <= 0:
+        raise error("BAD_INPUT", "c debe ser positiva")
     frecuencia = num(entrada, "frecuencia_hz", "frecuencia")
     omega = 2.0 * math.pi * frecuencia
     k0 = omega / c_light
@@ -398,6 +400,8 @@ def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: 
 def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor para guías rectangulares conductoras y guías dieléctricas planas."""
     c_light = num(entrada, "c")
+    if c_light <= 0:
+        raise error("BAD_INPUT", "c debe ser positiva")
     frecuencia = num(entrada, "frecuencia_hz", "frecuencia")
     omega = 2.0 * math.pi * frecuencia
     k0 = omega / c_light
@@ -1143,6 +1147,8 @@ def multiples_reflexions_slab_dielectric(entrada: dict[str, Any], traza: Trace) 
 def calculadora_medis_estratificats_slabs(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para reflexión y transmisión en interfaces dieléctricas y láminas estratificadas (slabs)."""
     c_light = num(entrada, "c")
+    if c_light <= 0:
+        raise error("BAD_INPUT", "c debe ser positiva")
 
     # Medios: n0 (exterior entrada), n1 (lámina/slab), n2 (exterior salida)
     n0 = num(entrada, "n0")
@@ -1238,6 +1244,8 @@ def ona_plana_condicions_contorn_fase_i_polaritzacio(entrada: dict[str, Any], tr
     E0 = num(entrada, "E0")
     Pav = num(entrada, "potencia_media")
     c_light = num(entrada, "c")
+    if c_light <= 0:
+        raise error("BAD_INPUT", "c debe ser positiva")
     a, B = fasor3(entrada, "campo_por_A"), fasor3(entrada, "campo_fijo")
     direccion = real3(entrada, "direccion_propagacion")
     r = real3(entrada, "contorno_posicion_m")
