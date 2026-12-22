@@ -311,7 +311,7 @@ def design_fir_frequency_sampling(
 
     for k in range(N):
         # Determine magnitude 1 in passband, 0 in stopband
-        if k <= k_B or k >= N - k_B:
+        if k <= k_B:  # la mitad superior se rellena despues por simetria conjugada
             mag = 1.0 if filter_type == FilterType.LOWPASS else 0.0
         else:
             mag = 0.0 if filter_type == FilterType.LOWPASS else 1.0
