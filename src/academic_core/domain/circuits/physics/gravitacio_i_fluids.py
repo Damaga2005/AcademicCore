@@ -70,7 +70,9 @@ def calculadora_gravitacio_kepler_orbites(entrada: dict[str, Any], traza: Trace)
 
     v_periapsis = math.sqrt(mu_grav * (2.0 / r_periapsis_m - 1.0 / semieje_mayor_a))
     v_apoapsis = math.sqrt(mu_grav * (2.0 / r_apoapsis_m - 1.0 / semieje_mayor_a))
-    v_eval = math.sqrt(max(0.0, mu_grav * (2.0 / r_eval_m - 1.0 / semieje_mayor_a)))
+    # la órbita solo pasa por radios entre periapsis y apoapsis: fuera no hay «velocidad en r»
+    en_orbita = r_periapsis_m * (1 - 1e-9) <= r_eval_m <= r_apoapsis_m * (1 + 1e-9)
+    v_eval = math.sqrt(mu_grav * (2.0 / r_eval_m - 1.0 / semieje_mayor_a)) if en_orbita else None
 
     v_escape_eval = math.sqrt(2.0 * mu_grav / r_eval_m)
 
@@ -108,7 +110,7 @@ def calculadora_gravitacio_kepler_orbites(entrada: dict[str, Any], traza: Trace)
             "periodo_orbital_min": periodo_orbital_s / 60.0,
             "v_periapsis_m_s": v_periapsis,
             "v_apoapsis_m_s": v_apoapsis,
-            "velocidad_eval_m_s": v_eval,
+            **({"velocidad_eval_m_s": v_eval} if v_eval is not None else {}),
             "v_escape_eval_m_s": v_escape_eval,
             "energia_especifica_j_kg": energia_especifica,
             "energia_mecanica_total_j": energia_total_mecanica,
@@ -156,7 +158,8 @@ def calculadora_maniobres_hohmann(entrada: dict[str, Any], traza: Trace) -> dict
     delta_v_total = delta_v1 + delta_v2
 
     delta_e_esp = (-mu_grav / (2.0 * r_final_m)) - (-mu_grav / (2.0 * r_inicial_m))
-    verificado = (delta_v_total > 0) and ((r_final_m > r_inicial_m) == (delta_e_esp > 0))
+    verificado = ((delta_v_total > 0) == (r_final_m != r_inicial_m)
+                  and (r_final_m > r_inicial_m) == (delta_e_esp > 0))
 
     sello = Seal(
         VERIFIED if verificado else DISCREPANT,
@@ -328,6 +331,8 @@ def calculadora_hidrodinamica_bernoulli_poiseuille(entrada: dict[str, Any], traz
 
     if densidad_fluido_kg_m3 <= 0 or viscosidad_dinamica_pa_s <= 0 or diametro_1_m <= 0 or diametro_2_m <= 0:
         raise error("BAD_INPUT", "Densidad, viscosidad y diámetros deben ser estrictamente positivos")
+    if g_local < 0:
+        raise error("BAD_INPUT", "g no puede ser negativa (las alturas llevan el signo)")
 
     # 1. Continuidad
     area_1 = math.pi * ((diametro_1_m / 2.0)**2)
@@ -356,7 +361,7 @@ def calculadora_hidrodinamica_bernoulli_poiseuille(entrada: dict[str, Any], traz
         extra["delta_p_poiseuille_kpa"] = delta_p / 1e3
 
     # 4. Reynolds
-    reynolds_1 = (densidad_fluido_kg_m3 * velocidad_1_m_s * diametro_1_m) / viscosidad_dinamica_pa_s
+    reynolds_1 = (densidad_fluido_kg_m3 * abs(velocidad_1_m_s) * diametro_1_m) / viscosidad_dinamica_pa_s
     if reynolds_1 < 2300:
         regimen = "laminar"
     elif reynolds_1 <= 4000:

@@ -94,3 +94,15 @@ def test_plano_inclinado_que_desliza_da_valores_de_deslizamiento():
 def test_atwood_con_la_masa_mayor_a_la_izquierda_tambien_se_mueve():
     a = _calc("atwood_con_inercia_polea", m1=3.0, m2=1.0, M_polea=0.0, R=0.1, g=10.0, h=1.0)
     assert a.ok and a.valores["velocidad_final_v_m_s"] == pytest.approx((2 * 5.0) ** 0.5)
+
+
+def test_decibelios_con_gas_denso_no_es_falsa_discrepancia():
+    r = _calc("calculadora_acustica_i_decibels", presion_estatica_Pa=2e6)
+    assert r.ok
+
+
+def test_hohmann_entre_orbitas_iguales_no_discrepa_y_radio_inalcanzable_no_inventa_velocidad():
+    r = _calc("calculadora_maniobres_hohmann", r_inicial_m=7e6, r_final_m=7e6)
+    assert r.ok and r.valores["delta_v_total_m_s"] == 0.0
+    k = _calc("calculadora_gravitacio_kepler_orbites", r_periapsis_m=7e6, r_apoapsis_m=8e6, r_eval_m=5e7)
+    assert "velocidad_eval_m_s" not in k.valores

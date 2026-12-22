@@ -179,6 +179,8 @@ def calculadora_camp_gravitatori_newtonia(entrada: dict[str, Any], traza: Trace)
             r_dest = num(entrada, "r_orbita_destino_m")
         else:
             r_dest = R + num(entrada, "altura_destino_km") * 1000.0
+        if r_dest < R:
+            raise error("BAD_INPUT", "El radio de la órbita de destino no puede ser inferior al del cuerpo central")
         E_m_dest = -(G * M * m_sat) / (2.0 * r_dest)
         delta_E_maniobra = E_m_dest - E_mecanica_orb
         v_orb_dest = math.sqrt((G * M) / r_dest)

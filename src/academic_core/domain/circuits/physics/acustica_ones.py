@@ -166,7 +166,9 @@ def calculadora_acustica_i_decibels(entrada: dict[str, Any], traza: Trace) -> di
     nivel_presion_dBSPL = 20.0 * math.log10(p_rms_calc / P_0_ACOUSTIC)
 
     # Doble vía de verificación: nivel_dB vs nivel_presion_dBSPL
-    verificado = math.isclose(nivel_dB, nivel_presion_dBSPL, rel_tol=1e-2, abs_tol=1.0)
+    # L_p - L_I = 10·log10(Z·I0/p0²): solo se anula cuando Z es la del aire en condiciones normales (400)
+    desfase = 10.0 * math.log10(impedancia_acustica_Z * I_0_ACOUSTIC / P_0_ACOUSTIC ** 2)
+    verificado = math.isclose(nivel_presion_dBSPL - nivel_dB, desfase, rel_tol=1e-9, abs_tol=1e-9)
     sello = Seal(VERIFIED if verificado else DISCREPANT, "acustica.decibels_laplace", f"v={v_sonido:.2f} m/s, dB={nivel_dB:.1f}")
 
     traza.add(
@@ -289,6 +291,8 @@ def calculadora_doppler_acustic(entrada: dict[str, Any], traza: Trace) -> dict[s
     # Fórmula general de Doppler acústico: f' = f0 * (v_sonido + signo_obs * v_obs) / (v_sonido + signo_fuente * v_fuente)
     numerador = v_sonido + signo_obs * abs(v_obs)
     denominador = v_sonido + signo_fuente * abs(v_fuente)
+    if numerador <= 0:
+        raise error("BAD_INPUT", "El observador se aleja a la velocidad del sonido o más: la onda no lo alcanza")
     f_percibida = f_emisor * (numerador / denominador)
 
     # Segundo camino de verificación: corrimiento de longitud de onda aparente
