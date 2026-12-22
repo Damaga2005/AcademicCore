@@ -324,7 +324,7 @@
   "library:evaluate_tones": "detectada",
   "library:exponential_n": "abierta",
   "library:exponential_t": "detectada",
-  "library:modulated_rect_t": "abierta",
+  "library:modulated_rect_t": "equivalente",
   "library:pulse_pL": "abierta",
   "library:rect_pulse_t": "abierta",
   "library:sample_signal": "detectada",
@@ -892,6 +892,7 @@
   "s_parameters:s_matrix_stub": "solo cambia la llamada de comprobación al motor de CircuitsLab, cuyo resultado se descarta (el valor sale de certified)",
   "touchstone_io:simulate_stub_matched_network": "solo cambia la llamada de comprobación al motor de CircuitsLab, cuyo resultado se descarta (el valor sale de certified)",
   "transmission_lines:solve_single_stub_matching": "solo cambia la llamada de comprobación al motor de CircuitsLab, cuyo resultado se descarta (el valor sale de certified)",
-  "transmission_lines:solve_double_stub_matching": "solo cambia la llamada de comprobación al motor de CircuitsLab, cuyo resultado se descarta (el valor sale de certified)"
+  "transmission_lines:solve_double_stub_matching": "solo cambia la llamada de comprobación al motor de CircuitsLab, cuyo resultado se descarta (el valor sale de certified)",
+  "library:modulated_rect_t": "solo cambia la fm de la portadora intermedia; la señal devuelta fija su propia fm y el producto no usa la de la portadora"
  }
 }

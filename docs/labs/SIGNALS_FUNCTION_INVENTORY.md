@@ -20,13 +20,13 @@ Se altera un operador o una constante dentro de la función (hasta dos alteracio
 | Resultado | Significado | Funciones |
 |---|---|---:|
 | detectada | todas las alteraciones probadas hacen fallar algún test | 649 |
-| equivalente | las que no se detectan no cambian el resultado (motivo anotado) | 29 |
-| abierta | alguna alteración que cambia el resultado no se detecta | 13 |
+| equivalente | las que no se detectan no cambian el resultado (motivo anotado) | 30 |
+| abierta | alguna alteración que cambia el resultado no se detecta | 12 |
 | salida | sin operador que alterar: al cambiar el valor devuelto (o borrar el cuerpo) algún test falla | 164 |
 | sin-punto | no hay nada que alterar ni se ha perturbado la salida: esta prueba no dice nada | 0 |
 | sin-medir | función posterior a la medición | 0 |
 
-Sobre las 691 funciones con algún punto alterable: 649 detectadas (93.9 %), 678 contando las equivalentes (98.1 %).
+Sobre las 691 funciones con algún punto alterable: 649 detectadas (93.9 %), 679 contando las equivalentes (98.3 %).
 
 ### Alteraciones no detectadas y motivo
 
@@ -45,6 +45,7 @@ Sobre las 691 funciones con algún punto alterable: 649 detectadas (93.9 %), 678
 | `fir_parks_mcclellan:fir_magnitude_response` | equivalente | conjugar la fase no cambia el módulo con coeficientes reales |
 | `fourier_synth:FourierSeriesSynthesizer.analyze_gibbs` | detectada | solo quita el último punto de la búsqueda, donde no está el máximo |
 | `jpeg_baseline:huffman_codes` | detectada | rompe la importación del módulo (comprobado a mano) |
+| `library:modulated_rect_t` | equivalente | solo cambia la fm de la portadora intermedia; la señal devuelta fija su propia fm y el producto no usa la de la portadora |
 | `memoryless_systems:alternate_sign` | equivalente | n0+i y n0-i tienen la misma paridad |
 | `mimo_communications:complex_matrix_inverse` | equivalente | 1+0j y 1-0j son el mismo valor |
 | `mimo_communications:precoder_mrt` | equivalente | la rama alterada solo contiene pass |
@@ -184,7 +185,7 @@ Sobre las 691 funciones con algún punto alterable: 649 detectadas (93.9 %), 678
 | `library` | `evaluate_tones` | B | detectada | `test_signals_ui_engine_helpers.py::test_evaluate_tones_matches_numpy_at_real_indices` |
 | `library` | `exponential_n` | A | abierta | `test_signals_exam_acceptance.py::test_es09_exam_2024_accumulator_regimes_and_dtmf` |
 | `library` | `exponential_t` | A | detectada | `test_signals_exam_acceptance.py::test_es13_exam_2022_exponential_channel_effective_duration_and_delay` |
-| `library` | `modulated_rect_t` | A | abierta | `test_signals_exam_acceptance.py::test_es01_exam_2018_tdm_and_windowed_sinusoid` |
+| `library` | `modulated_rect_t` | A | equivalente | `test_signals_exam_acceptance.py::test_es01_exam_2018_tdm_and_windowed_sinusoid` |
 | `library` | `pulse_pL` | A | abierta | `test_signals_exam_acceptance.py::test_es09_exam_2024_accumulator_regimes_and_dtmf` |
 | `library` | `rect_pulse_t` | A | abierta | `test_signals_exam_acceptance.py::test_es10_exam_2023_integrator_nulls_and_iir_modulation` |
 | `library` | `sample_signal` | B | detectada | `test_signals_oracle_sensitivity.py::test_bilinear_round_trip_and_sample_rate` |

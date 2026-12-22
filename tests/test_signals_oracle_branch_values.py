@@ -26,7 +26,8 @@ def test_arange_without_numpy_matches_numpy(start, stop, step):
     assert backend.arange(start, stop, step) == pytest.approx(np.arange(start, stop, step).tolist(), abs=1e-12)
 
 
-@pytest.mark.parametrize("radius,stable", [(0.5, True), (0.999, True), (1.0, False), (1.00000005, False), (1.2, False)])
+@pytest.mark.parametrize("radius,stable", [(0.5, True), (0.999, True), (1.0, False), (1.00000005, False), (1.2, False),
+                                           (-0.5, True), (-1.00000005, False)])  # the other pole of the pair
 def test_a_pole_on_or_outside_the_unit_circle_is_not_stable(radius, stable):
     section = BiquadSection(b0=1.0, b1=0.0, b2=0.0, a1=-radius, a2=0.0)  # poles at radius and 0
     assert section.is_stable is stable
@@ -102,3 +103,11 @@ def test_a_z_parameter_file_converts_exactly():
     z_file = "# HZ Z RI R 50\n1 -1 0 0.3 1e-3 -1 1 0 1\n"
     s22 = parse_touchstone_s2p(z_file).s_matrices[0].s22
     assert s22.real == 1.0 and s22.imag == 0.0
+
+
+@pytest.mark.parametrize("scale", [2, Fraction(3, 2)])
+def test_the_integral_of_a_polynomial_piece_away_from_the_origin(scale):
+    sp = sympy_module()
+    t, S = sp.Symbol("t"), sp.sympify(scale)
+    signal = PiecewiseSignal(t, S, [(1, 2, t)])
+    assert signal.integral() == sp.Rational(3, 2) * S ** 2  # integral of t over [S, 2S]
