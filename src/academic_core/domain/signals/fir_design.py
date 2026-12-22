@@ -320,6 +320,14 @@ def design_fir_frequency_sampling(
         phase = -half_delay * two_pi_over_N * k
         H_k.append(mag * cmath.exp(complex(0.0, phase)))
 
+    # h real exige H[N-k] = conj(H[k]).  La formula de fase solo lo cumple con N impar; con N par la mitad
+    # superior salia con el signo cambiado y la banda de paso quedaba anulada (corregido el 2026-12-22).
+    # Con N par, H[N/2] = 0 (simetria de tipo II).
+    for k in range(N // 2 + 1, N):
+        H_k[k] = H_k[N - k].conjugate()
+    if N % 2 == 0:
+        H_k[N // 2] = 0j
+
     h_complex = backend.ifft(H_k, n=N)
     b = [v.real for v in h_complex]
 
