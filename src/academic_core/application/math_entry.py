@@ -180,7 +180,7 @@ def tex(value: object) -> str:
         return r"\infty"
     if t in ("-oo", "-∞", "−∞", "-inf"):
         return r"-\infty"
-    return latex_expr.de_texto(t)
+    return re.sub(r"(^|[=(&]\s*)\\frac\{-(\d+)\}", r"\1-\\frac{\2}", latex_expr.de_texto(t))
 
 
 def matrix_tex(rows: object) -> str:
@@ -236,7 +236,14 @@ def statement(op: str, entry: object) -> str:  # noqa: C901 - un caso por forma 
         side = {"+": "^{+}", "-": "^{-}"}.get(str(e.get("lado", "")), "")
         return rf"\lim_{{{var} \to {tex(e['punto'])}{side}}} {_around(e['expr'])}"
     if op == "derivar" and f:
-        return rf"\frac{{\mathrm{{d}}}}{{\mathrm{{d}}{var}}}\left({f}\right)"
+        n = int(e.get("orden", 1)) if str(e.get("orden", 1)).isdigit() else 1
+        up = f"^{{{n}}}" if n > 1 else ""
+        others = {w for w in re.findall(r"[^\W\d_]+", str(e["expr"])) if len(w) == 1 and w not in "ei"} - {str(e.get("var", "x"))}
+        if {str(e.get("var", "x")), *others} >= {"x", "y"}:                      # f(x, y): derivada parcial
+            return rf"\frac{{\partial{up}}}{{\partial {var}{up}}}\left({f}\right)"
+        return rf"\frac{{\mathrm{{d}}{up}}}{{\mathrm{{d}}{var}{up}}}\left({f}\right)"
+    if op == "laplace" and "F" in e and tex(e["F"]):
+        return rf"F\left(s\right) = {tex(e['F'])}"
     if op == "serie":
         return _sum(e)
     if op in ("lineal", "matriz", "algebra", "teorema_lineal", "espacios") and matrix_tex(e.get("matriz")):

@@ -204,6 +204,10 @@ class MathBridge(_Saved):
         self.wrote.emit()
         self.changed.emit()
 
+    def take(self, op: str, entry: object) -> None:
+        """Un problema que llega de otra pantalla."""
+        self._set(op, entry)
+
     @Slot(str)
     def choose(self, op: str) -> None:
         if op in K.NAMES:
@@ -403,7 +407,7 @@ class MathBridge(_Saved):
     # -- el catálogo
     @Slot(str)
     def show(self, place: str) -> None:
-        self._place = place if place in ("desk", "all") else "desk"
+        self._place = place if place in ("desk", "all", "drill") else "desk"
         self._search = ""
         self.listed.emit()
         self.changed.emit()

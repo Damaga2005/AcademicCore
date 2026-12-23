@@ -47,7 +47,7 @@ from academic_core.ui.workers import ServiceWorker
 #: claves de una entrada estructurada que llevan una fórmula a previsualizar
 _FORMULAS = ("expr", "f", "g", "termino", "integrando", "V", "ecuacion", "funcion", "F")
 
-RESPALDO = {"E": "E · sale en exámenes reales", "G": "G · de la guía"}
+RESPALDO = {"E": "E · sale en exámenes reales", "G": "G · de la guía", "P": "P · propuesto por la aplicación"}
 
 
 def operaciones() -> tuple[str, ...]:

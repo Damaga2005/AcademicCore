@@ -7,21 +7,25 @@ PageFlick {
     objectName: "mathPage"
     spacing: 18
     readonly property real room: width - 14
-    readonly property bool listing: maths.view.place === "all"
-    onListingChanged: contentY = 0
+    readonly property string place: maths.view.place
+    readonly property bool listing: place === "all"
+    readonly property bool desk: place === "desk"
+    onPlaceChanged: contentY = 0
     Component.onCompleted: maths.start()
     Component.onDestruction: maths.leave()
     Column {
         width: root.room
         spacing: 4
         AcText { width: parent.width; wrapMode: Text.WordWrap; text: "Matemáticas"; font.pixelSize: 26; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
-        AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary; text: root.listing ? "Todo lo que se puede calcular, por bloques." : "Del enunciado al resultado, con cada paso explicado y comprobado." }
+        AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary; text: root.listing ? "Todo lo que se puede calcular, por bloques." : root.place === "drill" ? "El motor pone el ejercicio, lo corrige y explica la solución." : "Del enunciado al resultado, con cada paso explicado y comprobado." }
     }
+    PickStrip { width: root.room; bar.objectName: "mathPlace"; rows: [{ id: "desk", text: "Calculadora" }, { id: "drill", text: "Ejercicios" }]; now: root.listing ? "desk" : root.place; onChosen: id => maths.show(id) }
+    Loader { active: root.place === "drill"; visible: active; width: root.room; sourceComponent: MathDrill { width: root.room } }
     MathAll { visible: root.listing; width: root.room }
-    MathAsk { visible: !root.listing; width: root.room }
-    MathForm { visible: !root.listing; width: root.room }
-    MathResult { visible: !root.listing && maths.view.ready; width: root.room }
-    MathSteps { visible: !root.listing && maths.view.ready && maths.steps.total > 0; width: root.room }
-    MathPlot { visible: !root.listing && maths.view.ready && (maths.view.plot || maths.view.space); width: root.room }
-    MathRecent { visible: !root.listing && maths.recent.length > 0; width: root.room }
+    MathAsk { visible: root.desk; width: root.room }
+    MathForm { visible: root.desk; width: root.room }
+    MathResult { visible: root.desk && maths.view.ready; width: root.room }
+    MathSteps { visible: root.desk && maths.view.ready && maths.steps.total > 0; width: root.room }
+    MathPlot { visible: root.desk && maths.view.ready && (maths.view.plot || maths.view.space); width: root.room }
+    MathRecent { visible: root.desk && maths.recent.length > 0; width: root.room }
 }

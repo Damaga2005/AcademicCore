@@ -180,6 +180,8 @@ def _steps(trace) -> list[dict]:
         after = "" if formula or s.kind == HIPOTESIS else _comma(s.after)
         before = s.before if s.before and s.before != s.after and not s.latex and s not in declared else ""
         title, why = said(s.label), said(s.why)
+        if any(o["title"] == title and o["tex"] == formula for o in out) or (s.after and out and said(s.after) == out[-1]["title"] and not formula):
+            continue                                        # el motor cuenta dos veces lo mismo al probar caminos o al sellar
         out.append({"title": title, "tex": formula, "after": after, "plain": _comma(s.after) if s.after != s.label else "", "before": _comma(before), "piece": s.piece if s.piece != s.before else "", "why": "" if why == title else why, "verdict": s.after if s.kind == HIPOTESIS else "",
                     "conditions": "; ".join(s.conditions), "rule": s.rule, "others": [{"name": m, "why": r} for m, r in s.alternatives], "level": level, "kind": s.kind})
     return out

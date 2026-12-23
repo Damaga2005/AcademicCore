@@ -491,9 +491,13 @@ def _cut(line: list[Box]) -> int:
     return found["rel"] or found["bin"]
 
 
+#: exp(3x) corto y sin fracciones dentro se escribe e³ˣ.
+_EXP = re.compile(r"\\exp\\left\(((?:(?!\\left|\\right|\\frac)[^()]){1,30})\\right\)(?!\s*\^)")
+
+
 def layout(source: str, px: float, room: float = 0.0) -> Layout:
     """La fórmula colocada. Si no cabe en ``room`` se parte antes de un «=» o un signo de sumar; ``ValueError`` si no se entiende."""
-    items = _Reader(source).row(px, "")
+    items = _Reader(_EXP.sub(r"\\mathrm{e}^{\1}", source)).row(px, "")
     if not items:
         raise ValueError("fórmula vacía")
     while items[0].kind == "space" and len(items) > 1:
