@@ -89,6 +89,8 @@ def parse_mathml_to_latex(node) -> str:
         t = clean_math_text(node.get_text())
         if t.lower() in NAMED_MATH_FUNCS:
             return f"\\{t.lower()} "
+        if t in ("{", "}", "%", "#", "&", "_", "$"):
+            return "\\" + t
         if t.startswith("\\"):
             return f"{t} "
         if len(t) > 1:
@@ -98,6 +100,8 @@ def parse_mathml_to_latex(node) -> str:
         return node.get_text().strip()
     if tag == "mo":
         t = clean_math_text(node.get_text())
+        if t in ("{", "}", "%", "#", "&", "_", "$"):
+            return "\\" + t
         if t in ("+", "-", "*", "=", "<", ">", ":", "!", "?", "/", "(", ")", "[", "]", "|"):
             return f" {t} " if t in ("+", "-", "=", "<", ">") else t
         return f" {t} " if t.startswith("\\") else t
@@ -172,7 +176,11 @@ def parse_mathml_to_latex(node) -> str:
             rows.append(" & ".join(cells))
         return "\\begin{matrix} " + " \\\\ ".join(rows) + " \\end{matrix}"
     if tag == "mspace":
-        return r"\!" if "negative" in node.get("width", "") else r"\quad "
+        width = node.get("width", "")
+        if "negative" in width or width.startswith("-"):
+            return r"\!"
+        em = re.match(r"([\d.]+)em", width)
+        return r"\, " if em and float(em.group(1)) < 0.9 else r"\quad "
     return "".join(parse_mathml_to_latex(c) for c in children)
 
 

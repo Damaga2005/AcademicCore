@@ -41,6 +41,26 @@ class DocumentService:
         from academic_core.documents import render_html as RH
         return RH.render(self.get(resource_id, version, parser))
 
+    def image_bytes(self, ref: str) -> bytes | None:
+        try:
+            return self.blobs.get_bytes(ref.removeprefix("cas:"))
+        except Exception:  # a missing or damaged image must not lose the export
+            return None
+
+    def export(self, resource_id: str, version: int, parser: str, fmt: str, assets: str = "") -> bytes:
+        """``md``, ``html``, ``docx`` or ``print`` (the page a PDF is printed from)."""
+        from academic_core.documents import export as X, render_docx, render_markdown as RM
+        doc = self.get(resource_id, version, parser)
+        if fmt == "md":
+            return RM.render(doc).encode("utf-8")
+        if fmt == "html":
+            return X.standalone_html(doc, self.image_bytes).encode("utf-8")
+        if fmt == "docx":
+            return render_docx.render(doc, self.image_bytes)
+        if fmt == "print":
+            return X.print_html(doc, self.image_bytes, assets).encode("utf-8")
+        raise ValueError(f"unknown export format: {fmt}")
+
     def build(self, resource_id: str, version: int | None = None,
               parser: str = "auto") -> dict:
         """Parse the resource bytes into a Document; persist + return summary."""

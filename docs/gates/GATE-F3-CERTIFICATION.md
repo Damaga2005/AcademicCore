@@ -259,3 +259,23 @@ cifras de «basura 0» de tandas anteriores se medían sobre la exportación
 MD/HTML de los PDF, no sobre el índice.
 
 No verificado: el ejecutable de Windows con PDFium (`academicore.spec`).
+
+### Sexta tanda (2026-12-23, fórmulas en exportadores y conversores; no recertificada)
+
+Banco de 50 fórmulas (`tests/data/formulas.tex`, `tests/test_math_fidelity.py`),
+con `pandoc` como oráculo independiente. La comparación mira los símbolos en
+orden y el número de fracciones, raíces y filas; no compara la disposición.
+
+- Exportar Word: ecuaciones nativas (OMML) e imágenes incrustadas.
+- Exportar HTML: un solo archivo, MathML sin JavaScript, imágenes incrustadas.
+  La calidad depende de que el equipo tenga una fuente matemática.
+- Exportar PDF (nuevo): Chromium con el KaTeX incluido, sin conexión.
+- Leer Word: ecuaciones en su sitio y sin duplicar, también en tablas.
+- Leer Markdown (`$`, `$$`, `\[ \]`, `\( \)`) y HTML con MathML.
+
+Una fórmula que el intérprete no entiende se muestra como código fuente.
+
+No cubierto: fórmulas dentro de PDF (salen linealizadas, no se reconstruyen);
+ecuaciones de PowerPoint y ODF; exportación LaTeX sin preámbulo ni compilación
+probada; el resultado en Microsoft Word real (solo LibreOffice y `pandoc`);
+PDF y HTML en Windows.

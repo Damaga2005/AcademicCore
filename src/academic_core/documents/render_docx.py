@@ -7,7 +7,7 @@ Writes the minimal OOXML package Word, LibreOffice and python-docx open:
 map to ``Heading{level}``, sections to a ``Heading2`` with their title, tables
 to ``w:tbl`` with the header row repeated, code blocks to one ``Code``
 paragraph per line, lists to paragraphs with a bullet or number prefix. Images
-are written as their alt text (the AST stores a blob reference, not bytes).
+are embedded when ``render`` is given their bytes, else written as alt text.
 Equations become native Word equations (OMML); one the converter does not
 understand is written as its LaTeX source in ``Code`` style, never guessed.
 
@@ -20,9 +20,11 @@ from __future__ import annotations
 import io
 import re
 import zipfile
+from contextvars import ContextVar
 from xml.sax.saxutils import escape
 
 from academic_core.documents import math_omml
+from academic_core.documents.export import image_type
 from academic_core.documents.math_tex import MathError
 
 _W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
@@ -34,6 +36,7 @@ _CONTENT_TYPES = (
     '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
     '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
     '<Default Extension="xml" ContentType="application/xml"/>'
+    '{images}'
     '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-'
     'officedocument.wordprocessingml.document.main+xml"/>'
     '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-'
@@ -107,10 +110,48 @@ def _inline(n, *, negrita=False, cursiva=False) -> str:
         inner = "".join(_inline(c, negrita=negrita, cursiva=cursiva) for c in n.children)
         return inner + _run(f" ({a['target']})", cursiva=True)
     if k == "image":
-        return _run(f"[imagen: {a.get('alt', '') or a.get('title', '')}]", cursiva=True)
+        media = _MEDIA.get()
+        drawing = media.add(a) if media is not None else ""
+        return drawing or _run(f"[imagen: {a.get('alt', '') or a.get('title', '')}]", cursiva=True)
     if k == "equation":
         return _equation(a)
     return "".join(_inline(c, negrita=negrita, cursiva=cursiva) for c in n.children)
+
+
+#: usable width of the A4 page set below, in EMU (914400 per inch)
+_PAGE_EMU = int((11906 - 2 * 1134) / 1440 * 914400)
+
+
+class _Media:
+    def __init__(self, images):
+        self.images, self.parts = images, []
+
+    def add(self, attrs) -> str:
+        data = self.images(attrs.get("blob_ref", ""))
+        kind = image_type(data) if data else None
+        if not kind or not kind[2] or not kind[3]:
+            return ""
+        extension, mime, width, height = kind
+        number = len(self.parts) + 1
+        self.parts.append((f"image{number}.{extension}", mime, data))
+        cx = min(width * 9525, _PAGE_EMU)  # 96 dpi, never wider than the page
+        cy = int(cx * height / width)
+        alt = escape(attrs.get("alt", ""), {'"': "&quot;"})
+        a = "http://schemas.openxmlformats.org/drawingml/2006/main"
+        pic = "http://schemas.openxmlformats.org/drawingml/2006/picture"
+        return (f'<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/'
+                f'wordprocessingDrawing"><wp:extent cx="{cx}" cy="{cy}"/>'
+                f'<wp:docPr id="{number}" name="Imagen {number}" descr="{alt}"/>'
+                f'<a:graphic xmlns:a="{a}"><a:graphicData uri="{pic}"><pic:pic xmlns:pic="{pic}">'
+                f'<pic:nvPicPr><pic:cNvPr id="{number}" name="image{number}.{extension}"/><pic:cNvPicPr/>'
+                '</pic:nvPicPr><pic:blipFill>'
+                f'<a:blip r:embed="rIdImg{number}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+                f'<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm>'
+                '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData>'
+                '</a:graphic></wp:inline></w:drawing></w:r>')
+
+
+_MEDIA: ContextVar[_Media | None] = ContextVar("docx_media", default=None)
 
 
 def _equation(a) -> str:
@@ -189,27 +230,46 @@ def _core(titulo: str) -> str:
             f"<dc:title>{escape(titulo)}</dc:title></cp:coreProperties>")
 
 
-def render(doc) -> bytes:
-    """The document as DOCX bytes (deterministic)."""
+def render(doc, images=None) -> bytes:
+    """The document as DOCX bytes (deterministic); ``images(blob_ref) -> bytes``."""
+    media = _Media(images) if images is not None else None
+    token = _MEDIA.set(media)
+    try:
+        return _package(doc, media)
+    finally:
+        _MEDIA.reset(token)
+
+
+def _package(doc, media) -> bytes:
     cuerpo = []
     if doc.meta.title and not (doc.children and doc.children[0].kind == "heading"):
         cuerpo.append(_p(_run(doc.meta.title), "Title"))
     for c in doc.children:
         cuerpo.extend(_bloques(c))
     documento = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
-                 f'<w:document xmlns:w="{_W}" xmlns:m="{math_omml.NAMESPACE}"><w:body>{"".join(cuerpo)}'
+                 f'<w:document xmlns:w="{_W}" xmlns:m="{math_omml.NAMESPACE}" '
+                 f'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>{"".join(cuerpo)}'
                  '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>'
                  '<w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/>'
                  '</w:sectPr></w:body></w:document>')
+    parts = media.parts if media is not None else []
+    extensions = {name.rsplit(".", 1)[1]: mime for name, mime, _ in parts}
+    types = _CONTENT_TYPES.replace("{images}", "".join(
+        f'<Default Extension="{ext}" ContentType="{mime}"/>' for ext, mime in sorted(extensions.items())))
+    links = "".join(
+        f'<Relationship Id="rIdImg{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/'
+        f'relationships/image" Target="media/{name}"/>' for i, (name, _, _) in enumerate(parts, 1))
+    members = [("[Content_Types].xml", types), ("_rels/.rels", _RELS), ("docProps/core.xml", _core(doc.meta.title)),
+               ("word/_rels/document.xml.rels", _DOC_RELS.replace("</Relationships>", links + "</Relationships>")),
+               ("word/document.xml", documento), ("word/styles.xml", _STYLES)]
+    members = [(name, _ILEGAL.sub("", text).encode("utf-8")) for name, text in members]
+    members += [(f"word/media/{name}", data) for name, _, data in parts]
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        for nombre, texto in (("[Content_Types].xml", _CONTENT_TYPES), ("_rels/.rels", _RELS),
-                              ("docProps/core.xml", _core(doc.meta.title)),
-                              ("word/_rels/document.xml.rels", _DOC_RELS),
-                              ("word/document.xml", documento), ("word/styles.xml", _STYLES)):
-            info = zipfile.ZipInfo(nombre, _FECHA)
+        for name, data in members:
+            info = zipfile.ZipInfo(name, _FECHA)
             info.compress_type = zipfile.ZIP_DEFLATED
-            z.writestr(info, _ILEGAL.sub("", texto).encode("utf-8"))
+            z.writestr(info, data)
     return buf.getvalue()
 
 

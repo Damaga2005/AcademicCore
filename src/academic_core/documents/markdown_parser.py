@@ -16,7 +16,14 @@ from academic_core.documents import ast as A
 PARSER_NAME = "markdown-parser"
 PARSER_VERSION = "3.0"
 
-_MATH_RE = re.compile(r"\$\$(.+?)\$\$|\$(.+?)\$", re.DOTALL)
+# code spans and "\$" are matched first so that nothing inside them is math;
+# "$x$" needs no space inside and no digit after it ("5 $ y 10 $" is money)
+_MATH_RE = re.compile(
+    r"(?P<skip>`[^`]*`|\\\$)"
+    r"|\$\$(?P<dd>.+?)\$\$"
+    r"|\\\[(?P<br>.*?[\\^_=].*?)\\\]"
+    r"|\\\((?P<pa>.+?)\\\)"
+    r"|\$(?=[^\s$])(?P<d>(?:\\.|[^$\\])+?)(?<=\S)\$(?!\d)", re.DOTALL)
 # Inner capture groups are named (not positional): adding or reordering
 # an alternative must never silently renumber m.group(N) references
 # elsewhere. Behavior is identical to positional groups.
@@ -35,8 +42,9 @@ def parse_inline(s: str) -> list:
     last = 0
     spans = []
     for m in _MATH_RE.finditer(s):
-        spans.append((m.start(), m.end(), m.group(1) is not None,
-                      m.group(1) if m.group(1) is not None else m.group(2)))
+        kind = m.lastgroup
+        if kind != "skip":
+            spans.append((m.start(), m.end(), kind in ("dd", "br"), m.group(kind)))
     chunks = []
     for start, end, display, latex in spans:
         chunks.append((s[last:start], None))
@@ -49,7 +57,7 @@ def parse_inline(s: str) -> list:
             latex, display = math
             out.append(A.equation(latex.strip(), "latex", display))
             continue
-        out.extend(_inline_md(text))
+        out.extend(_inline_md(re.sub(r"\\\$(?![^`]*`(?:[^`]*`[^`]*`)*[^`]*$)", "$", text)))
     return out
 
 
@@ -110,6 +118,19 @@ def parse_markdown(src: str, filename: str = "") -> A.Document:
             blocks.append(A.heading(len(m.group(1)), kids))
             i += 1
             continue
+        opener = line.strip()[:2]
+        if opener in ("$$", "\\["):  # display math on its own lines, whatever they start with
+            closer = "$$" if opener == "$$" else "\\]"
+            end = i
+            while end < len(lines) and not (lines[end].rstrip().endswith(closer)
+                                            and (end > i or len(line.strip()) > 2)):
+                end += 1
+            if end < len(lines):
+                inside = "\n".join(lines[i:end + 1]).strip()[2:-2]
+                if closer not in inside:
+                    blocks.append(A.paragraph([A.equation(inside.strip(), "latex", True)]))
+                    i = end + 1
+                    continue
         if re.match(r"^```", line):
             lang = line.strip("`").strip()
             buf = []

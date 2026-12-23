@@ -128,3 +128,67 @@ def test_docx_round_trip_keeps_equations_in_place_once_and_in_tables():
     assert [n.kind for n in second.children] == ["equation"] and second.children[0].attrs["display"]
     assert r"\oint" in second.children[0].attrs["source"]
     assert back.children[2].children[0].children[0].children[0].kind == "equation"
+
+
+def _equations(doc) -> list:
+    out = []
+
+    def walk(node):
+        if node.kind == "equation":
+            out.append(node.attrs["source"])
+        for child in node.children:
+            walk(child)
+
+    for child in doc.children:
+        walk(child)
+    return out
+
+
+@pytest.mark.parametrize("latex", FORMULAS)
+def test_markdown_and_own_html_give_the_formula_back(latex):
+    from academic_core.documents import html_parser, markdown_parser
+
+    for source in (f"Texto $${latex}$$ fin", f"Texto \\[{latex}\\] fin"):
+        assert _equations(markdown_parser.parse_markdown(source)) == [latex]
+    doc = A.Document(children=(A.paragraph((A.equation(latex, "latex", False),)),))
+    (back,) = _equations(html_parser.parse_html(render_html.render(doc)))
+    assert symbols(back) == symbols(latex)
+
+
+@pytest.mark.parametrize("text,found", [("Cuesta $5 y luego $10.", []), ("Usa `$HOME` y `$PATH`.", []),
+                                        (r"Precio: \$3 y $x$ listo", ["x"]), ("$$\n- x = 1\n= y\n$$", ["- x = 1\n= y"])])
+def test_markdown_dollars_that_are_not_math(text, found):
+    from academic_core.documents import markdown_parser
+
+    assert _equations(markdown_parser.parse_markdown(text)) == found
+
+
+def _png(width: int, height: int) -> bytes:
+    import struct
+    import zlib
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    rows = b"".join(b"\x00" + b"\x80" * width for _ in range(height))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
+def test_exports_carry_their_images_and_declare_their_encoding():
+    from academic_core.documents import export
+
+    png = _png(2000, 1000)
+    doc = A.Document(A.Metadata(title="Límites"), children=(
+        A.paragraph((A.text("Función ñ "), A.image("cas:ab12", "figura"), A.equation("x^2", "latex", False))),))
+    page = export.standalone_html(doc, lambda ref: png)
+    assert '<meta charset="utf-8">' in page and "data:image/png;base64," in page and "cas:" not in page
+    assert "<script" not in page and "<math" in page
+    package = zipfile.ZipFile(io.BytesIO(render_docx.render(doc, lambda ref: png)))
+    assert package.read("word/media/image1.png") == png
+    body = package.read("word/document.xml").decode("utf-8")
+    ET.fromstring(body.encode("utf-8"))
+    assert 'r:embed="rIdImg1"' in body and 'cx="6120' in body  # never wider than the page
+    assert 'Target="media/image1.png"' in package.read("word/_rels/document.xml.rels").decode()
+    printed = export.print_html(doc, lambda ref: png, "file:///k")
+    assert 'data-tex="x^2"' in printed and "katex.min.js" in printed

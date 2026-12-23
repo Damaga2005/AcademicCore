@@ -10,7 +10,7 @@ from academic_core.documents.security import (
     is_javascript_scheme as _is_javascript_scheme,
 )
 
-_INLINE = {"text", "emphasis", "strong", "link", "inline_code", "image", "equation"}
+_INLINE = {"text", "emphasis", "strong", "link", "inline_code", "image", "equation", "ready_equation"}
 
 
 def _any_block(n) -> str:
@@ -19,8 +19,33 @@ def _any_block(n) -> str:
     return _block(n)
 
 
-def render(doc) -> str:
-    return '<div class="document">\n' + "\n".join(_block(c) for c in doc.children) + "\n</div>"
+def render(doc, *, equation=None) -> str:
+    """``equation(attrs) -> html`` replaces the MathML writer (used to print PDF)."""
+    body = "\n".join(_block(c) for c in doc.children)
+    if equation is not None:
+        body = "\n".join(_block(c) for c in _with_equations(doc.children, equation))
+    return '<div class="document">\n' + body + "\n</div>"
+
+
+class _Ready:
+    """An equation already turned into HTML."""
+
+    kind, children = "ready_equation", ()
+
+    def __init__(self, html: str):
+        self.attrs = {"html": html}
+
+
+def _with_equations(nodes, writer):
+    out = []
+    for node in nodes:
+        if node.kind == "equation":
+            out.append(_Ready(writer(node.attrs)))
+        elif node.children:
+            out.append(type(node)(node.kind, node.attrs, tuple(_with_equations(node.children, writer))))
+        else:
+            out.append(node)
+    return out
 
 
 def _inline(n) -> str:
@@ -44,6 +69,8 @@ def _inline(n) -> str:
         return f'<img src="{ref}" alt="{escape(a.get("alt", ""))}"/>'
     if k == "equation":
         return _equation(a)
+    if k == "ready_equation":
+        return a["html"]
     return "".join(_inline(c) for c in n.children)
 
 

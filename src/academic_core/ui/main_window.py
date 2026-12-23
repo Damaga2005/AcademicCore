@@ -190,12 +190,14 @@ class AcademicMainWindow(QMainWindow):
         self.btn_res_scans = QPushButton("Leer PDF escaneados")
         self.btn_res_export_md = QPushButton("Exportar MD")
         self.btn_res_export_html = QPushButton("Exportar HTML")
+        self.btn_res_export_docx = QPushButton("Exportar Word")
+        self.btn_res_export_pdf = QPushButton("Exportar PDF")
         # PageHeader (spec §8.1): P «Importar archivo…», S «Reindexar»; «…»: Generar
         # documento, Exportar MD, Exportar HTML (botones ocultos que las acciones pulsan).
         res_header = PageHeader()
         res_header.set_primary(self.btn_res_import)
         res_header.add_secondary(self.btn_res_reindex)
-        for b in (self.btn_res_folder, self.btn_res_scans, self.btn_res_build, self.btn_res_export_md, self.btn_res_export_html):
+        for b in (self.btn_res_folder, self.btn_res_scans, self.btn_res_build, self.btn_res_export_md, self.btn_res_export_html, self.btn_res_export_docx, self.btn_res_export_pdf):
             res_row.addWidget(b)
             res_header.add_overflow_button(b)
         res_header.layout().setContentsMargins(12, 12, 12, 0)
@@ -573,6 +575,8 @@ class AcademicMainWindow(QMainWindow):
         self.btn_res_build.clicked.connect(self._build_document)
         self.btn_res_export_md.clicked.connect(lambda: self._export_document("md"))
         self.btn_res_export_html.clicked.connect(lambda: self._export_document("html"))
+        self.btn_res_export_docx.clicked.connect(lambda: self._export_document("docx"))
+        self.btn_res_export_pdf.clicked.connect(lambda: self._export_document("pdf"))
         self.res_search.textChanged.connect(lambda _t: self._refresh_resources())
         self.res_list.currentRowChanged.connect(lambda _i: self._show_resource())
         self.res_list.itemActivated.connect(lambda _item: self._open_resource())
@@ -1459,12 +1463,17 @@ class AcademicMainWindow(QMainWindow):
             dialogs.warning(self, "Exportar", "Genera primero un documento")
             return
         row = max(rows, key=lambda r: (r["resource_version"], r["created_at"]))
-        if fmt == "md":
-            out, filtr = self.app.documents.render_markdown(
-                sid, row["resource_version"], row["parser"]), "Markdown (*.md)"
-        else:
-            out, filtr = self.app.documents.render_html(
-                sid, row["resource_version"], row["parser"]), "HTML (*.html)"
-        path, _ = QFileDialog.getSaveFileName(self, f"Exportar {fmt.upper()}", "", filtr)
-        if path:
-            Path(path).write_text(out, encoding="utf-8")
+        name, filtr = {"md": ("Markdown", "Markdown (*.md)"), "html": ("HTML", "HTML (*.html)"),
+                       "docx": ("Word", "Word (*.docx)"), "pdf": ("PDF", "PDF (*.pdf)")}[fmt]
+        path, _ = QFileDialog.getSaveFileName(self, f"Exportar {name}", "", filtr)
+        if not path:
+            return
+        version, parser = row["resource_version"], row["parser"]
+        try:
+            if fmt == "pdf":
+                from academic_core.ui.document_pdf import html_to_pdf, katex_url
+                html_to_pdf(self.app.documents.export(sid, version, parser, "print", katex_url()), path)
+            else:
+                Path(path).write_bytes(self.app.documents.export(sid, version, parser, fmt))
+        except Exception as e:
+            show_ui_error(self, e, "Exportar")
