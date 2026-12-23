@@ -116,9 +116,9 @@ def test_es43_final_2025_fdm_criterio_oficial_vs_bandas_completas():
     """Final 9-1-2025 Ej3.4/3.9: Bxi=20kHz, f1>=B, f2>=3B (figura 3.1).
 
     Oficial Ej3.4: fm>=6B=120kHz (condicion 3B/fm<=1/2 sobre portadoras).
-    El comprobador de bandas completas del motor exige tambien que la banda
-    superior f2+B quepa bajo Nyquist: fm=120kHz solapa por aliasing y
-    fm=160kHz es valida. Se documenta la discrepancia, no se fuerza la oficial.
+    Con fm=120kHz, f2=60kHz cae justo en fm/2 y sus dos copias coinciden: vale,
+    como dice la oficial. Hasta 2026-12-23 el motor lo daba por solape.
+    Entre 120 y 160kHz hay que subir f2 con fm/2; con f2 quieta en 60kHz se pisa.
     Ej3.9: del nulo k=789 al maximo k=771 (N=1000) el motor lee L en [55,57]:
     la oficial aproxima L=55.
     """
@@ -126,7 +126,8 @@ def test_es43_final_2025_fdm_criterio_oficial_vs_bandas_completas():
         FDMChannel("x1", bandwidth_hz=20000.0, carrier_hz=20000.0),
         FDMChannel("x2", bandwidth_hz=20000.0, carrier_hz=60000.0),
     ]
-    assert check_fdm_spectral_overlap(chs, fm_hz=120000.0).is_valid is False
+    assert check_fdm_spectral_overlap(chs, fm_hz=120000.0).is_valid is True
+    assert check_fdm_spectral_overlap(chs, fm_hz=140000.0).is_valid is False
     assert check_fdm_spectral_overlap(chs, fm_hz=160000.0).is_valid is True
     inv = solve_inverse_spectrum(
         N=1000,

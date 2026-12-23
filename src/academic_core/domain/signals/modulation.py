@@ -114,6 +114,8 @@ def check_fdm_spectral_overlap(
     Corresponds to exams 2024-12-18 and 2025-12-23:
     Each channel occupies [f_c - B, f_c + B].
     Requires 4*(B1 + B2) <= fm, 2*(B2 + B3) <= fm, etc.
+    With f_c = fm/2 exactly, cos(2*pi*f_c*n/fm) = cos(pi*n): both copies coincide and the
+    channel takes only [fm/2 - B, fm/2]. ``min_required_fm`` is the rate from which every fm works.
     """
     if fm_hz <= 0:
         raise SignalsError(SignalsStatus.INVALID, "fm must be > 0")
@@ -133,7 +135,7 @@ def check_fdm_spectral_overlap(
             b_high = ch.bandwidth_hz
         else:
             b_low = ch.carrier_hz - ch.bandwidth_hz
-            b_high = ch.carrier_hz + ch.bandwidth_hz
+            b_high = ch.carrier_hz if ch.carrier_hz == nyquist_freq else ch.carrier_hz + ch.bandwidth_hz
 
         if b_low < 0:
             overlaps.append((ch.name, "origin", f"Channel spills into negative frequencies: {b_low:.1f} Hz < 0"))

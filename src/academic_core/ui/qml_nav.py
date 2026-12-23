@@ -23,6 +23,7 @@ from .qml_discrete import DiscreteBridge
 from .qml_filters import FiltersBridge
 from .qml_convolution import ConvolutionBridge
 from .qml_fourier import FourierBridge
+from .qml_multiplex import MultiplexBridge
 from .qml_labs import SERIES_OF, SERIES_OTHER, LabsBridge
 from .qml_exercises import ExercisesBridge
 from .qml_library import LibraryBridge, LibraryPictures
@@ -411,6 +412,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     widget.rootContext().setContextProperty("dsys", DiscreteBridge(nav, widget))
     widget.rootContext().setContextProperty("conv", ConvolutionBridge(nav, widget))
     widget.rootContext().setContextProperty("fou", FourierBridge(nav, widget))
+    widget.rootContext().setContextProperty("mux", MultiplexBridge(nav, widget))
     for name, bridge in (("drill", ExercisesBridge), ("trials", MocksBridge), ("dayplan", DailyPlanBridge),
                          ("mastery", MasteryBridge)):
         widget.rootContext().setContextProperty(name, bridge(nav, widget))

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-23 — Muestreo, modulación y FDM en QML (UI-10, parcial), en la rama `ui/qml-base`
+
+- Varias señales en un canal (banda base, × cos, cos(πn), AM y BLU): f_m mínima, solapes, márgenes de las portadoras y cómo se recupera cada una. También muestreo de tonos o de una banda, con sonido, y TDM. `domain/signals/band_plan.py`, `sampling_rules.py`, `application/multiplex_study.py`, `sampling_study.py`, `listen.py`, `ui/qml_multiplex.py`, `ui/sound.py`, `ui/qml/Multiplex.qml`, `ui/qml/Channel*.qml`. Ruta nueva `engineering/multiplex`. Sin migración.
+- Arreglado: `check_fdm_spectral_overlap` daba por solape una portadora justo en f_m/2. Con eso el motor coincide con la solución oficial del final de 9-1-2025, ej. 3.4 (ES-43).
+- Comprobado en Linux (`offscreen`) por ficheros, sin tarjeta de sonido, sin la suite completa ni CI. Lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «Muestreo, modulación y FDM».
+
 ## 2026-12-23 — Convolución y correlación en QML (UI-10, parcial), en la rama `ui/qml-base`
 
 - Dos señales escritas, en n o en t, y su convolución o correlación: la cuenta en cada instante, el resultado por tramos con su expresión, la tabla de copias y la versión circular con N a elegir. `domain/signals/piecewise_sequence.py`, `closed_convolution.py`, `application/convolution_study.py`, `ui/qml_convolution.py`, `ui/qml/Convolution.qml`, `ui/qml/Overlap*.qml`. Ruta nueva `engineering/convolution`. Sin migración.
