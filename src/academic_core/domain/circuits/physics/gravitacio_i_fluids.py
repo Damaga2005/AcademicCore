@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Motores Físicos Generales para Gravitación, Mecánica Orbital y Mecánica de Fluidos.
 
-Este módulo implementa 4 motores universales y parametrizables de cálculo físico:
+Este módulo implementa 4 motores parametrizables de cálculo físico:
 1. calculadora_gravitacio_kepler_orbites: Ley de gravitación universal de Newton, leyes de Kepler,
    ecuación de las fuerzas vivas (vis-viva), velocidad de escape v_esc = sqrt(2GM/r), parámetros orbitales
    (semieje a, excentricidad e, periapsis rp, apoapsis ra, momento angular orbital h, periodo T).
@@ -71,7 +71,9 @@ def calculadora_gravitacio_kepler_orbites(entrada: dict[str, Any], traza: Trace)
 
     v_periapsis = math.sqrt(mu_grav * (2.0 / r_periapsis_m - 1.0 / semieje_mayor_a))
     v_apoapsis = math.sqrt(mu_grav * (2.0 / r_apoapsis_m - 1.0 / semieje_mayor_a))
-    v_eval = math.sqrt(max(0.0, mu_grav * (2.0 / r_eval_m - 1.0 / semieje_mayor_a)))
+    # la órbita solo pasa por radios entre periapsis y apoapsis: fuera no hay «velocidad en r»
+    en_orbita = r_periapsis_m * (1 - 1e-9) <= r_eval_m <= r_apoapsis_m * (1 + 1e-9)
+    v_eval = math.sqrt(mu_grav * (2.0 / r_eval_m - 1.0 / semieje_mayor_a)) if en_orbita else None
 
     v_escape_eval = math.sqrt(2.0 * mu_grav / r_eval_m)
 
@@ -109,7 +111,7 @@ def calculadora_gravitacio_kepler_orbites(entrada: dict[str, Any], traza: Trace)
             "periodo_orbital_min": periodo_orbital_s / 60.0,
             "v_periapsis_m_s": v_periapsis,
             "v_apoapsis_m_s": v_apoapsis,
-            "velocidad_eval_m_s": v_eval,
+            **({"velocidad_eval_m_s": v_eval} if v_eval is not None else {}),
             "v_escape_eval_m_s": v_escape_eval,
             "energia_especifica_j_kg": energia_especifica,
             "energia_mecanica_total_j": energia_total_mecanica,
@@ -157,7 +159,8 @@ def calculadora_maniobres_hohmann(entrada: dict[str, Any], traza: Trace) -> dict
     delta_v_total = delta_v1 + delta_v2
 
     delta_e_esp = (-mu_grav / (2.0 * r_final_m)) - (-mu_grav / (2.0 * r_inicial_m))
-    verificado = (delta_v_total > 0) and ((r_final_m > r_inicial_m) == (delta_e_esp > 0))
+    verificado = ((delta_v_total > 0) == (r_final_m != r_inicial_m)
+                  and (r_final_m > r_inicial_m) == (delta_e_esp > 0))
 
     sello = Seal(
         VERIFIED if verificado else DISCREPANT,
@@ -209,8 +212,10 @@ def calculadora_maniobres_hohmann(entrada: dict[str, Any], traza: Trace) -> dict
 def calculadora_hidrostatica_arquimedes(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para hidrostática (Pascal, presión en profundidad, empuje de Arquímedes y flotación)."""
     densidad_fluido_kg_m3 = num(entrada, "densidad_fluido_kg_m3")
-    profundidad_h_m = num(entrada, "profundidad_h_m")
-    presion_superficie_pa = num(entrada, "presion_superficie_pa")
+    # La presión en profundidad no se pide en los problemas que solo dan un cuerpo
+    solo_cuerpo = entrada.get("profundidad_h_m") is None and entrada.get("masa_cuerpo_kg") is not None
+    profundidad_h_m = 0.0 if solo_cuerpo else num(entrada, "profundidad_h_m")
+    presion_superficie_pa = 0.0 if solo_cuerpo else num(entrada, "presion_superficie_pa")
     g_local = num(entrada, "gravedad_g_m_s2")
 
     if densidad_fluido_kg_m3 <= 0 or profundidad_h_m < 0 or g_local <= 0:
@@ -236,14 +241,30 @@ def calculadora_hidrostatica_arquimedes(entrada: dict[str, Any], traza: Trace) -
     # 3. Principio de Arquímedes: solo si se da el cuerpo (volumen y densidad juntos)
     estado_flotacion = "sin_cuerpo"
     empuje_arquimedes_n = peso_aparente_n = None
-    if entrada.get("volumen_cuerpo_m3") is not None or entrada.get("densidad_cuerpo_kg_m3") is not None:
-        volumen_cuerpo_m3 = num(entrada, "volumen_cuerpo_m3")
-        densidad_cuerpo_kg_m3 = num(entrada, "densidad_cuerpo_kg_m3")
+    medido = entrada.get("peso_aparente_medido_n")
+    if entrada.get("volumen_cuerpo_m3") is not None or entrada.get("densidad_cuerpo_kg_m3") is not None \
+            or entrada.get("masa_cuerpo_kg") is not None:
+        if entrada.get("masa_cuerpo_kg") is None:
+            volumen_cuerpo_m3 = num(entrada, "volumen_cuerpo_m3")
+            densidad_cuerpo_kg_m3 = num(entrada, "densidad_cuerpo_kg_m3")
+        else:
+            masa = num(entrada, "masa_cuerpo_kg")
+            if entrada.get("volumen_cuerpo_m3") is not None:
+                raise error("BAD_INPUT", "Con masa_cuerpo_kg el volumen se obtiene; no se dan los dos")
+            if (medido is None) == (entrada.get("densidad_cuerpo_kg_m3") is None):
+                raise error("BAD_INPUT", "Con masa_cuerpo_kg se da densidad_cuerpo_kg_m3 o peso_aparente_medido_n")
+            if medido is None:
+                densidad_cuerpo_kg_m3 = num(entrada, "densidad_cuerpo_kg_m3")
+                volumen_cuerpo_m3 = masa / densidad_cuerpo_kg_m3 if densidad_cuerpo_kg_m3 > 0 else 0.0
+            else:  # pesada en el fluido, totalmente sumergido: E = m g - lectura
+                volumen_cuerpo_m3 = (masa * g_local - num(entrada, "peso_aparente_medido_n")) / (densidad_fluido_kg_m3 * g_local)
+                densidad_cuerpo_kg_m3 = masa / volumen_cuerpo_m3 if volumen_cuerpo_m3 > 0 else 0.0
         if volumen_cuerpo_m3 <= 0 or densidad_cuerpo_kg_m3 <= 0:
             raise error("BAD_INPUT", "Volumen y densidad del cuerpo deben ser positivos")
         peso_real_cuerpo_n = densidad_cuerpo_kg_m3 * volumen_cuerpo_m3 * g_local
 
-        if densidad_cuerpo_kg_m3 <= densidad_fluido_kg_m3:
+        sumergido = medido is not None or bool(entrada.get("sumergido"))
+        if densidad_cuerpo_kg_m3 <= densidad_fluido_kg_m3 and not sumergido:
             fraccion_sumergida = densidad_cuerpo_kg_m3 / densidad_fluido_kg_m3
             volumen_sumergido_m3 = fraccion_sumergida * volumen_cuerpo_m3
             empuje_arquimedes_n = densidad_fluido_kg_m3 * g_local * volumen_sumergido_m3
@@ -268,6 +289,8 @@ def calculadora_hidrostatica_arquimedes(entrada: dict[str, Any], traza: Trace) -
             "peso_aparente_n": peso_aparente_n,
             "volumen_sumergido_m3": volumen_sumergido_m3,
             "fraccion_sumergida_pct": fraccion_sumergida * 100.0,
+            "volumen_cuerpo_m3": volumen_cuerpo_m3,
+            "densidad_cuerpo_kg_m3": densidad_cuerpo_kg_m3,
         })
 
     def _n(x: float | None) -> str:
@@ -305,6 +328,8 @@ def calculadora_hidrostatica_arquimedes(entrada: dict[str, Any], traza: Trace) -
             "peso_aparente_n": "N",
             "volumen_sumergido_m3": "m³",
             "fraccion_sumergida_pct": "%",
+            "volumen_cuerpo_m3": "m³",
+            "densidad_cuerpo_kg_m3": "kg/m3",
         },
         "sello": sello,
         "hipotesis": (("fluido_incompresible_en_reposo", "cumplida"),),
@@ -314,25 +339,50 @@ def calculadora_hidrostatica_arquimedes(entrada: dict[str, Any], traza: Trace) -
 def calculadora_hidrodinamica_bernoulli_poiseuille(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para hidrodinámica (continuidad, Bernoulli, Venturi, Torricelli, Poiseuille y Reynolds)."""
     densidad_fluido_kg_m3 = num(entrada, "densidad_fluido_kg_m3")
-    viscosidad_dinamica_pa_s = num(entrada, "viscosidad_dinamica_pa_s")
-    g_local = num(entrada, "gravedad_g_m_s2")
+    # Un dato solo se puede omitir si la entrada declara por qué (fluido_ideal, seccion_uniforme,
+    # horizontal, solo_diferencia); no hay valores por defecto.
+    viscosidad_dinamica_pa_s = None if entrada.get("fluido_ideal") is True \
+        else num(entrada, "viscosidad_dinamica_pa_s")
 
-    diametro_1_m = num(entrada, "diametro_1_m")
-    diametro_2_m = num(entrada, "diametro_2_m")
-    velocidad_1_m_s = num(entrada, "velocidad_1_m_s")
-    presion_1_pa = num(entrada, "presion_1_pa")
-    h1_m = num(entrada, "altura_1_m")
-    h2_m = num(entrada, "altura_2_m")
+    def _diametro(i: int) -> float:
+        d, r = f"diametro_{i}_m", f"radio_{i}_m"
+        if entrada.get(r) is None:
+            return num(entrada, d)
+        if entrada.get(d) is not None:
+            raise error("BAD_INPUT", f"Se da {d} o {r}, no los dos")
+        return 2.0 * num(entrada, r)
+
+    diametro_1_m = _diametro(1)
+    diametro_2_m = diametro_1_m if entrada.get("seccion_uniforme") is True else _diametro(2)
+    venturi = entrada.get("velocidad_1_m_s") is None and entrada.get("delta_p_pa") is not None
+    por_caudal = entrada.get("velocidad_1_m_s") is None and entrada.get("caudal_m3_s") is not None
+    velocidad_1_m_s = 0.0 if venturi or por_caudal else num(entrada, "velocidad_1_m_s")
+    if por_caudal:
+        velocidad_1_m_s = num(entrada, "caudal_m3_s") / (math.pi * (diametro_1_m / 2.0)**2)
+    hay_p1 = entrada.get("solo_diferencia") is not True  # sin p1 solo se devuelve p1 - p2
+    presion_1_pa = num(entrada, "presion_1_pa") if hay_p1 else 0.0
+    horizontal = entrada.get("horizontal") is True
+    h1_m = 0.0 if horizontal else num(entrada, "altura_1_m")
+    h2_m = 0.0 if horizontal else num(entrada, "altura_2_m")
+    g_local = 0.0 if horizontal and entrada.get("h_torricelli_m") is None else num(entrada, "gravedad_g_m_s2")
 
     # La longitud de tubería (Poiseuille) y la altura de Torricelli solo añaden su resultado
     longitud_tuberia_m = num(entrada, "longitud_tuberia_m") if entrada.get("longitud_tuberia_m") is not None else None
 
-    if densidad_fluido_kg_m3 <= 0 or viscosidad_dinamica_pa_s <= 0 or diametro_1_m <= 0 or diametro_2_m <= 0:
+    if densidad_fluido_kg_m3 <= 0 or (viscosidad_dinamica_pa_s is not None and viscosidad_dinamica_pa_s <= 0) or diametro_1_m <= 0 or diametro_2_m <= 0:
         raise error("BAD_INPUT", "Densidad, viscosidad y diámetros deben ser estrictamente positivos")
+    if g_local < 0:
+        raise error("BAD_INPUT", "g no puede ser negativa (las alturas llevan el signo)")
 
     # 1. Continuidad
     area_1 = math.pi * ((diametro_1_m / 2.0)**2)
     area_2 = math.pi * ((diametro_2_m / 2.0)**2)
+    if venturi:  # p1 - p2 medida: la velocidad de entrada se despeja de Bernoulli + continuidad
+        dp = num(entrada, "delta_p_pa") - densidad_fluido_kg_m3 * g_local * (h2_m - h1_m)
+        razon = (area_1 / area_2)**2 - 1.0
+        if razon == 0 or dp / razon <= 0:
+            raise error("BAD_INPUT", "delta_p_pa no es compatible con las secciones dadas")
+        velocidad_1_m_s = math.sqrt(2.0 * dp / (densidad_fluido_kg_m3 * razon))
     caudal_q = area_1 * velocidad_1_m_s
     velocidad_2_m_s = caudal_q / area_2
 
@@ -349,7 +399,16 @@ def calculadora_hidrodinamica_bernoulli_poiseuille(entrada: dict[str, Any], traz
         extra["v_torricelli_m_s"] = math.sqrt(2.0 * g_local * h_torricelli_m)
 
     # 3. Poiseuille
+    if entrada.get("delta_p_viscosa_pa") is not None:  # Poiseuille despejado en la longitud
+        if viscosidad_dinamica_pa_s is None or longitud_tuberia_m is not None:
+            raise error("BAD_INPUT", "delta_p_viscosa_pa requiere viscosidad y excluye longitud_tuberia_m")
+        dp = num(entrada, "delta_p_viscosa_pa")
+        if dp <= 0 or velocidad_1_m_s <= 0:
+            raise error("BAD_INPUT", "Caída de presión y velocidad deben ser positivas")
+        extra["longitud_tuberia_m"] = dp * math.pi * (diametro_1_m / 2.0)**4 / (8.0 * viscosidad_dinamica_pa_s * caudal_q)
     if longitud_tuberia_m is not None:
+        if viscosidad_dinamica_pa_s is None:
+            raise error("BAD_INPUT", "Poiseuille requiere viscosidad_dinamica_pa_s")
         if longitud_tuberia_m <= 0:
             raise error("BAD_INPUT", "La longitud de la tubería debe ser positiva")
         radio_1 = diametro_1_m / 2.0
@@ -357,8 +416,11 @@ def calculadora_hidrodinamica_bernoulli_poiseuille(entrada: dict[str, Any], traz
         extra["delta_p_poiseuille_kpa"] = delta_p / 1e3
 
     # 4. Reynolds
-    reynolds_1 = (densidad_fluido_kg_m3 * velocidad_1_m_s * diametro_1_m) / viscosidad_dinamica_pa_s
-    if reynolds_1 < 2300:
+    reynolds_1 = None if viscosidad_dinamica_pa_s is None else \
+        (densidad_fluido_kg_m3 * abs(velocidad_1_m_s) * diametro_1_m) / viscosidad_dinamica_pa_s
+    if reynolds_1 is None:
+        regimen = "ideal"
+    elif reynolds_1 < 2300:
         regimen = "laminar"
     elif reynolds_1 <= 4000:
         regimen = "transición"
@@ -369,18 +431,21 @@ def calculadora_hidrodinamica_bernoulli_poiseuille(entrada: dict[str, Any], traz
     q_2 = area_2 * velocidad_2_m_s
     verificado = math.isclose(caudal_q, q_2, rel_tol=1e-5)
 
+    def _re(x: float | None) -> str:
+        return "—" if x is None else f"{x:.0f}"
+
     sello = Seal(
         VERIFIED if verificado else DISCREPANT,
         "hidrodinamica.bernoulli_reynolds",
-        f"Q={caudal_q*1e3:.2f} L/s, v2={velocidad_2_m_s:.2f} m/s, Re={reynolds_1:.0f} ({regimen})",
+        f"Q={caudal_q*1e3:.2f} L/s, v2={velocidad_2_m_s:.2f} m/s, Re={_re(reynolds_1)} ({regimen})",
     )
 
     traza.add(
         kind="metodo",
         rule="hidrodinamica.bernoulli_poiseuille",
         label=f"Hidrodinámica y Régimen de Flujo (D1={diametro_1_m*1e2:.1f} cm, D2={diametro_2_m*1e2:.1f} cm)",
-        before=f"v1={velocidad_1_m_s:.2f} m/s, p1={presion_1_pa/1e3:.1f} kPa, eta={viscosidad_dinamica_pa_s*1e3:.2f} mPa*s",
-        after=f"v2={velocidad_2_m_s:.2f} m/s, p2={presion_2_pa/1e3:.1f} kPa, Q={caudal_q*1e3:.2f} L/s, Re={reynolds_1:.0f} ({regimen})",
+        before=f"v1={velocidad_1_m_s:.2f} m/s, p1={presion_1_pa/1e3:.1f} kPa, eta={viscosidad_dinamica_pa_s} Pa*s",
+        after=f"v2={velocidad_2_m_s:.2f} m/s, p2={presion_2_pa/1e3:.1f} kPa, Q={caudal_q*1e3:.2f} L/s, Re={_re(reynolds_1)} ({regimen})",
         why="Conservación de la masa (continuidad) y teorema del trabajo-energía en líneas de corriente (Bernoulli).",
     )
 
@@ -390,11 +455,11 @@ def calculadora_hidrodinamica_bernoulli_poiseuille(entrada: dict[str, Any], traz
             "caudal_l_s": caudal_q * 1000.0,
             "velocidad_1_m_s": velocidad_1_m_s,
             "velocidad_2_m_s": velocidad_2_m_s,
-            "presion_1_kpa": presion_1_pa / 1e3,
-            "presion_2_kpa": presion_2_pa / 1e3,
+            "caudal_masico_kg_s": densidad_fluido_kg_m3 * caudal_q,
+            **({"presion_1_kpa": presion_1_pa / 1e3, "presion_2_kpa": presion_2_pa / 1e3} if hay_p1 else {}),
             "delta_p_venturi_kpa": delta_p_venturi / 1e3,
             **extra,
-            "numero_reynolds_1": reynolds_1,
+            **({"numero_reynolds_1": reynolds_1} if reynolds_1 is not None else {}),
         },
         "unidades": {
             "caudal_m3_s": "m³/s",
@@ -406,6 +471,8 @@ def calculadora_hidrodinamica_bernoulli_poiseuille(entrada: dict[str, Any], traz
             "delta_p_venturi_kpa": "kPa",
             "v_torricelli_m_s": "m/s",
             "delta_p_poiseuille_kpa": "kPa",
+            "caudal_masico_kg_s": "kg/s",
+            "longitud_tuberia_m": "m",
         },
         "sello": sello,
         "hipotesis": (("fluido_incompresible_flujo_estacionario", "cumplida"),),
@@ -477,59 +544,59 @@ def navier_stokes_canal_2d(entrada: dict[str, Any], traza: Trace) -> dict[str, A
     u_arr = _np.zeros((ny, nx))
     v_arr = _np.zeros((ny + 1, nx))
     kx_vals = 2.0 * math.pi * _np.fft.fftfreq(nx, d=dx)
-    def _thomas(aa, bb, cc, dd):
-        nn = len(bb)
-        cp = _np.zeros(nn, dtype=complex)
-        dp = _np.zeros_like(dd)
-        denom = bb[0]
-        cp[0] = cc[0] / denom if nn > 1 else 0.0
-        dp[0] = dd[0] / denom
-        for i in range(1, nn):
-            denom = bb[i] - aa[i] * cp[i - 1]
-            cp[i] = cc[i] / denom if i < nn - 1 else 0.0
-            dp[i] = (dd[i] - aa[i] * dp[i - 1]) / denom
-        sol = _np.zeros_like(dp)
-        sol[-1] = dp[-1]
-        for i in range(nn - 2, -1, -1):
-            sol[i] = dp[i] - cp[i] * sol[i + 1]
-        return sol
+    # Poisson: una tridiagonal por modo de Fourier en x. La matriz no cambia en el tiempo, así que
+    # la factorización de Thomas se hace una vez y las nx columnas se resuelven a la vez.
+    aa = _np.full(ny, 1.0 / dy ** 2, dtype=complex)
+    bb = _np.empty((ny, nx), dtype=complex)
+    for m_i in range(nx):
+        bb[:, m_i] = -2.0 / dy ** 2 - kx_vals[m_i] ** 2
+        bb[0, m_i] = bb[-1, m_i] = -1.0 / dy ** 2 - kx_vals[m_i] ** 2
+    bb[0, 0] = 1.0  # modo medio: fija la constante de la presión
+    cp = _np.zeros((ny, nx), dtype=complex)
+    denominador = _np.empty((ny, nx), dtype=complex)
+    denominador[0] = bb[0]
+    cp[0] = aa[0] / denominador[0]
+    for i in range(1, ny):
+        denominador[i] = bb[i] - aa[i] * cp[i - 1]
+        if i < ny - 1:
+            cp[i] = aa[i] / denominador[i]
+    sin_presion = _np.zeros((ny, nx))
     def _poisson(rhs):
-        rh = _np.fft.fft(rhs, axis=1)
-        ph = _np.zeros_like(rh)
-        aa = _np.full(ny, 1.0 / dy ** 2, dtype=complex)
-        cc = aa.copy()
-        for m_i in range(nx):
-            bb = _np.full(ny, -2.0 / dy ** 2 - kx_vals[m_i] ** 2, dtype=complex)
-            bb[0] = -1.0 / dy ** 2 - kx_vals[m_i] ** 2
-            bb[-1] = -1.0 / dy ** 2 - kx_vals[m_i] ** 2
-            dd = rh[:, m_i].copy()
-            if m_i == 0:
-                bb[0] = 1.0
-                dd[0] = 0.0
-            ph[:, m_i] = _thomas(aa, bb, cc, dd)
-        return _np.fft.ifft(ph, axis=1).real
+        if not rhs.any():  # sistema homogéneo (con la constante fijada): la solución es cero
+            return sin_presion
+        dd = _np.fft.fft(rhs, axis=1)
+        dd[0, 0] = 0.0
+        dp = _np.empty_like(dd)
+        dp[0] = dd[0] / denominador[0]
+        for i in range(1, ny):
+            dp[i] = (dd[i] - aa[i] * dp[i - 1]) / denominador[i]
+        for i in range(ny - 2, -1, -1):
+            dp[i] -= cp[i] * dp[i + 1]
+        return _np.fft.ifft(dp, axis=1).real
+    sig = _np.roll(_np.arange(nx), -1)  # columna i+1 (periódico)
+    ant = _np.roll(_np.arange(nx), 1)   # columna i-1
     def _lap_u(uu):
         pad = _np.empty((ny + 2, nx))
         pad[1:-1] = uu
         pad[0] = 2.0 * uw_bot - uu[0]
         pad[-1] = 2.0 * uw_top - uu[-1]
-        return ((_np.roll(uu, -1, axis=1) - 2.0 * uu + _np.roll(uu, 1, axis=1)) / dx ** 2
+        return ((uu.take(sig, axis=1) - 2.0 * uu + uu.take(ant, axis=1)) / dx ** 2
                 + (pad[2:] - 2.0 * pad[1:-1] + pad[:-2]) / dy ** 2)
     def _lap_v(vv):
         out = _np.zeros_like(vv)
         core = vv[1:ny]
-        out[1:ny] = ((_np.roll(core, -1, axis=1) - 2.0 * core + _np.roll(core, 1, axis=1)) / dx ** 2
+        out[1:ny] = ((core.take(sig, axis=1) - 2.0 * core + core.take(ant, axis=1)) / dx ** 2
                      + (vv[2:ny + 1] - 2.0 * core + vv[0:ny - 1]) / dy ** 2)
         return out
     def _adv_u(uu, vv):
-        uc_r = 0.5 * (uu + _np.roll(uu, -1, axis=1))
-        uc_l = 0.5 * (uu + _np.roll(uu, 1, axis=1))
+        uc_r = 0.5 * (uu + uu.take(sig, axis=1))
+        uc_l = 0.5 * (uu + uu.take(ant, axis=1))
         d_a = (uc_r ** 2 - uc_l ** 2) / dx
         u_edge = _np.empty((ny + 1, nx))
         u_edge[1:ny] = 0.5 * (uu[:-1] + uu[1:])
         u_edge[0] = uw_bot
         u_edge[ny] = uw_top
-        v_corner = 0.5 * (vv + _np.roll(vv, 1, axis=1))
+        v_corner = 0.5 * (vv + vv.take(ant, axis=1))
         d_b = (u_edge[1:] * v_corner[1:] - u_edge[:-1] * v_corner[:-1]) / dy
         return -(d_a + d_b)
     def _adv_v(uu, vv):
@@ -538,9 +605,9 @@ def navier_stokes_canal_2d(entrada: dict[str, Any], traza: Trace) -> dict[str, A
         u_corner[1:ny] = 0.5 * (uu[:-1] + uu[1:])
         u_corner[0] = uw_bot
         u_corner[ny] = uw_top
-        u_corner_r = _np.roll(u_corner, -1, axis=1)
-        v_corner_r = 0.5 * (vv + _np.roll(vv, -1, axis=1))
-        v_corner_l = 0.5 * (vv + _np.roll(vv, 1, axis=1))
+        u_corner_r = u_corner.take(sig, axis=1)
+        v_corner_r = 0.5 * (vv + vv.take(sig, axis=1))
+        v_corner_l = 0.5 * (vv + vv.take(ant, axis=1))
         d1 = (u_corner_r * v_corner_r - u_corner * v_corner_l) / dx
         v_cent = 0.5 * (vv[1:] + vv[:-1])
         d2 = _np.zeros_like(vv)
@@ -551,9 +618,9 @@ def navier_stokes_canal_2d(entrada: dict[str, Any], traza: Trace) -> dict[str, A
         us = u_arr + dt * (_adv_u(u_arr, v_arr) + nu * _lap_u(u_arr) + fx)
         vs = v_arr.copy()
         vs[1:ny] = v_arr[1:ny] + dt * (_adv_v(u_arr, v_arr)[1:ny] + nu * _lap_v(v_arr)[1:ny])
-        div = (_np.roll(us, -1, axis=1) - us) / dx + (vs[1:] - vs[:-1]) / dy
+        div = (us.take(sig, axis=1) - us) / dx + (vs[1:] - vs[:-1]) / dy
         phi = _poisson(div / dt)
-        u_arr = us - dt * ((phi - _np.roll(phi, 1, axis=1)) / dx)
+        u_arr = us - dt * ((phi - phi.take(ant, axis=1)) / dx)
         v_arr[1:ny] = vs[1:ny] - dt * ((phi[1:] - phi[:-1]) / dy)
         v_arr[0] = 0.0
         v_arr[ny] = 0.0
@@ -566,7 +633,7 @@ def navier_stokes_canal_2d(entrada: dict[str, Any], traza: Trace) -> dict[str, A
         perfil_exacto = gradiente / (2.0 * viscosidad) * ys_c * (altura - ys_c)
         escala_error = abs(gradiente) * altura ** 2 / (8.0 * viscosidad)
     error_perfil = float(_np.max(_np.abs(perfil_u - perfil_exacto))) / escala_error if escala_error > 0 else 0.0
-    div_final = (_np.roll(u_arr, -1, axis=1) - u_arr) / dx + (v_arr[1:] - v_arr[:-1]) / dy
+    div_final = (u_arr.take(sig, axis=1) - u_arr) / dx + (v_arr[1:] - v_arr[:-1]) / dy
     div_max = float(_np.max(_np.abs(div_final)))
     tol_div = 1e-6 * (u_escala / min(dx, dy)) + 1e-12
     verificado = error_perfil <= 0.02 and div_max <= tol_div

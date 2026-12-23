@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import html
 import json
+import atexit
 import os
 from pathlib import Path
 
@@ -94,16 +95,19 @@ def _marca(texto: str, pieza: str) -> str:
 def _paso_html(paso, con_tex: bool, con_datos: bool = False) -> str:
     filas = [f"<div class='paso' data-index='{paso.index}'>",
              f"<p class='label'><b>{_esc(paso.label)}</b></p>"]
+    # el desarrollo de Física trae en la fórmula lo mismo que en el texto: se enseña una vez
+    propio = bool(paso.latex) and paso.rule.startswith("fisica.guia.") and bool(paso.after)
     if paso.latex and con_tex:
-        filas.append(f"<div class='tex' data-tex=\"{_esc(paso.latex)}\"></div>")
+        ajusta = " data-ajusta" if con_datos else ""
+        filas.append(f"<div class='tex' data-tex=\"{_esc(paso.latex)}\"{ajusta}></div>")
         if paso.piece:
             filas.append(f"<p class='pieza'>trozo: {_esc(paso.piece)}</p>")
     else:
-        if paso.latex:  # modo texto: se enseña la fuente, no se interpreta
+        if paso.latex and not propio:  # modo texto: se enseña la fuente, no se interpreta
             filas.append(f"<p class='tex-fuente'><code>{_esc(paso.latex)}</code></p>")
         elif paso.piece and not paso.before:
             filas.append(f"<p>trozo: {_esc(paso.piece)}</p>")
-    if not paso.latex or not con_tex or con_datos:
+    if not paso.latex or not con_tex or (con_datos and not propio):
         if paso.before:
             filas.append(f"<p>antes: {_marca(paso.before, paso.piece)}</p>")
         if paso.after:
@@ -159,6 +163,22 @@ def pasos_html(pasos, *, con_tex: bool = True, tokens=None, con_datos: bool = Fa
 _WEB = None          # módulos de QtWebEngine, o la razón por la que no están
 _PERFIL = None
 _INTERCEPTOR = None
+#: páginas vivas: hay que destruirlas antes que el perfil, o Qt cae al salir
+_PAGINAS: list = []
+
+
+def _soltar_paginas() -> None:
+    """Destruye las páginas web y después el perfil, mientras la aplicación aún existe."""
+    global _PERFIL
+    if _PERFIL is None:
+        return
+    import shiboken6
+
+    for objeto in [*_PAGINAS, _PERFIL]:
+        if shiboken6.isValid(objeto):
+            shiboken6.delete(objeto)
+    _PAGINAS.clear()
+    _PERFIL = None
 
 
 def _carga_webengine():
@@ -201,6 +221,8 @@ def _perfil(core):
     perfil = core.QWebEngineProfile(QCoreApplication.instance())
     _INTERCEPTOR = _SoloLocal()
     perfil.setUrlRequestInterceptor(_INTERCEPTOR)
+    # atexit corre antes de que PySide destruya la aplicación; aboutToQuit no llega en las pruebas
+    atexit.register(_soltar_paginas)
     _PERFIL = perfil
     return _PERFIL, _INTERCEPTOR
 
@@ -305,6 +327,7 @@ class LatexStepsView(QWidget):
         except Exception:  # pragma: no cover - depende del sistema
             self.motivo_texto = "no se pudo crear la vista web en este equipo"
             return
+        _PAGINAS.append(pagina)
         self._web, self._pagina = web, pagina
         self._pila.addWidget(web)
 
@@ -360,7 +383,15 @@ class LatexStepsView(QWidget):
             self.resultado = (0, 0)
             self.renderizado.emit(0, 0)
 
+    def _sigue_viva(self) -> bool:
+        """Las respuestas del navegador llegan tarde: el panel puede haberse cerrado ya."""
+        import shiboken6
+
+        return shiboken6.isValid(self) and shiboken6.isValid(self._pila) and self._web is not None
+
     def _cargado(self, ok: bool) -> None:
+        if not self._sigue_viva():
+            return
         if not ok:
             self._cae_a_texto("la vista web no pudo cargar el documento")
             return
@@ -371,6 +402,8 @@ class LatexStepsView(QWidget):
             0, self._resultado_js)
 
     def _resultado_js(self, valor) -> None:
+        if not self._sigue_viva():
+            return
         try:
             ok, errores = (int(x) for x in json.loads(valor))
         except Exception:

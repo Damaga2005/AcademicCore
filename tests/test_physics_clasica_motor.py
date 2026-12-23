@@ -62,7 +62,7 @@ def test_motor_dinamica_newton_rampa_con_friccion():
     assert res_estatico.ok
     assert not res_estatico.valores["en_movimiento"]
     assert math.isclose(res_estatico.valores["aceleracion_m_s2"], 0.0, abs_tol=1e-12)
-    assert res_estatico.sello.verdict == VERIFIED
+    assert res_estatico.sello.verdict == "verificado"
 
     # Caso 2: Rampa de 45° con mu_s = 0.20 -> desliza acelerando hacia abajo
     res_mov = calcular({
@@ -82,7 +82,7 @@ def test_motor_dinamica_newton_rampa_con_friccion():
     # a = g(sin 45° - mu_k cos 45°) = 9.80665 * (sqrt(2)/2) * (1 - 0.15) ~ 5.894 m/s2
     a_esperada = 9.80665 * (math.sqrt(2.0) / 2.0) * (1.0 - 0.15)
     assert math.isclose(res_mov.valores["aceleracion_m_s2"], a_esperada, rel_tol=1e-3)
-    assert res_mov.sello.verdict == VERIFIED
+    assert res_mov.sello.verdict == "verificado"
 
 
 def test_motor_energia_pozo_potencial_y_oscilaciones():
@@ -104,7 +104,7 @@ def test_motor_energia_pozo_potencial_y_oscilaciones():
     assert math.isclose(v["frecuencia_angular_pequenas_osc_rad_s"], math.sqrt(20.0), rel_tol=1e-4)
     # En x=0, U=0 => toda la energía es cinética: 1/2 m v^2 = E => v = sqrt(2 * 10 / 2) = sqrt(10) ~ 3.162 m/s
     assert math.isclose(v["velocidad_m_s"], math.sqrt(10.0), rel_tol=1e-4)
-    assert res.sello.verdict == VERIFIED
+    assert res.sello.verdict == "verificado"
 
 
 def test_motor_sistemas_particulas_colision_1d_con_restitucion():
@@ -171,7 +171,7 @@ def test_motor_solido_rigido_rodadura_esfera_vs_cilindro():
     assert math.isclose(v_esf["aceleracion_centro_masas_m_s2"], 9.80665 * 0.5 / 1.4, rel_tol=1e-3)
     # v_final = sqrt(2 * g * h / 1.4) = sqrt(4 * 9.80665 / 1.4) ~ 5.293 m/s
     assert math.isclose(v_esf["velocidad_tras_descenso_h_m_s"], math.sqrt(4.0 * 9.80665 / 1.4), rel_tol=1e-3)
-    assert res_esfera.sello.verdict == VERIFIED
+    assert res_esfera.sello.verdict == "verificado"
 
 
 def test_motor_termodinamica_ciclo_carnot():
@@ -196,4 +196,4 @@ def test_motor_termodinamica_ciclo_carnot():
     assert math.isclose(v["rendimiento_termico"], 0.50, rel_tol=1e-5)
     # W_net == Qin - Qout
     assert math.isclose(v["trabajo_neto_W_J"], v["calor_absorbido_Qin_J"] - v["calor_cedido_Qout_J"], rel_tol=1e-5)
-    assert res.sello.verdict == VERIFIED
+    assert res.sello.verdict == "verificado"

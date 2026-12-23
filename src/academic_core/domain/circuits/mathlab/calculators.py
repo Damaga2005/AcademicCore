@@ -126,4 +126,6 @@ for _modulo in _SUBMODULOS:
     )
 del _modulo
 
+from academic_core.domain.circuits.mathlab.trace import DETALLADO, PASO, RESUMEN  # noqa: E402
+
 __all__ = ["DETALLADO", "PASO", "RESUMEN", "C", "Trace"]  # noqa: F822 - reexportados vía globals() arriba

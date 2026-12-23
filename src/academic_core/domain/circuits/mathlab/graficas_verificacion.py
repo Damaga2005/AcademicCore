@@ -242,8 +242,5 @@ def _rejilla(desde: float, hasta: float, cuanto: int) -> list[float]:
 
 
 __all__ = [
-    "PERIODOS_MUESTREADOS", "MUESTRAS_POR_PERIODO", "Caracteristicas", "Extremo",
-    "Comparacion", "AproximacionGrafica", "caracteristicas", "extremos",
-    "comparar", "aproximar", "grafica", "amplitud_estimada", "verifica",
-    "MUESTRAS_DE_VERIFICACION",
+    "Caracteristicas", "AproximacionGrafica", "aproximar", "grafica", "verifica", "MUESTRAS_DE_VERIFICACION",
 ]

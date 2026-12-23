@@ -1,5 +1,7 @@
 # Catálogo de Exámenes Oficiales de Física (UPC 2018–2026): Mecánica, Termodinámica y Electromagnetismo
 
+> **Actualización 2026-12-22** (detalle en `PHYSICS_LAB.md` §9.409): el registro tiene 332 operaciones; las cifras de 149, 198 y 309 de este catálogo son históricas. No se han añadido casos de exámenes UPC: la validación ejecutable pasa de 46 a 114 casos (108 marcados como oficiales, 2 analíticos, 4 experimentales) con ejemplos publicados de OpenStax.
+
 Estado: **catálogo de fuentes; NO certifica el laboratorio** (revisado el 2026-12-08 y reverificado el 2026-12-11 en local: `audita_laboratorio_fisica()` comprueba 309/309 operaciones con sus muestras canónicas, sin comparar respuestas oficiales (esa comparación vive en la matriz de validación externa: 46 casos coincidentes, §9.80 de `PHYSICS_LAB.md`); véase §5) · Ámbito: **Física General, Electromagnetismo y Sistemas Fotónicos (GREELEC / ETSETB - UPC)** · Fecha: **Octubre 2026** · Repositorio: `AcademicCore` (`src/academic_core/domain/circuits/physics`).
 
 ---
@@ -10,6 +12,7 @@ Este documento es el complemento formal y exhaustivo de [`PHYSICS_LAB.md`](PHYSI
 * **Archivo de Exámenes Finales:** 15 convocatorias de Mecánica y Termodinámica (168 páginas) + **4 convocatorias de Finales de Electromagnetismo** (2021 a 2024).
 * **Archivo de Exámenes Parciales:** 11 exámenes parciales de Mecánica y Termodinámica (87 páginas) + **6 exámenes parciales de Electromagnetismo** (2019 a 2025).
 * **Colección Oficial de Problemas de Aula:** *Problemes d'Electromagnetisme* (M. Net, Departament de Física UPC), con **141 problemas resueltos paso a paso** a lo largo de 6 capítulos fundamentales y respuestas oficiales detalladas.
+* **Aviso (2026-12-22):** «resuelto» en este catálogo no implica que el motor resuelva el apartado entero; ver los no soportados en `tests/test_fisica_examenes_parciales_motor.py`.
 * **Módulo Oficial de Electromagnetismo Aplicado y Sistemas Fotónicos (ETSETB - UPC):** **25 problemas canónicos resueltos** (P1.1.1 a P1.1.12 y P2.1 a P2.13, incluyendo convocatorias REAVA 2022, 2024, Evaluación Continua Noviembre 2020 y Finales 2022 a 2026) y **5 ejercicios de sistemas de coordenadas y cálculo vectorial**.
 * **Total Global:** **36 convocatorias universitarias oficiales completas, 141 problemas de referencia de M. Net y 30 problemas avanzados de fotónica, régimen pulsado y análisis espectral CW**, con sus enunciados, test de opciones múltiples, problemas de desarrollo y hojas de soluciones oficiales.
 
@@ -578,7 +581,7 @@ La UI de AcademicCore y los generadores de artefactos visuales deben cumplir los
 
 ## 5. Auditoría de muestras de las calculadoras (no es certificación)
 
-> **Revisión del 2026-12-15 (vigente, §9.407).** `audita_laboratorio_fisica()` devuelve 332/332 operaciones y la suite de física recogida es de 76 ficheros / 1332 tests (exit 0 en local el 2026-12-15). La validación de regla 11 ya existe como matriz ejecutable (`physics/validacion_externa.py`, 46 casos: 40 oficiales, 2 analíticos, 4 experimentales; §9.51–§9.80 de `PHYSICS_LAB.md`). Las cifras 198 / 420 / 24 ficheros de la revisión siguiente son históricas del 2026-12-08.
+> **Revisión del 2026-12-15 (§9.407; las cifras de tests y casos son de esa fecha, ver la actualización del 2026-12-22 al inicio).** `audita_laboratorio_fisica()` devuelve 332/332 operaciones y la suite de física recogida es de 76 ficheros / 1332 tests (exit 0 en local el 2026-12-15). La validación de regla 11 ya existe como matriz ejecutable (`physics/validacion_externa.py`, 46 casos: 40 oficiales, 2 analíticos, 4 experimentales; §9.51–§9.80 de `PHYSICS_LAB.md`). Las cifras 198 / 420 / 24 ficheros de la revisión siguiente son históricas del 2026-12-08.
 >
 > **Revisión del 2026-12-08.** Este apartado se titulaba «Auditoría y Certificación de las 149 Calculadoras». Comprobado en el código y ejecutado hoy en local:
 >

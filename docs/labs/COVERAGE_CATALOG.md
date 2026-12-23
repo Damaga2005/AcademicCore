@@ -1493,6 +1493,8 @@ Resolución canónica sin atajos sobre el libro oficial de 141 problemas de Elec
 
 # 11. PHYSICS_LAB — cobertura específica (incorporado 2026-12-11)
 
+> **Actualización 2026-12-22** (`PHYSICS_LAB.md` §9.409–§9.418): 332 operaciones; validación externa de 249 casos coincidentes (§9.434), con 233 operaciones sin caso oficial (230 sin ningún caso externo); paso a paso y LaTeX revisados en su presentación. El estado global sigue **PARCIAL** y no hay certificación.
+
 > Registro de pendientes y auditoría de trazabilidad (2026-12-16): [PHYSICS_PENDING_GAPS.md](PHYSICS_PENDING_GAPS.md) · [PHYSICS_TRACEABILITY_AUDIT.md](PHYSICS_TRACEABILITY_AUDIT.md). Documentos de auditoría; no certifican cobertura.
 
 **Estado global: PARCIAL.** PhysicsLab tiene código de física general y electromagnetismo en `src/academic_core/domain/circuits/physics/`, UI en `src/academic_core/ui/physics_lab.py`, y una base importante de semiconductores/optoelectrónica dentro de CircuitsLab. La especificación normativa está en `PHYSICS_LAB.md`. Hasta esta incorporación, PhysicsLab no tenía sección propia en este catálogo maestro: eso era una laguna de gobierno de cobertura, no prueba de ausencia de código.
@@ -1567,3 +1569,41 @@ F8-H/I/J/K certifican los alcances explícitos de sus gates. No certifican por h
 4. Crear el catálogo compartido de materiales y parámetros.
 5. Añadir cobertura teórica de ciencia de materiales, fabricación/litografía, fotónica integrada y packaging avanzado.
 6. Añadir modelos teóricos y visualizaciones, con fidelidad y limitaciones declaradas.
+
+---
+
+# PHYSICS_LAB (2026-12-22)
+
+Estado global: **TESTADO** en el alcance de sus ejemplos; **no CERTIFICADO** (falta CI de este cambio,
+la mayoría de operaciones no tienen caso con solución oficial y cada comprobación cubre la magnitud
+principal, no todas las salidas). Columnas: «ejemplo verificado» = el sello de la muestra canónica sale
+«verificado»; «caso oficial» = operaciones del bloque con algún caso de `physics/validacion_externa.py`
+(incluye oráculos analíticos y referencias experimentales, no solo exámenes).
+
+| Bloque | Operaciones | Fórmulas | Ejemplo verificado | Ejemplo solo numérico | Con caso de validación |
+|---|---|---|---|---|---|
+| 01 · Cinemática 1D/3D y Relativa | 11 | 31 | 11 | 0 | 4 |
+| 02 · Dinámica de Newton y Rozamiento | 14 | 30 | 14 | 0 | 2 |
+| 03 · Trabajo, Energía y Conservación | 9 | 22 | 9 | 0 | 2 |
+| 04 · Sistemas de Partículas y Colisiones | 11 | 21 | 11 | 0 | 1 |
+| 05 · Rotación y Sólido Rígido | 16 | 34 | 16 | 0 | 1 |
+| 06 · Oscilaciones y Ondas Mecánicas | 12 | 28 | 12 | 0 | 1 |
+| 07 · Acústica y Efecto Doppler | 5 | 9 | 5 | 0 | 2 |
+| 08 · Termodinámica y Transferencia de Calor | 31 | 73 | 31 | 0 | 6 |
+| 09 · Gravitación, Órbitas y Mecánica de Fluidos | 18 | 42 | 17 | 1 | 3 |
+| 10 · Electrostática y Potencial | 11 | 24 | 11 | 0 | 4 |
+| 11 · Conductores, Capacidad y Dieléctricos | 12 | 30 | 12 | 0 | 3 |
+| 12 · Corriente Continua y Conducción | 9 | 25 | 9 | 0 | 2 |
+| 13 · Magnetostática y Fuentes de Campo | 16 | 33 | 16 | 0 | 2 |
+| 14 · Inducción Electromagnética y Energía | 11 | 32 | 11 | 0 | 2 |
+| 15 · Maxwell, Ondas EM y Fotónica | 36 | 91 | 36 | 0 | 6 |
+| 16 · Óptica Geométrica y Matricial ABCD | 20 | 42 | 19 | 1 | 1 |
+| 17 · Óptica Ondulatoria y Polarización | 5 | 14 | 5 | 0 | 3 |
+| 18 · Física Cuántica y Semiconductores | 59 | 123 | 59 | 0 | 2 |
+| 19 · Problemas Canónicos de Exámenes UPC | 7 | 18 | 7 | 0 | 0 |
+| 20 · Incidencia, Contornos, Guías y Medios con Pérdidas | 12 | 30 | 12 | 0 | 3 |
+| 21 · Metrología Experimental y Errores | 7 | 18 | 7 | 0 | 1 |
+| **Total** | **332** | **770** | **330** | **2** | **51** |
+
+Las fórmulas son texto de referencia escrito a partir del código: KaTeX las compila todas, pero no hay una
+prueba automática que compare cada fórmula con lo que calcula el motor.

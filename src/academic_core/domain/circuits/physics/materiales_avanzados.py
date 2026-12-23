@@ -14,7 +14,7 @@ import math
 from typing import Any
 
 from academic_core.domain.circuits.mathlab.trace import Trace
-from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED, Seal
+from academic_core.domain.circuits.mathlab.verify import DISCREPANT, NUMERIC_ONLY, VERIFIED, Seal
 from academic_core.domain.circuits.physics.constantes import valor as _cte
 from academic_core.domain.circuits.physics.contrato import error, num, req
 from academic_core.domain.circuits.physics.materiales import obtener_material
@@ -97,6 +97,23 @@ def difusion_arrhenius(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     Segundo camino: D reconstruido desde la energia de activacion efectiva
     a partir de D(T) y D0 (inversion logaritmica).
     """
+    if "D_m2_s" in entrada:  # el enunciado da D a esa temperatura: solo longitud sqrt(D*t)
+        if "D0_m2_s" in entrada or "Q_J_mol" in entrada:
+            raise error("BAD_INPUT", "da D_m2_s o D0_m2_s y Q_J_mol, no ambos")
+        difusividad, tiempo = num(entrada, "D_m2_s"), num(entrada, "t_s")
+        if difusividad <= 0 or tiempo < 0:
+            raise error("BAD_INPUT", "D > 0 y t >= 0 requeridos")
+        long_dif = math.sqrt(difusividad * tiempo)
+        verificado = math.isclose(long_dif * long_dif, difusividad * tiempo, rel_tol=1e-12)
+        traza.add(kind="metodo", rule="materiales.difusion_longitud", label="Longitud de difusión sqrt(D*t)",
+                  before=f"D={difusividad:g} m^2/s, t={tiempo:g} s", after=f"L={long_dif:.6g} m",
+                  why="Convención declarada L = sqrt(D*t).")
+        return {
+            "valores": {"D_m2_s": difusividad, "longitud_difusion_m": long_dif},
+            "unidades": {"D_m2_s": "m^2/s", "longitud_difusion_m": "m"},
+            "sello": Seal(VERIFIED if verificado else DISCREPANT, "cuadrado_longitud", f"L={long_dif:.6g}"),
+            "hipotesis": (("difusividad_constante_en_temperatura", "asumida"),),
+        }
     d0 = num(entrada, "D0_m2_s")
     q_act = num(entrada, "Q_J_mol")
     temp = num(entrada, "T_K")
@@ -126,7 +143,8 @@ def difusion_arrhenius(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
             "D_m2_s": "m^2/s", "longitud_difusion_m": "m",
             "concentracion_relativa_en_x": "1",
         },
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "inversion_logaritmica_arrhenius", f"Q={q_act:.6g}, Q_rec={q_reconstruido:.6g}"),
+        # si la exponencial se anula en coma flotante no queda nada que invertir: sin decidir
+        "sello": Seal(NUMERIC_ONLY if difusividad == 0 else (VERIFIED if verificado else DISCREPANT), "inversion_logaritmica_arrhenius", f"Q={q_act:.6g}, Q_rec={q_reconstruido:.6g}"),
         "hipotesis": (
             ("perfil_plano_semiinfinito", "asumida"),
             ("difusividad_constante_en_temperatura", "asumida"),
@@ -142,15 +160,24 @@ def vacantes_concentracion(entrada: dict[str, Any], traza: Trace) -> dict[str, A
     Segundo camino: inversion logaritmica de H_f desde c_v.
     """
     h_f = num(entrada, "H_formacion_eV")
-    s_f = num(entrada, "entropia_formacion_eV_K")
+    if "prefactor_A" in entrada:  # enunciados que dan el prefactor entrópico A = exp(S_f/k)
+        prefactor = num(entrada, "prefactor_A")
+        if prefactor <= 0 or "entropia_formacion_eV_K" in entrada:
+            raise error("BAD_INPUT", "prefactor_A > 0 y sin entropia_formacion_eV_K a la vez")
+        s_f = _cte("k_B") / _cte("e") * math.log(prefactor)
+    else:
+        s_f = num(entrada, "entropia_formacion_eV_K")
     temp = num(entrada, "T_K")
     densidad_atomica = num(entrada, "densidad_atomica_m3")
     if temp <= 0 or densidad_atomica <= 0 or h_f < 0:
         raise error("BAD_INPUT", "T_K y densidad_atomica > 0, H_formacion_eV >= 0 requeridos")
     kt_ev = _cte("k_B") / _cte("e") * temp
-    fraccion = math.exp(s_f / (_cte("k_B") / _cte("e"))) * math.exp(-h_f / kt_ev) if kt_ev > 0 else 0.0
+    s_red = s_f / (_cte("k_B") / _cte("e"))
+    if s_red - h_f / kt_ev > 0:
+        raise error("BAD_INPUT", "fracción de vacantes > 1: revisa las unidades de entropía (eV/K) y H_f (eV)")
+    fraccion = math.exp(s_red - h_f / kt_ev)
     numero = fraccion * densidad_atomica
-    h_reconstruido = -kt_ev * math.log(fraccion / math.exp(s_f / (_cte("k_B") / _cte("e")))) if fraccion > 0 else 0.0
+    h_reconstruido = -kt_ev * (math.log(fraccion) - s_red) if fraccion > 0 else 0.0
     verificado = math.isclose(h_f, h_reconstruido, rel_tol=1e-9, abs_tol=1e-12)
     traza.add(
         kind="metodo", rule="materiales.vacantes_equilibrio",
@@ -164,7 +191,8 @@ def vacantes_concentracion(entrada: dict[str, Any], traza: Trace) -> dict[str, A
             "fraccion_vacantes": fraccion, "numero_por_m3": numero,
         },
         "unidades": {"fraccion_vacantes": "1", "numero_por_m3": "1/m^3"},
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "inversion_logaritmica_vacantes", f"H={h_f:.6g}, H_rec={h_reconstruido:.6g}"),
+        # si la exponencial se anula en coma flotante no queda nada que invertir: sin decidir
+        "sello": Seal(NUMERIC_ONLY if fraccion == 0 else (VERIFIED if verificado else DISCREPANT), "inversion_logaritmica_vacantes", f"H={h_f:.6g}, H_rec={h_reconstruido:.6g}"),
         "hipotesis": (
             ("equilibrio_termico_defectos", "asumida"),
             ("entropia_formacion_suministrada", "cumplida"),

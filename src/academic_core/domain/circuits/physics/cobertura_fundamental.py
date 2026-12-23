@@ -15,7 +15,7 @@ import math
 from typing import Any
 
 from academic_core.domain.circuits.mathlab.trace import Trace
-from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED, Seal
+from academic_core.domain.circuits.mathlab.verify import DISCREPANT, NUMERIC_ONLY, VERIFIED, Seal
 from academic_core.domain.circuits.physics.constantes import valor as _cte
 from academic_core.domain.circuits.physics.contrato import error, num, req
 from academic_core.domain.circuits.physics.materiales import eg_ev, obtener_material
@@ -102,7 +102,8 @@ def elasticidad_deformacion(entrada: dict[str, Any], traza: Trace) -> dict[str, 
         raise error("BAD_INPUT", f"modo no soportado: {modo!r} (traccion, torsion, voladizo)")
     energia2 = 0.0
     if modo == "traccion":
-        fuerza = num(entrada, "N")
+        # la carga se da como fuerza o como masa colgada (con su g)
+        fuerza = num(entrada, "masa_kg") * num(entrada, "g_m_s2") if "masa_kg" in entrada else num(entrada, "N")
         longitud = num(entrada, "L_m")
         area = num(entrada, "area_m2")
         young = num(entrada, "E_Pa")
@@ -202,7 +203,8 @@ def exergia_flujo_gas_ideal(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     ex2 = (cp * (temp - t0) - t0 * cp * math.log(temp / t0)) + t0 * r_gas * math.log(pres / p0)
     verificado = (
         abs(exergia - ex2) <= 1e-9 * max(1.0, abs(exergia))
-        and exergia >= -1e-9 * max(1.0, abs(d_entalpia))
+        # la exergía de flujo solo puede ser negativa por debajo de la presión del estado muerto
+        and (pres < p0 or exergia >= -1e-9 * max(1.0, abs(d_entalpia)))
     )
     traza.add(
         kind="metodo", rule="termodinamica.exergia_flujo",
@@ -255,7 +257,7 @@ def fibra_optica_parametros(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     v_recalc = 2.405 * lambda_corte / lam
     verificado = (
         math.isclose(v_recalc, parametro_v, rel_tol=1e-9)
-        and math.isclose(math.sin(angulo), apertura, rel_tol=1e-9, abs_tol=1e-12)
+        and math.isclose(math.sin(angulo), min(apertura, 1.0), rel_tol=1e-9, abs_tol=1e-12)
     )
     debil = (n1 - n2) / n1 < 0.05
     traza.add(
@@ -309,15 +311,19 @@ def semiconductor_canonico(entrada: dict[str, Any], traza: Trace) -> dict[str, A
     if temp <= 0 or nd < 0 or na < 0:
         raise error("BAD_INPUT", "T_K > 0 y Nd_m3, Na_m3 >= 0 requeridos")
     eg = eg_ev(material_id, temp)
+    if eg <= 0:
+        raise error("BAD_INPUT", f"a T={temp:g} K el modelo de Eg(T) da un gap no positivo: fuera de dominio")
     escala = (temp / 300.0) ** 1.5
     nc = mat.nc_cm3_300 * 1e6 * escala
     nv = mat.nv_cm3_300 * 1e6 * escala
     kt_ev = _cte("k_B") / _cte("e") * temp
     ni = math.sqrt(nc * nv) * math.exp(-eg / (2.0 * kt_ev))
     dif = nd - na
-    nport = (dif + math.sqrt(dif * dif + 4.0 * ni * ni)) / 2.0
-    pport = ni * ni / nport if nport > 0 else ni
-    ef_menos_ei = -kt_ev * math.log(nport / ni) if nport > 0 and ni > 0 else 0.0
+    # la mayoritaria sale sin cancelación (|dif| + raíz) y la minoritaria de n·p = ni²
+    mayoritaria = (abs(dif) + math.hypot(dif, 2.0 * ni)) / 2.0
+    minoritaria = ni * ni / mayoritaria if mayoritaria > 0 else 0.0
+    nport, pport = (mayoritaria, minoritaria) if dif >= 0 else (minoritaria, mayoritaria)
+    ef_menos_ei = kt_ev * math.log(nport / ni) if nport > 0 and ni > 0 else 0.0
     residuo_accion = abs(nport * pport / (ni * ni) - 1.0) if ni > 0 else 0.0
     degenerado = nport > 0.1 * nc or pport > 0.1 * nv
     eg300 = eg_ev(material_id, 300.0)
@@ -352,7 +358,7 @@ def semiconductor_canonico(entrada: dict[str, Any], traza: Trace) -> dict[str, A
             "EF_menos_Ei_eV": "eV", "material": "1",
         },
         "sello": Seal(
-            VERIFIED if verificado else DISCREPANT,
+            VERIFIED if verificado else (NUMERIC_ONLY if residuo_accion < 1e-9 else DISCREPANT),
             "accion_masas_y_no_degeneracion",
             f"residuo_n*p/ni^2-1={residuo_accion:.3e}, degenerado={degenerado}",
         ),

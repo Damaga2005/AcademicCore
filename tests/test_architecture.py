@@ -4,8 +4,12 @@ Domain: stdlib + dataclasses only (no PySide6, no sqlalchemy, no app).
 Application/Infrastructure: no PySide6 (UI imports them, never the reverse).
 Whole src: no sqlalchemy at all (ADR-0012, stdlib sqlite3 decision).
 """
+import ast
+import builtins
+import functools
 import pathlib
 import re
+from typing import NamedTuple
 
 import pytest
 
@@ -20,6 +24,51 @@ _RX_APP = re.compile(r"academic_core\.app(?!lication)")
 
 def _texts(sub: str):
     return list((SRC / sub).rglob("*.py"))
+
+
+_IDENT = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
+
+
+class _Resumen(NamedTuple):
+    """Lo que las puertas de todo ``src`` miran de un fichero. No se guarda el árbol: son miles."""
+
+    imports: list  # nodos Import / ImportFrom
+    visibles: set  # nombres que el módulo saca a su ámbito, incluidos los de TYPE_CHECKING
+    anotaciones: list  # (nombre citado en una anotación escrita como cadena, línea, dónde)
+
+
+@functools.cache
+def _resumen(f: pathlib.Path) -> _Resumen:
+    """Lee y recorre cada fichero una sola vez para todas las puertas."""
+    imports, salen, anotaciones = [], set(dir(builtins)) | {"self", "cls", "None", "True", "False"}, []
+
+    def citados(anotacion):
+        if anotacion is None:
+            return ()
+        return tuple(_IDENT.findall(" ".join(
+            n.value for n in ast.walk(anotacion)
+            if isinstance(n, ast.Constant) and isinstance(n.value, str))))
+
+    for node in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            salen.add(node.name)
+            if isinstance(node, ast.ClassDef):
+                continue
+            anotaciones += [(n, node.lineno, "retorno") for n in citados(node.returns)]
+            args = node.args
+            todos = list(args.args) + list(args.kwonlyargs) + list(args.posonlyargs)
+            for a in todos + [x for x in (args.vararg, args.kwarg) if x is not None]:
+                anotaciones += [(n, node.lineno, a.arg) for n in citados(a.annotation)]
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            imports.append(node)
+            # un import dentro de «if TYPE_CHECKING» cuenta: para un verificador de tipos existe
+            salen.update(a.asname or a.name.split(".")[0] for a in node.names)
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            if node.id not in ("self", "cls"):
+                salen.add(node.id)
+        elif isinstance(node, ast.arg):
+            salen.add(node.arg)
+    return _Resumen(imports, salen, anotaciones)
 
 
 def test_domain_is_pure():
@@ -91,13 +140,11 @@ def test_domain_knows_no_backends():
     Parsed with ast: only real imports count (docstring prose mentioning a
     backend by name is documentation, not a dependency).
     """
-    import ast
     forbidden = {"os", "pathlib", "sqlite3", "urllib", "socket",
                  "PySide6", "ftplib", "http"}
     violations = []
     for f in _texts("domain"):
-        tree = ast.parse(f.read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
+        for node in _resumen(f).imports:
             if isinstance(node, ast.Import):
                 for a in node.names:
                     if a.name.split(".")[0] in forbidden:
@@ -127,12 +174,12 @@ def test_ast_is_stdlib_only():
     assert mods <= {"dataclasses", "__future__", "hashlib", "json"}, mods
 
 
-def _pdf_backend_imports(source: str) -> list[str]:
+def _pdf_backend_imports(nodos) -> list[str]:
     """Imports of PDF backends. Only imports count: «Stirling» is also a
     mathematician (mathlab/stirling.py), so matching the name is not enough."""
     import ast as _ast
     found = []
-    for node in _ast.walk(_ast.parse(source)):
+    for node in nodos:
         if isinstance(node, _ast.Import):
             mods = [a.name for a in node.names]
         elif isinstance(node, _ast.ImportFrom):
@@ -151,10 +198,10 @@ def _pdf_backend_imports(source: str) -> list[str]:
 def test_pdf_backend_never_in_domain():
     for bad in ("import subprocess", "import fitz", "from academic_core import pdf",
                 "from academic_core.pdf.stirling import X", "from ...pdf import stirling"):
-        assert _pdf_backend_imports(bad), bad
-    assert not _pdf_backend_imports("from .stirling import limite")
+        assert _pdf_backend_imports(ast.parse(bad).body), bad
+    assert not _pdf_backend_imports(ast.parse("from .stirling import limite").body)
     violations = [(str(f.relative_to(SRC)), m) for f in _texts("domain")
-                  for m in _pdf_backend_imports(f.read_text(encoding="utf-8"))]
+                  for m in _pdf_backend_imports(_resumen(f).imports)]
     assert not violations, violations
 
 
@@ -435,59 +482,13 @@ def test_toda_anotacion_nombra_algo_que_el_modulo_ve():
 
     Esta es la puerta de esa clase de fallo en todo src, no solo en aquel punto.
     """
-    import ast as ast_mod
-    import builtins
-
-    ident = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
-    conocidos = set(dir(builtins)) | {"self", "cls", "None", "True", "False"}
-
-    def visibles(tree):
-        """Nombres que el modulo saca a su ambito, incluidos los de TYPE_CHECKING."""
-        salen = set()
-        for node in ast_mod.walk(tree):
-            if isinstance(node, (ast_mod.FunctionDef, ast_mod.AsyncFunctionDef,
-                                 ast_mod.ClassDef)):
-                salen.add(node.name)
-            elif isinstance(node, (ast_mod.Import, ast_mod.ImportFrom)):
-                for a in node.names:
-                    # un import dentro de «if TYPE_CHECKING» cuenta: para un
-                    # verificador de tipos existe, y eso es lo que se comprueba
-                    salen.add(a.asname or a.name.split(".")[0])
-            elif isinstance(node, ast_mod.Name) and isinstance(node.ctx, ast_mod.Store):
-                if node.id not in ("self", "cls"):
-                    salen.add(node.id)
-            elif isinstance(node, ast_mod.arg):
-                salen.add(node.arg)
-            elif isinstance(node, ast_mod.Assign):
-                for t in node.targets:
-                    if isinstance(t, ast_mod.Name):
-                        salen.add(t.id)
-        return salen
-
-    def citados(anotacion):
-        if anotacion is None:
-            return ()
-        return tuple(ident.findall(" ".join(
-            n.value for n in ast_mod.walk(anotacion)
-            if isinstance(n, ast_mod.Constant) and isinstance(n.value, str))))
-
     problemas = []
     for f in sorted(SRC.rglob("*.py")):
         try:
-            tree = ast_mod.parse(f.read_text(encoding="utf-8"))
+            resumen = _resumen(f)
         except SyntaxError:
             continue
-        vista = visibles(tree) | conocidos
-        for node in ast_mod.walk(tree):
-            if not isinstance(node, (ast_mod.FunctionDef, ast_mod.AsyncFunctionDef)):
-                continue
-            for nombre in citados(node.returns):
-                if nombre not in vista:
-                    problemas.append(f"{f.name}:{node.lineno}: {nombre} (retorno)")
-            args = node.args
-            todos = list(args.args) + list(args.kwonlyargs) + list(args.posonlyargs)
-            for a in todos + [x for x in (args.vararg, args.kwarg) if x is not None]:
-                for nombre in citados(a.annotation):
-                    if nombre not in vista:
-                        problemas.append(f"{f.name}:{node.lineno}: {nombre} ({a.arg})")
+        vista = resumen.visibles
+        problemas += [f"{f.name}:{linea}: {nombre} ({donde})"
+                      for nombre, linea, donde in resumen.anotaciones if nombre not in vista]
     assert not problemas, sorted(set(problemas))

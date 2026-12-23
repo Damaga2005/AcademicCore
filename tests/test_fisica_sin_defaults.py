@@ -98,7 +98,7 @@ def test_ningun_productor_devuelve_un_error_en_vez_de_lanzarlo():
 
 #: caminos que antes hacían ``return error(...)`` (calcular reventaba con AttributeError)
 ERRORES = [
-    ("calculadora_moviment_circular_mcu_mcua", {"modo": "mcu", "radio_m": -1.0}, "radio de la trayectoria"),
+    ("calculadora_moviment_circular_mcu_mcua", {"modo": "mcu", "radio_m": 0.0}, "radio de la trayectoria"),
     ("calculadora_cinematica_general_3d", M.MUESTRAS["calculadora_cinematica_general_3d"] | {"tiempo_s": -1.0},
      "no puede ser negativo"),
     ("calculadora_poynting_i_medis_general", {"tipo": "no_existe"}, "no soportado"),

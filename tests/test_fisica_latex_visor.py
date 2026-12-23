@@ -99,6 +99,40 @@ def test_con_chromium_tipografia_y_casilla_formulas(qtbot, monkeypatch):
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
+def test_con_chromium_las_formulas_anchas_caben_y_se_reajustan(qtbot, monkeypatch):
+    # tabla «gathered» del motor y sustituciones largas: nada se sale, tampoco al estrechar
+    monkeypatch.delenv("ACORE_NO_WEBENGINE", raising=False)
+    _webengine_o_omitir()
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    vista = LV.LatexStepsView(con_datos=True)
+    qtbot.addWidget(vista)
+    vista.resize(900, 500)
+    vista.show()
+    traza = calculadoras.calcular(
+        {"operacion": "potencial_sistema_carregues_puntuals",
+         "entrada": muestras.MUESTRAS["potencial_sistema_carregues_puntuals"]}).desarrollo()
+    with qtbot.waitSignal(vista.renderizado, timeout=TIMEOUT_MS) as sig:
+        vista.set_pasos(traza.steps)
+    assert sig.args[1] == 0
+
+    def sobra():
+        hecho = []
+        vista._pagina.runJavaScript(
+            "Math.max(0, ...[...document.querySelectorAll('.tex, .tex > div')]"
+            ".map(c => c.scrollWidth - c.clientWidth))", 0, hecho.append)
+        qtbot.waitUntil(lambda: bool(hecho), timeout=TIMEOUT_MS)
+        return hecho[0]
+
+    qtbot.waitUntil(lambda: sobra() <= 1, timeout=TIMEOUT_MS)
+    vista.resize(600, 500)
+    qtbot.wait(600)
+    qtbot.waitUntil(lambda: sobra() <= 1, timeout=TIMEOUT_MS)
+    vista._pagina.deleteLater()
+    vista.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
 def test_bloques_fisica_cubren_exactamente_el_registro():
     # Puerta: BLOQUES_FISICA es una partición de OPERACIONES (sin nombres
     # inventados, sin duplicados y sin operaciones fuera de los bloques).

@@ -10,6 +10,8 @@ Unified contract for Physics calculations following AcademicCore standards:
 
 from __future__ import annotations
 
+import sys
+
 import math
 import re
 from dataclasses import asdict, dataclass, field
@@ -34,7 +36,7 @@ from academic_core.domain.circuits.physics.unidades import (
     convertir as _convertir_unidad,
     parse_unidad as _parse_unidad,
     unidad_base_de_dimension,
-    unidad_esperada_de_clave,
+    unidades_posibles_de_clave,
 )
 
 CONTRACT_VERSION = "1.0"
@@ -85,15 +87,16 @@ def _cantidad_a_numero(valor_raw: Any, unidad: str | None, clave: str) -> float:
         raise error("BAD_INPUT", f"«{clave}» debe ser finito, llegó {valor_raw!r}")
     if not unidad:
         return valor
-    destino = unidad_esperada_de_clave(clave)
-    if destino is not None:
+    destinos = unidades_posibles_de_clave(clave)
+    for destino in destinos:
         convertido = _convertir_unidad(valor, unidad, destino)
-        if convertido is None:
-            raise error(
-                "BAD_INPUT",
-                f"dimensión incompatible para «{clave}»: «{unidad}» no es «{destino}»",
-            )
-        return convertido
+        if convertido is not None:
+            return convertido
+    if destinos:
+        raise error(
+            "BAD_INPUT",
+            f"dimensión incompatible para «{clave}»: «{unidad}» no es «{destinos[0]}»",
+        )
     en_si = _a_si(valor, unidad)
     if en_si is None:
         raise error("BAD_INPUT", f"unidad no reconocida para «{clave}»: {unidad!r}")
@@ -128,6 +131,24 @@ def num(entrada: Any, *claves: str) -> float:
     if not math.isfinite(x):
         raise error("BAD_INPUT", f"«{claves[0]}» debe ser finito, llegó {v!r}")
     return x
+
+
+def veredicto_con_redondeo(a: float, b: float, escala: float, rel: float = 1e-12, abs_tol: float = 0.0) -> str:
+    """Compara ``a`` y ``b`` cuando se obtienen restando términos de magnitud ``escala``.
+
+    Si cuadran, «verificado». Si la diferencia cabe en el error de redondeo de esos términos, la
+    comparación no decide nada: «solo numérico». Solo por encima de ese margen es «discrepante».
+    """
+    if math.isclose(a, b, rel_tol=rel, abs_tol=abs_tol):
+        return VERIFIED
+    return NUMERIC_ONLY if abs(a - b) <= 64 * sys.float_info.epsilon * abs(escala) else DISCREPANT
+
+
+def _texto_sello(sello: Seal) -> str:
+    """«Solo numérico» engaña cuando el resultado es una fórmula cerrada sin segundo camino."""
+    if sello.verdict == NUMERIC_ONLY and sello.detail.startswith(("sin segundo camino", "la comprobación reescribe")):
+        return f"{sello.mark} Sin segundo camino independiente ({sello.method})"
+    return sello.as_text()
 
 
 @dataclass(frozen=True)
@@ -201,6 +222,20 @@ class ResultadoFisica:
     incertidumbre: dict[str, float] = field(default_factory=dict)
     modelo: ModeloFisico | None = None
     tipo_solucion: str = "analitica"
+    entrada: dict[str, Any] = field(default_factory=dict)
+
+    def desarrollo(self) -> Trace:
+        """Paso a paso completo (datos, fórmula, cálculo, resultados, comprobación).
+
+        Se construye la primera vez que se pide y se guarda (lo piden la pantalla y el
+        informe); :attr:`traza` sigue siendo la del motor.
+        """
+        from academic_core.domain.circuits.physics.guia import desarrollo
+
+        if "_desarrollo" not in self.__dict__:
+            object.__setattr__(self, "_desarrollo", desarrollo(
+                self.operacion, self.entrada, self.traza, self.valores, self.unidades, self.sello))
+        return self.__dict__["_desarrollo"]
 
     @property
     def ok(self) -> bool:
@@ -239,7 +274,7 @@ class ResultadoFisica:
         lines = [
             f"operación física: {self.operacion}",
             f"versión de contrato: {self.version}",
-            f"sello: {self.sello.as_text()}",
+            f"sello: {_texto_sello(self.sello)}",
             f"tipo de solución: {self.tipo_solucion}",
         ]
         if self.valores:
@@ -258,7 +293,7 @@ class ResultadoFisica:
                 lines.append(f"  ⚠ {a}")
         if self.grafica is not None:
             lines.append(f"gráfica: {self.grafica.describe()}")
-        rendered = self.traza.render()
+        rendered = self.desarrollo().render()
         if rendered:
             lines.append("desarrollo analítico paso a paso:")
             lines.append(rendered)

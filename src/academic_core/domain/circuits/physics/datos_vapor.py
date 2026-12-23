@@ -14,7 +14,7 @@ Cengel transcrita en el CSV de Steam_Ledger (GitHub, acceso
 2026-12-14); las diferencias relativas maximas por propiedad frente a
 ese CSV se guardan en PROCEDENCIA_TABLA. La interpolacion entre filas
 es lineal en T (declarada); fuera de la rejilla se falla cerrado.
-Sobrecalentado: sin tabla (hueco declarado).
+Sobrecalentado: rejilla SOBRECALENTADO (0.1 a 20 MPa), bilineal en T y P.
 """
 
 from __future__ import annotations
@@ -184,8 +184,11 @@ def propiedades_sobrecalentado(presion_MPa: float, temperatura_C: float) -> dict
     presiones = sorted({pp for pp, _tt in SOBRECALENTADO})
     if not (presiones[0] <= p <= presiones[-1]):
         raise ValueError(f"P={p:g} MPa fuera de la rejilla de sobrecalentado [{presiones[0]:g}, {presiones[-1]:g}] MPa")
-    t_sat = temperatura_saturacion_C(p)
-    if t <= t_sat:
+    # por encima del tope de saturacion (350 C) las filas de la rejilla ya
+    # empiezan sobre Tsat: basta con exigir T dentro de ellas (_fila)
+    tope = max(fila[0] for fila in SATURACION.values())
+    t_sat = temperatura_saturacion_C(p) if p <= tope else None
+    if t_sat is not None and t <= t_sat:
         raise ValueError(f"T={t:g} C no es sobrecalentado a P={p:g} MPa (Tsat={t_sat:g} C): usar propiedades_saturacion")
     p1 = max(pp for pp in presiones if pp <= p)
     p2 = min(pp for pp in presiones if pp >= p)

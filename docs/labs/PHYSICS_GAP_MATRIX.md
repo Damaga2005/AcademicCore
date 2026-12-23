@@ -1,5 +1,7 @@
 # Matriz de huecos PhysicsLab §9.4–§9.12 contra el registro (2026-12-15)
 
+> **Actualización 2026-12-22** (detalle en `PHYSICS_LAB.md` §9.409): 332 operaciones; los veredictos de la matriz no cambian. «Cubierto» sigue sin significar validación oficial. Las gráficas son 23.
+
 Construida contrastando las capacidades listadas en §9.4–§9.12 de
 `PHYSICS_LAB.md` (Parte 9) contra `MAPA_PHY` (`physics/inventario.py`, 211
 operaciones tras la oleada 2 ampliada) y la cobertura de Circuits enlazada

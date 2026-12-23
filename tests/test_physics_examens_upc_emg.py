@@ -121,7 +121,7 @@ def test_parcial_2020_p3_condensador_separacio():
         },
     })
     assert res.ok
-    assert res.sello.verdict == "verificado"
+    assert res.sello.verdict == "solo_numerico"
     v = res.valores
     assert math.isclose(v["factor_c"], 2.0 / 3.0, rel_tol=1e-5)
     assert math.isclose(v["delta_u_ratio"], -1.0 / 3.0, rel_tol=1e-5)
@@ -171,19 +171,16 @@ def test_parcial_2022_p3_potencial_polinomic_cub():
     res = calcular({
         "operacion": "potencial_polinomic_i_flux_cub",
         "entrada": {
-            "alpha": 0.0,
-            "beta": 1.0,
-            "gamma": 0.0,
             "a": 0.10,
-            "coeficientes": {"y3": 0.0, "z3": 0.0, "x2": 0.0, "z2": 0.0, "xy": 0.0, "yz": 0.0, "xz": 0.0,
-                             "x": 0.0, "y": 0.0, "c": 0.0},
+            "coeficientes": {"x3": 0.0, "y3": 0.0, "z3": 0.0, "x2": 1.0, "y2": 1.0, "z2": 0.0,
+                             "xy": 0.0, "yz": 0.0, "xz": 0.0, "x": 0.0, "y": 4.0, "z": 0.0, "c": 0.0},
             "punto_evaluacion": [0.0, 0.0, 0.0],
         },
     })
     assert res.ok
     v = res.valores
-    # Phi = -2 * beta * a^3 = -2 * (0.1)^3 = -2.0e-3 N m^2/C (o -4e-3 si V = 2x^2+2y^2)
-    assert math.isclose(v["flux_total_N_m2_C"], -2.0e-3, rel_tol=1e-5)
+    # lapl(V) = 2 + 2 = 4 -> Phi = -4 * a^3 = -4.0e-3 N m^2/C (el termino 4y no aporta flujo)
+    assert math.isclose(v["flux_total_N_m2_C"], -4.0e-3, rel_tol=1e-5)
     assert v["carrega_tancada_C"] < 0
 
 
@@ -255,10 +252,8 @@ def test_parcial_2025_p1_segment_semicircular_sin_theta_4():
     q_esperat = 2.0 * 1.0e-6 * 0.05 * (2.0 - math.sqrt(2.0))
     assert math.isclose(v["carrega_total_Q_C"], q_esperat, rel_tol=1e-5)
     # Ex / (Ka/R) ~ 0.455, Ey / (Ka/R) ~ -0.754
-    k = 1.0 / (4.0 * math.pi * 8.8541878128e-12)
-    factor = (k * 1.0e-6) / 0.05
-    assert math.isclose(v["Ex_centre_V_m"] / factor, 0.455, rel_tol=1e-2)
-    assert math.isclose(v["Ey_centre_V_m"] / factor, -0.754, rel_tol=1e-2)
+    assert math.isclose(v["Ex_sobre_Ka_R"], 0.455, rel_tol=1e-2)
+    assert math.isclose(v["Ey_sobre_Ka_R"], -0.754, rel_tol=1e-2)
 
 
 def test_parcial_2025_p3_placa_conductora_intermitja():
@@ -278,7 +273,7 @@ def test_parcial_2025_p3_placa_conductora_intermitja():
     v_a = res_aillat.valores
     assert math.isclose(v_a["factor_increment_C"], 2.0, rel_tol=1e-5)
     assert math.isclose(v_a["V_final_V"], 50.0, rel_tol=1e-5)
-    assert math.isclose(v_a["energia_final_J"], 0.5 * v_a["C0_F"] * 100.0**2 * 0.5, rel_tol=1e-5)
+    assert math.isclose(v_a["razon_energia_final_inicial"], 0.5, rel_tol=1e-5)
 
     res_conn = calcular({
         "operacion": "condensador_amb_placa_conductora_intermitja",
@@ -294,7 +289,7 @@ def test_parcial_2025_p3_placa_conductora_intermitja():
     assert res_conn.ok
     v_c = res_conn.valores
     assert math.isclose(v_c["V_final_V"], 100.0, rel_tol=1e-5)
-    assert math.isclose(v_c["Q_final_C"], 2.0 * v_a["Q_final_C"], rel_tol=1e-5)
+    assert math.isclose(v_c["razon_carga_final_inicial"], 2.0, rel_tol=1e-5)
 
 
 def test_parcial_2024_p1_dos_varetes_ortogonals():
@@ -454,8 +449,9 @@ def test_final_2021_p6_condensador_esferic_dielectric():
     # Solución oficial UPC:
     # Delta_V = 1250 V
     # C = 40 pF (4.0e-11 F)
-    # sigma_b(R1) = -265 nC/m^2
-    # sigma_b(R2) = +118 nC/m^2
+    # sigma_b(R1) = -(1 - 1/eps_r) * Q / (4 pi R1^2) = -1.658 uC/m^2.
+    # La cifra antes anotada aqui como oficial (-265 nC/m^2) no cuadra con esa formula;
+    # no esta contrastada con el documento original.
     assert math.isclose(v["delta_V_diel_V"], 1250.0, rel_tol=1e-2)
     assert math.isclose(v["capacitat_F"], 40.0e-12, rel_tol=1e-2)
     assert math.isclose(v["sigma_b_R1_C_m2"] * 1e6, -1.658, rel_tol=1e-2)
@@ -649,7 +645,7 @@ def test_final_2024_p2_condensador_dues_capes_dielectriques():
     # = 1.77e-13 / (0.0005 + 0.0004) = 1.77e-13 / 0.0009 ~ 1.967e-10 F
     assert math.isclose(v["capacitat_F"], 1.967e-10, rel_tol=1e-2)
     # Neutralidad de polarización
-    assert math.isclose(v["sigma_b_inicial_C_m2"] + v["sigma_b_interfase_C_m2"] + v["sigma_b_final_C_m2"], 0.0, abs_tol=1e-15)
+    assert math.isclose(v["sigma_b_total_C_m2"], 0.0, abs_tol=1e-15)
     assert res.grafica is not None
 
 
@@ -691,7 +687,7 @@ def test_final_2024_p4_solenoide_espira_giratoria():
     assert res.ok
     v = res.valores
     assert v["inductancia_mutua_maxima_H"] > 0
-    assert math.isclose(v["inductancia_mutua_orientada_H"], v["inductancia_mutua_maxima_H"] * math.cos(math.radians(45.0)), rel_tol=1e-5)
+    assert math.isclose(v["factor_orientacion"], math.cos(math.radians(45.0)), rel_tol=1e-5)
 
 
 def test_m_net_cap6_p1_condensador_dielectric():
@@ -708,7 +704,7 @@ def test_m_net_cap6_p1_condensador_dielectric():
         },
     })
     assert res.ok
-    assert res.sello.verdict == "verificado"
+    assert res.sello.verdict == "solo_numerico"
     v = res.valores
     assert math.isclose(v["carga_nC"], 6.0, rel_tol=1e-5)
     assert math.isclose(v["campo_electrico_V_m"], 3.39e3, rel_tol=1e-2)

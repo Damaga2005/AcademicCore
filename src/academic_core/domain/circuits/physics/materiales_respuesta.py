@@ -14,19 +14,20 @@ from academic_core.domain.circuits.physics.contrato import error, num, req
 
 def _promedio_coseno_numerico(alpha: float) -> float:
     """<cosθ> clásico por Simpson sobre θ∈[0,π] (segundo camino de Langevin)."""
+    # u = cosθ, recortado donde el peso de Boltzmann cae por debajo de e^-40 (estable para |alpha| grande)
     n = 2000
-    paso = math.pi / n
+    pico = 1.0 if alpha >= 0 else -1.0
+    extremo = pico - pico * min(2.0, 40.0 / abs(alpha)) if alpha else -pico
+    paso = (pico - extremo) / n
     num_s = 0.0
     den_s = 0.0
     for i in range(n + 1):
-        theta = i * paso
-        peso = 4.0 if i % 2 == 1 else 2.0
-        if i in (0, n):
-            peso = 1.0
-        densidad = math.exp(alpha * math.cos(theta)) * math.sin(theta)
-        num_s += peso * math.cos(theta) * densidad
+        u = extremo + i * paso
+        peso = 1.0 if i in (0, n) else (4.0 if i % 2 == 1 else 2.0)
+        densidad = math.exp(alpha * (u - pico))
+        num_s += peso * u * densidad
         den_s += peso * densidad
-    return num_s / den_s if den_s else 0.0  # el factor paso/3 se cancela entre num. y den.
+    return num_s / den_s  # el factor paso/3 se cancela entre num. y den.
 
 
 def magnetizacion_langevin_brillouin(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -51,9 +52,7 @@ def magnetizacion_langevin_brillouin(entrada: dict[str, Any], traza: Trace) -> d
         if mu <= 0:
             raise error("BAD_INPUT", "momento_magnetico_medio_J_T debe ser > 0")
         alpha = mu * campo_b / (kb * temp)
-        if abs(alpha) > 700:
-            rel = 1.0
-        elif abs(alpha) < 1e-8:
+        if abs(alpha) < 1e-4:
             rel = alpha / 3.0
         else:
             rel = 1.0 / math.tanh(alpha) - 1.0 / alpha
@@ -62,19 +61,21 @@ def magnetizacion_langevin_brillouin(entrada: dict[str, Any], traza: Trace) -> d
         j_raw = num(entrada, "J")
         g_factor = num(entrada, "factor_g")
         dos_j = 2.0 * j_raw
-        if abs(dos_j - round(dos_j)) > 1e-9 or dos_j < 1 or g_factor == 0:
+        if abs(dos_j - round(dos_j)) > 1e-9 or not 1 <= dos_j <= 20000 or g_factor == 0:
             raise error("BAD_INPUT", "J debe ser entero o semientero ≥ 1/2 y factor_g ≠ 0")
         mu_b = _cte("mu_B")
         x_arg = g_factor * mu_b * j_raw * campo_b / (kb * temp)
-        def coth(z: float) -> float:
-            return 1.0 / math.tanh(z) if abs(z) > 1e-12 else float("inf")
-        rel = ((2.0 * j_raw + 1.0) / (2.0 * j_raw)) * coth(((2.0 * j_raw + 1.0) / (2.0 * j_raw)) * x_arg) \
-            - (1.0 / (2.0 * j_raw)) * coth(x_arg / (2.0 * j_raw))
+        a_j = (2.0 * j_raw + 1.0) / (2.0 * j_raw)
+        b_j = 1.0 / (2.0 * j_raw)
+        if abs(a_j * x_arg) < 1e-4:
+            rel = (j_raw + 1.0) * x_arg / (3.0 * j_raw)  # límite de Curie; coth - coth cancela
+        else:
+            rel = a_j / math.tanh(a_j * x_arg) - b_j / math.tanh(b_j * x_arg)
         # Suma de Boltzmann sobre m = -J..J (segundo camino)
         pesos = []
         m = -j_raw
         while m <= j_raw + 1e-9:
-            pesos.append((m, math.exp(m * x_arg / j_raw)))
+            pesos.append((m, math.exp(m * x_arg / j_raw - abs(x_arg))))
             m += 1.0
         suma = sum(p for _, p in pesos)
         rel_num = (sum(mm * p for mm, p in pesos) / suma) / j_raw if suma else 0.0
@@ -122,11 +123,10 @@ def viscoelasticidad_kelvin_voigt(entrada: dict[str, Any], traza: Trace) -> dict
     tau = eta / e_mod
     eps_inf = sigma0 / e_mod
     eps = eps_inf * (1.0 - math.exp(-tiempo / tau)) if tau > 0 else eps_inf
-    h_paso = max(tau * 1e-4, 1e-9)
+    h_paso = tau * 1e-4
     def eps_en(tt: float) -> float:
         return eps_inf * (1.0 - math.exp(-tt / tau))
-    deriv_num = (eps_en(tiempo + h_paso) - eps_en(max(0.0, tiempo - h_paso))) / \
-        (min(tiempo + h_paso, tiempo + h_paso) - max(0.0, tiempo - h_paso)) if tiempo > 0 else eps_inf / tau
+    deriv_num = (eps_en(tiempo + h_paso) - eps_en(tiempo - h_paso)) / (2.0 * h_paso)
     residuo = e_mod * eps + eta * deriv_num - sigma0
     verificado = abs(residuo) <= 1e-6 * max(1.0, abs(sigma0))
     traza.add(

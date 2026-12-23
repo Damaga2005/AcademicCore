@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Motores Físicos Generales para Óptica Geométrica y Óptica Matricial ABCD.
 
-Este módulo implementa 3 motores universales y parametrizables de cálculo físico:
+Este módulo implementa 3 motores parametrizables de cálculo físico:
 1. calculadora_snell_reflexio_total: Leyes de Snell, refracción, ángulo crítico de reflexión total interna,
    desviación en prismas y ángulo de desviación mínima delta_min.
 2. calculadora_lents_primes_i_dioptres: Dioptrio esférico, ecuación del fabricante de lentes
@@ -45,6 +45,8 @@ def calculadora_snell_reflexio_total(entrada: dict[str, Any], traza: Trace) -> d
     if n1 <= 0 or n2 <= 0:
         raise error("BAD_INPUT", "Los índices de refracción deben ser positivos")
 
+    if not 0 <= theta1_deg <= 90:
+        raise error("BAD_INPUT", "el ángulo de incidencia debe estar entre 0 y 90 grados")
     theta1_rad = math.radians(theta1_deg)
 
     # Ángulo crítico para n1 > n2
@@ -81,7 +83,7 @@ def calculadora_snell_reflexio_total(entrada: dict[str, Any], traza: Trace) -> d
         A_deg = num(entrada, "angulo_vertice_prisma_deg")
         A_rad = math.radians(A_deg)
         # Desviación mínima en prisma simétrico: sin((delta_min + A)/2) = n * sin(A/2)
-        sin_min = (n1 / n2) * math.sin(0.5 * A_rad)
+        sin_min = (max(n1, n2) / min(n1, n2)) * math.sin(0.5 * A_rad)  # el prisma es el medio denso
         if sin_min <= 1.0:
             delta_min_rad = 2.0 * math.asin(sin_min) - A_rad
             desviacion_prisma_deg = math.degrees(delta_min_rad)
@@ -159,7 +161,7 @@ def calculadora_lents_primes_i_dioptres(entrada: dict[str, Any], traza: Trace) -
 
         # Ecuación de Gauss de las lentes delgadas: 1/s' - 1/s = 1/f' => 1/s' = 1/f' + 1/s
         inv_s_prima = 1.0 / f_prima + 1.0 / s
-        if math.isclose(inv_s_prima, 0.0, abs_tol=1e-9):
+        if abs(inv_s_prima) <= 1e-9 / abs(f_prima):
             s_prima = float("inf")
             aumento_lateral_m = float("inf")
         else:
@@ -187,8 +189,15 @@ def calculadora_lents_primes_i_dioptres(entrada: dict[str, Any], traza: Trace) -
             why="Aproximación paraxial de Gauss y fórmula del fabricante de lentes delgadas.",
         )
 
+        altura = {}
+        if entrada.get("altura_objeto_y_m") is not None:
+            y_obj = num(entrada, "altura_objeto_y_m")
+            altura = {"altura_objeto_y_m": y_obj,
+                      "altura_imagen_y_prime_m": aumento_lateral_m * y_obj if y_obj else 0.0}
+
         return {
             "valores": {
+                **altura,
                 "distancia_focal_f_m": f_prima,
                 "potencia_dioptrias_D": potencia_dioptrias,
                 "posicion_objeto_s_m": s,
@@ -204,6 +213,7 @@ def calculadora_lents_primes_i_dioptres(entrada: dict[str, Any], traza: Trace) -
                 "potencia_dioptrias_D": "D",
                 "posicion_objeto_s_m": "m",
                 "posicion_imagen_s_prima_m": "m",
+                **{k: "m" for k in altura},
             },
             "sello": sello,
             "hipotesis": (("aproximacion_paraxial_lente_delgada", "cumplida"),),
@@ -228,7 +238,11 @@ def calculadora_lents_primes_i_dioptres(entrada: dict[str, Any], traza: Trace) -
         s_prima = n2 / inv_n2_s_prime
         aumento_lateral_m = (n1 * s_prima) / (n2 * s)
 
-        sello = Seal(VERIFIED, "dioptre.esferic", f"s'={s_prima:.3f} m")
+        # segundo camino: invariante de Abbe n (1/R - 1/s) igual a ambos lados
+        abbe_1 = n1 * (1.0 / R - 1.0 / s)
+        abbe_2 = n2 * (1.0 / R - 1.0 / s_prima)
+        ok = abs(abbe_1 - abbe_2) <= 1e-9 * (n2 / abs(R) + n2 / abs(s_prima))
+        sello = Seal(VERIFIED if ok else DISCREPANT, "dioptre.esferic", f"s'={s_prima:.3f} m")
         return {
             "valores": {
                 "posicion_imagen_s_prima_m": s_prima,
@@ -303,14 +317,14 @@ def calculadora_optica_matricial_abcd(entrada: dict[str, Any], traza: Trace) -> 
     det_M = A * D - B * C
 
     # Parámetros del sistema equivalente
-    if abs(C) > 1e-9:
+    if C != 0 and abs(C) > 1e-12 * max(1.0, abs(A), abs(D)):
         f_efectiva = -1.0 / C
-        focal_frontal_BFL = -A / C
-        focal_posterior_FFL = -D / C
+        focal_posterior_BFL = -A / C   # del plano de salida al foco imagen
+        focal_frontal_FFL = -D / C     # del foco objeto al plano de entrada
     else:
         f_efectiva = float("inf")
-        focal_frontal_BFL = float("inf")
-        focal_posterior_FFL = float("inf")
+        focal_posterior_BFL = float("inf")
+        focal_frontal_FFL = float("inf")
 
     # Criterio de estabilidad para cavidades ópticas resonadoras periódicas: |(A + D) / 2| <= 1
     factor_estabilidad = 0.5 * (A + D)
@@ -333,8 +347,8 @@ def calculadora_optica_matricial_abcd(entrada: dict[str, Any], traza: Trace) -> 
             "A": A, "B": B, "C": C, "D": D,
             "determinante": det_M,
             "distancia_focal_efectiva_m": f_efectiva,
-            "focal_frontal_m": focal_frontal_BFL,
-            "focal_posterior_m": focal_posterior_FFL,
+            "focal_frontal_m": focal_frontal_FFL,
+            "focal_posterior_m": focal_posterior_BFL,
             "parametro_estabilidad_cavidad": factor_estabilidad,
             "cavidad_resonadora_estable": cavidad_estable,
         },

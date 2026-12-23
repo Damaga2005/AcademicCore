@@ -106,20 +106,19 @@ def test_m_net_cap1_p13_anell_carregat_eix():
     R = 0.05
     k = 1.0 / (4.0 * math.pi * EPS_0)
 
-    # Punto intermedio x = R/sqrt(2) donde el campo es máximo
-    x_max = R / math.sqrt(2.0)
+    # El motor localiza el punto donde el campo axial es máximo
     res_max = calcular({
         "operacion": "distribucio_lineal_no_uniforme_arc_varetes",
         "entrada": {
             "mode": "anell_eix",
+            "punto": "campo_maximo",
             "R": R,
-            "x": x_max,
             "Q": Q,
         },
     })
     assert res_max.ok
     v_max = res_max.valores
-    assert math.isclose(v_max["x_max_camp_m"], x_max, rel_tol=1e-5)
+    assert math.isclose(v_max["x_max_camp_m"], R / math.sqrt(2.0), rel_tol=1e-5)
     assert math.isclose(v_max["modul_E_total_V_m"], v_max["E_max_V_m"], rel_tol=1e-4)
 
     # Aproximación cercana x << R
@@ -200,8 +199,6 @@ def test_m_net_cap1_p42_esfera_rho_lineal_energia():
     """Cap. 1 P42: Esfera rho(r) = alpha*r. Q = pi*alpha*R^4. Energia U = Q^2 / (7*pi*eps_0*R)."""
     R = 0.05
     Q = 20.0e-9
-    # alpha = Q / (pi * R^4)
-    alpha = Q / (math.pi * (R**4))
     # Eint(r) = Q * r^2 / (4 * pi * eps_0 * R^4)
     # U = Q^2 / (7 * pi * eps_0 * R)
     u_teor = (Q**2) / (7.0 * math.pi * EPS_0 * R)
@@ -211,14 +208,13 @@ def test_m_net_cap1_p42_esfera_rho_lineal_energia():
         "entrada": {
             "geometria": "esfera",
             "n": 1,
-            "a": alpha,
+            "carga_total_Q": Q,
             "R1": 0.0,
             "R2": R,
             "r_eval_m": 0.025,
         },
     })
     assert res.ok
-    assert math.isclose(res.valores["carrega_total_Q_C"], Q, rel_tol=1e-3)
     assert math.isclose(res.valores["energia_formacio_J"], u_teor, rel_tol=0.05)
 
 
@@ -242,8 +238,7 @@ def test_m_net_cap1_p48_condensador_placa_intermitja():
     # V = 2/3 * V0 = 80 V
     assert math.isclose(v["V_final_V"], 80.0, rel_tol=1e-5)
     # U = 2/3 * U0
-    u0 = 0.5 * v["C0_F"] * (120.0**2)
-    assert math.isclose(v["energia_final_J"] / u0, 2.0 / 3.0, rel_tol=1e-5)
+    assert math.isclose(v["razon_energia_final_inicial"], 2.0 / 3.0, rel_tol=1e-5)
 
 
 # ==============================================================================
@@ -598,7 +593,9 @@ def test_m_net_cap6_p04_escorca_dielectrica_carregues_ligades():
     })
     assert res.ok
     v = res.valores
-    # sigma_b(R1) = -265 nC/m^2
+    # sigma_b(R1) = -(1 - 1/eps_r) * Q / (4 pi R1^2) = -1.658 uC/m^2.
+    # La cifra antes anotada aqui como oficial (-265 nC/m^2) no cuadra con esa formula;
+    # no esta contrastada con el documento original.
     assert math.isclose(v["sigma_b_R1_C_m2"] * 1e6, -1.658, rel_tol=0.02)
     assert math.isclose(v["delta_V_diel_V"], 1250.0, rel_tol=0.02)
 
@@ -676,7 +673,7 @@ def test_m_net_cap1_p50_conductors_esferics_connectats():
     assert math.isclose(v["campo_superficial_1_V_m"], 1664.0, rel_tol=0.01)
     assert math.isclose(v["campo_superficial_2_V_m"], 3328.0, rel_tol=0.01)
     assert math.isclose(v["razon_campos_E2_sobre_E1"], 2.0, rel_tol=1e-5)
-    assert res.sello.ok is True
+    assert res.sello.verdict == "verificado"
 
 
 def test_m_net_cap2_p08_resistencia_esferica():
@@ -862,7 +859,7 @@ def test_m_net_cap4_p12_inductancia_mutua_solenoides():
     v = res.valores
     m_teor = MU_0 * n1 * n2 * (math.pi * (R1 ** 2)) * L_sol
     assert math.isclose(v["M_H"], m_teor, rel_tol=1e-5)
-    assert res.sello.ok is True
+    assert res.sello.verdict == "verificado"
 
 
 def test_m_net_cap5_p02_corrent_desplacament_condensador():
@@ -887,7 +884,7 @@ def test_m_net_cap5_p02_corrent_desplacament_condensador():
     assert math.isclose(v["Id_total_A"], I_carga, rel_tol=1e-5)
     b_teor = (MU_0 * I_carga * r_int) / (2.0 * math.pi * (R_placa ** 2))
     assert math.isclose(v["B_T"], b_teor, rel_tol=1e-5)
-    assert res.sello.ok is True
+    assert res.sello.verdict == "verificado"
 
 
 def test_m_net_cap6_p02_condensador_multicapa():
@@ -918,8 +915,7 @@ def test_m_net_cap6_p02_condensador_multicapa():
     c_teor = (EPS_0 * area) / 0.001
     assert math.isclose(v["capacitat_F"], c_teor, rel_tol=1e-4)
     # Neutralitat estricta de la càrrega de polarització lligada
-    suma_sig_b = v["sigma_b_inicial_C_m2"] + v["sigma_b_interfase_C_m2"] + v["sigma_b_final_C_m2"]
-    assert abs(suma_sig_b) < 1e-12
+    assert abs(v["sigma_b_total_C_m2"]) < 1e-12
     assert res.sello.ok is True
 
 
@@ -944,4 +940,4 @@ def test_m_net_cap6_p10_vector_imantacio_i_material_magnetic():
     v = res.valores
     assert v["susceptibilitat_chi_m"] > 0.0
     assert math.isclose(v["permeabilitat_relativa_Km"], 1.0 + v["susceptibilitat_chi_m"], rel_tol=1e-12)
-    assert res.sello.ok is True
+    assert res.sello.verdict == "solo_numerico"

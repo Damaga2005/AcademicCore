@@ -1,6 +1,6 @@
 # SignalsLab: estado actual e índice de documentos (2026-12-23)
 
-Punto de entrada. Si otro documento de SignalsLab dice algo distinto sobre el estado, vale este y, para el detalle, la última sección de [`SIGNALS_PENDING_GAPS.md`](SIGNALS_PENDING_GAPS.md). Rama `claude/modest-heisenberg-2ash32`. Todo lo de abajo es ejecución local: **la CI no se ha ejecutado**.
+Punto de entrada. Si otro documento de SignalsLab dice algo distinto sobre el estado, vale este y, para el detalle, la última sección de [`SIGNALS_PENDING_GAPS.md`](SIGNALS_PENDING_GAPS.md). El 2026-12-23 la rama `claude/modest-heisenberg-2ash32` se integra en `main`. Todo lo de abajo es ejecución local: **la CI no se ha ejecutado**.
 
 ## 1. Documentos por tipo, en orden de lectura
 
@@ -35,14 +35,43 @@ Punto de entrada. Si otro documento de SignalsLab dice algo distinto sobre el es
 
 **Lo que esto no demuestra:** que todos los cálculos sean correctos para toda entrada. El 96 % mide cuánto detectan los tests, no la probabilidad de que no queden errores. Gran parte de los valores esperados no son soluciones oficiales: son identidades o cálculos independientes escritos para estos tests.
 
-## 3. Pendiente
+## 3. Lo que queda
+
+### 3.1 Descrito en la especificación y sin construir
+
+Comprobado contra el árbol el 2026-12-23. La especificación ([`SIGNALS_LAB.md`](SIGNALS_LAB.md)) es un diseño; nada de esta tabla existe.
+
+| Pieza | Dónde se describe | De qué depende |
+|---|---|---|
+| Pestañas «Prácticas», «Ejercicios» y «Calculadoras» | interfaz (hay 17 pestañas, ninguna de estas tres) | las tres filas siguientes |
+| Guiones P0–P11 | prácticas | material de P3 y P8, que no está en el repositorio |
+| Generador sembrado de ejercicios, corrector y tipo de pregunta «señales» (`generator.py`, `resolution.py`, `process.py`, `exact.py`, `verify.py`) | ejercicios | diseño propio; corrector independiente del generador |
+| Informe de práctica | §14 en adelante | prácticas y ejercicios |
+| Formato de proyecto `signals-lab/1` | persistencia | — |
+| MP3 | audio | un decodificador externo |
+| Adaptadores `application/signals_*` previstos (salvo la fachada y `signals_waveform`), `infrastructure/audio.py`, `oracles.py`, `ui/signals_page.py`, `ui/plot/` | arquitectura | lo que existe está organizado de otra forma |
+| `AnalogFilterRealization`; paso banda, rechazo de banda y Bessel en `AnalogFilterPrototype` | §12.11, §23.4 | Circuitos ya diseña la realización (`circuits/filtros.py`); falta la unión |
+| Interfaz para flat-top, sonificación, `waveform_to_signal` y `AnalogFilterPrototype` | §23, §28.1 | — |
+
+### 3.2 Límites de lo construido
+
+| Ámbito | Límite |
+|---|---|
+| `AnalogFilterPrototype` | coma flotante, orden ≤ 30; la plantilla se comprueba en rejillas de 4001 puntos, no en toda la banda |
+| `waveform_to_signal` | interpolación lineal, sin filtro antialias: lo que supere `fm/2` se pliega |
+| Sonificación | nadie la ha escuchado; solo se mide la frecuencia sobre las muestras |
+| Flat-top | lóbulo y primer cero medidos en los `L` de las pruebas; con `L` pequeño el lateral empeora (−78 dB con `L = 16`) |
+| Lectura inversa de espectros | en el bin de Nyquist solo se recupera `A·|cos φ|`; con Blackman, Kaiser o flat-top no deduce `L` de un cero |
+| Cálculo en general | float64 salvo las cadenas RF certificadas ([cota](SIGNALS_FLOAT_DECIMAL_BOUND.md)); el endurecimiento alteró un argumento cada vez, no combinaciones |
+
+### 3.3 Validación y revisiones
 
 | Pendiente | Qué falta |
 |---|---|
-| CI | no ejecutada (bloqueo de facturación de GitHub) |
-| Regla 11: FIR por ventanas | sin caso oficial de coeficientes para Blackman, Kaiser y triangular (búsqueda en la web del 2026-12-23 sin resultado; no exhaustiva) |
-| Regla 11: casos ES | de 178 casos: 131 coinciden, 12 erratas de la fuente, 12 parciales, 21 excluidos y 2 sin fuente (cada parcial dice qué falta en el catálogo); ES-33 y ES-40 necesitan audios; P3 y P8 sin material; los excluidos, en el catálogo |
-| Regla 11: resto de funciones | las que no están en clase A no tienen solución oficial que las respalde |
+| CI | no ejecutada ni en la rama ni al integrar en `main` |
+| Regla 11: FIR por ventanas | sin caso oficial de coeficientes para Blackman, Kaiser, triangular ni flat-top (búsqueda del 2026-12-23 sin resultado; no exhaustiva) |
+| Regla 11: casos ES | de 178 casos: 131 coinciden, 12 erratas de la fuente, 12 parciales, 21 excluidos y 2 sin fuente (cada parcial dice qué falta en el catálogo); ES-33 y ES-40 necesitan audios; ES-85 necesita el PDF del segundo parcial del 23-12-2025; P3 y P8 sin material |
+| Regla 11: resto de funciones | las que no están en clase A no tienen solución oficial que las respalde; las cuatro piezas nuevas no la tienen |
 | Interfaz y exportación | lectores de pantalla (solo Orca), Safari, impresora, revisión visual por una persona |
 | Docencia y equipo | firma de la revisión de estímulos; hardware |
 

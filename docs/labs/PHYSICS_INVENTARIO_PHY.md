@@ -1,5 +1,7 @@
 # Inventario PHY de PhysicsLab — reconciliación registro <-> spec §9
 
+> **Actualización 2026-12-22** (detalle en `PHYSICS_LAB.md` §9.409): sin operaciones nuevas (332). Se añaden módulos de fórmulas, desarrollo y comprobaciones de sellos, enlazados a PHY-CORE-003 en `inventario.py`; las tablas de abajo no los listan uno a uno.
+
 Generado el 2026-12-11 y actualizado el 2026-12-15 (§9.407) desde `src/academic_core/domain/circuits/physics/inventario.py`
 (`MAPA_PHY`, `SIMBOLOS_PHY`, `UI_PHY`, `GATES_PHY`), en cumplimiento de la
 oleada 1 / reconciliación inmediata (§9.24, §9.37 paso 1, §9.45.1). Puertas

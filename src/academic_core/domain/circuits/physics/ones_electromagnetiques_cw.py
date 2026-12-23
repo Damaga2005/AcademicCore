@@ -21,8 +21,10 @@ import cmath
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics.ona_plana_fasors import fasor3, modulo, poynting_medio, punto, real3
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
+    NUMERIC_ONLY,
     VERIFIED,
     Seal,
     Trace,
@@ -30,6 +32,7 @@ from academic_core.domain.circuits.physics.contrato import (
     falta,
     num,
     req,
+    vector,
 )
 
 MU_0 = 4.0 * math.pi * 1e-7          # H / m
@@ -121,9 +124,14 @@ def conversio_temporal_fasorial_i_poynting(entrada: dict[str, Any], traza: Trace
         amplitud_fasor = abs(fasor_total)
         fase_fasor = cmath.phase(fasor_total)
 
-        camino_a = amplitud_fasor
-        camino_b = math.hypot(fasor_total.real, fasor_total.imag)
-        verificado = math.isclose(camino_a, camino_b, rel_tol=1e-5, abs_tol=1e-7)
+        # segundo camino: sumar las señales en wt = 0 (Re F) y wt = pi/2 (-Im F)
+        def senal(wt: float) -> float:
+            return sum(num(t, "amplitud") * (math.sin if t["es_seno"] else math.cos)(wt + num(t, "fase"))
+                       for t in terminos)
+
+        escala = sum(abs(num(t, "amplitud")) for t in terminos) or 1.0
+        verificado = (abs(senal(0.0) - fasor_total.real) <= 1e-9 * escala
+                      and abs(senal(math.pi / 2.0) + fasor_total.imag) <= 1e-9 * escala)
         sello = Seal(VERIFIED if verificado else DISCREPANT, "fasor.superposicion", f"amplitud={amplitud_fasor:.6f}")
 
         traza.add(
@@ -162,6 +170,8 @@ def espectre_freq_i_propagacio_medi(entrada: dict[str, Any], traza: Trace) -> di
     mu_r = num(entrada, "mu_r")
     c = num(entrada, "c")
 
+    if min(f, epsilon_r, mu_r, c) <= 0:
+        raise error("BAD_INPUT", "frecuencia, epsilon_r, mu_r y c deben ser positivos")
     n = math.sqrt(epsilon_r * mu_r)
     v_fase = c / n
     lambda_0 = c / f
@@ -259,6 +269,10 @@ def ona_plana_1d_harmonico_medi(entrada: dict[str, Any], traza: Trace) -> dict[s
     if norm_dH == 0:
         raise error("BAD_INPUT", "Dirección de campo magnético no puede ser nula.")
     u_H = [comp / norm_dH for comp in dir_H]
+    if abs(sum(a * b for a, b in zip(u_k, u_H))) > 1e-9:
+        raise error("BAD_INPUT", "H debe ser perpendicular a la dirección de propagación")
+    if min(f, n, c) <= 0:
+        raise error("BAD_INPUT", "frecuencia, n y c deben ser positivos")
 
     v_fase = c / n
     w = 2.0 * math.pi * f
@@ -346,6 +360,8 @@ def ona_plana_3d_complexa_transversalitat(entrada: dict[str, Any], traza: Trace)
     Ey = complex(Ey_re, Ey_im)
     Ez = complex(Ez_re, Ez_im)
 
+    if min(n, c) <= 0:
+        raise error("BAD_INPUT", "n y c deben ser positivos")
     kx, ky, kz = float(k_vec[0]), float(k_vec[1]), float(k_vec[2])
     k_mod = math.sqrt(kx**2 + ky**2 + kz**2)
     if k_mod <= 0:
@@ -366,7 +382,7 @@ def ona_plana_3d_complexa_transversalitat(entrada: dict[str, Any], traza: Trace)
     Ex = D_complex
 
     k_dot_E = kx * Ex + ky * Ey + kz * Ez
-    transversal_ok = math.isclose(abs(k_dot_E), 0.0, abs_tol=1e-8)
+    transversal_ok = abs(k_dot_E) <= 1e-9 * k_mod * math.sqrt(abs(Ex)**2 + abs(Ey)**2 + abs(Ez)**2)
 
     Hx = (u_k[1] * Ez - u_k[2] * Ey) / eta
     Hy = (u_k[2] * Ex - u_k[0] * Ez) / eta
@@ -385,8 +401,8 @@ def ona_plana_3d_complexa_transversalitat(entrada: dict[str, Any], traza: Trace)
 
     verificado = (
         transversal_ok
-        and math.isclose(mod_Pav_a, mod_Pav_b, rel_tol=1e-4, abs_tol=1e-7)
-        and all(math.isclose(a, b, rel_tol=1e-4, abs_tol=1e-7) for a, b in zip(Pav_a, Pav_b))
+        and math.isclose(mod_Pav_a, mod_Pav_b, rel_tol=1e-4)
+        and all(abs(a - b) <= 1e-4 * mod_Pav_b for a, b in zip(Pav_a, Pav_b))
     )
     sello = Seal(VERIFIED if verificado else DISCREPANT, "maxwell.transversalitat_3d", f"D={D_complex}")
 
@@ -434,59 +450,60 @@ def ona_plana_3d_complexa_transversalitat(entrada: dict[str, Any], traza: Trace)
 # ---------------------------------------------------------------------------
 
 def inversio_parametres_ona_plana_i_potencia(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Invierten parámetros reales (a, b, c) y amplitud E0 a partir de transversales y potencia."""
+    """Parámetros reales a (en el campo) y b, c (en k) y amplitud E0, con k·E = 0 y la potencia media.
+
+    El enunciado da E = E0·(campo_fijo + a·campo_por_a) y k = b·(direccion_fija + c·direccion_por_c).
+    """
     f = num(entrada, "frecuencia")
-    Pav_mod = num(entrada, "potencia_media")
+    Pav = num(entrada, "potencia_media")
     c_light = num(entrada, "c")
+    F, Ea = fasor3(entrada, "campo_fijo"), fasor3(entrada, "campo_por_a")
+    k0, kc = real3(entrada, "direccion_fija"), real3(entrada, "direccion_por_c")
+    if f <= 0 or Pav <= 0 or c_light <= 0:
+        raise error("BAD_INPUT", "frecuencia, potencia_media y c deben ser positivas")
+    if abs(punto(kc, Ea)) > 1e-12 * max(1.0, modulo(kc) * modulo(Ea)):
+        raise error("BAD_INPUT", "direccion_por_c · campo_por_a no es nulo: el sistema en a y c no es lineal")
 
-    eta = ETA_0
-    k_teorico = 2.0 * math.pi * f / c_light
+    # k·E = 0  ->  c·(kc·F) + a·(k0·Ea) = -k0·F   (parte real e imaginaria)
+    m11, m12 = punto(kc, F).real, punto(k0, Ea).real
+    m21, m22 = punto(kc, F).imag, punto(k0, Ea).imag
+    r1, r2 = -punto(k0, F).real, -punto(k0, F).imag
+    det = m11 * m22 - m12 * m21
+    escala = max(abs(m11), abs(m12), abs(m21), abs(m22))
+    if abs(det) <= 1e-12 * escala ** 2:
+        raise error("PHYSICAL_LIMIT", "la transversalidad no determina a y c de forma única")
+    c_val = (r1 * m22 - m12 * r2) / det
+    a_val = (m11 * r2 - r1 * m21) / det
 
-    c_val = 1.0
-    a_val = 2.0 * c_val
+    direccion = [x + c_val * y for x, y in zip(k0, kc)]
+    E_unit = [x + a_val * y for x, y in zip(F, Ea)]
+    k_mod = 2.0 * math.pi * f / c_light
+    if modulo(direccion) == 0 or modulo(E_unit) == 0:
+        raise error("PHYSICAL_LIMIT", "la dirección de propagación o el campo resultan nulos")
+    b_val = k_mod / modulo(direccion)
+    u_k = [x / modulo(direccion) for x in direccion]
+    E0 = math.sqrt(2.0 * ETA_0 * Pav) / modulo(E_unit)
 
-    b_val = k_teorico / math.sqrt(c_val**2 + 3.0)
-    kx = b_val * c_val
-    ky = 0.0
-    kz = b_val * math.sqrt(3.0)
-    u_k = [kx / k_teorico, 0.0, kz / k_teorico]
-
-    norm_factor = 40.0
-    E0_a = math.sqrt(2.0 * eta * Pav_mod / norm_factor)
-    E0_b = math.sqrt(6.0 * math.pi * Pav_mod)
-
-    verificado = math.isclose(E0_a, E0_b, rel_tol=1e-5, abs_tol=1e-8)
-    sello = Seal(VERIFIED if verificado else DISCREPANT, "inversio.parametres_ona", f"E0={E0_a*1000:.2f} mV/m")
-
+    E = [E0 * x for x in E_unit]
+    verificado = (abs(punto(u_k, E)) <= 1e-9 * modulo(E)
+                  and math.isclose(poynting_medio(u_k, E, ETA_0), Pav, rel_tol=1e-9))
+    sello = Seal(VERIFIED if verificado else DISCREPANT, "inversio.parametres_ona",
+                 f"E0={E0*1000:.2f} mV/m; k·E = 0 y Poynting por E×H* reproducen la potencia")
     traza.add(
         kind="metodo",
         rule="ona_plana.inversio_parametres",
         label="Inversión paramétrica de k · E = 0 y Pav",
-        before=f"f={f:.2e} Hz, Pav={Pav_mod*1000:.2f} mW/m2",
-        after=f"a={a_val}, b={b_val:.4f}, c={c_val}, E0={E0_a*1000:.2f} mV/m",
-        why="Separación de partes real e imaginaria bajo ortogonalidad espacial y flujo de Poynting.",
+        before=f"f={f:.2e} Hz, Pav={Pav*1000:.2f} mW/m2",
+        after=f"a={a_val:.6g}, b={b_val:.6g}, c={c_val:.6g}, E0={E0*1000:.2f} mV/m",
+        why="Las partes real e imaginaria de k·E = 0 dan a y c; |k| = 2πf/c da b; |E|²/2η = Pav da E0.",
     )
-
     return {
-        "valores": {
-            "parametro_a": a_val,
-            "parametro_b": b_val,
-            "parametro_c": c_val,
-            "k_modulo_rad_m": k_teorico,
-            "u_k": u_k,
-            "E0_V_m": E0_a,
-            "E0_mV_m": E0_a * 1000.0,
-            "potencia_media_W_m2": Pav_mod,
-        },
-        "unidades": {
-            "parametro_b": "rad/m",
-            "k_modulo_rad_m": "rad/m",
-            "E0_V_m": "V/m",
-            "E0_mV_m": "mV/m",
-            "potencia_media_W_m2": "W/m2",
-        },
+        "valores": {"parametro_a": a_val, "parametro_b": b_val, "parametro_c": c_val, "k_modulo_rad_m": k_mod,
+                    "u_k": u_k, "E0_V_m": E0, "E0_mV_m": E0 * 1000.0, "potencia_media_W_m2": Pav},
+        "unidades": {"parametro_b": "rad/m", "k_modulo_rad_m": "rad/m", "E0_V_m": "V/m",
+                     "E0_mV_m": "mV/m", "potencia_media_W_m2": "W/m2"},
         "sello": sello,
-        "hipotesis": (("solucio_estricta_coeficients_reals", "cumplida"),),
+        "hipotesis": (("medio_vacio_eta_120pi", "asumida"), ("parametros_reales", "asumida")),
     }
 
 
@@ -495,52 +512,49 @@ def inversio_parametres_ona_plana_i_potencia(entrada: dict[str, Any], traza: Tra
 # ---------------------------------------------------------------------------
 
 def ona_plana_medi_permetivitat_i_potencia_ajustada(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Calcula frecuencia, campo y amplitud E0 en medio dielectrico con densidad de potencia proporcional a eta."""
+    """Frecuencia, impedancia y amplitud E0 en un dieléctrico, con E = E0·campo·e^{j k_y y}.
+
+    La potencia se da como «potencia_media» (W/m2) o, si el enunciado la liga a la impedancia
+    (|<S>| = m·eta), como «potencia_sobre_eta» = m.
+    """
     epsilon_r = num(entrada, "epsilon_r")
     k_y = num(entrada, "k_y")
     c_light = num(entrada, "c")
-
+    campo = fasor3(entrada, "campo")
+    if epsilon_r <= 0 or c_light <= 0 or k_y == 0:
+        raise error("BAD_INPUT", "epsilon_r y c positivos y k_y no nulo")
+    if modulo(campo) == 0 or abs(campo[1]) > 1e-12 * modulo(campo):
+        raise error("BAD_INPUT", "el campo debe ser no nulo y transversal a y")
     n = math.sqrt(epsilon_r)
     eta = ETA_0 / n
-    v_fase = c_light / n
+    f = abs(k_y) * (c_light / n) / (2.0 * math.pi)
+    hay_w = entrada.get("potencia_media") is not None
+    if hay_w == (entrada.get("potencia_sobre_eta") is not None):
+        raise error("BAD_INPUT", "da «potencia_media» o «potencia_sobre_eta», una de las dos")
+    Pav = num(entrada, "potencia_media") if hay_w else num(entrada, "potencia_sobre_eta") * eta
+    if Pav <= 0:
+        raise error("BAD_INPUT", "la potencia debe ser positiva")
+    E0 = math.sqrt(2.0 * eta * Pav) / modulo(campo)
 
-    k_mod = abs(k_y)
-    f = (k_mod * v_fase) / (2.0 * math.pi)
-
-    E0_a = eta / 2.0
-    Pav_teorico = eta / 2.0
-    E0_b = math.sqrt(Pav_teorico * eta / 2.0)
-
-    verificado = math.isclose(E0_a, E0_b, rel_tol=1e-5, abs_tol=1e-8)
-    sello = Seal(VERIFIED if verificado else DISCREPANT, "balanc_potencia.ajust_eta", f"E0={E0_a:.4f} V/m")
-
+    u = [0.0, -1.0 if k_y > 0 else 1.0, 0.0]     # e^{+j k_y y} viaja hacia -y
+    verificado = math.isclose(poynting_medio(u, [E0 * x for x in campo], eta), Pav, rel_tol=1e-9)
+    sello = Seal(VERIFIED if verificado else DISCREPANT, "balanc_potencia.ajust_eta",
+                 f"E0={E0:.4f} V/m; Poynting por E×H* reproduce la potencia")
     traza.add(
         kind="metodo",
         rule="ona_plana.potencia_medio_dielectrico",
-        label="Ajuste de amplitud por impedancia intrínseca",
+        label="Amplitud a partir de la potencia media en el dieléctrico",
         before=f"eps_r={epsilon_r}, k_y={k_y:.4f} rad/m",
-        after=f"f={f/1e6:.2f} MHz, eta={eta:.2f} Ohm, E0={E0_a:.4f} V/m",
-        why="Densidad de potencia promedio ajustada a Pav = eta/2.",
+        after=f"f={f/1e6:.2f} MHz, eta={eta:.2f} Ohm, E0={E0:.4f} V/m",
+        why="f = k·v/2π con v = c/n; <S> = |E|²/2η.",
     )
-
     return {
-        "valores": {
-            "indice_refraccion": n,
-            "impedancia_intrinseca_ohm": eta,
-            "frecuencia_hz": f,
-            "frecuencia_MHz": f / 1e6,
-            "E0_V_m": E0_a,
-            "potencia_media_W_m2": Pav_teorico,
-        },
-        "unidades": {
-            "impedancia_intrinseca_ohm": "Ohm",
-            "frecuencia_hz": "Hz",
-            "frecuencia_MHz": "MHz",
-            "E0_V_m": "V/m",
-            "potencia_media_W_m2": "W/m2",
-        },
+        "valores": {"indice_refraccion": n, "impedancia_intrinseca_ohm": eta, "frecuencia_hz": f,
+                    "frecuencia_MHz": f / 1e6, "E0_V_m": E0, "potencia_media_W_m2": Pav},
+        "unidades": {"impedancia_intrinseca_ohm": "Ohm", "frecuencia_hz": "Hz", "frecuencia_MHz": "MHz",
+                     "E0_V_m": "V/m", "potencia_media_W_m2": "W/m2"},
         "sello": sello,
-        "hipotesis": (("medio_dielectrico_lineal_sin_perdidas", "cumplida"),),
+        "hipotesis": (("medio_dielectrico_lineal_sin_perdidas", "asumida"),),
     }
 
 
@@ -557,7 +571,9 @@ def ona_plana_triada_ortogonal_camp_i_propagacio(entrada: dict[str, Any], traza:
     c_light = num(entrada, "c")
 
     dot_EH = sum(e * h for e, h in zip(dir_E, dir_H))
-    if not math.isclose(dot_EH, 0.0, abs_tol=1e-7):
+    if not any(dir_E) or not any(dir_H):
+        raise error("BAD_INPUT", "dir_E y dir_H no pueden ser nulos")
+    if abs(dot_EH) > 1e-7 * math.hypot(*dir_E) * math.hypot(*dir_H):
         raise error("BAD_INPUT", f"Las direcciones de E y H no son ortogonales: dot product = {dot_EH}")
 
     norm_E = math.sqrt(sum(e**2 for e in dir_E))
@@ -626,6 +642,8 @@ def flux_potencia_superficie_finita_apertura(entrada: dict[str, Any], traza: Tra
     c_light = num(entrada, "c")
 
     k_mod = math.sqrt(kx**2 + ky**2 + kz**2)
+    if k_mod <= 0 or c_light <= 0 or potencia_total_W < 0:
+        raise error("BAD_INPUT", "k no nulo, c positiva y potencia no negativa")
     f = k_mod * c_light / (2.0 * math.pi)
     longitud_onda = c_light / f
     u_k = [kx / k_mod, ky / k_mod, kz / k_mod]
@@ -633,16 +651,20 @@ def flux_potencia_superficie_finita_apertura(entrada: dict[str, Any], traza: Tra
     n_sup = req(entrada, "normal_superficie")
     area = req(entrada, "area_m2")
 
-    dot_kn = abs(sum(u * n for u, n in zip(u_k, n_sup)))
+    norm_n = math.hypot(*n_sup)
+    if norm_n == 0 or area <= 0:
+        raise error("BAD_INPUT", "normal no nula y área positiva")
+    dot_kn = abs(sum(u * n for u, n in zip(u_k, n_sup))) / norm_n
+    if dot_kn <= 1e-12:
+        raise error("PHYSICAL_LIMIT", "la apertura es paralela a k: no la atraviesa potencia")
 
     eta = ETA_0
-    factor_geom = dot_kn * area
-    E0_a = math.sqrt((2.0 * eta * potencia_total_W) / factor_geom)
+    E0_a = math.sqrt((2.0 * eta * potencia_total_W) / (dot_kn * area))
 
-    denom_b = (2.0 * (longitud_onda**2) / (2.0 * math.sqrt(2.0) * eta))
-    E0_b = math.sqrt(potencia_total_W / denom_b)
-
-    verificado = math.isclose(E0_a, E0_b, rel_tol=1e-4, abs_tol=1e-7)
+    # comprobación: integrar S = E0²/(2 eta) u_k sobre el vector área devuelve la potencia
+    S_vec = [E0_a**2 / (2.0 * eta) * u for u in u_k]
+    flujo = abs(sum(s_i * n_i * area / norm_n for s_i, n_i in zip(S_vec, n_sup)))
+    verificado = math.isclose(flujo, potencia_total_W, rel_tol=1e-9)
     sello = Seal(VERIFIED if verificado else DISCREPANT, "flux.integracio_poynting", f"E0={E0_a:.4f} V/m")
 
     traza.add(
@@ -696,16 +718,17 @@ def reconstruccio_ona_restriccions_geometriches(entrada: dict[str, Any], traza: 
     u_kx = math.sin(angulo_y_rad)
     u_k = [u_kx, u_ky, u_kz]
 
-    Ex_a = math.sqrt(eta * Pav_mod / 2.0)
-    Ey_a = -math.sqrt(3.0) * Ex_a
+    if min(f, c_light) <= 0 or Pav_mod < 0:
+        raise error("BAD_INPUT", "frecuencia y c positivas y potencia no negativa")
+    E_tot = math.sqrt(2.0 * eta * Pav_mod)
+    Ex_a = E_tot * u_ky      # E perpendicular a k en el plano XY
+    Ey_a = -E_tot * u_kx
+    Hz = (u_kx * Ey_a - u_ky * Ex_a) / eta       # H = k × E / eta
 
-    E_tot_b = math.sqrt(2.0 * eta * Pav_mod)
-    Ex_b = E_tot_b / 2.0
-
-    verificado = math.isclose(Ex_a, Ex_b, rel_tol=1e-5, abs_tol=1e-8)
+    S_y = -0.5 * Ex_a * Hz   # Poynting: (1/2) E × H
+    S_x = 0.5 * Ey_a * Hz
+    verificado = (abs(S_x - Pav_mod * u_kx) <= 1e-9 * Pav_mod and abs(S_y - Pav_mod * u_ky) <= 1e-9 * Pav_mod)
     sello = Seal(VERIFIED if verificado else DISCREPANT, "geometria.reconstruccio_ona", f"Ex={Ex_a:.4f} V/m")
-
-    Hz = -(u_kx * Ey_a - u_ky * Ex_a) / eta
 
     traza.add(
         kind="metodo",
@@ -833,6 +856,8 @@ def ona_electromagnetica_plana_relacions(entrada: dict[str, Any], traza: Trace) 
     else:
         raise falta("frequencia_Hz", "longitud_ona_m")
 
+    if e0 < 0 or f <= 0 or long_ona <= 0:
+        raise error("BAD_INPUT", "amplitud no negativa y frecuencia o longitud de onda positivas")
     k_ona = 2.0 * math.pi / long_ona
     omega = 2.0 * math.pi * f
     e_rms = e0 / math.sqrt(2.0)
@@ -881,6 +906,8 @@ def vector_poynting_i_intensitat(entrada: dict[str, Any], traza: Trace) -> dict[
     """Vector de Poynting e intensidad de radiación electromagnética (Tipler §30.4)."""
     if "I" in entrada:
         intensitat = float(entrada["I"])
+        if intensitat < 0:
+            raise error("BAD_INPUT", "la intensidad no puede ser negativa")
         e_rms = math.sqrt(intensitat * MU_0 * C_LIGHT)
         e0 = e_rms * math.sqrt(2.0)
         b_rms = e_rms / C_LIGHT
@@ -896,7 +923,7 @@ def vector_poynting_i_intensitat(entrada: dict[str, Any], traza: Trace) -> dict[
     u_e = 0.5 * EPSILON_0 * (e_rms**2)
     u_m = (b_rms**2) / (2.0 * MU_0)
 
-    sello = Seal(VERIFIED, "poynting.intensitat.equiparticio", f"I={intensitat:.4f} W/m2")
+    sello = Seal(VERIFIED if math.isclose(u_e + u_m, u_av, rel_tol=1e-6) else DISCREPANT, "poynting.intensitat.equiparticio", f"I={intensitat:.4f} W/m2")
     traza.add(
         kind="metodo",
         rule="poynting.intensitat.mitjana",
@@ -933,8 +960,51 @@ def vector_poynting_i_intensitat(entrada: dict[str, Any], traza: Trace) -> dict[
 
 
 # --- Movida a este modulo por dominio (2026-12-13): ona_plana_direccio_arbitraria_i_retards desde ones_electromagnetiques_pulsades ---
+def _direccion_desde_retardos(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Cosenos directores a partir de retardos medidos sobre los ejes: u_i = v·tau_i / d_i.
+
+    Cada medida es un sensor sobre un eje con su retardo respecto al del origen; la
+    componente no medida se toma nula y se comprueba que |u| salga unidad.
+    """
+    n = num(entrada, "n")
+    c_light = num(entrada, "c")
+    medidas = entrada["retardos_medidos"]
+    if n <= 0 or c_light <= 0 or not isinstance(medidas, (list, tuple)) or not 1 <= len(medidas) <= 3:
+        raise error("BAD_INPUT", "n y c positivos y entre 1 y 3 retardos medidos")
+    v = c_light / n
+    u = [0.0, 0.0, 0.0]
+    for m in medidas:
+        pos = vector(m, "posicion_m")
+        ejes = [i for i, x in enumerate(pos) if x != 0]
+        if len(pos) != 3 or len(ejes) != 1:
+            raise error("BAD_INPUT", "cada sensor debe estar sobre un eje, a distancia no nula del origen")
+        u[ejes[0]] = v * num(m, "retardo_s") / pos[ejes[0]]
+    mod = math.sqrt(sum(x * x for x in u))
+    if not 0.98 <= mod <= 1.02:
+        raise error("PHYSICAL_LIMIT", f"retardos incompatibles con una onda plana: |u| = {mod:.3f}")
+    valores = {"u_p": [x / mod for x in u], "cosenos_directores_medidos": u, "modulo_u_medido": mod}
+    unidades: dict[str, str] = {}
+    if entrada.get("H0") is not None:
+        h0 = num(entrada, "H0")
+        valores.update(H0_A_m=h0, E0_V_m=h0 * ETA_0 / n)
+        unidades.update(H0_A_m="A/m", E0_V_m="V/m")
+    traza.add(
+        kind="metodo",
+        rule="maxwell.direccion_desde_retardos",
+        label="Dirección de propagación a partir de retardos",
+        before=f"retardos={[m.get('retardo_s') for m in medidas]} s, n={n}",
+        after=f"u={u}, |u|={mod:.4f}",
+        why="El frente de onda llega a r con retardo u·r/v respecto al origen.",
+    )
+    return {"valores": valores, "unidades": unidades,
+            "sello": Seal(NUMERIC_ONLY, "plane_wave.direccion_retardos", f"|u| medido = {mod:.4f}"),
+            "hipotesis": (("componente_no_medida_nula", "asumida"),)}
+
+
 def ona_plana_direccio_arbitraria_i_retards(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Onda plana en dirección 3D arbitraria, campos E y H, y retardos temporales en sensores."""
+    if entrada.get("retardos_medidos") is not None:
+        return _direccion_desde_retardos(entrada, traza)
     u_p_in = req(entrada, "u_p")
     u_e_in = req(entrada, "u_e")
     e0 = num(entrada, "E0")
@@ -962,6 +1032,8 @@ def ona_plana_direccio_arbitraria_i_retards(entrada: dict[str, Any], traza: Trac
         up[0] * ue[1] - up[1] * ue[0],
     ]
 
+    if n <= 0:
+        raise error("BAD_INPUT", "n debe ser positivo")
     v = C_LIGHT / n
     eta = ETA_0 / n
     h0 = e0 / eta

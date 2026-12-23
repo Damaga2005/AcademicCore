@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Laboratorio de Física (PHYSICS_LAB): Interfaz gráfica y panel interactivo.
 Proporciona un entorno visual interactivo para explorar, parametrizar y calcular
-las 198 operaciones físicas registradas del catálogo de AcademicCore:
+las operaciones físicas registradas del catálogo de AcademicCore:
 - Selector por dominios físicos (Mecánica, Ondas, Termodinámica, Electromagnetismo,
   Óptica, Cuántica, Semiconductores, Fluidos y Exámenes UPC).
 - Editor de parámetros estructurados JSON con carga automática de muestras canónicas.
@@ -17,22 +17,23 @@ import math
 import re
 from typing import Any
 from PySide6.QtCore import QBuffer, QPoint, Qt, QTimer
-from PySide6.QtGui import QFontDatabase, QKeySequence, QPainter, QPdfWriter, QPen, QShortcut
+from PySide6.QtGui import QColor, QFontDatabase, QKeySequence, QPainter, QPdfWriter, QPen, QShortcut
 from PySide6.QtSvg import QSvgGenerator
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
-    QCompleter,
     QDoubleSpinBox,
     QFileDialog,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QListWidget,
+    QMenu,
     QPlainTextEdit,
     QPushButton,
     QSlider,
     QSplitter,
+    QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
     QTextBrowser,
@@ -42,174 +43,28 @@ from PySide6.QtWidgets import (
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED
 from academic_core.ui import theme
 from academic_core.ui.latex_view import MODO_LATEX, MODO_TEXTO, LatexStepsView
+from academic_core.ui.physics_corrector import PanelCorrector
+from academic_core.ui.physics_esquema import PanelEsquema
+from academic_core.ui.physics_formulario import FormularioEntrada
+from academic_core.ui.physics_formulas import PanelFormulas
+from academic_core.ui.physics_resultados import html_resultados
+from academic_core.ui.physics_selector import Buscador, ComboOperacion
 from academic_core.ui.lab_view import PlotView, PlotView3D
 from academic_core.domain.circuits.physics.graficas import campo_carga_puntual_en, campo_cargas_en, csv_de_grafica, fotogramas_prefijo, informe_grafica_texto, isosuperficie_potencial_cargas, lineas_campo_carga_puntual, mallas_equipotenciales_carga, proyecto_dcl_a_texto, proyecto_dcl_desde_texto
 from academic_core.domain.circuits.physics import calculadoras, enunciado, muestras
 from academic_core.domain.circuits.physics.contrato import ResultadoFisica
-BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("01 · Cinemática 1D/3D y Relativa", (
-        "analisis_datos_discretos_1d", "integrar_aceleracion_1d", "componentes_intrinsecas",
-        "movimiento_relativo_rotatorio", "cinematica_polar", "hodografa_trayectoria", "cruce_rio_relativo",
-        "calculadora_cinematica_general_3d", "calculadora_cinematica_mru_mrua_parabolico", "calculadora_moviment_circular_mcu_mcua",
-        "calculadora_fisica_relativista_especial",
-    )),
-    ("02 · Dinámica de Newton y Rozamiento", (
-        "leyes_newton", "masa_variable_general", "dinamica_inversa_fuerza_variable", "dinamica_inversa_analitica", "gravedad_efectiva", "cuna_sin_rozamiento",
-        "friccion_viscosa_1d", "impulso_y_momento_lineal", "calculadora_dinamica_newton_general",
-        "curva_peraltada_rozamiento", "escalera_apoyada_estatica",
-        "viga_biapoyada_cargas",
-        "equilibrio_general_2d",
-        "equilibrio_general_3d",
-    )),
-    ("03 · Trabajo, Energía y Conservación", (
-        "calculadora_energia_pozo_potencial_general", "trabajo_y_potencia", "trabajo_circulacion_poligonal",
-        "analisis_pozo_potencial_1d", "pendulo_vertical_huygens", "periodo_oscilacion_cuadratura", "despegue_cupula_esferica",
-        "potencial_lennard_jones", "talud_cilindrico_despegue",
-    )),
-    ("04 · Sistemas de Partículas y Colisiones", (
-        "centro_de_masas_discreto", "calculadora_sistemes_particules_colisions_general", "centro_de_masas_continuo",
-        "momento_cinetico_sistema", "masa_reducida_y_dos_cuerpos", "centro_masas_barra_no_uniforme",
-        "teorema_konig_energia", "energia_solido_rodante", "colision_dos_cuerpos_1d",
-        "colision_masa_pesada", "choque_con_muelle_1d",
-    )),
-    ("05 · Rotación y Sólido Rígido", (
-        "calculadora_solido_rigido_rodadura_general",
-        "tensor_inercia_rotacion_3d",
-        "rotacion_libre_euler_general",
-        "precesion_y_rotacion_libre", "momento_cinetico_particula", "momento_fuerza_y_fuerzas_centrales",
-        "rotacion_radio_variable", "momento_inercia_geometrias", "teorema_steiner",
-        "momento_inercia_compuesto", "rodadura_rueda", "rodadura_billar",
-        "rodadura_plano_inclinado", "frenado_zapata_cilindro", "atwood_con_inercia_polea",
-        "cilindro_deslizamiento_a_rodadura",
-    )),
-    ("06 · Oscilaciones y Ondas Mecánicas", (
-        "oscilador_armonico_simple", "oscilador_amortiguado", "calculadora_ona_mecanica_corda",
-        "calculadora_ones_estacionaries_tubs",
-        "ondas_dispersion_viga",
-        "oscilador_forzado_estacionario",
-        "osciladores_acoplados_modos_normales", "aislamiento_vibraciones_transmisibilidad",
-        "transmisibilidad_vibracion", "membrana_circular_modos", "membrana_rectangular_modos",
-        "calculadora_vibracions_ones_harmonica_optica",
-    )),
-    ("07 · Acústica y Efecto Doppler", (
-        "calculadora_acustica_i_decibels", "calculadora_doppler_acustic",
-        "acustica_potencia_directividad", "batidos_ondas",
-        "espectro_ruido_acustico",
-    )),
-    ("08 · Termodinámica y Transferencia de Calor", (
-        "radiacion_stefan_boltzmann", "calculadora_termodinamica_processos_cicles_general", "equilibrio_termico_contacto",
-        "conduccion_termica_fourier", "conduccion_cilindrica_transitorio", "ley_desplazamiento_wien",
-        "conveccion_termica", "gas_ideal_estado", "equiparticion_energia_gas",
-        "proceso_termodinamico", "ciclo_carnot", "ciclo_otto",
-        "oscilaciones_piston_gas", "variacion_entropia_gas_ideal", "entropia_boltzmann",
-        "distribucion_maxwell_boltzmann_velocidades", "distribucion_maxwell_boltzmann_energias", "atmosfera_barometrica_distribucion",
-        "niveles_poblacion_boltzmann",
-        "exergia_flujo_gas_ideal",
-        "destruccion_exergia_proceso", "balance_volumen_control_abierto", "ciclos_termicos_avanzados", "propiedades_saturacion_agua", "propiedades_sobrecalentado_agua", "rankine_sobrecalentado",
-        "intercambiador_calor_ntu",
-        "balance_volumen_control", "numeros_adimensionales",
-        "aleta_e_intercambiador_cruzado", "cambio_fase_energia",
-    )),
-    ("09 · Gravitación, Órbitas y Mecánica de Fluidos", (
-        "calculadora_gravitacio_kepler_orbites", "calculadora_maniobres_hohmann", "calculadora_hidrostatica_arquimedes", "navier_stokes_canal_2d",
-        "calculadora_hidrodinamica_bernoulli_poiseuille", "calculadora_camp_gravitatori_newtonia",
-        "elasticidad_deformacion",
-        "elasticidad_poisson_corte",
-        "tensor_tensiones_2d", "tensor_tensiones_3d_principales", "histeresis_magnetica_puntos", "plasticidad_endurecimiento_puntos",
-        "fuerza_hidrostatica_plana", "vasos_comunicantes_estratificados",
-        "tension_superficial_presion",
-        "perdida_carga_darcy", "mareas_potencial_efectivo",
-        "potencial_efectivo_orbita",
-    )),
-    ("10 · Electrostática y Potencial", (
-        "calculadora_electrostatica_continua_simetries", "calculadora_potencial_camp_3d_poisson", "canvi_base_cilindriques_esferiques",
-        "dipol_electric_eixos", "potencial_sistema_carregues_puntuals", "multipolos_cargas_puntuales", "singularidades_campos_electrostaticos", "energia_electrostica_sistema_puntual",
-        "potencial_distribucions_continues_canoniques", "calculadora_distribucio_lineal_general", "calculadora_electromagnetisme_canonico_pau",
-    )),
-    ("11 · Conductores, Capacidad y Dieléctricos", (
-        "calculadora_conductors_i_capacitat_general", "condensador_multicapa_dielectrics", "escorca_dielectrica_carrega_puntual",
-        "condensador_amb_placa_conductora_intermitja", "equilibri_conductors_esferics_connectats", "ruptura_dielectrica_van_der_graaff",
-        "capacitat_geometries_fonamentals", "energia_densitat_i_forca_condensador", "associacio_condensadors_circuits",
-        "reconnexio_condensadors_dissipacio", "condensador_amb_dielectric_polaritzacio", "indicador_capacitiu_combustible",
-    )),
-    ("12 · Corriente Continua y Conducción", (
-        "conductor_bimetal_lic_coaxial_paral_lel", "velocitat_deriva_densitat_corrent", "resistencia_geometria_temperatura",
-        "balanc_potencia_fem_bateria", "maxima_transferencia_potencia", "associacio_resistencies_xarxes",
-        "lleis_kirchhoff_malles_nusos", "transitori_circuit_rc_carrega_descarrega", "adaptacio_galvanometre_amperimetre_voltimetre",
-    )),
-    ("13 · Magnetostática y Fuentes de Campo", (
-        "espira_poligonal_regular_biot_savart", "calculadora_magnetostatica_corrents_general", "forca_lorentz_particula_i_fil",
-        "moviment_carrega_camp_magnetic", "selector_velocitats_wien", "experiment_thomson_relacio_qm",
-        "espectrometre_masses_separacio_isotops", "ciclotro_energia_i_frequencia", "moment_dipolar_magnetic_i_efecte_hall",
-        "biot_savart_carrega_i_element_corrent", "espira_circular_i_bobina_helmholtz", "camp_fil_rectilini_i_espira_poligonal",
-        "forca_entre_fils_paral_lels_i_balanca_corrent", "llei_ampere_geometries_simetriques", "solenoide_camp_interior_i_extrems",
-        "magnetisme_materia_susceptibilitat_curie",
-    )),
-    ("14 · Inducción Electromagnética y Energía", (
-        "cable_coaxial_energia_magnetica_densitat", "cable_coaxial_poynting_dissipacio", "cilindre_corrent_azimutal_faraday_poynting",
-        "calculadora_induccio_i_acoblament_general", "llei_faraday_camp_induit_no_conservatiu", "fem_moviment_vareta_rails_frenat",
-        "generador_corrent_altern_i_bobina_giratoria", "autoinduccio_geometries_canoniques", "inductancia_mutua_solenoides",
-        "energia_densitat_magnetica_inductor", "transitori_circuit_rl_i_superconductivitat",
-    )),
-    ("15 · Maxwell, Ondas EM y Fotónica", (
-        "calculadora_ona_plana_general",
-        "potenciales_gauge",
-        "verificacion_contorno_interfaz", "campo_cercano_lejano_dipolo",
-        "calculadora_polsos_electromagnetics", "calculadora_medis_estratificats_slabs",
-        "calculadora_poynting_i_medis_general", "calculadora_sensors_triangulacio_multicami", "calculadora_camps_curvilinis_i_vectors",
-        "enlace_optico_modulado",
-        "calculadora_polaritzacio_i_cascada_retardadors", "corrent_desplacament_camp_induit_condensador", "equacions_maxwell_sistema_integral",
-        "ona_electromagnetica_plana_relacions", "profundidad_penetracion_em", "vector_poynting_i_intensitat", "pressio_radiacio_i_propulsio_fotonica",
-        "antena_dipol_radiacio_i_espectre", "operadors_diferencials_maxwell", "ona_pulsada_parametres_i_fwhm",
-        "ona_plana_direccio_arbitraria_i_retards", "lamina_corrent_emissio_ones_hertz", "transformacio_camps_coordenades_curvilinies",
-        "descomposicio_vectorial_i_projeccio", "conversio_temporal_fasorial_i_poynting", "espectre_freq_i_propagacio_medi",
-        "ona_plana_1d_harmonico_medi", "ona_plana_3d_complexa_transversalitat", "inversio_parametres_ona_plana_i_potencia",
-        "ona_plana_medi_permetivitat_i_potencia_ajustada", "ona_plana_triada_ortogonal_camp_i_propagacio", "flux_potencia_superficie_finita_apertura",
-        "reconstruccio_ona_restriccions_geometriches", "ona_plana_condicions_contorn_fase_i_polaritzacio", "condiciones_contorno_em_general", "calculadora_emissio_superficial_corrent",
-    )),
-    ("16 · Óptica Geométrica y Matricial ABCD", (
-        "calculadora_snell_reflexio_total", "calculadora_lents_primes_i_dioptres", "calculadora_optica_matricial_abcd",
-        "instrumentos_opticos_aumentos", "aberracion_esferica_lente",
-        "aberracion_cromatica_lente", "dispersion_vidrio_catalogo", "aberraciones_seidel_aplicacion", "seidel_desde_traza_paraxial", "seidel_desde_geometria", "seidel_con_stop_desplazado", "seidel_stop_desde_posicion", "trazado_optico_completo", "trazado_optico_conico", "sensibilidad_tolerancias_optica", "presupuesto_tolerancias_optica", "presupuesto_tolerancias_correlacionado", "epsilon_stop_trazado_exacto", "trazado_optico_asferico", "trazado_optico_skew_3d",
-    )),
-    ("17 · Óptica Ondulatoria y Polarización", (
-        "calculadora_interferencia_young_films", "calculadora_difraccio_fraunhofer_i_xarxes", "calculadora_polaritzacio_malus_brewster", "actividad_optica",
-        "difraccio_obertura_i_criteri_ona_plana",
-    )),
-    ("18 · Física Cuántica y Semiconductores", (
-        "calculadora_radiacio_cos_negre_planck", "calculadora_efecte_fotoelectric_compton", "calculadora_schrodinger_pou_i_tunel",
-        "calculadora_semiconductors_fermi_i_dopatge", "calculadora_fisica_nuclear_i_particules", "secciones_eficaces_reaccion",
-        "semiconductor_canonico", "banda_parabolica_dos",
-        "transporte_semiconductor_canonico", "union_pn_canonica", "heterounion_bandas",
-        "recombinacion_srh", "contacto_metal_semiconductor",
-        "superconductor_criticos",
-        "cristalografia_reticular", "difusion_arrhenius", "vacantes_concentracion",
-        "magnetizacion_langevin_brillouin", "viscoelasticidad_kelvin_voigt", "histeresis_play_preisach_elemental", "histeresis_preisach_campo_medio",
-        "fracciones_fase_palanca", "masas_efectivas_dos", "cuasi_fermi_no_equilibrio",
-        "niveles_atomicos_hidrogenoides", "colision_relativista_conservacion",
-        "niveles_moleculares_rotovibracionales", "niveles_moleculares_acoplados", "niveles_moleculares_anarmonicos", "niveles_moleculares_distorsion_centrifuga", "niveles_moleculares_orden_superior", "niveles_moleculares_tercer_orden", "niveles_moleculares_cuarto_orden", "niveles_moleculares_quinto_orden", "niveles_moleculares_dunham_completo", "niveles_moleculares_sexto_orden", "umbral_produccion_relativista",
-        "oscilador_cuantico_armonico", "operadores_escalera_armonico", "operadores_momento_angular", "rotor_rigido_energetico", "particula_caja_3d", "degeneracion_sistema_cuantico", "esperanzas_hidrogenoides", "pozo_finito_1d_enlazados", "oscilador_3d_isotropo", "acoplamiento_momento_angular", "colision_relativista_creacion",
-        "colision_relativista_multicuerpo", "colision_relativista_multicuerpo_laboratorio", "energia_enlace_desde_ame", "valor_q_ame", "secciones_eficaces_235u_evaluadas", "colision_relativista_dinamica", "colision_relativista_dinamica_inelastica", "decaimiento_cascada_tres_cuerpos", "sistema_dos_estados_cuantico", "sistema_tres_niveles_cuantico", "sistema_n_niveles_cuantico",
-    )),
-    ("19 · Problemas Canónicos de Exámenes UPC", (
-        "esferes_conductores_closca_connexio_terra", "densitat_volum_no_uniforme_esfera_cilindre", "distribucio_lineal_no_uniforme_arc_varetes",
-        "potencial_polinomic_i_flux_cub", "fil_indefinit_espira_rectangular_forca_i_fem", "solenoide_amb_espira_giratoria_acoblament",
-        "ona_electromagnetica_propagacio_arbitraria",
-    )),
-    ("20 · Incidencia, Contornos, Guías y Medios con Pérdidas", (
-        "calculadora_incidencia_oblicua_i_conductors", "calculadora_guia_ones_rectangular_i_slab", "calculadora_medis_amb_perdues_general",
-        "incidencia_normal_dielectric_reflexio_transmissio", "multiples_reflexions_slab_dielectric", "radar_pulsat_abast_atenuacio_i_ambiguitat",
-        "triangulacio_radar_directe_i_reflexio_terra", "escalfament_termic_pols_electromagnetic",
-        "fibra_optica_parametros",
-        "litografia_resolucion_dosis", "guia_canal_efectivo",
-        "fibra_dispersion_modal",
-    )),
-    ("21 · Metrología Experimental y Errores", (
-        "propagacion_errores", "estadistica_experimental",
-        "regresion_experimental", "calibracion_instrumento",
-        "integrador_edo_convergencia", "simulacion_calor_1d_explicita", "simulacion_calor_2d_explicita",
-    )),
-)
+from academic_core.domain.circuits.physics.bloques import BLOQUES_FISICA
+def _num(texto: str) -> float:
+    """Número de una celda editable: admite coma decimal y rechaza lo no finito."""
+    limpio = texto.strip()
+    if "." not in limpio:
+        limpio = limpio.replace(",", ".")
+    valor = float(limpio)
+    if not math.isfinite(valor):
+        raise ValueError(f"valor no finito: {texto!r}")
+    return valor
+
+
 def paso_html(paso) -> str:
     """Renderiza un paso analítico de la traza física en HTML accesible."""
     t = theme.current_tokens()
@@ -225,6 +80,10 @@ def paso_html(paso) -> str:
     return "".join(filas)
 #: texto del visor cuando aún no hay pasos
 SIN_PASOS_HTML = "<p>Selecciona una operación y calcula para ver el desarrollo paso a paso.</p>"
+def _es_de_comprobacion(paso: Any) -> bool:
+    return paso.rule == "fisica.guia.sustitucion" and paso.label.startswith("Comprobación: ")
+
+
 class VisorTrazaFisica(QWidget):
     """Panel de navegación secuencial e interactivo de pasos de resolución analítica.
     Fase 2 (tanda Física-A): el paso actual se muestra en ``LatexStepsView``. Con
@@ -232,10 +91,13 @@ class VisorTrazaFisica(QWidget):
     debajo, se mantienen los datos y resultados en texto (``con_datos``); sin marcar,
     o sin QtWebEngine, todo en texto. La vista web se crea con el primer paso.
     ``paso_html`` se conserva como función pública (HTML del paso sin fórmula).
+    Los cálculos que solo sirven para comprobar el resultado salen plegados; la casilla
+    «Ver comprobación» los muestra.
     """
     def __init__(self, parent=None):
         super().__init__(parent)
         self.pasos: list[Any] = []
+        self._todos: list[Any] = []
         self.lista = QListWidget()
         self.lista.setAccessibleName("Lista de pasos analíticos de física")
         self.detalle = LatexStepsView(perezosa=True, con_datos=True)
@@ -253,12 +115,17 @@ class VisorTrazaFisica(QWidget):
         self.btn_sig.setLayoutDirection(Qt.LayoutDirection.RightToLeft)  # el icono, detrás
         self.btn_reprod = button_icon(QPushButton("Reproducir"), "play")
         self.posicion = QLabel("Sin pasos")
+        self.comprobacion = QCheckBox("Ver &comprobación")
+        self.comprobacion.setAccessibleName("Mostrar los cálculos de la comprobación")
+        self.comprobacion.setVisible(False)
+        self.comprobacion.toggled.connect(lambda _si: self._rellenar(conservar=True))
         barra = QHBoxLayout()
         barra.addWidget(self.btn_ant)
         barra.addWidget(self.btn_sig)
         barra.addWidget(self.btn_reprod)
         barra.addWidget(self.posicion)
         barra.addStretch(1)
+        barra.addWidget(self.comprobacion)
         barra.addWidget(self.formulas)
         split = QSplitter(Qt.Orientation.Horizontal)
         split.addWidget(self.lista)
@@ -283,11 +150,23 @@ class VisorTrazaFisica(QWidget):
     def actualizar_traza(self, traza) -> None:
         self.timer.stop()
         self._boton_reproducir(False)
-        self.pasos = list(traza.steps) if traza else []
+        self._todos = list(traza.steps) if traza else []
+        plegables = sum(map(_es_de_comprobacion, self._todos))
+        self.comprobacion.setText(f"Ver &comprobación ({plegables})")
+        self.comprobacion.setVisible(plegables > 0)
+        self._rellenar()
+
+    def _rellenar(self, conservar: bool = False) -> None:
+        actual = None
+        if conservar and 0 <= self.lista.currentRow() < len(self.pasos):
+            actual = self.pasos[self.lista.currentRow()]
+        todo = self.comprobacion.isChecked()
+        self.pasos = [p for p in self._todos if todo or not _es_de_comprobacion(p)]
         self.lista.clear()
         for i, p in enumerate(self.pasos):
             self.lista.addItem(f"{i + 1}. {p.label}")
-        self.ir(0 if self.pasos else -1)
+        fila = next((i for i, p in enumerate(self.pasos) if p is actual), 0)
+        self.ir(fila if self.pasos else -1)
     def ir(self, i: int) -> None:
         if not self.pasos:
             self._mostrar(-1)
@@ -344,10 +223,10 @@ class LienzoDCL(QWidget):
         pintor = QPainter(self)
         ancho, alto = self.width(), self.height()
         cx, cy = ancho / 2.0, alto / 2.0
-        pintor.setPen(QPen(Qt.GlobalColor.gray))
+        pintor.setPen(QPen(QColor(theme.live.hairline)))
         pintor.drawLine(0, int(cy), ancho, int(cy))
         pintor.drawLine(int(cx), 0, int(cx), alto)
-        pintor.setPen(QPen(Qt.GlobalColor.black))
+        pintor.setPen(QPen(QColor(theme.live.ink)))
         pintor.drawRect(int(cx - 14), int(cy - 10), 28, 20)
         for tipo in self.elementos:
             if tipo == "apoyo_simple":
@@ -370,11 +249,11 @@ class LienzoDCL(QWidget):
                 pintor.drawLine(int(cx + 16), int(py), int(cx + 14), int(cy - 10))
                 pintor.drawText(int(cx + 20), int(py), "polea fija")
             elif tipo == "restriccion_lisa":
-                pluma = QPen(Qt.GlobalColor.black)
+                pluma = QPen(QColor(theme.live.ink))
                 pluma.setDashPattern([6.0, 4.0])
                 pintor.setPen(pluma)
                 pintor.drawLine(int(cx - 70), int(cy + 34), int(cx + 70), int(cy + 34))
-                pintor.setPen(QPen(Qt.GlobalColor.black))
+                pintor.setPen(QPen(QColor(theme.live.ink)))
                 pintor.drawText(int(cx + 74), int(cy + 38), "restricción lisa")
         mag_max = max((math.hypot(fx, fy) for _, fx, fy in self.fuerzas), default=0.0)
         if mag_max > 0:
@@ -384,8 +263,8 @@ class LienzoDCL(QWidget):
                 pintor.drawLine(int(cx), int(cy), int(ex), int(ey))
                 ang = math.atan2(cy - ey, ex - cx)
                 for des in (2.6, -2.6):
-                    hx = ex - 9 * math.cos(ang + des)
-                    hy = ey + 9 * math.sin(ang + des)
+                    hx = ex + 9 * math.cos(ang + des)  # las barbas, detrás de la punta
+                    hy = ey - 9 * math.sin(ang + des)
                     pintor.drawLine(int(ex), int(ey), int(hx), int(hy))
                 pintor.drawText(int(ex) + 4, int(ey) - 4, nombre)
         pintor.end()
@@ -411,8 +290,6 @@ class LienzoSeccionCapas(QWidget):
     librería: el nombre lo suministra el usuario.
     """
 
-    _PALETA = ("#8ecae6", "#ffb703", "#90be6d", "#f28482", "#bdb2ff", "#ffc8dd")
-
     def __init__(self, parent=None):
         super().__init__(parent)
         self.capas: list[tuple[str, float]] = []
@@ -437,13 +314,12 @@ class LienzoSeccionCapas(QWidget):
             pintor.drawText(10, 24, "sin capas: añade la primera capa")
             pintor.end()
             return
-        from PySide6.QtGui import QColor as _QC
         y = 8.0
         disponible = alto - 16.0
         for i, (nombre, espesor) in enumerate(self.capas):
             h_i = disponible * espesor / total
-            pintor.setBrush(_QC(self._PALETA[i % len(self._PALETA)]))
-            pintor.setPen(QPen(Qt.GlobalColor.black))
+            pintor.setBrush(QColor(getattr(theme.live, f"series{i}")))
+            pintor.setPen(QPen(QColor(theme.live.ink)))
             pintor.drawRect(16, int(y), ancho - 32, max(2, int(h_i)))
             pintor.drawText(22, int(y + min(h_i, 18.0)), f"{nombre} ({espesor:g})")
             y += h_i
@@ -500,7 +376,7 @@ class LienzoNivelesEnergia(QWidget):
         emax += margen
         def y_de(e: float) -> float:
             return alto - 24 - (e - emin) / (emax - emin) * (alto - 48)
-        pintor.setPen(QPen(Qt.GlobalColor.black))
+        pintor.setPen(QPen(QColor(theme.live.ink)))
         for i, e in enumerate(self.niveles):
             yy = y_de(e)
             pintor.drawLine(90, int(yy), ancho - 16, int(yy))
@@ -585,7 +461,6 @@ class LienzoRedCristalina(QWidget):
         self.update()
 
     def paintEvent(self, _event) -> None:  # noqa: N802 - Qt override
-        from PySide6.QtGui import QColor as _QC
         pintor = QPainter(self)
         ancho, alto = self.width(), self.height()
         rango = max([max(p) for p in self.atomos] + [1.0])
@@ -595,15 +470,15 @@ class LienzoRedCristalina(QWidget):
         def proy(p):
             return (OX + (p[0] + 0.45 * p[2]) * escala / divisor,
                     OY + (-p[1] + 0.45 * p[2]) * escala / divisor)
-        pintor.setPen(QPen(Qt.GlobalColor.black))
+        pintor.setPen(QPen(QColor(theme.live.ink)))
         pintor.drawText(8, 20, f"Red {self.estructura}: {len(self.atomos)} átomos en la celda")
-        pintor.setPen(QPen(Qt.GlobalColor.gray))
+        pintor.setPen(QPen(QColor(theme.live.hairline)))
         for i, j in self.enlaces:
             x1, y1 = proy(self.atomos[i])
             x2, y2 = proy(self.atomos[j])
             pintor.drawLine(int(x1), int(y1), int(x2), int(y2))
         orden = sorted(range(len(self.atomos)), key=lambda i: self.atomos[i][2])
-        pintor.setBrush(_QC("#4a7fb5"))
+        pintor.setBrush(QColor(theme.live.accent))
         for i in orden:
             x, y = proy(self.atomos[i])
             pintor.drawEllipse(int(x) - 7, int(y) - 7, 14, 14)
@@ -648,6 +523,17 @@ class LienzoRayosOptica(QWidget):
         return {"distancia_imagen_m": s_imagen, "aumento": aumento,
                 "altura_imagen_m": aumento * self.altura_objeto_m}
 
+    def _rayos(self) -> list[list[tuple[float, float]]]:
+        """Rayos principales como poligonales (x, y): central, paralelo y focal."""
+        img = self.imagen()
+        s, f, h = self.distancia_objeto_m, self.focal_m, self.altura_objeto_m
+        if img is None:
+            return [[(-s, h), (abs(f) * 1.6, -h * abs(f) * 1.6 / s)], [(-s, h), (0.0, h)]]
+        punta = (img["distancia_imagen_m"], img["altura_imagen_m"])
+        return [[(-s, h), (0.0, 0.0), punta],
+                [(-s, h), (0.0, h), punta],
+                [(-s, h), (0.0, punta[1]), punta]]
+
     def paintEvent(self, _event) -> None:  # noqa: N802 - Qt override
         pintor = QPainter(self)
         ancho, alto = self.width(), self.height()
@@ -664,10 +550,10 @@ class LienzoRayosOptica(QWidget):
             return x0 + x * escala
         def PY(y: float) -> float:
             return eje_y - y * escala
-        pintor.setPen(QPen(Qt.GlobalColor.gray))
+        pintor.setPen(QPen(QColor(theme.live.hairline)))
         pintor.drawLine(8, int(eje_y), ancho - 8, int(eje_y))
         # Lente en x=0: convergente (flechas) o divergente (barras)
-        pintor.setPen(QPen(Qt.GlobalColor.black))
+        pintor.setPen(QPen(QColor(theme.live.ink)))
         pintor.drawLine(int(PX(0.0)), int(eje_y - 70), int(PX(0.0)), int(eje_y + 70))
         if f > 0:
             for sgn in (1, -1):
@@ -682,15 +568,12 @@ class LienzoRayosOptica(QWidget):
         # Objeto
         pintor.drawLine(int(PX(-s)), int(PY(0.0)), int(PX(-s)), int(PY(h_obj)))
         pintor.drawText(int(PX(-s)) - 14, int(PY(h_obj)) - 4, "objeto")
-        # Rayo central (pasa por el centro sin desviarse)
-        pintor.drawLine(int(PX(-s)), int(PY(h_obj)), int(PX(abs(f) * 1.6)), int(PY(-h_obj * abs(f) * 1.6 / s)))
-        # Rayo paralelo -> foco opuesto (o virtual si divergente)
-        pintor.drawLine(int(PX(-s)), int(PY(h_obj)), int(PX(0.0)), int(PY(h_obj)))
+        for rayo in self._rayos():
+            for (xa, ya), (xb, yb) in zip(rayo, rayo[1:]):
+                pintor.drawLine(int(PX(xa)), int(PY(ya)), int(PX(xb)), int(PY(yb)))
         if img is not None:
             h_img = img["altura_imagen_m"]
             s_img = img["distancia_imagen_m"]
-            pintor.drawLine(int(PX(0.0)), int(PY(h_obj)), int(PX(s_img)), int(PY(h_img)))
-            pintor.drawLine(int(PX(-s)), int(PY(h_obj)), int(PX(s_img)), int(PY(h_img)))
             pintor.drawLine(int(PX(s_img)), int(PY(0.0)), int(PX(s_img)), int(PY(h_img)))
             pintor.drawText(int(PX(s_img)) - 10, int(PY(h_img)) - 4, "imagen")
         pintor.end()
@@ -798,7 +681,7 @@ class LienzoCircuitoSimple(QWidget):
     def paintEvent(self, _event) -> None:  # noqa: N802 - Qt override
         pintor = QPainter(self)
         ancho, alto = self.width(), self.height()
-        pintor.setPen(QPen(Qt.GlobalColor.black))
+        pintor.setPen(QPen(QColor(theme.live.ink)))
         pintor.drawRect(44, 44, ancho - 88, alto - 88)
         if not self.componentes:
             pintor.drawText(54, 64, "sin componentes: añade el primero")
@@ -871,7 +754,7 @@ class LienzoExperimento(QWidget):
         pintor = QPainter(self)
         ancho, alto = self.width(), self.height()
         banco_y = int(alto * 0.68)
-        pintor.setPen(QPen(Qt.GlobalColor.black))
+        pintor.setPen(QPen(QColor(theme.live.ink)))
         pintor.drawLine(16, banco_y, ancho - 16, banco_y)
         for x_band in range(24, ancho - 16, 28):
             pintor.drawLine(x_band, banco_y, x_band - 8, banco_y + 10)
@@ -958,6 +841,16 @@ class LienzoCicloPV(QWidget):
             return "adiabatica"
         return "proceso"
 
+    def _trayectoria(self, a, b) -> list[tuple[float, float]]:
+        """Puntos (V, p) del proceso: curva p·V^k en isotermas y adiabáticas, recta en el resto."""
+        _ea, pa, va = a
+        _eb, pb, vb = b
+        k = {"isoterma": 1.0, "adiabatica": self.gamma}.get(self.clasificar_proceso(a, b))
+        if k is None:
+            return [(va, pa), (vb, pb)]
+        volumenes = [va + (vb - va) * i / 40 for i in range(41)]
+        return [(v, pa * (va / v) ** k) for v in volumenes]
+
     def procesos(self) -> list[str]:
         pares = list(zip(self.estados, self.estados[1:]))
         if self.cerrar_ciclo and len(self.estados) > 2:
@@ -980,15 +873,17 @@ class LienzoCicloPV(QWidget):
             return x0 + v / v_max * span_x
         def PY(p: float) -> float:
             return y0 - p / p_max * span_y
-        pintor.setPen(QPen(Qt.GlobalColor.gray))
+        pintor.setPen(QPen(QColor(theme.live.hairline)))
         pintor.drawLine(int(x0), int(y0), int(x0 + span_x), int(y0))
         pintor.drawLine(int(x0), int(y0), int(x0), int(y0 - span_y))
-        pintor.setPen(QPen(Qt.GlobalColor.black))
+        pintor.setPen(QPen(QColor(theme.live.ink)))
         pares = list(zip(self.estados, self.estados[1:]))
         if self.cerrar_ciclo and len(self.estados) > 2:
             pares.append((self.estados[-1], self.estados[0]))
         for (ea, pa, va), (eb, pb, vb) in pares:
-            pintor.drawLine(int(PX(va)), int(PY(pa)), int(PX(vb)), int(PY(pb)))
+            puntos = self._trayectoria((ea, pa, va), (eb, pb, vb))
+            for (v1, p1), (v2, p2) in zip(puntos, puntos[1:]):
+                pintor.drawLine(int(PX(v1)), int(PY(p1)), int(PX(v2)), int(PY(p2)))
             tipo = self.clasificar_proceso((ea, pa, va), (eb, pb, vb))
             pintor.drawText(int((PX(va) + PX(vb)) / 2) - 14, int((PY(pa) + PY(pb)) / 2) - 4, tipo)
         for etiqueta, presion, volumen in self.estados:
@@ -1073,7 +968,7 @@ class LienzoEsquemasEM(QWidget):
     def paintEvent(self, _event) -> None:  # noqa: N802 - Qt override
         pintor = QPainter(self)
         ancho, alto = self.width(), self.height()
-        pintor.setPen(QPen(Qt.GlobalColor.black))
+        pintor.setPen(QPen(QColor(theme.live.ink)))
         titulos = {"condensador": "Condensador plano con dielectrico",
                    "conductor": "Conductor recto con corriente",
                    "espira": "Espira circular con corriente",
@@ -1087,12 +982,12 @@ class LienzoEsquemasEM(QWidget):
             for x, signo in ((cx - 70.0, "+"), (cx + 70.0, "-")):
                 pintor.drawRect(int(x) - 5, int(cy - 70), 10, 140)
                 pintor.drawText(int(x) - 4, int(cy - 80), signo)
-            pintor.setPen(QPen(Qt.GlobalColor.gray))
+            pintor.setPen(QPen(QColor(theme.live.hairline)))
             hx = int(cx - 56)
             while hx < int(cx + 58):
                 pintor.drawLine(hx, int(cy - 56), hx, int(cy + 56))
                 hx += 18
-            pintor.setPen(QPen(Qt.GlobalColor.black))
+            pintor.setPen(QPen(QColor(theme.live.ink)))
             for yy in (cy - 45.0, cy, cy + 45.0):
                 self._flecha(pintor, cx - 56, yy, cx + 56, yy)
             pintor.drawText(int(cx - 120), int(cy + 92),
@@ -1101,10 +996,15 @@ class LienzoEsquemasEM(QWidget):
             pintor.drawLine(int(cx), 48, int(cx), int(alto - 24))
             self._flecha(pintor, cx, alto - 64.0, cx, 64.0)
             pintor.drawText(int(cx) + 8, int(alto - 70), f"I = {p['corriente_A']:g} A")
+            # El hilo está en el plano del dibujo: B lo atraviesa (⊗ entra, ⊙ sale).
             for r in (34.0, 58.0, 82.0):
-                pintor.drawEllipse(int(cx - r), int(cy - r), int(2 * r), int(2 * r))
-                self._flecha(pintor, cx + r, cy + 9, cx + r, cy - 9)
-            pintor.drawEllipse(int(cx + 82) - 3, int(cy) - 3, 6, 6)
+                for x, entra in ((cx + r, True), (cx - r, False)):
+                    pintor.drawEllipse(int(x) - 7, int(cy) - 7, 14, 14)
+                    if entra:
+                        pintor.drawLine(int(x) - 5, int(cy) - 5, int(x) + 5, int(cy) + 5)
+                        pintor.drawLine(int(x) - 5, int(cy) + 5, int(x) + 5, int(cy) - 5)
+                    else:
+                        pintor.drawEllipse(int(x) - 2, int(cy) - 2, 4, 4)
             pintor.drawText(int(cx + 94), int(cy) - 6, f"r = {p['distancia_m'] * 1000:g} mm")
         elif self.tipo == "espira":
             r_px = min(ancho, alto) * 0.26
@@ -1207,7 +1107,7 @@ class LienzoVolumenControl(QWidget):
     def paintEvent(self, _event) -> None:  # noqa: N802 - Qt override
         pintor = QPainter(self)
         ancho, alto = self.width(), self.height()
-        pintor.setPen(QPen(Qt.GlobalColor.black))
+        pintor.setPen(QPen(QColor(theme.live.ink)))
         pintor.drawText(8, 18, "Volumen de control y balance (Q > 0 entra; W > 0 sale)")
         balance = self.magnitudes()["balance_dEdt_W"]
         pintor.drawText(8, 36, f"dE/dt = entradas - salidas + Q - W = {balance:.6g} W"
@@ -1317,7 +1217,7 @@ class LienzoInstrumentos(QWidget):
     def paintEvent(self, _event) -> None:  # noqa: N802 - Qt override
         pintor = QPainter(self)
         ancho, alto = self.width(), self.height()
-        pintor.setPen(QPen(Qt.GlobalColor.black))
+        pintor.setPen(QPen(QColor(theme.live.ink)))
         titulos = {"multimetro": f"Multimetro (modo {self.modo})",
                    "osciloscopio": "Osciloscopio (senoide; 2 periodos en pantalla, escala declarada)",
                    "termopar": "Termopar (sensor de temperatura)"}
@@ -1358,12 +1258,12 @@ class LienzoInstrumentos(QWidget):
             bw, bh = ancho * 0.74, alto * 0.66
             pintor.drawRect(int(bx), int(by), int(bw), int(bh))
             sx, sy, sw, sh = bx + 18, by + 16, bw * 0.62, bh - 32
-            pintor.setPen(QPen(Qt.GlobalColor.gray))
+            pintor.setPen(QPen(QColor(theme.live.hairline)))
             for i in range(11):
                 pintor.drawLine(int(sx + sw * i / 10.0), int(sy), int(sx + sw * i / 10.0), int(sy + sh))
             for i in range(9):
                 pintor.drawLine(int(sx), int(sy + sh * i / 8.0), int(sx + sw), int(sy + sh * i / 8.0))
-            pintor.setPen(QPen(Qt.GlobalColor.black))
+            pintor.setPen(QPen(QColor(theme.live.ink)))
             pintor.drawRect(int(sx), int(sy), int(sw), int(sh))
             escala = (sh / 2.0 - 8.0) / (p["amplitud_V"] + abs(p["offset_V"]) + 1e-30)
             n_puntos = 90
@@ -1472,14 +1372,15 @@ class PhysicsLabPanel(QWidget):
         self.bloque_combo.setAccessibleName("Dominio o bloque temático de física")
         for b_name, _ in BLOQUES_FISICA:
             self.bloque_combo.addItem(b_name)
-        self.op_combo = QComboBox()
+        self.op_combo = ComboOperacion()
         self.op_combo.setAccessibleName("Operación física")
-        self.buscador = QCompleter(list(calculadoras.OPERACIONES.keys()))
-        self.buscador.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
-        self.buscador.setFilterMode(Qt.MatchFlag.MatchContains)
-        self.op_combo.setCompleter(self.buscador)
+        self.buscador = Buscador()
+        self.buscador.elegida.connect(self._elegir_operacion)
+        self.shortcut_buscar = QShortcut(QKeySequence("Ctrl+F"), self)
+        self.shortcut_buscar.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        self.shortcut_buscar.activated.connect(self.buscador.setFocus)
         self.btn_cargar_muestra = QPushButton("Cargar muestra")
-        self.btn_cargar_muestra.setToolTip("Carga la muestra canónica y certificada de esta operación física")
+        self.btn_cargar_muestra.setToolTip("Carga la muestra canónica de esta operación física")
         # Sin emoji y con el atajo en el tooltip (spec §8.1, D17).
         self.btn_calcular = QPushButton("Calcular")
         self.btn_calcular.setProperty("class", "primary")
@@ -1490,6 +1391,7 @@ class PhysicsLabPanel(QWidget):
         # -- Panel «Configuración»: Dominio y Operación apilados, etiqueta encima (spec §8.1, D15, D8) --
         from academic_core.ui.workspace import PageHeader, Panel, Tabs
         configuracion = Panel("Configuración")
+        configuracion.add(self.buscador)
         for texto, combo in (("Dominio", self.bloque_combo), ("Operación", self.op_combo)):
             etiqueta = QLabel(texto)
             etiqueta.setProperty("role", "key")
@@ -1499,7 +1401,17 @@ class PhysicsLabPanel(QWidget):
             # El ancho lo pone el panel, no el texto más largo de la lista.
             combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
             combo.setMinimumContentsLength(12)
-        # -- Panel «Parámetros de entrada (JSON)» --
+        self.etiqueta_variante = QLabel("Forma de dar los datos")
+        self.etiqueta_variante.setProperty("role", "key")
+        self.variante_combo = QComboBox()
+        self.variante_combo.setAccessibleName("Forma de dar los datos")
+        self.variante_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.variante_combo.setMinimumContentsLength(12)
+        self.etiqueta_variante.setBuddy(self.variante_combo)
+        self.variante_combo.activated.connect(self._al_cambiar_variante)
+        configuracion.add(self.etiqueta_variante)
+        configuracion.add(self.variante_combo)
+        # -- Panel «Datos»: formulario o JSON --
         self.editor_entrada = QPlainTextEdit()
         self.editor_entrada.setAccessibleName("Parámetros de entrada de la operación física en formato JSON")
         self.editor_entrada.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
@@ -1511,11 +1423,30 @@ class PhysicsLabPanel(QWidget):
         self.btn_sugerir_enunciado.setToolTip(
             "Propone la operación y pre-rellena el JSON desde el texto del enunciado"
         )
-        panel_enunciado = Panel("Enunciado (texto)")
+        panel_enunciado = Panel("Enunciado (texto)", collapsible=True)
         panel_enunciado.add(self.editor_enunciado)
         panel_enunciado.add(self.btn_sugerir_enunciado)
-        grupo_entrada = Panel("Parámetros de entrada (JSON)")
-        grupo_entrada.add(self.editor_entrada, 1)
+        panel_enunciado.set_collapsed(True, persist=False)
+        self.editor_enunciado.setPlaceholderText("Pega aquí el enunciado del ejercicio…")
+        # Recálculo tras editar un dato o elegir operación, agrupando cambios seguidos.
+        self._timer_calculo = QTimer(self)
+        self._timer_calculo.setSingleShot(True)
+        self._timer_calculo.setInterval(150)
+        self._timer_calculo.timeout.connect(self.ejecutar_calculo)
+        self.formulario = FormularioEntrada(self.editor_entrada)
+        self.formulario.editado.connect(self._timer_calculo.start)
+        self.formulario.calcular.connect(self.ejecutar_calculo)
+        self.pila_entrada = QStackedWidget()
+        self.pila_entrada.addWidget(self.formulario)
+        self.pila_entrada.addWidget(self.editor_entrada)
+        self.btn_json = QPushButton("JSON")
+        self.btn_json.setCheckable(True)
+        self.btn_json.setProperty("class", "subtle")
+        self.btn_json.setToolTip("Editar los datos como JSON")
+        self.btn_json.toggled.connect(lambda si: self.pila_entrada.setCurrentIndex(int(si)))
+        grupo_entrada = Panel("Datos")
+        grupo_entrada.actions.addWidget(self.btn_json)
+        grupo_entrada.add(self.pila_entrada, 1)
         # -- Panel «Resultados»: pestañas de resultados y traza (spec §7.3) --
         self.pestañas_resultados = Tabs()
         # Pestaña 1: Resumen y Magnitudes
@@ -1526,8 +1457,8 @@ class PhysicsLabPanel(QWidget):
         # Pestaña 3: Informe Técnico Completo
         self.texto_informe = QTextBrowser()
         self.texto_informe.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
-        self.pestañas_resultados.addTab(self.texto_resumen, "Magnitudes y Resultados")
-        self.pestañas_resultados.addTab(self.visor_traza, "Desarrollo Paso a Paso")
+        self.pestañas_resultados.addTab(self.texto_resumen, "Resultados")
+        self.pestañas_resultados.addTab(self.visor_traza, "Paso a paso")
         self.grafica = PlotView("Gráfica")
         self.lbl_grafica_desc = QLabel("este resultado no tiene gráfica")
         widget_grafica = QWidget()
@@ -1545,7 +1476,8 @@ class PhysicsLabPanel(QWidget):
         self._timer_anim.setInterval(60)
         self._timer_anim.timeout.connect(self._avanzar_animacion)
         fila_anim = QHBoxLayout()
-        self.btn_reproducir = QPushButton("▶ Reproducir")
+        from academic_core.ui.workspace import button_icon
+        self.btn_reproducir = button_icon(QPushButton("Reproducir"), "play")
         self.btn_reproducir.setToolTip("Reproduce/pausa la animación temporal de la gráfica")
         self.btn_reproducir.clicked.connect(self._alternar_reproduccion)
         self.btn_paso_anim = QPushButton("Paso →")
@@ -1571,8 +1503,10 @@ class PhysicsLabPanel(QWidget):
             fila_exp.addWidget(_btn)
         fila_exp.addStretch(1)
         lay_grafica.addLayout(fila_exp)
-        self.pestañas_resultados.addTab(self.texto_informe, "Informe Textual")
+        self.pestañas_resultados.addTab(self.texto_informe, "Informe")
         self.pestañas_resultados.addTab(widget_grafica, "Gráfica")
+        self.panel_esquema = PanelEsquema()
+        self.pestañas_resultados.addTab(self.panel_esquema, "Esquema")
         # DCL editable (PHY-VIS-002): tabla de fuerzas + lienzo vectorial.
         widget_dcl = QWidget()
         lay_dcl = QVBoxLayout(widget_dcl)
@@ -1613,7 +1547,7 @@ class PhysicsLabPanel(QWidget):
         lay_dcl.addWidget(self.lista_elementos)
         lay_dcl.addWidget(self.lienzo_dcl, 1)
         lay_dcl.addWidget(self.lbl_resultante_dcl)
-        self.pestañas_resultados.addTab(widget_dcl, "DCL (editable)")
+        self.pestañas_resultados.addTab(widget_dcl, "Cuerpo libre")
         # Campo 3D (PHY-VIS-003): reutiliza PlotView3D con líneas radiales.
         widget_campo = QWidget()
         lay_campo = QVBoxLayout(widget_campo)
@@ -2105,6 +2039,13 @@ class PhysicsLabPanel(QWidget):
         lay_inst.addWidget(self.lienzo_instrumentos, 1)
         lay_inst.addWidget(self.lbl_instrumento)
         self.pestañas_resultados.addTab(widget_inst, "Instrumentos")
+        # Catálogo de fórmulas filtrable; «Abrir operación» la selecciona arriba.
+        self.panel_formulas = PanelFormulas()
+        self.panel_formulas.abrir.connect(self.abrir_operacion)
+        self.pestañas_resultados.addTab(self.panel_formulas, "Fórmulas")
+        self.panel_corrector = PanelCorrector(
+            lambda: (self.op_combo.currentText(), self.editor_entrada.toPlainText()))
+        self.pestañas_resultados.addTab(self.panel_corrector, "Corregir")
         self._actualizar_instrumento()
         self.lienzo_experimento.anadir_elemento("fuente", "Láser")
         self.lienzo_experimento.anadir_elemento("muestra", "Muestra")
@@ -2138,6 +2079,7 @@ class PhysicsLabPanel(QWidget):
         theme.apply_status_style(self.lbl_sello, "IDLE")
         panel_derecho = Panel("Resultados")
         panel_derecho.add(self.pestañas_resultados, 1)
+        self._agrupar_herramientas()
         izquierda = QWidget()
         lay_izq = QVBoxLayout(izquierda)
         lay_izq.setContentsMargins(0, 0, 0, 0)
@@ -2149,7 +2091,9 @@ class PhysicsLabPanel(QWidget):
         splitter = QSplitter(Qt.Orientation.Horizontal)
         splitter.addWidget(izquierda)
         splitter.addWidget(panel_derecho)
-        splitter.setSizes([380, 520])
+        splitter.setSizes([400, 1040])
+        splitter.setStretchFactor(1, 1)
+        splitter.setChildrenCollapsible(False)
         self.page_header = hdr = PageHeader()  # spec §8.1
         hdr.set_primary(self.btn_calcular)
         hdr.add_secondary(self.btn_cargar_muestra)
@@ -2167,6 +2111,39 @@ class PhysicsLabPanel(QWidget):
         self.btn_sugerir_enunciado.clicked.connect(self._sugerir_desde_enunciado)
         self.btn_calcular.clicked.connect(self.ejecutar_calculo)
         self._al_cambiar_bloque(0)
+        # Solo las acciones del usuario recalculan (``activated`` no salta por código).
+        self.bloque_combo.activated.connect(lambda _i: self._timer_calculo.start())
+        self.op_combo.activated.connect(lambda _i: self._timer_calculo.start())
+
+    #: pestañas siempre visibles; el resto son herramientas, en el menú de la esquina
+    PESTANAS_FIJAS = ("Resultados", "Paso a paso", "Gráfica", "Esquema", "Informe", "Fórmulas", "Corregir")
+
+    def _agrupar_herramientas(self) -> None:
+        tabs = self.pestañas_resultados
+        menu = QMenu(self)
+        self._herramientas = [i for i in range(tabs.count()) if tabs.tabText(i) not in self.PESTANAS_FIJAS]
+        for i in self._herramientas:
+            tabs.setTabVisible(i, False)
+            menu.addAction(tabs.tabText(i), lambda i=i: self.abrir_herramienta(i))
+        self.btn_herramientas = QPushButton("Herramientas")
+        self.btn_herramientas.setProperty("class", "subtle")
+        self.btn_herramientas.setAccessibleName("Abrir una herramienta interactiva")
+        self.btn_herramientas.setMenu(menu)
+        tabs.setCornerWidget(self.btn_herramientas, Qt.Corner.TopRightCorner)
+        tabs.currentChanged.connect(self._ocultar_herramientas)
+
+    def abrir_herramienta(self, indice: int) -> None:
+        self.pestañas_resultados.setTabVisible(indice, True)
+        self.pestañas_resultados.setCurrentIndex(indice)
+
+    def _ocultar_herramientas(self, actual: int) -> None:
+        for i in self._herramientas:
+            self.pestañas_resultados.setTabVisible(i, i == actual)
+
+    def _elegir_operacion(self, operacion: str) -> None:
+        self.abrir_operacion(operacion)
+        self._timer_calculo.start()
+
     def _al_cambiar_bloque(self, index: int) -> None:
         if 0 <= index < len(BLOQUES_FISICA):
             _, ops = BLOQUES_FISICA[index]
@@ -2175,10 +2152,19 @@ class PhysicsLabPanel(QWidget):
             self.op_combo.addItems(list(ops))
             self.op_combo.blockSignals(False)
             self.cargar_muestra_actual()
+    def abrir_operacion(self, operacion: str) -> None:
+        """Selecciona el dominio y la operación (y carga su muestra)."""
+        for i, (_, ops) in enumerate(BLOQUES_FISICA):
+            if operacion in ops:
+                self.bloque_combo.setCurrentIndex(i)
+                self.op_combo.setCurrentIndex(self.op_combo.findText(operacion))
+                return
+
     def _al_cambiar_op(self) -> None:
         self.cargar_muestra_actual()
     def _sugerir_desde_enunciado(self) -> None:
         borrador = enunciado.proponer_borrador(self.editor_enunciado.toPlainText())
+        self.lbl_sello.setToolTip("")  # el de un cálculo anterior ya no vale
         if borrador.operacion is None:
             self.lbl_sello.setText("Sin sugerencia: describe el fenómeno del ejercicio")
             theme.apply_status_style(self.lbl_sello, "IDLE")
@@ -2195,7 +2181,7 @@ class PhysicsLabPanel(QWidget):
         entrada.update(borrador.entrada_extraida)
         self.editor_entrada.setPlainText(json.dumps(entrada, indent=2, ensure_ascii=False))
         if borrador.faltantes:
-            detalle = "faltan: " + ", ".join(borrador.faltantes)
+            detalle = "faltan (quedan los de la muestra): " + ", ".join(borrador.faltantes)
         else:
             detalle = "datos completos en el borrador"
         if borrador.apartados:
@@ -2208,8 +2194,19 @@ class PhysicsLabPanel(QWidget):
     def cargar_muestra_actual(self) -> None:
         op = self.op_combo.currentText().strip()
         muestra = muestras.MUESTRAS.get(op, {})
+        variantes = muestras.VARIANTES[op] if op in muestras.VARIANTES else ()
+        self.variante_combo.clear()
+        self.variante_combo.addItems(["Ejemplo general", *(nombre for nombre, _ in variantes)])
+        self.etiqueta_variante.setVisible(bool(variantes))
+        self.variante_combo.setVisible(bool(variantes))
         self.editor_entrada.setPlainText(json.dumps(muestra, indent=2, ensure_ascii=False))
+    def _al_cambiar_variante(self, indice: int) -> None:
+        op = self.op_combo.currentText().strip()
+        datos = muestras.VARIANTES[op][indice - 1][1] if indice > 0 else muestras.MUESTRAS[op]
+        self.editor_entrada.setPlainText(json.dumps(datos, indent=2, ensure_ascii=False))
+        self.ejecutar_calculo()
     def ejecutar_calculo(self) -> None:
+        self._timer_calculo.stop()
         op = self.op_combo.currentText().strip()
         if not op:
             return
@@ -2219,6 +2216,7 @@ class PhysicsLabPanel(QWidget):
         except Exception as exc:
             self.lbl_sello.setText(f"Error de formato JSON: {exc}")
             theme.apply_status_style(self.lbl_sello, "ERROR")
+            self.lbl_sello.setToolTip(f"Error de formato JSON: {exc}")
             return
         try:
             res = calculadoras.calcular({"operacion": op, "entrada": entrada})
@@ -2227,56 +2225,41 @@ class PhysicsLabPanel(QWidget):
         except Exception as exc:
             self.lbl_sello.setText(f"Error de cálculo: {exc}")
             theme.apply_status_style(self.lbl_sello, "ERROR")
+            self.lbl_sello.setToolTip(f"Error de cálculo: {exc}")
             self.texto_resumen.setPlainText(f"Excepción ocurrida durante el cálculo:\n{exc}")
             self.grafica.set_series([])
             self._series_completas = []
             self._fotogramas = ()
             self._grafica_actual = None
+            self.panel_esquema.mostrar(None)
             self.grafica_banda.set_series([])
             self.grafica_residuos.set_series([])
             self.lbl_incert_desc.setText(
                 "este resultado no incluye visualización de incertidumbre/residuos")
             self._timer_anim.stop()
             self.lbl_lectura.setText("sin gráfica temporal")
-            self.btn_reproducir.setText("▶ Reproducir")
+            self._rotular_reproducir(False)
             self.lbl_grafica_desc.setText("este resultado no tiene gráfica")
     def _mostrar_resultado(self, res: ResultadoFisica) -> None:
         # 1. Actualizar sello de verificación
         if res.sello.verdict == VERIFIED:
-            self.lbl_sello.setText(f"✔ VERIFICADO · {res.sello.method}: {res.sello.detail}")
-            theme.apply_status_style(self.lbl_sello, "SUCCESS")
+            texto, estado = "✔ Verificado", "SUCCESS"
         elif res.sello.verdict == DISCREPANT:
-            self.lbl_sello.setText(f"✖ DISCREPANTE · {res.sello.method}: {res.sello.detail}")
-            theme.apply_status_style(self.lbl_sello, "ERROR")
+            texto, estado = "✖ Discrepante", "ERROR"
         else:
-            self.lbl_sello.setText(f"ℹ {res.sello.method}: {res.sello.detail}")
-            theme.apply_status_style(self.lbl_sello, "WARNING")
-        # 2. Renderizar tabla de magnitudes e hipótesis
-        t = theme.current_tokens()
-        filas_html = [
-            f"<h3>Resultados Físicos Calculados: <code>{html.escape(res.operacion)}</code></h3>",
-            f"<table border='1' cellpadding='6' cellspacing='0' style='border-collapse:collapse; width:100%; border:1px solid {t.hairline};'>",
-            f"<tr style='background:{t.field};'><th>Magnitud</th><th>Valor</th><th>Unidades</th></tr>"]
-        for k, v in res.valores.items():
-            u = res.unidades.get(k, "—")
-            v_str = f"{v:.6g}" if isinstance(v, float) else str(v)
-            filas_html.append(f"<tr><td><b>{html.escape(k)}</b></td><td><code>{html.escape(v_str)}</code></td><td>{html.escape(u)}</td></tr>")
-        filas_html.append("</table>")
-        if res.hipotesis:
-            filas_html.append("<h4>Hipótesis Físicas Contrastadas</h4><ul>")
-            for h, estado in res.hipotesis:
-                filas_html.append(f"<li><b>{html.escape(h)}</b>: <i>{html.escape(estado)}</i></li>")
-            filas_html.append("</ul>")
-        if res.avisos:
-            filas_html.append(f"<h4>Avisos Físicos</h4><ul style='color:{t.error_ink};'>")
-            for a in res.avisos:
-                filas_html.append(f"<li>⚠ {html.escape(a)}</li>")
-            filas_html.append("</ul>")
-        self.texto_resumen.setHtml("".join(filas_html))
+            texto, estado = "Solo numérico", "IDLE"
+        # La píldora dice el veredicto; el método y el detalle, al pasar el ratón.
+        self.lbl_sello.setText(texto)
+        theme.apply_status_style(self.lbl_sello, estado)
+        self.lbl_sello.setMaximumWidth(16777215)
+        self.lbl_sello.setToolTip(f"{res.sello.method}: {res.sello.detail}")
+        # 2. Tabla de magnitudes e hipótesis
+        self.texto_resumen.setHtml(html_resultados(res, theme.current_tokens()))
         # 3. Actualizar traza paso a paso
-        self.visor_traza.actualizar_traza(res.traza)
+        self.visor_traza.actualizar_traza(res.desarrollo())
         # 4. Actualizar informe textual plano
         self.texto_informe.setPlainText(res.como_texto())
+        self.panel_esquema.mostrar(res)
         series_graf = [(s.name, list(s.xs), list(s.ys)) for s in (res.grafica.series if res.grafica else ())]
         self.grafica.set_series(series_graf)
         # Animación/paneles coordinados: fotogramas por prefijo de la 1ª serie.
@@ -2318,7 +2301,7 @@ class PhysicsLabPanel(QWidget):
             for col in (1, 2):
                 item = self.tabla_dcl.item(fila, col)
                 try:
-                    valores.append(float(item.text()) if item else 0.0)
+                    valores.append(_num(item.text()) if item else 0.0)
                 except ValueError:
                     valores.append(0.0)
             fuerzas.append((nombre or f"F{fila + 1}", valores[0], valores[1]))
@@ -2334,10 +2317,28 @@ class PhysicsLabPanel(QWidget):
         escala_ref = max([1.0] + [math.hypot(fx, fy) for _, fx, fy in fuerzas])
         equilibrado = abs(fx_total) <= 1e-9 * escala_ref and abs(fy_total) <= 1e-9 * escala_ref
         estado = "en equilibrio (ΣF ≈ 0)" if equilibrado else "no equilibrado"
+        malas = self._filas_no_numericas(self.tabla_dcl, (1, 2))
+        if malas:
+            estado = f"filas {malas} con valores no numéricos (tomados como 0)"
         self.lbl_resultante_dcl.setText(
             f"Resultante: ΣFx={fx_total:.6g} N, ΣFy={fy_total:.6g} N, "
             f"|ΣF|={mag_total:.6g} N — {estado}"
         )
+
+    @staticmethod
+    def _filas_no_numericas(tabla, columnas) -> str:
+        malas = []
+        for fila in range(tabla.rowCount()):
+            for col in columnas:
+                item = tabla.item(fila, col)
+                if item is None:
+                    continue
+                try:
+                    _num(item.text())
+                except ValueError:
+                    malas.append(str(fila + 1))
+                    break
+        return ", ".join(malas)
 
     def _anadir_fuerza_dcl(self, nombre: str = "Fuerza", fx: float = 0.0, fy: float = 0.0) -> None:
         fila = self.tabla_dcl.rowCount()
@@ -2404,15 +2405,20 @@ class PhysicsLabPanel(QWidget):
             f"(fotograma {idx + 1}/{len(self._fotogramas)})"
         )
 
+    def _rotular_reproducir(self, sonando: bool) -> None:
+        from academic_core.ui.workspace import button_icon
+        self.btn_reproducir.setText("Pausar" if sonando else "Reproducir")
+        button_icon(self.btn_reproducir, "square" if sonando else "play")
+
     def _alternar_reproduccion(self) -> None:
         if self._timer_anim.isActive():
             self._timer_anim.stop()
-            self.btn_reproducir.setText("▶ Reproducir")
+            self._rotular_reproducir(False)
             return
         if self.slider_anim.value() >= 100:
             self.slider_anim.setValue(0)
         self._timer_anim.start()
-        self.btn_reproducir.setText("⏸ Pausar")
+        self._rotular_reproducir(True)
 
     def _avanzar_animacion(self) -> None:
         valor = self.slider_anim.value() + 2
@@ -2604,7 +2610,7 @@ class PhysicsLabPanel(QWidget):
             nombre_item = self.tabla_capas.item(fila, 0)
             esp_item = self.tabla_capas.item(fila, 1)
             try:
-                espesor = float(esp_item.text()) if esp_item else 0.0
+                espesor = _num(esp_item.text()) if esp_item else 0.0
             except ValueError:
                 continue
             if espesor > 0:
@@ -2719,10 +2725,8 @@ class PhysicsLabPanel(QWidget):
             if tipo not in TIPOS_COMPONENTE_CIRCUITO:
                 continue
             try:
-                valor = float(valor_item.text()) if valor_item else 0.0
+                valor = _num(valor_item.text()) if valor_item else 0.0
             except ValueError:
-                continue
-            if not math.isfinite(valor):
                 continue
             etiqueta = etiqueta_item.text() if etiqueta_item and etiqueta_item.text() else tipo
             componentes.append((tipo, etiqueta, valor))
@@ -2784,7 +2788,7 @@ class PhysicsLabPanel(QWidget):
             for fila in range(self.tabla_flujos_vc.rowCount()):
                 tipo = self.tabla_flujos_vc.item(fila, 0).text().strip().lower()
                 etiqueta = self.tabla_flujos_vc.item(fila, 1).text()
-                valor = float(self.tabla_flujos_vc.item(fila, 2).text())
+                valor = _num(self.tabla_flujos_vc.item(fila, 2).text())
                 if tipo == "entrada":
                     entradas.append((etiqueta, valor))
                 elif tipo == "salida":
@@ -2839,8 +2843,8 @@ class PhysicsLabPanel(QWidget):
             etiqueta_item = self.tabla_estados.item(fila, 0)
             etiqueta = etiqueta_item.text() if etiqueta_item and etiqueta_item.text() else str(fila + 1)
             try:
-                presion = float(self.tabla_estados.item(fila, 1).text())
-                volumen = float(self.tabla_estados.item(fila, 2).text())
+                presion = _num(self.tabla_estados.item(fila, 1).text())
+                volumen = _num(self.tabla_estados.item(fila, 2).text())
             except (AttributeError, TypeError, ValueError):
                 continue
             estados.append((etiqueta, presion, volumen))
@@ -2852,8 +2856,11 @@ class PhysicsLabPanel(QWidget):
                 "Estados no válidos (se requieren ≥2 con p, V > 0)")
             return
         procesos = self.lienzo_ciclo.procesos()
-        self.lbl_ciclo_procesos.setText(
-            "Procesos: " + " → ".join(procesos) if procesos else "sin procesos")
+        texto = "Procesos: " + " → ".join(procesos) if procesos else "sin procesos"
+        omitidos = self.tabla_estados.rowCount() - len(estados)
+        if omitidos:
+            texto += f" · {omitidos} estado(s) omitido(s) por no ser numéricos"
+        self.lbl_ciclo_procesos.setText(texto)
 
     def _anadir_estado_ui(self) -> None:
         fila = self.tabla_estados.rowCount()

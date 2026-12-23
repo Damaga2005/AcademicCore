@@ -278,3 +278,11 @@ límites (`test_huge_*`, `test_csv_large_truncated`, `test_zip_bomb_guards`,
   documentado, no enmascarado.
 - **Código certificado tocado**: nada. Solo tests + `pyproject`
   (registro de marker) + docs.
+
+## Física en local
+
+`python tools/physics_tests.py` (admite argumentos de pytest). No pases decenas de ficheros sueltos a
+pytest: recorre `tests/` una vez por cada uno.
+
+Fallo conocido (2026-12-22): `tests/test_d5_contracts.py::test_all_used_marks_are_registered` falla porque
+se usa la marca `qt_no_exception_capture` sin registrar.

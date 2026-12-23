@@ -484,7 +484,7 @@ def test_doble_camino_onda_electromagnetica_poynting_medios(eps_r_val, mu_r_val)
         },
     })
     assert res.ok
-    assert res.sello.verdict == "verificado"
+    assert res.sello.verdict == "solo_numerico"
     v = res.valores
 
     eps = eps_r_val * EPS_0

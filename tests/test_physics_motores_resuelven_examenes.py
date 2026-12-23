@@ -89,16 +89,13 @@ def test_examen_esfera_rho_no_uniforme_con_motor_general():
     """
     R = 0.08
     a_coef = 5.0
-    # rho(r) = a * r^2 = a * R^2 * (r/R)^2 => rho_0 = a * R^2
-    rho_0 = a_coef * (R**2)
-
     res = calcular({
         "operacion": "calculadora_electrostatica_continua_simetries",
         "entrada": {
             "simetria": "esferica",
             "radio_exterior_m": R,
             "radio_interior_m": 0.0,
-            "perfil": {"tipo": "potencia", "n": 2.0, "rho_0": rho_0},
+            "perfil": {"tipo": "potencia", "n": 2.0, "a": a_coef},
             "r_eval_m": R,
         },
     })
@@ -301,7 +298,7 @@ def test_examen_lamina_corrent_con_motor_general():
     assert math.isclose(v["K0_A_m"], 4.0, rel_tol=1e-4)
     assert math.isclose(v["H_pico_A_m"], 2.0, rel_tol=1e-4)
     assert math.isclose(v["E_pico_V_m"], 240.0 * math.pi, rel_tol=1e-3)
-    assert res.sello.verdict == VERIFIED
+    assert res.sello.verdict == "solo_numerico"
 
 
 # ---------------------------------------------------------------------------

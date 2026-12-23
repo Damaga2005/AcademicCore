@@ -19,6 +19,7 @@ from dataclasses import dataclass
 
 from academic_core.domain.circuits.physics.contrato import ResultadoFisica
 from academic_core.domain.circuits.physics.unidades import (
+    convertir as _convertir_unidad,
     parse_unidad as _parse_unidad_motor,
 )
 
@@ -47,18 +48,6 @@ class Correccion:
     diagnosticos: tuple[Diagnostico, ...]
     aciertos: int
     total: int
-
-
-def _convertir(valor: float, unidad_alumno: str, unidad_ref: str,
-               info_al: tuple[tuple[int, ...], float],
-               info_ref: tuple[tuple[int, ...], float]) -> float:
-    ua = unidad_alumno.strip().lower()
-    ur = unidad_ref.strip().lower()
-    if ua in ("°c", "celsius") and ur in ("k", "kelvin"):
-        return valor + 273.15
-    if ur in ("°c", "celsius") and ua in ("k", "kelvin"):
-        return valor - 273.15
-    return valor * info_al[1] / info_ref[1]
 
 
 def diagnosticar(
@@ -98,11 +87,13 @@ def diagnosticar(
                 ref, aval))
             continue
         if aunidad and ref_unidad and info_al is not None and info_ref is not None:
-            aval = _convertir(aval, aunidad, ref_unidad, info_al, info_ref)
-        if abs(aval - ref) <= tol * max(1.0, abs(ref)):
+            aval = _convertir_unidad(aval, aunidad, ref_unidad)
+        # tolerancia relativa: absoluta solo si la referencia es cero (con «max(1, |ref|)» cualquier
+        # respuesta diminuta, incluso 0, valía para una carga de 1e-19 C)
+        if math.isclose(aval, ref, rel_tol=tol, abs_tol=tol if ref == 0.0 else 0.0):
             aciertos += 1
             continue
-        if ref != 0.0 and math.isclose(aval, -ref, rel_tol=max(tol, 1e-9), abs_tol=tol):
+        if ref != 0.0 and math.isclose(aval, -ref, rel_tol=max(tol, 1e-9)):
             diagnosticos.append(Diagnostico(
                 clave, "signo",
                 f"Signo cambiado en «{clave}»: debería ser {-ref:g}.", ref, aval))

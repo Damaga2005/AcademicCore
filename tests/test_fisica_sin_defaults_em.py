@@ -255,7 +255,9 @@ def test_ningun_literal_de_entrada_repite_claves():
     raiz = Path(__file__).resolve().parent
     repetidas = []
     for f in [*sorted(raiz.glob("test_*.py")), RAIZ / "muestras.py"]:
-        for n in ast.walk(arbol_ast(f)):
+        # sin la caché de árboles: son los ~1500 ficheros de prueba del repositorio y retenerlos en memoria
+        # triplica el tiempo (el recolector los recorre una y otra vez) y frena las pruebas siguientes
+        for n in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
             if isinstance(n, ast.Dict):
                 claves = [k.value for k in n.keys if isinstance(k, ast.Constant)]
                 repetidas += [f"{f.name}:{n.lineno}: {k}" for k in set(claves) if claves.count(k) > 1]

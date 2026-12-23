@@ -118,8 +118,9 @@ def parse_unidad(unidad: str) -> tuple[tuple[int, ...], float] | None:
     """(dimension, factor a SI) de una cadena de unidad, o None si no se reconoce."""
     if not unidad:
         return None
-    texto = unidad.strip().replace("**", "^").replace(" ", "*")
-    partes = re.findall(r"[A-Za-zµμΩω%°]+(?:\^-?\d+)?|[/\*]", texto)
+    texto = unidad.strip().replace("**", "^").replace(" ", "*").replace("²", "^2").replace("³", "^3")
+    # el exponente puede ir sin «^» (m2, cm3, s2): si no se lee, «g/cm3» se tomaba como g/cm
+    partes = re.findall(r"[A-Za-zµμΩωÅå%°]+(?:\^?-?\d+)?|[/\*]", texto)
     if not partes:
         return None
     dim = [0] * 7
@@ -132,18 +133,14 @@ def parse_unidad(unidad: str) -> tuple[tuple[int, ...], float] | None:
         if parte == "*":
             signo = 1
             continue
-        if "^" in parte:
-            base, exp_txt = parte.split("^", 1)
-            try:
-                exp = int(exp_txt)
-            except ValueError:
-                return None
-        else:
-            base, exp = parte, 1
+        base, exp_txt = re.fullmatch(r"(.+?)\^?(-?\d+)?", parte).groups()
+        exp = int(exp_txt) if exp_txt else 1
         info = _info_token(base)
         if info is None:
             return None
         dim_tok, factor_tok = info
+        if dim_tok == _MASS:
+            factor_tok /= 1000.0  # el motor de unidades cuenta la masa en gramos; aquí la base SI es el kg
         potencia = signo * exp
         for i in range(7):
             dim[i] += dim_tok[i] * potencia
@@ -176,18 +173,34 @@ def convertir(valor: float, unidad_origen: str, unidad_destino: str) -> float | 
     return valor * info_o[1] / info_d[1]
 
 
+#: trozos que, delante de otra unidad, son casi siempre numerador («velocidad_m_s»): no se admite
+#: ignorarlos. El resto son nombres de símbolo («particula_F_N», «f_MHz», «altura_H_m»)
+_NUMERADORES = frozenset({"m", "km", "cm", "mm", "kg", "g", "J", "kJ", "mJ", "N", "V", "A", "C", "W", "mW",
+                          "S", "Pa", "rad", "rev", "mol"})
+
+
+def unidades_posibles_de_clave(clave: str) -> list[str]:
+    """Unidades que puede declarar el sufijo de ``clave``, de la más a la menos probable."""
+    partes = clave.split("_")
+    if len(partes) < 2:
+        return []
+    # primero tal como está escrito (T tesla, H henrio, MHz); en minúsculas solo si así no existe
+    for trozos in (partes, [p.lower() for p in partes]):
+        previo, ultimo = trozos[-2], trozos[-1]
+        compuesta = parse_unidad(previo + "/" + ultimo) is not None
+        suelta = parse_unidad(ultimo) is not None
+        salida = [previo + "/" + ultimo, previo + "*" + ultimo] if compuesta else []
+        if suelta and not (compuesta and previo in _NUMERADORES):
+            salida.append(ultimo)
+        if salida:
+            return salida
+    return []
+
+
 def unidad_esperada_de_clave(clave: str) -> str | None:
     """Unidad indicada por el sufijo de una clave de entrada (_nm, _rad_s...), o None."""
-    partes = clave.lower().split("_")
-    if len(partes) < 2:
-        return None
-    compuesta = partes[-2] + "/" + partes[-1]
-    if parse_unidad(compuesta) is not None:
-        return compuesta
-    sufijo = partes[-1]
-    if parse_unidad(sufijo) is not None:
-        return sufijo
-    return None
+    posibles = unidades_posibles_de_clave(clave)
+    return posibles[0] if posibles else None
 
 
 def unidad_base_de_dimension(dim: tuple[int, ...]) -> str:
