@@ -279,3 +279,17 @@ No cubierto: fórmulas dentro de PDF (salen linealizadas, no se reconstruyen);
 ecuaciones de PowerPoint y ODF; exportación LaTeX sin preámbulo ni compilación
 probada; el resultado en Microsoft Word real (solo LibreOffice y `pandoc`);
 PDF y HTML en Windows.
+
+### Séptima tanda (2026-12-23, fidelidad de PDF; no recertificada)
+
+Las fórmulas de un PDF no se pueden reconstruir desde su texto; en su lugar:
+
+- Biblioteca, «Ver página»: la página tal como está, con las coincidencias de la
+  búsqueda resaltadas, abriendo en la página que reúne más palabras buscadas.
+- Exportar un PDF: a PDF sale el archivo original; a Word o HTML se ofrece una
+  «copia fiel» (cada página como imagen a 150 ppp, texto no editable).
+- Word con potencias como `10⁻¹²` escritas en superíndice: vuelven a ser texto
+  (antes aparecían como ecuaciones sueltas `^{-}`, `^{12}`).
+
+Límites: necesita pypdfium2; copia fiel hasta 300 páginas; en un escaneado no hay
+texto que resaltar.

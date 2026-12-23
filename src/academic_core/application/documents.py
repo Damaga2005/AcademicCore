@@ -24,6 +24,10 @@ def _utcnow() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+#: a faithful copy holds one picture per page
+MAX_PICTURED_PAGES = 300
+
+
 class DocumentService:
     def __init__(self, blobs, records, db, indexer=None):
         self.blobs = blobs
@@ -40,6 +44,33 @@ class DocumentService:
     def render_html(self, resource_id: str, version: int, parser: str) -> str:
         from academic_core.documents import render_html as RH
         return RH.render(self.get(resource_id, version, parser))
+
+    def original_pdf(self, resource_id: str) -> bytes | None:
+        """The stored file when the resource is a PDF, else ``None``."""
+        res = self.records.get(resource_id)
+        if res is None or res.kind != "pdf":
+            return None
+        return self.blobs.get_bytes(res.current().content_hash)
+
+    def export_pages(self, resource_id: str, fmt: str) -> bytes:
+        """``html`` or ``docx`` that look exactly like the PDF: each page as a picture."""
+        from academic_core.documents import export as X, render_docx
+        from academic_core.pdf import pdfium
+        res, data = self.records.get(resource_id), self.original_pdf(resource_id)
+        if data is None or not pdfium.available():
+            raise ValueError("la copia fiel solo existe para PDF (necesita pypdfium2)")
+        count = pdfium.page_count(data)
+        if count > MAX_PICTURED_PAGES:
+            raise ValueError(f"demasiadas páginas para una copia fiel ({count} > {MAX_PICTURED_PAGES})")
+        pages = tuple(A.paragraph((A.image(f"cas:{n:x}", f"Página {n + 1}"),)) for n in range(count))
+        doc = A.Document(A.Metadata(title=res.title), children=pages)
+
+        def picture(ref: str) -> bytes:
+            return pdfium.render_png(data, int(ref.removeprefix("cas:"), 16), 150, colour=True)
+
+        if fmt == "docx":
+            return render_docx.render(doc, picture)
+        return X.standalone_html(doc, picture).encode("utf-8")
 
     def image_bytes(self, ref: str) -> bytes | None:
         try:

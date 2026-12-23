@@ -12,7 +12,7 @@ from datetime import date
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QThreadPool, QUrl, Signal
-from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QKeySequence, QPalette, QShortcut
+from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QImage, QKeySequence, QPalette, QShortcut, QTextDocument
 from PySide6.QtWidgets import (
     QDockWidget, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget,
     QTextBrowser,
@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 from academic_core import __version__
 from academic_core import startup_profile as profile
 from academic_core.application.ingest_batch import import_files, import_folder
-from academic_core.application.library_preview import preview_html
+from academic_core.application.library_preview import PageViewer, preview_html
 from academic_core.application.library_view import entries, original_file
 from academic_core.ui import motion, routes
 from academic_core.ui import dialogs
@@ -225,7 +225,18 @@ class AcademicMainWindow(QMainWindow):
         detail_panel = Panel("Vista previa")
         self.btn_res_open = QPushButton("Abrir original")
         self.btn_res_open.setEnabled(False)
+        self.btn_res_page = QPushButton("Ver página")
+        self.btn_res_page.setCheckable(True)
+        self.btn_res_prev = QPushButton("◀")
+        self.btn_res_prev.setAccessibleName("Página anterior")
+        self.btn_res_next = QPushButton("▶")
+        self.btn_res_next.setAccessibleName("Página siguiente")
+        self.lbl_res_page = QLabel("")
+        for widget in (self.btn_res_prev, self.lbl_res_page, self.btn_res_next, self.btn_res_page):
+            detail_panel.actions.addWidget(widget)
         detail_panel.actions.addWidget(self.btn_res_open)
+        self._viewer = None
+        self._page_number = 0
         self.res_detail = QTextBrowser()
         self.res_detail.setAccessibleName("Vista previa del recurso")
         self.res_detail.setOpenLinks(False)
@@ -581,6 +592,9 @@ class AcademicMainWindow(QMainWindow):
         self.res_list.currentRowChanged.connect(lambda _i: self._show_resource())
         self.res_list.itemActivated.connect(lambda _item: self._open_resource())
         self.btn_res_open.clicked.connect(self._open_resource)
+        self.btn_res_page.toggled.connect(lambda _on: self._show_resource())
+        self.btn_res_prev.clicked.connect(lambda: self._turn_page(-1))
+        self.btn_res_next.clicked.connect(lambda: self._turn_page(1))
         self._search_shortcut = QShortcut(QKeySequence("Ctrl+K"), self)
         self._search_shortcut.setContext(Qt.ShortcutContext.ApplicationShortcut)
         self._search_shortcut.activated.connect(self._open_search)
@@ -1369,8 +1383,21 @@ class AcademicMainWindow(QMainWindow):
     def _show_resource(self) -> None:
         sid = self._selected_resource_id()
         self.btn_res_open.setEnabled(bool(sid))
+        self._viewer = None
+        if sid and self.btn_res_page.isChecked():
+            try:
+                self._viewer = PageViewer(self.app.records, self.app.blobs, sid)
+                self._page_number = self._viewer.first_match(self.res_search.text().strip())
+            except Exception:  # not a PDF, or one that cannot be drawn: show its text
+                self._viewer = None
+        self.btn_res_page.setText("Ver texto" if self.btn_res_page.isChecked() else "Ver página")
+        for widget in (self.btn_res_prev, self.lbl_res_page, self.btn_res_next):
+            widget.setVisible(self._viewer is not None)
         if not sid:
             self.res_detail.clear()
+            return
+        if self._viewer is not None:
+            self._draw_page()
             return
         colors = self.res_detail.palette()
         mark = (f"background-color:{colors.color(QPalette.ColorRole.Highlight).name()};"
@@ -1378,6 +1405,26 @@ class AcademicMainWindow(QMainWindow):
         self.res_detail.setHtml(preview_html(self.app.records, self.app.fts, self.app.documents, sid,
                                              self.res_search.text().strip(), mark))
         self.res_detail.scrollToAnchor("hit")
+
+    def _turn_page(self, step: int) -> None:
+        if self._viewer is not None:
+            self._page_number = max(0, min(self._viewer.count - 1, self._page_number + step))
+            self._draw_page()
+
+    def _draw_page(self) -> None:
+        try:
+            image = QImage.fromData(self._viewer.png(self._page_number, self.res_search.text().strip()))
+        except Exception as e:
+            show_ui_error(self, e, "Ver página")
+            return
+        self.res_detail.clear()
+        url = QUrl(f"pagina-{self._page_number}.png")
+        self.res_detail.document().addResource(QTextDocument.ResourceType.ImageResource, url, image)
+        width = max(self.res_detail.viewport().width() - 24, 320)
+        self.res_detail.setHtml(f'<img src="{url.toString()}" width="{width}">')
+        self.lbl_res_page.setText(f"{self._page_number + 1} / {self._viewer.count}")
+        self.btn_res_prev.setEnabled(self._page_number > 0)
+        self.btn_res_next.setEnabled(self._page_number < self._viewer.count - 1)
 
     def _open_resource(self) -> None:
         sid = self._selected_resource_id()
@@ -1458,19 +1505,30 @@ class AcademicMainWindow(QMainWindow):
         if not sid:
             dialogs.warning(self, "Exportar", "Elige primero un recurso")
             return
+        original = self.app.documents.original_pdf(sid)
+        faithful = False
+        if original is not None and fmt in ("html", "docx"):
+            faithful = confirm(
+                self, "La copia fiel pone cada página como imagen: fórmulas exactas, texto no editable.\n"
+                "El texto editable es el extraído del PDF: las fórmulas salen mal.", title="Exportar",
+                confirm_text="Copia fiel", cancel_text="Texto editable")
         rows = self.app.documents.list(sid)
-        if not rows:
+        if not rows and not (faithful or (original is not None and fmt == "pdf")):
             dialogs.warning(self, "Exportar", "Genera primero un documento")
             return
-        row = max(rows, key=lambda r: (r["resource_version"], r["created_at"]))
+        row = max(rows, key=lambda r: (r["resource_version"], r["created_at"])) if rows else None
         name, filtr = {"md": ("Markdown", "Markdown (*.md)"), "html": ("HTML", "HTML (*.html)"),
                        "docx": ("Word", "Word (*.docx)"), "pdf": ("PDF", "PDF (*.pdf)")}[fmt]
         path, _ = QFileDialog.getSaveFileName(self, f"Exportar {name}", "", filtr)
         if not path:
             return
-        version, parser = row["resource_version"], row["parser"]
+        version, parser = (row["resource_version"], row["parser"]) if row else (0, "")
         try:
-            if fmt == "pdf":
+            if original is not None and fmt == "pdf":
+                Path(path).write_bytes(original)  # already a PDF: the exact file
+            elif faithful:
+                Path(path).write_bytes(self.app.documents.export_pages(sid, fmt))
+            elif fmt == "pdf":
                 from academic_core.ui.document_pdf import html_to_pdf, katex_url
                 html_to_pdf(self.app.documents.export(sid, version, parser, "print", katex_url()), path)
             else:

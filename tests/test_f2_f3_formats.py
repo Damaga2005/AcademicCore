@@ -483,3 +483,66 @@ def test_fragments_of_one_visual_line_are_joined():
     page.save()
     assert pdfium.page_texts(buffer.getvalue())[0].split("\n") == ["x2", "segunda línea", "tercera"]
     assert repair("Aquests s on´ els punts") == "Aquests són els punts"
+
+
+def _two_page_pdf() -> bytes:
+    import io
+
+    from reportlab.pdfgen import canvas
+
+    buffer = io.BytesIO()
+    page = canvas.Canvas(buffer)
+    page.drawString(72, 700, "introducción")
+    page.showPage()
+    page.drawString(72, 700, "teorema de Stokes")
+    page.save()
+    return buffer.getvalue()
+
+
+def test_page_view_opens_at_the_match_and_highlights_it(core):
+    pytest.importorskip("pypdfium2")
+    import io
+
+    from PIL import Image
+
+    from academic_core.application.library_preview import PageViewer
+
+    rep = core.ingest.import_bytes(_two_page_pdf(), "s.pdf")
+    viewer = PageViewer(core.records, core.blobs, rep.stable_id)
+    assert viewer.count == 2 and viewer.first_match("stokes") == 1 and viewer.first_match("") == 0
+
+    def yellow(png):
+        colours = Image.open(io.BytesIO(png)).convert("RGB").getcolors(1 << 20)
+        return sum(n for n, (r, g, b) in colours if r > 200 and g > 180 and b < 120)
+
+    assert yellow(viewer.png(1, "stokes")) > 100 and yellow(viewer.png(1)) == 0
+
+
+def test_a_pdf_exports_as_itself_or_as_pictures_of_its_pages(core):
+    pytest.importorskip("pypdfium2")
+    import io
+    import zipfile
+
+    data = _two_page_pdf()
+    rep = core.ingest.import_bytes(data, "s.pdf")
+    assert core.documents.original_pdf(rep.stable_id) == data
+    page = core.documents.export_pages(rep.stable_id, "html").decode("utf-8")
+    assert page.count("data:image/png;base64,") == 2 and "cas:" not in page
+    package = zipfile.ZipFile(io.BytesIO(core.documents.export_pages(rep.stable_id, "docx")))
+    assert [n for n in package.namelist() if n.startswith("word/media/")] == [
+        "word/media/image1.png", "word/media/image2.png"]
+    text = core.ingest.import_bytes(b"hola", "n.txt")
+    assert core.documents.original_pdf(text.stable_id) is None
+    with pytest.raises(ValueError, match="copia fiel"):
+        core.documents.export_pages(text.stable_id, "html")
+
+
+def test_word_powers_stay_text_not_loose_equations():
+    import xml.etree.ElementTree as ET
+
+    from academic_core.documents.docx_adapter import _W, _run
+
+    run = ET.fromstring(f'<w:r xmlns:w="{_W[1:-1]}"><w:rPr><w:vertAlign w:val="superscript"/></w:rPr>'
+                        "<w:t xml:space=\'preserve\'>−12 </w:t></w:r>")
+    (node,) = _run(run)
+    assert node.kind == "text" and node.attrs["value"] == "⁻¹² "

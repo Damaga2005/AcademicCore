@@ -42,8 +42,8 @@ def _style_of(p) -> str:
     return ""
 
 
-_SUPERSCRIPT = str.maketrans("0123456789+-=()ni", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ")
-_SUBSCRIPT = str.maketrans("0123456789+-=()aeox", "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₒₓ")
+_SUPERSCRIPT = str.maketrans("0123456789+-−=()ni", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁻⁼⁽⁾ⁿⁱ")
+_SUBSCRIPT = str.maketrans("0123456789+-−=()aehiklmnoprstx", "₀₁₂₃₄₅₆₇₈₉₊₋₋₌₍₎ₐₑₕᵢₖₗₘₙₒₚᵣₛₜₓ")
 #: elements that only wrap runs and equations
 _WRAPPERS = {"ins", "smartTag", "sdt", "sdtContent", "fldSimple", "customXml", "moveTo"}
 
@@ -83,7 +83,7 @@ def _run(r) -> list:
     if position in ("superscript", "subscript"):
         table = _SUPERSCRIPT if position == "superscript" else _SUBSCRIPT
         converted = text.translate(table)
-        if all(a != b for a, b in zip(text, converted)):
+        if all(a != b or a.isspace() for a, b in zip(text, converted)):
             text = converted
         else:  # no Unicode form for every character: keep it as math
             mark = "^" if position == "superscript" else "_"

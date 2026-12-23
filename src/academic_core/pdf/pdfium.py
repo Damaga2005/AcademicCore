@@ -209,18 +209,48 @@ def page_count(data: bytes) -> int:
             document.close()
 
 
-def render_png(data: bytes, number: int, dpi: int = OCR_DPI) -> bytes:
-    """Grayscale PNG of one page (needs Pillow)."""
+def render_png(data: bytes, number: int, dpi: int = OCR_DPI, *, colour: bool = False,
+               marks=None) -> bytes:
+    """PNG of one page (needs Pillow); grayscale unless ``colour``.
+
+    ``marks(page_text) -> [(start, end)]`` highlights those characters on the image.
+    """
     pdfium = _module()
     with _LOCK:
         document = pdfium.PdfDocument(data)
         try:
             page = document[number]
             scale = min(dpi / 72, _MAX_SIDE / max(page.get_size()))
-            image = page.render(scale=scale, grayscale=True).to_pil()
+            image = page.render(scale=scale, grayscale=not colour and marks is None).to_pil()
+            if marks is not None:
+                image = _highlight(page, image, marks)
             page.close()
         finally:
             document.close()
     buffer = io.BytesIO()
     image.save(buffer, "PNG")
     return buffer.getvalue()
+
+
+def _highlight(page, image, marks):
+    from PIL import Image, ImageChops, ImageDraw
+
+    textpage = page.get_textpage()
+    try:
+        text = textpage.get_text_range()
+        # indexes only line up with characters when there are no surrogates
+        spans = marks(text) if len(text) == textpage.count_chars() else []
+        width, height = page.get_size()
+        image = image.convert("RGB")
+        overlay = Image.new("RGB", image.size, (255, 255, 255))
+        draw = ImageDraw.Draw(overlay)
+        fx, fy = image.width / width, image.height / height
+        for start, end in spans:
+            for index in range(start, end):
+                left, bottom, right, top = textpage.get_charbox(index, loose=True)
+                if right > left and top > bottom:
+                    draw.rectangle((left * fx, (height - top) * fy, right * fx, (height - bottom) * fy),
+                                   fill=(255, 224, 80))
+        return ImageChops.multiply(image, overlay) if spans else image
+    finally:
+        textpage.close()
