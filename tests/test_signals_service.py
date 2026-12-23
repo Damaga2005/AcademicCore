@@ -236,8 +236,10 @@ def test_mathematical_edge_cases():
     assert len(res.poles) == 2
     assert all(abs(p - 0.5) < 1e-4 for p in res.poles)
     assert len(res.residues) == 2
-    # Residues should not be 0.0 due to denominator cancellation
-    assert all(not (abs(r) < 1e-15) for r in res.residues)
+    # 1/(1 - 0.5 z^-1)^2 ya es una fracción simple: 0 en primer orden y 1 en segundo (igual que scipy.signal.residuez),
+    # y h[n] = (n + 1)·0,5^n. Antes salían dos coeficientes de ±1,9e7 que se cancelaban.
+    assert res.residues == pytest.approx([0.0, 1.0], abs=1e-9)
+    assert res.formula_text == "h[n] = 1.0000 * (n + 1) * (0.5000)^n * u[n]"
 
     # 4. downsample and upsample aligned with n = 0
     # Axis starts at -4: [-4, -3, -2, -1, 0, 1, 2, 3, 4]

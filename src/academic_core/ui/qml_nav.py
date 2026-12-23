@@ -19,6 +19,7 @@ from .qml_coverage import CoverageBridge
 from .qml_control import ControlBridge
 from .qml_converter import ConverterBridge
 from .qml_devices import CurvesBridge, ToolsBridge
+from .qml_discrete import DiscreteBridge
 from .qml_filters import FiltersBridge
 from .qml_labs import SERIES_OF, SERIES_OTHER, LabsBridge
 from .qml_exercises import ExercisesBridge
@@ -405,6 +406,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     widget.rootContext().setContextProperty("gum", BudgetBridge(nav, widget))
     widget.rootContext().setContextProperty("smith", SmithBridge(nav, bench, widget))
     widget.rootContext().setContextProperty("kit", ToolsBridge(nav, widget))
+    widget.rootContext().setContextProperty("dsys", DiscreteBridge(nav, widget))
     for name, bridge in (("drill", ExercisesBridge), ("trials", MocksBridge), ("dayplan", DailyPlanBridge),
                          ("mastery", MasteryBridge)):
         widget.rootContext().setContextProperty(name, bridge(nav, widget))

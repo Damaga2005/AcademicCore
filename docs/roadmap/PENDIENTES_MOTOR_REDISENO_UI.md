@@ -236,7 +236,7 @@ Estados: **Falta** (no hay pantalla), **Parcial** (hay pantalla pero falta parte
 | UI-7 | Laboratorios: portada con todos los laboratorios (`eng`) | App de widgets: no hay portada; el área abre Circuitos. QML: `ui/qml/Labs.qml` + `ui/qml_labs.py` sobre `application/labs_catalog.py` (búsqueda, seguir donde lo dejaste, tus asignaturas, los 15 laboratorios y herramientas); `tests/test_qml_labs.py` | Parcial | Ver «UI-7: comparación con la maqueta» | NX-1 |
 | UI-8 | Matemáticas: 13 bloques por tema, todas las operaciones, ejercicios generados, desde una gráfica (`math`, `math/b0…b12`, `math/all`, `math/ex`, `math/graf`) | `ui/math_lab.py`: pestañas Pasos, Gráfica, Gráfica 3D, Calculadoras, Ejercicios | Otra forma | Organizar por bloques de tema como la maqueta; «desde una gráfica» | MA- |
 | UI-9 | Física: 22 dominios y datos medidos (`physics`, `physics/d0…d21`, `physics/datos`) | `ui/physics_lab.py`: resultados, paso a paso, informe textual | Por comparar | Comparar la navegación por dominio y «Datos medidos» | FI- |
-| UI-10 | Señales y sistemas: sistemas discretos, señales y Fourier, convolución, muestreo/modulación/FDM, leer una DFT, escuchar, más del motor (`signals`, `signals/…`) | `ui/signals_lab.py`: 12 pestañas numeradas (muestreo, LTI, convolución, filtros, radar, ADC, modulación, TRS…) | Otra forma | Reagrupar como la maqueta; lo que falta del motor está en SS- | SS- |
+| UI-10 | Señales y sistemas: sistemas discretos, señales y Fourier, convolución, muestreo/modulación/FDM, leer una DFT, escuchar, más del motor (`signals`, `signals/…`) | App de widgets: `ui/signals_lab.py`, 12 pestañas numeradas. QML: `Signals.qml`, `System*.qml` y `StepList.qml` + `ui/qml_discrete.py` sobre `application/discrete_system.py`; `tests/test_discrete_system.py`, `tests/test_qml_discrete.py` | Parcial | «Sistemas discretos» hecha; faltan las otras seis. Ver «UI-10: comparación con la maqueta» | SS- |
 | UI-11 | Lógica digital: logigrama, cronogramas, tabla de verdad → circuito, desde una foto, calculadoras, transistores CMOS (`digital`, `digital/…`) | `ui/digital_editor.py`, `ui/logic_analyzer.py` (Captura, Editor) | Parcial | Cronogramas, tabla → circuito, foto, calculadoras, CMOS | DG- |
 | UI-12 | Circuitos: circuito, simular y medir, calculadoras, transformar, dispositivos, analógico y filtros, control, medida e incertidumbre, alta frecuencia, energía; análisis; laboratorio virtual (`circuits`, `circuits/…`, `analysis`, `lab`) | `ui/circuits.py` y diálogos (`resolver.py`, `metrology.py`, `bode.py`…), `ui/simulation.py`, `ui/virtual_lab.py` | Parcial | «Resolver», «Simular y medir», «Transformar», «Laboratorio virtual», «Dispositivos», «Analógico y filtros», «Control», «Medida e incertidumbre», «Alta frecuencia», «Energía y tecnología» y «Calculadoras» están en QML (`ui/qml/Calculators.qml`, `application/circuit_tools.py`, `application/circuit_tool_basics.py`, `ui/qml/Power.qml`, `ui/qml/ConverterBench.qml`, `ui/qml_converter.py`, `application/converter_bench.py`, `ui/qml/Rf.qml`, `ui/qml/SmithBench.qml`, `ui/qml_smith.py`, `application/smith_bench.py`, `ui/qml/Measurement.qml`, `ui/qml/BudgetBench.qml`, `ui/qml_budget.py`, `application/uncertainty_budget.py`, `ui/qml/Control.qml`, `ui/qml/Loop*.qml`, `ui/qml_control.py`, `application/control_loop.py`, `ui/qml/Analog.qml`, `ui/qml/FilterBench.qml`, `ui/qml_filters.py`, `application/filter_design.py`, `ui/qml/Bench*.qml`, `ui/qml/Sim*.qml`, `ui/qml/Turn*.qml`, `ui/qml/Lab*.qml`, `ui/qml/Device*.qml`, `ui/qml/Tool*.qml`, `ui/qml_devices.py`, `ui/qml_bench.py`, `ui/qml_sim.py`, `ui/qml_transform.py`, `ui/qml_lab.py`, `application/circuit_*.py`; ver «UI-12: comparación con la maqueta»). Faltan las demás pantallas: las pestañas de la maqueta; lo que falta del motor está en CI- | CI- |
 | UI-13 | Aeroespacial: órbitas, maniobras y lanzamiento, cobertura y visibilidad, balance de enlace (`aerospace`, `aerospace/…`) | `ui/aerospace.py` (app de widgets): solo órbitas. QML: las cuatro subpantallas (`Aero.qml` y `qml_orbit/maneuver/coverage/link.py` sobre el motor, con Ω y ω, bielíptica, antenas de plato, cascada de Friis, enlace ascendente, descendente y transparente; `tests/test_qml_orbit.py`) | Parcial | El marco QML aún no sustituye a la app actual; no comparado píxel a píxel con la maqueta | AE- |
@@ -941,6 +941,43 @@ Lo que falta:
 
 **Dónde está la maqueta:** `docs/ux/maqueta/proto.html` (un solo fichero; se abre con doble clic en Chrome o Edge). Es una foto del 2026-12-07: si la maqueta cambia, hay que volver a subirla. Aun así, cada punto de este documento tiene que entenderse sin abrirla; si un punto solo se entiende mirando la maqueta, hay que completarlo aquí.
 
+#### UI-10: comparación con la maqueta
+
+Está «Sistemas discretos». Faltan «Señales y Fourier», «Convolución y correlación», «Muestreo, modulación y FDM», «Leer una DFT», «Escuchar» y «Más del motor»: siguen en la app de widgets.
+
+##### Sistemas discretos
+
+| Parte | Dónde | Pruebas |
+|---|---|---|
+| Leer la ecuación, h[n], H(z) y la entrada, con fracciones exactas | `domain/signals/system_text.py`, `rational_z.py` | `tests/test_discrete_system.py`: 14 escrituras, 26 textos sin sentido que se rechazan con una frase |
+| Polos y ceros con multiplicidad, h[n] en forma cerrada, Σ\|h[n]\|, extremos de \|H(F)\|, retardo de grupo, inverso | `domain/signals/system_analysis.py` | 40 sistemas al azar hechos a partir de sus raíces (hasta triples, con cancelaciones y adelantos): raíces, recursión escrita aparte, suma directa, rejilla de 3001 frecuencias y derivada de la fase |
+| La pantalla | `application/discrete_system.py`, `ui/qml_discrete.py`, `ui/qml/Signals.qml` | `tests/test_qml_discrete.py`: los ocho ejemplos, errores, estado estropeado y anchos de 640 a 1440 |
+
+Problemas con solución oficial (regla 11): se escribe el enunciado en la pantalla y se compara lo que contesta.
+
+- 15 de 15 coinciden en lo que se compara: UPC (final 9-1-2025, final 31-5-2023, final 16-1-2024, 2.º parcial 18-12-2024, 2.º parcial 23-12-2025, control 25-5-2021, dos del control 24-3-2023, parcial 30-10-2024), TU Delft Q4d y Q6, MIT 2011 Q6 y 2010 Q1 (con α = 0,5), GATE 2026 Q16 y NTNU 2008 P2. No se comparan todos los apartados de cada problema.
+- 1 no coincide: final 9-1-2025, ej. 1.7. La solución usa amplitud 3 donde el enunciado dice 2. Queda como errata suya.
+- 5 sistemas no lineales o variantes (ETH, UT Austin, Berkeley) se rechazan diciendo cuál de las dos cosas falla. No se estudian.
+- La fuente de cada uno está en `docs/labs/SIGNALS_EXAMENES_*.md`; los enunciados se han tomado de las pruebas que ya había, sin volver a abrir los PDF.
+
+De más respecto a la maqueta:
+
+- Cualquier sistema escrito, no solo los ejemplos. Ecuación, h[n] o H(z), también no causal.
+- Frecuencia de muestreo: los resultados salen además en Hz.
+- Región de convergencia, retardo de grupo, fase lineal y su tipo, cruce a −3 dB, respuesta al escalón, valor final.
+- Salida a sinusoides de siempre (régimen permanente) o a una señal que empieza (forma cerrada).
+- Código de Python del filtro y comprobaciones hechas por otro camino. Si una falla, se avisa.
+
+Lo que falta:
+
+- Diagrama de bloques, dibujado o desde una foto.
+- Condiciones iniciales: se parte del reposo.
+- Coeficientes con letras (a, α) y entradas complejas.
+- Solo la h[n] causal, salvo un adelanto finito: no se elige otra región de convergencia.
+- Sistemas no lineales o variantes: se dice por qué no, sin estudiarlos.
+- Grado máximo 30 después de juntar retardos comunes, y retardos hasta 20 000. Con raíces múltiples muy juntas las cifras de los polos pierden precisión; las multiplicidades se cuentan exactas.
+- Enviar el sistema a las demás pantallas de Señales, que aún no están.
+
 ## Puntos apuntados al rediseñar las pantallas
 
 ### Señales y sistemas
@@ -959,9 +996,9 @@ Pantallas del rediseño:
 | SS-1 | Falta | Expresiones de señal | hecho: parser/evaluador de expresiones de señal (signal_expressions.py) sobre la biblioteca library.py |
 | SS-2 | Falta | Sistema desde texto o diagrama | hecho (texto): parser de ecuación en diferencias → TFZ; diagrama desde foto no (fuera de alcance sin visión) |
 | SS-3 | Fallo del motor | Propiedades razonadas, no por muestreo | hecho: propiedades razonadas desde la TF (analyze_system_properties_from_tf); el verificador por muestreo queda como contraste empírico advertido |
-| SS-4 | Falta | Ceros y polos con multiplicidad | hecho: pole_zero_multiplicity + ReverberatorIIR.zeros() |
+| SS-4 | Falta | Ceros y polos con multiplicidad | hecho: pole_zero_multiplicity + ReverberatorIIR.zeros(). 2026-12-23: los polos complejos triples se contaban mal; arreglado |
 | SS-5 | Falta | Σ|h[n]| exacto | hecho: sum_abs_impulse_response_certified con cota de cola (caso examen: 5 exacto) |
-| SS-6 | Falta | h[n] en forma cerrada y sistema inverso general | hecho: residuez + inverse_system_report con causalidad/estabilidad razonadas |
+| SS-6 | Falta | h[n] en forma cerrada y sistema inverso general | hecho: residuez + inverse_system_report con causalidad/estabilidad razonadas. 2026-12-23: `residuez` fallaba con polos repetidos; arreglado |
 | SS-7 | Falta | Extremos de |H(F)| | hecho: frequency_response_extrema exacto via derivada en cos(w) |
 | SS-8 | Falta | Salida a sinusoides y a pulsos, con pasos | hecho: régimen permanente por componentes (frequency_response) y salida a pulsos por convolución (filter/impulse_response) |
 | SS-9 | Falta | Señales periódicas en forma cerrada | hecho: fourier_coeffs_closed_form (rect_pulse/triangular/sawtooth/exponential) verificado contra integración numérica |

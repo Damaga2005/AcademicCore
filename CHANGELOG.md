@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-23 — Sistemas discretos en QML (UI-10, parcial), en la rama `ui/qml-base`
+
+- Se escribe la ecuación en diferencias, h[n] o H(z) y sale lo que se suele preguntar, con pasos: propiedades, polos y ceros, h[n] en forma cerrada, |H(F)|, salida e inverso. `domain/signals/rational_z.py`, `system_text.py`, `system_analysis.py`, `application/discrete_system.py`, `ui/qml_discrete.py`, `ui/qml/Signals.qml`, `ui/qml/System*.qml`, `ui/qml/StepList.qml`. Sin migración.
+- Motor: **resultados que cambian**: `residuez` con polos repetidos (daba coeficientes enormes que se cancelaban; ahora como SciPy) y la multiplicidad de polos complejos triples. **Cambia también en la app de widgets.**
+- 15 problemas con solución oficial pasados por la pantalla coinciden en lo comparado; otro lleva una errata de la solución.
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «Sistemas discretos».
+
 ## 2026-12-23 — Calculadoras en QML (UI-12, parcial), en la rama `ui/qml-base`
 
 - Las 223 calculadoras del motor en una pantalla, con filtros, recientes y buscador; las 24 básicas (continua, alterna, transitorios y señales) no estaban en ninguna. `application/circuit_tool_basics.py`, `application/circuit_tool_adapters_basics.py`, `domain/circuits/circuits/integracion_lineal.py`, `ui/qml/Calculators.qml`. Sin migración.

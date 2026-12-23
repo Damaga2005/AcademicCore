@@ -24,6 +24,9 @@ Este paquete implementa el motor matemático puro de Señales y Sistemas para Ac
 | [`conv_view.py`](conv_view.py) | Convolución lineal y circular discreta, regímenes temporales transitorio y permanente. |
 | [`lti.py`](lti.py) | Comprobador de linealidad, invarianza temporal, causalidad y estabilidad BIBO; modelo de eco FIR, cancelador inverso IIR y reverberadores. |
 | [`transfer_function.py`](transfer_function.py) | `TransferFunctionZ` y `TransferFunctionS`, raíces complejas de Durand-Kerner, estabilidad, Bode, expansión en fracciones `residuez` y series de Fourier. |
+| [`rational_z.py`](rational_z.py) | Polinomios en $z^{-1}$ con fracciones exactas: producto, división, factor común y factores repetidos. |
+| [`system_text.py`](system_text.py) | Lee un sistema escrito (ecuación en diferencias, $h[n]$ o $H(z)$) y su entrada; rechaza los no lineales o variantes diciendo por qué. |
+| [`system_analysis.py`](system_analysis.py) | Polos y ceros con multiplicidad, $h[n]$ en forma cerrada, $\sum|h[n]|$, extremos de $|H(F)|$, retardo de grupo, fase lineal e inverso. |
 | [`fir_design.py`](fir_design.py) | Síntesis FIR por ventanas y muestreo en frecuencia, estimador Bellanger/Herrmann, clasificador de fase lineal (Tipos I a IV). |
 | [`iir_design.py`](iir_design.py) | Síntesis IIR por bilineal con prewarping, órdenes de Butterworth, Chebyshev I y Cauer/Elíptico (con integrales AGM exactas), secciones SOS y `sv_iir_d2`. |
 | [`windows.py`](windows.py) | Ventanas (Rectangular, Triangular, Hann, Hamming, Blackman, Kaiser con $I_0$ de Bessel), medidas analíticas y ganancia coherente. |
