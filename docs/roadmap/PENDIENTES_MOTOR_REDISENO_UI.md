@@ -2272,6 +2272,14 @@ Hecho — **Cartas ASM**, dentro de «Máquinas de estados» (`application/logic
 
 Límites: 4 entradas y 32 estados. No se dibujan flechas de un estado a otro. 
 
+Hecho — **Tiempos de memoria**, en «Estados → Memorias» (`application/logic_memory_timing.py`, `logic_memory_timing_drill.py`; `ui/qml_logic_memory_timing.py`, `LogicMemoryTime.qml`). No está en la maqueta. Problemas publicados, con márgenes exactos:
+
+- UBC ELEC 464, 1996, tarea 4 (8088 y 16550): de 23 filas de la pregunta 3, coinciden 14 y 9 no se pueden plantear (las cinco de ADS\*, el CS después de RD y de WR, y las dos de recuperación). La pregunta 2 (68HC11, 8 filas) tampoco: da los tiempos respecto a E.
+- UMBC CMPE 310 (8088 y EPROM, una espera) y Universidad Mustansiriyah (460 y 660 ns): coinciden.
+- Renesas R01AN0941 (dos esperas): parcial, porque la nota no dice que sean las mínimas.
+
+Límites: sin choque en el bus al pasar de leer a escribir, sin READY ni bus asíncrono, sin DRAM ni ráfagas; los retardos que se escriben en ns no cambian con el reloj.
+
 Hecho — **Placa DE2**, en «Probar» del logigrama (`application/logic_board.py`; `ui/qml_logic_board.py`, `LogicBoard.qml`). No está en la maqueta:
 
 - Los pines salen de *DE2 User Manual*, tablas 4.1 a 4.4, <https://www.cs.columbia.edu/%7Esedwards/classes/2012/4840/DE2_UserManual.pdf> (SHA-256 `733460b221f078f606d6216b2606d79379fa2a6f4b955a03ee2bacdd1f12b65f`). No se han contrastado con otra fuente ni en una placa, y el `.qsf` no se ha abierto en Quartus.

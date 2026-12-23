@@ -12,13 +12,13 @@
 | **DL-14 C** | Diseño guiado con MSI: MUX por Shannon, DEC+OR/NAND, ROM/LUT, expansión de módulos y comparativa de costes (§22.3-C) | `domain/digital/msi_diseno.py` | Tablas sin don't-care para síntesis exacta; potencias de 2 en expansión | `tests/test_dl14_analisis_msi.py` | Verificación exhaustiva sobre las $2^n$ filas de la tabla de verdad y todos los canales/códigos en expansión | **Implementada y verificada (dominio)** |
 | **DL-15** | CMOS (familias editables, márgenes, compatibilidad, VTC analítica, redes duales PDN/PUN, fan-out, potencia, pull-up) y temporización (setup/hold, inverso, reset, sincronizador 2 etapas) (§22.3-E/F) | `domain/digital/cmos.py`, `domain/digital/temporizacion_avanzada.py` | Aritmética exacta `Decimal`; valores típicos didácticos con aviso explícito; modelo cuadrático Shichman–Hodges | `tests/test_dl15_cmos_temporizacion.py` | Valores analíticos exactos de libro (inversor simétrico/asimétrico, márgenes TTL/CMOS, $R_{\min}/R_{\max}$, holguras setup/hold) | **Implementada y verificada (dominio)** |
 | **DL-16** | Cartas ASM (Moore/Mealy), conversión ASM→FSM, datapath+control (multiplicador sumas/desplazamientos, contador de unos), microprogramación y FSM concurrentes con detección de interbloqueo (§22.3-G, §22.4) | `domain/digital/seq/asm.py` | Cartas deterministas; operandos sin signo 1–16 bits | `tests/test_dl16_asm.py` | Simulación ASM frente a FSM sintetizada; multiplicador verificado exhaustivamente en $16 \times 16 = 256$ pares frente a `a * b` | **Implementada y verificada (dominio)** |
-| **DL-17** | Expansión de memorias, mapa de direcciones (decodificación total/parcial, solapes, huecos, ecuaciones `CS`), temporización SRAM/ROM, programación PLA y mapeo a $k$-LUT (§22.3-I/J) | `domain/digital/memorias_pld.py` | Tamaños potencia de 2; buses 2–24 bits (hasta 2^20 bloques); $k \in [2, 6]$ | `tests/test_dl17_memorias_pld.py`, `tests/test_logic_memory.py` (pantalla nueva) | Simulación exhaustiva de planos AND/OR de PLA y árbol de LUTs frente a todas las filas de la tabla de verdad; 60 mapas al azar dirección a dirección; oficiales, § «Mapa de direcciones» | **Implementada y verificada (dominio)** |
+| **DL-17** | Expansión de memorias, mapa de direcciones (decodificación total/parcial, solapes, huecos, ecuaciones `CS`), temporización SRAM/ROM, programación PLA y mapeo a $k$-LUT (§22.3-I/J) | `domain/digital/memorias_pld.py` | Tamaños potencia de 2; buses 2–24 bits (hasta 2^20 bloques); $k \in [2, 6]$ | `tests/test_dl17_memorias_pld.py`, `tests/test_logic_memory.py` y `tests/test_logic_memory_timing.py` (pantalla nueva) | Simulación exhaustiva de planos AND/OR de PLA y árbol de LUTs frente a todas las filas de la tabla de verdad; 60 mapas al azar dirección a dirección; oficiales, § «Mapa de direcciones» | **Implementada y verificada (dominio)** |
 | **DL-18** | Plantilla común de ejercicio con gráfica (§22.8), generador determinista sembrado para los 4 temas (§22.9) y corrector por eventos con tolerancia `Decimal` | `domain/digital/ejercicios_grafica.py` | Gráficas generadas siempre desde el motor (§22.11 #8); español (D12) | `tests/test_dl18_ejercicios_grafica.py` | Autoverificación determinista de todos los temas y casos de error/tolerancia | **Implementada y verificada (dominio)** |
 | **DL-19** | Scan chain, BIST (LFSR + MISR), ahorro por clock gating, pipelining con diagrama espacio-tiempo y burbujas, cruce de dominios de reloj CDC (§22.4) | `domain/digital/test_consumo_pipe.py` | LFSR/MISR 2–16 bits; aritmética exacta `Decimal` | `tests/test_dl19_test_consumo_pipe.py` | Detección de fallo stuck-at por firma MISR; periodo/ciclos/CDC frente a cálculo exacto | **Implementada y verificada (dominio)** |
 | **DL-20** | Coma fija `Qm.n`, SQNR, FIR directa/transpuesta, CORDIC rotación/vectorial, ADC flash/SAR, protocolos UART/SPI/I2C y paso MAC de LMS (§22.6) | `domain/digital/dsp_hw.py` | 100 % `int`/`Decimal` sin `float`; CORDIC 1–16 iteraciones | `tests/test_dl20_dsp_hw.py` | FIR directa ≡ transpuesta ≡ referencia exacta; CORDIC frente a $\cos(\pi/4),\sin(\pi/4),\|(3,4)\|$; round-trip UART + inyección de error | **Implementada y verificada (dominio)** |
 | **DL-21** | CPU educativa 16 bits (D13), ensamblador/desensamblador, ejecución ciclo a ciclo, endianness, caché (directa/asociativa/LRU/AMAT), memoria virtual/TLB e interrupciones (§22.5) | `domain/digital/cpu_educativa.py`, `domain/digital/jerarquia_memoria.py` | ISA fija de 22 instrucciones, 4 registros, 256 palabras de memoria | `tests/test_dl21_arquitectura.py` | Intérprete independiente del ISA (`interpretar_isa_referencia`, criterio §22.11 #7) y round-trip ensamblar/desensamblar | **Implementada y verificada (dominio)** |
 | **DL-22** | Hamming(7,4) y SECDED(8,4) por puertas XOR y decodificador de síndrome, CRC serie con LFSR y paridad (§22.7) | `domain/digital/codigos_hw.py` | Códigos binarios; polinomios CRC grado 1–32 | `tests/test_dl22_codigos_hw.py` | Exhaustivo 16 palabras × todos los errores simples y dobles en SECDED(8,4); CRC LFSR frente a división polinómica en GF(2) (§22.11 #6) | **Implementada y verificada (dominio)** |
-| **DL-23** | Placa Terasic DE2 virtual (datos reales manual/pines), cronograma estilo Quartus y ejemplos dorados Prácticas 0, 1 (`Nucli_P1`), 2 (`calc`) y 3 (`jocDE2`) (§22.13–22.14) | `domain/digital/placa_de2.py` | Sin HDL (D11); 7-seg y `KEY` activos a nivel bajo; `jocDE2` con LFSR sembrado | `tests/test_dl23_placa_de2.py` | `Nucli_P1` verificado en las **8 192 combinaciones** frente a reglas del ajedrez; `calc 5×3=15`; `jocDE2` y cronograma 800 ns | **Implementada y verificada (dominio)** |
+| **DL-23** | Placa Terasic DE2 virtual (datos reales manual/pines), cronograma estilo Quartus y ejemplos dorados Prácticas 0, 1 (`Nucli_P1`), 2 (`calc`) y 3 (`jocDE2`) (§22.13–22.14) | `domain/digital/placa_de2.py` | Sin HDL (D11); 7-seg y `KEY` activos a nivel bajo; `jocDE2` con LFSR sembrado | `tests/test_dl23_placa_de2.py`, `tests/test_logic_board.py` (pantalla nueva) | `Nucli_P1` verificado en las **8 192 combinaciones** frente a reglas del ajedrez; `calc 5×3=15`; `jocDE2` y cronograma 800 ns | **Implementada y verificada (dominio)** |
 
 ## 2. Interfaz Qt, optimizaciones y lo que NO está demostrado
 
@@ -192,3 +192,23 @@ D. Harris, transparencias de *CMOS VLSI Design*, 4.ª ed., tema 7, <https://page
 | *Static Power Example* | 584 mA, 275 mA y 859 mW | no soportado: las fugas no se calculan por anchura y tipo de transistor |
 
 En alcance, 2: 0 resueltos enteros, 1 parcial, 1 sin soporte, 0 fallan.
+
+## Tiempos de memoria: problemas publicados (2026-12-23)
+
+Por `application.logic_memory_timing.study`, en `tests/test_logic_memory_timing.py`, donde están las direcciones y los SHA-256. Márgenes exactos.
+
+| Fuente | En el alcance | Coinciden | No coinciden | Parciales | Sin soporte |
+|---|---|---|---|---|---|
+| UBC ELEC 464, 1996/97, tarea 4, pregunta 3 (tablas 3 a 6) | 23 | 14 | 0 | 0 | 9 |
+| Ídem, pregunta 2 (tablas 1 y 2) | 8 | 0 | 0 | 0 | 8 |
+| UMBC CMPE 310, 8088 y EPROM: una espera | 1 | 1 | 0 | 0 | 0 |
+| Universidad Mustansiriyah, 8088: 460 y 660 ns | 2 | 2 | 0 | 0 | 0 |
+| Renesas R01AN0941: dos esperas | 1 | 0 | 0 | 1 | 0 |
+
+En la de la UBC, los 133 ns en alto del reloj y el mínimo de 0 de la dirección siguiente son supuestos de la propia solución.
+
+## Placa DE2: pines (2026-12-23)
+
+Los 105 pines de `placa_de2.PINES_DE2_BASE` y los dos relojes son los de *DE2 User Manual*, tablas 4.1 a 4.4
+(<https://www.cs.columbia.edu/%7Esedwards/classes/2012/4840/DE2_UserManual.pdf>, SHA-256 `733460b221f078f606d6216b2606d79379fa2a6f4b955a03ee2bacdd1f12b65f`).
+Sin contrastar con una segunda fuente ni con una placa.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: tiempos entre procesador y memoria (UI-11), en la rama `ui/qml-base`
+
+- «Estados → Memorias → Tiempos»: con los tiempos de las dos hojas de datos dice si la memoria llega, cuánto sobra en cada camino, cuántas esperas hacen falta y hasta qué reloj aguanta.
+- Lectura y escritura, con el cronograma del peor caso y lo que tardan el decodificador, el registro de direcciones y el buffer.
+- Cuatro tipos de ejercicio con las equivocaciones de siempre.
+- Contrastado con problemas publicados: ver `tests/test_logic_memory_timing.py`.
+- Pruebas: ese fichero y `tests/test_qml_logic_memory_timing.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: el logigrama en una placa DE2 (UI-11), en la rama `ui/qml-base`
 
 - En «Probar», el circuito dibujado se enchufa a una DE2: interruptores, pulsadores, luces y cifras de 7 segmentos.

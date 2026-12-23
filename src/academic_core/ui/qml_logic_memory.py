@@ -14,7 +14,7 @@ from academic_core.application import logic_memory as L
 from academic_core.errors import AcademicCoreError
 from . import state_store
 
-PARTS = (("ram", "Leer y escribir"), ("queue", "Cola FIFO"), ("bus", "En un bus"))
+PARTS = (("ram", "Leer y escribir"), ("queue", "Cola FIFO"), ("bus", "En un bus"), ("time", "Tiempos"))
 _KINDS = dict(L.KINDS)
 KEY = "digital/memory"
 
@@ -28,7 +28,7 @@ class LogicMemoryBridge(QObject):
         self.nav = nav
         self._part = "ram"
         self._ram, self._queue, self._bus = L.RAMS[0][1], L.QUEUES[0][1], L.BUSES[0][1]
-        self._try = {"ram": 0, "queue": 0, "bus": 0}
+        self._try = {"ram": 0, "queue": 0, "bus": 0, "time": 0}
         self._rows = {"ram": 0, "queue": 0}
         self._burst = {"burst": "120", "put": "80", "take": "50"}
         self._where = ""
@@ -50,7 +50,7 @@ class LogicMemoryBridge(QObject):
         if ram.kind not in _KINDS or d["part"] not in dict(PARTS) or max(len(ram.steps), len(queue.steps)) > L.MAX_STEPS or len(bus.blocks) > L.MAX_BLOCKS:
             return
         self._burst = {k: str(d["burst"][k]) for k in self._burst}
-        self._try = {k: int(d["try"][k]) for k in self._try}
+        self._try = {k: int(d["try"].get(k, 0)) for k in self._try}
         self._ram, self._queue, self._bus, self._part, self._where = ram, queue, bus, d["part"], str(d["where"])
 
     def _save(self) -> None:
@@ -58,7 +58,7 @@ class LogicMemoryBridge(QObject):
 
     # -- calcular
     def _work(self) -> None:
-        self._wrong = {"ram": "", "queue": "", "bus": "", "depth": "", "where": ""}
+        self._wrong = {"time": "", "ram": "", "queue": "", "bus": "", "depth": "", "where": ""}
 
         def ask(part: str, fn, *args, empty=()):
             try:
@@ -88,7 +88,7 @@ class LogicMemoryBridge(QObject):
 
     @Slot(int)
     def example(self, i: int) -> None:
-        rows = {"ram": L.RAMS, "queue": L.QUEUES, "bus": L.BUSES}[self._part]
+        rows = {"ram": L.RAMS, "queue": L.QUEUES, "bus": L.BUSES}.get(self._part, ())
         if 0 <= i < len(rows):
             setattr(self, f"_{self._part}", rows[i][1])
             self._try[self._part] = i
@@ -138,7 +138,7 @@ class LogicMemoryBridge(QObject):
             if len(steps) < L.MAX_STEPS:
                 self._rows[part] = len(steps)
                 self._set(part, steps=(*steps, steps[-1] if steps else L.Access("0", True, "0") if part == "ram" else L.Move(True)))
-        elif len(self._bus.blocks) < L.MAX_BLOCKS:
+        elif part == "bus" and len(self._bus.blocks) < L.MAX_BLOCKS:
             have = {b[0] for b in self._bus.blocks}
             size = self._bus.blocks[-1][2] if self._bus.blocks else "1K"
             free = next((s for s in (self._chart.segments if self._chart else ()) if not s.names and s.last - s.first + 1 >= L.size_of(size)), None)
@@ -148,6 +148,8 @@ class LogicMemoryBridge(QObject):
     @Slot(int)
     def less(self, i: int) -> None:
         part = self._part
+        if part == "time":
+            return
         name = "blocks" if part == "bus" else "steps"
         rows = getattr(getattr(self, f"_{part}"), name)
         if 0 <= i < len(rows):
@@ -233,7 +235,7 @@ class LogicMemoryBridge(QObject):
     @Property("QVariant", notify=changed)
     def ask(self) -> dict:
         p, r, q, b = self._part, self._ram, self._queue, self._bus
-        rows = {"ram": L.RAMS, "queue": L.QUEUES, "bus": L.BUSES}[p]
+        rows = {"ram": L.RAMS, "queue": L.QUEUES, "bus": L.BUSES}.get(p, ())
         return {"parts": [{"id": i, "text": t} for i, t in PARTS], "part": p, "examples": [e[0] for e in rows], "example": self._try[p], "wrong": self._wrong[p],
                 "ram": {"lines": r.lines, "width": r.width, "kind": r.kind, "kinds": [{"id": i, "text": t} for i, t in L.KINDS], "steps": [asdict(s) for s in r.steps], "full": len(r.steps) >= L.MAX_STEPS},
                 "queue": {"depth": q.depth, "width": q.width, "steps": [asdict(s) for s in q.steps], "full": len(q.steps) >= L.MAX_STEPS},

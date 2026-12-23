@@ -10,7 +10,8 @@ Column {
     readonly property var a: logicmemory.ask
     readonly property var h: logicmemory.hand
     readonly property string part: a.part
-    readonly property bool cells: part !== "bus"
+    readonly property bool timed: part === "time"
+    readonly property bool cells: part !== "bus" && !timed
     readonly property var now: part === "ram" ? logicmemory.ram : logicmemory.queue
     readonly property var model: part === "ram" ? a.ram : a.queue
     readonly property bool wide: width >= 940
@@ -21,10 +22,12 @@ Column {
     component Head: AcText { wrapMode: Text.WordWrap; font.pixelSize: 15; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
     component Tag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
     component Count: SimPick { property int most: 16; property int low: 1; field: 72; rows: Array.from({ length: most - low + 1 }, (_, i) => ({ id: String(low + i), text: String(low + i) })) }
-    AcSegmented { objectName: "memPart"; visible: root.width >= 440; controlled: true; model: root.a.parts.map(p => p.text); currentIndex: root.a.parts.findIndex(p => p.id === root.part); onPicked: i => logicmemory.go(root.a.parts[i].id) }
-    SimPick { visible: root.width < 440; key: "memPart"; label: "Ver"; field: 180; rows: root.a.parts; current: root.part; onPicked: id => logicmemory.go(id) }
-    Words { width: root.width; text: root.part === "ram" ? "Escribe y lee dirección a dirección, y mira qué sale y cómo queda la memoria. Los números van en hexadecimal." : root.part === "queue" ? "El primero que entra es el primero que sale. Sirve para que uno escriba y otro lea a ritmos distintos." : "Varias memorias comparten las líneas de dirección. Di dónde empieza cada una: aquí ves cuándo contesta y si alguna choca." }
+    AcSegmented { objectName: "memPart"; visible: root.width >= 540; controlled: true; model: root.a.parts.map(p => p.text); currentIndex: root.a.parts.findIndex(p => p.id === root.part); onPicked: i => logicmemory.go(root.a.parts[i].id) }
+    SimPick { visible: root.width < 540; key: "memPart"; label: "Ver"; field: 180; rows: root.a.parts; current: root.part; onPicked: id => logicmemory.go(id) }
+    Loader { active: root.timed; visible: active; width: root.width; sourceComponent: LogicMemoryTime { width: root.width } }
+    Words { visible: !root.timed; width: root.width; text: root.part === "ram" ? "Escribe y lee dirección a dirección, y mira qué sale y cómo queda la memoria. Los números van en hexadecimal." : root.part === "queue" ? "El primero que entra es el primero que sale. Sirve para que uno escriba y otro lea a ritmos distintos." : "Varias memorias comparten las líneas de dirección. Di dónde empieza cada una: aquí ves cuándo contesta y si alguna choca." }
     GridLayout {
+        visible: !root.timed
         width: root.width
         columns: root.wide ? 2 : 1
         columnSpacing: 18; rowSpacing: 18
@@ -194,7 +197,7 @@ Column {
     }
     AcCard {
         id: board
-        visible: root.a.wrong === "" && (!root.cells || root.now.row >= 0)
+        visible: !root.timed && root.a.wrong === "" && (!root.cells || root.now.row >= 0)
         width: root.width
         readonly property real inside: width - 2 * Theme.card_x
         Head { width: board.inside; text: root.cells ? "Cronograma" : "Cuándo contesta cada una" }
@@ -246,6 +249,7 @@ Column {
     }
     AcCard {
         id: drill
+        visible: !root.timed
         width: root.width
         readonly property real inside: width - 2 * Theme.card_x
         Head { width: drill.inside; text: "Practicar" }
