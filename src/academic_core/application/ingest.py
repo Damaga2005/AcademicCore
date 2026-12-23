@@ -24,6 +24,7 @@ from academic_core.domain import resources as R
 from academic_core.domain.entities import ResourceReference
 from academic_core.domain.identity import make
 from academic_core.errors import AcademicCoreError
+from academic_core.documents.limits import MAX_ARCHIVE_FILES
 from academic_core.documents.office_security import safe_open_zip
 from academic_core.errors import AdapterError, ValidationError
 from academic_core.resources.adapters import UnsupportedType, adapter_for, detect_kind
@@ -31,7 +32,7 @@ from academic_core.resources.adapters import UnsupportedType, adapter_for, detec
 
 def _check_zip(data: bytes) -> None:
     try:
-        safe_open_zip(data, kind="zip").close()
+        safe_open_zip(data, kind="zip", max_files=MAX_ARCHIVE_FILES).close()
     except (ValidationError, AdapterError) as exc:
         raise UnsupportedType(f"zip rejected: {exc}") from None
 

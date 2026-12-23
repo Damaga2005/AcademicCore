@@ -9,12 +9,21 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from academic_core.documents import symbol_font
+
 _COMBINING = {"´": "\u0301", "`": "\u0300", "¨": "\u0308", "˜": "\u0303"}
 # accent, optional gap, letter that takes it (dotless i included)
-_ACCENTED = re.compile(r"([´¨˜]) ?([aeiouıAEIOUnN])|(`) ?([aeouıAEOU])(?![\w`])|(?<=[^\W\d_])(`) ?([aeiouıAEIOU])")
+_ACCENTED = re.compile(r"([´¨˜]) ?([aeiouıAEIOUnN])|(`) ?([aeouıAEOU])(?![\w`])|(?<=[^\W\d_’'])(`) ?([aeiouıAEIOU])")
 _CEDILLA = re.compile(r"¸ ?([cC])|([cC]) ?¸")
 # `code` spans keep their backticks (a TeX accent sits right after a letter)
 _CODE = re.compile(r"((?<![^\W\d_])`[^`\s](?:[^`\n]*[^`\s])?`(?![^\W\d_]))")
+# PDFium puts the accent of a final capital or word after its letter
+_TRAILING = re.compile(r"([aeiouAEIOU])([´`¨])(?![\w`])")
+_HYPHEN_BREAK = re.compile(r"(?<=[^\W\d_])[\ufffe\x02\xad]\s*")
+_JUNK = re.compile(r"[\x00-\x08\x0b\x0e-\x1f\ue000-\uf8ff\ufffe\ufffd\xad]|/H\d{4,6}|\(cid:\d+\)")
+# leftovers of an accent already applied or drawn apart from its letter
+_IS = re.compile(r"(?<!\w)([Ee])s ?´(?!\w)")
+_STRAY = re.compile(r"(?<=[áéíóúàèìòùïü])[´¨]|(?<!\S)[´¨](?!\S)", re.IGNORECASE)
 _LIGATURES = {"ﬀ": "ff", "ﬁ": "fi", "ﬂ": "fl", "ﬃ": "ffi", "ﬄ": "ffl"}
 
 
@@ -24,10 +33,19 @@ def _compose(match: re.Match) -> str:
     return unicodedata.normalize("NFC", letter + _COMBINING[accent])
 
 
+def _clean(text: str) -> str:
+    text = _IS.sub(lambda m: ("É" if m.group(1) == "E" else "é") + "s", text)
+    text = _ACCENTED.sub(_compose, _STRAY.sub("", text))
+    text = _TRAILING.sub(lambda m: unicodedata.normalize("NFC", m.group(1) + _COMBINING[m.group(2)]), text)
+    return _STRAY.sub("", text)
+
+
 def repair(text: str) -> str:
     for ligature, plain in _LIGATURES.items():
         text = text.replace(ligature, plain)
+    text = symbol_font.translate(_HYPHEN_BREAK.sub("", text))
+    text = _JUNK.sub("", text)
     text = _CEDILLA.sub(lambda m: "ç" if (m.group(1) or m.group(2)) == "c" else "Ç", text)
     parts = _CODE.split(text)
-    parts[::2] = [_ACCENTED.sub(_compose, part) for part in parts[::2]]
+    parts[::2] = [_clean(part) for part in parts[::2]]
     return "".join(parts)

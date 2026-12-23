@@ -16,6 +16,8 @@ _PAGE_NUMBER = re.compile(r"^(p[áà]g(ina|\.)?|page)?\s*\d{1,4}(\s*(/|de|of)\s*
 _NUMBERED = re.compile(r"^(\d{1,2}(?:\.\d{1,2}){0,3})\.?\s+(\S.{0,78})$")
 _BULLET = re.compile(r"^(?:[•·▪‣◦●\-–*]|\(?[a-z]\))\s+(\S.*)$")
 _END = (".", ":", "?", "!", ";")
+# contents-page entry: "Title ........ 34"
+_LEADER = re.compile(r"^(.*?)\s*(?:\.\s?){5,}\s*(\d{1,4})$")
 _WORD = re.compile(r"[^\W\d_]{4}")
 _TRAILING_PAGE = re.compile(r"\s\d{1,4}$")
 
@@ -98,6 +100,12 @@ def blocks(text: str) -> list[A.Node]:
         if not line:
             close()
             continue
+        entry = _LEADER.match(line)
+        if entry:
+            if para:
+                close()
+            items.append(f"{entry.group(1)} … {entry.group(2)}")
+            continue
         level = _heading_level(lines, i)
         bullet = _BULLET.match(line)
         if level:
@@ -107,7 +115,7 @@ def blocks(text: str) -> list[A.Node]:
             if para:
                 close()
             items.append(bullet.group(1))
-        elif items and not items[-1].endswith(_END) and line[:1].islower():
+        elif items and not items[-1].endswith(_END) and " … " not in items[-1] and line[:1].islower():
             items[-1] += " " + line
         else:
             if items:

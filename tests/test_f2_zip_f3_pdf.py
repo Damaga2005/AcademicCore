@@ -62,7 +62,7 @@ def _pdf_with_table() -> bytes:
     canvas = pytest.importorskip("reportlab.pdfgen.canvas")
     buf = io.BytesIO()
     c = canvas.Canvas(buf)
-    for i, row in enumerate([("R", "I", "P"), ("100", "50", "250"), ("220", "22", "113")]):
+    for i, row in enumerate([("Res", "Int", "Pot"), ("100", "50", "250"), ("220", "22", "113")]):
         for j, cell in enumerate(row):
             c.drawString(72 + 120 * j, 700 - 16 * i, cell)
     c.save()

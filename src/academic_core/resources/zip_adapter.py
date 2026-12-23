@@ -11,6 +11,7 @@ import zipfile
 import zlib
 
 from academic_core.documents import dispatch
+from academic_core.documents import limits as L
 from academic_core.documents.office_security import safe_open_zip
 from academic_core.domain.ports import ExtractedContent, ResourceExtractor
 from academic_core.errors import AdapterError, ValidationError
@@ -32,7 +33,7 @@ class ZipAdapter(ResourceExtractor):
         from academic_core.resources.adapters import MAX_INDEX_CHARS, REGISTRY, UnsupportedType, detect_kind
 
         try:
-            archive = safe_open_zip(data, kind="zip")
+            archive = safe_open_zip(data, kind="zip", max_files=L.MAX_ARCHIVE_FILES)
         except (ValidationError, AdapterError) as exc:
             return ExtractedContent(status="failed", metadata={"size": len(data)}, warnings=(str(exc),))
         parts: list[str] = []

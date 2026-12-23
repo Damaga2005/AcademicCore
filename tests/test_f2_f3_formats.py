@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import zipfile
+from collections import Counter
 
 import pytest
 
@@ -300,3 +301,66 @@ def test_read_scans_builds_only_unread_pdfs(core, monkeypatch):
     got = core.documents.read_scans()
     assert (got["pending"], got["read"], got["failed"]) == (1, 1, 0)
     assert core.fts.search("osciloscopio") and core.documents.unread_scans() == []
+
+
+def test_symbol_font_hyphen_breaks_and_junk():
+    broken = "\uf072 \uf03d m/V, \uf0f2 f\ue123, expli\ufffe\ncació\x04 y /H11005 fin\n\uf0b7 punto"
+    assert repair(broken) == "ρ = m/V, ∫ f, explicació y  fin\n• punto"
+
+
+def test_leftover_accents_are_removed():
+    assert repair("Es ´ clar: la Secció´ és ´ aquesta, es´ 2") == "És clar: la Secció és  aquesta, és 2"
+
+
+def test_pdfium_is_used_and_pypdf_is_the_fallback(monkeypatch):
+    from academic_core.pdf import pdfium
+
+    if not pdfium.available():
+        pytest.skip("pypdfium2 not installed")
+    canvas = pytest.importorskip("reportlab.pdfgen.canvas")
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf)
+    c.drawString(72, 700, "Teorema de Gauss")
+    c.save()
+    backend = NativePDFBackend()
+    assert backend.extract_pages(buf.getvalue())[0].strip() == "Teorema de Gauss"
+    assert backend.render_page(buf.getvalue(), 0).startswith(b"\x89PNG")
+    monkeypatch.setattr(pdfium, "available", lambda: False)
+    assert backend.extract_pages(buf.getvalue())[0].strip() == "Teorema de Gauss"
+
+
+def test_page_with_only_vector_drawing_is_rendered_for_ocr():
+    from academic_core.pdf import pdfium
+
+    canvas = pytest.importorskip("reportlab.pdfgen.canvas")
+    if not pdfium.available():
+        pytest.skip("pypdfium2 not installed")
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf)
+    c.line(72, 700, 300, 700)
+    c.save()
+    doc = PDFEngine(NativePDFBackend()).to_document(buf.getvalue(), ocr=lambda png: "trazo leído")
+    assert "trazo leído" in to_text(doc)
+
+
+def test_large_course_archive_is_accepted(core):
+    data = _zip({f"p{n}/notas{n}.txt": f"apunte{n}" for n in range(1500)})
+    assert core.ingest.import_bytes(data, "curso.zip").kind == "zip"
+    assert core.fts.search("apunte1499")
+
+
+def test_contents_page_becomes_one_entry_per_line():
+    got = blocks("2.1 Posición ........ 30\n2.2 Momento cinético . . . . . . . 34\nel texto sigue aquí.")
+    assert [n.kind for n in got] == ["list", "paragraph"] and len(got[0].children) == 2
+    assert "Posición … 30" in to_text(A.Document(children=(got[0],)))
+
+
+def test_mt_extra_accents_are_not_read_as_greek():
+    from academic_core.documents import symbol_font as sf
+
+    assert sf.is_accent_font("MT-Extra", Counter()) and sf.is_accent_font("F4", Counter({0xF072: 90, 0xF03D: 1}))
+    assert not sf.is_accent_font("F3", Counter({0xF072: 5, 0xF03D: 9}))
+    assert not sf.is_accent_font("SymbolMT", Counter({0xF072: 9}))
+    text = "v\uf072 y \uf072 \uf029 densidad \uf072"
+    assert repair(sf.accents(text, [True, True, True, False])) == "v\u20d7 y   densidad ρ"
+    assert sf.accents("Dado v\n\uf072\nes tangente", [True]) == "Dado v\nes tangente"

@@ -14,6 +14,7 @@ from abc import ABC, abstractmethod
 from academic_core.documents import ast as A
 from academic_core.documents import limits as L
 from academic_core.documents.pdf_text import repair
+from academic_core.pdf import pdfium
 from academic_core.pdf.layout import blocks as text_blocks, strip_running
 from academic_core.pdf.tables import split_blocks, table_node
 
@@ -94,9 +95,19 @@ class NativePDFBackend(PDFBackend):
 
     def extract_pages(self, data: bytes) -> list[str]:
         r = self._reader(data)
+        if pdfium.available() and not r.is_encrypted:
+            try:
+                return pdfium.page_texts(data)
+            except Exception:  # a file PDFium rejects may still be readable by pypdf
+                pass
         return [repair(r.pages[p].extract_text() or "") for p in range(len(r.pages))]
 
     def layout_pages(self, data: bytes) -> list[str]:
+        if pdfium.available():
+            try:
+                return pdfium.page_layouts(data)
+            except Exception:
+                pass
         out = []
         for page in self._reader(data).pages:
             try:
@@ -130,6 +141,11 @@ class NativePDFBackend(PDFBackend):
                     found.append((image.name, b""))
             out.append(found)
         return out
+
+    def render_page(self, data: bytes, page: int, dpi: int = 200) -> bytes:
+        if not pdfium.available():
+            raise UnsupportedOperation("rendering needs pypdfium2")
+        return pdfium.render_png(data, page, dpi)
 
     def merge(self, pdfs: list[bytes]) -> bytes:
         from pypdf import PdfWriter
@@ -225,10 +241,18 @@ class PDFEngine:
             every = images[i] if i < len(images) else []
             found = [(name, png) for name, png in every if png]
             unreadable += len(every) - len(found)
-            if not body and found and ocr is not None and ocr_pages < MAX_OCR_PAGES:
+            if not body and ocr is not None and ocr_pages < MAX_OCR_PAGES:
+                # the rendered page covers vector ink and tiled scans too
+                try:
+                    sources = [("page", self.backend.render_page(data, i))]
+                except Exception:  # no renderer: fall back to the embedded images
+                    sources = found
+            else:
+                sources = []
+            if sources:
                 ocr_pages += 1
                 seen = []
-                for _name, png in found:
+                for _name, png in sources:
                     try:
                         seen.append(ocr(png).strip())
                     except Exception:  # one unreadable image must not lose the document

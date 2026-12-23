@@ -14,6 +14,7 @@ from html.parser import HTMLParser
 from academic_core.documents.decode import decode_text
 from academic_core.documents.pdf_text import repair
 from academic_core.domain.ports import ExtractedContent, ResourceExtractor
+from academic_core.pdf import pdfium
 from academic_core.resources.office_adapter import OfficeAdapter
 from academic_core.resources.zip_adapter import ZipAdapter
 
@@ -151,6 +152,15 @@ class HtmlAdapter(ResourceExtractor):
                                 metadata={"size": len(data), "title": title})
 
 
+def _pdfium_texts(data: bytes) -> list[str] | None:
+    if not pdfium.available():
+        return None
+    try:
+        return pdfium.page_texts(data, limit=MAX_INDEX_CHARS)
+    except Exception:  # pypdf gets its chance next
+        return None
+
+
 class PdfAdapter(ResourceExtractor):
     kind = "pdf"
     name = "pdf"
@@ -169,11 +179,13 @@ class PdfAdapter(ResourceExtractor):
         try:
             reader = PdfReader(io.BytesIO(data))
             pages = len(reader.pages)
-            out: list[str] = []
-            for page in reader.pages:
-                out.append(repair(page.extract_text() or ""))
-                if sum(map(len, out)) >= MAX_INDEX_CHARS:
-                    break
+            out = _pdfium_texts(data) if not reader.is_encrypted else None
+            if out is None:
+                out = []
+                for page in reader.pages:
+                    out.append(repair(page.extract_text() or ""))
+                    if sum(map(len, out)) >= MAX_INDEX_CHARS:
+                        break
             text = "\n".join(out)
             trunc = len(text) >= MAX_INDEX_CHARS
             return ExtractedContent(
