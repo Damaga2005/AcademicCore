@@ -126,13 +126,22 @@ def design_fir_parks_mcclellan_bands(
             grid_F.append(lo + (hi - lo) * i / (n_pts - 1) if n_pts > 1 else lo)
             grid_band.append(idx)
     grid_w = [2.0 * math.pi * f for f in grid_F]
-    grid_basis = [_basis(K, type_ii, w) for w in grid_w]
+    grid_desired = [bands[b][2] for b in grid_band]
+    grid_weight = [bands[b][3] for b in grid_band]
 
-    def desired_at(i: int) -> float:
-        return bands[grid_band[i]][2]
+    from academic_core.domain.signals.backend import backend
 
-    def weight_at(i: int) -> float:
-        return bands[grid_band[i]][3]
+    use_np = backend.has_numpy
+    if use_np:
+        import numpy as np  # type: ignore
+
+        k_vec = np.arange(K, dtype=float) + (0.5 if type_ii else 0.0)
+        grid_basis_np = np.cos(np.outer(np.asarray(grid_w, dtype=float), k_vec))
+        grid_des_np = np.asarray(grid_desired, dtype=float)
+        grid_wgt_np = np.asarray(grid_weight, dtype=float)
+        grid_basis = None
+    else:
+        grid_basis = [_basis(K, type_ii, w) for w in grid_w]
 
     extremal_F: List[float] = []
     for r in range(R):
@@ -152,22 +161,43 @@ def design_fir_parks_mcclellan_bands(
     coeffs: List[float] = [0.0] * K
     iterations = 0
     for iterations in range(1, max_iterations + 1):
-        matrix: List[List[float]] = []
-        rhs: List[float] = []
-        for i, F in enumerate(extremal_F):
-            des, wgt, _ = _desired_weight_at(bands, F)
-            row = _basis(K, type_ii, 2.0 * math.pi * F) + [(-1.0) ** i / wgt]
-            matrix.append(row)
-            rhs.append(des)
-        sol = _solve_linear(matrix, rhs)
-        coeffs = sol[:K]
-        delta = sol[K]
+        if use_np:
+            mat_np = np.empty((R, R), dtype=float)
+            rhs_np = np.empty(R, dtype=float)
+            for i, F in enumerate(extremal_F):
+                des, wgt, _ = _desired_weight_at(bands, F)
+                mat_np[i, :K] = np.cos((2.0 * math.pi * F) * k_vec)
+                mat_np[i, K] = (-1.0 if (i & 1) else 1.0) / wgt
+                rhs_np[i] = des
+            try:
+                sol_np = np.linalg.solve(mat_np, rhs_np)
+                coeffs = sol_np[:K].tolist()
+                delta = float(sol_np[K])
+            except np.linalg.LinAlgError:
+                sol = _solve_linear(mat_np.tolist(), rhs_np.tolist())
+                coeffs = sol[:K]
+                delta = sol[K]
+                sol_np = np.asarray(sol, dtype=float)
+            errors_np = grid_wgt_np * (grid_des_np - grid_basis_np @ sol_np[:K])
+            errors = errors_np.tolist()
+            wmax = float(np.max(np.abs(errors_np)))
+        else:
+            matrix: List[List[float]] = []
+            rhs: List[float] = []
+            for i, F in enumerate(extremal_F):
+                des, wgt, _ = _desired_weight_at(bands, F)
+                row = _basis(K, type_ii, 2.0 * math.pi * F) + [(-1.0) ** i / wgt]
+                matrix.append(row)
+                rhs.append(des)
+            sol = _solve_linear(matrix, rhs)
+            coeffs = sol[:K]
+            delta = sol[K]
 
-        errors: List[float] = []
-        for gi in range(len(grid_F)):
-            amp = sum(c * b for c, b in zip(coeffs, grid_basis[gi]))
-            errors.append(weight_at(gi) * (desired_at(gi) - amp))
-        wmax = max(abs(e) for e in errors)
+            errors = [
+                grid_weight[gi] * (grid_desired[gi] - sum(c * b for c, b in zip(coeffs, grid_basis[gi])))
+                for gi in range(len(grid_F))
+            ]
+            wmax = max(abs(e) for e in errors)
         if best is None or wmax < best[0]:
             best = (wmax, coeffs[:], abs(delta), extremal_F[:], iterations)
 
@@ -243,16 +273,25 @@ def design_fir_parks_mcclellan_bands(
             h[K + k] += coeffs[k] / 2.0
     band_errors: List[BandErrorReport] = []
     weighted_max = 0.0
-    for idx, (_, _, desired, wgt) in enumerate(bands):
-        vals = []
-        for gi in range(len(grid_F)):
-            if grid_band[gi] != idx:
-                continue
-            amp = sum(c * b for c, b in zip(coeffs, grid_basis[gi]))
-            vals.append(abs(desired - amp))
-        mae = max(vals) if vals else 0.0
-        weighted_max = max(weighted_max, mae * wgt)
-        band_errors.append(BandErrorReport(band_index=idx, desired=desired, max_abs_error=mae, max_weighted_error=mae * wgt))
+    if use_np:
+        amps_np = grid_basis_np @ np.asarray(coeffs, dtype=float)
+        gb_np = np.asarray(grid_band, dtype=int)
+        for idx, (_, _, desired, wgt) in enumerate(bands):
+            vals_np = np.abs(desired - amps_np[gb_np == idx])
+            mae = float(vals_np.max()) if vals_np.size else 0.0
+            weighted_max = max(weighted_max, mae * wgt)
+            band_errors.append(BandErrorReport(band_index=idx, desired=desired, max_abs_error=mae, max_weighted_error=mae * wgt))
+    else:
+        for idx, (_, _, desired, wgt) in enumerate(bands):
+            vals = []
+            for gi in range(len(grid_F)):
+                if grid_band[gi] != idx:
+                    continue
+                amp = sum(c * b for c, b in zip(coeffs, grid_basis[gi]))
+                vals.append(abs(desired - amp))
+            mae = max(vals) if vals else 0.0
+            weighted_max = max(weighted_max, mae * wgt)
+            band_errors.append(BandErrorReport(band_index=idx, desired=desired, max_abs_error=mae, max_weighted_error=mae * wgt))
     return ParksMcClellanResult(
         b_coefficients=h,
         order_M=M,

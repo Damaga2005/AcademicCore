@@ -89,3 +89,62 @@ def test_magnitude_is_the_quotient_of_the_products_for_any_zeros():
                               poles=(-1 + 2j, -4 + 0j), gain=2.5, h_ref=1.0, sections=())
     s = 2j * math.pi * 0.7
     assert p.prototype_magnitude_at_hz(0.7) == pytest.approx(abs(2.5 * (s + 3 - 1j) / ((s + 1 - 2j) * (s + 4))))
+
+
+@pytest.mark.parametrize("family", FAMILIES)
+def test_bandpass_meets_template_and_is_stable(family):
+    p = analog_filter_prototype(family, 1000.0, 500.0, 1.0, 35.0, fp2_hz=2000.0, fa2_hz=4000.0)
+    assert p.response == "bandpass"
+    assert p.order == 2 * p.prototype_order
+    assert all(q.real < 0 for q in p.poles)
+    passband = np.linspace(1000.0, 2000.0, 1001)
+    stop1 = np.linspace(50.0, 500.0, 501)
+    stop2 = np.geomspace(4000.0, 40000.0, 501)
+    assert _atten_db(p, passband).max() <= 1.0 + 1e-5
+    assert _atten_db(p, stop1).min() >= 35.0 - 1e-5
+    assert _atten_db(p, stop2).min() >= 35.0 - 1e-5
+
+
+@pytest.mark.parametrize("family", FAMILIES)
+def test_bandstop_meets_template_and_is_stable(family):
+    p = analog_filter_prototype(family, 500.0, 1000.0, 1.0, 35.0, fp2_hz=4000.0, fa2_hz=2000.0)
+    assert p.response == "bandstop"
+    assert p.order == 2 * p.prototype_order
+    assert all(q.real < 0 for q in p.poles)
+    pass1 = np.linspace(10.0, 500.0, 501)
+    pass2 = np.geomspace(4000.0, 40000.0, 501)
+    stop = np.linspace(1000.0, 2000.0, 1001)
+    assert _atten_db(p, pass1).max() <= 1.0 + 1e-5
+    assert _atten_db(p, pass2).max() <= 1.0 + 1e-5
+    assert _atten_db(p, stop).min() >= 35.0 - 1e-5
+
+
+def test_bessel_with_explicit_order_lp_and_bp():
+    p = analog_filter_prototype("bessel", 1000.0, 4000.0, 3.0, 20.0, order=4)
+    assert p.family == "bessel" and p.response == "lowpass" and p.order == 4
+    assert all(q.real < 0 for q in p.poles)
+    # Bessel-Thomson normalized to -3 dB at fp
+    assert p.attenuation_db_at_hz(1000.0) == pytest.approx(3.0103, abs=0.05)
+    assert p.attenuation_db_at_hz(0.0) == pytest.approx(0.0, abs=1e-6)
+
+    bp = analog_filter_prototype("bessel", 1000.0, 400.0, 3.0, 20.0, order=2, fp2_hz=2000.0, fa2_hz=5000.0)
+    assert bp.response == "bandpass" and bp.order == 4
+    assert all(q.real < 0 for q in bp.poles)
+
+
+def test_realize_analog_filter_delegates_to_circuits():
+    from academic_core.domain.signals.analog_filter_prototype import realize_analog_filter
+
+    p = analog_filter_prototype("butterworth", 1000.0, 3000.0, 1.0, 30.0)
+    real = realize_analog_filter(p, tecnologia="rc")
+    assert real.prototype == p
+    assert len(real.stages) >= 1
+    assert real.mna_verified is True
+    assert real.ap_real_db <= 1.0 + 1e-3
+    assert real.as_real_db >= 30.0 - 1e-3
+
+    pbp = analog_filter_prototype("chebyshev1", 1000.0, 500.0, 1.0, 25.0, fp2_hz=2000.0, fa2_hz=4000.0)
+    real_bp = realize_analog_filter(pbp, tecnologia="rc")
+    assert real_bp.mna_verified is True
+    assert len(real_bp.stages) >= 2
+

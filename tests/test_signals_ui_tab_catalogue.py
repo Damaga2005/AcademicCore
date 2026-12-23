@@ -190,7 +190,7 @@ def _defs(module: str) -> set[str]:
 
 def test_catalogue_matches_addtab_calls_in_order():
     rows = _catalogue()
-    assert [r["n"] for r in rows] == list(range(1, 18))
+    assert [r["n"] for r in rows] == list(range(1, 21))
     assert [(r["builder"], r["label"]) for r in rows] == _addtab_calls()
     assert all(r["label"].startswith(f"{r['n']}. ") for r in rows)
     assert all(r["resp"] for r in rows)
@@ -199,7 +199,7 @@ def test_catalogue_matches_addtab_calls_in_order():
 def test_catalogue_mixins_are_exactly_the_panel_bases():
     rows = _catalogue()
     listed = [m for r in rows for m in r["mixins"]]
-    assert len(listed) == len(set(listed)) == 20
+    assert len(listed) == len(set(listed)) == 23
     assert set(listed) == set(_mixin_modules())
 
 
@@ -267,7 +267,7 @@ def test_current_docs_state_17_tabs():
         if re.search(r"\b(10|12) pesta[ñn]as\b", line):
             assert "histór" in line.lower(), line
     src = (UI / "signals_lab.py").read_text(encoding="utf-8")
-    assert "12 prácticas" not in src and "17 prácticas" in src
+    assert "12 prácticas" not in src and "20 prácticas" in src
 
 
 @pytest.fixture
@@ -740,8 +740,8 @@ def domain_call_log():
             while guard(caller):
                 caller = caller.f_back
             if caller is not None and caller.f_code.co_filename in ui_files:
-                seen.add((frame.f_code.co_qualname, frame.f_code.co_filename.rsplit("/", 1)[1],
-                          caller.f_code.co_filename.rsplit("/", 1)[1]))
+                seen.add((frame.f_code.co_qualname, Path(frame.f_code.co_filename).name,
+                          Path(caller.f_code.co_filename).name))
     sys.setprofile(prof)
     threading.setprofile(prof)
     try:

@@ -37,21 +37,25 @@ Punto de entrada. Si otro documento de SignalsLab dice algo distinto sobre el es
 
 ## 3. Lo que queda
 
-### 3.1 Descrito en la especificación y sin construir
+### 3.1 Descrito en la especificación — construido el 2026-12-23 (ampliación) y qué sigue sin construir
 
-Comprobado contra el árbol el 2026-12-23. La especificación ([`SIGNALS_LAB.md`](SIGNALS_LAB.md)) es un diseño; nada de esta tabla existe.
+Comprobado contra el árbol el 2026-12-23 tras completar las piezas pendientes de dominio y UI:
 
-| Pieza | Dónde se describe | De qué depende |
-|---|---|---|
-| Pestañas «Prácticas», «Ejercicios» y «Calculadoras» | interfaz (hay 17 pestañas, ninguna de estas tres) | las tres filas siguientes |
-| Guiones P0–P11 | prácticas | material de P3 y P8, que no está en el repositorio |
-| Generador sembrado de ejercicios, corrector y tipo de pregunta «señales» (`generator.py`, `resolution.py`, `process.py`, `exact.py`, `verify.py`) | ejercicios | diseño propio; corrector independiente del generador |
-| Informe de práctica | §14 en adelante | prácticas y ejercicios |
-| Formato de proyecto `signals-lab/1` | persistencia | — |
-| MP3 | audio | un decodificador externo |
-| Adaptadores `application/signals_*` previstos (salvo la fachada y `signals_waveform`), `infrastructure/audio.py`, `oracles.py`, `ui/signals_page.py`, `ui/plot/` | arquitectura | lo que existe está organizado de otra forma |
-| `AnalogFilterRealization`; paso banda, rechazo de banda y Bessel en `AnalogFilterPrototype` | §12.11, §23.4 | Circuitos ya diseña la realización (`circuits/filtros.py`); falta la unión |
-| Interfaz para flat-top, sonificación, `waveform_to_signal` y `AnalogFilterPrototype` | §23, §28.1 | — |
+- **Construido y verificado en local (sin CI):**
+  - `AnalogFilterPrototype` completo (paso bajo, paso alto, paso banda, rechazo de banda y Bessel con orden explícito) + `AnalogFilterRealization` delegado en `circuits/filtros.py` con verificación MNA (`domain/signals/analog_filter_prototype.py`).
+  - Suite completa de **25 calculadoras C1–C25** con pasos y sellos (`domain/signals/calculators_suite.py`).
+  - Formato canónico de proyecto **`signals-lab/1`** con digest SHA-256 y rechazo cerrado (`domain/signals/project_document.py`).
+  - Generador sembrado de ejercicios (10 familias de §21.4) + corrector determinista independiente (incluida corrección de filtros por propiedad y diagnóstico de errores comunes §21.5: `domain/signals/exercise_generator.py`, `domain/signals/exercise_corrector.py`).
+  - Guiones de prácticas **P0–P11** (con **P3 y P8 explícitamente reservadas** por D22), verificador de dimensiones matriciales P0, generador de scripts MATLAB (`nc_fitxer.m`) e informes en Markdown/HTML (`domain/signals/practices_guide.py`).
+  - Adaptador de entrada **WAV y MP3** vía `ffmpeg` con fallo cerrado `SignalsStatus.UNAVAILABLE` si no hay decodificador (`application/signals_audio_io.py`).
+  - **20 pestañas** en `SignalsLabPanel` (23 mixins): añadidas **«18. Calculadoras (C1-C25) y Prototipos»**, **«19. Ejercicios y Correccion»** y **«20. Practicas P0-P11 e Informes»**, cableando también flat-top, sonificación y prototipo/realización analógica (`SIGNALS_UI_TABS.md`).
+  - Corrección de portabilidad Windows (`.as_posix()`) en `tools/signals_lab_boundaries.py` (`77 nombres, 0 problemas`).
+
+- **Sigue sin construir o fuera de alcance:**
+  - Contenido de **P3 y P8** (reservadas por D22 hasta disponer del material docente).
+  - Decodificador MP3 puro en Python sin `ffmpeg` externo; reproducción QtMultimedia multiplataforma (en local sigue `winsound`).
+  - Integración del tipo de pregunta «señales» en el banco de preguntas/maestría global (`application/exercise_service.py`) y barra de cadena común entre pestañas.
+  - Arquitectura alternativa de nombres de fichero de §3.2 (`generator.py`, `ui/signals_page.py`, `ui/plot/`): existe organizada por tema en `domain/signals/` y `ui/signals_*_tab.py`.
 
 ### 3.2 Límites de lo construido
 

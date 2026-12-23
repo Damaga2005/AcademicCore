@@ -38,9 +38,21 @@ def _rsc_transitions():
 
 
 _TURBO_STATES, _TURBO_TRANS = _rsc_transitions()
+_STATE_IDX = {s: i for i, s in enumerate(_TURBO_STATES)}
+_N_STATES = len(_TURBO_STATES)
+# Flat integer transition tables for fast BCJR (indexed by s*2 + u)
+_T_PAR_SIGN = tuple(0.5 if _TURBO_TRANS[(s, u)][0] == 0 else -0.5 for s in _TURBO_STATES for u in (0, 1))
+_T_NEXT_IDX = tuple(_STATE_IDX[_TURBO_TRANS[(s, u)][1]] for s in _TURBO_STATES for u in (0, 1))
 
 
-_TURBO_STATES, _TURBO_TRANS = _rsc_transitions()
+def _lse2(a: float, b: float) -> float:
+    if a == float("-inf"):
+        return b
+    if b == float("-inf"):
+        return a
+    if a >= b:
+        return a + math.log1p(math.exp(b - a))
+    return b + math.log1p(math.exp(a - b))
 
 
 def _rsc_encode(bits: Sequence[int]) -> Tuple[List[int], List[int]]:
@@ -97,41 +109,64 @@ def _bcjr_logmap(sys_llr: Sequence[float], par_llr: Sequence[float], prior_llr: 
     """
     n = len(sys_llr)
     NEG = float("-inf")
-    alpha = [{s: (0.0 if s == (0, 0, 0) else NEG) for s in _TURBO_STATES}]
+    t_par = _T_PAR_SIGN
+    t_next = _T_NEXT_IDX
+    lse2 = _lse2
+    n_st = _N_STATES
+
+    cur = [NEG] * n_st
+    cur[_STATE_IDX[(0, 0, 0)]] = 0.0
+    alpha = [cur]
     for t in range(n):
-        cur = alpha[-1]
-        acc = {s: [] for s in _TURBO_STATES}
-        for s in _TURBO_STATES:
-            if cur[s] == NEG:
+        sp_half = 0.5 * (sys_llr[t] + prior_llr[t])
+        pl = par_llr[t]
+        nxt = [NEG] * n_st
+        for s in range(n_st):
+            cs = cur[s]
+            if cs == NEG:
                 continue
-            for u in (0, 1):
-                p_par, ns = _TURBO_TRANS[(s, u)]
-                gamma = 0.5 * (sys_llr[t] if u == 0 else -sys_llr[t])
-                gamma += 0.5 * (par_llr[t] if p_par == 0 else -par_llr[t])
-                gamma += 0.5 * (prior_llr[t] if u == 0 else -prior_llr[t])
-                acc[ns].append(cur[s] + gamma)
-        alpha.append({s: (_logsumexp(vals) if vals else NEG) for s, vals in acc.items()})
-    beta_next = {s: 0.0 for s in _TURBO_STATES}
-    posterior_rev: List[float] = []
+            idx0 = s << 1
+            ns0 = t_next[idx0]
+            v0 = cs + sp_half + t_par[idx0] * pl
+            nxt[ns0] = lse2(nxt[ns0], v0)
+            idx1 = idx0 | 1
+            ns1 = t_next[idx1]
+            v1 = cs - sp_half + t_par[idx1] * pl
+            nxt[ns1] = lse2(nxt[ns1], v1)
+        alpha.append(nxt)
+        cur = nxt
+
+    beta_next = [0.0] * n_st
+    posterior = [0.0] * n
+    extrinsic = [0.0] * n
     for t in range(n - 1, -1, -1):
-        terms0: List[float] = []
-        terms1: List[float] = []
-        acc_beta = {s: [] for s in _TURBO_STATES}
-        for s in _TURBO_STATES:
-            if alpha[t][s] == NEG:
+        at = alpha[t]
+        s_t = sys_llr[t]
+        pr_t = prior_llr[t]
+        sp_half = 0.5 * (s_t + pr_t)
+        pl = par_llr[t]
+        l0 = NEG
+        l1 = NEG
+        beta_cur = [NEG] * n_st
+        for s in range(n_st):
+            ats = at[s]
+            if ats == NEG:
                 continue
-            for u in (0, 1):
-                p_par, ns = _TURBO_TRANS[(s, u)]
-                gamma = 0.5 * (sys_llr[t] if u == 0 else -sys_llr[t])
-                gamma += 0.5 * (par_llr[t] if p_par == 0 else -par_llr[t])
-                gamma += 0.5 * (prior_llr[t] if u == 0 else -prior_llr[t])
-                val = alpha[t][s] + gamma + beta_next[ns]
-                (terms0 if u == 0 else terms1).append(val)
-                acc_beta[s].append(gamma + beta_next[ns])
-        posterior_rev.append(_logsumexp(terms0) - _logsumexp(terms1))
-        beta_next = {s: (_logsumexp(vals) if vals else NEG) for s, vals in acc_beta.items()}
-    posterior = list(reversed(posterior_rev))
-    extrinsic = [posterior[t] - prior_llr[t] - sys_llr[t] for t in range(n)]
+            idx0 = s << 1
+            g0 = sp_half + t_par[idx0] * pl
+            gb0 = g0 + beta_next[t_next[idx0]]
+            l0 = lse2(l0, ats + gb0)
+
+            idx1 = idx0 | 1
+            g1 = -sp_half + t_par[idx1] * pl
+            gb1 = g1 + beta_next[t_next[idx1]]
+            l1 = lse2(l1, ats + gb1)
+
+            beta_cur[s] = lse2(gb0, gb1)
+        post = l0 - l1
+        posterior[t] = post
+        extrinsic[t] = post - pr_t - s_t
+        beta_next = beta_cur
     return posterior, extrinsic
 
 

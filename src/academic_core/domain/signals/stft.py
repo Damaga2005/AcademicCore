@@ -80,20 +80,32 @@ def compute_stft(
     start = 0
     dt = signal.axis.step
 
-    while start + window_length <= n_samples:
-        # Windowed chunk
-        chunk = [vals[start + i] * w[i] for i in range(window_length)]
-        # Zero pad to n_fft
-        padded = chunk + [0.0] * (n_fft - window_length)
-        # Compute FFT via backend
-        spec = backend.fft(padded, n=n_fft)
-        # Keep positive frequencies [0, fm/2]
-        stft_rows.append(spec[:num_bins])
-        # Center of window time point
-        t_center = signal.axis.origin + (start + window_length / 2.0) * dt
-        time_points.append(t_center)
+    if backend.has_numpy and not any(isinstance(v, complex) for v in vals):
+        import numpy as np  # type: ignore
 
-        start += hop_size
+        n_frames = (n_samples - window_length) // hop_size + 1
+        arr = np.asarray(vals, dtype=float)
+        w_arr = np.asarray(w, dtype=float)
+        idx = np.arange(n_frames)[:, None] * hop_size + np.arange(window_length)[None, :]
+        frames = arr[idx] * w_arr
+        spec_mat = np.fft.rfft(frames, n=n_fft, axis=1)
+        stft_rows = spec_mat.tolist()
+        time_points = [signal.axis.origin + (m * hop_size + window_length / 2.0) * dt for m in range(n_frames)]
+    else:
+        while start + window_length <= n_samples:
+            # Windowed chunk
+            chunk = [vals[start + i] * w[i] for i in range(window_length)]
+            # Zero pad to n_fft
+            padded = chunk + [0.0] * (n_fft - window_length)
+            # Compute FFT via backend
+            spec = backend.fft(padded, n=n_fft)
+            # Keep positive frequencies [0, fm/2]
+            stft_rows.append(spec[:num_bins])
+            # Center of window time point
+            t_center = signal.axis.origin + (start + window_length / 2.0) * dt
+            time_points.append(t_center)
+
+            start += hop_size
 
     return STFTResult(
         stft_matrix=stft_rows,

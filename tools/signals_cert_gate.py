@@ -54,6 +54,7 @@ SERVICE_METHODS = [
 
 EXPECTED_TABS = [
     "13. Procesos", "14. Wiener", "15. Transformadas", "16. OFDM", "17. Sincronizacion",
+    "18. Calculadoras", "19. Ejercicios", "20. Practicas",
 ]
 
 DOMAIN_MODULES = [
@@ -168,8 +169,8 @@ def check_ui_tabs() -> list:
 
         panel = SignalsLabPanel()
         count = panel.tabs.count()
-        if count != 17:
-            problems.append(f"SignalsLabPanel tiene {count} pestañas (esperadas 17)")
+        if count != 20:
+            problems.append(f"SignalsLabPanel tiene {count} pestañas (esperadas 20)")
         names = [panel.tabs.tabText(i) for i in range(count)]
         for expected in EXPECTED_TABS:
             if not any(expected in n for n in names):

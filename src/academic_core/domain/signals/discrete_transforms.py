@@ -98,6 +98,28 @@ def idct_ii_2d(coeffs: Sequence[Sequence[float]]) -> List[List[float]]:
     return [idct_ii(row) for row in rows]
 
 
+def _dct_blocks(blocks: Sequence[Sequence[Sequence[float]]]) -> List[List[List[float]]]:
+    """``dct_ii_2d`` of a stack of 8x8 blocks on arrays: rows, then columns, with exact
+    left-to-right summation order matching :func:`dct_ii`. Callers pass finite samples."""
+    if not backend.has_numpy:
+        return [dct_ii_2d(block) for block in blocks]
+    import numpy as np
+
+    table = np.array(_dct_table(8))  # shape (8, 8): table[k, n]
+    scale = math.sqrt(2.0 / 8)
+    weights = np.ones(8)
+    weights[0] = 1.0 / math.sqrt(2.0)
+
+    def transform(values):  # forward DCT along the last axis
+        total = np.zeros(values.shape)
+        for n in range(8):
+            total += values[..., n:n + 1] * table[:, n]
+        return scale * weights * total
+
+    rows = transform(np.array(blocks, dtype=float))
+    return transform(rows.swapaxes(1, 2)).swapaxes(1, 2).tolist()
+
+
 def _idct_blocks(blocks: Sequence[Sequence[Sequence[float]]]) -> List[List[List[float]]]:
     """``idct_ii_2d`` of a stack of 8x8 blocks on arrays: columns, then rows, each with the weights,
     scale and left-to-right summation of :func:`idct_ii`. Callers pass finite coefficients."""

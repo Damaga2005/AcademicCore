@@ -395,6 +395,9 @@ def test_signals_lab_panel_has_all_17_tabs(qtbot):
         "15. Transformadas y Compresion",
         "16. OFDM, FEC y MIMO",
         "17. Sincronizacion, Sensores y Punto Fijo",
+        "18. Calculadoras (C1-C25) y Prototipos",
+        "19. Ejercicios y Correccion",
+        "20. Practicas P0-P11 e Informes",
     ]
     assert panel.tabs.count() == len(expected)
     assert [panel.tabs.tabText(i) for i in range(panel.tabs.count())] == expected

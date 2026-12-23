@@ -2221,3 +2221,158 @@ class SignalsService:
         """Propiedades de referencia de una ventana (lóbulo secundario, primer nulo, ENBW)."""
         from academic_core.domain.signals.windows import analyze_window
         return analyze_window(kind=kind, L=L, symmetric=symmetric)
+
+    # --- AnalogFilterPrototype & AnalogFilterRealization (§12.11, §23.4, D8) ---
+    @staticmethod
+    def analog_filter_prototype(
+        family: str,
+        fp_hz: float,
+        fa_hz: float,
+        alpha_p_db: float,
+        alpha_a_db: float,
+        order: Optional[int] = None,
+        *,
+        fp2_hz: Optional[float] = None,
+        fa2_hz: Optional[float] = None,
+    ):
+        from academic_core.domain.signals.analog_filter_prototype import analog_filter_prototype
+        return analog_filter_prototype(
+            family, fp_hz, fa_hz, alpha_p_db, alpha_a_db, order=order, fp2_hz=fp2_hz, fa2_hz=fa2_hz,
+        )
+
+    @staticmethod
+    def realize_analog_filter(prototype, *, tecnologia: str = "rc", c_ref_f: Optional[float] = None):
+        from academic_core.domain.signals.analog_filter_prototype import realize_analog_filter
+        return realize_analog_filter(prototype, tecnologia=tecnologia, c_ref_f=c_ref_f)
+
+    # --- Sonificación y adaptador Waveform -> Signal (§23.3, §28.1) ---
+    @staticmethod
+    def sonify_curve(values: Sequence[float], duration_s: float = 3.0, fm_hz: float = 16000.0,
+                     f_low_hz: float = 220.0, f_high_hz: float = 1760.0, amplitude: float = 0.2):
+        from academic_core.domain.signals.sonification import sonify_curve
+        return sonify_curve(values, duration_s=duration_s, fm_hz=fm_hz,
+                            f_low_hz=f_low_hz, f_high_hz=f_high_hz, amplitude=amplitude)
+
+    @staticmethod
+    def waveform_to_signal(wave, fm_hz: float):
+        from academic_core.application.signals_waveform import waveform_to_signal
+        return waveform_to_signal(wave, fm_hz)
+
+    @staticmethod
+    def load_audio_file(path):
+        from academic_core.application.signals_audio_io import load_audio_with_acquisition
+        return load_audio_with_acquisition(path)
+
+    @staticmethod
+    def mp3_decoder_available() -> bool:
+        from academic_core.application.signals_audio_io import mp3_decoder_available
+        return mp3_decoder_available()
+
+    # --- Suite de 25 calculadoras C1–C25 (§20) ---
+    @staticmethod
+    def list_calculators() -> Tuple[Tuple[str, str], ...]:
+        from academic_core.domain.signals.calculators_suite import CATALOG_C1_C25
+        return CATALOG_C1_C25
+
+    @staticmethod
+    def run_calculator(calc_id: str, **kwargs):
+        from academic_core.domain.signals import calculators_suite as cs
+        dispatch = {
+            "C1": cs.calc_c1_frequencies,
+            "C2": cs.calc_c2_aliasing_nyquist,
+            "C3": cs.calc_c3_sinusoid_sum_period,
+            "C4": cs.calc_c4_decibels,
+            "C5": cs.calc_c5_spectral_resolution,
+            "C6": cs.calc_c6_inverse_spectrum,
+            "C7": cs.calc_c7_windowed_peak_amplitude,
+            "C8": cs.calc_c8_dft_size,
+            "C9": cs.calc_c9_discrete_convolution,
+            "C10": cs.calc_c10_filter_tolerances,
+            "C11": cs.calc_c11_iir_min_order,
+            "C12": cs.calc_c12_fir_length_estimate,
+            "C13": cs.calc_c13_bilinear_prewarp,
+            "C14": cs.calc_c14_echo_reverb,
+            "C15": cs.calc_c15_da_compensator,
+            "C16": cs.calc_c16_fdm_tdm_planner,
+            "C17": cs.calc_c17_modulation,
+            "C18": cs.calc_c18_quantization,
+            "C19": cs.calc_c19_multirate,
+            "C20": cs.calc_c20_correlation_delay,
+            "C21": cs.calc_c21_note_dtmf,
+            "C22": cs.calc_c22_energy_power_parseval,
+            "C23": cs.calc_c23_effective_duration,
+            "C24": cs.calc_c24_matlab_python_equivalence,
+            "C25": cs.calc_c25_system_gain_db,
+        }
+        cid = calc_id.strip().upper()
+        if cid not in dispatch:
+            raise SignalsError(SignalsStatus.INVALID, f"Calculadora desconocida: {calc_id!r}")
+        return dispatch[cid](**kwargs)
+
+    # --- Formato canónico signals-lab/1 (Anexo C) ---
+    @staticmethod
+    def create_project_document(**kwargs):
+        from academic_core.domain.signals.project_document import SignalsDocument
+        return SignalsDocument(**kwargs)
+
+    @staticmethod
+    def loads_project_document(raw_json: str):
+        from academic_core.domain.signals.project_document import SignalsDocument
+        return SignalsDocument.loads(raw_json)
+
+    # --- Generador y corrector determinista de ejercicios (§21) ---
+    @staticmethod
+    def list_exercise_families() -> Tuple[Tuple[str, str], ...]:
+        from academic_core.domain.signals.exercise_generator import EXERCISE_FAMILIES
+        return EXERCISE_FAMILIES
+
+    @staticmethod
+    def generate_exercise(family: str, seed: int = 20260930, level: int = 1):
+        from academic_core.domain.signals.exercise_generator import generate_exercise
+        return generate_exercise(family, seed=seed, level=level)
+
+    @staticmethod
+    def grade_exercise(exercise, student_answer):
+        from academic_core.domain.signals.exercise_corrector import grade_exercise
+        return grade_exercise(exercise, student_answer)
+
+    # --- Prácticas P0–P11, verificador P0, MATLAB/Python e informes (§18) ---
+    @staticmethod
+    def list_practices() -> Tuple[str, ...]:
+        from academic_core.domain.signals.practices_guide import PRACTICE_IDS
+        return PRACTICE_IDS
+
+    @staticmethod
+    def get_practice_guide(practice_id: str):
+        from academic_core.domain.signals.practices_guide import get_practice_guide
+        return get_practice_guide(practice_id)
+
+    @staticmethod
+    def verify_matlab_dimension_op(op: str, shape_a: Tuple[int, int], shape_b: Optional[Tuple[int, int]] = None,
+                                   *, expression: str = ""):
+        from academic_core.domain.signals.practices_guide import verify_matlab_dimension_op
+        return verify_matlab_dimension_op(op, shape_a, shape_b, expression=expression)
+
+    @staticmethod
+    def generate_practice_matlab_script(practice_id: str, author: str, initials: str = "xx",
+                                        date_str: str = "2026-12-23") -> Tuple[str, str]:
+        from academic_core.domain.signals.practices_guide import generate_practice_matlab_script
+        return generate_practice_matlab_script(practice_id, author=author, initials=initials, date_str=date_str)
+
+    @staticmethod
+    def render_practice_report_markdown(practice_id: str, authors: Sequence[str], group: str, date_str: str,
+                                        observations: Optional[Dict[str, str]] = None, conclusions: str = "") -> str:
+        from academic_core.domain.signals.practices_guide import render_practice_report_markdown
+        return render_practice_report_markdown(
+            practice_id, authors=authors, group=group, date_str=date_str,
+            observations=observations, conclusions=conclusions,
+        )
+
+    @staticmethod
+    def render_practice_report_html(practice_id: str, authors: Sequence[str], group: str, date_str: str,
+                                    observations: Optional[Dict[str, str]] = None, conclusions: str = "") -> str:
+        from academic_core.domain.signals.practices_guide import render_practice_report_html
+        return render_practice_report_html(
+            practice_id, authors=authors, group=group, date_str=date_str,
+            observations=observations, conclusions=conclusions,
+        )
