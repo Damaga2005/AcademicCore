@@ -1,0 +1,781 @@
+{
+"simplificar": [
+  ["Identidad", "sin(x)^2+cos(x)^2"],
+  ["Fracción", "(x^2-1)/(x-1)"],
+  ["Con raíces", "sqrt(8)+sqrt(2)"]
+ ],
+"evaluar": [
+  ["Ejemplo", {"expr": "x^2", "valores": {"x": 3}}]
+ ],
+"racional": [
+  ["Ejemplo", {"expr": "(s^2-1)/(s-1)", "var": "s"}]
+ ],
+"factorizar": [
+  ["Ejemplo", {"expr": "x^4-1", "cuerpo": "Q"}]
+ ],
+"polinomios": [
+  ["Dividir", {"calculo": "dividir", "p": "x^3+2*x+1", "q": "x-1"}],
+  ["Máximo común divisor", {"calculo": "mcd", "p": "x^3-1", "q": "x^2-1"}]
+ ],
+"resolver": [
+  ["Lineal", "2*x-4=0"],
+  ["De segundo grado", "x^2-3*x+2 = 0"],
+  ["Trigonométrica", "sin(x) = 1/2"],
+  ["Exponencial", "2^x = 8"]
+ ],
+"resolver_inequidad": [
+  ["Trigonométrica", "sin(x) > 1/2"],
+  ["Racional", "(x-1)/(x+2) >= 0"]
+ ],
+"igualdad": [
+  ["Ejemplo", {"a": "(x^2-1)/(x-1)", "b": "x+1"}]
+ ],
+"transformar": [
+  ["Expandir", {"expr": "sin(x+y)", "objetivo": "expandir"}],
+  ["De producto a suma", {"expr": "sin(x)*cos(3*x)", "objetivo": "producto_a_suma"}],
+  ["De suma a producto", {"expr": "sin(x)+sin(3*x)", "objetivo": "suma_a_producto"}],
+  ["Bajar potencias", {"expr": "sin(x)^2*cos(x)^2", "objetivo": "potencias"}],
+  ["En exponenciales", {"expr": "cos(x)", "objetivo": "exponencial"}],
+  ["Sustitución universal", {"expr": "sin(x)/(1+cos(x))", "objetivo": "sustitucion_universal"}]
+ ],
+"dimensional": [
+  ["Ejemplo", {"ecuacion": "P = V^2/R", "dimensiones": {"P": "W", "V": "V", "R": "Ω"}}]
+ ],
+"quintica": [
+  ["Ejemplo", "x^5-5*x+12"]
+ ],
+"porcentajes": [
+  ["Variación", {"calculo": "variacion", "inicial": 80, "final": 100}],
+  ["Variaciones encadenadas", {"calculo": "encadenadas", "porcentajes": [20, -20]}],
+  ["Regla de tres directa", {"calculo": "regla_tres", "a": 3, "b": 12, "c": 5}],
+  ["Regla de tres inversa", {"calculo": "regla_tres", "a": 4, "b": 6, "c": 3, "tipo": "inversa"}]
+ ],
+"impuestos": [
+  ["Ejemplo", {"base": 30000, "tramos": [[12450, 19], [20200, 24], [35200, 30], [null, 37]]}]
+ ],
+"cotas": [
+  ["Ejemplo", {"expr": "2*sqrt(2) < pi", "orden": 6}]
+ ],
+"sup_inf": [
+  ["Ejemplo", {"valores": ["1/2", "sqrt(2)", "3"]}]
+ ],
+"grupos": [
+  ["Tabla del grupo", {"tipo": "simetrico", "n": 3, "calculo": "tabla"}],
+  ["Elementos", {"tipo": "ciclico_multiplicativo", "n": 6, "calculo": "elementos"}],
+  ["Orden de un elemento", {"tipo": "ciclico_multiplicativo", "n": 8, "calculo": "orden_elemento", "elemento": 3}],
+  ["Generadores", {"tipo": "ciclico_aditivo", "n": 12, "calculo": "generadores"}],
+  ["¿Es cíclico?", {"tipo": "ciclico_multiplicativo", "n": 6, "calculo": "es_ciclico"}],
+  ["Subgrupo generado", {"tipo": "dihedral", "n": 5, "calculo": "subgenerado", "generadores": [[0, 4, 3, 2, 1]]}],
+  ["Grupo cociente", {"tipo": "simetrico", "n": 4, "calculo": "cociente", "generadores": [[1, 2, 0, 3], [0, 2, 3, 1]], "elemento": [1, 0, 2, 3]}],
+  ["Ciclos de una permutación", {"tipo": "simetrico", "n": 4, "calculo": "ciclos", "elemento": [1, 2, 0, 3]}],
+  ["Signo de una permutación", {"tipo": "simetrico", "n": 4, "calculo": "signo", "elemento": [1, 2, 0, 3]}]
+ ],
+"verifica_demostracion": [
+  ["Ejemplo", {"certificado": {"tesis": "(x+1)^2 = x^2+2*x+1", "hipotesis": [], "pasos": [{"regla": "identidad", "antes": "(x+1)^2", "despues": "x^2+2*x+1", "justificacion": "forma normal exacta"}]}}]
+ ],
+"ramas": [
+  ["Ejemplo", "asin(sin)"]
+ ],
+"caracteristicas": [
+  ["Ejemplo", "x^2-1"]
+ ],
+"estudio": [
+  ["Ejemplo", {"expr": "x^3-3*x"}]
+ ],
+"soluciones": [
+  ["Ejemplo", {"expr": "x^3+x-1"}]
+ ],
+"transformacion_grafica": [
+  ["Ejemplo", {"f": "x^2", "a": -2, "c": 3, "d": 1}]
+ ],
+"triangulo": [
+  ["Dos lados y el ángulo", {"a": 5, "b": 7, "C": 60}],
+  ["Tres lados", {"a": 3, "b": 4, "c": 5}],
+  ["Dos ángulos y un lado", {"A": 40, "B": 60, "c": 10}]
+ ],
+"derivar": [
+  ["Ejemplo", "x^3+2*x"]
+ ],
+"limite": [
+  ["En un punto", {"expr": "sin(x)/x", "punto": "0"}],
+  ["En el infinito", {"expr": "(2*x^2+x)/(x^2+1)", "var": "x", "punto": "oo"}],
+  ["Por la derecha", {"expr": "ln(x)*x", "var": "x", "punto": "0", "lado": "+"}],
+  ["Con un parámetro", {"expr": "(a*x^2+x)/(x^2+1)", "punto": "oo", "parametro": "a"}]
+ ],
+"taylor": [
+  ["Ejemplo", {"expr": "exp(x)", "centro": "0", "orden": 3, "x0": "1/2"}]
+ ],
+"integrar": [
+  ["Polinomio", {"integrando": "x^2", "var": "x", "desde": "0", "hasta": "1"}],
+  ["Trigonométrica", {"integrando": "sin(x)^2", "var": "x", "desde": "0", "hasta": "pi"}]
+ ],
+"primitiva": [
+  ["Automática", {"expr": "(x+3)/(x^2-3*x+2)"}],
+  ["Por partes", {"expr": "x^2*cos(x)", "metodo": "partes"}],
+  ["Por sustitución", {"expr": "2*x*cos(x^2)", "metodo": "sustitucion"}],
+  ["Por fracciones simples", {"expr": "(x+3)/(x^2-3*x+2)", "metodo": "fracciones_simples"}]
+ ],
+"riemann": [
+  ["Las cuatro sumas", {"expr": "x^2", "a": "0", "b": "1", "n": 10}],
+  ["Punto medio", {"expr": "x^2", "a": "0", "b": "2", "n": 4, "tipo": "medio"}]
+ ],
+"impropia": [
+  ["Ejemplo", {"expr": "1/x^2", "a": "1", "b": "oo"}]
+ ],
+"tfc": [
+  ["Ejemplo", {"f": "exp(-t^2)", "desde": "0", "hasta": "x^2"}]
+ ],
+"inversa": [
+  ["Ejemplo", {"expr": "x^3+x", "y0": "2"}]
+ ],
+"teorema": [
+  ["Rolle", {"teorema": "rolle", "expr": "x^2-4*x", "a": "0", "b": "4"}],
+  ["Valor medio (Lagrange)", {"teorema": "valor_medio", "expr": "x^3", "a": "0", "b": "2"}],
+  ["Bolzano", {"teorema": "bolzano", "expr": "x^3+x-1", "a": "0", "b": "1"}],
+  ["Cauchy", {"teorema": "cauchy", "expr": "x^2", "g": "x", "a": 0, "b": 2, "var": "x"}],
+  ["Weierstrass", {"teorema": "weierstrass", "expr": "x^2 + y^2", "vars": ["x", "y"], "dominio": {"x": [-1, 1], "y": [-1, 1]}}],
+  ["Schwarz", {"teorema": "schwarz", "expr": "x^3*y^2 + 2*x*y^3", "var1": "x", "var2": "y"}],
+  ["Función implícita", {"teorema": "implicita", "expr": "x^2 + y^2 - 1", "vars": ["x"], "dep": "y", "punto": {"x": 0, "y": 1}}],
+  ["Función inversa", {"teorema": "inversa", "exprs": ["x^2", "y"], "vars": ["x", "y"], "punto": {"x": 0, "y": 0}}],
+  ["Hessiana simétrica", {"teorema": "hessiana", "expr": "x^2 + 3*x*y + 2*y^2", "vars": ["x", "y"]}],
+  ["Valor medio en ℝⁿ", {"teorema": "valor_medio_rn", "expr": "x^2 + y^2", "vars": ["x", "y"], "punto_a": {"x": 0, "y": 0}, "punto_b": {"x": 1, "y": 1}}]
+ ],
+"aplicacion_integral": [
+  ["Área entre curvas", {"tipo": "area", "f": "x^2", "g": "x", "a": "0", "b": "2"}],
+  ["Volumen de revolución", {"tipo": "volumen", "f": "x^2", "a": "0", "b": "1", "eje": "y"}],
+  ["Longitud de arco", {"tipo": "longitud", "f": "x^(3/2)", "a": "0", "b": "4"}]
+ ],
+"extremos_absolutos": [
+  ["Ejemplo", {"expr": "x^2", "a": "-1", "b": "2"}]
+ ],
+"a_trozos": [
+  ["Ejemplo", {"izquierda": "a*x+b", "derecha": "x^2", "punto": "1", "parametros": ["a", "b"], "derivable": true}]
+ ],
+"aproximar": [
+  ["Ejemplo", {"expr": "sqrt(2)"}]
+ ],
+"serie": [
+  ["Convergencia", {"calculo": "convergencia", "termino": "1/n^2"}],
+  ["Suma", {"calculo": "suma", "termino": "1/((n+1)*(n+2)*(n+3))", "n0": 0}],
+  ["Suma finita", {"calculo": "suma_finita", "termino": "2k-1", "desde": 1, "hasta": "n", "var": "k"}],
+  ["Suma de una serie de potencias", {"calculo": "suma_potencias", "termino": "x^n/n", "var": "n", "x": "x"}]
+ ],
+"gamma": [
+  ["Ejemplo", {"expr": "5"}]
+ ],
+"diferenciabilidad": [
+  ["En un punto", {"calculo": "punto", "expr": "x^2*y/(x^2+y^2)", "vars": ["x", "y"], "punto": {"x": 0, "y": 0}, "valor": 0}],
+  ["En todo su dominio", {"calculo": "global", "expr": "abs(x)"}],
+  ["Derivadas parciales", {"calculo": "parcial", "expr": "x^2*y^3", "orden": ["x", "y"]}]
+ ],
+"compleja": [
+  ["Residuo", {"calculo": "residuo", "expr": "1/(z^2+1)", "polo": "i"}]
+ ],
+"residuo": [
+  ["Ejemplo", {"expr": "1/(z^2+1)", "polo": "i"}]
+ ],
+"laurent": [
+  ["Ejemplo", {"expr": "exp(z)/z^2", "centro": "0"}]
+ ],
+"integral_contorno": [
+  ["Ejemplo", {"expr": "1/(z^2+1)", "radio": 2.0}]
+ ],
+"sustitucion_euler": [
+  ["Ejemplo", {"f": "1/sqrt(x^2+1)"}]
+ ],
+"algebra": [
+  ["Autovalores", {"calculo": "autovalores", "matriz": [[2, 1], [1, 2]]}],
+  ["Diagonalizar", {"calculo": "diagonalizar", "matriz": [[2, 1], [1, 2]]}],
+  ["Valores singulares (SVD)", {"calculo": "svd", "matriz": [[1, 1, -1], [1, 1, 1], [-1, 1, 1], [0, 0, 0]]}],
+  ["Proyector sobre las columnas", {"calculo": "proyector", "matriz": [[1, 2], [2, 4]]}],
+  ["¿Es un proyector?", {"calculo": "analizar_proyector", "matriz": [[1, 0], [0, 0]]}],
+  ["Matriz nilpotente", {"calculo": "nilpotente", "matriz": [[0, 1, 0, 0], [0, 0, 0, 0], [0, 0, 0, 1], [0, 0, 0, 0]]}],
+  ["Simetría", {"calculo": "simetria", "matriz": [[1, 0, 0], [0, 1, 0]]}],
+  ["Forma de Jordan", {"calculo": "jordan", "matriz": [[2, 1], [0, 2]]}],
+  ["Mínimos cuadrados", {"calculo": "minimos", "matriz": [[1, 1], [1, 2], [1, 3]], "b": [1, 2, 2]}],
+  ["Pseudoinversa", {"calculo": "pseudoinversa", "matriz": [[1, 2], [2, 4]]}]
+ ],
+"lineal": [
+  ["Determinante", {"calculo": "determinante", "matriz": [[1, 2], [3, 4]]}],
+  ["Rango", {"calculo": "rango", "matriz": [[1, 2], [2, 4]]}],
+  ["Matriz inversa", {"calculo": "inversa", "matriz": [[1, 2], [3, 4]]}],
+  ["Sistema (Rouché y Capelli)", {"calculo": "rouche_capelli", "matriz": [[1, 1, 1], [0, 1, 1]], "b": [2, 1]}],
+  ["Regla de Cramer", {"calculo": "cramer", "matriz": [[2, 1], [1, -1]], "b": [5, 1]}],
+  ["Núcleo", {"calculo": "nucleo", "matriz": [[1, 2, 3], [2, 4, 6]]}],
+  ["Autovalores", {"calculo": "autovalores", "matriz": [[2, 1], [1, 2]]}],
+  ["¿Es diagonalizable?", {"calculo": "diagonalizacion", "matriz": [[2, 1], [0, 2]]}],
+  ["Forma de Jordan", {"calculo": "jordan", "matriz": [[2, 1], [0, 2]]}],
+  ["Mínimos cuadrados", {"calculo": "minimos", "matriz": [[1, 1], [1, 2], [1, 3]], "b": [1, 2, 2]}],
+  ["Pseudoinversa", {"calculo": "pseudoinversa", "matriz": [[1, 2], [2, 4]]}],
+  ["Producto", {"calculo": "multiplicar", "matriz": [[1, 2], [3, 4]], "B": [[2, 0], [1, 2]]}],
+  ["Potencia", {"calculo": "potencia", "matriz": [[1, 1], [1, 0]], "n": 10}],
+  ["Gram y Schmidt", {"calculo": "gram_schmidt", "vectores": [[1, 0, 0], [1, 1, 0], [1, 1, 1]]}]
+ ],
+"matriz": [
+  ["Producto", {"calculo": "multiplicar", "matriz": [[1, 2], [3, 4]], "B": [[1, 0], [0, 1]]}],
+  ["Suma", {"calculo": "suma", "matriz": [[1, 2], [3, 4]], "b": [[1, 0], [0, 1]]}],
+  ["Potencia", {"calculo": "potencia", "matriz": [[1, 1], [0, 1]], "k": -2}],
+  ["Traspuesta", {"calculo": "transpuesta", "matriz": [[1, 2, 3], [4, 5, 6]]}],
+  ["Traza", {"calculo": "traza", "matriz": [[1, 2], [3, 4]]}],
+  ["Adjunta", {"calculo": "adjunta", "matriz": [[1, 2], [3, 4]]}],
+  ["Inversa por adjuntos", {"calculo": "inversa_adjunta", "matriz": [[1, 2], [3, 4]]}],
+  ["Gram y Schmidt", {"calculo": "gram_schmidt", "matriz": [[1, 1], [1, 0]]}],
+  ["Factorización QR", {"calculo": "qr", "matriz": [[1, 1], [1, 0]]}]
+ ],
+"teorema_lineal": [
+  ["Cayley y Hamilton", {"teorema": "cayley_hamilton", "matriz": [[1, 2], [3, 4]]}],
+  ["Diagonalización", {"teorema": "diagonalizacion", "matriz": [[2, 1], [0, 3]]}],
+  ["Espectral", {"teorema": "espectral", "matriz": [[2, 1], [1, 2]]}],
+  ["Rouché y Capelli", {"teorema": "rouche_capelli", "matriz": [[1, 2], [3, 4]], "b": [5, 11]}],
+  ["Rango y nulidad", {"teorema": "rango_nulidad", "matriz": [[1, 2, 0], [0, 1, 1]]}],
+  ["Círculos de Gershgorin", {"teorema": "gershgorin", "matriz": [[4, 1, 1], [0, 5, 1], [2, 0, 6]]}]
+ ],
+"espacios": [
+  ["Suma e intersección", {"calculo": "suma_interseccion", "F": [[1, 0, 1, 0], [0, 1, 0, 1]], "G": [[1, 1, 0, 0], [1, 0, 1, 0]]}],
+  ["Núcleo e imagen", {"calculo": "nucleo_imagen", "matriz": [[2, -1, 0], [1, -1, 0], [4, -3, 0]]}],
+  ["Cambio de base", {"calculo": "cambio_base", "coords": [1, 3], "B1": [[1, 2], [2, 1]], "B2": [[2, 3], [3, 2]]}],
+  ["Ecuaciones cartesianas", {"calculo": "cartesianas", "generadores": [[1, 0, 1, 0], [0, 1, 0, 1]], "vars": ["x", "y", "z", "t"]}],
+  ["Generadores", {"calculo": "ecuaciones", "ecuaciones": ["x+z", "y-t"], "vars": ["x", "y", "z", "t"]}],
+  ["Complemento ortogonal", {"calculo": "ortogonal", "H": [[1, 2, 1, 3]]}],
+  ["Proyección ortogonal", {"calculo": "proyeccion", "v": [2, 1, -1, -2], "H": [[0, 1, 0, 2], [0, 2, 0, 1]]}],
+  ["Distancia a un subespacio", {"calculo": "distancia", "v": [2, 1, 3, 1], "H": [[1, 2, 1, 3]]}],
+  ["Descomponer un vector", {"calculo": "descomposicion", "w": [3, 1, 2], "F": [[1, 0, 0], [0, 1, 0]], "G": [[1, 1, 1]]}],
+  ["Matriz en otra base", {"calculo": "matriz_base", "matriz": [[1, -4], [4, 1]], "base": [[-1, 3], [3, -1]]}],
+  ["Aplicación lineal", {"calculo": "aplicacion", "imagenes": [[1, 0], [0, 1]]}],
+  ["Antiimagen", {"calculo": "antiimagen", "matriz": [[1, 1, 1], [2, 0, -1]], "w": [2, 0]}],
+  ["Subespacio invariante", {"calculo": "invariante", "matriz": [[1, 0, 0], [0, 1, 0], [0, 0, 0]], "F": {"generadores": [[1, 0, 0], [0, 1, 0]]}}],
+  ["Valores singulares", {"calculo": "singulares", "matriz": [[3, 0], [0, 4]]}],
+  ["Rango con un parámetro", {"calculo": "parametro", "matriz": [["a", 1], [1, 1]], "parametro": "a"}],
+  ["¿Es un producto escalar?", {"calculo": "producto_escalar", "gram": [["1", "a"], ["a", "4"]], "parametro": "a"}],
+  ["Gram y Schmidt con otro producto", {"calculo": "gram_schmidt_producto", "vectores": [[1, 0], [0, 1]], "gram": [[2, 1], [1, 2]]}]
+ ],
+"complejo": [
+  ["Operar", "(1+i)^2"],
+  ["Raíces de un número", "sqrt(-1)"],
+  ["Lugar geométrico", {"calculo": "lugar_geometrico", "ecuacion": "|z - (1 + 2i)| = 3"}]
+ ],
+"rn": [
+  ["¿Abierto, cerrado, acotado?", {"calculo": "conjunto", "conjunto": ["x^2+y^2<=1", "y>=0"]}],
+  ["Dos vectores", {"calculo": "vectores", "u": [1, 0], "v": [1, 1]}],
+  ["Preimagen", {"calculo": "preimagen", "expr": "x*exp(y) - y*exp(x)", "condicion": "> 1"}],
+  ["Límite de una sucesión", {"calculo": "sucesion", "componentes": ["1/n", "n/(n+1)"]}]
+ ],
+"gradiente": [
+  ["Ejemplo", {"expr": "x^2*y"}]
+ ],
+"multivar": [
+  ["Puntos críticos", {"calculo": "criticos", "expr": "x^2+x*y+y^2", "vars": ["x", "y"]}],
+  ["Extremos en un recinto", {"calculo": "extremos", "expr": "x^2+y^2", "vars": ["x", "y"], "recinto": ["rectangulo", "-1", "1", "-1", "1"]}],
+  ["Multiplicadores de Lagrange", {"calculo": "lagrange", "expr": "x^2+y^2", "ligadura": "x+y-1", "vars": ["x", "y"]}],
+  ["Derivada direccional", {"calculo": "direccional", "expr": "x^2+y", "vars": ["x", "y"], "punto": {"x": 1, "y": 2}, "direccion": [3, 4]}],
+  ["Hessiana", {"calculo": "hessiana", "expr": "x^3+y^3", "vars": ["x", "y"], "punto": {"x": "1", "y": "1"}}],
+  ["Jacobiana", {"calculo": "jacobiana", "fs": ["x^2+y", "x*y"], "vars": ["x", "y"]}],
+  ["Regla de la cadena", {"calculo": "cadena", "expr": "x^2*y", "sust": {"x": "t^2", "y": "t"}, "t": "t"}],
+  ["Derivación implícita", {"calculo": "implicita", "expr": "x^2+y^2-1", "x": "x", "y": "y"}],
+  ["Límite en un punto", {"calculo": "limites", "expr": "x*y/(x^2+y^2)", "vars": ["x", "y"], "punto": {"x": "0", "y": "0"}}],
+  ["Continuidad", {"calculo": "continuidad", "expr": "x^2*y/(x^2+y^2)", "vars": ["x", "y"], "punto": {"x": 0, "y": 0}, "valor": 0}],
+  ["Diferenciabilidad", {"calculo": "diferenciable", "expr": "x*y/sqrt(x^2+y^2)", "vars": ["x", "y"], "punto": {"x": 0, "y": 0}, "valor": 0}],
+  ["Taylor de orden 2", {"calculo": "taylor2", "expr": "exp(x+y)", "vars": ["x", "y"], "centro": {"x": "0", "y": "0"}}]
+ ],
+"multiple": [
+  ["Integral iterada", {"calculo": "iterada", "expr": "x*y", "limites": [["y", "0", "x"], ["x", "0", "1"]]}],
+  ["En polares", {"calculo": "coordenadas", "sistema": "polares", "expr": "1", "limites": [["r", 0, 1], ["t", 0, "2*pi"]]}],
+  ["Cambiar el orden", {"calculo": "cambio_orden", "expr": "sin(y^2)", "x": "x", "a": 0, "b": 1, "y": "y", "g1": "x", "g2": "1"}],
+  ["Masa y centro de masas", {"calculo": "centro_masas", "expr": "x+y", "limites": [["y", "0", "1"], ["x", "0", "1"]]}],
+  ["Regla de Leibniz", {"calculo": "leibniz", "expr": "exp(-x*t)", "x": "x", "t": "t", "a": "0", "b": "1", "t0": "1"}]
+ ],
+"vectorial": [
+  ["Función potencial", {"calculo": "potencial", "campo": ["2*x*y", "x^2"]}],
+  ["Circulación", {"calculo": "circulacion", "campo": ["-y", "x", "0"], "curva": {"r": ["cos(t)", "sin(t)", "t"], "a": 0, "b": "2*pi"}}],
+  ["Teorema de Green", {"calculo": "green", "campo": ["-y", "x"], "region": [["r", 0, 1], ["t", 0, "2*pi"]], "sistema": "polares", "borde": {"r": ["cos(t)", "sin(t)"], "t": "t", "a": 0, "b": "2*pi"}}],
+  ["Teorema de Stokes", {"calculo": "stokes", "campo": ["y", "z", "x"], "superficie": {"r": ["u", "v", "u^2 - v^2"], "u": "u", "v": "v", "limites": [["u", -1, 1], ["v", "-sqrt(1-u^2)", "sqrt(1-u^2)"]]}}],
+  ["Teorema de Gauss", {"calculo": "gauss", "campo": ["x^3", "y^3", "z^3"], "region": {"desigualdades": ["x^2+y^2 < z^2", "0 < z < 1"]}}],
+  ["Flujo", {"calculo": "flujo", "campo": ["x^3", "y^3", "z^3"], "superficie": {"frontera_de": ["x^2+y^2 < z^2", "0 < z < 1"], "pieza": "lateral exterior"}}],
+  ["Integral de línea", {"calculo": "linea_escalar", "campo": "x*y", "curva": {"r": ["cos(t)", "sin(t)", "t"], "t": "t", "a": "0", "b": "2*pi"}}],
+  ["Integral de superficie", {"calculo": "superficie_escalar", "campo": "z", "superficie": {"r": ["u*cos(v)", "u*sin(v)", "u"], "u": "u", "v": "v", "limites": [["u", "0", "1"], ["v", "0", "2*pi"]]}}],
+  ["Plano tangente", {"calculo": "plano_tangente", "tipo": "implicito", "F": "x^2+y^2+z^2-3", "punto": {"x": 1, "y": 1, "z": 1}}],
+  ["Recta tangente", {"calculo": "tangente_curva", "curva": {"r": ["t^2", "t^3"], "t": "t"}, "t0": 0}],
+  ["Ángulo entre curvas", {"calculo": "angulo_curvas", "curvas": [{"r": ["t/(1+t^2)", "t^2/(1+t^2)"], "t": "t"}, {"F": "4*y^2-4*x^2-4*y+1"}], "punto": {"x": "sqrt(2)/4", "y": "(sqrt(2)+2)/4"}}],
+  ["Curvas de nivel", {"calculo": "curvas_nivel", "f": "x^2+y^2+2*x-4*y"}],
+  ["Cuádrica", {"calculo": "cuadrica", "matriz": [[4, 0, 0], [0, 1, 0], [0, 0, -1]], "c": -1}],
+  ["Rotacional", {"calculo": "rotacional", "campo": ["-y", "x", "0"]}],
+  ["Divergencia", {"calculo": "divergencia", "campo": ["x^2", "y^2", "z^2"]}]
+ ],
+"vectores": [
+  ["Producto vectorial", {"calculo": "vectorial", "u": [1, 2, 3], "v": [0, 1, 1]}],
+  ["Producto escalar", {"calculo": "escalar", "u": [1, 2, 3], "v": [4, 5, 6]}],
+  ["Ángulo", {"calculo": "angulo", "u": [1, 0], "v": [1, 1]}],
+  ["Norma", {"calculo": "norma", "u": [3, 4]}],
+  ["Vector unitario", {"calculo": "unitario", "u": [3, 4]}],
+  ["Proyección", {"calculo": "proyeccion", "u": [2, 1], "v": [1, 0]}],
+  ["Producto mixto", {"calculo": "mixto", "u": [1, 0, 0], "v": [0, 1, 0], "w": [0, 0, 1]}],
+  ["Área del paralelogramo", {"calculo": "area_paralelogramo", "u": [1, 2, 0], "v": [3, 1, 0]}],
+  ["Distancia", {"calculo": "distancia", "u": [1, 2], "v": [4, 6]}]
+ ],
+"operadores": [
+  ["Laplaciano", {"calculo": "laplaciano", "V": "1/r", "sistema": "esfericas"}],
+  ["Gradiente", {"calculo": "gradiente", "V": "x^2*y+z", "sistema": "cartesianas"}],
+  ["Divergencia", {"calculo": "divergencia", "campo": ["x^2", "y^2", "z^2"], "sistema": "cartesianas"}],
+  ["Rotacional", {"calculo": "rotacional", "campo": ["-y", "x", "0"], "sistema": "cartesianas"}],
+  ["Cambiar de coordenadas", {"calculo": "cambio_base", "campo": ["x", "y", "0"], "de": "cartesianas", "a": "cilindricas"}]
+ ],
+"comprobar_gradiente": [
+  ["Ejemplo", {"f": "x*y"}]
+ ],
+"edo": [
+  ["Solución general", "y''+y=sin(t)"],
+  ["Con valores iniciales", {"calculo": "pvi", "ecuacion": "y''+4*y=delta(t-pi)", "iniciales": ["0", "1"]}],
+  ["De primer orden", {"calculo": "primer_orden", "ecuacion": "y = 2/3*t*y' - 1/6*(y')^2"}],
+  ["Sistema de ecuaciones", {"calculo": "sistema", "A": [[0, 1], [-2, -3]]}],
+  ["Oscilador amortiguado", {"calculo": "oscilador", "m": 1, "b": "1/2", "k": 4}],
+  ["Variables separadas", {"calculo": "primer_orden", "ecuacion": "y' = t*y"}],
+  ["Euler y Cauchy", {"calculo": "euler_cauchy", "ecuacion": "t^2*y''-2*t*y'+2*y=0"}],
+  ["Wronskiano", {"calculo": "wronskiano", "funciones": ["exp(t)", "exp(2*t)"]}],
+  ["Iteraciones de Picard", {"calculo": "picard", "F": "y", "t0": "0", "y0": "1", "iteraciones": 3}],
+  ["Ecuación integral de Volterra", {"calculo": "volterra", "f": "1", "k": "1"}]
+ ],
+"laplace": [
+  ["Transformada", "t*u(t-1)"],
+  ["Transformada inversa", {"calculo": "inversa", "F": "(s+3)/(s^2+3*s+2)"}]
+ ],
+"fourier": [
+  ["Serie de Fourier", {"calculo": "serie", "tramos": [["t", "-pi", "pi"]]}],
+  ["Transformada", {"calculo": "transformada", "x": "u(t+1/2)-u(t-1/2)"}],
+  ["Transformada de una exponencial", {"calculo": "transformada", "x": "exp(-2*t)*u(t)"}]
+ ],
+"transformada_z": [
+  ["De una sucesión", "n*(1/2)^n"],
+  ["Ecuación en diferencias", {"calculo": "diferencias", "ecuacion": "y[n]-y[n-1]=x[n]", "x": "u[n]"}],
+  ["Inversa", {"calculo": "inversa", "X": "z/(z-1/2)"}]
+ ],
+"contorno": [
+  ["Valores en los dos extremos", {"calculo": "contorno", "ecuacion": "y''+y=0", "a": 0, "b": "pi/2", "ca": ["y", 1], "cb": ["y", 2]}],
+  ["Poisson a trozos", {"calculo": "poisson", "tramos": [["-1", "0", "1"], ["0", "1", "2"]], "ca": ["y", 0], "cb": ["y", 0]}],
+  ["Ecuación del calor en una barra", {"calculo": "calor", "alfa": 1, "L": "pi", "inicial": "x"}]
+ ],
+"distribucion": [
+  ["Derivada", {"calculo": "derivada", "expr": "u(t)-u(t-1)"}],
+  ["Integral", {"calculo": "integral", "expr": "delta(t)", "desde": "0", "hasta": "1", "extremo": "mitad"}],
+  ["Convolución", {"calculo": "convolucion", "expr": "u(t) ∗ delta(t-3) - u(t-4) ∗ delta(t+1)"}],
+  ["Tren de impulsos", {"calculo": "tren", "periodo": "2"}],
+  ["Simplificar escalones", {"calculo": "leer", "expr": "(u(t)-u(t-1))*(u(t)-u(t-2))"}]
+ ],
+"edp": [
+  ["Laplace en un rectángulo", {"tipo": "laplace", "a": 1.0, "b": 1.0, "f_arriba": "sin(pi*x)"}],
+  ["Calor en una placa", {"tipo": "calor", "k": 1, "u0": "sin(pi*x)*sin(pi*y)", "t": 0.1}],
+  ["Ondas en una membrana", {"tipo": "ondas", "c": 1, "u0": "sin(pi*x)*sin(pi*y)", "t": 0.1}]
+ ],
+"especiales": [
+  ["Legendre", {"calculo": "legendre", "n": 2}],
+  ["Legendre asociado", {"calculo": "legendre_asociado", "n": 2, "m": 1}],
+  ["Bessel", {"calculo": "bessel", "n": 0, "k": 3}],
+  ["Armónico esférico", {"calculo": "armonico", "l": 1, "m": 0}]
+ ],
+"legendre": [
+  ["Ejemplo", {"n": 2}]
+ ],
+"armonicos": [
+  ["Ejemplo", {"l": 1, "m": 0}]
+ ],
+"bessel": [
+  ["Ejemplo", {"n": 0, "k": 3}]
+ ],
+"hilbert": [
+  ["Aproximar con polinomios", {"f": "exp(x)", "a": 0, "b": 1, "grado": 2}]
+ ],
+"proyeccion_l2": [
+  ["Aproximar con polinomios", {"f": "exp(x)", "a": 0, "b": 1, "grado": 2}]
+ ],
+"trayectorias": [
+  ["Curvas ortogonales", {"ecuacion": "x^2 + y^2 = 2*c*x"}]
+ ],
+"trayectorias_ortogonales": [
+  ["Ejemplo", {"ecuacion": "x^2 + y^2 = 2*c*x"}]
+ ],
+"probabilidad": [
+  ["Bayes", {"calculo": "bayes", "previas": {"A": "1/2", "B": "1/2"}, "verosimilitudes": {"A": "1/10", "B": "1/5"}}],
+  ["Binomial", {"calculo": "binomial", "n": 10, "p": "1/2", "k": 3}],
+  ["Permutaciones", {"calculo": "combinatoria", "tipo": "permutaciones", "n": 5}],
+  ["Combinaciones", {"calculo": "combinatoria", "tipo": "combinaciones", "n": 5, "k": 2}],
+  ["Esperanza condicional", {"calculo": "esperanza_condicional", "densidad": "x+y", "desde": "0", "hasta": "1", "y": "1/2"}],
+  ["Función generatriz", {"calculo": "generatriz", "ley": "geometrica", "parametros": {"p": "1/4", "desde": 0}}],
+  ["El primero en llegar", {"calculo": "competicion_exponencial", "tasas": [1, 2, 3]}],
+  ["Decisión de Bayes", {"calculo": "decision_bayes", "modelo": "exponencial", "lambda_a": 1, "lambda_b": 3, "pA": "1/2", "pB": "1/2"}],
+  ["Estimación lineal (LMMSE)", {"calculo": "lmmse", "media_x": 1, "media_y": [0, 2], "cov_xy": [1, 1], "cov_yy": [[2, 1], [1, 2]], "var_x": 2}]
+ ],
+"variable_aleatoria": [
+  ["Poisson", {"dist": "poisson", "parametros": {"lambda": 2}, "suceso": "P(X<=1)"}],
+  ["Binomial", {"dist": "binomial", "parametros": {"n": 10, "p": "0.3"}, "suceso": "P(X<=3)"}],
+  ["Normal", {"dist": "normal", "parametros": {"mu": 0, "sigma": 1}, "suceso": "P(X<=1)"}],
+  ["Exponencial", {"dist": "exponencial", "parametros": {"lambda": 2}, "suceso": "P(X>1)"}],
+  ["Uniforme", {"dist": "uniforme", "parametros": {"a": 0, "b": 4}, "suceso": "P(X<=1)"}],
+  ["Geométrica", {"dist": "geometrica", "parametros": {"p": "1/6"}, "suceso": "P(X>3)"}],
+  ["Hipergeométrica", {"dist": "hipergeometrica", "parametros": {"N": 20, "K": 7, "n": 5}, "suceso": "P(X=2)"}],
+  ["Suma de dos variables", {"densidad": [["1", "0", "1"]], "calculo": "convolucion", "densidad2": [["2*x", "0", "1"]]}]
+ ],
+"vector_aleatorio": [
+  ["Tabla conjunta", {"calculo": "tabla", "x": [0, 1], "y": [0, 1], "p": [["1/4", "1/4"], ["1/8", "3/8"]]}],
+  ["Suma de gaussianas", {"calculo": "gauss_lineal", "mu": [0, 0], "cov": [[1, "1/2"], ["1/2", 1]], "A": [[1, 1]]}],
+  ["Gaussiana condicionada", {"calculo": "gauss_condicional", "mu": [0, 0], "cov": [[1, "1/2"], ["1/2", 1]], "observadas": {"1": 1}}],
+  ["Trinomial", {"calculo": "trinomial", "n": 5, "p1": "1/4", "p2": "1/4", "k": 1, "m": 2}],
+  ["Densidad conjunta", {"calculo": "continuo_2d", "densidad": "x+y"}],
+  ["Mejor estimación (MMSE)", {"calculo": "regresion_mmse", "lambda_x": 1, "lambda_s": 1, "c": 2}],
+  ["Máximo y mínimo de dos uniformes", {"calculo": "orden", "dist": "uniforme", "a": 0, "b": 1, "d": "1/3"}]
+ ],
+"aproximacion_normal": [
+  ["Binomial por la normal", {"dist": "binomial", "parametros": {"n": 50, "p": "1/2"}, "suceso": "P(X<=27)"}]
+ ],
+"estadistica": [
+  ["Ejemplo", {"datos": [2, 4, 4, 5, 7]}]
+ ],
+"intervalo_confianza": [
+  ["Una media", {"parametro": "media", "n": 20, "media": "10.2", "s": "1.5"}],
+  ["Una proporción", {"parametro": "proporcion", "n": 100, "exitos": 20, "nivel": "0.95"}]
+ ],
+"contraste": [
+  ["Una media", {"tipo": "media", "n": 25, "media": 52, "s": 5, "mu0": 50}],
+  ["Una proporción", {"tipo": "proporcion", "n": 100, "exitos": 60, "p0": "0.5"}]
+ ],
+"regresion": [
+  ["Ejemplo", {"x": [1, 2, 3], "y": [2, 4, 5]}]
+ ],
+"estimador": [
+  ["Poisson", {"familia": "poisson", "datos": [2, 3, 1]}],
+  ["Exponencial", {"familia": "exponencial", "datos": [1, 2, 3]}],
+  ["Uniforme", {"familia": "uniforme", "datos": [1, 4, 7]}]
+ ],
+"proceso": [
+  ["Poisson: contar", {"tipo": "poisson", "lambda": 2, "consulta": "conteo", "t": 1, "k": 2}],
+  ["Poisson entre dos instantes", {"tipo": "puente", "lambda": 10, "t1": 2.0, "t": 3.0, "t2": 4.0, "a": 5, "k": 5, "b": 6}],
+  ["Repartir un Poisson", {"tipo": "thinning", "lambda": 6, "t": 1, "p": ["1/3", "2/3"], "k": [2, 3]}],
+  ["Varios Poisson", {"tipo": "competicion", "tasas": [2, 3], "dt": 1, "j": 2}],
+  ["Proceso armónico", {"tipo": "armonico", "sigma2": 4, "omega0": 10, "t1": 1.2, "t2": 0.5}],
+  ["Fuente con memoria", {"tipo": "fsm_binario", "p": "1/2"}],
+  ["Movimiento browniano", {"tipo": "wiener", "sigma2": 1, "t1": 1, "t2": 2}],
+  ["Señal telegráfica", {"tipo": "telegrafo", "lambda": 1, "tau": 1}],
+  ["Media móvil", {"tipo": "media_movil", "h": ["1/2", "1/2"], "sigma2": 1}],
+  ["Paseo aleatorio", {"tipo": "paseo", "p": "1/2", "n": 10}]
+ ],
+"tabla_estadistica": [
+  ["Cuantil normal", {"ley": "normal", "p": "0.975"}],
+  ["t de Student", {"ley": "t", "p": "0.975", "gl": 10}],
+  ["χ²", {"ley": "chi2", "p": "0.95", "gl": 5}]
+ ],
+"comunicaciones": [
+  ["ALOHA", {"calculo": "aloha", "G": "1", "ranurado": true}],
+  ["Error de bit (BER)", {"calculo": "ber", "modulacion": "bpsk", "EbN0_dB": 6}],
+  ["Eb/N0 para una BER", {"calculo": "ber", "modulacion": "qpsk", "objetivo": "1e-5"}],
+  ["Reenvíos (ARQ)", {"calculo": "arq", "p": "0.1", "t_prop": "0.01", "t_trama": "0.02"}],
+  ["Desvanecimiento", {"calculo": "desvanecimiento", "snr_media_db": 20, "umbral_db": 10}]
+ ],
+"montecarlo": [
+  ["Ejemplo", {"dist": "binomial", "parametros": {"n": 5, "p": "1/2"}, "suceso": "P(X=2)"}]
+ ],
+"cola_mm1": [
+  ["Ejemplo", {"lambda": 1, "mu": 2, "clientes": 200}]
+ ],
+"grandes_numeros": [
+  ["Media de una muestra", {"ley": "bernoulli", "p": "1/2", "n": 20, "eps": "1/5", "muestras": 2000}],
+  ["Chebyshev en un intervalo", {"calculo": "chebyshev_intervalo", "media": 0, "varianza": 1, "a": -2, "b": 2}],
+  ["Cotas en un intervalo", {"calculo": "extremos_intervalo", "media": 7, "varianza": 9, "a": 4, "b": 11, "cerrado": true}],
+  ["Tamaño de muestra", {"calculo": "tamano_chebyshev", "desviacion": "1.5 m", "eps": "5 cm", "confianza": "0.99"}]
+ ],
+"metodo_numerico": [
+  ["Newton y Raphson", {"metodo": "newton", "expr": "x^2-2", "x0": 1}],
+  ["Bisección", {"metodo": "biseccion", "expr": "x^2-2", "a": 1, "b": 2}],
+  ["Punto fijo", {"metodo": "punto_fijo", "expr": "cos(x)", "x0": 0.5, "a": 0, "b": 1}],
+  ["Regla de Simpson", {"metodo": "simpson", "expr": "exp(-x^2)", "a": "0", "b": "1", "n": 10}],
+  ["Regla del trapecio", {"metodo": "trapecios", "expr": "exp(-x^2)", "a": "0", "b": "1", "n": 10}],
+  ["Interpolación de Lagrange", {"metodo": "interpolacion", "puntos": [[0, 1], [1, 3], [2, 2]]}]
+ ],
+"numericos": [
+  ["Radio de convergencia", {"calculo": "radio", "coef": "1/n"}],
+  ["Spline natural", {"calculo": "spline", "puntos": [[0, 0], [1, 1], [2, 0], [3, 2]]}],
+  ["Spline sujeto", {"calculo": "spline", "puntos": [[0, 0], [1, 1], [2, 8]], "tipo": "sujeto", "d0": 0, "dn": 12}],
+  ["Runge y Kutta (EDO)", {"calculo": "edo", "f": "-2*y+t", "y0": "1", "h": "0.1", "n": 10, "metodo": "rk4"}],
+  ["Método de Euler (EDO)", {"calculo": "edo", "f": "-2*y+t", "y0": "1", "h": "0.1", "n": 10, "metodo": "euler"}],
+  ["Secante", {"calculo": "secante", "expr": "x^2-2", "x0": 1, "x1": 2}],
+  ["Todas las raíces", {"calculo": "raices", "expr": "x^3-x", "a": -2, "b": 2}],
+  ["Factorización LU", {"calculo": "lu", "matriz": [[4, 3], [6, 3]], "b": [10, 12]}],
+  ["Jacobi", {"calculo": "jacobi", "matriz": [[4, 1], [2, 5]], "b": [1, 2]}],
+  ["Gauss y Seidel", {"calculo": "gauss_seidel", "matriz": [[4, 1], [2, 5]], "b": [1, 2]}],
+  ["Diferencias divididas", {"calculo": "newton_dd", "puntos": [[0, 1], [1, 3], [2, 2]]}],
+  ["Ajuste polinómico", {"calculo": "ajuste_polinomico", "puntos": [[0, 1], [1, 2], [2, 5], [3, 10]], "grado": 2}],
+  ["Ajuste exponencial", {"calculo": "ajuste_linealizado", "modelo": "exponencial", "puntos": [[0, 1], [1, 2.7], [2, 7.4], [3, 20.1]]}],
+  ["Función W de Lambert", {"calculo": "lambert", "a": 1}]
+ ],
+"ieee754": [
+  ["Ejemplo", {"numero": 1.0, "precision": "single"}]
+ ],
+"ieee754_operacion": [
+  ["Ejemplo", {"a": 1.0, "b": 2.0, "op": "+"}]
+ ],
+"matlab": [
+  ["Ejemplo", {"codigo": "det([1 2; 3 4])"}]
+ ],
+"octave": [
+  ["Ejemplo", {"codigo": "det([1 2; 3 4])"}]
+ ],
+"discreta": [
+  ["Tabla de verdad", {"calculo": "logica", "formula": "p -> q"}],
+  ["¿Son equivalentes?", {"calculo": "equivalencia", "f": "p -> q", "g": "no p o q"}],
+  ["Negar un cuantificador", {"calculo": "cuantificador", "cuant": "forall", "var": "x", "matriz": "P(x)"}],
+  ["Conjuntos", {"calculo": "conjuntos", "a": [1, 2, 3], "b": [3, 4], "op": "union"}],
+  ["Conjunto potencia", {"calculo": "potencia", "n": 3}],
+  ["Término del binomio", {"calculo": "binomio", "n": 5, "k": 2}],
+  ["Vandermonde", {"calculo": "vandermonde", "r": 3, "s": 4, "n": 2}],
+  ["Recurrencia lineal", {"calculo": "recurrencia", "a": 1, "b": 1, "c": 0, "f0": 0, "f1": 1, "n": 10}],
+  ["Teorema maestro", {"calculo": "maestro", "a": 2, "b": 2, "f": "n"}],
+  ["Ordenar por complejidad", {"calculo": "complejidad", "funciones": ["n^2", "ln(n)", "2^n", "n*ln(n)", "sqrt(n)", "5*n^2+1"]}],
+  ["Tareas en tiempo real", {"calculo": "tiempo_real", "tareas": [{"C": 1, "T": 4}, {"C": 2, "T": 6}, {"C": 3, "T": 12}]}],
+  ["Ruina del jugador", {"calculo": "ruina", "p": "1/2", "N": 10}],
+  ["Sumatorio cerrado", {"calculo": "sumatorio", "tipo": "aritmetica", "n": 10, "a1": 1, "d": 2}],
+  ["Mochila", {"calculo": "mochila", "pesos": [1, 3, 4, 5], "valores": [1, 4, 5, 7], "cap": 7}],
+  ["Cambio de monedas", {"calculo": "cambio", "cantidad": 63, "sistema": [1, 5, 10, 25]}]
+ ],
+"modular": [
+  ["Inverso", {"calculo": "inverso", "a": 3, "n": 11}],
+  ["Algoritmo de Euclides", {"calculo": "euclides", "a": 240, "b": 46}],
+  ["Teorema chino del resto", {"calculo": "chino", "restos": [2, 3, 2], "modulos": [3, 5, 7]}],
+  ["Potencia", {"calculo": "potencia", "a": 3, "e": 200, "n": 13}],
+  ["Congruencia lineal", {"calculo": "congruencia", "a": 3, "b": 4, "n": 7}],
+  ["Función φ de Euler", {"calculo": "phi", "n": 36}],
+  ["Orden", {"calculo": "orden", "a": 3, "n": 7}],
+  ["Raíz primitiva", {"calculo": "raiz_primitiva", "n": 7}],
+  ["¿Es un cuerpo?", {"calculo": "cuerpo", "n": 7}]
+ ],
+"codigos": [
+  ["Cifrado César", {"calculo": "cesar", "texto": "HOLA", "k": 3}],
+  ["Cifrado afín", {"calculo": "afin", "texto": "HOLA", "a": 5, "b": 8}],
+  ["Vigenère", {"calculo": "vigenere", "texto": "HOLA", "clave": "CLAVE"}],
+  ["Cifrado de Hill", {"calculo": "hill", "texto": "HOLA", "matriz": [[3, 3], [2, 5]]}],
+  ["RSA", {"calculo": "rsa", "p": 61, "q": 53, "e": 17, "m": 65}],
+  ["Diffie y Hellman", {"calculo": "dh", "p": 23, "g": 5, "a": 6, "b": 15}],
+  ["Reparto de Shamir", {"calculo": "shamir_reparto", "t": 2, "n": 3, "p": 11, "secreto": 5}],
+  ["Reconstruir un secreto", {"calculo": "shamir_reconstruye", "partes": [[1, 9], [2, 2]], "p": 11, "t": 2}],
+  ["Código de bloque", {"calculo": "codigo", "G": [[1, 0, 0, 0, 1, 1, 0], [0, 1, 0, 0, 1, 0, 1], [0, 0, 1, 0, 0, 1, 1], [0, 0, 0, 1, 1, 1, 1]]}],
+  ["Cotas de un código", {"calculo": "cotas", "n": 5, "k": 1, "d": 5}],
+  ["CRC", {"calculo": "crc", "mensaje": [1, 1, 0, 1], "generador": [1, 0, 1, 1]}],
+  ["Síndrome", {"calculo": "sindrome", "H": [[1, 1, 0, 1, 1, 0, 0], [1, 0, 1, 1, 0, 1, 0], [0, 1, 1, 1, 0, 0, 1]], "r": [1, 0, 1, 1, 0, 1, 1]}],
+  ["Paridad", {"calculo": "paridad", "bits": [1, 0, 1]}],
+  ["Suma de comprobación", {"calculo": "checksum", "palabras": [17664, 60, 7238]}],
+  ["Cuerpo GF(2ᵐ)", {"calculo": "gf2m", "m": 3}],
+  ["Polinomio en GF(p)", {"calculo": "poli_gfp", "coefs": [1, 1, 1], "p": 2}],
+  ["Tablas de ℤₙ", {"calculo": "tabla_zn", "n": 5}],
+  ["Colisiones (cumpleaños)", {"calculo": "hash", "m": 365, "claves": [17, 382, 41, 205]}],
+  ["Microagregación", {"calculo": "microagregacion", "registros": [1, 2, 3, 10, 11, 12, 30], "k": 3}],
+  ["Privacidad diferencial", {"calculo": "dp", "datos": [1, 2, 3], "sensibilidad": 1, "epsilon": 1}]
+ ],
+"informacion": [
+  ["Entropía", {"calculo": "entropia", "probs": ["1/2", "1/4", "1/4"]}],
+  ["Entropía conjunta", {"calculo": "conjunta", "tabla": [["1/4", "1/4"], ["0", "1/2"]]}],
+  ["Divergencia", {"calculo": "divergencia", "p": ["1/2", "1/2"], "q": ["1/4", "3/4"]}],
+  ["Desigualdad de Kraft", {"calculo": "kraft", "longitudes": [2, 2, 2, 2]}],
+  ["Capacidad de un canal", {"calculo": "capacidad", "tipo": "BSC", "param": "0.1"}],
+  ["Coste de una clave", {"calculo": "clave", "bits": 128, "tasa": "1e9"}]
+ ],
+"huffman": [
+  ["Ejemplo", {"probabilidades": {"a": "1/2", "b": "1/4", "c": "1/4"}}]
+ ],
+"grafo": [
+  ["Recorrido en anchura", {"calculo": "bfs", "aristas": [["a", "b"], ["b", "c"]]}],
+  ["Recorrido en profundidad", {"calculo": "dfs", "origen": "a", "aristas": [["a", "b"], ["a", "c"], ["b", "d"]]}],
+  ["Camino más corto (Dijkstra)", {"calculo": "dijkstra", "origen": "A", "aristas": [["A", "B", 4], ["A", "C", 2], ["C", "B", 1], ["B", "D", 5]]}],
+  ["Árbol mínimo (Kruskal)", {"calculo": "kruskal", "aristas": [["A", "B", 4], ["A", "C", 2], ["C", "B", 1], ["B", "D", 5]]}],
+  ["Orden topológico", {"calculo": "topologico", "dirigido": true, "aristas": [["a", "b"], ["b", "c"], ["a", "c"]]}],
+  ["Componentes", {"calculo": "componentes", "aristas": [["a", "b"], ["c", "d"]]}]
+ ],
+"demuestra": [
+  ["Punto fijo", {"calculo": "punto_fijo", "expr": "x/2"}],
+  ["Inducción", {"calculo": "induccion", "igualdad": "n*(n+1)/2 = n*(n+1)/2", "var": "n", "base": 1, "termino": "n"}],
+  ["Desigualdad", {"calculo": "desigualdad", "f": "exp(x)", "g": "1+x", "a": 0, "b": 1}],
+  ["¿Es un subespacio?", {"calculo": "subespacio", "conds": ["x+y"], "vars": ["x", "y"]}],
+  ["Subespacio invariante", {"calculo": "invariante", "matriz": [[0, 1, 1], [1, 0, 1], [1, 1, 2]], "F": [[1, 1, 0], [0, 0, 1]]}]
+ ],
+"gestion_proyectos": [
+  ["Ejemplo", {"calculo": "cpm", "actividades": [{"id": "A", "duracion": 2}]}]
+ ],
+"cpm": [
+  ["Ejemplo", {"actividades": [{"id": "A", "duracion": 2, "precedencias": []}]}]
+ ],
+"pert": [
+  ["Ejemplo", {"actividades": [{"id": "A", "a": 1, "m": 2, "b": 3}]}]
+ ],
+"evm": [
+  ["Ejemplo", {"pv": 100, "ev": 90, "ac": 110}]
+ ],
+"markov": [
+  ["Ejemplo", {"P": [["1/2", "1/2"], ["1/3", "2/3"]], "simular": 500}]
+ ],
+"refuerzo": [
+  ["Probabilidad de absorción", {"calculo": "absorcion", "P": [[1, 0], ["1/2", "1/2"]]}],
+  ["Clasificar los estados", {"calculo": "clasifica", "P": [[0, 1, 0], ["1/2", 0, "1/2"], [0, 0, 1]]}],
+  ["Política óptima (MDP)", {"calculo": "mdp_optimo", "P": [[["1", 0], [0, "1"]], [["1/2", "1/2"], ["1/2", "1/2"]]], "R": [[1, 0], [0, 0]], "gamma": "1/2"}],
+  ["Bandidos", {"calculo": "bandidos", "pagos": [[1], [0]]}],
+  ["Un episodio de SARSA", {"calculo": "episodio", "episodio": [["s0", "a", 1, "s1", "a"], ["s1", "a", 2, "s2", "a"]], "Q": [], "alpha": "1/2", "gamma": 1}],
+  ["REINFORCE", {"calculo": "reinforce", "pagos": [1, 0], "eta": "0.5", "pasos": 30}],
+  ["Valor de una política", {"calculo": "mdp_eval", "P": [["1/2", "1/2"], ["0", "1"]], "R": [1, 0], "gamma": "0.9"}]
+ ],
+"aprende": [
+  ["Descenso de gradiente", {"calculo": "gd", "Q": [[2, 0], [0, 1]], "b": [1, 1], "eta": "0.4", "w0": [0, 0], "pasos": 20, "variante": "gd"}],
+  ["Regresión lineal", {"calculo": "regresion", "X": [[1, 1], [1, 2], [1, 3]], "y": [2, 4, 5]}],
+  ["Precisión y sensibilidad", {"calculo": "metricas", "VP": 1, "FP": 0, "FN": 0, "VN": 1}],
+  ["Curva ROC", {"calculo": "roc", "pares": [[0.9, 1], [0.8, 1], [0.7, 0], [0.1, 0]]}],
+  ["K-medias", {"calculo": "kmedias", "puntos": [[0], [1], [9], [10]], "k": 2, "inicios": [0, 3]}],
+  ["Componentes principales (PCA)", {"calculo": "pca", "X": [[1, 0], [0, 1], [-1, 0], [0, -1]]}],
+  ["Máquina de vectores soporte", {"calculo": "svm", "w": [1, 0], "b": 0, "puntos": [[[1, 0], 1], [[-1, 0], -1]]}],
+  ["Retropropagación", {"calculo": "retroprop", "x": [2, 1], "y": 1.0, "capas": [{"W": [[1.0, -1.0]], "b": [0.0]}], "acts": ["relu"]}],
+  ["Tamaño de una convolución", {"calculo": "convolucion_salida", "W": 32, "K": 5, "P": 2, "S": 2}],
+  ["Contar parámetros de una red", {"calculo": "parametros", "capas": [{"tipo": "conv", "k": 3, "c_in": 3, "c_out": 16}, {"tipo": "bn", "canales": 16}, {"tipo": "densa", "entrada": 256, "salida": 10}]}],
+  ["Normalización por lotes", {"calculo": "batch_norm", "lote": [1, 2, 3, 4]}],
+  ["Dropout", {"calculo": "dropout", "p": "0.2"}],
+  ["Lasso", {"calculo": "lasso", "x": [1, 2, 3], "y": [1, 2, 3], "lam": 1}],
+  ["Regresión logística", {"calculo": "logistica", "X": [[1, 0], [1, 1], [1, 2], [1, 3]], "y": [0, 0, 1, 1], "eta": "0.1", "pasos": 50}],
+  ["Mezcla de gaussianas (EM)", {"calculo": "em", "x": [1, 1.2, 0.8, 5, 5.2, 4.8], "inicios": [1, 5]}],
+  ["Árbol de decisión", {"calculo": "arbol", "x": [1, 2, 3, 4], "y": [0, 0, 1, 1], "modo": "entropia"}],
+  ["SVD de los datos", {"calculo": "svd", "X": [[3, 0], [4, 5]]}],
+  ["Propagar una red", {"calculo": "red", "x": [1, 2], "capas": [{"W": [[1, -1], [0, 1]], "b": [0, 0]}], "acts": ["relu"]}],
+  ["Red recurrente", {"calculo": "rnn", "x": [[1], [2]], "Wx": [[0.5]], "Wh": [[0.1]], "b": [0]}]
+ ],
+"finanzas": [
+  ["Valor actual neto (VAN)", {"calculo": "van", "flujos": [-1000, 500, 500, 500], "r": "0.05"}],
+  ["TIR", {"calculo": "tir", "flujos": [-1000, 500, 500, 500]}],
+  ["Interés compuesto", {"calculo": "interes", "C0": 1000, "r": "0.05", "t": 10}],
+  ["Tiempo para doblar", {"calculo": "tiempo", "C0": 1000, "C": 2000, "r": "0.05"}],
+  ["Anualidad", {"calculo": "anualidad", "A": 10000, "r": "0.05", "n": 10}],
+  ["Precio de un bono", {"calculo": "bono", "flujos": [100, 0, 0, 110], "y": "0.05"}],
+  ["Precio de un futuro", {"calculo": "futuro", "S0": 100, "r": "0.05", "T": 3}],
+  ["Pago de una opción", {"calculo": "payoff", "S": 120, "K": 100, "tipo": "call"}],
+  ["Black y Scholes", {"calculo": "black_scholes", "S0": 100, "K": 110, "r": "0.05", "sigma": "0.25", "T": 0.5}],
+  ["Árbol binomial (CRR)", {"calculo": "crr", "S0": 100, "K": 100, "r": "0.05", "sigma": "0.2", "T": 1, "n": 40}],
+  ["Volatilidad implícita", {"calculo": "vol_implicita", "precio": 14.231254785985819, "S0": 100, "K": 100, "r": "0.05", "T": 1}],
+  ["Opción por Montecarlo", {"calculo": "montecarlo", "S0": 100, "K": 100, "r": "0.05", "sigma": "0.2", "T": 1, "N": 2000}],
+  ["Cartera de Markowitz", {"calculo": "markowitz", "mu": ["0.10", "0.20"], "Sigma": [[0.04, 0.01], [0.01, 0.09]]}],
+  ["Frontera eficiente", {"calculo": "frontera", "mu": ["0.10", "0.20"], "Sigma": [[0.04, 0.01], [0.01, 0.09]], "puntos": 9}],
+  ["Sharpe y VaR", {"calculo": "sharpe_var", "mu": 0.1, "var": 0.04, "rf": 0.02, "alpha": "0.05"}]
+ ],
+"ml_avanzado": [
+  ["Ejemplo", {"calculo": "vae", "mu": [0.0], "logvar": [0.0], "x": [1.0], "x_rec": [1.0]}]
+ ],
+"autograd": [
+  ["Ejemplo", {"nodos": [{"id": "x", "op": "input"}, {"id": "y", "op": "sqr", "arg": "x"}], "valores": {"x": 2.0}, "salida": "y"}]
+ ],
+"vae": [
+  ["Ejemplo", {"mu": [0.0], "logvar": [0.0], "x": [1.0], "x_rec": [1.0]}]
+ ],
+"gan": [
+  ["Ejemplo", {"d_real": [0.9], "d_fake": [0.1]}]
+ ],
+"atencion": [
+  ["Ejemplo", {"q": [[1.0]], "k": [[1.0]], "v": [[2.0]]}]
+ ],
+"senales": [
+  ["Convolución digital", {"calculo": "conv_digital", "x": [1, 2, 3], "h": [1, 1]}],
+  ["Convolución de pulsos", {"calculo": "convolucion", "x": {"trozos": [[-1, 1, 1]]}, "h": {"trozos": [[-1, 1, 1]]}}],
+  ["DFT", {"calculo": "dft", "x": [1, 2, 3, 4]}],
+  ["DTFT de un pulso", {"calculo": "dtft", "tipo": "pulso", "L": 4, "F": [0, 0.25]}],
+  ["Eco", {"calculo": "eco", "a": "1/2", "L": 4, "F": 0}],
+  ["Eco e inverso en cascada", {"calculo": "cascada", "a": "1/2", "L": 4, "x": [1, 2, 3]}],
+  ["Señal periódica", {"calculo": "periodica", "base": [{"tipo": "rect", "A": 1, "t0": 0, "T": 1}], "T0": 2, "K": 3}],
+  ["Pulsos", {"calculo": "biblioteca", "pulsos": [{"tipo": "rect", "A": 1, "t0": 0, "T": 2}]}],
+  ["Lineal y circular", {"calculo": "dft_lineal", "x": [1, 2, 3], "h": [1, 1]}],
+  ["Inverso de un eco", {"calculo": "inverso", "a": "1/2", "L": 4, "K": 6}],
+  ["Correlación", {"calculo": "correlacion", "tipo": "rect", "A": 1, "T": 2}],
+  ["Periodo común", {"calculo": "periodo", "T1": 2, "T2": 3}],
+  ["Potencia de una sinusoide", {"calculo": "potencia_sinusoide", "A": 2}]
+ ],
+"deteccion": [
+  ["Matriz de correlación", {"calculo": "matriz_r", "r": [1, "1/2"]}],
+  ["Filtro de Wiener", {"calculo": "wiener", "R": [[1, "1/2"], ["1/2", 1]], "p": [1, 0], "sigma_d2": 2}],
+  ["Algoritmo LMS", {"calculo": "lms", "R": [[1, "1/2"], ["1/2", 1]], "p": [1, 0], "mu": "0.2", "pasos": 50, "realiz": 50}],
+  ["Detector de Neyman y Pearson", {"calculo": "detector", "s": [3, 4], "sigma": 1, "Pfa": 0.05}],
+  ["Cota de Cramér y Rao", {"calculo": "fisher", "modelo": "poisson", "params": {"N": 5, "lambda": 2}}],
+  ["Estimar con gaussianas", {"calculo": "gauss_conjunto", "m_t": [0], "m_x": [0, 0], "K_t": [[2]], "K_tx": [[1, 0]], "K_x": [[1, 0], [0, 1]], "x": [1, 1]}],
+  ["Densidad espectral", {"calculo": "psd", "r": [1, "1/2", "1/4"], "n": 128}],
+  ["Autocorrelación de un AR(1)", {"calculo": "r_ar1"}],
+  ["Detector MAP", {"calculo": "detector_map", "s": [1, 1], "sigma": 1, "p0": "1/2", "p1": "1/2"}],
+  ["Yule y Walker", {"calculo": "yule_walker", "r0": 1, "r1": "1/2"}],
+  ["Modos del gradiente", {"calculo": "gradiente", "R": [[2, 0], [0, 1]], "mu": "0.4"}],
+  ["Cota del NLMS", {"calculo": "nlms", "R": [[1, "1/2"], ["1/2", 1]]}]
+ ],
+"fasor": [
+  ["Ejemplo", {"expr": "3*cos(2*t+pi/4)"}]
+ ],
+"polarizacion": [
+  ["Sumar fasores", {"calculo": "fasor", "suma": [[1, 0]]}],
+  ["Estado de polarización", {"calculo": "polarizacion", "Ax": 1, "Ay": 1, "delta": "pi/2"}],
+  ["Coeficientes de Fresnel", {"calculo": "fresnel", "n1": 1, "n2": "1.5", "theta_i": 0, "pol": "s"}],
+  ["Onda en un medio con pérdidas", {"calculo": "medios", "eps_r": 4, "f": "1e9", "tand": "0.001", "X_dB": 20}],
+  ["Multicapa", {"calculo": "multicapa", "ns": [1, "1.5", 1], "ds": ["0.1"], "lambda0": 1}],
+  ["Capa antirreflejante", {"calculo": "antirreflejante", "n1": 1, "n2": "2.25"}],
+  ["Pérdida por polarización", {"calculo": "plf", "e1": [1, 0], "e2": [1, 1]}],
+  ["Onda plana", {"calculo": "onda_plana", "E0": [1, 0], "n": 1, "f": "3e8"}]
+ ],
+"robotica": [
+  ["Ejemplo", {"calculo": "cinematica", "comandos": [{"v": 1.0, "omega": 0.0, "dt": 1.0}]}]
+ ],
+"cinematica": [
+  ["Ejemplo", {"comandos": [{"v": 1.0, "omega": 0.0, "dt": 1.0}]}]
+ ],
+"pid": [
+  ["Ejemplo", {"error": [1.0], "kp": 1.0, "ki": 0.0, "kd": 0.0}]
+ ],
+"kalman": [
+  ["Ejemplo", {"medidas": [1.0, 1.1], "a": 1.0, "b": 0.0, "u": 0.0, "h": 1.0, "q": 0.01, "r": 0.1, "x0": 0.0, "p0": 1.0}]
+ ],
+"campos": [
+  ["Carga en arco", {"calculo": "carga", "tipo": "arco", "a": 1, "R": 1, "t1": 0, "t2": "2*pi", "m": 2, "densidad": "seno"}],
+  ["Ley de Gauss: esfera", {"calculo": "gauss", "tipo": "esfera"}],
+  ["Campo a partir del potencial", {"calculo": "v_dado", "V": "x^2+y^2+4", "caja": [0, 1, 0, 1, 0, 1]}],
+  ["Ley de Faraday", {"calculo": "faraday"}],
+  ["Frecuencia de corte de una guía", {"calculo": "corte", "a": "0.02", "modo": 1}],
+  ["Onda en una guía", {"calculo": "guia", "E0": 1, "a": "0.1", "omega": "2e10"}],
+  ["Ecuación de Friis", {"calculo": "friis", "Pt": 1, "Gt_dB": 0, "Gr_dB": 0, "lam": 1, "R": 10}],
+  ["Ley de Gauss: hilo", {"calculo": "gauss", "tipo": "cilindro", "lambda": "1e-9", "r0": 1}],
+  ["Ley de Gauss: plano", {"calculo": "gauss", "tipo": "plano", "sigma": "1e-9"}],
+  ["Esferas conductoras", {"calculo": "conductores", "R1": 1, "R2": 2, "R3": 3, "Q1": "1e-9", "Q2": 0}],
+  ["Campo de un anillo", {"calculo": "coulomb", "tipo": "anillo", "Q": "1e-9", "R": 1, "z": 1}],
+  ["Campo de un disco", {"calculo": "coulomb", "tipo": "disco", "sigma": "1e-9", "R": 1, "z": "0.1"}],
+  ["Biot y Savart: espira", {"calculo": "biot_savart", "tipo": "espira", "I": 1, "R": 1, "z": 0}],
+  ["Biot y Savart: hilo", {"calculo": "biot_savart", "tipo": "hilo", "I": 1, "r": 1}],
+  ["Campo en un coaxial", {"calculo": "biot_savart", "tipo": "coaxial", "I": 1, "a": 1, "b": 2, "r": "1.5"}],
+  ["Espira poligonal", {"calculo": "biot_savart", "tipo": "poligono", "I": 1, "a": 1, "N": 6}],
+  ["Espira fuera del eje", {"calculo": "fuera_eje", "I": 7, "R": "0.2", "rho": "0.05", "z": "0.2"}],
+  ["Condensador plano", {"calculo": "condensador", "tipo": "plano", "eps_r": 1, "A": 1, "d": "0.01"}],
+  ["Condensador esférico", {"calculo": "condensador", "tipo": "esferico", "eps_r": 1, "R1": 1, "R2": 2}],
+  ["Condensador cilíndrico", {"calculo": "condensador", "tipo": "cilindrico", "eps_r": 1, "L": 1, "R1": 1, "R2": 2}],
+  ["Condensadores en serie", {"calculo": "condensador", "tipo": "serie", "caps": [1, 2]}],
+  ["Onda plana: Maxwell", {"calculo": "maxwell", "E0": 3, "B0": "1e-8", "k": 1, "omega": "3e8"}],
+  ["Vector de Poynting", {"calculo": "poynting", "I": 1, "R": "0.1", "d": "0.01", "t": 2}],
+  ["Inductancia mutua", {"calculo": "mutua", "N": 1000, "Nb": 10, "a": "0.1", "L": 1, "alpha": 0}],
+  ["Fuerza sobre una espira", {"calculo": "fuerza_espira", "I_hilo": 10, "I_esp": 1, "a": "0.15", "b": "0.08", "x": "0.1"}],
+  ["Factor de una agrupación de antenas", {"calculo": "array", "N": 4, "d": "0.5", "lam": 1}],
+  ["Ruido de un sistema", {"calculo": "ruido", "G_dB": 40, "T_sys": 100}]
+ ],
+"fisica": [
+  ["Equilibrio", {"calculo": "equilibrio", "potencial": {"tipo": "poli", "coef": [0, -3, 0, 1], "m": 1}, "x0": -10, "x1": 10}],
+  ["Periodo de oscilación", {"calculo": "oscilacion", "potencial": {"tipo": "poli", "coef": [0, 0, 2], "m": 1}, "E": 3}],
+  ["Ecuación de Kepler", {"calculo": "kepler", "M": 1, "e": "0.1"}],
+  ["Trabajo de un gas", {"calculo": "gas", "proceso": {"tipo": "lineal", "n": 1, "V1": 1, "V2": 2, "p0": 100000.0, "p1": 200000.0}}],
+  ["Visibilidad de un satélite", {"calculo": "visibilidad"}],
+  ["Trabajo de una fuerza", {"calculo": "potencial_2d", "U": "x*y^2", "A": [0, 0], "B": [1, 1]}],
+  ["Órbita circular", {"calculo": "orbita", "a": "6.671e6", "M": "5.972e24", "m": 1000}],
+  ["Órbita elíptica", {"calculo": "elipse", "rp": 2, "ra": 6, "m": 2, "E": -3}],
+  ["Choque", {"calculo": "choque", "m1": 1, "v1": 2, "m2": 3, "v2": 0, "e": 1}],
+  ["Curva con peralte", {"calculo": "circular", "tipo": "peralte", "R": 100, "v": 20}],
+  ["Momento de inercia", {"calculo": "inercia", "figura": "esfera", "m": 3, "d": "0.2"}],
+  ["Rodar por un plano", {"calculo": "rodadura", "I": "0.5", "m": 1, "R": 1, "h": 2}],
+  ["Conducción del calor", {"calculo": "conduccion", "kappa": 401, "S": "1e-4", "dT": 50, "L": "0.12"}],
+  ["Maxwell y Boltzmann", {"calculo": "maxwell_boltzmann", "m": "9.11e-31", "T": 300}],
+  ["Niveles de Boltzmann", {"calculo": "boltzmann", "N": "1e10", "dE_eV": "0.5", "T": 350}]
+ ],
+"cristalografia": [
+  ["Ejemplo", {"calculo": "bragg", "h": 1, "k": 0, "l": 0, "a": 4.0, "lambda": 1.54}]
+ ],
+"bragg": [
+  ["Ejemplo", {"h": 1, "k": 0, "l": 0, "a": 4.0, "lambda": 1.54}]
+ ],
+"fiabilidad": [
+  ["Ejemplo", {"topologia": "serie", "componentes": [{"r": 0.9}], "tiempo": 10.0}]
+ ]
+}

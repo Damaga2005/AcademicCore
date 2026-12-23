@@ -317,7 +317,7 @@ def _informacion(peticion: C.Peticion) -> C.Resultado:
     if calculo == "conjunta":
         r = N.conjunta(e.get("tabla", [["1/2", "0"], ["0", "1/2"]]), trace)
         return _ok(peticion, trace,
-                   f"H(X,Y) = {r['Hxy']:.6g}; I = {r['I']:.6g} bits",
+                   f"H(X,Y) = {r['Hxy']:.6g} bits; I = {r['I']:.6g} bits",
                    "entropía conjunta", "I ≥ 0 y cadena comprobadas")
     if calculo == "divergencia":
         r = N.divergencia(e.get("p", ["1/2", "1/2"]),

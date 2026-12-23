@@ -73,7 +73,7 @@ class ResultadoCPM:
             lineas.append(
                 f"[{act_id}] Dur={a.duracion:.2f} ES={a.es:.2f} EF={a.ef:.2f} "
                 f"LS={a.ls:.2f} LF={a.lf:.2f} HT={a.holgura_total:.2f} HL={a.holgura_libre:.2f}"
-                + (" (CRITICA)" if a.critica else "")
+                + (" (CRÍTICA)" if a.critica else "")
             )
         return "\n".join(lineas)
 
@@ -373,7 +373,7 @@ class ResultadoEVM:
 
     def resumen(self) -> str:
         return (
-            f"EVM Summary:\n"
+            f"Valor ganado:\n"
             f"  PV = {self.pv:.2f}, EV = {self.ev:.2f}, AC = {self.ac:.2f}, BAC = {self.bac:.2f}\n"
             f"  CV = {self.cv:.2f} ({self.diagnostico_coste})\n"
             f"  SV = {self.sv:.2f} ({self.diagnostico_plazo})\n"

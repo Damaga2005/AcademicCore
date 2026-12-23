@@ -234,7 +234,7 @@ Estados: **Falta** (no hay pantalla), **Parcial** (hay pantalla pero falta parte
 | UI-5 | Biblioteca: por asignatura del plan GREELEC (≈55), por curso, favoritos; exámenes con cada apartado enlazado al laboratorio (`library`, `library/<código>`, `library/c1…c4`, `library/saved`); documentos (`documents`) | `ui/qml/Library*.qml`, `ui/qml_library.py`, `application/library.py`; «Documentos» sigue siendo el panel de autoría | Parcial | «Anotar» sobre el PDF, abrir el laboratorio con los datos del apartado, los exámenes ya resueltos con el motor (ver «UI-5: comparación con la maqueta») | SS-, DG- (exámenes en Biblioteca), CI-13 |
 | UI-6 | Practicar: ejercicios y hacer un ejercicio, exámenes (sesiones), plan para hoy, dominio (`exercises`, `exercises/do`, `sessions`, `plan`, `mastery`) | App de widgets: `ui/exercises.py`, `ui/practice.py`. QML: `Exercises.qml`, `ExerciseSolve.qml`, `Mock*.qml`, `DailyPlan.qml`, `Mastery.qml` + `ui/qml_exercises.py`, `ui/qml_mocks.py`, `ui/qml_mastery.py` sobre `application/exercise_catalogue.py`, `mock_exams.py`, `topic_mastery.py`, `daily_plan.py` y `domain/practice.py` (migración 042); `tests/test_practice_rules.py`, `tests/test_exercise_catalogue.py`, `tests/test_qml_practice.py` | Parcial | Generar ejercicios de más materias, los de Aeroespacial y los que se contestan dibujando (ver «UI-6: comparación con la maqueta») | — |
 | UI-7 | Laboratorios: portada con todos los laboratorios (`eng`) | App de widgets: no hay portada; el área abre Circuitos. QML: `ui/qml/Labs.qml` + `ui/qml_labs.py` sobre `application/labs_catalog.py` (búsqueda, seguir donde lo dejaste, tus asignaturas, los 15 laboratorios y herramientas); `tests/test_qml_labs.py` | Parcial | Ver «UI-7: comparación con la maqueta» | NX-1 |
-| UI-8 | Matemáticas: 13 bloques por tema, todas las operaciones, ejercicios generados, desde una gráfica (`math`, `math/b0…b12`, `math/all`, `math/ex`, `math/graf`) | `ui/math_lab.py`: pestañas Pasos, Gráfica, Gráfica 3D, Calculadoras, Ejercicios | Otra forma | Organizar por bloques de tema como la maqueta; «desde una gráfica» | MA- |
+| UI-8 | Matemáticas: 13 bloques por tema, todas las operaciones, ejercicios generados, desde una gráfica (`math`, `math/b0…b12`, `math/all`, `math/ex`, `math/graf`) | App de widgets: `ui/math_lab.py`. QML: `Maths.qml` y `Math*.qml` + `ui/qml_math.py` y `ui/formula.py` sobre `application/math_catalog.py`, `math_entry.py`, `math_detect.py` y `math_solver.py`; `tests/test_math_solver.py`, `tests/test_qml_math.py` | Parcial | «Ejercicios generados» y «Desde una gráfica» (ver «UI-8: comparación con la maqueta») | MA-2, MA-4 |
 | UI-9 | Física: 22 dominios y datos medidos (`physics`, `physics/d0…d21`, `physics/datos`) | `ui/physics_lab.py`: resultados, paso a paso, informe textual | Por comparar | Comparar la navegación por dominio y «Datos medidos» | FI- |
 | UI-10 | Señales y sistemas: sistemas discretos, señales y Fourier, convolución, muestreo/modulación/FDM, leer una DFT, escuchar, más del motor (`signals`, `signals/…`) | App de widgets: `ui/signals_lab.py`, 12 pestañas numeradas. QML: `Signals.qml`, `System*.qml` y `StepList.qml` + `ui/qml_discrete.py` sobre `application/discrete_system.py`; `Fourier.qml` y `Wave*.qml` + `ui/qml_fourier.py` sobre `application/fourier_study.py`; `Convolution.qml` y `Overlap*.qml` + `ui/qml_convolution.py` sobre `application/convolution_study.py`; `Multiplex.qml` y `Channel*.qml` + `ui/qml_multiplex.py` sobre `application/multiplex_study.py` y `application/sampling_study.py`; `Dft*.qml` + `ui/qml_dft.py` sobre `application/dft_study.py`; `Listen*.qml` y `SoundPicture.qml` + `ui/qml_audio.py` sobre `application/audio_study.py`; `FilterDesign.qml`, `FilterSpec.qml`, `FilterCompare.qml` y `FilterResult.qml` + `ui/qml_filter_design.py` sobre `application/filter_study.py`; `Comms.qml` y `Samples.qml`, las dos con `Study{Page,Form,Result}.qml` y `PickTable.qml` + `ui/qml_study.py`, `ui/qml_comms.py` y `ui/qml_samples.py`, sobre `application/{digital_link,analog_modulation,line_code,noise_cascade}_study.py` y `application/{quantization,rate_change,window,noise_spectrum,pulse_detection}_study.py`; `tests/test_discrete_system.py`, `tests/test_fourier_study.py`, `tests/test_convolution_study.py`, `tests/test_qml_discrete.py`, `tests/test_qml_fourier.py`, `tests/test_qml_convolution.py`, `tests/test_multiplex_study.py`, `tests/test_qml_multiplex.py`, `tests/test_dft_study.py`, `tests/test_qml_dft.py`, `tests/test_audio_study.py`, `tests/test_qml_audio.py`, `tests/test_filter_spec.py`, `tests/test_qml_filter_design.py` | Parcial | «Sistemas discretos», «Señales y Fourier», «Convolución y correlación», «Muestreo, modulación y FDM», «Leer una DFT» y «Escuchar» hechas; de «Más del motor», «Diseñar un filtro». Ver «UI-10: comparación con la maqueta» | SS- |
 | UI-11 | Lógica digital: logigrama, cronogramas, tabla de verdad → circuito, desde una foto, calculadoras, transistores CMOS (`digital`, `digital/…`) | `ui/digital_editor.py`, `ui/logic_analyzer.py` (Captura, Editor) | Parcial | Cronogramas, tabla → circuito, foto, calculadoras, CMOS | DG- |
@@ -1187,6 +1187,34 @@ Lo que falta:
 - Eco con Doppler, varios ecos o interpolación del pico.
 - Las estimaciones de la app de widgets (`multirate.py`, `quantize.py`) siguen por su lado: su filtro es corto (4·M + 1) y no mira la atenuación.
 
+#### UI-8: comparación con la maqueta
+
+##### Calculadora de Matemáticas
+
+Ruta `learn/math`. Todo sale del motor; los 523 ejemplos son entradas que se calculan al abrirlas, no resultados guardados.
+
+| Qué | Dónde | Estado |
+|---|---|---|
+| 13 bloques y 128 operaciones con nombre en español y buscador | `math_catalog.py`, `MathAll.qml` | hecho |
+| Variantes de cada operación y ejemplos | `resources/math_examples.json` | hecho (523) |
+| Un campo por dato, o la entrada como texto | `math_entry.py`, `MathForm.qml` | hecho; las regiones y otras entradas anidadas se escriben como JSON |
+| Escribir o pegar el problema (texto, LaTeX, MATLAB) y detectar la operación | `math_detect.py`, `MathAsk.qml` | hecho para las frases de la tabla de `test_math_solver.py`; otras pueden no reconocerse, y se dice |
+| Fórmulas dibujadas | `ui/formula.py` | hecho para las órdenes de LaTeX que emite el motor en los ejemplos; lo demás se enseña como texto |
+| Resultado con su comprobación, hipótesis y avisos | `math_solver.py`, `MathResult.qml` | hecho |
+| Pasos uno a uno, seguidos o descubriéndolos; tres niveles; copiar | `MathSteps.qml` | hecho |
+| Gráfica con el área, y 3D | `MathPlot.qml` | hecho cuando el motor devuelve curva o superficie |
+| Pasar el resultado a otra operación; lo último | `MathResult.qml`, `MathRecent.qml` | hecho |
+
+Arreglado en el motor: MA-1, MA-3, la entropía conjunta (una tabla no simétrica salía como «discrepa») y los pasos de las ecuaciones de primer y segundo grado (`pasos_polinomio.py`).
+
+Falta o no está comprobado:
+
+- «Ejercicios generados» (con MA-2 y MA-4) y «Desde una gráfica».
+- Los ejemplos no recorren todas las cuentas que admite cada operación; el motor tiene más palabras clave de `calculo` que ejemplos.
+- Las ecuaciones de grado tres o más y otras operaciones siguen con pasos cortos.
+- Laplace y Z no simplifican el resultado: `1/(1/3·s² + 3)` en vez de `3/(s² + 9)`.
+- Que un ejemplo salga «Verificado» es la comprobación interna del motor, no un problema oficial resuelto; esos están en los `test_mathlab_*`.
+
 ## Puntos apuntados al rediseñar las pantallas
 
 ### Señales y sistemas
@@ -1451,18 +1479,18 @@ Pantallas del rediseño:
 
 | Id | Tipo | Punto | Estado |
 |---|---|---|---|
-| MA-1 | Fallo del motor | Gráfica del área de una integral | pendiente |
+| MA-1 | Fallo del motor | Gráfica del área de una integral | hecho |
 | MA-2 | Fallo del motor | La dificultad de los ejercicios no hace nada | pendiente |
-| MA-3 | Fallo del motor | El nivel de detalle no quita pasos | pendiente |
+| MA-3 | Fallo del motor | El nivel de detalle no quita pasos | hecho |
 | MA-4 | Fallo del motor | «pi» como respuesta da error | pendiente |
-| MA-5 | Existe · falta conectarlo | Calcular entradas nuevas en la pantalla | pendiente |
+| MA-5 | Existe · falta conectarlo | Calcular entradas nuevas en la pantalla | hecho |
 
 #### MA-1 · Gráfica del área de una integral
 
 - **Tipo:** Fallo del motor
 - **Qué hay que hacer:** Para ∫₀¹ x² dx dibuja 4 puntos entre x = 0,59 y 0,78: reutiliza los puntos aleatorios de la verificación en vez de recorrer el intervalo. El valor numérico es correcto.
 - **Evidencia / dónde:** src/academic_core/domain/circuits/mathlab/calculators.py:6135-6139 (_grafica_area usa V.sampled_points en vez de recorrer [low, high]).
-- **Estado:** pendiente
+- **Estado:** hecho. `muestreo_curva.py` recorre el intervalo entero y corta la curva donde la función no existe (`test_the_area_covers_the_interval`).
 
 #### MA-2 · La dificultad de los ejercicios no hace nada
 
@@ -1474,7 +1502,7 @@ Pantallas del rediseño:
 
 - **Tipo:** Fallo del motor
 - **Qué hay que hacer:** Los 761 pasos de las 131 operaciones están en el nivel «paso»: «Resumen» solo esconde el porqué.
-- **Estado:** pendiente
+- **Estado:** hecho. Cada tipo de paso tiene su nivel (`trace.POR_TIPO`): «Resumen» deja el método y el resultado, «Paso a paso» añade las reglas y «Detallado» las comprobaciones (`test_the_summary_keeps_the_method`).
 
 #### MA-4 · «pi» como respuesta da error
 
@@ -1486,7 +1514,7 @@ Pantallas del rediseño:
 
 - **Tipo:** Existe · falta conectarlo
 - **Qué hay que hacer:** El prototipo muestra la salida real de un ejemplo por operación; en la app, cada entrada nueva debe ir al motor.
-- **Estado:** pendiente
+- **Estado:** hecho en la app QML: lo que se escribe va siempre al motor.
 
 ### Física
 

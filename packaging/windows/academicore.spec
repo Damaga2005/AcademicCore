@@ -30,6 +30,9 @@ a = Analysis(
          "academic_core/resources/katex"),
         (str(SRC / "academic_core" / "resources" / "latex"),
          "academic_core/resources/latex"),
+        # Ejemplos del laboratorio de Matemáticas (application/math_catalog.py)
+        (str(SRC / "academic_core" / "resources" / "math_examples.json"),
+         "academic_core/resources"),
         # Spec visual-shell §5: iconos Lucide (ui/icons.py)
         (str(SRC / "academic_core" / "resources" / "icons"),
          "academic_core/resources/icons"),

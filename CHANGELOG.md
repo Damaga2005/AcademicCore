@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-23 — Matemáticas en QML (UI-8, parcial), en la rama `ui/qml-base`
+
+- 128 operaciones en 13 bloques con 523 ejemplos, un campo por dato, fórmulas dibujadas, detección de lo que se escribe o se pega, resultado con su comprobación, pasos en tres niveles y gráfica. `application/math_{catalog,entry,detect,solver}.py`, `ui/formula.py`, `ui/qml_math.py`, `ui/qml/Math*.qml`. Ruta `learn/math`.
+- Arreglado en el motor, y **cambia también en la app de widgets**: la gráfica del área de una integral recorre el intervalo (MA-1), «Resumen» quita pasos (MA-3), la entropía conjunta de una tabla no simétrica salía como «discrepa», las ecuaciones de primer y segundo grado enseñan la fórmula y algunos títulos estaban en inglés o sin tildes.
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «Calculadora de Matemáticas».
+
 ## 2026-12-23 — Procesar muestras en QML (UI-10, parcial), en la rama `ui/qml-base`
 
 - Cuantificar (uniforme, µ y A), cambiar fm por L/M, comparar ocho ventanas, densidad espectral con Welch y medir una distancia por el eco de un pulso. `application/{quantization,rate_change,window,noise_spectrum,pulse_detection}_study.py`, `domain/signals/{pcm,rate_change,window_measure,pulse_compression}.py`, `ui/qml_samples.py`. Ruta nueva `engineering/samples`.

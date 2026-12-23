@@ -75,5 +75,5 @@ def test_hilbert_contrato():
     res = C.calcular(pet)
     assert res.operacion == "hilbert"
     assert res.sello.verdict == V.VERIFIED
-    assert "Aproximacion en Espacio de Hilbert" in res.exacto
+    assert "Aproximación en espacio de Hilbert" in res.exacto
     assert len(res.traza) > 0
