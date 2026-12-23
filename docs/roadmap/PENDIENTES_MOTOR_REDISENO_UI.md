@@ -2211,7 +2211,7 @@ Límites: los pulsos falsos son los de una sola entrada que cambia; el mapa a ma
 
 Hecho — **Calculadoras** (`application/logic_calcs.py`, `logic_calcs_hardware.py`, `logic_sheets.py`; `ui/qml_logic_calcs.py`; `LogicCalcs.qml`, `LogicSheet.qml` y las piezas `Tool*.qml` de circuitos):
 
-- 48 calculadoras: 35 de `digital_calc` y 12 que el motor tenía sueltas (código lineal, síndrome, cotas, GF(2ᵐ), conversión A/D, niveles, setup/hold con sesgo, segmentación, ampliar memoria, caché, ampliar módulos y UART).
+- 48 calculadoras: 36 de `digital_calc` y 12 que el motor tenía sueltas (código lineal, síndrome, cotas, GF(2ᵐ), conversión A/D, niveles, setup/hold con sesgo, segmentación, ampliar memoria, caché, ampliar módulos y UART).
 - 18 enseñan la cuenta como en papel: columnas con acarreos, división con XOR, campos IEEE 754, pesos de cada bit, qué mira cada paridad de Hamming, direcciones de caché, etapas por ciclo… La hoja se rehace desde los datos; si no acaba en lo que dice el motor, no se enseña.
 - Desde un resultado se pasa a la calculadora que lo deshace o lo comprueba, o a la tabla de verdad. Ctrl+K las encuentra.
 - Diferencia con la maqueta: no hay «prototipo» y «motor» por separado; todo es del motor.
