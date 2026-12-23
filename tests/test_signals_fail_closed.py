@@ -12,8 +12,10 @@ from academic_core.domain.signals.audio_dither import AudioDitherQuantizer
 from academic_core.domain.signals.audio_synthesis import AudioSynthesizer
 from academic_core.domain.signals.backend import BackendAdapter
 from academic_core.domain.signals.biquad_sos import polynomial_group_delay
+from academic_core.domain.signals.dtmf_sequences import DTMFSequenceDialer
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus, engine_entry, fail_closed
 from academic_core.domain.signals.experiment_record import data_digest
+from academic_core.domain.signals.fourier_synth import FourierSeriesSynthesizer
 from academic_core.domain.signals.transmission_lines import load_reflection_summary
 
 
@@ -76,6 +78,10 @@ def test_other_errors_are_not_rewritten():
     lambda: AudioSynthesizer.generate_chirp(100.0, 200.0, 1e290, 48000),
     lambda: BackendAdapter().ones(-1),
     lambda: polynomial_group_delay([1e308], 0.1),
+    lambda: FourierSeriesSynthesizer.period_grid(1.0, 2.0, 10**9),
+    lambda: FourierSeriesSynthesizer.period_grid(1e-320, 2.0, 4),
+    lambda: FourierSeriesSynthesizer.period_grid(1.0, math.inf, 4),
+    lambda: DTMFSequenceDialer.dial_sequence("1", twist_db=math.inf),
 ])
 def test_named_engine_cases(call):
     with pytest.raises(SignalsError):

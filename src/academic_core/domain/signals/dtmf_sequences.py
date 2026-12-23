@@ -62,6 +62,8 @@ class DTMFSequenceDialer:
         # Compute relative amplitudes for specified twist
         # A_high / A_low = 10^(twist_db / 20)
         twist_ratio = math.pow(10.0, twist_db / 20.0)
+        if not math.isfinite(twist_ratio):
+            raise ValueError("twist_db must give a finite amplitude ratio")
         a_low = amplitude / (1.0 + twist_ratio)
         a_high = amplitude * twist_ratio / (1.0 + twist_ratio)
 

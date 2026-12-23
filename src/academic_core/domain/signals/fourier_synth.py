@@ -36,7 +36,7 @@ from typing import List, Optional, Sequence, Tuple
 from academic_core.domain.signals.conv import sinc
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus, require_member
 from academic_core.domain.signals.errors import require_finite
-from .errors import fail_closed
+from .errors import fail_closed, require_size
 
 
 # ---------------------------------------------------------------------------
@@ -328,6 +328,9 @@ class FourierSeriesSynthesizer:
             raise ValueError("f0 > 0, n_periods > 0 and num_points >= 1 required")
         t0 = 1.0 / f0
         n = int(num_points)
+        require_size("period_grid", n)
+        if not math.isfinite(n_periods * t0):
+            raise ValueError("n_periods / f0 is not a finite time span")
         return t0, [i * (n_periods * t0) / float(n) for i in range(n + 1)]
 
     @staticmethod
