@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: caché y páginas (UI-11), en la rama `ui/qml-base`
+
+- «Estados» tiene una séptima parte, «Caché y páginas». La caché se recorre acceso a acceso: cómo se parte la dirección, qué línea se echa y por qué falla (primera vez, no cabe o choque).
+- Con LRU o FIFO, escritura diferida o directa, tiempo medio, tráfico con la memoria y los mismos accesos con otras vías.
+- Direcciones virtuales: tabla de páginas, TLB, fallos de página, tiempo medio y cuánto ocupa la tabla.
+- Qué página se quita: FIFO, LRU, óptimo y reloj, con la razón en cada paso, los fallos según los marcos y la anomalía de Bélády.
+- Seis tipos de ejercicio. De 17 casos publicados (MIT, Colorado State, UCSD y Chalmers), 14 coinciden, uno se comprueba en parte y dos no tienen soporte.
+- Pruebas: `tests/test_logic_cache.py` y `tests/test_qml_logic_cache.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: cadena de scan y autoprueba (UI-11), en la rama `ui/qml-base`
 
 - «Averías» admite circuitos con biestables D: con la cadena de scan se ponen y se leen. Enseña el circuito con la cadena, qué se mete en cada ciclo y lo recorre sobre el logigrama.

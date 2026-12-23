@@ -2272,6 +2272,14 @@ Hecho — **Cartas ASM**, dentro de «Máquinas de estados» (`application/logic
 
 Límites: 4 entradas y 32 estados. No se dibujan flechas de un estado a otro. 
 
+Hecho — **Caché y páginas**, séptima parte de «Estados» (`application/logic_cache.py`, `logic_paging.py`, `logic_cache_drill.py`; `ui/qml_logic_cache.py`, `LogicCache.qml`). No está en la maqueta:
+
+- Caché acceso a acceso, con la causa de cada fallo; traducción con TLB; y qué página se quita con cuatro normas.
+- El motor (`jerarquia_memoria.py`) solo tiene LRU en la caché y FIFO en la TLB, y no quita páginas. En las pruebas se usa para contrastar esas dos.
+- Casos publicados en `docs/labs/DIGITAL_DL14_DL23_MATRIX.md`.
+
+Límites: un solo nivel de caché, 1024 líneas y 256 accesos; sin caché de víctimas ni prelectura. Al recorrer la traducción, los marcos son los de la tabla: un fallo de página se señala y no se resuelve. Sin permisos por página. La tabla de varios niveles se reparte en bits, no se recorre.
+
 Hecho — **Cadena de scan y autoprueba**, en «Averías» (`application/logic_scan.py`, `logic_selftest.py`, `logic_test_drill.py`; `ui/qml_logic_probe.py`, `LogicProbe.qml`). No está en la maqueta:
 
 - Circuitos con biestables D del mismo reloj: el plan de ciclos se comprueba en las pruebas contra el circuito dibujado con su cadena.

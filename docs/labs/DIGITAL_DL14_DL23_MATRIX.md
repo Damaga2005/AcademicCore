@@ -104,3 +104,30 @@ J.-H. R. Jiang, *Introduction to EDA: Testing*, National Taiwan University, prim
 En alcance, 6: 6 coinciden. Excluida la lámina 47 (30 averías, 12 primas): las conexiones de la figura no se leen con seguridad y las
 «averías primas» no están en la pantalla. En la lámina 67 la lista final no lleva H/0, aunque la fórmula que la precede sí lo incluye; el
 motor dice que se descubre. Se toma por errata y no se cuenta, porque el enunciado solo pide las otras tres.
+
+## Caché y páginas: ejercicios publicados (2026-12-23)
+
+Prueba: `tests/test_logic_cache.py`, por `application.logic_cache` y `application.logic_paging`. Comparación exacta; el tiempo medio,
+redondeado a dos decimales como en la solución. Transcripción nuestra.
+
+- MIT: 6.5900, otoño de 2023, *Problem Set 3 Solutions*, <https://csg.csail.mit.edu/6.5900F23/StudyMaterials/quiz1/pset3_sol.pdf>
+  (SHA-256 `d47bc4cc7e68963ad9c20bc2e2124aece341345e5bfb814a7496fa22d85070bb`).
+- CSU: CS270, Colorado State University, otoño de 2020, *Caches 2*, <https://www.cs.colostate.edu/~cs270/.Fall20/worksheets/Caches2Sol.pdf>
+  (`fb7cbd9e5956c3a149ab697fc89b657cfd06132ce0200139fee5824f4e16fca5`).
+- UCSD: CSE 120, otoño de 2007, tarea 3, <https://cseweb.ucsd.edu/classes/fa07/cse120/hw3solutions.pdf>
+  (`a48476e99f82942645615a09e3efe11b0c59fa5cb6d61a68922916af16b279ce`).
+- Chalmers: EDA092, 2011, *Page replacement example*,
+  <https://www.cse.chalmers.se/edu/year/2011/course/EDA092/exercises/Page_replacement_example.pdf>
+  (`c3795b9ce89d40bffe017fb648d2e95c35fdb294b753cfeb5a652241fb130dcb`).
+
+| Caso | Se da | Oficial | Resultado |
+|---|---|---|---|
+| MIT, M3.1.C, directa / 4 vías LRU / 4 vías FIFO | 13 direcciones, 128 bytes, líneas de 16 | acierto o fallo en cada una; 10, 8 y 9 fallos | coinciden los 3 |
+| MIT, M3.1.D, directa / 4 vías LRU | tiempos de 2 y 3 ciclos, y 20 al fallar | 17,38 y 15,31 ciclos | coinciden los 2 |
+| CSU, ejercicio 2 | 32 KB, líneas de 64, 32 bits; 0xFA86A3D7 | 6, 9 y 17 bits; línea 143 y su etiqueta; 8 bits con 2 vías y 0 con todas | parcial: coincide, pero la prueba pone las 512 vías de «cualquiera» |
+| UCSD, problema 1, óptimo / LRU / FIFO con 3 y 4 marcos | 12 direcciones, páginas de 1024 | fallos en cada una; 7, 6, 8, 7, 8 y 8 | coinciden los 6 |
+| Chalmers, cuestión 5, LRU / óptimo / FIFO | 20 páginas, 4 marcos | los marcos en cada paso; 10, 8 y 14 fallos | coinciden los 3 |
+| UCSD, problema 2 | tabla con permisos y páginas de 100 bytes | 5 traducciones | no soportado: ni permisos ni páginas que no sean potencia de 2 |
+| MIT, M3.2, caché de víctimas | 17 accesos | aciertos en cada caché | no soportado |
+
+En alcance, 17: 14 coinciden, 1 parcial (CSU), 2 sin soporte, 0 fallan. No prueba otras configuraciones.
