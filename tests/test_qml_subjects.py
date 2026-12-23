@@ -300,8 +300,12 @@ def _overflowing(page):
     out = []
     tabs = page.findChild(QObject, "subjectTabs") or page.findChild(QObject, "projectTabs")  # estas se desplazan de lado; se miran aparte
     scrolled = set(_items(tabs)) | {tabs} if tabs else set()
+    for strip in _items(page):  # se desliza y recorta lo que no cabe: el que tiene que caber es su marco
+        if strip.metaObject().className().startswith("PickStrip"):
+            assert strip.property("clip")
+            scrolled |= set(_items(strip)) - {strip}
     for i in _items(page):
-        if i not in scrolled and i.isVisible() and i.width() and i.metaObject().className().startswith(("AcText", "AcCard", "AcButton", "AcSeg", "AcPill", "CardBack")):
+        if i not in scrolled and i.isVisible() and i.width() and i.metaObject().className().startswith(("AcText", "AcCard", "AcButton", "AcSeg", "AcPill", "CardBack", "PickStrip")):
             x, _iy, w, _ih = _box(i)
             if x < left - 1 or x + w > left + width + 1:
                 out.append((i.metaObject().className(), i.property("text"), x, w))

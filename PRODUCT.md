@@ -33,6 +33,8 @@ Core workflows: circuit construction and MNA solves (linear DC, AC phasor, dampe
 
 Storage: SQLite (`academic.db`, FTS5, forward-only migrations 001–031) plus CAS; ngspice 47 via sandboxed subprocess oracle; deterministic seed permutations for exam variants.
 
+A replacement interface in Qt Quick / QML is being built on the branch `ui/qml-base` (migrations 037–042 there); the launcher still opens the Qt Widgets window. State: `docs/ux/ESTADO_APP_QML.md`.
+
 ## Capabilities and Constraints
 
 Confirmed: unified MNA solver; R/L/C/V/I/E/G/H/F/O/T/D/Q components; Shockley diode and Ebers-Moll NPN/PNP with 3×3 analytical Jacobians and KCL/reference-shift invariants; AC power, posters claim `S = P + jQ`, power factor, resonance Q; session state machine NOT_STARTED → IN_PROGRESS → SUBMITTED/EXPIRED/CANCELLED with ISO-8601 expiry recovery; strict `Decimal` scoring (partial credit, penalties, clamping, thresholds); `f9-correct/1` over 7 D6 types with frozen snapshots and immutable evidence; `f10-beta/1` Beta-Binomial mastery; `f11-adaptive/1` deterministic planner (60/20/15/5, stable tie-break, caps, prerequisites, idempotent); F12 tutor with verified/unverified/rejected chain and LLM=OFF via NullProvider; F13/F13-ext sync (LWW, local-folder transport); F16 orbital mechanics; zero `eval`/`exec`/`compile`; Python 3.11–3.14; latest measured test count in `docs/testing/TEST-SUITE.md` (local, non-CI).

@@ -32,6 +32,10 @@ These rules apply to every change in AcademicCore, across all Labs, modules, tes
 - Review changes for unintended cross-Lab edits. Do not modify another Lab's documentation or behavior without explicit scope.
 - Finish with a concise evidence-based report: changes, exact checks and outcomes, remaining gaps, and what is **not** proven.
 
+## New interface (QML)
+
+The QML app lives on `ui/qml-base`. Before touching it read `docs/ux/ESTADO_APP_QML.md` (what exists, gaps, branch state) and `docs/ux/COMO_SE_TRABAJA_QML.md` (architecture, step-by-step workflow, pitfalls, test commands).
+
 ## Commands
 
 PowerShell, from the repository root:

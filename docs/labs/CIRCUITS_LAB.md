@@ -1,5 +1,7 @@
 # Laboratorio de Circuitos Electrónicos — Especificación de diseño
 
+> **En la app nueva (QML, rama `ui/qml-base`, 2026-12-23), punto UI-12:** once pantallas (Resolver, Simular y medir, Transformar, Laboratorio virtual, Dispositivos, Analógico y filtros, Control, Medida, Alta frecuencia, Energía y Calculadoras). Lo que hace cada una y sus límites, en [`PENDIENTES_MOTOR_REDISENO_UI.md`](../roadmap/PENDIENTES_MOTOR_REDISENO_UI.md); el estado general, en [`ESTADO_APP_QML.md`](../ux/ESTADO_APP_QML.md). Que haya pantalla no certifica nada de este laboratorio.
+
 > Auditoría integral de trazabilidad de 260 ítems y seis dimensiones: [CIRCUITS_TRACEABILITY_AUDIT.md](CIRCUITS_TRACEABILITY_AUDIT.md).  
 > Inventario consolidado de funcionalidades, límites y evidencias pendientes: [CIRCUITS_PENDING_GAPS.md](CIRCUITS_PENDING_GAPS.md). Complementa la matriz generada; no certifica por sí sola la cobertura funcional.
 

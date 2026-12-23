@@ -1,0 +1,233 @@
+# Estado de la app nueva (QML)
+
+Qué hay hecho, qué falta y en qué punto está la rama. Para saber **cómo** se trabaja, lee [`COMO_SE_TRABAJA_QML.md`](COMO_SE_TRABAJA_QML.md).
+
+Foto del **2026-12-23**, rama `ui/qml-base`, código en `fd178a6`. Los recuentos salen del código, no de la memoria; si el código ha cambiado, manda el código.
+
+## 1. Lo primero que hay que saber
+
+1. **La app nueva todavía no se abre con el programa.** `python -m academic_core` abre la ventana antigua (Qt Widgets). El marco QML solo lo crean las pruebas y `tools/ui_compara.py`. Para verlo, usa el guion de `COMO_SE_TRABAJA_QML.md`, § 3.
+2. **El motor es el de siempre.** Las pantallas usan el motor y la base de datos reales. Los números de la maqueta (`docs/ux/maqueta/proto.html`) son de ejemplo y no se han copiado.
+3. **La CI no ha corrido en esta rama.** Los flujos de GitHub solo se lanzan con cambios en `main`, con una PR hacia `main` o a mano. Lo probado se ha probado en local.
+4. **`main` ha avanzado mucho por su cuenta.** La rama tiene 95 commits que no están en `main`, y `main` tiene 352 que no están en la rama. Una fusión de prueba (`git merge-tree`) da **68 ficheros en conflicto** (§ 6).
+5. **Nada de esto está certificado.** «Hecho» quiere decir: escrito, con pruebas propias que pasan y mirado en pantalla. No quiere decir igual que la maqueta en cada píxel ni correcto en todos los casos.
+
+## 2. Tamaño
+
+| Qué | Cuánto |
+|---|---|
+| Ficheros QML (`src/academic_core/ui/qml/`) | 276 |
+| Módulos `ui/qml_*.py` (puentes y dibujo) | 89 |
+| Objetos Python a la vista de QML | 73 (`nav` y 72 puentes) |
+| Pruebas `tests/test_qml_*.py` | 71 ficheros |
+| Migraciones nuevas | 037 calendario, 038 proyectos, 039 informes, 040 errores, 041 biblioteca, 042 práctica |
+| Diferencia con el punto común con `main` | 1031 ficheros, 154 056 líneas añadidas y 4341 quitadas |
+
+## 3. Pantallas
+
+Todas las rutas del menú tienen pantalla, menos `learn/documents`. La tabla de rutas está en `ui/routes.py` (`RAIL`) y la que dice qué fichero abre cada una, en `ui/qml/Shell.qml` (propiedad `screen`).
+
+El detalle de cada pantalla (qué hace, en qué difiere de la maqueta, límites) está en [`PENDIENTES_MOTOR_REDISENO_UI.md`](../roadmap/PENDIENTES_MOTOR_REDISENO_UI.md), en el apartado del punto UI- que se indica. Aquí va el resumen.
+
+### Base
+
+| Punto | Qué es | Dónde |
+|---|---|---|
+| UI-20 | Colores, letra y componentes `Ac*`: claro, oscuro, alto contraste y daltonismo | `ui/theme.py`, `ui/qml_base.py`, `Ac*.qml`; se ven juntos en `Gallery.qml` |
+| UI-21, UI-1 | Marco: menú lateral, migas, atrás y adelante, atajos | `Shell.qml`, `ui/qml_nav.py`, `ui/routes.py` |
+| UI-22 | Puente entre Python y QML: hilo aparte, cancelar, errores | `ui/qml_bridge.py`, `ui/qml_screen.py` |
+| UI-23 | Gráficas con cursores y zoom, cronogramas, espectrogramas y 3D | `AcPlot.qml`, `AcTiming.qml`, `AcSpectrogram.qml`, `AcScene3D.qml` |
+| UI-24 | Editor de esquemas de Circuitos | `BenchCanvas.qml`, `ui/qml_bench.py` |
+
+### Organizarse y estudiar
+
+| Punto | Ruta | Qué se puede hacer | Lo principal que falta |
+|---|---|---|---|
+| UI-2 | `home` | Continuar donde se dejó, mes, próximas entregas, errores de hoy | Leer el calendario de la escuela |
+| UI-3 | `calendar` | Semana y mes, días A/B, festivos, clases, importar `.ics` | Anular o mover una sola clase; leer el PDF de la escuela |
+| UI-4 | `learn/subjects`, `learn/subject/…` | Lista y ficha: actividades, notas, planificación, guía | Horas de estudio; fórmulas de nota con máximo o mínimo |
+| UI-5 | `learn/library`, `library/…` | Exámenes y apuntes por asignatura, apartados, simulacro, «Preparar examen» | Anotar sobre el PDF; llevar los datos de un apartado al laboratorio |
+| UI-6 | `practice/…`, `learn/mastery` | Ejercicios, exámenes con reloj, plan del día, dominio | Ejercicios de más materias |
+| UI-14 | `projects`, `projects/…` | Resumen, tareas, checklist, archivos, circuitos | «Guardar en el proyecto» desde los laboratorios |
+| UI-15 | `reports` | Informe de práctica con diseños, vista previa y PDF; paso a paso; netlist | Probar el lector de enunciados con enunciados reales |
+| UI-16 | `errors` | Fallos de toda la app, rehacer y repasar | Tipos de error más finos |
+| UI-17 | `settings` | Aspecto, datos, copias, ajustes | Recuperar una copia desde la pantalla |
+| UI-18 | Ctrl+K | Buscar pantallas, documentos, calculadoras, fallos | Ir a una sección de dentro de un laboratorio |
+
+### Laboratorios
+
+| Punto | Ruta | Qué se puede hacer | Lo principal que falta |
+|---|---|---|---|
+| UI-7 | `labs` | Portada con buscador y lo último abierto | Seguir en el sitio exacto en los que no son de circuitos |
+| UI-8 | `learn/math` | Escribir una cuenta y verla paso a paso, 13 bloques, ejercicios, sacar la función de una gráfica | Los ejercicios hechos dentro del laboratorio no cuentan en «Dominio» |
+| UI-9 | `learn/physics` | Enunciado, datos y resultado; jugar con los datos; datos medidos; ejercicios | Dibujos (204 operaciones sin él), superficies, problemas con dos incógnitas |
+| UI-10 | `engineering/signals`, `fourier`, `convolution`, `multiplex`, `dft`, `listen`, `filter-design`, `comms`, `samples` | Sistemas discretos, Fourier, convolución, muestreo y FDM, leer una DFT, escuchar, filtros, comunicaciones | APSK, EVM, Monte Carlo; síntesis de Fourier |
+| UI-11 | `engineering/digital-logic` | Ver la tabla siguiente | Ver § 5 |
+| UI-12 | `engineering/circuits`, `analysis`, `transform`, `lab`, `devices`, `analog`, `control`, `measurement`, `rf`, `power`, `calculators` | Resolver, simular y medir, transformar, laboratorio virtual, y un banco más sus calculadoras en cada tema | Subir una foto (CI-15), exámenes (CI-13), resto de CI-24 |
+| UI-13 | `engineering/aerospace` | Órbitas, maniobras, cobertura, balance de enlace | Lluvia y gases calculados (el motor los tiene, la pantalla no) |
+
+Lógica digital, por apartados:
+
+| Apartado | Partes |
+|---|---|
+| Logigrama | Dibujar, probar, leer, cuánto tarda, usar ondas como estímulos, placa DE2 |
+| Tabla de verdad → circuito | Simplificar, mapa a mano, montar con NAND, NOR u otros bloques (ya dibujados), averías (con cables que se tocan, scan y autoprueba) |
+| Cronogramas | Simular con retardos, corregir las dibujadas a mano, CSV y VCD |
+| Estados | Máquinas y cartas ASM, registros, memorias, control y datos, varias a la vez, procesador, segmentación, caché y páginas (con «Recorrer la tabla»), interrupciones |
+| Tiempos | Periodo mínimo, setup y hold, latches y varios relojes, consumo, entre dos relojes |
+| Asíncronos | Modo fundamental y contadores de rizado |
+| Desde una foto, Calculadoras, Transistores CMOS | Hechos, con los límites que da `PENDIENTES_MOTOR_REDISENO_UI.md` |
+
+Casi nada de Estados, Tiempos y Asíncronos estaba en la maqueta: se añadió pensando en quien estudia y en quien lo usa en el trabajo.
+
+## 4. Qué está comprobado y qué no
+
+**Comprobado**
+
+- Cada pantalla tiene pruebas que la abren, pulsan y escriben, con cualquier aviso de QML contado como fallo.
+- Los servicios de `application/` tienen pruebas propias, contra cuentas hechas de otra manera cuando se ha podido.
+- Hay ejercicios publicados pasados por el motor (regla 11 de `AGENTS.md`). Los casos y su resultado están en las matrices: `docs/labs/DIGITAL_DL*_MATRIX.md`, `DIGITAL_VALIDACION_OFICIAL.md`, `CIRCUITS_VALIDACION_OFICIAL.md`, `MATHLAB_VALIDACION_OFICIAL.md` y `AEROSPACE_VALIDACION_OFICIAL.md`.
+- Última pasada de todas las pruebas de pantalla: 2026-12-23, los 71 ficheros `tests/test_qml_*.py` y `tests/test_architecture.py`, en Linux sin pantalla. Fallaron dos casos de `test_qml_studies.py`, a 640 px. La pantalla estaba bien: la prueba medía lo que un selector deslizante deja oculto como si se saliera. Se corrigió la medida (`_overflowing`, en `tests/test_qml_subjects.py`), que ahora comprueba el marco del selector, y se repitieron todas las pruebas que la usan: pasan.
+
+**Sin comprobar**
+
+- La suite completa (unas 8 horas) y la CI.
+- Windows: solo se han abierto las gráficas en una ventana real. El resto, en Linux sin pantalla.
+- Lector de pantalla, escalado de Windows, instalador y tiempo de arranque.
+- Rendimiento con datos o circuitos grandes.
+- Sin ningún ejercicio oficial: varias máquinas a la vez, scan y autoprueba, entre dos relojes, cables que se tocan, y los formatos x86-64, Sv32 y Sv39 de las tablas de páginas.
+
+**Pruebas que ya fallaban o tardan demasiado, ajenas a este trabajo**
+
+Vistas durante la rama; `main` tiene después un arreglo de pruebas (`cebfd4b`) que puede resolver algunas. Compruébalo antes de darlas por tuyas.
+
+- `test_fisica_informe_snapshot` (snapshots dorados), `test_mathlab_auditoria_2026_10_09` (`test_graficas_all…`), `test_mathlab_validacion_oficial` (`upc_2021_06_01`), dos de `test_mathlab_svd_exacta`.
+- `test_f8p5_satcom` (p5037 y p5038), `test_aero_maniobras::test_new_modules_no_dangerous_or_ui_imports`.
+- `test_circuits_ci16_distribucion` (2), `test_circuits_ci6_control::test_simulation_report`, 4 de `mosfet_nivel2`, `e01_z04` y `e04_z03`.
+- 12 de `test_dl13_*` (idioma, mensajes, textos y rendimiento) y las que miden tiempos.
+- `test_mathlab_s4_abel_edo::test_inversa_quintica_calculadora_forma` pasa de 25 minutos.
+
+## 5. Lo que queda, por orden sugerido
+
+Es una lista, no un encargo: el usuario pidió **parar de añadir cosas nuevas** después de los dibujos de bloques. Pregunta antes de empezar cualquiera.
+
+1. **Fusionar con `main`** (§ 6). Cuanto más se espere, peor.
+2. **Abrir la app nueva**: un arranque con el marco QML y, cuando convenza, quitar la ventana antigua. Falta `learn/documents`.
+3. **Fallo conocido del motor, AE-1**: `satcom/link.py`, `g_over_t_dbk` no resta las pérdidas del receptor, así que C/N₀ no baja al subirlas. La pantalla «Balance de enlace» no usa esa función.
+4. **Informes, NX-3**: si una fuente tiene parte alterna, la netlist del informe enseña líneas internas `*@ …`. NX-4 (si compila el LaTeX con `∠`) y NX-6 (informes fuera de Circuitos), sin hacer.
+5. **Accesibilidad (UI-27) e instalador (UI-28).** El `.spec` ya incluye QML y letras; el instalador no se ha construido ni ejecutado.
+6. **Aeroespacial**: las pantallas llaman al motor sin pasar por un servicio de `application/` (AE-11), y hay tres balances de enlace distintos en el motor (AE-12).
+7. **Circuitos**: foto (CI-15), exámenes (CI-13), dibujo final en fasores y Laplace, transitorios rígidos (unos 7 s), que un ejercicio lleve su circuito al laboratorio.
+8. **Lógica digital**: abrir multiplexor, decodificador y memoria en el logigrama; lazos con transistores de paso (DG-10); exámenes (DG-12); caché víctima; segmentación más larga; fugas; límites de las memorias dinámicas; abrir VCD y leer UART, SPI e I²C; modelos de práctica de la DE2, que siguen solo en la ventana antigua.
+9. **Señales**: `windows.analyze_window` usa una fórmula aproximada para Kaiser; los resultados de Laplace y Z no se normalizan.
+10. **Matemáticas**: pasos muy cortos en ecuaciones de grado 3 o más. `mathlab_bridge.py` no está conectado.
+11. **Datos**: borrar un archivo de un proyecto deja su contenido en la carpeta de datos.
+
+La lista completa, con su estado, es la de `PENDIENTES_MOTOR_REDISENO_UI.md`.
+
+## 6. La fusión con `main`
+
+Punto común: `2e09cfcef` (2026-12-21). Medido el 2026-12-23 contra `731d46a`:
+
+| Dónde | Ficheros en conflicto |
+|---|---|
+| `domain/circuits/physics/` | 43 |
+| `domain/signals/` | 5 |
+| `tests/` | 5 |
+| `ui/` | 4 |
+| `docs/labs/` | 4 |
+| `domain/circuits/circuits/` | 3 |
+| `domain/circuits/rf/` | 1 |
+| `CHANGELOG.md`, `PENDIENTES_MOTOR_REDISENO_UI.md` y `packaging/windows/academicore.spec` | 1 cada uno |
+
+Para volver a sacarla sin tocar nada:
+
+```bash
+git fetch origin main
+git merge-tree --write-tree --name-only HEAD origin/main
+```
+
+En Física y Señales los dos lados han corregido el motor: no vale quedarse con uno entero. Hay que mirar cada fichero y pasar las pruebas de los dos lados. Las migraciones 037 a 042 no chocan hoy (`main` acaba en la 036); vuelve a mirarlo antes de fusionar.
+
+## 7. Cada puente, con sus módulos y sus pruebas
+
+«Nombre» es como se llama desde QML. Todos se registran en `create_shell`, en `ui/qml_nav.py`. Los módulos son de `application/` y las pruebas, de `tests/`; solo salen las que se llaman como el módulo, y puede haber más.
+
+| Nombre | Puente (`ui/`) | Servicios (`application/`) | Pruebas |
+|---|---|---|---|
+| `labs` | `qml_labs.py` | `labs_catalog` | `test_qml_labs.py` |
+| `agenda` | `qml_calendar.py` | `calendar_view`, `forms`, `school_calendar`, `subject_overview` | `test_qml_calendar.py`, `test_school_calendar.py`, `test_subject_overview.py` |
+| `home` | `qml_home.py` | `home`, `labs_catalog`, `subject_overview` | `test_qml_home.py`, `test_home.py`, `test_subject_overview.py` |
+| `plan` | `qml_subjects.py` | `forms`, `labs_catalog`, `subject_overview`, `topic_mastery` | `test_qml_subjects.py`, `test_subject_overview.py` |
+| `sheet` | `qml_subjects.py` | `forms`, `labs_catalog`, `subject_overview`, `topic_mastery` | `test_qml_subjects.py`, `test_subject_overview.py` |
+| `board` | `qml_projects.py` | `projects`, `search`, `subject_overview` | `test_qml_projects.py`, `test_projects.py`, `test_subject_overview.py` |
+| `notebook` | `qml_errors.py` | `error_notebook`, `subject_overview` | `test_qml_errors.py`, `test_error_notebook.py`, `test_subject_overview.py` |
+| `report` | `qml_reports.py` | `forms`, `report_html`, `reports`, `subject_overview` | `test_qml_reports.py`, `test_reports.py`, `test_subject_overview.py` |
+| `shelf` | `qml_library.py` | `forms`, `labs_catalog`, `library`, `subject_overview` | `test_qml_library.py`, `test_library.py`, `test_subject_overview.py` |
+| `bench` | `qml_bench.py` | `circuit_autolayout`, `circuit_desk`, `circuit_examples`, `circuit_files`, `circuit_scene`, `circuit_sketch`, `circuit_values`, `forms` | `test_qml_bench.py`, `test_circuit_desk.py`, `test_circuit_sketch.py` |
+| `sim` | `qml_sim.py` | `circuit_examples`, `circuit_rig`, `circuit_scene`, `circuit_simulate`, `circuit_sketch` | `test_qml_sim.py`, `test_circuit_simulate.py`, `test_circuit_sketch.py` |
+| `turn` | `qml_transform.py` | `circuit_autolayout`, `circuit_examples`, `circuit_rig`, `circuit_scene`, `circuit_sketch`, `circuit_transform` | `test_qml_transform.py`, `test_circuit_sketch.py`, `test_circuit_transform.py` |
+| `lab` | `qml_lab.py` | `circuit_breadboard`, `circuit_examples`, `circuit_instruments`, `circuit_notebook`, `circuit_rig`, `circuit_scene`, `circuit_sketch` | `test_qml_lab.py`, `test_circuit_breadboard.py`, `test_circuit_instruments.py`, `test_circuit_notebook.py`, `test_circuit_sketch.py` |
+| `curves` | `qml_devices.py` | `circuit_tools`, `device_curves` | `test_qml_devices.py`, `test_circuit_tools.py`, `test_device_curves.py` |
+| `filters` | `qml_filters.py` | `filter_design` | `test_qml_filters.py`, `test_filter_design.py` |
+| `loop` | `qml_control.py` | `control_loop` | `test_qml_control.py`, `test_control_loop.py` |
+| `converter` | `qml_converter.py` | `converter_bench` | `test_qml_converter.py`, `test_converter_bench.py` |
+| `gum` | `qml_budget.py` | `uncertainty_budget` | `test_qml_budget.py`, `test_uncertainty_budget.py` |
+| `smith` | `qml_smith.py` | `smith_bench` | `test_qml_smith.py`, `test_smith_bench.py` |
+| `kit` | `qml_devices.py` | `circuit_tools`, `device_curves` | `test_qml_devices.py`, `test_circuit_tools.py`, `test_device_curves.py` |
+| `dsys` | `qml_discrete.py` | `discrete_system` | `test_qml_discrete.py`, `test_discrete_system.py` |
+| `conv` | `qml_convolution.py` | `convolution_study` | `test_qml_convolution.py`, `test_convolution_study.py` |
+| `fou` | `qml_fourier.py` | `fourier_study` | `test_qml_fourier.py`, `test_fourier_study.py` |
+| `mux` | `qml_multiplex.py` | `listen`, `multiplex_study`, `sampling_study` | `test_qml_multiplex.py`, `test_multiplex_study.py` |
+| `dft` | `qml_dft.py` | `dft_study` | `test_qml_dft.py`, `test_dft_study.py` |
+| `ear` | `qml_audio.py` | `audio_study` | `test_qml_audio.py`, `test_audio_study.py` |
+| `spec` | `qml_filter_design.py` | `filter_study` | `test_qml_filter_design.py` |
+| `comms` | `qml_comms.py` | `analog_modulation_study`, `digital_link_study`, `line_code_study`, `noise_cascade_study` | `test_qml_studies.py` |
+| `maths` | `qml_math.py` | `math_catalog`, `math_detect`, `math_entry`, `math_solver`, `math_text` | `test_qml_math.py`, `test_math_solver.py` |
+| `mathex` | `qml_drill.py` | `math_drill`, `math_entry`, `math_text`, `physics_drill` | `test_qml_math_drill.py`, `test_math_drill.py` |
+| `mathgraph` | `qml_math_graph.py` | `math_graph`, `plot_reading`, `point_table` | `test_qml_math_graph.py`, `test_math_graph.py` |
+| `physics` | `qml_physics.py` | `physics_catalog`, `physics_charts`, `physics_desk`, `physics_detect`, `physics_terms` | `test_qml_physics.py`, `test_physics_desk.py` |
+| `physex` | `qml_drill.py` | `math_drill`, `math_entry`, `math_text`, `physics_drill` | `test_qml_physics_drill.py`, `test_physics_drill.py` |
+| `logictable` | `qml_logic_table.py` | `logic_blocks`, `logic_hand`, `logic_rails`, `logic_table` | `test_qml_logic_table.py`, `test_logic_blocks.py`, `test_logic_table.py` |
+| `logic` | `qml_logic_calcs.py` | `logic_calcs` | `test_qml_logic_calcs.py`, `test_logic_calcs.py` |
+| `logicwaves` | `qml_logic_waves.py` | `logic_netlist`, `logic_waves` | `test_qml_logic_waves.py`, `test_logic_waves.py` |
+| `logicdraw` | `qml_logic_draw.py` | `digital_design`, `digital_galeria`, `digital_intercambio`, `digital_marca_imagen`, `logic_drawing`, `logic_parts`, `logic_waves` | `test_qml_logic_draw.py`, `test_logic_drawing.py`, `test_logic_waves.py` |
+| `logicplay` | `qml_logic_playback.py` | `logic_playback` | `test_qml_logic_playback.py`, `test_logic_playback.py` |
+| `logicfaults` | `qml_logic_faults.py` | `logic_bridges`, `logic_faults`, `logic_states`, `logic_test_drill` | `test_qml_logic_faults.py`, `test_logic_bridges.py`, `test_logic_faults.py`, `test_logic_states.py` |
+| `logicbridges` | `qml_logic_bridges.py` | `logic_bridges`, `logic_faults`, `logic_states` | `test_qml_logic_bridges.py`, `test_logic_bridges.py`, `test_logic_faults.py`, `test_logic_states.py` |
+| `logicprobe` | `qml_logic_probe.py` | `logic_scan`, `logic_selftest`, `logic_states` | `test_qml_logic_probe.py`, `test_logic_scan.py`, `test_logic_states.py` |
+| `logicdelay` | `qml_logic_delay.py` | `logic_delay`, `logic_states` | `test_qml_logic_delay.py`, `test_logic_delay.py`, `test_logic_states.py` |
+| `logicboard` | `qml_logic_board.py` | `digital_design`, `logic_board`, `logic_states` | `test_qml_logic_board.py`, `test_logic_board.py`, `test_logic_states.py` |
+| `logicstates` | `qml_logic_states.py` | `logic_asm`, `logic_states`, `logic_table` | `test_qml_logic_states.py`, `test_logic_asm.py`, `test_logic_states.py`, `test_logic_table.py` |
+| `logicregisters` | `qml_logic_registers.py` | `logic_registers` | `test_qml_logic_registers.py`, `test_logic_registers.py` |
+| `logicasmd` | `qml_logic_asmd.py` | `logic_asm`, `logic_asmd`, `logic_asmd_drill`, `logic_micro`, `logic_states` | `test_qml_logic_asmd.py`, `test_logic_asm.py`, `test_logic_asmd.py`, `test_logic_micro.py`, `test_logic_states.py` |
+| `logicgroup` | `qml_logic_concurrent.py` | `logic_asm`, `logic_concurrent`, `logic_concurrent_drill`, `logic_states` | `test_qml_logic_concurrent.py`, `test_logic_asm.py`, `test_logic_concurrent.py`, `test_logic_states.py` |
+| `logiccpu` | `qml_logic_cpu.py` | `logic_cpu`, `logic_cpu_drill`, `logic_states` | `test_qml_logic_cpu.py`, `test_logic_cpu.py`, `test_logic_states.py` |
+| `logiccache` | `qml_logic_cache.py` | `logic_cache`, `logic_cache_drill`, `logic_memory`, `logic_paging`, `logic_states` | `test_qml_logic_cache.py`, `test_logic_cache.py`, `test_logic_memory.py`, `test_logic_states.py` |
+| `logicwalk` | `qml_logic_walk.py` | `logic_states`, `logic_walk`, `logic_walk_drill` | `test_qml_logic_walk.py`, `test_logic_states.py`, `test_logic_walk.py` |
+| `logicpipe` | `qml_logic_pipeline.py` | `logic_pipeline`, `logic_pipeline_drill`, `logic_states` | `test_qml_logic_pipeline.py`, `test_logic_pipeline.py`, `test_logic_states.py` |
+| `logiccross` | `qml_logic_crossing.py` | `logic_crossing`, `logic_crossing_drill`, `logic_interrupts`, `logic_states` | `test_qml_logic_crossing.py`, `test_logic_crossing.py`, `test_logic_interrupts.py`, `test_logic_states.py` |
+| `logicpower` | `qml_logic_power.py` | `circuit_tools`, `logic_gated_clock`, `logic_interrupts`, `logic_power`, `logic_power_drill`, `logic_states` | `test_qml_logic_power.py`, `test_circuit_tools.py`, `test_logic_interrupts.py`, `test_logic_power.py`, `test_logic_states.py` |
+| `logicirq` | `qml_logic_interrupts.py` | `logic_interrupts`, `logic_interrupts_drill`, `logic_states` | `test_qml_logic_interrupts.py`, `test_logic_interrupts.py`, `test_logic_states.py` |
+| `logicmemtime` | `qml_logic_memory_timing.py` | `logic_memory_timing`, `logic_memory_timing_drill`, `logic_states` | `test_qml_logic_memory_timing.py`, `test_logic_memory_timing.py`, `test_logic_states.py` |
+| `logicmemory` | `qml_logic_memory.py` | `logic_memory` | `test_qml_logic_memory.py`, `test_logic_memory.py` |
+| `logicphases` | `qml_logic_phases.py` | `logic_phases` | `test_qml_logic_phases.py`, `test_logic_phases.py` |
+| `logictimes` | `qml_logic_timing.py` | `logic_timing` | `test_qml_logic_timing.py`, `test_logic_timing.py` |
+| `logicasync` | `qml_logic_async.py` | `logic_async`, `logic_drawing` | `test_qml_logic_async.py`, `test_logic_async.py`, `test_logic_drawing.py` |
+| `logicripple` | `qml_logic_ripple.py` | `logic_drawing`, `logic_ripple` | `test_qml_logic_ripple.py`, `test_logic_drawing.py`, `test_logic_ripple.py` |
+| `logicphoto` | `qml_logic_photo.py` | `digital_lectura_imagen`, `logic_photo` | `test_qml_logic_photo.py`, `test_logic_photo.py` |
+| `cmos` | `qml_cmos.py` | `cmos_circuit`, `logic_waves` | `test_qml_cmos.py`, `test_cmos_circuit.py`, `test_logic_waves.py` |
+| `logickit` | `qml_logic_calcs.py` | `logic_calcs` | `test_qml_logic_calcs.py`, `test_logic_calcs.py` |
+| `physdata` | `qml_physics_data.py` | `physics_data`, `physics_desk`, `point_table` | `test_qml_physics_data.py`, `test_physics_data.py`, `test_physics_desk.py` |
+| `physplay` | `qml_physics_play.py` | `physics_desk` | `test_qml_physics.py`, `test_physics_desk.py` |
+| `samples` | `qml_samples.py` | `noise_spectrum_study`, `pulse_detection_study`, `quantization_study`, `rate_change_study`, `window_study` | `test_qml_studies.py` |
+| `settings` | `qml_settings.py` | `app_settings`, `circuits_archivos`, `components`, `forms` | `test_qml_settings.py`, `test_app_settings.py` |
+| `finder` | `qml_palette.py` | `app_settings`, `circuit_examples`, `palette` | `test_qml_palette.py`, `test_app_settings.py`, `test_palette.py` |
+| `orbit` | `qml_orbit.py` | ninguno: llama al motor | `test_qml_orbit.py` |
+| `maneuver` | `qml_maneuver.py` | ninguno: llama al motor | `test_qml_orbit.py` |
+| `coverage` | `qml_coverage.py` | ninguno: llama al motor | `test_qml_orbit.py` |
+| `link` | `qml_link.py` | ninguno: llama al motor | `test_qml_orbit.py` |
+
+## 8. En qué orden se hizo
+
+`git log origin/main..HEAD --reverse --oneline` da los 95 commits. A grandes rasgos: base y marco (UI-20 a UI-23) → Aeroespacial y portada → Asignaturas, Calendario, Proyectos, Informes, Errores, Biblioteca, Inicio, Practicar, Ajustes y Buscar → Circuitos → Señales → Matemáticas → Física → Lógica digital. Cada uno tiene su entrada en `CHANGELOG.md`.

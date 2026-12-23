@@ -186,7 +186,7 @@ def walk(m: Machine, memory: dict[int, int], op: str, a: int) -> Walk:
     end = levels[-1]
     more = sum(f.split[len(levels):])                       # página grande: los índices que sobran son posición
     low |= (a >> f.low & (1 << more) - 1) << f.low
-    if end.frame & (1 << more) - 1 & ~(f.style == "x86"):   # en x86, el primero de esos bits es de la caché (PAT)
+    if end.frame & (1 << more) - 1 & ~int(f.style == "x86"):   # en x86, el primero de esos bits es de la caché (PAT)
         return stop("reserved", f"Una página de {1 << f.low + more} bytes tiene que empezar en un múltiplo de su tamaño.")
     real = (end.frame >> more << more + f.low) + low
     error, why = _allowed(f, m.system, op, tuple(levels))

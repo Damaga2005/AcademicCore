@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-23 — Documentación de la app nueva (QML), en la rama `ui/qml-base`
+
+- Nuevos: `docs/ux/ESTADO_APP_QML.md` (qué hay hecho, qué falta, estado de la rama) y `docs/ux/COMO_SE_TRABAJA_QML.md` (cómo se trabaja, para quien continúe).
+- `PENDIENTES_MOTOR_REDISENO_UI.md`: estados puestos al día (UI-1, UI-13, UI-18, UI-20 a UI-28, CI-2 a CI-11, CI-14, AE-1 a AE-14, NX-3 y NX-4) y quitado lo que ya no era verdad.
+- Aviso y enlaces en el README, la hoja de ruta, la arquitectura, las pruebas, la CI y los documentos de los laboratorios.
+- La prueba que mira si algo se sale de la pantalla (`_overflowing`) contaba como fallo lo que un selector deslizante deja oculto; ahora mira su marco. En `logic_walk.py`, un `~` sobre un booleano que Python 3.16 dejará de admitir; el resultado es el mismo.
+- Pruebas: todas las `tests/test_qml_*.py` y la de arquitectura, en Linux (`offscreen`), más las que leen estos documentos. Sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: multiplexor, decodificador y memoria dibujados (UI-11), en la rama `ui/qml-base`
 
 - En «Tabla de verdad → circuito → Con otros bloques», de 2 a 5 entradas y con los valores de la fila elegida.
