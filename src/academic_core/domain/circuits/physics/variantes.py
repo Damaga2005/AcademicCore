@@ -319,6 +319,7 @@ VARIANTES: dict[str, tuple[str, dict[str, tuple[str, Datos | None]]]] = {
     "calculadora_ones_estacionaries_tubs": ("sistema", {
         "tub_obert_obert": ("Tubo abierto por los dos lados", None), "tub_obert_tancat": ("Tubo cerrado por un lado", None),
         "corda_fixa_fixa": ("Cuerda fija por los dos extremos", None),
+        "corda_tensada": ("Cuerda fija, con su tensión y su masa", {"longitud_L_m": 0.65, "tension_N": 70.0, "masa_cuerda_kg": 0.0025, "armonico_n": 1}),
     }),
     "calculadora_vibracions_ones_harmonica_optica": ("", {
         "lente": ("Lente", None),

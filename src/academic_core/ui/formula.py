@@ -15,21 +15,10 @@ from typing import Callable
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPainterPath, QPen
 
+from academic_core.application.formula_symbols import BIG, BIN, CAPITAL, FENCE, GREEK, LIMITS, NAMES, PLAIN, REL, SCRIPT
+
 FAMILIES = ["Cambria", "STIX Two Text", "Latin Modern Roman", "Times New Roman", "Georgia", "DejaVu Serif"]
-_GREEK = {n: c for n, c in zip(
-    "alpha beta gamma delta epsilon varepsilon zeta eta theta vartheta iota kappa lambda mu nu xi pi rho sigma tau upsilon phi varphi chi psi omega".split(),
-    "αβγδεεζηθϑικλμνξπρστυφφχψω", strict=True)}
-_CAPITAL = dict(zip("Gamma Delta Theta Lambda Xi Pi Sigma Phi Psi Omega".split(), "ΓΔΘΛΞΠΣΦΨΩ", strict=True))
-_PLAIN = {"infty": "∞", "nabla": "∇", "partial": "∂", "ldots": "…", "dots": "…", "cdots": "⋯", "hbar": "ℏ", "ell": "ℓ", "emptyset": "∅", "forall": "∀", "exists": "∃", "circ": "°", "prime": "′", "Re": "Re", "Im": "Im", "mathbb{R}": "ℝ", "angle": "∠", "varnothing": "∅", "top": "⊤", "dagger": "†"}
-_BIN = {"cdot": "·", "times": "×", "pm": "±", "mp": "∓", "cup": "∪", "cap": "∩", "wedge": "∧", "vee": "∨", "ast": "∗", "setminus": "∖", "oplus": "⊕", "otimes": "⊗", "odot": "⊙", "bullet": "•", "star": "⋆", "div": "÷"}
-_REL = {"to": "→", "Longrightarrow": "⇒", "longrightarrow": "→", "rightarrow": "→", "Rightarrow": "⇒", "implies": "⇒", "iff": "⇔", "Leftrightarrow": "⇔", "in": "∈", "notin": "∉", "leq": "≤", "le": "≤", "geq": "≥", "ge": "≥", "neq": "≠", "ne": "≠", "approx": "≈", "sim": "∼", "equiv": "≡",
-        "subset": "⊂", "subseteq": "⊆", "mid": "|", "perp": "⊥", "parallel": "∥", "propto": "∝", "ll": "≪", "gg": "≫", "simeq": "≃", "cong": "≅", "mapsto": "↦", "leftarrow": "←", "leftrightarrow": "↔", "supset": "⊃", "supseteq": "⊇", "quad": None}
-_NAMES = {n: n for n in "cos tan sec cot csc cosh tanh sinh ln log exp arcsin det dim ker gcd arg deg".split()} | {"sin": "sen", "arccos": "arccos", "arctan": "arctan"}
-_LIMITS = {"lim": "lím", "sup": "sup", "inf": "inf", "max": "máx", "min": "mín"}
-_BIG = {"sum": "∑", "prod": "∏", "int": "∫", "iint": "∬", "iiint": "∭", "oint": "∮"}
-_SCRIPT = {"B": "ℬ", "E": "ℰ", "F": "ℱ", "H": "ℋ", "I": "ℐ", "L": "ℒ", "M": "ℳ", "R": "ℛ"}   # las de \\mathcal que están en las fuentes de texto
 _SPACE = {",": 0.17, ":": 0.22, ";": 0.28, " ": 0.25, "!": -0.1, "quad": 1.0, "qquad": 2.0}
-_FENCE = {"(": "(", ")": ")", "[": "[", "]": "]", "|": "|", ".": "", r"\{": "{", r"\}": "}", r"\lfloor": "⌊", r"\rfloor": "⌋", r"\lceil": "⌈", r"\rceil": "⌉", r"\langle": "⟨", r"\rangle": "⟩", r"\|": "‖"}
 _TOKEN = re.compile(r"\\[A-Za-z]+|\\.|\d+(?:[.,]\d+)?|\s+|.", re.DOTALL)
 _MOST = 4000                                                # caracteres: lo que cabe en un paso del motor
 
@@ -354,7 +343,7 @@ class _Reader:
         return self.atom(px)
 
     def scripted(self, px: float) -> Box:
-        limits = self.peek().lstrip("\\") in {*_LIMITS, "sum", "prod"}
+        limits = self.peek().lstrip("\\") in {*LIMITS, "sum", "prod"}
         base = self.atom(px)
         high = low = None
         primes = 0
@@ -432,10 +421,10 @@ class _Reader:
                 self.take()
             return _root(self.group(px), px, degree)
         if name == "left":
-            a = _FENCE.get(self.take())
+            a = FENCE.get(self.take())
             body = _join(self.row(px, r"\right"), px)
             self.take()
-            b = _FENCE.get(self.take())
+            b = FENCE.get(self.take())
             if a is None or b is None:
                 raise ValueError("delimitador desconocido")
             return _wrap(a, body, b, px)
@@ -454,27 +443,27 @@ class _Reader:
             return _bar(self.group(px), px, name)
         if name == "begin":
             return self.table(px)
-        if name in _BIG:
-            size = (1.9 if "∫" <= _BIG[name] <= "∳" else 1.45) * px
-            glyph = _text(_BIG[name], size, kind="op")
-            glyph = _text(_BIG[name], size, kind="op", drop=(glyph.up - glyph.down) / 2 - _axis(px))
+        if name in BIG:
+            size = (1.9 if "∫" <= BIG[name] <= "∳" else 1.45) * px
+            glyph = _text(BIG[name], size, kind="op")
+            glyph = _text(BIG[name], size, kind="op", drop=(glyph.up - glyph.down) / 2 - _axis(px))
             return glyph
-        if name in _LIMITS:
-            return _text(_LIMITS[name], px, kind="op")
-        if name in _NAMES:
-            return _text(_NAMES[name], px, kind="op")
-        if name in _GREEK:
-            return _text(_GREEK[name], px, not self.upright)
-        for table, kind in ((_CAPITAL, "ord"), (_PLAIN, "ord"), (_BIN, "bin"), (_REL, "rel")):
+        if name in LIMITS:
+            return _text(LIMITS[name], px, kind="op")
+        if name in NAMES:
+            return _text(NAMES[name], px, kind="op")
+        if name in GREEK:
+            return _text(GREEK[name], px, not self.upright)
+        for table, kind in ((CAPITAL, "ord"), (PLAIN, "ord"), (BIN, "bin"), (REL, "rel")):
             if table.get(name):
                 return _text(table[name], px, kind=kind)
-        if t in _FENCE and _FENCE[t]:
-            return _text(_FENCE[t], px, kind="open" if name in ("{", "lfloor", "lceil", "langle") else "close")
+        if t in FENCE and FENCE[t]:
+            return _text(FENCE[t], px, kind="open" if name in ("{", "lfloor", "lceil", "langle") else "close")
         if name in "%#&_$":
             return _text(name, px)
         if name == "mathcal":
             letters = self.raw()
-            return _text("".join(_SCRIPT.get(c, c) for c in letters), px, not all(c in _SCRIPT for c in letters))
+            return _text("".join(SCRIPT.get(c, c) for c in letters), px, not all(c in SCRIPT for c in letters))
         if name == "mathbb":
             letter = self.raw()
             return _text({"R": "ℝ", "C": "ℂ", "N": "ℕ", "Z": "ℤ", "Q": "ℚ"}.get(letter, letter), px)

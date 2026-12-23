@@ -33,7 +33,7 @@ from academic_core.domain.circuits.physics.constantes import valor as _cte
 R_GAS = _cte("R")        # J / (mol K)
 I_0_ACOUSTIC = 1.0e-12     # W / m^2 (umbral de audición humana a 1 kHz)
 P_0_ACOUSTIC = 20.0e-6     # Pa (20 microPa, umbral de presión acústica)
-SISTEMAS_AMBOS_IGUALES = ("corda_fixa_fixa", "tub_obert_obert", "abierto_abierto")
+SISTEMAS_AMBOS_IGUALES = ("corda_fixa_fixa", "corda_tensada", "tub_obert_obert", "abierto_abierto")
 SISTEMAS_ABIERTO_CERRADO = ("tub_obert_tancat", "abierto_cerrado", "semiabierto")
 
 
@@ -209,7 +209,16 @@ def calculadora_ones_estacionaries_tubs(entrada: dict[str, Any], traza: Trace) -
     if sistema not in SISTEMAS_AMBOS_IGUALES + SISTEMAS_ABIERTO_CERRADO:
         raise error("BAD_INPUT", f"Sistema de cavidad acústica no reconocido: {sistema}")
     L = num(entrada, "longitud_L_m")
-    v = num(entrada, "velocidad_propagacion_m_s")
+    propias, unidades_propias = {}, {}
+    if sistema == "corda_tensada":                           # la velocidad sale de la tensión y de la masa por metro
+        tension, masa = num(entrada, "tension_N"), num(entrada, "masa_cuerda_kg")
+        if tension <= 0 or masa <= 0 or L <= 0:
+            raise error("BAD_INPUT", "La tensión, la masa y la longitud de la cuerda deben ser positivas")
+        v = math.sqrt(tension * L / masa)
+        propias = {"densidad_lineal_kg_m": masa / L, "velocidad_propagacion_m_s": v}
+        unidades_propias = {"densidad_lineal_kg_m": "kg/m", "velocidad_propagacion_m_s": "m/s"}
+    else:
+        v = num(entrada, "velocidad_propagacion_m_s")
     n_armonico = _entero_positivo(entrada, "armonico_n")
 
     if L <= 0 or v <= 0 or n_armonico < 1:
@@ -250,6 +259,7 @@ def calculadora_ones_estacionaries_tubs(entrada: dict[str, Any], traza: Trace) -
     return {
         "valores": {
             "longitud_L_m": L,
+            **propias,
             "frecuencia_fundamental_hz": f_fundamental,
             "frecuencia_armonico_hz": frecuencia_n,
             "longitud_onda_armonico_m": longitud_onda_n,
@@ -258,6 +268,7 @@ def calculadora_ones_estacionaries_tubs(entrada: dict[str, Any], traza: Trace) -
         },
         "unidades": {
             "longitud_L_m": "m",
+            **unidades_propias,
             "frecuencia_fundamental_hz": "Hz",
             "frecuencia_armonico_hz": "Hz",
             "longitud_onda_armonico_m": "m",

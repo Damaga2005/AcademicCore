@@ -301,3 +301,16 @@ def test_the_result_says_first_what_is_asked(pair):
     bridge.take("colision_dos_cuerpos_1d", "", P.datos("colision_dos_cuerpos_1d", ""))
     _wait(bridge)
     assert [k["name"] for k in bridge.view["kpis"]][:2] == ["Velocidad final v₁", "Velocidad final v₂"] and bridge.view["kpis"][3]["value"] == "0 J"
+
+
+def test_a_question_about_a_datum_shows_the_answer_and_where_it_comes_from(pair):
+    desk, _play = pair
+    desk.detect("Un péndulo tiene un periodo de 2 s. ¿Qué longitud tiene?")
+    g = desk.guess
+    assert g["answer"].endswith("= 0,993621 m") and "«Periodo» sale 2 s" in g["since"] and g["leans"] == ""
+    desk.accept()
+    _wait(desk)
+    notes = {f["path"]: f["note"] for part in desk.ask["groups"] for f in part["fields"]}
+    assert notes["longitud_pendulo_L_m"] == "hallado" and notes["t_s"] == "del ejemplo"
+    desk.detect("Un proyectil se lanza a 72 km/h con un ángulo de 30°")
+    assert desk.guess["answer"] == ""

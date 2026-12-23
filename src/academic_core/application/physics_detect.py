@@ -14,12 +14,12 @@ from functools import lru_cache
 
 from academic_core.application.physics_terms import term
 from academic_core.application.physics_titles import TITLES
-from academic_core.domain.circuits.physics.unidades import convertir, parse_unidad
+from academic_core.domain.circuits.physics.unidades import convertir, convertir_salto, parse_unidad
 from academic_core.domain.circuits.physics.variantes import VARIANTES, casos, datos
 
 EXAMPLES = ("Se deja caer una piedra desde 45 m. ¿Cuánto tarda en llegar al suelo?", "Una lente de 20 cm de focal y un objeto a 30 cm. ¿Dónde se forma la imagen?",
             "Un bloque de 5 kg baja por un plano inclinado 30° con rozamiento 0,2", "Un condensador de 10 µF se carga con 1 kΩ y 12 V", "Luz de 400 nm sobre un metal con trabajo de extracción 2,3 eV",
-            "Un protón a 2·10⁶ m/s entra en un campo magnético de 0,5 T")
+            "Un protón a 2·10⁶ m/s entra en un campo magnético de 0,5 T", "Un péndulo tiene un periodo de 2 s. ¿Qué longitud tiene?")
 
 #: operación[:caso] | palabras (o principios de palabra) que la señalan; «;» separa alternativas y «-» excluye.
 _RULES = """
@@ -95,6 +95,7 @@ calculadora_acustica_i_decibels | decibel; nivel sonoro; intensidad sonora; nive
 calculadora_doppler_acustic | doppler; ambulancia; sirena; fuente sonora acerca; oye acerca
 calculadora_ones_estacionaries_tubs:tub_obert_obert | tubo abierto; tubo armonic; flauta
 calculadora_ones_estacionaries_tubs:tub_obert_tancat | tubo cerrado; clarinete; tubo un extremo
+calculadora_ones_estacionaries_tubs:corda_tensada | cuerda tension; cuerda masa vibra; cuerda tensa
 calculadora_ones_estacionaries_tubs:corda_fixa_fixa | cuerda extremos fijos; cuerda armonic; cuerda guitarra; onda estacionaria cuerda
 calculadora_ona_mecanica_corda | onda cuerda tension; onda cuerda amplitud; cuerda tensa onda
 batidos_ondas | batidos; pulsaciones frecuencias
@@ -180,7 +181,7 @@ _WORD_UNITS = {"segundo": "s", "metro": "m", "kilo": "kg", "kilogramo": "kg", "g
                "litro": "l", "hora": "h", "minuto": "min", "dia": "d", "atmosfera": "atm", "mol": "mol", "mole": "mol", "faradio": "F", "henrio": "H", "culombio": "C", "nanometro": "nm", "radian": "rad", "dioptria": "1/m"}
 _NOT_UNITS = {"e", "in", "a", "y", "da", "ha", "mi", "d", "o", "h/", "as", "al"}
 #: palabras que dicen lo mismo: a la izquierda la del enunciado, a la derecha las del dato
-_SAME = {"dilucion": "volumen", "ocupa": "volumen", "tarda": "tiempo", "dura": "tiempo", "durante": "tiempo", "cabo": "tiempo", "lanza": "inicial velocidad", "sale": "inicial", "arranca": "inicial", "pesa": "masa", "masa": "masa m", "bola": "masa", "bloque": "masa", "cuerpo": "masa", "bateria": "fuerza electromotriz tension fem", "pila": "fuerza electromotriz tension fem",
+_SAME = {"dilucion": "volumen", "ocupa": "volumen", "tarda": "tiempo", "vibra": "frecuencia", "suena": "frecuencia", "mm": "milimetro", "dura": "tiempo", "durante": "tiempo", "cabo": "tiempo", "lanza": "inicial velocidad", "sale": "inicial", "arranca": "inicial", "pesa": "masa", "masa": "masa m", "bola": "masa", "bloque": "masa", "cuerpo": "masa", "bateria": "fuerza electromotriz tension fem", "pila": "fuerza electromotriz tension fem",
          "extraccion": "extraccion trabajo", "separadas": "separacion", "separados": "separacion", "separacion": "separacion", "pantalla": "pantalla", "luz": "onda longitud lambda", "onda": "onda longitud lambda", "focal": "focal", "objeto": "objeto", "orbita": "altura", "sirena": "fuente", "ambulancia": "fuente", "emite": "fuente", "emitiendo": "fuente frecuencia", "observador": "observador",
          "semidesintegracion": "semidesintegracion periodo", "semivida": "semidesintegracion periodo", "inclinado": "plano angulo", "inclinacion": "plano angulo", "angulo": "angulo", "rozamiento": "rozamiento", "friccion": "rozamiento", "constante": "constante", "seccion": "area seccion", "grosor": "espesor diametro", "largo": "longitud", "larga": "longitud",
          "calienta": "temperatura", "ancho": "ancho anchura", "anchura": "ancho anchura", "indice": "indice", "agua": "", "vidrio": "", "espiras": "espiras", "vueltas": "espiras vueltas", "restitucion": "restitucion", "compresion": "compresion", "corte": "corte", "altura": "altura", "alto": "altura", "desde": "inicial", "hasta": "final", "gases": "escape", "expulsa": "escape", "velocidad": "velocidad", "reposo": "velocidad inicial"}
@@ -230,6 +231,18 @@ class Taken:
 
 
 @dataclass(frozen=True)
+class Back:
+    """Un problema al revés: el dato que hace que un resultado valga lo que dice el enunciado."""
+
+    path: str                                               # el dato que se pide
+    result: str                                             # el resultado que se conoce
+    name: str
+    text: str                                               # como lo dice el enunciado
+    found: tuple[float, ...]                                # las soluciones, comprobadas por el motor
+    leans: tuple[str, ...] = ()                             # datos que faltan y de los que depende
+
+
+@dataclass(frozen=True)
 class Reading:
     op: str
     case: str
@@ -238,6 +251,7 @@ class Reading:
     taken: tuple[Taken, ...] = ()
     missing: tuple[str, ...] = ()                           # claves que se quedan con el valor del ejemplo
     spare: tuple[str, ...] = ()                             # cantidades del enunciado que no encajan
+    back: Back | None = None                                # si lo que se pregunta es un dato de la operación
 
 
 _NUMBER = re.compile(r"(?<![\w.,])([-−+]?\d+(?:[.,]\d+)?)(?:\s*(?:[·x×*]\s*10\s*\^?\s*([-−]?\d+|[⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)|[eE]([-+]?\d+)))?")
@@ -345,6 +359,8 @@ def _fits(a: Amount, unit: str, key: str = "") -> float | None:
         return a.value / 100 if a.unit == "%" else a.value if not a.unit else None
     if not a.unit:
         return None
+    if key.startswith(("delta_T", "salto")) and (step := convertir_salto(a.value, a.unit)) is not None:
+        return step if unit in ("K", "°C") else None         # 20 °C de diferencia son 20 K, no 293
     return convertir(a.value, a.unit, unit)
 
 
@@ -379,14 +395,19 @@ def _usual(free: list) -> list:
     return [p for u in _USUAL for p in free if p[0] == u][:1]
 
 
-def fill(op: str, case: str, text: str) -> tuple[dict, tuple[Taken, ...], tuple[str, ...], tuple[str, ...]]:
-    """Los datos del caso con los del enunciado puestos; qué se ha puesto, qué falta y qué sobra."""
+def fill(op: str, case: str, text: str, unknown: str = "", apart: int = -1) -> tuple[dict, tuple[Taken, ...], tuple[str, ...], tuple[str, ...]]:
+    """Los datos del caso con los del enunciado puestos; qué se ha puesto, qué falta y qué sobra.
+
+    ``unknown`` es el dato que se busca y no se rellena; ``apart``, la cantidad del enunciado que no es un dato sino un resultado.
+    """
     entry = datos(op, case)
     chosen = VARIANTES[op][0] if op in VARIANTES else ""
-    keys = [k for k, v in entry.items() if isinstance(v, (int, float)) and not isinstance(v, bool)]
+    keys = [k for k, v in entry.items() if isinstance(v, (int, float)) and not isinstance(v, bool) and k != unknown]
     found = amounts(text)
     pairs = []
     for i, a in enumerate(found):
+        if i == apart:
+            continue
         for j, k in enumerate(keys):
             t = term(k, op)
             v = _fits(a, t.unit, k)
@@ -398,7 +419,7 @@ def fill(op: str, case: str, text: str) -> tuple[dict, tuple[Taken, ...], tuple[
                 near = _match(a, t.name, t.symbol, k)
                 if a.unit or near >= 1.5 or k == "densidad_lineas_por_mm":
                     pairs.append((near, -i, -j, i, k, v))
-    used, taken = set(), {}
+    used, taken = {apart} - {-1}, {}
     for near, _i, _j, i, k, v in sorted(pairs, reverse=True):
         if near > 0 and i not in used and k not in taken:
             used.add(i)
@@ -468,6 +489,8 @@ def _implied(op: str, out: dict, taken: dict, text: str) -> list[Taken]:
             if k not in taken:
                 put(k, _MEDIA[m], m)
     nth = next((n for w, n in _ORDINALS.items() if re.search(rf"\b{w}\w* (?:armonic|orden|nivel|modo)|\b(?:orden|nivel|armonico) {w}", said)), 0)
+    if not nth and re.search(r"\bfundamental\b", said):
+        nth = 1
     for k in ("armonico_n", "orden_m", "nivel_n"):
         if nth and k in out and k not in taken:
             put(k, nth, "lo dice con palabras")
@@ -522,6 +545,8 @@ def _lists(op: str, out: dict, found: list[Amount], used: set[int], text: str) -
 
 
 def detect(text: str, limit: int = 5) -> list[Reading]:
+    from academic_core.application.physics_inverse import turned      # aquí, porque ese módulo usa este
+
     if not text.strip():
         return []
     scored = []
@@ -529,6 +554,10 @@ def detect(text: str, limit: int = 5) -> list[Reading]:
         case = case or (casos(op)[0][0] if casos(op) else "")
         entry, taken, missing, spare = fill(op, case, text)
         scored.append((score + 3.0 * len(taken) - 2.0 * len(spare) - 0.4 * len(missing), Reading(op, case, why, entry, taken, missing, spare)))
+    scored.sort(key=lambda p: -p[0])
+    for i, (score, r) in enumerate(scored[:limit]):         # ¿pregunta por un dato en vez de por un resultado?
+        if back := turned(r.op, r.case, text, r.why):
+            scored[i] = (score + 3.0 * (len(back.taken) + 2 - len(r.taken)) - 2.0 * (len(back.spare) - len(r.spare)), back)
     scored.sort(key=lambda p: -p[0])
     out, seen = [], set()
     for _s, r in scored:
@@ -538,4 +567,4 @@ def detect(text: str, limit: int = 5) -> list[Reading]:
     return out[:limit]
 
 
-__all__ = ["Amount", "EXAMPLES", "Reading", "Taken", "amounts", "detect", "fill", "fold"]
+__all__ = ["Amount", "Back", "EXAMPLES", "Reading", "Taken", "amounts", "detect", "fill", "fold"]

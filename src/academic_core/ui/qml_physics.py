@@ -21,7 +21,7 @@ from .qml_math import _dec, pieces, window
 
 _RECENT = 6
 _START = ("calculadora_cinematica_mru_mrua_parabolico", "tiro_parabolico")
-_FROM = {"taken": "del enunciado", "sample": "del ejemplo", "yours": ""}
+_FROM = {"taken": "del enunciado", "sample": "del ejemplo", "yours": "", "sought": "hallado"}
 
 
 def first_case(op: str) -> str:
@@ -201,7 +201,7 @@ class PhysicsBridge(_Saved):
         except ValidationError:
             old = self._entry
         selector = P.VARIANTES[self._op][0]
-        keep = {k: old[k] for k in new if k in old and k != selector and self._from.get(k) in ("yours", "taken") and type(old[k]) is type(new[k])}
+        keep = {k: old[k] for k in new if k in old and k != selector and self._from.get(k) in ("yours", "taken", "sought") and type(old[k]) is type(new[k])}
         self._set(self._op, case, new | keep, {k: self._from[k] for k in keep})
 
     @Slot()
@@ -233,7 +233,7 @@ class PhysicsBridge(_Saved):
             g = self._guesses[self._guess]
             self._guesses, self._typed = [], ""
             self.guessed.emit()
-            self._set(g.op, g.case, g.entry, {t.path: "taken" for t in g.taken} | {k: "sample" for k in g.missing})
+            self._set(g.op, g.case, g.entry, {t.path: "taken" for t in g.taken} | {k: "sample" for k in g.missing} | ({g.back.path: "sought"} if g.back else {}))
 
     @Slot()
     def forget(self) -> None:
@@ -248,13 +248,18 @@ class PhysicsBridge(_Saved):
     @Property("QVariant", notify=guessed)
     def guess(self) -> dict:
         g = self._guesses[self._guess] if self._guesses else None
-        out = {"typed": self._typed, "found": bool(g), "missed": bool(self._typed.strip()) and not g, "examples": list(D.EXAMPLES), "name": "", "why": "", "taken": [], "missing": [], "spare": "", "others": []}
+        out = {"typed": self._typed, "found": bool(g), "missed": bool(self._typed.strip()) and not g, "examples": list(D.EXAMPLES), "name": "", "why": "", "taken": [], "missing": [], "spare": "", "others": [], "answer": "", "since": "", "leans": ""}
         if g:
             rows = {f["path"]: f for f in P.fields(g.op, g.entry, g.case)}
 
             def line(path: str) -> str:
                 f = rows.get(path)
                 return f"{f['label']} {f['symbol']}".strip() + f" = {P.with_unit(f['value'], f['unit'])}" if f and f["kind"] != "rows" else term(path, g.op).name
+            if g.back:
+                unit = term(g.back.path, g.op).unit
+                more = " o bien ".join(P.with_unit(P.shown(x, 6), unit) for x in g.back.found)
+                out |= {"answer": line(g.back.path).split(" = ")[0] + " = " + more, "since": f"Con ese valor, «{g.back.name}» sale {g.back.text}, como dice el enunciado. Está hallado probando con el motor",
+                        "leans": "; ".join(line(k) for k in g.back.leans)}
             out |= {"name": self._title(g.op, g.case), "why": f"Por «{g.why}»" if g.why else "", "taken": [{"text": line(t.path), "from": t.text} for t in g.taken], "missing": [line(k) for k in g.missing], "spare": "; ".join(g.spare),
                     "others": [{"i": i, "text": self._title(o.op, o.case)} for i, o in enumerate(self._guesses) if i != self._guess]}
         return out

@@ -95,6 +95,11 @@ LEYES: list[Ley] = [
     ], {"sistema": t}) for t, caben, q, arm in (
         ("tub_obert_obert", r"L\;=\;n\,\frac{\lambda_{n}}{2}", 2, "«n»·«F»"), ("corda_fixa_fixa", r"L\;=\;n\,\frac{\lambda_{n}}{2}", 2, "«n»·«F»"),
         ("tub_obert_tancat", r"L\;=\;\left(2n - 1\right)\frac{\lambda_{n}}{4}", 4, r"\left(2·«n» - 1\right)·«F»"))),
+    Ley("calculadora_ones_estacionaries_tubs", {
+        "L": "L|longitud_L_m|m", "T": "T|tension_N|N", "m": "m|masa_cuerda_kg|kg", "u": r"\mu|densidad_lineal_kg_m|kg/m", "v": "v|velocidad_propagacion_m_s|m/s", "n": "n|armonico_n|", "F": "f_{1}|frecuencia_fundamental_hz|Hz",
+        "f": "f_{n}|frecuencia_armonico_hz|Hz", "l": r"\lambda_{n}|longitud_onda_armonico_m|m"}, [
+        ("Velocidad en la cuerda", "u", r"\frac{«m»}{«L»}"), ("", "v", r"\sqrt{\frac{«T»}{«u»}}"), ("Lo que cabe entre los extremos", "", r"L\;=\;n\,\frac{\lambda_{n}}{2}"), ("", "F", r"\frac{«v»}{2·«L»}"),
+        ("Armónico pedido", "f", "«n»·«F»"), ("", "l", r"\frac{«v»}{«f»}")], {"sistema": "corda_tensada"}),
     Ley("ondas_dispersion_viga", {
         "E": "E|E_Pa|Pa", "I": "I|I_m4|m^{4}", "r": r"\rho A|rhoA_kg_m|kg/m", "k": "k|k_m1|m^{-1}", "w": r"\omega|omega_rad_s|rad/s", "f": "f|frecuencia_Hz|Hz", "v": "v_{f}|velocidad_fase_m_s|m/s",
         "g": "v_{g}|velocidad_grupo_m_s|m/s", "l": r"\lambda|longitud_onda_m|m"}, [

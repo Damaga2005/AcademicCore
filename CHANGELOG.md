@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-23 — Física: enunciados al revés y fórmulas en el informe (UI-9), en la rama `ui/qml-base`
+
+- «Un péndulo tiene un periodo de 2 s. ¿Qué longitud tiene?»: si lo que se pregunta es un dato de la operación, se halla probando con el motor (`application/physics_inverse.py`) y sale la respuesta, con aviso de lo que se ha supuesto. Sin solución, no se propone nada.
+- Caso nuevo: cuerda fija con su tensión y su masa. **Cambia también en la app de widgets.**
+- Arreglado: «una diferencia de 20 °C» se leía como 293 K al rellenar los datos desde el enunciado; ahora son 20 K.
+- El informe para copiar lleva las fórmulas en una línea de texto (`application/formula_text.py`), y el lector de pantalla las lee así en vez del código LaTeX.
+- Pruebas: `tests/test_physics_inverse.py` (14 enunciados contra la fórmula despejada a mano; otros enunciados pueden no entenderse) y `tests/test_formula_text.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Dibujos de circuitos, calor y conductores en Física (UI-9), en la rama `ui/qml-base`
 
 - De 50 a 72 operaciones con dibujo (128 casos): resistencias y condensadores en serie y en paralelo, divisor, escalera infinita, dos mallas, RC y RL, pila con resistencia interna, amperímetro y voltímetro; paredes por capas, tubo, convección, aleta e intercambiadores con sus temperaturas; esferas unidas, corteza a tierra y placa dentro de un condensador; fibra óptica, incidencia inclinada, agujero redondo, lámina con corriente, carga que entra inclinada en un campo, torsión y vuelta completa.

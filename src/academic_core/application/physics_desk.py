@@ -11,6 +11,7 @@ import math
 import re
 from dataclasses import dataclass, field, replace
 
+from academic_core.application.formula_text import write
 from academic_core.application.math_solver import number
 from academic_core.application.math_text import pretty
 from academic_core.application.physics_catalog import TITLES
@@ -432,6 +433,13 @@ def solve(op: str, entry: dict, case: str = "") -> Solved:
     return Solved(op, case, entry, found, _best(found, op), {"id": level, "name": name, "why": why, "method": _words(str(r.sello.method).replace(".", ": ")), "detail": _line(r.sello.detail)}, hyps, tuple(_line(str(a)) for a in r.avisos), _worked(op, entry, r), r.grafica or chart(op, entry, r.valores), sketch(op, entry, r.valores))
 
 
+def _written(formula: str) -> str:
+    try:
+        return write(formula)
+    except ValueError:                                      # mejor sin ella que con media
+        return ""
+
+
 def report(s: Solved) -> str:
     """El informe para pegar en unos apuntes."""
     case = dict(casos(s.op)).get(s.case, "")
@@ -440,7 +448,7 @@ def report(s: Solved) -> str:
     lines += ["", "Resultados"] + [f"  {r.name}{' ' + r.symbol if r.symbol else ''} = {r.text if r.text == 'no existe' else with_unit(r.text, r.unit)}" for r in s.rows if not r.given]
     lines += ["", "Desarrollo"]
     for i, step in enumerate(s.steps, 1):
-        lines += [f"  {i}. {step['title']}", *(f"     {step[k]}" for k in ("before", "after", "why") if step[k])]
+        lines += [f"  {i}. {step['title']}", *(f"     {step[k]}" for k in ("before", "why") if step[k]), *(f"     {t}" for t in map(_written, step["lines"]) if t), *([f"     {step['after']}"] if step["after"] else [])]
     if s.hypotheses:
         lines += ["", "Se supone"] + [f"  {h['text']}{': ' + h['said'] if h['said'] else ''}" for h in s.hypotheses]
     return "\n".join([*lines, *(["", *s.warnings] if s.warnings else []), "", f"{s.seal['name']}: {s.seal['method']}" + (f" ({s.seal['detail']})" if s.seal["detail"] else "")])

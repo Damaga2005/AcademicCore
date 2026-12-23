@@ -63,6 +63,14 @@ AcCard {
                 AcText { visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; text: root.g.why; font.pixelSize: 12; color: Theme.secondary }
             }
             Column {
+                visible: root.g.answer !== ""
+                width: parent.width
+                spacing: 2
+                AcText { objectName: "physAnswer"; width: parent.width; wrapMode: Text.WordWrap; text: root.g.answer; font.pixelSize: 18; font.weight: Font.DemiBold; Accessible.role: Accessible.AlertMessage; Accessible.name: "Hallado: " + text }
+                AcText { width: parent.width; wrapMode: Text.WordWrap; text: root.g.since; font.pixelSize: 12; color: Theme.secondary }
+                AcText { objectName: "physLeans"; visible: root.g.leans !== ""; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.warning_ink; text: "Depende de datos que el enunciado no da; se ha supuesto " + root.g.leans }
+            }
+            Column {
                 visible: root.g.taken.length > 0
                 width: parent.width
                 spacing: 3
@@ -73,13 +81,13 @@ AcCard {
                 visible: root.g.missing.length > 0
                 width: parent.width
                 spacing: 3
-                AcText { width: parent.width; wrapMode: Text.WordWrap; text: "No los dice: se pondrían los del ejemplo"; font.pixelSize: 12; font.weight: Font.DemiBold; color: Theme.secondary }
+                AcText { width: parent.width; wrapMode: Text.WordWrap; text: "No los dice: se pondrían estos"; font.pixelSize: 12; font.weight: Font.DemiBold; color: Theme.secondary }
                 AcText { objectName: "physMissing"; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary; text: root.g.missing.join("; ") }
             }
             AcText { objectName: "physSpare"; visible: root.g.spare !== ""; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.warning_ink; text: "No veo dónde va: " + root.g.spare + ". Puede que sobre; si no, ponlo tú en su campo." }
             Row {
                 spacing: 8
-                AcButton { objectName: "physAccept"; text: "Resolver"; kind: "primary"; onClicked: physics.accept() }
+                AcButton { objectName: "physAccept"; text: root.g.answer ? "Ver la cuenta" : "Resolver"; kind: "primary"; onClicked: physics.accept() }
                 AcButton { text: "Descartar"; kind: "ghost"; onClicked: physics.forget() }
             }
             Flow {

@@ -504,6 +504,11 @@ for _row in _ANY.strip().splitlines():
 
 #: Resultados que se llaman de otra manera, sea cual sea la operación.
 _OUT = """
+gravedad_altura_gh_m_s2 Gravedad a esa altura|m/s²
+gravedad_superficie_g0_m_s2 Gravedad en la superficie|m/s²
+frecuencia_armonico_hz Frecuencia de ese armónico|Hz
+longitud_onda_armonico_m Longitud de onda de ese armónico|m
+angulo_difraccion_deg Ángulo de difracción|°
 y_actual_m Altura en ese instante|m
 x_actual_m Posición x en ese instante|m
 vx_actual_m_s Velocidad horizontal en ese instante|m/s
