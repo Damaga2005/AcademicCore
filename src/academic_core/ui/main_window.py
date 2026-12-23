@@ -11,8 +11,8 @@ from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QThreadPool, Signal
-from PySide6.QtGui import QAction, QActionGroup, QKeySequence, QShortcut
+from PySide6.QtCore import Qt, QThreadPool, QUrl, Signal
+from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QDockWidget, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget,
     QListWidgetItem, QMainWindow, QPushButton, QTabWidget,
@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 from academic_core import __version__
 from academic_core import startup_profile as profile
 from academic_core.application.ingest_batch import import_files, import_folder
+from academic_core.application.library_view import entries, original_file
 from academic_core.ui import motion, routes
 from academic_core.ui import dialogs
 from academic_core.ui.errors import show_ui_error
@@ -562,6 +563,7 @@ class AcademicMainWindow(QMainWindow):
         self.btn_res_export_html.clicked.connect(lambda: self._export_document("html"))
         self.res_search.textChanged.connect(lambda _t: self._refresh_resources())
         self.res_list.currentRowChanged.connect(lambda _i: self._show_resource())
+        self.res_list.itemActivated.connect(lambda _item: self._open_resource())
         self._search_shortcut = QShortcut(QKeySequence("Ctrl+K"), self)
         self._search_shortcut.setContext(Qt.ShortcutContext.ApplicationShortcut)
         self._search_shortcut.activated.connect(self._open_search)
@@ -1327,18 +1329,11 @@ class AcademicMainWindow(QMainWindow):
         query = self.res_search.text().strip()
         self.res_list.clear()
         self._res_cache = []
-        if query:
-            for h in self.app.fts.search(query, limit=50):
-                self._res_cache.append(h["stable_id"])
-                item = QListWidgetItem(f"{h['title']} [{h['kind']}] {h['stable_id']}")
-                item.setToolTip(h["snippet"])
-                self.res_list.addItem(item)
-        else:
-            for sid in self.app.records.all_ids():
-                res = self.app.records.get(sid)
-                self._res_cache.append(sid)
-                self.res_list.addItem(QListWidgetItem(
-                    f"{res.title} [{res.kind}] v{res.current_version} {sid}"))
+        for entry in entries(self.app.records, self.app.fts, query):
+            self._res_cache.append(entry.stable_id)
+            item = QListWidgetItem(entry.label() + ("  (coincidencia parcial)" if entry.partial else ""))
+            item.setToolTip(f"{entry.stable_id} [{entry.kind}]")
+            self.res_list.addItem(item)
         empty = self.res_list.count() == 0
         self.res_list.setVisible(not empty)
         self.res_empty.setVisible(empty)
@@ -1366,6 +1361,17 @@ class AcademicMainWindow(QMainWindow):
                 ("adaptador", f"{p.adapter} v{p.adapter_version}"),
                 ("importado", p.imported_at), ("extracción", p.extraction_status)]
         self.res_detail.set_rows(rows)
+
+    def _open_resource(self) -> None:
+        sid = self._selected_resource_id()
+        if not sid:
+            return
+        try:
+            path = original_file(self.app.records, self.app.blobs, sid)
+        except Exception as e:
+            show_ui_error(self, e, "Abrir")
+            return
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
     def _import_resource(self) -> None:
         paths, _ = QFileDialog.getOpenFileNames(self, "Importar recursos")

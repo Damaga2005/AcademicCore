@@ -122,6 +122,16 @@ class SqliteResourceRecords:
         cx.close()
         return row["stable_id"] if row else None
 
+    def listing(self) -> list[dict]:
+        """One row per resource (current version), in one query."""
+        cx = self.db.connect()
+        rows = cx.execute(
+            "SELECT r.stable_id, r.kind, r.title, r.current_version, v.source, v.original_filename"
+            " FROM resources r JOIN resource_versions v ON v.stable_id=r.stable_id"
+            " AND v.version=r.current_version ORDER BY r.stable_id").fetchall()
+        cx.close()
+        return [dict(r) for r in rows]
+
     def all_ids(self) -> list[str]:
         cx = self.db.connect()
         rows = cx.execute("SELECT stable_id FROM resources ORDER BY stable_id").fetchall()
@@ -161,6 +171,15 @@ class FtsResourceIndexer:
 
     def search(self, query: str, kind: str = "", subject: str = "",
                limit: int = 20) -> list[dict]:
+        expression = _match_expr(query)
+        found = self._run(expression, kind, subject, limit)
+        if not found and " AND " in expression:
+            # nothing has every word: show what has some, and say so
+            found = [{**hit, "partial": True}
+                     for hit in self._run(expression.replace(" AND ", " OR "), kind, subject, limit)]
+        return found
+
+    def _run(self, expression: str, kind: str, subject: str, limit: int) -> list[dict]:
         cx = self.db.connect()
         # FTS5 match query passed as parameter (no string interpolation).
         # F4.1: kind/subject filters run inside SQL and snippet() is computed
@@ -176,7 +195,7 @@ class FtsResourceIndexer:
             # title hits first: weights for (stable_id, kind, title, body)
             " ORDER BY bm25(resources_fts, 0.0, 0.0, 10.0, 1.0), f.stable_id"
             " LIMIT ?",
-            (_match_expr(query), kind, kind, subject, subject, limit)).fetchall()
+            (expression, kind, kind, subject, subject, limit)).fetchall()
         out = [{"stable_id": r["stable_id"], "kind": r["kind"],
                 "title": r["title"], "snippet": r["snippet"]} for r in rows]
         cx.close()

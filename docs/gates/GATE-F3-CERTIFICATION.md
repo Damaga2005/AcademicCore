@@ -218,3 +218,20 @@ Corpus privado de apuntes de un curso (no está en el repositorio): 312 PDF,
   quedan buscables. La calidad en manuscrito es mala y no está medida.
 - Límite: las fórmulas y los símbolos de fuentes matemáticas salen mal
   (p. ej. `/H11005`). Un ZIP con más de 1000 archivos se rechaza.
+
+### Cuarta tanda (2026-12-23, mismo corpus privado, no recertificada)
+
+- Texto de PDF con PDFium (`pypdfium2`, BSD/Apache, opcional; sin él se usa
+  pypdf). En el corpus: caracteres basura de 146.081 (pypdf) a 0 tras el
+  filtrado, y unas 10 veces más rápido que pypdf. Los glifos sin equivalente
+  Unicode se **eliminan**: «0 basura» no significa texto completo.
+- Fuente Symbol traducida; MT Extra (flechas y circunflejos) reconocida por
+  nombre o por proporción de glifos, para no leerlas como letras griegas.
+  Las flechas sueltas se pierden.
+- Las fórmulas salen linealizadas: se pueden buscar sus símbolos, no leerlas
+  como ecuaciones.
+- OCR sobre la página dibujada (también tinta vectorial). Manuscrito: mala
+  calidad; 32 de 34 escaneados dan algún texto, no necesariamente útil.
+- Biblioteca: carpeta y fragmento en cada resultado, coincidencia parcial si
+  ninguna contiene todas las palabras, doble clic abre una copia del original
+  (nunca programas ni scripts).

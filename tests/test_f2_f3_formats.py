@@ -364,3 +364,26 @@ def test_mt_extra_accents_are_not_read_as_greek():
     text = "v\uf072 y \uf072 \uf029 densidad \uf072"
     assert repair(sf.accents(text, [True, True, True, False])) == "v\u20d7 y   densidad ρ"
     assert sf.accents("Dado v\n\uf072\nes tangente", [True]) == "Dado v\nes tangente"
+
+
+def test_library_entries_show_folder_and_snippet(core, tmp_path):
+    from academic_core.application.library_view import entries, folder_of, original_file
+
+    assert folder_of("C:\\uni\\Cálculo\\Teoría\\tema1.pdf") == "Cálculo / Teoría"
+    folder = tmp_path / "Cálculo" / "Teoría"
+    folder.mkdir(parents=True)
+    (folder / "tema1.txt").write_text("teorema de Stokes y flujo")
+    core.ingest.import_file(folder / "tema1.txt")
+    (entry,) = entries(core.records, core.fts, "stokes")
+    assert entry.folder == "Cálculo / Teoría" and "»Stokes«" in entry.snippet and not entry.partial
+    (some,) = entries(core.records, core.fts, "stokes inexistente")
+    assert some.partial
+    assert original_file(core.records, core.blobs, entry.stable_id).read_text() == "teorema de Stokes y flujo"
+
+
+def test_scripts_are_never_handed_to_the_system(core):
+    from academic_core.application.library_view import original_file
+
+    rep = core.ingest.import_bytes(b"print(1)", "a.py")
+    with pytest.raises(ValueError, match="no se abre"):
+        original_file(core.records, core.blobs, rep.stable_id)
