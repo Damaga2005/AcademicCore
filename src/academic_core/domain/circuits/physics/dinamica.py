@@ -730,9 +730,14 @@ def masa_variable_general(entrada: dict[str, Any], traza: Trace) -> dict[str, An
         base = (tiempos[i + 1] - tiempos[i]) / 20
         dm_dt = abs(masas[i + 1] - masas[i]) / (tiempos[i + 1] - tiempos[i])
         t_act = tiempos[i]
+        pasos = 0
         while tiempos[i + 1] - t_act > 1e-12 * abs(base):
             # el paso se acorta para que la masa no cambie más de un 1 % por paso
             paso = min(base, tiempos[i + 1] - t_act, 0.01 * _interp(t_act, masas) / dm_dt if dm_dt else base)
+            pasos += 1
+            if pasos > 100_000 or t_act + paso == t_act:
+                raise error("DOMAIN", "con estos tiempos y masas la integración no avanza "
+                                      "(cambio de masa o intervalo desmesurado)")
             k1 = _rhs(t_act, i)
             k2 = _rhs(t_act + paso / 2.0, i)
             k3 = _rhs(t_act + paso / 2.0, i)

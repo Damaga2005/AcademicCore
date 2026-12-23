@@ -235,6 +235,8 @@ def rotor_rigido_energetico(entrada: dict[str, Any], traza: Trace) -> dict[str, 
             or int(l_crudo) != l_crudo or int(l_crudo) < 0:
         raise error("BAD_INPUT", f"«l» debe ser un entero ≥ 0, llegó {l_crudo!r}")
     l_cu = int(l_crudo)
+    if l_cu > 100_000:
+        raise error("DOMAIN", f"«l» demasiado grande para enumerar los estados (máximo 100000), llegó {l_cu}")
     if inercia <= 0:
         raise error("BAD_INPUT", "momento_inercia_kg_m2 debe ser > 0")
     hbar = _cte("hbar")
@@ -1131,6 +1133,8 @@ def degeneracion_sistema_cuantico(entrada: dict[str, Any], traza: Trace) -> dict
         if isinstance(crudo, bool) or not isinstance(crudo, (int, float)) \
                 or int(crudo) != crudo or int(crudo) < minimo:
             raise error("BAD_INPUT", f"'{clave}' debe ser un entero >= {minimo}, llego {crudo!r}")
+        if int(crudo) > 2000:
+            raise error("DOMAIN", f"'{clave}' demasiado grande para enumerar los estados (máximo 2000)")
         return int(crudo)
 
     params: dict[str, float] = {}

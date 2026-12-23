@@ -125,7 +125,32 @@ _PARES_ROZAMIENTO = (("coeficiente_rozamiento_estatico", "coeficiente_rozamiento
                      ("mu_e", "mu_c"), ("mu_e", "mu_k"))
 
 
+#: claves en las que el infinito significa algo: superficie plana u objeto en el infinito
+_ADMITEN_INFINITO = _claves("radios_m radio_curvatura_m radio_curvatura_R_m distancia_objeto_m s_objeto_m s "
+                            "R1_m R2_m")
+
+
+def _revisar_finitos(clave: str, valor: Any) -> None:
+    """``nan`` se rechaza siempre; el infinito, salvo en las claves en que tiene sentido. A cualquier profundidad."""
+    pila = [valor]
+    while pila:
+        v = pila.pop()
+        if isinstance(v, str):
+            if v.strip().lstrip("+-").lower() not in ("nan", "inf", "infinity"):
+                continue
+            v = float(v)
+        if isinstance(v, float) and (v != v or (v in (float("inf"), float("-inf"))
+                                                and clave not in _ADMITEN_INFINITO)):
+            raise error("BAD_INPUT", f"«{clave}» debe ser finito (se recibió {v}).")
+        if isinstance(v, (list, tuple)):
+            pila.extend(v)
+        elif isinstance(v, dict):
+            pila.extend(v.values())
+
+
 def rechazar_no_fisicos(entrada: dict[str, Any], operacion: str) -> None:
+    for clave, valor in entrada.items():
+        _revisar_finitos(clave, valor)
     for clave, valor in entrada.items():
         if no_admite_signo(clave, operacion):
             for x in _numeros(valor):

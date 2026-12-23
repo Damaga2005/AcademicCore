@@ -292,7 +292,7 @@ def calculadora_vibracions_ones_harmonica_optica(entrada: dict[str, Any], traza:
         # Espejo cóncavo: centro a la izquierda R < 0, foco f = R/2 < 0
         # Espejo convexo: centro a la derecha R > 0, foco f = R/2 > 0
         s = num(entrada, "s_objeto_m", "s")
-        y_obj = _opcional(entrada, "y_objeto_m", "y")  # solo para la altura de la imagen
+        y_obj = _opcional(entrada, "y_objeto_m", "altura_objeto_y_m", "y")  # solo para la altura de la imagen
 
         if _hay(entrada, "radio_curvatura_R_m"):
             R = num(entrada, "radio_curvatura_R_m")
@@ -369,7 +369,7 @@ def calculadora_vibracions_ones_harmonica_optica(entrada: dict[str, Any], traza:
         # Convenio DIN/ISO: s < 0 objeto a la izquierda, s' > 0 imagen real a la derecha, s' < 0 imagen virtual
         # 1/s' - 1/s = 1/f'
         s = num(entrada, "s_objeto_m", "s")
-        y_obj = _opcional(entrada, "y_objeto_m", "y")  # solo para la altura de la imagen
+        y_obj = _opcional(entrada, "y_objeto_m", "altura_objeto_y_m", "y")  # solo para la altura de la imagen
 
         if _hay(entrada, "potencia_dioptrias_D", "P_dioptrias"):
             P_dioptrias = num(entrada, "potencia_dioptrias_D", "P_dioptrias")

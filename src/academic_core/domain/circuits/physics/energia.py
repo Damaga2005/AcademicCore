@@ -405,7 +405,7 @@ def pendulo_vertical_huygens(entrada: dict[str, Any], traza: Trace) -> dict[str,
     m = num(entrada, "m")
     R = num(entrada, "R")  # longitud de cuerda / radio
     g = num(entrada, "g")
-    modo = req(entrada, "modo").lower()
+    modo = str(req(entrada, "modo")).lower()
 
     if m <= 0 or R <= 0 or g <= 0:
         raise error("BAD_INPUT", "m, R y g deben ser estrictamente positivos")

@@ -189,8 +189,15 @@ def calculadora_lents_primes_i_dioptres(entrada: dict[str, Any], traza: Trace) -
             why="Aproximación paraxial de Gauss y fórmula del fabricante de lentes delgadas.",
         )
 
+        altura = {}
+        if entrada.get("altura_objeto_y_m") is not None:
+            y_obj = num(entrada, "altura_objeto_y_m")
+            altura = {"altura_objeto_y_m": y_obj,
+                      "altura_imagen_y_prime_m": aumento_lateral_m * y_obj if y_obj else 0.0}
+
         return {
             "valores": {
+                **altura,
                 "distancia_focal_f_m": f_prima,
                 "potencia_dioptrias_D": potencia_dioptrias,
                 "posicion_objeto_s_m": s,
@@ -206,6 +213,7 @@ def calculadora_lents_primes_i_dioptres(entrada: dict[str, Any], traza: Trace) -
                 "potencia_dioptrias_D": "D",
                 "posicion_objeto_s_m": "m",
                 "posicion_imagen_s_prima_m": "m",
+                **{k: "m" for k in altura},
             },
             "sello": sello,
             "hipotesis": (("aproximacion_paraxial_lente_delgada", "cumplida"),),
