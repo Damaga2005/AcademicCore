@@ -1061,6 +1061,13 @@ SIMBOLOS_PHY: dict[str, tuple[str, str]] = {
     "unidades.partir_clave": ("src/academic_core/domain/circuits/physics/unidades.py", "PHY-CORE-002"),
     "unidades.unidad_base_de_dimension": ("src/academic_core/domain/circuits/physics/unidades.py", "PHY-CORE-002"),
     "unidades.unidad_esperada_de_clave": ("src/academic_core/domain/circuits/physics/unidades.py", "PHY-CORE-002"),
+    "ajuste_leyes.Ajustada": ("src/academic_core/domain/circuits/physics/ajuste_leyes.py", "PHY-CORE-002"),
+    "ajuste_leyes.Ley": ("src/academic_core/domain/circuits/physics/ajuste_leyes.py", "PHY-CORE-002"),
+    "ajuste_leyes.ajustar": ("src/academic_core/domain/circuits/physics/ajuste_leyes.py", "PHY-CORE-002"),
+    "ajuste_leyes.derivado": ("src/academic_core/domain/circuits/physics/ajuste_leyes.py", "PHY-CORE-002"),
+    "ajuste_leyes.probabilidad": ("src/academic_core/domain/circuits/physics/ajuste_leyes.py", "PHY-CORE-002"),
+    "ajuste_leyes.rachas": ("src/academic_core/domain/circuits/physics/ajuste_leyes.py", "PHY-CORE-002"),
+    "ajuste_leyes.valor": ("src/academic_core/domain/circuits/physics/ajuste_leyes.py", "PHY-CORE-002"),
     "variantes.casos": ("src/academic_core/domain/circuits/physics/variantes.py", "PHY-CORE-003"),
     "variantes.datos": ("src/academic_core/domain/circuits/physics/variantes.py", "PHY-CORE-003"),
 }

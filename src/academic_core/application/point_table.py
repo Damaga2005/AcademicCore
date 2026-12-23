@@ -5,10 +5,12 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from academic_core.errors import ValidationError
 
 MAX_ROWS = 20_000
+MAX_FILE = 2_000_000
 _NUMBER = re.compile(r"[+\-−]?(\d+([.,]\d*)?|[.,]\d+)(e[+\-−]?\d+)?", re.I)
 
 
@@ -31,6 +33,20 @@ class Table:
 
     def points(self, x: int, y: int) -> list[tuple[float, float]]:
         return [(r[x], r[y]) for r in self.rows if r[x] is not None and r[y] is not None]
+
+
+def read_file(path: str) -> str:
+    """El texto de un CSV o parecido, venga en UTF-8, UTF-16 o Latin-1."""
+    p = Path(path)
+    try:
+        if p.stat().st_size > MAX_FILE:
+            raise ValidationError("El archivo es demasiado grande. El máximo son 2 MB.")
+        raw = p.read_bytes()
+        return raw.decode("utf-8-sig") if b"\0" not in raw else raw.decode("utf-16")
+    except UnicodeDecodeError:
+        return raw.decode("latin-1")
+    except OSError as exc:
+        raise ValidationError("No se ha podido abrir ese archivo.") from exc
 
 
 def number(text: str) -> float | None:
@@ -98,4 +114,4 @@ def parse(text: str) -> Table:
     return Table(columns, [tuple(r + [None] * (wide - len(r))) for r in rows], steps, skipped)
 
 
-__all__ = ["Column", "Table", "number", "parse", "MAX_ROWS"]
+__all__ = ["Column", "Table", "number", "parse", "read_file", "MAX_FILE", "MAX_ROWS"]

@@ -24,7 +24,6 @@ EXAMPLE = "t (ms), V (V)\n0, 5.00\n0.5, 3.03\n1, 1.84\n1.5, 1.12\n2, 0.68\n3, 0.
 SOURCES = (("table", "Puntos o tabla"), ("photo", "Foto o captura"), ("draw", "Dibujar"))
 _CORNERS = ("x₁", "x₂", "y₁", "y₂")
 _STEPS = ("el valor de x₁, sobre el eje horizontal", "el valor de x₂, más a la derecha", "el valor de y₁, sobre el eje vertical", "el valor de y₂, más arriba")
-_MAX_FILE = 2_000_000
 _SIDE = 1600
 _UNDO = 30
 
@@ -166,16 +165,10 @@ class MathGraphBridge(_Saved):
 
     @Slot(str)
     def openTable(self, path: str) -> None:  # noqa: N802
-        p = Path(QUrl(path).toLocalFile() if path.startswith("file:") else path)
         try:
-            if p.stat().st_size > _MAX_FILE:
-                raise ValidationError("El archivo es demasiado grande. El máximo son 2 MB.")
-            raw = p.read_bytes()
-            text = raw.decode("utf-8-sig") if b"\0" not in raw else raw.decode("utf-16")
-        except UnicodeDecodeError:
-            text = raw.decode("latin-1")
-        except (OSError, ValidationError) as exc:
-            self._message = str(exc).split(": ", 1)[-1] if isinstance(exc, ValidationError) else "No se ha podido abrir ese archivo."
+            text = T.read_file(QUrl(path).toLocalFile() if path.startswith("file:") else path)
+        except ValidationError as exc:
+            self._message = str(exc).split(": ", 1)[-1]
             self.changed.emit()
             return
         self.write(text)

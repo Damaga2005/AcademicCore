@@ -1,11 +1,17 @@
 # Changelog
 
+## 2026-12-23 — «Datos medidos» en QML (UI-9), en la rama `ui/qml-base`
+
+- De una tabla del laboratorio a la ley que sigue y a la magnitud buscada con su error: errores en x y en y, ejes transformados, 16 leyes, χ², residuos, comparación con el valor aceptado e informe. `domain/circuits/physics/ajuste_leyes.py`, `application/physics_data.py`, `ui/qml_physics_data.py`, `ui/qml/PhysData.qml`.
+- Contrastado con los valores certificados de seis conjuntos de NIST StRD (`tests/nist_strd`), que cubren cinco de las 16 leyes; el resto, con datos simulados.
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Límites en `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «Laboratorio de Física».
+
 ## 2026-12-23 — Física en QML (UI-9, parcial), en la rama `ui/qml-base`
 
 - 332 operaciones en 21 temas: contar el problema o elegirlo, un campo por dato con su unidad, resultado con su comprobación, desarrollo, magnitudes, hipótesis, gráfica e informe. `application/physics_{catalog,titles,terms,detect,desk}.py`, `ui/qml_physics.py`, `ui/qml/{Physics,Phys*}.qml`.
 - «Jugar con los datos»: mover uno y ver la curva, hallar el que da un resultado y propagar los errores de medida. `ui/qml_physics_play.py`.
 - Arreglado en el motor, y **cambia también en la app de widgets**: «5 cm²» se leía como 0,05 m² (y fallaban g/cm³, mPa, días…), una diferencia de «20 °C» valía 293 K, y varios datos de elegir aceptaban un valor inventado y resolvían otro caso. Las mezclas admiten masa y calor específico.
-- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Lo que falta (dibujos, «Datos medidos», ejercicios, más pasos): `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «Laboratorio de Física».
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Lo que falta (dibujos, ejercicios, más pasos): `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «Laboratorio de Física».
 
 ## 2026-12-23 — «Desde una gráfica» en QML (UI-8), en la rama `ui/qml-base`
 
