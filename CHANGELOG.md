@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-23 — Ejercicios de Física en QML (UI-9), en la rama `ui/qml-base`
+
+- 136 enunciados en 17 temas y tres dificultades, con datos distintos cada vez. Los resuelve y corrige el motor: admite la respuesta en otra unidad, dice qué ha podido fallar (signo, unidad sin pasar, seno por coseno, potencia de diez…) y enseña la solución con fórmulas. `application/physics_drill{,_forms}.py`, `ui/qml_drill.py`, `ui/qml/DrillSheet.qml` (compartidos con Matemáticas).
+- Los fallos entran en el cuaderno de errores y los temas salen en «Practicar».
+- Arreglado en la calculadora: unas 40 unidades o nombres mal puestos (la amplitud de una cuerda salía en «A/m», los elementos de una matriz ABCD en «m²» y «F»…), y las casillas «en kelvin» y «en km/h» cambiaban la cuenta sin cambiar la unidad que se veía.
+- Arreglado en el motor, y **cambia también en la app de widgets**: en la rendija simple, el primer mínimo usaba θ = λ/a en vez de sen θ = λ/a; con una rendija más estrecha que la onda ahora avisa de que no hay mínimo.
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Los enunciados son propios, no de exámenes oficiales; cada uno se contrasta con su fórmula escrita aparte.
+
 ## 2026-12-23 — Desarrollo con fórmulas en Física (UI-9, FI-2), en la rama `ui/qml-base`
 
 - 149 operaciones más enseñan la ley, la misma con los números y el resultado: 250 de 332. Una línea que no coincide con el motor no se enseña. `domain/circuits/physics/desarrollo*.py`.

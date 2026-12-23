@@ -25,7 +25,8 @@ STATES = {N.OPEN: ("Abierto", "bad"), N.REVIEW: ("Repasando", "warn"), N.DONE: (
 FILTERS = (("due", "Para hoy"), ("all", "Todos"), (N.OPEN, "Abiertos"), (N.REVIEW, "Repasando"), (N.DONE, "Superados"))
 OPEN_AT = {EN.PRACTICE: ("practice/exercises", "Abrir el ejercicio"), EN.LIBRARY: ("learn/library", "Abrir el examen"), EN.CIRCUITS: ("engineering/circuits", "Abrir Circuitos"),
            EN.DIGITAL: ("engineering/digital-logic", "Abrir Lógica digital"), EN.AERO: ("engineering/aerospace", "Abrir Aeroespacial"),
-           EN.SOLVER: ("engineering/circuits", "Abrir en Resolver"), EN.MATH: ("learn/math", "Abrir en la calculadora")}
+           EN.SOLVER: ("engineering/circuits", "Abrir en Resolver"), EN.MATH: ("learn/math", "Abrir en la calculadora"),
+           EN.PHYSICS: ("learn/physics", "Abrir en la calculadora")}
 SHORT_OPTIONS = 48  # letras en total: hasta ahí las opciones caben en una fila
 
 
@@ -268,6 +269,8 @@ class ErrorsBridge(DataBridge):
             route = f"exercise:{m.key}"
         elif m.origin == EN.SOLVER:
             route = f"do:engineering/circuits|netlist|{m.source['ask']}|{m.source['netlist']}"
+        elif m.origin == EN.PHYSICS:
+            route = f"do:learn/physics|{json.dumps([m.source[k] for k in ('op', 'caso', 'entrada')], ensure_ascii=False)}"
         elif m.origin == EN.MATH:
             if m.source["origen"]:
                 route = f"do:learn/math|{json.dumps(m.source['origen'], ensure_ascii=False)}"

@@ -19,7 +19,7 @@ from test_qml_subjects import _click, _overflowing, _page, core, screen  # noqa:
 from academic_core.application import math_drill as X  # noqa: E402
 from academic_core.ui import qml_nav, state_store  # noqa: E402
 from academic_core.ui.qml_math import MathBridge  # noqa: E402
-from academic_core.ui.qml_math_drill import MathDrillBridge  # noqa: E402
+from academic_core.ui.qml_drill import MathDrillBridge  # noqa: E402
 
 
 def _bridge(topic="limites", level="media"):

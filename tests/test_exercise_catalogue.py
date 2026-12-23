@@ -289,3 +289,19 @@ def test_maths_exercises(core):  # noqa: F811
     assert [m.concept for m in core.error_notebook.all()] == ["Derivadas"]
     right = D.answer(D.unpack(e.source))[0]["text"]
     assert c.check(e, {"answer": right}).ok and c.find(keys[0], [SID]).standing.result == P.OK
+
+
+def test_physics_exercises(core):  # noqa: F811
+    from academic_core.application import physics_drill as D
+    c = core.catalogue
+    makers = c.generators({"physics"})
+    assert {g.lab for g in makers} == {"physics"} and len(makers) == len(D.TOPICS)
+    maker = next(g for g in makers if g.id == "cinematica")
+    keys = [c.generate(SID, maker, 2) for _ in range(5)]
+    e = c.find(keys[0], [SID])
+    s = c.sheet(e)
+    assert len(set(keys)) == 5 and e.concept == "Cinemática" and s.hints and len(s.solution) > 1
+    assert not c.check(e, {"answer": "deprisa"}).answered
+    assert c.check(e, {"answer": "123456"}).ok is False and c.find(keys[0], [SID]).standing.result == P.FAILED
+    assert [m.concept for m in core.error_notebook.all()] == ["Cinemática"]
+    assert c.check(e, {"answer": D.said(D.unpack(e.source)).split(" = ")[1]}).ok and c.find(keys[0], [SID]).standing.result == P.OK

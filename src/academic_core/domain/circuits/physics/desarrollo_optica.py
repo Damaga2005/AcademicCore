@@ -94,7 +94,7 @@ LEYES: list[Ley] = [
         ("Separación entre líneas", "d", r"\frac{10^{-3}}{«N»}"), ("Ecuación de la red", "", r"d\,\sin\theta\;=\;m\,\lambda"), ("", "t", r"\arcsin\left(\frac{«m»·«l»}{«d»}\right)"),
         ("Poder de resolución", "R", "«m»·«L»"), ("", "D", r"\frac{«l»}{«R»}")], {"tipo": "red_difraccion"}),
     Ley(_X, {"l": r"\lambda|longitud_onda_m|m", "a": "a|ancho_rendija_a_m|m", "D": "D|distancia_pantalla_D_m|m", "t": r"\theta_{1}|angulo_primer_minimo_rad|rad", "w": r"2\theta_{1}|ancho_angular_central_rad|rad", "W": r"\Delta y|ancho_lineal_central_m|m"}, [
-        ("Primer mínimo", "", r"a\,\sin\theta_{1}\;=\;\lambda,\quad \sin\theta_{1}\;\approx\;\theta_{1}"), ("", "t", r"\frac{«l»}{«a»}"), ("Ancho del máximo central", "w", "2·«t»"), ("", "W", r"2·«D»·\tan «t»")], {"tipo": "rendija_simple"}),
+        ("Primer mínimo", "", r"a\,\sin\theta_{1}\;=\;\lambda"), ("", "t", r"\arcsin\left(\frac{«l»}{«a»}\right)"), ("Ancho del máximo central", "w", "2·«t»"), ("", "W", r"2·«D»·\tan «t»")], {"tipo": "rendija_simple"}),
     Ley(_X, {"l": r"\lambda|longitud_onda_m|m", "D": "D|diametro_apertura_D_m|m", "t": r"\theta_{R}|angulo_resolucion_rayleigh_rad|rad", "s": r"\theta_{R}|angulo_resolucion_rayleigh_arcsec|''"}, [
         ("Criterio de Rayleigh", "t", r"\frac{1.22·«l»}{«D»}"), ("", "s", r"«t»·\frac{180·3600}{\pi}")], {"tipo": "abertura_circular"}),
     Ley("calculadora_polaritzacio_malus_brewster", {"n": "n_{1}|n1|", "m": "n_{2}|n2|", "b": r"\theta_{B}|angulo_brewster_deg|°", "t": r"\theta_{2}|angulo_transmitido_deg|°"}, [

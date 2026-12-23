@@ -16,7 +16,7 @@ from academic_core.application.math_text import pretty
 from academic_core.application.physics_catalog import TITLES
 from academic_core.application.physics_charts import chart
 from academic_core.application.physics_sketches import sketch
-from academic_core.application.physics_terms import OUT, WORDS, Term, symbol, term, unit_text
+from academic_core.application.physics_terms import OUT, SURE, WORDS, Term, symbol, term, unit_text, warm
 from academic_core.domain.circuits.physics.calculadoras import calcular
 from academic_core.domain.circuits.physics.desarrollo import desarrollo
 from academic_core.domain.circuits.physics.unidades import convertir, convertir_salto
@@ -94,8 +94,8 @@ def _key(path: str) -> str:
     return next(p for p in reversed(path.split(".")) if not p.isdigit())
 
 
-def _term(op: str, path: str) -> Term:
-    return term(_key(path), op)
+def _term(op: str, path: str, entry: dict | None = None) -> Term:
+    return warm(term(_key(path), op), entry or {})
 
 
 def _kind(value: object) -> str:
@@ -134,7 +134,7 @@ def fields(op: str, entry: dict, case: str = "") -> list[dict]:
 
     def walk(path: str, value: object, group: str) -> None:
         key, kind = _key(path), _kind(value)
-        t = _term(op, path)
+        t = _term(op, path, entry)
         row = {"path": path, "label": t.name, "symbol": t.symbol, "unit": t.unit, "kind": kind, "group": group, "value": "", "options": [], "on": False}
         if path == selector or kind == "text" and key in _HIDDEN and (op, path) not in OPCIONES and "." not in path:
             return
@@ -168,7 +168,7 @@ def read(op: str, entry: dict, texts: dict[str, str]) -> dict:
             old = at(out, path)
         except (KeyError, IndexError, TypeError):
             continue
-        t, key = _term(op, path), _key(path)
+        t, key = _term(op, path, out), _key(path)
         name, kind = f"«{t.name}»", _kind(old)
         if (op, path) in OPCIONES:
             new: object = next((v for v, _n in OPCIONES[op, path] if str(v) == text), old)
@@ -275,7 +275,8 @@ def _line(text: str) -> str:
     t = re.sub(r"(\d)\.(\d+)\s*[eE]([-+]?\d+)", lambda m: f"{m[1]}.{m[2]}·10{str(int(m[3])).translate(str.maketrans('0123456789-', '⁰¹²³⁴⁵⁶⁷⁸⁹⁻'))}", t)
     t = re.sub(r"(?<=\d)[eE]([-+]\d+)", lambda m: "·10" + str(int(m[1])).translate(str.maketrans("0123456789-", "⁰¹²³⁴⁵⁶⁷⁸⁹⁻")), t)
     t = re.sub(r"(?<=\d), (?=[\w(])", "; ", t)
-    t = re.sub(r"(?<=\d)\.(?=\d)", ",", t)
+    t = re.sub(r"(?<!Ec. )(?<!Ec. \d)(?<!Ec. \d\d)(?<!Ecs. \d\d)(?<=\d)\.(?=\d)", ",", t)      # «Ec. 26.12» es un número de ecuación
+    t = re.sub(r"\b([aF])_([cntr])\b", lambda m: m[1] + {"c": "", "t": "ₜ", "n": "ₙ", "r": "ᵣ"}[m[2]], t)
     t = re.sub(r"(\d),0(?!\d)", r"\1", t)
     t = re.sub(r"\bTrue\b", "sí", re.sub(r"\bFalse\b", "no", re.sub(r"(?<=[à-ÿ])(n|l)?_(?=[a-zà-ÿ]{3})", lambda m: (m[1] or "") + " ", t)))
     t = re.sub(r"(?<![\w·])([A-Za-z]+)_(\w+)", lambda m: symbol(m[1]) + _SUBS.get(m[2], " " + WORDS.get(m[2], m[2]).replace("_", " ")), t)
@@ -336,6 +337,8 @@ def _numbers(entry: object) -> list[float]:
 
 def _named(op: str, path: str, unit: str) -> Term:
     parts = path.split(".")
+    if known := SURE.get(f"{op}.{path}") or SURE.get(path) or SURE.get(parts[-1]):
+        return Term(known[0], "", known[1])
     t = Term(OUT[parts[-1]][0], "", unit_text(unit) or OUT[parts[-1]][1]) if parts[-1] in OUT else term(parts[-1], op, unit)
     if len(parts) > 1 and parts[-2].isdigit():
         return replace(t, name=f"{t.name} ({int(parts[-2]) + 1})")
@@ -516,7 +519,7 @@ def seek(op: str, entry: dict, path: str, result: str, target: float, points: in
         xs = [float(n) for n in range(1, 201)]
         hits = [x for x in xs if abs(_outputs(op, with_value(entry, path, int(x))).get(result, math.inf) - target) <= 1e-9 * max(1.0, abs(target))]
         return Goal(tuple(hits[:4]), 1, 200)
-    unit = _term(op, path).unit
+    unit = _term(op, path, entry).unit
     if unit == "°":
         xs = [-90 + 270 * i / (points - 1) for i in range(points)] if now < 0 else [180 * i / (points - 1) for i in range(points)]
     elif now == 0 or unit == "°C":

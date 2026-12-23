@@ -27,17 +27,22 @@ from academic_core.domain import error_notebook as N
 from academic_core.domain.circuits.circuits.lectura_respuesta import magnitud
 from academic_core.domain.circuits.exercises import conceptos as circuit_concepts
 from academic_core.domain.circuits.exercises.respuesta import RespuestaIlegible, lee
+from academic_core.application.math_text import pretty
 from academic_core.domain.circuits.units import UnitError, parse_unit
 from academic_core.domain.correction import correct_answer
 from academic_core.domain.digital import conceptos as digital_concepts
 from academic_core.domain.entities import DomainError
 from academic_core.errors import AcademicCoreError, ConfigurationError
 
-PRACTICE, LIBRARY, CIRCUITS, DIGITAL, AERO, SOLVER, MATH = "practice", "library", "circuits", "digital", "aero", "solver", "math"
+PRACTICE, LIBRARY, CIRCUITS, DIGITAL, AERO, SOLVER, MATH, PHYSICS = "practice", "library", "circuits", "digital", "aero", "solver", "math", "physics"
 ORIGINS = {PRACTICE: "Examen de prueba", LIBRARY: "Examen de la Biblioteca", CIRCUITS: "Ejercicio de circuitos", DIGITAL: "Ejercicio digital",
-           AERO: "Ejercicio aeroespacial", SOLVER: "Circuito de Resolver", MATH: "Ejercicio de Matemáticas"}
+           AERO: "Ejercicio aeroespacial", SOLVER: "Circuito de Resolver", MATH: "Ejercicio de Matemáticas",
+           PHYSICS: "Ejercicio de Física"}
 LAB_SUBJECTS = {CIRCUITS: ("subject:circuits", "Circuitos"), DIGITAL: ("subject:digital", "Diseño digital"),
-                AERO: ("subject:aerospace", "Aeroespacial"), SOLVER: ("subject:circuits", "Circuitos"), MATH: ("subject:math", "Matemáticas")}
+                AERO: ("subject:aerospace", "Aeroespacial"), SOLVER: ("subject:circuits", "Circuitos"), MATH: ("subject:math", "Matemáticas"),
+                PHYSICS: ("subject:physics", "Física")}
+#: laboratorios cuyos ejercicios los pone y los corrige un módulo con las mismas funciones
+DRILLS = (MATH, PHYSICS)
 BANK, ENGINE, GIVEN_KEY = "clave del banco", "motor de la app", "clave del ejercicio"
 OFFICIAL, MATE = "solución oficial", "solución de un compañero"
 NO_CONCEPT = "Sin concepto"
@@ -60,6 +65,21 @@ CIRCUIT_TYPES = {
     "db-20-por-10": "10·log o 20·log", "fase-radianes": "Grados o radianes",
 }
 CONSTRAINT = "No cumple lo pedido"
+
+
+def drill_of(lab: str):
+    """Quien pone y corrige los ejercicios de ese laboratorio. Se carga al usarlo: trae el motor entero."""
+    if lab == PHYSICS:
+        from academic_core.application import physics_drill
+        return physics_drill
+    from academic_core.application import math_drill
+    return math_drill
+
+
+def drill_text(d) -> str:
+    """El enunciado en texto."""
+    return pretty(d.made.enunciado) if hasattr(d, "made") else d.ask
+
 
 
 @dataclass(frozen=True)
@@ -155,7 +175,7 @@ class ErrorNotebookService:
     def all(self) -> list[Mistake]:
         """El fallo más reciente antes."""
         self._again, self._rule = self.repo.tries(), self.rule
-        found = [*self._practice(), *self._library(), *self._circuits(), *self._digital(), *self._aero(), *self._solver(), *self._math()]
+        found = [*self._practice(), *self._library(), *self._circuits(), *self._digital(), *self._aero(), *self._solver(), *self._drills(MATH), *self._drills(PHYSICS)]
         return sorted(found, key=lambda m: -m.day.toordinal())
 
     def without_answer(self) -> int:
@@ -295,8 +315,8 @@ class ErrorNotebookService:
             from academic_core.application.circuit_desk import answer
             steps = answer(m.source["netlist"], m.source["ask"]).steps
             return [comma("\n".join([s["rule"], *map(str, s["lines"])])) for s in steps if s["rule"] or s["lines"]]
-        if m.origin == MATH:
-            from academic_core.application import math_drill as X
+        if m.origin in DRILLS:
+            X = drill_of(m.origin)
             return [comma(t) for t in X.told(X.unpack(m.source))]
         if m.origin != CIRCUITS:
             return []
@@ -402,34 +422,39 @@ class ErrorNotebookService:
     # Matemáticas › Ejercicios, y los que se generan en Practicar
     def note_math(self, drill, given: str, ok: bool, why: str) -> None:
         """Apunta lo contestado. Solo entra en el cuaderno si alguna vez falló."""
-        from academic_core.application import math_drill as X
-        kept = X.pack(drill)
-        self.repo.record(MATH, "", X.digest(kept), hashlib.sha256(given.encode()).hexdigest(), kept, given, {"ok": ok, "why": why}, True)
+        self._note(MATH, drill, given, ok, why)
 
-    def _math(self) -> list[Mistake]:
-        from academic_core.application import math_drill as X
-        from academic_core.application.math_text import pretty
+    def note_physics(self, drill, given: str, ok: bool, why: str) -> None:
+        self._note(PHYSICS, drill, given, ok, why)
+
+    def _note(self, lab: str, drill, given: str, ok: bool, why: str) -> None:
+        X = drill_of(lab)
+        kept = X.pack(drill)
+        self.repo.record(lab, "", X.digest(kept), hashlib.sha256(given.encode()).hexdigest(), kept, given, {"ok": ok, "why": why}, True)
+
+    def _drills(self, lab: str) -> list[Mistake]:
+        X = drill_of(lab)
         groups: dict[str, list[dict]] = {}
-        for row in self.repo.answers(MATH):
+        for row in self.repo.answers(lab):
             groups.setdefault(row["exercise"], []).append(row)
         out = []
         for exercise, rows in groups.items():
             wrong = [r for r in rows if not r["result"]["ok"]]
             if not wrong:
                 continue
-            row, key = wrong[-1], f"{MATH}|{exercise}"
+            row, key = wrong[-1], f"{lab}|{exercise}"
             d, why = X.unpack(row["source"]), row["result"]["why"]
             out.append(Mistake(
-                key, MATH, f"{dict(X.TOPICS)[d.topic]}, dificultad {dict(X.LEVELS)[d.level].lower()}", *LAB_SUBJECTS[MATH], dict(X.TOPICS)[d.topic],
-                pretty(d.made.enunciado), comma(pretty(row["answer"])), comma(X.said(d)), ENGINE,
-                "symbolic_mismatch" if d.made.tipo == "expresion" else "value_mismatch", N.SIGN if why == X.SIGN else N.UNCLASSIFIED, why, _day(row["at"]),
+                key, lab, f"{dict(X.TOPICS)[d.topic]}, dificultad {dict(X.LEVELS)[d.level].lower()}", *LAB_SUBJECTS[lab], dict(X.TOPICS)[d.topic],
+                drill_text(d), comma(pretty(row["answer"])), comma(X.said(d)), ENGINE,
+                "symbolic_mismatch" if lab == MATH and d.made.tipo == "expresion" else "value_mismatch", N.SIGN if why == X.SIGN else N.UNCLASSIFIED, why, _day(row["at"]),
                 self._review(key, ((r["at"], bool(r["result"]["ok"])) for r in rows)),
                 Redo("fields", (Field("answer", "Respuesta", d.write),)), exercise=exercise, source=row["source"]))
         return out
 
     @staticmethod
-    def _check_math(m: Mistake, answer: dict) -> tuple[bool | None, str]:
-        from academic_core.application import math_drill as X
+    def _check_drill(m: Mistake, answer: dict) -> tuple[bool | None, str]:
+        X = drill_of(m.origin)
         try:
             r = X.check(X.unpack(m.source), str(answer.get("answer", "")))
         except AcademicCoreError as exc:
@@ -443,7 +468,7 @@ class ErrorNotebookService:
         ``{"selected": [n…]}``."""
         try:
             ok, why = {PRACTICE: self._check_practice, LIBRARY: self._check_practice, CIRCUITS: self._check_circuit, DIGITAL: self._check_digital,
-                       AERO: self._check_aero, SOLVER: self._check_solver, MATH: self._check_math}[m.origin](m, answer)
+                       AERO: self._check_aero, SOLVER: self._check_solver, MATH: self._check_drill, PHYSICS: self._check_drill}[m.origin](m, answer)
         except (AcademicCoreError, DomainError, UnitError) as exc:
             return Checked(None, f"No se ha podido corregir: {exc}")
         if ok is not None:

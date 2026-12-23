@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: MIT
-// Ejercicios de Matemáticas: el motor los pone y los corrige; las pistas y la solución, cuando se piden.
+// Ejercicios de un laboratorio (Matemáticas, Física): el motor los pone y los corrige; las pistas y la solución, cuando se piden.
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 RowLayout {
     id: root
-    readonly property var v: mathex.view
+    required property var ex                                // el puente: ``mathex`` o ``physex``
+    readonly property var v: ex.view
     readonly property bool wide: width >= 760
     spacing: 20
-    Component.onCompleted: mathex.start()
-    Component.onDestruction: mathex.leave()
+    Component.onCompleted: root.ex.start()
+    Component.onDestruction: root.ex.leave()
     component Line: AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13 }
     Column {
         visible: root.wide
@@ -29,7 +30,7 @@ RowLayout {
                 text: modelData.text
                 Accessible.checked: on
                 Accessible.description: modelData.note
-                onClicked: mathex.pickTopic(modelData.id)
+                onClicked: root.ex.pickTopic(modelData.id)
                 Keys.onReturnPressed: clicked()
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                 contentItem: RowLayout {
@@ -45,7 +46,7 @@ RowLayout {
         Layout.fillWidth: true
         Layout.alignment: Qt.AlignTop
         spacing: 14
-        AcComboBox { visible: !root.wide; objectName: "drillPick"; width: Math.min(parent.width, 320); model: root.v.topics.map(t => t.text); currentIndex: root.v.topics.findIndex(t => t.id === root.v.topic); onActivated: index => mathex.pickTopic(root.v.topics[index].id); Accessible.name: "Tema" }
+        AcComboBox { visible: !root.wide; objectName: "drillPick"; width: Math.min(parent.width, 320); model: root.v.topics.map(t => t.text); currentIndex: root.v.topics.findIndex(t => t.id === root.v.topic); onActivated: index => root.ex.pickTopic(root.v.topics[index].id); Accessible.name: "Tema" }
         AcCard {
             id: sheet
             width: page.width
@@ -53,7 +54,7 @@ RowLayout {
             Flow {
                 width: sheet.inside
                 spacing: 12
-                PickStrip { width: Math.min(sheet.inside, bar.implicitWidth); bar.small: true; bar.objectName: "drillLevel"; rows: root.v.levels; now: root.v.level; onChosen: id => mathex.pickLevel(id) }
+                PickStrip { width: Math.min(sheet.inside, bar.implicitWidth); bar.small: true; bar.objectName: "drillLevel"; rows: root.v.levels; now: root.v.level; onChosen: id => root.ex.pickLevel(id) }
                 AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary; text: !root.v.ready ? "" : root.v.subject + (root.v.again ? " · otra vez, el número " : " · número ") + root.v.seed }
             }
             Line { visible: !root.v.ready && root.v.working; text: "Preparando el ejercicio…"; color: Theme.secondary }
@@ -95,15 +96,16 @@ RowLayout {
                         selectByMouse: true
                         Accessible.name: "Tu respuesta"
                         Accessible.description: placeholderText
-                        Component.onCompleted: text = mathex.preview.text
-                        onTextEdited: mathex.typed(text)
-                        onAccepted: { if (root.v.right) mathex.next(); else mathex.check() }
+                        Component.onCompleted: text = root.ex.preview.text
+                        onTextEdited: root.ex.typed(text)
+                        onAccepted: { if (root.v.right) root.ex.next(); else root.ex.check() }
                         background: Rectangle { radius: 8; color: Theme.card; border.width: input.activeFocus ? 2 : 1; border.color: input.activeFocus ? Theme.accent : Theme.border_control }
-                        Connections { target: mathex; function onMoved() { input.text = "" } }
+                        Connections { target: root.ex; function onMoved() { input.text = "" } }
                     }
-                    AcButton { objectName: "drillCheck"; text: root.v.right ? "Siguiente" : "Corregir"; kind: "primary"; enabled: !root.v.working; onClicked: { if (root.v.right) mathex.next(); else mathex.check(); input.forceActiveFocus() } }
+                    AcButton { objectName: "drillCheck"; text: root.v.right ? "Siguiente" : "Corregir"; kind: "primary"; enabled: !root.v.working; onClicked: { if (root.v.right) root.ex.next(); else root.ex.check(); input.forceActiveFocus() } }
                 }
-                MathText { visible: mathex.preview.tex !== "" && drawn; width: parent.width; tex: mathex.preview.tex; size: 18; color: Theme.secondary }
+                Line { objectName: "drillRead"; visible: text !== ""; text: root.ex.preview.read ?? ""; font.pixelSize: 12; color: Theme.secondary }
+                MathText { visible: root.ex.preview.tex !== "" && drawn; width: parent.width; tex: root.ex.preview.tex; size: 18; color: Theme.secondary }
             }
             WarnNote { objectName: "drillError"; visible: root.v.error !== ""; width: sheet.inside; text: root.v.error }
             Rectangle {
@@ -126,10 +128,10 @@ RowLayout {
                 visible: root.v.ready
                 width: sheet.inside
                 spacing: 8
-                AcButton { objectName: "drillHint"; text: root.v.left > 0 ? "Pista (" + (root.v.left === 1 ? "queda 1" : "quedan " + root.v.left) + ")" : "No hay más pistas"; enabled: root.v.left > 0; onClicked: mathex.hint() }
-                AcButton { objectName: "drillReveal"; text: "Ver la solución"; enabled: !root.v.shown && !root.v.working; onClicked: mathex.reveal() }
-                AcButton { objectName: "drillNext"; visible: !root.v.right; text: "Otro ejercicio"; kind: "ghost"; onClicked: mathex.next() }
-                AcButton { objectName: "drillRetry"; visible: root.v.missed > 0; text: root.v.missed === 1 ? "Repetir el que fallaste" : "Repetir los que fallaste (" + root.v.missed + ")"; kind: "ghost"; onClicked: mathex.retry() }
+                AcButton { objectName: "drillHint"; text: root.v.left > 0 ? "Pista (" + (root.v.left === 1 ? "queda 1" : "quedan " + root.v.left) + ")" : "No hay más pistas"; enabled: root.v.left > 0; onClicked: root.ex.hint() }
+                AcButton { objectName: "drillReveal"; text: "Ver la solución"; enabled: !root.v.shown && !root.v.working; onClicked: root.ex.reveal() }
+                AcButton { objectName: "drillNext"; visible: !root.v.right; text: "Otro ejercicio"; kind: "ghost"; onClicked: root.ex.next() }
+                AcButton { objectName: "drillRetry"; visible: root.v.missed > 0; text: root.v.missed === 1 ? "Repetir el que fallaste" : "Repetir los que fallaste (" + root.v.missed + ")"; kind: "ghost"; onClicked: root.ex.retry() }
             }
             Line { visible: root.v.score !== ""; text: root.v.score + "."; font.pixelSize: 12; color: Theme.secondary }
         }
@@ -150,11 +152,11 @@ RowLayout {
                     width: solution.inside
                     spacing: 5
                     Line { text: (step.index + 1) + ". " + step.modelData.title; font.weight: Font.DemiBold }
-                    MathText { visible: tex !== "" || show !== ""; x: 18; width: parent.width - 18; tex: step.modelData.tex; show: step.modelData.show; size: 18 }
+                    Repeater { model: step.modelData.lines; MathText { required property var modelData; visible: tex !== "" || show !== ""; x: 18; width: step.width - 18; tex: modelData.tex; show: modelData.show; size: 18 } }
                     Line { visible: text !== ""; x: 18; width: parent.width - 18; text: step.modelData.why; color: Theme.secondary }
                 }
             }
-            AcButton { objectName: "drillOpen"; visible: !!root.v.canOpen; text: "Abrir en la calculadora"; onClicked: mathex.open() }
+            AcButton { objectName: "drillOpen"; visible: !!root.v.canOpen; text: "Abrir en la calculadora"; onClicked: root.ex.open() }
         }
     }
 }

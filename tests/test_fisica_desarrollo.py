@@ -89,7 +89,7 @@ def test_sympy_lee_cada_linea_y_le_sale_el_resultado():
     pasos = []
     for op, caso in CASOS:
         entrada = datos(op, caso)
-        leyes_escritas = {x for ley in LEYES[op] for _t, que, x in (ley.segun(entrada)[1] if ley.segun else ley.lineas) if not que}
+        leyes_escritas = {x for ley in LEYES[op] if all(entrada.get(k) == v for k, v in ley.si.items()) for _t, que, x in (ley.segun(entrada)[1] if ley.segun else ley.lineas) if not que}
         for _t, lineas in D.desarrollo(op, entrada, _motor(op, entrada).valores):
             lineas = [x for x in lineas if x not in leyes_escritas]
             pasos += [(op, None, Paso(x)) for x in lineas]

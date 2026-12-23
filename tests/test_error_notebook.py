@@ -424,6 +424,19 @@ def test_a_maths_exercise(app):
     assert nb.all()[0].review.state == "review"
 
 
+def test_a_physics_exercise(app):
+    from academic_core.application import physics_drill as X
+    nb, d = app.error_notebook, X.make("cinematica", "facil", 1)
+    good = X.said(d).split(" = ")[1]
+    nb.note_physics(d, good, True, "")
+    assert nb.all() == []
+    nb.note_physics(d, f"-{good}", False, X.SIGN)
+    (m,) = nb.all()
+    assert (m.origin, m.subject, m.concept, m.type) == (EN.PHYSICS, "Física", "Cinemática", "Signo") and m.ask == d.ask and m.correct == X.said(d) and nb.method(m)
+    assert nb.check(m, {"answer": "rápido"}).ok is None and nb.check(m, {"answer": "3 kg"}).ok is None
+    assert not nb.check(m, {"answer": "1"}).ok and nb.check(m, {"answer": good}).ok
+
+
 def test_a_kept_maths_exercise_is_the_same_one():
     """Se guarda entero: el que vuelve de la base se corrige y se resuelve igual."""
     from academic_core.application import math_drill as X

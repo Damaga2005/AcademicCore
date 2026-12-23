@@ -15,7 +15,7 @@ from academic_core.application import exercise_catalogue as X
 from academic_core.application import labs_catalog
 from academic_core.application import subject_overview as so
 from academic_core.application import topic_mastery as TM
-from academic_core.application.error_notebook import CIRCUITS, DIGITAL, MATH
+from academic_core.application.error_notebook import CIRCUITS, DIGITAL, MATH, PHYSICS
 from academic_core.domain import library as L
 from academic_core.domain import practice as P
 
@@ -362,6 +362,8 @@ class ExercisesBridge(PracticeBridge):
             return "Lógica digital", ROUTE_OF["digital"]
         if lab == MATH:
             return "Matemáticas", ROUTE_OF["math"]
+        if lab == PHYSICS:
+            return "Física", ROUTE_OF["physics"]
         wanted = e.source["question"].tool if e.origin == X.EXAM else ""
         return next(((labs_catalog.BY_ID[tool].name, ROUTE_OF[tool]) for tool in [wanted] if tool in labs_catalog.BY_ID), ("", ""))
 

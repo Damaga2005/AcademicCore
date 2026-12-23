@@ -145,3 +145,67 @@ def test_missing_and_impossible_data_are_validation_errors():
         calcular({"operacion": SHOT[0], "entrada": {k: v for k, v in d.items() if k != "v0"}, "nivel_detalle": "resumen"})
     with pytest.raises(ValidationError):
         calcular({"operacion": SHOT[0], "entrada": d | {"g": 0.0}, "nivel_detalle": "resumen"})
+
+
+def test_units_agree_with_the_formulas():
+    """Cada dato y cada resultado enseña la unidad con la que entra en su fórmula (las del desarrollo se escriben aparte)."""
+    import re
+
+    from academic_core.application.physics_catalog import TITLES
+    from academic_core.domain.circuits.physics.desarrollo import leyes
+    from academic_core.domain.circuits.physics.unidades import parse_unidad
+
+    def plain(u):
+        for a, b in ((r"\cdot ", "·"), (r"\cdot", "·"), (r"\Omega", "Ω"), (r"\mu ", "µ"), (r"\mu", "µ"), (r"\%", "%"), (r"\,", "")):
+            u = u.replace(a, b)
+        return re.sub(r"\^\{?(-?\d+)\}?", lambda m: m[1].translate(str.maketrans("0123456789-", "⁰¹²³⁴⁵⁶⁷⁸⁹⁻")), u).replace(" ", "")
+
+    def agree(a, b):
+        x, y = parse_unidad(a) if a else None, parse_unidad(b) if b else None
+        return a == b or x is not None and y is not None and x[0] == y[0] and abs(x[1] / y[1] - 1) < 1e-9
+
+    laws, odd, seen = leyes(), set(), 0
+    for op in TITLES:
+        for case in [v for v, _n in P.casos(op)] or [""]:
+            entry = P.datos(op, case)
+            try:
+                rows = {r.key: r.unit for r in P.solve(op, entry, case).rows}
+            except Exception:  # noqa: BLE001 - lo que no se resuelve con sus datos de muestra tiene su prueba
+                continue
+            asked = {f["path"]: f["unit"] for f in P.fields(op, entry, case) if f["kind"] in ("num", "list")}
+            for law in laws.get(op, ()):
+                if not all(entry.get(k) == v for k, v in law.si.items()):
+                    continue
+                for spec in (law.segun(entry)[0] if law.segun else law.simbolos).values():
+                    _name, path, unit = (spec.split("|") + ["", ""])[:3]
+                    known = rows.get(path, asked.get(path))
+                    if known is None:
+                        continue
+                    seen += 1
+                    if not agree(known, plain(unit)):
+                        odd.add((op, path, known))
+    assert seen > 900
+    assert odd == ODD
+
+
+#: la fórmula no escribe la unidad entera, a propósito: ángulos de Rayleigh en segundos, valores por kilo o por nucleón,
+#: y temperaturas cuya escala la manda la casilla «en kelvin»
+ODD = {
+    ("radiacion_stefan_boltzmann", "T_H", "°C"), ("radiacion_stefan_boltzmann", "T_C", "°C"), ("conveccion_termica", "T_H", "°C"), ("conveccion_termica", "T_0", "°C"),
+    ("conduccion_cilindrica_transitorio", "T_inicial", "°C"), ("conduccion_cilindrica_transitorio", "T_exterior", "°C"), ("atmosfera_barometrica_distribucion", "T", "°C"),
+    ("ciclos_termicos_avanzados", "trabajo_neto_J_kg", "J/kg"), ("ciclos_termicos_avanzados", "q_out_J_kg", "J/kg"), ("calculadora_medis_estratificats_slabs", "E_incidente_V", "V/m"),
+    ("calculadora_difraccio_fraunhofer_i_xarxes", "angulo_resolucion_rayleigh_arcsec", "″"), ("actividad_optica", "rotacion_especifica_deg_cm3_g_dm", "°·cm³/(g·dm)"),
+    ("calculadora_fisica_nuclear_i_particules", "energia_enlace_por_nucleon_MeV", "MeV/nucleón"), ("operadores_momento_angular", "L2_valor_propio", "(J·s)²"),
+}
+
+
+def test_the_boxes_change_the_unit():
+    def unit(op, path, **boxes):
+        entry = P.datos(op, "") | boxes
+        return next(f["unit"] for f in P.fields(op, entry, "") if f["path"] == path)
+
+    assert [unit("ciclo_carnot", "T_H", en_kelvin=v) for v in (True, False)] == ["K", "°C"]
+    assert [unit("cruce_rio_relativo", "v_barca", en_kmh=v) for v in (True, False)] == ["km/h", "m/s"]
+    entry = P.read("cruce_rio_relativo", P.datos("cruce_rio_relativo", "") | {"en_kmh": False}, {"v_barca": "18 km/h", "v_rio": "3", "ancho": "120 m"})
+    assert entry["v_barca"] == pytest.approx(5)
+    assert next(r.value for r in P.solve("cruce_rio_relativo", entry).rows if r.key == "cruce_enfrente.tiempo_segundos") == pytest.approx(30)

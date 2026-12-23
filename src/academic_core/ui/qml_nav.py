@@ -43,7 +43,7 @@ from .qml_palette import PaletteBridge
 from .qml_projects import Pictures, ProjectsBridge
 from .qml_reports import ReportPictures, ReportsBridge
 from .qml_math import MathBridge
-from .qml_math_drill import MathDrillBridge
+from .qml_drill import MathDrillBridge, PhysicsDrillBridge
 from .qml_math_graph import MathGraphBridge
 from .qml_physics import PhysicsBridge
 from .qml_physics_data import PhysicsDataBridge
@@ -434,6 +434,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     widget.rootContext().setContextProperty("mathgraph", MathGraphBridge(nav, maths, widget))
     physics = PhysicsBridge(nav, widget)
     widget.rootContext().setContextProperty("physics", physics)
+    widget.rootContext().setContextProperty("physex", PhysicsDrillBridge(nav, physics, widget))
     widget.rootContext().setContextProperty("physdata", PhysicsDataBridge(nav, physics, widget))
     widget.rootContext().setContextProperty("physplay", PhysicsPlayBridge(nav, physics, widget))
     widget.rootContext().setContextProperty("samples", SamplesBridge(nav, widget))

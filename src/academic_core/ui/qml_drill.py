@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MIT
-"""El puente de los ejercicios de Matemáticas: el que toca, las pistas, la corrección, la solución y cómo va cada tema."""
+"""El puente de los ejercicios de Matemáticas y de Física: el que toca, las pistas, la corrección, la solución y cómo va cada tema."""
 
 from __future__ import annotations
 
 from PySide6.QtCore import Property, Signal, Slot
 
-from academic_core.application import math_drill as X
+from academic_core.application import math_drill, physics_drill
 from academic_core.application.math_entry import tex
 from academic_core.application.math_text import pretty
 from academic_core.errors import ValidationError
@@ -20,20 +20,23 @@ def _cap(text: str) -> str:
     return text[:1].upper() + text[1:] if len(text) > 1 and text[:3].isalpha() else text
 
 
-class MathDrillBridge(_Saved):
+class DrillBridge(_Saved):
+    """``X`` es quien pone y corrige: ``math_drill`` o ``physics_drill``, con las mismas funciones."""
+
+    X = math_drill
+    FIRST = "media"
     changed = Signal()
     figured = Signal()                                      # la usa ``_Saved``
     wrote = Signal()                                        # la vista previa de lo que se escribe
     moved = Signal()                                        # otro ejercicio: vaciar el campo
-    KEY = "learn/math/drill"
 
-    def __init__(self, nav, maths, parent=None) -> None:
-        self._maths = maths
-        self._topic, self._level = X.TOPICS[0][0], "media"
+    def __init__(self, nav, lab, parent=None) -> None:
+        self._lab = lab
+        self._topic, self._level = self.X.TOPICS[0][0], self.FIRST
         self._seeds: dict[str, int] = {}
         self._tally: dict[str, list[int]] = {}              # tema: [resueltos, intentados]
         self._missed: list[list] = []                       # [tema, dificultad, semilla]
-        self._found: X.Drill | None = None
+        self._found: math_drill.Drill | physics_drill.Drill | None = None
         self._again_at: int | None = None                   # semilla de uno que se repite
         self._clear()
         super().__init__(nav, parent)
@@ -46,7 +49,7 @@ class MathDrillBridge(_Saved):
 
     # -- lo que se guarda
     def _load(self, d: dict) -> None:
-        topics, levels = dict(X.TOPICS), dict(X.LEVELS)
+        topics, levels = dict(self.X.TOPICS), dict(self.X.LEVELS)
         seeds = {str(k): int(v) for k, v in d["seeds"].items() if int(v) > 0}
         tally = {t: [int(a), int(b)] for t, (a, b) in d["tally"].items() if t in topics and 0 <= int(a) <= int(b)}
         missed = [[t, n, int(s)] for t, n, s in d["missed"] if t in topics and n in levels and int(s) > 0][-_KEPT:]
@@ -62,9 +65,9 @@ class MathDrillBridge(_Saved):
 
     def _job(self) -> tuple:
         args = (self._topic, self._level, self._seed())
-        return args, X.make, *args
+        return args, self.X.make, *args
 
-    def _put(self, found: X.Drill) -> None:
+    def _put(self, found) -> None:
         self._found = found
 
     def _failed(self, exc) -> None:
@@ -91,13 +94,13 @@ class MathDrillBridge(_Saved):
 
     @Slot(str)
     def pickTopic(self, topic: str) -> None:  # noqa: N802
-        if topic in dict(X.TOPICS) and topic != self._topic:
+        if topic in dict(self.X.TOPICS) and topic != self._topic:
             self._topic, self._again_at = topic, None
             self._open_one()
 
     @Slot(str)
     def pickLevel(self, level: str) -> None:  # noqa: N802
-        if level in dict(X.LEVELS) and level != self._level:
+        if level in dict(self.X.LEVELS) and level != self._level:
             self._level, self._again_at = level, None
             self._open_one()
 
@@ -131,19 +134,18 @@ class MathDrillBridge(_Saved):
     def preview(self) -> dict:
         """Lo escrito como se entiende, para ver si es lo que se quería poner."""
         text = self._typed.strip()
-        if not text or self._found is None or self._found.made.tipo not in ("expresion", "numero") or self._found.made.propiedad == "complejo":
-            return {"tex": "", "text": self._typed}
+        out = {"tex": "", "read": "", "text": self._typed}
         try:
-            return {"tex": tex(X.read(self._found.made, text).removesuffix("+ C").removesuffix("+C").strip()), "text": self._typed}
+            return out | (self._understood(text) if text and self._found is not None else {})
         except ValidationError:
-            return {"tex": "", "text": self._typed}
+            return out
 
     @Slot()
     def check(self) -> None:
         if self._found is None or self.busy:
             return
         self._message = ""
-        self.run(self._marked, X.check, self._found, self._typed)
+        self.run(self._marked, self.X.check, self._found, self._typed)
         self.changed.emit()
 
     def _count(self, right: bool) -> None:
@@ -159,14 +161,14 @@ class MathDrillBridge(_Saved):
         self._missed = self._missed[-_KEPT:]
         self._save()
 
-    def _noted(self, mark: X.Mark) -> bool:
+    def _noted(self, mark) -> bool:
         """Acertar con pistas o después de ver la solución no cuenta como sabido, igual que en los demás ejercicios."""
         return self.core is not None and not (mark.right and (self._hints or self._shown))
 
-    def _marked(self, mark: X.Mark) -> None:
+    def _marked(self, mark) -> None:
         self._mark = mark
         if self._noted(mark):
-            self.core.error_notebook.note_math(self._found, self._typed, mark.right, "" if mark.right else mark.text)
+            self._note(self._found, self._typed, mark.right, "" if mark.right else mark.text)
         if not self._solved:
             self._count(mark.right)
             self._solved = mark.right
@@ -182,7 +184,7 @@ class MathDrillBridge(_Saved):
     def reveal(self) -> None:
         if self._found is None or self.busy or self._shown:
             return
-        self.run(self._revealed, lambda d: (X.answer(d), X.steps(d)), self._found)
+        self.run(self._revealed, lambda d: (self.X.answer(d), self.X.steps(d)), self._found)
         self.changed.emit()
 
     def _revealed(self, found: tuple) -> None:
@@ -194,21 +196,52 @@ class MathDrillBridge(_Saved):
 
     @Slot()
     def open(self) -> None:
-        """El mismo problema en la calculadora, con su gráfica y todos sus niveles."""
+        """El mismo problema en la calculadora, con su gráfica y todos sus resultados."""
         if self._found and self._found.op:
-            self._maths.take(self._found.op, self._found.entry)
+            self._take(self._found)
 
     @Property("QVariant", notify=changed)
     def view(self) -> dict:
         d = self._found
         done, tried = self._tally.get(self._topic, (0, 0))
-        out = {"topic": self._topic, "level": self._level, "levels": [{"id": i, "text": n} for i, n in X.LEVELS], "topics": [{"id": t, "text": n, "note": "{} de {}".format(*self._tally[t]) if t in self._tally else ""} for t, n in X.TOPICS],
+        out = {"topic": self._topic, "level": self._level, "levels": [{"id": i, "text": n} for i, n in self.X.LEVELS], "topics": [{"id": t, "text": n, "note": "{} de {}".format(*self._tally[t]) if t in self._tally else ""} for t, n in self.X.TOPICS],
                "ready": d is not None, "working": self.busy, "error": self._message, "again": self._again_at is not None, "missed": len([m for m in self._missed if m != [self._topic, self._level, self._seed()]]), "score": f"{done} de {tried} resueltos en este tema" if tried else ""}
         if d is not None:
             out |= {"ask": pretty(d.ask), "tex": d.tex, "write": d.write, "subject": d.subject, "seed": d.seed, "hints": [_cap(pretty(h)) for h in d.hints[: self._hints]], "left": len(d.hints) - self._hints, "right": bool(self._mark and self._mark.right),
                     "mark": {"title": self._mark.title, "text": pretty(self._mark.text) + (" Queda apuntado en el cuaderno de errores." if self.core is not None and not self._mark.right else "")} if self._mark else None, "shown": self._shown, "answer": [r | {"show": pretty(r["text"])} for r in self._answer], "canOpen": bool(d.op),
-                    "steps": [{"title": pretty(s["title"]), "tex": s["tex"], "show": pretty(s["after"]), "why": pretty(s["why"])} for s in self._steps]}
+                    "steps": [{"title": pretty(s["title"]), "lines": s["lines"] if "lines" in s else [{"tex": s["tex"], "show": pretty(s["after"])}], "why": pretty(s["why"])} for s in self._steps]}
         return out
 
 
-__all__ = ["MathDrillBridge"]
+class MathDrillBridge(DrillBridge):
+    KEY = "learn/math/drill"
+
+    def _understood(self, text: str) -> dict:
+        made = self._found.made
+        if made.tipo not in ("expresion", "numero") or made.propiedad == "complejo":
+            return {}
+        return {"tex": tex(self.X.read(made, text).removesuffix("+ C").removesuffix("+C").strip())}
+
+    def _note(self, *said) -> None:
+        self.core.error_notebook.note_math(*said)
+
+    def _take(self, drill) -> None:
+        self._lab.take(drill.op, drill.entry)
+
+
+class PhysicsDrillBridge(DrillBridge):
+    X = physics_drill
+    FIRST = "facil"
+    KEY = "learn/physics/drill"
+
+    def _understood(self, text: str) -> dict:
+        return {"read": f"= {physics_drill.shown(self._found, text)}"}
+
+    def _note(self, *said) -> None:
+        self.core.error_notebook.note_physics(*said)
+
+    def _take(self, drill) -> None:
+        self._lab.take(drill.op, drill.case, drill.entry)
+
+
+__all__ = ["DrillBridge", "MathDrillBridge", "PhysicsDrillBridge"]

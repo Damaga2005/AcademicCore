@@ -422,7 +422,14 @@ def fill(op: str, case: str, text: str) -> tuple[dict, tuple[Taken, ...], tuple[
     if "s_objeto_m" in taken and out["s_objeto_m"] > 0:
         out["s_objeto_m"] *= -1
     if "en_kelvin" in out and any(found[i].unit in ("°C", "K") for i, _v in taken.values()):
-        out["en_kelvin"] = False if any(found[i].unit == "°C" for i, _v in taken.values()) else entry["en_kelvin"]
+        out["en_kelvin"] = all(found[i].unit != "°C" for i, _v in taken.values())
+        for k, (i, _v) in taken.items():
+            if found[i].unit in ("°C", "K"):                # en la escala de la casilla
+                out[k] = convertir(found[i].value, found[i].unit, "K" if out["en_kelvin"] else "°C")
+    if "en_kmh" in out and (fast := [k for k, (i, _v) in taken.items() if term(k, op).unit == "m/s"]):
+        out["en_kmh"] = all(found[taken[k][0]].unit == "km/h" for k in fast)
+        for k in fast:
+            out[k] = convertir(out[k], "m/s", "km/h" if out["en_kmh"] else "m/s")
     rows = [Taken(k, term(k, op).name, found[i].text, out[k]) for k, (i, _v) in sorted(taken.items(), key=lambda p: p[1][0])]
     rows += _implied(op, out, taken, text)
     rows += _lists(op, out, found, used, text)

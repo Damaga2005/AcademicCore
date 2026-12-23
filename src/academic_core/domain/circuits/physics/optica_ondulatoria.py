@@ -170,8 +170,10 @@ def calculadora_difraccio_fraunhofer_i_xarxes(entrada: dict[str, Any], traza: Tr
         if ancho_a <= 0 or D_pantalla <= 0:
             raise error("BAD_INPUT", "Ancho de rendija a y distancia D deben ser positivos")
 
-        # Primer mínimo de difracción: a * sin(theta) = lambda => theta_1 = lambda / a
-        theta_min_rad = longitud_onda / ancho_a
+        # Primer mínimo de difracción: a * sin(theta) = lambda
+        if longitud_onda >= ancho_a:
+            raise error("BAD_INPUT", "La rendija tiene que ser más ancha que la longitud de onda: si no, no hay ningún mínimo")
+        theta_min_rad = math.asin(longitud_onda / ancho_a)
         ancho_angular_central_rad = 2.0 * theta_min_rad
         ancho_lineal_central_m = 2.0 * D_pantalla * math.tan(theta_min_rad)
 

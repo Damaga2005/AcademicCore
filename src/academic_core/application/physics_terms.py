@@ -8,7 +8,7 @@ sufijo o, en los símbolos sueltos, de la tabla. Lo que no esté en ninguna tabl
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 
 from academic_core.domain.circuits.physics.unidades import SUFIJOS as UNITS
@@ -79,6 +79,19 @@ radiacion_stefan_boltzmann r Radio del cilindro|m
 radiacion_stefan_boltzmann l Longitud del cilindro|m
 ciclo_otto r Relación de compresión|
 ciclo_carnot T_H Temperatura del foco caliente|K
+radiacion_stefan_boltzmann T_H Temperatura del cuerpo caliente|°C
+conveccion_termica T_H Temperatura de la superficie|°C
+conveccion_termica T_0 Temperatura del fluido|°C
+calculadora_ona_mecanica_corda amplitud_A_m Amplitud|m
+membrana_circular_modos densidad_superficial_kg_m2 Densidad superficial|kg/m²
+membrana_rectangular_modos densidad_superficial_kg_m2 Densidad superficial|kg/m²
+momento_inercia_geometrias a Lado a|m
+momento_inercia_geometrias b Lado b|m
+elasticidad_deformacion N Fuerza que estira|N
+escalfament_termic_pols_electromagnetic altura_H_m Altura del cilindro|m
+niveles_moleculares_rotovibracionales v_inicial Nivel de vibración inicial|
+adaptacio_galvanometre_amperimetre_voltimetre escala_max Escala que se quiere (en A o en V)|
+calculadora_electrostatica_continua_simetries rho_0 Densidad de carga ρ₀|C/m³
 ciclo_carnot T_C Temperatura del foco frío|K
 equiparticion_energia_gas n Cantidad de gas|mol
 gas_ideal_estado n Cantidad de gas|mol
@@ -546,6 +559,95 @@ for _row in _OUT.strip().splitlines():
     OUT[_key_] = tuple(_rest.rsplit("|", 1))
 
 
+#: Resultados cuyo nombre o unidad no se deduce del identificador: «A», «…_J.A», «…_deslizamiento». Manda sobre lo demás.
+_SURE = """
+impulso_transmitido_N_s Impulso que se transmiten|N·s
+aceleracion_lineal_deslizamiento Aceleración mientras desliza|m/s²
+aceleracion_angular_deslizamiento Aceleración angular mientras desliza|rad/s²
+aceleracion_normal_despegue Aceleración normal al despegar|m/s²
+aceleracion_tangencial_despegue Aceleración tangencial al despegar|m/s²
+diferencia_tensiones_N Diferencia entre las tensiones|N
+energia_cinetica_media Energía cinética media|J
+energia_potencial_media Energía potencial media|J
+perdida_energia_por_ciclo_exacta Energía que pierde en un ciclo|J
+perdida_energia_por_ciclo_aprox_alta_Q Energía que pierde en un ciclo (aproximada, Q alto)|J
+volumen_litros Volumen|L
+u1i_SCM Velocidad inicial de 1 vista desde el centro de masas|m/s
+u2i_SCM Velocidad inicial de 2 vista desde el centro de masas|m/s
+u1f_SCM Velocidad final de 1 vista desde el centro de masas|m/s
+u2f_SCM Velocidad final de 2 vista desde el centro de masas|m/s
+velocidad_u1f_SCM Velocidad final de 1 vista desde el centro de masas|m/s
+velocidad_u2f_SCM Velocidad final de 2 vista desde el centro de masas|m/s
+calores_transferidos_J.A Calor que recibe A|J
+calores_transferidos_J.B Calor que recibe B|J
+variacion_entropia_gas_ideal.Cv_molar Calor específico molar a volumen constante|J/(mol·K)
+variacion_entropia_gas_ideal.Cp_molar Calor específico molar a presión constante|J/(mol·K)
+densidad_probabilidad_f_v Densidad de probabilidad a esa velocidad|s/m
+calculadora_optica_matricial_abcd.A Elemento A de la matriz|
+calculadora_optica_matricial_abcd.B Elemento B de la matriz|m
+calculadora_optica_matricial_abcd.C Elemento C de la matriz|1/m
+calculadora_optica_matricial_abcd.D Elemento D de la matriz|
+potencia_optica_dioptrias Potencia|D
+rotacion_especifica_deg_cm3_g_dm Rotación específica|°·cm³/(g·dm)
+angulo_resolucion_rayleigh_arcsec Ángulo de resolución (criterio de Rayleigh)|″
+angulo_resolucion_rayleigh_rad Ángulo de resolución (criterio de Rayleigh)|rad
+masa_nucleones_separados_u Masa de los nucleones sueltos|u
+suma_masas_reactivos_u Masa de lo que reacciona|u
+suma_masas_productos_u Masa de los productos|u
+actividad_inicial_A0_Bq Actividad al principio|Bq
+actividad_actual_A_t_Bq Actividad en ese instante|Bq
+triangulacio_radar_directe_i_reflexio_terra.c_Delta_T_m Diferencia de caminos c·ΔT|m
+campo_E_pico_V_cm Amplitud del campo eléctrico|V/cm
+fuerza_por_longitud_uN_m Fuerza por metro|µN/m
+beta_m Constante de fase β|rad/m
+flujo_electrico_gauss_V_m Flujo eléctrico por la ley de Gauss|V·m
+n_voltes_requerides Vueltas que da|
+amplitud_eco_r3_V Amplitud del tercer eco|V
+amplitud_transmision_t2_V Amplitud de la segunda transmisión|V
+W_borde_theta0_lambdas Frente de onda en el borde, θ = 0°|λ
+W_borde_theta90_lambdas Frente de onda en el borde, θ = 90°|λ
+W_borde_theta180_lambdas Frente de onda en el borde, θ = 180°|λ
+termino_astigmatismo_borde_lambdas Astigmatismo en el borde|λ
+termino_coma_borde_lambdas Coma en el borde|λ
+termino_curvatura_campo_borde_lambdas Curvatura de campo en el borde|λ
+termino_distorsion_borde_lambdas Distorsión en el borde|λ
+entropia_kJ_kgK Entropía|kJ/(kg·K)
+entropia_liquida_kJ_kgK Entropía del líquido|kJ/(kg·K)
+entropia_vapor_kJ_kgK Entropía del vapor|kJ/(kg·K)
+entropia_vaporizacion_kJ_kgK Entropía de vaporización|kJ/(kg·K)
+fuerza_media_modulo Módulo de la fuerza media|N
+F_modul_N Módulo de la fuerza|N
+separacio_impacte_detector_mm Separación en el detector|mm
+nivel_intensidad_dB Nivel de intensidad|dB
+carga_esfera_1_C Carga de la esfera 1|C
+carga_esfera_2_C Carga de la esfera 2|C
+voltatge_borns_V Tensión en los bornes|V
+Vout_V Tensión de salida|V
+R_serie_Ohm Resistencia en serie|Ω
+K_max_MeV Energía cinética máxima|MeV
+K_max_eV Energía cinética máxima|eV
+K_max_J Energía cinética máxima|J
+E_nc_V_m Campo eléctrico inducido|V/m
+Q_total_uC Carga que pasa|µC
+Q_total_C Carga que pasa|C
+angulo_orden_m_deg Ángulo del máximo de ese orden|°
+resolucion_longitud_onda_minima_m Diferencia mínima de longitud de onda|m
+ancho_lineal_central_m Ancho de la franja central|m
+e_fot_ev Energía del fotón|eV
+longitud_onda_foton_nm Longitud de onda del fotón|nm
+longitud_onda_foton_m Longitud de onda del fotón|m
+porcentaje_restante_pct Porcentaje que queda|%
+delta_lambda_compton_pm Aumento de la longitud de onda (Compton)|pm
+energia_nivel_ev Energía del nivel|eV
+presion_interior_exceso_Pa Exceso de presión en el interior|Pa
+tiempo_hasta_rodadura_s Tiempo hasta que rueda sin deslizar|s
+"""
+SURE: dict[str, tuple[str, str]] = {}
+for _row in _SURE.strip().splitlines():
+    _key_, _, _rest = _row.partition(" ")
+    SURE[_key_] = tuple(_rest.rsplit("|", 1))
+
+
 @lru_cache(maxsize=4096)
 def term(key: str, op: str = "", measured: str = "") -> Term:
     """``measured`` es la unidad que da el motor con el resultado: si el identificador acaba en ella, sobra."""
@@ -589,6 +691,13 @@ def _term(key: str, op: str, measured: str) -> Term:
     return Term(text[:1].upper() + text[1:], " ".join(tail), unit)
 
 
+def warm(t: Term, entry: dict) -> Term:
+    """La unidad que manda la casilla: «en kelvin» (K o °C) o «en km/h» (km/h o m/s)."""
+    if "en_kmh" in entry and t.unit == "m/s":
+        return replace(t, unit="km/h" if entry["en_kmh"] else "m/s")
+    return replace(t, unit="K" if entry["en_kelvin"] else "°C") if "en_kelvin" in entry and t.unit in ("K", "°C") else t
+
+
 def unit_text(unit: str) -> str:
     """La unidad que da el motor, escrita bien."""
     u = str(unit)
@@ -601,4 +710,4 @@ def unit_text(unit: str) -> str:
     return re.sub(r"^u(?=[A-Z])", "µ", u)
 
 
-__all__ = ["AT", "OUT", "SHORT", "Term", "UNITS", "symbol", "term", "unit_text"]
+__all__ = ["AT", "OUT", "SHORT", "SURE", "Term", "UNITS", "symbol", "term", "unit_text", "warm"]
