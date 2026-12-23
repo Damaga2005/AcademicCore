@@ -1,6 +1,6 @@
 # Laboratorio de Señales y Sistemas — Especificación de diseño
 
-> **Estado a 2026-12-22:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Es la especificación: las cifras de pruebas y el estado de fases son los de su fecha.
+> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Es la especificación: las cifras de pruebas y el estado de fases son los de su fecha. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4215 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
 
 > Auditoría integral de trazabilidad: [SIGNALS_TRACEABILITY_AUDIT.md](SIGNALS_TRACEABILITY_AUDIT.md).  
 > Inventario consolidado de brechas visuales, integración y verificación: [SIGNALS_PENDING_GAPS.md](SIGNALS_PENDING_GAPS.md). Complementa la matriz módulo → servicio → UI → tests → oráculo.

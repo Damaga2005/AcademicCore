@@ -1,6 +1,6 @@
 # Registro consolidado de pendientes — SignalsLab
 
-> **Estado a 2026-12-22:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Las secciones finales sustituyen a lo anterior que las contradiga.
+> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Las secciones finales sustituyen a lo anterior que las contradiga. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4215 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
 
 **Corte documental:** 2026-12-22 (SIG-GAP-01..07 cerrados dentro de su alcance; auditoría del motor al final).  
 **Base de auditoría:** `main` en `fec4f921821d69689ed9a13e2e6f5e0c64f2279b`; seguimiento de auditoría/renderers en `audit/signals-traceability`.  

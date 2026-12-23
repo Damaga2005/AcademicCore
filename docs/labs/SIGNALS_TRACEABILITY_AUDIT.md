@@ -1,6 +1,6 @@
 # Auditoría integral de trazabilidad — SignalsLab
 
-> **Estado a 2026-12-22:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Foto del 2026-12-16 con añadidos; no se reescribe.
+> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Foto del 2026-12-16 con añadidos; no se reescribe. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4215 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
 
 Registro consolidado de pendientes funcionales: [SIGNALS_PENDING_GAPS.md](SIGNALS_PENDING_GAPS.md).
 **Base:** `main` en `fec4f921821d69689ed9a13e2e6f5e0c64f2279b` (2026-12-16).  
