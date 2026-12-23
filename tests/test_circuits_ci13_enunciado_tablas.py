@@ -4,6 +4,7 @@ import pytest
 from academic_core.application.circuits_exercises import CircuitExercisesService
 from academic_core.domain.circuits.exercises import carga, corrige
 from academic_core.domain.circuits.exercises import enunciado as EN
+from academic_core.infrastructure import circuits_enunciado_archivos as AR
 from academic_core.errors import ValidationError
 
 TABLA_MD = """Datos del circuito:
@@ -70,7 +71,7 @@ def _pdf_minimo(lineas):
 def test_pdf_con_capa_de_texto_y_tabla():
     pdf = _pdf_minimo(["Con Vs = 12 V y R1 = 1 kohm, calcula I1.", "| Magnitud | Valor |",
                        "|---|---|", "| R2 | 3.3 kohm |"])
-    b = EN.analiza_pdf(pdf)
+    b = AR.analiza_pdf(pdf)
     assert {d.nombre: d.texto for d in b.datos} == {"Vs": "12 V", "R1": "1 kohm", "R2": "3.3 kohm"}
     svc = CircuitExercisesService()
     r = svc.analiza_pdf_enunciado(pdf)
@@ -80,16 +81,16 @@ def test_pdf_con_capa_de_texto_y_tabla():
 def test_pdf_escaneado_sin_texto_se_declara():
     pdf = _pdf_minimo([])
     with pytest.raises(EN.EnunciadoInvalido, match="capa de texto"):
-        EN.analiza_pdf(pdf)
+        AR.analiza_pdf(pdf)
     with pytest.raises(ValidationError):
         CircuitExercisesService().analiza_pdf_enunciado(pdf)
     with pytest.raises(EN.EnunciadoInvalido):
-        EN.analiza_pdf(b"")
+        AR.analiza_pdf(b"")
 
 
 def test_imagen_sin_ocr_disponible_se_declara(monkeypatch):
-    monkeypatch.setattr(EN.shutil, "which", lambda _: None)
+    monkeypatch.setattr(AR.shutil, "which", lambda _: None)
     with pytest.raises(EN.EnunciadoInvalido, match="OCR no disponible"):
-        EN.analiza_imagen(b"\x89PNG datos falsos")
+        AR.analiza_imagen(b"\x89PNG datos falsos")
     with pytest.raises(ValidationError):
         CircuitExercisesService().analiza_imagen_enunciado(b"\x89PNG datos falsos")

@@ -31,6 +31,7 @@ from academic_core.domain.circuits.exercises import templates as TP
 from academic_core.domain.circuits.exercises import adaptativo as AD
 from academic_core.domain.circuits.exercises import conceptos as CO
 from academic_core.domain.circuits.exercises import enunciado as EN
+from academic_core.infrastructure import circuits_enunciado_archivos as AR
 from academic_core.domain.circuits.exercises import importa as IM
 from academic_core.domain.circuits.exercises import restricciones as RS
 from academic_core.domain.circuits.exercises import pistas as PI
@@ -151,7 +152,7 @@ class CircuitExercisesService:
     def analiza_pdf_enunciado(self, contenido: bytes) -> dict:
         """Como `analiza_enunciado`, pero desde la capa de texto de un PDF (§15.7)."""
         try:
-            b = EN.analiza_pdf(contenido)
+            b = AR.analiza_pdf(contenido)
         except EN.EnunciadoInvalido as e:
             raise ValidationError(str(e)) from None
         return {"listo": b.listo, "texto": b.texto,
@@ -165,7 +166,7 @@ class CircuitExercisesService:
     def analiza_imagen_enunciado(self, contenido: bytes) -> dict:
         """Como `analiza_enunciado`, pero desde una imagen con OCR (tesseract si está)."""
         try:
-            b = EN.analiza_imagen(contenido)
+            b = AR.analiza_imagen(contenido)
         except EN.EnunciadoInvalido as e:
             raise ValidationError(str(e)) from None
         return {"listo": b.listo, "texto": b.texto,

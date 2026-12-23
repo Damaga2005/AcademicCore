@@ -3,6 +3,7 @@ columnas por espacios, notación científica, equivalencia física y OCR con fal
 import subprocess as _sp
 
 from academic_core.domain.circuits.exercises import enunciado as EN
+from academic_core.infrastructure import circuits_enunciado_archivos as AR
 
 
 def test_pipe_escapado_y_unidad_en_cabecera():
@@ -55,9 +56,9 @@ def test_ocr_falso_con_fallback_de_idioma(monkeypatch):
             return _R(1, "", "Error opening data file")
         return _R(0, "Con Vs = 12 V y R1 = 1 kohm, calcula I1.")
 
-    monkeypatch.setattr(EN.shutil, "which", lambda _: "/fake/tesseract")
-    monkeypatch.setattr(EN.subprocess, "run", fake_run)
-    b = EN.analiza_imagen(b"\x89PNG fakepng")
+    monkeypatch.setattr(AR.shutil, "which", lambda _: "/fake/tesseract")
+    monkeypatch.setattr(AR.subprocess, "run", fake_run)
+    b = AR.analiza_imagen(b"\x89PNG fakepng")
     assert {d.nombre: d.texto for d in b.datos} == {"Vs": "12 V", "R1": "1 kohm"}
     assert len(llamadas) == 2 and "spa+eng" in llamadas[0] and "eng" in llamadas[1]
     assert _sp is not None

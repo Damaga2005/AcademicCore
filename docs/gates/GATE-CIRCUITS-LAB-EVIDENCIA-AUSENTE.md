@@ -1126,3 +1126,13 @@ Sobre un banco integral de 9 cargas (`linear_dc_10x20`, `hp_complex_30x30`, `non
 
 
 
+
+### Nota de arquitectura (2026-12-23)
+
+`analiza_pdf`, `analiza_imagen` y la búsqueda de `tesseract` pasan de
+`domain/circuits/exercises/enunciado.py` a
+`infrastructure/circuits_enunciado_archivos.py`: el dominio no puede usar el
+sistema de ficheros ni lanzar programas. Comportamiento sin cambios. Las
+menciones anteriores a `_con_prefijo_fuente` son ahora `con_prefijo_fuente`.
+`test_ocr_real_con_tesseract_instalado` falla en el contenedor (Tesseract no lee
+«VS») antes y después del cambio.

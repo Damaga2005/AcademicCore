@@ -11,6 +11,7 @@ from PySide6.QtGui import QColor, QFont, QImage, QPainter
 
 from academic_core.domain.circuits.units import parse_quantity
 from academic_core.domain.circuits.exercises import enunciado as EN
+from academic_core.infrastructure import circuits_enunciado_archivos as AR
 
 
 def _render_enunciado_png(lineas: list[str]) -> bytes:
@@ -33,7 +34,7 @@ def _render_enunciado_png(lineas: list[str]) -> bytes:
 
 
 def test_ocr_real_con_tesseract_instalado(qapp):
-    if EN._busca_tesseract() is None:
+    if AR._busca_tesseract() is None:
         pytest.skip("tesseract no disponible en este entorno")
     png = _render_enunciado_png([
         "R1 = 4.7 kohm",
@@ -41,7 +42,7 @@ def test_ocr_real_con_tesseract_instalado(qapp):
         "Vs = 12 V",
         "Calcula Vout",
     ])
-    borr = EN.analiza_imagen(png)
+    borr = AR.analiza_imagen(png)
     datos = {d.nombre.upper(): d for d in borr.datos}
     assert "R1" in datos and "R2" in datos and "VS" in datos
     assert parse_quantity(datos["R1"].texto).to_base() == Decimal("4700")
@@ -51,7 +52,7 @@ def test_ocr_real_con_tesseract_instalado(qapp):
 
 
 def test_ocr_real_detecta_rc_y_frecuencia(qapp):
-    if EN._busca_tesseract() is None:
+    if AR._busca_tesseract() is None:
         pytest.skip("tesseract no disponible en este entorno")
     png = _render_enunciado_png([
         "R1 = 10 kohm",
@@ -59,7 +60,7 @@ def test_ocr_real_detecta_rc_y_frecuencia(qapp):
         "f = 1 kHz",
         "Calcula la frecuencia de corte",
     ])
-    borr = EN.analiza_imagen(png)
+    borr = AR.analiza_imagen(png)
     datos = {d.nombre.upper(): d for d in borr.datos}
     assert parse_quantity(datos["R1"].texto).to_base() == Decimal("10000")
     assert parse_quantity(datos["C1"].texto).to_base() == Decimal("1e-7")
