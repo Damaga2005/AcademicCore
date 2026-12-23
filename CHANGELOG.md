@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-23 — Convolución y correlación en QML (UI-10, parcial), en la rama `ui/qml-base`
+
+- Dos señales escritas, en n o en t, y su convolución o correlación: la cuenta en cada instante, el resultado por tramos con su expresión, la tabla de copias y la versión circular con N a elegir. `domain/signals/piecewise_sequence.py`, `closed_convolution.py`, `application/convolution_study.py`, `ui/qml_convolution.py`, `ui/qml/Convolution.qml`, `ui/qml/Overlap*.qml`. Ruta nueva `engineering/convolution`. Sin migración.
+- 14 problemas con solución oficial pasados por la pantalla coinciden en los instantes comparados.
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «Convolución y correlación».
+
 ## 2026-12-23 — Señales y Fourier en QML (UI-10, parcial), en la rama `ui/qml-base`
 
 - Se escribe x(t), o la base de una periódica y su periodo, y salen X(f) o los a_k con su fórmula, la potencia o la energía, la autocorrelación, la suma parcial y la salida de un filtro. `domain/signals/continuous_text.py`, `piecewise_exponential.py`, `exact_fourier.py`, `application/fourier_study.py`, `ui/qml_fourier.py`, `ui/qml/Fourier.qml`, `ui/qml/Wave*.qml`. Ruta nueva `engineering/fourier`; «Señales y sistemas» pasa a ser un grupo de la columna y su primera pantalla se llama «Sistemas discretos». Sin migración.

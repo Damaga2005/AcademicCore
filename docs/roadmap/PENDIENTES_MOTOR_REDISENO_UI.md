@@ -236,7 +236,7 @@ Estados: **Falta** (no hay pantalla), **Parcial** (hay pantalla pero falta parte
 | UI-7 | Laboratorios: portada con todos los laboratorios (`eng`) | App de widgets: no hay portada; el área abre Circuitos. QML: `ui/qml/Labs.qml` + `ui/qml_labs.py` sobre `application/labs_catalog.py` (búsqueda, seguir donde lo dejaste, tus asignaturas, los 15 laboratorios y herramientas); `tests/test_qml_labs.py` | Parcial | Ver «UI-7: comparación con la maqueta» | NX-1 |
 | UI-8 | Matemáticas: 13 bloques por tema, todas las operaciones, ejercicios generados, desde una gráfica (`math`, `math/b0…b12`, `math/all`, `math/ex`, `math/graf`) | `ui/math_lab.py`: pestañas Pasos, Gráfica, Gráfica 3D, Calculadoras, Ejercicios | Otra forma | Organizar por bloques de tema como la maqueta; «desde una gráfica» | MA- |
 | UI-9 | Física: 22 dominios y datos medidos (`physics`, `physics/d0…d21`, `physics/datos`) | `ui/physics_lab.py`: resultados, paso a paso, informe textual | Por comparar | Comparar la navegación por dominio y «Datos medidos» | FI- |
-| UI-10 | Señales y sistemas: sistemas discretos, señales y Fourier, convolución, muestreo/modulación/FDM, leer una DFT, escuchar, más del motor (`signals`, `signals/…`) | App de widgets: `ui/signals_lab.py`, 12 pestañas numeradas. QML: `Signals.qml`, `System*.qml` y `StepList.qml` + `ui/qml_discrete.py` sobre `application/discrete_system.py`; `Fourier.qml` y `Wave*.qml` + `ui/qml_fourier.py` sobre `application/fourier_study.py`; `tests/test_discrete_system.py`, `tests/test_fourier_study.py`, `tests/test_qml_discrete.py`, `tests/test_qml_fourier.py` | Parcial | «Sistemas discretos» y «Señales y Fourier» hechas; faltan las otras cinco. Ver «UI-10: comparación con la maqueta» | SS- |
+| UI-10 | Señales y sistemas: sistemas discretos, señales y Fourier, convolución, muestreo/modulación/FDM, leer una DFT, escuchar, más del motor (`signals`, `signals/…`) | App de widgets: `ui/signals_lab.py`, 12 pestañas numeradas. QML: `Signals.qml`, `System*.qml` y `StepList.qml` + `ui/qml_discrete.py` sobre `application/discrete_system.py`; `Fourier.qml` y `Wave*.qml` + `ui/qml_fourier.py` sobre `application/fourier_study.py`; `Convolution.qml` y `Overlap*.qml` + `ui/qml_convolution.py` sobre `application/convolution_study.py`; `tests/test_discrete_system.py`, `tests/test_fourier_study.py`, `tests/test_convolution_study.py`, `tests/test_qml_discrete.py`, `tests/test_qml_fourier.py`, `tests/test_qml_convolution.py` | Parcial | «Sistemas discretos», «Señales y Fourier» y «Convolución y correlación» hechas; faltan las otras cuatro. Ver «UI-10: comparación con la maqueta» | SS- |
 | UI-11 | Lógica digital: logigrama, cronogramas, tabla de verdad → circuito, desde una foto, calculadoras, transistores CMOS (`digital`, `digital/…`) | `ui/digital_editor.py`, `ui/logic_analyzer.py` (Captura, Editor) | Parcial | Cronogramas, tabla → circuito, foto, calculadoras, CMOS | DG- |
 | UI-12 | Circuitos: circuito, simular y medir, calculadoras, transformar, dispositivos, analógico y filtros, control, medida e incertidumbre, alta frecuencia, energía; análisis; laboratorio virtual (`circuits`, `circuits/…`, `analysis`, `lab`) | `ui/circuits.py` y diálogos (`resolver.py`, `metrology.py`, `bode.py`…), `ui/simulation.py`, `ui/virtual_lab.py` | Parcial | «Resolver», «Simular y medir», «Transformar», «Laboratorio virtual», «Dispositivos», «Analógico y filtros», «Control», «Medida e incertidumbre», «Alta frecuencia», «Energía y tecnología» y «Calculadoras» están en QML (`ui/qml/Calculators.qml`, `application/circuit_tools.py`, `application/circuit_tool_basics.py`, `ui/qml/Power.qml`, `ui/qml/ConverterBench.qml`, `ui/qml_converter.py`, `application/converter_bench.py`, `ui/qml/Rf.qml`, `ui/qml/SmithBench.qml`, `ui/qml_smith.py`, `application/smith_bench.py`, `ui/qml/Measurement.qml`, `ui/qml/BudgetBench.qml`, `ui/qml_budget.py`, `application/uncertainty_budget.py`, `ui/qml/Control.qml`, `ui/qml/Loop*.qml`, `ui/qml_control.py`, `application/control_loop.py`, `ui/qml/Analog.qml`, `ui/qml/FilterBench.qml`, `ui/qml_filters.py`, `application/filter_design.py`, `ui/qml/Bench*.qml`, `ui/qml/Sim*.qml`, `ui/qml/Turn*.qml`, `ui/qml/Lab*.qml`, `ui/qml/Device*.qml`, `ui/qml/Tool*.qml`, `ui/qml_devices.py`, `ui/qml_bench.py`, `ui/qml_sim.py`, `ui/qml_transform.py`, `ui/qml_lab.py`, `application/circuit_*.py`; ver «UI-12: comparación con la maqueta»). Faltan las demás pantallas: las pestañas de la maqueta; lo que falta del motor está en CI- | CI- |
 | UI-13 | Aeroespacial: órbitas, maniobras y lanzamiento, cobertura y visibilidad, balance de enlace (`aerospace`, `aerospace/…`) | `ui/aerospace.py` (app de widgets): solo órbitas. QML: las cuatro subpantallas (`Aero.qml` y `qml_orbit/maneuver/coverage/link.py` sobre el motor, con Ω y ω, bielíptica, antenas de plato, cascada de Friis, enlace ascendente, descendente y transparente; `tests/test_qml_orbit.py`) | Parcial | El marco QML aún no sustituye a la app actual; no comparado píxel a píxel con la maqueta | AE- |
@@ -943,7 +943,7 @@ Lo que falta:
 
 #### UI-10: comparación con la maqueta
 
-Están «Sistemas discretos» y «Señales y Fourier». Faltan «Convolución y correlación», «Muestreo, modulación y FDM», «Leer una DFT», «Escuchar» y «Más del motor»: siguen en la app de widgets.
+Están «Sistemas discretos», «Señales y Fourier» y «Convolución y correlación». Faltan «Muestreo, modulación y FDM», «Leer una DFT», «Escuchar» y «Más del motor»: siguen en la app de widgets.
 
 ##### Sistemas discretos
 
@@ -1005,6 +1005,32 @@ Lo que falta:
 - La energía de una mezcla de sinc y pulso, y la autocorrelación con impulsos.
 - Transformada inversa: escribir X(f) y obtener x(t).
 
+##### Convolución y correlación
+
+| Parte | Dónde | Pruebas |
+|---|---|---|
+| Leer x[n]: δ, u, p_L, a^n, n, cos, listas con flecha, también hacia atrás | `domain/signals/piecewise_sequence.py` | `tests/test_convolution_study.py`: 17 formas de escribir comparadas con sus valores y 30 textos sin sentido en cada campo |
+| Tramos en forma cerrada, en n y en t | `domain/signals/closed_convolution.py` | 40 parejas discretas (convolución y correlación) y 30 continuas al azar contra la suma y la integral escritas en la prueba |
+| La pantalla | `application/convolution_study.py`, `ui/qml_convolution.py`, `ui/qml/Convolution.qml`, `ui/qml/Overlap*.qml` | `tests/test_qml_convolution.py`: los nueve ejemplos, moverse por n y t, estado estropeado y anchos de 640 a 1440 |
+
+Problemas con solución oficial (regla 11): 14, de UT Austin, UPC y GATE; coinciden en los instantes comparados. Entre ellos, la salida por tramos del final de la UPC de 7-1-2022 (ej. 1.5), que estaba como parcial por hacerse con muestras. Los enunciados son los de las pruebas y catálogos que ya había, sin volver a abrir los PDF. El de Tsinghua 2019 no trae solución: se comprueba aparte y no cuenta.
+
+De más respecto a la maqueta, que trunca las señales infinitas a una ventana y solo trabaja en n:
+
+- Tiempo continuo, que la maqueta daba por pendiente, con δ incluidos.
+- La expresión de cada tramo y entre qué límites se solapan (SS-10, forma cerrada).
+- Señales que duran siempre, hacia cualquier lado. Si la suma no converge, lo dice.
+- La tabla de copias desplazadas, la convolución circular con N a elegir y qué muestras se pisan.
+- En la correlación: energía, ortogonalidad, parecido máximo y desplazamiento.
+
+Lo que falta:
+
+- Dibujar las señales a mano o leerlas de una foto.
+- Convolución con sinc (se remite al espectro en «Señales y Fourier»).
+- Resultados con letras (a, T, A).
+- Correlación de señales periódicas o de potencia: no converge y se rechaza. La de una periódica está en «Señales y Fourier».
+- Exponenciales continuas muy rápidas frente a la duración de la otra señal (e^(−10⁶t) con un pulso de 1) se salen de rango; hay que cambiar de unidad.
+
 ## Puntos apuntados al rediseñar las pantallas
 
 ### Señales y sistemas
@@ -1028,8 +1054,8 @@ Pantallas del rediseño:
 | SS-6 | Falta | h[n] en forma cerrada y sistema inverso general | hecho: residuez + inverse_system_report con causalidad/estabilidad razonadas. 2026-12-23: `residuez` fallaba con polos repetidos; arreglado |
 | SS-7 | Falta | Extremos de |H(F)| | hecho: frequency_response_extrema exacto via derivada en cos(w) |
 | SS-8 | Falta | Salida a sinusoides y a pulsos, con pasos | hecho: régimen permanente por componentes (frequency_response) y salida a pulsos por convolución (filter/impulse_response) |
-| SS-9 | Falta | Señales periódicas en forma cerrada | hecho: fourier_coeffs_closed_form (rect_pulse/triangular/sawtooth/exponential) verificado contra integración numérica |
-| SS-10 | Falta | Convolución y correlación: forma cerrada y N mínima | hecho: convolución continua exacta de pulsos rectangulares + autocorrelación periódica cerrada; soporte y N mínima DFT ya existían (linear_conv_bounds) |
+| SS-9 | Falta | Señales periódicas en forma cerrada | hecho: fourier_coeffs_closed_form (rect_pulse/triangular/sawtooth/exponential) verificado contra integración numérica. 2026-12-23: exact_fourier, sin muestrear, para cualquier base a trozos |
+| SS-10 | Falta | Convolución y correlación: forma cerrada y N mínima | hecho: convolución continua exacta de pulsos rectangulares + autocorrelación periódica cerrada; soporte y N mínima DFT ya existían (linear_conv_bounds). 2026-12-23: forma cerrada por tramos para cualquier pareja a trozos, en n y en t (closed_convolution) |
 | SS-11 | Falta | FDM y modulación general | hecho: FDM con fm mínima/márgenes (FDMReport) y recuperación por demodulación coherente; TDM añadido |
 | SS-12 | Falta | Filtro ideal ↔ respuesta impulsional | hecho: par ideal Π↔sinc en library/sampling/frequency-sampling con dibujo |
 | SS-13 | Falta | Leer una DFT con el modelo del sistema | hecho: infer_echo_parameters/infer_echo_from_dft_magnitudes (a y L del eco con intervalo) sobre spectral_read |
@@ -1107,7 +1133,7 @@ Pantallas del rediseño:
 - **Tipo:** Falta
 - **Qué hay que hacer:** Soporte, expresión por tramos, convolución continua, y la N mínima de la DFT para obtener r_y sin aliasing.
 - **Evidencia / dónde:** 2º parcial 2025 ej. 3.5–3.6 (N ≥ 29).
-- **Estado:** hecho: convolución continua exacta de pulsos rectangulares + autocorrelación periódica cerrada; soporte y N mínima DFT ya existían (linear_conv_bounds)
+- **Estado:** hecho: convolución continua exacta de pulsos rectangulares + autocorrelación periódica cerrada; soporte y N mínima DFT ya existían (linear_conv_bounds). 2026-12-23: forma cerrada por tramos para cualquier pareja a trozos, en n y en t (closed_convolution)
 
 #### SS-11 · FDM y modulación general
 

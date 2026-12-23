@@ -296,6 +296,12 @@ def formula(w: Wave, bits: P.Bits, T=None) -> Formula | None:
     return None
 
 
+def _plus_first(rows: list) -> list:
+    """«1 − e^(−2t)» mejor que «−e^(−2t) + 1»."""
+    i = next((i for i, r in enumerate(rows) if r[0] > 0), 0)
+    return [rows[i], *rows[:i], *rows[i + 1:]] if rows else rows
+
+
 def _terms(bits: list[P.Bit]) -> str:
     """Los trozos de un tramo, como cuenta en t."""
     rows: list[tuple[float, str]] = []
@@ -304,7 +310,7 @@ def _terms(bits: list[P.Bit]) -> str:
         if i in done:
             continue
         power = "" if not b.m else "t" if b.m == 1 else f"t{sup(b.m)}"
-        grow = f"e^({'−' if b.s.real < 0 else ''}{_by(abs(b.s.real), 't')})" if b.s.real else ""
+        grow = "e^t" if b.s.real == 1 else f"e^({'−' if b.s.real < 0 else ''}{_by(abs(b.s.real), 't')})" if b.s.real else ""
         if b.s.imag:
             mate = next((j for j in range(i + 1, len(bits)) if j not in done and bits[j].m == b.m and abs(bits[j].s - b.s.conjugate()) < 1e-9 * abs(b.s)), None)
             if mate is not None:
@@ -320,6 +326,7 @@ def _terms(bits: list[P.Bit]) -> str:
         else:
             rows.append((b.c.real, "·".join(p for p in (power, grow) if p)))
     rows.sort(key=lambda r: (r[1] == "", r[1].count("t")), reverse=False)
+    rows = _plus_first(rows)
     return "0" if not rows else _sum([(Fraction(c).limit_denominator(999) if abs(float(Fraction(c).limit_denominator(999)) - c) < 1e-12 * abs(c) else c, what) for c, what in rows])
 
 
