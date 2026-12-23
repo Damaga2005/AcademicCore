@@ -2399,9 +2399,9 @@ Hecho — **Latches y varios relojes**, dentro de «Tiempos» (`application/logi
 - Periodo mínimo exacto, probar con otro periodo, y cuánto puede tardar de más cada bloque.
 - Avisa de los latches abiertos a la vez que forman un lazo, y de las entradas que no van con ningún reloj.
 - Practicar: tiempo prestado, periodo de un lazo de latches, hold entre dos fases, subida y bajada, y dos relojes distintos.
-- Respuestas publicadas: 10 coinciden y 9 no se cuentan (`DIGITAL_DL8_MATRIX.md`, § 2 bis).
+- Respuestas publicadas: 16 coinciden y 3 quedan parciales (`DIGITAL_DL8_MATRIX.md`, § 2 bis).
 
-Límites: hasta 40 piezas. Un latch captura en el primer cierre después de abrirse el que le manda el dato, así que los latches con pulso, uno detrás de otro con el mismo pulso, no salen bien. Al tomar un logigrama, todos los relojes van al mismo periodo, suben en 0 y bajan a la mitad.
+Límites: hasta 40 piezas. Los latches de pulso (hecho el 2026-12-23) se abren en un flanco y duran lo mismo a cualquier periodo; todos con el pulso perfecto, sin contar que se estreche por el camino. Al tomar un logigrama, todos los relojes van al mismo periodo, suben en 0 y bajan a la mitad.
 
 Hecho — **Contadores de rizado**, dentro de «Asíncronos» (`application/logic_ripple.py`; `ui/qml_logic_ripple.py`; `LogicRipple.qml`, `LogicNoClock.qml`; las cuentas, de `seq/asincrono.py` y `seq/rizado.py`). No está en la maqueta:
 

@@ -15,7 +15,10 @@ from academic_core.errors import ValidationError
 
 
 # -- cuenta aparte: se siguen los datos ciclo a ciclo, por todos los caminos uno a uno ---------
-def _some(r):
+LATCH = ("high", "low", "rise", "fall")
+
+
+def _some(r, pulses=False):
     """Relojes, piezas y bloques al azar. Los bloques van en orden: cada uno solo mira a los de antes."""
     clocks = {}
     for k in range(r.randint(1, 3)):
@@ -24,9 +27,9 @@ def _some(r):
         clocks[f"k{k}"] = (T, up, (up + r.randrange(10, T, 10)) % T)
     parts, blocks = {}, {}
     for k in range(r.randint(2, 4)):
-        kind = r.choice(("up", "down", "high", "low", "high", "low"))
+        kind = r.choice(("up", "rise", "rise", "fall", "high", "low") if pulses else ("up", "down", "high", "low", "high", "low"))
         cq, dq = r.randint(2, 10), r.randint(2, 10)
-        parts[f"R{k}"] = {"kind": kind, "clock": r.choice(list(clocks)), "tpd": cq, "tcd": r.randint(0, cq), "tpdq": dq, "tcdq": r.randint(0, dq), "ts": r.randint(0, 6), "th": r.randint(0, 6)}
+        parts[f"R{k}"] = {"kind": kind, "clock": r.choice(list(clocks)), "tpd": cq, "tcd": r.randint(0, cq), "tpdq": dq, "tcdq": r.randint(0, dq), "ts": r.randint(0, 6), "th": r.randint(0, 6), "wide": r.randint(1, 28) if pulses else 0}
     for k in range(r.randint(1, 4)):
         slow = r.randint(2, 60)
         have = [*parts, *blocks]
@@ -37,9 +40,9 @@ def _some(r):
     skew = r.choice((0, 0, 3))
     text = [f"reloj {n} periodo={T} subida={a} bajada={b}" for n, (T, a, b) in clocks.items()] + ([f"incertidumbre {skew}"] if skew else [])
     for n, p in parts.items():
-        latch = p["kind"] in ("high", "low")
+        latch = p["kind"] in LATCH
         extra = f" tcdq={p['tcdq']} tpdq={p['tpdq']}" if latch else ""
-        text.append(f"{'latch' if latch else 'ff'} {n} tcd={p['tcd']} tpd={p['tpd']}{extra} ts={p['ts']} th={p['th']} reloj={p['clock']}" + {"down": " flanco=desc", "low": " nivel=bajo"}.get(p["kind"], ""))
+        text.append(f"{'latch' if latch else 'ff'} {n} tcd={p['tcd']} tpd={p['tpd']}{extra} ts={p['ts']} th={p['th']} reloj={p['clock']}" + {"down": " flanco=desc", "low": " nivel=bajo", "fall": " nivel=bajo"}.get(p["kind"], "") + (f" pulso={p['wide']}" if p["kind"] in ("rise", "fall") else ""))
     text += [f"comb {n} tcd={b['tcd']} tpd={b['tpd']}" for n, b in blocks.items()]
     text += [f"{x} -> {n}" for n, e in [*parts.items(), *blocks.items()] for x in e["from"]]
     return clocks, parts, blocks, skew, "\n".join(text)
@@ -66,7 +69,9 @@ def _by_hand(clocks, parts, blocks, skew, scale):
     def window(n, k):
         T, up, down = (x * scale for x in clocks[parts[n]["clock"]])
         kind = parts[n]["kind"]
-        opens = up if kind in ("up", "high") else down
+        opens = up if kind in ("up", "high", "rise") else down
+        if kind in ("rise", "fall"):
+            return opens + k * T, opens + k * T + parts[n]["wide"]
         shuts = opens if kind in ("up", "down") else down if kind == "high" else up
         return opens + k * T, shuts + k * T + (T if kind in ("high", "low") and shuts < opens else 0)
     routes = {n: _routes(parts, blocks, n) for n in parts}
@@ -79,7 +84,7 @@ def _by_hand(clocks, parts, blocks, skew, scale):
     def target(o, j):                                       # el primer cierre después de salir
         T = clocks[parts[j]["clock"]][0] * scale
         k = int(o / T) - 3
-        while window(j, k)[1] <= o:
+        while window(j, k)[parts[j]["kind"] not in ("rise", "fall")] <= o:     # el de pulso, el que se abre después
             k += 1
         return k
     goal = {(o, j): target(o, j) for o, _n, _k in opens for j in parts}
@@ -93,7 +98,7 @@ def _by_hand(clocks, parts, blocks, skew, scale):
                         at = (j, goal[(o, j)])
                         come[at] = max(come.get(at, -10**9), leaves[(n, k)] + slow)
         for (j, k), t in come.items():
-            if parts[j]["kind"] in ("high", "low") and (j, k) in leaves and t + parts[j]["tpdq"] > leaves[(j, k)]:
+            if parts[j]["kind"] in LATCH and (j, k) in leaves and t + parts[j]["tpdq"] > leaves[(j, k)]:
                 leaves[(j, k)], moved = t + parts[j]["tpdq"], True
         if not moved:
             break
@@ -103,7 +108,7 @@ def _by_hand(clocks, parts, blocks, skew, scale):
     size = lambda lap: sorted((n, v) for (n, _k), v in late(lap).items())  # noqa: E731
     if any(size(k) != size(laps - 6) for k in range(12, laps - 5)):      # un lazo puede abarcar varias vueltas
         return None
-    setup, hold, loan = {}, {}, {n: 0 for n, p in parts.items() if p["kind"] in ("high", "low")}
+    setup, hold, loan = {}, {}, {n: 0 for n, p in parts.items() if p["kind"] in LATCH}
     lap = laps - 6
     for o, n, k in opens:
         if not lap * big <= o - window(n, 0)[0] < (lap + 1) * big:
@@ -123,11 +128,12 @@ def _by_hand(clocks, parts, blocks, skew, scale):
     return setup, hold, {n: max(0, v) for n, v in loan.items()}
 
 
-def test_against_following_every_cycle():
+@pytest.mark.parametrize("pulses, enough", [(False, 150), (True, 120)])
+def test_against_following_every_cycle(pulses, enough):
     kinds, done = set(), 0
     for seed in range(600):
         r = random.Random(seed)
-        clocks, parts, blocks, skew, text = _some(r)
+        clocks, parts, blocks, skew, text = _some(r, pulses)
         scale = r.choice((1, 1, 2, Fraction(1, 2)))
         first = next(iter(clocks.values()))[0]
         s = L.study(L.read(text), str(first * scale if scale != Fraction(1, 2) else first // 2))
@@ -137,6 +143,8 @@ def test_against_following_every_cycle():
         if mine is None:
             assert not s.pairs and not s.margins
             continue
+        in_time = min(mine[0].values()) >= 0
+        assert s.in_time is in_time and (s.margins != ()) == (in_time and bool(blocks))
         setup, hold, loan = mine
         assert {(p.start, p.end): p.setup for p in s.pairs} == setup, (seed, text)
         assert {(p.start, p.end): p.hold for p in s.pairs} == hold, (seed, text)
@@ -154,7 +162,7 @@ def test_against_following_every_cycle():
                 fits.append(got is not None and min(got[0].values()) >= 0)
             assert fits == [True, more is None], (seed, text, n, more)
         done += 1
-    assert done > 150 and kinds == {(True, True), (True, False), (False, False)}
+    assert done > enough and kinds == {(True, True), (True, False), (False, False)}
 
 
 def test_the_least_period_is_the_least():
@@ -205,9 +213,45 @@ def test_weste_harris_10_5():
     assert {x.most for x in half.loans} == {225}
 
 
+PULSE = TABLE["latch"] + " pulso=80"
+
+
+def _loop(kind, period=500, tcd=0):
+    """Un solo elemento y la lógica, de la que se pregunta cuánto puede o tiene que tardar: ella sola, sin retardo."""
+    return L.study(L.read(f"reloj x periodo={period} subida=0 bajada=250\n{kind} reloj=x\ncomb C tcd={tcd} tpd={tcd}\nA -> C\nC -> A"))
+
+
+def test_weste_harris_10_1_and_10_3():
+    """10.1 a y c, y 10.3 a, b y d: lo que puede tardar la lógica, y lo que tiene que tardar como poco."""
+    flop, pulse = _loop(f"ff A {TABLE['ff']}"), _loop(f"latch A {PULSE}")
+    assert (dict(flop.margins)["C"], dict(pulse.margins)["C"]) == (385, 460)
+    half = L.study(L.read(f"reloj x periodo=500 subida=0 bajada=250\nlatch A {TABLE['latch']} reloj=x\nlatch B {TABLE['latch']} reloj=x nivel=bajo\nA -> B\nB -> A"))
+    assert (flop.pairs[0].needs, {p.needs for p in half.pairs}, pulse.pairs[0].needs) == (0, {0}, 75)
+
+
+def test_weste_harris_10_5_pulse():
+    """Apartado d."""
+    assert _loop(f"latch A {PULSE}").loans[0].most == 55
+
+
+def test_pulse_latches():
+    slow = "reloj x periodo={0} subida=0 bajada=250\nlatch A " + PULSE + " reloj=x\ncomb C tcd=100 tpd=300\nA -> C\nC -> A"
+    s = L.study(L.read(slow.format(500)))
+    assert s.good and s.least == 340 and s.most is None
+    for bad in ("reloj x periodo=70 subida=0 bajada=35", "reloj x periodo=500 subida=0 bajada=250"):
+        with pytest.raises(ValidationError, match="pulso"):
+            L.study(L.read(slow.format(500).replace("reloj x periodo=500 subida=0 bajada=250", bad).replace("pulso=80", "pulso=0" if "500" in bad else "pulso=80")))
+    with pytest.raises(ValidationError, match="dura más"):
+        L.study(L.read(slow.format(500)), "70")
+    wide = L.study(L.read(slow.format(500).replace("tpd=300", "tpd=100").replace("pulso=80", "pulso=300").replace("tcd=100", "tcd=100")))
+    assert wide.least is None                               # el hold no depende del periodo
+    # con lógica lenta de sobra para el hold y corta de vuelta, manda que el pulso quepa
+    fits = L.study(L.read("reloj x periodo=500 subida=0 bajada=250\nlatch A tcd=5 tpd=5 tcdq=5 tpdq=5 ts=0 th=0 reloj=x pulso=90\ncomb C tcd=85 tpd=85\nentradas: D\nD -> C\nC -> A"))
+    assert fits.least == 90 and L.read(fits.net.text()) == fits.net
+
+
 def test_latches_open_at_once_race():
-    """Dos latches abiertos a la vez dan la vuelta sin parar, a cualquier periodo. Por eso el motor no sirve para
-    los latches con pulso (10.1 c, 10.3 d y 10.5 d): ahí el dato es del pulso siguiente."""
+    """Dos latches abiertos a la vez dan la vuelta sin parar, a cualquier periodo."""
     s = L.study(L.read(f"reloj x periodo=500 subida=0 bajada=80\nlatch A {TABLE['latch']} reloj=x\ncomb C tcd=100 tpd=200\nA -> C\nC -> A"))
     assert not s.settles and s.races and s.least is None
     slow = L.study(L.read(L.EXAMPLES[1][1]), "500")
@@ -281,6 +325,16 @@ def test_exercise_answers_by_another_way():
             else:
                 row[2], row[3] = "0", L.show(t.answer + off)
                 assert (min(p.setup for p in L.study(net).pairs if p.start == "A") >= 0) is good
+    most = set()
+    for seed in range(30):
+        t = L.task("pulse", seed)
+        most.add("como mucho" in t.text)
+        for off, good in ((0, True), (1 if "como mucho" in t.text else -1, False)):
+            net = t.net.copy()
+            net.logic[0][2:] = [L.show(t.answer + off)] * 2
+            s = L.study(net)
+            assert (s.in_time if "como mucho" in t.text else s.pairs[0].hold >= 0) is good
+    assert most == {True, False}
     for seed in range(12):
         t = L.task("loop", seed)
         assert L.study(t.net, L.show(t.answer)).settles and not L.study(t.net, L.show(t.answer - 1)).settles

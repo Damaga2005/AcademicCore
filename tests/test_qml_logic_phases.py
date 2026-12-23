@@ -52,8 +52,10 @@ def test_switching_and_writing(screen):  # noqa: F811
     _type(widget, "phase:logic:1:3", "500")
     _wait(b)
     assert b.view["loans"][1][3] == "190" and b.ask["example"] == -1
-    _press(widget, b, "phaseTurn:parts:1")                  # latch con 0 → biestable ↑
-    assert b.ask["parts"][1][2] == "Biestable ↑" and [x[0] for x in b.view["loans"]] == ["L2"]
+    for kind in ("Latch, pulso ↑", "Latch, pulso ↓", "Biestable ↑"):
+        _press(widget, b, "phaseTurn:parts:1")
+        assert b.ask["parts"][1][2] == kind
+    assert [x[0] for x in b.view["loans"]] == ["L2"]
     _type(widget, "phase:clocks:0:0", "ck")
     _wait(b)
     assert [r[3] for r in b.ask["parts"]] == ["ck"] * 4 and b.ask["wrong"] == ""
@@ -166,3 +168,25 @@ def test_fits(screen, w, mode):  # noqa: F811
         QTest.qWait(150)
         slides = [i.property("text") for n in ("logicScreen", "phaseRows", "phaseLoans", "phaseTrip", "phasePaths", "phaseWindows", "phaseMargins") for item in _all(widget, n) for i in _items(item)]     # las tablas se deslizan
         assert [x for x in _overflowing(_page(widget)) if x[1] is not None and x[1] not in slides] == []
+
+
+def test_pulse_latches(screen):  # noqa: F811
+    widget, b = _open(screen)
+    b.example(5)
+    _wait(b)
+    assert _facts(b)["Periodo mínimo"] == "480 ps"      # (480 + 400 + 2 · 40) / 2
+    assert {r[0]: r[3] for r in b.view["loans"]} == {"A": "nada", "B": "30"}
+    b.section("paths")
+    b.watch("hold")
+    assert "al menos 75 ps" in b.view["needs"]
+    b.cell("logic", 0, 2, "50")
+    _wait(b)
+    assert not b.view["good"] and b.view["in_time"] and b.view["margins"]     # falla el hold, y lo que sobra de setup se sigue viendo
+    b.period("60")
+    _wait(b)
+    assert "dura más" in b.ask["wrong"]
+    b.period("")
+    before = [r[2] for r in b.ask["parts"]]
+    b.turn("parts", 0)
+    _wait(b)
+    assert before == ["Latch, pulso ↑"] * 2 and b.ask["parts"][0][2] == "Latch, pulso ↓"

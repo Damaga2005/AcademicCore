@@ -19,15 +19,18 @@ from academic_core.domain.digital.seq import sta as S
 from academic_core.errors import ValidationError
 
 MAX_PARTS, MAX_STEPS = 40, 24
-KINDS = (("up", "Biestable ↑"), ("down", "Biestable ↓"), ("high", "Latch con 1"), ("low", "Latch con 0"))
+KINDS = (("up", "Biestable ↑"), ("down", "Biestable ↓"), ("high", "Latch con 1"), ("low", "Latch con 0"), ("rise", "Latch, pulso ↑"), ("fall", "Latch, pulso ↓"))
 TIMES = {"ff": (("tcd", "t_cq mín."), ("tpd", "t_cq máx."), ("ts", "Setup"), ("th", "Hold")),
          "latch": (("tcd", "t_cq mín."), ("tpd", "t_cq máx."), ("tcdq", "t_dq mín."), ("tpdq", "t_dq máx."), ("ts", "Setup"), ("th", "Hold"))}
-_ENGINE = {"up": "asc", "down": "desc", "high": "alto", "low": "bajo"}
-_BACK = {v: k for k, v in _ENGINE.items()}
+TIMES["pulse"] = (*TIMES["latch"], ("pulso", "Pulso"))
+_FAMILY = {"high": "latch", "low": "latch", "rise": "pulse", "fall": "pulse"}
+_EXTRA = {"down": " flanco=desc", "low": " nivel=bajo", "fall": " nivel=bajo"}
+_BACK = {"asc": "up", "desc": "down", "alto": "high", "bajo": "low"}
+_BACK_PULSE = {"alto": "rise", "bajo": "fall"}
 
 
 def family(kind: str) -> str:
-    return "latch" if kind in ("high", "low") else "ff"
+    return _FAMILY.get(kind, "ff")
 
 
 def _dot(v: str) -> str:
@@ -46,7 +49,7 @@ class Net:
     logic: list[list[str]] = field(default_factory=list)    # nombre, de dónde le llega, mínimo, máximo
     ins: list[list[str]] = field(default_factory=list)      # nombre, reloj, flanco, mínimo, máximo
     outs: list[list[str]] = field(default_factory=list)     # nombre, de dónde sale, reloj, flanco, mínimo, máximo
-    times: dict[str, list[str]] = field(default_factory=lambda: {"ff": ["35", "50", "65", "30"], "latch": ["35", "50", "35", "40", "25", "30"]})
+    times: dict[str, list[str]] = field(default_factory=lambda: {"ff": ["35", "50", "65", "30"], "latch": ["35", "50", "35", "40", "25", "30"], "pulse": ["35", "50", "35", "40", "25", "30", "80"]})
     own: dict[str, list[str]] = field(default_factory=dict)  # los que no usan los tiempos comunes
     skew: str = "0"
 
@@ -75,8 +78,7 @@ class Net:
         for n, _x, kind, clock in self.parts:
             fam = family(kind)
             vals = " ".join(f"{k}={_dot(v)}" for (k, _t), v in zip(TIMES[fam], self.own.get(n) or self.times[fam], strict=True))
-            extra = {"down": " flanco=desc", "low": " nivel=bajo"}.get(kind, "")
-            lines.append(f"{fam} {n} {vals} reloj={clock}{extra}")
+            lines.append(f"{'ff' if fam == 'ff' else 'latch'} {n} {vals} reloj={clock}{_EXTRA.get(kind, '')}")
         lines += [f"comb {n} tcd={_dot(a)} tpd={_dot(b)}" for n, _x, a, b in self.logic]
         lines += [f"entrada {n} reloj={c} min={_dot(a)} max={_dot(b)}{' flanco=desc' if e == 'down' else ''}" for n, c, e, a, b in self.ins]
         lines += [f"salida {n} reloj={c} max={_dot(b)} min={_dot(a)}{' flanco=desc' if e == 'down' else ''}" for n, _x, c, e, a, b in self.outs]
@@ -135,9 +137,10 @@ def _net(red: S.RedSTA) -> Net:
         elif e.tipo == "sal":
             net.outs.append([n, start, e.reloj, _BACK[e.modo], _plain(-e.th), _plain(e.ts)])
         else:
-            net.parts.append([n, start, _BACK[e.modo], e.reloj])
-            mine = [_plain(getattr(e, k)) for k, _t in TIMES[e.tipo]]
-            if seen.setdefault(e.tipo, mine) != mine:
+            kind = (_BACK if e.pulso is None else _BACK_PULSE)[e.modo]
+            net.parts.append([n, start, kind, e.reloj])
+            mine = [_plain(getattr(e, k)) for k, _t in TIMES[family(kind)]]
+            if seen.setdefault(family(kind), mine) != mine:
                 net.own[n] = mine
     net.times |= seen
     return net
@@ -189,6 +192,7 @@ class Pair:
     early_launch: Fraction
     setups: tuple[Window, ...]
     holds: tuple[Window, ...]
+    needs: Fraction                                         # lo menos que tiene que tardar la lógica de por medio para el hold
 
 
 @dataclass(frozen=True)
@@ -219,7 +223,12 @@ class Study:
 
     @property
     def good(self) -> bool:
-        return self.settles and all(p.setup >= 0 and p.hold >= 0 for p in self.pairs)
+        return self.in_time and all(p.hold >= 0 for p in self.pairs)
+
+    @property
+    def in_time(self) -> bool:
+        """Todos los datos llegan antes del setup, se mantengan luego o no."""
+        return self.settles and all(p.setup >= 0 for p in self.pairs)
 
 
 def study(net: Net, period: str = "") -> Study:
@@ -229,6 +238,9 @@ def study(net: Net, period: str = "") -> Study:
         raise ValidationError("El periodo tiene que ser mayor que 0.")
     scale = want / red.periodo
     rep = S.analizar(red, scale)
+    if rep.pulsos_largos:
+        n = rep.pulsos_largos[0]
+        raise ValidationError(f"Con ese periodo, el pulso de {n} ({show(red.elementos[n].pulso)}) dura más que el de su reloj ({show(S.periodo_de(red, n, scale))}).")
     ways = _parts(red)
     pairs, loans = [], []
     if rep.converge:
@@ -241,8 +253,8 @@ def study(net: Net, period: str = "") -> Study:
                 loans.append(Loan(n, o, rep.llegada[n], rep.prestamo[n], c - o - e.ts))
     pairs.sort(key=lambda p: min(p.setup, p.hold))
     fit = S.periodo_exacto(red)
-    good = rep.converge and all(p.setup >= 0 and p.hold >= 0 for p in pairs)
-    return Study(net, red, scale, want, rep.converge, not rep.converge and not S.analizar(red, scale * 10**9).converge, tuple(pairs), tuple(loans), fit.minimo, fit.maximo, _margins(red, scale) if good else (), tuple(S.puntos_de_metaestabilidad(red)))
+    in_time = rep.converge and all(p.setup >= 0 for p in pairs)
+    return Study(net, red, scale, want, rep.converge, not rep.converge and not S.analizar(red, scale * 10**9).converge, tuple(pairs), tuple(loans), fit.minimo, fit.maximo, _margins(red, scale) if in_time else (), tuple(S.puntos_de_metaestabilidad(red)))
 
 
 def _exact(v: Decimal) -> Fraction:
@@ -276,7 +288,7 @@ def _pair(red, ways, routes, rep, s: S.Par, h: S.Par, scale) -> Pair:
     ht = [(f"abre {i}" if a.tipo == "latch" else f"flanco de {i}", h.lanzamiento), ({"ent": f"{i}, mín."}.get(a.tipo, f"t_dq de {i}" if quick < a.tcd else f"t_cq de {i}"), quick), *_terms(red, fast, False), (f"hold de {j}" if b.tipo != "sal" else f"{j}, mín.", -b.th), ("desfase", -u)]
     keep = lambda ts: tuple(t for k, t in enumerate(ts) if t[1] or not k)  # noqa: E731
     mine = lambda rows: tuple(Window(p.lanzamiento, p.cierre, p.holgura) for p in rows if (p.origen, p.destino) == (i, j))  # noqa: E731
-    return Pair(i, j, slow, fast, s.holgura, h.holgura, keep(st), keep(ht), q + long, s.cierre, h.lanzamiento + quick + short, h.cierre, s.lanzamiento, h.lanzamiento, mine(rep.setup_ventanas), mine(rep.hold_ventanas))
+    return Pair(i, j, slow, fast, s.holgura, h.holgura, keep(st), keep(ht), q + long, s.cierre, h.lanzamiento + quick + short, h.cierre, s.lanzamiento, h.lanzamiento, mine(rep.setup_ventanas), mine(rep.hold_ventanas), max(Fraction(0), short - h.holgura))
 
 
 def total(p: Pair, what: str, unit: str) -> str:
@@ -373,6 +385,9 @@ def follow(s: Study, start: str) -> tuple[Stop, ...]:
 
 
 # -- lo que se dibuja -------------------------------------------------------------------------
+_WHEN = {"high": "= 1", "low": "= 0", "rise": "⊓ ↑", "fall": "⊓ ↓"}
+
+
 def drawing(s: Study, hot: tuple[str, ...] = ()) -> dict:
     """El circuito desplegado, como en «Tiempos»."""
     red = s.red
@@ -381,7 +396,7 @@ def drawing(s: Study, hot: tuple[str, ...] = ()) -> dict:
     outs = [[n] for n, e in red.elementos.items() if e.tipo == "sal"]
     shape = SimpleNamespace(regs=seq, outs=outs, inputs=lambda: [*red.entradas, *(n for n, e in red.elementos.items() if e.tipo == "ent")])
     plot = picture(shape, SimpleNamespace(componentes=parts, preds=red.preds, orden=red.orden), hot)
-    kind = {r[0]: f"{r[3]} {'↑' if r[2] == 'up' else '↓' if r[2] == 'down' else '= 1' if r[2] == 'high' else '= 0'}" for r in s.net.parts}
+    kind = {r[0]: f"{r[3]} {'↑' if r[2] == 'up' else '↓' if r[2] == 'down' else _WHEN[r[2]]}" for r in s.net.parts}
     for n in plot["nodes"]:
         if n["kind"] == "reg":
             n["sub"] = kind[n["name"]]
@@ -476,6 +491,7 @@ def trip_waves(s: Study, start: str, stops: tuple[Stop, ...]) -> dict:
 
 # -- ejemplos ---------------------------------------------------------------------------------
 _L = "tcd=35 tpd=50 tcdq=35 tpdq=40 ts=25 th=30 reloj=clk"
+_P = _L + " pulso=80"
 _F = "tcd=35 tpd=50 ts=65 th=30 reloj=clk"
 EXAMPLES = (
     ("Dos latches por ciclo", f"reloj clk periodo=1000 subida=0 bajada=500\nff F {_F}\nlatch L1 {_L} nivel=bajo\nlatch L2 {_L}\nff G {_F}\ncomb C1 tcd=100 tpd=600\ncomb C2 tcd=100 tpd=300\ncomb C3 tcd=100 tpd=600\nentradas: D\nD -> F\nF -> C1\nC1 -> L1\nL1 -> C2\nC2 -> L2\nL2 -> C3\nC3 -> G"),
@@ -483,11 +499,12 @@ EXAMPLES = (
     ("Dos fases separadas", f"reloj f1 periodo=1000 subida=0 bajada=440\nreloj f2 periodo=1000 subida=500 bajada=940\nlatch L1 {_L.replace('clk', 'f1')}\nlatch L2 {_L.replace('clk', 'f2')}\ncomb C1 tcd=0 tpd=350\ncomb C2 tcd=0 tpd=400\nL1 -> C1\nC1 -> L2\nL2 -> C2\nC2 -> L1"),
     ("Flanco de subida y de bajada", f"reloj clk periodo=1000 subida=0 bajada=500\nff A {_F}\nff B {_F} flanco=desc\ncomb C1 tcd=60 tpd=300\ncomb C2 tcd=60 tpd=250\nA -> C1\nC1 -> B\nB -> C2\nC2 -> A"),
     ("Un reloj el doble de rápido", f"reloj lento periodo=1000 subida=0 bajada=500\nreloj rapido periodo=500 subida=0 bajada=250\nff A {_F.replace('clk', 'lento')}\nff B {_F.replace('clk', 'rapido')}\ncomb C1 tcd=60 tpd=300\ncomb C2 tcd=60 tpd=280\nA -> C1\nC1 -> B\nB -> C2\nC2 -> A"),
+    ("Latches de pulso", f"reloj clk periodo=500 subida=0 bajada=250\nlatch A {_P}\nlatch B {_P}\ncomb C1 tcd=90 tpd=480\ncomb C2 tcd=80 tpd=400\nA -> C1\nC1 -> B\nB -> C2\nC2 -> A"),
 )
 
 
 # -- a mano -----------------------------------------------------------------------------------
-TASKS = (("loan", "Tiempo prestado"), ("loop", "Periodo de un lazo de latches"), ("gap", "Hold entre dos fases"), ("edges", "Subida y bajada"), ("clocks", "Dos relojes distintos"))
+TASKS = (("loan", "Tiempo prestado"), ("loop", "Periodo de un lazo de latches"), ("gap", "Hold entre dos fases"), ("edges", "Subida y bajada"), ("clocks", "Dos relojes distintos"), ("pulse", "Latch de pulso"))
 
 
 @dataclass(frozen=True)
@@ -515,7 +532,34 @@ def task(kind: str, seed: int) -> Task:
     raise ValidationError("No ha salido ningún ejercicio. Prueba con otro.")
 
 
+def _pulse(r: random.Random) -> Task | None:
+    ten = lambda a, b: 10 * r.randint(a // 10, b // 10)  # noqa: E731
+    cq, dq, ts, th, w, T = ten(40, 80), ten(30, 80), ten(20, 50), ten(20, 50), ten(40, 160), 100 * r.randint(5, 10)
+    cc = ten(10, cq)
+    net = read(f"reloj clk periodo={T} subida=0 bajada={T // 2}\nlatch A tcd={cc} tpd={cq} tcdq={cc} tpdq={max(cc, dq)} ts={ts} th={th} reloj=clk pulso={w}\ncomb C tcd=0 tpd=0\nA -> C\nC -> A")
+    dq = max(cc, dq)
+    s = study(net)
+    p = s.pairs[0]
+    if r.random() < 0.5:
+        if p.needs <= 0:
+            return None
+        return Task("pulse", f"La salida de A vuelve a su entrada pasando por C. A es un latch que se abre cuando sube el reloj y se cierra {w} ps después. ¿Cuánto tiene que tardar C como poco, en ps, para que se cumpla el hold?", net, "", p.needs,
+                    (f"El dato nuevo sale de A, como pronto, {cc} ps después de abrirse.", f"El pulso dura {w} ps y el viejo tiene que aguantar {th} más: hasta {w} + {th} = {w + th}.", f"{w + th} − {cc} = {show(p.needs)} ps."),
+                    ((Fraction(th - cc), "Eso sería con un biestable. El latch sigue abierto lo que dura el pulso."), (Fraction(w + th), "Una parte ya la pone el t_cq mínimo de A."), (Fraction(w - cc), "Falta el hold: el dato tiene que aguantar después de cerrarse.")))
+    v = dict(s.margins).get("C")
+    if not v:
+        return None
+    through, setup = Fraction(T - dq), Fraction(T + w - ts - cq)
+    if v != min(through, setup):
+        return None
+    return Task("pulse", f"La salida de A vuelve a su entrada pasando por C. A es un latch que se abre cuando sube el reloj y se cierra {w} ps después. El reloj va a {T} ps. ¿Cuánto puede tardar C como mucho, en ps?", net, "", v,
+                (f"Puede llegar hasta {ts} ps antes de que se cierre el pulso siguiente: {T} + {w} − {ts} − {cq} = {show(setup)}.", f"Pero si llega con el latch abierto también tarda en atravesarlo, y la vuelta entera tiene que caber en un periodo: {T} − {dq} = {show(through)}.", f"Manda el menor: {show(v)} ps."),
+                ((max(through, setup), "Hay dos límites: el setup del pulso y que la vuelta quepa en un periodo. Manda el menor."), (Fraction(T - cq - ts), "Eso sería con un biestable. Aquí puede llegar con el pulso ya empezado."), (Fraction(T), "Falta lo que tarda el latch.")))
+
+
 def _deal(kind: str, r: random.Random) -> Task | None:
+    if kind == "pulse":
+        return _pulse(r)
     ten = lambda a, b: 10 * r.randint(a // 10, b // 10)  # noqa: E731
     cq, dq, ts, th = ten(40, 80), ten(30, 60), ten(20, 50), ten(20, 50)
     cc = ten(10, cq)

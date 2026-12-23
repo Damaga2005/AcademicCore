@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: latches de pulso (UI-11), en la rama `ui/qml-base`
+
+- En «Tiempos → Latches y varios relojes», latches que se abren en un flanco y se cierran al acabar un pulso, con su ejemplo y su ejercicio. También se dice cuánto tiene que tardar la lógica como poco para el hold, y lo que sobra de setup aunque falle el hold.
+- Weste y Harris, capítulo 10: 16 de 19 respuestas coinciden y 3 quedan parciales (antes, 10, con 3 sin soporte y 6 parciales).
+- Corregido en el motor: el periodo exacto podía acabar en «error interno» si un lazo quedaba justo y otro no cabía.
+- Pruebas: `tests/test_logic_phases.py` y `tests/test_qml_logic_phases.py`, más las de `sta`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: cuánto tarda el circuito dibujado (UI-11), en la rama `ui/qml-base`
 
 - En el logigrama, con el tiempo de cada tipo de puerta: lo que tarda cada salida por el camino más largo y por el más corto, y si el más largo se recorre alguna vez.

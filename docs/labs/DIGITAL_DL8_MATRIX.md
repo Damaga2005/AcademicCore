@@ -150,19 +150,25 @@ latches van dentro de la lógica (0 en el circuito). Este recuento va aparte del
 | `WH4-10.11a` | periodo mínimo con 100 ps de desfase; 300, 400, 200, 350 | 700 ps | 700 ps | coincide |
 | `WH4-10.11b` | lo mismo; 300, 400, 400, 550 | 825 ps | 825 ps | coincide |
 | `WH4-10.11c` | lo mismo; 300, 900, 200, 350 | 1200 ps | 1200 ps | coincide |
+| `WH4-10.1a` | lo más que puede tardar la lógica con biestables, 500 ps | 385 ps | 385 ps | coincide |
+| `WH4-10.1c` | lo mismo con latches de pulso de 80 ps | 460 ps | 460 ps | coincide |
+| `WH4-10.3a` | lo menos que tiene que tardar la lógica, biestables | 0 | 0 | coincide |
+| `WH4-10.3b` | lo mismo, dos fases al 50 % | 0 | 0 | coincide |
+| `WH4-10.3d` | lo mismo, latches de pulso de 80 ps | 75 ps | 75 ps | coincide |
+| `WH4-10.5d` | lo más que se puede tomar prestado, pulso de 80 ps | 55 ps | 55 ps | coincide |
 
-En alcance 19: 10 coinciden, 0 discrepan, 3 sin soporte, 6 parciales.
+En alcance 19: 16 coinciden, 0 discrepan, 0 sin soporte, 3 parciales.
 
-- **Sin soporte:** `WH4-10.1c`, `10.3d` y `10.5d`, los latches con pulso. El modelo captura en el
-  primer cierre después de la apertura, que con el mismo pulso es el del propio pulso.
-- **Parciales, no cuentan como resueltas:** `WH4-10.1a-b`, `10.3a-c` y `10.5c`. Para que el motor
-  dé la respuesta, la prueba tendría que elegir cómo se reparte la lógica, cambiar de signo un
-  margen o calcular cuándo baja cada fase.
+- **Parciales, no cuentan como resueltas:** `WH4-10.1b`, `10.3c` y `10.5c`. Para que el motor dé
+  la respuesta, la prueba tendría que elegir cómo se reparte la lógica o calcular cuándo baja
+  cada fase.
 - **Fuera:** 10.5a es de biestables, que no toman prestado. 10.7 es una demostración, y del 10.13
   al 10.25 son de otros temas (dominó, simulación de transistores, metaestabilidad).
 
-Esto valida esos diez casos, no el análisis en general. Aparte, 600 circuitos al azar coinciden
-con una cuenta ciclo a ciclo escrita en la prueba.
+Esto valida esos 16 casos, no el análisis en general. Aparte, 1200 circuitos al azar, 600 de ellos
+con latches de pulso, coinciden con una cuenta ciclo a ciclo escrita en la prueba. Esa prueba
+encontró un fallo de `periodo_exacto`: con un lazo justo y otro demasiado lento a la vez podía
+acabar en «error interno». Corregido.
 
 ## 3. Mutaciones
 

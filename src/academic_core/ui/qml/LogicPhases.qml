@@ -132,7 +132,7 @@ Column {
                 clip: true
                 PathItem { id: net; objectName: "phaseNet"; width: Math.max(seen.inside, 96 * (plot?.columns ?? 0)); height: Math.max(120, implicitHeight); plot: logicphases.picture; family: Theme.font; colors: root.inks; Accessible.role: Accessible.Graphic; Accessible.name: "Circuito desplegado"; Accessible.description: root.v.steps ?? "" }
             }
-            Small { width: seen.inside; text: "Debajo de cada nombre, su reloj: con ↑ o ↓ cambia en ese flanco; con = 1 o = 0 está abierto mientras el reloj vale eso. Uno mismo puede salir a los dos lados." }
+            Small { width: seen.inside; text: "Debajo de cada nombre, su reloj: con ↑ o ↓ cambia en ese flanco; con = 1 o = 0 está abierto mientras el reloj vale eso; con ⊓ se abre en ese flanco y dura lo que el pulso. Uno mismo puede salir a los dos lados." }
             Rectangle { width: seen.inside; height: 1; color: Theme.hairline }
             Flow {
                 width: seen.inside
@@ -173,6 +173,7 @@ Column {
             PickTable { objectName: "phasePaths"; visible: rows.length > 0; width: parent.width; heads: ["De → a", "Por", "Sobra"]; shares: [10, 16, 7]; least: 96; rows: root.v.rows ?? []; now: root.v.row ?? -1; onChosen: i => logicphases.pick(i) }
             Words { visible: (root.v.rows ?? []).length === 0; text: "No hay ningún camino que mirar." }
             MonoText { objectName: "phaseSteps"; visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: root.v.fine ? Theme.ink : Theme.error_ink; text: root.v.steps ?? "" }
+            Words { objectName: "phaseNeeds"; visible: text !== ""; text: root.v.needs ?? "" }
             PickTable { objectName: "phaseWindows"; visible: rows.length > 0; width: Math.min(560, parent.width); choosable: false; heads: ["Sale en", root.a.what === "hold" ? "Cierre anterior" : "Se captura en", "Sobra"]; least: 84; rows: root.v.windows ?? [] }
             Small { visible: (root.v.windows ?? []).length > 0; text: "Los relojes no van a la par: estas son todas las veces, hasta que se repite." }
         }
@@ -193,7 +194,7 @@ Column {
             visible: root.a.section === "speed"
             width: board.inside
             spacing: 12
-            Words { text: root.v.good ? "Cuánto puede tardar de más cada bloque, él solo, con este periodo. En el que menos sobra es donde conviene mejorar." : "Primero hay que arreglar lo que falla: con este periodo no sobra nada que repartir." }
+            Words { text: root.v.in_time ? "Cuánto puede tardar de más cada bloque, él solo, con este periodo. En el que menos sobra es donde conviene mejorar." : "Primero hay que arreglar lo que falla: con este periodo no sobra nada que repartir." }
             PickTable { objectName: "phaseMargins"; visible: rows.length > 0; width: Math.min(560, parent.width); choosable: false; heads: ["Bloque", "Le sobra"]; rows: root.v.margins ?? [] }
         }
     }

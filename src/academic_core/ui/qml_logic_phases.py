@@ -51,7 +51,7 @@ class LogicPhasesBridge(_Saved):
             return
         if any(r[at] not in kinds for k, (at, kinds) in _TURN.items() for r in rows[k]):
             return
-        times = {k: [str(x) for x in n["times"][k]] for k in L.TIMES}
+        times = {k: [str(x) for x in n["times"].get(k, L.Net().times[k])] for k in L.TIMES}
         own = {str(k): [str(x) for x in v] for k, v in n["own"].items()}
         fam = {r[0]: L.family(r[2]) for r in rows["parts"]}
         if any(len(times[k]) != len(L.TIMES[k]) for k in times) or any(k not in fam or len(v) != len(L.TIMES[fam[k]]) for k, v in own.items()):
@@ -327,7 +327,7 @@ class LogicPhasesBridge(_Saved):
         used = {L.family(r[2]) for r in n.parts}
         return {"examples": [e[0] for e in L.EXAMPLES], "example": self._example, "raw": self._raw, "text": n.text(), "wrong": self._wrong, "full": len(n.fed) + len(n.ins) >= L.MAX_PARTS,
                 "clocks": n.clocks, "parts": [[r[0], r[1], names[r[2]], r[3]] for r in n.parts], "logic": n.logic, "ins": [[r[0], r[1], arrows[r[2]], *r[3:]] for r in n.ins], "outs": [[*r[:3], arrows[r[3]], *r[4:]] for r in n.outs],
-                "times": [{"id": f, "text": t, "heads": [x for _k, x in L.TIMES[f]], "row": n.times[f]} for f, t in (("ff", "Biestables"), ("latch", "Latches")) if f in used], "own": [{"name": k, "text": f"{k}: " + ", ".join(f"{t} {v}" for (_k, t), v in zip(L.TIMES[L.family(next(r[2] for r in n.parts if r[0] == k))], vals, strict=True))} for k, vals in n.own.items()],
+                "times": [{"id": f, "text": t, "heads": [x for _k, x in L.TIMES[f]], "row": n.times[f]} for f, t in (("ff", "Biestables"), ("latch", "Latches"), ("pulse", "Latches de pulso")) if f in used], "own": [{"name": k, "text": f"{k}: " + ", ".join(f"{t} {v}" for (_k, t), v in zip(L.TIMES[L.family(next(r[2] for r in n.parts if r[0] == k))], vals, strict=True))} for k, vals in n.own.items()],
                 "free": ", ".join(n.free()), "skew": "" if n.skew == "0" else n.skew, "unit": self._unit, "units": list(UNITS), "period": self._period, "gate": self._gate,
                 "sections": [{"id": i, "text": t} for i, t in SECTIONS], "section": self._section, "what": self._what}
 
@@ -364,6 +364,8 @@ class LogicPhasesBridge(_Saved):
         out["row"] = rows.index(p) if p is not None else -1
         out["steps"] = L.total(p, self._what, u) if p is not None else ""
         out["fine"] = p is not None and getattr(p, self._what) >= 0
+        out["needs"] = f"Entre {p.start} y {p.end} hace falta que la lógica tarde al menos {show(p.needs)} {u}." if p is not None and self._what == "hold" and p.needs else ""
+        out["in_time"] = s.in_time
         wins = (p.setups if self._what == "setup" else p.holds) if p is not None else ()
         out["windows"] = [[show(w.launch), show(w.close), show(w.slack)] for w in sorted(wins, key=lambda w: w.launch)] if len(wins) > 1 else []
         out["margins"] = [[n, f"{show(m)} {u}" if m is not None else "no se mide"] for n, m in s.margins]
@@ -395,7 +397,7 @@ class LogicPhasesBridge(_Saved):
 
 def _given(net: L.Net) -> list[str]:
     fams = {L.family(r[2]) for r in net.parts}
-    out = [f"{'Biestables' if f == 'ff' else 'Latches'}: " + ", ".join(f"{t} {v}" for (_k, t), v in zip(L.TIMES[f], net.times[f], strict=True)) for f in ("ff", "latch") if f in fams]
+    out = [f"{dict(ff='Biestables', latch='Latches', pulse='Latches de pulso')[f]}: " + ", ".join(f"{t} {v}" for (_k, t), v in zip(L.TIMES[f], net.times[f], strict=True)) for f in L.TIMES if f in fams]
     return [*out, *(f"{r[1]} → {r[0]} ({r[2]}–{r[3]}) → {', '.join(x[0] for x in net.fed if r[0] in L.feeds(x[1]))}" for r in net.logic)]
 
 
