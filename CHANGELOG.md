@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: cronogramas (UI-11), en la rama `ui/qml-base`
+
+- Se escribe el circuito (puertas y biestables), se dibujan las entradas y el motor calcula las salidas con sus retardos. O se dibujan a mano y se corrigen, diciendo por qué falla cada tramo.
+- Buses, marcas, medidas, pulsos falsos, setup y hold, capturas CSV de un analizador lógico, y guardar en CSV y VCD.
+- Un biestable con borrado y valor inicial 1 se quedaba sin definir al empezar: ahora cada puerta empieza con su valor. Lo encontraron las pruebas; solo afectaba a esta pantalla.
+- Pruebas: `tests/test_logic_waves.py` (biestables ciclo a ciclo contra una máquina escrita en la prueba, funciones al azar contra Python, anchura exacta del pulso falso, el VCD leído a mano) y `tests/test_qml_logic_waves.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: calculadoras (UI-11), en la rama `ui/qml-base`
 
 - 48 calculadoras digitales en QML: bases, enteros con signo, multiplicar y dividir, códigos, coma fija y flotante, detección y corrección de errores, conversión A/D, tiempos, memorias, caché y UART.

@@ -137,7 +137,11 @@ Column {
                         }
                     }
                 }
-                AcButton { objectName: "logicByHand"; small: true; text: "Hacer esta a mano"; onClicked: logictable.mineToo() }
+                Row {
+                    spacing: 8
+                    AcButton { objectName: "logicByHand"; small: true; text: "Hacer esta a mano"; onClicked: logictable.mineToo() }
+                    AcButton { objectName: "logicWave"; visible: !root.v.constant && root.t.size <= 6; small: true; text: "Ver su cronograma"; onClicked: { logicwaves.bring((root.v.short ?? []).find(f => f.id === root.v.form).text); logic.go("waves") } }
+                }
             }
             AcCard {
                 id: board
