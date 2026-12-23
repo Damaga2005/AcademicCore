@@ -12,9 +12,10 @@ from datetime import date
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QThreadPool, QUrl, Signal
-from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QKeySequence, QShortcut
+from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QKeySequence, QPalette, QShortcut
 from PySide6.QtWidgets import (
     QDockWidget, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+    QTextBrowser,
     QListWidgetItem, QMainWindow, QPushButton, QTabWidget,
     QTextEdit, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
 )
@@ -22,6 +23,7 @@ from PySide6.QtWidgets import (
 from academic_core import __version__
 from academic_core import startup_profile as profile
 from academic_core.application.ingest_batch import import_files, import_folder
+from academic_core.application.library_preview import preview_html
 from academic_core.application.library_view import entries, original_file
 from academic_core.ui import motion, routes
 from academic_core.ui import dialogs
@@ -208,16 +210,26 @@ class AcademicMainWindow(QMainWindow):
         list_panel = Panel("Recursos")
         self.res_list = QListWidget()
         self.res_list.setAccessibleName("Recursos")
+        self.res_list.setWordWrap(True)
+        self.res_list.setTextElideMode(Qt.TextElideMode.ElideNone)
+        self.res_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.res_list.setResizeMode(QListWidget.ResizeMode.Adjust)
+        self.res_list.setSpacing(2)
+        list_panel.setMinimumWidth(280)
         self.res_empty = EmptyState("Aún no hay recursos", "Importa un archivo para empezar tu biblioteca.")
         self.res_empty.set_action("Importar archivo…", lambda: self._import_resource())
         list_panel.add(self.res_list, 1)
         list_panel.add(self.res_empty, 1)
-        detail_panel = Panel("Detalles")
-        self.res_detail = KeyValueList()
-        self.res_detail.setAccessibleName("Detalles del recurso")
+        detail_panel = Panel("Vista previa")
+        self.btn_res_open = QPushButton("Abrir original")
+        self.btn_res_open.setEnabled(False)
+        detail_panel.actions.addWidget(self.btn_res_open)
+        self.res_detail = QTextBrowser()
+        self.res_detail.setAccessibleName("Vista previa del recurso")
+        self.res_detail.setOpenLinks(False)
         detail_panel.add(self.res_detail, 1)
-        res_body.addWidget(list_panel, 1)
-        res_body.addWidget(detail_panel, 1)
+        res_body.addWidget(list_panel, 2)
+        res_body.addWidget(detail_panel, 3)
         res_layout.addLayout(res_body, 1)
         self.tabs.addTab(res_tab, "Recursos")
         self.resources_panel = res_tab
@@ -564,6 +576,7 @@ class AcademicMainWindow(QMainWindow):
         self.res_search.textChanged.connect(lambda _t: self._refresh_resources())
         self.res_list.currentRowChanged.connect(lambda _i: self._show_resource())
         self.res_list.itemActivated.connect(lambda _item: self._open_resource())
+        self.btn_res_open.clicked.connect(self._open_resource)
         self._search_shortcut = QShortcut(QKeySequence("Ctrl+K"), self)
         self._search_shortcut.setContext(Qt.ShortcutContext.ApplicationShortcut)
         self._search_shortcut.activated.connect(self._open_search)
@@ -1334,6 +1347,10 @@ class AcademicMainWindow(QMainWindow):
             item = QListWidgetItem(entry.label() + ("  (coincidencia parcial)" if entry.partial else ""))
             item.setToolTip(f"{entry.stable_id} [{entry.kind}]")
             self.res_list.addItem(item)
+        if self.res_list.count() and query:
+            self.res_list.setCurrentRow(0)
+        else:
+            self._show_resource()
         empty = self.res_list.count() == 0
         self.res_list.setVisible(not empty)
         self.res_empty.setVisible(empty)
@@ -1347,20 +1364,16 @@ class AcademicMainWindow(QMainWindow):
 
     def _show_resource(self) -> None:
         sid = self._selected_resource_id()
+        self.btn_res_open.setEnabled(bool(sid))
         if not sid:
+            self.res_detail.clear()
             return
-        res = self.app.records.get(sid)
-        if not res:
-            return
-        cur = res.current()
-        p = cur.provenance
-        rows = [("id", res.stable_id), ("tipo", res.kind), ("título", res.title),
-                ("versión", f"{cur.version} (de {len(res.versions)})"),
-                ("hash", cur.content_hash), ("tamaño", f"{cur.size} bytes"),
-                ("origen", p.origin), ("fuente", p.source),
-                ("adaptador", f"{p.adapter} v{p.adapter_version}"),
-                ("importado", p.imported_at), ("extracción", p.extraction_status)]
-        self.res_detail.set_rows(rows)
+        colors = self.res_detail.palette()
+        mark = (f"background-color:{colors.color(QPalette.ColorRole.Highlight).name()};"
+                f"color:{colors.color(QPalette.ColorRole.HighlightedText).name()}")
+        self.res_detail.setHtml(preview_html(self.app.records, self.app.fts, self.app.documents, sid,
+                                             self.res_search.text().strip(), mark))
+        self.res_detail.scrollToAnchor("hit")
 
     def _open_resource(self) -> None:
         sid = self._selected_resource_id()

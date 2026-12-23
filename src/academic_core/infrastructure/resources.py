@@ -157,6 +157,12 @@ class FtsResourceIndexer:
         cx.commit()
         cx.close()
 
+    def body(self, stable_id: str) -> str:
+        cx = self.db.connect()
+        row = cx.execute("SELECT body FROM resources_fts WHERE stable_id=?", (stable_id,)).fetchone()
+        cx.close()
+        return row["body"] if row else ""
+
     def remove(self, stable_id: str) -> None:
         cx = self.db.connect()
         cx.execute("DELETE FROM resources_fts WHERE stable_id=?", (stable_id,))

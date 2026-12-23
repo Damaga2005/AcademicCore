@@ -24,6 +24,10 @@ _JUNK = re.compile(r"[\x00-\x08\x0b\x0e-\x1f\ue000-\uf8ff\ufffe\ufffd\xad]|/H\d{
 # leftovers of an accent already applied or drawn apart from its letter
 _IS = re.compile(r"(?<!\w)([Ee])s ?´(?!\w)")
 _STRAY = re.compile(r"(?<=[áéíóúàèìòùïü])[´¨]|(?<!\S)[´¨](?!\S)", re.IGNORECASE)
+# Catalan geminated l split over two lines, raised exponents and orphan punctuation
+_GEMINATED = re.compile(r"(?<=[^\W\d_]l)\.\s*\n\s*(?=l[aeiouàèéíòóú])|(?<=[^\W\d_]l)\.(?=l[aeiouàèéíòóú])")
+_EXPONENT = re.compile(r"(?<![^\W\d_])([a-zA-Z]|\))\s*\n\s*(?=\d{1,2}(?:[ \t]*[+−\-=,)]|[ \t]*$))", re.MULTILINE)
+_ORPHAN = re.compile(r"[ \t]*\n[ \t]*(?=[,;](?:\s|$))")
 _LIGATURES = {"ﬀ": "ff", "ﬁ": "fi", "ﬂ": "fl", "ﬃ": "ffi", "ﬄ": "ffl"}
 
 
@@ -45,6 +49,7 @@ def repair(text: str) -> str:
         text = text.replace(ligature, plain)
     text = symbol_font.translate(_HYPHEN_BREAK.sub("", text))
     text = _JUNK.sub("", text)
+    text = _ORPHAN.sub("", _EXPONENT.sub(r"\1", _GEMINATED.sub("·", text)))
     text = _CEDILLA.sub(lambda m: "ç" if (m.group(1) or m.group(2)) == "c" else "Ç", text)
     parts = _CODE.split(text)
     parts[::2] = [_clean(part) for part in parts[::2]]

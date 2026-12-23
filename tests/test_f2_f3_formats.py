@@ -375,7 +375,7 @@ def test_library_entries_show_folder_and_snippet(core, tmp_path):
     (folder / "tema1.txt").write_text("teorema de Stokes y flujo")
     core.ingest.import_file(folder / "tema1.txt")
     (entry,) = entries(core.records, core.fts, "stokes")
-    assert entry.folder == "Cálculo / Teoría" and "»Stokes«" in entry.snippet and not entry.partial
+    assert entry.folder == "Cálculo / Teoría" and "Stokes" in entry.snippet and "»" not in entry.snippet and not entry.partial
     (some,) = entries(core.records, core.fts, "stokes inexistente")
     assert some.partial
     assert original_file(core.records, core.blobs, entry.stable_id).read_text() == "teorema de Stokes y flujo"
@@ -387,3 +387,21 @@ def test_scripts_are_never_handed_to_the_system(core):
     rep = core.ingest.import_bytes(b"print(1)", "a.py")
     with pytest.raises(ValueError, match="no se abre"):
         original_file(core.records, core.blobs, rep.stable_id)
+
+
+def test_split_exponents_and_geminated_l_are_rejoined():
+    assert repair("circumferència x\n2 + y\n2 = R2\n, z = 0") == "circumferència x2 + y2 = R2, z = 0"
+    assert repair("C, el.\nlipse i col.laboració") == "C, el·lipse i col·laboració"
+    assert repair("apartado a\n2 ejercicios resueltos") == "apartado a\n2 ejercicios resueltos"
+
+
+def test_preview_highlights_the_query_and_escapes_content(core):
+    from academic_core.application.library_preview import matches, preview_html
+
+    assert [("Teorema de Stokes"[a:b]) for a, b in matches("Teorema de Stokes", "teorema de stokes")] == [
+        "Teorema", "Stokes"]
+    assert matches("integración", "integracion") == [(0, 11)]
+    rep = core.ingest.import_bytes(b"<script>x()</script>\n" + b"relleno\n" * 200 + b"flujo de Stokes", "n.txt")
+    page = preview_html(core.records, core.fts, core.documents, rep.stable_id, "stokes")
+    assert 'name="hit"' in page and "Stokes</span>" in page and "<script>" not in page and "1 coincidencia" in page
+    assert "&lt;script&gt;" in preview_html(core.records, core.fts, core.documents, rep.stable_id)

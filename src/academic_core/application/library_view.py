@@ -41,7 +41,8 @@ def entries(records, indexer, query: str = "", limit: int = 100) -> list[Entry]:
     for hit in indexer.search(query, limit=limit):
         row = rows.get(hit["stable_id"])
         out.append(Entry(hit["stable_id"], hit["title"], hit["kind"], folder_of(row["source"]) if row else "",
-                         " ".join(hit["snippet"].split()), hit.get("partial", False)))
+                         " ".join(hit["snippet"].replace("»", "").replace("«", "").split()),
+                         hit.get("partial", False)))
     return out
 
 
