@@ -39,6 +39,7 @@ from .qml_errors import ErrorsBridge
 from .qml_home import HomeBridge
 from .qml_orbit import OrbitBridge
 from .qml_logic_async import LogicAsyncBridge
+from .qml_logic_ripple import LogicRippleBridge
 from .qml_logic_calcs import LogicCalcsBridge, LogicPlaceBridge
 from .qml_logic_draw import LogicDrawBridge
 from .qml_logic_photo import LogicPhotoBridge
@@ -459,6 +460,8 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     drawing.pace = times
     widget.rootContext().setContextProperty("logicasync", loops := LogicAsyncBridge(nav, place, drawing, widget))
     drawing.loops = loops
+    widget.rootContext().setContextProperty("logicripple", ripple := LogicRippleBridge(nav, place, drawing, widget))
+    drawing.ripple = ripple
     widget.rootContext().setContextProperty("logicphoto", LogicPhotoBridge(nav, place, truth, drawing, waves, states, widget))
     widget.rootContext().setContextProperty("cmos", CmosBridge(nav, place, truth, widget))
     widget.rootContext().setContextProperty("logickit", LogicCalcsBridge(nav, place, truth, widget))

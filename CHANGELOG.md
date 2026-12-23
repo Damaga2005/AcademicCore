@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: contadores de rizado (UI-11), en la rama `ui/qml-base`
+
+- «Asíncronos» tiene una segunda parte: contadores en los que un biestable mueve al siguiente. Se piden, se escriben o se toman del logigrama.
+- Por dónde pasa en cada cuenta, frecuencia máxima, qué se lee si el reloj va demasiado rápido, borrados demasiado cortos, arranque desde cualquier código, división de frecuencia y picos al detectar un valor.
+- Retardos distintos al subir y al bajar.
+- Cinco tipos de ejercicio que explican el error cuando es uno habitual.
+- Corregido en el motor: un flanco simultáneo a un borrado podía dejar la salida a 1 con el borrado puesto.
+- Pruebas: `tests/test_logic_ripple.py` (fórmula cerrada, 400 circuitos al azar contra un simulador escrito en la prueba y 10 respuestas publicadas: 8 coinciden, 1 discrepa y 1 sin soporte) y `tests/test_qml_logic_ripple.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: circuitos asíncronos (UI-11), en la rama `ui/qml-base`
 
 - Pantalla nueva, «Asíncronos»: qué hace un circuito que se realimenta, sin reloj. Estados en que se queda, carreras y oscilaciones, y un recorrido cambio a cambio en el que se elige quién gana una carrera.

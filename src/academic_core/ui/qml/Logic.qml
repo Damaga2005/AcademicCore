@@ -15,7 +15,7 @@ PageFlick {
     Loader { active: logic.place === "draw"; visible: active; width: root.room; sourceComponent: LogicDraw { width: root.room } }
     Loader { active: logic.place === "states"; visible: active; width: root.room; sourceComponent: LogicStates { width: root.room } }
     Loader { active: logic.place === "times"; visible: active; width: root.room; sourceComponent: LogicTiming { width: root.room } }
-    Loader { active: logic.place === "async"; visible: active; width: root.room; sourceComponent: LogicAsync { width: root.room } }
+    Loader { active: logic.place === "async"; visible: active; width: root.room; sourceComponent: LogicNoClock { width: root.room } }
     Loader { active: logic.place === "photo"; visible: active; width: root.room; sourceComponent: LogicPhoto { width: root.room } }
     Loader { active: logic.place === "cmos"; visible: active; width: root.room; sourceComponent: LogicCmos { width: root.room } }
     Loader { active: logic.place === "waves"; visible: active; width: root.room; sourceComponent: LogicWaves { width: root.room } }

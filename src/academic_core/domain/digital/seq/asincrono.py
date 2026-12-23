@@ -11,7 +11,8 @@ Modelo (exacto, tiempos enteros o ``Decimal``):
 - Cada biestable tiene tipo (D, T, JK, SR), reloj (``"CLK"`` o el nombre de otro biestable,
   con ``'`` final para su complemento), flanco activo (``asc``/``desc``), pines (expresiones
   sobre los nombres de los biestables; sin entradas externas), ``clr`` y ``pre``
-  (expresiones activas a 1, o ``None``), retardo ``tpd`` reloj→Q y ``tpd_clr`` de la
+  (expresiones activas a 1, o ``None``), retardo ``tpd`` reloj→Q (con ``tpd_sube``, ese es el
+  de Q al pasar a 1 y ``tpd`` el de pasar a 0: t_PLH y t_PHL de las hojas de datos) y ``tpd_clr`` de la
   asíncrona→Q.
 - El reloj ``CLK`` es una onda cuadrada que empieza en 0 y sube en ``periodo/2``,
   ``3·periodo/2``, … (así el primer flanco ascendente está en periodo/2).
@@ -19,7 +20,8 @@ Modelo (exacto, tiempos enteros o ``Decimal``):
   los flancos que han producido y las asíncronas. Un flanco programa Q⁺ (con los pines
   evaluados **en ese instante**, antes del cambio) para t + tpd. Mientras una asíncrona está
   activa, los flancos de ese biestable se ignoran; al activarse programa Q = 0 (o 1) para
-  t + tpd_clr. CLR y PRE activas a la vez: error (``FORBIDDEN_INPUT``).
+  t + tpd_clr, y desde ahí manda ella: un flanco de antes que quedara pendiente se pierde.
+  CLR y PRE activas a la vez: error (``FORBIDDEN_INPUT``).
 - Un cambio programado que ya no cambia nada se descarta.
 
 Avisos (no cambian la simulación, que sigue siendo binaria):
@@ -152,11 +154,12 @@ class BiestableA:
     tpd: Decimal = Decimal(1)
     tpd_clr: Decimal = Decimal(1)
     inicial: int = 0
+    tpd_sube: Decimal | None = None
 
 
 def biestable(nombre: str, tipo: str, reloj: str, pines: Mapping[str, object] | None = None,
-              flanco: str = "desc", clr=None, pre=None, tpd=1, tpd_clr=None, inicial: int = 0
-              ) -> BiestableA:
+              flanco: str = "desc", clr=None, pre=None, tpd=1, tpd_clr=None, inicial: int = 0,
+              tpd_sube=None) -> BiestableA:
     t = B.tipo_valido(tipo)
     if flanco not in B.FLANCOS:
         raise _bad(_m("asin.e.flanco", f=_campo(flanco)))
@@ -171,7 +174,7 @@ def biestable(nombre: str, tipo: str, reloj: str, pines: Mapping[str, object] | 
                       _expr(clr, _m("asin.que.clr", n=_campo(nombre))),
                       _expr(pre, _m("asin.que.pre", n=_campo(nombre))), tpd,
                       tpd if tpd_clr is None else _t(tpd_clr, _m("asin.que.tpd_clr", n=_campo(nombre))),
-                      inicial)
+                      inicial, None if tpd_sube is None else _t(tpd_sube, _m("asin.que.tpd", n=_campo(nombre))))
 
 
 @dataclass(frozen=True)
@@ -228,6 +231,7 @@ def simular(biestables: Iterable[BiestableA], periodo, pulsos: int, ancho_minimo
     relojes_internos = {b.reloj.rstrip("'") for b in bs} - {"CLK"}
     ultimo_cambio = {b.nombre: None for b in bs}
     desde_asinc: dict = {}
+    tpd_asinc = {b.nombre: b.tpd_clr for b in bs}
     sin_asentar, violaciones = [], []
     golpes: list = []           # (t, biestable) que recibe un pulso estrecho
     estrechos: list = []        # (t, clave) de los pulsos estrechos (para la lectura enumerada)
@@ -310,6 +314,9 @@ def simular(biestables: Iterable[BiestableA], periodo, pulsos: int, ancho_minimo
         for _, _, nombre, v, causa in lote:
             if nombre != "CLK" and causa in ("CLR", "PRE") and activa[nombre] != causa:
                 continue    # la asíncrona se soltó antes de actuar
+            if nombre != "CLK" and causa not in ("CLR", "PRE") and activa[nombre] and suprimida[nombre] is None \
+                    and t >= desde_asinc[nombre] + tpd_asinc[nombre]:
+                continue    # un flanco de antes no puede con la asíncrona que ya manda
             if val[nombre] != v:
                 if nombre in relojes_internos and tw is not None:
                     u = ultimo_cambio[nombre]
@@ -347,7 +354,12 @@ def simular(biestables: Iterable[BiestableA], periodo, pulsos: int, ancho_minimo
                                   entradas[b.nombre])
             if qn is None:
                 raise _prohibido(_m("asin.e.sr", n=b.nombre, t=campo(t)))
-            programar(t + b.tpd, b.nombre, qn, _m("asin.causa.flanco", r=b.reloj))
+            cuando = t + (b.tpd_sube if qn and b.tpd_sube is not None else b.tpd)
+            if b.tpd_sube is not None:
+                # un flanco posterior manda aunque su cambio llegue antes que uno pendiente
+                cola[:] = [x for x in cola if x[2] != b.nombre or x[0] < cuando or x[4] in ("CLR", "PRE")]
+                heapq.heapify(cola)
+            programar(cuando, b.nombre, qn, _m("asin.causa.flanco", r=b.reloj))
         mirar_asincronas(t)
     asentados.append(codigo())
     t_asentados.append(fin)

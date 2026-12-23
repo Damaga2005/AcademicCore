@@ -1468,7 +1468,7 @@ Pantallas del rediseño:
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** Retardos o modelo con reloj, lazos que se estabilizan (hoy INVALID_CYCLE), biestables D/JK/T/SR, contadores y máquinas de estados.
-- **Estado:** en parte: biestables, contadores y máquinas de estados en «Estados»; simulación con retardos en Cronogramas; lazos en el logigrama. Periodo mínimo, setup, hold, desfase y sincronizadores en «Tiempos». Circuitos asíncronos en modo fundamental en «Asíncronos». Falta llevar a la pantalla nueva los latches y varios relojes (`seq.sta`) y los biestables con relojes propios y borrado asíncrono (contadores de rizado), que el motor ya calcula
+- **Estado:** en parte: biestables, contadores y máquinas de estados en «Estados»; simulación con retardos en Cronogramas; lazos en el logigrama. Periodo mínimo, setup, hold, desfase y sincronizadores en «Tiempos». Circuitos asíncronos en modo fundamental y contadores de rizado, con retardos y borrado asíncrono, en «Asíncronos». Falta llevar a la pantalla nueva los latches y varios relojes (`seq.sta`), que el motor ya calcula
 
 #### DG-3 · Minimización
 
@@ -2262,7 +2262,20 @@ Hecho — **Asíncronos** (`application/logic_async.py`; `ui/qml_logic_async.py`
 - Ejercicios publicados por esta entrada: 15 (Waterloo, NCU, KTH, UCSD y Verona). Coinciden todos salvo una casilla, `UCSD-38-transicion`, que ya constaba como error de la fuente. No son casos nuevos.
 - En el motor, la búsqueda de códigos recorre cada columna por separado. Con una tabla de cinco filas pasó de 141 s a 0,06 s, con la misma respuesta en los casos ya probados.
 
-Límites: hasta 3 entradas, 4 variables y 12 estados; las entradas cambian de una en una y con el circuito quieto. Con más de cinco filas que necesiten cuatro variables no se prueban todos los códigos, y se dice. Al tomar un logigrama se corta por las menos señales posibles: las demás puertas se dan por inmediatas. No hay contadores de rizado.
+Límites: hasta 3 entradas, 4 variables y 12 estados; las entradas cambian de una en una y con el circuito quieto. Con más de cinco filas que necesiten cuatro variables no se prueban todos los códigos, y se dice. Al tomar un logigrama se corta por las menos señales posibles: las demás puertas se dan por inmediatas.
+
+Hecho — **Contadores de rizado**, dentro de «Asíncronos» (`application/logic_ripple.py`; `ui/qml_logic_ripple.py`; `LogicRipple.qml`, `LogicNoClock.qml`; las cuentas, de `seq/asincrono.py` y `seq/rizado.py`). No está en la maqueta:
+
+- Se pide (biestables T, JK o D, flanco, sentido y hasta cuánto cuenta), se escribe o se toma del logigrama, que ahora trae aquí los circuitos en los que un biestable mueve a otro.
+- Por qué códigos pasa en cada cuenta y cuánto tarda, con el cronograma entero o de cerca. Retardo distinto al subir y al bajar, como en las hojas de datos.
+- Frecuencia máxima; si el reloj puesto es demasiado rápido, dice en qué cuenta se lee mal y qué se lee.
+- Si el borrado dura menos de lo que admite el biestable, qué puede salir. Si arranca solo desde cualquier código. Qué hay después de N pulsos.
+- Como divisor de frecuencia, y los picos de una puerta que detecte un valor.
+- Practicar: cinco tipos de ejercicio que explican los errores habituales.
+- Respuestas publicadas: 8 coinciden, 1 no (`MAI-P7`) y 1 pide más biestables de los que caben (`DIGITAL_DL14_MATRIX.md`, § 2.5).
+- En el motor, un flanco que llegaba justo al activarse el borrado podía dejar la salida a 1 con el borrado puesto. Corregido.
+
+Límites: hasta 8 biestables, todos con el mismo retardo; los cables y las puertas no tardan; sin setup ni hold; solo entra el reloj, sin otras entradas.
 
 Hecho — **Desde una foto** (`application/logic_photo.py`, `ui/qml_logic_photo.py`, `LogicPhoto.qml`; la lectura es la de DL-11):
 
