@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: latches y varios relojes (UI-11), en la rama `ui/qml-base`
+
+- «Tiempos» tiene una segunda parte: circuitos con latches, con flancos de subida y de bajada, y con relojes de distinto periodo.
+- Cuánto tiempo toma prestado cada latch y cuánto podría tomar, periodo mínimo, setup y hold de cada camino con su cuenta, y cuánto puede tardar de más cada bloque.
+- Se sigue un dato de latch en latch hasta que no llega a tiempo, con su cronograma.
+- Se escribe en casillas o como texto, o se toma del logigrama.
+- Cinco tipos de ejercicio que explican el error cuando es uno habitual.
+- Pruebas: `tests/test_logic_phases.py` (600 circuitos al azar contra una cuenta ciclo a ciclo escrita en la prueba, y 10 respuestas publicadas que coinciden) y `tests/test_qml_logic_phases.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: contadores de rizado (UI-11), en la rama `ui/qml-base`
 
 - «Asíncronos» tiene una segunda parte: contadores en los que un biestable mueve al siguiente. Se piden, se escriben o se toman del logigrama.

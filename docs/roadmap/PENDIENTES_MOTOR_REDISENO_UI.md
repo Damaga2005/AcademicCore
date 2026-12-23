@@ -1468,7 +1468,7 @@ Pantallas del rediseño:
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** Retardos o modelo con reloj, lazos que se estabilizan (hoy INVALID_CYCLE), biestables D/JK/T/SR, contadores y máquinas de estados.
-- **Estado:** en parte: biestables, contadores y máquinas de estados en «Estados»; simulación con retardos en Cronogramas; lazos en el logigrama. Periodo mínimo, setup, hold, desfase y sincronizadores en «Tiempos». Circuitos asíncronos en modo fundamental y contadores de rizado, con retardos y borrado asíncrono, en «Asíncronos». Falta llevar a la pantalla nueva los latches y varios relojes (`seq.sta`), que el motor ya calcula
+- **Estado:** en parte: biestables, contadores y máquinas de estados en «Estados»; simulación con retardos en Cronogramas; lazos en el logigrama. Periodo mínimo, setup, hold, desfase y sincronizadores en «Tiempos». Circuitos asíncronos en modo fundamental y contadores de rizado, con retardos y borrado asíncrono, en «Asíncronos». Latches, préstamo de tiempo y varios relojes, en «Tiempos», «Latches y varios relojes». Faltan los latches con pulso
 
 #### DG-3 · Minimización
 
@@ -2263,6 +2263,18 @@ Hecho — **Asíncronos** (`application/logic_async.py`; `ui/qml_logic_async.py`
 - En el motor, la búsqueda de códigos recorre cada columna por separado. Con una tabla de cinco filas pasó de 141 s a 0,06 s, con la misma respuesta en los casos ya probados.
 
 Límites: hasta 3 entradas, 4 variables y 12 estados; las entradas cambian de una en una y con el circuito quieto. Con más de cinco filas que necesiten cuatro variables no se prueban todos los códigos, y se dice. Al tomar un logigrama se corta por las menos señales posibles: las demás puertas se dan por inmediatas.
+
+Hecho — **Latches y varios relojes**, dentro de «Tiempos» (`application/logic_phases.py`; `ui/qml_logic_phases.py`; `LogicPhases.qml`, `LogicPace.qml`; las cuentas, de `seq/sta.py`). No está en la maqueta:
+
+- Biestables de subida o de bajada, latches que se abren con 1 o con 0, y los relojes que hagan falta, cada uno con su periodo y sus flancos. Entradas y salidas atadas a un reloj, y desfase. Se escribe en casillas o como texto, o se toma del logigrama.
+- Qué latch toma tiempo prestado, cuánto y cuánto podría tomar. Se sigue un dato ventana a ventana hasta que no llega.
+- Setup y hold de cada camino con su cuenta y su cronograma. Con relojes de distinto periodo, todas las veces hasta que se repite.
+- Periodo mínimo exacto, probar con otro periodo, y cuánto puede tardar de más cada bloque.
+- Avisa de los latches abiertos a la vez que forman un lazo, y de las entradas que no van con ningún reloj.
+- Practicar: tiempo prestado, periodo de un lazo de latches, hold entre dos fases, subida y bajada, y dos relojes distintos.
+- Respuestas publicadas: 10 coinciden y 9 no se cuentan (`DIGITAL_DL8_MATRIX.md`, § 2 bis).
+
+Límites: hasta 40 piezas. Un latch captura en el primer cierre después de abrirse el que le manda el dato, así que los latches con pulso, uno detrás de otro con el mismo pulso, no salen bien. Al tomar un logigrama, todos los relojes van al mismo periodo, suben en 0 y bajan a la mitad.
 
 Hecho — **Contadores de rizado**, dentro de «Asíncronos» (`application/logic_ripple.py`; `ui/qml_logic_ripple.py`; `LogicRipple.qml`, `LogicNoClock.qml`; las cuentas, de `seq/asincrono.py` y `seq/rizado.py`). No está en la maqueta:
 

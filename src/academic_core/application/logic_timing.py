@@ -205,7 +205,7 @@ def trail(red: T.Red, start: str, end: str, slow: bool) -> tuple[str, ...]:
         found = []
         for p in red.preds[node]:
             if p == start:
-                found.append((Decimal(0), ()))
+                found.append((0, ()))
             elif p in red.componentes and red.componentes[p].tipo == "comb" and (r := reach(p)) is not None:
                 found.append(r)
         return pick(found, key=lambda x: x[0]) if found else None
