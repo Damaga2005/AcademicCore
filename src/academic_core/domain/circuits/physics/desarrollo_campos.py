@@ -57,6 +57,15 @@ _PULSO = {
 
 
 
+def _ciclo(d):
+    p = d["puntos_H_B"]
+    if len(p) > 6:
+        return {}, []
+    n = len(p)
+    s = {"W": "w|perdida_por_ciclo_J_m3|J/m^{3}"} | {f"H{i}": f"H_{{{i + 1}}}|puntos_H_B.{i}.0|A/m" for i in range(n)} | {f"B{i}": f"B_{{{i + 1}}}|puntos_H_B.{i}.1|T" for i in range(n)}
+    return s, [("Lo que se pierde en cada vuelta: el área del ciclo", "", r"w\;=\;\left|\oint H\,dB\right|"), ("", "W", r"\left|" + " + ".join(rf"\frac{{«H{i}» + «H{(i + 1) % n}»}}{{2}}·\left(«B{(i + 1) % n}» - «B{i}»\right)" for i in range(n)) + r"\right|")]
+
+
 LEYES: list[Ley] = [
     # -- gravitación
     Ley("calculadora_gravitacio_kepler_orbites", {}, (), segun=lambda d: ({
@@ -171,6 +180,11 @@ LEYES: list[Ley] = [
         "h": "H_{0}|H_torre_m|m", "p": r"\theta_{1}|theta1_deg|°", "q": r"\theta_{2}|theta2_deg|°", "L": "L|L_distancia_horitzontal_m|m", "H": "H|H_avio_m|m", "a": "d_{1}|longitud_raig_directe_m|m", "b": "d_{2}|longitud_raig_reflectit_m|m",
         "C": "c|=c|m/s", "t": r"\Delta t|delta_T_s|s", "e": r"\Delta d|c_Delta_T_m|m", "D": r"\Delta d|diferencia_camins_m|m"}, [
         ("Diferencia de camino medida", "e", "«C»·«t»"), ("Rayo directo y rayo reflejado en el suelo", "a", r"\frac{«H» - «h»}{\sin «p»}"), ("", "b", r"-\frac{«H» + «h»}{\cos «q»}"), ("", "D", "«b» - «a»"), ("Distancia horizontal", "L", r"\frac{«H» - «h»}{\tan «p»}")]),
+    Ley("histeresis_magnetica_puntos", {}, (), segun=_ciclo),
+    Ley("enlace_optico_modulado", {
+        "P": "P_{0}|potencia_fuente_dBm|dBm", "a": "A|atenuacion_fibra_dB|dB", "i": "L|perdida_insercion_dB|dB", "g": "G|ganancia_dB|dB", "O": "P|potencia_salida_dBm|dBm", "W": "P|potencia_salida_mW|mW", "m": "m|profundidad_modulacion|", "R": "R|responsividad_A_W|A/W",
+        "I": r"\bar I|corriente_media_A|A", "M": "I_{max}|corriente_pico_A|A", "N": "I_{min}|corriente_valle_A|A"}, [
+        ("Balance del enlace, en decibelios", "O", "«P» - «a» - «i» + «g»"), ("", "W", r"10^{\frac{«O»}{10}}"), ("Corriente del detector", "I", r"\frac{«W»·«R»}{1000}"), ("La modulación la hace oscilar", "M", r"«I»·\left(1 + «m»\right)"), ("", "N", r"«I»·\left(1 - «m»\right)")]),
 ]
 
 __all__ = ["LEYES"]

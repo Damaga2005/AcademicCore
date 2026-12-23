@@ -493,8 +493,8 @@ def potenciales_gauge(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     phi_punto = phi0 + sum(grad_phi[i] * punto[i] for i in range(3))
     res_e = [e_pred[i] - e_dado[i] for i in range(3)]
     res_b = [b_pred[i] - b_dado[i] for i in range(3)]
-    escala_e = max(1.0, max(abs(x) for x in e_dado))
-    escala_b = max(1.0, max(abs(x) for x in b_dado))
+    escala_e = max(abs(x) for x in (*e_dado, *e_pred))
+    escala_b = max(abs(x) for x in (*b_dado, *b_pred))
     verificado = (
         all(abs(x) <= 1e-9 * escala_e for x in res_e)
         and all(abs(x) <= 1e-9 * escala_b for x in res_b)
@@ -865,12 +865,12 @@ def verificacion_contorno_interfaz(entrada: dict[str, Any], traza: Trace) -> dic
     res_h_tan = _norm(_tangencial([h2[i] - h1[i] for i in range(3)]))
     res_d_nor = sum((d2[i] - d1[i]) * nrm[i] for i in range(3)) - sigma_libre
     res_b_nor = sum((b2[i] - b1[i]) * nrm[i] for i in range(3))
-    escala = max(1.0, _norm(e1), _norm(e2))
+    # cada residuo, frente a su propio campo (antes frente a 1: D ~ 1e-11 C/m2 y B ~ 1e-6 T pasaban siempre)
     verificado = (
-        res_e_tan <= 1e-9 * escala
-        and abs(res_d_nor) <= 1e-9 * max(1.0, abs(sigma_libre))
-        and abs(res_b_nor) <= 1e-9 * max(1.0, _norm(b1), _norm(b2))
-        and res_h_tan <= 1e-9 * max(1.0, _norm(h1), _norm(h2))
+        res_e_tan <= 1e-9 * max(_norm(e1), _norm(e2))
+        and abs(res_d_nor) <= 1e-9 * max(_norm(d1), _norm(d2), abs(sigma_libre))
+        and abs(res_b_nor) <= 1e-9 * max(_norm(b1), _norm(b2))
+        and res_h_tan <= 1e-9 * max(_norm(h1), _norm(h2))
     )
     traza.add(
         kind="metodo", rule="maxwell.contorno_interfaz_plana",
@@ -1237,7 +1237,7 @@ def plasticidad_endurecimiento_puntos(entrada: dict[str, Any], traza: Trace) -> 
     for i in range(len(puntos_post) - 1):
         u_plastica += 0.5 * (puntos_post[i][1] + puntos_post[i + 1][1]) * (
             puntos_post[i + 1][0] - puntos_post[i][0])
-    verificado = math.isclose(u_total, (u_total - _trapecio_hasta(puntos, eps_y, limite, young)) + (u_total - _trapecio_hasta(puntos, eps_y, limite, young)), rel_tol=1e9) if False else math.isclose(
+    verificado = math.isclose(
         u_total, u_elastica + u_plastica + _error_fluencia(puntos, eps_y, limite, young), rel_tol=1e-6, abs_tol=1e-9)
     traza.add(
         kind="metodo", rule="elasticidad.plasticidad_puntos",

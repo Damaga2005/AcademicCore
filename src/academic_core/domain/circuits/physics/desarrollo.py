@@ -264,24 +264,30 @@ def _aplica(ley: Ley, datos: Mapping, valores: Mapping, fuera: list | None) -> l
             x = math.degrees(x)
         if not math.isfinite(x):
             continue
-        if ruta and not _igual(x, hay[que]):
+        # una resta que se anula deja restos de la última cifra: por debajo de 1e-12 de lo que se resta, es cero
+        resto = 1e-12 * max((abs(hay[n]) for n in usa if tabla[n][2] == unidad), default=0.0) if re.search(r"\s[+-]\s", plantilla) else 0.0
+        if abs(x) <= resto:
+            x = 0.0
+        if ruta and not _igual(x, hay[que]) and not (x == 0 and abs(hay[que]) <= resto):
             if fuera is not None:
                 fuera.append((que, f"la fórmula da {x!r} y el motor {hay[que]!r}"))
             continue
         hay.setdefault(que, x)
         # sin el ruido de la última cifra, un 0,6 exacto se escribe «= 0,6» y no «≈»
-        limpio = {n: float(f"{hay[n]:.12g}") for n in {*usa, que}}
+        limpio = {n: float(f"{hay[n]:.12g}") for n in {*usa, que}} | ({que: 0.0} if x == 0 else {})
         salidas.append((True, ec(simbolo, plantilla, {n: (tabla[n][0], limpio[n], tabla[n][2]) for n in usa}, limpio[que], unidad)))
     cierra()
     return pasos
 
 
 def leyes() -> dict[str, list[Ley]]:
-    from . import (desarrollo_campos, desarrollo_materia, desarrollo_mecanica, desarrollo_medida, desarrollo_ondas,
-                   desarrollo_optica, desarrollo_termica)
+    from . import (desarrollo_campos, desarrollo_guias, desarrollo_materia, desarrollo_mecanica, desarrollo_medida, desarrollo_moleculas,
+                   desarrollo_ondas, desarrollo_ondas_planas, desarrollo_optica, desarrollo_relativista, desarrollo_seidel,
+                   desarrollo_termica, desarrollo_vectores)
 
     todas: dict[str, list[Ley]] = {}
-    for m in (desarrollo_mecanica, desarrollo_medida, desarrollo_ondas, desarrollo_optica, desarrollo_termica, desarrollo_campos, desarrollo_materia):
+    for m in (desarrollo_mecanica, desarrollo_medida, desarrollo_ondas, desarrollo_ondas_planas, desarrollo_guias, desarrollo_optica, desarrollo_seidel, desarrollo_termica, desarrollo_campos,
+              desarrollo_materia, desarrollo_moleculas, desarrollo_relativista, desarrollo_vectores):
         for ley in m.LEYES:
             todas.setdefault(ley.op, []).append(ley)
     return todas

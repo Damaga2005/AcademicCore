@@ -682,6 +682,7 @@ def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traz
             "trazado_etapas": trazado_etapas,
         },
         "unidades": {
+            "re": "V/m", "im": "V/m", **{f"stokes_S{i}": "V²/m²" for i in range(4)},
             "desfase_phi_deg": "°",
             "inclinacion_eje_mayor_psi_deg": "°",
             "potencia_inicial_W_m2": "W/m²",

@@ -35,6 +35,8 @@ import math
 from typing import Any
 
 from academic_core.domain.circuits.physics.contrato import (
+    DISCREPANT,
+    NUMERIC_ONLY,
     VERIFIED,
     Seal,
     Trace,
@@ -345,7 +347,8 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
             "amplitud_transmitida_V_m": "V/m",
             "grosor_maximo_m": "m",
         }
-        sello = Seal(VERIFIED, "perdues.muro_d", f"d_max={d_max_calc:.2f} m, Et={Et:.2e} V/m, R+T+A={P_ref_ratio+P_trans_ratio+P_abs_ratio:.3f}")
+        # una sola pasada, sin los rebotes dentro del muro: R + T + A no suma 1, así que no hay nada que verificar
+        sello = Seal(NUMERIC_ONLY, "perdues.muro_d", f"d_max={d_max_calc:.2f} m, Et={Et:.2e} V/m, R+T+A={P_ref_ratio+P_trans_ratio+P_abs_ratio:.3f}")
         traza.add(
             kind="metodo",
             rule="medis_perdues.muro_atenuacio",
@@ -411,8 +414,10 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
 
     # Incidencia normal desde medio 1 (por defecto aire n1 = 1)
     n1 = num(entrada, "n1")
-    rho = (n1 - n_tilde) / (n1 + n_tilde)
-    tau = (2.0 * n1) / (n1 + n_tilde)
+    # con las impedancias, que valen también si el medio es magnético (con mu_r = 1 es (n1 - n)/(n1 + n))
+    eta1 = ETA_0 / n1
+    rho = (eta_tilde - eta1) / (eta_tilde + eta1)
+    tau = 1.0 + rho
     mod_rho = abs(rho)
     phi_rho_deg = math.degrees(cmath.phase(rho))
 
@@ -428,11 +433,11 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
     if entrada.get("potencia_incidente_W_m2") is not None:
         potencia_incidente_W_m2 = num(entrada, "potencia_incidente_W_m2")
     else:
-        potencia_incidente_W_m2 = (E0i**2) / (2.0 * ETA_0)
+        potencia_incidente_W_m2 = (E0i**2) / (2.0 * eta1)
 
     # Potencia transmitida media en z = 0
-    # P_trans = (1/2) * Re(E_t * H_t*) = |tau|^2 * |E0i|^2 * nr / (2 * eta0)
-    P_trans_0 = (abs(tau)**2) * (E0i**2) * nr / (2.0 * ETA_0)
+    # P_trans = (1/2) * Re(E_t * H_t*) = |tau|^2 * |E0i|^2 * Re(1/eta) / 2
+    P_trans_0 = (abs(tau)**2) * (E0i**2) * (1.0 / eta_tilde).real / 2.0
 
     # Potencia absorbida en espesor z: P_abs = P_trans_0 * (1 - exp(-2 * alpha * z))
     z_eval = num(entrada, "distancia_evaluacion_m")  # ej 1 cm
@@ -479,7 +484,10 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
         "potencia_absorbida_distancia_W_m2": "W/m²",
         "potencia_densidad_sensor_W_m2": "W/m²",
     }
-    sello = Seal(VERIFIED, "perdues.semiespacio", f"{clasificacion}, n={nr:.3f}-j{ni:.3f}, alpha={alpha:.2f} Np/m, ROE={roe:.2f}")
+    # segundo camino: lo que entra es lo que llega menos lo que se refleja (el campo E0 lleva E0²/2·eta1)
+    llega = E0i**2 / (2.0 * eta1)
+    verificado = math.isclose(P_trans_0, (1.0 - mod_rho**2) * llega, rel_tol=1e-9, abs_tol=1e-12 * llega)
+    sello = Seal(VERIFIED if verificado else DISCREPANT, "perdues.semiespacio", f"{clasificacion}, n={nr:.3f}-j{ni:.3f}, alpha={alpha:.2f} Np/m, ROE={roe:.2f}")
     traza.add(
         kind="metodo",
         rule="medis_perdues.analisi_complexa",

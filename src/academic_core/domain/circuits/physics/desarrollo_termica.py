@@ -174,6 +174,11 @@ LEYES: list[Ley] = [
         "m": "m|m_kg|kg", "c": r"c_{1}|cp_liquido_J_kgK|J/(kg\cdot K)", "a": "T_{1}|T_inicial_K|K", "f": "T_{f}|T_fusion_K|K", "L": "L|calor_latente_J_kg|J/kg", "C": r"c_{2}|cp_vapor_J_kgK|J/(kg\cdot K)", "b": "T_{2}|T_final_K|K",
         "Q": "Q_{1}|Q_sensible_liquido_J|J", "q": "Q_{L}||J", "R": "Q_{2}|Q_sensible_vapor_J|J", "T": "Q|Q_total_J|J"}, [
         ("Calentar hasta el cambio de fase", "Q", r"«m»·«c»·\left(«f» - «a»\right)"), ("Cambiar de fase", "q", "«m»·«L»"), ("Seguir calentando", "R", r"«m»·«C»·\left(«b» - «f»\right)"), ("Total", "T", "«Q» + «q» + «R»")]),
+    Ley("rankine_sobrecalentado", {
+        "h": "h_{3}|entalpia_entrada_turbina_kJ_kg|kJ/kg", "i": "h_{4}|entalpia_salida_turbina_kJ_kg|kJ/kg", "t": "w_{t}|trabajo_turbina_kJ_kg|kJ/kg", "b": "w_{b}|trabajo_bomba_kJ_kg|kJ/kg", "w": "w|trabajo_neto_kJ_kg|kJ/kg", "q": "q|calor_suministrado_kJ_kg|kJ/kg",
+        "j": "h_{1}||kJ/kg", "n": r"\eta|rendimiento|"}, [
+        ("Entalpías de las tablas del vapor; la turbina no cambia la entropía", "", r"s_{4}\;=\;s_{3}\;=\;s_{f} + x\,s_{fg},\quad h_{4}\;=\;h_{f} + x\,h_{fg}"), ("", "t", "«h» - «i»"), ("Trabajo que queda tras mover la bomba", "w", "«t» - «b»"),
+        ("Agua que vuelve a la caldera", "j", "«h» - «q» - «b»"), ("", "q", r"«h» - \left(«j» + «b»\right)"), ("Rendimiento", "n", r"\frac{«w»}{«q»}"), ("", "n", r"1 - \frac{«i» - «j»}{«q»}")]),
 ]
 
 __all__ = ["LEYES"]

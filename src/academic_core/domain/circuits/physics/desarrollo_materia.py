@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from .datos_nucleares import exceso_masa_keV
 from .desarrollo import Ley
 
 _C, _H, _HB, _E, _K, _ME = "c|=c|m/s", r"h|=h|J\cdot s", r"\hbar|=hbar|J\cdot s", "e|=e|C", "k_{B}|=k_B|J/K", "m_{e}|=m_e|kg"
@@ -28,6 +29,27 @@ _BANDAS = {"g": "E_{g}|Eg_eV|eV", "f": r"\Phi_{m}|trabajo_metal_eV|eV", "x": r"\
 _ROT = {
     "f": r"\nu|frecuencia_vibracion_Hz|Hz", "B": "B|constante_rotacional_Hz|Hz", "h": _H, "c": _C, "e": _E, "v": "v|v_inicial|", "J": "J|J_inicial|", "K": "J'|J_final|", "E": r"\Delta E|delta_E_J|J", "V": r"\Delta E|delta_E_eV|eV", "l": r"\lambda|lambda_m|m",
 }
+
+def _valor_q(d):
+    """Q con los excesos de masa de la tabla AME2020."""
+    grupos = (("i", d["iniciales"]), ("f", d["finales"]))
+    if sum(len(g) for _x, g in grupos) > 6:
+        return {}, []
+    s, partes, quien, k = {"Q": "Q|Q_MeV|MeV", "J": "Q|Q_J|J", "e": r"e|=e|C"}, {}, [], 0
+    try:
+        for letra, nucleos in grupos:
+            for i, (a, z) in enumerate(nucleos):
+                k += 1
+                quien.append(rf"\Delta_{{{k}}} = \Delta({int(a)},{int(z)})")
+                s[f"{letra}{i}"] = rf"\Delta_{{{k}}}|={exceso_masa_keV(int(a), int(z)) / 1000!r}|MeV"
+                partes.setdefault(letra, []).append(f"«{letra}{i}»")
+    except ValueError:
+        return {}, []
+    return s, [
+        ("Energía que se libera: la masa que falta", "", r"Q\;=\;\left(\sum m_{antes} - \sum m_{después}\right)c^{2}"),
+        ("Con los excesos de masa Δ(A, Z) de la tabla AME2020", "", r",\quad ".join(quien)), ("", "Q", " + ".join(partes["i"]) + "".join(f" - {x}" for x in partes["f"])), ("", "J", "«Q»·10^{6}·«e»"),
+    ]
+
 
 LEYES: list[Ley] = [
     # -- relatividad
@@ -148,6 +170,13 @@ LEYES: list[Ley] = [
         ("Muelle y amortiguador en paralelo", "", r"\sigma\;=\;E\,\varepsilon + \eta\,\dot{\varepsilon}"), ("", "T", r"\frac{«n»}{«E»}"), ("", "a", r"\frac{«s»}{«E»}"), ("", "e", r"«a»·\left(1 - \exp\left(-\frac{«t»}{«T»}\right)\right)")]),
     Ley("fracciones_fase_palanca", {"c": "c_{0}|composicion_global|", "a": r"c_{\alpha}|composicion_fase_alfa|", "b": r"c_{\beta}|composicion_fase_beta|", "A": r"f_{\alpha}|fraccion_alfa|", "B": r"f_{\beta}|fraccion_beta|"}, [
         ("Regla de la palanca", "A", r"\frac{«b» - «c»}{«b» - «a»}"), ("", "B", r"\frac{«c» - «a»}{«b» - «a»}")]),
+    Ley("valor_q_ame", {}, (), segun=_valor_q),
+    Ley("pozo_finito_1d_enlazados", {
+        "m": "m|masa_kg|kg", "a": "a|semi_ancho_a_m|m", "V": "V_{0}|profundidad_v0_J|J", "h": r"\hbar|=hbar|J\cdot s", "e": _E, "s": "s|indice_estado_s|", "R": "R|parametro_R|", "x": r"\xi|xi|", "y": r"\eta|eta|",
+        "k": "k|k_interior_1_m|m^{-1}", "q": r"\kappa|kappa_exterior_1_m|m^{-1}", "E": "E|energia_J|J", "F": "E + V_{0}|energia_desde_fondo_J|J", "W": "E|energia_eV|eV"}, [
+        ("Tamaño del pozo", "R", r"\frac{«a»}{«h»}·\sqrt{2·«m»·«V»}"), ("La onda casa en el borde: se busca ξ probando", "", r"\xi\tan\left(\xi - \frac{s\pi}{2}\right)\;=\;\sqrt{R^{2} - \xi^{2}}"),
+        ("", "y", r"\sqrt{«R»^{2} - «x»^{2}}"), ("", "y", r"«x»·\tan\left(«x» - \frac{«s»·\pi}{2}\right)"), ("Número de onda dentro y caída fuera", "k", r"\frac{«x»}{«a»}"), ("", "q", r"\frac{«y»}{«a»}"),
+        ("Energía", "F", r"\frac{«h»^{2}·«k»^{2}}{2·«m»}"), ("", "E", "«F» - «V»"), ("", "E", r"-\frac{«h»^{2}·«q»^{2}}{2·«m»}"), ("", "W", r"\frac{«E»}{«e»}")]),
 ]
 
 __all__ = ["LEYES"]

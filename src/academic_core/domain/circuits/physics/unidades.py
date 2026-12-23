@@ -89,7 +89,7 @@ _BASES_MAGNITUD = ("kg", "m", "s", "A", "K", "mol", "cd")
 
 
 _TABLA_SUFIJOS = """
-W_m2K W/(m²·K);kJ_kgK kJ/(kg·K);kJ_kg kJ/kg;mW_cm2 mW/cm²;mA_cm mA/cm;N_kg N/kg;N_m2_C N·m²/C;l_s L/s;s_m S/m;Wb_s Wb/s;mm_s mm/s;J_m J/m;T_m T·m;kWh kWh;W_mK W/(m·K);J_kgK J/(kg·K);J_kg_K J/(kg·K);J_molK J/(mol·K);J_mol_K J/(mol·K);J_kg J/kg;kg_m3 kg/m³;g_cm3 g/cm³;m_s2 m/s²;rad_s2 rad/s²;m3_s2 m³/s²;m2_s m²/s;m3_s m³/s;kg_m_s kg·m/s
+W_m2K W/(m²·K);kg_m_s2 kg·m/s²;kJ_kgK kJ/(kg·K);kJ_kg kJ/kg;mW_cm2 mW/cm²;mA_cm mA/cm;N_kg N/kg;N_m2_C N·m²/C;l_s L/s;s_m S/m;Wb_s Wb/s;mm_s mm/s;J_m J/m;T_m T·m;kWh kWh;W_mK W/(m·K);J_kgK J/(kg·K);J_kg_K J/(kg·K);J_molK J/(mol·K);J_mol_K J/(mol·K);J_kg J/kg;kg_m3 kg/m³;g_cm3 g/cm³;m_s2 m/s²;rad_s2 rad/s²;m3_s2 m³/s²;m2_s m²/s;m3_s m³/s;kg_m_s kg·m/s
 m_s m/s;km_s km/s;rad_s rad/s;rad_m rad/m;N_m N/m;V_m V/m;kV_m kV/m;A_m A/m;A_m2 A/m²;A_s A/s;C_m3 C/m³;C_m2 C/m²;C_m C/m;S_m S/m;W_m2 W/m²;mW_m2 mW/m²;kg_m2 kg·m²;kg_m kg/m;kg_mol kg/mol;kg_s kg/s;J_mol J/mol;J_K J/K;JK J/K;J_T J/T
 eV_K eV/K;mJ_cm2 mJ/cm²;cm2_Vs cm²/(V·s);m2_Vs m²/(V·s);ps_nm_km ps/(nm·km);A_W A/W;Np_m Np/m;Ohm_m Ω·m;J_m2 J/m²;J_m3 J/m³;db_km dB/km;dB_km dB/km;dB_m dB/m;m_inv 1/m;m1 1/m;m2 m²;m3 m³;m4 m⁴;mm2 mm²;cm2 cm²;cm3 cm³;WK W/K;1_s 1/s;cm1 cm⁻¹;N_C N/C;F_m F/m;H_m H/m
 deg_cm3_g_dm °·cm³/(g·dm);g_ml g/mL;kgK kg·K;Wb_m Wb/m;T_por_A_m T/(A/m);por_mm 1/mm;eV_nm eV·nm;K_W K/W;m2K_W m²·K/W;W_m W/m;Pa_s Pa·s;pa_s Pa·s;N_m2 N/m²;V_K V/K;rad_s1 rad/s;uJ_m2 µJ/m²;nJ_m2 nJ/m²;pct %;porcentaje %

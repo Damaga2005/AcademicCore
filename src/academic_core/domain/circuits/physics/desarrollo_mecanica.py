@@ -98,6 +98,26 @@ def _rueda_plano(tipo: str, g: str, th: str, claves: Mapping[str, str]) -> tuple
     ]
 
 
+def _inversa(d: Mapping):
+    n = len(d["posiciones_m"])
+    s = {"m": "m|masa_kg|kg", "D": r"\Delta t||s", "a": "t_{1}|tiempos_s.0|s", "b": "t_{2}|tiempos_s.1|s", "v": "v_{ini}||m/s", "w": "v_{fin}||m/s", "E": r"\Delta E_{c}|delta_energia_cinetica_J|J", "F": "F_{max}|fuerza_maxima_abs_N|N", "A": "a_{max}|aceleracion_maxima_abs_m_s2|m/s^{2}"}
+    s |= {f"x{i}": f"x_{{{i + 1}}}|posiciones_m.{i}|m" for i in (0, 2, n - 3, n - 1)}
+    return s, [
+        ("Velocidad y aceleración en cada punto, con sus dos vecinos", "", r"v_{i}\;=\;\frac{x_{i+1} - x_{i-1}}{2\,\Delta t},\quad a_{i}\;=\;\frac{x_{i+1} - 2x_{i} + x_{i-1}}{\Delta t^{2}}"), ("", "D", "«b» - «a»"), ("Fuerza máxima", "F", "«m»·«A»"),
+        ("Del primer punto interior al último", "v", r"\frac{«x2» - «x0»}{2·«D»}"), ("", "w", rf"\frac{{«x{n - 1}» - «x{n - 3}»}}{{2·«D»}}"), ("El trabajo de la fuerza es lo que gana en energía cinética", "E", r"\frac{«m»}{2}·\left(«w»^{2} - «v»^{2}\right)"),
+    ]
+
+
+def _plastico(d: Mapping):
+    p = d["puntos_tension_deformacion"]
+    s = {"E": "E|E_Pa|Pa", "s": r"\sigma_{y}|limite_elastico_Pa|Pa", "u": "u_{e}|energia_elastica_J_m3|J/m^{3}", "U": "u|energia_por_unidad_volumen_J_m3|J/m^{3}", "e": r"\varepsilon_{y}|deformacion_fluencia|"}
+    s |= {f"e{i}": rf"\varepsilon_{{{i + 1}}}|puntos_tension_deformacion.{i}.0|" for i in range(len(p))} | {f"s{i}": rf"\sigma_{{{i + 1}}}|puntos_tension_deformacion.{i}.1|Pa" for i in range(len(p))}
+    j = next((i for i in range(1, len(p)) if p[i - 1][1] < d["limite_elastico_Pa"] <= p[i][1]), None)
+    fluye = [("Donde la curva llega al límite elástico", "e", rf"«e{j - 1}» + \left(«e{j}» - «e{j - 1}»\right)·\frac{{«s» - «s{j - 1}»}}{{«s{j}» - «s{j - 1}»}}")] if j else []
+    area = [("Energía por unidad de volumen: el área bajo la curva", "U", " + ".join(rf"\frac{{«s{i}» + «s{i + 1}»}}{{2}}·\left(«e{i + 1}» - «e{i}»\right)" for i in range(len(p) - 1)))] if len(p) <= 6 else []
+    return s, [*fluye, *area, ("La parte que se recupera", "u", r"\frac{«s»^{2}}{2·«E»}")]
+
+
 LEYES: list[Ley] = [
     Ley("centro_de_masas_discreto", {}, (), segun=_centro_de_masas),
     Ley("calculadora_sistemes_particules_colisions_general", {}, (), {"modo": "sistema_particulas"}, _centro_de_masas),
@@ -240,6 +260,12 @@ LEYES: list[Ley] = [
         "O": r"\Omega|frecuencia_precesion_cuerpo_rad_s|rad/s", "E": "E_{rot}|energia_rotacional_J|J"}, [
         ("Ecuaciones de Euler con dos momentos iguales", "O", r"\frac{«K» - «I»}{«I»}·«z»"), ("Energía de rotación", "E", r"\frac{1}{2}·«I»·\left(«x»^{2} + «y»^{2}\right) + \frac{1}{2}·«K»·«z»^{2}"),
     ], {"modo": "libre"}),
+    Ley("dinamica_inversa_fuerza_variable", {}, (), segun=_inversa),
+    Ley("plasticidad_endurecimiento_puntos", {}, (), segun=_plastico),
+    Ley("rotacion_libre_euler_general", {
+        **{f"I{i}": f"I_{{{i}}}|I{i}_kg_m2|kg\\cdot m^{{2}}" for i in (1, 2, 3)}, **{f"w{i}": rf"\omega_{{{i}}}|omega_inicial_rad_s.{i - 1}|rad/s" for i in (1, 2, 3)}, "E": "E|energia_rotacional_J|J", "L": r"L|modulo_L_kg_m2_s|kg\cdot m^{2}/s"}, [
+        ("Ecuaciones de Euler: se integran paso a paso", "", r"I_{1}\dot\omega_{1} = \left(I_{2} - I_{3}\right)\omega_{2}\omega_{3},\quad I_{2}\dot\omega_{2} = \left(I_{3} - I_{1}\right)\omega_{3}\omega_{1},\quad I_{3}\dot\omega_{3} = \left(I_{1} - I_{2}\right)\omega_{1}\omega_{2}"),
+        ("", "E", r"\frac{1}{2}·\left(«I1»·«w1»^{2} + «I2»·«w2»^{2} + «I3»·«w3»^{2}\right)"), ("Lo que no cambia al girar libre", "L", r"\sqrt{\left(«I1»·«w1»\right)^{2} + \left(«I2»·«w2»\right)^{2} + \left(«I3»·«w3»\right)^{2}}")]),
 ]
 
 __all__ = ["LEYES"]

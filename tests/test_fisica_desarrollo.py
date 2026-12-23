@@ -18,6 +18,7 @@ import pytest
 
 from academic_core.application.physics_catalog import TITLES
 from academic_core.domain.circuits.physics import desarrollo as D
+from academic_core.domain.circuits.physics import latex_fisica as LF
 from academic_core.domain.circuits.physics.calculadoras import calcular
 from academic_core.domain.circuits.physics.variantes import casos, datos
 
@@ -152,7 +153,7 @@ def test_ninguna_formula_sobra():
 
 def _sale(op, ley, entrada, valores, simbolo, plantilla) -> bool:
     simbolos = (ley.segun(entrada) if ley.segun else (ley.simbolos, ()))[0]
-    forma = re.sub(r"«(\w+)»", lambda m: simbolos.get(m[1], "?").split("|")[0], plantilla).replace("·", r"\,")
+    forma = LF._sustituye(plantilla, {k: (s.split("|")[0], 0.0) for k, s in simbolos.items()}, numerica=False)
     return any(x.startswith(rf"{simbolo}\;=\;{forma}") for _t, ls in D._aplica(ley, entrada, valores, None) for x in ls)
 
 

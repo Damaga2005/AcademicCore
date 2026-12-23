@@ -95,6 +95,10 @@ def _key(path: str) -> str:
 
 
 def _term(op: str, path: str, entry: dict | None = None) -> Term:
+    *up, last = path.split(".")
+    if up and last in ("re", "im"):                          # un dato complejo: qué parte es, de qué, y en la unidad del dato
+        whole = _term(op, ".".join(up), entry)
+        return replace(whole, name=f"{whole.name}, parte {'real' if last == 're' else 'imaginaria'}")
     return warm(term(_key(path), op), entry or {})
 
 

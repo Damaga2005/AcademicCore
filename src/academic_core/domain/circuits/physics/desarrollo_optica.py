@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from .datos_vidrios import entrada_vidrio
 from .desarrollo import Ley
 
 
@@ -60,6 +61,20 @@ _NA = [("Apertura numérica", "A", r"\sqrt{«n»^{2} - «m»^{2}}"), ("Parámetr
 
 _X = "calculadora_difraccio_fraunhofer_i_xarxes"
 
+def _vidrio(d):
+    """n² = 1 + Σ Bᵢλ²/(λ² − Cᵢ) con los coeficientes del catálogo, en el color pedido y en las tres rayas del número de Abbe."""
+    try:
+        c = entrada_vidrio(d["vidrio"])
+    except ValueError:
+        return {}, []
+    s = {"l": r"\lambda|longitud_onda_um|\mu m", "n": r"n(\lambda)|indice_n|", "d": "n_{d}|nd_calculado|", "F": "n_{F}||", "C": "n_{C}||", "V": "V_{d}|Vd_calculado|", "a": r"\lambda_{d}|=0.58756|\mu m", "b": r"\lambda_{F}|=0.48613|\mu m", "e": r"\lambda_{C}|=0.65627|\mu m"}
+    s |= {f"{x}{i}": f"{x}_{{{i}}}|={c[f'{x}{i}']!r}|" + (r"\mu m^{2}" if x == "C" else "") for x in "BC" for i in (1, 2, 3)}
+
+    def n(onda: str) -> str:
+        return r"\sqrt{1 + " + " + ".join(rf"\frac{{«B{i}»·«{onda}»^{{2}}}}{{«{onda}»^{{2}} - «C{i}»}}" for i in (1, 2, 3)) + "}"
+    return s, [("Fórmula de Sellmeier, con los coeficientes del vidrio", "n", n("l")), ("Índice en las rayas d, F y C", "d", n("a")), ("", "F", n("b")), ("", "C", n("e")), ("Número de Abbe: cuanto mayor, menos dispersa", "V", r"\frac{«d» - 1}{«F» - «C»}")]
+
+
 LEYES: list[Ley] = [
     Ley("calculadora_snell_reflexio_total", {}, (), segun=_snell),
     Ley("calculadora_lents_primes_i_dioptres", {
@@ -110,6 +125,21 @@ LEYES: list[Ley] = [
     Ley("litografia_resolucion_dosis", {
         "l": r"\lambda|lambda_nm|nm", "A": "NA|NA|", "k": "k_{1}|factor_k1|", "D": "D|dosis_mJ_cm2|mJ/cm^{2}", "U": "D_{u}|umbral_resist_mJ_cm2|mJ/cm^{2}", "C": "CD|CD_min_nm|nm", "F": "DOF|DOF_total_nm|nm", "m": r"\frac{D}{D_{u}}|margen_dosis|"}, [
         ("Tamaño mínimo", "C", r"«k»·\frac{«l»}{«A»}"), ("Profundidad de foco", "F", r"\frac{«l»}{«A»^{2}}"), ("Margen de dosis", "m", r"\frac{«D»}{«U»}")]),
+    Ley("dispersion_vidrio_catalogo", {}, (), segun=_vidrio),
+    Ley("aberracion_esferica_lente", {
+        "n": "n|indice_n|", "f": "f|focal_paraxial_m|m", "a": "a|radio_lente_m|m", "y": "y|altura_rayo_m|m", "R": "R||m", "e": "e||m", "z": "z||m", "i": "i||rad", "t": "t||rad", "Y": "y'||m", "g": r"\varphi||rad", "F": "f_{y}|focal_marginal_m|m",
+        "D": "LA|aberracion_longitudinal_m|m", "B": "D|diametro_circulo_confusion_en_foco_m|m"}, [
+        ("Lente plano-convexa: radio y grosor", "R", r"\left(«n» - 1\right)·«f»"), ("", "e", r"«R» - \sqrt{«R»^{2} - «a»^{2}}"),
+        ("El rayo entra por la cara curva", "z", r"«R» - \sqrt{«R»^{2} - «y»^{2}}"), ("", "i", r"\arcsin\left(\frac{«y»}{«R»}\right)"), ("", "t", r"\arcsin\left(\frac{«y»}{«n»·«R»}\right)"),
+        ("Llega a la cara plana más bajo y sale", "Y", r"«y» - \left(«e» - «z»\right)·\tan\left(«i» - «t»\right)"), ("", "g", r"\arcsin\left(«n»·\sin\left(«i» - «t»\right)\right)"),
+        ("Dónde corta el eje", "F", r"«e» + \frac{«Y»}{\tan\left(«g»\right)}"), ("", "D", "«f» - «F»"), ("Mancha en el foco paraxial", "B", r"2·\left|«Y» - \left(«f» - «e»\right)·\tan\left(«g»\right)\right|")]),
+    Ley("aberraciones_seidel_aplicacion", {
+        "a": "W_{040}|W040_esferica_lambdas|\\lambda", "b": "W_{131}|W131_coma_lambdas|\\lambda", "c": "W_{222}|W222_astigmatismo_lambdas|\\lambda", "d": "W_{220}|W220_curvatura_campo_lambdas|\\lambda", "e": "W_{311}|W311_distorsion_lambdas|\\lambda",
+        "h": "H|altura_campo_relativa|", "l": r"\lambda|longitud_onda_nm|nm", "B": "W_{coma}|termino_coma_borde_lambdas|\\lambda", "C": "W_{ast}|termino_astigmatismo_borde_lambdas|\\lambda", "D": "W_{cur}|termino_curvatura_campo_borde_lambdas|\\lambda",
+        "E": "W_{dis}|termino_distorsion_borde_lambdas|\\lambda", "P": r"W(0^{\circ})|W_borde_theta0_lambdas|\lambda", "Q": r"W(90^{\circ})|W_borde_theta90_lambdas|\lambda", "R": r"W(180^{\circ})|W_borde_theta180_lambdas|\lambda", "N": r"W(0^{\circ})|W_borde_theta0_nm|nm"}, [
+        ("Error de la onda en la pupila", "", r"W\;=\;W_{040}\,\rho^{4} + W_{131}H\,\rho^{3}\cos\theta + W_{222}H^{2}\rho^{2}\cos^{2}\theta + W_{220}H^{2}\rho^{2} + W_{311}H^{3}\rho\cos\theta"),
+        ("", "B", "«b»·«h»"), ("", "C", "«c»·«h»^{2}"), ("", "D", "«d»·«h»^{2}"), ("", "E", "«e»·«h»^{3}"),
+        ("En el borde de la pupila", "P", "«a» + «B» + «C» + «D» + «E»"), ("", "Q", "«a» + «D»"), ("", "R", "«a» - «B» + «C» + «D» - «E»"), ("", "N", "«P»·«l»")]),
 ]
 
 __all__ = ["LEYES"]

@@ -601,18 +601,36 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
             vg_req = 0.0
             Z_req = 0.0
 
+        # Forma del campo: kx = m·pi/a, ky = n·pi/b. En TE, Ex ~ ky·cos·sin y Ey ~ kx·sin·cos; en TM, al revés.
+        # E0 es el pico de |E| transversal (la suma de cuadrados es bilineal en cos²: su máximo es el mayor de los dos).
+        kx, ky = m_req * math.pi / a, n_req * math.pi / b
+        kc2, mayor = kx * kx + ky * ky, max(kx, ky)
+        ex, ey = (ky / mayor, kx / mayor) if tipo_req == "TE" else (kx / mayor, ky / mayor)
+        seccion = a * b * (ex * ex * (1.0 if m_req == 0 else 0.5) + ey * ey * (1.0 if n_req == 0 else 0.5)) / 2.0   # integral de |E|²/E0²
         if "E0_pico_V_m" in entrada:
             E0_pico = float(entrada["E0_pico_V_m"])
-            potencia_W = (a * b * (E0_pico**2)) / (4.0 * Z_req) if Z_req > 0 else 0.0
+            potencia_W = seccion * E0_pico**2 / (2.0 * Z_req) if Z_req > 0 else 0.0
         else:
             if entrada.get("potencia_W") is None and entrada.get("potencia_transmesa_W") is None:
                 raise falta("E0_pico_V_m", "potencia_W", "potencia_transmesa_W")
             potencia_W = num(entrada, "potencia_W", "potencia_transmesa_W")
-            E0_pico = math.sqrt(4.0 * potencia_W * Z_req / (a * b)) if Z_req > 0 else 0.0
+            E0_pico = math.sqrt(2.0 * potencia_W * Z_req / seccion) if Z_req > 0 else 0.0
 
-        mu_val = mu_r * MU_0
-        Hx_amplitud = E0_pico / Z_req if Z_req > 0 else 0.0
-        Hz_amplitud = (E0_pico / (omega * mu_val)) * (math.pi / a) if omega > 0 else 0.0
+        Hx_amplitud = ey * E0_pico / Z_req if Z_req > 0 else 0.0
+        Hy_amplitud = ex * E0_pico / Z_req if Z_req > 0 else 0.0
+        # La componente a lo largo de la guía: H en los TE, E en los TM
+        largo = E0_pico * kc2 / mayor
+        Hz_amplitud = largo * v / (omega * eta) if tipo_req == "TE" else 0.0
+        Ez_amplitud = largo / beta_req if tipo_req == "TM" and beta_req > 0 else 0.0
+
+        # Segundo camino: P = v_g · (energía por metro). La energía eléctrica media iguala a la magnética; se toma
+        # la que incluye la componente longitudinal.
+        media_z = a * b * (1.0 if 0 in (m_req, n_req) else 0.5) / 2.0
+        if tipo_req == "TE":
+            energia_m = eta / (2.0 * v) * (seccion * (E0_pico / Z_req) ** 2 + media_z * Hz_amplitud**2) if Z_req > 0 else 0.0
+        else:
+            energia_m = (seccion * E0_pico**2 + media_z * Ez_amplitud**2) / (2.0 * eta * v)
+        cuadra = not propaga_req or math.isclose(vg_req * energia_m, potencia_W, rel_tol=1e-9)
 
         valores = {
             "subtipo": "guia_rectangular_metalica",
@@ -637,8 +655,10 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
             "potencia_mW": potencia_W * 1000.0,
             "E0_pico_V_m": E0_pico,
             "Hx_pico_A_m": Hx_amplitud,
+            "Hy_pico_A_m": Hy_amplitud,
             "Hz_pico_A_m": Hz_amplitud,
-            "K_pared_vertical_A_m": Hz_amplitud,
+            "Ez_pico_V_m": Ez_amplitud,
+            "K_pared_vertical_A_m": max(Hz_amplitud, Hy_amplitud),
             "K_pared_horizontal_longitudinal_A_m": Hx_amplitud,
             "tabla_modos_corte": tabla_modos[:8],
             "modos_propagantes": [m["modo"] for m in modos_propagantes],
@@ -655,9 +675,11 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
             "potencia_mW": "mW",
             "E0_pico_V_m": "V/m",
             "Hx_pico_A_m": "A/m",
+            "Hy_pico_A_m": "A/m",
             "Hz_pico_A_m": "A/m",
+            "Ez_pico_V_m": "V/m",
         }
-        sello = Seal(VERIFIED, "guies.rectangular_directe", f"{modo_solicitado}, fc={fc_req/1e9:.2f} GHz, Z={Z_req:.1f} Ω, P={potencia_W*1e3:.2f} mW")
+        sello = Seal(VERIFIED if cuadra else DISCREPANT, "guies.rectangular_directe", f"{modo_solicitado}, fc={fc_req/1e9:.2f} GHz, Z={Z_req:.1f} Ω, P={potencia_W*1e3:.2f} mW")
         traza.add(
             kind="metodo",
             rule="guia_rectangular.analisi_modes",

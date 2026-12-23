@@ -874,7 +874,7 @@ def calculadora_camps_curvilinis_i_vectors(entrada: dict[str, Any], traza: Trace
                 **res_camp,
                 "norma": norm_dest,
             },
-            "unidades": {"norma": "SI"},
+            "unidades": {"norma": "SI", "x": "m", "y": "m", "z": "m", "s": "m", "r": "m"},
             "sello": sello,
             "hipotesis": (("base_ortonormal_dextrogira", "cumplida"),),
         }

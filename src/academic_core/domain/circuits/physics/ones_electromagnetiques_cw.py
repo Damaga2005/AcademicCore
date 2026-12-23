@@ -143,7 +143,7 @@ def conversio_temporal_fasorial_i_poynting(entrada: dict[str, Any], traza: Trace
                 "fase_rad": fase_fasor,
             },
             "unidades": {
-                "amplitud_fasor": "V/m",
+                "fasor_real": "V/m", "fasor_imag": "V/m", "amplitud_fasor": "V/m",
                 "fase_rad": "rad",
             },
             "sello": sello,

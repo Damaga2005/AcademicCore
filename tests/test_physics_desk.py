@@ -156,7 +156,7 @@ def test_units_agree_with_the_formulas():
     from academic_core.domain.circuits.physics.unidades import parse_unidad
 
     def plain(u):
-        for a, b in ((r"\cdot ", "·"), (r"\cdot", "·"), (r"\Omega", "Ω"), (r"\mu ", "µ"), (r"\mu", "µ"), (r"\%", "%"), (r"\,", "")):
+        for a, b in ((r"\cdot ", "·"), (r"\cdot", "·"), (r"\Omega", "Ω"), (r"\mu ", "µ"), (r"\mu", "µ"), (r"\%", "%"), (r"\,", ""), (r"\lambda", "λ")):
             u = u.replace(a, b)
         return re.sub(r"\^\{?(-?\d+)\}?", lambda m: m[1].translate(str.maketrans("0123456789-", "⁰¹²³⁴⁵⁶⁷⁸⁹⁻")), u).replace(" ", "")
 

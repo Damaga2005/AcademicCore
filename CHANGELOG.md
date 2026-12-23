@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-23 — Más fórmulas en Física y sumas de Seidel corregidas (UI-9, FI-2)
+
+- 61 operaciones más enseñan la ley con sus números: ondas planas, relatividad, moléculas, guías, vectores, Seidel, térmica, óptica y materia. Van 311 de 332; a las otras 21 (cálculo numérico y tablas) les queda la frase con el método.
+- Arreglado en el motor, y **cambia también en la app de widgets**:
+  - sumas de Seidel: usaban A = n·u en vez de n·(u + h/R) y una suma de Petzval mal dividida. Reescritas en `physics/seidel.py`; las pruebas antiguas repetían el mismo error y se sustituyen por un trazado exacto de rayos independiente;
+  - guía rectangular: campos, corrientes de pared y potencia solo valían para TE10. Ahora valen para cualquier TEmn y TMmn;
+  - medio con pérdidas: la reflexión y la potencia transmitida no contaban μr, ni la incidente el medio de partida;
+  - sellos de contorno y de potenciales: comparaban con 1 y no con el campo, así que uno pequeño que no cuadraba salía «verificado».
+- Pruebas: `tests/test_fisica_{seidel,guia_modos,sellos_escala,desarrollo}.py`. Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI.
+- La pared con pérdidas se calcula con una sola pasada, como en los exámenes (con el ejemplo, R + T + A = 0,956): ahora sale como aproximación y no como «verificado». El cálculo con todos los rebotes no está hecho.
+
 ## 2026-12-23 — Operaciones de Física que solo acertaban con los datos de su examen
 
 Un barrido movió los datos de las 332 operaciones para ver qué comprobaciones se rompían y qué datos no cambiaban nada. **Cambia también en la app de widgets**:

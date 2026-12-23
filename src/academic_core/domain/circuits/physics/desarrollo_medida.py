@@ -13,7 +13,7 @@ def _muestras(d: Mapping):
     s = {"N": "N|numero_muestras_N|", "m": r"\overline{x}|media_muestral|", "s": "s|desviacion_estandar_s|", "e": r"s_{\overline{x}}|error_estandar_media|"}
     s |= {f"x{i}": f"x_{{{i + 1}}}|muestras.{i}|" for i in range(n)}
     lineas = [("Media", "", r"\overline{x}\;=\;\frac{1}{N}\sum x_{i}"), ("Dispersión de las medidas", "", r"s\;=\;\sqrt{\frac{\sum\left(x_{i} - \overline{x}\right)^{2}}{N - 1}}"), ("Error de la media", "e", r"\frac{«s»}{\sqrt{«N»}}")]
-    if n <= 6:                                              # con más, la cuenta escrita no cabe en una línea
+    if n <= 10:                                             # con más, la cuenta escrita no cabe en una línea
         lineas[0:2] = [lineas[0], ("", "m", rf"\frac{{{' + '.join(f'«x{i}»' for i in range(n))}}}{{«N»}}"), lineas[1],
                        ("", "s", r"\sqrt{\frac{" + " + ".join(rf"\left(«x{i}» - «m»\right)^{{2}}" for i in range(n)) + "}{«N» - 1}}")]
     return s, lineas
@@ -28,6 +28,18 @@ _PRODUCTO = [("Caso peor: se suman los errores relativos", "d", r"\left|«r»\ri
              ("Errores independientes", "g", r"\left|«r»\right|·\sqrt{\left(\frac{«x»}{«a»}\right)^{2} + \left(\frac{«y»}{«b»}\right)^{2}}")]
 _RELATIVO = ("Error relativo", "p", r"100·\frac{«d»}{\left|«r»\right|}")
 
+def _calibracion(d: Mapping):
+    n = len(d["referencias"])
+    s = {"b": "b|sesgo_medio|", "c": "c|correccion_recomendada|", "u": "u_{A}|incertidumbre_tipoA|", "N": "N|numero_comparaciones_N|"}
+    s |= {f"r{i}": f"r_{{{i + 1}}}|referencias.{i}|" for i in range(n)} | {f"l{i}": f"l_{{{i + 1}}}|lecturas.{i}|" for i in range(n)} | {f"e{i}": f"e_{{{i + 1}}}||" for i in range(n)}
+    if n > 8:
+        return s, [("Lo que hay que corregir", "c", "-«b»")]
+    return s, [
+        *(("Error de cada lectura" if not i else "", f"e{i}", f"«l{i}» - «r{i}»") for i in range(n)), ("Sesgo: el error medio, y su corrección", "b", rf"\frac{{{' + '.join(f'«e{i}»' for i in range(n))}}}{{«N»}}"), ("", "c", "-«b»"),
+        ("Incertidumbre de tipo A", "u", r"\sqrt{\frac{" + " + ".join(rf"\left(«e{i}» - «b»\right)^{{2}}" for i in range(n)) + r"}{«N»·\left(«N» - 1\right)}}"),
+    ]
+
+
 LEYES: list[Ley] = [
     *(Ley("propagacion_errores", _ERR, [("Resultado", "r", f), *errores, _RELATIVO], {"operacion": op}) for op, f, errores in (
         ("suma", "«a» + «b»", _SUMA), ("resta", "«a» - «b»", _SUMA), ("producto", "«a»·«b»", _PRODUCTO), ("cociente", r"\frac{«a»}{«b»}", _PRODUCTO),
@@ -36,6 +48,7 @@ LEYES: list[Ley] = [
     Ley("regresion_experimental", {"a": "a|pendiente|", "b": "b|intercepto|", "x": "x|x_evaluacion|", "y": "y|prediccion_en_x|"}, [
         ("Mínimos cuadrados", "", r"a\;=\;\frac{\sum\left(x_{i} - \overline{x}\right)\left(y_{i} - \overline{y}\right)}{\sum\left(x_{i} - \overline{x}\right)^{2}},\quad b\;=\;\overline{y} - a\,\overline{x}"),
         ("", "y", "«a»·«x» + «b»")]),
+    Ley("calibracion_instrumento", {}, (), segun=_calibracion),
 ]
 
 __all__ = ["LEYES"]

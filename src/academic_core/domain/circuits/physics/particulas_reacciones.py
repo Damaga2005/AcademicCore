@@ -103,9 +103,9 @@ def colision_relativista_creacion(entrada: dict[str, Any], traza: Trace) -> dict
     p2_lab = gamma_cm * (-p_cm + beta_cm * e2_cm / c_luz)
     v1_lab = p1_lab * c2 / e1_lab if e1_lab > 0 else 0.0
     v2_lab = p2_lab * c2 / e2_lab if e2_lab > 0 else 0.0
-    s_rec = e_tot * e_tot - (p_tot * c_luz) ** 2
-    conservacion_e = abs((e1_lab + e2_lab) - e_tot) / max(1.0, abs(e_tot))
-    conservacion_p = abs((p1_lab + p2_lab) - p_tot) / max(1.0, abs(p_tot))
+    s_rec = (e1_lab + e2_lab) ** 2 - ((p1_lab + p2_lab) * c_luz) ** 2   # desde el estado final
+    conservacion_e = abs((e1_lab + e2_lab) - e_tot) / e_tot
+    conservacion_p = abs((p1_lab + p2_lab) - p_tot) * c_luz / e_tot
     verificado = (math.isclose(s_rec, s_inv, rel_tol=1e-12)
                   and conservacion_e <= 1e-12 and conservacion_p <= 1e-12)
     traza.add(
@@ -633,7 +633,6 @@ def decaimiento_cascada_tres_cuerpos(entrada: dict[str, Any], traza: Trace) -> d
     suma_p = tuple(p1_lab[m] + p2_lab[m] + p3_lab[m] for m in range(3))
     s_1x = _invariante(e1_lab, p1_lab, ex_lab, px_lab)
     s_23 = _invariante(e2_lab, p2_lab, e3_lab, p3_lab)
-    escala_e = max(1.0, abs(e_padre))
     verificado = (math.isclose(suma_e, e_padre, rel_tol=1e-12)
                   and all(math.isclose(suma_p[m], p_padre[m], rel_tol=1e-12, abs_tol=1e-27)
                           for m in range(3))

@@ -146,7 +146,7 @@ def transformacio_camps_coordenades_curvilinies(entrada: dict[str, Any], traza: 
             "punt_esferic": {"r": r, "theta_rad": theta, "theta_deg": math.degrees(theta), "phi_rad": phi},
         },
         "unidades": {
-            "norma": "SI",
+            "norma": "SI", "x": "m", "y": "m", "z": "m", "s": "m", "r": "m",
         },
         "sello": sello,
         "hipotesis": (("bases_ortonormales_dextrogiras", "cumplida"),),
