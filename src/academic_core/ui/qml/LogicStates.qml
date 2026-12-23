@@ -17,6 +17,36 @@ Column {
     component Words: AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary }
     component Head: AcText { wrapMode: Text.WordWrap; font.pixelSize: 15; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
     component Tag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
+    component Charts: Flickable {
+        id: charts
+        property var plots: []
+        property string at: ""
+        property int comb: -1
+        height: flow.implicitHeight
+        contentWidth: flow.width
+        interactive: contentWidth > width
+        flickableDirection: Flickable.HorizontalFlick
+        clip: true
+        Flow {
+            id: flow
+            width: Math.max(charts.width, ...charts.plots.map(p => 106 * p.wide + 8))
+            spacing: 14
+            Repeater {
+                model: charts.plots
+                AsmItem {
+                    required property var modelData
+                    objectName: "statesAsm:" + modelData.name
+                    width: implicitWidth; height: implicitHeight
+                    plot: modelData
+                    comb: modelData.name === charts.at ? charts.comb : -1
+                    family: Theme.font
+                    colors: ({ "ink": Theme.ink, "line": Theme.secondary, "card": Theme.card, "soft": Theme.accent_soft, "hot": Theme.accent_text })
+                    Accessible.role: Accessible.Graphic
+                    Accessible.name: modelData.said
+                }
+            }
+        }
+    }
     Words { width: root.width; text: "Circuitos que recuerdan: escribe la tabla de estados, o di qué tiene que hacer, y salen el diagrama, los estados que sobran y el circuito con biestables." }
     GridLayout {
         width: root.width
@@ -55,6 +85,9 @@ Column {
             Words { visible: root.a.way === "counter"; width: from.inside; font.pixelSize: 12; text: "Al llegar al último vuelve al primero. Los biestables son la cuenta." }
             CodeArea { objectName: "statesGiven"; visible: root.a.way === "circuit"; width: from.inside; lines: 5; name: "Ecuaciones del circuito"; value: root.a.given; onEdited: text => logicstates.write(text) }
             Words { visible: root.a.way === "circuit"; width: from.inside; font.pixelSize: 12; text: "Una por línea: D0, T0, J0 y K0, o S0 y R0, y las salidas. Q0 es la salida del biestable 0. Empieza todo a 0; si no, añade «inicial: 01»." }
+            Flow { visible: root.a.way === "asm"; width: from.inside; spacing: 6; Repeater { model: root.a.chartTries; AcButton { required property string modelData; required property int index; objectName: "statesChartTry:" + index; small: true; text: modelData; onClicked: logicstates.chartExample(index) } } }
+            CodeArea { objectName: "statesChart"; visible: root.a.way === "asm"; width: from.inside; lines: 10; name: "Carta ASM"; value: root.a.chart; onEdited: text => logicstates.writeChart(text) }
+            Words { visible: root.a.way === "asm"; width: from.inside; font.pixelSize: 12; text: "Cada estado en una línea, con las salidas que valen 1: S1 / Carga. Debajo, un camino por línea: X = 1, Y = 0 → S2 / Suma. Lo que va tras la segunda barra solo sale por ese camino. «si no → S1» recoge lo demás." }
             Repeater { model: root.a.next; MonoText { required property string modelData; objectName: "statesNext"; width: from.inside; wrapMode: Text.WordWrap; text: modelData } }
             Words { visible: text !== ""; width: from.inside; text: root.a.note }
             WarnNote { objectName: "statesWrong"; visible: root.a.wrong !== ""; width: from.inside; text: root.a.wrong }
@@ -79,7 +112,7 @@ Column {
                 Column {
                     id: cells
                     spacing: 4
-                    readonly property real cell: Math.max(62, Math.min(110, (from.inside - 32) / root.a.heads.length - 4))
+                    readonly property real cell: Math.max(62, 24 + 8 * Math.max(...root.a.states.map(e => e.length)), Math.min(110, (from.inside - 32) / root.a.heads.length - 4))
                     Row { spacing: 4; Repeater { model: root.a.heads; AcText { required property string modelData; width: cells.cell; font.pixelSize: 12; color: Theme.secondary; elide: Text.ElideRight; text: modelData } } }
                     Repeater {
                         model: root.a.rows.length
@@ -106,14 +139,18 @@ Column {
             id: seen
             Layout.fillWidth: true; Layout.preferredWidth: 6; Layout.alignment: Qt.AlignTop
             readonly property real inside: width - 2 * Theme.card_x
-            Head { width: seen.inside; text: "Su diagrama" }
+            Head { width: seen.inside; text: root.a.face === "asm" ? "Su carta ASM" : "Su diagrama" }
+            AcSegmented { objectName: "statesFace"; small: true; controlled: true; model: ["Diagrama", "Carta ASM"]; currentIndex: root.a.face === "asm" ? 1 : 0; onPicked: i => logicstates.face(["diagram", "asm"][i]) }
+            Charts { objectName: "statesCharts"; visible: root.a.face === "asm" && plots.length > 0; width: seen.inside; plots: logicstates.charts; at: logicstates.now?.at ?? ""; comb: logicstates.now?.comb ?? -1 }
+            Words { visible: root.a.face === "asm" && logicstates.charts.length > 0; width: seen.inside; font.pixelSize: 12; text: "Rectángulo: el estado y las salidas que da siempre. Rombo: una entrada. Redondeado: salidas que solo da por ese camino. Todo un dibujo es un ciclo de reloj." }
+            Words { objectName: "statesSteady"; visible: root.a.steady; width: seen.inside; text: "Las salidas no dependen de la entrada: puede escribirse como Moore." }
             StateItem {
                 id: chart
                 objectName: "statesDiagram"
                 property string held: ""
                 property string aim: ""
                 readonly property var names: (plot?.nodes ?? []).map(n => n.name)
-                visible: names.length > 0
+                visible: root.a.face !== "asm" && names.length > 0
                 width: seen.inside
                 height: Math.min(560, Math.max(260, Math.min(width, 200 + 34 * names.length)))
                 plot: logicstates.plot
@@ -258,6 +295,7 @@ Column {
             spacing: 10
             Words { objectName: "statesTaskText"; color: Theme.ink; font.pixelSize: 14; text: root.h.text }
             MonoText { visible: text !== ""; width: parent.width; font.pixelSize: 13; text: root.h.given }
+            Charts { objectName: "statesTaskCharts"; visible: plots.length > 0; width: parent.width; plots: root.h.charts }
             CodeArea { id: mine; objectName: "statesMine"; width: parent.width; lines: 5; name: "Tu respuesta"; value: root.h.mine; onEdited: text => logicstates.answer(text) }
             Words { font.pixelSize: 12; text: root.h.how }
             Flow {

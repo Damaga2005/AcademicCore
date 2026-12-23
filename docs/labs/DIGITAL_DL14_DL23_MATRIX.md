@@ -55,3 +55,20 @@ Prueba: `tests/test_logic_memory.py`, por `application.logic_memory.chart` (entr
 | UBC, tarea 5, EPROM | 64K en F8000 | se activa con A19…A16 = 1111 | lo rechaza: 64K no pueden empezar en F8000 | excluido: enunciado y solución no concuerdan |
 
 En alcance, 8: 5 coinciden, 3 parciales, 0 fallan. Excluidos, 1. No prueba otros mapas.
+
+## Cartas ASM: ejercicios publicados (2026-12-23)
+
+D. Llamocca, ECE-378, Oakland University, invierno de 2015, Homework 4 resuelto,
+<https://www.secs.oakland.edu/~llamocca/Courses/ECE378/Solutions%20-%20Homework%204.pdf> (SHA-256
+`0ace21cb1163579bc86eaca0e5fc3e812ad3526c4d24adc5a593b60c4d4402c5`). Prueba: `tests/test_logic_asm.py`, por
+`application.logic_asm` y `application.logic_states`. Comparación exacta; las figuras, transcritas por nosotros.
+
+| Caso | Se da | Oficial | Resultado |
+|---|---|---|---|
+| Problema 2 | detector de 00110101 con solapamiento | carta de 8 estados | coincide, estado a estado |
+| Problema 3, 1.ª parte | carta de 4 estados y las entradas de 13 ciclos | estados, `sclr`, `E`, `wt`, `done` | coincide |
+| Problema 3, 2.ª parte | diagrama x/z y 9 ciclos | estados, `z`, «es Moore» | coincide |
+| Problema 3, 3.ª parte | código VHDL y 16 ciclos | carta, estados, `x`, `z`, `w` | parcial: el código lo pasa a carta la prueba |
+
+En alcance, 4: 3 coinciden, 1 parcial, 0 fallan. El mismo documento tiene un problema de carta con
+camino de datos, sin catalogar: el motor de esta pantalla no lleva registros.

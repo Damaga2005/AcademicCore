@@ -7,13 +7,14 @@ from __future__ import annotations
 
 from PySide6.QtCore import Property, Signal, Slot
 
+from academic_core.application import logic_asm as ASM
 from academic_core.application import logic_states as L
 from academic_core.application import logic_table as T
 from academic_core.errors import AcademicCoreError
 
 from .qml_devices import _Saved
 
-WAYS = (("table", "Una tabla"), ("detector", "Detector de secuencia"), ("counter", "Contador"), ("circuit", "Un circuito"))
+WAYS = (("table", "Una tabla"), ("detector", "Detector de secuencia"), ("counter", "Contador"), ("circuit", "Un circuito"), ("asm", "Una carta ASM"))
 SECTIONS = (("reduce", "Quitar estados"), ("build", "Circuito"), ("run", "Simular"))
 UNUSED = (("indiferente", "Dan igual"), ("inicial", "Van al inicial"))
 _GIVEN = "J1 = X·Q0\nK1 = X'\nJ0 = X\nK0 = 1\nZ = Q1·Q0'"
@@ -33,6 +34,7 @@ class LogicStatesBridge(_Saved):
         self._det = {"pattern": "1011", "kind": "moore", "overlap": True}
         self._cnt = {"values": "0 1 2 3 4 5", "direction": False, "enable": False}
         self._text = _GIVEN
+        self._chart, self._face = "", "diagram"            # lo escrito de la carta, y qué dibujo se ve
         self._given: L.Given | None = None
         self._bits: tuple[str, ...] = ()
         self._opt = {"reduce": True, "code": "binario", "flip": "D", "unused": "indiferente"}
@@ -59,12 +61,13 @@ class LogicStatesBridge(_Saved):
         self._cnt = {k: type(v)(d["cnt"][k]) for k, v in self._cnt.items()}
         self._text, self._example, self._seq = str(d["text"]), int(d["example"]), str(d["seq"])
         self._bits = tuple(str(b) for b in d["bits"])
+        self._chart, self._face = str(d.get("chart", "")), "asm" if d.get("face") == "asm" else "diagram"
         self._moved = {str(k): (float(x), float(y)) for k, (x, y) in d["moved"].items()}
 
     def _save(self) -> None:
         s = self._sheet
         self._keep({"sheet": {"kind": s.kind, "inputs": s.inputs, "outputs": s.outputs, "start": s.start, "rows": s.rows}, "way": self._way, "section": self._section, "opt": self._opt, "det": self._det, "cnt": self._cnt, "text": self._text, "example": self._example,
-                    "seq": self._seq, "bits": list(self._bits), "moved": {k: list(v) for k, v in self._moved.items()}})
+                    "seq": self._seq, "bits": list(self._bits), "chart": self._chart, "face": self._face, "moved": {k: list(v) for k, v in self._moved.items()}})
 
     # -- calcular
     def _job(self) -> tuple:
@@ -139,7 +142,9 @@ class LogicStatesBridge(_Saved):
     def way(self, way: str) -> None:
         if way in dict(WAYS) and way != self._way:
             self._way = way
-            {"table": self._renew, "detector": self._detect, "counter": self._count, "circuit": self._analyse}[way]()
+            if way == "asm" and self._machine is not None:
+                self._chart = ASM.written(self._machine)    # la de la máquina que se estaba viendo
+            {"asm": self._charted, "table": self._renew, "detector": self._detect, "counter": self._count, "circuit": self._analyse}[way]()
 
     @Slot(int)
     def example(self, i: int) -> None:
@@ -191,6 +196,40 @@ class LogicStatesBridge(_Saved):
         if text != self._text:
             self._text = text
             self._analyse()
+
+    # -- la carta ASM
+    def _charted(self) -> None:
+        self._face = "asm"
+        try:
+            m = ASM.read(self._chart or ASM.EXAMPLES[0][1])
+        except (AcademicCoreError, ValueError) as exc:
+            return self._refuse(exc)
+        self._take(m, False, False)
+
+    @Slot(str)
+    def writeChart(self, text: str) -> None:  # noqa: N802
+        if text != self._chart:
+            self._chart = text
+            self._charted()
+
+    @Slot(int)
+    def chartExample(self, i: int) -> None:  # noqa: N802
+        if 0 <= i < len(ASM.EXAMPLES):
+            self._way = "asm"
+            self.writeChart(ASM.EXAMPLES[i][1])
+
+    @Slot(str)
+    def face(self, face: str) -> None:
+        """El diagrama de círculos o la carta ASM."""
+        if face in ("diagram", "asm"):
+            self._face = face
+            self._save()
+            self.changed.emit()
+            self.figured.emit()
+
+    @Property("QVariant", notify=figured)
+    def charts(self) -> list:
+        return ASM.picture(self._machine) if self._machine is not None and self._face == "asm" else []
 
     @Slot()
     def fromDrawing(self) -> None:  # noqa: N802
@@ -415,11 +454,11 @@ class LogicStatesBridge(_Saved):
         if m is None or self._section != "run" or not self._path:
             return {}
         if self._at < 0:
-            return {"at": m.inicial, "to": "", "text": f"Empieza en {m.inicial}."}
+            return {"at": m.inicial, "to": "", "comb": -1, "text": f"Empieza en {m.inicial}."}
         p = L.waves(m, self._path)["path"][self._at]
         seen = f" con {' '.join(m.entradas)} = {p['in']}" if m.entradas else ""
         gives = f" sale {' '.join(m.salidas)} = {p['out']} y" if m.salidas else ""
-        return {"at": p["at"], "to": p["to"], "text": f"Ciclo {self._at + 1}: en {p['at']}{seen}{gives} {'se queda' if p['to'] == p['at'] else 'pasa a ' + p['to']}."}
+        return {"at": p["at"], "to": p["to"], "comb": self._path[self._at], "text": f"Ciclo {self._at + 1}: en {p['at']}{seen}{gives} {'se queda' if p['to'] == p['at'] else 'pasa a ' + p['to']}."}
 
     # -- a otras pantallas
     @Slot(str)
@@ -499,7 +538,7 @@ class LogicStatesBridge(_Saved):
         z = " ".join(s.outputs)
         heads += [] if not s.outputs else [z] if s.kind == "moore" else [f"{z}, {x}" if x else z for x in put]
         return {"ways": [{"id": i, "text": t} for i, t in WAYS], "way": self._way, "examples": [t for t, _f in L.EXAMPLES], "example": self._example if self._way == "table" else -1, "kind": s.kind, "inputs": " ".join(s.inputs), "outputs": " ".join(s.outputs), "start": s.start,
-                "states": [r[0] for r in s.rows], "heads": heads, "rows": [[e, *nx, *(o if s.outputs else [])] for e, nx, o in s.rows], "order": f"Con {' '.join(s.inputs)} en ese orden." if many else "", "legend": self._legend(), "raw": self._raw, "text": s.text(), "wrong": self._wrong or self._message, "det": self._det, "cnt": self._cnt, "given": self._text,
+                "states": [r[0] for r in s.rows], "heads": heads, "rows": [[e, *nx, *(o if s.outputs else [])] for e, nx, o in s.rows], "order": f"Con {' '.join(s.inputs)} en ese orden." if many else "", "legend": self._legend(), "raw": self._raw, "text": s.text(), "wrong": self._wrong or self._message, "det": self._det, "cnt": self._cnt, "given": self._text, "chart": self._chart, "chartTries": [t for t, _x in ASM.EXAMPLES], "face": self._face, "steady": self._machine is not None and s.kind == "mealy" and bool(s.outputs) and ASM.steady(self._machine),
                 "next": [f"{q} = {e}" for q, e in self._given.next] if self._given else [], "note": self._given.note if self._given else "", "sections": [{"id": i, "text": t} for i, t in SECTIONS], "section": self._section, "opt": self._opt,
                 "codes": [{"id": i, "text": t} for i, t in L.CODES if i != "own" or self._machine is not None and L.own_codes(self._machine)], "flips": list(L.FLIPS), "unused": [{"id": i, "text": t} for i, t in UNUSED], "full": len(s.rows) >= L.MAX_STATES,
                 "seq": self._seq, "seqWrong": self._seq_wrong, "at": self._at, "last": len(self._path) - 1, "free": self._machine is not None and not self._machine.entradas}
@@ -536,7 +575,7 @@ class LogicStatesBridge(_Saved):
     @Property("QVariant", notify=changed)
     def hand(self) -> dict:
         t, v = self._task, self._verdict
-        return {"kinds": [{"id": i, "text": n} for i, n in L.TASKS], "kind": self._task_kind if t else "", "text": t.text if t else "", "given": t.given if t else "", "mine": self._mine, "said": v["said"] if v else "", "good": bool(v and v["good"]), "path": v["path"] if v else [],
+        return {"kinds": [{"id": i, "text": n} for i, n in L.TASKS], "kind": self._task_kind if t else "", "text": t.text if t else "", "given": t.given if t else "", "charts": ASM.picture(t.machine) if t and t.kind == "asm" else [], "mine": self._mine, "said": v["said"] if v else "", "good": bool(v and v["good"]), "path": v["path"] if v else [],
                 "solution": L.solution(t) if t and self._shown else "", "shown": self._shown, "how": _HOW.get(t.kind, "") if t else ""}
 
 
@@ -550,7 +589,9 @@ def _lost(lost) -> str:
     return " ".join(out)
 
 
-_HOW = {"detector": "Escribe la tabla, una fila por estado: S0 | S0 S1 | 0. En Mealy van dos salidas: S0 | S0 S1 | 0 0. También valen las ecuaciones: D0 = X…", "counter": "Escribe las ecuaciones: D2 = …, D1 = …, D0 = …. Valen también T, JK y SR.",
+_HOW = {"asm": "Una fila por estado: S0 | siguientes | salidas, una de cada por cada valor de las entradas. Con X Y, en el orden 00 01 10 11: S0 | S0 S1 S1 S1 | 10 00 00 00.",
+        "chart": "El estado en una línea, con sus salidas: S0 / P. Debajo, un camino por línea: X = 1, Y = 0 → S1 / R. La flecha también vale como ->.",
+        "detector": "Escribe la tabla, una fila por estado: S0 | S0 S1 | 0. En Mealy van dos salidas: S0 | S0 S1 | 0 0. También valen las ecuaciones: D0 = X…", "counter": "Escribe las ecuaciones: D2 = …, D1 = …, D0 = …. Valen también T, JK y SR.",
         "reduce": "Una fila por estado: A | B C | 0. La primera es el estado inicial.", "analyse": "Una fila por estado: 00 | 01 10 | 0. Con salida de tipo Mealy: 00 | 01 10 | 0 1."}
 
 __all__ = ["LogicStatesBridge"]

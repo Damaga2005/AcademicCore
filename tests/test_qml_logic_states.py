@@ -11,7 +11,7 @@ from PySide6.QtCore import QPoint, Qt  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from test_qml_bench import own_state  # noqa: E402, F401 - fixture automática
 from test_qml_sim import _named as _all  # noqa: E402
-from test_qml_subjects import _click, _overflowing, _page, core, screen  # noqa: E402, F401 - fixtures
+from test_qml_subjects import _click, _items, _overflowing, _page, core, screen  # noqa: E402, F401 - fixtures
 
 from academic_core.ui.qml_logic_calcs import ROUTE  # noqa: E402
 
@@ -143,7 +143,7 @@ def test_running_it(screen):  # noqa: F811
     assert b.ask["last"] == 4 and b.now["text"] == "Empieza en S0."
     for _ in range(2):
         _click(widget, _all(widget, "statesStep")[0])
-    assert b.now == {"at": "S1", "to": "S2", "text": "Ciclo 2: en S1 con X = 0 sale Y = 0 y pasa a S2."}
+    assert b.now == {"comb": 0, "at": "S1", "to": "S2", "text": "Ciclo 2: en S1 con X = 0 sale Y = 0 y pasa a S2."}
     wave = _all(widget, "statesWaves")[0]
     x = next(x for x in range(100, int(wave.width()), 5) if wave.under(x, 40)["slot"] == 4)
     QTest.mouseClick(widget, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, wave.mapToScene(QPoint(x, 40)).toPoint())
@@ -244,3 +244,45 @@ def test_nothing_sticks_out(screen, w, look):  # noqa: F811
             QTest.qWait(30)
             bad = [x for x in _overflowing(_page(widget)) if x[1] not in b.ask["heads"]]        # la tabla ancha se desliza
             assert not bad, (b.ask["way"], section)
+
+
+def test_asm_charts(screen):  # noqa: F811
+    widget, b = _open(screen, h=3400)
+    b.example(3)                                            # el semáforo, y su carta
+    _wait(b)
+    b.way("asm")
+    _wait(b)
+    QTest.qWait(150)
+    assert "→" in b.ask["chart"] and b.ask["face"] == "asm" and not b.ask["wrong"]
+    assert len([i for i in _items(widget.rootObject()) if i.objectName().startswith("statesAsm:")]) == len(b.ask["states"]) == len(b.charts)
+    b.writeChart("A\n X = 1 → B / Z\n X = 0 → A\nB\n → A")
+    _wait(b)
+    assert b.ask["states"] == ["A", "B"] and b.ask["kind"] == "mealy" and not b.ask["steady"] and b.view["checked"]
+    b.section("run")
+    b.feed("1")
+    b.go(0)
+    QTest.qWait(80)
+    lit = {i.objectName(): i.property("comb") for i in _items(widget.rootObject()) if i.objectName().startswith("statesAsm:")}
+    assert lit == {"statesAsm:A": 1, "statesAsm:B": -1}
+    b.writeChart("A\n X = 1 → C")
+    assert "C" in b.ask["wrong"]
+    _all(widget, "statesFace")[0].picked.emit(0)
+    QTest.qWait(80)
+    assert b.ask["face"] == "diagram" and not b.charts
+
+
+def test_asm_exercises(screen):  # noqa: F811
+    _widget, b = _open(screen, h=3400)
+    b.practise("asm")
+    QTest.qWait(80)
+    assert b.hand["charts"] and not b.hand["given"]
+    b.reveal()
+    b.answer(b.hand["solution"])
+    b.judge()
+    assert b.hand["good"]
+    b.practise("chart")
+    b.reveal()
+    assert not b.hand["charts"] and "→" in b.hand["solution"]
+    b.answer(b.hand["solution"])
+    b.judge()
+    assert b.hand["good"]

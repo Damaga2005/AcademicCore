@@ -2264,6 +2264,16 @@ Hecho — **Asíncronos** (`application/logic_async.py`; `ui/qml_logic_async.py`
 
 Límites: hasta 3 entradas, 4 variables y 12 estados; las entradas cambian de una en una y con el circuito quieto. Con más de cinco filas que necesiten cuatro variables no se prueban todos los códigos, y se dice. Al tomar un logigrama se corta por las menos señales posibles: las demás puertas se dan por inmediatas.
 
+Hecho — **Cartas ASM**, dentro de «Máquinas de estados» (`application/logic_asm.py`; `ui/qml_asm_item.py`; la conversión, de `seq/asm.py`). No está en la maqueta:
+
+- Escribir una carta como texto, o ver la de cualquier máquina que ya esté (tabla, detector, contador, circuito o logigrama).
+- Cada estado se dibuja aparte, con sus rombos y sus salidas condicionales, y dice a qué estado va. Al simular se marca el camino.
+- Practicar: leer una carta y escribirla.
+
+Límites: 4 entradas y 32 estados. No se dibujan flechas de un estado a otro. Faltan las operaciones con registros (ASMD), el microprograma y las máquinas concurrentes, que están en el motor sin pantalla nueva.
+
+Ejercicios publicados: 4 en alcance (Oakland, ECE-378, 2015, tarea 4, problemas 2 y 3); 3 coinciden y 1 es parcial (el código VHDL lo pasa a carta la prueba).
+
 Hecho — **Memorias**, dentro de «Estados» (`application/logic_memory.py`; `ui/qml_logic_memory.py`; `LogicMemory.qml`; las cuentas, de `seq/memorias.py` y `memorias_pld.py`). No está en la maqueta:
 
 - Leer y escribir una RAM: sin reloj, o con reloj y saliendo lo viejo o lo nuevo. Lo que nunca se ha escrito sale como «?».

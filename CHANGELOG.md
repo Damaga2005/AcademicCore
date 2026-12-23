@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: cartas ASM (UI-11), en la rama `ui/qml-base`
+
+- «Máquinas de estados» se puede escribir como carta ASM: un estado por línea y, debajo, sus caminos. Avisa si a un caso le falta camino o tiene dos.
+- Cualquier máquina de estados se ve también como carta ASM, con los menos rombos posibles, y al simular se marca el camino de cada ciclo.
+- Dos ejercicios nuevos: de la carta a la tabla y de la tabla a la carta. Se puede contestar a todos con una carta.
+- Pruebas: `tests/test_logic_asm.py` (300 máquinas al azar de ida y vuelta, el dibujo recorrido con cada entrada, y cuatro ejercicios publicados: tres coinciden y uno es parcial) y `tests/test_qml_logic_states.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: memorias (UI-11), en la rama `ui/qml-base`
 
 - «Estados» tiene una tercera parte, «Memorias». RAM de hasta 16 palabras, con y sin reloj: qué sale en cada acceso y cómo queda.

@@ -13,6 +13,7 @@ from collections import deque
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
+from academic_core.application import logic_asm as ASM
 from academic_core.application.digital_seq import _cubos, circuito_dibujado, fsm_de_esquema
 from academic_core.application.logic_waves import failure as _failure
 from academic_core.domain.digital.boolean import to_text
@@ -489,7 +490,7 @@ def waves(m: F.FSM, seq: list[int], codes: dict[str, str] | None = None, bits: S
 
 
 # -- a mano -----------------------------------------------------------------------------------
-TASKS = (("detector", "Detector de secuencia"), ("counter", "Contador"), ("reduce", "Quitar estados"), ("analyse", "Analizar un circuito"))
+TASKS = (("detector", "Detector de secuencia"), ("counter", "Contador"), ("reduce", "Quitar estados"), ("analyse", "Analizar un circuito"), ("asm", "Leer una carta ASM"), ("chart", "Escribir una carta ASM"))
 
 
 @dataclass(frozen=True)
@@ -514,6 +515,11 @@ def task(kind: str, seed: int) -> Task:
             seq[-1] = 4 + seq[-1]
         m = counter(" ".join(map(str, seq)))
         return Task(kind, f"Diseña un contador síncrono que haga {' → '.join(map(str, seq))} y vuelva a empezar. Las salidas son Q2 Q1 Q0 y arranca en 000.", m)
+    if kind in ("asm", "chart"):
+        m = ASM.drill(r)
+        if kind == "asm":
+            return Task(kind, "Escribe la tabla de estados de esta carta ASM. Empieza en S0.", m)
+        return Task(kind, "Escribe la carta ASM de esta máquina de estados.", m, _rows(m))
     if kind == "reduce":
         while True:
             m = _padded(r)
@@ -575,9 +581,10 @@ def judge(text: str, m: F.FSM, smallest: bool = False) -> dict:
     """Lo hecho a mano (tabla o ecuaciones) contra la máquina: hace lo mismo, o la secuencia más corta en que no."""
     if not text.strip():
         raise ValidationError("Escribe tu tabla o tus ecuaciones.")
-    drawn = "|" not in text
-    mine = _aligned(equations(text, m.entradas, m.salidas).machine if drawn else read(_headed(text, m)), m)
-    if mine.tipo != m.tipo and not drawn:
+    chart = ASM.looks(text)
+    drawn = "|" not in text and not chart
+    mine = _aligned(ASM.read(_with_names(text, m)) if chart else equations(text, m.entradas, m.salidas).machine if drawn else read(_headed(text, m)), m)
+    if mine.tipo != m.tipo and not drawn and not chart:
         raise ValidationError(f"La tuya es de tipo {mine.tipo.capitalize()} y se pide {m.tipo.capitalize()}.")
     a, b = (_mealy(mine), _mealy(m)) if mine.tipo != m.tipo else (mine, m)
     seq = F.distinguir(a, b)
@@ -598,6 +605,12 @@ def judge(text: str, m: F.FSM, smallest: bool = False) -> dict:
         path.append(["fin", "", ea, a.salida[ea], eb, b.salida[eb]])
     after = f"con {' '.join(m.entradas)} = {', '.join(b.texto_comb(c) for c in seq)}" if m.entradas and seq else f"tras {len(seq)} {'ciclo' if len(seq) == 1 else 'ciclos'}" if seq else "nada más arrancar"
     return {"good": False, "said": f"No hace lo mismo: {after}, la tuya da {path[-1][3]} y tiene que dar {path[-1][5]}.", "path": path}
+
+
+def _with_names(text: str, m: F.FSM) -> str:
+    """Una carta escrita a mano puede no nombrar una entrada que da igual: se toman las del enunciado."""
+    have = {x.split(":")[0].strip().lower() for x in text.splitlines() if ":" in x}
+    return "\n".join([*(f"{k}: {' '.join(v) or '-'}" for k, v in (("entradas", m.entradas), ("salidas", m.salidas)) if k not in have), text])
 
 
 def _headed(text: str, m: F.FSM) -> str:
@@ -622,6 +635,8 @@ def solution(t: Task) -> str:
     if t.kind == "counter":
         s = _synth(t.machine, "own", "D", "indiferente")
         return "\n".join(f"{f} = {S.ecuacion_texto(e)}" for f, e in s.ecuaciones.items() if f not in s.bits)
+    if t.kind == "chart":
+        return ASM.written(t.machine)
     return _rows(small if t.kind == "reduce" else t.machine)
 
 
