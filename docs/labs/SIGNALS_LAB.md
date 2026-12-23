@@ -5,6 +5,16 @@
 > Auditoría integral de trazabilidad: [SIGNALS_TRACEABILITY_AUDIT.md](SIGNALS_TRACEABILITY_AUDIT.md).  
 > Inventario consolidado de brechas visuales, integración y verificación: [SIGNALS_PENDING_GAPS.md](SIGNALS_PENDING_GAPS.md). Complementa la matriz módulo → servicio → UI → tests → oráculo.
 
+## Qué ha cambiado desde que se escribió (revisado el 2026-12-23)
+
+El texto de abajo se conserva como se escribió: es un diseño, y **no todo lo diseñado se construyó**. «Cerrado» (siguiente párrafo) se refiere al núcleo y al bloque TRS con el alcance de la matriz, no a todo este documento. Comprobado hoy contra el árbol:
+
+- **No existe:** las pestañas «Prácticas», «Ejercicios» y «Calculadoras» ni los guiones P0–P11; el generador sembrado de ejercicios, el corrector y el tipo de pregunta «señales»; el informe de práctica; el formato `signals-lab/1`; la sonificación; la ventana flat-top; MP3; los adaptadores `waveform_to_signal` y `AnalogFilterPrototype`; los módulos `generator.py`, `resolution.py`, `process.py`, `exact.py`, `verify.py`, los `application/signals_*` salvo la fachada, `infrastructure/audio.py` y `oracles.py`, `ui/signals_page.py` y `ui/plot/`.
+- **Existe de otra forma:** la fachada es `application/signals_service.py`; la interfaz son 17 pestañas (`SIGNALS_UI_TABS.md`) en `ui/signals_lab.py` y `ui/signals_*.py`; las pruebas se llaman `tests/test_signals_*.py`; la generación de código es solo para cascadas biquad (C, Python, MATLAB).
+- **Menos de lo diseñado:** la reproducción de audio solo funciona en Windows (`winsound`), no hay QtMultimedia; NumPy no está en `requirements.txt` (D2 decía añadirlo como recomendado).
+- **No están en el repositorio:** `math_catalog/`, `guias_upc/` y el material de OneDrive que se citan como fuentes.
+- **Criterios de aceptación** (§§6.4 a 29.3) y objetivos de rendimiento (§24.6): son objetivos de diseño; no se ha comprobado el conjunto. Lo comprobado está en `SIGNALS_COVERAGE_MATRIX.md`, `SIGNALS_ES_CASE_CATALOGUE.md` y `SIGNALS_PENDING_GAPS.md`.
+
 Estado: **LABORATORIO CERRADO el 2026-12-14 en la rama signals/lab-complete** (nucleo SST y bloque TRS 230918 implementados y verificados; SS-17 cerrado con el corpus ES-01..ES-171 y las fuentes inaccesibles inventariadas fuera de alcance; paquete en `domain/signals/` desde S-3) (matriz trazable en `SIGNALS_COVERAGE_MATRIX.md`: modulo -> servicio -> UI -> tests -> oraculo). La suite de señales se ejecuto en verde sobre esta rama (cifra exacta en la matriz); la validacion de regla 11 cubre ES-01..ES-171 (UPC + corpus global, catalogos `SIGNALS_EXAMENES_TANDA{1,2,3}.md` y `SIGNALS_EXAMENES_GLOBAL.md`; SS-17 cerrado el 2026-12-14 con ese alcance). El paquete vive en `domain/signals/` desde S-3 (2026-12-14, ver `docs/gates/GATE-SEPARACION-S3.md`). Esto no es una certificacion universal: cada familia declara su evidencia concreta y sus limites en la matriz.
 
 **Informe de auditoría complementario (2026-12-11):** [`SIGNALS_LAB_AUDIT_2026-12-11.md`](SIGNALS_LAB_AUDIT_2026-12-11.md), con hallazgos estáticos de código, fachada, UI, cobertura y continuidad UPC. No constituye certificación ni sustituye la validación ejecutable.
@@ -144,6 +154,8 @@ Los bloques SS-3, SS-5, SS-6, SS-7 (matemática), SS-10 y TRS-3 a TRS-8 (matemá
 
 ## 2. Punto de partida real
 
+*(Hoy: describe el repositorio de antes de construir el laboratorio; las rutas, límites y «no hay» de §2.1 ya no son el estado actual.)*
+
 Verificado leyendo el código del repositorio (lecturas de módulos, no solo de nombres).
 
 ### 2.1 Qué existe hoy
@@ -230,6 +242,8 @@ Regla de frontera: **si un resultado es una fórmula cerrada con pasos, lo calcu
 
 ### 3.2 Arquitectura por capas
 
+*(Hoy: es el mapa previsto. Los módulos que faltan están en «Qué ha cambiado».)*
+
 Respeta la arquitectura del proyecto (dominio puro → aplicación → UI; sin Qt fuera de `ui/`; ningún `dsp → signals`).
 
 Leyenda: [NUEVO] = módulo planificado; aún no existe en el repositorio.
@@ -282,6 +296,8 @@ Reglas de dependencia: `signals/` importa `dsp/`, `comms/pulse`, `comms/detectio
 **Nota de rutas.** Las rutas de este documento usan el árbol actual (`domain/circuits/`). `CIRCUITS_LAB.md` §3.8 renombra ese paquete a `domain/circuits/` (fase CI-R) y declara que `dsp/` **sale** hacia este laboratorio, mientras `comms/` se queda allí (su D7). `signals/` y `dsp/` permanecen **hermanos** estén donde estén; SG-0 coordina el destino físico con CI-R antes de crear ficheros (§30).
 
 ### 3.3 Pestañas de la página
+
+*(Hoy: la página tiene 17 pestañas con otros nombres, sin «Prácticas», «Ejercicios» ni «Calculadoras», y sin barra de cadena común: `SIGNALS_UI_TABS.md`.)*
 
 `Señales` (generador y biblioteca) · `Sistemas` (LTI, convolución, polos y ceros, eco) · `Espectro` (DFT, ventanas, **lectura inversa**) · `Muestreo` · `Modulación` · `Filtros` (plantilla, FIR, IIR, comparación) · `Correlación` (adaptado, detección) · `Espectrograma` · `Multirate` · `Procesos` (TRS) · `Prácticas` · `Ejercicios` · `Calculadoras`. Una **barra de cadena** común muestra la señal activa, su origen (generador, fichero, ejercicio), `f_m`, longitud, y el estado de verificación.
 
@@ -735,7 +751,7 @@ Los enunciados traen una gráfica de `\|X[k]\|` que la aplicación no puede leer
 | Hamming | `0,54 − 0,46 cos(2πn/(L−1))` | 2 | `4/L` | −42,5 dB | `≈ 0,54 L` | 1,36 | 1,78 dB |
 | Blackman | `0,42 − 0,5cos(2πn/(L−1)) + 0,08cos(4πn/(L−1))` | 3 | `6/L` | −58,1 dB | `≈ 0,42 L` | 1,73 | 1,10 dB |
 | Kaiser `β` | `I₀(β√(1−(2n/(L−1)−1)²))/I₀(β)` | depende de `β` | creciente con `β` | decreciente con `β` (`β = 0` es la rectangular) | integral | creciente | decreciente |
-| Flat-top | suma de 5 cosenos | muy ancho | ≈ 10 bins | muy bajo | — | alto | < 0,01 dB (medida de amplitud) |
+| Flat-top *(hoy: no implementada)* | suma de 5 cosenos | muy ancho | ≈ 10 bins | muy bajo | — | alto | < 0,01 dB (medida de amplitud) |
 
 Los valores del flat-top y la dependencia de `β` de la Kaiser se **miden** en SG-2 y se fijan como dorados; no se citan aquí números sin medirlos.
 
@@ -1200,6 +1216,8 @@ Criterio: el SQNR medido de una sinusoide a plena escala con `N ≥ 2¹⁶` mues
 
 ## 18. Prácticas P0 a P11 de Señales y Sistemas
 
+*(Hoy: no implementado como prácticas guiadas. Parte de los cálculos existe en el motor y hay casos ES de P1, P4, P5 y P9; no hay flujo de práctica ni informe.)*
+
 Fuente: enunciados de la carpeta `Laboratorio/` del usuario (tardor 2025; en catalán), informes propios (P1, P4 a P7, P9 a P11) y la `Guía d'entrega de material`. La guía de la asignatura asigna 6 h de laboratorio por bloque (4 bloques) y el 10 % de la nota; las de TRS pesan el 25 %. Las prácticas se hacen en MATLAB (también se admite Python según la guía docente). **El laboratorio no ejecuta código del alumno** (D9): ofrece el mismo **flujo de trabajo** (estudio previo, experimentación, comprobación, informe) con bloques y calculadoras propios, y **genera el código equivalente en MATLAB y en Python** para que el alumno lo corra en su entorno (§Anexo F). No se copian los PDF al repositorio (regla D5 de `MATH_LAB.md`).
 
 ### 18.1 Modelo de práctica
@@ -1394,6 +1412,8 @@ Todas pasan la **batería común** (§29): propiedades con semilla, ejemplos dor
 
 ## 21. Ejercicios, plantilla, corrección y generador sembrado
 
+*(Hoy: no implementado. Lo que sí hay son pruebas con exámenes reales: §22 y `SIGNALS_REGLA11_AUDITORIA.md`.)*
+
 ### 21.1 Plantilla única de ejercicio
 
 La misma que usan el laboratorio digital (`DIGITAL_DESIGN_LAB.md` §22.8) y el de matemáticas (`MATH_LAB.md` §7), ampliada con los campos propios de señales:
@@ -1482,6 +1502,8 @@ Los ejercicios se integran en el banco de preguntas y en la maestría del proyec
 - Los valores marcados **(a confirmar)** dependen de un dato del enunciado que no se pudo leer en el texto extraído (OCR parcial) y se cierran con el PDF original.
 
 ### 22.2 Tabla de casos
+
+*(Hoy: la tabla es la prevista en el diseño. El resultado de cada caso, incluidos erratas, excluidos y fuentes inaccesibles, está en `SIGNALS_ES_CASE_CATALOGUE.md`; los casos llegan a ES-178.)*
 
 `F` = final, `P1`/`P2` = primer/segundo parcial; fuente: `extra_senales.md` y las prácticas. «Valor» = resultado esperado del laboratorio (vía exacta y rápida).
 
@@ -1753,6 +1775,8 @@ WAV de 16 bits (`wave`), CSV, PNG y SVG de gráficas, JSON del experimento, info
 
 ### 27.3 Reproducción de audio
 
+*(Hoy: `AudioPlaybackService` usa `winsound` (solo Windows); en el resto devuelve `False`. No hay puerto `AudioOutput`, QtMultimedia, limitador de volumen, rampas ni tope de duración.)*
+
 - **Puerto** `AudioOutput` en `application/` con una implementación en `infrastructure/audio.py` basada en **QtMultimedia** (`QAudioSink`); en pruebas, un puerto falso que registra lo que se «reproduciría». Si no hay dispositivo, el botón se desactiva con explicación.
 - Semántica de `sound(x, f_m)`: recorte a `±1` con **aviso de saturación**; `sound([x, y], f_m)` reproduce original y filtrada en secuencia o en estéreo.
 - **Seguridad auditiva**: **limitador de volumen** y atenuación por defecto, rampas de 10 ms de entrada y salida (sin clic), duración máxima de reproducción por defecto (30 s) y aviso antes de reproducir un barrido o una señal de gran amplitud.
@@ -1876,6 +1900,8 @@ Se sigue la convención del repositorio: pruebas por fase (`tests/test_sg0_….p
 
 ## 30. Fases de entrega
 
+*(Hoy: plan original. SG-6 (ejercicios) y las partes de prácticas, informes y equivalencias (SG-1, SG-3, SG-16) no se hicieron. Las fases SG-18 a SG-25 están en §41.)*
+
 Cada fase es **entregable y demostrable por sí sola**, con pruebas y documentación, e **incluye las calculadoras de su bloque** (§20) completas y con pasos y verificación. Esfuerzo relativo (S ≈ días, M ≈ 1–2 semanas, L ≈ 3–5 semanas, XL > 5 semanas), orientativo.
 
 | Fase | Contenido | Depende de | Esfuerzo |
@@ -1981,6 +2007,8 @@ El usuario **aprobó todas las decisiones con la recomendación** que figuraba e
 
 ## 33. Lo que no se había pedido pero se incluye o se propone
 
+*(Hoy: es la propuesta; varios puntos (3 a 5, 15 en parte, 16, 17, 19 a 21) no están construidos.)*
+
 1. **Intervalos de incertidumbre y lista de ambigüedades** en la lectura inversa, con verificación por modelo directo.
 2. **Demostrador resolución frente a fuga** (§9.4) y **asistente de ventana** (§9.5).
 3. **Verificador de dimensiones** de P0 y **tabla de comparación** de P9 autogenerada.
@@ -2077,6 +2105,8 @@ Reglas: identificadores validados por expresión regular; límites de tamaño y 
 
 ## Anexo D — Mapa de módulos y responsabilidades
 
+*(Hoy: el estado «nuevo» de la tabla es el previsto; el mapa real está en `src/academic_core/domain/signals/README.md` y `SIGNALS_FUNCTION_INVENTORY.md`.)*
+
 | Módulo | Responsabilidad | Capa | Estado |
 |---|---|---|---|
 | `signals/model.py`, `conv.py` | Tipos y convenciones | dominio | nuevo |
@@ -2141,6 +2171,8 @@ Tabla de la «Taula funcions Matlab» del curso, ampliada. «Convención» marca
 | `polyfit` | Mínimos cuadrados | `numpy.polyfit` | — |
 
 ## Anexo G — Valores dorados medidos para esta especificación
+
+*(Hoy: la implementación sí existe; el «no existe» de abajo es de la fecha de redacción.)*
 
 Obtenidos con un prototipo en NumPy 2.5.1 para redactar este documento (no existe implementación). Son **valores de referencia a re-medir** con el motor en SG-2 y SG-8/SG-9 y a fijar como dorados con su tolerancia.
 
@@ -2442,7 +2474,7 @@ El inventario completo está en `docs/labs/SIGNALS_LAB_BOUNDARIES.md`: 77 nombre
     - la sección de línea, en `rf.networks.line_abcd`.
   - **Barrido del stub.** Es una red real de dos puertas: stub, línea, `cascade_abcd` y la S generalizada de Kurokawa `rf.sparams.abcd_to_s_generalized`, con referencias Z0 en la puerta 1 y Z_L en la 2. Sustituye al antiguo modelo de presentación S21 = √(1 − |Γ|²) con fase real.
   - **Touchstone.** La exportación renormaliza a R_ref las matrices de referencia mixta. Antes las etiquetaba mal.
-  - **Conversión float ↔ Decimal exacta.** Se usa `Decimal(float)`, no `Decimal(repr)`. La precisión se mide en ≤ 1 ulp frente a mpmath en muestras sembradas y casos adversos (`tests/test_signals_boundary_precision.py`). Desde el 2026-12-21 hay una cota demostrada (≤ ½ ulp + 10⁻³⁰) para Friis y para la VSWR desde la carga (`rf.margins.vswr_from_load`, clasificación exacta por Re z), bajo las hipótesis de `docs/labs/SIGNALS_FLOAT_DECIMAL_BOUND.md`. **Tercera ronda (2026-12-21):** Γ, |Γ|, VSWR, RL/ML/IL, Zin, Γ(d), γ, λ, normalización, FSPL, Friis, Q, RC/RRC, BER, Es/N0 y Shannon devuelven el **redondeo correcto** del valor exacto, certificado por llamada (`circuits.certified`, Teorema C), con dB → lineal exacto y |Γ| = 1 decidido sobre |Γ|² racional, sin banda de 8ε (`calculate_vswr_from_load` para la reflexión total desde la carga). Falla cerrado si no certifica. **Cambio de comportamiento:** Γ = 0.6 + 0.8j en float tiene |Γ|² = 1 + 4.4·10⁻¹⁷ y da NaN (antes ∞). **Sin demostrar:** terminación para toda entrada, signo de un cero, H6 (redondeo correcto de `Decimal.exp/ln/log10`, tomado de la documentación de CPython), equivalencia entre la fórmula certificada y la del motor (solo oráculos y pruebas diferenciales) y el tiempo de peor caso (BER 6 × 121 puntos: 0,39 s → 1,71 s). **Cuarta ronda (2026-12-21):** también el balance de enlace completo, el ángulo de Γ, los stubs simple y doble, S/Z/Y/ABCD, cascadas, línea, barrido y atenuadores (`circuits.certified.rf_two_port`, `rf_matching`, `satcom_link`), y se retiran las bandas |Γ| < 1e-5 y Re Z_L ≤ 1e-9. **Sin certificar:** los puntos de dibujo de las trayectorias, la rejilla de frecuencias y Touchstone. Detalle en `SIGNALS_FLOAT_DECIMAL_BOUND.md` §6 y `SIGNALS_PENDING_GAPS.md` (ampliaciones 3 y 4).
+  - **Conversión float ↔ Decimal exacta.** Se usa `Decimal(float)`, no `Decimal(repr)`. La precisión se mide en ≤ 1 ulp frente a mpmath en muestras sembradas y casos adversos (`tests/test_signals_boundary_precision.py`). Desde el 2026-12-21 hay una cota demostrada (≤ ½ ulp + 10⁻³⁰) para Friis y para la VSWR desde la carga (`rf.margins.vswr_from_load`, clasificación exacta por Re z), bajo las hipótesis de `docs/labs/SIGNALS_FLOAT_DECIMAL_BOUND.md`. **Tercera ronda (2026-12-21):** Γ, |Γ|, VSWR, RL/ML/IL, Zin, Γ(d), γ, λ, normalización, FSPL, Friis, Q, RC/RRC, BER, Es/N0 y Shannon devuelven el **redondeo correcto** del valor exacto, certificado por llamada (`circuits.certified`, Teorema C), con dB → lineal exacto y |Γ| = 1 decidido sobre |Γ|² racional, sin banda de 8ε (`calculate_vswr_from_load` para la reflexión total desde la carga). Falla cerrado si no certifica. **Cambio de comportamiento:** Γ = 0.6 + 0.8j en float tiene |Γ|² = 1 + 4.4·10⁻¹⁷ y da NaN (antes ∞). **Sin demostrar:** terminación para toda entrada, signo de un cero, H6 (redondeo correcto de `Decimal.exp/ln/log10`, tomado de la documentación de CPython), equivalencia entre la fórmula certificada y la del motor (solo oráculos y pruebas diferenciales) y el tiempo de peor caso (BER 6 × 121 puntos: 0,39 s → 1,71 s). **Cuarta ronda (2026-12-21):** también el balance de enlace completo, el ángulo de Γ, los stubs simple y doble, S/Z/Y/ABCD, cascadas, línea, barrido y atenuadores (`circuits.certified.rf_two_port`, `rf_matching`, `satcom_link`), y se retiran las bandas |Γ| < 1e-5 y Re Z_L ≤ 1e-9. **Sin certificar:** los puntos de dibujo de las trayectorias, la rejilla de frecuencias y Touchstone. *(Certificados desde el 2026-12-22.)* Detalle en `SIGNALS_FLOAT_DECIMAL_BOUND.md` §6 y `SIGNALS_PENDING_GAPS.md` (ampliaciones 3 y 4).
   - **Regla 11.** `tests/test_signals_rf_official_validation.py`: atenuadores en T (Steer §9.4; Lessons in Electric Circuits) y renormalización de S (Steer §2.4, con una errata de la fuente en xfail estricto). El π coincide desde el 2026-12-22 con la tabla Π de Lessons in Electric Circuits (50 Ω, 7 atenuaciones, 14 valores).
 - **Comunicaciones.** La Q gaussiana tiene un único motor (`comms.metrics.q_function`, a través de `gaussian_q`). Las constelaciones BPSK/QPSK/16QAM de OFDM, la 256QAM y el código Gray salen de `comms.constellation`, con etiquetas y orden históricos en el adaptador. `trs_digital` queda como adaptador que reexporta `q_func` y delega pulsos RC/RRC, BER y log2/ln 2 de Shannon en comms con entrada exacta; desde el 2026-12-21 la eficiencia de Shannon usa Newton en Decimal (antes un punto fijo que se paraba con un error de hasta el 451 % cerca de −1,59 dB).
 - **Punto fijo.** `FixedPointQuantizer` (biquad) delega en `fixed_point_dsp.quantize_fixed_point`. El contrato `FIXED_POINT_CONVENTIONS` documenta las convenciones que comparte con DigitalLab. DL-20 (`domain/digital/dsp_hw`, llegado con la fusión de `main`) tiene su propio cuantizador Qm.n en Decimal; no se han unificado y se contrastan en `tests/test_signals_fixed_point_dl20_contrast.py` (2026-12-22).
@@ -2466,6 +2498,8 @@ La revisión de fidelidad visual del 2026-11-20 ya registraba desviaciones en la
 La visualización científica obligatoria incluye señales multicanal y complejas I/Q, espectros lineales y dB, fase y retardo de grupo, PSD, espectrogramas calibrados, diagramas de ojo con persistencia, constelaciones, ROC, superficies de error, curvas LMS, respuestas de filtros, polos/ceros y cadenas de transmisión. Cada gráfica declara unidades, normalización, ventana, frecuencia de muestreo, semilla, parámetros y límites del modelo. Exportación vectorial y comparación sincronizada forman parte de la aceptación.
 
 ## 40. Reconciliación de pruebas y cobertura
+
+*(Hoy, 2026-12-23: última batería local de Signals y arquitectura, 4215 tests, 0 fallos, 9 omitidos o con fallo esperado; sin CI. La interfaz tiene 17 pestañas.)*
 
 - El README registra 186 pruebas tests/test_signals*.py superadas localmente el 2026-10-23 en 14 ficheros. Es histórico, no una ejecución de este commit.
 - El árbol actual contiene pruebas adicionales de TRS avanzado, RF/Touchstone, audio, síntesis de Fourier, biquads y auditoría exhaustiva. La existencia de esos ficheros no acredita que toda la suite pase hoy.

@@ -2,7 +2,7 @@
 
 > **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Las secciones finales sustituyen a lo anterior que las contradiga. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4215 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
 
-**Corte documental:** 2026-12-22 (SIG-GAP-01..07 cerrados dentro de su alcance; auditoría del motor al final).  
+**Corte documental:** 2026-12-23 (SIG-GAP-01..07 cerrados dentro de su alcance; auditoría y endurecimiento del motor al final).  
 **Base de auditoría:** `main` en `fec4f921821d69689ed9a13e2e6f5e0c64f2279b`; seguimiento de auditoría/renderers en `audit/signals-traceability`.  
 **Fuentes:** [SIGNALS_LAB.md](SIGNALS_LAB.md) §§34–41, [SIGNALS_COVERAGE_MATRIX.md](SIGNALS_COVERAGE_MATRIX.md), [SIGNALS_TRACEABILITY_AUDIT.md](SIGNALS_TRACEABILITY_AUDIT.md), [SIGNALS_LAB_README.md](SIGNALS_LAB_README.md), [SIGNALS_LAB_AUDIT_2026-12-11.md](SIGNALS_LAB_AUDIT_2026-12-11.md).
 
@@ -77,7 +77,7 @@ Residuales (no cerrados; ver SIGNALS_RENDERER_AUDIT.md §6):
 - La lupa de los widgets heredados amplía la imagen; no es un reescalado de ejes.
 - Consumidores SVG sin probar: Safari como aplicación de macOS, Illustrator y una impresora física. Probados: WebKit (el motor de Safari), LaTeX y la ruta de impresión CUPS con impresora virtual.
 - Regla 11: un caso oficial por gráfica (ES-143a, ES-172..178, ES-66/76 por barrido); cobertura mínima, no general.
-- **SIG-GAP regla 11, auditoría estricta de la regla 11 (2026-12-19)**: revisión a mano prueba a prueba en [`SIGNALS_REGLA11_AUDITORIA.md`](SIGNALS_REGLA11_AUDITORIA.md) (herramienta `tools/signals_regla11_audit.py`). De 165 pruebas de examen (todas revisadas a mano): 149 cumplen (el motor resuelve y la prueba solo compara), 0 no soportadas (el motor no produce lo pedido desde el enunciado), 16 excluidas con motivo (sin solución oficial utilizable o solución simbólica sustituida por una instancia), 0 subpreguntas no soportadas retiradas de pruebas que por lo demás cumplen, 0 en estados heredados (parcial/derivado/sin motor) y 0 con discrepancia frente a la oficial. Corrige a la baja los recuentos «resuelto por el motor» de las tandas y del corpus global; desglose por fichero al final de cada catálogo `SIGNALS_EXAMENES_*.md`. Pendiente: las 0 pruebas no soportadas y las 0 subpreguntas no soportadas necesitan motor nuevo o transcribir datos de la fuente (figuras, matrices, señales recibidas); las excluidas solo se recuperan con soluciones oficiales legibles.
+- **SIG-GAP regla 11, auditoría estricta de la regla 11 (2026-12-19)**: revisión a mano prueba a prueba en [`SIGNALS_REGLA11_AUDITORIA.md`](SIGNALS_REGLA11_AUDITORIA.md) (herramienta `tools/signals_regla11_audit.py`). De 165 pruebas de examen (todas revisadas a mano): 149 cumplen (el motor resuelve y la prueba solo compara), 0 no soportadas (el motor no produce lo pedido desde el enunciado), 16 excluidas con motivo (sin solución oficial utilizable o solución simbólica sustituida por una instancia), 0 subpreguntas no soportadas retiradas de pruebas que por lo demás cumplen, 0 en estados heredados (parcial/derivado/sin motor) y 0 con discrepancia frente a la oficial. Corrige a la baja los recuentos «resuelto por el motor» de las tandas y del corpus global; desglose por fichero al final de cada catálogo `SIGNALS_EXAMENES_*.md`. Pendiente: las 0 pruebas no soportadas y las 0 subpreguntas no soportadas necesitan motor nuevo o transcribir datos de la fuente (figuras, matrices, señales recibidas); las excluidas solo se recuperan con soluciones oficiales legibles. *(Hoy: 178 pruebas de examen, 157 cumplen y 21 excluidas.)*
 
 ### SIG-GAP-02 — Certificación visual SVG/renderer
 
@@ -151,7 +151,7 @@ Residuales cerrados el 2026-12-20 (cuarta pasada), detalle en SIGNALS_UI_TABS.md
 - **Geometría en píxeles: comprobada vértice a vértice en muestras.** 12 widgets de datos × 6 conjuntos aleatorios sembrados: cada vértice se invierte por las etiquetas de los ejes hasta su dato. La maquetación se comprueba con un invariante (nada fuera del widget, o la región de recorte dentro) en 23 widgets × 3 tamaños.
 - **Valores D: revisados por punto de salida.** 125 expresiones salen por 38 puntos; cada uno tiene motivo y prueba en `HANDOFF_REVIEW`, con coincidencia exacta. Se corrigieron dos sobreaproximaciones del clasificador (`REVIEWED_TEXT` 32 → 25) y se retiró un valor muerto. Se añadieron pruebas para el arrastre real de polos, el doble clic y el punto de operación de la ROC.
 - **Cobertura de valores: exhaustiva en un alcance finito declarado.** Combinaciones discretas completas (160), cada entero (441, salvo `spin_trs_syms`: 199 de 1901) y pares de clases frontera para los 56 reales.
-- **Adecuación de estímulos: fenómeno comprobado; firma docente pendiente.** Las 21 expresiones EN tienen una comprobación de resultado en la salida del motor (SIGNALS_STIMULUS_REVIEW.md). La revisión encontró y corrigió que el FIR de Hamming de la pestaña de filtros no cumplía su plantilla (L de Parks-McClellan = 15, −15,6 dB frente a 40 dB). Ahora usa `design_fir_window_for_template`, con oráculos independientes. **Sin validación regla 11**: no hay ningún ejercicio oficial de diseño por ventanas en el catálogo.
+- **Adecuación de estímulos: fenómeno comprobado; firma docente pendiente.** Las 21 expresiones EN tienen una comprobación de resultado en la salida del motor (SIGNALS_STIMULUS_REVIEW.md). La revisión encontró y corrigió que el FIR de Hamming de la pestaña de filtros no cumplía su plantilla (L de Parks-McClellan = 15, −15,6 dB frente a 40 dB). Ahora usa `design_fir_window_for_template`, con oráculos independientes. **Sin validación regla 11**: no hay ningún ejercicio oficial de diseño por ventanas en el catálogo. *(Cierto a 2026-12-20; después se añadieron casos, ver al final.)*
 
 Residuales cerrados el 2026-12-20 (quinta pasada), detalle en SIGNALS_UI_TABS.md §3:
 - **Geometría: los 23 widgets vértice a vértice.** Los 11 que tenían casos fijos (XYCurve, BER, ojo, polos y ceros, Smith, DTMF, balance de enlace, FDM, muestreo, espectrograma por celda y espectro de audio contra numpy) tienen 6 conjuntos sembrados. El recorte se comprueba en ráster con datos fuera de rango. **Defecto corregido:** la cascada BER pintaba BER < 10⁻⁸ fuera del marco y del widget.
@@ -160,7 +160,7 @@ Residuales cerrados el 2026-12-20 (quinta pasada), detalle en SIGNALS_UI_TABS.md
 - **Welch del radar:** el 20,8 % queda demostrado como ponderación de la ventana (PSD = scipy.welch; ∫S df = potencia ponderada de los segmentos; control estacionario < 5 %).
 - **FIR por ventanas:** oráculo diferencial con scipy (`firwin`, `kaiserord`). Sigue **sin regla 11**: se buscaron ejercicios oficiales resueltos de diseño por ventanas en los 46 PDF del curso, en GATE 2026 EC y en hojas públicas (EPFL hw8_r, UiO IN3190 week13), y ninguno trae una solución numérica oficial.
 
-Sin residuales de implementación abiertos. Siguen sin establecer: la revisión visual de los informes por un usuario humano (SIGNALS_UI_TABS.md §5), la firma docente de SIGNALS_STIMULUS_REVIEW.md y la validación regla 11 del FIR por ventanas (sin fuente oficial).
+Sin residuales de implementación abiertos. Siguen sin establecer: la revisión visual de los informes por un usuario humano (SIGNALS_UI_TABS.md §5), la firma docente de SIGNALS_STIMULUS_REVIEW.md y la validación regla 11 del FIR por ventanas (sin fuente oficial). *(Hoy: el FIR por ventanas tiene casos oficiales parciales desde el 2026-12-22; ver «FIR por ventanas, regla 11» más abajo.)*
 
 ### SIG-GAP-04 — Corpus académico y oráculos
 
@@ -518,11 +518,11 @@ La arquitectura documenta ownership compartido y varias convergencias ya realiza
   - **Signo:** no se certifica el signo de un cero.
   - **H6:** el redondeo correcto de `Decimal.exp/ln/log10` se toma de la documentación de CPython.
   - **Fórmulas:** la equivalencia entre la fórmula certificada y la del motor se prueba con oráculos y diferencialmente, no se demuestra.
-  - **Sin certificar:** los puntos de las trayectorias dibujadas en la carta de Smith, la rejilla de frecuencias del barrido, y la lectura y escritura de Touchstone.
+  - **Sin certificar:** los puntos de las trayectorias dibujadas en la carta de Smith, la rejilla de frecuencias del barrido, y la lectura y escritura de Touchstone. *(Certificados el 2026-12-22.)*
   - **Tolerancias elegidas:** recíproca y simétrica (1e-4) y sin pérdidas (1e-3) se deciden sobre valores exactos, pero el umbral es una elección, igual que el suelo de −120 dB del barrido dibujado.
   - **Tiempo:** de 0.3 a 3 ms por valor (Shannon sin candidato, unos 20 ms); peor caso no acotado.
 - **Punto fijo.**
-  - Ni DL-20 ni HDL existen.
+  - Ni DL-20 ni HDL existen. *(DL-20 existe y se contrasta desde el 2026-12-22; HDL sigue sin haber.)*
   - El contraste a nivel de puertas cubre W ≤ 10 bits con los formatos listados.
   - La enumeración exhaustiva cubre el alcance finito listado; fuera de él, la equivalencia es medida.
   - El simulador de puertas es del propio proyecto: es independiente de `fixed_point_dsp`, pero no es hardware.
@@ -733,7 +733,7 @@ Defectos encontrados y corregidos, cada uno con test:
 | FIR por muestreo en frecuencia | con longitud par, la mitad superior tenía la fase cambiada y anulaba la banda de paso |
 | Modos | valores desconocidos sustituidos en silencio (ver secciones anteriores) |
 
-Cómo se ha comprobado: contrastes `tests/test_signals_oracle_*.py` (soluciones cerradas, NumPy/SciPy, identidades, cálculo exacto) y una prueba de mutación cuyos resultados por función están en [`SIGNALS_FUNCTION_INVENTORY.md`](SIGNALS_FUNCTION_INVENTORY.md) y `signals_mutation_results.json`. Límites de esa prueba: muestra de hasta 2 alteraciones por función; las 28 equivalencias son juicio propio; la medida se repite con `python tools/signals_mutation.py`.
+Cómo se ha comprobado: contrastes `tests/test_signals_oracle_*.py` (soluciones cerradas, NumPy/SciPy, identidades, cálculo exacto) y una prueba de mutación cuyos resultados por función están en [`SIGNALS_FUNCTION_INVENTORY.md`](SIGNALS_FUNCTION_INVENTORY.md) y `signals_mutation_results.json`. Límites de esa prueba: muestra de hasta 2 alteraciones por función; las 28 equivalencias son juicio propio; la medida se repite con `python tools/signals_mutation.py`. *(Hoy son 30 equivalencias.)*
 
 ### Mutación de los cambios de la cuarta tanda (2026-12-22)
 

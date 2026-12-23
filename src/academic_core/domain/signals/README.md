@@ -7,13 +7,15 @@ Este paquete implementa el motor matemático puro de Señales y Sistemas para Ac
 ---
 
 ## 1. Principios de Diseño
-- **Matemáticas puras y deterministas**: Algoritmos numéricos y simbólicos generales sin librerías externas obligatorias (Pure Python con `BackendAdapter` desacoplado de NumPy).
+- **Matemáticas puras y deterministas**: Algoritmos numéricos y simbólicos generales con núcleo en Python puro (`BackendAdapter` desacoplado de NumPy); los módulos simbólicos y de extremos de DTFT usan SymPy.
 - **Cero memorización**: Los exámenes oficiales constituyen un banco de pruebas de aceptación (casos `ES-01` a `ES-40`), nunca soluciones *hardcodeadas*.
-- **Recuentos históricos, no certificación vigente**: 91 pruebas en el snapshot 2026-10-16; 186 pruebas en 14 ficheros ejecutadas localmente el 2026-10-23. Repetir la suite sobre el commit que se quiera certificar. Auditoría: [`SIGNALS_LAB_AUDIT_2026-12-11.md`](../../../../../docs/labs/SIGNALS_LAB_AUDIT_2026-12-11.md).
+- **Recuentos históricos, no certificación vigente**: 91 pruebas en el snapshot 2026-10-16; 186 pruebas en 14 ficheros ejecutadas localmente el 2026-10-23; 4215 (con arquitectura) el 2026-12-23. Estado vigente: [`SIGNALS_ESTADO.md`](../../../../docs/labs/SIGNALS_ESTADO.md). Repetir la suite sobre el commit que se quiera certificar. Auditoría: [`SIGNALS_LAB_AUDIT_2026-12-11.md`](../../../../docs/labs/SIGNALS_LAB_AUDIT_2026-12-11.md).
 
 ---
 
 ## 2. Mapa de Módulos del Dominio
+
+Selección de módulos; el paquete tiene 97. El catálogo generado de funciones está en [`SIGNALS_FUNCTION_INVENTORY.md`](../../../../docs/labs/SIGNALS_FUNCTION_INVENTORY.md). Las entradas no válidas de las funciones públicas fallan con `SignalsError`.
 
 | Módulo | Descripción y Capacidades Clave |
 | :--- | :--- |
@@ -31,8 +33,8 @@ Este paquete implementa el motor matemático puro de Señales y Sistemas para Ac
 | [`spectrum.py`](spectrum.py) | Espectro DFT/FFT calibrado con frecuencias ordinarias y normalizadas, detector de picos armónicos y función canónica `sv_trf`. |
 | [`spectral_read.py`](spectral_read.py) | Inferencia inversa de problemas de examen: determinación de familia de ventana, longitud $L$, amplitudes y frecuencias a partir de lecturas de picos y ceros. |
 | [`spectral_model.py`](spectral_model.py) | Núcleo continuo de Dirichlet $D_L(F)$ y evaluación de fugas espectrales (*spectral leakage*). |
-| [`matched.py`](matched.py) | Filtro adaptado óptimo $h[n] = s^*[L-1-n]$, correlación cruzada por FFT, detección de retardo de canal y telemetría radar Doppler. |
-| [`modulation.py`](modulation.py) | Modulación/demodulación AM comercial y DSB-SC, multiplexación FDM y comprobador de solape modular. |
+| [`matched.py`](matched.py) | Filtro adaptado óptimo $h[n] = s^*[L-1-n]$, correlación cruzada y detección de retardo de canal (el Doppler radar está en `radar_doppler.py`). |
+| [`modulation.py`](modulation.py) | Modulación por portadora coseno y demodulación coherente (las variantes AM están en `trs_analog.py`), multiplexación FDM y comprobador de solape modular. |
 | [`multirate.py`](multirate.py) | Diezmado ($M$) con filtro anti-aliasing sinc-Hamming, interpolación ($L$) con filtro anti-imaging y remuestreo racional ($L/M$). |
 | [`quantize.py`](quantize.py) | Cuantizador uniforme de $B$ bits (mid-tread/mid-rise), paso $\Delta$, potencia teórica $\Delta^2/12$, SQNR real vs teórica ($6.02 B + 1.76\text{ dB}$) y ENOB. |
 | [`fir_parks_mcclellan.py`](fir_parks_mcclellan.py) | Diseno FIR Parks-McClellan (Remez minimax, tipos I/II, busqueda de longitud minima). |
@@ -80,20 +82,20 @@ print(f"Longitud de salida: {conv_res.signal.axis.count}")  # 29 muestras
 # 2. Análisis en el plano Z y descomposición en fracciones parciales
 # H(z) = (1 - 0.2 z^-1) / (1 - 0.8 z^-1 + 0.15 z^-2)
 tf_z = TransferFunctionZ(b=[1.0, -0.2], a=[1.0, -0.8, 0.15])
-print(f"Polos en el plano Z: {tf_z.poles}")  # [0.5, 0.3]
+print(f"Polos en el plano Z: {tf_z.poles()}")  # 0.5 y 0.3
 print(f"¿Es estable?: {tf_z.is_stable}")    # True (ambos dentro del círculo unidad)
 
 res = tf_z.residues()
-print(f"Fórmula cerrada: {res.formula_text}")  # h[n] = 1.5000 * (0.5000)^n * u[n] - 0.5000 * (0.3000)^n * u[n]
+print(f"Fórmula cerrada: {res.formula_text}")  # h[n] = -0.5000 * (0.3000)^n * u[n] + 1.5000 * (0.5000)^n * u[n]
 
 # 3. Inversión espectral de examen
 inv = solve_inverse_spectrum(
-    tone_readings=[(128, 20.0)],
     N=512,
-    fm_hz=1000.0,
-    delta_k_null=16.0,
+    peaks=[(128, 20.0)],
+    nulls=[144],
+    fm=1000.0,
 )
-print(f"Ventana identificada: {inv.window_kind.value}, L estimado: {inv.estimated_L}")
+print(f"Ventana identificada: {inv.window_kind.value}, L estimado: {inv.L}")  # RECTANGULAR, 32
 ```
 
 ---

@@ -114,7 +114,7 @@ la prueba exige que la etiqueta coincida con lo que deciden:
 |---|---|---|
 | U | escalado por potencias de diez (\|k\| ≥ 2) de **una sola** magnitud que no es aritmética: `x/1000`, `x*1e6`, `x*100`; en ejecución, su valor es `float` o `int` | 42 |
 | I | aritmética entera (`+ - // %`, constantes enteras, producto solo `len(...)·n`) cuyos nombres son índices de bucle, parámetros anotados `int` o enteros leídos de un control (`.value()`, `.currentIndex()`), `len` o `int`; o montaje de listas/cadenas. En ejecución, su valor es `int`, `list` o `str`. **Uso** (2026-12-20): un valor entero solo puede llegar a un índice o corte, a `range`/`enumerate`, a un *setter* de índice de Qt, a una comparación, o mostrarse como contador `i + 1` | 17 |
-| EN | entrada del motor: su valor llega (por variables locales, atributos `self.x`, valores de retorno o parámetros de otros métodos) a un argumento de una llamada a `self.svc` o de un constructor de tipo del dominio; nunca se muestra como número | 20 |
+| EN | entrada del motor: su valor llega (por variables locales, atributos `self.x`, valores de retorno o parámetros de otros métodos) a un argumento de una llamada a `self.svc` o de un constructor de tipo del dominio; nunca se muestra como número | 21 |
 | DR | solo dibujo: no se muestra y no llega al motor (umbral 0,5·máx del radar) | 1 |
 
 Hoy hay **81 expresiones distintas y 90 apariciones**. Las antiguas «rejilla» y «señal de prueba»
@@ -224,7 +224,7 @@ en los mixins.
 (`signals_ui_audit.instrumented_run`) recorre:
 
 - las 17 acciones primarias;
-- 88 acciones de `ACTIONS`: secundarias, todas las ramas de los controles (modulaciones,
+- las acciones de `ACTIONS` (hoy 90): secundarias, todas las ramas de los controles (modulaciones,
   cuantización de coeficientes, modos y señales de audio, presets), entradas erróneas (texto no
   numérico, Fa ≤ Fp, raíz compleja sin pareja, buffer vacío), diálogos cancelados y fallos
   inyectados en el servicio (el motor lanza `SignalsError` y la pestaña debe informar);

@@ -7,6 +7,13 @@ Registro consolidado de pendientes funcionales: [SIGNALS_PENDING_GAPS.md](SIGNAL
 **Tipo:** auditoría documental/estática; no se ejecutaron tests, generadores ni CI. La columna «Visualización» se actualizó el 2026-12-18 con la auditoría de renderers ([SIGNALS_RENDERER_AUDIT.md](SIGNALS_RENDERER_AUDIT.md), con tests ejecutados en local y sin CI). Códigos: C contrato SVG, F fidelidad de datos con oráculo, WI inversión de etiquetas del widget, Q Qt, B Chromium, W widget en 8 variantes, V inspección visual. Todas las gráficas de la UI tienen «Exportar SVG…», «Exportar PNG…», «Exportar CSV…» y «Tabla de valores…». Actualización del 2026-12-19: lector de pantalla Orca real, lupa y cursores en los widgets heredados, animaciones de f_m y del círculo unidad (pestañas 1–2) y regiones P_FA/P_D (pestaña 13). Ver §5 de la auditoría de renderers.  
 **Autoridad:** `SIGNALS_LAB.md`, `SIGNALS_COVERAGE_MATRIX.md`, `SIGNALS_LAB_AUDIT_2026-12-11.md`, gate SG-25 y gates de separación/delegación.
 
+## Qué ha cambiado desde esta foto (revisado el 2026-12-23)
+
+- El corpus llega a ES-178; la auditoría vigente de la regla 11 cuenta 178 pruebas de examen, 157 que cumplen y 21 excluidas. Sustituye al triage de §9.2 (115/56).
+- La cifra de 520 tests es histórica: hoy 4215, 0 fallos, 9 omitidos o con fallo esperado (local, sin CI).
+- El gate SG-25 tiene hoy 37 ítems (31 implementados y 6 de frontera), no 28.
+- De §7: la geometría de las gráficas se comprueba hoy vértice a vértice en los 23 widgets (`SIGNALS_UI_TABS.md` §2) y las entradas límite por familia están en `SIGNALS_EDGE_MATRIX.md`. Los límites que siguen abiertos, en `SIGNALS_ESTADO.md`.
+
 ## 1. Resultado ejecutivo
 
 SignalsLab declara cierre el 2026-12-14 para SST (UPC 230913) y TRS (UPC 230918), con validación de regla 11 hasta ES-01..ES-171. La matriz existente enlaza módulos, servicios, pestañas UI y tests/oráculos por familia. También separa explícitamente el motor canónico de RF/comunicaciones (CircuitsLab) y la matemática pura (MathLab), evitando duplicar motores.

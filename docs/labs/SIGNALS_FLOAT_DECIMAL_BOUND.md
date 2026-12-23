@@ -1,6 +1,6 @@
 # SignalsLab — cota float ↔ Decimal de los adaptadores frontera
 
-> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Sin cambios en las cotas descritas. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4215 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
+> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Las cotas descritas no han cambiado; después se certificaron además Smith, la rejilla y Touchstone (nota en §6). El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4215 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
 
 Estado a 2026-12-21, rama `claude/modest-heisenberg-2ash32`. Verificación local, sin CI.
 
@@ -153,7 +153,7 @@ Código: `circuits/certified/rigorous_interval.py` (núcleo de intervalos), `cir
 - **Transcripción de las fórmulas.** Que los evaluadores de `circuits.certified` implementen la misma fórmula que el motor canónico se comprueba con pruebas diferenciales y con oráculos mpmath escritos aparte, no con una demostración.
 - **Tiempo.** De 0.3 a 3 ms por valor en las muestras (Shannon, unos 20 ms sin candidato). Peor caso no acotado. Medido en una ejecución: las curvas BER de 6 esquemas × 121 puntos pasan de 0,39 s a 1,71 s y el diagrama de ojo RC de 0,02 s a 0,1 s.
 - **Ejecución registrada.** En `SIGNALS_PENDING_GAPS.md`, ampliaciones 3 y 4. Sin CI (bloqueada por la facturación de GitHub).
-- **Sin certificar:** los puntos de las trayectorias dibujadas en la carta de Smith, la rejilla de frecuencias del barrido, la lectura y escritura de Touchstone y los adaptadores no listados en la tabla.
+- **Sin certificar** (a 2026-12-21): los puntos de las trayectorias dibujadas en la carta de Smith, la rejilla de frecuencias del barrido, la lectura y escritura de Touchstone y los adaptadores no listados en la tabla. *(Hoy: las trayectorias de Smith, la rejilla y la lectura MA/DB/Z/Y/H/G y escritura MA/DB de Touchstone sí están certificadas, desde el 2026-12-22: `certified/smith_paths.py`, `certified/touchstone_values.py`, `tests/test_signals_certified_touchstone_smith.py`. Los adaptadores no listados siguen sin certificar.)*
 - **Tolerancias que siguen siendo una decisión:** `is_reciprocal` e `is_symmetric` (1e-4) e `is_lossless` (1e-3) son tolerancias de medida; ahora se deciden sobre los valores exactos, pero su valor es una elección. Igual el suelo de −120 dB de los niveles dibujados del barrido.
 
 **Pruebas de mutación** (2026-12-21, `tests/test_signals_certified_rounding.py`):

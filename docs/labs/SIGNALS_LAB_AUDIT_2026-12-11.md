@@ -9,6 +9,19 @@
 
 ---
 
+## Qué ha cambiado desde esta foto (revisado el 2026-12-23)
+
+El texto de abajo describe `main` el 2026-12-11. Hoy, en la rama `claude/modest-heisenberg-2ash32`:
+
+- **§2.2–§2.3:** el paquete tiene 97 módulos; la UI tiene 17 pestañas, 23 tipos de widget y 18 exportadores SVG. El manual se ha actualizado y el catálogo de funciones se genera desde el código.
+- **§2.4:** la última batería local dio 4215 tests, 0 fallos, 9 omitidos o con fallo esperado. CI sin ejecutar.
+- **§3.3:** las pestañas calculan solo a través de `SignalsService`.
+- **§4:** los seis hallazgos están cerrados (ver «Hallazgos de auditoria cerrados» en `SIGNALS_COVERAGE_MATRIX.md`).
+- **§5:** los bloques que se listan como ausentes (procesos, detección, estimación, Wiener, adaptativo, transformadas, compresión, OFDM, punto fijo, sensores) tienen módulos, servicio y pruebas; sus límites están en `SIGNALS_ESTADO.md` y `SIGNALS_PENDING_GAPS.md`. Los criterios de §7 no se han certificado uno a uno.
+- **Sigue igual:** algunas pestañas y un fichero de test aún llaman «TRS» (Transmissió de Senyals) a bloques de comunicaciones.
+
+---
+
 ## 1. Corrección académica esencial: qué significa TRS en la UPC
 
 En el itinerario de Ingeniería Electrónica de Telecomunicación de la UPC / ETSETB:
