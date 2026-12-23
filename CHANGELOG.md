@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: cuánto tarda el circuito dibujado (UI-11), en la rama `ui/qml-base`
+
+- En el logigrama, con el tiempo de cada tipo de puerta: lo que tarda cada salida por el camino más largo y por el más corto, y si el más largo se recorre alguna vez.
+- Corregido en el motor (DG-1): `explain_transition` podía dar la explicación de otra transición posterior.
+- Repasados los estados de DG-1, DG-3, DG-4 y DG-5.
+- Pruebas: `tests/test_logic_delay.py`, `tests/test_qml_logic_delay.py` y `tests/test_explain_transition.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: tiempos entre procesador y memoria (UI-11), en la rama `ui/qml-base`
 
 - «Estados → Memorias → Tiempos»: con los tiempos de las dos hojas de datos dice si la memoria llega, cuánto sobra en cada camino, cuántas esperas hacen falta y hasta qué reloj aguanta.

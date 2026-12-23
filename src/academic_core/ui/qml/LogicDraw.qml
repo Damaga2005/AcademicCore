@@ -295,6 +295,7 @@ Column {
             }
             Words { objectName: "drawClean"; visible: root.v.ready && root.v.findings.length === 0 && root.v.problem === ""; width: facts.inside; text: "Sin avisos: no hay pines sueltos, salidas unidas ni puertas de más." }
         }
+        LogicDelay { visible: root.v.ready && root.v.kind === "gates" && root.v.problem === "" && root.v.path.length > 0; Layout.fillWidth: true; Layout.preferredWidth: 5; Layout.alignment: Qt.AlignTop }
         AcCard {
             id: check
             visible: root.v.ready && root.v.kind === "gates" && root.v.problem === ""

@@ -1444,11 +1444,11 @@ Pantallas del rediseño:
 
 | Id | Tipo | Punto | Estado |
 |---|---|---|---|
-| DG-1 | Fallo del motor | explain_transition explica otra transición | pendiente |
+| DG-1 | Fallo del motor | explain_transition explica otra transición | hecho |
 | DG-2 | Falta | Lógica secuencial | en parte (UI-11, «Estados», «Tiempos» y «Asíncronos») |
-| DG-3 | Falta | Minimización | pendiente |
-| DG-4 | Falta | Bases, Ca2, BCD/Gray y aritmética | pendiente |
-| DG-5 | Existe · falta conectarlo | Calculadoras en vivo | pendiente |
+| DG-3 | Falta | Minimización | hecho |
+| DG-4 | Falta | Bases, Ca2, BCD/Gray y aritmética | hecho |
+| DG-5 | Existe · falta conectarlo | Calculadoras en vivo | hecho |
 | DG-6 | Fuera del alcance de esta fase | Logigrama desde una foto | en parte (UI-11): dibujos impresos sí; a mano alzada, poco fiable |
 | DG-7 | Falta | CMOS: redes de transistores como interruptores | hecho |
 | DG-8 | Falta | CMOS: retardos RC, consumo y dimensionado | hecho |
@@ -1462,7 +1462,7 @@ Pantallas del rediseño:
 - **Tipo:** Fallo del motor
 - **Qué hay que hacer:** En modo delta a veces devuelve la explicación de una transición posterior de la cadena (10 de 64 en el sumador completo, 3 de 36 en su cronograma).
 - **Evidencia / dónde:** Reproducido con un circuito de dos puertas (bug_g.py).
-- **Estado:** pendiente
+- **Estado:** hecho (2026-12-23). Se cogía el primer paso que citaba la transición, y los de las que venían detrás también la citan como causa. Ahora se coge el que la explica a ella. Comprobado en los circuitos de ejemplo y en el sumador completo, cada transición contra la puerta que mueve su red (`tests/test_explain_transition.py`)
 
 #### DG-2 · Lógica secuencial
 
@@ -1475,19 +1475,19 @@ Pantallas del rediseño:
 - **Tipo:** Falta
 - **Qué hay que hacer:** Quine-McCluskey, Karnaugh, SOP/POS, montajes NAND-NAND/NOR-NOR y corrección de tablas a mano.
 - **Evidencia / dónde:** Hoy lo hace el prototipo.
-- **Estado:** pendiente
+- **Estado:** hecho (UI-11, «Tabla de verdad → circuito»): formas mínimas de unos y de ceros, mapa, montajes con NAND y con NOR, y corrección a mano (`tests/test_logic_table.py`, `tests/test_qml_logic_table.py`)
 
 #### DG-4 · Bases, Ca2, BCD/Gray y aritmética
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** Conversiones y operaciones en Ca2 con desbordamiento.
-- **Estado:** pendiente
+- **Estado:** hecho (UI-11, «Calculadoras»): bases, complemento a 2 con desbordamiento, BCD y Gray, con las cuentas columna a columna (`tests/test_logic_calcs.py`)
 
 #### DG-5 · Calculadoras en vivo
 
 - **Tipo:** Existe · falta conectarlo
 - **Qué hay que hacer:** Paridad, CRC, Hamming, cotas, checksum, GF(2ᵐ), familias lógicas y ADC existen; la pantalla muestra un solo resultado guardado.
-- **Estado:** pendiente
+- **Estado:** hecho (UI-11): las 50 calculadoras se calculan con lo que se escribe, y las dos que trabajan sobre un circuito, costes y retardo, están en el logigrama
 
 #### DG-6 · Logigrama desde una foto
 
@@ -2271,6 +2271,10 @@ Hecho — **Cartas ASM**, dentro de «Máquinas de estados» (`application/logic
 - Practicar: leer una carta y escribirla.
 
 Límites: 4 entradas y 32 estados. No se dibujan flechas de un estado a otro. 
+
+Hecho — **Cuánto tarda**, en el logigrama (`application/logic_delay.py`; `ui/qml_logic_delay.py`, `LogicDelay.qml`). No está en la maqueta: tiempo máximo y mínimo por tipo de puerta, camino largo y corto de cada salida, y si el largo se recorre de verdad. MIT 6.004, tutorial 4 (P1.C y P6.B): coinciden t_pd y t_cd. Lo de «de verdad» se ha contrastado con el simulador de eventos en cuatro circuitos.
+
+Límites: un tiempo por tipo, no por puerta, ni distinto al subir y al bajar; lo de «de verdad» vale para esos tiempos exactos, no para puertas algo más rápidas, y solo se mira en circuitos pequeños.
 
 Hecho — **Tiempos de memoria**, en «Estados → Memorias» (`application/logic_memory_timing.py`, `logic_memory_timing_drill.py`; `ui/qml_logic_memory_timing.py`, `LogicMemoryTime.qml`). No está en la maqueta. Problemas publicados, con márgenes exactos:
 
