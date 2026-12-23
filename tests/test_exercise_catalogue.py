@@ -268,3 +268,24 @@ def test_damaged_settings_are_ignored(core, saved):  # noqa: F811
     for key in (D.SETTING_DAY, D.SETTING_OFF, D.SETTING_MINUTES):
         core.personal.set_setting(key, saved)
     assert plan(core).rows == () and core.daily_plan.minutes in dict(D.AVAILABLE) and core.daily_plan.off == set()
+
+
+def test_maths_exercises(core):  # noqa: F811
+    from academic_core.application import math_drill as D
+    c, topic = core.catalogue, topics(core)[1]
+    makers = c.generators({"math"})
+    assert {g.lab for g in makers} == {"math"} and len(makers) == len(D.TOPICS)
+    maker = next(g for g in makers if g.id == "derivadas")
+    keys = [c.generate(SID, maker, 1, topic.id) for _ in range(3)]
+    assert len(set(keys)) == 3 and {e.topic for e in c.all(SID)} == {topic.id}
+    with pytest.raises(FormError):
+        c.generate(SID, maker, 4)
+    e = c.find(keys[0], [SID])
+    s = c.sheet(e)
+    assert e.concept == "Derivadas" and s.hints and len(s.solution) > 1 and s.redo.fields[0].hint
+    assert not c.check(e, {"answer": "x+"}).answered and c.find(keys[0], [SID]).standing.result != P.FAILED
+    out = c.check(e, {"answer": "x^99"})
+    assert out.ok is False and out.text and c.find(keys[0], [SID]).standing.result == P.FAILED
+    assert [m.concept for m in core.error_notebook.all()] == ["Derivadas"]
+    right = D.answer(D.unpack(e.source))[0]["text"]
+    assert c.check(e, {"answer": right}).ok and c.find(keys[0], [SID]).standing.result == P.OK

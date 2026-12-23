@@ -14,9 +14,9 @@ from academic_core.application import math_catalog as K
 from academic_core.application import math_detect as D
 from academic_core.application import math_entry as E
 from academic_core.application import math_solver as M
+from academic_core.application.math_text import pretty
 from academic_core.errors import ValidationError
 
-from .formula import pretty
 from .plot import Curva, Ejes, limites_redondos
 from .qml_devices import _Saved
 
@@ -207,6 +207,13 @@ class MathBridge(_Saved):
     def take(self, op: str, entry: object) -> None:
         """Un problema que llega de otra pantalla."""
         self._set(op, entry)
+
+    @Slot(str)
+    def do(self, what: str) -> None:
+        """Un enlace: la operación y su entrada, en JSON (un fallo del cuaderno)."""
+        op, entry = json.loads(what)
+        if op in K.NAMES:
+            self.take(op, entry)
 
     @Slot(str)
     def choose(self, op: str) -> None:

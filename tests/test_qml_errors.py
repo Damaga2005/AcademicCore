@@ -20,6 +20,7 @@ from test_qml_subjects import (  # noqa: E402, F401 - fixtures
     SID, _click, _fill, _items, _named, _overflowing, _page, _top, core, screen,
 )
 
+from academic_core.application import math_drill  # noqa: E402
 from academic_core.domain import library as L  # noqa: E402
 from academic_core.domain import question_bank as QB  # noqa: E402
 from academic_core.ui import qml_nav, routes  # noqa: E402
@@ -54,6 +55,7 @@ def _fill_book(core):
     svc.corrige_entregado("alumno", ex, svc.solucion_como_diseno(other))
     core.aero_exercises.check("hohmann-leo-meo", "-1", "alumno")
     core.error_notebook.note_solver("V1 a 0 10\nR1 a b 1k\nR2 b 0 3k", "V(b)", "-7,5 V", 7.5, "V", False, "Signo al revés.")
+    core.error_notebook.note_math(math_drill.make("integrales", "dificil", 3), "x^99", False, "Al derivar lo que has escrito no sale la función.")
     bank = QB.Bank(bank_id="bank:largo", title=LONG[:90], content_version=1, questions=(QB.Question(
         question_id="question:largo:q:00001", statement=LONG * 3, qtype="multiple_choice", owner_slug="largo",
         answer_spec={"options": [LONG, LONG + "otra", "c"], "correct": [0, 1]}),))
@@ -89,7 +91,7 @@ def test_everything_the_bridge_says_comes_from_the_engine(book, core):
         d, m = book.detail, by_key[row["key"]]
         assert (d["given"], d["type"], d["reason"], d["concept"]) == (m.given, m.type, m.reason, m.concept)
         assert d["correct"] == (m.correct or "El banco no la trae escrita") and d["correctFrom"] == m.correct_from
-        assert d["reasonText"] and (routes.rail_route(d["route"]) or d["route"].startswith((f"library:{SID}|", "exercise:practice|", "do:engineering/circuits|netlist|")))
+        assert d["reasonText"] and (routes.rail_route(d["route"]) or d["route"].startswith((f"library:{SID}|", "exercise:practice|", "do:engineering/circuits|netlist|", "do:learn/math|[")))
     assert sum(r["count"] for r in book.byType) == sum(r["count"] for r in book.byConcept) == len(found)
     assert {m.origin for m in found} == set(OPEN_AT)
 
@@ -218,7 +220,7 @@ def test_nothing_overflows(screen, core, width, theme):
     _fill_book(core)
     widget, _nav = screen("errors", width, **theme)
     rows = len([i for i in _items(_page(widget)) if i.objectName() == "errorRow"])
-    assert rows == 16
+    assert rows == 17
     for n in range(rows):
         row = [i for i in _items(_page(widget)) if i.objectName() == "errorRow"][n]
         row.clicked.emit()

@@ -18,6 +18,7 @@ from test_qml_sim import _named as _all  # noqa: E402
 from test_qml_sim import _wait  # noqa: E402
 from test_qml_subjects import _click, _overflowing, _page, core, screen  # noqa: E402, F401 - fixtures
 
+from academic_core.application.math_text import pretty  # noqa: E402
 from academic_core.application import math_catalog as K  # noqa: E402
 from academic_core.application import math_solver as M  # noqa: E402
 from academic_core.ui import formula, qml_nav, state_store  # noqa: E402
@@ -90,7 +91,7 @@ def test_a_long_formula_breaks_and_an_unknown_one_is_refused(qapp):
 
 @pytest.mark.parametrize("text, shown", [("x^2*y", "x²·y"), ("2*pi", "2·π"), ("e^(-x)", "e⁻ˣ"), ("x^(a/b)", "x^(a/b)"), ("∫_0^1 (x + -x^2)", "∫₀¹ (x − x²)"), ("a <= b", "a ≤ b"), ("pista", "pista")])
 def test_text_that_reads_as_mathematics(text, shown):
-    assert formula.pretty(text) == shown
+    assert pretty(text) == shown
 
 
 # ---------------------------------------------------------------- puente

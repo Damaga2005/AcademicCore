@@ -194,3 +194,31 @@ def test_nothing_overflows(opened, w, topic, level):
 def test_other_themes(opened, theme):
     _widget, _maths, b = opened(**theme)
     assert b.view["ready"]
+
+
+def test_a_mistake_opens_in_the_calculator(core, screen):  # noqa: F811
+    d = X.make("derivadas", "facil", 4)
+    core.error_notebook.note_math(d, "x^99", False, "No es equivalente a la solución.")
+    widget, nav = screen("errors")
+    book, maths = (widget.rootContext().contextProperty(n) for n in ("notebook", "maths"))
+    detail = book.detail
+    assert detail["subject"] == "Matemáticas" and detail["opens"] == "Abrir en la calculadora" and detail["method"]
+    assert _overflowing(_page(widget)) == []
+    nav.go(detail["route"])
+    _wait(maths)
+    QTest.qWait(80)
+    assert nav.current == "learn/math" and maths._op == d.op and json.dumps(maths._entry) == json.dumps(d.entry) and maths.view["ready"]
+
+
+def test_help_does_not_count_as_known(core):  # noqa: F811
+    nav = qml_nav.Nav(core=core)
+    b = MathDrillBridge(nav, MathBridge(nav))
+    b.start()
+    _wait(b)
+    b.hint()
+    assert _say(b, _answer(b))["right"] and core.error_answers.answers("math") == []       # con pista
+    b.next()
+    _wait(b)
+    assert "cuaderno de errores" in _say(b, "12345")["mark"]["text"]
+    (m,) = core.error_notebook.all()
+    assert m.origin == "math" and m.given == "12345"

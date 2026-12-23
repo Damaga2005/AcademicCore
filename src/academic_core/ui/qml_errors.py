@@ -25,7 +25,7 @@ STATES = {N.OPEN: ("Abierto", "bad"), N.REVIEW: ("Repasando", "warn"), N.DONE: (
 FILTERS = (("due", "Para hoy"), ("all", "Todos"), (N.OPEN, "Abiertos"), (N.REVIEW, "Repasando"), (N.DONE, "Superados"))
 OPEN_AT = {EN.PRACTICE: ("practice/exercises", "Abrir el ejercicio"), EN.LIBRARY: ("learn/library", "Abrir el examen"), EN.CIRCUITS: ("engineering/circuits", "Abrir Circuitos"),
            EN.DIGITAL: ("engineering/digital-logic", "Abrir Lógica digital"), EN.AERO: ("engineering/aerospace", "Abrir Aeroespacial"),
-           EN.SOLVER: ("engineering/circuits", "Abrir en Resolver")}
+           EN.SOLVER: ("engineering/circuits", "Abrir en Resolver"), EN.MATH: ("learn/math", "Abrir en la calculadora")}
 SHORT_OPTIONS = 48  # letras en total: hasta ahí las opciones caben en una fila
 
 
@@ -268,6 +268,11 @@ class ErrorsBridge(DataBridge):
             route = f"exercise:{m.key}"
         elif m.origin == EN.SOLVER:
             route = f"do:engineering/circuits|netlist|{m.source['ask']}|{m.source['netlist']}"
+        elif m.origin == EN.MATH:
+            if m.source["origen"]:
+                route = f"do:learn/math|{json.dumps(m.source['origen'], ensure_ascii=False)}"
+            else:
+                opens = "Abrir Matemáticas"
         return {"key": m.key, "state": label, "tone": tone, "done": m.review.state == N.DONE, "byHand": m.review.by_hand,
                 "subject": m.subject, "origin": EN.ORIGINS[m.origin], "place": f"{m.place} · {so.short_day(m.day, self.today())}",
                 "ask": m.ask, "data": [f"{k} = {v}" for k, v in m.data],

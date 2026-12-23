@@ -2,7 +2,7 @@
 """UI-6 · Los ejercicios de una asignatura, vengan de donde vengan, con lo que ya se ha contestado. Sin Qt.
 
 Salen de los bancos de preguntas (F9), de los apartados de los exámenes de la Biblioteca y de los
-generadores de Circuitos y Lógica digital. Cada uno lo corrige el corrector de su origen, que apunta el
+generadores de Circuitos, Lógica digital y Matemáticas. Cada uno lo corrige el corrector de su origen, que apunta el
 intento donde siempre: así aparece también en el cuaderno de errores. Lo que ningún corrector puede
 decidir lo marca el alumno comparando con la solución.
 """
@@ -18,15 +18,17 @@ from decimal import Decimal
 from functools import lru_cache
 
 from academic_core.application import error_notebook as EN
+from academic_core.application import math_drill as X
 from academic_core.application import subject_overview as so
 from academic_core.application.app_settings import AppSettings
 from academic_core.application.forms import FormError
 from academic_core.application.library import official_number
+from academic_core.application.math_text import pretty
 from academic_core.domain import library as L
 from academic_core.domain import practice as P
 from academic_core.domain.circuits.exercises import conceptos as circuit_concepts
 from academic_core.domain.entities import DomainError
-from academic_core.errors import AcademicCoreError
+from academic_core.errors import AcademicCoreError, ValidationError
 
 EXAM, BANK, MADE = "exam", "bank", "made"
 NUMBER, TEST, TEXT, LONG = "num", "test", "expr", "dev"
@@ -148,6 +150,8 @@ class ExerciseCatalogue:
             verdict = {"correcto": True, "incorrecto": False, "incumple": False}.get(r["result"]["veredicto"])
             if verdict is not None and not (verdict and r["hint"]):  # con pistas no cuenta, como en el cuaderno
                 add(f"{EN.DIGITAL}|{r['exercise']}", r["at"], verdict)
+        for r in self.core.error_answers.answers(EN.MATH):
+            add(f"{EN.MATH}|{r['exercise']}", r["at"], bool(r["result"]["ok"]))
         steps: dict[str, list[tuple[datetime, dict[str, bool]]]] = {}  # en Circuitos se corrige por apartados
         goals: dict[str, set[str]] = {}
         for r in self.core.error_answers.answers(EN.CIRCUITS):
@@ -235,10 +239,10 @@ class ExerciseCatalogue:
     def _made(self, subject_id: str) -> list[Exercise]:
         out = []
         for r in self.store.exercises(subject_id):
-            circuit = r["lab"] == EN.CIRCUITS
+            circuit, text = r["lab"] == EN.CIRCUITS, str(r["source"]["enunciado"])
             level = min(3, (r["level"] + 2) // 2) if circuit else r["level"]
             out.append(Exercise(
-                r["id"], subject_id, MADE, "generado", _first_line(str(r["source"]["enunciado"])), NUMBER if circuit else TEXT,
+                r["id"], subject_id, MADE, "generado", _first_line(pretty(text) if r["lab"] == EN.MATH else text), NUMBER if circuit else TEXT,
                 level, GOAL_MINUTES * len(r["source"]["objetivos"]) if circuit else MINUTES[TEXT],
                 concept=r["name"], source=r["source"]))
         return out
@@ -250,7 +254,7 @@ class ExerciseCatalogue:
 
     def sheet(self, e: Exercise) -> Sheet:
         return {EN.PRACTICE: self._bank_sheet, EN.LIBRARY: self._exam_sheet, EN.CIRCUITS: self._circuit_sheet,
-                EN.DIGITAL: self._digital_sheet}[self.lab_of(e)](e)
+                EN.DIGITAL: self._digital_sheet, EN.MATH: self._math_sheet}[self.lab_of(e)](e)
 
     def _bank_sheet(self, e: Exercise) -> Sheet:
         raw = json.loads(e.source["canonical_json"])
@@ -293,6 +297,12 @@ class ExerciseCatalogue:
         return Sheet(str(e.source["enunciado"]), (), EN.Redo("fields", (EN.Field("answer", "Expresión", "p. ej. A'B + C"),)), (), "",
                      tuple([*(str(s) for s in solution.get("pasos", ())), solution.get("expresion", "")]), EN.ENGINE)
 
+    @staticmethod
+    def _math_sheet(e: Exercise) -> Sheet:
+        d = X.unpack(e.source)
+        return Sheet(pretty(d.made.enunciado), (), EN.Redo("fields", (EN.Field("answer", "Respuesta", d.write),)), tuple(pretty(h) for h in d.hints), "Vale cualquier forma equivalente.",
+                     tuple(EN.comma(s) for s in (*X.told(d), X.said(d))), EN.ENGINE)
+
     # -- corregir -------------------------------------------------------------------------------------
     def check(self, e: Exercise, answer: dict) -> Outcome:
         """Corrige y apunta el intento. ``answer``: casilla → texto o ``{"selected": [n…]}``."""
@@ -300,7 +310,7 @@ class ExerciseCatalogue:
             return Outcome(None, NO_ANSWER, answered=False)
         try:
             return {EN.PRACTICE: self._check_bank, EN.LIBRARY: self._check_exam, EN.CIRCUITS: self._check_circuit,
-                    EN.DIGITAL: self._check_digital}[self.lab_of(e)](e, answer)
+                    EN.DIGITAL: self._check_digital, EN.MATH: self._check_math}[self.lab_of(e)](e, answer)
         except (AcademicCoreError, DomainError, ValueError) as exc:
             return Outcome(None, f"No se ha podido corregir: {exc}", answered=False)
 
@@ -337,6 +347,16 @@ class ExerciseCatalogue:
         r = self.core.error_notebook.digital.corrige_suelto(STUDENT, e.source, str(answer.get("answer", "")))
         ok = {"correcto": True, "incorrecto": False, "incumple": False}.get(r["veredicto"])
         return Outcome(ok, "" if ok else str(r["mensaje"]), share=None if ok is None else Decimal(int(ok)), answered=ok is not None)
+
+    def _check_math(self, e: Exercise, answer: dict) -> Outcome:
+        d, given = X.unpack(e.source), str(answer.get("answer", ""))
+        try:
+            r = X.check(d, given)
+        except ValidationError as exc:
+            why = str(exc).split(": ", 1)[-1]
+            return Outcome(None, why[:1].upper() + why[1:] + ".", answered=False)
+        self.core.error_notebook.note_math(d, given, r.right, "" if r.right else r.text)
+        return Outcome(r.right, "" if r.right else r.text, share=Decimal(int(r.right)))
 
     # -- lo que dice el alumno ---------------------------------------------------------------------
     def mark(self, e: Exercise, ok: bool) -> None:
@@ -375,10 +395,14 @@ class ExerciseCatalogue:
             service = self.core.error_notebook.digital
             out += [Generator(EN.DIGITAL, k, str(name), 3) for k, name in service.plantillas()
                     if service.genera(k, 1).get("entrega") == "expresion"]
+        if "math" in tools:
+            out += [Generator(EN.MATH, k, name, 3) for k, name in X.TOPICS]
         return sorted(out, key=lambda g: so.norm(g.name))
 
     def generate(self, subject_id: str, generator: Generator, level: int, topic_id: str = "") -> str:
         """Uno que no se haya entregado antes. Devuelve su clave."""
+        if generator.lab == EN.MATH and 1 <= level <= generator.levels:
+            return self._generate_math(subject_id, generator, level, topic_id)
         service = self.core.circuit_exercises if generator.lab == EN.CIRCUITS else self.core.error_notebook.digital
         if not 1 <= level <= generator.levels:
             raise FormError(f"El nivel va de 1 a {generator.levels}")
@@ -388,6 +412,18 @@ class ExerciseCatalogue:
         if topic_id:
             self.store.tag(key, topic_id, "")
         return key
+
+    def _generate_math(self, subject_id: str, generator: Generator, level: int, topic_id: str) -> str:
+        used = {r["exercise"] for r in self.core.error_answers.answers(EN.MATH)} | {k.partition("|")[2] for k in self.store.exercise_ids()}
+        for seed in range(1, 400):
+            kept = X.pack(X.make(generator.id, X.LEVELS[level - 1][0], seed))
+            if X.digest(kept) not in used:
+                key = f"{EN.MATH}|{X.digest(kept)}"
+                self.store.add_exercise(key, subject_id, EN.MATH, generator.name, level, kept)
+                if topic_id:
+                    self.store.tag(key, topic_id, "")
+                return key
+        raise FormError("Ya has hecho todos los de este tema y nivel")
 
     def remove(self, e: Exercise) -> None:
         if e.origin != MADE:

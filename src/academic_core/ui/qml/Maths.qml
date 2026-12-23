@@ -13,6 +13,7 @@ PageFlick {
     onPlaceChanged: contentY = 0
     Component.onCompleted: maths.start()
     Component.onDestruction: maths.leave()
+    Connections { target: nav; function onAsked(route, what) { if (route === "learn/math") maths.do(what) } }  // desde el cuaderno de errores
     Column {
         width: root.room
         spacing: 4

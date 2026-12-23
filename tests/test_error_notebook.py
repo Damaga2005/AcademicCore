@@ -405,3 +405,30 @@ def test_what_is_checked_in_the_solver(app):
     app.shift = 2
     nb.note_solver(NET, "V(b)", "7.5", 7.5, "V", True, "Correcto.")   # acertarlo en Resolver también cuenta
     assert nb.all()[0].review.state == "done"
+
+
+def test_a_maths_exercise(app):
+    from academic_core.application import math_drill as X
+    nb, d = app.error_notebook, X.make("derivadas", "facil", 3)
+    right = X.answer(d)[0]["text"]
+    nb.note_math(d, right, True, "")
+    assert nb.all() == []                                         # acertado a la primera: no es un fallo
+    d = X.make("derivadas", "facil", 4)
+    right = X.answer(d)[0]["text"]
+    nb.note_math(d, "x^99", False, "No es equivalente a la solución.")
+    (m,) = nb.all()
+    assert (m.origin, m.subject, m.concept, m.given, m.where) == (EN.MATH, "Matemáticas", "Derivadas", "x⁹⁹", "No es equivalente a la solución.")
+    assert m.ask and "*" not in m.ask + m.correct and nb.method(m)
+    assert nb.check(m, {"answer": "x+"}).ok is None and nb.check(m, {"answer": ""}).ok is None
+    assert not nb.check(m, {"answer": "x^98"}).ok and nb.check(m, {"answer": right}).ok
+    assert nb.all()[0].review.state == "review"
+
+
+def test_a_kept_maths_exercise_is_the_same_one():
+    """Se guarda entero: el que vuelve de la base se corrige y se resuelve igual."""
+    from academic_core.application import math_drill as X
+    for topic, _name in X.TOPICS:
+        d = X.make(topic, "media", 2)
+        back = X.unpack(json.loads(json.dumps(X.pack(d))))
+        given = "; ".join(r["text"] for r in X.answer(d))
+        assert X.answer(back) == X.answer(d) and X.digest(X.pack(back)) == X.digest(X.pack(d)) and X.check(back, given).right, topic

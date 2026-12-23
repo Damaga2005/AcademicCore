@@ -7,9 +7,9 @@ from PySide6.QtCore import Property, Signal, Slot
 
 from academic_core.application import math_drill as X
 from academic_core.application.math_entry import tex
+from academic_core.application.math_text import pretty
 from academic_core.errors import ValidationError
 
-from .formula import pretty
 from .qml_devices import _Saved
 
 _KEPT = 40                                                  # ejercicios fallados que se recuerdan
@@ -159,8 +159,14 @@ class MathDrillBridge(_Saved):
         self._missed = self._missed[-_KEPT:]
         self._save()
 
+    def _noted(self, mark: X.Mark) -> bool:
+        """Acertar con pistas o después de ver la solución no cuenta como sabido, igual que en los demás ejercicios."""
+        return self.core is not None and not (mark.right and (self._hints or self._shown))
+
     def _marked(self, mark: X.Mark) -> None:
         self._mark = mark
+        if self._noted(mark):
+            self.core.error_notebook.note_math(self._found, self._typed, mark.right, "" if mark.right else mark.text)
         if not self._solved:
             self._count(mark.right)
             self._solved = mark.right
@@ -200,7 +206,7 @@ class MathDrillBridge(_Saved):
                "ready": d is not None, "working": self.busy, "error": self._message, "again": self._again_at is not None, "missed": len([m for m in self._missed if m != [self._topic, self._level, self._seed()]]), "score": f"{done} de {tried} resueltos en este tema" if tried else ""}
         if d is not None:
             out |= {"ask": pretty(d.ask), "tex": d.tex, "write": d.write, "subject": d.subject, "seed": d.seed, "hints": [_cap(pretty(h)) for h in d.hints[: self._hints]], "left": len(d.hints) - self._hints, "right": bool(self._mark and self._mark.right),
-                    "mark": {"title": self._mark.title, "text": pretty(self._mark.text)} if self._mark else None, "shown": self._shown, "answer": [r | {"show": pretty(r["text"])} for r in self._answer], "canOpen": bool(d.op),
+                    "mark": {"title": self._mark.title, "text": pretty(self._mark.text) + (" Queda apuntado en el cuaderno de errores." if self.core is not None and not self._mark.right else "")} if self._mark else None, "shown": self._shown, "answer": [r | {"show": pretty(r["text"])} for r in self._answer], "canOpen": bool(d.op),
                     "steps": [{"title": pretty(s["title"]), "tex": s["tex"], "show": pretty(s["after"]), "why": pretty(s["why"])} for s in self._steps]}
         return out
 

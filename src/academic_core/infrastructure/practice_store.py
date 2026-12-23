@@ -29,6 +29,10 @@ class PracticeStore(_Base):
             return [{**dict(r), "source": json.loads(r["source"])} for r in cx.execute(
                 "SELECT * FROM practice_exercises WHERE subject_id=? ORDER BY at, id", (subject_id,))]
 
+    def exercise_ids(self) -> set[str]:
+        with self._read() as cx:
+            return {r["id"] for r in cx.execute("SELECT id FROM practice_exercises")}
+
     def remove_exercise(self, key: str) -> None:
         """Las respuestas se quedan: el cuaderno de errores las sigue enseñando."""
         with self._tx() as c:

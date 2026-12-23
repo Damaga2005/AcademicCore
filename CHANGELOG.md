@@ -9,6 +9,7 @@
 ## 2026-12-23 — Ejercicios de Matemáticas en QML (UI-8, parcial), en la rama `ui/qml-base`
 
 - 13 temas con tres dificultades, corrección de formas equivalentes, pistas, solución con pasos y repaso de los fallados. `domain/circuits/mathlab/ejercicios_formas.py`, `application/math_drill.py`, `ui/qml_math_drill.py`, `ui/qml/MathDrill.qml`.
+- Los fallos van al cuaderno de errores y los 13 temas se pueden generar en «Practicar», donde cuentan en «Dominio». `application/{error_notebook,exercise_catalogue,math_text}.py`.
 - SymPy y NumPy resuelven por su cuenta cada ejercicio (13 temas, 3 dificultades, 12 semillas): coinciden. No son problemas oficiales.
 - Arreglado en el motor, y **cambia también en la app de widgets**: la dificultad ya cambia el ejercicio (MA-2; con la misma semilla salen otros que antes), «pi» vale como respuesta (MA-4), las bases ortonormales se corrigen por propiedad, las primitivas explican el método y se comprueban aunque lleven parámetros, se lee `ln|x|` y las derivadas no llevan «+ 0».
 - Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «Ejercicios de Matemáticas».
