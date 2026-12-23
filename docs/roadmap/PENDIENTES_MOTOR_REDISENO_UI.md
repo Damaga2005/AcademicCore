@@ -2272,6 +2272,14 @@ Hecho — **Cartas ASM**, dentro de «Máquinas de estados» (`application/logic
 
 Límites: 4 entradas y 32 estados. No se dibujan flechas de un estado a otro. 
 
+Hecho — **Segmentación**, dentro de «Estados» (`application/logic_pipeline.py`, `logic_pipeline_drill.py`; `ui/qml_logic_pipeline.py`, `LogicPipeline.qml`). No está en la maqueta:
+
+- El programa se ejecuta de verdad y cada instrucción se coloca en su ciclo. El motor (`analizar_pipeline`) solo reparte retardos entre etapas y no miraba dependencias.
+- La espera se dibuja antes de ID, como en los apuntes de KFUPM; otros la dibujan repitiendo ID. Los ciclos de EX en adelante son los mismos.
+- Casos publicados en `docs/labs/DIGITAL_DL14_DL23_MATRIX.md`.
+
+Límites: cinco etapas y una instrucción por ciclo; sin operaciones de varios ciclos, coma flotante, predicción dinámica ni excepciones; memoria siempre en un ciclo y con datos de cualquier tamaño en cada dirección; 64 instrucciones escritas y 2000 ejecutadas. Es otro juego de instrucciones que el de «Procesador».
+
 Hecho — **Caché y páginas**, séptima parte de «Estados» (`application/logic_cache.py`, `logic_paging.py`, `logic_cache_drill.py`; `ui/qml_logic_cache.py`, `LogicCache.qml`). No está en la maqueta:
 
 - Caché acceso a acceso, con la causa de cada fallo; traducción con TLB; y qué página se quita con cuatro normas.

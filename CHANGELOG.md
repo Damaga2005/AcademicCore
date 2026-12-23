@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: segmentación (UI-11), en la rama `ui/qml-base`
+
+- «Estados» tiene «Segmentación»: el programa (sintaxis MIPS) se ejecuta y se ve cada instrucción en sus cinco etapas, cuánto espera, a quién, y qué dato se adelanta.
+- Se elige si hay adelantamiento, dónde se sabe si un salto salta y qué se hace mientras: esperar, seguir, suponer que salta o hueco de retardo.
+- Dependencias RAW, WAR y WAW, ciclos por vuelta de un bucle, el mismo programa en otros procesadores y el CPI medio de dos.
+- Cuatro tipos de ejercicio, uno de ellos reordenar el programa para que no espere.
+- Pruebas: `tests/test_logic_pipeline.py` (contra un procesador hecho ciclo a ciclo, 5760 casos, y contra ejercicios publicados) y `tests/test_qml_logic_pipeline.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: caché y páginas (UI-11), en la rama `ui/qml-base`
 
 - «Estados» tiene una séptima parte, «Caché y páginas». La caché se recorre acceso a acceso: cómo se parte la dirección, qué línea se echa y por qué falla (primera vez, no cabe o choque).

@@ -131,3 +131,32 @@ redondeado a dos decimales como en la solución. Transcripción nuestra.
 | MIT, M3.2, caché de víctimas | 17 accesos | aciertos en cada caché | no soportado |
 
 En alcance, 17: 14 coinciden, 1 parcial (CSU), 2 sin soporte, 0 fallan. No prueba otras configuraciones.
+
+## Segmentación: ejercicios publicados (2026-12-23)
+
+Prueba: `tests/test_logic_pipeline.py`, por `application.logic_pipeline`. Comparación exacta. Transcripción nuestra.
+
+- KFUPM: M. Mudawar, COE 501, *Problem Set 4* resuelto, <https://faculty.kfupm.edu.sa/coe/mudawar/coe501/exercises/PS4-Solution.pdf>
+  (SHA-256 `22b62ea8402c30a6f7a2d18d6f01c3f9086f28c0d9b80a002642d12b8c546076`).
+- MIT: 6.5900, otoño de 2023, *Problem Set 5 Solutions*, <https://csg.csail.mit.edu/6.5900F23/StudyMaterials/quiz1/pset5_sol.pdf>
+  (`8406e89a6cef0cc49212039900d7cce43ed62b028e3fa33a961f390a580b5bc2`).
+- UIUC: CS232, primavera de 2009, *Discussion 8*, <https://courses.grainger.illinois.edu/cs232/sp2009/section/Discussion8/disc8sol.pdf>
+  (`27c10d40601114bec4de7f75ed91b2c5ba4fe9980b14c7fd78793b9a8bcfa5c0`).
+- NKU: CSC462, apéndice C, <https://nku.edu/~foxr/CSC462/appc-sample-problems-part-2.pdf>
+  (`105d6150a5257ce99f01539c663b2ecfe5d3fe88cc4daac1b33d4b28aaacb9f1`).
+
+| Caso | Oficial | Resultado |
+|---|---|---|
+| KFUPM 1a, dependencias verdaderas | R1 (1→2), R1 (2→3), R4 (5→6) | coincide |
+| KFUPM 1b, sin adelantar | diagrama y 17 ciclos por vuelta | coincide |
+| KFUPM 1c, adelantando y con hueco de retardo | diagrama y 8 ciclos por vuelta | coincide |
+| KFUPM 1d, siete etapas | 8 ciclos por vuelta | no soportado |
+| KFUPM 2a y 2b, CPI con saltos | 1,31 y 1,93 | coinciden los 2 |
+| KFUPM 3a y 3b, 5 y 12 etapas | 1,745 y 1,70 veces más rápido; CPI 1,22 y 1,435 | parciales: las esperas por instrucción (1/5 y 3/8) las pone la prueba en decimal |
+| MIT M5.1.A, detrás de un LW | espera 1 ciclo | coincide |
+| MIT M5.1.C, sin adelantar | 3, 2 y 1 ciclos | parcial: los programas los escribe la prueba |
+| UIUC, 2.ª y 4.ª preguntas y tabla 1 | 3 ciclos en MEM; 1 en ID, y 1 o 2 más; `j` pierde 1 | parcial: los programas los escribe la prueba |
+| NKU 2b, 12 etapas | CPI 1,425 | parcial, como KFUPM 3 |
+| NKU 4 y 5, coma flotante | diagramas | no soportado |
+
+En alcance, 14: 6 coinciden, 5 parciales, 3 sin soporte, 0 fallan. KFUPM usa 100 vueltas y la prueba 3: se compara el coste de cada una.
