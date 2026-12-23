@@ -6,9 +6,9 @@ La evidencia se deduce **automáticamente** del código de los tests (qué orác
 
 | Clase | Evidencia | Funciones | % |
 |---|---|---:|---:|
-| A | solución oficial | 274 | 31.7 |
+| A | solución oficial | 273 | 31.6 |
 | B | implementación de referencia externa | 244 | 28.2 |
-| C | valores o fórmulas escritos en el test | 339 | 39.2 |
+| C | valores o fórmulas escritos en el test | 340 | 39.3 |
 | D | solo propiedades, tipos o errores | 8 | 0.9 |
 | E | ningún test la nombra | 0 | 0.0 |
 | | **Total** | 865 | 100 |
@@ -79,7 +79,7 @@ Sobre las 687 funciones con algún punto alterable: 657 detectadas (95.6 %), 687
 | 4 | Muestreo y cuantificación | 10 | 6 | 16 | 0 | 0 | 32 |
 | 5 | Transformada Z y funciones de transferencia | 62 | 19 | 23 | 0 | 0 | 104 |
 | 6 | Filtros FIR | 12 | 10 | 7 | 0 | 0 | 29 |
-| 7 | Filtros IIR, precisión y coma fija | 21 | 13 | 25 | 0 | 0 | 59 |
+| 7 | Filtros IIR, precisión y coma fija | 20 | 13 | 26 | 0 | 0 | 59 |
 | 8 | Multitasa y transformadas | 0 | 3 | 19 | 0 | 0 | 22 |
 | 9 | Procesos, detección, estimación y adaptativo | 5 | 28 | 54 | 0 | 0 | 87 |
 | 10 | Modulación y comunicaciones digitales | 9 | 12 | 38 | 0 | 0 | 59 |
@@ -561,7 +561,7 @@ Sobre las 687 funciones con algún punto alterable: 657 detectadas (95.6 %), 687
 | Módulo | Función | Clase | Mutación | Test que la respalda |
 |---|---|---|---|---|
 | `analog_filter_prototype` | `AnalogFilterPrototype.attenuation_db_at_hz` | B | sin-medir | `test_signals_analog_filter_prototype.py::test_template_is_met_on_both_bands_and_poles_are_stable` |
-| `analog_filter_prototype` | `AnalogFilterPrototype.magnitude_at_hz` | A | sin-medir | `test_signals_exam_acceptance.py::test_es09_exam_2024_accumulator_regimes_and_dtmf` |
+| `analog_filter_prototype` | `AnalogFilterPrototype.prototype_magnitude_at_hz` | C | sin-medir | `test_signals_analog_filter_prototype.py::test_butterworth_closed_formula_and_sections` |
 | `analog_filter_prototype` | `analog_filter_prototype` | B | sin-medir | `test_signals_analog_filter_prototype.py::test_template_is_met_on_both_bands_and_poles_are_stable` |
 | `iir_design` | `IIRDesignResult.direct_form_precision` | A | salida | `test_signals_exam_practice_cases.py::test_es30_p11_butterworth_65_en_sos_estable` |
 | `iir_design` | `IIRDesignResult.max_pole_modulus` | A | salida | `test_signals_exam_practice_cases.py::test_es30_p11_butterworth_65_en_sos_estable` |

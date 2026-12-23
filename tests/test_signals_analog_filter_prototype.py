@@ -71,3 +71,21 @@ def test_butterworth_closed_formula_and_sections():
 def test_invalid_templates_fail(bad):
     with pytest.raises(SignalsError):
         analog_filter_prototype(*bad)
+
+
+def test_section_split_tolerates_roundoff_and_ignores_zeros_at_the_origin():
+    from academic_core.domain.signals.analog_filter_prototype import _sections
+
+    real = _sections([complex(-1000.0, 1e-9)], [], "lowpass")
+    assert [(s.w0_rad_s, s.q) for s in real] == [(pytest.approx(1000.0), None)]
+    pair = _sections([complex(-0.3, 0.954), complex(-0.3, -0.954)], [0j, 5j, -5j], "highpass")
+    assert [(s.zero_w_rad_s, s.kind) for s in pair] == [(5.0, "highpass-notch")]
+
+
+def test_magnitude_is_the_quotient_of_the_products_for_any_zeros():
+    from academic_core.domain.signals.analog_filter_prototype import AnalogFilterPrototype
+
+    p = AnalogFilterPrototype("butterworth", "lowpass", 2, 1.0, 2.0, 1.0, 40.0, zeros=(-3 + 1j,),
+                              poles=(-1 + 2j, -4 + 0j), gain=2.5, h_ref=1.0, sections=())
+    s = 2j * math.pi * 0.7
+    assert p.prototype_magnitude_at_hz(0.7) == pytest.approx(abs(2.5 * (s + 3 - 1j) / ((s + 1 - 2j) * (s + 4))))
